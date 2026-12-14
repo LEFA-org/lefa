@@ -11,6 +11,11 @@ export const PHOTOS_DECODED_MAX = 6;
 /** 받지 않는 아이폰 기본 형식 (확장자 — 소문자): HEIC · HEIF 사진. MOV 영상은 받는다 — 서버는 MP4처럼 머리만 보고 그대로 두고, 푸는 것은 브라우저 (HEVC면 아래 알림) */
 export const HEIC_EXTENSIONS: readonly string[] = ['heic', 'heif'];
 
+/** TBD: MP4 · MOV 머리를 읽을 때 한 단계(같은 부모 아래)에서 볼 상자 수의 위쪽 끝. 작은 상자 수백만 개로 채운 파일이 서버 메모리 · 시간을 쓰지 않게 — 넘으면 읽지 않고 거절한다 */
+export const MP4_MAX_BOXES = 4096;
+/** 영상 머리(ftyp)는 있는데 영상 트랙을 읽을 수 없을 때 (moov가 없거나 · 상자가 너무 많거나 · 깨졌거나) */
+export const VIDEO_UNREADABLE = '{name} looks like a video, but we can’t read it. Save or export it again as MP4 or MOV, then add that file.';
+
 /** 브라우저가 못 푸는 일이 많은 HEVC(H.265) 코덱 이름 (MP4 hvc1 · hev1, WebM/Matroska V_MPEGH/ISO/HEVC) */
 export const HEVC_CODEC = /^(hvc1|hev1|V_MPEGH\/ISO\/HEVC)$/i;
 export const isHevcCodec = (codec: string | null | undefined): boolean => !!codec && HEVC_CODEC.test(codec);

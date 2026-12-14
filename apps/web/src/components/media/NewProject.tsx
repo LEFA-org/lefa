@@ -275,7 +275,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
               <Upload size={18} aria-hidden /><span>{t('Choose files')}</span>
               <input type="file" multiple accept={`image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,.mov,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
             </label>
-            <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4 or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
+            <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4, MOV or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
             <span className="lf-caption">{t('You can add music too. The first music file plays under the video.')} {t(AUDIO_NOTE, { mb: AUDIO_MAX_MB, n: AUDIO_PER_PROJECT })}</span>
             {files.length > 0 && (
               <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>

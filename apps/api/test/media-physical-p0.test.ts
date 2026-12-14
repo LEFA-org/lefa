@@ -1,7 +1,7 @@
 // 실물 창작자 P0 단위 테스트 (순수): 사진 풀 크기 계산 · 한꺼번에 들고 있는 그림 수 한도 · HEIC 이유 · MOV 받기 · HEVC 코덱 이름
 import { describe, expect, it } from 'vitest';
 import { BitmapCache, maxMediaZoom, photoDecodeSize } from '../src/lib/media-export/photo-decode';
-import { HEIC_REFUSED, HEVC_NOTICE, groupRefusals, isHevcCodec, phoneFormatRefusal } from '../src/lib/media-physical-config';
+import { HEIC_REFUSED, HEVC_NOTICE, VIDEO_UNREADABLE, groupRefusals, isHevcCodec, phoneFormatRefusal } from '../src/lib/media-physical-config';
 import { CATALOGS } from '../../web/src/i18n';
 import { UPLOAD_ACCEPT, UPLOAD_RULES, uploadKindOf } from '../src/lib/media-project-config';
 
@@ -127,9 +127,9 @@ describe('HEIC / MOV / HEVC wording and checks', () => {
   });
 });
 
-describe('HEIC / HEVC lines have Korean and Japanese', () => {
+describe('HEIC / HEVC / unreadable video lines have Korean and Japanese', () => {
   it('each line is translated, keeps {name}, and the Korean has no “(으)로” placeholder', () => {
-    for (const lang of ['ko', 'ja'] as const) for (const key of [HEIC_REFUSED, HEVC_NOTICE]) {
+    for (const lang of ['ko', 'ja'] as const) for (const key of [HEIC_REFUSED, HEVC_NOTICE, VIDEO_UNREADABLE]) {
       const v = CATALOGS[lang][key]; expect(v, `${lang}: ${key}`).toBeTruthy();
       expect(v).toContain('{name}'); expect(v).not.toContain('(으)로');
     }

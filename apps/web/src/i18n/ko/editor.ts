@@ -13,10 +13,10 @@ export const editor: Catalog = {
   'Your links are unchanged.': '링크는 바뀌지 않았어요.', 'Fix the link': '링크 고치기', 'Couldn’t save': '저장하지 못했어요', 'Saving…': '저장하는 중…',
   // 갤러리 동영상 (IMP-02)
   'A video can’t be the cover. Choose a photo.': '동영상은 표지가 될 수 없어요. 사진을 고르세요.',
-  '{name}: videos can be MP4 or WebM, up to {mb} MB.': '{name}: 동영상은 MP4나 WebM, {mb}MB까지예요.',
+  '{name}: videos can be MP4, MOV or WebM, up to {mb} MB.': '{name}: 동영상은 MP4, MOV, WebM으로 {mb}MB까지예요.',
   'Couldn’t upload. Check your connection and try again.': '올리지 못했어요. 연결을 확인하고 다시 시도하세요.',
   'Remove video': '동영상 삭제', 'Video removed': '동영상을 삭제했어요', 'Video added': '동영상을 추가했어요',
   'Move video {n} earlier': '{n}번째 동영상을 앞으로', 'Move video {n} later': '{n}번째 동영상을 뒤로', 'Add photos or videos': '사진이나 동영상 추가',
-  'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4 or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.':
-    '사진: JPEG, PNG, WebP 20MB까지. 동영상: MP4나 WebM {mb}MB까지. 파일을 추가 칸에 끌어다 놓으세요. 순서는 끌거나 화살표로 바꿀 수 있어요.',
+  'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.':
+    '사진: JPEG, PNG, WebP 20MB까지. 동영상: MP4, MOV, WebM {mb}MB까지. 파일을 추가 칸에 끌어다 놓으세요. 순서는 끌거나 화살표로 바꿀 수 있어요.',
 };

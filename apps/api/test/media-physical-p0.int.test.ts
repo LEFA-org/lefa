@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { MP4_MAX_BOXES } from '../src/lib/media-physical-config';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
@@ -110,6 +111,12 @@ describe.skipIf(!url)('media physical P0 · HEIC refusal, MOV accepted, HEVC not
     expect(await add(id, [new File(['not a video'], 'notes.mov', { type: 'text/plain' })])).toMatchObject({ code: 'INVALID_FORMAT', error: 'notes.mov doesn’t look like the kind of file its name says.' });
     expect(await add(id, [new File(['not a video at all'], 'fake.mov', { type: 'video/quicktime' })])).toMatchObject({ code: 'INVALID_FORMAT', error: 'fake.mov isn’t an MP4, MOV or WebM video.' });
     expect(await add(id, [new File([Buffer.alloc(100 * 1024 * 1024 + 1)], 'huge.mov', { type: 'video/quicktime' })])).toEqual({ error: 'huge.mov is larger than 100 MB.', code: 'INVALID_FORMAT' });
+    // 머리(ftyp)만 있고 moov가 없는 파일 · 작은 상자 수천 개로 채운 파일은 읽지 않고 거절한다 (서버가 대신 고치지 않는다)
+    const unreadable = 'looks like a video, but we can’t read it. Save or export it again as MP4 or MOV, then add that file.';
+    expect(await add(id, [new File([qt(MP4.subarray(0, MP4.readUInt32BE(0)))], 'head.mov', { type: 'video/quicktime' })])).toEqual({ error: `head.mov ${unreadable}`, code: 'INVALID_FORMAT' });
+    const frees = Buffer.alloc(8 * (MP4_MAX_BOXES + 1)); for (let i = 0; i <= MP4_MAX_BOXES; i++) { frees.writeUInt32BE(8, i * 8); frees.write('free', i * 8 + 4, 'latin1'); }
+    const ftypLen = MP4.readUInt32BE(0);
+    expect(await add(id, [new File([qt(Buffer.concat([MP4.subarray(0, ftypLen), frees, MP4.subarray(ftypLen)]))], 'bomb.mov', { type: 'video/quicktime' })])).toEqual({ error: `bomb.mov ${unreadable}`, code: 'INVALID_FORMAT' });
   });
 
   it('a new project skips HEIC with the reason, takes MOV, notes HEVC, and needs at least one usable file', async () => {

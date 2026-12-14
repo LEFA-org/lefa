@@ -3,8 +3,9 @@ import { media } from '@lefa/db';
 import { checkAudio } from './audio-file';
 import { db } from './db';
 import { imageSize } from './image';
-import { AUDIO_MAX_BYTES, AUDIO_MAX_MB } from './media-project-config';
+import { AUDIO_MAX_BYTES, AUDIO_MAX_MB, fillParams } from './media-project-config';
 import { readMedia } from './media-files';
+import { VIDEO_UNREADABLE } from './media-physical-config';
 import { stripImageMetadata } from './strip-meta';
 import { stripVideoMetadata } from './strip-video';
 import { put } from './storage';
@@ -64,6 +65,8 @@ export async function saveMedia(ownerId: string, file: File, durationS: number |
   if (!mp4 && !webm) return { ok: false, error: `${file.name} isn’t an MP4, MOV or WebM video.` };
   const ext = mp4 ? 'mp4' : 'webm';
   const info = readMedia(bytes);
+  // MP4 · MOV는 영상 트랙까지 읽혀야 받는다 (ftyp만 있는 파일 · moov가 없는 파일 · 상자가 너무 많은 파일은 거절 — 서버가 대신 고치지 않는다)
+  if (mp4 && !(info?.format === 'mp4' && info.video)) return { ok: false, error: fillParams(VIDEO_UNREADABLE, { name: file.name }) };
   const size = info?.format === 'mp4' ? info.video : info?.format === 'webm' ? info : null;
   const seconds = (info?.format === 'mp4' || info?.format === 'webm') && info.durationSec ? info.durationSec : durationS;
   // 포스터가 이미지가 아니면 포스터 없이 올린다 (영상은 그대로 받는다)

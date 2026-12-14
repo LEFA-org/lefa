@@ -6,13 +6,15 @@
 // 5) 내보내기 멱등: 동시에 여러 번 시작 · Try again · 끝 알림 → 정확히 하나
 // 6) 계정 삭제: 프로젝트 · 파일 목록 · 올린 사진 · 동영상과 그 파일 · 작업 연결이 남지 않는다
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+/** 실제 영상 (영상 트랙까지 읽혀야 받는다) */
+const MP4 = readFileSync(new URL('./fixtures/media/turn-9x16.mp4', import.meta.url));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 // uuid가 아닌 id들 (경로 · SQL 조각 · 빈 값 · 대문자 · 아주 긴 값 · 다른 타입)
 const BAD_IDS: unknown[] = ['not-a-uuid', "' or '1'='1", '../../etc/passwd', '00000000-0000-4000-8000-00000000000g', '', 'A'.repeat(5000), 42, null, { id: 1 }, ['x']];
@@ -339,7 +341,7 @@ describe.skipIf(!url)('media lab v2 security and privacy (W1-E)', () => {
     await db.insert(t.revisions).values({ projectId: w[0]!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${w[0]!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status: 'ready', packageKey: `packages/${w[0]!.id}/1` })
       .returning().then(([r]) => db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, w[0]!.id)));
     const fromWork = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: w[0]!.id, aspect: '9:16', duration: 10, title: 'Gone reel' }], g)).data.id;
-    const photos = (await upload(g, [new File([PNG], 'me.png', { type: 'image/png' }), new File([video(4096)], 'me.mp4', { type: 'video/mp4' })], { title: 'Gone photos' })).data.id;
+    const photos = (await upload(g, [new File([PNG], 'me.png', { type: 'image/png' }), new File([MP4], 'me.mp4', { type: 'video/mp4' })], { title: 'Gone photos' })).data.id;
     const uploaded = await db.select().from(t.media).where(o.eq(t.media.ownerId, g.id));
     expect(uploaded.map((m) => m.kind).sort()).toEqual(['image', 'video']);
     for (const m of uploaded) expect(await storage.exists(m.storageKey)).not.toBeNull();
