@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const mediaEditor: Catalog = {
-  'Media editor': '動画エディター', Editor: 'エディター', 'Editor mode': '編集モード', Quick: 'クイック作成', Advanced: '詳細エディター',
+  'Media editor': '動画エディター', Editor: 'エディター', 'Editor mode': '編集モード', Quick: 'クイック作成', Advanced: '微調整',
   'Back to the project': 'プロジェクトに戻る', 'Scene {n} · {name}': 'シーン{n} · {name}', 'Scene {n}: {name}, {len}': 'シーン{n}: {name}、{len}',
   '3D': '3D', 'Add scene': 'シーンを追加', 'Duplicate scene': 'シーンを複製', 'Delete scene': 'シーンを削除', 'Delete selected': '選んだものを削除',
   'Move earlier': '前へ', 'Move later': '後ろへ', 'More settings': 'その他の設定',

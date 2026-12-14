@@ -103,7 +103,6 @@ Object.assign(ja, mediaWords);
 // Media Lab D5 テンプレートギャラリー
 import { mediaD5Gallery } from './ja/media-d5-gallery';
 Object.assign(ja, mediaD5Gallery);
-Object.assign(ja, { 'Media Lab': 'メディアラボ' });
 
 import { mediaSoon } from './ja/media-soon';
 Object.assign(ja, mediaSoon);

@@ -47,7 +47,7 @@ export const mediaDirector: Catalog = {
   // 必要なもの
   'Submodels or build steps': 'サブモデルまたは組み立て手順',
   'Details are picked from them. Without them, the video shows the whole model.': 'ディテールはここから選びます。ない場合、動画にはモデル全体だけが映ります。',
-  'With photos only, the details are skipped and each photo gets a gentle zoom.': '写真だけの場合、ディテールのシーンは省かれ、写真ごとにゆっくりズームします。',
+  'With photos only, the details are skipped and each photo gets a gentle zoom.': '写真だけの場合、ディテールは省かれ、写真ごとにゆっくりズームします。',
   'Photos alone can’t show build steps.': '写真だけでは組み立て手順を見せられません。',
   'Only offered when the file has real build steps. The order is never made up.': 'ファイルに実際の組み立て手順があるときだけ選べます。順番を勝手に作ることはありません。',
   // カメラプリセット (3Dビューアのパーツ「Focus」ボタンとはキーを分ける)

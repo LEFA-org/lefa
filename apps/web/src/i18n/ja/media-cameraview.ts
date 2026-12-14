@@ -13,9 +13,9 @@ export const mediaCameraView: Catalog = {
   'From here the model would leave the frame, so this cut uses Auto for now. Press Fit model to bring it back.':
     'この位置ではモデルが画面の外に出るため、このカットは今は自動で動きます。「モデル全体を表示」を押すと戻ります。',
   '{name} is turned off in Detail spots, so this cut uses Auto for now. Turn it on, or pick another detail.':
-    'ディテールのシーンで{name}がオフになっているため、このカットは今は自動で動きます。オンにするか、別のディテールを選んでください。',
+    'ディテールで{name}がオフになっているため、このカットは今は自動で動きます。オンにするか、別のディテールを選んでください。',
   '{name} isn’t in Detail spots anymore, so this cut uses Auto for now. Pick another detail.':
-    'ディテールのシーンに{name}がなくなったため、このカットは今は自動で動きます。別のディテールを選んでください。',
+    'ディテールに{name}がなくなったため、このカットは今は自動で動きます。別のディテールを選んでください。',
   'Edit the {view}': '{view}を編集',
   'Cut to place the camera for': 'カメラを決めるカット',
   'Cut {n} · {name} · {sec} s': 'カット{n} · {name} · {sec}秒',

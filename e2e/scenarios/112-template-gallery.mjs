@@ -2,7 +2,7 @@
 // 카드 8장은 사람의 모델로 그린 그림(템플릿마다 다르다) · 이름 · 새 한 줄 · "20 s · 3 scenes", 고른 카드는 체크와 링, 라디오 그룹(←/→, Enter) →
 // 카드를 누르면 확인창 없이 바로 적용하고 "무엇이 남고 무엇이 바뀌었는지" 토스트의 Undo → 단계 없는 파일(올린 모델)은 Assembly Preview가
 // 이유 한 줄로 잠기고 눌러도 조용히 바뀌지 않는다 · 변환 중(상태를 되돌려 본다)에는 갤러리가 그대로 열리고 카드는 자리 표시 · 안내 글이 바뀐다 →
-// 변환 중에 만든 프로젝트는 모델이 준비되면 "다시 적용" 토스트가 한 번만 물어보고 Apply again이 적용한다 → 폰 390px: 미리보기 아래 가로 띠(스냅 스크롤 · 44px).
+// 변환 중에 만든 프로젝트는 모델이 준비되면 "다시 적용" 토스트가 한 번만 물어보고 Apply template again이 적용한다 → 폰 390px: 미리보기 아래 가로 띠(스냅 스크롤 · 44px).
 // axe(어둡게, 심각 · 치명 0). 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
@@ -259,12 +259,12 @@ export default {
     }
     await axe(p, 'dark converting gallery');
 
-    // 7. 변환이 끝난 뒤 묻기 (결정 9): 변환 중에 만든 표시를 넣고 열면 "Apply the template again?" — Apply again이 같은 템플릿으로 다시
+    // 7. 변환이 끝난 뒤 묻기 (결정 9): 변환 중에 만든 표시를 넣고 열면 "Apply the template again?" — Apply template again이 같은 템플릿으로 다시
     { sql(`update media_projects set snapshot = jsonb_set(snapshot, '{direction}', jsonb_set(coalesce(snapshot->'direction', '{"frontYawDeg":null}'::jsonb), '{builtWhileConverting}', 'true'::jsonb), true) where id = '${id}'`);
       await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
       const ask = p.locator('.ult-toast').filter({ hasText: 'The model is ready. Apply the template again?' });
       await ask.waitFor(); await axe(p, 'dark re-apply toast');
-      await ask.getByRole('button', { name: 'Apply again' }).click();
+      await ask.getByRole('button', { name: 'Apply template again' }).click();
       await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Showcase' }).waitFor();
       await saved(p);
       await p.reload(); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
@@ -274,7 +274,7 @@ export default {
       await p.reload(); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
       await p.locator('.ult-toast').filter({ hasText: 'The model is ready. Apply the template again?' }).getByRole('button').last().click(); // 닫기
       await p.waitForTimeout(100);
-      expect(await p.getByText('Apply again').count() === 0, 'the prompt stays after closing');
+      expect(await p.getByText('Apply template again').count() === 0, 'the prompt stays after closing');
     }
 
     // 8. 폰 390px (EDM01): 미리보기 아래 세로 리스트 — 한 줄에 썸네일 · 이름 · 길이, 44px, 화면은 가로로 넘치지 않는다

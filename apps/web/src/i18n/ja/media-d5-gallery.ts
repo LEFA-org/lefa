@@ -20,7 +20,7 @@ export const mediaD5Gallery: Catalog = {
   '1 scene': '1シーン',
   '{n} scenes': '{n}シーン',
   // 変換後の再適用 (決定9) — 問いの文は media-d5-engine
-  'Apply again': 'もう一度適用',
+  'Apply template again': 'もう一度適用',
   // すぐに適用するトースト (決定1)
   'Template changed to {name}': 'テンプレートを{name}に変えました',
   // 現在のテンプレートのメモ行 (選択したカードの下)
