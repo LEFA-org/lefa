@@ -156,8 +156,12 @@ export default {
       expect(scenes === 4, `Quick “+” made ${scenes} scenes`);
       await axe(q, 'dark quick with media');
 
-      // 7. 스틸 (세 번째 장면 · 6.5 s): 가운데는 빨간 영상, 오른쪽 위는 초록 로고
-      await openExport(q, base, project, 'kind=image&frame=200');
+      // 7. 스틸 (세 번째 장면): 가운데는 빨간 영상, 오른쪽 위는 초록 로고.
+      // 로고는 마지막 장면이 시작할 때 0.3초(9프레임) 페이드로 들어온다 (템플릿이 정한다) — 프레임을 박아 두면 장면이 옮겨질 때 페이드 한가운데를 찍어 초록이 빨강과 섞인다.
+      // 그래서 로고 클립의 시작 + 페이드 길이를 프로젝트에서 읽고, 그보다 3프레임 뒤를 찍는다
+      const stillFrame = Number(sqlRun(`select (c->>'startFrame')::int + (c->>'fadeInFrames')::int + 3 from media_projects, jsonb_array_elements(snapshot->'tracks') t, jsonb_array_elements(t->'clips') c where id = '${id}' and t->>'id' = 'track-overlay-logo' limit 1`));
+      expect(Number.isInteger(stillFrame) && stillFrame > 0, `no logo clip in the project: ${stillFrame}`);
+      await openExport(q, base, project, `kind=image&frame=${stillFrame}`);
       const checks = await q.getByTestId('export-checks').innerText();
       expect(checks.includes('All files are here'), `checks: ${checks}`);
       await q.getByRole('radio', { name: 'PNG' }).click();

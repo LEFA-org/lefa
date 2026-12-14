@@ -169,7 +169,7 @@ export default {
     expect(await m.getByTestId('phone-scene').count() === theirs - 1, 'the phone scene strip is wrong');
     await m.getByText('Timeline and keyframes need a bigger screen').waitFor();
     await m.getByTestId('phone-scene').nth(1).click();
-    await m.getByLabel('Length').selectOption('2');
+    await m.getByRole('combobox', { name: 'Length' }).selectOption('2'); // 'Length'는 칩 그룹(aria-label)에도 붙어 있어 getByLabel은 둘을 잡는다
     await saved(m);
     const small = await m.evaluate(() => [...document.querySelectorAll('.lf-mle--phone button, .lf-mle--phone a, .lf-mle--phone select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 44 || r.width < 44); }).map((e) => e.getAttribute('aria-label') || e.textContent?.trim()).slice(0, 5));
     expect(!small.length, `targets smaller than 44px on the phone: ${small.join(', ')}`);

@@ -9,7 +9,7 @@ import { editorTab } from '../lib.mjs';
 const LDR = ['0 Studio words', '0 Name: studio-words.ldr', '0 Author: e2e', '', '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3004.dat', '1 1 40 0 0 1 0 0 0 1 0 0 0 1 3022.dat', ''].join('\n');
 const SCRIPT = { ko: /[가-힣]/, ja: /[぀-ヿ一-鿿]/ };
 // 남아 있어도 되는 것: 데이터(E2E …) · 고유명사 · 기술 표기 · 숫자가 든 것
-const KEEP = /E2E|LEFA|Lefa|BrickLink|Rebrickable|LDraw|Litor|Instagram|Flickr|Gmail|PDF|CSV|XML|MPD|LDR|\.io|\.ldr|\.mpd|\.zip|^Studio$|^yourname$|@|https?:|\d|Wanted|Clockwork Dragon|Long-Nose Truck|^3D$|^(moc|original|diorama|minifig-scale|microscale|technic|brickheadz|steampunk|car|truck|supercar|motorcycle|aircraft|ship|tractor|Red|Blue)$/;
+const KEEP = /E2E|LEFA|Lefa|BrickLink|Rebrickable|LDraw|Litor|Instagram|Flickr|Gmail|PDF|CSV|XML|MPD|LDR|\.io|\.ldr|\.mpd|\.zip|^Studio$|^yourname$|@|https?:|\d|Wanted|Clockwork Dragon|Long-Nose Truck|Kraken|Gamma ship|Beta tower|Alpha castle|A post that stays in Studio|Gatehouse walls|the keep is up|^3D$|^(moc|original|diorama|minifig-scale|microscale|technic|brickheadz|steampunk|car|truck|supercar|motorcycle|aircraft|ship|tractor|Red|Blue)$/;
 // (태그 제안 · LDraw 색 이름은 데이터라 그대로 둔다 — 번역은 따로 정할 일)
 
 export default {

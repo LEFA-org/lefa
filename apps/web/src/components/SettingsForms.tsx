@@ -73,7 +73,7 @@ export function TokenForm({ origin }: { origin: string }) {
   const { toast } = useToast(); const t = useT();
   return (
     <div className="lf-stack">
-      <form action={action} className="lf-row" style={{ alignItems: 'flex-end' }}>
+      <form action={action} className="lf-row lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <Field label={t('Token name')}><Input name="name" placeholder={t('Litor on my laptop')} maxLength={60} /></Field>
         <Checkbox name="readOnly" label={t('Read only')} />
         <Button type="submit" variant="primary" loading={pending} leadingIcon={<KeyRound size={16} />}>{t('Create token')}</Button>
