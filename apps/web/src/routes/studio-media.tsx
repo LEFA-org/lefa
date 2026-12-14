@@ -101,7 +101,7 @@ function Jobs({ d: { jobs, usage, creator, hasSamples } }: { d: Data }) {
 
 function Empty({ hasSamples }: { hasSamples: boolean }) {
   const t = useT();
-  const sizes: [string, string][] = [['1:1', 'Square · feed'], ['4:5', 'Portrait · Instagram'], ['9:16', 'Vertical · Reels, Shorts'], ['16:9', 'Wide · YouTube']];
+  const sizes: [string, string][] = [['1:1', 'Square · Instagram feed'], ['4:5', 'Portrait'], ['9:16', 'Vertical · Reels, Shorts'], ['16:9', 'Wide · YouTube']];
   return <>
     <section className="lf-panel lf-stack lf-mempty">
       <span className="lf-mempty__icon" aria-hidden><Clapperboard size={20} /></span>

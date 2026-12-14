@@ -25,7 +25,7 @@ function linear(c: Ctx, s: Size, top: string, bottom: string) {
 function flat(c: Ctx, _s: Size, color: string) { c.fillStyle = color; c.fillRect(0, 0, _s.width, _s.height); }
 
 export const ASPECT_INFO: Record<MediaAspect, { name: string; use: string }> = {
-  '1:1': { name: 'Square', use: 'Instagram feed, X' }, '4:5': { name: 'Portrait', use: 'Instagram feed' },
+  '1:1': { name: 'Square', use: 'Instagram feed, X' }, '4:5': { name: 'Portrait', use: 'Tall feed posts' },
   '9:16': { name: 'Vertical', use: 'Reels, Shorts, TikTok, Stories' }, '16:9': { name: 'Wide', use: 'YouTube, X, websites' },
 };
 export const BG_NAME: Record<MediaBackground, string> = { studio_light: 'Studio light', studio_dark: 'Studio dark', warm_paper: 'Warm paper', brick_red: 'Brick red', sky: 'Sky', sunny: 'Sunny', transparent: 'Transparent' };

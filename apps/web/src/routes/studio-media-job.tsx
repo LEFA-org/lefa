@@ -197,7 +197,7 @@ export default function MediaJob() {
                 <h2 className="lf-mpanel__title">{t('Make another')}</h2>
                 <p className="lf-caption">{t('Same settings, different size — or switch to an image.')}</p>
                 <div className="lf-row lf-row--wrap">
-                  <LinkButton href={editHref('&kind=image&aspect=4:5')} size="sm">{t('{aspect} image', { aspect: '4:5' })}</LinkButton>
+                  <LinkButton href={editHref('&kind=image&aspect=1:1')} size="sm">{t('{aspect} image', { aspect: '1:1' })}</LinkButton>
                   <LinkButton href={editHref('&kind=video&aspect=16:9')} size="sm">{t('{aspect} video', { aspect: '16:9' })}</LinkButton>
                   <LinkButton href={editHref(`&kind=${job.kind}`)} variant="ghost" size="sm">{t('Edit settings')}</LinkButton>
                 </div>
