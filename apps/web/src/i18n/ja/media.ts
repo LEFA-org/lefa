@@ -122,7 +122,7 @@ export const media: Catalog = {
   'Your media': 'あなたのメディア', 'Open {title}': '{title}を開く', 'The tab was closed before it finished': '完成前にタブが閉じられました', 'No videos yet.': 'まだ動画はありません。', 'No images yet.': 'まだ画像はありません。',
   '{used} · no limit': '{used} · 上限なし', '{used} of {limit}': '{limit}中{used}', 'Rendering · {pct}%': '作成中 · {pct}%',
   'No media yet': 'まだメディアはありません', 'Make a still image or a turntable video from any work with a 3D model. Pick a size for where you post, a background and an angle — the preview is the file you get.': '3Dモデルのある作品から画像や回転動画を作りましょう。投稿先に合わせたサイズ、背景、角度を選べば — プレビューがそのまま受け取るファイルです。',
-  'Sizes you can make': '作れるサイズ', 'Square · feed': '正方形 · フィード', 'Portrait · Instagram': '縦長 · Instagram', 'Vertical · Reels, Shorts': '縦全面 · リール、ショート', 'Wide · YouTube': '横長 · YouTube',
+  'Sizes you can make': '作れるサイズ', 'Square · Instagram feed': '正方形 · Instagramフィード', 'Tall feed posts': '縦長のフィード投稿', 'Vertical · Reels, Shorts': '縦全面 · リール、ショート', 'Wide · YouTube': '横長 · YouTube',
 
   // サーバー · 描画エラー
   'Some of those settings can’t be used. Check them and try again.': '使えない設定があります。確認してもう一度お試しください。', 'A transparent background is only for PNG images.': '透明背景はPNG画像のみです。', 'This work has no 3D model yet.': 'この作品にはまだ3Dモデルがありません。',

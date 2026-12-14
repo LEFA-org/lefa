@@ -22,6 +22,15 @@ describe('media-scene templates', () => {
     }
   });
 
+  // 카드에 보이는 기본 비율 = aspects[0]: 설명서 홍보는 인스타그램 피드(1:1), 나머지는 그대로
+  it('shows 1:1 as the default shape of Instructions Promo and keeps the other templates’ defaults', () => {
+    const first = (slug: string) => MEDIA_TEMPLATES.find((t) => t.slug === slug)!.aspects[0];
+    expect(first('instructions-promo-light')).toBe('1:1');
+    expect(first('cinematic-reveal')).toBe('9:16');
+    expect(first('hero-reveal')).toBe('9:16');
+    expect(first('assembly-preview')).toBe('9:16');
+  });
+
   // 디렉터 레시피는 모델 사실(디테일 묶음)에 따라 장면이 달라진다 — test/media-director.test.ts
   it('builds a valid, editable project for every template × aspect, with and without a model', () => {
     for (const t of MEDIA_TEMPLATES.filter((x) => !x.director && !x.photoFirst)) for (const aspect of MEDIA_ASPECTS) for (const hasModel of [true, false]) {

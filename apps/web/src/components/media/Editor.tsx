@@ -93,7 +93,7 @@ function TurnPreview({ stage, seconds, clockwise, ready }: { stage: RefObject<St
 export function Editor({ mode, kind, onKind, work, creator, credit, initial, workPanel, notices, usage, busy, disabled, queue, onMake, onCancel }: Props) {
   const t = useT(); const narrow = useNarrow(); const sample = mode === 'sample';
   const stage = useRef<StageHandle>(null);
-  const [aspect, setAspect] = useState<MediaAspect>(initial?.aspect ?? (kind === 'video' ? '9:16' : '4:5'));
+  const [aspect, setAspect] = useState<MediaAspect>(initial?.aspect ?? (kind === 'video' ? '9:16' : '1:1'));
   const [background, setBackground] = useState<MediaBackground>(initial?.background ?? 'studio_light');
   const [title, setTitle] = useState(initial?.text?.title ?? true);
   const [byline, setByline] = useState(sample ? true : initial?.text?.byline ?? true);

@@ -122,7 +122,7 @@ export const media: Catalog = {
   'Your media': '내 미디어', 'Open {title}': '{title} 열기', 'The tab was closed before it finished': '끝나기 전에 탭이 닫혔어요', 'No videos yet.': '아직 영상이 없어요.', 'No images yet.': '아직 이미지가 없어요.',
   '{used} · no limit': '{used}개 · 한도 없음', '{used} of {limit}': '{limit}개 중 {used}개', 'Rendering · {pct}%': '만드는 중 · {pct}%',
   'No media yet': '아직 미디어가 없어요', 'Make a still image or a turntable video from any work with a 3D model. Pick a size for where you post, a background and an angle — the preview is the file you get.': '3D 모델이 있는 작품으로 이미지나 회전 영상을 만드세요. 올릴 곳에 맞는 크기, 배경, 각도를 고르면 — 미리보기가 그대로 받는 파일이에요.',
-  'Sizes you can make': '만들 수 있는 크기', 'Square · feed': '정사각 · 피드', 'Portrait · Instagram': '세로 · Instagram', 'Vertical · Reels, Shorts': '세로 전체 · 릴스, 쇼츠', 'Wide · YouTube': '가로 · YouTube',
+  'Sizes you can make': '만들 수 있는 크기', 'Square · Instagram feed': '정사각 · Instagram 피드', 'Tall feed posts': '세로 피드 게시물', 'Vertical · Reels, Shorts': '세로 전체 · 릴스, 쇼츠', 'Wide · YouTube': '가로 · YouTube',
 
   // 서버 · 렌더 오류
   'Some of those settings can’t be used. Check them and try again.': '쓸 수 없는 설정이 있어요. 확인하고 다시 해 보세요.', 'A transparent background is only for PNG images.': '투명 배경은 PNG 이미지에만 있어요.', 'This work has no 3D model yet.': '이 작품에는 아직 3D 모델이 없어요.',
