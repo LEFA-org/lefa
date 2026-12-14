@@ -99,3 +99,5 @@ ORDER.push('154-media-ft-audio'); Object.assign(NEEDS, { '154-media-ft-audio': [
 ORDER.push('155-media-physical-p1'); Object.assign(NEEDS, { '155-media-physical-p1': [] });
 // Media Lab 실물 창작자 P2 (D17): Detail Reveal(점 찍기 · 끌기 · Zoom level · Hold time · 3개 한도 · 미리보기 = 내보내기) · Final Brick(영상 Speed · 소리 흐림 · 한 줄 + Speed up to fit · 마지막 벽돌 느리게 · Credit line) · Fine-tune Speed · 휴대폰
 ORDER.push('157-media-physical-p2'); Object.assign(NEEDS, { '157-media-physical-p2': [] });
+// Media Lab 실물 창작자 P3 (D18): Technique Tutorial(단계 · 설명 · 부품 칩 · 순서 · 8개 한도 · 번호 모양 · 시간 · Ending · 크레딧 시작 칩) · Photo carousel(슬라이드 이동 · Carousel 내보내기: 받은 zip 안의 PNG 10개와 크기 · 이미지 1개만 센다 · 서버에 올리지 않는다 · 미리보기 = 슬라이드) · 휴대폰
+ORDER.push('158-media-physical-p3'); Object.assign(NEEDS, { '158-media-physical-p3': [] });

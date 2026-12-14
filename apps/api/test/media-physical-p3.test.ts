@@ -204,6 +204,12 @@ describe('캐러셀 슬라이드 ↔ 장면', () => {
 });
 
 describe('템플릿 바꾸기 · 갤러리 잠금', () => {
+  it('Technique Tutorial ↔ Photo carousel: 단계 · 설명 · 부품 · 번호 모양 · 시간 · Ending을 이어 간다', () => {
+    let s = ok(setStepCaption(tut(4), 1, 'Keep this')); s = ok(setStepParts(s, 1, 'a, b')); s = ok(setNumberStyle(s, 'of')); s = ok(setTimePerStep(s, 5)); s = ok(setEnding(s, 'instructions'));
+    const car = applyTemplate(s, 'photo-carousel', 'keep-content', {}).snapshot; const t = techniqueOf(car)!; valid(car);
+    expect(t.carousel).toBe(true); expect(t.steps.map((x) => x.caption)).toEqual(['', 'Keep this', '', '']); expect(t.steps[1]!.parts).toBe('a, b'); expect(t.numberStyle).toBe('of'); expect(t.timeS).toBe(5); expect(t.ending).toBe('instructions');
+    const back = techniqueOf(applyTemplate(car, 'technique-tutorial', 'keep-content', {}).snapshot)!; expect(back.carousel).toBe(false); expect(back.steps[1]!.caption).toBe('Keep this');
+  });
   it('사진 한 장이면 둘 다 고를 수 있다 (사진이 없으면 "Needs 1 photo")', () => {
     for (const slug of ['technique-tutorial', 'photo-carousel'] as const) {
       expect(templateAvailability(slug, { hasSteps: null, modelState: null, hasModel: false, photos: 1 }).ok).toBe(true);

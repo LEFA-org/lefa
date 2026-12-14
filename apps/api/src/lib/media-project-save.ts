@@ -109,7 +109,7 @@ export type LoadedSnapshot = { project: ProjectDetail; snapshot: ProjectSnapshot
 
 /**
  * 모델 뒤의 공개 작품 주소 (엔딩 카드의 work-link — 계획 3.5): 프로젝트의 3D 모델(첫 모델 파일)이 이 사람의 작품 버전이고 그 작품이 목록에 나오는 공개일 때만.
- * 비공개 · 초안 · 링크 공개 · 숨김 · 정지 · 샘플(남의 작품) · Media Lab에 올린 모델(숨은 작품 — 공개할 수 없다) · 이어 둔 작품이 없는 사진만 프로젝트는 null — 지어내지 않는다. 모델이 없어도 이어 둔 내 작품이 공개이면 그 주소 (P3).
+ * 비공개 · 초안 · 링크 공개 · 숨김 · 정지 · 샘플(남의 작품) · Media Lab에 올린 모델(숨은 작품 — 공개할 수 없다) · 이어 둔 작품이 없는 사진만 프로젝트는 null — 지어내지 않는다. 모델이 없어도 이어 둔 내 작품이 공개이면 그 주소 (P3 — Technique의 Full instructions. 템플릿을 고른 뒤 다시 열지 않아도 켜지게 템플릿을 가리지 않는다).
  * 주소는 짧은 주소 <호스트>/r/<slug> (ML-106): 이 작품의 줄이 없으면 여기서 만든다 (주인이 자기 프로젝트를 열 때만 오는 곳). slug를 끝내 못 만들면 긴 작품 주소
  */
 export async function publicWorkLink(projectId: string, userId: string, x: Exec = db): Promise<string | null> {

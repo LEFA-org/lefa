@@ -54,6 +54,8 @@ describe.skipIf(!url)('media lab physical P3: photo carousel export', () => {
     const s = page.snapshot as Snap;
     expect(s.templateSlug).toBe('photo-carousel'); expect(s.scenes.every((x) => x.mediaBox)).toBe(true);
     expect(page.kind).toBe('carousel'); // Photo carousel 프로젝트는 이 종류로 열린다
+    // Full instructions의 주소: 모델 파일이 없어도 이어 둔 내 작품이 공개이면 work.link가 온다 (Technique 템플릿만 — 다른 사진 프로젝트는 그대로 주소 없음)
+    expect(s.work.link).toMatch(/\/r\/|\/projects\//);
   });
 
   it('a carousel export takes ONE image of the month (videos untouched), carries the carousel size in settings, and is one job at a time', async () => {

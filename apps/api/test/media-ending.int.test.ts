@@ -101,14 +101,17 @@ describe.skipIf(!url)('ending card: the public work address', () => {
     expect(await quickLink(id)).toBe(await address());
   });
 
-  it('no address for a sample model, someone else’s work or a project without a 3D model', async () => {
+  it('no address for a sample model, someone else’s work or a project without a 3D model and without a linked work', async () => {
     const { id } = await create();
     const model = (await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, id))).find((x) => x.kind === 'model')!;
     await db.update(t.mediaProjectAssets).set({ meta: { ...(model.meta as object), sample: true } }).where(o.eq(t.mediaProjectAssets.id, model.id));
     expect(await quickLink(id)).toBeUndefined();
     await db.update(t.mediaProjectAssets).set({ meta: model.meta, revisionId: otherRevision }).where(o.eq(t.mediaProjectAssets.id, model.id));
     expect(await quickLink(id)).toBeUndefined();
+    // 모델 파일이 없는 프로젝트: 이어 둔 내 작품이 공개이면 그 주소 (실물 창작자 P3 — Technique의 Full instructions). 이어 둔 작품이 없으면 주소 없음
     await db.delete(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.id, model.id));
+    expect(await quickLink(id)).toMatch(/\/r\/|\/projects\//);
+    await db.update(t.mediaProjects).set({ workId: null }).where(o.eq(t.mediaProjects.id, id));
     expect(await quickLink(id)).toBeUndefined();
   });
 

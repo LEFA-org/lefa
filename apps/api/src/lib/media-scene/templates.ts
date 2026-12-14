@@ -11,7 +11,7 @@ import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK,
 import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
 import type { PhotoBuild } from './photo-templates';
 import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
-import { buildTechnique } from './photo-p3';
+import { buildTechnique, isTechniqueTemplate, techniqueOf } from './photo-p3';
 import { P3_CONFIG } from '../media-physical-p3-config';
 import { P2_CONFIG } from '../media-physical-p2-config';
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
@@ -798,6 +798,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 모델 투어: 사람이 고른 배치(direction.tourLayout)는 다시 만들어도 그대로 (이번에 배치를 정해 넘기지 않았으면)
   const chosenLayout = existing.direction?.tourLayout;
   if (slug === 'hero-reveal' && chosenLayout && !o.tour?.layout) input.tour = { ...o.tour, layout: chosenLayout };
+  // Technique Tutorial ↔ Photo carousel: 같은 단계라 설명 · 부품 · 번호 모양 · 시간 · Ending을 이어 간다 (P3)
+  const carried = isTechniqueTemplate(slug) ? techniqueOf(existing) : null;
+  if (carried) Object.assign(input, { steps: carried.steps.map((x) => ({ photo: x.photo, caption: x.caption, parts: x.parts })), numberStyle: carried.numberStyle, timeS: carried.timeS, ending: carried.ending === 'instructions' ? 'instructions' : 'free' });
   const built = buildProjectFromTemplate(slug, input);
   // 옛 템플릿이 둔 그대로인 글자는 새 템플릿의 글자로 바꾼다 — 옛 장면 시간에 남으면 새 디테일 컷 · 다른 장면 위에 얹힌다. 사람이 고친 글자는 그대로
   // 옛 템플릿을 지금 비율로, 그리고 다른 비율로 만든 뒤 지금 비율로 다시 놓은 것 (Quick에서 비율을 한 번 바꾼 프로젝트도 알아본다)
