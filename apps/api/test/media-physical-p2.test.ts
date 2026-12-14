@@ -265,3 +265,16 @@ describe('setClipRate — Fine-tune의 영상 장면 배속', () => {
     expect(setClipRate(s, 'scene-final', 2).ok).toBe(false); expect(setClipRate(s, 'nope', 2).ok).toBe(false);
   });
 });
+
+describe('품질 점검 — 새 템플릿을 그대로 두면 고칠 것이 나오지 않는다 (크레딧 줄이 있어도)', () => {
+  it('비율 4개 × 두 템플릿 × 크레딧 줄 없음 · 있음', async () => {
+    const { runQualityCheck } = await import('../src/lib/media-scene/quality');
+    const { DEFAULT_BOUNDS } = await import('../src/lib/media-scene');
+    for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['detail-reveal', 'final-brick'] as const) for (const credit of [false, true]) {
+      let s = buildProjectFromTemplate(slug, { aspect, fps: FPS, hasModel: false, photos: ids(6), title: 'Gingerbread House', creator: 'Lefa Samples' }).snapshot;
+      if (credit) s = ok(setPhotoCredit(s, 'Design: Orion Pobursky (CC BY 2.0)'));
+      const r = runQualityCheck({ snapshot: s, aspect, bounds: DEFAULT_BOUNDS });
+      expect(r.items.filter((x) => x.severity === 'rework').map((x) => `${aspect} ${slug} credit=${credit}: ${x.id}`)).toEqual([]);
+    }
+  });
+});

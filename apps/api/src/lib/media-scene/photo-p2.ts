@@ -89,9 +89,9 @@ export function setDetailReveal(s: ProjectSnapshot, patch: { points?: FocusPoint
   const photo = patch.photo !== undefined ? patch.photo : d.photoId;
   if (photo && !s.assets.some((a) => a.id === photo && a.kind === 'image')) return { ok: false, reason: 'not-found' };
   const holdS = patch.holdS !== undefined ? clampHold(patch.holdS, P2_CONFIG.focus.hold) : d.holdS;
-  const bg = d.whole.environment.background;
-  const scenes = detailScenes({ photo, points: cleanPoints(pts), holdS, fps: s.fps, background: bg }).map((x) => (x.id === 'scene-final' ? { ...x, transition: d.final.transition, environment: d.final.environment, name: d.final.name } : x));
-  return placeScenes(s, scenes.map((x) => ({ ...x, environment: x.id === 'scene-final' ? d.final.environment : d.whole.environment })));
+  const scenes = detailScenes({ photo, points: cleanPoints(pts), holdS, fps: s.fps, background: d.whole.environment.background })
+    .map((x) => (x.id === 'scene-final' ? { ...x, name: d.final.name, environment: d.final.environment, transition: d.final.transition } : { ...x, environment: d.whole.environment }));
+  return placeScenes(s, scenes);
 }
 
 export const addDetailPoint = (s: ProjectSnapshot, x: number, y: number): OpResult => {
