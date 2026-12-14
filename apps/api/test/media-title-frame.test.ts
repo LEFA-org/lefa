@@ -34,7 +34,7 @@ describe('openFrameOf', () => {
   const photos = ['p1', 'p2', 'p3', 'p4', 'p5'];
   const buildAny = (slug: (typeof MEDIA_TEMPLATES)[number]['slug']) => buildProjectFromTemplate(slug, {
     aspect: '9:16', hasModel: !MEDIA_TEMPLATES.find((t) => t.slug === slug)!.photoFirst, modelAssetId: 'm1', photos, title: 'My Build', creator: 'me', partCount: 100,
-    before: 'p1', after: 'p5', photo: 'p1', photoDates: photos.map((_, i) => `2025-01-0${i + 1}`),
+    before: 'p1', after: 'p5', photo: 'p1', photoDates: Object.fromEntries(photos.map((id, i) => [id, `2025-01-0${i + 1}`])),
   }).snapshot;
 
   it.each(MEDIA_TEMPLATES.map((t) => t.slug))('%s: opens inside the first scene, never later', (slug) => {
