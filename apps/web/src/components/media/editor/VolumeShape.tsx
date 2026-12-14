@@ -5,7 +5,7 @@ import { Circle, CircleDot, Plus, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button, IconButton } from 'ultima-ds';
 import { AUDIO_KEY_CONFIG } from '@api/lib/media-ft-audio-config';
-import { addGainKey, flattenGainKeys, gainKeysOf, moveGainKey, removeGainKey, type Clip, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
+import { addGainKey, flattenGainKeys, gainKeysOf, levelAtFrame, moveGainKey, removeGainKey, type Clip, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
 import { useT } from '@/lib/i18n';
 import { NumberField } from './fields';
 import { Stepper } from './Stepper';
@@ -25,7 +25,8 @@ export function VolumeShape({ s, clip: c, locked, frame, run, compact }: {
   const base = c.audioGain; const pct = (g: number) => Math.round(base * g * 100);
   const tAbs = (f: number) => clockTenths(c.startFrame + f, s.fps);
   const secs = (f: number) => Number(((c.startFrame + f) / s.fps).toFixed(2));
-  const first = c.fadeInFrames > 0 ? 0 : 1; const last = c.fadeOutFrames > 0 ? 0 : 1;
+  // 양 끝 줄의 크기는 실제 선의 높이 (페이드 · 0프레임 · 끝 프레임의 점까지) — 같은 자리에 저장한 점이 있으면 그 점이 그 줄이라 끝 줄을 따로 그리지 않는다
+  const startKey = keys[0]?.frame === 0; const endKey = keys.at(-1)?.frame === c.durationFrames;
   const sid = (i: number) => (sel?.clipId === c.id && sel.index === i ? i : null);
   const put = (r: OpResult, key?: string) => { if (r.ok) { setNote(null); return run({ type: 'replace', snapshot: r.snapshot, ...(key ? { coalesceKey: key } : {}) }); } return false; };
 
@@ -70,7 +71,7 @@ export function VolumeShape({ s, clip: c, locked, frame, run, compact }: {
     <li className="lf-ftv-row lf-ftv-row--edge" data-testid={testId}>
       <span className="lf-ftv-dot" aria-hidden><Circle size={14} /></span>
       <span className="lf-ftv-time">{tAbs(frameAt)}</span>
-      <span className="lf-ftv-level" aria-label={label}>{t('{n} %', { n: Math.round(base * level * 100) })}</span>
+      <span className="lf-ftv-level" aria-label={label}>{t('{n} %', { n: Math.round(level * 100) })}</span>
       <span className="lf-ftv-spacer" aria-hidden />
     </li>
   );
@@ -78,7 +79,7 @@ export function VolumeShape({ s, clip: c, locked, frame, run, compact }: {
     <div className="lf-ftv" data-testid="volume-shape" data-compact={compact || undefined}>
       <p className="lf-caption lf-ftv-note">{t('Drag the line on the music row. Double-click the line to add a point. Select a point and press Delete to remove it.')}</p>
       <ol className="lf-ftv-list" aria-label={t('Volume points')}>
-        {edge(t('Start of the line, set by Fade in'), 0, first, 'volume-edge-start')}
+        {!startKey && edge(t('Start of the line, set by Fade in'), 0, levelAtFrame(c, 0), 'volume-edge-start')}
         {keys.map((k, i) => {
           const prev = keys[i - 1]?.frame ?? 0; const next = keys[i + 1]?.frame ?? c.durationFrames;
           const on = sid(i) === i; const name = t('Volume point {n} of {count}', { n: i + 1, count: keys.length });
@@ -87,7 +88,7 @@ export function VolumeShape({ s, clip: c, locked, frame, run, compact }: {
               <button type="button" className="lf-ftv-dot" aria-pressed={on} aria-label={`${name}, ${tAbs(k.frame)}`} onClick={() => select(on ? null : { clipId: c.id, index: i })} data-testid="volume-point-pick">
                 {on ? <CircleDot size={14} aria-hidden /> : <Circle size={14} aria-hidden />}
               </button>
-              <NumberField id={`vp-${c.id}-${i}-t`} value={secs(k.frame)} min={secs(prev + 1)} max={secs(Math.max(prev + 1, next - 1))} step={0.1} unit="s" testId="volume-point-time" label={t('Time of {name}', { name })}
+              <NumberField id={`vp-${c.id}-${i}-t`} value={secs(k.frame)} min={secs(i === 0 ? 0 : prev + 1)} max={secs(i === keys.length - 1 ? c.durationFrames : Math.max(prev + 1, next - 1))} step={0.1} unit="s" testId="volume-point-time" label={t('Time of {name}', { name })}
                 onCommit={(n) => put(moveGainKey(s, c.id, i, { frame: Math.round(n * s.fps) - c.startFrame }), `audio:${c.id}:key-${i}-time`)} />
               <NumberField id={`vp-${c.id}-${i}-l`} value={pct(k.gain)} min={0} max={Math.max(1, pct(1))} step={5} unit="%" testId="volume-point-level" label={t('Level of {name}', { name })}
                 onCommit={(n) => (base > 0 ? put(moveGainKey(s, c.id, i, { gain: n / (base * 100) }), `audio:${c.id}:key-${i}-level`) : false)} />
@@ -96,7 +97,7 @@ export function VolumeShape({ s, clip: c, locked, frame, run, compact }: {
             </li>
           );
         })}
-        {edge(t('End of the line, set by Fade out'), c.durationFrames, last, 'volume-edge-end')}
+        {!endKey && edge(t('End of the line, set by Fade out'), c.durationFrames, levelAtFrame(c, c.durationFrames), 'volume-edge-end')}
       </ol>
       <div className="lf-ftv-acts">
         <Button size={compact ? 'lg' : 'sm'} variant="secondary" leadingIcon={<Plus size={14} />} disabled={locked || atLimit} onClick={addHere} data-testid="volume-add">{t('Add at playhead')}</Button>

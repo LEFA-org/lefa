@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { transitionMix } from '../src/lib/media-export';
 import { TRANSITION_CONFIG } from '../src/lib/media-ft-transition-config';
 import {
-  KIND_TYPE, TRANSITION_KINDS, buildProjectFromTemplate, evaluate, isDirectional, makeTransition, remapFps, sortedScenes, transitionChoiceOf, transitionDirOf, validateSnapshot,
+  KIND_TYPE, TRANSITION_KINDS, buildProjectFromTemplate, evaluate, isDirectional, makeTransition, transitionEquals, remapFps, sortedScenes, transitionChoiceOf, transitionDirOf, validateSnapshot,
   type ProjectSnapshot, type Transition,
 } from '../src/lib/media-scene';
 
@@ -54,6 +54,16 @@ describe('transition storage', () => {
       expect(Object.values(mid).every((v) => v === null || typeof v === 'number' || typeof v === 'object'), c).toBe(true);
     }
     expect(TRANSITION_CONFIG.choices).not.toContain('blur-whip'); // left out of the first round (Safari canvas filter)
+  });
+});
+
+describe('transitionEquals', () => {
+  it('compares the fields, not the key order, and reads a missing side as the right', () => {
+    expect(transitionEquals({ type: 'slide', kind: 'push', durationFrames: 10, dir: 'up' }, { dir: 'up', durationFrames: 10, kind: 'push', type: 'slide' })).toBe(true);
+    expect(transitionEquals({ type: 'slide', durationFrames: 10 }, { type: 'slide', durationFrames: 10, dir: 'right' })).toBe(true);
+    expect(transitionEquals({ type: 'slide', durationFrames: 10 }, { type: 'slide', durationFrames: 10, dir: 'left' })).toBe(false);
+    expect(transitionEquals({ type: 'slide', kind: 'wipe', durationFrames: 10 }, { type: 'slide', kind: 'push', durationFrames: 10 })).toBe(false);
+    expect(transitionEquals({ type: 'fade', durationFrames: 10 }, { type: 'fade', durationFrames: 12 })).toBe(false);
   });
 });
 

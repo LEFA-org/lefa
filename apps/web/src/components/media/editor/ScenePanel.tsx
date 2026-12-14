@@ -72,8 +72,8 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
         {SCENE_BACKGROUNDS.map((b) => <option key={b} value={b}>{t(BG_NAME[b])}</option>)}
       </NativeSelect></dd>
       <dt><label htmlFor={id('light')}>{t('Lighting')}</label></dt><dd><LightingSelect id={id('light')} scene={sc} update={update} /></dd>
-      <dt><label htmlFor={id('tr')}>{t('Transition in')}</label></dt>
-      <dd><Button id={id('tr')} size="lg" variant="secondary" aria-haspopup="dialog" onClick={() => setTrOpen(true)} data-testid="phone-transition">{trLabel}</Button></dd>
+      <dt id={id('tr-l')}>{t('Transition in')}</dt>
+      <dd><Button id={id('tr')} size="lg" variant="secondary" aria-haspopup="dialog" aria-labelledby={`${id('tr-l')} ${id('tr')}`} onClick={() => setTrOpen(true)} data-testid="phone-transition">{trLabel}</Button></dd>
     </dl>
     {trOpen && <TransitionSheet snapshot={s} sceneId={sc.id} sceneLabel={`${sortedScenes(s.scenes).indexOf(sc) + 1}. ${t(sc.name)}`} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} onClose={() => setTrOpen(false)} />}
     </>

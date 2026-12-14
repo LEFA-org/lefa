@@ -2,7 +2,7 @@
 // 사용자의 글자 · 음원 클립은 조용히 지우지 않는다 — 길이를 줄여 클립이 끝 밖으로 밀리면 거절한다
 import { DEFAULT_BOUNDS, sceneCameraKeys } from './evaluate';
 import { splitTextAnim } from './text-anim';
-import { sliceGainKeys, withGainKeys } from './gain-keys';
+import { sliceGainKeys, withGainKeys, withResizedKeys } from './gain-keys';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
@@ -75,7 +75,7 @@ function fitClips(s: ProjectSnapshot): OpResult {
     clips: t.clips.map((c) => {
       const end = c.startFrame + c.durationFrames; if (end <= s.durationFrames) return c;
       const d = s.durationFrames - c.startFrame;
-      return withGainKeys({ ...c, durationFrames: d, outFrame: c.inFrame + d, fadeOutFrames: Math.min(c.fadeOutFrames, d) }, sliceGainKeys(c.gainKeys, c.durationFrames, 0, d));
+      return withResizedKeys(c, { ...c, durationFrames: d, outFrame: c.inFrame + d, fadeOutFrames: Math.min(c.fadeOutFrames, d) });
     }),
   }));
   const markers = s.markers?.filter((m) => m.frame < s.durationFrames);

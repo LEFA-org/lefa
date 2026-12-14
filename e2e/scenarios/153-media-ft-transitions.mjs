@@ -154,6 +154,7 @@ export default {
     await blocks(p).first().focus(); await p.keyboard.press('Backspace');
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="tl-transition"]').length === 0);
     expect(await chip(panel, 'Cut').getAttribute('aria-checked') === 'true' && await panel.getByTestId('transition-length').count() === 0, 'Backspace on the block did not make it a Cut');
+    await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'tl-scene', null, { timeout: 3000 }); // 초점이 body로 떨어지지 않는다
     await p.getByRole('button', { name: 'Undo' }).first().click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="tl-transition"]').length === 1);
     await saved(p);
@@ -190,8 +191,12 @@ export default {
     await m.getByTestId('phone-scene').nth(1).click();
     const open = m.getByTestId('phone-transition');
     expect((await open.innerText()).startsWith('Push'), `the phone card does not name the transition: ${await open.innerText()}`);
+    expect(await m.getByRole('button', { name: /Transition in.*Push/ }).count() === 1, 'the phone button does not read both its label and its value');
     await open.click();
     const sheet = m.getByTestId('transition-sheet'); await sheet.waitFor();
+    // Tab은 시트 안에서만 돈다
+    for (let i = 0; i < 40; i++) await m.keyboard.press('Tab');
+    expect(await m.evaluate(() => !!document.activeElement?.closest('[data-testid="transition-sheet"]')), 'Tab left the sheet');
     await settle(m);
     const cols = await sheet.getByTestId('transition-chip').evaluateAll((els) => new Set(els.slice(0, 6).map((e) => Math.round(e.getBoundingClientRect().left))).size);
     expect(cols === 3, `the phone chips are in ${cols} columns, expected 3`);
@@ -202,6 +207,7 @@ export default {
     await shot(m, 'phone');
     await sheet.getByRole('button', { name: 'Close' }).click();
     await sheet.waitFor({ state: 'detached' });
+    expect(await m.evaluate(() => document.activeElement?.getAttribute('data-testid')) === 'phone-transition', 'closing the sheet did not return focus to its button');
     await phone.close();
 
     // 11. 정리

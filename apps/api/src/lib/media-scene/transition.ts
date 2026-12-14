@@ -27,3 +27,7 @@ export function makeTransition(choice: TransitionChoice, durationFrames: number,
   if (isDirectional(choice) && dir && dir !== TRANSITION_DEFAULT_DIR) t.dir = dir;
   return t;
 }
+
+/** 같은 전환인가 (필드끼리 — JSON 문자열 비교는 jsonb가 키 순서를 바꿔서 같은 값도 다르다고 본다). 없는 방향은 기본(오른쪽) */
+export const transitionEquals = (a: Transition, b: Transition) =>
+  a.type === b.type && a.durationFrames === b.durationFrames && transitionChoiceOf(a) === transitionChoiceOf(b) && transitionDirOf(a) === transitionDirOf(b);

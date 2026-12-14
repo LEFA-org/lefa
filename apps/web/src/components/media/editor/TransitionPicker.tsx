@@ -55,6 +55,8 @@ export function TransitionPicker({ snapshot: s, sceneId, dispatch, seek, undoIf,
   const t = useT(); const uid = useId(); const { toast } = useToast();
   const list = sortedScenes(s.scenes); const index = list.findIndex((x) => x.id === sceneId); const sc = list[index];
   const raf = useRef<number | null>(null);
+  // 슬라이더 한 번 끌기(또는 키를 누르고 있는 동안)가 되돌리기 한 단계 — 끌기마다 새 키라 이어서 두 번 끌어도 합쳐지지 않는다
+  const dragKey = useRef<string | null>(null);
   useEffect(() => () => { if (raf.current !== null) cancelAnimationFrame(raf.current); }, []);
   if (!sc) return null;
 
@@ -66,7 +68,7 @@ export function TransitionPicker({ snapshot: s, sceneId, dispatch, seek, undoIf,
   const set = (c: TransitionChoice, d?: TransitionDir) => { const tr = transitionFor(s, sceneId, c, undefined, d); if (tr) dispatch({ type: 'update-scene', sceneId, patch: { transition: tr } }); };
   const retime = (seconds: number) => {
     const tr = retimeTransition(s, sceneId, Math.round(seconds * s.fps));
-    if (tr && tr.durationFrames !== now.durationFrames) dispatch({ type: 'update-scene', sceneId, patch: { transition: tr }, coalesceKey: `transition-length:${sceneId}` });
+    if (tr && tr.durationFrames !== now.durationFrames) dispatch({ type: 'update-scene', sceneId, patch: { transition: tr }, coalesceKey: (dragKey.current ??= `transition-length:${sceneId}:${Date.now()}`) });
   };
 
   // Preview: 전환 앞 여유부터 끝까지 재생 헤드를 한 번 지나간다 (소리 없이 — 미리보기와 같은 evaluate가 그린다)
@@ -124,7 +126,8 @@ export function TransitionPicker({ snapshot: s, sceneId, dispatch, seek, undoIf,
       {!first && !cut && (<>
         <div className="lf-ftt-row"><label htmlFor={id('len')}>{t('Transition duration')}</label><output htmlFor={id('len')} className="lf-ftt-val" data-testid="transition-length-value">{t('{n} s', { n: secs(now.durationFrames) })}</output></div>
         <input id={id('len')} type="range" className="lf-ftt-range" data-testid="transition-length" min={secs(min)} max={Math.max(secs(limit), secs(now.durationFrames))} step={TRANSITION_CONFIG.stepSeconds}
-          value={secs(now.durationFrames)} aria-valuetext={t('{n} seconds', { n: secs(now.durationFrames) })} onChange={(e) => retime(Number(e.currentTarget.value))} />
+          value={secs(now.durationFrames)} aria-valuetext={t('{n} seconds', { n: secs(now.durationFrames) })} onChange={(e) => retime(Number(e.currentTarget.value))}
+          onPointerDown={() => { dragKey.current = `transition-length:${sceneId}:${Date.now()}`; }} onPointerUp={() => { dragKey.current = null; }} onPointerCancel={() => { dragKey.current = null; }} onKeyUp={() => { dragKey.current = null; }} onBlur={() => { dragKey.current = null; }} />
         <p className={over ? 'lf-caption lf-ftt-note lf-ftt-note--warn' : 'lf-caption lf-ftt-note'} data-testid="transition-limit" role={over ? 'status' : undefined}>
           <Info size={14} aria-hidden />
           {over ? t('This is longer than the {max} s that fits. Drag it shorter.', { max: secs(limit) })

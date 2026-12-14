@@ -308,7 +308,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
               {scenes.map((sc, i) => (
                 <div key={sc.id} role="option" aria-selected={isSel('scene', sc.id)} tabIndex={isSel('scene', sc.id) || (!selScene && i === 0) ? 0 : -1}
                   aria-label={t('Scene {n}: {name}, {len}', { n: i + 1, name: t(sc.name), len: seconds(sc.durationFrames) })} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-                  className="lf-mle-tl__clip lf-mle-tl__clip--scene" data-testid="tl-scene" style={{ left: x(sc.startFrame), width: x(sc.durationFrames) }}
+                  className="lf-mle-tl__clip lf-mle-tl__clip--scene" data-testid="tl-scene" data-scene={sc.id} style={{ left: x(sc.startFrame), width: x(sc.durationFrames) }}
                   onPointerDown={(e) => { select({ kind: 'scene', id: sc.id }); start(e, { kind: 'scene-move', id: sc.id, f0: sc.startFrame }); }}
                   onContextMenu={(e) => { e.preventDefault(); select({ kind: 'scene', id: sc.id }); setMenuOpen(true); }}
                   onKeyDown={(e) => { if (menuKey(e)) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ kind: 'scene', id: sc.id }); } else keyOnItem(e, 'scene', sc.id); }}

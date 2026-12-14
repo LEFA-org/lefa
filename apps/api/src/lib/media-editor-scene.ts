@@ -3,7 +3,7 @@
 import type { ProjectAsset, ProjectModel } from './media-projects';
 import { TRANSITION_CONFIG } from './media-ft-transition-config';
 import {
-  DEFAULT_MEDIA_CLIP, MEDIA_TEMPLATES, SCENE_LIMITS, addScene, makeTransition, transitionChoiceOf, transitionDirOf, mediaClipOf, buildProjectFromTemplate, maxTotalFrames, maxTransitionFrames, secondsToFrames, sortedScenes, updateScene,
+  DEFAULT_MEDIA_CLIP, MEDIA_TEMPLATES, SCENE_LIMITS, addScene, makeTransition, transitionChoiceOf, transitionDirOf, transitionEquals, mediaClipOf, buildProjectFromTemplate, maxTotalFrames, maxTransitionFrames, secondsToFrames, sortedScenes, updateScene,
   type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type Scene, type Transition, type TransitionChoice, type TransitionDir,
 } from './media-scene';
 
@@ -75,7 +75,7 @@ export function applyTransitionToAll(s: ProjectSnapshot, sceneId: string): { sna
     const want = src.durationFrames;
     const t = choice === 'cut' ? makeTransition('cut', 0) : makeTransition(choice, Math.min(want, limit), transitionDirOf(src));
     if (choice !== 'cut' && want > limit) shortened++;
-    if (JSON.stringify(t) !== JSON.stringify(x.transition)) { changed++; next.set(x.id, t); }
+    if (!transitionEquals(t, x.transition)) { changed++; next.set(x.id, t); }
   });
   return { snapshot: { ...s, scenes: s.scenes.map((x) => (next.has(x.id) ? { ...x, transition: next.get(x.id)! } : x)) }, changed, shortened };
 }

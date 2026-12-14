@@ -19,7 +19,7 @@ import { LabelLeaders } from './LabelLeaders';
 import '@/styles/media-w3h.css';
 import '@/styles/media-ft-transitions.css';
 import { usePreviewAudio } from './usePreviewAudio';
-import { paintStill } from './transition-still';
+import { paintBackdrop, paintStill } from './transition-still';
 import { mediaFramesOf, PreviewMedia } from './PreviewMedia';
 import { useViewport, ViewportBadge, ViewportFooter, ViewportToolbar } from './ViewportTools';
 
@@ -108,13 +108,14 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   // 3D: 이 프레임의 카메라 · 빛 · 부품 상태 · 강조 (내보내기 scene-render와 같은 줄)
   useLayoutEffect(() => {
     const v = model?.loaded.viewer; const view = fs ? sceneFrameView(fs) : null;
-    const from = fs?.transition?.from; const still = fromRef.current;
-    if (from && still) {
-      const k = stillFor.current;
-      if (!k || k.snapshot !== snapshot || k.scene !== from.sceneId || k.w !== still.width || k.h !== still.height || k.late !== late || k.model !== v) {
-        const assetId = from.media?.assetId ?? null;
-        paintStill(still, from, { viewer: v ?? null, mediaUrl: assetId ? project.assets.find((a) => a.id === assetId)?.url ?? null : null, onLate: bumpLate });
-        stillFor.current = { snapshot, scene: from.sceneId, w: still.width, h: still.height, late, model: v };
+    const tr = fs?.transition; const from = tr?.from; const still = fromRef.current;
+    if (tr && still) {
+      const k = stillFor.current; const scene = from?.sceneId ?? `backdrop:${fs!.environment.background}`;
+      if (!k || k.snapshot !== snapshot || k.scene !== scene || k.w !== still.width || k.h !== still.height || k.late !== late || k.model !== v) {
+        const assetId = from?.media?.assetId ?? null;
+        if (from) paintStill(still, from, { viewer: v ?? null, mediaUrl: assetId ? project.assets.find((a) => a.id === assetId)?.url ?? null : null, onLate: bumpLate });
+        else paintBackdrop(still, fs!.environment.background); // 앞 장면이 없다 (첫 장면): 내보내기처럼 이번 장면의 배경
+        stillFor.current = { snapshot, scene, w: still.width, h: still.height, late, model: v };
       }
     }
     if (v && view) v.showSceneFrame(view);

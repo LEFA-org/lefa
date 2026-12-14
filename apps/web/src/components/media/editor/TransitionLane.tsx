@@ -40,7 +40,12 @@ export function TransitionLane({ snapshot: s, selection, select, dispatch, repor
   };
   const step = (e: KeyboardEvent, sceneId: string) => {
     const sc = s.scenes.find((x) => x.id === sceneId); if (!sc) return;
-    if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopPropagation(); set(sceneId, transitionFor(s, sceneId, 'cut')); return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      e.preventDefault(); e.stopPropagation(); set(sceneId, transitionFor(s, sceneId, 'cut'));
+      // 블록이 사라지니 초점은 그 장면 클립으로 (body로 떨어지지 않게)
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="tl-scene"][data-scene="${sceneId}"]`)?.focus());
+      return;
+    }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault(); e.stopPropagation();
     const d = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? TRANSITION_CONFIG.keyBigStepSeconds : TRANSITION_CONFIG.keyStepSeconds);

@@ -34,3 +34,11 @@ export function paintStill(canvas: HTMLCanvasElement, from: SceneFrame, o: { vie
     c.drawImage(o.viewer.renderer.domElement, 0, 0, size.width, size.height);
   }
 }
+
+/** 앞 장면이 없는 전환(첫 장면이 된 장면)의 앞 겹: 이번 장면의 배경만 — 내보내기의 paintFrame이 앞 장면이 없을 때 하는 것과 같다 */
+export function paintBackdrop(canvas: HTMLCanvasElement, background: SceneFrame['environment']['background']) {
+  const c = canvas.getContext('2d'); if (!c) return;
+  const size = { width: canvas.width, height: canvas.height };
+  c.clearRect(0, 0, size.width, size.height);
+  BACKGROUNDS[background].paint(c, size);
+}

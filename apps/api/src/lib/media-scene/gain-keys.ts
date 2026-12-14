@@ -40,18 +40,33 @@ export function withGainKeys<T extends Clip>(c: T, keys: GainKey[] | undefined):
 }
 
 /**
- * 클립의 [from, to) 구간만 남길 때(나누기 · 앞뒤 자르기 · 끝을 줄이기)의 점: 구간 안의 점을 구간 시작 기준으로 옮기고,
- * 잘려 나간 쪽에 이어지던 선이 끊겨 소리가 갑자기 커지지 않게 자른 자리에 그 순간의 값을 점으로 둔다. to가 클립 끝을 넘으면(늘리기) 점은 그대로.
+ * 클립의 [from, to) 구간만 남길 때(나누기 · 앞뒤 자르기 · 끝을 줄이기 · 시작을 앞으로 늘리기)의 점: 구간 안의 점을 구간 시작 기준으로 옮기고,
+ * 잘려 나간 쪽에 이어지던 선이 끊겨 소리가 갑자기 커지지 않게 자른 자리(0 · 끝)에 그 순간의 값을 점으로 둔다. from < 0이거나 to가 클립 끝 이상이면(늘리기) 그쪽에는 경계 점을 두지 않고, 클립 끝(frame == 길이)의 점도 그대로 옮긴다.
+ * 경계 점이 더해져 한도(AUDIO_KEY_CONFIG.maxPoints)를 넘으면 경계가 아닌 점 중에서 이웃을 잇는 직선에서 가장 덜 벗어난 것부터 뺀다 — 선 모양이 가장 덜 바뀌는 순서이고, 경계 점은 늘 남는다
  */
 export function sliceGainKeys(keys: readonly GainKey[] | undefined, durationFrames: number, from: number, to: number): GainKey[] | undefined {
   if (!keys?.length) return undefined;
-  const len = to - from; const out: GainKey[] = [];
-  if (from > 0) out.push({ frame: 0, gain: keyFactorAt(keys, from, durationFrames) });
-  for (const k of keys) if (k.frame > from && k.frame < to) out.push({ frame: k.frame - from, gain: k.gain });
-  if (to < durationFrames) out.push({ frame: len, gain: keyFactorAt(keys, to, durationFrames) });
-  else if (from === 0 && to >= durationFrames) for (const k of keys) if (k.frame >= to && k.frame <= len) out.push({ frame: k.frame, gain: k.gain });
-  const max = AUDIO_KEY_CONFIG.maxPoints;
-  return out.length > max ? [...out.slice(0, max - 1), out[out.length - 1]!] : out;
+  const len = to - from; const cutStart = from > 0; const cutEnd = to < durationFrames;
+  const out: GainKey[] = [];
+  if (cutStart) out.push({ frame: 0, gain: keyFactorAt(keys, from, durationFrames) });
+  for (const k of keys) if (k.frame >= (cutStart ? from + 1 : from) && k.frame <= (cutEnd ? to - 1 : to)) out.push({ frame: k.frame - from, gain: k.gain });
+  if (cutEnd) out.push({ frame: len, gain: keyFactorAt(keys, to, durationFrames) });
+  while (out.length > AUDIO_KEY_CONFIG.maxPoints) {
+    let drop = -1, least = Infinity;
+    for (let i = cutStart ? 1 : 0; i < out.length - (cutEnd ? 1 : 0); i++) {
+      const a = out[i - 1], b = out[i + 1], k = out[i]!;
+      const line = a && b ? a.gain + ((b.gain - a.gain) * (k.frame - a.frame)) / (b.frame - a.frame) : k.gain;
+      if (Math.abs(k.gain - line) < least) { least = Math.abs(k.gain - line); drop = i; }
+    }
+    if (drop < 0) { out.pop(); break; }
+    out.splice(drop, 1);
+  }
+  return out;
+}
+
+/** 클립 길이가 바뀐 뒤의 클립 (앞은 그대로, 길이만 prev → next.durationFrames): 점을 새 길이에 맞춘다. 길이를 바꾸는 곳(Quick 길이 · 장면 길이 · 템플릿 · 스타일)이 같이 쓴다 */
+export function withResizedKeys<T extends Clip>(prev: Pick<Clip, 'gainKeys' | 'durationFrames'>, next: T): T {
+  return withGainKeys(next, sliceGainKeys(prev.gainKeys, prev.durationFrames, 0, next.durationFrames));
 }
 
 /** fps가 바뀔 때 (frame × k) — 같은 프레임으로 모인 점은 앞의 것 하나만 */

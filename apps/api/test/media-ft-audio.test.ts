@@ -7,6 +7,8 @@ import {
 } from '../src/lib/media-scene';
 import { addAudioAsset, audioSchedule, clipGainAt, projectAudioSchedule } from '../src/lib/media-scene/audio-edit';
 import { peakIndexAt, peaksOf } from '../src/lib/media-scene/waveform';
+import { addQuickScene, duplicateQuickScene, removeQuickScene, setLength, setQuickSceneLength } from '../src/lib/media-quick';
+import { sortedScenes } from '../src/lib/media-scene';
 import { cutClip, duplicateClip } from '../src/lib/media-scene/timeline-ops';
 
 const close = (a: number, b: number, d = 1e-9) => expect(Math.abs(a - b)).toBeLessThan(d);
@@ -179,6 +181,20 @@ describe('the line survives the clip being cut, split, duplicated and rescaled',
     expect(rescaleGainKeys([{ frame: 10, gain: 1 }, { frame: 11, gain: 0.5 }], 0.25, 100)).toEqual([{ frame: 3, gain: 1 }]);
   });
 
+  it('extending the start earlier keeps every point, including one on the last frame', () => {
+    const keys: GainKey[] = [{ frame: 0, gain: 0.5 }, { frame: 100, gain: 0.7 }, { frame: 300, gain: 0.2 }];
+    expect(sliceGainKeys(keys, 300, -30, 300)).toEqual([{ frame: 30, gain: 0.5 }, { frame: 130, gain: 0.7 }, { frame: 330, gain: 0.2 }]);
+  });
+
+  it('at the 12-point limit a cut drops the point that changes the line least and keeps both cut points', () => {
+    const keys: GainKey[] = Array.from({ length: 12 }, (_, i) => ({ frame: (i + 1) * 20, gain: i === 5 ? 0.1 : 0.5 + i * 0.01 }));
+    const part = sliceGainKeys(keys, 300, 30, 290)!;
+    expect(part.length).toBeLessThanOrEqual(AUDIO_KEY_CONFIG.maxPoints);
+    expect(part[0]!.frame).toBe(0); expect(part.at(-1)!.frame).toBe(260);
+    expect(part.some((k) => k.gain === 0.1)).toBe(true); // the dip stays, a point on the straight part goes
+    expect(part.map((k) => k.frame)).toEqual([...part.map((k) => k.frame)].sort((a, b) => a - b));
+  });
+
   it('slicing with no points, or extending the clip, adds nothing', () => {
     expect(sliceGainKeys(undefined, 100, 0, 50)).toBeUndefined();
     expect(sliceGainKeys([{ frame: 40, gain: 0.5 }], 100, 0, 150)).toEqual([{ frame: 40, gain: 0.5 }]);
@@ -254,5 +270,20 @@ describe('the volume line the timeline draws', () => {
     const item = { durationS: 10, gain: 0.8, fadeInS: 1, fadeOutS: 2, keys: c.gainKeys!.map((k) => ({ at: k.frame / 30, gain: k.gain })) };
     for (const p of env) { close(p.level, clipGainAt(item, p.frame / 30), 1e-9); close(p.level, levelAtFrame(c, p.frame), 1e-9); }
     expect(env.length).toBeGreaterThan(5); // the fade-in that moves together with a point is cut into pieces
+  });
+});
+
+describe('Quick length changes keep the volume line valid (a point near the end must not break save and export)', () => {
+  /** 점이 끝에서 1초 앞과 한가운데에 있는 음악 */
+  const dipped = () => { const m = withMusic(); const c = clipOf(m.s, m.id); let s = ok(addGainKey(m.s, m.id, Math.floor(c.durationFrames / 2), 0.3)).snapshot; s = ok(addGainKey(s, m.id, c.durationFrames - 30, 0.9)).snapshot; return { s, id: m.id }; };
+  const valid = (r: { ok: boolean }) => { const x = r as { ok: true; snapshot: ProjectSnapshot }; expect(x.ok).toBe(true); expect(validateSnapshot(x.snapshot).ok).toBe(true); return x.snapshot; };
+  it('setLength (half), setQuickSceneLength, add / duplicate / remove scene all leave a valid project, and the line follows the clip', () => {
+    const { s, id } = dipped(); const first = sortedScenes(s.scenes)[0]!;
+    const half = valid(setLength(s, 10));
+    expect(clipOf(half, id).gainKeys!.every((k) => k.frame <= clipOf(half, id).durationFrames)).toBe(true);
+    for (const r of [setQuickSceneLength(s, first.id, 2), setQuickSceneLength(s, sortedScenes(s.scenes).at(-1)!.id, 2), addQuickScene(s), duplicateQuickScene(s, first.id), removeQuickScene(s, sortedScenes(s.scenes).at(-1)!.id)]) valid(r);
+    // the music clip got shorter and still has a line that ends where the clip ends
+    const short = valid(setLength(s, 10)); const c = clipOf(short, id);
+    expect(c.gainKeys!.at(-1)!.frame).toBeLessThanOrEqual(c.durationFrames);
   });
 });
