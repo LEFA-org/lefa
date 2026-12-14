@@ -30,6 +30,8 @@ export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'b
   before_after: { purpose: 'build', name: 'Before & After' },
   detail_reveal: { purpose: 'showcase', name: 'Detail Reveal' },
   final_brick: { purpose: 'build', name: 'Final Brick' },
+  technique_tutorial: { purpose: 'build', name: 'Technique Tutorial' },
+  photo_carousel: { purpose: 'build', name: 'Photo carousel' },
 };
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;

@@ -433,13 +433,13 @@ export function PhotoSourceRow() {
 }
 
 /* ── 갤러리 카드 그림: 프로젝트의 사진을 그대로 (3D 모델이 없어도 그려진다) */
-export function PhotoCardShot({ slug }: { slug: 'build-timelapse' | 'before-after' | 'detail-reveal' | 'final-brick' }) {
+export function PhotoCardShot({ slug }: { slug: 'build-timelapse' | 'before-after' | 'detail-reveal' | 'final-brick' | 'technique-tutorial' | 'photo-carousel' }) {
   const { s, files } = useShellContext();
   const ids = projectPhotoIds(s);
   const pick = (n: number) => Array.from({ length: n }, (_, i) => ids[Math.round((i * (ids.length - 1)) / Math.max(1, n - 1))]);
   // Detail Reveal: 같은 사진 전체 + 가까이 (마지막 사진) · Final Brick: 마지막 사진 셋
   const last = ids[ids.length - 1];
-  const list = slug === 'build-timelapse' || slug === 'final-brick' ? pick(3) : slug === 'detail-reveal' ? [last, last] : pick(2);
+  const list = slug === 'build-timelapse' || slug === 'final-brick' || slug === 'technique-tutorial' || slug === 'photo-carousel' ? pick(3) : slug === 'detail-reveal' ? [last, last] : pick(2);
   return (
     <span className="lf-p1-card" data-n={list.length} aria-hidden>
       {list.map((id, i) => <span key={i} className="lf-p1-card__cut">{id && urlOf(files, id) ? <img src={urlOf(files, id)!} alt="" loading="lazy" style={slug === 'detail-reveal' && i === 1 ? { transform: 'scale(2.2)', transformOrigin: '60% 55%' } : undefined} /> : null}</span>)}

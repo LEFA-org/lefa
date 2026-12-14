@@ -2,6 +2,16 @@
 import { MEDIA_CONFIG } from '../media-config';
 import type { Bounds, Box, DimensionUnit, MediaAspect, ProjectSnapshot, TextBinding, WorkInfo } from './schema';
 
+/** 단계 번호의 모양: step = "Step 1"(알약) · plain = "1"(동그라미) · of = "1 / 5"(알약) */
+export const STEP_NUMBER_STYLES = ['step', 'plain', 'of'] as const;
+export type StepNumberStyle = (typeof STEP_NUMBER_STYLES)[number];
+/** 단계 번호 글자 클립의 content */
+export const stepNumberContent = (style: StepNumberStyle, n: number, total: number): string => `${style}:${n}/${total}`;
+const parseStepNumber = (v: string): { style: StepNumberStyle; n: number; total: number } | null => {
+  const m = /^(step|plain|of):(\d{1,3})\/(\d{1,3})$/.exec(v.trim());
+  return m ? { style: m[1] as StepNumberStyle, n: Number(m[2]), total: Number(m[3]) } : null;
+};
+
 /** 바인딩마다 실제로 쓰는 값. 없으면 그 글자는 숨는다 */
 export type BindingValue =
   | { binding: 'custom'; text: string }
@@ -14,7 +24,9 @@ export type BindingValue =
   | { binding: 'work-link'; address: string }
   /** 사진 장면 위 알약 (실물 창작자 P1 — ./photo-sequence): Day n · Before · After. 템플릿이 넣는 글자 클립이 아니라 evaluate()가 장면에서 만든다 */
   | { binding: 'day'; n: number }
-  | { binding: 'before' | 'after' };
+  | { binding: 'before' | 'after' }
+  /** 단계 번호 (실물 창작자 P3): 장면 순서에서 나온 번호 n · 전체 단계 수 · 모양 (Step 1 · 1 · 1 / 5). 글자 클립의 content에 "<모양>:<n>/<전체>"로 들어 있다 (stepNumberContent) */
+  | { binding: 'step-number'; n: number; total: number; style: StepNumberStyle };
 /** 화면 언어로 바꾸는 함수 (웹은 t()로 감싼다). 내보내기와 미리보기가 같은 것을 넘겨야 같은 글자가 나온다 */
 export type TextFormatter = (v: BindingValue) => string;
 
@@ -34,6 +46,7 @@ export function bindingValue(text: { binding: TextBinding; content: string }, wo
     }
     case 'build-progress': return live.assembled === null ? null : { binding: 'build-progress', fraction: Math.max(0, Math.min(1, live.assembled)) };
     case 'work-link': { const a = s(work.link); return a ? { binding: 'work-link', address: a } : null; }
+    case 'step-number': { const p = parseStepNumber(text.content); return p ? { binding: 'step-number', ...p } : null; }
   }
 }
 
@@ -50,6 +63,7 @@ export const defaultFormat: TextFormatter = (v) => {
     case 'day': return `Day ${v.n}`;
     case 'before': return 'Before';
     case 'after': return 'After';
+    case 'step-number': return v.style === 'plain' ? String(v.n) : v.style === 'of' ? `${v.n} / ${v.total}` : `Step ${v.n}`;
   }
 };
 
@@ -103,7 +117,7 @@ export function projectModelBounds(s: Pick<ProjectSnapshot, 'scenes' | 'assets'>
 }
 
 /** 작품 정보 중 지금 보여 줄 수 있는 것 (Inspector가 빈 칸을 "직접 입력"으로 보여 줄 때) */
-export function availableBindings(work: WorkInfo): Record<Exclude<TextBinding, 'custom' | 'build-progress'>, boolean> {
+export function availableBindings(work: WorkInfo): Record<Exclude<TextBinding, 'custom' | 'build-progress' | 'step-number'>, boolean> {
   const has = (b: TextBinding) => bindingValue({ binding: b, content: '' }, work) !== null;
   return { title: has('title'), creator: has('creator'), 'part-count': has('part-count'), dimensions: has('dimensions'), 'work-link': has('work-link') };
 }

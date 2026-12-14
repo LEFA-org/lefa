@@ -3,7 +3,7 @@
 // 재생 중에는 요소가 스스로 돌되 0.25초 넘게 어긋나면(되풀이로 처음으로 돌아갈 때 등) 다시 맞춘다. 멈춤(hold)이면 마지막 화면에서 세운다.
 // 소리는 재생 중 · 소리를 켠 장면에서만 (편집하면서 스크럽할 때는 늘 조용하다)
 import { Box } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ProjectAsset } from '@api/lib/media-projects';
 import type { MediaState } from '@api/lib/media-scene';
 import { mediaRect } from '@api/lib/media-export/render-plan';
@@ -27,13 +27,17 @@ export function PreviewMedia({ media, asset, playing, fps, aspect }: { media: Me
   // 그림이 이미 불러와진 채 그려지면(캐시 · 하이드레이션 앞) load 이벤트가 오지 않는다 — url이 바뀔 때마다 직접 본다
   useEffect(() => { const el = imgRef.current; if (el && el.complete && el.naturalWidth > 0) setDims({ id: url, w: el.naturalWidth, h: el.naturalHeight }); }, [url]);
   const known = dims && dims.id === (url ?? null) ? dims : null;
-  const placed = media && (media.focus || media.fromFit !== undefined) && known ? mediaRect({ width: known.w, height: known.h }, { x: 0, y: 0, w: aspect, h: 1 }, media) : null;
+  // 그릴 칸(Scene.mediaBox — 슬라이드의 글자 아래 사진 칸)이 있으면 그 상자 안에서 놓고 칸 밖은 자른다. 칸 안 단위: 높이 1, 폭 box.w × aspect / box.h (내보내기의 mediaBoxRect와 같은 칸)
+  const box = media?.box;
+  const dst = box ? { x: 0, y: 0, w: (box.w * aspect) / box.h, h: 1 } : { x: 0, y: 0, w: aspect, h: 1 };
+  const placed = media && (media.focus || media.fromFit !== undefined || box) && known ? mediaRect({ width: known.w, height: known.h }, dst, media) : null;
   const style: CSSProperties = placed
-    ? { inset: 'auto', left: `${(placed.x / aspect) * 100}%`, top: `${placed.y * 100}%`, width: `${(placed.w / aspect) * 100}%`, height: `${placed.h * 100}%`, maxWidth: 'none', maxHeight: 'none', objectFit: 'fill' }
+    ? { inset: 'auto', left: `${(placed.x / dst.w) * 100}%`, top: `${placed.y * 100}%`, width: `${(placed.w / dst.w) * 100}%`, height: `${placed.h * 100}%`, maxWidth: 'none', maxHeight: 'none', objectFit: 'fill' }
     : { transform: `scale(${media?.zoom ?? 1})`, objectFit: media?.fit === 'fit' ? 'contain' : 'cover' };
   if (!url || !media) return <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{t('No photo or video in this scene')}</span>;
-  if (asset?.kind === 'video' && media.video) return <PreviewVideo src={url} poster={asset.poster ?? null} seconds={media.video.seconds} muted={media.video.muted} rate={media.video.rate ?? 1} playing={playing} fps={fps} style={style} onSize={(w, h) => setDims({ id: url, w, h })} />;
-  return <img ref={imgRef} src={url} alt="" className="lf-mle-preview__media" style={style} onLoad={(e) => setDims({ id: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />;
+  const inBox = (el: ReactNode) => (box ? <span className="lf-mle-preview__box" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} data-testid="preview-media-box">{el}</span> : el);
+  if (asset?.kind === 'video' && media.video) return inBox(<PreviewVideo src={url} poster={asset.poster ?? null} seconds={media.video.seconds} muted={media.video.muted} rate={media.video.rate ?? 1} playing={playing} fps={fps} style={style} onSize={(w, h) => setDims({ id: url, w, h })} />);
+  return inBox(<img ref={imgRef} src={url} alt="" className="lf-mle-preview__media" style={style} onLoad={(e) => setDims({ id: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />);
 }
 
 /**

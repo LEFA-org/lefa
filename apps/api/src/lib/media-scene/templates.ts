@@ -11,6 +11,8 @@ import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK,
 import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
 import type { PhotoBuild } from './photo-templates';
 import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
+import { buildTechnique } from './photo-p3';
+import { P3_CONFIG } from '../media-physical-p3-config';
 import { P2_CONFIG } from '../media-physical-p2-config';
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import {
@@ -184,6 +186,29 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       { name: 'Final', seconds: P2_CONFIG.finalBrick.hold.defaultS, summary: 'the finished photo with your name' },
     ],
     needs: [{ kind: 'model-or-media', label: 'One photo', optional: false, note: 'The finished build. More photos and a video are optional.' }, MUSIC_NEED],
+  },
+  // ── 사진 템플릿 P3 (실물 창작자 · D18): 단계 사진에 짧은 설명 · 부품 줄 — 영상 또는 정지 슬라이드. 길이는 단계 수 × 단계 시간이라 카드에는 durationS–durationMaxS
+  {
+    slug: 'technique-tutorial', name: 'Technique Tutorial', tagline: 'Step photos with short captions', photoFirst: true, scenesMax: P3_CONFIG.steps.max + 2, durationMaxS: P3_CONFIG.cardRangeS.max,
+    description: 'A title, one scene for each step with a number, a short caption and the parts used, then the result with your credit. Each photo you add becomes one step.',
+    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: P3_CONFIG.cardRangeS.min, background: 'warm_paper',
+    scenes: [
+      { name: 'Title', seconds: P3_CONFIG.titleS, summary: 'the finished build and your name' },
+      { name: 'Step 1', seconds: P3_CONFIG.time.defaultS, summary: 'a step photo with a number, a caption and the parts' },
+      { name: 'Result', seconds: P3_CONFIG.resultS, summary: 'the result with your credit' },
+    ],
+    needs: [{ kind: 'model-or-media', label: 'One photo', optional: false, note: 'One photo for each step. Add a short caption to each one.' }, MUSIC_NEED],
+  },
+  {
+    slug: 'photo-carousel', name: 'Photo carousel', tagline: 'Step slides to post as images', photoFirst: true, scenesMax: P3_CONFIG.steps.max + 2, durationMaxS: P3_CONFIG.cardRangeS.max,
+    description: 'The same step slides as Technique Tutorial, made to post as pictures. Export them together as a .zip or one by one. Made on your device and counted as one image.',
+    purpose: 'build', aspects: [P3_CONFIG.carousel.defaultAspect, '1:1', '9:16', '16:9'], durationS: P3_CONFIG.cardRangeS.min, background: 'warm_paper',
+    scenes: [
+      { name: 'Cover', seconds: P3_CONFIG.titleS, summary: 'the finished build and your name' },
+      { name: 'Step 1', seconds: P3_CONFIG.time.defaultS, summary: 'a step photo with a number, a caption and the parts' },
+      { name: 'Result', seconds: P3_CONFIG.resultS, summary: 'the result with your credit' },
+    ],
+    needs: [{ kind: 'model-or-media', label: 'One photo', optional: false, note: 'One photo for each step. Slides are exported as images.' }],
   },
 ];
 
@@ -483,6 +508,7 @@ export type TemplateBuildOptions = {
   /** 사진 템플릿(P1): Speed · 마지막 사진 멈춤 · 영상 위 글자 · Before / After로 고른 사진 */
   speed?: PhysicalSpeed; hold?: boolean; labels?: boolean; before?: string | null; after?: string | null;
   /** 사진 템플릿 P2: 끝 화면 크레딧 줄 · Detail Reveal의 점 · 머무는 시간(초) · 사진 · Final Brick의 영상 클립 · 원본 길이(영상 자산 id → 초) · 배속 · 마지막 벽돌 느리게 */
+  steps?: { photo?: string | null; caption?: string; parts?: string }[]; numberStyle?: 'step' | 'plain' | 'of'; timeS?: number; ending?: 'free' | 'instructions';
   credit?: string | null; focus?: { x: number; y: number; level: 'close' | 'closer' }[]; holdS?: number; photo?: string | null; clip?: string | null; videoSeconds?: Record<string, number>; rate?: number; ramp?: boolean;
 };
 
@@ -563,10 +589,11 @@ function buildPhotoFromOptions(slug: PhotoTemplateSlug, t: MediaTemplate, o: Tem
     aspect: o.aspect, ...(o.fps ? { fps: o.fps } : {}), photos, ...(o.photoDates ? { dates: o.photoDates } : {}), title: o.title ?? null, creator: o.creator ?? null,
     background: t.background, ...(o.speed ? { speed: o.speed } : {}), ...(o.hold !== undefined ? { hold: o.hold } : {}), ...(o.labels !== undefined ? { labels: o.labels } : {}),
     musicAssetId: o.musicAssetId ?? null, logoAssetId: o.logoAssetId ?? null, extraAssets: extra, before: o.before ?? null, after: o.after ?? null, credit: o.credit ?? null,
+    ...(o.steps ? { steps: o.steps } : {}), ...(o.numberStyle ? { numberStyle: o.numberStyle } : {}), ...(o.timeS !== undefined ? { timeS: o.timeS } : {}), ...(o.ending ? { ending: o.ending } : {}),
     ...(o.focus ? { focus: o.focus } : {}), ...(o.holdS !== undefined ? { holdS: o.holdS } : {}), ...(o.photo !== undefined ? { photo: o.photo } : {}),
     clip, clipSeconds: clip ? o.videoSeconds?.[clip] ?? null : null, ...(o.rate !== undefined ? { rate: o.rate } : {}), ...(o.ramp !== undefined ? { ramp: o.ramp } : {}),
   };
-  const snapshot = slug === 'detail-reveal' ? buildDetailReveal(build) : slug === 'final-brick' ? buildFinalBrick(build) : buildPhotoTemplate(slug, build);
+  const snapshot = slug === 'detail-reveal' ? buildDetailReveal(build) : slug === 'final-brick' ? buildFinalBrick(build) : slug === 'technique-tutorial' || slug === 'photo-carousel' ? buildTechnique(slug, build) : buildPhotoTemplate(slug, build);
   return { snapshot: { ...snapshot, work: { ...snapshot.work, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null } }, notes };
 }
 

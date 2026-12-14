@@ -6,6 +6,8 @@ import { MEDIA_CONFIG, type MediaBackground } from '../media-config';
 import { safeText, type CopyParams } from '../media-export/copy';
 import { outsideEdges } from '../media-export/checks';
 import { boxInView } from './camera';
+import { P3_CONFIG } from '../media-physical-p3-config';
+import { captionLines, partsChips, techniqueOf } from './photo-p3';
 import { aimsAtDetail } from './camera-path';
 import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, staleLinkIn, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
@@ -334,6 +336,27 @@ function titleLongItems(c: Ctx, measure: (text: string, px: number, weight: numb
   });
 }
 
+/**
+ * Technique Tutorial · Photo carousel (실물 창작자 P3): 단계 설명이 그림에서 2줄을 넘어 …로 잘리거나, 부품이 칩 4개를 넘어 그림에서 빠진다. 권고 (막지 않는다 · 고치기는 편집으로 이동만).
+ * 글자 수만이 아니라 글꼴 넓이로 잰 줄 수 — 호출한 비율의 상자 폭으로 (보이는 비율을 따른다)
+ */
+function techniqueItems(c: Ctx): QualityItem[] {
+  const t = techniqueOf(c.s); if (!t) return [];
+  const out: QualityItem[] = [];
+  t.steps.forEach((st, i) => {
+    const n = i + 1; const sc = t.stepScenes[i]!;
+    if (st.caption.trim() && captionLines(c.aspect, st.caption) > P3_CONFIG.caption.lines) {
+      out.push({ id: `title_long:step-${n}-cap`, rule: 'title_long', severity: 'advice', targetId: `${st.id}-cap`, frame: sc.startFrame,
+        title: 'The caption in step {n} is cut', detail: 'The picture shows two lines. Shorten it to {max} characters or fewer.', params: { n, max: P3_CONFIG.caption.maxChars } });
+    }
+    if (partsChips(st.parts).over > 0) {
+      out.push({ id: `title_long:step-${n}-parts`, rule: 'title_long', severity: 'advice', targetId: `${st.id}-src`, frame: sc.startFrame,
+        title: 'Step {n} lists more parts than fit', detail: 'Only the first {max} appear in the picture.', params: { n, max: P3_CONFIG.parts.maxChips } });
+    }
+  });
+  return out;
+}
+
 /** 글자가 늘어날 수 있는 끝: 그 글자가 시작하는 장면의 끝, 같은 트랙의 다음 클립, 영상 끝 중 가까운 것 */
 function roomEnd(c: Ctx, track: Track, clip: Clip): number {
   const sc = c.scenes.find((x) => clip.startFrame >= x.startFrame && clip.startFrame < sceneEnd(x));
@@ -493,6 +516,7 @@ export function runQualityCheck(i: QualityInput): QualityReport {
     ...safeZoneItems(c),
     ...sizeItems(c),
     ...titleLongItems(c, i.measure ?? estimateTextWidth),
+    ...techniqueItems(c),
     ...readingItems(c),
     ...contrastItems(c),
     ...endingItems(c),

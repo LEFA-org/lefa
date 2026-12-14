@@ -11,7 +11,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
-import { mediaRect } from '@api/lib/media-export/render-plan';
+import { drawMedia } from '@/lib/media/draw-media';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
 import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
@@ -148,8 +148,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
       if (vid && e.media?.video && Math.abs(vid.currentTime - e.media.video.seconds) > 1 / 60 && !vid.seeking) vid.currentTime = e.media.video.seconds;
       const src = img?.complete && img.naturalWidth ? { el: img, w: img.naturalWidth, h: img.naturalHeight } : vid && vid.readyState >= 2 && vid.videoWidth ? { el: vid, w: vid.videoWidth, h: vid.videoHeight } : null;
       if (src) {
-        const r = mediaRect({ width: src.w, height: src.h }, { x: 0, y: 0, w: s.width, h: s.height }, e.media ?? { fit: 'fill', zoom: 1 });
-        ctx.drawImage(src.el, r.x, r.y, r.w, r.h);
+        drawMedia(ctx, src.el, { width: src.w, height: src.h }, e.media ?? { fit: 'fill', zoom: 1 }, s);
       }
     } else if (model && gl) {
       model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' });

@@ -36,7 +36,7 @@ const PRESET: Record<TextPresetId, { label: string; hint: string; icon: typeof T
   caption: { label: 'Caption', hint: 'Free text', icon: Type },
 };
 export const BINDING_LABEL: Record<TextBinding, string> = {
-  title: 'Work name', creator: 'Creator name', 'part-count': 'Part count', dimensions: 'Size', 'build-progress': 'Build progress', 'work-link': 'Work page address', custom: 'Your own words',
+  title: 'Work name', creator: 'Creator name', 'part-count': 'Part count', dimensions: 'Size', 'build-progress': 'Build progress', 'work-link': 'Work page address', custom: 'Your own words', 'step-number': 'Step number',
 };
 const BINDING_ORDER: TextBinding[] = ['title', 'creator', 'part-count', 'dimensions', 'build-progress', 'work-link', 'custom'];
 const PLACE_LABEL: Record<TextPlace, string> = {
@@ -209,7 +209,7 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
   const patch = (p: Partial<Clip>, f?: string) => run({ type: 'update-clip', clipId: c.id, patch: p, ...(f ? k(f) : {}) });
   const place = boxPlace(a, box);
   const lines = boxLines(a, box, style.size);
-  const missing = text.binding !== 'custom' && text.binding !== 'build-progress' && !has[text.binding];
+  const missing = text.binding !== 'custom' && text.binding !== 'build-progress' && text.binding !== 'step-number' && !has[text.binding];
 
   const setBinding = (b: TextBinding) => {
     // 작품 값에서 "직접 쓰기"로: 지금 보이는 글을 그대로 옮겨 이 영상에서만 고친다
@@ -263,8 +263,8 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         <Section id={id('content')} title={t('Content')}>
           <Row id={id('show')} label={t('Show')}>
             <NativeSelect id={id('show')} value={text.binding} onChange={(e) => setBinding(e.currentTarget.value as TextBinding)} aria-describedby={id('show-hint')} data-testid="text-binding">
-              {BINDING_ORDER.filter((b) => (TEXT_BINDINGS as readonly string[]).includes(b)).map((b) => (
-                <option key={b} value={b}>{t(BINDING_LABEL[b])}{b !== 'custom' && b !== 'build-progress' && !has[b] ? ` (${t('not set')})` : ''}</option>
+              {(text.binding === 'step-number' ? [...BINDING_ORDER, 'step-number' as const] : BINDING_ORDER).filter((b) => (TEXT_BINDINGS as readonly string[]).includes(b)).map((b) => (
+                <option key={b} value={b}>{t(BINDING_LABEL[b])}{b !== 'custom' && b !== 'build-progress' && b !== 'step-number' && !has[b] ? ` (${t('not set')})` : ''}</option>
               ))}
             </NativeSelect>
           </Row>

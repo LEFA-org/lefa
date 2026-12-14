@@ -7,12 +7,13 @@ import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output,
 import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { BitmapCache, maxMediaZoom } from '@api/lib/media-export/photo-decode';
-import { boxRect, containRect, creditLine, mediaRect, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
+import { boxRect, containRect, creditLine, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
 import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
 import { loadModel, type LoadedModel } from './model';
+import { drawMedia } from './draw-media';
 import { decodePhoto } from './photo-bitmap';
 import { canvasOf, floorEllipse } from './render';
 import { loadTextFonts } from './fonts';
@@ -130,15 +131,13 @@ function paintBackground(c: Ctx, size: Size, bg: MediaBackground, keepAlpha: boo
 /** 장면 하나 (전환이 없을 때는 이것이 곧 그 프레임): 배경 → (사진 · 영상 | 그림자 + 3D) */
 async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: number, keepAlpha: boolean) {
   paintBackground(c, size, f.environment.background, keepAlpha);
-  const full = { x: 0, y: 0, w: size.width, h: size.height };
   if (f.kind === 'media' && f.media?.assetId) {
     const img = l.blobs.has(f.media.assetId) ? await l.photos.get(f.media.assetId) : l.images.get(f.media.assetId); const vid = l.videos.get(f.media.assetId);
     if (vid) await seek(vid, f.media.video ? f.media.video.seconds : f.localFrame / fps);
     const src = img ?? vid;
     if (src) {
       const dims = img ? { width: img.width, height: img.height } : { width: vid!.videoWidth, height: vid!.videoHeight };
-      const r = mediaRect(dims, full, f.media);
-      c.drawImage(src, r.x, r.y, r.w, r.h);
+      drawMedia(c, src, dims, f.media, size);
     }
     return;
   }

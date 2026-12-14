@@ -3,6 +3,7 @@
 import { DEFAULT_BOUNDS, sceneCameraKeys } from './evaluate';
 import { splitTextAnim } from './text-anim';
 import { sliceGainKeys, withGainKeys, withResizedKeys } from './gain-keys';
+import { syncTechnique } from './photo-p3';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
@@ -87,6 +88,8 @@ function withScenes(s: ProjectSnapshot, scenes: Scene[]): OpResult {
   return fitClips(next);
 }
 const findScene = (s: ProjectSnapshot, id: string) => s.scenes.find((x) => x.id === id);
+/** 장면 순서가 바뀐 뒤: Technique Tutorial · Photo carousel은 번호 · 장면 이름 · 글자를 장면 순서에 다시 맞춘다 (실물 창작자 P3 — photo-p3 syncTechnique). 그 밖의 프로젝트는 그대로 */
+const afterOrder = <R extends OpResult>(r: R): R => (r.ok && (r.snapshot.templateSlug === 'technique-tutorial' || r.snapshot.templateSlug === 'photo-carousel') ? { ...r, snapshot: syncTechnique(r.snapshot) } : r);
 
 export function addScene(s: ProjectSnapshot, o: { after?: string; kind?: Scene['kind']; durationFrames?: number; name?: string; assetRefs?: string[] } = {}): OpResult & { sceneId?: string } {
   const sorted = sortedScenes(s.scenes);
@@ -112,7 +115,7 @@ export function duplicateScene(s: ProjectSnapshot, sceneId: string): OpResult & 
   const copy: Scene = { ...src, id, name: `${src.name} copy`, animationTracks: src.animationTracks.map((a) => ({ ...a, id: `${id}-anim-${++n}` })) };
   const sorted = sortedScenes(s.scenes); const at = sorted.indexOf(src);
   const list = [...sorted]; list.splice(at + 1, 0, copy);
-  const r = withScenes(s, list.map((x, i) => ({ ...x, order: i })));
+  const r = afterOrder(withScenes(s, list.map((x, i) => ({ ...x, order: i }))));
   return r.ok ? { ...r, sceneId: id } : r;
 }
 
@@ -120,7 +123,7 @@ export function duplicateScene(s: ProjectSnapshot, sceneId: string): OpResult & 
 export function removeScene(s: ProjectSnapshot, sceneId: string): OpResult {
   const sc = findScene(s, sceneId); if (!sc) return fail('not-found');
   if (s.scenes.length === 1) return withScenes(s, [createScene({ id: uniqueId(s, 'scene'), name: 'Scene 1', durationFrames: sc.durationFrames, assetRefs: sc.assetRefs, kind: sc.kind })]);
-  return withScenes(s, s.scenes.filter((x) => x !== sc));
+  return afterOrder(withScenes(s, s.scenes.filter((x) => x !== sc)));
 }
 
 export function moveScene(s: ProjectSnapshot, sceneId: string, toIndex: number): OpResult {
@@ -128,7 +131,7 @@ export function moveScene(s: ProjectSnapshot, sceneId: string, toIndex: number):
   if (i < 0) return fail('not-found');
   if (toIndex < 0 || toIndex >= sorted.length) return fail('out-of-range');
   const list = [...sorted]; const [x] = list.splice(i, 1); list.splice(toIndex, 0, x!);
-  return withScenes(s, list.map((y, k) => ({ ...y, order: k })));
+  return afterOrder(withScenes(s, list.map((y, k) => ({ ...y, order: k }))));
 }
 
 export function updateScene(s: ProjectSnapshot, sceneId: string, patch: Partial<Omit<Scene, 'id' | 'order' | 'startFrame' | 'durationFrames'>>): OpResult {

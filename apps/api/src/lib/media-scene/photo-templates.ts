@@ -15,7 +15,7 @@ import { SLOT_STYLE } from './title-slot';
 import { lineHeightFrac } from './text-edit';
 import { safeZoneRect } from './text';
 
-export const PHOTO_TEMPLATE_SLUGS = ['build-timelapse', 'before-after', 'detail-reveal', 'final-brick'] as const;
+export const PHOTO_TEMPLATE_SLUGS = ['build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel'] as const;
 export type PhotoTemplateSlug = (typeof PHOTO_TEMPLATE_SLUGS)[number];
 /** P1 템플릿 (이 파일이 만든다) · P2 템플릿 (Detail Reveal · Final Brick — ./photo-p2가 만든다) */
 export type PhotoP1Slug = 'build-timelapse' | 'before-after';
@@ -51,6 +51,8 @@ export type PhotoBuild = {
   focus?: { x: number; y: number; level: 'close' | 'closer' }[]; holdS?: number; photo?: string | null;
   /** Final Brick (P2): 영상 클립(선택) · 그 원본 길이(초) · 배속 · 마지막 벽돌 느리게 */
   clip?: string | null; clipSeconds?: number | null; rate?: number; ramp?: boolean;
+  /** Technique Tutorial · Photo carousel (P3): 단계(없으면 사진 순서대로) · 번호 모양 · 단계 시간(초) · Ending */
+  steps?: { photo?: string | null; caption?: string; parts?: string }[]; numberStyle?: 'step' | 'plain' | 'of'; timeS?: number; ending?: 'free' | 'instructions';
 };
 
 export const ENV = (background: MediaBackground): Scene['environment'] => ({ background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } });
