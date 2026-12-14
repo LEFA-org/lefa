@@ -52,7 +52,7 @@ export const MAX_PDF_BYTES = 50 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = AUDIO_MAX_BYTES;
 
 /**
- * 사진이나 동영상 (MP4 · WebM). 동영상은 바이트로 형식을 확인하고, 크기 · 길이는 파일 머리에서 읽는다 (못 읽으면 브라우저가 보낸 길이).
+ * 사진이나 동영상 (MP4 · MOV · WebM). 동영상은 바이트로 형식을 확인하고 (MOV도 MP4와 같은 ftyp 머리 — 그대로 .mp4로 둔다), 크기 · 길이는 파일 머리에서 읽는다 (못 읽으면 브라우저가 보낸 길이).
  * 위치 · 기기 · 찍은 때는 사진처럼 지운다(strip-video). 서버는 영상을 다시 만들지 않는다 — poster는 브라우저가 그려 보낸 첫 화면 이미지
  */
 export async function saveMedia(ownerId: string, file: File, durationS: number | null = null, poster: File | null = null): Promise<SaveResult> {
@@ -61,7 +61,7 @@ export async function saveMedia(ownerId: string, file: File, durationS: number |
   const bytes = Buffer.from(await file.arrayBuffer());
   const mp4 = bytes.subarray(4, 8).toString('latin1') === 'ftyp';
   const webm = bytes.length >= 4 && bytes.readUInt32BE(0) === 0x1a45dfa3;
-  if (!mp4 && !webm) return { ok: false, error: `${file.name} isn’t an MP4 or WebM video.` };
+  if (!mp4 && !webm) return { ok: false, error: `${file.name} isn’t an MP4, MOV or WebM video.` };
   const ext = mp4 ? 'mp4' : 'webm';
   const info = readMedia(bytes);
   const size = info?.format === 'mp4' ? info.video : info?.format === 'webm' ? info : null;

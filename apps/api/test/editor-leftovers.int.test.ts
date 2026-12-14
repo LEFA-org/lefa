@@ -125,7 +125,7 @@ describe.skipIf(!url)('editor leftovers: links saved as one list, videos in the 
     // 표지로 올리기에 동영상은 받지 않는다
     expect(await upload([['photos', new Blob([mp4], { type: 'video/mp4' }), 'b.mp4']], [['cover', 'on']])).toEqual({ error: 'b.mp4 is a video. Choose a photo for the cover.' });
     // 동영상이 아닌 것은 받지 않는다
-    expect(await upload([['photos', new Blob([Buffer.from('nope')], { type: 'video/mp4' }), 'fake.mp4']])).toEqual({ error: 'fake.mp4 isn’t an MP4 or WebM video.' });
+    expect(await upload([['photos', new Blob([Buffer.from('nope')], { type: 'video/mp4' }), 'fake.mp4']])).toEqual({ error: 'fake.mp4 isn’t an MP4, MOV or WebM video.' });
   });
 
   it('orders photos and videos together, the first photo becomes the cover, and visitors get the video, its poster and byte ranges', async () => {

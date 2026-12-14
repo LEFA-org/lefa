@@ -1,7 +1,7 @@
 // Media Lab 실물 창작자 P0 (사진 · 영상 입력 안정화, MEDIA_LAB_V2): 아이폰 기본 형식은 이유와 해결 방법을 알리고, 큰 사진 여러 장의 내보내기는 같은 크기 · 같은 모습으로 나온다.
-// 새 계정 → 새 프로젝트에 HEIC · MOV를 고르면 토스트가 이유 + 해결 방법(HEIC: "Settings › Camera › Formats › Most Compatible", MOV: "H.264 MP4")을 알리고 목록에 안 들어간다
+// 새 계정 → 새 프로젝트에 HEIC를 고르면 토스트가 이유 + 해결 방법("Settings › Camera › Formats › Most Compatible")을 알리고 목록에 안 들어간다
 // (다크 1440 · 라이트 390: 가로로 안 넘치고 토스트가 화면 안, axe) → 1,200만 화소 사진 6장(각각 다른 색 + 흰 네모)으로 프로젝트 → 만든 뒤 Add files에 HEIC → 거절 ·
-// HEVC로 이름 붙인 MP4를 올리면 "uses HEVC" 알림 + 파일은 들어감 → 6장 영상 내보내기(1:1 · 720p): 파일 크기 · 형식 · 장면마다 그 사진의 색과 흰 네모의 자리 (줄여 풀어도 모습이 같다)
+// HEVC로 찍은 아이폰 MOV(ftyp qt, 코덱 hvc1)를 올리면 "uses HEVC" 알림 + 파일은 들어감 (MOV는 MP4처럼 받는다) → 6장 영상 내보내기(1:1 · 720p): 파일 크기 · 형식 · 장면마다 그 사진의 색과 흰 네모의 자리 (줄여 풀어도 모습이 같다)
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ const HEIC = 'IMG_0001.HEIC'; const MOV = 'IMG_0002.MOV';
 const COLORS = ['#d02020', '#20a040', '#2040d0', '#d0a020', '#a020d0', '#20b0b0'];
 
 export default {
-  name: 'Media Lab physical P0: HEIC and MOV are refused with the reason and fix, HEVC is flagged, an export of big photos keeps its size and look',
+  name: 'Media Lab physical P0: HEIC is refused with the reason and fix, an HEVC MOV is taken and flagged, an export of big photos keeps its size and look',
   tags: ['media', 'physical', 'a11y', 'mobile'],
   async run({ b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
@@ -65,10 +65,10 @@ export default {
     }, { colors: COLORS });
     const jpg = (name, bytes) => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
     const fakeHeic = { name: HEIC, mimeType: 'image/heic', buffer: Buffer.from('\u0000\u0000\u0000\u0018ftypheic\u0000\u0000\u0000\u0000mif1heic', 'latin1') };
-    const fakeMov = { name: MOV, mimeType: 'video/quicktime', buffer: Buffer.from('\u0000\u0000\u0000\u0014ftypqt  \u0000\u0000\u0000\u0000qt  ', 'latin1') };
-    const hevc = { name: 'iphone-hevc.mp4', mimeType: 'video/mp4', buffer: Buffer.from((await readFile('apps/api/test/fixtures/media/turn-9x16.mp4')).toString('latin1').replaceAll('avc1', 'hvc1'), 'latin1') };
+    const hevcBytes = Buffer.from((await readFile('apps/api/test/fixtures/media/turn-9x16.mp4')).toString('latin1').replaceAll('avc1', 'hvc1'), 'latin1'); hevcBytes.write('qt  ', 8, 'latin1');
+    const hevc = { name: MOV, mimeType: 'video/quicktime', buffer: hevcBytes };
 
-    // 1. 다크 1440: 새 프로젝트에서 HEIC · MOV를 고른다 → 이유 + 해결 방법, 목록에 안 들어가 Continue는 그대로 막힘
+    // 1. 다크 1440: 새 프로젝트에서 HEIC를 고른다 → 이유 + 해결 방법, 목록에 안 들어가 Continue는 그대로 막힘
     const dark = await account('dark', 'dark', { width: 1440, height: 900 });
     const light = await account('light', 'light', { width: 390, height: 800 });
     try {
@@ -76,25 +76,23 @@ export default {
       await q.goto(`${base}/studio/media/new?source=photos`);
       await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
       const input = q.locator('.lf-mwiz__drop input[type=file]').first();
-      await input.setInputFiles([fakeHeic, fakeMov]);
+      await input.setInputFiles([fakeHeic]);
       await refusedToast(q, HEIC, 'is a HEIC photo', 'Settings › Camera › Formats', 'dark HEIC');
-      await refusedToast(q, MOV, 'is a MOV video', 'H.264 MP4', 'dark MOV');
-      expect(await q.getByRole('button', { name: 'Continue' }).isDisabled(), 'Continue is enabled with only HEIC and MOV picked');
+      expect(await q.getByRole('button', { name: 'Continue' }).isDisabled(), 'Continue is enabled with only HEIC picked');
       await axe(q, 'dark new project with refused toasts'); await shot(q, 'dark-refused');
 
       // 라이트 390: 같은 일
       const l = light.page;
       await l.goto(`${base}/studio/media/new?source=photos`);
       await h1(l).filter({ hasText: 'What do you want to start from?' }).waitFor();
-      await l.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles([fakeHeic, fakeMov]);
+      await l.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles([fakeHeic]);
       const phoneToast = await refusedToast(l, HEIC, 'is a HEIC photo', 'Settings › Camera › Formats', 'light 390 HEIC');
-      await refusedToast(l, MOV, 'is a MOV video', 'H.264 MP4', 'light 390 MOV');
       const close = await phoneToast.getByRole('button').first().boundingBox().catch(() => null);
       if (close) expect(close.width >= 24 && close.height >= 24, `the toast close button is ${close.width}×${close.height}`);
       await axe(l, 'light 390 new project with refused toasts'); await shot(l, 'light-refused');
       expect(await l.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the 390px new project screen scrolls sideways');
 
-      // 2. 1,200만 화소 사진 6장 + HEVC 영상으로 프로젝트: HEVC는 올라가고 알린다
+      // 2. 1,200만 화소 사진 6장 + HEVC MOV 영상으로 프로젝트: MOV는 올라가고, HEVC라서 알린다
       const photos = await fixtures(q);
       expect(photos.every((p) => p.length > 1000 && p.length < 20 * 1024 * 1024), `photo sizes: ${photos.map((p) => p.length)}`);
       await q.goto(`${base}/studio/media/new?source=photos`);
@@ -109,8 +107,8 @@ export default {
       await q.getByRole('button', { name: 'Create project' }).click();
       await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 90000 });
       const id = /projects\/([0-9a-f-]{36})/.exec(q.url())[1]; const project = `/studio/media/projects/${id}`;
-      await refusedHevc(q, 'iphone-hevc.mp4');
-      expect(sqlRun(`select meta->>'codec' from media_project_assets where project_id = '${id}' and name = 'iphone-hevc.mp4'`) === 'hvc1', 'the HEVC video was not kept with its codec');
+      await refusedHevc(q, MOV);
+      expect(sqlRun(`select meta->>'codec' from media_project_assets where project_id = '${id}' and name = '${MOV}'`) === 'hvc1', 'the HEVC video was not kept with its codec');
 
       // 3. 만든 뒤 Add files에 HEIC: 거절하고 파일 목록은 그대로
       await q.goto(`${base}${project}`); await q.getByTestId('project-files').waitFor();

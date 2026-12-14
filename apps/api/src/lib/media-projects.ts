@@ -333,9 +333,9 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     // 올리기 횟수는 모델 버전 · 완성 기록 사진과 같은 한도 (한 번에 300 MB까지 받으니 되풀이로 저장소를 채우지 못하게)
     if (await rateLimited(`upload:${userId}`, ...LIMITS.uploadsPerUser)) return { error: SLOW_DOWN, code: 'BAD_INPUT' };
     for (const it of list) {
-      // 아이폰 기본 형식(HEIC · MOV)은 받지 않고 이유와 해결 방법을 알린다 (화면은 보내기 전에 같은 문장을 번역해 보인다)
+      // 아이폰 기본 형식 HEIC 사진은 받지 않고 이유와 해결 방법을 알린다 (화면은 보내기 전에 같은 문장을 번역해 보인다). MOV 영상은 MP4처럼 받는다
       const phone = isAudioFile(it.file) ? null : phoneFormatRefusal(it.file);
-      if (phone) { const r = { error: fillParams(phone.error, phone.params), kind: (it.file.type.startsWith('video/') || /\.mov$/i.test(it.file.name) ? 'video' : 'image') as UploadKind, name: cleanName(it.file.name) }; assets.push({ kind: r.kind, name: r.name, bytes: it.file.size, status: 'failed', meta: { error: r.error } }); warnings.push(r.error); continue; }
+      if (phone) { const r = { error: fillParams(phone.error, phone.params), kind: 'image' as UploadKind, name: cleanName(it.file.name) }; assets.push({ kind: r.kind, name: r.name, bytes: it.file.size, status: 'failed', meta: { error: r.error } }); warnings.push(r.error); continue; }
       const r = await saveProjectFile(userId, it);
       if (r.ok && r.kind === 'video' && isHevcCodec(r.info?.codec)) hevc.push(r.name);
       if (r.ok) assets.push({ kind: r.kind, name: r.name, mediaId: r.id, bytes: it.file.size, status: 'ready', meta: { uploaded: true, ...(r.info?.codec ? { codec: r.info.codec } : {}) } });
