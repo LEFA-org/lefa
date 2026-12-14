@@ -5,12 +5,13 @@ import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Dialog } from '@/ui';
 import { useT } from '@/lib/i18n';
+import { HOWTO_CONFIG as H } from '@api/lib/media-physical-howto-config';
 import { SHOOT_COMMON, SHOOT_DIAGRAM_TEXT, SHOOT_GUIDE, SHOOT_NAMES, SHOOT_SLUGS, splitShot, type Line, type ShootSlug } from '@/lib/media/shoot-guide';
 import { writeLastGuide } from '@/lib/media/shoot-tip';
 import { ShootDiagram } from './ShootDiagram';
 import '@/styles/media-physical-howto.css';
 
-export function ShootGuide({ initial, onClose }: { initial: ShootSlug; onClose: () => void }) {
+export function ShootGuide({ initial, onClose, onSlug }: { initial: ShootSlug; onClose: () => void; onSlug?: (s: ShootSlug) => void }) {
   const t = useT();
   const [slug, setSlug] = useState<ShootSlug>(initial);
   const row = useRef<HTMLDivElement>(null);
@@ -27,8 +28,9 @@ export function ShootGuide({ initial, onClose }: { initial: ShootSlug; onClose: 
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
   }, [onClose]);
-  const pick = (s: ShootSlug) => { setSlug(s); writeLastGuide(s); };
-  const text = { before: t('Before'), after: t('After'), parts: t.ctx(SHOOT_DIAGRAM_TEXT.parts, 'howto'), step: t.ctx(SHOOT_DIAGRAM_TEXT.step, 'howto'), base: t(SHOOT_DIAGRAM_TEXT.base) };
+  const pick = (s: ShootSlug) => { setSlug(s); writeLastGuide(s); onSlug?.(s); };
+  const text = { before: t('Before'), after: t('After'), parts: t.ctx(SHOOT_DIAGRAM_TEXT.parts, 'howto'), step: t.ctx(SHOOT_DIAGRAM_TEXT.step, 'howto'), base: t(SHOOT_DIAGRAM_TEXT.base),
+    lead: `${H.finalBrick.beforeS[0]}–${H.finalBrick.beforeS[1]} s`, tail: `${H.finalBrick.afterS} s`, cover: H.carousel.cover };
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={tl(SHOOT_COMMON.title)} closeLabel={t.ctx('Close', 'howto')} className="lf-howto"
       footer={<div className="lf-howto__foot"><span className="lf-caption" data-testid="shoot-hint">{tl(SHOOT_COMMON.hint)}</span><Button variant="primary" onClick={onClose} data-testid="shoot-done">{tl(SHOOT_COMMON.done)}</Button></div>}>
@@ -41,8 +43,8 @@ export function ShootGuide({ initial, onClose }: { initial: ShootSlug; onClose: 
       </div>
       <div className="lf-howto__body" data-testid="shoot-guide" data-slug={slug}>
         <div className="lf-howto__left">
-          <ShootDiagram slug={slug} label={tl(g.caption)} text={text} />
-          <p className="lf-caption lf-howto__caption">{tl(g.caption)}</p>
+          <ShootDiagram slug={slug} labelledBy="howto-caption" text={text} />
+          <p id="howto-caption" className="lf-caption lf-howto__caption">{tl(g.caption)}</p>
           {g.extra.kind === 'table' ? (
             <section className="lf-howto__extra" aria-labelledby="howto-extra">
               <h3 id="howto-extra">{tl(g.extra.title)}</h3>

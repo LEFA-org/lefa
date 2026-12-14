@@ -81,7 +81,7 @@ export default {
     const checkGuide = async (page, g, label) => {
       expect(await guide(page).getAttribute('data-slug') === g.slug, `${label}: the guide shows ${await guide(page).getAttribute('data-slug')}, expected ${g.slug}`);
       expect(await page.getByTestId('shoot-tips').locator('li').count() === g.tips, `${label}: ${g.slug} checklist has ${await page.getByTestId('shoot-tips').locator('li').count()} lines, expected ${g.tips}`);
-      expect(await page.getByTestId(`shoot-diagram-${g.slug}`).isVisible() && !!(await page.getByTestId(`shoot-diagram-${g.slug}`).getAttribute('aria-label')), `${label}: ${g.slug} diagram missing or unlabeled`);
+      expect(await page.getByTestId(`shoot-diagram-${g.slug}`).isVisible() && !!(await page.getByTestId(`shoot-diagram-${g.slug}`).getAttribute('aria-labelledby')), `${label}: ${g.slug} diagram missing or unlabeled`);
       expect(await page.getByTestId(g.table ? 'shoot-table' : 'shoot-shots').locator('li').count() === g.rows, `${label}: ${g.slug} extra rows`);
       expect(await page.getByTestId(`shoot-chip-${g.slug}`).getAttribute('aria-pressed') === 'true', `${label}: the ${g.slug} chip is not pressed`);
     };

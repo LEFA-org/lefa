@@ -1,5 +1,5 @@
 // "How to shoot" 그림 (실물 창작자 D19): 템플릿마다 360 × 208 한 장. 사각형 · 선 · 원만으로 그린 인라인 SVG라서 색이 모두 테마 토큰을 따라간다 (라이트 · 다크).
-// 좌표는 그림 상자 왼쪽 위가 (0,0). 번호 알약은 체크리스트 줄의 번호와 같다 (aria-hidden — 글은 아래 목록이 읽어 준다). 사진은 쓰지 않는다 (작품 사진 저작권 · 그림 자체가 사진이 아니라 구도다)
+// 좌표는 그림 상자 왼쪽 위가 (0,0). 번호 알약은 체크리스트 앞쪽 줄의 번호와 같다 (Timelapse·Before & After·Technique은 1~3번이 그 줄, aria-hidden — 글은 아래 목록이 읽어 준다). 사진은 쓰지 않는다 (작품 사진 저작권 · 그림 자체가 사진이 아니라 구도다)
 // 안전영역 띠는 앱이 쓰는 9:16 안전영역 표(MEDIA_CONFIG.safeZone)에서 온다 — 숫자를 여기 박지 않는다
 import { Hand } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -14,7 +14,8 @@ const C = {
 /** 레고 색 표시용 (부품 사진의 색 막대 · 미니피규어) — 토큰이 아닌 유일한 색 */
 const BRICK = { red: '#c91a09', blue: '#0055bf', yellow: '#f2cd37', green: '#237841' } as const;
 
-export type DiagramText = { before: string; after: string; parts: string; step: string; base: string };
+/** 번역하는 글(before … base)과 설정에서 온 표시(lead · tail = Final Brick 띠의 초, cover = 캐러셀 표지 비율) */
+export type DiagramText = { before: string; after: string; parts: string; step: string; base: string; lead: string; tail: string; cover: string };
 
 /** 번호 알약: 중심 (x, y), 지름 d (그림 칸 안은 16, 그 밖은 20) */
 const Pill = ({ x, y, n, d = 20 }: { x: number; y: number; n: number; d?: number }) => (
@@ -86,7 +87,8 @@ const House = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =
   );
 };
 
-export function ShootDiagram({ slug, label, text }: { slug: ShootSlug; label: string; text: DiagramText }) {
+/** labelledBy = 그림 아래 캡션 <p>의 id — 같은 글을 두 번 읽지 않게 가리키기만 한다 */
+export function ShootDiagram({ slug, labelledBy, text }: { slug: ShootSlug; labelledBy: string; text: DiagramText }) {
   const art: Record<ShootSlug, ReactNode> = {
     'build-timelapse': (
       <>
@@ -130,7 +132,7 @@ export function ShootDiagram({ slug, label, text }: { slug: ShootSlug; label: st
         <Model x={122} y={62} w={56} h={56} /><rect x={146} y={52} width={12} height={6} fill={C.brand} /><Arrow x1={152} y1={36} x2={152} y2={50} /><HandIcon x={166} y={130} />
         <Pill x={40} y={28} n={1} /><Pill x={176} y={55} n={3} />
         <rect x={12} y={176} width={86} height={20} rx={4} fill={C.s3} /><rect x={98} y={176} width={8} height={20} fill={C.brand} /><rect x={106} y={176} width={58} height={20} rx={4} fill={C.s3} />
-        <Label x={55} y={186}>2–3 s</Label><Label x={135} y={186}>2 s</Label>
+        <Label x={55} y={186}>{text.lead}</Label><Label x={135} y={186}>{text.tail}</Label>
         <Frame x={236} y={8} w={92} h={164} /><Safe x={236} y={8} w={92} h={164} />
         <Model x={254} y={70} w={56} h={56} /><circle cx={282} cy={74} r={11} fill="none" stroke={C.brand} strokeWidth={1.5} strokeDasharray="3 2" /><HandIcon x={272} y={136} />
         <Pill x={316} y={60} n={3} /><Pill x={250} y={156} n={2} />
@@ -155,7 +157,7 @@ export function ShootDiagram({ slug, label, text }: { slug: ShootSlug; label: st
         <rect x={22} y={26} width={92} height={24} rx={2} fill={C.fg2} fillOpacity={0.2} /><Label x={28} y={38} anchor="start" fill={C.fg}>Aa</Label>
         <Model x={40} y={66} w={56} h={66} />
         <rect x={19} y={23} width={98} height={124} fill="none" stroke={C.fg} strokeOpacity={0.5} strokeWidth={1} strokeDasharray="3 3" />
-        <Label x={68} y={158}>4:5</Label><Pill x={16} y={20} n={1} d={16} />
+        <Label x={68} y={158}>{text.cover}</Label><Pill x={16} y={20} n={1} d={16} />
         <Arrow x1={130} y1={85} x2={160} y2={85} />
         {[168, 230, 292].map((x, i) => (
           <g key={x}>
@@ -171,7 +173,7 @@ export function ShootDiagram({ slug, label, text }: { slug: ShootSlug; label: st
     ),
   };
   return (
-    <svg className="lf-howto__art" viewBox="0 0 360 208" role="img" aria-label={label} data-testid={`shoot-diagram-${slug}`}>
+    <svg className="lf-howto__art" viewBox="0 0 360 208" role="img" aria-labelledby={labelledBy} data-testid={`shoot-diagram-${slug}`}>
       <rect x={0.5} y={0.5} width={359} height={207} rx={12} fill={C.s2} stroke={C.subtle} />
       {art[slug]}
     </svg>

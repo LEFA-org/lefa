@@ -7,6 +7,8 @@ import { SHOOT_COMMON, SHOOT_DIAGRAM_TEXT, SHOOT_GUIDE, SHOOT_NAMES, SHOOT_SLUGS
 import { HOWTO_CONFIG, SHOOT_TIP_HIDDEN, photosForVideo, safeZoneFractions, shootTipVisible } from '../src/lib/media-physical-howto-config';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { PHYSICAL_CONFIG } from '../src/lib/media-physical-p1-config';
+import { P2_CONFIG } from '../src/lib/media-physical-p2-config';
+import { P3_CONFIG } from '../src/lib/media-physical-p3-config';
 import { PHOTO_TEMPLATE_SLUGS } from '../src/lib/media-scene/photo-templates';
 
 const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -53,6 +55,27 @@ describe('How to shoot — 카탈로그', () => {
     for (const l of [...allLines(), ...Object.values(SHOOT_COMMON)]) expect(keys).toContain(l.key);
     for (const k of Object.values(SHOOT_DIAGRAM_TEXT)) expect(keys).toContain(k);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('How to shoot — 앱의 한도와 같은 숫자', () => {
+  it('Detail Reveal의 점 수 · Final Brick의 마지막 사진 수의 위쪽 끝은 앱의 한도(P2)에서 온다', () => {
+    expect(HOWTO_CONFIG.detail.points[1]).toBe(P2_CONFIG.focus.maxPoints);
+    expect(HOWTO_CONFIG.finalBrick.lastPhotos[1]).toBe(P2_CONFIG.finalBrick.lastPhotos);
+  });
+  it('캐러셀 안내의 비율은 앱의 캐러셀 비율(P3)이고, 표지 그림의 글자도 같은 값이다', () => {
+    expect([...HOWTO_CONFIG.carousel.aspects]).toEqual([...P3_CONFIG.carousel.aspects]);
+    expect(HOWTO_CONFIG.carousel.cover).toBe(P3_CONFIG.carousel.defaultAspect);
+    const tip = SHOOT_GUIDE['photo-carousel'].tips.find((l) => l.key.startsWith('Use {a} or {b}'))!;
+    expect(tip.vars).toEqual({ a: P3_CONFIG.carousel.aspects[0], b: P3_CONFIG.carousel.aspects[1] });
+  });
+  it('배속은 "예를 들어"로만 쓴다: 앱의 Quick 배속은 더 넓으니(최대 8×) 안내 범위가 한도처럼 읽히지 않게', () => {
+    expect(Math.max(...P2_CONFIG.speed.quick)).toBeGreaterThan(HOWTO_CONFIG.finalBrick.speedX[1]);
+    expect(SHOOT_GUIDE['final-brick'].tips.some((l) => /speed it up, for example \{slow\}–\{fast\}×/.test(l.key))).toBe(true);
+  });
+  it('Technique Tutorial 그림의 번호 1 · 2 · 3은 체크리스트 1 · 2 · 3번 줄 (부품 사진 · 단계 사진 · 화면 채우기)', () => {
+    const [a, b, c] = SHOOT_GUIDE['technique-tutorial'].tips.map((l) => l.key);
+    expect([/^Start with a parts photo/.test(a!), /^Take one photo per step/.test(b!), /^Fill the frame/.test(c!)]).toEqual([true, true, true]);
   });
 });
 

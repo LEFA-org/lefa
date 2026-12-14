@@ -3,6 +3,8 @@
 // 안내 글에 들어가는 숫자는 영어 문장의 {자리표시}로 비워 두고, 값은 모두 여기서 채운다 — 컴포넌트에 숫자를 박지 않는다
 import { MEDIA_CONFIG, type MediaAspect } from './media-config';
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from './media-physical-p1-config';
+import { P2_CONFIG } from './media-physical-p2-config';
+import { P3_CONFIG } from './media-physical-p3-config';
 
 export type Range = readonly [from: number, to: number];
 
@@ -14,14 +16,14 @@ export const HOWTO_CONFIG = {
     everyMin: [10, 20] as Range, totalPhotos: [20, 40] as Range,
     table: { longBuildHours: [2, 3] as Range, longBuildEveryMin: [5, 10] as Range, perSession: [1, 3] as Range, videoSeconds: [10, 15] as readonly number[] },
   },
-  /** Detail Reveal. 보여 줄 곳 수 · 전체 사진에서 모델이 채우는 높이(%). TBD */
-  detail: { points: [1, 3] as Range, modelPct: 70 },
+  /** Detail Reveal. 보여 줄 곳 수(위쪽 끝은 앱의 점 한도) · 전체 사진에서 모델이 채우는 높이(%). TBD */
+  detail: { points: [1, P2_CONFIG.focus.maxPoints] as Range, modelPct: 70 },
   /** Final Brick. 영상 길이(초) · 마지막 부품 전(초) · 후(초) · LEFA가 빠르게 하는 배속 · 마지막 단계 사진 수 · 턴테이블 길이(초). TBD */
-  finalBrick: { clipS: [10, 20] as Range, beforeS: [2, 3] as Range, afterS: 2, speedX: [2, 4] as Range, lastPhotos: [3, 4] as Range, turntableS: [10, 15] as Range },
+  finalBrick: { clipS: [10, 20] as Range, beforeS: [2, 3] as Range, afterS: 2, speedX: [2, 4] as Range, lastPhotos: [3, P2_CONFIG.finalBrick.lastPhotos] as Range, turntableS: [10, 15] as Range },
   /** Technique Tutorial. 사진에서 모델이 차지하는 비율(%). TBD */
   tutorial: { modelPct: 70 },
   /** Photo carousel. 클로즈업 수. TBD */
-  carousel: { closeUps: [2, 4] as Range },
+  carousel: { closeUps: [2, 4] as Range, /** 안내가 권하는 비율 (앱의 캐러셀 비율과 같다) */ aspects: P3_CONFIG.carousel.aspects, cover: P3_CONFIG.carousel.defaultAspect },
 } as const;
 
 /** 그림의 안전영역 띠: 앱이 쓰는 9:16 안전영역 표(MEDIA_CONFIG.safeZone)를 화면 비율로. 14/35/6은 제3자 자료의 값이라 Meta에 확인하기 전까지 TBD — 이 표 하나를 바꾸면 그림도 따라간다 */
