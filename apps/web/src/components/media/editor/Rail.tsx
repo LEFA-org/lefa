@@ -20,6 +20,7 @@ import { choiceName } from './ScenePanel';
 import { TRANSITION_NAME } from './TransitionPicker';
 import type { EditorOp, EditorPanelProps, OpOutcome } from './panels';
 import '@/styles/media-director.css';
+import { sceneName } from '@/lib/media/scene-name';
 
 export type RailDrawer = 'templates' | 'media' | 'scenes' | 'elements' | 'effects';
 type RailItem = { key: RailDrawer | 'text' | 'audio'; label: string; icon: ReactNode };
@@ -138,7 +139,7 @@ export function EffectsDrawer({ snapshot: s, dispatch }: { snapshot: ProjectSnap
       <ol className="lf-mle-scn-fx">
         {scenes.slice(1).map((sc, i) => (
           <li key={sc.id}>
-            <label htmlFor={`fx-${sc.id}`} className="lf-clamp1">{t('{n}. {name}', { n: i + 2, name: t.ctx(sc.name, 'scene') })}</label>
+            <label htmlFor={`fx-${sc.id}`} className="lf-clamp1">{t('{n}. {name}', { n: i + 2, name: sceneName(t, sc) })}</label>
             <NativeSelect id={`fx-${sc.id}`} value={transitionChoiceOf(sc.transition)} onChange={(e) => set(sc.id, e.currentTarget.value as TransitionChoice)} data-testid="rail-effect">
               {TRANSITION_CONFIG.choices.map((k) => <option key={k} value={k}>{t(TRANSITION_NAME[k])}</option>)}
             </NativeSelect>

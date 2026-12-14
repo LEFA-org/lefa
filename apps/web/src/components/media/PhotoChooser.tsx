@@ -5,17 +5,20 @@ import { Check, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
+import { togglePhoto } from '@api/lib/media-scene/photo-sequence';
 import '@/styles/media-physical-p1.css';
 
 export type ChooserPhoto = { id: string; url: string; date: string | null; width?: number | null; height?: number | null };
 
-export function PhotoChooser({ photos, selected, onChange, max, title, note, testId = 'photo-chooser' }: {
+export function PhotoChooser({ photos, selected, onChange, max, title, note, testId = 'photo-chooser', limitNote }: {
   photos: ChooserPhoto[]; selected: string[]; onChange: (ids: string[]) => void; max: number; title: ReactNode; note?: ReactNode; testId?: string;
+  /** 한도에 닿았을 때 둘째 문장 (없으면 영상의 사진 한도 문장) — Steps의 "Add step"은 남은 칸 수가 한도다 */
+  limitNote?: ReactNode;
 }) {
   const t = useT();
   const on = new Set(selected); const full = selected.length >= max;
   const emit = (set: Set<string>) => onChange(photos.filter((p) => set.has(p.id)).map((p) => p.id));
-  const toggle = (id: string) => { const next = new Set(on); if (next.has(id)) next.delete(id); else if (!full) next.add(id); emit(next); };
+  const toggle = (id: string) => onChange(togglePhoto(photos.map((p) => p.id), selected, id, max));
   const day = (d: string | null) => (d ? t.date(`${d}T00:00:00Z`, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
   return (
     <section className="lf-pc" data-testid={testId} aria-label={typeof title === 'string' ? title : undefined}>
@@ -28,7 +31,7 @@ export function PhotoChooser({ photos, selected, onChange, max, title, note, tes
         </div>
       </header>
       {full && photos.length > selected.length ? (
-        <p className="lf-caption lf-pc__limit" data-testid={`${testId}-limit`}>{t('{n} of {max} · limit reached', { n: selected.length, max })} · {t('A video can use up to {max} photos. Deselect one to pick another.', { max })}</p>
+        <p className="lf-caption lf-pc__limit" data-testid={`${testId}-limit`}>{t('{n} of {max} · limit reached', { n: selected.length, max })} · {limitNote ?? t('A video can use up to {max} photos. Deselect one to pick another.', { max })}</p>
       ) : null}
       <ul className="lf-pc__grid">
         {photos.map((p, i) => {

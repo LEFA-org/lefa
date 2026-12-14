@@ -14,6 +14,7 @@ import { CAMERA_PRESETS, SCENE_LIMITS, moveScene, sortedScenes, type CameraPrese
 import type { PreviewHandle, QuickFile } from './QuickPreview';
 import { timecode } from './QuickPreview';
 import '@/styles/media-w1c.css';
+import { sceneName } from '@/lib/media/scene-name';
 
 const MOTION_LABEL: Record<SceneMotion, string> = { 'zoom-in': 'Slow zoom in', 'zoom-out': 'Slow zoom out', still: 'Still' };
 type Edit = (op: (x: ProjectSnapshot) => OpResult, key?: string) => void;
@@ -54,11 +55,11 @@ export function Storyboard({ s, edit, preview, files, cover, compact }: {
             <span className="lf-w1c-story__thumb" aria-hidden>{thumb(sc)}</span>
             <button type="button" className="lf-mq-story__scene" aria-expanded={open === sc.id} aria-controls={open === sc.id ? `w1c-scene-${sc.id}` : undefined}
               onClick={() => { preview.current?.seek(sc.startFrame); setOpen(open === sc.id ? null : sc.id); }}>
-              <b>{i + 1}. {t.ctx(sc.name, 'scene')}</b><span className="lf-caption">{timecode(sc.durationFrames, s.fps)} · {kindName(sc)}</span>
+              <b>{i + 1}. {sceneName(t, sc)}</b><span className="lf-caption">{timecode(sc.durationFrames, s.fps)} · {kindName(sc)}</span>
             </button>
             <span className="lf-mq-story__move">
-              <IconButton size="sm" variant="ghost" aria-label={t('Move {name} earlier', { name: t.ctx(sc.name, 'scene') })} icon={<ArrowUp size={16} />} disabled={i === 0} onClick={() => edit((x) => moveScene(x, sc.id, i - 1))} />
-              <IconButton size="sm" variant="ghost" aria-label={t('Move {name} later', { name: t.ctx(sc.name, 'scene') })} icon={<ArrowDown size={16} />} disabled={i === scenes.length - 1} onClick={() => edit((x) => moveScene(x, sc.id, i + 1))} />
+              <IconButton size="sm" variant="ghost" aria-label={t('Move {name} earlier', { name: sceneName(t, sc) })} icon={<ArrowUp size={16} />} disabled={i === 0} onClick={() => edit((x) => moveScene(x, sc.id, i - 1))} />
+              <IconButton size="sm" variant="ghost" aria-label={t('Move {name} later', { name: sceneName(t, sc) })} icon={<ArrowDown size={16} />} disabled={i === scenes.length - 1} onClick={() => edit((x) => moveScene(x, sc.id, i + 1))} />
             </span>
             {open === sc.id && <SceneSettings t={t} s={s} sc={sc} edit={edit} files={files} count={scenes.length} onRemoved={() => setOpen(null)} />}
           </li>
@@ -83,9 +84,9 @@ function SceneSettings({ t, s, sc, edit, files, count, onRemoved }: {
   const sources = s.assets.filter((a) => a.kind !== 'audio');
   const sourceName = (aid: string, kind: string) => files[aid]?.name || (kind === 'model' ? t('3D model') : kind === 'video' ? t('Video') : t('Photo'));
   return (
-    <div className="lf-w1c-scene" id={`w1c-scene-${sc.id}`} role="group" aria-label={t('Settings for {name}', { name: t.ctx(sc.name, 'scene') })}>
+    <div className="lf-w1c-scene" id={`w1c-scene-${sc.id}`} role="group" aria-label={t('Settings for {name}', { name: sceneName(t, sc) })}>
       <label className="lf-w1c-scene__field" htmlFor={`${id}-name`}><span>{t('Scene name')}</span>
-        <Input id={`${id}-name`} value={name ?? t.ctx(sc.name, 'scene')} maxLength={60} size="md" onChange={(e) => setName(e.currentTarget.value)}
+        <Input id={`${id}-name`} value={name ?? sceneName(t, sc)} maxLength={60} size="md" onChange={(e) => setName(e.currentTarget.value)}
           onBlur={() => { if (name !== null) { const v = name; setName(null); edit((x) => renameQuickScene(x, sc.id, v)); } }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       </label>

@@ -117,7 +117,7 @@ export const TEXT_CARD_IDS = ['title-card', 'lower-third', 'ending-card'] as con
 export type TextCardId = (typeof TEXT_CARD_IDS)[number];
 /** 카드 한 줄: 연결 글자 하나 · 크기 · 굵기 · 정렬 · 모양(Looks) · 들어오는 움직임. 줄은 위에서 아래로 쌓이고 anchor 자리 기준으로 놓인다. TBD */
 export type TextCardLine = {
-  binding: Exclude<TextBinding, 'custom' | 'build-progress' | 'dimensions'>;
+  binding: Exclude<TextBinding, 'custom' | 'build-progress' | 'dimensions' | 'step-number'>;
   size: number; weight: 400 | 500 | 700; look: TextLookId; color?: string;
   anim: { preset: TextAnimPreset; dir?: TextAnimDir }; seconds: number;
 };

@@ -3,6 +3,9 @@ import type { T } from '@/lib/i18n';
 import type { Scene } from '@api/lib/media-scene';
 
 export function sceneName(t: T, sc: Pick<Scene, 'name' | 'mediaClip'>): string {
+  // Technique Tutorial · Photo carousel의 단계 장면 (P3): "Step 3" → 화면 언어의 "Step {n}"
+  const step = /^Step (\d+)$/.exec(sc.name);
+  if (step) return t('Step {n}', { n: Number(step[1]) });
   const rate = sc.mediaClip?.rate;
   if (sc.name === 'Clip' && typeof rate === 'number' && rate !== 1) return t('Clip · {speed}', { speed: t('{n}×', { n: rate }) });
   return t.ctx(sc.name, 'scene');

@@ -5,6 +5,7 @@ import { FOCUS_ZOOM, P2_CONFIG, type FocusZoomLevel } from '../media-physical-p2
 import { mediaRect } from '../media-export/render-plan';
 import { clipPlayFrames, clipRateOf, DEFAULT_MEDIA_CLIP, mediaClipOf } from './media-clip';
 import { EMPTY_WORK, type OpResult } from './ops';
+import { relayoutResult } from './photo-p3';
 import { assetList, CREDIT_TRACK, creditTrack, endingTracks, extraTracks, placeScenes, photoScene, titleBox, type PhotoBuild } from './photo-templates';
 import { aspectRatio, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
 export type { FocusZoomLevel } from '../media-physical-p2-config';
@@ -325,16 +326,16 @@ export function setPhotoCredit(s: ProjectSnapshot, text: string): OpResult {
   const track = s.tracks.find((t) => t.id === CREDIT_TRACK); const mine = !!v.trim();
   if (track?.locked || track?.clips[0]?.locked) return { ok: false, reason: 'locked' };
   if (track) {
-    if (!mine) return { ok: true, snapshot: restack({ ...s, tracks: s.tracks.filter((t) => t !== track) }, false) };
+    if (!mine) return { ok: true, snapshot: relayoutResult(restack({ ...s, tracks: s.tracks.filter((t) => t !== track) }, false)) };
     if (track.clips[0]?.text?.content === v) return { ok: true, snapshot: s };
-    return { ok: true, snapshot: { ...s, tracks: s.tracks.map((t) => (t !== track ? t : { ...t, clips: t.clips.map((c, i) => (i ? c : { ...c, text: { binding: 'custom' as const, content: v } })) })) } };
+    return { ok: true, snapshot: relayoutResult({ ...s, tracks: s.tracks.map((t) => (t !== track ? t : { ...t, clips: t.clips.map((c, i) => (i ? c : { ...c, text: { binding: 'custom' as const, content: v } })) })) }) };
   }
   if (!mine) return { ok: true, snapshot: s };
   const all = sortedScenes(s.scenes); const last = all.find((x) => x.id === 'scene-final') ?? all.at(-1); if (!last) return { ok: false, reason: 'not-found' };
   const bg = last.environment.background;
   const fade = Math.min(secondsToFrames(0.3, s.fps), Math.floor(last.durationFrames / 3));
   const added: ProjectSnapshot = { ...s, tracks: [...s.tracks, creditTrack(s.aspect, v, bg, last.startFrame, last.durationFrames, fade)] };
-  return { ok: true, snapshot: restack(added, true) };
+  return { ok: true, snapshot: relayoutResult(restack(added, true)) };
 }
 
 

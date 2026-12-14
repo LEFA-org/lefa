@@ -5,7 +5,7 @@ import type { MediaTemplateSlug } from './templates';
 /** 템플릿 통합(A · B)에서 지운 템플릿: 옛 프로젝트의 templateSlug에만 남는다 — TEMPLATE_ALIASES가 지금 템플릿으로 잇는다 */
 export type RetiredTemplateSlug = 'satisfying-build' | 'technical-showcase-light' | 'detail-shorts' | 'gallery-walk';
 /** 지금 템플릿 slug (MEDIA_TEMPLATES와 같은 목록 — media-tplmerge.test가 맞춰 본다) */
-export const CURRENT_TEMPLATE_SLUGS: readonly MediaTemplateSlug[] = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick'];
+export const CURRENT_TEMPLATE_SLUGS: readonly MediaTemplateSlug[] = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel'];
 /**
  * 옛 slug → 지금 템플릿 (한 곳). 옛 프로젝트는 저장된 장면 그대로 열리고, 이름표 · 갤러리 강조 · 조립 스위치 · 다음 템플릿 바꾸기만 이 표를 따른다.
  * B: Detail Shorts · Gallery Walk는 모델 투어(slug hero-reveal 그대로 — 화면 이름만 Model Tour)의 "Start with a close-up" · Walk 배치가 되었다

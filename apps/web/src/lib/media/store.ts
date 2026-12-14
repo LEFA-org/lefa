@@ -3,7 +3,8 @@
 // 목록의 내려받기 · 작은 그림은 여기서. 다른 기기 · 지운 브라우저에서는 "이 기기에 없음"
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 
-export type Stored = { jobId: string; blob: Blob; name: string; thumb: string | null; at: number };
+/** slides = Photo carousel의 낱장들 (blob은 그 zip — 만들지 못했으면 낱장의 첫 장). 이 기기 안에서만 — 서버에 올리지 않는다 (실물 창작자 P3) */
+export type Stored = { jobId: string; blob: Blob; name: string; thumb: string | null; at: number; slides?: Blob[] };
 const DB = 'lefa-media'; const STORE = 'files';
 
 function open(): Promise<IDBDatabase | null> {

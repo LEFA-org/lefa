@@ -17,6 +17,8 @@ import { formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaFor
 import type { ProjectDetail } from './media-projects';
 import { validateSnapshot, type ProjectSnapshot } from './media-scene';
 import { closingLineState } from './media-scene/closing-line';
+import { carouselSize, carouselSlides, isCarouselAspect, type CarouselAspect } from './media-scene/photo-p3';
+import { isPhotoTemplate } from './media-scene/photo-templates';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -46,14 +48,18 @@ export async function exportSource(userId: string, id: unknown, x: Exec = db): P
 }
 
 /** settings.v2: 이 내보내기를 만든 설정 (Try again · "This export" 표) */
-export type ExportSettingsV2 = { quality: ExportQuality; fps: number; frames: number; seconds: number; projectRevision: number; frame: number | null };
+export type ExportSettingsV2 = { quality: ExportQuality; fps: number; frames: number; seconds: number; projectRevision: number; frame: number | null;
+  /** Photo carousel (실물 창작자 P3): 장면마다 이미지 한 장을 이 탭에서 그려 zip으로 묶는다. 한 번 = 이미지 1개 (kind는 image · frames = 슬라이드 수). 없으면 한 장짜리 스틸 · 영상 */
+  carousel?: { slides: number; width: number; height: number } };
 export type ExportJobSettings = MediaSettings & { v2: ExportSettingsV2; removed?: boolean };
 export const exportSettingsOf = (s: unknown): ExportSettingsV2 | null => {
   const v = (s as { v2?: ExportSettingsV2 } | null)?.v2;
   return v && typeof v === 'object' && typeof v.frames === 'number' ? v : null;
 };
 
-export type ExportStartInput = { mediaProjectId: string; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; quality: ExportQuality; fps: number; frame?: number | null };
+export type ExportStartInput = { mediaProjectId: string; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; quality: ExportQuality; fps: number; frame?: number | null;
+  /** true면 Photo carousel: kind image · 비율 4:5 또는 1:1 · 장면마다 한 장 (최대 10장) — 월 이미지 한도는 1개만 쓴다 */
+  carousel?: boolean };
 export type ExportStartResult =
   | { ok: true; jobId: string; token: string; revisionId: string | null; usage: MediaUsage; settings: ExportJobSettings;
       /** 이 작업에 얼린 스냅샷 — 그리는 탭은 이것을 그린다 (편집기 · 화면이 들고 있던 것이 아니라) */
@@ -79,11 +85,14 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   if (!i || !isUuid(i.mediaProjectId) || !isKind(i.kind) || !isFormat(i.format) || !formatFits(i.kind, i.format) || !isAspect(i.aspect)) return BAD;
   if (!(EXPORT_QUALITIES as readonly string[]).includes(i.quality)) return BAD;
   if (i.kind === 'video' && !(EXPORT_FPS as readonly number[]).includes(i.fps)) return BAD;
+  const carousel = i.carousel === true;
+  if (carousel && (i.kind !== 'image' || !isCarouselAspect(i.aspect))) return BAD;
   const src = await exportSource(userId, i.mediaProjectId);
   if (!src) return { error: 'That project wasn’t found.', code: 'not_found' };
   const fz = freezeSnapshot(frozen ? frozen.snapshot : src.snapshot);
   if (!fz.ok) return { error: fz.error, code: 'bad_input' };
   const s = fz.snapshot;
+  if (carousel && !isPhotoTemplate(s.templateSlug)) return BAD; // 슬라이드 묶음은 사진 템플릿에서만 (P3)
   // 엔딩 문구가 한도를 넘으면 시작하지 않는다 (화면의 확인 목록 closing_line과 같은 규칙 — 서버도 다시 본다)
   const line = closingLineState(s);
   if (line.over) return { error: 'The closing line is too long. Shorten it and try again.', code: 'bad_input' };
@@ -99,8 +108,10 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const seconds = s.durationFrames / s.fps;
   const fps = i.kind === 'video' ? i.fps : s.fps;
   if (i.kind === 'video' && (seconds > EXPORT_LIMITS.maxSeconds || seconds < EXPORT_LIMITS.minSeconds)) return { error: 'This video is too long or too short to export.', code: 'bad_input' };
-  const frame = i.kind === 'image' ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
-  const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: frozen ? frozen.projectRevision : src.revision, frame };
+  const frame = i.kind === 'image' && !carousel ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
+  const slides = carousel ? carouselSlides(s).slides.length : 0;
+  const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: carousel ? slides : Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: frozen ? frozen.projectRevision : src.revision, frame,
+    ...(carousel ? { carousel: { slides, ...carouselSize(i.aspect as CarouselAspect) } } : {}) };
   const settings: ExportJobSettings = { ...cleanSettings({}, i.kind, i.format)!, smaller: i.quality === '720p', v2 };
   const modelRevisionId = src.assets.find((a) => a.kind === 'model' && used.has(a.id))?.revisionId ?? null;
   const r = await reserveJob(userId, { projectId: src.project.work?.id ?? null, revisionId: modelRevisionId, kind: i.kind, format: i.format, aspect: i.aspect, settings, mediaProjectId: src.project.id,
@@ -126,7 +137,7 @@ export async function retryProjectExport(userId: string, jobId: unknown, o: { qu
   if (!j || !v2 || !j.media_project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
   const quality = (EXPORT_QUALITIES as readonly unknown[]).includes(o.quality) ? o.quality as ExportQuality : v2.quality;
-  return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame },
+  return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}) },
     j.snapshot ? { snapshot: j.snapshot, projectRevision: v2.projectRevision } : null);
 }
 

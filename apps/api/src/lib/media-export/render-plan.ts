@@ -63,6 +63,9 @@ export function mediaRect(src: Size, dst: Rect, v: MediaView): Rect {
 /** 0..1 상자 → 출력 px */
 export const boxRect = (b: Box, s: Size): Rect => ({ x: b.x * s.width, y: b.y * s.height, w: b.w * s.width, h: b.h * s.height });
 
+/** 사진 · 영상이 그려질 칸 (출력 px): Scene.mediaBox가 있으면 그 상자, 없으면 화면 전체. 칸 밖은 그리는 쪽이 자른다 (실물 창작자 P3) */
+export const mediaBoxRect = (box: Box | undefined, s: Size): Rect => (box ? boxRect(box, s) : { x: 0, y: 0, w: s.width, h: s.height });
+
 /** 글자 크기 (짧은 변 1080 기준 px → 출력 px) */
 export const textPx = (style: Pick<TextStyle, 'size'>, s: Size) => (style.size * Math.min(s.width, s.height)) / 1080;
 export const LINE_HEIGHT = 1.3;

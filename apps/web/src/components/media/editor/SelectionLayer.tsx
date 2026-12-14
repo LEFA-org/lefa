@@ -18,6 +18,7 @@ import { SelectionToolbar } from './SelectionToolbar';
 import { textExtentIn, useFontRemeasure, type PreviewEdit } from './TextLayer';
 import '@/styles/media-editor-text.css';
 import '@/styles/media-direct.css';
+import { sceneName } from '@/lib/media/scene-name';
 
 const DEFAULT_STYLE: TextStyle = { size: 48, weight: 700, color: '#ffffff', align: 'left' };
 type Kind = 'text' | 'image' | 'shape';
@@ -254,7 +255,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
   const pts = shownBox ? handlePoints(shownBox, d, shownRot, DIRECT_CONFIG.handle.rotateGapPx, flip) : null;
   const lockedSel = !!cur && (cur.hit.tr.locked || cur.hit.c.locked);
   const outside = !!cur && !!curBox && safeZoneEdges(s.aspect, curBox).length > 0; // 품질 점검 · 내보내기 전 확인과 같은 상자(저장한 글자 상자)로 본다
-  const selName = cur ? nameOf(cur.o, cur.hit.tr) : scene ? t.ctx(scene.name, 'scene') : '';
+  const selName = cur ? nameOf(cur.o, cur.hit.tr) : scene ? sceneName(t, scene) : '';
   useLayoutEffect(() => { const el = tb.current?.firstElementChild as HTMLElement | null; if (el) setTbSize((z) => (z.w === el.offsetWidth && z.h === el.offsetHeight ? z : { w: el.offsetWidth, h: el.offsetHeight })); });
   // 툴바 자리: 회전 손잡이 위(가운데 맞춤), 위가 모자라면 상자 아래로 (FT-B01 · B05) — 미리보기 안에 머문다
   let tbStyle: CSSProperties | undefined;

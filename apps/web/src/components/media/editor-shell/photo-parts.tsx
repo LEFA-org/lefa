@@ -1,6 +1,6 @@
 // 사진 템플릿의 편집기 부분 (실물 창작자 P1 · D16 B~D): Make it yours의 "Timelapse" / "Before & After" 묶음 · 사진 줄(장면 줄 위) · 사진 고르기 대화 상자 · 갤러리 카드 그림 · 폰 Photos 시트.
 // 편집은 모두 껍데기의 edit 하나 (되돌리기 한 단계 · 자동 저장) — 규칙은 media-scene/photo-templates의 순수 함수. 영상 위 Day · Before · After 알약은 evaluate()가 그린다 (미리보기 = 내보내기)
-import { ArrowLeft, ArrowRight, ArrowRightLeft, ArrowDown, ArrowUp, Crosshair, FastForward, Flag, GripVertical, Images, Info, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowRightLeft, ArrowDown, ArrowUp, Crosshair, FastForward, Flag, GripVertical, Images, Info, ListOrdered, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Switch, useToast } from '@/ui';
 import { addMediaProjectBuildLog, listProjectBuildLog } from '@/actions/media-projects';
@@ -10,9 +10,10 @@ import { useRouter } from '@/lib/navigation';
 import type { T } from '@/lib/i18n';
 import { PHYSICAL_CONFIG, PHYSICAL_SPEEDS, type PhysicalSpeed } from '@api/lib/media-physical-p1-config';
 import { P2_CONFIG } from '@api/lib/media-physical-p2-config';
+import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
   addPhotoAssets, assetDate, beforeAfterOf, dayLabelState, detailRevealOf, finalBrickOf, isPhotoTemplate, moveItem, moveTimelapsePhoto, oddShapes, projectPhotoIds, removeTimelapsePhoto, resolveTemplateSlug, sequenceStartFrame,
-  setBeforeAfterLabels, setBeforeAfterPhoto, setDetailPhoto, setFinalBrick, setTimelapseDays, setTimelapseHold, setTimelapsePhotos, setTimelapseSpeed, swapBeforeAfter, timelapseOf,
+  setBeforeAfterLabels, setBeforeAfterPhoto, techniqueOf, setStepPhotos, setDetailPhoto, setFinalBrick, setTimelapseDays, setTimelapseHold, setTimelapsePhotos, setTimelapseSpeed, swapBeforeAfter, timelapseOf,
   type OpResult, type ProjectSnapshot,
 } from '@api/lib/media-scene';
 import { useShellContext, type Shell } from './useShell';
@@ -21,20 +22,20 @@ import '@/styles/media-physical-p1.css';
 /** 지금 템플릿이 사진 템플릿인가 (Timelapse · Before & After 묶음 · 폰 탭 여섯 개 · 길이 칩 숨김) */
 export const isPhotoProject = (s: Pick<ProjectSnapshot, 'templateSlug'>): boolean => isPhotoTemplate(resolveTemplateSlug(s.templateSlug));
 /** 묶음 · 폰 탭의 이름: Build Timelapse → Timelapse, Before & After → Before & After */
-export type PhotoGroupName = 'Timelapse' | 'Before & After' | 'Focus points' | 'Final Brick';
+export type PhotoGroupName = 'Timelapse' | 'Before & After' | 'Focus points' | 'Final Brick' | 'Steps';
 export const photoGroupName = (s: Pick<ProjectSnapshot, 'templateSlug'>): PhotoGroupName => {
   const slug = resolveTemplateSlug(s.templateSlug);
-  return slug === 'before-after' ? 'Before & After' : slug === 'detail-reveal' ? 'Focus points' : slug === 'final-brick' ? 'Final Brick' : 'Timelapse';
+  return slug === 'before-after' ? 'Before & After' : slug === 'detail-reveal' ? 'Focus points' : slug === 'final-brick' ? 'Final Brick' : slug === 'technique-tutorial' || slug === 'photo-carousel' ? 'Steps' : 'Timelapse';
 };
 /** 폰 아래 탭의 이름 (임시 — 주인이 정한다): 묶음 이름이 길면 줄인다 */
-export const photoTabName = (s: Pick<ProjectSnapshot, 'templateSlug'>): 'Timelapse' | 'Before & After' | 'Focus' | 'Final' => {
+export const photoTabName = (s: Pick<ProjectSnapshot, 'templateSlug'>): 'Timelapse' | 'Before & After' | 'Focus' | 'Final' | 'Steps' => {
   const g = photoGroupName(s); return g === 'Focus points' ? 'Focus' : g === 'Final Brick' ? 'Final' : g;
 };
 
 /** 묶음 · 폰 탭의 아이콘 */
 export const photoGroupIcon = (s: Pick<ProjectSnapshot, 'templateSlug'>, size: number) => {
   const g = photoGroupName(s);
-  return g === 'Before & After' ? <Images size={size} /> : g === 'Focus points' ? <Crosshair size={size} /> : g === 'Final Brick' ? <Flag size={size} /> : <FastForward size={size} />;
+  return g === 'Steps' ? <ListOrdered size={size} /> : g === 'Before & After' ? <Images size={size} /> : g === 'Focus points' ? <Crosshair size={size} /> : g === 'Final Brick' ? <Flag size={size} /> : <FastForward size={size} />;
 };
 
 const dayText = (t: T, d: string | null | undefined) => (d ? t.date(`${d}T00:00:00Z`, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
@@ -50,6 +51,8 @@ export function photoSummary(sh: Pick<Shell, 't' | 's'>): string | null {
     const speed = tl.speed ? t(({ slow: 'Slow', medium: 'Medium', fast: 'Fast' } as const)[tl.speed]) : `${eachText(1 / tl.hz)} s`;
     return [speed, t.plural(tl.photos.length, 'photo'), tl.days ? t('day labels') : null].filter(Boolean).join(' · ');
   }
+  const tq = techniqueOf(s);
+  if (tq) return [t.plural(tq.steps.length, 'step'), tq.numberStyle === 'plain' ? '1' : tq.numberStyle === 'of' ? '1 / 5' : t('Step {n}', { n: 1 }), tq.ending === 'instructions' ? t('instructions link') : tq.ending === 'custom' ? t('own closing line') : t('free technique')].join(' · ');
   const dr = detailRevealOf(s);
   if (dr) return [t('Points · {n} of {max}', { n: dr.points.length, max: P2_CONFIG.focus.maxPoints }), t('{n} s', { n: eachText(dr.holdS) })].join(' · ');
   const fb = finalBrickOf(s);
@@ -89,7 +92,7 @@ function PhotoActions({ index, count, vertical, onMove, onRemove, size }: { inde
 }
 
 /* ── 끌어서 순서 바꾸기 (포인터) + 키보드 (Space로 집기 · 방향키로 한 칸 · Space로 놓기 · Esc로 취소) */
-function useReorder(count: number, axis: 'x' | 'y', onDrop: (from: number, to: number) => void, announce: (from: number, to: number) => void) {
+export function useReorder(count: number, axis: 'x' | 'y', onDrop: (from: number, to: number) => void, announce: (from: number, to: number) => void) {
   const t = useShellContext().t;
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const [held, setHeld] = useState<{ from: number; to: number } | null>(null);
@@ -287,10 +290,12 @@ function SinglePhotoDialog({ which, onClose, onPick }: { which: 'before' | 'afte
 
 /* ── Choose photos 대화 상자 (Build Log에서 · 이어진 작품이 없으면 프로젝트의 사진에서) */
 type Item = ChooserPhoto & { assetId: string | null };
-export function ChoosePhotosDialog({ onClose, current, onDone }: { onClose: () => void; current: string[]; onDone: (next: string[], fresh: { id: string; date: string | null }[]) => void }) {
+/** add = Steps의 "Add step" (실물 창작자 P3): 고른 사진은 지금 단계에 더해지고(미리 고른 것 없음), 한도는 남은 칸 수 — 단추는 "Add {n} steps" */
+export type ChooseAdd = { have: number; room: number };
+export function ChoosePhotosDialog({ onClose, current, onDone, add, cap }: { onClose: () => void; current: string[]; onDone: (next: string[], fresh: { id: string; date: string | null }[]) => void; add?: ChooseAdd; /** 고를 수 있는 사진 수의 한도 (없으면 영상의 한도) — Technique의 Change는 단계 한도 */ cap?: number }) {
   const { t, s, p, files } = useShellContext(); const { toast } = useToast(); const router = useRouter();
   const [items, setItems] = useState<Item[] | null>(null); const [picked, setPicked] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [failed, setFailed] = useState(false);
-  const max = PHYSICAL_CONFIG.maxPhotos;
+  const max = add ? add.room : cap ?? PHYSICAL_CONFIG.maxPhotos;
   const load = () => {
     setFailed(false); setItems(null);
     void listProjectBuildLog(p.id).then((r) => {
@@ -298,14 +303,14 @@ export function ChoosePhotosDialog({ onClose, current, onDone }: { onClose: () =
       // 이어진 작품이 없거나, 있어도 진행 글 사진이 한 장도 없으면 프로젝트가 가진 사진에서 고른다 (Done이 늘 "한 장은 있어야 해요"로 막히지 않게)
       if ('ok' in r && r.log.photos.length) list = r.log.photos.map((x) => ({ id: x.mediaId, url: x.url, date: x.date, width: x.width, height: x.height, assetId: r.have[x.mediaId] ?? null }));
       else list = projectPhotoIds(s).map((id) => ({ id, url: urlOf(files, id) ?? '', date: assetDate(s, id), assetId: id }));
-      setItems(list); setPicked(list.filter((x) => x.assetId && current.includes(x.assetId)).map((x) => x.id));
+      setItems(list); setPicked(add ? [] : list.filter((x) => x.assetId && current.includes(x.assetId)).map((x) => x.id));
     }, () => setFailed(true));
   };
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
   const done = async () => {
     if (!items || busy) return;
     const chosen = items.filter((x) => picked.includes(x.id));
-    if (!chosen.length) { toast({ title: t('A video needs at least one photo.'), tone: 'info' }); return; }
+    if (!chosen.length) { toast({ title: add ? t('Pick at least one photo.') : t('A video needs at least one photo.'), tone: 'info' }); return; }
     setBusy(true);
     try {
       const need = chosen.filter((x) => !x.assetId);
@@ -318,18 +323,19 @@ export function ChoosePhotosDialog({ onClose, current, onDone }: { onClose: () =
       }
       const chosenAssets = chosen.map((x) => idOf.get(x.id)!).filter(Boolean);
       // 순서: 지금 영상의 순서에서 남는 사진은 그 자리 그대로, 새로 고른 사진은 목록(날짜) 순서로 뒤에
-      const next = [...current.filter((id) => chosenAssets.includes(id)), ...chosenAssets.filter((id) => !current.includes(id))];
+      const next = add ? chosenAssets : [...current.filter((id) => chosenAssets.includes(id)), ...chosenAssets.filter((id) => !current.includes(id))];
       onDone(next, fresh); onClose(); router.refresh();
     } catch { toast({ title: t('Something went wrong.'), tone: 'danger' }); } finally { setBusy(false); }
   };
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t('Choose photos')} closeLabel={t('Close')} className="lf-p1-dialog"
-      footer={<Button variant="primary" fullWidth onClick={() => void done()} loading={busy} disabled={!items} data-testid="choose-photos-done">{t('Done')}</Button>}>
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={add ? t('Add steps') : t('Choose photos')} closeLabel={t('Close')} className="lf-p1-dialog"
+      footer={<Button variant="primary" fullWidth onClick={() => void done()} loading={busy} disabled={!items || (!!add && !picked.length)} data-testid="choose-photos-done">{add ? (picked.length === 1 ? t('Add 1 step') : t('Add {n} steps', { n: picked.length })) : t('Done')}</Button>}>
       {failed ? (
         <div className="lf-stack" style={{ gap: 8 }}><p>{t('Couldn’t load the Build Log photos. Try again.')}</p><Button size="md" variant="secondary" onClick={load}>{t('Try again')}</Button></div>
       ) : !items ? <p role="status">{t('Loading photos…')}</p> : (
         <PhotoChooser photos={items} selected={picked} onChange={setPicked} max={max} testId="choose-photos"
-          title={t('Build Log photos ({n})', { n: items.length })} note={t('Oldest first, from your progress posts. Photos from hidden posts are left out.')} />
+          title={t('Build Log photos ({n})', { n: items.length })} note={add ? t('You have {n} steps. You can add up to {m} more. Each photo you pick becomes one step.', { n: add.have, m: add.room }) : t('Oldest first, from your progress posts. Photos from hidden posts are left out.')}
+          {...(add || cap ? { limitNote: t('{max} steps is the most. Remove one to add another.', { max: P3_CONFIG.steps.max }) } : {})} />
       )}
     </Dialog>
   );
@@ -412,9 +418,9 @@ export function PhotoSourceRow() {
   const { t, s, p } = useShellContext(); const [choose, setChoose] = useState(false); const run = useRun();
   const dated = projectPhotoIds(s).filter((id) => assetDate(s, id)).length;
   const n = dated || projectPhotoIds(s).length;
-  const tl = timelapseOf(s); const ba = beforeAfterOf(s); const dr = detailRevealOf(s); const fb = finalBrickOf(s);
-  if (!tl && !ba && !dr && !fb) return null;
-  const current = tl ? tl.photos : fb ? [...fb.brickPhotos, ...(fb.finalPhoto ? [fb.finalPhoto] : [])] : dr ? (dr.photoId ? [dr.photoId] : []) : [ba!.beforeId, ba!.afterId].filter((x): x is string => !!x);
+  const tl = timelapseOf(s); const ba = beforeAfterOf(s); const dr = detailRevealOf(s); const fb = finalBrickOf(s); const tq = techniqueOf(s);
+  if (!tl && !ba && !dr && !fb && !tq) return null;
+  const current = tq ? tq.steps.flatMap((x) => (x.photo ? [x.photo] : [])) : tl ? tl.photos : fb ? [...fb.brickPhotos, ...(fb.finalPhoto ? [fb.finalPhoto] : [])] : dr ? (dr.photoId ? [dr.photoId] : []) : [ba!.beforeId, ba!.afterId].filter((x): x is string => !!x);
   return (
     <div className="lf-mi-card" data-testid="photo-source">
       <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
@@ -422,8 +428,9 @@ export function PhotoSourceRow() {
         <span className="lf-caption">{dated ? t('{n} Build Log photos', { n }) : t.plural(n, 'photo')}</span>
       </span>
       <button type="button" className="lf-mi-card__change lf-p1-change" onClick={() => setChoose(true)} data-testid="photo-source-change">{t('Change')}</button>
-      {choose && <ChoosePhotosDialog onClose={() => setChoose(false)} current={current} onDone={(next, fresh) => {
-        if (tl) run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? setTimelapsePhotos(a.snapshot, next) : a; }, seqStart);
+      {choose && <ChoosePhotosDialog onClose={() => setChoose(false)} current={current} {...(tq ? { cap: P3_CONFIG.steps.max } : {})} onDone={(next, fresh) => {
+        if (tq) run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? setStepPhotos(a.snapshot, next.slice(0, P3_CONFIG.steps.max)) : a; });
+        else if (tl) run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? setTimelapsePhotos(a.snapshot, next) : a; }, seqStart);
         else if (fb) run((x) => { const a = addPhotoAssets(x, fresh); return a.ok ? setFinalBrick(a.snapshot, { photos: next }) : a; });
         else if (dr) run((x) => { const a = addPhotoAssets(x, fresh); const last = next[next.length - 1]; return a.ok && last ? setDetailPhoto(a.snapshot, last) : a; });
         else run((x) => addPhotoAssets(x, fresh));
@@ -433,13 +440,13 @@ export function PhotoSourceRow() {
 }
 
 /* ── 갤러리 카드 그림: 프로젝트의 사진을 그대로 (3D 모델이 없어도 그려진다) */
-export function PhotoCardShot({ slug }: { slug: 'build-timelapse' | 'before-after' | 'detail-reveal' | 'final-brick' }) {
+export function PhotoCardShot({ slug }: { slug: 'build-timelapse' | 'before-after' | 'detail-reveal' | 'final-brick' | 'technique-tutorial' | 'photo-carousel' }) {
   const { s, files } = useShellContext();
   const ids = projectPhotoIds(s);
   const pick = (n: number) => Array.from({ length: n }, (_, i) => ids[Math.round((i * (ids.length - 1)) / Math.max(1, n - 1))]);
   // Detail Reveal: 같은 사진 전체 + 가까이 (마지막 사진) · Final Brick: 마지막 사진 셋
   const last = ids[ids.length - 1];
-  const list = slug === 'build-timelapse' || slug === 'final-brick' ? pick(3) : slug === 'detail-reveal' ? [last, last] : pick(2);
+  const list = slug === 'build-timelapse' || slug === 'final-brick' || slug === 'technique-tutorial' || slug === 'photo-carousel' ? pick(3) : slug === 'detail-reveal' ? [last, last] : pick(2);
   return (
     <span className="lf-p1-card" data-n={list.length} aria-hidden>
       {list.map((id, i) => <span key={i} className="lf-p1-card__cut">{id && urlOf(files, id) ? <img src={urlOf(files, id)!} alt="" loading="lazy" style={slug === 'detail-reveal' && i === 1 ? { transform: 'scale(2.2)', transformOrigin: '60% 55%' } : undefined} /> : null}</span>)}

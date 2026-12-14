@@ -21,7 +21,7 @@ import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
-import { addElement, buildFirstOf, findTemplate, timelapseOf, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
+import { addElement, buildFirstOf, carouselSlides, findTemplate, timelapseOf, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
 import { assemblyRegion, canSetBuildFirst } from '@api/lib/media-scene/visual-build';
 import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
@@ -29,10 +29,12 @@ import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { ClosingLine } from './closing-line';
 import { BeforeAfterBody, PhotoSourceRow, PhotosSheetBody, TimelapseBody, isPhotoProject, photoGroupIcon, photoGroupName, photoSummary } from './photo-parts';
 import { CreditLine, FinalBrickBody, FocusBody } from './photo-p2-parts';
+import { StepsBody } from './photo-p3-parts';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-d5-makeit.css';
 import '@/styles/media-quick.css';
 import '@/styles/media-tplmerge.css';
+import { sceneName } from '@/lib/media/scene-name';
 
 /** 디자인 ED02의 스와치 순서 (어두운 → 밝은 → 투명). Sunny 포함 */
 const SWATCHES: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sky', 'sunny', 'transparent'];
@@ -53,7 +55,7 @@ function rememberOpen(slug: string | null, id: GroupId | null) {
   try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
 /** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words, 쇼케이스는 "Build the model first"가 보이게 Build (기억한 것이 먼저) */
-const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'build-timelapse': 'photos', 'before-after': 'photos', 'detail-reveal': 'photos', 'final-brick': 'photos' };
+const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'build-timelapse': 'photos', 'before-after': 'photos', 'detail-reveal': 'photos', 'final-brick': 'photos', 'technique-tutorial': 'photos', 'photo-carousel': 'photos' };
 /** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
 const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 
@@ -63,7 +65,7 @@ export function MakeItYours({ sh }: { sh: Shell }) {
   const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
   // 사진 템플릿(실물 창작자 P1): 맨 위 Timelapse / Before & After 묶음, 3D 카메라가 없어 Details는 뺀다
   const photo = isPhotoProject(sh.s);
-  const groups = GROUPS.filter((id) => (id !== 'photos' || photo) && (id !== 'details' || !photo) && (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
+  const groups = GROUPS.filter((id) => (id !== 'photos' || photo) && (id !== 'details' || !photo) && (id !== 'sound' || resolveTemplateSlug(sh.s.templateSlug) !== 'photo-carousel') && (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   // 미리보기에서 끝 글의 "고치기" (템플릿 통합 C · TPL04): Words를 펼친다 — Closing line 칸이 포커스한다
   useEffect(() => { if (sh.closingAsk && open !== 'words') setOpen('words'); }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -104,7 +106,7 @@ function ModelCard() {
 /** 사진 템플릿의 맨 위 묶음 내용 (템플릿마다 다르다) */
 function PhotoGroupBody({ sh, onPhotos }: { sh: Shell; onPhotos?: () => void }) {
   const slug = resolveTemplateSlug(sh.s.templateSlug);
-  return slug === 'before-after' ? <BeforeAfterBody /> : slug === 'detail-reveal' ? <FocusBody /> : slug === 'final-brick' ? <FinalBrickBody /> : <TimelapseBody {...(onPhotos ? { onPhotos } : {})} />;
+  return slug === 'technique-tutorial' || slug === 'photo-carousel' ? <StepsBody /> : slug === 'before-after' ? <BeforeAfterBody /> : slug === 'detail-reveal' ? <FocusBody /> : slug === 'final-brick' ? <FinalBrickBody /> : <TimelapseBody {...(onPhotos ? { onPhotos } : {})} />;
 }
 
 /** 접히는 묶음 하나. 닫혀 있으면 머리글(누르는 단추)에 지금 값 한 줄, 펼치면 내용 */
@@ -161,6 +163,8 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
   },
   sound: ({ t, s, files }) => { const m = musicOf(s); return m ? files[m]?.name || t('Music') : t('No music'); },
   format: ({ t, s }) => {
+    if (s.templateSlug === 'technique-tutorial') return t('{ratio} · {s} s from your steps', { ratio: s.aspect, s: Math.round((s.durationFrames / s.fps) * 10) / 10 });
+    if (s.templateSlug === 'photo-carousel') return t('{ratio} · {n} slides, one image each', { ratio: s.aspect, n: carouselSlides(s).slides.length });
     if (s.templateSlug === 'build-timelapse') return `${s.aspect} · ${t('Length follows your photos')}`;
     if (s.templateSlug === 'detail-reveal' || s.templateSlug === 'final-brick') return `${s.aspect} · ${t('Length follows your choices')}`;
     const n = lengthSeconds(s);
@@ -326,7 +330,7 @@ export function sceneSplit(t: Shell['t'], s: ProjectSnapshot): string {
   const out: string[] = []; let regionAt = -1; let regionFrames = 0;
   for (const sc of sortedScenes(s.scenes)) {
     if (ids.has(sc.id)) { if (regionAt < 0) { regionAt = out.length; out.push(''); } regionFrames += sc.durationFrames; continue; }
-    out.push(`${t.ctx(sc.name, 'scene')} ${t('{n} s', { n: Math.round(sc.durationFrames / s.fps) })}`);
+    out.push(`${sceneName(t, sc)} ${t('{n} s', { n: Math.round(sc.durationFrames / s.fps) })}`);
   }
   if (regionAt >= 0) out[regionAt] = `${buildFirstOf(s) ? t('Build') : t('Quick cuts')} ${t('{n} s', { n: Math.round(regionFrames / s.fps) })}`;
   return out.join(' · ');
@@ -352,6 +356,9 @@ function FormatBody({ sh }: { sh: Shell; id?: string }) {
   const { t, s } = sh;
   // Build Timelapse: 길이는 사진 수 × Speed가 정한다 (칩을 숨기고 한 줄만 — 길이를 직접 정하려면 Fine-tune › Project)
   if (s.templateSlug === 'build-timelapse') return <div className="lf-mi-format"><span className="lf-mi-label">{t('Length')}</span><p className="lf-caption" data-testid="mi-length-follows">{t('Length follows your photos')}</p></div>;
+  // Technique Tutorial · Photo carousel (P3): 길이는 단계 수 × 시간 (캐러셀은 영상 길이 없이 슬라이드 수)
+  if (s.templateSlug === 'technique-tutorial') return <div className="lf-mi-format"><span className="lf-mi-label">{t('Length')}</span><p className="lf-caption" data-testid="mi-length-follows">{t('Length follows your steps')}</p></div>;
+  if (s.templateSlug === 'photo-carousel') return <div className="lf-mi-format"><span className="lf-mi-label">{t('Slides')}</span><p className="lf-caption" data-testid="mi-length-follows">{t('{n} slides, one image each', { n: carouselSlides(s).slides.length })}</p></div>;
   // Detail Reveal · Final Brick (P2): 길이는 점 수 · Hold time · 영상 클립이 정한다
   if (s.templateSlug === 'detail-reveal' || s.templateSlug === 'final-brick') return <div className="lf-mi-format"><span className="lf-mi-label">{t('Length')}</span><p className="lf-caption" data-testid="mi-length-follows">{t('Length follows your choices')}</p></div>;
   return (

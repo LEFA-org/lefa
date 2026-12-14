@@ -24,6 +24,7 @@ import { MovedNote } from './moved-note';
 import { TourBody, TourPicker, hasTourGroup, tourSummary } from './tour-section';
 import '@/styles/media-quick.css';
 import '@/styles/media-ending.css';
+import { sceneName } from '@/lib/media/scene-name';
 
 export const ASPECTS: MediaAspect[] = ['9:16', '4:5', '1:1', '16:9'];
 const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Parts count', dimensions: 'Size' };
@@ -187,7 +188,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
   const now = findTemplate(s.templateSlug ?? '');
   const rows: [TemplateSheet, string, string][] = [
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
-    ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t.ctx(x.name, 'scene')).join(', ')],
+    ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => sceneName(t, x)).join(', ')],
     ...(hasTourGroup(sh) ? [['tour', t('Tour'), tourSummary(sh) ?? t('Whole model only')] as [TemplateSheet, string, string]] : []),
     ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [TemplateSheet, string, string]] : []),
     ['style', t.ctx('Style', 'video'), t(findStyle(styleOf(s))?.name ?? 'None')],

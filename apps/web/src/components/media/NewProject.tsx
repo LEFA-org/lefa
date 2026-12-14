@@ -20,6 +20,7 @@ import type { WizardWork } from '@api/lib/media-projects';
 import type { BuildLogPhoto } from '@api/lib/media-buildlog';
 import { PHYSICAL_CONFIG } from '@api/lib/media-physical-p1-config';
 import { startTemplateFor } from '@api/lib/media-scene/photo-templates';
+import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
 import type { BrandPreset } from '@api/lib/media-brands';
@@ -74,7 +75,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
       if (!live) return;
       if ('error' in r) { setLog({ state: 'error' }); if (deepLog.current) { deepLog.current = false; setStep(1); } return; }
       setLog({ state: 'ready', photos: r.photos, posts: r.posts, workPhotos: r.workPhotos });
-      setPicked(r.photos.slice(0, PHYSICAL_CONFIG.maxPhotos).map((x) => x.mediaId));
+      setPicked(r.photos.slice(0, stepMax ?? PHYSICAL_CONFIG.maxPhotos).map((x) => x.mediaId));
       if (deepLog.current) { deepLog.current = false; if (!r.photos.length) setStep(1); }
     }).catch(() => { if (live) { setLog({ state: 'error' }); if (deepLog.current) { deepLog.current = false; setStep(1); } } });
     return () => { live = false; };
@@ -86,6 +87,8 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   // ?template=<공개 템플릿 slug> (템플릿 화면의 "Use template"): 그 템플릿으로 만든다. 모르는 slug면 서버의 기본 템플릿 (blank도 이 주소로만 — 화면에서 고르는 곳은 편집기 갤러리의 Blank 카드)
   const urlTemplate = currentTemplate(sp.get('template') ?? ''); // 지운 템플릿의 옛 주소는 옮겨 간 템플릿으로 (템플릿 통합 A)
   const template = isTemplateSlug(urlTemplate) ? urlTemplate : null;
+  /** Technique Tutorial · Photo carousel로 시작하면 사진은 단계 한도(8장)까지만 고른다 (P3) */
+  const stepMax = template === 'technique_tutorial' || template === 'photo_carousel' ? P3_CONFIG.steps.max : null;
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);
   const [title, setTitle] = useState(() => (sp.get('log') === '1' && sp.get('source') === 'work' ? (works.find((w) => w.id === sp.get('work'))?.title ?? '').slice(0, TITLE_MAX) : '')); const touched = useRef(false);
@@ -222,8 +225,9 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
               </section>
             )}
             {log.state === 'ready' && log.photos.length > 0 && (
-              <PhotoChooser photos={log.photos.map((x) => ({ id: x.mediaId, url: x.url, date: x.date, width: x.width, height: x.height }))} selected={picked} onChange={setPicked} max={PHYSICAL_CONFIG.maxPhotos}
-                title={t('Build Log photos ({n})', { n: log.photos.length })} note={t('Oldest first, from your progress posts. Photos from hidden posts are left out.')} />
+              <PhotoChooser photos={log.photos.map((x) => ({ id: x.mediaId, url: x.url, date: x.date, width: x.width, height: x.height }))} selected={picked} onChange={setPicked} max={stepMax ?? PHYSICAL_CONFIG.maxPhotos}
+                title={t('Build Log photos ({n})', { n: log.photos.length })} note={t('Oldest first, from your progress posts. Photos from hidden posts are left out.')}
+                {...(stepMax ? { limitNote: t('{max} steps is the most. Remove one to add another.', { max: stepMax }) } : {})} />
             )}
             {log.state === 'ready' && log.photos.length === 0 && log.posts === 0 && (
               <section className="lf-panel lf-stack lf-pc-state" data-testid="buildlog-no-posts">

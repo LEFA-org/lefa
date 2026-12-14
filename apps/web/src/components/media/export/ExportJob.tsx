@@ -5,7 +5,7 @@
 // Try again은 이 작업에 얼린 스냅샷(로더의 frozen — API-08)으로 이 탭에서 다시 그린다: 프로젝트가 그 뒤에 바뀌어도 그때의 판. 얼린 것이 없는 예전 작업은 서버가 그때의 프로젝트를 얼려 돌려준 것으로
 // 페이지는 큰 무대 + 옆 칸, 패널은 작은 그림 + 요약 줄 + 아래에 붙은 단추(Cancel export · Make another size · Back to editing)
 import { AlertTriangle, CheckCircle2, Circle, Download, Image as ImageIcon, Lightbulb, Loader2, Maximize2, Pause, Pencil, Play, Plus, RefreshCw, Settings2, Undo2, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Alert, Button, IconButton, Progress, Tag, useToast } from '@/ui';
 import { cancelMedia, mediaDownloaded } from '@/actions/media';
 import { retryExport } from '@/actions/media-export';
@@ -24,6 +24,10 @@ import {
 } from '@api/lib/media-export';
 import type { load } from '@api/loaders/studio-media-project-job';
 import { exportPanelHref } from './ExportPanel';
+import { CarouselResult, type CarouselFiles } from './CarouselResult';
+import { asZip, slidesFromZip } from '@/lib/media/carousel';
+import { carouselSlides } from '@api/lib/media-scene/photo-p3';
+import { sceneName } from '@/lib/media/scene-name';
 import '@/styles/media-export.css';
 import '@/styles/media-w2c.css';
 import '@/styles/media-d5-exportpanel.css';
@@ -63,6 +67,14 @@ function eventsOf(r: RunState): JobEvent[] {
 type Action = { reset: JobState } | { events: JobEvent[] };
 const reduce = (s: JobState, a: Action) => ('reset' in a ? a.reset : a.events.reduce(nextJobState, s));
 
+/** Photo carousel의 진행 목록 (D18 C2): 확인 → 슬라이드 그리기({n} of {total}) → .zip 묶기. 모양은 jobSteps와 같다 */
+function carouselSteps(s: JobState): { id: string; label: string; status: 'done' | 'active' | 'todo' | 'failed' | 'canceled'; detail?: string; params: Record<string, string | number> }[] {
+  const stopped = s.phase === 'failed' || s.phase === 'canceled'; const at = s.phase === 'succeeded' ? 3 : s.phase === 'encoding' ? 2 : s.phase === 'rendering' ? 1 : stopped ? (s.frame > 0 ? 1 : 0) : 0;
+  const status = (k: number): 'done' | 'active' | 'todo' | 'failed' | 'canceled' => (k < at ? 'done' : k > at ? 'todo' : s.phase === 'failed' ? 'failed' : s.phase === 'canceled' ? 'canceled' : 'active');
+  const labels = ['Checked the files and the browser', 'Drawing slides on this computer', 'Packing the .zip file'];
+  return labels.map((label, k) => ({ id: `c${k}`, label, status: status(k), params: (k === 1 ? { n: s.frame, total: s.frames } : {}) as Record<string, string | number>, ...(k === 1 && s.frames && status(k) !== 'todo' ? { detail: 'Slide {n} of {total}' } : {}) }));
+}
+
 /** 작업 하나 (부르는 쪽이 key={job.id}로 — Try again이 다른 작업으로 옮겨 가면 상태 기계가 처음부터) */
 export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, onPhase, header }: Props) {
   const { job, settings: v2, source, saved, space, frozen } = data;
@@ -71,10 +83,13 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
   const panel = variant === 'panel';
   const H1 = panel ? 'h3' : 'h1'; const H2 = panel ? 'h4' : 'h2';
   const [run, setRun] = useState<RunState | null>(() => runOf(job.id)?.state ?? null);
-  const server = () => fromDbJob(job, { frames: job.kind === 'video' ? v2.frames : 1, local: true });
-  const [state, dispatch] = useReducer(reduce, undefined, () => (runOf(job.id) ? initialJobState({ frames: job.kind === 'video' ? v2.frames : 1 }) : server()));
+  const carousel = !!v2.carousel; // Photo carousel (실물 창작자 P3): 장면마다 한 장 + zip — 이 기기 안에서만
+  const nFrames = job.kind === 'video' || carousel ? v2.frames : 1;
+  const server = () => fromDbJob(job, { frames: nFrames, local: true });
+  const [state, dispatch] = useReducer(reduce, undefined, () => (runOf(job.id) ? initialJobState({ frames: nFrames }) : server()));
   const [orphan, setOrphan] = useState(false);
   const [file, setFile] = useState<{ blob: Blob; url: string } | null>(null);
+  const [cfiles, setCfiles] = useState<CarouselFiles | null>(null);
   const [missing, setMissing] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [pending, setPending] = useState(false); const inflight = useRef(false);
@@ -104,13 +119,23 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
   useEffect(() => {
     if (!done) return;
     let url = ''; let live = true;
+    const urls: string[] = [];
     void (async () => {
+      if (carousel) {
+        // 낱장 · zip은 이 탭의 결과 또는 이 기기의 저장소에서 (zip을 못 만들었으면 저장소의 blob은 첫 낱장이라 zip이 아니다)
+        const stored = run?.slides ? null : await getResult(job.id);
+        const zip = run ? run.blob : asZip(stored?.blob);
+        const slides = run?.slides ?? stored?.slides ?? (zip ? await slidesFromZip(zip, job.format).catch(() => null) : null); if (!live) return;
+        if (!slides?.length) { setMissing(true); return; }
+        setCfiles({ slides: slides.map((b) => { const u = URL.createObjectURL(b); urls.push(u); return { blob: b, url: u }; }), zip, zipFailed: run ? run.zipFailed : !zip });
+        return;
+      }
       const blob = run?.blob ?? (await getResult(job.id))?.blob ?? null;
       if (!live) return;
       if (blob) { url = URL.createObjectURL(blob); setFile({ blob, url }); } else setMissing(true);
     })();
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [done, job.id, run?.blob]);
+    return () => { live = false; if (url) URL.revokeObjectURL(url); for (const u of urls) URL.revokeObjectURL(u); };
+  }, [done, job.id, run?.blob, run?.slides]);
 
   const format = (run?.format ?? job.format);
   const fmt = format === 'webm' ? 'WebM' : format.toUpperCase();
@@ -148,21 +173,26 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
   const tag = phase === 'succeeded' ? <Tag color="success" dot>{t('Ready')}</Tag> : phase === 'failed' ? (state.failure?.interrupted ? <Tag color="neutral" dot>{t('Stopped')}</Tag> : <Tag color="danger" dot>{t('Failed')}</Tag>)
     : phase === 'canceled' ? <Tag color="neutral" dot>{t('Canceled')}</Tag> : phase === 'encoding' ? <Tag color="info" dot>{t('Encoding')}</Tag> : <Tag color="info" dot>{t('Rendering')}</Tag>;
   const elapsed = run ? (now - run.startedAt) / 1000 : 0;
-  const left = run && state.phase === 'rendering' && state.frame > 5 ? (elapsed / state.frame) * (state.frames - state.frame) : null;
-  const steps = jobSteps(state, format);
+  const left = run && state.phase === 'rendering' && state.frame > (carousel ? 1 : 5) ? (elapsed / state.frame) * (state.frames - state.frame) : null;
+  const steps = carousel ? carouselSteps(state) : jobSteps(state, format);
   const lengthLine = still ? null : `${clock(v2.seconds)} · ${t('{n} frames', { n: v2.frames })}`;
   const size = job.width && job.height ? `${job.width} × ${job.height}` : null;
   const ar = Number(job.aspect.split(':')[0]) / Number(job.aspect.split(':')[1]);
   const rendering = run && keepTabOpen(state);
-  const meta = [still ? null : clock(v2.seconds), size, mb(job.bytes ?? file?.blob.size)].filter(Boolean).join(' · ');
-  const kept = saved ? t('A copy is saved to your account until {date}. Only you can download it.', { date: t.date(saved.expiresAt, { month: 'short', day: 'numeric' }) }) : t('It’s saved on this device. Nothing was uploaded or shared.');
+  const meta = carousel ? [t('{n} slides', { n: v2.carousel!.slides }), size, fmt, mb(job.bytes ?? cfiles?.slides.reduce((n, x) => n + x.blob.size, 0))].filter(Boolean).join(' · ')
+    : [still ? null : clock(v2.seconds), size, mb(job.bytes ?? file?.blob.size)].filter(Boolean).join(' · ');
+  /** 큰 제목: 캐러셀은 "Making your slides" · "Your slides are ready" (그 밖의 단계는 같다) */
+  const headline = carousel && (phase === 'rendering' || phase === 'succeeded') ? t(phase === 'succeeded' ? 'Your slides are ready' : 'Making your slides') : t(jobHeadline(state, still));
+  const slideNames = useMemo(() => carouselSlides(frozen ?? source.snapshot, v2.carousel?.slides ?? 0).slides.map((x) => sceneName(t, { name: x.name })), [frozen, source.snapshot, v2.carousel?.slides, t]);
+  const kept = carousel ? t('Slides stay on this computer. Nothing is uploaded.') : saved ? t('A copy is saved to your account until {date}. Only you can download it.', { date: t.date(saved.expiresAt, { month: 'short', day: 'numeric' }) }) : t('It’s saved on this device. Nothing was uploaded or shared.');
   const label = t('Preview of {title}', { title: p.title });
   const settingsLink = (text: string, icon: ReactNode) => (onSettings
     ? <Button variant="secondary" size="lg" leadingIcon={icon} onClick={onSettings}>{text}</Button>
     : <LinkButton href={exportPanelHref(p.id)} icon={icon}>{text}</LinkButton>);
 
   // 무대: 다 된 결과(재생기 · 그림) · 그리는 중인 캔버스 · 표지
-  const media = remote && !still ? <ResultPlayer src={remote} label={label} player={player} compact={panel} />
+  const media = carousel && cfiles ? <img className="lf-mjob__media" src={cfiles.slides[0]!.url} alt={label} data-testid="export-result" />
+    : remote && !still ? <ResultPlayer src={remote} label={label} player={player} compact={panel} />
     : remote ? <img className="lf-mjob__media" src={remote} alt={label} data-testid="export-result" />
     : file && !still ? <ResultPlayer src={file.url} label={label} player={player} compact={panel} />
     : file ? <img className="lf-mjob__media" src={file.url} alt={label} data-testid="export-result" />
@@ -170,7 +200,8 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
     : <div className="lf-mjob__empty" style={{ aspectRatio: job.aspect.replace(':', ' / '), '--ar': ar } as CSSProperties}>{p.cover ? <img src={p.cover} alt="" /> : null}</div>;
   // 화면 읽기 프로그램에는 단계가 바뀔 때만 알린다 (프레임마다 바뀌는 숫자는 진행 막대가 들고 있다). 실패는 아래 role="alert"가 알린다
   const announce = <p className="lf-visually-hidden" role="status" data-testid="export-announce">{phase === 'failed' && !state.failure?.interrupted ? '' : t(jobHeadline(state, still))}</p>;
-  const mline = !still && <p className="lf-caption lf-mxj__mline">{phase === 'encoding' ? t('All {n} frames drawn. Putting the video together…', { n: state.frames })
+  const mline = carousel ? <p className="lf-caption lf-mxj__mline" data-testid="carousel-progress">{left !== null ? `${t('Slide {n} of {total}', { n: state.frame, total: state.frames })} · ${t('About {n} seconds left', { n: Math.max(1, Math.round(left)) })}` : t('Slide {n} of {total}', { n: state.frame, total: state.frames })}</p>
+    : !still && <p className="lf-caption lf-mxj__mline">{phase === 'encoding' ? t('All {n} frames drawn. Putting the video together…', { n: state.frames })
     : left !== null ? t('Rendering frame {n} of {total} · about {time} left', { n: state.frame, total: state.frames, time: clock(left) }) : t('Rendering frame {n} of {total}', { n: state.frame, total: state.frames })}</p>;
   const fontNote = run && run.fontsFailed.length > 0 && (
     <p className="lf-caption" role="status" data-testid="export-font-notice">{t('Some fonts didn’t load in time, so the text uses a fallback font: {fonts}.', { fonts: run.fontsFailed.join(', ') })}</p>
@@ -191,7 +222,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
   );
   const keepOpen = (
     <Alert tone="warning" icon={<AlertTriangle size={16} />} title={t('Keep this tab open')}>
-      {still ? t('The image is made on this device. Closing or reloading stops it. Come back to Media to start again.') : t('The video is made on this device. Closing or reloading stops it. Come back to Media to start again.')}
+      {carousel ? t('The slides are made on this device. Closing or reloading stops it. Come back to Media to start again.') : still ? t('The image is made on this device. Closing or reloading stops it. Come back to Media to start again.') : t('The video is made on this device. Closing or reloading stops it. Come back to Media to start again.')}
     </Alert>
   );
   const elsewhereBox = elsewhere && (
@@ -202,13 +233,14 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
       <div><Button variant="secondary" onClick={async () => { await cancelMedia(job.id); refresh(); }}>{t('Cancel it')}</Button></div>
     </section>
   );
-  const downloadRow = file || saved ? (
+  const downloadRow = carousel ? (cfiles ? <CarouselResult jobId={job.id} files={cfiles} title={p.title} aspect={job.aspect} format={job.format} names={slideNames} panel={panel} /> : missing ? <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert> : null)
+    : file || saved ? (
     <div className="lf-row lf-row--wrap lf-xpj__download">
       <Button variant="primary" size={panel ? 'lg' : 'md'} fullWidth={panel} leadingIcon={<Download size={16} />} onClick={download} data-testid="export-download">{t('Download {format}', { format: fmt })}</Button>
       {!still && file && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
     </div>
   ) : missing ? <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert> : null;
-  const storage = (file || missing) && <SaveToAccount jobId={job.id} blob={file?.blob ?? null} name={name} saved={saved} space={space} onChanged={refresh} />;
+  const storage = !carousel && (file || missing) && <SaveToAccount jobId={job.id} blob={file?.blob ?? null} name={name} saved={saved} space={space} onChanged={refresh} />;
   const failedBox = failed && <>
     {phase === 'failed' && !state.failure?.interrupted ? (
       <section className="lf-mxj__failed" role="alert">
@@ -218,7 +250,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
       </section>
     ) : (
       <section className="lf-mpanel">
-        <H1 className="lf-h2">{t(jobHeadline(state, still))}</H1>
+        <H1 className="lf-h2">{headline}</H1>
         <p className="lf-muted">{phase === 'canceled' ? t('You stopped this one. Nothing was saved and it didn’t count toward your limit.') : t('The tab was closed or reloaded while it was rendering. Nothing was saved and it didn’t count toward your limit.')}</p>
         {orphan && <p className="lf-caption">{t('This tab was reloaded, so the export stopped.')}</p>}
       </section>
@@ -257,13 +289,13 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
           <div className="lf-stack lf-xpj__sum">
             <span data-testid="export-status">{tag}</span>
             {rendering ? <>
-              <H1 className="lf-xpj__title">{t(jobHeadline(state, still))}</H1>
+              <H1 className="lf-xpj__title">{headline}</H1>
               <b className="lf-xpj__pct" data-testid="export-pct">{state.progress}%</b>
               <Progress value={state.progress} label={t('Progress')} />
               {mline}
               {fontNote}
             </> : phase === 'succeeded' ? <>
-              <H1 className="lf-xpj__title">{t(jobHeadline(state, still))}</H1>
+              <H1 className="lf-xpj__title">{headline}</H1>
               <p className="lf-xpj__meta">{[meta, fmt].filter(Boolean).join(' · ')}</p>
               <p className="lf-caption">{kept}</p>
             </> : <p className="lf-xpj__meta">{[job.aspect, still ? null : v2.quality, still ? null : t('{n} fps', { n: v2.fps }), fmt].filter(Boolean).join(' · ')}</p>}
@@ -312,7 +344,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
         {announce}
         {rendering && <>
           <section className="lf-mpanel">
-            <H1 className="lf-h2">{t(jobHeadline(state, still))}</H1>
+            <H1 className="lf-h2">{headline}</H1>
             <b className="lf-mjob__pct" data-testid="export-pct">{state.progress}%</b>
             <Progress value={state.progress} label={t('Progress')} />
             {mline}
@@ -331,7 +363,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
 
         {phase === 'succeeded' && <>
           <section className="lf-mpanel">
-            <H1 className="lf-h2">{t(jobHeadline(state, still))}</H1>
+            <H1 className="lf-h2">{headline}</H1>
             <p className="lf-muted">{meta}. {kept}</p>
             {fontNote}
             {downloadRow}
