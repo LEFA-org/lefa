@@ -1,7 +1,8 @@
 // Media Lab v2 내보내기의 그리기 계산 (순수 — 웹 lib/media/scene-render가 캔버스에 옮긴다, 테스트는 여기서).
 // 장면 상태는 media-scene evaluate()가 정한다 — 이 파일은 "그 상태를 출력 픽셀로" 옮기는 숫자만: 출력 프레임 ↔ 프로젝트 프레임, 사진 채우기, 글자 상자, 전환 섞기, 줄 나누기
 import { MEDIA_CONFIG, type MediaAspect } from '../media-config';
-import type { Box, ProjectSnapshot, TextStyle, TransitionType } from '../media-scene/schema';
+import type { Box, ProjectSnapshot, TextStyle, TransitionDir, TransitionKind, TransitionType } from '../media-scene/schema';
+import { transitionChoiceOf, transitionDirOf } from '../media-scene/transition';
 import { safeZoneRect } from '../media-scene/text';
 import type { Size } from '../media-layout';
 import { codeFromError, isMediaErrorCode, type MediaErrorCode } from './errors';
@@ -52,19 +53,46 @@ export function creditLine(s: Size, aspect: MediaAspect): { x: number; y: number
   return { x: z.x * s.width, y: (z.y + z.h) * s.height - px * 0.3, px, maxWidth: z.w * s.width };
 }
 
+/** 전환 섞기의 결과 (그리는 쪽 두 곳 — 편집기 미리보기 CSS · 내보내기 캔버스 — 이 같은 값을 쓴다) */
+export type TransitionMix = {
+  /** 이전 · 이번 장면을 얼마나 보이나 (0..1) */
+  from: number; to: number;
+  /** 이번 장면을 미는 비율 (화면 가로 · 세로에 대한, slide · push) */
+  shiftX: number; shiftY: number;
+  /** 이전 장면을 미는 비율 (push — 새 장면이 밀어낸다) */
+  fromShiftX: number; fromShiftY: number;
+  /** 이번 장면 확대 (zoom) */
+  scale: number;
+  /** 이번 장면이 보이는 사각형 (0..1 화면 비율, wipe). 없으면 전부 */
+  clip: Rect | null;
+  /** 흰 겹의 투명도 (flash) */
+  flash: number;
+};
+export type TransitionSpec = TransitionType | { type: TransitionType; kind?: TransitionKind | undefined; dir?: TransitionDir | undefined };
+
+/** 새 장면이 들어오는 쪽의 단위 벡터 (right = 오른쪽에서 들어온다) */
+const ENTER: Record<TransitionDir, readonly [number, number]> = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
+
 /**
- * 전환 섞기 (장면 첫 durationFrames 동안, progress 0 → 1).
- * from: 이전 장면을 얼마나 보이나 · to: 이번 장면을 얼마나 · shiftX: 이번 장면을 가로로 미는 비율(slide) · scale: 이번 장면 확대(zoom).
- * fade는 배경을 거쳐(앞 절반은 이전 장면이 사라지고, 뒤 절반은 이번 장면이 나타난다), cross-dissolve는 바로 겹친다
+ * 전환 섞기 (장면 첫 durationFrames 동안, progress 0 → 1). kind가 있으면 그것으로, 없거나 모르면 type으로 (옛 프로젝트 · 앞으로 늘 효과).
+ * fade는 배경을 거쳐(앞 절반은 이전 장면이 사라지고, 뒤 절반은 이번 장면이 나타난다), cross-dissolve는 바로 겹친다.
+ * slide: 이번 장면이 옆에서 밀려 들어온다 · push: 이전 장면도 함께 밀려 나간다 · wipe: 이번 장면이 옆에서부터 드러난다 · flash: 흰 번쩍임 사이에 장면이 바뀐다
  */
-export function transitionMix(type: TransitionType, progress: number): { from: number; to: number; shiftX: number; scale: number } {
+export function transitionMix(spec: TransitionSpec, progress: number): TransitionMix {
   const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 1));
-  switch (type) {
-    case 'cut': return { from: 0, to: 1, shiftX: 0, scale: 1 };
-    case 'fade': return p < 0.5 ? { from: 1 - p * 2, to: 0, shiftX: 0, scale: 1 } : { from: 0, to: (p - 0.5) * 2, shiftX: 0, scale: 1 };
-    case 'cross-dissolve': return { from: 1, to: p, shiftX: 0, scale: 1 };
-    case 'slide': return { from: 1, to: 1, shiftX: 1 - p, scale: 1 };
-    case 'zoom': return { from: 1, to: p, shiftX: 0, scale: 1 + 0.15 * (1 - p) };
+  const t = typeof spec === 'string' ? { type: spec } : spec;
+  const choice = transitionChoiceOf({ type: t.type, ...(t.kind ? { kind: t.kind } : {}) });
+  const [vx, vy] = ENTER[transitionDirOf(t.dir ? { dir: t.dir } : {})];
+  const base: TransitionMix = { from: 0, to: 1, shiftX: 0, shiftY: 0, fromShiftX: 0, fromShiftY: 0, scale: 1, clip: null, flash: 0 };
+  switch (choice) {
+    case 'cut': return base;
+    case 'fade': return p < 0.5 ? { ...base, from: 1 - p * 2, to: 0 } : { ...base, from: 0, to: (p - 0.5) * 2 };
+    case 'cross-dissolve': return { ...base, from: 1, to: p };
+    case 'slide': return { ...base, from: 1, shiftX: vx * (1 - p), shiftY: vy * (1 - p) };
+    case 'push': return { ...base, from: 1, shiftX: vx * (1 - p), shiftY: vy * (1 - p), fromShiftX: -vx * p, fromShiftY: -vy * p };
+    case 'zoom': return { ...base, from: 1, to: p, scale: 1 + 0.15 * (1 - p) };
+    case 'wipe': return { ...base, from: 1, clip: { x: vx > 0 ? 1 - p : 0, y: vy > 0 ? 1 - p : 0, w: vx !== 0 ? p : 1, h: vy !== 0 ? p : 1 } };
+    case 'flash': return { ...base, from: p < 0.5 ? 1 : 0, to: p < 0.5 ? 0 : 1, flash: 1 - Math.abs(2 * p - 1) };
   }
 }
 

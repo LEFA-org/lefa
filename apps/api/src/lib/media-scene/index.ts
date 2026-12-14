@@ -40,3 +40,4 @@ export * from './text-anim';
 export * from './text-look';
 export * from './text-cards';
 export * from './selection-geometry';
+export * from './transition';

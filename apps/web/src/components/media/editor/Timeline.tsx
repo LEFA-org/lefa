@@ -15,6 +15,7 @@ import { beatSnapFrames } from '@api/lib/media-scene/beats';
 import { markersOf } from '@api/lib/media-scene/timeline-ops';
 import { useT } from '@/lib/i18n';
 import { MarkerList } from './MarkerList';
+import { TransitionLane } from './TransitionLane';
 import { cameraLabel, clockTenths } from './motion-ui';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import { ShortcutSheet, ariaShortcut, shortcutHint, useMac } from './shortcuts';
@@ -44,8 +45,6 @@ type Props = {
   /** 되돌리기 한 단계 (붙여넣기 토스트의 Undo) */
   undo: () => void;
 };
-
-const TRANSITION_LABEL: Record<string, string> = { fade: 'Fade', 'cross-dissolve': 'Dissolve', slide: 'Slide', zoom: 'Zoom' };
 
 type Drag = {
   kind: 'scene-move' | 'scene-end' | 'clip-move' | 'clip-start' | 'clip-end' | 'seek' | 'anim-move' | 'anim-start' | 'anim-end' | 'cam-key' | 'marker';
@@ -209,7 +208,6 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
   for (let sec = 0; sec * s.fps <= total; sec += every) ticks.push(sec);
   const width = x(total) + 40;
   const animations = scenes.flatMap((sc) => sc.animationTracks.map((a) => ({ a, sc })));
-  const transitions = scenes.filter((sc) => sc.transition.type !== 'cut' && sc.transition.durationFrames > 0);
   const isSel = (kind: 'scene' | 'clip' | 'animation', id: string) => selection?.kind === kind && selection.id === id;
   const seconds = (f: number) => t('{n} s', { n: (f / s.fps).toFixed(1) });
   const markerName = (m: { name?: string }, i: number) => m.name ?? t('Marker {n}', { n: i + 1 });
@@ -392,10 +390,8 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
                 })}
               </div>
             ))}
-            <div className="lf-mle-tl__lane">
-              {transitions.map((sc) => (
-                <span key={sc.id} className="lf-mle-tl__fx" style={{ left: x(sc.startFrame) }}>{t(TRANSITION_LABEL[sc.transition.type] ?? sc.transition.type)}</span>
-              ))}
+            <div className="lf-mle-tl__lane" data-testid="tl-effects">
+              <TransitionLane snapshot={s} selection={selection} select={select} dispatch={dispatch} report={report} seek={seek} undo={undo} fpx={fpx} snapEnd={snapEndToBeat} />
             </div>
             {markers.map((m) => <span key={m.frame} className="lf-ftl-mline" aria-hidden style={{ left: x(m.frame) }} />)}
             <div className="lf-mle-tl__playhead" style={{ left: x(frame) }} aria-hidden />

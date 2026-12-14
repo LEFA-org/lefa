@@ -2,12 +2,13 @@
 // 3D는 지금의 뷰어(lib/media/model · loadModel)를 그대로 — 카메라 · 빛 · 부품 · 강조 외곽선은 내보내기와 같은 한 줄(viewer.showSceneFrame(sceneFrameView(fs))), 배경 · 사진 · 글자는 그 위아래의 HTML.
 // 편집기(edit)에서는 뷰포트 도구(ViewportTools: Orbit · Select · Move · Fit · 미리보기 해상도 · 머리표)를 위아래 줄에 — 손으로 옮긴 카메라는 재생 헤드의 키프레임이 된다
 import { Box, Loader2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import type { PartsFile } from '@lefa/model-package';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { transitionMix } from '@api/lib/media-export/render-plan';
 import type { ProjectDetail } from '@api/lib/media-projects';
-import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneFrameView, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, modelInfoOf, projectBox, safeZoneRect, sceneFrameView, transitionChoiceOf, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
 import { useT, type T } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -16,7 +17,9 @@ import { PreviewText, type PreviewEdit } from './TextLayer';
 import { SelectionLayer } from './SelectionLayer';
 import { LabelLeaders } from './LabelLeaders';
 import '@/styles/media-w3h.css';
+import '@/styles/media-ft-transitions.css';
 import { usePreviewAudio } from './usePreviewAudio';
+import { paintStill } from './transition-still';
 import { mediaFramesOf, PreviewMedia } from './PreviewMedia';
 import { useViewport, ViewportBadge, ViewportFooter, ViewportToolbar } from './ViewportTools';
 
@@ -48,6 +51,10 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
   const [model, setModel] = useState<{ loaded: LoadedModel; info: ModelInfo; names: Map<string, string> } | null>(null);
   const loaded = useRef<LoadedModel | null>(null);
+  // 전환 중의 앞 장면 한 장 (transition-still): 같은 전환 안에서는 다시 그리지 않는다
+  const fromRef = useRef<HTMLCanvasElement>(null);
+  const stillFor = useRef<{ snapshot: ProjectSnapshot; scene: string; w: number; h: number; late: number; model: unknown } | null>(null);
+  const [late, bumpLate] = useReducer((n: number) => n + 1, 0);
   const blank = useRef<{ x: number; y: number } | null>(null);
   const [state, setState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
   const [pct, setPct] = useState(0);
@@ -99,19 +106,32 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   }, [snapshot, frame, model, modelAssetId, format, project.assets, credit]);
 
   // 3D: 이 프레임의 카메라 · 빛 · 부품 상태 · 강조 (내보내기 scene-render와 같은 줄)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const v = model?.loaded.viewer; const view = fs ? sceneFrameView(fs) : null;
+    const from = fs?.transition?.from; const still = fromRef.current;
+    if (from && still) {
+      const k = stillFor.current;
+      if (!k || k.snapshot !== snapshot || k.scene !== from.sceneId || k.w !== still.width || k.h !== still.height || k.late !== late || k.model !== v) {
+        const assetId = from.media?.assetId ?? null;
+        paintStill(still, from, { viewer: v ?? null, mediaUrl: assetId ? project.assets.find((a) => a.id === assetId)?.url ?? null : null, onLate: bumpLate });
+        stillFor.current = { snapshot, scene: from.sceneId, w: still.width, h: still.height, late, model: v };
+      }
+    }
     if (v && view) v.showSceneFrame(view);
-  }, [fs, model]);
+  }, [fs, model, late]); // eslint-disable-line react-hooks/exhaustive-deps
   const vp = useViewport({ viewer: model?.loaded.viewer ?? null, host, snapshot, fs, bounds: model?.info.bounds ?? null, ...(edit ? { edit } : {}), playing });
 
   if (!fs) return null;
   const urlOf = (id: string | null) => (id ? project.assets.find((a) => a.id === id)?.url ?? null : null);
   const scale = Math.min(box.width, box.height) / 1080; // 글자 크기는 짧은 변 1080 기준
   const tr = fs.transition;
-  const enter = tr ? tr.progress : 1;
-  const content: CSSProperties = !tr ? {} : tr.type === 'slide' ? { transform: `translateX(${(1 - enter) * 100}%)` } : tr.type === 'zoom' ? { opacity: enter, transform: `scale(${0.85 + 0.15 * enter})` } : { opacity: enter };
-  const fromBg = tr?.from ? BACKGROUNDS[tr.from.environment.background].swatch : BACKGROUNDS[fs.environment.background].swatch;
+  // 전환: 내보내기(scene-render paintFrame)와 같은 transitionMix — 이번 장면 겹은 옆으로 밀리고 · 잘리고 · 확대되고, 앞 장면 한 장이 아래에서 사라지거나 밀려 나간다
+  const mix = tr ? transitionMix(tr, tr.progress) : null;
+  const content: CSSProperties = !mix ? {} : {
+    opacity: mix.to, transform: `translate(${mix.shiftX * 100}%, ${mix.shiftY * 100}%) scale(${mix.scale})`,
+    ...(mix.clip ? { clipPath: `inset(${mix.clip.y * 100}% ${(1 - mix.clip.x - mix.clip.w) * 100}% ${(1 - mix.clip.y - mix.clip.h) * 100}% ${mix.clip.x * 100}%)` } : {}),
+  };
+  const dpr = typeof devicePixelRatio === 'number' ? Math.min(2, devicePixelRatio) : 1;
   const media = fs.media; const mediaUrl = urlOf(media?.assetId ?? null);
   const z = safeZoneRect(snapshot.aspect);
   const pctOf = (n: number) => `${n * 100}%`;
@@ -121,13 +141,16 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
 
   const body = (
     <div className="lf-mle-preview" ref={wrap}>
-      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: fromBg, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId} data-model-box={modelBox ? [modelBox.x, modelBox.y, modelBox.w, modelBox.h].map((v) => v.toFixed(4)).join(',') : undefined}
+      <div className="lf-mle-preview__box" role="img" aria-label={label} style={{ width: box.width, height: box.height, background: BACKGROUNDS[fs.environment.background].swatch, gridArea: '1 / 1' }} data-testid="editor-preview" data-frame={fs.frame} data-scene={fs.sceneId}
+        {...(tr ? { 'data-transition': transitionChoiceOf(tr), 'data-transition-progress': tr.progress.toFixed(3) } : {})} data-model-box={modelBox ? [modelBox.x, modelBox.y, modelBox.w, modelBox.h].map((v) => v.toFixed(4)).join(',') : undefined}
         onPointerDown={(e) => { blank.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
           // 빈 곳을 누르면(끌지 않았으면) 고른 글자 · 요소 대신 장면을 고른다 (슬라이스 B — 카메라 끌기는 그대로)
           const b = blank.current; blank.current = null; const pick = edit ?? direct;
           if (b && pick && pick.selection?.kind === 'clip' && Math.hypot(e.clientX - b.x, e.clientY - b.y) < 4) pick.select({ kind: 'scene', id: fs.sceneId });
         }}>
+        <canvas ref={fromRef} className="lf-mle-preview__from" hidden={!mix} aria-hidden width={Math.round(box.width * dpr)} height={Math.round(box.height * dpr)}
+          style={mix ? { opacity: mix.from, transform: `translate(${mix.fromShiftX * 100}%, ${mix.fromShiftY * 100}%)` } : undefined} />
         <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
           {fs.kind === 'media' && <PreviewMedia media={media} asset={mediaUrl ? project.assets.find((a) => a.id === media?.assetId) ?? null : null} playing={playing} fps={snapshot.fps} />}
           <div ref={host} className="lf-mle-preview__gl" hidden={fs.kind !== 'model'} />
@@ -135,6 +158,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
           {fs.kind === 'model' && state === 'loading' && <span className="lf-mle-preview__empty" role="status"><Loader2 size={18} className="lf-spin" aria-hidden />{t('Loading the 3D model…')} {pct > 0 && pct < 100 ? `${pct}%` : ''}</span>}
           {fs.kind === 'model' && state === 'error' && <span className="lf-mle-preview__empty" role="alert">{t('Couldn’t load the 3D model. Check your connection and try again.')}</span>}
         </div>
+        {mix && mix.flash > 0 && <div className="lf-mle-preview__flash" aria-hidden style={{ opacity: mix.flash }} />}
         <LabelLeaders overlays={fs.overlays} box={box} />
         {fs.overlays.map((ov) => (
           <div key={ov.clipId} className="lf-mle-preview__overlay" data-kind={ov.kind} style={{

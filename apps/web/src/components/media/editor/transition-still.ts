@@ -1,0 +1,36 @@
+// 편집기 미리보기의 "앞 장면" 한 장 (Fine-tune 슬라이스 D): Push · Wipe · Flash · Dissolve가 앞 장면을 아래에 깔아야 내보내기(scene-render의 paintFrame)와 같은 그림이 된다.
+// 전환이 화면에 있는 동안만 앞 장면의 마지막 프레임을 캔버스 한 장에 그려 두고(3D는 뷰어로 한 번 그린 뒤 지금 프레임으로 되돌린다), 같은 전환 안에서는 다시 그리지 않는다.
+// 영상 장면은 첫 화면을 알 수 없어 배경만 깐다 (내보내기는 정확히 그린다)
+import type { SceneFrame } from '@api/lib/media-scene';
+import { sceneFrameView } from '@api/lib/media-scene';
+import { containRect, coverRect } from '@api/lib/media-export/render-plan';
+import { BACKGROUNDS } from '@/lib/media/labels';
+import type { LoadedModel } from '@/lib/media/model';
+
+type Viewer = LoadedModel['viewer'];
+
+const images = new Map<string, HTMLImageElement>();
+/** 주소 → 불러 둔 그림 (아직이면 null, 불러오면 onLoad). 한 번만 받는다 */
+function imageAt(url: string, onLoad: () => void): HTMLImageElement | null {
+  let img = images.get(url);
+  if (!img) { img = new Image(); img.crossOrigin = 'anonymous'; img.onload = onLoad; img.src = url; images.set(url, img); }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/** 이 장면 한 프레임을 캔버스에: 배경 → (3D | 사진). 3D가 아직 없거나 영상이면 배경만 */
+export function paintStill(canvas: HTMLCanvasElement, from: SceneFrame, o: { viewer: Viewer | null; mediaUrl: string | null; onLate: () => void }) {
+  const c = canvas.getContext('2d'); if (!c) return;
+  const size = { width: canvas.width, height: canvas.height };
+  c.clearRect(0, 0, size.width, size.height);
+  BACKGROUNDS[from.environment.background].paint(c, size);
+  if (from.kind === 'media' && from.media && o.mediaUrl && !from.media.video) {
+    const img = imageAt(o.mediaUrl, o.onLate);
+    if (img) { const r = (from.media.fit === 'fit' ? containRect : coverRect)({ width: img.naturalWidth, height: img.naturalHeight }, { x: 0, y: 0, w: size.width, h: size.height }, from.media.zoom); c.drawImage(img, r.x, r.y, r.w, r.h); }
+    return;
+  }
+  const view = from.kind === 'model' && o.viewer ? sceneFrameView(from) : null;
+  if (view && o.viewer) {
+    o.viewer.showSceneFrame(view); o.viewer.renderer.render(o.viewer.scene, o.viewer.camera);
+    c.drawImage(o.viewer.renderer.domElement, 0, 0, size.width, size.height);
+  }
+}

@@ -113,8 +113,17 @@ export type Environment = { background: MediaBackground; lighting: { preset: Lig
 
 export const TRANSITION_TYPES = ['cut', 'fade', 'cross-dissolve', 'slide', 'zoom'] as const;
 export type TransitionType = (typeof TRANSITION_TYPES)[number];
+/**
+ * 새 효과 (Fine-tune 슬라이스 D — 선택 필드): type은 위 5개 안에 그대로 두고 kind · dir를 더한다. validateSnapshot이 모르는 type을 거절하므로
+ * type에 값을 더하면 아직 옛 코드가 도는 탭에서 프로젝트가 안 열린다. 옛 코드는 kind를 모르는 채 type(가까운 옛 종류)으로 그리고, 새 코드는 kind가 있으면 그것으로 그린다 (./transition)
+ */
+export const TRANSITION_KINDS = ['wipe', 'push', 'flash'] as const;
+export type TransitionKind = (typeof TRANSITION_KINDS)[number];
+/** 새 장면이 들어오는 쪽 (slide · wipe · push). 없으면 'right' — 지금의 slide 그대로 */
+export const TRANSITION_DIRS = ['left', 'right', 'up', 'down'] as const;
+export type TransitionDir = (typeof TRANSITION_DIRS)[number];
 /** 장면으로 들어오는 전환 (Inspector "Transition in"). 장면 첫 durationFrames 동안 이전 장면의 마지막 프레임에서 넘어온다 */
-export type Transition = { type: TransitionType; durationFrames: number };
+export type Transition = { type: TransitionType; durationFrames: number; kind?: TransitionKind; dir?: TransitionDir };
 
 export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
 export type AnimationKind = (typeof ANIMATION_KINDS)[number];
@@ -455,6 +464,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   });
   if (c.obj(`${p}.transition`, s.transition)) {
     c.oneOf(`${p}.transition.type`, s.transition.type, TRANSITION_TYPES); c.frame(`${p}.transition.durationFrames`, s.transition.durationFrames);
+    if (s.transition.kind !== undefined) c.oneOf(`${p}.transition.kind`, s.transition.kind, TRANSITION_KINDS);
+    if (s.transition.dir !== undefined) c.oneOf(`${p}.transition.dir`, s.transition.dir, TRANSITION_DIRS);
   }
   void fps;
 }
