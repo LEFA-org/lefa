@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Button, Progress, useToast } from 'ultima-ds';
 import type * as M from '@api/actions/media-projects';
 import { PHOTOS_MAX, VISUAL_KINDS, assetsFullN, uploadAccept, type UploadKind } from '@api/lib/media-project-config';
+import { HEVC_NOTICE, groupRefusals } from '@api/lib/media-physical-config';
 import type { AddedAsset } from '@api/lib/media-projects';
 import { useT } from '@/lib/i18n';
 import { rpcUpload, sortFiles, uploadForm } from '@/lib/media/upload';
@@ -20,7 +21,7 @@ export function useAssetUpload(projectId: string, o: { only?: UploadKind | reado
   const upload = async (files: File[]) => {
     if (!files.length || pct !== null) return;
     const { ok, refused } = sortFiles(files, o.logo ? 'image' : o.only ?? VISUAL_KINDS);
-    for (const r of refused) toast({ title: t(r.error, r.params), tone: 'danger' });
+    for (const r of groupRefusals(refused)) toast({ title: t(r.error, r.params), tone: 'danger' }); // 같은 이유(HEIC 여럿 등)는 한 번만
     if (!ok.length) return;
     if (ok.length > PHOTOS_MAX) { toast({ title: t('Add up to {n} files at a time.', { n: PHOTOS_MAX }), tone: 'danger' }); return; }
     setPct(0); setCount(ok.length);
@@ -31,6 +32,7 @@ export function useAssetUpload(projectId: string, o: { only?: UploadKind | reado
       const r = await rpcUpload<AddResult>('media-projects', 'addMediaProjectAssets', [projectId, form], (f) => setPct(Math.round(f * 100)));
       if ('error' in r) { toast({ title: t(r.error, { n: assetsFullN(r.error) ?? PHOTOS_MAX }), tone: 'danger' }); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
+      if (r.hevc?.length) toast({ title: t(HEVC_NOTICE, { name: r.hevc.join(', ') }), tone: 'info' });
       toast({ title: o.logo ? t('Logo added') : t('{n} added', { n: t.plural(r.added.length, 'file') }), tone: 'success' });
       o.onAdded?.(r.added);
       router.refresh();

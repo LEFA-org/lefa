@@ -23,6 +23,14 @@ export const DIRECTION_CONFIG = {
    * degPerSecond = 초당 각도 (장면마다 이징 없이 이어진다 — 영상 한 편에 길이 × 이 값만큼, 가운데가 영웅 각도), elevationDeg = 내내 같은 카메라 고도 (위에서 조금 내려다본다). TBD
    */
   turntable: { degPerSecond: 6, elevationDeg: 24 },
+  /**
+   * 조립 컷의 카메라 따라가기 (media-scene/build-follow.ts): 조립 미리보기의 조립 컷(턴테이블로 이어진 장면 중 build-step 조립이 있는 것)은 완성 모델 전체가 아니라 지금까지 놓인 부품에 맞춰
+   * 거리를 정한다 — 바닥만 있는 컷에서 모델이 화면의 10 ~ 20%로 작게 떠 있던 것을, 부품이 놓이는 만큼 카메라가 서서히 물러나게 (거리 = 턴테이블 거리 × 비율, 비율 ≤ 1).
+   * sampleSeconds = 비율을 재는 간격 (그 사이에 키프레임을 하나씩 둔다 — 짧을수록 보간이 곡선에 가깝다), maxChangePerSecond = 거리가 초당 이만큼(비율)보다 빨리 변하지 않게 (앞 · 뒤로 번져 미리 물러난다 — 부품이 화면 밖으로 나가지 않는다),
+   * minDistanceRatio = 비율의 아래 끝 (1 = 따라가지 않는다). 완성 컷에서 바닥 컷으로 넘어가는 하드컷의 크기 차이를 줄인다.
+   * smoothSeconds = 바라보는 점(놓인 부품 윤곽의 가운데)을 번지게 하는 폭 (삼각 평균 두 번, 앞 · 뒤 이 초만큼), zoomSmoothSeconds = 거리 비율을 번지게 하는 폭 (길수록 매끄럽지만 일찍 물러나 앞 컷이 작아진다 — 프레임마다 속도가 뚝뚝 바뀌어 미끄럽지 않던 것을 잡는다). 모두 TBD
+   */
+  buildFollow: { sampleSeconds: 0.1, maxChangePerSecond: 0.2, minDistanceRatio: 0.6, smoothSeconds: 1.5, zoomSmoothSeconds: 0.7 },
   /** 영웅 장면의 작은 dolly-in (거리 비율). 문서: 5~12%. TBD */
   push: { min: 0.05, max: 0.12, hero: 0.08, detail: 0.1 },
   /**
@@ -242,6 +250,22 @@ export const CAMERA_ORBIT_CONFIG = {
   key: { turnDeg: 5, zoom: 0.85, pan: 0.03 },
   /** 남은 움직임이 이보다 작으면 멈춘다: 각(도) · 반지름(ln) · 옮기기(화면 비율) */
   rest: { deg: 0.01, ln: 1e-4, pan: 1e-4 },
+} as const;
+
+/**
+ * Quick "Camera" 도크 (D15 옵션 C — media-scene/camera-dock.ts · quick/CameraView.tsx CameraDock): 미리보기 바로 아래 한 줄. 모두 TBD — 사람이 정하지 않은 임시값
+ * 도크 자리는 카메라 편집을 여는 순간부터 닫을 때까지 같게 비워 둔다 (안내 · 경고 · 디테일 칩이 나타나도 영상이 다시 줄지 않게)
+ */
+export const CAMERA_DOCK_CONFIG = {
+  /** 한 번만 보이는 조작 안내를 닫았는지 (이 브라우저의 localStorage에만 — 계정 데이터가 아니다) */
+  tipStorageKey: 'lefa.media.cameraTip',
+  /** 데스크톱: 시작/끝 세그먼트 · 아이콘 단추 줄 높이(px) · 줄 사이 · 안내/경고/칩 한 줄 높이 · 영상과 도크 사이 · 영상 칸 가장자리와 도크 사이 ·
+   *  세그먼트 칸 최소 폭 · Done 폭 · 아이콘 크기 · 누르는 단추 높이 · 안내 글 최대 줄 수 ·
+   *  도크 폭(px)이 narrowPx보다 좁으면 세그먼트 줄 + (단추 셋 · Done) 줄, tinyPx보다도 좁으면 세그먼트 · 단추 셋 · Done 세 줄 (태블릿 폭의 좁은 가운데 칸) */
+  desktop: { controlsPx: 52, gapPx: 8, extraRowPx: 44, aboveGapPx: 12, insetPx: 12, segMinPx: 108, donePx: 72, iconPx: 18, buttonPx: 44, narrowPx: 460, tinyPx: 188, noteLines: 2 },
+  /** 폰: 시작/끝 세그먼트 줄 · 아이콘 단추 줄 · 줄 사이 · 칩 한 줄 · 칩 줄 앞 간격 · 시트 위아래 안쪽 여백 · Done 폭 · 아이콘 크기 · 영상 최소 높이 · 영상 위에 뜨는 안내 글 최대 줄 수.
+   *  안내 · 경고 · 잠금 줄은 시트 안에 자리를 비우지 않고 영상 아래쪽에 겹쳐 뜬다 (시트 높이는 그대로) */
+  phone: { segmentPx: 56, iconRowPx: 48, gapPx: 12, extraRowPx: 48, extraGapPx: 8, padPx: 12, donePx: 80, iconPx: 20, previewMinPx: 200, noteLines: 4 },
 } as const;
 
 // 품질 점검 (계획 3.4 · 문서 8장 — media-scene/quality.ts). 점수는 권고일 뿐 내보내기를 막지 않는다. 모두 TBD = 사람이 정하지 않은 임시값

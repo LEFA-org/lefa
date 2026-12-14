@@ -66,14 +66,14 @@ describe('STYLES data', () => {
   it('every two styles, and every style and the template look (None), differ in background, light preset or enough light and camera', () => {
     const rules = STYLE_SLUGS.map((slug) => [slug, STYLE_CONFIG.styles[slug] as R] as const);
     for (const [a, ra] of rules) for (const [b, rb] of rules) if (a < b) expect(apart(ra, rb), `${a} · ${b}`).toBe(true);
-    for (const tpl of MEDIA_TEMPLATES) for (const [a, ra] of rules) expect(apart(ra, NONE_RULES(tpl.background)), `${a} · None on ${tpl.slug}`).toBe(true);
+    for (const tpl of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) for (const [a, ra] of rules) expect(apart(ra, NONE_RULES(tpl.background)), `${a} · None on ${tpl.slug}`).toBe(true);
     // 같은 잣대로 예전 Premium Product(None과 그림 거리 0.025)는 None과 같다고 본다
     expect(apart({ background: 'studio_dark', lighting: { preset: 'studio-3-point', intensity: 1.1, azimuthDeg: 60 }, camera: { orbit: 0.7, elevationDeg: 0 } }, NONE_RULES('studio_dark'))).toBe(false);
   });
 });
 
 describe('applyStyle on every template and aspect', () => {
-  for (const tpl of MEDIA_TEMPLATES) for (const aspect of MEDIA_ASPECTS) it(`${tpl.slug} ${aspect}`, () => {
+  for (const tpl of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) for (const aspect of MEDIA_ASPECTS) it(`${tpl.slug} ${aspect}`, () => {
     const s0 = build(tpl.slug, aspect);
     for (const slug of STYLE_SLUGS) {
       const s = must(applyStyle(s0, slug));

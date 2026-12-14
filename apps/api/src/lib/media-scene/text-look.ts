@@ -80,6 +80,14 @@ export function layoutText(text: string, box: { w: number; h: number }, st: Pick
   return { lines, chars: n, bg, origin: bg ? { x: bg.x + bg.w / 2, y: h / 2 } : { x: (left + right) / 2, y: h / 2 } };
 }
 
+/** 그려진 글자(배경 상자가 있으면 그 상자)가 차지한 자리 — 상자 왼쪽 위 기준 px. 선택 상자가 글자에 맞는다 (selection-geometry hugBox) */
+export function layoutExtent(lay: TextLayout, px: number): { x: number; y: number; w: number; h: number } | null {
+  if (lay.bg) return { x: lay.bg.x, y: lay.bg.y, w: lay.bg.w, h: lay.bg.h };
+  const lines = lay.lines.filter((l) => l.text); if (!lines.length) return null;
+  const x = Math.min(...lines.map((l) => l.x)); const right = Math.max(...lines.map((l) => l.x + l.w));
+  return { x, y: 0, w: right - x, h: lay.lines.length * px * LINE_HEIGHT };
+}
+
 /** 줄 글자를 그리는 y (줄 상자의 위에서 — baseline top으로 그릴 때). 줄 높이의 남는 몫을 위아래로 나눈다 */
 export const lineTextY = (line: Pick<LaidLine, 'y'>, px: number): number => line.y + ((LINE_HEIGHT - 1) / 2) * px;
 

@@ -102,15 +102,18 @@ export default {
     await p.waitForFunction((n) => Number(document.querySelector('[data-testid="text-size"]')?.value) === n, size0);
 
     // 4. 변 끌기 = 폭
-    const w0 = (await frameBox(p).boundingBox()).width;
+    const fw0 = await frameBox(p).boundingBox(); const w0 = fw0.width;
     const e = await centre(p.getByTestId('handle-e'));
     await drag(p, e, { x: e.x - 40, y: e.y });
     await p.waitForFunction((w) => { const f = document.querySelector('[data-testid="selection-frame"]'); return f && f.getBoundingClientRect().width < w - 10; }, w0);
+    expect(Math.abs((await frameBox(p).boundingBox()).x - fw0.x) < 1.5, 'the far side of the selection frame moved while dragging the near side handle');
     await undo(p);
 
     // 5. 회전: 15° 붙기 (Alt = 자유) · 패널의 Rotation에 같은 값 · 미리보기에 rotate()
-    const c0 = await centre(frameBox(p)); const rh = await centre(p.getByTestId('handle-rotate'));
-    const R = 140; const at = (deg) => ({ x: c0.x + R * Math.sin((deg * Math.PI) / 180), y: c0.y - R * Math.cos((deg * Math.PI) / 180) });
+    // 돌리는 중심은 글자 상자(줄바꿈 폭)의 가운데이고 손잡이는 그려진 글자 위에 있다 — 끌기를 시작한 자리에서 deg만큼 중심을 돌린 자리로 끈다
+    const c0 = await centre(p.locator('.lf-mle-preview__overlay[data-kind="text"]', { hasText: phrase })); const rh = await centre(p.getByTestId('handle-rotate'));
+    const R = 140; const a0 = (Math.atan2(rh.x - c0.x, -(rh.y - c0.y)) * 180) / Math.PI;
+    const at = (deg) => ({ x: c0.x + R * Math.sin(((a0 + deg) * Math.PI) / 180), y: c0.y - R * Math.cos(((a0 + deg) * Math.PI) / 180) });
     await drag(p, rh, at(-33), { beforeUp: async () => { expect(/Snaps every 15/.test(await p.getByTestId('selection-readout').innerText()), 'the snap hint is not shown while turning'); } });
     await p.waitForFunction(() => document.querySelector('[data-testid="text-rotation"]') && Number(document.querySelector('[data-testid="text-rotation"]').value) !== 0);
     expect(await num(inspector(p).getByTestId('text-rotation')) === -30, `the turn did not snap to 15° steps: ${await num(inspector(p).getByTestId('text-rotation'))}`);
@@ -146,6 +149,43 @@ export default {
     await p.getByTestId('safe-note-move').click();
     await p.waitForFunction(() => !document.querySelector('[data-testid="safe-note"]'));
     await undo(p); await undo(p);
+
+    // 6b. 선택 상자 · 누르는 자리는 그려진 글자에 맞는다: 글자 상자는 화면 폭의 대부분이라도 상자는 글자 폭이고, 글자를 오른쪽 끝으로 끌어도 미리보기 밖으로 나가지 않는다
+    const inside = (r, within) => r.x >= within.x - 1 && r.y >= within.y - 1 && r.x + r.width <= within.x + within.width + 1 && r.y + r.height <= within.y + within.height + 1;
+    const textBox = await p.locator('.lf-mle-preview__overlay[data-kind="text"]', { hasText: phrase }).boundingBox();
+    const fit0 = await frameBox(p).boundingBox(); const hit0 = await hitText().boundingBox();
+    expect(fit0.width < textBox.width - 20, `the selection frame (${Math.round(fit0.width)}px) is as wide as the text box (${Math.round(textBox.width)}px), not the drawn text`);
+    expect(Math.abs(hit0.width - fit0.width) < 2 && Math.abs(hit0.x - fit0.x) < 2, 'the hit box is not the same as the selection frame');
+    const fit0c = { x: fit0.x + fit0.width / 2, y: fit0.y + fit0.height / 2 }; const xBefore = await num(inspector(p).getByTestId('text-x'));
+    await drag(p, fit0c, { x: pv.x + pv.width + 120, y: fit0c.y - 60 }); // 미리보기 오른쪽 밖까지
+    await p.waitForFunction((n) => Number(document.querySelector('[data-testid="text-x"]')?.value) > n, xBefore);
+    const fit1 = await frameBox(p).boundingBox(); const hit1 = await hitText().boundingBox();
+    expect(inside(fit1, pv), `the selection frame sticks out of the preview after moving the text right: ${JSON.stringify(fit1)} vs ${JSON.stringify(pv)}`);
+    expect(inside(hit1, { x: pv.x, y: pv.y - 10, width: pv.width, height: pv.height + 20 }), `the hit box sticks out of the preview: ${JSON.stringify(hit1)}`); // 세로는 아주 작은 글자를 누를 수 있게 넓힌 만큼 (hitMinPx)
+    expect(Math.abs(fit1.x + fit1.width - (pv.x + pv.width)) < 2, `the text did not stop at the right edge of the preview (${fit1.x + fit1.width} vs ${pv.x + pv.width})`);
+    await shot(p, 'moved-right');
+    for (const k of ['ne', 'se']) expect(inside(await p.getByTestId(`handle-${k}`).boundingBox(), { x: pv.x - 20, y: pv.y - 20, width: pv.width + 40, height: pv.height + 40 }), `the ${k} handle is off the preview`);
+    // 끌어 옮기면 저장하는 줄바꿈 폭이 글자에 맞게 좁아져 안전영역 안내(= 품질 점검과 같은 상자)가 글자와 맞는다 — 가장자리면 안내가 뜨고, Move inside가 안전영역 안으로 넣어 안내가 사라진다
+    const narrowed = (await p.locator('.lf-mle-preview__overlay[data-kind="text"]', { hasText: phrase }).boundingBox()).width;
+    expect(narrowed < textBox.width - 20 && narrowed < fit1.width + 30, `the stored text box was not narrowed to the drawn text when moving (${Math.round(narrowed)}px vs text ${Math.round(fit1.width)}px)`);
+    await p.getByTestId('safe-note').waitFor();
+    await p.getByTestId('safe-note-move').click();
+    await p.waitForFunction(() => !document.querySelector('[data-testid="safe-note"]'));
+    expect(inside(await frameBox(p).boundingBox(), pv), 'the selection frame left the preview after Move inside');
+    await undo(p); await undo(p);
+
+    // 6c. 키보드: 변 손잡이의 →는 저장한 상자 폭에서 시작해 넓어진다 (글자 폭으로 줄지 않는다) · Alt+Shift+↑ 글자 크기는 글자의 왼쪽 위 모서리가 제자리라 왼쪽 · 위로 밀려 나가지 않는다
+    const boxEl = p.locator('.lf-mle-preview__overlay[data-kind="text"]', { hasText: phrase });
+    const bw0 = (await boxEl.boundingBox()).width;
+    await p.getByTestId('handle-e').focus(); await p.keyboard.press('Shift+ArrowRight');
+    await p.waitForFunction(({ x, w }) => { const e = [...document.querySelectorAll('.lf-mle-preview__overlay[data-kind="text"]')].find((n) => n.textContent?.includes(x)); return !!e && e.getBoundingClientRect().width > w + 1; }, { x: phrase, w: bw0 }, { timeout: 5000 }).catch(async () => { throw new Error(`the stored text box did not widen from the side handle with → (${bw0}px → ${(await boxEl.boundingBox()).width}px)`); });
+    await undo(p);
+    const nw0 = await frameBox(p).boundingBox(); const sz0 = await num(inspector(p).getByTestId('text-size'));
+    await hitText().focus(); await p.keyboard.press('Alt+Shift+ArrowUp');
+    await p.waitForFunction((n) => Number(document.querySelector('[data-testid="text-size"]')?.value) > n, sz0);
+    const nw1 = await frameBox(p).boundingBox();
+    expect(nw1.x >= nw0.x - 1.5 && nw1.y >= nw0.y - 1.5 && inside(nw1, pv), `the text moved up or left while growing (${JSON.stringify(nw0)} → ${JSON.stringify(nw1)})`);
+    await undo(p);
     await panel.getByTestId('text-position').selectOption('bottom-center');
 
     // 7. 키보드: [ ] 돌리기 · Alt+↑↓ 크기 · 손잡이에서 화살표 · Esc = 장면
@@ -287,7 +327,7 @@ export default {
     await hitText().click();
     await frameBox(p).waitFor();
     const pvb = await p.getByTestId('editor-preview').boundingBox();
-    await p.mouse.click(pvb.x + pvb.width * 0.5, pvb.y + pvb.height * 0.88); // 빈 곳 (글자 아래)
+    await p.mouse.click(pvb.x + pvb.width * 0.5, pvb.y + pvb.height * 0.03); // 빈 곳 (위쪽 가운데 — 글자가 안전영역 아래로 자라면 아래에 안내가 뜬다)
     await p.getByTestId('scene-selected').waitFor({ timeout: 5000 });
     await shot(p, 'scene');
     await saved(p);
@@ -309,7 +349,16 @@ export default {
     const m = ready(await phone.newPage());
     await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).first().waitFor();
     await m.getByTestId('text-handle').first().waitFor({ timeout: 15000 });
-    await m.getByTestId('text-handle').first().tap();
+    // 글자 위에 도형이 겹쳐 있다 (앞에서 더한 것) — 눌림은 pickAt이 정하지만 이 확인은 다른 단추에 덮이지 않은 자리를 눌러 글자를 고른다
+    const free = await m.evaluate(() => {
+      for (const b of document.querySelectorAll('[data-testid=text-handle]')) {
+        const r = b.getBoundingClientRect();
+        for (let i = 1; i <= 7; i++) for (let j = 1; j <= 5; j++) { const x = r.x + (r.width * i) / 8, y = r.y + (r.height * j) / 6; if (document.elementFromPoint(x, y) === b) return { x, y }; }
+      }
+      return null;
+    });
+    expect(!!free, 'every part of every text on the phone is covered by another handle');
+    await m.touchscreen.tap(free.x, free.y);
     await m.getByTestId('phone-selection-bar').waitFor();
     const over = await m.evaluate(() => Math.max(document.documentElement.scrollWidth - window.innerWidth, 0));
     expect(over <= 1, `the phone is ${over}px wider than the screen with a text selected`);

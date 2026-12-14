@@ -20,12 +20,14 @@ export * from './composition';
 export * from './director-data';
 export * from './director';
 export * from './turntable';
+export * from './build-follow';
 // Quick "Camera path" (편집기 D9): 컷마다 사람이 고른 시작 · 끝
 export * from './camera-path-data';
 export * from './camera-path';
 export * from './camera-path-edit';
 export * from './camera-view';
 export * from './camera-orbit';
+export * from './camera-dock';
 export * from './camera-view-edit';
 // 편집기 D5 엔진 (engine5): 긴 제목 줄 수 · 템플릿 바꾸기 요약 · 변환 뒤 다시 적용 · 템플릿 잠금 · 원본 단계 · 배경 범위 · Project 패널 · 제목 프레임
 export * from './text-measure';
@@ -38,3 +40,9 @@ export * from './text-anim';
 export * from './text-look';
 export * from './text-cards';
 export * from './selection-geometry';
+export * from './transition';
+export * from './gain-keys';
+export * from './waveform';
+// 실물 창작자 P1: 사진 여러 장을 차례로 (Build Timelapse · Before & After)
+export * from './photo-sequence';
+export * from './photo-templates';

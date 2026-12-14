@@ -7,6 +7,8 @@ import { ArrowLeftToLine, ArrowRightToLine, ClipboardPaste, Copy, Ellipsis, Eye,
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type PointerEvent as RPointerEvent, type SetStateAction } from 'react';
 import { DropdownMenu, IconButton, MenuItem, MenuSeparator, Switch, Tooltip } from 'ultima-ds';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
+import { WAVEFORM_CONFIG } from '@api/lib/media-ft-audio-config';
+import type { ProjectAsset } from '@api/lib/media-projects';
 import {
   editableCameraKeyframes, moveAnimation, moveCameraKeyframe, removeCameraKeyframe, sortedScenes, trimAnimation,
   type Bounds, type MotionResult, type ProjectSnapshot, type Scene, type Track,
@@ -15,6 +17,9 @@ import { beatSnapFrames } from '@api/lib/media-scene/beats';
 import { markersOf } from '@api/lib/media-scene/timeline-ops';
 import { useT } from '@/lib/i18n';
 import { MarkerList } from './MarkerList';
+import { MusicShape } from './MusicShape';
+import { MusicStatus, MusicWave } from './MusicWave';
+import { TransitionLane } from './TransitionLane';
 import { cameraLabel, clockTenths } from './motion-ui';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import { ShortcutSheet, ariaShortcut, shortcutHint, useMac } from './shortcuts';
@@ -37,6 +42,8 @@ type Props = {
   modelBounds?: Bounds | null;
   /** 음원 클립마다 비트가 놓인 프로젝트 프레임 (ML-109 — media-scene/beats clipBeatFrames). Audio 줄에 표시 · "Snap to beats" */
   beatMarks?: Record<string, number[]>;
+  /** 프로젝트 파일 (음악 줄의 파형이 읽는 주소 · 이름) */
+  assets?: Pick<ProjectAsset, 'id' | 'url' | 'name' | 'durationS'>[];
   /** 확대 (픽셀 / 초)를 편집기 껍데기가 가질 때 — 없으면 타임라인이 가진다 */
   zoomState?: { pps: number; setPps: Dispatch<SetStateAction<number>> };
   /** 스냅 · 복사해 둔 클립 · 도움말 · 마커 목록 — 편집기 껍데기가 하나만 두고 키보드와 같이 쓴다 */
@@ -44,8 +51,6 @@ type Props = {
   /** 되돌리기 한 단계 (붙여넣기 토스트의 Undo) */
   undo: () => void;
 };
-
-const TRANSITION_LABEL: Record<string, string> = { fade: 'Fade', 'cross-dissolve': 'Dissolve', slide: 'Slide', zoom: 'Zoom' };
 
 type Drag = {
   kind: 'scene-move' | 'scene-end' | 'clip-move' | 'clip-start' | 'clip-end' | 'seek' | 'anim-move' | 'anim-start' | 'anim-end' | 'cam-key' | 'marker';
@@ -56,8 +61,10 @@ type Drag = {
 
 /** 눈금자(24px) 아래로 줄이 34px씩 — 클립 메뉴 단추를 고른 클립 줄 위에 얹을 때 */
 const RULER_H = 24; const LANE_H = 34;
+/** 줄 하나의 높이: 음악 줄은 파형이 보이게 높다 */
+const laneHeight = (tr: Pick<Track, 'type'>) => (tr.type === 'audio' ? WAVEFORM_CONFIG.laneHeight : LANE_H);
 
-export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch, report, modelBounds = null, beatMarks = {}, zoomState, tl, undo }: Props) {
+export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch, report, modelBounds = null, beatMarks = {}, assets = [], zoomState, tl, undo }: Props) {
   const t = useT(); const mac = useMac();
   const [ownPps, setOwnPps] = useState<number>(EDITOR_CONFIG.zoom.initial); // 픽셀 / 초
   // 편집기 껍데기가 확대를 가지면 그것으로 (모드를 바꿔도 남는다)
@@ -69,6 +76,8 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
   const fpx = pps / s.fps; // 픽셀 / 프레임
   const scenes = sortedScenes(s.scenes);
   const total = s.durationFrames;
+  /** 줄 번호(0 = Scenes · 1 = Model · 2 = Camera · 3부터 트랙)의 위쪽 · 높이 — 음악 줄이 높아도 잠금 말풍선 · ⋯ 메뉴가 줄에 붙는다 */
+  const laneBox = (lane: number) => { const hs = [LANE_H, LANE_H, LANE_H, ...s.tracks.map(laneHeight), LANE_H]; return { top: RULER_H + hs.slice(0, lane).reduce((a, b) => a + b, 0), h: hs[lane] ?? LANE_H }; };
   const x = (f: number) => f * fpx;
   const act = useTimelineActions({ snapshot: s, selection, frame, dispatch, select, report, seek, undo, ui: tl });
   const { selScene, selClip, selTrack, selAnim, split, duplicate, remove, add } = act;
@@ -209,7 +218,6 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
   for (let sec = 0; sec * s.fps <= total; sec += every) ticks.push(sec);
   const width = x(total) + 40;
   const animations = scenes.flatMap((sc) => sc.animationTracks.map((a) => ({ a, sc })));
-  const transitions = scenes.filter((sc) => sc.transition.type !== 'cut' && sc.transition.durationFrames > 0);
   const isSel = (kind: 'scene' | 'clip' | 'animation', id: string) => selection?.kind === kind && selection.id === id;
   const seconds = (f: number) => t('{n} s', { n: (f / s.fps).toFixed(1) });
   const markerName = (m: { name?: string }, i: number) => m.name ?? t('Marker {n}', { n: i + 1 });
@@ -260,7 +268,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
           {s.tracks.map((tr) => {
             const name = trackName(t, tr); const music = tr.type === 'audio';
             return (
-              <div key={tr.id} className="lf-mle-tl__head lf-mle-tl__head--track" data-testid="tl-track-head" data-track={tr.id} data-type={tr.type}>
+              <div key={tr.id} className="lf-mle-tl__head lf-mle-tl__head--track" data-testid="tl-track-head" data-track={tr.id} data-type={tr.type} style={{ height: laneHeight(tr) }}>
                 <span className="lf-clamp1 lf-mle-tl__headname" aria-hidden>{name}</span>
                 {hasTrackFlags(tr) && <>
                   <Tooltip content={tr.locked ? t('Locked. Click to unlock the track.') : t('Lock track · stops moves and edits')}>
@@ -300,7 +308,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
               {scenes.map((sc, i) => (
                 <div key={sc.id} role="option" aria-selected={isSel('scene', sc.id)} tabIndex={isSel('scene', sc.id) || (!selScene && i === 0) ? 0 : -1}
                   aria-label={t('Scene {n}: {name}, {len}', { n: i + 1, name: t(sc.name), len: seconds(sc.durationFrames) })} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-                  className="lf-mle-tl__clip lf-mle-tl__clip--scene" data-testid="tl-scene" style={{ left: x(sc.startFrame), width: x(sc.durationFrames) }}
+                  className="lf-mle-tl__clip lf-mle-tl__clip--scene" data-testid="tl-scene" data-scene={sc.id} style={{ left: x(sc.startFrame), width: x(sc.durationFrames) }}
                   onPointerDown={(e) => { select({ kind: 'scene', id: sc.id }); start(e, { kind: 'scene-move', id: sc.id, f0: sc.startFrame }); }}
                   onContextMenu={(e) => { e.preventDefault(); select({ kind: 'scene', id: sc.id }); setMenuOpen(true); }}
                   onKeyDown={(e) => { if (menuKey(e)) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ kind: 'scene', id: sc.id }); } else keyOnItem(e, 'scene', sc.id); }}
@@ -360,10 +368,9 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
                 );
               })}
             </div>
-            {s.tracks.map((tr) => (
-              <div key={tr.id} className="lf-mle-tl__lane" data-type={tr.type} data-locked={tr.locked || undefined} data-hidden={tr.hidden || undefined} data-testid="tl-lane" data-track={tr.id}
-                {...(tr.clips.length ? { role: 'listbox', 'aria-label': trackName(t, tr), 'aria-orientation': 'horizontal' as const } : {})}>
-                {tr.clips.map((c, j) => {
+            {s.tracks.map((tr) => {
+              const clips = (
+                <>{tr.clips.map((c, j) => {
                   // 얹은 것(overlay)은 그 종류로 — 그림 · 동그라미 · 네모 (ML-020)
                   const name = c.text ? (c.text.binding === 'custom' ? c.text.content || t('Text') : t(c.text.binding === 'title' ? 'Title' : c.text.binding === 'creator' ? 'Creator' : c.text.binding === 'part-count' ? 'Part count' : c.text.binding === 'dimensions' ? 'Size' : c.text.binding === 'work-link' ? 'Work page' : 'Build progress'))
                     : tr.type === 'overlay' ? (c.assetId ? t(tr.name || 'Image') : c.shape === 'ellipse' ? t('Circle') : t('Rectangle')) : t(TRACK_LABEL[tr.type]);
@@ -389,19 +396,34 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
                       {!locked && <span className="lf-mle-tl__grip lf-mle-tl__grip--end" aria-hidden onPointerDown={(e) => { select({ kind: 'clip', id: c.id, trackId: tr.id }); start(e, { kind: 'clip-end', id: c.id, f0: c.startFrame + c.durationFrames }); }} />}
                     </div>
                   );
-                })}
-              </div>
-            ))}
-            <div className="lf-mle-tl__lane">
-              {transitions.map((sc) => (
-                <span key={sc.id} className="lf-mle-tl__fx" style={{ left: x(sc.startFrame) }}>{t(TRANSITION_LABEL[sc.transition.type] ?? sc.transition.type)}</span>
-              ))}
+                })}</>
+              );
+              const lane = { className: 'lf-mle-tl__lane', 'data-type': tr.type, 'data-locked': tr.locked || undefined, 'data-hidden': tr.hidden || undefined, 'data-testid': 'tl-lane', 'data-track': tr.id, style: { height: laneHeight(tr) } };
+              if (tr.type !== 'audio') return (
+                <div key={tr.id} {...lane} {...(tr.clips.length ? { role: 'listbox', 'aria-label': trackName(t, tr), 'aria-orientation': 'horizontal' as const } : {})}>{clips}</div>
+              );
+              // 음악 줄: 파형은 클립 뒤, 상태 줄(단추)은 클립 위 — 둘 다 옵션이 아니라서 목록(listbox) 밖에 둔다
+              const wave = (c: (typeof tr.clips)[number]) => {
+                const a = assets.find((x) => x.id === c.assetId);
+                return { url: a?.url ?? null, left: x(c.startFrame), width: x(c.durationFrames), clip: { inS: c.inFrame / s.fps, durS: c.durationFrames / s.fps, loop: c.loop !== false } };
+              };
+              return (
+                <div key={tr.id} {...lane}>
+                  {tr.clips.map((c) => <MusicWave key={c.id} {...wave(c)} />)}
+                  {tr.clips.length > 0 && <div className="lf-ftw-list" role="listbox" aria-label={trackName(t, tr)} aria-orientation="horizontal">{clips}</div>}
+                  {tr.clips.map((c) => <MusicShape key={c.id} s={s} track={tr} clip={c} fpx={fpx} snapBeat={snapEndToBeat} dispatch={dispatch} select={select} report={report} />)}
+                  {tr.clips.map((c) => <MusicStatus key={c.id} url={wave(c).url} left={x(c.startFrame)} width={x(c.durationFrames)} name={assets.find((a) => a.id === c.assetId)?.name || t('Music')} />)}
+                </div>
+              );
+            })}
+            <div className="lf-mle-tl__lane" data-testid="tl-effects">
+              <TransitionLane snapshot={s} selection={selection} select={select} dispatch={dispatch} report={report} seek={seek} undo={undo} fpx={fpx} snapEnd={snapEndToBeat} />
             </div>
             {markers.map((m) => <span key={m.frame} className="lf-ftl-mline" aria-hidden style={{ left: x(m.frame) }} />)}
             <div className="lf-mle-tl__playhead" style={{ left: x(frame) }} aria-hidden />
-            {lockHint && <div className="lf-ftl-lockhint" aria-hidden data-testid="tl-lock-hint" style={{ left: lockHint.left, top: RULER_H + lockHint.lane * LANE_H + LANE_H - 2 }}>{lockHint.text}</div>}
+            {lockHint && <div className="lf-ftl-lockhint" aria-hidden data-testid="tl-lock-hint" style={{ left: lockHint.left, top: laneBox(lockHint.lane).top + laneBox(lockHint.lane).h - 2 }}>{lockHint.text}</div>}
             {menuAt && (
-              <div className="lf-ftl-more" style={{ left: Math.max(x(menuAt.from), x(menuAt.to) - 30), top: RULER_H + menuAt.lane * LANE_H + 5 }}>
+              <div className="lf-ftl-more" style={{ left: Math.max(x(menuAt.from), x(menuAt.to) - 30), top: laneBox(menuAt.lane).top + 5 }}>
                 <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} aria-label={t('Clip actions')} width={270}
                   trigger={<button type="button" className="lf-ftl-more__btn" aria-label={selClip ? t('Clip actions') : t('Scene actions')} aria-haspopup="menu" data-testid="clip-menu"><Ellipsis size={14} aria-hidden /></button>}>
                   {selClip && selTrack ? <>

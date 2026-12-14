@@ -7,12 +7,14 @@ import { ArrowDown, ArrowUp, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { IconButton, Tooltip, useToast } from '@/ui';
 import { useT } from '@/lib/i18n';
+import { DIRECT_CONFIG } from '@api/lib/media-direct-config';
 import { TEXT_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { removeText } from '@api/lib/media-quick';
 import type { Size } from '@api/lib/media-layout';
-import type { Box, EvalContext, OpResult, OverlayState, ProjectSnapshot } from '@api/lib/media-scene';
+import { boxPx, hitBox, hugBox, safeZoneRect, settleText, type Box, type EvalContext, type OpResult, type OverlayState, type ProjectSnapshot, type TextExtent } from '@api/lib/media-scene';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
-import { moveTextLine, moveTextTo, resetTextPosition, textClipAt } from '@api/lib/media-scene/text-move';
+import { moveTextLine, moveTextTo, resetTextPosition } from '@api/lib/media-scene/text-move';
+import { textExtentIn, useFontRemeasure } from '../editor/TextLayer';
 import '@/styles/media-textmove.css';
 
 export type QuickTextEditProps = {
@@ -24,14 +26,32 @@ export type QuickTextEditProps = {
   onEditClosing?: () => void;
 };
 type Drag = { id: string; x0: number; y0: number; box: Box; key: string; moved: boolean };
+/** 누르는 곳은 44px 이상 (선택 테두리는 그려진 글자 그대로) */
+const MIN_TARGET = 44;
+/** 선택 테두리는 그려진 글자보다 사방 3px 바깥 (css .lf-mtm__frame의 +6px) */
+const FRAME_PAD = 3;
 
-export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, onRemoved, onEditClosing }: QuickTextEditProps & { snapshot: ProjectSnapshot; frame: number; overlays: OverlayState[]; box: Size; ctx: EvalContext }) {
+export function QuickTextEdit({ snapshot: s, overlays, box, apply, onRemoved, onEditClosing }: QuickTextEditProps & { snapshot: ProjectSnapshot; frame: number; overlays: OverlayState[]; box: Size; ctx: EvalContext }) {
   const t = useT(); const { toast } = useToast();
   const [sel, setSel] = useState<string | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const texts = overlays.filter((o) => o.kind === 'text' && o.box && o.text && o.opacity > 0);
   const picked = texts.find((o) => o.clipId === sel) ?? null;
+  useFontRemeasure();
+  // 선택 테두리 · 누르는 자리 · 옮기기 한계는 그려진 글자에 맞춘다 (저장한 상자는 줄바꿈 폭이라 왼쪽 정렬 글자보다 훨씬 넓다 — 그대로 쓰면 오른쪽으로 옮길 때 테두리만 미리보기 밖으로 나간다)
+  const frameOf = (o: OverlayState) => {
+    const rot = o.rotationDeg ?? 0; const ext = textExtentIn(o, o.box!, box); const hug = hugBox(o.box!, box, rot, ext);
+    const p = boxPx(hug, box); const bw = Math.max(MIN_TARGET, p.w), bh = Math.max(MIN_TARGET, p.h);
+    return { rot, hug, p, bw, bh, hit: { x: hug.x - (bw - p.w) / 2 / box.width, y: hug.y - (bh - p.h) / 2 / box.height, w: bw / box.width, h: bh / box.height } as Box };
+  };
+  /** 상자를 b로 옮긴 결과: 그려진 글자가 미리보기 안에 남고, 안전영역을 넘는 줄바꿈 폭만 좁힌다 (글자 자리 그대로) */
+  const settle = (o: OverlayState, b: Box): { box: Box; raw: boolean } => {
+    const rot = o.rotationDeg ?? 0; const ext = textExtentIn(o, b, box); if (!ext) return { box: b, raw: false };
+    const z = safeZoneRect(s.aspect);
+    const pad = (e: TextExtent | null) => (e ? { x: e.x - FRAME_PAD, y: e.y - FRAME_PAD, w: e.w + 2 * FRAME_PAD, h: e.h + 2 * FRAME_PAD } : null); // 테두리(글자보다 바깥 3px)까지 미리보기 안에
+    return { box: settleText(b, box, rot, pad(ext), (x) => pad(textExtentIn(o, x, box)), DIRECT_CONFIG.text.fitMarginPx, { x0: z.x * box.width, x1: (z.x + z.w) * box.width }), raw: true };
+  };
   const clipOf = (id: string) => s.tracks.flatMap((tr) => tr.clips).find((c) => c.id === id) ?? null;
 
   // 고른 글자가 이 프레임에 없으면 고르기를 푼다 · 미리보기 밖을 누르면 푼다
@@ -42,13 +62,14 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
     document.addEventListener('pointerdown', out); return () => document.removeEventListener('pointerdown', out);
   }, [sel]);
 
-  const place = (id: string, b: Box, key: string) => apply((x) => moveTextTo(x, id, x.aspect, b), key);
+  const place = (o: OverlayState, b: Box, key: string) => { const f = settle(o, b); return apply((x) => moveTextTo(x, o.clipId, x.aspect, f.box, { raw: f.raw }), key); };
   const down = (e: RPointerEvent, o: OverlayState) => {
     if (e.button !== 0) return;
     const r = layer.current!.getBoundingClientRect();
     // 겹친 글자는 위에 그려진 것 (미리보기와 같은 evaluate 순서)
-    const hit = textClipAt(s, frame, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, s.aspect, ctx);
-    const id = hit && texts.some((x) => x.clipId === hit) ? hit : o.clipId;
+    const at = { x: e.clientX - r.left, y: e.clientY - r.top };
+    const hit = [...texts].reverse().find((x) => { const f = frameOf(x); return hitBox(at, f.hit, box, f.rot); });
+    const id = hit ? hit.clipId : o.clipId;
     const fresh = id !== sel;
     setSel(id);
     (e.currentTarget as HTMLElement).focus({ preventScroll: true }); // 끌기의 preventDefault가 누른 곳의 포커스를 막는다 — 키(Delete · 화살표)가 이 글자로 가게
@@ -62,7 +83,8 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
     const d = drag.current; if (!d) return;
     if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 3) return;
     d.moved = true;
-    place(d.id, { ...d.box, x: d.box.x + (e.clientX - d.x0) / box.width, y: d.box.y + (e.clientY - d.y0) / box.height }, d.key);
+    const o = texts.find((x) => x.clipId === d.id); if (!o) return;
+    place(o, { ...d.box, x: d.box.x + (e.clientX - d.x0) / box.width, y: d.box.y + (e.clientY - d.y0) / box.height }, d.key);
   };
   const up = () => { drag.current = null; };
 
@@ -85,11 +107,10 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
     setSel(id);
     const c = clipOf(id); if (!c?.box || c.locked) return;
     const k = (TEXT_EDIT_CONFIG.nudgePct / 100) * (e.shiftKey ? 5 : 1);
-    place(id, { ...c.box, x: c.box.x + dir[0] * k, y: c.box.y + dir[1] * k }, `quick-text-nudge:${id}`);
+    const o = texts.find((x) => x.clipId === id); if (!o) return;
+    place(o, { ...c.box, x: c.box.x + dir[0] * k, y: c.box.y + dir[1] * k }, `quick-text-nudge:${id}`);
   };
 
-  const pct = (n: number) => `${n * 100}%`;
-  const MIN_TARGET = 44; // 누르는 곳은 44px 이상 (선택 테두리는 글자 상자 그대로 — --lf-mtm-h)
   // 도구 줄: 고른 글자 위 (위가 좁으면 아래), 가로는 미리보기 안
   const closing = !!picked && s.tracks.some((tr) => tr.id === CTA_TRACK && tr.clips.some((c) => c.id === picked.clipId));
   // 끝 글 도구 줄의 위로 · 아래로 · 이름표는 미리보기 폭에 들어갈 때만 — 폰 미리보기는 좁아서 위로 · 아래로는 Words 시트의 그 칸 아래에 있다 (TPLM03)
@@ -97,7 +118,7 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
   const roomy = closing && box.width >= base + 96;
   const named = roomy && box.width >= base + 96 + 96;
   const bar = picked?.box ? (() => {
-    const b = picked.box; const h = 52; const w = base + (roomy ? 96 : 0) + (named ? 96 : 0);
+    const b = frameOf(picked).hug; const h = 52; const w = base + (roomy ? 96 : 0) + (named ? 96 : 0);
     const top = b.y * box.height - h - 6 >= 0 ? b.y * box.height - h - 6 : Math.min(box.height - h, (b.y + b.h) * box.height + 6);
     return { top, left: Math.max(0, Math.min(box.width - w, b.x * box.width)) };
   })() : null;
@@ -106,13 +127,13 @@ export function QuickTextEdit({ snapshot: s, frame, overlays, box, ctx, apply, o
   return (
     <div ref={layer} className="lf-mtm" tabIndex={-1} aria-label={t('Click text in the preview to move or remove it.')} role="group" data-testid="quick-text-layer">
       {texts.map((o) => {
-        const on = o.clipId === sel;
+        const on = o.clipId === sel; const f = frameOf(o);
         return (
           <button key={o.clipId} type="button" className="lf-mtm__hit" data-selected={on || undefined} data-testid="quick-text" data-clip={o.clipId}
             aria-label={t('Text: {text}', { text: o.text ?? '' })} aria-pressed={on} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Delete Escape"
-            style={{ left: pct(o.box!.x), width: pct(o.box!.w), top: (o.box!.y + o.box!.h / 2) * box.height, height: Math.max(MIN_TARGET, o.box!.h * box.height), ['--lf-mtm-h' as string]: `${o.box!.h * box.height}px` }}
+            style={{ left: f.p.cx - f.bw / 2, width: f.bw, top: f.p.cy, height: f.bh, ['--lf-mtm-w' as string]: `${f.p.w}px`, ['--lf-mtm-h' as string]: `${f.p.h}px`, ...(f.rot ? { transform: `translateY(-50%) rotate(${f.rot}deg)` } : {}) }}
             onPointerDown={(e) => down(e, o)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={(e) => key(e, o.clipId)}
-            onClick={(e) => { if (e.detail === 0) setSel(o.clipId); }} />
+            onClick={(e) => { if (e.detail === 0) setSel(o.clipId); }}><i className="lf-mtm__frame" aria-hidden data-testid="quick-text-frame" /></button>
         );
       })}
       {picked && bar && (

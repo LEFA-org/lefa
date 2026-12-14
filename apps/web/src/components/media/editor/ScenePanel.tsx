@@ -6,13 +6,15 @@ import { Button, Field, Input, NativeSelect, Switch } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
-import { applyTemplateLook, assetChoices, type AssetChoice, sceneSource, setSceneSource, templateLookOf, transitionChoices, transitionFor } from '@api/lib/media-editor-scene';
+import { applyTemplateLook, assetChoices, type AssetChoice, sceneSource, setSceneSource, templateLookOf } from '@api/lib/media-editor-scene';
 import {
-  MEDIA_BACKGROUNDS, MEDIA_TEMPLATES, SCENE_LIMITS, TRANSITION_TYPES, secondsToFrames, sortedScenes,
-  type MediaBackground, type MediaTemplateSlug, type ProjectSnapshot, type Scene, type TransitionType,
+  MEDIA_BACKGROUNDS, MEDIA_TEMPLATES, SCENE_LIMITS, secondsToFrames, sortedScenes, transitionChoiceOf,
+  type MediaBackground, type MediaTemplateSlug, type ProjectSnapshot, type Scene,
 } from '@api/lib/media-scene';
 import { clock } from './time';
 import { MediaClipFields } from './MediaClipFields';
+import { TRANSITION_NAME, TransitionPicker } from './TransitionPicker';
+import { TransitionSheet } from './TransitionSheet';
 import { LightingRows, LightingSelect } from './LightingControls';
 import type { EditorOp, EditorPanelProps, EditorSelection } from './panels';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
@@ -20,7 +22,6 @@ import Link from '@/components/Link';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import '@/styles/media-style.css';
 
-export const TRANSITION_NAME: Record<TransitionType, string> = { cut: 'Cut', fade: 'Fade', 'cross-dissolve': 'Dissolve', slide: 'Slide', zoom: 'Zoom' };
 const SCENE_BACKGROUNDS = MEDIA_BACKGROUNDS.filter((b) => b !== 'transparent');
 
 /** 보기 설정 (저장하지 않는다): 장면마다 안전영역 켜고 끄기. 편집기가 준다 — 없으면 그 줄을 그리지 않는다 */
@@ -39,9 +40,10 @@ export const choiceName = (t: T, c: AssetChoice, all: AssetChoice[]) => c.kind =
   ? (c.version ? t('{name} v{n}', { name: c.name, n: c.version }) : c.name)
   : c.name || (c.kind === 'video' ? t('Video {n}', { n: all.filter((x) => x.kind === 'video').indexOf(c) + 1 }) : t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 }));
 
-export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, compact }: EditorPanelProps) {
+export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undoIf, project, compact }: EditorPanelProps) {
   const t = useT(); const uid = useId(); const view = useContext(SceneViewContext); const brands = useContext(BrandContext);
   const [look, setLook] = useState<MediaTemplateSlug | ''>('');
+  const [trOpen, setTrOpen] = useState(false);
   const sc = panelScene(s, selection, frame);
   if (!sc) return null;
   const id = (k: string) => `${uid}-${k}`;
@@ -52,7 +54,6 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
 
   const secs = Number((sc.durationFrames / s.fps).toFixed(1));
   const lengths = [...new Set([...EDITOR_CONFIG.lengthChoices.filter((n) => n >= SCENE_LIMITS.minSceneSeconds && n <= SCENE_LIMITS.maxTotalSeconds), secs])].sort((a, b) => a - b);
-  const setTransition = (type: TransitionType, seconds?: number) => { const tr = transitionFor(s, sc.id, type, seconds); if (tr) update({ transition: tr }); };
   const setBackground = (b: MediaBackground) => update({ environment: { ...sc.environment, background: b } });
 
   const length = (
@@ -60,13 +61,10 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
       {lengths.map((n) => <option key={n} value={String(n)}>{t('{n} s', { n: n.toFixed(1) })}</option>)}
     </NativeSelect>
   );
-  const transitionType = (
-    <NativeSelect id={id('tr')} value={sc.transition.type} onChange={(e) => setTransition(e.currentTarget.value as TransitionType)}>
-      {TRANSITION_TYPES.map((k) => <option key={k} value={k}>{t(TRANSITION_NAME[k])}</option>)}
-    </NativeSelect>
-  );
-
+  const first = sortedScenes(s.scenes)[0]?.id === sc.id;
+  const trLabel = first || sc.transition.type === 'cut' ? t(first ? 'None' : 'Cut') : `${t(TRANSITION_NAME[transitionChoiceOf(sc.transition)])} · ${t('{n} s', { n: Number((sc.transition.durationFrames / s.fps).toFixed(2)) })}`;
   if (compact) return (
+    <>
     <dl className="lf-mle-basics lf-mle-scn-basics" data-testid="panel-scene">
       <dt><label htmlFor={id('len')}>{t('Length')}</label></dt><dd>{length}</dd>
       <dt><label htmlFor={id('bg')}>{t('Background')}</label></dt>
@@ -74,15 +72,17 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
         {SCENE_BACKGROUNDS.map((b) => <option key={b} value={b}>{t(BG_NAME[b])}</option>)}
       </NativeSelect></dd>
       <dt><label htmlFor={id('light')}>{t('Lighting')}</label></dt><dd><LightingSelect id={id('light')} scene={sc} update={update} /></dd>
-      <dt><label htmlFor={id('tr')}>{t('Transition in')}</label></dt><dd>{transitionType}</dd>
+      <dt id={id('tr-l')}>{t('Transition in')}</dt>
+      <dd><Button id={id('tr')} size="lg" variant="secondary" aria-haspopup="dialog" aria-labelledby={`${id('tr-l')} ${id('tr')}`} onClick={() => setTrOpen(true)} data-testid="phone-transition">{trLabel}</Button></dd>
     </dl>
+    {trOpen && <TransitionSheet snapshot={s} sceneId={sc.id} sceneLabel={`${sortedScenes(s.scenes).indexOf(sc) + 1}. ${t(sc.name)}`} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} onClose={() => setTrOpen(false)} />}
+    </>
   );
 
   const choices = assetChoices(s, project.assets, project.model);
   const source = sceneSource(s, sc.id);
   const sourceValue = source?.assetId ?? '';
   const sourceItem = choices.find((c) => c.id === sourceValue);
-  const durations = transitionChoices(s, sc.id);
   const current = templateLookOf(s, sc.id);
   const safeOn = view ? view.safeZone(sc.id) : false;
   return (
@@ -145,16 +145,9 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, project, c
         <p className="lf-caption lf-mle-scn-note">{t('Uses the template’s background, camera move and transition for this scene only. Text, music and other scenes stay.')}</p>
       </section>
 
-      <section className="lf-mle-scn-sec" aria-labelledby={id('h-tr')}>
-        <h3 id={id('h-tr')} className="lf-mle-scn-h">{t('Transition in')}</h3>
-        <div className="lf-mle-scn-row"><label htmlFor={id('tr')}>{t('Type')}</label>{transitionType}</div>
-        {sc.transition.type !== 'cut' && (
-          <div className="lf-mle-scn-row"><label htmlFor={id('trd')}>{t('Duration')}</label>
-            <NativeSelect id={id('trd')} value={String(Number((sc.transition.durationFrames / s.fps).toFixed(2)))} onChange={(e) => setTransition(sc.transition.type, Number(e.currentTarget.value))}>
-              {durations.map((n) => <option key={n} value={String(n)}>{t('{n} s', { n })}</option>)}
-            </NativeSelect>
-          </div>
-        )}
+      <section className="lf-mle-scn-sec" aria-labelledby={id('tr-h')}>
+        <h3 id={id('tr-h')} className="lf-mle-scn-h">{t('Transition in')}</h3>
+        <TransitionPicker snapshot={s} sceneId={sc.id} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} />
       </section>
 
       {brands && (

@@ -1,16 +1,35 @@
 // 미리보기의 글자 (MLE04 · 슬라이스 C): 내보내기(scene-render paintOverlay → text-paint)와 같은 layoutText()로 줄 나누기 · 줄 높이 · 최대 줄 수 · 배경 상자를 정하고,
 // 같은 evaluate() 값(투명도 · 움직임 motion)을 CSS로 그린다 (외곽선 · 그림자 · 배경 상자 · 글꼴 · 움직임 · 글자별 보이기).
 // 글자 · 요소를 눌러 고르고 끌어 편집하는 선택 층은 ./SelectionLayer (슬라이스 B) — 여기는 미리보기에 글자를 그리는 PreviewText와 PreviewEdit 계약만
-import { useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { LINE_HEIGHT } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { canvasFont, cssColor, drawWeight, fontStack, layoutText, letterAlpha, lookPx, typedCount, type OverlayState } from '@api/lib/media-scene';
+import { canvasFont, cssColor, drawWeight, fontStack, layoutExtent, layoutText, letterAlpha, lookPx, typedCount, type Box, type OverlayState, type TextExtent } from '@api/lib/media-scene';
 import { useTextFont } from '@/lib/media/fonts';
 import { DEFAULT_TEXT_STYLE } from '@/lib/media/text-paint';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import '@/styles/media-editor-text.css';
 
 let measurer: CanvasRenderingContext2D | null = null;
+
+/** 글꼴을 새로 받으면 다시 그리게 한다 (글자 자리를 재는 쪽 — 처음에는 대체 글꼴로 잰다) */
+export function useFontRemeasure(): void {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const f = typeof document === 'undefined' ? undefined : document.fonts; if (!f) return;
+    const on = () => bump((n) => n + 1); f.addEventListener('loadingdone', on); return () => f.removeEventListener('loadingdone', on);
+  }, []);
+}
+
+/** 글자가 상자(box · 0..1)의 어디에 그려지는가 — PreviewText와 같은 layoutText. 선택 상자가 글자에 맞는다 (SelectionLayer). 글자가 아니거나 비었으면 null */
+export function textExtentIn(ov: Pick<OverlayState, 'kind' | 'text' | 'textStyle'>, box: Box, size: Size): TextExtent | null {
+  if (ov.kind !== 'text' || !ov.text) return null;
+  const st = ov.textStyle ?? DEFAULT_TEXT_STYLE; const px = (st.size * Math.min(size.width, size.height)) / 1080;
+  measurer ??= document.createElement('canvas').getContext('2d');
+  const m = measurer; if (m) m.font = canvasFont(st, px);
+  const lay = layoutText(ov.text, { w: box.w * size.width, h: box.h * size.height }, { align: st.align, ...(st.background ? { background: st.background } : {}) }, px, (s) => (m ? m.measureText(s).width : s.length * px * 0.6));
+  return layoutExtent(lay, px);
+}
 
 /** 글자 줄 (내보내기의 paintText와 같은 layoutText — 크기만 미리보기 상자에 맞춘다) */
 export function PreviewText({ ov, box }: { ov: OverlayState; box: Size }) {

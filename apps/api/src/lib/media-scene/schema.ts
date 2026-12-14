@@ -1,9 +1,12 @@
 // Media Lab v2 프로젝트 그래프 (PRD 4.1 · 4.2): 타입 · 검증 · 프레임 도우미. 순수 — 웹 에디터와 내보내기가 같이 쓴다 (서버 전용 import 금지).
 // 시간은 모두 정수 프레임. 장면 안의 카메라 · 애니메이션 프레임은 장면 시작 기준(로컬), 트랙의 클립은 프로젝트 기준(전역)
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
+import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
+import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
 import { safeZoneEdges } from './text';
+import { rescaleGainKeys, withGainKeys } from './gain-keys';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
 import { validCameraPath, type CameraPath } from './camera-path-data';
@@ -113,8 +116,17 @@ export type Environment = { background: MediaBackground; lighting: { preset: Lig
 
 export const TRANSITION_TYPES = ['cut', 'fade', 'cross-dissolve', 'slide', 'zoom'] as const;
 export type TransitionType = (typeof TRANSITION_TYPES)[number];
+/**
+ * 새 효과 (Fine-tune 슬라이스 D — 선택 필드): type은 위 5개 안에 그대로 두고 kind · dir를 더한다. validateSnapshot이 모르는 type을 거절하므로
+ * type에 값을 더하면 아직 옛 코드가 도는 탭에서 프로젝트가 안 열린다. 옛 코드는 kind를 모르는 채 type(가까운 옛 종류)으로 그리고, 새 코드는 kind가 있으면 그것으로 그린다 (./transition)
+ */
+export const TRANSITION_KINDS = ['wipe', 'push', 'flash'] as const;
+export type TransitionKind = (typeof TRANSITION_KINDS)[number];
+/** 새 장면이 들어오는 쪽 (slide · wipe · push). 없으면 'right' — 지금의 slide 그대로 */
+export const TRANSITION_DIRS = ['left', 'right', 'up', 'down'] as const;
+export type TransitionDir = (typeof TRANSITION_DIRS)[number];
 /** 장면으로 들어오는 전환 (Inspector "Transition in"). 장면 첫 durationFrames 동안 이전 장면의 마지막 프레임에서 넘어온다 */
-export type Transition = { type: TransitionType; durationFrames: number };
+export type Transition = { type: TransitionType; durationFrames: number; kind?: TransitionKind; dir?: TransitionDir };
 
 export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
 export type AnimationKind = (typeof ANIMATION_KINDS)[number];
@@ -166,6 +178,15 @@ export type MediaEnd = (typeof MEDIA_ENDS)[number];
  * inFrame · outFrame은 원본 안의 프레임(프로젝트 fps). outFrame null = 원본 끝까지
  */
 export type MediaClip = { fit: MediaFit; inFrame: number; outFrame: number | null; end: MediaEnd; muted: boolean };
+/** 사진 장면 위에 얹는 글자: day = "Day n" (첫 사진의 글 날짜부터 센 일수 + 1) · before / after = Before & After의 이름표 */
+export const MEDIA_SEQUENCE_LABELS = ['day', 'before', 'after'] as const;
+export type MediaSequenceLabel = (typeof MEDIA_SEQUENCE_LABELS)[number];
+/**
+ * 사진 여러 장을 한 장면 안에서 차례로 보여 준다 (Build Timelapse — P1, 선택 필드 · 판 그대로). assetRefs 전부를 hz장/초로 넘기고 (사진 수는 장면 길이와 별개로
+ * PHYSICAL_CONFIG.maxPhotos까지), blend = 사진이 바뀔 때 짧은 디졸브. label = 영상 위에 얹는 글자. 없으면 예전 장면 그대로 — 옛 화면은 첫 사진만 보여 준다.
+ * evaluate()가 시간으로 assetId를 고르고 그리는 쪽은 그대로다 (media.assetId만 읽는다)
+ */
+export type MediaSequence = { hz: number; blend: boolean; label?: MediaSequenceLabel };
 export type Scene = {
   id: string; name: string; order: number;
   startFrame: number; durationFrames: number;
@@ -177,6 +198,8 @@ export type Scene = {
   mediaMotion: MediaMotion | null;
   /** media 장면만 (없으면 기본값 — media-clip DEFAULT_MEDIA_CLIP) */
   mediaClip?: MediaClip | null;
+  /** media 장면만, 사진 여러 장을 차례로 (없으면 assetRefs[0] 하나) */
+  mediaSequence?: MediaSequence;
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
@@ -233,6 +256,11 @@ export type Clip = {
   assetId: string | null;
   shape: 'rect' | 'ellipse' | null;
   audioGain: number; muted: boolean;
+  /**
+   * 음원의 볼륨 점 (Fine-tune 슬라이스 D — 선택 필드 · 판 그대로, ./gain-keys): frame은 클립 시작 기준 0..durationFrames에서 엄격히 늘어나고, gain은 클립 볼륨(audioGain)에 대한 비율 0..1.
+   * 선의 처음 · 끝은 저장하지 않는다 (gain 1) — 페이드는 fadeInFrames · fadeOutFrames가 따로 곱한다. 옛 코드는 이 필드를 모르는 채 키 없이 튼다
+   */
+  gainKeys?: GainKey[];
   /** 음원: 파일이 클립보다 짧으면 처음부터 되풀이해 채운다. 없으면 true (예전 저장본은 늘 되풀이했다) — false면 한 번 틀고 조용하다 */
   loop?: boolean;
   /** 사람이 미리보기에서 끌어 옮긴 글자 (Quick · Fine-tune). 있으면 템플릿 · 스타일 · 비율 · 불러오기가 자리를 다시 정하지 않는다 — 안전영역은 안내일 뿐. 없으면 false */
@@ -241,6 +269,8 @@ export type Clip = {
   autoBoxes?: MediaAspect[];
   locked: boolean;
 };
+/** 볼륨 점 하나 (Clip.gainKeys) */
+export type GainKey = { frame: number; gain: number };
 /** 사용자 마커 (Fine-tune 타임라인): 영상 전체 프레임의 한 자리 + 이름(선택). 영상에는 나오지 않고, 스냅 · 이동 · 목록에만 쓴다 */
 export type Marker = { frame: number; name?: string };
 /** 마커 목록을 보여 주는 모양으로: 영상 안(0 ≤ frame < durationFrames)만, 프레임 순, 한 프레임에 하나 (겹치면 앞의 것 — 이름이 없으면 뒤의 이름을 받는다). 마커를 읽고 쓰는 곳은 모두 이 함수 하나를 거친다 */
@@ -260,7 +290,11 @@ export type Track = { id: string; type: TrackType; name: string; zIndex: number;
 export const ASSET_KINDS = ['model', 'image', 'video', 'audio'] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 /** 자산 목록 — 실제 파일 · 버전은 ProjectAsset(DB)이 들고, 스냅샷은 id와 종류만 */
-export type AssetRef = { id: string; kind: AssetKind };
+export type AssetRef = {
+  id: string; kind: AssetKind;
+  /** 사진을 찍은 날이 아니라 Build Log 글의 날짜 (YYYY-MM-DD, 선택 필드 — 판 그대로). Day n 글자를 센다 (./photo-sequence). 없으면 날짜 없음 */
+  date?: string;
+};
 export const DIMENSION_UNITS = ['studs', 'mm', 'cm', 'in'] as const;
 export type DimensionUnit = (typeof DIMENSION_UNITS)[number];
 /** 작품 정보 (ML-019). 없는 값은 null — 지어내지 않는다 */
@@ -328,7 +362,8 @@ export type IssueCode =
   | 'keyframe-order' | 'duplicate-keyframe' | 'keyframe-range'
   | 'overlapping-clips' | 'clip-range' | 'clip-in-out' | 'clip-type'
   | 'scene-gap' | 'scene-too-short' | 'total-too-long' | 'total-too-short' | 'duration-mismatch'
-  | 'transition-too-long' | 'animation-range' | 'bad-fps' | 'safe-zone' | 'aspect-box';
+  | 'transition-too-long' | 'animation-range' | 'bad-fps' | 'safe-zone' | 'aspect-box'
+  | 'too-many-gain-keys' | 'gain-key-range' | 'duplicate-gain-key' | 'gain-key-order';
 
 type Obj = Record<string, unknown>;
 class Checker {
@@ -428,6 +463,14 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     const m = s.mediaMotion; c.num(`${p}.mediaMotion.zoomFrom`, m.zoomFrom, { min: 0.5, max: 3 }); c.num(`${p}.mediaMotion.zoomTo`, m.zoomTo, { min: 0.5, max: 3 }); c.oneOf(`${p}.mediaMotion.easing`, m.easing, EASINGS);
     return true;
   });
+  if (s.mediaSequence !== undefined) {
+    if (c.obj(`${p}.mediaSequence`, s.mediaSequence)) {
+      const q = s.mediaSequence; c.num(`${p}.mediaSequence.hz`, q.hz, { min: 0.05, max: 60 }); c.bool(`${p}.mediaSequence.blend`, q.blend);
+      if (q.label !== undefined) c.oneOf(`${p}.mediaSequence.label`, q.label, MEDIA_SEQUENCE_LABELS);
+    }
+    if (s.kind !== 'media') c.err(`${p}.mediaSequence`, 'type', 'only a photo scene can show photos in turn');
+    if (Array.isArray(s.assetRefs) && s.assetRefs.length > PHYSICAL_CONFIG.maxPhotos) c.err(`${p}.assetRefs`, 'type', `a scene shows at most ${PHYSICAL_CONFIG.maxPhotos} photos in turn`);
+  }
   if (s.mediaClip !== undefined) c.nullable(s.mediaClip, () => {
     if (!c.obj(`${p}.mediaClip`, s.mediaClip)) return false;
     const m = s.mediaClip; c.oneOf(`${p}.mediaClip.fit`, m.fit, MEDIA_FITS); c.frame(`${p}.mediaClip.inFrame`, m.inFrame);
@@ -455,6 +498,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   });
   if (c.obj(`${p}.transition`, s.transition)) {
     c.oneOf(`${p}.transition.type`, s.transition.type, TRANSITION_TYPES); c.frame(`${p}.transition.durationFrames`, s.transition.durationFrames);
+    if (s.transition.kind !== undefined) c.oneOf(`${p}.transition.kind`, s.transition.kind, TRANSITION_KINDS);
+    if (s.transition.dir !== undefined) c.oneOf(`${p}.transition.dir`, s.transition.dir, TRANSITION_DIRS);
   }
   void fps;
 }
@@ -493,6 +538,22 @@ function checkTextAnim(c: Checker, p: string, x: unknown) {
   }
 }
 
+/** 볼륨 점: 개수 한도 · frame 0..길이에서 엄격히 증가 · gain 0..1 (keyframeOrderIssues와 같은 방식 — 같으면 중복, 줄면 순서 오류) */
+function checkGainKeys(c: Checker, p: string, list: unknown, dur: number) {
+  if (!c.arr(p, list)) return;
+  if (list.length > AUDIO_KEY_CONFIG.maxPoints) c.err(p, 'too-many-gain-keys', `at most ${AUDIO_KEY_CONFIG.maxPoints} volume points`);
+  let prev = -1;
+  list.forEach((k, i) => {
+    if (!c.obj(`${p}[${i}]`, k)) return;
+    c.frame(`${p}[${i}].frame`, k.frame); c.num(`${p}[${i}].gain`, k.gain, { min: 0, max: 1 });
+    if (typeof k.frame !== 'number') return;
+    if (k.frame > dur) c.err(`${p}[${i}].frame`, 'gain-key-range', 'the point is past the end of the clip');
+    if (k.frame === prev) c.err(`${p}[${i}]`, 'duplicate-gain-key', `two volume points at frame ${k.frame}`);
+    else if (k.frame < prev) c.err(`${p}[${i}]`, 'gain-key-order', `the volume point at frame ${k.frame} comes after frame ${prev}`);
+    prev = Math.max(prev, k.frame);
+  });
+}
+
 function checkClip(c: Checker, p: string, x: unknown) {
   if (!c.obj(p, x)) return;
   c.str(`${p}.id`, x.id, true); c.oneOf(`${p}.type`, x.type, TRACK_TYPES);
@@ -517,6 +578,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, ['rect', 'ellipse'] as const));
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
+  if (x.gainKeys !== undefined) checkGainKeys(c, `${p}.gainKeys`, x.gainKeys, typeof x.durationFrames === 'number' ? x.durationFrames : 0);
   if (x.moved !== undefined) c.bool(`${p}.moved`, x.moved);
   if (x.rotationDeg !== undefined) c.num(`${p}.rotationDeg`, x.rotationDeg, { min: -180, max: 180 });
   if (x.autoBoxes !== undefined && c.arr(`${p}.autoBoxes`, x.autoBoxes)) x.autoBoxes.forEach((a, i) => c.oneOf(`${p}.autoBoxes[${i}]`, a, MEDIA_ASPECTS));
@@ -581,7 +643,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
       c.err('work.link', 'type', 'expected a work page address'); return false;
     });
   }
-  if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); } });
+  if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); if (a.date !== undefined && !(typeof a.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.date))) c.err(`assets[${i}].date`, 'type', 'expected a date like 2026-12-04'); } });
   if (c.arr('scenes', x.scenes)) x.scenes.forEach((s, i) => checkScene(c, `scenes[${i}]`, s, fps));
   if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`;
@@ -745,7 +807,7 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
       const a = cl.textAnim;
       // 글자 움직임의 길이(프레임)도 같이 (초가 그대로 — 한도는 클립 길이의 절반이라 새 길이에서 다시 줄여 읽는다 · text-anim effectiveAnim)
       const textAnim = a ? { ...(a.in ? { in: { ...a.in, frames: frames(a.in.frames) } } : {}), ...(a.out ? { out: { ...a.out, frames: frames(a.out.frames) } } : {}), ...(a.loop ? { loop: { ...a.loop, cycleFrames: frames(a.loop.cycleFrames) } } : {}) } : undefined;
-      return { ...cl, startFrame: span.start, durationFrames: dur, inFrame, outFrame: inFrame + dur, fadeInFrames: Math.round(cl.fadeInFrames * k), fadeOutFrames: Math.round(cl.fadeOutFrames * k), ...(textAnim ? { textAnim } : {}) };
+      return withGainKeys({ ...cl, startFrame: span.start, durationFrames: dur, inFrame, outFrame: inFrame + dur, fadeInFrames: Math.round(cl.fadeInFrames * k), fadeOutFrames: Math.round(cl.fadeOutFrames * k), ...(textAnim ? { textAnim } : {}) }, rescaleGainKeys(cl.gainKeys, k, dur));
     }),
   }));
   // 사용자 마커도 같은 시각에 (프레임 번호만 새 fps로 — 겹치면 markersOf가 하나만 보인다)

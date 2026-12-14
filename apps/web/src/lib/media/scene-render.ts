@@ -6,12 +6,14 @@
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
 import type { MediaAspect, MediaBackground, MediaFormat } from '@api/lib/media-config';
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
+import { BitmapCache, maxMediaZoom } from '@api/lib/media-export/photo-decode';
 import { boxRect, containRect, coverRect, creditLine, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
 import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
 import { loadModel, type LoadedModel } from './model';
+import { decodePhoto } from './photo-bitmap';
 import { canvasOf, floorEllipse } from './render';
 import { loadTextFonts } from './fonts';
 import { DEFAULT_TEXT_STYLE, paintText } from './text-paint';
@@ -27,7 +29,11 @@ const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, s
 type Ctx = CanvasRenderingContext2D;
 type Loaded = {
   models: Map<string, LoadedModel>;
-  images: Map<string, ImageBitmap | HTMLImageElement>;
+  /** 얹은 그림(로고 · 그림 요소)의 사진: 작아서 다 풀어 둔다 */
+  images: Map<string, ImageBitmap>;
+  /** 장면 사진: 파일(압축된 채)만 들고, 그릴 때 출력 크기에 맞춰 풀어 한꺼번에 몇 장만 들고 있는다 (P0 — 40장 × 1,200만 화소가 2 GB가 되지 않게) */
+  blobs: Map<string, Blob>;
+  photos: BitmapCache<ImageBitmap>;
   videos: Map<string, HTMLVideoElement>;
   audio: Map<string, AudioBuffer>;
   ctx: EvalContext;
@@ -51,7 +57,10 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, ski
   const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
   const credit = run.assets.find((a) => used.has(a.id) && a.credit)?.credit ?? null;
   // 원작자 표기가 있으면 evaluate()가 아래 끝 글자를 그 줄 높이만큼 올린다 — 미리보기(QuickPreview)와 같은 ctx
-  const out: Loaded = { models: new Map(), images: new Map(), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format, ...(credit ? { credit: true } : {}) }, hosts: [],
+  const sceneRefs = new Set(s.scenes.flatMap((sc) => sc.assetRefs));
+  const overlayRefs = new Set(s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((x): x is string => !!x))));
+  const blobs = new Map<string, Blob>(); const zoom = maxMediaZoom(s.scenes);
+  const out: Loaded = { models: new Map(), images: new Map(), blobs, photos: new BitmapCache((id) => decodePhoto(blobs.get(id)!, size, zoom), (b) => b.close()), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format, ...(credit ? { credit: true } : {}) }, hosts: [],
     credit, aspect: s.aspect };
   for (const a of run.assets) {
     if (!used.has(a.id) || skip.has(a.kind)) continue;
@@ -68,8 +77,10 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, ski
       out.models.set(a.id, m);
       (out.ctx.models as Record<string, ModelInfo>)[a.id] = modelInfoOf(m.bounds, m.instances, m.extras);
     } else if (a.kind === 'image' && a.url) {
+      // 파일은 지금 받아 없어진 파일을 처음에 알린다. 장면 사진은 그릴 때 풀고, 얹은 그림은 지금 푼다
       const blob = await (await fetchOk(a.url, signal)).blob();
-      out.images.set(a.id, await createImageBitmap(blob));
+      if (sceneRefs.has(a.id)) blobs.set(a.id, blob);
+      if (overlayRefs.has(a.id)) out.images.set(a.id, await decodePhoto(blob, size));
     } else if (a.kind === 'video' && a.url) {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = a.url;
@@ -97,7 +108,8 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, ski
 function release(l: Loaded) {
   for (const m of l.models.values()) { m.viewer.renderer.forceContextLoss(); m.viewer.dispose(); }
   for (const h of l.hosts) h.remove();
-  for (const i of l.images.values()) if ('close' in i) i.close();
+  for (const i of l.images.values()) i.close();
+  l.photos.clear(); l.blobs.clear();
   for (const v of l.videos.values()) { v.removeAttribute('src'); v.load(); }
 }
 
@@ -120,7 +132,7 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   paintBackground(c, size, f.environment.background, keepAlpha);
   const full = { x: 0, y: 0, w: size.width, h: size.height };
   if (f.kind === 'media' && f.media?.assetId) {
-    const img = l.images.get(f.media.assetId); const vid = l.videos.get(f.media.assetId);
+    const img = l.blobs.has(f.media.assetId) ? await l.photos.get(f.media.assetId) : l.images.get(f.media.assetId); const vid = l.videos.get(f.media.assetId);
     if (vid) await seek(vid, f.media.video ? f.media.video.seconds : f.localFrame / fps);
     const src = img ?? vid;
     if (src) {
@@ -192,18 +204,22 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
   const t = fs.transition;
   if (!t) await paintScene(c, size, fs, l, fps, keepAlpha);
   else {
-    const mix = transitionMix(t.type, t.progress);
+    // 편집기 미리보기(Preview)와 같은 transitionMix: 이번 장면은 밀리고 · 잘리고 · 확대되고, 앞 장면은 사라지거나 함께 밀려 나가고, flash는 흰 겹이 덮는다
+    const mix = transitionMix(t, t.progress);
     const [a, b] = scratch.map((x) => x.getContext('2d')!) as [Ctx, Ctx];
     // 이전 장면 (첫 장면이면 이번 장면의 배경)
     if (t.from) await paintScene(a, size, t.from, l, fps, keepAlpha); else paintBackground(a, size, fs.environment.background, keepAlpha);
     await paintScene(b, size, fs, l, fps, keepAlpha);
     paintBackground(c, size, fs.environment.background, keepAlpha);
-    if (mix.from > 0) { c.globalAlpha = mix.from; c.drawImage(scratch[0], 0, 0); }
+    if (mix.from > 0) { c.globalAlpha = mix.from; c.drawImage(scratch[0], mix.fromShiftX * size.width, mix.fromShiftY * size.height); }
     if (mix.to > 0) {
-      c.globalAlpha = mix.to;
+      c.save(); c.globalAlpha = mix.to;
+      if (mix.clip) { c.beginPath(); c.rect(mix.clip.x * size.width, mix.clip.y * size.height, mix.clip.w * size.width, mix.clip.h * size.height); c.clip(); }
       const w = size.width * mix.scale, h = size.height * mix.scale;
-      c.drawImage(scratch[1], (size.width - w) / 2 + mix.shiftX * size.width, (size.height - h) / 2, w, h);
+      c.drawImage(scratch[1], (size.width - w) / 2 + mix.shiftX * size.width, (size.height - h) / 2 + mix.shiftY * size.height, w, h);
+      c.restore();
     }
+    if (mix.flash > 0) { c.globalAlpha = mix.flash; c.fillStyle = '#fff'; c.fillRect(0, 0, size.width, size.height); }
     c.globalAlpha = 1;
   }
   for (const o of fs.overlays) paintOverlay(c, size, o, l);

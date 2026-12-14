@@ -50,6 +50,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'cinematic-reveal': [1], 'satisfying-build': [1], 'instructions-promo-light': [], 'technical-showcase-light': [1],
   // 디렉터 템플릿: 모델이 움직이는 장면은 조립 미리보기의 단계 장면뿐 (나머지는 전부 정보 장면)
   'hero-reveal': [], 'detail-shorts': [], 'gallery-walk': [], 'assembly-preview': [1, 2, 3],
+  // 사진 템플릿 (실물 창작자 P1): 모델이 움직이는 장면이 없다
+  'build-timelapse': [], 'before-after': [],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
@@ -114,7 +116,7 @@ function rhythmFrames(base: number[], mood: number[], weight: number, fps: numbe
 
 const sameLighting = (a: Lighting, b: Lighting) => a.preset === b.preset && a.intensity === b.intensity && a.azimuthDeg === b.azimuthDeg;
 const lastTransition = (r: Rules, fps: number): Transition => (r.lastDissolveS ? { type: 'cross-dissolve', durationFrames: secondsToFrames(r.lastDissolveS, fps) } : { type: 'cut', durationFrames: 0 });
-const sameTransition = (a: Transition, b: Transition) => a.type === b.type && a.durationFrames === b.durationFrames;
+const sameTransition = (a: Transition, b: Transition) => a.type === b.type && a.durationFrames === b.durationFrames && !a.kind && !a.dir;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 사람이 스타일 · 템플릿 값에서 바꿔 둔 것 중 이 스타일이 바꾸려는 것 — 화면은 이것이 있을 때만 먼저 묻는다 */

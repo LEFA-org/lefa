@@ -64,7 +64,8 @@ describe.each([['assembly-preview', 22], ['assembly-preview', 15], ['assembly-pr
       const s = build(slug, model, aspect, seconds); const xs = sample(s, model);
       const inScene = xs.slice(1).map((x, i) => (x.scene === xs[i]!.scene ? x.dist / xs[i]!.dist - 1 : 0));
       expect(maxAbs(inScene)).toBeLessThan(0.01);
-      // 글자가 없는 이웃한 두 장면(조립)은 컷에서 거리가 그대로 — 글자를 피한 자리가 바뀌는 컷만 다시 맞춘다 (장면에 글자가 있는지는 마지막 프레임에서, 글자가 다 떠오른 뒤)
+      // 글자가 없는 이웃한 두 장면(조립)은 컷에서 거리가 그대로 — 글자를 피한 자리가 바뀌는 컷만 다시 맞춘다 (장면에 글자가 있는지는 마지막 프레임에서, 글자가 다 떠오른 뒤).
+      // 조립 컷이 지금까지 놓인 부품에 맞춰 물러나는 것(build-follow)도 이 기준 안이다 — 컷 2 · 3 · 4 사이는 이어지고, 변하는 것은 글자가 있는 완성 컷 → 바닥 컷뿐 (media-build-follow.test.ts)
       const withText = sortedScenes(s.scenes).map((sc) => evaluate(s, sc.startFrame + sc.durationFrames - 1, { models: { model } })!.overlays.some((x) => x.kind === 'text' && x.opacity > 0));
       xs.slice(1).forEach((x, i) => { const p = xs[i]!; if (x.scene !== p.scene && !withText[x.scene] && !withText[p.scene]) expect(Math.abs(x.dist / p.dist - 1), `cut at frame ${i + 1}`).toBeLessThan(0.02); });
     });

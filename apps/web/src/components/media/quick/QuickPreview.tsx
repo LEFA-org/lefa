@@ -9,9 +9,10 @@ import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
-import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
 import '@/styles/media-w1b.css';
@@ -21,7 +22,7 @@ import { PreviewText } from '../editor/TextLayer';
 import '@/styles/media-w3h.css';
 
 type Render = typeof import('@/lib/media/render');
-export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null };
+export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null; width?: number | null; height?: number | null };
 export type PreviewHandle = { seek: (frame: number) => void; pause: () => void };
 type Props = {
   snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean;
@@ -43,16 +44,22 @@ type Props = {
   cameraLayer?: ReactNode;
   /** 시점 편집 중: 이 자세로 그린다 (쓰지 못하는 시점이어도 — 화면에만, 내보내기는 evaluate 그대로) */
   cameraPose?: { sceneId: string; pose: CameraPose } | null;
+  /** Quick "Camera" 도크 (D15 옵션 C): 영상 바로 아래, 같은 칸 안. dockPx = 도크가 차지할 높이 (영상과 도크 사이 포함) — 영상 상자는 그만큼 뺀 자리에 맞춘다. 편집을 여는 순간부터 닫을 때까지 같은 값이어야 영상이 다시 줄지 않는다 */
+  dock?: (layout: DockLayout) => ReactNode; dockPx?: (layout: DockLayout) => number;
+  /** 영상 아래쪽에 겹쳐 뜨는 한 줄 (폰: 카메라 안내 · 경고 · 잠금 — 시트 높이를 늘리지 않게) */
+  overlay?: ReactNode;
   /** 있으면 멈춰 있을 때 글자를 눌러 고르고 · 끌어 옮기고 · 지운다 (슬라이스 TM) */
   textEdit?: QuickTextEditProps;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, textEdit, cameraLayer, cameraPose }: Props) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, textEdit, cameraLayer, cameraPose, dock, dockPx, overlay }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
+  // 도크를 둘 폭이 좁으면 (태블릿) 도크가 둘 · 셋 줄이 된다 — 도크가 차지할 높이도 이 값으로 정한다
+  const [layout, setLayout] = useState<DockLayout>('wide');
   const [model, setModel] = useState<{ m: LoadedModel; info: ModelInfo; steps: (number | null | undefined)[]; r: Render } | null>(null);
   const [modelState, setModelState] = useState<'none' | 'loading' | 'ready' | 'error'>('none');
   const images = useRef(new Map<string, HTMLImageElement>()); const [imgTick, setImgTick] = useState(0);
@@ -110,6 +117,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
       const cs = getComputedStyle(el); const px = (v: string) => parseFloat(v) || 0;
       const w = el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight); const h = el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
       setBox(fitInside(output, { width: Math.max(120, w), height: Math.max(160, h) }));
+      setLayout(dockLayout(el.clientWidth - 2 * CAMERA_DOCK_CONFIG.desktop.insetPx));
     };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   }, [output]);
@@ -195,7 +203,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
 
   return (
     <div className="lf-mq-preview" data-compact={compact || undefined}>
-      <div className="lf-mq-preview__wrap" ref={wrap}>
+      <div className="lf-mq-preview__wrap" ref={wrap} data-dock={dock ? '' : undefined} style={dock && dockPx ? { padding: CAMERA_DOCK_CONFIG.desktop.insetPx, paddingBottom: CAMERA_DOCK_CONFIG.desktop.insetPx + dockPx(layout) } : undefined}>
         {banner && (
           <div className="lf-mq-zonebar" role="status" data-testid="safe-zone-warning">
             <TriangleAlert size={18} aria-hidden /><span>{banner} <span className="lf-mq-zonebar__guide" data-testid="safe-zone-guide">{t('Only a guide. You can leave text here.')}</span></span>
@@ -241,6 +249,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
           {modelState === 'error' && ev?.kind === 'model' && <div className="lf-mq-preview__cover" role="alert">{t('Couldn’t load the 3D model. Check your connection and try again.')}</div>}
           {modelState === 'none' && ev?.kind === 'model' && <div className="lf-mq-preview__cover">{t('The 3D model isn’t ready yet.')}</div>}
         </div>
+        {dock && <div className="lf-mq-preview__dock" style={{ left: CAMERA_DOCK_CONFIG.desktop.insetPx, right: CAMERA_DOCK_CONFIG.desktop.insetPx, bottom: CAMERA_DOCK_CONFIG.desktop.insetPx }}>{dock(layout)}</div>}
+        {overlay && <div className="lf-mq-preview__overlay">{overlay}</div>}
       </div>
       <div className="lf-mq-transport">
         <span className="lf-mq-transport__time"><b>{timecode(f, snapshot.fps)}</b> / {timecode(snapshot.durationFrames, snapshot.fps)}<span className="lf-mq-transport__frame"> · {t('frame {n}', { n: f })}</span></span>

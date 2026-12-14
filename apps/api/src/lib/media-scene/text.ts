@@ -11,7 +11,10 @@ export type BindingValue =
   | { binding: 'dimensions'; length: number; width: number; height: number; unit: DimensionUnit }
   | { binding: 'build-progress'; fraction: number }
   /** 작품 페이지 주소 (https:// 없이). 영상은 링크를 걸 수 없어 글자로 보인다 — "View on Lefa" 다음 줄에 */
-  | { binding: 'work-link'; address: string };
+  | { binding: 'work-link'; address: string }
+  /** 사진 장면 위 알약 (실물 창작자 P1 — ./photo-sequence): Day n · Before · After. 템플릿이 넣는 글자 클립이 아니라 evaluate()가 장면에서 만든다 */
+  | { binding: 'day'; n: number }
+  | { binding: 'before' | 'after' };
 /** 화면 언어로 바꾸는 함수 (웹은 t()로 감싼다). 내보내기와 미리보기가 같은 것을 넘겨야 같은 글자가 나온다 */
 export type TextFormatter = (v: BindingValue) => string;
 
@@ -44,6 +47,9 @@ export const defaultFormat: TextFormatter = (v) => {
     case 'dimensions': return `${num(v.length)} × ${num(v.width)} × ${num(v.height)} ${v.unit}`;
     case 'build-progress': return `${Math.floor(v.fraction * 100)}% built`;
     case 'work-link': return `View on Lefa\n${v.address}`;
+    case 'day': return `Day ${v.n}`;
+    case 'before': return 'Before';
+    case 'after': return 'After';
   }
 };
 

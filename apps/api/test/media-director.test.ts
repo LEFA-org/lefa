@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../src/lib/media-direction-config';
+import { placedHull } from './media-scene-fixture';
 import {
   DIRECTOR_RECIPES, MEDIA_ASPECTS, RECIPES, applyTemplate, boxInView, buildProjectFromTemplate, cameraAt, checkSnapshot, clipPlanes, commit, createHistory, detailSlots, evaluate,
   fillOf, groupKey, migrateSnapshot, modelFacts, modelInfoOf, pickSpots, planShots, projectBox, safeZoneRect, sceneCameraKeys, setFrontYaw, setSpotOn, sortedScenes, spotName,
@@ -190,9 +191,11 @@ describe('compiled projects', () => {
         for (const lf of [0, Math.floor(sc.durationFrames / 2), sc.durationFrames - 1]) {
           const fs = evaluate(s, sc.startFrame + lf, ctx)!;
           const near = clipPlanes(fs.camera!, model.bounds).near;
-          expect(boxInView(fs.camera!, box, aspect, near).inView, `${slug} ${aspect} ${sc.name} ${lf}`).toBe(true);
-          const fill = fillOf(projectBox(fs.camera!, box, aspect)!, safe);
-          expect(fill, `${slug} ${aspect} ${sc.name}`).toBeGreaterThanOrEqual(DIRECTION_CONFIG.fill.min - 0.01);
+          // 조립 컷(턴테이블 · build-step)은 지금까지 놓인 부품에 맞춘다 (build-follow) — 그 부품이 화면 안이고 안전영역을 넘지 않는다. 채우는 비율의 아래 끝은 완성 모델 기준이라 여기서는 보지 않는다
+          const placed = placedHull(s, sc, lf, model); if (placed === 'nothing') continue;
+          expect(boxInView(fs.camera!, placed ?? box, aspect, near).inView, `${slug} ${aspect} ${sc.name} ${lf}`).toBe(true);
+          const fill = fillOf(projectBox(fs.camera!, placed ?? box, aspect)!, safe);
+          if (!placed) expect(fill, `${slug} ${aspect} ${sc.name}`).toBeGreaterThanOrEqual(DIRECTION_CONFIG.fill.min - 0.01);
           expect(fill).toBeLessThanOrEqual(DIRECTION_CONFIG.fill.max + 0.01);
           // 카메라는 모델 상자 밖 (디테일도 모델 속으로 들어가지 않는다)
           expect(fs.camera!.position.every((p, k) => p > model.bounds.min[k]! && p < model.bounds.max[k]!), `${slug} ${aspect} ${sc.name}`).toBe(false);
@@ -323,8 +326,9 @@ describe.skipIf(!existsSync(bin) || !existsSync(ldraw))('the seeded Gingerbread 
         const box = framed(sc, m.bounds);
         for (const lf of [0, sc.durationFrames - 1]) {
           const fs = evaluate(s, sc.startFrame + lf, ctx)!;
-          expect(boxInView(fs.camera!, box, aspect, fs.camera!.near).inView, `${slug} ${aspect} ${sc.name}`).toBe(true);
-          expect(fillOf(projectBox(fs.camera!, box, aspect)!, safe)).toBeGreaterThanOrEqual(DIRECTION_CONFIG.fill.min - 0.01);
+          const placed = placedHull(s, sc, lf, m); if (placed === 'nothing') continue; // 조립 컷은 놓인 부품에 맞춘다 (build-follow)
+          expect(boxInView(fs.camera!, placed ?? box, aspect, fs.camera!.near).inView, `${slug} ${aspect} ${sc.name}`).toBe(true);
+          if (!placed) expect(fillOf(projectBox(fs.camera!, box, aspect)!, safe)).toBeGreaterThanOrEqual(DIRECTION_CONFIG.fill.min - 0.01);
         }
       }
     }

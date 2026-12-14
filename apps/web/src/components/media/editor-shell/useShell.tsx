@@ -16,6 +16,7 @@ import { useEditor } from '@/components/media/editor/useEditor';
 import { useTimelineUi } from '@/components/media/editor/timeline-actions';
 import type { PreviewHandle, QuickFile } from '@/components/media/quick/QuickPreview';
 import type { CameraEditTarget } from '@/components/media/quick/CameraView';
+import { useCameraTip } from '@/components/media/quick/camera-tip';
 import { useStylePick } from '@/components/media/StylePicker';
 import type { Loaded } from '@/lib/api';
 import { sendMediaEvent } from '@/lib/events';
@@ -26,7 +27,7 @@ import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame } from '@api/lib/media-quick';
 import {
-  SCENE_LIMITS, findTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
+  SCENE_LIMITS, beforeAfterOf, findTemplate, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
@@ -208,7 +209,7 @@ export function useShell(d: ShellData) {
   const pick = (slug: MediaTemplateSlug | 'blank') => {
     if (slug === (resolveTemplateSlug(s.templateSlug) ?? 'blank')) { setPending(null); return; } // 옛 slug(지운 템플릿)는 옮겨 간 템플릿 카드가 지금 것
     if (slug === 'blank') { setPending(null); applySwitch(previewTemplateSwitch(s, 'blank').snapshot); return; }
-    if (waitsForModel) { setPending(slug); return; }
+    if (waitsForModel && !isPhotoTemplate(slug)) { setPending(slug); return; } // 사진 템플릿은 모델 정보가 필요 없다 (실물 창작자 P1)
     setPending(null); switchNow(slug);
   };
   const setSwitchTo = (slug: MediaTemplateSlug | 'blank' | null) => { if (slug) pick(slug); };
@@ -249,7 +250,9 @@ export function useShell(d: ShellData) {
   });
 
   // 내보내기 (패널 또는 그 화면). 보던 비율이 프로젝트 비율이 아니면 그 비율로, 스틸이면 그 프레임
-  const exportOpen = params.get('export') === '1';
+  const exportBlocked = () => { const ba = beforeAfterOf(sRef.current); return !!ba && !ba.afterId; };
+  // ?export=1 주소로 직접 들어와도 Before & After의 After가 비어 있으면 패널을 열지 않는다 (단추 길과 같은 규칙)
+  const exportOpen = params.get('export') === '1' && !exportBlocked();
   const exportHref = (extra: Record<string, string> = {}) => {
     const u = new URL(exportPanelHref(p.id), 'http://x');
     if (view !== s.aspect) u.searchParams.set('aspect', view);
@@ -259,6 +262,8 @@ export function useShell(d: ShellData) {
   const sameScreen = (href: string) => typeof location !== 'undefined' && new URL(href, location.origin).pathname === location.pathname;
   /** 저장(내보내기는 저장된 것을 읽는다) → 패널이면 주소에 더하고, 아니면 그 화면으로 */
   const openExport = async (href: string) => {
+    // Before & After는 사진이 두 장이 될 때까지 내보내지 않는다 (실물 창작자 P1 · D 사진 1장)
+    if (exportBlocked()) { toast({ title: t('Before & After needs two photos. Add one more to finish.'), tone: 'info' }); return; }
     if (ed.dirty && !(await ed.flush())) { toast({ title: t('Save your changes first. Exporting uses the saved project.'), tone: 'info' }); return; }
     if (sameScreen(href)) patchParams((q) => { new URL(href, location.origin).searchParams.forEach((v, k) => q.set(k, v)); });
     else router.push(href);
@@ -270,6 +275,8 @@ export function useShell(d: ShellData) {
   /** 편집 칸을 닫은 뒤 포커스를 돌려줄 시점 그림 (Details › Camera가 돌려주고 지운다) */
   const [camFocus, setCamFocus] = useState<CameraEditTarget | null>(null);
   const camRef = useRef(camEdit); camRef.current = camEdit;
+  /** 도크의 한 번만 보이는 조작 안내 (끌기 층의 첫 몸짓이나 ×로 닫는다) */
+  const camTip = useCameraTip();
   const openCamera = useCallback((target: CameraEditTarget | null) => {
     const back = !target && camRef.current ? camRef.current : null;
     setCamFocus(back);
@@ -325,9 +332,9 @@ export function useShell(d: ShellData) {
     title, renaming, setRenaming, rename,
     pick, setSwitchTo, moved, dismissMoved,
     suggested, style,
-    exportOpen, exportHref, openExport, closeExport, sameScreen,
+    exportOpen, exportHref, openExport, closeExport, sameScreen, exportBlocked,
     tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, rawDispatch, dispatch, panelDispatch, panelProps,
-    camEdit, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
+    camEdit, camTip, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
   };
 }
 export type Shell = ReturnType<typeof useShell>;

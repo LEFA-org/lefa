@@ -8,6 +8,8 @@ import { assemblyMotionOf, type ModelInfo } from './evaluate';
 import { carryCameraPaths } from './camera-path';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
+import { buildPhotoTemplate, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
+import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
   type AnimationTrack, type AssetRef, type Box, type CameraPreset, type CameraPresetOptions, type Clip, type MediaAspect, type MediaBackground,
@@ -25,7 +27,7 @@ import { endingLinkBox, linkBox, linkNeededLines } from './text-home';
 export { linkBox, linkNeededLines } from './text-home';
 
 /** 지금 템플릿 (목록 · 공개 화면). 디렉터 레시피 중 detail-shorts · gallery-walk는 지운 것 (템플릿 통합 B — 모델 투어의 배치 · 첫 컷) */
-export type MediaTemplateSlug = 'cinematic-reveal' | 'instructions-promo-light' | Exclude<DirectorRecipe, RetiredTemplateSlug>;
+export type MediaTemplateSlug = 'cinematic-reveal' | 'instructions-promo-light' | Exclude<DirectorRecipe, RetiredTemplateSlug> | PhotoTemplateSlug;
 import { TEMPLATE_ALIASES, isRetiredTemplate as isRetired, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
 export { CURRENT_TEMPLATE_SLUGS, TEMPLATE_ALIASES, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -46,6 +48,11 @@ export type MediaTemplate = {
   needs: { kind: MediaTemplateNeedKind; label: string; optional: boolean; note: string }[];
   /** 디렉터 레시피 (director.ts): 장면을 샷 계획으로 만든다. 목적 고르기 칩에는 나오지 않는다 (기본 4종만) */
   director?: true;
+  /**
+   * 사진으로 시작하는 템플릿 (실물 창작자 P1 — ./photo-templates): 3D 모델 없이 사진만으로 만든다. 사진 프로젝트(모델 없음)의 갤러리 맨 앞에 나오고, 공개 템플릿 화면에는 나오지 않는다.
+   * durationMaxS = 길이가 사진 수 × Speed로 정해져서 카드에는 durationS–durationMaxS로 적는다 (TBD — media-physical-p1-config)
+   */
+  photoFirst?: true; durationMaxS?: number;
 };
 
 const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: true, note: 'Add music you own or have permission to use.' } as const;
@@ -126,6 +133,29 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       { kind: 'build-steps', label: 'Build steps in the file', optional: false, note: 'Only offered when the file has real build steps. The order is never made up.' },
       WORK_NEED, MUSIC_NEED,
     ],
+  },
+  // ── 사진 템플릿 (실물 창작자 P1 · D16): 작품의 Build Log 사진으로. 장면 길이는 사진 수 × Speed라 여기 seconds는 카드용 요약 (18장 · Medium 기준)
+  {
+    slug: 'build-timelapse', name: 'Build Timelapse', tagline: 'Your photos, fast-forwarded', photoFirst: true, durationMaxS: 30,
+    description: 'Your progress photos play in order, fast. A Day label counts from the first photo’s date. The first photo opens the video and the last one ends it with your name.',
+    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: 10, background: 'warm_paper',
+    scenes: [
+      { name: 'Open', seconds: PHYSICAL_CONFIG.openS, summary: 'the first photo' },
+      { name: 'Timelapse', seconds: 4.5, summary: 'all your photos in order' },
+      { name: 'Final', seconds: PHYSICAL_CONFIG.holdLastS, summary: 'the last photo with your name' },
+    ],
+    needs: [{ kind: 'model-or-media', label: 'Photos from your Build Log', optional: false, note: 'At least 3 photos, oldest first. Their dates make the Day labels.' }, MUSIC_NEED],
+  },
+  {
+    slug: 'before-after', name: 'Before & After', tagline: 'The first photo, then the finish', photoFirst: true,
+    description: 'One photo of the start and one of the finish, joined by a dissolve, then your name. Pick which two photos to compare.',
+    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: 10, background: 'warm_paper',
+    scenes: [
+      { name: 'Before', seconds: PHYSICAL_CONFIG.beforeAfter.beforeS, summary: 'the first photo' },
+      { name: 'After', seconds: PHYSICAL_CONFIG.beforeAfter.afterS, summary: 'the finish' },
+      { name: 'Title', seconds: PHYSICAL_CONFIG.beforeAfter.titleS, summary: 'your name' },
+    ],
+    needs: [{ kind: 'model-or-media', label: 'Two photos', optional: false, note: 'The start and the finish of the same build.' }, MUSIC_NEED],
   },
 ];
 
@@ -249,7 +279,7 @@ const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', o
 // 전환은 모두 하드 컷 — 템플릿 네 개 모두 같은 모델의 각도만 바뀌어 디졸브가 필요한 곳이 없다 (계획 6장 결정 2)
 const CUT = { type: 'cut', seconds: 0 } as const;
 const D = DIRECTION_CONFIG;
-type ClassicSlug = Exclude<MediaTemplateSlug | PastSlug, DirectorRecipe>;
+type ClassicSlug = Exclude<MediaTemplateSlug | PastSlug, DirectorRecipe | PhotoTemplateSlug>;
 const CINEMATIC_OPEN: ScenePlan = { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] };
 // 실제 단계로 조립하는 동안 "N% built" (편집기 D5 결정 8 — 장면 길이는 그대로). 단계가 없으면 이 글자를 두지 않는다 (아래 조립 장면)
 const CINEMATIC_BUILD: ScenePlan = { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1, rhythm: false }] };
@@ -420,6 +450,10 @@ export type TemplateBuildOptions = {
   spots?: DirectorSpot[]; style?: string | null; frontYawDeg?: number | null;
   /** 모델 투어(hero-reveal)의 배치 · 클로즈업 수 · 첫 컷 (템플릿 통합 B — 없으면 Auto 배치 · 클로즈업 2 · 영웅 컷부터) */
   tour?: TourOptions;
+  /** 사진 자산 id → Build Log 글 날짜 (YYYY-MM-DD, 실물 창작자 P1): 자산 목록에 그대로 실어 Day n을 센다. 사진 템플릿이 아니어도 날짜는 잃지 않는다 */
+  photoDates?: Record<string, string | undefined>;
+  /** 사진 템플릿(P1): Speed · 마지막 사진 멈춤 · 영상 위 글자 · Before / After로 고른 사진 */
+  speed?: PhysicalSpeed; hold?: boolean; labels?: boolean; before?: string | null; after?: string | null;
 };
 
 /** 엔딩 카드의 글자 (계획 3.5): 템플릿 엔딩의 글자에서 "Where to get it"은 행동 유도 자리로 빼고, 작품 이름 · 만든 이가 없으면 더하고, 그 밖의 사실은 세부 자리(위)로 */
@@ -488,10 +522,25 @@ export function assemblyScenes(r: RegionInput): Scene[] {
   });
 }
 
+/** 사진 템플릿 (P1): 사진은 자산 순서 그대로, 모델 · 영상은 장면에 쓰지 않고 자산에만 남긴다. 사진이 모자라면 notes에 'no-media-yet' */
+function buildPhotoFromOptions(slug: PhotoTemplateSlug, t: MediaTemplate, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
+  const photos = o.photos ?? []; const notes: TemplateNote[] = [];
+  if (!o.musicAssetId) notes.push('music-not-included');
+  if (!photos.length) notes.push('no-media-yet');
+  const extra: AssetRef[] = [...(o.hasModel ? [{ id: o.modelAssetId ?? 'model', kind: 'model' as const }] : []), ...(o.videos ?? []).map((id) => ({ id, kind: 'video' as const }))];
+  const snapshot = buildPhotoTemplate(slug, {
+    aspect: o.aspect, ...(o.fps ? { fps: o.fps } : {}), photos, ...(o.photoDates ? { dates: o.photoDates } : {}), title: o.title ?? null, creator: o.creator ?? null,
+    background: t.background, ...(o.speed ? { speed: o.speed } : {}), ...(o.hold !== undefined ? { hold: o.hold } : {}), ...(o.labels !== undefined ? { labels: o.labels } : {}),
+    musicAssetId: o.musicAssetId ?? null, logoAssetId: o.logoAssetId ?? null, extraAssets: extra, before: o.before ?? null, after: o.after ?? null,
+  });
+  return { snapshot: { ...snapshot, work: { ...snapshot.work, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null } }, notes };
+}
+
 /** 템플릿으로 편집할 수 있는 프로젝트를 만든다 (Quick Create · New project). notes는 대체 장면 · 빠진 것 안내 */
 export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateSlug, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
   // 옛 slug는 그 옛 템플릿 그대로 (옛 프로젝트의 글자를 알아볼 때 — applyTemplate). 새 프로젝트 · 템플릿 바꾸기는 지금 slug만 넘긴다
   const t = sourceTemplate(slug); if (!t) throw new Error(`unknown template ${slug}`);
+  if (isPhotoTemplate(slug)) return buildPhotoFromOptions(slug, t, o);
   const fps = o.fps ?? DEFAULT_FPS; const seed = o.seed ?? 42;
   const totalS = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, o.durationS ?? t.durationS));
   const notes = new Set<TemplateNote>();
@@ -499,7 +548,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   // 장면이 되는 사진 · 영상 (사진이 먼저). 사진이 없으면 영상이 표지가 된다
   const photos = [...stills, ...videos];
   const modelId = o.hasModel ? o.modelAssetId ?? 'model' : null;
-  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...stills.map((id) => ({ id, kind: 'image' as const })), ...videos.map((id) => ({ id, kind: 'video' as const }))];
+  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...stills.map((id) => ({ id, kind: 'image' as const, ...(o.photoDates?.[id] ? { date: o.photoDates[id]! } : {}) })), ...videos.map((id) => ({ id, kind: 'video' as const }))];
   const isVideo = new Set(videos);
   if (o.musicAssetId) assets.push({ id: o.musicAssetId, kind: 'audio' });
   else notes.add('music-not-included');
@@ -673,11 +722,14 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 얹은 그림(로고 등)으로만 쓰는 사진은 장면에 넣지 않는다
   const sceneUse = new Set(existing.scenes.flatMap((sc) => sc.assetRefs));
   const overlayOnly = new Set(existing.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !sceneUse.has(id)));
-  const photos = existing.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id)).map((a) => a.id);
+  const stills = existing.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id));
+  // 사진 템플릿(P1)은 날짜가 있는 사진(Build Log)이 있으면 그것만 — 작품 사진이 날짜 없이 섞이면 Day 글자를 못 쓴다
+  const photos = (isPhotoTemplate(slug) && stills.some((a) => a.date) ? stills.filter((a) => a.date) : stills).map((a) => a.id);
+  const photoDates = Object.fromEntries(existing.assets.flatMap((a) => (a.date ? [[a.id, a.date] as const] : [])));
   const videos = existing.assets.filter((a) => a.kind === 'video').map((a) => a.id);
   const input: TemplateBuildOptions = {
     aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
-    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
+    hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, photoDates, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
     // 작품 정보는 새 스냅샷에 그대로 남는다 (아래) — 여기서는 어떤 글자가 보일지(장면 길이)를 새로 만든 것과 같게 정하려고 넘긴다
     title: existing.work.title, creator: existing.work.creator, dimensions: existing.work.dimensions,
     ...(buildFirstChosen(existing) !== undefined ? { buildFirst: buildFirstChosen(existing)! } : {}), ...o,
@@ -727,7 +779,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     ...keptDirection(existing, built.snapshot) };
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
-  const snapshot = paths.snapshot;
+  // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
+  const snapshot = isPhotoTemplate(slug) ? fitClipsToTotal(paths.snapshot) : paths.snapshot;
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (texts.mine) kept.push('text');

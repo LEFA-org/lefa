@@ -13,11 +13,12 @@ import {
   safeZoneRect, sceneCameraKeys, sceneTextBoxes, secondsToFrames, sortedScenes, textModelOverlaps, travelMm, validateSnapshot, viewDir,
   type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type PastTemplateSlug, type ProjectSnapshot, type TourOptions, type Vec3,
 } from '../src/lib/media-scene';
-import { gridModel } from './media-scene-fixture';
+import { gridModel, placedHull } from './media-scene-fixture';
 
 const FPS = 30;
 const MEDIA_SIZE = MEDIA_CONFIG.image.size;
-const SLUGS = MEDIA_TEMPLATES.map((t) => t.slug);
+// 사진 템플릿(실물 창작자 P1 — photoFirst)은 3D 모델 매트릭스가 아니라 test/media-physical-p1에서
+const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug);
 /** 모델 투어 (템플릿 통합 B): 예전 Gallery Walk(Walk) · Detail Shorts(클로즈업으로 시작 · 셋) 자리 + 클로즈업 하나 */
 const TOURS: TourOptions[] = [{ layout: 'walk' }, { layout: 'compact', closeUps: 3, closeFirst: true }, { layout: 'compact', closeUps: 1 }, { layout: 'walk', closeUps: 3, closeFirst: true }];
 const VARIANTS: [MediaTemplateSlug, TourOptions | undefined][] = [...SLUGS.map((x): [MediaTemplateSlug, undefined] => [x, undefined]), ...TOURS.map((x): [MediaTemplateSlug, TourOptions] => ['hero-reveal', x])];
@@ -89,7 +90,10 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
       if (!finite({ c: fs.camera, m: fs.media, i: fs.model?.instances, o: fs.overlays.map((o) => o.box) })) { out.push(`${tag}: not a number`); break; }
       if (!fs.camera) continue;
       if (inside(fs.camera.position, b)) { out.push(`${tag}: camera inside the model`); break; }
-      if (!boxInView(fs.camera, target, s.aspect, fs.camera.near).inView) { out.push(`${tag}: ${focus ? 'detail' : 'model'} cut off at ${i}`); break; }
+      // 조립 컷(턴테이블 · build-step)은 지금까지 놓인 부품에 맞춘다 (build-follow) — 모델 전체가 아니라 그 부품이 화면 안이다
+      const placed = k.model ? placedHull(s, sc, Math.round((i / 5) * (sc.durationFrames - 1)), k.model) : null;
+      if (placed === 'nothing') continue;
+      if (!boxInView(fs.camera, placed ?? target, s.aspect, fs.camera.near).inView) { out.push(`${tag}: ${focus ? 'detail' : 'model'} cut off at ${i}`); break; }
     }
   }
   if (k.hasModel) for (const o of textModelOverlaps(s, b)) out.push(`text ${o.clipId} over the model in ${o.sceneId}`);
@@ -110,7 +114,7 @@ describe('template matrix', () => {
     }
     expect(n).toBe(KINDS.length * (4 + 4) * 4 * 3); // 템플릿 4개 (템플릿 통합 B) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
-  });
+  }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 
   it('long ko · ja · en titles (two-line title box, decision 7) keep the invariants for every model kind, template, aspect and length', () => {
     const LONG = ['눈 내리는 겨울 숲속의 작은 통나무집과 증기기관차 정거장', '雪の降る冬の森の小さなログハウスと蒸気機関車の駅舎', 'The Little Log Cabin and Steam Train Station in a Snowy Winter Forest'];

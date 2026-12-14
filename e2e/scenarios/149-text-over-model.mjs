@@ -141,6 +141,40 @@ export default {
     const vReset = await read(p, 'quick-preview'); sameModel(v0, vReset, 'after Back to its place');
     await p.keyboard.press('Escape');
 
+    // 4b. Template: 제목은 글자 상자(화면 폭의 대부분)가 아니라 그려진 글자만큼 테두리 · 누르는 자리가 잡히고, 오른쪽 끝으로 끌어도 테두리 · 단추가 미리보기 안에 있다 (9:16 · 16:9).
+    //     안전영역 안쪽 끝까지 끌면 "안전영역 밖" 띠가 뜨지 않는다 (저장한 상자도 안전영역 안으로 좁혀진다)
+    const within = (r, w, tol = 1) => r.x >= w.x - tol && r.y >= w.y - tol && r.x + r.width <= w.x + w.width + tol && r.y + r.height <= w.y + w.height + tol;
+    for (const a of ['16:9', '9:16']) {
+      await ratio.getByRole('radio', { name: a }).click(); await savedQ(p); await loaded(p); await toTitle(p);
+      await title(p).click(); await p.getByTestId('quick-text-tools').waitFor();
+      const pbA = await preview(p).boundingBox(); const zA = (await preview(p).getAttribute('data-safe-box')).split(',').map(Number);
+      const fr0 = await title(p).getByTestId('quick-text-frame').boundingBox();
+      expect(fr0.width < pbA.width * 0.8, `${a}: the selection frame (${Math.round(fr0.width)}px) is as wide as the text box, not the drawn title`);
+      const hit0 = await title(p).boundingBox(); expect(near(hit0.x + hit0.width / 2, fr0.x + fr0.width / 2, 1.5), `${a}: the title button is not centred on the frame`);
+      const cy = fr0.y + fr0.height / 2;
+      // 안전영역 안쪽 끝까지 → 띠 없음
+      await drag(p, { x: fr0.x + fr0.width / 2, y: cy }, { x: pbA.x + (zA[0] + zA[2]) * pbA.width - fr0.width / 2 - 8, y: cy });
+      await savedQ(p); await p.waitForTimeout(300);
+      expect(await p.getByTestId('safe-zone-warning').count() === 0, `${a}: the safe-zone strip shows although the drawn title is inside the safe zone`);
+      // 미리보기 오른쪽 밖까지
+      const fr1 = await title(p).getByTestId('quick-text-frame').boundingBox();
+      await drag(p, { x: fr1.x + fr1.width / 2, y: cy }, { x: pbA.x + pbA.width + 150, y: cy });
+      await savedQ(p); await p.waitForTimeout(300);
+      const fr2 = await title(p).getByTestId('quick-text-frame').boundingBox(); const hit2 = await title(p).boundingBox(); const pbB = await preview(p).boundingBox();
+      expect(within(fr2, pbB), `${a}: the selection frame sticks out of the preview: ${JSON.stringify(fr2)} vs ${JSON.stringify(pbB)}`);
+      expect(within(hit2, pbB), `${a}: the title button sticks out of the preview: ${JSON.stringify(hit2)}`);
+      expect(near(fr2.x + fr2.width, pbB.x + pbB.width, 8), `${a}: the title did not stop at the right edge (${fr2.x + fr2.width} vs ${pbB.x + pbB.width})`);
+      await shot(p, `quick-right-edge-${a.replace(':', 'x')}`);
+      // 화살표 키로 더 밀어도 나가지 않는다
+      await title(p).focus();
+      for (let i = 0; i < 5; i++) await p.keyboard.press('Shift+ArrowRight');
+      await p.waitForTimeout(300);
+      expect(within(await title(p).getByTestId('quick-text-frame').boundingBox(), pbB), `${a}: the selection frame left the preview with the arrow keys`);
+      await p.getByTestId('quick-text-reset').click(); await savedQ(p); await p.waitForTimeout(300);
+      await p.keyboard.press('Escape');
+    }
+    await seekQ(p, frame); await p.waitForFunction((f) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === String(f), frame);
+
     // 5. Fine-tune: 눌러 고르기 → 끌어 모델 위로 · 더 위로 — 편집기 미리보기 크기 · 모델 상자가 끝까지 같다 (인스펙터 · 툴바가 떠도)
     await p.goto(`${project}/edit?mode=fine`);
     await h1(p).filter({ hasText: name }).waitFor({ timeout: 15000 });
@@ -193,7 +227,8 @@ export default {
     await p.waitForTimeout(300);
     const gSel = await read(p, 'editor-preview'); sameView(g0, gSel, '16:9: selecting'); sameModel(g0, gSel, '16:9: selecting');
     const sw = await p.getByTestId('selection-frame').first().boundingBox(); const wpb = await p.getByTestId('editor-preview').boundingBox();
-    await drag(p, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, { x: sw.x + sw.width / 2, y: wpb.y + (g0.model.y + g0.model.h / 2) * wpb.height }, async (i) => {
+    // 선택 상자는 그려진 글자에 맞는다 (상자 폭이 아니다) — 글자 가운데를 모델 가운데에 놓는다
+    await drag(p, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, { x: wpb.x + (g0.model.x + g0.model.w / 2) * wpb.width, y: wpb.y + (g0.model.y + g0.model.h / 2) * wpb.height }, async (i) => {
       const v = await read(p, 'editor-preview'); sameView(g0, v, `16:9 drag step ${i}`); sameModel(g0, v, `16:9 drag step ${i}`);
     });
     await savedF(p); await p.waitForTimeout(300);

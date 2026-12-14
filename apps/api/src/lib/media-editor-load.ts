@@ -5,7 +5,9 @@ import { listBrands } from '@api/lib/media-brands';
 import { loadProjectSnapshot } from '@api/lib/media-project-save';
 import { healthOf, projectState } from '@api/lib/media-project-status';
 
-export type EditorFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null };
+export type EditorFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null;
+  /** 사진의 크기 (실물 창작자 P1 — 모양이 다른 사진을 알린다). 모르면 없다 */
+  width?: number | null; height?: number | null };
 
 // Media Lab v2 편집기 한 화면 (D5 — Template · Fine-tune 두 모드)이 읽는 것. 주인만: 남의 · 없는 프로젝트는 null (부르는 쪽이 404)
 // 스냅샷 + revision(자동 저장의 기준) + 위 막대의 상태 + 미리보기 · Template 모드가 쓰는 파일 (스냅샷의 자산 id → 모델 버전 · 사진 주소) + 스타일 제안 + 브랜드 프리셋
@@ -21,7 +23,7 @@ export async function loadEditorData(v: Viewer, projectId: unknown) {
     where a.project_id = ${project.id} and a.kind = 'model' and a.revision_id is not null`) as unknown as { id: string; revision_id: string }[];
   const files: Record<string, EditorFile> = {};
   for (const m of models) files[m.id] = { kind: 'model', name: project.model?.title ?? '', url: null, revisionId: m.revision_id };
-  for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null, ...(a.kind === 'video' ? { durationS: a.durationS, poster: a.poster ?? null } : {}) };
+  for (const a of project.assets) if (a.status === 'ready') files[a.id] = { kind: a.kind, name: a.name, url: a.url, revisionId: null, ...(a.kind === 'video' ? { durationS: a.durationS, poster: a.poster ?? null } : {}), ...(a.kind === 'image' && a.width && a.height ? { width: a.width, height: a.height } : {}) };
   // 스타일 제안 (영상 연출 3.3): 모델이 나온 작품의 분류 · 태그 — 내 작품이거나 공개 샘플이다 (프로젝트에 붙은 모델 버전으로만 찾는다)
   const [work] = await db.execute(sql`select pr.category, pr.tags from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id
     where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1`) as unknown as { category: string; tags: string[] }[];

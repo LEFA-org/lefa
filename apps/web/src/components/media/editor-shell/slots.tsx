@@ -11,6 +11,7 @@ import { PANEL_LABEL, PANEL_TABS, type PanelTab } from '@/components/media/edito
 import { EditorRail, EffectsDrawer, MediaDrawer, TemplatesDrawer } from '@/components/media/editor/Rail';
 import { clock, seconds } from '@/components/media/editor/time';
 import { Timeline } from '@/components/media/editor/Timeline';
+import { setGainSelection } from '@/components/media/editor/gain-selection';
 import { StylePicker } from '@/components/media/StylePicker';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
@@ -19,6 +20,7 @@ import { aspectRatio, detailSlots } from '@api/lib/media-scene';
 import { clipBeatFrames } from '@api/lib/media-scene/beats';
 import { SHELL_CONFIG } from './config';
 import { TemplateGalleryContent } from './gallery';
+import { PhotoStrip } from './photo-parts';
 import { Backgrounds, Content, Front, LengthPicker, MusicPicker, StoryboardPart, TextFields, hasModelScene } from './template-parts';
 import type { Shell } from './useShell';
 
@@ -35,7 +37,7 @@ export function TemplateGallery({ sh }: SlotProps) {
     <aside className="lf-ed5-col lf-ed5-col--left lf-mq-side" aria-label={t('Templates')}>
       <div className="lf-c5-head">
         <h2 className="lf-mq-h">{t('Templates')}</h2>
-        <span className="lf-caption">{converting ? t('Your model is still converting. You can pick a template now.') : t('Shown with your model. Pick one to start.')}</span>
+        <span className="lf-caption">{converting ? t('Your model is still converting. You can pick a template now.') : p.model ? t('Shown with your model. Pick one to start.') : t('Shown with your photos. Pick one to start.')}</span>
       </div>
       <TemplateGalleryContent sh={sh} />
     </aside>
@@ -94,6 +96,8 @@ export function SceneStrip({ sh }: SlotProps) {
     return sc.kind === 'media' ? (f?.kind === 'video' ? f.poster ?? null : f?.url ?? null) : thumbs[id] ?? null;
   }, [scenes, files, thumbs]);
   return (
+    <>
+    <PhotoStrip />
     <ol className="lf-ed5-strip" aria-label={t('Scenes')} ref={list} onKeyDown={onKey} data-testid="scene-strip">
       {scenes.map((sc, i) => {
         const url = still(sc.id);
@@ -109,6 +113,7 @@ export function SceneStrip({ sh }: SlotProps) {
         );
       })}
     </ol>
+    </>
   );
 }
 
@@ -166,6 +171,8 @@ export function Inspector({ sh }: SlotProps) {
 /** 가운데 아래: 타임라인 (2단계: 다섯 줄 이하의 새 타임라인). 지금은 예전 타임라인 그대로 — 확대는 껍데기가 가진다 */
 export function FineTuneTimeline({ sh }: SlotProps) {
   const { s, p, ed, play, report, bounds, pps, setPps, tl } = sh;
+  // 고른 볼륨 점은 프로젝트를 바꾸면 남지 않는다 (gain-selection은 모듈에 하나)
+  useEffect(() => { setGainSelection(null); }, [p.id]);
   return <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} modelBounds={bounds}
-    beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} zoomState={{ pps, setPps }} tl={tl} undo={ed.undo} />;
+    beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} assets={p.assets} zoomState={{ pps, setPps }} tl={tl} undo={ed.undo} />;
 }

@@ -87,3 +87,13 @@ ORDER.push('149-text-over-model'); Object.assign(NEEDS, { '149-text-over-model':
 ORDER.push('149-camera-orbit'); Object.assign(NEEDS, { '149-camera-orbit': ['03-signup', '10-upload-publish'] });
 // Media Lab 부드러운 재생: 조립 미리보기 · 설명서 홍보의 카메라는 컷을 넘어 하나의 턴테이블 (일정한 각속도 · 같은 고도)
 ORDER.push('151-smooth-motion'); Object.assign(NEEDS, { '151-smooth-motion': ['03-signup', '10-upload-publish'] });
+// Media Lab Quick "Camera" 도크 (D15 옵션 C): 영상 밑 한 줄 · 시작/끝 점 · 아이콘 단추 셋 · 한 번만 보이는 안내 · 영상 크기는 도크가 열릴 때 한 번만 · 폰 시트
+ORDER.push('152-camera-dock'); Object.assign(NEEDS, { '152-camera-dock': ['03-signup', '10-upload-publish'] });
+// Media Lab 실물 창작자 P0 (사진 · 영상 입력 안정화): HEIC · MOV 거절 안내 · HEVC 알림 · 큰 사진 6장 내보내기가 같은 크기 · 같은 모습 (다크 · 라이트 · 390px)
+ORDER.push('156-media-physical-input'); Object.assign(NEEDS, { '156-media-physical-input': [] });
+// Media Lab Fine-tune 슬라이스 D · 전환 (효과 칩 · 방향 · 길이 · 타임라인 블록 · 모든 전환에 적용 · 휴대폰 시트)
+ORDER.push('153-media-ft-transitions'); Object.assign(NEEDS, { '153-media-ft-transitions': [] });
+// Media Lab Fine-tune 슬라이스 D · 음악 줄 (파형 · 볼륨 선과 점 · 페이드 손잡이 · 미리보기 = 내보내기의 소리 일정 · 휴대폰 시트)
+ORDER.push('154-media-ft-audio'); Object.assign(NEEDS, { '154-media-ft-audio': [] });
+// Media Lab 실물 창작자 P1 (D16): 작품의 Build Log 사진으로 Build Timelapse · Before & After (Media New 카드 · 편집기 묶음 · Day 글자 · 사진 순서 · 미리보기 = 내보내기 · 휴대폰)
+ORDER.push('155-media-physical-p1'); Object.assign(NEEDS, { '155-media-physical-p1': [] });

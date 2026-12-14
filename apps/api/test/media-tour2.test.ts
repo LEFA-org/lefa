@@ -34,7 +34,7 @@ const ctx = (k: keyof typeof M) => ({ model: M[k], hasBuildSteps: true });
 
 describe('Model Tour: one template, two layouts (template merge B)', () => {
   it('is the second card, named Model Tour, still the hero-reveal slug; Detail Shorts and Gallery Walk are gone from the list', () => {
-    expect(MEDIA_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview']);
+    expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview']);
     const t = findTemplate('hero-reveal')!;
     expect([t.name, t.durationS, t.scenes.length, t.director]).toEqual(['Model Tour', 18, 6, true]);
     expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);

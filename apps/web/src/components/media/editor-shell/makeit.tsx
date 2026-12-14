@@ -2,13 +2,12 @@
 // 접히는 묶음 (템플릿 고유 묶음 — 쇼케이스는 Build — 가 맨 위, 그 아래 Words · Look · Sound · Format · Details) + 위의 모델 카드(+ 옛 프로젝트 안내) + 아래 Fine-tune 단추.
 // 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
 // 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setBuildFirst.
-import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type } from 'lucide-react';
+import { Box as BoxIcon, ChevronDown, Crosshair, FastForward, Hammer, Images, Info, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
-import { CameraEditor } from '@/components/media/quick/CameraView';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker } from './template-parts';
 import { TourBody, hasTourGroup, tourSummary } from './tour-section';
@@ -22,12 +21,13 @@ import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
-import { addElement, buildFirstOf, findTemplate, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
+import { addElement, buildFirstOf, findTemplate, timelapseOf, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
 import { assemblyRegion, canSetBuildFirst } from '@api/lib/media-scene/visual-build';
 import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { ClosingLine } from './closing-line';
+import { BeforeAfterBody, PhotoSourceRow, PhotosSheetBody, TimelapseBody, isPhotoProject, photoGroupName, photoSummary } from './photo-parts';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-d5-makeit.css';
 import '@/styles/media-quick.css';
@@ -38,7 +38,7 @@ const SWATCHES: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper'
 const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Parts count', dimensions: 'Size' };
 
 /** Template 모드의 묶음. id는 localStorage의 기억 값이기도 하다. 템플릿 고유 묶음이 맨 위: build = 쇼케이스 (조립 장면이 있고 3D 모델이 있을 때만), tour = 모델 투어 (템플릿 통합 B) */
-const GROUPS = ['build', 'tour', 'words', 'look', 'sound', 'format', 'details'] as const;
+const GROUPS = ['photos', 'build', 'tour', 'words', 'look', 'sound', 'format', 'details'] as const;
 type GroupId = (typeof GROUPS)[number];
 const OPEN_KEY = 'lefa-makeit-open';
 /** 템플릿마다 따로 기억한다 — 다른 템플릿에서 펼친 것이 이 템플릿의 처음 펼침(DEFAULT_OPEN)을 가리지 않게 */
@@ -52,7 +52,7 @@ function rememberOpen(slug: string | null, id: GroupId | null) {
   try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
 /** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words, 쇼케이스는 "Build the model first"가 보이게 Build (기억한 것이 먼저) */
-const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour' };
+const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'build-timelapse': 'photos', 'before-after': 'photos' };
 /** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
 const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 
@@ -60,27 +60,19 @@ const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 export function MakeItYours({ sh }: { sh: Shell }) {
   const { t, setMode } = sh;
   const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
-  const groups = GROUPS.filter((id) => (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
+  // 사진 템플릿(실물 창작자 P1): 맨 위 Timelapse / Before & After 묶음, 3D 카메라가 없어 Details는 뺀다
+  const photo = isPhotoProject(sh.s);
+  const groups = GROUPS.filter((id) => (id !== 'photos' || photo) && (id !== 'details' || !photo) && (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   // 미리보기에서 끝 글의 "고치기" (템플릿 통합 C · TPL04): Words를 펼친다 — Closing line 칸이 포커스한다
   useEffect(() => { if (sh.closingAsk && open !== 'words') setOpen('words'); }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 카메라 시점 편집 (D10 CAM02 · CAM03): 오른쪽 칸 전체가 Camera 편집 칸 (‹ 뒤로 · Done) — 스크롤 없이 컨트롤이 다 보이게
-  if (sh.camEdit && sh.bounds) {
-    const target = sh.camEdit;
-    return (
-      <aside className="lf-ed5-col lf-ed5-col--right lf-mi lf-mi--camera" aria-label={t('Camera')} data-testid="make-it-yours">
-        <CameraEditor s={sh.s} facts={sh.facts} bounds={sh.modelInfo?.bounds ?? sh.bounds} files={sh.files} target={target} apply={(op, key) => sh.edit(op, key)}
-          onSide={(side) => sh.openCamera({ sceneId: target.sceneId, side })} onDone={() => sh.openCamera(null)} onFineTune={sh.cameraInFineTune} />
-      </aside>
-    );
-  }
   return (
     <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
       <div className="lf-mi-head">
         <h2>{t('Make it yours')}</h2>
         <p className="lf-caption">{t('Changes show in the preview right away.')}</p>
       </div>
-      <ModelCard />
+      {photo ? <PhotoSourceRow /> : <ModelCard />}
       <MovedNote />
       {groups.map((id) => <Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
       <div className="lf-ed5-fine">
@@ -111,8 +103,8 @@ function ModelCard() {
 /** 접히는 묶음 하나. 닫혀 있으면 머리글(누르는 단추)에 지금 값 한 줄, 펼치면 내용 */
 function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boolean; onToggle: () => void }) {
   const { t } = sh;
-  const title = { build: t('Build'), tour: t('Tour'), words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
-  const ICON = { build: <Hammer size={20} />, tour: <Route size={20} />, words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
+  const title = { photos: t(photoGroupName(sh.s)), build: t('Build'), tour: t('Tour'), words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
+  const ICON = { photos: sh.s.templateSlug === 'before-after' ? <Images size={20} /> : <FastForward size={20} />, build: <Hammer size={20} />, tour: <Route size={20} />, words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
   const summary = groupSummary[id](sh);
   const bodyId = `mi-${id}-body`;
   return (
@@ -133,6 +125,8 @@ function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boole
 type MiBody = (sh: Shell, id: string) => ReactNode;
 
 const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
+  /** Timelapse: "Medium · 18 photos · day labels" · Before & After: "Nov 3 → Dec 4" */
+  photos: (sh) => photoSummary(sh),
   /** TPL01: "Build first · 20 s" · 끈 것은 "Quick cuts · 20 s" */
   build: ({ t, s }) => `${buildFirstOf(s) ? t('Build first') : t('Quick cuts')} · ${t('{n} s', { n: lengthSeconds(s) })}`,
   /** TPL03: "Walk · 2 close-ups" */
@@ -160,6 +154,7 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
   },
   sound: ({ t, s, files }) => { const m = musicOf(s); return m ? files[m]?.name || t('Music') : t('No music'); },
   format: ({ t, s }) => {
+    if (s.templateSlug === 'build-timelapse') return `${s.aspect} · ${t('Length follows your photos')}`;
     const n = lengthSeconds(s);
     const tpl = findTemplate(s.templateSlug ?? '');
     const len = tpl && tpl.durationS === n ? t('{n} s (template length)', { n }) : t('{n} s', { n });
@@ -170,6 +165,7 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
 };
 
 const groupBody: Record<GroupId, MiBody> = {
+  photos: (sh) => (sh.s.templateSlug === 'before-after' ? <BeforeAfterBody /> : <TimelapseBody />),
   build: (sh) => <BuildBody sh={sh} />,
   tour: () => <TourBody />,
   words: (sh, id) => <WordsBody sh={sh} id={id} />,
@@ -344,7 +340,9 @@ function BuildBody({ sh }: { sh: Shell }) {
 /* ── Format (ED01): 길이 칩만 — 비율은 미리보기 아래 한 곳 (결정 2) */
 
 function FormatBody({ sh }: { sh: Shell; id?: string }) {
-  const { t } = sh;
+  const { t, s } = sh;
+  // Build Timelapse: 길이는 사진 수 × Speed가 정한다 (칩을 숨기고 한 줄만 — 길이를 직접 정하려면 Fine-tune › Project)
+  if (s.templateSlug === 'build-timelapse') return <div className="lf-mi-format"><span className="lf-mi-label">{t('Length')}</span><p className="lf-caption" data-testid="mi-length-follows">{t('Length follows your photos')}</p></div>;
   return (
     <div className="lf-mi-format">
       <span className="lf-mi-label">{t('Length')}</span>
@@ -390,10 +388,21 @@ const MI_SHEETS: Record<string, { title: string; body: MiBody }> = {
   text: { title: 'Words', body: (sh, id) => <WordsBody sh={sh} id={id} /> },
   style: { title: 'Look', body: (sh, id) => <LookBody sh={sh} id={id} /> },
   music: { title: 'Sound', body: (sh, id) => <SoundBody sh={sh} id={id} /> },
-  format: { title: 'Format', body: (sh, id) => <><AspectPicker /><FormatBody sh={sh} /><div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div></> },
+  format: { title: 'Format', body: (sh, id) => <><AspectPicker /><FormatBody sh={sh} />{!isPhotoProject(sh.s) && <div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div>}</> },
 };
 export function MakeItSheet({ sheet, setSheet }: { sheet: string | null; setSheet: (s: string | null) => void }) {
   const sh = useShellContext(); const { t } = sh;
+  // 사진 템플릿의 폰 시트 (실물 창작자 P1): 맨 위 묶음(Timelapse · Before & After) 시트와 그 안의 Photos 시트
+  if (sheet === 'photos' || sheet === 'photolist') {
+    const list = sheet === 'photolist';
+    const n = (timelapseOf(sh.s)?.photos.length ?? 0);
+    return (
+      <Dialog open onOpenChange={(o) => { if (!o) setSheet(list ? 'photos' : null); }} title={list ? t('Photos ({n})', { n }) : t(photoGroupName(sh.s))} closeLabel={t('Close')} className="lf-mq-sheet lf-mi-sheet"
+        footer={<Button variant="primary" fullWidth onClick={() => setSheet(list ? 'photos' : null)}>{t('Done')}</Button>}>
+        {list ? <PhotosSheetBody /> : sh.s.templateSlug === 'before-after' ? <><PhotoSourceRow /><BeforeAfterBody /></> : <><PhotoSourceRow /><TimelapseBody onPhotos={() => setSheet('photolist')} /></>}
+      </Dialog>
+    );
+  }
   const mi = sheet ? MI_SHEETS[sheet] : null;
   if (!mi) return null;
   return (

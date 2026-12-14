@@ -43,7 +43,7 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   /** 다른 화면으로: 고친 것이 있으면 저장을 끝낸 뒤 */
   const leave = (href: string) => (e: RMouseEvent) => { if (!ed.dirty) return; e.preventDefault(); void ed.flush().then(() => router.push(href)); };
   const href = exportHref();
-  const goExport = (e: RMouseEvent) => { if (!ed.dirty && !sameScreen(href)) return; e.preventDefault(); void openExport(href); };
+  const goExport = (e: RMouseEvent) => { if (!ed.dirty && !sameScreen(href) && !sh.exportBlocked()) return; e.preventDefault(); void openExport(href); };
   const exportLink = (
     <Link href={href} onClick={goExport} className="ult-button" data-variant="primary" data-size="md" data-export-trigger="">
       <span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{t('Export')}</span>

@@ -1,0 +1,66 @@
+/* Media Lab Fine-tune 슬라이스 D · 전환 고르기 (FT-D01 ~ D03 · DM01): 효과 그림 칩 · 방향 · 길이 슬라이더 · 타임라인 전환 블록.
+   색은 편집기의 --ed-* 와 Ultima 토큰. 상태는 색만으로 말하지 않는다 (고른 칩은 테두리 + 체크, 막힌 칩은 흐리게 + 안내 글) */
+
+.lf-ftt { display: flex; flex-direction: column; gap: 10px; }
+.lf-ftt-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lf-ftt-chip { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 4px 6px; border: 1px solid transparent; border-radius: 10px; background: var(--ed-raise, #1c1c1f);
+  color: var(--color-text-primary); font: inherit; font-size: 13px; line-height: 18px; text-align: left; cursor: pointer; }
+.lf-ftt-chip:hover:not(:disabled) { border-color: var(--ed-line, #26262a); }
+.lf-ftt-chip:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.lf-ftt-chip[aria-checked="true"] { border-color: var(--ed-accent, #e5674f); box-shadow: 0 0 0 1px var(--ed-accent, #e5674f); }
+.lf-ftt-chip[aria-checked="true"]::after { content: ""; position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ed-accent, #e5674f) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%230c0c0d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.lf-ftt-chip:disabled { opacity: .45; cursor: not-allowed; }
+.lf-ftt-chip__name { padding: 0 4px; }
+
+/* 효과 그림: 앞 장면(밝은) 위에 뒤 장면(어두운) — transitionMix의 값이 style로 들어온다 */
+.lf-ftt-art { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 7px; overflow: hidden; background: #0f0f11; }
+.lf-ftt-art__layer { position: absolute; inset: 0; display: grid; place-items: center; }
+.lf-ftt-art__layer--from { background: linear-gradient(135deg, #e4ebf5, #aebfd6); }
+.lf-ftt-art__layer--to { background: linear-gradient(135deg, #3b2c25, #16110f); }
+.lf-ftt-art__layer i { display: block; width: 34%; height: 28%; border-radius: 4px; background: #e5674f; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .2); }
+.lf-ftt-art__layer--from i { background: #4a78b5; }
+.lf-ftt-art__flash { position: absolute; inset: 0; background: #fff; }
+
+.lf-ftt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; color: var(--color-text-secondary); }
+.lf-ftt-val { color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.lf-ftt-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
+.lf-ftt-note svg { flex: none; margin-top: 2px; }
+.lf-ftt-note--warn { color: var(--color-text-warning, #f2c94c); }
+
+/* 방향: 네 화살표 (44px) */
+.lf-ftt-dirs { display: inline-flex; gap: 4px; }
+.lf-ftt-dir { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--ed-line, #26262a); border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.lf-ftt-dir:hover { color: var(--color-text-primary); background: var(--ed-raise, #1c1c1f); }
+.lf-ftt-dir:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.lf-ftt-dir[aria-checked="true"] { color: var(--color-text-primary); background: var(--ed-raise, #1c1c1f); border-color: var(--ed-accent, #e5674f); }
+
+/* 길이 슬라이더 */
+.lf-ftt-range { width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; accent-color: var(--ed-accent, #e5674f); }
+.lf-ftt-range:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: 8px; }
+.lf-ftt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-ftt-actions > * { flex: 1 1 auto; }
+
+/* 휴대폰 시트 (DM01): 칩 칸 112px · 방향 · 슬라이더 48px · 단추 44px 이상 */
+.lf-ftt[data-compact] .lf-ftt-chip { min-height: 112px; }
+.lf-ftt[data-compact] .lf-ftt-range { height: 48px; }
+.lf-ftt[data-compact] .lf-ftt-actions > * { min-height: 44px; }
+
+/* 타임라인의 Effects 줄: 장면 시작에서 길이만큼의 블록, 오른쪽 끝을 끌어 길이 조절 */
+.lf-ftt-block { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: center; gap: 4px; min-width: 22px; padding: 0 8px 0 6px; border: 1px solid var(--ed-accent, #e5674f); border-radius: 6px;
+  background: rgb(229 103 79 / .22); color: var(--color-text-primary); font: inherit; font-size: 11px; line-height: 16px; cursor: pointer; touch-action: none; overflow: visible; }
+.lf-ftt-block:hover { background: rgb(229 103 79 / .32); }
+.lf-ftt-block:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.lf-ftt-block[aria-pressed="true"], .lf-ftt-block[data-selected] { background: rgb(229 103 79 / .42); box-shadow: 0 0 0 1px var(--ed-accent, #e5674f); }
+.lf-ftt-block__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-ftt-block__grip { position: absolute; top: 0; right: -4px; bottom: 0; width: 10px; cursor: ew-resize; }
+.lf-ftt-block__grip::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 2px; border-radius: 1px; background: var(--ed-accent, #e5674f); }
+.lf-ftt-readout { position: absolute; z-index: 6; top: -2px; transform: translate(-50%, -100%); padding: 3px 8px; border-radius: 6px; background: #f4f4f5; color: #0c0c0d; font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+.lf-ftt-limit { position: absolute; top: 4px; bottom: 4px; width: 0; border-left: 1px dashed rgb(233 233 238 / .6); pointer-events: none; }
+
+/* 편집기 미리보기: 전환 중의 앞 장면 한 장 (아래) · 흰 번쩍임 (위, 글자 아래) */
+.lf-mle-preview__from { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lf-mle-preview__from[hidden] { display: none; }
+.lf-mle-preview__flash { position: absolute; inset: 0; background: #fff; pointer-events: none; }
+
+/* 휴대폰 시트는 아래에 붙은 선택 툴바(z-index 20)보다 위 */
+.lf-ftt-sheet { z-index: 30; }

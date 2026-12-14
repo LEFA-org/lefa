@@ -2,6 +2,7 @@
 // 사용자의 글자 · 음원 클립은 조용히 지우지 않는다 — 길이를 줄여 클립이 끝 밖으로 밀리면 거절한다
 import { DEFAULT_BOUNDS, sceneCameraKeys } from './evaluate';
 import { splitTextAnim } from './text-anim';
+import { sliceGainKeys, withGainKeys, withResizedKeys } from './gain-keys';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
@@ -74,7 +75,7 @@ function fitClips(s: ProjectSnapshot): OpResult {
     clips: t.clips.map((c) => {
       const end = c.startFrame + c.durationFrames; if (end <= s.durationFrames) return c;
       const d = s.durationFrames - c.startFrame;
-      return { ...c, durationFrames: d, outFrame: c.inFrame + d, fadeOutFrames: Math.min(c.fadeOutFrames, d) };
+      return withResizedKeys(c, { ...c, durationFrames: d, outFrame: c.inFrame + d, fadeOutFrames: Math.min(c.fadeOutFrames, d) });
     }),
   }));
   const markers = s.markers?.filter((m) => m.frame < s.durationFrames);
@@ -217,10 +218,10 @@ export function trimClip(s: ProjectSnapshot, clipId: string, edge: 'start' | 'en
   if (edge === 'start') {
     if (f >= end) return fail('too-short');
     const inFrame = c.inFrame + (f - c.startFrame); if (inFrame < 0) return fail('out-of-range');
-    next = { ...c, startFrame: f, durationFrames: end - f, inFrame, outFrame: inFrame + end - f };
+    next = withGainKeys({ ...c, startFrame: f, durationFrames: end - f, inFrame, outFrame: inFrame + end - f }, sliceGainKeys(c.gainKeys, c.durationFrames, f - c.startFrame, c.durationFrames));
   } else {
     if (f <= c.startFrame) return fail('too-short');
-    next = { ...c, durationFrames: f - c.startFrame, outFrame: c.inFrame + f - c.startFrame };
+    next = withGainKeys({ ...c, durationFrames: f - c.startFrame, outFrame: c.inFrame + f - c.startFrame }, sliceGainKeys(c.gainKeys, c.durationFrames, 0, f - c.startFrame));
   }
   return putClips(s, at.track, at.track.clips.map((x) => (x === c ? next : x)));
 }
@@ -232,8 +233,9 @@ export function splitClip(s: ProjectSnapshot, clipId: string, frame: number): Op
   const c = at.clip; const f = Math.round(frame);
   if (f <= c.startFrame || f >= c.startFrame + c.durationFrames) return fail('out-of-range');
   const id = uniqueId(s, `${c.id}-part`);
-  const left: Clip = { ...c, durationFrames: f - c.startFrame, outFrame: c.inFrame + f - c.startFrame, fadeOutFrames: 0, ...splitTextAnim(c, 'left') };
-  const right: Clip = { ...c, id, startFrame: f, durationFrames: c.startFrame + c.durationFrames - f, inFrame: left.outFrame, outFrame: c.outFrame, fadeInFrames: 0, ...splitTextAnim(c, 'right') };
+  const at2 = f - c.startFrame;
+  const left: Clip = withGainKeys({ ...c, durationFrames: at2, outFrame: c.inFrame + at2, fadeOutFrames: 0, ...splitTextAnim(c, 'left') }, sliceGainKeys(c.gainKeys, c.durationFrames, 0, at2));
+  const right: Clip = withGainKeys({ ...c, id, startFrame: f, durationFrames: c.startFrame + c.durationFrames - f, inFrame: left.outFrame, outFrame: c.outFrame, fadeInFrames: 0, ...splitTextAnim(c, 'right') }, sliceGainKeys(c.gainKeys, c.durationFrames, at2, c.durationFrames));
   const r = putClips(s, at.track, at.track.clips.flatMap((x) => (x === c ? [left, right] : [x])));
   return r.ok ? { ...r, newClipId: id } : r;
 }
