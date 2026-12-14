@@ -21,7 +21,7 @@ import { enqueue } from '@/lib/media/queue';
 import { useRoot } from '@/lib/root';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
-import { carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate } from '@api/lib/media-scene';
+import { carouselEstimateMB, carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate } from '@api/lib/media-scene';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
@@ -206,7 +206,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
               <H className="lf-mx__label">{t('Slides')}</H>
               <ol className="lf-p3-xgrid" aria-label={t('Slides')}>{plan.slides.map((sl, i) => <li key={sl.sceneId} data-testid="carousel-cell" title={sl.name}>{i + 1}</li>)}</ol>
               <p className="lf-caption" data-testid="carousel-count">{t('{n} slides · one for each scene', { n: plan.slides.length })}</p>
-              <p className="lf-caption" data-testid="carousel-size">{t('Each slide is {w} × {h}. About {n} MB in all.', { w: String(slideSize.width), h: String(slideSize.height), n: carouselMB(slideSize, plan.slides.length, still) })}</p>
+              <p className="lf-caption" data-testid="carousel-size">{t('Each slide is {w} × {h}. About {n} MB in all.', { w: String(slideSize.width), h: String(slideSize.height), n: carouselEstimateMB(slideSize, plan.slides.length, still) })}</p>
               {plan.left.length > 0 && <p className="lf-caption lf-p3-warn" role="status" data-testid="carousel-left">{(() => { const a = P3_CONFIG.carousel.maxSlides + 1; const b = P3_CONFIG.carousel.maxSlides + plan.left.length; const max = P3_CONFIG.carousel.maxSlides;
                 return plan.left.length === 1 ? t('A carousel holds up to {max} slides. Scene {a} is left out.', { max, a }) : plan.left.length === 2 ? t('A carousel holds up to {max} slides. Scenes {a} and {b} are left out.', { max, a, b }) : t('A carousel holds up to {max} slides. Scenes {a} to {b} are left out.', { max, a, b }); })()}</p>}
               {plan.slides.length === 1 && <p className="lf-caption" data-testid="carousel-one">{t('One step makes a {s} s video or {n} slides. Add steps for a longer one.', { s: Math.round(snap.durationFrames / snap.fps), n: plan.slides.length })}</p>}
@@ -263,9 +263,6 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     </div>
   </>;
 }
-
-/** 캐러셀 파일 크기 어림 (MB): 화소 수 × 파일 종류별 바이트(TBD — 사진이 가득한 슬라이드의 PNG ≈ 화소당 1.3바이트 · JPG ≈ 0.25바이트), 소수 한 자리 올림 */
-const carouselMB = (size: { width: number; height: number }, n: number, fmt: 'png' | 'jpg') => Math.max(0.1, Math.ceil(((size.width * size.height * (fmt === 'png' ? 1.3 : 0.25) * n) / 1_048_576) * 10) / 10);
 
 /** "Videos this month: 3 of 20" */
 function usageLine(t: T, kind: Kind, usage: { used: number; limit: number | null }) {

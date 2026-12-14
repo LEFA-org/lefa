@@ -378,6 +378,10 @@ export const isCarouselAspect = (v: unknown): v is CarouselAspect => (P3_CONFIG.
 /** 슬라이드 한 장의 크기 (px) — 이미지 내보내기와 같은 크기 표 */
 export const carouselSize = (aspect: CarouselAspect): { width: number; height: number } => { const [width, height] = MEDIA_CONFIG.image.size[aspect]; return { width, height }; };
 
+/** "About {n} MB in all": 화소 수 × 슬라이드 수 × 파일 종류별 화소당 바이트(config bytesPerPixel, 실측에서 잡은 TBD), 소수 한 자리 올림 */
+export const carouselEstimateMB = (size: { width: number; height: number }, slides: number, format: 'png' | 'jpg'): number =>
+  Math.max(0.1, Math.ceil(((size.width * size.height * P3_CONFIG.carousel.bytesPerPixel[format] * slides) / 1_048_576) * 10) / 10);
+
 export type CarouselSlide = { sceneId: string; name: string; /** 그릴 프로젝트 프레임: 장면 길이의 60%(TBD) 시점 */ frame: number };
 /** 슬라이드 목록: 장면 하나에 슬라이드 하나 (장면 순서), 최대 maxSlides장. left = 한도 때문에 빠진 장면 이름 */
 export function carouselSlides(s: Pick<ProjectSnapshot, 'scenes'>, max: number = P3_CONFIG.carousel.maxSlides): { slides: CarouselSlide[]; left: string[] } {

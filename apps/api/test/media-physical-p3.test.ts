@@ -4,7 +4,7 @@ import { P3_CONFIG } from '../src/lib/media-physical-p3-config';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
 import {
   addSteps, applyTemplate, buildProjectFromTemplate, captionLines, captionOver, carouselSize, carouselSlides, chipText, evaluate, layoutChips, moveStep, parsePartsLine, partsChips, removeStep, renumberSteps,
-  setEnding, setNumberStyle, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat, togglePhoto, firstPhotos,
+  setEnding, setNumberStyle, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat, togglePhoto, firstPhotos, carouselEstimateMB,
   type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
@@ -246,6 +246,18 @@ describe('사진이 단계 한도보다 많을 때 고르기', () => {
     expect(t.steps.map((x) => x.photo)).toEqual(['p3', 'p7', 'p12']); expect(t.coverPhoto).toBe('p12'); expect(t.resultPhoto).toBe('p12'); expect(names(r)).toEqual(['Title', 'Step 1', 'Step 2', 'Step 3', 'Result']);
     expect(r.assets.filter((a) => a.kind === 'image')).toHaveLength(12);
     const chosen = ok(setStepPhotos(r, ['p1', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'])); expect(techniqueOf(chosen)!.steps).toHaveLength(8); expect(setStepPhotos(r, ids(9)).ok).toBe(false);
+  });
+});
+
+describe('캐러셀 파일 크기 어림 (실측 대비)', () => {
+  // 실측: 슬라이드 10장짜리 Photo carousel(시드 사진 · 단계마다 설명 + 칩 2개)을 실제로 내보내 받은 zip의 크기 (MB)
+  const measured = [['4:5', 'png', 16.02], ['4:5', 'jpg', 2.27], ['1:1', 'png', 12.34], ['1:1', 'jpg', 1.85]] as const;
+  it.each(measured)('%s %s: 어림이 실제 zip 크기의 1.0~1.3배', (aspect, format, zipMB) => {
+    const est = carouselEstimateMB(carouselSize(aspect), 10, format);
+    expect(est / zipMB, `${aspect} ${format}: about ${est} MB vs ${zipMB} MB`).toBeGreaterThanOrEqual(1.0); expect(est / zipMB).toBeLessThanOrEqual(1.3);
+  });
+  it('슬라이드 수에 비례하고 최소 0.1 MB', () => {
+    expect(carouselEstimateMB(carouselSize('4:5'), 1, 'jpg')).toBeLessThan(carouselEstimateMB(carouselSize('4:5'), 2, 'jpg') + 0.001); expect(carouselEstimateMB({ width: 1, height: 1 }, 1, 'jpg')).toBe(0.1);
   });
 });
 

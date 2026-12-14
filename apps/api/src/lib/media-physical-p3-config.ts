@@ -12,7 +12,9 @@ export const P3_CONFIG = {
   /** 단계당 부품 칩 수 · 칩 하나의 글자 수(넘으면 …) · 그림에서 칩이 놓이는 줄 수. TBD */
   parts: { maxChips: 4, maxChars: 24, maxRows: 2 },
   /** 캐러셀: 최대 슬라이드 수 · 비율(기본 4:5) · 슬라이드 프레임 시점(장면 길이의 몇 %) · 한 번 내보내기가 쓰는 이미지 수. TBD */
-  carousel: { maxSlides: 10, aspects: ['4:5', '1:1'] as const, defaultAspect: '4:5' as const, frameAt: 0.6, images: 1 },
+  carousel: { maxSlides: 10, aspects: ['4:5', '1:1'] as const, defaultAspect: '4:5' as const, frameAt: 0.6, images: 1,
+    /** "About {n} MB in all" 어림: 화소당 바이트. 실측(슬라이드 10장 · 시드 사진 · 설명 + 칩): PNG 1.11~1.15 · JPG 0.16~0.17 — 그보다 조금 크게 (zip 실제 크기의 1.0~1.3배). 폰 원본 사진은 더 선명해 더 클 수 있다. TBD */
+    bytesPerPixel: { png: 1.2, jpg: 0.19 } },
   /** 슬라이드 안 글자 크기 (짧은 변 1080 기준 px). TBD */
   text: { number: 40, caption: 60, parts: 36, title: 84, creator: 44, link: 40, credit: 34 },
   /** 슬라이드 안 자리: 좌우 · 위(9:16은 안전영역 아래) 여백 비율, 글자 사이 간격과 칩 사이 간격(1080 기준 px), 사진 칸이 시작할 수 있는 가장 낮은 곳. TBD */
