@@ -21,6 +21,17 @@ export function titleFrameOf(s: ProjectSnapshot): number {
   return best?.frame ?? 0;
 }
 
+/**
+ * 편집기가 처음 여는 재생 헤드: 제목 프레임이 첫 장면 안이면 그 프레임(제목이 다 보인다), 아니면 0.
+ * 사진 템플릿은 제목이 끝 장면에 있어(Build Timelapse · Before & After · Detail Reveal · Final Brick) 제목 프레임에서 열면 영상 한가운데에서 시작한다 —
+ * 제목 프레임은 템플릿 카드 그림(thumbs)에만 쓰고, 재생 헤드는 영상의 처음에서 시작한다
+ */
+export function openFrameOf(s: ProjectSnapshot): number {
+  const first = sortedScenes(s.scenes)[0];
+  const f = titleFrameOf(s);
+  return first && f >= first.startFrame && f < first.startFrame + first.durationFrames ? f : 0;
+}
+
 /** 장면 썸네일 프레임: 장면 가운데 (전역). 장면이 없으면 null */
 export function sceneThumbFrame(s: Pick<ProjectSnapshot, 'scenes'>, sceneId: string): number | null {
   const sc = s.scenes.find((x) => x.id === sceneId);

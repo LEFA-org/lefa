@@ -1,6 +1,6 @@
 // Media Lab v2 편집기 껍데기의 상태 하나 (D5): Template · Fine-tune 두 모드가 같은 것을 쓴다 — 모드를 바꿔도 고른 것 · 재생 헤드 · 확대 · 저장 안 된 편집이 그대로.
 // - 장면 그래프 · 되돌리기 이력 · 자동 저장(다시 하기 · 충돌) · revision: useEditor 하나. Fine-tune의 패널은 dispatch(EditorOp), Template의 편집은 apply((x) => OpResult) — 같은 이력
-// - 재생 헤드: 처음에는 작품 이름 글자가 다 보이는 프레임 (titleFrameOf)
+// - 재생 헤드: 처음에는 영상의 처음 — 작품 이름이 첫 장면에서 나오면 글자가 다 보이는 프레임, 아니면 0 (openFrameOf)
 // - 모드는 주소의 ?mode=fine (없으면 Template). 바꾸면 주소만 바꾼다 (다시 읽지 않는다 — 라우트의 shouldRevalidate). 프로젝트에 마지막 모드를 기억한다 (개요의 먼저 보일 단추)
 // - 내보내기: exportPanelHref가 이 편집기(?export=1)를 가리키면 패널을 띄우고, 아니면 그 화면으로 — 어느 쪽이든 먼저 저장한다
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -29,7 +29,7 @@ import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame, setAspect } from '@api/lib/media-quick';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
-  SCENE_LIMITS, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, sortedScenes, titleFrameOf,
+  SCENE_LIMITS, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, openFrameOf, sortedScenes,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
@@ -96,7 +96,7 @@ export function useShell(d: ShellData) {
     onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit${modeRef.current === 'fine' ? '?mode=fine' : ''}`); } });
   const modeRef = useRef(mode); modeRef.current = mode;
   const s = ed.snapshot;
-  const play = usePlayback(s.durationFrames, s.fps, useMemo(() => titleFrameOf(d.snapshot), [d.snapshot]));
+  const play = usePlayback(s.durationFrames, s.fps, useMemo(() => openFrameOf(d.snapshot), [d.snapshot]));
   useEffect(() => { if (play.playing) sendMediaEvent('preview_played', { project: p.id }); }, [play.playing, p.id]); // 퍼널: 미리보기 재생
   const phone = usePhone();
 

@@ -133,6 +133,16 @@ export default {
     expect(await p.getByTestId('tpl-card-before-after').count() === 1, 'Before & After is missing');
     await saved(p).catch(() => {});
     await p.getByTestId('photos-body').waitFor({ timeout: 10000 });
+    // 처음 열면 재생 헤드는 영상의 처음이다 — 제목(이름)은 끝 장면에 있어도 한가운데에서 시작하지 않는다 (다시 열어도 · 다른 사진 템플릿으로 바꿔도)
+    const firstOpen = async (label) => {
+      const pv = p.getByTestId('quick-preview'); await pv.waitFor({ timeout: 20000 }); await p.waitForTimeout(400);
+      expect(await pv.getAttribute('data-frame') === '0', `${label}: the playhead is at frame ${await pv.getAttribute('data-frame')}, not 0`);
+      const strip = p.getByTestId('strip-scene'); await strip.first().waitFor({ timeout: 10000 });
+      expect(await strip.first().getAttribute('aria-current') === 'step', `${label}: the first scene is not the selected one`);
+    };
+    await firstOpen('Build Timelapse, first open');
+    await p.reload({ waitUntil: 'networkidle' }); await p.getByTestId('photos-body').waitFor({ timeout: 10000 });
+    await firstOpen('Build Timelapse, after reload');
     await shot(p, 'P1-B1-timelapse-dark');
     await axe(p, 'editor · Build Timelapse (dark)');
     await small(p, 'editor · Timelapse', /photo|speed|Slow|Medium|Fast|switch|day|Hold|Choose/i);
