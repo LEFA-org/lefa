@@ -101,3 +101,5 @@ ORDER.push('155-media-physical-p1'); Object.assign(NEEDS, { '155-media-physical-
 ORDER.push('157-media-physical-p2'); Object.assign(NEEDS, { '157-media-physical-p2': [] });
 // Media Lab 실물 창작자 P3 (D18): Technique Tutorial(단계 · 설명 · 부품 칩 · 순서 · 8개 한도 · 번호 모양 · 시간 · Ending · 크레딧 시작 칩) · Photo carousel(슬라이드 이동 · Carousel 내보내기: 받은 zip 안의 PNG 10개와 크기 · 이미지 1개만 센다 · 서버에 올리지 않는다 · 미리보기 = 슬라이드) · 휴대폰
 ORDER.push('158-media-physical-p3'); Object.assign(NEEDS, { '158-media-physical-p3': [] });
+// Media Lab 실물 창작자 "How to shoot" (D19): Media New의 한 줄 팁과 Quick의 Shooting tips 단추가 같은 안내를 연다 (여섯 템플릿 · 칩 · 대화상자 접근성 · 팁 닫기가 이 브라우저에 남고 localStorage가 막혀도 동작 · 휴대폰 시트 · ko/ja 글 넘침 없음 · axe 라이트/다크)
+ORDER.push('159-media-physical-howto'); Object.assign(NEEDS, { '159-media-physical-howto': [] });
