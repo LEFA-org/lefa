@@ -176,7 +176,7 @@ export function StoryboardPart({ compact }: { compact?: boolean }) {
 export { hasModelScene };
 
 /** 휴대폰 Template 모드 (MLM02): 템플릿 줄 · 설정 줄(아래 시트) · "더 고치려면" 안내. 아래 탭 줄(EDM01)은 같은 시트를 연다 */
-export type TemplateSheet = 'template' | 'format' | 'length' | 'scenes' | 'tour' | 'front' | 'style' | 'text' | 'music';
+export type TemplateSheet = 'template' | 'format' | 'length' | 'scenes' | 'tour' | 'front' | 'style' | 'text' | 'music' | 'photos' | 'photolist';
 export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null; setSheet: (s: TemplateSheet | null) => void }) {
   const sh = useShellContext(); const { t, s, files, suggested, style } = sh;
   const shown = shownBindings(s);
@@ -194,6 +194,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
     ['text', t('Text'), textLine], ['music', t('Music'), music ? files[music]?.name || t('On') : t('None')],
   ];
   const sheetBody: Record<TemplateSheet, ReactNode> = {
+    photos: null, photolist: null, // 사진 템플릿의 시트는 makeit.tsx의 MakeItSheet (실물 창작자 P1)
     template: <TemplateGalleryContent sh={sh} />,
     format: <AspectPicker />, length: <LengthPicker />, text: <TextFields compact />,
     scenes: <StoryboardPart compact />,

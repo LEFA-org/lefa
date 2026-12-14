@@ -7,19 +7,27 @@
 import { ArrowRight, Box, Check, CircleHelp, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Field, IconButton, Input, Tooltip, useToast } from 'ultima-ds';
-import { createMediaProject } from '@/actions/media-projects';
+import { createMediaProject, listBuildLogPhotos } from '@/actions/media-projects';
+import { PhotoChooser } from '@/components/media/PhotoChooser';
+import '@/styles/media-physical-p1-entry.css';
 import Link from '@/components/Link';
+import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, currentTemplate, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
 import { HEVC_NOTICE, groupRefusals, phoneFormatRefusal } from '@api/lib/media-physical-config';
 import type { WizardWork } from '@api/lib/media-projects';
+import type { BuildLogPhoto } from '@api/lib/media-buildlog';
+import { PHYSICAL_CONFIG } from '@api/lib/media-physical-p1-config';
+import { startTemplateFor } from '@api/lib/media-scene/photo-templates';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
 import type { BrandPreset } from '@api/lib/media-brands';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 import { uploadForm, type Picked } from '@/lib/media/upload';
 
+/** 고른 작품의 Build Log 사진 (실물 창작자 P1 · D16 A): 읽는 중 · 못 읽음 · 읽음 */
+type BuildLog = { state: 'idle' | 'loading' | 'error' } | { state: 'ready'; photos: BuildLogPhoto[]; posts: number; workPhotos: number };
 type Sample = { id: string; title: string; cover: string | null; parts: number | null };
 type Source = 'work' | 'upload' | 'photos' | 'sample';
 
@@ -38,7 +46,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 
 
 export function NewProject({ works, samples, brands = [], tour = false }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[]; tour?: boolean }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2>(() => (sp.get('log') === '1' && sp.get('source') === 'work' && sp.get('work') && works.some((w) => w.id === sp.get('work') && (w.model !== 'none' || w.photos > 0)) ? 2 : 1));
   // 만들기 둘러보기 1~2단계: 처음 연 사람에게 한 번만 저절로 (로더의 tour), 위 오른쪽 ?로 다시. 둘러보기가 화면을 옮기고 이름을 채우므로 시작 때의 모습을 기억했다 닫을 때 돌려 놓는다
   const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
   const beforeTour = useRef<{ step: 1 | 2; title: string } | null>(null);
@@ -55,6 +63,22 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   // ?source=work&work=<작품> (작품 페이지 · Work editor의 "Make a video"): 그 작품을 골라 둔다
   const [workId, setWorkId] = useState<string | null>(() => usable.find((w) => w.id === sp.get('work'))?.id ?? usable[0]?.id ?? null);
   const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
+  // Build Log 사진 (작품을 고르면 읽는다 — 늦게 온 옛 응답은 버린다). 처음에는 한도까지 모두 고른 상태 · 한도 밖은 잠긴다
+  const [log, setLog] = useState<BuildLog>({ state: 'idle' }); const [picked, setPicked] = useState<string[]>([]); const [logTry, setLogTry] = useState(0);
+  // ?log=1 (작품 페이지의 "Make a progress video"): Source 단계를 건너뛰고 Setup부터. 이 작품에 Build Log 사진이 없으면 Source 단계로 돌아온다
+  const deepLog = useRef(sp.get('log') === '1' && sp.get('source') === 'work' && !!sp.get('work') && !!usable.find((w) => w.id === sp.get('work')));
+  useEffect(() => {
+    if (source !== 'work' || !workId) { setLog({ state: 'idle' }); return; }
+    let live = true; setLog({ state: 'loading' });
+    void listBuildLogPhotos(workId).then((r) => {
+      if (!live) return;
+      if ('error' in r) { setLog({ state: 'error' }); if (deepLog.current) { deepLog.current = false; setStep(1); } return; }
+      setLog({ state: 'ready', photos: r.photos, posts: r.posts, workPhotos: r.workPhotos });
+      setPicked(r.photos.slice(0, PHYSICAL_CONFIG.maxPhotos).map((x) => x.mediaId));
+      if (deepLog.current) { deepLog.current = false; if (!r.photos.length) setStep(1); }
+    }).catch(() => { if (live) { setLog({ state: 'error' }); if (deepLog.current) { deepLog.current = false; setStep(1); } } });
+    return () => { live = false; };
+  }, [source, workId, logTry]);
   const [files, setFiles] = useState<File[]>([]);
   // 모델 파일 하나 (Upload a model). 고르자마자 이름 · 크기 · 파일 머리를 본다 — 안 되면 쉬운 말로, 파일은 담지 않는다
   const [model, setModel] = useState<File | null>(null); const [modelError, setModelError] = useState<string | null>(null);
@@ -64,7 +88,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   const template = isTemplateSlug(urlTemplate) ? urlTemplate : null;
   const [aspect, setAspect] = useState<MediaProjectAspect>('9:16');
   const [duration, setDuration] = useState<number>(20);
-  const [title, setTitle] = useState(''); const touched = useRef(false);
+  const [title, setTitle] = useState(() => (sp.get('log') === '1' && sp.get('source') === 'work' ? (works.find((w) => w.id === sp.get('work'))?.title ?? '').slice(0, TITLE_MAX) : '')); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   // "Use brand" (ML-105): 고르지 않음('') 또는 내 프리셋
   const [brandId, setBrandId] = useState('');
@@ -80,7 +104,11 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
   const cover = source === 'work' ? work?.cover ?? null : source === 'sample' ? sample?.cover ?? null : source === 'photos' ? fileUrl : null;
   const sourceName = source === 'work' ? work?.title : source === 'sample' ? sample?.title : source === 'upload' ? (model ? modelTitle(model.name) : t('3D model')) : t('Photos');
-  const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) : source === 'sample' ? !!sample : source === 'photos' ? files.some((f) => !isAudioFile(f)) : !!model;
+  // Build Log 모드: 읽은 사진이 있을 때 (한 장도 안 골랐고 3D 모델이 있으면 예전처럼 모델로). 대체 모드: 진행 글이 없거나 못 읽었을 때 — 작품 사진(날짜 없음)을 쓴다
+  const logMode = source === 'work' && log.state === 'ready' && log.photos.length > 0;
+  const logLoading = source === 'work' && !!workId && log.state === 'loading';
+  const withLog = logMode && picked.length > 0;
+  const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) && !logLoading && (!logMode || picked.length > 0 || work.model !== 'none') : source === 'sample' ? !!sample : source === 'photos' ? files.some((f) => !isAudioFile(f)) : !!model;
   const goStep = (n: 1 | 2) => {
     if (n === 2 && !touched.current) setTitle((sourceName ?? t('Untitled')).slice(0, TITLE_MAX));
     setError(null); setStep(n);
@@ -114,7 +142,12 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
         form = r.form;
       }
       if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
-      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, duration, title, ...(brandId ? { brandId } : {}), ...(template ? { template } : {}) }, form);
+      // 사진 템플릿 (실물 창작자 P1): Build Log로 시작하면 3장 이상은 Build Timelapse, 딱 2장은 Before & After를 골라 둔다. ?template=이 있으면 그것이 먼저.
+      // 진행 글이 없는 작품은 작품 사진(날짜 없음)이 3장 이상일 때만 — 3D 모델이 있는 작품의 기본(시네마틱)은 그대로 둔다
+      const start = source !== 'work' ? null : withLog ? startTemplateFor(picked.length) : log.state === 'ready' && !logMode && work?.model === 'none' ? startTemplateFor(work.photos) : null;
+      const startSlug = start ? start.replace(/-/g, '_') : null;
+      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, duration, title, ...(brandId ? { brandId } : {}),
+        ...(template ? { template } : startSlug ? { template: startSlug } : {}), ...(withLog ? { buildLog: picked } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
       if (r.hevc?.length) toast({ title: t(HEVC_NOTICE, { name: r.hevc.join(', ') }), tone: 'info' });
@@ -178,6 +211,35 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
             )}
             <p className="lf-caption">{t('Only your own works are listed. A private work stays private: the video isn’t shared unless you choose to.')}</p>
           </section>
+        )}
+        {source === 'work' && work && (
+          <>
+            {log.state === 'loading' && <p className="lf-panel lf-muted" role="status" data-testid="buildlog-loading">{t('Loading photos…')}</p>}
+            {log.state === 'error' && (
+              <section className="lf-panel lf-row lf-row--between lf-pc-state" role="alert" data-testid="buildlog-error">
+                <span>{t('Couldn’t load the Build Log photos. Try again.')}</span>
+                <Button size="sm" variant="secondary" onClick={() => setLogTry((n) => n + 1)}>{t('Try again')}</Button>
+              </section>
+            )}
+            {log.state === 'ready' && log.photos.length > 0 && (
+              <PhotoChooser photos={log.photos.map((x) => ({ id: x.mediaId, url: x.url, date: x.date, width: x.width, height: x.height }))} selected={picked} onChange={setPicked} max={PHYSICAL_CONFIG.maxPhotos}
+                title={t('Build Log photos ({n})', { n: log.photos.length })} note={t('Oldest first, from your progress posts. Photos from hidden posts are left out.')} />
+            )}
+            {log.state === 'ready' && log.photos.length === 0 && log.posts === 0 && (
+              <section className="lf-panel lf-stack lf-pc-state" data-testid="buildlog-no-posts">
+                <b>{t('No progress posts yet')}</b>
+                {work.photos > 0 && <p className="lf-caption">{t('Your work’s {n} photos are used instead. They have no dates, so there are no day labels.', { n: work.photos })}</p>}
+                <span><LinkButton href={`/studio/posts/new?project=${work.id}`} variant="secondary">{t('Write a progress post')}</LinkButton></span>
+              </section>
+            )}
+            {log.state === 'ready' && log.photos.length === 0 && log.posts > 0 && (
+              <section className="lf-panel lf-stack lf-pc-state" data-testid="buildlog-no-photos">
+                <b>{t('No photos yet')}</b>
+                <p className="lf-caption">{t('Add photos to a progress post, then they show up here.')}</p>
+                <span><LinkButton href={`/studio/posts/new?project=${work.id}`} variant="secondary">{t('Write a progress post')}</LinkButton></span>
+              </section>
+            )}
+          </>
         )}
         {source === 'upload' && (
           <section className="lf-panel lf-stack" aria-labelledby="mv2-model">
@@ -243,6 +305,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
         <div className="lf-mwiz__setup">
           <div className="lf-stack" style={{ gap: 20 }}>
             <Field label={t('Project name')}><Input value={title} maxLength={TITLE_MAX} onChange={(e) => { touched.current = true; setTitle(e.currentTarget.value); }} /></Field>
+            {withLog && <p className="lf-caption" data-testid="buildlog-summary">{t('{n} Build Log photos', { n: picked.length })}</p>}
             <fieldset className="lf-mwiz__set"><legend>{t('Aspect ratio')}</legend>
               <div className="lf-mwiz__aspects">
                 {SHOWN_ASPECTS.filter((a) => (PROJECT_ASPECTS as readonly string[]).includes(a)).map((a) => (
@@ -275,7 +338,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
         {error && <p className="lf-field-error" role="alert">{error}</p>}
         <div className="lf-mwiz__bar">
           <Button onClick={() => goStep(1)}>{t('Back')}</Button>
-          <Button variant="primary" leadingIcon={<Plus size={16} />} loading={busy} disabled={!title.trim()} onClick={create}>{t('Create project')}</Button>
+          <Button variant="primary" leadingIcon={<Plus size={16} />} loading={busy} disabled={!title.trim() || logLoading} onClick={create}>{t('Create project')}</Button>
         </div>
       </>}
     </div>

@@ -24,6 +24,11 @@ export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose,
   hero_reveal: { purpose: 'showcase', name: 'Model Tour' },
   assembly_preview: { purpose: 'build', name: 'Assembly Preview' },
 };
+/** 사진 템플릿 (실물 창작자 P1 — media-scene/photo-templates): 3D 모델 없이 작품의 Build Log 사진으로. 새 프로젝트의 "Make a progress video"가 고른다 */
+export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
+  build_timelapse: { purpose: 'build', name: 'Build Timelapse' },
+  before_after: { purpose: 'build', name: 'Before & After' },
+};
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
 /**
@@ -39,7 +44,7 @@ export const templateOf = (raw: string) => {
   const slug = currentTemplate(raw);
   const p = (Object.keys(TEMPLATES) as (keyof typeof TEMPLATES)[]).find((k) => TEMPLATES[k].slug === slug);
   if (p) return { purpose: p, ...TEMPLATES[p] };
-  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : null;
+  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : Object.hasOwn(PHOTO_TEMPLATES, slug) ? PHOTO_TEMPLATES[slug]! : null;
   return d ? { slug, ...d } : { purpose: 'blank' as const, ...TEMPLATES.blank };
 };
 
@@ -135,7 +140,7 @@ export function convertSteps(stage: string | null, pct: number): { label: string
 
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
 /** 만들 수 있는 템플릿 slug (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피 — 지금 slug만. 옛 slug는 currentTemplate로 먼저 바꾼다) */
-export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
+export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.hasOwn(PHOTO_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
 
 /** 이름: 앞뒤 공백 · 줄바꿈 · 제어 문자(NUL은 DB가 받지 않는다)를 정리하고 길이를 본다. 쓸 수 없으면 null */
 export function cleanTitle(v: unknown): string | null {
@@ -155,9 +160,14 @@ export function copyTitle(title: string, suffix?: unknown): string {
 export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown;
   /** 시작 템플릿 (TEMPLATES · DIRECTOR_TEMPLATES의 slug). 없으면 DEFAULT_TEMPLATE */
   template?: unknown;
+  /**
+   * 작품에서 시작할 때(source 'work') Build Log 사진 (실물 창작자 P1): 고른 사진의 media id 목록(글 날짜순으로 담긴다) 또는 'all'(한도까지 전부). 없으면 예전처럼 작품 사진.
+   * 있으면 작품 사진 대신 이 사진들을 담는다 — 같은 media를 가리키고 글 날짜가 meta.date로 간다
+   */
+  buildLog?: unknown;
   /** @deprecated 목적 단계를 없앴다. 화면을 새로 받지 못한 옛 클라이언트가 보내는 값만 받아(template이 없을 때 그 목적의 기본 템플릿으로) 잇는다. 1~2번 배포 뒤 지운다 */
   purpose?: unknown };
-export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null };
+export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog?: string[] | 'all' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 새 프로젝트 입력 정리. 모르는 값은 받지 않는다(기본값으로 바꾸지 않는다) — 화면이 고른 것과 다른 것이 저장되지 않게 */
@@ -174,13 +184,17 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
   if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
   const brandId = typeof r.brandId === 'string' ? r.brandId : null;
+  // Build Log 사진: 작품에서 시작할 때만, 'all' 또는 media id 목록 (모양이 틀리면 받지 않는다 — 다른 것이 담기지 않게)
+  const log = r.buildLog;
+  if (log != null && log !== 'all' && !(Array.isArray(log) && log.every((v) => typeof v === 'string' && UUID.test(v)))) return { error: 'Choose photos from your Build Log.' };
+  const buildLog = r.source === 'work' && log != null ? (log === 'all' ? ('all' as const) : (log as string[])) : null;
   // template이 없고 옛 클라이언트의 purpose만 있으면 그 목적의 템플릿 (지운 build · technical 목적은 쇼케이스 — 템플릿 통합 A)
   const legacy = typeof r.purpose === 'string' ? (Object.hasOwn(TEMPLATES, r.purpose) ? TEMPLATES[r.purpose as keyof typeof TEMPLATES].slug : r.purpose === 'build' || r.purpose === 'technical' ? DEFAULT_TEMPLATE : null) : null;
   // 옛 slug(지운 템플릿 — 옛 "Use template" 주소)는 옮겨 간 템플릿으로 만든다
   const asked = typeof r.template === 'string' ? currentTemplate(r.template) : r.template;
   const template = asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
   if (!template) return { error: 'That template isn’t available.' };
-  return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId } };
+  return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId, ...(buildLog ? { buildLog } : {}) } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;

@@ -22,7 +22,7 @@ import { PreviewText } from '../editor/TextLayer';
 import '@/styles/media-w3h.css';
 
 type Render = typeof import('@/lib/media/render');
-export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null };
+export type QuickFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null; width?: number | null; height?: number | null };
 export type PreviewHandle = { seek: (frame: number) => void; pause: () => void };
 type Props = {
   snapshot: ProjectSnapshot; files: Record<string, QuickFile>; title: string; safeZone: boolean; grid: boolean; compact?: boolean;

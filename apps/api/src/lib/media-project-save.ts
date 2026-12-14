@@ -12,7 +12,7 @@ import { EDITOR_CONFIG } from './media-editor-config';
 import { currentTemplate, templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
-  MEDIA_TEMPLATES, SCENE_LIMITS, assemblySceneOf, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, fitEndingLink, forgetAsset, markBuiltWhileConverting, migrateSnapshot, resolveTemplateSlug, validateSnapshot,
+  MEDIA_TEMPLATES, SCENE_LIMITS, assemblySceneOf, isPhotoTemplate, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, fitEndingLink, forgetAsset, markBuiltWhileConverting, migrateSnapshot, resolveTemplateSlug, validateSnapshot,
   type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
@@ -58,7 +58,11 @@ function templateSnapshot({ project: p, modelAssetId, creator, model }: Snapshot
   const hasModel = !!modelAssetId && (p.model?.state === 'ready' || p.model?.state === 'converting');
   // 로고는 장면이 아니라 얹는 그림 (템플릿의 로고 자리). 사진이 없으면 영상이 장면이 된다 — 영상만 있는 프로젝트도 빈 장면이 아니다
   const logo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role === 'logo')?.id ?? null;
-  const photos = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready' && a.id !== logo).map((a) => a.id);
+  // 사진 템플릿(실물 창작자 P1)은 Build Log 날짜가 있는 사진이 있으면 그것만 (날짜 없는 작품 사진이 섞이면 Day 글자를 못 쓴다). 날짜는 자산에 실려 Day n을 센다
+  const stills = p.assets.filter((a) => a.kind === 'image' && a.status === 'ready' && a.id !== logo);
+  const photoDates = Object.fromEntries(stills.flatMap((a) => (a.date ? [[a.id, a.date] as const] : [])));
+  const slug0 = sceneTemplateSlug(p.template);
+  const photos = (isPhotoTemplate(slug0) && stills.some((a) => a.date) ? stills.filter((a) => a.date) : stills).map((a) => a.id);
   const videos = p.assets.filter((a) => a.kind === 'video' && a.status === 'ready').map((a) => a.id);
   // 만들 때 함께 올린 음원이 있으면 첫 음원을 영상 전체에 깐다 (템플릿 음악과 같은 소리 크기 · 끝 페이드)
   const music = p.assets.find((a) => a.kind === 'audio' && a.status === 'ready')?.id ?? null;
@@ -67,12 +71,12 @@ function templateSnapshot({ project: p, modelAssetId, creator, model }: Snapshot
   if (slug) {
     // 조립 단계: 변환이 알려 준 값, 변환 중이면 올릴 때 원본에서 센 값 (buildStepsOf — 단계가 있는 파일은 변환을 기다리지 않고 실제 조립 장면으로)
     const built = buildProjectFromTemplate(slug, {
-      aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, videos, logoAssetId: logo, musicAssetId: music,
+      aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, videos, photoDates, logoAssetId: logo, musicAssetId: music,
       title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: buildStepsOf(p.model) ?? false,
       ...(hasModel && model ? { model } : {}),
     }).snapshot;
     // 변환 중에 만든 것은 적어 둔다 — 모델이 준비되면 화면이 다시 적용할지 묻는다 (편집기 D5 결정 9 · media-scene/template-state)
-    return hasModel && p.model?.state === 'converting' ? markBuiltWhileConverting(built) : built;
+    return hasModel && p.model?.state === 'converting' && !isPhotoTemplate(slug) ? markBuiltWhileConverting(built) : built; // 사진 템플릿은 모델을 쓰지 않아 다시 적용할 것이 없다
   }
   const s = emptySnapshot({ aspect: p.aspect, seconds, work: { title: p.title, creator, partCount: p.model?.parts ?? null } });
   const assets: AssetRef[] = [...(hasModel ? [{ id: modelAssetId!, kind: 'model' as const }] : []), ...photos.map((id) => ({ id, kind: 'image' as const })), ...videos.map((id) => ({ id, kind: 'video' as const }))];

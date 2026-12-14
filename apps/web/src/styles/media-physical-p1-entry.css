@@ -1,0 +1,12 @@
+/* 작품 페이지 Build Log 탭의 "Make a progress video" (실물 창작자 P1 · D16 E): 데스크톱은 머리줄의 정렬 왼쪽 단추(높이 44), 폰은 탭 밑 전체 폭 단추(높이 48) */
+.lf-pv__desk .ult-button { min-height: 44px; }
+.lf-pv__phone { display: none; }
+@media (max-width: 640px) {
+  .lf-pv__desk { display: none; }
+  .lf-pv__phone { display: block; }
+  .lf-pv__phone .ult-button { min-height: 48px; width: 100%; justify-content: center; }
+}
+
+/* Media New: Build Log 사진 카드 아래 상태 줄 (진행 글 없음 · 사진 없음 · 못 읽음) — 단추는 44px 이상 */
+.lf-pc-state .ult-button, .lf-pc-state button { min-height: 44px; }
+@media (max-width: 640px) { .lf-pc-state .ult-button, .lf-pc-state button { min-height: 48px; } }

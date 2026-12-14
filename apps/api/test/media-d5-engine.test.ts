@@ -19,7 +19,8 @@ import { applyStyle, previewTemplateSwitchStyled } from '../src/lib/media-scene/
 import { gridModel } from './media-scene-fixture';
 
 const FPS = 30;
-const SLUGS = MEDIA_TEMPLATES.map((t) => t.slug);
+// 사진 템플릿(실물 창작자 P1 — photoFirst)은 3D 모델 매트릭스가 아니라 test/media-physical-p1에서
+const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug);
 const model = gridModel({ steps: true });
 const flat = gridModel({ steps: false });
 const B = model.bounds;

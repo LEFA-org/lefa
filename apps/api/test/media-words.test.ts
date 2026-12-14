@@ -157,7 +157,7 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
   });
 
   it('brand outro + handle + the person’s words: one call to action, the quality check has no “too many” advice, in all templates', () => {
-    for (const t of MEDIA_TEMPLATES) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) {
       const s = brand(take(setEndingLine(build(t.slug as MediaTemplateSlug, '9:16'), 'Instructions at my shop')), 'unchanged').snapshot;
       expect(callsToAction(s), t.slug).toEqual([]);
       expect(ctaClips(s).length, t.slug).toBe(1);
@@ -216,7 +216,7 @@ describe('9:16 safe zone follows the Instagram Reels UI (Meta ad guide: top 14%,
     expect(Math.abs(65 / W - 0.06)).toBeLessThan(0.002);
   });
   it('every text of every template at every aspect stays inside, and in 9:16 above y = 1248 and below y = 269', () => {
-    for (const t of MEDIA_TEMPLATES) for (const a of MEDIA_ASPECTS) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) for (const a of MEDIA_ASPECTS) {
       const s = take(setEndingLine(build(t.slug as MediaTemplateSlug, a, { dimensions: { length: 10, width: 8, height: 6, unit: 'cm' } }), 'Instructions in my shop'));
       const [w, h] = MEDIA_CONFIG.image.size[a];
       for (const tr of s.tracks) if (tr.type === 'text') for (const c of tr.clips) {
@@ -228,7 +228,7 @@ describe('9:16 safe zone follows the Instagram Reels UI (Meta ad guide: top 14%,
   });
   it('the ending card text sits above y = 1248, and the model keeps at least half the safe width without covering any text, in every template and aspect', () => {
     const bounds = { min: [-190, 0, -120], max: [190, 230, 120] } as Bounds;
-    for (const t of MEDIA_TEMPLATES) for (const a of MEDIA_ASPECTS) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) for (const a of MEDIA_ASPECTS) {
       const s = take(setEndingLine(build(t.slug as MediaTemplateSlug, a, { dimensions: { length: 10, width: 8, height: 6, unit: 'cm' } }), 'Instructions in my shop'));
       const safe = safeZoneRect(a);
       const boxes = sceneTextBoxes(s, lastOf(s), null).map((x) => x.box);

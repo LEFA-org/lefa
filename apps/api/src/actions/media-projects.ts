@@ -4,16 +4,39 @@ import { getViewer } from '@api/lib/auth';
 import * as p from '@api/lib/media-projects';
 import { cancelProjectConversion } from '@api/lib/media-conversion';
 import type { CreateInput } from '@api/lib/media-project-config';
+import { buildLogPhotos } from '@api/lib/media-buildlog';
+import { isUuid } from '@api/lib/analytics-events';
 import { revalidatePath } from '@api/request';
 
 export type { ProjectError, ProjectErrorCode } from '@api/lib/media-projects';
 export type { CreateInput } from '@api/lib/media-project-config';
 const SIGNED_OUT: p.ProjectError = { error: 'Log in first.', code: 'NOT_FOUND' };
+const NOT_FOUND_WORK: p.ProjectError = { error: 'That work wasn’t found.', code: 'NOT_FOUND' };
 
 /** 새 프로젝트. 사진 · 동영상으로 시작하면 files('files')에, 모델 파일로 시작하면 files('model')에 파일을 담아 보낸다 */
 export async function createMediaProject(input: CreateInput, files?: FormData | null) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.createProject(v.id, input, files);
+  if ('ok' in r) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 새 프로젝트 "Build Log photos (n)" (실물 창작자 P1): 내 작품의 진행 글 사진을 날짜순으로. 내 작품이 아니면 NOT_FOUND */
+export async function listBuildLogPhotos(workId: string) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  if (!isUuid(workId)) return NOT_FOUND_WORK;
+  const r = await buildLogPhotos(v.id, workId);
+  return r ? ({ ok: true, ...r } as const) : NOT_FOUND_WORK;
+}
+/** 편집기 "Choose photos": 이어진 작품의 Build Log 사진과 이미 이 프로젝트에 든 것 (media id → 파일 행 id) */
+export async function listProjectBuildLog(id: string) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  return p.projectBuildLog(v.id, id);
+}
+/** 편집기 "Choose photos": 고른 Build Log 사진을 프로젝트에 더한다 (같은 사진을 가리킨다 — 복사 없음) */
+export async function addMediaProjectBuildLog(id: string, mediaIds: string[]) {
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await p.addBuildLogPhotos(v.id, id, mediaIds);
   if ('ok' in r) revalidatePath('/studio/media');
   return r;
 }

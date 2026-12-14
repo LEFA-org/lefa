@@ -21,7 +21,7 @@ import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
-import { assetInUse, forgetAsset, type ProjectSnapshot } from './media-scene';
+import { assetInUse, forgetAsset, isDay, type ProjectSnapshot } from './media-scene';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
 import { parseAudioBeats, type AudioBeats } from './media-scene/beats';
 import { withWorkLink } from './media-scene/ending';
@@ -29,6 +29,7 @@ import { uniqueSlug } from './projects';
 import { createRevision, uploadBlocked } from './revision-upload';
 import { mediaUrl, remove } from './storage';
 import { MEDIA_LAB_ORIGIN, studioWork } from './visibility';
+import { BUILDLOG_MAX, buildLogAsset, buildLogPhotos, chooseBuildLog, type BuildLogList, type BuildLogPhoto } from './media-buildlog';
 
 export type ProjectErrorCode = 'NOT_FOUND' | 'BAD_INPUT' | 'REVISION_CONFLICT' | 'BUSY' | 'INVALID_FORMAT' | 'LIMIT' | 'RATE_LIMITED' | 'IN_USE';
 export type ProjectError = { error: string; code: ProjectErrorCode; revision?: number };
@@ -107,6 +108,8 @@ export async function listProjects(userId: string, o: ListOptions = {}): Promise
 export type ProjectAsset = {
   id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; bytes: number | null; status: 'pending' | 'ready' | 'failed';
   url: string | null; durationS: number | null; error: string | null; fromWork: boolean;
+  /** Build Log 글에서 가져온 사진 (실물 창작자 P1 — 같은 media를 가리키고 날짜는 글 날짜 YYYY-MM-DD). 아니면 false · null */
+  fromBuildlog?: boolean; date?: string | null;
   /** 영상의 첫 화면 그림 (올릴 때 브라우저가 그린 것, 없으면 null) · 크기 · 코덱(파일 머리에서 읽은 것 — 모르면 null) */
   poster?: string | null; width?: number | null; height?: number | null; codec?: string | null;
   /** 'logo' = 이 프로젝트의 로고 (사진 하나) */
@@ -177,7 +180,8 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
     assets: assets.map((a) => ({
       id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: a.status as ProjectAsset['status'],
       url: a.status === 'ready' ? url(a.storage_key) : null, durationS: (a.media_duration as number | null) ?? null,
-      error: ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work',
+      error: ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work' || (a.meta as Record<string, unknown>)?.from === 'buildlog',
+      ...((a.meta as Record<string, unknown>)?.from === 'buildlog' ? { fromBuildlog: true, date: isDay((a.meta as Record<string, unknown>).date) ? (a.meta as Record<string, string>).date! : null } : {}),
       poster: a.status === 'ready' ? url(a.poster_key) : null, width: (a.media_width as number | null) ?? null, height: (a.media_height as number | null) ?? null,
       codec: ((a.meta as Record<string, unknown>)?.codec as string | undefined) ?? null, role: (a.meta as Record<string, unknown>)?.role === 'logo' ? 'logo' : null,
       ...(a.kind === 'audio' ? { beats: parseAudioBeats((a.meta as Record<string, unknown>)?.beats) } : {}),
@@ -303,8 +307,17 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     if (!w) return { error: 'That work wasn’t found.', code: 'NOT_FOUND' }; // 남의 작품(공개된 것도)은 고를 수 없다
     workId = i.workId; modelRevisionId = w.revisionId;
     if (w.revisionId) assets.push({ kind: 'model', name: w.title, revisionId: w.revisionId, status: assetStatus(w.ready, w.failed), meta: { version: w.version, from: 'work' } });
-    w.photos.forEach((p) => assets.push({ kind: p.kind, name: '', mediaId: p.id, bytes: p.bytes, status: 'ready', meta: { from: 'work' } }));
-    if (!w.revisionId && !w.photos.length) return { error: 'This work has no 3D model or photos yet. Add some in Work editor first.', code: 'BAD_INPUT' };
+    if (i.buildLog) {
+      // Build Log 사진 (실물 창작자 P1): 작품 사진 대신 진행 글의 사진을 글 날짜순으로 — 같은 media를 가리킨다 (복사 없음 · 프로젝트를 지워도 원본은 남는다)
+      const log = await chooseBuildLog(userId, i.workId!, i.buildLog === 'all' ? null : i.buildLog, db);
+      if (!log.ok) return log.reason === 'not-found' ? { error: 'That work wasn’t found.', code: 'NOT_FOUND' } : log.reason === 'too-many' ? { error: `A video can use up to ${BUILDLOG_MAX} photos. Deselect one to pick another.`, code: 'LIMIT' }
+        : { error: 'Those photos aren’t in this work’s Build Log. Reload and pick again.', code: 'BAD_INPUT' };
+      log.photos.forEach((p) => assets.push(buildLogAsset(p)));
+      if (!w.revisionId && !log.photos.length) return { error: 'This work has no Build Log photos yet. Add some to a progress post first.', code: 'BAD_INPUT' };
+    } else {
+      w.photos.forEach((p) => assets.push({ kind: p.kind, name: '', mediaId: p.id, bytes: p.bytes, status: 'ready', meta: { from: 'work' } }));
+    }
+    if (!w.revisionId && !assets.length) return { error: 'This work has no 3D model or photos yet. Add some in Work editor first.', code: 'BAD_INPUT' };
   } else if (i.source === 'sample') {
     const [s] = await sampleWorks(i.sampleId!);
     if (!s) return { error: 'That sample isn’t available.', code: 'NOT_FOUND' };
@@ -559,9 +572,9 @@ function uploadForm(form: FormData | null | undefined) {
   return { list, logo: form?.get('role') === 'logo' };
 }
 
-/** 지금 프로젝트에 있는 종류별 수 (실패한 것은 세지 않는다) */
+/** 지금 프로젝트에 있는 종류별 수 (실패한 것 · Build Log 글에서 가리켜 온 사진은 세지 않는다 — 한도는 업로드 기준이고 Build Log 사진은 한 장면 한도(maxPhotos)가 따로 있다) */
 async function assetCounts(id: string, x: Exec): Promise<Record<UploadKind, number>> {
-  const rows = await x.execute(sql`select kind, count(*)::int as n from media_project_assets where project_id = ${id} and status <> 'failed' group by kind`) as unknown as { kind: string; n: number }[];
+  const rows = await x.execute(sql`select kind, count(*)::int as n from media_project_assets where project_id = ${id} and status <> 'failed' and coalesce(meta->>'from', '') <> 'buildlog' group by kind`) as unknown as { kind: string; n: number }[];
   const n = (k: UploadKind) => rows.find((r) => r.kind === k)?.n ?? 0;
   return { image: n('image'), video: n('video'), audio: n('audio') };
 }
@@ -581,6 +594,41 @@ async function dropUnusedMedia(userId: string, ids: string[]) {
     for (const g of gone) { keys.push(g.storage_key); if (g.poster_key) keys.push(g.poster_key); }
   });
   for (const k of keys) await remove(k).catch(() => {});
+}
+
+/** 프로젝트가 이어진 작품의 Build Log 사진 + 이미 이 프로젝트에 든 것의 파일 행 id (편집기 "Choose photos"). 내 프로젝트가 아니거나 작품에 이어지지 않았으면 NOT_FOUND */
+export async function projectBuildLog(userId: string, id: unknown): Promise<ProjectResult<{ log: BuildLogList; have: Record<string, string> }>> {
+  if (!isUuid(id)) return NOT_FOUND;
+  const [p] = await db.execute(sql`select work_id from media_projects where id = ${id} and owner_id = ${userId}`) as unknown as { work_id: string | null }[];
+  if (!p?.work_id) return NOT_FOUND;
+  const log = await buildLogPhotos(userId, p.work_id, db); if (!log) return NOT_FOUND;
+  const have = await db.execute(sql`select id, media_id from media_project_assets where project_id = ${id} and kind = 'image' and media_id is not null`) as unknown as { id: string; media_id: string }[];
+  return { ok: true, log, have: Object.fromEntries(have.map((h) => [h.media_id, h.id])) };
+}
+
+/**
+ * 편집기 "Choose photos": 고른 Build Log 사진(media id)을 이 프로젝트에 더한다 (이미 든 것은 그대로). 주인만 · 이어진 작품의 진행 글 사진만 (남의 · 숨긴 · 가린 글 사진은 거절).
+ * 같은 media를 가리킨다 (복사 없음 · meta { from 'buildlog', date }) — 프로젝트를 지워도 원본은 남는다. 돌려주는 assets = 고른 사진마다 (media id → 파일 행 id · 날짜). 장면 그래프 · revision은 건드리지 않는다 (편집기가 장면에 넣는다)
+ */
+export async function addBuildLogPhotos(userId: string, id: unknown, mediaIds: unknown): Promise<ProjectResult<{ assets: { mediaId: string; assetId: string; date: string }[] }>> {
+  if (!isUuid(id) || !Array.isArray(mediaIds) || !mediaIds.every((m) => isUuid(m))) return NOT_FOUND;
+  const r = await db.transaction(async (tx): Promise<ProjectResult<{ assets: { mediaId: string; assetId: string; date: string }[] }>> => {
+    const [p] = await tx.execute(sql`select work_id from media_projects where id = ${id} and owner_id = ${userId} for update`) as unknown as { work_id: string | null }[];
+    if (!p?.work_id) return NOT_FOUND;
+    const log = await chooseBuildLog(userId, p.work_id, mediaIds as string[], tx);
+    if (!log.ok) return log.reason === 'too-many' ? { error: `A video can use up to ${BUILDLOG_MAX} photos. Deselect one to pick another.`, code: 'LIMIT' } : { error: 'Those photos aren’t in this work’s Build Log. Reload and pick again.', code: 'BAD_INPUT' };
+    const have = await tx.execute(sql`select id, media_id from media_project_assets where project_id = ${id} and kind = 'image' and media_id is not null`) as unknown as { id: string; media_id: string }[];
+    const known = new Map(have.map((h) => [h.media_id, h.id]));
+    const fresh = log.photos.filter((x: BuildLogPhoto) => !known.has(x.mediaId));
+    if (fresh.length) {
+      const [pos] = await tx.execute(sql`select coalesce(max(position) + 1, 0)::int as n from media_project_assets where project_id = ${id}`) as unknown as { n: number }[];
+      const rows = await tx.insert(mediaProjectAssets).values(fresh.map((x, n) => ({ ...buildLogAsset(x), projectId: id as string, position: (pos?.n ?? 0) + n }))).returning({ id: mediaProjectAssets.id, mediaId: mediaProjectAssets.mediaId });
+      for (const row of rows) known.set(row.mediaId!, row.id);
+      await tx.execute(sql`update media_projects set updated_at = now() where id = ${id}`);
+    }
+    return { ok: true, assets: log.photos.map((x: BuildLogPhoto) => ({ mediaId: x.mediaId, assetId: known.get(x.mediaId)!, date: x.date })) };
+  });
+  return r;
 }
 
 export type AddedAsset = { id: string; kind: UploadKind; name: string };

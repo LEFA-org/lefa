@@ -20,6 +20,7 @@ import { aspectRatio, detailSlots } from '@api/lib/media-scene';
 import { clipBeatFrames } from '@api/lib/media-scene/beats';
 import { SHELL_CONFIG } from './config';
 import { TemplateGalleryContent } from './gallery';
+import { PhotoStrip } from './photo-parts';
 import { Backgrounds, Content, Front, LengthPicker, MusicPicker, StoryboardPart, TextFields, hasModelScene } from './template-parts';
 import type { Shell } from './useShell';
 
@@ -36,7 +37,7 @@ export function TemplateGallery({ sh }: SlotProps) {
     <aside className="lf-ed5-col lf-ed5-col--left lf-mq-side" aria-label={t('Templates')}>
       <div className="lf-c5-head">
         <h2 className="lf-mq-h">{t('Templates')}</h2>
-        <span className="lf-caption">{converting ? t('Your model is still converting. You can pick a template now.') : t('Shown with your model. Pick one to start.')}</span>
+        <span className="lf-caption">{converting ? t('Your model is still converting. You can pick a template now.') : p.model ? t('Shown with your model. Pick one to start.') : t('Shown with your photos. Pick one to start.')}</span>
       </div>
       <TemplateGalleryContent sh={sh} />
     </aside>
@@ -95,6 +96,8 @@ export function SceneStrip({ sh }: SlotProps) {
     return sc.kind === 'media' ? (f?.kind === 'video' ? f.poster ?? null : f?.url ?? null) : thumbs[id] ?? null;
   }, [scenes, files, thumbs]);
   return (
+    <>
+    <PhotoStrip />
     <ol className="lf-ed5-strip" aria-label={t('Scenes')} ref={list} onKeyDown={onKey} data-testid="scene-strip">
       {scenes.map((sc, i) => {
         const url = still(sc.id);
@@ -110,6 +113,7 @@ export function SceneStrip({ sh }: SlotProps) {
         );
       })}
     </ol>
+    </>
   );
 }
 
