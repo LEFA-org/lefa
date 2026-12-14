@@ -1,6 +1,6 @@
 // 실물 창작자 P1 (Build Timelapse · Before & After): 시간 → 사진 고르기 경계 프레임 · Day n · 사진 수 한도 · 순서 바꾸기 · 템플릿 만들기 · 미리보기 = 내보내기 (같은 evaluate()). 순수 — DB · 브라우저 없음
 import { describe, expect, it } from 'vitest';
-import { PHYSICAL_CONFIG } from '../src/lib/media-physical-config';
+import { PHYSICAL_CONFIG } from '../src/lib/media-physical-p1-config';
 import {
   PHOTO_TEMPLATE_SLUGS, SEQUENCE_MAX, applyTemplate, beforeAfterOf, blendFrames, buildProjectFromTemplate, capPhotos, dayLabelState, dayNumber, daysBetween, evaluate, isDateOrdered, moveItem, moveTimelapsePhoto,
   oddShapes, removeTimelapsePhoto, sequenceFrames, sequenceIndex, sequencePick, sequenceStartFrame, setBeforeAfterLabels, setBeforeAfterPhoto, setTimelapseDays, setTimelapseHold, setTimelapsePhotos,

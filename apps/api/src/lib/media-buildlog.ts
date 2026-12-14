@@ -7,7 +7,7 @@
 import { sql } from 'drizzle-orm';
 import { mediaProjectAssets } from '@lefa/db';
 import { db } from './db';
-import { PHYSICAL_CONFIG } from './media-physical-config';
+import { PHYSICAL_CONFIG } from './media-physical-p1-config';
 import { isDay } from './media-scene/photo-sequence';
 import { mediaUrl } from './storage';
 import { studioWork } from './visibility';

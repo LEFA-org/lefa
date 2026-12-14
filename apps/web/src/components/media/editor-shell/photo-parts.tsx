@@ -8,7 +8,7 @@ import { PhotoChooser, type ChooserPhoto } from '@/components/media/PhotoChooser
 import type { QuickFile } from '@/components/media/quick/QuickPreview';
 import { useRouter } from '@/lib/navigation';
 import type { T } from '@/lib/i18n';
-import { PHYSICAL_CONFIG, PHYSICAL_SPEEDS, type PhysicalSpeed } from '@api/lib/media-physical-config';
+import { PHYSICAL_CONFIG, PHYSICAL_SPEEDS, type PhysicalSpeed } from '@api/lib/media-physical-p1-config';
 import {
   addPhotoAssets, assetDate, beforeAfterOf, dayLabelState, isPhotoTemplate, moveItem, moveTimelapsePhoto, oddShapes, projectPhotoIds, removeTimelapsePhoto, resolveTemplateSlug, sequenceStartFrame,
   setBeforeAfterLabels, setBeforeAfterPhoto, setTimelapseDays, setTimelapseHold, setTimelapsePhotos, setTimelapseSpeed, swapBeforeAfter, timelapseOf,

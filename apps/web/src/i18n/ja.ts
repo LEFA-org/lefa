@@ -161,6 +161,7 @@ import { mediaCameraPanel } from './ja/media-camera-panel'; Object.assign(ja, me
 import { mediaFtTimeline } from './ja/media-ft-timeline'; Object.assign(ja, mediaFtTimeline); // Media Lab Fine-tune 타임라인 조작: 잠금 · 숨김 · 클립 메뉴 · 마커 · 단축키 시트 (슬라이스 A)
 import { mediaTextStyle } from './ja/media-text-style'; Object.assign(ja, mediaTextStyle); // Media Lab 글자 모양 · 움직임 · 글자 카드 (슬라이스 C)
 import { mediaFtDirect } from './ja/media-ft-direct'; Object.assign(ja, mediaFtDirect); // Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (크기 · 회전 · 툴바)
+import { mediaPhysical } from './ja/media-physical'; Object.assign(ja, mediaPhysical); // Media Lab 実物クリエイター P0: HEIC · MOV の案内 · 追加した HEVC 動画の案内 (日本語は下書き)
 import { mediaFtTransitions } from './ja/media-ft-transitions'; Object.assign(ja, mediaFtTransitions); // Media Lab Fine-tune 슬라이스 D: 전환 고르기 (효과 칩 · 방향 · 길이 · 모든 전환에 적용)
 import { mediaFtAudio } from './ja/media-ft-audio'; Object.assign(ja, mediaFtAudio); // Media Lab Fine-tune 슬라이스 D: 음악 줄 (파형 · 볼륨 점 · 페이드 프리셋)
 import { mediaPhysicalP1 } from './ja/media-physical-p1'; Object.assign(ja, mediaPhysicalP1); // Media Lab 실물 창작자 P1: Build Timelapse · Before & After (Build Log 사진으로 시작)

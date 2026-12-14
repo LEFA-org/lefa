@@ -1,8 +1,8 @@
 // 사진 템플릿 (실물 창작자 P1 · D16): Build Timelapse · Before & After — 3D 모델 없이 사진만으로 만든다 (photoFirst).
 // 장면 = Build Timelapse: Open(첫 사진) · Timelapse(사진 전부를 mediaSequence로 차례로) · Final(마지막 사진 + 작품 이름) / Before & After: Before · After(디졸브) · Title.
-// 영상 길이 = 사진 수 × Speed (템플릿이 길이를 고정하지 않는다 — 사진을 되풀이하지 않는다). 숫자는 모두 media-physical-config의 TBD.
+// 영상 길이 = 사진 수 × Speed (템플릿이 길이를 고정하지 않는다 — 사진을 되풀이하지 않는다). 숫자는 모두 media-physical-p1-config의 TBD.
 // 순수 — 템플릿 만들기(templates.ts buildProjectFromTemplate) · Quick의 편집(아래 ops) · 테스트가 같이 쓴다
-import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-config';
+import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import { createClip, createScene, createTrack, EMPTY_WORK, type OpResult } from './ops';
 import { dayLabelState, isDateOrdered, moveItem, SEQUENCE_MAX } from './photo-sequence';
 import {

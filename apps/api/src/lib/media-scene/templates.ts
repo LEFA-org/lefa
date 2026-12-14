@@ -9,7 +9,7 @@ import { carryCameraPaths } from './camera-path';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import { buildPhotoTemplate, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
-import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-config';
+import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
   type AnimationTrack, type AssetRef, type Box, type CameraPreset, type CameraPresetOptions, type Clip, type MediaAspect, type MediaBackground,
@@ -50,7 +50,7 @@ export type MediaTemplate = {
   director?: true;
   /**
    * 사진으로 시작하는 템플릿 (실물 창작자 P1 — ./photo-templates): 3D 모델 없이 사진만으로 만든다. 사진 프로젝트(모델 없음)의 갤러리 맨 앞에 나오고, 공개 템플릿 화면에는 나오지 않는다.
-   * durationMaxS = 길이가 사진 수 × Speed로 정해져서 카드에는 durationS–durationMaxS로 적는다 (TBD — media-physical-config)
+   * durationMaxS = 길이가 사진 수 × Speed로 정해져서 카드에는 durationS–durationMaxS로 적는다 (TBD — media-physical-p1-config)
    */
   photoFirst?: true; durationMaxS?: number;
 };

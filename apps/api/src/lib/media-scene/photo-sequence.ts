@@ -1,6 +1,6 @@
 // 사진 여러 장을 차례로 (Build Timelapse · Before & After — 실물 창작자 P1): 시간 → 사진 고르기 · Day n 글자 · 사진 수 한도 · 순서 바꾸기. 순수 — evaluate · 편집기 · 테스트가 같이 쓴다.
 // 미리보기와 내보내기는 같은 evaluate()를 거치니 여기 규칙 하나가 둘 다를 정한다
-import { PHYSICAL_CONFIG } from '../media-physical-config';
+import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
 import { MEDIA_CONFIG } from '../media-config';
 import { safeZoneRect } from './text';
 import type { AssetRef, Box, MediaAspect, MediaSequence, ProjectSnapshot, Scene, TextStyle } from './schema';
