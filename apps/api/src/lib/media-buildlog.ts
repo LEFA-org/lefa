@@ -1,7 +1,8 @@
 // 작품의 Build Log(진행 글 = posts.kind 'progress') 사진 (실물 창작자 P1 · D16): Media New의 "Build Log photos (n)" · 편집기의 "Choose photos"가 읽는다.
 // 규칙
+//  - 초안(visibility 'draft') 글은 뺀다 — 작품 페이지 Build Log 탭(postsForProject)과 같다
 //  - 내 작품만 (남의 작품 · 없는 작품은 null — 있는지도 드러내지 않는다). 숨긴(hidden_at) · 운영자가 가린(moderation) 글의 사진은 뺀다
-//  - 글 날짜순(오래된 것부터), 같은 글 안에서는 글에 놓인 순서. 날짜 = 가져온 글이면 원래 올린 날(origin.postedAt), 아니면 Lefa에 쓴 날 — YYYY-MM-DD(UTC). EXIF는 읽지 않는다 (올릴 때 이미 지웠다)
+//  - 글 날짜순(오래된 것부터), 같은 글 안에서는 글에 놓인 순서. 날짜 = 가져온 글이면 원래 올린 날(origin.postedAt), 아니면 Lefa에 쓴 날 — YYYY-MM-DD, PHYSICAL_CONFIG.dateTimeZone(한국 기준, TBD) 시간대의 날짜. EXIF는 읽지 않는다 (올릴 때 이미 지웠다)
 //  - 사진은 복사하지 않고 같은 media를 가리킨다 (media_project_assets 행 meta { from: 'buildlog', date }, uploaded 없음 → 프로젝트를 지워도 원본은 남는다)
 //  - 한 번에 쓰는 사진은 PHYSICAL_CONFIG.maxPhotos까지 (한 장면의 한도 — 장면 수 한도와 별개)
 import { sql } from 'drizzle-orm';
@@ -28,9 +29,9 @@ async function rows(userId: string, workId: string, x: Exec, ids?: string[]): Pr
   const only = ids ? sql`and m.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})` : sql``;
   const r = await x.execute(sql`
     select m.id as media_id, m.storage_key, m.width, m.height, m.bytes, po.id as post_id,
-      to_char((coalesce(nullif(po.origin->>'postedAt', '')::timestamptz, po.created_at) at time zone 'UTC')::date, 'YYYY-MM-DD') as day
+      to_char((coalesce(nullif(po.origin->>'postedAt', '')::timestamptz, po.created_at) at time zone ${PHYSICAL_CONFIG.dateTimeZone})::date, 'YYYY-MM-DD') as day
     from posts po join post_media pm on pm.post_id = po.id join media m on m.id = pm.media_id
-    where po.project_id = ${workId} and po.author_id = ${userId} and po.kind = 'progress' and po.hidden_at is null and po.moderation is null and m.kind = 'image' ${only}
+    where po.project_id = ${workId} and po.author_id = ${userId} and po.kind = 'progress' and po.hidden_at is null and po.moderation is null and po.visibility <> 'draft' and m.kind = 'image' ${only}
     order by coalesce(nullif(po.origin->>'postedAt', '')::timestamptz, po.created_at), po.created_at, pm.position, m.id`) as unknown as Row[];
   const seen = new Set<string>();
   return r.flatMap((a) => {
@@ -43,7 +44,7 @@ async function rows(userId: string, workId: string, x: Exec, ids?: string[]): Pr
 /** 내 작품의 Build Log 사진. 내 작품이 아니면(남의 것 · 없는 것) null */
 export async function buildLogPhotos(userId: string, workId: string, x: Exec = db): Promise<BuildLogList | null> {
   const [w] = await x.execute(sql`select pr.id,
-      (select count(*)::int from posts po where po.project_id = pr.id and po.author_id = ${userId} and po.kind = 'progress' and po.hidden_at is null and po.moderation is null) as posts,
+      (select count(*)::int from posts po where po.project_id = pr.id and po.author_id = ${userId} and po.kind = 'progress' and po.hidden_at is null and po.moderation is null and po.visibility <> 'draft') as posts,
       (select count(*)::int from project_media pm join media m on m.id = pm.media_id where pm.project_id = pr.id and m.kind = 'image') as work_photos
     from projects pr where pr.id = ${workId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as Row[];
   if (!w) return null;
@@ -54,7 +55,7 @@ export async function buildLogPhotos(userId: string, workId: string, x: Exec = d
 export async function buildLogPhotoCount(userId: string, workId: string, x: Exec = db): Promise<number> {
   const [r] = await x.execute(sql`select count(distinct m.id)::int as n
     from posts po join post_media pm on pm.post_id = po.id join media m on m.id = pm.media_id
-    where po.project_id = ${workId} and po.author_id = ${userId} and po.kind = 'progress' and po.hidden_at is null and po.moderation is null and m.kind = 'image'`) as unknown as { n: number }[];
+    where po.project_id = ${workId} and po.author_id = ${userId} and po.kind = 'progress' and po.hidden_at is null and po.moderation is null and po.visibility <> 'draft' and m.kind = 'image'`) as unknown as { n: number }[];
   return r?.n ?? 0;
 }
 

@@ -160,6 +160,38 @@ describe('Build Timelapse 만들기', () => {
   });
 });
 
+describe('리뷰 보완 (P1 #190)', () => {
+  it('장면 안 디졸브의 앞 그림 키(장면 + 앞 사진)가 사진이 바뀔 때마다 달라진다 — Preview가 처음 그린 1번 사진을 계속 깔지 않는다', () => {
+    const s = make(8); const t = timelapseOf(s)!; const keys: string[] = [];
+    for (let i = 1; i < 8; i++) {
+      const fr = evaluate(s, t.seq.startFrame + sequenceStartFrame({ hz: t.hz }, i, FPS))!; const from = fr.transition!.from!;
+      keys.push(`${from.sceneId}:${from.media?.assetId ?? ''}`);
+      expect(from.media!.assetId).toBe(`p${i}`); expect(fr.media!.assetId).toBe(`p${i + 1}`); // 미리보기와 내보내기가 같은 두 사진을 섞는다
+    }
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it('Timelapse 옆에 3D 장면이 있으면 그 장면에는 사진 · mediaSequence를 쓰지 않는다 (편집이 거절되지 않고 저장이 깨지지 않는다)', () => {
+    const s = make(6); const list = sortedScenes(s.scenes);
+    const model = { ...list[0]!, id: 'scene-3d', name: 'Model', kind: 'model' as const, assetRefs: ['m1'], mediaSequence: undefined };
+    delete (model as { mediaSequence?: unknown }).mediaSequence;
+    // Open 자리를 3D 장면으로 바꾼다
+    const swapped: ProjectSnapshot = { ...s, assets: [...s.assets, { id: 'm1', kind: 'model' }], scenes: s.scenes.map((x) => (x.id === list[0]!.id ? model : x)) };
+    expect(timelapseOf(swapped)!.open).toBeNull();
+    for (const r of [moveTimelapsePhoto(swapped, 5, 0), setTimelapseDays(swapped, false), setTimelapseSpeed(swapped, 'fast'), setTimelapseHold(swapped, false)]) {
+      if (!r.ok) continue; // Hold는 Final이 있으니 된다
+      const out = r.snapshot; expect(sortedScenes(out.scenes).find((x) => x.id === 'scene-3d')).toMatchObject({ kind: 'model', assetRefs: ['m1'] });
+      expect(validateSnapshot(out).ok).toBe(true);
+    }
+    expect(moveTimelapsePhoto(swapped, 5, 0).ok).toBe(true);
+  });
+  it('mediaSequence 장면은 사진이 한도(maxPhotos)를 넘으면 검증 오류', () => {
+    const s = make(5); const t = timelapseOf(s)!; const many = Array.from({ length: SEQUENCE_MAX + 1 }, (_, i) => `p${(i % 5) + 1}`);
+    const bad = { ...s, scenes: s.scenes.map((x) => (x.id === t.seq.id ? { ...x, assetRefs: many } : x)) };
+    const v = validateSnapshot(bad); expect(v.ok).toBe(false);
+    expect(validateSnapshot({ ...s, scenes: s.scenes.map((x) => (x.id === t.seq.id ? { ...x, assetRefs: many.slice(0, SEQUENCE_MAX) } : x)) }).ok).toBe(true);
+  });
+});
+
 describe('Build Timelapse 편집', () => {
   it('Speed: 장면 길이가 사진 수 × 장당 시간으로 바뀌고 Final 글자가 따라 옮겨간다', () => {
     const s = make(18); const slow = ok(setTimelapseSpeed(s, 'slow')); const t = timelapseOf(slow)!;

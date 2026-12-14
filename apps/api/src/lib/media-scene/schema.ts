@@ -4,6 +4,7 @@ import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type 
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
+import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
 import { safeZoneEdges } from './text';
 import { rescaleGainKeys, withGainKeys } from './gain-keys';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
@@ -468,6 +469,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (q.label !== undefined) c.oneOf(`${p}.mediaSequence.label`, q.label, MEDIA_SEQUENCE_LABELS);
     }
     if (s.kind !== 'media') c.err(`${p}.mediaSequence`, 'type', 'only a photo scene can show photos in turn');
+    if (Array.isArray(s.assetRefs) && s.assetRefs.length > PHYSICAL_CONFIG.maxPhotos) c.err(`${p}.assetRefs`, 'type', `a scene shows at most ${PHYSICAL_CONFIG.maxPhotos} photos in turn`);
   }
   if (s.mediaClip !== undefined) c.nullable(s.mediaClip, () => {
     if (!c.obj(`${p}.mediaClip`, s.mediaClip)) return false;

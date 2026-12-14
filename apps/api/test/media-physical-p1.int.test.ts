@@ -26,13 +26,13 @@ describe.skipIf(!url)('media lab physical P1: Build Log photos', () => {
     wire.decode<{ data?: any }>(await (await web(`/api/load/studio-media-project-export?${new URLSearchParams({ __p: JSON.stringify({ id }), __path: `/studio/media/projects/${id}/export` })}`, as)).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
   let workA = ''; let workGone = ''; let workEmpty = ''; let workBig = '';
   const mediaOf: Record<string, string[]> = {}; // 작품 → 진행 글 사진(날짜순)
-  let hiddenMedia = ''; let moderatedMedia = ''; let otherMedia = '';
+  let draftMedia = ''; let workKst = ''; let hiddenMedia = ''; let moderatedMedia = ''; let otherMedia = '';
   const day = (n: number) => new Date(Date.UTC(2026, 10, 3 + n, 12));
 
   const mkWork = async (owner: string, name: string) => (await db.insert(t.projects).values({ ownerId: owner, title: `P1 ${name} ${stamp}`, slug: `p1-${name}-${stamp}`, status: 'published', visibility: 'public', permissions: t.DEFAULT_PERMISSIONS, publishedAt: new Date() }).returning())[0]!.id;
   /** 진행 글 하나 + 사진 n장 (날짜 = day(at)). origin을 주면 가져온 글 — 원래 올린 날을 쓴다 */
-  const post = async (owner: string, projectId: string, o: { at: number; photos: number; hidden?: boolean; moderated?: boolean; kind?: 'progress' | 'general'; postedAt?: string }) => {
-    const [p] = await db.insert(t.posts).values({ authorId: owner, kind: o.kind ?? 'progress', body: 'Update', projectId, visibility: 'public', createdAt: day(o.at),
+  const post = async (owner: string, projectId: string, o: { at: number; photos: number; hidden?: boolean; moderated?: boolean; draft?: boolean; kind?: 'progress' | 'general'; postedAt?: string; createdAt?: Date }) => {
+    const [p] = await db.insert(t.posts).values({ authorId: owner, kind: o.kind ?? 'progress', body: 'Update', projectId, visibility: o.draft ? 'draft' : 'public', createdAt: o.createdAt ?? day(o.at),
       ...(o.hidden ? { hiddenAt: new Date() } : {}), ...(o.moderated ? { moderation: { reason: 'x', message: 'x', by: 'ops', at: new Date().toISOString() } } : {}),
       ...(o.postedAt ? { origin: { provider: 'instagram' as const, externalId: `x${randomBytes(3).toString('hex')}`, url: null, postedAt: o.postedAt, account: null } } : {}) }).returning();
     const ids: string[] = [];
@@ -62,7 +62,12 @@ describe.skipIf(!url)('media lab physical P1: Build Log photos', () => {
     hiddenMedia = (await post(who.a.id, workA, { at: 2, photos: 1, hidden: true }))[0]!;
     moderatedMedia = (await post(who.a.id, workA, { at: 3, photos: 1, moderated: true }))[0]!;
     await post(who.a.id, workA, { at: 4, photos: 1, kind: 'general' }); // 진행 글이 아니다
+    draftMedia = (await post(who.a.id, workA, { at: 5, photos: 1, draft: true }))[0]!; // 초안 글 — Build Log 탭에도 안 나온다
     mediaOf.a = [...early, ...imported, ...late];
+    // 한국 기준 날짜: UTC로는 11/9 20:00 · 11/10 02:00 (날짜가 갈린다) = 한국 시간 11/10 05:00 · 11:00 (같은 날)
+    workKst = await mkWork(who.a.id, 'kst');
+    await post(who.a.id, workKst, { at: 0, photos: 1, createdAt: new Date(Date.UTC(2026, 10, 9, 20)) });
+    await post(who.a.id, workKst, { at: 0, photos: 1, createdAt: new Date(Date.UTC(2026, 10, 10, 2)) });
     otherMedia = (await post(who.gone.id, workGone, { at: 1, photos: 2 }))[0]!;
     await post(who.a.id, workEmpty, { at: 1, photos: 0 }); // 진행 글은 있지만 사진이 없다
     // 한도를 넘는 사진: 진행 글 하나에 65장
@@ -77,8 +82,13 @@ describe.skipIf(!url)('media lab physical P1: Build Log photos', () => {
     expect(r.ok).toBe(true);
     expect(r.photos.map((p: { mediaId: string }) => p.mediaId)).toEqual(mediaOf.a);
     expect(r.photos.map((p: { date: string }) => p.date)).toEqual(['2026-11-03', '2026-11-03', '2026-11-04', '2026-11-09', '2026-11-09']);
-    expect(r.photos.some((p: { mediaId: string }) => p.mediaId === hiddenMedia || p.mediaId === moderatedMedia)).toBe(false);
+    expect(r.photos.some((p: { mediaId: string }) => [hiddenMedia, moderatedMedia, draftMedia].includes(p.mediaId))).toBe(false);
     expect(r.posts).toBe(3); expect(r.photos.every((p: { url: string }) => typeof p.url === 'string' && p.url.length > 0)).toBe(true);
+  });
+
+  it('dates are cut in Korean time: posts written before 09:00 KST do not fall on the day before', async () => {
+    const r = await rpc('media-projects', 'listBuildLogPhotos', [workKst], who.a);
+    expect(r.photos.map((p: { date: string }) => p.date)).toEqual(['2026-11-10', '2026-11-10']);
   });
 
   it('only the owner can list: someone else’s work (even public) and a missing work are the same NOT_FOUND', async () => {
@@ -120,6 +130,7 @@ describe.skipIf(!url)('media lab physical P1: Build Log photos', () => {
     const bad = (ids: string[]) => rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: workA, aspect: '9:16', duration: 20, title: 'x', buildLog: ids }], who.a);
     expect(await bad([hiddenMedia])).toMatchObject({ code: 'BAD_INPUT' });
     expect(await bad([moderatedMedia])).toMatchObject({ code: 'BAD_INPUT' });
+    expect(await bad([draftMedia])).toMatchObject({ code: 'BAD_INPUT' });
     expect(await bad([otherMedia])).toMatchObject({ code: 'BAD_INPUT' }); // 남의 작품의 사진
     expect(await bad([mediaOf.a![0]!, mediaOf.a![0]!])).toMatchObject({ code: 'BAD_INPUT' });
     expect(await bad(['nope'] as string[])).toMatchObject({ error: 'Choose photos from your Build Log.' });
@@ -136,6 +147,15 @@ describe.skipIf(!url)('media lab physical P1: Build Log photos', () => {
     const s = (await edit(all.id, who.a)).snapshot as import('../src/lib/media-scene').ProjectSnapshot;
     expect(ms.timelapseOf(s)!.photos).toHaveLength(max); expect(s.scenes).toHaveLength(3); expect(ms.validateSnapshot(s).ok).toBe(true);
     expect(await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: workBig, aspect: '9:16', duration: 20, title: 'x', buildLog: mediaOf.big }], who.a)).toMatchObject({ code: 'LIMIT' });
+  });
+
+  it('Build Log photos do not count toward the upload limit of a project (only uploaded files do)', async () => {
+    const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: workBig, aspect: '9:16', duration: 20, title: `Cap ${stamp}`, buildLog: 'all', template: 'build_timelapse' }], who.a);
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    const form = new FormData(); form.append('files', new File([PNG], 'up.png', { type: 'image/png' }));
+    const mp = await import('../src/lib/media-projects');
+    const r = await mp.addProjectAssets(who.a.id, made.id, form);
+    expect(r).toMatchObject({ ok: true }); // 60장을 담아 두었어도 업로드는 막히지 않는다
   });
 
   it('a work with no Build Log photos and no 3D model cannot start from the Build Log; without buildLog the old path (work photos) is unchanged', async () => {

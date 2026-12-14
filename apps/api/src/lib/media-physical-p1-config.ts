@@ -15,6 +15,8 @@ export const PHYSICAL_CONFIG = {
   shapeDiff: 0.15,
   /** Before & After: Before · After · Title 장면 길이와 Before → After 디졸브 (초). TBD */
   beforeAfter: { beforeS: 4, afterS: 4, titleS: 2, dissolveS: 1 },
+  /** Build Log 글의 날짜를 자를 시간대 (Day n의 "날" — 한국 기준, 오전 9시 전에 쓴 글이 전날로 잡히지 않게). 저장은 YYYY-MM-DD 문자열이라 미리보기 · 내보내기는 시간대를 모른다. TBD */
+  dateTimeZone: 'Asia/Seoul',
   /** 영상 위 글자 알약 (Day n · Before · After): 글자 크기는 짧은 변 1080 기준 px, 위치는 화면 비율. 배경은 반투명 검정. TBD */
   pill: { size: 56, topFrac: 0.16, leftFrac: 0.06, bg: '#000000', bgOpacity: 0.55 },
 } as const;

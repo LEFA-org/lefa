@@ -250,8 +250,9 @@ export function useShell(d: ShellData) {
   });
 
   // 내보내기 (패널 또는 그 화면). 보던 비율이 프로젝트 비율이 아니면 그 비율로, 스틸이면 그 프레임
-  const exportOpen = params.get('export') === '1';
   const exportBlocked = () => { const ba = beforeAfterOf(sRef.current); return !!ba && !ba.afterId; };
+  // ?export=1 주소로 직접 들어와도 Before & After의 After가 비어 있으면 패널을 열지 않는다 (단추 길과 같은 규칙)
+  const exportOpen = params.get('export') === '1' && !exportBlocked();
   const exportHref = (extra: Record<string, string> = {}) => {
     const u = new URL(exportPanelHref(p.id), 'http://x');
     if (view !== s.aspect) u.searchParams.set('aspect', view);

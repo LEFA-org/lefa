@@ -182,7 +182,7 @@ export function TimelapseBody({ onPhotos }: { onPhotos?: () => void } = {}) {
           <>
             <ul className="lf-p1-grid" aria-label={t('Photos in the video')} data-testid="photos-grid">
               {ids.map((id, i) => (
-                <li key={`${id}-${i}`}>
+                <li key={id}>
                   <button type="button" className="lf-p1-tile" aria-pressed={sel === i} aria-label={t('Photo {n}', { n: i + 1 })} data-odd={odd.has(i) || undefined}
                     onClick={() => { setSel(i); sh.play.seek(photoFrame(i)(s) ?? sh.play.frame); }}><Tile url={urlOf(files, id)} n={i + 1} odd={odd.has(i)} /></button>
                 </li>
@@ -276,8 +276,9 @@ export function ChoosePhotosDialog({ onClose, current, onDone }: { onClose: () =
     setFailed(false); setItems(null);
     void listProjectBuildLog(p.id).then((r) => {
       let list: Item[];
-      if ('ok' in r) list = r.log.photos.map((x) => ({ id: x.mediaId, url: x.url, date: x.date, width: x.width, height: x.height, assetId: r.have[x.mediaId] ?? null }));
-      else list = projectPhotoIds(s).map((id) => ({ id, url: urlOf(files, id) ?? '', date: assetDate(s, id), assetId: id })); // 이어진 작품이 없다 — 프로젝트의 사진에서
+      // 이어진 작품이 없거나, 있어도 진행 글 사진이 한 장도 없으면 프로젝트가 가진 사진에서 고른다 (Done이 늘 "한 장은 있어야 해요"로 막히지 않게)
+      if ('ok' in r && r.log.photos.length) list = r.log.photos.map((x) => ({ id: x.mediaId, url: x.url, date: x.date, width: x.width, height: x.height, assetId: r.have[x.mediaId] ?? null }));
+      else list = projectPhotoIds(s).map((id) => ({ id, url: urlOf(files, id) ?? '', date: assetDate(s, id), assetId: id }));
       setItems(list); setPicked(list.filter((x) => x.assetId && current.includes(x.assetId)).map((x) => x.id));
     }, () => setFailed(true));
   };
@@ -338,7 +339,7 @@ export function PhotoStrip() {
         {shown.map((idx, pos) => {
           const id = ids[idx]!; const lifted = ro.over && idx === ro.over.from;
           return (
-            <li key={id + idx}>
+            <li key={id}>
               <button type="button" className="lf-p1-strip__tile" aria-label={t('Photo {n}', { n: idx + 1 })} data-lifted={lifted || undefined} aria-current={inRange && idx === nowIdx ? 'true' : undefined} data-odd={odd.has(idx) || undefined}
                 {...ro.props(idx, pos)} onClick={() => play.seek(photoFrame(idx)(s) ?? play.frame)}>
                 <Tile url={urlOf(files, id)} n={idx + 1} odd={odd.has(idx)} />
@@ -371,7 +372,7 @@ export function PhotosSheetBody() {
         {shown.map((idx, pos) => {
           const id = ids[idx]!;
           return (
-            <li key={id + idx} className="lf-p1-row" data-lifted={ro.over && idx === ro.over.from ? '' : undefined}>
+            <li key={id} className="lf-p1-row" data-lifted={ro.over && idx === ro.over.from ? '' : undefined}>
               <button type="button" className="lf-p1-row__grip" aria-label={t('Drag to reorder')} {...ro.props(idx, pos)}><GripVertical size={16} aria-hidden /></button>
               <span className="lf-p1-row__img">{urlOf(files, id) ? <img src={urlOf(files, id)!} alt="" /> : null}{odd.has(idx) ? <span className="lf-p1-tile__odd" role="img" aria-label={t('Different shape')} /> : null}</span>
               <span className="lf-stack" style={{ gap: 0, minWidth: 0, flex: 1 }}><b className="lf-clamp1">{t('Photo {n}', { n: idx + 1 })}</b><span className="lf-caption">{dayText(t, assetDate(s, id))}</span></span>

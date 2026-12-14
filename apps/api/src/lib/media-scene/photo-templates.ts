@@ -150,7 +150,9 @@ export function timelapseOf(s: ProjectSnapshot): TimelapseParts | null {
   const at = list.findIndex((x) => !!x.mediaSequence && x.mediaSequence.hz !== 1 && (x.mediaSequence.label === undefined || x.mediaSequence.label === 'day'));
   if (s.templateSlug !== 'build-timelapse' || at < 0) return null;
   const seq = list[at]!; const fps = s.fps;
-  const final = list[at + 1] ?? null; const open = at > 0 ? list[at - 1]! : null;
+  // Open · Final은 바로 이웃한 사진 장면만 (Fine-tune에서 3D 장면을 옆에 넣어도 거기에 사진 · mediaSequence를 쓰지 않는다)
+  const isPhoto = (x: Scene | undefined): x is Scene => !!x && x.kind === 'media';
+  const final = isPhoto(list[at + 1]) ? list[at + 1]! : null; const open = at > 0 && isPhoto(list[at - 1]) ? list[at - 1]! : null;
   const hold = final ? final.durationFrames > finalFrames(false, fps) : false;
   return { open, seq, final, photos: seq.assetRefs, speed: speedOf(seq.mediaSequence!.hz), hz: seq.mediaSequence!.hz, hold, days: seq.mediaSequence!.label === 'day' };
 }

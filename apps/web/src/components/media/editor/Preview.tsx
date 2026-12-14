@@ -110,7 +110,8 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
     const v = model?.loaded.viewer; const view = fs ? sceneFrameView(fs) : null;
     const tr = fs?.transition; const from = tr?.from; const still = fromRef.current;
     if (tr && still) {
-      const k = stillFor.current; const scene = from?.sceneId ?? `backdrop:${fs!.environment.background}`;
+      const k = stillFor.current; // 앞 장면의 키 = 장면 + 그 장면이 보여 준 사진 (장면 안 사진 디졸브 — 같은 장면에서 앞 사진이 바뀌어도 처음 그린 사진이 남지 않게)
+      const scene = from ? `${from.sceneId}:${from.media?.assetId ?? ''}` : `backdrop:${fs!.environment.background}`;
       if (!k || k.snapshot !== snapshot || k.scene !== scene || k.w !== still.width || k.h !== still.height || k.late !== late || k.model !== v) {
         const assetId = from?.media?.assetId ?? null;
         if (from) paintStill(still, from, { viewer: v ?? null, mediaUrl: assetId ? project.assets.find((a) => a.id === assetId)?.url ?? null : null, onLate: bumpLate });
