@@ -56,6 +56,8 @@ export type MediaTemplate = {
    * durationMaxS = 길이가 사진 수 × Speed로 정해져서 카드에는 durationS–durationMaxS로 적는다 (TBD — media-physical-p1-config)
    */
   photoFirst?: true; durationMaxS?: number;
+  /** 카드에 "{a}–{b} scenes"로 적을 때의 위쪽 끝 (점 수에 따라 장면 수가 바뀌는 Detail Reveal — 실물 창작자 P2) */
+  scenesMax?: number;
 };
 
 const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: true, note: 'Add music you own or have permission to use.' } as const;
@@ -162,7 +164,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
   },
   // ── 사진 템플릿 P2 (실물 창작자 · D17): 사진 한 장으로 가까이 보기 · 마지막 벽돌 + 영상 클립. 길이는 점 수 · 클립 길이로 정해서 카드에는 durationS–durationMaxS
   {
-    slug: 'detail-reveal', name: 'Detail Reveal', tagline: 'The whole photo, then close-ups', photoFirst: true, durationMaxS: 2 * P2_CONFIG.focus.wholeS + P2_CONFIG.focus.maxPoints * (P2_CONFIG.focus.moveS + P2_CONFIG.focus.hold.defaultS),
+    slug: 'detail-reveal', name: 'Detail Reveal', tagline: 'The whole photo, then close-ups', photoFirst: true, scenesMax: P2_CONFIG.focus.maxPoints + 2, durationMaxS: 2 * P2_CONFIG.focus.wholeS + P2_CONFIG.focus.maxPoints * (P2_CONFIG.focus.moveS + P2_CONFIG.focus.hold.defaultS),
     description: 'Shows the whole photo, then the camera moves slowly to the spots you pick and comes back. Pick one to three spots on the photo.',
     purpose: 'showcase', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: 2 * P2_CONFIG.focus.wholeS + P2_CONFIG.focus.moveS + P2_CONFIG.focus.hold.defaultS, background: 'warm_paper',
     scenes: [

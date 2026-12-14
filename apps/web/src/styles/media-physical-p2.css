@@ -1,0 +1,43 @@
+/* Media Lab 실물 창작자 P2 (D17): Focus points(Detail Reveal) · Final Brick 묶음 · Fine-tune 배속. 모서리 8 · 12 · 간격 4의 배수 · 누르는 칸 44px 이상 (폰 48) */
+
+/* 사진 칸: 데스크톱 328 × 236, 폰 358 × 200 — 안에 사진을 모양 그대로 맞춰 놓는다 */
+.lf-p2-canvas { display: flex; align-items: center; justify-content: center; width: 100%; height: 236px; padding: 8px; border-radius: 12px; background: var(--color-bg-surface-2); overflow: hidden; }
+.lf-p2-photo { position: relative; display: inline-block; max-width: 100%; max-height: 100%; line-height: 0; touch-action: none; }
+.lf-p2-photo img { display: block; max-width: 100%; max-height: 220px; width: auto; height: auto; border-radius: 8px; cursor: crosshair; user-select: none; -webkit-user-drag: none; }
+.lf-p2-mask { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; pointer-events: none; }
+.lf-p2-win { position: absolute; box-sizing: border-box; border: 2px solid #fff; box-shadow: 0 0 0 999px rgb(0 0 0 / .5); pointer-events: none; }
+/* 핀: 점 24px · 누르는 칸 44px */
+.lf-p2-pin { position: absolute; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: none; transform: translate(-50%, -50%); display: grid; place-items: center; cursor: grab; touch-action: none; }
+.lf-p2-pin > span { width: 24px; height: 24px; box-sizing: border-box; border-radius: 12px; display: grid; place-items: center; font: 600 12px/1 var(--font-sans, system-ui); line-height: 1; background: #161616; color: #fff; border: 2px solid #fff; }
+.lf-p2-pin[data-selected] > span { background: var(--color-brand-fg); color: #161616; }
+.lf-p2-pin:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -6px; border-radius: 12px; }
+.lf-p2-pin:active { cursor: grabbing; }
+
+.lf-p2-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border: 1px dashed var(--color-brand-fg); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-p2-empty button { min-height: 44px; }
+.lf-p2 .ult-button, .lf-p2 button { min-height: 44px; }
+.lf-p2 .lf-p2-pin { min-height: 44px; }
+
+/* Hold time: 줄 44 · 단추 44 × 44 · 값 칸 56 */
+.lf-p2-stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.lf-p2-stepper__ctl { display: inline-flex; align-items: center; gap: 4px; }
+.lf-p2-stepper__val { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* 영상 클립 줄: 사진 44 × 56 · Change 44 */
+.lf-p2-clip { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-p2-clip__shot { flex: 0 0 44px; width: 44px; height: 56px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
+.lf-p2-clip__shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lf-p2-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+
+/* Fine-tune 영상 장면: 새로 생긴 Speed 줄 (44) */
+.lf-mle-scn-row--stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.lf-mle-scn-row--stack [role="radiogroup"] button, [data-testid="media-speed"] button { min-height: 44px; }
+[data-testid="media-rate"] { min-height: 44px; }
+
+@media (max-width: 640px) {
+  .lf-p2-canvas { height: 200px; }
+  .lf-p2-photo img { max-height: 184px; }
+  .lf-p2 .ult-button, .lf-p2 button, .lf-p2-empty button { min-height: 48px; }
+  .lf-p2-stepper .ult-button, .lf-p2-stepper button { min-height: 48px; min-width: 48px; }
+  .lf-p2 .lf-p2-pin { min-height: 44px; min-width: 44px; }
+}

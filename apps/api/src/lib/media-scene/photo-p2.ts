@@ -3,7 +3,7 @@
 // 스냅샷은 장면에서 다시 읽는다 (점 목록 · Hold time · 배속은 따로 저장하지 않는다 — 새 필드는 MediaMotion · MediaClip의 선택 필드뿐)
 import { FOCUS_ZOOM, P2_CONFIG, type FocusZoomLevel } from '../media-physical-p2-config';
 import { mediaRect } from '../media-export/render-plan';
-import { clipPlayFrames, clipRateOf, DEFAULT_MEDIA_CLIP } from './media-clip';
+import { clipPlayFrames, clipRateOf, DEFAULT_MEDIA_CLIP, mediaClipOf } from './media-clip';
 import { EMPTY_WORK, type OpResult } from './ops';
 import { assetList, CREDIT_TRACK, creditTrack, endingTracks, extraTracks, placeScenes, photoScene, titleBox, type PhotoBuild } from './photo-templates';
 import { aspectRatio, DEFAULT_FPS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
@@ -300,3 +300,22 @@ export function setPhotoCredit(s: ProjectSnapshot, text: string): OpResult {
   return { ok: true, snapshot: restack(added, true) };
 }
 
+
+// ─────────────────────────── 영상 장면의 배속 (Fine-tune · Final Brick 밖에서도) ───────────────────────────
+
+/**
+ * 영상 장면의 배속을 바꾼다: 클립의 배속과 장면 길이(= 자른 길이 ÷ 배속, 최소 1초)를 한 번에 (되돌리기 한 단계). 뒤 장면 · 글자 · 음악이 따라 옮긴다.
+ * 원본 길이를 모르면 길이는 그대로. 1배는 필드를 쓰지 않는다. 범위(0.25~32) 밖 · 영상 장면이 아니면 거절
+ */
+export function setClipRate(s: ProjectSnapshot, sceneId: string, rate: number, sourceFrames?: number | null): OpResult {
+  const sc = s.scenes.find((x) => x.id === sceneId); if (!sc) return { ok: false, reason: 'not-found' };
+  const id = sc.assetRefs[0];
+  if (sc.kind !== 'media' || !id || !s.assets.some((a) => a.id === id && a.kind === 'video')) return { ok: false, reason: 'out-of-range' };
+  if (!(rate >= P2_CONFIG.speed.fine.min && rate <= P2_CONFIG.speed.fine.max)) return { ok: false, reason: 'out-of-range' };
+  const { rate: _old, ...rest } = mediaClipOf(sc); void _old;
+  const next: MediaClip = rate === 1 ? rest : { ...rest, rate };
+  const play = clipPlayFrames(next, sourceFrames);
+  const dur = play === null ? sc.durationFrames : Math.max(minSceneFrames(s.fps), play);
+  const t = sc.transition;
+  return placeScenes(s, s.scenes.map((x) => (x.id === sceneId ? { ...x, mediaClip: next, durationFrames: dur, transition: t.type === 'cut' ? t : { ...t, durationFrames: Math.min(t.durationFrames, dur) } } : x)));
+}

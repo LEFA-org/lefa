@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { P2_CONFIG } from '../src/lib/media-physical-p2-config';
 import {
-  addDetailPoint, applyTemplate, buildProjectFromTemplate, clipRoomS, detailRevealOf, evaluate, finalBrickOf, finalClipFit, focusNearEdge, focusWindow, lastBricksOf, moveDetailPoint, photoCreditOf, removeDetailPoint,
+  addDetailPoint, applyTemplate, setClipRate, buildProjectFromTemplate, clipRoomS, detailRevealOf, evaluate, finalBrickOf, finalClipFit, focusNearEdge, focusWindow, lastBricksOf, moveDetailPoint, photoCreditOf, removeDetailPoint,
   reorderDetailPoint, setDetailHold, setDetailLevel, setDetailPhoto, setDetailReveal, setFinalBrick, setPhotoCredit, sortedScenes, speedUpToFit, templateAvailability, validateSnapshot, videoAudioPlan,
   type ProjectSnapshot,
 } from '../src/lib/media-scene';
@@ -188,12 +188,12 @@ describe('Final Brick — 길이 · 장면', () => {
 describe('크레딧 줄 — 모든 사진 템플릿', () => {
   it('쓰면 마지막 장면에 글자 클립이 하나 생기고 제목 · 둘째 줄 위로 쌓인다, 비우면 사라지고 원래 자리로', () => {
     for (const mk of [() => detail(), () => final(), () => buildProjectFromTemplate('build-timelapse', { aspect: '9:16', fps: FPS, hasModel: false, photos: ids(4), title: 'T', creator: 'C' }).snapshot]) {
-      const s0 = mk(); const sub0 = s0.tracks.find((t) => t.id === 'track-text-sub')!.clips[0]!.box;
+      const s0 = mk(); const sub0 = s0.tracks.find((t) => t.id === 'track-text-sub')!.clips[0]!.box!;
       const s = ok(setPhotoCredit(s0, '  Design: Orion Pobursky  ')); expect(photoCreditOf(s)).toBe('Design: Orion Pobursky ');
       const last = sortedScenes(s.scenes).at(-1)!; const c = s.tracks.find((t) => t.id === 'track-text-credit')!.clips[0]!;
       expect(c.startFrame).toBe(last.startFrame); expect(c.text).toEqual({ binding: 'custom', content: 'Design: Orion Pobursky ' });
-      expect(s.tracks.find((t) => t.id === 'track-text-sub')!.clips[0]!.box.y).toBeLessThan(sub0.y); // 둘째 줄이 위로
-      expect(c.box.y).toBeGreaterThan(s.tracks.find((t) => t.id === 'track-text-sub')!.clips[0]!.box.y);
+      expect(s.tracks.find((t) => t.id === 'track-text-sub')!.clips[0]!.box!.y).toBeLessThan(sub0.y); // 둘째 줄이 위로
+      expect(c.box!.y).toBeGreaterThan(s.tracks.find((t) => t.id === 'track-text-sub')!.clips[0]!.box!.y);
       valid(s);
       const back = ok(setPhotoCredit(s, '   ')); expect(photoCreditOf(back)).toBe(''); expect(back.tracks.some((t) => t.id === 'track-text-credit')).toBe(false);
       expect(back.tracks.find((t) => t.id === 'track-text-sub')!.clips[0]!.box).toEqual(sub0);
@@ -244,5 +244,24 @@ describe('모든 비율 · 어떤 점이든 만든 스냅샷이 유효하다', (
       valid(buildProjectFromTemplate('detail-reveal', { aspect, fps: FPS, hasModel: false, photos: ids(n), focus, title: 'T', creator: 'C' }).snapshot);
     }
     for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const n of [0, 1, 6]) valid(buildProjectFromTemplate('final-brick', { aspect, fps: FPS, hasModel: false, photos: ids(n), title: 'T', creator: 'C' }).snapshot);
+  });
+});
+
+describe('setClipRate — Fine-tune의 영상 장면 배속', () => {
+  const clipScene = (s: ProjectSnapshot) => s.scenes.find((x) => x.id === 'scene-clip')!;
+  it('배속과 장면 길이를 한 번에 (자른 길이 ÷ 배속, 최소 1초) · 뒤 장면 · 글자가 따라 옮긴다', () => {
+    const s = withClip(6, 8); const before = sortedScenes(s.scenes).at(-1)!.startFrame;
+    const r = ok(setClipRate(s, 'scene-clip', 4, 8 * FPS)); expect(clipScene(r).durationFrames).toBe(2 * FPS); expect(clipScene(r).mediaClip!.rate).toBe(4);
+    const last = sortedScenes(r.scenes).at(-1)!; expect(last.startFrame).toBe(before - 6 * FPS); expect(r.tracks.find((t) => t.id === 'track-text-title')!.clips[0]!.startFrame).toBe(last.startFrame);
+    expect(r.durationFrames).toBe(s.durationFrames - 6 * FPS); valid(r);
+    expect(clipScene(ok(setClipRate(r, 'scene-clip', 32, 8 * FPS))).durationFrames).toBe(FPS); // 최소 1초
+    const slow = ok(setClipRate(s, 'scene-clip', 0.25, 8 * FPS)); expect(clipScene(slow).durationFrames).toBe(32 * FPS);
+  });
+  it('원본 길이를 모르면 길이는 그대로, 1배는 필드를 쓰지 않는다, 범위 밖 · 사진 장면은 거절', () => {
+    const s = withClip(6, null); const r = ok(setClipRate(s, 'scene-clip', 2)); expect(clipScene(r).durationFrames).toBe(clipScene(s).durationFrames); // 자른 끝도 원본 길이도 모른다
+    expect(clipScene(ok(setClipRate(withClip(6, 8), 'scene-clip', 2))).durationFrames).toBe(4 * FPS); // 자른 끝(8초)을 알면 그것으로
+    expect('rate' in clipScene(ok(setClipRate(r, 'scene-clip', 1))).mediaClip!).toBe(false);
+    for (const rate of [0, 0.2, 33]) expect(setClipRate(s, 'scene-clip', rate).ok).toBe(false);
+    expect(setClipRate(s, 'scene-final', 2).ok).toBe(false); expect(setClipRate(s, 'nope', 2).ok).toBe(false);
   });
 });

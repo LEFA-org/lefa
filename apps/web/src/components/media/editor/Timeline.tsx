@@ -16,6 +16,7 @@ import {
 import { beatSnapFrames } from '@api/lib/media-scene/beats';
 import { markersOf } from '@api/lib/media-scene/timeline-ops';
 import { useT } from '@/lib/i18n';
+import { sceneName } from '@/lib/media/scene-name';
 import { MarkerList } from './MarkerList';
 import { MusicShape } from './MusicShape';
 import { MusicStatus, MusicWave } from './MusicWave';
@@ -307,13 +308,13 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
             <div className="lf-mle-tl__lane" role="listbox" aria-label={t('Scenes')} aria-orientation="horizontal">
               {scenes.map((sc, i) => (
                 <div key={sc.id} role="option" aria-selected={isSel('scene', sc.id)} tabIndex={isSel('scene', sc.id) || (!selScene && i === 0) ? 0 : -1}
-                  aria-label={t('Scene {n}: {name}, {len}', { n: i + 1, name: t(sc.name), len: seconds(sc.durationFrames) })} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+                  aria-label={t('Scene {n}: {name}, {len}', { n: i + 1, name: sceneName(t, sc), len: seconds(sc.durationFrames) })} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
                   className="lf-mle-tl__clip lf-mle-tl__clip--scene" data-testid="tl-scene" data-scene={sc.id} style={{ left: x(sc.startFrame), width: x(sc.durationFrames) }}
                   onPointerDown={(e) => { select({ kind: 'scene', id: sc.id }); start(e, { kind: 'scene-move', id: sc.id, f0: sc.startFrame }); }}
                   onContextMenu={(e) => { e.preventDefault(); select({ kind: 'scene', id: sc.id }); setMenuOpen(true); }}
                   onKeyDown={(e) => { if (menuKey(e)) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ kind: 'scene', id: sc.id }); } else keyOnItem(e, 'scene', sc.id); }}
                   onFocus={() => select({ kind: 'scene', id: sc.id })}>
-                  <span className="lf-clamp1">{t(sc.name)}</span>
+                  <span className="lf-clamp1">{sceneName(t, sc)}</span>
                   <span className="lf-mle-tl__grip lf-mle-tl__grip--end" aria-hidden onPointerDown={(e) => { select({ kind: 'scene', id: sc.id }); start(e, { kind: 'scene-end', id: sc.id, f0: sc.durationFrames }); }} />
                 </div>
               ))}
