@@ -6,7 +6,8 @@ import { Box, Lock } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
 import { renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, type ThumbState, type TemplateThumbInput } from '@/lib/media/thumbs';
 import { styleOf } from '@api/lib/media-scene/style';
-import { MEDIA_TEMPLATES, buildStepsOf, findTemplate, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
+import { MEDIA_TEMPLATES, buildStepsOf, findTemplate, isPhotoTemplate, projectPhotoIds, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
+import { PhotoCardShot } from './photo-parts';
 import type { Shell } from './useShell';
 import '@/styles/media-d5-gallery.css';
 
@@ -74,6 +75,17 @@ function CardThumb({ sh, slug, on }: { sh: Shell; slug: MediaTemplateSlug; on: b
   );
 }
 
+/**
+ * 갤러리에 보일 템플릿 (실물 창작자 P1): 3D 모델이 없는 프로젝트는 사진 템플릿이 맨 앞이고 3D만 되는 카드(Model Tour · Assembly Preview)는 뺀다.
+ * 모델이 있는 프로젝트는 그대로 (사진이 하나라도 있으면 사진 템플릿이 끝에 — 모자라면 "Needs {n} photos"로 잠긴다)
+ */
+export function galleryTemplates(sh: Pick<Shell, 's' | 'p'>) {
+  const { s, p } = sh;
+  if (p.model) return MEDIA_TEMPLATES.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
+  const flat = MEDIA_TEMPLATES.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview');
+  return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
+}
+
 /** 지금 템플릿의 메모 한 줄 (엔진이 계산해 둔 것 — 사진만 · 단계 없음 · 디테일 건너뜀 · 비어 있음). 표시할 것이 없으면 null */
 export function templateMemo(s: ProjectSnapshot): string | null {
   const tpl = findTemplate(s.templateSlug ?? '');
@@ -110,12 +122,14 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
   const converting = p.model?.state === 'converting';
   const memo = templateMemo(s);
   const current = resolveTemplateSlug(s.templateSlug); // 지운 템플릿으로 만든 옛 프로젝트는 옮겨 간 템플릿이 고른 카드 (템플릿 통합 A)
+  const list = galleryTemplates(sh);
+  const photos = projectPhotoIds(s).length;
   return (
     <div role="radiogroup" aria-label={t('Templates')} className="lf-c5-gal" onKeyDown={galleryKey}>
-      {MEDIA_TEMPLATES.map((tpl) => {
+      {list.map((tpl) => {
         const on = current === tpl.slug;
         const st = p.model?.state; const state: 'converting' | 'ready' | 'failed' | null = st === 'ready' || st === 'converting' || st === 'failed' ? st : null;
-        const av = templateAvailability(tpl.slug, { hasSteps: buildStepsOf(p.model), modelState: state, hasModel: !!p.model, stepCount: p.model?.stepCountEarly ?? null });
+        const av = templateAvailability(tpl.slug, { hasSteps: buildStepsOf(p.model), modelState: state, hasModel: !!p.model, stepCount: p.model?.stepCountEarly ?? null, photos });
         const locked = !av.ok;
         const why = `lf-c5-why-${tpl.slug}`;
         const waiting = pendingTemplate === tpl.slug; // 모델 정보를 기다리는 중 — 준비되면 이 템플릿 그대로 적용한다 (useShell pick)
@@ -125,14 +139,14 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
             className="lf-c5-card" data-slug={tpl.slug} data-locked={locked || undefined} data-pending={waiting || undefined} aria-busy={waiting || undefined} data-testid={`tpl-card-${tpl.slug}`}
             onClick={() => { if (!locked) pick(tpl.slug); }}
             onKeyDown={galleryKey}>
-            <CardThumb sh={sh} slug={tpl.slug} on />
+            {isPhotoTemplate(tpl.slug) ? <span className="lf-c5-card__shot" data-state="ready" style={{ aspectRatio: '1 / 1' }}><PhotoCardShot slug={tpl.slug} /><Lock className="lf-c5-card__lock" size={14} aria-hidden data-testid="tpl-lock" /></span> : <CardThumb sh={sh} slug={tpl.slug} on />}
             <span className="lf-c5-card__body">
               <b className="lf-c5-card__name">{t(tpl.name)}</b>
               <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
-              <span className="lf-c5-card__meta">{t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
+              <span className="lf-c5-card__meta">{tpl.durationMaxS ? t('{a}–{b} s', { a: tpl.durationS, b: tpl.durationMaxS }) : t('{n} s', { n: tpl.durationS })} · {tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</span>
               {converting && <span className="lf-c5-card__note">{t('Render comes when your model is ready.')}</span>}
               {waiting && <span className="lf-c5-card__note" aria-hidden data-testid="tpl-pending">{t('Your model is still loading. This template applies as soon as it’s ready.')}</span>}
-              {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}
+              {locked && <span className="lf-c5-card__why" id={why}>{t(av.reason, av.params)}{av.note ? ` ${t(av.note.key, av.note.params)}` : ''}</span>}
               {on && memo && <span className="lf-c5-card__memo" data-testid="tpl-memo">{t(memo)}</span>}
             </span>
             {on && <span className="lf-c5-card__check" aria-hidden>✓</span>}

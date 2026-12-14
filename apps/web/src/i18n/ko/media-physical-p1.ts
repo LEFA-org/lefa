@@ -76,4 +76,7 @@ export const mediaPhysicalP1: Catalog = {
   'Title': 'Title',
   // 작품 페이지
   'Make a progress video': '진행 영상 만들기',
+  'Length follows your photos': '길이는 사진 수가 정해요',
+  'day labels': 'Day 글자',
+  'A video needs at least one photo.': '영상에는 사진이 한 장 이상 필요해요.',
 };

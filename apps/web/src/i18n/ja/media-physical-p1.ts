@@ -70,4 +70,7 @@ export const mediaPhysicalP1: Catalog = {
   'Final': 'Final',
   'Title': 'Title',
   'Make a progress video': '進捗動画を作る',
+  'Length follows your photos': '長さは写真の枚数で決まります',
+  'day labels': 'Day ラベル',
+  'A video needs at least one photo.': '動画には写真が 1 枚以上必要です。',
 };

@@ -274,6 +274,24 @@ export function setBeforeAfterLabels(s: ProjectSnapshot, on: boolean): OpResult 
   return { ok: true, snapshot: { ...s, scenes } };
 }
 
+/**
+ * 프로젝트의 사진 자산 id (템플릿 만들기 · 갤러리 잠금이 같이 쓴다 — applyTemplate의 규칙): 얹은 그림(로고)으로만 쓰는 사진은 빼고,
+ * 날짜가 있는 사진(Build Log)이 있으면 그것만 (날짜 없는 작품 사진이 섞이면 Day 글자를 못 쓴다). 영상에서 뺀 사진도 자산이라 세어서 다시 넣을 수 있다
+ */
+export function projectPhotoIds(s: Pick<ProjectSnapshot, 'assets' | 'scenes' | 'tracks'>): string[] {
+  const inScenes = new Set(s.scenes.flatMap((sc) => sc.assetRefs));
+  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !inScenes.has(id)));
+  const stills = s.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id));
+  return (stills.some((a) => a.date) ? stills.filter((a) => a.date) : stills).map((a) => a.id);
+}
+
+/** 프로젝트에 새로 든 사진(Build Log에서 더한 것)을 자산 목록에 올린다 (이미 있으면 그대로). 날짜는 글 날짜 — Day n을 센다 */
+export function addPhotoAssets(s: ProjectSnapshot, photos: { id: string; date?: string | null }[]): OpResult {
+  const have = new Set(s.assets.map((a) => a.id));
+  const fresh: AssetRef[] = photos.filter((p) => !have.has(p.id)).map((p) => ({ id: p.id, kind: 'image', ...(p.date ? { date: p.date } : {}) }));
+  return { ok: true, snapshot: fresh.length ? { ...s, assets: [...s.assets, ...fresh] } : s };
+}
+
 /** 한 프로젝트가 가진 사진 수로 템플릿을 고를 수 있는지 (갤러리 잠금 · 못 고르는 까닭 "Needs {n} photos") */
 export const photoTemplateAvailable = (slug: PhotoTemplateSlug, photos: number): { ok: true } | { ok: false; need: number } =>
   photos >= photoTemplateMin(slug) ? { ok: true } : { ok: false, need: photoTemplateMin(slug) };
