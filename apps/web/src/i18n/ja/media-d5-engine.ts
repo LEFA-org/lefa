@@ -10,7 +10,7 @@ export const mediaD5Engine: Catalog = {
   'photos and videos': '写真と動画',
   logo: 'ロゴ',
   scenes: 'シーン',
-  'text layout': '文字の配置',
+  'text layout': 'テキストの配置',
   'Your title is long and will be cut': 'タイトルが長いため途中で切れます',
   'It needs {need} lines and the title has room for {have}, so the end is replaced with “…”. Use a shorter work name to show all of it.':
     '{need}行必要ですが、タイトル枠は{have}行のため末尾が「…」になります。すべて表示するには作品名を短くしてください。',

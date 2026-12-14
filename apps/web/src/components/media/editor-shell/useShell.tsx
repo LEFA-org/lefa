@@ -181,7 +181,7 @@ export function useShell(d: ShellData) {
   };
   // 모델 정보(부품 · 단계 · 서브모델)가 아직 없으면 템플릿을 만들지 않고 기다린다 — 모델 없이 만들면 Assembly Preview가 단계 없음으로 보여
   // 다른 템플릿(Hero Reveal)이 되어 버린다. 고른 템플릿은 카드에 "불러오는 중"으로 두고, 모델이 준비되면 그 템플릿 그대로 적용한다
-  const sRef = useRef(s); sRef.current = s; // 토스트의 Apply again처럼 나중에 불리는 곳도 그때의 스냅샷으로
+  const sRef = useRef(s); sRef.current = s; // 토스트의 Apply template again처럼 나중에 불리는 곳도 그때의 스냅샷으로
   const [pending, setPending] = useState<MediaTemplateSlug | null>(null);
   /** Technique Tutorial · Photo carousel을 사진이 단계 한도보다 많은 프로젝트에서 고를 때: 단계로 쓸 사진을 먼저 고른다 (P3) */
   const [stepChoice, setStepChoice] = useState<'technique-tutorial' | 'photo-carousel' | null>(null);
@@ -255,7 +255,7 @@ export function useShell(d: ShellData) {
     const slug = resolveTemplateSlug(s.templateSlug); if (!slug) return;
     // 누른 때의 모델 정보로 만든다 (열 때는 아직 없다 — 없으면 준비될 때까지 기다린다)
     toast({ title: t('The model is ready. Apply the template again?'), tone: 'info', duration: 0,
-      action: { label: t('Apply again'), onClick: () => { if (!infoRef.current && !modelFailedRef.current) setPending(slug); else switchNow(slug); } } }); // 닫기(X)로 닫으면 이번 열기에서는 묻지 않고, 스냅샷의 표시는 다시 적용할 때 지운다
+      action: { label: t('Apply template again'), onClick: () => { if (!infoRef.current && !modelFailedRef.current) setPending(slug); else switchNow(slug); } } }); // 닫기(X)로 닫으면 이번 열기에서는 묻지 않고, 스냅샷의 표시는 다시 적용할 때 지운다
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 스타일 (영상 연출 3.3): 작품 분류 · 태그 · 부품 수 · 목적에서 고른 제안, 고르면 미리보기를 처음으로 + 되돌리기 토스트

@@ -3,5 +3,5 @@
 import type { Catalog } from '..';
 
 export const mediaFraming: Catalog = {
-  'Keep this tab open while it works. A {seconds} second video usually takes {from} to {to} seconds on a recent laptop, and longer on slower devices.': '作成中はこのタブを開いたままにしてください。{seconds}秒の動画は最近のノートパソコンで通常{from}〜{to}秒、端末によってはもっとかかります。',
+  'Keep this tab open while it works. A {seconds} second video usually takes {from} to {to} seconds on a recent laptop, and longer on slower devices.': '作成中はこのタブを開いたままにしてください。{seconds}秒の動画は最近のノートパソコンで通常{from}〜{to}秒かかります。動作の遅いデバイスでは、さらに時間がかかります。',
 };

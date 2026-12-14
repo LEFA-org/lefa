@@ -2,6 +2,6 @@
 import type { Catalog } from '..';
 
 export const mediaCameraPanel: Catalog = {
-  'Drag to turn · Scroll to zoom · Right-drag to move': 'ドラッグで回転、スクロールで拡大、右ドラッグで移動できます',
-  'Drag to turn · Pinch to zoom · Two fingers to move': '1本指で回転、2本指で拡大や移動ができます',
+  'Drag to turn · Scroll to zoom · Right-drag to move': 'ドラッグで回転 · スクロールでズーム · 右ドラッグで移動',
+  'Drag to turn · Pinch to zoom · Two fingers to move': 'ドラッグで回転 · ピンチでズーム · 2本指で移動',
 };

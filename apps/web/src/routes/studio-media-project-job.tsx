@@ -26,7 +26,7 @@ export default function MediaProjectJobRoute() {
       {/* 작업마다 새 상태 기계 (Try again이 같은 경로의 다른 작업으로 옮겨 가도 처음부터) */}
       <ExportJob key={data.job.id} data={data} variant="page" refresh={router.refresh} onJob={(id) => router.push(`${project}/exports/${id}`)} header={(status) => (
         <div className="lf-row lf-row--between">
-          <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Export')}</span></nav>
+          <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t.ctx('Export', 'media')}</span></nav>
           <span className="lf-row lf-mxj__phonebar"><Link href={project} className="lf-mx__back" aria-label={t('Back to {title}', { title: p.title })}><ArrowLeft size={20} aria-hidden /></Link><b>{t('Exporting')}</b></span>
           {status}
         </div>

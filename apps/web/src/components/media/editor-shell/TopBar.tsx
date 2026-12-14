@@ -46,7 +46,7 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   const goExport = (e: RMouseEvent) => { if (!ed.dirty && !sameScreen(href) && !sh.exportBlocked()) return; e.preventDefault(); void openExport(href); };
   const exportLink = (
     <Link href={href} onClick={goExport} className="ult-button" data-variant="primary" data-size="md" data-export-trigger="">
-      <span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{t('Export')}</span>
+      <span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{t.ctx('Export', 'media')}</span>
     </Link>
   );
   const undo = <Tooltip content={t('Undo')}><IconButton size="md" variant="ghost" aria-label={t('Undo')} aria-keyshortcuts="Control+Z Meta+Z" icon={<Undo2 size={phone ? 20 : 16} />} onClick={ed.undo} disabled={!ed.canUndo} /></Tooltip>;

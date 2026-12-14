@@ -11,7 +11,7 @@ const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates
 const LOCAL_NAMES = {
   // 템플릿 통합 B · C: Hero Reveal · Detail Shorts · Gallery Walk = 모델 투어, Instructions Promo는 Light를 뺐다
   ko: ['시네마틱 쇼케이스', '모델 투어', '설명서 홍보', '조립 미리보기'],
-  ja: ['シネマティックショーケース', 'モデルツアー', '説明書PR', '組み立てプレビュー'],
+  ja: ['シネマティックショーケース', 'モデルツアー', '説明書プロモ', '組み立てプレビュー'],
 };
 const TRADEMARK = {
   en: 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.',

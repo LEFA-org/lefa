@@ -123,7 +123,7 @@ function ExportPanel({ projectId, onClose }: { projectId: string; onClose: () =>
   const onHandleClick = () => { if (!drag.current) onClose(); };
 
   const running = !!jobId && (phase === null || RUNNING.includes(phase));
-  const title = running && phase ? t('Exporting') : t('Export');
+  const title = running && phase ? t('Exporting') : t.ctx('Export', 'media');
   return (
     <div className="lf-xp" data-testid="export-panel">
       <div className="lf-xp__scrim" aria-hidden onClick={onClose} />

@@ -12,7 +12,7 @@ export const mediaTplMerge: Catalog = {
   'the model builds up, or quick cuts of it': 'モデルが組み上がる、または完成したモデルの短いカット',
   'a last turn with the title, your name and the part count': 'タイトル、あなたの名前、パーツ数とともに最後に回る',
   'Without steps, this part shows quick cuts of the finished model. Turn on “Build the model first” for a build that shows the look, not the real order.':
-    '手順がないと、この部分は完成したモデルの短いカットになります。「まずモデルを組み立てる」をオンにすると、実際の順番ではなく見た目だけの組み立てになります。',
+    '組み立て手順がないと、この部分は完成したモデルの短いカットになります。「まずモデルを組み立てる」をオンにすると、実際の順番ではなく見た目だけの組み立てになります。',
   // Build グループ (Make it yours の一番上 · スマホのテンプレートシート)
   'Build the model first': 'まずモデルを組み立てる',
   'Reading your model…': 'モデルを読み込んでいます…',

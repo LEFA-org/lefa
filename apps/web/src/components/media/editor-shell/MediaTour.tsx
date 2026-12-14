@@ -25,7 +25,7 @@ export const tourText = (t: T, phone: boolean): Record<TourId, { title: string; 
   details: { title: t('Details'), body: t('Pick close-up spots, steer the camera, set the front, choose how bricks fly in, add photos or a logo.') },
   tabs: { title: t('Words, Look, Sound, Format'), body: t('Each tab opens a sheet. Details are inside Format.') },
   fine: { title: t('Need more control?'), body: t('Fine-tune opens the timeline: scenes, camera keyframes, the model and each text clip.') },
-  export: { title: t('Export'), body: t('When it looks right, export. We check the video first and tell you what could be better.') },
+  export: { title: t.ctx('Export', 'media'), body: t('When it looks right, export. We check the video first and tell you what could be better.') },
 });
 
 /** 편집기 단계 수 (?의 말풍선 · New project 둘러보기의 전체 길이) */

@@ -3,10 +3,10 @@ import type { Catalog } from '..';
 
 export const mediaW1c: Catalog = {
   // 목적 Blank (ChangeTemplate)
-  'Start again from one plain scene?': 'シーン1つからやり直しますか?',
-  'Starting blank keeps your content, and replaces the scenes with one plain scene.': '内容はそのままで、シーンだけを飾りのないシーン1つに置き換えます。',
+  'Start again from one plain scene?': 'シンプルなシーン1つからやり直しますか？',
+  'Starting blank keeps your content, and replaces the scenes with one plain scene.': '内容はそのままで、シーンだけをシンプルなシーン1つに置き換えます。',
   'Start blank': '空のシーンで始める',
-  'Started again from one plain scene': 'シーン1つからやり直しました',
+  'Started again from one plain scene': 'シンプルなシーン1つからやり直しました',
   // 크기 (SizeInput)
   Width: '幅', Height: '高さ', Unit: '単位',
   'Size of the model': 'モデルのサイズ',
@@ -24,5 +24,5 @@ export const mediaW1c: Catalog = {
   'Scene length': 'シーンの長さ', Shorter: '短く', Longer: '長く', Seconds: '秒', seconds: '秒',
   'From {min} to {max} seconds. The whole video gets longer or shorter with it.': '{min}〜{max}秒です。動画全体の長さも一緒に変わります。',
   'Your own keyframes': '自分で作ったキーフレーム',
-  'Picking a preset replaces the camera keyframes from the Advanced editor.': 'プリセットを選ぶと、詳細エディターで作ったカメラのキーフレームが置き換わります。',
+  'Picking a preset replaces the camera keyframes from the Advanced editor.': 'プリセットを選ぶと、微調整で作ったカメラのキーフレームが置き換わります。',
 };

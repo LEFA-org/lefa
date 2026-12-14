@@ -41,7 +41,7 @@ export default function MediaTemplate() {
             <h2 className="lf-h2" id="mlp-scenes">{t('Scenes')}</h2>
             <ol className="lf-mlp__scenes">
               {tpl.scenes.map((s, i) => (
-                <li key={s.name}><span className="lf-mlp__n" aria-hidden>{i + 1}</span><span><b>{t(s.name)}</b> <span className="lf-muted">{t('{n} s', { n: s.seconds })} · {t(s.summary)}</span></span></li>
+                <li key={s.name}><span className="lf-mlp__n" aria-hidden>{i + 1}</span><span><b>{t.ctx(s.name, 'scene')}</b> <span className="lf-muted">{t('{n} s', { n: s.seconds })} · {t(s.summary)}</span></span></li>
               ))}
             </ol>
           </section>

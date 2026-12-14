@@ -3,13 +3,13 @@ import type { Catalog } from '..';
 
 export const mediaW1a: Catalog = {
   // ビューポートツール (MLE01)
-  'Orbit|tool': '回転', 'Select|tool': '選択', 'Move|tool': '移動', 'Fit|tool': '全体を表示',
+  'Orbit|tool': '回り込み', 'Select|tool': '選択', 'Move|tool': '移動', 'Fit|tool': '全体を表示',
   'Drag to turn the camera. Scroll to move closer. Letting go sets a camera keyframe at the playhead.': 'ドラッグでカメラを回します。スクロールで近づきます。離すと再生位置にカメラのキーフレームができます。',
   'Click a part to pick it for a highlight.': '強調するパーツをクリックして選びます。',
   'Drag to slide the camera. Scroll to move closer. Letting go sets a camera keyframe at the playhead.': 'ドラッグでカメラを動かします。スクロールで近づきます。離すと再生位置にカメラのキーフレームができます。',
   'Frame the whole model at the playhead. Sets a camera keyframe.': '再生位置でモデル全体が入るように合わせます。カメラのキーフレームができます。',
   // バッジ (MLE02 · MLE03)
-  'Keyframe {i} of {n} · {time}': 'キーフレーム {i}/{n} · {time}', 'Assemble · {pct}% placed': '組み立て · {pct}% 配置',
+  'Keyframe {i} of {n} · {time}': 'キーフレーム{i}/{n} · {time}', 'Assemble · {pct}% placed': '組み立て · {pct}%配置済み',
   'Highlight · one part': '強調 · パーツ1個', 'Highlight · {n} parts': '強調 · パーツ{n}個',
   // 選んだパーツ
   'Picked: {name}': '選んだパーツ: {name}', 'Part picked': 'パーツを選びました', 'Highlight this part': 'このパーツを強調', 'Highlight this part instead': 'このパーツに変えて強調', 'Clear the pick': '選択を解除',

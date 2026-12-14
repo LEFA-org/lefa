@@ -20,7 +20,8 @@ export const mediaD5Gallery: Catalog = {
   '1 scene': '장면 1개',
   '{n} scenes': '장면 {n}개',
   // 변환 뒤 다시 적용 (결정 9) — 물음 문장은 media-d5-engine
-  'Apply again': '다시 적용',
+  'Apply template again': '다시 적용',
+  'Export|media': '내보내기',
   // 바로 적용 토스트 (결정 1)
   'Template changed to {name}': '{name} 템플릿으로 바꿨어요',
   // 지금 템플릿의 메모 한 줄 (선택된 카드 아래)
