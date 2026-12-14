@@ -3,6 +3,7 @@
 /* ── 대화상자 / 시트 ── */
 .ult-dialog.lf-howto { max-width: 880px; gap: 16px; }
 .lf-howto .ult-dialog__close { min-width: 44px; min-height: 44px; }
+.lf-howto .ult-dialog__body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .lf-howto__chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .lf-howto__chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--color-border-subtle); border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
 .lf-howto__chip:hover { color: var(--color-text-primary); }
@@ -63,3 +64,6 @@
 .lf-howto-row > svg:last-child { flex: none; color: var(--color-text-secondary); }
 .lf-howto-row:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 .lf-p1-acts--howto { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 한국어는 낱말 가운데서 줄이 바뀌지 않게 (일본어는 글자 사이에서 바뀐다) */
+.lf-howto:lang(ko) :is(.lf-howto__tips li, .lf-howto__shots li, .lf-howto__table li, .lf-howto__caption, .lf-howto__foot .lf-caption) { word-break: keep-all; }

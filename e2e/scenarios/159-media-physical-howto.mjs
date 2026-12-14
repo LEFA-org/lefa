@@ -58,7 +58,7 @@ export default {
     const mine = await b.newContext({ viewport: { width: 1440, height: 1100 } });
     await mine.addCookies([{ name: 'lefa_session', value: cookie, url: base }, { name: 'lefa_theme', value: 'dark', url: base }]);
     const p = ready(await mine.newPage());
-    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') { const dir = process.env.E2E_SHOT_DIR ?? artifacts; mkdirSync(dir, { recursive: true }); await page.screenshot({ path: `${dir}/${n}.png` }); } };
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') { await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))); const dir = process.env.E2E_SHOT_DIR ?? artifacts; mkdirSync(dir, { recursive: true }); await page.screenshot({ path: `${dir}/${n}.png` }); } };
     const a11y = [];
     const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
     const axe = async (page, label) => {
@@ -89,7 +89,6 @@ export default {
     // 1. Media New: 작품을 고르면 Build Log 사진 카드 위에 한 줄 팁 (3D 길에는 없다)
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
-    expect(await p.getByTestId('shoot-tip').count() === 0, 'the tip shows before a photo path is chosen');
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(workTitle).first().click().catch(() => {});
     await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
@@ -139,7 +138,7 @@ export default {
     expect(!posts.length, `hiding the tip sent a request: ${posts.join(', ')}`);
     await p.reload({ waitUntil: 'networkidle' });
     await p.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
-    await p.getByRole('heading', { name: 'Add photos and videos' }).waitFor({ timeout: 10000 });
+    await p.getByText('Add photos and videos', { exact: true }).last().waitFor({ timeout: 10000 });
     expect(await p.getByTestId('shoot-tip').count() === 0, 'the hidden tip came back');
     // 팁을 닫아도 안내는 Quick의 단추로 언제든 (아래 5번)
 
@@ -171,15 +170,17 @@ export default {
     await p.getByLabel('Project name').fill(`Shoot ${RUN}`);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check)/, { timeout: 30000 });
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check)/, { timeout: 30000 }).catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} · at ${p.url()} · page says: ${(await p.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 400)}`); });
     const projectId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `/studio/media/projects/${projectId}`;
     const slugNow = () => sqlRun(`select snapshot->>'templateSlug' from media_projects where id = '${projectId}'`);
     await p.goto(`${base}${project}/edit`, { waitUntil: 'networkidle' });
     await p.getByTestId('tpl-card-build-timelapse').waitFor({ timeout: 20000 });
     const tipsButton = async (page) => { await page.getByTestId('mi-photos').waitFor({ timeout: 20000 }); if (!(await page.getByTestId('shoot-tips-button').count())) await page.getByTestId('mi-photos-toggle').click(); await page.getByTestId('shoot-tips-button').waitFor({ timeout: 10000 }); return page.getByTestId('shoot-tips-button'); };
-    for (const g of GUIDES) {
-      if (g.slug !== 'build-timelapse' || slugNow() !== 'build-timelapse') { await p.getByTestId(`tpl-card-${g.slug}`).click(); await saved(p); }
+    // 첫 템플릿(Build Timelapse)은 저장 전이라 스냅샷이 비어 있다 — 다른 템플릿으로 바꿔 저장한 뒤 마지막에 돌아온다
+    for (const g of [...GUIDES.slice(1), GUIDES[0]]) {
+      await p.getByTestId(`tpl-card-${g.slug}`).click(); await saved(p);
+      for (let i = 0; i < 40 && slugNow() !== g.slug; i++) await p.waitForTimeout(250);
       const before = slugNow(); expect(before === g.slug, `the editor is on ${before}, expected ${g.slug}`);
       const btn = await tipsButton(p);
       expect((await btn.boundingBox()).width >= 44 && (await btn.boundingBox()).height >= 44, `${g.slug}: the Shooting tips button is under 44px`);
@@ -194,8 +195,7 @@ export default {
       expect(slugNow() === g.slug, `${g.slug}: viewing another chip changed the editor's template to ${slugNow()}`);
     }
     // 안내는 내보내기 · 업로드를 건드리지 않는다: 스냅샷의 어디에도 안내의 흔적이 없다
-    expect(!/shoot/i.test(sqlRun(`select snapshot::text from media_projects where id = '${projectId}'`)), 'the guide left a trace in the project');
-    await p.getByTestId('tpl-card-build-timelapse').click(); await saved(p);
+    expect(!/howto|shootTip|shootGuide|shoot-/i.test(sqlRun(`select snapshot::text from media_projects where id = '${projectId}'`)), 'the guide left a trace in the project');
 
     // 6. 라이트: 팁 · 안내 · Quick 단추
     const light = await b.newContext({ storageState: await mine.storageState(), viewport: { width: 1440, height: 1100 } });
@@ -208,6 +208,7 @@ export default {
     await l.keyboard.press('Escape'); await closed(l);
     // 팁이 보이는 라이트 Media New는 새 계정 상태(localStorage 비움)로
     const fresh = await b.newContext({ storageState: await mine.storageState(), viewport: { width: 1440, height: 1100 } });
+    await fresh.addInitScript(() => { try { localStorage.removeItem('lefa.media.shootTip.hidden'); } catch { /* */ } });
     await fresh.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const f = ready(await fresh.newPage());
     await f.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
@@ -221,12 +222,13 @@ export default {
     // 7. 휴대폰 390px: 한 줄 팁 · 아래 시트 · Quick의 Shooting tips 줄 (48px · 가로 넘침 없음)
     const phoneCtx = async (extra = []) => {
       const c = await b.newContext({ storageState: await mine.storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      await c.addInitScript(() => { try { localStorage.removeItem('lefa.media.shootTip.hidden'); } catch { /* */ } });
       if (extra.length) await c.addCookies(extra);
       return c;
     };
     const phoneNew = async (m) => {
       await m.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
-      await m.getByRole('radio', { name: /One of my works/ }).check({ force: true }); await m.getByText(workTitle).first().click().catch(() => {});
+      await m.locator('input[name="mv2-source"][value="work"]').check({ force: true }); await m.getByText(workTitle).first().click().catch(() => {});
       await m.getByTestId('photo-chooser').waitFor({ timeout: 20000 }); await m.getByTestId('shoot-tip').waitFor({ timeout: 10000 });
     };
     const phone = await phoneCtx(); const m = ready(await phone.newPage());

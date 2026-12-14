@@ -21,6 +21,12 @@ export function ShootGuide({ initial, onClose }: { initial: ShootSlug; onClose: 
     const r = row.current; const chip = r?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (r && chip && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, chip.offsetLeft - (r.clientWidth - chip.offsetWidth) / 2);
   }, [slug]);
+  // 폰에서는 Make it yours 시트 위에 겹쳐 열린다. Dialog의 Esc는 document에서 열린 대화상자 모두가 듣기 때문에 시트까지 같이 닫힌다 — 맨 위인 이 안내만 닫게 먼저 가로챈다
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose(); } };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, [onClose]);
   const pick = (s: ShootSlug) => { setSlug(s); writeLastGuide(s); };
   const text = { before: t('Before'), after: t('After'), parts: t.ctx(SHOOT_DIAGRAM_TEXT.parts, 'howto'), step: t.ctx(SHOOT_DIAGRAM_TEXT.step, 'howto'), base: t(SHOOT_DIAGRAM_TEXT.base) };
   return (
