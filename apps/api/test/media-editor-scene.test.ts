@@ -1,7 +1,7 @@
 // Media Lab v2 편집기 · Scene 패널 · 레일의 순수 동작 + 여는 편집기(mode) 규칙 (DB 없음)
 import { describe, expect, it } from 'vitest';
 import {
-  SCENE_PANEL_CONFIG, applyTemplateLook, assetChoices, sceneSource, setSceneSource, templateLookOf, transitionChoices, transitionFor, transitionLimit,
+  SCENE_PANEL_CONFIG, applyTemplateLook, applyTransitionToAll, assetChoices, minTransitionFrames, retimeTransition, sceneSource, setSceneSource, templateLookOf, transitionChoices, transitionFor, transitionLimit,
 } from '../src/lib/media-editor-scene';
 import { editorHref, projectMode, startMode } from '../src/lib/media-project-config';
 import { projectTemplateSlug } from '../src/lib/media-project-save';
@@ -16,33 +16,79 @@ const scene = (s: ProjectSnapshot, i: number) => sortedScenes(s.scenes)[i]!;
 const ok = (r: ReturnType<typeof setSceneSource>) => { if (!r.ok) throw new Error(r.reason); expect(validateSnapshot(r.snapshot).ok).toBe(true); return r.snapshot; };
 
 describe('scene transitions', () => {
-  it('limits the transition to the global cap, this scene and the scene before', () => {
-    const s = base(); // 5 s · 7 s · 8 s at 30 fps
-    expect(transitionLimit(s, 'scene-2')).toBe(60); // 2 s cap
+  // 장면 길이를 정해 둔다 (3 s · 7 s · 8 s) — 한도 규칙을 값으로 확인하려고
+  const sized = () => { let s = base(); for (const [id, sec] of [['scene-1', 3], ['scene-2', 7], ['scene-3', 8]] as const) s = ok(setSceneDuration(s, id, sec * 30)); return s; };
+
+  it('limits the transition to the global cap, this scene, the scene before, and half of the shorter of the two', () => {
+    const s = sized();
+    expect(transitionLimit(s, 'scene-2')).toBe(45); // 2 s cap · 3 s before → half of 3 s
+    expect(transitionLimit(s, 'scene-3')).toBe(60); // 2 s cap · 7 s before → the 2 s cap
     const short = ok(setSceneDuration(s, 'scene-1', 30)); // 1 s before scene 2
-    expect(transitionLimit(short, 'scene-2')).toBe(30);
+    expect(transitionLimit(short, 'scene-2')).toBe(15);
     expect(transitionLimit(s, 'nope')).toBe(0);
   });
 
   it('turns a transition on with the default length, keeps the current one, and clamps a picked length', () => {
-    // 새 템플릿은 하드 컷 — 지금 길이를 지키는지 보려고 둘째 장면에 디졸브를 넣는다
-    const b0 = base();
-    const s = { ...b0, scenes: b0.scenes.map((x) => (x.id === 'scene-2' ? { ...x, transition: { type: 'cross-dissolve' as const, durationFrames: 15 } } : x)) };
+    // 새 템플릿은 하드 컷 — 지금 길이를 지키는지 보려고 셋째 장면에 디졸브를 넣는다
+    const b0 = sized();
+    const s = { ...b0, scenes: b0.scenes.map((x) => (x.id === 'scene-3' ? { ...x, transition: { type: 'cross-dissolve' as const, durationFrames: 15 } } : x)) };
     expect(scene(s, 0).transition.type).toBe('cut');
-    expect(transitionFor(s, 'scene-1', 'fade')).toEqual({ type: 'fade', durationFrames: SCENE_PANEL_CONFIG.transitionSeconds * 30 });
-    expect(transitionFor(s, 'scene-2', 'slide')).toEqual({ type: 'slide', durationFrames: scene(s, 1).transition.durationFrames });
-    expect(transitionFor(s, 'scene-2', 'fade', 1.5)).toEqual({ type: 'fade', durationFrames: 45 });
-    expect(transitionFor(s, 'scene-2', 'fade', 9)).toEqual({ type: 'fade', durationFrames: 60 });
-    expect(transitionFor(s, 'scene-2', 'cut', 1)).toEqual({ type: 'cut', durationFrames: 0 });
+    expect(transitionFor(s, 'scene-2', 'fade')).toEqual({ type: 'fade', durationFrames: SCENE_PANEL_CONFIG.transitionSeconds * 30 });
+    expect(transitionFor(s, 'scene-3', 'slide')).toEqual({ type: 'slide', durationFrames: 15 });
+    expect(transitionFor(s, 'scene-3', 'fade', 1.5)).toEqual({ type: 'fade', durationFrames: 45 });
+    expect(transitionFor(s, 'scene-3', 'fade', 9)).toEqual({ type: 'fade', durationFrames: 60 });
+    expect(transitionFor(s, 'scene-2', 'fade', 9)).toEqual({ type: 'fade', durationFrames: 45 }); // half of the 3 s scene before
+    expect(transitionFor(s, 'scene-3', 'cut', 1)).toEqual({ type: 'cut', durationFrames: 0 });
     expect(transitionFor(s, 'nope', 'fade')).toBeNull();
   });
 
+  it('stores a new effect as its closest old type plus kind, and a direction only when it is not the default', () => {
+    const s = sized();
+    expect(transitionFor(s, 'scene-3', 'wipe', 1)).toEqual({ type: 'slide', kind: 'wipe', durationFrames: 30 });
+    expect(transitionFor(s, 'scene-3', 'push', 1, 'up')).toEqual({ type: 'slide', kind: 'push', dir: 'up', durationFrames: 30 });
+    expect(transitionFor(s, 'scene-3', 'flash', 1)).toEqual({ type: 'fade', kind: 'flash', durationFrames: 30 });
+    expect(transitionFor(s, 'scene-3', 'slide', 1, 'right')).toEqual({ type: 'slide', durationFrames: 30 }); // same shape the old code wrote
+    expect(transitionFor(s, 'scene-3', 'slide', 1, 'left')).toEqual({ type: 'slide', dir: 'left', durationFrames: 30 });
+    expect(transitionFor(s, 'scene-3', 'fade', 1, 'left')).toEqual({ type: 'fade', durationFrames: 30 }); // no direction for a fade
+    // every shape it writes is a project the validator opens
+    for (const c of ['fade', 'cross-dissolve', 'slide', 'zoom', 'wipe', 'push', 'flash'] as const) {
+      const t = transitionFor(s, 'scene-3', c, 1, 'down')!;
+      expect(validateSnapshot({ ...s, scenes: s.scenes.map((x) => (x.id === 'scene-3' ? { ...x, transition: t } : x)) }).ok, c).toBe(true);
+    }
+  });
+
+  it('keeps the direction when the effect changes, and retimes within the limit and the minimum', () => {
+    const s0 = sized(); const t = transitionFor(s0, 'scene-3', 'push', 1, 'left')!;
+    const s = { ...s0, scenes: s0.scenes.map((x) => (x.id === 'scene-3' ? { ...x, transition: t } : x)) };
+    expect(transitionFor(s, 'scene-3', 'wipe')).toEqual({ type: 'slide', kind: 'wipe', dir: 'left', durationFrames: 30 });
+    expect(retimeTransition(s, 'scene-3', 45)).toEqual({ ...t, durationFrames: 45 });
+    expect(retimeTransition(s, 'scene-3', 999)!.durationFrames).toBe(60);
+    expect(retimeTransition(s, 'scene-3', 0)!.durationFrames).toBe(minTransitionFrames(30));
+    expect(retimeTransition(s, 'scene-2', 10)).toBeNull(); // a cut has no length
+  });
+
+  it('applies one transition to every scene but the first, shortening where it cannot fit', () => {
+    const s0 = sized(); const t = transitionFor(s0, 'scene-3', 'push', 2, 'up')!; // 2 s fits the 7 s neighbour, not 3 s
+    const s = { ...s0, scenes: s0.scenes.map((x) => (x.id === 'scene-3' ? { ...x, transition: t } : x)) };
+    const r = applyTransitionToAll(s, 'scene-3')!;
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+    expect(scene(r.snapshot, 0).transition).toEqual({ type: 'cut', durationFrames: 0 });
+    expect(scene(r.snapshot, 1).transition).toEqual({ ...t, durationFrames: 45 }); // half of the 3 s scene
+    expect(scene(r.snapshot, 2).transition).toEqual(t);
+    expect(r).toMatchObject({ changed: 1, shortened: 1 });
+    // applying a cut clears the others, and the first scene has nothing to copy from
+    const cutOn = { ...r.snapshot, scenes: r.snapshot.scenes.map((x) => (x.id === 'scene-3' ? { ...x, transition: { type: 'cut' as const, durationFrames: 0 } } : x)) };
+    expect(scene(applyTransitionToAll(cutOn, 'scene-3')!.snapshot, 1).transition).toEqual({ type: 'cut', durationFrames: 0 });
+    expect(applyTransitionToAll(s, 'scene-1')).toBeNull();
+    expect(applyTransitionToAll(s, 'nope')).toBeNull();
+  });
+
   it('offers only lengths that fit, plus the current one', () => {
-    const s = base();
-    expect(transitionChoices(s, 'scene-2')).toEqual([0.25, 0.5, 0.75, 1, 1.5, 2]);
+    const s = sized();
+    expect(transitionChoices(s, 'scene-3')).toEqual([0.25, 0.5, 0.75, 1, 1.5, 2]);
+    expect(transitionChoices(s, 'scene-2')).toEqual([0.25, 0.5, 0.75, 1, 1.5]);
     const short = ok(setSceneDuration(s, 'scene-1', 30));
-    expect(transitionChoices(short, 'scene-2')).toEqual([0.25, 0.5, 0.75, 1]);
-    expect(transitionChoices(s, 'scene-1')).toEqual([0.25, 0.5, 0.75, 1, 1.5, 2]); // cut: no current value added
+    expect(transitionChoices(short, 'scene-2')).toEqual([0.25, 0.5]);
   });
 });
 

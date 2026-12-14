@@ -1,9 +1,10 @@
 // Media Lab v2 편집기 · Scene 패널과 왼쪽 레일(Media · Effects)의 순수 동작 (D4 MLE01 · MLM03). 웹이 읽는다 — DB · node 모듈 금지.
 // 모두 스냅샷을 바꾸지 않고 새 스냅샷(OpResult)을 돌려준다. 규칙(전환 길이 · 자산)은 media-scene ops · validateSnapshot과 같다
 import type { ProjectAsset, ProjectModel } from './media-projects';
+import { TRANSITION_CONFIG } from './media-ft-transition-config';
 import {
-  DEFAULT_MEDIA_CLIP, MEDIA_TEMPLATES, SCENE_LIMITS, addScene, mediaClipOf, buildProjectFromTemplate, maxTotalFrames, maxTransitionFrames, secondsToFrames, sortedScenes, updateScene,
-  type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type Scene, type Transition, type TransitionType,
+  DEFAULT_MEDIA_CLIP, MEDIA_TEMPLATES, SCENE_LIMITS, addScene, makeTransition, transitionChoiceOf, transitionDirOf, transitionEquals, mediaClipOf, buildProjectFromTemplate, maxTotalFrames, maxTransitionFrames, secondsToFrames, sortedScenes, updateScene,
+  type MediaMotion, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type Scene, type Transition, type TransitionChoice, type TransitionDir,
 } from './media-scene';
 
 /** 화면 값 (TBD — 사람이 정하지 않은 임시값) */
@@ -18,24 +19,65 @@ export const SCENE_PANEL_CONFIG = {
 
 const sceneAt = (s: ProjectSnapshot, sceneId: string) => { const list = sortedScenes(s.scenes); const i = list.findIndex((x) => x.id === sceneId); return { list, i, sc: list[i] }; };
 
-/** 이 장면으로 들어오는 전환의 최대 길이 (프레임): 전체 한도 · 이 장면 · 앞 장면 중 가장 짧은 것 */
-export function transitionLimit(s: ProjectSnapshot, sceneId: string): number {
-  const { list, i, sc } = sceneAt(s, sceneId); if (!sc) return 0;
-  const prev = list[i - 1];
-  return Math.min(maxTransitionFrames(s.fps), sc.durationFrames, prev?.durationFrames ?? sc.durationFrames);
+/** 전환 길이의 아래 끝 (프레임): minSeconds를 프레임으로, 적어도 1 */
+export const minTransitionFrames = (fps: number) => Math.max(1, secondsToFrames(TRANSITION_CONFIG.minSeconds, fps));
+
+/**
+ * 이 장면으로 들어오는 전환의 최대 길이 (프레임): 전체 한도 · 이 장면 · 앞 장면 중 가장 짧은 것, 거기에 "더 짧은 장면의 절반"(TRANSITION_CONFIG.maxShareOfShorterScene)을 더했다.
+ * 이 규칙은 편집이 지킨다 — validateSnapshot은 옛 한도(앞의 셋)만 보아서 예전에 저장한 더 긴 전환도 그대로 열린다
+ */
+export function transitionLimit(s: ProjectSnapshot, sceneId: string): number { return transitionLimits(s, sceneId).limit; }
+
+/** transitionLimit과 그것을 정한 규칙: 'cap' 전체 한도(같으면 이쪽) · 'half' 이웃한 두 장면 중 짧은 쪽의 절반 (화면이 이유를 말한다). 이 장면 · 앞 장면의 길이는 절반이 늘 더 작아서 따로 말하지 않는다 */
+export function transitionLimits(s: ProjectSnapshot, sceneId: string): { limit: number; bound: 'cap' | 'half' } {
+  const { list, i, sc } = sceneAt(s, sceneId); if (!sc) return { limit: 0, bound: 'cap' };
+  const cap = maxTransitionFrames(s.fps); const own = Math.min(sc.durationFrames, list[i - 1]?.durationFrames ?? sc.durationFrames);
+  const half = Math.max(1, Math.floor(own * TRANSITION_CONFIG.maxShareOfShorterScene + 1e-9));
+  return half < cap ? { limit: half, bound: 'half' } : { limit: cap, bound: 'cap' };
+}
+
+/** 고른 전환 (cut이면 길이 0) 다음의 모양. 방향은 방향이 있는 효과로 바꿀 때 지금 방향을 이어 가고, 처음이면 기본(오른쪽) */
+function nextTransition(s: ProjectSnapshot, sc: Scene, choice: TransitionChoice, frames: number | undefined, dir: TransitionDir | undefined): Transition {
+  if (choice === 'cut') return makeTransition('cut', 0);
+  const now = sc.transition;
+  const base = frames ?? (now.type === 'cut' || !now.durationFrames ? secondsToFrames(SCENE_PANEL_CONFIG.transitionSeconds, s.fps) : now.durationFrames);
+  const d = Math.max(Math.min(minTransitionFrames(s.fps), transitionLimit(s, sc.id)), Math.min(transitionLimit(s, sc.id), base));
+  return makeTransition(choice, d, dir ?? transitionDirOf(now));
 }
 
 /**
- * 전환 고르기 → update-scene의 transition. cut이면 0. seconds를 주면 그 길이, 아니면 지금 길이(처음 켜면 기본 길이) — 한도 안으로.
+ * 전환 고르기 → update-scene의 transition. cut이면 0. seconds를 주면 그 길이, 아니면 지금 길이(처음 켜면 기본 길이) — 한도 안으로. dir = 새 장면이 들어오는 쪽.
  * 장면이 없으면 null
  */
-export function transitionFor(s: ProjectSnapshot, sceneId: string, type: TransitionType, seconds?: number): Transition | null {
+export function transitionFor(s: ProjectSnapshot, sceneId: string, choice: TransitionChoice, seconds?: number, dir?: TransitionDir): Transition | null {
   const { sc } = sceneAt(s, sceneId); if (!sc) return null;
-  if (type === 'cut') return { type, durationFrames: 0 };
-  const base = seconds !== undefined ? secondsToFrames(seconds, s.fps)
-    : sc.transition.type === 'cut' || !sc.transition.durationFrames ? secondsToFrames(SCENE_PANEL_CONFIG.transitionSeconds, s.fps) : sc.transition.durationFrames;
-  const d = Math.max(1, Math.min(transitionLimit(s, sceneId), base));
-  return { type, durationFrames: d };
+  return nextTransition(s, sc, choice, seconds !== undefined ? secondsToFrames(seconds, s.fps) : undefined, dir);
+}
+
+/** 길이만 프레임으로 바꾼 전환 (슬라이더 · 타임라인 블록 끌기 — 한도와 아래 끝 안으로). cut이거나 장면이 없으면 null */
+export function retimeTransition(s: ProjectSnapshot, sceneId: string, frames: number): Transition | null {
+  const { sc } = sceneAt(s, sceneId); if (!sc || sc.transition.type === 'cut') return null;
+  return nextTransition(s, sc, transitionChoiceOf(sc.transition), Math.round(frames), undefined);
+}
+
+/**
+ * "Apply to all transitions": 이 장면의 모양 · 방향 · 길이를 첫 장면을 뺀 모든 장면에. 짧은 장면은 들어갈 수 있는 가장 긴 길이로 줄인다 (shortened = 줄어든 장면 수).
+ * 되돌리기 한 단계 (replace). 이 장면이 첫 장면이거나 없으면 null
+ */
+export function applyTransitionToAll(s: ProjectSnapshot, sceneId: string): { snapshot: ProjectSnapshot; changed: number; shortened: number } | null {
+  const { list, i, sc } = sceneAt(s, sceneId); if (!sc || i < 1) return null;
+  const src = sc.transition; const choice = transitionChoiceOf(src);
+  let changed = 0, shortened = 0;
+  const next = new Map<string, Transition>();
+  list.forEach((x, k) => {
+    if (k === 0) return;
+    const limit = transitionLimit(s, x.id);
+    const want = src.durationFrames;
+    const t = choice === 'cut' ? makeTransition('cut', 0) : makeTransition(choice, Math.min(want, limit), transitionDirOf(src));
+    if (choice !== 'cut' && want > limit) shortened++;
+    if (!transitionEquals(t, x.transition)) { changed++; next.set(x.id, t); }
+  });
+  return { snapshot: { ...s, scenes: s.scenes.map((x) => (next.has(x.id) ? { ...x, transition: next.get(x.id)! } : x)) }, changed, shortened };
 }
 
 /** 전환 길이 목록 (초): 한도 안의 것 + 지금 값 (목록에 없어도 보이게) */

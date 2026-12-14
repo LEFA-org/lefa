@@ -112,6 +112,10 @@ ORDER.push('149-camera-orbit'); Object.assign(NEEDS, { '149-camera-orbit': ['03-
 ORDER.push('152-camera-dock'); Object.assign(NEEDS, { '152-camera-dock': ['03-signup', '10-upload-publish'] });
 // Media Lab 부드러운 재생: 조립 미리보기 · 설명서 홍보의 카메라는 컷을 넘어 하나의 턴테이블 (일정한 각속도 · 같은 고도)
 ORDER.push('151-smooth-motion'); Object.assign(NEEDS, { '151-smooth-motion': ['03-signup', '10-upload-publish'] });
+// Media Lab Fine-tune 슬라이스 D · 전환 (효과 칩 · 방향 · 길이 · 타임라인 블록 · 모든 전환에 적용 · 휴대폰 시트)
+ORDER.push('153-media-ft-transitions'); Object.assign(NEEDS, { '153-media-ft-transitions': [] });
+// Media Lab Fine-tune 슬라이스 D · 음악 줄 (파형 · 볼륨 선과 점 · 페이드 손잡이 · 미리보기 = 내보내기의 소리 일정 · 휴대폰 시트)
+ORDER.push('154-media-ft-audio'); Object.assign(NEEDS, { '154-media-ft-audio': [] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

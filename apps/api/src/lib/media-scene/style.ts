@@ -114,7 +114,7 @@ function rhythmFrames(base: number[], mood: number[], weight: number, fps: numbe
 
 const sameLighting = (a: Lighting, b: Lighting) => a.preset === b.preset && a.intensity === b.intensity && a.azimuthDeg === b.azimuthDeg;
 const lastTransition = (r: Rules, fps: number): Transition => (r.lastDissolveS ? { type: 'cross-dissolve', durationFrames: secondsToFrames(r.lastDissolveS, fps) } : { type: 'cut', durationFrames: 0 });
-const sameTransition = (a: Transition, b: Transition) => a.type === b.type && a.durationFrames === b.durationFrames;
+const sameTransition = (a: Transition, b: Transition) => a.type === b.type && a.durationFrames === b.durationFrames && !a.kind && !a.dir;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 사람이 스타일 · 템플릿 값에서 바꿔 둔 것 중 이 스타일이 바꾸려는 것 — 화면은 이것이 있을 때만 먼저 묻는다 */
