@@ -214,7 +214,7 @@ export const media: Catalog = {
   'Only your own works are listed. A private work stays private: the video isn’t shared unless you choose to.': '내 작품만 보여요. 비공개 작품은 비공개 그대로예요. 직접 공유하지 않으면 영상도 공유되지 않아요.',
   'Add photos and videos': '사진과 동영상 넣기',
   'Choose files': '파일 고르기',
-  'JPEG, PNG, WebP or GIF photos up to 20 MB, MP4 or WebM videos up to 100 MB. Up to {n} files.': '사진은 JPEG, PNG, WebP, GIF로 20MB까지, 동영상은 MP4, WebM으로 100MB까지예요. 한 번에 {n}개까지 넣을 수 있어요.',
+  'JPEG, PNG, WebP or GIF photos up to 20 MB, MP4, MOV or WebM videos up to 100 MB. Up to {n} files.': '사진은 JPEG, PNG, WebP, GIF로 20MB까지, 동영상은 MP4, MOV, WebM으로 100MB까지예요. 한 번에 {n}개까지 넣을 수 있어요.',
   'Chosen files': '고른 파일',
   'Choose a sample': '샘플 고르기',
   'Name it and pick an aspect ratio': '이름을 정하고 화면 비율을 고르세요',

@@ -73,6 +73,14 @@ describe('How to shoot — 앱의 한도와 같은 숫자', () => {
     expect(Math.max(...P2_CONFIG.speed.quick)).toBeGreaterThan(HOWTO_CONFIG.finalBrick.speedX[1]);
     expect(SHOOT_GUIDE['final-brick'].tips.some((l) => /speed it up, for example \{slow\}–\{fast\}×/.test(l.key))).toBe(true);
   });
+  it('Technique Tutorial 안내의 사진 수 한도는 앱의 단계 한도(P3)이고, 체크리스트 한 줄이 그 값을 말한다', () => {
+    expect(HOWTO_CONFIG.tutorial.maxPhotos).toBe(P3_CONFIG.steps.max);
+    const cap = SHOOT_GUIDE['technique-tutorial'].tips.filter((l) => l.key.startsWith('Technique Tutorial uses up to {max} steps'));
+    expect(cap).toHaveLength(1); expect(cap[0]!.vars).toEqual({ max: P3_CONFIG.steps.max });
+    // 샷 목록의 결과는 한 장 (편집기의 결과 장면은 사진 한 장 · 마지막 사진) — "정면과 옆" 두 장이 한도를 넘기지 않게
+    const rows = SHOOT_GUIDE['technique-tutorial'].extra; if (rows.kind !== 'shots') throw new Error('shots');
+    expect(rows.rows.some((r) => /^Result — .*last photo/.test(r.key))).toBe(true);
+  });
   it('Technique Tutorial 그림의 번호 1 · 2 · 3은 체크리스트 1 · 2 · 3번 줄 (부품 사진 · 단계 사진 · 화면 채우기)', () => {
     const [a, b, c] = SHOOT_GUIDE['technique-tutorial'].tips.map((l) => l.key);
     expect([/^Start with a parts photo/.test(a!), /^Take one photo per step/.test(b!), /^Fill the frame/.test(c!)]).toEqual([true, true, true]);

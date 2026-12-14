@@ -214,7 +214,7 @@ export const media: Catalog = {
   'Only your own works are listed. A private work stays private: the video isn’t shared unless you choose to.': '自分の作品だけが表示されます。非公開の作品は非公開のままです。自分で共有しない限り、動画も共有されません。',
   'Add photos and videos': '写真と動画を追加',
   'Choose files': 'ファイルを選ぶ',
-  'JPEG, PNG, WebP or GIF photos up to 20 MB, MP4 or WebM videos up to 100 MB. Up to {n} files.': '写真はJPEG、PNG、WebP、GIFで20MBまで、動画はMP4、WebMで100MBまでです。一度に{n}個まで追加できます。',
+  'JPEG, PNG, WebP or GIF photos up to 20 MB, MP4, MOV or WebM videos up to 100 MB. Up to {n} files.': '写真はJPEG、PNG、WebP、GIFで20MBまで、動画はMP4、MOV、WebMで100MBまでです。一度に{n}個まで追加できます。',
   'Chosen files': '選んだファイル',
   'Choose a sample': 'サンプルを選ぶ',
   'Name it and pick an aspect ratio': '名前を付けてアスペクト比を選びましょう',

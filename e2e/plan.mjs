@@ -89,7 +89,7 @@ ORDER.push('149-camera-orbit'); Object.assign(NEEDS, { '149-camera-orbit': ['03-
 ORDER.push('151-smooth-motion'); Object.assign(NEEDS, { '151-smooth-motion': ['03-signup', '10-upload-publish'] });
 // Media Lab Quick "Camera" 도크 (D15 옵션 C): 영상 밑 한 줄 · 시작/끝 점 · 아이콘 단추 셋 · 한 번만 보이는 안내 · 영상 크기는 도크가 열릴 때 한 번만 · 폰 시트
 ORDER.push('152-camera-dock'); Object.assign(NEEDS, { '152-camera-dock': ['03-signup', '10-upload-publish'] });
-// Media Lab 실물 창작자 P0 (사진 · 영상 입력 안정화): HEIC · MOV 거절 안내 · HEVC 알림 · 큰 사진 6장 내보내기가 같은 크기 · 같은 모습 (다크 · 라이트 · 390px)
+// Media Lab 실물 창작자 P0 (사진 · 영상 입력 안정화): HEIC 거절 안내 · MOV 받기 · HEVC 알림 · 큰 사진 6장 내보내기가 같은 크기 · 같은 모습 (다크 · 라이트 · 390px)
 ORDER.push('156-media-physical-input'); Object.assign(NEEDS, { '156-media-physical-input': [] });
 // Media Lab Fine-tune 슬라이스 D · 전환 (효과 칩 · 방향 · 길이 · 타임라인 블록 · 모든 전환에 적용 · 휴대폰 시트)
 ORDER.push('153-media-ft-transitions'); Object.assign(NEEDS, { '153-media-ft-transitions': [] });

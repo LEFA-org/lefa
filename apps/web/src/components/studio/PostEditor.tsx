@@ -20,7 +20,7 @@ type Viewer = { id: string; handle: string | null; displayName: string; avatarKe
 // 사진 · 동영상 한 칸: 이미 올린 것(keep) 또는 새로 고른 파일(new)
 type Item = { key: string; keep: MediaRef } | { key: string; file: File; url: string; video: boolean; duration: number | null };
 const isNew = (i: Item): i is Extract<Item, { file: File }> => 'file' in i;
-const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm';
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,.mov,video/webm';
 const fmt = (s: number | null) => (s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
 
 function readDuration(url: string): Promise<number | null> {
@@ -116,7 +116,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
                 ))}
                 {items.length < 10 && <button type="button" className="lf-pe__shot lf-se__add" onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add(e.dataTransfer.files); }}><Plus size={16} /><span>{t('Add')}</span></button>}
               </div>
-              <span className="lf-caption">{t('Drag to reorder · the first one is the cover · photos up to 20 MB, MP4 or WebM up to 100 MB')}</span>
+              <span className="lf-caption">{t('Drag to reorder · the first one is the cover · photos up to 20 MB, MP4, MOV or WebM up to 100 MB')}</span>
               <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
             </div>
             <Field label={t('Linked work')} optional helper={t('Linking a work shows it under the post and in its build log.')}>

@@ -132,7 +132,7 @@ export const studio: Catalog = {
   'Delete this post and its comments?': '이 게시물과 댓글을 삭제할까요?', 'Delete post': '게시물 삭제', 'Delete this post': '이 게시물 삭제', 'Removes the post and its comments. The linked work stays.': '게시물과 댓글이 삭제돼요. 연결된 작품은 남아요.',
   'Edit post': '게시물 편집', 'Who can see it': '볼 수 있는 사람', Public: '전체 공개', 'Save draft': '초안 저장', 'Post type': '게시물 유형', Text: '글',
   'What did you build today? What are you stuck on?': '오늘 무엇을 만들었나요? 어디서 막혔나요?', 'Tell people about it.': '이 작품에 대해 알려 주세요.',
-  'Images & video': '이미지와 동영상', 'Drag to reorder · the first one is the cover · photos up to 20 MB, MP4 or WebM up to 100 MB': '끌어서 순서 바꾸기 · 첫 번째가 표지 · 사진 20MB, MP4 · WebM 100MB까지',
+  'Images & video': '이미지와 동영상', 'Drag to reorder · the first one is the cover · photos up to 20 MB, MP4, MOV or WebM up to 100 MB': '끌어서 순서 바꾸기 · 첫 번째가 표지 · 사진 20MB, MP4 · MOV · WebM 100MB까지',
   'Linked work': '연결된 작품', 'Linking a work shows it under the post and in its build log.': '작품을 연결하면 게시물 아래와 작품의 제작 기록에 보여요.', None: '없음',
   'Attach 3D model': '3D 모델 붙이기', 'Pick one of your works, then the version to show.': '내 작품을 고르고 보여 줄 버전을 골라요.',
   'Work that has the model': '모델을 가져올 작품', 'Choose a work': '작품 선택', 'Model version': '모델 버전', 'Don’t attach a model': '모델 붙이지 않기',

@@ -1,5 +1,6 @@
 // Media Lab 결과 파일의 머리 읽기 (S2 · MED-07): 브라우저가 만든 PNG · JPG · MP4 · WebM이 정말 그 형식 · 크기인지.
-// 테스트와 E2E(node가 .ts를 그대로 읽는다 — 타입만 지우면 되는 문법만 쓴다)가 실제 바이트로 확인한다. 의존성 없음
+// 테스트와 E2E(node가 .ts를 그대로 읽는다 — 타입만 지우면 되는 문법만 쓴다)가 실제 바이트로 확인한다. 의존성은 순수 설정 파일 하나 (그래서 .ts를 붙여 읽는다)
+import { MP4_MAX_BOXES } from './media-physical-config.ts';
 export type PngInfo = { format: 'png'; width: number; height: number; alpha: boolean; complete: boolean };
 export type JpegInfo = { format: 'jpg'; width: number; height: number };
 export type Mp4Info = {
@@ -48,10 +49,12 @@ export function readJpeg(b: Uint8Array): JpegInfo | null {
 }
 
 type Box = { type: string; start: number; body: number; end: number };
+/** from ~ to 안의 상자를 하나씩 (배열로 펼치지 않는다). 한 단계에서 MP4_MAX_BOXES개를 넘으면 던진다 — readMp4가 null로 바꾼다 */
 function* boxes(b: Uint8Array, from: number, to: number): Generator<Box> {
   const d = view(b);
-  let i = from;
+  let i = from; let n = 0;
   while (i + 8 <= to) {
+    if (++n > MP4_MAX_BOXES) throw new Error('too many boxes');
     let size = d.getUint32(i); const type = ascii(b, i + 4, 4); let body = i + 8;
     if (size === 1) { size = Number(d.getBigUint64(i + 8)); body = i + 16; } else if (size === 0) size = to - i;
     if (size < 8 || i + size > to) return;
@@ -59,15 +62,26 @@ function* boxes(b: Uint8Array, from: number, to: number): Generator<Box> {
     i += size;
   }
 }
-const child = (b: Uint8Array, box: Box | undefined, type: string) => (box ? [...boxes(b, box.body, box.end)].find((x) => x.type === type) : undefined);
+function find(list: Iterable<Box>, type?: string): Box | undefined {
+  for (const x of list) if (type === undefined || x.type === type) return x;
+  return undefined;
+}
+const child = (b: Uint8Array, box: Box | undefined, type: string) => (box ? find(boxes(b, box.body, box.end), type) : undefined);
 const path = (b: Uint8Array, root: Box | undefined, ...types: string[]) => types.reduce<Box | undefined>((at, t) => child(b, at, t), root);
 
+/** MP4 · MOV 머리. 상자가 너무 많거나 깨졌으면 null (던지지 않는다 — 음원 확인도 바로 부른다) */
 export function readMp4(b: Uint8Array): Mp4Info | null {
+  try { return readMp4Boxes(b); } catch { return null; }
+}
+
+function readMp4Boxes(b: Uint8Array): Mp4Info | null {
   const d = view(b);
-  const top = [...boxes(b, 0, b.length)];
-  const ftyp = top.find((x) => x.type === 'ftyp'); const moov = top.find((x) => x.type === 'moov');
+  // 맨 위는 moov를 찾으면 멈춘다 (뒤의 상자는 읽지 않는다). mdat가 moov보다 먼저 나왔는지만 기억한다
+  let ftyp: Box | undefined; let moov: Box | undefined; let mdatFirst = false;
+  for (const x of boxes(b, 0, b.length)) {
+    if (x.type === 'ftyp') ftyp ??= x; else if (x.type === 'mdat') mdatFirst = true; else if (x.type === 'moov') { moov = x; break; }
+  }
   if (!ftyp || !moov) return null;
-  const mdat = top.findIndex((x) => x.type === 'mdat');
   const mvhd = child(b, moov, 'mvhd');
   let durationSec = 0;
   if (mvhd) {
@@ -85,9 +99,9 @@ export function readMp4(b: Uint8Array): Mp4Info | null {
     const stsd = child(b, stbl, 'stsd'); const stsz = child(b, stbl, 'stsz');
     if (!stsd) continue;
     // stsd: 버전 · 플래그(4) + 항목 수(4), 그 뒤 첫 항목 (시각 표본: 헤더 8 + 예약 · 참조 16 + 미리 정한 12 → 너비 · 높이)
-    const entry = [...boxes(b, stsd.body + 8, stsd.end)][0];
+    const entry = find(boxes(b, stsd.body + 8, stsd.end));
     if (!entry) continue;
-    const avcC = entry.type === 'avc1' || entry.type === 'avc3' ? [...boxes(b, entry.body + 78, entry.end)].find((x) => x.type === 'avcC') : undefined;
+    const avcC = entry.type === 'avc1' || entry.type === 'avc3' ? find(boxes(b, entry.body + 78, entry.end), 'avcC') : undefined;
     video = {
       codec: entry.type, width: d.getUint16(entry.body + 24), height: d.getUint16(entry.body + 26),
       frames: stsz ? d.getUint32(stsz.body + 8) : 0,
@@ -103,12 +117,12 @@ export function readMp4(b: Uint8Array): Mp4Info | null {
     if (!hdlr || ascii(b, hdlr.body + 8, 4) !== 'soun') continue;
     const stbl = path(b, trak, 'mdia', 'minf', 'stbl');
     const stsd = child(b, stbl, 'stsd'); const stsz = child(b, stbl, 'stsz');
-    const entry = stsd ? [...boxes(b, stsd.body + 8, stsd.end)][0] : undefined;
+    const entry = stsd ? find(boxes(b, stsd.body + 8, stsd.end)) : undefined;
     if (!entry) continue;
     audio = { codec: entry.type, channels: d.getUint16(entry.body + 16), sampleRate: d.getUint32(entry.body + 24) >>> 16, frames: stsz ? d.getUint32(stsz.body + 8) : 0 };
     break;
   }
-  return { format: 'mp4', brand: ascii(b, ftyp.body, 4), durationSec, fastStart: mdat === -1 || top.indexOf(moov) < mdat, video, audio };
+  return { format: 'mp4', brand: ascii(b, ftyp.body, 4), durationSec, fastStart: !mdatFirst, video, audio };
 }
 
 // ── WebM (EBML): 머리 · Info · Tracks만 읽는다. 크기를 모르는 요소(MediaRecorder가 쓴다)는 안으로 들어가고, Cluster에서 멈춘다

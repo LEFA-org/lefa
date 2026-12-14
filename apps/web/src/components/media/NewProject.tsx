@@ -120,7 +120,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
   // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다). 아이폰 기본 형식(HEIC · MOV)은 고르는 자리에서 이유와 해결 방법을 알리고 뺀다
+    // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다). 아이폰 기본 형식 HEIC 사진은 고르는 자리에서 이유와 해결 방법을 알리고 뺀다 (MOV 영상은 받는다)
     const no: NonNullable<ReturnType<typeof phoneFormatRefusal>>[] = [];
     const picked = Array.from(list).filter((f) => { const r = isAudioFile(f) ? null : phoneFormatRefusal(f); if (r) no.push(r); return !r; });
     for (const r of groupRefusals(no)) toast({ title: t(r.error, r.params), tone: 'danger' }); // 같은 이유는 한 번만
@@ -273,9 +273,9 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
             <ShootTip afterHide={() => heading.current?.focus()} />
             <label className="lf-mwiz__drop">
               <Upload size={18} aria-hidden /><span>{t('Choose files')}</span>
-              <input type="file" multiple accept={`image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
+              <input type="file" multiple accept={`image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,.mov,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
             </label>
-            <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4 or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
+            <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4, MOV or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
             <span className="lf-caption">{t('You can add music too. The first music file plays under the video.')} {t(AUDIO_NOTE, { mb: AUDIO_MAX_MB, n: AUDIO_PER_PROJECT })}</span>
             {files.length > 0 && (
               <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>

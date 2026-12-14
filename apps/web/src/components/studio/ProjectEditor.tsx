@@ -61,7 +61,7 @@ export function UnpublishedChanges({ projectId, changes }: { projectId: string; 
 
 // 갤러리 동영상 (IMP-02): lib/media의 MAX_VIDEO_BYTES와 같은 한도 — 올리기 전에 알려 준다 (서버가 다시 본다)
 const MAX_VIDEO_MB = 100;
-const VIDEO_TYPES = ['video/mp4', 'video/webm'];
+const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 /** 표지(크게) + 갤러리 줄 — 사진 · 동영상을 올리고, 표지로 정하고(사진만), 순서를 바꾸고, 지운다 */
@@ -89,7 +89,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
     // 동영상은 하나씩 따로 보낸다 (요청 하나가 커지지 않게), 포스터 · 길이는 브라우저가 읽어 함께
     const videos = list.filter((x) => x.type.startsWith('video/') && !asCover);
     const wrong = list.find((x) => x.type.startsWith('video/') && (asCover || !VIDEO_TYPES.includes(x.type) || x.size > MAX_VIDEO_MB * 1024 * 1024));
-    if (wrong) toast({ title: asCover ? t('A video can’t be the cover. Choose a photo.') : t('{name}: videos can be MP4 or WebM, up to {mb} MB.', { name: wrong.name, mb: MAX_VIDEO_MB }), tone: 'danger' });
+    if (wrong) toast({ title: asCover ? t('A video can’t be the cover. Choose a photo.') : t('{name}: videos can be MP4, MOV or WebM, up to {mb} MB.', { name: wrong.name, mb: MAX_VIDEO_MB }), tone: 'danger' });
     const ok = videos.filter((x) => x !== wrong);
     if (input.current) input.current.value = ''; if (replace.current) replace.current.value = '';
     if (!photos.length && !ok.length) return;
@@ -155,7 +155,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
             <Plus size={16} /><span>{pending ? t('Uploading…') : t('Add')}</span>
           </button>
         </div>
-        <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4 or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.', { mb: MAX_VIDEO_MB })}</span>
+        <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.', { mb: MAX_VIDEO_MB })}</span>
         <input ref={input} type="file" accept={`image/jpeg,image/png,image/webp,image/gif,${VIDEO_TYPES.join(',')}`} multiple hidden aria-label={t('Add photos or videos')} onChange={(e) => upload(e.target.files)} />
       </div>
     </div>

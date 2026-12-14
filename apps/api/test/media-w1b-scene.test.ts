@@ -237,7 +237,7 @@ describe('upload rules (extension + MIME + size)', () => {
     // music goes through the same table (Audio panel and the overview's Add files); a browser that doesn't know the MIME still gets a music file through
     expect(uploadKindOf(f('song.mp3', 'audio/mpeg'))).toEqual({ ok: true, kind: 'audio' });
     expect(uploadKindOf(f('song.ogg', ''))).toEqual({ ok: true, kind: 'audio' });
-    expect(uploadKindOf(f('song.mp3', 'audio/mpeg'), ['image', 'video'])).toMatchObject({ ok: false, error: '{name} isn’t a photo (JPEG, PNG, WebP, GIF) or a video (MP4, WebM).' });
+    expect(uploadKindOf(f('song.mp3', 'audio/mpeg'), ['image', 'video'])).toMatchObject({ ok: false, error: '{name} isn’t a photo (JPEG, PNG, WebP, GIF) or a video (MP4, MOV, WebM).' });
     expect(uploadKindOf(f('notes.pdf', 'application/pdf'))).toMatchObject({ ok: false });
     expect(uploadKindOf(f('big.wav', 'audio/wav', UPLOAD_RULES.audio.maxMB + 1))).toMatchObject({ ok: false, params: { mb: 25 } });
     expect(uploadKindOf(f('clip.mp4', 'video/mp4'), 'image')).toMatchObject({ ok: false, error: '{name} isn’t a JPEG, PNG, WebP or GIF image.' });

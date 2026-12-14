@@ -211,7 +211,7 @@ export const isProjectSort = (v: unknown): v is ProjectSort => typeof v === 'str
 export type UploadKind = 'image' | 'video' | 'audio';
 export const UPLOAD_RULES: Record<UploadKind, { ext: readonly string[]; mime: string; maxMB: number }> = {
   image: { ext: ['jpg', 'jpeg', 'png', 'webp', 'gif'], mime: 'image/', maxMB: 20 },
-  video: { ext: ['mp4', 'm4v', 'webm'], mime: 'video/', maxMB: 100 },
+  video: { ext: ['mp4', 'm4v', 'mov', 'webm'], mime: 'video/', maxMB: 100 },
   audio: { ext: AUDIO_EXTENSIONS, mime: 'audio/', maxMB: AUDIO_MAX_MB },
 };
 /** 장면이 될 수 있는 것 (편집기 Media 서랍 · Quick "+"가 받는 것) */
@@ -221,7 +221,7 @@ export const ASSETS_PER_PROJECT: Record<UploadKind, number> = { image: 40, video
 /** 파일 고르기의 accept (여러 종류면 이어 붙인다) */
 export const UPLOAD_ACCEPT: Record<UploadKind, string> = {
   image: '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif',
-  video: '.mp4,.m4v,.webm,video/mp4,video/webm',
+  video: '.mp4,.m4v,.mov,.webm,video/mp4,video/quicktime,video/webm',
   audio: AUDIO_ACCEPT,
 };
 export const uploadAccept = (kinds: readonly UploadKind[]) => kinds.map((k) => UPLOAD_ACCEPT[k]).join(',');
@@ -241,8 +241,8 @@ const fileExt = (name: string) => (name.includes('.') ? name.slice(name.lastInde
 const notAccepted = (kinds: readonly UploadKind[]) =>
   kinds.length === 1 && kinds[0] === 'image' ? '{name} isn’t a JPEG, PNG, WebP or GIF image.'
   : kinds.length === 1 && kinds[0] === 'audio' ? '{name} isn’t an MP3, M4A, WAV or OGG music file.'
-  : kinds.includes('audio') ? '{name} isn’t a photo (JPEG, PNG, WebP, GIF), a video (MP4, WebM) or a music file (MP3, M4A, WAV, OGG).'
-  : '{name} isn’t a photo (JPEG, PNG, WebP, GIF) or a video (MP4, WebM).';
+  : kinds.includes('audio') ? '{name} isn’t a photo (JPEG, PNG, WebP, GIF), a video (MP4, MOV, WebM) or a music file (MP3, M4A, WAV, OGG).'
+  : '{name} isn’t a photo (JPEG, PNG, WebP, GIF) or a video (MP4, MOV, WebM).';
 export type UploadCheck = { ok: true; kind: UploadKind } | { ok: false; error: string; params: Record<string, string | number> };
 /**
  * 파일 이름 · MIME으로 종류를 고르고 크기를 본다 (둘 다 맞아야 한다 — 정말 그 형식인지는 서버가 파일 머리로 본다).
@@ -252,8 +252,8 @@ export type UploadCheck = { ok: true; kind: UploadKind } | { ok: false; error: s
 export function uploadKindOf(f: { name: string; type: string; size: number }, only?: UploadKind | readonly UploadKind[]): UploadCheck {
   const ext = fileExt(f.name); const name = refusedName(f.name);
   const kinds: readonly UploadKind[] = only === undefined ? (Object.keys(UPLOAD_RULES) as UploadKind[]) : typeof only === 'string' ? [only] : only;
-  // 아이폰 기본 형식(HEIC 사진 · MOV 영상)은 이유와 해결 방법을 함께 (사진 · 영상을 받는 자리에서만)
-  const phone = phoneFormatRefusal(f, { image: kinds.includes('image'), video: kinds.includes('video') });
+  // 아이폰 기본 형식 HEIC 사진은 이유와 해결 방법을 함께 (사진을 받는 자리에서만)
+  const phone = phoneFormatRefusal(f, { image: kinds.includes('image') });
   if (phone) return { ok: false, ...phone };
   const kind = kinds.find((k) => UPLOAD_RULES[k].ext.includes(ext));
   if (!kind) return { ok: false, error: notAccepted(kinds), params: { name } };

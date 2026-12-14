@@ -132,7 +132,7 @@ export const studio: Catalog = {
   'Delete this post and its comments?': 'この投稿とコメントを削除しますか？', 'Delete post': '投稿を削除', 'Delete this post': 'この投稿を削除', 'Removes the post and its comments. The linked work stays.': '投稿とコメントが削除されます。リンクした作品は残ります。',
   'Edit post': '投稿を編集', 'Who can see it': '公開範囲', Public: '全体に公開', 'Save draft': '下書き保存', 'Post type': '投稿の種類', Text: 'テキスト',
   'What did you build today? What are you stuck on?': '今日は何を作りましたか？どこで行き詰まっていますか？', 'Tell people about it.': 'この作品について紹介しましょう。',
-  'Images & video': '画像と動画', 'Drag to reorder · the first one is the cover · photos up to 20 MB, MP4 or WebM up to 100 MB': 'ドラッグで並べ替え・最初の1枚が表紙・写真は20MB、MP4・WebM は100MBまで',
+  'Images & video': '画像と動画', 'Drag to reorder · the first one is the cover · photos up to 20 MB, MP4, MOV or WebM up to 100 MB': 'ドラッグで並べ替え・最初の1枚が表紙・写真は20MB、MP4・MOV・WebM は100MBまで',
   'Linked work': 'リンクする作品', 'Linking a work shows it under the post and in its build log.': '作品をリンクすると、投稿の下と作品の制作記録に表示されます。', None: 'なし',
   'Attach 3D model': '3Dモデルを添付', 'Pick one of your works, then the version to show.': '作品を選び、表示するバージョンを選んでください。',
   'Work that has the model': 'モデルを使う作品', 'Choose a work': '作品を選択', 'Model version': 'モデルのバージョン', 'Don’t attach a model': 'モデルを添付しない',

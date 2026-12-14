@@ -3,26 +3,29 @@
 //   MP4: moov · trak 안의 udta · meta, 맨 위의 meta · XMP uuid → 'free' (속은 0), mvhd · tkhd · mdhd의 만든 · 고친 때 → 0
 //   WebM: Segment의 Tags → Void, Info의 DateUTC → 0
 // 받은 버퍼를 그 자리에서 고친다 (100 MB 영상을 두 벌 들지 않게). 고칠 때마다 크기가 그대로라 중간에 모르는 모양을 만나 멈춰도 파일은 깨지지 않는다
+// 한 단계에서 보는 상자 수에는 머리 읽기(media-files)와 같은 위쪽 끝이 있다 — 넘으면 멈추고 남긴다 (저장하는 쪽은 그 전에 머리 읽기로 거절한다)
+import { MP4_MAX_BOXES } from './media-physical-config';
+
 const XMP_UUID = 'be7acfcb97a942e89c71999491e3afac';
 
 export function stripVideoMetadata(b: Buffer, format: 'mp4' | 'webm'): Buffer {
   try {
     if (format === 'mp4') stripMp4(b); else stripWebm(b);
-  } catch { /* 읽을 수 없는 곳에서 멈춘다 — 그때까지 고친 것만 */ }
+  } catch (e) { console.warn(`strip-video: stopped early (${format}): ${e instanceof Error ? e.message : String(e)}`); /* 그때까지 고친 것만 */ }
   return b;
 }
 
 type Box = { type: string; start: number; body: number; end: number };
-function boxes(b: Buffer, from: number, to: number): Box[] {
-  const out: Box[] = []; let i = from;
+function* boxes(b: Buffer, from: number, to: number): Generator<Box> {
+  let i = from; let n = 0;
   while (i + 8 <= to) {
+    if (++n > MP4_MAX_BOXES) throw new Error('too many boxes');
     let size = b.readUInt32BE(i); const type = b.toString('latin1', i + 4, i + 8); let body = i + 8;
     if (size === 1) { size = Number(b.readBigUInt64BE(i + 8)); body = i + 16; } else if (size === 0) size = to - i;
-    if (size < 8 || i + size > to) break;
-    out.push({ type, start: i, body, end: i + size });
+    if (size < 8 || i + size > to) return;
+    yield { type, start: i, body, end: i + size };
     i += size;
   }
-  return out;
 }
 
 /** 크기는 그대로, 종류만 'free'로 바꾸고 속을 비운다 (64비트 크기 조각도 머리 그대로) */
@@ -50,7 +53,7 @@ function stripMp4(b: Buffer) {
           for (const tr of boxes(b, m.body, m.end)) {
             if (tr.type === 'udta' || tr.type === 'meta') blank(b, tr);
             else if (tr.type === 'tkhd') zeroTimes(b, tr);
-            else if (tr.type === 'mdia') zeroTimes(b, boxes(b, tr.body, tr.end).find((x) => x.type === 'mdhd'));
+            else if (tr.type === 'mdia') { for (const x of boxes(b, tr.body, tr.end)) if (x.type === 'mdhd') { zeroTimes(b, x); break; } }
           }
         }
       }

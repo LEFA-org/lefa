@@ -128,7 +128,7 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
       L('Show the result of the step, not your hand. A hand hides the part you teach.'),
       L('Make new parts easy to spot: place them last, or use a contrasting color.'),
       L('Keep the model in the same place in every photo, unless a step needs a turn.'),
-      L('Take a close-up when a small connection is hard to see.'),
+      L('Technique Tutorial uses up to {max} steps, one photo each. The parts photo, close-ups and result count too, so plan your steps to fit.', { max: H.tutorial.maxPhotos }),
     ],
     extra: {
       kind: 'shots', title: SHOTS,
@@ -136,7 +136,7 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
         L('Parts photo — All pieces in a row on a plain background.'),
         L('Step photos — One for each step. Same angle, same spot.'),
         L('Close-up — Only where a small connection is hard to see.'),
-        L('Result — The finished model, front and side.'),
+        L('Result — The finished model, as your last photo. It also opens the video.'),
       ],
     },
   },

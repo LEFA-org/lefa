@@ -1,9 +1,9 @@
-// 실물 창작자 P0 단위 테스트 (순수): 사진 풀 크기 계산 · 한꺼번에 들고 있는 그림 수 한도 · HEIC/MOV 이유 · HEVC 코덱 이름
+// 실물 창작자 P0 단위 테스트 (순수): 사진 풀 크기 계산 · 한꺼번에 들고 있는 그림 수 한도 · HEIC 이유 · MOV 받기 · HEVC 코덱 이름
 import { describe, expect, it } from 'vitest';
 import { BitmapCache, maxMediaZoom, photoDecodeSize } from '../src/lib/media-export/photo-decode';
-import { HEIC_REFUSED, HEVC_NOTICE, MOV_REFUSED, groupRefusals, isHevcCodec, phoneFormatRefusal } from '../src/lib/media-physical-config';
+import { HEIC_REFUSED, HEVC_NOTICE, VIDEO_UNREADABLE, groupRefusals, isHevcCodec, phoneFormatRefusal } from '../src/lib/media-physical-config';
 import { CATALOGS } from '../../web/src/i18n';
-import { UPLOAD_ACCEPT, uploadKindOf } from '../src/lib/media-project-config';
+import { UPLOAD_ACCEPT, UPLOAD_RULES, uploadKindOf } from '../src/lib/media-project-config';
 
 describe('photoDecodeSize', () => {
   const portrait = { width: 1080, height: 1920 };
@@ -95,22 +95,27 @@ describe('BitmapCache', () => {
 
 describe('HEIC / MOV / HEVC wording and checks', () => {
   const f = (name: string, type: string, size = 1000) => ({ name, type, size });
-  it('uploadKindOf names the reason for HEIC and MOV instead of the generic “isn’t a photo”', () => {
+  it('uploadKindOf names the reason for HEIC instead of the generic “isn’t a photo”', () => {
     expect(uploadKindOf(f('IMG_0001.HEIC', 'image/heic'))).toEqual({ ok: false, error: HEIC_REFUSED, params: { name: 'IMG_0001.HEIC' } });
     expect(uploadKindOf(f('a.heif', ''))).toMatchObject({ ok: false, error: HEIC_REFUSED });
     expect(uploadKindOf(f('renamed.jpg', 'image/heic'))).toMatchObject({ ok: false, error: HEIC_REFUSED });
-    expect(uploadKindOf(f('IMG_0002.MOV', 'video/quicktime'))).toEqual({ ok: false, error: MOV_REFUSED, params: { name: 'IMG_0002.MOV' } });
-    expect(uploadKindOf(f('clip.mov', 'video/quicktime'), ['image', 'video'])).toMatchObject({ ok: false, error: MOV_REFUSED });
   });
-  it('a logo spot only talks about photos, a music spot says nothing about HEIC or MOV, and plain files still pass', () => {
+  it('takes an iPhone MOV as a video like an MP4 (the server checks the file head), within the same size limit', () => {
+    expect(uploadKindOf(f('IMG_0002.MOV', 'video/quicktime'))).toEqual({ ok: true, kind: 'video' });
+    expect(uploadKindOf(f('clip.mov', 'video/quicktime'), ['image', 'video'])).toEqual({ ok: true, kind: 'video' });
+    expect(phoneFormatRefusal(f('IMG_0002.MOV', 'video/quicktime'))).toBeNull();
+    expect(uploadKindOf(f('big.mov', 'video/quicktime', UPLOAD_RULES.video.maxMB * 1024 * 1024 + 1))).toEqual({ ok: false, error: '{name} is larger than {mb} MB.', params: { name: 'big.mov', mb: UPLOAD_RULES.video.maxMB } });
+    expect(uploadKindOf(f('notes.mov', 'text/plain'))).toMatchObject({ ok: false, error: '{name} doesn’t look like the kind of file its name says.' });
+  });
+  it('a logo spot only talks about photos, a music spot says nothing about HEIC, and plain files still pass', () => {
     expect(uploadKindOf(f('clip.mov', 'video/quicktime'), 'image')).toMatchObject({ ok: false, error: '{name} isn’t a JPEG, PNG, WebP or GIF image.' });
     expect(uploadKindOf(f('a.heic', 'image/heic'), 'audio')).toMatchObject({ ok: false, error: '{name} isn’t an MP3, M4A, WAV or OGG music file.' });
     expect(uploadKindOf(f('a.jpg', 'image/jpeg'))).toEqual({ ok: true, kind: 'image' });
     expect(uploadKindOf(f('a.mp4', 'video/mp4'))).toEqual({ ok: true, kind: 'video' });
     expect(phoneFormatRefusal(f('weekend.heicnotes.txt', 'text/plain'))).toBeNull();
   });
-  it('keeps HEIC and MOV out of the file picker’s accept list (iOS Safari converts to JPEG only when HEIC is not accepted)', () => {
-    expect(UPLOAD_ACCEPT.image).not.toMatch(/hei[cf]/i); expect(UPLOAD_ACCEPT.video).not.toMatch(/mov|quicktime/i);
+  it('keeps HEIC out of the file picker’s accept list (iOS Safari converts to JPEG only when HEIC is not accepted), and lists MOV', () => {
+    expect(UPLOAD_ACCEPT.image).not.toMatch(/hei[cf]/i); expect(UPLOAD_ACCEPT.video).toContain('.mov'); expect(UPLOAD_ACCEPT.video).toContain('video/quicktime');
   });
   it('knows the HEVC codec names and nothing else', () => {
     for (const c of ['hvc1', 'hev1', 'HVC1', 'V_MPEGH/ISO/HEVC']) expect(isHevcCodec(c), c).toBe(true);
@@ -119,14 +124,12 @@ describe('HEIC / MOV / HEVC wording and checks', () => {
   it('the notice names the file and the fix', () => {
     expect(HEVC_NOTICE).toContain('{name}'); expect(HEVC_NOTICE).toContain('Most Compatible');
     expect(HEIC_REFUSED).toContain('Most Compatible');
-    expect(MOV_REFUSED).not.toContain('Most Compatible'); // 호환성 우선은 파일을 .MOV로 두므로 MOV 안내에 넣지 않는다
-    expect(MOV_REFUSED).toContain('MP4')
   });
 });
 
-describe('HEIC / MOV / HEVC lines have Korean and Japanese', () => {
+describe('HEIC / HEVC / unreadable video lines have Korean and Japanese', () => {
   it('each line is translated, keeps {name}, and the Korean has no “(으)로” placeholder', () => {
-    for (const lang of ['ko', 'ja'] as const) for (const key of [HEIC_REFUSED, MOV_REFUSED, HEVC_NOTICE]) {
+    for (const lang of ['ko', 'ja'] as const) for (const key of [HEIC_REFUSED, HEVC_NOTICE, VIDEO_UNREADABLE]) {
       const v = CATALOGS[lang][key]; expect(v, `${lang}: ${key}`).toBeTruthy();
       expect(v).toContain('{name}'); expect(v).not.toContain('(으)로');
     }
@@ -136,8 +139,8 @@ describe('HEIC / MOV / HEVC lines have Korean and Japanese', () => {
 describe('groupRefusals', () => {
   it('one line per reason: names are gathered (first 3 and “(+n)”), other params are left alone', () => {
     const heic = (n: string) => ({ error: HEIC_REFUSED, params: { name: n } });
-    expect(groupRefusals([heic('a.heic'), { error: MOV_REFUSED, params: { name: 'm.mov' } }, heic('b.heic')])).toEqual([
-      { error: HEIC_REFUSED, params: { name: 'a.heic, b.heic' } }, { error: MOV_REFUSED, params: { name: 'm.mov' } }]);
+    const other = { error: '{name} isn’t a photo (JPEG, PNG, WebP, GIF) or a video (MP4, MOV, WebM).', params: { name: 'm.txt' } };
+    expect(groupRefusals([heic('a.heic'), other, heic('b.heic')])).toEqual([{ error: HEIC_REFUSED, params: { name: 'a.heic, b.heic' } }, other]);
     expect(groupRefusals(Array.from({ length: 40 }, (_, i) => heic(`IMG_${i}.HEIC`)))).toEqual([{ error: HEIC_REFUSED, params: { name: 'IMG_0.HEIC, IMG_1.HEIC, IMG_2.HEIC (+37)' } }]);
     const big = { error: '{name} is larger than {mb} MB.', params: { name: 'x.jpg', mb: 20 } };
     expect(groupRefusals([big, big])).toEqual([big, big]);
