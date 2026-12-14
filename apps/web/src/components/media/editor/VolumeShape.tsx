@@ -8,6 +8,7 @@ import { AUDIO_KEY_CONFIG } from '@api/lib/media-ft-audio-config';
 import { addGainKey, flattenGainKeys, gainKeysOf, moveGainKey, removeGainKey, type Clip, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
 import { useT } from '@/lib/i18n';
 import { NumberField } from './fields';
+import { Stepper } from './Stepper';
 import { useGainSelection } from './gain-selection';
 import { clockTenths } from './motion-ui';
 import type { EditorOp } from './panels';
@@ -36,6 +37,35 @@ export function VolumeShape({ s, clip: c, locked, frame, run, compact }: {
   };
   const flat = () => { const r = flattenGainKeys(s, c.id); if (put(r)) select(null); };
 
+  // 휴대폰 (DM02 · DM03): 막대(MusicBar)에서 점을 누르면 그 점의 Time · Level 스테퍼 + Delete. 목록은 컴퓨터에만
+  if (compact) {
+    const i = sid(sel?.clipId === c.id ? sel.index : -1) ?? -1; const k = keys[i];
+    const secStep = AUDIO_KEY_CONFIG.phone.pointSeconds; const lvlStep = AUDIO_KEY_CONFIG.phone.pointLevelPct;
+    return (
+      <div className="lf-ftv" data-testid="volume-shape" data-compact>
+        <p className="lf-caption lf-ftv-note">{t('Drag the dots to shape the volume. Tap the line twice to add a point. The round handles at the top are the fades.')}</p>
+        {k ? (<div data-testid="volume-point-sheet">
+          <p className="lf-caption lf-ftv-note">{t('Volume point {n} of {count}', { n: i + 1, count: keys.length })}</p>
+          <Stepper label={t('Time')} testId="volume-time-step" valueText={tAbs(k.frame)}
+            decDisabled={locked} incDisabled={locked}
+            onDec={() => put(moveGainKey(s, c.id, i, { frame: k.frame - Math.max(1, Math.round(secStep * s.fps)) }), `audio:${c.id}:key-${i}-time`)}
+            onInc={() => put(moveGainKey(s, c.id, i, { frame: k.frame + Math.max(1, Math.round(secStep * s.fps)) }), `audio:${c.id}:key-${i}-time`)} />
+          <Stepper label={t('Level')} testId="volume-level-step" valueText={t('{n} %', { n: pct(k.gain) })}
+            decDisabled={locked || base <= 0 || k.gain <= 0} incDisabled={locked || base <= 0 || k.gain >= 1}
+            onDec={() => put(moveGainKey(s, c.id, i, { gain: k.gain - lvlStep / (base * 100) }), `audio:${c.id}:key-${i}-level`)}
+            onInc={() => put(moveGainKey(s, c.id, i, { gain: k.gain + lvlStep / (base * 100) }), `audio:${c.id}:key-${i}-level`)} />
+        </div>) : null}
+        <div className="lf-ftv-acts">
+          <Button size="lg" variant="secondary" leadingIcon={<Plus size={14} />} disabled={locked || atLimit} onClick={addHere} data-testid="volume-add">{t('Add point')}</Button>
+          {k && <Button size="lg" variant="secondary" leadingIcon={<X size={14} />} disabled={locked} onClick={() => { if (put(removeGainKey(s, c.id, i))) select(null); }} data-testid="volume-point-delete">{t('Delete')}</Button>}
+          <Button size="lg" variant="ghost" leadingIcon={<RotateCcw size={14} />} disabled={locked || !keys.length} onClick={flat} data-testid="volume-flatten">{t('Flatten')}</Button>
+        </div>
+        <p className="lf-caption lf-ftv-note" data-testid="volume-count">{t('{n} of {max} points', { n: keys.length, max })}</p>
+        {note && <p className="lf-mle-txt-error" role="alert" data-testid="volume-note">{note}</p>}
+      </div>
+    );
+  }
+
   const edge = (label: string, frameAt: number, level: number, testId: string) => (
     <li className="lf-ftv-row lf-ftv-row--edge" data-testid={testId}>
       <span className="lf-ftv-dot" aria-hidden><Circle size={14} /></span>
@@ -57,9 +87,9 @@ export function VolumeShape({ s, clip: c, locked, frame, run, compact }: {
               <button type="button" className="lf-ftv-dot" aria-pressed={on} aria-label={`${name}, ${tAbs(k.frame)}`} onClick={() => select(on ? null : { clipId: c.id, index: i })} data-testid="volume-point-pick">
                 {on ? <CircleDot size={14} aria-hidden /> : <Circle size={14} aria-hidden />}
               </button>
-              <NumberField id={`vp-${c.id}-${i}-t`} value={secs(k.frame)} min={secs(prev + 1)} max={secs(Math.max(prev + 1, next - 1))} step={0.1} unit="s" testId="volume-point-time"
+              <NumberField id={`vp-${c.id}-${i}-t`} value={secs(k.frame)} min={secs(prev + 1)} max={secs(Math.max(prev + 1, next - 1))} step={0.1} unit="s" testId="volume-point-time" label={t('Time of {name}', { name })}
                 onCommit={(n) => put(moveGainKey(s, c.id, i, { frame: Math.round(n * s.fps) - c.startFrame }), `audio:${c.id}:key-${i}-time`)} />
-              <NumberField id={`vp-${c.id}-${i}-l`} value={pct(k.gain)} min={0} max={Math.max(1, pct(1))} step={5} unit="%" testId="volume-point-level"
+              <NumberField id={`vp-${c.id}-${i}-l`} value={pct(k.gain)} min={0} max={Math.max(1, pct(1))} step={5} unit="%" testId="volume-point-level" label={t('Level of {name}', { name })}
                 onCommit={(n) => (base > 0 ? put(moveGainKey(s, c.id, i, { gain: n / (base * 100) }), `audio:${c.id}:key-${i}-level`) : false)} />
               <IconButton size="sm" variant="ghost" icon={<X size={14} />} aria-label={t('Delete point at {time}', { time: tAbs(k.frame) })} disabled={locked}
                 onClick={() => { if (put(removeGainKey(s, c.id, i))) select(null); }} data-testid="volume-point-delete" />

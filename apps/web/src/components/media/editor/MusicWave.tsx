@@ -7,14 +7,14 @@ import { Waveform } from './Waveform';
 import { useWaveform } from './waveform-state';
 import '@/styles/media-ft-audio.css';
 
-type Place = { url: string | null; left: number; width: number; clip: { inS: number; durS: number; loop: boolean } };
+type Place = { url: string | null; left: number; width: number; clip: { inS: number; durS: number; loop: boolean }; /** 휴대폰 시트의 막대: 높이를 따로 준다 (타임라인은 줄 높이 − 8) */ height?: number };
 
 /** 클립 뒤: 음악 줄 바탕 + 파형. 클립(위)은 이 위에서 투명하게 겹쳐 이름 · 비트 · 손잡이를 그린다 */
-export function MusicWave({ url, left, width, clip }: Place) {
+export function MusicWave({ url, left, width, clip, height }: Place) {
   const t = useT(); const { wave } = useWaveform(url);
-  const h = WAVEFORM_CONFIG.laneHeight - 8;
+  const h = height ?? WAVEFORM_CONFIG.laneHeight - 8;
   return (
-    <div className="lf-ftw-back" aria-hidden style={{ left, width }} data-testid="music-wave" data-state={wave.state}>
+    <div className="lf-ftw-back" aria-hidden style={{ left, width, ...(height ? { top: 0, bottom: 'auto', height } : {}) }} data-testid="music-wave" data-state={wave.state}>
       {wave.state === 'ready' && <Waveform peaks={wave.peaks} clip={clip} width={Math.max(1, width - 2)} height={h} />}
       {wave.state === 'none' && <span className="lf-ftw-flat" title={t('No waveform for this file. It still plays and exports.')} data-testid="music-wave-none" />}
     </div>
@@ -22,12 +22,12 @@ export function MusicWave({ url, left, width, clip }: Place) {
 }
 
 /** 클립 위: 읽는 중이거나 읽지 못했을 때만 보이는 작은 상태 줄. 상태를 읽어 주는 글은 파일마다 한 번 */
-export function MusicStatus({ url, left, width, name }: { url: string | null; left: number; width: number; name: string }) {
+export function MusicStatus({ url, left, width, name, height }: { url: string | null; left: number; width: number; name: string; height?: number }) {
   const t = useT(); const { wave, retry, cancel } = useWaveform(url);
   const none = wave.state === 'none';
   if (wave.state === 'ready') return null;
   return (
-    <div className="lf-ftw-status" style={{ left, width }} data-testid="music-status" data-state={wave.state} role="status" {...(none ? { 'aria-live': 'polite' as const } : {})}>
+    <div className="lf-ftw-status" style={{ left, width, ...(height ? { top: 0, bottom: 'auto', height } : {}) }} data-testid="music-status" data-state={wave.state} role="status" {...(none ? { 'aria-live': 'polite' as const } : {})}>
       {wave.state === 'loading' && <>
         <span className="lf-ftw-status__text" aria-label={t('Reading {name}', { name })}>{t('Reading the music…')}</span>
         <button type="button" className="lf-ftw-btn" onClick={cancel} data-testid="music-wave-cancel"><X size={12} aria-hidden />{t('Cancel')}</button>

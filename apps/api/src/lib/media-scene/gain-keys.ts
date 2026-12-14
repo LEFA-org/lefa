@@ -111,3 +111,32 @@ export function flattenGainKeys(s: ProjectSnapshot, clipId: string): OpResult {
   const e = editable(s, clipId); if (e.err) return { ok: false, reason: e.err };
   return put(s, clipId, undefined);
 }
+
+/** 그리기용 한 점: 클립 시작 기준 frame의 실제 소리 크기 level (0..1 = 클립 볼륨 × 페이드 × 점) */
+export type EnvelopePoint = { frame: number; level: number };
+
+/** frame에서의 실제 소리 크기 — audioSchedule의 clipGainAt과 같은 식 (페이드는 프레임 비율, 점은 보간) */
+export function levelAtFrame(c: Pick<Clip, 'durationFrames' | 'audioGain' | 'fadeInFrames' | 'fadeOutFrames' | 'gainKeys'>, frame: number): number {
+  let k = 1;
+  if (c.fadeInFrames > 0 && frame < c.fadeInFrames) k = Math.min(k, Math.max(0, frame) / c.fadeInFrames);
+  if (c.fadeOutFrames > 0 && frame > c.durationFrames - c.fadeOutFrames) k = Math.min(k, Math.max(0, c.durationFrames - frame) / c.fadeOutFrames);
+  return c.audioGain * k * keyFactorAt(c.gainKeys, frame, c.durationFrames);
+}
+
+/**
+ * 타임라인 음악 줄이 그리는 볼륨 선 (꺾은선): 시작 · 페이드 끝 · 점마다 · 페이드 시작 · 끝. 페이드와 점이 같이 움직이는 구간은 소리 일정과 같은 조각 수로 나눠 굽은 곳도 같은 모양이다.
+ * 점이 없고 페이드도 없으면 평평한 두 점
+ */
+export function volumeEnvelope(c: Pick<Clip, 'durationFrames' | 'audioGain' | 'fadeInFrames' | 'fadeOutFrames' | 'gainKeys'>): EnvelopePoint[] {
+  const d = c.durationFrames;
+  const marks = [...new Set([0, c.fadeInFrames, ...gainKeysOf(c).map((k) => k.frame), d - c.fadeOutFrames, d])].filter((f) => f >= 0 && f <= d).sort((a, b) => a - b);
+  const out: EnvelopePoint[] = [{ frame: marks[0]!, level: levelAtFrame(c, marks[0]!) }];
+  for (let i = 1; i < marks.length; i++) {
+    const a = marks[i - 1]!, b = marks[i]!;
+    const fading = (c.fadeInFrames > 0 && a < c.fadeInFrames) || (c.fadeOutFrames > 0 && b > d - c.fadeOutFrames);
+    const moving = Math.abs(keyFactorAt(c.gainKeys, a, d) - keyFactorAt(c.gainKeys, b, d)) > 1e-9;
+    const n = fading && moving ? AUDIO_KEY_CONFIG.blendSteps : 1;
+    for (let j = 1; j <= n; j++) { const f = a + ((b - a) * j) / n; out.push({ frame: f, level: levelAtFrame(c, f) }); }
+  }
+  return out;
+}

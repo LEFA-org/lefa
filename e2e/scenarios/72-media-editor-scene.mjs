@@ -77,7 +77,7 @@ export default {
     await sideScenes(p).nth(1).click();
     // 템플릿 모습 (이 장면만): 배경 · 카메라 · 전환 — 되돌리기 한 단계
     await panel.getByLabel('Template look').selectOption('instructions-promo-light');
-    await panel.getByRole('button', { name: 'Apply' }).click();
+    await panel.getByRole('button', { name: 'Apply', exact: true }).click();
     await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Warm paper"]')?.getAttribute('aria-checked') === 'true');
     expect(await panel.getByLabel('Template look').inputValue() === 'instructions-promo-light', 'the template look is not shown as applied');
     await p.getByRole('button', { name: 'Undo' }).first().click();

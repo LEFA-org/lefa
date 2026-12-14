@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUDIO_KEY_CONFIG } from '../src/lib/media-ft-audio-config';
 import {
-  addGainKey, audioMix, buildProjectFromTemplate, evaluate, flattenGainKeys, keyFactorAt, moveGainKey, remapFps, removeGainKey, rescaleGainKeys, sliceGainKeys, splitClip, trimClip, validateSnapshot,
+  addGainKey, audioMix, levelAtFrame, volumeEnvelope, buildProjectFromTemplate, evaluate, flattenGainKeys, keyFactorAt, moveGainKey, remapFps, removeGainKey, rescaleGainKeys, sliceGainKeys, splitClip, trimClip, validateSnapshot,
   type Clip, type GainKey, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { addAudioAsset, audioSchedule, clipGainAt, projectAudioSchedule } from '../src/lib/media-scene/audio-edit';
@@ -237,5 +237,22 @@ describe('waveform peaks', () => {
     // only the first 5 s analysed: later parts have nothing to draw
     const half = peaksOf([tone(10)], 1000, { count: 10, maxSeconds: 5 })!;
     expect(peakIndexAt(half, 8, 10, { inS: 0, durS: 10, loop: false })).toBeNull();
+  });
+});
+
+describe('the volume line the timeline draws', () => {
+  const clip = (extra: Partial<Clip> = {}) => ({ durationFrames: 300, audioGain: 0.8, fadeInFrames: 30, fadeOutFrames: 60, ...extra }) as Pick<Clip, 'durationFrames' | 'audioGain' | 'fadeInFrames' | 'fadeOutFrames' | 'gainKeys'>;
+  it('is flat with no fades and no points, and goes through the fade corners with only fades', () => {
+    expect(volumeEnvelope(clip({ fadeInFrames: 0, fadeOutFrames: 0 }))).toEqual([{ frame: 0, level: 0.8 }, { frame: 300, level: 0.8 }]);
+    expect(volumeEnvelope(clip())).toEqual([{ frame: 0, level: 0 }, { frame: 30, level: 0.8 }, { frame: 240, level: 0.8 }, { frame: 300, level: 0 }]);
+  });
+  it('shows the same level as the sound schedule at every drawn point', () => {
+    const c = clip({ gainKeys: [{ frame: 15, gain: 0.5 }, { frame: 120, gain: 0.2 }, { frame: 270, gain: 0.9 }] });
+    const env = volumeEnvelope(c);
+    expect(env[0]!.frame).toBe(0); expect(env.at(-1)!.frame).toBe(300);
+    expect(env.map((p) => p.frame)).toEqual([...env.map((p) => p.frame)].sort((a, b) => a - b));
+    const item = { durationS: 10, gain: 0.8, fadeInS: 1, fadeOutS: 2, keys: c.gainKeys!.map((k) => ({ at: k.frame / 30, gain: k.gain })) };
+    for (const p of env) { close(p.level, clipGainAt(item, p.frame / 30), 1e-9); close(p.level, levelAtFrame(c, p.frame), 1e-9); }
+    expect(env.length).toBeGreaterThan(5); // the fade-in that moves together with a point is cut into pieces
   });
 });

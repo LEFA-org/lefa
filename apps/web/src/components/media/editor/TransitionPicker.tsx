@@ -122,7 +122,7 @@ export function TransitionPicker({ snapshot: s, sceneId, dispatch, seek, undoIf,
       </>)}
 
       {!first && !cut && (<>
-        <div className="lf-ftt-row"><label htmlFor={id('len')}>{t('Transition length')}</label><output htmlFor={id('len')} className="lf-ftt-val" data-testid="transition-length-value">{t('{n} s', { n: secs(now.durationFrames) })}</output></div>
+        <div className="lf-ftt-row"><label htmlFor={id('len')}>{t('Transition duration')}</label><output htmlFor={id('len')} className="lf-ftt-val" data-testid="transition-length-value">{t('{n} s', { n: secs(now.durationFrames) })}</output></div>
         <input id={id('len')} type="range" className="lf-ftt-range" data-testid="transition-length" min={secs(min)} max={Math.max(secs(limit), secs(now.durationFrames))} step={TRANSITION_CONFIG.stepSeconds}
           value={secs(now.durationFrames)} aria-valuetext={t('{n} seconds', { n: secs(now.durationFrames) })} onChange={(e) => retime(Number(e.currentTarget.value))} />
         <p className={over ? 'lf-caption lf-ftt-note lf-ftt-note--warn' : 'lf-caption lf-ftt-note'} data-testid="transition-limit" role={over ? 'status' : undefined}>

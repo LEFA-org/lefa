@@ -17,6 +17,7 @@ import { beatSnapFrames } from '@api/lib/media-scene/beats';
 import { markersOf } from '@api/lib/media-scene/timeline-ops';
 import { useT } from '@/lib/i18n';
 import { MarkerList } from './MarkerList';
+import { MusicShape } from './MusicShape';
 import { MusicStatus, MusicWave } from './MusicWave';
 import { TransitionLane } from './TransitionLane';
 import { cameraLabel, clockTenths } from './motion-ui';
@@ -410,6 +411,7 @@ export function Timeline({ snapshot: s, frame, seek, selection, select, dispatch
                 <div key={tr.id} {...lane}>
                   {tr.clips.map((c) => <MusicWave key={c.id} {...wave(c)} />)}
                   {tr.clips.length > 0 && <div className="lf-ftw-list" role="listbox" aria-label={trackName(t, tr)} aria-orientation="horizontal">{clips}</div>}
+                  {tr.clips.map((c) => <MusicShape key={c.id} s={s} track={tr} clip={c} fpx={fpx} snapBeat={snapEndToBeat} dispatch={dispatch} select={select} report={report} />)}
                   {tr.clips.map((c) => <MusicStatus key={c.id} url={wave(c).url} left={x(c.startFrame)} width={x(c.durationFrames)} name={assets.find((a) => a.id === c.assetId)?.name || t('Music')} />)}
                 </div>
               );

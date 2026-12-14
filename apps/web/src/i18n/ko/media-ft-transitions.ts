@@ -21,7 +21,7 @@ export const mediaFtTransitions: Catalog = {
   'This is longer than the {max} s that fits. Drag it shorter.': '들어갈 수 있는 {max}초보다 길어요. 더 짧게 줄여 주세요.',
   'Transition into Scene {n}': '장면 {n}에 들어오는 전환',
   'Transition into Scene {n}: {name}, {len} seconds': '장면 {n}에 들어오는 전환 · {name} · {len}초',
-  'Transition length': '전환 길이',
+  'Transition duration': '전환 길이',
   'Wipe': '닦아내기',
   '{n} of them are shorter, so they got the longest length that fits.': '그중 {n}개는 장면이 짧아서 들어갈 수 있는 가장 긴 길이로 줄였어요.',
   '{n} seconds': '{n}초',

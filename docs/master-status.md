@@ -391,6 +391,21 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 툴바 | Done | 고른 것 위의 떠 있는 툴바(글자 · 요소 · 장면) — 폰은 아래에 붙는다. 숫자는 `lib/media-direct-config.ts`(TBD) |
 | 남은 것 | Human | 요소 툴바의 Replace · 도형 Colour · 이미지 자르기, 폰의 두 손가락 제스처, 단축키 시트에 새 키 |
 
+## Media Lab Fine-tune 슬라이스 D · 전환 · 음악 줄 (2026-12-14) — 브랜치 `media-ft-d` (Figma D14 FT-D01~D06 · DM01~DM03)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 전환 고르기 | Done | 효과 그림 칩 8개(Cut · Fade · Dissolve · Slide · Zoom + 새 Wipe · Push · Flash) · 방향(Slide · Wipe · Push) · 길이 슬라이더 · Preview · Apply to all transitions(되돌리기 한 단계). Scene 탭 · 타임라인 팝오버 · 폰 시트가 `TransitionPicker` 하나를 쓴다. Blur whip은 Safari 문제로 1차에서 뺐다. 숫자 · 목록은 `lib/media-ft-transition-config.ts`(TBD) |
+| 전환 저장 모양 | Done | `type`은 옛 5개 그대로(`validateSnapshot`이 모르는 값을 거절해서) + 선택 필드 `Transition.kind?/dir?`. 새 효과는 가까운 옛 종류를 `type`에 같이 쓴다(Wipe · Push → slide, Flash → fade). 옛 코드는 옛 종류로 그리고, 모르는 kind는 `type`으로 그린다. 판 그대로 · DB 변경 없음 |
+| 전환 그리기 | Done | `transitionMix`가 `{from, to, shiftX/Y, fromShiftX/Y, scale, clip, flash}`를 돌려주고 미리보기(CSS)와 내보내기(캔버스)가 같이 쓴다. 미리보기는 전환 중 앞 장면의 마지막 프레임을 한 장 깔아 Push · Wipe · Flash · Dissolve가 내보내기와 같게 보인다(영상 장면은 배경만) |
+| 전환 길이 한도 | Done | 전체 한도 · 이 장면 · 앞 장면에 "더 짧은 장면의 절반"(TBD)을 더했다. 편집만 지키고 `validateSnapshot`은 옛 한도라 예전 프로젝트는 그대로 열린다 |
+| 타임라인 Effects 줄 | Done | 장면 경계에서 길이만큼의 블록. 오른쪽 끝을 끌어 길이(비트 붙기), ←/→ 0.05초 · Shift 0.25초 · Backspace는 Cut · Enter는 고르기 |
+| 음악 파형 | Done | 음악 줄이 72px로 높아지고 파형이 보인다(`loadAudio`가 푼 소리에서 봉우리 2,000개를 한 번 계산, 메모리에만 · 앞 90초 · 읽기 15초 예산 · Cancel · Try again). 그릴 수 없는 파일은 점선 막대(재생 · 내보내기는 그대로) |
+| 볼륨 점 | Done | `Clip.gainKeys?: {frame, gain}[]`(선택 필드 · 판 그대로 · 최대 12개 TBD). gain은 클립 볼륨에 대한 0..1 비율, 처음 · 끝은 저장하지 않고 페이드가 따로 곱해진다. `audioSchedule`이 점을 직선으로 이어서 미리보기와 내보내기가 같은 일정을 쓴다. 자르기 · 나누기 · fps 변경에서 선이 끊기지 않는다 |
+| 볼륨 선 편집 | Done | 타임라인 음악 줄의 흰 선 · 점(끌기 · 두 번 눌러 더하기 · ↑↓←→ · Delete) · 페이드 손잡이(끌기 · ←/→) · 읽기값 · 끌기 전 선 · 비트 붙기(Alt로 끔). 패널 Volume shape(점 목록 · 시간 · 크기 · Add at playhead · Flatten) · 페이드 프리셋 None · Short 1초 · Long 3초. 폰은 시트의 112px 막대 + 스테퍼 |
+| 자동 줄이기 | 안 함 | 영상에 사람 목소리가 없어 줄일 대상이 없다(설계 §3). 음성 해설이 생길 때 같이 설계 |
+| 남은 것 | Human | 글자 · 요소 키프레임과 조립 속도 곡선(2차, 설계 없음) · 단축키 시트에 새 키 · 새 효과 이름과 개수 · 파형 저장 여부(큰 파일이 느릴 때) |
+
 ## 테스트 기반 (0단계에서 바꾼 것)
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.
