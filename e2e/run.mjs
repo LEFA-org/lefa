@@ -116,6 +116,8 @@ ORDER.push('151-smooth-motion'); Object.assign(NEEDS, { '151-smooth-motion': ['0
 ORDER.push('153-media-ft-transitions'); Object.assign(NEEDS, { '153-media-ft-transitions': [] });
 // Media Lab Fine-tune 슬라이스 D · 음악 줄 (파형 · 볼륨 선과 점 · 페이드 손잡이 · 미리보기 = 내보내기의 소리 일정 · 휴대폰 시트)
 ORDER.push('154-media-ft-audio'); Object.assign(NEEDS, { '154-media-ft-audio': [] });
+// Media Lab 실물 창작자 P1 (D16): 작품의 Build Log 사진으로 Build Timelapse · Before & After (Media New 카드 · 편집기 묶음 · Day 글자 · 사진 순서 · 미리보기 = 내보내기 · 휴대폰)
+ORDER.push('155-media-physical-p1'); Object.assign(NEEDS, { '155-media-physical-p1': [] });
 const wanted = new Set(['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };

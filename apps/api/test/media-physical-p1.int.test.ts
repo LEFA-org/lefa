@@ -106,7 +106,7 @@ describe.skipIf(!url)('media lab physical P1: Build Log photos', () => {
     const tl = ms.timelapseOf(s)!; expect(tl.photos).toHaveLength(5); expect(tl.days).toBe(true);
     expect(s.assets.filter((a) => a.kind === 'image').map((a) => a.date)).toEqual(['2026-11-03', '2026-11-03', '2026-11-04', '2026-11-09', '2026-11-09']);
     expect(ms.validateSnapshot(s).ok).toBe(true);
-    expect(await db.select({ n: o.sql<number>`count(*)::int` }).from(t.media).where(o.inArray(t.media.id, mediaOf.a))).toEqual([{ n: 5 }]);
+    expect(await db.select({ n: o.sql<number>`count(*)::int` }).from(t.media).where(o.inArray(t.media.id, mediaOf.a!))).toEqual([{ n: 5 }]);
   });
 
   it('a chosen subset keeps its post order; a photo from a hidden or someone else’s post is refused; a duplicate is refused', async () => {

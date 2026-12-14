@@ -166,7 +166,7 @@ export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknow
   buildLog?: unknown;
   /** @deprecated 목적 단계를 없앴다. 화면을 새로 받지 못한 옛 클라이언트가 보내는 값만 받아(template이 없을 때 그 목적의 기본 템플릿으로) 잇는다. 1~2번 배포 뒤 지운다 */
   purpose?: unknown };
-export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog: string[] | 'all' | null };
+export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog?: string[] | 'all' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 새 프로젝트 입력 정리. 모르는 값은 받지 않는다(기본값으로 바꾸지 않는다) — 화면이 고른 것과 다른 것이 저장되지 않게 */
@@ -193,7 +193,7 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   const asked = typeof r.template === 'string' ? currentTemplate(r.template) : r.template;
   const template = asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
   if (!template) return { error: 'That template isn’t available.' };
-  return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId, buildLog } };
+  return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId, ...(buildLog ? { buildLog } : {}) } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;
