@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Field, IconButton, Input, Tooltip, useToast } from 'ultima-ds';
 import { createMediaProject, listBuildLogPhotos } from '@/actions/media-projects';
 import { PhotoChooser } from '@/components/media/PhotoChooser';
+import { ShootTip } from '@/components/media/shoot/ShootEntries';
 import '@/styles/media-physical-p1-entry.css';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -224,6 +225,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
                 <Button size="sm" variant="secondary" onClick={() => setLogTry((n) => n + 1)}>{t('Try again')}</Button>
               </section>
             )}
+            {log.state === 'ready' && log.photos.length > 0 && <ShootTip afterHide={() => heading.current?.focus()} />}
             {log.state === 'ready' && log.photos.length > 0 && (
               <PhotoChooser photos={log.photos.map((x) => ({ id: x.mediaId, url: x.url, date: x.date, width: x.width, height: x.height }))} selected={picked} onChange={setPicked} max={stepMax ?? PHYSICAL_CONFIG.maxPhotos}
                 title={t('Build Log photos ({n})', { n: log.photos.length })} note={t('Oldest first, from your progress posts. Photos from hidden posts are left out.')}
@@ -268,6 +270,7 @@ export function NewProject({ works, samples, brands = [], tour = false }: { work
         {source === 'photos' && (
           <section className="lf-panel lf-stack" aria-labelledby="mv2-files">
             <b id="mv2-files">{t('Add photos and videos')}</b>
+            <ShootTip afterHide={() => heading.current?.focus()} />
             <label className="lf-mwiz__drop">
               <Upload size={18} aria-hidden /><span>{t('Choose files')}</span>
               <input type="file" multiple accept={`image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />

@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { Button, IconButton, SegmentedControl, Textarea } from '@/ui';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
-  addPhotoAssets, addSteps, captionOver, carouselSlides, cleanCaption, moveItem, moveStep, partsChips, removeStep, setEnding, setNumberStyle, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, techniqueOf,
+  addPhotoAssets, addSteps, resolveTemplateSlug, captionOver, carouselSlides, cleanCaption, moveItem, moveStep, partsChips, removeStep, setEnding, setNumberStyle, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, techniqueOf,
   type ProjectSnapshot, type StepNumberStyle,
 } from '@api/lib/media-scene';
+import { ShootTipsEntry } from '@/components/media/shoot/ShootEntries';
 import { ChoosePhotosDialog, useReorder, useRun } from './photo-parts';
 import { useShellContext } from './useShell';
 import '@/styles/media-physical-p3.css';
@@ -52,12 +53,16 @@ export function StepsBody() {
   return (
     <div className="lf-p1 lf-p3" data-testid="steps-body">
       <div className="lf-p1-head">
-        <span className="lf-mi-label" data-testid="steps-count">{t('Steps · {n} of {max}', { n: steps.length, max: C.steps.max })}</span>
+        <span className="lf-p1-acts--howto">
+          <span className="lf-mi-label" data-testid="steps-count">{t('Steps · {n} of {max}', { n: steps.length, max: C.steps.max })}</span>
+          <ShootTipsEntry slug={resolveTemplateSlug(s.templateSlug)} variant="head" />
+        </span>
         <span className="lf-p1-acts">
         <Button size="md" variant="ghost" onClick={() => setChoose(true)} data-testid="steps-choose">{t('Choose photos')}</Button>
         <Button size="md" variant="secondary" leadingIcon={<Plus size={16} />} disabled={full} aria-describedby={full ? 'p3-full' : undefined} onClick={() => setAdd(true)} data-testid="steps-add">{t('Add step')}</Button>
         </span>
       </div>
+      <ShootTipsEntry slug={resolveTemplateSlug(s.templateSlug)} variant="row" />
       {full && <p className="lf-caption" id="p3-full" data-testid="steps-full">{t('{max} steps is the most. Remove one to add another.', { max: C.steps.max })}</p>}
       <ol className="lf-p3-rows" aria-label={t('Steps')} data-testid="steps-list">
         {shown.map((idx, pos) => {
