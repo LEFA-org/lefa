@@ -10,6 +10,7 @@ import { Comments } from '@/components/Comments';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import '@/styles/media-physical-p1-entry.css';
 import { MediaCarousel } from '@/components/MediaCarousel';
 import { MediaLightbox } from '@/components/MediaLightbox';
 import { OriginLine } from '@/components/OriginLine';
@@ -150,7 +151,7 @@ export default function ProjectPage() {
 
       {tab === 'overview' && <Overview d={d} href={href} />}
       {tab === 'gallery' && <Gallery media={p.media} onOpen={(m) => setLightbox(p.media.indexOf(m))} />}
-      {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} />}
+      {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} progressVideo={d.progressVideo} />}
       {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} credit={d.partImageCredit} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
       {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
@@ -371,16 +372,21 @@ function Gallery({ media, onOpen }: { media: MediaRef[]; onOpen: (m: MediaRef) =
 
 // Build Log: 시간 순 타임라인
 type LogPost = NonNullable<Data['log']>[number];
-function BuildLog({ projectId, isOwner, posts }: { projectId: string; isOwner: boolean; posts: LogPost[] }) {
+function BuildLog({ projectId, isOwner, posts, progressVideo }: { projectId: string; isOwner: boolean; posts: LogPost[]; progressVideo: boolean }) {
   const [order, setOrder] = useState<'new' | 'old'>('new'); const t = useT();
   if (!posts.length) return <EmptyState title={t('No updates yet')} description={t('Progress posts linked to this work show up here.')} actions={isOwner ? <LinkButton href={`/studio/posts/new?project=${projectId}`} variant="primary">{t('Post an update')}</LinkButton> : undefined} />;
   const list = order === 'new' ? posts : [...posts].reverse();
+  // 진행 영상 만들기 (실물 창작자 P1 · D16 E): 이 작품과 Build Log 사진이 골라진 채 새 프로젝트 Setup부터. 데스크톱은 머리줄(정렬 왼쪽), 폰은 머리 아래 전체 폭
+  const video = progressVideo ? `/studio/media/new?source=work&work=${projectId}&log=1` : null;
+  const videoClick = () => sendMediaEvent('media_entry_clicked', { entry: 'work_page' });
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
+      {video && <span className="lf-pv__phone" data-testid="progress-video-phone"><LinkButton href={video} variant="secondary" icon={<Clapperboard size={16} />} onClick={videoClick} full>{t('Make a progress video')}</LinkButton></span>}
       <div className="lf-row lf-row--between">
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Build Log')}</h2><span className="lf-caption">{t.plural(posts.length, 'post')}</span></div>
         <div className="lf-row" style={{ gap: 8 }}>
           {isOwner && <LinkButton href={`/studio/posts/new?project=${projectId}`} variant="ghost" size="sm">{t('Post an update')}</LinkButton>}
+          {video && <span className="lf-pv__desk" data-testid="progress-video"><LinkButton href={video} variant="secondary" icon={<Clapperboard size={16} />} onClick={videoClick}>{t('Make a progress video')}</LinkButton></span>}
           <NativeSelect aria-label={t('Sort')} value={order} onChange={(e) => setOrder(e.target.value as 'new' | 'old')}><option value="new">{t('Newest first')}</option><option value="old">{t('Oldest first')}</option></NativeSelect>
         </div>
       </div>

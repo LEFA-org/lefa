@@ -18,6 +18,8 @@ import { sourcesFor } from '@api/lib/queries/imports';
 import { publicLinks } from '@api/lib/external-links';
 import { guideBase, guideTab } from '@api/lib/guide/page';
 import { buildFor } from '@api/lib/queries/build';
+import { buildLogPhotoCount } from '@api/lib/media-buildlog';
+import { mediaV2On } from '@api/lib/media-v2';
 import { notFound, redirect } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -62,6 +64,8 @@ export async function load({ params, sp }: LoadArgs) {
   const showLog = tab === 'log' || tab === 'overview';
   const pins = showLog ? await postPinCounts(posts.map((x) => x.id)) : {};
   const log = showLog ? posts.map((x) => ({ ...x, pins: pins[x.id] ?? 0 })) : null;
+  // Build Log 탭 머리줄의 "Make a progress video" (실물 창작자 P1 · D16 E): 주인 · Media Lab v2가 켜져 있을 때 · 진행 글 사진이 한 장 이상일 때만 — 센 값 하나만 읽는다
+  const progressVideo = tab === 'log' && p.isOwner && !!viewerId && mediaV2On() ? (await buildLogPhotoCount(viewerId, p.id)) > 0 : false;
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
   // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다
   const comments = tab === 'overview' && !has3d ? await threads(viewerId, 'project', p.id) : null;
@@ -87,7 +91,7 @@ export async function load({ params, sp }: LoadArgs) {
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, guide: { ...guide, ...(await guideTab(viewerId, p, tab)) }, pinCount, topParts, sources,
-    build, log, discussion, comments, partsTab, colour, checks, partImages, partImageCredit, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
+    build, log, progressVideo, discussion, comments, partsTab, colour, checks, partImages, partImageCredit, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
   };

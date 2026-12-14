@@ -50,6 +50,14 @@ export async function buildLogPhotos(userId: string, workId: string, x: Exec = d
   return { photos: await rows(userId, workId, x), posts: w.posts as number, workPhotos: w.work_photos as number };
 }
 
+/** 내 작품의 Build Log 사진 수 (숨긴 · 가린 글 제외) — 작품 페이지의 "Make a progress video" 입구를 그릴지만 알면 되니 사진 행을 읽지 않고 센다 */
+export async function buildLogPhotoCount(userId: string, workId: string, x: Exec = db): Promise<number> {
+  const [r] = await x.execute(sql`select count(distinct m.id)::int as n
+    from posts po join post_media pm on pm.post_id = po.id join media m on m.id = pm.media_id
+    where po.project_id = ${workId} and po.author_id = ${userId} and po.kind = 'progress' and po.hidden_at is null and po.moderation is null and m.kind = 'image'`) as unknown as { n: number }[];
+  return r?.n ?? 0;
+}
+
 export type BuildLogChoice = { ok: true; photos: BuildLogPhoto[] } | { ok: false; reason: 'not-found' | 'too-many' | 'unknown' };
 /**
  * 고른 사진(media id)을 날짜순으로 돌려준다. 내 작품의 진행 글에 없는(남의 · 숨긴 · 지운) 사진이 하나라도 있으면 거절 — 화면이 고른 것과 다른 것이 담기지 않게.
