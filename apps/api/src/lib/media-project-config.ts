@@ -7,6 +7,7 @@ export type MediaProjectStatus = 'draft' | 'ready' | 'archived';
 export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 
 import { TEMPLATE_ALIASES } from './media-scene/template-aliases';
+import { phoneFormatRefusal, refusedName } from './media-physical-config';
 
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
 /** 목적(템플릿의 종류) → 템플릿 (기본 템플릿 + 빈 프로젝트). 템플릿 통합(A)으로 Satisfying Build · Technical Showcase Light는 쇼케이스로 합쳤다 — 옛 slug는 currentTemplate */
@@ -231,8 +232,11 @@ export type UploadCheck = { ok: true; kind: UploadKind } | { ok: false; error: s
  * 받을 수 없으면 사람에게 보일 이유 (영어 키 + {name} · {mb}). only = 그 종류(들)만 (로고는 사진만, Audio 패널은 음원만). 없으면 모든 종류
  */
 export function uploadKindOf(f: { name: string; type: string; size: number }, only?: UploadKind | readonly UploadKind[]): UploadCheck {
-  const ext = fileExt(f.name); const name = f.name.replace(/[\u0000-\u001f]/g, '').slice(0, 80) || 'file';
+  const ext = fileExt(f.name); const name = refusedName(f.name);
   const kinds: readonly UploadKind[] = only === undefined ? (Object.keys(UPLOAD_RULES) as UploadKind[]) : typeof only === 'string' ? [only] : only;
+  // 아이폰 기본 형식(HEIC 사진 · MOV 영상)은 이유와 해결 방법을 함께 (사진 · 영상을 받는 자리에서만)
+  const phone = phoneFormatRefusal(f, { image: kinds.includes('image'), video: kinds.includes('video') });
+  if (phone) return { ok: false, ...phone };
   const kind = kinds.find((k) => UPLOAD_RULES[k].ext.includes(ext));
   if (!kind) return { ok: false, error: notAccepted(kinds), params: { name } };
   const mime = f.type.split(';')[0]!.trim().toLowerCase();
