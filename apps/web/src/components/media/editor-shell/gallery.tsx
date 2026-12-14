@@ -88,6 +88,7 @@ export function galleryTemplates(sh: Pick<Shell, 's' | 'p'>) {
 
 /** 지금 템플릿의 메모 한 줄 (엔진이 계산해 둔 것 — 사진만 · 단계 없음 · 디테일 건너뜀 · 비어 있음). 표시할 것이 없으면 null */
 export function templateMemo(s: ProjectSnapshot): string | null {
+  if (isPhotoTemplate(s.templateSlug)) return null; // 사진 템플릿은 사진으로 만드는 것이 본모습이다 (실물 창작자 P1)
   const tpl = findTemplate(s.templateSlug ?? '');
   const modelScene = s.scenes.some((sc) => sc.kind === 'model' && s.assets.some((a) => a.id === sc.assetRefs[0]));
   if (!modelScene) return s.assets.some((a) => a.kind === 'image' || a.kind === 'video')
