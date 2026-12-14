@@ -23,14 +23,17 @@ export function PreviewMedia({ media, asset, playing, fps, aspect }: { media: Me
   const t = useT();
   const url = asset?.url ?? null;
   const [dims, setDims] = useState<{ id: string | null; w: number; h: number } | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  // 그림이 이미 불러와진 채 그려지면(캐시 · 하이드레이션 앞) load 이벤트가 오지 않는다 — url이 바뀔 때마다 직접 본다
+  useEffect(() => { const el = imgRef.current; if (el && el.complete && el.naturalWidth > 0) setDims({ id: url, w: el.naturalWidth, h: el.naturalHeight }); }, [url]);
   const known = dims && dims.id === (url ?? null) ? dims : null;
   const placed = media && (media.focus || media.fromFit !== undefined) && known ? mediaRect({ width: known.w, height: known.h }, { x: 0, y: 0, w: aspect, h: 1 }, media) : null;
   const style: CSSProperties = placed
-    ? { inset: 'auto', left: `${(placed.x / aspect) * 100}%`, top: `${placed.y * 100}%`, width: `${(placed.w / aspect) * 100}%`, height: `${placed.h * 100}%`, objectFit: 'fill' }
+    ? { inset: 'auto', left: `${(placed.x / aspect) * 100}%`, top: `${placed.y * 100}%`, width: `${(placed.w / aspect) * 100}%`, height: `${placed.h * 100}%`, maxWidth: 'none', maxHeight: 'none', objectFit: 'fill' }
     : { transform: `scale(${media?.zoom ?? 1})`, objectFit: media?.fit === 'fit' ? 'contain' : 'cover' };
   if (!url || !media) return <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{t('No photo or video in this scene')}</span>;
   if (asset?.kind === 'video' && media.video) return <PreviewVideo src={url} poster={asset.poster ?? null} seconds={media.video.seconds} muted={media.video.muted} rate={media.video.rate ?? 1} playing={playing} fps={fps} style={style} onSize={(w, h) => setDims({ id: url, w, h })} />;
-  return <img src={url} alt="" className="lf-mle-preview__media" style={style} onLoad={(e) => setDims({ id: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />;
+  return <img ref={imgRef} src={url} alt="" className="lf-mle-preview__media" style={style} onLoad={(e) => setDims({ id: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />;
 }
 
 /**
@@ -55,6 +58,7 @@ function PreviewVideo({ src, poster, seconds, muted, rate, playing, fps, style, 
     if (off > 0.25 * Math.max(1, rate)) v.currentTime = seconds;
     if (v.paused) void v.play().catch(() => undefined);
   }, [seconds, muted, rate, playing, fps]);
+  useEffect(() => { const v = ref.current; if (v && v.readyState >= 1 && v.videoWidth > 0) onSize(v.videoWidth, v.videoHeight); }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { const v = ref.current; if (v) v.pause(); }, []);
   return <video ref={ref} src={src} poster={poster ?? undefined} className="lf-mle-preview__media" style={style} muted playsInline preload="auto" aria-hidden data-testid="preview-video"
     onLoadedData={(e) => { const v = e.currentTarget; v.currentTime = last.current; if (v.videoWidth > 0) onSize(v.videoWidth, v.videoHeight); }} />;

@@ -97,3 +97,5 @@ ORDER.push('153-media-ft-transitions'); Object.assign(NEEDS, { '153-media-ft-tra
 ORDER.push('154-media-ft-audio'); Object.assign(NEEDS, { '154-media-ft-audio': [] });
 // Media Lab 실물 창작자 P1 (D16): 작품의 Build Log 사진으로 Build Timelapse · Before & After (Media New 카드 · 편집기 묶음 · Day 글자 · 사진 순서 · 미리보기 = 내보내기 · 휴대폰)
 ORDER.push('155-media-physical-p1'); Object.assign(NEEDS, { '155-media-physical-p1': [] });
+// Media Lab 실물 창작자 P2 (D17): Detail Reveal(점 찍기 · 끌기 · Zoom level · Hold time · 3개 한도 · 미리보기 = 내보내기) · Final Brick(영상 Speed · 소리 흐림 · 한 줄 + Speed up to fit · 마지막 벽돌 느리게 · Credit line) · Fine-tune Speed · 휴대폰
+ORDER.push('157-media-physical-p2'); Object.assign(NEEDS, { '157-media-physical-p2': [] });

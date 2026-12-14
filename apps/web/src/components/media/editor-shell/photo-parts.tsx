@@ -53,7 +53,7 @@ export function photoSummary(sh: Pick<Shell, 't' | 's'>): string | null {
   const dr = detailRevealOf(s);
   if (dr) return [t('Points · {n} of {max}', { n: dr.points.length, max: P2_CONFIG.focus.maxPoints }), t('{n} s', { n: eachText(dr.holdS) })].join(' · ');
   const fb = finalBrickOf(s);
-  if (fb) return [fb.clipId ? t('{n}×', { n: fb.rate }) : null, t('{n} s', { n: eachText(s.durationFrames / s.fps) })].filter(Boolean).join(' · ');
+  if (fb) return [fb.clipId ? t('{n}×', { n: fb.rate }) : null, t('{n} s', { n: Math.round((s.durationFrames / s.fps) * 10) / 10 })].filter(Boolean).join(' · ');
   const ba = beforeAfterOf(s);
   if (ba) return [ba.beforeId ? dayText(t, assetDate(s, ba.beforeId)) || t('Before') : t('Before'), ba.afterId ? dayText(t, assetDate(s, ba.afterId)) || t('After') : t('After')].join(' → ');
   return null;

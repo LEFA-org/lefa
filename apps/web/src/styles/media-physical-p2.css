@@ -30,7 +30,8 @@
 .lf-p2-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 
 /* Fine-tune 영상 장면: 새로 생긴 Speed 줄 (44) */
-.lf-mle-scn-row--stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.lf-mle-scn-row--stack { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.lf-mle-scn-row--stack > .lf-mi-label { align-self: flex-start; }
 .lf-mle-scn-row--stack [role="radiogroup"] button, [data-testid="media-speed"] button { min-height: 44px; }
 [data-testid="media-rate"] { min-height: 44px; }
 
