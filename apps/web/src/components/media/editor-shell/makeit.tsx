@@ -326,7 +326,7 @@ export function sceneSplit(t: Shell['t'], s: ProjectSnapshot): string {
   const out: string[] = []; let regionAt = -1; let regionFrames = 0;
   for (const sc of sortedScenes(s.scenes)) {
     if (ids.has(sc.id)) { if (regionAt < 0) { regionAt = out.length; out.push(''); } regionFrames += sc.durationFrames; continue; }
-    out.push(`${t(sc.name)} ${t('{n} s', { n: Math.round(sc.durationFrames / s.fps) })}`);
+    out.push(`${t.ctx(sc.name, 'scene')} ${t('{n} s', { n: Math.round(sc.durationFrames / s.fps) })}`);
   }
   if (regionAt >= 0) out[regionAt] = `${buildFirstOf(s) ? t('Build') : t('Quick cuts')} ${t('{n} s', { n: Math.round(regionFrames / s.fps) })}`;
   return out.join(' · ');

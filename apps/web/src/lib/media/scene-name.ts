@@ -5,5 +5,5 @@ import type { Scene } from '@api/lib/media-scene';
 export function sceneName(t: T, sc: Pick<Scene, 'name' | 'mediaClip'>): string {
   const rate = sc.mediaClip?.rate;
   if (sc.name === 'Clip' && typeof rate === 'number' && rate !== 1) return t('Clip · {speed}', { speed: t('{n}×', { n: rate }) });
-  return t(sc.name);
+  return t.ctx(sc.name, 'scene');
 }

@@ -65,7 +65,7 @@ export default function MediaProject() {
         </div>
         <div className="lf-row lf-row--wrap">
           <LinkButton href={`/studio/media/projects/${p.id}/check`} icon={<FileCheck2 size={16} />} variant="secondary">{t('Check files')}</LinkButton>
-          <LinkButton href={exportPanelHref(p.id)} icon={<Upload size={16} />} variant="secondary">{t('Export')}</LinkButton>
+          <LinkButton href={exportPanelHref(p.id)} icon={<Upload size={16} />} variant="secondary">{t.ctx('Export', 'media')}</LinkButton>
           {canMake && <LinkButton href={`/studio/media/new?work=${p.work!.id}&mp=${p.id}&aspect=${encodeURIComponent(p.aspect)}`} icon={<Clapperboard size={16} />} variant="secondary">{t('Make an image or video')}</LinkButton>}
           {/* MLS04: Quick Create(편집기 Template 모드) · Open editor(Fine-tune) 둘 다, 이 프로젝트가 쓰던 쪽이 먼저(primary) */}
           <LinkButton href={`/studio/media/projects/${p.id}/edit`} icon={<Zap size={16} />} variant={quick ? 'primary' : 'secondary'}>{t('Quick Create')}</LinkButton>

@@ -93,12 +93,12 @@ export default function MediaProjectExports() {
           <h1 className="lf-title">{t('Exports')}</h1>
           <p className="lf-muted">{t('Everything you made from this project. Each one remembers the settings it was made with.')}</p>
         </div>
-        <LinkButton href={`${project}/export`} variant="primary" icon={<Upload size={16} />}>{t('Export')}</LinkButton>
+        <LinkButton href={`${project}/export`} variant="primary" icon={<Upload size={16} />}>{t.ctx('Export', 'media')}</LinkButton>
       </div>
 
       {!jobs.length ? (
         <EmptyState icon={<Clapperboard size={24} />} title={t('Nothing exported yet')} description={t('Export a video or a still image from this project. It’s made on this device and kept here for {n} days.', { n: MEDIA_CONFIG.keepDays })}
-          actions={<LinkButton href={`${project}/export`} variant="primary" icon={<Upload size={16} />}>{t('Export')}</LinkButton>} />
+          actions={<LinkButton href={`${project}/export`} variant="primary" icon={<Upload size={16} />}>{t.ctx('Export', 'media')}</LinkButton>} />
       ) : (
         <div className="lf-mxo__grid">
           <ul className="lf-mxo__list" aria-label={t('Exports')} data-testid="exports-list">

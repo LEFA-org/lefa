@@ -107,7 +107,7 @@ export function SceneStrip({ sh }: SlotProps) {
               <span className="lf-ed5-strip__thumb" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} data-ready={url ? '' : undefined} aria-hidden>
                 {url ? <img src={url} alt="" /> : sc.kind === 'model' ? <Box size={16} /> : <ImageIcon size={16} />}
               </span>
-              <span className="lf-ed5-strip__name"><span className="lf-clamp1">{i + 1} {t(sc.name)}</span><span className="lf-ed5-strip__len">{t('{n} s', { n: seconds(sc.durationFrames, s.fps) })}</span></span>
+              <span className="lf-ed5-strip__name"><span className="lf-clamp1">{i + 1} {t.ctx(sc.name, 'scene')}</span><span className="lf-ed5-strip__len">{t('{n} s', { n: seconds(sc.durationFrames, s.fps) })}</span></span>
             </button>
           </li>
         );
@@ -138,7 +138,7 @@ export function SceneList({ sh }: SlotProps) {
               <button type="button" className="lf-mle-scene" aria-pressed={sc.id === current.id} onClick={() => ed.select({ kind: 'scene', id: sc.id })} data-testid="side-scene">
                 <span className="lf-mle-scene__thumb" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
                 <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
-                  <b className="lf-clamp1">{i + 1}. {t(sc.name)}</b>
+                  <b className="lf-clamp1">{i + 1}. {t.ctx(sc.name, 'scene')}</b>
                   <span className="lf-caption">{clock(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : s.assets.find((a) => a.id === sc.assetRefs[0])?.kind === 'video' ? t('Video') : t('Photo')}</span>
                 </span>
               </button>

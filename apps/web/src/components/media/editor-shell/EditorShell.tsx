@@ -351,7 +351,7 @@ function FinePhone({ sh }: { sh: Shell }) {
         {scenes.map((sc, i) => (
           <li key={sc.id}><button type="button" className="lf-mle-strip__item" aria-pressed={sc.id === current.id} onClick={() => ed.select({ kind: 'scene', id: sc.id })} data-testid="phone-scene">
             <span className="lf-mle-strip__swatch" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
-            <span className="lf-clamp1">{i + 1}. {t(sc.name)}</span>
+            <span className="lf-clamp1">{i + 1}. {t.ctx(sc.name, 'scene')}</span>
           </button></li>
         ))}
         <li><button type="button" className="lf-mle-strip__item lf-mle-strip__add" onClick={() => selectionActions({ snapshot: s, selection: { kind: 'scene', id: current.id }, frame: play.frame, dispatch: ed.dispatch, select: ed.select, report }).add()}>
@@ -395,7 +395,7 @@ function PhoneSelectionBar({ sh }: { sh: Shell }) {
   const sel = ed.selection; if (!sel || (sel.kind !== 'clip' && sel.kind !== 'scene')) return null;
   const tr = sel.kind === 'clip' ? s.tracks.find((x) => x.id === sel.trackId) : null; const c = tr?.clips.find((x) => x.id === sel.id) ?? null;
   if (sel.kind === 'clip' && (!c || !tr || (tr.type !== 'text' && tr.type !== 'overlay'))) return null;
-  const name = sel.kind === 'scene' ? `${t(current.name)}` : c!.text ? textName(t, s, c!, bounds) : t(tr!.name || 'Element');
+  const name = sel.kind === 'scene' ? `${t.ctx(current.name, 'scene')}` : c!.text ? textName(t, s, c!, bounds) : t(tr!.name || 'Element');
   const type = sel.kind === 'scene' ? t('Scene') : tr!.type === 'text' ? t('Text clip') : t('Element');
   return (
     <div className="lf-mle-seltb" data-variant="dock" data-testid="phone-selection-bar">

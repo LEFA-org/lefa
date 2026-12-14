@@ -67,6 +67,7 @@ export const mediaPhysicalP1: Catalog = {
   'Choose a photo for {which}': '{which}の写真を選ぶ',
   'Day {n}': 'Day {n}',
   'Open': '開く',
+  'Open|scene': 'オープニング',
   'Final': 'Final',
   'Title': 'タイトル',
   'Make a progress video': '進捗動画を作る',

@@ -27,7 +27,7 @@ type Done = { from: number | null; to: number; previous: { revisionId: string | 
 function impactLines(t: T, r: SwapReport): { tone: 'danger' | 'warning' | 'success'; text: string; sub?: string }[] {
   const out: { tone: 'danger' | 'warning' | 'success'; text: string; sub?: string }[] = [];
   for (const x of r.removed) {
-    const where = x.sceneName ? t(x.sceneName) : null;
+    const where = x.sceneName ? t.ctx(x.sceneName, 'scene') : null;
     const name = x.kind === 'label' ? x.name : t(x.name);
     const text = x.kind === 'label'
       ? (x.whole ? t('The label “{name}” will be removed', { name }) : t('The label “{name}” will point at fewer parts', { name }))

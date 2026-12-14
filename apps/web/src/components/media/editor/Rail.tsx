@@ -138,7 +138,7 @@ export function EffectsDrawer({ snapshot: s, dispatch }: { snapshot: ProjectSnap
       <ol className="lf-mle-scn-fx">
         {scenes.slice(1).map((sc, i) => (
           <li key={sc.id}>
-            <label htmlFor={`fx-${sc.id}`} className="lf-clamp1">{t('{n}. {name}', { n: i + 2, name: t(sc.name) })}</label>
+            <label htmlFor={`fx-${sc.id}`} className="lf-clamp1">{t('{n}. {name}', { n: i + 2, name: t.ctx(sc.name, 'scene') })}</label>
             <NativeSelect id={`fx-${sc.id}`} value={transitionChoiceOf(sc.transition)} onChange={(e) => set(sc.id, e.currentTarget.value as TransitionChoice)} data-testid="rail-effect">
               {TRANSITION_CONFIG.choices.map((k) => <option key={k} value={k}>{t(TRANSITION_NAME[k])}</option>)}
             </NativeSelect>

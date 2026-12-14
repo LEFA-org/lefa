@@ -187,7 +187,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
   const now = findTemplate(s.templateSlug ?? '');
   const rows: [TemplateSheet, string, string][] = [
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
-    ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t(x.name)).join(', ')],
+    ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => t.ctx(x.name, 'scene')).join(', ')],
     ...(hasTourGroup(sh) ? [['tour', t('Tour'), tourSummary(sh) ?? t('Whole model only')] as [TemplateSheet, string, string]] : []),
     ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [TemplateSheet, string, string]] : []),
     ['style', t.ctx('Style', 'video'), t(findStyle(styleOf(s))?.name ?? 'None')],

@@ -38,7 +38,7 @@ export default function MediaProjectExport() {
 
   return (
     <div className="lf-stack lf-mv2 lf-mx">
-      <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Export')}</span></nav>
+      <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t.ctx('Export', 'media')}</span></nav>
       <div className="lf-mx__phonebar">
         <Link href={project} className="lf-mx__back" aria-label={t('Back to {title}', { title: p.title })}><ArrowLeft size={20} aria-hidden /></Link>
         <b className="lf-clamp1">{p.title}</b>
@@ -49,7 +49,7 @@ export default function MediaProjectExport() {
 
       <section className="lf-mx__sheet" aria-labelledby="mx-title">
         <div className="lf-row lf-row--between">
-          <h1 id="mx-title" className="lf-mx__title">{t('Export')}</h1>
+          <h1 id="mx-title" className="lf-mx__title">{t.ctx('Export', 'media')}</h1>
           <Link href={project} className="lf-mx__close lf-hide-mobile" aria-label={t('Close')}><X size={20} aria-hidden /></Link>
         </div>
         <ExportConfigure d={d} variant="page" onStarted={(jobId) => router.push(`${project}/exports/${jobId}`)} />
