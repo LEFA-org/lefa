@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { P3_CONFIG } from '../src/lib/media-physical-p3-config';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
+import { reflowSnapshot } from '../src/lib/media-scene/reflow';
 import {
   addSteps, applyTemplate, buildProjectFromTemplate, captionLines, captionOver, carouselSize, carouselSlides, chipText, evaluate, layoutChips, moveStep, parsePartsLine, partsChips, removeStep, renumberSteps,
-  setEnding, setNumberStyle, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat, togglePhoto, firstPhotos, carouselEstimateMB,
+  setEnding, setNumberStyle, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat, duplicateScene, togglePhoto, firstPhotos, carouselEstimateMB,
   type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
@@ -246,6 +247,74 @@ describe('사진이 단계 한도보다 많을 때 고르기', () => {
     expect(t.steps.map((x) => x.photo)).toEqual(['p3', 'p7', 'p12']); expect(t.coverPhoto).toBe('p12'); expect(t.resultPhoto).toBe('p12'); expect(names(r)).toEqual(['Title', 'Step 1', 'Step 2', 'Step 3', 'Result']);
     expect(r.assets.filter((a) => a.kind === 'image')).toHaveLength(12);
     const chosen = ok(setStepPhotos(r, ['p1', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'])); expect(techniqueOf(chosen)!.steps).toHaveLength(8); expect(setStepPhotos(r, ids(9)).ok).toBe(false);
+  });
+});
+
+describe('설명 · 부품 칸: 끝 빈칸 보존 (칸에서 단어 사이 빈칸을 칠 수 있다)', () => {
+  it('"hello "를 쓰면 다시 읽어도 "hello "이고, 한 글자씩 쳐도 단어 사이 빈칸이 남는다', () => {
+    let s = ok(setStepCaption(tut(2), 0, 'hello ')); expect(techniqueOf(s)!.steps[0]!.caption).toBe('hello ');
+    let typed = tut(2); let text = '';
+    for (const ch of 'Add tiles row') { text += ch; typed = ok(setStepCaption(typed, 0, techniqueOf(typed)!.steps[0]!.caption + ch)); }
+    expect(techniqueOf(typed)!.steps[0]!.caption).toBe(text);
+    s = ok(setStepParts(s, 0, '2× 1×2 plate, ')); expect(techniqueOf(s)!.steps[0]!.parts).toBe('2× 1×2 plate, ');
+    s = ok(setStepParts(s, 0, '2× 1×2 plate, 4× ')); expect(techniqueOf(s)!.steps[0]!.parts).toBe('2× 1×2 plate, 4× ');
+    valid(s); expect(content(s, 'step-1-cap')).toBe('hello '); // 그릴 때는 resolveText가 trim
+    const f = evaluate(s, sortedScenes(s.scenes)[1]!.startFrame + 10, { format: defaultFormat })!;
+    expect(f.overlays.find((o) => o.clipId === 'step-1-cap')!.text).toBe('hello');
+  });
+});
+
+describe('Fine-tune에서 고친 단계 글자는 다시 만들어도 남는다', () => {
+  const styled = () => {
+    let s = ok(setStepParts(ok(setStepCaption(tut(4), 1, 'Keep')), 1, 'a, b'));
+    s = { ...s, tracks: s.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === 'step-1-num' ? { ...c, textStyle: { ...c.textStyle!, color: '#ff0000' } }
+      : c.id === 'step-2-part-1' ? { ...c, textStyle: { ...c.textStyle!, size: 44 } } : c.id === 'step-2-cap' ? { ...c, textStyle: { ...c.textStyle!, weight: 400 as const }, opacity: 0.8 } : c)) })) };
+    return s;
+  };
+  const clipOf = (s: ProjectSnapshot, id: string) => s.tracks.flatMap((t) => t.clips).find((c) => c.id === id)!;
+  it('색 · 굵기 · 크기 · 투명도: 장면을 옮기거나 지우거나 시간 · 번호 모양을 바꿔도 이어받는다', () => {
+    for (const next of [ok(moveScene(styled(), 'scene-step-3', 1)), ok(setTimePerStep(styled(), 5)), ok(setNumberStyle(styled(), 'plain')), ok(setStepCaption(styled(), 0, 'x'))]) {
+      expect(clipOf(next, 'step-1-num').textStyle!.color).toBe('#ff0000'); expect(clipOf(next, 'step-2-part-1').textStyle!.size).toBe(44);
+      expect(clipOf(next, 'step-2-cap').textStyle!.weight).toBe(400); expect(clipOf(next, 'step-2-cap').opacity).toBe(0.8);
+    }
+  });
+  it('다른 비율로 바꿔도(reflowSnapshot · 4:5 내보내기) 남는다', () => {
+    const r = reflowSnapshot(styled(), '4:5'); expect(r.aspect).toBe('4:5');
+    expect(clipOf(r, 'step-1-num').textStyle!.color).toBe('#ff0000'); expect(clipOf(r, 'step-2-part-1').textStyle!.size).toBe(44);
+  });
+  it('직접 고친 칩 글자는 부품 줄이 그대로인 동안 남고, 부품 줄을 고치면 새로 만든다', () => {
+    let s = styled(); s = { ...s, tracks: s.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === 'step-2-part-1' ? { ...c, text: { binding: 'custom' as const, content: 'my chip' } } : c)) })) };
+    expect(content(ok(setTimePerStep(s, 5)), 'step-2-part-1')).toBe('my chip');
+    expect(content(ok(setStepParts(s, 1, 'x, y')), 'step-2-part-1')).toBe('x');
+  });
+  it('사람이 옮긴(moved) 글자: 그 비율에서 따로 둔 자리(boxes)를 쓰고, 없으면 옛 비율의 자리를 새 비율로 옮긴다', () => {
+    const mine = { x: 0.2, y: 0.5, w: 0.5, h: 0.1 }; const own = { x: 0.1, y: 0.3, w: 0.4, h: 0.1 };
+    let s = styled(); s = { ...s, tracks: s.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === 'step-2-cap' ? { ...c, moved: true, box: mine, boxes: { '1:1': own } } : c)) })) };
+    expect(clipOf(reflowSnapshot(s, '1:1'), 'step-2-cap').box).toEqual(own);
+    const other = clipOf(reflowSnapshot(s, '4:5'), 'step-2-cap'); expect(other.moved).toBe(true); expect(other.box).not.toEqual(stepLayout('4:5').captionBox);
+    expect(clipOf(ok(moveScene(s, 'scene-step-3', 1)), 'step-2-cap').box).toEqual(mine); // 같은 비율이면 그 자리 그대로
+  });
+});
+
+describe('Fine-tune에서 단계 장면 복사', () => {
+  it('번호 붙은 새 단계가 바로 뒤에 생기고 설명 · 부품도 같이 · 번호가 다시 매겨진다', () => {
+    const s = ok(setStepParts(ok(setStepCaption(tut(3), 1, 'Twice')), 1, 'a, b'));
+    const r = duplicateScene(s, 'scene-step-2'); const d = ok(r); const t = techniqueOf(d)!;
+    expect(t.steps).toHaveLength(4); expect(t.steps.map((x) => x.caption)).toEqual(['', 'Twice', 'Twice', '']); expect(t.steps[2]!.parts).toBe('a, b');
+    expect(names(d)).toEqual(['Title', 'Step 1', 'Step 2', 'Step 3', 'Step 4', 'Result']); expect(content(d, 'step-1-num')).toBe('step:1/4'); valid(d);
+    expect((r as { sceneId?: string }).sceneId).toMatch(/^scene-step-\d+$/);
+  });
+  it('단계가 8개면 복사를 막는다 · 표지 · 결과 복사는 보통 복사', () => {
+    expect(duplicateScene(tut(8), 'scene-step-1').ok).toBe(false);
+    const c = duplicateScene(tut(3), 'scene-result'); expect(c.ok).toBe(true); expect(techniqueOf((c as { snapshot: ProjectSnapshot }).snapshot)!.steps).toHaveLength(3);
+  });
+});
+
+describe('슬라이드 프레임은 들어오는 전환이 끝난 뒤', () => {
+  it('전환이 장면 길이의 60%보다 길면 전환이 끝난 프레임', () => {
+    const s = make('photo-carousel', 3); const sc = sortedScenes(s.scenes)[1]!;
+    const withT = { ...s, scenes: s.scenes.map((x) => (x.id === sc.id ? { ...x, transition: { type: 'cross-dissolve' as const, durationFrames: sc.durationFrames - 5 } } : x)) };
+    expect(carouselSlides(withT).slides[1]!.frame).toBe(sc.startFrame + sc.durationFrames - 5); expect(carouselSlides(s).slides[1]!.frame).toBe(sc.startFrame + Math.floor(sc.durationFrames * 0.6));
   });
 });
 

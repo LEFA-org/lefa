@@ -7,6 +7,8 @@ export const P3_CONFIG = {
   titleS: 2, resultS: 3,
   /** 템플릿 카드 줄에 적는 영상 길이 범위 (초). TBD */
   cardRangeS: { min: 15, max: 45 },
+  /** 입력칸의 위쪽 끝(코드포인트 — 설명 60자를 넘어도 막지 않고 알린다) · 부품 줄 · 크레딧 줄. 글자가 나타나는 시간(초). TBD */
+  input: { captionMax: 200, partsMax: 240, creditMax: 120 }, fadeS: 0.25,
   /** 설명 글자 수 · 보이는 줄 수. TBD */
   caption: { maxChars: 60, lines: 2 },
   /** 단계당 부품 칩 수 · 칩 하나의 글자 수(넘으면 …) · 그림에서 칩이 놓이는 줄 수. TBD */

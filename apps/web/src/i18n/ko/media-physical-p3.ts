@@ -110,4 +110,5 @@ export const mediaPhysicalP3: Catalog = {
   'Drawing slides on this computer': '이 컴퓨터에서 슬라이드를 그려요',
   'Packing the .zip file': '.zip 파일로 묶어요',
   'unit:slide': '슬라이드 {n}장',
+  '{n} / {total}': '{n} / {total}', // 단계 번호 모양 "1 / 5" (text-format)
 };

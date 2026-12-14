@@ -3,7 +3,7 @@
 import { DEFAULT_BOUNDS, sceneCameraKeys } from './evaluate';
 import { splitTextAnim } from './text-anim';
 import { sliceGainKeys, withGainKeys, withResizedKeys } from './gain-keys';
-import { syncTechnique } from './photo-p3';
+import { duplicateStep, isTechniqueTemplate, syncTechnique } from './photo-p3';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
@@ -89,7 +89,7 @@ function withScenes(s: ProjectSnapshot, scenes: Scene[]): OpResult {
 }
 const findScene = (s: ProjectSnapshot, id: string) => s.scenes.find((x) => x.id === id);
 /** 장면 순서가 바뀐 뒤: Technique Tutorial · Photo carousel은 번호 · 장면 이름 · 글자를 장면 순서에 다시 맞춘다 (실물 창작자 P3 — photo-p3 syncTechnique). 그 밖의 프로젝트는 그대로 */
-const afterOrder = <R extends OpResult>(r: R): R => (r.ok && (r.snapshot.templateSlug === 'technique-tutorial' || r.snapshot.templateSlug === 'photo-carousel') ? { ...r, snapshot: syncTechnique(r.snapshot) } : r);
+const afterOrder = <R extends OpResult>(r: R): R => (r.ok && isTechniqueTemplate(r.snapshot.templateSlug) ? { ...r, snapshot: syncTechnique(r.snapshot) } : r);
 
 export function addScene(s: ProjectSnapshot, o: { after?: string; kind?: Scene['kind']; durationFrames?: number; name?: string; assetRefs?: string[] } = {}): OpResult & { sceneId?: string } {
   const sorted = sortedScenes(s.scenes);
@@ -109,6 +109,8 @@ export function addScene(s: ProjectSnapshot, o: { after?: string; kind?: Scene['
 }
 
 export function duplicateScene(s: ProjectSnapshot, sceneId: string): OpResult & { sceneId?: string } {
+  // Technique Tutorial · Photo carousel의 단계 장면은 번호 붙은 새 단계로 (설명 · 부품도 같이) — 한도를 넘으면 거절 (P3)
+  const step = duplicateStep(s, sceneId); if (step) return step;
   const src = findScene(s, sceneId); if (!src) return fail('not-found');
   const id = uniqueId(s, 'scene');
   let n = 0;

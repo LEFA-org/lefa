@@ -18,6 +18,7 @@ import type { ProjectDetail } from './media-projects';
 import { validateSnapshot, type ProjectSnapshot } from './media-scene';
 import { closingLineState } from './media-scene/closing-line';
 import { carouselSize, carouselSlides, isCarouselAspect, type CarouselAspect } from './media-scene/photo-p3';
+import { isPhotoTemplate } from './media-scene/photo-templates';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -91,6 +92,7 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const fz = freezeSnapshot(frozen ? frozen.snapshot : src.snapshot);
   if (!fz.ok) return { error: fz.error, code: 'bad_input' };
   const s = fz.snapshot;
+  if (carousel && !isPhotoTemplate(s.templateSlug)) return BAD; // 슬라이드 묶음은 사진 템플릿에서만 (P3)
   // 엔딩 문구가 한도를 넘으면 시작하지 않는다 (화면의 확인 목록 closing_line과 같은 규칙 — 서버도 다시 본다)
   const line = closingLineState(s);
   if (line.over) return { error: 'The closing line is too long. Shorten it and try again.', code: 'bad_input' };

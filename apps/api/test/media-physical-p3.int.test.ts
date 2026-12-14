@@ -54,7 +54,7 @@ describe.skipIf(!url)('media lab physical P3: photo carousel export', () => {
     const s = page.snapshot as Snap;
     expect(s.templateSlug).toBe('photo-carousel'); expect(s.scenes.every((x) => x.mediaBox)).toBe(true);
     expect(page.kind).toBe('carousel'); // Photo carousel 프로젝트는 이 종류로 열린다
-    // Full instructions의 주소: 모델 파일이 없어도 이어 둔 내 작품이 공개이면 work.link가 온다 (Technique 템플릿만 — 다른 사진 프로젝트는 그대로 주소 없음)
+    // Full instructions의 주소: 모델 파일이 없어도 이어 둔 내 작품이 공개이면 work.link가 온다 (템플릿을 가리지 않는다 — 비공개 작품이거나 이어 둔 작품이 없으면 없다: media-ending.int)
     expect(s.work.link).toMatch(/\/r\/|\/projects\//);
   });
 
@@ -78,6 +78,22 @@ describe.skipIf(!url)('media lab physical P3: photo carousel export', () => {
     expect(await used('image')).toBe(before);
     expect((await start({ aspect: '1:1', format: 'jpg' })).data).toMatchObject({ ok: true }); // 1:1 · JPG는 된다
     expect((await db.execute(o.sql`select count(*)::int as n from media_jobs where user_id = ${who.a.id} and settings->'v2'->'carousel'->>'height' = '1080'`) as unknown as { n: number }[])[0]!.n).toBe(1);
+  });
+
+  it('a carousel can’t be started on a project that isn’t a photo template, and the loader doesn’t open it as one', async () => {
+    const other = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, mp)))[0]!.workId, aspect: '9:16', duration: 20, title: `P3 plain ${stamp}` }], who.a)).data.id;
+    expect((await start({}, who.a, other)).data).toMatchObject({ code: 'bad_input' });
+    const page = (await web(`/api/load/studio-media-project-export?${new URLSearchParams({ __p: JSON.stringify({ id: other }), __path: `/studio/media/projects/${other}/export`, kind: 'carousel' })}`, who.a)); void page;
+    const l = await load(who.a, 'studio-media-project-export', `/studio/media/projects/${other}/export?kind=carousel`, { id: other }); expect(l.data.kind).not.toBe('carousel');
+  });
+
+  it('a finished carousel can’t be saved to the account (nothing is uploaded)', async () => {
+    const [job] = await db.execute(o.sql`select id from media_jobs where user_id = ${who.a.id} and status = 'ready' and settings->'v2'->'carousel' is not null order by created_at desc limit 1`) as unknown as { id: string }[];
+    expect(job).toBeTruthy();
+    const f = new FormData(); f.set('__args', wire.encode([job!.id, { __form: 1 }])); f.append('__1:file', new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'a.png', { type: 'image/png' }));
+    const res = await web('/api/rpc/media-outputs/saveOutput', who.a, { method: 'POST', body: f, headers: { 'x-lefa-rpc': '1' } });
+    expect(wire.decode<{ data?: any }>(await res.text()).data).toMatchObject({ code: 'bad_file', error: 'Slides stay on this computer. Nothing is uploaded.' }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((await db.execute(o.sql`select count(*)::int as n from media_outputs where owner_id = ${who.a.id}`) as unknown as { n: number }[])[0]!.n).toBe(0);
   });
 
   it('try again keeps it a carousel; the data export carries the slide count; someone else’s project is 404', async () => {

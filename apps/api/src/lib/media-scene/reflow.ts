@@ -133,7 +133,7 @@ function reflowView(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
 export function reflowSnapshot(s: ProjectSnapshot, to: MediaAspect): ProjectSnapshot {
   if (s.aspect === to) return s;
   // Technique Tutorial · Photo carousel (P3): 글자 · 사진 칸의 자리가 비율마다 따로 계산된다 (글자 아래 사진 칸) — 일반 다시 놓기 대신 그 비율의 자리로 다시 만든다
-  if (isTechniqueTemplate(s.templateSlug)) { const r = setTechnique({ ...s, aspect: to }, {}); if (r.ok) return r.snapshot; }
+  if (isTechniqueTemplate(s.templateSlug)) { const r = setTechnique({ ...s, aspect: to }, {}, s.aspect); if (r.ok) return r.snapshot; }
   const view = reflowView(s, to);
   // 모델 구도(cameraFraming)가 피하는 글자 자리: 글자를 어떻게 움직이거나 고쳤든 손 안 댄 템플릿 배치를 같은 규칙으로 다시 놓은 자리 (text-home framingBox)
   setViewFraming(view, () => new Map(reflowView(templateLayout(s), to).tracks.flatMap((t) => t.clips.flatMap((c) => (c.box ? [[c.id, c.box] as const] : [])))));

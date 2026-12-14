@@ -21,7 +21,7 @@ import { enqueue } from '@/lib/media/queue';
 import { useRoot } from '@/lib/root';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
-import { carouselEstimateMB, carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate } from '@api/lib/media-scene';
+import { carouselEstimateMB, carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate, techniqueOf } from '@api/lib/media-scene';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
@@ -209,7 +209,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
               <p className="lf-caption" data-testid="carousel-size">{t('Each slide is {w} × {h}. About {n} MB in all.', { w: String(slideSize.width), h: String(slideSize.height), n: carouselEstimateMB(slideSize, plan.slides.length, still) })}</p>
               {plan.left.length > 0 && <p className="lf-caption lf-p3-warn" role="status" data-testid="carousel-left">{(() => { const a = P3_CONFIG.carousel.maxSlides + 1; const b = P3_CONFIG.carousel.maxSlides + plan.left.length; const max = P3_CONFIG.carousel.maxSlides;
                 return plan.left.length === 1 ? t('A carousel holds up to {max} slides. Scene {a} is left out.', { max, a }) : plan.left.length === 2 ? t('A carousel holds up to {max} slides. Scenes {a} and {b} are left out.', { max, a, b }) : t('A carousel holds up to {max} slides. Scenes {a} to {b} are left out.', { max, a, b }); })()}</p>}
-              {plan.slides.length === 1 && <p className="lf-caption" data-testid="carousel-one">{t('One step makes a {s} s video or {n} slides. Add steps for a longer one.', { s: Math.round(snap.durationFrames / snap.fps), n: plan.slides.length })}</p>}
+              {techniqueOf(snap)?.steps.length === 1 && <p className="lf-caption" data-testid="carousel-one">{t('One step makes a {s} s video or {n} slides. Add steps for a longer one.', { s: Math.round(snap.durationFrames / snap.fps), n: plan.slides.length })}</p>}
               <p className="lf-caption" data-testid="carousel-device">{t('Made on this computer. Nothing is uploaded.')} {t('A carousel counts as 1 image.')}</p>
             </div>
           )}

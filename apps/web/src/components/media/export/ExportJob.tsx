@@ -25,6 +25,7 @@ import {
 import type { load } from '@api/loaders/studio-media-project-job';
 import { exportPanelHref } from './ExportPanel';
 import { CarouselResult, type CarouselFiles } from './CarouselResult';
+import { asZip, slidesFromZip } from '@/lib/media/carousel';
 import { carouselSlides } from '@api/lib/media-scene/photo-p3';
 import { sceneName } from '@/lib/media/scene-name';
 import '@/styles/media-export.css';
@@ -123,9 +124,9 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
       if (carousel) {
         // 낱장 · zip은 이 탭의 결과 또는 이 기기의 저장소에서 (zip을 못 만들었으면 저장소의 blob은 첫 낱장이라 zip이 아니다)
         const stored = run?.slides ? null : await getResult(job.id);
-        const slides = run?.slides ?? stored?.slides ?? null; if (!live) return;
+        const zip = run ? run.blob : asZip(stored?.blob);
+        const slides = run?.slides ?? stored?.slides ?? (zip ? await slidesFromZip(zip, job.format).catch(() => null) : null); if (!live) return;
         if (!slides?.length) { setMissing(true); return; }
-        const zip = run ? run.blob : stored?.blob.type === 'application/zip' ? stored.blob : null;
         setCfiles({ slides: slides.map((b) => { const u = URL.createObjectURL(b); urls.push(u); return { blob: b, url: u }; }), zip, zipFailed: run ? run.zipFailed : !zip });
         return;
       }

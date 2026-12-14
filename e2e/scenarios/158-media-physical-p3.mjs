@@ -117,6 +117,11 @@ export default {
     await p.getByTestId('step-parts').fill('2× 1×2 plate, 4× 1×1 round tile'); await saved(p);
     expect(await p.getByTestId('p3-chip').count() === 2, 'two parts make two chips');
     expect(clip(snap(), 'step-2-cap').text.content === 'Add tiles row by row' && clip(snap(), 'step-2-part-2').text.content === '4× 1×1 round tile', 'caption or chips not saved');
+    // 한 글자씩 쳐도 단어 사이 빈칸이 남는다 (끝 빈칸이 다시 읽히며 지워지지 않는다)
+    await p.getByTestId('step-caption').fill(''); await p.getByTestId('step-caption').pressSequentially('Add tiles row'); await saved(p);
+    expect(await p.getByTestId('step-caption').inputValue() === 'Add tiles row', `typed with spaces: "${await p.getByTestId('step-caption').inputValue()}"`);
+    expect(clip(snap(), 'step-2-cap').text.content === 'Add tiles row', 'the saved caption lost its spaces');
+    await p.getByTestId('step-caption').fill('Add tiles row by row'); await saved(p);
     expect(await p.getByTestId('step-caption-count').innerText() === '20 / 60', 'the counter');
     await p.getByTestId('step-caption').fill('x'.repeat(63)); await p.getByTestId('step-caption-over').waitFor({ timeout: 5000 });
     expect(/3 characters too many/.test(await p.getByTestId('step-caption-over').innerText()), 'the over line');

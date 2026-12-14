@@ -4,6 +4,7 @@ import { isAspect } from '@api/lib/media-config';
 import { usageFor } from '@api/lib/media-jobs';
 import { swapModelOf } from '@api/lib/media-model-versions';
 import { mediaV2On } from '@api/lib/media-v2';
+import { isPhotoTemplate } from '@api/lib/media-scene/photo-templates';
 import { runQualityCheck } from '@api/lib/media-scene/quality';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -22,5 +23,5 @@ export async function load({ params, sp }: LoadArgs) {
   const aspect = isAspect(sp.aspect) ? sp.aspect : null;
   // 품질 점검 (계획 3.4): 처음 보이는 비율 · 표본 프레임 전 · 음악 확인 전의 결과. 저장하지 않는다 — 화면은 바꿀 때마다 같은 함수로 다시 계산한다
   const quality = runQualityCheck({ snapshot: src!.snapshot, aspect: aspect ?? src!.snapshot.aspect, bounds: model?.bounds ?? null });
-  return { ...src!, usage: await usageFor(v.id), modelBounds: model?.bounds ?? null, frame, kind: sp.kind === 'carousel' || (!sp.kind && src!.snapshot.templateSlug === 'photo-carousel') ? 'carousel' as const : sp.kind === 'image' ? 'image' as const : 'video' as const, aspect, quality };
+  return { ...src!, usage: await usageFor(v.id), modelBounds: model?.bounds ?? null, frame, kind: isPhotoTemplate(src!.snapshot.templateSlug) && (sp.kind === 'carousel' || (!sp.kind && src!.snapshot.templateSlug === 'photo-carousel')) ? 'carousel' as const : sp.kind === 'image' ? 'image' as const : 'video' as const, aspect, quality };
 }

@@ -23,6 +23,7 @@ import type { ActiveJob, MediaJobRow } from '@api/lib/media-jobs';
 import type { MediaUsage } from '@api/lib/media-limits';
 import { errorCodeOf, userMessage } from '@api/lib/media-export';
 import { turntable } from '@api/lib/media-layout';
+import { asZip, isCarouselSettings, zipFileName } from '@/lib/media/carousel';
 
 export function Meter({ u, icon, label }: { u: MediaUsage; icon: ReactNode; label: string }) {
   const t = useT(); const full = u.limit !== null && u.used >= u.limit;
@@ -50,7 +51,8 @@ export function JobGrid({ jobs, creator, label, saved = {} }: { jobs: MediaJobRo
 
   const download = async (j: MediaJobRow) => {
     const r = await getResult(j.id); const s = saved[j.id];
-    if (r) saveFile(r.blob, fileName(j.work?.title ?? 'lefa-media', j.aspect, j.format)); else if (s) downloadSaved(s); else return;
+    if (isCarouselSettings(j.settings)) { const z = asZip(r?.blob); if (!z) { router.push(`/studio/media/projects/${j.mediaProjectId}/exports/${j.id}`); return; } saveFile(z, zipFileName(j.work?.title ?? 'lefa-media', j.aspect)); } // Photo carousel: zip (P3)
+    else if (r) saveFile(r.blob, fileName(j.work?.title ?? 'lefa-media', j.aspect, j.format)); else if (s) downloadSaved(s); else return;
     void mediaDownloaded(j.id);
   };
   const dropSaved = async (s: SavedOutput) => {

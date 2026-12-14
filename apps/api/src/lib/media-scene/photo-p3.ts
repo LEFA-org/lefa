@@ -9,6 +9,7 @@ import { TEXT_STYLE_CONFIG } from '../media-text-style-config';
 import { CTA_TRACK } from './ending';
 import { createClip, createScene, createTrack, EMPTY_WORK, type OpResult } from './ops';
 import { moveItem } from './photo-sequence';
+import { mapBox } from './reflow';
 import { assetList, CREDIT_TRACK, extraTracks, ink, photoScene, placeScenes, type PhotoBuild } from './photo-templates';
 import {
   DEFAULT_FPS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -24,8 +25,8 @@ export type TechniqueSlug = (typeof TECHNIQUE_SLUGS)[number];
 export const isTechniqueTemplate = (slug: unknown): slug is TechniqueSlug => slug === 'technique-tutorial' || slug === 'photo-carousel';
 
 /** 설명 · 부품 줄을 코드포인트로 이만큼까지만 받는다 (입력칸의 위쪽 끝 — 60자(TBD)를 넘어도 막지 않고 알린다) */
-export const CAPTION_INPUT_MAX = 200;
-export const PARTS_INPUT_MAX = 240;
+export const CAPTION_INPUT_MAX = P3_CONFIG.input.captionMax;
+export const PARTS_INPUT_MAX = P3_CONFIG.input.partsMax;
 
 // ─────────────────────────── 글자 다루기 (순수) ───────────────────────────
 
@@ -132,7 +133,7 @@ const OWNED_TRACKS = new Set<string>([TRACKS.num, TRACKS.cap, TRACKS.src, ...Arr
 const OWNED_SCENE = /^scene-(cover|result|step-\d+)$/;
 const RES_LINK = 'res-link';
 
-const fadeOf = (dur: number, fps: number) => Math.min(secondsToFrames(0.25, fps), Math.floor(dur / 3));
+const fadeOf = (dur: number, fps: number) => Math.min(secondsToFrames(P3_CONFIG.fadeS, fps), Math.floor(dur / 3));
 const text = (id: string, sc: Scene, fps: number, box: Box, t: Clip['text'], style: TextStyle): Clip =>
   createClip({ id, type: 'text', startFrame: sc.startFrame, durationFrames: sc.durationFrames, fadeInFrames: fadeOf(sc.durationFrames, fps), box, text: t, textStyle: style });
 const plain = (size: number, color: string, weight: 400 | 500 | 700): TextStyle => ({ size, weight, color, align: 'left' });
@@ -165,7 +166,7 @@ function tracksOf(b: Build, scenes: readonly Scene[]): Track[] {
   b.steps.forEach((s, i) => {
     const sc = scenes.find((x) => x.id === sceneIdOf(s.id)); if (!sc) return;
     num.push(text(`${s.id}-num`, sc, b.fps, step.numberBox, { binding: 'step-number', content: stepNumberContent(b.numberStyle, i + 1, b.steps.length) }, pill(T.number, bg)));
-    if (s.caption.trim()) cap.push(text(`${s.id}-cap`, sc, b.fps, step.captionBox, { binding: 'custom', content: s.caption.trim() }, plain(T.caption, ink(bg), 700)));
+    if (s.caption.trim()) cap.push(text(`${s.id}-cap`, sc, b.fps, step.captionBox, { binding: 'custom', content: s.caption }, plain(T.caption, ink(bg), 700))); // 끝 빈칸은 그대로 둔다 (칸에서 단어 사이 빈칸을 칠 수 있게) — 그릴 때 resolveText가 trim
     if (s.parts.trim()) src.push(createClip({ id: `${s.id}-src`, type: 'text', startFrame: sc.startFrame, durationFrames: sc.durationFrames, box: step.captionBox, text: { binding: 'custom', content: s.parts }, textStyle: plain(T.parts, ink(bg), 500) }));
     const { boxes } = layoutChips(b.aspect, partsChips(s.parts).chips);
     boxes.forEach((box, j) => parts[j]!.push(text(`${s.id}-part-${j + 1}`, sc, b.fps, box, { binding: 'custom', content: partsChips(s.parts).chips[j]! }, chipStyle(bg))));
@@ -205,7 +206,7 @@ export function buildTechnique(slug: TechniqueSlug, o: PhotoBuild): ProjectSnaps
   const last = (o.steps ? steps[steps.length - 1]?.photo : null) ?? photos[photos.length - 1] ?? steps[steps.length - 1]?.photo ?? null;
   const b: Build = {
     aspect: o.aspect, fps, carousel: slug === 'photo-carousel', background: o.background, steps, numberStyle: cleanNumberStyle(o.numberStyle), timeS: clampTime(o.timeS),
-    coverPhoto: last, resultPhoto: last, title: o.title?.trim() || null, creator: o.creator?.trim() || null, credit: clean(o.credit ?? '', 120), ending: o.ending === 'instructions' ? 'instructions' : 'free',
+    coverPhoto: last, resultPhoto: last, title: o.title?.trim() || null, creator: o.creator?.trim() || null, credit: clean(o.credit ?? '', P3_CONFIG.input.creditMax), ending: o.ending === 'instructions' ? 'instructions' : 'free',
   };
   const assets = assetList(o, photos);
   const placed = scenesOf(b); let at = 0; const scenes = placed.map((x, i) => { const n = { ...x, order: i, startFrame: at }; at += x.durationFrames; return n; });
@@ -250,7 +251,7 @@ export type TechniquePatch = Partial<{ steps: TechniqueStep[]; numberStyle: Step
  * 장면 목록을 다시 만든다 (모든 편집이 이것 — 장면 · 글자가 새로 맞춰지고 뒤 장면 · 글자 · 음악이 따라 옮긴다). 사람이 Fine-tune에서 더한 장면 · 줄은 그대로 둔다.
  * 단계는 1..steps.max개, 사진은 프로젝트에 있는 사진, 시간은 3 · 4 · 5초. 사람이 고친 값 중 남기는 것: 장면의 배경 · 전환 · 사진 놓는 법(Fit), 옮기거나 잠근 글자
  */
-export function setTechnique(s: ProjectSnapshot, patch: TechniquePatch = {}): OpResult {
+export function setTechnique(s: ProjectSnapshot, patch: TechniquePatch = {}, from?: MediaAspect): OpResult {
   const cur = techniqueOf(s); if (!cur) return { ok: false, reason: 'not-found' };
   const steps = patch.steps ?? cur.steps;
   if (steps.length < P3_CONFIG.steps.min || steps.length > P3_CONFIG.steps.max) return { ok: false, reason: 'out-of-range' };
@@ -273,8 +274,25 @@ export function setTechnique(s: ProjectSnapshot, patch: TechniquePatch = {}): Op
   const next = placed.snapshot; const byId = new Map(next.scenes.map((x) => [x.id, x]));
   const laid = gen.map((g) => byId.get(g.id)!).filter(Boolean); const result = byId.get('scene-result')!;
   const old = new Map(s.tracks.flatMap((t) => t.clips.map((c) => [c.id, c] as const)));
-  // 새로 만든 글자 줄: 사람이 옮기거나 잠근 글자는 그 상자 · 스타일을 남긴다 (시간은 새 장면에 맞춘다)
-  const made = tracksOf(b, laid).map((t) => ({ ...t, clips: t.clips.map((c) => { const o = old.get(c.id); return o && (o.moved || o.locked) ? { ...c, box: o.box, textStyle: o.textStyle, moved: o.moved, locked: o.locked } : c; }) }));
+  // 새로 만든 글자 줄: 사람이 Fine-tune에서 고친 것(색 · 굵기 · 움직임 · 투명도 · 돌림 · 칩 글자)은 이어받는다 — 시간은 새 장면에 맞춘다.
+  // 사람이 옮긴(moved) 글자는 상자도 그대로: 비율이 바뀌면 그 비율에서 따로 둔 자리(boxes[비율]), 없으면 옛 비율(from)의 자리를 새 비율로 옮긴 것
+  const newSteps = new Map(b.steps.map((x) => [x.id, x] as const)); const curSteps = new Map(cur.steps.map((x) => [x.id, x] as const));
+  const inherit = (c: Clip): Clip => {
+    const o = old.get(c.id); if (!o) return c;
+    let n: Clip = { ...c, opacity: o.opacity, ...(o.textStyle ? { textStyle: o.textStyle } : {}), ...(o.textAnim ? { textAnim: o.textAnim } : {}), ...(o.rotationDeg ? { rotationDeg: o.rotationDeg } : {}),
+      fadeInFrames: Math.min(o.fadeInFrames, Math.floor(c.durationFrames / 3)), fadeOutFrames: Math.min(o.fadeOutFrames, Math.floor(c.durationFrames / 2)), ...(o.locked ? { locked: true } : {}) };
+    // 부품 칩: Fine-tune에서 칩 글자를 직접 고쳤으면 (부품 줄이 그대로인 동안) 그 글을 남긴다
+    const chip = /^(step-\d+)-part-(\d)$/.exec(c.id);
+    if (chip) { const cs = curSteps.get(chip[1]!); const ns = newSteps.get(chip[1]!); const was = cs ? partsChips(cs.parts).chips[Number(chip[2]) - 1] : undefined;
+      if (cs && ns && cs.parts === ns.parts && o.text && o.text.content !== was) n = { ...n, text: o.text }; }
+    if (o.moved && o.box) {
+      const own = o.boxes?.[s.aspect];
+      const box = own ?? (from && from !== s.aspect ? mapBox(o.box, from, s.aspect) : o.box);
+      n = { ...n, box, moved: true, ...(o.boxes ? { boxes: o.boxes } : {}), ...(o.autoBoxes ? { autoBoxes: o.autoBoxes } : {}) };
+    }
+    return n;
+  };
+  const made = tracksOf(b, laid).map((t) => ({ ...t, clips: t.clips.map(inherit) }));
   const keepHidden = new Map(s.tracks.map((t) => [t.id, t] as const));
   const owned = made.map((t) => { const o = keepHidden.get(t.id); return o && t.id !== TRACKS.src ? { ...t, hidden: o.hidden, locked: o.locked } : t; });
   const others = next.tracks.filter((t) => !OWNED_TRACKS.has(t.id) && t.id !== CTA_TRACK && t.id !== CREDIT_TRACK);
@@ -300,6 +318,19 @@ function mergeScenes(s: ProjectSnapshot, gen: Scene[]): Scene[] {
     out.splice(prev + 1, 0, g);
   });
   return out;
+}
+
+/**
+ * 단계 장면 복사 (Fine-tune의 Duplicate): 같은 사진 · 설명 · 부품의 새 단계가 바로 뒤에 생기고 번호가 다시 매겨진다. 단계 한도(steps.max)를 넘으면 거절.
+ * 단계 장면이 아니면(표지 · 결과 · 사람이 더한 장면) null — 부르는 쪽이 보통 복사를 한다
+ */
+export function duplicateStep(s: ProjectSnapshot, sceneId: string): (OpResult & { sceneId?: string }) | null {
+  const t = techniqueOf(s); if (!t) return null;
+  const i = t.stepScenes.findIndex((x) => x.id === sceneId); if (i < 0) return null;
+  if (t.steps.length >= P3_CONFIG.steps.max) return { ok: false, reason: 'out-of-range' };
+  const id = nextStepId(t.steps.map((x) => x.id)); const steps = [...t.steps]; steps.splice(i + 1, 0, { ...t.steps[i]!, id });
+  const r = setTechnique(s, { steps });
+  return r.ok ? { ...r, sceneId: sceneIdOf(id) } : r;
 }
 
 /** 번호 · 장면 이름 · 글자를 장면 순서에 다시 맞춘다 (Fine-tune에서 장면을 옮기거나 복사 · 지운 뒤). Technique 템플릿이 아니면 그대로 */
@@ -386,6 +417,7 @@ export type CarouselSlide = { sceneId: string; name: string; /** 그릴 프로�
 /** 슬라이드 목록: 장면 하나에 슬라이드 하나 (장면 순서), 최대 maxSlides장. left = 한도 때문에 빠진 장면 이름 */
 export function carouselSlides(s: Pick<ProjectSnapshot, 'scenes'>, max: number = P3_CONFIG.carousel.maxSlides): { slides: CarouselSlide[]; left: string[] } {
   const list = sortedScenes(s.scenes);
-  const at = (sc: Scene) => sc.startFrame + Math.min(sc.durationFrames - 1, Math.floor(sc.durationFrames * P3_CONFIG.carousel.frameAt));
+  // 장면 길이의 60% 시점. 들어오는 전환이 그보다 길면 전환이 끝난 뒤 (미리보기와 내보내기가 같은 모습이 되게)
+  const at = (sc: Scene) => sc.startFrame + Math.min(sc.durationFrames - 1, Math.max(Math.floor(sc.durationFrames * P3_CONFIG.carousel.frameAt), (sc.transition?.type ?? 'cut') === 'cut' ? 0 : sc.transition.durationFrames));
   return { slides: list.slice(0, max).map((sc) => ({ sceneId: sc.id, name: sc.name, frame: at(sc) })), left: list.slice(max).map((sc) => sc.name) };
 }

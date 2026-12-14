@@ -137,8 +137,9 @@ async function execute(run: Run) {
     const bytes = slides ? slides.reduce((n, x) => n + x.size, 0) : blob!.size; // 캐러셀은 낱장의 합 (zip은 같은 크기에 머리만 더한다)
     const fin = await finishMedia(job.token, { format, width: size.width, height: size.height, bytes });
     if ('error' in fin) throw new Error(fin.error);
+    // 캐러셀: 저장소에는 zip 하나만 (낱장은 zip에서 다시 꺼낸다). zip을 못 만들었을 때만 낱장을 넣는다
     const keepBlob = blob ?? slides![0]!;
-    run.keep = (await saveResult({ jobId: job.id, blob: keepBlob, name: job.title, thumb: thumbOf(run.state.canvas, size.width, size.height), at: Date.now(), ...(slides ? { slides } : {}) })) === null;
+    run.keep = (await saveResult({ jobId: job.id, blob: keepBlob, name: job.title, thumb: thumbOf(run.state.canvas, size.width, size.height), at: Date.now(), ...(slides && !blob ? { slides } : {}) })) === null;
     emit(run, { stage: 'ready', blob, slides, zipFailed, format, codec, frame: run.state.frames });
   } catch (e) {
     if ((e instanceof Error && e.name === 'Cancelled') || signal.aborted) { emit(run, { stage: 'cancelled' }); }

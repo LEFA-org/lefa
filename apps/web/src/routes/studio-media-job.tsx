@@ -24,6 +24,7 @@ import { MEDIA_CONFIG, type MediaFormat } from '@api/lib/media-config';
 import type { ActiveJob } from '@api/lib/media-jobs';
 import { turntable } from '@api/lib/media-layout';
 import type { load } from '@api/loaders/studio-media-job';
+import { asZip, isCarouselSettings, zipFileName } from '@/lib/media/carousel';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-job');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -74,7 +75,8 @@ export default function MediaJob() {
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
   }, [done, job.id, run?.blob]);
 
-  const download = () => { if (!file) return; saveFile(file.blob, fileName(title, job.aspect, job.format)); void mediaDownloaded(job.id); };
+  const carousel = isCarouselSettings(job.settings); // Photo carousel(P3)의 파일은 zip — 이미지로 미리 보이지 않고 공유 · 서버 보관도 없다
+  const download = () => { if (!file) return; if (carousel) { const z = asZip(file.blob); if (!z) return; saveFile(z, zipFileName(title, job.aspect)); } else saveFile(file.blob, fileName(title, job.aspect, job.format)); void mediaDownloaded(job.id); };
   const share = async () => {
     if (!file || !job.work) return;
     const url = new URL(`/projects/${job.work.id}`, location.origin).toString();
@@ -133,7 +135,7 @@ export default function MediaJob() {
         <div className="lf-mjob__stage" data-dim={status === 'rendering' || status === 'failed' || undefined}>
           {status === 'rendering' && run && run.stage === 'frames' && job.kind === 'video' && <span className="lf-mstage__badge"><Loader2 size={14} className="lf-spin" aria-hidden />{t('Rendering frame {n} of {total}', { n: run.frame, total: run.frames })}</span>}
           {file && job.kind === 'video' ? <video className="lf-mjob__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title })} />
-            : file ? <img className="lf-mjob__media" src={file.url} alt={t('Preview of {title}', { title })} />
+            : file && !carousel ? <img className="lf-mjob__media" src={file.url} alt={t('Preview of {title}', { title })} />
             : run ? <div ref={shown} className="lf-mjob__live" style={{ aspectRatio: `${run.width} / ${run.height}`, '--ar': run.width / run.height } as CSSProperties} />
             : <div className="lf-mjob__empty" style={{ aspectRatio: job.aspect.replace(':', ' / '), '--ar': Number(job.aspect.split(':')[0]) / Number(job.aspect.split(':')[1]) } as CSSProperties}>{job.work?.cover ? <img src={job.work.cover} alt="" /> : null}</div>}
         </div>
@@ -182,7 +184,7 @@ export default function MediaJob() {
               </dl>
               {file ? <Button variant="primary" fullWidth leadingIcon={<Download size={16} />} onClick={download} data-testid="media-download">{t('Download {format}', { format: job.format.toUpperCase() })}</Button>
                 : <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert>}
-              <Button variant="secondary" fullWidth leadingIcon={<Share2 size={16} />} disabled={!file || !job.work?.shareable} onClick={share}>{t('Share')}</Button>
+              <Button variant="secondary" fullWidth leadingIcon={<Share2 size={16} />} disabled={!file || carousel || !job.work?.shareable} onClick={share}>{t('Share')}</Button>
               {job.work?.shareable
                 ? <p className="lf-caption">{job.work.visibility === 'unlisted'
                   ? <><Link2 size={12} aria-hidden /> {t('{title} is link-only. Anyone with the link can open the work page, but it won’t show in Explore or search.', { title })}</>

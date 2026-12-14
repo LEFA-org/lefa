@@ -70,6 +70,8 @@ export async function saveOutput(userId: string, jobId: unknown, form: FormData 
     left join media_projects mp on mp.id = j.media_project_id and mp.owner_id = j.user_id left join projects pr on pr.id = j.project_id
     where j.id = ${jobId} and j.user_id = ${userId} and j.status = 'ready' and not coalesce((j.settings->>'removed')::boolean, false)`) as unknown as Row[];
   if (!job) return NOT_FOUND;
+  // Photo carousel(P3)은 이 기기 안에서만 — 서버에 사본을 두지 않는다 (zip을 못 만들어 낱장 하나가 올라가는 일도 막는다)
+  if ((job.settings as { v2?: { carousel?: unknown } } | null)?.v2?.carousel) return { error: 'Slides stay on this computer. Nothing is uploaded.', code: 'bad_file' };
   const [have] = await db.execute(sql`select * from media_outputs where owner_id = ${userId} and job_id = ${jobId} and ${LIVE}`) as unknown as Row[];
   if (have) return { ok: true, output: toSaved(have), space: await outputSpace(userId) };
   const file = form?.get('file');

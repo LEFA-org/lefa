@@ -15,8 +15,7 @@ export const zipFileName = (title: string, aspect: string): string => mediaFileN
 export async function buildZip(slides: readonly Blob[], names: readonly string[]): Promise<Blob> {
   const entries = [];
   for (let i = 0; i < slides.length; i++) entries.push({ name: names[i]!, data: new Uint8Array(await slides[i]!.arrayBuffer()) });
-  const out = zipStore(entries);
-  return new Blob([out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer], { type: 'application/zip' });
+  return new Blob([zipStore(entries) as BlobPart], { type: 'application/zip' });
 }
 /** (확인용) zip 안의 파일 이름 · 크기 */
 export async function listZip(zip: Blob): Promise<{ name: string; bytes: number }[]> {
@@ -30,4 +29,14 @@ export function canShareFiles(files: File[]): boolean {
 /** 공유 시트를 연다 (사용자가 누른 안에서만). 사용자가 닫은 것(AbortError)은 실패가 아니다 */
 export async function shareSlides(files: File[], title: string): Promise<'shared' | 'cancelled' | 'failed'> {
   try { await navigator.share({ files, title }); return 'shared'; } catch (e) { return e instanceof DOMException && e.name === 'AbortError' ? 'cancelled' : 'failed'; }
+}
+
+/** 이 작업이 Photo carousel 내보내기인가 (작업 줄의 settings.v2.carousel) — 파일이 zip이라 다른 화면(목록 · 오래된 작업 화면)도 그 파일을 이미지로 다루지 않는다 */
+export const isCarouselSettings = (settings: unknown): boolean => !!(settings as { v2?: { carousel?: unknown } } | null)?.v2?.carousel;
+/** 이 기기 저장소의 파일이 zip인가 (zip을 못 만들었으면 저장소에는 낱장이 들어 있다) — 아니면 null */
+export const asZip = (b: Blob | null | undefined): Blob | null => (b && b.type === 'application/zip' ? b : null);
+/** zip 안의 낱장들을 다시 꺼낸다 (새로 고친 뒤 · 다른 화면: 저장소에는 zip 하나만 있다) */
+export async function slidesFromZip(zip: Blob, format: string): Promise<Blob[]> {
+  const type = format === 'png' ? 'image/png' : 'image/jpeg';
+  return unzipStore(new Uint8Array(await zip.arrayBuffer())).map((e) => new Blob([e.data as BlobPart], { type }));
 }

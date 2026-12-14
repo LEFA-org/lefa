@@ -21,6 +21,7 @@ import { MEDIA_CONFIG } from '@api/lib/media-config';
 import type { MediaJobRow } from '@api/lib/media-jobs';
 import type { load } from '@api/loaders/studio-media-project-exports';
 import '@/styles/media-export.css';
+import { asZip, isCarouselSettings, zipFileName } from '@/lib/media/carousel';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-exports');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -66,14 +67,21 @@ export default function MediaProjectExports() {
     let url = ''; let live = true;
     void getResult(sel.id).then((r) => {
       if (!live) return;
-      if (r) { url = URL.createObjectURL(r.blob); setFile({ id: sel.id, blob: r.blob, url }); }
+      if (r) { url = isCarouselSettings(sel.settings) ? '' : URL.createObjectURL(r.blob); setFile({ id: sel.id, blob: r.blob, url }); }
       setLoaded(sel.id);
     });
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
   }, [sel?.id, sel?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const carousel = !!sel && isCarouselSettings(sel.settings); // Photo carousel: 파일은 zip 하나 · 이미지로 미리 보이지 않고 · 서버에 올리지 않는다 (P3)
+  const zip = carousel ? asZip(file?.blob) : null;
   const kept = sel ? saved[sel.id] ?? null : null;
-  const download = () => { if (!sel) return; if (file) saveFile(file.blob, fileName(p.title, sel.aspect, sel.format)); else if (kept) downloadSaved(kept); else return; void mediaDownloaded(sel.id); };
+  const download = () => {
+    if (!sel) return;
+    if (carousel) { if (!zip) return; saveFile(zip, zipFileName(p.title, sel.aspect)); }
+    else if (file) saveFile(file.blob, fileName(p.title, sel.aspect, sel.format)); else if (kept) downloadSaved(kept); else return;
+    void mediaDownloaded(sel.id);
+  };
   const remote = sel && !file && loaded === sel.id && kept ? previewUrl(kept) : null;
   const remove = async () => {
     if (!sel) return;
@@ -124,15 +132,17 @@ export default function MediaProjectExports() {
           {sel && (
             <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
               <div className="lf-mxo__stage">
-                {remote && sel.kind === 'video' ? <video className="lf-mxo__media" src={remote} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
+                {carousel ? <span className="lf-mxo__empty" style={{ aspectRatio: sel.aspect.replace(':', ' / ') }}>{local.get(sel.id)?.thumb ?? p.cover ? <img src={(local.get(sel.id)?.thumb ?? p.cover)!} alt="" /> : <Box size={24} aria-hidden />}</span>
+                  : remote && sel.kind === 'video' ? <video className="lf-mxo__media" src={remote} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
                   : remote ? <img className="lf-mxo__media" src={remote} alt={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
                   : file && sel.kind === 'video' ? <video className="lf-mxo__media" src={file.url} controls loop playsInline aria-label={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
                   : file ? <img className="lf-mxo__media" src={file.url} alt={t('Preview of {title}', { title: p.title })} data-testid="exports-preview" />
                   : <span className="lf-mxo__empty" style={{ aspectRatio: sel.aspect.replace(':', ' / ') }}>{local.get(sel.id)?.thumb ?? p.cover ? <img src={(local.get(sel.id)?.thumb ?? p.cover)!} alt="" /> : <Box size={24} aria-hidden />}</span>}
               </div>
-              {sel.status === 'ready' && loaded === sel.id && !file && !kept && <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert>}
+              {sel.status === 'ready' && loaded === sel.id && !file && !kept && !carousel && <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert>}
               <div className="lf-row lf-row--wrap">
-                <Button variant="primary" leadingIcon={<Download size={16} />} disabled={!file && !kept} onClick={download} data-testid="exports-download">{t('Download {format}', { format: fmtName(sel.format) })}</Button>
+                <Button variant="primary" leadingIcon={<Download size={16} />} disabled={carousel ? !zip : !file && !kept} onClick={download} data-testid="exports-download">{carousel ? t('Download all (.zip)') : t('Download {format}', { format: fmtName(sel.format) })}</Button>
+                {carousel && !!file && !zip && <LinkButton href={`${project}/exports/${sel.id}`} size="sm">{t('Open it')}</LinkButton>}
                 <LinkButton href={`${project}/edit`} icon={<Pencil size={16} />}>{t('Edit again')}</LinkButton>
                 <Button variant="ghost" leadingIcon={<Trash2 size={16} />} disabled={sel.status === 'rendering'} onClick={remove} data-testid="exports-delete">{t('Delete')}</Button>
               </div>
@@ -145,7 +155,7 @@ export default function MediaProjectExports() {
                   <dt>{t('Where it is')}</dt><dd data-testid="exports-where">{kept ? whereLine(t, local.has(sel.id), kept) : local.has(sel.id) ? t('On this device · kept for {n} days', { n: MEDIA_CONFIG.keepDays }) : t('Not on this device')}</dd>
                 </dl>
               </section>
-              {sel.status === 'ready' && loaded === sel.id && <SaveToAccount key={sel.id} jobId={sel.id} blob={file?.id === sel.id ? file.blob : null} name={fileName(p.title, sel.aspect, sel.format)} saved={kept} space={space} />}
+              {sel.status === 'ready' && loaded === sel.id && !carousel && <SaveToAccount key={sel.id} jobId={sel.id} blob={file?.id === sel.id ? file.blob : null} name={fileName(p.title, sel.aspect, sel.format)} saved={kept} space={space} />}
             </div>
           )}
         </div>
