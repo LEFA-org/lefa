@@ -21,6 +21,7 @@ import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { turntableRange } from './turntable';
 import { transitionChoiceOf, transitionDirOf } from './transition';
+import { keyFactorAt, type SecondsKey } from './gain-keys';
 import { buildFollow, isBuildScene } from './build-follow';
 import { liftOffCredit } from './credit';
 import { framingBox } from './text-home';
@@ -735,7 +736,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
       if (!active(c, f)) continue;
       if (t.type === 'audio') {
         if (!c.assetId) continue;
-        audio.push({ clipId: c.id, trackId: t.id, assetId: c.assetId, gain: c.muted ? 0 : c.audioGain * fadeFactor(c, f), sourceFrame: c.inFrame + (f - c.startFrame) });
+        audio.push({ clipId: c.id, trackId: t.id, assetId: c.assetId, gain: c.muted ? 0 : c.audioGain * fadeFactor(c, f) * keyFactorAt(c.gainKeys, f - c.startFrame, c.durationFrames), sourceFrame: c.inFrame + (f - c.startFrame) });
         continue;
       }
       let text: string | null = null;
@@ -766,10 +767,12 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
 }
 
 /** 내보내기의 오디오 믹스 계획 (초 단위). 소리를 끈 클립 · 숨긴 트랙은 뺀다 — 음원이 없어도 무음으로 정상 출력 (ML-021) */
-export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number; loop: boolean }[] {
+export function audioMix(snapshot: ProjectSnapshot): { clipId: string; assetId: string; startS: number; offsetS: number; durationS: number; gain: number; fadeInS: number; fadeOutS: number; loop: boolean; keys?: SecondsKey[] }[] {
   const s = (n: number) => n / snapshot.fps;
   return snapshot.tracks.filter((t) => t.type === 'audio' && !t.hidden).flatMap((t) => t.clips.filter((c) => c.assetId && !c.muted && c.audioGain > 0).map((c) => ({
     clipId: c.id, assetId: c.assetId!, startS: s(c.startFrame), offsetS: s(c.inFrame), durationS: s(c.durationFrames), gain: c.audioGain, fadeInS: s(c.fadeInFrames), fadeOutS: s(c.fadeOutFrames),
     loop: c.loop !== false,
+    // 볼륨 점 (초, 클립 시작 기준) — 있는 클립에만
+    ...(c.gainKeys?.length ? { keys: c.gainKeys.map((k) => ({ at: s(k.frame), gain: k.gain })) } : {}),
   })));
 }

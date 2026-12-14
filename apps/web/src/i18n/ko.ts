@@ -164,3 +164,4 @@ import { mediaFtTimeline } from './ko/media-ft-timeline'; Object.assign(ko, medi
 import { mediaTextStyle } from './ko/media-text-style'; Object.assign(ko, mediaTextStyle); // Media Lab 글자 모양 · 움직임 · 글자 카드 (슬라이스 C)
 import { mediaFtDirect } from './ko/media-ft-direct'; Object.assign(ko, mediaFtDirect); // Media Lab Fine-tune 슬라이스 B: 미리보기에서 직접 조작 (크기 · 회전 · 툴바)
 import { mediaFtTransitions } from './ko/media-ft-transitions'; Object.assign(ko, mediaFtTransitions); // Media Lab Fine-tune 슬라이스 D: 전환 고르기 (효과 칩 · 방향 · 길이 · 모든 전환에 적용)
+import { mediaFtAudio } from './ko/media-ft-audio'; Object.assign(ko, mediaFtAudio); // Media Lab Fine-tune 슬라이스 D: 음악 줄 (파형 · 볼륨 점 · 페이드 프리셋)

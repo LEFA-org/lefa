@@ -167,5 +167,5 @@ export function Inspector({ sh }: SlotProps) {
 export function FineTuneTimeline({ sh }: SlotProps) {
   const { s, p, ed, play, report, bounds, pps, setPps, tl } = sh;
   return <Timeline snapshot={s} frame={play.frame} seek={play.seek} selection={ed.selection} select={ed.select} dispatch={ed.dispatch} report={report} modelBounds={bounds}
-    beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} zoomState={{ pps, setPps }} tl={tl} undo={ed.undo} />;
+    beatMarks={clipBeatFrames(s, beatsByAsset(p.assets))} assets={p.assets} zoomState={{ pps, setPps }} tl={tl} undo={ed.undo} />;
 }

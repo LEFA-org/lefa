@@ -1,7 +1,9 @@
 // Media Lab v2 편집기 Audio 패널(MLE05)의 순수 편집 + 소리 일정. 미리보기 재생과 내보내기 믹스가 같은 audioSchedule을 쓴다 —
 // 음원은 클립 길이를 채울 때까지 되풀이한다 (MLE05 "It plays from 0:12 and repeats to fill 20 seconds"). 클립의 loop가 false면 한 번만 틀고 파일 끝에서 멈춘다
 import { AUDIO_EDIT_CONFIG } from '../media-editor-text-config';
+import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { audioMix } from './evaluate';
+import { keyFactorAtSeconds, type SecondsKey } from './gain-keys';
 import { createClip, uniqueId, type OpResult } from './ops';
 import { secondsToFrames, type ProjectSnapshot } from './schema';
 import { addClipToFreeTrack } from './text-edit';
@@ -70,12 +72,15 @@ export function audibleSeconds(p: Pick<AudioPlanItem, 'durationS' | 'offsetS' | 
   return Math.max(0, Math.min(p.durationS, fileS - p.offsetS));
 }
 
-/** 클립 안 t초의 소리 크기 (페이드 — 내보내기와 미리보기가 같은 모양) */
-export function clipGainAt(p: Pick<AudioPlanItem, 'durationS' | 'gain' | 'fadeInS' | 'fadeOutS'>, t: number): number {
+/**
+ * 클립 안 t초의 소리 크기 (페이드 · 볼륨 점 — 내보내기와 미리보기가 같은 모양): 클립 볼륨 × 페이드 × 점 보간.
+ * keyDurationS = 점의 끝(gain 1)이 놓이는 클립 길이 — 파일이 먼저 끝나 소리 길이가 줄어도 점의 선은 클립 길이 기준 그대로 (없으면 durationS)
+ */
+export function clipGainAt(p: Pick<AudioPlanItem, 'durationS' | 'gain' | 'fadeInS' | 'fadeOutS'> & { keys?: SecondsKey[]; keyDurationS?: number }, t: number): number {
   let k = 1;
   if (p.fadeInS > 0 && t < p.fadeInS) k = Math.min(k, Math.max(0, t) / p.fadeInS);
   if (p.fadeOutS > 0 && t > p.durationS - p.fadeOutS) k = Math.min(k, Math.max(0, p.durationS - t) / p.fadeOutS);
-  return p.gain * k;
+  return p.gain * k * keyFactorAtSeconds(p.keys, t, p.keyDurationS ?? p.durationS);
 }
 
 /**
@@ -84,7 +89,7 @@ export function clipGainAt(p: Pick<AudioPlanItem, 'durationS' | 'gain' | 'fadeIn
  */
 export function audioSchedule(item: AudioPlanItem, fromS: number, fileS = Infinity): AudioScheduleItem | null {
   // 되풀이를 끄면 파일이 끝나는 곳이 소리의 끝 (끝 페이드도 거기서)
-  const p = { ...item, durationS: audibleSeconds(item, fileS) };
+  const p = { ...item, durationS: audibleSeconds(item, fileS), keyDurationS: item.durationS };
   const end = p.startS + p.durationS;
   if (fromS >= end - 1e-9 || p.durationS <= 1e-9) return null;
   const into = Math.max(0, fromS - p.startS);
@@ -93,9 +98,23 @@ export function audioSchedule(item: AudioPlanItem, fromS: number, fileS = Infini
   const raw = p.offsetS + into;
   const offset = loop ? raw % fileS : raw;
   const duration = p.durationS - into;
-  // 페이드 점: 시작 · 페이드 인 끝 · 페이드 아웃 시작 · 끝 (지난 점은 빼고, 지금 크기에서 시작)
   const at = (t: number) => when + (t - into);
   const gains: GainPoint[] = [{ at: when, value: clipGainAt(p, into), ramp: false }];
+  if (p.keys?.length) {
+    // 볼륨 점이 있으면: 시작 · 점마다 · 페이드가 바뀌는 곳 · 끝을 직선으로 잇는다. 페이드와 점이 겹쳐 같이 움직이는 구간은 곱이 굽은 선이라 몇 조각으로 나눈다
+    const marks = [...new Set([into, ...p.keys.map((k) => k.at), p.fadeInS, p.durationS - p.fadeOutS, p.durationS])]
+      .filter((x) => x > into + 1e-9 && x < p.durationS - 1e-9).sort((a, b) => a - b);
+    const times = [into, ...marks, p.durationS];
+    for (let i = 1; i < times.length; i++) {
+      const a = times[i - 1]!, b = times[i]!;
+      const fading = (p.fadeInS > 0 && a < p.fadeInS - 1e-9) || (p.fadeOutS > 0 && b > p.durationS - p.fadeOutS + 1e-9);
+      const moving = Math.abs(keyFactorAtSeconds(p.keys, a, p.keyDurationS) - keyFactorAtSeconds(p.keys, b, p.keyDurationS)) > 1e-9;
+      const n = fading && moving ? AUDIO_KEY_CONFIG.blendSteps : 1;
+      for (let j = 1; j <= n; j++) { const t = a + ((b - a) * j) / n; gains.push({ at: at(t), value: clipGainAt(p, t), ramp: true }); }
+    }
+    return { clipId: p.clipId, assetId: p.assetId, when, offset, duration, loop, gains };
+  }
+  // 페이드 점: 시작 · 페이드 인 끝 · 페이드 아웃 시작 · 끝 (지난 점은 빼고, 지금 크기에서 시작)
   if (p.fadeInS > 0 && into < p.fadeInS) gains.push({ at: at(Math.min(p.fadeInS, p.durationS)), value: clipGainAt(p, p.fadeInS), ramp: true });
   const outStart = p.durationS - p.fadeOutS;
   if (p.fadeOutS > 0) {
