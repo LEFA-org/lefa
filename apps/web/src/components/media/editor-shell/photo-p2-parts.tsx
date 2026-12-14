@@ -9,6 +9,7 @@ import {
   addDetailPoint, addPhotoAssets, detailRevealOf, finalBrickOf, finalClipFit, finalHoldMinS, focusNearEdge, focusWindow, moveDetailPoint, projectPhotoIds, removeDetailPoint, reorderDetailPoint, setDetailHold,
   setDetailLevel, setDetailPhoto, setFinalBrick, setPhotoCredit, speedUpToFit, photoCreditOf, techniqueOf, type FocusPoint, type FocusZoomLevel, type ProjectSnapshot,
 } from '@api/lib/media-scene';
+import { ShootTipsEntry } from '@/components/media/shoot/ShootEntries';
 import { ChoosePhotosDialog, useRun } from './photo-parts';
 import { CreditStarts } from './photo-p3-parts';
 import { useShellContext, type Shell } from './useShell';
@@ -102,7 +103,11 @@ export function FocusBody() {
   return (
     <div className="lf-p1 lf-p2" data-testid="focus-body">
       <div className="lf-p1-head"><span className="lf-mi-label">{t('Where to look closer')}</span>
-        <Button size="md" variant="ghost" onClick={() => setChange(true)} disabled={!projectPhotoIds(s).length} data-testid="focus-change-photo">{t('Change photo')}</Button></div>
+        <span className="lf-p1-acts--howto">
+          <ShootTipsEntry slug="detail-reveal" variant="head" />
+          <Button size="md" variant="ghost" onClick={() => setChange(true)} disabled={!projectPhotoIds(s).length} data-testid="focus-change-photo">{t('Change photo')}</Button>
+        </span></div>
+      <ShootTipsEntry slug="detail-reveal" variant="row" />
       {url ? (
         <div className="lf-p2-canvas" data-testid="focus-canvas">
           <div ref={wrap} className="lf-p2-photo">
@@ -225,7 +230,8 @@ export function FinalBrickBody() {
   return (
     <div className="lf-p1 lf-p2" data-testid="final-body">
       <div className="lf-p1-sec">
-        <span className="lf-p1-head"><span className="lf-mi-label">{t('Video clip')}</span><span className="lf-caption">{t('Optional')}</span></span>
+        <span className="lf-p1-head"><span className="lf-mi-label">{t('Video clip')}</span><span className="lf-p1-acts--howto"><span className="lf-caption">{t('Optional')}</span><ShootTipsEntry slug="final-brick" variant="head" /></span></span>
+        <ShootTipsEntry slug="final-brick" variant="row" />
         {fb.clipId ? (
           <div className="lf-p2-clip" data-testid="final-clip">
             <span className="lf-p2-clip__shot">{clipFile?.poster ? <img src={clipFile.poster} alt="" /> : <Video size={20} aria-hidden />}</span>

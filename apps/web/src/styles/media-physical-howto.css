@@ -1,0 +1,69 @@
+/* Media Lab 실물 창작자 "How to shoot" 안내 (D19): 대화상자(880) · 폰 시트 · 한 줄 팁 · Quick의 Shooting tips 단추. 모서리 8 · 12 · 간격 4의 배수 · 누르는 칸 44px 이상 (폰 48) */
+
+/* ── 대화상자 / 시트 ── */
+.ult-dialog.lf-howto { max-width: 880px; gap: 16px; }
+.lf-howto .ult-dialog__close { min-width: 44px; min-height: 44px; }
+.lf-howto .ult-dialog__body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-howto__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-howto__chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--color-border-subtle); border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.lf-howto__chip:hover { color: var(--color-text-primary); }
+.lf-howto__chip[aria-pressed="true"] { border: 2px solid var(--color-text-primary); color: var(--color-text-primary); padding: 0 15px; }
+.lf-howto__chip:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-howto__body { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
+.lf-howto__left, .lf-howto__right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-howto__art { display: block; width: 100%; height: auto; font-family: inherit; }
+.lf-howto__caption { margin: -8px 0 0; }
+.lf-howto h3 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
+.lf-howto__extra { display: flex; flex-direction: column; gap: 8px; }
+.lf-howto__table, .lf-howto__shots, .lf-howto__tips { list-style: none; margin: 0; padding: 0; }
+.lf-howto__table { border-radius: 8px; background: var(--color-bg-surface-1); overflow: hidden; }
+.lf-howto__table li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 4px 12px; font-size: 14px; }
+.lf-howto__table li + li { border-top: 1px solid var(--color-border-subtle); }
+.lf-howto__table li > span:last-child { color: var(--color-text-secondary); text-align: right; }
+.lf-howto__shots { display: flex; flex-direction: column; gap: 12px; }
+.lf-howto__shots li { display: flex; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.5; }
+.lf-howto__shots li > span { color: var(--color-text-secondary); }
+.lf-howto__tips { display: flex; flex-direction: column; gap: 12px; counter-reset: howto; }
+.lf-howto__tips li { position: relative; min-height: 20px; padding-left: 32px; font-size: 14px; line-height: 1.5; counter-increment: howto; overflow-wrap: anywhere; }
+.lf-howto__tips li::before { content: counter(howto); position: absolute; left: 0; top: 0; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--color-text-primary); color: var(--color-bg-canvas); font-size: 12px; font-weight: 700; line-height: 1; }
+.lf-howto__foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; }
+.lf-howto__foot .ult-button { min-height: 44px; }
+
+/* 폰: 아래에서 올라오는 시트 (Dialog를 그대로 — 위는 둥글게, 안에서 스크롤) */
+@media (max-width: 640px) {
+  .ult-dialog-overlay:has(> .lf-howto) { align-items: flex-end; padding: 0; }
+  .ult-dialog.lf-howto { max-width: none; max-height: min(744px, 92vh); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); gap: 12px; border-radius: 16px 16px 0 0; }
+  .lf-howto .ult-dialog__close { min-width: 48px; min-height: 48px; }
+  .lf-howto__chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .lf-howto__chips::-webkit-scrollbar { display: none; }
+  .lf-howto__chip { min-height: 48px; flex: 0 0 auto; }
+  .lf-howto__body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .lf-howto__foot { flex-direction: column-reverse; align-items: stretch; gap: 12px; }
+  .lf-howto__foot .ult-button { min-height: 48px; width: 100%; justify-content: center; }
+}
+
+/* ── Media New의 한 줄 팁 ── */
+.lf-howto-tip { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 4px 4px 12px; border-radius: 8px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); font-size: 14px; }
+.lf-howto-tip__text { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.lf-howto-tip__text > svg { flex: none; color: var(--color-brand-fg); }
+.lf-howto-tip__link, .lf-howto-tip__x { min-height: 44px; flex: none; }
+.lf-howto-tip__x { min-width: 44px; }
+@media (max-width: 640px) {
+  .lf-howto-tip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 4px; padding: 12px 4px 4px 12px; }
+  .lf-howto-tip__text { align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
+  .lf-howto-tip__text > svg { margin-top: 2px; }
+  .lf-howto-tip__x { grid-column: 2; grid-row: 1; min-width: 48px; min-height: 48px; }
+  .lf-howto-tip__link { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; min-height: 48px; }
+}
+
+/* ── Quick 편집기의 Shooting tips ── */
+.lf-howto-btn { min-width: 44px; min-height: 44px; }
+.lf-howto-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 0 16px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); color: var(--color-text-primary); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
+.lf-howto-row > svg:first-child { flex: none; color: var(--color-brand-fg); }
+.lf-howto-row > span { flex: 1; min-width: 0; }
+.lf-howto-row > svg:last-child { flex: none; color: var(--color-text-secondary); }
+.lf-howto-row:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-p1-acts--howto { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 한국어는 낱말 가운데서 줄이 바뀌지 않게 (일본어는 글자 사이에서 바뀐다) */
+.lf-howto:lang(ko) :is(.lf-howto__tips li, .lf-howto__shots li, .lf-howto__table li, .lf-howto__caption, .lf-howto__foot .lf-caption) { word-break: keep-all; }

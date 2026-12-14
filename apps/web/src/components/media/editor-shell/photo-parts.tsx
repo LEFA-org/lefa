@@ -16,6 +16,7 @@ import {
   setBeforeAfterLabels, setBeforeAfterPhoto, techniqueOf, setStepPhotos, setDetailPhoto, setFinalBrick, setTimelapseDays, setTimelapseHold, setTimelapsePhotos, setTimelapseSpeed, swapBeforeAfter, timelapseOf,
   type OpResult, type ProjectSnapshot,
 } from '@api/lib/media-scene';
+import { ShootTipsEntry } from '@/components/media/shoot/ShootEntries';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-physical-p1.css';
 
@@ -196,10 +197,14 @@ export function TimelapseBody({ onPhotos }: { onPhotos?: () => void } = {}) {
       <div className="lf-p1-sec">
         <span className="lf-p1-head">
           <span className="lf-mi-label">{t('Photos ({n})', { n: ids.length })}</span>
-          {onPhotos
-            ? <Button size="md" variant="ghost" onClick={onPhotos} data-testid="photos-open-sheet">{t('Photos ({n})', { n: ids.length })}</Button>
-            : <Button size="md" variant="ghost" onClick={() => setChoose(true)} data-testid="photos-choose">{t('Choose photos')}</Button>}
+          <span className="lf-p1-acts--howto">
+            <ShootTipsEntry slug="build-timelapse" variant="head" />
+            {onPhotos
+              ? <Button size="md" variant="ghost" onClick={onPhotos} data-testid="photos-open-sheet">{t('Photos ({n})', { n: ids.length })}</Button>
+              : <Button size="md" variant="ghost" onClick={() => setChoose(true)} data-testid="photos-choose">{t('Choose photos')}</Button>}
+          </span>
         </span>
+        <ShootTipsEntry slug="build-timelapse" variant="row" />
         {!onPhotos && (
           <>
             <ul className="lf-p1-grid" aria-label={t('Photos in the video')} data-testid="photos-grid">
@@ -249,8 +254,12 @@ export function BeforeAfterBody() {
   return (
     <div className="lf-p1" data-testid="photos-body">
       <div className="lf-p1-head"><span className="lf-mi-label">{t('Two photos')}</span>
-        <IconButton size="lg" variant="secondary" aria-label={t('Swap Before and After')} icon={<ArrowRightLeft size={16} />} disabled={one} data-testid="ba-swap"
-          onClick={() => run((x) => swapBeforeAfter(x), (x) => beforeAfterOf(x)?.before.startFrame ?? null)} /></div>
+        <span className="lf-p1-acts--howto">
+          <ShootTipsEntry slug="before-after" variant="head" />
+          <IconButton size="lg" variant="secondary" aria-label={t('Swap Before and After')} icon={<ArrowRightLeft size={16} />} disabled={one} data-testid="ba-swap"
+            onClick={() => run((x) => swapBeforeAfter(x), (x) => beforeAfterOf(x)?.before.startFrame ?? null)} />
+        </span></div>
+      <ShootTipsEntry slug="before-after" variant="row" />
       <div className="lf-p1-ba">{card('before', ba.beforeId)}{card('after', ba.afterId)}</div>
       <div className="lf-p1-sw">
         <Switch label={t('Show Before and After labels')} checked={ba.labels} data-testid="ba-labels" onChange={(e) => { const on = e.currentTarget.checked; run((x) => setBeforeAfterLabels(x, on)); }} />
