@@ -112,6 +112,8 @@ import { mediaPhysical as koPhysical } from '../../web/src/i18n/ko/media-physica
 import { mediaPhysical as jaPhysical } from '../../web/src/i18n/ja/media-physical';
 import { mediaPhysicalHowto as koPhysicalHowto } from '../../web/src/i18n/ko/media-physical-howto';
 import { mediaPhysicalHowto as jaPhysicalHowto } from '../../web/src/i18n/ja/media-physical-howto';
+import { studioIaEntry as koStudioIaEntry } from '../../web/src/i18n/ko/studio-ia-entry';
+import { studioIaEntry as jaStudioIaEntry } from '../../web/src/i18n/ja/studio-ia-entry';
 import { mediaEntry as koEntry } from '../../web/src/i18n/ko/media-entry';
 import { mediaEntry as jaEntry } from '../../web/src/i18n/ja/media-entry';
 const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
@@ -120,6 +122,7 @@ const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
 };
 FILES.ko['media-physical'] = koPhysical; FILES.ja['media-physical'] = jaPhysical;
 FILES.ko['media-physical-howto'] = koPhysicalHowto; FILES.ja['media-physical-howto'] = jaPhysicalHowto;
+FILES.ko['studio-ia-entry'] = koStudioIaEntry; FILES.ja['studio-ia-entry'] = jaStudioIaEntry;
 FILES.ko['media-entry'] = koEntry; FILES.ja['media-entry'] = jaEntry;
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
@@ -137,7 +140,7 @@ describe('Media Lab catalogs', () => {
 
   // 영어 문장이 키라, 새 파일이 다른 화면(Studio 등)의 키를 다른 값으로 덮어쓰면 그 화면의 문구가 조용히 바뀐다 ("Needs a look" · "{n} of {total}" 사고).
   // 이번 라운드의 새 Media 카탈로그 8개를 다른 모든 카탈로그(8개끼리 포함)와 견준다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
-  const ROUND_FILES = ['media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words'];
+  const ROUND_FILES = ['media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words', 'studio-ia-entry'];
   it('the new Media Lab files do not override a key from another catalog with a different value', async () => {
     for (const lang of ['ko', 'ja'] as const) {
       const dir = resolve(__dirname, `../../web/src/i18n/${lang}`);

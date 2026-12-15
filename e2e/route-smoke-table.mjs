@@ -171,10 +171,6 @@ export const KNOWN_FAILING = {
   '/projects/:id/build @ member': { reason: 'product a11y: the primary button text fails colour contrast in build mode (axe color-contrast, serious)', problem: /^axe color-contrast \(serious\)/ },
   '/ops/entitlements @ staff': { reason: 'product layout: the Ops table is wider than a 390px phone (page scrolls sideways); Ops is a staff console, so this may be accepted instead of fixed', problem: /^sideways scroll at 390px/ },
   '/ops/media @ staff': { reason: 'product layout: the Ops › Media table is wider than a 390px phone (page scrolls sideways); Ops is a staff console, so this may be accepted instead of fixed', problem: /^sideways scroll at 390px/ },
-  '/studio/projects @ creator': { reason: 'product a11y: a tab’s aria-controls points at a panel id that does not exist (axe aria-valid-attr-value, critical)', problem: /^axe aria-valid-attr-value \(critical\)/ },
-  '/studio/posts @ creator': { reason: 'product a11y: a tab’s aria-controls points at a panel id that does not exist (axe aria-valid-attr-value, critical)', problem: /^axe aria-valid-attr-value \(critical\)/ },
-  '/studio/posts/new @ creator': { reason: 'product a11y: a tab’s aria-controls points at a panel id that does not exist (axe aria-valid-attr-value, critical)', problem: /^axe aria-valid-attr-value \(critical\)/ },
-  '/studio/posts/:id @ creator': { reason: 'product a11y: a tab’s aria-controls points at a panel id that does not exist (axe aria-valid-attr-value, critical)', problem: /^axe aria-valid-attr-value \(critical\)/ },
   '/studio/media/:jobId @ creator': { reason: 'product a11y: an older export job that was stopped or interrupted shows an Alert but no page heading (the heading exists only while rendering / ready)', problem: /^no visible heading/ },
 };
 
