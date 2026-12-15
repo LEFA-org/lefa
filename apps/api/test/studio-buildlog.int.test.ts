@@ -24,7 +24,7 @@ describe.skipIf(!url)('studio work overview: the Build Log card', () => {
   const ago = (min: number) => new Date(Date.now() - min * 60_000);
   const post = async (authorId: string, projectId: string | null, kind: 'progress' | 'showcase' | 'general', body: string, minutesAgo: number, visibility: 'public' | 'followers' | 'private' | 'draft' = 'public', extra: Record<string, unknown> = {}) =>
     (await db.insert(t.posts).values({ authorId, projectId, kind, body, visibility, createdAt: ago(minutesAgo), ...extra }).returning())[0]!;
-  const card = async (project: string, as: Who | null = who.owner) => (await load('studio-project', `/studio/projects/${project}`, { id: project }, as)).data.buildLog as { total: number; rows: { id: string; title: string; visibility: string; at: string; thumb: string | null }[] };
+  const card = async (project: string, as: Who | null = who.owner) => (await load('studio-project', `/studio/projects/${project}`, { id: project }, as)).data.buildLog as { total: number; rows: { id: string; title: string; visibility: string; hidden: boolean; at: string; thumb: string | null }[] };
 
   beforeAll(async () => {
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-buildlog-'));
@@ -76,8 +76,13 @@ describe.skipIf(!url)('studio work overview: the Build Log card', () => {
   });
 
   it('a hidden post still counts for its author, like the Posts list', async () => {
-    await post(who.owner.id, work, 'progress', 'Hidden by a moderator', 700, 'public', { hiddenAt: new Date() });
-    expect((await card(work)).total).toBe(6);
+    const hidden = await post(who.owner.id, work, 'progress', 'Hidden by a moderator', 700, 'public', { hiddenAt: new Date() });
+    await db.update(t.posts).set({ editedAt: new Date() }).where(o.eq(t.posts.id, hidden.id)); // 맨 위로 올려 카드 줄에 보이게
+    const c = await card(work);
+    expect(c.total).toBe(6);
+    // 숨긴 글은 공개로 저장돼 있어도 '게시됨'으로 보이지 않게 hidden 표시를 함께 준다
+    expect(c.rows.find((r) => r.title === 'Hidden by a moderator')).toMatchObject({ hidden: true, visibility: 'public' });
+    expect(c.rows.filter((r) => r.title !== 'Hidden by a moderator').every((r) => r.hidden === false)).toBe(true);
   });
 
   it('the card total equals the Posts list that "See all" opens (project + type=progress)', async () => {

@@ -110,7 +110,7 @@ export function OpsMediaFunnel({ m, days }: { m: M; days: number }) {
           <h4 id="lf-fw2a-more" className="lf-an-h3">{t('Also counted')}</h4>
           <div className="lf-panel lf-an-tablewrap lf-fun-table"><table className="lf-an-table" aria-labelledby="lf-fw2a-more">
             <tbody>
-              {([['Make a video on a work page', m.entries.workPage], ['Make a video in Work editor', m.entries.workEditor], ['New project in My Media', m.entries.hub],
+              {([['Make a video on a work page', m.entries.workPage], ['Open from the Work editor', m.entries.workEditor], ['New project in My Media', m.entries.hub],
                 ['Accounts that came back to a project', m.reopened], ['Projects archived', m.archived]] as const).map(([label, v]) => (
                 <tr key={label}><th scope="row">{t(label)}</th><td>{t.num(v.n)}<span className="lf-caption lf-fun-was">{t('was {pct}', { pct: t.num(v.prev) })}</span></td></tr>
               ))}

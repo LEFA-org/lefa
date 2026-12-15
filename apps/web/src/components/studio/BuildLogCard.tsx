@@ -8,7 +8,7 @@ import type { BuildLogRow } from '@api/lib/queries/studio';
 
 // 작품 화면 개요 탭의 제작 기록 카드 (D23 FT-BL-A1 · A2 · AM1 · AM2). 제작 기록 = 이 작품에 연결한 progress 게시물.
 // 기록이 있으면 쓰기는 보조 단추 (페이지의 주 동작은 저장 막대), 없으면 이 카드의 유일한 주 단추
-const STATUS: Record<string, ['success' | 'neutral' | 'info', string]> = { public: ['success', 'Published'], followers: ['success', 'Followers'], private: ['info', 'Only me'], draft: ['neutral', 'Draft'] };
+const STATUS: Record<string, ['success' | 'neutral' | 'info' | 'warning', string]> = { public: ['success', 'Published'], followers: ['success', 'Followers'], private: ['info', 'Only me'], draft: ['neutral', 'Draft'] };
 
 export function BuildLogCard({ projectId, total, rows }: { projectId: string; total: number; rows: BuildLogRow[] }) {
   const t = useT();
@@ -29,7 +29,8 @@ export function BuildLogCard({ projectId, total, rows }: { projectId: string; to
         <>
           <ul className="lf-bl__rows" aria-label={t('Build Log entries')}>
             {rows.map((r) => {
-              const [color, label] = STATUS[r.visibility] ?? ['neutral', 'Draft'];
+              // 운영팀이 숨긴 글은 공개로 저장돼 있어도 작품 페이지에 나오지 않는다 — '게시됨'으로 보이면 안 된다
+              const [color, label] = r.hidden ? (['warning', 'Hidden'] as const) : STATUS[r.visibility] ?? ['neutral', 'Draft'];
               return (
                 <li key={r.id}>
                   <Link href={`/studio/posts/${r.id}`} className="lf-bl__row">
