@@ -7,6 +7,6 @@ export const mediaBenefitsSoon: Catalog = {
   'The badge shows right away. Your Media Lab limits go up when Media Lab opens.': '배지는 바로 보여요. 미디어 랩 한도는 미디어 랩이 열릴 때 늘어나요.',
   'The extra Media Lab limits end and the badge goes away. Files you made stay.': '늘어난 미디어 랩 한도가 끝나고 배지도 사라져요. 만든 파일은 남아요.',
   'The extra Media Lab limits end. Files you made stay, and so does the badge.': '늘어난 미디어 랩 한도가 끝나요. 만든 파일과 배지는 남아요.',
-  'One model file becomes a page people can turn around, visitor stats, and a portfolio that links to your store. Images and turntable videos for your posts are coming soon.': '모델 파일 하나가 사람들이 돌려 볼 수 있는 페이지, 방문자 통계, 내 스토어로 이어지는 포트폴리오가 돼요. 게시물용 이미지와 회전 영상은 곧 만나볼 수 있어요.',
+  'One model file becomes a page people can turn around, visitor stats, and a portfolio that links to your store. Images and turntable videos for your posts are coming soon.': '모델 파일 하나가 사람들이 돌려 볼 수 있는 페이지, 방문자 통계, 내 상점으로 이어지는 포트폴리오가 돼요. 게시물용 이미지와 회전 영상은 곧 만나볼 수 있어요.',
   'No. A photo is enough to start. Add a model file later for the 3D view and the parts list.': '아니요. 사진 한 장이면 시작할 수 있어요. 3D 보기와 부품 목록은 나중에 모델 파일을 더하면 쓸 수 있어요.',
 };

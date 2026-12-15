@@ -1,9 +1,0 @@
-[
-  "Accounts on the free plan that used all of this month’s videos or images. Each refused start isn’t recorded, so this counts accounts, not attempts.::command",
-  "All time. A file used in several projects of the same account counts once. Exported videos and images aren’t stored on the server.::command",
-  "From start to a finished file, measured on the server. Started again: a failed, interrupted or cancelled project export followed by another from the same project within an hour.::bullet",
-  "Jobs, projects and model uploads. Accounts show only their handle; projects show ids, states, sizes and counts, never their scenes, text or files.::bullet",
-  "Scenes, text, names and files stay private. Only ids, states, sizes and counts are shown here.::bullet",
-  "Try another file, or upload this one again to start over.::command",
-  "{n} of {of} stopped exports ({pct})::ratio"
-]
