@@ -29,7 +29,7 @@ export const mediaW2a: Catalog = {
   'Codes with fewer than 5 · {n}': '5번 미만인 코드 · {n}', 'No failed exports in this period.': '이 기간에는 실패한 내보내기가 없어요.',
   // 그 밖의 수
   'Also counted': '그 밖에 센 것',
-  'Make a video on a work page': '작품 페이지의 영상 만들기', 'Make a video in Work editor': '작품 편집기의 영상 만들기', 'New project in My Media': '내 미디어의 새 편집 작업',
+  'Make a video on a work page': '작품 페이지의 영상 만들기', 'Open from the Work editor': '작품 편집기에서 열기', 'New project in My Media': '내 미디어의 새 편집 작업',
   'Accounts that came back to a project': '편집 작업에 다시 온 계정', 'Projects archived': '보관한 편집 작업',
   'Clicks count every time. Coming back means opening a project on a later day than it was made.': '누를 때마다 집계해요. 다시 왔다는 것은 만든 날보다 뒤의 날에 편집 작업을 열었다는 뜻이에요.',
   // 기기 · 브라우저

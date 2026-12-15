@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { deleteImport, retryImport } from '@/actions/imports';
-import { StepHead } from '@/components/import/Bits';
+import { LineList, StepHead } from '@/components/import/Bits';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
@@ -43,7 +43,7 @@ export default function ImportComplete() {
     <div className="lf-stack lf-im-page" style={{ gap: 20 }}>
       <StepHead step={5} title={job.status === 'failed' ? t('Import failed') : job.status === 'partial' ? t('Import partly done') : t('Import complete')}
         sub={job.status === 'failed' ? (job.source === 'instagram' ? t('Nothing could be created.') : t('None of the drafts could be created.')) : t('Your creations are ready to edit.')} />
-      {failed.length > 0 && <Alert tone={job.status === 'failed' ? 'danger' : 'warning'} title={t('{n} of {total} couldn’t be created', { n: failed.length, total: groups.length })}>{failed.map((g) => `“${g.title}”: ${g.error ?? t('failed')}`).join(' · ')}</Alert>}
+      {failed.length > 0 && <Alert tone={job.status === 'failed' ? 'danger' : 'warning'} title={t('{n} of {total} couldn’t be created', { n: failed.length, total: groups.length })}><LineList lines={failed.map((g) => t('“{title}” failed: {error}', { title: g.title, error: g.error ?? t('unknown error') }))} /></Alert>}
       <section className="lf-panel lf-im-summary">
         <div className="lf-im-nums">
           {([[s.projects ?? 0, 'project', 'projects'], [s.posts ?? nItems, job.source === 'instagram' ? 'post imported' : 'photo imported', job.source === 'instagram' ? 'posts imported' : 'photos imported'], [s.images ?? 0, 'photo', 'photos'], [s.failed ?? failed.length, 'failed', 'failed']] as [number, string, string][]).map(([n, one, many]) => <div key={many}><b>{n}</b><span className="lf-caption">{t.ctx(n === 1 ? one : many, 'count label')}</span></div>)}

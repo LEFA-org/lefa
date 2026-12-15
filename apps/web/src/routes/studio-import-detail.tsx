@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { cancelImport, clearImportFiles, deleteImport, retryImport } from '@/actions/imports';
 import { Crumbs } from '@/components/commerce/Bits';
-import { StatusTag } from '@/components/import/Bits';
+import { LineList, StatusTag } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { apiClientLoader } from '@/lib/api';
@@ -54,7 +54,7 @@ export default function ImportDetail() {
         </div>
       </div>
       {job.status === 'failed' && !groups.length && <Alert tone="danger" title={t('We couldn’t read this file')}>{job.error ?? undefined}</Alert>}
-      {failed.length > 0 && <Alert tone="warning" title={t('{n} of {total} couldn’t be created', { n: failed.length, total: groups.length })}>{failed.map((g) => t('“{title}” failed: {error}', { title: g.title, error: g.error ?? t('unknown error') })).join(' · ')}</Alert>}
+      {failed.length > 0 && <Alert tone="warning" title={t('{n} of {total} couldn’t be created', { n: failed.length, total: groups.length })}><LineList lines={failed.map((g) => t('“{title}” failed: {error}', { title: g.title, error: g.error ?? t('unknown error') }))} /></Alert>}
       {job.status === 'cancelled' && <Alert tone="info" title={t('This import was cancelled.')} />}
       <div className="lf-im-cols">
         <section className="lf-panel lf-im-list" aria-label={t('Created')}>
@@ -78,7 +78,7 @@ export default function ImportDetail() {
         <aside className="lf-panel lf-stack lf-im-side" style={{ gap: 10 }}>
           <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Source files')}</h2>
           {counts.map(([k, v]) => <div key={k} className="lf-row lf-row--between"><span className="lf-caption">{k}</span><b style={{ fontWeight: 500 }}>{v}</b></div>)}
-          {unread.length > 0 && <><hr className="lf-im-hr" /><p className="lf-caption">{unread.slice(0, 5).map((i) => `${i.caption || t('Untitled')} — ${i.error ?? t('couldn’t read')}`).join(' · ')}</p></>}
+          {unread.length > 0 && <><hr className="lf-im-hr" /><LineList className="lf-caption" lines={[...unread.slice(0, 5).map((i) => `${i.caption || t('Untitled')} — ${i.error ?? t('couldn’t read')}`), ...(unread.length > 5 ? [t('and {n} more', { n: unread.length - 5 })] : [])]} /></>}
         </aside>
       </div>
     </div>
