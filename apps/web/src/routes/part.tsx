@@ -9,6 +9,7 @@ import { apiLoader } from '@/lib/api.server';
 import { title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
+import { rich } from '@/components/DocPage';
 import '@/styles/part-detail.css';
 import type { load } from '@api/loaders/part';
 
@@ -56,7 +57,7 @@ export default function PartPage() {
       <main className="lf-page lf-narrow">
         <div className="lf-detail__top"><BackButton fallback="/parts" /></div>
         <h1 className="lf-title">{name}</h1>
-        <p className="lf-caption" style={{ marginTop: 6 }}>LDraw {id} · {blSure ? `BrickLink ${bl.itemId}` : t('BrickLink number not in LDraw (probably {id})', { id: bl.itemId })}</p>
+        <p className="lf-caption" style={{ marginTop: 6 }}>{blSure ? t('LDraw {id} · BrickLink {bl}', { id, bl: bl.itemId }) : t('LDraw {id} · BrickLink number not in LDraw (probably {bl})', { id, bl: bl.itemId })}</p>
         <div style={{ margin: '20px 0 28px' }}>{actions}</div>
         {myParts}
       </main>
@@ -83,7 +84,7 @@ export default function PartPage() {
         <div className="lf-pd__right">
           <header className="lf-stack" style={{ gap: 6 }}>
             <h1 className="lf-title">{name}</h1>
-            <p className="lf-caption">LDraw {id} · {blSure ? `BrickLink ${bl.itemId}` : t('BrickLink number not in LDraw (probably {id})', { id: bl.itemId })} · {colour.name}{colour.count !== null && work ? ` · ${t('× {n} in this build', { n: t.num(colour.count) })}` : ''}</p>
+            <p className="lf-caption">{blSure ? t('LDraw {id} · BrickLink {bl}', { id, bl: bl.itemId }) : t('LDraw {id} · BrickLink number not in LDraw (probably {bl})', { id, bl: bl.itemId })} · {colour.name}{colour.count !== null && work ? ` · ${t('× {n} in this build', { n: t.num(colour.count) })}` : ''}</p>
           </header>
           <PriceCard c={colour} partId={id} />
           <SellersCard c={colour} partId={id} />
@@ -176,7 +177,7 @@ function PriceOk({ c, p, seeSellers }: { c: Colour; p: Extract<NonNullable<Colou
   const t = useT(); const cur = p.currency; const head = p.min ?? p.avg;
   return (
     <>
-      <div className="lf-row lf-pd__big"><span className="lf-pd__price">{money(head, cur, t.locale)}</span><span className="lf-caption">{t('each')}</span></div>
+      <div className="lf-row lf-pd__big">{rich(t('<0>{amount}</0> <1>each</1>', { amount: money(head, cur, t.locale) }), [(c) => <span className="lf-pd__price">{c}</span>, (c) => <span className="lf-caption">{c}</span>])}</div>
       <p className="lf-caption">{t('Lowest price among sellers now · average {avg}', { avg: money(p.avg, cur, t.locale) })}</p>
       <div className="lf-row lf-pd__stats">
         <span><b>{t.num(p.lots)}</b><span className="lf-caption">{t('lots for sale')}</span></span>

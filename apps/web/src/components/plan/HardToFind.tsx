@@ -10,7 +10,7 @@ export function HardToFind({ lines }: { lines: HardLine[] }) {
   if (!lines.length) return null;
   return (
     <div className="lf-stack lf-hard" style={{ gap: 8 }}>
-      <p className="lf-caption"><b>{t.plural(lines.length, 'kind may be hard to find', 'kinds may be hard to find')}</b> — {t('based on what BrickLink sellers have listed. Few or none for sale now does not mean the part is discontinued.')}</p>
+      <p className="lf-caption"><b>{t.plural(lines.length, 'kind may be hard to find.', 'kinds may be hard to find.')}</b> {t('Based on what BrickLink sellers have listed. Few or none for sale now does not mean the part is discontinued.')}</p>
       <ul className="lf-hard__list">
         {lines.slice(0, SHOWN).map((l) => (
           <li key={`${l.part}:${l.color}`} className="lf-hard__row">

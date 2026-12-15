@@ -54,9 +54,9 @@ export function BuildReady({ projectId, revisionId, ready, signedIn }: { project
               <span className="lf-ready__big">{b.total !== null ? t('About {amount}', { amount: money(b.total, b.currency, t.locale) }) : t('Price unknown')}</span>
               <ul className="lf-ready__list lf-caption">
                 <li>{t('{x} of {n} kinds have a saved price', { x: t.num(b.priced), n: t.num(b.lines) })}</li>
-                {b.unknown > 0 && <li>{t('price unknown for {pieces}', { pieces: t.plural(b.unknownPieces, 'part') })} — {t('left out, not counted as 0')}</li>}
+                {b.unknown > 0 && <li>{t('Price unknown for {pieces}: left out, not counted as 0', { pieces: t.plural(b.unknownPieces, 'part') })}</li>}
                 {b.noStock > 0 && <li>{t('{kinds} with nothing for sale right now', { kinds: t.plural(b.noStock, 'kind') })}</li>}
-                {b.priced > 0 && <li>{t('{kinds} for sale on BrickLink', { kinds: t.plural(b.priced, 'kind') })}{b.oldest ? ` · ${t('stock as of {time}', { time: stamp(t, b.oldest) })}` : ''}</li>}
+                {b.priced > 0 && <li>{b.oldest ? t('{kinds} for sale on BrickLink · stock as of {time}', { kinds: t.plural(b.priced, 'kind'), time: stamp(t, b.oldest) }) : t('{kinds} for sale on BrickLink', { kinds: t.plural(b.priced, 'kind') })}</li>}
               </ul>
               {usdBefore(t, b.total, b.currency, b.fx) && <span className="lf-caption">{usdBefore(t, b.total, b.currency, b.fx)}</span>}
               <HardToFind lines={b.hard} />

@@ -73,7 +73,7 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
 /** 부품 맞추기 줄 (05-07): litor-pack이 센 그대로. 셀 수 없는 예전 변환본이면 그렇다고 말한다 */
 function matchLine(t: T, v: { partCount: number | null; capabilities: { partSelection: boolean } | null; unmatched: { undrawn: number; skipped: { count: number }[] } | null }) {
   const n = v.partCount ?? 0; const u = v.unmatched;
-  if (!u) return v.capabilities?.partSelection ? t('{parts} · converted before Lefa counted bricks without a 3D shape', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched to parts · this version didn’t count how many');
+  if (!u) return v.capabilities?.partSelection ? t('{parts}. This version was converted before Lefa counted bricks without a 3D shape.', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched to parts. This version didn’t count how many.');
   const skipped = u.skipped.reduce((a, s) => a + s.count, 0);
   const left = skipped ? ` · ${t('{parts} left out', { parts: t.plural(skipped, 'unknown part') })}` : '';
   return `${t('{done} of {n} parts can be selected', { done: n - u.undrawn, n })}${left}`;

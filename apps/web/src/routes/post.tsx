@@ -64,7 +64,7 @@ function Article({ d }: { d: Data }) {
           <div className="lf-row lf-postpage__author">
             <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
-              <div className="lf-row" style={{ gap: 8 }}><Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link><Tag color="neutral">{t(KIND_LABEL[p.kind])}</Tag>{p.revision && <Tag color={p.revision.isCurrent ? 'info' : 'neutral'}>v{p.revision.number}{p.revision.isCurrent ? '' : ` · ${t('older version')}`}</Tag>}</div>
+              <div className="lf-row" style={{ gap: 8 }}><Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link><Tag color="neutral">{t(KIND_LABEL[p.kind])}</Tag>{p.revision && <Tag color={p.revision.isCurrent ? 'info' : 'neutral'}>{p.revision.isCurrent ? `v${p.revision.number}` : t('v{n} · older version', { n: p.revision.number })}</Tag>}</div>
               <div className="lf-caption">{t.date(p.createdAt, { month: 'short', day: 'numeric', year: 'numeric' })} · {t.ago(p.createdAt)}{p.editedAt ? ` · ${t('Edited')}` : ''}</div>
               <OriginLine origin={p.origin} />
             </div>

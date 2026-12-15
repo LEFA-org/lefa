@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, EmptyState, Tab, TabList, TabPanel, Tabs } from '@/ui';
 import type { NotificationItem } from '@api/lib/queries/notifications';
 import { useT } from '@/lib/i18n';
+import { rich } from '@/components/DocPage';
 import type { load } from '@api/loaders/notifications';
 
 export const clientLoader = apiClientLoader<typeof load>('notifications');
@@ -108,7 +109,7 @@ function Row({ n }: { n: NotificationItem }) {
     : n.kind === 'founding'
       ? <>{t(n.verb)}</>
     : n.kind === 'project_update'
-      ? <><b>{n.subject}</b>{n.version ? t(', a work you saved, was updated to v{version}', { version: n.version }) : t(', a work you saved, was updated')}</>
+      ? <>{rich(n.version ? t('Your saved work <0>{title}</0> was updated to v{version}', { title: '', version: n.version }) : t('Your saved work <0>{title}</0> was updated', { title: '' }), [() => <b>{n.subject}</b>])}</>
       : <>{who}{n.others > 0 && <> {t.ctx('and', 'others')} <b>{t.plural(n.others, 'other')}</b></>} {n.kind.startsWith('instructions_') || n.kind === 'build_record' ? t(n.verb) : n.verb}{n.subject && <> <b>{n.subject}</b></>}</>;
   const body = (
     <>

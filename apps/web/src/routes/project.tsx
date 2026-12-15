@@ -41,6 +41,7 @@ import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
 import { FoundingTag } from '@/components/FoundingBadge';
+import { rich } from '@/components/DocPage';
 import type { load, Tab } from '@api/loaders/project';
 
 export const loader = apiLoader<typeof load>('project');
@@ -348,7 +349,7 @@ const KINDS: [Kind, string][] = [['all', 'All'], ['image', 'Photos'], ['render',
 const duration = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function Gallery({ media, onOpen }: { media: MediaRef[]; onOpen: (m: MediaRef) => void }) {
   const [kind, setKind] = useState<Kind>('all'); const t = useT();
-  if (!media.length) return <EmptyState icon={<Camera size={20} />} title={t('No photos yet')} description={t('Photos from this work’s posts show up here.')} />;
+  if (!media.length) return <EmptyState icon={<Camera size={20} />} title={t.ctx('No photos yet', 'empty')} description={t('Photos from this work’s posts show up here.')} />;
   const n = (k: Kind) => (k === 'all' ? media.length : media.filter((m) => m.kind === k).length);
   const shown = kind === 'all' ? media : media.filter((m) => m.kind === kind);
   return (
@@ -448,7 +449,7 @@ function Instructions({ p, revisionId, steps, step, stepParam, instructions, has
       <div className="lf-stack">
         {s && revisionId ? <>
           <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
-            <h2 className="lf-h2">{t('Step {n}', { n: i + 1 })} <span className="lf-muted" style={{ fontWeight: 400, fontSize: 14 }}>{t('of {total}', { total: steps.length })}</span></h2>
+            <h2 className="lf-h2">{rich(t('Step {n} <0>of {total}</0>', { n: i + 1, total: steps.length }), [(c) => <span className="lf-muted" style={{ fontWeight: 400, fontSize: 14 }}>{c}</span>])}</h2>
             <LinkButton href={buildAt(resume ? saved! : i + 1)} variant="primary" icon={<Hammer size={16} />}>{resume ? t('Continue at step {n}', { n: saved }) : t('Start building')}</LinkButton>
           </div>
           <StepStage revisionId={revisionId} projectId={p.id} stepIndex={s.index} stepNo={i + 1} image={build?.images[s.index]} has3d={has3d} hotIds={hot} edges={p.showcase.edges} />

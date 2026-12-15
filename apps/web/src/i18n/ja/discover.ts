@@ -55,10 +55,9 @@ export const discover: Catalog = {
   'A 3D comment you were mentioned in is no longer available. The post was deleted or made private.': 'あなたがメンションされた3Dコメントは表示できなくなりました。投稿が削除されたか、非公開になりました。',
   'A post you were notified about is no longer available. The post was deleted or made private.': '通知された投稿は表示できなくなりました。投稿が削除されたか、非公開になりました。',
   'A comment you were notified about is no longer available. The post was deleted or made private.': '通知されたコメントは表示できなくなりました。投稿が削除されたか、非公開になりました。',
-  ', a work you saved, was updated to v{version}': '（保存した作品）が v{version} に更新されました', ', a work you saved, was updated': '（保存した作品）が更新されました',
   'and|others': '他', 'Pin {n}': 'ピン {n}', 'New version': '新しいバージョン', Dismiss: '消去', 'Follow back': 'フォローバック',
   // パーツ
-  Parts: 'パーツ', 'BrickLink number not in LDraw (probably {id})': 'LDraw に BrickLink 番号がありません（おそらく {id}）', 'Add to My parts': 'マイパーツに追加', 'Log in to add it': 'ログインして追加',
+  Parts: 'パーツ', 'Add to My parts': 'マイパーツに追加', 'Log in to add it': 'ログインして追加',
   'In My parts': 'マイパーツ内', Used: '中古', 'New|condition': '新品', 'You don’t have this part yet.': 'このパーツはまだ持っていません。', 'Open My parts': 'マイパーツを開く',
   'This number is now LDraw {to}.': 'この番号は現在 LDraw {to} です。', 'Open {to}': '{to}を開く',
   'Search {n} parts from the LDraw library by number (LDraw or BrickLink) or name.': 'LDraw ライブラリの {n} 個のパーツを、番号（LDraw または BrickLink）や名前で検索できます。',

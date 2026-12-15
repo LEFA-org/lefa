@@ -75,7 +75,7 @@ export default {
     await p.getByRole('button', { name: 'Review works' }).click();
     await p.waitForURL(/\/review$/, { timeout: 15000 });
     await p.getByRole('tab').first().waitFor({ timeout: 15000 });
-    expect(await p.getByText(/^1 post · public right away · shown in the work’s Build log tab$/).count() === 1, 'the review does not show exactly one public post');
+    expect(await p.getByText(/^1 post, public right away and shown in the work’s Build log tab$/).count() === 1, 'the review does not show exactly one public post');
     await p.getByText('I own these photos').click();
     await p.getByRole('button', { name: 'Create and publish' }).click();
     await p.waitForURL(/\/complete$/, { timeout: 60000 });
