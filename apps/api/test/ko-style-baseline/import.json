@@ -33,7 +33,6 @@
   "Pick the posts you want in Lefa. You’ll group them into works next.::command",
   "Rebrickable doesn’t share MOC details with other sites, so Lefa keeps only the link. On the MOC’s page, download its parts list as a CSV, then import it in My parts — Lefa shows what you have and what’s missing.::chatbot",
   "Split posts out into new groups if some belong to another creation.::command",
-  "Step {n} of {total}::ratio",
   "The draft is named after the linked page. Add photos and details in Studio.::command",
   "The upload stopped. Check your connection and try again.::command",
   "The video stays on {site}. Lefa shows {site}’s player on your work page.::chatbot",

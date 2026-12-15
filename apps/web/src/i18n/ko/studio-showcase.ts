@@ -8,7 +8,7 @@ export const studioShowcase: Catalog = {
   'Change in Showcase': '사진·3D에서 바꾸기',
   'Add in Showcase': '사진·3D에서 추가하기',
   // 빈 상태 (A1 · AM1)
-  'Add what visitors will see': '방문자에게 보여 줄 자료를 추가하세요',
+  'Add what visitors will see': '방문자에게 보여 줄 자료를 추가해 주세요',
   'Photos of your build, a 3D model, or both. You can add the other one later.': '작품 사진, 3D 모델, 또는 둘 다 괜찮아요. 나머지는 나중에 추가해도 돼요.',
   'JPG, PNG or WebP. One good photo is enough to publish.': 'JPG, PNG, WebP 파일을 올릴 수 있어요. 잘 나온 사진 한 장이면 공개할 수 있어요.',
   'BrickLink Studio (.io) or LDraw (.ldr, .mpd). We make the 3D view for you.': 'BrickLink Studio(.io)나 LDraw(.ldr, .mpd) 파일을 올리면 3D 화면은 Lefa가 만들어요.',
@@ -31,9 +31,9 @@ export const studioShowcase: Catalog = {
   'Remove from this work': '이 작품에서 빼기',
   'Ready · current version': '준비됨 · 현재 버전',
   'Your first photo became the cover. You can change it any time.': '첫 사진이 표지가 됐어요. 언제든 바꿀 수 있어요.',
-  'One photo is enough to publish. Add more whenever you like.': '사진 한 장으로도 공개할 수 있어요. 원할 때 더 추가하세요.',
-  'Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.': '줄을 끌거나, 줄을 고른 뒤 ↑ ↓를 누르세요(키보드는 Alt+↑ / Alt+↓). 순서를 바꿔도 표지는 그대로예요.',
-  'To reorder, tap ⋯ on a photo and use Move up or Move down.': '순서를 바꾸려면 사진의 ⋯을 누르고 위로 올리기나 아래로 내리기를 고르세요.',
+  'One photo is enough to publish. Add more whenever you like.': '사진 한 장으로도 공개할 수 있어요. 원할 때 더 추가해 보세요.',
+  'Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.': '줄을 끌거나, 줄을 고른 뒤 ↑ ↓를 눌러 주세요(키보드는 Alt+↑ / Alt+↓). 순서를 바꿔도 표지는 그대로예요.',
+  'To reorder, tap ⋯ on a photo and use Move up or Move down.': '순서를 바꾸려면 사진의 ⋯을 누르고 위로 올리기나 아래로 내리기를 골라 주세요.',
   'You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.': '변환하는 동안에도 사진을 추가하거나 다른 탭으로 가도 돼요. 준비되면 여기에 보여 드릴게요.',
   'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.': '사진은 JPEG, PNG, WebP로 20MB까지, 동영상은 MP4, MOV, WebM으로 {mb}MB까지 올릴 수 있어요.',
   'Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.': '3D 모델로 만든 그림은 여기에서 3D 렌더로 표시되고, 공개 화면에서도 사진과 따로 분류돼요.',
@@ -47,5 +47,5 @@ export const studioShowcase: Catalog = {
   '3D display for visitors': '방문자용 3D 표시',
   'No 3D view for this file': '이 파일은 3D로 볼 수 없어요',
   'Drag to turn, scroll to zoom. Use this view as cover saves a picture; the model doesn’t change.': '끌어서 돌리고 스크롤로 확대해요. 이 시점을 표지로 사용하면 그림만 저장되고 모델은 바뀌지 않아요.',
-  'Turn the model to a good angle and press Use this view as cover. It becomes the first picture visitors see.': '모델을 보기 좋은 각도로 돌린 뒤 이 시점을 표지로 사용을 누르세요. 방문자가 가장 먼저 보는 그림이 돼요.',
+  'Turn the model to a good angle and press Use this view as cover. It becomes the first picture visitors see.': '모델을 보기 좋은 각도로 돌린 뒤 이 시점을 표지로 사용을 눌러 주세요. 방문자가 가장 먼저 보는 그림이 돼요.',
 };

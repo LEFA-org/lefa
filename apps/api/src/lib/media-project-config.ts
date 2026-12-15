@@ -169,6 +169,11 @@ export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknow
    * 있으면 작품 사진 대신 이 사진들을 담는다 — 같은 media를 가리키고 글 날짜가 meta.date로 간다
    */
   buildLog?: unknown;
+  /**
+   * 작품에서 들어왔을 때(source 'work', Studio IA v2 S6): 고른 작품 사진의 media id 목록 · 들어온 길 {intent, origin}. 정리는 media-entry-config(cleanMediaIds · cleanEntry),
+   * 사진이 그 작품 갤러리의 사진 · 동영상인지는 createProject가 다시 본다 (아닌 것은 버린다). buildLog가 있으면 사진은 그것이 먼저
+   */
+  mediaIds?: unknown; entry?: unknown;
   /** @deprecated 목적 단계를 없앴다. 화면을 새로 받지 못한 옛 클라이언트가 보내는 값만 받아(template이 없을 때 그 목적의 기본 템플릿으로) 잇는다. 1~2번 배포 뒤 지운다 */
   purpose?: unknown };
 export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog?: string[] | 'all' };
