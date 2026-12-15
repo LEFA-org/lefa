@@ -68,7 +68,7 @@ export async function createSampleProject(): Promise<ActionState> {
     description: 'A sample project to look around in. Change anything, add your own photos, or delete it — it stays a private draft and nobody else sees it.' }).returning({ id: projects.id });
   try {
     const r = await saveImage(v.id, new File([await readFile(join(repoRoot, 'apps/web/public', shot.photo))], 'sample.jpg', { type: 'image/jpeg' }));
-    if (r.ok) { await db.update(media).set({ credit: shot.credit }).where(eq(media.id, r.id)); await appendToGallery({ id: p!.id, coverMediaId: null }, [r.id], true); }
+    if (r.ok) { await db.update(media).set({ credit: shot.credit }).where(eq(media.id, r.id)); await appendToGallery({ id: p!.id }, [r.id], true); }
   } catch { /* 사진 없이도 예시는 열린다 */ }
   redirect(`/studio/projects/${p!.id}?created=1`);
 }
