@@ -22,6 +22,14 @@ const started = new Date().toISOString();
 cleanup(); // 지난번에 중간에 멈춘 실행이 남긴 것
 
 const b = await chromium.launch();
+// 휴대폰 편집기의 "컴퓨터에서 쓰기 좋아요" 모달(StudioPhoneNotice)은 E2E에서는 이미 닫은 것으로 시작한다 — 안 그러면 휴대폰 시나리오 수십 개가 모달에 가려진다.
+// 그 모달을 보는 시나리오(73)만 newContext({ showPhoneNotice: true })로 켠다
+const newContext = b.newContext.bind(b);
+b.newContext = async ({ showPhoneNotice, ...opts } = {}) => {
+  const c = await newContext(opts);
+  if (!showPhoneNotice) await c.addInitScript(() => { try { localStorage.setItem('lefa.studioPhoneNotice.v1', String(Date.now())); } catch { /* 저장소를 못 쓰는 시나리오(73)는 저장 없이 */ } });
+  return c;
+};
 const p = ready(await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
