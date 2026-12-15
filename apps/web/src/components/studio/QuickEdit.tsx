@@ -37,7 +37,7 @@ async function loadImage(url: string): Promise<Loaded> {
       const small = document.createElement('canvas'); small.width = w; small.height = h;
       const sctx = small.getContext('2d'); if (!sctx) throw new Error('canvas');
       sctx.imageSmoothingQuality = 'high'; sctx.drawImage(probe, 0, 0, w, h);
-      img = await createImageBitmap(small);
+      try { img = await createImageBitmap(small); } finally { small.width = 0; } // iOS는 캔버스 메모리를 늦게 놓는다 — 다 쓴 캔버스는 바로 비운다
     }
     URL.revokeObjectURL(src);
     return { img, W0, H0, blob, url: null };

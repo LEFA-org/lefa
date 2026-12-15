@@ -84,13 +84,16 @@ export default {
     expect(shown.h > shown.w, `the orientation-6 photo is not shown upright (${shown.w}×${shown.h}) — the fixture or the upload lost the EXIF turn`);
     const turnedBefore = await bytesOf(shown.src);
     await turnedRow.locator('.lf-sc__pick').click();
+    // 크기 옵션을 무시하는 브라우저(iOS Safari)처럼: 미리보기를 줄이라는 옵션을 떼고 읽게 해서 캔버스로 줄이는 길을 태운다 (이 길이 깨지면 미리보기가 안 열린다)
+    await p.evaluate(() => { const real = window.createImageBitmap.bind(window); window.__qeStripped = 0; window.createImageBitmap = (src, opts) => { if (opts && 'resizeWidth' in opts) { window.__qeStripped++; return real(src); } return real(src, opts); }; });
     await touchUp.click(); await opened();
+    expect(await p.evaluate(() => window.__qeStripped) >= 1, 'the preview did not go through the canvas path');
     await qe.getByRole('radiogroup', { name: 'Shape' }).getByRole('radio', { name: '1:1' }).click();
     await p.keyboard.press('r'); await p.keyboard.press('+'); await p.keyboard.press('ArrowLeft');
     await qe.locator('.lf-qe__foot').getByRole('button', { name: 'Cancel' }).click();
     await qe.waitFor({ state: 'detached', timeout: 5000 });
     await p.waitForTimeout(500);
-    await p.reload(); await editorTab(p, 'Showcase');
+    await p.reload(); await editorTab(p, 'Showcase'); // 새로고침이 가짜 createImageBitmap도 걷어 낸다
     const afterTurned = await rows.nth(3).locator('.lf-sc__thumb img').evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight, src: img.getAttribute('src') }));
     expect(afterTurned.src === shown.src && afterTurned.h > afterTurned.w, `cancelling on the rotated photo changed it (${shown.src} ${shown.w}×${shown.h} → ${afterTurned.src} ${afterTurned.w}×${afterTurned.h})`);
     expect(await bytesOf(afterTurned.src) === turnedBefore, 'cancelling on the rotated photo changed the stored file');

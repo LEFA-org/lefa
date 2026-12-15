@@ -58,16 +58,16 @@ const started = Date.now();
 const lines = shards.map(() => []); const fails = shards.map(() => []);
 const children = shards.map((s, i) => {
   const n = i + 1;
-  mkdirSync(join(root, `.storage-e2e/p${n}`), { recursive: true });
+  mkdirSync(join(root, `.storage-e2e/${tag}${n}`), { recursive: true });
   const childEnv = { ...env, E2E_DB_NAME: `lefa_e2e_${tag}${n}`, E2E_API_PORT: String(portBase + n), E2E_WEB_PORT: String(portBase + 100 + n),
     E2E_STORAGE_DIR: `.storage-e2e/${tag}${n}`, E2E_ARTIFACTS: `.e2e-artifacts/${tag}${n}`, E2E_TIMINGS: join(tmp, `p${n}.json`) };
   const args = ['scripts/e2e-isolated.mjs', '--only', s.owned.join(','), ...(bail ? ['--bail', String(bail)] : [])];
   return new Promise((resolve) => setTimeout(() => { // 한꺼번에 뜨면 시작이 서로를 느리게 한다 — 조금씩 어긋나게 시작한다
     const c = spawn('node', args, { cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     s.child = c; let buf = ''; let cur = null; // cur: 방금 난 실패 (뒤따르는 들여쓴 줄이 그 상세다)
-    rmSync(join(root, `.e2e-artifacts/p${n}`), { recursive: true, force: true }); // 지난 실행의 실패 화면이 이번 것처럼 보이지 않게 비운다
-    mkdirSync(join(root, `.e2e-artifacts/p${n}`), { recursive: true });
-    const log = createWriteStream(join(root, `.e2e-artifacts/p${n}/run.log`)); // 인스턴스 전체 출력은 여기 남는다
+    rmSync(join(root, `.e2e-artifacts/${tag}${n}`), { recursive: true, force: true }); // 지난 실행의 실패 화면이 이번 것처럼 보이지 않게 비운다
+    mkdirSync(join(root, `.e2e-artifacts/${tag}${n}`), { recursive: true });
+    const log = createWriteStream(join(root, `.e2e-artifacts/${tag}${n}/run.log`)); // 인스턴스 전체 출력은 여기 남는다
     const feed = (d) => { buf += d; let k; while ((k = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, k); buf = buf.slice(k + 1); lines[i].push(l); log.write(`${l}\n`);
       if (/^\[\d+\/\d+\] ✗/.test(l)) { cur = { text: l.replace(/^\[\d+\/\d+\] /, '').slice(0, 500), details: [] }; fails[i].push(cur); }
       else if (/^ {6}/.test(l) && cur) cur.details.push(l.trim().slice(0, 200));
@@ -95,7 +95,7 @@ console.log(`\n== 병렬 결과 (${shardCount}개 인스턴스) ==`);
 console.log(`걸린 시간 ${fmt(wall)} · 인스턴스들이 시나리오에 쓴 시간 합계 ${fmt(summed)} · 직렬 기록 합계 ${fmt(serialSeconds)}`);
 console.log(`통과 기록 ${pass}개 · 실패 ${failed.size}개 (앞 시나리오로 여러 인스턴스에서 돈 것은 한 줄로 묶음)`);
 for (const [l, e] of failed) { console.log(`${l}  [${e.who.join(',')}]`); for (const d of e.details.slice(0, 12)) console.log(`      ${d}`); }
-console.log(`인스턴스별 전체 출력: .e2e-artifacts/p<N>/run.log · 실패 화면: .e2e-artifacts/p<N>/<시나리오>.png`);
+console.log(`인스턴스별 전체 출력: .e2e-artifacts/${tag}<N>/run.log · 실패 화면: .e2e-artifacts/${tag}<N>/<시나리오>.png`);
 for (const e of exits) if (e.code !== 0 && !failed.size) console.log(`[p${e.n}] 비정상 종료 (exit ${e.code})`);
 
 if (has('--update-timings')) {

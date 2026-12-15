@@ -78,16 +78,29 @@ export default {
       const html = await page.content();
       for (const secret of [otherTitle, otherJobTitle, theirs, otherMp, otherJob].filter(Boolean)) expect(!html.includes(secret), `${label}: shows something of someone else’s (${secret})`);
     };
-    /** 본문(main)의 같은 출처 링크를 실제로 열어 본다 — 404 · 오류 화면이면 막다른 링크 */
+    /** 본문(main)의 같은 출처 링크와 Media Lab으로 들어가는 단추(Edit in Media Lab · Make a promo)를 실제로 열어 본다 — 404 · 오류 화면이거나 빈 화면이면 막다른 길 */
     const deadEnds = async (page, label) => {
       const here = new URL(page.url());
       const hrefs = await page.evaluate(() => [...new Set([...document.querySelectorAll('main a[href]')].map((a) => a.href))]);
       const todo = hrefs.map((h) => new URL(h)).filter((u) => u.origin === here.origin && !/^\/(api|files|media)\//.test(u.pathname) && u.pathname + u.search !== here.pathname + here.search).slice(0, 12);
-      for (const u of todo) {
-        await side.goto(u.toString(), { waitUntil: 'networkidle' }); await side.locator('main, h1').first().waitFor({ timeout: 20000 }).catch(() => {});
+      const landed = async (where) => {
+        await side.locator('main, h1').first().waitFor({ timeout: 20000 }); // 요소가 없는 빈 화면은 통과시키지 않는다
         const err = await errorOf(side);
-        expect(!err, `${label}: the link ${u.pathname}${u.search} is a dead end (${err}): ${err ? (await side.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 260) : ''}`);
-        await leaks(side, `${label} → ${u.pathname}`);
+        expect(!err, `${label}: ${where} is a dead end (${err}): ${err ? (await side.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 260) : ''}`);
+        await leaks(side, `${label} → ${where}`);
+      };
+      for (const u of todo) { await side.goto(u.toString(), { waitUntil: 'networkidle' }); await landed(`the link ${u.pathname}${u.search}`); }
+      const names = await page.evaluate(() => [...new Set([...document.querySelectorAll('main button')].filter((b) => b.offsetParent).map((b) => (b.textContent ?? '').trim()).filter((t) => /^(Edit in Media Lab|Make a promo)$/.test(t)))]);
+      for (const name of names) {
+        await side.goto(page.url(), { waitUntil: 'networkidle' }); await side.locator('main').first().waitFor({ timeout: 20000 });
+        await side.getByRole('button', { name, exact: true }).first().click();
+        // 같은 사진의 작업이 있으면 이어서/새로 묻는다 — 새로 시작을 고른다 (열기만, 만들지 않는다)
+        const ask = side.getByRole('button', { name: 'Start a new edit' });
+        await Promise.race([side.waitForURL((x) => x.pathname === '/studio/media/new', { timeout: 20000 }), ask.waitFor({ timeout: 20000 })]);
+        if (await ask.isVisible()) await ask.click();
+        await side.waitForURL((x) => x.pathname === '/studio/media/new', { timeout: 20000 });
+        await side.waitForLoadState('networkidle');
+        await landed(`the “${name}” button`);
       }
     };
     // 막힌 직접 주소: Media 켬 · v2 끔은 늘 쓰던 404, Media 끔(MEDIA_LAB=0)은 "Media Lab is coming soon" 안내 + Studio로 돌아가기 (둘 다 내용 없이, 막다른 길 없이)
