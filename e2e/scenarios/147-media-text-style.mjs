@@ -65,7 +65,10 @@ export default {
     await panel.getByTestId('text-size').fill('80'); await panel.getByTestId('text-size').press('Enter');
     await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), phrase);
     expect(await inspector(p).getByTestId('anim-slots').count() === 1, 'the Animation slots are missing');
-    expect((await inspector(p).getByTestId('anim-slots').innerText()).includes('In · Fade'), `the old 0.3 s fade is not read as In · Fade: ${await inspector(p).getByTestId('anim-slots').innerText()}`);
+    // 칸 이름은 짧게(In · Out · Loop), 고른 효과 이름은 아래 줄 (한국어에서 이름이 칸 안에 끼지 않게)
+    const summary = async () => (await inspector(p).getByTestId('anim-summary').innerText()).replace(/\s+/g, ' ');
+    expect(/^In Fade Out None Loop None$/.test(await summary()), `the old 0.3 s fade is not read as In Fade: ${await summary()}`);
+    expect(await inspector(p).getByTestId('anim-slots').getByRole('radio', { name: 'In Fade', exact: true }).count() === 1, 'the In slot does not carry the effect name for assistive tech');
     expect(await inspector(p).getByTestId('anim-in-length').inputValue() === '0.3', 'the In · Fade length should be the old 0.3 s fade');
     await scrub(p, total);
     await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), phrase);
@@ -164,7 +167,8 @@ export default {
     };
     await reopen();
     await inspector(p).getByTestId('anim-rise').click();
-    expect((await inspector(p).getByTestId('anim-slots').innerText()).includes('In · Rise'), 'In · Rise is not shown');
+    const rise = (await inspector(p).getByTestId('anim-summary').innerText()).replace(/\s+/g, ' ');
+    expect(/^In Rise /.test(rise), `In Rise is not shown: ${rise}`);
     await inspector(p).getByTestId('anim-in-length').fill('1'); await inspector(p).getByTestId('anim-in-length').press('Enter');
     // 클립 시작 프레임
     const startFrame = Math.round(Number(await inspector(p).getByTestId('text-start').inputValue()) * 30);

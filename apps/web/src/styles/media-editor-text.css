@@ -98,3 +98,8 @@
 @media (max-width: 420px) { .lf-mle-txt-cards { grid-template-columns: minmax(0, 1fr); } .lf-mle-txt-card__thumb { aspect-ratio: 16 / 5; } }
 /* 휴대폰 시트: 스위치도 44px (누르는 자리는 스위치를 감싼 칸 전체) */
 .lf-mle-txt[data-compact] .lf-mle-txt-row__value > label.ult-choice { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; }
+
+/* Animation 칸 아래 한 줄: 칸마다 고른 효과 이름 (칸 이름은 짧게 두고 이름은 여기에) · 글자 카드의 빠진 정보 줄 */
+.lf-mle-txt-slots { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.lf-mle-txt-slots .lf-mle-txt-label { margin-right: 2px; }
+.lf-mle-txt-need { display: block; }

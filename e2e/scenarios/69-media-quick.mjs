@@ -53,7 +53,7 @@ export default {
     await h1(p).filter({ hasText: title }).waitFor();
 
     // 2. 개요: Quick Create가 첫 버튼 (템플릿으로 시작한 프로젝트)
-    const quick = p.getByRole('link', { name: 'Quick Create' });
+    const quick = p.getByRole('link', { name: 'Template', exact: true });
     expect(await quick.getAttribute('data-variant') === 'primary', 'Quick Create is not the primary action on the overview');
     await quick.click(); await p.waitForURL(new RegExp(`/projects/${id}/edit$`)); // 편집기 한 화면 (D5): Quick Create = Template 모드
 

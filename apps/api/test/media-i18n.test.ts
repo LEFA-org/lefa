@@ -78,6 +78,8 @@ import { mediaFraming as koFraming } from '../../web/src/i18n/ko/media-framing';
 import { mediaFraming as jaFraming } from '../../web/src/i18n/ja/media-framing';
 import { mediaRefB as koRefB } from '../../web/src/i18n/ko/media-ref-b';
 import { mediaRefB as jaRefB } from '../../web/src/i18n/ja/media-ref-b';
+import { mediaUiB as koUiB } from '../../web/src/i18n/ko/media-ui-b';
+import { mediaUiB as jaUiB } from '../../web/src/i18n/ja/media-ui-b';
 import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
 import { AUDIO_FULL, AUDIO_NOTE, TEMPLATES } from '../src/lib/media-project-config';
 import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
@@ -133,6 +135,7 @@ FILES.ko['studio-ia-entry'] = koStudioIaEntry; FILES.ja['studio-ia-entry'] = jaS
 FILES.ko['media-entry'] = koEntry; FILES.ja['media-entry'] = jaEntry;
 FILES.ko['studio-quick-edit'] = koQuickEdit; FILES.ja['studio-quick-edit'] = jaQuickEdit;
 FILES.ko['media-ref-b'] = koRefB; FILES.ja['media-ref-b'] = jaRefB;
+FILES.ko['media-ui-b'] = koUiB; FILES.ja['media-ui-b'] = jaUiB;
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 
@@ -149,7 +152,7 @@ describe('Media Lab catalogs', () => {
 
   // 영어 문장이 키라, 새 파일이 다른 화면(Studio 등)의 키를 다른 값으로 덮어쓰면 그 화면의 문구가 조용히 바뀐다 ("Needs a look" · "{n} of {total}" 사고).
   // 이번 라운드의 새 Media 카탈로그 8개를 다른 모든 카탈로그(8개끼리 포함)와 견준다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
-  const ROUND_FILES = ['media-apply', 'media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-ref-b', 'media-scene-names', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words', 'studio-ia-entry', 'studio-quick-edit', 'studio-showcase'];
+  const ROUND_FILES = ['media-apply', 'media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-ref-b', 'media-scene-names', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-ui-b', 'media-words', 'studio-ia-entry', 'studio-quick-edit', 'studio-showcase'];
   it('the new Media Lab files do not override a key from another catalog with a different value', async () => {
     for (const lang of ['ko', 'ja'] as const) {
       const dir = resolve(__dirname, `../../web/src/i18n/${lang}`);
@@ -332,6 +335,27 @@ describe('Media Lab catalogs', () => {
     expect(director.map((n) => CATALOGS.ja[n])).toEqual(['モデルツアー', '組み立てプレビュー']);
     for (const lang of ['ko', 'ja'] as const) for (const old of ['Detail Shorts', 'Gallery Walk']) expect(CATALOGS[lang][old], `${lang} ${old}`).toBeTruthy();
     for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]['Focus shot'], lang).toBeTruthy();
+  });
+
+  it('UI changes for the Korean follow-up (6 items): template scene lines are full sentences in every language, and the new frames keep the name last', () => {
+    // 6. 장면 설명: 영어도 문장 꼴(대문자로 시작, 마침표) — ko · ja도 문장 부호로 끝난다. 옛 명사구 키는 남기지 않는다 (저장된 데이터에 이 문구는 없다: 서버가 장면 이름만 저장한다)
+    const lines = [...new Set(MEDIA_TEMPLATES.flatMap((x) => x.scenes.map((sc) => sc.summary)))];
+    expect(lines.length).toBeGreaterThanOrEqual(30);
+    for (const line of lines) {
+      expect(/^[A-Z].*\.$/.test(line), line).toBe(true);
+      expect(CATALOGS.ko[line], `ko ${line}`).toMatch(/요\.$/);
+      expect(CATALOGS.ja[line], `ja ${line}`).toMatch(/。$/);
+    }
+    for (const lang of ['ko', 'ja'] as const) for (const old of ['the finished model at a three-quarter angle', 'bricks build up', 'a slow turn with the work name', 'the whole photo', 'Quick Create', 'Change in Quick Create', 'In · {name}', 'Out · {name}', 'Loop · {name}', 'Needs {what}']) expect(CATALOGS[lang][old], `${lang} ${old}`).toBeUndefined();
+    // 5. 크레딧 칩: 틀 하나 ("Model by {name}") — 이름 자리가 맨 끝이라 조사 문제가 없다
+    for (const [k, ko, ja] of [['Model by {name}', '모델 제작: Orion', 'モデル制作: Orion'], ['Technique by {name}', '기법 고안: Orion', 'テクニック考案: Orion']] as const) {
+      expect(fill(CATALOGS.ko[k]!, { name: 'Orion' })).toBe(ko); expect(fill(CATALOGS.ja[k]!, { name: 'Orion' })).toBe(ja);
+    }
+    expect(fill('Model by {name}', { name: 'Name' })).toBe('Model by Name');
+    // 1 · 2 · 3. 버튼 · 칸 이름 · 카드 안내는 변수 없는 고정 문구
+    expect(CATALOGS.ko.Template).toBe('템플릿'); expect(CATALOGS.ja.Template).toBe('テンプレート');
+    for (const k of ['In', 'Out', 'Loop', 'Needs a work name', 'Needs a creator name', 'Needs a part count', 'Needs a work page address']) for (const lang of ['ko', 'ja'] as const) { expect(CATALOGS[lang][k], `${lang} ${k}`).toBeTruthy(); expect(CATALOGS[lang][k]).not.toContain('{'); }
+    for (const k of ['In', 'Out', 'Loop']) expect(CATALOGS.ko[k]!.length, k).toBeLessThanOrEqual(8);
   });
 
   it('the Media Lab public pages carry the LEGO trademark line in Korean and Japanese, and their descriptions do not use LEGO as an adjective', () => {

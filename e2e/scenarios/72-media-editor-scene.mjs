@@ -41,7 +41,7 @@ export default {
     const project = `${base}/studio/media/projects/${id}`;
     // 템플릿으로 시작 → 개요는 Quick Create가 먼저
     await p.goto(project); await h1(p).filter({ hasText: title }).waitFor();
-    expect(await p.getByRole('link', { name: 'Quick Create' }).getAttribute('data-variant') === 'primary', 'a template project should open in Quick Create first');
+    expect(await p.getByRole('link', { name: 'Template', exact: true }).getAttribute('data-variant') === 'primary', 'a template project should open in Quick Create first');
 
     // 2. 편집기 (MLE01): 레일 · Scene 패널 · 비율
     await p.goto(`${project}/edit?mode=fine`);

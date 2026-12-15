@@ -8,9 +8,6 @@ export const mediaTplMerge: Catalog = {
   'Opens on a slow turn with the work name, builds the model, then turns to its other side with your name and the part count. Turn the build off for quick cuts of the finished model instead.':
     '작품 이름과 함께 천천히 돌며 시작하고, 모델을 조립한 뒤 반대쪽으로 돌며 내 이름과 부품 수를 띄워요. 조립을 끄면 완성된 모델의 짧은 컷으로 바뀌어요.',
   'Opening': '오프닝',
-  'a slow turn with the work name': '작품 이름과 함께 천천히 돌아요',
-  'the model builds up, or quick cuts of it': '모델이 쌓이거나, 완성된 모델이 짧은 컷으로 나와요',
-  'a last turn with the title, your name and the part count': '제목, 내 이름, 부품 수와 함께 마지막으로 돌아요',
   'Without steps, this part shows quick cuts of the finished model. Turn on “Build the model first” for a build that shows the look, not the real order.':
     '단계가 없으면 이 부분은 완성된 모델의 짧은 컷이에요. ‘모델 먼저 조립하기’를 켜면 조립 장면이 나오지만, 실제 순서가 아니라 겉모습에 맞춘 조립이에요.',
   // Build 묶음 (Make it yours 맨 위 · 폰 템플릿 시트)

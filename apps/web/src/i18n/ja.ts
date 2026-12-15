@@ -178,3 +178,4 @@ import { mediaSceneNames } from './ja/media-scene-names'; Object.assign(ja, medi
 import { ctxSplit } from './ja/ctx-split'; Object.assign(ja, ctxSplit); // 画面ごとに意味が違い ctx で分けたキー (Remove · Title 並べ替え · Parts の Exports · 取り込み履歴の Result · 投稿の Linked work)
 import { studioBuildlog } from './ja/studio-buildlog'; Object.assign(ja, studioBuildlog); // スタジオの作品画面「概要」タブの制作記録カード (D23)
 import { mediaRefB } from './ja/media-ref-b'; Object.assign(ja, mediaRefB); // 韓国語の後続: 断片をつないでいた呼び出し側を完成した文のキーに (B1~B3 リファクタ一覧)
+import { mediaUiB } from './ja/media-ui-b'; Object.assign(ja, mediaUiB); // 韓国語の後続: UI を変えて自然になった箇所 (テキストの動きの枠 · カード案内 · クレジットの枠 · テンプレートのシーン説明)

@@ -14,12 +14,6 @@ export const mediaPhysicalP2: Catalog = {
   'One photo': '사진 한 장',
   'Any photo of your build. You pick where to look closer.': '작품을 찍은 사진이면 돼요. 가까이 볼 곳은 직접 골라요.',
   'The finished build. More photos and a video are optional.': '완성한 작품 사진이에요. 사진을 더 넣거나 영상을 넣는 건 선택이에요.',
-  'the whole photo': '사진 전체',
-  'a close-up of the spot you pick': '고른 곳이 가까이 보여요',
-  'the whole photo again, with your name': '이름과 함께 다시 사진 전체',
-  'the last progress photos': '마지막 진행 사진들',
-  'your video, if you add one': '넣은 영상 (선택)',
-  'the finished photo with your name': '이름이 든 완성 사진',
   // 장면 이름
   'Whole': '전체',
   'Point 1': '점 1',

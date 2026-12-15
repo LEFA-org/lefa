@@ -3,7 +3,5 @@ import type { Catalog } from '..';
 
 export const mediaFrame: Catalog = {
   // 템플릿 장면 설명 (마지막 장면이 360° 회전 대신 반대쪽 3/4까지 돌아요)
-  'a last turn with title and your name': '제목과 내 이름을 띄우고 마지막으로 한 번 더 돌아요',
   'Every brick lands in build order, then the finished model turns to its other side with its part count.': '브릭이 조립 순서대로 놓이고, 완성된 모델이 부품 수와 함께 반대쪽으로 돌아요.',
-  'a quarter turn with the part count': '부품 수를 띄우고 4분의 1 바퀴 돌아요',
 };

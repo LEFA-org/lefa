@@ -155,7 +155,10 @@ export default {
     // 크레딧 시작 칩 (Words)
     await p.getByTestId('mi-words-toggle').click(); await p.getByTestId('mi-credit-starts').waitFor({ timeout: 10000 });
     await p.getByTestId('mi-credit-start').first().click(); await saved(p);
-    await p.getByTestId('mi-credit-input').focus(); await p.keyboard.press('End'); await p.keyboard.type('Orion'); await saved(p);
+    // 칩은 틀 "Model by Name"을 넣고 이름 자리를 골라 둔다 — 바로 쓰면 그 자리가 바뀐다
+    expect(await p.getByTestId('mi-credit-input').inputValue() === 'Model by Name', `the chip put “${await p.getByTestId('mi-credit-input').inputValue()}” in the credit line`);
+    expect(await p.getByTestId('mi-credit-input').evaluate((i) => i.value.slice(i.selectionStart, i.selectionEnd) === 'Name' && document.activeElement === i), 'the name slot is not selected after the chip');
+    await p.keyboard.type('Orion'); await saved(p);
     await p.getByTestId('mi-credit-start').nth(1).click(); await saved(p);
     const credit = clip(snap(), 'text-credit-1').text.content; expect(/^Model by Orion/.test(credit) && /· Technique by/.test(credit), `credit: ${credit}`);
     expect(clip(snap(), 'text-credit-1').startFrame === scenesOf(snap()).at(-1).startFrame, 'the credit is not on the result scene');

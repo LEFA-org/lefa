@@ -1,7 +1,7 @@
 // 사진 템플릿 P3의 편집기 부분 (실물 창작자 · D18): Make it yours의 "Steps" 묶음(단계 목록 · 고른 단계 · 설명 · 부품 줄 · 번호 모양 · 시간 · Ending · 크레딧 바로가기) · 캐러셀 슬라이드 이동줄.
 // 편집은 모두 껍데기의 edit 하나 (되돌리기 한 단계 · 자동 저장) — 규칙은 media-scene/photo-p3의 순수 함수. 숫자는 media-physical-p3-config (TBD)
 import { ArrowLeft, ArrowRight, GripVertical, Info, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, IconButton, SegmentedControl, Textarea } from '@/ui';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
@@ -155,13 +155,34 @@ export function StepsBody() {
   );
 }
 
-/** Credit line의 시작 칩 ("Model by" · "Technique by"): 누르면 줄이 비었으면 그 말로 시작하고, 쓴 글이 있으면 " · "로 이어 붙인다 */
+/**
+ * Credit line의 시작 칩 ("Model by" · "Technique by"): 누르면 줄이 비었으면 그 틀("Model by Name")로 시작하고, 쓴 글이 있으면 " · "로 이어 붙인다.
+ * 틀의 이름 자리("Name")는 글자 칸에서 선택된 채로 두어, 바로 쓰면 그 자리가 바뀐다. 틀은 언어마다 어순이 달라 키 하나("Model by {name}")로 둔다
+ */
+const CREDIT_STARTS = [['Model by', 'Model by {name}'], ['Technique by', 'Technique by {name}']] as const;
 export function CreditStarts({ text, set }: { text: string; set: (v: string) => void }) {
   const { t } = useShellContext();
+  const group = useRef<HTMLSpanElement>(null);
+  const pending = useRef<{ text: string; from: number; to: number } | null>(null);
+  // 값이 칸에 들어간 다음에 이름 자리를 고른다 (편집은 비동기로 반영된다)
+  useEffect(() => {
+    const p = pending.current; if (!p || text !== p.text) return;
+    pending.current = null;
+    const input = group.current?.closest('[data-testid="mi-credit"]')?.querySelector('input');
+    if (input) { input.focus(); input.setSelectionRange(p.from, p.to); }
+  }, [text]);
+  const start = (tpl: string) => {
+    const MARK = '\u0000'; const name = t('Name');
+    const filled = t(tpl, { name: MARK }); const at = filled.indexOf(MARK);
+    const prefix = text.trim() ? `${text.trim()} · ` : '';
+    const next = `${prefix}${filled.replace(MARK, name)}`;
+    pending.current = { text: next, from: prefix.length + at, to: prefix.length + at + name.length };
+    set(next);
+  };
   return (
-    <span className="lf-p3-starts" role="group" aria-label={t('Credit starts')} data-testid="mi-credit-starts">
-      {([['Model by', t('Model by')], ['Technique by', t('Technique by')]] as const).map(([key, label]) => (
-        <button key={key} type="button" className="lf-p3-start" data-testid="mi-credit-start" onClick={() => set(text.trim() ? `${text.trim()} · ${label} ` : `${label} `)}>{label}</button>
+    <span ref={group} className="lf-p3-starts" role="group" aria-label={t('Credit starts')} data-testid="mi-credit-starts">
+      {CREDIT_STARTS.map(([label, tpl]) => (
+        <button key={label} type="button" className="lf-p3-start" data-testid="mi-credit-start" onClick={() => start(tpl)}>{t(label)}</button>
       ))}
     </span>
   );

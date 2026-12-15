@@ -149,7 +149,7 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
     const panel = p.locator('.lf-mle-inspector').getByTestId('panel-scene');
     await panel.getByTestId('scene-style').waitFor();
     expect(await panel.getByTestId('scene-style').innerText() === 'Architectural Gallery', `the editor shows ${await panel.getByTestId('scene-style').innerText()}`);
-    const link = panel.getByRole('link', { name: 'Change in Quick Create' });
+    const link = panel.getByRole('link', { name: 'Change in Template mode' });
     expect((await link.getAttribute('href')) === `/studio/media/projects/${id}/edit`, 'the editor link does not go to Quick Create'); // Quick Create = 편집기 Template 모드 (D5)
     // Scene 패널의 배경 견본에도 Sunny: 이름이 있고 고를 수 있다 (그다음 Brick red로 되돌린다)
     const sceneBg = panel.getByRole('radiogroup', { name: 'Background' });

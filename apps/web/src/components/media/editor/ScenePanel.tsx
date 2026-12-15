@@ -131,7 +131,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
         {/* 스타일 (영상 연출 3.3): 프로젝트 전체의 것이라 여기서는 읽기만 — 바꾸기는 편집기의 Template 모드 */}
         <div className="lf-mle-scn-row"><span>{t.ctx('Style', 'video')}</span>
           <span className="lf-style-row__value"><span data-testid="scene-style">{t(findStyle(styleOf(s))?.name ?? 'None')}</span>
-            <Link href={`/studio/media/projects/${project.id}/edit`}>{t('Change in Quick Create')}</Link></span>
+            <Link href={`/studio/media/projects/${project.id}/edit`}>{t('Change in Template mode')}</Link></span>
         </div>
         <div className="lf-mle-scn-row"><label htmlFor={id('look')}>{t('Template look')}</label>
           <span className="lf-mle-scn-pair">

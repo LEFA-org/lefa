@@ -8,9 +8,6 @@ export const mediaTplMerge: Catalog = {
   'Opens on a slow turn with the work name, builds the model, then turns to its other side with your name and the part count. Turn the build off for quick cuts of the finished model instead.':
     '作品名とともにゆっくり回って始まり、モデルを組み立ててから反対側へ回り、あなたの名前とパーツ数を見せます。組み立てをオフにすると、完成したモデルの短いカットになります。',
   'Opening': 'オープニング',
-  'a slow turn with the work name': '作品名とともにゆっくり回る',
-  'the model builds up, or quick cuts of it': 'モデルが組み上がる、または完成したモデルの短いカット',
-  'a last turn with the title, your name and the part count': 'タイトル、あなたの名前、パーツ数とともに最後に回る',
   'Without steps, this part shows quick cuts of the finished model. Turn on “Build the model first” for a build that shows the look, not the real order.':
     '組み立て手順がないと、この部分は完成したモデルの短いカットになります。「まずモデルを組み立てる」をオンにすると、実際の順番ではなく見た目だけの組み立てになります。',
   // Build グループ (Make it yours の一番上 · スマホのテンプレートシート)
