@@ -8,7 +8,7 @@ export const discover: Catalog = {
   'Only posts with a 3D model': '3D 모델이 있는 게시물만', Categories: '분류',
   'No works match these filters': '조건에 맞는 작품 없음', 'Remove a filter, or search with a different word.': '필터를 하나 빼거나 다른 말로 검색해 보세요.',
   'No posts match these filters': '조건에 맞는 게시물 없음', 'Remove a filter to see more builds.': '필터를 하나 빼면 더 많은 작품을 볼 수 있어요.',
-  'Follow creators to fill this tab': '창작자를 팔로우해 보세요', 'Log in to see who you follow': '로그인하고 팔로우 피드 보기',
+  'Follow creators to fill this tab': '팔로우한 창작자 없음', 'Log in to see who you follow': '로그인하면 보이는 팔로우 피드',
   'Posts from creators you follow show up here.': '팔로우하는 창작자의 게시물이 여기에 나와요.', 'Find creators': '창작자 찾기',
   'Nothing here yet': '아직 비어 있음', 'Be the first to post a build.': '첫 작품을 올려 보세요.',
   'Suggested creators': '추천 창작자', 'See all': '모두 보기', Creator: '창작자', 'Trending tags': '인기 태그',
@@ -28,7 +28,7 @@ export const discover: Catalog = {
   // 프로필
   'Edit profile': '프로필 편집', Featured: '대표 작품', 'Profile sections': '프로필 구역',
   'Share your first build': '첫 작품을 공유해 보세요', 'Works collect photos, a 3D model and build steps in one place.': '작품에는 사진, 3D 모델, 조립 단계가 한곳에 모여요.',
-  'You blocked {name}': '{name}님 차단 중',
+  'You blocked {name}': '{name}님을 차단함',
   'You won’t see their works, posts or comments, and they can’t comment on, like or follow anything of yours.': '이 사람의 작품, 게시물, 댓글이 보이지 않아요. 이 사람도 내 글에 댓글을 달거나 좋아요를 누를 수 없고, 나를 팔로우할 수 없어요.',
   'Share profile': '프로필 공유', 'Copy profile link': '프로필 링크 복사', 'Report profile': '프로필 신고',
   // 창작자
@@ -38,7 +38,7 @@ export const discover: Catalog = {
   // 컬렉션
   'Delete this collection? The works stay in Saved.': '이 컬렉션을 삭제할까요? 작품은 저장함에 그대로 남아요.', Collections: '컬렉션',
   'by you · shown on your profile': '내 컬렉션 · 프로필에 보임', 'by you': '내 컬렉션', 'by {name}|collection': '{name}님의 컬렉션',
-  'Use “Add to a collection” on a work to put it here.': '작품에서 ‘컬렉션에 담기’를 눌러 여기에 담아 보세요.', 'Public collections show on your profile': '프로필에 보이는 공개 컬렉션',
+  'Use “Add to a collection” on a work to put it here.': '작품에서 ‘컬렉션에 담기’를 누르면 여기에 모여요.', 'Public collections show on your profile': '프로필에 보이는 공개 컬렉션',
   'Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.': '프로필에는 다른 사람이 볼 수 있는 작품만 나와요. 컬렉션을 삭제해도 작품은 저장함에 그대로 남아요.',
   'New collection': '새 컬렉션', 'Edit collection': '컬렉션 편집', 'Castles to build': '만들고 싶은 성',
   Reorder: '순서 바꾸기', 'Reorder collections': '컬렉션 순서 바꾸기', 'Public collections show on your profile in this order.': '공개 컬렉션은 이 순서대로 프로필에 보여요.', 'Save order': '순서 저장', 'Collection order saved': '컬렉션 순서를 저장했어요',
@@ -75,7 +75,7 @@ export const discover: Catalog = {
   'Your account is deleted': '계정 삭제 완료', 'Everything you shared is gone from Lefa. Order records stay for 5 years with your details hidden. Thanks for building with us.': '공유한 모든 것이 Lefa에서 사라졌어요. 주문 기록은 개인 정보를 가린 채 5년 동안 보관돼요. 함께 만들어 주셔서 고마워요.',
   // 소개
   'About Lefa': 'Lefa 소개', 'Lefa is where people share LEGO® builds in 3D. Rotate a model, click any part to see what it is, change its pose, and pin a comment to the exact part you mean.': 'Lefa는 LEGO® 작품을 3D로 공유하는 곳이에요. 모델을 돌려 보고, 부품을 눌러 무엇인지 확인하고, 자세를 바꾸고, 말하고 싶은 부품에 정확히 댓글을 고정할 수 있어요.',
-  'What you can do': '할 수 있는 것', 'Post progress and finished builds, with photos or a 3D model from BrickLink Studio or LDraw.': '만드는 과정과 완성작을 사진이나 BrickLink Studio, LDraw의 3D 모델과 함께 올려요.',
+  'What you can do': '할 수 있는 것', 'Post progress and finished builds, with photos or a 3D model from BrickLink Studio or LDraw.': '만드는 과정과 완성작을 사진, 또는 BrickLink Studio나 LDraw로 만든 3D 모델과 함께 올려요.',
   'Leave comments pinned to parts. They follow the part through poses and new versions.': '부품에 핀 댓글을 남겨요. 자세가 바뀌거나 새 버전이 나와도 댓글은 그 부품을 따라가요.',
   'Keep the parts you own in <0>My parts</0>, see what you’re missing for any build, and export a Wanted List for BrickLink or Rebrickable.': '가진 부품을 <0>내 부품</0>에 모아 두고, 어떤 작품이든 모자란 부품을 확인하고, BrickLink나 Rebrickable용 Wanted List로 내보내요.',
   'Lefa isn’t affiliated with the LEGO Group. LEGO® is a trademark of the LEGO Group. Part data comes from the <0>LDraw parts library</0> (CC BY 4.0).': 'Lefa는 LEGO Group과 관계가 없어요. LEGO®는 LEGO Group의 상표예요. 부품 데이터는 <0>LDraw 부품 라이브러리</0>(CC BY 4.0)에서 가져와요.',
