@@ -103,3 +103,6 @@ ORDER.push('157-media-physical-p2'); Object.assign(NEEDS, { '157-media-physical-
 ORDER.push('158-media-physical-p3'); Object.assign(NEEDS, { '158-media-physical-p3': [] });
 // Media Lab 실물 창작자 "How to shoot" (D19): Media New의 한 줄 팁과 Quick의 Shooting tips 단추가 같은 안내를 연다 (여섯 템플릿 · 칩 · 대화상자 접근성 · 팁 닫기가 이 브라우저에 남고 localStorage가 막혀도 동작 · 휴대폰 시트 · ko/ja 글 넘침 없음 · axe 라이트/다크)
 ORDER.push('159-media-physical-howto'); Object.assign(NEEDS, { '159-media-physical-howto': [] });
+// 모든 화면 훑기: 라우터의 화면을 하나도 빼지 않고 맞는 로그인 상태로 열어 오류 · 실패한 요청 · axe · 휴대폰 가로 스크롤을 본다 (표: e2e/route-smoke-table.mjs, CI 검사: apps/api/test/route-smoke-table.test.ts).
+// 시드 계정(alex · samples)에 컬렉션 · 견적 · 주문 같은 고정물을 만들고 가입 계정으로 Founding 신청을 내므로 맨 뒤에 둔다 (앞 시나리오가 "비어 있음"을 가정하지 않게)
+ORDER.push('160-route-smoke'); Object.assign(NEEDS, { '160-route-smoke': ['03-signup', '04-handle'] });
