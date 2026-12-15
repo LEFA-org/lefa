@@ -58,12 +58,12 @@ export async function studioProjects(ownerId: string): Promise<StudioProject[]> 
 
 export type StudioPost = {
   id: string; kind: string; body: string; visibility: string; createdAt: string; editedAt: string | null; projectId: string | null; project: string | null; thumb: string | null;
-  likes: number; comments: number; revision: number | null; pins: number;
+  likes: number; comments: number; revision: number | null; pins: number; hidden: boolean;
 };
 
 export async function studioPosts(authorId: string): Promise<StudioPost[]> {
   const rows = await db.execute(sql`
-    select po.id, po.kind, po.body, po.visibility, po.created_at, po.edited_at, po.project_id, pr.title as project, rv.number as revision,
+    select po.id, po.kind, po.body, po.visibility, po.created_at, po.edited_at, po.project_id, pr.title as project, rv.number as revision, (po.hidden_at is not null) as hidden,
       (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = po.id order by pm.position limit 1) as thumb,
       (select count(*)::int from likes where post_id = po.id) as likes,
       (select count(*)::int from comments where target_kind = 'post' and target_id = po.id and deleted_at is null) as comments,
@@ -73,11 +73,11 @@ export async function studioPosts(authorId: string): Promise<StudioPost[]> {
   return rows.map((r) => ({
     id: r.id as string, kind: r.kind as string, body: r.body as string, visibility: r.visibility as string, createdAt: iso(r.created_at), editedAt: r.edited_at ? iso(r.edited_at) : null,
     projectId: r.project_id as string | null, project: r.project as string | null, thumb: r.thumb ? mediaUrl(r.thumb as string) : null,
-    likes: r.likes as number, comments: r.comments as number, revision: r.revision as number | null, pins: r.pins as number,
+    likes: r.likes as number, comments: r.comments as number, revision: r.revision as number | null, pins: r.pins as number, hidden: !!r.hidden,
   }));
 }
 
-export type BuildLogRow = { id: string; title: string; visibility: string; at: string; thumb: string | null };
+export type BuildLogRow = { id: string; title: string; visibility: string; hidden: boolean; at: string; thumb: string | null };
 /**
  * 작품 화면 개요 탭의 제작 기록 카드 (D23): 이 작품에 연결한 내 progress 게시물의 최근 rows개와 전체 수.
  * 기준은 studioPosts(= /studio/posts?project=&type=progress 목록)와 같다 — 초안 · 나만 보기도 세고, 순서는 고친 날 · 만든 날 최신순.
@@ -85,12 +85,12 @@ export type BuildLogRow = { id: string; title: string; visibility: string; at: s
  */
 export async function buildLogFor(ownerId: string, projectId: string, rows: number): Promise<{ total: number; rows: BuildLogRow[] }> {
   const list = await db.execute(sql`
-    select po.id, po.body, po.visibility, coalesce(po.edited_at, po.created_at) as at,
+    select po.id, po.body, po.visibility, (po.hidden_at is not null) as hidden, coalesce(po.edited_at, po.created_at) as at,
       (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = po.id order by pm.position limit 1) as thumb,
       count(*) over ()::int as total
     from posts po where po.author_id = ${ownerId} and po.project_id = ${projectId} and po.kind = 'progress'
     order by coalesce(po.edited_at, po.created_at) desc, po.id limit ${rows}`) as unknown as Row[];
-  if (list.length) return { total: list[0]!.total as number, rows: list.map((r) => ({ id: r.id as string, title: (r.body as string).split('\n')[0]!.trim(), visibility: r.visibility as string, at: iso(r.at), thumb: r.thumb ? mediaUrl(r.thumb as string) : null })) };
+  if (list.length) return { total: list[0]!.total as number, rows: list.map((r) => ({ id: r.id as string, title: (r.body as string).split('\n')[0]!.trim(), visibility: r.visibility as string, hidden: !!r.hidden, at: iso(r.at), thumb: r.thumb ? mediaUrl(r.thumb as string) : null })) };
   return { total: 0, rows: [] };
 }
 

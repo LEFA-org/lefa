@@ -29,7 +29,7 @@ export const mediaW2a: Catalog = {
   'Codes with fewer than 5 · {n}': '5回未満のコード · {n}', 'No failed exports in this period.': 'この期間に失敗した書き出しはありません。',
   // そのほか
   'Also counted': 'そのほかの指標',
-  'Make a video on a work page': '作品ページの「動画を作る」', 'Make a video in Work editor': '作品エディターの「動画を作る」', 'New project in My Media': 'マイメディアの新しいプロジェクト',
+  'Make a video on a work page': '作品ページの「動画を作る」', 'Open from the Work editor': '作品エディターから開く', 'New project in My Media': 'マイメディアの新しいプロジェクト',
   'Accounts that came back to a project': 'プロジェクトに戻ってきたアカウント', 'Projects archived': 'アーカイブしたプロジェクト',
   'Clicks count every time. Coming back means opening a project on a later day than it was made.': 'クリックは押すたびに数えます。「戻ってきた」は、作った日より後の日にプロジェクトを開いたことを指します。',
   // デバイス・ブラウザ

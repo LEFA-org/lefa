@@ -59,7 +59,7 @@ export default function StudioPosts() {
                   <td><Tag color="neutral">{t(KIND_LABEL[p.kind as keyof typeof KIND_LABEL])}</Tag></td>
                   <td>{p.project ?? <span className="lf-caption">—</span>}</td>
                   <td>{p.revision ? <span className="lf-row" style={{ gap: 6 }}><Box size={14} />v{p.revision}{p.pins ? ` · ${t.plural(p.pins, 'pin')}` : ''}</span> : <span className="lf-caption">—</span>}</td>
-                  <td>{p.visibility === 'draft' ? <Tag color="neutral" dot>{t('Draft')}</Tag> : VIS[p.visibility] && t(VIS[p.visibility]!)}</td>
+                  <td>{p.hidden ? <Tag color="warning" dot>{t('Hidden')}</Tag> : p.visibility === 'draft' ? <Tag color="neutral" dot>{t('Draft')}</Tag> : VIS[p.visibility] && t(VIS[p.visibility]!)}</td>
                   <td className="lf-caption">{agoText(t, p.editedAt ?? p.createdAt)}</td>
                   <td className="lf-sp__actions">
                     <LinkButton href={`/studio/posts/${p.id}`} size="sm">{t('Edit')}</LinkButton>

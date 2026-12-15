@@ -62,7 +62,9 @@ export default {
     // 키보드: + 확대 · 방향키 · R 돌리기 (모양 안내가 따라온다)
     await p.keyboard.press('+'); await p.keyboard.press('+');
     expect(await qe.locator('.lf-qe__pct').innerText() === '120 %', `+ does not zoom: ${await qe.locator('.lf-qe__pct').innerText()}`);
-    await p.keyboard.press('ArrowRight'); await p.keyboard.press('r');
+    await p.keyboard.press('ArrowRight');
+    await qe.locator('[role=status]').filter({ hasText: /position \d+% across, \d+% down/ }).waitFor({ state: 'attached', timeout: 3000 }); // 방향키로 옮기면 새 위치를 읽어 준다
+    await p.keyboard.press('r');
     await qe.getByRole('radiogroup', { name: 'Shape' }).getByRole('radio', { name: '16:9' }).click();
     await qe.getByText('Touching up · 16:9').waitFor({ timeout: 3000 });
     await shot(p, 'changed');
