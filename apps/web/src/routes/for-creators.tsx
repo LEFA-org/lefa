@@ -94,7 +94,7 @@ export default function ForCreators() {
         <Head id="fc-vs" eyebrow={t('Today and with Lefa')} title={t('One work instead of a pile of tools.')} />
         <div className="lf-fc-vs">
           <div className="lf-fc-vs__col">
-            <h3 className="lf-fc-vs__h">{t('Today')}</h3>
+            <h3 className="lf-fc-vs__h">{t.ctx('Today', 'landing')}</h3>
             <ul className="lf-fc-vs__list">
               {['Render the model yourself', 'Edit a promo video by hand', 'Make each social post', 'Guess where your visitors come from', 'Update sale links one by one', 'Keep a portfolio somewhere else'].map((s) => <li key={s}>{t(s)}</li>)}
             </ul>

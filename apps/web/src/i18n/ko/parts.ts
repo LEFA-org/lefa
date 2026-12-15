@@ -62,7 +62,6 @@ export const parts: Catalog = {
   'About this list': '이 목록에 대해',
   'Estimated cost': '예상 비용',
   'Prices aren’t connected yet, so there are no estimates. The parts list and exports still work.': '아직 시세가 연결되지 않아 어림값이 없어요. 부품 목록과 내보내기는 그대로 쓸 수 있어요.',
-  'Exports': '내보내기',
   'Wanted List (XML) — for BrickLink › Wanted › Upload. Unconfirmed lines carry a note.': 'Wanted List (XML) — BrickLink › Wanted › Upload용. 미확인 줄에는 메모가 붙어요.',
   'CSV — part, colour, quantity, BrickLink ID and status.': 'CSV — 부품 · 색 · 수량 · BrickLink 번호 · 상태.',
   'Visitors exported this list {n} times in the last 30 days.': '지난 30일 동안 방문자가 이 목록을 {n}번 내려받았어요.',

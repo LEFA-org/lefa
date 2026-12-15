@@ -63,7 +63,7 @@ export default function StudioProjects() {
       <QueryTabs name="status" value={tab} label={t('Work status')} tabs={[['all', t('All'), counts.all], ['draft', t('Draft'), counts.draft], ['published', t('Published'), counts.published], ...(counts.private || tab === 'private' ? [['private', t('Private'), counts.private] as [string, string, number]] : []), ['archived', t('Archived'), counts.archived]]}>
         <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
           <QuerySearch value={q} placeholder={t('Search your works')} />
-          <QuerySelect name="sort" value={sort === 'edited' ? '' : sort} label={t('Sort')} options={[['', t('Last edited')], ['title', t('Title')], ['feedback', t('Most feedback')]]} />
+          <QuerySelect name="sort" value={sort === 'edited' ? '' : sort} label={t('Sort')} options={[['', t('Last edited')], ['title', t.ctx('Title', 'sort')], ['feedback', t('Most feedback')]]} />
         </div>
         {picked.length > 0 && (
           <div className="lf-sp__bulk" role="region" aria-label={t('Selected works')}>

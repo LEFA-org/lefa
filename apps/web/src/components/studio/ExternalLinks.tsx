@@ -71,7 +71,7 @@ export function ExternalLinks({ rows, onChange, errors, onBlurRow, onAdd }: {
                     {!SALE.some(([v]) => v === value) && <option value={value}>{linkState(t, r.kind, r.saleStatus)}</option>}
                   </NativeSelect>
                 </Field>
-                <IconButton size="sm" variant="ghost" className="lf-se__xl-x" icon={<X size={16} />} aria-label={t('Remove {name}', { name })} onClick={() => onChange(rows.filter((x) => x.key !== r.key))} />
+                <IconButton size="sm" variant="ghost" className="lf-se__xl-x" icon={<X size={16} />} aria-label={t.ctx('Remove {name}', 'list', { name })} onClick={() => onChange(rows.filter((x) => x.key !== r.key))} />
                 {r.saved && (r.saved.hidden || r.saved.clicks > 0) && (
                   <p className="lf-caption lf-se__xl-note">
                     {r.saved.hidden ? <span className="lf-se__xl-hidden"><Tag color="warning" dot>{t('Hidden')}</Tag> {t('Hidden by Lefa — {reason}', { reason: t(r.saved.hidden.reason) })}{r.saved.hidden.message ? ` “${r.saved.hidden.message}”` : ''}

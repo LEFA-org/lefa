@@ -33,7 +33,6 @@ export const mediaPhysicalP2: Catalog = {
   'Focus|tab': '초점',
   // Focus points 묶음
   'Where to look closer': '가까이 볼 곳',
-  'Change photo': '사진 바꾸기',
   'Tap the photo to place a point. Drag a pin to move it.': '사진을 눌러 점을 찍어요. 핀을 끌면 옮길 수 있어요.',
   'Points · {n} of {max}': '점 · {max}개 중 {n}개',
   'Point {n}': '점 {n}',

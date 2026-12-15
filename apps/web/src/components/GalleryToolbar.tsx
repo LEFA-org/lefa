@@ -30,7 +30,7 @@ export function GalleryToolbar({ categories, total, keep, defaultSort = 'recomme
       </div>
       <div className="lf-row lf-row--wrap">
         <b style={{ fontSize: 14, fontWeight: 500 }}>{t.plural(total, 'work')}</b>
-        {applied.map((a) => <Tag key={a.k} onRemove={() => set(a.k, null)} removeLabel={t('Remove {name}', { name: a.l })}>{a.l}</Tag>)}
+        {applied.map((a) => <Tag key={a.k} onRemove={() => set(a.k, null)} removeLabel={t.ctx('Remove {name}', 'filter', { name: a.l })}>{a.l}</Tag>)}
         {applied.length > 0 && <Button variant="ghost" size="sm" onClick={() => {
           const n = new URLSearchParams(); for (const k of keep ?? ['q', 'view']) { const v = sp.get(k); if (v) n.set(k, v); }
           router.replace(path + (n.size ? `?${n}` : ''), { scroll: false });

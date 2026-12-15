@@ -23,7 +23,7 @@ export const portfolio: Catalog = {
   // 작품 순서 · 컬렉션
   'Order of works': '작품 순서', 'Featured works always come first. The rest follow this order.': '대표 작품이 늘 먼저 나오고, 나머지는 이 순서를 따라요.',
   Custom: '직접 정하기', 'Other public works show up here.': '다른 공개 작품이 여기에 보여요.', 'Works in order': '작품 순서 목록',
-  'Collections in order': '컬렉션 순서 목록', 'Edit {title}': '{title} 편집', 'unit:work': '작품 {n}개',
+  'Collections in order': '컬렉션 순서 목록', 'Edit {title}': '{title} 편집',
   // Settings › Profile
   'Arrange your portfolio in Studio': 'Studio에서 포트폴리오 꾸미기',
 };

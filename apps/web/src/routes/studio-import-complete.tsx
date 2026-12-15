@@ -59,7 +59,7 @@ export default function ImportComplete() {
               <li key={g.id}>
                 <span className="lf-im-item__thumb">{cover && !job.stats.tempCleared && <img src={cover.url} alt="" />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{g.mode === 'existing' ? dest ?? g.title : g.title}</b><span className="lf-caption">{meta}</span></span>
-                {g.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : g.status === 'done' ? <Tag color={g.mode === 'existing' ? 'success' : 'warning'} dot>{g.mode === 'existing' ? t('Updated') : g.mode === 'post' && job.source === 'instagram' ? t('Published') : t('Draft')}</Tag> : <Tag color="neutral">{t('Not created')}</Tag>}
+                {g.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : g.status === 'done' ? <Tag color={g.mode === 'existing' ? 'success' : 'warning'} dot>{g.mode === 'existing' ? t.ctx('Updated', 'status') : g.mode === 'post' && job.source === 'instagram' ? t('Published') : t('Draft')}</Tag> : <Tag color="neutral">{t('Not created')}</Tag>}
                 {href && <LinkButton href={href} size="sm">{g.mode === 'existing' ? t('Open') : t('Edit')}</LinkButton>}
               </li>
             );
