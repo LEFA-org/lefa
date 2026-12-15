@@ -1,6 +1,0 @@
-[
-  "Oldest first, from your progress posts. Photos from hidden posts are left out.::chatbot",
-  "Some photos have a different shape. They won’t line up perfectly, so a dissolve is used between photos.::chatbot",
-  "{n} of {max} · limit reached::bullet",
-  "{n} of {total} selected::ratio"
-]

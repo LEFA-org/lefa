@@ -39,7 +39,7 @@ export const mediaW1b: Catalog = {
   'Upload photos or videos': '사진이나 영상 올리기',
   'Save your changes first, then remove the file.': '먼저 바뀐 내용을 저장한 다음 파일을 빼 주세요.',
   'This project has no 3D model, photos or videos ready yet.': '이 편집 작업에는 아직 준비된 3D 모델, 사진, 영상이 없어요.',
-  'Video {n}': '동영상 {n}',
+  'Video {n}': '영상 {n}',
   'No photo or video in this scene': '이 장면에는 사진이나 영상이 없어요',
   // 영상 자르기 · 맞춤
   Fit: '맞춤',
