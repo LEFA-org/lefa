@@ -36,7 +36,7 @@ export default function ImportHistory() {
       {list.length === 0 ? <EmptyState title={counts.all ? t('No imports match') : t('No imports yet')} description={counts.all ? t('Try another filter.') : t('Bring your Instagram posts or photo folders into Lefa.')} actions={<LinkButton href={counts.all ? '/studio/import/history' : '/studio/import/new'} variant="primary">{counts.all ? t('Clear filters') : t('New import')}</LinkButton>} /> : (
         <div className="lf-sp__tablewrap">
           <table className="lf-table lf-im-table">
-            <thead><tr><th>{t('Source')}</th><th>{t('Import')}</th><th>{t('Started')}</th><th>{t('Result')}</th><th>{t('Status')}</th><th aria-label={t('Delete import')} /></tr></thead>
+            <thead><tr><th>{t('Source')}</th><th>{t('Import')}</th><th>{t('Started')}</th><th>{t.ctx('Result', 'import')}</th><th>{t('Status')}</th><th aria-label={t('Delete import')} /></tr></thead>
             <tbody>{list.map((j) => (
               <tr key={j.id}>
                 <td><span className="lf-row" style={{ gap: 8 }}><SourceIcon source={j.source} />{t(SOURCE_LABEL[j.source] ?? j.source)}</span></td>
