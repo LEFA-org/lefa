@@ -9,7 +9,7 @@
 //    Studio 업로드(lib/revision-upload)와 같은 길을 쓴다. 그 작품은 Studio · 공개 목록 · Litor 어디에도 나오지 않고 공개할 수 없다. 그것을 쓰는 마지막 프로젝트를 지우면 함께 지운다
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { DEFAULT_PERMISSIONS, mediaProjectAssets, mediaProjects, projects, type RevisionUnmatched } from '@lefa/db';
+import { DEFAULT_PERMISSIONS, mediaProjectAssets, mediaProjects, projects, type MediaProjectEntry, type RevisionUnmatched } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { recordMedia } from './media-events';
 import { contentError } from './content-filter';
@@ -22,6 +22,7 @@ import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, isDay, type ProjectSnapshot } from './media-scene';
+import { mediaV2On } from './media-v2';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
 import { parseAudioBeats, type AudioBeats } from './media-scene/beats';
 import { withWorkLink } from './media-scene/ending';
@@ -102,6 +103,16 @@ export async function listProjects(userId: string, o: ListOptions = {}): Promise
     db.execute(sql`select count(*)::int as n from media_projects where owner_id = ${userId}`) as unknown as Promise<{ n: number }[]>,
   ]);
   return { projects: rows.map(toCard), total: n?.n ?? 0, active };
+}
+
+/**
+ * 작품 화면의 "이 작품의 편집 작업" 줄 (Studio IA v2): 내 작품에 이어진 내 Media Lab 프로젝트를 최근 고친 순으로 n개 + 들어온 길(entry).
+ * 작품 화면은 Media Lab에 기대지 않는다 — v2가 꺼져 있으면 media_projects를 읽지 않고 빈 목록
+ */
+export async function workMediaProjects(userId: string, workId: string, n = 3): Promise<(ProjectCard & { entry: MediaProjectEntry | null })[]> {
+  if (!mediaV2On() || !isUuid(workId)) return [];
+  const rows = await db.execute(sql`${CARD_SELECT} where mp.owner_id = ${userId} and mp.work_id = ${workId} order by mp.updated_at desc limit ${Math.max(1, Math.min(n, 10))}`) as unknown as Row[];
+  return rows.map((r) => ({ ...toCard(r), entry: (r.entry as MediaProjectEntry | null) ?? null }));
 }
 
 // ── 한 프로젝트 (MLS04 개요 · MLS03 파일 확인)
@@ -479,11 +490,11 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
       keys.push(...await dropHiddenWorks(userId, unused.map((u) => u.id), tx));
     }
     if (uploaded.length) {
-      // 남은 프로젝트(복제본) · 작품 갤러리 · 브랜드 프리셋(로고)이 쓰지 않는 것만 — 동영상이면 포스터 이미지도
+      // 남은 프로젝트(복제본) · 작품 갤러리 · 브랜드 프리셋(로고) · 다듬은 사진의 원본(0064)으로 쓰지 않는 것만 — 동영상이면 포스터 이미지도
       const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
         where m.owner_id = ${userId} and m.id in (${sql.join(uploaded.map((u) => sql`${u.media_id}`), sql`, `)})
         and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
-        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id)`) as unknown as
+        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)`) as unknown as
         { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
       const ids = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
       if (ids.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`);
@@ -579,7 +590,7 @@ async function assetCounts(id: string, x: Exec): Promise<Record<UploadKind, numb
   return { image: n('image'), video: n('video'), audio: n('audio') };
 }
 
-/** 쓰이지 않게 된 내 media 행 · 파일(영상이면 포스터도)을 지운다 — 다른 프로젝트 · 작품 갤러리 · 브랜드 프리셋이 쓰면 남긴다 */
+/** 쓰이지 않게 된 내 media 행 · 파일(영상이면 포스터도)을 지운다 — 다른 프로젝트 · 작품 갤러리 · 브랜드 프리셋이 쓰거나 다듬은 사진의 원본이면(0064) 남긴다 */
 async function dropUnusedMedia(userId: string, ids: string[]) {
   if (!ids.length) return;
   const keys: string[] = [];
@@ -587,7 +598,7 @@ async function dropUnusedMedia(userId: string, ids: string[]) {
     const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
       where m.owner_id = ${userId} and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})
       and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
-        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id)`) as unknown as
+        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)`) as unknown as
       { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
     const del = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
     if (del.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(del.map((v) => sql`${v}`), sql`, `)})`);

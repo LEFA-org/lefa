@@ -104,4 +104,32 @@ describe.skipIf(!url)('downloading your data', () => {
     ]);
     expect(strFromU8(files['README.txt']!)).toContain('mediaLabActivity');
   });
+
+  it('adds my files no project or post uses any more (an original after a crop) under other-files/, with where each derived picture came from (Studio IA v2)', async () => {
+    const [u] = await db.insert(t.users).values({ email: `export-crop-${Date.now()}@t.local`, passwordHash: 'x' }).returning();
+    await db.insert(t.profiles).values({ userId: u!.id, displayName: 'cara' });
+    const cara = u!.id; const other = users.ana!.id;
+    const [p] = await db.insert(t.projects).values({ ownerId: cara, title: 'Tram', slug: `tr-${Date.now()}`, status: 'draft', permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const keys = { o: `media/${cara}/orig.jpg`, d: `media/${cara}/crop.jpg`, x: `media/${other}/theirs.jpg` };
+    for (const [k, v] of Object.entries(keys)) await storage.put(v, Buffer.from(`${k}-bytes`));
+    const [orig] = await db.insert(t.media).values({ ownerId: cara, kind: 'image', storageKey: keys.o, mime: 'image/jpeg', bytes: 7 }).returning();
+    const derivation = { kind: 'crop' as const, crop: { x: 0, y: 0, w: 0.5, h: 0.5 }, rotate: 90 as const };
+    const [crop] = await db.insert(t.media).values({ ownerId: cara, kind: 'image', storageKey: keys.d, mime: 'image/jpeg', bytes: 7, sourceMediaId: orig!.id, derivation }).returning();
+    await db.insert(t.media).values({ ownerId: other, kind: 'image', storageKey: keys.x, mime: 'image/jpeg', bytes: 7 }); // 남의 파일은 넣지 않는다
+    await db.insert(t.projectMedia).values({ projectId: p!.id, mediaId: crop!.id, position: 0 });
+    await db.insert(t.mediaProjects).values({ ownerId: cara, title: 'Tram promo', sourceKind: 'work', workId: p!.id, entry: { intent: 'promo', origin: 'showcase' } });
+
+    const e = await ex.requestExport(cara);
+    await ex.buildExport(e.id);
+    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${cara}/${e.id}.zip`))));
+    const data = JSON.parse(strFromU8(files['lefa-data.json']!));
+    const photoPath = data.projects[0].photos[0];
+    expect(strFromU8(files[photoPath]!)).toBe('d-bytes');
+    expect(data.otherFiles).toEqual([{ file: `other-files/${orig!.id}.jpg`, kind: 'image', created_at: expect.any(String) }]);
+    expect(strFromU8(files[`other-files/${orig!.id}.jpg`]!)).toBe('o-bytes');
+    expect(data.derivedMedia).toEqual([{ file: photoPath, source_file: `other-files/${orig!.id}.jpg`, derivation }]);
+    expect(Object.values(files).map((f) => strFromU8(f))).not.toContain('x-bytes');
+    expect(data.mediaProjects[0].entry).toEqual({ intent: 'promo', origin: 'showcase' });
+    expect(strFromU8(files['README.txt']!)).toContain('other-files/');
+  });
 });
