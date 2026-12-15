@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 export const editor: Catalog = {
   // Links 탭 (WE04 · WEM02)
   'Move {name}': '{name} 옮기기', 'Rebrickable, my store…': 'Rebrickable, 내 상점…', 'Save links': '링크 저장',
-  'unit:link needs fixing': '고칠 링크 {n}개', 'A work can have up to 8 sales and download links.': '판매 링크와 내려받기 링크는 작품 하나에 8개까지 걸 수 있어요.',
+  'unit:link needs fixing': '고칠 링크 {n}개', 'A work can have up to 8 sales and download links.': '판매 링크와 내려받기 링크를 합쳐 작품 하나에 8개까지 걸 수 있어요.',
   // 저장하지 못했을 때 (WE06)
   'Couldn’t save your changes': '변경 사항을 저장하지 못했어요', 'Couldn’t save your changes.': '변경 사항을 저장하지 못했어요.',
   'Check your connection and try again. Your edits are still here.': '연결을 확인하고 다시 시도해 주세요. 고친 내용은 그대로 남아 있어요.',

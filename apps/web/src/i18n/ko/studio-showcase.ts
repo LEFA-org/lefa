@@ -3,7 +3,7 @@ import type { Catalog } from '..';
 
 export const studioShowcase: Catalog = {
   'Showcase|tab': '사진·3D',
-  'The basics: title, description, tags and instructions.': '제목, 설명, 태그, 설명서 같은 기본 정보를 정해요.',
+  'The basics: title, description, tags and instructions.': '기본 정보인 제목, 설명, 태그, 설명서를 정해요.',
   'Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.': '사진, 표지, 3D 모델을 모아 두는 곳이에요. 방문자가 무엇을 먼저, 어떤 순서로 볼지와 3D 화면이 어떻게 보일지 정해요.',
   'Change in Showcase': '사진·3D에서 바꾸기',
   'Add in Showcase': '사진·3D에서 추가하기',

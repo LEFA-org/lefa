@@ -19,7 +19,7 @@ export const portfolio: Catalog = {
   'Publish a work to feature it on your profile.': '작품을 공개하면 프로필에 대표 작품으로 걸 수 있어요.',
   'Pick a featured work': '대표 작품 고르기', 'Only public works can be featured. {n} of {max} picked.': '전체 공개한 작품만 고를 수 있어요. {n}개를 골랐어요(최대 {max}개).',
   'Search your works': '내 작품 검색', 'Your works': '내 작품', 'No works match “{q}”.': '“{q}”에 맞는 작품이 없어요.', 'You haven’t made any works yet.': '아직 만든 작품이 없어요.',
-  'Publish it first': '공개해야 고를 수 있어요', 'Link-only works aren’t shown on your profile': '링크 공개 작품은 프로필에 보이지 않아요', 'Only you can see it': '나만 볼 수 있어요',
+  'Publish it first': '전체 공개해야 고를 수 있어요', 'Link-only works aren’t shown on your profile': '링크 공개 작품은 프로필에 보이지 않아요', 'Only you can see it': '나만 볼 수 있어요',
   // 작품 순서 · 컬렉션
   'Order of works': '작품 순서', 'Featured works always come first. The rest follow this order.': '대표 작품이 늘 먼저 나오고, 나머지는 이 순서를 따라요.',
   Custom: '직접 정하기', 'Other public works show up here.': '다른 공개 작품이 여기에 보여요.', 'Works in order': '작품 순서 목록',
