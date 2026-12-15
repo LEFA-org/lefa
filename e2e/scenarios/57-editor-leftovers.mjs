@@ -3,7 +3,7 @@
 // 키보드로 순서를 바꾼다 → 공개 페이지는 포스터로 보여 주고 스스로 틀지 않으며, 파일은 이어 받기(Range)가 된다 → 휴대폰 390px: 저장 막대 · 공개 막대가 화면 아래에 붙는다 → axe
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { editorTab, expect, publishProject } from '../lib.mjs';
+import { createWork, editorTab, expect, publishProject } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
 const video = fileURLToPath(new URL('../../apps/api/test/fixtures/media/turn-9x16.webm', import.meta.url));
 export default {
@@ -12,9 +12,8 @@ export default {
   async run({ p, b, base, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/57-${n}.png`, fullPage: true }); };
     const stamp = Date.now().toString(36);
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', `E2E Leftovers ${stamp}`); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
+    await createWork(p, { base, title: `E2E Leftovers ${stamp}`, tab: 'Overview' });
     const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.locator('#se-panel-overview figure.lf-se__shot').first().waitFor({ timeout: 10000 });

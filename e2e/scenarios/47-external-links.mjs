@@ -1,7 +1,7 @@
 // 작품의 판매 · 받기 링크 (S1 · EXT · WE04): Studio의 줄에서 더하고(https만) 순서 · 상태를 바꿔 저장 막대로 저장하고 → 공개 페이지의 "Elsewhere"가 /out을 거쳐 나간다 →
 // 사람이 누른 것만 Studio에 센다 → 다른 사람이 링크를 신고하고 운영자가 숨기면 공개 페이지에서 사라진다 → 프로필 링크는 이름 붙은 줄로 저장된다
 import { fileURLToPath } from 'node:url';
-import { editorTab, publishProject } from '../lib.mjs';
+import { createWork, editorTab, publishProject } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 export default {
@@ -19,9 +19,8 @@ export default {
     };
 
     // 사진 있는 프로젝트를 만든다
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', `E2E Links ${stamp}`); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
+    await createWork(p, { base, title: `E2E Links ${stamp}`, tab: 'Overview' });
     const projectId = p.url().match(/projects\/([0-9a-f-]{36})/)[1];
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });

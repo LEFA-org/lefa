@@ -6,6 +6,7 @@ import { StepHead } from '@/components/import/Bits';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
+import { importOutcome } from '@/lib/import-outcome';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
@@ -37,6 +38,7 @@ export default function ImportComplete() {
     </div>
   );
   const nItems = items.filter((i) => i.status === 'imported').length;
+  const next = importOutcome(groups);
   return (
     <div className="lf-stack lf-im-page" style={{ gap: 20 }}>
       <StepHead step={5} title={job.status === 'failed' ? t('Import failed') : job.status === 'partial' ? t('Import partly done') : t('Import complete')}
@@ -68,7 +70,8 @@ export default function ImportComplete() {
       {job.status !== 'failed' && <Alert tone="info" title={job.source === 'instagram' ? t('Your works aren’t public yet') : t('Drafts aren’t public yet')}>{t('Open each work in Studio to add a 3D model or parts list if you have one, then publish.')}</Alert>}
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
         {failed.length > 0 && <Button variant="primary" leadingIcon={<RotateCcw size={16} />} loading={busy} onClick={() => void retry()}>{t('Retry failed items')}</Button>}
-        <LinkButton href="/studio/projects?status=draft" variant={failed.length ? 'secondary' : 'primary'}>{t('View drafts')}</LinkButton>
+        {/* F3: 작품 하나 → 그 작품의 사진·3D, 여럿 → 초안 목록, 게시물만 → Posts */}
+        <LinkButton href={next.href} variant={failed.length ? 'secondary' : 'primary'}>{t(next.label)}</LinkButton>
         <LinkButton href="/studio/import/new">{t('Import more creations')}</LinkButton>
       </div>
     </div>

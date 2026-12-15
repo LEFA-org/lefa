@@ -1,4 +1,5 @@
 // 프로젝트 목록에서 초안 여러 개를 골라 한 번에 공개한다 — 처음 공개라 권리 확인을 한 번만, 사진도 모델도 없는 것은 이유와 함께 남는다
+import { createWork } from '../lib.mjs';
 import { fileURLToPath } from 'node:url';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
 const shot = async (p, n) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${process.env.E2E_ARTIFACTS ?? '.e2e-artifacts'}/45-${n}.png` }); };
@@ -7,9 +8,8 @@ export default {
   tags: ['studio'],
   async run({ p, base, expect }) {
     const make = async (title, withPhoto) => {
-      await p.goto(`${base}/studio/projects/new`);
-      await p.fill('input[name=title]', title); await p.selectOption('select[name=category]', 'Vehicles');
-      await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+      // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
+      await createWork(p, { base, title, tab: 'Overview' });
       if (withPhoto) { await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo); await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 }); }
     };
     await make('E2E Bulk A', true); await make('E2E Bulk B', true); await make('E2E Bulk Empty', false);
