@@ -37,7 +37,8 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
 }) {
   const t = useT(); const { toast } = useToast();
   const w = apply.work;
-  const [as, setAs] = useState<As>(intent === 'cover' ? 'cover' : 'gallery');
+  // 홍보물(promo)은 기본이 내려받기만 (스펙 §5.1-5) — 고른 것 없이 열고, 사용자가 직접 골라야 Apply가 켜진다
+  const [as, setAs] = useState<As | null>(intent === 'promo' ? null : intent === 'cover' ? 'cover' : 'gallery');
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ code: ApplyCode; params?: Record<string, number> } | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -46,11 +47,11 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
   const [done, setDone] = useState<{ as: As; mediaId: string } | null>(null);
   const back = workReturnHref(w.id, origin ?? 'showcase', mediaProjectId);
   const applied = apply.applied ?? (done ? { mediaId: done.mediaId, inGallery: true, isCover: done.as === 'cover' } : null);
-  const already = done?.as === as || (!!applied && (as === 'cover' ? applied.isCover && apply.gallery[0]?.id === applied.mediaId : applied.inGallery));
+  const already = !!as && (done?.as === as || (!!applied && (as === 'cover' ? applied.isCover && apply.gallery[0]?.id === applied.mediaId : applied.inGallery)));
   const RESULT = '__result';
   const ids = apply.gallery.map((g) => g.id);
   const resultId = applied?.mediaId ?? RESULT;
-  const after = afterApply(ids, w.coverId, resultId, as);
+  const after = afterApply(ids, w.coverId, resultId, as ?? 'gallery');
   const now = compareStrip(ids, RETURN_CONFIG.compareThumbs);
   const next = compareStrip(after.ids, RETURN_CONFIG.compareThumbs, resultId);
   const byId = new Map(apply.gallery.map((g) => [g.id, g]));
@@ -151,8 +152,8 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
           ))}
         </div>
         {strip(t('Now'), now, w.coverId, 'now')}
-        {strip(t('After you apply'), next, after.coverId, 'after')}
-        <p className="lf-caption">{as === 'cover' ? t('The old cover stays in the gallery. The original photo isn’t replaced.') : t('The cover stays as it is.')}</p>
+        {as && strip(t('After you apply'), next, after.coverId, 'after')}
+        {as && <p className="lf-caption">{as === 'cover' ? t('The old cover stays in the gallery. The original photo isn’t replaced.') : t('The cover stays as it is.')}</p>}
       </>}
 
       {offline && <Alert tone="danger" title={t('Couldn’t apply it. Check your connection and try again.')} />}
@@ -168,7 +169,7 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
         </div>
       ) : !conflict && (
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-          <Button variant="primary" loading={busy} disabled={!saved || busy} onClick={() => void run(as)} data-testid="apply-run">{t('Apply to {work}', { work: w.title })}</Button>
+          <Button variant="primary" loading={busy} disabled={!saved || busy || !as} onClick={() => as && void run(as)} data-testid="apply-run">{t('Apply to {work}', { work: w.title })}</Button>
           <LinkButton href={back} variant="ghost" data-testid="apply-not-now">{t('Not now')}</LinkButton>
         </div>
       )}
