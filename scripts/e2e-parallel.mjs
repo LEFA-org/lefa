@@ -5,7 +5,7 @@
 //   --plan             나누기만 보여 주고 돌리지 않는다
 //   --bail N           인스턴스마다 N번째 실패에서 멈춘다 (인스턴스끼리는 서로 모른다)
 //   --update-timings   끝나고 통과한 시나리오의 시간을 e2e/timings.json에 다시 쓴다
-//   --drop             끝나고 임시 DB(lefa_e2e_p1…)를 지운다 (안 지우면 다음 실행이 마이그레이션을 건너뛰어 조금 빠르다)
+//   --drop             끝나고 임시 DB(lefa_e2e_<tag>1…)를 지운다 (안 지우면 다음 실행이 마이그레이션을 건너뛰어 조금 빠르다)
 // 앞 시나리오가 만든 상태를 선언 없이 쓰는 시나리오는 나눈 뒤 깨질 수 있다. 직렬 결과와 다르면 그 시나리오를 NEEDS에 적는다 (e2e/plan.mjs).
 import { execFileSync, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,6 +18,8 @@ const arg = (name) => { const i = process.argv.indexOf(name); return i < 0 ? nul
 const has = (name) => process.argv.includes(name);
 const shardCount = Math.max(1, Number.parseInt(arg('--shards') ?? '', 10) || 3);
 const bail = has('--bail') ? Math.max(1, Number.parseInt(arg('--bail') ?? '', 10) || 1) : 0;
+// E2E_PARALLEL_TAG: 임시 DB · 저장소 · 스크린샷 이름의 접두어 (기본 p → lefa_e2e_p1…). 다른 에이전트의 병렬 실행과 이름이 겹치지 않게 (예: s8 → lefa_e2e_s81…)
+const tag = process.env.E2E_PARALLEL_TAG || 'p';
 const portBase = Number.parseInt(arg('--port-base') ?? '', 10) || 3400; // API 3401… · 웹 3501… (개발 3000/3100 · 프리뷰 3930/3110~ · 격리 3201/3301과 겹치지 않는다)
 
 // 1. 나누기 -------------------------------------------------------------------------------------------------------
@@ -57,8 +59,8 @@ const lines = shards.map(() => []); const fails = shards.map(() => []);
 const children = shards.map((s, i) => {
   const n = i + 1;
   mkdirSync(join(root, `.storage-e2e/p${n}`), { recursive: true });
-  const childEnv = { ...env, E2E_DB_NAME: `lefa_e2e_p${n}`, E2E_API_PORT: String(portBase + n), E2E_WEB_PORT: String(portBase + 100 + n),
-    E2E_STORAGE_DIR: `.storage-e2e/p${n}`, E2E_ARTIFACTS: `.e2e-artifacts/p${n}`, E2E_TIMINGS: join(tmp, `p${n}.json`) };
+  const childEnv = { ...env, E2E_DB_NAME: `lefa_e2e_${tag}${n}`, E2E_API_PORT: String(portBase + n), E2E_WEB_PORT: String(portBase + 100 + n),
+    E2E_STORAGE_DIR: `.storage-e2e/${tag}${n}`, E2E_ARTIFACTS: `.e2e-artifacts/${tag}${n}`, E2E_TIMINGS: join(tmp, `p${n}.json`) };
   const args = ['scripts/e2e-isolated.mjs', '--only', s.owned.join(','), ...(bail ? ['--bail', String(bail)] : [])];
   return new Promise((resolve) => setTimeout(() => { // 한꺼번에 뜨면 시작이 서로를 느리게 한다 — 조금씩 어긋나게 시작한다
     const c = spawn('node', args, { cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
@@ -103,6 +105,6 @@ if (has('--update-timings')) {
 }
 if (has('--drop')) {
   const admin = new URL(env.DATABASE_URL); admin.pathname = '/postgres';
-  for (let n = 1; n <= shardCount; n++) { try { execFileSync('psql', [admin.toString(), '-c', `drop database if exists lefa_e2e_p${n}`], { stdio: 'ignore' }); } catch { console.log(`lefa_e2e_p${n} 지우지 못함`); } }
+  for (let n = 1; n <= shardCount; n++) { try { execFileSync('psql', [admin.toString(), '-c', `drop database if exists lefa_e2e_${tag}${n}`], { stdio: 'ignore' }); } catch { console.log(`lefa_e2e_${tag}${n} 지우지 못함`); } }
 }
 process.exit(exits.every((e) => e.code === 0) ? 0 : 1);
