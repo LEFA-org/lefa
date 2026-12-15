@@ -17,7 +17,7 @@ export const studioQuickEdit: Catalog = {
   'Or press and hold the photo to see the original.': '写真を長押しすると元の写真が表示されます。',
   'Original|shape': '元の比率',
   'The gallery shows photos at 4:3. Other shapes are for posts.': 'ギャラリーでは写真が 4:3 で表示されます。ほかの形は投稿用です。',
-  '{shape} · zoom {zoom}% · turned {deg}°': '{shape} · 拡大 {zoom}% · {deg}°回転',
+  '{shape} · zoom {zoom}% · turned {deg}° · position {x}% across, {y}% down': '{shape} · 拡大 {zoom}% · {deg}°回転 · 位置 横{x}% 縦{y}%',
   'Turn|photo': '回転',
   'Turn 90°': '90°回転',
   'Turns the photo clockwise. Press R on a keyboard.': '写真を時計回りに回します。キーボードでは R でも回せます。',
