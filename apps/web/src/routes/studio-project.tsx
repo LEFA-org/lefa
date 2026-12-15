@@ -1,4 +1,4 @@
-import { AlertTriangle, Archive, CircleHelp, Clapperboard, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Import, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, CircleHelp, Clapperboard, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Image as ImageIcon, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { Alert, Breadcrumb, Button, IconButton, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
@@ -85,8 +85,8 @@ export default function EditProject() {
   const [touring, setTouring] = useState(false);
   useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tourSteps: TourStep[] = [
-    { target: '#se-tab-overview', title: t('Overview'), body: t('The basics: title, description, cover and photos. This is what people see first.') },
-    { target: '#se-tab-showcase', title: t('Showcase'), body: t('Upload the 3D model and choose how it looks: starting view, background and auto-rotate.') },
+    { target: '#se-tab-overview', title: t('Overview'), body: t('The basics: title, description, tags and instructions.') },
+    { target: '#se-tab-showcase', title: t.ctx('Showcase', 'tab'), body: t('Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.') },
     { target: '#se-tab-parts', title: t('Parts'), body: t('Lefa reads the parts list from your model. Check the lines it isn’t sure about, then export a Wanted list.') },
     { target: '#se-tab-links', title: t('Links'), body: t('Add where people can get the instructions or buy the build: your shop, Rebrickable or a free download.') },
     { target: '#se-tab-publish', title: t('Publish'), body: t('Choose who can see this work, then publish it. A draft stays private until you do.') },
@@ -268,7 +268,7 @@ export default function EditProject() {
         <TabList aria-label={t('Work sections')}>
           {TABS.map(([k, l]) => (
             <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k}`}>
-              {t(l)}{attention[k] && <span className="lf-se__tabdot" data-tone={attention[k]}><span className="lf-visually-hidden"> · {t(attention[k] === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
+              {k === 'showcase' ? t.ctx(l, 'tab') : t(l)}{attention[k] && <span className="lf-se__tabdot" data-tone={attention[k]}><span className="lf-visually-hidden"> · {t(attention[k] === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
             </Tab>
           ))}
         </TabList>
@@ -281,8 +281,15 @@ export default function EditProject() {
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Basics')}>
               <div><h2 className="lf-h2">{t('Basics')}</h2><p className="lf-caption">{t('Shown on the work page and in the gallery.')}</p></div>
               <ProjectFields v={p} form={FORM} onChange={touch} />
-              <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} />
-              <div><LinkButton href={`/studio/import/new?project=${p.id}`} size="sm" variant="ghost" icon={<Import size={16} />}>{t('Import to this work')}</LinkButton></div>
+              {/* 사진 · 표지 · 순서는 사진·3D 탭으로 옮겼다 (Studio IA v2) — 여기는 표지만 보여 주고 그 탭으로 보낸다 */}
+              <div className="lf-row lf-se__coverrow">
+                <span className="lf-thumb lf-se__coverthumb">{draftCover ? <img src={draftCover.url} alt={t('Cover')} /> : <ImageIcon size={20} aria-hidden />}</span>
+                <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
+                  <span className="lf-se__label">{t('Cover')}</span>
+                  <span className="lf-caption">{[draftCover ? null : t('No cover yet'), own.length || versions.length ? t('Showcase items · {n}', { n: own.length + (versions.length ? 1 : 0) }) : null].filter(Boolean).join(' · ')}</span>
+                </span>
+                <Button size="sm" variant="secondary" onClick={() => goTab('showcase')}>{t(draftCover ? 'Change in Showcase' : 'Add in Showcase')}</Button>
+              </div>
             </section>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Instructions')}><InstructionsVersions projectId={p.id} pdfs={pdfs} versions={versions} /></section>
             <LinksField projectId={p.id} links={links} />
@@ -306,26 +313,32 @@ export default function EditProject() {
         </div>
       </div>
 
-      {/* ── Showcase (WE02 · WE06): 큰 3D | 기본 시점 · 돌기 · 배경 · 못 불러올 때 */}
+      {/* ── 사진·3D (Studio IA v2 · FT-IA-A1 ~ AM3 · WE02 · WE06): 고른 자료의 큰 미리보기 | 전시 자료 목록. 3D 모델을 고르면 3D 미리보기 · 버전 | 방문자용 3D 표시 */}
       <div {...panel('showcase')}>
-        <div className="lf-se__grid lf-se__grid--wide">
-          <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
-            {sel?.capabilities?.view3d && seen.has('showcase') ? (
-              <div className="lf-stack" style={{ gap: 8 }}>
-                <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={460} camera={sel.camera} controls speed={(now.rotateSpeed || p.showcase.speed) as 'slow' | 'medium' | 'fast'}
-                  background={(now.background || p.showcase.background) as 'studio_light' | 'studio_dark' | 'transparent'} poster={draftCover?.url ?? null} edges={previewEdges}>
-                  {/* 방문자용 테두리를 바로 보여 준다 (VE05) */}
-                  <span className="lf-mp__badge"><Eye size={14} aria-hidden />{t('Preview · Edges {level}', { level: t.ctx(EDGE_LABEL[previewEdges], 'edges') })}</span>
-                  <button type="button" className="lf-mp__btn" onClick={async () => {
-                    const shot = stage.current?.snapshot(); if (!shot) return;
-                    const r = await saveSnapshot(p.id, shot, true); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
-                  }}><Camera size={14} />{t('Use this view as cover')}</button>
-                </ModelPreview>
-                <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. The view you set here is what visitors see first.')}</p>
-              </div>
-            ) : !sel && !busy && (
-              <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span><b>{t('No 3D model yet')}</b><span className="lf-caption">{t('Upload a BrickLink Studio or LDraw file below. Photos alone are fine too — this tab is only for the 3D view.')}</span></div>
-            )}
+        <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`}
+          model={sel ? { number: sel.number, status: 'ready', current: sel.isCurrent, next: latest && latest.id !== sel.id && latest.status !== 'ready' && latest.number > sel.number ? { number: latest.number, failed: latest.status === 'failed' } : null }
+            : latest ? { number: latest.number, status: latest.status, current: latest.isCurrent } : null}
+          addModel={versions.length === 0 ? <ModelUpload projectId={p.id} first button={own.length ? 'secondary' : 'primary'} /> : null}
+          modelStage={sel?.capabilities?.view3d && seen.has('showcase') ? (
+            <div className="lf-stack" style={{ gap: 8 }}>
+              <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={460} camera={sel.camera} controls speed={(now.rotateSpeed || p.showcase.speed) as 'slow' | 'medium' | 'fast'}
+                background={(now.background || p.showcase.background) as 'studio_light' | 'studio_dark' | 'transparent'} poster={draftCover?.url ?? null} edges={previewEdges}>
+                {/* 방문자용 테두리를 바로 보여 준다 (VE05) */}
+                <span className="lf-mp__badge"><Eye size={14} aria-hidden />{t('Preview · Edges {level}', { level: t.ctx(EDGE_LABEL[previewEdges], 'edges') })}</span>
+                {/* 지금 각도를 그림으로 (표지) — 모델 · 버전 · 기본 시점은 바뀌지 않는다 */}
+                <button type="button" className="lf-mp__btn" onClick={async () => {
+                  const shot = stage.current?.snapshot(); if (!shot) return;
+                  const r = await saveSnapshot(p.id, shot, true, { revisionId: sel.id }); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
+                }}><Camera size={14} />{t('Use this view as cover')}</button>
+              </ModelPreview>
+              <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. Use this view as cover saves a picture; the model doesn’t change.')}</p>
+            </div>
+          ) : (
+            <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span>
+              <b>{busy ? t('Converting') : sel ? t('No 3D view for this file') : latest ? t('v{v} upload stopped', { v: latest.number }) : null}</b>
+              <span className="lf-caption">{busy ? t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.') : sel ? t('Not available for this file') : latest?.failure?.message}</span></div>
+          )}
+          modelPanel={
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
               <div className="lf-row lf-row--between">
                 <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2><p className="lf-caption">{t('What works in 3D depends on how well we could read your file.')}</p></div>
@@ -361,7 +374,7 @@ export default function EditProject() {
                   {sel.capabilities?.steps && seen.has('showcase') && <StepImagesField key={`steps-${sel.id}`} revisionId={sel.id} />}
                 </>
               )}
-              <ModelUpload projectId={p.id} first={versions.length === 0} />
+              {versions.length > 0 && <ModelUpload projectId={p.id} first={false} />}
               {litorUi && (
                 <div className="lf-se__litor">
                   <div><div className="lf-row" style={{ gap: 8 }}><span className="lf-se__rowtitle">{t('Open in Litor')}</span><Tag color="neutral">{t('Soon')}</Tag></div><div className="lf-caption">{t('Edit this model in the Litor desktop app · compatible models only')}</div></div>
@@ -369,45 +382,47 @@ export default function EditProject() {
                 </div>
               )}
             </section>
-          </div>
-          <aside className="lf-stack lf-se__side" aria-label={t('Showcase settings')} role="region">
-            {/* 기본 시점 (05-06): 프로젝트 3D 탭 · 이 버전을 붙인 게시물이 이 시점으로 열린다. 버전마다 바로 저장 */}
-            <section className="lf-panel lf-stack" aria-label={t('Default view')} style={{ gap: 10 }}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Default view')}</h2>
-              <p className="lf-caption">{t('The angle visitors see when the 3D view opens.')}</p>
-              {sel?.capabilities?.view3d ? <>
-                <div className="lf-row" style={{ gap: 8 }}>
-                  <Button size="sm" variant="primary" leadingIcon={<Maximize size={14} />} onClick={async () => {
-                    const cam = stage.current?.camera(); if (!cam) return;
-                    const r = await setDefaultView(sel.id, cam); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
-                  }}>{t('Use this angle')}</Button>
-                  {sel.camera && <Button size="sm" variant="secondary" onClick={async () => {
-                    const r = await setDefaultView(sel.id, null); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh(); stage.current?.reset();
-                  }}>{t('Reset')}</Button>}
-                </div>
-                <span className="lf-caption lf-row" style={{ gap: 6 }}>{sel.camera ? <><CircleCheck size={14} className="lf-ok" aria-hidden />{t('Saved for v{v}', { v: sel.number })}</> : t('Automatic — the whole model, from the front corner')}</span>
-              </> : <span className="lf-caption">{t('Upload a 3D model to choose the angle.')}</span>}
-            </section>
-            <section className="lf-panel lf-stack" aria-label={t('Auto-rotate')} style={{ gap: 10 }}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Auto-rotate')}</h2>
-              <RotateFields autoRotate={p.showcase.autoRotate} speed={p.showcase.speed} form={FORM} onChange={touch} />
-            </section>
-            <section className="lf-panel lf-stack" aria-label={t('Edges for visitors')} style={{ gap: 10 }}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Edges for visitors')}</h2>
-              <EdgesField initial={p.showcase.edges} form={FORM} onChange={touch} />
-            </section>
-            <section className="lf-panel lf-stack" aria-label={t('Background')} style={{ gap: 10 }}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Background')}</h2>
-              <BackgroundField initial={p.showcase.background} form={FORM} onChange={touch} />
-            </section>
-            <section className="lf-panel lf-stack" aria-label={t('If the 3D view can’t load')} style={{ gap: 10 }}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('If the 3D view can’t load')}</h2>
-              <p className="lf-caption">{t('Visitors see your cover photo instead, with a Try again button.')}</p>
-              {draftCover ? <span className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 64, height: 48, flex: 'none' }}><img src={draftCover.url} alt="" /></span>{t('Cover photo')}</span>
-                : <span className="lf-row lf-caption" style={{ gap: 8 }}>{t('No cover yet.')} <button type="button" className="lf-link" onClick={() => goTab('overview')}>{t('Add one in Overview')}</button></span>}
-            </section>
-          </aside>
-        </div>
+          }
+          modelSide={
+            <aside className="lf-stack lf-se__side" aria-label={t('Showcase settings')} role="region">
+              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D display for visitors')}</h2>
+              {/* 기본 시점 (05-06): 프로젝트 3D 탭 · 이 버전을 붙인 게시물이 이 시점으로 열린다. 버전마다 바로 저장 */}
+              <section className="lf-panel lf-stack" aria-label={t('Default view')} style={{ gap: 10 }}>
+                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Default view')}</h2>
+                <p className="lf-caption">{t('The angle visitors see when the 3D view opens.')}</p>
+                {sel?.capabilities?.view3d ? <>
+                  <div className="lf-row" style={{ gap: 8 }}>
+                    <Button size="sm" variant="primary" leadingIcon={<Maximize size={14} />} onClick={async () => {
+                      const cam = stage.current?.camera(); if (!cam) return;
+                      const r = await setDefaultView(sel.id, cam); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
+                    }}>{t('Use this angle')}</Button>
+                    {sel.camera && <Button size="sm" variant="secondary" onClick={async () => {
+                      const r = await setDefaultView(sel.id, null); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh(); stage.current?.reset();
+                    }}>{t('Reset')}</Button>}
+                  </div>
+                  <span className="lf-caption lf-row" style={{ gap: 6 }}>{sel.camera ? <><CircleCheck size={14} className="lf-ok" aria-hidden />{t('Saved for v{v}', { v: sel.number })}</> : t('Automatic — the whole model, from the front corner')}</span>
+                </> : <span className="lf-caption">{t('Upload a 3D model to choose the angle.')}</span>}
+              </section>
+              <section className="lf-panel lf-stack" aria-label={t('Auto-rotate')} style={{ gap: 10 }}>
+                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Auto-rotate')}</h2>
+                <RotateFields autoRotate={p.showcase.autoRotate} speed={p.showcase.speed} form={FORM} onChange={touch} />
+              </section>
+              <section className="lf-panel lf-stack" aria-label={t('Edges for visitors')} style={{ gap: 10 }}>
+                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Edges for visitors')}</h2>
+                <EdgesField initial={p.showcase.edges} form={FORM} onChange={touch} />
+              </section>
+              <section className="lf-panel lf-stack" aria-label={t('Background')} style={{ gap: 10 }}>
+                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Background')}</h2>
+                <BackgroundField initial={p.showcase.background} form={FORM} onChange={touch} />
+              </section>
+              <section className="lf-panel lf-stack" aria-label={t('If the 3D view can’t load')} style={{ gap: 10 }}>
+                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('If the 3D view can’t load')}</h2>
+                <p className="lf-caption">{t('Visitors see your cover photo instead, with a Try again button.')}</p>
+                {draftCover ? <span className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 64, height: 48, flex: 'none' }}><img src={draftCover.url} alt="" /></span>{t('Cover photo')}</span>
+                  : <span className="lf-caption">{t('No cover yet.')} {t('Turn the model to a good angle and press Use this view as cover. It becomes the first picture visitors see.')}</span>}
+              </section>
+            </aside>
+          } />
       </div>
 
       {/* ── Parts (D3 · PT01 ~ PT06): 부품 확인 · 내보내기 · 어림값 · Litor 버전 상태 | 누가 보는지 · 쇼케이스 / 조립 가능 */}
@@ -487,7 +502,7 @@ export default function EditProject() {
                 {p.visibility === 'unlisted' && <Button variant="secondary" loading={publishing} onClick={() => publish('public')}>{t('Make public')}</Button>}
               </> : <>
                 <Button variant="primary" loading={publishing} disabled={!rightsOk || !hasBody} onClick={() => publish()}>{t(p.visibility === 'unlisted' ? 'Publish as Link-only' : 'Publish as Public')}</Button>
-                {!hasBody ? <Button variant="secondary" onClick={() => goTab('overview')}>{t('Go to Overview')}</Button> : <LinkButton href={`/projects/${p.id}`}>{t('Preview')}</LinkButton>}
+                {!hasBody ? <Button variant="secondary" onClick={() => goTab('showcase')}>{t('Go to Showcase')}</Button> : <LinkButton href={`/projects/${p.id}`}>{t('Preview')}</LinkButton>}
               </>}
             </div>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Visibility and permissions')}>

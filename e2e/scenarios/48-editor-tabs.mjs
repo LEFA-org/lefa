@@ -72,13 +72,13 @@ export default {
     await p.goto(`${editor}?tab=publish`);
     await p.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 5000 });
 
-    // Showcase: 모델을 올리고, 천천히 돌기는 처음부터 켜져 있다
+    // Showcase: 모델을 올리고, 천천히 돌기는 처음부터 켜져 있다 (방문자용 3D 표시는 3D 모델을 골랐을 때 보인다)
     await editorTab(p, 'Showcase');
     const rotate = p.getByRole('region', { name: 'Auto-rotate' }).getByRole('switch', { name: 'Turn slowly when the view opens' });
-    expect(await rotate.isChecked(), 'auto-rotate is not on by default');
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByRole('button', { name: 'Use this angle' }).waitFor({ timeout: 60000 });
+    expect(await rotate.isChecked(), 'auto-rotate is not on by default');
     await p.getByRole('toolbar', { name: 'View' }).getByRole('button', { name: 'Reset view' }).click();
     // 배경 · 빠르기 (D1 WE02)는 저장 막대로
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio dark' }).click();

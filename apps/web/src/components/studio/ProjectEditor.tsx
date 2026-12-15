@@ -1,7 +1,9 @@
-import { Blocks, Camera, ChevronLeft, ChevronRight, CloudUpload, FileText, Globe, ImagePlus, Images, Link2, Play, Plus, Star, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Blocks, Box, Camera, CloudUpload, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { Alert, Button, Dialog, Field, IconButton, Input, Tag, Tooltip, useToast } from 'ultima-ds';
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
+import AppLink from '@/components/Link';
+import { LinkButton } from '@/components/LinkButton';
 import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeProjectPhoto, reorderProjectPhotos, setCover, uploadModel, type ActionState } from '@/actions/studio';
 import type { MediaChanges } from '@api/lib/published-media';
 import type { MediaRef } from '@api/lib/view';
@@ -63,42 +65,84 @@ export function UnpublishedChanges({ projectId, changes }: { projectId: string; 
 const MAX_VIDEO_MB = 100;
 const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+// 자료 종류 (스펙 §4.3 "렌더를 실제 사진으로 표시하지 않음"): media.kind로 가른다 — render · snapshot은 3D 화면을 뜬 그림
+type ItemKind = 'photo' | 'render' | 'video';
+const kindOf = (m: MediaRef): ItemKind => (m.kind === 'video' ? 'video' : m.kind === 'render' || m.kind === 'snapshot' ? 'render' : 'photo');
+const KIND_NAME: Record<ItemKind, string> = { photo: 'Photo {n}', render: '3D render {n}', video: 'Video {n}' };
+const KIND_TAG: Record<ItemKind, string> = { photo: 'Photo', render: '3D render', video: 'Video' };
+const KIND_ICON = { photo: Camera, render: Box, video: Play } as const;
 
-/** 표지(크게) + 갤러리 줄 — 사진 · 동영상을 올리고, 표지로 정하고(사진만), 순서를 바꾸고, 지운다 */
-export function CoverGallery({ projectId, media, coverId, changes = null }: { projectId: string; media: MediaRef[]; coverId: string | null; changes?: MediaChanges | null }) {
+/** 사진·3D 탭의 3D 모델 줄 (모델 버전이 하나라도 있을 때) — 보여 주는(고른) 버전과 상태, next = 그 뒤에 올리는 중이거나 멈춘 새 버전 */
+export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' | 'ready' | 'failed'; current: boolean; next?: { number: number; failed: boolean } | null };
+
+/**
+ * 사진·3D 탭 (Studio IA v2 · FT-IA-A1 ~ AM3): 왼쪽 = 고른 자료의 큰 미리보기와 그 자료의 동작, 오른쪽 = 전시 자료 목록(사진 · 렌더 · 동영상 · 3D 모델).
+ * 고르기(테두리)와 표지(별 배지)는 다르다 — 골라도 표지는 그대로이고, 표지는 Set as cover로만 바뀐다(누를 때 본 표지를 함께 보내 다른 탭이 바꿨으면 쓰지 않는다).
+ * 순서: 끌어 놓기 · 고른 줄의 ↑ ↓ · 어느 줄에서나 Alt+↑/↓ · ⋯의 Move up / Move down(휴대폰은 끌지 않고). 표지를 빼면 다음 표지가 누구인지 먼저 묻는다.
+ * 3D 모델을 고르면 modelStage(미리보기) · modelPanel(버전 · 올리기) · modelSide(방문자용 3D 표시)를 보인다 — 뒤 둘은 폼 칸이 있어 늘 그려 두고 숨긴다.
+ * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5) · Media Lab에서 편집(S7)이 들어올 자리다
+ */
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide }: {
+  projectId: string; media: MediaRef[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
+  /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
+  addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
+}) {
   const t = useT();
   const fresh = new Set(changes?.added ?? []); const gone = changes?.removed ?? [];
-  const input = useRef<HTMLInputElement>(null); const replace = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [pending, run] = useAct();
-  const cover = media.find((m) => m.id === coverId) ?? null;
-  // 순서 바꾸기 (04-05): 끌어 놓거나 ← → 버튼으로. 바로 보이고, 서버가 거절하면 다시 읽는 순서로 돌아간다
+  const { toast } = useToast(); const router = useRouter();
+  // 순서 바꾸기 (04-05): 바로 보이고, 서버가 거절하면 다시 읽는 순서로 돌아간다
   const [order, setOrder] = useState(() => media.map((m) => m.id));
   useEffect(() => setOrder(media.map((m) => m.id)), [media]);
   const shown = order.map((id) => media.find((m) => m.id === id)).filter((m): m is MediaRef => !!m);
   const drag = useRef<number | null>(null);
-  const moveTo = (from: number, to: number) => {
-    if (to < 0 || to >= order.length || from === to) return;
+  // 옮긴 뒤 초점은 옮긴 줄의 같은 자리로 (줄이 DOM에서 자리를 바꾸면 초점이 body로 빠진다) — 끝에 닿아 단추가 꺼지면 그 줄의 고르기 단추로. 몇 번째로 갔는지 읽어 준다
+  const list = useRef<HTMLOListElement>(null);
+  const refocus = useRef<{ id: string; on: 'pick' | 'up' | 'down' } | null>(null);
+  const [said, setSaid] = useState('');
+  const moveTo = (from: number, to: number, on: 'pick' | 'up' | 'down' | null = null) => {
+    // 저장 중에는 받지 않는다 (요청이 엇갈려 순서가 섞이지 않게). 단추를 끄지 않는 것은 초점을 잃지 않으려고
+    if (pending || to < 0 || to >= order.length || from === to) return;
     const next = [...order]; const [x] = next.splice(from, 1); next.splice(to, 0, x!);
+    if (on) refocus.current = { id: x!, on };
+    setSaid(t('Moved to {n}', { n: to + 1 }));
     setOrder(next); run(() => reorderProjectPhotos(projectId, next));
   };
-  const { toast } = useToast();
-  const upload = (files: FileList | null, asCover = false) => {
+  useLayoutEffect(() => {
+    const r = refocus.current; if (!r) return;
+    const row = list.current?.querySelector<HTMLElement>(`[data-id="${r.id}"]`); if (!row) return;
+    const want = r.on === 'pick' ? null : row.querySelector<HTMLButtonElement>(`[data-move="${r.on}"]`);
+    (want && !want.disabled ? want : row.querySelector<HTMLElement>('.lf-sc__pick'))?.focus();
+    refocus.current = null;
+  });
+  // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료 → 모델
+  const [chosen, setChosen] = useState<string | null>(null);
+  const selected = chosen === 'model' && model ? 'model' : chosen && shown.some((m) => m.id === chosen) ? chosen : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
+  const at = shown.findIndex((m) => m.id === selected); const item = at >= 0 ? shown[at]! : null;
+  // 3D 파일을 새로 올리면(이 화면에서 변환이 시작되면) 모델 줄을 골라 진행을 보여 준다 — 처음 열 때 이미 변환 중이던 것은 고르지 않는다
+  const converting = model && model.status !== 'ready' && model.status !== 'failed' ? `v${model.number}` : model?.next && !model.next.failed ? `v${model.next.number}` : null;
+  const wasConverting = useRef(converting);
+  useEffect(() => { if (converting && converting !== wasConverting.current) setChosen('model'); wasConverting.current = converting; }, [converting]);
+  const mixed = new Set(shown.map(kindOf)).size > 1 || (!!model && shown.some((m) => kindOf(m) === 'render'));
+  const name = (m: MediaRef, n: number) => t(KIND_NAME[kindOf(m)], { n: n + 1 });
+
+  const upload = (files: FileList | null) => {
     if (!files?.length) return;
     const list = [...files];
     const photos = list.filter((x) => !x.type.startsWith('video/'));
     // 동영상은 하나씩 따로 보낸다 (요청 하나가 커지지 않게), 포스터 · 길이는 브라우저가 읽어 함께
-    const videos = list.filter((x) => x.type.startsWith('video/') && !asCover);
-    const wrong = list.find((x) => x.type.startsWith('video/') && (asCover || !VIDEO_TYPES.includes(x.type) || x.size > MAX_VIDEO_MB * 1024 * 1024));
-    if (wrong) toast({ title: asCover ? t('A video can’t be the cover. Choose a photo.') : t('{name}: videos can be MP4, MOV or WebM, up to {mb} MB.', { name: wrong.name, mb: MAX_VIDEO_MB }), tone: 'danger' });
+    const videos = list.filter((x) => x.type.startsWith('video/'));
+    const wrong = videos.find((x) => !VIDEO_TYPES.includes(x.type) || x.size > MAX_VIDEO_MB * 1024 * 1024);
+    if (wrong) toast({ title: t('{name}: videos can be MP4, MOV or WebM, up to {mb} MB.', { name: wrong.name, mb: MAX_VIDEO_MB }), tone: 'danger' });
     const ok = videos.filter((x) => x !== wrong);
-    if (input.current) input.current.value = ''; if (replace.current) replace.current.value = '';
+    if (input.current) input.current.value = '';
     if (!photos.length && !ok.length) return;
     run(async () => {
       try {
         let last: Result;
         if (photos.length) {
           const f = new FormData(); for (const x of photos) f.append('photos', x);
-          if (asCover) f.set('cover', 'on');
           last = await addProjectPhotos(projectId, f);
           if (last?.error) return last;
         }
@@ -114,56 +158,181 @@ export function CoverGallery({ projectId, media, coverId, changes = null }: { pr
       } catch { return { error: t('Couldn’t upload. Check your connection and try again.') }; }
     });
   };
+  const makeCover = (m: MediaRef) => run(async () => {
+    const r = await setCover(projectId, m.id, coverId);
+    if (r?.code === 'COVER_CHANGED') router.refresh(); // 새 표지를 보여 주고, 무엇이 바뀌었는지는 오류 알림이 말한다
+    return r;
+  });
+  // 빼기: 표지가 아니면 바로, 표지면 다음 표지(동영상이 아닌 다음 자료 — 서버 firstStill과 같은 규칙)를 이름으로 알리고 묻는다.
+  // 본 표지를 함께 보내 다른 탭이 표지를 바꿨으면 빼지 않는다(묻지 않고 표지를 빼거나, 다른 다음 표지를 알린 채로 빼지 않게). 뺀 뒤 초점은 옆 줄로
+  const [asking, setAsking] = useState<MediaRef | null>(null);
+  const removeNow = (m: MediaRef) => {
+    const i = shown.findIndex((x) => x.id === m.id); const near = shown[i + 1] ?? shown[i - 1];
+    if (near) refocus.current = { id: near.id, on: 'pick' };
+    run(async () => {
+      const r = await removeProjectPhoto(projectId, m.id, coverId);
+      if (r?.code === 'COVER_CHANGED') router.refresh();
+      return r?.ok ? { ok: true, message: kindOf(m) === 'video' ? 'Video removed' : 'Photo removed' } : r;
+    });
+  };
+  const remove = (m: MediaRef) => (m.id === coverId ? setAsking(m) : removeNow(m));
+  const next = asking ? shown.findIndex((m) => m.id !== asking.id && kindOf(m) !== 'video') : -1;
+  const download = (m: MediaRef) => { const a = document.createElement('a'); a.href = m.url; a.download = ''; a.click(); };
+  const addPhotos = <input ref={input} type="file" accept={`image/jpeg,image/png,image/webp,image/gif,${VIDEO_TYPES.join(',')}`} multiple hidden aria-label={t('Add photos or videos')} onChange={(e) => upload(e.target.files)} />;
+  // 모델 줄 · Add 3D model: 모델이 있으면 그 줄을 고르고 새 버전 올리기로
+  const pickModel = () => { setChosen('model'); requestAnimationFrame(() => document.querySelector<HTMLElement>('#upload input[name=model]')?.focus()); };
+  const hidden = <div hidden={selected !== 'model'} className="lf-sc__side">{modelSide}</div>;
+
+  // 빈 상태 (A1 · AM1): 사진 · 3D 모델이 둘 다 주 동작, 가져오기는 보조. 도구 · 빈 목록은 숨긴다
+  if (!shown.length && !gone.length && !model) return (
+    <>
+      <section className="lf-panel lf-sc__empty" aria-labelledby="sc-empty">
+        <div className="lf-stack" style={{ gap: 6, alignItems: 'center', textAlign: 'center' }}>
+          <h2 id="sc-empty" className="lf-h2">{t('Add what visitors will see')}</h2>
+          <p className="lf-caption">{t('Photos of your build, a 3D model, or both. You can add the other one later.')}</p>
+        </div>
+        <div className="lf-sc__starts">
+          <div className="lf-sc__start">
+            <b className="lf-row" style={{ gap: 8 }}><Camera size={18} aria-hidden />{t('Photos')}</b>
+            <span className="lf-caption">{t('JPG, PNG or WebP. One good photo is enough to publish.')}</span>
+            <div><Button variant="primary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()}>{t('Add photos')}</Button></div>
+          </div>
+          <div className="lf-sc__start">
+            <b className="lf-row" style={{ gap: 8 }}><Box size={18} aria-hidden />{t('3D model')}</b>
+            <span className="lf-caption">{t('BrickLink Studio (.io) or LDraw (.ldr, .mpd). We make the 3D view for you.')}</span>
+            {addModel}
+          </div>
+        </div>
+        <div className="lf-row" style={{ justifyContent: 'center' }}><AppLink href={importHref} className="lf-row lf-link" style={{ gap: 6 }}><Import size={16} aria-hidden />{t('Import from Instagram or files')}</AppLink></div>
+        {addPhotos}
+      </section>
+      {hidden}
+    </>
+  );
+
+  const actions = item ? (
+    <div className="lf-row lf-row--wrap lf-sc__actions" role="group" aria-label={t('Actions for {name}', { name: name(item, at) })}>
+      {item.id !== coverId && kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Star size={16} />} loading={pending} onClick={() => makeCover(item)}>{t('Set as cover')}</Button>}
+      <Button variant="ghost" leadingIcon={<Download size={16} />} onClick={() => download(item)}>{t('Download original')}</Button>
+      <Button variant="ghost" leadingIcon={<Trash2 size={16} />} disabled={pending} onClick={() => remove(item)}>{t('Remove from this work')}</Button>
+    </div>
+  ) : null;
+
   return (
-    <div className="lf-se__media">
-      <div className="lf-stack" style={{ gap: 6 }}>
-        <span className="lf-se__label">{t('Cover')}</span>
-        <div className="lf-thumb lf-se__cover">{cover ? <img src={cover.url} alt={t('Cover')} /> : <span className="lf-caption">{t('No cover yet')}</span>}{changes?.cover && <span className="lf-pill lf-pill--info" style={{ left: 8, top: 8 }}>{cover ? t('New cover') : t('Cover removed')}</span>}</div>
-        <div><Button size="sm" variant="secondary" leadingIcon={<ImagePlus size={14} />} loading={pending} onClick={() => replace.current?.click()}>{cover ? t('Replace cover') : t('Add cover')}</Button></div>
-        <input ref={replace} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => upload(e.target.files, true)} />
+    <div className="lf-sc">
+      {/* 고른 자료 머리: 이름 · 표지 배지 · 종류 | 몇 번째 · 크기 */}
+      <div className="lf-sc__head">
+        {item ? <>
+          <h2 className="lf-h2 lf-row lf-row--wrap" style={{ gap: 8 }}>{name(item, at)}{item.id === coverId && <Tag color="warning" dot={false} className="lf-sc__badge"><Star size={12} aria-hidden />{t('Cover')}</Tag>}{mixed && <KindTag k={kindOf(item)} />}</h2>
+          <span className="lf-caption">{[t.ctx('{n} of {total}', 'item', { n: at + 1, total: shown.length }), item.width && item.height ? `${item.width} × ${item.height}` : null].filter(Boolean).join(' · ')}</span>
+        </> : selected === 'model' && model ? <h2 className="lf-h2 lf-row" style={{ gap: 8 }}>{t('3D model · v{n}', { n: model.number })}<KindTag k="model" /></h2> : null}
       </div>
-      <div className="lf-stack" style={{ gap: 6, minWidth: 0 }}>
-        <span className="lf-se__label">{t('Gallery · {n}', { n: media.length })}{fresh.size || gone.length ? ` · ${[fresh.size && t('{n} new', { n: fresh.size }), gone.length && t('{n} removed', { n: gone.length })].filter(Boolean).join(', ')} — ${t('not published')}` : ''}</span>
-        <div className="lf-se__strip">
+      <div className="lf-sc__stage">
+        {item ? (
+          <figure className="lf-thumb lf-sc__view" data-kind={kindOf(item)}>
+            {kindOf(item) === 'video' ? <video key={item.id} src={item.url} poster={item.poster ?? undefined} controls playsInline preload="metadata" aria-label={name(item, at)} />
+              : <img src={item.url} alt={name(item, at)} />}
+          </figure>
+        ) : selected === 'model' ? modelStage : null}
+        {item && kindOf(item) === 'render' && <p className="lf-caption">{t('Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.')}</p>}
+        {item && shown.length === 1 && item.id === coverId && <p className="lf-caption">{t('Your first photo became the cover. You can change it any time.')}</p>}
+      </div>
+      {actions}
+      <div hidden={selected !== 'model'} className="lf-sc__model">{modelPanel}</div>
+
+      {/* 전시 자료 목록 (A2 ~ A6 · AM2): 추가 단추 · 줄 · 순서 안내 */}
+      <section className="lf-sc__list" aria-labelledby="sc-items">
+        <div className="lf-stack" style={{ gap: 4 }}>
+          <h2 id="sc-items" className="lf-h2">{t('Showcase items · {n}', { n: shown.length + (model ? 1 : 0) })}</h2>
+          <p className="lf-caption">{t('Visitors see them in this order. The cover comes first in lists and links.')}</p>
+        </div>
+        <div className="lf-row lf-row--wrap lf-sc__add" style={{ gap: 8 }}
+          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
+          <Button variant="secondary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()}>{t('Add photos')}</Button>
+          {model ? <Button variant="secondary" leadingIcon={<Box size={16} />} onClick={pickModel}>{t('Add 3D model')}</Button> : addModel}
+          <LinkButton href={importHref} variant="ghost" icon={<Import size={16} />}>{t('Import')}</LinkButton>
+        </div>
+        {(fresh.size > 0 || gone.length > 0) && <span className="lf-caption">{[fresh.size && t('{n} new', { n: fresh.size }), gone.length && t('{n} removed', { n: gone.length })].filter(Boolean).join(', ')} — {t('not published')}</span>}
+        <span className="lf-visually-hidden" role="status" aria-live="polite">{said}</span>
+        <ol ref={list} className="lf-sc__rows" aria-label={t('Showcase items')} aria-busy={pending || undefined}>
           {shown.map((m, n) => {
-            const video = m.kind === 'video';
+            const k = kindOf(m); const on = m.id === selected; const label = name(m, n);
             return (
-              <figure key={m.id} className="lf-thumb lf-se__shot" draggable onDragStart={() => { drag.current = n; }} onDragOver={(e) => e.preventDefault()} data-kind={m.kind}
+              <li key={m.id} data-id={m.id} className="lf-sc__row" data-selected={on || undefined} data-cover={m.id === coverId || undefined} data-new={fresh.has(m.id) || undefined} data-kind={k}
+                draggable onDragStart={() => { drag.current = n; }} onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { e.preventDefault(); if (drag.current !== null) moveTo(drag.current, n); drag.current = null; }}>
-                {video ? (m.poster ? <img src={m.poster} alt="" /> : <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden />) : <img src={m.url} alt="" />}
-                {video && <span className="lf-pill lf-se__vid" style={{ right: 6, top: 6 }}><Play size={10} aria-hidden />{m.durationS ? clock(m.durationS) : t('Video')}</span>}
-                {m.id === coverId ? <span className="lf-pill" style={{ left: 6, top: 6 }}>{t('Cover')}</span> : fresh.has(m.id) && <span className="lf-pill lf-pill--new" style={{ left: 6, top: 6 }}>{t('New')}</span>}
-                <div className="lf-photo__tools">
-                  {m.id !== coverId && !video && <Tooltip content={t('Make cover')}><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Star size={14} />} aria-label={t('Make cover')} onClick={() => run(() => setCover(projectId, m.id))} /></Tooltip>}
-                  <Tooltip content={t('Remove')}><IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<Trash2 size={14} />} aria-label={video ? t('Remove video') : t('Remove photo')} onClick={() => run(() => removeProjectPhoto(projectId, m.id), video ? t('Video removed') : t('Photo removed'))} /></Tooltip>
-                </div>
-                {/* 순서 (04-05 · IMP-02): 끌어 놓기 말고도 ← → 단추 — 키보드로 닿는다 (손을 대지 않아도 Tab으로 보인다) */}
-                {shown.length > 1 && <div className="lf-photo__order">
-                  <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronLeft size={14} />} aria-label={t(video ? 'Move video {n} earlier' : 'Move photo {n} earlier', { n: n + 1 })} disabled={n === 0 || pending} onClick={() => moveTo(n, n - 1)} />
-                  <IconButton size="sm" variant="secondary" background="var(--lf-glass)" icon={<ChevronRight size={14} />} aria-label={t(video ? 'Move video {n} later' : 'Move photo {n} later', { n: n + 1 })} disabled={n === shown.length - 1 || pending} onClick={() => moveTo(n, n + 1)} />
-                </div>}
-              </figure>
+                <span className="lf-sc__grip" aria-hidden><GripVertical size={16} /></span>
+                <span className="lf-sc__num" aria-hidden>{n + 1}</span>
+                <button type="button" className="lf-sc__pick" aria-current={on || undefined} onClick={() => setChosen(m.id)}
+                  onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveTo(n, n + (e.key === 'ArrowUp' ? -1 : 1), 'pick'); } }}>
+                  <span className="lf-thumb lf-sc__thumb">{k === 'video' ? (m.poster ? <img src={m.poster} alt="" /> : <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden />) : <img src={m.url} alt="" />}
+                    {k === 'video' && m.durationS ? <span className="lf-pill lf-se__vid" style={{ right: 4, bottom: 4 }}><Play size={10} aria-hidden />{clock(m.durationS)}</span> : null}</span>
+                  <span className="lf-sc__name"><b className="lf-clamp1">{label}</b>{mixed && <KindTag k={k} />}</span>
+                  {/* 표지 · 새 사진 표시는 단추 밖에 보이지만, 화면 읽기는 단추 이름에서 듣는다 */}
+                  {m.id === coverId && <span className="lf-visually-hidden"> · {t('Cover')}</span>}
+                  {fresh.has(m.id) && m.id !== coverId && <span className="lf-visually-hidden"> · {t('New')}</span>}
+                </button>
+                {m.id === coverId && <Tag color="warning" dot={false} className="lf-sc__badge" aria-hidden><Star size={12} aria-hidden />{t('Cover')}</Tag>}
+                {fresh.has(m.id) && m.id !== coverId && <Tag color="success" aria-hidden>{t('New')}</Tag>}
+                {on && shown.length > 1 && <span className="lf-row lf-sc__move">
+                  <IconButton size="sm" variant="ghost" icon={<ArrowUp size={16} />} aria-label={t('Move up')} data-move="up" disabled={n === 0} onClick={() => moveTo(n, n - 1, 'up')} />
+                  <IconButton size="sm" variant="ghost" icon={<ArrowDown size={16} />} aria-label={t('Move down')} data-move="down" disabled={n === shown.length - 1} onClick={() => moveTo(n, n + 1, 'down')} />
+                </span>}
+                <DropdownMenu aria-label={t('More for {name}', { name: label })} width={220} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More for {name}', { name: label })} />}>
+                  {n > 0 && <MenuItem className="lf-sc__menuitem" icon={<ArrowUp size={16} />} hint={t('to {n}', { n })} disabled={pending} onClick={() => moveTo(n, n - 1, 'pick')}>{t('Move up')}</MenuItem>}
+                  {n < shown.length - 1 && <MenuItem className="lf-sc__menuitem" icon={<ArrowDown size={16} />} hint={t('to {n}', { n: n + 2 })} disabled={pending} onClick={() => moveTo(n, n + 1, 'pick')}>{t('Move down')}</MenuItem>}
+                  {m.id !== coverId && k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Star size={16} />} disabled={pending} onClick={() => makeCover(m)}>{t('Set as cover')}</MenuItem>}
+                  <MenuItem className="lf-sc__menuitem" icon={<Download size={16} />} onClick={() => download(m)}>{t('Download original')}</MenuItem>
+                  <MenuSeparator />
+                  <MenuItem className="lf-sc__menuitem" icon={<Trash2 size={16} />} danger disabled={pending} onClick={() => remove(m)}>{t('Remove from this work')}</MenuItem>
+                </DropdownMenu>
+              </li>
             );
           })}
           {gone.map((m) => (
-            <figure key={m.id} className="lf-thumb lf-se__shot lf-se__shot--gone" title={t('Removed — still shown to visitors until you publish changes')}>
-              <img src={m.url} alt="" /><span className="lf-pill" style={{ left: 6, bottom: 6 }}>{t('Removed')}</span>
-            </figure>
+            <li key={m.id} className="lf-sc__row" data-gone title={t('Removed — still shown to visitors until you publish changes')}>
+              <span className="lf-sc__grip" /><span className="lf-sc__num" />
+              <span className="lf-sc__pick"><span className="lf-thumb lf-sc__thumb"><img src={m.url} alt="" /></span><span className="lf-sc__name"><b>{t('Removed')}</b><span className="lf-caption">{t('not published')}</span></span></span>
+            </li>
           ))}
-          <button type="button" className="lf-se__shot lf-se__add" onClick={() => input.current?.click()} disabled={pending}
-            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
-            <Plus size={16} /><span>{pending ? t('Uploading…') : t('Add')}</span>
-          </button>
-        </div>
-        <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.', { mb: MAX_VIDEO_MB })}</span>
-        <input ref={input} type="file" accept={`image/jpeg,image/png,image/webp,image/gif,${VIDEO_TYPES.join(',')}`} multiple hidden aria-label={t('Add photos or videos')} onChange={(e) => upload(e.target.files)} />
-      </div>
+          {model && (
+            <li className="lf-sc__row" data-selected={selected === 'model' || undefined} data-kind="model">
+              <span className="lf-sc__grip" /><span className="lf-sc__num" />
+              <button type="button" className="lf-sc__pick" aria-current={selected === 'model' || undefined} onClick={() => setChosen('model')}>
+                <span className="lf-thumb lf-sc__thumb lf-sc__thumb--model"><Box size={20} aria-hidden /></span>
+                <span className="lf-sc__name"><b className="lf-clamp1">{t('3D model · v{n}', { n: model.number })}</b>
+                  <span className="lf-caption">{model.status === 'ready' ? t(model.current ? 'Ready · current version' : 'Ready') : model.status === 'failed' ? t('Upload stopped') : t('Converting')}</span>
+                  {model.next && <span className="lf-caption">{t(model.next.failed ? 'v{v} upload stopped' : 'Uploading v{v}', { v: model.next.number })}</span>}</span>
+              </button>
+              {(model.status === 'failed' || model.next?.failed) && <Tag color="danger" dot>{t('Failed')}</Tag>}
+              <AppLink href={`/studio/projects/${projectId}/versions`} className="lf-sc__link">{t('Manage versions')}</AppLink>
+            </li>
+          )}
+        </ol>
+        {shown.length > 1 && <p className="lf-caption"><span className="lf-hide-mobile">{t('Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.')}</span><span className="lf-sc__phone">{t('To reorder, tap ⋯ on a photo and use Move up or Move down.')}</span></p>}
+        {shown.length === 1 && <p className="lf-caption">{t('One photo is enough to publish. Add more whenever you like.')}</p>}
+        {model && ((model.status !== 'ready' && model.status !== 'failed') || (model.next && !model.next.failed)) && <p className="lf-caption">{t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.')}</p>}
+        <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.', { mb: MAX_VIDEO_MB })}</span>
+        {addPhotos}
+        {hidden}
+      </section>
+
+      {/* 표지 빼기 (스펙 §4.2): 다음 표지를 이름으로 먼저 알린다 */}
+      <Dialog open={!!asking} onOpenChange={(o) => { if (!o) setAsking(null); }} size="sm" title={t('Remove the cover?')}
+        description={next >= 0 ? t('{name} becomes the cover.', { name: name(shown[next]!, next) }) : t('This work won’t have a cover until you add a photo or make one from the 3D model.')}
+        footer={<><Button variant="ghost" onClick={() => setAsking(null)}>{t('Cancel')}</Button><Button variant="danger" loading={pending} onClick={() => { const m = asking!; setAsking(null); removeNow(m); }}>{t('Remove')}</Button></>} />
     </div>
   );
 }
 
-/** 새 버전 올리기 — 점선 상자 (끌어다 놓기도) */
-export function ModelUpload({ projectId, first, compact }: { projectId: string; first: boolean; compact?: boolean }) {
+/** 자료 종류 표시: 실물 사진 · 3D 렌더 · 동영상 · 3D 모델 */
+function KindTag({ k }: { k: ItemKind | 'model' }) {
+  const t = useT(); const I = k === 'model' ? Box : KIND_ICON[k];
+  return <Tag color={k === 'render' || k === 'model' ? 'info' : 'neutral'} dot={false} className="lf-sc__kind"><I size={12} aria-hidden />{t(k === 'model' ? '3D model' : KIND_TAG[k])}</Tag>;
+}
+
+/** 새 버전 올리기 — 점선 상자 (끌어다 놓기도). button(단추 색)이면 사진·3D 탭의 "Add 3D model" 단추 모양 (파일을 고르면 아래에 Upload) */
+export function ModelUpload({ projectId, first, compact, button }: { projectId: string; first: boolean; compact?: boolean; button?: 'primary' | 'secondary' }) {
   const [state, action, pending] = useActionState((s: ActionState, f: FormData) => uploadModel(projectId, s, f), undefined);
   const [name, setName] = useState(''); const t = useT();
   const { toast } = useToast(); const router = useRouter(); const form = useRef<HTMLFormElement>(null); const file = useRef<HTMLInputElement>(null);
@@ -171,11 +340,13 @@ export function ModelUpload({ projectId, first, compact }: { projectId: string; 
   return (
     <form ref={form} action={action} className="lf-stack" style={{ gap: 12 }} id="upload">
       {state?.error && <Alert tone="danger" title={state.error} />}
-      <label className="lf-model-drop" data-compact={compact || undefined}
+      <label className={button ? 'ult-button lf-sc__modelbtn' : 'lf-model-drop'} data-variant={button} data-compact={compact || undefined}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f && file.current) { const dt = new DataTransfer(); dt.items.add(f); file.current.files = dt.files; setName(f.name); } }}>
-        <span className="lf-iconbox"><CloudUpload size={18} /></span>
-        <span style={{ fontWeight: 500 }}>{name || (first ? t('Upload your model') : t('Upload a new version'))}</span>
-        <span className="lf-caption">{t('Studio (.io) or LDraw (.ldr, .mpd) · up to 64 MB · old versions are kept')}</span>
+        {button ? <><Box size={16} aria-hidden className="ult-button__icon" /><span className="ult-button__label lf-clamp1">{name || t('Add 3D model')}</span></> : <>
+          <span className="lf-iconbox"><CloudUpload size={18} /></span>
+          <span style={{ fontWeight: 500 }}>{name || (first ? t('Upload your model') : t('Upload a new version'))}</span>
+          <span className="lf-caption">{t('Studio (.io) or LDraw (.ldr, .mpd) · up to 64 MB · old versions are kept')}</span>
+        </>}
         <input ref={file} type="file" name="model" accept=".io,.ldr,.mpd,.litor" required className="lf-visually-hidden" onChange={(e) => setName(e.target.files?.[0]?.name ?? '')} />
       </label>
       {name && <>
