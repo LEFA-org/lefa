@@ -6,7 +6,7 @@
 // 원본 작품 · 파일은 바꾸지 않는다 — 프로젝트는 복사본을 가리킨다
 // 작품에서 목적을 갖고 들어오면 (Studio IA v2 S6 — entry, 로더가 내 작품인지 · 고른 사진이 그 작품 갤러리에 있는지 본 것): Source를 채운 채 Setup부터 열고, 목적에 맞는 비율 · 템플릿을 골라 둔다.
 //   만들기는 그래도 "Create project" 단추에서만. 고른 사진만 담고 들어온 길(intent · origin)을 프로젝트에 남긴다. Change · Back으로 Source에 돌아가 다른 작품을 고르면 보통 흐름이다
-import { ArrowRight, Box, Check, CircleHelp, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
+import { ArrowRight, Box, Check, ChevronLeft, CircleHelp, Folder, Images, Info, Play, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Field, IconButton, Input, Tooltip, useToast } from 'ultima-ds';
 import { createMediaProject, listBuildLogPhotos } from '@/actions/media-projects';
@@ -69,7 +69,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const nothing = usable.length === 0 && samples.length === 0;
   const [source, setSource] = useState<Source>(sp.get('source') === 'sample' && samples.length ? 'sample' : sp.get('source') === 'upload' ? 'upload' : sp.get('source') === 'photos' || nothing ? 'photos' : 'work');
   // ?source=work&work=<작품> (작품 페이지 · Work editor의 "Make a video"): 그 작품을 골라 둔다
-  const [workId, setWorkId] = useState<string | null>(() => usable.find((w) => w.id === (entry?.workId ?? sp.get('work')))?.id ?? usable[0]?.id ?? null);
+  const [workId, setWorkId] = useState<string | null>(() => usable.find((w) => w.id === (entry?.workId ?? sp.get('work')?.toLowerCase()))?.id ?? usable[0]?.id ?? null);
   // 작품에서 들어온 그 작품을 그대로 쓰는 동안만 진입 흐름 (Build Log를 읽지 않고, 고른 사진 · 목적을 보낸다)
   const viaEntry = !!entry && source === 'work' && workId === entry.workId;
   const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
@@ -157,8 +157,8 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       // 사진 템플릿 (실물 창작자 P1): Build Log로 시작하면 3장 이상은 Build Timelapse, 딱 2장은 Before & After를 골라 둔다. ?template=이 있으면 그것이 먼저.
       // 진행 글이 없는 작품은 작품 사진(날짜 없음)이 3장 이상일 때만 — 3D 모델이 있는 작품의 기본(시네마틱)은 그대로 둔다
       const start = source !== 'work' ? null : withLog ? startTemplateFor(picked.length) : log.state === 'ready' && !logMode && work?.model === 'none' ? startTemplateFor(work.photos) : null;
-      // 작품에서 들어왔으면 목적에 맞는 템플릿 (media-entry-config entryTemplate — 정지 이미지는 사진 한 장, 홍보 영상은 사진 수에 맞게. 모델만 있으면 기본)
-      const startSlug = viaEntry && entry ? entryTemplate(entry.intent, { chosen: entry.photos.length, photos: work?.photos ?? 0, model: !!work && work.model !== 'none' }) : start ? start.replace(/-/g, '_') : null;
+      // 작품에서 들어왔으면 목적에 맞는 템플릿 (media-entry-config entryTemplate — 고른 사진이 있을 때만 사진 템플릿, 아니면 기본)
+      const startSlug = viaEntry && entry ? entryTemplate(entry.intent, entry.photos.filter((p) => p.kind === 'image').length) : start ? start.replace(/-/g, '_') : null;
       const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, duration, title, ...(brandId ? { brandId } : {}),
         ...(template ? { template } : startSlug ? { template: startSlug } : {}), ...(withLog ? { buildLog: picked } : {}),
         ...(viaEntry && entry ? { entry: { intent: entry.intent, origin: entry.origin }, ...(entry.photos.length ? { mediaIds: entry.photos.map((p) => p.id) } : {}) } : {}) }, form);
@@ -174,7 +174,9 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   return (
     <div className="lf-stack lf-mnew lf-mwiz">
       <div className="lf-row lf-row--between">
-        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
+        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}>
+          {viaEntry && entry && work && <><Link href={entry.back} className="lf-mentry__back" aria-label={t('Back to {work}', { work: work.title })} data-testid="media-entry-back"><ChevronLeft size={16} aria-hidden /><span className="lf-clamp1">{work.title}</span></Link><span aria-hidden>·</span></>}
+          <Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
         <Tooltip content={t('Replay the tour')}><IconButton variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={18} />} onClick={() => startTour('replay')} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>
       </div>
       <WizardTour open={touring !== null} auto={touring === 'auto'} ready={ready1} onClose={endTour} goStep={goStep} />

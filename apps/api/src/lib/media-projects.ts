@@ -23,7 +23,7 @@ import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, isDay, type ProjectSnapshot } from './media-scene';
 import { mediaV2On } from './media-v2';
-import { cleanEntry, cleanMediaIds } from './media-entry-config';
+import { ENTRY_PHOTOS_GONE, ENTRY_PRESETS, cleanEntry, cleanMediaIds } from './media-entry-config';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
 import { parseAudioBeats, type AudioBeats } from './media-scene/beats';
 import { withWorkLink } from './media-scene/ending';
@@ -249,14 +249,14 @@ export async function wizardWorks(userId: string): Promise<WizardWork[]> {
 /** 작품에서 고정할 모델 버전: 지금 버전이 준비돼 있으면 그것, 아니면 가장 새 버전(변환 중 · 실패 — 확인 화면이 그 상태를 보인다) */
 async function workSource(userId: string, workId: string, x: Exec) {
   const [w] = await x.execute(sql`
-    select pr.id, pr.title, pin.id as revision_id, pin.number, pin.status::text as rstatus, ${READY('pin')} as ready
+    select pr.id, pr.title, pr.cover_media_id, pin.id as revision_id, pin.number, pin.status::text as rstatus, ${READY('pin')} as ready
     from projects pr left join lateral (select r.* from revisions r where r.project_id = pr.id
       order by (r.id = pr.current_revision_id and ${READY('r')}) desc, r.number desc limit 1) pin on true
     where pr.id = ${workId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as Row[];
   if (!w) return null;
   const photos = await x.execute(sql`select m.id, m.kind::text as kind, m.bytes from project_media pm join media m on m.id = pm.media_id
     where pm.project_id = ${workId} and m.kind in ('image', 'video') order by pm.position limit ${PHOTOS_MAX}`) as unknown as { id: string; kind: 'image' | 'video'; bytes: number }[];
-  return { title: w.title as string, revisionId: (w.revision_id as string | null) ?? null, version: (w.number as number | null) ?? null, ready: !!w.ready, failed: w.rstatus === 'failed', photos };
+  return { title: w.title as string, cover: (w.cover_media_id as string | null) ?? null, revisionId: (w.revision_id as string | null) ?? null, version: (w.number as number | null) ?? null, ready: !!w.ready, failed: w.rstatus === 'failed', photos };
 }
 
 type AssetRow = typeof mediaProjectAssets.$inferInsert;
@@ -354,9 +354,19 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
       log.photos.forEach((p) => assets.push(buildLogAsset(p)));
       if (!w.revisionId && !log.photos.length) return { error: 'This work has no Build Log photos yet. Add some to a progress post first.', code: 'BAD_INPUT' };
     } else {
-      // 작품에서 고른 사진만 (Studio IA v2 S6): 그 작품 갤러리의 사진 · 동영상인 것만 남기고, 하나도 안 남으면 예전처럼 작품 사진 전부
-      const chosen = await workPhotos(userId, i.workId!, cleanMediaIds(raw.mediaIds));
-      (chosen.length ? chosen : w.photos).forEach((p) => assets.push({ kind: p.kind, name: '', mediaId: p.id, bytes: p.bytes, status: 'ready', meta: { from: 'work' } }));
+      // 작품에서 들어왔을 때 (Studio IA v2 S6): 고른 사진이 있으면 그 작품 갤러리의 사진 · 동영상인 것만 — 하나도 안 남으면 거절한다 (다른 사진으로 바꿔 담지 않는다).
+      // 고르지 않은 정지 이미지 목적(표지 · 갤러리)은 사진 한 장: 표지(사진일 때), 아니면 갤러리의 첫 사진. 사진이 없으면(동영상만) 예전처럼 작품 사진 전부
+      const ids = cleanMediaIds(raw.mediaIds); const entry = cleanEntry(raw.entry);
+      let photos = w.photos;
+      if (ids.length) {
+        photos = await workPhotos(userId, i.workId!, ids);
+        if (!photos.length) return { error: ENTRY_PHOTOS_GONE, code: 'BAD_INPUT' };
+      } else if (entry && ENTRY_PRESETS[entry.intent].still) {
+        const [cover] = w.cover ? await workPhotos(userId, i.workId!, [w.cover]) : [];
+        const still = cover?.kind === 'image' ? cover : w.photos.find((p) => p.kind === 'image');
+        if (still) photos = [still];
+      }
+      photos.forEach((p) => assets.push({ kind: p.kind, name: '', mediaId: p.id, bytes: p.bytes, status: 'ready', meta: { from: 'work' } }));
     }
     if (!w.revisionId && !assets.length) return { error: 'This work has no 3D model or photos yet. Add some in Work editor first.', code: 'BAD_INPUT' };
   } else if (i.source === 'sample') {

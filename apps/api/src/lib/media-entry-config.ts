@@ -62,13 +62,15 @@ export function cleanEntry(v: unknown): Entry | null {
 export const entryBack = (workId: string, origin: EntryOrigin) => `/studio/projects/${workId}?tab=${origin === 'publish' ? 'publish' : 'showcase'}`;
 
 /**
- * 시작 템플릿 (null = 마법사의 기본 규칙). 고른 사진이 없고 3D 모델이 있으면 기본(모델 쇼케이스) 그대로.
- * 사진으로 시작하면 정지 이미지는 Detail Reveal(사진 한 장), 홍보 영상은 사진 수에 맞는 사진 템플릿(3장 이상 Build Timelapse · 2장 Before & After · 1장 Detail Reveal)
+ * 시작 템플릿 (null = 마법사의 기본 규칙 — 모델 쇼케이스 · 사진 · 동영상을 모두 다룬다). images = 고른 사진 중 사진(동영상 빼고) 수.
+ * 고른 사진이 있을 때만 사진 템플릿: 정지 이미지(표지 · 갤러리)는 Detail Reveal(그 사진 한 장), 홍보 영상은 사진 수에 맞게(3장 이상 Build Timelapse · 2장 Before & After · 1장 Detail Reveal).
+ * 고르지 않았으면 기본 규칙 — 정지 이미지면 서버가 표지 한 장만 담는다 (createProject), 동영상만 있어도 빈 장면이 되지 않는다
  */
-export function entryTemplate(intent: EntryIntent, o: { chosen: number; photos: number; model: boolean }): string | null {
-  if (!o.chosen && o.model) return null;
-  const n = o.chosen || o.photos;
-  if (!n) return null;
+export function entryTemplate(intent: EntryIntent, images: number): string | null {
+  if (images < 1) return null;
   if (ENTRY_PRESETS[intent].still) return 'detail_reveal';
-  return startTemplateFor(n)?.replace(/-/g, '_') ?? 'detail_reveal';
+  return startTemplateFor(images)?.replace(/-/g, '_') ?? 'detail_reveal';
 }
+
+/** 고른 사진이 하나도 그 작품 갤러리에 없을 때 (createProject가 거절한다 — 다른 사진으로 바꿔 담지 않는다) */
+export const ENTRY_PHOTOS_GONE = 'The photos you picked aren’t in this work anymore. Reload and pick again.';

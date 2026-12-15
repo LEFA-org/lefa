@@ -16,3 +16,6 @@
 @media (pointer: coarse) {
   .lf-mentry .ult-button, .lf-mpcard__acts .ult-button, .lf-mpcard__acts .ult-icon-button, .lf-mfilter .ult-icon-button, .lf-mfilter select, .lf-mv2__head .ult-button { min-height: 44px; min-width: 44px; }
 }
+/* 마법사 빵 부스러기의 "← 작품" (작품에서 들어왔을 때) */
+.lf-mentry__back { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 40vw; }
+@media (pointer: coarse) { .lf-mentry__back { min-height: 44px; } }

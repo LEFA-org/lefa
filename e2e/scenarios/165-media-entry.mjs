@@ -78,26 +78,31 @@ export default {
       await p.goto(entryUrl(work, `&media=${photos[1]}`), { waitUntil: 'networkidle' });
       const note = p.getByTestId('media-entry-unavailable'); await note.waitFor();
       await note.getByText('This isn’t available yet').waitFor();
-      const back = note.getByRole('link', { name: 'Back to your work' });
+      const back = note.getByRole('link', { name: 'Back to your work', exact: true });
       expect(await back.getAttribute('href') === `/studio/projects/${work}?tab=showcase`, `the way back: ${await back.getAttribute('href')}`);
       expect(await p.locator('.lf-meditor, [data-testid="media-editor"]').count() === 0, 'the old editor opened');
       await axe(p, 'dark · v2 off notice');
       // 남의 작품이면 작품 목록으로 (이름 없이)
       await p.goto(entryUrl(otherWork), { waitUntil: 'networkidle' });
-      expect(await p.getByTestId('media-entry-unavailable').getByRole('link', { name: 'Back to your work' }).getAttribute('href') === '/studio/projects', 'someone else’s work: back to my works');
+      expect(await p.getByTestId('media-entry-unavailable').getByRole('link', { name: 'Back to your works', exact: true }).getAttribute('href') === '/studio/projects', 'someone else’s work: back to my works');
       expect(!(await p.content()).includes(otherTitle), 'someone else’s work title shows');
       // intent 없는 옛 북마크는 지금처럼 옛 편집(이 작품은 3D 모델이 없어 그 안내)
       await p.goto(`${base}/studio/media/new?source=work&work=${work}`, { waitUntil: 'networkidle' });
       await p.getByText(`${workTitle} has no 3D model yet`).waitFor();
       expect(await p.getByTestId('media-entry-unavailable').count() === 0, 'the old address shows the new notice');
       await p.goto(entryUrl(work), { waitUntil: 'networkidle' });
-      await p.getByTestId('media-entry-unavailable').getByRole('link', { name: 'Back to your work' }).click();
+      await p.getByTestId('media-entry-unavailable').getByRole('link', { name: 'Back to your work', exact: true }).click();
       await p.waitForURL(new RegExp(`/studio/projects/${work}\\?tab=showcase`));
       expect(counts() === start, `the v2-off notice made something: ${start} → ${counts()}`);
       expect(!a11y.length, `axe: ${a11y.join('; ')}`);
       await ctx.close();
       return;
     }
+
+    // 0. 이 시나리오가 여는 화면을 먼저 데운다: 개발 서버(Vite)가 처음 여는 화면의 의존성을 다시 묶으면 페이지를 새로 고쳐, 기다리던 제목 · "Create project" 뒤 이동을 놓친다.
+    //    두 바퀴 — 두 번째에는 다시 묶을 것이 없다 (편집기는 없는 프로젝트라 "못 연다" 화면). 만드는 것은 없다
+    const warm = ['/studio/media/new', '/studio/media', '/studio/media/projects/00000000-0000-4000-8000-000000000000/edit', '/studio/media/projects/00000000-0000-4000-8000-000000000000/quick'];
+    for (let round = 0; round < 2; round++) for (const path of warm) await p.goto(`${base}${path}`, { waitUntil: 'networkidle' });
 
     // 1. 작품에서 들어온 주소: Setup부터, Source는 그 작품 · 고른 사진 한 장(남의 사진 · 갤러리 밖 · 모르는 값은 버린다) · 비율 4:5. 열거나 새로고침해도 아무것도 생기지 않는다
     const media = [photos[1], 'junk', theirs, loose, photos[1]].join(',');
@@ -109,6 +114,8 @@ export default {
     expect(await p.getByRole('radio', { name: /4:5/ }).isChecked(), 'the cover starts at 4:5');
     expect(await p.getByLabel('Project name').inputValue() === workTitle, 'the name is the work’s');
     expect(!(await p.content()).includes('example.com'), 'a return address from the URL was used');
+    expect(await p.getByTestId('media-entry-back').getAttribute('href') === `/studio/projects/${work}?tab=showcase`, 'the breadcrumb back to the work (server-made)');
+    expect(await p.getByRole('link', { name: `Back to ${workTitle}` }).count() === 1, 'the breadcrumb back link is not named after the work');
     await p.reload({ waitUntil: 'networkidle' }); await src.waitFor();
     expect(counts() === start, `opening or reloading the address made something: ${start} → ${counts()}`);
     await axe(p, 'dark · new edit job from a work');
@@ -176,7 +183,7 @@ export default {
     const phone = await b.newContext({ storageState: await ctx.storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(entryUrl(work, `&media=${photos[0]}`), { waitUntil: 'networkidle' }); await m.getByTestId('media-entry-source').waitFor(); await settle(m);
-    await noSideways(m, 'phone · new edit job'); await small(m, 'phone · new edit job', /lf-mentry|Change/);
+    await noSideways(m, 'phone · new edit job'); await small(m, 'phone · new edit job', /lf-mentry|Change|Back to /);
     await m.goto(`${base}/studio/media?work=${work}`, { waitUntil: 'networkidle' }); await m.getByTestId('media-work-chip').waitFor(); await settle(m);
     await noSideways(m, 'phone · Media Lab list'); await small(m, 'phone · Media Lab list', /ult-select__controlWork$|Continue editing|Clear work filter|Brands/);
     await axe(m, 'dark · phone list');

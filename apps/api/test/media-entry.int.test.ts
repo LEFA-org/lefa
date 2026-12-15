@@ -17,8 +17,8 @@ describe.skipIf(!url)('media entry from a work (Studio IA v2 S6)', () => {
   type Who = { id: string; cookie: string };
   const stamp = Date.now();
   const who: Record<'a' | 'b', Who> = {} as never;
-  const work: Record<'a' | 'aOther' | 'b', string> = {} as never;
-  const photo: Record<'a1' | 'a2' | 'a3' | 'aLoose' | 'aRender' | 'aOther' | 'b1', string> = {} as never;
+  const work: Record<'a' | 'aOther' | 'b' | 'aModel' | 'aVideos', string> = {} as never;
+  const photo: Record<'a1' | 'a2' | 'a3' | 'aLoose' | 'aRender' | 'aOther' | 'b1' | 'v1' | 'v2', string> = {} as never;
   const B_TITLE = `Secret B work ${stamp}`;
   const web = (path: string, as: Who | null, init: RequestInit = {}) => {
     const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
@@ -53,12 +53,18 @@ describe.skipIf(!url)('media entry from a work (Studio IA v2 S6)', () => {
     }
     const mk = async (ownerId: string, title: string) => (await db.insert(t.projects).values({ ownerId, title, slug: `en-${randomBytes(4).toString('hex')}-${stamp}`, status: 'published', visibility: 'public', permissions: t.DEFAULT_PERMISSIONS, publishedAt: new Date() }).returning())[0]!.id;
     work.a = await mk(who.a.id, `Entry A ${stamp}`); work.aOther = await mk(who.a.id, `Entry A other ${stamp}`); work.b = await mk(who.b.id, B_TITLE);
-    const media = async (ownerId: string, kind: 'image' | 'render' = 'image') => (await db.insert(t.media).values({ ownerId, kind, storageKey: `media/${ownerId}/en-${randomBytes(6).toString('hex')}.png`, mime: 'image/png', bytes: 68, width: 1, height: 1 }).returning())[0]!.id;
+    const media = async (ownerId: string, kind: 'image' | 'render' | 'video' = 'image') => (await db.insert(t.media).values({ ownerId, kind, storageKey: `media/${ownerId}/en-${randomBytes(6).toString('hex')}.${kind === 'video' ? 'mp4' : 'png'}`, mime: kind === 'video' ? 'video/mp4' : 'image/png', bytes: 68, width: 1, height: 1 }).returning())[0]!.id;
     for (const k of ['a1', 'a2', 'a3', 'aLoose', 'aOther'] as const) photo[k] = await media(who.a.id);
-    photo.aRender = await media(who.a.id, 'render'); photo.b1 = await media(who.b.id);
+    photo.aRender = await media(who.a.id, 'render'); photo.b1 = await media(who.b.id); photo.v1 = await media(who.a.id, 'video'); photo.v2 = await media(who.a.id, 'video');
+    // 3D 모델만 있는 작품 · 동영상만 있는 작품
+    work.aModel = await mk(who.a.id, `Entry A model ${stamp}`); work.aVideos = await mk(who.a.id, `Entry A videos ${stamp}`);
+    const [rv] = await db.insert(t.revisions).values({ projectId: work.aModel, number: 1, source: 'web_upload', sourceFileKey: `sources/${work.aModel}/1/x.ldr`, sourceFileName: 'x.ldr', status: 'ready',
+      packageKey: `packages/${work.aModel}/1`, partCount: 12, capabilities: { view3d: true, partSelection: true, poses: false, steps: false } }).returning();
+    await db.update(t.projects).set({ currentRevisionId: rv!.id }).where(o.eq(t.projects.id, work.aModel));
     await db.insert(t.projectMedia).values([
       { projectId: work.a, mediaId: photo.a1, position: 0 }, { projectId: work.a, mediaId: photo.a2, position: 1 }, { projectId: work.a, mediaId: photo.a3, position: 2 }, { projectId: work.a, mediaId: photo.aRender, position: 3 },
       { projectId: work.aOther, mediaId: photo.aOther, position: 0 }, { projectId: work.b, mediaId: photo.b1, position: 0 },
+      { projectId: work.aVideos, mediaId: photo.v1, position: 0 }, { projectId: work.aVideos, mediaId: photo.v2, position: 1 },
     ]);
     process.env.MEDIA_LAB_V2 = '1';
   });
@@ -120,14 +126,37 @@ describe.skipIf(!url)('media entry from a work (Studio IA v2 S6)', () => {
     expect((await counts(who.a.id)).jobs).toBe(0); // 만들어도 한도는 쓰지 않는다 (내보내기 작업만)
   });
 
-  it('no usable chosen photo → all the work’s photos as before; a bad entry is not kept; too many ids are cut to PHOTOS_MAX', async () => {
-    const r = await create(who.a, { workId: work.a, mediaIds: [photo.b1, photo.aLoose], entry: { intent: 'banner', origin: 'showcase' } });
-    expect(await assetsOf(r.id)).toEqual([photo.a1, photo.a2, photo.a3].sort());
-    expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, r.id)))[0]!.entry).toBeNull();
-    const many = await create(who.a, { workId: work.a, mediaIds: [...Array.from({ length: 25 }, () => crypto.randomUUID()), photo.a1] });
-    expect(await assetsOf(many.id)).toEqual([photo.a1, photo.a2, photo.a3].sort()); // a1은 21번째 이후라 잘렸다 → 남은 것이 없어 작품 사진 전부
-    const plain = await create(who.a, { workId: work.a });
+  it('picked photos that are all gone → refused (nothing made, no other photos swapped in); a bad entry is not kept; too many ids are cut to PHOTOS_MAX', async () => {
+    const before = await counts(who.a.id);
+    const gone = await rpc('createMediaProject', [{ source: 'work', workId: work.a, mediaIds: [photo.b1, photo.aLoose], entry: { intent: 'cover', origin: 'showcase' }, aspect: '4:5', duration: 20, title: 'x' }], who.a);
+    expect(gone.data).toMatchObject({ code: 'BAD_INPUT', error: 'The photos you picked aren’t in this work anymore. Reload and pick again.' });
+    const many = await rpc('createMediaProject', [{ source: 'work', workId: work.a, mediaIds: [...Array.from({ length: 25 }, () => crypto.randomUUID()), photo.a1], aspect: '4:5', duration: 20, title: 'x' }], who.a);
+    expect(many.data).toMatchObject({ code: 'BAD_INPUT' }); // a1은 21번째라 잘렸고, 남은 20개는 이 작품 사진이 아니다
+    expect(await counts(who.a.id)).toEqual(before);
+    const bad = await create(who.a, { workId: work.a, mediaIds: [photo.a2], entry: { intent: 'banner', origin: 'showcase' } });
+    expect(await assetsOf(bad.id)).toEqual([photo.a2]);
+    expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, bad.id)))[0]!.entry).toBeNull();
+    const plain = await create(who.a, { workId: work.a }); // 진입이 아니면 예전처럼 작품 사진 전부
+    expect(await assetsOf(plain.id)).toEqual([photo.a1, photo.a2, photo.a3].sort());
     expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, plain.id)))[0]!.entry).toBeNull();
+  });
+
+  it('a still (cover, gallery) with nothing picked takes one photo: the cover, else the first photo; model only → the model; videos only → the videos', async () => {
+    const still = (workId: string, intent = 'cover') => create(who.a, { workId, entry: { intent, origin: 'showcase' } });
+    expect(await assetsOf((await still(work.a)).id)).toEqual([photo.a1]); // 표지가 없으면 갤러리의 첫 사진
+    await db.update(t.projects).set({ coverMediaId: photo.a3 }).where(o.eq(t.projects.id, work.a));
+    expect(await assetsOf((await still(work.a, 'gallery')).id)).toEqual([photo.a3]); // 표지
+    await db.update(t.projects).set({ coverMediaId: photo.aRender }).where(o.eq(t.projects.id, work.a));
+    expect(await assetsOf((await still(work.a)).id)).toEqual([photo.a1]); // 렌더 표지는 사진이 아니다 → 첫 사진
+    await db.update(t.projects).set({ coverMediaId: null }).where(o.eq(t.projects.id, work.a));
+    const model = await still(work.aModel);
+    expect(await assetsOf(model.id)).toEqual([]);
+    expect((await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, model.id))).map((x) => x.kind)).toEqual(['model']);
+    expect(await assetsOf((await still(work.aVideos)).id)).toEqual([photo.v1, photo.v2].sort()); // 빈 장면이 되지 않게
+    const picked = await create(who.a, { workId: work.a, mediaIds: [photo.a3, photo.a1], entry: { intent: 'cover', origin: 'showcase' } });
+    expect(await assetsOf(picked.id)).toEqual([photo.a1, photo.a3].sort()); // 여러 장을 골랐으면 그것들
+    const promo = await create(who.a, { workId: work.a, entry: { intent: 'promo', origin: 'publish' } });
+    expect(await assetsOf(promo.id)).toEqual([photo.a1, photo.a2, photo.a3].sort()); // 홍보는 작품 사진 전부 (예전처럼)
   });
 
   it('someone else’s work or photos: the work is refused, their photos never get in', async () => {
@@ -141,7 +170,7 @@ describe.skipIf(!url)('media entry from a work (Studio IA v2 S6)', () => {
     const other = await create(who.a, { workId: work.aOther });
     const all = (await load('studio-media', '/studio/media', who.a)).data;
     expect(all.work).toBeNull();
-    expect(all.works.map((w: { id: string }) => w.id).sort()).toEqual([work.a, work.aOther].sort());
+    expect(all.works.map((w: { id: string }) => w.id).sort()).toEqual([work.a, work.aOther, work.aModel, work.aVideos].sort());
     const only = (await load('studio-media', '/studio/media', who.a, { work: work.aOther })).data;
     expect(only.work).toEqual({ id: work.aOther, title: `Entry A other ${stamp}` });
     expect(only.projects.map((p: { id: string }) => p.id)).toEqual([other.id]);

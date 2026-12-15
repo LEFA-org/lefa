@@ -48,13 +48,13 @@ describe('cleanEntry and entryTemplate', () => {
     expect(cleanEntry(null)).toBeNull();
   });
 
-  it('a still (cover, gallery) starts from one photo; a promo from the photo template that fits; a model-only work keeps the default', () => {
-    expect(entryTemplate('cover', { chosen: 1, photos: 5, model: true })).toBe('detail_reveal');
-    expect(entryTemplate('gallery', { chosen: 0, photos: 3, model: false })).toBe('detail_reveal');
-    expect(entryTemplate('cover', { chosen: 0, photos: 3, model: true })).toBeNull();
-    expect(entryTemplate('promo', { chosen: 4, photos: 4, model: false })).toBe('build_timelapse');
-    expect(entryTemplate('promo', { chosen: 2, photos: 9, model: true })).toBe('before_after');
-    expect(entryTemplate('promo', { chosen: 0, photos: 1, model: false })).toBe('detail_reveal');
-    expect(entryTemplate('promo', { chosen: 0, photos: 0, model: true })).toBeNull();
+  it('a photo template only when photos were picked: a still starts from that photo, a promo from the template that fits the count', () => {
+    expect(entryTemplate('cover', 0)).toBeNull(); // 고르지 않음 · 모델만 · 동영상만 → 기본 규칙 (서버가 표지 한 장을 담는다)
+    expect(entryTemplate('promo', 0)).toBeNull();
+    expect(entryTemplate('cover', 1)).toBe('detail_reveal');
+    expect(entryTemplate('gallery', 4)).toBe('detail_reveal');
+    expect(entryTemplate('promo', 1)).toBe('detail_reveal');
+    expect(entryTemplate('promo', 2)).toBe('before_after');
+    expect(entryTemplate('promo', 5)).toBe('build_timelapse');
   });
 });

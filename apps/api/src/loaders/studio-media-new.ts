@@ -14,15 +14,15 @@ import type { LoadArgs } from '@api/wire';
 // linked: 그 작품에 이어진 내 프로젝트(보관한 것 빼고, 최근 편집 순) — 새로 만들지 않고 열 수 있게
 // Studio IA v2 S6 · 작품에서 들어온 주소 (&intent=cover|gallery|promo&origin=…&media=…, lib/media-entry-config): 읽기만 한다 — 작업은 "Create project" 단추가 만든다.
 //   v2 켜짐 + 내 작품: entry(목적 · 돌아갈 주소 · 그 작품 갤러리에 있는 고른 사진만)를 주고 마법사가 Setup부터 연다. 남의 작품이면 entry 없이 지금처럼 (이름을 돌려주지 않는다)
-//   v2 꺼짐: 옛 편집으로 보내지 않고 "아직 쓸 수 없어요" + 작품으로 돌아가기 (내 작품이 아니면 작품 목록으로). intent 없는 옛 주소는 지금 그대로
+//   v2 꺼짐: 옛 편집으로 보내지 않고 "아직 쓸 수 없어요" + 작품으로 돌아가기 (내 작품이 아니면 작품 목록으로 — toWork false). intent 없는 옛 주소는 지금 그대로
 export async function load({ sp }: LoadArgs) {
   const v = await requireViewer('/studio/media/new');
   const entry = parseEntry(sp);
   if (entry && !mediaV2On()) {
     const own = await ownedWork(v.id, entry.workId);
-    return { mode: 'unavailable' as const, back: own ? entryBack(own.id, entry.origin) : '/studio/projects', wizard: null, works: [], work: null, usage: null, active: null, from: null, creator: v.displayName };
+    return { mode: 'unavailable' as const, back: own ? entryBack(own.id, entry.origin) : '/studio/projects', toWork: !!own, wizard: null, works: [], work: null, usage: null, active: null, from: null, creator: v.displayName };
   }
-  const forWork = sp.source === 'work' && typeof sp.work === 'string' ? sp.work : null;
+  const forWork = sp.source === 'work' && typeof sp.work === 'string' ? sp.work.toLowerCase() : null; // uuid는 소문자로 견준다 (DB가 돌려주는 모양)
   if ((!sp.work || forWork) && mediaV2On()) {
     const [works, samples, list, brands, tour] = await Promise.all([wizardWorks(v.id), sampleWorks(), forWork ? listProjects(v.id) : null, listBrands(v.id), showMediaTour(v.id, 'media_wizard_tour').then(async (on) => on && !(await showStudioTour(v.id)))]);
     const linked = (list?.projects ?? []).filter((p) => p.work?.id === forWork && p.status !== 'archived').slice(0, 3).map((p) => ({ id: p.id, title: p.title, updatedAt: p.updatedAt }));

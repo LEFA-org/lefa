@@ -38,11 +38,14 @@ export const workState = (t: T, w: Pick<MediaWork, 'status' | 'visibility' | 've
 
 export default function NewMedia() {
   const d = useLoaderData<typeof clientLoader>();
-  useMediaOpened(); // 퍼널: Media Lab을 열었다 (작품에서 바로 온 경우도)
-  if (d.mode === 'unavailable') return <Unavailable back={d.back} />; // v2가 꺼졌는데 작품에서 목적을 갖고 들어왔다 (Studio IA v2 S6)
-  if (d.mode === 'wizard' && d.wizard) return <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} tour={d.wizard.tour} entry={d.wizard.entry} /></ForWork>; // Media Lab v2 (MLS02)
-  return d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />;
+  // v2가 꺼졌는데 작품에서 목적을 갖고 들어왔다 (Studio IA v2 S6) — 쓸 수 없는 화면이라 "Media Lab을 열었다"로 세지 않는다
+  if (d.mode === 'unavailable') return <Unavailable back={d.back} toWork={d.toWork} />;
+  return <><MediaOpened />{d.mode === 'wizard' && d.wizard ? <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} tour={d.wizard.tour} entry={d.wizard.entry} /></ForWork> // Media Lab v2 (MLS02)
+    : d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />}</>;
 }
+
+/** 퍼널: Media Lab을 열었다 (작품에서 바로 온 경우도) */
+function MediaOpened() { useMediaOpened(); return null; }
 
 /**
  * 작품에서 왔을 때(?source=work&work=, "Make a video"): 그 작품에 이미 연결한 프로젝트를 먼저 알린다 (새로 만들지 않고 열 수 있게).
@@ -50,7 +53,7 @@ export default function NewMedia() {
  */
 function ForWork({ d, children }: { d: NonNullable<Data['wizard']>; children: ReactNode }) {
   const t = useT(); const sp = useSearchParams();
-  const id = sp.get('source') === 'work' ? sp.get('work') : null;
+  const id = sp.get('source') === 'work' ? sp.get('work')?.toLowerCase() : null;
   const work = id ? d.works.find((w) => w.id === id) : undefined;
   if (!work) return children;
   const usable = work.model !== 'none' || work.photos > 0;
@@ -73,13 +76,13 @@ function ForWork({ d, children }: { d: NonNullable<Data['wizard']>; children: Re
 }
 
 /** Media Lab v2가 꺼져 있을 때 작품에서 온 새 작업 주소: 옛 편집기로 보내지 않고 알린 뒤 작품으로 돌려보낸다 (돌아갈 주소는 서버가 만든다) */
-function Unavailable({ back }: { back: string }) {
+function Unavailable({ back, toWork }: { back: string; toWork: boolean }) {
   const t = useT();
   return (
     <div className="lf-stack lf-mnew">
       <h1 className="lf-title">{t('New media')}</h1>
       <Alert tone="info" title={t('This isn’t available yet')} data-testid="media-entry-unavailable"
-        actions={<LinkButton href={back} variant="primary" size="sm" icon={<ChevronLeft size={16} />}>{t('Back to your work')}</LinkButton>}>
+        actions={<LinkButton href={back} variant="primary" size="sm" icon={<ChevronLeft size={16} />}>{toWork ? t('Back to your work') : t('Back to your works')}</LinkButton>}>
         {t('Editing from a work in Media Lab is coming soon. Nothing was made and your work hasn’t changed.')}
       </Alert>
     </div>
