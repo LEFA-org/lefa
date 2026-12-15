@@ -31,11 +31,11 @@ export default {
   async run({ p, base, expect, artifacts }) {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/19-${name}.png`, fullPage: true }); };
     // 공개된 작품 하나 (사진 1장)
-    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
-    await createWork(p, { base, title: 'E2E Alpine', tab: 'Overview' });
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진도 거기서 올린다
+    await createWork(p, { base, title: 'E2E Alpine' });
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.locator('.lf-se__cover img').waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 }); // 사진·3D 탭의 표지 줄 (어느 탭에 있든)
     await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
 

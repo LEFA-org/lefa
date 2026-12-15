@@ -19,11 +19,11 @@ export default {
     };
 
     // 사진 있는 프로젝트를 만든다
-    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
-    await createWork(p, { base, title: `E2E Links ${stamp}`, tab: 'Overview' });
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진도 거기서 올린다
+    await createWork(p, { base, title: `E2E Links ${stamp}` });
     const projectId = p.url().match(/projects\/([0-9a-f-]{36})/)[1];
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 });
 
     // Studio › Links (WE04): 줄을 더해 그 자리에서 고친다. http는 받지 않는다 → https로 고쳐 저장 막대로 한 번에
     await editorTab(p, 'Links');

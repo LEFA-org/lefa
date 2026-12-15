@@ -60,7 +60,7 @@ export const media: Catalog = {
   'Instagram feed, X': 'Instagramフィード、X', 'Instagram feed': 'Instagramフィード', 'Reels, Shorts, TikTok, Stories': 'リール、ショート、TikTok、ストーリーズ', 'YouTube, X, websites': 'YouTube、X、ウェブサイト',
   'Transparent is only for PNG images.': '透明背景はPNG画像のみです。', 'Warm paper': 'ウォームペーパー', 'Brick red': 'ブリックレッド', Sky: 'スカイ',
   Camera: 'カメラ', 'Camera angle': 'カメラの角度', Front: '正面', Side: '側面', Top: '真上', Zoom: 'ズーム',
-  'Or drag the model in the preview. “Default view” is the angle saved in Showcase.': 'プレビューでモデルをドラッグして調整することもできます。「デフォルトの視点」は展示で保存した角度です。',
+  'Or drag the model in the preview. “Default view” is the angle saved in Showcase.': 'プレビューでモデルをドラッグして調整することもできます。「デフォルトの視点」は写真・3Dタブで保存した角度です。',
   Motion: '動き', 'Speed sets how many seconds one full turn takes.': '速さを選ぶと、1回転にかかる秒数が決まります。',
   Direction: '向き', Clockwise: '時計回り', 'Counter-clockwise': '反時計回り', 'Length · one full turn': '長さ · 1回転', '{n} s': '{n}秒',
   'Text on the image': '画像に入れるテキスト', 'Creator name always on': 'クリエイター名は常に表示', 'Work name': '作品名', creator: 'クリエイター',

@@ -42,8 +42,8 @@ export default {
       expect(await p.getByRole('button', { name: 'Publish as Public' }).isDisabled(), 'publishing is allowed without a photo, a model or the rights');
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
       expect((await step()).includes('Add your build'), 'a project without photos or a model finished the first step');
-      // 초안이 생겼다: 두 버튼이 같은 초안을 이어 간다 (사진은 Overview, 3D 파일은 올리는 자리인 Showcase 탭) — 새 작품을 또 만들지 않는다
-      const draftId = (await card.getByRole('link', { name: 'Add photos' }).getAttribute('href'))?.match(/^\/studio\/projects\/([0-9a-f-]{36})$/)?.[1];
+      // 초안이 생겼다: 두 버튼이 같은 초안의 사진·3D(Showcase) 탭을 이어 간다 (사진도 3D 파일도 거기서 올린다) — 새 작품을 또 만들지 않는다
+      const draftId = (await card.getByRole('link', { name: 'Add photos' }).getAttribute('href'))?.match(/^\/studio\/projects\/([0-9a-f-]{36})\?tab=showcase$/)?.[1];
       expect(!!draftId, `Add photos does not continue the draft: ${await card.getByRole('link', { name: 'Add photos' }).getAttribute('href')}`);
       expect(await card.getByRole('link', { name: 'Upload 3D file' }).getAttribute('href') === `/studio/projects/${draftId}?tab=showcase`, `Upload 3D file does not continue the same draft: ${await card.getByRole('link', { name: 'Upload 3D file' }).getAttribute('href')}`);
       await card.getByRole('link', { name: 'Upload 3D file' }).click();
@@ -54,7 +54,7 @@ export default {
       await p.getByRole('link', { name: /First tutorial build/ }).first().click();
       await p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/);
       await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-      await p.locator('.lf-se__cover img').waitFor({ timeout: 10000 });
+      await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 }); // 사진·3D 탭의 표지 줄 (어느 탭에 있든)
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
       expect((await step()).includes('Check the preview'), `after a photo the step is ${await step()}`);
       expect(await card.getByRole('link', { name: 'Go to Publish' }).count() === 1, 'the second step does not lead to Publish');

@@ -1,5 +1,5 @@
 // Media Lab v2 · My Media › Brand (IA-14 · /studio/media/brands, ML-105): 내 브랜드 프리셋 목록 · 만들기 · 고치기 · 지우기.
-// My Media의 Projects · Exports 탭 옆 보조 탭 (IA: "Brands는 보조 링크"). MEDIA_LAB_V2가 꺼져 있으면 404
+// My Media의 Edit jobs · Results 탭 옆 보조 탭 (IA: "Brands는 보조 링크" — 목록 화면에서는 위 오른쪽 Brands 링크로 온다, Studio IA v2 S6). MEDIA_LAB_V2가 꺼져 있으면 404
 import { Plus } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import Link from '@/components/Link';
@@ -28,8 +28,8 @@ export default function StudioMediaBrands() {
         <LinkButton href="/studio/media/new" icon={<Plus size={16} />} variant="secondary">{t('New project')}</LinkButton>
       </div>
       <nav className="lf-mtabs" aria-label={t('Media')}>
-        <Link href="/studio/media" scroll={false}>{t('Projects')}</Link>
-        <Link href="/studio/media?tab=exports" scroll={false}>{t('Exports')}</Link>
+        <Link href="/studio/media" scroll={false}>{t('Edit jobs')}</Link>
+        <Link href="/studio/media?tab=exports" scroll={false}>{t('Results')}</Link>
         <Link href="/studio/media/brands" aria-current="page" scroll={false}>{t('Brand')}</Link>
       </nav>
       <BrandPresets presets={d.presets} limit={d.limit} />
