@@ -83,7 +83,7 @@ export default {
     // ── 로그인한 창작자: 내 작품으로
     await p.goto(`${base}${LIST}`);
     await p.getByRole('heading', { name: 'Media', level: 1 }).waitFor();
-    expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media', 'the Studio sidebar does not mark Media');
+    expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media Lab', 'the Studio sidebar does not mark Media Lab');
     const imgMeter = async () => Number(/(\d+) of/.exec(await p.locator('.lf-mmeter').nth(1).innerText())[1]);
     const images0 = await imgMeter();
     if (v2) await openCar(p);

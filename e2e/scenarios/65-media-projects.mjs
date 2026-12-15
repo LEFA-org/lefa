@@ -31,7 +31,7 @@ export default {
     await p.goto(`${base}/studio/media`);
     await p.getByRole('heading', { name: 'Make your first video' }).or(p.locator('.lf-mpnew')).first().waitFor({ timeout: 15000 });
     const before = await p.locator('.lf-mpcard').count(); // 앞 시나리오(60)가 만든 프로젝트가 이미 있을 수 있다 — 아래 개수는 이 값에서 센다
-    expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media', 'the Studio sidebar does not mark Media');
+    expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media Lab', 'the Studio sidebar does not mark Media Lab');
     await axe(p, 'dark /studio/media (empty)');
 
     // 템플릿 화면의 "Use template"(?template=)은 그 템플릿으로 만든다 (목적을 묻지 않는다) — 만든 뒤 개요에서 확인하고 지운다
