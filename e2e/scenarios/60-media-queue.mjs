@@ -11,12 +11,12 @@ export default {
   async run({ p, b, base, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/60-${n}.png`, fullPage: true }); };
     const enabled = () => p.waitForSelector('[data-testid=media-make]:not([disabled])', { timeout: 90000 });
-    // Media Lab v2(MEDIA_LAB_V2, E2E 기본 켬): /studio/media는 프로젝트 목록이라 만든 것 목록은 Exports 탭(?tab=exports), /studio/media/new는 새 프로젝트 3단계 —
+    // Media Lab v2(MEDIA_LAB_V2, E2E 기본 켬): /studio/media는 프로젝트 목록이라 만든 것 목록은 Results 탭(?tab=exports), /studio/media/new는 새 프로젝트 3단계 —
     // 지금의 이미지 · 영상 만들기는 ?work=로 연다 (작품 id는 고르기 목록의 값). 꺼져 있으면(E2E_MEDIA_V2=0) 예전 그대로
     const v2 = process.env.E2E_MEDIA_V2 !== '0'; const LIST = v2 ? '/studio/media?tab=exports' : '/studio/media';
     const toList = async () => {
       await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
-      if (v2) { await p.getByRole('link', { name: 'Exports', exact: true }).click(); await p.waitForURL(/tab=exports/); }
+      if (v2) { await p.getByRole('link', { name: 'Results', exact: true }).click(); await p.waitForURL(/tab=exports/); }
     };
     // v2: E2E Car로 만든 프로젝트 하나 (편집 화면으로 가는 길이 이 프로젝트의 개요를 지난다)
     const PROJECT = `E2E Car · Queue ${Date.now().toString(36)}`;

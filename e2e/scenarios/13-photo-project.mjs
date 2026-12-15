@@ -6,11 +6,11 @@ export default {
   name: 'a photo-only project can be published and commented on',
   tags: ['studio', 'social'],
   async run({ p, base, expect }) {
-    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
-    await createWork(p, { base, title: 'E2E Photos', tab: 'Overview' });
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진도 거기서 올린다
+    await createWork(p, { base, title: 'E2E Photos' });
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 });
     await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
     await p.goto(`${base}/projects/${id}`, { waitUntil: 'networkidle' });

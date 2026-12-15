@@ -15,8 +15,8 @@ export const editor: Catalog = {
   'A video can’t be the cover. Choose a photo.': '動画は表紙にできません。写真を選んでください。',
   '{name}: videos can be MP4, MOV or WebM, up to {mb} MB.': '{name}: 動画はMP4、MOV、WebMで、{mb}MBまでです。',
   'Couldn’t upload. Check your connection and try again.': 'アップロードできませんでした。接続を確認してもう一度お試しください。',
-  'Remove video': '動画を削除', 'Video removed': '動画を削除しました', 'Video added': '動画を追加しました',
-  'Move video {n} earlier': '{n}本目の動画を前へ', 'Move video {n} later': '{n}本目の動画を後ろへ', 'Add photos or videos': '写真や動画を追加',
+  'Video removed': '動画を削除しました', 'Video added': '動画を追加しました',
+  'Add photos or videos': '写真や動画を追加',
   'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.':
     '写真: JPEG、PNG、WebP(20MBまで)。動画: MP4、MOV、WebM({mb}MBまで)。ファイルは「追加」にドロップしてください。順番はドラッグか矢印で変えられます。',
 };

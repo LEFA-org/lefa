@@ -60,7 +60,7 @@ export const media: Catalog = {
   'Instagram feed, X': 'Instagram 피드, X', 'Instagram feed': 'Instagram 피드', 'Reels, Shorts, TikTok, Stories': '릴스, 쇼츠, TikTok, 스토리', 'YouTube, X, websites': 'YouTube, X, 웹사이트',
   'Transparent is only for PNG images.': '투명 배경은 PNG 이미지에만 있어요.', 'Warm paper': '따뜻한 종이', 'Brick red': '브릭 레드', Sky: '하늘',
   Camera: '카메라', 'Camera angle': '카메라 각도', Front: '앞', Side: '옆', Top: '위', Zoom: '확대',
-  'Or drag the model in the preview. “Default view” is the angle saved in Showcase.': '미리보기에서 모델을 끌어도 돼요. “기본 시점”은 전시에서 저장한 각도예요.',
+  'Or drag the model in the preview. “Default view” is the angle saved in Showcase.': '미리보기에서 모델을 끌어도 돼요. “기본 시점”은 사진·3D 탭에서 저장한 각도예요.',
   Motion: '움직임', 'Speed sets how many seconds one full turn takes.': '빠르기를 고르면 한 바퀴 도는 시간이 정해져요.',
   Direction: '방향', Clockwise: '시계 방향', 'Counter-clockwise': '반시계 방향', 'Length · one full turn': '길이 · 한 바퀴', '{n} s': '{n}초',
   'Text on the image': '이미지 위 글자', 'Creator name always on': '창작자 이름 항상 표시', 'Work name': '작품 이름', creator: '창작자',

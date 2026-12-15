@@ -49,7 +49,7 @@ export function GettingStarted({ gs, first, samples, conversion: c, onTour }: { 
     const pct = overall(c, true);
     const todo: [string, boolean, ReactNode?][] = [
       [t('Give it a title'), !!first.title.trim()],
-      [t('Add a cover photo'), first.cover, <LinkButton key="p" href={edit()} size="sm">{t('Add photo')}</LinkButton>],
+      [t('Add a cover photo'), first.cover, <LinkButton key="p" href={edit('showcase')} size="sm">{t('Add photo')}</LinkButton>],
       [t('Choose a category'), !!first.category, <LinkButton key="c" href={edit()} size="sm">{t('Choose')}</LinkButton>],
       [t('Check the preview'), false],
     ];

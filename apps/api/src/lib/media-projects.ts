@@ -23,6 +23,7 @@ import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, isDay, type ProjectSnapshot } from './media-scene';
 import { mediaV2On } from './media-v2';
+import { ENTRY_PHOTOS_GONE, ENTRY_PRESETS, cleanEntry, cleanMediaIds } from './media-entry-config';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
 import { parseAudioBeats, type AudioBeats } from './media-scene/beats';
 import { withWorkLink } from './media-scene/ending';
@@ -88,7 +89,8 @@ const toCard = (r: Row): ProjectCard => ({
   hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model,
 });
 
-export type ListOptions = { q?: unknown; sort?: unknown; status?: unknown };
+/** work: 그 작품에 이어진 프로젝트만 (Studio IA v2 S6 /studio/media?work=). 남의 작품인지는 부르는 쪽이 ownedWork로 먼저 본다 — 여기서도 내 프로젝트만 읽는다 */
+export type ListOptions = { q?: unknown; sort?: unknown; status?: unknown; work?: unknown };
 const ORDER: Record<ProjectSort, ReturnType<typeof sql>> = { edited: sql`mp.updated_at desc`, created: sql`mp.created_at desc`, name: sql`lower(mp.title) asc, mp.created_at desc` };
 
 export async function listProjects(userId: string, o: ListOptions = {}): Promise<{ projects: ProjectCard[]; total: number; active: ActiveJob | null }> {
@@ -96,13 +98,39 @@ export async function listProjects(userId: string, o: ListOptions = {}): Promise
   const q = typeof o.q === 'string' ? o.q.trim().slice(0, 80) : '';
   const status = o.status === 'draft' || o.status === 'ready' || o.status === 'archived' ? o.status : null;
   const sort: ProjectSort = isProjectSort(o.sort) ? o.sort : 'edited';
+  const work = isUuid(o.work) ? o.work : null;
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const [rows, [n]] = await Promise.all([
-    db.execute(sql`${CARD_SELECT} where mp.owner_id = ${userId} ${q ? sql`and mp.title ilike ${like}` : sql``} ${status ? sql`and mp.status = ${status}` : sql``}
+    db.execute(sql`${CARD_SELECT} where mp.owner_id = ${userId} ${q ? sql`and mp.title ilike ${like}` : sql``} ${status ? sql`and mp.status = ${status}` : sql``} ${work ? sql`and mp.work_id = ${work}` : sql``}
       order by ${ORDER[sort]} limit ${PROJECTS_MAX}`) as unknown as Promise<Row[]>,
     db.execute(sql`select count(*)::int as n from media_projects where owner_id = ${userId}`) as unknown as Promise<{ n: number }[]>,
   ]);
   return { projects: rows.map(toCard), total: n?.n ?? 0, active };
+}
+
+/** 내 작품 하나의 id · 이름 (Studio에 보이는 것만). 남의 작품 · 없는 것 · 모양이 틀린 id는 null — 이름을 돌려주지 않는다 */
+export async function ownedWork(userId: string, workId: unknown): Promise<{ id: string; title: string } | null> {
+  if (!isUuid(workId)) return null;
+  const [w] = await db.execute(sql`select pr.id, pr.title from projects pr where pr.id = ${workId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as { id: string; title: string }[];
+  return w ?? null;
+}
+
+/** 목록의 작품 필터에 고를 수 있는 것: 내 프로젝트가 이어진 내 작품 (이름순) */
+export async function linkedWorks(userId: string): Promise<{ id: string; title: string }[]> {
+  return await db.execute(sql`select distinct w.id, w.title, lower(w.title) as k from media_projects mp join projects w on w.id = mp.work_id and w.owner_id = mp.owner_id
+    where mp.owner_id = ${userId} and ${studioWork('w')} order by k limit 200`).then((rs) => (rs as unknown as { id: string; title: string }[]).map(({ id, title }) => ({ id, title })));
+}
+
+/**
+ * 고른 작품 사진 (Studio IA v2 S6 · 진입 주소의 media= · createMediaProject의 mediaIds): 그 작품(내 것) 갤러리에 있는 사진 · 동영상만, 받은 순서대로.
+ * 남의 것 · 갤러리에 없는 것 · 렌더 같은 다른 종류는 조용히 뺀다
+ */
+export async function workPhotos(userId: string, workId: string, ids: string[], x: Exec = db): Promise<{ id: string; kind: 'image' | 'video'; bytes: number; url: string | null }[]> {
+  if (!ids.length || !isUuid(workId)) return [];
+  const rows = await x.execute(sql`select m.id, m.kind::text as kind, m.bytes, m.storage_key from project_media pm join projects pr on pr.id = pm.project_id join media m on m.id = pm.media_id
+    where pm.project_id = ${workId} and pr.owner_id = ${userId} and m.kind in ('image', 'video') and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`) as unknown as Row[];
+  const by = new Map(rows.map((r) => [r.id as string, r]));
+  return ids.flatMap((id) => { const r = by.get(id); return r ? [{ id, kind: r.kind as 'image' | 'video', bytes: r.bytes as number, url: url(r.storage_key) }] : []; });
 }
 
 /**
@@ -221,14 +249,14 @@ export async function wizardWorks(userId: string): Promise<WizardWork[]> {
 /** 작품에서 고정할 모델 버전: 지금 버전이 준비돼 있으면 그것, 아니면 가장 새 버전(변환 중 · 실패 — 확인 화면이 그 상태를 보인다) */
 async function workSource(userId: string, workId: string, x: Exec) {
   const [w] = await x.execute(sql`
-    select pr.id, pr.title, pin.id as revision_id, pin.number, pin.status::text as rstatus, ${READY('pin')} as ready
+    select pr.id, pr.title, pr.cover_media_id, pin.id as revision_id, pin.number, pin.status::text as rstatus, ${READY('pin')} as ready
     from projects pr left join lateral (select r.* from revisions r where r.project_id = pr.id
       order by (r.id = pr.current_revision_id and ${READY('r')}) desc, r.number desc limit 1) pin on true
     where pr.id = ${workId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as Row[];
   if (!w) return null;
   const photos = await x.execute(sql`select m.id, m.kind::text as kind, m.bytes from project_media pm join media m on m.id = pm.media_id
     where pm.project_id = ${workId} and m.kind in ('image', 'video') order by pm.position limit ${PHOTOS_MAX}`) as unknown as { id: string; kind: 'image' | 'video'; bytes: number }[];
-  return { title: w.title as string, revisionId: (w.revision_id as string | null) ?? null, version: (w.number as number | null) ?? null, ready: !!w.ready, failed: w.rstatus === 'failed', photos };
+  return { title: w.title as string, cover: (w.cover_media_id as string | null) ?? null, revisionId: (w.revision_id as string | null) ?? null, version: (w.number as number | null) ?? null, ready: !!w.ready, failed: w.rstatus === 'failed', photos };
 }
 
 type AssetRow = typeof mediaProjectAssets.$inferInsert;
@@ -326,7 +354,19 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
       log.photos.forEach((p) => assets.push(buildLogAsset(p)));
       if (!w.revisionId && !log.photos.length) return { error: 'This work has no Build Log photos yet. Add some to a progress post first.', code: 'BAD_INPUT' };
     } else {
-      w.photos.forEach((p) => assets.push({ kind: p.kind, name: '', mediaId: p.id, bytes: p.bytes, status: 'ready', meta: { from: 'work' } }));
+      // 작품에서 들어왔을 때 (Studio IA v2 S6): 고른 사진이 있으면 그 작품 갤러리의 사진 · 동영상인 것만 — 하나도 안 남으면 거절한다 (다른 사진으로 바꿔 담지 않는다).
+      // 고르지 않은 정지 이미지 목적(표지 · 갤러리)은 사진 한 장: 표지(사진일 때), 아니면 갤러리의 첫 사진. 사진이 없으면(동영상만) 예전처럼 작품 사진 전부
+      const ids = cleanMediaIds(raw.mediaIds); const entry = cleanEntry(raw.entry);
+      let photos = w.photos;
+      if (ids.length) {
+        photos = await workPhotos(userId, i.workId!, ids);
+        if (!photos.length) return { error: ENTRY_PHOTOS_GONE, code: 'BAD_INPUT' };
+      } else if (entry && ENTRY_PRESETS[entry.intent].still) {
+        const [cover] = w.cover ? await workPhotos(userId, i.workId!, [w.cover]) : [];
+        const still = cover?.kind === 'image' ? cover : w.photos.find((p) => p.kind === 'image');
+        if (still) photos = [still];
+      }
+      photos.forEach((p) => assets.push({ kind: p.kind, name: '', mediaId: p.id, bytes: p.bytes, status: 'ready', meta: { from: 'work' } }));
     }
     if (!w.revisionId && !assets.length) return { error: 'This work has no 3D model or photos yet. Add some in Work editor first.', code: 'BAD_INPUT' };
   } else if (i.source === 'sample') {
@@ -382,7 +422,8 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   try {
     id = await db.transaction(async (tx) => {
       if (await projectsFull(userId, tx, true)) return null;
-      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template), brand }).returning({ id: mediaProjects.id });
+      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template), brand,
+        entry: workId ? cleanEntry(raw.entry) : null }).returning({ id: mediaProjects.id }); // 들어온 길 (작품에서 시작했을 때만)
       if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
       return p!.id;
     });

@@ -65,19 +65,10 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-se__card > div > .lf-h2, .lf-se__card > .lf-h2, .lf-se__card .lf-row > div > .lf-h2 { font-size: 16px; }
 .lf-se__label { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
 .lf-se__rowtitle { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
-.lf-se__media { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; }
-.lf-se__cover { aspect-ratio: 16 / 10; display: grid; place-items: center; }
-.lf-se__strip { display: flex; flex-wrap: wrap; gap: 8px; }
-.lf-se__shot { position: relative; width: 88px; aspect-ratio: 4 / 3; border-radius: 8px; margin: 0; }
-.lf-se__shot .lf-photo__tools { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 4px; }
-.lf-se__shot video { width: 100%; height: 100%; object-fit: cover; }
 .lf-se__vid { height: 20px; padding: 0 6px; font-size: 11px; }
-.lf-se__shot--gone img { opacity: .4; }
 /* 공개 안 된 변경 (08-07) */
 .lf-se__pending { gap: 12px; border: 1px solid var(--color-feedback-warning); }
 .lf-se__pending-icon { color: var(--color-feedback-warning); }
-.lf-pill--new { background: var(--color-feedback-success); }
-.lf-pill--info { background: var(--color-feedback-info); }
 .lf-se__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px dashed var(--color-border-strong); background: none; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .lf-se__add:hover { background: var(--color-state-hover); color: var(--color-text-primary); }
 .lf-se__pdf, .lf-se__litor, .lf-se__cap, .lf-se__danger { display: flex; align-items: center; gap: 12px; }
@@ -186,7 +177,6 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 }
 @media (max-width: 760px) {
   .lf-studio__create { width: auto; }
-  .lf-se__media { grid-template-columns: minmax(0, 1fr); }
   .lf-se { min-height: calc(100dvh - 100px); } /* 위 막대만큼 더 길어 저장 막대는 늘 화면 아래에 붙는다 */
   .lf-se__savebar { margin: auto -16px -80px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .lf-se__savebar[data-idle][data-phone] { display: flex; }
@@ -262,15 +252,6 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-buildable-check { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); }
 .lf-buildable-check .lf-ok { color: var(--color-feedback-success); flex: none; margin-top: 2px; }
 .lf-buildable-check .lf-muted { flex: none; margin-top: 2px; }
-/* 04-05: 사진 순서 버튼 (올렸을 때 · 키보드 초점) */
-.lf-se__shot .lf-photo__order { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 4px; }
-/* 도구는 숨겨도 Tab으로 닿게 (display: none이면 키보드가 건너뛴다) — 마우스를 올리거나 포커스가 들어오면, 터치 화면은 늘 보인다 */
-.lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { opacity: 0; transition: opacity .15s; }
-.lf-se__shot:hover :is(.lf-photo__tools, .lf-photo__order), .lf-se__shot:focus-within :is(.lf-photo__tools, .lf-photo__order) { opacity: 1; }
-@media (hover: none) { .lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { opacity: 1; } }
-.lf-se__shot[draggable] { cursor: grab; }
-/* 터치 화면에는 올리기가 없다 — 사진 도구를 늘 보인다 */
-@media (hover: none) { .lf-se__shot .lf-photo__tools, .lf-se__shot .lf-photo__order { display: flex; } }
 /* 3D 댓글이 어디에 달리는지 · 어느 소식에서 왔는지 */
 .lf-partchip--from { margin-left: 4px; text-decoration: none; flex-shrink: 0; }
 /* 부품 이름이 길면 그쪽이 줄어든다 (출처 표시는 그대로) */
@@ -401,4 +382,58 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
   .lf-se__publishbar > :first-child { flex: 1; }
   .lf-se__kpis { grid-template-columns: minmax(0, 1fr); }
   .lf-se__parts th:nth-child(4), .lf-se__parts td:nth-child(4) { display: none; }
+}
+/* 사진·3D 탭 (Studio IA v2 · FT-IA-A1 ~ AM3): 왼쪽 = 고른 자료(머리 · 큰 미리보기 · 동작 · 3D 모델 칸), 오른쪽 = 전시 자료 목록. 휴대폰은 미리보기 → 목록 → 고른 자료의 동작 */
+.lf-sc { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); grid-template-rows: auto auto auto 1fr; grid-template-areas: "head list" "stage list" "actions list" "model list"; gap: 16px 32px; align-items: start; }
+.lf-sc__head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.lf-sc__stage { grid-area: stage; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-sc__actions { grid-area: actions; gap: 8px; }
+.lf-sc__model { grid-area: model; min-width: 0; }
+.lf-sc__list { grid-area: list; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-sc__model[hidden], .lf-sc__side[hidden] { display: none; }
+.lf-sc__side { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+.lf-sc__view { margin: 0; aspect-ratio: 4 / 3; border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
+.lf-sc__view img, .lf-sc__view video { width: 100%; height: 100%; object-fit: contain; }
+.lf-sc__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lf-sc__row { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 6px 8px; border: 2px solid transparent; border-radius: 12px; }
+.lf-sc__row[data-selected] { border-color: var(--color-text-primary); background: var(--color-bg-surface-2); }
+.lf-sc__row[data-gone] { opacity: .55; }
+.lf-sc__row[draggable] { cursor: grab; }
+.lf-sc__grip { flex: none; width: 16px; display: inline-flex; color: var(--color-text-tertiary); }
+.lf-sc__num { flex: none; width: 18px; text-align: center; font-size: 12px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.lf-sc__pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.lf-sc__pick:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-sc__thumb { position: relative; flex: none; width: 64px; height: 48px; border-radius: 8px; display: grid; place-items: center; }
+.lf-sc__thumb img, .lf-sc__thumb video { width: 100%; height: 100%; object-fit: cover; }
+.lf-sc__thumb--model { background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
+.lf-sc__name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.lf-sc__name b { max-width: 100%; font-weight: 500; }
+.lf-sc__badge, .lf-sc__kind { flex: none; }
+.lf-sc__badge svg, .lf-sc__kind svg { flex: none; margin-right: 4px; vertical-align: -1px; }
+.lf-sc__move { flex: none; gap: 2px; }
+.lf-sc__link { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 500; }
+.lf-sc__phone { display: none; }
+.lf-panel.lf-sc__empty { display: flex; flex-direction: column; gap: 20px; padding: 32px; border-style: dashed; }
+.lf-sc__empty a.lf-link { min-height: 44px; align-items: center; }
+.lf-sc__starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lf-sc__start { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 12px; background: var(--color-bg-surface-2); }
+.lf-sc__modelbtn { align-self: flex-start; max-width: 100%; }
+.lf-sc__modelbtn:focus-within { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+/* Overview: 표지만 (사진 · 순서는 사진·3D 탭) */
+.lf-se__coverrow { gap: 12px; padding: 12px; border-radius: 12px; background: var(--color-bg-surface-2); }
+.lf-se__coverthumb { flex: none; width: 96px; height: 72px; border-radius: 8px; display: grid; place-items: center; color: var(--color-text-tertiary); }
+.lf-se__coverthumb img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 1100px) {
+  .lf-sc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "stage" "list" "actions" "model"; }
+}
+@media (max-width: 760px) {
+  .lf-sc { gap: 12px; }
+  .lf-sc__starts { grid-template-columns: minmax(0, 1fr); }
+  .lf-panel.lf-sc__empty { padding: 20px 16px; }
+  .lf-sc__grip, .lf-sc__move, .lf-sc__link { display: none; }
+  .lf-sc__phone { display: inline; }
+  .lf-sc__actions .ult-button, .lf-sc__add .ult-button, .lf-sc__add .lf-sc__modelbtn { min-height: 44px; }
+  .lf-sc__row .ult-icon-button { min-width: 44px; min-height: 44px; }
+  .ult-menu-item.lf-sc__menuitem { height: 44px; }
+  .lf-se__coverrow { flex-wrap: wrap; }
 }

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
 import { comments, DEFAULT_PERMISSIONS, jobs, media, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ShowcaseSettings, type ThreeDPreset } from '@lefa/db';
@@ -12,6 +12,7 @@ import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { discardMediaChanges, publishMedia } from '@api/lib/published-media';
 import { appendToGallery, firstStill, galleryFull, galleryRoom } from '@api/lib/project-media';
+import { deriveMedia, discardPrepared, insertPrepared } from '@api/lib/media-derive';
 import { removeInstructions as removePdf, retireInstructions as retirePdf, setInstructions } from '@api/lib/guide/pdfs';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
@@ -24,14 +25,16 @@ import { SAMPLE_TAG } from '@api/lib/getting-started';
 import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
 import { contentError } from '@api/lib/content-filter';
-import { recordEvent } from '@api/lib/analytics-events';
+import { isUuid, recordEvent } from '@api/lib/analytics-events';
 import type { ProjectVisibility } from '@api/lib/view';
 import { MEDIA_LAB_ORIGIN } from '@api/lib/visibility';
 
-export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
+export type ActionState = { ok?: boolean; error?: string; message?: string; code?: 'COVER_CHANGED' } | undefined;
 const str = (f: FormData, k: string, n = 10_000) => String(f.get(k) ?? '').trim().slice(0, n);
 const MODEL_EXT = /\.(io|ldr|mpd|litor)$/i;
 const MAX_MODEL = 64 * 1024 * 1024;
+// 표지 기대값이 어긋났다 (Studio IA v2 · 사진·3D 탭: 다른 탭 · 기기가 먼저 표지를 바꿨다) — 아무것도 쓰지 않았다
+const COVER_CHANGED = { error: 'The cover was changed somewhere else. Check the new cover and choose again.', code: 'COVER_CHANGED' } as const;
 
 async function me(): Promise<Viewer> {
   const v = await getViewer();
@@ -206,16 +209,26 @@ export async function addProjectPhotos(id: string, form: FormData): Promise<Acti
   return { ok: true, message: !videos ? `${photos} photo${photos === 1 ? '' : 's'} added` : !photos ? (videos === 1 ? 'Video added' : `${videos} videos added`) : `${ids.length} files added` };
 }
 
-export async function removeProjectPhoto(id: string, mediaId: string): Promise<ActionState> {
+/**
+ * 갤러리에서 빼기. 표지였으면 다음 표지는 동영상이 아닌 첫 장. expectCover (사진·3D 탭): 누를 때 화면이 본 표지 — 그사이 표지가 바뀌었으면
+ * (빼려는 것이 몰래 표지가 됐거나, 확인 창이 알린 다음 표지가 틀려졌다) 빼지 않고 COVER_CHANGED. undefined면 보지 않는다. 작품 줄을 잠그고 한 tx에서
+ */
+export async function removeProjectPhoto(id: string, mediaId: string, expectCover?: string | null): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
-  await db.delete(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
-  if (p.coverMediaId === mediaId) {
-    // 다음 표지는 갤러리에서 동영상이 아닌 첫 장
-    const rest = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, id)).orderBy(projectMedia.position);
-    await db.update(projects).set({ coverMediaId: await firstStill(rest.map((r) => r.m)) }).where(eq(projects.id, id));
-  }
+  if (!isUuid(mediaId)) return { error: 'That photo isn’t in this project.' };
+  const changed = await db.transaction(async (tx) => {
+    const [w] = await tx.execute(sql`select cover_media_id from projects where id = ${id} for update`) as unknown as { cover_media_id: string | null }[];
+    if (expectCover !== undefined && (w?.cover_media_id ?? null) !== (expectCover ?? null)) return true;
+    await tx.delete(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
+    if (w?.cover_media_id === mediaId) {
+      const rest = await tx.select({ m: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, id)).orderBy(projectMedia.position);
+      await tx.update(projects).set({ coverMediaId: await firstStill(rest.map((r) => r.m), tx) }).where(eq(projects.id, id));
+    }
+    return false;
+  });
   revalidatePath(`/studio/projects/${id}`);
+  if (changed) return COVER_CHANGED;
   return { ok: true };
 }
 
@@ -257,15 +270,24 @@ export async function removeProjectLink(id: string, linkId: string): Promise<Act
   return { ok: true, message: 'Link removed' };
 }
 
-export async function setCover(id: string, mediaId: string): Promise<ActionState> {
+/**
+ * 표지 바꾸기. expectCover (Studio IA v2 · 사진·3D 탭): 누를 때 화면이 본 표지 — 그사이 다른 탭 · 기기가 표지를 바꿨으면 쓰지 않고 COVER_CHANGED.
+ * undefined면 보지 않는다(예전 화면 · Litor), null이면 "표지 없음"을 기대한다. 조건을 단 UPDATE 하나라 검사와 쓰기 사이에 끼어들 틈이 없다
+ */
+export async function setCover(id: string, mediaId: string, expectCover?: string | null): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   // 이 프로젝트 갤러리에 있는 사진만 표지로
-  const [inGallery] = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
+  const [inGallery] = isUuid(mediaId) ? await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId))) : [];
   if (!inGallery) return { error: 'That photo isn’t in this project.' };
   if (!(await firstStill([mediaId]))) return { error: 'A video can’t be the cover. Choose a photo.' };
-  await db.update(projects).set({ coverMediaId: mediaId, updatedAt: new Date() }).where(eq(projects.id, id));
+  // 이미 그 사진이 표지면 그대로 ok (두 번 누름 — 두 번째의 기대값은 낡았다). uuid가 아닌 기대값은 어떤 표지와도 맞지 않는다
+  if (p.coverMediaId === mediaId) return { ok: true, message: 'Cover updated' };
+  if (expectCover !== undefined && expectCover !== null && !isUuid(expectCover)) return COVER_CHANGED;
+  const seen = expectCover === undefined ? undefined : expectCover === null ? isNull(projects.coverMediaId) : eq(projects.coverMediaId, expectCover);
+  const done = await db.update(projects).set({ coverMediaId: mediaId, updatedAt: new Date() }).where(and(eq(projects.id, id), seen)).returning({ id: projects.id });
   revalidatePath(`/studio/projects/${id}`);
+  if (!done.length) return COVER_CHANGED;
   return { ok: true, message: 'Cover updated' };
 }
 
@@ -300,15 +322,25 @@ export async function retireInstructionsPdf(id: string, revisionId: string | nul
   return { ok: true, message: retired ? 'Instructions PDF retired' : 'Instructions PDF is back' };
 }
 
-/** 3D 화면 그대로를 사진으로 저장 (렌더 이미지) — 표지가 없으면 표지로 */
-export async function saveSnapshot(id: string, dataUrl: string, asCover: boolean): Promise<ActionState> {
+/**
+ * 3D 화면 그대로를 사진으로 저장 (렌더 이미지) — 표지가 없으면 표지로. 모델 · 버전 · 기본 시점은 바꾸지 않는다.
+ * view (Studio IA v2 · 사진·3D 탭): 뜬 버전. 이 작품의 버전이면 파생 사진으로 남긴다(media.derivation {kind:'view', revisionId}, 0064) — 아니면(옛 화면 · 남의 버전) 예전처럼 기록 없이
+ */
+export async function saveSnapshot(id: string, dataUrl: string, asCover: boolean, view?: { revisionId: string }): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   const file = dataUrlFile(dataUrl, 'render.png');
   if (!file) return { error: 'Could not read the image.' };
-  const r = await saveImage(v.id, file, 'render');
-  if (!r.ok) return { error: r.error };
-  await appendToGallery(p, [r.id], asCover);
+  const [rev] = isUuid(view?.revisionId) ? await db.select({ id: revisions.id }).from(revisions).where(and(eq(revisions.id, view.revisionId), eq(revisions.projectId, id))) : [];
+  if (rev) {
+    const d = await deriveMedia(v.id, null, file, { kind: 'view', revisionId: rev.id });
+    if (!('ok' in d)) return { error: d.error };
+    await db.transaction(async (tx) => appendToGallery(p, [await insertPrepared(tx, d.prepared)], asCover, tx)).catch(async (e: unknown) => { await discardPrepared(d.prepared); throw e; });
+  } else {
+    const r = await saveImage(v.id, file, 'render');
+    if (!r.ok) return { error: r.error };
+    await appendToGallery(p, [r.id], asCover);
+  }
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: asCover ? 'Saved as the cover' : 'Saved to photos' };
 }
