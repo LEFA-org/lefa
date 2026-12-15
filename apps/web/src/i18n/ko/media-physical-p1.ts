@@ -61,7 +61,7 @@ export const mediaPhysicalP1: Catalog = {
   // 영상 위 글자 · 장면 이름
   'Day {n}': '{n}일째',
   'Open|scene': '오프닝',
-  'Title|scene': 'Title',
+  'Title|scene': '제목',
   'Final': 'Final',
   // 작품 페이지
   'Make a progress video': '진행 영상 만들기',

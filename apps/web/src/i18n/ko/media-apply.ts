@@ -26,7 +26,7 @@ export const mediaApply: Catalog = {
   'The old cover stays in the gallery. The original photo isn’t replaced.': '이전 표지는 갤러리에 남고, 원본 사진도 바뀌지 않아요.',
   'The cover stays as it is.': '표지는 그대로예요.',
   'Apply to {work}': '“{work}”에 적용',
-  'Not saved to your account yet. Apply is off until it’s saved.': '아직 계정에 보관하지 않아서, 보관하기 전에는 적용할 수 없어요.',
+  'Not saved to your account yet. Apply is off until it’s saved.': '아직 계정에 보관하지 않아서 적용할 수 없어요.',
   'Not added to your work': '작품에 추가하지 못함',
   'The file is on this device, but it wasn’t saved to your account, so it can’t go into your work yet. Check your connection and try again.': '파일은 이 기기에 있지만 계정에 보관되지 않아서 아직 작품에 넣을 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
   'Try saving again': '다시 보관하기',
