@@ -21,7 +21,7 @@ import {
   type ProjectDirection, type ProjectSnapshot, type Scene, type TextBinding, type TextStyle, type Track, type TransitionType, type WorkInfo,
 } from './schema';
 import { hasManualSize, safeZoneRect } from './text';
-import type { TextAnim } from '../media-text-style-config';
+import { TEXT_STYLE_CONFIG, type TextAnim } from '../media-text-style-config';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
@@ -382,10 +382,14 @@ const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
 /** 템플릿이 정한 글자색: 어두운 배경엔 흰색, 밝은 배경엔 검정 */
 export const TEMPLATE_TEXT_COLOR = { dark: '#ffffff', light: '#161616' } as const;
 export const textColorOn = (bg: MediaBackground): string => (DARK.includes(bg) ? TEMPLATE_TEXT_COLOR.dark : TEMPLATE_TEXT_COLOR.light);
-/** 배경이 바뀌면 템플릿 글자색(흰색 · 검정)만 배경에 맞춰 바꾼다 — 사용자가 고른 다른 색은 그대로 (Quick Create 배경 · 템플릿 바꾸기) */
+/**
+ * 배경이 바뀌면 템플릿 글자색(흰색 · 검정)만 배경에 맞춰 바꾼다 — 사용자가 고른 다른 색은 그대로 (Quick Create 배경 · 템플릿 바꾸기).
+ * 거의 불투명한 글자 상자(단계 번호 알약) 위의 글자는 장면 배경이 아니라 상자 색에 맞춰 둔 것이라 건드리지 않는다 — 배경에 맞추면 글자가 상자와 같은 색이 되어 안 보인다
+ */
 export function readableOn(c: Clip, bg: MediaBackground): Clip {
   const color = c.textStyle?.color;
   if (!c.textStyle || (color !== TEMPLATE_TEXT_COLOR.dark && color !== TEMPLATE_TEXT_COLOR.light)) return c;
+  if (c.textStyle.background && c.textStyle.background.opacity >= TEXT_STYLE_CONFIG.backdropOpacityMin) return c;
   const next = textColorOn(bg);
   return color === next ? c : { ...c, textStyle: { ...c.textStyle, color: next } };
 }
