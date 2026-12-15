@@ -1,7 +1,0 @@
-[
-  "discover::When you import posts, you can ask AI to sort out posts that aren’t LEGO or to group them into works. Only when you press the button and agree, we send Google Gemini the captions of the posts you selected and one photo from each — without your account name, @mentions, location or camera details. Google uses them only to make those suggestions. You can change every suggestion, and nothing is created until you review it.::pronoun",
-  "landing::Opens another site. Lefa doesn’t sell this — price and files are the seller’s.::pronoun",
-  "media::Another one is still being made. Wait for it or cancel it to start this one.::pronoun",
-  "media::“{title} · {aspect}” is still rendering ({pct}%). Add this one to the queue and it starts when that one is done.::pronoun",
-  "media::“{title} · {aspect}” is still rendering ({pct}%). Wait for it or cancel it to start this one.::pronoun"
-]

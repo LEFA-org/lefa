@@ -1,0 +1,10 @@
+[
+  "Couldn’t save. Check your connection and try again.::command",
+  "Enter your name.::command",
+  "Featured works · {n} of {max}::ratio",
+  "Links · {n} of {max}::ratio",
+  "No links yet. Add your website, shop or social pages.::bullet",
+  "No links yet. Add your website, shop or social pages.::command",
+  "Only public works can be featured. {n} of {max} picked.::ratio",
+  "Publish it first::command"
+]

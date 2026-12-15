@@ -1,0 +1,19 @@
+[
+  "A click means someone left Lefa through one of your links — to your store, Rebrickable or social page. Lefa can’t see what happens on the other site, so these numbers say nothing about sales or downloads there.::vague",
+  "A country with fewer than 5 visits in the period is never shown on its own, so no one can be identified, not even by you. Those countries are added together into one line.::chatbot",
+  "Each had fewer than 5 visits, so they’re shown together.::chatbot",
+  "Fewer than 5 visits each, so shown only combined::chatbot",
+  "How people found your work on Lefa. Only you can see these numbers.::chatbot",
+  "How people found your work on Lefa. Only you can see these numbers.::vague",
+  "How people shared it::chatbot",
+  "Only works whose parts list visitors can see::chatbot",
+  "Only you can see these numbers.::vague",
+  "Publish a work or share your profile. Views, sources, link clicks and parts exports show up here as they happen — only you see them.::vague",
+  "Small numbers are combined::chatbot",
+  "Sources with fewer than 5 visits are combined into one line.::chatbot",
+  "Tags only say where a visit came from. Nothing about the person is added to the link.::chatbot",
+  "The site or tag each visit to your works, posts and profile came from::chatbot",
+  "What visitors did on the Parts tab of this work::chatbot",
+  "Which countries visits to your works, posts and profile came from::chatbot",
+  "{n} of {total} lines need a check::ratio"
+]

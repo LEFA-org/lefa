@@ -1,0 +1,5 @@
+[
+  "Showing {n} of {total}. Scroll or search to find the rest.::chatbot",
+  "Showing {n} of {total}. Scroll or search to find the rest.::ratio",
+  "{n} of {total} set::ratio"
+]

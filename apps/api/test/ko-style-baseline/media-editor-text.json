@@ -1,0 +1,7 @@
+[
+  "Only use music you own or have permission to use. You confirm this when you export.::command",
+  "That would overlap another text on the same row. Move it or make it shorter first.::command",
+  "That would overlap other music on the same row. Move it or make it shorter first.::command",
+  "This isn’t filled in for your work yet, so the text stays hidden. Pick “Your own words” to write it here.::command",
+  "This text is locked. Unlock it on the timeline to change it.::command"
+]

@@ -1,0 +1,14 @@
+[
+  "A parts list CSV from Rebrickable with Part, Color and Quantity columns.::bullet",
+  "BrickLink finds stores that have your list and shows shipping for each.::chatbot",
+  "Copy this token now — it won’t be shown again::command",
+  "Hard-to-find parts on their own list, so you buy them first.::command",
+  "Plan purchase finds the cheapest way to buy the rest on BrickLink.::chatbot",
+  "Step {n} of {total}::ratio",
+  "We answer within 2 business days. Don’t include passwords or card numbers.::command",
+  "You haven’t reported anything. Use “Report” in a post, work or profile menu when something breaks the rules.::bullet",
+  "{asked} of {total} · for each part, its other moulds and common colours for the hidden ones::bullet",
+  "{asked} of {total} · for each part, its other moulds and common colours for the hidden ones::ratio",
+  "{device} tried to sync it on {date}. It belongs to another account, or it was deleted. Sign in to Litor with the account that owns it, or save a copy as a new project in Litor.::command",
+  "{pieces} can’t be seen from outside the model. Buy them in any colour, new or used.::bullet"
+]

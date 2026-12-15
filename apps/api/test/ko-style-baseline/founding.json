@@ -1,0 +1,17 @@
+[
+  "Due by {date}. Works you published before count too.::command",
+  "It wasn’t accepted this time. See why.::command",
+  "Lefa couldn’t be reached. What you wrote is kept — try again in a moment.::command",
+  "No. Photos are enough. Show us your builds with links to Instagram, Rebrickable or your own site, or with works already on Lefa.::bullet",
+  "Over {n} MB — pick a smaller image::command",
+  "Problem with your account or hidden content? Use Contact Lefa — that always gets an answer.::command",
+  "See Settings › Benefits for what changed.::command",
+  "See Settings › Benefits.::command",
+  "See it in Settings › Benefits.::command",
+  "Since {since} · ends {date}::bullet",
+  "We’re inviting a small group of builders to put their work on Lefa early, tell us what’s missing, and get more out of it while we grow. Benefits and conditions are all on this page, so you can decide before you apply.::command",
+  "You can send more tomorrow. For something urgent, use Contact Lefa.::command",
+  "Your benefits are on. See them in Settings › Benefits.::command",
+  "Your benefits are on. See what you get.::command",
+  "{n} of {total}|count::ratio"
+]
