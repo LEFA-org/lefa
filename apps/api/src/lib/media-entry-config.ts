@@ -1,0 +1,74 @@
+// Studio IA v2 S6 · 작품에서 Media Lab으로 들어오는 주소 (DB 없이 — 웹도 이 파일을 읽는다)
+//   /studio/media/new?source=work&work=W&intent=cover|gallery|promo&origin=showcase|publish|media[&media=M1,M2]
+// 주소는 읽기만 한다: 작업은 "Create project" 단추가 만들고, 한도는 내보내기 작업만 쓴다. 모르는 값은 버리고, 돌아갈 주소는 서버가 만든다 (밖에서 받은 주소를 쓰지 않는다).
+// 작품이 내 것인지 · 사진이 그 작품 갤러리에 있는지는 로더와 createProject가 DB로 다시 본다 (여기서는 모양만)
+import { PHOTOS_MAX, type MediaProjectAspect } from './media-project-config';
+import { startTemplateFor } from './media-scene/photo-templates';
+
+/** 값은 packages/db 스키마의 MEDIA_ENTRY_INTENTS · MEDIA_ENTRY_ORIGINS와 같다 (웹 번들에 DB 패키지를 넣지 않으려고 여기 다시 적는다) */
+export const ENTRY_INTENTS = ['cover', 'gallery', 'promo'] as const;
+export const ENTRY_ORIGINS = ['showcase', 'publish', 'media'] as const;
+export type EntryIntent = (typeof ENTRY_INTENTS)[number];
+export type EntryOrigin = (typeof ENTRY_ORIGINS)[number];
+/** media_projects.entry에 남기는 것 (들어온 길만 — 작품 · 버전 · 사진은 이미 work_id · model_revision_id · 자산에 있다) */
+export type Entry = { intent: EntryIntent; origin: EntryOrigin };
+export type EntryParams = Entry & { workId: string; mediaIds: string[] };
+
+/**
+ * 목적마다의 처음 값. TBD — 사람이 정하지 않은 임시값.
+ * still: 정지 이미지(표지 · 갤러리 사진)를 만들 작업인지 — 사진이 있으면 사진 한 장을 보여 주는 템플릿으로 시작한다
+ */
+export const ENTRY_PRESETS: Record<EntryIntent, { aspect: MediaProjectAspect; still: boolean; label: string }> = {
+  cover: { aspect: '4:5', still: true, label: 'Cover image' },
+  gallery: { aspect: '4:5', still: true, label: 'Gallery image' },
+  promo: { aspect: '9:16', still: false, label: 'Promo video' },
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const pick = <T extends string>(v: unknown, list: readonly T[]): T | null => (typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : null);
+
+/** 사진 id 목록: uuid만, 겹친 것은 한 번, PHOTOS_MAX개까지 (넘는 것은 버린다). 쉼표로 이은 글 또는 배열 */
+export function cleanMediaIds(v: unknown): string[] {
+  const list = typeof v === 'string' ? v.split(',') : Array.isArray(v) ? v : [];
+  const out: string[] = [];
+  for (const x of list) {
+    const id = typeof x === 'string' ? x.trim().toLowerCase() : '';
+    if (UUID.test(id) && !out.includes(id)) out.push(id);
+    if (out.length >= PHOTOS_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * 주소 → 진입 정보. source=work · uuid인 work · 아는 intent가 모두 있어야 진입이다 (아니면 null — 옛 주소는 지금처럼).
+ * origin은 모르거나 없으면 showcase(작품 편집기의 사진 · 3D 탭이 주 진입점). flow 같은 다른 값은 보지 않는다
+ */
+export function parseEntry(sp: Record<string, string | undefined>): EntryParams | null {
+  if (sp.source !== 'work') return null;
+  const workId = typeof sp.work === 'string' && UUID.test(sp.work) ? sp.work.toLowerCase() : null;
+  const intent = pick(sp.intent, ENTRY_INTENTS);
+  if (!workId || !intent) return null;
+  return { workId, intent, origin: pick(sp.origin, ENTRY_ORIGINS) ?? 'showcase', mediaIds: cleanMediaIds(sp.media) };
+}
+
+/** createMediaProject가 받은 entry: 둘 다 아는 값일 때만 (아니면 남기지 않는다) */
+export function cleanEntry(v: unknown): Entry | null {
+  if (!v || typeof v !== 'object') return null;
+  const intent = pick((v as Record<string, unknown>).intent, ENTRY_INTENTS); const origin = pick((v as Record<string, unknown>).origin, ENTRY_ORIGINS);
+  return intent && origin ? { intent, origin } : null;
+}
+
+/** 돌아갈 주소 (서버가 만든다): 공개 단계에서 왔으면 Publish 탭, 그 밖에는 사진 · 3D(Showcase) 탭 */
+export const entryBack = (workId: string, origin: EntryOrigin) => `/studio/projects/${workId}?tab=${origin === 'publish' ? 'publish' : 'showcase'}`;
+
+/**
+ * 시작 템플릿 (null = 마법사의 기본 규칙). 고른 사진이 없고 3D 모델이 있으면 기본(모델 쇼케이스) 그대로.
+ * 사진으로 시작하면 정지 이미지는 Detail Reveal(사진 한 장), 홍보 영상은 사진 수에 맞는 사진 템플릿(3장 이상 Build Timelapse · 2장 Before & After · 1장 Detail Reveal)
+ */
+export function entryTemplate(intent: EntryIntent, o: { chosen: number; photos: number; model: boolean }): string | null {
+  if (!o.chosen && o.model) return null;
+  const n = o.chosen || o.photos;
+  if (!n) return null;
+  if (ENTRY_PRESETS[intent].still) return 'detail_reveal';
+  return startTemplateFor(n)?.replace(/-/g, '_') ?? 'detail_reveal';
+}

@@ -1,0 +1,18 @@
+/* Studio IA v2 S6 · 작품에서 Media Lab으로 (D22 D1 · D2 · D3): 새 작업 Setup의 출처 줄 · 목록의 작품 필터 · 작품 이름 / Standalone · Continue */
+.lf-mentry { display: flex; align-items: center; gap: 12px; }
+.lf-mentry .lf-mwiz__thumb { flex: none; }
+.lf-mfilter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lf-mfilter__chip { display: inline-flex; align-items: center; gap: 4px; padding-left: 10px; border: 1px solid var(--color-border-subtle); border-radius: 999px; font-size: 13px; color: var(--color-text-primary); max-width: 100%; }
+.lf-mfilter__chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-mpcard__from { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lf-mpcard__from > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-mpcard__acts { display: flex; align-items: center; gap: 4px; flex: none; }
+@media (max-width: 760px) {
+  .lf-mentry { flex-wrap: wrap; }
+  .lf-mfilter { width: 100%; }
+  .lf-mfilter > select, .lf-mfilter .ult-select { flex: 1 1 160px; }
+}
+/* 손가락으로 누르는 기기: 누르는 칸 44px (Continue · 필터 지우기 · Change · Brands) */
+@media (pointer: coarse) {
+  .lf-mentry .ult-button, .lf-mpcard__acts .ult-button, .lf-mpcard__acts .ult-icon-button, .lf-mfilter .ult-icon-button, .lf-mfilter select, .lf-mv2__head .ult-button { min-height: 44px; min-width: 44px; }
+}
