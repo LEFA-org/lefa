@@ -55,9 +55,9 @@ export const analytics: Catalog = {
   'What counts as a click': '무엇을 클릭으로 세나요', 'Every press counts.': '누를 때마다 세어요.', 'The same person clicking twice counts twice, so clicks can be more than people.': '같은 사람이 두 번 누르면 두 번으로 세기 때문에, 클릭 수가 사람 수보다 많을 수 있어요.',
   'Not you, not bots.': '내 클릭과 봇은 빼요.', 'Your own clicks and known bots aren’t counted. Bursts of more than 120 a minute from one place aren’t counted either.': '내가 누른 클릭과 알려진 봇은 세지 않아요. 한 곳에서 1분에 120번 넘게 몰아서 누른 것도 세지 않아요.',
   'Sale status is yours.': '판매 상태는 내가 정해요.', 'Free · Paid · Not for sale is what you set in Work › Links. Lefa doesn’t check prices or take payment.': '무료, 유료, 판매 안 함은 작품 › 링크에서 내가 고른 대로 보여요. Lefa는 가격을 확인하거나 결제를 받지 않아요.',
-  'A click isn’t a sale': '클릭은 판매가 아님',
+  'A click isn’t a sale': '클릭은 판매가 아니에요',
   'A click means someone left Lefa through one of your links — to your store, Rebrickable or social page. Lefa can’t see what happens on the other site, so these numbers say nothing about sales or downloads there.': '클릭은 누군가 내 링크를 눌러 내 상점이나 Rebrickable, SNS 같은 다른 사이트로 갔다는 뜻이에요. 그 사이트에서 무슨 일이 있었는지는 Lefa가 볼 수 없어서, 클릭 수로 그곳의 판매나 내려받기를 알 수는 없어요.',
-  'It means someone left Lefa through your link. Lefa can’t see what happens on the other site, so it can’t tell whether anyone bought anything.': '클릭은 누군가 내 링크를 눌러 다른 사이트로 갔다는 뜻이에요. 그 사이트에서 무슨 일이 있었는지는 Lefa가 볼 수 없어서, 실제로 샀는지는 알 수 없어요.',
+  'It means someone left Lefa through your link. Lefa can’t see what happens on the other site, so it can’t tell whether anyone bought anything.': '누군가 내 링크를 눌러 다른 사이트로 갔다는 뜻이에요. 그 사이트에서 무슨 일이 있었는지는 Lefa가 볼 수 없어서, 실제로 샀는지는 알 수 없어요.',
   // Sources 탭
   'Typed in, a bookmark, or an app that hides the source': '주소를 직접 입력했거나, 북마크나 출처를 숨기는 앱에서 온 방문',
   'The site or tag each visit to your works, posts and profile came from': '내 작품, 게시물, 프로필 방문이 들어온 사이트나 태그',
@@ -84,7 +84,7 @@ export const analytics: Catalog = {
   // Parts 탭
   Exports: '내보내기', 'By work': '작품별', 'Only works whose parts list visitors can see': '방문자가 부품 목록을 볼 수 있는 작품만 나와요', 'Parts by work': '작품별 부품', Opened: '열어 본 수', XML: 'XML',
   'Exports vs before': '내보내기(직전 기간 대비)', 'No public work has a parts list yet.': '부품 목록이 있는 공개 작품이 아직 없어요.', 'About parts exports': '부품 내보내기 안내',
-  'An export isn’t a purchase': '내보내기는 구매가 아님', 'Visitors take the list to BrickLink or another store. Lefa doesn’t sell parts and can’t see what they buy.': '방문자는 이 목록을 BrickLink 같은 상점에 가져가서 써요. Lefa는 부품을 팔지 않고, 무엇을 샀는지도 알 수 없어요.',
+  'An export isn’t a purchase': '내보내기는 구매가 아니에요', 'Visitors take the list to BrickLink or another store. Lefa doesn’t sell parts and can’t see what they buy.': '방문자는 이 목록을 BrickLink 같은 상점에 가져가서 써요. Lefa는 부품을 팔지 않고, 무엇을 샀는지도 알 수 없어요.',
   'Exports you make yourself aren’t counted.': '내가 내보낸 것은 세지 않아요.',
   // 어떻게 세나
   'How we count': '숫자를 세는 방법',
