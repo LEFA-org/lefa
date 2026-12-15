@@ -77,6 +77,23 @@ export async function studioPosts(authorId: string): Promise<StudioPost[]> {
   }));
 }
 
+export type BuildLogRow = { id: string; title: string; visibility: string; at: string; thumb: string | null };
+/**
+ * 작품 화면 개요 탭의 제작 기록 카드 (D23): 이 작품에 연결한 내 progress 게시물의 최근 rows개와 전체 수.
+ * 기준은 studioPosts(= /studio/posts?project=&type=progress 목록)와 같다 — 초안 · 나만 보기도 세고, 순서는 고친 날 · 만든 날 최신순.
+ * 공개 작품 페이지의 Build Log(postsForProject)는 종류를 가리지 않고 공개 글만 보여 주므로 따로 둔다.
+ */
+export async function buildLogFor(ownerId: string, projectId: string, rows: number): Promise<{ total: number; rows: BuildLogRow[] }> {
+  const list = await db.execute(sql`
+    select po.id, po.body, po.visibility, coalesce(po.edited_at, po.created_at) as at,
+      (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = po.id order by pm.position limit 1) as thumb,
+      count(*) over ()::int as total
+    from posts po where po.author_id = ${ownerId} and po.project_id = ${projectId} and po.kind = 'progress'
+    order by coalesce(po.edited_at, po.created_at) desc, po.id limit ${rows}`) as unknown as Row[];
+  if (list.length) return { total: list[0]!.total as number, rows: list.map((r) => ({ id: r.id as string, title: (r.body as string).split('\n')[0]!.trim(), visibility: r.visibility as string, at: iso(r.at), thumb: r.thumb ? mediaUrl(r.thumb as string) : null })) };
+  return { total: 0, rows: [] };
+}
+
 // ── 부품 이름 (핀이 가리키는 부품 · 색). parts.json을 한 번만 읽는다
 const partsCache = new Map<string, Promise<PartsFile | null>>();
 function partsFor(packageKey: string): Promise<PartsFile | null> {

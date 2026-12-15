@@ -2,7 +2,7 @@ import { notFound } from '@api/request';
 import { requireViewer } from '@api/lib/auth';
 import { projectById } from '@api/lib/queries/project';
 import { mediaChanges } from '@api/lib/published-media';
-import { projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
+import { buildLogFor, projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
 import { partsEditor, versionState } from '@api/lib/queries/part-checks';
 import { marketSource } from '@api/lib/parts/market';
 import { sourcesFor } from '@api/lib/queries/imports';
@@ -12,6 +12,7 @@ import { showWorkTour } from '@api/lib/hints';
 import { RETURN_CONFIG } from '@api/lib/media-entry-config';
 import { projectForJob, workMediaProjects } from '@api/lib/media-projects';
 import { mediaV2On } from '@api/lib/media-v2';
+import { BUILDLOG_CARD } from '@api/lib/studio-buildlog-config';
 import type { LoadArgs } from '@api/wire';
 
 export async function load({ params, sp }: LoadArgs) {
@@ -28,8 +29,9 @@ export async function load({ params, sp }: LoadArgs) {
   const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).
   // returned: Media Lab에서 돌아온 주소(?from=media&mp=)의 작업 — 내 것이고 이 작품에 이어진 것일 때만 (아니면 조용히 무시)
+  const buildLog = await buildLogFor(v.id, p.id, BUILDLOG_CARD.rows); // 개요 탭 "제작 기록" 카드 (D23)
   const mediaJobs = await workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false });
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
-  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, returned, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, returned, buildLog, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }
