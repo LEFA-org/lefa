@@ -8,7 +8,7 @@ export const partDetail: Catalog = {
   '{n} pieces in {work}': '{work}에 {n}개가 쓰였어요',
   'Back to the parts list': '부품 목록으로',
   'Cheapest now': '지금 가장 싼 값',
-  'Log in to see prices': '로그인 필요',
+  'Log in to see prices': '가격은 로그인 후 확인',
   'Prices and sellers come from BrickLink’s current stock. Log in to see the cheapest ones.': '가격과 판매자는 BrickLink의 판매 중 재고에서 가져와요. 로그인하면 가장 싼 곳을 볼 수 있어요.',
   'Nobody is selling this colour right now': '지금 이 색을 파는 곳 없음',
   'Check BrickLink later. Your Wanted list keeps this part.': '나중에 BrickLink에서 다시 확인해 보세요. Wanted List에는 이 부품이 그대로 남아요.',
