@@ -14,7 +14,7 @@ export const mediaEnding: Catalog = {
   'Show a visual build (not the real order)': '조립하는 모습 넣기(실제 순서는 아니에요)',
   'Visual build on': '조립하는 모습을 켰어요',
   'Visual build off': '조립하는 모습을 껐어요',
-  'Bricks land from the bottom up. Your file has no build steps, so this shows the look, not the real order.': '브릭이 아래에서부터 쌓여요. 파일에 조립 단계가 없어서 실제 순서가 아니라 겉모습에 맞춰 쌓여요.',
+  'Bricks land from the bottom up. Your file has no build steps, so this shows the look, not the real order.': '브릭이 아래에서부터 쌓여요. 파일에 조립 단계가 없어서 실제 조립 순서는 아니에요.',
   'Your file has no build steps, so this part shows the outside of the model instead of a made-up build.': '파일에 조립 단계가 없어서, 조립 순서를 지어내는 대신 모델의 겉모습이 나와요.',
   // 품질 점검: 작품 정보와 다른 숫자 (권고만)
   '{label} doesn’t match the work’s details': '{label} 글자가 작품 정보와 달라요',

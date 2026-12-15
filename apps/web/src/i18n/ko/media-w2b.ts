@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 export const mediaW2b: Catalog = {
   // 어디 있는지 · 보관하기
   'Where it’s kept': '보관 위치', 'On this device': '이 기기',
-  'Saved to your account · expires {date}': '내 계정에 보관했어요({date}까지)', 'Not saved to your account': '내 계정에는 보관하지 않았어요',
+  'Saved to your account · expires {date}': '내 계정에 보관했어요. {date}까지 남아요', 'Not saved to your account': '내 계정에는 보관하지 않았어요',
   'Save to my account': '내 계정에 보관', 'Saved to your account': '내 계정에 보관했어요',
   'Saving to your account… {pct}%': '내 계정에 보관하는 중… {pct}%', 'Saving to your account': '내 계정에 보관하는 중',
   'Delete from my account': '내 계정에서 지우기', 'Deleted from your account': '내 계정에서 지웠어요',

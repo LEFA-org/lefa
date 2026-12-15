@@ -62,7 +62,7 @@ export const mediaPhysicalHowto: Catalog = {
   'Film the last brick going on. Hold the phone upright and keep it still.': '마지막 브릭을 끼우는 모습을 찍어요. 폰을 세로로 들고 흔들리지 않게 해요.',
   'Start the clip {from}–{to} seconds before the last piece. Keep going for {after} seconds after.': '마지막 부품 {from}~{to}초 전부터 시작해서, 끼운 뒤 {after}초까지 계속 찍어요.',
   'Put the spot for the last piece near the middle of the screen, not at the bottom.': '마지막 부품이 들어갈 자리를 화면 아래쪽이 아니라 가운데 근처에 둬요.',
-  'A clip of {from}–{to} seconds works well. LEFA can speed it up, for example {slow}–{fast}×.': '{from}~{to}초 길이면 좋아요. LEFA가 {slow}~{fast}배처럼 속도를 높일 수도 있어요.',
+  'A clip of {from}–{to} seconds works well. LEFA can speed it up, for example {slow}–{fast}×.': '{from}~{to}초 길이면 좋아요. LEFA가 {slow}~{fast}배 정도로 빠르게 돌릴 수도 있어요.',
   'Take {from}–{to} photos of the last steps from the same angle as your earlier photos.': '마지막 단계 사진을 {from}~{to}장, 앞서 찍은 사진과 같은 각도로 찍어요.',
   'End with one clean photo: three-quarter view, plain background, model centered.': '깔끔한 사진 한 장으로 마무리해요. 3/4 각도, 무늬 없는 배경, 모델은 가운데예요.',
   'Leave the sound on if the click is nice. LEFA keeps it at normal speed only.': '딸깍 소리가 좋다면 소리를 켜 둬요. LEFA는 보통 속도에서만 소리를 살려요.',

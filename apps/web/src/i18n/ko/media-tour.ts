@@ -24,5 +24,5 @@ export const mediaTour: Catalog = {
   'Words, Look, Sound, Format': '글자, 모양, 소리, 형식',
   'Each tab opens a sheet. Details are inside Format.': '탭마다 시트가 열려요. 세부 정보는 형식 안에 있어요.',
   'Fine-tune opens the timeline: scenes, camera keyframes, the model and each text clip.': '세부 편집을 누르면 타임라인이 열려요. 장면, 카메라 키프레임, 모델, 글자 클립을 하나씩 고칠 수 있어요.',
-  'When it looks right, export. We check the video first and tell you what could be better.': '마음에 들면 내보내 보세요. 내보내기 전에 영상을 점검해서 더 나아질 부분을 알려드려요.',
+  'When it looks right, export. We check the video first and tell you what could be better.': '마음에 들면 내보내 보세요. 그 전에 영상을 점검해서 더 나아질 부분을 알려드려요.',
 };

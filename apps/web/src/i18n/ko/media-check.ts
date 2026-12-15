@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 export const mediaCheck: Catalog = {
   // 카드
   'Quality check': '품질 점검',
-  '{points} of {possible} checkable points · advice only': '{points}/{possible}점(점검할 수 있는 항목 기준) · 참고용',
+  '{points} of {possible} checkable points · advice only': '점검 가능 항목 {points}/{possible}점 · 참고용',
   'Fix before you export': '내보내기 전에 고칠 점',
   'Could be better': '더 좋게 만들 수 있는 점',
   'Fix all that can be fixed': '가능한 것 모두 고치기',

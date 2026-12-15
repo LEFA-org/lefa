@@ -27,7 +27,7 @@ export const mediaTour2: Catalog = {
   'auto|close-up pick': '자동',
   'yours|close-up pick': '직접 고름',
   'Change close-up {n}: {name}': '클로즈업 {n} 바꾸기: {name}',
-  'One scene each, about {n} s, in this order. Press Change to pick another submodel.': '클로즈업마다 약 {n}초짜리 장면 하나가 이 순서대로 나와요. 다른 서브모델을 고르려면 ‘바꾸기’를 눌러 보세요.',
+  'One scene each, about {n} s, in this order. Press Change to pick another submodel.': '클로즈업마다 약 {n}초짜리 장면 하나가 이 순서대로 나와요. 다른 서브모델을 고르려면 ‘바꾸기’를 누르면 돼요.',
   'This model has just one close-up spot, so the tour shows one.': '이 모델은 클로즈업할 곳이 하나뿐이라 투어에 하나만 나와요.',
   'Longer videos fit more close-ups.': '영상이 길면 클로즈업을 더 넣을 수 있어요.',
   'Start with a close-up': '클로즈업부터 시작하기',

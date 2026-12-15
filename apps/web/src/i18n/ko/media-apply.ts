@@ -12,10 +12,10 @@ export const mediaApply: Catalog = {
   'Continue where you left off, or start a new edit from the original photo. We save this tab before Media Lab opens.': '하던 곳부터 이어서 하거나 원본 사진으로 새로 시작해 보세요. 미디어 랩을 열기 전에 이 탭을 저장해요.',
   'Start a new edit': '새로 편집하기',
   'Continue editing': '이어서 편집',
-  'We didn’t open Media Lab, so nothing is lost. Try again, or stay here.': '미디어 랩을 열지 않아서 잃은 것은 없어요. 다시 시도하거나 여기 머물러도 돼요.',
+  'We didn’t open Media Lab, so nothing is lost. Try again, or stay here.': '미디어 랩을 열지 못했지만 잃은 것은 없어요. 다시 시도하거나 여기 머물러도 돼요.',
   'Stay here': '여기 머무르기',
   // 결과 화면: 작품에 쓰기
-  'Use it in {work}': '“{work}” 작품에 쓰기',
+  'Use it in {work}': '“{work}”에 쓰기',
   'Use it as': '쓰는 방법',
   'Use as cover': '표지로 사용',
   'Goes first in the gallery': '갤러리 맨 앞에 들어가요',
@@ -51,7 +51,7 @@ export const mediaApply: Catalog = {
   'It’s used in {works}. They keep their own copy, so they don’t change. To take it off a work, remove it in that work’s Showcase tab.': '{works}에 쓰였지만 작품마다 따로 복사해 두어서 바뀌지 않아요. 작품에서 빼려면 그 작품의 사진·3D 탭에서 빼 주세요.',
   // 서버가 돌려주는 거절 문구 (lib/media-outputs applyOutputToWork — TOO_LARGE · GALLERY_CHANGED 문구는 S5의 studio-quick-edit.ts에 있다)
   'We couldn’t find that image or work.': '이미지나 작품을 찾지 못했어요.',
-  'The copy in your account has expired. Save it again to use it.': '계정에 보관한 사본은 보관 기간이 끝났어요. 쓰려면 다시 보관해 주세요.',
+  'The copy in your account has expired. Save it again to use it.': '계정에 둔 사본의 보관 기간이 끝났어요. 쓰려면 다시 보관해 주세요.',
   'Only an image can be used in a work.': '작품에는 이미지만 넣을 수 있어요.',
   'This image was made from a sample model, so it can’t be used in your work.': '샘플 모델로 만든 이미지라서 내 작품에는 쓸 수 없어요.',
   'We can’t tell what this image was made from, so it can’t be used in a work.': '무엇으로 만든 이미지인지 알 수 없어서 작품에 쓸 수 없어요.',
