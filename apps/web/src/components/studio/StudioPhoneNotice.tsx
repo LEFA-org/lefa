@@ -14,7 +14,7 @@ const dismissed = () => {
 };
 const onPhone = () => { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } };
 
-/** 휴대폰으로 Studio를 열면 "컴퓨터에서 쓰기 좋아요"를 모달로 알린다. 큰 화면에서는 안 뜬다. 닫으면 이 기기에서 30일 */
+/** 휴대폰으로 Media 편집기(/studio/media/projects/:id/edit)를 열면 "컴퓨터에서 쓰기 좋아요"를 모달로 알린다. 큰 화면에서는 안 뜬다. 닫으면 이 기기에서 30일 */
 export function StudioPhoneNotice() {
   const t = useT();
   // Studio 화면은 브라우저에서만 그린다(clientLoader) — 첫 그림부터 폭과 저장값을 읽어 깜빡이지 않는다
