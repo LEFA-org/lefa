@@ -10,8 +10,8 @@ export const studioShowcase: Catalog = {
   // 빈 상태 (A1 · AM1)
   'Add what visitors will see': '방문자에게 보여 줄 자료를 추가하세요',
   'Photos of your build, a 3D model, or both. You can add the other one later.': '작품 사진, 3D 모델, 또는 둘 다 괜찮아요. 나머지는 나중에 추가해도 돼요.',
-  'JPG, PNG or WebP. One good photo is enough to publish.': 'JPG, PNG, WebP 파일이요. 잘 나온 사진 한 장이면 공개할 수 있어요.',
-  'BrickLink Studio (.io) or LDraw (.ldr, .mpd). We make the 3D view for you.': 'BrickLink Studio(.io) 또는 LDraw(.ldr, .mpd) 파일이요. 3D 화면은 Lefa가 만들어요.',
+  'JPG, PNG or WebP. One good photo is enough to publish.': 'JPG, PNG, WebP 파일을 올릴 수 있어요. 잘 나온 사진 한 장이면 공개할 수 있어요.',
+  'BrickLink Studio (.io) or LDraw (.ldr, .mpd). We make the 3D view for you.': 'BrickLink Studio(.io)나 LDraw(.ldr, .mpd) 파일을 올리면 3D 화면은 Lefa가 만들어요.',
   'Import from Instagram or files': 'Instagram이나 파일에서 가져오기',
   'Add 3D model': '3D 모델 추가',
   // 목록 · 미리보기 (A2 ~ A6 · AM2 · AM3)
@@ -36,7 +36,8 @@ export const studioShowcase: Catalog = {
   'To reorder, tap ⋯ on a photo and use Move up or Move down.': '순서를 바꾸려면 사진의 ⋯을 누르고 위로 올리기나 아래로 내리기를 고르세요.',
   'You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.': '변환하는 동안에도 사진을 추가하거나 다른 탭으로 가도 돼요. 준비되면 여기에 보여 드릴게요.',
   'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.': '사진은 JPEG, PNG, WebP로 20MB까지, 동영상은 MP4, MOV, WebM으로 {mb}MB까지 올릴 수 있어요.',
-  'Pictures made from the 3D model are marked 3D render here and listed under Renders on the public page.': '3D 모델로 만든 그림은 여기에서 3D 렌더로 표시되고, 공개 화면에서는 렌더 묶음에 들어가요.',
+  'Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.': '3D 모델로 만든 그림은 여기에서 3D 렌더로 표시되고, 공개 화면에서도 사진과 따로 분류돼요.',
+  'Moved to {n}': '{n}번째로 옮겼어요',
   // 표지 빼기 · 표지 충돌
   'Remove the cover?': '표지를 뺄까요?',
   '{name} becomes the cover.': '빼면 목록의 “{name}” 항목이 새 표지가 돼요.',

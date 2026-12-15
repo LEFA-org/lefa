@@ -59,6 +59,9 @@ export default {
     const second = await rows.nth(1).locator('.lf-sc__thumb img').getAttribute('src');
     await rows.nth(1).getByRole('button', { name: 'More for Photo 2' }).tap();
     await settle(m); await small(m, 'row menu');
+    // 메뉴는 패널 밖(포털)에 뜬다 — 항목도 44px
+    const items = await m.locator('[role=menu] .lf-sc__menuitem').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return `${el.textContent.trim()} ${Math.round(r.width)}×${Math.round(r.height)}`; }));
+    expect(items.length >= 4 && items.every((x) => { const [w, h] = x.split(' ').pop().split('×').map(Number); return w >= 44 && h >= 44; }), `row menu items under 44px: ${items.join(', ')}`);
     await m.getByRole('menuitem', { name: 'Move up' }).tap();
     await m.getByText('Order saved').first().waitFor({ timeout: 8000 });
     await m.waitForFunction((s) => document.querySelector('#se-panel-showcase .lf-sc__row .lf-sc__thumb img')?.getAttribute('src') === s, second, { timeout: 8000 });

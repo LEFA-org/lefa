@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Blocks, Box, Camera, CloudUpload, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
-import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
 import AppLink from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -72,8 +72,8 @@ const KIND_NAME: Record<ItemKind, string> = { photo: 'Photo {n}', render: '3D re
 const KIND_TAG: Record<ItemKind, string> = { photo: 'Photo', render: '3D render', video: 'Video' };
 const KIND_ICON = { photo: Camera, render: Box, video: Play } as const;
 
-/** 사진·3D 탭의 3D 모델 줄 (모델 버전이 하나라도 있을 때) — 보여 주는 버전과 상태 */
-export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' | 'ready' | 'failed'; current: boolean };
+/** 사진·3D 탭의 3D 모델 줄 (모델 버전이 하나라도 있을 때) — 보여 주는(고른) 버전과 상태, next = 그 뒤에 올리는 중이거나 멈춘 새 버전 */
+export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' | 'ready' | 'failed'; current: boolean; next?: { number: number; failed: boolean } | null };
 
 /**
  * 사진·3D 탭 (Studio IA v2 · FT-IA-A1 ~ AM3): 왼쪽 = 고른 자료의 큰 미리보기와 그 자료의 동작, 오른쪽 = 전시 자료 목록(사진 · 렌더 · 동영상 · 3D 모델).
@@ -97,15 +97,33 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   useEffect(() => setOrder(media.map((m) => m.id)), [media]);
   const shown = order.map((id) => media.find((m) => m.id === id)).filter((m): m is MediaRef => !!m);
   const drag = useRef<number | null>(null);
-  const moveTo = (from: number, to: number) => {
-    if (to < 0 || to >= order.length || from === to) return;
+  // 옮긴 뒤 초점은 옮긴 줄의 같은 자리로 (줄이 DOM에서 자리를 바꾸면 초점이 body로 빠진다) — 끝에 닿아 단추가 꺼지면 그 줄의 고르기 단추로. 몇 번째로 갔는지 읽어 준다
+  const list = useRef<HTMLOListElement>(null);
+  const refocus = useRef<{ id: string; on: 'pick' | 'up' | 'down' } | null>(null);
+  const [said, setSaid] = useState('');
+  const moveTo = (from: number, to: number, on: 'pick' | 'up' | 'down' | null = null) => {
+    // 저장 중에는 받지 않는다 (요청이 엇갈려 순서가 섞이지 않게). 단추를 끄지 않는 것은 초점을 잃지 않으려고
+    if (pending || to < 0 || to >= order.length || from === to) return;
     const next = [...order]; const [x] = next.splice(from, 1); next.splice(to, 0, x!);
+    if (on) refocus.current = { id: x!, on };
+    setSaid(t('Moved to {n}', { n: to + 1 }));
     setOrder(next); run(() => reorderProjectPhotos(projectId, next));
   };
+  useLayoutEffect(() => {
+    const r = refocus.current; if (!r) return;
+    const row = list.current?.querySelector<HTMLElement>(`[data-id="${r.id}"]`); if (!row) return;
+    const want = r.on === 'pick' ? null : row.querySelector<HTMLButtonElement>(`[data-move="${r.on}"]`);
+    (want && !want.disabled ? want : row.querySelector<HTMLElement>('.lf-sc__pick'))?.focus();
+    refocus.current = null;
+  });
   // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료 → 모델
   const [chosen, setChosen] = useState<string | null>(null);
   const selected = chosen === 'model' && model ? 'model' : chosen && shown.some((m) => m.id === chosen) ? chosen : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
   const at = shown.findIndex((m) => m.id === selected); const item = at >= 0 ? shown[at]! : null;
+  // 3D 파일을 새로 올리면(이 화면에서 변환이 시작되면) 모델 줄을 골라 진행을 보여 준다 — 처음 열 때 이미 변환 중이던 것은 고르지 않는다
+  const converting = model && model.status !== 'ready' && model.status !== 'failed' ? `v${model.number}` : model?.next && !model.next.failed ? `v${model.next.number}` : null;
+  const wasConverting = useRef(converting);
+  useEffect(() => { if (converting && converting !== wasConverting.current) setChosen('model'); wasConverting.current = converting; }, [converting]);
   const mixed = new Set(shown.map(kindOf)).size > 1 || (!!model && shown.some((m) => kindOf(m) === 'render'));
   const name = (m: MediaRef, n: number) => t(KIND_NAME[kindOf(m)], { n: n + 1 });
 
@@ -145,9 +163,18 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
     if (r?.code === 'COVER_CHANGED') router.refresh(); // 새 표지를 보여 주고, 무엇이 바뀌었는지는 오류 알림이 말한다
     return r;
   });
-  // 빼기: 표지가 아니면 바로, 표지면 다음 표지(동영상이 아닌 다음 자료 — 서버 firstStill과 같은 규칙)를 이름으로 알리고 묻는다
+  // 빼기: 표지가 아니면 바로, 표지면 다음 표지(동영상이 아닌 다음 자료 — 서버 firstStill과 같은 규칙)를 이름으로 알리고 묻는다.
+  // 본 표지를 함께 보내 다른 탭이 표지를 바꿨으면 빼지 않는다(묻지 않고 표지를 빼거나, 다른 다음 표지를 알린 채로 빼지 않게). 뺀 뒤 초점은 옆 줄로
   const [asking, setAsking] = useState<MediaRef | null>(null);
-  const removeNow = (m: MediaRef) => run(() => removeProjectPhoto(projectId, m.id), t(kindOf(m) === 'video' ? 'Video removed' : 'Photo removed'));
+  const removeNow = (m: MediaRef) => {
+    const i = shown.findIndex((x) => x.id === m.id); const near = shown[i + 1] ?? shown[i - 1];
+    if (near) refocus.current = { id: near.id, on: 'pick' };
+    run(async () => {
+      const r = await removeProjectPhoto(projectId, m.id, coverId);
+      if (r?.code === 'COVER_CHANGED') router.refresh();
+      return r?.ok ? { ok: true, message: kindOf(m) === 'video' ? 'Video removed' : 'Photo removed' } : r;
+    });
+  };
   const remove = (m: MediaRef) => (m.id === coverId ? setAsking(m) : removeNow(m));
   const next = asking ? shown.findIndex((m) => m.id !== asking.id && kindOf(m) !== 'video') : -1;
   const download = (m: MediaRef) => { const a = document.createElement('a'); a.href = m.url; a.download = ''; a.click(); };
@@ -207,7 +234,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
               : <img src={item.url} alt={name(item, at)} />}
           </figure>
         ) : selected === 'model' ? modelStage : null}
-        {item && kindOf(item) === 'render' && <p className="lf-caption">{t('Pictures made from the 3D model are marked 3D render here and listed under Renders on the public page.')}</p>}
+        {item && kindOf(item) === 'render' && <p className="lf-caption">{t('Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.')}</p>}
         {item && shown.length === 1 && item.id === coverId && <p className="lf-caption">{t('Your first photo became the cover. You can change it any time.')}</p>}
       </div>
       {actions}
@@ -226,34 +253,38 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
           <LinkButton href={importHref} variant="ghost" icon={<Import size={16} />}>{t('Import')}</LinkButton>
         </div>
         {(fresh.size > 0 || gone.length > 0) && <span className="lf-caption">{[fresh.size && t('{n} new', { n: fresh.size }), gone.length && t('{n} removed', { n: gone.length })].filter(Boolean).join(', ')} — {t('not published')}</span>}
-        <ol className="lf-sc__rows" aria-label={t('Showcase items')}>
+        <span className="lf-visually-hidden" role="status" aria-live="polite">{said}</span>
+        <ol ref={list} className="lf-sc__rows" aria-label={t('Showcase items')} aria-busy={pending || undefined}>
           {shown.map((m, n) => {
             const k = kindOf(m); const on = m.id === selected; const label = name(m, n);
             return (
-              <li key={m.id} className="lf-sc__row" data-selected={on || undefined} data-cover={m.id === coverId || undefined} data-new={fresh.has(m.id) || undefined} data-kind={k}
+              <li key={m.id} data-id={m.id} className="lf-sc__row" data-selected={on || undefined} data-cover={m.id === coverId || undefined} data-new={fresh.has(m.id) || undefined} data-kind={k}
                 draggable onDragStart={() => { drag.current = n; }} onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { e.preventDefault(); if (drag.current !== null) moveTo(drag.current, n); drag.current = null; }}>
                 <span className="lf-sc__grip" aria-hidden><GripVertical size={16} /></span>
                 <span className="lf-sc__num" aria-hidden>{n + 1}</span>
-                <button type="button" className="lf-sc__pick" aria-pressed={on} onClick={() => setChosen(m.id)}
-                  onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveTo(n, n + (e.key === 'ArrowUp' ? -1 : 1)); } }}>
+                <button type="button" className="lf-sc__pick" aria-current={on || undefined} onClick={() => setChosen(m.id)}
+                  onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveTo(n, n + (e.key === 'ArrowUp' ? -1 : 1), 'pick'); } }}>
                   <span className="lf-thumb lf-sc__thumb">{k === 'video' ? (m.poster ? <img src={m.poster} alt="" /> : <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden />) : <img src={m.url} alt="" />}
                     {k === 'video' && m.durationS ? <span className="lf-pill lf-se__vid" style={{ right: 4, bottom: 4 }}><Play size={10} aria-hidden />{clock(m.durationS)}</span> : null}</span>
                   <span className="lf-sc__name"><b className="lf-clamp1">{label}</b>{mixed && <KindTag k={k} />}</span>
+                  {/* 표지 · 새 사진 표시는 단추 밖에 보이지만, 화면 읽기는 단추 이름에서 듣는다 */}
+                  {m.id === coverId && <span className="lf-visually-hidden"> · {t('Cover')}</span>}
+                  {fresh.has(m.id) && m.id !== coverId && <span className="lf-visually-hidden"> · {t('New')}</span>}
                 </button>
-                {m.id === coverId && <Tag color="warning" dot={false} className="lf-sc__badge"><Star size={12} aria-hidden />{t('Cover')}</Tag>}
-                {fresh.has(m.id) && m.id !== coverId && <Tag color="success">{t('New')}</Tag>}
+                {m.id === coverId && <Tag color="warning" dot={false} className="lf-sc__badge" aria-hidden><Star size={12} aria-hidden />{t('Cover')}</Tag>}
+                {fresh.has(m.id) && m.id !== coverId && <Tag color="success" aria-hidden>{t('New')}</Tag>}
                 {on && shown.length > 1 && <span className="lf-row lf-sc__move">
-                  <IconButton size="sm" variant="ghost" icon={<ArrowUp size={16} />} aria-label={t('Move up')} disabled={n === 0 || pending} onClick={() => moveTo(n, n - 1)} />
-                  <IconButton size="sm" variant="ghost" icon={<ArrowDown size={16} />} aria-label={t('Move down')} disabled={n === shown.length - 1 || pending} onClick={() => moveTo(n, n + 1)} />
+                  <IconButton size="sm" variant="ghost" icon={<ArrowUp size={16} />} aria-label={t('Move up')} data-move="up" disabled={n === 0} onClick={() => moveTo(n, n - 1, 'up')} />
+                  <IconButton size="sm" variant="ghost" icon={<ArrowDown size={16} />} aria-label={t('Move down')} data-move="down" disabled={n === shown.length - 1} onClick={() => moveTo(n, n + 1, 'down')} />
                 </span>}
                 <DropdownMenu aria-label={t('More for {name}', { name: label })} width={220} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More for {name}', { name: label })} />}>
-                  {n > 0 && <MenuItem icon={<ArrowUp size={16} />} hint={t('to {n}', { n })} onClick={() => moveTo(n, n - 1)}>{t('Move up')}</MenuItem>}
-                  {n < shown.length - 1 && <MenuItem icon={<ArrowDown size={16} />} hint={t('to {n}', { n: n + 2 })} onClick={() => moveTo(n, n + 1)}>{t('Move down')}</MenuItem>}
-                  {m.id !== coverId && k !== 'video' && <MenuItem icon={<Star size={16} />} onClick={() => makeCover(m)}>{t('Set as cover')}</MenuItem>}
-                  <MenuItem icon={<Download size={16} />} onClick={() => download(m)}>{t('Download original')}</MenuItem>
+                  {n > 0 && <MenuItem className="lf-sc__menuitem" icon={<ArrowUp size={16} />} hint={t('to {n}', { n })} disabled={pending} onClick={() => moveTo(n, n - 1, 'pick')}>{t('Move up')}</MenuItem>}
+                  {n < shown.length - 1 && <MenuItem className="lf-sc__menuitem" icon={<ArrowDown size={16} />} hint={t('to {n}', { n: n + 2 })} disabled={pending} onClick={() => moveTo(n, n + 1, 'pick')}>{t('Move down')}</MenuItem>}
+                  {m.id !== coverId && k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Star size={16} />} disabled={pending} onClick={() => makeCover(m)}>{t('Set as cover')}</MenuItem>}
+                  <MenuItem className="lf-sc__menuitem" icon={<Download size={16} />} onClick={() => download(m)}>{t('Download original')}</MenuItem>
                   <MenuSeparator />
-                  <MenuItem icon={<Trash2 size={16} />} danger onClick={() => remove(m)}>{t('Remove from this work')}</MenuItem>
+                  <MenuItem className="lf-sc__menuitem" icon={<Trash2 size={16} />} danger disabled={pending} onClick={() => remove(m)}>{t('Remove from this work')}</MenuItem>
                 </DropdownMenu>
               </li>
             );
@@ -267,19 +298,20 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
           {model && (
             <li className="lf-sc__row" data-selected={selected === 'model' || undefined} data-kind="model">
               <span className="lf-sc__grip" /><span className="lf-sc__num" />
-              <button type="button" className="lf-sc__pick" aria-pressed={selected === 'model'} onClick={() => setChosen('model')}>
+              <button type="button" className="lf-sc__pick" aria-current={selected === 'model' || undefined} onClick={() => setChosen('model')}>
                 <span className="lf-thumb lf-sc__thumb lf-sc__thumb--model"><Box size={20} aria-hidden /></span>
                 <span className="lf-sc__name"><b className="lf-clamp1">{t('3D model · v{n}', { n: model.number })}</b>
-                  <span className="lf-caption">{model.status === 'ready' ? t(model.current ? 'Ready · current version' : 'Ready') : model.status === 'failed' ? t('Upload stopped') : t('Converting')}</span></span>
+                  <span className="lf-caption">{model.status === 'ready' ? t(model.current ? 'Ready · current version' : 'Ready') : model.status === 'failed' ? t('Upload stopped') : t('Converting')}</span>
+                  {model.next && <span className="lf-caption">{t(model.next.failed ? 'v{v} upload stopped' : 'Uploading v{v}', { v: model.next.number })}</span>}</span>
               </button>
-              {model.status === 'failed' && <Tag color="danger" dot>{t('Failed')}</Tag>}
+              {(model.status === 'failed' || model.next?.failed) && <Tag color="danger" dot>{t('Failed')}</Tag>}
               <AppLink href={`/studio/projects/${projectId}/versions`} className="lf-sc__link">{t('Manage versions')}</AppLink>
             </li>
           )}
         </ol>
         {shown.length > 1 && <p className="lf-caption"><span className="lf-hide-mobile">{t('Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.')}</span><span className="lf-sc__phone">{t('To reorder, tap ⋯ on a photo and use Move up or Move down.')}</span></p>}
         {shown.length === 1 && <p className="lf-caption">{t('One photo is enough to publish. Add more whenever you like.')}</p>}
-        {model && model.status !== 'ready' && model.status !== 'failed' && <p className="lf-caption">{t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.')}</p>}
+        {model && ((model.status !== 'ready' && model.status !== 'failed') || (model.next && !model.next.failed)) && <p className="lf-caption">{t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.')}</p>}
         <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.', { mb: MAX_VIDEO_MB })}</span>
         {addPhotos}
         {hidden}

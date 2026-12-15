@@ -286,7 +286,7 @@ export default function EditProject() {
                 <span className="lf-thumb lf-se__coverthumb">{draftCover ? <img src={draftCover.url} alt={t('Cover')} /> : <ImageIcon size={20} aria-hidden />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
                   <span className="lf-se__label">{t('Cover')}</span>
-                  <span className="lf-caption">{draftCover ? t('Showcase items · {n}', { n: own.length }) : t('No cover yet')}</span>
+                  <span className="lf-caption">{[draftCover ? null : t('No cover yet'), own.length || versions.length ? t('Showcase items · {n}', { n: own.length + (versions.length ? 1 : 0) }) : null].filter(Boolean).join(' · ')}</span>
                 </span>
                 <Button size="sm" variant="secondary" onClick={() => goTab('showcase')}>{t(draftCover ? 'Change in Showcase' : 'Add in Showcase')}</Button>
               </div>
@@ -316,7 +316,8 @@ export default function EditProject() {
       {/* ── 사진·3D (Studio IA v2 · FT-IA-A1 ~ AM3 · WE02 · WE06): 고른 자료의 큰 미리보기 | 전시 자료 목록. 3D 모델을 고르면 3D 미리보기 · 버전 | 방문자용 3D 표시 */}
       <div {...panel('showcase')}>
         <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`}
-          model={latest ? (latest.status === 'ready' && sel ? { number: sel.number, status: 'ready', current: sel.isCurrent } : { number: latest.number, status: latest.status, current: latest.isCurrent }) : null}
+          model={sel ? { number: sel.number, status: 'ready', current: sel.isCurrent, next: latest && latest.id !== sel.id && latest.status !== 'ready' && latest.number > sel.number ? { number: latest.number, failed: latest.status === 'failed' } : null }
+            : latest ? { number: latest.number, status: latest.status, current: latest.isCurrent } : null}
           addModel={versions.length === 0 ? <ModelUpload projectId={p.id} first button={own.length ? 'secondary' : 'primary'} /> : null}
           modelStage={sel?.capabilities?.view3d && seen.has('showcase') ? (
             <div className="lf-stack" style={{ gap: 8 }}>

@@ -35,7 +35,7 @@ export default {
 
     // 고르기 ≠ 표지: 3번을 고르면 큰 미리보기와 테두리만 바뀐다
     await rows.nth(2).locator('.lf-sc__pick').click();
-    expect(await rows.nth(2).getAttribute('data-selected') === 'true' && await rows.nth(2).locator('.lf-sc__pick').getAttribute('aria-pressed') === 'true', 'the clicked row is not selected');
+    expect(await rows.nth(2).getAttribute('data-selected') === 'true' && await rows.nth(2).locator('.lf-sc__pick').getAttribute('aria-current') === 'true', 'the clicked row is not selected');
     await panel.locator('.lf-sc__head').getByRole('heading', { name: 'Photo 3' }).waitFor({ timeout: 5000 });
     expect(await panel.locator('.lf-sc__view img').getAttribute('src') === first[2], 'the large preview does not show the selected photo');
     expect(await coverAt() === 0, 'selecting a row changed the cover');
@@ -50,10 +50,27 @@ export default {
     await p.getByText('Order saved').first().waitFor({ timeout: 8000 });
     await p.waitForFunction((s) => document.querySelectorAll('#se-panel-showcase .lf-sc__row')[1]?.querySelector('img')?.getAttribute('src') === s, first[2], { timeout: 8000 });
     expect(await coverAt() === 0, 'moving a row changed the cover');
-    // 순서 2: 키보드 Alt+↓ (1 → 2) — 표지는 자리를 옮겨도 표지
+    // 옮긴 뒤에도 초점은 옮긴 줄의 같은 단추에 (줄이 DOM에서 자리를 바꿔도), 몇 번째로 갔는지 읽어 준다
+    const idle = () => p.waitForFunction(() => !document.querySelector('#se-panel-showcase .lf-sc__rows[aria-busy]'), null, { timeout: 8000 });
+    const focusedRow = () => p.evaluate(() => { const a = document.activeElement; const li = a?.closest('#se-panel-showcase .lf-sc__row'); return li ? `${[...li.parentElement.children].indexOf(li)}:${a.classList.contains('lf-sc__pick') ? 'pick' : a.getAttribute('data-move')}` : a?.tagName ?? null; });
+    expect(await focusedRow() === '1:up', `after Move up the focus is on ${await focusedRow()}`);
+    expect(await panel.locator('[role=status]').innerText() === 'Moved to 2', 'the move is not announced');
+    // 순서 2: 키보드 Alt+↓ 두 번 (1 → 2 → 3), Alt+↑ 한 번 (3 → 2) — 초점은 그 줄을 따라가고, 표지는 자리를 옮겨도 표지
     await rows.nth(0).locator('.lf-sc__pick').focus();
+    await idle(); // 저장 중(목록 aria-busy)에는 Alt+화살표를 받지 않는다 (요청이 엇갈려 순서가 섞이지 않게)
     await p.keyboard.press('Alt+ArrowDown');
     await p.waitForFunction((s) => document.querySelectorAll('#se-panel-showcase .lf-sc__row')[1]?.querySelector('img')?.getAttribute('src') === s, first[0], { timeout: 8000 });
+    expect(await focusedRow() === '1:pick', `after Alt+↓ the focus is on ${await focusedRow()}`);
+    await idle();
+    await p.keyboard.press('Alt+ArrowDown');
+    await p.waitForFunction((s) => document.querySelectorAll('#se-panel-showcase .lf-sc__row')[2]?.querySelector('img')?.getAttribute('src') === s, first[0], { timeout: 8000 });
+    expect(await focusedRow() === '2:pick', `after the second Alt+↓ the focus is on ${await focusedRow()}`);
+    expect(await panel.locator('[role=status]').innerText() === 'Moved to 3', 'the second move is not announced');
+    await idle();
+    await p.keyboard.press('Alt+ArrowUp');
+    await p.waitForFunction((s) => document.querySelectorAll('#se-panel-showcase .lf-sc__row')[1]?.querySelector('img')?.getAttribute('src') === s, first[0], { timeout: 8000 });
+    expect(await focusedRow() === '1:pick', `after Alt+↑ the focus is on ${await focusedRow()}`);
+    await p.getByText('Order saved').first().waitFor({ timeout: 8000 });
     expect(await coverAt() === 1, 'the cover did not move with its row');
     // 순서 3: 끌어 놓기 (3 → 1)
     const before = await order();
