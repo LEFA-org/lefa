@@ -171,4 +171,5 @@ import { mediaPhysicalHowto } from './ja/media-physical-howto'; Object.assign(ja
 import { studioIaEntry } from './ja/studio-ia-entry'; Object.assign(ja, studioIaEntry); // Studio IA v2 · S3: 만들기 메뉴 · 사이드바 Media Lab · 새 작품 안내 · 가져오기 완료 주 단추
 import { studioShowcase } from './ja/studio-showcase'; Object.assign(ja, studioShowcase); // Studio IA v2 사진·3D 탭: 사진 · 표지 · 순서 · 3D 모델 (S4)
 import { mediaEntry } from './ja/media-entry'; Object.assign(ja, mediaEntry); // Studio IA v2 S6: 作品から Media Lab へ (Setup の出どころ行 · v2 オフの案内 · 一覧のタブ · 作品フィルター)
+import { studioQuickEdit } from './ja/studio-quick-edit'; Object.assign(ja, studioQuickEdit); // Studio IA v2 クイック編集 Touch up: 切り抜き · 回転 · 比較 · 元に戻す (S5)
 import { mediaApply } from './ja/media-apply'; Object.assign(ja, mediaApply); // Studio IA v2 S7: Media Lab の往復 (Media Lab で編集 · 編集作業の行 · 結果を作品に使う · 適用の拒否文言)

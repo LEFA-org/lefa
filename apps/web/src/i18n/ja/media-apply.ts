@@ -5,7 +5,7 @@ import type { Catalog } from '..';
 export const mediaApply: Catalog = {
   'Edit in Media Lab': 'Media Lab で編集',
   'Make a promo': 'プロモーションを作る',
-  'Edit jobs for this work': 'この作品の編集作業',
+  'Edit jobs for this work · {n}': 'この作品の編集作業 · {n}件',
   'Bigger edits happen in Media Lab. Nothing reaches this work until you apply it.': '大きな編集は Media Lab で行います。適用するまで、この作品は何も変わりません。',
   '{name} already has an edit job': '{name}の既存の編集作業',
   'Continue where you left off, or start a new edit from the original photo. We save this tab before Media Lab opens.': '途中から続けるか、元の写真から新しく始めてください。Media Lab を開く前にこのタブを保存します。',

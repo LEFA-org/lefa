@@ -6,7 +6,7 @@ export const mediaApply: Catalog = {
   // 작품 화면 (사진·3D 탭 · 공개 설정 탭)
   'Edit in Media Lab': '미디어 랩에서 편집',
   'Make a promo': '홍보물 만들기',
-  'Edit jobs for this work': '이 작품의 편집 작업',
+  'Edit jobs for this work · {n}': '이 작품의 편집 작업 · {n}개',
   'Bigger edits happen in Media Lab. Nothing reaches this work until you apply it.': '큰 편집은 미디어 랩에서 하며, 적용하기 전에는 이 작품에 아무것도 바뀌지 않아요.',
   '{name} already has an edit job': '{name}의 기존 편집 작업',
   'Continue where you left off, or start a new edit from the original photo. We save this tab before Media Lab opens.': '하던 곳부터 이어서 하거나 원본 사진으로 새로 시작해 보세요. 미디어 랩을 열기 전에 이 탭을 저장해요.',

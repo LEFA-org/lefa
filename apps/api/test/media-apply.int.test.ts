@@ -176,6 +176,7 @@ describe.skipIf(!url)('applying a Media Lab result to a work (Studio IA v2 S7)',
     const r = await load('studio-project', path, who.a, { id: w }, { from: 'media', mp: jobs[0]!.mpId });
     expect(r.data.mediaJobs.map((j: { id: string }) => j.id)).toEqual([jobs[3]!.mpId, jobs[2]!.mpId, jobs[1]!.mpId]);
     expect(r.data.mediaJobs[0].entry).toEqual({ intent: 'cover', origin: 'showcase' });
+    expect(r.data.mediaJobs[0].total).toBe(4); // 줄은 3개여도 카드 제목은 이어진 작업 수 (보관함 빼고)
     // 작업이 담은 사진 (작품 화면이 "이 사진에 이미 작업이 있는지" 본다)
     const P = await photo(who.a.id);
     await db.insert(t.mediaProjectAssets).values({ projectId: jobs[3]!.mpId, kind: 'image', name: 'p.png', mediaId: P, status: 'ready' });

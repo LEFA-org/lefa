@@ -170,4 +170,5 @@ import { mediaPhysicalHowto } from './ko/media-physical-howto'; Object.assign(ko
 import { studioIaEntry } from './ko/studio-ia-entry'; Object.assign(ko, studioIaEntry); // Studio IA v2 · S3: 만들기 메뉴 · 사이드바 Media Lab · 새 작품 안내 · 가져오기 완료 주 단추
 import { studioShowcase } from './ko/studio-showcase'; Object.assign(ko, studioShowcase); // Studio IA v2 사진·3D 탭: 사진 · 표지 · 순서 · 3D 모델 (S4)
 import { mediaEntry } from './ko/media-entry'; Object.assign(ko, mediaEntry); // Studio IA v2 S6: 작품에서 Media Lab으로 (Setup 출처 줄 · v2 꺼짐 안내 · 목록 탭 · 작품 필터)
+import { studioQuickEdit } from './ko/studio-quick-edit'; Object.assign(ko, studioQuickEdit); // Studio IA v2 빠른 편집 Touch up: 자르기 · 돌리기 · 비교 · 원본으로 (S5)
 import { mediaApply } from './ko/media-apply'; Object.assign(ko, mediaApply); // Studio IA v2 S7: Media Lab 왕복 (미디어 랩에서 편집 · 편집 작업 줄 · 결과를 작품에 쓰기 · 적용 거절 문구)

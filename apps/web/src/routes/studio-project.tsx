@@ -490,7 +490,7 @@ export default function EditProject() {
           <section className="lf-panel lf-stack lf-wjobs" aria-labelledby="wjobs-title" data-testid="work-media-jobs">
             <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
               <div className="lf-stack" style={{ gap: 4, minWidth: 0 }}>
-                <h2 id="wjobs-title" className="lf-h2">{t('Edit jobs for this work')}</h2>
+                <h2 id="wjobs-title" className="lf-h2">{t('Edit jobs for this work · {n}', { n: mediaJobs[0]?.total ?? mediaJobs.length })}</h2>
                 <p className="lf-caption">{t('Bigger edits happen in Media Lab. Nothing reaches this work until you apply it.')}</p>
               </div>
               <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>

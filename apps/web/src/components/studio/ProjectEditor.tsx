@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
@@ -7,9 +7,11 @@ import { LinkButton } from '@/components/LinkButton';
 import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeProjectPhoto, reorderProjectPhotos, setCover, uploadModel, type ActionState } from '@/actions/studio';
 import type { MediaChanges } from '@api/lib/published-media';
 import type { MediaRef } from '@api/lib/view';
+import type { StudioPhoto } from '@api/lib/queries/studio';
 import { useT } from '@/lib/i18n';
 import { videoStill } from '@/lib/video-still';
 import { bytes } from './Bits';
+import { QuickEdit } from './QuickEdit';
 
 type Result = ActionState | undefined | void;
 
@@ -80,11 +82,11 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
  * 고르기(테두리)와 표지(별 배지)는 다르다 — 골라도 표지는 그대로이고, 표지는 Set as cover로만 바뀐다(누를 때 본 표지를 함께 보내 다른 탭이 바꿨으면 쓰지 않는다).
  * 순서: 끌어 놓기 · 고른 줄의 ↑ ↓ · 어느 줄에서나 Alt+↑/↓ · ⋯의 Move up / Move down(휴대폰은 끌지 않고). 표지를 빼면 다음 표지가 누구인지 먼저 묻는다.
  * 3D 모델을 고르면 modelStage(미리보기) · modelPanel(버전 · 올리기) · modelSide(방문자용 3D 표시)를 보인다 — 뒤 둘은 폼 칸이 있어 늘 그려 두고 숨긴다.
- * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5) · Media Lab에서 편집(S7)이 들어올 자리다.
+ * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5 · Touch up — 열면 이 화면 대신 QuickEdit, 닫으면 연 단추로 초점) · Media Lab에서 편집(S7)이 들어올 자리다.
  * onMediaLab: 사진의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
  */
 export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null }: {
-  projectId: string; media: MediaRef[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
+  projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
@@ -97,7 +99,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   // 순서 바꾸기 (04-05): 바로 보이고, 서버가 거절하면 다시 읽는 순서로 돌아간다
   const [order, setOrder] = useState(() => media.map((m) => m.id));
   useEffect(() => setOrder(media.map((m) => m.id)), [media]);
-  const shown = order.map((id) => media.find((m) => m.id === id)).filter((m): m is MediaRef => !!m);
+  const shown = order.map((id) => media.find((m) => m.id === id)).filter((m): m is StudioPhoto => !!m);
   const drag = useRef<number | null>(null);
   // 옮긴 뒤 초점은 옮긴 줄의 같은 자리로 (줄이 DOM에서 자리를 바꾸면 초점이 body로 빠진다) — 끝에 닿아 단추가 꺼지면 그 줄의 고르기 단추로. 몇 번째로 갔는지 읽어 준다
   const list = useRef<HTMLOListElement>(null);
@@ -121,7 +123,10 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료 → 모델
   const [chosen, setChosen] = useState<string | null>(pick);
   useEffect(() => { if (pick) setChosen(pick); }, [pick]);
-  const selected = chosen === 'model' && model ? 'model' : chosen && shown.some((m) => m.id === chosen) ? chosen : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
+  // 다듬기를 적용한 뒤 새로 읽기 전에는 새 사진이 목록에 없다 — 그동안은 바뀌기 전 사진(같은 줄)을 고른 채로 (표지로 튀지 않게)
+  const swapped = useRef<{ to: string; from: string } | null>(null);
+  const want = chosen && swapped.current?.to === chosen && !shown.some((m) => m.id === chosen) ? swapped.current.from : chosen;
+  const selected = want === 'model' && model ? 'model' : want && shown.some((m) => m.id === want) ? want : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
   const at = shown.findIndex((m) => m.id === selected); const item = at >= 0 ? shown[at]! : null;
   // 3D 파일을 새로 올리면(이 화면에서 변환이 시작되면) 모델 줄을 골라 진행을 보여 준다 — 처음 열 때 이미 변환 중이던 것은 고르지 않는다
   const converting = model && model.status !== 'ready' && model.status !== 'failed' ? `v${model.number}` : model?.next && !model.next.failed ? `v${model.next.number}` : null;
@@ -185,6 +190,25 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   // 모델 줄 · Add 3D model: 모델이 있으면 그 줄을 고르고 새 버전 올리기로
   const pickModel = () => { setChosen('model'); requestAnimationFrame(() => document.querySelector<HTMLElement>('#upload input[name=model]')?.focus()); };
   const hidden = <div hidden={selected !== 'model'} className="lf-sc__side">{modelSide}</div>;
+  // 다듬기 (S5): 연 단추를 기억해 닫으면 그리로 초점을 돌린다. 적용하면 새 사진을 고르고, ⋯에서 열었으면 (줄이 새 사진으로 바뀌니) 그 줄로
+  const [touching, setTouching] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const touchUp = (m: MediaRef) => {
+    const a = document.activeElement as HTMLElement | null; // ⋯ 메뉴 항목에서 열었으면 그 줄의 ⋯ 단추 (메뉴는 닫히며 사라진다)
+    opener.current = a?.closest('[role=menu]') ? list.current?.querySelector<HTMLElement>(`[data-id="${m.id}"] [aria-haspopup=menu]`) ?? null : a;
+    before.current = chosen; setChosen(m.id); setTouching(m.id);
+  };
+  const touchedAt = shown.findIndex((m) => m.id === touching); const touched = touchedAt >= 0 ? shown[touchedAt]! : null;
+  const before = useRef<string | null>(null); // 열기 전에 고른 것 — 취소하면 그대로 (⋯에서 다른 줄을 열었어도)
+  const doneTouching = (applied?: string) => {
+    const back = opener.current; setTouching(null);
+    if (applied) { swapped.current = { to: applied, from: touching! }; setChosen(applied); } else setChosen(before.current);
+    if (applied && back?.closest('.lf-sc__row')) refocus.current = { id: applied, on: 'pick' };
+    else backTo.current = back;
+  };
+  // 패널이 사라지고 이 화면이 다시 보이는 같은 커밋에서 (안 그러면 초점이 body로 빠진다)
+  const backTo = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => { if (!touching && backTo.current) { backTo.current.focus(); backTo.current = null; } }, [touching]);
 
   // 빈 상태 (A1 · AM1): 사진 · 3D 모델이 둘 다 주 동작, 가져오기는 보조. 도구 · 빈 목록은 숨긴다
   if (!shown.length && !gone.length && !model) return (
@@ -215,6 +239,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
 
   const actions = item ? (
     <div className="lf-row lf-row--wrap lf-sc__actions" role="group" aria-label={t('Actions for {name}', { name: name(item, at) })}>
+      {kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Crop size={16} />} data-touchup onClick={() => touchUp(item)}>{t('Touch up')}</Button>}
       {item.id !== coverId && kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Star size={16} />} loading={pending} onClick={() => makeCover(item)}>{t('Set as cover')}</Button>}
       {onMediaLab && kindOf(item) === 'photo' && <Button variant="ghost" leadingIcon={<Clapperboard size={16} />} onClick={() => onMediaLab(item, name(item, at))} data-testid="sc-media-lab">{t('Edit in Media Lab')}</Button>}
       <Button variant="ghost" leadingIcon={<Download size={16} />} onClick={() => download(item)}>{t('Download original')}</Button>
@@ -222,8 +247,8 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
     </div>
   ) : null;
 
-  return (
-    <div className="lf-sc">
+  return (<>
+    <div className="lf-sc" hidden={!!touched}>
       {/* 고른 자료 머리: 이름 · 표지 배지 · 종류 | 몇 번째 · 크기 */}
       <div className="lf-sc__head">
         {item ? <>
@@ -286,6 +311,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
                   {n > 0 && <MenuItem className="lf-sc__menuitem" icon={<ArrowUp size={16} />} hint={t('to {n}', { n })} disabled={pending} onClick={() => moveTo(n, n - 1, 'pick')}>{t('Move up')}</MenuItem>}
                   {n < shown.length - 1 && <MenuItem className="lf-sc__menuitem" icon={<ArrowDown size={16} />} hint={t('to {n}', { n: n + 2 })} disabled={pending} onClick={() => moveTo(n, n + 1, 'pick')}>{t('Move down')}</MenuItem>}
                   {m.id !== coverId && k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Star size={16} />} disabled={pending} onClick={() => makeCover(m)}>{t('Set as cover')}</MenuItem>}
+                  {k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Crop size={16} />} onClick={() => touchUp(m)}>{t('Touch up')}</MenuItem>}
                   {onMediaLab && k === 'photo' && <MenuItem className="lf-sc__menuitem" icon={<Clapperboard size={16} />} onClick={() => onMediaLab(m, label)}>{t('Edit in Media Lab')}</MenuItem>}
                   <MenuItem className="lf-sc__menuitem" icon={<Download size={16} />} onClick={() => download(m)}>{t('Download original')}</MenuItem>
                   <MenuSeparator />
@@ -327,7 +353,8 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         description={next >= 0 ? t('{name} becomes the cover.', { name: name(shown[next]!, next) }) : t('This work won’t have a cover until you add a photo or make one from the 3D model.')}
         footer={<><Button variant="ghost" onClick={() => setAsking(null)}>{t('Cancel')}</Button><Button variant="danger" loading={pending} onClick={() => { const m = asking!; setAsking(null); removeNow(m); }}>{t('Remove')}</Button></>} />
     </div>
-  );
+    {touched && <QuickEdit key={touched.id} projectId={projectId} photo={touched} name={name(touched, touchedAt)} index={touchedAt} total={shown.length} onClose={doneTouching} />}
+  </>);
 }
 
 /** 자료 종류 표시: 실물 사진 · 3D 렌더 · 동영상 · 3D 모델 */

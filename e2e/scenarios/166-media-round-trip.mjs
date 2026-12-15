@@ -89,6 +89,19 @@ export default {
     const fake = '00000000-0000-4000-8000-000000000000';
     for (let round = 0; round < 2; round++) for (const path of [`/studio/projects/${work}?tab=showcase`, '/studio/media/new', `/studio/media/projects/${fake}/edit`, `/studio/media/projects/${fake}/exports/${fake}`]) await p.goto(`${base}${path}`, { waitUntil: 'networkidle' });
 
+    // 0b. 링크 줄이 틀려 저장이 막히면 미디어 랩을 열지 않는다: 그 줄로 옮겨 가고 "열지 않았어요" 안내 → 버리면 그대로
+    await p.goto(`${base}/studio/projects/${work}?tab=links`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Add a link' }).click();
+    await p.locator('#se-panel-links input[data-link-url]').first().fill('not a link');
+    await p.getByRole('tab', { name: 'Showcase' }).click();
+    await row(p, photos[1]).locator('.lf-sc__pick').click();
+    await p.getByTestId('sc-media-lab').click();
+    await p.getByTestId('media-leave-failed').waitFor();
+    expect(new URL(p.url()).pathname === `/studio/projects/${work}` && new URL(p.url()).searchParams.get('tab') === 'links', `a bad link row still left the page: ${p.url()}`);
+    await p.getByTestId('media-leave-failed').getByRole('button', { name: 'Stay here' }).click();
+    await p.getByRole('button', { name: 'Discard', exact: true }).click();
+    expect(await p.getByTestId('media-leave-failed').count() === 0 && sqlRun(`select count(*) from media_projects where owner_id = '${me}'`) === '0', 'the blocked try left something behind');
+
     // 1. 사진 2를 고르고 조금 내린 뒤 Edit in Media Lab → Setup에 그 사진 한 장 (다시 올리지 않는다) · 돌아올 자리가 남는다
     await p.goto(showcase, { waitUntil: 'networkidle' });
     expect(await p.getByTestId('work-media-jobs').count() === 0, 'the edit jobs card shows with no jobs');
