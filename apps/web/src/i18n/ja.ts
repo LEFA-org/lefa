@@ -176,3 +176,4 @@ import { mediaApply } from './ja/media-apply'; Object.assign(ja, mediaApply); //
 import { refactorC } from './ja/refactor-c'; Object.assign(ja, refactorC); // 韓国語の見直し C: 断片のつなぎ合わせ → 文のキー (スタジオ · インポート · パーツ · 購入プラン · 通知 · 運営)
 import { mediaSceneNames } from './ja/media-scene-names'; Object.assign(ja, mediaSceneNames); // Media Lab シーン名の ctx キー (Before · After · Final · Timelapse · セグメントのエンディング)
 import { ctxSplit } from './ja/ctx-split'; Object.assign(ja, ctxSplit); // 画面ごとに意味が違い ctx で分けたキー (Remove · Title 並べ替え · Parts の Exports · 取り込み履歴の Result · 投稿の Linked work)
+import { studioBuildlog } from './ja/studio-buildlog'; Object.assign(ja, studioBuildlog); // スタジオの作品画面「概要」タブの制作記録カード (D23)

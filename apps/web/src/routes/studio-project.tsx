@@ -14,6 +14,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
+import { BuildLogCard } from '@/components/studio/BuildLogCard';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import { EDGE_LABEL } from '@/components/EdgesControl';
 import { isEdgeMode } from '@lefa/viewer/edge-look';
@@ -80,7 +81,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2;
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -353,6 +354,7 @@ export default function EditProject() {
                 <Button size="sm" variant="secondary" onClick={() => goTab('showcase')}>{t(draftCover ? 'Change in Showcase' : 'Add in Showcase')}</Button>
               </div>
             </section>
+            <BuildLogCard projectId={p.id} total={buildLog.total} rows={buildLog.rows} />
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Instructions')}><InstructionsVersions projectId={p.id} pdfs={pdfs} versions={versions} /></section>
             <LinksField projectId={p.id} links={links} />
           </div>

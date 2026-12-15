@@ -118,3 +118,5 @@ ORDER.push('165-media-entry'); Object.assign(NEEDS, { '165-media-entry': [] });
 ORDER.push('166-media-round-trip'); Object.assign(NEEDS, { '166-media-round-trip': [] });
 // Studio IA v2 S8 인수 (스펙 §9 · 9 · 10): 플래그 조합(E2E_MEDIA_V2=0 · E2E_MEDIA_LAB=0으로 다시) · 구형 북마크 · 렌더 실패 · 한도 소진 · 권한 상실에서 막다른 링크 · 남의 자료 없음, 진입 주소 새로고침은 아무것도 만들지 않음 — 자기 계정을 만든다
 ORDER.push('167-ia-acceptance'); Object.assign(NEEDS, { '167-ia-acceptance': [] });
+// 작품 화면 개요 탭의 제작 기록 카드 (D23): 기본 정보 아래 · progress 글만 센다 · 쓰기 단추 위계(기록 있음 = 보조, 빈 상태 = 주) · 쓰기 / 모두 보기 주소 · 휴대폰 390px 전체 폭 단추 · axe 라이트/다크 · 44px — 자기 계정을 만든다
+ORDER.push('168-studio-buildlog'); Object.assign(NEEDS, { '168-studio-buildlog': [] });

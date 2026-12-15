@@ -2,7 +2,7 @@ import { notFound } from '@api/request';
 import { requireViewer } from '@api/lib/auth';
 import { projectById } from '@api/lib/queries/project';
 import { mediaChanges } from '@api/lib/published-media';
-import { projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
+import { buildLogFor, projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
 import { partsEditor, versionState } from '@api/lib/queries/part-checks';
 import { marketSource } from '@api/lib/parts/market';
 import { sourcesFor } from '@api/lib/queries/imports';
@@ -12,6 +12,7 @@ import { showWorkTour } from '@api/lib/hints';
 import { RETURN_CONFIG } from '@api/lib/media-entry-config';
 import { projectForJob, workJobsByPhoto, workMediaProjects } from '@api/lib/media-projects';
 import { mediaV2On } from '@api/lib/media-v2';
+import { BUILDLOG_CARD } from '@api/lib/studio-buildlog-config';
 import type { LoadArgs } from '@api/wire';
 
 export async function load({ params, sp }: LoadArgs) {
@@ -19,7 +20,8 @@ export async function load({ params, sp }: LoadArgs) {
   const v = await requireViewer(`/studio/projects/${id}`);
   const p = await projectById(v.id, id);
   if (!p || !p.isOwner) notFound();
-  const [own, extras, versions, changes, links] = await Promise.all([projectPhotos(p.id), projectEditExtras(p.id), versionsFor(v.id, p.id), mediaChanges(p.id), sourcesFor(p.id)]);
+  // buildLog: 개요 탭 "제작 기록" 카드 (D23) — 소유자 확인(위의 notFound) 뒤에 읽고, 쿼리도 글쓴이 = 나로 한 번 더 좁힌다
+  const [own, extras, versions, changes, links, buildLog] = await Promise.all([projectPhotos(p.id), projectEditExtras(p.id), versionsFor(v.id, p.id), mediaChanges(p.id), sourcesFor(p.id), buildLogFor(v.id, p.id, BUILDLOG_CARD.rows)]);
   const externalLinks = await ownerLinks(p.id); // 판매 · 받기 링크 (S1 · components/studio/ExternalLinks)
   // Parts 탭 (D3 · PT01 ~ PT06): 부품 확인 · 어림값 · 버전 상태. prices: 시세가 연결돼 있는지 (아니면 어림값 대신 그렇다고 말한다)
   // refusedSync: Litor가 오래된 base로 보내 거절된 마지막 Sync ("Someone was ahead", lib/refused-syncs) — 주인이 보낸 것만
@@ -31,5 +33,5 @@ export async function load({ params, sp }: LoadArgs) {
   const [mediaJobs, mediaJobByPhoto] = await Promise.all([workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false }), workJobsByPhoto(v.id, p.id)]);
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
-  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }
