@@ -1,4 +1,4 @@
-import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, CirclePlay, Clapperboard, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, Menu, MessageSquareText, Plus, Settings, Upload, UserRound } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, BookOpenCheck, ChevronDown, ChevronRight, CirclePlay, Clapperboard, FilePlus2, FileText, FolderOpen, FolderPlus, Import, LayoutDashboard, Menu, MessageSquareText, Plus, Settings, UserRound } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLoaderData, useLocation } from 'react-router';
 import { DropdownMenu, IconButton, MenuItem } from 'ultima-ds';
@@ -51,18 +51,19 @@ export default function StudioLayout() {
               <button type="button" className="ult-button lf-studio__create" data-variant="primary" data-size="md" data-full>
                 <span className="ult-button__icon" aria-hidden><Plus size={16} /></span><span className="ult-button__label">{t('Create')}</span><span className="ult-button__icon" aria-hidden><ChevronDown size={16} /></span>
               </button>}>
-              <MenuItem icon={<FilePlus2 size={16} />} onClick={() => router.push('/studio/posts/new')}>{t('New post')}</MenuItem>
+              {/* Studio IA v2 (E1): 넷. 모델 버전 올리기는 Works 머리로 옮겼다. 미디어 만들기는 Media Lab이 켜져 있을 때만 */}
               <MenuItem icon={<FolderPlus size={16} />} onClick={() => router.push('/studio/projects/new')}>{t('New work')}</MenuItem>
-              <MenuItem icon={<Upload size={16} />} onClick={() => router.push('/studio/projects?pick=upload')}>{t('Upload model version')}</MenuItem>
               <MenuItem icon={<Import size={16} />} onClick={() => router.push('/studio/import/new')}>{t('Import creations')}</MenuItem>
+              <MenuItem icon={<FilePlus2 size={16} />} onClick={() => router.push('/studio/posts/new')}>{t('New post')}</MenuItem>
+              {mediaLab && <MenuItem icon={<Clapperboard size={16} />} onClick={() => router.push('/studio/media/new')}>{t('Create media')}</MenuItem>}
             </DropdownMenu>
-            {/* D1 · S01: 내 작품 넷, 그 아래 Community 묶음. 가져오기는 Create 메뉴와 Works 머리에 */}
+            {/* D1 · S01: 내 작품 넷, 그 아래 Community 묶음. 가져오기는 Create 메뉴와 Works 머리에 — 가져오기 화면에서는 Works가 켜진다 (Import는 Works의 일) */}
             <nav className="lf-studio__nav" aria-label={t('Studio')}>
               <NavLink href="/studio" match="/studio" exact plain><LayoutDashboard size={18} />{t('Dashboard')}</NavLink>
-              <NavLink href="/studio/projects" match="/studio/projects" plain><FolderOpen size={18} />{t('Works')}</NavLink>
+              <NavLink href="/studio/projects" match={['/studio/projects', '/studio/import']} plain><FolderOpen size={18} />{t('Works')}</NavLink>
               {mediaLab
-                ? <NavLink href="/studio/media" match="/studio/media" plain><Clapperboard size={18} />{t('Media')}</NavLink>
-                : <span className="lf-studio__soon" aria-disabled="true"><Clapperboard size={18} aria-hidden />{t('Media')}<span className="lf-count">{t('Coming soon')}</span></span>}
+                ? <NavLink href="/studio/media" match="/studio/media" plain><Clapperboard size={18} />{t.ctx('Media Lab', 'studio menu')}</NavLink>
+                : <span className="lf-studio__soon" aria-disabled="true"><Clapperboard size={18} aria-hidden />{t.ctx('Media Lab', 'studio menu')}<span className="lf-count">{t('Coming soon')}</span></span>}
               {/* 포트폴리오 화면이 생기기 전까지는 설정의 프로필 편집 */}
               <NavLink href={PORTFOLIO_HREF} match={PORTFOLIO_HREF} plain><UserRound size={18} />{t('Portfolio')}</NavLink>
               <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />{t('Analytics')}</NavLink>
@@ -75,7 +76,8 @@ export default function StudioLayout() {
             </nav>
             <div className="lf-studio__foot">
               <Link href="/explore" className="lf-studio__footlink"><ArrowLeft size={16} />{t('Back to Lefa')}</Link>
-              <Link href="/notifications" className="lf-studio__footlink"><Bell size={16} />{t('Notifications')}{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
+              {/* 휴대폰 서랍에는 알림 줄이 없다 — 위 막대의 종 하나로 (EM1) */}
+              <Link href="/notifications" className="lf-studio__footlink lf-hide-mobile"><Bell size={16} />{t('Notifications')}{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
               <Link href="/settings" className="lf-studio__footlink"><Settings size={16} />{t('Settings')}</Link>
               {/* Studio 둘러보기를 언제든 다시 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
               <button type="button" className="lf-studio__footlink" aria-haspopup="dialog" onClick={() => { setMenu(false); setTour(true); }}><CirclePlay size={16} />{t('Replay tutorial')}</button>

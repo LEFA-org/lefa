@@ -1,7 +1,7 @@
 // 링크 공개 (S1): Studio에서 Link-only를 골라 공개 → 주소로는 누구나 열리고(noindex) Explore · 검색 · sitemap에는 없다 →
 // Public으로 바꾸면 나온다 → Private(공개 내리기)와 지운 뒤에는 주소도 404 (SHW-04)
 import { fileURLToPath } from 'node:url';
-import { confirmDialog, editorTab, publishProject } from '../lib.mjs';
+import { confirmDialog, createWork, editorTab, publishProject } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
 const shot = async (p, n) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${process.env.E2E_ARTIFACTS ?? '.e2e-artifacts'}/46-${n}.png` }); };
 export default {
@@ -9,9 +9,8 @@ export default {
   tags: ['studio', 'seo'],
   async run({ p, b, base, ready, expect }) {
     const title = `E2E Link Only ${Date.now().toString(36)}`;
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', title); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
+    await createWork(p, { base, title: title, tab: 'Overview' });
     const id = p.url().split('?')[0].split('/').pop(); const page = `${base}/projects/${id}`;
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });

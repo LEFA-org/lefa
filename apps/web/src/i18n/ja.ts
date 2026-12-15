@@ -168,3 +168,4 @@ import { mediaPhysicalP2 } from './ja/media-physical-p2'; Object.assign(ja, medi
 import { mediaPhysicalP3 } from './ja/media-physical-p3'; Object.assign(ja, mediaPhysicalP3); // Media Lab 実物クリエイター P3: Technique Tutorial · Photo carousel (ステップの説明 · パーツ行 · スライド書き出し — 日本語は下書き)
 import { mediaPhysicalP1 } from './ja/media-physical-p1'; Object.assign(ja, mediaPhysicalP1); // Media Lab 실물 창작자 P1: Build Timelapse · Before & After (Build Log 사진으로 시작)
 import { mediaPhysicalHowto } from './ja/media-physical-howto'; Object.assign(ja, mediaPhysicalHowto); // Media Lab 実物クリエイター "How to shoot": 写真テンプレート6つの撮影ガイド (チェックリスト · 表 · 撮影リスト — 日本語は下書き)
+import { studioIaEntry } from './ja/studio-ia-entry'; Object.assign(ja, studioIaEntry); // Studio IA v2 · S3: 만들기 메뉴 · 사이드바 Media Lab · 새 작품 안내 · 가져오기 완료 주 단추

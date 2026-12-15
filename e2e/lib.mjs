@@ -64,6 +64,22 @@ export async function editorTab(p, name) {
   await p.locator(`#se-panel-${name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
 }
 
+/** 새 작품 (Studio IA v2 · S3): New work 폼을 채워 Create work. 저장하면 늘 사진·3D(Showcase) 탭에 내린다(?created=1&tab=showcase).
+ *  base를 주면 /studio/projects/new를 열고, 없으면 이미 열린 폼(대시보드 카드 · Create 메뉴로 온 곳)에 쓴다. category: null이면 고르지 않는다.
+ *  tab을 주면 내린 뒤 그 탭으로 옮긴다 (예: 아직 Overview에 있는 사진 · 제목 칸을 만지는 시나리오는 'Overview').
+ *  돌려주는 값: { id, url(쿼리 없는 편집기 주소), landed(처음 내린 주소의 ?tab=) } */
+export async function createWork(p, { base, title, category = 'Vehicles', tab, waitUntil } = {}) {
+  if (base) await p.goto(`${base}/studio/projects/new`, waitUntil ? { waitUntil } : undefined);
+  await p.fill('input[name=title]', title);
+  if (category) await p.selectOption('select[name=category]', category);
+  await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}\?/), p.getByRole('button', { name: 'Create work' }).click()]);
+  const u = new URL(p.url()); const url = `${u.origin}${u.pathname}`; const id = u.pathname.split('/').pop();
+  const landed = u.searchParams.get('tab');
+  await p.locator('#se-panel-showcase').waitFor({ state: 'visible', timeout: 10000 });
+  if (tab && tab !== 'Showcase') await editorTab(p, tab);
+  return { id, url, landed };
+}
+
 /** 휴대폰 폭에서 눌린 표 칸 찾기 (page.evaluate용, 바깥 값을 쓰지 않는다): 가로 스크롤 상자 안이어도 센다.
  *  표 칸(td · th) 안의 글이 40px보다 좁은 칸에서 두 줄 넘게 쌓이면 (예: "수량"이 한 글자씩) 눌린 것이다. 줄 수는 칸 높이가 아니라 글 조각의 줄로 센다(옆 칸 때문에 키가 큰 칸은 눌린 것이 아니다) */
 export const findSqueezed = () => {

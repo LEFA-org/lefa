@@ -253,7 +253,7 @@ export default function EditProject() {
         </div>
       </div>
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
-      {created && <Alert tone="success" title={t('Work created')}>{t('Add photos below. Upload your 3D model in Showcase. It stays a draft until you publish.')}</Alert>}
+      {created && <Alert tone="success" title={t('Work created')}>{t('Add photos or a 3D model. It stays a draft until you publish.')}</Alert>}
       {(fail?.kind === 'fields' || fail?.kind === 'network') && (
         <Alert tone="danger" title={t('Couldn’t save your changes')}>
           <span className="lf-stack" style={{ gap: 8 }}>
