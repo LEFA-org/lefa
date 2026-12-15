@@ -49,8 +49,9 @@ export default {
       const credits = await a.getByTestId('sample-credit').allInnerTexts();
       expect(credits.includes('Model: James Jessiman · LDraw sample model') && credits.every((c) => c.startsWith('Model: ')), `sample credits: ${JSON.stringify(credits)}`);
       if (used0 < limit) {
+        // 설명서 홍보의 기본 비율은 1:1 (#193, 86342e2f)
         const png = await got(a, () => make(a).click());
-        expect(png.info?.format === 'png' && png.info.width === 1080 && png.info.height === 1350 && png.info.complete, `sample PNG: ${JSON.stringify(png.info)} (${png.name})`);
+        expect(png.info?.format === 'png' && png.info.width === 1080 && png.info.height === 1080 && png.info.complete, `sample PNG: ${JSON.stringify(png.info)} (${png.name})`);
         await a.waitForFunction((n) => document.querySelector('[data-testid=sample-tries]')?.textContent?.includes(`${n} of`), used0 + 1);
       }
       // 회전 영상 (빠르게 = 짧게)

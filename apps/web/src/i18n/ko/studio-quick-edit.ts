@@ -19,7 +19,7 @@ export const studioQuickEdit: Catalog = {
   // 모양 · 돌리기 · 위치 · 확대
   'Original|shape': '원본 비율',
   'The gallery shows photos at 4:3. Other shapes are for posts.': '갤러리에는 사진이 4:3으로 나오고, 다른 모양은 게시물에 맞춰 써요.',
-  '{shape} · zoom {zoom}% · turned {deg}°': '{shape} · 확대 {zoom}% · {deg}° 돌림',
+  '{shape} · zoom {zoom}% · turned {deg}° · position {x}% across, {y}% down': '{shape} · 확대 {zoom}% · {deg}° 돌림 · 위치 가로 {x}%, 세로 {y}%',
   'Turn|photo': '돌리기',
   'Turn 90°': '90° 돌리기',
   'Turns the photo clockwise. Press R on a keyboard.': '사진을 시계 방향으로 돌려요. 키보드에서는 R을 눌러도 돼요.',
