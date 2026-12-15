@@ -9,7 +9,7 @@ export const mediaCameraView: Catalog = {
   'The camera needs a 3D model. This video uses photos, so there is nothing to aim. Add a model in Fine-tune to use it.':
     '이 영상은 사진으로 만들어서 카메라가 비출 3D 모델이 없어요. 카메라를 쓰려면 세부 편집에서 모델을 넣어 보세요.',
   'Reading your model… Until it’s ready every cut uses Auto.': '모델을 읽고 있어요… 준비될 때까지 모든 컷은 자동으로 움직여요.',
-  'You edited this cut’s camera in Fine-tune, so Quick leaves it as it is.': '이 컷의 카메라는 세부 편집에서 고쳐서 빠른 만들기에서는 그대로 둬요.',
+  'You edited this cut’s camera in Fine-tune, so Quick leaves it as it is.': '이 컷의 카메라는 세부 편집에서 고쳐서 템플릿에서는 그대로 둬요.',
   'At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.':
     '이 거리에서는 카메라가 모델 안에 있어서 이 컷은 지금 자동으로 움직여요. 더 멀리 두거나 ‘모델 맞추기’를 눌러 주세요.',
   'From here the model would leave the frame, so this cut uses Auto for now. Press Fit model to bring it back.':
@@ -22,7 +22,7 @@ export const mediaCameraView: Catalog = {
   'Cut to place the camera for': '카메라를 정할 컷',
   'Cut {n} · {name} · {sec} s': '컷 {n} · {name} · {sec}초',
   'Open in Fine-tune': '세부 편집에서 열기',
-  'Use Quick camera': '빠른 만들기로 되돌리기',
+  'Use Quick camera': '템플릿 카메라 쓰기',
   // 시점 편집
   'View to edit': '고칠 시점',
   'Zoom to a detail': '디테일 확대',

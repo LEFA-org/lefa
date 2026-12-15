@@ -10,7 +10,7 @@ export const mediaW3e: Catalog = {
   'Finding the beat… {pct}%': '비트를 찾는 중… {pct}%',
   'Beat finding progress': '비트 찾기 진행',
   'Find the beat to see it on the timeline, snap edits to it and cut scenes on the beat. The music stays on this device while we listen.':
-    '비트를 찾으면 타임라인에 보이고, 편집이 비트에 붙고, 장면을 비트에 맞춰 자를 수 있어요. 비트를 찾는 동안 음악은 이 기기 밖으로 나가지 않아요.',
+    '비트를 찾으면 타임라인에 보이고, 편집이 비트에 붙고, 장면을 비트에 맞춰 자를 수 있어요. 비트 분석은 이 기기 안에서만 해요.',
   '{n} beats · about {bpm} BPM': '비트 {n}개 · 약 {bpm} BPM',
   'from the first {n} seconds of the file': '파일 앞부분 {n}초에서 찾았어요',
   'Beats show as marks on the music row of the timeline. Scene and clip edges snap to them while Snap is on.':

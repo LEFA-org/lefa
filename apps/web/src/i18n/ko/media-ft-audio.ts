@@ -3,7 +3,7 @@ import type { Catalog } from '..';
 
 export const mediaFtAudio: Catalog = {
   'Delete point at {time}': '{time}의 점 삭제',
-  'Drag the line on the music row. Double-click the line to add a point. Select a point and press Delete to remove it.': '음악 줄의 선을 끌어 모양을 바꿔요. 선을 두 번 누르면 점이 더해지고, 점을 고르고 Delete를 누르면 지워져요.',
+  'Drag the line on the music row. Double-click the line to add a point. Select a point and press Delete to remove it.': '음악 줄의 선을 끌어 모양을 바꿔요. 선을 두 번 누르면 점이 추가되고, 점을 고르고 Delete를 누르면 지워져요.',
   'End of the line, set by Fade out': '선의 끝점은 ‘페이드 아웃’에서 정해요',
   'Fade presets': '페이드 프리셋',
   'Flatten': '평평하게',
@@ -23,12 +23,12 @@ export const mediaFtAudio: Catalog = {
   'Volume point {n} of {count}, at {time} seconds, {pct} percent': '볼륨 점 {n}/{count} · {time}초 · {pct}퍼센트',
   'Volume points': '볼륨 점',
   'Volume shape': '볼륨 모양',
-  'You’ve reached the limit of {n} volume points. Delete one to add another.': '볼륨 점은 최대 {n}개예요. 하나를 지운 뒤에 더해 주세요.',
+  'You’ve reached the limit of {n} volume points. Delete one to add another.': '볼륨 점은 {n}개까지예요. 더 추가하려면 하나를 삭제해 주세요.',
   '{n} %': '{n}%',
   '{n} of {max} points': '점 {n}/{max}개',
   'Add point': '점 추가',
   'Decrease {name}': '{name} 줄이기',
-  'Drag the dots to shape the volume. Tap the line twice to add a point. The round handles at the top are the fades.': '점을 끌어 볼륨 모양을 바꿔요. 선을 두 번 톡톡 누르면 점이 더해지고, 위쪽의 둥근 손잡이는 페이드예요.',
+  'Drag the dots to shape the volume. Tap the line twice to add a point. The round handles at the top are the fades.': '점을 끌어 볼륨 모양을 바꿔요. 선을 두 번 톡톡 누르면 점이 추가되고, 위쪽의 둥근 손잡이는 페이드예요.',
   'Increase {name}': '{name} 늘리기',
   'Volume line of {name}': '{name}의 볼륨 선',
   'Time of {name}': '{name}의 시간',

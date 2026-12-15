@@ -28,7 +28,7 @@ export const mediaEditorCamera: Catalog = {
   'Bricks land from the bottom up.': '브릭이 아래에서 위로 놓여요.', 'Bricks land in a random order. Change the seed for another order.': '브릭이 무작위 순서로 놓여요. 시드를 바꾸면 순서가 달라져요.',
   'Parts move apart and come back.': '부품이 펼쳐졌다가 돌아와요.', 'The chosen parts stay bright while the rest dims.': '고른 부품은 밝게 두고 나머지는 어둡게 해요.',
   'Pick which parts to highlight.': '강조할 부품을 골라 보세요.',
-  'Seconds from the start of the scene.': '장면 시작부터 센 시간(초)이에요.',
+  'Seconds from the start of the scene.': '장면 시작을 0초로 센 시간이에요.',
   'Whole model': '모델 전체', 'Sub-model: {name}': '서브모델: {name}', 'Parts from step {n}': '{n}단계 부품', 'Chosen parts': '고른 부품',
   Order: '순서', 'By build step': '조립 단계 순', Random: '무작위', 'Bottom to top': '아래에서 위로',
   'From above': '위에서', 'From below': '아래에서', 'From the right': '오른쪽에서', 'From the front': '앞에서', 'From the back': '뒤에서', Outward: '바깥으로',

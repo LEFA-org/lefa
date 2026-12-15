@@ -21,12 +21,12 @@ export const mediaFtDirect: Catalog = {
   'Width {n} %': '폭 {n}%',
   '{w} × {h} %': '{w} × {h}%',
   'X {x} · Y {y}': 'X {x} · Y {y}',
-  'Snaps every {n}° · hold Alt to turn freely': '{n}°씩 끊어 돌고, Alt를 누르고 있으면 자유롭게 돌아가요',
+  'Snaps every {n}° · hold Alt to turn freely': '{n}° 단위로 돌아요(Alt: 자유 회전)',
   'Edge': '가장자리',
   // 잠금 · 숨김
   'Locked. Unlock it to move or resize.': '잠겨 있어요. 옮기거나 크기를 바꾸려면 잠금을 풀어 주세요.',
-  'Hidden track · not in the video': '숨긴 트랙이라 영상에 나오지 않아요',
-  'The whole row is locked. Unlock it on the timeline.': '줄 전체가 잠겨 있어요. 타임라인에서 잠금을 풀어 주세요.',
+  'Hidden track · not in the video': '영상에 안 나오는 숨긴 트랙',
+  'The whole row is locked. Unlock it on the timeline.': '트랙 전체가 잠겨 있어요. 타임라인에서 잠금을 풀어 주세요.',
   // 툴바
   'Actions for {name}': '{name} 도구',
   'Edit text': '글자 고치기',

@@ -16,7 +16,7 @@ export const mediaSubdir: Catalog = {
   'Set by you|build': '직접 정함',
   'Find a submodel': '서브모델 찾기',
   'No submodel has that name.': '그 이름의 서브모델이 없어요.',
-  'Showing {n} of {total}. Scroll or search to find the rest.': '지금 {n}/{total}개가 보여요. 나머지는 스크롤하거나 검색해 보세요.',
+  'Showing {n} of {total}. Scroll or search to find the rest.': '{n}개만 보이고 있어요(전체 {total}개). 나머지는 스크롤하거나 검색해 보세요.',
   '{name}: {direction}': '{name}: {direction}',
   '{name} flies in from…': '{name} · 날아오는 방향',
   'Pick where the part starts before it snaps into place.': '부품이 제자리에 붙기 전에 어디서 출발할지 골라요.',

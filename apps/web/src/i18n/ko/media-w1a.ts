@@ -23,5 +23,5 @@ export const mediaW1a: Catalog = {
   'Reset lighting': '조명 되돌리기',
   // Model 패널 · 부품 하나 강조 (ML-016)
   'The part you picked': '고른 부품', 'To highlight one part, choose Select above the preview and click the part.': '부품 하나만 강조하려면 미리보기 위의 ‘고르기’를 누른 뒤 그 부품을 눌러 보세요.',
-  'The chosen parts get an outline and stay bright while the rest dims.': '고른 부품은 테두리가 생기고 밝게 남고, 나머지는 어두워져요.',
+  'The chosen parts get an outline and stay bright while the rest dims.': '고른 부품은 테두리가 생긴 채 밝게 남고, 나머지는 어두워져요.',
 };

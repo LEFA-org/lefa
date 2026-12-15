@@ -74,8 +74,8 @@ export const mediaFtTimeline: Catalog = {
   'Unlock clip': '클립 잠금 풀기',
   'Unlock it to move or change it.': '옮기거나 바꾸려면 잠금을 풀어 주세요.',
   'Unlock track': '트랙 잠금 풀기',
-  'You’ve reached the limit of {markers} markers. Delete one to add another.': '마커는 최대 {markers}개라서, 더 추가하려면 하나를 삭제해 주세요.',
-  'You’ve reached the limit of {n} markers. Delete one to add another.': '마커는 최대 {n}개라서, 더 추가하려면 하나를 삭제해 주세요.',
+  'You’ve reached the limit of {markers} markers. Delete one to add another.': '마커는 {markers}개까지 둘 수 있어요. 더 추가하려면 하나를 삭제해 주세요.',
+  'You’ve reached the limit of {n} markers. Delete one to add another.': '마커는 {n}개까지 둘 수 있어요. 더 추가하려면 하나를 삭제해 주세요.',
   'Zoom in / out': '확대 / 축소',
   'hidden': '숨김',
   'locked': '잠김',
@@ -85,6 +85,6 @@ export const mediaFtTimeline: Catalog = {
   'music clip': '음악 클립',
   '{name} is locked. Unlock it, or select another track and paste again.': '{name} 트랙이 잠겨 있어요. 잠금을 풀거나 다른 트랙을 골라 다시 붙여넣어 주세요',
   'Paste it at the playhead: {key}': '재생 위치에 붙여넣기: {key}',
-  'Shortcuts work while the timeline, the preview or the panel has focus, but not while you type in a text box.': '단축키는 타임라인, 미리보기, 패널에 초점이 있을 때 쓸 수 있고, 글자 상자에 입력하는 중에는 동작하지 않아요.',
+  'Shortcuts work while the timeline, the preview or the panel has focus, but not while you type in a text box.': '단축키는 타임라인, 미리보기, 패널에 초점이 있을 때 쓸 수 있고, 입력 칸에 글을 쓰는 중에는 동작하지 않아요.',
   'That file is gone.': '파일이 없어져서 붙여넣을 수 없어요.',
 };

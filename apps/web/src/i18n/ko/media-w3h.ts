@@ -3,17 +3,17 @@ import type { Catalog } from '..';
 
 export const mediaW3h: Catalog = {
   // 숨기기 · X-ray · 라벨 — 애니메이션 · 트랙 이름
-  Hide: '숨기기', 'X-ray': '비쳐 보기', Labels: '라벨',
+  Hide: '숨기기', 'X-ray': '투시', Labels: '라벨',
   'Hide|part': '숨기기', 'Label|part': '라벨',
   // 미리보기 머리표 · 고른 부품
   'Hidden · one part': '숨김 · 부품 1개', 'Hidden · {n} parts': '숨김 · 부품 {n}개',
-  'X-ray · one part': '비쳐 보기 · 부품 1개', 'X-ray · {n} parts': '비쳐 보기 · 부품 {n}개',
+  'X-ray · one part': '투시 · 부품 1개', 'X-ray · {n} parts': '투시 · 부품 {n}개',
   'Hide this part for a few seconds from the playhead.': '재생 위치부터 몇 초 동안 이 부품을 숨겨요.',
   'Make this part see-through for a few seconds from the playhead.': '재생 위치부터 몇 초 동안 이 부품을 비쳐 보이게 해요.',
-  'Add a label that points at this part.': '이 부품을 가리키는 라벨을 더해요.',
+  'Add a label that points at this part.': '이 부품을 가리키는 라벨을 달아요.',
   'This part': '이 부품',
   // Model 패널
-  'Hide, see through, label': '숨기기 · 비쳐 보기 · 라벨',
+  'Hide, see through, label': '숨기기 · 투시 · 라벨',
   'For one part, choose Select above the preview and click it. Here you start with a sub-model or a build step.': '부품 하나에만 쓰려면 미리보기 위의 ‘고르기’를 누른 뒤 그 부품을 눌러 보세요. 여기서는 서브모델이나 조립 단계부터 골라요.',
   'Hide parts': '부품 숨기기', 'Add a label': '라벨 추가', 'Choose parts': '부품 고르기',
   'To hide one part, choose Select above the preview and click the part.': '부품 하나만 숨기려면 미리보기 위의 ‘고르기’를 누른 뒤 그 부품을 눌러 보세요.',
@@ -47,7 +47,7 @@ export const mediaW3h: Catalog = {
   'Switch to v{n}': 'v{n} 쓰기', 'Switched to v{n}': 'v{n} 버전을 쓰고 있어요', 'Back on v{n}': '다시 v{n} 버전을 써요', 'Switched back': '되돌렸어요',
   'The project now uses v{n}. Undo puts back the old version and every scene exactly as it was.': '이제 이 편집 작업은 v{n} 버전을 써요. ‘되돌리기’를 누르면 예전 버전과 모든 장면이 그대로 돌아와요.',
   'Link this project to its work first': '작품 연결 필요',
-  'Versions come from the linked work. Link the work on the project page, then come back.': '버전은 연결된 작품에서 가져와요. 먼저 편집 작업 화면에서 작품을 이어 주세요.',
+  'Versions come from the linked work. Link the work on the project page, then come back.': '버전은 연결된 작품에서 가져와요. 편집 작업 화면에서 작품을 연결한 뒤 다시 와 주세요.',
   'This model comes from another work': '다른 작품의 모델',
   'You can only switch to versions of the linked work. Link the work the model came from.': '연결한 작품의 버전만 고를 수 있어요. 모델이 나온 작품을 연결해 주세요.',
   // 서버가 보내는 문장 (lib/media-model-versions)
