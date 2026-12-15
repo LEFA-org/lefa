@@ -60,7 +60,7 @@ export const mediaPhysicalP1: Catalog = {
   'Choose a photo for {which}': '{which} 사진 고르기',
   // 영상 위 글자 · 장면 이름
   'Day {n}': '{n}일째',
-  'Open|scene': 'Open',
+  'Open|scene': '오프닝',
   'Title|scene': 'Title',
   'Final': 'Final',
   // 작품 페이지
