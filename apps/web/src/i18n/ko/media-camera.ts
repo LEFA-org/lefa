@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 export const mediaCamera: Catalog = {
   'Set by you': '직접 정함',
-  'Needs a look|camera': '확인이 필요해요',
+  'Needs a look|camera': '확인 필요',
   'Cut {n} · {name}': '컷 {n} · {name}',
   'Reset to auto': '자동으로 되돌리기',
   'Detail spot': '디테일 장면',
