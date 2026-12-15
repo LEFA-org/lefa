@@ -1,6 +1,0 @@
-[
-  "Builds from {creator}’s instructions, shared by the people who made them. They’re kept apart from the creator’s own photos.::chatbot",
-  "One per model version · up to 50 MB. Visitors get the PDF that matches the version they’re looking at; the others stay in a versions list.::bullet",
-  "PDF made for v{pdf} · the current model is v{current}::bullet",
-  "PDF made for v{pdf} · this page shows v{shown}::bullet"
-]
