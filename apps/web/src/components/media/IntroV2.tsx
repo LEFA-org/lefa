@@ -52,7 +52,7 @@ export function MediaLabIntroV2({ templates, limits, hasSamples }: { templates: 
 
       <section className="lf-mlab__two" aria-label={t('Two ways to make one')}>
         <article className="lf-panel lf-stack" style={{ gap: 8 }}>
-          <Sparkles size={20} aria-hidden /><h2 className="lf-mlab__h" style={{ fontSize: 24, margin: 0 }}>{t('Quick Create')}</h2>
+          <Sparkles size={20} aria-hidden /><h2 className="lf-mlab__h" style={{ fontSize: 24, margin: 0 }}>{t('Template')}</h2>
           <p className="lf-muted">{t('Choose a template and fill in a few details. Lefa builds the scenes for you.')}</p>
         </article>
         <article className="lf-panel lf-stack" style={{ gap: 8 }}>

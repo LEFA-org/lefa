@@ -25,8 +25,8 @@ export const meta = () => studioTitle('Use another version');
 type Done = { from: number | null; to: number; previous: { revisionId: string | null; snapshot: unknown } };
 
 /** 무엇이 바뀌는지 한 줄씩 (빠지는 것 → 다시 볼 카메라 → 괜찮은 것) */
-function impactLines(t: T, r: SwapReport): { tone: 'danger' | 'warning' | 'success'; text: string; sub?: string }[] {
-  const out: { tone: 'danger' | 'warning' | 'success'; text: string; sub?: string }[] = [];
+function impactLines(t: T, r: SwapReport): { tone: 'danger' | 'warning' | 'success'; text: string; sub?: string | string[] }[] {
+  const out: { tone: 'danger' | 'warning' | 'success'; text: string; sub?: string | string[] }[] = [];
   for (const x of r.removed) {
     const where = x.sceneName ? t.ctx(x.sceneName, 'scene') : null;
     const name = x.kind === 'label' ? x.name : t(x.name);
@@ -44,7 +44,8 @@ function impactLines(t: T, r: SwapReport): { tone: 'danger' | 'warning' | 'succe
   }
   // Quick "Camera"(D10)가 확대하는 디테일(시작 · 끝 시점, 예전 To)이 새 버전에 없다 — 그 컷은 Auto로 돈다
   if (r.cameraPaths?.length) out.push({ tone: 'warning', text: t.plural(r.cameraPaths.length, 'camera cut to check', 'camera cuts to check'),
-    sub: [r.cameraPaths.map((c) => sceneName(t, { name: c.name })).join(', '), t('The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.')].join(' · ') });
+    // 컷 이름 목록과 설명 문장은 두 줄로 — 한 문장에 이어 붙이면 한국어에서 목록 뒤에 문장이 매달린다
+    sub: [r.cameraPaths.map((c) => sceneName(t, { name: c.name })).join(', '), t('The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.')] });
   if (!r.removed.length) out.push({ tone: 'success', text: t('Every animation and label still finds its parts') });
   return out;
 }
@@ -143,7 +144,7 @@ export default function MediaProjectModel() {
                 {lines.map((l, i) => (
                   <li key={i} data-tone={l.tone}>
                     {l.tone === 'success' ? <CheckCircle2 size={16} aria-hidden /> : l.tone === 'danger' ? <XCircle size={16} aria-hidden /> : <AlertTriangle size={16} aria-hidden />}
-                    <span className="lf-stack" style={{ gap: 2 }}>{l.text}{l.sub && <span className="lf-caption">{l.sub}</span>}</span>
+                    <span className="lf-stack" style={{ gap: 2 }}>{l.text}{l.sub && (Array.isArray(l.sub) ? l.sub : [l.sub]).map((x, j) => <span key={j} className="lf-caption" data-testid={Array.isArray(l.sub) ? 'model-impact-sub' : undefined}>{x}</span>)}</span>
                   </li>
                 ))}
               </ul>

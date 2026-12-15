@@ -178,3 +178,4 @@ import { ctxSplit } from './ko/ctx-split'; Object.assign(ko, ctxSplit); // 화�
 import { studioBuildlog } from './ko/studio-buildlog'; Object.assign(ko, studioBuildlog); // 스튜디오 작품 화면 개요 탭의 제작 기록 카드 (D23)
 import { mediaRefB } from './ko/media-ref-b'; Object.assign(ko, mediaRefB); // 한국어 후속: 조각을 이어 붙이던 호출부를 완성 문장 키로 (B1~B3 리팩터 목록)
 import { studioUiC } from './ko/studio-ui-c'; Object.assign(ko, studioUiC); // 한국어 후속 UI 변경: 분석 날짜 줄 도움말 · 혜택 사용량 단위 · 운영 Media 탭 이름
+import { mediaUiB } from './ko/media-ui-b'; Object.assign(ko, mediaUiB); // 한국어 후속: UI를 바꿔 자연스러워진 곳 (글자 움직임 칸 · 카드 안내 · 크레딧 틀 · 템플릿 장면 설명)

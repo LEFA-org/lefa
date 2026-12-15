@@ -179,3 +179,4 @@ import { ctxSplit } from './ja/ctx-split'; Object.assign(ja, ctxSplit); // 画�
 import { studioBuildlog } from './ja/studio-buildlog'; Object.assign(ja, studioBuildlog); // スタジオの作品画面「概要」タブの制作記録カード (D23)
 import { mediaRefB } from './ja/media-ref-b'; Object.assign(ja, mediaRefB); // 韓国語の後続: 断片をつないでいた呼び出し側を完成した文のキーに (B1~B3 リファクタ一覧)
 import { studioUiC } from './ja/studio-ui-c'; Object.assign(ja, studioUiC); // 韓国語の後続 UI 変更: 分析の日付行のヘルプ · 特典の使用量の単位 · 運営 Media のタブ名
+import { mediaUiB } from './ja/media-ui-b'; Object.assign(ja, mediaUiB); // 韓国語の後続: UI を変えて自然になった箇所 (テキストの動きの枠 · カード案内 · クレジットの枠 · テンプレートのシーン説明)

@@ -59,7 +59,7 @@ export default {
       const create = await href(a.getByRole('link', { name: 'Create video' }).first());
       expect(create === `/signup?next=${encodeURIComponent('/studio/media/new')}`, `Create video goes to ${create}`);
       expect(await href(a.getByRole('link', { name: 'Try the sample' })) === '/tools/media/try', 'Try the sample does not open the sample try-out');
-      for (const h of ['Four ways to show a build', 'Upload, customise, export', 'Quick Create', 'Advanced editor', 'Before you start', 'Ready to make your first one?']) {
+      for (const h of ['Four ways to show a build', 'Upload, customise, export', 'Template', 'Advanced editor', 'Before you start', 'Ready to make your first one?']) {
         expect(await a.getByRole('heading', { name: h, exact: true }).count() === 1, `no “${h}” section`);
       }
       for (const n of NAMES) expect(await a.getByRole('heading', { name: n, exact: true }).count() === 1, `the intro has no ${n} card`);
@@ -106,6 +106,8 @@ export default {
       expect(await heading(a, 'Cinematic Showcase'), `the template page headline is “${await h1(a)}”`);
       const scenes = a.getByRole('region', { name: 'Scenes' }).locator('li');
       expect(await scenes.count() === 3 && (await scenes.first().innerText()).includes('Opening'), 'the scenes are not listed');
+      // 장면 설명은 문장 꼴 (영어도): 이름 · 시간 · 문장
+      expect((await scenes.first().innerText()).includes('Turns slowly and shows the work name.'), `the scene line is not a sentence: ${await scenes.first().innerText()}`);
       expect((await a.getByRole('region', { name: 'What it needs' }).innerText()).includes('Music isn’t included'), 'the music note is missing');
       expect((await a.getByRole('list', { name: 'Output' }).innerText()).includes('9:16'), 'no output sizes');
       const useThis = await href(a.getByRole('link', { name: 'Use this template' }));

@@ -11,9 +11,6 @@ export const mediaPhysicalP3: Catalog = {
   'The same step slides as Technique Tutorial, made to post as pictures. Export them together as a .zip or one by one. Made on your device and counted as one image.': 'Technique Tutorial과 같은 단계 슬라이드를 이미지로 올리기 좋게 만들어요. .zip으로 한꺼번에 받거나 한 장씩 받을 수 있어요. 내 기기에서 만들고 이미지 1개로 세어요.',
   'One photo for each step. Add a short caption to each one.': '단계마다 사진 한 장이 필요하고, 사진마다 짧은 설명을 붙여요.',
   'One photo for each step. Slides are exported as images.': '단계마다 사진 한 장이 필요해요. 슬라이드는 이미지로 내보내요.',
-  'the finished build and your name': '완성한 작품과 이름',
-  'a step photo with a number, a caption and the parts': '번호와 설명과 부품이 든 단계 사진',
-  'the result with your credit': '크레딧이 든 결과',
   // 장면 이름 · 글자 줄 이름
   'Step 1': '1단계', // 템플릿 카드의 장면 이름 (실제 장면 이름은 Step {n})
   'Step numbers': '단계 번호',
@@ -56,8 +53,8 @@ export const mediaPhysicalP3: Catalog = {
   'Full instructions': 'Full instructions',
   'Length follows your steps': '길이는 단계에 따라 정해져요',
   'Made on this computer. Nothing is uploaded.': '이 컴퓨터에서 만들어요. 아무것도 올리지 않아요.',
-  'Model by': '모델 제작:',
-  'Technique by': '기법 고안:',
+  'Model by': '모델 제작',
+  'Technique by': '기법 고안',
   'Next slide': '다음 슬라이드',
   'Previous slide': '이전 슬라이드',
   'No parts': '부품 없음',

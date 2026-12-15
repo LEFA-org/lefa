@@ -197,6 +197,8 @@ export function StyleGroup({ s, style, shown, t, compact, frame, locked, setStyl
 
 // ── Animation ──
 type Which = 'in' | 'out' | 'loop';
+const SLOTS: Which[] = ['in', 'out', 'loop'];
+const SLOT_NAME: Record<Which, string> = { in: 'In', out: 'Out', loop: 'Loop' };
 
 /** 클립 하나를 한 번 재생해 본다 (편집기 미리보기의 재생 헤드를 움직인다). 움직임을 줄이는 기기(prefers-reduced-motion)에서는 재생하지 않고 In이 끝난 모습으로 간다 */
 function usePlayClip(c: Clip, fps: number, seek: (f: number) => void) {
@@ -255,11 +257,11 @@ export function AnimationGroup({ s, c, shown, t, compact, locked, patch, id, see
   return (
     <Section id={id('anim')} title={t('Animation')}>
       <SegmentedControl<Which> aria-label={t('Animation slot')} size={compact ? 'md' : 'sm'} fullWidth value={which} onValueChange={setWhich} data-testid="anim-slots"
-        options={[
-          { value: 'in', label: t('In · {name}', { name: name('in') }) },
-          { value: 'out', label: t('Out · {name}', { name: name('out') }) },
-          { value: 'loop', label: t('Loop · {name}', { name: name('loop') }) },
-        ]} />
+        options={SLOTS.map((w) => ({ value: w, label: <>{t(SLOT_NAME[w])}<span className="lf-visually-hidden"> {name(w)}</span></> }))} />
+      {/* 칸 이름은 짧게, 고른 효과 이름은 아래 줄에 (스크린 리더는 칸 이름 뒤에 효과 이름을 함께 읽는다) */}
+      <p className="lf-caption lf-mle-txt-hint lf-mle-txt-slots" aria-hidden data-testid="anim-summary">
+        {SLOTS.map((w) => <span key={w}><span className="lf-mle-txt-label">{t(SLOT_NAME[w])}</span> {name(w)}</span>)}
+      </p>
       <div className="lf-mle-txt-chips" role="group" aria-label={t('Animation preset')} data-testid="anim-presets">
         <Chip on={preset === null} disabled={locked} testId="anim-none" onClick={() => pick(null)}>{t('None')}</Chip>
         {presets.map((p) => <Chip key={p} on={preset === p} disabled={locked} testId={`anim-${p}`} onClick={() => pick(p)}>{label(p)}</Chip>)}
@@ -326,6 +328,8 @@ const THUMB_LINES: Record<TextCardId, { w: number; look: 'plain' | 'box' | 'labe
   'ending-card': [{ w: 60, look: 'plain' }, { w: 38, look: 'plain' }, { w: 52, look: 'plain' }],
 };
 export const BINDING_NAME: Partial<Record<TextBinding, string>> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Part count', 'work-link': 'Work page address' };
+/** 카드 아래 안내: 빠진 정보마다 고정 문구 한 줄 (조각을 이어 붙이지 않는다) */
+const NEEDS_LINE: Partial<Record<TextBinding, string>> = { title: 'Needs a work name', creator: 'Needs a creator name', 'part-count': 'Needs a part count', 'work-link': 'Needs a work page address' };
 
 /** 글자 카드 고르기 (Add text 안): 값이 없는 줄은 그 줄만 빠진다고 미리 알린다 */
 export function CardPicker({ s, t, onPick }: { s: ProjectSnapshot; t: T; onPick: (id: TextCardId) => void }) {
@@ -344,7 +348,7 @@ export function CardPicker({ s, t, onPick }: { s: ProjectSnapshot; t: T; onPick:
                 </span>
                 <b>{t(spec.name)}</b>
                 <span className="lf-caption" id={`card-${cid}-hint`}>
-                  {dropped.length ? t('Needs {what}', { what: dropped.map((b) => t(BINDING_NAME[b] ?? b)).join(', ') }) : t(spec.hint)}
+                  {dropped.length ? dropped.map((b) => <span key={b} className="lf-mle-txt-need">{NEEDS_LINE[b] ? t(NEEDS_LINE[b]) : t(BINDING_NAME[b] ?? b)}</span>) : t(spec.hint)}
                 </span>
               </button>
             </li>

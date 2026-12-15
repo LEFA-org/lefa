@@ -3,6 +3,7 @@
 // 내보낸 정지 그림(같은 프레임)이 미리보기와 같은 자리 · 같은 상자 · 같은 외곽선이다 (글꼴을 다 불러온 뒤에 그린다) →
 // Animation: 예전 페이드는 In · Fade로 읽힌다 · Rise 같은 프리셋 · 스크럽한 프레임마다 같은 그림(앞뒤로 움직여도) · Loop · Play preview(움직임 줄이기에서는 건너뜀) →
 // 글자 카드(Lower third): 연결 글자 2개가 한 번에 들어가고 Undo 한 번에 같이 사라진다 → axe(다크 · 라이트) · 휴대폰 390px 시트(Words · Style · Animation · Time, 넘치지 않음 · 44px)
+import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport, exportReady } from '../export-panel.mjs';
 
@@ -65,7 +66,10 @@ export default {
     await panel.getByTestId('text-size').fill('80'); await panel.getByTestId('text-size').press('Enter');
     await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), phrase);
     expect(await inspector(p).getByTestId('anim-slots').count() === 1, 'the Animation slots are missing');
-    expect((await inspector(p).getByTestId('anim-slots').innerText()).includes('In · Fade'), `the old 0.3 s fade is not read as In · Fade: ${await inspector(p).getByTestId('anim-slots').innerText()}`);
+    // 칸 이름은 짧게(In · Out · Loop), 고른 효과 이름은 아래 줄 (한국어에서 이름이 칸 안에 끼지 않게)
+    const summary = async () => (await inspector(p).getByTestId('anim-summary').innerText()).replace(/\s+/g, ' ');
+    expect(/^In Fade Out None Loop None$/.test(await summary()), `the old 0.3 s fade is not read as In Fade: ${await summary()}`);
+    expect(await inspector(p).getByTestId('anim-slots').getByRole('radio', { name: 'In Fade', exact: true }).count() === 1, 'the In slot does not carry the effect name for assistive tech');
     expect(await inspector(p).getByTestId('anim-in-length').inputValue() === '0.3', 'the In · Fade length should be the old 0.3 s fade');
     await scrub(p, total);
     await p.waitForFunction((x) => [...document.querySelectorAll('.lf-mle-preview__overlay')].some((e) => e.textContent?.includes(x)), phrase);
@@ -164,7 +168,8 @@ export default {
     };
     await reopen();
     await inspector(p).getByTestId('anim-rise').click();
-    expect((await inspector(p).getByTestId('anim-slots').innerText()).includes('In · Rise'), 'In · Rise is not shown');
+    const rise = (await inspector(p).getByTestId('anim-summary').innerText()).replace(/\s+/g, ' ');
+    expect(/^In Rise /.test(rise), `In Rise is not shown: ${rise}`);
     await inspector(p).getByTestId('anim-in-length').fill('1'); await inspector(p).getByTestId('anim-in-length').press('Enter');
     // 클립 시작 프레임
     const startFrame = Math.round(Number(await inspector(p).getByTestId('text-start').inputValue()) * 30);
@@ -351,6 +356,16 @@ export default {
       if (part === 'Animation') await shot(m, 'phone-animation');
     }
     await phone.close();
+
+    // 9b. 작품에 창작자 이름이 없으면 글자 카드가 빠진 정보를 한 줄로 알린다 (조각을 이어 붙인 문장이 아니다)
+    await saved(p);
+    execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', `update media_projects set snapshot = jsonb_set(snapshot, '{work,creator}', 'null'::jsonb) where id = '${id}'`]);
+    await p.goto(edit); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Text' }).click();
+    const noCreator = panelOf(p).getByTestId('text-card-title-card'); await noCreator.waitFor();
+    const needs = await noCreator.locator('.lf-mle-txt-need').allInnerTexts();
+    expect(needs.length === 1 && needs[0] === 'Needs a creator name', `the Title card hint without a creator: ${JSON.stringify(needs)}`);
+    expect(!/Needs [^\n]*,/.test(await noCreator.innerText()), 'the missing info is joined into one sentence');
 
     // 10. 정리
     await p.goto(`${base}${project}`); await h1(p).first().waitFor();

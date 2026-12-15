@@ -44,5 +44,5 @@ export const mediaStyle: Catalog = {
   'Use the style’s': 'スタイルに合わせる',
   'Use the template’s': 'テンプレートに合わせる',
   'Keep mine': '自分の設定を残す',
-  'Change in Quick Create': 'クイック作成で変更',
+  'Change in Template mode': 'テンプレートで変更',
 };

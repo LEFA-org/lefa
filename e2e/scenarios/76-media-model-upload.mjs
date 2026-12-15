@@ -102,7 +102,7 @@ export default {
     const details = await p.locator('dl.lf-mfacts').innerText();
     expect(details.includes('Uploaded model') && details.includes('9:16'), `details: ${details}`);
     expect(await p.getByRole('button', { name: 'Add a 3D model' }).count() === 0, 'a project with a model offers to add one');
-    await p.getByRole('link', { name: 'Quick Create' }).click(); await p.waitForURL(new RegExp(`${project}/edit$`)); // Quick Create = 편집기 Template 모드 (D5)
+    await p.getByRole('link', { name: 'Template', exact: true }).click(); await p.waitForURL(new RegExp(`${project}/edit$`)); // Quick Create = 편집기 Template 모드 (D5)
     await p.getByTestId('quick-preview').waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 30000 }); // 모델을 다 불러왔다
     expect(await p.getByText('No 3D model in this project').count() === 0, 'Quick Create says there is no model');
