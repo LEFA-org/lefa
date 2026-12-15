@@ -35,6 +35,12 @@
 .lf-sd__pin { display: flex; gap: 10px; align-items: flex-start; padding: 8px; margin: 0 -8px; border-radius: 10px; color: inherit; }
 a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-conv[data-failed] .ult-progress { display: none; }
+/* 여섯 단계 라벨은 가로로 약 1000px가 필요하다. 카드가 그보다 좁으면 세로로 쌓아 옆 칸으로 넘치지 않게 한다 */
+.lf-conv { container-type: inline-size; }
+@container (max-width: 1040px) {
+  .lf-conv:not([data-short]) .ult-stepper { flex-direction: column; align-items: flex-start; }
+  .lf-conv:not([data-short]) .ult-step__line { flex: none; width: var(--border-width-default); min-width: 0; height: 12px; margin: 4px 0 4px calc(var(--size-control-xs) / 2); }
+}
 
 /* ── 목록 (프로젝트 · 게시물) */
 /* 상태 탭(QueryTabs)과 그 탭이 거른 내용(탭 패널): 바깥 lf-stack과 같은 20px 간격 */
