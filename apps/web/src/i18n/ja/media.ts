@@ -265,11 +265,9 @@ export const media: Catalog = {
   'The file may be damaged or use something we can’t read yet. Your work isn’t changed.': 'ファイルが壊れているか、まだ読み込めない内容が含まれている可能性があります。作品は変更されていません。',
   'The model version this project used is gone': 'このプロジェクトが使っていたモデルのバージョンがありません',
   'It was deleted from the work. Start a new project from the work to use its current model.': '作品から削除されました。現在のモデルを使うには、その作品から新しいプロジェクトを始めてください。',
-  'Your model is ready, with {n}': 'モデルの準備ができました · {n}',
   'You can go on. These only change how the video looks.': 'このまま進めます。動画の見え方が変わるだけです。',
   'Your model is ready': 'モデルの準備ができました',
   'Nothing is missing. You can go on.': '足りないものはありません。このまま進めます。',
-  '{n} couldn’t be added': '{n}を追加できませんでした',
   'The others are ready. You can go on without them.': 'ほかは準備できています。そのファイルを除いて進められます。',
   'Your files are ready': 'ファイルの準備ができました',
   'You can go on.': 'このまま進めます。',
@@ -287,7 +285,6 @@ export const media: Catalog = {
   'Open the work': '作品を開く',
   'Use another file': '別のファイルを使う',
   'Go to the project': 'プロジェクトへ',
-  'unit:note': '注意点{n}件',
   '{n} parts': 'パーツ{n}個',
   // Media Lab v2 공개 화면 (MLP01 ~ 03: 소개 · 템플릿 · 템플릿 상세)
   'Turn your MOC into a reel.': 'MOCをリール動画に。',
@@ -641,7 +638,7 @@ export const media: Catalog = {
   'That doesn’t fit in this video.': 'この動画に収まりません。', 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.': 'テキストや音楽の一部が動画の最後からはみ出します。先に微調整で短くしてください。',
   Start: 'スタート', Detail: 'ディテール',
   // 문구 정리 (v2 검토): 코드가 영어로 채우던 이름 · 템플릿 이름 · 720p 안내
-  'A file': '名前のないファイル', 'Second line': '2行目', ' (copy)': ' (コピー)',
+  'Second line': '2行目', ' (copy)': ' (コピー)',
   'Cinematic Reveal': 'シネマティックなお披露目', 'Satisfying Build': 'コツコツ組み立て', 'Instructions Promo Light': 'シンプル説明書プロモ', 'Technical Showcase Light': 'シンプル構造ショーケース',
   'This device can make videos up to 720p.': 'このデバイスでは動画を720pまで作れます。', 'This browser can make videos up to 720p.': 'このブラウザでは動画を720pまで作れます。',
   // 모델 파일 올리기 (새 프로젝트 "Upload a model" · 파일 확인 · 개요 "Add a 3D model")

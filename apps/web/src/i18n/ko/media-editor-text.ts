@@ -30,7 +30,7 @@ export const mediaEditorText: Catalog = {
   'Music files': '음악 파일', 'Add {name} to the video': '영상에 {name} 넣기', 'No audio yet': '아직 음악 없음',
   'Only use music you own or have permission to use. You confirm this when you export.': '내 음악이거나 쓸 수 있도록 허락받은 음악만 써 주세요. 내보낼 때 확인란에 직접 체크하게 돼요.',
   'Read the rules': '규칙 읽기', 'No sound': '소리 없음', 'Take all music out of this video': '이 영상에서 음악을 모두 빼요', 'This video has no sound': '이 영상에는 소리가 없어요',
-  Muted: '소리 끔', 'No sound in this video.': '이 영상에는 소리가 없어요.', 'Audio · {from} – {to}': '음악 · {from} – {to}',
+  'No sound in this video.': '이 영상에는 소리가 없어요.', 'Audio · {from} – {to}': '음악 · {from} – {to}',
   'Take this music out': '이 음악 빼기', 'Done with this music': '이 음악 닫기', Level: '크기', Volume: '소리 크기', Mute: '소리 끄기', Trim: '자르기',
   'Start at': '시작 위치', 's in the file': '초 (파일 안)', 'Starts in the video': '영상에서 시작', 'About this file': '파일 정보',
   '{n} MB': '{n}MB', 'It plays from {from} and repeats to fill {n} seconds.': '{from}부터 재생하고, {n}초를 채울 때까지 되풀이해요.',

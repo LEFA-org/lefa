@@ -177,3 +177,4 @@ import { refactorC } from './ja/refactor-c'; Object.assign(ja, refactorC); // �
 import { mediaSceneNames } from './ja/media-scene-names'; Object.assign(ja, mediaSceneNames); // Media Lab シーン名の ctx キー (Before · After · Final · Timelapse · セグメントのエンディング)
 import { ctxSplit } from './ja/ctx-split'; Object.assign(ja, ctxSplit); // 画面ごとに意味が違い ctx で分けたキー (Remove · Title 並べ替え · Parts の Exports · 取り込み履歴の Result · 投稿の Linked work)
 import { studioBuildlog } from './ja/studio-buildlog'; Object.assign(ja, studioBuildlog); // スタジオの作品画面「概要」タブの制作記録カード (D23)
+import { mediaRefB } from './ja/media-ref-b'; Object.assign(ja, mediaRefB); // 韓国語の後続: 断片をつないでいた呼び出し側を完成した文のキーに (B1~B3 リファクタ一覧)

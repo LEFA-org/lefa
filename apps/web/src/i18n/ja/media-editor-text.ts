@@ -30,7 +30,7 @@ export const mediaEditorText: Catalog = {
   'Music files': '音楽ファイル', 'Add {name} to the video': '{name}を動画に追加', 'No audio yet': 'まだ音楽がありません',
   'Only use music you own or have permission to use. You confirm this when you export.': '権利を持っている音楽か、使用の許可を得た音楽だけを使ってください。書き出すときに、このことを確認していただきます。',
   'Read the rules': 'ルールを読む', 'No sound': '音なし', 'Take all music out of this video': 'この動画から音楽をすべて外します', 'This video has no sound': 'この動画には音がありません',
-  Muted: 'ミュート中', 'No sound in this video.': 'この動画には音がありません。', 'Audio · {from} – {to}': '音楽 · {from}〜{to}',
+  'No sound in this video.': 'この動画には音がありません。', 'Audio · {from} – {to}': '音楽 · {from}〜{to}',
   'Take this music out': 'この音楽を外す', 'Done with this music': 'この音楽を閉じる', Level: 'レベル', Volume: '音量', Mute: 'ミュート', Trim: 'トリミング',
   'Start at': '開始位置', 's in the file': '秒 (ファイル内)', 'Starts in the video': '動画内の開始位置', 'About this file': 'このファイルについて',
   '{n} MB': '{n}MB', 'It plays from {from} and repeats to fill {n} seconds.': '{from}から再生し、{n}秒になるまで繰り返します。',

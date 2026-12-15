@@ -103,7 +103,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
     const n = r.clipIds.length; const time = stamp(first?.startFrame ?? frame, s.fps);
     const left = r.dropped.length ? ` ${t('The {what} line was left out because it isn’t set for this work yet.', { what: r.dropped.map((b) => t(BINDING_NAME[b] ?? b)).join(', ') })}` : '';
     toast({
-      title: t('{name} added', { name: t(TEXT_CARDS[id].name) }), tone: 'success',
+      title: id === 'title-card' ? t('Title card added') : id === 'lower-third' ? t('Lower third added') : t('Ending card added'), tone: 'success',
       description: `${n === 1 ? t('1 text clip at {time}. It stays linked to your work.', { time }) : t('{n} text clips at {time}. They stay linked to your work.', { n, time })}${left}`,
       ...(undoIf ? { action: { label: t('Undo'), onClick: () => { if (!undoIf(r.snapshot)) toast({ title: t('Something else changed after this card, so Undo here would undo the wrong thing. Use Undo at the top to step back.'), tone: 'info' }); } } } : {}),
     });

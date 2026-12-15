@@ -85,7 +85,8 @@ export function useTimelineActions(o: ActionInput & { seek: (f: number) => void;
   const { snapshot: s, frame, selection, dispatch, report, undo, ui } = o;
   const base = selectionActions(o);
   const { selClip, selTrack } = base;
-  const kind = (c: Clip) => t(c.type === 'text' ? 'text clip' : c.type === 'overlay' ? 'element' : 'music clip');
+  const copiedTitle = (c: Clip) => (c.type === 'text' ? t('Copied text clip') : c.type === 'overlay' ? t('Copied element') : t('Copied music clip'));
+  const pastedTitle = (c: Clip) => (c.type === 'text' ? t('Pasted text clip') : c.type === 'overlay' ? t('Pasted element') : t('Pasted music clip'));
   const note = (r: OpOutcome) => {
     if (r.ok && r.note === 'ripple-stopped') toast({ title: t('Ripple stopped at a locked clip'), description: t('Clips after it stayed where they were.'), tone: 'info' });
   };
@@ -100,7 +101,7 @@ export function useTimelineActions(o: ActionInput & { seek: (f: number) => void;
     copy: () => {
       if (!selClip || !selTrack) return false;
       ui.setCopied({ clip: selClip, trackId: selTrack.id });
-      toast({ title: t('Copied {kind}', { kind: kind(selClip) }), description: t('Paste it at the playhead: {key}', { key: `${modName(mac)}${mac ? '' : '+'}V` }), tone: 'success' });
+      toast({ title: copiedTitle(selClip), description: t('Paste it at the playhead: {key}', { key: `${modName(mac)}${mac ? '' : '+'}V` }), tone: 'success' });
       return true;
     },
     paste: () => {
@@ -113,7 +114,7 @@ export function useTimelineActions(o: ActionInput & { seek: (f: number) => void;
         else report(r);
         return false;
       }
-      toast({ title: t('Pasted {kind}', { kind: kind(item.clip) }), description: t('On the {track} track at {time}. The playhead is where the copy starts.', { track: where(r), time: clockTenths(frame, s.fps) }), tone: 'success', action: { label: t('Undo'), onClick: undo } });
+      toast({ title: pastedTitle(item.clip), description: t('On the {track} track at {time}. The playhead is where the copy starts.', { track: where(r), time: clockTenths(frame, s.fps) }), tone: 'success', action: { label: t('Undo'), onClick: undo } });
       return true;
     },
     cut: (side: 'before' | 'after') => {

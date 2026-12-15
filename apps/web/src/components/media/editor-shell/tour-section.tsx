@@ -99,7 +99,7 @@ export function TourBody({ onChange }: { onChange?: (spot: number) => void }) {
   };
   const firstCloseUp = (x: ProjectSnapshot) => { const sc = tourState(x, facts).slots[0]; return x.scenes.find((y) => y.id === sc?.sceneId)?.startFrame ?? 0; };
   const layoutValue = st.layoutSet ? st.layout : 'auto';
-  const layoutCaption = st.layoutStale ? t('Made as {layout}. Auto now picks {auto}.', { layout: layoutName(t, st.layout), auto: layoutName(t, st.autoLayout) })
+  const layoutCaption = st.layoutStale ? (st.layout === 'walk' ? t('Made as Walk. Auto now picks Compact.') : t('Made as Compact. Auto now picks Walk.'))
     : st.layoutSet
     ? (st.layout === 'walk' ? t('Walk: front, size, far side and a wide shot. Good for buildings and big scenes.') : t('Compact: whole model, close-ups, other side. Good for small models.'))
     : (st.layout === 'walk' ? t('Auto chose Walk for a wide, detailed model. Compact suits small models.') : t('Auto chose Compact for a model this size. Walk suits buildings and big scenes.'));
@@ -208,7 +208,7 @@ export function TourPicker({ spot, onClose }: { spot: number; onClose: () => voi
     edit(() => r);
     if (r.ok) {
       const sc = r.snapshot.scenes.find((x) => x.id === me.sceneId); if (sc) play.seek(sc.startFrame);
-      toast({ title: t('Close-up {n}: {name}', { n: row + 1, name: spotName(t, r.snapshot.direction?.poi?.[spot]?.name ?? null, row) }), tone: 'success', action: { label: t('Undo'), onClick: () => sh.ed.undo() } });
+      toast({ title: t('Close-up {n} is now {name}', { n: row + 1, name: spotName(t, r.snapshot.direction?.poi?.[spot]?.name ?? null, row) }), tone: 'success', action: { label: t('Undo'), onClick: () => sh.ed.undo() } });
     }
     onClose();
   };
@@ -228,7 +228,7 @@ export function TourPicker({ spot, onClose }: { spot: number; onClose: () => voi
                   <Thumb url={thumbs[g.key]} size="card" />
                   {(on || other) && <span className="lf-tr-num lf-tr-card__num" aria-hidden>{on ? row + 1 : other}</span>}
                   <b className="lf-clamp1">{spotName(t, g.name, i)}</b>
-                  <span className="lf-caption">{other ? t('In close-up {n}', { n: other }) : t.plural(g.count, 'part')}</span>
+                  <span className="lf-caption">{other ? t.ctx('In close-up {n}', 'badge', { n: other }) : t.plural(g.count, 'part')}</span>
                 </button>
               </li>
             );

@@ -112,7 +112,7 @@ export function AudioPanel({ snapshot: s, dispatch, selection, select, frame, pr
           <ul className="lf-mle-txt-items">
             {list.map(({ c, t: tr }) => (
               <li key={c.id}><button type="button" className="lf-mle-txt-item" aria-pressed={sel?.c.id === c.id} onClick={() => select({ kind: 'clip', id: c.id, trackId: tr.id })} data-testid="audio-item">
-                <span className="lf-clamp1">{nameOf(c.assetId)}{c.muted ? ` · ${t('Muted')}` : ''}</span>
+                <span className="lf-clamp1">{c.muted ? t('{name} · Muted', { name: nameOf(c.assetId) }) : nameOf(c.assetId)}</span>
                 <span className="lf-caption">{clock(c.startFrame, s.fps)} – {clock(c.startFrame + c.durationFrames, s.fps)}</span>
               </button></li>
             ))}

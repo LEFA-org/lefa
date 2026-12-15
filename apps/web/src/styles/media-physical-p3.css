@@ -24,6 +24,8 @@
 .lf-p3-starts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lf-p3-start { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
 .lf-p3-slidenav { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; padding: 4px 0; }
+/* 번호와 나머지가 한 문장이다: 영어는 예전처럼 12px쯤 띄우고, 한국어 · 일본어는 “슬라이드 2/7”처럼 붙인다 */
+html[lang="en"] .lf-p3-slidenav__text .lf-caption { margin-inline-start: 8px; }
 .lf-p3-slidenav .lf-p1-acts button { min-width: 44px; min-height: 44px; }
 .lf-p1-sel .lf-p1-acts { gap: 8px; }
 

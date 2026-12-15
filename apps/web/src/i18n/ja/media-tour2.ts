@@ -42,7 +42,6 @@ export const mediaTour2: Catalog = {
   '{n} close-ups': 'クローズアップ{n}か所',
   // 고르기
   'Pick the part of your model to look at. Best candidates first.': '近くで見せる部分を選んでください。向いているものから並んでいます。',
-  'In close-up {n}': 'クローズアップ{n}で使用中',
   'Use the auto pick': '自動で選んだものを使う',
   'Showing {n} of {total} submodels. Small or hidden groups are left out.': 'サブモデル{total}個のうち{n}個を表示しています。小さいまとまりや隠れているまとまりは除いています。',
   'Close-ups to choose from': '選べるクローズアップ',
@@ -52,8 +51,6 @@ export const mediaTour2: Catalog = {
   'The tour starts with a close-up': 'ツアーをクローズアップから始めます',
   'The tour starts with the whole model': 'ツアーをモデル全体から始めます',
   'Tour reset to auto': 'ツアーを自動に戻しました',
-  'Close-up {n}: {name}': 'クローズアップ{n}: {name}',
-  'Made as {layout}. Auto now picks {auto}.': '作成時の構成は{layout}です。今の自動設定なら{auto}になります。',
   'Your camera views went back to Auto.': '自分で決めたカメラの視点は自動に戻りました。',
   // Details › Camera
   '{name} isn’t a close-up right now, so this cut uses Auto for now. Add a close-up in Tour, or pick another detail.':

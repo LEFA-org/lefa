@@ -12,13 +12,10 @@ export const mediaW3e: Catalog = {
   'Find the beat to see it on the timeline, snap edits to it and cut scenes on the beat. The music stays on this device while we listen.':
     'ビートを探すとタイムラインに表示され、編集がビートに吸着します。シーンもビートに合わせてカットできます。音楽はこのデバイスの中だけで解析します。',
   '{n} beats · about {bpm} BPM': 'ビート{n}個 · 約{bpm}BPM',
-  'from the first {n} seconds of the file': 'ファイルの最初の{n}秒から',
   'Beats show as marks on the music row of the timeline. Scene and clip edges snap to them while Snap is on.':
     'ビートはタイムラインの音楽の行に印で表示されます。スナップがオンのとき、シーンやクリップの端がビートに吸着します。',
   'Cut scenes to the beat': 'シーンをビートに合わせる',
   'Found {n} beats.': 'ビートが{n}個見つかりました。',
-  'Moved {n} to the beat. Undo puts them back.': '{n}をビートに合わせました。「元に戻す」で戻せます。',
-  'unit:scene end': 'シーンの終わり{n}か所',
   'No scene ends close enough to a beat. Scene ends move at most {n} s.': 'ビートに十分近いシーンの終わりがありません。シーンの終わりは最大{n}秒までしか動かしません。',
   'This browser couldn’t read the music file.': 'このブラウザでは音楽ファイルを読み込めませんでした。',
   'We couldn’t find a steady beat in this music.': 'この音楽から一定のビートを見つけられませんでした。',

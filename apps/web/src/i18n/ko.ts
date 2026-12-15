@@ -176,3 +176,4 @@ import { refactorC } from './ko/refactor-c'; Object.assign(ko, refactorC); // �
 import { mediaSceneNames } from './ko/media-scene-names'; Object.assign(ko, mediaSceneNames); // Media Lab 장면 이름 ctx 키 (비포 · 애프터 · 마무리 · 타임랩스 · 세그먼트 엔딩)
 import { ctxSplit } from './ko/ctx-split'; Object.assign(ko, ctxSplit); // 화면마다 뜻이 달라 ctx로 나눈 키 (부품 Exports · 가져오기 Result · 게시물 Linked work)
 import { studioBuildlog } from './ko/studio-buildlog'; Object.assign(ko, studioBuildlog); // 스튜디오 작품 화면 개요 탭의 제작 기록 카드 (D23)
+import { mediaRefB } from './ko/media-ref-b'; Object.assign(ko, mediaRefB); // 한국어 후속: 조각을 이어 붙이던 호출부를 완성 문장 키로 (B1~B3 리팩터 목록)

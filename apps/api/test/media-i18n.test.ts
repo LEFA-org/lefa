@@ -76,6 +76,8 @@ import { mediaPerf as koPerf } from '../../web/src/i18n/ko/media-perf';
 import { mediaPerf as jaPerf } from '../../web/src/i18n/ja/media-perf';
 import { mediaFraming as koFraming } from '../../web/src/i18n/ko/media-framing';
 import { mediaFraming as jaFraming } from '../../web/src/i18n/ja/media-framing';
+import { mediaRefB as koRefB } from '../../web/src/i18n/ko/media-ref-b';
+import { mediaRefB as jaRefB } from '../../web/src/i18n/ja/media-ref-b';
 import { DEVICE_720P_NOTE, runExportChecks } from '../src/lib/media-export';
 import { AUDIO_FULL, AUDIO_NOTE, TEMPLATES } from '../src/lib/media-project-config';
 import { MEDIA_TEMPLATES } from '../src/lib/media-scene';
@@ -130,6 +132,7 @@ FILES.ko['media-physical-howto'] = koPhysicalHowto; FILES.ja['media-physical-how
 FILES.ko['studio-ia-entry'] = koStudioIaEntry; FILES.ja['studio-ia-entry'] = jaStudioIaEntry;
 FILES.ko['media-entry'] = koEntry; FILES.ja['media-entry'] = jaEntry;
 FILES.ko['studio-quick-edit'] = koQuickEdit; FILES.ja['studio-quick-edit'] = jaQuickEdit;
+FILES.ko['media-ref-b'] = koRefB; FILES.ja['media-ref-b'] = jaRefB;
 // 웹 useT의 fill과 같은 규칙
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 
@@ -146,7 +149,7 @@ describe('Media Lab catalogs', () => {
 
   // 영어 문장이 키라, 새 파일이 다른 화면(Studio 등)의 키를 다른 값으로 덮어쓰면 그 화면의 문구가 조용히 바뀐다 ("Needs a look" · "{n} of {total}" 사고).
   // 이번 라운드의 새 Media 카탈로그 8개를 다른 모든 카탈로그(8개끼리 포함)와 견준다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
-  const ROUND_FILES = ['media-apply', 'media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-scene-names', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words', 'studio-ia-entry', 'studio-quick-edit', 'studio-showcase'];
+  const ROUND_FILES = ['media-apply', 'media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-ref-b', 'media-scene-names', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words', 'studio-ia-entry', 'studio-quick-edit', 'studio-showcase'];
   it('the new Media Lab files do not override a key from another catalog with a different value', async () => {
     for (const lang of ['ko', 'ja'] as const) {
       const dir = resolve(__dirname, `../../web/src/i18n/${lang}`);
@@ -174,12 +177,39 @@ describe('Media Lab catalogs', () => {
     for (const file of Object.keys(FILES.ko)) expect(Object.keys(FILES.ja[file]!).sort()).toEqual(Object.keys(FILES.ko[file]!).sort());
   });
 
-  it('“Your model is ready, with {n}” reads right once the note count is filled in', () => {
-    const line = (lang: 'ko' | 'ja', n: number) => fill(CATALOGS[lang]['Your model is ready, with {n}']!, { n: fill(CATALOGS[lang]['unit:note']!, { n }) });
-    expect(fill('Your model is ready, with {n}', { n: plural(3, 'note') })).toBe('Your model is ready, with 3 notes');
-    expect(fill('Your model is ready, with {n}', { n: plural(1, 'note') })).toBe('Your model is ready, with 1 note');
-    expect(line('ko', 3)).toBe('모델이 준비됐어요 · 참고할 점 3개');
-    expect(line('ja', 3)).toBe('モデルの準備ができました · 注意点3件');
+  it('“Your model is ready, with {n} note(s)” keeps the English wording and reads as a sentence in Korean and Japanese', () => {
+    for (const n of [1, 3]) expect(fill(n === 1 ? 'Your model is ready, with {n} note' : 'Your model is ready, with {n} notes', { n })).toBe(`Your model is ready, with ${n} note${n === 1 ? '' : 's'}`);
+    for (const k of ['Your model is ready, with {n} note', 'Your model is ready, with {n} notes']) {
+      expect(fill(CATALOGS.ko[k]!, { n: 3 })).toBe('모델이 준비됐어요 (참고할 점 3개)');
+      expect(fill(CATALOGS.ja[k]!, { n: 3 })).toBe('モデルの準備ができました (注意点3件)');
+    }
+    for (const k of ['{n} file couldn’t be added', '{n} files couldn’t be added']) expect(fill(CATALOGS.ko[k]!, { n: 3 })).toBe('파일 3개를 넣지 못했어요');
+    // 문장 조각을 끼우던 옛 키는 카탈로그에 남기지 않는다
+    for (const lang of ['ko', 'ja'] as const) for (const old of ['Your model is ready, with {n}', '{n} couldn’t be added', 'A file', 'Muted', 'Copied {kind}', 'Pasted {kind}', '{name} added', 'unit:scene end']) expect(CATALOGS[lang][old], `${lang} ${old}`).toBeUndefined();
+  });
+
+  it('call-site rewrites (B1 ~ B3 refactor list): every new sentence key has Korean and Japanese, and the names inside them match the catalog words', () => {
+    const keys = Object.keys(koRefB);
+    expect(keys.sort()).toEqual(Object.keys(jaRefB).sort());
+    for (const lang of ['ko', 'ja'] as const) for (const k of keys) expect(CATALOGS[lang][k], `${lang} ${k}`).toBeTruthy();
+    // 영어 화면은 키가 그대로 나온다: 단수 · 복수가 문장 안에서 갈린다
+    expect(fill('Moved {n} scene end to the beat. Undo puts them back.', { n: 1 })).toBe('Moved 1 scene end to the beat. Undo puts them back.');
+    expect(fill('Moved {n} scene ends to the beat. Undo puts them back.', { n: 3 })).toBe('Moved 3 scene ends to the beat. Undo puts them back.');
+    expect(fill(CATALOGS.ko['Moved {n} scene ends to the beat. Undo puts them back.']!, { n: 3 })).toBe('장면 끝 3곳을 비트에 맞췄어요. 되돌리기를 누르면 원래대로 돌아가요.');
+    expect(fill(CATALOGS.ko['{n} beats · about {bpm} BPM · from the first {s} seconds of the file']!, { n: 16, bpm: 120, s: 30 })).toBe('파일 앞부분 30초에서 비트 16개를 찾았어요 (약 120 BPM)');
+    // 모델 투어 문장은 구성 이름(ctx 'tour layout')을 그대로 쓴다
+    for (const lang of ['ko', 'ja'] as const) {
+      const c = CATALOGS[lang];
+      expect(c['Made as Compact. Auto now picks Walk.'], lang).toContain(c['Compact|tour layout']!);
+      expect(c['Made as Compact. Auto now picks Walk.'], lang).toContain(c['Walk|tour layout']!);
+      expect(c['Made as Walk. Auto now picks Compact.'], lang).toContain(c['Compact|tour layout']!);
+      // 글자 카드 토스트는 카드 이름으로 시작한다
+      for (const [card, added] of [['Title card', 'Title card added'], ['Lower third', 'Lower third added'], ['Ending card', 'Ending card added']] as const) expect(c[added], `${lang} ${added}`).toContain(c[card]!);
+    }
+    // 슬라이드 이동줄: 번호 라벨 <0> 과 나머지 <1> 이 한 문장
+    expect(fill(CATALOGS.ko['<0>Slide {n}</0> <1>of {total} · {name}</1>']!, { n: 2, total: 7, name: '2단계' })).toBe('<0>슬라이드 2</0><1>/7 · 2단계</1>');
+    // Ending 탭은 장면 이름 Ending과 갈라져 있다
+    expect(CATALOGS.ko['Ending|segment']).toBe('엔딩');
   });
 
   it('one name for each editor, and “Advanced”, “Details” and “Detail” no longer share a word', () => {
@@ -196,7 +226,7 @@ describe('Media Lab catalogs', () => {
   it('names the code shows are translated: template, scene and track names, the copy suffix and the unnamed file', () => {
     const names = [
       ...Object.values(TEMPLATES).map((x) => x.name), ...MEDIA_TEMPLATES.map((x) => x.name), ...MEDIA_TEMPLATES.flatMap((x) => x.scenes.map((s) => s.name)),
-      'Title', 'Second line', 'Details', 'Work page', 'Exterior', 'Music', ' (copy)', 'A file', DEVICE_720P_NOTE, 'This browser can make videos up to 720p.',
+      'Title', 'Second line', 'Details', 'Work page', 'Exterior', 'Music', ' (copy)', DEVICE_720P_NOTE, 'This browser can make videos up to 720p.',
     ];
     for (const lang of ['ko', 'ja'] as const) {
       const missing = names.filter((n) => !CATALOGS[lang][n]);
@@ -244,6 +274,27 @@ describe('Media Lab catalogs', () => {
     });
     const lines = r.items.flatMap((it) => [it.title, it.detail, it.action?.label]).filter((s): s is string => !!s);
     for (const lang of ['ko', 'ja'] as const) expect(lines.filter((s) => !CATALOGS[lang][s]), lang).toEqual([]);
+  });
+
+  it('a file without a name gets sentences without {name} — Korean and Japanese put a particle after the name, so no placeholder word can stand in for it', () => {
+    const input = (assets: Parameters<typeof runExportChecks>[0]['assets']) => ({
+      aspect: '9:16' as const, durationFrames: 600, fps: 30, requested: { format: 'mp4' as const, quality: '1080p' as const, fps: 30 as const }, assets, text: [], model: null, audio: { present: false, rightsConfirmed: false },
+      capability: null, quota: { reached: false },
+    });
+    const clip = { id: 'v', kind: 'video' as const, status: 'ready' as const };
+    const cases = [
+      [{ id: 'a', kind: 'image' as const, status: 'missing' as const }], [{ id: 'a', kind: 'image' as const, status: 'expired' as const }], [{ id: 'a', kind: 'image' as const, status: 'failed' as const }], [{ id: 'a', kind: 'image' as const, status: 'processing' as const }],
+      [{ ...clip, codec: 'hvc1' }], [{ ...clip, codec: 'avc1', width: 7680, height: 4320 }], [{ ...clip, codec: 'V_VP9', trimPastEnd: true }],
+    ];
+    for (const lang of ['ko', 'ja'] as const) for (const [a, ...rest] of cases) for (const name of ['', 'photo.jpg']) {
+      const r = runExportChecks(input([{ ...a!, name }, ...rest.map((x) => ({ ...x, name }))]));
+      for (const it of r.items.filter((x) => x.check === 'files')) {
+        const lines = [it.title, it.detail, it.action?.label, it.blocker].filter((s): s is string => !!s);
+        expect(lines.filter((s) => !CATALOGS[lang][s]), `${lang} ${name || '(no name)'} ${a!.status}`).toEqual([]);
+        if (!name) { expect(lines.some((s) => s.includes('{name}')), `${a!.status}: ${lines.join(' | ')}`).toBe(false); expect(it.params).toEqual({}); }
+        else expect(it.params).toEqual({ name });
+      }
+    }
   });
 
   it('every music line has Korean and Japanese: the “can’t add music” checks, the format note and the per-project limit', () => {

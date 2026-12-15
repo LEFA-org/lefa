@@ -64,7 +64,6 @@ export const mediaTextStyle: Catalog = {
   'Work title · Parts count': '작품 이름 · 부품 수',
   'Work title · Creator · Address': '작품 이름 · 창작자 · 주소',
   'Needs {what}': '필요한 정보: {what}',
-  '{name} added': '카드를 넣었어요: {name}',
   '1 text clip at {time}. It stays linked to your work.': '{time}에 글자 클립 1개를 넣었어요. 작품 정보와 연결돼 있어요',
   '{n} text clips at {time}. They stay linked to your work.': '{time}에 글자 클립 {n}개를 넣었어요. 작품 정보와 연결돼 있어요',
   'The {what} line was left out because it isn’t set for this work yet.': '이 작품에 {what} 정보가 아직 없어서 그 줄은 뺐어요.',

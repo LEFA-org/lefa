@@ -92,22 +92,25 @@ function fileChecks(i: ExportCheckInput): CheckItem[] {
   const out: CheckItem[] = [];
   for (const a of i.assets) {
     if (a.status === 'ready') continue;
-    const params: CopyParams = { name: safeText(a.name, 60) || 'A file' };
+    // 이름이 없으면 {name} 없는 문장을 쓴다 — 한국어 · 일본어는 이름 뒤에 조사가 붙어서 'A file' 같은 값을 끼워 넣을 수 없다
+    const nm = safeText(a.name, 60);
+    const params: CopyParams = nm ? { name: nm } : {};
     const base = { id: `files:${a.id}`, check: 'files' as const, state: 'error' as const, params };
-    if (a.status === 'missing') out.push({ ...base, title: MISSING[a.kind].title, detail: '{name} was removed from Media. Replace it or delete the clip.', action: { kind: 'replace_asset', label: 'Replace', targetId: a.id }, blocker: MISSING[a.kind].blocker });
-    else if (a.status === 'expired') out.push({ ...base, title: '{name} is no longer available', detail: 'Its link expired. Reload the page to get a fresh copy, or replace it.', action: { kind: 'reload', label: 'Reload', targetId: a.id }, blocker: 'Reload or replace the file first.' });
-    else if (a.status === 'failed') out.push({ ...base, title: 'We couldn’t read {name}', detail: 'Replace it or delete the clip. Your original is untouched.', action: { kind: 'replace_asset', label: 'Replace', targetId: a.id }, blocker: 'Replace the file that couldn’t be read first.' });
+    if (a.status === 'missing') out.push({ ...base, title: MISSING[a.kind].title, detail: nm ? '{name} was removed from Media. Replace it or delete the clip.' : 'This file was removed from Media. Replace it or delete the clip.', action: { kind: 'replace_asset', label: 'Replace', targetId: a.id }, blocker: MISSING[a.kind].blocker });
+    else if (a.status === 'expired') out.push({ ...base, title: nm ? '{name} is no longer available' : 'This file is no longer available', detail: 'Its link expired. Reload the page to get a fresh copy, or replace it.', action: { kind: 'reload', label: 'Reload', targetId: a.id }, blocker: 'Reload or replace the file first.' });
+    else if (a.status === 'failed') out.push({ ...base, title: nm ? 'We couldn’t read {name}' : 'We couldn’t read this file', detail: 'Replace it or delete the clip. Your original is untouched.', action: { kind: 'replace_asset', label: 'Replace', targetId: a.id }, blocker: 'Replace the file that couldn’t be read first.' });
     else if (a.kind === 'model') out.push({ ...base, title: 'The 3D model is still converting', detail: 'Export unlocks when it’s ready. You can keep editing meanwhile.', blocker: 'Wait for the 3D model to finish converting.' });
-    else out.push({ ...base, title: '{name} is still uploading', detail: 'Export unlocks when it’s ready.', blocker: 'Wait for the upload to finish.' });
+    else out.push({ ...base, title: nm ? '{name} is still uploading' : 'This file is still uploading', detail: 'Export unlocks when it’s ready.', blocker: 'Wait for the upload to finish.' });
   }
   // 영상 클립: 브라우저가 풀 수 없는 형식 · 너무 큰 화면 · 원본 끝 뒤로 자른 곳
   for (const a of i.assets) {
     if (a.kind !== 'video' || a.status !== 'ready') continue;
-    const params: CopyParams = { name: safeText(a.name, 60) || 'A file' };
+    const nm = safeText(a.name, 60);
+    const params: CopyParams = nm ? { name: nm } : {};
     const base = { id: `files:${a.id}`, check: 'files' as const, params, action: { kind: 'replace_asset' as const, label: 'Replace', targetId: a.id } };
-    if (a.codec && !PLAYABLE_CODECS.test(a.codec)) out.push({ ...base, state: 'error', title: 'We can’t use the video clip {name}', detail: 'Its format can’t be played in a browser. Save it as an H.264 MP4 or a WebM and add it again.', blocker: 'Replace the video clip that can’t be played first.' });
-    else if (a.width && a.height && a.width * a.height > MAX_CLIP_PIXELS) out.push({ ...base, state: 'error', title: 'The video clip {name} is too large', detail: 'Clips can be up to 4K (3840 × 2160). Save a smaller copy and add it again.', blocker: 'Replace the video clip that’s too large first.' });
-    else if (a.trimPastEnd) out.push({ ...base, state: 'warn', title: 'The video clip {name} starts after its end', detail: 'The scene shows its last frame. Move the trim start earlier in the Scene panel.' });
+    if (a.codec && !PLAYABLE_CODECS.test(a.codec)) out.push({ ...base, state: 'error', title: nm ? 'We can’t use the video clip {name}' : 'We can’t use this video clip', detail: 'Its format can’t be played in a browser. Save it as an H.264 MP4 or a WebM and add it again.', blocker: 'Replace the video clip that can’t be played first.' });
+    else if (a.width && a.height && a.width * a.height > MAX_CLIP_PIXELS) out.push({ ...base, state: 'error', title: nm ? 'The video clip {name} is too large' : 'This video clip is too large', detail: 'Clips can be up to 4K (3840 × 2160). Save a smaller copy and add it again.', blocker: 'Replace the video clip that’s too large first.' });
+    else if (a.trimPastEnd) out.push({ ...base, state: 'warn', title: nm ? 'The video clip {name} starts after its end' : 'This video clip starts after its end', detail: 'The scene shows its last frame. Move the trim start earlier in the Scene panel.' });
   }
   if (out.length) return out;
   const counts: Partial<Record<ExportAssetKind, number>> = {};
