@@ -97,6 +97,7 @@ export default {
     await row(p, photos[1]).locator('.lf-sc__pick').click();
     await p.getByTestId('sc-media-lab').click();
     await p.getByTestId('media-leave-failed').waitFor();
+    await p.waitForURL(/tab=links/, { timeout: 5000 }).catch(() => {});
     expect(new URL(p.url()).pathname === `/studio/projects/${work}` && new URL(p.url()).searchParams.get('tab') === 'links', `a bad link row still left the page: ${p.url()}`);
     await p.getByTestId('media-leave-failed').getByRole('button', { name: 'Stay here' }).click();
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
