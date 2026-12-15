@@ -163,21 +163,22 @@ const CREDIT_STARTS = [['Model by', 'Model by {name}'], ['Technique by', 'Techni
 export function CreditStarts({ text, set }: { text: string; set: (v: string) => void }) {
   const { t } = useShellContext();
   const group = useRef<HTMLSpanElement>(null);
-  const pending = useRef<{ text: string; from: number; to: number } | null>(null);
-  // 값이 칸에 들어간 다음에 이름 자리를 고른다 (편집은 비동기로 반영된다)
+  const pending = useRef<{ from: number; to: number } | null>(null);
+  // 값이 칸에 들어간 다음(다음 text 반영)에 이름 자리를 한 번만 고르고 비운다. 값이 다듬어져 달라져도 남지 않는다. 값이 안 바뀌어 반영이 없으면 잠시 뒤에 비운다
   useEffect(() => {
-    const p = pending.current; if (!p || text !== p.text) return;
+    const p = pending.current; if (!p) return;
     pending.current = null;
     const input = group.current?.closest('[data-testid="mi-credit"]')?.querySelector('input');
-    if (input) { input.focus(); input.setSelectionRange(p.from, p.to); }
+    if (input) { const end = input.value.length; input.focus(); input.setSelectionRange(Math.min(p.from, end), Math.min(p.to, end)); }
   }, [text]);
   const start = (tpl: string) => {
     const MARK = '\u0000'; const name = t('Name');
     const filled = t(tpl, { name: MARK }); const at = filled.indexOf(MARK);
     const prefix = text.trim() ? `${text.trim()} · ` : '';
-    const next = `${prefix}${filled.replace(MARK, name)}`;
-    pending.current = { text: next, from: prefix.length + at, to: prefix.length + at + name.length };
-    set(next);
+    const mine = { from: prefix.length + at, to: prefix.length + at + name.length };
+    pending.current = mine;
+    set(`${prefix}${filled.replace(MARK, name)}`);
+    window.setTimeout(() => { if (pending.current === mine) pending.current = null; }, 1000);
   };
   return (
     <span ref={group} className="lf-p3-starts" role="group" aria-label={t('Credit starts')} data-testid="mi-credit-starts">

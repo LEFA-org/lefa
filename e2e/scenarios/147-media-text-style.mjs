@@ -3,6 +3,7 @@
 // 내보낸 정지 그림(같은 프레임)이 미리보기와 같은 자리 · 같은 상자 · 같은 외곽선이다 (글꼴을 다 불러온 뒤에 그린다) →
 // Animation: 예전 페이드는 In · Fade로 읽힌다 · Rise 같은 프리셋 · 스크럽한 프레임마다 같은 그림(앞뒤로 움직여도) · Loop · Play preview(움직임 줄이기에서는 건너뜀) →
 // 글자 카드(Lower third): 연결 글자 2개가 한 번에 들어가고 Undo 한 번에 같이 사라진다 → axe(다크 · 라이트) · 휴대폰 390px 시트(Words · Style · Animation · Time, 넘치지 않음 · 44px)
+import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport, exportReady } from '../export-panel.mjs';
 
@@ -355,6 +356,16 @@ export default {
       if (part === 'Animation') await shot(m, 'phone-animation');
     }
     await phone.close();
+
+    // 9b. 작품에 창작자 이름이 없으면 글자 카드가 빠진 정보를 한 줄로 알린다 (조각을 이어 붙인 문장이 아니다)
+    await saved(p);
+    execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', `update media_projects set snapshot = jsonb_set(snapshot, '{work,creator}', 'null'::jsonb) where id = '${id}'`]);
+    await p.goto(edit); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
+    await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Text' }).click();
+    const noCreator = panelOf(p).getByTestId('text-card-title-card'); await noCreator.waitFor();
+    const needs = await noCreator.locator('.lf-mle-txt-need').allInnerTexts();
+    expect(needs.length === 1 && needs[0] === 'Needs a creator name', `the Title card hint without a creator: ${JSON.stringify(needs)}`);
+    expect(!/Needs [^\n]*,/.test(await noCreator.innerText()), 'the missing info is joined into one sentence');
 
     // 10. 정리
     await p.goto(`${base}${project}`); await h1(p).first().waitFor();

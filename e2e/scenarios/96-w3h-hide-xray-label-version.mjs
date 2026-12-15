@@ -3,6 +3,7 @@
 // 이 프레임의 스틸을 실제로 그려 받아 라벨 선의 끝 점 · 가운데가 미리보기와 같은 자리에 라벨 색으로 있는지 → Studio에서 마지막 단계를 뺀 v2를 올리고 →
 // 개요 "Use another version": v2를 고르면 마지막 단계를 숨기던 것이 "will be removed", 확인하고 바꾸기 → Undo(v1로 그대로) → 다시 v2 → 편집기에서 그 애니메이션이 없다.
 // 파일 확인 화면에도 "Use another version". axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 44px)
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { editorTab } from '../lib.mjs';
@@ -172,6 +173,10 @@ export default {
     await p.getByRole('button', { name: 'Upload', exact: true }).click();
     await p.getByRole('link', { name: 'Compare versions' }).waitFor({ timeout: 60000 });
 
+    // 7b. 첫 컷의 카메라가 새 버전에 없는 디테일(없는 부품 묶음)을 확대하도록 저장해 둔다 — 편집기를 닫은 지금 직접 쓴다 (스냅샷에 맞는 모양)
+    const gone = { from: null, to: null, end: { angleDeg: 0, heightDeg: 10, size: 1, detail: { name: null, focus: { targetIds: ['e2e-part-that-v2-lacks'], box: { min: [0, 0, 0], max: [10, 10, 10] }, yawDeg: null } } } };
+    execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', `update media_projects set snapshot = jsonb_set(snapshot, '{scenes,0,cameraTrack,options,path}', '${JSON.stringify(gone)}'::jsonb) where id = '${id}'`]);
+
     // 8. 개요 → Use another version: v2가 골라져 있고 마지막 단계 숨기기가 지워진다고 말한다
     await p.goto(`${base}${project}`); await h1().filter({ hasText: title }).waitFor();
     expect((await p.locator('.lf-mfacts').innerText()).includes('v1 · locked'), 'the project is not on v1');
@@ -185,6 +190,12 @@ export default {
     const impact = await p.getByTestId('model-impact').innerText();
     expect(impact.includes('“Hide” will be removed'), `the step hide is not listed as removed: ${impact}`);
     expect(await p.getByTestId('model-switch').isDisabled(), 'Switch is on before agreeing to remove');
+    // 카메라 컷 줄: 컷 이름 목록과 설명 문장이 두 줄로 나뉜다 (한 문장에 이어 붙이지 않는다)
+    expect(impact.includes('camera cut to check'), `the camera cut is not listed: ${impact}`);
+    const subs = p.getByTestId('model-impact-sub');
+    expect(await subs.count() === 2, `the camera cut line has ${await subs.count()} sub lines`);
+    expect((await subs.nth(0).innerText()).trim() === 'Opening', `the cut names line: ${await subs.nth(0).innerText()}`);
+    expect((await subs.nth(1).innerText()).startsWith('The detail these cuts zoom to isn’t in the new version'), `the explanation line: ${await subs.nth(1).innerText()}`);
     await axe(p, 'dark model version');
     await shot(p, 'version');
     await p.getByText(/^Remove the .+ listed above$/).click();
