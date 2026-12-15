@@ -5,7 +5,6 @@ export const studioShowcase: Catalog = {
   'Showcase|tab': '写真・3D',
   'The basics: title, description, tags and instructions.': '基本情報です。タイトル、説明、タグ、説明書をここで設定します。',
   'Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.': '写真、表紙、3Dモデルをまとめる場所です。訪問者が最初に何を、どの順番で見るか、3D表示の見え方を決めます。',
-  'Add photos or a 3D model. It stays a draft until you publish.': '写真か3Dモデルを追加してください。公開するまでは下書きです。',
   'Change in Showcase': '写真・3Dで変更',
   'Add in Showcase': '写真・3Dで追加',
   // 空の状態 (A1 · AM1)
