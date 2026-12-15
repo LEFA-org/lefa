@@ -22,7 +22,7 @@ export const invites: Catalog = {
   'No invite links yet': '아직 초대 링크 없음',
   'Make a link, give it a name like “Brick club” or “Instagram bio”, and share it. You’ll see how many people opened it and signed up.': '링크를 만들고 “브릭 동호회”나 “Instagram 프로필”처럼 이름을 붙여 공유해 보세요. 몇 명이 링크를 열고 가입했는지 여기에서 볼 수 있어요.',
   // 한도 · 볼 수 있는 것
-  'Limits that keep invites fair': '초대를 공정하게 운영하는 한도', 'Up to {n} links at a time.': '링크는 한 번에 {n}개까지 켜 둘 수 있어요.', 'Stop one to make another.': '하나를 멈추면 새로 만들 수 있어요.',
+  'Limits that keep invites fair': '초대를 공정하게 지키는 한도', 'Up to {n} links at a time.': '링크는 한 번에 {n}개까지 켜 둘 수 있어요.', 'Stop one to make another.': '하나를 멈추면 새로 만들 수 있어요.',
   'Up to {n} sign-ups per link.': '링크 하나로는 가입을 {n}명까지 세어요.', 'After that the link still opens Lefa but no longer counts.': '그 뒤에도 링크로 Lefa에 들어올 수는 있지만, 더는 세지 않아요.',
   'Links expire after {n} days.': '링크는 만든 지 {n}일이 지나면 끝나요.', 'Only one sign-up a day counts from each browser.': '같은 브라우저에서는 가입을 하루에 한 번만 세어요.',
   'Repeated sign-ups from the same place aren’t counted. If a link gets many of them, Lefa pauses it to check.': '같은 곳에서 여러 번 가입한 것은 세지 않아요. 이런 가입이 많은 링크는 Lefa가 살펴보는 동안 잠시 멈춰 둬요.',

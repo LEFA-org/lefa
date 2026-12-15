@@ -11,13 +11,13 @@ export const analytics: Catalog = {
   Sources: '유입 경로', 'Link clicks': '링크 클릭', Countries: '국가', Shares: '공유',
   'Source|analytics': '유입 경로', 'All sources|analytics': '유입 경로 모두 보기', // 'Source' · 'All sources'는 가져오기 화면의 '출처'와 겹친다
   // 비어 있음 · 오류
-  'Your numbers start when you publish': '공개하면 쌓이는 통계',
-  'Publish a work or share your profile. Views, sources, link clicks and parts exports show up here as they happen — only you see them.': '작품을 공개하거나 프로필을 공유해 보세요. 누군가 작품을 보거나 링크를 누르거나 부품 목록을 내려받으면 바로 여기에 나타나고, 통계는 나만 볼 수 있어요.',
+  'Your numbers start when you publish': '공개 후부터 쌓이는 통계',
+  'Publish a work or share your profile. Views, sources, link clicks and parts exports show up here as they happen — only you see them.': '작품을 공개하거나 프로필을 공유해 보세요. 누군가 작품을 보거나 링크를 누르거나 부품 목록을 내려받으면 바로 여기에 나타나요. 통계는 나만 볼 수 있어요.',
   'Go to Works': '작품으로 가기', 'When people open, share or click links on your published work, it shows up here.': '공개한 작품을 누군가 열거나 공유하거나 링크를 누르면 여기에 보여요.',
   'See the last 90 days': '최근 90일 보기', 'Back to Analytics': '분석으로 돌아가기', 'Couldn’t load your numbers': '통계를 불러오지 못했어요',
   'Your numbers are safe and still being counted. Try again in a moment.': '통계는 사라지지 않았고 지금도 계속 집계하고 있어요. 잠시 뒤에 다시 시도해 주세요.',
   // 숫자 카드 · 견줌
-  'People who left Lefa through your links. Not sales.': '내 링크를 눌러 다른 사이트로 간 횟수로, 판매 수와는 달라요.',
+  'People who left Lefa through your links. Not sales.': '판매 수가 아니라 내 링크를 눌러 다른 사이트로 간 횟수예요.',
   'Parts list exports': '부품 목록 내보내기', 'Wanted List and CSV downloads by visitors': '방문자가 Wanted List나 CSV로 내려받은 횟수',
   'New|analytics': '이번에 처음', 'Nothing to compare yet — first view {date}': '{date}에 처음 조회돼서 아직 비교할 수 없어요', '{n} in the {days} days before': '직전 {days}일에는 {n}',
   'was {n}': '전에는 {n}', 'vs previous {n} days': '직전 {n}일 대비', 'vs before': '직전 기간 대비',
@@ -29,7 +29,7 @@ export const analytics: Catalog = {
   // 유입 경로 · 국가
   'Where visitors came from': '방문자가 들어온 경로', 'Visits to your works, posts and profile, by source': '내 작품, 게시물, 프로필에 들어온 방문을 경로별로 나눴어요',
   'Worked out from the visitor’s internet connection. Country only.': '방문자의 인터넷 연결을 보고 국가만 짐작해요', 'All countries': '국가 모두 보기', Reactions: '반응', 'Works and posts': '작품과 게시물',
-  'Link clicks are people leaving Lefa through your links — not sales.': '링크 클릭은 내 링크를 눌러 다른 사이트로 간 횟수로, 판매 수와는 달라요.',
+  'Link clicks are people leaving Lefa through your links — not sales.': '링크 클릭은 판매 수가 아니라 내 링크를 눌러 다른 사이트로 간 횟수예요.',
   'From Lefa': 'Lefa 안에서', 'Explore, search, feeds and other pages on Lefa': '둘러보기, 검색, 피드 같은 Lefa의 다른 화면',
   Direct: '직접 방문', 'Other sites · {n}': '다른 사이트 {n}곳', 'No visits from a known source in this period.': '이 기간에는 어디서 왔는지 알 수 있는 방문이 없어요.',
   'Some visits aren’t shown. Too few came from those sites to show, even added together.': '몇몇 사이트에서 온 방문은 다 합쳐도 너무 적어서 여기에 넣지 않았어요.',
@@ -38,7 +38,7 @@ export const analytics: Catalog = {
   'Too few visits to show countries yet.': '아직 방문이 적어서 국가별로 나눠 볼 수 없어요.',
   'Some visits aren’t shown. Too few came from those countries to show, even added together.': '몇몇 국가에서 온 방문은 다 합쳐도 너무 적어서 여기에 넣지 않았어요.',
   'Not known': '국가를 알 수 없음', 'We couldn’t tell which country this visit came from.': '어느 국가에서 왔는지 알 수 없는 방문이에요.',
-  'Countries aren’t available yet': '국가별 통계 준비 중', 'Lefa can’t tell where visits come from yet. Countries will show once it can. Your other numbers aren’t affected.': '지금은 방문이 어느 국가에서 왔는지 알 수 없지만, 알 수 있게 되면 국가별로 알려드릴게요. 다른 통계는 그대로 정확해요.',
+  'Countries aren’t available yet': '국가별 통계 아직 없음', 'Lefa can’t tell where visits come from yet. Countries will show once it can. Your other numbers aren’t affected.': '지금은 방문이 어느 국가에서 왔는지 알 수 없지만, 알 수 있게 되면 국가별로 알려드릴게요. 다른 통계는 그대로 정확해요.',
   'Parts exports': '부품 내보내기',
   // 작품 하나
   'Copied the link': '링크 복사', 'Shared from their device': '기기의 공유 기능', 'Downloaded the share card': '공유 카드 내려받기', 'Not sales — see below': '판매 수가 아니에요. 아래 설명을 봐 주세요.',
@@ -55,9 +55,9 @@ export const analytics: Catalog = {
   'What counts as a click': '무엇을 클릭으로 세나요', 'Every press counts.': '누를 때마다 세어요.', 'The same person clicking twice counts twice, so clicks can be more than people.': '같은 사람이 두 번 누르면 두 번으로 세기 때문에, 클릭 수가 사람 수보다 많을 수 있어요.',
   'Not you, not bots.': '내 클릭과 봇은 빼요.', 'Your own clicks and known bots aren’t counted. Bursts of more than 120 a minute from one place aren’t counted either.': '내가 누른 클릭과 알려진 봇은 세지 않아요. 한 곳에서 1분에 120번 넘게 몰아서 누른 것도 세지 않아요.',
   'Sale status is yours.': '판매 상태는 내가 정해요.', 'Free · Paid · Not for sale is what you set in Work › Links. Lefa doesn’t check prices or take payment.': '무료, 유료, 판매 안 함은 작품 › 링크에서 내가 고른 대로 보여요. Lefa는 가격을 확인하거나 결제를 받지 않아요.',
-  'A click isn’t a sale': '클릭과 판매의 차이',
+  'A click isn’t a sale': '클릭은 판매가 아님',
   'A click means someone left Lefa through one of your links — to your store, Rebrickable or social page. Lefa can’t see what happens on the other site, so these numbers say nothing about sales or downloads there.': '클릭은 누군가 내 링크를 눌러 내 상점이나 Rebrickable, SNS 같은 다른 사이트로 갔다는 뜻이에요. 그 사이트에서 무슨 일이 있었는지는 Lefa가 볼 수 없어서, 클릭 수로 그곳의 판매나 내려받기를 알 수는 없어요.',
-  'It means someone left Lefa through your link. Lefa can’t see what happens on the other site, so it can’t tell whether anyone bought anything.': '누군가 내 링크를 눌러 다른 사이트로 갔다는 뜻이에요. 그 사이트에서 무슨 일이 있었는지는 Lefa가 볼 수 없어서, 실제로 샀는지는 알 수 없어요.',
+  'It means someone left Lefa through your link. Lefa can’t see what happens on the other site, so it can’t tell whether anyone bought anything.': '클릭은 누군가 내 링크를 눌러 다른 사이트로 갔다는 뜻이에요. 그 사이트에서 무슨 일이 있었는지는 Lefa가 볼 수 없어서, 실제로 샀는지는 알 수 없어요.',
   // Sources 탭
   'Typed in, a bookmark, or an app that hides the source': '주소를 직접 입력했거나, 북마크나 출처를 숨기는 앱에서 온 방문',
   'The site or tag each visit to your works, posts and profile came from': '내 작품, 게시물, 프로필 방문이 들어온 사이트나 태그',
@@ -71,7 +71,7 @@ export const analytics: Catalog = {
   'Sources with fewer than 5 visits are combined into one line.': '방문이 5회 미만인 유입 경로는 한 줄로 합쳐서 보여요.', Bar: '막대', 'Share|portion': '비율',
   'Tag a link': '링크에 태그 달기', 'Know which post sent people here': '사람들이 어디에 올린 글을 보고 왔는지 알 수 있어요', 'Where you’ll post it': '링크를 올릴 곳', 'Campaign name (optional)': '캠페인 이름 (선택)',
   'Tagged link': '태그를 단 링크', 'Couldn’t copy. Select the link and copy it.': '복사하지 못했어요. 링크를 직접 선택해서 복사해 주세요',
-  'Tags only say where a visit came from. Nothing about the person is added to the link.': '태그에는 방문이 어디서 왔는지만 담기고, 링크를 누른 사람의 정보는 들어가지 않아요.',
+  'Tags only say where a visit came from. Nothing about the person is added to the link.': '태그에는 방문이 어디서 왔는지만 담기고, 링크에는 누른 사람의 정보가 들어가지 않아요.',
   Newsletter: '뉴스레터', 'Another site': '다른 사이트',
   // Countries 탭
   'Which countries visits to your works, posts and profile came from': '내 작품, 게시물, 프로필 방문이 들어온 국가', 'No visits in this period.': '이 기간에는 방문이 없어요.', Country: '국가',
@@ -84,11 +84,11 @@ export const analytics: Catalog = {
   // Parts 탭
   Exports: '내보내기', 'By work': '작품별', 'Only works whose parts list visitors can see': '방문자가 부품 목록을 볼 수 있는 작품만 나와요', 'Parts by work': '작품별 부품', Opened: '열어 본 수', XML: 'XML',
   'Exports vs before': '내보내기(직전 기간 대비)', 'No public work has a parts list yet.': '부품 목록이 있는 공개 작품이 아직 없어요.', 'About parts exports': '부품 내보내기 안내',
-  'An export isn’t a purchase': '내보내기와 구매의 차이', 'Visitors take the list to BrickLink or another store. Lefa doesn’t sell parts and can’t see what they buy.': '방문자는 이 목록을 BrickLink 같은 상점에 가져가서 써요. Lefa는 부품을 팔지 않고, 무엇을 샀는지도 알 수 없어요.',
+  'An export isn’t a purchase': '내보내기는 구매가 아님', 'Visitors take the list to BrickLink or another store. Lefa doesn’t sell parts and can’t see what they buy.': '방문자는 이 목록을 BrickLink 같은 상점에 가져가서 써요. Lefa는 부품을 팔지 않고, 무엇을 샀는지도 알 수 없어요.',
   'Exports you make yourself aren’t counted.': '내가 내보낸 것은 세지 않아요.',
   // 어떻게 세나
   'How we count': '숫자를 세는 방법',
-  'Lefa counts this itself, with no outside trackers or ad cookies. Each browser counts as one visitor a day. We tell browsers apart with a random code that changes daily, so one person on two days counts twice. IP addresses aren’t stored. Your own visits and bots aren’t counted. Days start at midnight UTC.': 'Lefa가 외부 추적 도구나 광고 쿠키 없이 직접 세어요. 브라우저 하나는 하루에 몇 번을 와도 방문자 한 명으로 치는데, 브라우저는 매일 바뀌는 무작위 코드로만 구분해서 같은 사람이 이틀 동안 오면 두 명이 돼요. IP 주소는 저장하지 않으며, 내 방문과 봇은 빼요. 하루는 한국 시간 오전 9시(UTC 자정)에 시작해요.',
+  'Lefa counts this itself, with no outside trackers or ad cookies. Each browser counts as one visitor a day. We tell browsers apart with a random code that changes daily, so one person on two days counts twice. IP addresses aren’t stored. Your own visits and bots aren’t counted. Days start at midnight UTC.': 'Lefa가 외부 추적 도구나 광고 쿠키 없이 직접 세어요. 브라우저 하나는 하루에 몇 번을 와도 방문자 한 명으로 치는데, 브라우저는 매일 바뀌는 무작위 코드로만 구분해서 같은 사람이 이틀 동안 오면 두 명으로 잡혀요. IP 주소는 저장하지 않으며, 내 방문과 봇은 빼요. 하루는 한국 시간 오전 9시(UTC 자정)에 시작해요.',
   'Lefa counts these itself. Each browser counts once a day. IP addresses aren’t stored, and your visits and bots don’t count.': 'Lefa가 직접 집계해요. 브라우저 하나는 하루에 한 번만 세고, IP 주소는 저장하지 않으며, 내 방문과 봇은 빼요.',
   'unit:visit': '방문 {n}회',
   // 부품 확인 (s3-parts linesNeedingCheck)

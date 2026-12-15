@@ -19,7 +19,7 @@ export const importing: Catalog = {
 
   // 개요 (IMP-01)
   'Bring your existing creations into Lefa.': '이미 만든 작품을 Lefa로 가져와 보세요.',
-  'Bring your existing creations into Lefa. Nothing is published until you say so.': '이미 만든 작품을 Lefa로 가져와 보세요. 내가 공개하기 전에는 누구에게도 보이지 않아요.',
+  'Bring your existing creations into Lefa. Nothing is published until you say so.': '이미 만든 작품을 Lefa로 가져와 보세요. 내가 정하기 전에는 아무것도 공개되지 않아요.',
   'Already sharing your builds somewhere else?': '다른 곳에 작품을 올리고 있나요?',
   'Bring your Instagram posts or photo folders. We help you sort them into works — you check everything before anything goes public.': 'Instagram 게시물이나 사진 폴더를 가져와 보세요. 작품별로 정리하는 일을 도와드리고, 공개하기 전에 모두 직접 확인할 수 있어요.',
   'Import from Instagram': 'Instagram에서 가져오기', 'Upload photos': '사진 올리기',
@@ -51,12 +51,12 @@ export const importing: Catalog = {
   'Couldn’t start the import.': '가져오기를 시작하지 못했어요.', 'Choose the ZIP file Instagram sent you.': 'Instagram에서 받은 ZIP 파일을 골라 주세요.',
   '{name} isn’t a photo, video or ZIP.': '{name}: 사진이나 영상, ZIP 파일이 아니에요.', '{name} isn’t a ZIP file.': '{name}: ZIP 파일이 아니에요.', '{name} is too large.': '{name}: 파일이 너무 커요.',
   'Upload your Instagram archive': 'Instagram 압축 파일 올리기', 'Upload your photos': '사진 올리기',
-  'We read your posts, captions and photos from the archive. Nothing is posted automatically.': '압축 파일에서 게시물과 캡션, 사진을 읽기만 하고, 자동으로 공개하지는 않아요.',
-  'Add photos, whole folders or ZIP files. We suggest one work per folder.': '사진이나 ZIP 파일, 폴더를 통째로 추가해 보세요. 폴더 하나는 작품 하나로 제안해요.',
+  'We read your posts, captions and photos from the archive. Nothing is posted automatically.': '압축 파일에서 게시물과 캡션, 사진을 읽어 오지만, 자동으로 공개하지는 않아요.',
+  'Add photos, whole folders or ZIP files. We suggest one work per folder.': '사진이나 ZIP 파일, 폴더를 통째로 추가해 보세요. 폴더마다 작품 하나씩 제안해요.',
   'Drop your ZIP here, or browse files': 'ZIP 파일을 여기에 놓거나 찾아보세요', 'Drop photos, folders or ZIP files': '사진이나 폴더, ZIP 파일을 여기에 놓아 보세요',
   'instagram-…zip · JSON format · up to 4 GB': 'instagram-…zip · JSON 형식 · 최대 4GB', 'JPEG · PNG · WebP · GIF · MP4 · up to 100 MB each': 'JPEG · PNG · WebP · GIF · MP4 · 파일당 최대 100MB',
   'Choose a folder': '폴더 고르기', Files: '파일', 'ZIP · unpacked when you continue': 'ZIP · 다음 단계에서 풀어요', Uploaded: '올림', 'Remove {name} from the list': '목록에서 {name} 빼기',
-  'Choose JSON when you download': '내려받을 때는 JSON 형식으로',
+  'Choose JSON when you download': 'JSON 형식으로 내려받기',
   'An HTML archive can’t be read. If you already have one, download your information again and pick JSON.': 'HTML 압축 파일은 읽을 수 없어요. 이미 받았다면 정보를 다시 내려받으면서 JSON을 골라 주세요.',
   '{files} skipped': '{files} 건너뜀', 'and {n} more': '외 {n}개',
   'How to download your Instagram data': 'Instagram 데이터 내려받는 법',
@@ -66,7 +66,7 @@ export const importing: Catalog = {
   'Format: JSON · Media quality: High · Date range: All time.': '형식: JSON · 미디어 화질: 높음 · 기간: 전체 기간.',
   'When the email arrives, download the ZIP and upload it here.': '이메일이 오면 ZIP 파일을 내려받아 여기에 올려요.',
   'Instagram may take a few hours to prepare your file.': 'Instagram이 파일을 준비하는 데 몇 시간 걸릴 수 있어요.',
-  'Uploading… keep this tab open': '올리는 중… 이 탭을 닫지 말아 주세요', 'Archive uploaded': '압축 파일을 올렸어요', '{photos} uploaded': '{photos} 올림', 'Nothing uploaded yet': '아직 올린 것이 없어요',
+  'Uploading… keep this tab open': '올리는 중… 탭을 닫지 말아 주세요', 'Archive uploaded': '압축 파일을 올렸어요', '{photos} uploaded': '{photos} 올림', 'Nothing uploaded yet': '아직 올린 것이 없어요',
 
   // 읽는 중 (IMP-05)
   'File uploaded': '파일 올림', 'Found {n} posts': '게시물 {n}개 찾음', 'Found {n} photos': '사진 {n}장 찾음', 'Finding posts': '게시물 찾는 중',
@@ -111,7 +111,7 @@ export const importing: Catalog = {
   'Let AI find posts that aren’t LEGO?': 'AI로 레고가 아닌 게시물을 거를까요?', 'Let AI find photos that aren’t LEGO?': 'AI로 레고가 아닌 사진을 거를까요?', 'Group these posts with AI?': '이 게시물을 AI로 묶을까요?', 'Group with AI': 'AI로 묶기',
   'AI looks for posts that aren’t LEGO and unselects them. You can change every choice afterwards.': 'AI가 레고가 아닌 게시물을 찾아 선택을 풀어요. 나중에 모두 바꿀 수 있어요.',
   'AI looks for photos that aren’t LEGO and unselects them. You can change every choice afterwards.': 'AI가 레고가 아닌 사진을 찾아 선택을 풀어요. 나중에 모두 바꿀 수 있어요.',
-  'AI groups posts that show the same build and suggests titles, tags and roles. Your current groups are replaced; change anything afterwards.': 'AI가 같은 작품을 찍은 게시물끼리 묶고 제목과 태그, 역할을 제안해요. 지금 묶음은 바뀌지만 나중에 무엇이든 고칠 수 있어요.',
+  'AI groups posts that show the same build and suggests titles, tags and roles. Your current groups are replaced; change anything afterwards.': 'AI가 같은 작품을 찍은 게시물끼리 묶고 제목과 태그, 역할을 제안해요. 지금 묶음은 새 묶음으로 대체되고, 그 뒤에 무엇이든 고칠 수 있어요.',
   'Sent to Google Gemini': 'Google Gemini로 보내는 것', 'Never sent': '보내지 않는 것',
   'Google uses them only to make these suggestions. Keep going by hand any time — nothing is created until you review.': 'Google은 이 제안을 만드는 데만 써요. 언제든 직접 이어서 할 수 있고, 검토하기 전에는 아무것도 만들어지지 않아요.',
 
@@ -179,7 +179,7 @@ export const importing: Catalog = {
   'work|count label': '작품', 'works|count label': '작품', 'post imported|count label': '가져온 게시물', 'posts imported|count label': '가져온 게시물',
   'photo imported|count label': '가져온 사진', 'photos imported|count label': '가져온 사진', 'photo|count label': '사진', 'photos|count label': '사진', 'failed|count label': '실패',
   'Added {photos} to your work': '작품에 추가: {photos}', 'Post draft': '게시물 초안', 'New work · draft': '새 작품 · 초안', 'Updated|status': '업데이트됨', 'Not created': '만들지 않음',
-  'Drafts aren’t public yet': '아직 공개 전인 초안', 'Open each work in Studio to add a 3D model or parts list if you have one, then publish.': '스튜디오에서 작품을 열어 3D 모델이나 부품 목록이 있으면 추가한 뒤 공개해 보세요.',
+  'Drafts aren’t public yet': '초안은 아직 공개 전', 'Open each work in Studio to add a 3D model or parts list if you have one, then publish.': '스튜디오에서 작품을 열어 3D 모델이나 부품 목록이 있으면 추가한 뒤 공개해 보세요.',
   'Retry failed items': '실패한 항목 다시 시도', 'View drafts': '초안 보기', 'Import more creations': '작품 더 가져오기',
 
   // 이력 · 상세 (IMP-11 · 12)
@@ -225,7 +225,7 @@ export const importing: Catalog = {
   'Brought back the left-out posts': '뺀 게시물을 되돌렸어요',
   'Drop to merge “{from}” into this group': '여기에 놓으면 “{from}” 묶음이 이 묶음에 합쳐져요',
   'Drag onto another group to merge them': '다른 묶음 위로 끌어다 놓으면 합쳐져요',
-  'Merge another group into this one — or drag a group by its handle onto this one': '다른 묶음을 이 묶음에 합치기. 묶음 왼쪽 손잡이를 끌어다 이 묶음 위에 놓아도 돼요',
+  'Merge another group into this one — or drag a group by its handle onto this one': '다른 묶음을 이 묶음에 합쳐요. 왼쪽 손잡이로 다른 묶음을 끌어다 놓아도 돼요',
   'Merge into this group · {items}': '이 묶음에 합치기 · {items}',
   'Undo': '되돌리기',
   'Redo': '다시 하기',
@@ -259,7 +259,7 @@ export const importing: Catalog = {
   'Make a new work from each of these posts': '여기 있는 게시물을 하나씩 새 작품으로 만들어요',
   'Made {projects} from posts that weren’t grouped': '묶지 않은 게시물로 {projects}를 만들었어요',
   'Make it its own work': '따로 새 작품으로 만들기',
-  'Drag them into a group, make each a work, make them a post, or leave them out. Posts left here aren’t imported.': '묶음으로 끌어 넣거나, 하나씩 작품으로 만들거나, 게시물 하나로 합치거나, 빼 보세요. 여기 남은 게시물은 가져오지 않아요.',
+  'Drag them into a group, make each a work, make them a post, or leave them out. Posts left here aren’t imported.': '묶음으로 끌어 넣거나, 하나씩 작품으로 만들거나, 게시물로 만들거나, 빼 보세요. 여기 남은 게시물은 가져오지 않아요.',
   'Shown as a link to the MOC. You can add its parts list from a CSV file.': 'MOC 링크로 보여요. 부품 목록은 CSV 파일로 따로 가져올 수 있어요.',
   'Want its parts too?': '부품 목록도 가져올까요?',
   'Rebrickable doesn’t share MOC details with other sites, so Lefa keeps only the link. On the MOC’s page, download its parts list as a CSV, then import it in My parts — Lefa shows what you have and what’s missing.': 'Rebrickable은 MOC 정보를 다른 사이트와 나누지 않아서, Lefa는 링크만 남겨요. MOC 페이지에서 부품 목록을 CSV로 내려받아 내 부품에 가져오면, 가진 것과 모자란 것을 Lefa가 알려드려요.',
@@ -268,12 +268,12 @@ export const importing: Catalog = {
 
   // 인스타그램 게시물은 만들자마자 공개
   'Creating and publishing your posts': '게시물을 만들고 공개하는 중이에요', 'Create and publish': '만들고 공개하기',
-  'Check the details. Works are created as drafts — you publish them from Studio. Your Instagram posts are published right away.': '내용을 확인해 주세요. 작품은 초안으로 만들어져 스튜디오에서 직접 공개해야 하고, Instagram 게시물은 만들자마자 누구나 볼 수 있어요.',
+  'Check the details. Works are created as drafts — you publish them from Studio. Your Instagram posts are published right away.': '내용을 확인해 주세요. 작품은 초안으로 만들어져 스튜디오에서 직접 공개해야 하지만, Instagram 게시물은 만들자마자 누구나 볼 수 있어요.',
   'Your posts will be public right away': '게시물이 바로 공개돼요', 'public right away': '바로 공개',
   'Every post you import from Instagram is published on Lefa as soon as it’s created, and anyone can see it. Works stay drafts until you publish them. You can hide or delete any post later in Studio › Posts.': 'Instagram에서 가져온 게시물은 만들어지는 즉시 Lefa에 올라가 누구나 볼 수 있어요. 작품은 직접 공개하기 전까지 초안으로 남아요. 게시물은 나중에 스튜디오 › 게시물에서 숨기거나 삭제할 수 있어요.',
   'Published post': '공개한 게시물', 'Nothing could be created.': '아무것도 만들지 못했어요.',
-  'Your Instagram posts are public now': 'Instagram 게시물이 공개됐어요', 'Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your works are still drafts.': '이제 Lefa에서 누구나 볼 수 있고, 스튜디오 › 게시물에서 숨기거나 삭제할 수 있어요. 작품은 아직 초안이에요.',
-  'Go to my posts': '내 게시물로 가기', 'Your works aren’t public yet': '아직 공개 전인 작품',
+  'Your Instagram posts are public now': 'Instagram 게시물이 공개됐어요', 'Anyone can see them on Lefa. Hide or delete any of them in Studio › Posts. Your works are still drafts.': '이제 Lefa에서 누구나 볼 수 있어요. 숨기거나 삭제하는 곳은 스튜디오 › 게시물이에요. 작품은 아직 초안이에요.',
+  'Go to my posts': '내 게시물로 가기', 'Your works aren’t public yet': '작품은 아직 공개 전',
   // 검토 · 원본 출처 (IMP-06)
   'Original source': '원본 출처',
   'Where you first shared these photos. It shows on the work page. We added your Instagram link — change it to the exact post, or clear it to hide it.': '이 사진을 처음 올린 곳으로, 작품 페이지에 보여요. Instagram 링크를 넣어 두었으니 정확한 게시물 주소로 바꾸거나, 숨기려면 지우면 돼요.',
