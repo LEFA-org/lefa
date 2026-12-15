@@ -48,10 +48,8 @@ export const mediaApply: Catalog = {
   'We couldn’t find that image or work.': '画像または作品が見つかりませんでした。',
   'The copy in your account has expired. Save it again to use it.': 'アカウントに保存したコピーの保管期限が切れました。もう一度保存すると使えます。',
   'Only an image can be used in a work.': '作品に使えるのは画像だけです。',
-  'This image is larger than 20 MB.': 'この画像は 20 MB を超えています。',
   'This image was made from a sample model, so it can’t be used in your work.': 'サンプルのモデルで作った画像なので、あなたの作品には使えません。',
   'We can’t tell what this image was made from, so it can’t be used in a work.': '何から作った画像か分からないため、作品には使えません。',
   'This work already has {max} photos. Remove some to add more.': 'この作品にはすでに写真が {max} 枚あります。追加するには何枚か外してください。',
   'The cover changed in another tab. Reload and try again.': '別のタブで表紙が変わりました。再読み込みして、もう一度お試しください。',
-  'The gallery changed. Reload and try again.': 'ギャラリーが変わりました。再読み込みして、もう一度お試しください。',
 };

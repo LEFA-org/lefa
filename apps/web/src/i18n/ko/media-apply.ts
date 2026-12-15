@@ -48,14 +48,12 @@ export const mediaApply: Catalog = {
   // 결과를 지울 때 (작품의 사진은 복사본이라 그대로다)
   'Used in {works}': '{works}에서 쓰는 중',
   'It’s used in {works}. They keep their own copy, so they don’t change. To take it off a work, remove it in that work’s Showcase tab.': '{works}에 쓰였어요. 작품마다 따로 복사해 두어서 작품은 바뀌지 않아요. 작품에서 빼려면 그 작품의 사진·3D 탭에서 빼 주세요.',
-  // 서버가 돌려주는 거절 문구 (lib/media-outputs applyOutputToWork · lib/media-derive)
+  // 서버가 돌려주는 거절 문구 (lib/media-outputs applyOutputToWork — TOO_LARGE · GALLERY_CHANGED 문구는 S5의 studio-quick-edit.ts에 있다)
   'We couldn’t find that image or work.': '그림이나 작품을 찾지 못했어요.',
   'The copy in your account has expired. Save it again to use it.': '계정에 저장한 사본의 보관 기간이 끝났어요. 다시 저장하면 쓸 수 있어요.',
   'Only an image can be used in a work.': '작품에는 이미지만 넣을 수 있어요.',
-  'This image is larger than 20 MB.': '이미지가 20MB보다 커요.',
   'This image was made from a sample model, so it can’t be used in your work.': '샘플 모델로 만든 이미지라서 내 작품에는 쓸 수 없어요.',
   'We can’t tell what this image was made from, so it can’t be used in a work.': '무엇으로 만든 이미지인지 알 수 없어서 작품에 쓸 수 없어요.',
   'This work already has {max} photos. Remove some to add more.': '이 작품에는 이미 사진이 {max}장 있어요. 더 넣으려면 몇 장을 빼 주세요.',
   'The cover changed in another tab. Reload and try again.': '다른 탭에서 표지가 바뀌었어요. 새로고침한 뒤 다시 해 보세요.',
-  'The gallery changed. Reload and try again.': '갤러리가 바뀌었어요. 새로고침한 뒤 다시 해 보세요.',
 };
