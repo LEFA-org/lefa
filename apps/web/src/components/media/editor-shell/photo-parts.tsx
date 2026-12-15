@@ -59,7 +59,7 @@ export function photoSummary(sh: Pick<Shell, 't' | 's'>): string | null {
   const fb = finalBrickOf(s);
   if (fb) return [fb.clipId ? t('{n}×', { n: fb.rate }) : null, t('{n} s', { n: Math.round((s.durationFrames / s.fps) * 10) / 10 })].filter(Boolean).join(' · ');
   const ba = beforeAfterOf(s);
-  if (ba) return [ba.beforeId ? dayText(t, assetDate(s, ba.beforeId)) || t('Before') : t('Before'), ba.afterId ? dayText(t, assetDate(s, ba.afterId)) || t('After') : t('After')].join(' → ');
+  if (ba) return [ba.beforeId ? dayText(t, assetDate(s, ba.beforeId)) || t.ctx('Before', 'scene') : t.ctx('Before', 'scene'), ba.afterId ? dayText(t, assetDate(s, ba.afterId)) || t.ctx('After', 'scene') : t.ctx('After', 'scene')].join(' → ');
   return null;
 }
 
@@ -244,7 +244,7 @@ export function BeforeAfterBody() {
   const card = (which: 'before' | 'after', id: string | null) => (
     <div className="lf-p1-ba__card" data-empty={!id || undefined} data-testid={`ba-${which}`}>
       <span className="lf-p1-ba__shot">{id && urlOf(files, id) ? <img src={urlOf(files, id)!} alt="" /> : null}</span>
-      <b>{which === 'before' ? t('Before') : t('After')}</b>
+      <b>{which === 'before' ? t.ctx('Before', 'scene') : t.ctx('After', 'scene')}</b>
       <span className="lf-caption">{id ? dayText(t, assetDate(s, id)) || ' ' : ' '}</span>
       {id
         ? <Button size="md" variant="secondary" fullWidth onClick={() => setPick(which)} data-testid={`ba-${which}-change`}>{t('Change')}</Button>
@@ -282,7 +282,7 @@ function SinglePhotoDialog({ which, onClose, onPick }: { which: 'before' | 'afte
   const now = beforeAfterOf(s);
   const cur = which === 'before' ? now?.beforeId : now?.afterId;
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t('Choose a photo for {which}', { which: which === 'before' ? t('Before') : t('After') })} closeLabel={t('Close')} className="lf-p1-dialog">
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t('Choose a photo for {which}', { which: which === 'before' ? t.ctx('Before', 'scene') : t.ctx('After', 'scene') })} closeLabel={t('Close')} className="lf-p1-dialog">
       <ul className="lf-pc__grid" data-testid="ba-photo-list">
         {ids.map((id, i) => (
           <li key={id}>

@@ -33,7 +33,7 @@ export const landing: Catalog = {
   // 今と Lefa
   'Today and with Lefa': '今と、Lefa を使うと',
   'One work instead of a pile of tools.': 'たくさんのツールの代わりに、作品1つで。',
-  'Today': '今',
+  'Today|landing': '今',
   'Render the model yourself': 'モデルを自分でレンダリング',
   'Edit a promo video by hand': '宣伝動画を手作業で編集',
   'Make each social post': 'SNS投稿を1つずつ作成',

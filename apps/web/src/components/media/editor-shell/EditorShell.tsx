@@ -400,7 +400,7 @@ function PhoneSelectionBar({ sh }: { sh: Shell }) {
   const sel = ed.selection; if (!sel || (sel.kind !== 'clip' && sel.kind !== 'scene')) return null;
   const tr = sel.kind === 'clip' ? s.tracks.find((x) => x.id === sel.trackId) : null; const c = tr?.clips.find((x) => x.id === sel.id) ?? null;
   if (sel.kind === 'clip' && (!c || !tr || (tr.type !== 'text' && tr.type !== 'overlay'))) return null;
-  const name = sel.kind === 'scene' ? `${t(current.name)}` : c!.text ? textName(t, s, c!, bounds) : t(tr!.name || 'Element');
+  const name = sel.kind === 'scene' ? sceneName(t, current) : c!.text ? textName(t, s, c!, bounds) : t(tr!.name || 'Element');
   const type = sel.kind === 'scene' ? t('Scene') : tr!.type === 'text' ? t('Text clip') : t('Element');
   return (
     <div className="lf-mle-seltb" data-variant="dock" data-testid="phone-selection-bar">
