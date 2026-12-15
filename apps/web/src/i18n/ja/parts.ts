@@ -55,7 +55,6 @@ export const parts: Catalog = {
   'Search…': '検索…',
   'No parts match.': '一致するパーツはありません。',
   'Showing {n} of {of}': '{of}件中{n}件を表示',
-  'lines that need a check first': '要確認の行が先',
   'The exports have all {n}.': 'エクスポートには{n}件すべてが入ります。',
   'No longer in the model': 'モデルからなくなった行',
   'You checked these lines, but the current version doesn’t have them. Your choice comes back if the part returns.': '確認した行ですが、現在のバージョンにはありません。そのパーツが戻れば、選択もまた使われます。',

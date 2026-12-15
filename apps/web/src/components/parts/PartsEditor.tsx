@@ -206,7 +206,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
               </li>
             ))}</ul>
             <p className="lf-caption">
-              {t('Showing {n} of {of}', { n: t.num(rows.length), of: t.num(lines.length) })}{filter === 'all' ? ` · ${t('lines that need a check first')}` : ''}. {t('The exports have all {n}.', { n: t.num(lines.length) })}
+              {filter === 'all' ? t('Showing {n} of {of} · lines that need a check first', { n: t.num(rows.length), of: t.num(lines.length) }) : t('Showing {n} of {of}', { n: t.num(rows.length), of: t.num(lines.length) })}. {t('The exports have all {n}.', { n: t.num(lines.length) })}
               {rows.length < shown.length && <> <button type="button" className="lf-link" onClick={() => setAll(true)}>{t('Show all {n} parts', { n: t.num(shown.length) })}</button></>}
             </p>
             {parts.gone.length > 0 && (

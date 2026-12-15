@@ -2,6 +2,7 @@
 // 다른 버전의 진행은 이어 쓰지 않는다: 있으면 알리고, 그 버전을 열거나 이 버전을 새로 시작하게 한다
 import { useEffect, useState } from 'react';
 import { LinkButton } from '@/components/LinkButton';
+import { rich } from '@/components/DocPage';
 import { useT } from '@/lib/i18n';
 import { Button, Progress } from '@/ui';
 import { localOthers, type useBuildProgress } from './useBuildProgress';
@@ -30,9 +31,9 @@ export function ProgressCard({ projectId, revisionId, number, total, signedIn, p
       <Progress value={saved ? Math.round((saved / total) * 100) : 0} label={t('Your progress')} />
       <p className="lf-caption" data-testid="progress-line">
         {saved ? t('Step {n} of {total}', { n: saved, total }) : t('Not started · {total} steps', { total })}
-        {' · '}{t(signedIn ? 'saved to your account' : 'saved on this device')}
+        {' · '}{t.ctx(signedIn ? 'saved to your account' : 'saved on this device', 'status')}
       </p>
-      {!signedIn && <p className="lf-caption"><a className="lf-link" href={loginHref}>{t('Log in')}</a> {t('to keep your place on every device.')}</p>}
+      {!signedIn && <p className="lf-caption">{rich(t('<0>Log in</0> to keep your place on every device.'), [(c) => <a className="lf-link" href={loginHref}>{c}</a>])}</p>}
       {failed && <p className="lf-caption" role="status">{t('Couldn’t save just now — it will try again on the next step.')}</p>}
       {saved != null && saved > 1 && <div><Button variant="ghost" size="sm" onClick={onStart}>{t('Start over')}</Button></div>}
 

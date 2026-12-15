@@ -14,6 +14,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
+import { BuildLogCard } from '@/components/studio/BuildLogCard';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import { EDGE_LABEL } from '@/components/EdgesControl';
 import { isEdgeMode } from '@lefa/viewer/edge-look';
@@ -73,14 +74,14 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
 /** 부품 맞추기 줄 (05-07): litor-pack이 센 그대로. 셀 수 없는 예전 변환본이면 그렇다고 말한다 */
 function matchLine(t: T, v: { partCount: number | null; capabilities: { partSelection: boolean } | null; unmatched: { undrawn: number; skipped: { count: number }[] } | null }) {
   const n = v.partCount ?? 0; const u = v.unmatched;
-  if (!u) return v.capabilities?.partSelection ? t('{parts} · converted before Lefa counted bricks without a 3D shape', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched to parts · this version didn’t count how many');
+  if (!u) return v.capabilities?.partSelection ? t('{parts}. This version was converted before Lefa counted bricks without a 3D shape.', { parts: t.plural(n, 'part') }) : t('Some bricks couldn’t be matched to parts. This version didn’t count how many.');
   const skipped = u.skipped.reduce((a, s) => a + s.count, 0);
   const left = skipped ? ` · ${t('{parts} left out', { parts: t.plural(skipped, 'unknown part') })}` : '';
   return `${t('{done} of {n} parts can be selected', { done: n - u.undrawn, n })}${left}`;
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2;
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -353,6 +354,7 @@ export default function EditProject() {
                 <Button size="sm" variant="secondary" onClick={() => goTab('showcase')}>{t(draftCover ? 'Change in Showcase' : 'Add in Showcase')}</Button>
               </div>
             </section>
+            <BuildLogCard projectId={p.id} total={buildLog.total} rows={buildLog.rows} />
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Instructions')}><InstructionsVersions projectId={p.id} pdfs={pdfs} versions={versions} /></section>
             <LinksField projectId={p.id} links={links} />
           </div>

@@ -100,7 +100,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
           <section className="lf-panel lf-stack lf-se__card" aria-label={t.ctx('Post', 'noun')}>
             <h2 className="lf-h2">{t.ctx('Post', 'noun')}</h2>
             <Field label={t('Type')}><div><SegmentedControl aria-label={t('Post type')} value={kind} onValueChange={setKind} options={[{ value: 'progress', label: t('Progress') }, { value: 'showcase', label: t('Showcase') }, { value: 'general', label: t('General') }]} /></div></Field>
-            <Field label={t('Text')}><Textarea name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={5000} placeholder={kind === 'progress' ? t('What did you build today? What are you stuck on?') : t('Tell people about it.')} /></Field>
+            <Field label={t.ctx('Text', 'post')}><Textarea name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={5000} placeholder={kind === 'progress' ? t('What did you build today? What are you stuck on?') : t('Tell people about it.')} /></Field>
             <div className="lf-stack" style={{ gap: 6 }}>
               <span className="lf-se__label">{t('Images & video')}</span>
               <div className="lf-pe__media">

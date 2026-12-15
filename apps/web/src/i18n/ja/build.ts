@@ -3,9 +3,6 @@ import type { Catalog } from '..';
 
 export const build: Catalog = {
   'Not started · {total} steps': '未開始 · 全{total}ステップ',
-  'saved to your account': 'アカウントに保存されます',
-  'saved on this device': 'この端末に保存されます',
-  'to keep your place on every device.': 'と、どの端末でも続きから作れます。',
   'Couldn’t save just now — it will try again on the next step.': '今は保存できませんでした。次のステップでもう一度保存します。',
   'Start over': '最初からやり直す',
   'Progress from this device': 'この端末の進行状況',

@@ -3,7 +3,7 @@ import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent
 import { Button, Checkbox, Dialog, Field, IconButton, Input, NativeSelect, SegmentedControl, Tag } from 'ultima-ds';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { KIND, ProfileLinkList } from '@/components/ProfileLinks';
-import { useT } from '@/lib/i18n';
+import { useT, type T } from '@/lib/i18n';
 import { checkLinkUrl, MAX_PROFILE_LINKS, PROFILE_KINDS } from '@api/lib/link-policy';
 import type { WorkState } from '@api/loaders/studio-portfolio';
 import type { Tone } from '@api/lib/view';
@@ -100,7 +100,7 @@ export function LinksEditor({ rows, onChange, errors, onErrors, nextKey }: { row
 
 // 링크 공개(unlisted)는 Studio의 다른 곳과 같은 이름 'Link-only'로
 const STATE_LABEL: Record<WorkState, string> = { public: 'Public', draft: 'Draft', unlisted: 'Link-only', private: 'Private' };
-const STATE_NOTE: Record<Exclude<WorkState, 'public'>, string> = { draft: 'Publish it first', unlisted: 'Link-only works aren’t shown on your profile', private: 'Only you can see it' };
+const stateNote = (t: T, s: Exclude<WorkState, 'public'>) => ({ draft: t('Publish it first'), unlisted: t('Link-only works aren’t shown on your profile'), private: t('Only you can see it') })[s];
 
 export function FeaturedEditor({ works, featured, onChange }: { works: Work[]; featured: string[]; onChange: (ids: string[]) => void }) {
   const t = useT(); const [picking, setPicking] = useState(false);
@@ -155,7 +155,7 @@ function PickWorkDialog({ works, initial, onDone, onCancel }: { works: Work[]; i
             const on = picked.includes(w.id); const ok = w.state === 'public';
             return (
               <li key={w.id} className="lf-pf-pickrow" data-on={on || undefined} data-off={!ok || undefined}>
-                <Checkbox label={<span className="lf-row" style={{ gap: 10, minWidth: 0 }}><Thumb src={w.coverUrl} /><span className="lf-stack" style={{ gap: 0, minWidth: 0 }}><b className="lf-clamp1 lf-pf-name">{w.title}</b><span className="lf-caption lf-clamp1">{ok ? t(w.category) : t(STATE_NOTE[w.state as Exclude<WorkState, 'public'>])}</span></span></span>}
+                <Checkbox label={<span className="lf-row" style={{ gap: 10, minWidth: 0 }}><Thumb src={w.coverUrl} /><span className="lf-stack" style={{ gap: 0, minWidth: 0 }}><b className="lf-clamp1 lf-pf-name">{w.title}</b><span className="lf-caption lf-clamp1">{ok ? t(w.category) : stateNote(t, w.state as Exclude<WorkState, 'public'>)}</span></span></span>}
                   checked={on} disabled={!ok || (!on && picked.length >= MAX_FEATURED)} onChange={(e) => toggle(w.id, e.currentTarget.checked)} />
                 <Tag color={ok ? 'success' : 'neutral'}>{t(STATE_LABEL[w.state])}</Tag>
               </li>
