@@ -148,6 +148,18 @@ export async function workMediaProjects(userId: string, workId: string, n = 3, o
   return rows.map((r) => ({ ...toCard(r), mediaIds: (r.media_ids as string[] | null) ?? [], total: Number(r.total ?? 0) }));
 }
 
+/**
+ * 작품 화면의 "이미 편집 작업이 있어요" 물음 (Studio IA v2): 사진마다 그 사진을 담은 내 작품의 작업 중 가장 최근에 고친 하나.
+ * 줄에 보이는 몇 개와 상관없이 이어진 작업 전체에서 찾는다 (보관한 것은 뺀다). v2가 꺼져 있으면 빈 객체
+ */
+export async function workJobsByPhoto(userId: string, workId: string): Promise<Record<string, Pick<ProjectCard, 'id' | 'title' | 'cover' | 'updatedAt'>>> {
+  if (!mediaV2On() || !isUuid(workId)) return {};
+  const rows = await db.execute(sql`select distinct on (a.media_id) a.media_id::text as photo_id, c.*
+    from media_project_assets a join (${CARD_SELECT} where mp.owner_id = ${userId} and mp.work_id = ${workId} and mp.status <> 'archived') c on c.id = a.project_id
+    where a.media_id is not null order by a.media_id, c.updated_at desc`) as unknown as Row[];
+  return Object.fromEntries(rows.map((r) => { const c = toCard(r); return [r.photo_id as string, { id: c.id, title: c.title, cover: c.cover, updatedAt: c.updatedAt }]; }));
+}
+
 // ── 한 프로젝트 (MLS04 개요 · MLS03 파일 확인)
 export type ProjectAsset = {
   id: string; kind: 'model' | 'image' | 'video' | 'audio'; name: string; bytes: number | null; status: 'pending' | 'ready' | 'failed';

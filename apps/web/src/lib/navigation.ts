@@ -8,6 +8,8 @@ export function useRouter() {
   const { revalidate } = useRevalidator();
   return useMemo(() => ({
     push: (href: string, o?: Opts) => { void navigate(href, { preventScrollReset: o?.scroll === false }); },
+    /** 이동이 끝나거나 막히거나 끊기면 풀리는 push (이동 중 잠금을 되돌릴 때) */
+    pushed: (href: string) => Promise.resolve(navigate(href)),
     replace: (href: string, o?: Opts) => { void navigate(href, { replace: true, preventScrollReset: o?.scroll === false }); },
     refresh: () => { void revalidate(); },
     back: () => { void navigate(-1); },

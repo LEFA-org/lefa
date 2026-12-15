@@ -429,6 +429,32 @@ describe.skipIf(!url)('Studio IA v2: derived media and applying Media Lab result
     expect(await mp.workMediaProjects(who.b, w)).toEqual([]);
   });
 
+  it('finds the newest edit job for a photo beyond the few rows the work page shows, skipping archived ones and other works', async () => {
+    const mp = await import('../src/lib/media-projects');
+    process.env.MEDIA_LAB_V2 = '1';
+    const w = await work(who.a); const other = await work(who.a);
+    const target = await photo(who.a); const cover = await photo(who.a);
+    const job = async (title: string, workId: string, mediaId: string, o: { status?: 'draft' | 'archived'; at: number }) => {
+      const [m] = await db.insert(t.mediaProjects).values({ ownerId: who.a, title, aspect: '1:1', durationS: 10, template: 'blank', sourceKind: 'work', workId, status: o.status ?? 'draft', updatedAt: new Date(o.at) }).returning();
+      await db.insert(t.mediaProjectAssets).values({ projectId: m!.id, kind: 'image', name: 'p.png', mediaId, status: 'ready' });
+      return m!.id;
+    };
+    const base = Date.now() - 100_000;
+    const oldest = await job('Old cover edit', w, target.id, { at: base });
+    const older = await job('Older cover edit (archived)', w, target.id, { at: base + 10, status: 'archived' });
+    await job('Other work, same photo', other, target.id, { at: base + 20 });
+    for (let i = 0; i < 4; i++) await job(`Newer ${i}`, w, cover.id, { at: base + 100 + i });
+    expect((await mp.workMediaProjects(who.a, w, 3)).some((j) => j.id === oldest)).toBe(false); // 줄에는 안 보인다
+    const by = await mp.workJobsByPhoto(who.a, w);
+    expect(by[target.id]).toMatchObject({ id: oldest, title: 'Old cover edit' });
+    expect(by[target.id]!.id).not.toBe(older);
+    expect(Object.keys(by).sort()).toEqual([target.id, cover.id].sort());
+    expect(by[cover.id]!.title).toBe('Newer 3');
+    expect(await mp.workJobsByPhoto(who.b, w)).toEqual({});
+    delete process.env.MEDIA_LAB_V2;
+    expect(await mp.workJobsByPhoto(who.a, w)).toEqual({});
+  });
+
   it('deleting the account removes originals, crops and applied results', async () => {
     const [u] = await db.insert(t.users).values({ email: `ia-s2-gone-${stamp}@t.local`, passwordHash: 'x' }).returning();
     await db.insert(t.profiles).values({ userId: u!.id, displayName: 'Gone' });
