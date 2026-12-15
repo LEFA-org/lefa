@@ -185,17 +185,23 @@ export default {
     await p.getByText('Changes not published yet').waitFor();
     await axe(p, 'dark · showcase with edit jobs');
 
-    // 8. 다시 Edit in Media Lab → 이어서/새로 대화상자 → Continue editing → ← 작품이 고른 사진을 되살린다
-    await row(p, photos[2]).locator('.lf-sc__pick').click();
+    // 8. 그 작업이 담은 사진(사진 2)으로 다시 Edit in Media Lab → 이어서/새로 대화상자 → Continue editing → ← 작품이 고른 사진을 되살린다
+    await row(p, photos[1]).locator('.lf-sc__pick').click();
     await p.getByTestId('sc-media-lab').click();
     const dlg = p.getByRole('dialog'); await dlg.waitFor();
+    await dlg.getByRole('heading', { name: 'Photo 3 already has an edit job' }).waitFor(); // 표지로 쓴 결과가 1번이라 사진 2는 이제 3번
     await settle(p); await axe(p, 'dark · continue or new');
     await dlg.getByRole('button', { name: 'Continue editing' }).click();
     await p.waitForURL(new RegExp(`/studio/media/projects/${mp}/edit`));
     await p.getByTestId('editor-back').click();
     await p.waitForURL(new RegExp(`/studio/projects/${work}\\?tab=showcase&from=media&mp=${mp}`));
-    await p.waitForFunction((id) => document.querySelector('.lf-sc__row[data-selected]')?.getAttribute('data-id') === id, photos[2], { timeout: 10000 });
-    expect(await selected(p) === photos[2], 'going back from the editor lost the selection');
+    await p.waitForFunction((id) => document.querySelector('.lf-sc__row[data-selected]')?.getAttribute('data-id') === id, photos[1], { timeout: 10000 });
+    expect(await selected(p) === photos[1], 'going back from the editor lost the selection');
+    // 다른 사진(작업이 없는 사진)은 묻지 않고 새 작업으로 간다
+    await row(p, photos[2]).locator('.lf-sc__pick').click();
+    await p.getByTestId('sc-media-lab').click();
+    await p.waitForURL(/\/studio\/media\/new\?/);
+    expect(new URL(p.url()).searchParams.get('media') === photos[2], `entry for another photo: ${p.url()}`);
     expect(sqlRun(`select count(*) from media_projects where owner_id = '${me}'`) === '1', 'continuing made another edit job');
 
     // 9. 결과를 지울 때: 작품에 쓰인 수를 알리고, 작품의 사진은 그대로

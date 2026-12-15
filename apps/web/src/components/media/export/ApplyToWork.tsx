@@ -41,9 +41,12 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ code: ApplyCode; params?: Record<string, number> } | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [offline, setOffline] = useState(false);
+  // 방금 적용한 것: 다시 읽기가 오기 전에도 "이미 있어요"로 (두 번 눌러 알림이 두 번 뜨지 않게)
+  const [done, setDone] = useState<{ as: As; mediaId: string } | null>(null);
   const back = workReturnHref(w.id, origin ?? 'showcase', mediaProjectId);
-  const applied = apply.applied;
-  const already = !!applied && (as === 'cover' ? applied.isCover && apply.gallery[0]?.id === applied.mediaId : applied.inGallery);
+  const applied = apply.applied ?? (done ? { mediaId: done.mediaId, inGallery: true, isCover: done.as === 'cover' } : null);
+  const already = done?.as === as || (!!applied && (as === 'cover' ? applied.isCover && apply.gallery[0]?.id === applied.mediaId : applied.inGallery));
   const RESULT = '__result';
   const ids = apply.gallery.map((g) => g.id);
   const resultId = applied?.mediaId ?? RESULT;
@@ -55,11 +58,12 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
 
   const thumb = (id: string, coverId: string | null, key: string) => {
     const g = byId.get(id); const isResult = id === resultId; const url = isResult ? resultUrl : g && g.kind !== 'video' ? g.url : null;
+    const at = ids.indexOf(id);
     return (
       <li key={key} className="lf-apl__thumb" data-result={isResult || undefined} data-cover={id === coverId || undefined}>
         {url ? <img src={url} alt="" /> : <Box size={16} aria-hidden />}
         {id === coverId && <span className="lf-apl__star"><Star size={12} aria-hidden /><span className="lf-visually-hidden">{t('Cover')}</span></span>}
-        {isResult && <span className="lf-visually-hidden">{t('Result')}</span>}
+        <span className="lf-visually-hidden">{isResult ? t('Result') : t(g?.kind === 'video' ? 'Video {n}' : g?.kind === 'render' || g?.kind === 'snapshot' ? '3D render {n}' : 'Photo {n}', { n: at + 1 })}</span>
       </li>
     );
   };
@@ -75,17 +79,16 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
 
   const run = async (choice: As) => {
     if (!saved || busy) return;
-    setBusy(true); setRefused(null);
+    setBusy(true); setRefused(null); setOffline(false);
     try {
       const r = await applyOutput(saved.id, w.id, choice, choice === 'cover' ? w.coverId : undefined);
       if ('ok' in r) {
-        setConflict(false);
+        setConflict(false); setDone({ as: choice, mediaId: r.mediaId });
         toast({ title: choice === 'cover' ? t('Set as the cover of {work}', { work: w.title }) : t('Added to the gallery of {work}', { work: w.title }), tone: 'success' });
       } else if (r.code === 'COVER_CHANGED') setConflict(true);
       else setRefused({ code: r.code, params: r.params });
-      refresh();
-    } catch { setRefused({ code: 'NOT_FOUND' }); }
-    finally { setBusy(false); }
+    } catch { setOffline(true); } // 연결이 끊겼거나 서버 오류 — 무엇을 썼는지 모르니 다시 읽는다
+    finally { setBusy(false); refresh(); }
   };
 
   const title = <h2 id="apl-title" className="lf-h2">{t('Use it in {work}', { work: w.title })}</h2>;
@@ -152,6 +155,7 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
         <p className="lf-caption">{as === 'cover' ? t('The old cover stays in the gallery. The original photo isn’t replaced.') : t('The cover stays as it is.')}</p>
       </>}
 
+      {offline && <Alert tone="danger" title={t('Couldn’t apply it. Check your connection and try again.')} />}
       {refused && <Alert tone="danger" title={t(REFUSAL[refused.code as Exclude<ApplyCode, 'COVER_CHANGED'>] ?? REFUSAL.NOT_FOUND, refused.params)} />}
       {already ? (
         <div className="lf-stack" style={{ gap: 8 }} data-testid="apply-done">

@@ -142,6 +142,17 @@ describe.skipIf(!url)('applying a Media Lab result to a work (Studio IA v2 S7)',
     expect(await galleryOf(w)).toEqual([A, B]);
   });
 
+  it('a re-saved copy that expired still uses the photo already made from the same export', async () => {
+    const A = await photo(who.a.id); const w = await work(who.a.id, { photos: [A] }); const w2 = await work(who.a.id);
+    const out = await result(who.a.id, w);
+    const first = (await apply(who.a, out.id, w, 'gallery')).data;
+    await db.update(t.mediaOutputs).set({ deletedAt: new Date() }).where(o.eq(t.mediaOutputs.id, out.id));
+    const again = randomUUID(); const key = `outputs/${who.a.id}/${again}.png`; await storage.put(key, png(8, 8, ++n));
+    await db.insert(t.mediaOutputs).values({ id: again, ownerId: who.a.id, mediaProjectId: out.mpId, jobId: out.jobId, kind: 'image', format: 'png', aspect: '1:1', width: 8, height: 8, bytes: 100,
+      fileName: 'cover-1x1.png', storageKey: key, sha256: 'x', expiresAt: new Date(Date.now() - 1000) });
+    expect((await apply(who.a, again, w2, 'gallery')).data).toEqual({ ok: true, mediaId: first.mediaId, added: true });
+  });
+
   it('a public work changes only on the editing side until Publish changes', async () => {
     const A = await photo(who.a.id); const w = await work(who.a.id, { published: true, photos: [A] });
     await db.update(t.projects).set({ publishedCoverMediaId: A }).where(o.eq(t.projects.id, w));
@@ -165,6 +176,10 @@ describe.skipIf(!url)('applying a Media Lab result to a work (Studio IA v2 S7)',
     const r = await load('studio-project', path, who.a, { id: w }, { from: 'media', mp: jobs[0]!.mpId });
     expect(r.data.mediaJobs.map((j: { id: string }) => j.id)).toEqual([jobs[3]!.mpId, jobs[2]!.mpId, jobs[1]!.mpId]);
     expect(r.data.mediaJobs[0].entry).toEqual({ intent: 'cover', origin: 'showcase' });
+    // 작업이 담은 사진 (작품 화면이 "이 사진에 이미 작업이 있는지" 본다)
+    const P = await photo(who.a.id);
+    await db.insert(t.mediaProjectAssets).values({ projectId: jobs[3]!.mpId, kind: 'image', name: 'p.png', mediaId: P, status: 'ready' });
+    expect((await load('studio-project', path, who.a, { id: w })).data.mediaJobs.map((j: { mediaIds: string[] }) => j.mediaIds)).toEqual([[P], [], []]);
     expect(r.data.returned).toBe(jobs[0]!.mpId); // 줄에 없는 오래된 작업이어도 내 것이고 이어져 있으면
     for (const mp of [elsewhere.mpId, theirs.mpId, 'junk']) expect((await load('studio-project', path, who.a, { id: w }, { from: 'media', mp })).data.returned).toBeNull();
     expect((await load('studio-project', path, who.a, { id: w }, { mp: jobs[0]!.mpId })).data.returned).toBeNull(); // from=media가 없으면

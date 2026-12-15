@@ -139,10 +139,13 @@ export async function workPhotos(userId: string, workId: string, ids: string[], 
  * 작품 화면의 "이 작품의 편집 작업" 줄 (Studio IA v2): 내 작품에 이어진 내 Media Lab 프로젝트를 최근 고친 순으로 n개 + 들어온 길(entry).
  * 작품 화면은 Media Lab에 기대지 않는다 — v2가 꺼져 있으면 media_projects를 읽지 않고 빈 목록
  */
-export async function workMediaProjects(userId: string, workId: string, n = 3): Promise<ProjectCard[]> {
+export async function workMediaProjects(userId: string, workId: string, n = 3, o: { archived?: boolean } = {}): Promise<(ProjectCard & { mediaIds: string[] })[]> {
   if (!mediaV2On() || !isUuid(workId)) return [];
-  const rows = await db.execute(sql`${CARD_SELECT} where mp.owner_id = ${userId} and mp.work_id = ${workId} order by mp.updated_at desc limit ${Math.max(1, Math.min(n, 10))}`) as unknown as Row[];
-  return rows.map(toCard);
+  // mediaIds: 그 작업이 담은 사진 · 동영상 (작품 화면이 "이 사진에 이미 작업이 있는지" 본다)
+  const rows = await db.execute(sql`select c.*, coalesce((select array_agg(a.media_id::text) from media_project_assets a where a.project_id = c.id and a.media_id is not null), '{}') as media_ids
+    from (${CARD_SELECT} where mp.owner_id = ${userId} and mp.work_id = ${workId} ${o.archived === false ? sql`and mp.status <> 'archived'` : sql``}) c
+    order by c.updated_at desc limit ${Math.max(1, Math.min(n, 10))}`) as unknown as Row[];
+  return rows.map((r) => ({ ...toCard(r), mediaIds: (r.media_ids as string[] | null) ?? [] }));
 }
 
 // ── 한 프로젝트 (MLS04 개요 · MLS03 파일 확인)

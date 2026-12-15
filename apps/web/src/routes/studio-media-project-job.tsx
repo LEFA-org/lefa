@@ -32,7 +32,7 @@ export default function MediaProjectJobRoute() {
           <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t.ctx('Export', 'media')}</span></nav>
           <span className="lf-row lf-mxj__phonebar"><Link href={project} className="lf-mx__back" aria-label={t('Back to {title}', { title: p.title })}><ArrowLeft size={20} aria-hidden /></Link><b>{t('Exporting')}</b></span>
           <span className="lf-row" style={{ gap: 12 }}>
-            {work && <Link href={work.href} className="lf-row lf-link lf-hide-mobile" style={{ gap: 6 }} data-testid="job-back-work"><ArrowLeft size={16} aria-hidden />{t('Back to {work}', { work: work.title })}</Link>}
+            {work && <Link href={work.href} className="lf-row lf-link lf-mxj__backwork" style={{ gap: 6 }} data-testid="job-back-work"><ArrowLeft size={16} aria-hidden /><span>{t('Back to {work}', { work: work.title })}</span></Link>}
             {status}
           </span>
         </div>

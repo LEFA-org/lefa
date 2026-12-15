@@ -203,22 +203,28 @@ export default function EditProject() {
   // ── Media Lab 왕복 (Studio IA v2 S7 · FT-IA-C1 · C2 · C5): 가기 전에 이 탭의 고친 것을 저장하고(실패하면 가지 않는다), 돌아올 자리(탭 · 고른 자료 · 스크롤)를 이 탭에 남긴다.
   // 이 작품에 이어진 편집 작업이 있으면 이어서 할지 새로 할지 먼저 묻는다. 돌아오면(15분 안 · TBD) 그 자리를 되살린다 — 적용하지 않았으면 작품은 그대로다
   const [leaveFail, setLeaveFail] = useState<{ href: string; sel: string | null } | null>(null);
-  const [asking, setAsking] = useState<{ href: string; sel: string | null } | null>(null);
+  const [asking, setAsking] = useState<{ href: string; sel: string | null; name: string; job: (typeof mediaJobs)[number] } | null>(null);
+  const leaving = useRef(false); // 저장 · 이동 중에 다시 눌러도 한 번만
   const goMedia = (href: string, sel: string | null) => {
+    if (leaving.current) return;
+    leaving.current = true;
     try { sessionStorage.setItem(returnKey(p.id), JSON.stringify({ tab, sel, y: Math.round(scrollY), at: Date.now() })); } catch { /* 저장소가 막혀 있으면 돌아올 자리만 잃는다 */ }
     sendMediaEvent('media_entry_clicked', { entry: 'work_editor' });
     guard.markSaving(); router.push(href);
   };
   const openMedia = (href: string, sel: string | null = null) => {
+    if (leaving.current || saving) return;
     setLeaveFail(null); setAsking(null);
     if (!changed.length) { goMedia(href, sel); return; }
-    if (badLinkRows()) return;
+    if (badLinkRows()) { setLeaveFail({ href, sel }); return; }
     startSave(async () => { if (await saveNow()) goMedia(href, sel); else setLeaveFail({ href, sel }); });
   };
   const entry = (intent: EntryIntent, origin: 'showcase' | 'publish', mediaIds: string[] = []) => entryHref({ workId: p.id, intent, origin, mediaIds });
-  const editInMedia = (m: { id: string; kind: string } | null) => {
-    const href = entry(!m || !draftCover || m.id === draftCover.id ? 'cover' : 'gallery', 'showcase', m ? [m.id] : []);
-    if (mediaJobs.length) setAsking({ href, sel: m?.id ?? null }); else openMedia(href, m?.id ?? null);
+  // 고른 사진을 이미 담은 편집 작업이 있으면 (FT-IA-C2) 그 작업을 이어서 할지 묻는다 — 다른 사진의 작업은 묻지 않는다
+  const editInMedia = (m: { id: string }, name: string) => {
+    const href = entry(!draftCover || m.id === draftCover.id ? 'cover' : 'gallery', 'showcase', [m.id]);
+    const job = mediaJobs.find((j) => j.mediaIds.includes(m.id));
+    if (job) setAsking({ href, sel: m.id, name, job }); else openMedia(href, m.id);
   };
   // 돌아왔을 때: ?item=(적용한 결과)이 먼저, 아니면 남긴 고른 자료 · 스크롤. 한 번 쓰면 지운다
   const [pick, setPick] = useState<string | null>(null);
@@ -275,14 +281,14 @@ export default function EditProject() {
       <form id={FORM} ref={form} onSubmit={(e) => { e.preventDefault(); saveAll(); }} hidden />
       {guard.dialog}
       {/* 이미 이 작품에 편집 작업이 있으면 (FT-IA-C2): 이어서 할지 새로 할지 — 둘 다 이 탭을 저장한 뒤 간다 */}
-      <Dialog open={!!asking} onOpenChange={(o) => { if (!o) setAsking(null); }} size="sm" title={t('{name} already has an edit job', { name: p.title })}
+      <Dialog open={!!asking} onOpenChange={(o) => { if (!o) setAsking(null); }} size="sm" title={t('{name} already has an edit job', { name: asking?.name ?? '' })}
         description={t('Continue where you left off, or start a new edit from the original photo. We save this tab before Media Lab opens.')}
         footer={<>
-          <Button variant="secondary" onClick={() => asking && openMedia(asking.href, asking.sel)}>{t('Start a new edit')}</Button>
-          <Button variant="primary" onClick={() => asking && mediaJobs[0] && openMedia(`/studio/media/projects/${mediaJobs[0].id}/edit`, asking.sel)}>{t('Continue editing')}</Button>
+          <Button variant="secondary" disabled={saving} onClick={() => asking && openMedia(asking.href, asking.sel)}>{t('Start a new edit')}</Button>
+          <Button variant="primary" loading={saving} onClick={() => asking && openMedia(`/studio/media/projects/${asking.job.id}/edit`, asking.sel)}>{t('Continue editing')}</Button>
         </>}>
-        {mediaJobs[0] && <div className="lf-row" style={{ gap: 12 }}><span className="lf-wjobs__thumb">{mediaJobs[0].cover ? <img src={mediaJobs[0].cover} alt="" /> : <Clapperboard size={16} aria-hidden />}</span>
-          <span className="lf-wjobs__name"><b className="lf-clamp1">{mediaJobs[0].title}</b><span className="lf-caption">{t('Edited {ago}', { ago: agoText(t, mediaJobs[0].updatedAt) })}</span></span></div>}
+        {asking && <div className="lf-row" style={{ gap: 12 }}><span className="lf-wjobs__thumb">{asking.job.cover ? <img src={asking.job.cover} alt="" /> : <Clapperboard size={16} aria-hidden />}</span>
+          <span className="lf-wjobs__name"><b className="lf-clamp1">{asking.job.title}</b><span className="lf-caption">{t('Edited {ago}', { ago: agoText(t, asking.job.updatedAt) })}</span></span></div>}
       </Dialog>
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title }]} />

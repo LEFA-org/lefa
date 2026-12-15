@@ -81,11 +81,11 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
  * 순서: 끌어 놓기 · 고른 줄의 ↑ ↓ · 어느 줄에서나 Alt+↑/↓ · ⋯의 Move up / Move down(휴대폰은 끌지 않고). 표지를 빼면 다음 표지가 누구인지 먼저 묻는다.
  * 3D 모델을 고르면 modelStage(미리보기) · modelPanel(버전 · 올리기) · modelSide(방문자용 3D 표시)를 보인다 — 뒤 둘은 폼 칸이 있어 늘 그려 두고 숨긴다.
  * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5) · Media Lab에서 편집(S7)이 들어올 자리다.
- * onMediaLab: 사진 · 동영상의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
+ * onMediaLab: 사진의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
  */
 export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null }: {
   projectId: string; media: MediaRef[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
-  onMediaLab?: (m: MediaRef) => void; pick?: string | null;
+  onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {
@@ -216,7 +216,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const actions = item ? (
     <div className="lf-row lf-row--wrap lf-sc__actions" role="group" aria-label={t('Actions for {name}', { name: name(item, at) })}>
       {item.id !== coverId && kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Star size={16} />} loading={pending} onClick={() => makeCover(item)}>{t('Set as cover')}</Button>}
-      {onMediaLab && kindOf(item) !== 'render' && <Button variant="ghost" leadingIcon={<Clapperboard size={16} />} onClick={() => onMediaLab(item)} data-testid="sc-media-lab">{t('Edit in Media Lab')}</Button>}
+      {onMediaLab && kindOf(item) === 'photo' && <Button variant="ghost" leadingIcon={<Clapperboard size={16} />} onClick={() => onMediaLab(item, name(item, at))} data-testid="sc-media-lab">{t('Edit in Media Lab')}</Button>}
       <Button variant="ghost" leadingIcon={<Download size={16} />} onClick={() => download(item)}>{t('Download original')}</Button>
       <Button variant="ghost" leadingIcon={<Trash2 size={16} />} disabled={pending} onClick={() => remove(item)}>{t('Remove from this work')}</Button>
     </div>
@@ -286,7 +286,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
                   {n > 0 && <MenuItem className="lf-sc__menuitem" icon={<ArrowUp size={16} />} hint={t('to {n}', { n })} disabled={pending} onClick={() => moveTo(n, n - 1, 'pick')}>{t('Move up')}</MenuItem>}
                   {n < shown.length - 1 && <MenuItem className="lf-sc__menuitem" icon={<ArrowDown size={16} />} hint={t('to {n}', { n: n + 2 })} disabled={pending} onClick={() => moveTo(n, n + 1, 'pick')}>{t('Move down')}</MenuItem>}
                   {m.id !== coverId && k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Star size={16} />} disabled={pending} onClick={() => makeCover(m)}>{t('Set as cover')}</MenuItem>}
-                  {onMediaLab && k !== 'render' && <MenuItem className="lf-sc__menuitem" icon={<Clapperboard size={16} />} onClick={() => onMediaLab(m)}>{t('Edit in Media Lab')}</MenuItem>}
+                  {onMediaLab && k === 'photo' && <MenuItem className="lf-sc__menuitem" icon={<Clapperboard size={16} />} onClick={() => onMediaLab(m, label)}>{t('Edit in Media Lab')}</MenuItem>}
                   <MenuItem className="lf-sc__menuitem" icon={<Download size={16} />} onClick={() => download(m)}>{t('Download original')}</MenuItem>
                   <MenuSeparator />
                   <MenuItem className="lf-sc__menuitem" icon={<Trash2 size={16} />} danger disabled={pending} onClick={() => remove(m)}>{t('Remove from this work')}</MenuItem>

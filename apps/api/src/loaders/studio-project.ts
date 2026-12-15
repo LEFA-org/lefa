@@ -28,7 +28,7 @@ export async function load({ params, sp }: LoadArgs) {
   const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).
   // returned: Media Lab에서 돌아온 주소(?from=media&mp=)의 작업 — 내 것이고 이 작품에 이어진 것일 때만 (아니면 조용히 무시)
-  const mediaJobs = (await workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows + 1)).filter((j) => j.status !== 'archived').slice(0, RETURN_CONFIG.jobRows);
+  const mediaJobs = await workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false });
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
   return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, returned, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };

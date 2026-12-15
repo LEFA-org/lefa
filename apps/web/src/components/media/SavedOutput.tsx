@@ -81,7 +81,7 @@ export function SaveToAccount({ jobId, blob, name, saved, space, onChanged, save
         <li data-testid="output-where"><Cloud size={16} aria-hidden /><span>{saved ? savedLine(t, saved) : t('Not saved to your account')}</span></li>
         {saved && saved.usedIn > 0 && <li data-testid="output-used"><Images size={16} aria-hidden /><span>{t('Used in {works}', { works: t.plural(saved.usedIn, 'work') })}</span></li>}
       </ul>
-      {pct !== null ? (
+      {pct !== null && !saver ? (
         <div className="lf-stack" style={{ gap: 6 }} role="status">
           <span className="lf-caption">{t('Saving to your account… {pct}%', { pct })}</span>
           <Progress value={pct} label={t('Saving to your account')} />

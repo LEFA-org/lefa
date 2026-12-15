@@ -193,12 +193,16 @@ export async function applyOutputToWork(userId: string, outputId: unknown, workI
       left join media_projects mp on mp.id = coalesce(o.media_project_id, j.media_project_id) and mp.owner_id = o.owner_id
       where o.id = ${outputId} and o.owner_id = ${userId} and o.deleted_at is null and o.expires_at > now()`) as unknown as Row[];
     if (!out) {
-      const [old] = await db.execute(sql`select 1 from media_outputs where id = ${outputId} and owner_id = ${userId} and deleted_at is null and expires_at <= now()`) as unknown as unknown[];
-      return old ? APPLY_EXPIRED : APPLY_NOT_FOUND;
-    }
+      // 기한만 지난 사본: 같은 작업으로 이미 만든 media가 있으면 그것을 쓴다 (지운 뒤 다시 저장한 사본이 지난 경우), 없으면 EXPIRED
+      const [old] = await db.execute(sql`select job_id from media_outputs where id = ${outputId} and owner_id = ${userId} and deleted_at is null and expires_at <= now()`) as unknown as { job_id: string | null }[];
+      if (!old) return APPLY_NOT_FOUND;
+      jobId = old.job_id; existing = await appliedMedia(db, userId, outputId, jobId);
+      if (!existing) return APPLY_EXPIRED;
+    } else {
     jobId = (out.job_id as string | null) ?? null;
     existing = await appliedMedia(db, userId, outputId, jobId);
-    if (!existing) {
+    }
+    if (out && !existing) {
       if (out.kind !== 'image') return { error: 'Only an image can be used in a work.', code: 'NOT_IMAGE' };
       if (Number(out.bytes) > MAX_IMAGE_BYTES) return { error: 'This image is larger than 20 MB.', code: 'TOO_LARGE' };
       if (out.source_kind === 'sample' || out.sample_asset) return { error: 'This image was made from a sample model, so it can’t be used in your work.', code: 'SAMPLE' };
