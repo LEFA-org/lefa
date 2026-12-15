@@ -166,7 +166,7 @@ export async function alsoUsedIn(ownerId: string, mediaId: string, projectId: st
 }
 
 /**
- * 워커 정리 (스케줄은 아직 걸지 않았다): 밀려났지만 그때 공개본에 남아 지우지 못한 파생본 — 이제 어디에도 안 쓰이고 만든 지 sweepAfterDays가 지난 것 — 의 행 · 파일을 지운다.
+ * 워커 정리 (apps/worker sweep이 5분마다): 밀려났지만 그때 공개본에 남아 지우지 못한 파생본 — 이제 어디에도 안 쓰이고 만든 지 sweepAfterDays가 지난 것 — 의 행 · 파일을 지운다.
  * 원본(source가 없는 것)은 지우지 않는다. 몇 번 돌아도 같다
  */
 export async function sweepSupersededMedia(limit = 500): Promise<number> {

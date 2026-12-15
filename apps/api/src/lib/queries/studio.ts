@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { previewRebase } from '@lefa/pipeline';
-import type { RevisionUnmatched } from '@lefa/db';
+import type { MediaDerivation, RevisionUnmatched } from '@lefa/db';
 import type { SavedCamera } from '../camera';
+import type { CropRect, Rotation } from '../media-derive-config';
 import { db } from '../db';
 import { exists, mediaUrl, storagePath } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
@@ -232,9 +233,22 @@ export async function versionsFor(ownerId: string, projectId: string) {
 }
 
 /** 프로젝트에 직접 올린 사진만 (게시물 사진 제외) */
-export async function projectPhotos(projectId: string): Promise<MediaRef[]> {
-  const rows = await db.execute(sql`select ${mediaJson(sql`pm.media_id`)} as m from project_media pm where pm.project_id = ${projectId} order by pm.position`) as unknown as { m: Parameters<typeof toMedia>[0] }[];
-  return rows.map((r) => toMedia(r.m)!).filter(Boolean);
+/**
+ * 고치는 쪽 갤러리의 한 장 (주인만 보는 Studio 화면). mime = 다듬은 파일의 형식을 정한다(PNG는 PNG).
+ * original = 다듬은 사진(media.source_media_id, 0064)이면 그 최초 원본 — 빠른 편집은 늘 이 원본에서 다시 자르고, 있을 때만 "Restore original"이 보인다.
+ * crop = 그때의 모양 · 위치 · 돌림 (다시 열면 이어서). 공개 응답(mediaJson)에는 이 칸들이 없다
+ */
+export type StudioPhoto = MediaRef & { mime: string; original: { id: string; url: string; mime: string } | null; crop: { crop: CropRect; rotate: Rotation } | null };
+export async function projectPhotos(projectId: string): Promise<StudioPhoto[]> {
+  const rows = await db.execute(sql`select ${mediaJson(sql`pm.media_id`)} as m, me.mime, me.derivation,
+      case when o.id is not null then jsonb_build_object('id', o.id, 'key', o.storage_key, 'mime', o.mime) end as original
+    from project_media pm join media me on me.id = pm.media_id left join media o on o.id = me.source_media_id and o.owner_id = me.owner_id
+    where pm.project_id = ${projectId} order by pm.position`) as unknown as { m: Parameters<typeof toMedia>[0]; mime: string; derivation: MediaDerivation | null; original: { id: string; key: string; mime: string } | null }[];
+  return rows.filter((r) => r.m).map((r) => ({
+    ...toMedia(r.m)!, mime: r.mime,
+    original: r.original ? { id: r.original.id, url: mediaUrl(r.original.key), mime: r.original.mime } : null,
+    crop: r.original && r.derivation?.kind === 'crop' ? { crop: r.derivation.crop, rotate: r.derivation.rotate as Rotation } : null,
+  }));
 }
 
 /** 편집 화면 오른쪽: 3D 댓글 수 · 설명서 PDF · 원본 파일 크기 */

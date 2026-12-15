@@ -110,5 +110,7 @@ ORDER.push('160-route-smoke'); Object.assign(NEEDS, { '160-route-smoke': ['03-si
 ORDER.push('161-studio-entry'); Object.assign(NEEDS, { '161-studio-entry': [] });
 // Studio IA v2 사진·3D 탭 (S4): 162 데스크톱(빈 상태 · 고르기 ≠ 표지 · 순서 세 길 · COVER_CHANGED · 표지 빼기 확인 · 3D 렌더 표지와 버전 유지), 163 휴대폰 390px(사진 한 장으로 공개 · Media Lab 없이 · axe · 44px)
 ORDER.push('162-showcase-tab', '163-showcase-phone'); Object.assign(NEEDS, { '162-showcase-tab': ['03-signup'], '163-showcase-phone': ['03-signup'] });
+// Studio IA v2 빠른 편집 (S5): Touch up 옆 패널 · 휴대폰 아래 시트 — 취소하면 사진 · 순서 그대로(인수 테스트 2) · 키보드 · 비교 · 1:1 적용(같은 자리 · 표지 그대로) · 원본으로 · ⋯에서 표지 다듬기 · axe · 44px
+ORDER.push('164-showcase-quick-edit'); Object.assign(NEEDS, { '164-showcase-quick-edit': ['03-signup'] });
 // Studio IA v2 S6: 작품에서 Media Lab으로 (Setup부터 · 주소만으로는 아무것도 만들지 않음 · 고른 사진만 · 남의 것 · 모르는 값은 버림 · 목록의 작품 필터 · v2 꺼짐 안내는 E2E_MEDIA_V2=0) — 자기 계정을 만든다
 ORDER.push('165-media-entry'); Object.assign(NEEDS, { '165-media-entry': [] });

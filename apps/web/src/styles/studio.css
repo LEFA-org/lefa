@@ -437,3 +437,44 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
   .ult-menu-item.lf-sc__menuitem { height: 44px; }
   .lf-se__coverrow { flex-wrap: wrap; }
 }
+/* 빠른 편집 Touch up (Studio IA v2 · FT-IA-B1 데스크톱 옆 패널 · BM1 휴대폰 아래 시트): 연 동안 사진·3D 화면(.lf-sc)은 숨는다. 왼쪽 = 틀, 오른쪽 = 패널. 누르는 칸 44px (휴대폰 48) */
+.lf-sc[hidden] { display: none; }
+.lf-qe { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 16px 32px; align-items: start; }
+.lf-qe__main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-qe__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.lf-qe__stage { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--color-bg-surface-2); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.lf-qe__stage:active { cursor: grabbing; }
+.lf-qe__stage[data-view=original] { cursor: default; }
+.lf-qe__stage:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-qe__stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.lf-qe__loading { position: absolute; inset: 0; display: grid; place-items: center; }
+.lf-qe__panel { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-qe__top { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 12px 12px 20px; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-qe__grab { display: none; }
+.lf-qe__body { display: flex; flex-direction: column; gap: 20px; padding: 16px 20px; }
+.lf-qe__group { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.lf-qe__group > b { font-size: 14px; font-weight: 500; }
+.lf-qe__group .ult-segmented { max-width: 100%; overflow-x: auto; }
+.lf-qe__arrows { gap: 8px; }
+.lf-qe__zoom { align-self: stretch; align-items: center; gap: 12px; }
+.lf-qe__pct { flex: none; min-width: 48px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.lf-qe__foot { display: flex; justify-content: space-between; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--color-border-subtle); }
+.lf-qe .ult-icon-button, .lf-qe .ult-segmented button, .lf-qe .ult-button { min-width: 44px; min-height: 44px; }
+@media (max-width: 1100px) {
+  .lf-qe { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .lf-qe { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--color-bg-canvas); }
+  .lf-qe__main { padding: 16px 16px 12px; }
+  .lf-qe__panel { flex: 1 0 auto; border-bottom: 0; border-radius: 16px 16px 0 0; animation: lf-qe-up .2s ease-out; }
+  .lf-qe__top { padding: 20px 8px 12px 16px; }
+  .lf-qe__grab { display: block; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--color-border-default); }
+  .lf-qe__body { padding: 16px; }
+  .lf-qe__foot { position: sticky; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--color-bg-surface-1); }
+  .lf-qe__foot .ult-button { flex: 1; }
+  .lf-qe .ult-icon-button, .lf-qe .ult-segmented button, .lf-qe .ult-button { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-qe__panel { animation: none; }
+}
+@keyframes lf-qe-up { from { transform: translateY(24px); opacity: .6; } }
