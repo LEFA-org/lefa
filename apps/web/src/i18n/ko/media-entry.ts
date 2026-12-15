@@ -14,7 +14,7 @@ export const mediaEntry: Catalog = {
   'Uses what’s already in your work, so nothing is uploaded again. The result goes into this work only when you apply it.': '작품에 있는 것을 그대로 써서 다시 올리지 않아요. 결과는 적용할 때만 이 작품에 들어가요.',
   // Media Lab v2가 꺼져 있을 때 작품에서 온 주소
   'This isn’t available yet': '아직 쓸 수 없어요',
-  'Editing from a work in Media Lab is coming soon. Nothing was made and your work hasn’t changed.': '작품에서 Media Lab으로 바로 편집하는 기능은 곧 열려요. 아무것도 만들지 않았고 작품도 그대로예요.',
+  'Editing from a work in Media Lab is coming soon. Nothing was made and your work hasn’t changed.': '작품에서 미디어 랩으로 바로 편집하는 기능은 곧 열려요. 아무것도 만들지 않았고 작품도 그대로예요.',
   'Back to your work': '작품으로 돌아가기',
   // 목록 (탭 · 보조 링크 · 작품 필터 · 카드)
   'Edit jobs': '편집 작업',
