@@ -16,7 +16,7 @@ export const discover: Catalog = {
   About: 'Lefa について', Help: 'ヘルプ', Terms: '利用規約', Privacy: 'プライバシー',
   // ギャラリーのツールバー
   '3D available': '3Dあり', Buildable: '組み立て可能', 'Comes with instructions and a parts list': '説明書とパーツリスト付きです',
-  'Sort by': '並べ替え', Sort: '並べ替え', 'Recommended|sort': 'おすすめ順', 'Recent|sort': '新しい順', 'Popular|sort': '人気順', 'New|sort': '新着', 'Remove {name}': '{name}を外す',
+  'Sort by': '並べ替え', Sort: '並べ替え', 'Recommended|sort': 'おすすめ順', 'Recent|sort': '新しい順', 'Popular|sort': '人気順', 'New|sort': '新着', 'Remove {name}|filter': '{name}を外す',
   // 検索
   'Try a tag': 'タグから探す', 'Results for “{q}”': '「{q}」の検索結果', 'Nothing matched “{typed}”, so these are results for “{q}”.': '「{typed}」に一致する結果がないため、「{q}」の結果を表示しています。',
   'Search for “{typed}” instead': '「{typed}」で検索する', 'Result types': '結果の種類', 'No results for “{q}”': '「{q}」の検索結果はありません',
@@ -38,7 +38,7 @@ export const discover: Catalog = {
   '{n} followers': 'フォロワー{n}人', '{name}’s work': '{name}さんの作品',
   // コレクション
   'Delete this collection? The works stay in Saved.': 'このコレクションを削除しますか？作品は保存済みに残ります。', Collections: 'コレクション', Public: '公開', Private: '非公開',
-  'by you · shown on your profile': 'あなたのコレクション・プロフィールに表示', 'by you': 'あなたのコレクション', 'by {name}': '{name}さんのコレクション',
+  'by you · shown on your profile': 'あなたのコレクション・プロフィールに表示', 'by you': 'あなたのコレクション', 'by {name}|collection': '{name}さんのコレクション',
   'Use “Add to a collection” on a work to put it here.': '作品の「コレクションに追加」からここに追加できます。', 'Public collections show on your profile': '公開コレクションはプロフィールに表示されます',
   'Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.': '他の人が見られる作品だけが表示されます。コレクションを削除しても保存は解除されず、作品は保存済みに残ります。',
   'New collection': '新しいコレクション', 'Edit collection': 'コレクションを編集', Create: '作成', Name: '名前', 'Castles to build': '作りたいお城', Description: '説明', 'Who can see it': '公開範囲',

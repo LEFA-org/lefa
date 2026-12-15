@@ -120,10 +120,13 @@ import { mediaEntry as koEntry } from '../../web/src/i18n/ko/media-entry';
 import { mediaEntry as jaEntry } from '../../web/src/i18n/ja/media-entry';
 import { studioQuickEdit as koQuickEdit } from '../../web/src/i18n/ko/studio-quick-edit';
 import { studioQuickEdit as jaQuickEdit } from '../../web/src/i18n/ja/studio-quick-edit';
+import { mediaSceneNames as koSceneNames } from '../../web/src/i18n/ko/media-scene-names';
+import { mediaSceneNames as jaSceneNames } from '../../web/src/i18n/ja/media-scene-names';
 const FILES: Record<'ko' | 'ja', Record<string, Catalog>> = {
   ko: { media: koMedia, 'media-editor': koEditor, 'media-editor-camera': koCamera, 'media-editor-scene': koScene, 'media-editor-text': koText, 'media-audio': koAudio, 'media-w1b': koW1b, 'media-w1c': koW1c, 'media-w1a': koW1a, 'media-w1d': koW1d, 'media-w2a': koW2a, 'media-w2b': koW2b, 'media-w2c': koW2c, 'media-w3a': koW3a, 'media-w2d': koW2d, 'media-w3e': koW3e, 'media-w3h': koW3h, 'media-direction': koDirection, 'media-frame': koFrame, 'media-director': koDirector, 'media-style': koStyle, 'media-check': koCheck, 'media-ending': koEnding, 'media-sunny': koSunny, 'media-d5-engine': koD5Engine, 'media-d5-shell': koD5Shell, 'media-d5-exportpanel': koD5Export, 'media-d5-gallery': koD5Gallery, 'media-d5-makeit': koD5Makeit, 'media-camera': koCameraPath, 'media-cameraview': koCameraView, 'media-flow': koFlow, 'media-subdir': koSubdir, 'media-tour': koTour, 'media-conform': koConform, 'media-words': koWords, 'media-perf': koPerf, 'media-framing': koFraming, 'media-textmove': koTextMove, 'media-tplmerge': koTplMerge, 'media-link': koLink, 'media-ft-direct': koFtDirect, 'media-ft-transitions': koFtTransitions, 'media-ft-audio': koFtAudio, 'media-text-style': koTextStyle , 'media-tour2': koTour2, 'media-cam-orbit': koCamOrbit, 'media-camera-panel': koCameraPanel },
   ja: { media: jaMedia, 'media-editor': jaEditor, 'media-editor-camera': jaCamera, 'media-editor-scene': jaScene, 'media-editor-text': jaText, 'media-audio': jaAudio, 'media-w1b': jaW1b, 'media-w1c': jaW1c, 'media-w1a': jaW1a, 'media-w1d': jaW1d, 'media-w2a': jaW2a, 'media-w2b': jaW2b, 'media-w2c': jaW2c, 'media-w3a': jaW3a, 'media-w2d': jaW2d, 'media-w3e': jaW3e, 'media-w3h': jaW3h, 'media-direction': jaDirection, 'media-frame': jaFrame, 'media-director': jaDirector, 'media-style': jaStyle, 'media-check': jaCheck, 'media-ending': jaEnding, 'media-sunny': jaSunny, 'media-d5-engine': jaD5Engine, 'media-d5-shell': jaD5Shell, 'media-d5-exportpanel': jaD5Export, 'media-d5-gallery': jaD5Gallery, 'media-d5-makeit': jaD5Makeit, 'media-camera': jaCameraPath, 'media-cameraview': jaCameraView, 'media-flow': jaFlow, 'media-subdir': jaSubdir, 'media-tour': jaTour, 'media-conform': jaConform, 'media-words': jaWords, 'media-perf': jaPerf, 'media-framing': jaFraming, 'media-textmove': jaTextMove, 'media-tplmerge': jaTplMerge, 'media-link': jaLink, 'media-ft-direct': jaFtDirect, 'media-ft-transitions': jaFtTransitions, 'media-ft-audio': jaFtAudio, 'media-text-style': jaTextStyle , 'media-tour2': jaTour2, 'media-cam-orbit': jaCamOrbit, 'media-camera-panel': jaCameraPanel },
 };
+FILES.ko['media-scene-names'] = koSceneNames; FILES.ja['media-scene-names'] = jaSceneNames;
 FILES.ko['media-physical'] = koPhysical; FILES.ja['media-physical'] = jaPhysical;
 FILES.ko['media-physical-howto'] = koPhysicalHowto; FILES.ja['media-physical-howto'] = jaPhysicalHowto;
 FILES.ko['studio-ia-entry'] = koStudioIaEntry; FILES.ja['studio-ia-entry'] = jaStudioIaEntry;
@@ -146,7 +149,7 @@ describe('Media Lab catalogs', () => {
 
   // 영어 문장이 키라, 새 파일이 다른 화면(Studio 등)의 키를 다른 값으로 덮어쓰면 그 화면의 문구가 조용히 바뀐다 ("Needs a look" · "{n} of {total}" 사고).
   // 이번 라운드의 새 Media 카탈로그 8개를 다른 모든 카탈로그(8개끼리 포함)와 견준다 — 예전 파일끼리의 겹침은 이 검사의 범위가 아니다. 같은 값으로 겹치는 것은 의도된 중복이라 통과
-  const ROUND_FILES = ['media-apply', 'media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-ref-b', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words', 'studio-ia-entry', 'studio-quick-edit', 'studio-showcase'];
+  const ROUND_FILES = ['media-apply', 'media-cam-orbit', 'media-camera', 'media-camera-panel', 'media-cameraview', 'media-conform', 'media-entry', 'media-flow', 'media-framing', 'media-ft-audio', 'media-ft-direct', 'media-ft-timeline', 'media-ft-transitions', 'media-link', 'media-perf', 'media-physical', 'media-physical-howto', 'media-ref-b', 'media-scene-names', 'media-subdir', 'media-text-style', 'media-textmove', 'media-tour', 'media-tour2', 'media-tplmerge', 'media-words', 'studio-ia-entry', 'studio-quick-edit', 'studio-showcase'];
   it('the new Media Lab files do not override a key from another catalog with a different value', async () => {
     for (const lang of ['ko', 'ja'] as const) {
       const dir = resolve(__dirname, `../../web/src/i18n/${lang}`);
@@ -177,8 +180,8 @@ describe('Media Lab catalogs', () => {
   it('“Your model is ready, with {n} note(s)” keeps the English wording and reads as a sentence in Korean and Japanese', () => {
     for (const n of [1, 3]) expect(fill(n === 1 ? 'Your model is ready, with {n} note' : 'Your model is ready, with {n} notes', { n })).toBe(`Your model is ready, with ${n} note${n === 1 ? '' : 's'}`);
     for (const k of ['Your model is ready, with {n} note', 'Your model is ready, with {n} notes']) {
-      expect(fill(CATALOGS.ko[k]!, { n: 3 })).toBe('모델이 준비됐어요. 참고할 점이 3개 있어요');
-      expect(fill(CATALOGS.ja[k]!, { n: 3 })).toBe('モデルの準備ができました。注意点が3件あります');
+      expect(fill(CATALOGS.ko[k]!, { n: 3 })).toBe('모델이 준비됐어요 (참고할 점 3개)');
+      expect(fill(CATALOGS.ja[k]!, { n: 3 })).toBe('モデルの準備ができました (注意点3件)');
     }
     for (const k of ['{n} file couldn’t be added', '{n} files couldn’t be added']) expect(fill(CATALOGS.ko[k]!, { n: 3 })).toBe('파일 3개를 넣지 못했어요');
     // 문장 조각을 끼우던 옛 키는 카탈로그에 남기지 않는다
@@ -229,6 +232,25 @@ describe('Media Lab catalogs', () => {
       const missing = names.filter((n) => !CATALOGS[lang][n]);
       expect(missing, lang).toEqual([]);
     }
+  });
+
+  it('scene names: Korean scenes are Korean, template and tab names stay English, and the other screens keep their own word', () => {
+    const ctx = (lang: 'ko' | 'ja', s: string, c: string) => CATALOGS[lang][`${s}|${c}`] ?? CATALOGS[lang][s] ?? s; // 웹 t.ctx와 같은 찾기
+    const sceneNames = new Set(MEDIA_TEMPLATES.flatMap((x) => x.scenes.map((s) => s.name)));
+    const ko = (n: string) => (/^Step \d+$/.test(n) ? '' : ctx('ko', n, 'scene'));
+    expect(['Open', 'Timelapse', 'Final', 'Before', 'After', 'Title', 'Whole', 'Last bricks', 'Clip', 'Result', 'Cover'].map(ko)).toEqual(['오프닝', '타임랩스', '마무리', '비포', '애프터', '제목', '전체', '마지막 브릭', '영상', '결과', '표지']);
+    expect(CATALOGS.ko['Step 1']).toBe('1단계');
+    // 장면 이름이 영어로 남은 곳이 없다 (3D 템플릿 · 사진 템플릿 모두)
+    expect([...sceneNames].filter((n) => /^[A-Za-z ]+$/.test(ko(n) || '가')), 'ko scene names left in English').toEqual([]);
+    // 템플릿 이름 · 묶음(탭) 이름 · 촬영 안내와 글자 서식의 Before/After · 세그먼트 Ending은 맨 키 그대로
+    expect(['Build Timelapse', 'Before & After', 'Final Brick', 'Timelapse', 'Final', 'Before', 'After', 'Free technique', 'Full instructions'].map((k) => CATALOGS.ko[k])).toEqual(['Build Timelapse', 'Before & After', 'Final Brick', 'Timelapse', 'Final', 'Before', 'After', 'Free technique', 'Full instructions']);
+    expect([CATALOGS.ko['Ending|segment'], CATALOGS.ja['Ending|segment']]).toEqual(['엔딩', 'エンディング']);
+    // 다른 화면의 뜻이 다른 같은 영어: 일본어는 화면마다 자기 말을 쓴다
+    expect([['Remove|list', '外す'], ['Remove {name}|list', '{name}を外す'], ['Remove {name}|filter', '{name}を外す'], ['by {name}|collection', '{name}さんのコレクション'], ['Title|sort', 'タイトル順'], ['Uploaded|toast', 'アップロードしました'], ['Updated|status', '更新済み'], ['Today|landing', '今'], ['Exports|parts', 'エクスポート'], ['Result|import', '結果'], ['Linked work|post', '関連作品']].map(([k, v]) => [k, CATALOGS.ja[k!] === v])).toEqual([['Remove|list', true], ['Remove {name}|list', true], ['Remove {name}|filter', true], ['by {name}|collection', true], ['Title|sort', true], ['Uploaded|toast', true], ['Updated|status', true], ['Today|landing', true], ['Exports|parts', true], ['Result|import', true], ['Linked work|post', true]]);
+    expect([CATALOGS.ja.Today, CATALOGS.ja.Updated, CATALOGS.ja.Uploaded, CATALOGS.ja['Remove {name}'], CATALOGS.ja['by {name}']]).toEqual(['今日', '更新', 'アップロード済み', '{name}を削除', '{name}の作品']);
+    expect([CATALOGS.ja['View|button'], CATALOGS.ja.View, CATALOGS.ja['View in 3D']]).toEqual(['見る', '表示', '3Dで見る']); // 버전 표 버튼은 옆 '3Dで見る'과 맞춘다
+    // 모든 ko ctx 키는 ja에도 있다
+    for (const k of Object.keys(CATALOGS.ko).filter((x) => x.includes('|'))) expect(CATALOGS.ja[k], k).toBeTruthy();
   });
 
   it('device wording: Korean says 이 기기, Japanese says このデバイス, and no Media Lab line calls it a phone', () => {

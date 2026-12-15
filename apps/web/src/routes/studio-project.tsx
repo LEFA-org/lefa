@@ -80,7 +80,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, returned } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2;
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -203,14 +203,16 @@ export default function EditProject() {
   // ── Media Lab 왕복 (Studio IA v2 S7 · FT-IA-C1 · C2 · C5): 가기 전에 이 탭의 고친 것을 저장하고(실패하면 가지 않는다), 돌아올 자리(탭 · 고른 자료 · 스크롤)를 이 탭에 남긴다.
   // 이 작품에 이어진 편집 작업이 있으면 이어서 할지 새로 할지 먼저 묻는다. 돌아오면(15분 안 · TBD) 그 자리를 되살린다 — 적용하지 않았으면 작품은 그대로다
   const [leaveFail, setLeaveFail] = useState<{ href: string; sel: string | null } | null>(null);
-  const [asking, setAsking] = useState<{ href: string; sel: string | null; name: string; job: (typeof mediaJobs)[number] } | null>(null);
+  const [asking, setAsking] = useState<{ href: string; sel: string | null; name: string; job: (typeof mediaJobByPhoto)[string] } | null>(null);
   const leaving = useRef(false); // 저장 · 이동 중에 다시 눌러도 한 번만
   const goMedia = (href: string, sel: string | null) => {
     if (leaving.current) return;
     leaving.current = true;
     try { sessionStorage.setItem(returnKey(p.id), JSON.stringify({ tab, sel, y: Math.round(scrollY), at: Date.now() })); } catch { /* 저장소가 막혀 있으면 돌아올 자리만 잃는다 */ }
     sendMediaEvent('media_entry_clicked', { entry: 'work_editor' });
-    guard.markSaving(); router.push(href);
+    guard.markSaving();
+    // 이동이 막히거나 끊겨 이 화면에 남으면 잠금을 풀어 다시 누를 수 있게 한다 (성공하면 이 화면은 이미 닫혔다)
+    void router.pushed(href).catch(() => undefined).then(() => { leaving.current = false; guard.done(); });
   };
   const openMedia = (href: string, sel: string | null = null) => {
     if (leaving.current || saving) return;
@@ -223,7 +225,7 @@ export default function EditProject() {
   // 고른 사진을 이미 담은 편집 작업이 있으면 (FT-IA-C2) 그 작업을 이어서 할지 묻는다 — 다른 사진의 작업은 묻지 않는다
   const editInMedia = (m: { id: string }, name: string) => {
     const href = entry(!draftCover || m.id === draftCover.id ? 'cover' : 'gallery', 'showcase', [m.id]);
-    const job = mediaJobs.find((j) => j.mediaIds.includes(m.id));
+    const job = mediaJobByPhoto[m.id]; // 줄에 보이는 몇 개가 아니라 이 작품의 작업 전체에서
     if (job) setAsking({ href, sel: m.id, name, job }); else openMedia(href, m.id);
   };
   // 돌아왔을 때: ?item=(적용한 결과)이 먼저, 아니면 남긴 고른 자료 · 스크롤. 한 번 쓰면 지운다
@@ -299,8 +301,6 @@ export default function EditProject() {
           <StatusTag status={p.status} />{pending && <Tag color="warning" dot>{t.plural(pending.count, 'unpublished change')}</Tag>}
           <Tag color="neutral" dot={false} className="lf-hide-mobile">{published ? t(p.visibility === 'unlisted' ? 'Link-only' : 'Public') : t('Private')}</Tag>
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
-          {/* Media Lab v2 (켜져 있을 때): 이 작품으로 영상 프로젝트 만들기 (?source=work&work=) */}
-          {mediaV2 && <span className="lf-hide-mobile"><LinkButton href={`/studio/media/new?source=work&work=${p.id}`} onClick={() => sendMediaEvent('media_entry_clicked', { entry: 'work_editor' })} size="sm" icon={<Clapperboard size={16} />}>{t('Make a video')}</LinkButton></span>}
         </div>
       </div>
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}

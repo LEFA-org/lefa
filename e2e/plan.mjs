@@ -116,3 +116,5 @@ ORDER.push('164-showcase-quick-edit'); Object.assign(NEEDS, { '164-showcase-quic
 ORDER.push('165-media-entry'); Object.assign(NEEDS, { '165-media-entry': [] });
 // Studio IA v2 S7: Media Lab 왕복 (작품에서 고른 사진으로 편집 · 취소하면 자리 복원 · ← 작품 · 결과 저장 → 갤러리에 추가 · 다시 적용해도 하나 · 표지로 사용은 맨 앞 · 공개본은 그대로 · 이어서/새로 · 결과를 지울 때 작품에 쓰인 수 · 휴대폰 · 꺼짐은 E2E_MEDIA_V2=0) — 자기 계정을 만든다
 ORDER.push('166-media-round-trip'); Object.assign(NEEDS, { '166-media-round-trip': [] });
+// Studio IA v2 S8 인수 (스펙 §9 · 9 · 10): 플래그 조합(E2E_MEDIA_V2=0 · E2E_MEDIA_LAB=0으로 다시) · 구형 북마크 · 렌더 실패 · 한도 소진 · 권한 상실에서 막다른 링크 · 남의 자료 없음, 진입 주소 새로고침은 아무것도 만들지 않음 — 자기 계정을 만든다
+ORDER.push('167-ia-acceptance'); Object.assign(NEEDS, { '167-ia-acceptance': [] });

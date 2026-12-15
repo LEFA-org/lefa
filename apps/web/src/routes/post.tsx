@@ -117,8 +117,8 @@ function Article({ d }: { d: Data }) {
             {!mine && <FollowButton userId={p.author.id} following={p.authorFollowed} size="md" primary full />}
           </section>
           {p.project && (
-            <section className="lf-panel lf-stack lf-linked" aria-label={t('Linked work')}>
-              <span className="lf-caption">{t('Linked work')}</span>
+            <section className="lf-panel lf-stack lf-linked" aria-label={t.ctx('Linked work', 'post')}>
+              <span className="lf-caption">{t.ctx('Linked work', 'post')}</span>
               {p.project.cover && <Link href={`/projects/${p.project.id}`} className="lf-linked__cover"><img src={p.project.cover.url} alt="" /></Link>}
               <b>{p.project.title}</b>
               <div className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}>

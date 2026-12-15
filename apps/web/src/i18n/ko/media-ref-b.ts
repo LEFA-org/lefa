@@ -12,8 +12,8 @@ export const mediaRefB: Catalog = {
   // 파일 확인 화면 제목
   '{n} file couldn’t be added': '파일 {n}개를 넣지 못했어요',
   '{n} files couldn’t be added': '파일 {n}개를 넣지 못했어요',
-  'Your model is ready, with {n} note': '모델이 준비됐어요. 참고할 점이 {n}개 있어요',
-  'Your model is ready, with {n} notes': '모델이 준비됐어요. 참고할 점이 {n}개 있어요',
+  'Your model is ready, with {n} note': '모델이 준비됐어요 (참고할 점 {n}개)',
+  'Your model is ready, with {n} notes': '모델이 준비됐어요 (참고할 점 {n}개)',
   // 타임라인 복사 · 붙여넣기 토스트
   'Copied text clip': '글자 클립을 복사했어요',
   'Copied element': '요소를 복사했어요',
@@ -29,7 +29,7 @@ export const mediaRefB: Catalog = {
   'Moved {n} scene end to the beat. Undo puts them back.': '장면 끝 {n}곳을 비트에 맞췄어요. 되돌리기를 누르면 원래대로 돌아가요.',
   'Moved {n} scene ends to the beat. Undo puts them back.': '장면 끝 {n}곳을 비트에 맞췄어요. 되돌리기를 누르면 원래대로 돌아가요.',
   '{n} beats · about {bpm} BPM · from the first {s} seconds of the file': '파일 앞부분 {s}초에서 비트 {n}개를 찾았어요 (약 {bpm} BPM)',
-  '{name} · Muted': '{name} · 소리 끔',
+  '{name} · Muted': '{name} · 음소거',
   // 모델 투어
   'Made as Compact. Auto now picks Walk.': '컴팩트 구성으로 만들었고, 지금 자동으로 고르면 둘러보기 구성이 돼요.',
   'Made as Walk. Auto now picks Compact.': '둘러보기 구성으로 만들었고, 지금 자동으로 고르면 컴팩트 구성이 돼요.',
@@ -38,5 +38,4 @@ export const mediaRefB: Catalog = {
   // 캐러셀 슬라이드 이동줄 (<0> = 굵게, <1> = 흐리게)
   '<0>Slide {n}</0> <1>of {total} · {name}</1>': '<0>슬라이드 {n}</0><1>/{total} · {name}</1>',
   // 장면 이름 Ending(서버)과 갈라 둔 탭 이름
-  'Ending|segment': '엔딩',
 };

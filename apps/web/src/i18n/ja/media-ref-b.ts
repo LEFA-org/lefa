@@ -9,8 +9,8 @@ export const mediaRefB: Catalog = {
   'This video clip starts after its end': 'この動画クリップの開始位置が終了位置より後ろです',
   '{n} file couldn’t be added': 'ファイル{n}件を追加できませんでした',
   '{n} files couldn’t be added': 'ファイル{n}件を追加できませんでした',
-  'Your model is ready, with {n} note': 'モデルの準備ができました。注意点が{n}件あります',
-  'Your model is ready, with {n} notes': 'モデルの準備ができました。注意点が{n}件あります',
+  'Your model is ready, with {n} note': 'モデルの準備ができました (注意点{n}件)',
+  'Your model is ready, with {n} notes': 'モデルの準備ができました (注意点{n}件)',
   'Copied text clip': 'テキストクリップをコピーしました',
   'Copied element': '要素をコピーしました',
   'Copied music clip': '音楽クリップをコピーしました',
@@ -29,5 +29,4 @@ export const mediaRefB: Catalog = {
   'Close-up {n} is now {name}': 'クローズアップ{n}を変更しました: {name}',
   'In close-up {n}|badge': 'クローズアップ{n}で使用中',
   '<0>Slide {n}</0> <1>of {total} · {name}</1>': '<0>スライド{n}</0><1>/{total} · {name}</1>',
-  'Ending|segment': 'エンディング',
 };

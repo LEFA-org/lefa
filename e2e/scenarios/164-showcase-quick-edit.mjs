@@ -2,9 +2,13 @@
 // 순서를 바꾼 뒤 다듬기를 열고 바꾸다 취소(버튼 · Esc) → 사진 · 순서 · 표지 그대로, 초점은 연 단추로 → 키보드(+ · 방향키 · R · C를 누르고 있으면 원본) · 비교 →
 // 1:1로 적용 → 같은 자리에 다듬은 사진, 표지 그대로 → 다시 열면 Restore original → 적용하면 원본이 돌아온다 → ⋯에서 표지 다듬기(표지도 따라간다) →
 // 휴대폰 390px: 아래 시트, 가로 넘침 없음, 누르는 칸 44px, 단추만으로 적용, axe 라이트 · 다크(애니메이션이 끝난 뒤)
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { createWork, editorTab, ready } from '../lib.mjs';
+// SOI 바로 뒤에 EXIF(Orientation = 6: 오른쪽으로 90도 돌려 보기) 조각을 끼운다 (156-media-physical-input과 같은 조각)
+const EXIF6 = Buffer.from([0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+const rotated6 = (path) => { const b = readFileSync(path); return { name: 'rotated-6.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([b.subarray(0, 2), EXIF6, b.subarray(2)]) }; };
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 
 export default {
@@ -37,8 +41,10 @@ export default {
     const opened = async () => { await qe.waitFor({ timeout: 8000 }); await p.waitForFunction(() => !document.querySelector('.lf-qe__loading'), null, { timeout: 15000 }); };
     const focused = () => p.evaluate(() => { const a = document.activeElement; return a?.closest('.lf-qe') ? 'qe' : a?.hasAttribute('data-touchup') ? 'touchup' : a?.classList.contains('lf-sc__pick') ? `pick:${[...a.closest('ol').children].indexOf(a.closest('li'))}` : a?.getAttribute('aria-haspopup') ? 'more' : a?.tagName; });
 
-    await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', [photo(1), photo(2), photo(3)]);
-    await rows.nth(2).waitFor({ timeout: 15000 });
+    // 넷째 사진은 EXIF 방향 6(가로 파일을 세로로 보이게 한 사진) — 아래에서 취소 길을 이 사진으로도 본다
+    const asFile = (path) => ({ name: path.split('/').pop(), mimeType: 'image/jpeg', buffer: readFileSync(path) });
+    await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', [asFile(photo(1)), asFile(photo(2)), asFile(photo(3)), rotated6(photo(4))]);
+    await rows.nth(3).waitFor({ timeout: 15000 });
 
     // 인수 테스트 2: 순서를 바꾸고(3 → 2) 다듬기를 열어 이것저것 바꾼 뒤 취소하면 아무것도 바뀌지 않는다
     await rows.nth(2).locator('.lf-sc__pick').click();
@@ -71,6 +77,27 @@ export default {
     await p.reload(); await editorTab(p, 'Showcase');
     expect(JSON.stringify(await srcs()) === JSON.stringify(before) && await coverAt() === 0, 'after cancelling and reloading the photos, order or cover changed');
 
+    // EXIF 방향 6 사진(넷째): 브라우저가 바로잡아 보여 주고(세로), 다듬다가 취소하면 파일도 사진 목록도 그대로 — 취소는 방향을 건드리지 않는다
+    const bytesOf = (src) => p.evaluate(async (u) => { const buf = await (await fetch(u, { credentials: 'same-origin' })).arrayBuffer(); const d = await crypto.subtle.digest('SHA-256', buf); return `${buf.byteLength}:${[...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join('')}`; }, src);
+    const turnedRow = rows.nth(3);
+    const shown = await turnedRow.locator('.lf-sc__thumb img').evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight, src: img.getAttribute('src') }));
+    expect(shown.h > shown.w, `the orientation-6 photo is not shown upright (${shown.w}×${shown.h}) — the fixture or the upload lost the EXIF turn`);
+    const turnedBefore = await bytesOf(shown.src);
+    await turnedRow.locator('.lf-sc__pick').click();
+    // 크기 옵션을 무시하는 브라우저(iOS Safari)처럼: 미리보기를 줄이라는 옵션을 떼고 읽게 해서 캔버스로 줄이는 길을 태운다 (이 길이 깨지면 미리보기가 안 열린다)
+    await p.evaluate(() => { const real = window.createImageBitmap.bind(window); window.__qeStripped = 0; window.createImageBitmap = (src, opts) => { if (opts && 'resizeWidth' in opts) { window.__qeStripped++; return real(src); } return real(src, opts); }; });
+    await touchUp.click(); await opened();
+    expect(await p.evaluate(() => window.__qeStripped) >= 1, 'the preview did not go through the canvas path');
+    await qe.getByRole('radiogroup', { name: 'Shape' }).getByRole('radio', { name: '1:1' }).click();
+    await p.keyboard.press('r'); await p.keyboard.press('+'); await p.keyboard.press('ArrowLeft');
+    await qe.locator('.lf-qe__foot').getByRole('button', { name: 'Cancel' }).click();
+    await qe.waitFor({ state: 'detached', timeout: 5000 });
+    await p.waitForTimeout(500);
+    await p.reload(); await editorTab(p, 'Showcase'); // 새로고침이 가짜 createImageBitmap도 걷어 낸다
+    const afterTurned = await rows.nth(3).locator('.lf-sc__thumb img').evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight, src: img.getAttribute('src') }));
+    expect(afterTurned.src === shown.src && afterTurned.h > afterTurned.w, `cancelling on the rotated photo changed it (${shown.src} ${shown.w}×${shown.h} → ${afterTurned.src} ${afterTurned.w}×${afterTurned.h})`);
+    expect(await bytesOf(afterTurned.src) === turnedBefore, 'cancelling on the rotated photo changed the stored file');
+
     // 비교 · C를 누르고 있으면 원본 → 1:1로 적용: 같은 자리에 다듬은 사진, 표지 그대로
     await rows.nth(1).locator('.lf-sc__pick').click();
     // ⋯에서 다른 줄(3번)을 열었다가 취소하면 고른 줄은 그대로 2번 (스펙 §4.4 "기존 선택으로 복귀"), 초점은 그 줄의 ⋯로
@@ -102,7 +129,7 @@ export default {
     await qe.waitFor({ state: 'detached', timeout: 5000 });
     await p.waitForFunction((old) => document.querySelectorAll('#se-panel-showcase .lf-sc__row .lf-sc__thumb img')[1]?.getAttribute('src') !== old, before[1], { timeout: 8000 });
     const applied = await srcs();
-    expect(applied[0] === before[0] && applied[2] === before[2] && applied.length === 3, 'applying moved or dropped other photos');
+    expect(applied[0] === before[0] && applied[2] === before[2] && applied[3] === before[3] && applied.length === 4, 'applying moved or dropped other photos');
     expect(await coverAt() === 0, 'touching up photo 2 changed the cover');
     expect(await rows.nth(1).getAttribute('data-selected') === 'true', 'the touched-up photo is not selected after Apply');
     const dims = await panel.locator('.lf-sc__head .lf-caption').innerText();
