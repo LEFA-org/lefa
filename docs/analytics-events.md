@@ -187,7 +187,7 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S
 | `media_project_created` | `createProject`가 프로젝트를 만든 뒤 | 아니오 | media_project | 출발점 (`work` · `sample` · `upload` · `photos`) | 아니오 |
 | `template_applied` | 만들 때 고른 템플릿 (Blank는 아님), 저장(`saveProjectSnapshot`)에서 템플릿이 바뀌었을 때 | 아니오 | media_project | 템플릿 slug | 아니오 |
 | `asset_imported` | 만들 때 담긴 파일 종류마다 (작품 · 샘플에서 가져온 모델 · 사진도), 개요 · 편집기에서 더한 파일 종류마다(`addProjectAssets`), 모델 더하기(`addModel`). 안 된 파일은 세지 않는다 | 아니오 | media_project | `model` · `image` · `video` · `audio` · `logo` | 아니오 |
-| `preview_played` | Quick · 고급 편집기에서 재생을 눌렀다 | 예 | media_project (본인 것만) | — (+ `client`) | 프로젝트마다 |
+| `preview_played` | 템플릿 · 세부 편집에서 재생을 눌렀다 | 예 | media_project (본인 것만) | — (+ `client`) | 프로젝트마다 |
 | `project_reopened` | 만든 날(UTC)보다 뒤의 날에 그 프로젝트를 열었다 — 서버가 만든 날을 본다 | 예 | media_project (본인 것만) | — | 프로젝트마다 |
 | `media_project_archived` | 보관했다 (되돌리기는 세지 않는다) | 아니오 | media_project | — | 아니오 |
 | `render_requested` | 내보내기 자리를 잡았다 (`reserveJob` — 다시 하기도 새 요청). 예전 회전 영상도 | 아니오 | media_project, 없으면 작품 | 형식 | 아니오 |

@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const mediaEditor: Catalog = {
-  'Media editor': '영상 편집기', Editor: '편집기', 'Editor mode': '편집 방식', Quick: '빠른 만들기', Advanced: '고급 편집기',
+  'Media editor': '영상 편집기', Editor: '편집기', 'Editor mode': '편집 방식', Quick: '템플릿', Advanced: '세부 편집',
   'Back to the project': '편집 작업으로 돌아가기', 'Scene {n} · {name}': '장면 {n} · {name}', 'Scene {n}: {name}, {len}': '장면 {n}: {name}, {len}',
   '3D': '3D', 'Add scene': '장면 추가', 'Duplicate scene': '장면 복제', 'Delete scene': '장면 삭제', 'Delete selected': '선택한 항목 삭제',
   'Move earlier': '앞으로 옮기기', 'Move later': '뒤로 옮기기', 'More settings': '설정 더 보기',
