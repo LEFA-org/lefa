@@ -3,7 +3,7 @@ import type { Catalog } from '..';
 
 export const studioShowcase: Catalog = {
   'Showcase|tab': '사진·3D',
-  'The basics: title, description, tags and instructions.': '기본 정보예요. 제목, 설명, 태그, 설명서를 여기서 정해요.',
+  'The basics: title, description, tags and instructions.': '제목, 설명, 태그, 설명서 같은 기본 정보를 정해요.',
   'Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.': '사진, 표지, 3D 모델을 모아 두는 곳이에요. 방문자가 무엇을 먼저, 어떤 순서로 볼지와 3D 화면이 어떻게 보일지 정해요.',
   'Change in Showcase': '사진·3D에서 바꾸기',
   'Add in Showcase': '사진·3D에서 추가하기',
@@ -15,12 +15,12 @@ export const studioShowcase: Catalog = {
   'Import from Instagram or files': 'Instagram이나 파일에서 가져오기',
   'Add 3D model': '3D 모델 추가',
   // 목록 · 미리보기 (A2 ~ A6 · AM2 · AM3)
-  'Showcase items': '전시 자료',
-  'Showcase items · {n}': '전시 자료 · {n}개',
+  'Showcase items': '사진·3D 목록',
+  'Showcase items · {n}': '사진·3D 목록 · {n}개',
   'Visitors see them in this order. The cover comes first in lists and links.': '방문자는 이 순서대로 봐요. 목록과 링크에는 표지가 먼저 나와요.',
   'Photo {n}': '사진 {n}',
   '3D render {n}': '3D 렌더 {n}',
-  'Video {n}': '동영상 {n}',
+  'Video {n}': '영상 {n}',
   '3D render': '3D 렌더',
   '3D model · v{n}': '3D 모델 · v{n}',
   '{n} of {total}|item': '{n}/{total}',
@@ -32,10 +32,10 @@ export const studioShowcase: Catalog = {
   'Ready · current version': '준비됨 · 현재 버전',
   'Your first photo became the cover. You can change it any time.': '첫 사진이 표지가 됐어요. 언제든 바꿀 수 있어요.',
   'One photo is enough to publish. Add more whenever you like.': '사진 한 장으로도 공개할 수 있어요. 원할 때 더 추가해 보세요.',
-  'Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.': '줄을 끌거나, 줄을 고른 뒤 ↑ ↓를 눌러 주세요(키보드는 Alt+↑ / Alt+↓). 순서를 바꿔도 표지는 그대로예요.',
-  'To reorder, tap ⋯ on a photo and use Move up or Move down.': '순서를 바꾸려면 사진의 ⋯을 누르고 위로 올리기나 아래로 내리기를 골라 주세요.',
+  'Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.': '줄을 끌거나, 줄을 고른 뒤 ↑ ↓를 눌러 보세요(키보드는 Alt+↑ / Alt+↓). 순서를 바꿔도 표지는 그대로예요.',
+  'To reorder, tap ⋯ on a photo and use Move up or Move down.': '순서를 바꾸려면 사진의 ⋯을 누르고 ‘위로 올리기’나 ‘아래로 내리기’를 골라 보세요.',
   'You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.': '변환하는 동안에도 사진을 추가하거나 다른 탭으로 가도 돼요. 준비되면 여기에 보여 드릴게요.',
-  'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.': '사진은 JPEG, PNG, WebP로 20MB까지, 동영상은 MP4, MOV, WebM으로 {mb}MB까지 올릴 수 있어요.',
+  'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.': '사진은 JPEG, PNG, WebP로 20MB까지, 영상은 MP4, MOV, WebM으로 {mb}MB까지 올릴 수 있어요.',
   'Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.': '3D 모델로 만든 그림은 여기에서 3D 렌더로 표시되고, 공개 화면에서도 사진과 따로 분류돼요.',
   'Moved to {n}': '{n}번째로 옮겼어요',
   // 표지 빼기 · 표지 충돌
@@ -46,6 +46,6 @@ export const studioShowcase: Catalog = {
   // 3D 모델 (A4 · A5)
   '3D display for visitors': '방문자용 3D 표시',
   'No 3D view for this file': '이 파일은 3D로 볼 수 없어요',
-  'Drag to turn, scroll to zoom. Use this view as cover saves a picture; the model doesn’t change.': '끌어서 돌리고 스크롤로 확대해요. 이 시점을 표지로 사용하면 그림만 저장되고 모델은 바뀌지 않아요.',
-  'Turn the model to a good angle and press Use this view as cover. It becomes the first picture visitors see.': '모델을 보기 좋은 각도로 돌린 뒤 이 시점을 표지로 사용을 눌러 주세요. 방문자가 가장 먼저 보는 그림이 돼요.',
+  'Drag to turn, scroll to zoom. Use this view as cover saves a picture; the model doesn’t change.': '끌어서 돌리고 스크롤로 확대해요. ‘이 시점을 표지로 사용’을 누르면 그림만 저장되고 모델은 바뀌지 않아요.',
+  'Turn the model to a good angle and press Use this view as cover. It becomes the first picture visitors see.': '모델을 보기 좋은 각도로 돌린 뒤 ‘이 시점을 표지로 사용’을 눌러 보세요. 방문자가 가장 먼저 보는 그림이 돼요.',
 };
