@@ -32,7 +32,7 @@ describe.skipIf(!url)('media entry from a work (Studio IA v2 S6)', () => {
     const res = await web(`/api/rpc/media-projects/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
-  const create = async (as: Who, extra: Record<string, unknown>) => (await rpc('createMediaProject', [{ source: 'work', aspect: '4:5', duration: 20, title: 'Cover', ...extra }], as)).data;
+  const create = async (as: Who, extra: Record<string, unknown>) => (await rpc('createMediaProject', [{ source: 'work', aspect: '1:1', duration: 20, title: 'Cover', ...extra }], as)).data;
   const counts = async (userId: string) => {
     const [p] = await db.execute(o.sql`select (select count(*)::int from media_projects where owner_id = ${userId}) as projects, (select count(*)::int from media_jobs where user_id = ${userId}) as jobs`) as unknown as { projects: number; jobs: number }[];
     return p!;
@@ -128,9 +128,9 @@ describe.skipIf(!url)('media entry from a work (Studio IA v2 S6)', () => {
 
   it('picked photos that are all gone → refused (nothing made, no other photos swapped in); a bad entry is not kept; too many ids are cut to PHOTOS_MAX', async () => {
     const before = await counts(who.a.id);
-    const gone = await rpc('createMediaProject', [{ source: 'work', workId: work.a, mediaIds: [photo.b1, photo.aLoose], entry: { intent: 'cover', origin: 'showcase' }, aspect: '4:5', duration: 20, title: 'x' }], who.a);
+    const gone = await rpc('createMediaProject', [{ source: 'work', workId: work.a, mediaIds: [photo.b1, photo.aLoose], entry: { intent: 'cover', origin: 'showcase' }, aspect: '1:1', duration: 20, title: 'x' }], who.a);
     expect(gone.data).toMatchObject({ code: 'BAD_INPUT', error: 'The photos you picked aren’t in this work anymore. Reload and pick again.' });
-    const many = await rpc('createMediaProject', [{ source: 'work', workId: work.a, mediaIds: [...Array.from({ length: 25 }, () => crypto.randomUUID()), photo.a1], aspect: '4:5', duration: 20, title: 'x' }], who.a);
+    const many = await rpc('createMediaProject', [{ source: 'work', workId: work.a, mediaIds: [...Array.from({ length: 25 }, () => crypto.randomUUID()), photo.a1], aspect: '1:1', duration: 20, title: 'x' }], who.a);
     expect(many.data).toMatchObject({ code: 'BAD_INPUT' }); // a1은 21번째라 잘렸고, 남은 20개는 이 작품 사진이 아니다
     expect(await counts(who.a.id)).toEqual(before);
     const bad = await create(who.a, { workId: work.a, mediaIds: [photo.a2], entry: { intent: 'banner', origin: 'showcase' } });
@@ -160,7 +160,7 @@ describe.skipIf(!url)('media entry from a work (Studio IA v2 S6)', () => {
   });
 
   it('someone else’s work or photos: the work is refused, their photos never get in', async () => {
-    const r = await rpc('createMediaProject', [{ source: 'work', workId: work.b, mediaIds: [photo.b1], aspect: '4:5', duration: 20, title: 'x', entry: { intent: 'cover', origin: 'showcase' } }], who.a);
+    const r = await rpc('createMediaProject', [{ source: 'work', workId: work.b, mediaIds: [photo.b1], aspect: '1:1', duration: 20, title: 'x', entry: { intent: 'cover', origin: 'showcase' } }], who.a);
     expect(r.data).toMatchObject({ code: 'NOT_FOUND' });
     const mine = await create(who.b, { workId: work.b, mediaIds: [photo.a1, photo.b1] });
     expect(await assetsOf(mine.id)).toEqual([photo.b1]);

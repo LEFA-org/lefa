@@ -1,5 +1,5 @@
 // Studio IA v2 S6 · 작품에서 Media Lab으로 (D22 D1 · D2 · D3): /studio/media/new?source=work&work=W&intent=cover&origin=showcase&media=… 는 Setup부터 열리고
-// (Source는 그 작품 · 비율 4:5 · 고른 사진 한 장), 주소를 열거나 새로고침해도 프로젝트 · 내보내기 작업이 생기지 않는다 → "Create project"를 눌러야 고른 사진만 담긴 프로젝트가 생기고
+// (Source는 그 작품 · 비율 1:1 · 고른 사진 한 장), 주소를 열거나 새로고침해도 프로젝트 · 내보내기 작업이 생기지 않는다 → "Create project"를 눌러야 고른 사진만 담긴 프로젝트가 생기고
 // 들어온 길(intent · origin)이 남는다. 남의 작품 · 남의 사진 · 갤러리 밖 사진 · 모르는 값은 버리고 남의 작품 이름을 보이지 않는다.
 // 목록 /studio/media?work=W: 탭 Edit jobs · Results, 작품 필터 칩 · 고르기, 카드의 작품 이름 / Standalone · Continue, Brands 보조 링크. 남의 작품 id로 거르면 무시.
 // axe(다크 · 라이트, 애니메이션이 끝난 뒤) · 휴대폰 390px(가로 넘침 없음 · 44px).
@@ -104,14 +104,14 @@ export default {
     const warm = ['/studio/media/new', '/studio/media', '/studio/media/projects/00000000-0000-4000-8000-000000000000/edit', '/studio/media/projects/00000000-0000-4000-8000-000000000000/quick'];
     for (let round = 0; round < 2; round++) for (const path of warm) await p.goto(`${base}${path}`, { waitUntil: 'networkidle' });
 
-    // 1. 작품에서 들어온 주소: Setup부터, Source는 그 작품 · 고른 사진 한 장(남의 사진 · 갤러리 밖 · 모르는 값은 버린다) · 비율 4:5. 열거나 새로고침해도 아무것도 생기지 않는다
+    // 1. 작품에서 들어온 주소: Setup부터, Source는 그 작품 · 고른 사진 한 장(남의 사진 · 갤러리 밖 · 모르는 값은 버린다) · 비율 1:1. 열거나 새로고침해도 아무것도 생기지 않는다
     const media = [photos[1], 'junk', theirs, loose, photos[1]].join(',');
     await p.goto(entryUrl(work, `&media=${media}&back=https://example.com/&flow=v2`), { waitUntil: 'networkidle' });
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor({ timeout: 20000 });
     const src = p.getByTestId('media-entry-source'); await src.waitFor();
     expect((await src.innerText()).includes(`From ${workTitle} · Cover image`), `the source line: ${await src.innerText()}`);
     expect((await p.getByTestId('media-entry-photos').innerText()).trim() === '1 photo you picked', `chosen photos: ${await p.getByTestId('media-entry-photos').innerText()}`);
-    expect(await p.getByRole('radio', { name: /4:5/ }).isChecked(), 'the cover starts at 4:5');
+    expect(await p.getByRole('radio', { name: /1:1/ }).isChecked(), 'the cover starts at 1:1');
     expect(await p.getByLabel('Project name').inputValue() === workTitle, 'the name is the work’s');
     expect(!(await p.content()).includes('example.com'), 'a return address from the URL was used');
     expect(await p.getByTestId('media-entry-back').getAttribute('href') === `/studio/projects/${work}?tab=showcase`, 'the breadcrumb back to the work (server-made)');
@@ -137,7 +137,7 @@ export default {
     const assets = sqlRun(`select string_agg(media_id::text, ',') from media_project_assets where project_id = '${mp}' and kind <> 'model'`);
     expect(assets === photos[1], `the project has other photos: ${assets}`);
     const row = sqlRun(`select entry::text || ' ' || aspect || ' ' || template || ' ' || work_id from media_projects where id = '${mp}'`);
-    expect(row === `{"intent": "cover", "origin": "showcase"} 4:5 detail_reveal ${work}`, `the project row: ${row}`);
+    expect(row === `{"intent": "cover", "origin": "showcase"} 1:1 detail_reveal ${work}`, `the project row: ${row}`);
     expect(counts().endsWith('/0'), `making the project spent the limit: ${counts()}`);
 
     // 4. 목록: 독립 작업 하나를 더 둔다 → Edit jobs 탭 · Standalone · Continue · Brands 보조 링크, ?work=로 그 작품 것만

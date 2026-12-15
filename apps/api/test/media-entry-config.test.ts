@@ -1,6 +1,6 @@
 // Studio IA v2 S6 · 작품에서 Media Lab으로 들어오는 주소 (lib/media-entry-config): 모르는 값은 버리고, 돌아갈 주소는 서버가 만들고, 사진 id는 모양만 본다
 import { describe, expect, it } from 'vitest';
-import { cleanEntry, cleanMediaIds, entryBack, entryTemplate, parseEntry } from '../src/lib/media-entry-config';
+import { ENTRY_PRESETS, cleanEntry, cleanMediaIds, entryBack, entryTemplate, parseEntry } from '../src/lib/media-entry-config';
 import { PHOTOS_MAX } from '../src/lib/media-project-config';
 
 const W = '3f2b8a6e-1c4d-4e5f-9a0b-1c2d3e4f5a6b';
@@ -46,6 +46,10 @@ describe('cleanEntry and entryTemplate', () => {
     expect(cleanEntry({ intent: 'x', origin: 'showcase' })).toBeNull();
     expect(cleanEntry('cover')).toBeNull();
     expect(cleanEntry(null)).toBeNull();
+  });
+
+  it('starting aspect: covers and gallery images are square (the 4:3 card crop keeps most of them), promos are 9:16', () => {
+    expect([ENTRY_PRESETS.cover.aspect, ENTRY_PRESETS.gallery.aspect, ENTRY_PRESETS.promo.aspect]).toEqual(['1:1', '1:1', '9:16']);
   });
 
   it('a photo template only when photos were picked: a still starts from that photo, a promo from the template that fits the count', () => {

@@ -16,11 +16,12 @@ export type EntryParams = Entry & { workId: string; mediaIds: string[] };
 
 /**
  * 목적마다의 처음 값. TBD — 사람이 정하지 않은 임시값.
- * still: 정지 이미지(표지 · 갤러리 사진)를 만들 작업인지 — 사진이 있으면 사진 한 장을 보여 주는 템플릿으로 시작한다
+ * still: 정지 이미지(표지 · 갤러리 사진)를 만들 작업인지 — 사진이 있으면 사진 한 장을 보여 주는 템플릿으로 시작한다.
+ * 정지 이미지는 1:1 (작품 카드는 4:3으로 잘라 보여서 4:5는 높이의 60%만 보인다), 홍보는 9:16
  */
 export const ENTRY_PRESETS: Record<EntryIntent, { aspect: MediaProjectAspect; still: boolean; label: string }> = {
-  cover: { aspect: '4:5', still: true, label: 'Cover image' },
-  gallery: { aspect: '4:5', still: true, label: 'Gallery image' },
+  cover: { aspect: '1:1', still: true, label: 'Cover image' },
+  gallery: { aspect: '1:1', still: true, label: 'Gallery image' },
   promo: { aspect: '9:16', still: false, label: 'Promo video' },
 };
 
