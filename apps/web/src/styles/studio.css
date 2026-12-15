@@ -37,6 +37,9 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-conv[data-failed] .ult-progress { display: none; }
 
 /* ── 목록 (프로젝트 · 게시물) */
+/* 상태 탭(QueryTabs)과 그 탭이 거른 내용(탭 패널): 바깥 lf-stack과 같은 20px 간격 */
+.lf-querytabs, .lf-querytabs__panel.ult-tab-panel { gap: 20px; }
+.lf-querytabs__panel.ult-tab-panel { padding-top: 0; }
 .lf-sp__tablewrap { border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); overflow-x: auto; }
 .lf-sp__table th { background: var(--color-bg-surface-2); white-space: nowrap; } /* 머리글은 한 줄 — 일본어 "リンク"가 좁은 칸에서 두 줄로 눌리지 않게 */
 /* 휴대폰: 전역 규칙(.lf-table → block)이 표를 상자 폭으로 눌러 "링크" · "공개 범위"가 한 글자씩 쌓인다. 표는 제 폭을 지키고 .lf-sp__tablewrap이 옆으로 민다 */

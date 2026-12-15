@@ -57,57 +57,59 @@ export default function StudioProjects() {
     <div className="lf-stack" style={{ gap: 20 }}>
       <RefreshWhile active={busy} ms={3000} />
       <div className="lf-row lf-row--between lf-row--wrap"><h1 className="lf-title">{t('Works')}</h1>
-        <div className="lf-row"><LinkButton href="/studio/import/new" icon={<Import size={16} />}>{t('Import')}</LinkButton><LinkButton href="/studio/projects/new" variant="primary" icon={<Plus size={16} />}>{t('New work')}</LinkButton></div></div>
+        {/* E2: 모델 버전 올리기는 Create 메뉴에서 여기로 (작품을 고르는 ?pick=upload는 그대로) */}
+        <div className="lf-row lf-row--wrap"><LinkButton href="/studio/projects?pick=upload" icon={<Upload size={16} />}>{t('Upload model version')}</LinkButton><LinkButton href="/studio/import/new" icon={<Import size={16} />}>{t('Import')}</LinkButton><LinkButton href="/studio/projects/new" variant="primary" icon={<Plus size={16} />}>{t('New work')}</LinkButton></div></div>
       {picking && <Alert tone="info" title={t('Pick a work to upload a new model version')} />}
-      <QueryTabs name="status" value={tab} label={t('Work status')} tabs={[['all', t('All'), counts.all], ['draft', t('Draft'), counts.draft], ['published', t('Published'), counts.published], ...(counts.private || tab === 'private' ? [['private', t('Private'), counts.private] as [string, string, number]] : []), ['archived', t('Archived'), counts.archived]]} />
-      <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <QuerySearch value={q} placeholder={t('Search your works')} />
-        <QuerySelect name="sort" value={sort === 'edited' ? '' : sort} label={t('Sort')} options={[['', t('Last edited')], ['title', t('Title')], ['feedback', t('Most feedback')]]} />
-      </div>
-      {picked.length > 0 && (
-        <div className="lf-sp__bulk" role="region" aria-label={t('Selected works')}>
-          <b>{t('{n} selected', { n: picked.length })}</b>
-          <PublishSelected list={toPublish} onDone={(failed) => setSel(new Set(failed))} />
-          <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>{t('Clear selection')}</Button>
+      <QueryTabs name="status" value={tab} label={t('Work status')} tabs={[['all', t('All'), counts.all], ['draft', t('Draft'), counts.draft], ['published', t('Published'), counts.published], ...(counts.private || tab === 'private' ? [['private', t('Private'), counts.private] as [string, string, number]] : []), ['archived', t('Archived'), counts.archived]]}>
+        <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
+          <QuerySearch value={q} placeholder={t('Search your works')} />
+          <QuerySelect name="sort" value={sort === 'edited' ? '' : sort} label={t('Sort')} options={[['', t('Last edited')], ['title', t('Title')], ['feedback', t('Most feedback')]]} />
         </div>
-      )}
-      {list.length === 0 ? (counts.all === 0
-        ? <EmptyState title={t('No works yet')} description={t('A work holds your photos, the 3D model and its versions, and the feedback people leave on it.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
-        : <EmptyState title={t('No works match')} description={t('Try another word or status.')} actions={<LinkButton href="/studio/projects">{t('Clear filters')}</LinkButton>} />) : (
-        <div className="lf-sp__tablewrap">
-          <table className="lf-table lf-sp__table">
-            <thead><tr><th className="lf-sp__check"><Checkbox aria-label={t('Select all')} checked={picked.length === list.length} indeterminate={picked.length > 0 && picked.length < list.length} onChange={(e) => setSel(e.currentTarget.checked ? new Set(list.map((p) => p.id)) : new Set())} /></th><th>{t('Work')}</th><th>{t('Status')}</th><th>{t('Visibility')}</th><th>{t('Links')}</th><th>{t('Model')}</th><th>{t('Updated')}</th><th aria-label={t('Actions')} /></tr></thead>
-            <tbody>{list.map((p) => {
-              const edit = picking ? `/studio/projects/${p.id}/versions#upload` : `/studio/projects/${p.id}`;
-              return (
-                <tr key={p.id} data-selected={sel.has(p.id) || undefined}>
-                  <td className="lf-sp__check"><Checkbox aria-label={t('Select {title}', { title: p.title })} checked={sel.has(p.id)} onChange={(e) => toggle(p.id, e.currentTarget.checked)} /></td>
-                  <td><Link href={edit} className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{p.cover && <img src={p.cover} alt="" />}</span><span className="lf-sp__name"><b className="lf-clamp1" style={{ fontWeight: 500 }}>{p.title}</b><span className="lf-caption">{p.category ? t(p.category) : p.kind === 'buildable' ? t('Buildable') : t('Showcase')}</span></span></Link></td>
-                  <td><StatusTag status={p.status} /></td>
-                  <td><VisibilityCell p={p} /></td>
-                  <td>{p.links ? t.plural(p.links, 'link') : <span className="lf-caption">—</span>}</td>
-                  <td><ModelCell p={p} /></td>
-                  <td className="lf-caption">{recent(t, p.updatedAt)}</td>
-                  <td className="lf-sp__actions">
-                    <LinkButton href={edit} size="sm" variant="secondary">{picking ? t('Upload') : t('Edit')}</LinkButton>
-                    <RowMenu label={t('More for {title}', { title: p.title })}>
-                      <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit details')}</MenuItem>
-                      <MenuItem icon={<Upload size={16} />} onClick={() => router.push(`/studio/projects/${p.id}/versions#upload`)}>{t('Model versions')}</MenuItem>
-                      <MenuItem icon={<ExternalLink size={16} />} onClick={() => router.push(`/projects/${p.id}`)}>{t('View page')}</MenuItem>
-                      <MenuSeparator />
-                      {p.status === 'published'
-                        ? <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'draft'))}>{t('Unpublish')}</MenuItem>
-                        : <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'published'))}>{t('Publish')}</MenuItem>}
-                      {p.status !== 'archived' && <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'archived'))}>{t('Archive')}</MenuItem>}
-                      <MenuItem icon={<Trash2 size={16} />} onClick={async () => { if (await ask({ title: t('Delete “{title}”? This can’t be undone.', { title: p.title }), confirmLabel: t('Delete') })) void act(() => deleteProject(p.id)); }}>{t('Delete')}</MenuItem>
-                    </RowMenu>
-                  </td>
-                </tr>
-              );
-            })}</tbody>
-          </table>
-        </div>
-      )}
+        {picked.length > 0 && (
+          <div className="lf-sp__bulk" role="region" aria-label={t('Selected works')}>
+            <b>{t('{n} selected', { n: picked.length })}</b>
+            <PublishSelected list={toPublish} onDone={(failed) => setSel(new Set(failed))} />
+            <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>{t('Clear selection')}</Button>
+          </div>
+        )}
+        {list.length === 0 ? (counts.all === 0
+          ? <EmptyState title={t('No works yet')} description={t('A work holds your photos, the 3D model and its versions, and the feedback people leave on it.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} />
+          : <EmptyState title={t('No works match')} description={t('Try another word or status.')} actions={<LinkButton href="/studio/projects">{t('Clear filters')}</LinkButton>} />) : (
+          <div className="lf-sp__tablewrap">
+            <table className="lf-table lf-sp__table">
+              <thead><tr><th className="lf-sp__check"><Checkbox aria-label={t('Select all')} checked={picked.length === list.length} indeterminate={picked.length > 0 && picked.length < list.length} onChange={(e) => setSel(e.currentTarget.checked ? new Set(list.map((p) => p.id)) : new Set())} /></th><th>{t('Work')}</th><th>{t('Status')}</th><th>{t('Visibility')}</th><th>{t('Links')}</th><th>{t('Model')}</th><th>{t('Updated')}</th><th aria-label={t('Actions')} /></tr></thead>
+              <tbody>{list.map((p) => {
+                const edit = picking ? `/studio/projects/${p.id}/versions#upload` : `/studio/projects/${p.id}`;
+                return (
+                  <tr key={p.id} data-selected={sel.has(p.id) || undefined}>
+                    <td className="lf-sp__check"><Checkbox aria-label={t('Select {title}', { title: p.title })} checked={sel.has(p.id)} onChange={(e) => toggle(p.id, e.currentTarget.checked)} /></td>
+                    <td><Link href={edit} className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{p.cover && <img src={p.cover} alt="" />}</span><span className="lf-sp__name"><b className="lf-clamp1" style={{ fontWeight: 500 }}>{p.title}</b><span className="lf-caption">{p.category ? t(p.category) : p.kind === 'buildable' ? t('Buildable') : t('Showcase')}</span></span></Link></td>
+                    <td><StatusTag status={p.status} /></td>
+                    <td><VisibilityCell p={p} /></td>
+                    <td>{p.links ? t.plural(p.links, 'link') : <span className="lf-caption">—</span>}</td>
+                    <td><ModelCell p={p} /></td>
+                    <td className="lf-caption">{recent(t, p.updatedAt)}</td>
+                    <td className="lf-sp__actions">
+                      <LinkButton href={edit} size="sm" variant="secondary">{picking ? t('Upload') : t('Edit')}</LinkButton>
+                      <RowMenu label={t('More for {title}', { title: p.title })}>
+                        <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit details')}</MenuItem>
+                        <MenuItem icon={<Upload size={16} />} onClick={() => router.push(`/studio/projects/${p.id}/versions#upload`)}>{t('Model versions')}</MenuItem>
+                        <MenuItem icon={<ExternalLink size={16} />} onClick={() => router.push(`/projects/${p.id}`)}>{t('View page')}</MenuItem>
+                        <MenuSeparator />
+                        {p.status === 'published'
+                          ? <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'draft'))}>{t('Unpublish')}</MenuItem>
+                          : <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'published'))}>{t('Publish')}</MenuItem>}
+                        {p.status !== 'archived' && <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'archived'))}>{t('Archive')}</MenuItem>}
+                        <MenuItem icon={<Trash2 size={16} />} onClick={async () => { if (await ask({ title: t('Delete “{title}”? This can’t be undone.', { title: p.title }), confirmLabel: t('Delete') })) void act(() => deleteProject(p.id)); }}>{t('Delete')}</MenuItem>
+                      </RowMenu>
+                    </td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        )}
+      </QueryTabs>
     </div>
   );
 }

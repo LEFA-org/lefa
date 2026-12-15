@@ -1,6 +1,6 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
-import { DropdownMenu, IconButton, NativeSelect, Progress, Stepper, Tab, TabList, Tabs } from 'ultima-ds';
+import { DropdownMenu, IconButton, NativeSelect, Progress, Stepper, Tab, TabList, TabPanel, Tabs } from 'ultima-ds';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { useT, type T } from '@/lib/i18n';
 import type { Progress as ConvProgress } from '@api/lib/queries/studio';
@@ -59,11 +59,13 @@ function useQuery() {
   };
 }
 
-export function QueryTabs({ name, value, tabs, label }: { name: string; value: string; tabs: [string, string, number?][]; label: string }) {
+/** 주소의 ?name=으로 거르는 탭. 거른 내용(children)은 탭 패널 안에 — 고른 탭의 aria-controls가 가리키는 곳이다. 패널 안에 검색칸 · 표가 있어 패널 자체는 Tab 정지점이 아니다 */
+export function QueryTabs({ name, value, tabs, label, children }: { name: string; value: string; tabs: [string, string, number?][]; label: string; children: ReactNode }) {
   const set = useQuery();
   return (
-    <Tabs value={value} defaultValue={tabs[0]![0]} onValueChange={(v) => set({ [name]: v === tabs[0]![0] ? null : v })}>
+    <Tabs value={value} defaultValue={tabs[0]![0]} onValueChange={(v) => set({ [name]: v === tabs[0]![0] ? null : v })} className="lf-stack lf-querytabs">
       <TabList aria-label={label}>{tabs.map(([v, l, n]) => <Tab key={v} value={v} count={n}>{l}</Tab>)}</TabList>
+      <TabPanel value={value} tabIndex={-1} className="lf-stack lf-querytabs__panel">{children}</TabPanel>
     </Tabs>
   );
 }
