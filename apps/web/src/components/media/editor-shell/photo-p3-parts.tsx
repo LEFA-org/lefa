@@ -137,8 +137,8 @@ export function StepsBody() {
       )}
 
       <div className="lf-p1-sec">
-        <span className="lf-mi-label">{t('Ending')}</span>
-        <SegmentedControl<'free' | 'instructions'> aria-label={t('Ending')} size="md" fullWidth className="lf-p3-seg" value={(tech.ending === 'custom' ? '' : tech.ending) as 'free'}
+        <span className="lf-mi-label">{t.ctx('Ending', 'segment')}</span>
+        <SegmentedControl<'free' | 'instructions'> aria-label={t.ctx('Ending', 'segment')} size="md" fullWidth className="lf-p3-seg" value={(tech.ending === 'custom' ? '' : tech.ending) as 'free'}
           options={[{ value: 'free', label: t('Free technique') }, { value: 'instructions', label: t('Full instructions'), disabled: !linkOk && tech.ending !== 'instructions' }]}
           onValueChange={(v) => { if (v !== tech.ending) run((x) => setEnding(x, v), (x) => { const r = techniqueOf(x)?.result; return r ? r.startFrame + Math.floor(r.durationFrames * C.carousel.frameAt) : null; }); }} />
         <span className="lf-caption" data-testid="steps-ending-line">{tech.ending === 'custom' ? t('Your own closing line is in Words. Pick an Ending to use it instead.')

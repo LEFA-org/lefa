@@ -29,7 +29,16 @@ async function loadImage(url: string): Promise<Loaded> {
   const W0 = probe.naturalWidth; const H0 = probe.naturalHeight;
   const k = Math.min(1, QUICK_EDIT_CONFIG.previewMaxSide / Math.max(W0, H0));
   try {
-    const img = await createImageBitmap(blob, { imageOrientation: 'from-image', resizeWidth: Math.max(1, Math.round(W0 * k)), resizeHeight: Math.max(1, Math.round(H0 * k)), resizeQuality: 'high' });
+    const w = Math.max(1, Math.round(W0 * k)); const h = Math.max(1, Math.round(H0 * k));
+    let img = await createImageBitmap(blob, { imageOrientation: 'from-image', resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+    // 크기 옵션을 무시하는 브라우저(iOS Safari 등)는 원본 크기로 준다 — 한 번만 캔버스로 줄인다. 방향은 <img>가 바로잡아 둔 것을 그린다
+    if (Math.abs(img.width - w) > 1 || Math.abs(img.height - h) > 1) {
+      img.close();
+      const small = document.createElement('canvas'); small.width = w; small.height = h;
+      const sctx = small.getContext('2d'); if (!sctx) throw new Error('canvas');
+      sctx.imageSmoothingQuality = 'high'; sctx.drawImage(probe, 0, 0, w, h);
+      try { img = await createImageBitmap(small); } finally { small.width = 0; } // iOS는 캔버스 메모리를 늦게 놓는다 — 다 쓴 캔버스는 바로 비운다
+    }
     URL.revokeObjectURL(src);
     return { img, W0, H0, blob, url: null };
   } catch {
@@ -145,11 +154,11 @@ export function QuickEdit({ projectId, photo, name, index, total, onClose }: {
     ctx.fillStyle = '#fff'; for (const [x, y] of [[f.x, f.y], [f.x + f.w, f.y], [f.x, f.y + f.h], [f.x + f.w, f.y + f.h]] as const) ctx.fillRect(x - 5, y - 5, 10, 10);
   }, [loaded, s, box, showOriginal]);
 
-const speak = useRef(false); const [said, setSaid] = useState('');
+  const speak = useRef(false); const [said, setSaid] = useState('');
   const edit = (fn: (s: QuickState, W: number, H: number) => QuickState, say = false) => { if (size && !busy) { speak.current = say; setS((x) => fn(x, size.width, size.height)); } };
-  // 키보드 · 단추로 바꾼 것은 화면 읽기에 한 줄로 알린다 (끌기마다 말하지 않게)
+  // 키보드 · 단추로 바꾼 것은 화면 읽기에 한 줄로 알린다 (끌기마다 말하지 않게). 위치 = 틀 가운데가 사진의 어디인가 (방향키로 옮겼을 때 새 자리를 듣는다)
   const ratioLabel = (a: QuickAspect) => (a === 'original' ? t.ctx('Original', 'shape') : a);
-  useEffect(() => { if (speak.current) { speak.current = false; setSaid(t('{shape} · zoom {zoom}% · turned {deg}°', { shape: ratioLabel(s.aspect), zoom: Math.round(s.zoom * 100), deg: s.rotate })); } }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (speak.current) { speak.current = false; setSaid(t('{shape} · zoom {zoom}% · turned {deg}° · position {x}% across, {y}% down', { shape: ratioLabel(s.aspect), zoom: Math.round(s.zoom * 100), deg: s.rotate, x: Math.round(s.cx * 100), y: Math.round(s.cy * 100) })); } }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   const move = (dx: number, dy: number) => edit((x, W, H) => nudge(x, dx * QUICK_EDIT_CONFIG.nudge, dy * QUICK_EDIT_CONFIG.nudge, W, H), true);
   const zoomBy = (d: number) => edit((x, W, H) => zoomTo(x, Math.round((x.zoom + d) * 100) / 100, W, H), true);
   const rotate = () => edit((x, W, H) => turn(x, W, H), true);

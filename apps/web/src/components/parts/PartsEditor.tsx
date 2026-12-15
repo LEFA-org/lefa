@@ -225,8 +225,8 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
               <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Estimated cost')}</h2><Tag color="warning">{t('Estimate')}</Tag></div>
               {prices ? <EstimateSummary e={parts.estimate} onMore={() => setEstimating(true)} /> : <p className="lf-caption">{t('Prices aren’t connected yet, so there are no estimates. The parts list and exports still work.')}</p>}
             </section>
-            <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t('Exports')}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Exports')}</h2>
+            <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t.ctx('Exports', 'parts')}>
+              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t.ctx('Exports', 'parts')}</h2>
               <p className="lf-caption">{t('Wanted List (XML) — for BrickLink › Wanted › Upload. Unconfirmed lines carry a note.')}</p>
               <p className="lf-caption">{t('CSV — part, colour, quantity, BrickLink ID and status.')}</p>
               {parts.exports30d > 0 && <p className="lf-caption">{t('Visitors exported this list {n} times in the last 30 days.', { n: t.num(parts.exports30d) })}</p>}

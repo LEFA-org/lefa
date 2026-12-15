@@ -227,6 +227,30 @@ export default {
     await p.getByText('Deleted from your account').first().waitFor({ timeout: 10000 });
     expect(gallery().split(',')[0] === result, 'deleting the saved copy took the photo off the work');
 
+    // 9b. 홍보물(intent=promo)에서 온 작업: 결과 화면은 고른 것 없이 열린다 — 저장해도 Apply는 꺼져 있고, 직접 고르면 켜진다 (스펙 §5.1-5). 적용하지는 않는다
+    const galleryNow = gallery();
+    await p.goto(`${base}/studio/media/new?source=work&work=${work}&intent=promo&origin=showcase&media=${photos[2]}`, { waitUntil: 'networkidle' });
+    await p.getByTestId('media-entry-source').waitFor({ timeout: 20000 });
+    await p.getByRole('button', { name: 'Create project' }).click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]+\/(edit|check|quick)/, { timeout: 30000 });
+    const mpPromo = /projects\/([0-9a-f-]+)\//.exec(p.url())[1];
+    await openExport(p, base, `/studio/media/projects/${mpPromo}`);
+    await p.getByRole('radio', { name: 'Still image' }).click();
+    await p.getByRole('radio', { name: 'PNG' }).click();
+    const promoJob = await startExport(p);
+    await p.getByTestId('export-panel').getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
+    await p.getByTestId('apply-open-page').click();
+    await p.waitForURL(new RegExp(`/exports/${promoJob}`));
+    const promoPanel = p.getByTestId('apply-panel'); await promoPanel.waitFor({ timeout: 30000 });
+    await p.getByTestId('apply-save').click(); await p.getByTestId('apply-saved').waitFor({ timeout: 30000 });
+    const choices = promoPanel.getByRole('radio');
+    expect(await choices.count() === 2, `the promo result offers ${await choices.count()} choices`);
+    for (let i = 0; i < 2; i++) expect(!(await choices.nth(i).isChecked()), 'a promo result starts with something chosen');
+    expect(await p.getByTestId('apply-run').isDisabled(), 'Apply is on before the owner chooses for a promo');
+    await promoPanel.getByRole('radio', { name: /Add to gallery/ }).check({ force: true });
+    expect(!(await p.getByTestId('apply-run').isDisabled()), 'Apply stays off after the owner chose');
+    expect(gallery() === galleryNow, 'a promo result reached the work before the owner applied it');
+
     // 10. 휴대폰 390px: 결과 화면 · 사진·3D 탭 — 가로 넘침 없음, 누르는 칸 44px
     const phone = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await phone.addCookies([{ name: 'lefa_session', value: cookie, url: base }, { name: 'lefa_theme', value: 'dark', url: base }]);

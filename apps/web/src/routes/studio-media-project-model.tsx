@@ -11,6 +11,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
+import { sceneName } from '@/lib/media/scene-name';
 import { useRouter } from '@/lib/navigation';
 import type { SwapReport } from '@api/lib/media-scene';
 import type { load } from '@api/loaders/studio-media-project-model';
@@ -38,12 +39,12 @@ function impactLines(t: T, r: SwapReport): { tone: 'danger' | 'warning' | 'succe
     if (x.directions && !x.whole) out.push({ tone: 'warning', text: t('Submodel directions you set go back to Default'), sub: [where, t('Those submodels are not in the new version.')].filter(Boolean).join(' · ') });
   }
   for (const c of r.camera) {
-    out.push({ tone: 'warning', text: c.cutOff ? t('{scene}: part of the model may be outside the frame', { scene: t(c.name) }) : t('{scene}: check the camera framing', { scene: t(c.name) }),
+    out.push({ tone: 'warning', text: c.cutOff ? t('{scene}: part of the model may be outside the frame', { scene: sceneName(t, { name: c.name }) }) : t('{scene}: check the camera framing', { scene: sceneName(t, { name: c.name }) }),
       sub: t('This scene has {n} saved for the old model size.', { n: t.plural(c.keyframes, 'camera keyframe') }) });
   }
   // Quick "Camera"(D10)가 확대하는 디테일(시작 · 끝 시점, 예전 To)이 새 버전에 없다 — 그 컷은 Auto로 돈다
   if (r.cameraPaths?.length) out.push({ tone: 'warning', text: t.plural(r.cameraPaths.length, 'camera cut to check', 'camera cuts to check'),
-    sub: [r.cameraPaths.map((c) => t(c.name)).join(', '), t('The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.')].join(' · ') });
+    sub: [r.cameraPaths.map((c) => sceneName(t, { name: c.name })).join(', '), t('The detail these cuts zoom to isn’t in the new version, so they use Auto until you pick another detail.')].join(' · ') });
   if (!r.removed.length) out.push({ tone: 'success', text: t('Every animation and label still finds its parts') });
   return out;
 }

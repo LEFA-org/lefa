@@ -177,7 +177,7 @@ export const importing: Catalog = {
   '{n} of {total} couldn’t be created': '{total}件中{n}件を作成できませんでした', failed: '失敗',
   'work|count label': '作品', 'works|count label': '作品', 'post imported|count label': 'インポートした投稿', 'posts imported|count label': 'インポートした投稿',
   'photo imported|count label': 'インポートした写真', 'photos imported|count label': 'インポートした写真', 'photo|count label': '写真', 'photos|count label': '写真', 'failed|count label': '失敗',
-  'Added {photos} to your work': '作品に{photos}を追加', 'Post draft': '投稿の下書き', 'New work · draft': '新しい作品 · 下書き', Updated: '更新済み', 'Not created': '未作成',
+  'Added {photos} to your work': '作品に{photos}を追加', 'Post draft': '投稿の下書き', 'New work · draft': '新しい作品 · 下書き', 'Updated|status': '更新済み', 'Not created': '未作成',
   'Drafts aren’t public yet': '下書きはまだ公開されていません', 'Open each work in Studio to add a 3D model or parts list if you have one, then publish.': 'スタジオで各作品を開き、3Dモデルやパーツリストがあれば追加してから公開してください。',
   'Retry failed items': '失敗した項目を再試行', 'View drafts': '下書きを見る', 'Import more creations': 'さらに作品をインポート',
 
