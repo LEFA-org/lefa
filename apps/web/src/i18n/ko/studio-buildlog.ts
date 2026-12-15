@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 
 export const studioBuildlog: Catalog = {
   'Build Log · {n}': '제작 기록 · {n}개',
-  'Progress posts linked to this work. Published ones show on its page, newest first.': '이 작품에 연결한 진행 게시물이며, 공개한 글은 작품 페이지에 최신순으로 보여요.',
+  'Progress posts linked to this work. Published ones show on its page.': '이 작품에 연결한 진행 게시물이며, 공개한 글은 작품 페이지에 보여요.',
   'Write a build log entry': '제작 기록 쓰기',
   'See all · {n}': '모두 보기 · {n}개',
   'No build log yet': '아직 제작 기록 없음',

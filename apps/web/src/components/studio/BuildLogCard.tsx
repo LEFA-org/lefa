@@ -17,7 +17,7 @@ export function BuildLogCard({ projectId, total, rows }: { projectId: string; to
     <section className="lf-panel lf-bl" aria-labelledby="bl-title" data-testid="build-log-card" data-empty={total === 0 || undefined}>
       <div className="lf-bl__head">
         <h2 id="bl-title" className="lf-h2">{total > 0 ? t('Build Log · {n}', { n: total }) : t('Build Log')}</h2>
-        <p className="lf-caption">{t('Progress posts linked to this work. Published ones show on its page, newest first.')}</p>
+        <p className="lf-caption">{t('Progress posts linked to this work. Published ones show on its page.')}</p>
       </div>
       {total === 0 ? (
         <div className="lf-bl__empty">

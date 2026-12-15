@@ -20,7 +20,8 @@ export async function load({ params, sp }: LoadArgs) {
   const v = await requireViewer(`/studio/projects/${id}`);
   const p = await projectById(v.id, id);
   if (!p || !p.isOwner) notFound();
-  const [own, extras, versions, changes, links] = await Promise.all([projectPhotos(p.id), projectEditExtras(p.id), versionsFor(v.id, p.id), mediaChanges(p.id), sourcesFor(p.id)]);
+  // buildLog: 개요 탭 "제작 기록" 카드 (D23) — 소유자 확인(위의 notFound) 뒤에 읽고, 쿼리도 글쓴이 = 나로 한 번 더 좁힌다
+  const [own, extras, versions, changes, links, buildLog] = await Promise.all([projectPhotos(p.id), projectEditExtras(p.id), versionsFor(v.id, p.id), mediaChanges(p.id), sourcesFor(p.id), buildLogFor(v.id, p.id, BUILDLOG_CARD.rows)]);
   const externalLinks = await ownerLinks(p.id); // 판매 · 받기 링크 (S1 · components/studio/ExternalLinks)
   // Parts 탭 (D3 · PT01 ~ PT06): 부품 확인 · 어림값 · 버전 상태. prices: 시세가 연결돼 있는지 (아니면 어림값 대신 그렇다고 말한다)
   // refusedSync: Litor가 오래된 base로 보내 거절된 마지막 Sync ("Someone was ahead", lib/refused-syncs) — 주인이 보낸 것만
@@ -29,7 +30,6 @@ export async function load({ params, sp }: LoadArgs) {
   const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).
   // returned: Media Lab에서 돌아온 주소(?from=media&mp=)의 작업 — 내 것이고 이 작품에 이어진 것일 때만 (아니면 조용히 무시)
-  const buildLog = await buildLogFor(v.id, p.id, BUILDLOG_CARD.rows); // 개요 탭 "제작 기록" 카드 (D23)
   const mediaJobs = await workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false });
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;

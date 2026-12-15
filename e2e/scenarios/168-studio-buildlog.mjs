@@ -58,7 +58,7 @@ export default {
       const card = p.getByTestId('build-log-card');
       await card.waitFor();
       expect(await card.getByRole('heading', { level: 2 }).innerText() === 'Build Log · 5', `the heading is not “Build Log · 5”: ${await card.getByRole('heading', { level: 2 }).innerText()}`);
-      await card.getByText('Progress posts linked to this work. Published ones show on its page, newest first.').waitFor();
+      await card.getByText('Progress posts linked to this work. Published ones show on its page.').waitFor();
       const rows = card.getByRole('list', { name: 'Build Log entries' }).getByRole('listitem');
       expect(await rows.count() === 3, `the card does not show 3 entries: ${await rows.count()}`);
       const titles = (await rows.locator('b').allInnerTexts()).map((s) => s.trim());
