@@ -170,3 +170,4 @@ import { mediaPhysicalP2 } from './ko/media-physical-p2'; Object.assign(ko, medi
 import { mediaPhysicalP3 } from './ko/media-physical-p3'; Object.assign(ko, mediaPhysicalP3); // Media Lab 실물 창작자 P3: Technique Tutorial · Photo carousel (단계 설명 · 부품 줄 · 슬라이드 내보내기)
 import { mediaPhysicalP1 } from './ko/media-physical-p1'; Object.assign(ko, mediaPhysicalP1); // Media Lab 실물 창작자 P1: Build Timelapse · Before & After (Build Log 사진으로 시작)
 import { mediaPhysicalHowto } from './ko/media-physical-howto'; Object.assign(ko, mediaPhysicalHowto); // Media Lab 실물 창작자 "How to shoot": 사진 템플릿 여섯 개의 촬영 안내 (체크리스트 · 표 · 샷 목록)
+import { studioShowcase } from './ko/studio-showcase'; Object.assign(ko, studioShowcase); // Studio IA v2 사진·3D 탭: 사진 · 표지 · 순서 · 3D 모델 (S4)

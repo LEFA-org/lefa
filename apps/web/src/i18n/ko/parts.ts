@@ -37,7 +37,7 @@ export const parts: Catalog = {
   'Reading parts from version {v}…': '버전 {v}의 부품을 읽고 있어요…',
   'You can leave this page — it keeps going.': '이 페이지를 떠나도 계속 진행돼요.',
   'No parts list yet': '아직 부품 목록이 없어요',
-  'Upload a 3D model in Showcase and Lefa reads its parts.': 'Showcase에서 3D 모델을 올리면 Lefa가 부품을 읽어요.',
+  'Upload a 3D model in Showcase and Lefa reads its parts.': '사진·3D 탭에서 3D 모델을 올리면 Lefa가 부품을 읽어요.',
   'Couldn’t read the parts': '부품을 읽지 못했어요',
   'The parts list couldn’t be made': '부품 목록을 만들지 못했어요',
   'The model shows fine, but its parts couldn’t be read. Try again, or upload the file again.': '모델은 잘 보이지만 부품을 읽지 못했어요. 다시 해 보거나 파일을 다시 올려 주세요.',
