@@ -10,7 +10,7 @@ import { Alert, Button, IconButton, Progress, Tag, useToast } from '@/ui';
 import { cancelMedia, mediaDownloaded } from '@/actions/media';
 import { retryExport } from '@/actions/media-export';
 import { useConfirm } from '@/components/Confirm';
-import { SaveToAccount, downloadSaved, previewUrl } from '@/components/media/SavedOutput';
+import { SaveToAccount, downloadSaved, previewUrl, useSaveOutput } from '@/components/media/SavedOutput';
 import { LinkButton } from '@/components/LinkButton';
 import type { Loaded } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -24,6 +24,7 @@ import {
 } from '@api/lib/media-export';
 import type { load } from '@api/loaders/studio-media-project-job';
 import { exportPanelHref } from './ExportPanel';
+import { ApplyToWork } from './ApplyToWork';
 import { CarouselResult, type CarouselFiles } from './CarouselResult';
 import { asZip, slidesFromZip } from '@/lib/media/carousel';
 import { carouselSlides } from '@api/lib/media-scene/photo-p3';
@@ -77,7 +78,7 @@ function carouselSteps(s: JobState): { id: string; label: string; status: 'done'
 
 /** 작업 하나 (부르는 쪽이 key={job.id}로 — Try again이 다른 작업으로 옮겨 가면 상태 기계가 처음부터) */
 export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, onPhase, header }: Props) {
-  const { job, settings: v2, source, saved, space, frozen } = data;
+  const { job, settings: v2, source, saved, space, frozen, apply } = data;
   const p = source.project;
   const t = useT(); const { toast } = useToast(); const confirm = useConfirm();
   const panel = variant === 'panel';
@@ -140,6 +141,9 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
   const format = (run?.format ?? job.format);
   const fmt = format === 'webm' ? 'WebM' : format.toUpperCase();
   const name = fileName(p.title, job.aspect, format);
+  // 작품에 이어진 작업의 정지 이미지 결과 (Studio IA v2 S7): 페이지에서 "작품에 쓰기" 칸이 보관 단추를 갖는다 (보관 칸과 같은 진행 · 오류를 본다)
+  const saver = useSaveOutput(job.id, file?.blob ?? null, name, refresh);
+  const applyHere = !!apply && still && !carousel;
   // 이 기기의 파일, 없으면 계정에 보관한 사본 (ML-027)
   const download = () => { if (file) saveFile(file.blob, name); else if (saved) downloadSaved(saved); else return; void mediaDownloaded(job.id); };
   const remote = !file && missing && saved ? previewUrl(saved) : null;
@@ -240,7 +244,13 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
       {!still && file && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
     </div>
   ) : missing ? <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert> : null;
-  const storage = !carousel && (file || missing) && <SaveToAccount jobId={job.id} blob={file?.blob ?? null} name={name} saved={saved} space={space} onChanged={refresh} />;
+  const storage = !carousel && (file || missing) && <SaveToAccount jobId={job.id} blob={file?.blob ?? null} name={name} saved={saved} space={space} onChanged={refresh} saver={applyHere && !panel ? saver : undefined} />;
+  const applyBox = applyHere && (file || missing || saved) && (panel
+    ? <LinkButton href={`${project}/exports/${job.id}`} size="lg" full icon={<ImageIcon size={16} />} data-testid="apply-open-page">{t('Use it in {work}', { work: apply!.work.title })}</LinkButton>
+    : <ApplyToWork apply={apply!} saved={saved} saver={saver} blob={file?.blob ?? null} resultUrl={file?.url ?? (saved ? previewUrl(saved) : null)} mediaProjectId={p.id}
+        intent={p.entry?.intent ?? null} origin={p.entry?.origin ?? null} sample={p.source === 'sample' || !!p.model?.sample} madeFrom={p.hasModel ? p.model?.version ?? null : null} refresh={refresh} />);
+  // 영상 결과는 아직 갤러리에 넣지 않는다 (스펙 §4.3 — 이미지 결과만) — 작품에 이어진 작업이면 그렇다고 알린다
+  const videoNote = !panel && !still && !carousel && p.work && <p className="lf-caption" data-testid="apply-video-note">{t('Videos can’t go in the gallery yet. Download it to post it yourself.')}</p>;
   const failedBox = failed && <>
     {phase === 'failed' && !state.failure?.interrupted ? (
       <section className="lf-mxj__failed" role="alert">
@@ -303,7 +313,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
         </div>
         {rendering && <>{stepList}{keepOpen}<p className="lf-caption">{t('Cancelled and failed exports don’t count toward your monthly limit.')}</p></>}
         {elsewhereBox}
-        {phase === 'succeeded' && <>{fontNote}{downloadRow}{storage}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
+        {phase === 'succeeded' && <>{fontNote}{downloadRow}{storage}{applyBox}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
         {failedBox}
         {version}
       </div>
@@ -367,7 +377,9 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
             <p className="lf-muted">{meta}. {kept}</p>
             {fontNote}
             {downloadRow}
+            {videoNote}
           </section>
+          {applyBox}
           {storage}
           <section className="lf-mpanel" aria-labelledby="mj-next">
             <H2 id="mj-next" className="lf-mpanel__title">{t('What next?')}</H2>

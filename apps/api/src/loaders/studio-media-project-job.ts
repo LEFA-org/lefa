@@ -1,7 +1,7 @@
 import { requireViewer } from '@api/lib/auth';
 import { exportSettingsOf, exportSource, frozenSnapshot } from '@api/lib/media-export-jobs';
 import { getJob } from '@api/lib/media-jobs';
-import { outputSpace, savedOutputs } from '@api/lib/media-outputs';
+import { applyView, outputSpace, savedOutputs } from '@api/lib/media-outputs';
 import { mediaV2On } from '@api/lib/media-v2';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -18,5 +18,9 @@ export async function load({ params }: LoadArgs) {
   const [src, frozen] = await Promise.all([exportSource(v.id, params.id), frozenSnapshot(v.id, job!.id)]);
   if (!src) notFound();
   // saved: 계정에 보관한 사본 (없으면 null — 기본은 이 기기에만), space: 보관 공간 (ML-027)
-  return { job: job!, settings: settings!, source: src!, saved: (await savedOutputs(v.id, [job!.id]))[job!.id] ?? null, space: await outputSpace(v.id), frozen };
+  const saved = (await savedOutputs(v.id, [job!.id]))[job!.id] ?? null;
+  // apply: 작품에 이어진 작업의 정지 이미지 결과면 "작품에 쓰기"(Studio IA v2 S7) — 그 작품의 지금 표지 · 갤러리 · 버전과 이 결과로 이미 넣은 사진. 작품이 내 것이 아니면 null
+  const work = src!.project.work;
+  const apply = work && job!.kind === 'image' ? await applyView(v.id, work.id, saved?.id ?? null, job!.id) : null;
+  return { job: job!, settings: settings!, source: src!, saved, space: await outputSpace(v.id), frozen, apply };
 }

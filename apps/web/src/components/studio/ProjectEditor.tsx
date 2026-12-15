@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Blocks, Box, Camera, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
@@ -82,10 +82,12 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
  * 고르기(테두리)와 표지(별 배지)는 다르다 — 골라도 표지는 그대로이고, 표지는 Set as cover로만 바뀐다(누를 때 본 표지를 함께 보내 다른 탭이 바꿨으면 쓰지 않는다).
  * 순서: 끌어 놓기 · 고른 줄의 ↑ ↓ · 어느 줄에서나 Alt+↑/↓ · ⋯의 Move up / Move down(휴대폰은 끌지 않고). 표지를 빼면 다음 표지가 누구인지 먼저 묻는다.
  * 3D 모델을 고르면 modelStage(미리보기) · modelPanel(버전 · 올리기) · modelSide(방문자용 3D 표시)를 보인다 — 뒤 둘은 폼 칸이 있어 늘 그려 두고 숨긴다.
- * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5 · Touch up — 열면 이 화면 대신 QuickEdit, 닫으면 연 단추로 초점) · Media Lab에서 편집(S7)이 들어올 자리다
+ * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5 · Touch up — 열면 이 화면 대신 QuickEdit, 닫으면 연 단추로 초점) · Media Lab에서 편집(S7)이 들어올 자리다.
+ * onMediaLab: 사진의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
  */
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
+  onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {
@@ -119,7 +121,8 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
     refocus.current = null;
   });
   // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료 → 모델
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(pick);
+  useEffect(() => { if (pick) setChosen(pick); }, [pick]);
   // 다듬기를 적용한 뒤 새로 읽기 전에는 새 사진이 목록에 없다 — 그동안은 바뀌기 전 사진(같은 줄)을 고른 채로 (표지로 튀지 않게)
   const swapped = useRef<{ to: string; from: string } | null>(null);
   const want = chosen && swapped.current?.to === chosen && !shown.some((m) => m.id === chosen) ? swapped.current.from : chosen;
@@ -238,6 +241,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
     <div className="lf-row lf-row--wrap lf-sc__actions" role="group" aria-label={t('Actions for {name}', { name: name(item, at) })}>
       {kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Crop size={16} />} data-touchup onClick={() => touchUp(item)}>{t('Touch up')}</Button>}
       {item.id !== coverId && kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Star size={16} />} loading={pending} onClick={() => makeCover(item)}>{t('Set as cover')}</Button>}
+      {onMediaLab && kindOf(item) === 'photo' && <Button variant="ghost" leadingIcon={<Clapperboard size={16} />} onClick={() => onMediaLab(item, name(item, at))} data-testid="sc-media-lab">{t('Edit in Media Lab')}</Button>}
       <Button variant="ghost" leadingIcon={<Download size={16} />} onClick={() => download(item)}>{t('Download original')}</Button>
       <Button variant="ghost" leadingIcon={<Trash2 size={16} />} disabled={pending} onClick={() => remove(item)}>{t('Remove from this work')}</Button>
     </div>
@@ -308,6 +312,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
                   {n < shown.length - 1 && <MenuItem className="lf-sc__menuitem" icon={<ArrowDown size={16} />} hint={t('to {n}', { n: n + 2 })} disabled={pending} onClick={() => moveTo(n, n + 1, 'pick')}>{t('Move down')}</MenuItem>}
                   {m.id !== coverId && k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Star size={16} />} disabled={pending} onClick={() => makeCover(m)}>{t('Set as cover')}</MenuItem>}
                   {k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Crop size={16} />} onClick={() => touchUp(m)}>{t('Touch up')}</MenuItem>}
+                  {onMediaLab && k === 'photo' && <MenuItem className="lf-sc__menuitem" icon={<Clapperboard size={16} />} onClick={() => onMediaLab(m, label)}>{t('Edit in Media Lab')}</MenuItem>}
                   <MenuItem className="lf-sc__menuitem" icon={<Download size={16} />} onClick={() => download(m)}>{t('Download original')}</MenuItem>
                   <MenuSeparator />
                   <MenuItem className="lf-sc__menuitem" icon={<Trash2 size={16} />} danger disabled={pending} onClick={() => remove(m)}>{t('Remove from this work')}</MenuItem>

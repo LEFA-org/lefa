@@ -75,3 +75,55 @@ export function entryTemplate(intent: EntryIntent, images: number): string | nul
 
 /** 고른 사진이 하나도 그 작품 갤러리에 없을 때 (createProject가 거절한다 — 다른 사진으로 바꿔 담지 않는다) */
 export const ENTRY_PHOTOS_GONE = 'The photos you picked aren’t in this work anymore. Reload and pick again.';
+
+// ── Studio IA v2 S7 · 왕복: 작품 → Media Lab → (적용) → 작품. 숫자는 TBD — 사람이 정하지 않은 임시값
+export const RETURN_CONFIG = {
+  /** 작품 화면이 돌아올 자리(탭 · 고른 자료 · 스크롤)를 기억하는 시간 (분) */
+  restoreMinutes: 15,
+  /** 사진·3D 탭의 "이 작품의 편집 작업" 줄 수 */
+  jobRows: 3,
+  /** 적용 화면의 지금 / 적용하면 그림 줄에 보이는 사진 수 */
+  compareThumbs: 5,
+};
+
+/** 진입 주소 (작품 화면의 Edit in Media Lab · Make a promo). 값은 parseEntry가 다시 거른다 */
+export function entryHref(e: EntryParams): string {
+  const q = new URLSearchParams({ source: 'work', work: e.workId, intent: e.intent, origin: e.origin });
+  if (e.mediaIds.length) q.set('media', e.mediaIds.join(','));
+  return `/studio/media/new?${q}`;
+}
+
+/** 편집기 위 막대의 ← 작품: 들어온 길의 탭 + 어느 작업에서 왔는지 (작품 화면은 mp가 내 것이고 그 작품에 이어진 것일 때만 쓴다) */
+export const workReturnHref = (workId: string, origin: EntryOrigin, mediaProjectId: string, item?: string | null) =>
+  `${entryBack(workId, origin)}&from=media&mp=${mediaProjectId}${item ? `&item=${item}` : ''}`;
+
+/** 작품 화면이 sessionStorage에 남기는 돌아올 자리 */
+export const returnKey = (workId: string) => `lefa:work-return:${workId}`;
+export type WorkReturn = { tab: string; sel: string | null; y: number; at: number };
+/** 남긴 값 → 돌아올 자리. 모양이 틀렸거나 restoreMinutes가 지났으면 null (미래 시각도 버린다) */
+export function readReturn(raw: string | null | undefined, now: number): WorkReturn | null {
+  if (!raw) return null;
+  let v: unknown; try { v = JSON.parse(raw); } catch { return null; }
+  if (!v || typeof v !== 'object') return null;
+  const { tab, sel, y, at } = v as Record<string, unknown>;
+  if (typeof tab !== 'string' || !/^[a-z]{1,20}$/.test(tab) || typeof at !== 'number' || !Number.isFinite(at)) return null;
+  if (at > now || now - at > RETURN_CONFIG.restoreMinutes * 60_000) return null;
+  return { tab, sel: typeof sel === 'string' && sel.length <= 40 ? sel : null, y: typeof y === 'number' && Number.isFinite(y) && y > 0 ? Math.round(y) : 0, at };
+}
+
+/**
+ * 적용하면 갤러리가 어떻게 되는지 (적용 화면의 Now / After — 서버 applyOutputToWork와 같은 규칙):
+ * 표지로 사용 = 결과가 갤러리 맨 앞 + 표지 (옛 표지는 갤러리에 남는다). 갤러리에 추가 = 맨 뒤 (이미 있으면 그대로), 표지가 없던 작품이면 표지
+ */
+export function afterApply(ids: string[], coverId: string | null, resultId: string, as: 'cover' | 'gallery'): { ids: string[]; coverId: string } {
+  if (as === 'cover') return { ids: [resultId, ...ids.filter((x) => x !== resultId)], coverId: resultId };
+  return { ids: ids.includes(resultId) ? ids : [...ids, resultId], coverId: coverId ?? resultId };
+}
+
+/** 그림 줄에 보일 것: 앞에서 n개. 보이지 않는 곳에 결과가 있으면 마지막 칸을 결과로 바꾸고 그 앞이 생략됐다고 알린다 */
+export function compareStrip(ids: string[], n: number, focus?: string): { ids: string[]; gap: boolean } {
+  if (ids.length <= n) return { ids, gap: false };
+  const head = ids.slice(0, n);
+  if (!focus || head.includes(focus) || !ids.includes(focus)) return { ids: head, gap: false };
+  return { ids: [...ids.slice(0, n - 1), focus], gap: true };
+}

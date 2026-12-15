@@ -10,8 +10,10 @@ import type { SaveState } from '@/components/media/editor/useEditor';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import type { T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
+import { workReturnHref } from '@api/lib/media-entry-config';
 import { mediaTourLength } from './MediaTour';
 import type { EditorMode, Shell } from './useShell';
+import '@/styles/media-apply.css';
 
 const SAVE: Record<SaveState, { label: string; icon: ReactNode; tone?: 'danger' | 'warning' }> = {
   saved: { label: 'Saved', icon: <CloudCheck size={16} /> },
@@ -40,6 +42,10 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   const { t, p, d, ed, play, s, title, setRenaming, phone, exportHref, openExport, sameScreen } = sh;
   const router = useRouter();
   const overview = `/studio/media/projects/${p.id}`;
+  // 작품에서 들어온 작업 (Studio IA v2 S7 · FT-IA-C3): ← 작품 이름 — 고친 것을 저장한 뒤 그 작품의 들어온 탭으로 (돌아가기만으로는 갤러리가 바뀌지 않는다). 아니면 지금처럼 개요로
+  const work = p.work && p.entry ? { title: p.work.title, href: workReturnHref(p.work.id, p.entry.origin, p.id) } : null;
+  const back = work?.href ?? overview;
+  const backLabel = work ? t('Back to {work}', { work: work.title }) : t('Back to the project');
   /** 다른 화면으로: 고친 것이 있으면 저장을 끝낸 뒤 */
   const leave = (href: string) => (e: RMouseEvent) => { if (!ed.dirty) return; e.preventDefault(); void ed.flush().then(() => router.push(href)); };
   const href = exportHref();
@@ -57,7 +63,7 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
 
   if (phone) return (
     <header className="lf-ed5-top lf-mle-top" data-phone="">
-      <Link href={overview} onClick={leave(overview)} className="lf-mle-back" aria-label={t('Back to the project')}><ChevronLeft size={22} aria-hidden /></Link>
+      <Link href={back} onClick={leave(back)} className="lf-mle-back" aria-label={backLabel} data-testid="editor-back"><ChevronLeft size={22} aria-hidden /></Link>
       <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
       {tour}{undo}{redo}
       {exportLink}
@@ -66,7 +72,9 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   return (
     <header className="lf-ed5-top lf-mle-top">
       <div className="lf-ed5-top__start">
-        <Link href={overview} onClick={leave(overview)} className="lf-mle-back" aria-label={t('Back to the project')}><ArrowLeft size={18} aria-hidden /></Link>
+        {work
+          ? <Link href={back} onClick={leave(back)} className="lf-mle-back lf-mle-back--work" aria-label={backLabel} data-testid="editor-back"><ArrowLeft size={18} aria-hidden /><span>{work.title}</span></Link>
+          : <Link href={overview} onClick={leave(overview)} className="lf-mle-back" aria-label={backLabel} data-testid="editor-back"><ArrowLeft size={18} aria-hidden /></Link>}
         <nav aria-label={t('Breadcrumb')} className="lf-mle-crumbs"><Link href="/studio/media" onClick={leave('/studio/media')}>{t('Media Lab')}</Link><span aria-hidden>/</span></nav>
         <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
         <Tooltip content={t('Rename')}><IconButton size="md" variant="ghost" aria-label={t('Rename')} icon={<Pencil size={16} />} onClick={() => setRenaming(true)} /></Tooltip>
