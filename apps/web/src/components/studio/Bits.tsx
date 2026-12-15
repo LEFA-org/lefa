@@ -41,7 +41,7 @@ export function ConversionSteps({ c, short = false, detail }: { c: Conv; short?:
     description: i < current ? t('Done') : i === current ? (failed ? <span className="lf-danger-text">{t('Failed')}{detail?.[label] ? <> · {detail[label]}</> : null}</span> : `${c.progress?.pct ?? 0}%`) : i === current + 1 && !failed ? t('Next') : undefined,
   }));
   return (
-    <div className="lf-stack lf-conv" data-failed={failed || undefined} style={{ gap: 12 }}>
+    <div className="lf-stack lf-conv" data-failed={failed || undefined} data-short={short || undefined} style={{ gap: 12 }}>
       <Stepper steps={steps} current={current} aria-label={t('Conversion progress')} />
       {!failed && c.status !== 'ready' && <Progress value={overall(c, short)} label={t('Conversion progress')} />}
     </div>
