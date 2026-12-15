@@ -1,6 +1,7 @@
 // 내 데이터 내보내기 (Figma A01 · Account & privacy, Data download ready).
 // 요청하면 워커가 zip을 만든다: lefa-data.json(계정 · 프로필 · 작품 · 버전 · 게시물 · 댓글 · 팔로우 · 저장 · 부품 목록 · 주문 · Media Lab 프로젝트) + 사진 · 원본 파일.
-// Media Lab 프로젝트는 설정 · 장면 그래프(snapshot) · 파일 목록(이름 · 종류 · 크기 — 사진 · 동영상 · 음원) · 내보낸 기록만 — 결과 영상 · 이미지는 만든 기기에만 있다.
+// Media Lab 프로젝트는 설정 · 장면 그래프(snapshot) · 들어온 길(entry) · 파일 목록(이름 · 종류 · 크기 — 사진 · 동영상 · 음원) · 내보낸 기록만 — 결과 영상 · 이미지는 만든 기기에만 있다.
+// 작품 · 게시물 · 브랜드 로고로 담고 남은 내 media 파일(다듬기 전 원본 등)은 other-files/에, 파생 사진의 원본 · 만든 방법은 derivedMedia에 (0064)
 // 주인이 계정에 보관한 결과(media_outputs)는 목록(mediaOutputs: 이름 · 종류 · 크기 · 기한)으로 — 파일은 Studio › Media에서 받는다
 // 다 되면 메일로 알리고 7일 동안 Settings에서 받는다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
 import { createReadStream, createWriteStream } from 'node:fs';
@@ -76,7 +77,7 @@ export async function buildExport(exportId: string): Promise<void> {
       const photos = await q(sql`select m.id, m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = ${p.id} order by pm.position`);
       p.photos = photos.map((m) => { const path = `posts/${String(p.id).slice(0, 8)}/${m.id}.${String(m.storage_key).split('.').pop()}`; files.push({ path, key: String(m.storage_key) }); return path; });
     }
-    const mediaProjects = await q(sql`select id, title, template, aspect, mode, duration_s, source_kind, status, work_id, brand, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
+    const mediaProjects = await q(sql`select id, title, template, aspect, mode, duration_s, source_kind, status, work_id, entry, brand, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
     for (const m of mediaProjects) {
       m.files = await q(sql`select name, kind, bytes::float8 as bytes, status, created_at, meta->'beats' as beats, meta->>'from' as origin, meta->>'date' as date from media_project_assets where project_id = ${m.id} order by position`);
       // snapshot = 그 내보내기에 얼린 프로젝트 판 (0061 — 예전 작업은 null) · carousel = Photo carousel 내보내기의 슬라이드 수 · 크기 (실물 창작자 P3, 아니면 null)
@@ -89,6 +90,23 @@ export async function buildExport(exportId: string): Promise<void> {
       b.logo = key ? `media-lab-brands/${safe(String(b.name))}-${String(b.id).slice(0, 8)}/logo.${String(key).split('.').pop()}` : null;
       if (key) files.push({ path: String(b.logo), key: String(key) });
     }
+    // 작품 · 게시물 · 브랜드 로고로 담고 남은 내 파일 전부 (0064): 다듬기 전 원본 · 밀려난 파생본 · 갤러리에서 뺀 사진 · Media Lab에 올린 파일 · 프로필 사진 · 적용한 결과 등 → other-files/
+    // derivedMedia = 다듬거나 만든 파일이 어디서 왔는지 (원본 파일 · 만든 방법)
+    const packed = new Map(files.map((f) => [f.key, f.path]));
+    const mine = await q(sql`select id, kind, storage_key, source_media_id, derivation, created_at from media where owner_id = ${uid} order by created_at`);
+    const pathOf = new Map<string, string>();
+    const otherFiles: Row[] = [];
+    for (const m of mine) {
+      const key = String(m.storage_key);
+      let path = packed.get(key);
+      if (!path) {
+        path = `other-files/${m.id}.${key.split('.').pop()}`;
+        files.push({ path, key }); packed.set(key, path);
+        otherFiles.push({ file: path, kind: m.kind, created_at: m.created_at });
+      }
+      pathOf.set(String(m.id), path);
+    }
+    const derivedMedia = mine.filter((m) => m.source_media_id || m.derivation).map((m) => ({ file: pathOf.get(String(m.id)), source_file: m.source_media_id ? pathOf.get(String(m.source_media_id)) ?? null : null, derivation: m.derivation }));
     const data = {
       exportedAt: new Date().toISOString(),
       account: { email: u.email, createdAt: u.createdAt, emailConfirmed: !!u.emailVerifiedAt, googleConnected: !!u.googleSub, notificationPrefs: u.notificationPrefs },
@@ -111,6 +129,7 @@ export async function buildExport(exportId: string): Promise<void> {
       mediaLabActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       mediaOutputs: await q(sql`select file_name as name, kind, format, bytes::float8 as bytes, created_at, expires_at from media_outputs where owner_id = ${uid} and deleted_at is null and expires_at > now() order by created_at`),
       // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
+      otherFiles, derivedMedia,
       shortLinks: await q(sql`select sl.slug, sl.work_id, w.title as work_title, sl.created_at from short_links sl join projects w on w.id = sl.work_id where sl.owner_id = ${uid} order by sl.created_at`),
     };
 
@@ -124,7 +143,8 @@ export async function buildExport(exportId: string): Promise<void> {
     const readme = new ZipPassThrough('README.txt'); zip.add(readme);
     readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab brand presets.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
       'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
-      'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n'), true);
+      'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
+      'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work.\n'), true);
     for (const f of files) {
       const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
       if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다
