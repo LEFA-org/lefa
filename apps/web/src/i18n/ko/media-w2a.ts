@@ -7,7 +7,7 @@ export const mediaW2a: Catalog = {
   'Opened Media Lab': '미디어 랩 열기', 'Accounts that opened any Media Lab screen, once a day.': '미디어 랩 화면을 하나라도 연 계정이에요. 계정마다 하루에 한 번만 집계해요.',
   'Made a project': '편집 작업 만들기', 'Accounts that made a new video project.': '새 영상 편집 작업을 만든 계정이에요.',
   'Brought in files': '파일 담기', 'Accounts whose project got a 3D model, photos, videos, music or a logo — from a work or uploaded.': '편집 작업에 3D 모델, 사진, 영상, 음악, 로고를 담은 계정이에요. 작품에서 가져온 것과 올린 것을 모두 집계해요.',
-  'Played the preview': '미리보기 재생', 'Accounts that pressed play in the Quick or Advanced editor.': '템플릿이나 세부 편집에서 재생을 누른 계정이에요.',
+  'Played the preview': '미리보기 재생', 'Accounts that pressed play in the Quick or Advanced editor.': '템플릿 화면이나 세부 편집 화면에서 재생을 누른 계정이에요.',
   'Started an export': '내보내기 시작', 'Accounts that started making an image or video. Try again counts as a new start.': '이미지나 영상을 만들기 시작한 계정이에요. 다시 시도도 새로 시작한 것으로 집계해요.',
   'Export finished': '내보내기 완료', 'Accounts with at least one finished image or video, including the older turntable maker.': '이미지나 영상을 하나 이상 끝까지 만든 계정이에요. 예전 회전 영상 만들기도 포함해요.',
   'Every Media Lab step is done by a signed-in creator, so each step is compared with the one just before it: of the accounts at the step before, how many also did this one in the period.':

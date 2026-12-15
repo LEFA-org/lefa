@@ -185,6 +185,8 @@ describe('Media Lab catalogs', () => {
     for (const lang of ['ko', 'ja'] as const) {
       const c = CATALOGS[lang];
       expect(new Set([c.Advanced, c.Details, c.Detail]).size).toBe(3);
+      const words = [c.Advanced, c.Details, c.Detail].flatMap((v) => [...new Set(v!.split(' '))]);
+      expect(new Set(words).size, `${lang}: ${words.join(' | ')}`).toBe(words.length);
     }
   });
 
