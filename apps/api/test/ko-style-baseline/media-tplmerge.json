@@ -1,7 +1,0 @@
-[
-  "Opens on a slow turn with the work name, builds the model, then turns to its other side with your name and the part count. Turn the build off for quick cuts of the finished model instead.::chatbot",
-  "Quick cuts instead of the build::chatbot",
-  "Skips the build. Shows quick cuts of the finished model instead.::chatbot",
-  "Your file has no build steps, so this shows the look, not the real order.::chatbot",
-  "the model builds up, or quick cuts of it::chatbot"
-]
