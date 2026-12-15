@@ -9,6 +9,7 @@ import {
   type ProjectSnapshot, type StepNumberStyle,
 } from '@api/lib/media-scene';
 import { ShootTipsEntry } from '@/components/media/shoot/ShootEntries';
+import { rich } from '@/components/DocPage';
 import { ChoosePhotosDialog, useReorder, useRun } from './photo-parts';
 import { useShellContext } from './useShell';
 import '@/styles/media-physical-p3.css';
@@ -137,8 +138,8 @@ export function StepsBody() {
       )}
 
       <div className="lf-p1-sec">
-        <span className="lf-mi-label">{t('Ending')}</span>
-        <SegmentedControl<'free' | 'instructions'> aria-label={t('Ending')} size="md" fullWidth className="lf-p3-seg" value={(tech.ending === 'custom' ? '' : tech.ending) as 'free'}
+        <span className="lf-mi-label">{t.ctx('Ending', 'segment')}</span>
+        <SegmentedControl<'free' | 'instructions'> aria-label={t.ctx('Ending', 'segment')} size="md" fullWidth className="lf-p3-seg" value={(tech.ending === 'custom' ? '' : tech.ending) as 'free'}
           options={[{ value: 'free', label: t('Free technique') }, { value: 'instructions', label: t('Full instructions'), disabled: !linkOk && tech.ending !== 'instructions' }]}
           onValueChange={(v) => { if (v !== tech.ending) run((x) => setEnding(x, v), (x) => { const r = techniqueOf(x)?.result; return r ? r.startFrame + Math.floor(r.durationFrames * C.carousel.frameAt) : null; }); }} />
         <span className="lf-caption" data-testid="steps-ending-line">{tech.ending === 'custom' ? t('Your own closing line is in Words. Pick an Ending to use it instead.')
@@ -176,8 +177,7 @@ export function SlideNav() {
   const step = /^Step (\d+)$/.exec(name);
   return (
     <span className="lf-p3-slidenav" data-testid="slide-nav">
-      <b data-testid="slide-nav-label">{t('Slide {n}', { n: at + 1 })}</b>
-      <span className="lf-caption">{t('of {total} · {name}', { total: slides.length, name: step ? t('Step {n}', { n: Number(step[1]) }) : t(name) })}</span>
+      <span>{rich(t('<0>Slide {n}</0> <1>of {total} · {name}</1>', { n: at + 1, total: slides.length, name: step ? t('Step {n}', { n: Number(step[1]) }) : t(name) }), [(x) => <b data-testid="slide-nav-label">{x}</b>, (x) => <span className="lf-caption">{x}</span>])}</span>
       <span className="lf-p1-acts">
         <IconButton size="lg" variant="secondary" aria-label={t('Previous slide')} icon={<ArrowLeft size={16} />} disabled={at <= 0} onClick={() => go(at - 1)} data-testid="slide-prev" />
         <IconButton size="lg" variant="secondary" aria-label={t('Next slide')} icon={<ArrowRight size={16} />} disabled={at >= slides.length - 1} onClick={() => go(at + 1)} data-testid="slide-next" />

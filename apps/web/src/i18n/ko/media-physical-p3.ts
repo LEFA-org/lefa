@@ -89,7 +89,6 @@ export const mediaPhysicalP3: Catalog = {
   'free technique': 'free technique',
   'instructions link': '설명서 링크',
   'own closing line': '직접 쓴 마지막 줄',
-  'of {total} · {name}': '전체 {total}장 · {name}',
   '{max} steps is the most. Remove one to add another.': '단계는 최대 {max}개예요. 하나를 지우면 더할 수 있어요.',
   '{n} / {max}': '{n} / {max}',
   '{n} slides': '슬라이드 {n}장',

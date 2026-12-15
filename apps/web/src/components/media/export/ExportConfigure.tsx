@@ -25,7 +25,7 @@ import { carouselEstimateMB, carouselSize, carouselSlides, isCarouselAspect, isP
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
-import { DEFAULT_EXPORT, EXPORT_FPS, QUALITY_CARD_CHECKS, checkInput, localRenderNote, maxQualityNote, runExportChecks, type CheckItem, type CopyParams, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
+import { DEFAULT_EXPORT, EXPORT_FPS, QUALITY_CARD_CHECKS, checkInput, localRenderNote, maxQualityNote, runExportChecks, type CheckItem, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
 import type { ActiveJob } from '@api/lib/media-jobs';
 import type { load } from '@api/loaders/studio-media-project-export';
 import '@/styles/media-export.css';
@@ -120,8 +120,6 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   const phone = cap?.mobile ?? false;
   const note = result.estimate ? localRenderNote(result.estimate, phone) : null;
   const limit = cap ? maxQualityNote(cap) : null;
-  /** 이름 없는 파일은 API가 영어 'A file'로 채운다 — 화면 언어로 */
-  const tp = (v?: CopyParams) => (v?.name === 'A file' ? { ...v, name: t('A file') } : v);
   const project = `/studio/media/projects/${p.id}`;
   /** 편집기에서 고치기: 페이지는 편집기로 가는 링크, 패널은 닫기 (이미 편집기 위) */
   const toEditor = (label: string) => (onEdit
@@ -131,7 +129,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   /** 문제 줄의 동작: 여기서 바꾸기(화질 · 형식 · 음악 확인) 또는 고치러 가는 곳 */
   const act = (it: CheckItem) => {
     const a = it.action; if (!a) return null;
-    const label = t(a.label, tp(it.params));
+    const label = t(a.label, it.params);
     if (a.kind === 'set_quality') return <button type="button" className="lf-mx__fix" onClick={() => setQuality(a.value as ExportQuality)}>{label}</button>;
     if (a.kind === 'set_format') {
       return <button type="button" className="lf-mx__fix" onClick={() => { if (a.value === 'png' || a.value === 'jpg') { setKind('image'); setStill(a.value); } else { setKind('video'); setVideo(a.value as 'mp4' | 'webm'); } }}>{label}</button>;
@@ -222,14 +220,14 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
           {result.items.filter((it) => !QUALITY_CARD_CHECKS.includes(it.check)).map((it) => it.check === 'music_rights' ? (
             <li key={it.id} data-state={it.state}>
               <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own this music or have permission to use it.')} />
-              {it.state === 'error' && <span className="lf-caption lf-mx__detail">{t(it.detail ?? '', tp(it.params))}</span>}
+              {it.state === 'error' && <span className="lf-caption lf-mx__detail">{t(it.detail ?? '', it.params)}</span>}
             </li>
           ) : it.check === 'browser' && cap === undefined ? (
             <li key={it.id} data-state="ok"><Loader2 size={18} className="lf-spin" aria-hidden /><span className="lf-stack"><span>{t('Checking this browser…')}</span></span></li>
           ) : (
             <li key={it.id} data-state={it.state}>
               {stateIcon(t, it.state)}
-              <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t(it.title, tp(it.params))}</span>{it.detail && <span className="lf-caption lf-mx__detail">{it.check === 'files' && it.counts ? fileSummary(t, it.counts) : t(it.detail, tp(it.params))}</span>}</span>
+              <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t(it.title, it.params)}</span>{it.detail && <span className="lf-caption lf-mx__detail">{it.check === 'files' && it.counts ? fileSummary(t, it.counts) : t(it.detail, it.params)}</span>}</span>
               {act(it)}
             </li>
           ))}
@@ -257,7 +255,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     </div>
     <div className="lf-mx__foot">
       {variant === 'panel' && usageLine(t, kind, usage)}
-      {result.blocker && <span className="lf-mx__blocker" role="status">{t(result.blocker.text, tp(result.blocker.params))}</span>}
+      {result.blocker && <span className="lf-mx__blocker" role="status">{t(result.blocker.text, result.blocker.params)}</span>}
       {variant === 'page' && <span className="lf-hide-mobile"><LinkButton href={project} variant="ghost">{t('Cancel')}</LinkButton></span>}
       <Button variant="primary" size="lg" fullWidth={variant === 'panel'} leadingIcon={<Upload size={16} />} disabled={!result.canStart || starting || (kind === 'video' && cap === undefined) || (carousel && !slideSize)} loading={starting} onClick={start} data-testid="export-start">{t('Start export')}</Button>
     </div>

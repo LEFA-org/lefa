@@ -42,7 +42,6 @@ export const mediaTour2: Catalog = {
   '{n} close-ups': '클로즈업 {n}개',
   // 고르기 팝오버 · 폰 시트 (TPL03 · TPLM02)
   'Pick the part of your model to look at. Best candidates first.': '가까이 볼 부분을 골라 보세요. 잘 어울리는 것부터 나와요.',
-  'In close-up {n}': '클로즈업 {n}에 있어요',
   'Use the auto pick': '자동으로 고른 것 쓰기',
   'Showing {n} of {total} submodels. Small or hidden groups are left out.': '서브모델 {n}개만 나와요(전체 {total}개). 작거나 가려진 묶음은 빠져요.',
   'Close-ups to choose from': '고를 수 있는 클로즈업',
@@ -52,8 +51,6 @@ export const mediaTour2: Catalog = {
   'The tour starts with a close-up': '투어가 클로즈업부터 시작해요',
   'The tour starts with the whole model': '투어가 모델 전체부터 시작해요',
   'Tour reset to auto': '투어를 자동으로 되돌렸어요',
-  'Close-up {n}: {name}': '클로즈업 {n}: {name}',
-  'Made as {layout}. Auto now picks {auto}.': '만든 구성: {layout}. 지금 자동으로 고르면 {auto} 구성이 돼요.',
   'Your camera views went back to Auto.': '직접 정한 카메라 시점은 자동으로 돌아갔어요.',
   // Details › Camera의 안내 (디테일 칸 스위치 대신 Tour의 클로즈업 수)
   '{name} isn’t a close-up right now, so this cut uses Auto for now. Add a close-up in Tour, or pick another detail.':

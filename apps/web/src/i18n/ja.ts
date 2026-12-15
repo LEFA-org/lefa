@@ -173,3 +173,4 @@ import { studioShowcase } from './ja/studio-showcase'; Object.assign(ja, studioS
 import { mediaEntry } from './ja/media-entry'; Object.assign(ja, mediaEntry); // Studio IA v2 S6: 作品から Media Lab へ (Setup の出どころ行 · v2 オフの案内 · 一覧のタブ · 作品フィルター)
 import { studioQuickEdit } from './ja/studio-quick-edit'; Object.assign(ja, studioQuickEdit); // Studio IA v2 クイック編集 Touch up: 切り抜き · 回転 · 比較 · 元に戻す (S5)
 import { mediaApply } from './ja/media-apply'; Object.assign(ja, mediaApply); // Studio IA v2 S7: Media Lab の往復 (Media Lab で編集 · 編集作業の行 · 結果を作品に使う · 適用の拒否文言)
+import { mediaRefB } from './ja/media-ref-b'; Object.assign(ja, mediaRefB); // 韓国語の後続: 断片をつないでいた呼び出し側を完成した文のキーに (B1~B3 リファクタ一覧)

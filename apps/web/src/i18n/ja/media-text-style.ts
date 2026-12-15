@@ -61,7 +61,6 @@ export const mediaTextStyle: Catalog = {
   'Work title · Parts count': '作品名 · パーツ数',
   'Work title · Creator · Address': '作品名 · クリエイター · アドレス',
   'Needs {what}': '必要な情報: {what}',
-  '{name} added': '{name}を追加しました',
   '1 text clip at {time}. It stays linked to your work.': '{time}にテキストクリップを1つ追加しました。作品の情報とつながっています。',
   '{n} text clips at {time}. They stay linked to your work.': '{time}にテキストクリップを{n}つ追加しました。作品の情報とつながっています。',
   'The {what} line was left out because it isn’t set for this work yet.': 'この作品には{what}の情報がまだないため、その行は省きました。',

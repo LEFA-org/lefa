@@ -19,6 +19,7 @@ import { CHECK_POLL, checkAutoContinues, convertSteps, slowConversion } from '@a
 import type { load } from '@api/loaders/studio-media-project-check';
 import '@/styles/media-w2d.css';
 import { versionSwitchable } from '@/lib/media/model-version';
+import { countText } from '@/lib/media/count-text';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-check');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -65,8 +66,8 @@ export default function MediaProjectCheck() {
     : state === 'failed' && uploaded ? [t('We couldn’t read this file'), t('Nothing was changed. Your original file is still safe.')]
     : state === 'failed' ? [t('We couldn’t read this model'), t('The file may be damaged or use something we can’t read yet. Your work isn’t changed.')]
     : state === 'missing' ? [t('The model version this project used is gone'), t('It was deleted from the work. Start a new project from the work to use its current model.')]
-    : state === 'ready' ? [notes ? t('Your model is ready, with {n}', { n: t.plural(notes, 'note') }) : t('Your model is ready'), notes ? t('You can go on. These only change how the video looks.') : t('Nothing is missing. You can go on.')]
-    : failedFiles.length ? [t('{n} couldn’t be added', { n: t.plural(failedFiles.length, 'file') }), t('The others are ready. You can go on without them.')]
+    : state === 'ready' ? [notes ? countText(t, notes, 'Your model is ready, with {n} note', 'Your model is ready, with {n} notes') : t('Your model is ready'), notes ? t('You can go on. These only change how the video looks.') : t('Nothing is missing. You can go on.')]
+    : failedFiles.length ? [countText(t, failedFiles.length, '{n} file couldn’t be added', '{n} files couldn’t be added'), t('The others are ready. You can go on without them.')]
     : [t('Your files are ready'), t('You can go on.')];
   const facts1 = state === 'ready' ? [m!.parts ? t('{n} parts', { n: t.num(m!.parts) }) : null, facts.steps ? t.plural(facts.steps, 'step') : null, facts.size].filter(Boolean).join(' · ') : '';
 

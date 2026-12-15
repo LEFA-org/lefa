@@ -321,7 +321,7 @@ describe('old Detail Shorts and Gallery Walk projects (aliases)', () => {
 
   it('the names read in Korean and Japanese (Model Tour, the old names for the note)', () => {
     expect([CATALOGS.ko['Model Tour'], CATALOGS.ja['Model Tour']]).toEqual(['모델 투어', 'モデルツアー']);
-    for (const lang of ['ko', 'ja'] as const) for (const key of ['Detail Shorts', 'Gallery Walk', 'Tour', 'Where to look closely', 'Start with a close-up', 'Use the auto pick', 'Reset to auto', 'Close-ups', 'Made as {layout}. Auto now picks {auto}.', 'Your camera views went back to Auto.'])
+    for (const lang of ['ko', 'ja'] as const) for (const key of ['Detail Shorts', 'Gallery Walk', 'Tour', 'Where to look closely', 'Start with a close-up', 'Use the auto pick', 'Reset to auto', 'Close-ups', 'Made as Compact. Auto now picks Walk.', 'Made as Walk. Auto now picks Compact.', 'Your camera views went back to Auto.'])
       expect(CATALOGS[lang][key], `${lang} ${key}`).toBeTruthy();
     expect(CATALOGS.ko['Template changed to {name}']!.replace('{name}', CATALOGS.ko['Model Tour']!)).toBe('모델 투어 템플릿으로 바꿨어요');
   });

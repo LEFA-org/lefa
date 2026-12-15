@@ -1,0 +1,33 @@
+// Media Lab 日本語 · 呼び出し側の整理 (B1 ~ B3 リファクタ一覧): 英語の語順で断片をつないでいた箇所を、完成した文のキーにした。日本語は下書き
+import type { Catalog } from '..';
+
+export const mediaRefB: Catalog = {
+  'This file was removed from Media. Replace it or delete the clip.': 'このファイルはメディアから削除されました。差し替えるか、クリップを削除してください。',
+  'This file is still uploading': 'このファイルはまだアップロード中です',
+  'We can’t use this video clip': 'この動画クリップは使えません',
+  'This video clip is too large': 'この動画クリップは大きすぎます',
+  'This video clip starts after its end': 'この動画クリップの開始位置が終了位置より後ろです',
+  '{n} file couldn’t be added': 'ファイル{n}件を追加できませんでした',
+  '{n} files couldn’t be added': 'ファイル{n}件を追加できませんでした',
+  'Your model is ready, with {n} note': 'モデルの準備ができました。注意点が{n}件あります',
+  'Your model is ready, with {n} notes': 'モデルの準備ができました。注意点が{n}件あります',
+  'Copied text clip': 'テキストクリップをコピーしました',
+  'Copied element': '要素をコピーしました',
+  'Copied music clip': '音楽クリップをコピーしました',
+  'Pasted text clip': 'テキストクリップを貼り付けました',
+  'Pasted element': '要素を貼り付けました',
+  'Pasted music clip': '音楽クリップを貼り付けました',
+  'Title card added': 'タイトルカードを追加しました',
+  'Lower third added': 'ローワーサードを追加しました',
+  'Ending card added': 'エンディングカードを追加しました',
+  'Moved {n} scene end to the beat. Undo puts them back.': 'シーンの終わり{n}か所をビートに合わせました。「元に戻す」で戻せます。',
+  'Moved {n} scene ends to the beat. Undo puts them back.': 'シーンの終わり{n}か所をビートに合わせました。「元に戻す」で戻せます。',
+  '{n} beats · about {bpm} BPM · from the first {s} seconds of the file': 'ファイルの最初の{s}秒から、ビートを{n}個見つけました (約{bpm}BPM)',
+  '{name} · Muted': '{name} · ミュート中',
+  'Made as Compact. Auto now picks Walk.': 'コンパクトの構成で作成しました。今の自動設定ならウォークスルーになります。',
+  'Made as Walk. Auto now picks Compact.': 'ウォークスルーの構成で作成しました。今の自動設定ならコンパクトになります。',
+  'Close-up {n} is now {name}': 'クローズアップ{n}を変更しました: {name}',
+  'In close-up {n}|badge': 'クローズアップ{n}で使用中',
+  '<0>Slide {n}</0> <1>of {total} · {name}</1>': '<0>スライド{n}</0><1>/{total} · {name}</1>',
+  'Ending|segment': 'エンディング',
+};

@@ -6,6 +6,7 @@ import { Button, Progress } from 'ultima-ds';
 import { setMediaAudioBeats } from '@/actions/media-beats';
 import { useT } from '@/lib/i18n';
 import { findBeats } from '@/lib/media/beats';
+import { countText } from '@/lib/media/count-text';
 import { useRouter } from '@/lib/navigation';
 import { BEAT_CONFIG, beatSnapFrames, clipBeatFrames, cutToBeat, type AudioBeats } from '@api/lib/media-scene/beats';
 import type { ProjectAsset } from '@api/lib/media-projects';
@@ -60,7 +61,7 @@ export function BeatSection({ s, clip, asset, projectId, run, locked, compact }:
   const cut = () => {
     const r = cutToBeat(s, beatSnapFrames(clipBeatFrames(s, beatsByAsset(asset ? [asset] : []))));
     if (!r.ok) { setNote({ text: t('No scene ends close enough to a beat. Scene ends move at most {n} s.', { n: BEAT_CONFIG.cutMaxShiftSeconds }), tone: 'info' }); return; }
-    if (run({ type: 'replace', snapshot: r.snapshot })) setNote({ text: t('Moved {n} to the beat. Undo puts them back.', { n: t.plural(r.moved, 'scene end') }), tone: 'info' });
+    if (run({ type: 'replace', snapshot: r.snapshot })) setNote({ text: countText(t, r.moved, 'Moved {n} scene end to the beat. Undo puts them back.', 'Moved {n} scene ends to the beat. Undo puts them back.'), tone: 'info' });
   };
   const size = compact ? 'lg' : 'sm';
   const partial = beats && beats.fileSeconds !== null && beats.analysedSeconds < beats.fileSeconds - 0.01;
@@ -76,8 +77,7 @@ export function BeatSection({ s, clip, asset, projectId, run, locked, compact }:
           </div>
         ) : beats ? (<>
           <p className="lf-caption" style={{ margin: 0 }} data-testid="audio-beats-summary">
-            {t('{n} beats · about {bpm} BPM', { n: beats.beats.length, bpm: Math.round(beats.bpm) })}
-            {partial ? ` · ${t('from the first {n} seconds of the file', { n: Math.round(beats.analysedSeconds) })}` : ''}
+            {partial ? t('{n} beats · about {bpm} BPM · from the first {s} seconds of the file', { n: beats.beats.length, bpm: Math.round(beats.bpm), s: Math.round(beats.analysedSeconds) }) : t('{n} beats · about {bpm} BPM', { n: beats.beats.length, bpm: Math.round(beats.bpm) })}
           </p>
           <p className="lf-caption" style={{ margin: 0 }}>{t('Beats show as marks on the music row of the timeline. Scene and clip edges snap to them while Snap is on.')}</p>
           <div className="lf-mw3e-beats__acts">
