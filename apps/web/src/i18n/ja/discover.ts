@@ -16,7 +16,7 @@ export const discover: Catalog = {
   About: 'Lefa について', Help: 'ヘルプ', Terms: '利用規約', Privacy: 'プライバシー',
   // ギャラリーのツールバー
   '3D available': '3Dあり', Buildable: '組み立て可能', 'Comes with instructions and a parts list': '説明書とパーツリスト付きです',
-  'Sort by': '並べ替え', Sort: '並べ替え', 'Recommended|sort': 'おすすめ順', 'Recent|sort': '新しい順', 'Popular|sort': '人気順', 'New|sort': '新着', 'Remove {name}': '{name}を外す',
+  'Sort by': '並べ替え', Sort: '並べ替え', 'Recommended|sort': 'おすすめ順', 'Recent|sort': '新しい順', 'Popular|sort': '人気順', 'New|sort': '新着', 'Remove {name}|filter': '{name}を外す',
   // 検索
   'Try a tag': 'タグから探す', 'Results for “{q}”': '「{q}」の検索結果', 'Nothing matched “{typed}”, so these are results for “{q}”.': '「{typed}」に一致する結果がないため、「{q}」の結果を表示しています。',
   'Search for “{typed}” instead': '「{typed}」で検索する', 'Result types': '結果の種類', 'No results for “{q}”': '「{q}」の検索結果はありません',
@@ -38,7 +38,7 @@ export const discover: Catalog = {
   '{n} followers': 'フォロワー{n}人', '{name}’s work': '{name}さんの作品',
   // コレクション
   'Delete this collection? The works stay in Saved.': 'このコレクションを削除しますか？作品は保存済みに残ります。', Collections: 'コレクション', Public: '公開', Private: '非公開',
-  'by you · shown on your profile': 'あなたのコレクション・プロフィールに表示', 'by you': 'あなたのコレクション', 'by {name}': '{name}さんのコレクション',
+  'by you · shown on your profile': 'あなたのコレクション・プロフィールに表示', 'by you': 'あなたのコレクション', 'by {name}|collection': '{name}さんのコレクション',
   'Use “Add to a collection” on a work to put it here.': '作品の「コレクションに追加」からここに追加できます。', 'Public collections show on your profile': '公開コレクションはプロフィールに表示されます',
   'Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.': '他の人が見られる作品だけが表示されます。コレクションを削除しても保存は解除されず、作品は保存済みに残ります。',
   'New collection': '新しいコレクション', 'Edit collection': 'コレクションを編集', Create: '作成', Name: '名前', 'Castles to build': '作りたいお城', Description: '説明', 'Who can see it': '公開範囲',
@@ -55,10 +55,9 @@ export const discover: Catalog = {
   'A 3D comment you were mentioned in is no longer available. The post was deleted or made private.': 'あなたがメンションされた3Dコメントは表示できなくなりました。投稿が削除されたか、非公開になりました。',
   'A post you were notified about is no longer available. The post was deleted or made private.': '通知された投稿は表示できなくなりました。投稿が削除されたか、非公開になりました。',
   'A comment you were notified about is no longer available. The post was deleted or made private.': '通知されたコメントは表示できなくなりました。投稿が削除されたか、非公開になりました。',
-  ', a work you saved, was updated to v{version}': '（保存した作品）が v{version} に更新されました', ', a work you saved, was updated': '（保存した作品）が更新されました',
   'and|others': '他', 'Pin {n}': 'ピン {n}', 'New version': '新しいバージョン', Dismiss: '消去', 'Follow back': 'フォローバック',
   // パーツ
-  Parts: 'パーツ', 'BrickLink number not in LDraw (probably {id})': 'LDraw に BrickLink 番号がありません（おそらく {id}）', 'Add to My parts': 'マイパーツに追加', 'Log in to add it': 'ログインして追加',
+  Parts: 'パーツ', 'Add to My parts': 'マイパーツに追加', 'Log in to add it': 'ログインして追加',
   'In My parts': 'マイパーツ内', Used: '中古', 'New|condition': '新品', 'You don’t have this part yet.': 'このパーツはまだ持っていません。', 'Open My parts': 'マイパーツを開く',
   'This number is now LDraw {to}.': 'この番号は現在 LDraw {to} です。', 'Open {to}': '{to}を開く',
   'Search {n} parts from the LDraw library by number (LDraw or BrickLink) or name.': 'LDraw ライブラリの {n} 個のパーツを、番号（LDraw または BrickLink）や名前で検索できます。',

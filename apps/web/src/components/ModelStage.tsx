@@ -454,7 +454,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
           <dl className="lf-facts">
             <dt>{t('Weight')}</dt><dd>{pkg.analysis.estimate ? '≈ ' : ''}{pkg.analysis.weight_g >= 1000 ? `${(pkg.analysis.weight_g / 1000).toFixed(2)} kg` : `${Math.round(pkg.analysis.weight_g)} g`}</dd>
             <dt>{t('Size')}</dt><dd>{(() => { const b = pkg.manifest.model.bounds; return b.max.map((v, i) => Math.round((v - b.min[i]!) / 10)).join(' × ') + ' cm'; })()}</dd>
-            {balance && <><dt>{t('Balance')}{poseId ? ` (${t('this pose')})` : ''}</dt><dd><Tag color={balance.grade === 'stable' ? 'success' : balance.grade === 'marginal' ? 'warning' : 'danger'} dot>{t(BALANCE[balance.grade])}</Tag></dd></>}
+            {balance && <><dt>{poseId ? t('Balance (this pose)') : t('Balance')}</dt><dd><Tag color={balance.grade === 'stable' ? 'success' : balance.grade === 'marginal' ? 'warning' : 'danger'} dot>{t(BALANCE[balance.grade])}</Tag></dd></>}
           </dl>
           {!balance && <p className="lf-caption">{t('No balance check for this model.')}</p>}
           {pkg.analysis.joint_loads && pkg.analysis.joint_loads.length > 0 && (
@@ -587,7 +587,7 @@ function SpotChip({ label, surface }: { label: { name: string; designation: stri
       <span className="lf-swatch" style={{ background: label.rgb, opacity: label.alpha }} />
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500 }}>{label.name}{label.color ? ` · ${label.color}` : ''}</div>
-        <div className="lf-caption">{[label.designation, t('instance {k} of {n}', { k: label.k, n: label.n })].filter(Boolean).join(' · ')}</div>
+        <div className="lf-caption">{label.designation ? t('{designation} · instance {k} of {n}', { designation: label.designation, k: label.k, n: label.n }) : t('instance {k} of {n}', { k: label.k, n: label.n })}</div>
       </div>
     </div>
   );

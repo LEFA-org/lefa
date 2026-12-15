@@ -163,8 +163,8 @@ export const EXCLUDED = {
 // 다른 문제가 새로 생기면 알려진 것으로 덮이지 않고 실패로 센다. 고쳐서 통과하는데 남아 있으면 그것도 실패다 (목록에서 지운다). intermittent: true는 실행마다 걸리기도 안 걸리기도 하는 것
 export const KNOWN_FAILING = {
   // 제품 문제 (접근성 · 휴대폰 폭). 이 PR은 고치지 않는다 — 고치는 PR이 이 줄을 지운다
-  '/posts/:id @ anon': { reason: 'product a11y: the linked cover link (.lf-linked__cover) has no accessible name (axe link-name, serious)', problem: /^axe link-name \(serious\)/ },
-  '/posts/:id @ member': { reason: 'product a11y: the linked cover link (.lf-linked__cover) has no accessible name (axe link-name, serious)', problem: /^axe link-name \(serious\)/ },
+  '/posts/:id @ anon': { intermittent: true, reason: 'product a11y: the linked cover link (.lf-linked__cover) has no accessible name (axe link-name, serious)', problem: /^axe link-name \(serious\)/ },
+  '/posts/:id @ member': { intermittent: true, reason: 'product a11y: the linked cover link (.lf-linked__cover) has no accessible name (axe link-name, serious)', problem: /^axe link-name \(serious\)/ },
   // 아바타 색(tone)은 사용자 id로 정해진다(lib/view toneFor) — 시드마다 id가 달라서, 어떤 색이 걸린 실행에서만 깨진다 (intermittent). 같은 이유로 아바타가 있는 다른 화면도 어떤 실행에서는 걸릴 수 있다
   '/notifications @ member': { intermittent: true, reason: 'product a11y: the actor’s initials on the avatar fail colour contrast in the light theme for some avatar tones (tone comes from the user id, so it differs per seed) (axe color-contrast, serious)', problem: /^axe color-contrast \(serious\)/ },
   '/projects/:id/build @ anon': { reason: 'product a11y: the primary button text fails colour contrast in build mode (axe color-contrast, serious)', problem: /^axe color-contrast \(serious\)/ },

@@ -63,7 +63,7 @@ export default function BuildMode() {
         <Link href={exit} className="lf-build__icon" aria-label={t('Exit build mode')}><X size={22} aria-hidden /></Link>
         <div className="lf-build__title">
           <b>{d.p.title}</b>
-          <span className="lf-caption">v{d.sel.number}{d.sel.isCurrent ? ` · ${t('current')}` : ''} · {t('Step {n}', { n: i + 1 })} {t('of {total}', { total })}</span>
+          <span className="lf-caption">v{d.sel.number}{d.sel.isCurrent ? ` · ${t('current')}` : ''} · {t('Step {n} of {total}', { n: i + 1, total })}</span>
         </div>
         {d.pdf && (
           <button type="button" className="lf-build__pill" aria-pressed={pdf} onClick={() => setPdf(!pdf)}>

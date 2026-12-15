@@ -513,7 +513,7 @@ function PartsTab({ d }: { d: Data }) {
     <div className="lf-stack" style={{ gap: 24 }}>
       <div className="lf-an-kpis">
         <Kpi label={t('Parts list opened')} icon={<Eye size={14} />} value={k.partsOpened.n} delta={cmp(d, k.partsOpened, true)} />
-        <Kpi label={t('Exports')} icon={<Download size={14} />} value={k.partsExports.n} delta={cmp(d, k.partsExports, true)} />
+        <Kpi label={t.ctx('Exports', 'parts')} icon={<Download size={14} />} value={k.partsExports.n} delta={cmp(d, k.partsExports, true)} />
         <Kpi label={t('Wanted List (XML)')} icon={<FileText size={14} />} value={k.partsXml.n} delta={cmp(d, k.partsXml, true)} />
         <Kpi label={t('CSV')} icon={<FileText size={14} />} value={k.partsCsv.n} delta={cmp(d, k.partsCsv, true)} />
       </div>

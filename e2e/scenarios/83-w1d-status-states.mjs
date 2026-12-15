@@ -1,14 +1,14 @@
 // Media Lab v2 · 프로젝트 상태 · 진입 · 예외 화면 (W1D — PRD 4.3 Project 상태, IA /studio/works/:id 진입, D4 MLST, PRD 5 접근성):
-// Work editor의 "Make a video" → 새 프로젝트 2단계에 그 작품이 골라져 있다 → 만들면 개요에 Draft · 편집기 위 막대에도 같은 상태 →
+// Work editor Publish 탭의 "Make a promo"(IA v2 — 머리의 "Make a video"는 없어졌다) → 새 프로젝트 2단계(Setup)에 그 작품이 골라져 있다 → 만들면 개요에 Draft · 편집기 위 막대에도 같은 상태 →
 // 같은 작품으로 다시 오면 "이미 있다" 안내 → 작품 페이지(주인)의 더 보기 메뉴에도 "Make a video" → 보관하면 기본 목록에서 빠지고 Archived 거르기에 → 되돌리기.
 // 남의 · 없는 프로젝트는 Studio 틀 안에서 "You can’t open this project" · 화면 데이터를 못 읽으면 "This page didn’t load" → Try again.
 // 움직임 줄이기: Media 화면의 옮겨 가기는 0s, 도는 표시는 2.4s로 천천히. 손가락 기기: 카드 메뉴 단추 44px. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px.
-// 꺼진 모습(E2E_MEDIA_V2=0): Work editor · 작품 페이지에 "Make a video"가 없다
+// 꺼진 모습(E2E_MEDIA_V2=0): Work editor에 "Make a promo" · "Make a video"가 없고 작품 페이지에 "Make a video"가 없다
 import { AxeBuilder } from '@axe-core/playwright';
 
 const RUN = Date.now().toString(36);
 export default {
-  name: 'Media Lab v2 status and states: Make a video from a work, Draft/Archived status, no access and failed-load pages, reduced motion, touch targets',
+  name: 'Media Lab v2 status and states: Make a promo from a work, Draft/Archived status, no access and failed-load pages, reduced motion, touch targets',
   tags: ['media', 'studio', 'a11y', 'mobile'],
   async run({ p, b, base, expect, ready, artifacts }) {
     const on = process.env.E2E_MEDIA_V2 !== '0';
@@ -29,23 +29,22 @@ export default {
     expect(!!workId, 'no E2E Car work to start from');
 
     if (!on) {
-      await p.goto(`${base}/studio/projects/${workId}`); await p.locator('.lf-se__head').waitFor();
+      await p.goto(`${base}/studio/projects/${workId}?tab=publish`); await p.locator('.lf-se__head').waitFor();
       expect(await p.getByRole('link', { name: 'Make a video' }).count() === 0, 'Work editor shows “Make a video” while the switch is off');
+      expect(await p.getByRole('button', { name: 'Make a promo' }).count() === 0, 'Work editor shows “Make a promo” while the switch is off');
       await p.goto(`${base}/projects/${workId}`); await p.getByRole('button', { name: 'More' }).last().click();
       expect(await p.getByRole('menuitem', { name: 'Make a video' }).count() === 0, 'the work page menu shows “Make a video” while the switch is off');
       await p.keyboard.press('Escape');
       return;
     }
 
-    // 1. Work editor → "Make a video" → 새 프로젝트 2단계, E2E Car가 골라져 있다
-    await p.goto(`${base}/studio/projects/${workId}`);
-    await p.getByRole('link', { name: 'Make a video' }).click();
-    await p.waitForURL((u) => u.pathname === '/studio/media/new' && u.searchParams.get('source') === 'work' && u.searchParams.get('work') === workId);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
-    const picked = p.locator(`input[type=radio][value="${workId}"]`);
-    expect(await picked.isChecked(), 'the work from the Work editor is not picked');
-    await p.getByRole('button', { name: 'Continue' }).click();
+    // 1. Work editor(머리에는 더 이상 영상 단추가 없다) → Publish 탭의 "Make a promo" → 새 프로젝트 2단계(Setup), E2E Car가 출처다
+    await p.goto(`${base}/studio/projects/${workId}?tab=publish`); await p.locator('.lf-se__head').waitFor();
+    expect(await p.locator('.lf-se__headtools').getByRole('link', { name: 'Make a video' }).count() === 0, 'the Work editor header still has “Make a video”');
+    await p.getByRole('button', { name: 'Make a promo' }).click();
+    await p.waitForURL((u) => u.pathname === '/studio/media/new' && u.searchParams.get('source') === 'work' && u.searchParams.get('work') === workId && u.searchParams.get('intent') === 'promo' && u.searchParams.get('origin') === 'publish');
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    expect((await p.getByTestId('media-entry-source').innerText()).startsWith('From '), 'the work from the Work editor is not the source');
     const title = `E2E Car · W1D ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();

@@ -260,7 +260,7 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
                 {hard ? <>
                   <a className="ult-button" data-variant="secondary" data-size="sm" href={xml('rare')} download><Download size={14} aria-hidden /><span className="ult-button__label">{t('Hard to find')} · {t.plural(hard, 'lot')}</span></a>
                   <a className="ult-button" data-variant="secondary" data-size="sm" href={xml('rest')} download><Download size={14} aria-hidden /><span className="ult-button__label">{t('Everything else')} · {t.plural(buys.length - hard, 'lot')}</span></a>
-                </> : <a className="ult-button" data-variant="secondary" data-size="sm" href={xml('all')} download><Download size={14} aria-hidden /><span className="ult-button__label">Wanted List · {t.plural(buys.length, 'lot')}</span></a>}
+                </> : <a className="ult-button" data-variant="secondary" data-size="sm" href={xml('all')} download><Download size={14} aria-hidden /><span className="ult-button__label">{t('Wanted List · {lots}', { lots: t.plural(buys.length, 'lot') })}</span></a>}
               </div>
             </li>
             <li><b>{t('Upload on BrickLink')}</b><span className="lf-caption">{t('Want › Upload. Max prices and conditions are already set.')}</span></li>

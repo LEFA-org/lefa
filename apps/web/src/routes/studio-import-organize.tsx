@@ -246,7 +246,7 @@ function Organize() {
                     </DropdownMenu>
                     <DropdownMenu aria-label={t('Group actions')} width={220} trigger={<IconButton size="sm" variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('Group actions')} />}>
                       {g.mode === 'existing' && <MenuItem onClick={() => setPicking(g.id)}>{t('Change work…')}</MenuItem>}
-                      <MenuItem icon={<X size={16} />} onClick={() => update((gs) => gs.filter((x) => x.id !== g.id), t('Removed the group “{title}”', { title: short(g.title) }))}>{t('Remove group (posts go to Not grouped)')}</MenuItem>
+                      <MenuItem icon={<X size={16} />} onClick={() => update((gs) => gs.filter((x) => x.id !== g.id), t('Removed the group “{title}”', { title: short(g.title) }))}>{t.ctx('Remove group (posts go to Not grouped)', 'menu')}</MenuItem>
                       <MenuItem danger onClick={() => exclude(g.items.map((x) => x.id))}>{t('Leave these posts out')}</MenuItem>
                     </DropdownMenu>
                   </div>

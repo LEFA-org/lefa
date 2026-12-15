@@ -64,7 +64,7 @@ function Article({ d }: { d: Data }) {
           <div className="lf-row lf-postpage__author">
             <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
             <div className="lf-grow" style={{ minWidth: 0 }}>
-              <div className="lf-row" style={{ gap: 8 }}><Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link><Tag color="neutral">{t(KIND_LABEL[p.kind])}</Tag>{p.revision && <Tag color={p.revision.isCurrent ? 'info' : 'neutral'}>v{p.revision.number}{p.revision.isCurrent ? '' : ` · ${t('older version')}`}</Tag>}</div>
+              <div className="lf-row" style={{ gap: 8 }}><Link href={profileHref(p.author)} style={{ fontWeight: 500 }}>{p.author.displayName}</Link><Tag color="neutral">{t(KIND_LABEL[p.kind])}</Tag>{p.revision && <Tag color={p.revision.isCurrent ? 'info' : 'neutral'}>{p.revision.isCurrent ? `v${p.revision.number}` : t('v{n} · older version', { n: p.revision.number })}</Tag>}</div>
               <div className="lf-caption">{t.date(p.createdAt, { month: 'short', day: 'numeric', year: 'numeric' })} · {t.ago(p.createdAt)}{p.editedAt ? ` · ${t('Edited')}` : ''}</div>
               <OriginLine origin={p.origin} />
             </div>
@@ -117,8 +117,8 @@ function Article({ d }: { d: Data }) {
             {!mine && <FollowButton userId={p.author.id} following={p.authorFollowed} size="md" primary full />}
           </section>
           {p.project && (
-            <section className="lf-panel lf-stack lf-linked" aria-label={t('Linked work')}>
-              <span className="lf-caption">{t('Linked work')}</span>
+            <section className="lf-panel lf-stack lf-linked" aria-label={t.ctx('Linked work', 'post')}>
+              <span className="lf-caption">{t.ctx('Linked work', 'post')}</span>
               {p.project.cover && <Link href={`/projects/${p.project.id}`} className="lf-linked__cover"><img src={p.project.cover.url} alt="" /></Link>}
               <b>{p.project.title}</b>
               <div className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}>

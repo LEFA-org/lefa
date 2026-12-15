@@ -47,5 +47,5 @@ export function LineEditCell({ x, st, save }: { x: WantedLineRow; st: LineState;
 export function ResetEdits({ listId, count }: { listId: string; count: number }) {
   const t = useT(); const router = useRouter(); const [pending, start] = useTransition();
   if (!count) return null;
-  return <Button size="sm" variant="ghost" loading={pending} onClick={() => start(async () => { await resetLineEdits(listId); router.refresh(); })}>{t.plural(count, 'edit') + ' · ' + t('Undo all')}</Button>;
+  return <Button size="sm" variant="ghost" loading={pending} onClick={() => start(async () => { await resetLineEdits(listId); router.refresh(); })}>{t('{edits} · Undo all', { edits: t.plural(count, 'edit') })}</Button>;
 }

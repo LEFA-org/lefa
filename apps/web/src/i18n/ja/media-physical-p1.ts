@@ -68,6 +68,7 @@ export const mediaPhysicalP1: Catalog = {
   'Day {n}': 'Day {n}',
   'Open': '開く',
   'Open|scene': 'オープニング',
+  'Title|scene': 'タイトル',
   'Final': 'Final',
   'Title': 'タイトル',
   'Make a progress video': '進捗動画を作る',

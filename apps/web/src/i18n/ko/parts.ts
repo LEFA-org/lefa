@@ -55,7 +55,6 @@ export const parts: Catalog = {
   'Search…': '검색…',
   'No parts match.': '맞는 부품이 없어요.',
   'Showing {n} of {of}': '{n}/{of}개 표시',
-  'lines that need a check first': '확인할 줄이 먼저',
   'The exports have all {n}.': '내보내기에는 {n}개가 모두 들어가요.',
   'No longer in the model': '이제 모델에 없는 줄',
   'You checked these lines, but the current version doesn’t have them. Your choice comes back if the part returns.': '확인했던 줄이지만 지금 버전에는 없어요. 그 부품이 돌아오면 내 선택도 다시 쓰여요.',

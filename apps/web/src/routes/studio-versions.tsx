@@ -36,7 +36,7 @@ function SkippedParts({ list }: { list: { designation: string; count: number }[]
   const total = list.reduce((a, s) => a + s.count, 0);
   return (
     <div className="lf-stack" style={{ gap: 6 }}>
-      <span className="lf-caption">{t('{parts} in the file aren’t known to any parts library and were left out:', { parts: t.plural(total, 'part') })}</span>
+      <span className="lf-caption">{t('Left out because no parts library knows them: {parts}', { parts: t.plural(total, 'part') })}</span>
       <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>{list.slice(0, 30).map((s) => <Tag key={s.designation} color="neutral">{s.designation} × {s.count}</Tag>)}{list.length > 30 && <span className="lf-caption">{t('and {n} more', { n: list.length - 30 })}</span>}</div>
     </div>
   );
@@ -127,7 +127,7 @@ export default function ModelVersions() {
                   <td>{v.status !== 'ready' ? <span className="lf-caption">—</span> : <span>{v.pins}{v.review ? <span className="lf-warning-text"> · {t('{n} to review', { n: v.review })}</span> : null}</span>}</td>
                   <td className="lf-sp__actions">
                     {v.status === 'ready' && !v.isCurrent && <ActionButton action={makeCurrent.bind(null, v.id)}>{t('Set as current')}</ActionButton>}
-                    {v.status === 'ready' && <LinkButton href={`/projects/${p.id}?tab=3d&v=${v.number}`} size="sm" variant="ghost" icon={<Box size={14} />}>{v.isCurrent ? t('View in 3D') : t('View')}</LinkButton>}
+                    {v.status === 'ready' && <LinkButton href={`/projects/${p.id}?tab=3d&v=${v.number}`} size="sm" variant="ghost" icon={<Box size={14} />}>{v.isCurrent ? t('View in 3D') : t.ctx('View', 'button')}</LinkButton>}
                     {v.status !== 'ready' && <span className="lf-caption">{t('Preview')}</span>}
                     <RowMenu label={t('More for v{v}', { v: v.number })}>
                       {v.status === 'ready' && <MenuItem onClick={() => router.push(`/studio/feedback?project=${p.id}&v=${v.number}`)}>{t('Pins on v{v}', { v: v.number })}</MenuItem>}

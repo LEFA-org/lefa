@@ -168,8 +168,11 @@ import { mediaPhysicalP3 } from './ko/media-physical-p3'; Object.assign(ko, medi
 import { mediaPhysicalP1 } from './ko/media-physical-p1'; Object.assign(ko, mediaPhysicalP1); // Media Lab 실물 창작자 P1: Build Timelapse · Before & After (Build Log 사진으로 시작)
 import { mediaPhysicalHowto } from './ko/media-physical-howto'; Object.assign(ko, mediaPhysicalHowto); // Media Lab 실물 창작자 "How to shoot": 사진 템플릿 여섯 개의 촬영 안내 (체크리스트 · 표 · 샷 목록)
 import { studioIaEntry } from './ko/studio-ia-entry'; Object.assign(ko, studioIaEntry); // Studio IA v2 · S3: 만들기 메뉴 · 사이드바 Media Lab · 새 작품 안내 · 가져오기 완료 주 단추
-import { studioBuildlog } from './ko/studio-buildlog'; Object.assign(ko, studioBuildlog); // 스튜디오 작품 화면 개요 탭의 제작 기록 카드 (D23)
 import { studioShowcase } from './ko/studio-showcase'; Object.assign(ko, studioShowcase); // Studio IA v2 사진·3D 탭: 사진 · 표지 · 순서 · 3D 모델 (S4)
 import { mediaEntry } from './ko/media-entry'; Object.assign(ko, mediaEntry); // Studio IA v2 S6: 작품에서 Media Lab으로 (Setup 출처 줄 · v2 꺼짐 안내 · 목록 탭 · 작품 필터)
 import { studioQuickEdit } from './ko/studio-quick-edit'; Object.assign(ko, studioQuickEdit); // Studio IA v2 빠른 편집 Touch up: 자르기 · 돌리기 · 비교 · 원본으로 (S5)
 import { mediaApply } from './ko/media-apply'; Object.assign(ko, mediaApply); // Studio IA v2 S7: Media Lab 왕복 (미디어 랩에서 편집 · 편집 작업 줄 · 결과를 작품에 쓰기 · 적용 거절 문구)
+import { refactorC } from './ko/refactor-c'; Object.assign(ko, refactorC); // 한국어 교정 후속 C: 조각 이어 붙이기 → 완성 문장 키 (스튜디오 · 가져오기 · 부품 · 구매 계획 · 알림 · 운영)
+import { mediaSceneNames } from './ko/media-scene-names'; Object.assign(ko, mediaSceneNames); // Media Lab 장면 이름 ctx 키 (비포 · 애프터 · 마무리 · 타임랩스 · 세그먼트 엔딩)
+import { ctxSplit } from './ko/ctx-split'; Object.assign(ko, ctxSplit); // 화면마다 뜻이 달라 ctx로 나눈 키 (부품 Exports · 가져오기 Result · 게시물 Linked work)
+import { studioBuildlog } from './ko/studio-buildlog'; Object.assign(ko, studioBuildlog); // 스튜디오 작품 화면 개요 탭의 제작 기록 카드 (D23)

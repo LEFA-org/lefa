@@ -130,10 +130,9 @@ export const importing: Catalog = {
   'Group title': 'グループ名', 'AI suggested': 'AI の提案', Suggested: '提案',
   'What to make from this group': 'このグループから作るもの', 'New work': '新しい作品', 'Make it a post': '投稿にする', 'Add to “{title}”': '「{title}」に追加', 'Add to a work…': '作品に追加…',
   'Tick posts, then split them into a new group': '投稿にチェックを入れて、新しいグループに分けます', Split: '分割', 'Merge with': '統合先', Merge: '統合', 'Merge “{title}” into this': '「{title}」をここに統合',
-  'Group actions': 'グループの操作', 'Change work…': '作品を変更…', 'Remove group (posts go to Not grouped)': 'グループを解除（投稿は「未分類」へ）', 'Leave these posts out': 'これらの投稿を除外',
+  'Group actions': 'グループの操作', 'Change work…': '作品を変更…', 'Leave these posts out': 'これらの投稿を除外',
   'Drag posts here': 'ここに投稿をドラッグ', 'Select {title} to split': '{title} を分割対象に選択', Role: '役割', 'New group': '新しいグループ',
   'Not grouped': '未分類', 'Not grouped · {n}': '未分類 · {n}', Exclude: '除外',
-  
   'Every post is in a group.': 'すべての投稿がグループに入っています。', 'Bring back {items}': '{items}を戻す',
   Roles: '役割', 'What each role does': '役割について', Cover: 'カバー', Gallery: 'ギャラリー', 'Build log': '制作記録',
   'The work’s main photo. First in the gallery.': '作品のメイン写真です。ギャラリーの先頭に表示されます。', 'Photos added to the work gallery.': '作品のギャラリーに追加される写真です。',
@@ -145,7 +144,7 @@ export const importing: Catalog = {
   'No works match.': '一致する作品はありません。', Private: '非公開',
 
   // 確認（IMP-08）
-  '{n} added to works': '{n}件を作品に追加', 'Confirm that you own or have permission to post these photos.': 'これらの写真の権利をお持ちか、投稿の許可を得ていることを確認してください。',
+  'Confirm that you own or have permission to post these photos.': 'これらの写真の権利をお持ちか、投稿の許可を得ていることを確認してください。',
   'Every work needs a title.': 'すべての作品にタイトルが必要です。', 'Review your works': '作品を確認', 'Nothing to create': '作成するものがありません',
   'Go back and put at least one post in a group.': '戻って、1つ以上の投稿をグループに入れてください。', 'Back to organize': '整理に戻る',
   'Check the details. Everything is created as a draft — you publish from Studio.': '内容を確認してください。すべて下書きとして作成され、公開はスタジオから行います。',
@@ -178,7 +177,7 @@ export const importing: Catalog = {
   '{n} of {total} couldn’t be created': '{total}件中{n}件を作成できませんでした', failed: '失敗',
   'work|count label': '作品', 'works|count label': '作品', 'post imported|count label': 'インポートした投稿', 'posts imported|count label': 'インポートした投稿',
   'photo imported|count label': 'インポートした写真', 'photos imported|count label': 'インポートした写真', 'photo|count label': '写真', 'photos|count label': '写真', 'failed|count label': '失敗',
-  'Added {photos} to your work': '作品に{photos}を追加', 'Post draft': '投稿の下書き', 'New work · draft': '新しい作品 · 下書き', Updated: '更新済み', 'Not created': '未作成',
+  'Added {photos} to your work': '作品に{photos}を追加', 'Post draft': '投稿の下書き', 'New work · draft': '新しい作品 · 下書き', 'Updated|status': '更新済み', 'Not created': '未作成',
   'Drafts aren’t public yet': '下書きはまだ公開されていません', 'Open each work in Studio to add a 3D model or parts list if you have one, then publish.': 'スタジオで各作品を開き、3Dモデルやパーツリストがあれば追加してから公開してください。',
   'Retry failed items': '失敗した項目を再試行', 'View drafts': '下書きを見る', 'Import more creations': 'さらに作品をインポート',
 
@@ -221,7 +220,7 @@ export const importing: Catalog = {
   'Split into a new group': '新しいグループに分けました',
   'Merged “{from}” into “{into}”': '「{from}」を「{into}」に統合しました',
   'Left out {items}': '{items}を除外しました',
-  'Removed the group “{title}”': 'グループ「{title}」を削除しました',
+  'Removed the group “{title}”': 'グループ「{title}」を解除しました。投稿は「未分類」に移しました',
   'Brought back the left-out posts': '除外した投稿を戻しました',
   'Drop to merge “{from}” into this group': 'ここに置くと「{from}」がこのグループに統合されます',
   'Drag onto another group to merge them': '別のグループの上にドラッグすると統合されます',

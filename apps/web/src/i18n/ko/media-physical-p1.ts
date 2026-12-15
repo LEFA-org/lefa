@@ -52,10 +52,10 @@ export const mediaPhysicalP1: Catalog = {
   'Before': 'Before',
   'After': 'After',
   'Add a photo': '사진 더하기',
-  'Swap Before and After': 'Before와 After 바꾸기',
+  'Swap Before and After': '비포와 애프터 바꾸기',
   'Show Before and After labels': 'Before · After 글자 보이기',
   'A small word on each photo.': '사진마다 작은 글자를 얹어요.',
-  'Before is your first photo and After is your last, until you pick others. They meet in a dissolve.': '다른 사진을 고르기 전까지 Before는 첫 사진, After는 마지막 사진이에요. 둘은 디졸브로 이어져요.',
+  'Before is your first photo and After is your last, until you pick others. They meet in a dissolve.': '다른 사진을 고르기 전까지 비포는 첫 사진, 애프터는 마지막 사진이에요. 둘은 디졸브로 이어져요.',
   'Before & After needs two photos. Add one more to finish.': 'Before & After에는 사진이 두 장 필요해요. 한 장만 더 넣어 주세요',
   'Choose a photo for {which}': '{which} 사진 고르기',
   // 영상 위 글자 · 장면 이름
