@@ -1,11 +1,12 @@
 // 실물 창작자 P3 (Technique Tutorial · Photo carousel): 부품 줄 → 칩 · 설명 줄 수 · 단계 → 장면 · 길이 · 한도 · 번호 · 순서 바꾸기 · Ending · 크레딧 · 슬라이드 ↔ 장면 · 한도. 순수 — DB · 브라우저 없음
 import { describe, expect, it } from 'vitest';
+import { MEDIA_BACKGROUNDS } from '../src/lib/media-config';
 import { P3_CONFIG } from '../src/lib/media-physical-p3-config';
-import { runQualityCheck } from '../src/lib/media-scene/quality';
+import { contrastRatio, runQualityCheck } from '../src/lib/media-scene/quality';
 import { reflowSnapshot } from '../src/lib/media-scene/reflow';
 import {
   addSteps, applyTemplate, buildProjectFromTemplate, captionLines, captionOver, carouselSize, carouselSlides, chipText, evaluate, layoutChips, moveStep, parsePartsLine, partsChips, removeStep, renumberSteps,
-  setEnding, setNumberStyle, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat, duplicateScene, togglePhoto, firstPhotos, carouselEstimateMB,
+  setEnding, setNumberStyle, setProjectBackground, setPhotoCredit, setStepCaption, setStepParts, setStepPhotos, setTimePerStep, sortedScenes, stepLayout, syncTechnique, techniqueOf, templateAvailability, validateSnapshot, moveScene, defaultFormat, duplicateScene, togglePhoto, firstPhotos, carouselEstimateMB,
   type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
@@ -349,6 +350,27 @@ describe('품질 점검 · 스냅샷 규칙', () => {
     expect(f.media!.box).toEqual(stepLayout('9:16').photoBox);
     const old = { ...s, scenes: s.scenes.map(({ mediaBox: _b, ...x }) => { void _b; return x; }) };
     expect(evaluate(old, 10, { format: defaultFormat })!.media!.box).toBeUndefined();
+  });
+});
+describe('단계 번호 알약 — 글자가 알약 색과 같아지지 않는다', () => {
+  const pillOf = (s: ProjectSnapshot) => s.tracks.flatMap((t) => t.clips).find((c) => c.id === 'step-1-num')!.textStyle!;
+  it.each(['technique-tutorial', 'photo-carousel'] as const)('%s: 어떤 배경으로 바꿔도 번호는 알약과 대비가 난다', (slug) => {
+    let s = make(slug, 3);
+    for (const bg of [...MEDIA_BACKGROUNDS, 'warm_paper' as const]) {
+      s = ok(setProjectBackground(s, bg));
+      const st = pillOf(s);
+      expect(st.color, bg).not.toBe(st.background!.color);
+      expect(contrastRatio(st.color, st.background!.color)!, bg).toBeGreaterThan(7);
+    }
+  });
+  it('Build Timelapse에서 템플릿을 바꿔 와도 번호는 읽힌다 (템플릿 바꾸기 길)', () => {
+    const from = buildProjectFromTemplate('build-timelapse', { aspect: '9:16', fps: FPS, hasModel: false, photos: ids(4), title: 'T', creator: 'C' }).snapshot;
+    const s = applyTemplate(from, 'technique-tutorial', 'keep-content', {}).snapshot; const st = pillOf(s);
+    expect(contrastRatio(st.color, st.background!.color)!).toBeGreaterThan(7);
+  });
+  it('품질 점검이 번호에 대비 경고("1:1")를 내지 않는다', () => {
+    const s = ok(setProjectBackground(tut(3), 'sunny'));
+    expect(runQualityCheck({ snapshot: s, aspect: s.aspect, bounds: null }).items.filter((x) => x.rule === 'text_contrast')).toEqual([]);
   });
 });
 const setT = (s: ProjectSnapshot, t: number) => ok(setTimePerStep(s, t));
