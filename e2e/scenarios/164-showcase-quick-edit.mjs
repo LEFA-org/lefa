@@ -73,8 +73,20 @@ export default {
 
     // 비교 · C를 누르고 있으면 원본 → 1:1로 적용: 같은 자리에 다듬은 사진, 표지 그대로
     await rows.nth(1).locator('.lf-sc__pick').click();
+    // ⋯에서 다른 줄(3번)을 열었다가 취소하면 고른 줄은 그대로 2번 (스펙 §4.4 "기존 선택으로 복귀"), 초점은 그 줄의 ⋯로
+    await rows.nth(2).getByRole('button', { name: 'More for Photo 3' }).click();
+    await p.getByRole('menuitem', { name: 'Touch up' }).click(); await opened();
+    expect(await qe.locator('.lf-qe__head h2').innerText() === 'Photo 3', 'Touch up from the menu opened another photo');
+    await qe.locator('.lf-qe__foot').getByRole('button', { name: 'Cancel' }).click();
+    await qe.waitFor({ state: 'detached', timeout: 5000 });
+    expect(await rows.nth(1).getAttribute('data-selected') === 'true', 'cancelling Touch up from the menu changed the selected row');
+    expect(await focused() === 'more', `after cancelling from the menu the focus is on ${await focused()}`);
     await touchUp.click(); await opened();
+    // 키보드 · 단추로 바꾸면 화면 읽기에 한 줄로 알린다
     await qe.getByRole('radiogroup', { name: 'Shape' }).getByRole('radio', { name: '1:1' }).click();
+    await stage.focus(); await p.keyboard.press('+');
+    await qe.locator('[role=status]').filter({ hasText: '1:1 · zoom 110% · turned 0°' }).waitFor({ timeout: 3000 });
+    await p.keyboard.press('-');
     await qe.getByRole('button', { name: 'Zoom in' }).click();
     const compare = qe.getByRole('radiogroup', { name: 'Compare' });
     await compare.getByRole('radio', { name: 'Original' }).click();

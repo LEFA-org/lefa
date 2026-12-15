@@ -29,6 +29,8 @@ export const QUICK_EDIT_CONFIG = {
   zoomStep: 0.1,
   /** 위치 화살표 · 방향키 한 번에 움직이는 양 (틀 크기에 대한 비율). TBD (권장 5%) */
   nudge: 0.05,
+  /** 미리보기 그림의 긴 변 (px) — 원본 해상도는 적용할 때만 읽는다 (48 MP 사진도 휴대폰 메모리 · 끌기가 버티게). TBD (권장 2048) */
+  previewMaxSide: 2048,
   /** 20 MB를 넘으면 JPEG 품질을 이만큼씩 낮춰 다시 만든다 (이 아래로는 내리지 않는다) */
   qualityStep: 0.1,
   minQuality: 0.5,

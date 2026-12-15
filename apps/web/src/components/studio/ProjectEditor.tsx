@@ -120,7 +120,10 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   });
   // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료 → 모델
   const [chosen, setChosen] = useState<string | null>(null);
-  const selected = chosen === 'model' && model ? 'model' : chosen && shown.some((m) => m.id === chosen) ? chosen : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
+  // 다듬기를 적용한 뒤 새로 읽기 전에는 새 사진이 목록에 없다 — 그동안은 바뀌기 전 사진(같은 줄)을 고른 채로 (표지로 튀지 않게)
+  const swapped = useRef<{ to: string; from: string } | null>(null);
+  const want = chosen && swapped.current?.to === chosen && !shown.some((m) => m.id === chosen) ? swapped.current.from : chosen;
+  const selected = want === 'model' && model ? 'model' : want && shown.some((m) => m.id === want) ? want : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
   const at = shown.findIndex((m) => m.id === selected); const item = at >= 0 ? shown[at]! : null;
   // 3D 파일을 새로 올리면(이 화면에서 변환이 시작되면) 모델 줄을 골라 진행을 보여 준다 — 처음 열 때 이미 변환 중이던 것은 고르지 않는다
   const converting = model && model.status !== 'ready' && model.status !== 'failed' ? `v${model.number}` : model?.next && !model.next.failed ? `v${model.next.number}` : null;
@@ -190,12 +193,13 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const touchUp = (m: MediaRef) => {
     const a = document.activeElement as HTMLElement | null; // ⋯ 메뉴 항목에서 열었으면 그 줄의 ⋯ 단추 (메뉴는 닫히며 사라진다)
     opener.current = a?.closest('[role=menu]') ? list.current?.querySelector<HTMLElement>(`[data-id="${m.id}"] [aria-haspopup=menu]`) ?? null : a;
-    setChosen(m.id); setTouching(m.id);
+    before.current = chosen; setChosen(m.id); setTouching(m.id);
   };
   const touchedAt = shown.findIndex((m) => m.id === touching); const touched = touchedAt >= 0 ? shown[touchedAt]! : null;
+  const before = useRef<string | null>(null); // 열기 전에 고른 것 — 취소하면 그대로 (⋯에서 다른 줄을 열었어도)
   const doneTouching = (applied?: string) => {
     const back = opener.current; setTouching(null);
-    if (applied) setChosen(applied);
+    if (applied) { swapped.current = { to: applied, from: touching! }; setChosen(applied); } else setChosen(before.current);
     if (applied && back?.closest('.lf-sc__row')) refocus.current = { id: applied, on: 'pick' };
     else backTo.current = back;
   };

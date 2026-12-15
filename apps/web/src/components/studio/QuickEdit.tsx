@@ -16,33 +16,52 @@ function useSheet() {
   return on;
 }
 
-type Loaded = { img: ImageBitmap | HTMLImageElement; W0: number; H0: number };
+/** 미리보기: 긴 변 previewMaxSide로 줄인 그림(큰 사진도 휴대폰 메모리 · 끌기가 버티게), W0 · H0 = 방향을 바로잡은 원본 크기, blob = 적용할 때 원본 해상도로 다시 읽는다 */
+type Loaded = { img: ImageBitmap | HTMLImageElement; W0: number; H0: number; blob: Blob; url: string | null };
+const dropLoaded = (l: Loaded | null) => { if (!l) return; if ('close' in l.img) l.img.close(); if (l.url) URL.revokeObjectURL(l.url); };
 
-/** 원본 파일을 방향(EXIF)을 바로잡아 읽는다 — 서버가 남긴 Orientation을 브라우저가 반영한다 */
+/** 원본 파일을 방향(EXIF)을 바로잡아 읽는다 — 서버가 남긴 Orientation을 브라우저가 반영한다. 크기는 Image로만 읽고(디코드 없이), 미리보기는 줄여서 디코드 */
 async function loadImage(url: string): Promise<Loaded> {
   const blob = await (await fetch(url, { credentials: 'same-origin' })).blob();
+  const src = URL.createObjectURL(blob);
+  const probe = new Image(); probe.src = src;
+  await new Promise<void>((ok, no) => { probe.onload = () => ok(); probe.onerror = () => no(new Error('image')); });
+  const W0 = probe.naturalWidth; const H0 = probe.naturalHeight;
+  const k = Math.min(1, QUICK_EDIT_CONFIG.previewMaxSide / Math.max(W0, H0));
   try {
-    const img = await createImageBitmap(blob, { imageOrientation: 'from-image' });
-    return { img, W0: img.width, H0: img.height };
+    const img = await createImageBitmap(blob, { imageOrientation: 'from-image', resizeWidth: Math.max(1, Math.round(W0 * k)), resizeHeight: Math.max(1, Math.round(H0 * k)), resizeQuality: 'high' });
+    URL.revokeObjectURL(src);
+    return { img, W0, H0, blob, url: null };
   } catch {
-    const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode();
-    return { img, W0: img.naturalWidth, H0: img.naturalHeight };
+    return { img: probe, W0, H0, blob, url: src }; // createImageBitmap이 없는 브라우저: 원본 그대로 (닫을 때 주소를 돌려준다)
   }
 }
 
-/** 다듬은 파일: 원본을 rotate → crop 순서로 긴 변 한도 안에 그린다. 20 MB를 넘으면 JPEG 품질을 낮춰 다시 (PNG가 넘으면 JPEG로) */
+/**
+ * 다듬은 파일: 원본을 원본 해상도로 다시 읽어 rotate → crop 순서로 긴 변 한도 안에 그리고, 다 쓰면 바로 놓는다.
+ * JPEG는 흰 바탕 위에 (투명한 WebP · GIF가 검게 되지 않게). 20 MB를 넘으면 JPEG 품질을 낮춰 다시 (PNG가 넘으면 JPEG로)
+ */
 async function render(l: Loaded, s: QuickState, mime: 'image/png' | 'image/jpeg'): Promise<Blob | null> {
-  const { width: W, height: H } = turned(l.W0, l.H0, s.rotate);
-  const c = cropOf(s, W, H); const out = outputSize(l.W0, l.H0, s);
-  const canvas = document.createElement('canvas'); canvas.width = out.width; canvas.height = out.height;
-  const ctx = canvas.getContext('2d'); if (!ctx) return null;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.scale(out.width / (c.w * W), out.height / (c.h * H)); ctx.translate(-c.x * W, -c.y * H);
-  drawTurned(ctx, l.img, l.W0, l.H0, s.rotate);
-  const blob = (type: string, q?: number) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, q));
-  let b = await blob(mime, mime === 'image/jpeg' ? DERIVE_CONFIG.jpegQuality : undefined);
-  for (let q = DERIVE_CONFIG.jpegQuality; b && b.size > DERIVE_CONFIG.maxBytes && q >= QUICK_EDIT_CONFIG.minQuality; q -= QUICK_EDIT_CONFIG.qualityStep) b = await blob('image/jpeg', q);
-  return b && b.size <= DERIVE_CONFIG.maxBytes ? b : null;
+  const full = l.url ? l.img : await createImageBitmap(l.blob, { imageOrientation: 'from-image' });
+  try {
+    const { width: W, height: H } = turned(l.W0, l.H0, s.rotate);
+    const c = cropOf(s, W, H); const out = outputSize(l.W0, l.H0, s);
+    const canvas = document.createElement('canvas'); canvas.width = out.width; canvas.height = out.height;
+    const ctx = canvas.getContext('2d'); if (!ctx) return null;
+    const blob = (type: string, q?: number) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, q));
+    const paint = (type: string) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, out.width, out.height);
+      if (type === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height); }
+      ctx.imageSmoothingQuality = 'high';
+      ctx.scale(out.width / (c.w * W), out.height / (c.h * H)); ctx.translate(-c.x * W, -c.y * H);
+      drawTurned(ctx, full, l.W0, l.H0, s.rotate);
+    };
+    paint(mime);
+    let b = await blob(mime, mime === 'image/jpeg' ? DERIVE_CONFIG.jpegQuality : undefined);
+    if (b && b.size > DERIVE_CONFIG.maxBytes && mime === 'image/png') paint('image/jpeg');
+    for (let q = DERIVE_CONFIG.jpegQuality - (mime === 'image/jpeg' ? QUICK_EDIT_CONFIG.qualityStep : 0); b && b.size > DERIVE_CONFIG.maxBytes && q >= QUICK_EDIT_CONFIG.minQuality; q -= QUICK_EDIT_CONFIG.qualityStep) b = await blob('image/jpeg', q);
+    return b && b.size <= DERIVE_CONFIG.maxBytes ? b : null;
+  } finally { if (full !== l.img && 'close' in full) full.close(); }
 }
 
 /**
@@ -70,18 +89,27 @@ export function QuickEdit({ projectId, photo, name, index, total, onClose }: {
   const [box, setBox] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
-    let live = true;
+    let live = true; let got: Loaded | null = null;
     loadImage(srcUrl).then((l) => {
-      if (!live) return;
-      setLoaded(l);
+      if (!live) { dropLoaded(l); return; }
+      got = l; setLoaded(l);
       const { width: W, height: H } = turned(l.W0, l.H0, 0);
       setS(photo.crop ? fromCrop(photo.crop, l.W0, l.H0) : settle(START, W, H));
     }, () => { if (live) setFailed(true); });
     photoUses(projectId, photo.id).then((u) => { if (live) setUses(u); }, () => {});
-    return () => { live = false; };
+    return () => { live = false; dropLoaded(got); };
     // 같은 사진이면 다시 읽지 않는다 — 화면이 새로 고쳐져(변환 진행 등) photo 객체가 바뀌어도 고치던 것이 지워지지 않게
   }, [srcUrl, photo.id, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 휴대폰 시트는 화면을 덮는다: 뒤 화면(시트가 아닌 형제들)을 inert로 — 화면 읽기 스와이프도 시트 밖으로 가지 않게. 닫으면 되돌린다
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!phone || !root.current) return;
+    const off: HTMLElement[] = [];
+    for (let el: HTMLElement | null = root.current; el && el !== document.body; el = el.parentElement)
+      for (const sib of el.parentElement?.children ?? []) if (sib !== el && sib instanceof HTMLElement && !sib.inert && !sib.matches('.ult-toast-region') && !sib.querySelector('.ult-toast-region')) { sib.inert = true; off.push(sib); }
+    return () => { for (const el of off) el.inert = false; };
+  }, [phone]);
   // 틀에 초점 (열면 바로 방향키 · + − · R이 된다)
   useEffect(() => { requestAnimationFrame(() => stage.current?.focus()); }, []);
   useEffect(() => {
@@ -117,11 +145,15 @@ export function QuickEdit({ projectId, photo, name, index, total, onClose }: {
     ctx.fillStyle = '#fff'; for (const [x, y] of [[f.x, f.y], [f.x + f.w, f.y], [f.x, f.y + f.h], [f.x + f.w, f.y + f.h]] as const) ctx.fillRect(x - 5, y - 5, 10, 10);
   }, [loaded, s, box, showOriginal]);
 
-  const edit = (fn: (s: QuickState, W: number, H: number) => QuickState) => { if (size && !busy) setS((x) => fn(x, size.width, size.height)); };
-  const move = (dx: number, dy: number) => edit((x, W, H) => nudge(x, dx * QUICK_EDIT_CONFIG.nudge, dy * QUICK_EDIT_CONFIG.nudge, W, H));
-  const zoomBy = (d: number) => edit((x, W, H) => zoomTo(x, Math.round((x.zoom + d) * 100) / 100, W, H));
-  const rotate = () => edit((x, W, H) => turn(x, W, H));
-  const center = () => edit((x, W, H) => settle({ ...x, cx: 0.5, cy: 0.5 }, W, H));
+const speak = useRef(false); const [said, setSaid] = useState('');
+  const edit = (fn: (s: QuickState, W: number, H: number) => QuickState, say = false) => { if (size && !busy) { speak.current = say; setS((x) => fn(x, size.width, size.height)); } };
+  // 키보드 · 단추로 바꾼 것은 화면 읽기에 한 줄로 알린다 (끌기마다 말하지 않게)
+  const ratioLabel = (a: QuickAspect) => (a === 'original' ? t.ctx('Original', 'shape') : a);
+  useEffect(() => { if (speak.current) { speak.current = false; setSaid(t('{shape} · zoom {zoom}% · turned {deg}°', { shape: ratioLabel(s.aspect), zoom: Math.round(s.zoom * 100), deg: s.rotate })); } }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  const move = (dx: number, dy: number) => edit((x, W, H) => nudge(x, dx * QUICK_EDIT_CONFIG.nudge, dy * QUICK_EDIT_CONFIG.nudge, W, H), true);
+  const zoomBy = (d: number) => edit((x, W, H) => zoomTo(x, Math.round((x.zoom + d) * 100) / 100, W, H), true);
+  const rotate = () => edit((x, W, H) => turn(x, W, H), true);
+  const center = () => edit((x, W, H) => settle({ ...x, cx: 0.5, cy: 0.5 }, W, H), true);
   // 원본으로: 돌리지 않고 사진 전체 (다듬은 사진이면 Apply가 원본을 되돌린다)
   const restore = () => { if (loaded && !busy) setS(settle({ ...START, aspect: 'original' }, loaded.W0, loaded.H0)); };
 
@@ -207,12 +239,13 @@ export function QuickEdit({ projectId, photo, name, index, total, onClose }: {
     finally { setBusy(false); }
   };
 
-  const ratioLabel = (a: QuickAspect) => (a === 'original' ? t.ctx('Original', 'shape') : a);
   const places = uses ? [uses.works ? t.plural(uses.works, 'work') : null, uses.posts ? t.plural(uses.posts, 'post') : null, uses.profile ? t('Your profile') : null,
     uses.buildRecords || uses.steps ? t('Build records and instructions') : null].filter(Boolean) as string[] : [];
 
   return (
-    <div className="lf-qe" role="dialog" aria-modal={phone || undefined} aria-labelledby={titleId} onKeyDown={onKey} onKeyUp={onKeyUp}>
+    <div ref={root} className="lf-qe" role="dialog" aria-modal={phone || undefined} aria-labelledby={titleId} onKeyDown={onKey} onKeyUp={onKeyUp}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false); }}>
+      <span className="lf-visually-hidden" role="status" aria-live="polite">{said}</span>
       <div className="lf-qe__main">
         <div className="lf-qe__head">
           <h2 className="lf-h2">{name}</h2>
@@ -247,7 +280,7 @@ export function QuickEdit({ projectId, photo, name, index, total, onClose }: {
             <b>{t('Shape')}</b>
             <SegmentedControl aria-label={t('Shape')} value={s.aspect} onValueChange={(a) => edit((x, W, H) => withAspect(x, a as QuickAspect, W, H))}
               options={QUICK_EDIT_CONFIG.aspects.map((a) => ({ value: a, label: ratioLabel(a), disabled: showOriginal || busy }))} />
-            <span className="lf-caption">{t('The gallery shows photos at 4:3. Other shapes are for posts and Media Lab.')}</span>
+            <span className="lf-caption">{t('The gallery shows photos at 4:3. Other shapes are for posts.')}</span>
           </div>
           <div className="lf-qe__group">
             <b>{t.ctx('Turn', 'photo')}</b>

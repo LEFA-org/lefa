@@ -156,6 +156,14 @@ describe.skipIf(!url)('studio quick edit: crop, restore and what the original st
     expect(await orphanFree(who.owner.id)).toBe(true);
     // 낡은 화면(옛 id)으로 다시 눌러도 같은 답
     expect(await crop(who.owner, w.id, w.ids[0]!, png(20, 20))).toMatchObject({ code: 'GALLERY_CHANGED' });
+    // 다듬은 사진을 두 탭에서 동시에 다시 다듬어도: 진 쪽은 (지워진 파생본이라도) GALLERY_CHANGED
+    const D = ok[0].mediaId as string;
+    const again = await Promise.all([crop(who.owner, w.id, D, png(20, 20, 3)), crop(who.owner, w.id, D, png(20, 20, 4))]);
+    expect(again.filter((x) => x?.ok)).toHaveLength(1);
+    expect(again.filter((x) => x?.code === 'GALLERY_CHANGED')).toHaveLength(1);
+    expect(await orphanFree(who.owner.id)).toBe(true);
+    // 낡은 탭에서 원본으로 되돌리기: 그 다듬은 사진은 이미 없다 → GALLERY_CHANGED
+    expect(await rpc('restoreProjectPhoto', [w.id, D], who.owner)).toMatchObject({ code: 'GALLERY_CHANGED' });
   });
 
   it('restoring puts the original back in the same place (and cover); if the original is already there only the copy leaves', async () => {

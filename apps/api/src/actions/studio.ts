@@ -254,6 +254,7 @@ export async function cropProjectPhoto(id: string, mediaId: string, form: FormDa
   const file = form.get('file');
   const d = await deriveMedia(v.id, mediaId, file as File, derivation);
   if (!('ok' in d)) return { error: d.error, code: d.code };
+  // 서버에는 이미지 처리가 없어 그림 내용은 볼 수 없다 — 손으로 만든 요청이면 crop과 다른 그림이 원본의 credit · origin을 달고 들어올 수 있다(내 작품에만).
   // 파일 모양 = 원본을 돌리고 자른 모양 (긴 변을 줄인 반올림까지 2%). 저장한 가로 · 세로는 EXIF 방향을 바로잡기 전 값이라 눕힌 쪽도 받는다
   if (row.width && row.height) {
     const ratio = (s: { width: number; height: number }) => s.width / s.height;
@@ -264,7 +265,8 @@ export async function cropProjectPhoto(id: string, mediaId: string, form: FormDa
     if (!fits) { await discardPrepared(d.prepared); return { error: 'That crop can’t be used. Try again.', code: 'BAD_INPUT' }; }
   }
   const r = await replaceGalleryPhoto(v.id, id, mediaId, d.prepared);
-  if (!('ok' in r)) return { error: r.error, code: r.code };
+  // 위에서 갤러리에 있던 내 사진이 그사이 사라졌다 (다른 탭이 다시 다듬거나 되돌려 지웠다) — 계약대로 GALLERY_CHANGED
+  if (!('ok' in r)) return r.code === 'NOT_FOUND' ? NOT_IN_GALLERY : { error: r.error, code: r.code };
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Photo touched up', mediaId: r.mediaId, alsoUsedIn: r.alsoUsedIn };
@@ -274,6 +276,9 @@ export async function cropProjectPhoto(id: string, mediaId: string, form: FormDa
 export async function restoreProjectPhoto(id: string, mediaId: string): Promise<PhotoEditState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.', code: 'NOT_FOUND' };
+  // 낡은 화면: 다른 탭이 이미 되돌렸거나 바꿨으면 그 사진은 갤러리에 없다
+  const [inGallery] = isUuid(mediaId) ? await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId))) : [];
+  if (!inGallery) return NOT_IN_GALLERY;
   const r = await restoreGalleryPhoto(v.id, id, mediaId);
   if (!('ok' in r)) return { error: r.error, code: r.code };
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
