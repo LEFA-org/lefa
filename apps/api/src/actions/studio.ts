@@ -33,6 +33,8 @@ export type ActionState = { ok?: boolean; error?: string; message?: string; code
 const str = (f: FormData, k: string, n = 10_000) => String(f.get(k) ?? '').trim().slice(0, n);
 const MODEL_EXT = /\.(io|ldr|mpd|litor)$/i;
 const MAX_MODEL = 64 * 1024 * 1024;
+// 표지 기대값이 어긋났다 (Studio IA v2 · 사진·3D 탭: 다른 탭 · 기기가 먼저 표지를 바꿨다) — 아무것도 쓰지 않았다
+const COVER_CHANGED = { error: 'The cover was changed somewhere else. Check the new cover and choose again.', code: 'COVER_CHANGED' } as const;
 
 async function me(): Promise<Viewer> {
   const v = await getViewer();
@@ -207,16 +209,26 @@ export async function addProjectPhotos(id: string, form: FormData): Promise<Acti
   return { ok: true, message: !videos ? `${photos} photo${photos === 1 ? '' : 's'} added` : !photos ? (videos === 1 ? 'Video added' : `${videos} videos added`) : `${ids.length} files added` };
 }
 
-export async function removeProjectPhoto(id: string, mediaId: string): Promise<ActionState> {
+/**
+ * 갤러리에서 빼기. 표지였으면 다음 표지는 동영상이 아닌 첫 장. expectCover (사진·3D 탭): 누를 때 화면이 본 표지 — 그사이 표지가 바뀌었으면
+ * (빼려는 것이 몰래 표지가 됐거나, 확인 창이 알린 다음 표지가 틀려졌다) 빼지 않고 COVER_CHANGED. undefined면 보지 않는다. 작품 줄을 잠그고 한 tx에서
+ */
+export async function removeProjectPhoto(id: string, mediaId: string, expectCover?: string | null): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
-  await db.delete(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
-  if (p.coverMediaId === mediaId) {
-    // 다음 표지는 갤러리에서 동영상이 아닌 첫 장
-    const rest = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, id)).orderBy(projectMedia.position);
-    await db.update(projects).set({ coverMediaId: await firstStill(rest.map((r) => r.m)) }).where(eq(projects.id, id));
-  }
+  if (!isUuid(mediaId)) return { error: 'That photo isn’t in this project.' };
+  const changed = await db.transaction(async (tx) => {
+    const [w] = await tx.execute(sql`select cover_media_id from projects where id = ${id} for update`) as unknown as { cover_media_id: string | null }[];
+    if (expectCover !== undefined && (w?.cover_media_id ?? null) !== (expectCover ?? null)) return true;
+    await tx.delete(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
+    if (w?.cover_media_id === mediaId) {
+      const rest = await tx.select({ m: projectMedia.mediaId }).from(projectMedia).where(eq(projectMedia.projectId, id)).orderBy(projectMedia.position);
+      await tx.update(projects).set({ coverMediaId: await firstStill(rest.map((r) => r.m), tx) }).where(eq(projects.id, id));
+    }
+    return false;
+  });
   revalidatePath(`/studio/projects/${id}`);
+  if (changed) return COVER_CHANGED;
   return { ok: true };
 }
 
@@ -266,13 +278,16 @@ export async function setCover(id: string, mediaId: string, expectCover?: string
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   // 이 프로젝트 갤러리에 있는 사진만 표지로
-  const [inGallery] = await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId)));
+  const [inGallery] = isUuid(mediaId) ? await db.select({ m: projectMedia.mediaId }).from(projectMedia).where(and(eq(projectMedia.projectId, id), eq(projectMedia.mediaId, mediaId))) : [];
   if (!inGallery) return { error: 'That photo isn’t in this project.' };
   if (!(await firstStill([mediaId]))) return { error: 'A video can’t be the cover. Choose a photo.' };
-  const seen = expectCover === undefined ? undefined : expectCover === null ? isNull(projects.coverMediaId) : eq(projects.coverMediaId, String(expectCover));
+  // 이미 그 사진이 표지면 그대로 ok (두 번 누름 — 두 번째의 기대값은 낡았다). uuid가 아닌 기대값은 어떤 표지와도 맞지 않는다
+  if (p.coverMediaId === mediaId) return { ok: true, message: 'Cover updated' };
+  if (expectCover !== undefined && expectCover !== null && !isUuid(expectCover)) return COVER_CHANGED;
+  const seen = expectCover === undefined ? undefined : expectCover === null ? isNull(projects.coverMediaId) : eq(projects.coverMediaId, expectCover);
   const done = await db.update(projects).set({ coverMediaId: mediaId, updatedAt: new Date() }).where(and(eq(projects.id, id), seen)).returning({ id: projects.id });
   revalidatePath(`/studio/projects/${id}`);
-  if (!done.length) return { error: 'The cover was changed somewhere else. Check the new cover and choose again.', code: 'COVER_CHANGED' };
+  if (!done.length) return COVER_CHANGED;
   return { ok: true, message: 'Cover updated' };
 }
 

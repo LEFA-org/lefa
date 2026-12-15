@@ -122,4 +122,30 @@ describe.skipIf(!url)('studio showcase: cover expectation, order and removal', (
     expect(w!.c).toBe(r1!.id);
     expect(await rpc('saveSnapshot', [project, png, true, { revisionId: r1!.id }], who.other)).toMatchObject({ error: 'Project not found.' });
   });
+
+  it('acceptance 4: with a real photo as the cover, a new current model version leaves the cover alone', async () => {
+    await setCoverTo(items[2]!);
+    const [{ n }] = await db.select({ n: o.max(t.revisions.number) }).from(t.revisions).where(o.eq(t.revisions.projectId, project)) as [{ n: number }];
+    const [r] = await db.insert(t.revisions).values({ projectId: project, number: n + 1, source: 'web_upload', sourceFileKey: 'x', sourceFileName: 'c.ldr', status: 'ready' }).returning();
+    expect(await rpc('makeCurrent', [r!.id], who.owner)).toMatchObject({ ok: true });
+    const [w] = await db.select({ c: t.projects.currentRevisionId, cover: t.projects.coverMediaId }).from(t.projects).where(o.eq(t.projects.id, project));
+    expect(w).toEqual({ c: r!.id, cover: items[2] });
+  });
+
+  it('the cover answers a double press and odd expectations without a 500, and removing checks the cover the screen saw', async () => {
+    await setCoverTo(items[2]!);
+    // 두 번째 누름: 이미 그 사진이 표지면 낡은 기대값이어도 ok
+    expect(await rpc('setCover', [project, items[2], items[3]], who.owner)).toMatchObject({ ok: true });
+    // uuid가 아닌 기대값 · 사진 id
+    expect(await rpc('setCover', [project, items[3], 'not-a-uuid'], who.owner)).toMatchObject({ code: 'COVER_CHANGED' });
+    expect(await rpc('setCover', [project, 'not-a-uuid', items[2]], who.owner)).toMatchObject({ error: expect.any(String) });
+    expect(await cover()).toBe(items[2]);
+    // 오래된 탭은 items[3]이 표지라고 보고 items[2]를 지우려 한다 → 지우지 않는다
+    expect(await rpc('removeProjectPhoto', [project, items[2], items[3]], who.owner)).toMatchObject({ code: 'COVER_CHANGED' });
+    expect((await db.select().from(t.projectMedia).where(o.and(o.eq(t.projectMedia.projectId, project), o.eq(t.projectMedia.mediaId, items[2]!)))).length).toBe(1);
+    expect(await cover()).toBe(items[2]);
+    // 맞는 기대값이면 빼고, 다음 표지는 동영상이 아닌 다음 사진
+    expect(await rpc('removeProjectPhoto', [project, items[3], items[2]], who.owner)).toMatchObject({ ok: true });
+    expect(await cover()).toBe(items[2]);
+  });
 });
