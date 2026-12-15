@@ -218,6 +218,7 @@ describe('Media Lab catalogs', () => {
     // 다른 화면의 뜻이 다른 같은 영어: 일본어는 화면마다 자기 말을 쓴다
     expect([['Remove|list', '外す'], ['Remove {name}|list', '{name}を外す'], ['Remove {name}|filter', '{name}を外す'], ['by {name}|collection', '{name}さんのコレクション'], ['Title|sort', 'タイトル順'], ['Uploaded|toast', 'アップロードしました'], ['Updated|status', '更新済み'], ['Today|landing', '今'], ['Exports|parts', 'エクスポート'], ['Result|import', '結果'], ['Linked work|post', '関連作品']].map(([k, v]) => [k, CATALOGS.ja[k!] === v])).toEqual([['Remove|list', true], ['Remove {name}|list', true], ['Remove {name}|filter', true], ['by {name}|collection', true], ['Title|sort', true], ['Uploaded|toast', true], ['Updated|status', true], ['Today|landing', true], ['Exports|parts', true], ['Result|import', true], ['Linked work|post', true]]);
     expect([CATALOGS.ja.Today, CATALOGS.ja.Updated, CATALOGS.ja.Uploaded, CATALOGS.ja['Remove {name}'], CATALOGS.ja['by {name}']]).toEqual(['今日', '更新', 'アップロード済み', '{name}を削除', '{name}の作品']);
+    expect([CATALOGS.ja['View|button'], CATALOGS.ja.View, CATALOGS.ja['View in 3D']]).toEqual(['見る', '表示', '3Dで見る']); // 버전 표 버튼은 옆 '3Dで見る'과 맞춘다
     // 모든 ko ctx 키는 ja에도 있다
     for (const k of Object.keys(CATALOGS.ko).filter((x) => x.includes('|'))) expect(CATALOGS.ja[k], k).toBeTruthy();
   });

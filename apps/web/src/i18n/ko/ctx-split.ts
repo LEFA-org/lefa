@@ -4,5 +4,6 @@ import type { Catalog } from '..';
 export const ctxSplit: Catalog = {
   'Exports|parts': '내보내기', // 부품 목록 내보내기 (PartsEditor · 통계)
   'Result|import': '결과', // 가져오기 기록 표의 열
+  'View|button': '보기', // 버전 표의 버튼
   'Linked work|post': '연결된 작품', // 게시물 페이지의 연결된 작품 카드
 };

@@ -7,5 +7,6 @@ export const ctxSplit: Catalog = {
   'Title|sort': 'タイトル順', // 정렬 기준
   'Exports|parts': 'エクスポート', // 부품 목록 내보내기 (PartsEditor · 통계). Media Lab의 Exports는 書き出し
   'Result|import': '結果', // 가져오기 기록 표의 열 (Media Lab의 Result는 仕上がり)
+  'View|button': '見る', // 버전 표의 버튼 (옆의 '3Dで見る'과 맞춤). 맨 키 View는 도구 모음 이름 表示
   'Linked work|post': '関連作品', // 게시물 페이지의 연결된 작품 카드
 };
