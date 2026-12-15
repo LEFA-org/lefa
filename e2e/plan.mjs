@@ -112,3 +112,5 @@ ORDER.push('161-studio-entry'); Object.assign(NEEDS, { '161-studio-entry': [] })
 ORDER.push('162-showcase-tab', '163-showcase-phone'); Object.assign(NEEDS, { '162-showcase-tab': ['03-signup'], '163-showcase-phone': ['03-signup'] });
 // Studio IA v2 S6: 작품에서 Media Lab으로 (Setup부터 · 주소만으로는 아무것도 만들지 않음 · 고른 사진만 · 남의 것 · 모르는 값은 버림 · 목록의 작품 필터 · v2 꺼짐 안내는 E2E_MEDIA_V2=0) — 자기 계정을 만든다
 ORDER.push('165-media-entry'); Object.assign(NEEDS, { '165-media-entry': [] });
+// Studio IA v2 S7: Media Lab 왕복 (작품에서 고른 사진으로 편집 · 취소하면 자리 복원 · ← 작품 · 결과 저장 → 갤러리에 추가 · 다시 적용해도 하나 · 표지로 사용은 맨 앞 · 공개본은 그대로 · 이어서/새로 · 결과를 지울 때 작품에 쓰인 수 · 휴대폰 · 꺼짐은 E2E_MEDIA_V2=0) — 자기 계정을 만든다
+ORDER.push('166-media-round-trip'); Object.assign(NEEDS, { '166-media-round-trip': [] });
