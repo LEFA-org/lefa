@@ -17,6 +17,24 @@ export const DERIVE_CONFIG = {
   sweepAfterDays: 7,
 } as const;
 
+/** 빠른 편집(Studio 사진·3D 탭의 Touch up · FT-IA-B1 · BM1) 화면의 숫자 */
+export const QUICK_EDIT_CONFIG = {
+  /** 모양 고르기. 이름 = 가로:세로, 'original' = 돌린 뒤 사진 그대로의 비율 */
+  aspects: ['original', '4:3', '1:1', '4:5', '16:9'] as const,
+  /** 처음 고른 모양 — 갤러리 · 표지가 사진을 보여 주는 비율 (.lf-sc__view, 카드). TBD (권장 4:3) */
+  defaultAspect: '4:3' as const,
+  /** 확대 최대 (1 = 고른 모양이 사진에 꽉 차는 크기). TBD (권장 300%) */
+  zoomMax: 3,
+  /** 확대 단추 · +/- 키 한 번 */
+  zoomStep: 0.1,
+  /** 위치 화살표 · 방향키 한 번에 움직이는 양 (틀 크기에 대한 비율). TBD (권장 5%) */
+  nudge: 0.05,
+  /** 20 MB를 넘으면 JPEG 품질을 이만큼씩 낮춰 다시 만든다 (이 아래로는 내리지 않는다) */
+  qualityStep: 0.1,
+  minQuality: 0.5,
+} as const;
+export type QuickAspect = (typeof QUICK_EDIT_CONFIG.aspects)[number];
+
 export const ROTATIONS = [0, 90, 180, 270] as const;
 export type Rotation = (typeof ROTATIONS)[number];
 export type CropRect = { x: number; y: number; w: number; h: number };

@@ -12,7 +12,8 @@ import { dataUrlFile, saveImage, saveMedia, savePdf } from '@api/lib/media';
 import { statusChange, uniqueSlug } from '@api/lib/projects';
 import { discardMediaChanges, publishMedia } from '@api/lib/published-media';
 import { appendToGallery, firstStill, galleryFull, galleryRoom } from '@api/lib/project-media';
-import { deriveMedia, discardPrepared, insertPrepared } from '@api/lib/media-derive';
+import { alsoUsedIn, deriveMedia, discardPrepared, insertPrepared, replaceGalleryPhoto, restoreGalleryPhoto, type AlsoUsedIn, type DeriveCode } from '@api/lib/media-derive';
+import { cleanDerivation, cropOutputSize } from '@api/lib/media-derive-config';
 import { removeInstructions as removePdf, retireInstructions as retirePdf, setInstructions } from '@api/lib/guide/pdfs';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { put, remove } from '@api/lib/storage';
@@ -230,6 +231,62 @@ export async function removeProjectPhoto(id: string, mediaId: string, expectCove
   revalidatePath(`/studio/projects/${id}`);
   if (changed) return COVER_CHANGED;
   return { ok: true };
+}
+
+/** 다듬기 · 원본 복구의 답: 바뀐 사진 id, 다듬은 원본이 아직 보이는 곳 (다듬어도 그곳의 원본은 그대로다) */
+export type PhotoEditState = { ok?: boolean; error?: string; message?: string; code?: DeriveCode; mediaId?: string; alsoUsedIn?: AlsoUsedIn } | undefined;
+const NOT_IN_GALLERY = { error: 'The gallery changed. Reload and try again.', code: 'GALLERY_CHANGED' } as const;
+
+/**
+ * 사진 다듬기 (Studio IA v2 · 빠른 편집 Touch up): 브라우저가 최초 원본을 rotate → crop 순서로 그려 만든 파일(form의 file)로 갤러리의 사진 mediaId를
+ * 같은 자리에서 바꾼다 (표지였으면 표지도, 순서는 그대로). crop = 돌린 원본 위의 0..1 비율. 형식 · 크기 · 긴 변 · 횟수 한도는 lib/media-derive가 다시 보고,
+ * 파일 모양이 crop과 맞는지도 본다. 다른 탭이 먼저 바꿨으면 GALLERY_CHANGED이고 아무것도 남기지 않는다. 쓰기는 고치는 쪽만 — 공개본은 Publish changes가
+ */
+export async function cropProjectPhoto(id: string, mediaId: string, form: FormData, crop: unknown, rotate: unknown): Promise<PhotoEditState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.', code: 'NOT_FOUND' };
+  const derivation = cleanDerivation({ kind: 'crop', crop, rotate });
+  if (derivation?.kind !== 'crop') return { error: 'That crop can’t be used. Try again.', code: 'BAD_INPUT' };
+  // 파일을 받기 전에: 이 작품 갤러리에 그 사진이 지금 있는지 (없으면 다른 탭이 빼거나 바꿨다), 최초 원본의 크기
+  const [row] = isUuid(mediaId) ? await db.execute(sql`select o.width, o.height from project_media pm join media m on m.id = pm.media_id
+    join media o on o.id = coalesce(m.source_media_id, m.id) and o.owner_id = m.owner_id where pm.project_id = ${id} and pm.media_id = ${mediaId} and m.owner_id = ${v.id}`) as unknown as { width: number | null; height: number | null }[] : [];
+  if (!row) return NOT_IN_GALLERY;
+  const file = form.get('file');
+  const d = await deriveMedia(v.id, mediaId, file as File, derivation);
+  if (!('ok' in d)) return { error: d.error, code: d.code };
+  // 파일 모양 = 원본을 돌리고 자른 모양 (긴 변을 줄인 반올림까지 2%). 저장한 가로 · 세로는 EXIF 방향을 바로잡기 전 값이라 눕힌 쪽도 받는다
+  if (row.width && row.height) {
+    const ratio = (s: { width: number; height: number }) => s.width / s.height;
+    const out = { width: d.prepared.values.width!, height: d.prepared.values.height! }; const got = ratio(out);
+    const slack = Math.max(0.02, 2 / Math.min(out.width, out.height)); // 아주 작게 자르면 1px 반올림이 2%보다 크다
+    const fits = [cropOutputSize(row.width, row.height, derivation.crop, derivation.rotate), cropOutputSize(row.height, row.width, derivation.crop, derivation.rotate)]
+      .some((want) => Math.abs(got - ratio(want)) <= slack * ratio(want));
+    if (!fits) { await discardPrepared(d.prepared); return { error: 'That crop can’t be used. Try again.', code: 'BAD_INPUT' }; }
+  }
+  const r = await replaceGalleryPhoto(v.id, id, mediaId, d.prepared);
+  if (!('ok' in r)) return { error: r.error, code: r.code };
+  await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
+  revalidatePath(`/studio/projects/${id}`);
+  return { ok: true, message: 'Photo touched up', mediaId: r.mediaId, alsoUsedIn: r.alsoUsedIn };
+}
+
+/** 원본으로 되돌리기: 갤러리의 다듬은 사진을 같은 자리에서 최초 원본으로 (표지였으면 표지도). 원본이 이미 갤러리에 있으면 다듬은 것만 빠진다 */
+export async function restoreProjectPhoto(id: string, mediaId: string): Promise<PhotoEditState> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p) return { error: 'Project not found.', code: 'NOT_FOUND' };
+  const r = await restoreGalleryPhoto(v.id, id, mediaId);
+  if (!('ok' in r)) return { error: r.error, code: r.code };
+  await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
+  revalidatePath(`/studio/projects/${id}`);
+  return { ok: true, message: 'Original photo is back', mediaId: r.mediaId };
+}
+
+/** 다듬기 전에: 이 사진(다듬은 것이면 최초 원본)이 이 작품 말고 어디에 보이는지 — 빠른 편집이 "그곳의 원본은 그대로"라고 미리 알린다. 내 작품 · 사진이 아니면 null */
+export async function photoUses(id: string, mediaId: string): Promise<AlsoUsedIn | null> {
+  const v = await me(); const p = await ownProject(v, id);
+  if (!p || !isUuid(mediaId)) return null;
+  const [m] = await db.execute(sql`select coalesce(source_media_id, id) as root from media where id = ${mediaId} and owner_id = ${v.id}`) as unknown as { root: string }[];
+  return m ? alsoUsedIn(v.id, m.root, id) : null;
 }
 
 /** 갤러리 순서 바꾸기 (04-05): 지금 갤러리의 사진 전부를 새 순서로. 공개된 프로젝트면 Publish changes 전까지 남에게는 예전 순서 */
