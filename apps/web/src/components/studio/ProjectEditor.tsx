@@ -36,7 +36,13 @@ export function UnpublishedChanges({ projectId, changes }: { projectId: string; 
     ...(changes.instructions ? [[changes.instructions === 'new' ? t('New instructions PDF') : t('Instructions PDF removed'), 'info'] as [string, 'info']] : []),
     ...(changes.reordered ? [[t('New photo order'), 'info'] as [string, 'info']] : []),
   ];
-  const lost = [added && t('the {photos}', { photos: t.plural(added, 'new photo') }), changes.cover && t('the new cover'), changes.instructions === 'new' && t('the new instructions PDF')].filter(Boolean).join(', ');
+  // 문장 맨 앞 항목은 대문자 키('The …'), 뒤따르는 항목은 소문자 키
+  const lostItems: ((first: boolean) => string)[] = [
+    ...(added ? [(f: boolean) => { const photos = t.plural(added, 'new photo'); return f ? t('The {photos}', { photos }) : t('the {photos}', { photos }); }] : []),
+    ...(changes.cover ? [(f: boolean) => (f ? t('The new cover') : t('the new cover'))] : []),
+    ...(changes.instructions === 'new' ? [(f: boolean) => (f ? t('The new instructions PDF') : t('the new instructions PDF'))] : []),
+  ];
+  const lost = lostItems.map((fn, i) => fn(i === 0)).join(', ');
   const lostCount = added + (changes.cover ? 1 : 0) + (changes.instructions === 'new' ? 1 : 0);
   const comeBack = removed === 1 ? t('The photo you removed comes back.') : t('The photos you removed come back.');
   const discardText = [
@@ -59,7 +65,7 @@ export function UnpublishedChanges({ projectId, changes }: { projectId: string; 
       </div>
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>{tags.map(([l, c]) => <Tag key={l} color={c} dot>{l}</Tag>)}</div>
       <Dialog open={ask} onOpenChange={setAsk} size="sm" title={t('Discard unpublished changes?')}
-        description={`${discardText[0]!.toUpperCase()}${discardText.slice(1)}`}
+        description={discardText}
         footer={<><Button variant="ghost" onClick={() => setAsk(false)}>{t('Cancel')}</Button><Button variant="primary" loading={pending} onClick={() => { setAsk(false); run(() => discardProjectChanges(projectId)); }}>{t('Discard changes')}</Button></>} />
     </section>
   );

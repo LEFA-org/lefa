@@ -130,7 +130,7 @@ export const importing: Catalog = {
   'Group title': 'グループ名', 'AI suggested': 'AI の提案', Suggested: '提案',
   'What to make from this group': 'このグループから作るもの', 'New work': '新しい作品', 'Make it a post': '投稿にする', 'Add to “{title}”': '「{title}」に追加', 'Add to a work…': '作品に追加…',
   'Tick posts, then split them into a new group': '投稿にチェックを入れて、新しいグループに分けます', Split: '分割', 'Merge with': '統合先', Merge: '統合', 'Merge “{title}” into this': '「{title}」をここに統合',
-  'Group actions': 'グループの操作', 'Change work…': '作品を変更…', 'Remove group (posts go to Not grouped)': 'グループを解除（投稿は「未分類」へ）', 'Leave these posts out': 'これらの投稿を除外',
+  'Group actions': 'グループの操作', 'Change work…': '作品を変更…', 'Leave these posts out': 'これらの投稿を除外',
   'Drag posts here': 'ここに投稿をドラッグ', 'Select {title} to split': '{title} を分割対象に選択', Role: '役割', 'New group': '新しいグループ',
   'Not grouped': '未分類', 'Not grouped · {n}': '未分類 · {n}', Exclude: '除外',
   'Every post is in a group.': 'すべての投稿がグループに入っています。', 'Bring back {items}': '{items}を戻す',

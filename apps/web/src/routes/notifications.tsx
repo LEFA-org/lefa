@@ -109,7 +109,7 @@ function Row({ n }: { n: NotificationItem }) {
     : n.kind === 'founding'
       ? <>{t(n.verb)}</>
     : n.kind === 'project_update'
-      ? <>{rich(n.version ? t('Your saved work <0>{title}</0> was updated to v{version}', { title: n.subject ?? '', version: n.version }) : t('Your saved work <0>{title}</0> was updated', { title: n.subject ?? '' }), [(c) => <b>{c}</b>])}</>
+      ? <>{rich(n.version ? t('Your saved work <0>{title}</0> was updated to v{version}', { title: '', version: n.version }) : t('Your saved work <0>{title}</0> was updated', { title: '' }), [() => <b>{n.subject}</b>])}</>
       : <>{who}{n.others > 0 && <> {t.ctx('and', 'others')} <b>{t.plural(n.others, 'other')}</b></>} {n.kind.startsWith('instructions_') || n.kind === 'build_record' ? t(n.verb) : n.verb}{n.subject && <> <b>{n.subject}</b></>}</>;
   const body = (
     <>

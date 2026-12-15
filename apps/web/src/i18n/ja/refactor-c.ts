@@ -7,6 +7,7 @@ export const refactorC: Catalog = {
   '{items} will be discarded. The photos you removed come back.': '{items}は取り消され、削除した写真は元に戻ります。',
   'The photo you removed comes back.': '削除した写真は元に戻ります。',
   'The photos you removed come back.': '削除した写真は元に戻ります。',
+  'The {photos}': '{photos}', 'The new cover': '新しい表紙', 'The new instructions PDF': '新しい説明書PDF',
   'Left out because no parts library knows them: {parts}': 'どのパーツライブラリにもないため除外：{parts}',
   '{parts}. This version was converted before Lefa counted bricks without a 3D shape.': '{parts}。このバージョンは、形のないブリックを Lefa が数える前に変換されました。',
   'Some bricks couldn’t be matched to parts. This version didn’t count how many.': '一部のブリックをパーツと照合できませんでした。このバージョンでは数を数えていません。',

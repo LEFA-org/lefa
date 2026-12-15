@@ -130,7 +130,7 @@ export const importing: Catalog = {
   'Group title': '묶음 제목', 'AI suggested': 'AI 제안', Suggested: '제안',
   'What to make from this group': '이 묶음으로 만들 것', 'New work': '새 작품', 'Make it a post': '게시물로 만들기', 'Add to “{title}”': '“{title}”에 추가', 'Add to a work…': '작품에 추가…',
   'Tick posts, then split them into a new group': '게시물을 체크한 뒤 새 묶음으로 나눠요', Split: '나누기', 'Merge with': '합칠 묶음', Merge: '합치기', 'Merge “{title}” into this': '“{title}” 묶음을 여기에 합치기',
-  'Group actions': '묶음 메뉴', 'Change work…': '작품 바꾸기…', 'Remove group (posts go to Not grouped)': '묶음 해제 (게시물은 ‘묶지 않음’으로)', 'Leave these posts out': '이 게시물 빼기',
+  'Group actions': '묶음 메뉴', 'Change work…': '작품 바꾸기…', 'Leave these posts out': '이 게시물 빼기',
   'Drag posts here': '게시물을 여기로 끌어다 놓아 보세요', 'Select {title} to split': '나눌 게시물로 {title} 선택', Role: '역할', 'New group': '새 묶음',
   'Not grouped': '묶지 않음', 'Not grouped · {n}': '묶지 않음 · {n}', Exclude: '빼기',
   'Every post is in a group.': '모든 게시물이 묶음에 들어 있어요.', 'Bring back {items}': '{items} 되돌리기',

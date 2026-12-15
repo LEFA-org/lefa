@@ -8,6 +8,7 @@ export const refactorC: Catalog = {
   '{items} will be discarded. The photos you removed come back.': '사라지는 것: {items}. 삭제한 사진들은 다시 돌아와요.',
   'The photo you removed comes back.': '삭제한 사진은 다시 돌아와요.',
   'The photos you removed come back.': '삭제한 사진들은 다시 돌아와요.',
+  'The {photos}': '{photos}', 'The new cover': '새 표지', 'The new instructions PDF': '새 설명서 PDF',
   // 스튜디오 › 버전 · 작품
   'Left out because no parts library knows them: {parts}': '어떤 부품 라이브러리에도 없어서 빠진 {parts}',
   '{parts}. This version was converted before Lefa counted bricks without a 3D shape.': '{parts}. 이 버전은 Lefa가 모양 없는 브릭을 세기 전에 변환했어요.',
