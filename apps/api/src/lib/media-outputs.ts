@@ -4,14 +4,19 @@
 // 기한(keepDays)이 지나거나 주인이 지운 것은 워커 정리(sweepOutputs)가 줄 · 파일을 지운다. 지우기는 파일을 바로 지우고 줄에 deleted_at — 정리가 다시 돌아도 같다.
 // 프로젝트를 지워도 사본은 기한까지 남는다 (media_project_id만 비워진다). 계정을 지우면 줄 · 파일 모두 (lib/account-delete)
 import { createHash, randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { media, projectMedia, projects, type MediaDerivation } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
+import { imageSize } from './image';
 import { rateLimited, SLOW_DOWN } from './limits';
+import { MAX_IMAGE_BYTES, putImage } from './media';
 import type { MediaKind } from './media-config';
+import { appliedKind } from './media-derive-config';
 import { readMedia } from './media-files';
 import { OUTPUTS_CONFIG, mediaFileName, outputRefusal, remainingBytes, sizeLabel, type OutputLimits, type OutputSpace } from './media-outputs-config';
-import { put, remove } from './storage';
+import { MAX_GALLERY } from './project-media';
+import { put, read, remove } from './storage';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -147,4 +152,87 @@ export async function sweepOutputs(limit = 500): Promise<number> {
   const gone = await db.execute(sql`delete from media_outputs where id in (select id from media_outputs where deleted_at is not null or expires_at <= now() order by expires_at limit ${limit}) returning storage_key`) as unknown as { storage_key: string }[];
   for (const g of gone) await remove(g.storage_key).catch(() => {});
   return gone.length;
+}
+
+// ── 결과를 작품에 적용 (Studio IA v2 · 0064): "대표로 사용" · "갤러리에 추가". 보관 사본은 기한이 지나면 지워지므로 media/로 복사한다 (갤러리에는 media id만).
+// 결과 하나 = media 하나 (unique (owner_id, output_id)) — 두 번 적용해도, 두 작품에 적용해도 같은 media. 쓰기는 고치는 쪽(project_media · cover_media_id)에만 — 공개본은 Publish changes.
+// 출처를 알 수 있는 결과만: 샘플(남의 모델)로 만든 것은 SAMPLE, 프로젝트 · 스냅샷이 없어 판정할 수 없으면 UNKNOWN_SOURCE.
+// kind는 내보낸 스냅샷에 model 장면이 있으면 render, 사진 장면뿐이면 image. 그 사진들의 출처 표기(credit)는 함께 옮긴다
+export type ApplyCode = 'NOT_FOUND' | 'NOT_IMAGE' | 'TOO_LARGE' | 'SAMPLE' | 'UNKNOWN_SOURCE' | 'GALLERY_FULL' | 'COVER_CHANGED';
+export type ApplyResult = { ok: true; mediaId: string; added: boolean } | { error: string; code: ApplyCode };
+const APPLY_NOT_FOUND = { error: 'We couldn’t find that image or work.', code: 'NOT_FOUND' as const };
+
+/** 이 결과로 이미 만든 내 media (보관 사본을 지운 뒤 다시 저장해 output id가 바뀌었으면 같은 작업으로 찾는다) */
+async function appliedMedia(x: Exec, userId: string, outputId: string, jobId: string | null): Promise<string | null> {
+  const [m] = await x.execute(sql`select id from media where owner_id = ${userId} and (output_id = ${outputId}
+    ${jobId ? sql`or (derivation->>'kind' = 'output' and derivation->>'jobId' = ${jobId})` : sql``}) order by created_at limit 1`) as unknown as { id: string }[];
+  return m?.id ?? null;
+}
+
+/**
+ * 결과(outputId)를 내 작품(workId)에 적용한다. as = 'cover' | 'gallery'. expectCover: undefined면 표지를 보지 않고, null이면 "표지 없음", 문자열이면 그 표지를 기대한다 — 다르면 COVER_CHANGED (아무것도 쓰지 않는다).
+ * 결과: 내 것 · image · 20 MB 이하 · 살아 있음 (이미 만든 media가 있으면 기한이 지나도 그것을 쓴다). 작품: 내 것 · origin null · 갤러리 100장 이하.
+ * 한 tx: 작품 잠금(FOR UPDATE) → 검사 전부 → media 넣기(ON CONFLICT (owner_id, output_id) DO NOTHING — 지면 이긴 쪽 id를 쓰고 내 파일은 지운다) → 갤러리(ON CONFLICT) → 표지.
+ * added = 갤러리에 새로 들어갔는지 (이미 있었으면 false)
+ */
+export async function applyOutputToWork(userId: string, outputId: unknown, workId: unknown, as: unknown, expectCover?: string | null): Promise<ApplyResult> {
+  if (!isUuid(outputId) || !isUuid(workId) || (as !== 'cover' && as !== 'gallery')) return APPLY_NOT_FOUND;
+  let existing = await appliedMedia(db, userId, outputId, null);
+  let prepared: { key: string; values: typeof media.$inferInsert } | null = null; let jobId: string | null = null;
+  if (!existing) {
+    const [out] = await db.execute(sql`
+      select o.id, o.job_id, o.kind, o.bytes::float8 as bytes, o.storage_key, coalesce(o.media_project_id, j.media_project_id) as mp_ref, j.snapshot, mp.id as mp_id, mp.source_kind,
+        exists (select 1 from media_project_assets a where a.project_id = mp.id and coalesce((a.meta->>'sample')::boolean, false)) as sample_asset
+      from media_outputs o left join media_jobs j on j.id = o.job_id and j.user_id = o.owner_id
+      left join media_projects mp on mp.id = coalesce(o.media_project_id, j.media_project_id) and mp.owner_id = o.owner_id
+      where o.id = ${outputId} and o.owner_id = ${userId} and o.deleted_at is null and o.expires_at > now()`) as unknown as Row[];
+    if (!out) return APPLY_NOT_FOUND;
+    jobId = (out.job_id as string | null) ?? null;
+    existing = await appliedMedia(db, userId, outputId, jobId);
+    if (!existing) {
+      if (out.kind !== 'image') return { error: 'Only an image can be used in a work.', code: 'NOT_IMAGE' };
+      if (Number(out.bytes) > MAX_IMAGE_BYTES) return { error: 'This image is larger than 20 MB.', code: 'TOO_LARGE' };
+      if (out.source_kind === 'sample' || out.sample_asset) return { error: 'This image was made from a sample model, so it can’t be used in your work.', code: 'SAMPLE' };
+      const kind = out.mp_id ? appliedKind(out.snapshot) : null;
+      if (!kind) return { error: 'We can’t tell what this image was made from, so it can’t be used in a work.', code: 'UNKNOWN_SOURCE' };
+      const bytes = await read(out.storage_key as string).catch(() => null);
+      const info = bytes ? imageSize(bytes) : null;
+      if (!bytes || !info) return APPLY_NOT_FOUND;
+      // 장면에 쓴 사진들의 출처 표기 (CC 사진 등) — 결과에도 남긴다
+      const assetIds = ((out.snapshot as { assets?: { id?: unknown }[] } | null)?.assets ?? []).map((a) => a?.id).filter(isUuid);
+      const [c] = assetIds.length ? await db.execute(sql`select string_agg(distinct m.credit, ' · ') as credit from media_project_assets a join media m on m.id = a.media_id
+        where a.project_id = ${out.mp_id as string} and m.credit is not null and a.id in (${sql.join(assetIds.map((v) => sql`${v}`), sql`, `)})`) as unknown as { credit: string | null }[] : [];
+      const put = await putImage(userId, { name: 'output', bytes, ...info });
+      prepared = { key: put.key, values: { ownerId: userId, kind, storageKey: put.key, mime: info.mime, width: info.width, height: info.height, bytes: put.bytes, credit: c?.credit ?? null, outputId,
+        derivation: { kind: 'output', outputId, jobId, mediaProjectId: (out.mp_ref as string | null) ?? null } satisfies MediaDerivation } };
+    }
+  }
+
+  let keepFile = false;
+  const r = await db.transaction(async (tx): Promise<ApplyResult> => {
+    const [w] = await tx.execute(sql`select cover_media_id from projects where id = ${workId} and owner_id = ${userId} and origin is null for update`) as unknown as { cover_media_id: string | null }[];
+    if (!w) return APPLY_NOT_FOUND;
+    if (expectCover !== undefined && (w.cover_media_id ?? null) !== expectCover) return { error: 'The cover changed in another tab. Reload and try again.', code: 'COVER_CHANGED' };
+    let mediaId = existing ?? await appliedMedia(tx, userId, outputId, jobId);
+    const [inGallery] = mediaId ? await tx.execute(sql`select 1 from project_media where project_id = ${workId} and media_id = ${mediaId}`) as unknown as unknown[] : [];
+    if (!inGallery) {
+      const [g] = await tx.execute(sql`select count(*)::int as n from project_media where project_id = ${workId}`) as unknown as { n: number }[];
+      if ((g?.n ?? 0) >= MAX_GALLERY) return { error: `This work already has ${MAX_GALLERY} photos. Remove some to add more.`, code: 'GALLERY_FULL' };
+    }
+    if (!mediaId) {
+      const [m] = await tx.insert(media).values(prepared!.values)
+        .onConflictDoNothing({ target: [media.ownerId, media.outputId], where: sql`${media.outputId} is not null` }).returning({ id: media.id });
+      if (m) keepFile = true;
+      mediaId = m?.id ?? await appliedMedia(tx, userId, outputId, null);
+      if (!mediaId) throw new Error('applyOutputToWork: lost the insert race but found no media');
+    }
+    const [{ n }] = await tx.execute(sql`select max(position) as n from project_media where project_id = ${workId}`) as unknown as [{ n: number | null }];
+    const added = await tx.insert(projectMedia).values({ projectId: workId, mediaId, position: (n ?? -1) + 1 }).onConflictDoNothing().returning({ m: projectMedia.mediaId });
+    // 대표로 사용 → 표지. 갤러리에 추가인데 표지가 없던 작품이면 이것이 표지 (appendToGallery와 같은 규칙)
+    if (as === 'cover' || !w.cover_media_id) await tx.update(projects).set({ coverMediaId: mediaId }).where(eq(projects.id, workId));
+    await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, workId));
+    return { ok: true, mediaId, added: added.length > 0 };
+  });
+  if (prepared && !keepFile) await remove(prepared.key).catch(() => {});
+  return r;
 }

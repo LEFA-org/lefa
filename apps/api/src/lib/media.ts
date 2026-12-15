@@ -26,12 +26,18 @@ export async function checkImage(file: File): Promise<{ ok: true; image: Checked
   return { ok: true, image: { name: file.name, bytes, ...info } };
 }
 
-/** 확인한 이미지를 저장하고 media 행을 만든다 */
-export async function storeImage(ownerId: string, img: CheckedImage, kind: 'image' | 'render' | 'snapshot' = 'image'): Promise<{ id: string; key: string }> {
+/** 확인한 이미지 파일만 저장한다 (행은 부르는 쪽이 — 다듬은 사진 · 적용한 결과는 같은 tx에서 넣는다) */
+export async function putImage(ownerId: string, img: CheckedImage): Promise<{ key: string; bytes: number }> {
   const key = `media/${ownerId}/${randomUUID()}.${img.ext}`;
   const bytes = stripImageMetadata(img.bytes, img.mime); // 위치 · 기기 정보는 남기지 않는다
   await put(key, bytes);
-  const [m] = await db.insert(media).values({ ownerId, kind, storageKey: key, mime: img.mime, width: img.width, height: img.height, bytes: bytes.length }).returning({ id: media.id });
+  return { key, bytes: bytes.length };
+}
+
+/** 확인한 이미지를 저장하고 media 행을 만든다 */
+export async function storeImage(ownerId: string, img: CheckedImage, kind: 'image' | 'render' | 'snapshot' = 'image'): Promise<{ id: string; key: string }> {
+  const { key, bytes } = await putImage(ownerId, img);
+  const [m] = await db.insert(media).values({ ownerId, kind, storageKey: key, mime: img.mime, width: img.width, height: img.height, bytes }).returning({ id: media.id });
   return { id: m!.id, key };
 }
 

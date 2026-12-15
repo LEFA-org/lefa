@@ -35,7 +35,7 @@ describe.skipIf(!url)('unpublished media changes', () => {
     }
     const [p] = await db.insert(t.projects).values({ ownerId: owner, title: 'Elephant', slug: `el-${s}`, status: 'published', publishedAt: new Date(), permissions: t.DEFAULT_PERMISSIONS }).returning();
     project = p!.id;
-    await gallery.appendToGallery({ id: project, coverMediaId: null }, [photo.a!]);
+    await gallery.appendToGallery({ id: project }, [photo.a!]);
     await pm.publishMedia(project); // 처음 공개 (Studio의 Publish와 같다)
     token = await (await import('../src/lib/tokens')).createToken(owner, 'Litor on test');
   });
