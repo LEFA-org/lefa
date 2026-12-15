@@ -151,7 +151,7 @@ export default {
     // 5. 한국어 (브라우저 언어)
     const ko = await b.newContext({ locale: 'ko-KR', viewport: { width: 1440, height: 900 } }); const k = ready(await ko.newPage());
     await k.goto(`${base}/tools/media/templates`);
-    expect(await h1(k) === '시작할 곳을 고르세요', `the Korean templates headline is “${await h1(k)}”`);
+    expect(await h1(k) === '시작할 템플릿 고르기', `the Korean templates headline is “${await h1(k)}”`);
     await k.goto(`${base}/tools/media`);
     expect(await h1(k) === '내 MOC를 릴스로.', `the Korean intro headline is “${await h1(k)}”`);
     await ko.close();

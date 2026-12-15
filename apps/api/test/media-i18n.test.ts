@@ -180,11 +180,13 @@ describe('Media Lab catalogs', () => {
   });
 
   it('one name for each editor, and “Advanced”, “Details” and “Detail” no longer share a word', () => {
-    expect([CATALOGS.ko.Quick, CATALOGS.ko.Advanced]).toEqual(['빠른 만들기', '고급 편집기']);
+    expect([CATALOGS.ko.Quick, CATALOGS.ko.Advanced]).toEqual(['템플릿', '세부 편집']);
     expect([CATALOGS.ja.Quick, CATALOGS.ja.Advanced]).toEqual(['クイック作成', '微調整']);
     for (const lang of ['ko', 'ja'] as const) {
       const c = CATALOGS[lang];
       expect(new Set([c.Advanced, c.Details, c.Detail]).size).toBe(3);
+      const words = [c.Advanced, c.Details, c.Detail].flatMap((v) => [...new Set(v!.split(' '))]);
+      expect(new Set(words).size, `${lang}: ${words.join(' | ')}`).toBe(words.length);
     }
   });
 

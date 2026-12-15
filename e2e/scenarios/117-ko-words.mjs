@@ -56,7 +56,7 @@ export default {
     await p.getByRole('button', { name: /Continue|계속/ }).click().catch(() => {});
     await dump(p, '마법사 2단계');
     // 창작물 체크 화면
-    await p.getByRole('button', { name: /Create project|프로젝트 만들기/ }).click();
+    await p.getByRole('button', { name: /Create project|편집 작업 만들기/ }).click();
     await p.waitForURL(/\/edit$/, { timeout: 30000 }); // 변환이 끝난 작품은 파일 확인 없이 바로 편집기
     const editUrl = p.url();
     await p.goto(new URL(editUrl.replace(/\/edit$/, '/check'), base).toString());
