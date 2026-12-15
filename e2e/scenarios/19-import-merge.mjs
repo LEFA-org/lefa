@@ -1,4 +1,4 @@
-import { publishProject } from '../lib.mjs';
+import { createWork, publishProject } from '../lib.mjs';
 // 06-10 · 06-17 · 06-18: Instagram 압축을 공개된 작품에 더하기 — 기간으로 고르기 → 합치기 전 요약 → 원래 날짜는 따로
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -31,10 +31,8 @@ export default {
   async run({ p, base, expect, artifacts }) {
     const shot = async (name) => { if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/19-${name}.png`, fullPage: true }); };
     // 공개된 작품 하나 (사진 1장)
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', 'E2E Alpine');
-    await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진도 거기서 올린다
+    await createWork(p, { base, title: 'E2E Alpine' });
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 }); // 사진·3D 탭의 표지 줄 (어느 탭에 있든)

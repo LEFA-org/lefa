@@ -54,8 +54,8 @@ export async function createProject(_: ActionState, form: FormData): Promise<Act
   if (rude) return { error: rude };
   const [p] = await db.insert(projects).values({ ownerId: v.id, slug: await uniqueSlug(v.id, title), title, description: str(form, 'description'), category: str(form, 'category', 40), tags: tagsOf(str(form, 'tags')),
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions: DEFAULT_PERMISSIONS }).returning({ id: projects.id });
-  // 3D 파일부터 시작했으면 (Studio 첫 화면 · Create 메뉴) 바로 Showcase 탭으로 — 거기서 올린다
-  redirect(`/studio/projects/${p!.id}?created=1${form.get('then') === 'model' ? '&tab=showcase' : ''}`);
+  // Studio IA v2: 새 작품은 늘 사진·3D(Showcase) 탭으로 — 거기서 사진이나 3D 모델을 더한다
+  redirect(`/studio/projects/${p!.id}?created=1&tab=showcase`);
 }
 
 /** 예시 프로젝트 (시작하기): 자유 이용 사진 한 장이 있는 비공개 초안 하나 — 둘러보며 고쳐 보고 지워도 된다. 진행 단계에는 세지 않는다(태그 sample). 이미 있으면 그것을 연다 */

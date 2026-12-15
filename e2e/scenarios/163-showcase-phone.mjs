@@ -3,7 +3,7 @@
 // 미리보기(Publish 탭의 Preview) → 공개. 순서는 미리보기 → 목록 → 고른 자료의 동작, 가로 넘침 없음, 누르는 칸 44px, axe 라이트 · 다크(애니메이션이 끝난 뒤)
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { editorTab, publishProject, ready } from '../lib.mjs';
+import { createWork, editorTab, publishProject, ready } from '../lib.mjs';
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 
 export default {
@@ -30,11 +30,8 @@ export default {
       expect(!list.length, `${label}: targets under 44px: ${list.slice(0, 6).map((x) => `${x.s} ${x.w}×${x.h}`).join(', ')}`);
     };
 
-    // 새 작품 (S3의 createWork()가 합쳐지기 전이라 데스크톱에서 누른다), 그다음은 모두 휴대폰
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', `E2E Phone Showcase ${Date.now().toString(36)}`); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
-    const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
+    // 새 작품은 데스크톱에서 만들고(S3 createWork), 그다음은 모두 휴대폰
+    const { url: editor, id } = await createWork(p, { base, title: `E2E Phone Showcase ${Date.now().toString(36)}` });
     const ctx = await b.newContext({ ...phone, storageState: await p.context().storageState() });
     const m = ready(await ctx.newPage());
     const visited = []; m.on('framenavigated', (f) => { if (f === m.mainFrame()) visited.push(new URL(f.url()).pathname); });

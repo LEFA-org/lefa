@@ -1,6 +1,6 @@
 import { Box, CheckCircle2, Film, GripVertical, ImagePlus, Maximize2, Plus, X } from 'lucide-react';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Breadcrumb, Button, Field, NativeSelect, SegmentedControl, Switch, Tab, TabList, Tabs, Textarea } from 'ultima-ds';
+import { Alert, Breadcrumb, Button, Field, NativeSelect, SegmentedControl, Switch, Tab, TabList, TabPanel, Tabs, Textarea } from 'ultima-ds';
 import { savePost, type ActionState } from '@/actions/studio';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { PostCard } from '@/components/PostCard';
@@ -177,25 +177,28 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
           <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Preview')}</h2>
           <Tabs value={tab} defaultValue="feed" onValueChange={setTab}>
             <TabList aria-label={t('Preview as')}><Tab value="feed">{t('Feed card')}</Tab><Tab value="detail">{t('Post detail')}</Tab><Tab value="focus">{t('3D focus')}</Tab></TabList>
-          </Tabs>
-          <div inert className="lf-pe__frame">
-            {tab === 'feed' && <PostCard p={preview} viewerId={viewer.id} />}
-            {tab === 'detail' && (
-              <article className="lf-pe__detail">
-                <div className="lf-row" style={{ gap: 8 }}><CreatorAvatar c={preview.author} size="sm" /><b style={{ fontWeight: 500 }}>{preview.author.displayName}</b><Tag color="neutral">{t(kind[0]!.toUpperCase() + kind.slice(1))}</Tag></div>
-                {preview.media[0] && <img src={preview.media[0].url} alt="" className="lf-pe__hero" />}
-                {preview.media.length > 1 && <div className="lf-pe__thumbs">{preview.media.slice(1, 5).map((m) => <img key={m.id} src={m.url} alt="" />)}</div>}
-                <p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{body || <span className="lf-caption">{t('Your text shows here.')}</span>}</p>
-                {project && <div className="lf-pe__proj"><span className="lf-thumb" style={{ width: 40, height: 30 }}>{project.cover && <img src={project.cover} alt="" />}</span><div><b style={{ fontWeight: 500, fontSize: 13 }}>{project.title}</b><div className="lf-caption">{version ? `v${version.number} · ${t.plural(version.partCount ?? 0, 'part')}` : t('Linked work')}</div></div></div>}
-              </article>
-            )}
-            {tab === 'focus' && (
-              <div className="lf-pe__focus" data-bg={background}>
-                {poster ? <img src={poster.url} alt="" /> : <span className="lf-caption">{version ? t('Use “Use current view” to set what people see first') : t('Attach a 3D model to preview 3D focus')}</span>}
-                {version && <span className="lf-pill lf-pe__focuspill"><Box size={12} />v{version.number} · {allow3d ? t('3D comments on') : t('3D comments off')}</span>}
+            {/* 미리보기는 고른 탭의 패널 안에 (탭의 aria-controls가 가리키는 곳) */}
+            <TabPanel value={tab} style={{ paddingTop: 12 }}>
+              <div inert className="lf-pe__frame">
+                {tab === 'feed' && <PostCard p={preview} viewerId={viewer.id} />}
+                {tab === 'detail' && (
+                  <article className="lf-pe__detail">
+                    <div className="lf-row" style={{ gap: 8 }}><CreatorAvatar c={preview.author} size="sm" /><b style={{ fontWeight: 500 }}>{preview.author.displayName}</b><Tag color="neutral">{t(kind[0]!.toUpperCase() + kind.slice(1))}</Tag></div>
+                    {preview.media[0] && <img src={preview.media[0].url} alt="" className="lf-pe__hero" />}
+                    {preview.media.length > 1 && <div className="lf-pe__thumbs">{preview.media.slice(1, 5).map((m) => <img key={m.id} src={m.url} alt="" />)}</div>}
+                    <p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{body || <span className="lf-caption">{t('Your text shows here.')}</span>}</p>
+                    {project && <div className="lf-pe__proj"><span className="lf-thumb" style={{ width: 40, height: 30 }}>{project.cover && <img src={project.cover} alt="" />}</span><div><b style={{ fontWeight: 500, fontSize: 13 }}>{project.title}</b><div className="lf-caption">{version ? `v${version.number} · ${t.plural(version.partCount ?? 0, 'part')}` : t('Linked work')}</div></div></div>}
+                  </article>
+                )}
+                {tab === 'focus' && (
+                  <div className="lf-pe__focus" data-bg={background}>
+                    {poster ? <img src={poster.url} alt="" /> : <span className="lf-caption">{version ? t('Use “Use current view” to set what people see first') : t('Attach a 3D model to preview 3D focus')}</span>}
+                    {version && <span className="lf-pill lf-pe__focuspill"><Box size={12} />v{version.number} · {allow3d ? t('3D comments on') : t('3D comments off')}</span>}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </TabPanel>
+          </Tabs>
           <p className="lf-caption">{t('Switch the preview to check Post detail and 3D focus.')}</p>
         </aside>
       </div>

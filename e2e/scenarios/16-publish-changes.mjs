@@ -1,4 +1,4 @@
-import { editorTab, publishProject } from '../lib.mjs';
+import { createWork, editorTab, publishProject } from '../lib.mjs';
 // 08-07 · 공개된 작품에 사진을 더하면 "Changes not published yet" → 방문자에게는 안 보임 → Publish changes로 공개
 import { fileURLToPath } from 'node:url';
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
@@ -6,10 +6,8 @@ export default {
   name: 'photos added to a published project wait for Publish changes',
   tags: ['studio', 'publish'],
   async run({ p, base, expect, artifacts }) {
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', 'E2E Later Photos');
-    await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진도 거기서 올린다
+    await createWork(p, { base, title: 'E2E Later Photos' });
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo(1));
     await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 }); // 사진·3D 탭의 표지 줄 (어느 탭에 있든)
     await publishProject(p);

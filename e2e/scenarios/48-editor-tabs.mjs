@@ -1,7 +1,7 @@
 // 편집기 탭 (S1 · D1): Overview · Showcase · Parts · Links · Publish를 눌러서 · 화살표로 오가고, 주소의 ?tab=이 따라간다 →
 // 새로 고침 · 뒤로 가기도 그 탭 → 탭을 바꿔도 고치던 칸이 남고 그 탭에 점이 붙는다 → 공개 전 점검이 남으면 Publish 탭에 표시 →
 // Showcase의 천천히 돌기: 공개 페이지 3D가 돌고(동작 줄이기면 가만히), 만지면 멈추고, 끄면 단추도 없다 → 사이드바 Portfolio · Analytics → 휴대폰 390px
-import { editorTab } from '../lib.mjs';
+import { createWork, editorTab } from '../lib.mjs';
 export default {
   name: 'the project editor is split into tabs that keep the URL, the form and the attention marks, and Showcase sets auto-rotate',
   tags: ['studio', 'tabs', '3d', 'mobile'],
@@ -11,11 +11,11 @@ export default {
     const selected = async () => (await tabs.getByRole('tab', { selected: true }).innerText()).trim();
     const param = () => new URL(p.url()).searchParams.get('tab');
 
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', 'E2E Tabs'); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
-    const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
-    expect((await selected()).startsWith('Overview') && param() === null, 'the editor does not open on Overview');
+    // 새 작품은 사진·3D(Showcase) 탭에 내린다 (Studio IA v2). 처음 탭(Overview)은 주소에 적지 않는다
+    const { url: editor, id } = await createWork(p, { base, title: 'E2E Tabs' });
+    expect((await selected()).startsWith('Showcase') && param() === 'showcase', `a new work does not land on Showcase (?tab=${param()})`);
+    await editorTab(p, 'Overview');
+    expect((await selected()).startsWith('Overview') && param() === null, `Overview set ?tab=${param()}`);
     expect(await tabs.getByRole('tab').count() === 5, 'the editor does not have five tabs');
     // 표지가 없다 → Publish 탭에 할 일 표시
     expect(await tabs.getByRole('tab', { name: 'Publish · Needs attention' }).count() === 1, 'the Publish tab is not marked while the checklist is incomplete');

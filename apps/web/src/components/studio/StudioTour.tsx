@@ -20,10 +20,10 @@ export function StudioTour({ open, onClose, mediaLab, onStep }: { open: boolean;
 
   const nav = (href: string) => `.lf-studio__nav a[href="${href}"]`;
   const items: { target: string; href?: string; title: string; body: string }[] = [
-    { target: '.lf-studio__create', title: t('Create'), body: t('Start here: a new post, a new work, a new model version, or import creations you already made.') },
+    { target: '.lf-studio__create', title: t('Create'), body: t('Start here: a new work, import creations you already made, or a new post.') },
     { target: nav('/studio'), href: '/studio', title: t('Dashboard'), body: t('Your next step and how your works are doing. New here? The Getting started card walks you through your first work.') },
     { target: nav('/studio/projects'), href: '/studio/projects', title: t('Works'), body: t('Each work keeps one build together: photos, the 3D model and its versions, parts, instructions and feedback. Drafts stay private until you publish.') },
-    ...(mediaLab ? [{ target: nav('/studio/media'), href: '/studio/media', title: t('Media'), body: t('Make a video or a still of your 3D model right in the browser: pick a template, fine-tune it, export.') }] : []),
+    ...(mediaLab ? [{ target: nav('/studio/media'), href: '/studio/media', title: t.ctx('Media Lab', 'studio menu'), body: t('Make a video or a still of your 3D model right in the browser: pick a template, fine-tune it, export.') }] : []),
     { target: nav(PORTFOLIO_HREF), href: PORTFOLIO_HREF, title: t('Portfolio'), body: t('Your public page: your best works and links in one place for visitors.') },
     { target: nav('/studio/stats'), href: '/studio/stats', title: t('Analytics'), body: t('How people found your works and what they did there: visits, sources and link clicks. Only you can see these numbers.') },
     { target: nav('/studio/posts'), href: '/studio/posts', title: t('Posts'), body: t('Share updates: a work in progress, a finished shot or a question. They show up in the feed.') },

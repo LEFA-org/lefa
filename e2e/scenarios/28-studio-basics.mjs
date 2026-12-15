@@ -1,6 +1,6 @@
 // 04-04 · 04-03: 저장 안 한 변경이 있으면 다른 화면으로 가기 전에 묻는다(프로젝트 · 게시물 편집기) →
 // Buildable을 고르면 남에게 Buildable로 보이는 데 무엇이 빠졌는지 체크리스트
-import { editorTab } from '../lib.mjs';
+import { createWork, editorTab } from '../lib.mjs';
 export default {
   name: 'leaving an editor with unsaved changes asks first, and Buildable shows what it still needs',
   tags: ['studio', 'unsaved', 'buildable'],
@@ -23,9 +23,8 @@ export default {
     const leaveDialog = () => p.getByRole('dialog', { name: 'Leave without saving?' });
 
     // 프로젝트 편집기
-    await p.goto(`${base}/studio/projects/new`, { waitUntil: 'networkidle' });
-    await p.fill('input[name=title]', 'E2E Guard Tower');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 제목 칸은 Overview에
+    await createWork(p, { base, title: 'E2E Guard Tower', category: null, waitUntil: 'networkidle', tab: 'Overview' });
     const editor = p.url().split('?')[0];
     await p.getByRole('tablist', { name: 'Work sections' }).waitFor({ timeout: 8000 });
     await p.locator('input[name=title]').fill('E2E Guard Tower, renamed');

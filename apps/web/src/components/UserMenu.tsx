@@ -1,4 +1,4 @@
-import { ClipboardList, LogOut, Package, Settings, User } from 'lucide-react';
+import { ClipboardList, LayoutDashboard, LogOut, Package, Settings, User } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
 import { DropdownMenu, MenuItem, MenuSeparator } from 'ultima-ds';
@@ -17,6 +17,8 @@ export function UserMenu({ viewer, theme }: { viewer: Viewer; theme: ThemePref }
   return (
     <DropdownMenu aria-label={t('Account')} width={220} trigger={<button type="button" aria-label={t('Account')} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', borderRadius: 99 }}><CreatorAvatar c={viewerRef(viewer)} size="md" /></button>}>
       <MenuItem icon={<User size={16} />} onClick={() => router.push(profileHref(viewerRef(viewer)))}>{t('Your profile')}</MenuItem>
+      {/* E4: Studio로 가는 길 (휴대폰 아래 탭은 늘리지 않는다 — 휴대폰은 내 프로필 화면의 메뉴에 있다) */}
+      <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>{t('Studio')}</MenuItem>
       {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>{t('Orders')}</MenuItem>}
       {viewer.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>{t('Ops')}</MenuItem>}
       <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>{t('Settings')}</MenuItem>

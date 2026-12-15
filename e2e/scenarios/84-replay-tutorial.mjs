@@ -4,7 +4,7 @@ import { finishWelcome } from '../lib.mjs';
 // 사이드바 맨 아래 "Replay tutorial"로 어느 Studio 화면에서든 다시 연다.
 // 큰 화면: 환영 창 → 메뉴 단계마다 비추는 곳이 그 메뉴 위에 있고 화면이 그 메뉴의 것으로 바뀐다 · Back · 마무리 창 · Esc · axe(라이트 · 다크). 휴대폰(390px): 서랍이 열린 채 끝까지, 가로 스크롤 없음
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-const PATH = { Dashboard: '/studio', Works: '/studio/projects', Media: '/studio/media', Portfolio: '/studio/portfolio', Analytics: '/studio/stats', Posts: '/studio/posts', Feedback: '/studio/feedback', 'Instruction reports': '/studio/instruction-reports' };
+const PATH = { Dashboard: '/studio', Works: '/studio/projects', 'Media Lab': '/studio/media', Portfolio: '/studio/portfolio', Analytics: '/studio/stats', Posts: '/studio/posts', Feedback: '/studio/feedback', 'Instruction reports': '/studio/instruction-reports' };
 export default {
   name: 'the Studio tour walks the sidebar menu one item at a time, opens on its own for a new creator, and can be replayed from any Studio screen, on desktop and phone',
   tags: ['studio', 'onboarding', 'a11y', 'mobile'],

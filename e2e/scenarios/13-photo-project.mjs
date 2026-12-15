@@ -1,4 +1,4 @@
-import { publishProject } from '../lib.mjs';
+import { createWork, publishProject } from '../lib.mjs';
 // E2E-01 · 사진만 있는 작품: 만들기 → 사진 → 공개 → Overview에서 댓글
 import { fileURLToPath } from 'node:url';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
@@ -6,10 +6,8 @@ export default {
   name: 'a photo-only project can be published and commented on',
   tags: ['studio', 'social'],
   async run({ p, base, expect }) {
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', 'E2E Photos');
-    await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진도 거기서 올린다
+    await createWork(p, { base, title: 'E2E Photos' });
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
     await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 });

@@ -3,7 +3,7 @@
 // 다른 탭이 먼저 표지를 바꿨으면 COVER_CHANGED(쓰지 않고 알린다) → 표지를 빼면 다음 표지를 이름으로 묻는다 →
 // Overview에는 표지 썸네일 + "Change in Showcase"만 → 3D 모델: 변환 중에도 다른 탭 · 사진 추가 → 준비되면 "Use this view as cover"가 3D 렌더로 들어가고 모델 버전은 그대로
 import { fileURLToPath } from 'node:url';
-import { editorTab } from '../lib.mjs';
+import { createWork, editorTab } from '../lib.mjs';
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 
 export default {
@@ -11,12 +11,9 @@ export default {
   tags: ['studio', 'showcase', 'gallery', '3d'],
   async run({ p, b, base, model, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/162-${n}.png`, fullPage: true }); };
-    // 새 작품 (S3의 createWork()가 합쳐지기 전이라 여기서 누른다)
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', `E2E Showcase ${Date.now().toString(36)}`); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
-    const editor = p.url().split('?')[0];
-    await editorTab(p, 'Showcase');
+    // 새 작품은 사진·3D 탭에 내린다 (S3)
+    const { url: editor, landed } = await createWork(p, { base, title: `E2E Showcase ${Date.now().toString(36)}` });
+    expect(landed === 'showcase', `a new work landed on ?tab=${landed}`);
     const panel = p.locator('#se-panel-showcase');
     const rows = panel.locator('.lf-sc__row');
     const src = (n) => rows.nth(n).locator('.lf-sc__thumb img').getAttribute('src');
