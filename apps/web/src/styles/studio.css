@@ -24,14 +24,8 @@
 .lf-studio__me { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px; border-radius: 10px; border-top: 1px solid var(--color-border-subtle); color: var(--color-text-primary); }
 .lf-studio__me b { display: block; font-size: 14px; font-weight: 500; }
 .lf-studio__me .lf-caption { display: block; }
-/* 휴대폰 안내: 편집기와 같은 폭(760, EDITOR_CONFIG.phoneMaxWidth)에서만. CSS로 정해 첫 그림부터 맞다 */
-.ult-alert.lf-studio-phone-note { display: none; }
-@media (max-width: 760px) {
-  .ult-alert.lf-studio-phone-note { display: flex; margin-bottom: 16px; }
-  .lf-studio-phone-note .ult-button { min-height: 44px; }
-  /* 알림 바탕(파랑 틴트) 위에서는 기본 테두리(border-default)가 거의 안 보인다 — icon-secondary(선 / 아이콘용, 다크 #adadad)로 3:1 이상 */
-  .lf-studio-phone-note .ult-button[data-variant="secondary"] { --_border: var(--color-icon-secondary); }
-}
+/* 휴대폰 안내(모달): 보이는 폭은 StudioPhoneNotice가 정한다(760, EDITOR_CONFIG.phoneMaxWidth). 버튼은 44px */
+.lf-studio-phone-note .ult-button { min-height: 44px; }
 
 /* ── 대시보드 */
 .lf-sd__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
