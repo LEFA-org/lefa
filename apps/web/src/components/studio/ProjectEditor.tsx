@@ -167,7 +167,7 @@ export function ModelUpload({ projectId, first, compact }: { projectId: string; 
   const [state, action, pending] = useActionState((s: ActionState, f: FormData) => uploadModel(projectId, s, f), undefined);
   const [name, setName] = useState(''); const t = useT();
   const { toast } = useToast(); const router = useRouter(); const form = useRef<HTMLFormElement>(null); const file = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (state?.ok) { toast({ title: state.message ?? t('Uploaded'), tone: 'success' }); form.current?.reset(); setName(''); router.refresh(); } }, [state, toast, router]);
+  useEffect(() => { if (state?.ok) { toast({ title: state.message ?? t.ctx('Uploaded', 'toast'), tone: 'success' }); form.current?.reset(); setName(''); router.refresh(); } }, [state, toast, router]);
   return (
     <form ref={form} action={action} className="lf-stack" style={{ gap: 12 }} id="upload">
       {state?.error && <Alert tone="danger" title={state.error} />}

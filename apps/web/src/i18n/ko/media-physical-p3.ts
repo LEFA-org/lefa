@@ -15,11 +15,7 @@ export const mediaPhysicalP3: Catalog = {
   'a step photo with a number, a caption and the parts': '번호와 설명과 부품이 든 단계 사진',
   'the result with your credit': '크레딧이 든 결과',
   // 장면 이름 · 글자 줄 이름
-  'Title': '제목',
-  'Cover': '표지',
-  'Result': '결과',
   'Step 1': '단계 1', // 템플릿 카드의 장면 이름 (실제 장면 이름은 Step {n})
-  'Step {n}': '단계 {n}',
   'Step numbers': '단계 번호',
   'Step captions': '단계 설명',
   'Step parts 1': '단계 부품 1',

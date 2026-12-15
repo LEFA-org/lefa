@@ -113,7 +113,6 @@ export const account: Catalog = {
   // 설정 › 프로필 · 비밀번호
   Change: '바꾸기',
   'Choose image': '이미지 고르기',
-  'Publish a work to feature it on your profile.': '작품을 공개하면 프로필에 고정할 수 있어요.',
   Handle: '핸들',
   'Your profile: {url}': '내 프로필: {url}',
   'Pick a handle to get a profile address and appear in Creators.': '핸들을 정하면 프로필 주소가 생기고 창작자 목록에 나와요.',
@@ -124,7 +123,6 @@ export const account: Catalog = {
   'Profile photo': '프로필 사진',
   'Cover image': '커버 이미지',
   'Shown across the top of your profile. 1600 × 400 works best.': '프로필 맨 위에 가로로 보여요. 1600 × 400이 가장 좋아요.',
-  'Featured works': '고정한 작품',
   'up to 3, shown first on your profile': '3개까지, 프로필 맨 앞에 보여요',
   'Current password': '현재 비밀번호',
   'Change password': '비밀번호 바꾸기',
@@ -256,7 +254,6 @@ export const account: Catalog = {
   Sort: '정렬',
   'Recently saved': '최근 저장순',
   'Recently updated': '최근 업데이트순',
-  Title: '제목',
   'Nothing saved yet': '아직 저장한 게 없어요',
   'Tap the bookmark on any work to keep it here.': '작품의 북마크를 누르면 여기에 모여요.',
   'Browse the gallery': '갤러리 둘러보기',

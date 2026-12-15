@@ -62,7 +62,6 @@ export const links: Catalog = {
   'Links to this site aren’t allowed on Lefa.': '이 사이트로 가는 링크는 Lefa에 걸 수 없어요.',
   'Choose what kind of link this is.': '어떤 링크인지 골라 주세요.',
   'You can add up to 8 links.': '링크는 8개까지 추가할 수 있어요.',
-  'A work can have up to 8 sales and download links.': '작품 하나에 판매 · 다운로드 링크를 8개까지 걸 수 있어요.',
   'This work isn’t yours, or it was deleted.': '내 작품이 아니거나 지워진 작품이에요.',
   'The links changed while you were editing. Reload the page and try again.': '고치는 사이에 링크가 바뀌었어요. 페이지를 새로고침한 뒤 다시 해 주세요.',
   'Log in first.': '먼저 로그인해 주세요.',
