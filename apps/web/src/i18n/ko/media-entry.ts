@@ -18,7 +18,7 @@ export const mediaEntry: Catalog = {
   'Back to your work': '작품으로 돌아가기',
   'Back to your works': '내 작품 목록으로 돌아가기',
   'Back to {work}': '{work} 작품으로 돌아가기',
-  'The photos you picked aren’t in this work anymore. Reload and pick again.': '고른 사진이 이 작품에 더 이상 없어요. 새로고침한 뒤 다시 고르세요.',
+  'The photos you picked aren’t in this work anymore. Reload and pick again.': '고른 사진이 이 작품에 더 이상 없어요. 새로고침한 뒤 다시 골라 주세요.',
   // 목록 (탭 · 보조 링크 · 작품 필터 · 카드)
   'Edit jobs': '편집 작업',
   'Results': '결과물',
