@@ -54,10 +54,9 @@ export const discover: Catalog = {
   'A 3D comment you were mentioned in is no longer available. The post was deleted or made private.': '나를 언급한 3D 댓글을 더 이상 볼 수 없어요. 게시물이 삭제됐거나 비공개로 바뀌었어요.',
   'A post you were notified about is no longer available. The post was deleted or made private.': '알림을 받은 게시물을 더 이상 볼 수 없어요. 게시물이 삭제됐거나 비공개로 바뀌었어요.',
   'A comment you were notified about is no longer available. The post was deleted or made private.': '알림을 받은 댓글을 더 이상 볼 수 없어요. 게시물이 삭제됐거나 비공개로 바뀌었어요.',
-  ', a work you saved, was updated to v{version}': ' · 저장한 작품이 업데이트됐어요 (v{version})', ', a work you saved, was updated': ' · 저장한 작품이 업데이트됐어요',
   'and|others': '외', 'New version': '새 버전', 'Follow back': '맞팔로우',
   // 부품
-  'BrickLink number not in LDraw (probably {id})': 'LDraw에 BrickLink 번호가 없어요 (아마 {id})', 'Add to My parts': '내 부품에 추가', 'Log in to add it': '로그인하고 추가하기',
+  'Add to My parts': '내 부품에 추가', 'Log in to add it': '로그인하고 추가하기',
   'In My parts': '내 부품에 있는 것', 'You don’t have this part yet.': '아직 이 부품이 없어요.', 'Open My parts': '내 부품 열기',
   'This number is now LDraw {to}.': '이 번호는 이제 LDraw {to}예요.', 'Open {to}': '{to} 열기',
   'Search {n} parts from the LDraw library by number (LDraw or BrickLink) or name.': 'LDraw 라이브러리의 부품 {n}개를 번호(LDraw 또는 BrickLink)나 이름으로 찾아보세요.',

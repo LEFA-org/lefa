@@ -5,7 +5,6 @@ export const build: Catalog = {
   'Not started · {total} steps': '시작 전 · 총 {total}단계',
   'saved to your account': '계정에 저장돼요',
   'saved on this device': '이 기기에 저장돼요',
-  'to keep your place on every device.': '하면 어느 기기에서든 이어서 만들 수 있어요.',
   'Couldn’t save just now — it will try again on the next step.': '지금은 저장하지 못했어요. 다음 단계로 넘어가면 다시 시도해요.',
   'Start over': '처음부터 다시',
   'Progress from this device': '이 기기에 저장된 진행',

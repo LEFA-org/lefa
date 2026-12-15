@@ -91,7 +91,7 @@ function Jobs({ d }: { d: NonNullable<Data['jobs']> }) {
             <tr key={r.id} data-job={r.id} data-state={state}>
               <td className="lf-nowrap"><Link href={`/ops/media/jobs/${r.id}`} className="lf-mw2d-link">{when(t, r.createdAt)}<span className="lf-visually-hidden"> · {t('Job {id}', { id: short(r.id) })}</span></Link></td>
               <td>{who(t, r.handle)}</td>
-              <td className="lf-nowrap">{t(r.kind === 'video' ? 'Video' : 'Image')} · {r.format.toUpperCase()} · {r.aspect}{r.v2 && <span className="lf-caption"> · {t('Project')}</span>}</td>
+              <td className="lf-nowrap">{t(r.kind === 'video' ? 'Video' : 'Image')} · {r.format.toUpperCase()} · {r.aspect}{r.v2 && <span className="lf-caption"> · {t.ctx('Project', 'media')}</span>}</td>
               <td className="lf-nowrap"><OpsTag map={JOB_STATE} s={state} />{r.status === 'rendering' && <span className="lf-caption"> {r.progress}%</span>}</td>
               <td>{r.code ? <code className="lf-caption">{r.code}</code> : '—'}</td>
               <td className="lf-num lf-nowrap">{took(t, r.ms)}</td>
@@ -125,7 +125,7 @@ function Projects({ d }: { d: NonNullable<Data['projects']> }) {
       </div>
       {d.rows.length ? (
         <div className="lf-panel lf-cm-flush lf-an-tablewrap"><table className="lf-table lf-mw2d-table" aria-label={t('Projects')}>
-          <thead><tr><th scope="col">{t('Project')}</th><th scope="col">{t('Account')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Started from')}</th><th scope="col">{t('Format')}</th>
+          <thead><tr><th scope="col">{t.ctx('Project', 'media')}</th><th scope="col">{t('Account')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Started from')}</th><th scope="col">{t('Format')}</th>
             <th scope="col" className="lf-num">{t('Files')}</th><th scope="col" className="lf-num">{t('Size')}</th><th scope="col">{t('3D model')}</th><th scope="col" className="lf-num">{t('Exports')}</th><th scope="col">{t('Last edited (UTC)')}</th></tr></thead>
           <tbody>{d.rows.map((r) => (
             <tr key={r.id} data-project={r.id}>
@@ -167,7 +167,7 @@ function Uploads({ d }: { d: NonNullable<Data['uploads']> }) {
       <p className="lf-caption">{t('Model files uploaded in Media Lab. The worker converts them one at a time; cancelling stops the converter and keeps nothing from it.')}</p>
       {d.rows.length ? (
         <div className="lf-panel lf-cm-flush lf-an-tablewrap"><table className="lf-table lf-mw2d-table" aria-label={t('Model uploads')}>
-          <thead><tr><th scope="col">{t('Uploaded (UTC)')}</th><th scope="col">{t('Account')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Queue')}</th><th scope="col" className="lf-num">{t('Size')}</th><th scope="col">{t('Project')}</th><th scope="col"><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
+          <thead><tr><th scope="col">{t('Uploaded (UTC)')}</th><th scope="col">{t('Account')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Queue')}</th><th scope="col" className="lf-num">{t('Size')}</th><th scope="col">{t.ctx('Project', 'media')}</th><th scope="col"><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
           <tbody>{d.rows.map((r) => (
             <tr key={r.revisionId} data-upload={r.revisionId} data-state={r.state}>
               <td className="lf-nowrap">{when(t, r.createdAt)}</td>

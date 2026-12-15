@@ -5,7 +5,7 @@ import { createDrafts } from '@/actions/imports';
 import { SelectionBar, StepHead, captionTitle, day } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
-import { useT } from '@/lib/i18n';
+import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { Alert, Button, Checkbox, Field, Input, NativeSelect, Tab, TabList, TabPanel, Tabs, Tag, TagInput, Textarea, useToast } from '@/ui';
@@ -45,7 +45,7 @@ export default function ImportReview() {
   const galleryOf = (id: string) => (byGroup.get(id) ?? []).filter((i) => (i.role !== 'build_log' || i.alsoGallery)).reduce((n, i) => n + i.media.length, 0);
   const roomOf = (g: (typeof pending)[number]) => (g.mode === 'post' ? Infinity : g.mode === 'project' ? MAX_GALLERY : Math.max(0, MAX_GALLERY - (projects.find((p) => p.id === g.targetProjectId)?.photos ?? 0)));
   const over = pending.filter((g) => galleryOf(g.id) > roomOf(g));
-  const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, ig ? 'post' : 'post draft'), nExisting > 0 && t('{n} added to works', { n: nExisting })].filter(Boolean).join(' · ');
+  const label = [nProjects > 0 && t.plural(nProjects, 'project draft'), nPosts > 0 && t.plural(nPosts, ig ? 'post' : 'post draft'), nExisting > 0 && t.plural(nExisting, 'added to works', 'added to works')].filter(Boolean).join(' · ');
   async function go() {
     // 알림은 오른쪽 아래 토스트로 (그 자리에 계속 있는 안내는 화면 안에도 남긴다)
     const fail = (msg: string) => { setError(msg); toast({ title: msg, tone: 'danger' }); };
@@ -106,7 +106,7 @@ export default function ImportReview() {
                 <b>{g.mode === 'post' ? t('Post content') : t('Work content')}</b>
                 {((g.mode === 'post'
                   ? [['Photos', t.plural(its.reduce((n, i) => n + i.media.length, 0), 'photo'), true]]
-                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', posts.length ? `${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the work’s Build log tab')}` : t('Nothing'), posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
+                  : [['Gallery', t.plural(gallery.length, 'photo'), gallery.length > 0], ['Posts', posts.length ? postsNote(t, ig, t.plural(posts.length, ig ? 'post' : 'draft post')) : t('Nothing'), posts.length > 0], ['Build log', log.length ? `${t('1 entry from {posts}', { posts: t.plural(log.length, 'post') })} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('None'), log.length > 0],
                     ['3D model', t('Not attached — add later in Studio'), false], ['Parts list', t('Not attached'), false], ['Instructions', t('Not attached'), false]]) as [string, string, boolean][]
                 ).map(([k, v, ok]) => <div key={k} className="lf-row" style={{ gap: 8 }}>{ok ? <CircleCheck size={16} className="lf-im-ok" /> : <SquareDashed size={16} className="lf-muted" />}<span style={{ fontSize: 14 }}>{t(k)}</span><span className="lf-grow" /><span className="lf-caption">{v}</span></div>)}
               </section>
@@ -137,6 +137,8 @@ export default function ImportReview() {
 }
 
 // 기존 프로젝트에 더하기 전 요약 (06-17, Figma IMP-08 · Add to a project): 무엇이 더해지고 무엇이 그대로인지
+/** 게시물 줄의 설명: 인스타그램은 바로 공개되고, 모두 작품의 제작 기록 탭에 보인다 (문장 하나로 — 조각을 이어 붙이지 않는다) */
+const postsNote = (t: T, ig: boolean, posts: string) => (ig ? t('{posts}, public right away and shown in the work’s Build log tab', { posts }) : t('{posts}, shown in the work’s Build log tab', { posts }));
 type Dest = { id: string; title: string; status: string; photos: number; logs: number; version: number | null; coverUrl: string | null };
 function MergeSummary({ its, dest, room, source, account }: { its: ImportItemView[]; dest: Dest | null; room: number; source: string; account: string | null }) {
   const t = useT();
@@ -150,7 +152,7 @@ function MergeSummary({ its, dest, room, source, account }: { its: ImportItemVie
   const ig = source === 'instagram';
   const added: [string, string, boolean][] = [
     ['Gallery', gallery.length ? `+${t.plural(gallery.length, 'photo')} · ${t('{from} → {to} of {max}', { from: dest?.photos ?? 0, to: (dest?.photos ?? 0) + gallery.length, max: MAX_GALLERY })}` : t('Nothing'), full],
-    ['Posts', posts.length ? `+${t.plural(posts.length, ig ? 'post' : 'draft post')} · ${ig ? `${t('public right away')} · ` : ''}${t('shown in the work’s Build log tab')}` : t('Nothing'), false],
+    ['Posts', posts.length ? postsNote(t, ig, `+${t.plural(posts.length, ig ? 'post' : 'draft post')}`) : t('Nothing'), false],
     ['Build log', log.length ? `+${t.plural(1, ig ? 'post' : 'draft post')}${ig ? ` · ${t('public right away')}` : ''} · ${log.map((i) => day(t, i.takenAt)).join(', ')}` : t('Nothing'), false],
     ...(ig ? [['Original sources', `Instagram${account ? ` @${account}` : ''}`, false] as [string, string, boolean]] : []),
   ];

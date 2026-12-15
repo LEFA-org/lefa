@@ -14,7 +14,7 @@ export function PlanInputNote({ listId, snapshot }: { listId: string; snapshot: 
     <p className="lf-caption lf-bp__fine">
       {t('Made from {lines} and {pieces} on {time}.', { lines: t.plural(snapshot.lines, 'line'), pieces: t.plural(snapshot.pieces, 'piece'), time: stamp(t, snapshot.takenAt) })}
       {snapshot.left > 0 && ` ${t('{lines} ({pieces}) left out.', { lines: t.plural(snapshot.left, 'line'), pieces: t.plural(snapshot.leftPieces, 'piece') })}`}
-      {snapshot.conds > 0 && ` ${t.plural(snapshot.conds, 'line has its own condition', 'lines have their own condition')}.`}
+      {snapshot.conds > 0 && ` ${t.plural(snapshot.conds, 'line has its own condition.', 'lines have their own condition.')}`}
       {' '}<Link href={`/library/wanted/${listId}`} style={{ textDecoration: 'underline' }}>{t('Edit the list')}</Link>
     </p>
   );

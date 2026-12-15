@@ -133,7 +133,6 @@ export const importing: Catalog = {
   'Group actions': 'グループの操作', 'Change work…': '作品を変更…', 'Remove group (posts go to Not grouped)': 'グループを解除（投稿は「未分類」へ）', 'Leave these posts out': 'これらの投稿を除外',
   'Drag posts here': 'ここに投稿をドラッグ', 'Select {title} to split': '{title} を分割対象に選択', Role: '役割', 'New group': '新しいグループ',
   'Not grouped': '未分類', 'Not grouped · {n}': '未分類 · {n}', Exclude: '除外',
-  
   'Every post is in a group.': 'すべての投稿がグループに入っています。', 'Bring back {items}': '{items}を戻す',
   Roles: '役割', 'What each role does': '役割について', Cover: 'カバー', Gallery: 'ギャラリー', 'Build log': '制作記録',
   'The work’s main photo. First in the gallery.': '作品のメイン写真です。ギャラリーの先頭に表示されます。', 'Photos added to the work gallery.': '作品のギャラリーに追加される写真です。',
@@ -145,7 +144,7 @@ export const importing: Catalog = {
   'No works match.': '一致する作品はありません。', Private: '非公開',
 
   // 確認（IMP-08）
-  '{n} added to works': '{n}件を作品に追加', 'Confirm that you own or have permission to post these photos.': 'これらの写真の権利をお持ちか、投稿の許可を得ていることを確認してください。',
+  'Confirm that you own or have permission to post these photos.': 'これらの写真の権利をお持ちか、投稿の許可を得ていることを確認してください。',
   'Every work needs a title.': 'すべての作品にタイトルが必要です。', 'Review your works': '作品を確認', 'Nothing to create': '作成するものがありません',
   'Go back and put at least one post in a group.': '戻って、1つ以上の投稿をグループに入れてください。', 'Back to organize': '整理に戻る',
   'Check the details. Everything is created as a draft — you publish from Studio.': '内容を確認してください。すべて下書きとして作成され、公開はスタジオから行います。',
@@ -221,7 +220,7 @@ export const importing: Catalog = {
   'Split into a new group': '新しいグループに分けました',
   'Merged “{from}” into “{into}”': '「{from}」を「{into}」に統合しました',
   'Left out {items}': '{items}を除外しました',
-  'Removed the group “{title}”': 'グループ「{title}」を削除しました',
+  'Removed the group “{title}”': 'グループ「{title}」を解除しました。投稿は「未分類」に移しました',
   'Brought back the left-out posts': '除外した投稿を戻しました',
   'Drop to merge “{from}” into this group': 'ここに置くと「{from}」がこのグループに統合されます',
   'Drag onto another group to merge them': '別のグループの上にドラッグすると統合されます',

@@ -47,7 +47,7 @@ export function BuildThis({ projectId, revisionId, result, inventoryPieces, sign
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
           {/* My parts가 비어 있어도 살 수 있다 — 그때는 전부 모자란 것 */}
           <DropdownMenu aria-label={t('More')} width={260} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More')} />}>
-            {s.missingPieces > 0 && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = exportHref('bricklink'); }}>{empty ? t('All parts') : t('Missing parts')} · BrickLink XML</MenuItem>}
+            {s.missingPieces > 0 && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = exportHref('bricklink'); }}>{empty ? t('All parts · BrickLink XML') : t('Missing parts · BrickLink XML')}</MenuItem>}
             <MenuItem icon={<PackageCheck size={16} />} onClick={builtIt}>{t('I already own this model — add all to My parts')}</MenuItem>
           </DropdownMenu>
           {empty

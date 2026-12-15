@@ -40,7 +40,7 @@ export default function CollectionPage() {
         </div>
       </div>
       {c.items.length ? <div className="lf-grid">{c.items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
-        : <EmptyState title={t('Nothing here yet')} description={c.mine ? t('Use “Add to a collection” on a work to put it here.') : undefined} />}
+        : <EmptyState title={t.ctx('Nothing here yet', 'collection')} description={c.mine ? t('Use “Add to a collection” on a work to put it here.') : undefined} />}
       {c.mine && c.visibility === 'public' && <div style={{ marginTop: 24 }}><Alert tone="info" title={t('Public collections show on your profile')}>{t('Only works others can see appear there. Deleting this collection doesn’t unsave anything — the works stay in Saved.')}</Alert></div>}
       {c.mine && <CollectionDialog open={editing} onOpenChange={setEditing} edit={{ id: c.id, name: c.name, description: c.description, visibility: c.visibility }} />}
     </main>

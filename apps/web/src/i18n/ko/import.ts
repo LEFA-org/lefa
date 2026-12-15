@@ -133,7 +133,6 @@ export const importing: Catalog = {
   'Group actions': '묶음 메뉴', 'Change work…': '작품 바꾸기…', 'Remove group (posts go to Not grouped)': '묶음 해제 (게시물은 ‘묶지 않음’으로)', 'Leave these posts out': '이 게시물 빼기',
   'Drag posts here': '게시물을 여기로 끌어다 놓아 보세요', 'Select {title} to split': '나눌 게시물로 {title} 선택', Role: '역할', 'New group': '새 묶음',
   'Not grouped': '묶지 않음', 'Not grouped · {n}': '묶지 않음 · {n}', Exclude: '빼기',
-  
   'Every post is in a group.': '모든 게시물이 묶음에 들어 있어요.', 'Bring back {items}': '{items} 되돌리기',
   Roles: '역할', 'What each role does': '역할별 쓰임', Gallery: '갤러리', 'Build log': '제작 기록',
   'The work’s main photo. First in the gallery.': '작품의 대표 사진이에요. 갤러리 맨 앞에 와요.', 'Photos added to the work gallery.': '작품 갤러리에 들어가는 사진이에요.',
@@ -145,7 +144,7 @@ export const importing: Catalog = {
   'No works match.': '맞는 작품이 없어요.', Private: '비공개',
 
   // 검토 (IMP-08)
-  '{n} added to works': '{n}개는 작품에 추가', 'Confirm that you own or have permission to post these photos.': '이 사진의 권리가 있거나 게시 허락을 받았는지 확인해 주세요.',
+  'Confirm that you own or have permission to post these photos.': '이 사진의 권리가 있거나 게시 허락을 받았는지 확인해 주세요.',
   'Every work needs a title.': '모든 작품에 제목이 있어야 해요.', 'Review your works': '작품 검토', 'Nothing to create': '만들 것이 없어요',
   'Go back and put at least one post in a group.': '돌아가서 게시물을 하나 이상 묶음에 넣어 주세요.', 'Back to organize': '묶기로 돌아가기',
   'Check the details. Everything is created as a draft — you publish from Studio.': '내용을 확인해 주세요. 모두 초안으로 만들어지며, 공개는 스튜디오에서 해요.',
@@ -187,7 +186,7 @@ export const importing: Catalog = {
   'Deleting an import only removes its temporary files. The works it made stay. Temporary files are removed 7 days after an import finishes. Imports left unfinished for 30 days are cancelled.': '가져오기를 삭제해도 임시 파일만 없어지고 만든 작품은 남아요. 임시 파일은 가져오기가 끝나고 7일 뒤에 지워지며, 30일 동안 끝내지 않은 가져오기는 취소돼요.',
   'All imports': '전체 가져오기', 'All sources': '모든 출처', Status: '상태', 'All statuses': '모든 상태',
   'No imports match': '조건에 맞는 가져오기 없음', 'No imports yet': '가져오기 기록 없음', 'Try another filter.': '다른 필터를 써 보세요.',
-  'Bring your Instagram posts or photo folders into Lefa.': 'Instagram 게시물이나 사진 폴더를 Lefa로 가져와 보세요.', Started: '시작', Result: '결과',
+  'Bring your Instagram posts or photo folders into Lefa.': '아직 가져온 적이 없어요. Instagram 게시물이나 사진 폴더를 Lefa로 가져와 보세요.', Started: '시작', Result: '결과',
   'Photos uploaded': '올린 사진', Imported: '가져옴', 'Not selected': '고르지 않음', 'started {date}': '{date} 시작',
   'Temporary files deleted': '임시 파일을 삭제했어요', 'Delete temporary files': '임시 파일 삭제', 'Cancel this import? Nothing more is created.': '이 가져오기를 취소할까요? 더는 아무것도 만들지 않아요.',
   'Delete this import from your history? Works it created stay.': '이 가져오기를 이력에서 삭제할까요? 만든 작품은 남아요.', 'Import deleted': '가져오기를 삭제했어요', 'Delete import': '가져오기 삭제',
@@ -221,7 +220,7 @@ export const importing: Catalog = {
   'Split into a new group': '새 묶음으로 나눴어요',
   'Merged “{from}” into “{into}”': '“{from}” 묶음을 “{into}”에 합쳤어요',
   'Left out {items}': '뺀 것: {items}',
-  'Removed the group “{title}”': '“{title}” 묶음을 없앴어요',
+  'Removed the group “{title}”': '“{title}” 묶음을 풀었어요. 게시물은 ‘묶지 않음’으로 옮겼어요',
   'Brought back the left-out posts': '뺀 게시물을 되돌렸어요',
   'Drop to merge “{from}” into this group': '여기에 놓으면 “{from}” 묶음이 이 묶음에 합쳐져요',
   'Drag onto another group to merge them': '다른 묶음 위로 끌어다 놓으면 합쳐져요',

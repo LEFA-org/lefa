@@ -29,7 +29,7 @@ export function DataDownload({ e }: { e: ExportState | null }) {
           : e?.status !== 'preparing' && <ActionButton action={requestDataExport} size="sm" variant="secondary">{e?.status === 'failed' ? t('Try again') : t('Request download')}</ActionButton>}
       </div>
       {e?.status === 'preparing' && <p className="lf-caption lf-row" style={{ gap: 8 }}><LoaderCircle size={14} className="lf-spin" aria-hidden />{t('Preparing your download — we’ll email you when it’s ready. This can take a few minutes.')}</p>}
-      {ready && <p className="lf-caption">{(() => { const at = new Date(e!.readyAt!); return Date.now() - at.getTime() < 60_000 ? t('Made just now') : t('Made {ago} ago', { ago: t.ago(at.toISOString()) }); })()} · {t('the link works until {date}. Request it again any time after a day.', { date: until })}</p>}
+      {ready && <p className="lf-caption">{(() => { const at = new Date(e!.readyAt!); return Date.now() - at.getTime() < 60_000 ? t('Made just now. The link works until {date}. Request it again any time after a day.', { date: until }) : t('Made {ago} ago. The link works until {date}. Request it again any time after a day.', { ago: t.ago(at.toISOString()), date: until }); })()}</p>}
       {e?.status === 'failed' && <p className="lf-caption" data-tone="warning">{t('We couldn’t make your download. Try again, and tell us if it keeps failing.')}</p>}
     </section>
   );

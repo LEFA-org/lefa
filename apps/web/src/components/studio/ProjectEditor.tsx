@@ -37,10 +37,12 @@ export function UnpublishedChanges({ projectId, changes }: { projectId: string; 
     ...(changes.reordered ? [[t('New photo order'), 'info'] as [string, 'info']] : []),
   ];
   const lost = [added && t('the {photos}', { photos: t.plural(added, 'new photo') }), changes.cover && t('the new cover'), changes.instructions === 'new' && t('the new instructions PDF')].filter(Boolean).join(', ');
-  const lostOne = added + (changes.cover ? 1 : 0) + (changes.instructions === 'new' ? 1 : 0) === 1;
+  const lostCount = added + (changes.cover ? 1 : 0) + (changes.instructions === 'new' ? 1 : 0);
+  const comeBack = removed === 1 ? t('The photo you removed comes back.') : t('The photos you removed come back.');
   const discardText = [
-    lost && t(lostOne ? (removed ? '{items} is removed, and' : '{items} is removed.') : (removed ? '{items} are removed, and' : '{items} are removed.'), { items: lost }),
-    removed && t(removed === 1 ? 'the photo you removed comes back.' : 'the photos you removed come back.'),
+    lostCount && removed ? t(removed === 1 ? '{items} will be discarded. The photo you removed comes back.' : '{items} will be discarded. The photos you removed come back.', { items: lost })
+      : lostCount ? t('{items} will be discarded.', { items: lost })
+      : removed ? comeBack : '',
     t('Visitors keep seeing what they see now.'),
   ].filter(Boolean).join(' ');
   return (

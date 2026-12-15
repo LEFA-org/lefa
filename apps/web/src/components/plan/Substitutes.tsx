@@ -70,7 +70,7 @@ export function SubstituteRow({ listId, l, b, rgb, fmt }: { listId: string; l: P
   return (
     <div className="lf-subs">
       <div className="lf-subs__bar">
-        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{t.plural(b.alts.length, 'substitute suggestion')}{best !== null ? ` · ${t('could save {amount}', { amount: fmt(best) })}` : ''}</Button>
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{best !== null ? t('{suggestions} · could save {amount}', { suggestions: t.plural(b.alts.length, 'substitute suggestion'), amount: fmt(best) }) : t.plural(b.alts.length, 'substitute suggestion')}</Button>
         <span className="lf-caption">{t('Not used until you approve it.')}</span>
       </div>
       {open && b.alts.map((a) => <AltCard key={a.id} a={a} l={l} b={b} rgb={rgb} fmt={fmt} busy={busy} onApprove={() => approve(a.id)} />)}
@@ -89,7 +89,7 @@ function AltCard({ a, l, b, rgb, fmt, busy, onApprove }: { a: Alt; l: PlanLine; 
       <Diff d={a.diff} rgb={rgb} fromColor={l.color} toColor={a.color} />
       <div className="lf-row lf-row--wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
         <div className="lf-stack" style={{ gap: 2 }}>
-          <span className="lf-caption">{t('Each')}: {a.unit !== null ? fmt(a.unit) : '—'} {b.unit !== null && <>· {t('original {amount}', { amount: fmt(b.unit) })}</>}</span>
+          <span className="lf-caption">{b.unit !== null ? t('Each {amount} · original {original}', { amount: a.unit !== null ? fmt(a.unit) : '—', original: fmt(b.unit) }) : t('Each {amount}', { amount: a.unit !== null ? fmt(a.unit) : '—' })}</span>
           <Money saving={a.saving} fmt={fmt} />
         </div>
         <Stock b={a} />
