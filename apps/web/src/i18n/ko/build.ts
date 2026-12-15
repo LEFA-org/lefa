@@ -22,7 +22,6 @@ export const build: Catalog = {
   'Replace the picture of step {n}': '{n}단계 그림 바꾸기',
   'Add a picture to step {n}': '{n}단계에 그림 추가',
   'Replace': '바꾸기',
-  'Remove': '지우기',
   'Add picture': '그림 추가',
   'Show 3D': '3D로 보기',
   'Show picture': '그림으로 보기',

@@ -1,0 +1,19 @@
+[
+  "Downloads use BrickLink part and colour numbers.::bullet",
+  "Enter a BrickLink part number.::command",
+  "Estimated cost about {amount} — an estimate from BrickLink’s current stock on {date}, without shipping, fees or taxes.::bullet",
+  "Exports use BrickLink part and colour numbers. The cost is an estimate from BrickLink’s listings, not a seller’s price. You buy from BrickLink sellers yourself.::bullet",
+  "Needs a check {at} of {of}::ratio",
+  "Priced {n} of {of} lines::ratio",
+  "Prices are looked up within BrickLink’s daily limits, so a few can be a day old. Lefa shows the oldest and newest time it used.::bullet",
+  "Prices are looked up within BrickLink’s daily limits, so a few can be a day old. Lefa shows the oldest and newest time it used.::chatbot",
+  "Shipping, seller minimum orders, payment fees and import taxes — Lefa has no data on them.::bullet",
+  "Showing {n} of {of}::ratio",
+  "The creator hasn’t checked their BrickLink ID or colour. They’re marked below and carry a note in the downloads — check them before you buy.::command",
+  "The file has part and colour numbers only — no prices.::bullet",
+  "Version {v} is newer, so nothing was replaced. In Litor, sync again to get version {v} first, or send yours as a new version.::command",
+  "Version {v}, synced {date}. If the model itself is wrong, fix it in Litor and sync again.::command",
+  "What the number is based on::vague",
+  "Your work page shows the model, but not part names, numbers or the export buttons. Change it in Publish › Rights.::bullet",
+  "{n} of {of}::ratio"
+]

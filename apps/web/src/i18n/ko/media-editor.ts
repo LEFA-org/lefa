@@ -5,7 +5,7 @@ export const mediaEditor: Catalog = {
   'Media editor': '영상 편집기', Editor: '편집기', 'Editor mode': '편집 방식', Quick: '빠른 만들기', Advanced: '고급 편집기',
   'Back to the project': '프로젝트로 돌아가기', 'Scene {n} · {name}': '장면 {n} · {name}', 'Scene {n}: {name}, {len}': '장면 {n}: {name}, {len}',
   '3D': '3D', 'Add scene': '장면 추가', 'Duplicate scene': '장면 복제', 'Delete scene': '장면 지우기', 'Delete selected': '고른 것 지우기',
-  'Move earlier': '앞으로', 'Move later': '뒤로', 'More settings': '설정 더 보기',
+  'Move earlier': '앞으로 옮기기', 'Move later': '뒤로 옮기기', 'More settings': '설정 더 보기',
   Scene: '장면', Audio: '음악', Effects: '효과', Elements: '요소', Tracks: '트랙', Timeline: '타임라인', Playhead: '재생 위치',
   Grid: '격자', 'Safe zone': '안전 영역', Snap: '붙이기', 'Zoom in': '확대', 'Zoom out': '축소',
   'Split at playhead': '재생 위치에서 나누기', 'Split at playhead · S': '재생 위치에서 나누기 · S', 'Split at playhead (S)': '재생 위치에서 나누기 (S)',

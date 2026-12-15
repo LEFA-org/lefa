@@ -272,7 +272,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
             {model && (
               <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>
                 <li><Box size={16} aria-hidden /><span className="lf-clamp1">{model.name}</span><span className="lf-caption">{mb(model.size)}</span>
-                  <IconButton variant="ghost" size="sm" icon={<X size={14} />} aria-label={t('Remove {name}', { name: model.name })} onClick={() => setModel(null)} /></li>
+                  <IconButton variant="ghost" size="sm" icon={<X size={14} />} aria-label={t.ctx('Remove {name}', 'list', { name: model.name })} onClick={() => setModel(null)} /></li>
               </ul>
             )}
             {modelError && <p className="lf-field-error" role="alert">{t(modelError)}</p>}
@@ -293,7 +293,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
               <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>
                 {files.map((f, i) => (
                   <li key={`${f.name}-${i}`}><span className="lf-clamp1">{f.name}</span><span className="lf-caption">{mb(f.size)}</span>
-                    <IconButton variant="ghost" size="sm" icon={<X size={14} />} aria-label={t('Remove {name}', { name: f.name })} onClick={() => setFiles((all) => all.filter((_, j) => j !== i))} /></li>
+                    <IconButton variant="ghost" size="sm" icon={<X size={14} />} aria-label={t.ctx('Remove {name}', 'list', { name: f.name })} onClick={() => setFiles((all) => all.filter((_, j) => j !== i))} /></li>
                 ))}
               </ul>
             )}

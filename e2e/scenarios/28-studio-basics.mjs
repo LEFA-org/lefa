@@ -23,7 +23,7 @@ export default {
     const leaveDialog = () => p.getByRole('dialog', { name: 'Leave without saving?' });
 
     // 프로젝트 편집기
-    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 제목 칸은 Overview에
     await createWork(p, { base, title: 'E2E Guard Tower', category: null, waitUntil: 'networkidle', tab: 'Overview' });
     const editor = p.url().split('?')[0];
     await p.getByRole('tablist', { name: 'Work sections' }).waitFor({ timeout: 8000 });

@@ -65,7 +65,7 @@ function LibraryToolbar({ categories, sort }: { categories: string[]; sort: Save
         <Chip selected={has3d} onClick={() => set('3d', has3d ? null : '1')}>{t('3D available')}</Chip>
       </div>
       <NativeSelect aria-label={t('Sort')} value={sort} onChange={(e) => set('sort', e.target.value === 'saved' ? null : e.target.value)} style={{ width: 160 }}>
-        <option value="saved">{t('Recently saved')}</option><option value="updated">{t('Recently updated')}</option><option value="title">{t('Title')}</option>
+        <option value="saved">{t('Recently saved')}</option><option value="updated">{t('Recently updated')}</option><option value="title">{t.ctx('Title', 'sort')}</option>
       </NativeSelect>
     </div>
   );

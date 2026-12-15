@@ -1,0 +1,14 @@
+[
+  "Close-ups need a 3D model. This video uses photos, so there is nothing to look at closely. Add a model in Fine-tune to use them.::command",
+  "Compact: whole model, close-ups, other side. Good for small models.::chatbot",
+  "One scene each, about {n} s, in this order. Press Change to pick another submodel.::command",
+  "Opens on the first close-up, then shows the whole model.::chatbot",
+  "Pick the part of your model to look at. Best candidates first.::command",
+  "Showing {n} of {total} submodels. Small or hidden groups are left out.::chatbot",
+  "Showing {n} of {total} submodels. Small or hidden groups are left out.::ratio",
+  "The whole model, close-ups you pick, then the other side.::chatbot",
+  "This model has no submodels or build steps to pick, so the tour shows the whole model only.::chatbot",
+  "Walk: front, size, far side and a wide shot. Good for buildings and big scenes.::chatbot",
+  "{name} isn’t a close-up right now, so this cut uses Auto for now. Add a close-up in Tour, or pick another detail.::command",
+  "{name} isn’t in the tour anymore, so this cut uses Auto for now. Pick another detail.::command"
+]

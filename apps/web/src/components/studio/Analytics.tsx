@@ -84,11 +84,12 @@ export function DayChart({ title, series, compare, days, unit }: { title: string
           {ticks.map(({ i, d }) => <span key={d.day} className="lf-an-chart__x" style={{ left: `${((L + w * i + w / 2) / W) * 100}%` }}>{day(t, d.day)}</span>)}
         </div>
       </div>
-      <table className="lf-visually-hidden">
+      {/* 표는 display: table이라 overflow · clip이 안 먹는다 — 감싸지 않으면 숨긴 표의 높이만큼 페이지가 아래로 길어진다 */}
+      <div className="lf-visually-hidden"><table>
         <caption>{title}</caption>
         <thead><tr><th scope="col">{t('Day')}</th><th scope="col">{unit}</th>{compare && <th scope="col">{t('Same day, previous period')}</th>}</tr></thead>
         <tbody>{series.map((d) => <tr key={d.day}><th scope="row">{day(t, d.day, true)}</th><td>{d.n}</td>{compare && <td>{d.prev}</td>}</tr>)}</tbody>
-      </table>
+      </table></div>
     </figure>
   );
 }

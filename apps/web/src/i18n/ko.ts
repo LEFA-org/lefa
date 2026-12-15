@@ -104,9 +104,6 @@ Object.assign(ko, mediaWords);
 import { mediaD5Gallery } from './ko/media-d5-gallery';
 Object.assign(ko, mediaD5Gallery);
 
-// 'Media Lab' 문구 — 편집기 위 이동 경로 · 미디어 소개 · 운영 지표에서 한국어로 부른다
-Object.assign(ko, { 'Media Lab': '미디어 랩' });
-
 import { mediaSoon } from './ko/media-soon';
 Object.assign(ko, mediaSoon);
 
@@ -171,4 +168,5 @@ import { mediaPhysicalP3 } from './ko/media-physical-p3'; Object.assign(ko, medi
 import { mediaPhysicalP1 } from './ko/media-physical-p1'; Object.assign(ko, mediaPhysicalP1); // Media Lab 실물 창작자 P1: Build Timelapse · Before & After (Build Log 사진으로 시작)
 import { mediaPhysicalHowto } from './ko/media-physical-howto'; Object.assign(ko, mediaPhysicalHowto); // Media Lab 실물 창작자 "How to shoot": 사진 템플릿 여섯 개의 촬영 안내 (체크리스트 · 표 · 샷 목록)
 import { studioIaEntry } from './ko/studio-ia-entry'; Object.assign(ko, studioIaEntry); // Studio IA v2 · S3: 만들기 메뉴 · 사이드바 Media Lab · 새 작품 안내 · 가져오기 완료 주 단추
+import { studioShowcase } from './ko/studio-showcase'; Object.assign(ko, studioShowcase); // Studio IA v2 사진·3D 탭: 사진 · 표지 · 순서 · 3D 모델 (S4)
 import { mediaEntry } from './ko/media-entry'; Object.assign(ko, mediaEntry); // Studio IA v2 S6: 작품에서 Media Lab으로 (Setup 출처 줄 · v2 꺼짐 안내 · 목록 탭 · 작품 필터)

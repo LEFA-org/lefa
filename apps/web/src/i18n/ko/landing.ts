@@ -33,7 +33,7 @@ export const landing: Catalog = {
   // 지금 vs Lefa
   'Today and with Lefa': '지금, 그리고 Lefa와 함께',
   'One work instead of a pile of tools.': '도구 여러 개 대신 작품 하나로.',
-  'Today': '지금',
+  'Today|landing': '지금',
   'Render the model yourself': '모델을 직접 렌더링하기',
   'Edit a promo video by hand': '홍보 영상을 손으로 편집하기',
   'Make each social post': 'SNS 게시물을 하나하나 만들기',
@@ -56,7 +56,6 @@ export const landing: Catalog = {
   'Three steps. Your work stays a private draft until you publish.': '세 단계예요. 공개하기 전까지는 작품이 나만 보는 초안으로 남아요.',
   'Add your build': '작품 올리기',
   'Upload a 3D file (.io, .ldr, .mpd), add photos, or import what you already posted.': '3D 파일(.io, .ldr, .mpd)을 올리거나, 사진을 더하거나, 이미 올린 것을 가져오세요.',
-  'Check the preview': '미리 보기',
   'See what visitors see: 3D, photos, your parts list and your links, before anything is public.': '공개하기 전에 방문자가 보게 될 3D, 사진, 부품 목록, 링크를 확인하세요.',
   'Share it': '공유하기',
   'Send a link or a share card that shows your build.': '작품이 보이는 링크나 공유 카드를 보내세요.',
@@ -106,7 +105,6 @@ export const landing: Catalog = {
   '1200 × 630 PNG': '1200 × 630 PNG',
   'Share to…': '다른 앱으로 공유…',
   'Instagram, X, Messages': 'Instagram, X, 메시지',
-  'How it looks when shared': '공유하면 이렇게 보여요',
   'Share card preview': '공유 카드 미리보기',
   // 작품 화면: 링크 공개 안내 · Elsewhere
   'Only people with the link can see this work': '링크가 있는 사람만 이 작품을 볼 수 있어요',

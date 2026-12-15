@@ -1,0 +1,10 @@
+[
+  "Accounts that opened any Media Lab screen, once a day.::command",
+  "Accounts that started making an image or video. Try again counts as a new start.::command",
+  "Accounts whose project got a 3D model, photos, videos, music or a logo — from a work or uploaded.::command",
+  "Clicks count every time. Coming back means opening a project on a later day than it was made.::command",
+  "Counts exports, not accounts. The typical time is the middle value from start to finish. A tab that was closed or a cancelled export is neither finished nor failed.::command",
+  "Each cell counts an account once a day.::command",
+  "Every Media Lab step is done by a signed-in creator, so each step is compared with the one just before it: of the accounts at the step before, how many also did this one in the period.::chatbot",
+  "Weeks start on Monday (UTC). Each cell counts an account once.::command"
+]

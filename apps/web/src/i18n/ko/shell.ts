@@ -11,7 +11,7 @@ export const shell: Catalog = {
   'Lefa’s menus and screens. What people write stays as they wrote it.': 'Lefa의 메뉴와 화면 언어예요. 사람들이 쓴 글은 쓴 그대로 보여요.',
   // 자주 쓰는 버튼
   Save: '저장', Cancel: '취소', Delete: '삭제', Edit: '편집', Close: '닫기', Back: '뒤로', Next: '다음', Done: '완료', Continue: '계속', 'Try again': '다시 시도',
-  Remove: '삭제', Add: '추가', Upload: '올리기', Download: '내려받기', Share: '공유', Copy: '복사', Copied: '복사했어요', Open: '열기', More: '더 보기', 'Show more': '더 보기',
+  Remove: '삭제', 'Remove|list': '빼기', Add: '추가', Upload: '올리기', Download: '내려받기', Share: '공유', Copy: '복사', Copied: '복사했어요', Open: '열기', More: '더 보기', 'Show more': '더 보기',
   Report: '신고', Block: '차단', Unblock: '차단 해제', Follow: '팔로우', Following: '팔로잉', Like: '좋아요', Publish: '공개', Published: '공개됨', Draft: '초안',
   'Loading…': '불러오는 중…', 'Something went wrong.': '문제가 생겼어요.', 'Page not found': '페이지를 찾을 수 없어요',
   // 단위

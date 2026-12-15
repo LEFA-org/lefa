@@ -1,0 +1,6 @@
+[
+  "Optional · steps without a picture show the 3D step::bullet",
+  "This device has progress on this version: step {n} of {total}.::ratio",
+  "You were building v{v}: step {n} of {total}. Progress doesn’t carry over to other versions.::ratio",
+  "{n} of {total} steps have a picture.::ratio"
+]

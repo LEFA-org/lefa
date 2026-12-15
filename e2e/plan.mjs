@@ -108,5 +108,7 @@ ORDER.push('159-media-physical-howto'); Object.assign(NEEDS, { '159-media-physic
 ORDER.push('160-route-smoke'); Object.assign(NEEDS, { '160-route-smoke': ['03-signup', '04-handle'] });
 // Studio IA v2 · S3 진입 배선: 만들기 메뉴 넷 · 새 작품은 사진·3D 탭 · Works 머리의 Upload model version · 가져오기 화면에서 Works · 계정 메뉴의 Studio · 가져오기 완료 주 단추 · 휴대폰 서랍에 알림 줄 없음 (자기 계정을 만든다)
 ORDER.push('161-studio-entry'); Object.assign(NEEDS, { '161-studio-entry': [] });
+// Studio IA v2 사진·3D 탭 (S4): 162 데스크톱(빈 상태 · 고르기 ≠ 표지 · 순서 세 길 · COVER_CHANGED · 표지 빼기 확인 · 3D 렌더 표지와 버전 유지), 163 휴대폰 390px(사진 한 장으로 공개 · Media Lab 없이 · axe · 44px)
+ORDER.push('162-showcase-tab', '163-showcase-phone'); Object.assign(NEEDS, { '162-showcase-tab': ['03-signup'], '163-showcase-phone': ['03-signup'] });
 // Studio IA v2 S6: 작품에서 Media Lab으로 (Setup부터 · 주소만으로는 아무것도 만들지 않음 · 고른 사진만 · 남의 것 · 모르는 값은 버림 · 목록의 작품 필터 · v2 꺼짐 안내는 E2E_MEDIA_V2=0) — 자기 계정을 만든다
 ORDER.push('165-media-entry'); Object.assign(NEEDS, { '165-media-entry': [] });

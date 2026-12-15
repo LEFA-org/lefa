@@ -37,7 +37,7 @@ export const parts: Catalog = {
   'Reading parts from version {v}…': 'バージョン{v}のパーツを読み込んでいます…',
   'You can leave this page — it keeps going.': 'このページを離れても続きます。',
   'No parts list yet': 'まだパーツリストがありません',
-  'Upload a 3D model in Showcase and Lefa reads its parts.': 'Showcaseで3Dモデルをアップロードすると、Lefaがパーツを読み取ります。',
+  'Upload a 3D model in Showcase and Lefa reads its parts.': '写真・3Dタブで3Dモデルをアップロードすると、Lefaがパーツを読み取ります。',
   'Couldn’t read the parts': 'パーツを読み込めませんでした',
   'The parts list couldn’t be made': 'パーツリストを作れませんでした',
   'The model shows fine, but its parts couldn’t be read. Try again, or upload the file again.': 'モデルは表示できますが、パーツを読み取れませんでした。もう一度試すか、ファイルをアップロードし直してください。',
