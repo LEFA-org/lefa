@@ -9,11 +9,11 @@ export default {
   tags: ['studio', 'seo'],
   async run({ p, b, base, ready, expect }) {
     const title = `E2E Link Only ${Date.now().toString(36)}`;
-    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진 · 제목 칸은 아직 Overview에
-    await createWork(p, { base, title: title, tab: 'Overview' });
+    // 새 작품은 사진·3D 탭에 내린다 (Studio IA v2) — 사진도 거기서 올린다
+    await createWork(p, { base, title: title });
     const id = p.url().split('?')[0].split('/').pop(); const page = `${base}/projects/${id}`;
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 });
 
     // 공개 전에 Link-only를 고르고 공개한다
     const pick = (group, name) => p.getByRole('radiogroup', { name: group }).locator('label.ult-choice').filter({ has: p.getByRole('radio', { name, exact: true }) }).click();

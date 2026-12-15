@@ -1,0 +1,51 @@
+// Studio IA v2 · 写真・3D タブ (S4 · FT-IA-A1 ~ AM3): 写真 · 表紙 · 並び順を Overview から移した。表紙の用語はアプリの `表紙` (ja)
+import type { Catalog } from '..';
+
+export const studioShowcase: Catalog = {
+  'Showcase|tab': '写真・3D',
+  'The basics: title, description, tags and instructions.': '基本情報です。タイトル、説明、タグ、説明書をここで設定します。',
+  'Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.': '写真、表紙、3Dモデルをまとめる場所です。訪問者が最初に何を、どの順番で見るか、3D表示の見え方を決めます。',
+  'Change in Showcase': '写真・3Dで変更',
+  'Add in Showcase': '写真・3Dで追加',
+  // 空の状態 (A1 · AM1)
+  'Add what visitors will see': '訪問者に見せるものを追加しましょう',
+  'Photos of your build, a 3D model, or both. You can add the other one later.': '作品の写真、3Dモデル、またはその両方。もう一方はあとから追加できます。',
+  'JPG, PNG or WebP. One good photo is enough to publish.': 'JPG、PNG、WebP。よく撮れた写真が1枚あれば公開できます。',
+  'BrickLink Studio (.io) or LDraw (.ldr, .mpd). We make the 3D view for you.': 'BrickLink Studio(.io)またはLDraw(.ldr、.mpd)。3D表示はLefaが作ります。',
+  'Import from Instagram or files': 'Instagramやファイルから取り込む',
+  'Add 3D model': '3Dモデルを追加',
+  // 一覧 · プレビュー (A2 ~ A6 · AM2 · AM3)
+  'Showcase items': '展示する素材',
+  'Showcase items · {n}': '展示する素材 · {n}件',
+  'Visitors see them in this order. The cover comes first in lists and links.': '訪問者はこの順番で見ます。一覧やリンクでは表紙が最初に表示されます。',
+  'Photo {n}': '写真{n}',
+  '3D render {n}': '3Dレンダー {n}',
+  'Video {n}': '動画{n}',
+  '3D render': '3Dレンダー',
+  '3D model · v{n}': '3Dモデル · v{n}',
+  '{n} of {total}|item': '{n}/{total}',
+  'More for {name}': '{name}のメニュー',
+  'to {n}': '{n}番へ',
+  'Set as cover': '表紙にする',
+  'Download original': '元のファイルをダウンロード',
+  'Remove from this work': 'この作品から外す',
+  'Ready · current version': '準備完了 · 現在のバージョン',
+  'Your first photo became the cover. You can change it any time.': '最初の写真が表紙になりました。いつでも変更できます。',
+  'One photo is enough to publish. Add more whenever you like.': '写真1枚でも公開できます。いつでも追加できます。',
+  'Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.': '行をドラッグするか、行を選んで ↑ ↓ を押してください(キーボードでは Alt+↑ / Alt+↓)。並べ替えても表紙は変わりません。',
+  'To reorder, tap ⋯ on a photo and use Move up or Move down.': '並べ替えるには、写真の ⋯ をタップして「上へ移動」か「下へ移動」を選んでください。',
+  'You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.': '変換中も写真を追加したり、ほかのタブに移動したりできます。準備ができたらここに表示します。',
+  'Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.': '写真はJPEG、PNG、WebPで20MBまで、動画はMP4、MOV、WebMで{mb}MBまでです。',
+  'Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.': '3Dモデルから作った画像は、ここでは3Dレンダーと表示され、公開ページでも写真とは別に分類されます。',
+  'Moved to {n}': '{n}番目に移動しました',
+  // 表紙を外す · 表紙の競合
+  'Remove the cover?': '表紙を外しますか?',
+  '{name} becomes the cover.': '外すと「{name}」が新しい表紙になります。',
+  'This work won’t have a cover until you add a photo or make one from the 3D model.': '写真を追加するか3Dモデルから表紙を作るまで、この作品には表紙がありません。',
+  'The cover was changed somewhere else. Check the new cover and choose again.': 'ほかの場所で表紙が変更されました。新しい表紙を確認して、もう一度選んでください。',
+  // 3Dモデル (A4 · A5)
+  '3D display for visitors': '訪問者向けの3D表示',
+  'No 3D view for this file': 'このファイルは3Dで表示できません',
+  'Drag to turn, scroll to zoom. Use this view as cover saves a picture; the model doesn’t change.': 'ドラッグで回転、スクロールで拡大します。「この視点を表紙にする」は画像を保存するだけで、モデルは変わりません。',
+  'Turn the model to a good angle and press Use this view as cover. It becomes the first picture visitors see.': 'モデルを見栄えのよい角度に回して「この視点を表紙にする」を押してください。訪問者が最初に見る画像になります。',
+};

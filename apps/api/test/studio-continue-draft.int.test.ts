@@ -14,8 +14,8 @@ describe('startLinks (pure)', () => {
   it('no draft: both buttons start a new work, the 3D one asks for the model on the next screen', () => {
     expect(startLinks(null)).toEqual({ model: '/studio/projects/new?model=1', photos: '/studio/projects/new' });
   });
-  it('a draft: both buttons continue it — photos on Overview, the 3D file on Showcase (where the upload is)', () => {
-    expect(startLinks('abc')).toEqual({ model: '/studio/projects/abc?tab=showcase', photos: '/studio/projects/abc' });
+  it('a draft: both buttons continue it on Showcase, where photos and the 3D file are added', () => {
+    expect(startLinks('abc')).toEqual({ model: '/studio/projects/abc?tab=showcase', photos: '/studio/projects/abc?tab=showcase' });
   });
 });
 
@@ -46,7 +46,7 @@ describe.skipIf(!url)('studio dashboard · continue the draft', () => {
     viewer.id = await user('Drafter');
     const d = await work(viewer.id);
     const l = await links();
-    expect(l.first).toBe(d.id); expect(l.model).toBe(`/studio/projects/${d.id}?tab=showcase`); expect(l.photos).toBe(`/studio/projects/${d.id}`);
+    expect(l.first).toBe(d.id); expect(l.model).toBe(`/studio/projects/${d.id}?tab=showcase`); expect(l.photos).toBe(`/studio/projects/${d.id}?tab=showcase`);
   });
 
   it('with several drafts it is the most recently created one; the sample work and archived works never count', async () => {
@@ -57,7 +57,7 @@ describe.skipIf(!url)('studio dashboard · continue the draft', () => {
     await work(viewer.id, { status: 'archived' });
     const l = await links();
     expect(l.first).toBe(newer.id); expect(l.first).not.toBe(older.id);
-    expect(l.model.startsWith(`/studio/projects/${newer.id}`)).toBe(true); expect(l.photos).toBe(`/studio/projects/${newer.id}`);
+    expect(l.model.startsWith(`/studio/projects/${newer.id}`)).toBe(true); expect(l.photos).toBe(`/studio/projects/${newer.id}?tab=showcase`);
   });
 
   it('a draft whose model failed to convert is still continued (nothing is replaced: it has no ready model)', async () => {
