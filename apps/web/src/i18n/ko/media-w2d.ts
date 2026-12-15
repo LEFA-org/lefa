@@ -14,7 +14,7 @@ export const mediaW2d: Catalog = {
   'This file isn’t being read any more, so there is nothing to cancel.': '이 파일은 이제 읽고 있지 않아서 취소할 것이 없어요.',
   // Ops › Media
   'Jobs, projects and model uploads. Accounts show only their handle; projects show ids, states, sizes and counts, never their scenes, text or files.': '내보내기 작업, 편집 작업, 모델 올리기 현황이에요. 계정은 핸들만 보이고, 편집 작업은 id, 상태, 크기, 개수만 보이며 장면, 글자, 파일은 보이지 않아요.',
-  'Media views': '미디어 보기', Jobs: '내보내기 작업', 'Model uploads': '모델 올리기', Usage: '사용량',
+  'Media views': '미디어 보기', 'Model uploads': '모델 올리기', Usage: '사용량',
   'Showing the newest {n}. Narrow the filters to see older ones.': '가장 최근 {n}개만 보여요. 더 오래된 것은 거르기를 좁혀 보세요.',
   'No handle': '핸들 없음', 'Any status': '모든 상태', 'Any error': '모든 오류', 'Videos and images': '영상과 이미지',
   'Search @handle': '@핸들 찾기', 'When edited': '수정한 때', 'Today only': '오늘만', 'Last 7 days': '최근 7일', 'Last 30 days': '최근 30일', 'Last 90 days': '최근 90일',

@@ -1,8 +1,8 @@
 // Studio › Analytics의 조각 (S3 · Figma AN01 ~ AN09 · ANM01): 견줌 표시 · 숫자 카드 · 날마다 막대(SVG + 화면 낭독기용 표) · 막대 목록 · 안내 상자
 // 차트 라이브러리 없이 그린다. 줄어든 것은 색만이 아니라 화살표 · 빼기 기호로도 알린다
-import { ArrowDownRight, ArrowUpRight, Copy, Info, Minus, ShieldCheck } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CircleHelp, Copy, Info, Minus, ShieldCheck } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Button, Field, Input, NativeSelect, useToast } from 'ultima-ds';
+import { Button, Field, Input, NativeSelect, Tooltip, useToast } from 'ultima-ds';
 import { useT, type T } from '@/lib/i18n';
 
 export type Pair = { n: number; prev: number };
@@ -141,6 +141,12 @@ export function ClickNote({ long }: { long?: boolean }) {
       <div><b>{t('A click isn’t a sale')}</b><p>{long ? t('A click means someone left Lefa through one of your links — to your store, Rebrickable or social page. Lefa can’t see what happens on the other site, so these numbers say nothing about sales or downloads there.') : t('It means someone left Lefa through your link. Lefa can’t see what happens on the other site, so it can’t tell whether anyone bought anything.')}</p></div>
     </div>
   );
+}
+
+/** 날짜 줄 끝의 ?: 하루가 UTC 자정에 시작한다는 설명. 날짜 줄에 문장을 이어 붙이지 않고 도움말로 뺀다 (Term과 같은 모양) */
+export function DaysHelp() {
+  const t = useT(); const tip = t('Days start at midnight UTC.');
+  return <Tooltip content={tip}><span className="lf-term__tip lf-an-daystip" tabIndex={0} role="img" aria-label={tip}><CircleHelp size={13} aria-hidden /></span></Tooltip>;
 }
 
 /** 안내 상자 (나라를 아직 모름 등) */

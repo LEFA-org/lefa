@@ -10,6 +10,7 @@
 .lf-an-compare { width: auto; min-width: 220px; }
 .lf-an-export { text-decoration: none; }
 .lf-an-dates { margin: 0; }
+.lf-an-daystip { vertical-align: -2px; }
 .lf-an-tabs .ult-tab-list { overflow-x: auto; scrollbar-width: none; }
 .lf-an-tabs .lf-urltabs { margin-bottom: 8px; }
 .lf-an-h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }

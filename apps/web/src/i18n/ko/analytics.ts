@@ -6,7 +6,7 @@ export const analytics: Catalog = {
   'Only you can see these numbers.': '통계는 나만 볼 수 있어요.', 'How people found your work on Lefa. Only you can see these numbers.': '사람들이 Lefa에서 내 작품을 어떻게 찾아왔는지 알려드려요. 통계는 나만 볼 수 있어요.',
   '{n} days': '{n}일', Compare: '비교', 'Compare: previous {n} days': '직전 {n}일과 비교', 'No comparison': '비교하지 않기',
   'Export report': '보고서 내보내기',
-  'compared with {from} – {to}': '비교 기간 {from} – {to}', 'days start at midnight UTC': '하루는 한국 시간 오전 9시(UTC 자정)에 시작해요', 'Analytics sections': '분석 항목',
+  'compared with {from} – {to}': '비교 기간 {from} – {to}', 'Analytics sections': '분석 항목',
   'published {date}': '{date}에 공개', 'Loading your numbers': '통계를 불러오고 있어요',
   Sources: '유입 경로', 'Link clicks': '링크 클릭', Countries: '국가', Shares: '공유',
   'Source|analytics': '유입 경로', 'All sources|analytics': '유입 경로 모두 보기', // 'Source' · 'All sources'는 가져오기 화면의 '출처'와 겹친다

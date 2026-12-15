@@ -177,3 +177,4 @@ import { mediaSceneNames } from './ko/media-scene-names'; Object.assign(ko, medi
 import { ctxSplit } from './ko/ctx-split'; Object.assign(ko, ctxSplit); // 화면마다 뜻이 달라 ctx로 나눈 키 (부품 Exports · 가져오기 Result · 게시물 Linked work)
 import { studioBuildlog } from './ko/studio-buildlog'; Object.assign(ko, studioBuildlog); // 스튜디오 작품 화면 개요 탭의 제작 기록 카드 (D23)
 import { mediaRefB } from './ko/media-ref-b'; Object.assign(ko, mediaRefB); // 한국어 후속: 조각을 이어 붙이던 호출부를 완성 문장 키로 (B1~B3 리팩터 목록)
+import { studioUiC } from './ko/studio-ui-c'; Object.assign(ko, studioUiC); // 한국어 후속 UI 변경: 분석 날짜 줄 도움말 · 혜택 사용량 단위 · 운영 Media 탭 이름

@@ -15,6 +15,11 @@ import { useT, type T } from '@/lib/i18n';
 export const SOURCE_ICON: Record<string, typeof Camera> = { instagram: Camera, files: FolderUp, flickr: Images, rebrickable: Blocks, url: Link2 };
 export const SourceIcon = ({ source, size = 16 }: { source: string; size?: number }) => { const I = SOURCE_ICON[source] ?? FolderUp; return <span className="lf-im-iconbox" aria-hidden><I size={size} /></span>; };
 
+/** 안내 상자 안의 한 줄씩 목록 (만들지 못한 묶음 · 읽지 못한 파일 · 건너뛴 파일). 한 문장에 ' · '로 잇지 않고 항목마다 줄을 나눈다 */
+export function LineList({ lines, className }: { lines: string[]; className?: string }) {
+  return <ul className={className ? `lf-im-lines ${className}` : 'lf-im-lines'}>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>;
+}
+
 /** 단계 화면 머리: 경로 · "Step n of 5" · 스테퍼 · 제목 */
 export function StepHead({ step, title, sub, right }: { step: number; title: string; sub?: ReactNode; right?: ReactNode }) {
   const t = useT();
