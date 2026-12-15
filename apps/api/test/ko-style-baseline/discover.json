@@ -1,11 +1,4 @@
 [
   "Deleting your account removes your login, profile, works, posts, photos, follows, saves and parts lists right away. Your comments on other people’s work lose their text and show “Deleted account”, so replies still make sense. Order and payment records are kept for 5 years, as e-commerce law requires, with your name, phone and address removed. You can’t delete your account while a paid order is still on its way.::bullet",
-  "It compares a work’s parts list with <0>My parts</0>. Import a BrickLink or Rebrickable list, add parts by hand, or use “I built this”. Lines we can’t match to one part for sure aren’t counted until you confirm them.::command",
-  "Join Lefa to like, save and comment on builds. We’ll bring you back here.::bullet",
-  "On the 3D model, click a part and choose “Comment here”. The pin stays on that part when the pose changes. When the creator posts a new version, pins on parts that changed are marked “Needs a check”.::command",
-  "Post progress and finished builds, with photos or a 3D model from BrickLink Studio or LDraw.::bullet",
-  "Selects the pin and shows the thread::chatbot",
-  "Share your own builds and photos, or work you have permission to share. Don’t post copies of official sets or other people’s designs as your own. We remove content that infringes rights when it’s reported and confirmed.::command",
-  "When you import posts, you can ask AI to sort out posts that aren’t LEGO or to group them into works. Only when you press the button and agree, we send Google Gemini the captions of the posts you selected and one photo from each — without your account name, @mentions, location or camera details. Google uses them only to make those suggestions. You can change every suggestion, and nothing is created until you review it.::pronoun",
-  "You won’t see their works, posts or comments, and they can’t comment on, like or follow anything of yours.::bullet"
+  "When you import posts, you can ask AI to sort out posts that aren’t LEGO or to group them into works. Only when you press the button and agree, we send Google Gemini the captions of the posts you selected and one photo from each — without your account name, @mentions, location or camera details. Google uses them only to make those suggestions. You can change every suggestion, and nothing is created until you review it.::pronoun"
 ]
