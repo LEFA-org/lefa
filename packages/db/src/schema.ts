@@ -114,8 +114,26 @@ export const media = pgTable('media', {
   credit: text('credit'),
   // 다른 곳에서 가져온 사진이면 원래 올린 곳 (06-18)
   origin: jsonb('origin').$type<ImportOrigin>(),
+  // 다듬기 전 "최초" 원본 (0064 · Studio IA v2): 크롭한 사진은 원본을 가리킨다 — 다시 다듬어도 사슬이 길어지지 않게 늘 최초 원본. 같은 주인만. 원본을 지우면 비워진다
+  sourceMediaId: uuid('source_media_id').references((): AnyPgColumn => media.id, { onDelete: 'set null' }),
+  // 어떻게 만들었나 (0064): 크롭 · 3D 시점 · Media Lab 결과 복사. 공개 응답(mediaJson · Litor v1)에는 넣지 않는다
+  derivation: jsonb('derivation').$type<MediaDerivation>(),
+  // 복사해 온 Media Lab 결과 (media_outputs.id, 0064) — FK 없음(결과는 기한이 지나면 지워진다). 주인마다 결과 하나 = media 하나
+  outputId: uuid('output_id'),
   createdAt: createdAt(),
-}, (t) => [index('media_storage_key_idx').on(t.storageKey)]); // /files/* 가 파일 경로로 찾는다
+}, (t) => [
+  index('media_storage_key_idx').on(t.storageKey), // /files/* 가 파일 경로로 찾는다
+  uniqueIndex('media_owner_output_key').on(t.ownerId, t.outputId).where(sql`${t.outputId} is not null`),
+  index('media_source_idx').on(t.sourceMediaId),
+]);
+/**
+ * media.derivation (0064). crop = 방향(EXIF)을 바로잡고 rotate만큼 돌린 그림 위의 0..1 비율 (rotate → crop 순서) · view = 작품 3D 화면을 뜬 버전 ·
+ * output = Media Lab 결과를 작품에 적용하며 복사한 것 (규칙은 apps/api/src/lib/media-derive.ts · media-outputs.ts applyOutputToWork)
+ */
+export type MediaDerivation =
+  | { kind: 'crop'; crop: { x: number; y: number; w: number; h: number }; rotate: 0 | 90 | 180 | 270 }
+  | { kind: 'view'; revisionId: string }
+  | { kind: 'output'; outputId: string; jobId: string | null; mediaProjectId: string | null };
 
 // ── 작품 (Project) · 모델 버전 (Revision)
 export const projectStatus = pgEnum('project_status', ['draft', 'published', 'private', 'archived']);
@@ -1351,6 +1369,9 @@ export const MEDIA_PROJECT_STATUSES = ['draft', 'ready', 'archived'] as const;
 export const MEDIA_PROJECT_SOURCES = ['work', 'upload', 'photos', 'sample'] as const;
 export const MEDIA_PROJECT_ASPECTS = ['9:16', '16:9', '1:1', '4:5'] as const;
 export const MEDIA_PROJECT_MODES = ['quick', 'advanced'] as const;
+export const MEDIA_ENTRY_INTENTS = ['cover', 'gallery', 'promo'] as const;
+export const MEDIA_ENTRY_ORIGINS = ['showcase', 'publish', 'media'] as const;
+export type MediaProjectEntry = { intent: (typeof MEDIA_ENTRY_INTENTS)[number]; origin: (typeof MEDIA_ENTRY_ORIGINS)[number] };
 export const mediaProjects = pgTable('media_projects', {
   id: id(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -1372,6 +1393,8 @@ export const mediaProjects = pgTable('media_projects', {
   mode: text('mode').$type<(typeof MEDIA_PROJECT_MODES)[number]>(),
   // 새 프로젝트 마법사에서 고른 브랜드 프리셋 (0062, media-scene brand-data AppliedBrand) — 그때의 값 그대로. 처음 모습(initialSnapshot)이 입힌다. null = 고르지 않음
   brand: jsonb('brand').$type<unknown>(),
+  // 작품에서 들어온 길 (0064 · Studio IA v2): 무엇을 만들러 왔나(intent) · 어느 탭에서 왔나(origin). 버전 비교는 model_revision_id로 한다. null = 작품 밖에서 시작
+  entry: jsonb('entry').$type<MediaProjectEntry>(),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
