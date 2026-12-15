@@ -1,6 +1,0 @@
-[
-  "Plays {clip} s of video in {scene} s.::chatbot",
-  "Point {n} of {total}, {zoom}. Arrow keys move it.::ratio",
-  "Points · {n} of {max}::ratio",
-  "a close-up of the spot you pick::chatbot"
-]
