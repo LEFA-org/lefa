@@ -1,0 +1,9 @@
+[
+  "LEFA has not compared how they connect. Check the studs, grooves and clips before you approve.::command",
+  "Priced {x} of {n} lines::ratio",
+  "The plan will use {lines} · {pieces}, as you set them on the Wanted List.::bullet",
+  "Your list still says #{part} in {colour}. Only the BrickLink file uses the substitute.::bullet",
+  "{have} of {need} pieces are in My parts.::ratio",
+  "{have} of {need} pieces · {kinds} of {total} kinds::ratio",
+  "{x} of {n} kinds have a saved price::ratio"
+]

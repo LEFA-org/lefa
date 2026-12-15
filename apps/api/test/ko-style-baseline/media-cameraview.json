@@ -1,0 +1,7 @@
+[
+  "At this distance the camera is inside the model, so this cut uses Auto for now. Move farther, or press Fit model.::command",
+  "Between your start and end views the camera passes through the model, so this cut uses Auto for now. Change one of the views, or press Reset to auto.::command",
+  "Between your start and end views the model leaves the frame, so this cut uses Auto for now. Change one of the views, or press Reset to auto.::command",
+  "{name} is turned off in Detail spots, so this cut uses Auto for now. Turn it on, or pick another detail.::command",
+  "{name} isn’t in Detail spots anymore, so this cut uses Auto for now. Pick another detail.::command"
+]

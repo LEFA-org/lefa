@@ -1,0 +1,8 @@
+[
+  "A video can’t be the cover. Choose a photo.::command",
+  "A work can have up to 8 sales and download links.::bullet",
+  "Check your connection and try again. Your edits are still here.::command",
+  "Couldn’t upload. Check your connection and try again.::command",
+  "Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB. Drop files on Add. Drag them or use the arrows to change the order.::command",
+  "“{name}”: {reason} Fix it and save again. Your other links are unchanged.::command"
+]
