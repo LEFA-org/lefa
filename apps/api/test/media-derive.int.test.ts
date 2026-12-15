@@ -324,7 +324,7 @@ describe.skipIf(!url)('Studio IA v2: derived media and applying Media Lab result
 
     it('an expired result can’t be applied, but one already applied keeps working; a re-saved result reuses the same media', async () => {
       const w = await work(who.a); const w2 = await work(who.a);
-      expect(await outs.applyOutputToWork(who.a, (await output(who.a, { expired: true })).id, w, 'gallery')).toMatchObject({ code: 'NOT_FOUND' });
+      expect(await outs.applyOutputToWork(who.a, (await output(who.a, { expired: true })).id, w, 'gallery')).toMatchObject({ code: 'EXPIRED' }); // 기한만 지났다 (S7 — 지운 것 · 남의 것은 NOT_FOUND)
       const out = await output(who.a);
       const first = await outs.applyOutputToWork(who.a, out.id, w, 'gallery') as { mediaId: string };
       await db.update(t.mediaOutputs).set({ expiresAt: new Date(Date.now() - 1000) }).where(o.eq(t.mediaOutputs.id, out.id));

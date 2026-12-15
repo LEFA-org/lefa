@@ -69,6 +69,8 @@ export type ProjectCard = {
   running: { jobId: string; progress: number } | null;
   /** 3D 모델이 있는지 (사진으로 시작해 나중에 모델을 더했을 수도 있다) · 그 모델이 Media Lab에서 올린 파일인지 (지우면 함께 지워진다) */
   hasModel: boolean; uploadedModel: boolean;
+  /** 작품에서 들어온 길 (Studio IA v2 — 목적 · 어느 탭에서). 작품에서 시작하지 않았으면 null */
+  entry: MediaProjectEntry | null;
 };
 /** 표지: 프로젝트의 첫 사진(로고는 빼고) → 첫 동영상의 포스터 → 고정한 모델이 있는 작품의 표지(내 작품이면 지금 표지, 샘플이면 공개 표지) */
 const COVER = sql`coalesce(
@@ -86,7 +88,7 @@ const toCard = (r: Row): ProjectCard => ({
   template: r.template as string, source: r.source_kind as MediaProjectSource, mode: isProjectMode(r.mode) ? r.mode : null,
   work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string, currentRevisionId: (r.work_current as string | null) ?? null } : null,
   cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), revision: r.revision as number, running: (r.running as ProjectCard['running']) ?? null,
-  hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model,
+  hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model, entry: (r.entry as MediaProjectEntry | null) ?? null,
 });
 
 /** work: 그 작품에 이어진 프로젝트만 (Studio IA v2 S6 /studio/media?work=). 남의 작품인지는 부르는 쪽이 ownedWork로 먼저 본다 — 여기서도 내 프로젝트만 읽는다 */
@@ -137,10 +139,10 @@ export async function workPhotos(userId: string, workId: string, ids: string[], 
  * 작품 화면의 "이 작품의 편집 작업" 줄 (Studio IA v2): 내 작품에 이어진 내 Media Lab 프로젝트를 최근 고친 순으로 n개 + 들어온 길(entry).
  * 작품 화면은 Media Lab에 기대지 않는다 — v2가 꺼져 있으면 media_projects를 읽지 않고 빈 목록
  */
-export async function workMediaProjects(userId: string, workId: string, n = 3): Promise<(ProjectCard & { entry: MediaProjectEntry | null })[]> {
+export async function workMediaProjects(userId: string, workId: string, n = 3): Promise<ProjectCard[]> {
   if (!mediaV2On() || !isUuid(workId)) return [];
   const rows = await db.execute(sql`${CARD_SELECT} where mp.owner_id = ${userId} and mp.work_id = ${workId} order by mp.updated_at desc limit ${Math.max(1, Math.min(n, 10))}`) as unknown as Row[];
-  return rows.map((r) => ({ ...toCard(r), entry: (r.entry as MediaProjectEntry | null) ?? null }));
+  return rows.map(toCard);
 }
 
 // ── 한 프로젝트 (MLS04 개요 · MLS03 파일 확인)

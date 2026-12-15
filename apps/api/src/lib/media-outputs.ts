@@ -4,7 +4,7 @@
 // 기한(keepDays)이 지나거나 주인이 지운 것은 워커 정리(sweepOutputs)가 줄 · 파일을 지운다. 지우기는 파일을 바로 지우고 줄에 deleted_at — 정리가 다시 돌아도 같다.
 // 프로젝트를 지워도 사본은 기한까지 남는다 (media_project_id만 비워진다). 계정을 지우면 줄 · 파일 모두 (lib/account-delete)
 import { createHash, randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { media, projectMedia, projects, type MediaDerivation } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
@@ -16,7 +16,7 @@ import { appliedKind } from './media-derive-config';
 import { readMedia } from './media-files';
 import { OUTPUTS_CONFIG, mediaFileName, outputRefusal, remainingBytes, sizeLabel, type OutputLimits, type OutputSpace } from './media-outputs-config';
 import { MAX_GALLERY } from './project-media';
-import { put, read, remove } from './storage';
+import { mediaUrl, put, read, remove } from './storage';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -34,13 +34,17 @@ export const outputLimits = (): OutputLimits => ({
 /** 살아 있는 사본: 지우지 않았고 기한 안 */
 const LIVE = sql`deleted_at is null and expires_at > now()`;
 
-/** 화면에 보이는 사본 하나 */
-export type SavedOutput = { id: string; jobId: string | null; kind: MediaKind; format: string; bytes: number; fileName: string; createdAt: string; expiresAt: string; url: string };
+/** 화면에 보이는 사본 하나. usedIn = 이 결과를 넣은 내 작품 수 (고치는 쪽 · 공개된 쪽 갤러리 — 작품의 사진은 복사본이라 사본을 지워도 그대로다) */
+export type SavedOutput = { id: string; jobId: string | null; kind: MediaKind; format: string; bytes: number; fileName: string; createdAt: string; expiresAt: string; url: string; usedIn: number };
 type Row = Record<string, unknown>;
 const toSaved = (r: Row): SavedOutput => ({
   id: r.id as string, jobId: (r.job_id as string | null) ?? null, kind: r.kind as MediaKind, format: r.format as string, bytes: Number(r.bytes), fileName: r.file_name as string,
-  createdAt: new Date(r.created_at as string).toISOString(), expiresAt: new Date(r.expires_at as string).toISOString(), url: `/api/media/outputs/${r.id as string}/download`,
+  createdAt: new Date(r.created_at as string).toISOString(), expiresAt: new Date(r.expires_at as string).toISOString(), url: `/api/media/outputs/${r.id as string}/download`, usedIn: Number(r.used_in ?? 0),
 });
+/** 이 결과(o)로 만든 내 media (output_id, 다시 저장했으면 같은 작업) */
+const FROM_OUTPUT = (o: string) => sql`m.owner_id = ${sql.raw(o)}.owner_id and (m.output_id = ${sql.raw(o)}.id or (m.derivation->>'kind' = 'output' and m.derivation->>'jobId' = ${sql.raw(o)}.job_id::text))`;
+const USED_IN = sql`(select count(distinct g.project_id)::int from media m join (select project_id, media_id from project_media union all select project_id, media_id from project_media_published) g on g.media_id = m.id
+  where ${FROM_OUTPUT('o')}) as used_in`;
 
 /** 쓴 만큼 · 한도 (화면의 "N MB of 1 GB left") */
 export async function outputSpace(userId: string, x: Exec = db): Promise<OutputSpace> {
@@ -53,7 +57,7 @@ export async function outputSpace(userId: string, x: Exec = db): Promise<OutputS
 export async function savedOutputs(userId: string, jobIds: string[]): Promise<Record<string, SavedOutput>> {
   const ids = jobIds.filter((j) => isUuid(j));
   if (!ids.length) return {};
-  const rows = await db.execute(sql`select * from media_outputs where owner_id = ${userId} and ${LIVE} and job_id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`) as unknown as Row[];
+  const rows = await db.execute(sql`select o.*, ${USED_IN} from media_outputs o where o.owner_id = ${userId} and ${LIVE} and o.job_id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`) as unknown as Row[];
   return Object.fromEntries(rows.map((r) => [r.job_id as string, toSaved(r)]));
 }
 
@@ -158,9 +162,11 @@ export async function sweepOutputs(limit = 500): Promise<number> {
 // 결과 하나 = media 하나 (unique (owner_id, output_id)) — 두 번 적용해도, 두 작품에 적용해도 같은 media. 쓰기는 고치는 쪽(project_media · cover_media_id)에만 — 공개본은 Publish changes.
 // 출처를 알 수 있는 결과만: 샘플(남의 모델)로 만든 것은 SAMPLE, 프로젝트 · 스냅샷이 없어 판정할 수 없으면 UNKNOWN_SOURCE.
 // kind는 내보낸 스냅샷에 model 장면이 있으면 render, 사진 장면뿐이면 image. 그 사진들의 출처 표기(credit)는 함께 옮긴다
-export type ApplyCode = 'NOT_FOUND' | 'NOT_IMAGE' | 'TOO_LARGE' | 'SAMPLE' | 'UNKNOWN_SOURCE' | 'GALLERY_FULL' | 'COVER_CHANGED';
-export type ApplyResult = { ok: true; mediaId: string; added: boolean } | { error: string; code: ApplyCode };
+export type ApplyCode = 'NOT_FOUND' | 'EXPIRED' | 'NOT_IMAGE' | 'TOO_LARGE' | 'SAMPLE' | 'UNKNOWN_SOURCE' | 'GALLERY_FULL' | 'COVER_CHANGED';
+export type ApplyResult = { ok: true; mediaId: string; added: boolean } | { error: string; code: ApplyCode; params?: Record<string, number> };
 const APPLY_NOT_FOUND = { error: 'We couldn’t find that image or work.', code: 'NOT_FOUND' as const };
+/** 기한이 지난 사본 (지우지 않았고 정리가 아직 치우지 않았다 — 지운 것 · 남의 것은 NOT_FOUND) */
+const APPLY_EXPIRED = { error: 'The copy in your account has expired. Save it again to use it.', code: 'EXPIRED' as const };
 
 /** 이 결과로 이미 만든 내 media (보관 사본을 지운 뒤 다시 저장해 output id가 바뀌었으면 같은 작업으로 찾는다) */
 async function appliedMedia(x: Exec, userId: string, outputId: string, jobId: string | null): Promise<string | null> {
@@ -186,7 +192,10 @@ export async function applyOutputToWork(userId: string, outputId: unknown, workI
       from media_outputs o left join media_jobs j on j.id = o.job_id and j.user_id = o.owner_id
       left join media_projects mp on mp.id = coalesce(o.media_project_id, j.media_project_id) and mp.owner_id = o.owner_id
       where o.id = ${outputId} and o.owner_id = ${userId} and o.deleted_at is null and o.expires_at > now()`) as unknown as Row[];
-    if (!out) return APPLY_NOT_FOUND;
+    if (!out) {
+      const [old] = await db.execute(sql`select 1 from media_outputs where id = ${outputId} and owner_id = ${userId} and deleted_at is null and expires_at <= now()`) as unknown as unknown[];
+      return old ? APPLY_EXPIRED : APPLY_NOT_FOUND;
+    }
     jobId = (out.job_id as string | null) ?? null;
     existing = await appliedMedia(db, userId, outputId, jobId);
     if (!existing) {
@@ -219,7 +228,7 @@ export async function applyOutputToWork(userId: string, outputId: unknown, workI
       const [inGallery] = mediaId ? await tx.execute(sql`select 1 from project_media where project_id = ${workId} and media_id = ${mediaId}`) as unknown as unknown[] : [];
       if (!inGallery) {
         const [g] = await tx.execute(sql`select count(*)::int as n from project_media where project_id = ${workId}`) as unknown as { n: number }[];
-        if ((g?.n ?? 0) >= MAX_GALLERY) return { error: `This work already has ${MAX_GALLERY} photos. Remove some to add more.`, code: 'GALLERY_FULL' };
+        if ((g?.n ?? 0) >= MAX_GALLERY) return { error: 'This work already has {max} photos. Remove some to add more.', code: 'GALLERY_FULL', params: { max: MAX_GALLERY } };
       }
       if (!mediaId) {
         const [m] = await tx.insert(media).values(prepared!.values)
@@ -228,8 +237,18 @@ export async function applyOutputToWork(userId: string, outputId: unknown, workI
         mediaId = m?.id ?? await appliedMedia(tx, userId, outputId, null);
         if (!mediaId) throw new Error('applyOutputToWork: lost the insert race but found no media');
       }
-      const [{ n }] = await tx.execute(sql`select max(position) as n from project_media where project_id = ${workId}`) as unknown as [{ n: number | null }];
-      const added = await tx.insert(projectMedia).values({ projectId: workId, mediaId, position: (n ?? -1) + 1 }).onConflictDoNothing().returning({ m: projectMedia.mediaId });
+      const [{ lo, hi, first }] = await tx.execute(sql`select min(position) as lo, max(position) as hi,
+        (select media_id from project_media where project_id = ${workId} order by position limit 1) as first from project_media where project_id = ${workId}`) as unknown as [{ lo: number | null; hi: number | null; first: string | null }];
+      const id = mediaId;
+      const insertAt = (position: number) => tx.insert(projectMedia).values({ projectId: workId, mediaId: id, position }).onConflictDoNothing().returning({ m: projectMedia.mediaId });
+      let added: unknown[] = [];
+      if (as === 'gallery') added = await insertAt((hi ?? -1) + 1);
+      else if (first !== mediaId) {
+        // 대표로 사용 = 갤러리 맨 앞 (주인 결정 4): 다른 줄을 한 칸씩 뒤로 — 옛 표지는 2번에 남는다. 이미 든 결과는 맨 앞으로 옮긴다
+        await tx.execute(sql`update project_media set position = position + 1 where project_id = ${workId}`);
+        if (inGallery) await tx.update(projectMedia).set({ position: lo ?? 0 }).where(and(eq(projectMedia.projectId, workId), eq(projectMedia.mediaId, mediaId)));
+        else added = await insertAt(lo ?? 0);
+      }
       // 대표로 사용 → 표지. 갤러리에 추가인데 표지가 없던 작품이면 이것이 표지 (appendToGallery와 같은 규칙)
       if (as === 'cover' || !w.cover_media_id) await tx.update(projects).set({ coverMediaId: mediaId }).where(eq(projects.id, workId));
       await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, workId));
@@ -241,4 +260,25 @@ export async function applyOutputToWork(userId: string, outputId: unknown, workI
     if (prepared && (!committed || !keepFile)) await remove(prepared.key).catch(() => {});
   }
   return r;
+}
+
+/** 적용 화면 (결과 → 작품): 작품의 지금 표지 · 갤러리(순서대로) · 지금 모델 버전, 이 결과(사본이 없으면 같은 작업)로 이미 넣은 media. 내 작품(origin null)이 아니면 null */
+export type ApplyView = {
+  work: { id: string; title: string; coverId: string | null; published: boolean; version: number | null };
+  gallery: { id: string; url: string; kind: string }[];
+  applied: { mediaId: string; inGallery: boolean; isCover: boolean } | null;
+};
+export async function applyView(userId: string, workId: unknown, outputId: string | null, jobId: string | null): Promise<ApplyView | null> {
+  if (!isUuid(workId)) return null;
+  const [w] = await db.execute(sql`select pr.id, pr.title, pr.cover_media_id, pr.status::text as status, rv.number as version from projects pr left join revisions rv on rv.id = pr.current_revision_id
+    where pr.id = ${workId} and pr.owner_id = ${userId} and pr.origin is null`) as unknown as { id: string; title: string; cover_media_id: string | null; status: string; version: number | null }[];
+  if (!w) return null;
+  const gallery = await db.execute(sql`select m.id, m.storage_key, m.kind::text as kind from project_media pm join media m on m.id = pm.media_id where pm.project_id = ${w.id} order by pm.position`) as unknown as { id: string; storage_key: string; kind: string }[];
+  const mediaId = outputId ? await appliedMedia(db, userId, outputId, jobId)
+    : jobId ? ((await db.execute(sql`select id from media where owner_id = ${userId} and derivation->>'kind' = 'output' and derivation->>'jobId' = ${jobId} order by created_at limit 1`) as unknown as { id: string }[])[0]?.id ?? null) : null;
+  return {
+    work: { id: w.id, title: w.title, coverId: w.cover_media_id, published: w.status === 'published', version: w.version ?? null },
+    gallery: gallery.map((g) => ({ id: g.id, url: mediaUrl(g.storage_key), kind: g.kind })),
+    applied: mediaId ? { mediaId, inGallery: gallery.some((g) => g.id === mediaId), isCover: w.cover_media_id === mediaId } : null,
+  };
 }
