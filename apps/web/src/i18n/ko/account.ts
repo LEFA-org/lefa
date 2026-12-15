@@ -121,7 +121,7 @@ export const account: Catalog = {
   Links: '링크',
   'Up to 4, one per line': '한 줄에 하나씩, 4개까지',
   'Profile photo': '프로필 사진',
-  'Cover image': '표지 이미지',
+  'Cover image': '커버 이미지',
   'Shown across the top of your profile. 1600 × 400 works best.': '프로필 맨 위에 가로로 보여요. 1600 × 400이 가장 좋아요.',
   'up to 3, shown first on your profile': '3개까지, 프로필 맨 앞에 보여요',
   'Current password': '현재 비밀번호',
@@ -486,7 +486,7 @@ export const account: Catalog = {
   // 관심 분류 (가입 바로 뒤 · 설정)
   'Welcome, {name}! What do you like to build?': '{name}님, 환영해요! 어떤 걸 만들고 싶나요?',
   'Pick a few. Your feed and the gallery show these first — you can change them any time in Settings.': '몇 가지 골라 주세요. 고른 분류는 피드와 갤러리에 먼저 나오고, 설정에서 언제든 바꿀 수 있어요.',
-  'Continue with {n}': '{n}개로 계속', 'Pick at least one': '하나 이상 골라 주세요', 'Skip for now': '나중에 하기',
+  'Continue with {n}': '{n}개로 계속', 'Pick at least one': '하나 이상 골라 주세요', 'Skip for now': '나중에 할게요',
   Interests: '관심 분류', 'Interests saved': '관심 분류를 저장했어요', 'Update interests': '관심 분류 저장',
   'Your feed and the gallery show these first. Only you see them.': '고른 분류는 피드와 갤러리에 먼저 나와요. 다른 사람에게는 보이지 않아요.',
   // 나라 · 지역
