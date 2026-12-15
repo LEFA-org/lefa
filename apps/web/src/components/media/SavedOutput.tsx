@@ -1,7 +1,7 @@
 // 결과를 계정에 보관하기 (ML-027 · API-10 · D-07): 다 된 내보내기가 어디 있는지("On this device" · "Saved to your account · expires …")와
 // "Save to my account"(올리는 진행 · 실패하면 Try again) · "Delete from my account". 기본은 이 기기에만 — 누르기 전에는 아무것도 올리지 않는다.
 // 작업 화면(MLS06d Ready)과 프로젝트의 Exports(MLS05)가 같이 쓴다. 공개 링크는 없다 — 받기는 주인만 (GET /api/media/outputs/:id/download)
-import { Cloud, CloudUpload, HardDrive, RefreshCw, Trash2 } from 'lucide-react';
+import { Cloud, CloudUpload, HardDrive, Images, RefreshCw, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Alert, Button, Progress, useToast } from '@/ui';
 import { deleteOutput } from '@/actions/media-outputs';
@@ -26,16 +26,17 @@ export const previewUrl = (s: SavedOutput) => `${s.url}?inline=1`;
 /** "800 MB of 1 GB left" */
 export const spaceLine = (t: T, s: OutputSpace) => t('{left} of {total} left in your account', { left: sizeLabel(remainingBytes(s)), total: sizeLabel(s.maxTotalBytes) });
 
-/** onChanged: 보관 · 지우기 뒤에 다시 읽기 (없으면 지금 화면의 로더 — 편집기 위 내보내기 패널은 자기 데이터를 다시 받는다) */
-type Props = { jobId: string; blob: Blob | null; name: string; saved: SavedOutput | null; space: OutputSpace; onChanged?: () => void };
+/** onChanged: 보관 · 지우기 뒤에 다시 읽기 (없으면 지금 화면의 로더 — 편집기 위 내보내기 패널은 자기 데이터를 다시 받는다).
+ *  saver: 바깥에서 쓰는 보관 상태 (결과 화면의 "작품에 쓰기"가 보관 단추를 갖는다 — 그때 여기서는 보관 단추 · 오류를 빼고 어디 있는지 · 지우기 · 공간만) */
+type Props = { jobId: string; blob: Blob | null; name: string; saved: SavedOutput | null; space: OutputSpace; onChanged?: () => void; saver?: OutputSaver };
 
-export function SaveToAccount({ jobId, blob, name, saved, space, onChanged }: Props) {
-  const t = useT(); const router = useRouter(); const changed = onChanged ?? router.refresh; const { toast } = useToast(); const confirm = useConfirm();
+/** "Save to my account" 한 번: 올리는 진행(%) · 실패 문구 · 다시 하기. 결과 화면에서는 보관 칸과 "작품에 쓰기"가 같은 것을 본다 */
+export type OutputSaver = { pct: number | null; error: string | null; save: () => Promise<void> };
+export function useSaveOutput(jobId: string, blob: Blob | null, name: string, onChanged?: () => void): OutputSaver {
+  const t = useT(); const router = useRouter(); const changed = onChanged ?? router.refresh; const { toast } = useToast();
   const [pct, setPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const busy = useRef(false);
-
   const save = async () => {
     if (!blob || busy.current) return;
     busy.current = true; setError(null); setPct(0);
@@ -47,9 +48,23 @@ export function SaveToAccount({ jobId, blob, name, saved, space, onChanged }: Pr
     } catch (e) { setError(t((e as Error).message)); }
     finally { busy.current = false; setPct(null); }
   };
+  return { pct, error, save };
+}
+
+/** 작품에 넣은 결과를 지울 때 덧붙이는 말: 작품의 사진은 복사본이라 그대로다 (작품에서 빼기는 그 작품의 사진·3D 탭에서). 안 쓰였으면 빈 글 */
+export const usedNote = (t: T, s: SavedOutput | null | undefined) => (s && s.usedIn > 0
+  ? t('It’s used in {works}. They keep their own copy, so they don’t change. To take it off a work, remove it in that work’s Showcase tab.', { works: t.plural(s.usedIn, 'work') }) : '');
+const deleteSavedText = (t: T, s: SavedOutput) => [t('The saved copy is removed now. A file on this device stays where it is.'), usedNote(t, s)].filter(Boolean).join(' ');
+
+export function SaveToAccount({ jobId, blob, name, saved, space, onChanged, saver }: Props) {
+  const t = useT(); const router = useRouter(); const changed = onChanged ?? router.refresh; const { toast } = useToast(); const confirm = useConfirm();
+  const own = useSaveOutput(jobId, blob, name, onChanged);
+  const { pct, error, save } = saver ?? own;
+  const [deleting, setDeleting] = useState(false);
+
   const drop = async () => {
     if (!saved || deleting) return;
-    if (!(await confirm({ title: t('Delete the copy in your account?'), description: t('The saved copy is removed now. A file on this device stays where it is.'), confirmLabel: t('Delete'), cancelLabel: t('Keep it') }))) return;
+    if (!(await confirm({ title: t('Delete the copy in your account?'), description: deleteSavedText(t, saved), confirmLabel: t('Delete'), cancelLabel: t('Keep it') }))) return;
     setDeleting(true);
     try {
       const r = await deleteOutput(saved.id);
@@ -64,19 +79,20 @@ export function SaveToAccount({ jobId, blob, name, saved, space, onChanged }: Pr
       <ul className="lf-mout__where">
         <li><HardDrive size={16} aria-hidden /><span>{blob ? t('On this device') : t('Not on this device')}</span></li>
         <li data-testid="output-where"><Cloud size={16} aria-hidden /><span>{saved ? savedLine(t, saved) : t('Not saved to your account')}</span></li>
+        {saved && saved.usedIn > 0 && <li data-testid="output-used"><Images size={16} aria-hidden /><span>{t('Used in {works}', { works: t.plural(saved.usedIn, 'work') })}</span></li>}
       </ul>
       {pct !== null ? (
         <div className="lf-stack" style={{ gap: 6 }} role="status">
           <span className="lf-caption">{t('Saving to your account… {pct}%', { pct })}</span>
           <Progress value={pct} label={t('Saving to your account')} />
         </div>
-      ) : error ? (
+      ) : error && !saver ? (
         <Alert tone="danger" title={error}>
           <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={14} />} onClick={save} disabled={!blob} data-testid="output-retry">{t('Try again')}</Button>
         </Alert>
       ) : null}
       <div className="lf-row lf-row--wrap">
-        {!saved && blob && pct === null && !error && <Button variant="secondary" leadingIcon={<CloudUpload size={16} />} onClick={save} data-testid="output-save">{t('Save to my account')}</Button>}
+        {!saved && blob && pct === null && !error && !saver && <Button variant="secondary" leadingIcon={<CloudUpload size={16} />} onClick={save} data-testid="output-save">{t('Save to my account')}</Button>}
         {saved && <Button variant="ghost" leadingIcon={<Trash2 size={16} />} loading={deleting} onClick={drop} data-testid="output-delete">{t('Delete from my account')}</Button>}
       </div>
       {!saved && !blob && <p className="lf-caption">{t('Make it again on this device to save a copy to your account.')}</p>}

@@ -1,7 +1,7 @@
 import { AlertTriangle, Archive, CircleHelp, Clapperboard, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Image as ImageIcon, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
-import { Alert, Breadcrumb, Button, IconButton, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
+import { Alert, Breadcrumb, Button, Dialog, IconButton, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
 import { dismissHint } from '@/actions/settings';
 import { saveExternalLinks } from '@/actions/external-links';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
@@ -35,6 +35,8 @@ import { sendMediaEvent } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
 import type { load } from '@api/loaders/studio-project';
+import { entryHref, readReturn, returnKey, type EntryIntent } from '@api/lib/media-entry-config';
+import '@/styles/media-apply.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -78,7 +80,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, returned } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2;
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -162,39 +164,72 @@ export default function EditProject() {
   // ── 저장 (WE01 · WE04 · WE06): 링크 줄 → 폼 칸 순서로. 실패하면 고치던 값을 그대로 두고 무엇이 왜 안 됐는지와 다시 해 보기를 보여 준다
   const [saving, startSave] = useTransition();
   const firstBadLink = () => document.querySelector<HTMLInputElement>(`#se-panel-links [aria-invalid="true"], #se-panel-links li[data-invalid] input[data-link-url]`);
-  const saveAll = () => {
-    if (linksChanged && linkRows.some((r) => rowError(r))) {
-      setShowAll(true); setFail(null); goTab('links');
-      requestAnimationFrame(() => firstBadLink()?.focus());
-      return;
-    }
-    startSave(async () => {
-      try {
-        if (linksChanged) {
-          // 저장하면서 다시 읽은 줄(서버가 정리한 이름 · 새 id)로 맞춘다 — 다시 읽기가 이 함수보다 먼저 끝날 수도, 나중에 끝날 수도 있다
-          syncLinks.current = true;
-          const r = await saveExternalLinks(p.id, linkRows.map(rowInput)).catch((e) => { syncLinks.current = false; throw e; });
-          if (!r?.ok) {
-            syncLinks.current = false;
-            const row = r?.row != null ? linkRows[r.row] ?? null : null;
-            setFail({ kind: 'links', error: r?.error ?? 'Couldn’t save your links.', row: row?.key ?? null, name: row ? row.label.trim() || row.url.trim() : '' });
-            goTab('links'); return;
-          }
-        }
-        if (fields.length) {
-          const r = await updateProject(p.id, undefined, new FormData(form.current!));
-          if (!r?.ok) { setFail({ kind: 'fields', error: r?.error ?? 'Couldn’t save your changes.' }); return; }
-          setGen((g) => g + 1);
-        }
-        setFail(null); setShowAll(false); setTouched(new Set());
-        toast({ title: t('Changes saved'), tone: 'success' });
-      } catch { setFail({ kind: 'network' }); } // 연결이 끊겼거나 서버 오류 — 아무것도 잃지 않는다
-    });
+  const badLinkRows = () => {
+    if (!linksChanged || !linkRows.some((r) => rowError(r))) return false;
+    setShowAll(true); setFail(null); goTab('links');
+    requestAnimationFrame(() => firstBadLink()?.focus());
+    return true;
   };
+  /** 링크 줄 → 폼 칸을 저장한다. 다 됐으면 true (Media Lab으로 가기 전에도 쓴다) */
+  const saveNow = async (): Promise<boolean> => {
+    try {
+      if (linksChanged) {
+        // 저장하면서 다시 읽은 줄(서버가 정리한 이름 · 새 id)로 맞춘다 — 다시 읽기가 이 함수보다 먼저 끝날 수도, 나중에 끝날 수도 있다
+        syncLinks.current = true;
+        const r = await saveExternalLinks(p.id, linkRows.map(rowInput)).catch((e) => { syncLinks.current = false; throw e; });
+        if (!r?.ok) {
+          syncLinks.current = false;
+          const row = r?.row != null ? linkRows[r.row] ?? null : null;
+          setFail({ kind: 'links', error: r?.error ?? 'Couldn’t save your links.', row: row?.key ?? null, name: row ? row.label.trim() || row.url.trim() : '' });
+          goTab('links'); return false;
+        }
+      }
+      if (fields.length) {
+        const r = await updateProject(p.id, undefined, new FormData(form.current!));
+        if (!r?.ok) { setFail({ kind: 'fields', error: r?.error ?? 'Couldn’t save your changes.' }); return false; }
+        setGen((g) => g + 1);
+      }
+      setFail(null); setShowAll(false); setTouched(new Set());
+      toast({ title: t('Changes saved'), tone: 'success' });
+      return true;
+    } catch { setFail({ kind: 'network' }); return false; } // 연결이 끊겼거나 서버 오류 — 아무것도 잃지 않는다
+  };
+  const saveAll = () => { if (!badLinkRows()) startSave(async () => { await saveNow(); }); };
   const retry = () => form.current?.requestSubmit();
   const discard = () => { setGen((g) => g + 1); setLinkRows(linkBase); setFail(null); setShowAll(false); setTouched(new Set()); };
   // 창을 닫거나 다른 화면으로 가기 전에 묻는다 (04-04)
   const guard = useUnsavedGuard(changed.length > 0);
+
+  // ── Media Lab 왕복 (Studio IA v2 S7 · FT-IA-C1 · C2 · C5): 가기 전에 이 탭의 고친 것을 저장하고(실패하면 가지 않는다), 돌아올 자리(탭 · 고른 자료 · 스크롤)를 이 탭에 남긴다.
+  // 이 작품에 이어진 편집 작업이 있으면 이어서 할지 새로 할지 먼저 묻는다. 돌아오면(15분 안 · TBD) 그 자리를 되살린다 — 적용하지 않았으면 작품은 그대로다
+  const [leaveFail, setLeaveFail] = useState<{ href: string; sel: string | null } | null>(null);
+  const [asking, setAsking] = useState<{ href: string; sel: string | null } | null>(null);
+  const goMedia = (href: string, sel: string | null) => {
+    try { sessionStorage.setItem(returnKey(p.id), JSON.stringify({ tab, sel, y: Math.round(scrollY), at: Date.now() })); } catch { /* 저장소가 막혀 있으면 돌아올 자리만 잃는다 */ }
+    sendMediaEvent('media_entry_clicked', { entry: 'work_editor' });
+    guard.markSaving(); router.push(href);
+  };
+  const openMedia = (href: string, sel: string | null = null) => {
+    setLeaveFail(null); setAsking(null);
+    if (!changed.length) { goMedia(href, sel); return; }
+    if (badLinkRows()) return;
+    startSave(async () => { if (await saveNow()) goMedia(href, sel); else setLeaveFail({ href, sel }); });
+  };
+  const entry = (intent: EntryIntent, origin: 'showcase' | 'publish', mediaIds: string[] = []) => entryHref({ workId: p.id, intent, origin, mediaIds });
+  const editInMedia = (m: { id: string; kind: string } | null) => {
+    const href = entry(!m || !draftCover || m.id === draftCover.id ? 'cover' : 'gallery', 'showcase', m ? [m.id] : []);
+    if (mediaJobs.length) setAsking({ href, sel: m?.id ?? null }); else openMedia(href, m?.id ?? null);
+  };
+  // 돌아왔을 때: ?item=(적용한 결과)이 먼저, 아니면 남긴 고른 자료 · 스크롤. 한 번 쓰면 지운다
+  const [pick, setPick] = useState<string | null>(null);
+  useEffect(() => {
+    let back = null;
+    try { const key = returnKey(p.id); back = readReturn(sessionStorage.getItem(key), Date.now()); sessionStorage.removeItem(key); } catch { /* 막힌 저장소 */ }
+    const item = sp.get('item');
+    if (item || back?.sel) setPick(item ?? back!.sel);
+    if (back && back.tab !== tab && TABS.some(([k]) => k === back!.tab)) goTab(back.tab);
+    if (back?.y) { const y = back.y; requestAnimationFrame(() => requestAnimationFrame(() => scrollTo({ top: y }))); }
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── 공개 (WE05): 권리 확인 칸과 공개 단추
   const [rightsOk, setRightsOk] = useState(!!p.rights);
@@ -239,6 +274,16 @@ export default function EditProject() {
       <SpotlightTour open={touring} steps={tourSteps} label={t('Work editor tour')} onClose={() => { setTouring(false); void dismissHint('work_tour'); }} />
       <form id={FORM} ref={form} onSubmit={(e) => { e.preventDefault(); saveAll(); }} hidden />
       {guard.dialog}
+      {/* 이미 이 작품에 편집 작업이 있으면 (FT-IA-C2): 이어서 할지 새로 할지 — 둘 다 이 탭을 저장한 뒤 간다 */}
+      <Dialog open={!!asking} onOpenChange={(o) => { if (!o) setAsking(null); }} size="sm" title={t('{name} already has an edit job', { name: p.title })}
+        description={t('Continue where you left off, or start a new edit from the original photo. We save this tab before Media Lab opens.')}
+        footer={<>
+          <Button variant="secondary" onClick={() => asking && openMedia(asking.href, asking.sel)}>{t('Start a new edit')}</Button>
+          <Button variant="primary" onClick={() => asking && mediaJobs[0] && openMedia(`/studio/media/projects/${mediaJobs[0].id}/edit`, asking.sel)}>{t('Continue editing')}</Button>
+        </>}>
+        {mediaJobs[0] && <div className="lf-row" style={{ gap: 12 }}><span className="lf-wjobs__thumb">{mediaJobs[0].cover ? <img src={mediaJobs[0].cover} alt="" /> : <Clapperboard size={16} aria-hidden />}</span>
+          <span className="lf-wjobs__name"><b className="lf-clamp1">{mediaJobs[0].title}</b><span className="lf-caption">{t('Edited {ago}', { ago: agoText(t, mediaJobs[0].updatedAt) })}</span></span></div>}
+      </Dialog>
       <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title }]} />
         {/* 휴대폰 (WEM01-03): ← 제목 · 상태 */}
@@ -254,7 +299,18 @@ export default function EditProject() {
       </div>
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
       {created && <Alert tone="success" title={t('Work created')}>{t('Add photos or a 3D model. It stays a draft until you publish.')}</Alert>}
-      {(fail?.kind === 'fields' || fail?.kind === 'network') && (
+      {leaveFail && (
+        <Alert tone="danger" title={t('Couldn’t save your changes')} data-testid="media-leave-failed">
+          <span className="lf-stack" style={{ gap: 8 }}>
+            <span>{t('We didn’t open Media Lab, so nothing is lost. Try again, or stay here.')}</span>
+            <span className="lf-row" style={{ gap: 8 }}>
+              <Button size="sm" variant="secondary" loading={saving} onClick={() => openMedia(leaveFail.href, leaveFail.sel)}>{t('Try again')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setLeaveFail(null)}>{t('Stay here')}</Button>
+            </span>
+          </span>
+        </Alert>
+      )}
+      {!leaveFail && (fail?.kind === 'fields' || fail?.kind === 'network') && (
         <Alert tone="danger" title={t('Couldn’t save your changes')}>
           <span className="lf-stack" style={{ gap: 8 }}>
             <span>{fail.kind === 'fields' ? t(fail.error) : t('Check your connection and try again. Your edits are still here.')}</span>
@@ -315,7 +371,7 @@ export default function EditProject() {
 
       {/* ── 사진·3D (Studio IA v2 · FT-IA-A1 ~ AM3 · WE02 · WE06): 고른 자료의 큰 미리보기 | 전시 자료 목록. 3D 모델을 고르면 3D 미리보기 · 버전 | 방문자용 3D 표시 */}
       <div {...panel('showcase')}>
-        <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`}
+        <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`} pick={pick} onMediaLab={mediaV2 ? editInMedia : undefined}
           model={sel ? { number: sel.number, status: 'ready', current: sel.isCurrent, next: latest && latest.id !== sel.id && latest.status !== 'ready' && latest.number > sel.number ? { number: latest.number, failed: latest.status === 'failed' } : null }
             : latest ? { number: latest.number, status: latest.status, current: latest.isCurrent } : null}
           addModel={versions.length === 0 ? <ModelUpload projectId={p.id} first button={own.length ? 'secondary' : 'primary'} /> : null}
@@ -423,6 +479,31 @@ export default function EditProject() {
               </section>
             </aside>
           } />
+        {/* 이 작품의 편집 작업 (FT-IA-A6): Media Lab v2가 켜져 있고 이어진 작업이 있을 때만 — 최근 몇 개 · 모두 보기는 작품으로 거른 Media Lab 목록 */}
+        {mediaV2 && mediaJobs.length > 0 && (
+          <section className="lf-panel lf-stack lf-wjobs" aria-labelledby="wjobs-title" data-testid="work-media-jobs">
+            <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
+              <div className="lf-stack" style={{ gap: 4, minWidth: 0 }}>
+                <h2 id="wjobs-title" className="lf-h2">{t('Edit jobs for this work')}</h2>
+                <p className="lf-caption">{t('Bigger edits happen in Media Lab. Nothing reaches this work until you apply it.')}</p>
+              </div>
+              <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+                <Button variant="secondary" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'showcase'))}>{t('Make a promo')}</Button>
+                <LinkButton href={`/studio/media?work=${p.id}`} variant="ghost" icon={<ArrowRight size={16} />}>{t('See all')}</LinkButton>
+              </div>
+            </div>
+            <ul className="lf-wjobs__rows">
+              {mediaJobs.map((j) => (
+                <li key={j.id} className="lf-wjobs__row" data-current={j.id === returned || undefined}>
+                  <span className="lf-wjobs__thumb">{j.cover ? <img src={j.cover} alt="" /> : <Clapperboard size={16} aria-hidden />}</span>
+                  <span className="lf-wjobs__name"><b className="lf-clamp1">{j.title}</b><span className="lf-caption">{t('Edited {ago}', { ago: agoText(t, j.updatedAt) })}</span></span>
+                  <Tag color={j.status === 'ready' ? 'success' : 'neutral'} dot>{t(j.status === 'ready' ? 'Ready' : 'Draft')}</Tag>
+                  <Button variant="ghost" aria-label={t('Continue editing {title}', { title: j.title })} onClick={() => openMedia(`/studio/media/projects/${j.id}/edit`)}>{t.ctx('Continue', 'edit job')}</Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
 
       {/* ── Parts (D3 · PT01 ~ PT06): 부품 확인 · 내보내기 · 어림값 · Litor 버전 상태 | 누가 보는지 · 쇼케이스 / 조립 가능 */}
@@ -499,6 +580,7 @@ export default function EditProject() {
             <div className="lf-row lf-row--wrap lf-se__publishbar">
               {published ? <>
                 <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>{t('Unpublish…')}</ActionButton>
+                {mediaV2 && <Button variant="secondary" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'publish'))}>{t('Make a promo')}</Button>}
                 {p.visibility === 'unlisted' && <Button variant="secondary" loading={publishing} onClick={() => publish('public')}>{t('Make public')}</Button>}
               </> : <>
                 <Button variant="primary" loading={publishing} disabled={!rightsOk || !hasBody} onClick={() => publish()}>{t(p.visibility === 'unlisted' ? 'Publish as Link-only' : 'Publish as Public')}</Button>

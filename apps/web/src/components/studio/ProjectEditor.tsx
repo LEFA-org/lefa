@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Blocks, Box, Camera, CloudUpload, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
@@ -80,10 +80,12 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
  * 고르기(테두리)와 표지(별 배지)는 다르다 — 골라도 표지는 그대로이고, 표지는 Set as cover로만 바뀐다(누를 때 본 표지를 함께 보내 다른 탭이 바꿨으면 쓰지 않는다).
  * 순서: 끌어 놓기 · 고른 줄의 ↑ ↓ · 어느 줄에서나 Alt+↑/↓ · ⋯의 Move up / Move down(휴대폰은 끌지 않고). 표지를 빼면 다음 표지가 누구인지 먼저 묻는다.
  * 3D 모델을 고르면 modelStage(미리보기) · modelPanel(버전 · 올리기) · modelSide(방문자용 3D 표시)를 보인다 — 뒤 둘은 폼 칸이 있어 늘 그려 두고 숨긴다.
- * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5) · Media Lab에서 편집(S7)이 들어올 자리다
+ * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5) · Media Lab에서 편집(S7)이 들어올 자리다.
+ * onMediaLab: 사진 · 동영상의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
  */
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null }: {
   projectId: string; media: MediaRef[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
+  onMediaLab?: (m: MediaRef) => void; pick?: string | null;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {
@@ -117,7 +119,8 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
     refocus.current = null;
   });
   // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료 → 모델
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(pick);
+  useEffect(() => { if (pick) setChosen(pick); }, [pick]);
   const selected = chosen === 'model' && model ? 'model' : chosen && shown.some((m) => m.id === chosen) ? chosen : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
   const at = shown.findIndex((m) => m.id === selected); const item = at >= 0 ? shown[at]! : null;
   // 3D 파일을 새로 올리면(이 화면에서 변환이 시작되면) 모델 줄을 골라 진행을 보여 준다 — 처음 열 때 이미 변환 중이던 것은 고르지 않는다
@@ -213,6 +216,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const actions = item ? (
     <div className="lf-row lf-row--wrap lf-sc__actions" role="group" aria-label={t('Actions for {name}', { name: name(item, at) })}>
       {item.id !== coverId && kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Star size={16} />} loading={pending} onClick={() => makeCover(item)}>{t('Set as cover')}</Button>}
+      {onMediaLab && kindOf(item) !== 'render' && <Button variant="ghost" leadingIcon={<Clapperboard size={16} />} onClick={() => onMediaLab(item)} data-testid="sc-media-lab">{t('Edit in Media Lab')}</Button>}
       <Button variant="ghost" leadingIcon={<Download size={16} />} onClick={() => download(item)}>{t('Download original')}</Button>
       <Button variant="ghost" leadingIcon={<Trash2 size={16} />} disabled={pending} onClick={() => remove(item)}>{t('Remove from this work')}</Button>
     </div>
@@ -282,6 +286,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
                   {n > 0 && <MenuItem className="lf-sc__menuitem" icon={<ArrowUp size={16} />} hint={t('to {n}', { n })} disabled={pending} onClick={() => moveTo(n, n - 1, 'pick')}>{t('Move up')}</MenuItem>}
                   {n < shown.length - 1 && <MenuItem className="lf-sc__menuitem" icon={<ArrowDown size={16} />} hint={t('to {n}', { n: n + 2 })} disabled={pending} onClick={() => moveTo(n, n + 1, 'pick')}>{t('Move down')}</MenuItem>}
                   {m.id !== coverId && k !== 'video' && <MenuItem className="lf-sc__menuitem" icon={<Star size={16} />} disabled={pending} onClick={() => makeCover(m)}>{t('Set as cover')}</MenuItem>}
+                  {onMediaLab && k !== 'render' && <MenuItem className="lf-sc__menuitem" icon={<Clapperboard size={16} />} onClick={() => onMediaLab(m)}>{t('Edit in Media Lab')}</MenuItem>}
                   <MenuItem className="lf-sc__menuitem" icon={<Download size={16} />} onClick={() => download(m)}>{t('Download original')}</MenuItem>
                   <MenuSeparator />
                   <MenuItem className="lf-sc__menuitem" icon={<Trash2 size={16} />} danger disabled={pending} onClick={() => remove(m)}>{t('Remove from this work')}</MenuItem>

@@ -10,7 +10,7 @@ import { mediaDownloaded } from '@/actions/media';
 import { removeExport } from '@/actions/media-export';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
-import { SaveToAccount, downloadSaved, previewUrl, savedLine, whereLine } from '@/components/media/SavedOutput';
+import { SaveToAccount, downloadSaved, previewUrl, savedLine, usedNote, whereLine } from '@/components/media/SavedOutput';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
@@ -85,7 +85,7 @@ export default function MediaProjectExports() {
   const remote = sel && !file && loaded === sel.id && kept ? previewUrl(kept) : null;
   const remove = async () => {
     if (!sel) return;
-    if (!(await confirm({ title: t('Delete this export?'), description: kept ? t('It’s removed from this list, from this device and from your account. It still counts toward this month’s limit.') : t('It’s removed from this list and from this device. It still counts toward this month’s limit.'), confirmLabel: t('Delete'), cancelLabel: t('Keep it') }))) return;
+    if (!(await confirm({ title: t('Delete this export?'), description: kept ? [t('It’s removed from this list, from this device and from your account. It still counts toward this month’s limit.'), usedNote(t, kept)].filter(Boolean).join(' ') : t('It’s removed from this list and from this device. It still counts toward this month’s limit.'), confirmLabel: t('Delete'), cancelLabel: t('Keep it') }))) return;
     const r = await removeExport(sel.id);
     if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
     await removeResult(sel.id);

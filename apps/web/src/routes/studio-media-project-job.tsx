@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import type { load } from '@api/loaders/studio-media-project-job';
+import { workReturnHref } from '@api/lib/media-entry-config';
 import '@/styles/media-export.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-job');
@@ -21,6 +22,8 @@ export default function MediaProjectJobRoute() {
   const t = useT(); const router = useRouter();
   const p = data.source.project;
   const project = `/studio/media/projects/${p.id}`;
+  // 작품에서 들어온 작업이면 (Studio IA v2 S7 · FT-IA-C4) 오른쪽 위에 ← 작품 — 적용하지 않고 돌아가도 작품은 그대로
+  const work = p.work && p.entry ? { title: p.work.title, href: workReturnHref(p.work.id, p.entry.origin, p.id) } : null;
   return (
     <div className="lf-stack lf-mjob lf-mxj" style={{ gap: 16 }}>
       {/* 작업마다 새 상태 기계 (Try again이 같은 경로의 다른 작업으로 옮겨 가도 처음부터) */}
@@ -28,7 +31,10 @@ export default function MediaProjectJobRoute() {
         <div className="lf-row lf-row--between">
           <nav className="lf-mcrumbs lf-hide-mobile" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t.ctx('Export', 'media')}</span></nav>
           <span className="lf-row lf-mxj__phonebar"><Link href={project} className="lf-mx__back" aria-label={t('Back to {title}', { title: p.title })}><ArrowLeft size={20} aria-hidden /></Link><b>{t('Exporting')}</b></span>
-          {status}
+          <span className="lf-row" style={{ gap: 12 }}>
+            {work && <Link href={work.href} className="lf-row lf-link lf-hide-mobile" style={{ gap: 6 }} data-testid="job-back-work"><ArrowLeft size={16} aria-hidden />{t('Back to {work}', { work: work.title })}</Link>}
+            {status}
+          </span>
         </div>
       )} />
     </div>

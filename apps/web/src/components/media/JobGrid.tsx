@@ -16,7 +16,8 @@ import { fileName, getResult, localResults, removeResult, saveFile } from '@/lib
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
 import { deleteOutput } from '@/actions/media-outputs';
-import { downloadSaved, savedLine } from '@/components/media/SavedOutput';
+import { downloadSaved, savedLine, usedNote } from '@/components/media/SavedOutput';
+import { useConfirm } from '@/components/Confirm';
 import type { SavedOutput } from '@api/lib/media-outputs';
 import type { MediaFormat } from '@api/lib/media-config';
 import type { ActiveJob, MediaJobRow } from '@api/lib/media-jobs';
@@ -43,7 +44,7 @@ const v2Of = (j: MediaJobRow) => (j.settings as unknown as { v2?: { seconds: num
 const mbOf = (n: number | null) => (n ? `${Math.max(0.1, Math.round((n / 1024 / 1024) * 10) / 10)} MB` : null);
 
 export function JobGrid({ jobs, creator, label, saved = {} }: { jobs: MediaJobRow[]; creator: string; label: string; saved?: Record<string, SavedOutput> }) {
-  const t = useT(); const router = useRouter(); const { toast } = useToast(); const { viewer, mediaV2 } = useRoot();
+  const t = useT(); const router = useRouter(); const { toast } = useToast(); const { viewer, mediaV2 } = useRoot(); const confirm = useConfirm();
   const [retrying, setRetrying] = useState<string | null>(null); const inflight = useRef(false);
   const [offer, setOffer] = useState<{ job: MediaJobRow; active: ActiveJob } | null>(null);
   const [local, setLocal] = useState<Map<string, { thumb: string | null; at: number }>>(new Map());
@@ -56,6 +57,8 @@ export function JobGrid({ jobs, creator, label, saved = {} }: { jobs: MediaJobRo
     void mediaDownloaded(j.id);
   };
   const dropSaved = async (s: SavedOutput) => {
+    // 작품에 넣은 결과면 지우기 전에 작품의 사진은 그대로라고 알린다 (Studio IA v2 S7)
+    if (s.usedIn > 0 && !(await confirm({ title: t('Delete the copy in your account?'), description: usedNote(t, s), confirmLabel: t('Delete'), cancelLabel: t('Keep it') }))) return;
     const r = await deleteOutput(s.id);
     if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
     toast({ title: t('Deleted from your account'), tone: 'success' }); router.refresh();

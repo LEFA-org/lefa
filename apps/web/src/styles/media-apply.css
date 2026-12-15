@@ -1,0 +1,28 @@
+/* 결과를 작품에 쓰기 (Studio IA v2 S7 · D22 FT-IA-C4 · C5) — 결과 화면 옆 칸. 틀은 media.css의 lf-mpanel, 고르기 카드는 새 작업 마법사(lf-mwiz__card)와 같은 모양 */
+.lf-apl { gap: 14px; }
+.lf-apl__saved { gap: 6px; color: var(--color-text-secondary); }
+.lf-apl__saved svg { color: var(--color-feedback-success); flex: none; }
+.lf-apl__choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.lf-apl__choice { display: flex; flex-direction: column; gap: 4px; min-height: 44px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 10px; cursor: pointer; min-width: 0; }
+.lf-apl__choice[data-on] { border: 2px solid var(--color-text-primary); padding: 11px; }
+.lf-apl__choice:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
+.lf-apl__strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lf-apl__thumb { position: relative; display: grid; place-items: center; width: 56px; height: 42px; overflow: hidden; border-radius: 6px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-apl__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-apl__thumb[data-result] { outline: 2px solid var(--color-text-primary); outline-offset: -2px; }
+.lf-apl__thumb--big { width: 112px; height: 84px; }
+.lf-apl__star { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--color-bg-surface-1); color: var(--color-feedback-warning); }
+.lf-apl__gap { color: var(--color-text-tertiary); padding: 0 2px; }
+
+/* 사진·3D 탭의 "이 작품의 편집 작업" 카드 (D22 FT-IA-A6) */
+.lf-wjobs { gap: 12px; }
+.lf-wjobs__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lf-wjobs__row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--color-border-subtle); min-width: 0; }
+.lf-wjobs__row[data-current] { background: var(--color-bg-surface-2); border-radius: 8px; padding: 8px; }
+.lf-wjobs__thumb { display: grid; place-items: center; flex: none; width: 56px; height: 42px; overflow: hidden; border-radius: 6px; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
+.lf-wjobs__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-wjobs__name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+/* 편집기 위 막대의 ← 작품 이름 (D22 FT-IA-C3) */
+.lf-ed5-top .lf-mle-back--work { display: inline-flex; align-items: center; gap: 6px; width: auto; max-width: 220px; padding: 0 10px; font-weight: 500; }
+.lf-mle-back--work > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
