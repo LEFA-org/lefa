@@ -22,7 +22,7 @@ export const mediaW2d: Catalog = {
   'Started (UTC)': '시작 (UTC)', What: '무엇', Took: '걸린 시간', 'Job {id}': '작업 {id}', Project: '프로젝트',
   Stuck: '멈춤', Interrupted: '끊김', 'Waiting to convert': '변환 대기', 'Version deleted': '버전 지워짐',
   'No jobs match these filters': '이 조건에 맞는 작업이 없어요', 'Last edited (UTC)': '최근 수정 (UTC)', 'No projects match these filters': '이 조건에 맞는 프로젝트가 없어요',
-  'Model files uploaded in Media Lab. The worker converts them one at a time; cancelling stops the converter and keeps nothing from it.': 'Media Lab에서 올린 모델 파일이에요. 워커가 하나씩 변환하고, 취소하면 변환기를 멈추고 아무것도 남기지 않아요.',
+  'Model files uploaded in Media Lab. The worker converts them one at a time; cancelling stops the converter and keeps nothing from it.': '미디어 랩에서 올린 모델 파일이에요. 워커가 하나씩 변환하고, 취소하면 변환기를 멈추고 아무것도 남기지 않아요.',
   'Uploaded (UTC)': '올린 때 (UTC)', 'Upload {id}': '올리기 {id}', 'No uploads match these filters': '이 조건에 맞는 올리기가 없어요',
   'In the queue': '대기열에 있음', 'Worker has it': '워커가 처리 중', 'Worker finished': '워커가 끝냄', 'Taken off the queue': '대기열에서 뺌',
   // 사용량 (N-13)
@@ -48,7 +48,7 @@ export const mediaW2d: Catalog = {
   'Progress|ops': '진행률', 'Last check-in (UTC)': '마지막 소식 (UTC)', 'Finished (UTC)': '끝난 때 (UTC)', 'Browser and device': '브라우저와 기기', 'Not recorded': '기록하지 않아요',
   'version {id}': '버전 {id}', 'Still frame': '스틸 프레임', 'Title · creator name': '제목 · 창작자 이름', Shown: '보임', 'Not shown': '안 보임',
   'Speed · direction': '속도 · 방향', Anticlockwise: '시계 반대 방향', 'Saved camera': '저장한 카메라', 'Removed from their list': '목록에서 지움',
-  'Project {id}': '프로젝트 {id}', 'Saved scene': '저장한 장면', 'Yes, revision {n}': '있음, 버전 {n}', 'Not edited yet': '아직 편집 전', 'uploaded in Media Lab': 'Media Lab에서 올림',
+  'Project {id}': '프로젝트 {id}', 'Saved scene': '저장한 장면', 'Yes, revision {n}': '있음, 버전 {n}', 'Not edited yet': '아직 편집 전', 'uploaded in Media Lab': '미디어 랩에서 올림',
   'Made (UTC)': '만든 때 (UTC)', 'Getting ready': '준비 중',
   'Scenes, text, names and files stay private. Only ids, states, sizes and counts are shown here.': '장면 · 글자 · 이름 · 파일은 비공개로 남아요. 여기에는 id · 상태 · 크기 · 개수만 보여요.',
   'The project was deleted.': '프로젝트가 지워졌어요.', 'Staff actions on this job are in the audit log.': '이 작업에 한 스태프 조치는 감사 로그에 있어요.', 'Open the audit log': '감사 로그 열기',
