@@ -1,5 +1,0 @@
-[
-  "Same as the Fade in and Fade out lengths of earlier projects.::bullet",
-  "The {slots} animation is longer than half of this {len} s clip, so it plays for {max} s. Make the clip longer to keep it.::command",
-  "This text shows a value that isn’t set for this work yet, so it stays hidden. Its animation can’t play until it shows.::chatbot"
-]
