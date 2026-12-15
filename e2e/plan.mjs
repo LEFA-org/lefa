@@ -106,3 +106,5 @@ ORDER.push('159-media-physical-howto'); Object.assign(NEEDS, { '159-media-physic
 // 모든 화면 훑기: 라우터의 화면을 하나도 빼지 않고 맞는 로그인 상태로 열어 오류 · 실패한 요청 · axe · 휴대폰 가로 스크롤을 본다 (표: e2e/route-smoke-table.mjs, CI 검사: apps/api/test/route-smoke-table.test.ts).
 // 시드 계정(alex · samples)에 컬렉션 · 견적 · 주문 같은 고정물을 만들고 가입 계정으로 Founding 신청을 내므로 맨 뒤에 둔다 (앞 시나리오가 "비어 있음"을 가정하지 않게)
 ORDER.push('160-route-smoke'); Object.assign(NEEDS, { '160-route-smoke': ['03-signup', '04-handle'] });
+// Studio IA v2 사진·3D 탭 (S4): 162 데스크톱(빈 상태 · 고르기 ≠ 표지 · 순서 세 길 · COVER_CHANGED · 표지 빼기 확인 · 3D 렌더 표지와 버전 유지), 163 휴대폰 390px(사진 한 장으로 공개 · Media Lab 없이 · axe · 44px)
+ORDER.push('162-showcase-tab', '163-showcase-phone'); Object.assign(NEEDS, { '162-showcase-tab': ['03-signup'], '163-showcase-phone': ['03-signup'] });

@@ -37,7 +37,7 @@ export default {
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.locator('.lf-se__cover img').waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 }); // 사진·3D 탭의 표지 줄 (어느 탭에 있든)
     await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
 

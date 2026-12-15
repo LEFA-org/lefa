@@ -14,7 +14,7 @@ export default {
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const id = p.url().split('?')[0].split('/').pop(); const page = `${base}/projects/${id}`;
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 });
 
     // 공개 전에 Link-only를 고르고 공개한다
     const pick = (group, name) => p.getByRole('radiogroup', { name: group }).locator('label.ult-choice').filter({ has: p.getByRole('radio', { name, exact: true }) }).click();

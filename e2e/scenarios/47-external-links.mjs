@@ -24,7 +24,7 @@ export default {
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const projectId = p.url().match(/projects\/([0-9a-f-]{36})/)[1];
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 });
 
     // Studio › Links (WE04): 줄을 더해 그 자리에서 고친다. http는 받지 않는다 → https로 고쳐 저장 막대로 한 번에
     await editorTab(p, 'Links');

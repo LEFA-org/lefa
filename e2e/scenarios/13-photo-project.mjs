@@ -12,7 +12,7 @@ export default {
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const id = p.url().split('?')[0].split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.getByRole('button', { name: 'Set as cover' }).or(p.locator('img[alt]').first()).first().waitFor({ timeout: 10000 });
+    await p.locator('.lf-sc__row[data-cover]').waitFor({ state: 'attached', timeout: 10000 });
     await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 5000 });
     await p.goto(`${base}/projects/${id}`, { waitUntil: 'networkidle' });

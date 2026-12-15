@@ -17,7 +17,7 @@ export default {
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo);
-    await p.locator('#se-panel-overview figure.lf-se__shot').first().waitFor({ timeout: 10000 });
+    await p.locator('#se-panel-showcase .lf-sc__row').first().waitFor({ state: 'attached', timeout: 10000 });
 
     // ── Links (WE04): 빈 상태에서 줄을 더하고 그 자리에서 고친다
     await editorTab(p, 'Links');
@@ -77,19 +77,20 @@ export default {
     expect(await row(0).getByLabel('Name').inputValue() === 'Shop' && await row(1).getByLabel('Link').inputValue() === 'https://rebrickable.com/mocs/MOC-57/', 'the saved order or address is wrong after reload');
     expect(await row(0).getByLabel('Sale status').inputValue() === 'paid:available', 'the sale status was not saved');
 
-    // ── 갤러리 동영상 (IMP-02): 포스터 · 길이, 표지가 되지 않는다, 키보드로 순서
-    await editorTab(p, 'Overview');
+    // ── 갤러리 동영상 (IMP-02): 포스터 · 길이, 표지가 되지 않는다, 키보드로 순서 (사진·3D 탭의 줄 — Alt+↑)
+    await editorTab(p, 'Showcase');
     await p.setInputFiles('input[type=file][accept*="video/webm"]', video);
     await p.getByText('Video added').waitFor({ timeout: 20000 });
-    const shots = p.locator('#se-panel-overview figure.lf-se__shot');
+    const shots = p.locator('#se-panel-showcase .lf-sc__row');
     await shots.nth(1).and(p.locator('[data-kind=video]')).waitFor({ timeout: 8000 });
     const clip = shots.nth(1);
-    expect(await clip.locator('img').count() === 1, 'the video has no poster in the gallery');
-    expect(!(await clip.getByRole('button', { name: 'Make cover' }).count()), 'a video can be made the cover');
-    const earlier = clip.getByRole('button', { name: 'Move video 2 earlier' });
-    await earlier.focus();
-    await p.waitForFunction(() => getComputedStyle(document.activeElement.closest('.lf-photo__order')).opacity === '1', null, { timeout: 3000 }).catch(() => { throw new Error('the order buttons stay invisible when focused'); });
-    await p.keyboard.press('Enter');
+    expect(await clip.locator('.lf-sc__thumb img').count() === 1, 'the video has no poster in the gallery');
+    await clip.getByRole('button', { name: 'More for Video 2' }).click();
+    await p.getByRole('menuitem', { name: 'Download original' }).waitFor({ timeout: 5000 });
+    expect(!(await p.getByRole('menuitem', { name: 'Set as cover' }).count()), 'a video can be made the cover');
+    await p.keyboard.press('Escape');
+    await clip.locator('.lf-sc__pick').focus();
+    await p.keyboard.press('Alt+ArrowUp');
     await p.getByText('Order saved').waitFor({ timeout: 8000 });
     await shots.nth(0).and(p.locator('[data-kind=video]')).waitFor({ timeout: 8000 });
     await shot(p, 'gallery');
