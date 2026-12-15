@@ -14,7 +14,7 @@ export const mediaW2d: Catalog = {
   'This file isn’t being read any more, so there is nothing to cancel.': 'このファイルはもう読み込み中ではないため、キャンセルするものはありません。',
   // Ops › Media
   'Jobs, projects and model uploads. Accounts show only their handle; projects show ids, states, sizes and counts, never their scenes, text or files.': 'ジョブ、プロジェクト、モデルのアップロードです。アカウントはハンドルだけを、プロジェクトはID・状態・サイズ・件数だけを表示し、シーン、テキスト、ファイルは表示しません。',
-  'Media views': 'メディアの表示', Jobs: 'ジョブ', 'Model uploads': 'モデルのアップロード', Usage: '使用量',
+  'Media views': 'メディアの表示', 'Model uploads': 'モデルのアップロード', Usage: '使用量',
   'Showing the newest {n}. Narrow the filters to see older ones.': '新しい順に{n}件を表示しています。古いものは絞り込んで表示してください。',
   'No handle': 'ハンドルなし', 'Any status': 'すべての状態', 'Any error': 'すべてのエラー', 'Videos and images': '動画と画像',
   'Search @handle': '@ハンドルを検索', 'When edited': '編集日', 'Today only': '今日のみ', 'Last 7 days': '過去7日', 'Last 30 days': '過去30日', 'Last 90 days': '過去90日',

@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react';
 import { useLoaderData, useNavigation } from 'react-router';
 import Link from '@/components/Link';
-import { BarList, DayChart, Kpi, day } from '@/components/studio/Analytics';
+import { BarList, DayChart, DaysHelp, Kpi, day } from '@/components/studio/Analytics';
 import { JOB_STATE, OpsMediaAction, OpsTag, PROJECT_STATUS, UPLOAD_STATE, mb, short, took, when } from '@/components/OpsMediaBits';
 import { OpsSearch } from '@/components/OpsBits';
 import { apiClientLoader } from '@/lib/api';
@@ -47,7 +47,7 @@ export default function OpsMedia() {
         <p className="lf-caption">{t('Jobs, projects and model uploads. Accounts show only their handle; projects show ids, states, sizes and counts, never their scenes, text or files.')}</p>
       </header>
       <nav className="lf-mw2d-views" aria-label={t('Media views')}>
-        {VIEWS.map(([v, l]) => <Link key={v} href={v === 'jobs' ? '/ops/media' : `/ops/media?view=${v}`} aria-current={d.view === v ? 'page' : undefined}>{t(l)}</Link>)}
+        {VIEWS.map(([v, l]) => <Link key={v} href={v === 'jobs' ? '/ops/media' : `/ops/media?view=${v}`} aria-current={d.view === v ? 'page' : undefined}>{v === 'jobs' ? t.ctx(l, 'export') : t(l)}</Link>)}
       </nav>
       {d.view === 'jobs' && d.jobs && <Jobs d={d.jobs} />}
       {d.view === 'projects' && d.projects && <Projects d={d.projects} />}
@@ -67,7 +67,7 @@ function Jobs({ d }: { d: NonNullable<Data['jobs']> }) {
   const cur = { status: f.state ?? '', code: f.code ?? '', kind: f.kind ?? '', days: f.days === '30' ? '' : f.days, q: f.q };
   const go = useFilter('jobs', cur);
   return (
-    <section className="lf-stack" style={{ gap: 12 }} aria-label={t('Jobs')}>
+    <section className="lf-stack" style={{ gap: 12 }} aria-label={t.ctx('Jobs', 'export')}>
       <div className="lf-mw2d-filters">
         <NativeSelect aria-label={t('Status')} value={cur.status} onChange={(e) => go('status', e.target.value)}>
           <option value="">{t('Any status')}</option>{OPS_JOB_STATES.map((s) => <option key={s} value={s}>{t(JOB_STATE[s]![0])}</option>)}
@@ -85,7 +85,7 @@ function Jobs({ d }: { d: NonNullable<Data['jobs']> }) {
       </div>
       <p className="lf-caption">{t('Rendering happens in the creator’s browser, so there is no server queue. Stuck means the browser hasn’t checked in for {n} seconds — usually a closed tab.', { n: MEDIA_CONFIG.staleAfterMs / 1000 })}</p>
       {d.rows.length ? (
-        <div className="lf-panel lf-cm-flush lf-an-tablewrap"><table className="lf-table lf-mw2d-table" aria-label={t('Jobs')}>
+        <div className="lf-panel lf-cm-flush lf-an-tablewrap"><table className="lf-table lf-mw2d-table" aria-label={t.ctx('Jobs', 'export')}>
           <thead><tr><th scope="col">{t('Started (UTC)')}</th><th scope="col">{t('Account')}</th><th scope="col">{t('What')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Error code')}</th><th scope="col" className="lf-num">{t('Took')}</th><th scope="col"><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
           <tbody>{d.rows.map((r) => { const state = r.stuck ? 'stuck' : r.status; return (
             <tr key={r.id} data-job={r.id} data-state={state}>
@@ -193,7 +193,7 @@ function Usage({ u }: { u: NonNullable<Data['usage']> }) {
   return (
     <section className="lf-stack" style={{ gap: 16 }} aria-label={t('Usage')}>
       <div className="lf-an-head">
-        <p className="lf-caption lf-an-dates">{day(t, u.from)} – {day(t, u.to, true)} · {t('days start at midnight UTC')}</p>
+        <p className="lf-caption lf-an-dates">{day(t, u.from)} – {day(t, u.to, true)} <DaysHelp /></p>
         <SegmentedControl aria-label={t('Period')} value={String(u.days)} onValueChange={(v) => router.replace(v === '30' ? '/ops/media?view=usage' : `/ops/media?view=usage&days=${v}`, { scroll: false })}
           options={USAGE_DAYS.map((n) => ({ value: String(n), label: t('{n} days', { n }) }))} />
       </div>
@@ -204,7 +204,7 @@ function Usage({ u }: { u: NonNullable<Data['usage']> }) {
         <Kpi label={t('Failed')} value={u.jobs.failed} note={t('{c} cancelled · {i} interrupted', { c: t.num(u.jobs.cancelled), i: t.num(u.jobs.interrupted) })} />
         <Kpi label={t('Rendering now')} value={u.jobs.rendering} note={t('{n} stuck', { n: t.num(u.jobs.stuck) })} />
       </div>
-      <DayChart title={t('Jobs per day')} series={u.perDay.map((x) => ({ day: x.day, n: x.jobs, prev: 0 }))} compare={false} days={u.days} unit={t('Jobs')} />
+      <DayChart title={t('Jobs per day')} series={u.perDay.map((x) => ({ day: x.day, n: x.jobs, prev: 0 }))} compare={false} days={u.days} unit={t.ctx('Jobs', 'count')} />
       <div className="lf-mw2d-grid">
         <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-labelledby="mw2d-fail">
           <h3 id="mw2d-fail" className="lf-an-h3">{t('Failures by error code')}</h3>

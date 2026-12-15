@@ -2,7 +2,7 @@ import { Folder, FolderUp, Image as ImageIcon, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { addImportFiles, createImport, startFetch } from '@/actions/imports';
-import { SelectionBar, StepHead, uploadArchive } from '@/components/import/Bits';
+import { LineList, SelectionBar, StepHead, uploadArchive } from '@/components/import/Bits';
 import { LinkButton } from '@/components/LinkButton';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -133,7 +133,7 @@ export default function ImportSource() {
             </section>
           )}
           {ig && <Alert tone="info" title={t('Choose JSON when you download')}>{t('An HTML archive can’t be read. If you already have one, download your information again and pick JSON.')}</Alert>}
-          {skipped.length > 0 && <Alert tone="warning" title={t('{files} skipped', { files: t.plural(skipped.length, 'file') })}>{skipped.slice(0, 4).join(' · ') + (skipped.length > 4 ? ` · ${t('and {n} more', { n: skipped.length - 4 })}` : '')}</Alert>}
+          {skipped.length > 0 && <Alert tone="warning" title={t('{files} skipped', { files: t.plural(skipped.length, 'file') })}><LineList lines={[...skipped.slice(0, 4), ...(skipped.length > 4 ? [t('and {n} more', { n: skipped.length - 4 })] : [])]} /></Alert>}
         </div>
         {ig && (
           <aside className="lf-panel lf-stack lf-im-howto" style={{ gap: 12 }}>

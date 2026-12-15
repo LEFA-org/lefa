@@ -6,7 +6,7 @@ export const analytics: Catalog = {
   'Only you can see these numbers.': 'この数字はあなただけが見られます。', 'How people found your work on Lefa. Only you can see these numbers.': 'Lefaであなたの作品がどのように見つけられたかを表示します。この数字はあなただけが見られます。',
   '{n} days': '{n}日', Compare: '比較', 'Compare: previous {n} days': '直前{n}日間と比較', 'No comparison': '比較しない',
   'Export report': 'レポートを書き出す',
-  'compared with {from} – {to}': '比較期間 {from} – {to}', 'days start at midnight UTC': '1日は日本時間の午前9時(UTC 0時)に始まります', 'Analytics sections': 'アナリティクスの項目',
+  'compared with {from} – {to}': '比較期間 {from} – {to}', 'Analytics sections': 'アナリティクスの項目',
   'published {date}': '{date}に公開', 'Loading your numbers': '数字を読み込んでいます',
   Sources: '流入元', 'Link clicks': 'リンクのクリック', Countries: '国', Shares: '共有',
   'Source|analytics': '流入元', 'All sources|analytics': 'すべての流入元を見る', // 'Source' · 'All sources'は取り込み画面の「取り込み元」と重なる

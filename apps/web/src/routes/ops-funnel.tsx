@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react';
 import { useLoaderData, useNavigation } from 'react-router';
 import { OpsMediaFunnel } from '@/components/media/OpsMediaFunnel';
-import { Delta, Meter, day } from '@/components/studio/Analytics';
+import { DaysHelp, Delta, Meter, day } from '@/components/studio/Analytics';
 import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
@@ -49,7 +49,7 @@ export default function OpsFunnel() {
         </div>
       </header>
       <p className="lf-caption lf-an-dates">
-        {day(t, p.from)} – {day(t, p.to, true)} · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })} · {t('days start at midnight UTC')}
+        {day(t, p.from)} – {day(t, p.to, true)} · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })} <DaysHelp />
       </p>
       <p className="lf-fun-note" role="note">
         <Info size={16} aria-hidden />

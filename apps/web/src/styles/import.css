@@ -4,6 +4,10 @@
 .lf-im-iconbox { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
 .lf-im-hr { border: 0; border-top: 1px solid var(--color-border-subtle); margin: 4px 0; width: 100%; }
 
+/* 한 줄씩 목록 (실패 · 읽지 못함 · 건너뜀): 항목마다 줄을 나누고 긴 이름은 줄바꿈 */
+.lf-im-lines { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
+.lf-im-lines li { overflow-wrap: anywhere; }
+
 /* 단계 머리 */
 .lf-im-head { display: flex; flex-direction: column; gap: 16px; }
 .lf-im-head .lf-cm-crumbs { margin-bottom: 0; }

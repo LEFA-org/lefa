@@ -5,7 +5,7 @@ import { Button, EmptyState, NativeSelect, SegmentedControl, Skeleton, useToast 
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { shareLink } from '@/components/ShareButton';
-import { BarList, ClickNote, DayChart, Delta, HowWeCount, InfoBox, Kpi, Meter, SaleStatus, TagLink, day, nb, pct, useCountryName, type BarRow, type Pair } from '@/components/studio/Analytics';
+import { BarList, ClickNote, DayChart, Delta, DaysHelp, HowWeCount, InfoBox, Kpi, Meter, SaleStatus, TagLink, day, nb, pct, useCountryName, type BarRow, type Pair } from '@/components/studio/Analytics';
 import { InvitesTab } from '@/components/studio/Invites';
 import { UrlTabs } from '@/components/UrlTabs';
 import { apiClientLoader } from '@/lib/api';
@@ -87,7 +87,7 @@ export default function Analytics() {
         <p className="lf-caption lf-an-dates">
           {nb(day(t, p.from))} – {nb(day(t, p.to, true))}
           {d.compare && <> · {t('compared with {from} – {to}', { from: nb(day(t, p.prevFrom)), to: nb(day(t, p.prevTo)) })}</>}
-          {' · '}{t('days start at midnight UTC')}
+          {' '}<DaysHelp />
         </p>
       )}
       <div className="lf-an-tabs"><UrlTabs tabs={tabs} current={d.tab} label={t('Analytics sections')} /></div>
