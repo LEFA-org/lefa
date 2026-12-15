@@ -3,16 +3,16 @@ import type { Catalog } from '..';
 
 export const mediaW2a: Catalog = {
   // 단계 (열기 → 프로젝트 → 파일 → 미리보기 → 내보내기 시작 → 내보내기 완료)
-  'Media Lab steps': 'Media Lab 단계',
-  'Opened Media Lab': 'Media Lab 열기', 'Accounts that opened any Media Lab screen, once a day.': 'Media Lab 화면을 하나라도 연 계정이에요. 하루에 한 번만 세요.',
+  'Media Lab steps': '미디어 랩 단계',
+  'Opened Media Lab': '미디어 랩 열기', 'Accounts that opened any Media Lab screen, once a day.': '미디어 랩 화면을 하나라도 연 계정이에요. 하루에 한 번만 세요.',
   'Made a project': '프로젝트 만들기', 'Accounts that made a new video project.': '새 영상 프로젝트를 만든 계정이에요.',
   'Brought in files': '파일 담기', 'Accounts whose project got a 3D model, photos, videos, music or a logo — from a work or uploaded.': '프로젝트에 3D 모델, 사진, 동영상, 음악, 로고를 담은 계정이에요. 작품에서 가져온 것과 올린 것을 모두 세요.',
   'Played the preview': '미리보기 재생', 'Accounts that pressed play in the Quick or Advanced editor.': '빠른 만들기나 고급 편집기에서 재생을 누른 계정이에요.',
   'Started an export': '내보내기 시작', 'Accounts that started making an image or video. Try again counts as a new start.': '이미지나 영상을 만들기 시작한 계정이에요. 다시 시도도 새로 시작한 것으로 세요.',
   'Export finished': '내보내기 완료', 'Accounts with at least one finished image or video, including the older turntable maker.': '이미지나 영상을 하나 이상 끝까지 만든 계정이에요. 예전 회전 영상 만들기도 포함해요.',
   'Every Media Lab step is done by a signed-in creator, so each step is compared with the one just before it: of the accounts at the step before, how many also did this one in the period.':
-    'Media Lab의 모든 단계는 로그인한 창작자가 하기 때문에, 단계마다 바로 앞 단계와 견줘요. 앞 단계의 계정 가운데 이 기간에 이 단계까지 한 계정이 얼마인지 보여 줘요.',
-  'No one used Media Lab in these two periods yet.': '두 기간 모두 아직 Media Lab을 쓴 사람이 없어요.',
+    '미디어 랩의 모든 단계는 로그인한 창작자가 하기 때문에, 단계마다 바로 앞 단계와 견줘요. 앞 단계의 계정 가운데 이 기간에 이 단계까지 한 계정이 얼마인지 보여 줘요.',
+  'No one used Media Lab in these two periods yet.': '두 기간 모두 아직 미디어 랩을 쓴 사람이 없어요.',
   '{pct} went on from the step before': '앞 단계에서 이어 간 비율: {pct}',
   'Accounts that stopped here: {n}': '여기서 멈춘 계정: {n}',
   // 날 · 주별 표
