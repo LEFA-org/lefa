@@ -128,8 +128,8 @@ export async function buildExport(exportId: string): Promise<void> {
       // Media Lab 퍼널 이벤트 (0059): 내가 한 일의 기록 — 종류 · 날(UTC) · 짧은 보충(형식 · 코드 · 들어온 곳) · 기기/브라우저 묶음. 익명 키 · 유입처는 넣지 않는다
       mediaLabActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       mediaOutputs: await q(sql`select file_name as name, kind, format, bytes::float8 as bytes, created_at, expires_at from media_outputs where owner_id = ${uid} and deleted_at is null and expires_at > now() order by created_at`),
-      // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
       otherFiles, derivedMedia,
+      // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
       shortLinks: await q(sql`select sl.slug, sl.work_id, w.title as work_title, sl.created_at from short_links sl join projects w on w.id = sl.work_id where sl.owner_id = ${uid} order by sl.created_at`),
     };
 

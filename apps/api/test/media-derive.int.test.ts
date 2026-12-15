@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const url = process.env.DATABASE_URL_TEST;
 
@@ -250,6 +250,50 @@ describe.skipIf(!url)('Studio IA v2: derived media and applying Media Lab result
       expect((await db.select().from(t.media).where(o.eq(t.media.outputId, out.id)))).toHaveLength(1);
     });
 
+    it('applying to two works at the same time still makes one media row and one file', async () => {
+      const out = await output(who.a); const w1 = await work(who.a); const w2 = await work(who.a);
+      const filesBefore = await files(who.a);
+      const [r1, r2] = await Promise.all([outs.applyOutputToWork(who.a, out.id, w1, 'gallery'), outs.applyOutputToWork(who.a, out.id, w2, 'gallery')]);
+      expect(r1).toMatchObject({ ok: true, added: true }); expect(r2).toMatchObject({ ok: true, added: true });
+      expect((r1 as { mediaId: string }).mediaId).toBe((r2 as { mediaId: string }).mediaId);
+      expect(await db.select().from(t.media).where(o.eq(t.media.outputId, out.id))).toHaveLength(1);
+      expect(await files(who.a)).toBe(filesBefore + 1);
+    });
+
+    it('the loser of the insert race uses the winner’s media and removes its own file', async () => {
+      // 다른 적용이 같은 결과의 media를 넣고 아직 커밋하지 않은 상태 — 이쪽은 검사를 지나 insert에서 기다린다 (ON CONFLICT가 없으면 유니크 오류)
+      const out = await output(who.a); const w = await work(who.a);
+      const heldKey = `media/${who.a}/${randomUUID()}.png`; await storage.put(heldKey, png(8, 8, ++n));
+      const filesBefore = await files(who.a);
+      let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+      let held!: () => void; const holding = new Promise<void>((r) => { held = r; });
+      const winner = db.transaction(async (tx) => {
+        const [m] = await tx.insert(t.media).values({ ownerId: who.a, kind: 'image', storageKey: heldKey, mime: 'image/png', width: 8, height: 8, bytes: 100, outputId: out.id }).returning();
+        held(); await gate; return m!.id;
+      });
+      await holding;
+      const applying = outs.applyOutputToWork(who.a, out.id, w, 'gallery');
+      for (let i = 0; i < 100; i++) { // 이쪽 insert가 잠금을 기다릴 때까지
+        const [waiting] = await db.execute(o.sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'insert into "media"%'`) as unknown as unknown[];
+        if (waiting) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      release();
+      const winnerId = await winner;
+      expect(await applying).toEqual({ ok: true, mediaId: winnerId, added: true });
+      expect(await files(who.a)).toBe(filesBefore); // 진 쪽이 복사한 파일은 지웠다
+      expect(await db.select().from(t.media).where(o.eq(t.media.outputId, out.id))).toHaveLength(1);
+    });
+
+    it('a transaction that fails leaves no copied file behind', async () => {
+      const out = await output(who.a); const w = await work(who.a); const filesBefore = await files(who.a);
+      const spy = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('db went away'));
+      await expect(outs.applyOutputToWork(who.a, out.id, w, 'gallery')).rejects.toThrow('db went away');
+      spy.mockRestore();
+      expect(await files(who.a)).toBe(filesBefore);
+      expect(await db.select().from(t.media).where(o.eq(t.media.outputId, out.id))).toHaveLength(0);
+    });
+
     it('owner only: someone else’s result or work, a hidden Media Lab work, a bad target', async () => {
       const out = await output(who.a); const mine = await work(who.a); const theirs = await work(who.b);
       expect(await outs.applyOutputToWork(who.b, out.id, theirs, 'gallery')).toMatchObject({ code: 'NOT_FOUND' });
@@ -313,6 +357,51 @@ describe.skipIf(!url)('Studio IA v2: derived media and applying Media Lab result
       const out2 = await output(who.a);
       await outs.applyOutputToWork(who.a, out2.id, w2, 'gallery');
       expect((await coverOf(w2)).c).toBe(ok.mediaId);
+    });
+  });
+
+  it('a failed crop transaction leaves no file behind', async () => {
+    const w = await work(who.a); const O = await photo(who.a);
+    await gallery.appendToGallery({ id: w }, [O.id]);
+    const p = await prepare(who.a, O.id);
+    const spy = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('db went away'));
+    await expect(d.replaceGalleryPhoto(who.a, w, O.id, p)).rejects.toThrow('db went away');
+    spy.mockRestore();
+    expect(await storage.exists(p.key)).toBeNull();
+    expect(await galleryOf(w)).toEqual([[O.id, 0]]);
+  });
+
+  it('alsoUsedIn counts build records and instruction step images too', async () => {
+    const w = await work(who.a); const O = await photo(who.a);
+    const [rec] = await db.insert(t.buildRecords).values({ projectId: w, userId: who.a }).returning();
+    await db.insert(t.buildRecordMedia).values({ recordId: rec!.id, mediaId: O.id, position: 0 });
+    expect(await d.alsoUsedIn(who.a, O.id, w)).toMatchObject({ buildRecords: 1, steps: 0 });
+    const [rv] = await db.insert(t.revisions).values({ projectId: w, number: 1, source: 'web_upload', sourceFileKey: `sources/${w}/a.ldr`, sourceFileName: 'a.ldr' }).returning();
+    await db.insert(t.revisionStepImages).values([{ revisionId: rv!.id, step: 1, mediaId: O.id }, { revisionId: rv!.id, step: 2, mediaId: O.id }]);
+    expect(await d.alsoUsedIn(who.a, O.id, w)).toMatchObject({ buildRecords: 1, steps: 2, works: 0, posts: 0 });
+  });
+
+  describe('the sweep keeps a superseded crop that is still used for', () => {
+    /** 만든 지 오래된 파생본 하나 (원본 O에서) — 아래 한 곳에서만 쓰인다 */
+    const oldCrop = async () => {
+      const O = await photo(who.a); const D = await photo(who.a);
+      await db.update(t.media).set({ sourceMediaId: O.id, derivation: CROP, createdAt: new Date(Date.now() - 30 * 86_400_000) }).where(o.eq(t.media.id, D.id));
+      return D.id;
+    };
+    const uses: [string, (id: string) => Promise<unknown>][] = [
+      ['a work’s instructions file', async (id) => db.update(t.projects).set({ instructionsMediaId: id }).where(o.eq(t.projects.id, await work(who.a)))],
+      ['a work’s published instructions file', async (id) => db.update(t.projects).set({ publishedInstructionsMediaId: id }).where(o.eq(t.projects.id, await work(who.a)))],
+      ['an instructions PDF', async (id) => db.insert(t.instructionPdfs).values({ projectId: await work(who.a), mediaId: id })],
+      ['a published instructions PDF', async (id) => db.insert(t.instructionPdfs).values({ projectId: await work(who.a), publishedMediaId: id })],
+      ['an instructions report', async (id) => db.insert(t.instructionReports).values({ projectId: await work(who.a), reporterId: who.b, kind: 'other', pdfMediaId: id })],
+      ['a creator feedback screenshot', async (id) => db.insert(t.creatorFeedback).values({ userId: who.a, kind: 'idea', message: 'x', screenshotMediaId: id })],
+    ];
+    it.each(uses)('%s', async (_name, use) => {
+      const id = await oldCrop(); const unused = await oldCrop();
+      await use(id);
+      await d.sweepSupersededMedia();
+      expect(await mediaRow(id)).toBeTruthy();
+      expect(await mediaRow(unused)).toBeUndefined(); // 같은 정리가 안 쓰이는 것은 지운다
     });
   });
 

@@ -10,7 +10,7 @@ export const DERIVE_CONFIG = {
   jpegQuality: 0.9,
   /** 파일 하나의 최대 크기 — 갤러리 사진 한도(lib/media MAX_IMAGE_BYTES)와 같다 */
   maxBytes: 20 * 1024 * 1024,
-  /** 크롭 · 복구 횟수: 한 사람이 이 시간 안에 (rate_hits). TBD (권장 60번 / 1시간) */
+  /** 크롭 횟수: 한 사람이 이 시간 안에 (rate_hits — 복구는 세지 않는다). TBD (권장 60번 / 1시간) */
   cropsPerWindow: 60,
   cropWindowMs: 3_600_000,
   /** 밀려난 파생본이 공개본에 남아 그 자리에서 못 지웠을 때, 워커 정리(sweepSupersededMedia)가 지울 수 있게 되기까지의 날수 (만든 날부터). TBD (권장 7일) */

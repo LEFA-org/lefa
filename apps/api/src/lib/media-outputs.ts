@@ -208,31 +208,37 @@ export async function applyOutputToWork(userId: string, outputId: unknown, workI
     }
   }
 
-  let keepFile = false;
-  const r = await db.transaction(async (tx): Promise<ApplyResult> => {
-    const [w] = await tx.execute(sql`select cover_media_id from projects where id = ${workId} and owner_id = ${userId} and origin is null for update`) as unknown as { cover_media_id: string | null }[];
-    if (!w) return APPLY_NOT_FOUND;
-    if (expectCover !== undefined && (w.cover_media_id ?? null) !== expectCover) return { error: 'The cover changed in another tab. Reload and try again.', code: 'COVER_CHANGED' };
-    let mediaId = existing ?? await appliedMedia(tx, userId, outputId, jobId);
-    const [inGallery] = mediaId ? await tx.execute(sql`select 1 from project_media where project_id = ${workId} and media_id = ${mediaId}`) as unknown as unknown[] : [];
-    if (!inGallery) {
-      const [g] = await tx.execute(sql`select count(*)::int as n from project_media where project_id = ${workId}`) as unknown as { n: number }[];
-      if ((g?.n ?? 0) >= MAX_GALLERY) return { error: `This work already has ${MAX_GALLERY} photos. Remove some to add more.`, code: 'GALLERY_FULL' };
-    }
-    if (!mediaId) {
-      const [m] = await tx.insert(media).values(prepared!.values)
-        .onConflictDoNothing({ target: [media.ownerId, media.outputId], where: sql`${media.outputId} is not null` }).returning({ id: media.id });
-      if (m) keepFile = true;
-      mediaId = m?.id ?? await appliedMedia(tx, userId, outputId, null);
-      if (!mediaId) throw new Error('applyOutputToWork: lost the insert race but found no media');
-    }
-    const [{ n }] = await tx.execute(sql`select max(position) as n from project_media where project_id = ${workId}`) as unknown as [{ n: number | null }];
-    const added = await tx.insert(projectMedia).values({ projectId: workId, mediaId, position: (n ?? -1) + 1 }).onConflictDoNothing().returning({ m: projectMedia.mediaId });
-    // 대표로 사용 → 표지. 갤러리에 추가인데 표지가 없던 작품이면 이것이 표지 (appendToGallery와 같은 규칙)
-    if (as === 'cover' || !w.cover_media_id) await tx.update(projects).set({ coverMediaId: mediaId }).where(eq(projects.id, workId));
-    await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, workId));
-    return { ok: true, mediaId, added: added.length > 0 };
-  });
-  if (prepared && !keepFile) await remove(prepared.key).catch(() => {});
+  let keepFile = false; let committed = false;
+  let r: ApplyResult;
+  try {
+    r = await db.transaction(async (tx): Promise<ApplyResult> => {
+      const [w] = await tx.execute(sql`select cover_media_id from projects where id = ${workId} and owner_id = ${userId} and origin is null for update`) as unknown as { cover_media_id: string | null }[];
+      if (!w) return APPLY_NOT_FOUND;
+      if (expectCover !== undefined && (w.cover_media_id ?? null) !== expectCover) return { error: 'The cover changed in another tab. Reload and try again.', code: 'COVER_CHANGED' };
+      let mediaId = existing ?? await appliedMedia(tx, userId, outputId, jobId);
+      const [inGallery] = mediaId ? await tx.execute(sql`select 1 from project_media where project_id = ${workId} and media_id = ${mediaId}`) as unknown as unknown[] : [];
+      if (!inGallery) {
+        const [g] = await tx.execute(sql`select count(*)::int as n from project_media where project_id = ${workId}`) as unknown as { n: number }[];
+        if ((g?.n ?? 0) >= MAX_GALLERY) return { error: `This work already has ${MAX_GALLERY} photos. Remove some to add more.`, code: 'GALLERY_FULL' };
+      }
+      if (!mediaId) {
+        const [m] = await tx.insert(media).values(prepared!.values)
+          .onConflictDoNothing({ target: [media.ownerId, media.outputId], where: sql`${media.outputId} is not null` }).returning({ id: media.id });
+        if (m) keepFile = true;
+        mediaId = m?.id ?? await appliedMedia(tx, userId, outputId, null);
+        if (!mediaId) throw new Error('applyOutputToWork: lost the insert race but found no media');
+      }
+      const [{ n }] = await tx.execute(sql`select max(position) as n from project_media where project_id = ${workId}`) as unknown as [{ n: number | null }];
+      const added = await tx.insert(projectMedia).values({ projectId: workId, mediaId, position: (n ?? -1) + 1 }).onConflictDoNothing().returning({ m: projectMedia.mediaId });
+      // 대표로 사용 → 표지. 갤러리에 추가인데 표지가 없던 작품이면 이것이 표지 (appendToGallery와 같은 규칙)
+      if (as === 'cover' || !w.cover_media_id) await tx.update(projects).set({ coverMediaId: mediaId }).where(eq(projects.id, workId));
+      await tx.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, workId));
+      return { ok: true, mediaId, added: added.length > 0 };
+    });
+    committed = true;
+  } finally {
+    // 내 행이 남은 때만 파일을 둔다 — 지거나, 거절했거나, tx가 예외로 되돌려졌으면 지운다 (고아 파일 없음)
+    if (prepared && (!committed || !keepFile)) await remove(prepared.key).catch(() => {});
+  }
   return r;
 }

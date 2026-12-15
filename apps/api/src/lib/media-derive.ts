@@ -69,12 +69,16 @@ export async function insertPrepared(tx: Tx, p: PreparedMedia): Promise<string> 
 /** 넣지 못한 파생본의 파일을 지운다 (고아 파일을 남기지 않게) */
 export const discardPrepared = (p: PreparedMedia) => remove(p.key).catch(() => {});
 
-/** media 줄 m(별칭)이 어디엔가 쓰이는지 — 작품 갤러리 · 공개본 · 표지 · 게시물 · 프로필 · Media Lab 파일 · 브랜드 로고 · 완성 기록 · 단계 이미지 · 다른 media의 원본 · 포스터 */
+/** media 줄 m(별칭)이 어디엔가 쓰이는지 — 작품 갤러리 · 공개본 · 표지 · 게시물 · 프로필 · Media Lab 파일 · 브랜드 로고 · 완성 기록 · 단계 이미지 · 다른 media의 원본 · 포스터 ·
+ * 설명서 PDF · 설명서 신고의 PDF · 창작자 피드백 스크린샷 (파생본은 사진이라 대개 해당 없지만, 지우면 안 되는 곳은 모두 본다) */
 const inUse = (m: SQL) => sql`(exists (select 1 from project_media x where x.media_id = ${m}) or exists (select 1 from project_media_published x where x.media_id = ${m})
   or exists (select 1 from projects x where x.cover_media_id = ${m} or x.published_cover_media_id = ${m}) or exists (select 1 from post_media x where x.media_id = ${m})
   or exists (select 1 from profiles x where x.avatar_media_id = ${m} or x.cover_media_id = ${m}) or exists (select 1 from media_project_assets x where x.media_id = ${m})
   or exists (select 1 from brand_presets x where x.logo_media_id = ${m}) or exists (select 1 from build_record_media x where x.media_id = ${m})
-  or exists (select 1 from revision_step_images x where x.media_id = ${m}) or exists (select 1 from media x where x.source_media_id = ${m} or x.poster_media_id = ${m}))`;
+  or exists (select 1 from revision_step_images x where x.media_id = ${m}) or exists (select 1 from media x where x.source_media_id = ${m} or x.poster_media_id = ${m})
+  or exists (select 1 from projects x where x.instructions_media_id = ${m} or x.published_instructions_media_id = ${m})
+  or exists (select 1 from instruction_pdfs x where x.media_id = ${m} or x.published_media_id = ${m}) or exists (select 1 from instruction_reports x where x.pdf_media_id = ${m})
+  or exists (select 1 from creator_feedback x where x.screenshot_media_id = ${m}))`;
 
 /** 밀려난 파생본 (source가 있는 것만 — 원본은 지우지 않는다) 가운데 어디에도 안 쓰이는 것의 행을 같은 tx에서 지운다. 지울 파일 키를 돌려준다 (tx 뒤에 지운다) */
 async function dropSuperseded(tx: Tx, ownerId: string, id: string): Promise<string[]> {
@@ -97,19 +101,26 @@ export type ReplaceResult = { ok: true; mediaId: string; alsoUsedIn: AlsoUsedIn 
  */
 export async function replaceGalleryPhoto(ownerId: string, projectId: string, fromMediaId: string, prepared: PreparedMedia): Promise<ReplaceResult> {
   const keys: string[] = [];
-  const r = await db.transaction(async (tx): Promise<{ mediaId: string } | DeriveError> => {
-    if (!isUuid(projectId) || !isUuid(fromMediaId) || !(await lockWork(tx, ownerId, projectId))) return NOT_FOUND;
-    // 준비한 파생본이 이 사진에서 나온 것인지 (같은 최초 원본)
-    const [from] = await tx.execute(sql`select coalesce(source_media_id, id) as root from media where id = ${fromMediaId} and owner_id = ${ownerId}`) as unknown as { root: string }[];
-    if (!from || from.root !== prepared.values.sourceMediaId || prepared.values.ownerId !== ownerId) return NOT_FOUND;
-    const mediaId = await insertPrepared(tx, prepared);
-    if (!(await swapGalleryMedia(tx, projectId, fromMediaId, mediaId))) throw new GalleryChanged(); // 넣은 행까지 되돌린다
-    keys.push(...await dropSuperseded(tx, ownerId, fromMediaId));
-    return { mediaId };
-  }).catch((e: unknown) => { if (e instanceof GalleryChanged) return GALLERY_CHANGED; throw e; });
+  let r: { mediaId: string } | DeriveError;
+  try {
+    r = await db.transaction(async (tx): Promise<{ mediaId: string } | DeriveError> => {
+      if (!isUuid(projectId) || !isUuid(fromMediaId) || !(await lockWork(tx, ownerId, projectId))) return NOT_FOUND;
+      // 준비한 파생본이 이 사진에서 나온 것인지 (같은 최초 원본)
+      const [from] = await tx.execute(sql`select coalesce(source_media_id, id) as root from media where id = ${fromMediaId} and owner_id = ${ownerId}`) as unknown as { root: string }[];
+      if (!from || from.root !== prepared.values.sourceMediaId || prepared.values.ownerId !== ownerId) return NOT_FOUND;
+      const mediaId = await insertPrepared(tx, prepared);
+      if (!(await swapGalleryMedia(tx, projectId, fromMediaId, mediaId))) throw new GalleryChanged(); // 넣은 행까지 되돌린다
+      keys.push(...await dropSuperseded(tx, ownerId, fromMediaId));
+      return { mediaId };
+    });
+  } catch (e) {
+    await discardPrepared(prepared); // 되돌려졌으면 (다른 탭 · DB 오류) 올린 파일도 남기지 않는다
+    if (e instanceof GalleryChanged) return GALLERY_CHANGED;
+    throw e;
+  }
   if (!('mediaId' in r)) { await discardPrepared(prepared); return r; }
   for (const k of keys) await remove(k).catch(() => {});
-  return { ok: true, mediaId: r.mediaId, alsoUsedIn: (await alsoUsedIn(ownerId, prepared.values.sourceMediaId!, projectId))! };
+  return { ok: true, mediaId: r.mediaId, alsoUsedIn: (await alsoUsedIn(ownerId, prepared.values.sourceMediaId!, projectId)) ?? NOT_USED };
 }
 
 /**
@@ -132,11 +143,12 @@ export async function restoreGalleryPhoto(ownerId: string, projectId: string, de
 }
 
 /** 이 사진이 다른 곳에서도 보이는지 — 다듬기 전에 알린다 (다듬어도 그곳의 원본은 그대로다) */
-export type AlsoUsedIn = { works: number; posts: number; profile: boolean; published: boolean };
+export type AlsoUsedIn = { works: number; posts: number; profile: boolean; published: boolean; buildRecords: number; steps: number };
+const NOT_USED: AlsoUsedIn = { works: 0, posts: 0, profile: false, published: false, buildRecords: 0, steps: 0 };
 
 /**
  * mediaId(내 것)가 쓰인 다른 곳: works = 이 작품 말고 갤러리 · 표지(공개본 포함)에 둔 작품 수, posts = 게시물 수(공개 범위와 상관없이), profile = 프로필 사진 · 배경,
- * published = 이 작품의 공개본(갤러리 · 표지)에 있다 — Publish changes 전까지 방문자에게 보인다. 내 것이 아니면 null
+ * published = 이 작품의 공개본(갤러리 · 표지)에 있다 — Publish changes 전까지 방문자에게 보인다, buildRecords = 완성 기록 수, steps = 설명서 단계 이미지로 쓴 곳 수. 내 것이 아니면 null
  */
 export async function alsoUsedIn(ownerId: string, mediaId: string, projectId: string | null = null): Promise<AlsoUsedIn | null> {
   if (!isUuid(mediaId)) return null;
@@ -146,9 +158,11 @@ export async function alsoUsedIn(ownerId: string, mediaId: string, projectId: st
         union select id from projects where cover_media_id = m.id or published_cover_media_id = m.id) u where u.w is distinct from ${p}::uuid) as works,
       (select count(distinct post_id)::int from post_media where media_id = m.id) as posts,
       exists (select 1 from profiles where avatar_media_id = m.id or cover_media_id = m.id) as profile,
+      (select count(distinct record_id)::int from build_record_media where media_id = m.id) as "buildRecords",
+      (select count(*)::int from revision_step_images where media_id = m.id) as steps,
       (exists (select 1 from project_media_published where project_id = ${p}::uuid and media_id = m.id) or exists (select 1 from projects where id = ${p}::uuid and published_cover_media_id = m.id)) as published
     from media m where m.id = ${mediaId} and m.owner_id = ${ownerId}`) as unknown as AlsoUsedIn[];
-  return r ? { works: r.works, posts: r.posts, profile: r.profile, published: r.published } : null;
+  return r ? { works: r.works, posts: r.posts, profile: r.profile, published: r.published, buildRecords: r.buildRecords, steps: r.steps } : null;
 }
 
 /**
