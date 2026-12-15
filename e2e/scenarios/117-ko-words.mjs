@@ -41,7 +41,9 @@ export default {
       });
       // 남아 있어도 되는 것: 데이터(E2E Car · 사람 이름)와 기술 표기(fps · MP4 코덱 · 해상도) · 고유명사
       const DATA = /E2E|fps|MP4|H\.264|1080|1920|×|LDraw|BrickLink|litor|\.ldr|\.mpd|v1|v2|\d/;
-      const latin = words.filter((x) => !/[가-힣]/.test(x) && !DATA.test(x));
+      // 실물 창작자 템플릿 이름은 ko에서도 영어로 둔다 (주인 결정 · docs/i18n.md)
+      const NAMES = /^(Build Timelapse|Before & After|Detail Reveal|Final Brick|Technique Tutorial|Photo carousel)$/;
+      const latin = words.filter((x) => !/[가-힣]/.test(x) && !DATA.test(x) && !NAMES.test(x));
       console.log(`\n[${label}] 남은 라틴 문자열 ${latin.length}개: ${latin.join(' | ')}`);
       expect(latin.length === 0, `${label}: the words in English remain: ${latin.join(' | ')}`);
     };

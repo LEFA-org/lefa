@@ -37,7 +37,7 @@ export const studio: Catalog = {
   // 작품 목록
   'No model': '모델 없음', 'v{v} live': 'v{v} 공개 중', 'v{v} · 3D ready': 'v{v} · 3D 준비됨',
   'Pick a work to upload a new model version': '새 모델 버전을 올릴 작품을 골라요', 'Work status': '작품 상태',
-  Archived: '보관됨', 'Last edited': '최근 수정순', Title: '제목', 'Most feedback': '피드백 많은 순',
+  Archived: '보관됨', 'Last edited': '최근 수정순', Title: '제목', 'Title|sort': '제목순', 'Most feedback': '피드백 많은 순',
   'No works yet': '아직 작품이 없어요', 'A work holds your photos, the 3D model and its versions, and the feedback people leave on it.': '작품에는 사진, 3D 모델과 버전, 사람들이 남긴 피드백이 모여요.',
   'No works match': '맞는 작품이 없어요', 'Try another word or status.': '다른 단어나 상태로 찾아보세요.',
   Model: '모델', '3D feedback': '3D 피드백', Updated: '업데이트',
@@ -121,7 +121,7 @@ export const studio: Catalog = {
   'Link added': '링크를 추가했어요', 'Links and videos': '링크와 영상', 'Link to this build on other sites. Nothing is copied — videos play from YouTube or Vimeo.': '다른 사이트에 올린 이 작품을 연결해요. 아무것도 복사하지 않아요 — 영상은 YouTube나 Vimeo에서 재생돼요.',
   'Paste a link — YouTube, Vimeo, Instagram, Flickr, Rebrickable or any page': '링크를 붙여 넣어요 — YouTube, Vimeo, Instagram, Flickr, Rebrickable 등 어떤 페이지든 돼요',
   'Imported from {site}': '{site}에서 가져옴', 'plays on the work page': '작품 페이지에서 재생', 'link only': '링크만', 'Your files': '내 파일',
-  'Remove {name}': '{name} 삭제', 'Only YouTube and Vimeo play here. For photos from other sites, save them and add them to the gallery.': '여기서는 YouTube와 Vimeo만 재생돼요. 다른 사이트의 사진은 저장해서 갤러리에 추가하세요.',
+  'Remove {name}': '{name} 삭제', 'Remove {name}|list': '{name} 빼기', 'Only YouTube and Vimeo play here. For photos from other sites, save them and add them to the gallery.': '여기서는 YouTube와 Vimeo만 재생돼요. 다른 사이트의 사진은 저장해서 갤러리에 추가하세요.',
 
   // 게시물
   'Search your posts': '내 게시물 검색', 'Post status': '게시물 상태', 'Import external posts': '외부 게시물 가져오기',

@@ -111,7 +111,7 @@ export function PostEditor({ initial, projects, presetProject, viewer }: { initi
                     {n === 0 && <span className="lf-pill" style={{ left: 6, top: 6 }}>{t('Cover')}</span>}
                     {(isNew(i) ? i.video : i.keep.kind === 'video') && <span className="lf-pill lf-pe__dur"><Film size={12} />{isNew(i) ? fmt(i.duration) : t('Video')}</span>}
                     <span className="lf-pe__grip" aria-hidden><GripVertical size={14} /></span>
-                    <button type="button" className="lf-overlay-btn" aria-label={t('Remove')} onClick={() => setItems(items.filter((x) => x.key !== i.key))}><X size={14} /></button>
+                    <button type="button" className="lf-overlay-btn" aria-label={t.ctx('Remove', 'list')} onClick={() => setItems(items.filter((x) => x.key !== i.key))}><X size={14} /></button>
                   </figure>
                 ))}
                 {items.length < 10 && <button type="button" className="lf-pe__shot lf-se__add" onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add(e.dataTransfer.files); }}><Plus size={16} /><span>{t('Add')}</span></button>}
