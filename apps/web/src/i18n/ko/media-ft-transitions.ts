@@ -11,7 +11,7 @@ export const mediaFtTransitions: Catalog = {
   'Plays over the first {n} s of this scene. Longest: {max} s, half of the shorter neighbouring scene.': '이 장면의 처음 {n}초 동안 재생돼요. 가장 길게는 {max}초이고, 이웃한 장면 중 짧은 쪽의 절반까지예요.',
   'Plays over the first {n} s of this scene. Longest: {max} s.': '이 장면의 처음 {n}초 동안 재생돼요. 가장 길게는 {max}초까지예요.',
   'Push': '밀기',
-  'Something else changed after this, so Undo here would undo the wrong thing. Use Undo at the top to step back.': '그 뒤에 다른 편집이 있어서 여기서 되돌리면 엉뚱한 것이 되돌려져요. 위쪽의 되돌리기를 써 주세요.',
+  'Something else changed after this, so Undo here would undo the wrong thing. Use Undo at the top to step back.': '그 뒤에 다른 편집이 있어서 여기서 되돌리면 엉뚱한 것이 되돌려져요. 위쪽의 ‘되돌리기’를 써 주세요',
   'The first scene has nothing before it, so it has no transition in.': '첫 장면은 앞에 장면이 없어서 들어오는 전환이 없어요.',
   'The new scene comes in from the bottom.': '새 장면이 아래에서 들어와요.',
   'The new scene comes in from the left.': '새 장면이 왼쪽에서 들어와요.',
