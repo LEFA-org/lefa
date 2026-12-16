@@ -1,4 +1,6 @@
-// Media Lab v2 · 새 프로젝트 2단계 (D4 MLS02a Source · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다. 템플릿은 묻지 않는다 — 기본 Cinematic Reveal (?template=이 있으면 그것), 바꾸는 곳은 편집기 갤러리.
+// Media Lab v2 · 새 프로젝트 3단계 (이미지 모드 FT-MI-A1 Type · D4 MLS02a Source · MLS02c Setup). 첫 단계에서 이미지 · 영상을 고른다 — 종류를 이미 아는 진입(?kind=, 작품의 표지 · 갤러리 · 홍보 목적, ?log=1, ?template=)은 Type을 건너뛴다.
+// 이미지는 길이 칸이 없고 사진은 한 장, Build Log · 템플릿 · 음악이 없다 (만든 뒤 종류는 바꾸지 않는다).
+// 앞 설명: 새 프로젝트 2단계 (D4 MLS02a Source · MLS02c Setup). Back을 눌러도 고른 것 · 적은 것은 남는다. 템플릿은 묻지 않는다 — 기본 Cinematic Reveal (?template=이 있으면 그것), 바꾸는 곳은 편집기 갤러리.
 // Source: 내 작품(주인 것만 — 서버가 다시 확인) · 모델 파일(.io · .ldr · .mpd, 64 MB까지 — 이름 · 크기 · 파일 머리를 고를 때 보고 서버가 다시 본다. 숨은 비공개 작품의 첫 버전이 된다)
 //   · 사진과 동영상(기존 업로드 확인을 그대로, 음원도 함께 고를 수 있다 — 첫 음원이 영상에 깔린다) · 샘플(샘플 작품이 있을 때만).
 // 만들면 모델이 있는 출발점(작품의 모델 · 모델 파일 · 샘플)은 파일 확인(/check?auto=1)으로 간다 — 그려지지 않는 부품 · 큰 모델 같은 경고는 거기서만 보이고, 알릴 것이 없으면 저절로 편집기로 넘어간다.
@@ -14,20 +16,23 @@ import { PhotoChooser } from '@/components/media/PhotoChooser';
 import { ShootTip } from '@/components/media/shoot/ShootEntries';
 import '@/styles/media-physical-p1-entry.css';
 import '@/styles/media-entry.css';
+import '@/styles/media-image.css';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, TITLE_MAX, currentTemplate, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, UPLOAD_ACCEPT, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, IMAGE_ASPECT, TITLE_MAX, currentTemplate, isProjectKind, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect, type MediaProjectKind } from '@api/lib/media-project-config';
+import { outputSize } from '@api/lib/media-layout';
 import { HEVC_NOTICE, groupRefusals, phoneFormatRefusal } from '@api/lib/media-physical-config';
 import type { WizardWork } from '@api/lib/media-projects';
 import type { BuildLogPhoto } from '@api/lib/media-buildlog';
 import { PHYSICAL_CONFIG } from '@api/lib/media-physical-p1-config';
-import { ENTRY_PRESETS, entryTemplate, type EntryIntent, type EntryOrigin } from '@api/lib/media-entry-config';
+import { ENTRY_PRESETS, entryKind, entryTemplate, type EntryIntent, type EntryOrigin } from '@api/lib/media-entry-config';
 import { startTemplateFor } from '@api/lib/media-scene/photo-templates';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
+import { KindStep } from '@/components/media/KindStep';
 import type { BrandPreset } from '@api/lib/media-brands';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 import { uploadForm, type Picked } from '@/lib/media/upload';
@@ -54,10 +59,16 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 
 
 export function NewProject({ works, samples, brands = [], tour = false, entry = null }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[]; tour?: boolean; entry?: WizardEntry | null }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
-  const [step, setStep] = useState<1 | 2>(() => (entry ? 2 : sp.get('log') === '1' && sp.get('source') === 'work' && sp.get('work') && works.some((w) => w.id === sp.get('work') && (w.model !== 'none' || w.photos > 0)) ? 2 : 1));
+  // 종류를 이미 아는 진입은 Type을 건너뛴다: 작품의 표지 · 갤러리 목적 = 이미지, 홍보 · ?log=1(Build Log) · ?template= = 영상, ?kind=image|video = 그것
+  const deepLogUrl = sp.get('log') === '1' && sp.get('source') === 'work' && !!sp.get('work') && works.some((w) => w.id === sp.get('work') && (w.model !== 'none' || w.photos > 0));
+  const knownKind: MediaProjectKind | null = entry ? entryKind(entry.intent) : deepLogUrl || isTemplateSlug(currentTemplate(sp.get('template') ?? '')) ? 'video' : isProjectKind(sp.get('kind')) ? (sp.get('kind') as MediaProjectKind) : null;
+  const [kind, setKindState] = useState<MediaProjectKind>(knownKind ?? 'video');
+  const image = kind === 'image';
+  // 1 Type · 2 Source · 3 Setup
+  const [step, setStep] = useState<1 | 2 | 3>(() => (entry || deepLogUrl ? 3 : knownKind ? 2 : 1));
   // 만들기 둘러보기 1~2단계: 처음 연 사람에게 한 번만 저절로 (로더의 tour), 위 오른쪽 ?로 다시. 둘러보기가 화면을 옮기고 이름을 채우므로 시작 때의 모습을 기억했다 닫을 때 돌려 놓는다
   const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
-  const beforeTour = useRef<{ step: 1 | 2; title: string } | null>(null);
+  const beforeTour = useRef<{ step: 1 | 2 | 3; title: string } | null>(null);
   const startTour = (kind: 'auto' | 'replay') => { beforeTour.current = { step, title }; setTouring(kind); };
   useEffect(() => { if (tour) startTour('auto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const endTour = () => {
@@ -78,7 +89,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   // ?log=1 (작품 페이지의 "Make a progress video"): Source 단계를 건너뛰고 Setup부터. 이 작품에 Build Log 사진이 없으면 Source 단계로 돌아온다
   const deepLog = useRef(sp.get('log') === '1' && sp.get('source') === 'work' && !!sp.get('work') && !!usable.find((w) => w.id === sp.get('work')));
   useEffect(() => {
-    if (source !== 'work' || !workId || viaEntry) { setLog({ state: 'idle' }); return; }
+    if (source !== 'work' || !workId || viaEntry || image) { setLog({ state: 'idle' }); return; }
     let live = true; setLog({ state: 'loading' });
     void listBuildLogPhotos(workId).then((r) => {
       if (!live) return;
@@ -88,8 +99,14 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       if (deepLog.current) { deepLog.current = false; if (!r.photos.length) setStep(1); }
     }).catch(() => { if (live) { setLog({ state: 'error' }); if (deepLog.current) { deepLog.current = false; setStep(1); } } });
     return () => { live = false; };
-  }, [source, workId, logTry]);
+  }, [source, workId, logTry, image]);
   const [files, setFiles] = useState<File[]>([]);
+  // 종류를 바꾸면: 화면비를 고르지 않았다면 그 종류의 처음 값으로, 이미지가 된 뒤에는 사진 한 장만 남긴다 (영상 · 음원 · 여러 장은 이미지에 쓰지 않는다)
+  const setKind = (k: MediaProjectKind) => {
+    setKindState(k);
+    if (!aspectTouched.current) setAspect(k === 'image' ? IMAGE_ASPECT : '9:16');
+    if (k === 'image') setFiles((f) => f.filter((x) => !isAudioFile(x) && !x.type.startsWith('video/')).slice(0, 1));
+  };
   // 모델 파일 하나 (Upload a model). 고르자마자 이름 · 크기 · 파일 머리를 본다 — 안 되면 쉬운 말로, 파일은 담지 않는다
   const [model, setModel] = useState<File | null>(null); const [modelError, setModelError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -98,8 +115,9 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const template = isTemplateSlug(urlTemplate) ? urlTemplate : null;
   /** Technique Tutorial · Photo carousel로 시작하면 사진은 단계 한도(8장)까지만 고른다 (P3) */
   const stepMax = template === 'technique_tutorial' || template === 'photo_carousel' ? P3_CONFIG.steps.max : null;
-  const [aspect, setAspect] = useState<MediaProjectAspect>(entry ? ENTRY_PRESETS[entry.intent].aspect : '9:16');
+  const [aspect, setAspect] = useState<MediaProjectAspect>(entry ? ENTRY_PRESETS[entry.intent].aspect : knownKind === 'image' ? IMAGE_ASPECT : '9:16'); const aspectTouched = useRef(false);
   const [duration, setDuration] = useState<number>(20);
+  const imageSize = outputSize('image', aspect);
   const [title, setTitle] = useState(() => (entry ? (works.find((w) => w.id === entry.workId)?.title ?? '').slice(0, TITLE_MAX) : sp.get('log') === '1' && sp.get('source') === 'work' ? (works.find((w) => w.id === sp.get('work'))?.title ?? '').slice(0, TITLE_MAX) : '')); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   // "Use brand" (ML-105): 고르지 않음('') 또는 내 프리셋
@@ -121,8 +139,10 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const logLoading = source === 'work' && !!workId && log.state === 'loading';
   const withLog = logMode && picked.length > 0;
   const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) && !logLoading && (!logMode || picked.length > 0 || work.model !== 'none') : source === 'sample' ? !!sample : source === 'photos' ? files.some((f) => !isAudioFile(f)) : !!model;
-  const goStep = (n: 1 | 2) => {
-    if (n === 2 && !touched.current) setTitle((sourceName ?? t('Untitled')).slice(0, TITLE_MAX));
+  // 이미지의 처음 이름은 "<출처> · Image" (영상은 출처 이름 그대로)
+  const startTitle = () => { const n = (sourceName ?? t('Untitled')).slice(0, TITLE_MAX); return image ? t('{name} · Image', { name: n.slice(0, TITLE_MAX - 12) }).slice(0, TITLE_MAX) : n; };
+  const goStep = (n: 1 | 2 | 3) => {
+    if (n === 3 && !touched.current) setTitle(startTitle());
     setError(null); setStep(n);
   };
   // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
@@ -130,8 +150,14 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
     if (!list) return;
     // 입력을 비우기 전에 꺼내 둔다 (갱신 함수는 나중에 돈다). 아이폰 기본 형식 HEIC 사진은 고르는 자리에서 이유와 해결 방법을 알리고 뺀다 (MOV 영상은 받는다)
     const no: NonNullable<ReturnType<typeof phoneFormatRefusal>>[] = [];
-    const picked = Array.from(list).filter((f) => { const r = isAudioFile(f) ? null : phoneFormatRefusal(f); if (r) no.push(r); return !r; });
+    let picked = Array.from(list).filter((f) => { const r = isAudioFile(f) ? null : phoneFormatRefusal(f); if (r) no.push(r); return !r; });
     for (const r of groupRefusals(no)) toast({ title: t(r.error, r.params), tone: 'danger' }); // 같은 이유는 한 번만
+    if (image) {
+      // 이미지는 사진 한 장 — 새로 고르면 바꿔 끼운다. 사진이 아닌 파일은 이유를 알리고 받지 않는다
+      picked = picked.filter((f) => { const k = uploadKindOf(f, 'image'); if (!k.ok) toast({ title: t(k.error, k.params), tone: 'danger' }); return k.ok; }).slice(0, 1);
+      if (picked.length) setFiles(picked);
+      return;
+    }
     setFiles((f) => { const all = [...f, ...picked]; return [...all.filter((x) => !isAudioFile(x)).slice(0, PHOTOS_MAX), ...all.filter(isAudioFile).slice(0, AUDIO_PER_PROJECT)]; });
   };
   const pickModel = async (f: File | null | undefined) => {
@@ -156,11 +182,11 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
       // 사진 템플릿 (실물 창작자 P1): Build Log로 시작하면 3장 이상은 Build Timelapse, 딱 2장은 Before & After를 골라 둔다. ?template=이 있으면 그것이 먼저.
       // 진행 글이 없는 작품은 작품 사진(날짜 없음)이 3장 이상일 때만 — 3D 모델이 있는 작품의 기본(시네마틱)은 그대로 둔다
-      const start = source !== 'work' ? null : withLog ? startTemplateFor(picked.length) : log.state === 'ready' && !logMode && work?.model === 'none' ? startTemplateFor(work.photos) : null;
+      const start = image || source !== 'work' ? null : withLog ? startTemplateFor(picked.length) : log.state === 'ready' && !logMode && work?.model === 'none' ? startTemplateFor(work.photos) : null;
       // 작품에서 들어왔으면 목적에 맞는 템플릿 (media-entry-config entryTemplate — 고른 사진이 있을 때만 사진 템플릿, 아니면 기본)
-      const startSlug = viaEntry && entry ? entryTemplate(entry.intent, entry.photos.filter((p) => p.kind === 'image').length) : start ? start.replace(/-/g, '_') : null;
-      const r = await createMediaProject({ source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, duration, title, ...(brandId ? { brandId } : {}),
-        ...(template ? { template } : startSlug ? { template: startSlug } : {}), ...(withLog ? { buildLog: picked } : {}),
+      const startSlug = image ? null : viaEntry && entry ? entryTemplate(entry.intent, entry.photos.filter((p) => p.kind === 'image').length) : start ? start.replace(/-/g, '_') : null;
+      const r = await createMediaProject({ kind, source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, ...(image ? {} : { duration }), title, ...(brandId ? { brandId } : {}),
+        ...(image ? {} : template ? { template } : startSlug ? { template: startSlug } : {}), ...(withLog && !image ? { buildLog: picked } : {}),
         ...(viaEntry && entry ? { entry: { intent: entry.intent, origin: entry.origin }, ...(entry.photos.length ? { mediaIds: entry.photos.map((p) => p.id) } : {}) } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
@@ -170,7 +196,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
     } finally { setBusy(false); }
   };
 
-  const steps: [1 | 2, string][] = [[1, 'Source'], [2, 'Setup']];
+  const steps: [1 | 2 | 3, string][] = [[1, 'Type'], [2, 'Source'], [3, 'Setup']];
   return (
     <div className="lf-stack lf-mnew lf-mwiz">
       <div className="lf-row lf-row--between">
@@ -179,12 +205,17 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
           <Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
         <Tooltip content={t('Replay the tour')}><IconButton variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={18} />} onClick={() => startTour('replay')} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>
       </div>
-      <WizardTour open={touring !== null} auto={touring === 'auto'} ready={ready1} onClose={endTour} goStep={goStep} />
+      <WizardTour open={touring !== null} auto={touring === 'auto'} ready={ready1} onClose={endTour} goStep={(n) => goStep(n === 1 ? 2 : 3)} />
       <ol className="lf-mwiz__steps" aria-label={t('Steps')}>
         {steps.map(([n, l]) => <li key={n} aria-current={step === n ? 'step' : undefined} data-done={step > n || undefined}><span aria-hidden>{step > n ? <Check size={12} /> : n}</span>{t(l)}</li>)}
       </ol>
 
-      {step === 1 && <>
+      {step === 1 && (
+        <KindStep kind={kind} onKind={setKind} cover={(source === 'work' ? work?.cover : null) ?? usable.find((w) => w.cover)?.cover ?? samples.find((x) => x.cover)?.cover ?? null}
+          heading={heading} onContinue={() => goStep(2)} />
+      )}
+
+      {step === 2 && <>
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title" tabIndex={-1} ref={heading}>{t('What do you want to start from?')}</h1>
           <p className="lf-muted">{t('Your original files and works are never changed. The project works on a copy.')}</p>
@@ -196,7 +227,8 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
         )}
         <div className={samples.length ? 'lf-mwiz__cards' : 'lf-mwiz__cards lf-mwiz__cards--3'} role="radiogroup" aria-label={t('Start from')}>
           {([['work', Folder, 'One of my works', 'Use the 3D model and photos from a work in Lefa.'], ['upload', Upload, 'Upload a model', 'BrickLink Studio (.io) or LDraw (.ldr, .mpd) files.'],
-            ['photos', Images, 'Photos and videos', 'Your real build, filmed or photographed. No 3D file needed.'], ['sample', Play, 'Try a sample', 'Start from a ready-made model to see how it works.']] as const).filter(([k]) => k !== 'sample' || samples.length > 0).map(([k, Icon, name, desc]) => {
+            image ? (['photos', Images, 'A photo', 'One photo of your real build. No 3D file needed.'] as const) : (['photos', Images, 'Photos and videos', 'Your real build, filmed or photographed. No 3D file needed.'] as const),
+            ['sample', Play, 'Try a sample', 'Start from a ready-made model to see how it works.']] as const).filter(([k]) => k !== 'sample' || samples.length > 0).map(([k, Icon, name, desc]) => {
             return (
               <label key={k} className="lf-mwiz__card" data-on={source === k || undefined}>
                 <input type="radio" name="mv2-source" className="lf-visually-hidden" value={k} checked={source === k} onChange={() => setSource(k)} />
@@ -225,7 +257,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
                 })}
               </div>
             )}
-            <p className="lf-caption">{t('Only your own works are listed. A private work stays private: the video isn’t shared unless you choose to.')}</p>
+            <p className="lf-caption">{image ? t('Only your own works are listed. A private work stays private: the image isn’t shared unless you choose to.') : t('Only your own works are listed. A private work stays private: the video isn’t shared unless you choose to.')}</p>
           </section>
         )}
         {source === 'work' && work && (
@@ -281,14 +313,16 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
         )}
         {source === 'photos' && (
           <section className="lf-panel lf-stack" aria-labelledby="mv2-files">
-            <b id="mv2-files">{t('Add photos and videos')}</b>
+            <b id="mv2-files">{image ? t('Add a photo') : t('Add photos and videos')}</b>
             <ShootTip afterHide={() => heading.current?.focus()} />
             <label className="lf-mwiz__drop">
-              <Upload size={18} aria-hidden /><span>{t('Choose files')}</span>
-              <input type="file" multiple accept={`image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,.mov,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
+              <Upload size={18} aria-hidden /><span>{image ? t('Choose a photo') : t('Choose files')}</span>
+              <input type="file" multiple={!image} accept={image ? UPLOAD_ACCEPT.image : `image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,.mov,video/webm,${AUDIO_ACCEPT}`} className="lf-visually-hidden" data-testid={image ? 'mv2-photo-input' : undefined} onChange={(e) => { addFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
             </label>
-            <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4, MOV or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
-            <span className="lf-caption">{t('You can add music too. The first music file plays under the video.')} {t(AUDIO_NOTE, { mb: AUDIO_MAX_MB, n: AUDIO_PER_PROJECT })}</span>
+            {image ? <span className="lf-caption">{t('A JPEG, PNG, WebP or GIF photo up to 20 MB.')}</span> : <>
+              <span className="lf-caption">{t('JPEG, PNG, WebP or GIF photos up to 20 MB, MP4, MOV or WebM videos up to 100 MB. Up to {n} files.', { n: PHOTOS_MAX })}</span>
+              <span className="lf-caption">{t('You can add music too. The first music file plays under the video.')} {t(AUDIO_NOTE, { mb: AUDIO_MAX_MB, n: AUDIO_PER_PROJECT })}</span>
+            </>}
             {files.length > 0 && (
               <ul className="lf-mwiz__files" aria-label={t('Chosen files')}>
                 {files.map((f, i) => (
@@ -313,10 +347,10 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
             </div>
           </section>
         )}
-        <div className="lf-mwiz__bar"><span /><Button variant="primary" trailingIcon={<ArrowRight size={16} />} disabled={!ready1} onClick={() => goStep(2)}>{t('Continue')}</Button></div>
+        <div className="lf-mwiz__bar"><Button onClick={() => goStep(1)}>{t('Back')}</Button><Button variant="primary" trailingIcon={<ArrowRight size={16} />} disabled={!ready1} onClick={() => goStep(3)}>{t('Continue')}</Button></div>
       </>}
 
-      {step === 2 && <>
+      {step === 3 && <>
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title" tabIndex={-1} ref={heading}>{t('Name it and pick an aspect ratio')}</h1>
           <p className="lf-muted">{t('You can change the aspect ratio any time.')}</p>
@@ -329,7 +363,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
               <span className="lf-caption" data-testid="media-entry-photos">{entry.photos.length ? t('{photos} you picked', { photos: t.plural(entry.photos.length, 'photo') }) : work.photos ? t('All {photos} in this work', { photos: t.plural(work.photos, 'photo') }) : t('The 3D model of this work')}</span>
               <span className="lf-caption">{t('Uses what’s already in your work, so nothing is uploaded again. The result goes into this work only when you apply it.')}</span>
             </span>
-            <Button variant="secondary" size="sm" onClick={() => goStep(1)}>{t('Change')}</Button>
+            <Button variant="secondary" size="sm" onClick={() => goStep(2)}>{t('Change')}</Button>
           </section>
         )}
         <div className="lf-mwiz__setup">
@@ -340,14 +374,15 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
               <div className="lf-mwiz__aspects">
                 {SHOWN_ASPECTS.filter((a) => (PROJECT_ASPECTS as readonly string[]).includes(a)).map((a) => (
                   <label key={a} className="lf-mwiz__aspect" data-on={aspect === a || undefined}>
-                    <input type="radio" name="mv2-aspect" className="lf-visually-hidden" value={a} checked={aspect === a} onChange={() => setAspect(a)} />
+                    <input type="radio" name="mv2-aspect" className="lf-visually-hidden" value={a} checked={aspect === a} onChange={() => { aspectTouched.current = true; setAspect(a); }} />
                     <b>{a}</b><span className="lf-caption">{t(ASPECT_USE[a])}</span>
+                    {image && <span className="lf-caption" data-testid="image-size">{t('{w} × {h} px', { w: outputSize('image', a).width, h: outputSize('image', a).height })}</span>}
                   </label>
                 ))}
               </div>
-              {only720 && <p className="lf-caption" data-testid="wizard-max-quality">{t(DEVICE_720P_NOTE)}</p>}
+              {only720 && !image && <p className="lf-caption" data-testid="wizard-max-quality">{t(DEVICE_720P_NOTE)}</p>}
             </fieldset>
-            <fieldset className="lf-mwiz__set"><legend>{t('Length')}</legend>
+            {!image && <fieldset className="lf-mwiz__set"><legend>{t('Length')}</legend>
               <div className="lf-row" role="radiogroup" aria-label={t('Length')}>
                 {PROJECT_DURATIONS.map((s) => (
                   <label key={s} className="lf-mwiz__len" data-on={duration === s || undefined}>
@@ -355,7 +390,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </fieldset>}
             <BrandPick brands={brands} value={brandId} onChange={setBrandId} />
           </div>
           <div className="lf-stack lf-mwiz__preview" aria-label={t('Preview')}>
@@ -363,11 +398,13 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
             <div className="lf-mwiz__stage"><span className="lf-mwiz__frame" style={{ aspectRatio: aspect.replace(':', ' / ') }}>
               {cover ? <img src={cover} alt="" /> : <Box size={24} aria-hidden />}<span className="lf-mwiz__caption">{sourceName}</span>
             </span></div>
+            {image && <span className="lf-caption" data-testid="image-size-note">{t('{w} × {h} px · PNG or JPG', { w: imageSize.width, h: imageSize.height })}</span>}
           </div>
         </div>
         {error && <p className="lf-field-error" role="alert">{error}</p>}
         <div className="lf-mwiz__bar">
-          <Button onClick={() => goStep(1)}>{t('Back')}</Button>
+          <Button onClick={() => goStep(2)}>{t('Back')}</Button>
+          {image && <span className="lf-caption lf-mkind__hint">{t('Next, you’ll finish the image in the editor.')}</span>}
           <Button variant="primary" leadingIcon={<Plus size={16} />} loading={busy} disabled={!title.trim() || logLoading} onClick={create}>{t('Create project')}</Button>
         </div>
       </>}

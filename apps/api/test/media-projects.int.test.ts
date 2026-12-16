@@ -274,6 +274,58 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       await db.delete(t.rateHits).where(o.eq(t.rateHits.key, `upload:${who.a.id}`));
     });
 
+    it('image projects (0065): kind is stored, an image has a fixed 3 s length and no template, a copy keeps its kind, only the owner sees it', async () => {
+      const { STILL_SECONDS } = await import('../src/lib/media-project-config');
+      // 종류가 없으면 video (옛 클라이언트), 모르는 종류는 거절
+      const v = await create(who.a, { workId: work.aPublic });
+      expect(await rowOf(v.id)).toMatchObject({ kind: 'video', durationS: 20, template: 'cinematic_reveal', mode: 'quick' });
+      expect(await create(who.a, { workId: work.aPublic, kind: 'carousel' })).toMatchObject({ code: 'BAD_INPUT' });
+      // 이미지: 길이를 보내지 않는다 · 보내도 쓰지 않는다 · 템플릿은 blank · 편집기는 Quick · 모델이 담긴다
+      const r = await create(who.a, { workId: work.aPublic, kind: 'image', aspect: '4:5', duration: undefined, template: 'hero_reveal', title: 'Elephant · Image' });
+      expect(r).toMatchObject({ ok: true });
+      expect(await rowOf(r.id)).toMatchObject({ ownerId: who.a.id, kind: 'image', aspect: '4:5', durationS: STILL_SECONDS, template: 'blank', mode: 'quick', status: 'draft', visibility: 'private', modelRevisionId: rev['a-public'] });
+      const withLength = await create(who.a, { workId: work.aPublic, kind: 'image', aspect: '1:1', duration: 30, title: 'Ignored length' });
+      expect(await rowOf(withLength.id)).toMatchObject({ kind: 'image', durationS: STILL_SECONDS });
+      // 사진만 있는 작품: 사진 한 장 (동영상 · 여러 장은 담지 않는다)
+      const ph = await create(who.a, { workId: work.aPhotosOnly, kind: 'image', title: 'Desk image' });
+      const assets = await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, ph.id));
+      expect(assets.map((a) => [a.kind, a.status])).toEqual([['image', 'ready']]);
+      // 목록 카드 · 개요가 kind를 준다
+      const list = await load('studio-media', '/studio/media', {}, who.a, { q: 'Elephant · Image' });
+      expect(list.data.projects.map((p: { id: string; kind: string }) => [p.id, p.kind])).toEqual([[r.id, 'image']]);
+      expect((await load('studio-media-project', `/studio/media/projects/${r.id}`, { id: r.id }, who.a)).data.project.kind).toBe('image');
+      // 복제하면 kind도 (안 그러면 이미지 복제본이 영상이 된다)
+      const d = (await rpc('duplicateMediaProject', [r.id], who.a)).data;
+      expect(await rowOf(d.id)).toMatchObject({ kind: 'image', durationS: STILL_SECONDS, template: 'blank', mode: 'quick' });
+      // 주인만: 남의 이미지 프로젝트는 없는 것과 같다
+      expect((await load('studio-media-project', `/studio/media/projects/${r.id}`, { id: r.id }, who.b)).notFound).toBe(true);
+      expect((await rpc('duplicateMediaProject', [r.id], who.b)).data).toMatchObject({ code: 'NOT_FOUND' });
+      // 남의 작품으로는 이미지도 만들 수 없다
+      expect(await create(who.a, { workId: work.bPublic, kind: 'image' })).toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('an image starts from exactly one photo: videos, music and several photos are refused, one photo works', async () => {
+      const send = async (files: File[], extra: Record<string, unknown> = {}) => {
+        const body = new FormData();
+        body.set('__args', wire.encode([{ source: 'photos', kind: 'image', aspect: '4:5', title: 'One photo', ...extra }, { __form: 0 }]));
+        for (const f of files) body.append('__0:files', f);
+        return wire.decode<{ data: any }>(await (await web('/api/rpc/media-projects/createMediaProject', who.a, { method: 'POST', body, headers: { 'x-lefa-rpc': '1' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+      };
+      const png = (n: string) => new File([PNG], n, { type: 'image/png' });
+      const before = (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, who.a.id))).length;
+      expect(await send([])).toMatchObject({ code: 'BAD_INPUT' });
+      expect(await send([png('a.png'), png('b.png')])).toMatchObject({ code: 'BAD_INPUT' });
+      expect(await send([png('a.png'), new File([Buffer.from('x')], 'clip.mp4', { type: 'video/mp4' })])).toMatchObject({ code: 'BAD_INPUT' });
+      expect(await send([png('a.png'), new File([Buffer.from('x')], 'song.mp3', { type: 'audio/mpeg' })])).toMatchObject({ code: 'BAD_INPUT' });
+      expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.ownerId, who.a.id))).length).toBe(before); // 하나도 만들지 않았다
+      const ok = await send([png('desk.png')]);
+      expect(ok).toMatchObject({ ok: true, warnings: [] });
+      expect(await rowOf(ok.id)).toMatchObject({ kind: 'image', sourceKind: 'photos', template: 'blank', mode: 'quick' });
+      expect((await db.select().from(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.projectId, ok.id))).map((a) => [a.kind, a.name, a.status])).toEqual([['image', 'desk.png', 'ready']]);
+      // 영상으로 여러 장 · 동영상은 그대로
+      expect(await send([png('a.png'), png('b.png')], { kind: 'video', duration: 10 })).toMatchObject({ ok: true });
+    });
+
     it('a work still converting gives a converting check; refuses bad input', async () => {
       const r = await create(who.a, { workId: work.aConverting });
       const ck = await load('studio-media-project-check', `/studio/media/projects/${r.id}/check`, { id: r.id }, who.a);

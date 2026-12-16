@@ -1,0 +1,26 @@
+/* Media Lab 이미지 모드 (FT-MI-A1 · A1b · AM1 · B1 · C1 · C0): 새 프로젝트 Type 단계 · Setup의 이미지 크기 · 이미지 편집기. 틀은 media.css의 lf-mwiz */
+.lf-mkind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lf-mkind__card { flex-direction: row; align-items: center; gap: 20px; padding: 20px; min-height: 120px; }
+.lf-mkind__card[data-on] { padding: 19px; }
+.lf-mkind__art { display: grid; place-items: center; flex: none; width: 168px; height: 168px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-mkind__frame { position: relative; display: grid; place-items: center; height: 88%; overflow: hidden; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a3a3e, #17171a); color: #8a8a90; }
+.lf-mkind__card[data-kind="image"] .lf-mkind__frame { aspect-ratio: 4 / 5; }
+.lf-mkind__card[data-kind="video"] .lf-mkind__frame { aspect-ratio: 9 / 16; height: 86%; }
+.lf-mkind__frame img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mkind__play { position: absolute; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; }
+.lf-mkind__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; padding-right: 28px; }
+.lf-mkind__head { gap: 10px; align-items: center; }
+.lf-mkind__title { font-size: 22px; line-height: 1.2; }
+.lf-mkind__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lf-mkind__chip-wrap { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-tertiary); }
+.lf-mkind__chip { padding: 2px 8px; border-radius: 6px; font-size: 12px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
+.lf-mkind__chip[data-new] { background: color-mix(in srgb, var(--color-feedback-warning) 18%, transparent); }
+.lf-mkind__mark { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; border: 1.5px solid var(--color-border-hover); color: var(--color-bg-canvas); }
+.lf-mkind__card[data-on] .lf-mkind__mark { background: var(--color-text-primary); border-color: transparent; }
+.lf-mkind__hint { margin-inline-end: auto; padding-inline: 4px; }
+@media (max-width: 760px) {
+  .lf-mkind { grid-template-columns: minmax(0, 1fr); }
+  .lf-mkind__card { flex-direction: column; align-items: stretch; }
+  .lf-mkind__art { width: 100%; height: 120px; }
+  .lf-mkind__body { padding-right: 0; }
+}

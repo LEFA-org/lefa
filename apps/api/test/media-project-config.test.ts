@@ -1,11 +1,11 @@
 // Media Lab v2 프로젝트 입력 정리 (DB 없이)
 import { describe, expect, it } from 'vitest';
-import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERROR, SLOW_CONVERSION_MS, TITLE_MAX, checkAutoContinues, cleanCreate, cleanTitle, convertSteps, copyTitle, modelContentError, modelFileError, modelTitle, newProjectLanding, slowConversion, templateOf } from '../src/lib/media-project-config';
+import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERROR, SLOW_CONVERSION_MS, TITLE_MAX, checkAutoContinues, cleanCreate, cleanTitle, convertSteps, copyTitle, isProjectKind, STILL_SECONDS, modelContentError, modelFileError, modelTitle, newProjectLanding, slowConversion, templateOf } from '../src/lib/media-project-config';
 
 const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', aspect: '9:16', duration: 20, title: 'Reel' };
 describe('media project input', () => {
   it('keeps only known values and starts from Cinematic Showcase unless a known template is given', () => {
-    expect(cleanCreate(base)).toEqual({ ok: true, input: { source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
+    expect(cleanCreate(base)).toEqual({ ok: true, input: { kind: 'video', source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
     // "Use brand" (ML-105): 프리셋 id만 (없으면 null, 모양이 틀리면 거절)
     expect(cleanCreate({ ...base, brandId: base.workId })).toMatchObject({ ok: true, input: { brandId: base.workId } });
     expect(cleanCreate({ ...base, brandId: 'abc' })).toHaveProperty('error');
@@ -20,6 +20,20 @@ describe('media project input', () => {
     expect(cleanCreate({ ...base, source: 'photos', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'photos', workId: null } });
     // 모델 파일로 시작 (Upload a model) — 작품 id는 버린다 (파일은 서버가 따로 받는다)
     expect(cleanCreate({ ...base, source: 'upload', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'upload', workId: null, sampleId: null } });
+  });
+  it('kind: no kind means video (old clients), an unknown kind is refused, and an image has no length, no template and no Build Log', () => {
+    expect(cleanCreate(base)).toMatchObject({ ok: true, input: { kind: 'video', durationS: 20 } });
+    expect(cleanCreate({ ...base, kind: 'video' })).toMatchObject({ ok: true, input: { kind: 'video' } });
+    for (const kind of ['carousel', '', 'IMAGE', 1, {}]) expect(cleanCreate({ ...base, kind })).toHaveProperty('error'); // 모르는 값은 video로 바꾸지 않는다
+    expect(cleanCreate({ ...base, kind: 'video', duration: undefined })).toHaveProperty('error'); // 영상은 길이가 필요하다
+    const { duration: _d, ...noLength } = base;
+    expect(cleanCreate({ ...noLength, kind: 'image', aspect: '4:5' })).toEqual({ ok: true, input: { kind: 'image', source: 'work', workId: base.workId, sampleId: null, template: 'blank', aspect: '4:5', durationS: STILL_SECONDS, title: 'Reel', brandId: null } });
+    // 이미지는 길이를 받지 않고 (보내도 쓰지 않는다) 템플릿은 blank 고정, Build Log는 영상 전용
+    expect(cleanCreate({ ...base, kind: 'image', duration: 30, template: 'hero_reveal', buildLog: 'all' })).toMatchObject({ ok: true, input: { kind: 'image', durationS: STILL_SECONDS, template: 'blank' } });
+    expect(cleanCreate({ ...base, kind: 'image', buildLog: 'all' })).not.toHaveProperty('input.buildLog');
+    expect(cleanCreate({ ...base, kind: 'image', aspect: '2:3' })).toHaveProperty('error');
+    expect(STILL_SECONDS).toBe(3); // SCENE_LIMITS.minTotalSeconds
+    expect(isProjectKind('image') && isProjectKind('video') && !isProjectKind('gif')).toBe(true);
   });
   it('still understands the purpose an old cached client sends (deprecated), but a template wins', () => {
     const old = (purpose: unknown, template?: unknown) => cleanCreate({ ...base, purpose, ...(template === undefined ? {} : { template }) });

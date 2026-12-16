@@ -1369,6 +1369,8 @@ export const MEDIA_PROJECT_STATUSES = ['draft', 'ready', 'archived'] as const;
 export const MEDIA_PROJECT_SOURCES = ['work', 'upload', 'photos', 'sample'] as const;
 export const MEDIA_PROJECT_ASPECTS = ['9:16', '16:9', '1:1', '4:5'] as const;
 export const MEDIA_PROJECT_MODES = ['quick', 'advanced'] as const;
+/** 프로젝트 종류 (0065): 이미지 = 정지 한 컷, 영상 = 나머지 전부 */
+export const MEDIA_PROJECT_KINDS = ['image', 'video'] as const;
 export const MEDIA_ENTRY_INTENTS = ['cover', 'gallery', 'promo'] as const;
 export const MEDIA_ENTRY_ORIGINS = ['showcase', 'publish', 'media'] as const;
 export type MediaProjectEntry = { intent: (typeof MEDIA_ENTRY_INTENTS)[number]; origin: (typeof MEDIA_ENTRY_ORIGINS)[number] };
@@ -1391,6 +1393,8 @@ export const mediaProjects = pgTable('media_projects', {
   snapshot: jsonb('snapshot').$type<unknown>(),
   // 이 프로젝트를 여는 편집기 (0056): 새 프로젝트 마법사가 정하고(템플릿 → quick, 빈 프로젝트 → advanced), 편집기를 열 때마다 그것으로. null = 예전 프로젝트 (템플릿 규칙)
   mode: text('mode').$type<(typeof MEDIA_PROJECT_MODES)[number]>(),
+  // 프로젝트 종류 (0065 · 이미지 모드): 만들 때 마법사 첫 단계에서 정하고 바꾸지 않는다. 기존 행은 모두 video
+  kind: text('kind').$type<(typeof MEDIA_PROJECT_KINDS)[number]>().notNull().default('video'),
   // 새 프로젝트 마법사에서 고른 브랜드 프리셋 (0062, media-scene brand-data AppliedBrand) — 그때의 값 그대로. 처음 모습(initialSnapshot)이 입힌다. null = 고르지 않음
   brand: jsonb('brand').$type<unknown>(),
   // 작품에서 들어온 길 (0064 · Studio IA v2): 무엇을 만들러 왔나(intent) · 어느 탭에서 왔나(origin). 버전 비교는 model_revision_id로 한다. null = 작품 밖에서 시작
@@ -1404,6 +1408,7 @@ export const mediaProjects = pgTable('media_projects', {
   check('media_projects_visibility_check', sql`${t.visibility} = 'private'`),
   check('media_projects_duration_check', sql`${t.durationS} between 1 and 600`),
   check('media_projects_mode_check', sql`${t.mode} is null or ${t.mode} in (${sql.raw(MEDIA_PROJECT_MODES.map((k) => `'${k}'`).join(', '))})`),
+  check('media_projects_kind_check', sql`${t.kind} in (${sql.raw(MEDIA_PROJECT_KINDS.map((k) => `'${k}'`).join(', '))})`),
   index('media_projects_owner_idx').on(t.ownerId, t.updatedAt),
   index('media_projects_work_idx').on(t.workId),
 ]);

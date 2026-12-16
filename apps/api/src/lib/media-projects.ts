@@ -20,7 +20,7 @@ import { appliedOf, brandLogoName, getBrand } from './media-brands';
 import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
-import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
+import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, isProjectKind, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectKind, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, isDay, type ProjectSnapshot } from './media-scene';
 import { mediaV2On } from './media-v2';
 import { ENTRY_PHOTOS_GONE, ENTRY_PRESETS, cleanEntry, cleanMediaIds } from './media-entry-config';
@@ -63,6 +63,8 @@ export type ProjectCard = {
   id: string; title: string; status: MediaProjectStatus; aspect: MediaProjectAspect; durationS: number; template: string; source: MediaProjectSource;
   /** 여는 편집기 (null = 예전 프로젝트 — projectMode가 템플릿 규칙으로) */
   mode: MediaProjectMode | null;
+  /** 이미지(정지 한 컷) · 영상. 목록 카드의 길이 표시와 편집기가 이것으로 갈린다 */
+  kind: MediaProjectKind;
   /** 연결한 작품 (내 것만). currentRevisionId = 그 작품의 지금 버전 (고정한 버전과 다를 수 있다) */
   work: { id: string; title: string; currentRevisionId: string | null } | null; cover: string | null; updatedAt: string; createdAt: string; revision: number;
   /** 이 프로젝트로 지금 만드는 중인 것 */
@@ -85,7 +87,7 @@ const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_i
   from media_projects mp left join projects w on w.id = mp.work_id and w.owner_id = mp.owner_id`;
 const toCard = (r: Row): ProjectCard => ({
   id: r.id as string, title: r.title as string, status: r.status as MediaProjectStatus, aspect: r.aspect as MediaProjectAspect, durationS: r.duration_s as number,
-  template: r.template as string, source: r.source_kind as MediaProjectSource, mode: isProjectMode(r.mode) ? r.mode : null,
+  template: r.template as string, source: r.source_kind as MediaProjectSource, mode: isProjectMode(r.mode) ? r.mode : null, kind: isProjectKind(r.kind) ? r.kind : 'video',
   work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string, currentRevisionId: (r.work_current as string | null) ?? null } : null,
   cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), revision: r.revision as number, running: (r.running as ProjectCard['running']) ?? null,
   hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model, entry: (r.entry as MediaProjectEntry | null) ?? null,
@@ -378,11 +380,13 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
       if (ids.length) {
         photos = await workPhotos(userId, i.workId!, ids);
         if (!photos.length) return { error: ENTRY_PHOTOS_GONE, code: 'BAD_INPUT' };
-      } else if (entry && ENTRY_PRESETS[entry.intent].still) {
+      } else if (i.kind === 'image' || (entry && ENTRY_PRESETS[entry.intent].still)) {
         const [cover] = w.cover ? await workPhotos(userId, i.workId!, [w.cover]) : [];
         const still = cover?.kind === 'image' ? cover : w.photos.find((p) => p.kind === 'image');
         if (still) photos = [still];
       }
+      // 이미지는 사진 한 장 (고른 것의 첫 사진 · 표지 · 갤러리의 첫 사진) — 동영상은 쓰지 않는다. 3D 모델이 있으면 모델이 주인공이고 사진은 바꿔 끼울 후보
+      if (i.kind === 'image') photos = photos.filter((p) => p.kind === 'image').slice(0, 1);
       photos.forEach((p) => assets.push({ kind: p.kind, name: '', mediaId: p.id, bytes: p.bytes, status: 'ready', meta: { from: 'work' } }));
     }
     if (!w.revisionId && !assets.length) return { error: 'This work has no 3D model or photos yet. Add some in Work editor first.', code: 'BAD_INPUT' };
@@ -395,6 +399,11 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     const { list } = uploadForm(files);
     // 음원은 사진 · 동영상과 함께 고를 수 있다 (영상에 깔 음악) — 그래도 장면이 될 사진 · 동영상이 하나는 있어야 한다
     const visual = list.filter((it) => !isAudioFile(it.file)); const audio = list.length - visual.length;
+    if (i.kind === 'image') {
+      // 이미지는 사진 한 장 (영상 · 음원 · 여러 장은 받지 않는다 — 여러 장은 영상의 Carousel)
+      if (audio || visual.some((it) => { const k = uploadKindOf(it.file); return k.ok && k.kind !== 'image'; })) return { error: 'An image starts from one photo. Videos and music files aren’t used.', code: 'BAD_INPUT' };
+      if (visual.length !== 1) return { error: visual.length ? 'An image starts from one photo. Choose just one.' : 'Add one photo.', code: 'BAD_INPUT' };
+    }
     if (!visual.length) return { error: 'Add at least one photo or video.', code: 'BAD_INPUT' };
     if (visual.length > PHOTOS_MAX) return { error: `Add up to ${PHOTOS_MAX} files at a time.`, code: 'BAD_INPUT' };
     if (audio > AUDIO_PER_PROJECT) return { error: AUDIO_FULL, code: 'LIMIT' };
@@ -439,7 +448,7 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   try {
     id = await db.transaction(async (tx) => {
       if (await projectsFull(userId, tx, true)) return null;
-      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, mode: startMode(i.template), brand,
+      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, kind: i.kind, mode: i.kind === 'image' ? 'quick' : startMode(i.template), brand,
         entry: workId ? cleanEntry(raw.entry) : null }).returning({ id: mediaProjects.id }); // 들어온 길 (작품에서 시작했을 때만)
       if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
       return p!.id;
@@ -514,7 +523,7 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     const snap = snap0 && typeof snap0 === 'object' && snap0.work && typeof snap0.work === 'object' ? withWorkLink(snap0 as { work: ProjectSnapshot['work'] }, null) : snap0;
     // 고른 브랜드도 (로고 파일 id를 새 것으로 — 아직 열지 않은 복제본의 처음 모습이 입힌다)
     const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title, suffix), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
-      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, brand: swap(p.brand) }).returning({ id: mediaProjects.id });
+      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, kind: p.kind, brand: swap(p.brand) }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;
   });

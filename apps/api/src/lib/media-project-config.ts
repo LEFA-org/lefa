@@ -7,6 +7,7 @@ export type MediaProjectStatus = 'draft' | 'ready' | 'archived';
 export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 
 import { TEMPLATE_ALIASES } from './media-scene/template-aliases';
+import { SCENE_LIMITS } from './media-scene/schema';
 import { phoneFormatRefusal, refusedName } from './media-physical-config';
 
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
@@ -62,6 +63,18 @@ export const startMode = (template: string): MediaProjectMode => (templateOf(tem
 export const projectMode = (p: { mode: MediaProjectMode | null; template: string }): MediaProjectMode => p.mode ?? startMode(p.template);
 /** 편집기 주소: /studio/media/projects/:id/quick | /edit */
 export const editorHref = (p: { id: string; mode: MediaProjectMode | null; template: string }) => `/studio/media/projects/${p.id}/${projectMode(p) === 'quick' ? 'quick' : 'edit'}`;
+
+/** 프로젝트 종류 (DB media_projects.kind CHECK와 같다). image = 정지 한 컷(PNG · JPG), video = 나머지 전부. 만든 뒤에는 바꾸지 않는다 */
+export const PROJECT_KINDS = ['image', 'video'] as const;
+export type MediaProjectKind = (typeof PROJECT_KINDS)[number];
+export const isProjectKind = (v: unknown): v is MediaProjectKind => typeof v === 'string' && (PROJECT_KINDS as readonly string[]).includes(v);
+/**
+ * 이미지 프로젝트의 길이(초): 장면 그래프에는 길이가 있어야 해서(프로젝트 3초 이상) 최소 길이로 둔다 — 화면에는 길이가 나오지 않는다.
+ * 저장 때 스냅샷에서 다시 계산하는 duration_s와 같은 값이다
+ */
+export const STILL_SECONDS = SCENE_LIMITS.minTotalSeconds;
+/** 이미지의 처음 화면비 (사람이 정한 값 — Instagram 피드). 마법사 Setup이 이것을 골라 둔다 */
+export const IMAGE_ASPECT: MediaProjectAspect = '4:5';
 
 export const PROJECT_DURATIONS = [10, 20, 30] as const;
 export const TITLE_MAX = 120;
@@ -161,7 +174,9 @@ export function copyTitle(title: string, suffix?: unknown): string {
 }
 
 /** brandId: 마지막 단계의 "Use brand" (내 브랜드 프리셋, 고르지 않으면 없음) */
-export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; aspect: unknown; duration: unknown; title: unknown; brandId?: unknown;
+export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; aspect: unknown; duration?: unknown; title: unknown; brandId?: unknown;
+  /** 'image' | 'video'. 없으면 video (옛 클라이언트 · 이미 열려 있던 화면), 있는데 모르는 값이면 거절한다. image는 duration · template · buildLog를 받지 않는다 (길이는 STILL_SECONDS, 템플릿은 blank) */
+  kind?: unknown;
   /** 시작 템플릿 (TEMPLATES · DIRECTOR_TEMPLATES의 slug). 없으면 DEFAULT_TEMPLATE */
   template?: unknown;
   /**
@@ -176,7 +191,7 @@ export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknow
   mediaIds?: unknown; entry?: unknown;
   /** @deprecated 목적 단계를 없앴다. 화면을 새로 받지 못한 옛 클라이언트가 보내는 값만 받아(template이 없을 때 그 목적의 기본 템플릿으로) 잇는다. 1~2번 배포 뒤 지운다 */
   purpose?: unknown };
-export type CleanCreate = { source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog?: string[] | 'all' };
+export type CleanCreate = { kind: MediaProjectKind; source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog?: string[] | 'all' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 새 프로젝트 입력 정리. 모르는 값은 받지 않는다(기본값으로 바꾸지 않는다) — 화면이 고른 것과 다른 것이 저장되지 않게 */
@@ -188,7 +203,9 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   const sampleId = r.source === 'sample' ? (typeof r.sampleId === 'string' && UUID.test(r.sampleId) ? r.sampleId : null) : null;
   if (r.source === 'sample' && !sampleId) return { error: 'Choose a sample.' };
   if (!isProjectAspect(r.aspect)) return { error: 'Choose an aspect ratio.' };
-  if (typeof r.duration !== 'number' || !(PROJECT_DURATIONS as readonly number[]).includes(r.duration)) return { error: 'Choose a length.' };
+  if (r.kind != null && !isProjectKind(r.kind)) return { error: 'Choose an image or a video.' };
+  const kind: MediaProjectKind = r.kind === 'image' ? 'image' : 'video';
+  if (kind === 'video' && (typeof r.duration !== 'number' || !(PROJECT_DURATIONS as readonly number[]).includes(r.duration))) return { error: 'Choose a length.' };
   const title = cleanTitle(r.title);
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
   if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
@@ -196,14 +213,15 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   // Build Log 사진: 작품에서 시작할 때만, 'all' 또는 media id 목록 (모양이 틀리면 받지 않는다 — 다른 것이 담기지 않게)
   const log = r.buildLog;
   if (log != null && log !== 'all' && !(Array.isArray(log) && log.every((v) => typeof v === 'string' && UUID.test(v)))) return { error: 'Choose photos from your Build Log.' };
-  const buildLog = r.source === 'work' && log != null ? (log === 'all' ? ('all' as const) : (log as string[])) : null;
+  const buildLog = kind === 'video' && r.source === 'work' && log != null ? (log === 'all' ? ('all' as const) : (log as string[])) : null; // Build Log는 영상 전용
   // template이 없고 옛 클라이언트의 purpose만 있으면 그 목적의 템플릿 (지운 build · technical 목적은 쇼케이스 — 템플릿 통합 A)
   const legacy = typeof r.purpose === 'string' ? (Object.hasOwn(TEMPLATES, r.purpose) ? TEMPLATES[r.purpose as keyof typeof TEMPLATES].slug : r.purpose === 'build' || r.purpose === 'technical' ? DEFAULT_TEMPLATE : null) : null;
   // 옛 slug(지운 템플릿 — 옛 "Use template" 주소)는 옮겨 간 템플릿으로 만든다
   const asked = typeof r.template === 'string' ? currentTemplate(r.template) : r.template;
-  const template = asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
+  // 이미지는 템플릿이 없다 (영상 템플릿은 전부 길이 · 전환 · 움직임을 가진다) — 빈 프로젝트 slug로 고정
+  const template = kind === 'image' ? TEMPLATES.blank.slug : asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
   if (!template) return { error: 'That template isn’t available.' };
-  return { ok: true, input: { source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: r.duration, title, brandId, ...(buildLog ? { buildLog } : {}) } };
+  return { ok: true, input: { kind, source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: kind === 'image' ? STILL_SECONDS : (r.duration as number), title, brandId, ...(buildLog ? { buildLog } : {}) } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;
