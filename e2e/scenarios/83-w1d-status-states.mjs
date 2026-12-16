@@ -5,6 +5,7 @@
 // 움직임 줄이기: Media 화면의 옮겨 가기는 0s, 도는 표시는 2.4s로 천천히. 손가락 기기: 카드 메뉴 단추 44px. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px.
 // 꺼진 모습(E2E_MEDIA_V2=0): Work editor에 "Make a promo" · "Make a video"가 없고 작품 페이지에 "Make a video"가 없다
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -74,7 +75,7 @@ export default {
     await p.getByRole('button', { name: 'More' }).last().click();
     await p.getByRole('menuitem', { name: 'Make a video' }).click();
     await p.waitForURL((u) => u.pathname === '/studio/media/new' && u.searchParams.get('work') === workId);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
 
     // 5. 보관 → 기본 목록에서 빠지고 Archived 거르기에 → 카드 메뉴로 되돌리기
     await p.goto(overview); await h1(p).filter({ hasText: title }).waitFor();

@@ -37,4 +37,6 @@ export const mediaImage: Catalog = {
   'These words change this image only. Click a line in the preview to edit, move or delete it.': '이 글자는 이 이미지에만 적용돼요. 미리보기에서 글자를 눌러 고치거나 옮기거나 지울 수 있어요.',
   'Your logo sits over the image. Add one, or use a brand preset in Look.': '로고는 이미지 위에 얹혀요. 로고를 올리거나 모양 묶음에서 브랜드 프리셋을 써 보세요.',
   'The safe zone is for 9:16 images.': '안전 영역은 9:16 이미지에서만 쓸 수 있어요.',
+  // 이미지 내보내기 (FT-MI-C1)
+  'The image is made on this device from your project. Nothing is uploaded.': '이미지는 이 기기에서 프로젝트 그대로 만들어져요. 서버로 올라가지 않아요.',
 };

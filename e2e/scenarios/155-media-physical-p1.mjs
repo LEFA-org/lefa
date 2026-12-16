@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, toSource } from '../lib.mjs';
 import { exportReady, openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -96,7 +96,7 @@ export default {
 
     // 2. Source 단계의 Build Log photos 카드: 숨긴 · 가린 글의 사진은 없다 (12장) · 모두 골라져 있다 · 빼기 · Clear · Select all
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(workTitle).first().click().catch(() => {});
     const card = p.getByTestId('photo-chooser'); await card.waitFor({ timeout: 20000 });

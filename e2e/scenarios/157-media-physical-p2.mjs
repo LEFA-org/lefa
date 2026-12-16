@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, toSource } from '../lib.mjs';
 import { exportReady, openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -79,7 +79,7 @@ export default {
 
     // 1. Build Log로 프로젝트를 만든다 (P1과 같은 길) → 편집기 갤러리에서 Detail Reveal
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(workTitle).first().click().catch(() => {});
     await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });

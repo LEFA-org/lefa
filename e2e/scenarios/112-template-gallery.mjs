@@ -7,6 +7,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
 import { copyFile } from 'node:fs/promises';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -32,7 +33,7 @@ export default {
 
     // 1. 새 프로젝트 (E2E Car · Showcase → Cinematic Reveal · 9:16 · 20 s) → 편집기 Template 모드
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
@@ -212,7 +213,7 @@ export default {
     await import('node:fs/promises').then((fs) => fs.writeFile(noSteps, raw.split('\n').filter((l) => !/\bSTEP\b/.test(l)).join('\n')));
     const upFile = `${artifacts}/112-nosteps-${RUN}.ldr`; await copyFile(noSteps, upFile);
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /Upload a model/ }).check({ force: true });
     await p.getByTestId('mv2-model-input').setInputFiles(upFile);
     await p.getByRole('button', { name: 'Continue' }).click();

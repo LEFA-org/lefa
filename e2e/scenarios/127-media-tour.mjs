@@ -3,7 +3,7 @@
 // axe(어두운 편집기 · 밝은 사이트 설정) → 휴대폰 390px: 5단계 시트 카드, 카드 단추 48px, 가로 스크롤 없음, 대상이 아래쪽이면 카드가 위로.
 // E2E_TOUR_AUTO=1이면 처음 편집기를 열 때 저절로 열리고 건너뛰면 다시 안 열린다 (꺼져 있으면 저절로는 안 열린다)
 import { AxeBuilder } from '@axe-core/playwright';
-import { finishWelcome } from '../lib.mjs';
+import { finishWelcome, toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -42,7 +42,7 @@ export default {
     await p.goto(`${base}/login`); await p.fill('input[name=email]', 'samples@lefa.local'); await p.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/login')), p.click('button[type=submit]')]);
     // 1a. 새 프로젝트의 앞 두 단계 (Source · Setup): 켜 두고 돌 때만 저절로 열린다. ?로 언제든 다시 (1 of 11 … 2 of 11, 마지막 단추는 Got it)
-    await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(p);
+    await p.goto(`${base}/studio/media/new`); await toSource(h1(p)); await hydrated(p);
     if (auto) {
       await tour(p).waitFor({ timeout: 20000 });
       expect(await tour(p).getByRole('button', { name: 'Next' }).evaluate((el) => el === document.activeElement), 'the focus did not move into the New project tour card');
@@ -67,14 +67,14 @@ export default {
     await tour(p).getByRole('button', { name: 'Next' }).click(); await step(p, 2, 11, 'Name it and pick a shape');
     await tour(p).getByRole('button', { name: 'Got it' }).click(); await tour(p).waitFor({ state: 'detached' });
     // 닫으면 시작 때의 화면(Source)으로 돌아온다 — 둘러보기가 옮겨 둔 Setup에 남겨 두지 않는다
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor({ timeout: 5000 });
+    await toSource(h1(p), { timeout: 5000 });
     expect(await p.getByLabel('Project name').count() === 0, 'the New project page stayed on Setup after the tour closed');
     if (auto) {
-      await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(p); await p.waitForTimeout(2500);
+      await p.goto(`${base}/studio/media/new`); await toSource(h1(p)); await hydrated(p); await p.waitForTimeout(2500);
       expect(!(await tour(p).count()), 'the New project tour opened again after Got it');
     }
     // 1b. 새 프로젝트 만들기 (Gingerbread · 9:16 · 20 s)
-    await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.goto(`${base}/studio/media/new`); await toSource(h1(p));
     await p.getByRole('radio', { name: /Gingerbread/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
@@ -201,7 +201,7 @@ export default {
     const light2 = await b.newContext({ storageState, viewport: { width: 1440, height: 982 } });
     await light2.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l2 = ready(await light2.newPage());
-    await l2.goto(`${base}/studio/media/new`); await h1(l2).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(l2);
+    await l2.goto(`${base}/studio/media/new`); await toSource(h1(l2)); await hydrated(l2);
     await replay(l2).click(); await tour(l2).waitFor({ timeout: 20000 });
     await step(l2, 1, 11, 'Start from your model'); await axe(l2, 'New project tour card, light theme');
     const ring2 = await l2.locator('.lf-spot__hole').evaluate((el) => getComputedStyle(el).outlineColor);
@@ -210,7 +210,7 @@ export default {
     await light2.close();
     const phone2 = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const w = ready(await phone2.newPage());
-    await w.goto(`${base}/studio/media/new`); await h1(w).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(w);
+    await w.goto(`${base}/studio/media/new`); await toSource(h1(w)); await hydrated(w);
     await replay(w).click(); await tour(w).waitFor({ timeout: 20000 });
     for (const [i, name] of ['Start from your model', 'Name it and pick a shape'].entries()) {
       await step(w, i + 1, 7, name);
@@ -226,7 +226,7 @@ export default {
     // 7c. 건너뛰기 연동 (저절로 열렸을 때만): 새 프로젝트 둘러보기를 저절로 열어 Skip하면 편집기 몫도 건너뛴다. ?로 다시 보다 Skip하면 편집기 몫은 그대로 — 저절로 열 수 있는 모드에서만
     if (auto) {
       const restore = async (name) => { const r = await ctx.request.post(`${base}/api/rpc/settings/restoreHint`, { data: JSON.stringify({ json: [name] }), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } }); expect(r.ok(), `restoreHint ${name}: ${r.status()}`); };
-      const openNew = async () => { await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(p); };
+      const openNew = async () => { await p.goto(`${base}/studio/media/new`); await toSource(h1(p)); await hydrated(p); };
       await restore('media_wizard_tour'); await restore('media_tour');
       await openNew(); await tour(p).waitFor({ timeout: 20000 });
       await tour(p).getByRole('button', { name: 'Skip tour' }).click(); await tour(p).waitFor({ state: 'detached' });
@@ -247,13 +247,13 @@ export default {
     await f.goto(`${base}/signup`);
     await f.fill('input[name=name]', 'Tour Newbie'); await f.fill('input[name=email]', `e2e-tour-new-${Date.now()}@lefa.local`); await f.fill('input[name=password]', 'testing-123');
     await f.getByText('I agree to the Terms').click(); await f.click('button[type=submit]'); await finishWelcome(f); await f.waitForURL(/\/explore/);
-    await f.goto(`${base}/studio/media/new`); await h1(f).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(f);
+    await f.goto(`${base}/studio/media/new`); await toSource(h1(f)); await hydrated(f);
     if (auto) {
       const studio = f.getByRole('dialog', { name: 'Welcome to Studio' });
       await studio.waitFor({ timeout: 10000 });
       expect(!(await tour(f).count()), 'the New project tour opened on top of the Studio welcome');
       await studio.getByRole('button', { name: 'Skip tour' }).click(); await studio.waitFor({ state: 'detached' });
-      await f.goto(`${base}/studio/media/new`); await h1(f).filter({ hasText: 'What do you want to start from?' }).waitFor(); await hydrated(f);
+      await f.goto(`${base}/studio/media/new`); await toSource(h1(f)); await hydrated(f);
       await tour(f).waitFor({ timeout: 20000 }); // Studio 둘러보기를 본 뒤에 연다
     } else {
       await replay(f).click(); await tour(f).waitFor({ timeout: 20000 });
@@ -264,7 +264,7 @@ export default {
     expect((await tour(f).innerText()).includes('Pick a source first'), 'step 2 does not tell a new creator to pick a source first');
     await ringOn(f, '.lf-mwiz__steps li:nth-child(2)', 'the Setup mark');
     await tour(f).getByRole('button', { name: 'Got it' }).click(); await tour(f).waitFor({ state: 'detached' });
-    await h1(f).filter({ hasText: 'What do you want to start from?' }).waitFor({ timeout: 5000 });
+    await toSource(h1(f), { timeout: 5000 });
     await fresh.close();
 
     // 8. 정리: 지우기

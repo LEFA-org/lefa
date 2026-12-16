@@ -4,6 +4,7 @@
 // 밝은 테마로 설정해도 편집기는 어둡고 모드를 바꿔도 그대로 · 위 막대 axe(어둡게, 심각 · 치명 0) · 위 막대를 키보드로 지나간다 · 휴대폰 390px에서 가로로 넘치지 않는다.
 // 꺼진 모습: E2E_MEDIA_V2=0 — /edit · /quick 모두 404
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -37,7 +38,7 @@ export default {
 
     // 1. 새 프로젝트 (Showcase → Cinematic Reveal, 9:16 · 20 s)
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

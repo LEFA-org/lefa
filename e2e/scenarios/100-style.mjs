@@ -7,6 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { STYLE_CONFIG } from '../../apps/api/src/lib/media-direction-config.ts';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const SUNNY_TOP = [0xff, 0xd4, 0x5c], SUNNY_BOTTOM = [0xff, 0xf1, 0xcc]; // BACKGROUNDS.sunny
@@ -60,7 +61,7 @@ export default {
     const group = async (page) => { const g = await unfoldLook(page); await g.getByRole('group', { name: 'Style', exact: true }).first().waitFor(); return g; };
     // 1. 프로젝트: E2E Car · Showcase · 16:9 · 10 s → Quick Create
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
@@ -260,7 +261,7 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
     {
       if (sheetDir) mkdirSync(sheetDir, { recursive: true });
       await p.goto(`${base}/studio/media/new?source=sample`);
-      await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await toSource(h1(p));
       await p.getByRole('radio', { name: /Gingerbread House/ }).first().check({ force: true });
       await p.getByRole('button', { name: 'Continue' }).click();
       await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });

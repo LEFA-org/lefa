@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource } from '../lib.mjs';
 
 export default {
   name: 'Media Lab v2 assets after creation: add photos, videos and a logo; video scenes with trim and fit; elements; Quick “+”; a video-only MP4',
@@ -62,7 +63,7 @@ export default {
 
       // 1. 새 프로젝트: 동영상 하나 · 9:16 · 10 s → 바로 편집기 → 개요에서 로고
       await q.goto(`${base}/studio/media/new?source=photos`);
-      await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(webm('turn.webm'));
       await q.getByRole('button', { name: 'Continue' }).click();
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

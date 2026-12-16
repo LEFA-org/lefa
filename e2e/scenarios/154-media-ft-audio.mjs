@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport, exportReady } from '../export-panel.mjs';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -51,7 +52,7 @@ export default {
 
     // 1. 사진 한 장 프로젝트 → 편집기: 장면 3 s · 소리 일정을 재 두는 장치(AudioParam)를 심는다
     await p.goto(`${base}/studio/media/new?template=blank`, { waitUntil: 'networkidle' });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     await p.locator('section[aria-labelledby="mv2-files"] input[type=file]').setInputFiles({ name: `desk-${RUN}.png`, mimeType: 'image/png', buffer: PNG });
     await p.getByRole('list', { name: 'Chosen files' }).getByText(`desk-${RUN}.png`).waitFor();

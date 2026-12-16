@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource } from '../lib.mjs';
 
 const HEIC = 'IMG_0001.HEIC'; const MOV = 'IMG_0002.MOV';
 const COLORS = ['#d02020', '#20a040', '#2040d0', '#d0a020', '#a020d0', '#20b0b0'];
@@ -74,7 +75,7 @@ export default {
     try {
       const q = dark.page;
       await q.goto(`${base}/studio/media/new?source=photos`);
-      await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await toSource(h1(q));
       const input = q.locator('.lf-mwiz__drop input[type=file]').first();
       await input.setInputFiles([fakeHeic]);
       await refusedToast(q, HEIC, 'is a HEIC photo', 'Settings › Camera › Formats', 'dark HEIC');
@@ -84,7 +85,7 @@ export default {
       // 라이트 390: 같은 일
       const l = light.page;
       await l.goto(`${base}/studio/media/new?source=photos`);
-      await h1(l).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await toSource(h1(l));
       await l.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles([fakeHeic]);
       const phoneToast = await refusedToast(l, HEIC, 'is a HEIC photo', 'Settings › Camera › Formats', 'light 390 HEIC');
       const close = await phoneToast.getByRole('button').first().boundingBox().catch(() => null);
@@ -96,7 +97,7 @@ export default {
       const photos = await fixtures(q);
       expect(photos.every((p) => p.length > 1000 && p.length < 20 * 1024 * 1024), `photo sizes: ${photos.map((p) => p.length)}`);
       await q.goto(`${base}/studio/media/new?source=photos`);
-      await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles([...photos.map((p, i) => jpg(`big-${i + 1}.jpg`, p)), hevc]);
       await q.getByRole('button', { name: 'Continue' }).click();
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
@@ -121,7 +122,7 @@ export default {
 
       // 4. 사진 6장만 쓰는 프로젝트로 영상 내보내기 (1:1 · 720p · 24 fps)
       await q.goto(`${base}/studio/media/new?source=photos`);
-      await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(photos.map((p, i) => jpg(`big-${i + 1}.jpg`, p)));
       await q.getByRole('button', { name: 'Continue' }).click();
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

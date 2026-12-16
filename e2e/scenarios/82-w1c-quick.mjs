@@ -3,6 +3,7 @@
 // 비율 16:9로 바꾸면 글자가 안전영역 안 → "Blank" 목적(묻고 장면 하나로) · 되돌리기 → 새로 고쳐도 저장한 모습 → 편집기 Text 패널에서 같은 크기 · 입력 칸.
 // axe(다크, 심각 · 치명 0) · 휴대폰 390px(Scenes · Words 시트, 누르는 자리 44px, 가로로 넘치지 않는다). 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -36,7 +37,7 @@ export default {
 
     // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → Quick Create
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

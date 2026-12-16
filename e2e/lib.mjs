@@ -156,3 +156,19 @@ export const findSmallTargets = (min = 44, mark = false) => {
   }
   return out;
 };
+
+/**
+ * 새 프로젝트 마법사의 첫 단계를 지나 Source 단계('What do you want to start from?')까지 간다.
+ * 이미지 모드 뒤로 마법사는 Type 단계('What do you want to make?')가 먼저라서 — 보이면 Video를 고르고 Continue. ?kind= · ?template= · 작품 진입은 Type을 건너뛰므로 바로 Source다.
+ * h1 = 첫 단계 제목의 로케이터 (h1(p)). opts는 waitFor의 옵션
+ */
+export async function toSource(h1, opts) {
+  const page = h1.page();
+  const type = h1.filter({ hasText: 'What do you want to make?' }); const src = h1.filter({ hasText: 'What do you want to start from?' });
+  await type.or(src).first().waitFor(opts);
+  if (await type.count()) {
+    await page.locator('.lf-mkind__card[data-kind=video]').click();
+    await page.getByTestId('mv2-kind-continue').click();
+    await src.waitFor(opts);
+  }
+}

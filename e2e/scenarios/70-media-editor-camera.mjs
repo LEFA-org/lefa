@@ -4,6 +4,7 @@
 // Model 패널: 조립 애니메이션 더하기(미리보기가 바뀐다) · 종류 바꾸기 · Model 줄 막대. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px 시트(넘치지 않음 · 44px)
 // 꺼진 모습은 67이 본다 (/edit 404)
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -39,7 +40,7 @@ export default {
     // 1. 프로젝트: 내 작품 E2E Car · Showcase(Cinematic Reveal: Orbit 5 s · Assembly 7 s · Reveal 8 s) · 9:16
     // 개발 서버가 처음 여는 화면의 의존성을 묶는 동안 한 번 다시 불러올 수 있다 (net::ERR_ABORTED) — 그때만 다시 간다
     await p.goto(`${base}/studio/media/new`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${base}/studio/media/new`); });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

@@ -1,6 +1,7 @@
 // Media Lab 부드러운 재생 (smooth-motion): 내 작품(E2E Car — 실제 조립 단계 있음)으로 새 프로젝트 → Template 모드에서 Assembly Preview · Instructions Promo를 고르고,
 // 미리보기가 그리는 카메라(data-camera = evaluate의 위치 · 바라보는 점)로 하나의 턴테이블인지 본다 — 컷(Next scene)마다 앞뒤 프레임의 방위각이 한 프레임 몫(6°/초 ÷ 30 fps = 0.2°)만 돌고,
 // 영상 처음부터 끝까지 10프레임마다 같은 각도(2°)를 돌고(서는 곳 · 되돌아가는 곳 없음), 고도는 그대로다. 끝나면 프로젝트를 지운다
+import { toSource } from '../lib.mjs';
 const RUN = Date.now().toString(36);
 const DEG_PER_SECOND = 6; // DIRECTION_CONFIG.turntable.degPerSecond
 export default {
@@ -16,7 +17,7 @@ export default {
 
     // 1. 새 프로젝트 (E2E Car · 9:16 · 20 s) → 편집기 Template 모드
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

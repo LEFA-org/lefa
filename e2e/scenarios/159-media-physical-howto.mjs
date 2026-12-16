@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -88,7 +88,7 @@ export default {
 
     // 1. Media New: 작품을 고르면 Build Log 사진 카드 위에 한 줄 팁 (3D 길에는 없다)
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(workTitle).first().click().catch(() => {});
     await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });

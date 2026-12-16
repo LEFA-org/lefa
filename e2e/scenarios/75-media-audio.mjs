@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -52,7 +53,7 @@ export default {
 
     // 1. 새 프로젝트: 사진과 동영상(음악도 고를 수 있다고 알린다) · 9:16 · 10 s · ?template=blank
     await p.goto(`${base}/studio/media/new?template=blank`, { waitUntil: 'networkidle' }); // 빈 프로젝트 (글자 · 장면 없이 시작) — 주소로만, 화면에서는 편집기 갤러리의 Blank 카드
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     const picker = p.locator('section[aria-labelledby="mv2-files"] input[type=file]');
     expect((await picker.getAttribute('accept')).includes('.mp3') && (await picker.getAttribute('accept')).includes('.wav'), 'the new-project picker does not take music');

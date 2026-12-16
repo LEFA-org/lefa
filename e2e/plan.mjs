@@ -120,3 +120,6 @@ ORDER.push('166-media-round-trip'); Object.assign(NEEDS, { '166-media-round-trip
 ORDER.push('167-ia-acceptance'); Object.assign(NEEDS, { '167-ia-acceptance': [] });
 // 작품 화면 개요 탭의 제작 기록 카드 (D23): 기본 정보 아래 · progress 글만 센다 · 쓰기 단추 위계(기록 있음 = 보조, 빈 상태 = 주) · 쓰기 / 모두 보기 주소 · 휴대폰 390px 전체 폭 단추 · axe 라이트/다크 · 44px — 자기 계정을 만든다
 ORDER.push('168-studio-buildlog'); Object.assign(NEEDS, { '168-studio-buildlog': [] });
+
+// Media Lab 이미지 모드 (FT-MI-A1 · A1b · AM1 · B1 · C1): Type 단계 · 사진 한 장 · 길이 없음 · 타임라인 없는 편집기 · 글자는 프레임 0 · PNG가 설정한 크기 그대로 · 영상 흐름 그대로 · axe 라이트/다크 · 390px (자기 계정을 만든다)
+ORDER.push('169-media-image'); Object.assign(NEEDS, { '169-media-image': [] });

@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { build } from 'esbuild';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -71,7 +72,7 @@ export default {
 
     // ── 1. 새 프로젝트를 키보드만으로 (E2E Car · 1:1 · 10 s, Source → Setup → 바로 편집기)
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 1 does not start with focus on its heading');
     const trail1 = [];
     // 시작점 고르기는 라디오 묶음 — "One of my works"가 기본. 작품 목록으로

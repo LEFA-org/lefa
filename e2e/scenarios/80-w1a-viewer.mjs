@@ -3,6 +3,7 @@
 // 미리보기 반 해상도(캔버스가 정말 절반) · Select로 부품 하나 골라 강조(Model 패널 대상 "The part you picked") ·
 // Scene 패널 조명(프리셋 · 밝기 · 초기화 — 미리보기가 바뀌고 새로 고쳐도 남는다). axe(다크, 심각 · 치명 0)
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -38,7 +39,7 @@ export default {
 
     // 1. 프로젝트: E2E Car · Showcase(Cinematic Showcase: Opening 3 s · Build 10 s · Reveal 7 s) · 9:16
     await p.goto(`${base}/studio/media/new`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${base}/studio/media/new`); });
-    await h1().filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1());
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1().filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

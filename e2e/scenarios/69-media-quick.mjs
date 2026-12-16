@@ -3,6 +3,7 @@
 // 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px: 가로로 넘치지 않고, 편집은 아래 시트 · 44px.
 // 꺼진 모습: E2E_MEDIA_V2=0 — Quick 경로는 404. 앞 시나리오(60 · 65)가 만든 프로젝트가 있을 수 있어 개수는 세지 않는다
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -37,7 +38,7 @@ export default {
 
     // 1. 새 프로젝트 (Showcase → Cinematic Reveal) → 개요
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

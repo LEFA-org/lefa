@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
-import { editorTab } from '../lib.mjs';
+import { editorTab, toSource } from '../lib.mjs';
 import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -73,7 +73,7 @@ export default {
 
     // 2. 그 작품으로 Media 프로젝트 (Showcase · 9:16 · 10 s)
     await p.goto(`${base}/studio/media/new`);
-    await h1().filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1());
     await p.getByRole('radio', { name: new RegExp(workTitle) }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await h1().filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

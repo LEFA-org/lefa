@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -122,11 +122,11 @@ export default {
 
     // 2. 남의 작품 · 모르는 intent: 진입이 아니다 (Source 단계, 이름도 사진도 없다)
     await p.goto(entryUrl(otherWork, `&media=${theirs}`), { waitUntil: 'networkidle' });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     expect(await p.getByTestId('media-entry-source').count() === 0, 'someone else’s work opened as an entry');
     const html = await p.content(); expect(!html.includes(otherTitle) && !html.includes(theirs), 'someone else’s work or photo leaked');
     await p.goto(`${base}/studio/media/new?source=work&work=${work}&intent=poster`, { waitUntil: 'networkidle' });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     expect(counts() === start, 'the junk addresses made something');
 
     // 3. Create project → 고른 사진 하나만 · entry가 남고 · 한도는 쓰지 않는다
@@ -137,7 +137,7 @@ export default {
     const assets = sqlRun(`select string_agg(media_id::text, ',') from media_project_assets where project_id = '${mp}' and kind <> 'model'`);
     expect(assets === photos[1], `the project has other photos: ${assets}`);
     const row = sqlRun(`select entry::text || ' ' || aspect || ' ' || template || ' ' || work_id from media_projects where id = '${mp}'`);
-    expect(row === `{"intent": "cover", "origin": "showcase"} 1:1 detail_reveal ${work}`, `the project row: ${row}`);
+    expect(row === `{"intent": "cover", "origin": "showcase"} 1:1 blank ${work}`, `the project row: ${row}`);
     expect(counts().endsWith('/0'), `making the project spent the limit: ${counts()}`);
 
     // 4. 목록: 독립 작업 하나를 더 둔다 → Edit jobs 탭 · Standalone · Continue · Brands 보조 링크, ?work=로 그 작품 것만

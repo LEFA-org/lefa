@@ -8,6 +8,7 @@ import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -39,7 +40,7 @@ export default {
 
     // 1. Source: Upload a model (MLS02a) — "Coming soon"이 아니다. 잘못된 파일은 고르자마자 쉬운 말로, Continue는 꺼진 채
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     const card = p.getByRole('radio', { name: /Upload a model/ });
     expect(!(await card.isDisabled()), 'Upload a model is still off');
     expect(await p.getByText('Coming soon').count() === 0, 'the “Coming soon” pill is still there');
@@ -62,7 +63,7 @@ export default {
     await cont.click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     expect(await p.getByLabel('Project name').inputValue() === name, `the name is not taken from the file: ${await p.getByLabel('Project name').inputValue()}`);
-    await p.getByRole('button', { name: 'Back' }).first().click(); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.getByRole('button', { name: 'Back' }).first().click(); await toSource(h1(p));
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isChecked(), 'Upload a model was forgotten after Back');
     expect(await p.locator('.lf-mwiz__files').getByText(`${name}.ldr`).count() === 1, 'the chosen file was forgotten after Back');
     await p.getByRole('button', { name: 'Continue' }).click();
@@ -130,7 +131,7 @@ export default {
       else expect(await p.locator('main a[href^="/projects/"]').filter({ hasText: name }).count() === 0, 'search finds the uploaded model');
       expect(await p.locator(`a[href*="${workId}"]`).count() === 0, `${path} links to the hidden work`);
     }
-    await p.goto(`${base}/studio/media/new`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.goto(`${base}/studio/media/new`); await toSource(h1(p));
     expect(await p.getByRole('radio', { name: new RegExp(name) }).count() === 0, 'the hidden work is offered under “One of my works”');
 
     // 7. 휴대폰 390px · 라이트 (axe)
@@ -163,7 +164,7 @@ export default {
     expect(sqlRun(`select count(*) from revisions where project_id = '${workId}'`) === '0', 'the hidden work’s versions are still there');
 
     // 9. 변환기가 못 읽는 파일 (MLS03c): 변환기의 말 · Try another file · Back
-    await p.goto(`${base}/studio/media/new?source=upload`); await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.goto(`${base}/studio/media/new?source=upload`); await toSource(h1(p));
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isChecked(), '?source=upload does not pick Upload a model');
     await input(p).setInputFiles(broken);
     await p.getByRole('button', { name: 'Continue' }).click();

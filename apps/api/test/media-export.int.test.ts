@@ -13,7 +13,7 @@ describe.skipIf(!url)('media lab v2 export', () => {
   type Who = { id: string; cookie: string };
   const stamp = Date.now();
   const who: Record<'a' | 'b' | 'c', Who> = {} as never;
-  const mp: Record<'work' | 'photos' | 'converting', string> = {} as never;
+  const mp: Record<'work' | 'photos' | 'converting' | 'image', string> = {} as never;
   let workId = ''; let revId = '';
   const web = (path: string, as: Who | null, init: RequestInit = {}) => {
     const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
@@ -58,6 +58,10 @@ describe.skipIf(!url)('media lab v2 export', () => {
     const [p] = await db.insert(t.mediaProjects).values({ ownerId: who.a.id, title: 'Beach', aspect: '1:1', durationS: 10, template: 'cinematic_reveal', sourceKind: 'photos' }).returning();
     await db.insert(t.mediaProjectAssets).values({ projectId: p!.id, kind: 'image', name: 'beach.png', mediaId: m!.id, bytes: 70, status: 'ready', meta: { uploaded: true } });
     mp.photos = p!.id;
+    // 이미지 프로젝트 (kind image · 3초 · 사진 한 장)
+    const [ip] = await db.insert(t.mediaProjects).values({ ownerId: who.a.id, title: 'Still beach', aspect: '4:5', durationS: 3, template: 'blank', sourceKind: 'photos', kind: 'image', mode: 'quick' }).returning();
+    await db.insert(t.mediaProjectAssets).values({ projectId: ip!.id, kind: 'image', name: 'beach.png', mediaId: m!.id, bytes: 70, status: 'ready', meta: { uploaded: true } });
+    mp.image = ip!.id;
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -85,6 +89,21 @@ describe.skipIf(!url)('media lab v2 export', () => {
     const b = await start(who.a, { mediaProjectId: mp.photos, kind: 'image', format: 'jpg', aspect: '4:5', frame: 12 });
     expect(b.settings.v2.frame).toBe(12);
     await jobs.cancelJob(who.a.id, b.jobId);
+  });
+
+  it('an image project exports only a still, always from STILL_FRAME, and the screen opens as an image', async () => {
+    expect(await start(who.a, { mediaProjectId: mp.image, kind: 'video', format: 'mp4', aspect: '4:5' })).toMatchObject({ code: 'bad_input' });
+    expect(await start(who.a, { mediaProjectId: mp.image, kind: 'image', format: 'png', aspect: '4:5', carousel: true })).toMatchObject({ code: 'bad_input' });
+    // 편집기 재생 위치나 마지막 프레임을 보내도 프레임 0
+    const a = await start(who.a, { mediaProjectId: mp.image, kind: 'image', format: 'png', aspect: '4:5', frame: 50 });
+    expect(a).toMatchObject({ ok: true, settings: { v2: { frame: 0 } } });
+    expect(await finish(who.a, a.token, 'png')).toEqual({ ok: true });
+    const b = await start(who.a, { mediaProjectId: mp.image, kind: 'image', format: 'jpg', aspect: '1:1' });
+    expect(b.settings.v2.frame).toBe(0);
+    await jobs.cancelJob(who.a.id, b.jobId);
+    const page = await load('studio-media-project-export', `/studio/media/projects/${mp.image}/export`, { id: mp.image }, who.a, { kind: 'video', frame: '77' });
+    expect(page.data).toMatchObject({ kind: 'image', frame: 0, project: { kind: 'image' } });
+    expect((await load('studio-media-project-export', `/studio/media/projects/${mp.image}/export`, { id: mp.image }, who.b, {})).notFound).toBe(true);
   });
 
   it('refuses bad settings, a model that is still converting, and another account’s project', async () => {
