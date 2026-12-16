@@ -123,7 +123,7 @@ describe.skipIf(!url)('media lab v2 project status', () => {
       expect(d.mode).toBe('wizard');
       expect(d.wizard.works.map((w: { id: string }) => w.id)).toContain(work.priv);
       expect(d.wizard.linked.map((p: { title: string }) => p.title)).toEqual(['S private work']);
-      // ?work= 하나만은 그대로 이미지 · 회전 영상 편집 (옛 길 — Make an image or video · E2E가 쓴다)
+      // ?work= 하나만은 그대로 이미지 · 회전 영상 편집 (옛 길 — E2E가 쓴다. 개요의 Make an image or video는 마법사로 간다)
       expect((await load('studio-media-new', '/studio/media/new', {}, who.a, { work: work.pub })).data.mode).toBe('edit');
       // 남의 계정에서는 아무것도 연결돼 있지 않다
       expect((await load('studio-media-new', '/studio/media/new', {}, who.b, { source: 'work', work: work.priv })).data.wizard.linked).toEqual([]);

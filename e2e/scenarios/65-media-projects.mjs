@@ -62,7 +62,7 @@ export default {
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const name = p.getByLabel('Project name');
     expect(await name.inputValue() === 'E2E Car', `the name is not filled in: ${await name.inputValue()}`);
-    expect(await p.locator('.lf-mwiz__steps li').count() === 2, 'the steps are not Source and Setup');
+    expect(await p.locator('.lf-mwiz__steps li').count() === 3, 'the steps are not Type, Source and Setup');
     expect(await p.getByText('What is the video for?').count() === 0 && await p.getByTestId('wizard-logo').count() === 0 && await p.locator('.lf-mwiz__tpl').count() === 0, 'Purpose, logo or template picking is still on the wizard');
     // Back을 눌러도 고른 것은 남는다
     await p.getByRole('button', { name: 'Back' }).first().click();

@@ -138,7 +138,7 @@ export default {
     const storageState = await p.context().storageState();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(`${base}/studio/media/new?source=upload`, { waitUntil: 'networkidle' }); await h1(m).first().waitFor();
+    await m.goto(`${base}/studio/media/new?source=upload`, { waitUntil: 'networkidle' }); await toSource(h1(m));
     await m.getByTestId('mv2-model-input').setInputFiles(file); await m.locator('.lf-mwiz__files').getByText(`${name}.ldr`).waitFor();
     await fits(m, '/studio/media/new (upload)');
     await m.goto(`${base}${project}/check`, { waitUntil: 'networkidle' }); await h1(m).filter({ hasText: /Your model is ready/ }).waitFor();
@@ -147,7 +147,7 @@ export default {
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    await l.goto(`${base}/studio/media/new?source=upload`, { waitUntil: 'networkidle' }); await h1(l).first().waitFor();
+    await l.goto(`${base}/studio/media/new?source=upload`, { waitUntil: 'networkidle' }); await toSource(h1(l));
     await l.getByTestId('mv2-model-input').setInputFiles(notImage); await l.getByRole('alert').waitFor();
     await axe(l, 'light /studio/media/new (upload, error)');
     await l.goto(`${base}${project}/check`, { waitUntil: 'networkidle' }); await h1(l).filter({ hasText: /Your model is ready/ }).waitFor();

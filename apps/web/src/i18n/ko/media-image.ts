@@ -39,4 +39,6 @@ export const mediaImage: Catalog = {
   'The safe zone is for 9:16 images.': '안전 영역은 9:16 이미지에서만 쓸 수 있어요.',
   // 이미지 내보내기 (FT-MI-C1)
   'The image is made on this device from your project. Nothing is uploaded.': '이미지는 이 기기에서 프로젝트 그대로 만들어져요. 서버로 올라가지 않아요.',
+  // 목록 카드 · 개요 (FT-MI-D1)
+  'Image project': '이미지 프로젝트',
 };

@@ -133,6 +133,16 @@ export default {
     await p.getByTestId('image-photo').waitFor();
     expect(await p.getByTestId('quick-media').count() === 0, 'the image editor lets you add more photos or videos');
 
+    // 개요 · 목록: 길이 · 템플릿 줄이 없고, 카드는 "Image project · 4:5"
+    await p.goto(`${base}/studio/media/projects/${id}`, { waitUntil: 'networkidle' }); await skipTour(p);
+    await h1(p).filter({ hasText: title }).waitFor();
+    const facts = await p.locator('dl.lf-mfacts').innerText();
+    expect(facts.includes('4:5') && !facts.includes('Length') && !facts.includes('Template'), `overview details: ${facts}`);
+    expect(await p.getByRole('link', { name: 'Export image' }).count() === 1 && await p.getByRole('link', { name: 'Template', exact: true }).count() === 0, 'the overview offers video actions');
+    await p.goto(`${base}/studio/media`, { waitUntil: 'networkidle' }); await skipTour(p);
+    expect((await p.locator('.lf-mcard', { hasText: title }).innerText()).includes('Image project · 4:5'), 'the list card does not say it is an image project');
+    await p.goto(`${base}/studio/media/projects/${id}/edit`, { waitUntil: 'networkidle' }); await skipTour(p); await p.getByTestId('image-layers').waitFor();
+
     // 3. 내보내기: Still image만 · PNG가 설정한 크기 그대로
     await p.getByRole('link', { name: 'Export image' }).click();
     await p.getByTestId('export-panel').getByRole('dialog').waitFor({ timeout: 30000 }); await exportSettled(p);
