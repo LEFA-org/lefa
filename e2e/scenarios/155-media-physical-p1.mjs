@@ -242,7 +242,7 @@ export default {
     const l = ready(await light.newPage());
     await l.goto(`${base}${project}/edit`, { waitUntil: 'networkidle' }); await l.getByTestId('photos-body').waitFor({ timeout: 15000 });
     await shot(l, 'P1-B1-timelapse-light'); await axe(l, 'editor · Build Timelapse (light)');
-    await l.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    await l.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await toSource(h1(l));
     await l.getByRole('radio', { name: /One of my works/ }).check({ force: true }); await l.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
     await shot(l, 'P1-A1-new-light'); await axe(l, 'Media New · Build Log (light)');
     await l.goto(`${base}/projects/${work}?tab=log`, { waitUntil: 'networkidle' }); await shot(l, 'P1-E1-work-light'); await axe(l, 'work · Build Log (light)');
@@ -250,7 +250,7 @@ export default {
 
     const phone = await b.newContext({ storageState: await mine.storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
-    await m.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    await m.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await toSource(h1(m));
     await m.getByRole('radio', { name: /One of my works/ }).check({ force: true }); await m.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
     await noSideways(m, 'phone Media New'); await small(m, 'phone Media New', /pc__|photo|Select all|Clear/i); await shot(m, 'P1-AM1-new-phone'); await axe(m, 'phone Media New');
     await m.goto(`${base}/projects/${work}?tab=log`, { waitUntil: 'networkidle' });

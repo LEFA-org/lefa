@@ -164,11 +164,12 @@ export const findSmallTargets = (min = 44, mark = false) => {
  */
 export async function toSource(h1, opts) {
   const page = h1.page();
-  const type = h1.filter({ hasText: 'What do you want to make?' }); const src = h1.filter({ hasText: 'What do you want to start from?' });
-  await type.or(src).first().waitFor(opts);
-  if (await type.count()) {
-    await page.locator('.lf-mkind__card[data-kind=video]').click();
+  // 언어와 무관하게: Type 단계는 종류 카드(.lf-mkind__card), Source 단계는 시작 재료 라디오(mv2-source)로 알아본다
+  const card = page.locator('.lf-mkind__card[data-kind=video]'); const src = page.locator('input[name="mv2-source"]');
+  await card.or(src).first().waitFor(opts);
+  if (await card.count()) {
+    await card.click();
     await page.getByTestId('mv2-kind-continue').click();
-    await src.waitFor(opts);
+    await src.first().waitFor(opts);
   }
 }

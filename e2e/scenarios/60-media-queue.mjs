@@ -43,9 +43,10 @@ export default {
       if (v2) {
         await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
         await p.getByRole('link', { name: `Open ${PROJECT}` }).click(); await p.waitForURL(/\/studio\/media\/projects\//);
-        // 개요의 링크는 마법사(이미지 · 영상 고르기)로 가므로, 바로 만드는 옛 화면은 같은 작품 id로 ?work=만 붙여 연다
+        // 개요의 링크는 마법사(이미지 · 영상 고르기)로 가므로, 이 프로젝트에 붙는 옛 만들기 화면은 같은 작품 · 프로젝트 · 비율로 주소를 직접 연다 (옛 링크와 같은 주소)
         const wid = /work=([0-9a-f-]{36})/.exec(await p.getByRole('link', { name: 'Make an image or video' }).getAttribute('href') ?? '')?.[1];
-        await p.goto(`${base}/studio/media/new?work=${wid}`);
+        const pid = /projects\/([0-9a-f-]{36})/.exec(p.url())?.[1]; const asp = (await p.locator('dl.lf-mfacts dt', { hasText: 'Aspect ratio' }).locator('xpath=following-sibling::dd[1]').innerText()).trim();
+        await p.goto(`${base}/studio/media/new?work=${wid}&mp=${pid}&aspect=${encodeURIComponent(asp)}`);
       } else {
         await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
         await p.getByRole('link', { name: 'New media' }).first().click(); await p.waitForURL(/\/studio\/media\/new/);
