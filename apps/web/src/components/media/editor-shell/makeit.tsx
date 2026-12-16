@@ -9,7 +9,7 @@ import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
-import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker } from './template-parts';
+import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker, hasModelScene } from './template-parts';
 import { TourBody, hasTourGroup, tourSummary } from './tour-section';
 import { MovedNote } from './moved-note';
 import { BuildSection } from './build-section';
@@ -27,6 +27,7 @@ import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, se
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { ClosingLine } from './closing-line';
+import { ImagePhoto, imageSizeLine } from './image-parts';
 import { BeforeAfterBody, PhotoSourceRow, PhotosSheetBody, TimelapseBody, isPhotoProject, photoGroupIcon, photoGroupName, photoSummary } from './photo-parts';
 import { CreditLine, FinalBrickBody, FocusBody } from './photo-p2-parts';
 import { StepsBody } from './photo-p3-parts';
@@ -57,31 +58,34 @@ function rememberOpen(slug: string | null, id: GroupId | null) {
 /** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words, 쇼케이스는 "Build the model first"가 보이게 Build (기억한 것이 먼저) */
 const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'build-timelapse': 'photos', 'before-after': 'photos', 'detail-reveal': 'photos', 'final-brick': 'photos', 'technique-tutorial': 'photos', 'photo-carousel': 'photos' };
 /** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
+/** 이미지 모드의 묶음: 시간이 없어서 Build · Tour · Sound · 템플릿 묶음이 없다 */
+const IMAGE_GROUPS: readonly GroupId[] = ['words', 'look', 'format', 'details'];
 const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 
 /** 오른쪽 360 (데스크톱) — ED01 */
 export function MakeItYours({ sh }: { sh: Shell }) {
   const { t, setMode } = sh;
-  const [open, setOpen] = useState<GroupId | null>(() => rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
+  const [open, setOpen] = useState<GroupId | null>(() => sh.image ? 'words' : rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
   // 사진 템플릿(실물 창작자 P1): 맨 위 Timelapse / Before & After 묶음, 3D 카메라가 없어 Details는 뺀다
   const photo = isPhotoProject(sh.s);
-  const groups = GROUPS.filter((id) => (id !== 'photos' || photo) && (id !== 'details' || !photo) && (id !== 'sound' || resolveTemplateSlug(sh.s.templateSlug) !== 'photo-carousel') && (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
+  const image = sh.image;
+  const groups = GROUPS.filter((id) => image ? IMAGE_GROUPS.includes(id) : (id !== 'photos' || photo) && (id !== 'details' || !photo) && (id !== 'sound' || resolveTemplateSlug(sh.s.templateSlug) !== 'photo-carousel') && (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   // 미리보기에서 끝 글의 "고치기" (템플릿 통합 C · TPL04): Words를 펼친다 — Closing line 칸이 포커스한다
   useEffect(() => { if (sh.closingAsk && open !== 'words') setOpen('words'); }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <aside className="lf-ed5-col lf-ed5-col--right lf-mi" aria-label={t('Make it yours')} data-testid="make-it-yours">
       <div className="lf-mi-head">
-        <h2>{t('Make it yours')}</h2>
+        <h2>{image ? t('Make your image') : t('Make it yours')}</h2>
         <p className="lf-caption">{t('Changes show in the preview right away.')}</p>
       </div>
-      {photo ? <PhotoSourceRow /> : <ModelCard />}
-      <MovedNote />
+      {image ? null : photo ? <PhotoSourceRow /> : <ModelCard />}
+      {!image && <MovedNote />}
       {groups.map((id) => <Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
-      <div className="lf-ed5-fine">
+      {!image && <div className="lf-ed5-fine">
         <Button variant="secondary" size="lg" fullWidth onClick={() => setMode('fine')} data-testid="to-fine-tune">{t('Fine-tune')}</Button>
         <span className="lf-caption">{t('Timeline, camera keyframes, the model and each text clip.')}</span>
-      </div>
+      </div>}
     </aside>
   );
 }
@@ -162,7 +166,8 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
     return `${t(findStyle(styleOf(s))?.name ?? 'None')} · ${t(BG_NAME[bg])}`;
   },
   sound: ({ t, s, files }) => { const m = musicOf(s); return m ? files[m]?.name || t('Music') : t('No music'); },
-  format: ({ t, s }) => {
+  format: ({ t, s, image }) => {
+    if (image) return imageSizeLine(t, s.aspect);
     if (s.templateSlug === 'technique-tutorial') return t('{ratio} · {s} s from your steps', { ratio: s.aspect, s: Math.round((s.durationFrames / s.fps) * 10) / 10 });
     if (s.templateSlug === 'photo-carousel') return t('{ratio} · {n} slides, one image each', { ratio: s.aspect, n: carouselSlides(s).slides.length });
     if (s.templateSlug === 'build-timelapse') return `${s.aspect} · ${t('Length follows your photos')}`;
@@ -173,7 +178,7 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
     return `${s.aspect} · ${len}`;
   },
   // 디테일 칸은 모델 투어의 Tour 묶음으로 옮겼다 (템플릿 통합 B)
-  details: ({ t, s }) => (s.scenes.some((sc) => sc.kind === 'model') ? t('front side set') : t('Photos, a logo or other details.')),
+  details: ({ t, s, image }) => image ? hasModelScene(s) ? t('front side set') : t('Photo and logo') : (s.scenes.some((sc) => sc.kind === 'model') ? t('front side set') : t('Photos, a logo or other details.')),
 };
 
 const groupBody: Record<GroupId, MiBody> = {
@@ -206,7 +211,7 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
           {shown[b] && !has[b] && <span className="lf-caption">{t('Empty. Type it in above to show it.')}</span>}
         </div>
       ))}
-      <div className="lf-mi-row">
+      {(!sh.image || hasModelScene(s)) && <><div className="lf-mi-row">
         <Switch label={t('Parts count')} checked={shown['part-count']} onChange={onSwitch('part-count')} />
         {(p.model?.parts ?? s.work.partCount) ? <span className="lf-caption">{t('{n} parts', { n: t.num(p.model?.parts ?? s.work.partCount!) })}</span> : null}
       </div>
@@ -214,12 +219,14 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
         <div className="lf-mi-row"><Switch label={t('Size')} checked={shown.dimensions} onChange={onSwitch('dimensions')} /></div>
         {shown.dimensions && <SizeInput s={s} bounds={bounds} edit={(op, key) => edit(op, key, is('dimensions'))} />}
       </div>
+      </>}
+      {!sh.image && <>
       {isPhotoProject(s) && <CreditLine />}
-      <ClosingLine sh={sh} />
-      <p className="lf-caption lf-mi-note" data-testid="mi-words-note"><Info size={16} aria-hidden />{t('These words change this video only. Click a line in the preview to edit, move or delete it.')}</p>
-      <div>
+      <ClosingLine sh={sh} /></>}
+      <p className="lf-caption lf-mi-note" data-testid="mi-words-note"><Info size={16} aria-hidden />{sh.image ? t('These words change this image only. Click a line in the preview to edit, move or delete it.') : t('These words change this video only. Click a line in the preview to edit, move or delete it.')}</p>
+      {!sh.image && <div>
         <Button size="sm" variant="ghost" leadingIcon={<Type size={14} />} onClick={() => { setMode('fine'); setTab('text'); }} data-testid="mi-add-words">{t('Add your own words in Fine-tune')}</Button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -354,6 +361,8 @@ function BuildBody({ sh }: { sh: Shell }) {
 
 function FormatBody({ sh }: { sh: Shell; id?: string }) {
   const { t, s } = sh;
+  // 이미지: 길이가 없다 — 크기 한 줄 (비율은 미리보기 아래 한 곳 — 폰은 위 AspectPicker)
+  if (sh.image) return <div className="lf-mi-format"><span className="lf-mi-label">{t('Size')}</span><p className="lf-caption" data-testid="mi-image-size">{imageSizeLine(t, s.aspect)}</p></div>;
   // Build Timelapse: 길이는 사진 수 × Speed가 정한다 (칩을 숨기고 한 줄만 — 길이를 직접 정하려면 Fine-tune › Project)
   if (s.templateSlug === 'build-timelapse') return <div className="lf-mi-format"><span className="lf-mi-label">{t('Length')}</span><p className="lf-caption" data-testid="mi-length-follows">{t('Length follows your photos')}</p></div>;
   // Technique Tutorial · Photo carousel (P3): 길이는 단계 수 × 시간 (캐러셀은 영상 길이 없이 슬라이드 수)
@@ -374,6 +383,13 @@ function FormatBody({ sh }: { sh: Shell; id?: string }) {
 function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   const { t, p } = sh;
   const logo = p.assets.find((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ?? null;
+  if (sh.image) return (
+    <div className="lf-mi-details">
+      {hasModelScene(sh.s) ? <Front compact /> : <ImagePhoto />}
+      <LogoBit logo={logo} />
+      {!logo && <p className="lf-caption">{t('Your logo sits over the image. Add one, or use a brand preset in Look.')}</p>}
+    </div>
+  );
   return (
     <div className="lf-mi-details">
       <CameraPathPart />

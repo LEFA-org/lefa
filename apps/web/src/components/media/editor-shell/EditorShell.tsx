@@ -29,6 +29,7 @@ import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { MEDIA_ASPECTS, cameraCutState, dockHasChips, dockSpacePx, editPoseAt, type DockLayout, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
+import { ImageLayers } from './image-parts';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
 import { MakeItSheet } from './makeit';
 import { isPhotoProject, photoGroupIcon, photoTabName } from './photo-parts';
@@ -47,13 +48,14 @@ import '@/styles/media-editor-scene.css';
 import '@/styles/media-w1b.css';
 import '@/styles/media-w2c.css';
 import '@/styles/media-d5-shell.css';
+import '@/styles/media-image.css';
 import { sceneName } from '@/lib/media/scene-name';
 
 export function EditorShell({ d }: { d: ShellData }) {
   const sh = useShell(d);
   const { s, ed, play, mode, phone, report } = sh;
   const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
-  useEffect(() => { if (d.tour) setTouring('auto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps — 처음 연 사람에게 한 번만 저절로 (로더의 tour)
+  useEffect(() => { if (d.tour && !sh.image) setTouring('auto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps — 처음 연 사람에게 한 번만 저절로 (로더의 tour)
 
   // 편집기는 늘 어두운 테마다 (D5 ED00 — "라이트 없음"). 위에서 뜨는 대화상자 · 토스트 · 폰 시트(body로 뜬다)도 같이 어둡게.
   useEffect(() => {
@@ -74,6 +76,7 @@ export function EditorShell({ d }: { d: ShellData }) {
       if (isTypingTarget(el)) return;
       const id = matchShortcut(e); if (!id) return;
       const k = e.key.toLowerCase();
+      if (sh.image && (id === 'play' || id === 'frame-step' || id === 'second-step' || id === 'jump')) return; // 이미지에는 재생 · 프레임 이동이 없다
       switch (id) {
         case 'undo': e.preventDefault(); ed.undo(); return;
         case 'redo': e.preventDefault(); ed.redo(); return;
@@ -111,18 +114,18 @@ export function EditorShell({ d }: { d: ShellData }) {
   return (
     <ShellContext.Provider value={sh}>
       <SceneViewContext.Provider value={sceneView}>
-        <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined}>
+        <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined} data-image={sh.image || undefined}>
           {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
           <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
           <TopBar sh={sh} onTour={() => setTouring('replay')} />
-          {phone && !sh.camEdit && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /><SaveBadge state={ed.state} t={sh.t} /></div>}
+          {phone && !sh.camEdit && <div className="lf-ed5-modebar">{!sh.image && <ModeSwitch sh={sh} fullWidth />}<SaveBadge state={ed.state} t={sh.t} /></div>}
           <Banners sh={sh} />
           {phone ? <PhoneBody sh={sh} /> : (
             <div className="lf-ed5-body">
-              {mode === 'template' ? <TemplateGallery sh={sh} /> : <SceneList sh={sh} />}
+              {sh.image ? <ImageLayers sh={sh} /> : mode === 'template' ? <TemplateGallery sh={sh} /> : <SceneList sh={sh} />}
               <main className="lf-ed5-center" aria-label={sh.t('Preview')}>
                 <ShellPreview sh={sh} />
-                {mode === 'template' && <SceneStrip sh={sh} />}
+                {mode === 'template' && !sh.image && <SceneStrip sh={sh} />}
               </main>
               {mode === 'template' ? <MakeItYours sh={sh} /> : <Inspector sh={sh} />}
               {/* 타임라인은 가운데 칸 아래에 보이지만 키보드 순서는 Inspector 뒤 (예전 편집기와 같은 순서) */}
@@ -155,7 +158,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
   if (mode === 'template') {
     // 안전영역은 9:16에서만 (ED26: 다른 비율은 단추가 꺼지고 말풍선이 "The safe zone is for 9:16 videos.") — 오버레이 · 경고 · 단추가 모두 이 한 판단을 따른다
     const vertical = s.aspect === '9:16'; const zoneOn = sh.safeAll && vertical;
-    const why = vertical ? undefined : t('The safe zone is for 9:16 videos.');
+    const why = vertical ? undefined : sh.image ? t('The safe zone is for 9:16 images.') : t('The safe zone is for 9:16 videos.');
     const extra = !compact && (
       <>
       {s.templateSlug === 'photo-carousel' && <SlideNav />}
@@ -187,7 +190,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     const editPose = pose && sh.camEdit ? { sceneId: sh.camEdit.sceneId, pose } : null;
     return (
       <div className="lf-ed5-preview" data-mode="template" data-camera-edit={sh.camEdit ? sh.camEdit.side : undefined}>
-        <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn && !sh.camEdit} grid={false} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
+        <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn && !sh.camEdit} grid={false} {...(sh.image ? { still: true } : {})} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
           frame={play.frame} playing={play.playing} onSeek={play.seek} onPlaying={play.setPlaying} extra={extra} corner={sh.camEdit ? undefined : corner} credit={sh.p.model?.credit ?? null}
           onMoveUp={(fix) => sh.edit((x) => applyQualityFix(x, fix, { aspect: x.aspect, bounds: sh.bounds }))}
           cameraLayer={cameraLayer} cameraPose={editPose} dock={dock} dockPx={dock ? (layout: DockLayout) => dockSpacePx(dockChips, layout) : undefined} overlay={phoneNote}
@@ -331,11 +334,11 @@ function PhoneBody({ sh }: { sh: Shell }) {
         {cam && camBounds ? (
           <CameraDock s={sh.s} facts={sh.facts} bounds={camBounds} target={cam} tip={sh.camTip} apply={(op, key) => sh.edit(op, key)} phone
             onSide={(side) => sh.openCamera({ sceneId: cam.sceneId, side })} onDone={closeCamera} onFineTune={sh.cameraInFineTune} />
-        ) : <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />}
+        ) : sh.image ? null : <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />}
       </main>
       {!sh.camEdit && <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
         {/* 사진 템플릿(실물 창작자 P1)은 탭이 여섯 개: Template 다음에 첫 묶음 이름의 탭 (Timelapse · Before & After) — 3D 카메라가 없어 Details는 없다 */}
-        {(isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1).filter(([k]) => !(k === 'music' && sh.s.templateSlug === 'photo-carousel'))] : PHONE_TABS).map(([k, label, icon]) => (
+        {(sh.image ? PHONE_TABS.filter(([k]) => k !== 'template' && k !== 'music') : isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1).filter(([k]) => !(k === 'music' && sh.s.templateSlug === 'photo-carousel'))] : PHONE_TABS).map(([k, label, icon]) => (
           <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{label === 'Focus' ? t.ctx('Focus', 'tab') : t(label)}</span></button>
         ))}
       </nav>}

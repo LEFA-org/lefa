@@ -13,7 +13,7 @@ import { currentTemplate, templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
   MEDIA_TEMPLATES, SCENE_LIMITS, assemblySceneOf, isPhotoTemplate, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, fitEndingLink, forgetAsset, markBuiltWhileConverting, migrateSnapshot, resolveTemplateSlug, validateSnapshot,
-  type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
+  checkStill, stillNormalize, stillSnapshot, type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
 import { applyBrand } from './media-scene/brand';
@@ -29,7 +29,7 @@ type Exec = Pick<typeof db, 'execute'>;
 type Row = Record<string, unknown>;
 
 /** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
-export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'>; modelAssetId: string | null; creator: string | null;
+export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'> & { kind?: ProjectDetail['kind'] }; modelAssetId: string | null; creator: string | null;
   /** 디렉터 · 조립 장면이 있는 템플릿만: 모델 버전 패키지에서 읽은 모델 정보 (디테일 · 서브모델 단위 조립). 없으면 그것 없이 */
   model?: ModelInfo | null };
 
@@ -44,12 +44,22 @@ export const projectTemplateSlug = (slug: string | null): string | null => {
 
 /** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id. 고른 브랜드가 있으면 그것을 입힌다 (ML-105) */
 export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
-  const base = templateSnapshot(seed); const brand = seed.project.brand;
+  const isImage = seed.project.kind === 'image';
+  const base = isImage ? imageSnapshot(seed) : templateSnapshot(seed); const brand = seed.project.brand;
   if (!brand) return base;
+  const done = (x: ProjectSnapshot) => (isImage ? stillNormalize(x) : x);
   // 로고 파일이 프로젝트에 없으면(지운 경우) 로고 없이
   const logo = brand.logoAssetId && seed.project.assets.some((a) => a.id === brand.logoAssetId && a.status === 'ready') ? brand.logoAssetId : null;
   const r = applyBrand(base, { ...brand, logoAssetId: logo }, 'all');
-  return r.ok ? r.snapshot : base;
+  return done(r.ok ? r.snapshot : base);
+}
+
+/** 이미지 프로젝트의 처음 모습 (media-scene/still): 올린 사진 한 장 (로고 역할의 사진은 빼고) 또는 모델의 정지 한 컷, 템플릿 · 음악 · 영상 없음 */
+function imageSnapshot({ project: p, creator, modelAssetId }: SnapshotSeed): ProjectSnapshot {
+  const photo = p.assets.find((a) => a.kind === 'image' && a.status === 'ready' && a.role !== 'logo')?.id ?? null;
+  // 사진을 골랐으면 사진, 아니면 3D 모델의 정지 한 컷 (변환 중인 모델도 — 미리보기는 "아직 준비되지 않았어요", 내보내기는 변환을 기다린다)
+  const hasModel = !!modelAssetId && (p.model?.state === 'ready' || p.model?.state === 'converting');
+  return stillSnapshot({ aspect: p.aspect, photoAssetId: photo, modelAssetId: hasModel ? modelAssetId : null, title: p.model && !p.model.sample ? p.model.title : p.title, creator });
 }
 
 function templateSnapshot({ project: p, modelAssetId, creator, model }: SnapshotSeed): ProjectSnapshot {
@@ -135,13 +145,14 @@ export async function loadProjectSnapshot(userId: string, projectId: unknown, x:
   if (!r) return null;
   const revision = r.revision as number;
   const link = await publicWorkLink(project.id, userId, x);
-  if (r.snapshot == null) return { project, snapshot: fitEndingLink(withWorkLink(initialSnapshot(await seedOf(project, userId, x)), link)), revision, stored: false, issues: [] };
+  const still = (x: ProjectSnapshot) => (project.kind === 'image' ? stillNormalize(x) : x); // 이미지: 주소 줄 같은 것이 더해져도 프레임 0에서 보이게
+  if (r.snapshot == null) return { project, snapshot: still(fitEndingLink(withWorkLink(initialSnapshot(await seedOf(project, userId, x)), link))), revision, stored: false, issues: [] };
   // 예전 판(v1)은 지금 판으로 올려서 돌려준다 (DB에는 다음 저장 때 쓴다)
   const v = validateSnapshot(r.snapshot);
   const loaded = v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot;
   // 안전영역을 바꾸기 전에 만든 프로젝트의 템플릿 글자는 새 안전영역 자리로, 예전 브랜드의 끝맺는 말 줄은 엔딩 문구 줄로 (DB에는 다음 저장 때 쓴다)
   const snapshot = loaded?.work ? mergeLegacyBrandOutro(migrateLegacyZone(loaded)) : loaded;
-  return { project, snapshot: snapshot?.work ? fitEndingLink(withWorkLink(snapshot, link)) : snapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
+  return { project, snapshot: snapshot?.work ? still(fitEndingLink(withWorkLink(snapshot, link))) : snapshot, revision, stored: true, issues: v.ok ? v.warnings : v.issues };
 }
 
 export type SaveResult =
@@ -184,13 +195,16 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   // 예전 판으로 보냈으면(열려 있던 옛 탭) 지금 판으로 올린 것을 쓴다. 작품 페이지 주소는 저장하지 않는다 (불러올 때 지금 공개 상태로 다시 넣는다)
   const s = withWorkLink(v.snapshot, null);
   const json1 = s === snapshot ? json : JSON.stringify(s);
-  const [own] = await x.execute(sql`select revision, snapshot, template from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
+  const [own] = await x.execute(sql`select revision, snapshot, template, kind from media_projects where id = ${projectId} and owner_id = ${userId}`) as unknown as Row[];
   if (!own) return { ok: false, code: 'not_found' };
   // 프로젝트에서 뺀 파일이 (쓰이지 않은 채) 목록에만 남아 있으면 조용히 지운다 — 다른 곳(개요)에서 뺀 뒤 열려 있던 편집기의 저장
   const missing = await missingAssets(projectId, s.assets, x);
   if (missing.some((id) => assetInUse(s, id))) return invalid('Some files aren’t in this project.', 'assets');
-  const clean = missing.length ? missing.reduce((x, id) => forgetAsset(x, id), s) : s;
-  const json2 = missing.length ? JSON.stringify(clean) : json1;
+  const forgotten = missing.length ? missing.reduce((x, id) => forgetAsset(x, id), s) : s;
+  // 이미지 프로젝트는 장면 하나 · 길이 고정 · 전환 · 음원 없음 (옛 탭 · 직접 호출이 영상으로 늘리지 못하게). 글자 · 그림은 장면 전체를 덮게 맞춰 쓴다 (프레임 0에서 보이게)
+  const clean = own.kind === 'image' ? stillNormalize(forgotten) : forgotten;
+  if (own.kind === 'image') { const why = checkStill(clean); if (why.length) return invalid(why[0]!, 'scenes'); }
+  const json2 = clean === s ? json1 : JSON.stringify(clean);
   const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));
   const template = projectTemplateSlug(s.templateSlug);
   const [u] = await x.execute(sql`update media_projects set snapshot = ${json2}::jsonb, aspect = ${s.aspect}, duration_s = ${durationS}, template = coalesce(${template}::text, template), revision = revision + 1, updated_at = now()

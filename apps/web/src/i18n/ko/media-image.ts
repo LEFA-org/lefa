@@ -25,4 +25,16 @@ export const mediaImage: Catalog = {
   'An image starts from one photo. Videos and music files aren’t used.': '이미지는 사진 한 장으로 시작해요. 영상과 음악 파일은 쓰지 않아요.',
   'An image starts from one photo. Choose just one.': '이미지는 사진 한 장으로 시작해요. 한 장만 골라 주세요.',
   'Add one photo.': '사진을 한 장 넣어 주세요.',
+  // 이미지 편집기 (FT-MI-B1 · AM1)
+  'Layers': '레이어',
+  'Pick a layer to edit it in the preview.': '레이어를 고르면 미리보기에서 바로 고칠 수 있어요.',
+  'No text yet. Turn it on under Words.': '아직 글자가 없어요. 글자 묶음에서 켜 보세요.',
+  'Replace photo': '사진 바꾸기',
+  'Export image': '이미지 내보내기',
+  '{ratio} · {w} × {h} px': '{ratio} · {w} × {h}px',
+  'Photo and logo': '사진과 로고',
+  'Make your image': '이미지 꾸미기',
+  'These words change this image only. Click a line in the preview to edit, move or delete it.': '이 글자는 이 이미지에만 적용돼요. 미리보기에서 글자를 눌러 고치거나 옮기거나 지울 수 있어요.',
+  'Your logo sits over the image. Add one, or use a brand preset in Look.': '로고는 이미지 위에 얹혀요. 로고를 올리거나 모양 묶음에서 브랜드 프리셋을 써 보세요.',
+  'The safe zone is for 9:16 images.': '안전 영역은 9:16 이미지에서만 쓸 수 있어요.',
 };

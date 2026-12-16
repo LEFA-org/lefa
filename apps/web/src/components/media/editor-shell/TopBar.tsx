@@ -11,6 +11,8 @@ import { projectStatusTag } from '@/components/media/ProjectStatus';
 import type { T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { workReturnHref } from '@api/lib/media-entry-config';
+import { STILL_FRAME } from '@api/lib/media-scene';
+import { imageSizeLine } from './image-parts';
 import { mediaTourLength } from './MediaTour';
 import type { EditorMode, Shell } from './useShell';
 import '@/styles/media-apply.css';
@@ -48,11 +50,13 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   const backLabel = work ? t('Back to {work}', { work: work.title }) : t('Back to the project');
   /** 다른 화면으로: 고친 것이 있으면 저장을 끝낸 뒤 */
   const leave = (href: string) => (e: RMouseEvent) => { if (!ed.dirty) return; e.preventDefault(); void ed.flush().then(() => router.push(href)); };
-  const href = exportHref();
+  const image = sh.image;
+  // 이미지: 내보내기는 스틸 한 장 (STILL_FRAME) — 미리보기와 같은 프레임. PNG · JPG는 내보내기 화면에서 고른다
+  const href = image ? exportHref({ kind: 'image', frame: String(STILL_FRAME) }) : exportHref();
   const goExport = (e: RMouseEvent) => { if (!ed.dirty && !sameScreen(href) && !sh.exportBlocked()) return; e.preventDefault(); void openExport(href); };
   const exportLink = (
     <Link href={href} onClick={goExport} className="ult-button" data-variant="primary" data-size="md" data-export-trigger="">
-      <span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{t.ctx('Export', 'media')}</span>
+      <span className="ult-button__icon" aria-hidden><Upload size={16} /></span><span className="ult-button__label">{image ? t('Export image') : t.ctx('Export', 'media')}</span>
     </Link>
   );
   const undo = <Tooltip content={t('Undo')}><IconButton size="md" variant="ghost" aria-label={t('Undo')} aria-keyshortcuts="Control+Z Meta+Z" icon={<Undo2 size={phone ? 20 : 16} />} onClick={ed.undo} disabled={!ed.canUndo} /></Tooltip>;
@@ -65,7 +69,7 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
     <header className="lf-ed5-top lf-mle-top" data-phone="">
       <Link href={back} onClick={leave(back)} className="lf-mle-back" aria-label={backLabel} data-testid="editor-back"><ChevronLeft size={22} aria-hidden /></Link>
       <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
-      {tour}{undo}{redo}
+      {!image && tour}{undo}{redo}
       {exportLink}
     </header>
   );
@@ -79,15 +83,15 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
         <h1 className="lf-mle-top__title lf-clamp1">{title}</h1>
         <Tooltip content={t('Rename')}><IconButton size="md" variant="ghost" aria-label={t('Rename')} icon={<Pencil size={16} />} onClick={() => setRenaming(true)} /></Tooltip>
       </div>
-      <div className="lf-ed5-top__mid"><ModeSwitch sh={sh} /></div>
+      <div className="lf-ed5-top__mid">{image ? <span className="lf-mimg-chip" data-testid="image-size-chip">{imageSizeLine(t, s.aspect)}</span> : <ModeSwitch sh={sh} />}</div>
       <div className="lf-ed5-top__end">
         <span className="lf-mw1d-state" data-testid="project-state">{projectStatusTag(t, d.state)}</span>
         <SaveBadge state={ed.state} t={t} />
-        {tour}{undo}{redo}
+        {!image && tour}{undo}{redo}
         <span className="lf-mle-scn-export">
           {exportLink}
-          <ExportMenu onVideo={() => void openExport(href)} onFrame={() => void openExport(exportHref({ kind: 'image', frame: String(play.frame) }))}
-            frameLabel={t('{time}, frame {n}', { time: clock(play.frame, s.fps), n: play.frame })} />
+          {!image && <ExportMenu onVideo={() => void openExport(href)} onFrame={() => void openExport(exportHref({ kind: 'image', frame: String(play.frame) }))}
+            frameLabel={t('{time}, frame {n}', { time: clock(play.frame, s.fps), n: play.frame })} />}
         </span>
       </div>
     </header>

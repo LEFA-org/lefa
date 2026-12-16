@@ -21,4 +21,16 @@ export const mediaImage: Catalog = {
   'An image starts from one photo. Videos and music files aren’t used.': '画像は写真1枚から始めます。動画と音楽ファイルは使いません。',
   'An image starts from one photo. Choose just one.': '画像は写真1枚から始めます。1枚だけ選んでください。',
   'Add one photo.': '写真を1枚追加してください。',
+  // 이미지 편집기 (FT-MI-B1 · AM1)
+  'Layers': 'レイヤー',
+  'Pick a layer to edit it in the preview.': 'レイヤーを選ぶと、プレビューですぐに編集できます。',
+  'No text yet. Turn it on under Words.': 'まだテキストがありません。「テキスト」でオンにしてください。',
+  'Replace photo': '写真を差し替える',
+  'Export image': '画像を書き出す',
+  '{ratio} · {w} × {h} px': '{ratio} · {w} × {h}px',
+  'Photo and logo': '写真とロゴ',
+  'Make your image': '画像を仕上げる',
+  'These words change this image only. Click a line in the preview to edit, move or delete it.': 'このテキストはこの画像だけに反映されます。プレビューでテキストを押すと、編集・移動・削除ができます。',
+  'Your logo sits over the image. Add one, or use a brand preset in Look.': 'ロゴは画像の上に重なります。ロゴを追加するか、「見た目」でブランドプリセットを使ってください。',
+  'The safe zone is for 9:16 images.': 'セーフゾーンは9:16の画像でのみ使えます。',
 };

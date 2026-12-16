@@ -380,6 +380,8 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
       if (ids.length) {
         photos = await workPhotos(userId, i.workId!, ids);
         if (!photos.length) return { error: ENTRY_PHOTOS_GONE, code: 'BAD_INPUT' };
+      } else if (i.kind === 'image' && w.revisionId) {
+        photos = []; // 이미지: 3D 모델이 있는 작품은 모델이 주인공 — 고르지 않은 사진을 대신 넣지 않는다
       } else if (i.kind === 'image' || (entry && ENTRY_PRESETS[entry.intent].still)) {
         const [cover] = w.cover ? await workPhotos(userId, i.workId!, [w.cover]) : [];
         const still = cover?.kind === 'image' ? cover : w.photos.find((p) => p.kind === 'image');
