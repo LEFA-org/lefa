@@ -12,7 +12,9 @@ import { aimsAtDetail } from './camera-path';
 import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, staleLinkIn, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
 import { lightingAt } from './light-keys';
-import { evaluate, modelInfoOf, steeredScene, type EvalContext } from './evaluate';
+import { evaluate, modelInfoOf, steeredScene, type EvalContext, type ModelInfo } from './evaluate';
+import { loopSeamIn } from './loop';
+import { isLoopTemplate, skippedChecksOf } from './templates';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
 import { reflowSnapshot, setAspectBox } from './reflow';
 import { sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type TextStyle, type Track } from './schema';
@@ -27,6 +29,8 @@ export const QUALITY_RULES = [
   'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights',
   /** 제목이 제목 상자보다 길어 끝이 …로 잘린다 (편집기 D5 결정 7 — 제목 자리는 두 줄까지) */
   'title_long',
+  /** 루프(Infinite Loop)의 끝 프레임이 첫 프레임으로 이어지지 않는다 — 루프 템플릿에서만 점검한다 (템플릿 개편 S4) */
+  'loop_seam',
 ] as const;
 export type QualityRule = (typeof QUALITY_RULES)[number];
 export const QUALITY_CATEGORIES = ['visibility', 'delivery', 'composition', 'editing', 'mobile', 'cta'] as const;
@@ -43,6 +47,7 @@ export const RULE_CATEGORY: Record<QualityRule, QualityCategory | null> = {
   rhythm: 'editing',
   text_safe_zone: 'mobile', text_size: 'mobile', title_long: 'mobile',
   ending: 'cta',
+  loop_seam: 'editing',
   music_rights: null,
 };
 
@@ -78,6 +83,8 @@ export type QualityInput = {
   format?: TextFormatter;
   /** 글 넓이 (px) — 브라우저는 캔버스 measureText를 넘길 수 있다. 없으면 글꼴 표로 어림한다 (./text-measure, 템플릿이 제목 줄 수를 정할 때와 같다) */
   measure?: (text: string, px: number, weight: number) => number;
+  /** 모델 자산 id → 모델 정보 (루프 이음새가 움직이는 부품까지 잴 때). 없으면 bounds로 카메라만 잰다 */
+  models?: Record<string, ModelInfo>;
 };
 export type CategoryScore = { id: QualityCategory; weight: number; points: number; checked: boolean };
 export type QualityScore = { points: number; possible: number; total: number; categories: CategoryScore[] };
@@ -467,6 +474,15 @@ function lightingItems(c: Ctx): QualityItem[] {
   return out;
 }
 
+/** 루프 이음새 (Infinite Loop): 끝 프레임 → 첫 프레임의 변화가 평소 한 프레임의 변화와 비슷한가 (media-scene/loop loopSeam). 권고만 — 막지 않는다 */
+function loopItems(c: Ctx, models: Record<string, ModelInfo> | undefined): QualityItem[] {
+  const r = loopSeamIn(c.view, { bounds: c.bounds, ...(models ? { models } : {}) });
+  if (!r || r.ok) return [];
+  return [{ id: 'loop_seam:seam', rule: 'loop_seam', severity: 'advice', frame: Math.max(0, c.s.durationFrames - 1),
+    title: 'The loop shows a hitch at the seam', detail: 'The last frame jumps to the first, so the loop shows a hitch. Try Orbit, or make the move shorter.',
+    params: { ratio: Number.isFinite(r.ratio) ? r1(r.ratio) : r1(r.seam / Math.max(r.step, 1e-6)), max: r.max } }];
+}
+
 function claimItems(c: Ctx): QualityItem[] {
   const work = sizedWork(c.s.work, c.bounds);
   return c.texts.flatMap((x) => {
@@ -507,7 +523,12 @@ export function runQualityCheck(i: QualityInput): QualityReport {
   const overlaps = i.bounds ? textModelOverlaps(view, i.bounds, { format }) : null;
   const c: Ctx = { s, view, aspect: i.aspect, bounds: i.bounds, format, scenes, overlaps, texts: visibleTexts(view, i.bounds, format) };
   const samples = i.samples ?? null;
+  // 템플릿이 끄는 규칙 (글자 · 엔딩이 없는 루프의 ending · rhythm — 템플릿 메타 checks.skip). 끄면 항목도 "점검함"도 없다 → 그 칸은 점수에서 빠진다
+  const skip = new Set<QualityRule>(skippedChecksOf(s.templateSlug));
+  const loop = isLoopTemplate(s.templateSlug);
   const checked = new Set<QualityRule>(['text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast', 'ending', 'rhythm', 'lighting_jump', 'unverified_claim', 'music_rights', 'title_long']);
+  for (const r of skip) checked.delete(r);
+  if (loop && !skip.has('loop_seam')) checked.add('loop_seam');
   // 모델이 없는 프로젝트는 잘림 · 겹침이 없다 (판단할 수 있다). 모델은 있는데 상자를 모르면 확인 못 함
   if (!hasModelScenes || i.bounds) checked.add('model_clipped');
   else if (samples?.some((x) => x.edges !== null)) checked.add('model_clipped');
@@ -521,14 +542,17 @@ export function runQualityCheck(i: QualityInput): QualityReport {
     ...techniqueItems(c),
     ...readingItems(c),
     ...contrastItems(c),
-    ...endingItems(c),
-    ...rhythmItems(c),
+    ...(skip.has('ending') ? [] : endingItems(c)),
+    ...(skip.has('rhythm') ? [] : rhythmItems(c)),
+    ...(checked.has('loop_seam') ? loopItems(c, i.models) : []),
     ...lightingItems(c),
     ...claimItems(c),
     ...musicItems(c, !!i.rightsConfirmed),
   ];
   const checkedList = QUALITY_RULES.filter((r) => checked.has(r));
-  return { items, checked: checkedList, notChecked: QUALITY_RULES.filter((r) => !checked.has(r)), score: qualityScore(items, checkedList) };
+  // 루프 이음새는 루프 템플릿에서만 점검한다 — 다른 템플릿의 "점검 못 함" 목록에 끼지 않는다
+  const notChecked = QUALITY_RULES.filter((r) => !checked.has(r) && !skip.has(r) && (r !== 'loop_seam' || loop));
+  return { items, checked: checkedList, notChecked, score: qualityScore(items, checkedList) };
 }
 
 /**

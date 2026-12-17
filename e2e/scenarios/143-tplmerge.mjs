@@ -52,7 +52,7 @@ export default {
     const gal = p.getByRole('radiogroup', { name: 'Templates' });
     await gal.getByRole('radio', { name: /Cinematic Showcase/ }).waitFor();
     const slugs = await gal.locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
-    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', ...(process.env.E2E_TPL_V3 === '0' ? [] : ['exploded-view']), 'blank']), `the template list: ${slugs.join(', ')}`);
+    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', ...(process.env.E2E_TPL_V3 === '0' ? [] : ['exploded-view', 'infinite-loop']), 'blank']), `the template list: ${slugs.join(', ')}`);
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'Cinematic Showcase is not the chosen card');
     expect((await card(p, 'cinematic-reveal').innerText()).includes('20 s · 3 scenes'), `the Showcase card meta: ${await card(p, 'cinematic-reveal').innerText()}`);
 

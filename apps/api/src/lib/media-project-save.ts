@@ -106,7 +106,7 @@ async function seedOf(project: ProjectDetail, ownerId: string, x: Exec): Promise
     coalesce((select pf.display_name from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id join profiles pf on pf.user_id = pr.owner_id
       where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1), (select display_name from profiles where user_id = ${ownerId})) as creator`) as unknown as Row[];
   const modelAssetId = (r?.model_asset as string | null) ?? null;
-  // 디렉터 템플릿은 디테일을, 조립 장면이 있는 템플릿(ASSEMBLY_SCENE)은 서브모델 단위 조립인지 정하려고 모델 패키지를 읽는다 (다른 템플릿은 읽지 않는다)
+  // 디렉터 템플릿은 디테일을, 조립 장면이 있는 템플릿(ASSEMBLY_SCENE) · 루프(Infinite Loop)는 서브모델 단위 조립 · 분해인지 정하려고 모델 패키지를 읽는다 (다른 템플릿은 읽지 않는다)
   const slug = sceneTemplateSlug(project.template);
   const needsModel = !!slug && (!!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.director || !!MEDIA_TEMPLATES.find((t) => t.slug === slug)?.modelInfo || assemblySceneOf(slug) !== undefined) && project.model?.state === 'ready';
   const model = needsModel ? await directorModelOf(project.model?.revisionId ?? null, x) : null;

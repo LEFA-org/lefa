@@ -18,6 +18,7 @@ const DESCS: Record<MediaTemplateSlug, string> = {
   'instructions-promo-light': 'Cover, facts, instructions link',
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
+  'infinite-loop': 'A short clip that repeats forever.', // 루프 (템플릿 개편 S4)
   'build-timelapse': 'Your photos, fast-forwarded', 'before-after': 'The first photo, then the finish', // 사진 템플릿 (실물 창작자 P1)
   'detail-reveal': 'The whole photo, then close-ups', 'final-brick': 'The last bricks, then the finish', // 사진 템플릿 (실물 창작자 P2)
   'technique-tutorial': 'Step photos with short captions', 'photo-carousel': 'Step slides to post as images', // 사진 템플릿 (실물 창작자 P3)
