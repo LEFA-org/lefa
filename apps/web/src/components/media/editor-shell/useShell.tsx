@@ -354,6 +354,8 @@ export function useShell(d: ShellData) {
 
   return {
     t, d, p, s, ed, play, phone, mode, setMode, image, patchParams,
+    /** 템플릿 개편(MEDIA_TEMPLATES_V3) 플래그 — 켜진 영상 3D 프로젝트의 새 갤러리 · 5묶음은 tplv3.ts의 galleryV3 · makeV3로 본다 */
+    templatesV3: !!d.templatesV3,
     view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps, tl,
     bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, stepChoice, setStepChoice, applyStepChoice, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo && !modelFailed, modelFailed,
     files: d.files as Record<string, QuickFile>,

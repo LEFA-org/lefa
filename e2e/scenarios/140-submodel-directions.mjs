@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, miGroup, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -66,7 +66,7 @@ export default {
         await card.click({ timeout: 90000 }); await page.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Showcase' }).waitFor({ timeout: 60000 });
         await page.locator('.ult-toast').getByRole('button', { name: 'Close' }).first().click().catch(() => undefined);
       }
-      const t = page.getByTestId('mi-build-toggle');
+      const t = page.getByTestId(`mi-${miGroup('build')}-toggle`);
       if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
       await page.getByTestId('build-section').waitFor();
     };
@@ -107,7 +107,7 @@ export default {
     const gid = await wizard(p, title, { sample: /Gingerbread House/ });
     await openDetails(p, gid);
     const bs = build(p);
-    expect((await p.getByTestId('mi-build-toggle').innerText()).includes('Build') && await p.getByTestId('mi-build-toggle').getAttribute('aria-expanded') === 'true', 'no open Build group at the top of Make it yours');
+    expect((await p.getByTestId(`mi-${miGroup('build')}-toggle`).innerText()).includes('Build') && await p.getByTestId(`mi-${miGroup('build')}-toggle`).getAttribute('aria-expanded') === 'true', 'no open Build group at the top of Make it yours');
     expect((await bs.getByTestId('build-badge').innerText()).trim() === 'Auto', `the Build badge says "${await bs.getByTestId('build-badge').innerText()}", not Auto`);
     expect(await bs.getByTestId('sd-steps').isVisible(), 'no note that the order follows the build steps');
     expect(await p.getByTestId('build-first').isChecked() && /real order/.test(await p.getByTestId('build-first-why').innerText()) && (await bs.getByTestId('build-off').count()) === 0, 'a file with real steps does not say the build follows the real order');
@@ -256,7 +256,7 @@ export default {
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
     await l.goto(`${base}/studio/media/projects/${gid}/edit`); await l.getByTestId('make-it-yours').waitFor({ timeout: 60000 }); await modelLoaded(l);
-    const lt = l.getByTestId('mi-build-toggle'); if ((await lt.getAttribute('aria-expanded')) !== 'true') await lt.click();
+    const lt = l.getByTestId(`mi-${miGroup('build')}-toggle`); if ((await lt.getAttribute('aria-expanded')) !== 'true') await lt.click();
     await build(l).getByTestId('sd-toggle').click(); await rows(l).first().waitFor();
     await axe(l, 'light build · open list');
     await rows(l).first().getByTestId('sd-chip').click(); await l.getByRole('dialog').last().waitFor();
@@ -269,7 +269,7 @@ export default {
     const m = ready(await phone.newPage());
     await m.goto(`${base}/studio/media/projects/${gid}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await modelLoaded(m);
     const tabs = m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button');
-    await tabs.filter({ hasText: 'Format' }).click();
+    await phoneTab(m, 'Format');
     const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor(); await settle(m);
     await fsheet.getByTestId('sd-toggle').waitFor({ timeout: 30000 });
     if ((await fsheet.getByTestId('sd-toggle').getAttribute('aria-expanded')) !== 'true') await fsheet.getByTestId('sd-toggle').click();

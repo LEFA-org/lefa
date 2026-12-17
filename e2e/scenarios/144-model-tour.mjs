@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
 
 const RUN = Date.now().toString(36);
+import { miGroup, TPL_V3, phoneRow } from '../lib.mjs';
 export default {
   name: 'Media Lab template merge B: Model Tour — Auto layout, close-ups 1–3, pick where to look closely, start with a close-up, Walk, reset, old Detail Shorts project note, phone sheets',
   tags: ['media', 'studio', 'a11y', 'mobile', 'tour2'],
@@ -65,8 +66,8 @@ export default {
     expect(await card(p, 'hero-reveal').getAttribute('aria-checked') === 'true', 'Model Tour is not the chosen card');
     expect((await card(p, 'hero-reveal').textContent()).includes('Model Tour'), `the Model Tour card: ${await card(p, 'hero-reveal').textContent()}`);
     const groups = await p.locator('[data-testid="make-it-yours"] .lf-mi-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(groups[0] === 'mi-tour' && !groups.includes('mi-build'), `Make it yours groups: ${groups.join(', ')}`);
-    expect(await p.getByTestId('mi-tour-toggle').getAttribute('aria-expanded') === 'true', 'the Tour group is not open at first');
+    expect(groups[TPL_V3 ? 2 : 0] === `mi-${miGroup('tour')}` && !groups.includes('mi-build'), `Make it yours groups: ${groups.join(', ')}`);
+    expect(await p.getByTestId(`mi-${miGroup('tour')}-toggle`).getAttribute('aria-expanded') === 'true', 'the Tour group is not open at first');
     expect(await tour(p).getByRole('radio', { name: 'Auto' }).getAttribute('aria-checked') === 'true', 'Layout is not Auto');
     expect((await tour(p).getByTestId('tour-layout-why').innerText()).startsWith('Auto chose Compact'), `layout note: ${await tour(p).getByTestId('tour-layout-why').innerText()}`);
     expect(await count(p) === 2 && await rows(p).count() === 2, `close-ups: ${await count(p)} · rows ${await rows(p).count()}`);
@@ -119,7 +120,7 @@ export default {
     expect(await count(p) === 2, 'undo did not bring the second close-up back');
 
     // 5. Start with a close-up: 첫 장면이 클로즈업 1
-    await tour(p).getByTestId('tour-first').click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
+    await tour(p).getByTestId('tour-first').evaluate((e) => e.click()); // Ultima의 스위치는 입력이 화면 밖에 있다 (아래 토스트가 덮을 수도 있어 좌표 대신 요소를 누른다)
     await toast(p, 'The tour starts with a close-up').waitFor(); await saved(p);
     expect(await sceneAtFrame0(p) === names0[0], `the first scene is ${await preview(p).getAttribute('data-scene')}`);
     expect(!(await tour(p).getByTestId('tour-reset').isDisabled()), 'Reset to auto is dimmed with Start with a close-up on');
@@ -128,9 +129,11 @@ export default {
     await tour(p).getByRole('radio', { name: 'Walk' }).click();
     await toast(p, 'Tour layout: Walk').waitFor(); await saved(p);
     expect((await tour(p).getByTestId('tour-layout-why').innerText()).startsWith('Walk:'), 'no Walk note');
-    expect((await p.getByTestId('mi-tour').innerText()).includes('Set by you'), 'no Set by you badge on Layout');
+    expect((await p.getByTestId(`mi-${miGroup('tour')}`).innerText()).includes('Set by you'), 'no Set by you badge on Layout');
     await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="strip-scene"]')].some((e) => /Front and size/.test(e.getAttribute('aria-label') ?? e.textContent ?? '')), null, { timeout: 15000 });
-    expect(await p.locator('[data-testid="mi-tour"] .lf-mi-group__sum').innerText() === 'Walk · 2 close-ups', 'the Tour summary does not follow');
+    if (TPL_V3) await p.getByTestId('mi-highlights-toggle').click(); // 새 화면은 묶음이 접혀야 한 줄 값이 보인다
+    expect(await p.locator(`[data-testid="mi-${miGroup('tour')}"] .lf-mi-group__sum`).innerText() === 'Walk · 2 close-ups', 'the Tour summary does not follow');
+    if (TPL_V3) await p.getByTestId('mi-highlights-toggle').click();
     await shot(p, 'walk');
     await tour(p).getByTestId('tour-reset').click(); await saved(p);
     await toast(p, 'Tour reset to auto').waitFor();
@@ -156,8 +159,8 @@ export default {
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor({ timeout: 15000 }); await preview(m).waitFor();
     const over = () => m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await over() <= 1, 'the phone editor scrolls sideways');
-    await m.locator('.lf-mq-rows').getByRole('button', { name: /^Tour/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Tour' }); await sheet.waitFor(); await settle(m);
+    await phoneRow(m, 'Tour');
+    const sheet = m.getByRole('dialog', { name: TPL_V3 ? 'Highlights' : 'Tour' }); await sheet.waitFor(); await settle(m);
     await m.waitForFunction(() => document.querySelector('[role="dialog"] [data-testid="tour-body"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
     for (const [n, h] of await sheet.locator('button, [role="radio"]').evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label') || e.textContent?.trim(), e.getBoundingClientRect().height])))
       expect(h >= 44, `${n} is ${h}px tall in the Tour sheet`);
@@ -168,7 +171,7 @@ export default {
     await axe(m, 'phone tour sheet');
     await sheet.getByTestId('tour-change').nth(1).click();
     const msheet = m.getByRole('dialog', { name: 'Close-up 2' }); await msheet.waitFor(); await settle(m);
-    expect(await m.getByRole('dialog', { name: 'Tour' }).count() === 0, 'the Tour sheet stays open under the picker');
+    expect(await m.getByRole('dialog', { name: TPL_V3 ? 'Highlights' : 'Tour' }).count() === 0, 'the Tour sheet stays open under the picker');
     const cols = await msheet.locator('.lf-tr-card').evaluateAll((els) => new Set(els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().left))).size);
     expect(cols === 2, `the phone picker has ${cols} columns`);
     for (const h of await msheet.locator('.lf-tr-card').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a candidate is ${h}px tall`);
@@ -176,7 +179,7 @@ export default {
     await shot(m, 'phone-picker');
     await axe(m, 'phone picker sheet');
     await msheet.getByRole('button', { name: 'Close' }).first().click();
-    await m.getByRole('dialog', { name: 'Tour' }).waitFor(); // 닫으면 Tour 시트로 돌아온다
+    await m.getByRole('dialog', { name: TPL_V3 ? 'Highlights' : 'Tour' }).waitFor(); // 닫으면 Tour 시트로 돌아온다
     await phone.close();
 
     // 9. 옛 Detail Shorts 프로젝트 (TPL06): DB에 옛 slug — 모델 투어가 골라진 채 저장된 장면 그대로, 안내가 한 번만

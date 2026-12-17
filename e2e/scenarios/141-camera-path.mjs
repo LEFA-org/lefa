@@ -5,7 +5,7 @@
 // Open in Fine-tune에서 카메라 키프레임 → Template은 "Keyframes"(잠금) → Use Quick camera. axe(다크 · 라이트 쿠키), 폰 390px(Format 시트 → Edit camera, 44px · 가로 넘침 없음 · 한 손가락 돌리기),
 // 컷 구조가 바뀌면(클로즈업으로 시작) Auto로 돌아간다. 끝나면 프로젝트를 지운다. 돌리기 · 관성 · 옮기기 · 맞추기 · 키보드의 자세한 것과 "수치 · 안내문이 없다"는 149-camera-orbit.
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, miGroup, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -87,7 +87,7 @@ export default {
     await cuts.first().click();
     const yOf = async (loc) => (await loc.boundingBox())?.y ?? NaN; // 칸이 스크롤돼 있으면 y가 음수일 수 있다 — 있는지와 차례만 본다
     const details = p.getByTestId('mi-details');
-    const ys = [await yOf(p.getByTestId('mi-tour')), await yOf(panel(p)), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
+    const ys = [await yOf(p.getByTestId(`mi-${miGroup('tour')}`)), await yOf(panel(p)), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
     expect(ys.every(Number.isFinite) && ys[0] < ys[1] && ys[1] < ys[2], `Camera is not below the Tour group and above Front: ${ys}`);
     expect(await details.getByTestId('detail-spots').count() === 0, 'Details still has the old Detail spots row');
     await cuts.first().click();
@@ -177,7 +177,7 @@ export default {
     await axe(p, 'dark camera · custom');
     await shot(p, 'custom-detail');
     // 끝 시점이 고른 디테일을 Tour에서 다른 클로즈업으로 바꾸면 Needs a look (그 컷은 Auto) → 되돌리면 돌아온다 (템플릿 통합 B — 디테일 칸은 Tour 묶음)
-    await p.getByTestId('mi-tour-toggle').click();
+    await p.getByTestId(`mi-${miGroup('tour')}-toggle`).click();
     const row = p.getByTestId('tour-body').locator('.lf-tr-slot').filter({ hasText: spotName });
     await row.getByTestId('tour-change').click();
     const picker = p.getByRole('dialog', { name: /^Close-up \d$/ });
@@ -278,7 +278,7 @@ export default {
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await noTour(m); await modelReady(m);
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button').filter({ hasText: 'Format' }).click();
+    await phoneTab(m, 'Format');
     const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor();
     await fsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     const mcam = fsheet.getByTestId('camera');
@@ -315,7 +315,7 @@ export default {
     await panel(p).waitFor({ timeout: 30000 });
     await cuts.first().click();
     await panel(p).and(p.locator('[data-cut-state="custom"]')).waitFor({ timeout: 30000 });
-    await p.getByTestId('mi-tour-toggle').click();
+    await p.getByTestId(`mi-${miGroup('tour')}-toggle`).click();
     await p.getByTestId('tour-first').click({ force: true });
     const toast = p.locator('.ult-toast').filter({ hasText: 'The tour starts with a close-up' }); await toast.waitFor();
     expect((await toast.innerText()).includes('Your camera views went back to Auto.'), `the tour toast: ${await toast.innerText()}`);

@@ -67,7 +67,7 @@ describe('switching the template keeps what the person chose (carry) and rebuild
   it.each(['hero-reveal', 'assembly-preview', 'instructions-promo-light', 'cinematic-reveal', 'blank'] as const)('→ %s', (slug) => {
     const d = kept(slug);
     expect(d.frontYawDeg).toBe(30); expect(d.style).toBe('playful-build');
-    expect(d.atmosphere).toBe('pure'); expect(d.motion).toEqual({ feel: 'bold', variant: 'rain' }); expect(d.sfx).toEqual({ on: true, volume: 0.5 });
+    expect(d.atmosphere).toBe('pure'); expect(d.motion).toEqual({ feel: 'bold' }); // Variant는 템플릿마다 목록이 달라 새 템플릿에 같은 이름이 없으면 새 템플릿 기본으로 돌아간다 (S2 — look-motion setVariant) expect(d.sfx).toEqual({ on: true, volume: 0.5 });
     expect(d.builtWhileConverting).toBeUndefined(); expect(d.tourLayout).toBeUndefined();
   });
   it('a project where nothing was chosen gets no direction from a template switch (the template look)', () => {

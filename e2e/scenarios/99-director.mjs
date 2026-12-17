@@ -4,7 +4,7 @@
 // 16:9로 바꿔도 디테일이 맞다 → 스틸 PNG를 실제로 그려 받는다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · Tour 시트의 44px). 다른 계정은 404. 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, miGroup, phoneRow, TPL_V3 } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const FILL_MIN = 0.7; // DIRECTION_CONFIG.fill.min
@@ -29,7 +29,7 @@ export default {
     const spot = (page, n) => spots(page).locator(`li[data-spot="${n}"]`);
     /** 템플릿 통합 B: 클로즈업 칸은 "Make it yours › Tour" 안에 있다 (예전 Details › Detail spots) */
     const unfoldTour = async (page) => {
-      const g = page.locator('[data-testid="mi-tour"]');
+      const g = page.getByTestId(`mi-${miGroup('tour')}`);
       if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
       return g;
     };
@@ -171,8 +171,8 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    await m.locator('.lf-mq-rows').getByRole('button', { name: /^Tour/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Tour' }); await sheet.waitFor();
+    await phoneRow(m, 'Tour');
+    const sheet = m.getByRole('dialog', { name: TPL_V3 ? 'Highlights' : 'Tour' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await m.waitForFunction(() => document.querySelector('[role="dialog"] [data-testid="tour-body"]')?.getAttribute('data-ready') === 'true', null, { timeout: 60000 });
     for (const h of await sheet.locator('[data-testid="tour-body"] li').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h >= 44, `a close-up row is ${h}px tall`);

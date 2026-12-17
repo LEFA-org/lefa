@@ -14,9 +14,12 @@ import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { SLOT_STYLE, endingFrames, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
+import { SLOT_STYLE, endingFrames, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { carriedDirection } from './direction-carry';
+import { effectiveAtmosphere, restoreLookMotion, setVariant, stripLookMotion } from './look-motion';
+import { TPLV3_SHELL_CONFIG } from '../media-tplv3-shell-config';
+import type { AtmosphereSlug } from '../media-template-v3-config';
 import { safeZoneRect } from './text';
 import { rechainTurntable, turntableSpeedOf } from './turntable';
 import { lineHeightFrac, refitMovedBoxes } from './text-edit';
@@ -57,7 +60,13 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
 
-function rulesOf(s: Pick<ProjectSnapshot, 'templateSlug'>, slug: StyleSlug | null): Rules {
+function rulesOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'direction'>, slug: StyleSlug | null): Rules {
+  const r = styleRules(s, slug);
+  // Mood가 정해져 있으면 배경 · 조명은 Mood 것이다 (Mood는 Style 위 — 템플릿 개편 S2. 글자 · 카메라 · 리듬은 Style 그대로)
+  const mood = TPLV3_SHELL_CONFIG.atmosphere[s.direction?.atmosphere as AtmosphereSlug];
+  return mood ? { ...r, background: mood.background, lighting: { ...mood.lighting } } : r;
+}
+function styleRules(s: Pick<ProjectSnapshot, 'templateSlug'>, slug: StyleSlug | null): Rules {
   if (slug) { const c = STYLE_CONFIG.styles[slug]; return { ...c, lighting: { ...c.lighting } }; }
   return {
     background: sourceTemplate(s.templateSlug)?.background ?? BLANK_BACKGROUND, lighting: { ...DEFAULT_LIGHTING }, text: SLOT_STYLE,
@@ -120,9 +129,31 @@ const lastTransition = (r: Rules, fps: number): Transition => (r.lastDissolveS ?
 const sameTransition = (a: Transition, b: Transition) => a.type === b.type && a.durationFrames === b.durationFrames && !a.kind && !a.dir;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Style(템플릿)이 정하는 배경 · 조명에 이 Mood(null이면 안 입힘)를 입힌 것 — Mood 고르기(look-motion)가 "고른 값을 안 바꾼 장면"을 알아볼 때 */
+export function lookWithMood(s: Pick<ProjectSnapshot, 'templateSlug' | 'direction'>, mood: AtmosphereSlug | null): { background: MediaBackground; lighting: Lighting } {
+  const r = styleRules(s, styleOf(s)); const m = mood ? TPLV3_SHELL_CONFIG.atmosphere[mood] : undefined;
+  return m ? { background: m.background, lighting: { ...m.lighting } } : { background: r.background, lighting: r.lighting };
+}
+/** 장면의 배경 · 조명 중 `from` 모습 그대로인 장면만 `to` 모습으로 (replaceCustom이면 모두) */
+export function repaintLook(s: ProjectSnapshot, from: { background: MediaBackground; lighting: Lighting }, to: { background: MediaBackground; lighting: Lighting }, replaceCustom = false): ProjectSnapshot {
+  return { ...s, scenes: s.scenes.map((sc): Scene => {
+    const env = sc.environment;
+    const background = replaceCustom || env.background === from.background ? to.background : env.background;
+    const lighting = replaceCustom || sameLighting(env.lighting, from.lighting) ? { ...to.lighting } : env.lighting;
+    return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { background, lighting } };
+  }) };
+}
+/** Mood A로 입힌 장면을 Mood B로 (null = 입히지 않은 Style · 템플릿 모습). direction은 건드리지 않는다 */
+export const repaintMood = (s: ProjectSnapshot, from: AtmosphereSlug | null, to: AtmosphereSlug | null): ProjectSnapshot => repaintLook(s, lookWithMood(s, from), lookWithMood(s, to));
+/** direction에서 정면만 남았으면(정면도 고르지 않음) direction을 지운다 — 아무것도 고르기 전과 같게 */
+export function withoutEmptyDirection(d: ProjectDirection): ProjectDirection | undefined {
+  return Object.keys(d).length === 1 && d.frontYawDeg === null ? undefined : d;
+}
+
 /** 사람이 스타일 · 템플릿 값에서 바꿔 둔 것 중 이 스타일이 바꾸려는 것 — 화면은 이것이 있을 때만 먼저 묻는다 */
 export type StyleConflict = 'background' | 'lighting';
-export function styleConflicts(s: ProjectSnapshot, slug: StyleSlug | null): StyleConflict[] {
+export function styleConflicts(s0: ProjectSnapshot, slug: StyleSlug | null): StyleConflict[] {
+  const baked = bakedMood(s0); const s = baked ? repaintMood(s0, baked, null) : s0;
   const cur = rulesOf(s, styleOf(s)); const next = rulesOf(s, slug);
   const out: StyleConflict[] = [];
   if (s.scenes.some((sc) => sc.environment.background !== cur.background && sc.environment.background !== next.background)) out.push('background');
@@ -135,7 +166,7 @@ export function styleConflicts(s: ProjectSnapshot, slug: StyleSlug | null): Styl
  * 바꾸는 것: 장면마다 배경 · 조명, 템플릿 글자 자리의 크기 · 굵기 · 상자(글자색은 배경에 맞춘 흰색 · 검정만), 프리셋 카메라의 orbit 각도 · 밀기 · 고도 · 채우는 비율,
  * 템플릿 그대로인 장면 길이(전체 길이 그대로), 마지막 장면으로 들어가는 전환(스타일이 정했을 때만, 나머지는 하드 컷 그대로). direction.style에 slug를 남긴다
  */
-export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { replaceCustom?: boolean } = {}): OpResult {
+function applyStyleCore(s: ProjectSnapshot, slug: StyleSlug | null, o: { replaceCustom?: boolean } = {}): OpResult {
   if (slug !== null && !isStyleSlug(slug)) return { ok: false, reason: 'out-of-range' };
   const was = styleOf(s);
   if (was === slug && !o.replaceCustom) return { ok: true, snapshot: s };
@@ -236,6 +267,18 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
 
   return { ok: true, snapshot: fitEndingLink({ ...timed, scenes: scenesTurned, tracks, direction: withStyle(s.direction, slug) }) };
 }
+
+/**
+ * 템플릿이 추천한 Mood가 장면에 구워져 있고(사람이 고른 것은 아님 — direction.atmosphere 없음) Style을 바꾸면, 구운 배경 · 조명을 사람이 고른 값으로 오해하지 않게
+ * 잠깐 벗기고(템플릿 · Style 모습) Style을 바꾼 뒤 다시 굽는다. 사람이 고른 Mood는 rulesOf가 그대로 본다
+ */
+const bakedMood = (s: ProjectSnapshot): AtmosphereSlug | null => (s.direction?.atmosphere ? null : effectiveAtmosphere(s));
+export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { replaceCustom?: boolean } = {}): OpResult {
+  const baked = bakedMood(s);
+  if (!baked) return applyStyleCore(s, slug, o);
+  const r = applyStyleCore(repaintMood(s, baked, null), slug, o);
+  return r.ok ? { ok: true, snapshot: repaintMood(r.snapshot, null, baked) } : r;
+}
 /** direction에 스타일을 넣거나 뺀다. 빼서 아무것도 남지 않으면(정면도 고르지 않음) direction을 지운다 — 스타일을 고르기 전과 같게 */
 function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): ProjectDirection | undefined {
   const rest: ProjectDirection = { ...(d ?? { frontYawDeg: null }) }; delete rest.style;
@@ -249,8 +292,11 @@ function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): Pro
  */
 export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
   const style = styleOf(s);
-  const bare = style ? applyStyle(s, null) : null;
-  const from = bare?.ok ? bare.snapshot : s;
+  // 벗기는 순서: Feel · Mood(고른 것 · 템플릿 추천 모두) → Style. 다시 입힐 때는 Style → Mood · Feel (템플릿 개편 S2). 사람이 고른 값만 저장돼 있으니 그것만 다시 저장한다
+  const mood = s.direction?.atmosphere ?? null; const feel = s.direction?.motion?.feel ?? null;
+  let from = stripLookMotion(s);
+  const bare = style ? applyStyle(from, null) : null;
+  if (bare?.ok) from = bare.snapshot;
   const r = previewTemplateSwitch(from, slug, o);
   // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
   let snapshot: ProjectSnapshot = { ...r.snapshot };
@@ -268,6 +314,11 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     snapshot.direction = dir;
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }
+  // 사람이 고른 Mood · Feel을 새 템플릿 위에 다시 입힌다. 안 골랐으면 새 템플릿이 추천한 값을 굽는다 (저장하지 않는다 — 사람이 고른 값만 저장)
+  snapshot = restoreLookMotion(snapshot, { atmosphere: mood, feel });
+  // Variant는 템플릿마다 목록이 달라서, 새 템플릿에 같은 이름이 없으면 새 템플릿 기본으로 돌아간다 (화면이 알린다 — kept · reset과 같은 방식)
+  const variant = snapshot.direction?.motion?.variant;
+  if (variant && !(slug !== 'blank' && (findTemplate(slug)?.variants ?? []).some((v) => v.slug === variant))) { const x = setVariant(snapshot, null, true); if (x.ok) snapshot = x.snapshot; }
   return { ...r, snapshot, style };
 }
 

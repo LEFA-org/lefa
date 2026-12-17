@@ -1,4 +1,24 @@
 // E2E 공용: 하이드레이션 대기 · 단언 · 버튼 개수 대기
+/** 템플릿 개편(MEDIA_TEMPLATES_V3) 켠 실행인가 (e2e-isolated 기본 켬, 꺼진 모습은 E2E_TPL_V3=0) */
+export const TPL_V3 = process.env.E2E_TPL_V3 !== '0';
+/** Make it yours 묶음의 이름: 새 화면(V3)에서 옛 build 묶음은 Motion 안으로, tour 묶음은 Highlights 안으로 옮겼다 (testid 접두 mi-<이름>) */
+export const miGroup = (g) => (TPL_V3 ? ({ build: 'motion', tour: 'highlights' }[g] ?? g) : g);
+/** 3D 영상 편집기의 폰 아래 탭 누르기. 새 화면(V3)은 탭이 Template · Look · Motion · Audio · More라서, 옛 이름(Words · Format · Sound)은 그 시트로 가는 길로 옮긴다 (Words → More › Text, Format → More › Format) */
+export async function phoneTab(m, name) {
+  const nav = m.getByRole('navigation', { name: 'Editor sections' });
+  if (!TPL_V3) { await nav.getByRole('button').filter({ hasText: name }).click(); return; }
+  const direct = { Template: 'Template', Look: 'Look', Motion: 'Motion', Audio: 'Audio', Sound: 'Audio' }[name];
+  if (direct) { await nav.getByRole('button', { name: direct }).click(); return; }
+  await nav.getByRole('button', { name: 'More' }).click();
+  const row = { Words: 'words', Format: 'format', Branding: 'branding', Highlights: 'highlights', Scenes: 'scenes' }[name];
+  await m.getByTestId(`mi-more-${row}`).click();
+}
+/** 폰 Template 화면의 설정 줄(Scenes · Tour …) 열기. 새 화면(V3)은 그 줄이 More 시트에 있다 (Scenes → More › Scenes, Tour → More › Highlights) */
+export async function phoneRow(m, name) {
+  if (!TPL_V3) { await m.locator('.lf-mq-rows').getByRole('button', { name: new RegExp(`^${name}`) }).click(); return; }
+  await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'More' }).click();
+  await m.getByTestId(`mi-more-${{ Scenes: 'scenes', Tour: 'highlights' }[name] ?? name.toLowerCase()}`).click();
+}
 export const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 export const expectCount = async (page, name, n) => { for (let i = 0; i < 40 && (await page.getByRole('button', { name }).count()) !== n; i++) await page.waitForTimeout(250); };
 

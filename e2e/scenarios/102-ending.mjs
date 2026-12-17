@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
-import { publishProject, toSource, sourceContinue } from '../lib.mjs';
+import { publishProject, toSource, sourceContinue, miGroup, phoneTab } from '../lib.mjs';
 import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -65,7 +65,7 @@ export default {
     const count = (page = p) => page.getByTestId('mi-closing-count').innerText();
     /** Build 묶음 (쇼케이스 "Build the model first" 스위치가 그 안에 있다 — Make it yours 맨 위) — 기억한 펼침이 있으면 그대로 */
     const unfoldBuild = async (page = p) => {
-      const t = page.locator('[data-testid="mi-build-toggle"]');
+      const t = page.getByTestId(`mi-${miGroup('build')}-toggle`);
       if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
     };
     const workName = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Work name' }).inputValue(); };
@@ -365,7 +365,7 @@ export default {
     await m.locator('.lf-mq-visual').first().waitFor();
     const target = await m.locator('.lf-mq-visual .ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
     expect(target >= 44, `the build switch is ${target}px tall on the phone`);
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
+    await phoneTab(m, 'Words');
     const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor(); await settle(m);
     const tbox = await wsheet.locator('.lf-mi-closing__head .ult-choice').boundingBox();
     expect(tbox.height >= 44, `the Closing line switch is ${tbox.height}px tall on the phone`);

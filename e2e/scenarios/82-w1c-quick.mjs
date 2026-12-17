@@ -3,7 +3,7 @@
 // 비율 16:9로 바꾸면 글자가 안전영역 안 → "Blank" 목적(묻고 장면 하나로) · 되돌리기 → 새로 고쳐도 저장한 모습 → 편집기 Text 패널에서 같은 크기 · 입력 칸.
 // axe(다크, 심각 · 치명 0) · 휴대폰 390px(Scenes · Words 시트, 누르는 자리 44px, 가로로 넘치지 않는다). 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, phoneRow, phoneTab, TPL_V3 } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -160,7 +160,7 @@ export default {
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
-    await m.getByRole('button', { name: /^Scenes/ }).click();
+    await phoneRow(m, 'Scenes');
     const sheet = m.getByRole('dialog', { name: 'Scenes' }); await sheet.waitFor(); await settle(m);
     await sheet.getByRole('button', { name: /^1\. Opening/ }).click();
     await sheet.getByRole('group', { name: 'Settings for Opening' }).waitFor(); await settle(m);
@@ -176,8 +176,8 @@ export default {
     await m.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Words' }).click();
-    const tsheet = m.getByRole('dialog', { name: 'Words' }); await tsheet.waitFor(); await settle(m);
+    await phoneTab(m, 'Words');
+    const tsheet = m.getByRole('dialog', { name: TPL_V3 ? 'Text' : 'Words' }); await tsheet.waitFor(); await settle(m);
     await tsheet.getByTestId('size-input').waitFor();
     for (const h of await tsheet.getByTestId('size-input').locator('input, select').evaluateAll((els) => els.map((e) => (e.closest('.ult-input__control, .ult-select') ?? e).getBoundingClientRect().height)) /* 누르는 칸 = 입력을 감싼 상자 */) expect(h >= 44, `a size box on the phone is ${h}px tall`);
     await phone.close();

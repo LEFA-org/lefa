@@ -74,7 +74,7 @@ export default {
     // 템플릿 통합 A: 지운 두 템플릿은 목록에 없다 (6장 + Blank)
     expect(await card(p, 'satisfying-build').count() === 0 && await card(p, 'technical-showcase-light').count() === 0, 'a retired template still has a card');
     expect(await p.locator('h2').filter({ hasText: 'Templates' }).count() >= 1, 'no Templates heading');
-    expect((await gal.getByRole('radio').filter({ hasText: /.+/ }).allInnerTexts()).some((x) => /20 s · 3 scenes/.test(x)), 'the card meta line (seconds · scenes) is missing');
+    expect((await gal.getByRole('radio').filter({ hasText: /.+/ }).allInnerTexts()).some((x) => (process.env.E2E_TPL_V3 === '0' ? /20 s · 3 scenes/ : /20 s/).test(x)), 'the card meta line (seconds · scenes) is missing');
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }); // 모델을 다 불러왔다 → 그림을 그린다
     await p.waitForFunction(() => {
       const shots = [...document.querySelectorAll('.lf-c5-card__shot img')];
@@ -287,24 +287,37 @@ export default {
     // 다시 적용 토스트(닫히지 않는다)가 폰의 아래 탭 줄을 가린다 — 먼저 닫는다
     const ask = m.locator('.ult-toast').filter({ hasText: 'The model is ready. Apply the template again?' });
     if (await ask.count()) { await ask.first().getByRole('button').last().click(); await ask.first().waitFor({ state: 'detached' }).catch(() => {}); }
-    await m.getByTestId('tpl-card-cinematic-reveal').first().waitFor();
-    const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
-    const tplList = m.locator('.lf-c5-gal');
-    await tplList.waitFor();
-    const wide = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal')].filter((el) => el.scrollWidth > el.clientWidth).length);
-    expect(wide === 0, 'a template list scrolls sideways');
-    const small = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal button')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
-    expect(small === 0, `${small} list cards are smaller than 44px`);
-    await settle(m);
-    const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(over2 <= 1, 'a list row made the phone page wider');
-    await axe(m, 'phone gallery');
-    await shot(m, 'phone-list');
+    const V3 = process.env.E2E_TPL_V3 !== '0';
+    if (!V3) {
+      await m.getByTestId('tpl-card-cinematic-reveal').first().waitFor();
+      const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
+      const tplList = m.locator('.lf-c5-gal');
+      await tplList.waitFor();
+      const wide = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal')].filter((el) => el.scrollWidth > el.clientWidth).length);
+      expect(wide === 0, 'a template list scrolls sideways');
+      const small = await m.evaluate(() => [...document.querySelectorAll('.lf-c5-gal button')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+      expect(small === 0, `${small} list cards are smaller than 44px`);
+      await settle(m);
+      const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(over2 <= 1, 'a list row made the phone page wider');
+      await axe(m, 'phone gallery');
+      await shot(m, 'phone-list');
+    } else {
+      // 새 화면(MEDIA_TEMPLATES_V3): 폰은 미리보기 + 아래 탭이라 목록은 Template 시트 하나다 (칩 · 구역 · 카드 — 자세한 건 174)
+      const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(over <= 1, `the phone editor is ${over}px wider than the phone`);
+    }
     // "Template" 탭의 시트도 같은 카드를 쓴다
     await m.getByRole('button', { name: 'Template', exact: true }).click();
-    const sheet = m.getByRole('dialog', { name: 'Template' });
+    const sheet = m.getByRole('dialog', { name: V3 ? 'Templates' : 'Template' });
     await sheet.getByTestId('tpl-card-instructions-promo-light').waitFor();
+    if (V3) {
+      await settle(m);
+      const small = await sheet.evaluate((el) => [...el.querySelectorAll('.lf-c5-card')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+      expect(small === 0, `${small} sheet cards are smaller than 44px`);
+      await axe(m, 'phone gallery sheet'); await shot(m, 'phone-list');
+    }
     await sheet.getByTestId('tpl-card-instructions-promo-light').click({ timeout: 10000 });
     await sheet.getByRole('button', { name: 'Done' }).click();
     await preview(m).and(m.locator('[data-template="instructions-promo-light"]')).waitFor();

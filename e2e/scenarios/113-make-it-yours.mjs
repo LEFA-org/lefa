@@ -18,6 +18,7 @@ export default {
   name: 'Media Lab v2 Make it yours: five collapsed groups with one-line values, edit each group, undo, remembered group, keyboard, phone bottom sheets',
   tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge'],
   async run({ p, b, base, expect, ready, artifacts }) {
+    if (process.env.E2E_TPL_V3 !== '0') return; // 새 화면(MEDIA_TEMPLATES_V3)의 5묶음 · 폰 탭은 174-media-tpl-shell이 본다. 이 시나리오는 지금 화면(여섯 묶음)이라 꺼진 실행(E2E_TPL_V3=0)에서만 돈다
     if (process.env.E2E_MEDIA_V2 === '0') return;
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/113-${n}.png` }); };
     const a11y = [];

@@ -135,3 +135,6 @@ ORDER.push('172-media-image-camera'); Object.assign(NEEDS, { '172-media-image-ca
 
 // Media Lab 브랜드 엔딩 크레딧 (D27 FT-MI-O0~O3c · OM1 · OM1b): 내보내기 패널의 Ending 묶음(기본 켬 · 내 로고는 브랜드 로고가 있을 때만 · 58.5초 넘으면 꺼짐 + 이유) · 끝까지 내보낸 영상이 몸 + 1.5초이고 마지막 프레임이 카드 그림과 같음 · 끄면 길이 그대로 · 라이트 카드 · 완료 화면 캡션(공개 작품일 때만 3D 주소 줄) · Copied · ko/ja · axe · 휴대폰 (자기 계정을 만들고, 라이트 카드 · 주소 줄은 공유 계정의 공개 3D 작품 E2E Car로)
 ORDER.push('173-media-outro'); Object.assign(NEEDS, { '173-media-outro': ['03-signup', '04-handle', '10-upload-publish'] });
+
+// Media Lab 템플릿 개편 S2 (FT-TV3 F1~F8 · 폰 F1m~F8m): 갤러리 3D/사진 구역 · 목적 칩 · 호버한 카드 한 장만 움직임 · reduced motion 정지 · 카드 자세히 · Make it yours 5묶음 · Mood가 direction.atmosphere를 저장하고 템플릿을 바꿔도 남음 · Feel · 폰 탭 5개 · axe 라이트/다크 · 390px · 플래그 꺼짐(E2E_TPL_V3=0)은 지금 화면 그대로 (자기 계정을 만들지 않는다 — 10-upload-publish의 E2E Car)
+ORDER.push('174-media-tpl-shell'); Object.assign(NEEDS, { '174-media-tpl-shell': ['03-signup', '04-handle', '10-upload-publish'] });

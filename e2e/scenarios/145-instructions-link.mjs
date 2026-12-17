@@ -5,7 +5,7 @@
 // 위로 · 아래로 한 줄씩, 고치기는 Words 칸으로 포커스, Delete로 지우면 스위치가 꺼지고 Undo로 돌아온다 → 스위치 끔/켬 → 다시 열어도 그대로 →
 // 샘플(Sample Car) 설명서 홍보: 단추가 꺼지고 까닭, 쓴 끝 글은 원작자(CC BY) 줄 위 → axe(다크 · 라이트) · 폰 390px(가로 넘침 없음 · 44px · 시트의 위로 · 아래로 · 지우기 · 미리보기 고치기 → Words 시트). 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -182,7 +182,7 @@ export default {
     const m = ready(await phone.newPage());
     await open(m, id, title);
     expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the phone editor scrolls sideways');
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
+    await phoneTab(m, 'Words');
     let sheet = m.getByRole('dialog', { name: 'Words' }); await sheet.waitFor(); await settle(m);
     await sheet.getByTestId('mi-closing-tools').scrollIntoViewIfNeeded();
     for (const [n, h, w] of await sheet.locator('[data-testid="mi-closing-tools"] button, [data-testid="mi-closing-link-remove"]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid'), e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `phone ${n} is ${w}×${h}px`);

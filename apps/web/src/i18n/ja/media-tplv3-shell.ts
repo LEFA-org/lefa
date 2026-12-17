@@ -1,0 +1,31 @@
+// Media Lab テンプレート刷新 S2 (ja) — Make it yours の5つのまとまりとスマホのシート: components/media/editor-shell/makeit-v3.tsx
+import type { Catalog } from '..';
+
+export const mediaTplv3Shell: Catalog = {
+  Highlights: 'ハイライト', Branding: 'ブランディング', 'Also in this video': '動画に一緒に入るもの',
+  'No brand': 'ブランドなし', 'ending on': 'エンディングあり', 'ending off': 'エンディングなし', 'effects on': '効果音オン', 'effects off': '効果音オフ',
+  'No close-ups in this template': 'このテンプレートにはクローズアップがありません',
+  'This template picks the close-ups for you. Model Tour lets you choose them.': 'このテンプレートがクローズアップを自動で選びます。自分で選ぶには Model Tour を使ってください。',
+  'This template has no close-ups. Model Tour lets you choose them.': 'このテンプレートにはクローズアップがありません。自分で選ぶには Model Tour を使ってください。',
+  Mood: 'ムード', Default: '標準', Recommended: 'おすすめ', Midnight: 'ミッドナイト', Pure: 'ピュア', Motorsport: 'モータースポーツ', 'Golden Hour': 'ゴールデンアワー', Industrial: 'インダストリアル',
+  'Midnight: Deep dark backdrop, cool rim light. Changes the backdrop and light. Text and camera stay with Style.': 'ミッドナイト: 深く暗い背景と冷たいリムライトです。変わるのは背景と光だけで、文字とカメラはスタイルに従います。',
+  'Pure: Clean white backdrop, soft even light. Changes the backdrop and light. Text and camera stay with Style.': 'ピュア: 清潔な白い背景と柔らかく均一な光です。変わるのは背景と光だけで、文字とカメラはスタイルに従います。',
+  'Motorsport: Bold red backdrop, hard side light. Changes the backdrop and light. Text and camera stay with Style.': 'モータースポーツ: 鮮やかな赤い背景と強いサイドライトです。変わるのは背景と光だけで、文字とカメラはスタイルに従います。',
+  'Golden Hour: Warm backdrop, low sun. Changes the backdrop and light. Text and camera stay with Style.': 'ゴールデンアワー: 暖かい背景と低い日差しです。変わるのは背景と光だけで、文字とカメラはスタイルに従います。',
+  'Industrial: Grey concrete backdrop, flat light. Changes the backdrop and light. Text and camera stay with Style.': 'インダストリアル: グレーのコンクリート背景と平らな光です。変わるのは背景と光だけで、文字とカメラはスタイルに従います。',
+  'The template’s own backdrop and light.': 'テンプレート本来の背景と光です。',
+  'A mood sets the light. Pick a light here to replace it.': 'ムードが光を決めます。ここで光を選ぶとそちらに置き換わります。',
+  'Mood: {name}': 'ムード: {name}', 'Mood removed': 'ムードを外しました',
+  'Keep yours, or use the mood’s for those too?': '自分で選んだ値はそのままにしますか？ それともムードの値にしますか？', 'Use the mood’s': 'ムードの値を使う',
+  Feel: '動きの雰囲気', Smooth: 'なめらか', Dynamic: 'ダイナミック', Aggressive: 'アグレッシブ',
+  'Slow, gentle camera moves.': 'ゆっくりやさしいカメラです。', 'Lively camera moves.': '活気のあるカメラです。', 'Big, fast camera moves.': '大きく速いカメラです。',
+  'Feel: {name}': '動きの雰囲気: {name}', Variant: 'バリエーション', 'Variant: {name}': 'バリエーション: {name}', 'This template': 'このテンプレート',
+  'Recommended: {list}': 'おすすめ: {list}', Reset: 'リセット', 'Back to the template’s look and moves': 'テンプレート本来の見た目と動きに戻しました',
+  'Staged build': '演出用の組み立て', 'Your file has no build steps, so this shows the look, not the real order. The video does not say so.': 'ファイルに組み立て手順がないため、実際の順番ではなく見た目だけを見せます。動画にはその旨は表示されません。',
+  'Sound effects': '効果音', 'Clicks, whooshes and impacts, made on this device to match each move.': 'カチッ、ヒュッ、ドンといった音を、この端末で動きに合わせて作ります。', 'Effects volume': '効果音の音量',
+  'Your logo sits over the video.': 'ロゴは動画の上に重なります。', 'Your logo sits over the video. Add one, or apply a brand preset.': 'ロゴは動画の上に重なります。ロゴを追加するか、ブランドプリセットを適用してください。',
+  '“Made with LEFA” ending is on': '「Made with LEFA」エンディングはオンです', '“Made with LEFA” ending is off': '「Made with LEFA」エンディングはオフです',
+  'Adds {n} s to the end of the video. Change it in Export.': '動画の最後に{n}秒が加わります。書き出しで変更できます。',
+  'Add it from Export. It adds {n} s to the end of the video.': '書き出しでオンにできます。動画の最後に{n}秒が加わります。',
+  'Advanced: timeline, camera keyframes, light and each text clip.': '上級: タイムライン、カメラのキーフレーム、光、文字クリップを1つずつ編集します。',
+};

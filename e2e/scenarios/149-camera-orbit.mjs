@@ -3,7 +3,7 @@
 // 휠 = 확대 · 오른쪽 끌기 · Shift 끌기 = 옮기기 · 두 번 누르기와 Home = 맞추기 · 키보드(화살표 · + − · Shift+화살표) → 한 몸짓(관성까지) = 되돌리기 한 단계 →
 // 디테일 시점도 모델 속으로 들어가지 않는다(Needs a look이 되지 않는다) → axe(다크 · 라이트) → 폰 390px(한 손가락 돌리기 · 두 손가락 확대 · 옮기기, 44px, 가로로 넘치지 않음) → 정리
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -279,7 +279,7 @@ export default {
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await noTour(m); await modelReady(m);
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button').filter({ hasText: 'Format' }).click();
+    await phoneTab(m, 'Format');
     const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor();
     await fsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await panel(fsheet).waitFor({ timeout: 30000 });
