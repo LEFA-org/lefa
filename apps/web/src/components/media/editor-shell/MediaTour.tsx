@@ -7,12 +7,15 @@ import { SpotlightTour, type TourStep } from '@/components/SpotlightTour';
 import type { T } from '@/lib/i18n';
 import { DESKTOP_TOUR, PHONE_TOUR, editorCount, liveSteps, type TourId } from './media-tour-steps';
 import type { EditorMode, Shell } from './useShell';
+import { makeV3 } from './tplv3';
 
 /** 단계마다 제목 · 설명 (영어가 키 — ko · ja는 i18n 폴더의 media-tour.ts). 휴대폰은 갤러리 · 미리보기 · 탭 줄의 모습이 달라 글이 조금 다르다 */
-export const tourText = (t: T, phone: boolean): Record<TourId, { title: string; body: string }> => ({
+export const tourText = (t: T, phone: boolean, v3 = false): Record<TourId, { title: string; body: string }> => ({
   source: { title: t('Start from your model'), body: t('Pick a work, a model file, photos or a sample. Your originals are never changed.') },
   setup: { title: t('Name it and pick a shape'), body: t('9:16 fits Reels, Shorts and TikTok. You can change the shape later.') },
-  gallery: phone
+  gallery: phone && v3
+    ? { title: t('Pick a template'), body: t('Open the Template tab and tap a card to start. Every card shows your own model.') }
+    : phone
     ? { title: t('Pick a template'), body: t('Tap a card to start. Every one shows your own model. You can switch any time.') }
     : { title: t('Pick a template'), body: t('Every card shows your own model. Choose one to start. You can switch any time.') },
   preview: phone
@@ -23,7 +26,8 @@ export const tourText = (t: T, phone: boolean): Record<TourId, { title: string; 
   sound: { title: t('Sound'), body: t('Add music you own, or keep it silent.') },
   format: { title: t('Format'), body: t('Choose how long the video runs. The shape is under the preview.') },
   details: { title: t('Details'), body: t('Pick close-up spots, steer the camera, set the front, choose how bricks fly in, add photos or a logo.') },
-  tabs: { title: t('Words, Look, Sound, Format'), body: t('Each tab opens a sheet. Details are inside Format.') },
+  tabs: v3 ? { title: t('Template, Look, Motion, Audio, More'), body: t('Each tab opens a sheet. Highlights, Branding, Text and Format are under More.') }
+    : { title: t('Words, Look, Sound, Format'), body: t('Each tab opens a sheet. Details are inside Format.') },
   fine: { title: t('Need more control?'), body: t('Fine-tune opens the timeline: scenes, camera keyframes, the model and each text clip.') },
   export: { title: t.ctx('Export', 'media'), body: t('When it looks right, export. We check the video first and tell you what could be better.') },
 });
@@ -48,7 +52,7 @@ export function MediaTour({ sh, open, auto, onClose }: { sh: Shell; open: boolea
     if (!open) { setSteps(null); return; }
     if (mode !== 'template') { startMode.current ??= mode; setMode('template'); return; }
     // 모드가 바뀌면 이 효과가 다시 돈다 — 그때는 Template 화면이 이미 그려져 있다. 지금 화면에 있는 단계만 모은다
-    const copy = tourText(t, phone);
+    const copy = tourText(t, phone, makeV3(sh)); // 템플릿 개편 폰은 갤러리가 Template 시트 안이라 첫 단계가 그 탭을 비춘다
     const list = liveSteps(phone ? PHONE_TOUR : DESKTOP_TOUR, (sel) => !!document.querySelector(sel)).map((d) => ({ target: d.target, title: copy[d.id].title, body: copy[d.id].body, ...(d.side ? { side: d.side } : {}) }));
     if (!list.length) { leave(false); return; } // 비출 곳이 하나도 없으면 "봤다"로 남기지 않고 닫는다 (?가 다시 먹게)
     setSteps(list);

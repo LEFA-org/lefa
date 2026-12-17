@@ -26,7 +26,7 @@ export const DESKTOP_TOUR: readonly TourDef[] = [
   { id: 'export', target: '.lf-mle-scn-export', side: 'below-end' }, // Export + 옆의 메뉴 단추 둘레
 ];
 export const PHONE_TOUR: readonly TourDef[] = [
-  { id: 'gallery', target: '.lf-ed5-phone .lf-c5-card' }, // 휴대폰 갤러리는 세로 목록 — 첫 카드를 비춘다
+  { id: 'gallery', target: '.lf-ed5-phone .lf-c5-card, .lf-ed5-phone [data-testid="phone-tab-template"]' }, // 새 화면(템플릿 개편)의 폰은 갤러리가 Template 시트 안이라 그 탭을 비춘다 // 휴대폰 갤러리는 세로 목록 — 첫 카드를 비춘다
   { id: 'preview', target: '.lf-ed5-phone .lf-ed5-preview' },
   { id: 'tabs', target: '.lf-ed5-tabbar' },
   { id: 'fine', target: '.lf-ed5-modebar [role="radio"]:last-child' },

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, TPL_V3 } from '../lib.mjs';
 
 export default {
   name: 'Media Lab v2 brand presets: make one, start a project with it, apply it in the editor without overwriting changes, see it in a still, delete it',
@@ -171,7 +171,7 @@ export default {
 
       // 6. Quick Create: "Make it yours"의 묶음은 하나만 펼친다 — 브랜드 줄(Look)과 사진 줄(Details)을 차례로
       await q.goto(`${base}${project}/quick`);
-      const look94 = q.locator('[data-testid="mi-look"]');
+      const look94 = q.locator(TPL_V3 ? '[data-testid="mi-branding"]' : '[data-testid="mi-look"]'); // 새 화면(V3): 브랜드 줄은 Branding 묶음
       if ((await look94.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await look94.locator('[data-testid$="-toggle"]').click();
       const quickBrand = q.locator('.lf-mi').getByTestId('brand-apply');
       await quickBrand.waitFor();

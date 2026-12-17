@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue, miGroup, phoneTab } from '../lib.mjs';
+import { toSource, sourceContinue, miGroup, phoneTab, TPL_V3 } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -107,7 +107,7 @@ export default {
     const gid = await wizard(p, title, { sample: /Gingerbread House/ });
     await openDetails(p, gid);
     const bs = build(p);
-    expect((await p.getByTestId(`mi-${miGroup('build')}-toggle`).innerText()).includes('Build') && await p.getByTestId(`mi-${miGroup('build')}-toggle`).getAttribute('aria-expanded') === 'true', 'no open Build group at the top of Make it yours');
+    expect((TPL_V3 || (await p.getByTestId(`mi-${miGroup('build')}-toggle`).innerText()).includes('Build')) && await p.getByTestId(`mi-${miGroup('build')}-toggle`).getAttribute('aria-expanded') === 'true', 'no open Build group at the top of Make it yours');
     expect((await bs.getByTestId('build-badge').innerText()).trim() === 'Auto', `the Build badge says "${await bs.getByTestId('build-badge').innerText()}", not Auto`);
     expect(await bs.getByTestId('sd-steps').isVisible(), 'no note that the order follows the build steps');
     expect(await p.getByTestId('build-first').isChecked() && /real order/.test(await p.getByTestId('build-first-why').innerText()) && (await bs.getByTestId('build-off').count()) === 0, 'a file with real steps does not say the build follows the real order');

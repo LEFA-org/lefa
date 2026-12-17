@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
-import { publishProject, toSource, sourceContinue, miGroup, phoneTab } from '../lib.mjs';
+import { publishProject, toSource, sourceContinue, miGroup, phoneTab, TPL_V3 } from '../lib.mjs';
 import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -362,11 +362,14 @@ export default {
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
     // 휴대폰: 템플릿 목록 아래에 "Build the model first" 스위치가 있고(44px), Words 시트의 엔딩 문구 칸은 44px 이상
-    await m.locator('.lf-mq-visual').first().waitFor();
-    const target = await m.locator('.lf-mq-visual .ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
+    if (TPL_V3) { await phoneTab(m, 'Motion'); await m.getByRole('dialog', { name: 'Motion' }).waitFor(); await settle(m); } // 새 화면: Build 스위치는 Motion 시트 안
+    const vis = TPL_V3 ? m.getByRole('dialog', { name: 'Motion' }) : m.locator('.lf-mq-visual');
+    await vis.first().waitFor();
+    const target = await vis.locator('.ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
     expect(target >= 44, `the build switch is ${target}px tall on the phone`);
+    if (TPL_V3) await m.getByRole('dialog', { name: 'Motion' }).getByRole('button', { name: 'Done' }).click();
     await phoneTab(m, 'Words');
-    const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor(); await settle(m);
+    const wsheet = m.getByRole('dialog', { name: TPL_V3 ? 'Text' : 'Words' }); await wsheet.waitFor(); await settle(m);
     const tbox = await wsheet.locator('.lf-mi-closing__head .ult-choice').boundingBox();
     expect(tbox.height >= 44, `the Closing line switch is ${tbox.height}px tall on the phone`);
     const cbox = await wsheet.getByTestId('mi-closing-line').boundingBox();

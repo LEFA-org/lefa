@@ -28,4 +28,7 @@ export const mediaTplv3Shell: Catalog = {
   'Adds {n} s to the end of the video. Change it in Export.': '動画の最後に{n}秒が加わります。書き出しで変更できます。',
   'Add it from Export. It adds {n} s to the end of the video.': '書き出しでオンにできます。動画の最後に{n}秒が加わります。',
   'Advanced: timeline, camera keyframes, light and each text clip.': '上級: タイムライン、カメラのキーフレーム、光、文字クリップを1つずつ編集します。',
+  'Open the Template tab and tap a card to start. Every card shows your own model.': 'Templateタブを開いてカードをタップすると始まります。どのカードにも自分のモデルが表示されます。',
+  'Template, Look, Motion, Audio, More': 'Template, Look, Motion, Audio, More',
+  'Each tab opens a sheet. Highlights, Branding, Text and Format are under More.': '各タブでシートが開きます。ハイライト、ブランディング、テキスト、フォーマットはMoreの中にあります。',
 };

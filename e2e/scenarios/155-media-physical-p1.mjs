@@ -150,7 +150,7 @@ export default {
     // Speed: 한 장의 시간이 바뀌고 줄이 합계를 다시 말한다 (+ 장면 길이)
     const line = p.getByTestId('photos-speed-line'); const mediumLine = await line.innerText();
     expect(/12 photos/.test(mediumLine) && /0\.25 s/.test(mediumLine), `speed line: ${mediumLine}`);
-    await p.getByRole('radio', { name: 'Fast' }).click(); await saved(p);
+    await p.getByTestId('photos-body').getByRole('radio', { name: 'Fast' }).click(); await saved(p); // 갤러리 카드("…fast-forwarded")와 이름이 겹치지 않게 묶음 안에서
     expect(/0\.12 s/.test(await line.innerText()), `speed line after Fast: ${await line.innerText()}`);
     let s = snap(id); let sc = scenesOf(s);
     expect(sc.length === 3 && sc[1].assetRefs.length === N, `scenes: ${sc.map((x) => `${x.name}:${x.assetRefs.length}`)}`);

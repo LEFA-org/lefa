@@ -33,4 +33,7 @@ export const mediaTplv3Shell: Catalog = {
   'Adds {n} s to the end of the video. Change it in Export.': '영상 끝에 {n}초가 더해져요. 내보내기에서 바꿀 수 있어요.',
   'Add it from Export. It adds {n} s to the end of the video.': '내보내기에서 켤 수 있어요. 영상 끝에 {n}초가 더해져요.',
   'Advanced: timeline, camera keyframes, light and each text clip.': '고급: 타임라인, 카메라 키프레임, 빛, 글자 하나하나를 고쳐요.',
+  'Open the Template tab and tap a card to start. Every card shows your own model.': 'Template 탭을 열고 카드를 눌러 시작해요. 카드마다 내 모델이 나와요.',
+  'Template, Look, Motion, Audio, More': 'Template, Look, Motion, Audio, More',
+  'Each tab opens a sheet. Highlights, Branding, Text and Format are under More.': '탭마다 시트가 열려요. 하이라이트, 브랜딩, 글자, 형식은 More 안에 있어요.',
 };

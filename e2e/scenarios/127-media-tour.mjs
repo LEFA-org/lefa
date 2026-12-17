@@ -182,7 +182,7 @@ export default {
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await m.getByTestId('quick-preview').waitFor(); await hydrated(m);
     expect(await replay(m).evaluate((el) => Math.min(el.offsetHeight, el.offsetWidth)) >= 44, 'the ? button is under 44px on a phone');
     await replay(m).click(); await tour(m).waitFor({ timeout: 20000 }); // 무거운 3D 화면이 그려지는 동안 눌림이 늦게 먹을 수 있다
-    const phoneSteps = [['Pick a template', 'top'], ['Your video, live', 'bottom'], ['Words, Look, Sound, Format', 'top'], ['Need more control?', 'bottom'], ['Export', 'bottom']];
+    const phoneSteps = [['Pick a template', 'top'], ['Your video, live', 'bottom'], [process.env.E2E_TPL_V3 === '0' ? 'Words, Look, Sound, Format' : 'Template, Look, Motion, Audio, More', 'top'], ['Need more control?', 'bottom'], ['Export', 'bottom']];
     for (const [i, [name, at]] of phoneSteps.entries()) {
       await step(m, i + 1, 5, name);
       const cb = await cardBox(m);
