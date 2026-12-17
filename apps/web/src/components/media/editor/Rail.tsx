@@ -14,7 +14,7 @@ import { useRouter } from '@/lib/navigation';
 import { previewOf } from '@/components/media/Templates';
 import { useT } from '@/lib/i18n';
 import { assetChoices, sceneSource, setSceneSource, transitionFor } from '@api/lib/media-editor-scene';
-import { MEDIA_TEMPLATES, resolveTemplateSlug, assetInUse, forgetAsset, sortedScenes, transitionChoiceOf, type MediaTemplateSlug, type ProjectSnapshot, type TransitionChoice } from '@api/lib/media-scene';
+import { listedTemplates, resolveTemplateSlug, assetInUse, forgetAsset, sortedScenes, transitionChoiceOf, type MediaTemplateSlug, type ProjectSnapshot, type TransitionChoice } from '@api/lib/media-scene';
 import { TRANSITION_CONFIG } from '@api/lib/media-ft-transition-config';
 import { choiceName } from './ScenePanel';
 import { TRANSITION_NAME } from './TransitionPicker';
@@ -53,7 +53,9 @@ export function EditorRail({ drawer, onDrawer, onTab }: { drawer: RailDrawer; on
 }
 
 /** Templates 서랍: 네 템플릿 (그림은 실제 렌더 — Quick Create와 같은 것). 지금 것은 눌린 상태, 다른 것을 누르면 확인 대화상자 */
-export function TemplatesDrawer({ snapshot, onPick, compact, hasBuildSteps = true }: { snapshot: ProjectSnapshot; onPick: (slug: MediaTemplateSlug) => void; compact?: boolean;
+export function TemplatesDrawer({ snapshot, onPick, compact, hasBuildSteps = true, v3 = false }: { snapshot: ProjectSnapshot; onPick: (slug: MediaTemplateSlug) => void; compact?: boolean;
+  /** 템플릿 개편(MEDIA_TEMPLATES_V3)이 켜졌는지 — 꺼져 있으면 개편 전의 카드뿐 */
+  v3?: boolean;
   /** 파일에 실제 조립 단계가 있는지 — 없으면 조립 단계가 꼭 필요한 템플릿(Assembly Preview)은 고를 수 없고 이유를 적는다 */
   hasBuildSteps?: boolean }) {
   const t = useT();
@@ -61,7 +63,7 @@ export function TemplatesDrawer({ snapshot, onPick, compact, hasBuildSteps = tru
     <div className="lf-stack lf-mle-scn-drawer">
       {!compact && <h2 className="lf-mle-h2">{t('Templates')}</h2>}
       <ul className="lf-mle-scn-tpls" aria-label={t('Templates')}>
-        {MEDIA_TEMPLATES.map((tpl) => {
+        {listedTemplates({ v3 }).map((tpl) => {
           const on = resolveTemplateSlug(snapshot.templateSlug) === tpl.slug; const img = previewOf(tpl.slug, 'card');
           const off = !on && !hasBuildSteps && tpl.needs.some((n) => n.kind === 'build-steps' && !n.optional);
           return (

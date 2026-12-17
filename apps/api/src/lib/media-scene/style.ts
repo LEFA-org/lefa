@@ -53,6 +53,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'hero-reveal': [], 'detail-shorts': [], 'gallery-walk': [], 'assembly-preview': [1, 2, 3],
   // 사진 템플릿 (실물 창작자 P1): 모델이 움직이는 장면이 없다
   'build-timelapse': [], 'before-after': [], 'detail-reveal': [], 'final-brick': [], 'technique-tutorial': [], 'photo-carousel': [],
+  // Exploded View (템플릿 개편 S3): 분해 · 검사 · 재결합이 이어지는 가운데 장면이 분위기 장면
+  'exploded-view': [1],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
