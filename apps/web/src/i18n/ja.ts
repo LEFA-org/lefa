@@ -181,3 +181,4 @@ import { mediaRefB } from './ja/media-ref-b'; Object.assign(ja, mediaRefB); // �
 import { studioUiC } from './ja/studio-ui-c'; Object.assign(ja, studioUiC); // 韓国語の後続 UI 変更: 分析の日付行のヘルプ · 特典の使用量の単位 · 運営 Media のタブ名
 import { mediaUiB } from './ja/media-ui-b'; Object.assign(ja, mediaUiB); // 韓国語の後続: UI を変えて自然になった箇所 (テキストの動きの枠 · カード案内 · クレジットの枠 · テンプレートのシーン説明)
 import { mediaImage } from './ja/media-image'; Object.assign(ja, mediaImage); // Media Lab 이미지 모드: Type 단계 · 이미지 Setup · 이미지 편집기 · 이미지 내보내기
+import { mediaImageText } from './ja/media-image-text'; Object.assign(ja, mediaImageText); // Media Lab 이미지 모드 글자 패널: 글꼴 · 글자 색 (D25)
