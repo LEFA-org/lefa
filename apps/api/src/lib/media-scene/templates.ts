@@ -6,6 +6,7 @@ import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, p
 import type { DirectorSpot } from './director-data';
 import { assemblyMotionOf, type ModelInfo } from './evaluate';
 import { carryCameraPaths } from './camera-path';
+import { explodedScenes, withExplodedCamera, isExplodedVariant, EXPLODED_DEFAULT_VARIANT } from './exploded';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -14,6 +15,7 @@ import type { PhotoBuild } from './photo-templates';
 import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
 import { buildTechnique, isTechniqueTemplate, techniqueOf } from './photo-p3';
 import { P3_CONFIG } from '../media-physical-p3-config';
+import { EXPLODED_CONFIG, EXPLODED_VARIANTS } from '../media-exploded-config';
 import { P2_CONFIG } from '../media-physical-p2-config';
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import {
@@ -80,6 +82,8 @@ export type MediaTemplate = {
   listed?: boolean | 'v3';
   /** 루프 영상 (첫 프레임과 끝이 이어진다 — 이음새 검사 · 엔딩 끔 안내) */
   loop?: true;
+  /** 장면을 만들 때 모델 정보(부품 위치 · 서브모델)를 읽는 템플릿 (디렉터 레시피처럼 — 서버가 모델 패키지를 읽어 넘긴다). 디렉터 레시피가 아닌 것만 적는다 */
+  modelInfo?: true;
 };
 export type TemplateVariant = { slug: string; name: string };
 export type TemplateDefaults = { atmosphere?: AtmosphereSlug; feel?: FeelSlug; variant?: string };
@@ -165,6 +169,27 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     needs: [
       { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t show build steps.' },
       { kind: 'build-steps', label: 'Build steps in the file', optional: false, note: 'Only offered when the file has real build steps. The order is never made up.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  // ── 템플릿 개편 S3 (MEDIA_TEMPLATES_V3 뒤): 부품이 나가 머물고 돌아오는 10초. 장면 엔진은 ./exploded — 여기 장면 목록은 카드 · 공개 화면용 다섯 구간의 요약이고
+  // 실제 장면은 Whole · Pull apart(나감 · 검사 · 돌아옴이 한 장면 안에서 이어진다 — 부품 위치는 장면 밖으로 이어지지 않는다) · Ending 셋이다
+  {
+    slug: 'exploded-view', name: 'Exploded View', tagline: 'Parts pull apart, then snap back.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
+    description: 'Shows the finished model, pulls its parts apart, moves the camera in between them, then puts every part back and returns to the first view. Choose how it comes apart: from the center, in layers, side to side, or by submodel.',
+    purpose: 'technical', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: EXPLODED_CONFIG.seconds.total, background: 'studio_dark',
+    defaults: { atmosphere: 'pure', feel: 'calm', variant: EXPLODED_DEFAULT_VARIANT },
+    variants: EXPLODED_VARIANTS.map((v) => ({ slug: v, name: v === 'radial' ? 'Radial' : v === 'vertical' ? 'Vertical' : v === 'horizontal' ? 'Horizontal' : 'Submodel' })),
+    scenes: [
+      { name: 'Whole', seconds: 2, summary: 'Shows the finished model with the work name.' },
+      { name: 'Pull apart', seconds: 1.6, summary: 'The parts move apart.' },
+      { name: 'Inspect', seconds: 2.2, summary: 'The camera moves in between the parts.' },
+      { name: 'Return', seconds: 1.7, summary: 'The parts come back together.' },
+      { name: 'Ending', seconds: 2.5, summary: 'Returns to the first view with your name.' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t show parts moving apart.' },
+      { kind: 'part-groups', label: 'Submodels, for the Submodel look', optional: true, note: 'Without them, the parts are grouped by where they sit in the model.' },
       WORK_NEED, MUSIC_NEED,
     ],
   },
@@ -377,6 +402,14 @@ const CINEMATIC_OPEN: ScenePlan = { preset: 'orbit', sweep: -1, camera: { elevat
 // 실제 단계로 조립하는 동안 "N% built" (편집기 D5 결정 8 — 장면 길이는 그대로). 단계가 없으면 이 글자를 두지 않는다 (아래 조립 장면)
 const CINEMATIC_BUILD: ScenePlan = { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1, rhythm: false }] };
 const PLANS: Record<ClassicSlug, ScenePlan[]> = {
+  // Exploded View: 장면은 모델이 있을 때 ./exploded가 만든다 (셋). 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 다섯 구간 자리
+  'exploded-view': [
+    { preset: 'orbit', camera: { elevationDeg: 16 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', camera: { elevationDeg: 16 }, transition: CUT, texts: [] },
+    { preset: 'orbit', camera: { elevationDeg: 16 }, transition: CUT, texts: [] },
+    { preset: 'orbit', camera: { elevationDeg: 16 }, transition: CUT, texts: [] },
+    { preset: 'orbit', final: true, camera: { elevationDeg: 16 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+  ],
   // 쇼케이스 (템플릿 통합 S2): 여는 장면 · 조립(스위치를 끄면 완성된 모델의 짧은 컷) · 반대쪽으로 돌며 제목 · 만든 이 · 부품 수 (옛 Satisfying Build의 끝)
   'cinematic-reveal': [
     CINEMATIC_OPEN, CINEMATIC_BUILD,
@@ -544,6 +577,8 @@ export type TemplateBuildOptions = {
   model?: ModelInfo | null;
   /** 디렉터 템플릿: 디테일 칸에 넣을 것 (없으면 점수로 고른다) · 스타일 slug · 고른 정면 (디테일 카메라가 모델 안으로 들어가는지 볼 때) */
   spots?: DirectorSpot[]; style?: string | null; frontYawDeg?: number | null;
+  /** Exploded View의 Variant (radial · vertical · horizontal · submodel — 사람이 고른 값. 없거나 모르는 값이면 기본 radial. direction.motion.variant에 남는다) */
+  variant?: string;
   /** 모델 투어(hero-reveal)의 배치 · 클로즈업 수 · 첫 컷 (템플릿 통합 B — 없으면 Auto 배치 · 클로즈업 2 · 영웅 컷부터) */
   tour?: TourOptions;
   /** 사진 자산 id → Build Log 글 날짜 (YYYY-MM-DD, 실물 창작자 P1): 자산 목록에 그대로 실어 Day n을 센다. 사진 템플릿이 아니어도 날짜는 잃지 않는다 */
@@ -687,6 +722,11 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     built.forEach((scene, i) => plans.push({ scene, texts: plan.shots[i]!.overlay.map((x, k) => ({ binding: x.binding, slot: x.slot, from: 0.1 + 0.08 * k, to: 1 })) }));
     direction = { frontYawDeg: o.frontYawDeg ?? null, shots: plan.shots, poi: plan.spots };
     used = plan.recipe; // 조립 소개를 골랐어도 실제 단계가 없으면 작품 공개로 만든다 — 스냅샷도 그렇게 적는다
+  } else if (slug === 'exploded-view' && modelId) {
+    // Exploded View (S3): 장면 셋 (Whole · Pull apart · Ending) — 글자는 작품 이름 한 줄(+ 만든 이)뿐이고 마지막은 엔딩 카드. 카메라는 글자가 놓인 뒤 아래에서 굳힌다 (모델 정보가 있을 때)
+    const total = secondsToFrames(totalS, fps);
+    explodedScenes({ fps, totalFrames: total, background: bg, modelId: modelId!, model: o.model ?? null, variant: o.variant }).forEach((scene, i) => plans.push({ scene, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] : [] }));
+    if (o.variant !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, motion: { variant: isExplodedVariant(o.variant) ? o.variant : EXPLODED_DEFAULT_VARIANT } };
   } else {
     const list = PLANS[slug as ClassicSlug];
     const info = list.map((p, i) => (i === list.length - 1 ? endingTexts(p.texts) : p.texts).some((x) => x.rhythm !== false && shows(x.binding, x.content)));
@@ -806,7 +846,10 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
   // 기본(단계가 있으면 켬)과 다르게 고른 것만 남긴다 (기본은 적지 않는다 — 예전 스냅샷과 같은 모양. 그 밖은 장면이 말한다: buildFirstOf)
   if (!t.director && o.buildFirst !== undefined && o.buildFirst !== !!o.hasBuildSteps && modelId && assemblySceneOf(slug) !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, buildFirst: o.buildFirst };
-  return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}) }, notes: [...notes] };
+  let built: ProjectSnapshot = { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}) };
+  // Exploded View: 글자까지 놓인 스냅샷에서 카메라를 굳힌다 (Whole의 끝 · Ending의 처음 자세에 이어지고, 검사 구간에서 부품 사이로 다가간다)
+  if (slug === 'exploded-view' && o.model) built = withExplodedCamera(built, o.model, modelId!);
+  return { snapshot: built, notes: [...notes] };
 }
 
 /** camera-path = 사람이 고른 카메라 경로 (Quick "Camera path" — 남았거나 Auto로 돌아갔을 때만 나온다) */
@@ -819,7 +862,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -836,7 +879,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, photoDates, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
     // 작품 정보는 새 스냅샷에 그대로 남는다 (아래) — 여기서는 어떤 글자가 보일지(장면 길이)를 새로 만든 것과 같게 정하려고 넘긴다
     title: existing.work.title, creator: existing.work.creator, dimensions: existing.work.dimensions,
-    ...(buildFirstChosen(existing) !== undefined ? { buildFirst: buildFirstChosen(existing)! } : {}), ...o,
+    ...(buildFirstChosen(existing) !== undefined ? { buildFirst: buildFirstChosen(existing)! } : {}),
+    // 사람이 고른 Variant는 템플릿을 바꿔도 따라간다 (새 템플릿에 없는 이름이면 그 템플릿의 기본 — Exploded의 variant 해석)
+    ...(existing.direction?.motion?.variant ? { variant: existing.direction.motion.variant } : {}), ...o,
   };
   // 모델 투어: 사람이 고른 배치(direction.tourLayout)는 다시 만들어도 그대로 (이번에 배치를 정해 넘기지 않았으면)
   const chosenLayout = existing.direction?.tourLayout;

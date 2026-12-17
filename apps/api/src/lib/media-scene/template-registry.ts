@@ -4,8 +4,8 @@
 // 클라이언트 화면(media-project-config)도 읽으니 장면 엔진을 끌어오지 않는다.
 // 여기 있는 것 = "열 수 있는" 템플릿 (플래그와 상관없이 — 저장된 프로젝트를 보호한다). 갤러리 · 공개 화면에 "보이는지"는 템플릿의 listed(templates.ts listedTemplates)가 정한다.
 //
-// family: showcase = 새 프로젝트의 기본 템플릿 · instructions = 설명서 홍보 · director = 디렉터 레시피(모델 필수) · photo = 사진으로 시작
-export type TemplateFamily = 'showcase' | 'instructions' | 'director' | 'photo';
+// family: showcase = 새 프로젝트의 기본 템플릿 · instructions = 설명서 홍보 · director = 디렉터 레시피(모델 필수) · photo = 사진으로 시작 · engine = 전용 장면 엔진 3D 템플릿(모델 필수, 디렉터 레시피가 아니다 — 템플릿 개편의 새 3D 템플릿)
+export type TemplateFamily = 'showcase' | 'instructions' | 'director' | 'photo' | 'engine';
 export type TemplateEntry = { readonly slug: string; readonly name: string; readonly purpose: 'showcase' | 'build' | 'instructions' | 'technical'; readonly family: TemplateFamily; readonly v3?: true };
 
 export const TEMPLATE_REGISTRY = [
@@ -13,6 +13,8 @@ export const TEMPLATE_REGISTRY = [
   { slug: 'hero-reveal', name: 'Model Tour', purpose: 'showcase', family: 'director' },
   { slug: 'instructions-promo-light', name: 'Instructions Promo', purpose: 'instructions', family: 'instructions' },
   { slug: 'assembly-preview', name: 'Assembly Preview', purpose: 'build', family: 'director' },
+  // 템플릿 개편 (MEDIA_TEMPLATES_V3 뒤 — 정의의 listed: 'v3'): 새 3D 템플릿은 사진 템플릿 앞, 3D 묶음 끝에
+  { slug: 'exploded-view', name: 'Exploded View', purpose: 'technical', family: 'engine', v3: true },
   { slug: 'build-timelapse', name: 'Build Timelapse', purpose: 'build', family: 'photo' },
   { slug: 'before-after', name: 'Before & After', purpose: 'build', family: 'photo' },
   { slug: 'detail-reveal', name: 'Detail Reveal', purpose: 'showcase', family: 'photo' },

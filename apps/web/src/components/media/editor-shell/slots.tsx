@@ -127,7 +127,7 @@ export function SceneList({ sh }: SlotProps) {
   return (
     <div className="lf-ed5-col lf-ed5-col--left lf-ed5-rail">
       <EditorRail drawer={drawer} onDrawer={setDrawer} onTab={setTab} />
-      {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} hasBuildSteps={!!p.model?.steps} onPick={setSwitchTo} /></aside>}
+      {drawer === 'templates' && <aside className="lf-mle-side" aria-label={t('Templates')}><TemplatesDrawer snapshot={s} hasBuildSteps={!!p.model?.steps} v3={!!sh.d.templatesV3} onPick={setSwitchTo} /></aside>}
       {drawer === 'media' && <aside className="lf-mle-side" aria-label={t('Media')}>{media}</aside>}
       {drawer === 'elements' && <aside className="lf-mle-side" aria-label={t('Elements')}><ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} aspect={sh.view} /></aside>}
       {drawer === 'effects' && <aside className="lf-mle-side" aria-label={t('Effects')}><EffectsDrawer snapshot={s} dispatch={panelDispatch} /></aside>}

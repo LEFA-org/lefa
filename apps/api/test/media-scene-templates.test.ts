@@ -9,6 +9,7 @@ describe('media-scene templates', () => {
   it('lists the templates in the gallery order (template merge A · B — TPL01) and the two director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => [t.slug, t.name])).toEqual([
       ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['instructions-promo-light', 'Instructions Promo'], ['assembly-preview', 'Assembly Preview'],
+      ['exploded-view', 'Exploded View'], // 템플릿 개편 S3 (플래그 뒤 — listed: 'v3')
     ]);
     // 사진 템플릿(실물 창작자 P1)은 목록 끝에 — 3D 템플릿 순서는 그대로 (test/media-physical-p1)
     expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After'], ['detail-reveal', 'Detail Reveal'], ['final-brick', 'Final Brick'], ['technique-tutorial', 'Technique Tutorial'], ['photo-carousel', 'Photo carousel']]);
@@ -40,6 +41,8 @@ describe('media-scene templates', () => {
       expect(checkSnapshot(snapshot).filter((i) => i.code === 'safe-zone'), `${t.slug} ${aspect}`).toEqual([]);
       expect(snapshot.durationFrames).toBe(t.durationS * 30);
       if (hasModel) {
+        // Exploded View는 카드 · 공개 화면에 다섯 구간을 요약하지만 실제 장면은 셋이다 (분해 · 검사 · 재결합이 한 장면 안에서 이어진다 — test/media-tpl-exploded가 따로 본다)
+        if (t.slug === 'exploded-view') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Whole', 'Pull apart', 'Ending']); continue; }
         expect(snapshot.scenes.map((s) => s.name)).toEqual(t.scenes.map((s) => s.name));
         expect(snapshot.scenes.map((s) => s.durationFrames)).toEqual(t.scenes.map((s) => s.seconds * 30));
       } else {
