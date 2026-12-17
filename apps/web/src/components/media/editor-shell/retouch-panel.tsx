@@ -38,6 +38,8 @@ export function RetouchBody({ sh }: { sh: Shell }) {
   };
   const flush = () => { if (raf.current) { cancelAnimationFrame(raf.current); commit(); } want.current = null; setDrag(null); };
   useEffect(() => () => { if (raf.current) { cancelAnimationFrame(raf.current); commit(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 저장된 값이 바뀌었는데(되돌리기 · 다시 실행 · 타일 선택) 끄는 중이 아니면 화면은 그 값을 따른다 — 손에 잡은 값이 남아 있지 않게
+  useEffect(() => { if (!raf.current) setDrag(null); }, [pct, r]);
   const onSlide = (v: number) => { setDrag(v); want.current = v; if (!raf.current) raf.current = requestAnimationFrame(commit); };
 
   return (
