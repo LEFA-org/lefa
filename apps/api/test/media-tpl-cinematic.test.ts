@@ -1,0 +1,219 @@
+// Media Lab 템플릿 개편 S9 (순수): Cinematic — 18초 · 조립 장면 없음 · Mood별 값 · 카메라가 모델을 화면 안에 · 조명 키가 컷을 넘지 않음(점검 lighting_jump) ·
+// 효과음 · 후처리 기본값 · 사진만 프로젝트 · 템플릿을 바꿔도 Mood의 후처리가 남지 않음 · 플래그 꺼짐(옛 목록) 동등성
+import { describe, expect, it } from 'vitest';
+import { CINEMATIC_CONFIG, CINEMATIC_MOODS, CINEMATIC_MOOD_SPECS } from '../src/lib/media-cinematic-config';
+import {
+  MEDIA_TEMPLATES, applyTemplate, audioEvents, buildProjectFromTemplate, cinematicPlan, cinematicSpots, evaluate, findTemplate, lightingAt, listedTemplates, modelInfoOf, projectBox,
+  sfxSettingOf, sortedScenes, templateMetaOf, validateSnapshot, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
+} from '../src/lib/media-scene';
+import { runQualityCheck } from '../src/lib/media-scene/quality';
+import { applyStyle, styleConflicts } from '../src/lib/media-scene/style';
+import { STYLE_SLUGS } from '../src/lib/media-direction-config';
+
+const at = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+/** 합성 모델 (mm): 가로로 긴 몸통(서브모델 1) · 위 탑(2) · 앞 바퀴(3) · 옆 손잡이(5). submodels:false = 서브모델 · 단계가 없는 모양, few = 부품 몇 개뿐 */
+function synthetic(o: { submodels?: boolean; few?: boolean } = {}): ModelInfo {
+  const list: ModelInstanceInfo[] = [];
+  const add = (n: number, sub: number, p: (i: number) => [number, number, number]) => { for (let i = 0; i < n; i++) list.push({ id: String(list.length), submodel: o.submodels === false ? null : sub, color: 71, part: 0, step: o.submodels === false ? null : 1, transform: at(...p(i)) }); };
+  if (o.few) { add(3, 1, (i) => [-100 + i * 100, 10, 0]); return modelInfoOf({ min: [-110, 0, -20], max: [110, 40, 20] }, list); }
+  add(96, 1, (i) => [-140 + (i % 12) * 25, 10 + Math.floor(i / 48) * 20, -40 + (Math.floor(i / 12) % 4) * 25]);
+  add(12, 2, (i) => [0, 60 + i * 8, 0]);
+  add(8, 3, (i) => [-150 + (i % 2) * 300, 5, 70 + (i % 4) * 2]);
+  add(6, 5, (i) => [150, 70, -55 + i * 4]);
+  return modelInfoOf({ min: [-150, 0, -60], max: [160, 160, 80] }, list, o.submodels === false ? {} : { submodels: [{ id: 1, name: 'body' }, { id: 2, name: 'tower' }, { id: 3, name: 'wheel' }, { id: 5, name: 'handle' }] });
+}
+const MODELS: Record<string, ModelInfo> = { 'with submodels': synthetic(), 'no submodels or steps': synthetic({ submodels: false }), 'few parts': synthetic({ few: true }) };
+const ASPECTS = ['9:16', '4:5', '1:1', '16:9'] as const;
+type Opts = { atmosphere?: string; model?: ModelInfo | null; aspect?: (typeof ASPECTS)[number]; durationS?: number };
+const build = (o: Opts = {}): { snapshot: ProjectSnapshot; ctx: { models: Record<string, ModelInfo> } } => {
+  const model = o.model === undefined ? MODELS['with submodels']! : o.model;
+  return { snapshot: buildProjectFromTemplate('cinematic', { aspect: o.aspect ?? '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 122, ...(model ? { model } : {}), ...(o.atmosphere ? { atmosphere: o.atmosphere } : {}), ...(o.durationS ? { durationS: o.durationS } : {}) }).snapshot, ctx: { models: model ? { m: model } : {} } };
+};
+
+describe('Cinematic: the template', () => {
+  it('is an 18 s showcase with seven summarized cuts, no variants, Midnight by default and sound on', () => {
+    const t = findTemplate('cinematic')!; const meta = templateMetaOf(t);
+    expect(t.durationS).toBe(CINEMATIC_CONFIG.seconds.total); expect(t.durationS).toBe(18);
+    expect(t.scenes.map((x) => x.name)).toEqual(['First glimpse', 'Macro', 'Silhouette', 'Tracking', 'Close-up cuts', 'Hero reveal', 'Signature']);
+    expect(meta.variants).toEqual([]); expect(meta.defaults.atmosphere).toBe('midnight'); expect(meta.defaults.sfx).toBe(true);
+    expect(t.needs.filter((n) => !n.optional).map((n) => n.kind)).toEqual(['model']);
+    expect(t.listed).toBe('v3'); expect(t.purpose).toBe('showcase');
+    expect(CINEMATIC_MOODS).toEqual(['midnight', 'pure', 'motorsport']); // Golden Hour · Industrial은 첫 공개 밖
+  });
+
+  it('is on the list only when the V3 switch is on; with it off the list is exactly the old one; the old Cinematic Reveal is untouched', () => {
+    expect(listedTemplates({ v3: true }).map((x) => x.slug)).toContain('cinematic');
+    const off = listedTemplates({ v3: false }).map((x) => x.slug);
+    expect(off).not.toContain('cinematic'); expect(off).toContain('cinematic-reveal');
+    expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3').map((x) => x.slug));
+  });
+
+  it('builds without model info (the gallery card) and with photos only it makes photo scenes like the other 3D templates (the gallery does not offer it there)', () => {
+    const noInfo = build({ model: null }).snapshot;
+    expect(validateSnapshot(noInfo).ok).toBe(true); expect(noInfo.templateSlug).toBe('cinematic');
+    const none = buildProjectFromTemplate('cinematic', { aspect: '9:16', hasModel: false, photos: ['p1', 'p2'], title: 'x' }).snapshot;
+    expect(none.templateSlug).toBe('cinematic'); expect(validateSnapshot(none).ok).toBe(true);
+    expect(none.scenes.every((sc) => sc.kind === 'media')).toBe(true);
+  });
+});
+
+describe('Cinematic: scenes and length', () => {
+  for (const [name, model] of Object.entries(MODELS)) for (const aspect of ASPECTS) {
+    it(`${name} · ${aspect}: 18 s, validates, ends with the Signature, and has no assembly scene`, () => {
+      const { snapshot: s } = build({ model, aspect });
+      expect(validateSnapshot(JSON.parse(JSON.stringify(s))).ok).toBe(true);
+      expect(s.durationFrames).toBe(18 * s.fps); expect(s.templateSlug).toBe('cinematic');
+      const sc = sortedScenes(s.scenes); const names = sc.map((x) => x.name);
+      expect(names.slice(0, 4)).toEqual(['First glimpse', 'Macro', 'Silhouette', 'Tracking']); expect(names.slice(-2)).toEqual(['Hero reveal', 'Signature']);
+      expect(sc.reduce((a, x) => a + x.durationFrames, 0)).toBe(s.durationFrames);
+      sc.reduce((end, x) => { expect(x.startFrame).toBe(end); return end + x.durationFrames; }, 0);
+      expect(sc.every((x) => x.kind === 'model' && x.animationTracks.every((a) => a.kind !== 'assemble'))).toBe(true); // 모델은 가만히 — 카메라와 빛만 움직인다
+      expect(sc.length - 6, 'detail cuts').toBeGreaterThanOrEqual(0); expect(sc.length - 6).toBeLessThanOrEqual(CINEMATIC_CONFIG.maxDetails);
+    });
+  }
+
+  it('finds close-ups from submodels when there are some and from where parts sit when there are none (and the few-part model still builds)', () => {
+    expect(cinematicSpots(MODELS['with submodels']!).length).toBeGreaterThanOrEqual(2);
+    const flat = cinematicSpots(MODELS['no submodels or steps']!); expect(flat.length).toBeGreaterThanOrEqual(2);
+    const ids = new Set(MODELS['no submodels or steps']!.instances.map((i) => i.id)); expect(flat.every((g) => g.targetIds.every((id) => ids.has(id)))).toBe(true);
+    expect(cinematicSpots(null)).toEqual([]);
+    expect(sortedScenes(build({ model: MODELS['few parts']! }).snapshot.scenes).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('keeps the length when the length changes: a 10 s and a 30 s project still sum exactly, with the ending at its target length and no cut below the minimum', () => {
+    for (const durationS of [10, 20, 30]) {
+      const s = build({ durationS }).snapshot; const sc = sortedScenes(s.scenes);
+      expect(s.durationFrames).toBe(durationS * s.fps); expect(sc.reduce((a, x) => a + x.durationFrames, 0)).toBe(s.durationFrames);
+      expect(Math.min(...sc.map((x) => x.durationFrames))).toBeGreaterThanOrEqual(Math.round(s.fps)); // 최소 장면 길이 1초
+      expect(sc[sc.length - 1]!.durationFrames / s.fps).toBeGreaterThanOrEqual(2.4);
+    }
+    expect(cinematicPlan(90, 30, 3).length).toBeLessThan(cinematicPlan(540, 30, 3).length); // 아주 짧으면 디테일 컷부터 뺀다
+  });
+
+  it('the hero reveal comes in with the flash transition and the other cuts are plain cuts apart from the tracking push', () => {
+    const sc = sortedScenes(build().snapshot.scenes);
+    expect(sc[0]!.transition.type).toBe('cut');
+    const kinds = sc.map((x) => (x.transition as { kind?: string }).kind ?? x.transition.type);
+    expect(kinds[sc.findIndex((x) => x.name === 'Hero reveal')]).toBe('flash'); expect(kinds[3]).toBe('push');
+    expect(kinds.filter((k) => k === 'flash')).toHaveLength(1);
+  });
+});
+
+describe('Cinematic: Mood', () => {
+  const sig = (atmosphere?: string) => { const s = build({ atmosphere }).snapshot; return { s, scenes: sortedScenes(s.scenes) }; };
+
+  it('changes the background, light strength, post and camera speed per Mood, and Midnight is the default', () => {
+    const a = sig(), m = sig('midnight'), p = sig('pure'), r = sig('motorsport');
+    expect(a.s.direction).toBeUndefined(); expect(a.s.post).toEqual(m.s.post); expect(a.scenes[0]!.environment).toEqual(m.scenes[0]!.environment);
+    expect(m.scenes[0]!.environment.background).toBe('studio_dark'); expect(p.scenes[0]!.environment.background).toBe('studio_light');
+    expect(p.s.direction?.atmosphere).toBe('pure'); expect(r.s.direction?.atmosphere).toBe('motorsport');
+    // 빛: Motorsport가 가장 세고 Pure는 부드러운 프리셋
+    const hero = (x: ReturnType<typeof sig>) => x.scenes.find((s) => s.name === 'Hero reveal')!.environment.lighting;
+    expect(hero(r).intensity).toBeGreaterThan(hero(m).intensity); expect(hero(p).preset).toBe('soft'); expect(hero(m).preset).toBe('studio-3-point');
+    // 카메라: Motorsport가 더 많이 돈다
+    const turn = (x: ReturnType<typeof sig>) => Math.abs(x.scenes.find((s) => s.name === 'Tracking')!.cameraTrack.options.turnDeg ?? 0);
+    expect(turn(r)).toBeGreaterThan(turn(m)); expect(turn(m)).toBeGreaterThan(turn(p));
+    // 후처리: 설정의 표
+    for (const [x, mood] of [[m, 'midnight'], [p, 'pure'], [r, 'motorsport']] as const) expect(x.s.post).toEqual(CINEMATIC_MOOD_SPECS[mood].post);
+    expect(new Set([m, p, r].map((x) => JSON.stringify(x.scenes.map((s) => [s.environment, s.cameraTrack.options])))).size).toBe(3);
+  });
+
+  it('an unknown Mood (another template’s, such as golden-hour) falls back to Midnight', () => {
+    const odd = sig('golden-hour'); expect(odd.scenes[0]!.environment.background).toBe('studio_dark'); expect(odd.s.post).toEqual(CINEMATIC_MOOD_SPECS.midnight.post);
+  });
+
+  it('keeps the grain at or under 0.5 (it adds about 9% to the mp4) and every value inside the schema', () => {
+    for (const m of CINEMATIC_MOODS) { const sp = CINEMATIC_MOOD_SPECS[m]; expect(sp.post.grain).toBeLessThanOrEqual(0.5); expect(sp.post.vignette).toBeLessThanOrEqual(1); }
+  });
+
+  it('the first frame starts darker than the S5 default start brightness, and brightens within the first cut', () => {
+    for (const mood of ['midnight', 'motorsport'] as const) {
+      const g = sortedScenes(build({ atmosphere: mood }).snapshot.scenes)[0]!;
+      const start = lightingAt(g, 0).intensity; expect(start).toBeLessThanOrEqual(0.1); // S5 reveal.fromIntensity 0.12 — audit: frame 0 was too bright
+      expect(lightingAt(g, g.durationFrames - 1).intensity).toBeGreaterThan(start * 3);
+    }
+  });
+
+  it('switching the template keeps the chosen Mood for a rebuild and drops the Mood’s own post when leaving Cinematic', () => {
+    const { snapshot: s } = build({ atmosphere: 'motorsport' });
+    const back = applyTemplate(s, 'cinematic', 'keep-content', { model: MODELS['with submodels']! }).snapshot;
+    expect(back.direction?.atmosphere).toBe('motorsport'); expect(back.post).toEqual(CINEMATIC_MOOD_SPECS.motorsport.post);
+    const other = applyTemplate(s, 'hero-reveal', 'keep-content', { model: MODELS['with submodels']! }).snapshot;
+    expect(other.post).toBeUndefined(); expect(sortedScenes(other.scenes)[0]!.environment.background).not.toBe('studio_light');
+    const human: ProjectSnapshot = { ...s, post: { vignette: 0.9, grain: 0 } };
+    expect(applyTemplate(human, 'hero-reveal', 'keep-content', { model: MODELS['with submodels']! }).snapshot.post).toEqual({ vignette: 0.9, grain: 0 }); // 사람이 켠 값은 남는다
+  });
+});
+
+describe('Cinematic: camera, light and quality check', () => {
+  for (const [name, model] of Object.entries(MODELS)) for (const aspect of ASPECTS) {
+    it(`${name} · ${aspect}: the model stays in the picture in every cut (full shots show all of it, close-ups keep their target in view)`, () => {
+      for (const atmosphere of CINEMATIC_MOODS) {
+        const { snapshot: s, ctx } = build({ model, aspect, atmosphere });
+        for (const sc of sortedScenes(s.scenes)) {
+          const focus = sc.cameraTrack.options.focus;
+          for (const k of [0, Math.floor(sc.durationFrames / 2), sc.durationFrames - 1]) {
+            const cam = evaluate(s, sc.startFrame + k, ctx)!.camera!;
+            const box = projectBox(cam, focus?.box ?? model.bounds, aspect);
+            expect(box, `${atmosphere} ${sc.name} frame ${k}: behind the camera`).not.toBeNull();
+            expect(box!.x + box!.w / 2, `${sc.name} ${k} centre x`).toBeGreaterThan(0); expect(box!.x + box!.w / 2).toBeLessThan(1);
+            expect(box!.y + box!.h / 2, `${sc.name} ${k} centre y`).toBeGreaterThan(0); expect(box!.y + box!.h / 2).toBeLessThan(1);
+            if (!focus) { expect(box!.w, `${sc.name} ${k} full shot is cropped on the sides`).toBeLessThanOrEqual(1.02); expect(box!.h, `${sc.name} ${k} full shot is cropped`).toBeLessThanOrEqual(1.02); }
+          }
+        }
+      }
+    });
+  }
+
+  it('does not let a light key cross a cut: the light at the end of one cut is within the check’s 1.75x of the start of the next', () => {
+    for (const atmosphere of CINEMATIC_MOODS) for (const model of Object.values(MODELS)) {
+      const sc = sortedScenes(build({ atmosphere, model }).snapshot.scenes);
+      for (const x of sc) for (const k of x.lightKeys ?? []) expect(k.frame, `${atmosphere} ${x.name}`).toBeLessThan(x.durationFrames); // 키는 자기 장면 안
+      for (let i = 1; i < sc.length; i++) {
+        const a = lightingAt(sc[i - 1]!, sc[i - 1]!.durationFrames - 1).intensity; const b = lightingAt(sc[i]!, 0).intensity;
+        expect(Math.max(a, b) / Math.max(1e-6, Math.min(a, b)), `${atmosphere} ${sc[i - 1]!.name} → ${sc[i]!.name}`).toBeLessThanOrEqual(1.75);
+      }
+    }
+  });
+
+  it('has no lighting_jump or model_clipped item and skips only the rhythm check', () => {
+    expect(templateMetaOf(findTemplate('cinematic')!).skipChecks).toEqual(['rhythm']);
+    for (const atmosphere of CINEMATIC_MOODS) for (const aspect of ASPECTS) {
+      const { snapshot: s } = build({ atmosphere, aspect });
+      const r = runQualityCheck({ snapshot: s, aspect, bounds: MODELS['with submodels']!.bounds });
+      expect(r.items.filter((i) => i.rule === 'lighting_jump' || i.rule === 'model_clipped'), `${atmosphere} ${aspect}`).toEqual([]);
+      expect(r.notChecked).not.toContain('lighting_jump');
+    }
+  });
+
+  it('puts the work title and creator only in the Signature (the ending replaces it when on)', () => {
+    const s = build().snapshot; const sc = sortedScenes(s.scenes); const last = sc[sc.length - 1]!;
+    const texts = s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const c of texts) expect(c.startFrame, `text ${c.id}`).toBeGreaterThanOrEqual(last.startFrame);
+  });
+});
+
+describe('Cinematic: sound', () => {
+  it('has sound on by default, with the impact at the hero reveal flash and a whoosh on the tracking push', () => {
+    const { snapshot: s, ctx } = build();
+    expect(sfxSettingOf(s).on).toBe(true);
+    const ev = audioEvents(s, ctx); const hero = sortedScenes(s.scenes).find((x) => x.name === 'Hero reveal')!;
+    const impact = ev.filter((e) => e.kind === 'impact'); expect(impact).toHaveLength(1);
+    expect(impact[0]!.frame).toBe(hero.startFrame + Math.floor(hero.transition.durationFrames / 2)); // flash의 절정
+    expect(ev.some((e) => e.kind === 'whoosh')).toBe(true);
+    expect(audioEvents({ ...s, direction: { ...(s.direction ?? { frontYawDeg: null }), sfx: { on: false, volume: 0.5 } } }, ctx)).toEqual([]); // 사람이 끄면 꺼진다
+  });
+});
+
+describe('Cinematic: styles', () => {
+  it('asks before a Style replaces the scenes’ own light, and with the person’s yes every Style stays valid and keeps the length and scene count', () => {
+    const { snapshot: s } = build();
+    expect(styleConflicts(s, STYLE_SLUGS[0]!)).toContain('lighting'); // 장면마다 자기 빛이 있다
+    for (const slug of STYLE_SLUGS) {
+      const r = applyStyle(s, slug, { replaceCustom: true }); expect(r.ok, slug).toBe(true);
+      if (!r.ok) continue;
+      expect(validateSnapshot(r.snapshot).ok, slug).toBe(true); expect(r.snapshot.durationFrames).toBe(s.durationFrames); expect(r.snapshot.scenes).toHaveLength(s.scenes.length);
+    }
+  });
+});
