@@ -8,7 +8,11 @@ export type LightRig = {
   hemisphere: { sky: string; ground: string; intensity: number };
   environment: number;
   lights: { color: string; intensity: number; direction: Vec3 }[];
+  /** 바닥(그림자만 받는 면)의 그림자 불투명도 · 색 (어두운 배경은 짙게). 없으면 기본 (FLOOR_DEFAULT) */
+  floor?: { opacity: number; color: string };
 };
+/** 바닥 그림자의 기본: 공개 뷰어 · 밝은 배경 */
+export const FLOOR_DEFAULT = { opacity: 0.22, color: '#1b1d22' };
 
 /** 그림자 지도 한 변 (픽셀) */
 export const SHADOW_MAP = 2048;

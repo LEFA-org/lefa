@@ -157,7 +157,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
         drawMedia(ctx, src.el, { width: src.w, height: src.h }, e.media ?? { fit: 'fill', zoom: 1 }, s); drawn = true;
       }
     } else if (model && gl) {
-      model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' }); drawn = true;
+      model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s, model.r.floorStrength(e.model?.assembled)), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' }); drawn = true;
     }
     // 보정 패널(Retouch)이 열려 있으면 타일 바탕으로 보정 전 그림을 작게 넘긴다 (사진이 바뀔 때만 실제로 받는다)
     if (still && drawn && retouchBaseWanted()) publishRetouchBase(c, retouchBaseKey(snapshot), e.kind === 'media' ? 'photo' : 'model');

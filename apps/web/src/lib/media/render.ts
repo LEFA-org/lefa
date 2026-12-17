@@ -6,6 +6,7 @@ import type { ModelViewer, Vec3 } from '@lefa/viewer';
 import type { MediaBackground, MediaFormat, TextPosition } from '@api/lib/media-config';
 import { BACKGROUNDS } from './labels';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { DIRECTION_CONFIG } from '@api/lib/media-direction-config';
 import { readMedia } from '@api/lib/media-files';
 import { textLayout, viewShift, type Size } from '@api/lib/media-layout';
 
@@ -19,7 +20,7 @@ const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, s
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** 모델 바닥(상자 아랫면)이 화면에 놓인 자리 — 부드러운 그림자 타원. 출력 크기 기준 px */
-export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size): { x: number; y: number; rx: number; ry: number } | null {
+export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size, strength = 1): { x: number; y: number; rx: number; ry: number; strength: number } | null {
   const pts: Vector3[] = [];
   const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, r = Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2;
   for (let k = 0; k < 16; k++) pts.push(new Vector3(cx + Math.cos((k / 16) * Math.PI * 2) * r * 0.8, b.min[1], cz + Math.sin((k / 16) * Math.PI * 2) * r * 0.8));
@@ -30,7 +31,32 @@ export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size): { x: numb
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
   }
   const rx = (x1 - x0) / 2;
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx, ry: Math.max((y1 - y0) / 2, rx * 0.06) };
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx, ry: Math.max((y1 - y0) / 2, rx * 0.06), strength };
+}
+/** 조립 장면에서 놓인 부품 비율 → 접촉 타원의 세기 (0 → 1, ramp까지 부드럽게). 조립 장면이 아니면(null) 1 */
+export function floorStrength(assembled: number | null | undefined): number {
+  if (assembled === null || assembled === undefined) return 1;
+  const x = Math.max(0, Math.min(1, assembled / DIRECTION_CONFIG.floor.ramp));
+  return x * x * (3 - 2 * x);
+}
+
+/**
+ * 모델 바닥 둘레의 부드러운 접촉 타원 (floorEllipse) — 미리보기 · 내보내기가 같이 쓴다. 가운데 alpha는 배경 밝기에 따라 (DIRECTION_CONFIG.floor.ellipse),
+ * 어두운 배경은 모델 바로 아래에 작고 짙은 한 겹(core)을 더 얹는다 — 어두운 배경에서 그림자가 묻혀 모델이 떠 보이던 것
+ */
+export function paintFloorShadow(c: Ctx, shadow: NonNullable<ReturnType<typeof floorEllipse>>, dark: boolean) {
+  const F = DIRECTION_CONFIG.floor;
+  const k = shadow.strength ?? 1;
+  if (k <= 0) return;
+  const blob = (rx: number, a0: number) => {
+    const a = a0 * k;
+    c.save(); c.translate(shadow.x, shadow.y); c.scale(1, shadow.ry / shadow.rx);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill(); c.restore();
+  };
+  blob(shadow.rx, dark ? F.ellipse.dark : F.ellipse.light);
+  if (dark) blob(shadow.rx * F.core.size, F.core.alpha);
 }
 
 /** 화면 하나: 배경 → 그림자 → 3D → 글자. 미리보기와 파일이 모두 이 함수를 거친다 */
@@ -38,13 +64,7 @@ export function compose(c: Ctx, s: Size, gl: CanvasImageSource, bg: MediaBackgro
   c.clearRect(0, 0, s.width, s.height);
   const preset = BACKGROUNDS[bg];
   preset.paint(c, s);
-  if (shadow && bg !== 'transparent') {
-    c.save(); c.translate(shadow.x, shadow.y); c.scale(1, shadow.ry / shadow.rx);
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, shadow.rx);
-    const a = preset.dark ? 0.5 : 0.22;
-    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, shadow.rx, 0, Math.PI * 2); c.fill(); c.restore();
-  }
+  if (shadow && bg !== 'transparent') paintFloorShadow(c, shadow, preset.dark);
   c.drawImage(gl, 0, 0, s.width, s.height);
   for (const l of textLayout(s, text)) {
     const value = l.role === 'title' ? labels.title : l.role === 'byline' ? labels.byline : labels.credit;

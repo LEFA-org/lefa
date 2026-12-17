@@ -12,6 +12,7 @@ import { DIRECTION_CONFIG } from '../media-direction-config';
 import { DEFAULT_CAMERA_OPTIONS, sortedScenes, type Bounds, type ProjectSnapshot, type Box, type Scene, type Vec3 } from './schema';
 import { add, contentBounds, fitToBox, projectBox, scale, silhouettePad, viewDir, type BuildFollow, type CameraFraming } from './camera';
 import { safeZoneRect } from './text';
+import { turntableArcAt } from './camera-arc';
 import { chained } from './turntable';
 
 const C = DIRECTION_CONFIG.buildFollow;
@@ -99,8 +100,9 @@ export function buildFollow(snapshot: ProjectSnapshot, input: BuildFollowInput):
       frames.forEach((lf, i) => {
         // 한 칸 뒤까지 놓인 부품 (놓인 부품은 늘어나기만 한다)
         const hull = placedHull(sc, frames, i);
-        const dir = viewDir((f.azimuthDeg ?? 35) + o.turnDeg * (lf / last), o.elevationDeg);
-        const fit = (b: Bounds, shadow?: CameraFraming['shadow']) => fitToBox(b, dir, o.fov, snapshot.aspect, { fill, region: R, reference: S, shadow });
+        const az = (f.azimuthDeg ?? 35) + o.turnDeg * (lf / last);
+        const dir = viewDir(az, o.elevationDeg + turntableArcAt(f.turntable, az).elevation); // 카메라 호(camera-arc)와 같은 고도 — 카메라 거리는 camera.ts가 호의 거리 곱을 더한다 (≥ 1이라 놓인 부품은 자리 안)
+        const fit = (b: Bounds, shadow?: CameraFraming["shadow"]) => fitToBox(b, dir, o.fov, snapshot.aspect, { fill, region: R, reference: S, shadow });
         const wholeFit = fit(whole).distance; const h = hull ?? firstHull;
         const ratio = hull ? fit(hull).distance / wholeFit : 0;
         samples.push({ scene: sc, frame: lf, seconds: (sc.startFrame + lf) / snapshot.fps, raw: Math.min(1, Math.max(C.minDistanceRatio, ratio)), target: fit(h, f.shadow).pose.target });

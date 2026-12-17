@@ -1,8 +1,11 @@
 // 조명 (ML-018): 장면의 lighting(프리셋 · 밝기 · 방향)을 실제 빛 목록으로 바꾼다. 순수 — evaluate()가 프레임마다 부르고, 미리보기 · Quick · 내보내기는
 // 그 결과(SceneFrame.lights)를 뷰어 setLights에 그대로 넘긴다 (한 곳에서 정하니 화면과 파일이 같다).
-// 빛은 카메라 기준: 방향 0°는 카메라 쪽에서, +는 카메라의 오른쪽으로 돈다. 카메라가 모델을 돌아도 빛이 따라 돌아 턴테이블처럼 늘 같은 쪽이 밝다
+// 빛은 영웅 각도의 카메라 기준: 방향 0°는 카메라 쪽에서, +는 카메라의 오른쪽으로 돈다. 영웅 각도(heroDeg)를 알려 주면 카메라가 그 둘레를 돌아도 빛은 월드에 가깝게 남아
+// (light-follow.ts) 모델이 돌 때 면의 명암이 변한다 — 예전에는 빛이 카메라를 따라 돌아 늘 같은 쪽이 밝았다. 영웅 각도의 카메라에서는 예전과 같다
 import { add, cross, length, normalize, scale, sub } from './camera';
-import type { CameraPose, Environment, LightingPreset, Vec3 } from './schema';
+import { cameraAzimuth, lightShiftDeg } from './light-follow';
+import { DIRECTION_CONFIG } from '../media-direction-config';
+import type { CameraPose, Environment, LightingPreset, MediaBackground, Vec3 } from './schema';
 
 export type Lighting = Environment['lighting'];
 /** 새 장면 · 초기화의 값 (템플릿 · 새 장면과 같다) */
@@ -13,7 +16,15 @@ export const LIGHTING_LIMITS = { intensity: { min: 0.2, max: 2 }, azimuthDeg: { 
 /** 방향광 하나: direction은 모델 쪽에서 빛 쪽으로 (월드, 단위 벡터) */
 export type DirectionalLightSpec = { color: string; intensity: number; direction: Vec3 };
 /** 뷰어가 그리는 빛 전부: 하늘 · 땅 반구광 + 주변 반사(environment) 세기 + 방향광 */
-export type LightRig = { hemisphere: { sky: string; ground: string; intensity: number }; environment: number; lights: DirectionalLightSpec[] };
+export type LightRig = { hemisphere: { sky: string; ground: string; intensity: number }; environment: number; lights: DirectionalLightSpec[];
+  /** 바닥(그림자만 받는 면)의 그림자: 불투명도 · 색. 없으면 뷰어의 기본 (0.22) — 어두운 배경에서는 짙게 (floorShadowOf) */
+  floor?: { opacity: number; color: string } };
+
+/** 어두운 배경 (글자색 · 그림자 세기가 이것으로 갈린다) */
+export const DARK_BACKGROUNDS: readonly MediaBackground[] = ['studio_dark', 'brick_red'];
+export const isDarkBackground = (bg: MediaBackground) => DARK_BACKGROUNDS.includes(bg);
+/** 배경에 맞춘 바닥 그림자 (밝은 배경은 예전 그대로) */
+export const floorShadowOf = (bg: MediaBackground): NonNullable<LightRig['floor']> => ({ ...DIRECTION_CONFIG.floor.surface[isDarkBackground(bg) ? 'dark' : 'light'] });
 
 /** 프리셋 하나: 방향광은 카메라 기준 (az = 키 라이트 방향에 더하는 각, el = 올려 보는 각) */
 type Spec = { hemisphere: LightRig['hemisphere']; environment: number; lights: { az: number; el: number; intensity: number; color: string }[] };
@@ -74,15 +85,20 @@ export function lightDirection(pose: CameraPose | null, azDeg: number, elDeg: nu
   return round(normalize(add(scale(flat, Math.cos(e)), scale(UP, Math.sin(e)))));
 }
 
-/** 장면 조명 + 그 프레임의 카메라 → 빛 목록. 값이 범위를 벗어나도 그릴 수 있게 붙잡는다 */
-export function lightRig(lighting: Lighting, pose: CameraPose | null): LightRig {
+/**
+ * 장면 조명 + 그 프레임의 카메라 → 빛 목록. 값이 범위를 벗어나도 그릴 수 있게 붙잡는다. heroDeg = 영웅 각도 (viewDir 방위) — 주면 빛이 카메라를 따라 도는 것을 줄여 월드에 가깝게 고정한다
+ * (카메라가 영웅 각도에서 벗어난 만큼 빛을 되돌린다 — light-follow lightShiftDeg). 없으면 예전처럼 카메라 기준. background = 배경 — 주면 바닥 그림자(floor)도 배경에 맞춘다
+ */
+export function lightRig(lighting: Lighting, pose: CameraPose | null, o: { heroDeg?: number | null; background?: MediaBackground } = {}): LightRig {
   const spec = RIGS[lighting.preset] ?? RIGS[DEFAULT_LIGHTING.preset];
   const k = Number.isFinite(lighting.intensity) ? Math.max(0, Math.min(3, lighting.intensity)) : 1;
   const az = Number.isFinite(lighting.azimuthDeg) ? lighting.azimuthDeg : DEFAULT_LIGHTING.azimuthDeg;
+  const shift = pose ? lightShiftDeg(cameraAzimuth(pose.position, pose.target), o.heroDeg) : 0;
   return {
     hemisphere: { ...spec.hemisphere, intensity: spec.hemisphere.intensity * k },
     environment: spec.environment * k,
-    lights: spec.lights.map((l) => ({ color: l.color, intensity: l.intensity * k, direction: lightDirection(pose, az + l.az, l.el) })),
+    lights: spec.lights.map((l) => ({ color: l.color, intensity: l.intensity * k, direction: lightDirection(pose, az + shift + l.az, l.el) })),
+    ...(o.background ? { floor: floorShadowOf(o.background) } : {}),
   };
 }
 

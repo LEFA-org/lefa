@@ -1,6 +1,7 @@
 // 구도 엔진 (계획 3.1 · 3.2): 상자 기준 맞춤 · 글자를 피한 모델 자리 · 경로 전체 맞춤 · 글자-모델 겹침 · 새 템플릿 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
 import { DIRECTION_CONFIG, ENDING_CONFIG } from '../src/lib/media-direction-config';
+import { heroAzimuth } from '../src/lib/media-scene/direction';
 import { CTA_TRACK } from '../src/lib/media-scene/ending';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, boundsSphere, boxInView, buildProjectFromTemplate, cameraAt, cameraFraming, cameraPresetKeyframes, checkSnapshot, clipPlanes,
@@ -217,7 +218,7 @@ describe('floor shadow (sample Voltron: the model sat left of centre and its sha
       const s = build(slug, aspect); const info = modelInfoOf(CROSS, []);
       for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset !== 'focus' && !x.animationTracks.length)) {
         const fr = cameraFraming(s, sc, CROSS);
-        expect(fr.shadow).toEqual(keyLight(sc.environment.lighting));
+        expect(fr.shadow).toEqual({ ...keyLight(sc.environment.lighting), heroDeg: heroAzimuth(s) }); // 빛은 영웅 각도에 가깝게 고정 — 그림자 방향도 같은 기준
         for (const f of [0, Math.floor(sc.durationFrames / 2), sc.durationFrames - 1]) {
           const fs = evaluate(s, sc.startFrame + f, { models: { model: info } })!;
           const hull = projectBox(fs.camera!, CROSS, aspect, fs.camera!.near)!;

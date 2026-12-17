@@ -45,6 +45,30 @@ export const DIRECTION_CONFIG = {
    * 모델을 반대쪽으로 옮긴다 — 최대 maxShift(화면 가로 비율)까지, 모델은 안전영역 안에 있는 채로. TBD
    */
   shadow: { reach: 0.6, maxShift: 0.1 },
+  /**
+   * 카메라 호 (media-scene/camera-arc.ts — 렌더 기초): 돌기만 하던 orbit의 고도와 거리가 시간에 따라 완만하게 변한다 (코사인 · ease-in-out).
+   * turntable (조립 미리보기 · 설명서 홍보): 영상 전체에서 한 바퀴 — 고도 = 기본 고도 ± elevationDeg (낮게 시작해 가운데에서 높아졌다 돌아온다), 거리 = 맞춤 거리 × (1 ~ 1 + distance) (처음 · 끝은 맞춤 거리 — 가장 크게 보이고, 가운데에서 가장 물러난다), cycles = 영상 한 편에 도는 호의 수.
+   * scene (쇼케이스처럼 장면마다 따로 도는 orbit): 장면 안에서 고도가 elevationDeg만큼 올랐다 내려오고, 거리는 맞춤 거리 × (1 + push)에서 시작해 맞춤 거리로 다가온다.
+   * 거리 곱은 늘 ≥ 1이라 모델이 채우는 비율의 목표 · 상한을 넘지 않는다. 모두 TBD
+   */
+  arc: { turntable: { elevationDeg: 6, distance: 0.07, cycles: 1 }, scene: { elevationDeg: 5, push: 0.06 } },
+  /**
+   * 빛 따라가기 (media-scene/light-follow.ts): 빛은 카메라 기준이라 카메라가 모델을 돌아도 늘 같은 쪽이 밝았다 — 영웅 각도에서 카메라가 벗어난 만큼 빛을 되돌려 월드에 가깝게 고정한다.
+   * 벗어남이 freeDeg까지는 완전히 고정(턴테이블이 도는 ±60° 안), 그 너머는 maxDeg로 눌러 붙는다 — 뒤 · 옆에서 볼 때 면이 새까매지지 않게. 영웅 각도에서는 이동이 0. TBD
+   */
+  lightFollow: { freeDeg: 70, maxDeg: 110 },
+  /**
+   * 바닥 그림자 (어두운 배경의 접촉 그림자): 어두운 배경(studio_dark · brick_red)에서는 바닥 그림자가 배경에 묻혀 모델이 떠 보였다.
+   * surface = 뷰어 바닥(ShadowMaterial)의 불투명도 · 색 — 밝은 배경은 예전 그대로(0.22 · #1b1d22), 어두운 배경은 검정에 가깝게 더 짙게.
+   * ellipse = 화면에 그리는 접촉 타원(web lib/media/render.ts paintFloorShadow)의 가운데 alpha (밝은 · 어두운 배경), core = 어두운 배경에서 모델 바로 아래에 얹는 작고 짙은 한 겹 (alpha, 타원 반지름에 대한 크기 비율),
+   * ramp = 조립 장면에서 놓인 부품 비율이 이만큼이 될 때까지 접촉 타원이 서서히 나타난다 (부품이 하나도 없는 처음 프레임에 그림자 덩어리만 허공에 떠 있지 않게). 모두 TBD
+   */
+  floor: { surface: { light: { opacity: 0.22, color: '#1b1d22' }, dark: { opacity: 0.34, color: '#000000' } }, ellipse: { light: 0.22, dark: 0.55 }, core: { alpha: 0.7, size: 0.5 }, ramp: 0.5 },
+  /**
+   * 세로 구도 (camera.ts fitToBox): 글자를 피한 모델 자리(region)에 세로 여유가 있으면 모델을 자리 가운데가 아니라 여유의 절반 × lowerBias만큼 아래쪽으로 — 안전영역 아래 SNS 가림 띠(9:16은 35%)가 비어 보이는 것을 덜고,
+   * 모델은 늘 자리 안이라 글자와의 틈(textGap)과 안전영역은 그대로다. 0 = 가운데. 디테일(focus) 컷과 조립 컷(build-follow)에는 쓰지 않는다. TBD
+   */
+  vertical: { lowerBias: 0.45 },
   /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
   explodeFit: 0.35,
   /** 글자-모델 겹침 재기(composition textModelOverlaps — 경고는 하지 않는다, 글자는 모델 위에 있어도 된다): 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 겹친 것으로 본다. TBD */
@@ -292,7 +316,7 @@ export const CHECK_CONFIG = {
   lighting: { maxBackgroundJump: 0.45, maxIntensityRatio: 1.75 },
   /**
    * 브라우저 표본 프레임 (내보내기 화면): 최대 장수 · 너비(px) · 같은 색으로 보는 차이(0..255) · 모델이 있다고 보는 알파.
-   * 모델 캔버스의 알파에는 바닥 그림자(뷰어의 ShadowMaterial, 불투명도 0.22 = 알파 56 이하)도 들어 있다 — 그림자가 가장자리에 닿았다고 모델이 잘린 것으로 보면 안 되니
+   * 모델 캔버스의 알파에는 바닥 그림자(뷰어의 ShadowMaterial, 불투명도 0.22 = 알파 56 이하 — 어두운 배경은 DIRECTION_CONFIG.floor.surface.dark, 알파 92 밑이어야 한다)도 들어 있다 — 그림자가 가장자리에 닿았다고 모델이 잘린 것으로 보면 안 되니
    * 모델은 그 위부터 — 단 Litor 투명 색(앞유리 · 캐노피, alpha 128)과 160px로 줄이며 반쯤 걸친 가장자리(약 128)는 모델로 봐야 하니 128보다 낮은 92 (그림자 56 < 92 < 투명 128). 모델이 정말 잘리면 가장자리 한 줄은 온전히 덮여 255다. TBD
    */
   sample: { maxFrames: 6, width: 160, blankTolerance: 4, alphaMin: 92 },
