@@ -62,7 +62,7 @@ export default {
       await page.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 90000 });
     };
     await openQuick();
-    await p.locator('[data-testid="mi-look-toggle"]').click();
+    { const t = p.locator('[data-testid="mi-look-toggle"]'); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); } // 앞 시나리오(97 등)가 펼쳐 둔 Look을 편집기가 기억한다 — 그대로 누르면 접힌다
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
     await saved(p);
 
