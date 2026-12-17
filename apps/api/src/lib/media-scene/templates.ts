@@ -7,6 +7,7 @@ import type { DirectorSpot } from './director-data';
 import { assemblyMotionOf, type ModelInfo } from './evaluate';
 import { carryCameraPaths } from './camera-path';
 import { turntableOptions, type TurntableSpan } from './turntable';
+import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
 import type { PhotoBuild } from './photo-templates';
@@ -378,10 +379,9 @@ function planCamera(plan: ScenePlan, seconds: number, at?: { span: TurntableSpan
   return { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, ...plan.camera, ...turn, ...tt };
 }
 
-const DARK: MediaBackground[] = ['studio_dark', 'brick_red'];
 /** 템플릿이 정한 글자색: 어두운 배경엔 흰색, 밝은 배경엔 검정 */
 export const TEMPLATE_TEXT_COLOR = { dark: '#ffffff', light: '#161616' } as const;
-export const textColorOn = (bg: MediaBackground): string => (DARK.includes(bg) ? TEMPLATE_TEXT_COLOR.dark : TEMPLATE_TEXT_COLOR.light);
+export const textColorOn = (bg: MediaBackground): string => (isDarkBackground(bg) ? TEMPLATE_TEXT_COLOR.dark : TEMPLATE_TEXT_COLOR.light);
 /**
  * 배경이 바뀌면 템플릿 글자색(흰색 · 검정)만 배경에 맞춰 바꾼다 — 사용자가 고른 다른 색은 그대로 (Quick Create 배경 · 템플릿 바꾸기).
  * 거의 불투명한 글자 상자(단계 번호 알약) 위의 글자는 장면 배경이 아니라 상자 색에 맞춰 둔 것이라 건드리지 않는다 — 배경에 맞추면 글자가 상자와 같은 색이 되어 안 보인다

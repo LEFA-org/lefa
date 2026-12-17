@@ -700,7 +700,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeys(snapshot, scene, bounds);
   const pose = cameraAt(keys, f) ?? restingPose(snapshot, scene, bounds);
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
-  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose, { heroDeg: heroAzimuth(snapshot) }) };
+  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */

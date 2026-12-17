@@ -14,7 +14,7 @@ import { PartEdges } from './edges';
 import { chromeEnvironment, partBoxes, plasticMaterial, setBevel, studioEnvironment, type PartLook } from './plastic';
 import { ABS, REALISM, surfaceKey, surfaceOf, type Quality, type Surface } from './realism';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
-import { OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
+import { FLOOR_DEFAULT, OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
 
 declare module 'three' { interface BufferGeometry { computeBoundsTree: typeof computeBoundsTree; disposeBoundsTree: typeof disposeBoundsTree } }
 // three-mesh-bvh: 부품 형상마다 BVH를 만들어 클릭 · 핀 가림 검사를 빠르게
@@ -231,6 +231,7 @@ export class ModelViewer {
   private casters: InstancedMesh[] = [];
   private shadowSig = '';
   private floor: Mesh | null = null;
+  private floorLook: { opacity: number; color: string } = FLOOR_DEFAULT;
   private resolutionScale = 1;
   /** 둥근 모서리: 모든 부품 재질이 같이 쓰는 uniform (x 폭 mm, y 세기). 켜고 끄기는 재질의 #define (setQuality) */
   private bevel = { value: new Vector2(REALISM.bevel.widthMm, REALISM.bevel.strength) };
@@ -411,12 +412,18 @@ export class ModelViewer {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * v); this.resize();
   }
   /** 장면 빛 (ML-018 — media-scene lightRig). null이면 뷰어의 기본 빛 */
-  setLights(rig: LightRig | null) { this.lights.apply(rig); this.dirty = true; }
+  setLights(rig: LightRig | null) { this.lights.apply(rig); this.setFloorLook(rig?.floor ?? FLOOR_DEFAULT); this.dirty = true; }
+  /** 바닥 그림자의 불투명도 · 색 (장면 빛이 정한다 — 어두운 배경에서 그림자가 배경에 묻히지 않게). 모델을 다시 올려도 이어진다 */
+  private setFloorLook(look: { opacity: number; color: string }) {
+    this.floorLook = look;
+    const m = this.floor?.material as ShadowMaterial | undefined;
+    if (m) { m.opacity = look.opacity; m.color.set(look.color); }
+  }
   /** Media Lab v2 한 프레임: 카메라(보이는 거리 포함) · 빛 · 부품 상태 · 강조. 편집기 미리보기와 내보내기가 이것 하나로 그린다 */
   showSceneFrame(f: SceneFrameView) {
     this.setCamera({ position: f.camera.position, target: f.camera.target, fov: f.camera.fov });
     this.camera.near = f.camera.near; this.camera.far = f.camera.far; this.camera.updateProjectionMatrix();
-    this.lights.apply(f.lights);
+    this.lights.apply(f.lights); this.setFloorLook(f.lights?.floor ?? FLOOR_DEFAULT);
     this.setInstanceStates(f.instances, f.highlight);
     this.dirty = true;
   }
@@ -853,7 +860,7 @@ export class ModelViewer {
   /** 모델 아래 바닥: 그림자만 받는다 (배경은 그대로 비친다). 모서리 선 · 고르기에는 끼지 않는다 */
   private placeFloor(minY: number, c: Vector3, size: number) {
     this.floor?.removeFromParent();
-    const f = new Mesh(new PlaneGeometry(size * 8, size * 8), new ShadowMaterial({ opacity: 0.22, color: 0x1b1d22, depthWrite: false }));
+    const f = new Mesh(new PlaneGeometry(size * 8, size * 8), new ShadowMaterial({ opacity: this.floorLook.opacity, color: new Color(this.floorLook.color), depthWrite: false }));
     f.rotation.x = -Math.PI / 2; f.position.set(c.x, minY - size * 0.0005, c.z); f.receiveShadow = true; f.raycast = () => {}; f.renderOrder = -1;
     this.floor = f; this.scene.add(f);
   }

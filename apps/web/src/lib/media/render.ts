@@ -6,6 +6,7 @@ import type { ModelViewer, Vec3 } from '@lefa/viewer';
 import type { MediaBackground, MediaFormat, TextPosition } from '@api/lib/media-config';
 import { BACKGROUNDS } from './labels';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { DIRECTION_CONFIG } from '@api/lib/media-direction-config';
 import { readMedia } from '@api/lib/media-files';
 import { textLayout, viewShift, type Size } from '@api/lib/media-layout';
 
@@ -33,18 +34,28 @@ export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size): { x: numb
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx, ry: Math.max((y1 - y0) / 2, rx * 0.06) };
 }
 
+/**
+ * 모델 바닥 둘레의 부드러운 접촉 타원 (floorEllipse) — 미리보기 · 내보내기가 같이 쓴다. 가운데 alpha는 배경 밝기에 따라 (DIRECTION_CONFIG.floor.ellipse),
+ * 어두운 배경은 모델 바로 아래에 작고 짙은 한 겹(core)을 더 얹는다 — 어두운 배경에서 그림자가 묻혀 모델이 떠 보이던 것
+ */
+export function paintFloorShadow(c: Ctx, shadow: NonNullable<ReturnType<typeof floorEllipse>>, dark: boolean) {
+  const F = DIRECTION_CONFIG.floor;
+  const blob = (rx: number, a: number) => {
+    c.save(); c.translate(shadow.x, shadow.y); c.scale(1, shadow.ry / shadow.rx);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill(); c.restore();
+  };
+  blob(shadow.rx, dark ? F.ellipse.dark : F.ellipse.light);
+  if (dark) blob(shadow.rx * F.core.size, F.core.alpha);
+}
+
 /** 화면 하나: 배경 → 그림자 → 3D → 글자. 미리보기와 파일이 모두 이 함수를 거친다 */
 export function compose(c: Ctx, s: Size, gl: CanvasImageSource, bg: MediaBackground, shadow: ReturnType<typeof floorEllipse>, text: TextSettings, labels: Labels) {
   c.clearRect(0, 0, s.width, s.height);
   const preset = BACKGROUNDS[bg];
   preset.paint(c, s);
-  if (shadow && bg !== 'transparent') {
-    c.save(); c.translate(shadow.x, shadow.y); c.scale(1, shadow.ry / shadow.rx);
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, shadow.rx);
-    const a = preset.dark ? 0.5 : 0.22;
-    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, shadow.rx, 0, Math.PI * 2); c.fill(); c.restore();
-  }
+  if (shadow && bg !== 'transparent') paintFloorShadow(c, shadow, preset.dark);
   c.drawImage(gl, 0, 0, s.width, s.height);
   for (const l of textLayout(s, text)) {
     const value = l.role === 'title' ? labels.title : l.role === 'byline' ? labels.byline : labels.credit;

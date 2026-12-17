@@ -5,7 +5,7 @@ import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { sceneArc, turntableArc } from '../src/lib/media-scene/camera-arc';
 import { cameraAzimuth, lightShiftDeg } from '../src/lib/media-scene/light-follow';
 import {
-  buildProjectFromTemplate, evaluate, fitToBox, heroAzimuth, lightRig, modelInfoOf, safeZoneRect, viewDir, sortedScenes, validateSnapshot, withSilhouette,
+  DARK_BACKGROUNDS, buildProjectFromTemplate, evaluate, floorShadowOf, isDarkBackground, fitToBox, heroAzimuth, lightRig, modelInfoOf, safeZoneRect, viewDir, sortedScenes, validateSnapshot, withSilhouette,
   type CameraPose, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 
@@ -167,5 +167,29 @@ describe('빛이 카메라를 따라 돌지 않는다 (light-follow)', () => {
     const at = (az: number, heroDeg?: number) => fitToBox(model.bounds, viewDir(az, 24), 35, '9:16', { fill: 0.9, region: R, shadow: { azDeg: 35, elDeg: 35, ...(heroDeg === undefined ? {} : { heroDeg }) } }).pose.target;
     expect(at(35, 35)).toEqual(at(35));
     expect(at(95, 35)).not.toEqual(at(95));
+  });
+});
+
+// ── ③ 어두운 배경의 바닥 그림자 ──
+describe('바닥 그림자 (floor)', () => {
+  const F = DIRECTION_CONFIG.floor;
+  it('밝은 배경은 예전 그대로(0.22 · #1b1d22 — 공개 뷰어의 기본과 같다), 어두운 배경은 더 짙고 검정에 가깝다', () => {
+    expect(floorShadowOf('studio_light')).toEqual({ opacity: 0.22, color: '#1b1d22' });
+    for (const bg of ['warm_paper', 'sky', 'sunny'] as const) expect(floorShadowOf(bg)).toEqual(floorShadowOf('studio_light'));
+    for (const bg of DARK_BACKGROUNDS) { expect(isDarkBackground(bg)).toBe(true); expect(floorShadowOf(bg).opacity).toBeGreaterThan(floorShadowOf('studio_light').opacity * 2); expect(floorShadowOf(bg).color).toBe('#000000'); }
+    expect(F.surface.light.opacity).toBe(0.22);
+  });
+  it('lightRig: background를 주면 floor가 붙고, 안 주면 붙지 않는다 (뷰어는 기본 그림자). 빛 목록은 그대로', () => {
+    const lighting = { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } as const;
+    const a = lightRig(lighting, poseAt(35)); const b = lightRig(lighting, poseAt(35), { background: 'studio_dark' });
+    expect(a.floor).toBeUndefined(); expect(b.floor).toEqual(floorShadowOf('studio_dark')); expect({ ...b, floor: undefined }).toEqual({ ...a, floor: undefined });
+  });
+  it('evaluate(): 3D 장면의 빛에 그 장면 배경의 바닥 그림자가 실린다 (미리보기 · 내보내기가 같은 값을 뷰어에 넘긴다)', () => {
+    const [, model] = MODELS[0]!;
+    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
+      const s = build(slug, model);
+      for (const f of [0, 200, 400]) { const fs = evaluate(s, f, ctx(model))!; if (fs.kind !== 'model') continue; expect(fs.lights!.floor, `${slug} ${bg}`).toEqual(floorShadowOf(fs.environment.background)); }
+      expect(s.scenes[0]!.environment.background).toBe(bg);
+    }
   });
 });

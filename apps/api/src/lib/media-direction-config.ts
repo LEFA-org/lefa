@@ -57,6 +57,12 @@ export const DIRECTION_CONFIG = {
    * 벗어남이 freeDeg까지는 완전히 고정(턴테이블이 도는 ±60° 안), 그 너머는 maxDeg로 눌러 붙는다 — 뒤 · 옆에서 볼 때 면이 새까매지지 않게. 영웅 각도에서는 이동이 0. TBD
    */
   lightFollow: { freeDeg: 70, maxDeg: 110 },
+  /**
+   * 바닥 그림자 (어두운 배경의 접촉 그림자): 어두운 배경(studio_dark · brick_red)에서는 바닥 그림자가 배경에 묻혀 모델이 떠 보였다.
+   * surface = 뷰어 바닥(ShadowMaterial)의 불투명도 · 색 — 밝은 배경은 예전 그대로(0.22 · #1b1d22), 어두운 배경은 검정에 가깝게 더 짙게.
+   * ellipse = 화면에 그리는 접촉 타원(web lib/media/render.ts paintFloorShadow)의 가운데 alpha (밝은 · 어두운 배경), core = 어두운 배경에서 모델 바로 아래에 얹는 작고 짙은 한 겹 (alpha, 타원 반지름에 대한 크기 비율). 모두 TBD
+   */
+  floor: { surface: { light: { opacity: 0.22, color: '#1b1d22' }, dark: { opacity: 0.62, color: '#000000' } }, ellipse: { light: 0.22, dark: 0.55 }, core: { alpha: 0.7, size: 0.5 } },
   /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
   explodeFit: 0.35,
   /** 글자-모델 겹침 재기(composition textModelOverlaps — 경고는 하지 않는다, 글자는 모델 위에 있어도 된다): 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 겹친 것으로 본다. TBD */

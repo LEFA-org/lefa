@@ -17,7 +17,7 @@ import { retouchCanvas } from './retouch-paint';
 import { loadModel, type LoadedModel } from './model';
 import { drawMedia } from './draw-media';
 import { decodePhoto } from './photo-bitmap';
-import { canvasOf, floorEllipse } from './render';
+import { canvasOf, floorEllipse, paintFloorShadow } from './render';
 import { loadTextFonts } from './fonts';
 import { DEFAULT_TEXT_STYLE, paintText } from './text-paint';
 import { Cancelled, videoPath, type VideoPath } from './video';
@@ -152,13 +152,7 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   v.showSceneFrame(sceneFrameView(f)!);
   v.renderer.render(v.scene, v.camera);
   const shadow = f.environment.background === 'transparent' ? null : floorEllipse(v, m.bounds, size);
-  if (shadow) {
-    const dark = BACKGROUNDS[f.environment.background].dark;
-    c.save(); c.translate(shadow.x, shadow.y); c.scale(1, shadow.ry / shadow.rx);
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, shadow.rx); const a = dark ? 0.5 : 0.22;
-    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, shadow.rx, 0, Math.PI * 2); c.fill(); c.restore();
-  }
+  if (shadow) paintFloorShadow(c, shadow, BACKGROUNDS[f.environment.background].dark);
   c.drawImage(v.renderer.domElement, 0, 0, size.width, size.height);
 }
 
