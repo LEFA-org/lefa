@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildProjectFromTemplate, MEDIA_TEMPLATES, type MediaTemplateSlug, type ProjectSnapshot } from '../src/lib/media-scene';
 import { PUBLIC_ATMOSPHERES, applyAtmosphere, applyFeel, atmosphereConflicts, atmosphereOf, effectiveAtmosphere, effectiveFeel, feelOf, setSfx, setVariant, sfxOf, variantOf, variantsOf } from '../src/lib/media-scene/look-motion';
 import { applyStyle, previewTemplateSwitchStyled, styleConflicts, styleOf } from '../src/lib/media-scene/style';
+import { STYLE_CONFIG } from '../src/lib/media-direction-config';
 import { TPLV3_SHELL_CONFIG } from '../src/lib/media-tplv3-shell-config';
 import { ATMOSPHERES_FIRST_PUBLIC } from '../src/lib/media-template-v3-config';
 import { registryEntry } from '../src/lib/media-scene/template-registry';
@@ -129,7 +130,8 @@ describe('a template that recommends a Mood · Feel (S3 · S4 will): baked on th
     // Style을 바꿔도 구운 Mood 배경을 "내가 고른 배경"으로 보지 않는다
     expect(styleConflicts(r.snapshot, 'playful-build')).toEqual([]);
     const styled = ok(applyStyle(r.snapshot, 'playful-build'));
-    expect(bgs(styled)).toEqual([TPLV3_SHELL_CONFIG.atmosphere.midnight!.background]);
+    // 사람이 고른 Style은 템플릿이 추천하는 Mood보다 앞선다 (media-style: 모든 템플릿에서 배경 · 조명은 스타일 것)
+    expect(bgs(styled)).toEqual([STYLE_CONFIG.styles['playful-build'].background]);
     // 사람이 Pure를 고르면 저장되고, Default를 고르면 추천(Midnight)으로 돌아간다
     const pure = ok(applyAtmosphere(r.snapshot, 'pure'));
     expect(atmosphereOf(pure)).toBe('pure');

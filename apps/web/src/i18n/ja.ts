@@ -189,3 +189,5 @@ import { mediaTplv3Gallery } from './ja/media-tplv3-gallery';
 Object.assign(ja, mediaTplv3Gallery);
 import { mediaTplv3Shell } from './ja/media-tplv3-shell';
 Object.assign(ja, mediaTplv3Shell);
+import { mediaTplv3Exploded } from './ja/media-tplv3-exploded'; Object.assign(ja, mediaTplv3Exploded); // Media Lab 템플릿 개편 S3: Exploded View (3D 템플릿 · Variant · 구간)
+import { mediaTplV3Loop } from './ja/media-tplv3-loop'; Object.assign(ja, mediaTplV3Loop); // Media Lab テンプレート刷新 S4: Infinite Loop — テンプレートカード · Loop欄 · ループ確認 · 書き出しのエンディング案内

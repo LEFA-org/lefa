@@ -21,6 +21,7 @@ import { buildFirstOf } from '@api/lib/media-scene/templates';
 import { useShellContext } from './useShell';
 import { TemplateGalleryContent } from './gallery';
 import { MovedNote } from './moved-note';
+import { LoopBody, hasLoopGroup, loopSummary } from './loop-section';
 import { TourBody, TourPicker, hasTourGroup, tourSummary } from './tour-section';
 import '@/styles/media-quick.css';
 import '@/styles/media-ending.css';
@@ -177,7 +178,7 @@ export function StoryboardPart({ compact }: { compact?: boolean }) {
 export { hasModelScene };
 
 /** 휴대폰 Template 모드 (MLM02): 템플릿 줄 · 설정 줄(아래 시트) · "더 고치려면" 안내. 아래 탭 줄(EDM01)은 같은 시트를 연다 */
-export type TemplateSheet = 'template' | 'format' | 'length' | 'scenes' | 'tour' | 'front' | 'style' | 'text' | 'music' | 'photos' | 'photolist'
+export type TemplateSheet = 'template' | 'format' | 'length' | 'scenes' | 'tour' | 'front' | 'style' | 'text' | 'music' | 'photos' | 'photolist' | 'loop'
   /** 템플릿 개편 S2(makeV3)의 폰 시트: Motion 탭 · More 탭과 그 안의 줄 */
   | 'motion' | 'more' | 'highlights' | 'branding' | 'details';
 export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null; setSheet: (s: TemplateSheet | null) => void }) {
@@ -192,6 +193,7 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
     ['format', t('Aspect ratio'), s.aspect], ['length', t('Length'), t('{n} s', { n: lengthSeconds(s) })],
     ['scenes', t('Scenes'), sortedScenes(s.scenes).map((x) => sceneName(t, x)).join(', ')],
     ...(hasTourGroup(sh) ? [['tour', t('Tour'), tourSummary(sh) ?? t('Whole model only')] as [TemplateSheet, string, string]] : []),
+    ...(hasLoopGroup(sh) ? [['loop', t('Loop'), loopSummary(sh)] as [TemplateSheet, string, string]] : []),
     ...(hasModelScene(s) ? [['front', t('Front of the model'), frontSideName(t, s)] as [TemplateSheet, string, string]] : []),
     ['style', t.ctx('Style', 'video'), t(findStyle(styleOf(s))?.name ?? 'None')],
     ['text', t('Text'), textLine], ['music', t('Music'), music ? files[music]?.name || t('On') : t('None')],
@@ -199,11 +201,12 @@ export function TemplatePhone({ sheet, setSheet }: { sheet: TemplateSheet | null
   const sheetBody: Record<TemplateSheet, ReactNode> = {
     motion: null, more: null, highlights: null, branding: null, details: null, // 템플릿 개편 S2(makeV3)의 시트는 makeit-v3.tsx
     photos: null, photolist: null, // 사진 템플릿의 시트는 makeit.tsx의 MakeItSheet (실물 창작자 P1)
-    template: <TemplateGalleryContent sh={sh} />,
+    template: <><TemplateGalleryContent sh={sh} />{hasLoopGroup(sh) && <><h3 className="lf-mq-h">{t('Loop')}</h3><LoopBody /></>}</>, // 루프는 템플릿을 고른 그 자리에서 Variant도 바꾼다 (휴대폰 아래 탭 Template)
     format: <AspectPicker />, length: <LengthPicker />, text: <TextFields compact />,
     scenes: <StoryboardPart compact />,
     front: <Front compact />, tour: <TourBody onChange={(spot) => { setSheet(null); setPicking(spot); }} />,
     style: <StylePicker snapshot={s} suggested={suggested} onPick={style.pick} />,
+    loop: <LoopBody />,
     music: <><MusicPicker /><h3 className="lf-mq-h">{t('Background')}</h3><Backgrounds /></>,
   };
   const titleOf = (k: TemplateSheet) => (k === 'template' ? t('Template') : rows.find((r) => r[0] === k)?.[1] ?? '');

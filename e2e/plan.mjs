@@ -138,3 +138,14 @@ ORDER.push('173-media-outro'); Object.assign(NEEDS, { '173-media-outro': ['03-si
 
 // Media Lab 템플릿 개편 S2 (FT-TV3 F1~F8 · 폰 F1m~F8m): 갤러리 3D/사진 구역 · 목적 칩 · 호버한 카드 한 장만 움직임 · reduced motion 정지 · 카드 자세히 · Make it yours 5묶음 · Mood가 direction.atmosphere를 저장하고 템플릿을 바꿔도 남음 · Feel · 폰 탭 5개 · axe 라이트/다크 · 390px · 플래그 꺼짐(E2E_TPL_V3=0)은 지금 화면 그대로 (자기 계정을 만들지 않는다 — 10-upload-publish의 E2E Car)
 ORDER.push('174-media-tpl-shell'); Object.assign(NEEDS, { '174-media-tpl-shell': ['03-signup', '04-handle', '10-upload-publish'] });
+// Media Lab 템플릿 개편 S3 — Exploded View(MEDIA_TEMPLATES_V3 켬): 공개 화면 · 10초 프로젝트 · 프레임이 벌어졌다 돌아옴 · 내보내기 끝까지 · axe 라이트 · 다크 · 390px
+ORDER.push('175-media-tpl-exploded'); Object.assign(NEEDS, { '175-media-tpl-exploded': ['03-signup', '10-upload-publish'] });
+
+// Media Lab 프레임 후처리 (S6 · 비네트 · 그레인): snapshot.post가 미리보기 캔버스와 내보낸 PNG에 같게 그려짐 · post 없음/0 = 같은 픽셀 · 같은 프레임 = 같은 그레인(새로고침 · 스크럽) · 다른 프레임 = 다른 그레인 · 미리보기를 막는 층 없음 (자기 계정을 만든다)
+ORDER.push('179-media-post'); Object.assign(NEEDS, { '179-media-post': [] });
+
+
+// Media Lab 템플릿 개편 S4 · Infinite Loop (MEDIA_TEMPLATES_V3): 갤러리 카드 → 6초 프로젝트 · Make it yours의 Loop 묶음(Variant 셋이 미리보기 그림 · 장면 이름을 바꾸고 길이는 6초 그대로 · Loop check · 되돌리기) · 내보내기 패널의 엔딩 기본 꺼짐 + 안내 · 이음새 체크리스트 · 엔딩을 켜면 경고 · 내보내기 시작 · ko · axe 라이트/다크 · 휴대폰 390px (자기 계정을 만든다)
+ORDER.push('178-media-tpl-loop'); Object.assign(NEEDS, { '178-media-tpl-loop': [] });
+// Media Lab 이벤트 효과음 (S8): 효과음을 켜면(direction.sfx) 내보낸 영상에 소리 트랙이 생기고 길이가 영상과 같다 · 끄면(기본) 소리 트랙이 없다 (공유 계정의 E2E Car로)
+ORDER.push('180-media-sfx'); Object.assign(NEEDS, { '180-media-sfx': ['03-signup', '04-handle', '10-upload-publish'] });

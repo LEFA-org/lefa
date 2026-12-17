@@ -2,6 +2,8 @@
 export * from './schema';
 export * from './camera';
 export * from './evaluate';
+export * from './motion-engine';
+export * from './arrival';
 export * from './text';
 export * from './credit';
 export * from './ops';
@@ -11,6 +13,7 @@ export * from './motion-edit';
 export * from './submodel-directions';
 export * from './media-clip';
 export * from './lighting';
+export * from './light-keys';
 export * from './viewport';
 export * from './part-labels';
 export * from './part-effects';
@@ -60,5 +63,10 @@ export * from './still-view';
 export * from './image-text';
 // 이미지 모드 보정 (Retouch): 프리셋 8개 · 값 · applyRetouch (미리보기 · 내보내기 · 썸네일이 같은 함수)
 export * from './retouch';
+// 프레임 후처리 (S6): 비네트 · 그레인 · 플래시 — framePost(미리보기 · 내보내기가 같은 값)
+export * from './post';
 // 브랜드 엔딩 크레딧 (outro): 영상 끝에 1.5초 카드를 덧붙이는 순수 함수 (내보내기 · 카드 그림이 같이 쓴다)
 export * from './outro';
+export * from './exploded';
+// 이벤트 효과음 일정 (S8)
+export * from './audio-events';

@@ -403,6 +403,23 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       expect('retouch' in ((await row(id)).snapshot as object)).toBe(false);
       expect((await row(id)).snapshot).toEqual(plain);
     });
+    it('post (S6): a video project saves and reloads the frame-effects field as is (jsonb, no migration), out-of-range is refused, a copy and the frozen export keep it, and without it nothing is stored', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      expect((await save(id, snap, 1)).data).toEqual({ ok: true, revision: 2 });
+      expect('post' in ((await row(id)).snapshot as object)).toBe(false);
+      const on = { ...snap, post: { vignette: 0.6, grain: 0.35, flash: 0.8 } };
+      expect((await save(id, on, 2)).data).toEqual({ ok: true, revision: 3 });
+      expect(((await row(id)).snapshot as ProjectSnapshot).post).toEqual(on.post);
+      expect((await load(id, who.a)).data.snapshot.post).toEqual(on.post);
+      expect((await save(id, { ...on, post: { grain: 2 } }, 3)).data).toMatchObject({ ok: false, code: 'invalid' });
+      expect(await row(id)).toMatchObject({ revision: 3 });
+      const dup = (await rpc('media-projects', 'duplicateMediaProject', [id], who.a)).data;
+      expect((await load(dup.id, who.a)).data.snapshot.post).toEqual(on.post);
+      const { freezeSnapshot } = await import('../src/lib/media-export-jobs');
+      const fz = freezeSnapshot((await load(id, who.a)).data.snapshot);
+      expect(fz.ok && fz.snapshot.post).toEqual(on.post);
+    });
     it('someone else gets 404 for the editor', async () => {
       const id = await imageProject();
       expect((await load(id, who.b)).notFound).toBe(true);

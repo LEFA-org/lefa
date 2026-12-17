@@ -1,0 +1,16 @@
+/* Media Lab 템플릿 개편 S4 (설계 F9): Infinite Loop의 Loop 묶음 — Variant + 루프 이음새 점검. loop-section.tsx가 불러온다. 모서리 12 · 간격 4의 배수 · 폰은 누르는 것 44px 이상 */
+.lf-lp { display: flex; flex-direction: column; gap: 16px; }
+.lf-lp-sec { display: flex; flex-direction: column; gap: 8px; }
+.lf-lp-label { color: var(--color-text-primary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.lf-lp-cap { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.lf-lp-cap--soft { font-size: 12px; line-height: 16px; }
+.lf-lp-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--ed-line, var(--color-border-subtle)); background: var(--ed-surface-2, var(--color-bg-surface-2)); }
+.lf-lp-card[data-state='warn'] { border-color: var(--color-feedback-warning); background: var(--color-feedback-warning-bg); }
+.lf-lp-card__head { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; }
+.lf-lp-card[data-state='ok'] .lf-lp-card__head > svg { color: var(--color-feedback-success); }
+.lf-lp-card[data-state='warn'] .lf-lp-card__head > svg { color: var(--color-feedback-warning); }
+.lf-lp-badge { margin-left: auto; padding: 2px 8px; border-radius: 8px; font-size: 12px; line-height: 16px; background: var(--color-bg-surface-3, transparent); color: var(--color-text-secondary); }
+/* 세 칩은 같은 폭으로 나눠 갖고 긴 이름("Expand and collapse")은 줄을 바꾼다 — 칸 밖으로 나가지 않는다 */
+.lf-lp .ult-segmented { max-width: 100%; }
+.lf-lp .ult-segmented__item { flex: 1 1 0; min-width: 0; height: auto; min-height: 40px; padding: 6px 8px; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 16px; font-size: 13px; }
+@media (max-width: 480px) { .lf-lp .ult-segmented__item { min-height: 44px; } }

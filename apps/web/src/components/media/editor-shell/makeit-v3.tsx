@@ -11,7 +11,7 @@ import { BG_NAME } from '@/lib/media/labels';
 import { OUTRO_CONFIG } from '@api/lib/media-outro-config';
 import { TPLV3_SHELL_CONFIG } from '@api/lib/media-tplv3-shell-config';
 import { backgroundScope, findTemplate, templateMetaOf, outroDefaultOn, sortedScenes, updateScene, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
-import { findStyle, styleOf } from '@api/lib/media-scene/style';
+import { findStyle, styleOf, previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
 import { tourState } from '@api/lib/media-scene/tour';
 import { musicOf, endingLineOf } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
@@ -22,6 +22,7 @@ import { FEEL_SLUGS, type AtmosphereSlug, type FeelSlug } from '@api/lib/media-t
 import { useShellContext, type Shell } from './useShell';
 import { TemplateGalleryContent, templateMemo } from './gallery';
 import { MovedNote } from './moved-note';
+import { LoopBody, hasLoopGroup } from './loop-section';
 import { AspectPicker, StoryboardPart } from './template-parts';
 import { sceneName } from '@/lib/media/scene-name';
 import { TourBody, TourPicker, hasTourGroup } from './tour-section';
@@ -40,7 +41,7 @@ function rememberedOpen(slug: string | null): V3Id | null | undefined {
 }
 function rememberOpen(slug: string | null, id: V3Id | null) { try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 */ } }
 /** 처음 열 때 펼쳐 두는 묶음 (기억이 먼저): 설명서 홍보는 엔딩 문구(Text), 조립이 있는 쇼케이스는 "Build the model first"가 있는 Motion, 모델 투어는 Highlights */
-const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'instructions-promo-light': 'words', 'hero-reveal': 'highlights' };
+const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'instructions-promo-light': 'words', 'hero-reveal': 'highlights', 'infinite-loop': 'motion' };
 
 const MOOD_NAME: Record<AtmosphereSlug, string> = { midnight: 'Midnight', pure: 'Pure', motorsport: 'Motorsport', 'golden-hour': 'Golden Hour', industrial: 'Industrial' };
 const MOOD_DESC: Record<AtmosphereSlug, string> = {
@@ -178,11 +179,11 @@ function MotionBody({ sh }: { sh: Shell }) {
         options={FEEL_SLUGS.map((f) => ({ value: f, label: t(FEEL_NAME[f]) }))}
         onValueChange={(v) => { if (v === feelOf(s)) return; const r = ed.apply((x) => applyFeel(x, v)); if (r.ok) done(t('Feel: {name}', { name: t(FEEL_NAME[v]) })); else edit((x) => applyFeel(x, v)); }} /></div>
       <p className="lf-caption" data-testid="feel-desc">{t(FEEL_DESC[feel])}</p>
-      {variants.length > 0 && <>
+      {variants.length > 0 && !hasLoopGroup(sh) && <>
         <span className="lf-mi-rowhead" id={`${uid}-var`}><span className="lf-mi-label">{t('Variant')}</span><span className="lf-v3-tplbadge"><Clapperboard size={14} aria-hidden />{t('This template')}</span></span>
         <div className="lf-style__chips" role="group" aria-labelledby={`${uid}-var`} data-testid="variant-chips">
           {variants.map((v) => (
-            <Chip key={v.slug} selected={variant === v.slug} onClick={() => { if (v.slug === variantOf(s)) return; const r = ed.apply((x) => setVariant(x, v.slug)); if (r.ok) done(t('Variant: {name}', { name: t(v.name) })); }} data-variant={v.slug}>
+            <Chip key={v.slug} selected={variant === v.slug} onClick={() => { if (v.slug === variant) return; if (!tpl) return; edit((x) => ({ ok: true as const, snapshot: previewTemplateSwitchStyled(x, tpl.slug, { model: sh.modelInfo, hasBuildSteps: !!sh.p.model?.steps, variant: v.slug }).snapshot })); done(t('Variant: {name}', { name: t(v.name) })); }} data-variant={v.slug}>
               {t(v.name)}{meta.defaults.variant === v.slug && <span className="lf-style__tag lf-v3-rec">{t('Recommended')}</span>}
             </Chip>
           ))}
@@ -195,6 +196,7 @@ function MotionBody({ sh }: { sh: Shell }) {
             onClick={() => { const r = ed.apply((x) => { let y = x; for (const op of [(z: ProjectSnapshot) => applyFeel(z, null), (z: ProjectSnapshot) => setVariant(z, null), (z: ProjectSnapshot) => applyAtmosphere(z, null)]) { const o = op(y); if (o.ok) y = o.snapshot; } return { ok: true, snapshot: y }; }); if (r.ok) done(t('Back to the template’s look and moves')); }}>{t('Reset')}</Button>
         </div>
       )}
+      {hasLoopGroup(sh) && <><hr className="lf-tr-hr" /><LoopBody /></>} {/* Infinite Loop: Variant와 이음새 점검은 S4의 Loop 본문이 맡는다 */}
       {hasBuildGroup(sh) && <><hr className="lf-tr-hr" /><BuildBody sh={sh} /></>}
     </div>
   );

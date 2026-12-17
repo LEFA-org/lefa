@@ -13,6 +13,7 @@ import {
   sampleFramePlan, unverifiedClaims, type QualityInput, type QualityItem, type QualityRule,
 } from '../src/lib/media-scene/quality';
 import { runExportChecks, checkInput } from '../src/lib/media-export';
+import { skippedChecksOf } from '../src/lib/media-scene/templates';
 
 const B: Bounds = { min: [-156, 0, -105.5], max: [156, 243, 105.5] };
 const seen: QualityItem[] = [];
@@ -40,7 +41,8 @@ describe('fresh template projects', () => {
     for (const t of MEDIA_TEMPLATES) for (const aspect of MEDIA_ASPECTS) {
       const r = check(build(t.slug, aspect));
       expect(r.items.filter((x) => x.severity === 'rework'), `${t.slug} ${aspect}`).toEqual([]);
-      expect(r.score.possible).toBe(100);
+      // 점검을 건너뛰는 템플릿(checks.skip — Exploded View의 리듬, Infinite Loop의 엔딩 · 리듬)은 그 묶음이 점수에서 빠진다
+      if (skippedChecksOf(t.slug).length) expect(r.score.possible, `${t.slug} ${aspect}`).toBeLessThan(100); else expect(r.score.possible).toBe(100);
       expect(r.score.points).toBeGreaterThanOrEqual(CHECK_CONFIG.passMark);
       expect(r.notChecked).toEqual(['blank_frame']);
     }

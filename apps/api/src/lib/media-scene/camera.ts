@@ -523,5 +523,11 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     ps.push(p); frames.push(f);
   }
   const m = ps.length;
-  return ps.map((p, i) => kf(frames[i]!, pose(p, steady ? steady(az0 + sweep * p) : farthest(i ? (ps[i - 1]! + p) / 2 : p, i < m - 1 ? (p + ps[i + 1]!) / 2 : p)), 'linear'));
+  // 닫힌 궤도 (한 바퀴 − 한 칸, 무한 루프의 Orbit): 마지막 키프레임(예 358°)과 첫 키프레임(0°)은 각도로 한 칸 차이인데, 거리를 각자 한쪽 창으로만 맞추면 그 한 칸에 창 사이의 차이가 몰려 이음새가 튄다.
+  // 그래서 첫 키프레임은 앞뒤 대칭 창으로, 마지막 키프레임은 이전 키프레임 ~ 첫 키프레임(360°) 사이를 각도로 보간한다 — 거리가 방위각의 주기 함수가 된다. 한 바퀴가 아니면 예전 그대로
+  const stepDeg = Math.abs(sweep) / Math.max(1, last); const gapDeg = 360 - Math.abs(sweep);
+  const closed = preset === 'orbit' && !steady && m > 2 && Math.abs(sweep) > 300 && gapDeg > 0 && gapDeg <= 1.5 * stepDeg;
+  const Ds = ps.map((p, i) => (steady || (closed && i >= m - 1) ? 0 : farthest(i ? (ps[i - 1]! + p) / 2 : closed ? -ps[1]! / 2 : p, i < m - 1 ? (p + ps[i + 1]!) / 2 : p)));
+  if (closed) { const a = Math.abs(sweep) * ps[m - 2]!; Ds[m - 1] = lerp(Ds[m - 2]!, Ds[0]!, (Math.abs(sweep) - a) / (360 - a)); }
+  return ps.map((p, i) => kf(frames[i]!, pose(p, steady ? steady(az0 + sweep * p) : Ds[i]!), 'linear'));
 }
