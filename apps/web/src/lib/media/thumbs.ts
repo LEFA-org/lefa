@@ -165,14 +165,15 @@ export function renderTemplateThumb(o: TemplateThumbInput): Promise<string> {
 /**
  * 장면 그림의 키: 그 장면 · 그 때 보이는 글자 · 비율 · 작품 글 · 글자의 언어(locale — 글자를 그릴 때)가 바뀌면 바뀐다 (짧은 해시).
  * 카메라 경로(Quick "Camera path")가 있는 장면은 경로를 쓸 수 있는지(steerTrack problem — 끝 디테일 칸이 꺼졌는지 · 없어졌는지)도 본다:
- * 그 칸을 끄거나 바꾸면 장면은 그대로인데 카메라가 Auto로 돈다. 경로가 없는 장면의 키는 예전과 같다
+ * 그 칸을 끄거나 바꾸면 장면은 그대로인데 카메라가 Auto로 돈다. 이미지 보정(snapshot.retouch)도 본다. 경로 · 보정이 없는 장면의 키는 예전과 같다
  */
 export function sceneThumbKey(snapshot: ProjectSnapshot, sceneId: string, size: Size, withText = false, locale = '', frame: number | null = null): string {
   const sc = snapshot.scenes.find((x) => x.id === sceneId);
   const end = sc ? sc.startFrame + sc.durationFrames : 0;
   const texts = sc ? snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.startFrame < end && c.startFrame + c.durationFrames > sc.startFrame) })) : [];
   const steer = sc?.cameraTrack.options.path ? [steerTrack(snapshot, sc).problem ?? 'ok'] : []; // 시점(D10)의 모델 안 · 화면 밖은 시점 값 자체가 키에 있어 따로 보지 않는다
-  const text = JSON.stringify([sc, snapshot.aspect, snapshot.work, snapshot.direction?.frontYawDeg ?? null, texts, ...steer]);
+  const retouch = snapshot.retouch ? [snapshot.retouch] : []; // 이미지 보정(Retouch)이 썸네일에도 보이게 — 없으면 키는 예전과 같다
+  const text = JSON.stringify([sc, snapshot.aspect, snapshot.work, snapshot.direction?.frontYawDeg ?? null, texts, ...steer, ...retouch]);
   let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return ['scene', sceneId, `${size.width}x${size.height}`, withText ? `text${locale ? `:${locale}` : ''}` : '', (h >>> 0).toString(36), text.length, ...(frame === null ? [] : [`f${frame}`])].join('|');
 }

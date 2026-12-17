@@ -14,6 +14,7 @@ import { fitInside, type Size } from '@api/lib/media-layout';
 import { drawMedia } from '@/lib/media/draw-media';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
 import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { retouchCanvas } from '@/lib/media/retouch-paint';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
 import '@/styles/media-w1b.css';
@@ -142,7 +143,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     const gl = model?.m.viewer.renderer.domElement;
     const s = gl && gl.width && gl.height ? { width: gl.width, height: gl.height } : { width: Math.round(box.width * 2), height: Math.round(box.height * 2) };
     if (c.width !== s.width || c.height !== s.height) { c.width = s.width; c.height = s.height; }
-    const ctx = c.getContext('2d')!; const bg = BACKGROUNDS[e.environment.background];
+    // 이미지 모드는 보정(Retouch)이 매번 화소를 읽으니 처음부터 willReadFrequently로 연다 (getContext의 옵션은 처음 부른 때만 먹는다)
+    const ctx = c.getContext('2d', still ? { willReadFrequently: true } : undefined)!; const bg = BACKGROUNDS[e.environment.background];
     ctx.clearRect(0, 0, s.width, s.height); bg.paint(ctx, s);
     if (e.kind === 'media') {
       const img = e.media?.assetId ? images.current.get(e.media.assetId) : null;
@@ -155,6 +157,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     } else if (model && gl) {
       model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' });
     }
+    // 이미지 보정(Retouch): 배경 + 사진 · 3D까지 그린 직후 (글자 · 로고는 이 캔버스 위 DOM이라 보정을 받지 않는다) — 내보내기(scene-render paintFrame)와 같은 함수
+    if (e.retouch) { try { retouchCanvas(ctx, s, e.retouch); } catch (err) { console.warn('Retouch could not read the preview', err); } }
   };
   const drawRef = useRef(draw); drawRef.current = draw;
 
