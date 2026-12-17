@@ -183,7 +183,7 @@ export default {
     await open(m, id, title);
     expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the phone editor scrolls sideways');
     await phoneTab(m, 'Words');
-    let sheet = m.getByRole('dialog', { name: 'Words' }); await sheet.waitFor(); await settle(m);
+    let sheet = m.getByRole('dialog', { name: process.env.E2E_TPL_V3 === '0' ? 'Words' : 'Text' }); await sheet.waitFor(); await settle(m);
     await sheet.getByTestId('mi-closing-tools').scrollIntoViewIfNeeded();
     for (const [n, h, w] of await sheet.locator('[data-testid="mi-closing-tools"] button, [data-testid="mi-closing-link-remove"]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid'), e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `phone ${n} is ${w}×${h}px`);
     expect((await sheet.locator('.lf-mi-closing__head .ult-choice').boundingBox()).height >= 44, 'the phone Closing line switch is under 44px');
@@ -198,7 +198,7 @@ export default {
     for (const [n, h, w] of await m.locator('[data-testid="quick-text-tools"] button').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid'), e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `phone toolbar ${n} is ${w}×${h}px`);
     expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the phone preview toolbar scrolls sideways');
     await m.getByTestId('quick-text-edit').tap();
-    sheet = m.getByRole('dialog', { name: 'Words' }); await sheet.waitFor();
+    sheet = m.getByRole('dialog', { name: process.env.E2E_TPL_V3 === '0' ? 'Words' : 'Text' }); await sheet.waitFor();
     await m.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'mi-closing-line', null, { timeout: 5000 });
     await sheet.getByTestId('mi-closing-remove').tap();
     const mt = m.locator('.ult-toast').filter({ hasText: 'Text removed' }); await mt.waitFor();

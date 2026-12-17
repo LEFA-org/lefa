@@ -132,7 +132,9 @@ export default {
     expect((await p.getByTestId(`mi-${miGroup('tour')}`).innerText()).includes('Set by you'), 'no Set by you badge on Layout');
     await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="strip-scene"]')].some((e) => /Front and size/.test(e.getAttribute('aria-label') ?? e.textContent ?? '')), null, { timeout: 15000 });
     if (TPL_V3) await p.getByTestId('mi-highlights-toggle').click(); // 새 화면은 묶음이 접혀야 한 줄 값이 보인다
-    expect(await p.locator(`[data-testid="mi-${miGroup('tour')}"] .lf-mi-group__sum`).innerText() === 'Walk · 2 close-ups', 'the Tour summary does not follow');
+    { const sum = await p.locator(`[data-testid="mi-${miGroup('tour')}"] .lf-mi-group__sum`).innerText();
+      // 새 화면의 Highlights 한 줄 값은 "2 close-ups · Set by you" (배치 이름은 펼친 본문에서 본다)
+      expect(TPL_V3 ? /^2 close-ups · /.test(sum) : sum === 'Walk · 2 close-ups', `the Tour summary does not follow: ${sum}`); }
     if (TPL_V3) await p.getByTestId('mi-highlights-toggle').click();
     await shot(p, 'walk');
     await tour(p).getByTestId('tour-reset').click(); await saved(p);
