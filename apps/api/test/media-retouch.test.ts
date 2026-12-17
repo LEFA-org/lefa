@@ -1,7 +1,7 @@
 // 이미지 모드 보정 (Retouch, 순수 · DB 없음): 프리셋 8개 · applyRetouch(방향 · 해상도 무관 · 알파) · 검증 · evaluate 전달 · 복제 · 템플릿 이어받기 · sameContent
 import { describe, expect, it } from 'vitest';
 import {
-  applyRetouch, applyTemplate, evaluate, isNeutralRetouch, presetRetouch, RETOUCH_PRESET_IDS, RETOUCH_PRESET_NAMES, sameContent, setRetouchAmount, setRetouchPreset, stillSnapshot, STILL_FRAME,
+  applyRetouch, applyTemplate, evaluate, isNeutralRetouch, presetRetouch, retouchAmountFromPercent, retouchBaseKey, retouchLabel, retouchPercent, selectedRetouchPreset, updateScene, RETOUCH_PRESET_IDS, RETOUCH_PRESET_NAMES, sameContent, setRetouchAmount, setRetouchPreset, stillSnapshot, STILL_FRAME,
   validateSnapshot, withRetouch, type ProjectSnapshot, type Retouch, type RetouchPixels, type RetouchPresetId,
 } from '../src/lib/media-scene';
 import { buildProjectFromTemplate } from '../src/lib/media-scene';
@@ -138,6 +138,53 @@ describe('원본 · 지우기 · 세기', () => {
     expect(setRetouchPreset(half, 'cool').retouch!.amount).toBe(1);
     expect(setRetouchAmount(half, 7).retouch!.amount).toBe(1);
     expect(setRetouchAmount(still(), 0.3).retouch).toBeUndefined();
+  });
+});
+
+describe('화면 조각 (Retouch 패널): 선택 표시 · 슬라이더 값 · 머리글 한 줄', () => {
+  it('고른 타일: 보정이 없으면 original, 프리셋이면 그것, 직접 고친 값이면 아무것도 아님', () => {
+    expect(selectedRetouchPreset(undefined)).toBe('original');
+    for (const id of RETOUCH_PRESET_IDS.filter((x) => x !== 'original')) expect(selectedRetouchPreset(setRetouchPreset(still(), id).retouch)).toBe(id);
+    expect(selectedRetouchPreset({ ...preset('mono'), preset: null })).toBeNull();
+    expect(selectedRetouchPreset({ ...preset('mono'), preset: 'gone' })).toBeNull();
+  });
+  it('프리셋을 고르면 스냅샷이 바뀌고(값 묶음 · 세기 1), 같은 것을 또 골라도 내용은 같다', () => {
+    const s = still();
+    for (const id of RETOUCH_PRESET_IDS.filter((x) => x !== 'original')) {
+      const on = setRetouchPreset(s, id); expect(sameContent(on, s), id).toBe(false); expect(on.retouch).toEqual(presetRetouch(id)); expect(validateSnapshot(on).ok).toBe(true);
+    }
+    expect(sameContent(setRetouchPreset(setRetouchPreset(s, 'warm'), 'warm'), setRetouchPreset(s, 'warm'))).toBe(true);
+    // 프리셋 → 다른 프리셋 → Original: 마지막에는 필드가 없다
+    const back = setRetouchPreset(setRetouchPreset(setRetouchPreset(s, 'vignette'), 'cool'), 'original');
+    expect('retouch' in back).toBe(false); expect(sameContent(back, s)).toBe(true);
+  });
+  it('슬라이더 퍼센트 ↔ 세기: 0~100 정수 ↔ 0..1 (소수 둘째 자리), 범위 밖 · 숫자가 아닌 값은 안으로', () => {
+    expect(retouchAmountFromPercent(0)).toBe(0); expect(retouchAmountFromPercent(60)).toBe(0.6); expect(retouchAmountFromPercent(100)).toBe(1);
+    expect(retouchAmountFromPercent(-5)).toBe(0); expect(retouchAmountFromPercent(250)).toBe(1); expect(retouchAmountFromPercent(Number.NaN)).toBe(1);
+    expect(retouchAmountFromPercent(33.3)).toBe(0.33);
+    expect(retouchPercent(undefined)).toBe(0); expect(retouchPercent(preset('warm', 0.6))).toBe(60);
+    for (let p = 0; p <= 100; p++) expect(retouchPercent({ ...preset('warm'), amount: retouchAmountFromPercent(p) })).toBe(p); // 왕복
+    // 슬라이더로 만든 값이 저장 검증을 통과하고, 끄는 동안 같은 값이면 같은 객체
+    const on = setRetouchAmount(setRetouchPreset(still(), 'spotlight'), retouchAmountFromPercent(35));
+    expect(on.retouch!.amount).toBe(0.35); expect(validateSnapshot(on).ok).toBe(true);
+    expect(setRetouchAmount(on, retouchAmountFromPercent(35))).toBe(on);
+  });
+  it('머리글 한 줄: 보정 없음은 null(Original), 프리셋은 영어 이름 + %, 직접 고친 값은 이름 없이 %', () => {
+    expect(retouchLabel(undefined)).toBeNull();
+    expect(retouchLabel(setRetouchAmount(setRetouchPreset(still(), 'warm'), 0.6).retouch)).toEqual({ name: 'Warm', pct: 60 });
+    expect(retouchLabel({ ...preset('mono', 0.4), preset: null })).toEqual({ name: null, pct: 40 });
+  });
+  it('타일 바탕의 키: 보정 · 글자가 바뀌어도 같고, 사진 · 카메라 · 배경 · 조명 · 비율 · 앞면이 바뀌면 다르다', () => {
+    const s = still(); const k = retouchBaseKey(s);
+    expect(retouchBaseKey(setRetouchPreset(s, 'vivid'))).toBe(k);
+    expect(retouchBaseKey({ ...s, work: { ...s.work, title: 'Another' } })).toBe(k);
+    expect(retouchBaseKey(JSON.parse(JSON.stringify(s)))).toBe(k);
+    const sc = s.scenes[0]!;
+    const swap = updateScene(s, sc.id, { assetRefs: ['p2'] }); expect(swap.ok && retouchBaseKey(swap.snapshot)).not.toBe(k);
+    const bg = updateScene(s, sc.id, { environment: { ...sc.environment, background: sc.environment.background === 'sky' ? 'warm_paper' : 'sky' } }); expect(bg.ok && retouchBaseKey(bg.snapshot)).not.toBe(k);
+    const light = updateScene(s, sc.id, { environment: { ...sc.environment, lighting: { ...sc.environment.lighting, intensity: sc.environment.lighting.intensity + 0.3 } } }); expect(light.ok && retouchBaseKey(light.snapshot)).not.toBe(k);
+    expect(retouchBaseKey({ ...s, aspect: '1:1' })).not.toBe(k);
+    expect(retouchBaseKey({ ...s, direction: { ...(s.direction as object), frontYawDeg: 90 } as ProjectSnapshot['direction'] })).not.toBe(k);
   });
 });
 

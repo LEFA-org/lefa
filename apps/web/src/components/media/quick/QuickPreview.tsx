@@ -13,8 +13,9 @@ import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { drawMedia } from '@/lib/media/draw-media';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
-import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
+import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, retouchBaseKey, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 import { retouchCanvas } from '@/lib/media/retouch-paint';
+import { publishRetouchBase, registerRetouchRedraw, retouchBaseWanted } from '@/lib/media/retouch-tiles';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
 import '@/styles/media-w1b.css';
@@ -146,21 +147,25 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     // 이미지 모드는 보정(Retouch)이 매번 화소를 읽으니 처음부터 willReadFrequently로 연다 (getContext의 옵션은 처음 부른 때만 먹는다)
     const ctx = c.getContext('2d', still ? { willReadFrequently: true } : undefined)!; const bg = BACKGROUNDS[e.environment.background];
     ctx.clearRect(0, 0, s.width, s.height); bg.paint(ctx, s);
+    let drawn = false; // 사진 · 3D가 실제로 그려졌는지 (보정 패널의 타일 바탕으로 넘길 만한 프레임인지)
     if (e.kind === 'media') {
       const img = e.media?.assetId ? images.current.get(e.media.assetId) : null;
       const vid = e.media?.assetId && e.media.video ? videos.current.get(e.media.assetId) : null;
       if (vid && e.media?.video && Math.abs(vid.currentTime - e.media.video.seconds) > 1 / 60 && !vid.seeking) vid.currentTime = e.media.video.seconds;
       const src = img?.complete && img.naturalWidth ? { el: img, w: img.naturalWidth, h: img.naturalHeight } : vid && vid.readyState >= 2 && vid.videoWidth ? { el: vid, w: vid.videoWidth, h: vid.videoHeight } : null;
       if (src) {
-        drawMedia(ctx, src.el, { width: src.w, height: src.h }, e.media ?? { fit: 'fill', zoom: 1 }, s);
+        drawMedia(ctx, src.el, { width: src.w, height: src.h }, e.media ?? { fit: 'fill', zoom: 1 }, s); drawn = true;
       }
     } else if (model && gl) {
-      model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' });
+      model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' }); drawn = true;
     }
+    // 보정 패널(Retouch)이 열려 있으면 타일 바탕으로 보정 전 그림을 작게 넘긴다 (사진이 바뀔 때만 실제로 받는다)
+    if (still && drawn && retouchBaseWanted()) publishRetouchBase(c, retouchBaseKey(snapshot), e.kind === 'media' ? 'photo' : 'model');
     // 이미지 보정(Retouch): 배경 + 사진 · 3D까지 그린 직후 (글자 · 로고는 이 캔버스 위 DOM이라 보정을 받지 않는다) — 내보내기(scene-render paintFrame)와 같은 함수
     if (e.retouch) { try { retouchCanvas(ctx, s, e.retouch); } catch (err) { console.warn('Retouch could not read the preview', err); } }
   };
   const drawRef = useRef(draw); drawRef.current = draw;
+  useEffect(() => registerRetouchRedraw(() => drawRef.current()), []);
 
   // 카메라 · 조립 단계를 뷰어에, 다 그리면 합성
   useEffect(() => {

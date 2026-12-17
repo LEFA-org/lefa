@@ -2,6 +2,7 @@
 // 순수 — 웹 미리보기 · 내보내기 · 썸네일이 같은 applyRetouch를 부른다 (CLAUDE.md "미리보기와 내보내기는 같은 순수 함수"). 서버 전용 import 금지.
 // 숫자는 모두 ../media-retouch-config (TBD). 프리셋 = 이 필드의 값 묶음이라 프리셋 표를 나중에 고쳐도 저장한 이미지는 안 바뀐다
 import { RETOUCH_CONFIG } from '../media-retouch-config';
+import type { ProjectSnapshot } from './schema';
 
 /** 스포트라이트: 빛이 모이는 자리 (x, y는 0..1 = 화면 비율, size = 그대로 두는 반지름 · 짧은 변 단위), strength = 바깥을 얼마나 어둡게 */
 export type RetouchSpot = { x: number; y: number; size: number; strength: number };
@@ -62,6 +63,25 @@ export function setRetouchAmount<S extends { retouch?: Retouch }>(s: S, amount: 
 export function isNeutralRetouch(r: Retouch | null | undefined): boolean {
   if (!r || r.amount <= 0) return true;
   return r.brightness === 0 && r.contrast === 0 && r.saturation === 0 && r.warmth === 0 && r.fade === 0 && r.vignette === 0 && !(r.spot && r.spot.strength > 0);
+}
+
+/** 세기를 슬라이더 퍼센트(0~100, 정수)로 — 보정이 없으면 0 */
+export const retouchPercent = (r: Retouch | null | undefined): number => (r ? Math.round(clamp(r.amount, RETOUCH_CONFIG.ranges.amount.min, RETOUCH_CONFIG.ranges.amount.max) * 100) : 0);
+/** 화면에서 골라진 타일: 보정이 없으면 'original', 직접 고친 값(preset null · 모르는 id)이면 null (아무 타일도 선택 표시를 하지 않는다) */
+export const selectedRetouchPreset = (r: Retouch | null | undefined): RetouchPresetId | null => (!r ? 'original' : r.preset && isRetouchPreset(r.preset) && r.preset !== 'original' ? r.preset : null);
+/** 닫힌 머리글의 한 줄 재료 (영어 이름 + 세기 %): 보정 없음이면 null → "Original". 직접 고친 값은 이름 없이 세기만 */
+export const retouchLabel = (r: Retouch | null | undefined): { name: string | null; pct: number } | null => (!r ? null : { name: selectedRetouchPreset(r) ? RETOUCH_PRESET_NAMES[selectedRetouchPreset(r)!] : null, pct: retouchPercent(r) });
+/** 슬라이더 퍼센트(숫자가 아니거나 범위 밖이어도 안으로)를 세기(0..1, 소수 둘째 자리)로 */
+export const retouchAmountFromPercent = (pct: number): number => (Number.isFinite(pct) ? Math.round(clamp(pct / 100, RETOUCH_CONFIG.ranges.amount.min, RETOUCH_CONFIG.ranges.amount.max) * 100) / 100 : RETOUCH_CONFIG.ranges.amount.max);
+
+/**
+ * 타일 그림을 다시 그려야 하는지의 키: 보정을 뺀 "그림 입력"만 본다 — 장면(사진 · 카메라 · 빛 · 배경) · 비율 · 앞면.
+ * 보정 · 글자 · 로고가 바뀌어도 키는 그대로라 타일이 다시 계산되지 않는다 (타일은 보정 전 그림에서 만든다). 같은 그림이면 같은 키
+ */
+export function retouchBaseKey(s: ProjectSnapshot): string {
+  const text = JSON.stringify([s.scenes, s.aspect, s.direction?.frontYawDeg ?? null]);
+  let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return `${s.aspect}|${(h >>> 0).toString(36)}|${text.length}`;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

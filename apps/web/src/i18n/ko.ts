@@ -181,3 +181,4 @@ import { studioUiC } from './ko/studio-ui-c'; Object.assign(ko, studioUiC); // �
 import { mediaUiB } from './ko/media-ui-b'; Object.assign(ko, mediaUiB); // 한국어 후속: UI를 바꿔 자연스러워진 곳 (글자 움직임 칸 · 카드 안내 · 크레딧 틀 · 템플릿 장면 설명)
 import { mediaImage } from './ko/media-image'; Object.assign(ko, mediaImage); // Media Lab 이미지 모드: Type 단계 · 이미지 Setup · 이미지 편집기 · 이미지 내보내기
 import { mediaImageText } from './ko/media-image-text'; Object.assign(ko, mediaImageText); // Media Lab 이미지 모드 글자 패널: 글꼴 · 글자 색 (D25)
+import { mediaRetouch } from './ko/media-retouch'; Object.assign(ko, mediaRetouch); // Media Lab 이미지 모드 보정: Retouch 묶음 · 배경 · 조명 · 로고 · 브랜드

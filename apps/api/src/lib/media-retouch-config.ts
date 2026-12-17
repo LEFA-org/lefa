@@ -32,6 +32,17 @@ export const RETOUCH_CONFIG = {
     /** 스포트: size의 featherIn배 안은 그대로, featherOut배 밖은 가장 어둡다 (smoothstep) */
     spot: { featherIn: 0.7, featherOut: 1.5 },
   },
+  /** 화면(Retouch 패널): 타일 · 세기 슬라이더. TBD */
+  ui: {
+    /** 타일 그림의 긴 변 (px) — 한 번 계산해 캐시한다. 작게 두어 프리셋 8개를 사진이 바뀔 때마다 다시 그려도 부담이 없다 */
+    tileLongPx: 240,
+    /** 타일 캐시에 기억하는 사진(키) 수 — 넘으면 오래된 것부터 버린다 */
+    tileCacheMax: 6,
+    /** 3D 모델 소스: 처음 몇 번의 그림(모델이 올라오는 중)까지 타일 바탕으로 다시 가져올지 */
+    modelCaptures: 4,
+    /** 세기 슬라이더 단계 (%) */
+    amountStepPct: 1,
+  },
   /** 프리셋 8개 (표시 순서 = 이 순서). 첫 번째 Original은 보정 없음 (필드를 지운다). 영어 이름이 번역 키 */
   presets: {
     original: null,
