@@ -22,6 +22,9 @@ import { useRoot } from '@/lib/root';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { carouselEstimateMB, carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate, techniqueOf } from '@api/lib/media-scene';
+import { OUTRO_CONFIG } from '@api/lib/media-outro-config';
+import { outroFit, outroFrames, outroLogoOf } from '@api/lib/media-scene/outro';
+import { OutroGroup } from './OutroGroup';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
@@ -59,6 +62,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   const [quality, setQuality] = useState<ExportQuality>(DEFAULT_EXPORT.quality);
   const [fps, setFps] = useState<ExportFps>((EXPORT_FPS as readonly number[]).includes(d.snapshot.fps) ? d.snapshot.fps as ExportFps : DEFAULT_EXPORT.fps);
   const [rights, setRights] = useState(false);
+  // 브랜드 엔딩 크레딧: 켬이 기본 (누구나 끌 수 있다 · 마지막 선택은 기억하지 않는다), 내 로고는 브랜드 프리셋의 로고가 있을 때만
+  const [outroOn, setOutroOn] = useState<boolean>(OUTRO_CONFIG.defaultOn); const [outroLogo, setOutroLogo] = useState(false);
   // undefined = 아직 조사 중, null = 조사하지 못함 (경고만)
   const [cap, setCap] = useState<ExportCapability | null | undefined>(undefined);
   const [busy, setBusy] = useState<ActiveJob | null>(null);
@@ -81,10 +86,14 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   const slideSize = isCarouselAspect(aspect) ? carouselSize(aspect) : null;
   const aspects = carousel ? MEDIA_ASPECTS.filter(isCarouselAspect) : MEDIA_ASPECTS;
   const newer = !!p.work && !!p.model?.revisionId && !!p.work.currentRevisionId && p.work.currentRevisionId !== p.model.revisionId;
+  // 엔딩: 영상만. 길이가 한도를 넘거나 장면이 가득이면 못 붙인다 (옵션을 끄고 이유 한 줄 — 끄면 옛 엔딩 카드로 내보낸다)
+  const fit = useMemo(() => outroFit(snap), [snap]);
+  const logoId = useMemo(() => outroLogoOf(snap, d.assets), [snap, d.assets]);
+  const lefaOn = kind === 'video' && outroOn && fit.ok; const logoOn = lefaOn && outroLogo && !!logoId;
   const result = useMemo(() => runExportChecks(checkInput(snap, {
     aspect, requested: { format, quality, fps }, assets: d.assets, model: p.model ? { version: p.model.version, newer } : null,
-    rightsConfirmed: rights, capability: cap ?? null, usage,
-  })), [snap, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer]);
+    rightsConfirmed: rights, capability: cap ?? null, usage, extraFrames: lefaOn ? outroFrames(snap.fps) : 0,
+  })), [snap, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer, lefaOn]);
   // 표본 프레임 (계획 3.4): 시작 전에 저해상도 몇 장을 이 탭에서 그린다 — 화면을 막지 않고, 떠나거나 바뀌면 멈춘다. 서버에 보내지 않는다
   useEffect(() => {
     const ac = new AbortController(); setFrames({ state: 'running' }); setSamples(null);
@@ -149,7 +158,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     const ok = enqueue(viewer.id, {
       projectId: p.work?.id ?? '', mediaProjectId: p.id, kind: carousel ? 'image' : kind, aspect, format, title: p.title, labels: { title: p.title, byline: '' },
       settings: { background: 'studio_light', text: { title: true, byline: true, position: 'bottom_left' }, camera: null, speed: 'medium', clockwise: true, smaller: quality === '720p' },
-      v2: { quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}) },
+      v2: { quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}) },
     });
     toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
@@ -158,7 +167,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     inflight.current = true; setStarting(true); setBusy(null);
     try {
       const sent = carousel ? 'image' : kind;
-      const r = await startExport({ mediaProjectId: p.id, kind: sent, format, aspect, quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}) });
+      const r = await startExport({ mediaProjectId: p.id, kind: sent, format, aspect, quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}) });
       if ('error' in r) {
         if (r.code === 'busy' && r.active) setBusy(r.active);
         else toast({ title: t(r.error), tone: 'danger' });
@@ -216,6 +225,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
           )}
         </>
       )}
+
+      {kind === 'video' && <OutroGroup H={H} snap={snap} src={d} assets={d.assets} aspect={aspect} lefa={lefaOn} logo={logoOn} logoId={logoId} fit={fit} onLefa={setOutroOn} onLogo={setOutroLogo} />}
 
       <section className="lf-mx__checks" aria-labelledby="mx-checks" data-testid="export-checks">
         <H id="mx-checks" className="lf-mx__label">{t('Before you export')}</H>

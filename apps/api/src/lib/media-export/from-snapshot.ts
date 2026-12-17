@@ -22,6 +22,8 @@ export type CheckContext = {
   rightsConfirmed: boolean;
   capability: ExportCapability | null;
   usage: { used: number; limit: number | null } | null;
+  /** 내보내기가 본편 뒤에 덧붙이는 프레임 (브랜드 엔딩 카드 — media-scene/outro): 길이 · 어림에 더한다. 없으면 0 */
+  extraFrames?: number;
 };
 
 /** 스냅샷이 쓰는 자산 id (장면 · 보이는 트랙의 클립) */
@@ -54,7 +56,7 @@ export function checkInput(s: ProjectSnapshot, c: CheckContext): ExportCheckInpu
   const hasModel = assets.some((a) => a.kind === 'model');
   const line = closingLineState(s);
   return {
-    aspect: c.aspect, durationFrames: s.durationFrames, fps: s.fps, requested: c.requested, assets, text, ...(line.chars ? { closingLine: { chars: line.chars, max: line.max } } : {}),
+    aspect: c.aspect, durationFrames: s.durationFrames + (c.extraFrames ?? 0), fps: s.fps, requested: c.requested, assets, text, ...(line.chars ? { closingLine: { chars: line.chars, max: line.max } } : {}),
     model: hasModel && c.model && c.model.version != null ? { version: c.model.version, lockedVersion: c.model.version, newerVersionExists: c.model.newer } : null,
     audio: { present: audio, rightsConfirmed: c.rightsConfirmed }, capability: c.capability,
     quota: c.usage ? { reached: c.usage.limit !== null && c.usage.used >= c.usage.limit, limit: c.usage.limit } : undefined,

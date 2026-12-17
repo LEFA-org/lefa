@@ -183,3 +183,4 @@ import { mediaImage } from './ko/media-image'; Object.assign(ko, mediaImage); //
 import { mediaImageText } from './ko/media-image-text'; Object.assign(ko, mediaImageText); // Media Lab 이미지 모드 글자 패널: 글꼴 · 글자 색 (D25)
 import { mediaRetouch } from './ko/media-retouch'; Object.assign(ko, mediaRetouch); // Media Lab 이미지 모드 보정: Retouch 묶음 · 배경 · 조명 · 로고 · 브랜드
 import { mediaImageCamera } from './ko/media-image-camera'; Object.assign(ko, mediaImageCamera); // Media Lab 이미지 모드 시점: 각도 칩 · 크기 슬라이더
+import { mediaOutro } from './ko/media-outro'; Object.assign(ko, mediaOutro); // Media Lab 브랜드 엔딩 크레딧: 내보내기 패널의 엔딩 묶음 · 복사용 캡션

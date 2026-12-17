@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { decode, encode } from '../../apps/api/src/wire.ts';
 import { openExport, startExport } from '../export-panel.mjs';
+import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -117,8 +118,8 @@ export default {
     const v = readMedia(bytes); const dims = v?.format === 'mp4' ? v.video : v;
     expect((v?.format === 'mp4' && v.video?.codec === 'avc1') || (v?.format === 'webm' && /V_VP[89]/.test(v.codec ?? '')), `photos-only video: ${JSON.stringify(v)}`);
     expect(dims?.width === 720 && dims?.height === 720 && bytes.length > 10000, `photos-only video is ${dims?.width}×${dims?.height}, ${bytes.length} bytes`);
-    expect(Math.abs((v.durationSec ?? 0) - 10) < 0.3, `photos-only video length ${v.durationSec}`);
-    if (v.format === 'mp4') expect(v.video.frames === 240, `photos-only MP4 frames: ${v.video.frames}`);
+    expect(Math.abs((v.durationSec ?? 0) - (10 + OUTRO_CONFIG.seconds)) < 0.3, `photos-only video length ${v.durationSec}`);
+    if (v.format === 'mp4') expect(v.video.frames === Math.round((10 + OUTRO_CONFIG.seconds) * 24), `photos-only MP4 frames: ${v.video.frames}`);
     const colours = await p.getByTestId('export-result').evaluate(async (el) => {
       el.muted = true; el.currentTime = 2; await new Promise((r) => el.addEventListener('seeked', r, { once: true }));
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const g = c.getContext('2d'); g.drawImage(el, 0, 0, 48, 48);

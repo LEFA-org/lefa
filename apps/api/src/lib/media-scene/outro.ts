@@ -157,3 +157,17 @@ export function outroStillFrame(s: Pick<ProjectSnapshot, 'scenes' | 'fps' | 'dur
   const sc = s.scenes.find((x) => x.id === OUTRO_IDS.scene); if (!sc) return null;
   return Math.min(s.durationFrames - 1, sc.startFrame + secondsToFrames(C.seconds - C.fadeOutSeconds - 0.1, s.fps));
 }
+
+/** 카드에 넣을 수 있는 내 로고: 프로젝트에 적용한 브랜드의 로고 파일이 이 프로젝트의 파일로 준비돼 있을 때만 (없으면 null) */
+export function outroLogoOf(s: Pick<ProjectSnapshot, 'brand'>, assets: readonly { id: string; kind: string; status: string }[]): string | null {
+  const id = s.brand?.logoAssetId ?? null;
+  return id && assets.some((a) => a.id === id && a.kind === 'image' && a.status === 'ready') ? id : null;
+}
+
+/**
+ * 내보내기 소스(서버 exportSource · 화면 로더)에서 카드 옵션을: 작품이 없으면 프로젝트 이름, 샘플 모델이면 "Designed by"는 빼고(원작자 크레딧 줄이 대신) 크레딧 줄이 그려진다.
+ * 서버(스냅샷 얼리기)와 내보내기 패널의 카드 그림이 같은 값을 쓴다
+ */
+export function outroOptsOf(src: { project: { title: string; model: { sample: boolean; credit: string | null } | null }; creator: string | null; handle: string | null }, o: { lefa: boolean; logoAssetId: string | null }): OutroOpts {
+  return { lefa: o.lefa, logoAssetId: o.logoAssetId, title: src.project.title, handle: src.handle, creator: src.creator, designedBy: !src.project.model?.sample, credit: !!src.project.model?.credit };
+}

@@ -11,6 +11,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
 import { toSource, sourceContinue } from '../lib.mjs';
+import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 
 const RUN = Date.now().toString(36);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -160,7 +161,7 @@ export default {
     expect(v?.format === 'mp4', `not an MP4: ${JSON.stringify(v)}`);
     expect(v.video?.width === 720 && v.video?.height === 1280, `video size: ${JSON.stringify(v.video)}`);
     expect(!!v.audio && /^(mp4a|Opus)$/.test(v.audio.codec) && v.audio.frames > 10, `no audio track in the video: ${JSON.stringify(v.audio)}`);
-    expect(Math.abs(v.durationSec - 3) < 0.3, `video length ${v.durationSec}`);
+    expect(Math.abs(v.durationSec - (3 + OUTRO_CONFIG.seconds)) < 0.3, `video length ${v.durationSec}`);
     await shot(p, 'export-ready');
 
     // 9. 라이트 테마에서도 같은 어두운 편집기 — Audio 패널 axe

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXPORT_LIMITS } from '../src/lib/media-export/config';
 import { OUTRO_CONFIG, OUTRO_IDS } from '../src/lib/media-outro-config';
+import { captionOf } from '../src/lib/media-outro-caption';
 import {
   DEFAULT_BOUNDS, MEDIA_ASPECTS, MEDIA_TEMPLATES, buildProjectFromTemplate, evaluate, safeZoneEdges, secondsToFrames, sortedScenes, validateSnapshot,
   type MediaTemplateSlug, type ProjectSnapshot,
@@ -221,5 +222,26 @@ describe('카드 시간표', () => {
       const r = ok(withOutro(build('cinematic-reveal', { fps }), OPTS));
       const v = validateSnapshot(JSON.parse(JSON.stringify(r))); expect(v.ok, `${fps}: ${v.ok ? '' : JSON.stringify(v.issues)}`).toBe(true);
     }
+  });
+});
+
+describe('복사용 캡션', () => {
+  const en = (s: string, v: Record<string, string | number> = {}) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k]));
+  it('공개한 작품이면 네 줄 — 새 작품 · 만든 곳 · 3D 주소 · 해시태그', () => {
+    const lines = captionOf(en, { title: 'Winter Cottage', link: 'lefa.pics/r/winter-cottage' }).split('\n');
+    expect(lines).toEqual([
+      'My latest build — Winter Cottage.', `${OUTRO_CONFIG.caption.videoEmoji} Rendered with ${OUTRO_CONFIG.caption.account}`,
+      `${OUTRO_CONFIG.caption.exploreEmoji} Explore in 3D — lefa.pics/r/winter-cottage`, OUTRO_CONFIG.caption.hashtags.join(' '),
+    ]);
+  });
+  it('공개한 작품이 아니면 (비공개 · 샘플 · 사진만 · 빈 주소) 주소 줄을 뺀다', () => {
+    for (const link of [null, '', '  ']) {
+      const lines = captionOf(en, { title: 'Beach day', link }).split('\n');
+      expect(lines.length).toBe(3); expect(lines.some((l) => l.includes('Explore in 3D'))).toBe(false); expect(lines[0]).toBe('My latest build — Beach day.');
+    }
+  });
+  it('화면 언어로: 번역 함수를 거친다 (ko는 조사 자리표시 없이 "만든 곳: {account}")', () => {
+    const ko = (s: string, v: Record<string, string | number> = {}) => ({ 'Rendered with {account}': '만든 곳: {account}' } as Record<string, string>)[s]?.replace('{account}', String(v.account)) ?? en(s, v);
+    expect(captionOf(ko, { title: 'A', link: null }).split('\n')[1]).toBe(`${OUTRO_CONFIG.caption.videoEmoji} 만든 곳: ${OUTRO_CONFIG.caption.account}`);
   });
 });
