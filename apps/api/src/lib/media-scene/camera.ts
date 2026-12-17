@@ -4,6 +4,7 @@ import { DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
 import { CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, aspectRatio, type Bounds, type Box, type CameraPose, type CameraPreset, type CameraPresetOptions, type Easing, type Keyframe, type MediaAspect, type Quat, type Vec3 } from './schema';
 import { safeZoneRect } from './text';
+import { NO_ARC, sceneArc, turntableArcAt } from './camera-arc';
 
 // ── easing · 벡터 · quaternion ──
 export function ease(e: Easing, t: number): number {
@@ -190,6 +191,8 @@ export type CameraFraming = {
   turntable?: { fromDeg: number; toDeg: number } | null;
   /** 조립 컷의 따라가기 (build-follow.ts): 키프레임을 둘 장면 안 프레임, 그 프레임의 바라보는 점(지금까지 놓인 부품의 윤곽 가운데를 시간으로 번지게 한 것), 턴테이블 거리에 곱할 비율 (≤ 1) */
   build?: BuildFollow | null;
+  /** 'scene' = 장면 안에서 고도 · 거리가 완만하게 변한다 (camera-arc sceneArc — 쇼케이스처럼 장면마다 따로 도는 orbit, evaluate modelFraming이 정한다). 턴테이블은 options.turntable + turntable 범위가 정한다 */
+  arc?: 'scene';
 };
 export type BuildFollow = { frames: number[]; targets: Vec3[]; zoom: number[] };
 /** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
@@ -425,11 +428,18 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   const fb = framing.fitBounds ?? bounds;
   const R = framing.region ?? safeZoneRect(aspect);
   const last = Math.max(0, durationFrames - 1);
-  type Step = { az: number; el: number; fov: number; k: number; region: Box };
-  const at = (az: number, el: number, more: Partial<Step> = {}): Step => ({ az, el, fov: o.fov, k: 1, region: R, ...more });
+  /** k = 멀리서 시작하는 비율 (맞춤은 가장 가까운 끝에서), m = 카메라 호의 거리 곱 (맞춤 거리 위에 곱할 뿐 — 맞춘 거리보다 가까워지지 않는다) */
+  type Step = { az: number; el: number; fov: number; k: number; m: number; region: Box };
+  const at = (az: number, el: number, more: Partial<Step> = {}): Step => ({ az, el, fov: o.fov, k: 1, m: 1, region: R, ...more });
   let sweep = 0; let path: (p: number) => Step;
   switch (preset) {
-    case 'orbit': sweep = o.turnDeg; path = (p) => at(az0 + o.turnDeg * p, o.elevationDeg); break;
+    case 'orbit': {
+      sweep = o.turnDeg;
+      // 카메라 호 (camera-arc): 고도 · 거리가 시간(턴테이블은 영상 전체의 방위 범위, 그 밖은 장면 진행)에 따라 완만하게 변한다 — 거리 곱 k ≥ 1이라 맞춤 거리 안쪽으로는 오지 않는다
+      const tt = o.turntable ? framing.turntable : null; const scene = !o.turntable && framing.arc === 'scene';
+      path = (p) => { const az = az0 + o.turnDeg * p; const a = tt ? turntableArcAt(tt, az) : scene ? sceneArc(p) : NO_ARC; return at(az, o.elevationDeg + a.elevation, { m: a.distance }); };
+      break;
+    }
     case 'top': sweep = o.turnDeg / 2; path = (p) => at(az0 + sweep * p, 80); break;
     case 'fly-through': sweep = 140; path = (p) => at(az0 - 70 + 140 * p, lerp(5, 30, p), { k: lerp(1, 1.2, p) }); break;
     case 'dolly': { const push = o.push ?? 0.5; path = (p) => at(az0, o.elevationDeg, { k: lerp(1 + push, 1, p) }); break; }
@@ -467,16 +477,16 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     for (let i = 0; i <= m; i++) D = Math.max(D, dist(path(lerp(p0, p1, i / m))));
     return D;
   };
-  const pose = (p: number, D: number): CameraPose => { const s = path(p); return fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k, shadow: framing.shadow }).pose; };
+  const pose = (p: number, D: number): CameraPose => { const s = path(p); return fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k * s.m, shadow: framing.shadow }).pose; };
   // 턴테이블: 카메라 거리는 방위각만의 함수 (영상 전체의 방위 범위에서 한 번 정한다) — 이어진 장면이 같은 방위에서 같은 거리라 컷에서 크기가 튀지 않고,
   // 모델이 돌며 넓어졌다 좁아져도 카메라는 가능한 한 앞뒤로 움직이지 않는다 (아래 turntableDistance). 가운데 맞춤(바라보는 점)은 방위마다
   const steady = preset === 'orbit' && o.turntable && framing.turntable
-    ? turntableDistance(framing.turntable.fromDeg, framing.turntable.toDeg, (az, fill) => dist(at(az, o.elevationDeg), fill), o.fill) : null;
+    ? turntableDistance(framing.turntable.fromDeg, framing.turntable.toDeg, (az, fill) => dist(at(az, o.elevationDeg + turntableArcAt(framing.turntable, az).elevation), fill), o.fill) : null;
   const kf = (frame: number, v: CameraPose, easing: Easing): Keyframe => ({ targetId: CAMERA_TARGET, property: 'pose', frame, value: v, easing });
   // 조립 컷: 키프레임마다 그 때까지 놓인 부품의 윤곽을 가운데에 맞추고, 거리는 턴테이블 거리 × 비율 (frames는 간격이 고르고 처음 · 끝을 포함한다)
   if (steady && framing.build && last > 0) {
     const B = framing.build;
-    return B.frames.map((f, i) => { const s = path(f / last); const t = B.targets[i]!; return kf(f, { position: add(t, scale(dirFrom(s.az, s.el), steady(s.az) * B.zoom[i]!)), target: [...t], fov: s.fov }, 'linear'); });
+    return B.frames.map((f, i) => { const s = path(f / last); const t = B.targets[i]!; return kf(f, { position: add(t, scale(dirFrom(s.az, s.el), steady(s.az) * s.m * B.zoom[i]!)), target: [...t], fov: s.fov }, 'linear'); });
   }
   if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
   // 도는 경로: 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)

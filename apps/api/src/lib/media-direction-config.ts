@@ -45,6 +45,13 @@ export const DIRECTION_CONFIG = {
    * 모델을 반대쪽으로 옮긴다 — 최대 maxShift(화면 가로 비율)까지, 모델은 안전영역 안에 있는 채로. TBD
    */
   shadow: { reach: 0.6, maxShift: 0.1 },
+  /**
+   * 카메라 호 (media-scene/camera-arc.ts — 렌더 기초): 돌기만 하던 orbit의 고도와 거리가 시간에 따라 완만하게 변한다 (코사인 · ease-in-out).
+   * turntable (조립 미리보기 · 설명서 홍보): 영상 전체에서 한 바퀴 — 고도 = 기본 고도 ± elevationDeg (낮게 시작해 가운데에서 높아졌다 돌아온다), 거리 = 맞춤 거리 × (1 ~ 1 + distance) (멀리서 시작해 가운데에서 가장 가깝다), cycles = 영상 한 편에 도는 호의 수.
+   * scene (쇼케이스처럼 장면마다 따로 도는 orbit): 장면 안에서 고도가 elevationDeg만큼 올랐다 내려오고, 거리는 맞춤 거리 × (1 + push)에서 시작해 맞춤 거리로 다가온다.
+   * 거리 곱은 늘 ≥ 1이라 모델이 채우는 비율의 목표 · 상한을 넘지 않는다. 모두 TBD
+   */
+  arc: { turntable: { elevationDeg: 6, distance: 0.07, cycles: 1 }, scene: { elevationDeg: 5, push: 0.06 } },
   /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
   explodeFit: 0.35,
   /** 글자-모델 겹침 재기(composition textModelOverlaps — 경고는 하지 않는다, 글자는 모델 위에 있어도 된다): 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 겹친 것으로 본다. TBD */
