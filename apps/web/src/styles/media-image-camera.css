@@ -1,0 +1,14 @@
+/* 이미지 모드 Details의 View(시점): 각도 칩 3개 + 크기 슬라이더 — Retouch 세기 슬라이더와 같은 모양 (media-retouch.css) */
+.lf-mi-view { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.lf-mi-view .lf-mi-sub { margin: 0; }
+.lf-mi-view__chips { gap: 8px; }
+.lf-mi-view__label { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-mi-view__size { display: flex; flex-direction: column; gap: 4px; }
+.lf-mi-view__size output { font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: 14px; }
+.lf-mi-view__size input[type="range"] { width: 100%; margin: 0; accent-color: var(--ed-accent); min-height: 32px; touch-action: pan-y; }
+.lf-mi-view__chips .ult-chip:focus-visible, .lf-mi-view__size input[type="range"]:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+/* 폰: 손가락 크기 44px */
+@media (max-width: 639px) {
+  .lf-mi-view__chips .ult-chip { min-height: 44px; }
+  .lf-mi-view__size input[type="range"] { min-height: 44px; }
+}

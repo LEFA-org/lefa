@@ -1,6 +1,6 @@
 // 이미지 모드 (Media 이미지 모드 — 계약 §2): 이미지 프로젝트 = 길이가 가장 짧은(minTotalSeconds) 한 장면. 스냅샷 모양은 영상과 같고 새 필드가 없다.
 // 미리보기와 내보내기는 같은 evaluate(snapshot, STILL_FRAME)을 부른다 — 어느 쪽도 다른 프레임을 고르지 않는다
-import { DIRECTION_CONFIG } from '../media-direction-config';
+import { IMAGE_CAMERA_CONFIG } from '../media-image-camera-config';
 import { DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, secondsToFrames, type Clip, type MediaAspect, type ProjectSnapshot, type Track, type WorkInfo } from './schema';
 import { createScene, emptySnapshot } from './ops';
 
@@ -23,7 +23,7 @@ export function stillSnapshot(o: StillSeed): ProjectSnapshot {
   const scene = o.photoAssetId ? createScene({ ...first, ...still, kind: 'media', assetRefs: [o.photoAssetId] })
     : o.modelAssetId
       // 모델의 정지 한 컷: orbit이지만 도는 각도가 0도라 카메라가 서 있다 (영상 템플릿과 같은 구도 맞춤 — fill)
-      ? createScene({ ...first, kind: 'model', assetRefs: [o.modelAssetId], cameraTrack: { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, elevationDeg: 15, turnDeg: 0 }, keyframes: [] }, mediaMotion: null })
+      ? createScene({ ...first, kind: 'model', assetRefs: [o.modelAssetId], cameraTrack: { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: IMAGE_CAMERA_CONFIG.fill.initial, elevationDeg: IMAGE_CAMERA_CONFIG.angles.find((a) => a.id === IMAGE_CAMERA_CONFIG.defaultAngle)!.elevationDeg, turnDeg: 0 }, keyframes: [] }, mediaMotion: null })
       : createScene({ ...first, ...still, kind: 'media' });
   const assets = o.photoAssetId ? [{ id: o.photoAssetId, kind: 'image' as const }] : o.modelAssetId ? [{ id: o.modelAssetId, kind: 'model' as const }] : [];
   return { ...base, assets, scenes: [scene] };

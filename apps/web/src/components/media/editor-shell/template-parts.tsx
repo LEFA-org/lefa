@@ -140,7 +140,7 @@ export function Backgrounds() {
 
 /** 모델의 앞 (영상 연출 3.1-3): 고르면 미리보기를 첫 3D 장면의 처음으로 — 시작 각도가 바로 보인다 */
 export function Front({ compact }: { compact?: boolean }) {
-  const { t, s, edit, play } = useShellContext();
+  const { t, s, edit, play, image } = useShellContext();
   const id = compact ? 'mq-front-sheet' : 'mq-front';
   return (
     <div className="lf-stack" style={{ gap: 6 }}>
@@ -149,7 +149,7 @@ export function Front({ compact }: { compact?: boolean }) {
         edit((x) => setFrontSide(x, side));
         const first = sortedScenes(s.scenes).find((sc) => sc.kind === 'model'); if (first) play.seek(first.startFrame);
       }} />
-      <span className="lf-caption">{t('The video opens on this side, seen at an angle.')}</span>
+      <span className="lf-caption">{image ? t('The image shows this side, seen at an angle.') : t('The video opens on this side, seen at an angle.')}</span>
     </div>
   );
 }

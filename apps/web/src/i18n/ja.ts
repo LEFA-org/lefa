@@ -183,3 +183,4 @@ import { mediaUiB } from './ja/media-ui-b'; Object.assign(ja, mediaUiB); // 韓�
 import { mediaImage } from './ja/media-image'; Object.assign(ja, mediaImage); // Media Lab 이미지 모드: Type 단계 · 이미지 Setup · 이미지 편집기 · 이미지 내보내기
 import { mediaImageText } from './ja/media-image-text'; Object.assign(ja, mediaImageText); // Media Lab 이미지 모드 글자 패널: 글꼴 · 글자 색 (D25)
 import { mediaRetouch } from './ja/media-retouch'; Object.assign(ja, mediaRetouch); // Media Lab 이미지 모드 보정: Retouch 묶음 · 배경 · 조명 · 로고 · 브랜드
+import { mediaImageCamera } from './ja/media-image-camera'; Object.assign(ja, mediaImageCamera); // Media Lab 이미지 모드 시점: 각도 칩 · 크기 슬라이더
