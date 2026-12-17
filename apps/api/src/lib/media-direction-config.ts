@@ -47,7 +47,7 @@ export const DIRECTION_CONFIG = {
   shadow: { reach: 0.6, maxShift: 0.1 },
   /**
    * 카메라 호 (media-scene/camera-arc.ts — 렌더 기초): 돌기만 하던 orbit의 고도와 거리가 시간에 따라 완만하게 변한다 (코사인 · ease-in-out).
-   * turntable (조립 미리보기 · 설명서 홍보): 영상 전체에서 한 바퀴 — 고도 = 기본 고도 ± elevationDeg (낮게 시작해 가운데에서 높아졌다 돌아온다), 거리 = 맞춤 거리 × (1 ~ 1 + distance) (멀리서 시작해 가운데에서 가장 가깝다), cycles = 영상 한 편에 도는 호의 수.
+   * turntable (조립 미리보기 · 설명서 홍보): 영상 전체에서 한 바퀴 — 고도 = 기본 고도 ± elevationDeg (낮게 시작해 가운데에서 높아졌다 돌아온다), 거리 = 맞춤 거리 × (1 ~ 1 + distance) (처음 · 끝은 맞춤 거리 — 가장 크게 보이고, 가운데에서 가장 물러난다), cycles = 영상 한 편에 도는 호의 수.
    * scene (쇼케이스처럼 장면마다 따로 도는 orbit): 장면 안에서 고도가 elevationDeg만큼 올랐다 내려오고, 거리는 맞춤 거리 × (1 + push)에서 시작해 맞춤 거리로 다가온다.
    * 거리 곱은 늘 ≥ 1이라 모델이 채우는 비율의 목표 · 상한을 넘지 않는다. 모두 TBD
    */
@@ -60,9 +60,10 @@ export const DIRECTION_CONFIG = {
   /**
    * 바닥 그림자 (어두운 배경의 접촉 그림자): 어두운 배경(studio_dark · brick_red)에서는 바닥 그림자가 배경에 묻혀 모델이 떠 보였다.
    * surface = 뷰어 바닥(ShadowMaterial)의 불투명도 · 색 — 밝은 배경은 예전 그대로(0.22 · #1b1d22), 어두운 배경은 검정에 가깝게 더 짙게.
-   * ellipse = 화면에 그리는 접촉 타원(web lib/media/render.ts paintFloorShadow)의 가운데 alpha (밝은 · 어두운 배경), core = 어두운 배경에서 모델 바로 아래에 얹는 작고 짙은 한 겹 (alpha, 타원 반지름에 대한 크기 비율). 모두 TBD
+   * ellipse = 화면에 그리는 접촉 타원(web lib/media/render.ts paintFloorShadow)의 가운데 alpha (밝은 · 어두운 배경), core = 어두운 배경에서 모델 바로 아래에 얹는 작고 짙은 한 겹 (alpha, 타원 반지름에 대한 크기 비율),
+   * ramp = 조립 장면에서 놓인 부품 비율이 이만큼이 될 때까지 접촉 타원이 서서히 나타난다 (부품이 하나도 없는 처음 프레임에 그림자 덩어리만 허공에 떠 있지 않게). 모두 TBD
    */
-  floor: { surface: { light: { opacity: 0.22, color: '#1b1d22' }, dark: { opacity: 0.62, color: '#000000' } }, ellipse: { light: 0.22, dark: 0.55 }, core: { alpha: 0.7, size: 0.5 } },
+  floor: { surface: { light: { opacity: 0.22, color: '#1b1d22' }, dark: { opacity: 0.5, color: '#000000' } }, ellipse: { light: 0.22, dark: 0.55 }, core: { alpha: 0.7, size: 0.5 }, ramp: 0.15 },
   /**
    * 세로 구도 (camera.ts fitToBox): 글자를 피한 모델 자리(region)에 세로 여유가 있으면 모델을 자리 가운데가 아니라 여유의 절반 × lowerBias만큼 아래쪽으로 — 안전영역 아래 SNS 가림 띠(9:16은 35%)가 비어 보이는 것을 덜고,
    * 모델은 늘 자리 안이라 글자와의 틈(textGap)과 안전영역은 그대로다. 0 = 가운데. 디테일(focus) 컷과 조립 컷(build-follow)에는 쓰지 않는다. TBD

@@ -20,7 +20,7 @@ const FONT = '"Wanted Sans Variable", "Wanted Sans", system-ui, -apple-system, s
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** 모델 바닥(상자 아랫면)이 화면에 놓인 자리 — 부드러운 그림자 타원. 출력 크기 기준 px */
-export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size): { x: number; y: number; rx: number; ry: number } | null {
+export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size, strength = 1): { x: number; y: number; rx: number; ry: number; strength: number } | null {
   const pts: Vector3[] = [];
   const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, r = Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2;
   for (let k = 0; k < 16; k++) pts.push(new Vector3(cx + Math.cos((k / 16) * Math.PI * 2) * r * 0.8, b.min[1], cz + Math.sin((k / 16) * Math.PI * 2) * r * 0.8));
@@ -31,7 +31,13 @@ export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size): { x: numb
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
   }
   const rx = (x1 - x0) / 2;
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx, ry: Math.max((y1 - y0) / 2, rx * 0.06) };
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx, ry: Math.max((y1 - y0) / 2, rx * 0.06), strength };
+}
+/** 조립 장면에서 놓인 부품 비율 → 접촉 타원의 세기 (0 → 1, ramp까지 부드럽게). 조립 장면이 아니면(null) 1 */
+export function floorStrength(assembled: number | null | undefined): number {
+  if (assembled === null || assembled === undefined) return 1;
+  const x = Math.max(0, Math.min(1, assembled / DIRECTION_CONFIG.floor.ramp));
+  return x * x * (3 - 2 * x);
 }
 
 /**
@@ -40,7 +46,10 @@ export function floorEllipse(viewer: ModelViewer, b: Bounds, s: Size): { x: numb
  */
 export function paintFloorShadow(c: Ctx, shadow: NonNullable<ReturnType<typeof floorEllipse>>, dark: boolean) {
   const F = DIRECTION_CONFIG.floor;
-  const blob = (rx: number, a: number) => {
+  const k = shadow.strength ?? 1;
+  if (k <= 0) return;
+  const blob = (rx: number, a0: number) => {
+    const a = a0 * k;
     c.save(); c.translate(shadow.x, shadow.y); c.scale(1, shadow.ry / shadow.rx);
     const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
     g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');

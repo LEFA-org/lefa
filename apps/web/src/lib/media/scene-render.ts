@@ -17,7 +17,7 @@ import { retouchCanvas } from './retouch-paint';
 import { loadModel, type LoadedModel } from './model';
 import { drawMedia } from './draw-media';
 import { decodePhoto } from './photo-bitmap';
-import { canvasOf, floorEllipse, paintFloorShadow } from './render';
+import { canvasOf, floorEllipse, floorStrength, paintFloorShadow } from './render';
 import { loadTextFonts } from './fonts';
 import { DEFAULT_TEXT_STYLE, paintText } from './text-paint';
 import { Cancelled, videoPath, type VideoPath } from './video';
@@ -151,7 +151,7 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   // 편집기 미리보기와 같은 한 줄 (카메라 · 빛 · 부품 · 강조 외곽선) — sceneFrameView
   v.showSceneFrame(sceneFrameView(f)!);
   v.renderer.render(v.scene, v.camera);
-  const shadow = f.environment.background === 'transparent' ? null : floorEllipse(v, m.bounds, size);
+  const shadow = f.environment.background === 'transparent' ? null : floorEllipse(v, m.bounds, size, floorStrength(f.model?.assembled));
   if (shadow) paintFloorShadow(c, shadow, BACKGROUNDS[f.environment.background].dark);
   c.drawImage(v.renderer.domElement, 0, 0, size.width, size.height);
 }

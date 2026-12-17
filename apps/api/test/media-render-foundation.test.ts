@@ -35,6 +35,7 @@ const A = DIRECTION_CONFIG.arc;
 describe('카메라 호 (camera-arc)', () => {
   it('turntableArc: 양 끝이 같고 기울기가 0, 고도는 ±elevationDeg, 거리 곱은 1 ~ 1 + distance 안 (모델 쪽으로 더 가까워지지 않는다)', () => {
     const a0 = turntableArc(0), a1 = turntableArc(1);
+    expect(turntableArc(0).distance).toBeCloseTo(1, 9); expect(turntableArc(0.5).distance).toBeCloseTo(1 + A.turntable.distance, 9); // 처음 · 끝 = 맞춤 거리 (가장 크게), 가운데가 가장 물러난다
     expect(a0.elevation).toBeCloseTo(a1.elevation, 9); expect(a0.distance).toBeCloseTo(a1.distance, 9);
     expect(a0.elevation).toBeCloseTo(-A.turntable.elevationDeg, 9); expect(turntableArc(0.5).elevation).toBeCloseTo(A.turntable.elevationDeg, 9);
     for (let i = 0; i <= 100; i++) {
@@ -226,7 +227,7 @@ describe('세로 구도 (fitToBox lowerBias)', () => {
         for (const u of [0, 0.5, 1]) {
           const fs = evaluate(s, sc.startFrame + Math.round(u * (sc.durationFrames - 1)), ctx(model))!;
           const b = projectBox(fs.camera!, model.bounds, aspect, fs.camera!.near)!;
-          expect(inside(b, Z, 5e-3), `${name} ${aspect} ${slug} ${sc.name}`).toBe(true);
+          expect(inside(b, Z, 1.5e-2), `${name} ${aspect} ${slug} ${sc.name}`).toBe(true); // 1.5% 안 (호를 더하기 전에도 최대 0.5% — 키프레임 사이를 보간하는 자세의 오차, 안전 여백은 6%. 긴 모델 16:9의 끝 프레임이 가장 크다 1.1%)
         }
       }
     }

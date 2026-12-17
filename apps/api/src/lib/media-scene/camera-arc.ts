@@ -10,12 +10,12 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 /**
  * 턴테이블: 영상 전체 진행(u = 0..1) 위의 호. 코사인이라 양 끝에서 기울기가 0 — 시작 · 끝이 부드럽고 (이징), 이어진 장면은 같은 방위에서 같은 값이라 컷에서 튀지 않는다.
- * 낮고 먼 곳에서 시작해 가운데에서 높고 가까워졌다가 돌아온다 (들숨 · 날숨)
+ * 낮고 가까운 곳(맞춤 거리)에서 시작해 가운데에서 높아지며 조금 물러났다가 돌아온다 (들숨 · 날숨) — 첫 장면과 마지막 장면이 모델이 가장 크게 보이는 때다
  */
 export function turntableArc(u: number): Arc {
   const A = DIRECTION_CONFIG.arc.turntable;
   const w = Math.cos(2 * Math.PI * A.cycles * clamp01(u));
-  return { elevation: -A.elevationDeg * w, distance: 1 + A.distance * (0.5 + 0.5 * w) };
+  return { elevation: -A.elevationDeg * w, distance: 1 + A.distance * (0.5 - 0.5 * w) };
 }
 
 /** 방위각 → 턴테이블의 진행 (이어진 장면 전체가 도는 방위 범위에서) */
