@@ -21,6 +21,7 @@ export const DESCS: Partial<Record<MediaTemplateSlug, string>> = {
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
   'infinite-loop': 'A short clip that repeats forever.', // 루프 (템플릿 개편 S4)
+  cinematic: 'A premium product film in 18 seconds.', // 템플릿 개편 S9
   'build-timelapse': 'Your photos, fast-forwarded', 'before-after': 'The first photo, then the finish', // 사진 템플릿 (실물 창작자 P1)
   'detail-reveal': 'The whole photo, then close-ups', 'final-brick': 'The last bricks, then the finish', // 사진 템플릿 (실물 창작자 P2)
   'technique-tutorial': 'Step photos with short captions', 'photo-carousel': 'Step slides to post as images', // 사진 템플릿 (실물 창작자 P3)
@@ -91,7 +92,7 @@ export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   // 템플릿 개편(MEDIA_TEMPLATES_V3)이 꺼져 있으면 개편 전의 카드뿐이다 (열린 프로젝트의 현재 템플릿은 목록에 없어도 열려 있다)
   const listed = listedTemplates({ v3: !!sh.d.templatesV3 });
   if (p.model) return listed.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
-  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view');
+  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic');
   return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
 }
 

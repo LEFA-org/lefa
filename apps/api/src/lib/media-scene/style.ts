@@ -60,6 +60,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'exploded-view': [1],
   // Infinite Loop (S4): 장면 길이는 루프 전체가 정한다 (리듬 가중치 없음)
   'infinite-loop': [],
+  // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
+  cinematic: [],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
@@ -296,7 +298,7 @@ function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): Pro
  * 템플릿 바꾸기 (Quick · 편집기 레일의 확인 대화상자): 스타일과 정면은 남긴다. 지금 스타일을 먼저 벗기고(템플릿 모습 — 사람이 고른 배경만 남는다)
  * 템플릿을 바꾼 다음 같은 스타일을 다시 입힌다. kept · reset은 media-quick previewTemplateSwitch 그대로
  */
-export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
+export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
   const style = styleOf(s);
   // 벗기는 순서: Feel · Mood(고른 것 · 템플릿 추천 모두) → Style. 다시 입힐 때는 Style → Mood · Feel (템플릿 개편 S2). 사람이 고른 값만 저장돼 있으니 그것만 다시 저장한다
   const mood = s.direction?.atmosphere ?? null; const feel = s.direction?.motion?.feel ?? null;
