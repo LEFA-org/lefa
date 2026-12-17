@@ -9,6 +9,7 @@ import { NumberField } from '@/components/media/editor/fields';
 import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
+import { ImageView } from './image-view';
 import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker, hasModelScene } from './template-parts';
 import { TourBody, hasTourGroup, tourSummary } from './tour-section';
 import { MovedNote } from './moved-note';
@@ -418,6 +419,7 @@ function DetailsBody({ sh }: { sh: Shell; id?: string }) {
       <BackgroundPicker sh={sh} />
       <ImageLighting sh={sh} />
       {hasModelScene(sh.s) ? <Front compact /> : <ImagePhoto />}
+      <ImageView sh={sh} />
       <h3 className="lf-mi-label lf-mi-sub">{t('Logo · brand')}</h3>
       <LogoBit logo={logo} />
       <BrandApply snapshot={sh.s} run={(f) => sh.ed.apply(f)} />
