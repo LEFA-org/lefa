@@ -132,3 +132,6 @@ ORDER.push('171-media-image-retouch'); Object.assign(NEEDS, { '171-media-image-r
 
 // Media Lab 이미지 모드 시점 (View): 3D 소스의 Details에 각도 칩 3개 · 크기 슬라이더 · 미리보기 픽셀과 저장된 카메라가 바뀜 · 되돌리기 · 새로고침 · 사진 이미지와 3D 영상에는 없음 · ko/ja · axe · 휴대폰 시트 (자기 계정을 만든다)
 ORDER.push('172-media-image-camera'); Object.assign(NEEDS, { '172-media-image-camera': [] });
+
+// Media Lab 브랜드 엔딩 크레딧 (D27 FT-MI-O0~O3c · OM1 · OM1b): 내보내기 패널의 Ending 묶음(기본 켬 · 내 로고는 브랜드 로고가 있을 때만 · 58.5초 넘으면 꺼짐 + 이유) · 끝까지 내보낸 영상이 몸 + 1.5초이고 마지막 프레임이 카드 그림과 같음 · 끄면 길이 그대로 · 라이트 카드 · 완료 화면 캡션(공개 작품일 때만 3D 주소 줄) · Copied · ko/ja · axe · 휴대폰 (자기 계정을 만들고, 라이트 카드 · 주소 줄은 공유 계정의 공개 3D 작품 E2E Car로)
+ORDER.push('173-media-outro'); Object.assign(NEEDS, { '173-media-outro': ['03-signup', '04-handle', '10-upload-publish'] });

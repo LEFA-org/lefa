@@ -89,6 +89,9 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
     // 작업 줄에 얼린 스냅샷 · 프로젝트는 그대로
     expect(hasCard((await row(r.jobId)).snapshot as Snap)).toBe(true);
     expect((await saved(mp.work)).snapshot).toEqual(before);
+    // 내 데이터 내려받기(data-export)의 내보내기 줄과 같은 식: 엔딩 설정도 들어간다
+    const [ex] = await db.execute(o.sql`select settings->'v2'->'outro' as outro from media_jobs where id = ${r.jobId}`) as unknown as { outro: { lefa: boolean; logo: boolean; seconds: number } }[];
+    expect(ex!.outro).toEqual({ lefa: true, logo: false, seconds: 1.5 });
     await done(who.a, r);
   });
 

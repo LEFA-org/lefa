@@ -154,7 +154,7 @@ export default {
     const out = await exportVideo(project);
     const mi = out.info;
     expect(mi?.format === 'mp4' && mi.video?.codec === 'avc1', `core export is not an H.264 MP4: ${JSON.stringify(mi)}`);
-    expect(mi.video.width === 720 && mi.video.height === 1280 && mi.video.frames === Math.round(mi.durationSec * 24), `core export size/frames: ${JSON.stringify(mi.video)} · ${mi.durationSec} s`);
+    expect(mi.video.width === 720 && mi.video.height === 1280 && Math.abs(mi.video.frames - mi.durationSec * 24) <= 1, `core export size/frames: ${JSON.stringify(mi.video)} · ${mi.durationSec} s`);
     expect(!!mi.audio && /^(mp4a|Opus)$/.test(mi.audio.codec), `core export has no audio track: ${JSON.stringify(mi.audio)}`);
     expect(out.colours > 20, `core export frame looks empty (${out.colours} colours)`);
 

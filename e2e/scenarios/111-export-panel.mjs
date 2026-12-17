@@ -37,7 +37,7 @@ export default {
     };
     /** 패널 안에서 보이는 조작의 크기 (가장 작은 높이 · 그 이름) */
     const smallest = (page) => page.evaluate(() => {
-      const els = [...document.querySelectorAll('[data-testid=export-panel] [role=dialog] :is(button, a[href], input, select, [role=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; });
+      const els = [...document.querySelectorAll('[data-testid=export-panel] [role=dialog] :is(button, a[href], input:not(.ult-choice__input), label.ult-choice, select, [role=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; });
       return els.map((e) => ({ h: Math.round(e.getBoundingClientRect().height), name: (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 40) })).sort((x, y) => x.h - y.h)[0] ?? null;
     });
     const focused = (page) => page.evaluate(() => {
