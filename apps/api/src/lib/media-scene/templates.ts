@@ -86,7 +86,7 @@ export type MediaTemplate = {
   modelInfo?: true;
 };
 export type TemplateVariant = { slug: string; name: string };
-export type TemplateDefaults = { atmosphere?: AtmosphereSlug; feel?: FeelSlug; variant?: string };
+export type TemplateDefaults = { atmosphere?: AtmosphereSlug; feel?: FeelSlug; variant?: string; /** 이벤트 효과음 기본 켬 · 끔 (S8 — 사람이 direction.sfx를 고르기 전) */ sfx?: boolean };
 /** 템플릿 메타를 기본값으로 채운 것 (안 채운 템플릿 = 지금 동작: 추천 없음 · Variant 없음 · 엔딩 켬 · 점검 예외 없음 · 보임 · 루프 아님) */
 export type TemplateMeta = { defaults: TemplateDefaults; variants: readonly TemplateVariant[]; outroDefault: 'on' | 'off'; skipChecks: readonly QualityRule[]; listed: boolean | 'v3'; loop: boolean };
 export function templateMetaOf(t: Pick<MediaTemplate, 'defaults' | 'variants' | 'outroDefault' | 'checks' | 'listed' | 'loop'> | null | undefined): TemplateMeta {
@@ -178,7 +178,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     slug: 'exploded-view', name: 'Exploded View', tagline: 'Parts pull apart, then snap back.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
     description: 'Shows the finished model, pulls its parts apart, moves the camera in between them, then puts every part back and returns to the first view. Choose how it comes apart: from the center, in layers, side to side, or by submodel.',
     purpose: 'technical', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: EXPLODED_CONFIG.seconds.total, background: 'studio_dark',
-    defaults: { atmosphere: 'pure', feel: 'calm', variant: EXPLODED_DEFAULT_VARIANT },
+    defaults: { atmosphere: 'pure', feel: 'calm', variant: EXPLODED_DEFAULT_VARIANT, sfx: true }, // 효과음 켬 — 분리 · 재결합 때 결합음이 어울린다 (S8)
     variants: EXPLODED_VARIANTS.map((v) => ({ slug: v, name: v === 'radial' ? 'Radial' : v === 'vertical' ? 'Vertical' : v === 'horizontal' ? 'Horizontal' : 'Submodel' })),
     scenes: [
       { name: 'Whole', seconds: 2, summary: 'Shows the finished model with the work name.' },
