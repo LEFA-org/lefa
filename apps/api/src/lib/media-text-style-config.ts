@@ -32,6 +32,15 @@ export const TEXT_FONTS: readonly TextFont[] = [
 ];
 /** 기본 글꼴 말고 새로 더한 글꼴의 최대 개수 (주인 결정 — 늘리려면 사람이 정한다) */
 export const MAX_EXTRA_FONTS = 4;
+/** 이미지 모드 글자 패널 (D25 FT-MI-T0~TM1). TBD — 컴포넌트에 숫자를 박지 않는다 */
+export const IMAGE_TEXT_PANEL = {
+  /** 폰 바닥 시트의 가장 큰 높이 (화면 높이에 대한 %) — 위의 미리보기가 보이게 */
+  sheetMaxHeightVh: 62,
+  /** 색 번호 칸에 칠 수 있는 가장 긴 글 (#과 16진수 8자리 — 알파가 있는 옛 색도 그대로 보인다) */
+  hexInputMaxLength: 9,
+  /** 글꼴 목록의 예시 글 굵기 (고를 수 있는 굵기 중 이 값에 가까운 것으로 그린다) */
+  fontSampleWeight: 700 as 400 | 500 | 700,
+} as const;
 /** 글꼴이 없을 때 뒤에 붙는 글꼴들 (scene-render · 미리보기 · 한 곳에서) */
 export const FONT_FALLBACK = ['Wanted Sans Variable', 'Wanted Sans', 'system-ui', '-apple-system', 'sans-serif'] as const;
 

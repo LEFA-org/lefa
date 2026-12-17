@@ -52,3 +52,5 @@ export * from './photo-p2';
 export * from './photo-p3';
 // 이미지 모드: 한 장면 · STILL_FRAME · 이미지 규칙 검사 (Media 이미지 모드)
 export * from './still';
+// 이미지 모드 글자 패널 (D25): 선택 합치기 · 글꼴 · 글자 색 · 스타일 조각
+export * from './image-text';

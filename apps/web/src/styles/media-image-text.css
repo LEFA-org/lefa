@@ -1,0 +1,79 @@
+/* Media Lab 이미지 모드 글자 패널 (FT-MI-T1 · T2 · T3 · T3b · TM1): 오른쪽 360 칸(lf-mi 위에) + 폰 아래 시트. 편집기 테마 값(--ed-*)은 media-editor.css */
+.lf-mit, .lf-mi.lf-mit { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.lf-mit h2, .lf-mit h3 { margin: 0; }
+.lf-mit__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-mit__back { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px 0 4px; border: 0; border-radius: 8px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.lf-mit__back:hover { background: var(--ed-raise); color: var(--color-text-primary); }
+.lf-mit__back:focus-visible, .lf-mit__font:focus-visible, .lf-mit__swatch:focus-visible, .lf-mit__fontopt:focus-visible, .lf-mit__licence:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mit__chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--ed-raise); color: var(--color-text-secondary); font-size: 12px; }
+.lf-mit__title { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--ed-line); }
+.lf-mit__title h2 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.lf-mit__title .lf-caption { margin: 0; }
+.lf-mit__fields { display: flex; flex-direction: column; gap: 20px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lf-mit__sec { display: flex; flex-direction: column; gap: 12px; }
+.lf-mit__sec + .lf-mit__sec { padding-top: 20px; border-top: 1px solid var(--ed-line); }
+.lf-mit__sec > h3 { font-size: 15px; line-height: 20px; font-weight: 600; }
+.lf-mit__row { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); align-items: center; gap: 8px; min-height: 40px; }
+.lf-mit__row > :nth-child(2) { justify-self: end; min-width: 0; max-width: 100%; }
+.lf-mit__row .ult-input { width: 100%; }
+.lf-mit__label { color: var(--color-text-secondary); font-size: 14px; white-space: nowrap; }
+/* 글꼴 줄 · 크기 칸은 오른쪽 칸 가득 (T1) */
+.lf-mit__font { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 0 10px 0 14px; border: 1px solid var(--ed-line); border-radius: 8px; background: var(--ed-raise); color: var(--color-text-primary); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.lf-mit__font:hover { border-color: var(--color-border-hover); }
+.lf-mit__font svg { flex: none; color: var(--color-text-secondary); }
+.lf-mit__row:has(.lf-mit__font) > :nth-child(2), .lf-mit__row:has(.ult-input) > :nth-child(2) { justify-self: stretch; }
+.lf-mit__row:has([data-testid="image-text-size"]) > :nth-child(2) { justify-self: end; width: 112px; }
+/* 색 견본: 데스크톱 40, 폰 44 */
+.lf-mit__swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-mit__swatch { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--color-border-default); border-radius: 8px; cursor: pointer; }
+.lf-mit__swatch[aria-checked="true"], .lf-mit__swatch[aria-pressed="true"] { outline: 2px solid var(--color-text-primary); outline-offset: 2px; }
+.lf-mit__swatch--custom { background: var(--ed-raise); color: var(--color-text-secondary); }
+.lf-mit__swatch--brand { width: 32px; height: 32px; }
+.lf-mit__now { margin: -4px 0 0; }
+.lf-mit__dot { display: block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .4); }
+.lf-mit__error { margin: -4px 0 0; color: var(--color-text-danger, #f0857a); }
+.lf-mit__brand { display: flex; flex-direction: column; gap: 8px; }
+.lf-mit__brandrow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lf-mit__brandrow > .lf-caption { min-width: 0; }
+.lf-mit__foot { display: flex; align-items: flex-start; gap: 8px; margin: auto 0 0; padding-top: 16px; }
+.lf-mit__foot svg { flex: none; margin-top: 1px; }
+/* 글꼴 목록 (T2) */
+.lf-mit__fonts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-mit__fontopt { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border: 1px solid var(--ed-line); border-radius: 12px; background: var(--ed-raise); cursor: pointer; }
+.lf-mit__fontopt:hover { border-color: var(--color-border-hover); }
+.lf-mit__fontopt[aria-selected="true"] { border: 2px solid var(--color-text-primary); padding: 9px 11px; }
+.lf-mit__fontbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.lf-mit__fontsample { font-size: 18px; line-height: 26px; }
+.lf-mit__fontmeta { display: flex; gap: 6px; margin: 0; }
+.lf-mit__tag { flex: none; padding: 2px 8px; border-radius: 6px; background: var(--ed-bg); color: var(--color-text-secondary); font-size: 12px; }
+.lf-mit__fontcheck { flex: none; }
+.lf-mit__note { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.lf-mit__note svg { flex: none; margin-top: 1px; }
+.lf-mit__licence { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 32px; color: var(--color-text-primary); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 폰 (TM1): 아래 시트. 미리보기가 위에 보이게 높이를 제한하고 안은 스크롤 */
+.lf-mit-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; max-height: var(--mit-sheet-max, 62vh); gap: 0; padding: 0; overflow: hidden;
+  border-radius: 16px 16px 0 0; border-top: 1px solid var(--ed-line); background: var(--ed-panel); box-shadow: 0 -8px 24px rgb(0 0 0 / .35); }
+.lf-mit-sheet__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--ed-line); }
+.lf-mit-sheet__head h2 { font-size: 16px; line-height: 24px; font-weight: 600; min-width: 0; }
+.lf-mit-sheet__body { display: flex; flex-direction: column; gap: 16px; min-height: 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+.lf-mit-sheet .lf-mit__row { grid-template-columns: minmax(76px, max-content) minmax(0, 1fr); min-height: 48px; }
+.lf-mit-sheet .lf-mit__font { min-height: 48px; }
+.lf-mit-sheet .lf-mit__back { min-height: 44px; }
+.lf-mit-sheet .lf-mit__swatches { gap: 6px; }
+.lf-mit-sheet .lf-mit__swatch { width: 44px; height: 44px; }
+.lf-mit-sheet .lf-mit__swatch--brand { width: 44px; height: 44px; }
+.lf-mit-sheet .lf-mit__fontopt { min-height: 64px; }
+.lf-mit-sheet .lf-mit__licence { min-height: 44px; }
+.lf-mit-sheet :is(.ult-input, .ult-select) { height: auto; }
+.lf-mit-sheet :is(.ult-input__control, .ult-select__control) { min-height: 44px; }
+.lf-mit-sheet .ult-segmented__item, .lf-mit-sheet .ult-segmented button { min-height: 44px; }
+.lf-mit-sheet .lf-mle-txt-warn button { min-height: 44px; }
+.lf-mit-sheet .lf-mit__sec + .lf-mit__sec { padding-top: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lf-mit-sheet { animation: lf-mit-rise .18s ease-out; }
+  @keyframes lf-mit-rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+
+/* 폰: 시트가 떠 있는 동안 편집기 판 아래에 시트 높이만큼 여백을 열어, 가려진 글자를 위로 밀어 올릴 수 있게 */
+.lf-ed5[data-text-sheet] .lf-ed5-phone { padding-bottom: calc(var(--mit-sheet-max, 62vh) + 16px); }

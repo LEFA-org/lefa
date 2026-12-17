@@ -29,7 +29,7 @@ import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame, setAspect } from '@api/lib/media-quick';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
-  SCENE_LIMITS, STILL_FRAME, stillNormalize, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, openFrameOf, sortedScenes,
+  SCENE_LIMITS, STILL_FRAME, stillNormalize, pickedTextId, selectedTextClip, textPick, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, openFrameOf, sortedScenes,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
@@ -324,6 +324,10 @@ export function useShell(d: ShellData) {
   const sceneOf = selection?.kind === 'scene' ? selection.id : selection?.kind === 'animation' ? selection.sceneId : null;
   const current = scenes.find((x) => x.id === sceneOf) ?? scenes.find((x) => play.frame >= x.startFrame && play.frame < x.startFrame + x.durationFrames) ?? scenes[0]!;
   const sceneLabel = t('Scene {n} · {name}', { n: scenes.indexOf(current) + 1, name: sceneName(t, current) });
+  // 이미지 모드: 글자를 고르면 오른쪽 칸이 글자 패널로 바뀐다 (D25). 캔버스에서 누른 글자와 Layers 목록의 줄이 같은 선택(ed.selection) 하나다
+  const selText = image ? selectedTextClip(s, selection) : null;
+  const pickedText = image ? pickedTextId(s, selection) : null;
+  const selectText = useCallback((id: string | null) => ed.select(textPick(sRef.current, id)), [ed.select]); // eslint-disable-line react-hooks/exhaustive-deps
   // 타임라인에서 글자 · 음악 클립이나 모델 애니메이션을 고르면 그 Inspector 탭으로
   useEffect(() => {
     if (selection?.kind === 'animation') setTab('model');
@@ -358,7 +362,7 @@ export function useShell(d: ShellData) {
     pick, setSwitchTo, moved, dismissMoved,
     suggested, style,
     exportOpen, exportHref, openExport, closeExport, sameScreen, exportBlocked,
-    tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, rawDispatch, dispatch, panelDispatch, panelProps,
+    tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, selText, pickedText, selectText, rawDispatch, dispatch, panelDispatch, panelProps,
     camEdit, camTip, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
   };
 }

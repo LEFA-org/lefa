@@ -21,7 +21,7 @@ import { BACKGROUNDS } from '@/lib/media/labels';
 import { NumberField, Row, Section } from './fields';
 import { PreviewText } from './TextLayer';
 
-const WEIGHT_LABEL: Record<TextStyle['weight'], string> = { 400: 'Regular', 500: 'Medium', 700: 'Bold' };
+export const WEIGHT_LABEL: Record<TextStyle['weight'], string> = { 400: 'Regular', 500: 'Medium', 700: 'Bold' };
 const CORNER_LABEL: Record<TextCorners, string> = { square: 'Square', round: 'Round', pill: 'Pill' };
 const DIR_LABEL: Record<TextAnimDir, string> = { below: 'Below', above: 'Above', left: 'Left', right: 'Right' };
 const sec = (f: number, fps: number) => Number((f / fps).toFixed(1));
@@ -56,19 +56,41 @@ function Sample({ style, shown, frame, s, t }: Pick<GroupProps, 'style' | 'shown
     </div>
   );
 }
-function sceneBackground(s: ProjectSnapshot, frame: number): MediaBackground {
+export function sceneBackground(s: ProjectSnapshot, frame: number): MediaBackground {
   const sc = [...s.scenes].sort((a, b) => a.order - b.order).find((x) => frame < x.startFrame + x.durationFrames) ?? s.scenes[s.scenes.length - 1];
   return sc?.environment.background ?? 'studio_dark';
 }
 
 /** 글자색 · 장면 배경의 대비 (슬라이스 C — FT-C07 Low contrast). 배경 상자나 충분한 외곽선이 있으면 그것과 견준다 (quality text_contrast와 같은 규칙) */
-function contrastOf(s: ProjectSnapshot, frame: number, st: TextStyle): { ratio: number; min: number } | null {
+export function contrastOf(s: ProjectSnapshot, frame: number, st: TextStyle): { ratio: number; min: number } | null {
   const back = textBackdrop(st); const min = st.size >= CHECK_CONFIG.contrast.largeSize ? CHECK_CONFIG.contrast.large : CHECK_CONFIG.contrast.normal;
   if (back) { const r = contrastRatio(st.color, back); return r === null ? null : { ratio: r, min }; }
   const bg = sceneBackground(s, frame); if (bg === 'transparent') return null;
   let worst: number | null = null;
   for (const stop of BACKGROUND_STOPS[bg]) { const r = contrastRatio(st.color, stop); if (r !== null && (worst === null || r < worst)) worst = r; }
   return worst === null ? null : { ratio: worst, min };
+}
+
+/** 글자색이 배경에서 모자라게 보일 때 대신 쓸 색: 흰색과 잉크 중 배경과 대비가 더 큰 쪽 (영상 · 이미지 글자 패널이 같이 쓴다) */
+export function bestContrastColour(s: ProjectSnapshot, frame: number, style: TextStyle): string {
+  const bg = textBackdrop(style) ?? BACKGROUND_STOPS[sceneBackground(s, frame)][0]!;
+  return (contrastRatio('#ffffff', bg) ?? 0) >= (contrastRatio('#161616', bg) ?? 0) ? '#ffffff' : '#161616';
+}
+
+/** 대비가 낮을 때 보이는 안내 하나와 빠른 고침 둘 (FT-C07 · FT-MI-T3). 안내만 한다 — 고치지 않고 두어도 된다. 고침 단추 하나 = 되돌리기 한 단계 */
+export function LowContrastNote({ low, s, frame, style, locked, t, setStyle }: {
+  low: { ratio: number; min: number }; s: ProjectSnapshot; frame: number; style: TextStyle; locked: boolean; t: T; setStyle: (next: TextStyle) => void;
+}) {
+  const K = TEXT_STYLE_CONFIG; const best = () => bestContrastColour(s, frame, style);
+  return (
+    <div className="lf-mle-txt-warn" role="status" data-testid="text-low-contrast">
+      <p className="lf-caption" style={{ margin: 0 }}><TriangleAlert size={14} aria-hidden /> {t('This colour reads at {ratio} : 1 on this background (aim for {min} : 1). Try an outline or a background box.', { ratio: low.ratio.toFixed(1), min: low.min })}</p>
+      <div className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {!style.stroke && <Button size="sm" variant="secondary" disabled={locked} onClick={() => setStyle({ ...style, stroke: { width: K.stroke.width.default, color: best() === '#ffffff' ? '#161616' : '#ffffff' } })}>{t('Add outline')}</Button>}
+        <Button size="sm" variant="secondary" disabled={locked} onClick={() => setStyle({ ...style, color: best() })}>{t('Use best contrast')}</Button>
+      </div>
+    </div>
+  );
 }
 
 export function StyleGroup({ s, style, shown, t, compact, frame, locked, setStyle, setSize, id }: GroupProps) {
@@ -87,10 +109,6 @@ export function StyleGroup({ s, style, shown, t, compact, frame, locked, setStyl
   );
   const contrast = contrastOf(s, frame, style);
   const low = contrast && contrast.ratio < contrast.min ? contrast : null;
-  const best = (): string => {
-    const bg = textBackdrop(style) ?? BACKGROUND_STOPS[sceneBackground(s, frame)][0]!;
-    return (contrastRatio('#ffffff', bg) ?? 0) >= (contrastRatio('#161616', bg) ?? 0) ? '#ffffff' : '#161616';
-  };
 
   return (
     <Section id={id('style')} title={t('Style')}>
@@ -127,15 +145,7 @@ export function StyleGroup({ s, style, shown, t, compact, frame, locked, setStyl
         <NumberField id={id('size')} value={style.size} min={TEXT_EDIT_CONFIG.size.min} max={TEXT_EDIT_CONFIG.size.max} testId="text-size" onCommit={(n) => { setSize?.(n); }} />
       </Row>
       <Row id={id('colour')} label={t('Colour')}>{colourSelect(style.color, (hex) => setStyle({ ...style, color: hex }), 'colour')}</Row>
-      {low && (
-        <div className="lf-mle-txt-warn" role="status" data-testid="text-low-contrast">
-          <p className="lf-caption" style={{ margin: 0 }}><TriangleAlert size={14} aria-hidden /> {t('This colour reads at {ratio} : 1 on this background (aim for {min} : 1). Try an outline or a background box.', { ratio: low.ratio.toFixed(1), min: low.min })}</p>
-          <div className="lf-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            {!style.stroke && <Button size="sm" variant="secondary" disabled={locked} onClick={() => setStyle({ ...style, stroke: { width: K.stroke.width.default, color: best() === '#ffffff' ? '#161616' : '#ffffff' } })}>{t('Add outline')}</Button>}
-            <Button size="sm" variant="secondary" disabled={locked} onClick={() => setStyle({ ...style, color: best() })}>{t('Use best contrast')}</Button>
-          </div>
-        </div>
-      )}
+      {low && <LowContrastNote low={low} s={s} frame={frame} style={style} locked={locked} t={t} setStyle={setStyle} />}
       <Row id={id('align')} label={t('Align')}>
         <NativeSelect id={id('align')} value={style.align} onChange={(e) => setStyle({ ...style, align: e.currentTarget.value as TextStyle['align'] })}>
           {(['left', 'center', 'right'] as const).map((a) => <option key={a} value={a}>{t(a === 'center' ? 'Centre' : a === 'left' ? 'Left' : 'Right')}</option>)}

@@ -31,7 +31,7 @@ export function ImageLayers({ sh }: { sh: Shell }) {
       <ul className="lf-mimg-layers__list">
         {rows.map(({ tr, c }) => (
           <li key={c.id}>
-            <button type="button" className="lf-mimg-layer" aria-pressed={sel?.kind === 'clip' && sel.id === c.id} data-testid="image-layer" data-kind={tr.type}
+            <button type="button" className="lf-mimg-layer" aria-pressed={sel?.kind === 'clip' && sel.id === c.id} data-testid="image-layer" data-kind={tr.type} data-layer-clip={c.id}
               onClick={() => ed.select({ kind: 'clip', id: c.id, trackId: tr.id })}>
               {tr.type === 'text' ? <Type size={18} aria-hidden /> : <Stamp size={18} aria-hidden />}
               <span className="lf-clamp1">{tr.type === 'text' ? textName(t, s, c, bounds) : t(tr.name || 'Element')}</span>
