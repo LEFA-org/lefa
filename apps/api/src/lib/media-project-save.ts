@@ -13,7 +13,7 @@ import { currentTemplate, templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
   MEDIA_TEMPLATES, SCENE_LIMITS, assemblySceneOf, isPhotoTemplate, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, fitEndingLink, forgetAsset, markBuiltWhileConverting, migrateSnapshot, resolveTemplateSlug, validateSnapshot,
-  checkStill, stillNormalize, stillSnapshot, type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
+  checkStill, stillNormalize, stillSnapshot, withRetouch, type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
 import { applyBrand } from './media-scene/brand';
@@ -202,7 +202,8 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   if (missing.some((id) => assetInUse(s, id))) return invalid('Some files aren’t in this project.', 'assets');
   const forgotten = missing.length ? missing.reduce((x, id) => forgetAsset(x, id), s) : s;
   // 이미지 프로젝트는 장면 하나 · 길이 고정 · 전환 · 음원 없음 (옛 탭 · 직접 호출이 영상으로 늘리지 못하게). 글자 · 그림은 장면 전체를 덮게 맞춰 쓴다 (프레임 0에서 보이게)
-  const clean = own.kind === 'image' ? stillNormalize(forgotten) : forgotten;
+  // 보정(Retouch)은 이미지 프로젝트만 — 영상 프로젝트로 저장되는 스냅샷에서는 필드를 뺀다 (필드가 없으면 같은 객체)
+  const clean = own.kind === 'image' ? stillNormalize(forgotten) : withRetouch(forgotten, null);
   if (own.kind === 'image') { const why = checkStill(clean); if (why.length) return invalid(why[0]!, 'scenes'); }
   const json2 = clean === s ? json1 : JSON.stringify(clean);
   const durationS = Math.max(1, Math.min(600, Math.round(s.durationFrames / s.fps)));

@@ -2,7 +2,7 @@
 // 접히는 묶음 (템플릿 고유 묶음 — 쇼케이스는 Build — 가 맨 위, 그 아래 Words · Look · Sound · Format · Details) + 위의 모델 카드(+ 옛 프로젝트 안내) + 아래 Fine-tune 단추.
 // 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
 // 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setBuildFirst.
-import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type } from 'lucide-react';
+import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type, WandSparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
@@ -18,12 +18,14 @@ import { StylePicker } from '@/components/media/StylePicker';
 import { AssetUploadButton, useAssetUpload } from '@/components/media/AssetUpload';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
+import { LightingSelect } from '@/components/media/editor/LightingControls';
+import { RetouchBody, retouchSummary } from './retouch-panel';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
-import { addElement, buildFirstOf, carouselSlides, findTemplate, timelapseOf, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
+import { addElement, buildFirstOf, carouselSlides, findTemplate, timelapseOf, hasManualSize, modelSize, resolveTemplateSlug, sizeUnitOf, sortedScenes, backgroundScope, updateScene, type Clip, type MediaBackground, type ProjectSnapshot } from '@api/lib/media-scene';
 import { assemblyRegion, canSetBuildFirst } from '@api/lib/media-scene/visual-build';
-import { QUICK_BINDINGS, endingLineOf, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
+import { QUICK_BINDINGS, backgroundOf, endingLineOf, lengthSeconds, musicOf, setBackground, setMusic, setShown, setWork, shownBindings, type QuickBinding } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { ClosingLine } from './closing-line';
@@ -115,9 +117,9 @@ function PhotoGroupBody({ sh, onPhotos }: { sh: Shell; onPhotos?: () => void }) 
 
 /** 접히는 묶음 하나. 닫혀 있으면 머리글(누르는 단추)에 지금 값 한 줄, 펼치면 내용 */
 function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boolean; onToggle: () => void }) {
-  const { t } = sh;
-  const title = { photos: t(photoGroupName(sh.s)), build: t('Build'), tour: t('Tour'), words: t('Words'), look: t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
-  const ICON = { photos: photoGroupIcon(sh.s, 20), build: <Hammer size={20} />, tour: <Route size={20} />, words: <Type size={20} />, look: <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
+  const { t, image } = sh;
+  const title = { photos: t(photoGroupName(sh.s)), build: t('Build'), tour: t('Tour'), words: t('Words'), look: image ? t('Retouch') : t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
+  const ICON = { photos: photoGroupIcon(sh.s, 20), build: <Hammer size={20} />, tour: <Route size={20} />, words: <Type size={20} />, look: image ? <WandSparkles size={20} /> : <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
   const summary = groupSummary[id](sh);
   const bodyId = `mi-${id}-body`;
   return (
@@ -160,7 +162,8 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
     };
     return QUICK_BINDINGS.map(one).filter((x): x is string => !!x).join(' · ') || t('None');
   },
-  look: ({ t, s }) => {
+  look: ({ t, s, image }) => {
+    if (image) return retouchSummary(t, s.retouch); // 이미지 모드: Look 자리가 Retouch (Style 칩 없음)
     const scope = backgroundScope(s);
     const bg = scope.project ?? scope.base ?? 'studio_dark';
     return `${t(findStyle(styleOf(s))?.name ?? 'None')} · ${t(BG_NAME[bg])}`;
@@ -178,7 +181,7 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
     return `${s.aspect} · ${len}`;
   },
   // 디테일 칸은 모델 투어의 Tour 묶음으로 옮겼다 (템플릿 통합 B)
-  details: ({ t, s, image }) => image ? hasModelScene(s) ? t('front side set') : t('Photo and logo') : (s.scenes.some((sc) => sc.kind === 'model') ? t('front side set') : t('Photos, a logo or other details.')),
+  details: ({ t, s, image }) => image ? [t(BG_NAME[backgroundOf(s)]), hasModelScene(s) ? t('front side set') : t('Photo and logo')].join(' · ') : (s.scenes.some((sc) => sc.kind === 'model') ? t('front side set') : t('Photos, a logo or other details.')),
 };
 
 const groupBody: Record<GroupId, MiBody> = {
@@ -186,7 +189,7 @@ const groupBody: Record<GroupId, MiBody> = {
   build: (sh) => <BuildBody sh={sh} />,
   tour: () => <TourBody />,
   words: (sh, id) => <WordsBody sh={sh} id={id} />,
-  look: (sh, id) => <LookBody sh={sh} id={id} />,
+  look: (sh, id) => sh.image ? <RetouchBody sh={sh} /> : <LookBody sh={sh} id={id} />,
   sound: (sh, id) => <SoundBody sh={sh} id={id} />,
   format: (sh) => <FormatBody sh={sh} />,
   details: (sh) => <DetailsBody sh={sh} />,
@@ -234,12 +237,9 @@ function WordsBody({ sh }: { sh: Shell; id: string }) {
 /* ── Look (ED02 · EDM03): 스타일(제안 · 설명) · 배경 스와치 + 범위 · 브랜드 프리셋 */
 
 function LookBody({ sh }: { sh: Shell; id: string }) {
-  const { t, s, style, suggested, ed, edit } = sh;
+  const { t, s, style, suggested, ed } = sh;
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
-  const styleId = `${uid}-style`; const bgId = `${uid}-bg`;
-  const scope = backgroundScope(s);
-  const scopeLine = scope.project ? t('All scenes') : t('{n} scenes differ', { n: scope.overrides.length });
-  const now = scope.project ?? scope.base ?? 'studio_dark';
+  const styleId = `${uid}-style`;
   return (
     <div className="lf-mi-look">
       <span className="lf-mi-rowhead" id={styleId}>
@@ -247,24 +247,53 @@ function LookBody({ sh }: { sh: Shell; id: string }) {
         <span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span>
       </span>
       <StylePicker snapshot={s} suggested={suggested} onPick={style.pick} labelledBy={styleId} />
-      <span className="lf-mi-rowhead" id={bgId}>
-        <span className="lf-mi-label">{t('Background')}</span>
-        <span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span>
-      </span>
-      <div className="lf-mi-swatches" role="radiogroup" aria-label={t('Background')} aria-labelledby={bgId} data-testid="mi-backgrounds">
-        {SWATCHES.map((b) => (
-          <button key={b} type="button" role="radio" aria-checked={now === b} aria-label={t(BG_NAME[b])} title={t(BG_NAME[b])}
-            className="lf-mi-swatch" style={{ background: BACKGROUNDS[b].swatch }} data-bg={b}
-            onClick={() => edit((x) => setBackground(x, b))} />
-        ))}
-      </div>
-      <span className="lf-caption" data-testid="mi-bg-scope">{t(BG_NAME[now])} · {scopeLine}</span>
+      <BackgroundPicker sh={sh} />
       <BrandApply snapshot={s} run={(f) => {
         // 브랜드의 끝맺는 말이 엔딩 문구 줄을 채우면 미리보기가 엔딩으로 가서 보여 준다
         const r = ed.apply(f);
         if (r.ok && endingLineOf(r.snapshot) !== endingLineOf(s)) sh.reveal(r.snapshot, (_c, tr) => tr.id === CTA_TRACK);
         return r;
       }} />
+    </div>
+  );
+}
+
+/** 배경 스와치 7개 (+ 범위 · 이름 한 줄). 영상은 Look 묶음, 이미지는 Details의 "Background · lighting" 소제목 아래 (모든 이미지 프로젝트 — 투명 PNG 사진도 배경을 고른다) */
+function BackgroundPicker({ sh }: { sh: Shell }) {
+  const { t, s, edit, image } = sh;
+  const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
+  const bgId = `${uid}-bg`;
+  const scope = backgroundScope(s);
+  const scopeLine = scope.project ? t('All scenes') : t('{n} scenes differ', { n: scope.overrides.length });
+  const now = scope.project ?? scope.base ?? 'studio_dark';
+  return <>
+    {image ? null : (
+      <span className="lf-mi-rowhead" id={bgId}>
+        <span className="lf-mi-label">{t('Background')}</span>
+        <span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span>
+      </span>
+    )}
+    <div className="lf-mi-swatches" role="radiogroup" aria-label={t('Background')} aria-labelledby={image ? undefined : bgId} data-testid="mi-backgrounds">
+      {SWATCHES.map((b) => (
+        <button key={b} type="button" role="radio" aria-checked={now === b} aria-label={t(BG_NAME[b])} title={t(BG_NAME[b])}
+          className="lf-mi-swatch" style={{ background: BACKGROUNDS[b].swatch }} data-bg={b}
+          onClick={() => edit((x) => setBackground(x, b))} />
+      ))}
+    </div>
+    <span className="lf-caption" data-testid="mi-bg-scope">{image ? t(BG_NAME[now]) : <>{t(BG_NAME[now])} · {scopeLine}</>}</span>
+  </>;
+}
+
+/** 이미지의 조명 한 줄 (3D 모델 소스일 때만): 프리셋 — 영상 Scene 패널과 같은 LightingSelect, 같은 environment.lighting */
+function ImageLighting({ sh }: { sh: Shell }) {
+  const { t, s, edit } = sh;
+  const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
+  const scene = s.scenes.find((x) => x.kind === 'model');
+  if (!scene) return null;
+  return (
+    <div className="lf-mi-row">
+      <label htmlFor={`${uid}-light`}>{t('Lighting')}</label>
+      <LightingSelect id={`${uid}-light`} scene={scene} update={(patch, key) => edit((x) => updateScene(x, scene.id, patch), key)} />
     </div>
   );
 }
@@ -385,9 +414,14 @@ function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   const logo = p.assets.find((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ?? null;
   if (sh.image) return (
     <div className="lf-mi-details">
+      <h3 className="lf-mi-label lf-mi-sub">{t('Background · lighting')}</h3>
+      <BackgroundPicker sh={sh} />
+      <ImageLighting sh={sh} />
       {hasModelScene(sh.s) ? <Front compact /> : <ImagePhoto />}
+      <h3 className="lf-mi-label lf-mi-sub">{t('Logo · brand')}</h3>
       <LogoBit logo={logo} />
-      {!logo && <p className="lf-caption">{t('Your logo sits over the image. Add one, or use a brand preset in Look.')}</p>}
+      <BrandApply snapshot={sh.s} run={(f) => sh.ed.apply(f)} />
+      {!logo && <p className="lf-caption">{t('Your logo sits over the image. Add one, or apply a brand preset.')}</p>}
     </div>
   );
   return (
@@ -420,7 +454,7 @@ function LogoBit({ logo }: { logo: { id: string } | null }) {
 /** 폰 탭의 시트. Template 탭의 시트는 갤러리 쪽(TemplatePhone) — 여기는 Words · Look · Sound · Format(+Details)만 */
 const MI_SHEETS: Record<string, { title: string; body: MiBody }> = {
   text: { title: 'Words', body: (sh, id) => <WordsBody sh={sh} id={id} /> },
-  style: { title: 'Look', body: (sh, id) => <LookBody sh={sh} id={id} /> },
+  style: { title: 'Look', body: (sh, id) => sh.image ? <RetouchBody sh={sh} /> : <LookBody sh={sh} id={id} /> },
   music: { title: 'Sound', body: (sh, id) => <SoundBody sh={sh} id={id} /> },
   format: { title: 'Format', body: (sh, id) => <><AspectPicker /><FormatBody sh={sh} />{!isPhotoProject(sh.s) && <div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div>}</> },
 };
@@ -440,7 +474,7 @@ export function MakeItSheet({ sheet, setSheet }: { sheet: string | null; setShee
   const mi = sheet ? MI_SHEETS[sheet] : null;
   if (!mi) return null;
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) setSheet(null); }} title={t(mi.title)} closeLabel={t('Close')} className="lf-mq-sheet lf-mi-sheet"
+    <Dialog open onOpenChange={(o) => { if (!o) setSheet(null); }} title={t(sh.image && sheet === 'style' ? 'Retouch' : mi.title)} closeLabel={t('Close')} className="lf-mq-sheet lf-mi-sheet"
       footer={<Button variant="primary" fullWidth onClick={() => setSheet(null)}>{t('Done')}</Button>}>
       {mi.body(sh, 'mi-sheet')}
     </Dialog>

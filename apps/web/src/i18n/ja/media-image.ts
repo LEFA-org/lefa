@@ -31,7 +31,6 @@ export const mediaImage: Catalog = {
   'Photo and logo': '写真とロゴ',
   'Make your image': '画像を仕上げる',
   'These words change this image only. Click a line in the preview to edit, move or delete it.': 'このテキストはこの画像だけに反映されます。プレビューでテキストを押すと、編集・移動・削除ができます。',
-  'Your logo sits over the image. Add one, or use a brand preset in Look.': 'ロゴは画像の上に重なります。ロゴを追加するか、「見た目」でブランドプリセットを使ってください。',
   'The safe zone is for 9:16 images.': 'セーフゾーンは9:16の画像でのみ使えます。',
   // 이미지 내보내기 (FT-MI-C1)
   'The image is made on this device from your project. Nothing is uploaded.': '画像はこの端末でプロジェクトの内容のまま作られます。アップロードはされません。',

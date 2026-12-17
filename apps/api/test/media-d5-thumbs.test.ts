@@ -2,7 +2,7 @@
 // (모델을 한 번만 불러온다 — GLB 파싱 · WebGL 컨텍스트 하나), 같은 그림은 캐시에서, 편집기를 떠나면(releaseThumbModels) 뷰어를 닫는다.
 // 그리기(scene-render paintStill)와 모델 불러오기(model loadModel)는 가짜로 바꾼다 — 실제 그림은 E2E 116이 본다. 브라우저 · DB 없음
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildProjectFromTemplate, detailSlots, groupKey, modelFacts, modelInfoOf, setCameraPath, setSpotOn, sortedScenes, swapSpot, type ModelInstanceInfo, type ProjectSnapshot } from '../src/lib/media-scene';
+import { buildProjectFromTemplate, detailSlots, presetRetouch, withRetouch, groupKey, modelFacts, modelInfoOf, setCameraPath, setSpotOn, sortedScenes, swapSpot, type ModelInstanceInfo, type ProjectSnapshot } from '../src/lib/media-scene';
 
 const calls = vi.hoisted(() => ({ load: 0, paint: 0, lost: 0, disposed: 0, removed: 0 }));
 /** 일어난 차례 (load · paint · dispose) — 닫은 뒤에 그리거나 여는 일이 없는지 순서로 본다 */
@@ -107,5 +107,14 @@ describe('thumbnail model viewer (gallery cards + scene strip)', () => {
     const sc = scenes[0]!;
     expect(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true, 'ko')).not.toBe(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, true, 'ja'));
     expect(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, false, 'ko')).toBe(T.sceneThumbKey(snap, sc.id, { width: 160, height: 90 }, false, 'ja'));
+  });
+  it('an image retouch changes the key (the thumbnail shows it); without one the key is what it was', () => {
+    const sc = scenes[0]!; const size = { width: 160, height: 90 };
+    const base = T.sceneThumbKey(snap, sc.id, size);
+    const warm = { ...snap, retouch: presetRetouch('warm')! }; const cool = { ...snap, retouch: presetRetouch('cool')! };
+    expect(T.sceneThumbKey(warm, sc.id, size)).not.toBe(base);
+    expect(T.sceneThumbKey(warm, sc.id, size)).not.toBe(T.sceneThumbKey(cool, sc.id, size));
+    expect(T.sceneThumbKey({ ...warm, retouch: { ...warm.retouch, amount: 0.5 } }, sc.id, size)).not.toBe(T.sceneThumbKey(warm, sc.id, size));
+    expect(T.sceneThumbKey(withRetouch(warm, null), sc.id, size)).toBe(base);
   });
 });

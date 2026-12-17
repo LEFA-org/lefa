@@ -71,6 +71,7 @@ describe.skipIf(!url)('downloading your data', () => {
   it('includes Media Lab projects: settings, the scene snapshot, the file list (music files too) and what was exported (only mine)', async () => {
     const ben = users.ben!.id; const ana = users.ana!.id;
     const snapshot = { version: 1, scenes: [{ id: 's1', name: 'Orbit' }] };
+    const stillRetouch = { version: 1, scenes: [{ id: 's1', name: 'Still' }], retouch: { preset: 'warm', amount: 0.6, brightness: 0.02, contrast: 0, saturation: 0.08, warmth: 0.4, fade: 0, vignette: 0.12 } };
     const [mp] = await db.insert(t.mediaProjects).values({ ownerId: ben, title: 'Desk reel', template: 'cinematic_reveal', aspect: '4:5', durationS: 20, sourceKind: 'photos', mode: 'quick', snapshot }).returning();
     await db.insert(t.mediaProjectAssets).values([
       { projectId: mp!.id, kind: 'image', name: 'desk.jpg', bytes: 2048, status: 'ready', position: 0 },
@@ -79,7 +80,7 @@ describe.skipIf(!url)('downloading your data', () => {
     ]);
     await db.insert(t.mediaJobs).values({ userId: ben, mediaProjectId: mp!.id, kind: 'video', format: 'mp4', aspect: '4:5', status: 'ready', tokenHash: `h-${Date.now()}`, width: 1080, height: 1350, bytes: 4_200_000, finishedAt: new Date() });
     await db.insert(t.mediaProjects).values({ ownerId: ana, title: 'Not Ben’s', sourceKind: 'photos' });
-    await db.insert(t.mediaProjects).values({ ownerId: ben, title: 'Desk still', kind: 'image', template: 'blank', aspect: '4:5', durationS: 3, sourceKind: 'photos', mode: 'quick' }); // 이미지 프로젝트 (0065)
+    await db.insert(t.mediaProjects).values({ ownerId: ben, title: 'Desk still', kind: 'image', template: 'blank', aspect: '4:5', durationS: 3, sourceKind: 'photos', mode: 'quick', snapshot: stillRetouch }); // 이미지 프로젝트 (0065) — 보정(Retouch)이 든 스냅샷
     // Media Lab에서 한 일 (0059): 종류 · 날 · 보충 · 기기 묶음만 — 익명 키 · 유입처는 넣지 않는다
     await db.insert(t.analyticsEvents).values([
       { kind: 'media_project_created', ownerId: ben, day: '2026-12-02', detail: 'photos', targetKind: 'media_project', targetId: mp!.id, source: 'direct' },
@@ -95,7 +96,7 @@ describe.skipIf(!url)('downloading your data', () => {
     expect(data.mediaProjects).toHaveLength(2);
     // kind: 이미지 · 영상 프로젝트를 가른다 (기본 video)
     expect(data.mediaProjects.map((m: { title: string; kind: string }) => [m.title, m.kind])).toEqual([['Desk reel', 'video'], ['Desk still', 'image']]);
-    expect(data.mediaProjects[1]).toMatchObject({ kind: 'image', duration_s: 3, aspect: '4:5' });
+    expect(data.mediaProjects[1]).toMatchObject({ kind: 'image', duration_s: 3, aspect: '4:5', snapshot: stillRetouch }); // 보정 값도 그대로 내려받는다
     expect(data.mediaProjects[0]).toMatchObject({
       title: 'Desk reel', kind: 'video', template: 'cinematic_reveal', aspect: '4:5', mode: 'quick', duration_s: 20, source_kind: 'photos', snapshot,
       files: [{ name: 'desk.jpg', kind: 'image', bytes: 2048, status: 'ready' }, { name: 'spin.mp4', kind: 'video', bytes: 9_000_000, status: 'failed' }, { name: 'theme.mp3', kind: 'audio', bytes: 3_100_000, status: 'ready' }],

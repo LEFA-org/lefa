@@ -1,0 +1,30 @@
+/* 이미지 모드 Retouch(보정) 묶음 (FT-MI-R0~R4b · RM1): 타일 2열 격자, 폰은 가로 스크롤 한 줄 + 세기 슬라이더 */
+.lf-mi-retouch { display: flex; flex-direction: column; gap: 14px; }
+.lf-mi-retouch__tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lf-mi-retouch__tile { position: relative; display: block; padding: 0; aspect-ratio: 5 / 3; min-height: 44px; overflow: hidden; border: 1px solid var(--color-border-default); border-radius: 10px;
+  background: var(--ed-surface-2, var(--color-bg-surface-2)); color: #fff; font: inherit; cursor: pointer; }
+.lf-mi-retouch__tile img, .lf-mi-retouch__wait { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lf-mi-retouch__tile img { user-select: none; -webkit-user-drag: none; }
+.lf-mi-retouch__name { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 1px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 12px; line-height: 18px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-mi-retouch__check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #111; }
+.lf-mi-retouch__tile[aria-pressed="true"] { outline: 2px solid var(--color-text-primary); outline-offset: 2px; }
+.lf-mi-retouch__tile:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mi-retouch__amount { display: flex; flex-direction: column; gap: 4px; }
+.lf-mi-retouch__label { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-mi-retouch__amount output { font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: 14px; }
+.lf-mi-retouch__amount input[type="range"] { width: 100%; margin: 0; accent-color: var(--ed-accent); min-height: 32px; touch-action: pan-y; }
+.lf-mi-retouch__amount input[type="range"]:disabled { opacity: 0.45; }
+
+/* ── 폰: 바닥 시트 안 — 타일이 가로로 한 줄 (스크롤 · 스냅), 슬라이더는 손가락 크기 44px */
+@media (max-width: 639px) {
+  .lf-mi-sheet .lf-mi-retouch__tiles { display: flex; overflow-x: auto; scroll-snap-type: x proximity; gap: 8px; padding: 3px 3px 6px; margin: -3px; -webkit-overflow-scrolling: touch; }
+  .lf-mi-sheet .lf-mi-retouch__tile { flex: 0 0 104px; aspect-ratio: 104 / 64; min-height: 64px; scroll-snap-align: start; }
+  .lf-mi-sheet .lf-mi-retouch__amount input[type="range"] { min-height: 44px; }
+}
+
+/* Details(이미지)의 소제목: 배경 · 조명 / 로고 · 브랜드 */
+.lf-mi-sub { margin: 4px 0 0; }
+.lf-mi-sub:first-child { margin-top: 0; }
+.lf-mi-retouch .lf-mi-note { display: flex; align-items: flex-start; gap: 6px; }
+.lf-mi-retouch .lf-mi-note svg { flex: none; margin-top: 2px; }

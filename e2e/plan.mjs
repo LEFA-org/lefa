@@ -126,3 +126,6 @@ ORDER.push('169-media-image'); Object.assign(NEEDS, { '169-media-image': [] });
 
 // Media Lab 이미지 모드 글자 패널 (FT-MI-T0~T3b · TM1): 글자 레이어를 고르면(캔버스 · Layers 같은 선택) 오른쪽 칸이 글자 패널 · 글꼴 목록 · 굵기 · 크기 · 색(견본 · 색 번호 · 대비 안내 · 브랜드 색) · 저장 · PNG에 반영 · ko/ja · axe · 휴대폰 시트 (자기 계정을 만든다)
 ORDER.push('170-media-image-text'); Object.assign(NEEDS, { '170-media-image-text': [] });
+
+// Media Lab 이미지 모드 보정 (D26 FT-MI-R0~R4b · RM1): Look 자리가 Retouch · 타일 8개(사용자의 사진) · Vignette가 미리보기 가장자리를 어둡게(픽셀) · 세기 · 되돌리기 · Original이 필드를 지움 · 저장 · 새로고침 · 내보낸 PNG에도 같은 보정 · Details의 배경 · 조명 · 3D 소스 · ko/ja · axe · 휴대폰 시트 (자기 계정을 만든다)
+ORDER.push('171-media-image-retouch'); Object.assign(NEEDS, { '171-media-image-retouch': [] });

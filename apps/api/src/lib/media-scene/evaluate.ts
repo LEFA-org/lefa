@@ -25,6 +25,7 @@ import { transitionChoiceOf, transitionDirOf } from './transition';
 import { keyFactorAt, type SecondsKey } from './gain-keys';
 import { buildFollow, isBuildScene } from './build-follow';
 import { liftOffCredit } from './credit';
+import type { Retouch } from './retouch';
 import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
@@ -124,6 +125,8 @@ export type TransitionState = { type: TransitionType; kind?: TransitionKind; dir
 export type FrameState = SceneFrame & {
   frame: number; seconds: number; sceneIndex: number;
   overlays: OverlayState[]; audio: AudioState[]; transition: TransitionState | null;
+  /** 이미지 모드 보정 (snapshot.retouch 그대로 — 있을 때만). 미리보기 · 내보내기 · 썸네일이 장면을 그린 직후 · 글자 전에 같은 applyRetouch로 그린다 */
+  retouch?: Retouch;
 };
 
 // ── seed ──
@@ -792,7 +795,7 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
     const lifted = liftOffCredit(texts.map((o) => o.box), snapshot.aspect);
     texts.forEach((o, i) => { o.box = lifted[i]!; });
   }
-  return { ...sf, frame: f, seconds: f / snapshot.fps, sceneIndex: index, overlays, audio, transition };
+  return { ...sf, frame: f, seconds: f / snapshot.fps, sceneIndex: index, overlays, audio, transition, ...(snapshot.retouch ? { retouch: snapshot.retouch } : {}) };
 }
 
 /** 내보내기의 오디오 믹스 계획 (초 단위). 소리를 끈 클립 · 숨긴 트랙은 뺀다 — 음원이 없어도 무음으로 정상 출력 (ML-021) */

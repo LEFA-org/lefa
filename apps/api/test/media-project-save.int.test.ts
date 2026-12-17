@@ -7,7 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { addScene, mergeConflict, needsReapplyAfterConversion, setSceneDuration, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
+import { addScene, mergeConflict, needsReapplyAfterConversion, presetRetouch, setRetouchAmount, setRetouchPreset, setSceneDuration, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
 import { withWorkLink } from '../src/lib/media-scene/ending';
 import { initialSnapshot, sceneTemplateSlug } from '../src/lib/media-project-save';
 
@@ -370,6 +370,38 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       const stored = (await row(id)).snapshot as ProjectSnapshot;
       const clip = stored.tracks.flatMap((x) => x.clips)[0]!;
       expect(clip).toMatchObject({ startFrame: 0, durationFrames: stored.durationFrames, fadeInFrames: 0 });
+    });
+    it('retouch: saves and reloads as is, out-of-range values are refused, a copy and the frozen export keep it', async () => {
+      const id = await imageProject();
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const warm = setRetouchAmount(setRetouchPreset(snap, 'warm'), 0.6);
+      expect((await save(id, warm, 1)).data).toEqual({ ok: true, revision: 2 });
+      expect(((await row(id)).snapshot as ProjectSnapshot).retouch).toEqual(warm.retouch);
+      expect((await load(id, who.a)).data.snapshot.retouch).toEqual(warm.retouch);
+      // 범위 밖 · 모르는 모양은 거절하고 저장된 것은 그대로
+      const bad = await save(id, { ...warm, retouch: { ...warm.retouch, amount: 2 } }, 2);
+      expect(bad.data).toMatchObject({ ok: false, code: 'invalid' });
+      expect(await row(id)).toMatchObject({ revision: 2 });
+      // 복제: 파일 id를 바꿔 끼워도 보정 값은 그대로
+      const dup = (await rpc('media-projects', 'duplicateMediaProject', [id], who.a)).data;
+      expect((await load(dup.id, who.a)).data.snapshot.retouch).toEqual(warm.retouch);
+      // 내보내기에 얼린 스냅샷도 (검증을 거쳐도 값이 그대로)
+      const { freezeSnapshot } = await import('../src/lib/media-export-jobs');
+      const fz = freezeSnapshot((await load(id, who.a)).data.snapshot);
+      expect(fz.ok && fz.snapshot.retouch).toEqual(warm.retouch);
+      // Original = 필드를 지운다 (다시 불러와도 키가 없다)
+      expect((await save(id, setRetouchPreset(warm, 'original'), 2)).data).toEqual({ ok: true, revision: 3 });
+      expect('retouch' in ((await row(id)).snapshot as object)).toBe(false);
+    });
+    it('retouch is for images only: a video project drops the field on save, and a video without it is stored exactly as before', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      expect((await save(id, snap, 1)).data).toEqual({ ok: true, revision: 2 });
+      const plain = (await row(id)).snapshot;
+      expect('retouch' in (plain as object)).toBe(false);
+      expect((await save(id, { ...snap, retouch: presetRetouch('mono')! }, 2)).data).toEqual({ ok: true, revision: 3 });
+      expect('retouch' in ((await row(id)).snapshot as object)).toBe(false);
+      expect((await row(id)).snapshot).toEqual(plain);
     });
     it('someone else gets 404 for the editor', async () => {
       const id = await imageProject();

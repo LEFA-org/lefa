@@ -12,6 +12,7 @@ import type { Size } from '@api/lib/media-layout';
 import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { BACKGROUNDS } from './labels';
+import { retouchCanvas } from './retouch-paint';
 import { loadModel, type LoadedModel } from './model';
 import { drawMedia } from './draw-media';
 import { decodePhoto } from './photo-bitmap';
@@ -223,6 +224,8 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
     if (mix.flash > 0) { c.globalAlpha = mix.flash; c.fillStyle = '#fff'; c.fillRect(0, 0, size.width, size.height); }
     c.globalAlpha = 1;
   }
+  // 이미지 보정(Retouch): 배경 + 사진 · 3D까지 그린 직후, 글자 · 로고 전 — 미리보기(QuickPreview.draw)와 같은 자리 · 같은 함수
+  if (fs.retouch) retouchCanvas(c, size, fs.retouch);
   for (const o of fs.overlays) paintOverlay(c, size, o, l);
   if (l.credit) paintCredit(c, size, l.credit, fs.environment.background, l.aspect);
 }
