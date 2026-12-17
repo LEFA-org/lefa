@@ -135,3 +135,6 @@ ORDER.push('172-media-image-camera'); Object.assign(NEEDS, { '172-media-image-ca
 
 // Media Lab 브랜드 엔딩 크레딧 (D27 FT-MI-O0~O3c · OM1 · OM1b): 내보내기 패널의 Ending 묶음(기본 켬 · 내 로고는 브랜드 로고가 있을 때만 · 58.5초 넘으면 꺼짐 + 이유) · 끝까지 내보낸 영상이 몸 + 1.5초이고 마지막 프레임이 카드 그림과 같음 · 끄면 길이 그대로 · 라이트 카드 · 완료 화면 캡션(공개 작품일 때만 3D 주소 줄) · Copied · ko/ja · axe · 휴대폰 (자기 계정을 만들고, 라이트 카드 · 주소 줄은 공유 계정의 공개 3D 작품 E2E Car로)
 ORDER.push('173-media-outro'); Object.assign(NEEDS, { '173-media-outro': ['03-signup', '04-handle', '10-upload-publish'] });
+
+// Media Lab 프레임 후처리 (S6 · 비네트 · 그레인): snapshot.post가 미리보기 캔버스와 내보낸 PNG에 같게 그려짐 · post 없음/0 = 같은 픽셀 · 같은 프레임 = 같은 그레인(새로고침 · 스크럽) · 다른 프레임 = 다른 그레인 · 미리보기를 막는 층 없음 (자기 계정을 만든다)
+ORDER.push('179-media-post'); Object.assign(NEEDS, { '179-media-post': [] });
