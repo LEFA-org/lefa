@@ -388,7 +388,7 @@ function FinePhone({ sh }: { sh: Shell }) {
           <IconButton variant="secondary" aria-label={t('Duplicate scene')} icon={<Copy size={18} />} onClick={() => report(ed.dispatch({ type: 'duplicate-scene', sceneId: current.id }))} />
           <IconButton variant="secondary" aria-label={t('Delete scene')} icon={<Trash2 size={18} />} onClick={() => report(ed.dispatch({ type: 'remove-scene', sceneId: current.id }))} />
           <PhoneSheet t={t} panel={panelProps} extra={{
-            templates: (close) => <TemplatesDrawer snapshot={s} compact hasBuildSteps={!!p.model?.steps} onPick={(slug) => { close(); setSwitchTo(slug); }} />,
+            templates: (close) => <TemplatesDrawer snapshot={s} compact hasBuildSteps={!!p.model?.steps} v3={!!sh.d.templatesV3} onPick={(slug) => { close(); setSwitchTo(slug); }} />,
             media: () => <MediaDrawer snapshot={s} project={panelProps.project} sceneId={current.id} sceneLabel={sceneLabel} dispatch={panelDispatch} flush={ed.flush} compact />,
             elements: () => <ElementsDrawer snapshot={s} project={panelProps.project} dispatch={panelDispatch} select={ed.select} selection={ed.selection} sceneId={current.id} aspect={sh.view} />,
           }} />

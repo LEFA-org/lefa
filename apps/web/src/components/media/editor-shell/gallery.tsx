@@ -6,7 +6,7 @@ import { Box, Lock } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
 import { renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, type ThumbState, type TemplateThumbInput } from '@/lib/media/thumbs';
 import { styleOf } from '@api/lib/media-scene/style';
-import { MEDIA_TEMPLATES, buildStepsOf, findTemplate, isPhotoTemplate, projectPhotoIds, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
+import { buildStepsOf, listedTemplates, findTemplate, isPhotoTemplate, projectPhotoIds, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { ChoosePhotosDialog, PhotoCardShot } from './photo-parts';
 import type { Shell } from './useShell';
@@ -18,9 +18,11 @@ const DESCS: Record<MediaTemplateSlug, string> = {
   'instructions-promo-light': 'Cover, facts, instructions link',
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
+  'infinite-loop': 'A short clip that repeats forever.', // 루프 (템플릿 개편 S4)
   'build-timelapse': 'Your photos, fast-forwarded', 'before-after': 'The first photo, then the finish', // 사진 템플릿 (실물 창작자 P1)
   'detail-reveal': 'The whole photo, then close-ups', 'final-brick': 'The last bricks, then the finish', // 사진 템플릿 (실물 창작자 P2)
   'technique-tutorial': 'Step photos with short captions', 'photo-carousel': 'Step slides to post as images', // 사진 템플릿 (실물 창작자 P3)
+  'exploded-view': 'Parts pull apart, then snap back.', // 템플릿 개편 S3 (MEDIA_TEMPLATES_V3 뒤)
 };
 
 /** 템플릿 카드의 그림 입력 (사람의 모델 · 지금 비율 · 작품 글 · 연출 · 스타일로 그린다). 준비된 3D 모델이 없으면 null */
@@ -82,10 +84,12 @@ function CardThumb({ sh, slug, on }: { sh: Shell; slug: MediaTemplateSlug; on: b
  * 갤러리에 보일 템플릿 (실물 창작자 P1): 3D 모델이 없는 프로젝트는 사진 템플릿이 맨 앞이고 3D만 되는 카드(Model Tour · Assembly Preview)는 뺀다.
  * 모델이 있는 프로젝트는 그대로 (사진이 하나라도 있으면 사진 템플릿이 끝에 — 모자라면 "Needs {n} photos"로 잠긴다)
  */
-export function galleryTemplates(sh: Pick<Shell, 's' | 'p'>) {
+export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   const { s, p } = sh;
-  if (p.model) return MEDIA_TEMPLATES.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
-  const flat = MEDIA_TEMPLATES.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview');
+  // 템플릿 개편(MEDIA_TEMPLATES_V3)이 꺼져 있으면 개편 전의 카드뿐이다 (열린 프로젝트의 현재 템플릿은 목록에 없어도 열려 있다)
+  const listed = listedTemplates({ v3: !!sh.d.templatesV3 });
+  if (p.model) return listed.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
+  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view');
   return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
 }
 

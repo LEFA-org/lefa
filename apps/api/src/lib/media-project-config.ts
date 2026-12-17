@@ -25,6 +25,8 @@ export const TEMPLATES: Record<'showcase' | 'instructions' | 'blank', { slug: st
 export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('director'); // hero_reveal · assembly_preview (등록부에서)
 /** 사진 템플릿 (실물 창작자 P1 — media-scene/photo-templates): 3D 모델 없이 작품의 Build Log 사진으로. 새 프로젝트의 "Make a progress video"가 고른다 */
 export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('photo'); // build_timelapse … photo_carousel (등록부에서)
+/** 전용 장면 엔진 3D 템플릿 (템플릿 개편 — media-scene/exploded 같은 것): exploded_view … 모델이 있어야 한다. 디렉터 레시피가 아니다 */
+export const ENGINE_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('engine');
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
 /**
@@ -40,7 +42,7 @@ export const templateOf = (raw: string) => {
   const slug = currentTemplate(raw);
   const p = (Object.keys(TEMPLATES) as (keyof typeof TEMPLATES)[]).find((k) => TEMPLATES[k].slug === slug);
   if (p) return { purpose: p, ...TEMPLATES[p] };
-  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : Object.hasOwn(PHOTO_TEMPLATES, slug) ? PHOTO_TEMPLATES[slug]! : null;
+  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : Object.hasOwn(PHOTO_TEMPLATES, slug) ? PHOTO_TEMPLATES[slug]! : Object.hasOwn(ENGINE_TEMPLATES, slug) ? ENGINE_TEMPLATES[slug]! : null;
   return d ? { slug, ...d } : { purpose: 'blank' as const, ...TEMPLATES.blank };
 };
 
@@ -148,7 +150,7 @@ export function convertSteps(stage: string | null, pct: number): { label: string
 
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
 /** 만들 수 있는 템플릿 slug (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피 — 지금 slug만. 옛 slug는 currentTemplate로 먼저 바꾼다) */
-export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.hasOwn(PHOTO_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
+export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.hasOwn(PHOTO_TEMPLATES, v) || Object.hasOwn(ENGINE_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
 
 /** 이름: 앞뒤 공백 · 줄바꿈 · 제어 문자(NUL은 DB가 받지 않는다)를 정리하고 길이를 본다. 쓸 수 없으면 null */
 export function cleanTitle(v: unknown): string | null {
