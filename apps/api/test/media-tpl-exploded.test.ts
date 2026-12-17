@@ -33,7 +33,7 @@ describe('Exploded View: the template', () => {
     const t = findTemplate('exploded-view')!; const meta = templateMetaOf(t);
     expect(t.durationS).toBe(EXPLODED_CONFIG.seconds.total); expect(t.durationS).toBe(10);
     expect(t.scenes).toHaveLength(5); expect(t.scenes.reduce((s, x) => s + x.seconds, 0)).toBeCloseTo(10, 6);
-    expect(meta.variants.map((v) => v.slug)).toEqual([...EXPLODED_VARIANTS]); expect(meta.defaults.variant).toBe('radial');
+    expect(meta.variants.map((v) => v.slug)).toEqual([...EXPLODED_VARIANTS]); expect(meta.defaults.variant).toBe('radial'); expect(meta.defaults.sfx).toBe(true); // 효과음 기본 켬 (S8)
     expect(t.needs.filter((n) => !n.optional).map((n) => n.kind)).toEqual(['model']);
     expect(t.listed).toBe('v3'); expect(t.purpose).toBe('technical');
   });
