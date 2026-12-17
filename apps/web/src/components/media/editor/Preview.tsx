@@ -19,6 +19,7 @@ import { LabelLeaders } from './LabelLeaders';
 import '@/styles/media-w3h.css';
 import '@/styles/media-ft-transitions.css';
 import { usePreviewAudio } from './usePreviewAudio';
+import { usePreviewSfx } from './usePreviewSfx';
 import { paintBackdrop, paintStill } from './transition-still';
 import { mediaFramesOf, PreviewMedia } from './PreviewMedia';
 import { useViewport, ViewportBadge, ViewportFooter, ViewportToolbar } from './ViewportTools';
@@ -61,6 +62,8 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
   const revisionId = project.model?.state === 'ready' ? project.model.revisionId : null;
   const [w, h] = MEDIA_CONFIG.image.size[snapshot.aspect];
   const sound = usePreviewAudio(snapshot, frame, playing, project.assets);
+  const sfxModels = useMemo(() => (model && modelAssetId ? { [modelAssetId]: model.info } : undefined), [model, modelAssetId]);
+  usePreviewSfx(snapshot, frame, playing, sfxModels);
 
   // 상자: 칸 안에서 출력 비율 그대로
   useEffect(() => {

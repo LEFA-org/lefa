@@ -82,7 +82,7 @@ export type MediaTemplate = {
   loop?: true;
 };
 export type TemplateVariant = { slug: string; name: string };
-export type TemplateDefaults = { atmosphere?: AtmosphereSlug; feel?: FeelSlug; variant?: string };
+export type TemplateDefaults = { atmosphere?: AtmosphereSlug; feel?: FeelSlug; variant?: string; /** 이벤트 효과음 기본 켬 · 끔 (S8 — 사람이 direction.sfx를 고르기 전) */ sfx?: boolean };
 /** 템플릿 메타를 기본값으로 채운 것 (안 채운 템플릿 = 지금 동작: 추천 없음 · Variant 없음 · 엔딩 켬 · 점검 예외 없음 · 보임 · 루프 아님) */
 export type TemplateMeta = { defaults: TemplateDefaults; variants: readonly TemplateVariant[]; outroDefault: 'on' | 'off'; skipChecks: readonly QualityRule[]; listed: boolean | 'v3'; loop: boolean };
 export function templateMetaOf(t: Pick<MediaTemplate, 'defaults' | 'variants' | 'outroDefault' | 'checks' | 'listed' | 'loop'> | null | undefined): TemplateMeta {
