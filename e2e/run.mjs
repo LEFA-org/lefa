@@ -1,5 +1,6 @@
 // E2E 시나리오를 순서대로 돌린다. 앞 시나리오가 만든 상태(가입한 계정 · 페이지)를 뒤 시나리오가 이어 쓴다.
 //   node e2e/run.mjs [--only <이름 일부 또는 태그>[,<또 하나>…]] [--bail [N]]   (BASE_URL · E2E_MODEL · E2E_KEEP · E2E_ARTIFACTS)
+// E2E_GPU=1: 새 헤드리스(channel 'chromium', 언어는 en-US로 고정)로 띄워 WebGL을 실제 GPU(Mac은 ANGLE Metal)로 그린다 — 기본(headless-shell)은 CPU(SwiftShader)라 3D가 프레임당 수백 ms. 픽셀이 아주 조금 달라 정확한 픽셀 단언은 깨질 수 있다.
 // 실패하면 그 순간의 화면을 E2E_ARTIFACTS(기본 .e2e-artifacts)에 남긴다.
 // --bail [N]: N번째 실패(기본 1)에서 멈추고 나머지는 건너뛴다. 실패는 30초씩 기다리다 나므로, 앞이 깨졌을 때 뒤를 다 기다리지 않는다.
 import { execFileSync } from 'node:child_process';
@@ -21,12 +22,14 @@ const cleanup = (...args) => execFileSync('pnpm', ['-s', '--filter', '@lefa/work
 const started = new Date().toISOString();
 cleanup(); // 지난번에 중간에 멈춘 실행이 남긴 것
 
-const b = await chromium.launch();
+const gpu = process.env.E2E_GPU === '1';
+const b = await chromium.launch(gpu ? { channel: 'chromium' } : {});
 // 휴대폰 편집기의 "컴퓨터에서 쓰기 좋아요" 모달(StudioPhoneNotice)은 E2E에서는 이미 닫은 것으로 시작한다 — 안 그러면 휴대폰 시나리오 수십 개가 모달에 가려진다.
 // 그 모달을 보는 시나리오(73)만 newContext({ showPhoneNotice: true })로 켠다
 const newContext = b.newContext.bind(b);
 b.newContext = async ({ showPhoneNotice, ...opts } = {}) => {
-  const c = await newContext(opts);
+  // 새 헤드리스는 시스템 언어(ko-KR)를 Accept-Language로 보내 화면이 한국어가 된다 — 기본(headless-shell)처럼 영어로 시작한다
+  const c = await newContext(gpu ? { locale: 'en-US', ...opts } : opts);
   if (!showPhoneNotice) await c.addInitScript(() => { try { localStorage.setItem('lefa.studioPhoneNotice.v1', String(Date.now())); } catch { /* 저장소를 못 쓰는 시나리오(73)는 저장 없이 */ } });
   return c;
 };
