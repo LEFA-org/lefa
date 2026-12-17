@@ -7,6 +7,8 @@ import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 
 let shared: AudioContext | null = null;
 const ctx = () => (shared ??= new AudioContext());
+/** 같은 AudioContext를 효과음(usePreviewSfx)도 쓴다 */
+export const previewAudioContext = ctx;
 /** 주소 → 풀어 둔 소리 (한 번만 받는다). 패널의 파일 길이도 여기서 */
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 export function loadAudio(url: string): Promise<AudioBuffer | null> {

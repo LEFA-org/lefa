@@ -138,3 +138,6 @@ ORDER.push('173-media-outro'); Object.assign(NEEDS, { '173-media-outro': ['03-si
 
 // Media Lab 프레임 후처리 (S6 · 비네트 · 그레인): snapshot.post가 미리보기 캔버스와 내보낸 PNG에 같게 그려짐 · post 없음/0 = 같은 픽셀 · 같은 프레임 = 같은 그레인(새로고침 · 스크럽) · 다른 프레임 = 다른 그레인 · 미리보기를 막는 층 없음 (자기 계정을 만든다)
 ORDER.push('179-media-post'); Object.assign(NEEDS, { '179-media-post': [] });
+
+// Media Lab 이벤트 효과음 (S8): 효과음을 켜면(direction.sfx) 내보낸 영상에 소리 트랙이 생기고 길이가 영상과 같다 · 끄면(기본) 소리 트랙이 없다 (공유 계정의 E2E Car로)
+ORDER.push('180-media-sfx'); Object.assign(NEEDS, { '180-media-sfx': ['03-signup', '04-handle', '10-upload-publish'] });

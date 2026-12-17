@@ -9,6 +9,7 @@ import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { LIGHT_KEY_CONFIG } from '@api/lib/media-light-key-config';
 import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { drawMedia } from '@/lib/media/draw-media';
@@ -177,6 +178,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     v.onFrame = () => drawRef.current();
     // 편집기 미리보기 · 내보내기와 같은 한 줄 (카메라 · 보이는 거리 · 빛 · 부품 움직임 · 강조) — 예전에는 조립 "단계"만 보여 분해 · 강조 · 아래에서 위로 쌓기가 움직이지 않았다
     const view = ev.kind === 'model' ? sceneFrameView(ev) : null;
+    v.setShadowStep(LIGHT_KEY_CONFIG.shadowStepDeg.preview); // 조명 키프레임으로 빛이 움직일 때 그림자 지도를 다시 그리는 최소 변화 (미리보기만 — 내보내기는 0)
     if (view) v.showSceneFrame(view);
     v.controls.dispatchEvent({ type: 'change' });
     draw();

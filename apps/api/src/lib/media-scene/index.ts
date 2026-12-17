@@ -11,6 +11,7 @@ export * from './motion-edit';
 export * from './submodel-directions';
 export * from './media-clip';
 export * from './lighting';
+export * from './light-keys';
 export * from './viewport';
 export * from './part-labels';
 export * from './part-effects';
@@ -64,3 +65,5 @@ export * from './retouch';
 export * from './post';
 // 브랜드 엔딩 크레딧 (outro): 영상 끝에 1.5초 카드를 덧붙이는 순수 함수 (내보내기 · 카드 그림이 같이 쓴다)
 export * from './outro';
+// 이벤트 효과음 일정 (S8)
+export * from './audio-events';

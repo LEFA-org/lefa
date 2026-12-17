@@ -3,6 +3,7 @@
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
@@ -116,6 +117,8 @@ export type CameraTrack = { preset: CameraPreset | null; options: CameraPresetOp
 /** 빛 목록은 ./lighting (ML-018). flat은 나중에 더했다 — 저장된 값은 그대로 읽힌다 */
 export const LIGHTING_PRESETS = ['studio-3-point', 'soft', 'top', 'dramatic', 'flat'] as const;
 export type LightingPreset = (typeof LIGHTING_PRESETS)[number];
+/** 조명 키 하나 (장면 안 상대 frame). easing = 이 키에서 다음 키까지의 곡선 (없으면 ease-in-out) — 값은 절대값, 방위는 접지 않는다 (0 → 360 = 한 바퀴) */
+export type LightKey = { frame: number; intensity: number; azimuthDeg: number; warmth?: number; easing?: Easing };
 export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number } };
 
 export const TRANSITION_TYPES = ['cut', 'fade', 'cross-dissolve', 'slide', 'zoom'] as const;
@@ -216,6 +219,11 @@ export type Scene = {
    * 칸 밖은 자른다. 글자 아래에 사진을 놓는 슬라이드가 쓴다. 그리는 쪽은 media-export/render-plan의 mediaBoxRect 하나만 쓴다
    */
   mediaBox?: Box;
+  /**
+   * 조명 키프레임 (템플릿 개편 S5 — 선택 필드, 판 그대로): 3D 장면 안에서 빛의 밝기 · 방위 · 따뜻함이 시간에 따라 변한다. frame은 장면 안 상대 프레임, 엄격히 늘어난다.
+   * 없거나 비면 environment.lighting 그대로 (예전과 같다). 있으면 프레임마다 키를 보간한 값이 environment.lighting을 대신한다 — 프리셋(빛의 배치)만 장면 것 (media-scene/light-keys lightingAt)
+   */
+  lightKeys?: LightKey[];
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
@@ -460,6 +468,26 @@ export function overlappingClips(clips: Pick<Clip, 'id' | 'startFrame' | 'durati
   return out;
 }
 
+/** 조명 키: 개수 한도 · frame 범위 · 엄격히 늘어남 · 값 범위 (밝기 0..3은 environment.lighting과 같다) */
+function checkLightKeys(c: Checker, path: string, list: unknown, dur: number) {
+  if (!c.arr(path, list)) return;
+  if (list.length > LIGHT_KEY_CONFIG.maxKeys) c.err(path, 'type', `a scene has at most ${LIGHT_KEY_CONFIG.maxKeys} light keys`);
+  let prev = -1;
+  list.forEach((k, i) => {
+    const p = `${path}[${i}]`;
+    if (!c.obj(p, k)) return;
+    c.frame(`${p}.frame`, k.frame); c.num(`${p}.intensity`, k.intensity, { min: 0, max: 3 });
+    c.num(`${p}.azimuthDeg`, k.azimuthDeg, { min: LIGHT_KEY_CONFIG.azimuthDeg.min, max: LIGHT_KEY_CONFIG.azimuthDeg.max });
+    if (k.warmth !== undefined) c.num(`${p}.warmth`, k.warmth, { min: -1, max: 1 });
+    if (k.easing !== undefined) c.oneOf(`${p}.easing`, k.easing, EASINGS);
+    if (typeof k.frame !== 'number') return;
+    if (k.frame >= dur) c.err(`${p}.frame`, 'keyframe-range', `frame ${k.frame} is past the end (${dur - 1})`);
+    if (k.frame === prev) c.err(p, 'duplicate-keyframe', `two light keys at frame ${k.frame}`);
+    else if (k.frame < prev) c.err(p, 'keyframe-order', `light key at frame ${k.frame} comes after frame ${prev}`);
+    prev = Math.max(prev, k.frame);
+  });
+}
+
 function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   if (!c.obj(p, s)) return;
   c.str(`${p}.id`, s.id, true); c.str(`${p}.name`, s.name); c.num(`${p}.order`, s.order, { int: true, min: 0 });
@@ -474,6 +502,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     }
   }
   const dur = typeof s.durationFrames === 'number' ? s.durationFrames : 0;
+  if (s.lightKeys !== undefined) checkLightKeys(c, `${p}.lightKeys`, s.lightKeys, dur);
   if (c.obj(`${p}.cameraTrack`, s.cameraTrack)) {
     const t = s.cameraTrack; c.nullable(t.preset, () => c.oneOf(`${p}.cameraTrack.preset`, t.preset, CAMERA_PRESETS));
     if (c.obj(`${p}.cameraTrack.options`, t.options)) {
@@ -828,6 +857,17 @@ export function remapKeyframes(list: Keyframe[], map: (f: number) => number, max
   return out;
 }
 
+/** 장면 길이가 바뀔 때 키를 같이 옮긴다 (setSceneDuration · fps 바꾸기). map = 프레임 → 새 프레임, maxFrame = 새 마지막 프레임. 같은 프레임에 겹치면 나중 키를 남긴다 */
+export function remapLightKeys(keys: LightKey[] | undefined, map: (f: number) => number, maxFrame: number): LightKey[] | undefined {
+  if (!keys || keys.length === 0) return keys;
+  const out: LightKey[] = [];
+  for (const k of keys) {
+    const frame = Math.max(0, Math.min(maxFrame, map(k.frame)));
+    if (out.length && out[out.length - 1]!.frame >= frame) out[out.length - 1] = { ...k, frame: out[out.length - 1]!.frame }; else out.push({ ...k, frame });
+  }
+  return out;
+}
+
 export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSnapshot; conflicts: FpsConflict[] } {
   if (!(SCENE_FPS as readonly number[]).includes(fps)) throw new Error(`fps must be one of ${SCENE_FPS.join(', ')}`);
   if (fps === s.fps) return { snapshot: s, conflicts: [] };
@@ -840,6 +880,7 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
     const f = (x: number) => Math.round(x * k);
     return {
       ...sc, startFrame: span.start, durationFrames: dur,
+      ...(sc.lightKeys ? { lightKeys: remapLightKeys(sc.lightKeys, f, dur - 1) } : {}),
       cameraTrack: { ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, dur - 1, `${p}.cameraTrack.keyframes`, conflicts) },
       animationTracks: sc.animationTracks.map((a, j) => {
         const as = remapSpan(a.startFrame, a.durationFrames, k); const ad = Math.max(1, Math.min(as.dur, dur - as.start));

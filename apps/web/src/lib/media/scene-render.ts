@@ -12,6 +12,8 @@ import { boxRect, containRect, creditLine, sourceFrame, stillFrame, transitionMi
 import type { Size } from '@api/lib/media-layout';
 import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
+import { audioEvents } from '@api/lib/media-scene/audio-events';
+import { scheduleSfx } from './sfx-synth';
 import { BACKGROUNDS } from './labels';
 import { retouchCanvas } from './retouch-paint';
 import { postCanvas } from './post-paint';
@@ -254,12 +256,13 @@ function paintCredit(c: Ctx, size: Size, credit: string, bg: MediaBackground, as
   c.restore();
 }
 
-/** 음원 믹스 (audioMix 계획 → audioSchedule — 편집기 미리보기와 같은 일정 · 페이드 · 되풀이). 음원이 없으면 null */
+/** 음원 믹스 (audioMix 계획 → audioSchedule — 편집기 미리보기와 같은 일정 · 페이드 · 되풀이) + 이벤트 효과음(S8: 미리보기와 같은 audioEvents · 같은 합성기). 소리가 없으면 null — 효과음만 켜도 트랙이 생긴다 */
 async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null> {
   const plan = projectAudioSchedule(run.snapshot, 0, (id) => l.audio.get(id)?.duration).filter((p) => l.audio.has(p.assetId));
   // 소리를 켠 영상 장면 (되풀이면 조각마다)
   const clips = videoAudioPlan(run.snapshot, (id) => l.videos.get(id)?.duration).filter((p) => l.audio.has(p.assetId));
-  if (!plan.length && !clips.length) return null;
+  const sfx = audioEvents(run.snapshot, l.ctx);
+  if (!plan.length && !clips.length && !sfx.length) return null;
   const rate = 48000; const ac = new OfflineAudioContext(2, Math.max(1, Math.ceil(run.seconds * rate)), rate);
   for (const p of clips) { const src = ac.createBufferSource(); src.buffer = l.audio.get(p.assetId)!; src.connect(ac.destination); src.start(p.when, p.offset, p.duration); }
   for (const p of plan) {
@@ -268,6 +271,7 @@ async function mixAudio(run: ProjectRun, l: Loaded): Promise<AudioBuffer | null>
     for (const k of p.gains) { if (k.ramp) g.gain.linearRampToValueAtTime(k.value, k.at); else g.gain.setValueAtTime(k.value, k.at); }
     src.start(p.when, p.offset, p.duration);
   }
+  if (sfx.length) scheduleSfx(ac, ac.destination, sfx, { at: 0 });
   return ac.startRendering();
 }
 

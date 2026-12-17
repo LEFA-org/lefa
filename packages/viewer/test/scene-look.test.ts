@@ -1,7 +1,7 @@
 import { BackSide, BufferGeometry, Color, DirectionalLight, HemisphereLight, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial, Scene } from 'three';
 import { instanceColorAt, setInstanceColor } from '../src/viewer';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOOK, OUTLINE_MIN_PX, OUTLINE_WIDTH, SceneLights, outlineMaterial, outlinePx, type LightRig } from '../src/scene-look';
+import { DEFAULT_LOOK, OUTLINE_MIN_PX, OUTLINE_WIDTH, SceneLights, outlineMaterial, outlinePx, snapDirection, type LightRig } from '../src/scene-look';
 
 const rig = (n: number): LightRig => ({
   hemisphere: { sky: '#ffeedd', ground: '#112233', intensity: 0.25 }, environment: 0.4,
@@ -40,6 +40,41 @@ describe('SceneLights', () => {
     expect(suns(s)[0]!.position.toArray()).toEqual(DEFAULT_LOOK.sun.position);
     expect(l.hemisphere.intensity).toBe(DEFAULT_LOOK.hemisphere.intensity);
     expect(s.environmentIntensity).toBe(DEFAULT_LOOK.environment);
+  });
+});
+
+describe('light step (미리보기 그림자 갱신 줄이기)', () => {
+  const dirAt = (azDeg: number, elDeg = 35): [number, number, number] => { const a = (azDeg * Math.PI) / 180, e = (elDeg * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; };
+  const sunRig = (azs: number[]): LightRig => ({ ...rig(2), lights: [{ color: '#fff', intensity: 1, direction: dirAt(azs[0]!) }, { color: '#fff', intensity: 1, direction: dirAt(azs[1] ?? azs[0]! + 90, 20) }] });
+
+  it('snapDirection: step 0 leaves the direction alone; otherwise a unit vector on the grid, and the same direction always gives the same answer', () => {
+    const d = dirAt(17.3, 41.7);
+    expect(snapDirection(d, 0)).toBe(d); expect(snapDirection(d, -3)).toBe(d);
+    const a = snapDirection(d, 3); expect(Math.hypot(...a)).toBeCloseTo(1, 5); expect(snapDirection(d, 3)).toEqual(a);
+    expect((Math.atan2(a[0], a[2]) * 180) / Math.PI / 3).toBeCloseTo(Math.round(17.3 / 3), 4); // 방위가 3° 격자 위
+    expect((Math.asin(a[1]) * 180) / Math.PI / 3).toBeCloseTo(Math.round(41.7 / 3), 4);
+    expect(snapDirection(dirAt(17.3 + 0.2, 41.7), 3)).toEqual(a); // 격자 안의 작은 움직임은 같은 방향
+  });
+
+  it('with the step on, the shadow signature stays put while the key light moves inside a grid cell and changes when it crosses one; other lights are ignored', () => {
+    const l = new SceneLights(new Scene()); l.setStep(3);
+    l.apply(sunRig([10, 100])); const a = l.signature();
+    l.apply(sunRig([10.4, 170])); expect(l.signature()).toBe(a); // 첫 빛이 격자 안 · 둘째 빛은 많이 움직여도 지도는 그대로
+    l.apply(sunRig([13, 100])); expect(l.signature()).not.toBe(a); // 한 칸 넘음
+  });
+
+  it('with the step off (the default: export and the public viewer) every light counts exactly as before', () => {
+    const s = new Scene(); const l = new SceneLights(s);
+    l.apply(sunRig([10, 100])); const a = l.signature();
+    l.apply(sunRig([10.4, 100])); expect(l.signature()).not.toBe(a);
+    l.apply(sunRig([10, 170])); expect(l.signature()).not.toBe(a);
+  });
+
+  it('the step only moves the first light: the key light is snapped, the fill light keeps its direction', () => {
+    const s = new Scene(); const l = new SceneLights(s); const r = sunRig([10.4, 100]);
+    l.setStep(0); l.apply(r); const off = suns(s).map((x) => x.position.toArray());
+    l.setStep(3); l.apply(r); const on = suns(s).map((x) => x.position.toArray());
+    expect(on[1]).toEqual(off[1]); expect(on[0]).not.toEqual(off[0]);
   });
 });
 
