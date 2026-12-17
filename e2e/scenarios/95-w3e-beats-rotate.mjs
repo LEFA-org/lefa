@@ -6,7 +6,7 @@
 // axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 Beats 단추 44px · Model 패널 회전 칸)
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const BPM = 120; const OFFSET = 0.25; const SECONDS = 8;
@@ -65,7 +65,7 @@ export default {
     await p.goto(`${base}/studio/media/new`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${base}/studio/media/new`); });
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Beats ${RUN}`;

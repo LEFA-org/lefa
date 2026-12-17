@@ -2,7 +2,7 @@
 // 앞을 Right, 그다음 Back으로 → 미리보기 첫 프레임(시작 각도)의 픽셀이 매번 바뀐다 → Undo는 Right로 되돌린다 → 새로 고쳐도 Right →
 // 편집기 Camera 패널도 같은 값. 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 44px)
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -44,7 +44,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Front ${RUN}`;

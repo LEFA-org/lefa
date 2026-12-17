@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const CAP = Number(process.env.E2E_OUTPUTS_MAX_TOTAL_BYTES ?? 64 * 1024 * 1024);
@@ -54,7 +54,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^1:1/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car Saved ${RUN}`;

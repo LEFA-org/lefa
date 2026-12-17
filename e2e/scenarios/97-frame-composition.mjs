@@ -4,7 +4,7 @@
 // "Before you export"에 글자-모델 겹침 경고가 없다. axe(다크 · 라이트) · 휴대폰 390px(가로로 넘치지 않는다, 재생 단추 44px). 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
@@ -38,7 +38,7 @@ export default {
       await p.goto(`${base}/studio/media/new`);
       await toSource(h1(p));
       await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-      await p.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(p);
       await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await p.getByRole('radio', { name: new RegExp(`^${aspect}`) }).check({ force: true });
       await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });

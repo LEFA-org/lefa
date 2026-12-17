@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets, toSource } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 import { exportReady, openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -111,7 +111,7 @@ export default {
     await shot(p, 'P1-A1-new-dark');
     await axe(p, 'Media New · Build Log (dark)');
     await small(p, 'Media New · Build Log', /pc__|photo|Select all|Clear/i);
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `Progress ${RUN}`;
     await p.getByLabel('Project name').fill(title);

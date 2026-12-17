@@ -1,16 +1,18 @@
-// Media Lab 이미지 모드 (FT-MI-A1 · A1b · AM1 · B1 · C1): 새 프로젝트 마법사는 Type(이미지 · 영상)부터 → 이미지는 길이 칸 없이 사진 한 장 · 기본 4:5 · 크기 표시 →
+// Media Lab 이미지 모드 (FT-MI-A1 · A1b · AM1 · B1 · C1): 새 프로젝트 마법사는 Source → Type(이미지 · 영상) → Setup 순서 (작품 페이지에서 작품을 골라 오면 Type부터) → 이미지는 길이 칸 없이 사진 한 장 · 기본 4:5 · 크기 표시 →
 // 편집기는 타임라인 · 재생 · 모드 전환 · 장면 줄 · Fine-tune 없이 Layers · Words · Look · Format · Details (?mode=fine도 같다) → 글자를 켜면 미리보기에 바로 보이고(프레임 0)
 // 비율을 바꾸면 크기 칩이 바뀐다 → 저장하면 장면 하나 · 3초 · 글자는 프레임 0부터 → Export image: Still image만, PNG가 IMAGE_SIZE 그대로 → 영상 흐름(Type에서 Video)은 그대로.
 // axe(라이트 · 다크, 애니메이션이 끝난 뒤) · 휴대폰 390px(가로 스크롤 없음 · 44px). 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)과 이 파일이 그리는 PNG로 돈다.
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 169-media-image — 새 프로젝트 · 편집기 경로는 404
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { exportReady, exportSettled, startExport } from '../export-panel.mjs';
-import { findSmallTargets, toSource } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 
 /** MEDIA_CONFIG.image.size (apps/api/src/lib/media-config.ts) — 시나리오는 설정 파일을 직접 읽지 못해(확장자 없는 import) 같은 값을 적어 둔다. 바뀌면 이 표도 */
 const IMAGE_SIZE = { '4:5': [1080, 1350], '1:1': [1080, 1080], '9:16': [1080, 1920], '16:9': [1920, 1080] };
@@ -37,6 +39,14 @@ export default {
       pr as (insert into profiles (user_id, display_name, handle) select id, 'Image ${stamp}', 'e2e_img_${stamp.toString(36)}' from u returning user_id),
       s as (insert into sessions (id, user_id, expires_at) select '${createHash('sha256').update(cookie).digest('hex')}', user_id, now() + interval '1 hour' from pr returning user_id)
       select user_id from s`);
+    // 작품 하나 (사진 한 장): 작품 페이지에서 들어오는 길(?source=work&work=)이 Type부터 열리는지 보려고
+    const workTitle = `Image Tower ${stamp}`;
+    const workPhoto = photo(320, 400); const workKey = `media/e2e-img-${stamp}.png`;
+    { const file = join(process.env.STORAGE_DIR ?? '.storage', workKey); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, workPhoto); }
+    const perms = '{"viewModel":"everyone","viewParts":"everyone","sourceFile":"not_shared","allowDownloads":false,"allowComments":true,"allow3dComments":true,"license":"All rights reserved"}';
+    const work = sqlRun(`insert into projects (owner_id, slug, title, status, visibility, kind, permissions, published_at) values ('${uid}', 'e2e-img-${stamp}', '${workTitle}', 'published', 'public', 'showcase', '${perms}', now()) returning id`);
+    const workMedia = sqlRun(`insert into media (owner_id, kind, storage_key, mime, bytes, width, height) values ('${uid}', 'image', '${workKey}', 'image/png', ${workPhoto.length}, 320, 400) returning id`);
+    sqlRun(`insert into project_media (project_id, media_id, position) values ('${work}', '${workMedia}', 0); update projects set cover_media_id = '${workMedia}' where id = '${work}'`);
     const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
     await ctx.addCookies([{ name: 'lefa_session', value: cookie, url: base }, { name: 'lefa_theme', value: 'dark', url: base }]);
     const p = ready(await ctx.newPage());
@@ -62,22 +72,25 @@ export default {
       return;
     }
 
-    // 1. Type 단계: 이미지 · 영상 두 카드, 영상이 기본. 이미지를 고르면 Source → Setup
+    // 1. 마법사 순서 Source → Type → Setup. Source에서 사진 한 장을 고르고, Type에서 이미지를 고르면 Setup. 영상이 기본
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await skipTour(p);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    const stepNames = async (page) => (await page.locator('.lf-mwiz__steps li').allInnerTexts()).map((x) => x.replace(/^\d\s*/, '').trim());
+    expect((await stepNames(p)).join(',') === 'Source,Type,Setup', `the wizard steps are ${await stepNames(p)}, not Source, Type, Setup`);
+    expect(await p.locator('.lf-mwiz__steps li[aria-current=step]').innerText().then((x) => /Source/.test(x)), 'Create media does not start on Source');
+    expect(await p.locator('.lf-mkind__card').count() === 0, 'the Type cards show before Source is done');
+    await p.locator('label.lf-mwiz__card', { hasText: 'Photos and videos' }).click();
+    await p.locator('input[type=file][multiple]').first().setInputFiles({ name: 'tower.png', mimeType: 'image/png', buffer: photo() });
+    await axe(p, 'dark · Source (before Type)');
+    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'What do you want to make?' }).waitFor();
+    expect(await p.locator('.lf-mwiz__steps li[aria-current=step]').innerText().then((x) => /Type/.test(x)), 'Continue on Source does not go to Type');
     const kinds = p.getByTestId('mv2-kind');
     expect(await kinds.getByRole('radio').count() === 2, 'the Type step does not have two cards');
     expect(await kinds.getByRole('radio', { name: /^Video/ }).isChecked(), 'Video is not the default');
     await axe(p, 'dark · Type step');
     await p.locator('.lf-mkind__card[data-kind=image]').click();
     await p.getByTestId('mv2-kind-continue').click();
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
-    await p.locator('label.lf-mwiz__card', { hasText: 'A photo' }).click();
-    const input = p.getByTestId('mv2-photo-input');
-    expect(!(await input.getAttribute('multiple')) && (await input.getAttribute('accept') ?? '').includes('image/'), 'the photo picker takes more than one photo or non-images');
-    await input.setInputFiles({ name: 'tower.png', mimeType: 'image/png', buffer: photo() });
-    await axe(p, 'dark · Source (image)');
-    await p.getByRole('button', { name: 'Continue' }).click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     // Setup: 길이 칸이 없다, 비율 카드마다 크기 · 기본 4:5
     expect(await p.getByRole('radiogroup', { name: 'Length' }).count() === 0, 'an image shows a length field');
@@ -187,14 +200,40 @@ export default {
     await axe(m, 'dark · phone Format sheet');
     await phone.close();
 
-    // 5. 영상 흐름은 그대로: Type에서 Video → Source에 영상용 카드 · Setup에 길이
+    // 4b. 이미지 Source 모양: ?kind=image는 종류를 이미 알아 Type을 건너뛴다 — 사진 한 장만 받는 칸 → Continue는 바로 Setup
+    await p.goto(`${base}/studio/media/new?kind=image`, { waitUntil: 'networkidle' }); await skipTour(p);
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await p.locator('label.lf-mwiz__card', { hasText: 'A photo' }).click();
+    const input = p.getByTestId('mv2-photo-input');
+    expect(!(await input.getAttribute('multiple')) && (await input.getAttribute('accept') ?? '').includes('image/'), 'the photo picker takes more than one photo or non-images');
+    await input.setInputFiles({ name: 'tower.png', mimeType: 'image/png', buffer: photo() });
+    await axe(p, 'dark · Source (image)');
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    expect(await p.getByRole('radiogroup', { name: 'Length' }).count() === 0, '?kind=image shows a length field');
+
+    // 4c. 작품 페이지에서 작품을 골라 오면(?source=work&work=) 작품은 이미 고른 것 — 첫 화면이 Type. Back은 Source(그 작품이 골라진 채), Continue는 Setup
+    await p.goto(`${base}/studio/media/new?source=work&work=${work}`, { waitUntil: 'networkidle' }); await skipTour(p);
+    await h1(p).filter({ hasText: 'What do you want to make?' }).waitFor();
+    expect(await p.locator('.lf-mwiz__steps li[aria-current=step]').innerText().then((x) => /Type/.test(x)), 'a work entry does not open on Type');
+    await p.locator('.lf-mkind__card[data-kind=image]').click();
+    await p.getByTestId('mv2-kind-continue').click();
+    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+    expect(await p.getByLabel('Project name').inputValue() === `${workTitle} · Image`, `the image name does not start from the work: ${await p.getByLabel('Project name').inputValue()}`);
+    await p.getByRole('button', { name: 'Back' }).first().click();
+    await h1(p).filter({ hasText: 'What do you want to make?' }).waitFor();
+    await p.getByRole('button', { name: 'Back' }).first().click();
+    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    expect(await p.getByRole('radio', { name: new RegExp(workTitle) }).first().isChecked(), 'the work from the entry is not picked on Source');
+
+    // 5. 영상 흐름은 그대로: Source에 영상용 카드 → Type에서 Video → Setup에 길이
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await skipTour(p);
     await toSource(h1(p));
     await p.locator('label.lf-mwiz__card', { hasText: 'Photos and videos' }).click();
     await p.getByTestId('mv2-first-step').count();
     expect(await p.getByTestId('mv2-photo-input').count() === 0, 'the video flow shows the image photo picker');
     await p.locator('input[type=file][multiple]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: photo() });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radiogroup', { name: 'Length' }).waitFor();
     expect(await p.getByRole('radio', { name: /^9:16/ }).isChecked(), 'the video default aspect changed');
     await p.getByLabel('Project name').fill(`Reel ${stamp}`);

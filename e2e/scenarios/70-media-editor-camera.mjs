@@ -4,7 +4,7 @@
 // Model 패널: 조립 애니메이션 더하기(미리보기가 바뀐다) · 종류 바꾸기 · Model 줄 막대. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px 시트(넘치지 않음 · 44px)
 // 꺼진 모습은 67이 본다 (/edit 404)
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -42,7 +42,7 @@ export default {
     await p.goto(`${base}/studio/media/new`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${base}/studio/media/new`); });
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Camera ${RUN}`;
     await p.getByLabel('Project name').fill(title);

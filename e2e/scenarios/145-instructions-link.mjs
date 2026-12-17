@@ -5,7 +5,7 @@
 // 위로 · 아래로 한 줄씩, 고치기는 Words 칸으로 포커스, Delete로 지우면 스위치가 꺼지고 Undo로 돌아온다 → 스위치 끔/켬 → 다시 열어도 그대로 →
 // 샘플(Sample Car) 설명서 홍보: 단추가 꺼지고 까닭, 쓴 끝 글은 원작자(CC BY) 줄 위 → axe(다크 · 라이트) · 폰 390px(가로 넘침 없음 · 44px · 시트의 위로 · 아래로 · 지우기 · 미리보기 고치기 → Words 시트). 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -45,7 +45,7 @@ export default {
       await p.goto(`${base}/studio/media/new?template=instructions-promo-light${source ? `&source=${source}` : ''}`);
       await toSource(h1(p));
       await p.getByRole('radio', { name: pick }).first().check({ force: true });
-      await p.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(p);
       await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
       await p.getByLabel('Project name').fill(title);

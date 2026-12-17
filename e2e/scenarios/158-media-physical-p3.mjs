@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets, toSource } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 import { exportReady, exportSettled, openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -84,7 +84,7 @@ export default {
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(workTitle).first().click().catch(() => {});
     await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `Steps ${RUN}`;
     await p.getByLabel('Project name').fill(title);
@@ -297,7 +297,7 @@ export default {
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(work2Title).first().click().catch(() => {});
     await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByLabel('Project name').fill(`Roof steps ${RUN}`);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });

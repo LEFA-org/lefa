@@ -4,7 +4,7 @@
 // 목록 카드의 "Try again"(두 번 눌러도 하나) · 실패 화면의 "Try again"이 같은 비율 · 형식으로 새로 만든다 → axe · 390px.
 // 앱에 테스트용 코드는 없다: 붙잡기 · 실패는 Playwright가 /api/revisions/:id/manifest.json 요청을 가로채서 한다 (실패는 404 — 실제로 모델을 못 받을 때와 같은 길)
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 export default {
   name: 'Media Lab queue: add to the queue while a video renders, it starts the next one by itself, and Try again redoes a failed one with the same settings',
@@ -23,7 +23,7 @@ export default {
     const PROJECT = `E2E Car · Queue ${Date.now().toString(36)}`;
     const makeProject = async () => {
       await p.goto(`${base}/studio/media/new`); await toSource(p.getByRole('heading', { level: 1 }));
-      await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true }); await p.getByRole('button', { name: 'Continue' }).click();
+      await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true }); await sourceContinue(p);
       await p.getByLabel('Project name').fill(PROJECT); await p.getByRole('button', { name: 'Create project' }).click();
       await p.waitForURL(/\/edit$/);
     };
@@ -46,7 +46,9 @@ export default {
         // 개요의 링크는 마법사(이미지 · 영상 고르기)로 가므로, 이 프로젝트에 붙는 옛 만들기 화면은 같은 작품 · 프로젝트 · 비율로 주소를 직접 연다 (옛 링크와 같은 주소)
         const wid = /work=([0-9a-f-]{36})/.exec(await p.getByRole('link', { name: 'Make an image or video' }).getAttribute('href') ?? '')?.[1];
         const pid = /projects\/([0-9a-f-]{36})/.exec(p.url())?.[1]; const asp = (await p.locator('dl.lf-mfacts dt', { hasText: 'Aspect ratio' }).locator('xpath=following-sibling::dd[1]').innerText()).trim();
-        await p.goto(`${base}/studio/media/new?work=${wid}&mp=${pid}&aspect=${encodeURIComponent(asp)}`);
+        // 주소만 앱 안에서 바꾼다 (page.goto는 이 탭의 렌더를 끊는다)
+        await p.evaluate((u) => { history.pushState({}, '', u); dispatchEvent(new PopStateEvent('popstate')); }, `/studio/media/new?work=${wid}&mp=${pid}&aspect=${encodeURIComponent(asp)}`);
+        await p.waitForURL(/work=.*mp=/);
       } else {
         await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
         await p.getByRole('link', { name: 'New media' }).first().click(); await p.waitForURL(/\/studio\/media\/new/);

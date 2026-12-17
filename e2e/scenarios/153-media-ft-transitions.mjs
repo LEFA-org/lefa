@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -48,7 +48,7 @@ export default {
     await p.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     await p.locator('section[aria-labelledby="mv2-files"] input[type=file]').setInputFiles({ name: `desk-${RUN}.png`, mimeType: 'image/png', buffer: PNG });
     await p.getByRole('list', { name: 'Chosen files' }).getByText(`desk-${RUN}.png`).waitFor();
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `Transitions ${RUN}`;
     await p.getByLabel('Project name').fill(title);

@@ -5,7 +5,7 @@
 // Try again이 예전 판(글자가 위)으로 다시 그린다 (영상은 무료 한도 3개라 그룹 실행에서는 이미 다 썼다 — 스틸로 본다). 타임라인의 얹은 것(Elements) 줄 · 나타나기. axe(다크 · 라이트) · 휴대폰 390px
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const SKY = [0x7c, 0xc4, 0xf2]; // TEXT_EDIT_CONFIG.colours 'Sky blue'
@@ -46,7 +46,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Shapes ${RUN}`;

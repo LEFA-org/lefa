@@ -8,7 +8,7 @@ import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -60,13 +60,13 @@ export default {
     await shot(p, 'source');
 
     // 2. Setup (목적 · 로고 · 템플릿 고르기 없음), Back을 오가도 고른 것이 남는다
-    await cont.click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     expect(await p.getByLabel('Project name').inputValue() === name, `the name is not taken from the file: ${await p.getByLabel('Project name').inputValue()}`);
     await p.getByRole('button', { name: 'Back' }).first().click(); await toSource(h1(p));
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isChecked(), 'Upload a model was forgotten after Back');
     expect(await p.locator('.lf-mwiz__files').getByText(`${name}.ldr`).count() === 1, 'the chosen file was forgotten after Back');
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `${name} · Reel`;
@@ -167,7 +167,7 @@ export default {
     await p.goto(`${base}/studio/media/new?source=upload`); await toSource(h1(p));
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isChecked(), '?source=upload does not pick Upload a model');
     await input(p).setInputFiles(broken);
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/check\?auto=1$/, { timeout: 30000 });
     const badId = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];

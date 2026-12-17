@@ -4,7 +4,7 @@
 // 요소(도형)도 눌러 고르고(비율 자유 · 겹치면 다시 눌러 아래 것) · 잠금 · 숨긴 줄 → 장면 툴바 → axe(다크 · 라이트) · 휴대폰 390px(손잡이 · 툴바 44px, 가로로 넘치지 않음)
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport, exportReady } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -47,7 +47,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Direct ${RUN}`;
     await p.getByLabel('Project name').fill(title);

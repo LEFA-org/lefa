@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 export default {
   name: 'Media Lab v2 assets after creation: add photos, videos and a logo; video scenes with trim and fit; elements; Quick “+”; a video-only MP4',
@@ -65,7 +65,7 @@ export default {
       await q.goto(`${base}/studio/media/new?source=photos`);
       await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(webm('turn.webm'));
-      await q.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(q);
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       expect(await q.getByTestId('wizard-logo').count() === 0, 'the new project screen still asks for a logo'); // 로고는 만든 뒤 개요의 "Add a logo"로
       await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });

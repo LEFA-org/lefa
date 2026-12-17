@@ -3,7 +3,7 @@
 // 레일 Templates로 프로젝트 템플릿 바꾸기(확인 대화상자 → 토스트 Undo) · 위 막대 이름 바꾸기(충돌 대화상자 없이 다음 저장) ·
 // "Export this frame" → /export?kind=image&frame=<재생 위치> (스틸로 열린다) · 개요가 Advanced(Open editor)를 먼저 · axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · 시트의 레일 항목 · 44px)
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -32,7 +32,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Scenes ${RUN}`;
     await p.getByLabel('Project name').fill(title);

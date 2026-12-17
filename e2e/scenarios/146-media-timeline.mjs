@@ -4,7 +4,7 @@
 // 글자 패널의 Unlock / Show 안내 · 되돌리기 한 단계 · axe(다크 · 라이트) · 휴대폰 390px(타임라인 없이 글자 시트의 스위치 · 가로로 안 넘침 · 44px)
 // 꺼진 모습: E2E_MEDIA_V2=0 — /edit도 404 (67-media-editor가 본다)
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -49,7 +49,7 @@ export default {
     await go(p, `${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Timeline ${RUN}`;
     await p.getByLabel('Project name').fill(title);

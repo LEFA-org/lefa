@@ -57,7 +57,10 @@ export default {
     await dump(p, '마법사 1단계');
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: /Continue|계속/ }).click().catch(() => {});
-    await dump(p, '마법사 2단계');
+    await dump(p, '마법사 2단계 (Type)');
+    await p.getByTestId('mv2-kind-continue').click(); // Type 단계는 영상(기본) 그대로
+    await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached' });
+    await dump(p, '마법사 3단계');
     // 창작물 체크 화면
     await p.getByRole('button', { name: /Create project|편집 작업 만들기/ }).click();
     await p.waitForURL(/\/edit$/, { timeout: 30000 }); // 변환이 끝난 작품은 파일 확인 없이 바로 편집기

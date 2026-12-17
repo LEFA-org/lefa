@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { decode } from '../../apps/api/src/wire.ts';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -54,7 +54,7 @@ export default {
     };
     // 사진 · 동영상은 바로 편집기(/edit), 올린 모델 파일은 변환을 보는 파일 확인(/check?auto=1)으로 간다
     const finish = async (title, aspect = /^9:16/) => {
-      await p.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(p);
       await p.getByRole('radio', { name: aspect }).check({ force: true });
       await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       await p.getByLabel('Project name').fill(title);

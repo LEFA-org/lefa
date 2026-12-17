@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
-import { editorTab, toSource } from '../lib.mjs';
+import { editorTab, toSource, sourceContinue } from '../lib.mjs';
 import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -75,7 +75,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1());
     await p.getByRole('radio', { name: new RegExp(workTitle) }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1().filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });

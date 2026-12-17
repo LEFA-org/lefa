@@ -4,7 +4,7 @@
 // 다른 계정은 이 프로젝트를 열 수 없고(404) 작품의 줄은 주인 것 하나뿐 → Page not found 화면 axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · 버튼 44px). 끝나면 프로젝트를 지운다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
-import { publishProject, toSource } from '../lib.mjs';
+import { publishProject, toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -45,7 +45,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     const title = `E2E Car · Short link ${RUN}`;

@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const HEIC = 'IMG_0001.HEIC'; const MOV = 'IMG_0002.MOV';
 const COLORS = ['#d02020', '#20a040', '#2040d0', '#d0a020', '#a020d0', '#20b0b0'];
@@ -99,7 +99,7 @@ export default {
       await q.goto(`${base}/studio/media/new?source=photos`);
       await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles([...photos.map((p, i) => jpg(`big-${i + 1}.jpg`, p)), hevc]);
-      await q.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(q);
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await q.getByRole('radio', { name: /^1:1/ }).check({ force: true });
       await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
@@ -124,7 +124,7 @@ export default {
       await q.goto(`${base}/studio/media/new?source=photos`);
       await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(photos.map((p, i) => jpg(`big-${i + 1}.jpg`, p)));
-      await q.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(q);
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await q.getByRole('radio', { name: /^1:1/ }).check({ force: true });
       await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });

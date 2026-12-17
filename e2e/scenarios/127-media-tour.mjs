@@ -3,7 +3,7 @@
 // axe(어두운 편집기 · 밝은 사이트 설정) → 휴대폰 390px: 5단계 시트 카드, 카드 단추 48px, 가로 스크롤 없음, 대상이 아래쪽이면 카드가 위로.
 // E2E_TOUR_AUTO=1이면 처음 편집기를 열 때 저절로 열리고 건너뛰면 다시 안 열린다 (꺼져 있으면 저절로는 안 열린다)
 import { AxeBuilder } from '@axe-core/playwright';
-import { finishWelcome, toSource } from '../lib.mjs';
+import { finishWelcome, toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -76,7 +76,7 @@ export default {
     // 1b. 새 프로젝트 만들기 (Gingerbread · 9:16 · 20 s)
     await p.goto(`${base}/studio/media/new`); await toSource(h1(p));
     await p.getByRole('radio', { name: /Gingerbread/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     const title = `Gingerbread · Tour ${RUN}`;

@@ -4,7 +4,7 @@
 // axe(모달만, 라이트 · 다크, 심각 · 치명 0) · 44px 버튼 · 열리면 초점이 모달 안.
 // E2E 기본 컨텍스트는 이 모달을 이미 닫은 것으로 시작한다(run.mjs) — 여기서는 showPhoneNotice: true로 켠다
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const TITLE = 'Studio works best on a computer';
 const KEY = 'lefa.studioPhoneNotice.v1';
@@ -22,7 +22,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByLabel('Project name').fill(`E2E Car · Phone notice ${RUN}`);
     await p.getByRole('button', { name: 'Create project' }).click();

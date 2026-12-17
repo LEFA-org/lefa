@@ -70,7 +70,7 @@ export default {
       for (let i = 1; i < trail.length; i++) if (trail[i].index < trail[i - 1].index && trail[i].index >= 0) { problems.push(`focus order goes backwards (${label}): “${trail[i - 1].name}” → “${trail[i].name}”`); break; }
     };
 
-    // ── 1. 새 프로젝트를 키보드만으로 (E2E Car · 1:1 · 10 s, Source → Setup → 바로 편집기)
+    // ── 1. 새 프로젝트를 키보드만으로 (E2E Car · 1:1 · 10 s, Source → Type → Setup → 바로 편집기)
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 1 does not start with focus on its heading');
@@ -84,8 +84,15 @@ export default {
     await tabTo(p, (f) => f.name === 'Continue', trail1);
     checkTrail('wizard step 1', trail1);
     await p.keyboard.press('Enter');
+    // Type 단계 (Source 다음): 영상(기본)을 그대로 두고 키보드로 Continue
+    await p.locator('.lf-mkind__card').first().waitFor();
+    expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'the Type step does not move focus to its heading');
+    const trailKind = [];
+    await tabTo(p, (f) => f.name === 'Continue', trailKind);
+    checkTrail('wizard Type step', trailKind);
+    await p.keyboard.press('Enter');
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
-    expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 2 does not move focus to its heading');
+    expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 3 does not move focus to its heading');
     const trail3 = [];
     await tabTo(p, (f) => f.tag === 'input' && f.role !== 'radio', trail3);
     const title = `E2E Car · A11y ${RUN}`;

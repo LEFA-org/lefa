@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { STYLE_CONFIG } from '../../apps/api/src/lib/media-direction-config.ts';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const SUNNY_TOP = [0xff, 0xd4, 0x5c], SUNNY_BOTTOM = [0xff, 0xf1, 0xcc]; // BACKGROUNDS.sunny
@@ -63,7 +63,7 @@ export default {
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Style ${RUN}`;
@@ -263,7 +263,7 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
       await p.goto(`${base}/studio/media/new?source=sample`);
       await toSource(h1(p));
       await p.getByRole('radio', { name: /Gingerbread House/ }).first().check({ force: true });
-      await p.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(p);
       await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
       await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       const gTitle = `Gingerbread styles ${RUN}`;

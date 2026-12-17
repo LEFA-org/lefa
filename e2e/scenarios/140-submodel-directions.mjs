@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource } from '../lib.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -41,7 +41,7 @@ export default {
       await toSource(h1(page));
       if (pick.file) { await page.getByRole('radio', { name: /Upload a model/ }).check({ force: true }); await page.getByTestId('mv2-model-input').setInputFiles(pick.file); }
       else await page.getByRole('radio', { name: pick.sample }).first().check({ force: true });
-      await page.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(page);
       await page.getByRole('radio', { name: /^9:16/ }).check({ force: true });
       await page.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
       await page.getByLabel('Project name').fill(title);
