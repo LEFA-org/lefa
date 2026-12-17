@@ -323,6 +323,8 @@
 .lf-mwiz__len[data-on] { padding: 5px 13px; background: var(--color-bg-surface-2); }
 .lf-mwiz__stage, .lf-mproj__stage { display: grid; place-items: center; height: 340px; padding: 12px; border-radius: 12px; background: var(--color-bg-surface-1); }
 .lf-mwiz__frame, .lf-mproj__frame { position: relative; display: grid; place-items: center; max-width: 100%; height: 100%; overflow: hidden; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a3a3e, #17171a); color: #8a8a90; }
+/* 가로가 긴 틀(16:9 · 1:1)은 폭을 기준으로 — 높이를 100%로 두면 폭 한도에 막혀 비율이 깨진다 */
+.lf-mwiz__frame[data-wide] { width: 100%; height: auto; }
 .lf-mwiz__frame img, .lf-mproj__frame img { width: 100%; height: 100%; object-fit: cover; }
 .lf-mwiz__caption { position: absolute; left: 10px; right: 10px; bottom: 10px; color: #fff; font-weight: 600; font-size: 13px; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lf-mwiz__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }

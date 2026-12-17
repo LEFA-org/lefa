@@ -52,6 +52,8 @@ const workLine = (t: T, w: WizardWork) => [
   w.status === 'published' ? t(VIS[w.visibility] ?? w.visibility) : w.status === 'draft' ? t('Private draft') : t('Private'),
 ].filter(Boolean).join(' · ');
 const ASPECT_USE: Record<MediaProjectAspect, string> = { '9:16': 'Reels, Shorts, TikTok', '4:5': 'Tall feed posts', '1:1': 'Instagram feed', '16:9': 'YouTube, websites' };
+/** Type 카드의 예시 그림: 고른 작품이 없을 때만. 다른 사람 작품 표지를 빌리지 않는다. Wikimedia Commons "Lego 2014.JPG" (Lesekreis, CC0) */
+const EXAMPLE_COVER = '/media-lab/example-bricks.jpg';
 const SHOWN_ASPECTS: MediaProjectAspect[] = ['9:16', '4:5', '1:1', '16:9'];
 /** 보낼 종류: 규칙(uploadKindOf)에 맞으면 그 종류. 맞지 않는 사진 · 영상도 보낸다 — 서버가 이유와 함께 "failed" 줄로 남긴다 (음원은 보내기 전에 막는다) */
 const toPicked = (file: File): Picked => { const k = uploadKindOf(file); return { file, kind: k.ok ? k.kind : file.type.startsWith('video/') ? 'video' : 'image' }; };
@@ -212,7 +214,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       </ol>
 
       {step === 2 && (
-        <KindStep kind={kind} onKind={setKind} cover={(source === 'work' ? work?.cover : null) ?? usable.find((w) => w.cover)?.cover ?? samples.find((x) => x.cover)?.cover ?? null}
+        <KindStep kind={kind} onKind={setKind} cover={(source === 'work' ? work?.cover : null) ?? EXAMPLE_COVER}
           heading={heading} onBack={() => goStep(1)} onContinue={() => goStep(ready1 ? 3 : 1)} />
       )}
 
@@ -396,7 +398,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
           </div>
           <div className="lf-stack lf-mwiz__preview" aria-label={t('Preview')}>
             <b>{t('Preview')}</b>
-            <div className="lf-mwiz__stage"><span className="lf-mwiz__frame" style={{ aspectRatio: aspect.replace(':', ' / ') }}>
+            <div className="lf-mwiz__stage"><span className="lf-mwiz__frame" data-wide={aspect === '16:9' || aspect === '1:1' || undefined} style={{ aspectRatio: aspect.replace(':', ' / ') }}>
               {cover ? <img src={cover} alt="" /> : <Box size={24} aria-hidden />}<span className="lf-mwiz__caption">{sourceName}</span>
             </span></div>
             {image && <span className="lf-caption" data-testid="image-size-note">{t('{w} × {h} px · PNG or JPG', { w: imageSize.width, h: imageSize.height })}</span>}

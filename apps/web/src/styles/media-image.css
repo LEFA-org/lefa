@@ -11,10 +11,6 @@
 .lf-mkind__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; padding-right: 28px; }
 .lf-mkind__head { gap: 10px; align-items: center; }
 .lf-mkind__title { font-size: 22px; line-height: 1.2; }
-.lf-mkind__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.lf-mkind__chip-wrap { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-tertiary); }
-.lf-mkind__chip { padding: 2px 8px; border-radius: 6px; font-size: 12px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
-.lf-mkind__chip[data-new] { background: color-mix(in srgb, var(--color-feedback-warning) 18%, transparent); }
 .lf-mkind__mark { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; border: 1.5px solid var(--color-border-hover); color: var(--color-bg-canvas); }
 .lf-mkind__card[data-on] .lf-mkind__mark { background: var(--color-text-primary); border-color: transparent; }
 .lf-mkind__hint { margin-inline-end: auto; padding-inline: 4px; }
