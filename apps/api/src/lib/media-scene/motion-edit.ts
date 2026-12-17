@@ -167,6 +167,8 @@ export function updateAnimation(snapshot: ProjectSnapshot, sceneId: string, id: 
   const next: AnimationTrack = { ...a, ...patch };
   // 사람이 거리를 정하면 그 거리 그대로 (템플릿이 둔 "모델 크기까지" 줄이기는 뺀다 — 화면의 숫자와 같게)
   if (patch.distanceStuds !== undefined && patch.distanceStuds !== a.distanceStuds) delete next.distanceFit;
+  // 사람이 이징을 고르면 그 이징이 이긴다 (템플릿 · Feel이 둔 curve는 easing보다 앞서므로 빼지 않으면 화면의 이징이 안 먹는다)
+  if (patch.easing !== undefined && patch.curve === undefined) delete next.curve;
   if (!Number.isInteger(next.startFrame) || !Number.isInteger(next.durationFrames) || next.startFrame < 0 || next.durationFrames < 1) return fail('out-of-range');
   if (next.startFrame + next.durationFrames > sc.durationFrames) return fail('out-of-range');
   if (!Number.isFinite(next.distanceStuds) || next.distanceStuds < 0 || next.distanceStuds > 1000) return fail('out-of-range');

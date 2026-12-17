@@ -32,6 +32,8 @@ import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
+import { MOTION_CONFIG } from '../media-motion-config';
+import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRanks, steppedFrame, trackEase } from './motion-engine';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -161,10 +163,10 @@ export function assemblyMotionOf(model: Pick<ModelInfo, 'instances'> | null | un
 }
 
 /** sub = 그 단위의 서브모델 (서브모델별 방향을 찾는 열쇠). 부품 단위면 그 부품의 서브모델. covers = 부품 자리의 가로(x · z) 범위에 모델 가운데가 든다 */
-type Unit = { key: string; ids: string[]; center: Vec3 | null; step: number; low: number; sub: number | null; covers: boolean };
+export type Unit = { key: string; ids: string[]; center: Vec3 | null; step: number; low: number; sub: number | null; covers: boolean; /** 부품 크기 대용 값 (speedVar — sizeOf의 합) */ weight: number };
 /** 서브모델 단위 조립의 시간표 (단위마다 시작 · 길이 · 부품 하나의 fall, 트랙 진행 0..1). 계획마다 한 번 (subSchedule) */
 type Slot = { start: number; dur: number; fall: number };
-type Plan = { units: Unit[]; rank: Map<string, number>; source: AnimationOrder; targetCount: number; schedule?: Slot[] };
+export type Plan = { units: Unit[]; rank: Map<string, number>; source: AnimationOrder; targetCount: number; schedule?: Slot[]; slots?: Map<string, PartSlot[]>; /** 인스턴스 id → 크기 대용 값 */ sizeById: Map<string, number> };
 const plans = new WeakMap<ModelInfo, Map<string, Plan>>();
 
 const position = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
@@ -214,14 +216,28 @@ function matchTargets(model: ModelInfo, targetIds: string[]): ModelInstanceInfo[
   return model.instances.filter((i) => ids.has(i.id) || (i.submodel != null && subs.has(i.submodel)) || (i.step != null && steps.has(i.step)));
 }
 
+/**
+ * 부품 크기 대용 값 (speedVar — "큰 부품은 느리게"): 부품 이름의 "n x m"(스터드 가로 · 세로) 넓이. parts.json에는 부품 크기가 없고(ModelInstanceInfo · ModelPartInfo 모두) 이름만 있어서 그것을 읽는다 —
+ * 못 읽는 부품 (바퀴 · 미니피규어 …)은 MOTION_CONFIG.size.unknownStuds. 부품 종류마다 한 번만 읽는다
+ */
+const studAreas = new WeakMap<ModelInfo, Map<number, number>>();
+function sizeOf(model: ModelInfo, i: ModelInstanceInfo): number {
+  if (i.part == null) return MOTION_CONFIG.size.unknownStuds;
+  let m = studAreas.get(model); if (!m) { m = new Map(); studAreas.set(model, m); }
+  let v = m.get(i.part);
+  if (v === undefined) { const hit = /(\d+)\s*x\s*(\d+)/i.exec(model.parts?.[i.part]?.name ?? ''); v = hit ? Number(hit[1]) * Number(hit[2]) : MOTION_CONFIG.size.unknownStuds; m.set(i.part, v); }
+  return v;
+}
+
 /** 움직이는 단위와 순서. 같은 입력이면 늘 같은 결과 (모델 객체마다 기억) */
-function planFor(model: ModelInfo, a: AnimationTrack): Plan {
+export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
   const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.targetIds.join(',')}`;
   let byModel = plans.get(model); if (!byModel) { byModel = new Map(); plans.set(model, byModel); }
   const hit = byModel.get(key); if (hit) return hit;
   const targets = resolveTargets(model, a.targetIds);
   const groups = new Map<string, ModelInstanceInfo[]>();
   const mc = boundsSphere(model.bounds).center;
+  const sizeById = new Map(targets.map((i) => [i.id, sizeOf(model, i)] as const));
   for (const i of targets) {
     const k = a.unit === 'submodel' && i.submodel != null ? `submodel:${i.submodel}` : i.id;
     const g = groups.get(k); if (g) g.push(i); else groups.set(k, [i]);
@@ -231,7 +247,7 @@ function planFor(model: ModelInfo, a: AnimationTrack): Plan {
     const center = ps.length ? scale(ps.reduce((s, p) => add(s, p), [0, 0, 0] as Vec3), 1 / ps.length) : null;
     const steps = list.map((i) => i.step).filter((s): s is number => typeof s === 'number');
     const covers = ps.length > 1 && [0, 2].every((x) => Math.min(...ps.map((p) => p[x]!)) <= mc[x]! && Math.max(...ps.map((p) => p[x]!)) >= mc[x]!);
-    return { key: k, ids: list.map((i) => i.id), center, step: steps.length ? Math.min(...steps) : Infinity, low: ps.length ? Math.min(...ps.map((p) => p[1])) : 0, sub: list[0]!.submodel ?? null, covers };
+    return { key: k, ids: list.map((i) => i.id), center, step: steps.length ? Math.min(...steps) : Infinity, low: ps.length ? Math.min(...ps.map((p) => p[1])) : 0, sub: list[0]!.submodel ?? null, covers, weight: list.reduce((sum, i) => sum + (sizeById.get(i.id) ?? 1), 0) };
   });
   let source: AnimationOrder = 'seeded';
   if (a.order === 'build-step' && units.some((u) => u.step !== Infinity)) source = 'build-step';
@@ -247,7 +263,7 @@ function planFor(model: ModelInfo, a: AnimationTrack): Plan {
     const list = groups.get(u.key)!.map((i) => ({ key: i.id, step: i.step ?? Infinity, low: position(i)?.[1] ?? 0 }));
     u.ids = list.sort(byOrder).map((x) => x.key);
   }
-  const plan: Plan = { units, rank: new Map(units.map((u, i) => [u.key, i])), source, targetCount: targets.length };
+  const plan: Plan = { units, rank: new Map(units.map((u, i) => [u.key, i])), source, targetCount: targets.length, sizeById };
   byModel.set(key, plan);
   return plan;
 }
@@ -319,14 +335,6 @@ function move(acc: Acc, ids: string[], offset: Vec3, rotation: Quat | null, visi
   }
 }
 
-/** 부품 하나 숨기기 · 옮기기 (서브모델 조립이 프레임마다 부품 수만큼 부른다 — 배열을 만들지 않는다) */
-function hide(acc: Acc, id: string) { touch(acc, id).visible = false; }
-function moveOne(acc: Acc, id: string, offset: Vec3, rotation: Quat | null) {
-  const s = touch(acc, id);
-  s.offset = add(s.offset, offset);
-  if (rotation) s.rotation = quatMultiply(rotation, s.rotation);
-}
-
 /**
  * 서브모델 단위 조립의 시간표: 구간 길이 ∝ 부품 수^weightPower, 이웃한 둘은 짧은 쪽 구간의 overlap만큼 겹치고, 모두 합쳐 트랙(0..1)에 꼭 맞는다.
  * overlap ≤ 0.5면 셋째 서브모델은 첫째가 다 붙은 뒤에 시작한다 — 한 순간에 날아오는 서브모델은 둘까지.
@@ -343,6 +351,50 @@ function subSchedule(units: readonly Unit[]): Slot[] {
     at += dur - (i < lap.length ? lap[i]! * k : 0);
     return { start, dur, fall: u.ids.length > 1 ? Math.min(dur * C.fall, C.maxFall) : dur };
   });
+}
+
+/**
+ * 조립에서 한 번에 나는 것 하나: 부품 단위 = 단위 하나(ids 전부), 서브모델 단위 = 부품 하나(서브모델 안에서 계획 순서로 하나씩).
+ * start · fall = 트랙 진행(0..1)에서 날기 시작하는 때와 나는 길이 — 모델 · 트랙마다 한 번 만든다. evaluate(applyTrack)와 도착 시각(arrivalFrames)이 같은 표를 읽는다.
+ * lo · end = 이 슬롯이 놓일 수 있는 구간 (부품 단위는 트랙 전체 0..1, 서브모델 단위는 그 서브모델의 구간) — speedVar가 비행 시간을 늘려도 구간을 넘지 않는다
+ */
+export type PartSlot = { ids: string[]; u: Unit; start: number; fall: number; lo: number; end: number };
+export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
+  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}`;
+  const hit = plan.slots?.get(key); if (hit) return hit;
+  const n = plan.units.length;
+  let slots: PartSlot[] = [];
+  if (a.unit === 'submodel') {
+    // 서브모델마다 제 구간에서 그 부품이 계획 순서로 하나씩 붙는다 (subSchedule)
+    const sched = plan.schedule ??= subSchedule(plan.units);
+    plan.units.forEach((u, k) => {
+      const sl = sched[k]!; const m = u.ids.length;
+      for (let j = 0; j < m; j++) slots.push({ ids: [u.ids[j]!], u, start: sl.start + (m > 1 ? (j / (m - 1)) * (sl.dur - sl.fall) : 0), fall: sl.fall, lo: sl.start, end: sl.start + sl.dur });
+    });
+  } else {
+    const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
+    slots = plan.units.map((u, k) => ({ ids: u.ids, u, start: n === 1 ? 0 : (k / (n - 1)) * (1 - fall), fall, lo: 0, end: 1 }));
+  }
+  if (a.speedVar || a.maxMovingParts) {
+    if (a.speedVar) {
+      const weights = slots.map((x) => (a.unit === 'submodel' ? plan.sizeById.get(x.ids[0]!) ?? 1 : x.u.weight));
+      const z = sizeRanks(weights);
+      slots = slots.map((x, i) => {
+        const fall = Math.min(x.end - x.lo, x.fall * flightFactor(a.speedVar!, z[i]!, seededUnit(a.seed + 3, a.unit === 'submodel' ? x.ids[0]! : x.u.key)));
+        return { ...x, fall, start: Math.min(x.start, x.end - fall) };
+      });
+    }
+    if (a.maxMovingParts) {
+      const minFall = a.durationFrames > 1 ? Math.min(1, MOTION_CONFIG.maxMovingParts.minFlightFrames / (a.durationFrames - 1)) : 1;
+      const t = shrinkToCap(slots.map((x) => ({ start: x.start, fall: x.fall })), slots.map((x) => x.ids.length), a.maxMovingParts, minFall);
+      slots = slots.map((x, i) => ({ ...x, fall: t[i]!.fall }));
+    }
+    // 비행 시간을 줄이면 마지막 부품이 트랙 끝보다 일찍 놓여 끝에 멈춘 구간이 남는다 — 시작 · 길이를 같은 비율로 늘려 마지막이 트랙 끝에 놓이게 (겹침 구조 · 동시에 나는 수는 그대로)
+    let last = 0; for (const x of slots) last = Math.max(last, x.start + x.fall);
+    if (last > 0 && last < 1) slots = slots.map((x) => ({ ...x, start: x.start / last, fall: x.fall / last }));
+  }
+  (plan.slots ??= new Map()).set(key, slots);
+  return slots;
 }
 
 /** 키프레임 값 (offset · rotation · visible · opacity) — 처음 앞 · 끝 뒤는 붙잡는다 */
@@ -397,8 +449,8 @@ function rotateGroup(model: ModelInfo, a: AnimationTrack, turn: GroupRotation, a
   });
 }
 
-function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
-  const p = trackProgress(a, localFrame);
+function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, fps: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
+  const p = trackProgress(a, steppedFrame(a, localFrame, fps));
   if (a.kind === 'highlight') {
     if (p < 0 || p >= 1 || !a.targetIds.length) return;
     const ramp = 0.15; const amount = p < ramp ? ease(a.easing, p / ramp) : p > 1 - ramp ? ease(a.easing, (1 - p) / ramp) : 1;
@@ -431,38 +483,25 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
   const center = boundsSphere(model.bounds).center;
   const spin = (u: Unit, amount: number): Quat | null =>
     a.spinDeg && amount > 0 ? quatFromAxisAngle([0, 1, 0], ((seededUnit(a.seed + 1, u.key) < 0.5 ? -1 : 1) * a.spinDeg * amount * Math.PI) / 180) : null;
+  // 부품이 오는 자리: 직선 (dir × dist × left), path가 있으면 옆으로 부푼 호를 더한다. left < 0(오버슈트)은 한도까지만
+  const offsetOf = (u: Unit, left: number): Vec3 => {
+    const dir = unitDir(a, u, center);
+    const base = scale(dir, dist * left);
+    return a.path ? arcOffset(base, arcSide(dir, u.center ? sub(u.center, center) : null), a.path.bulge, dist, left) : base;
+  };
   if (a.kind === 'assemble') {
     if (p >= 1) { out.assembled = 1; return; }
     let placed = 0;
-    if (a.unit === 'submodel') {
-      // 서브모델 단위 ("차곡차곡"): 서브모델마다 제 구간에서 그 부품이 계획 순서로 하나씩 붙는다 · 서브모델마다 제 방향에서. 한 순간에 날아오는 서브모델은 둘까지 (subSchedule).
-      // 동작이 바뀌었다: 이 변경(S3) 전의 unit:'submodel' 조립은 서브모델 하나가 통째로(모든 부품이 같은 offset) 0.25 동안 날아왔다 — 그렇게 저장된 트랙도 이제 이렇게 움직인다.
-      // 편집기에 단위를 고르는 칸이 없어 그런 트랙은 템플릿 · 편집기로는 만들어지지 않았다 (분해의 서브모델 단위는 그대로 통째로)
-      const sched = plan.schedule ??= subSchedule(plan.units);
-      plan.units.forEach((u, k) => {
-        const sl = sched[k]!; const m = u.ids.length; let dir: Vec3 | null = null;
-        for (let j = 0; j < m; j++) {
-          const id = u.ids[j]!;
-          const start = sl.start + (m > 1 ? (j / (m - 1)) * (sl.dur - sl.fall) : 0);
-          const q = (p - start) / sl.fall;
-          if (p < 0 || q < 0) { hide(acc, id); continue; } // 아직 놓이지 않음
-          if (q >= 1) { placed++; continue; }
-          const left = 1 - ease(a.easing, q);
-          dir ??= unitDir(a, u, center);
-          moveOne(acc, id, scale(dir, dist * left), spin(u, left));
-        }
-      });
-      out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
-      return;
-    }
-    const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
-    for (const u of plan.units) {
-      const start = n === 1 ? 0 : (plan.rank.get(u.key)! / (n - 1)) * (1 - fall);
-      const q = (p - start) / fall;
-      if (p < 0 || q < 0) { move(acc, u.ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
-      if (q >= 1) { placed += u.ids.length; continue; }
-      const left = 1 - ease(a.easing, q);
-      move(acc, u.ids, scale(unitDir(a, u, center), dist * left), spin(u, left), true);
+    // 부품 단위: 부품(또는 단위)마다 제 구간에서 위에서 떨어진다 · 서브모델 단위("차곡차곡"): 서브모델마다 제 구간에서 그 부품이 계획 순서로 하나씩 붙는다, 서브모델마다 제 방향에서.
+    // 한 순간에 날아오는 서브모델은 둘까지 (subSchedule). 시작 · 길이는 assemblySlots — 도착 시각(arrivalFrames)과 같은 표.
+    // 동작이 바뀌었다: 서브모델 단위 변경(S3) 전의 unit:'submodel' 조립은 서브모델 하나가 통째로(모든 부품이 같은 offset) 0.25 동안 날아왔다 — 그렇게 저장된 트랙도 이제 이렇게 움직인다.
+    // 편집기에 단위를 고르는 칸이 없어 그런 트랙은 템플릿 · 편집기로는 만들어지지 않았다 (분해의 서브모델 단위는 그대로 통째로)
+    for (const sl of assemblySlots(plan, a)) {
+      const q = (p - sl.start) / sl.fall;
+      if (p < 0 || q < 0) { move(acc, sl.ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
+      if (q >= 1) { placed += sl.ids.length; continue; }
+      const left = overshootFloor(a, 1 - trackEase(a, q), dist);
+      move(acc, sl.ids, offsetOf(sl.u, left), spin(sl.u, left), true);
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
     return;
@@ -471,16 +510,16 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
   if (p < 0 || p >= 1) return;
   for (const u of plan.units) {
     const d = n === 1 ? 0 : (plan.rank.get(u.key)! / (n - 1)) * 0.15;
-    const amount = ease(a.easing, (p - d) / 0.3) * (1 - ease(a.easing, (p - 0.55 - d) / 0.3));
-    if (amount > 0) move(acc, u.ids, scale(unitDir(a, u, center), dist * amount), spin(u, amount), true);
+    const amount = trackEase(a, (p - d) / 0.3) * (1 - trackEase(a, (p - 0.55 - d) / 0.3));
+    if (amount > 0) move(acc, u.ids, offsetOf(u, amount), spin(u, amount), true);
   }
 }
 
-function modelState(scene: Scene, model: ModelInfo | null, localFrame: number): ModelState {
+function modelState(scene: Scene, model: ModelInfo | null, localFrame: number, fps: number): ModelState {
   const out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null } = { assembled: null, highlight: null, source: null };
   const acc: Acc = new Map();
   // 모델 정보가 없으면 부품을 움직이지 않고 진행률도 모른다 (null — 진행률 글자는 숨는다)
-  if (model) for (const a of scene.animationTracks) applyTrack(model, a, localFrame, scene.durationFrames, acc, out);
+  if (model) for (const a of scene.animationTracks) applyTrack(model, a, localFrame, scene.durationFrames, fps, acc, out);
   const instances: Record<string, InstanceState> = {};
   for (const [id, s] of acc) {
     if (!s.visible || (s.opacity !== undefined && s.opacity < 1) || s.offset[0] !== 0 || s.offset[1] !== 0 || s.offset[2] !== 0 || !isIdentityQuat(s.rotation)) instances[id] = s;
@@ -548,14 +587,14 @@ function buildFollowOf(snapshot: ProjectSnapshot, bounds: Bounds): ReturnType<ty
   let m = followCache.get(snapshot); if (!m) { m = new WeakMap(); followCache.set(snapshot, m); }
   let hit = m.get(bounds);
   if (!hit) {
-    hit = buildFollow(snapshot, { bounds, instances: model.instances, framing: (sc) => modelFraming(snapshot, sc, bounds), placed: (sc, lf) => placedParts(model, sc, lf) });
+    hit = buildFollow(snapshot, { bounds, instances: model.instances, framing: (sc) => modelFraming(snapshot, sc, bounds), placed: (sc, lf) => placedParts(model, sc, lf, snapshot.fps) });
     m.set(bounds, hit);
   }
   return hit;
 }
 /** 장면 안 localFrame에서 제자리에 놓인 부품 (숨었거나 날아오는 중인 것은 뺀다) */
-function placedParts(model: ModelInfo, scene: Scene, localFrame: number): ModelInstanceInfo[] {
-  const st = modelState(scene, model, localFrame).instances;
+function placedParts(model: ModelInfo, scene: Scene, localFrame: number, fps: number): ModelInstanceInfo[] {
+  const st = modelState(scene, model, localFrame, fps).instances;
   return model.instances.filter((i) => { const s = st[i.id]; return !s || (s.visible && s.offset[0] === 0 && s.offset[1] === 0 && s.offset[2] === 0); });
 }
 
@@ -704,7 +743,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeys(snapshot, scene, bounds);
   const pose = cameraAt(keys, f) ?? restingPose(snapshot, scene, bounds);
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
-  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(lightingAt(scene, f), pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
+  return { ...base, camera, model: modelState(scene, model, f, snapshot.fps), media: null, lights: lightRig(lightingAt(scene, f), pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */

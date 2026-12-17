@@ -4,6 +4,7 @@ import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type 
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
+import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
@@ -62,6 +63,9 @@ export type Quat = [number, number, number, number]; // x, y, z, w
 export type Bounds = { min: Vec3; max: Vec3; hull?: Vec3[] };
 export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
 export type Easing = (typeof EASINGS)[number];
+/** 모션 엔진의 곡선 이름과 경로 (AnimationTrack.curve · path — 값 · 한도는 media-motion-config) */
+export { MOTION_CURVES, type MotionCurve };
+export type MotionPath = { kind: 'arc'; bulge: number };
 export type CameraPose = { position: Vec3; target: Vec3; fov: number };
 
 export const KEYFRAME_PROPERTIES = ['pose', 'offset', 'rotation', 'visible', 'opacity'] as const;
@@ -164,6 +168,17 @@ export type AnimationTrack = {
    */
   distanceFit?: number;
   easing: Easing; seed: number; spinDeg: number;
+  // ── 모션 엔진 (템플릿 개편 S7 — 모두 선택 필드, 판 올림 · 마이그레이션 없음. 없으면 예전 모습 그대로: evaluate 결과가 비트 단위로 같다) ──
+  /** 이징 곡선 이름 (MOTION_CURVES). 있으면 easing 대신 쓴다 — 오버슈트 back-out 등은 옛 Easing enum에 못 더해(옛 코드 탭이 거절) 따로 둔다. 사람이 easing을 고치면 빠진다 (motion-edit) */
+  curve?: MotionCurve;
+  /** 곡선 경로: 직선 대신 옆으로 부푸는 호 하나 (2차 곡선). bulge = 이동 거리에 대한 부푸는 폭의 비율(부호 = 도는 쪽). 출발 · 도착은 직선과 같다 */
+  path?: MotionPath;
+  /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
+  speedVar?: number;
+  /** 스톱모션식 프레임 단위 이동: 초당 이만큼만 움직임이 바뀐다 (끝 프레임은 늘 제자리) */
+  stepHz?: number;
+  /** 동시에 나는 부품 수 상한 (조립만 — 큰 모델에서 프레임 시간이 폭증하지 않게 부품이 나는 시간을 줄인다). 없음 = 지금처럼 제한 없음 */
+  maxMovingParts?: number;
   /** highlight: 나머지 부품을 흐리게 하는 정도 0..1 */
   dimOthers: number;
   /** kind = 'keyframes'일 때만: offset · rotation · visible */
@@ -559,6 +574,11 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     }
     if (a.distanceFit !== undefined) c.num(`${q}.distanceFit`, a.distanceFit, { min: 0.01, max: 4 });
     c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
+    if (a.curve !== undefined) c.oneOf(`${q}.curve`, a.curve, MOTION_CURVES);
+    if (a.path !== undefined && c.obj(`${q}.path`, a.path)) { c.oneOf(`${q}.path.kind`, a.path.kind, ['arc'] as const); c.num(`${q}.path.bulge`, a.path.bulge, MOTION_CONFIG.path.bulge); }
+    if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
+    if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
+    if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });
     c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);
     checkKeyframes(c, `${q}.keyframes`, a.keyframes, typeof a.durationFrames === 'number' ? a.durationFrames : 0);
     if (typeof a.startFrame === 'number' && typeof a.durationFrames === 'number' && a.startFrame + a.durationFrames > dur) c.err(q, 'animation-range', 'the animation runs past the end of its scene');
