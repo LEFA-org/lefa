@@ -20,6 +20,19 @@ export const SHADOW_MAP = 2048;
 /** 뷰어의 기본 빛 (작품 화면 · 스튜디오). setLights(null)이면 이것으로 돌아간다 */
 export const DEFAULT_LOOK = { hemisphere: { sky: 0xffffff, ground: 0x404040, intensity: 0.35 }, sun: { intensity: 1.9, position: [1, 2, 1.5] as Vec3 }, environment: 0.7 };
 
+/**
+ * 방향(모델 → 빛, 단위 벡터)을 방위 · 고도 각각 stepDeg 격자로 맞춘다. 그림자를 던지는 빛이 장면 안 조명 키프레임으로 움직이는 동안 미리보기가 그림자 지도를 다시 그리는 횟수를 줄이는 데 쓴다
+ * (격자를 넘을 때만 지도를 다시 그린다). 결과는 방향 하나로만 정해진다 — 같은 프레임은 어떤 순서로 봐도 같은 그림. stepDeg가 0 이하면 그대로
+ */
+export function snapDirection(d: Vec3, stepDeg: number): Vec3 {
+  if (!(stepDeg > 0)) return d;
+  const len = Math.hypot(d[0], d[1], d[2]); if (len < 1e-9) return d;
+  const s = (stepDeg * Math.PI) / 180;
+  const el = Math.round(Math.asin(Math.max(-1, Math.min(1, d[1] / len))) / s) * s, az = Math.round(Math.atan2(d[0], d[2]) / s) * s;
+  const c = Math.cos(el); const r = (v: number) => Math.round(v * 1e6) / 1e6;
+  return [r(Math.sin(az) * c), r(Math.sin(el)), r(Math.cos(az) * c)];
+}
+
 /** 반구광 하나 + 방향광 여럿. 방향광은 모자라면 더 만들고 남으면 끈다 (지우고 다시 만들면 셰이더를 다시 짠다) */
 export class SceneLights {
   readonly hemisphere: HemisphereLight;
@@ -27,6 +40,8 @@ export class SceneLights {
   /** 모델 한가운데와 반지름. 방향광은 여기를 바라보고, 첫 방향광의 그림자 상자가 여기에 맞는다 */
   private focus = { center: new Vector3(), radius: 0 };
   private dirs: Vec3[] = [];
+  /** 그림자를 던지는 첫 방향광의 방향을 이 각(도) 격자로 맞춘다 — 0이면 그대로 (내보내기 · 공개 뷰어). 미리보기만 켠다 (setStep) */
+  private stepDeg = 0;
   constructor(private scene: Scene) {
     const d = DEFAULT_LOOK;
     this.hemisphere = new HemisphereLight(d.hemisphere.sky, d.hemisphere.ground, d.hemisphere.intensity);
@@ -52,7 +67,13 @@ export class SceneLights {
     l.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP); l.shadow.bias = -0.0004; l.shadow.normalBias = radius * 0.0015; l.shadow.radius = 3;
   }
   /** 빛이 바뀌었는지 보는 값 (그림자 지도를 다시 그릴지) */
-  signature(): string { return this.directional.map((l) => `${l.visible ? 1 : 0}${l.position.x.toFixed(2)},${l.position.y.toFixed(2)},${l.position.z.toFixed(2)}`).join(';'); }
+  /** 첫 방향광의 격자 (도, 0 = 끔). 바꾸면 다음 apply부터 */
+  setStep(deg: number) { this.stepDeg = deg > 0 ? deg : 0; }
+  signature(): string {
+    // 격자를 켜면 그림자 지도에는 그림자를 던지는 첫 빛만 본다 (나머지 빛이 움직여도 지도는 그대로 — 위치는 격자 안에서 같다)
+    if (this.stepDeg > 0) { const l = this.directional[0]; return l ? `${l.visible ? 1 : 0}${l.position.x.toFixed(2)},${l.position.y.toFixed(2)},${l.position.z.toFixed(2)}` : ''; }
+    return this.directional.map((l) => `${l.visible ? 1 : 0}${l.position.x.toFixed(2)},${l.position.y.toFixed(2)},${l.position.z.toFixed(2)}`).join(';');
+  }
   /** 모델이 바뀌면 부른다 */
   fit(center: Vector3, radius: number) {
     this.focus = { center: center.clone(), radius };
@@ -69,7 +90,7 @@ export class SceneLights {
     }
     this.hemisphere.color.set(rig.hemisphere.sky); this.hemisphere.groundColor.set(rig.hemisphere.ground); this.hemisphere.intensity = rig.hemisphere.intensity;
     // 방향광의 방향 = position → target(원점). target을 장면에 넣지 않아도 원점이다
-    rig.lights.forEach((spec, i) => { const l = this.sun(i); l.color.set(spec.color); l.intensity = spec.intensity; this.dirs[i] = spec.direction; this.place(i); l.visible = true; });
+    rig.lights.forEach((spec, i) => { const l = this.sun(i); l.color.set(spec.color); l.intensity = spec.intensity; this.dirs[i] = i === 0 ? snapDirection(spec.direction, this.stepDeg) : spec.direction; this.place(i); l.visible = true; });
     for (const l of this.directional.slice(rig.lights.length)) { l.visible = false; l.intensity = 0; }
     this.scene.environmentIntensity = rig.environment;
   }

@@ -95,6 +95,8 @@
 .lf-mx__ending-opts { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .lf-mx__ending-opts label { min-height: 32px; align-items: center; }
 .lf-mx__ending-note { margin: 4px 0 0; }
+/* 루프에 엔딩을 붙일 때의 경고 (Infinite Loop — F9d) */
+.lf-mx__ending-warn { margin: 8px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--color-feedback-warning-bg); color: var(--color-text-primary); }
 .lf-mx__ending-link { align-self: flex-start; margin: 2px 0 0 -8px; }
 .lf-mx__ending-still { flex: none; display: block; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: 8px; background: #0c0c0d; transition: opacity .15s; }
 .lf-mx__ending-still canvas { display: block; }

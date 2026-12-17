@@ -18,6 +18,7 @@ import { clipMutedNow, clipRateOf, mediaClipOf, mediaSourceFrame } from './media
 import { dayLabelOf, pillBox, PILL_STYLE, sequencePick } from './photo-sequence';
 import type { ClipShape, MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
+import { lightingAt } from './light-keys';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { turntableRange } from './turntable';
@@ -26,6 +27,7 @@ import { keyFactorAt, type SecondsKey } from './gain-keys';
 import { buildFollow, isBuildScene } from './build-follow';
 import { liftOffCredit } from './credit';
 import type { Retouch } from './retouch';
+import { framePost, isNeutralPost, type FramePost } from './post';
 import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
@@ -129,6 +131,8 @@ export type FrameState = SceneFrame & {
   overlays: OverlayState[]; audio: AudioState[]; transition: TransitionState | null;
   /** 이미지 모드 보정 (snapshot.retouch 그대로 — 있을 때만). 미리보기 · 내보내기 · 썸네일이 장면을 그린 직후 · 글자 전에 같은 applyRetouch로 그린다 */
   retouch?: Retouch;
+  /** 프레임 후처리 (S6 — framePost): 그릴 것이 있을 때만. 미리보기 · 내보내기 · 썸네일이 장면 + 글자 앞에서 같은 값을 같은 함수(웹 post-paint)로 그린다 */
+  post?: FramePost;
 };
 
 // ── seed ──
@@ -739,7 +743,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeys(snapshot, scene, bounds);
   const pose = cameraAt(keys, f) ?? restingPose(snapshot, scene, bounds);
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
-  return { ...base, camera, model: modelState(scene, model, f, snapshot.fps), media: null, lights: lightRig(scene.environment.lighting, pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
+  return { ...base, camera, model: modelState(scene, model, f, snapshot.fps), media: null, lights: lightRig(lightingAt(scene, f), pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */
@@ -836,7 +840,8 @@ export function evaluate(snapshot: ProjectSnapshot, frame: number, ctx: EvalCont
     const lifted = liftOffCredit(texts.map((o) => o.box), snapshot.aspect);
     texts.forEach((o, i) => { o.box = lifted[i]!; });
   }
-  return { ...sf, frame: f, seconds: f / snapshot.fps, sceneIndex: index, overlays, audio, transition, ...(snapshot.retouch ? { retouch: snapshot.retouch } : {}) };
+  const post = snapshot.post ? framePost(snapshot, f) : null;
+  return { ...sf, frame: f, seconds: f / snapshot.fps, sceneIndex: index, overlays, audio, transition, ...(snapshot.retouch ? { retouch: snapshot.retouch } : {}), ...(post && !isNeutralPost(post) ? { post } : {}) };
 }
 
 /** 내보내기의 오디오 믹스 계획 (초 단위). 소리를 끈 클립 · 숨긴 트랙은 뺀다 — 음원이 없어도 무음으로 정상 출력 (ML-021) */

@@ -18,7 +18,7 @@ import { gridModel, placedHull } from './media-scene-fixture';
 const FPS = 30;
 const MEDIA_SIZE = MEDIA_CONFIG.image.size;
 // 사진 템플릿(실물 창작자 P1 — photoFirst)은 3D 모델 매트릭스가 아니라 test/media-physical-p1에서
-const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug);
+const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop).map((t) => t.slug);
 /** 모델 투어 (템플릿 통합 B): 예전 Gallery Walk(Walk) · Detail Shorts(클로즈업으로 시작 · 셋) 자리 + 클로즈업 하나 */
 const TOURS: TourOptions[] = [{ layout: 'walk' }, { layout: 'compact', closeUps: 3, closeFirst: true }, { layout: 'compact', closeUps: 1 }, { layout: 'walk', closeUps: 3, closeFirst: true }];
 const VARIANTS: [MediaTemplateSlug, TourOptions | undefined][] = [...SLUGS.map((x): [MediaTemplateSlug, undefined] => [x, undefined]), ...TOURS.map((x): [MediaTemplateSlug, TourOptions] => ['hero-reveal', x])];
@@ -84,9 +84,18 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
     if (s.durationFrames >= secondsToFrames(10, s.fps) && sc.durationFrames < infoMin && sceneTextBoxes(s, sc, null).length) out.push(`${tag}: ${sc.durationFrames} frames with text`);
     const focus = sc.kind === 'model' && sc.cameraTrack.preset === 'focus' ? sc.cameraTrack.options.focus ?? null : null;
     const grow = Math.max(0, ...sc.animationTracks.filter((a) => a.kind === 'explode').map((a) => travelMm(a, b)));
-    const target: Bounds = focus?.box ?? { min: b.min.map((x) => x - grow) as Vec3, max: b.max.map((x) => x + grow) as Vec3 };
+    // 굳힌 카메라(Exploded View의 분해 장면 — keyframes가 있고 부품이 움직인다)는 프리셋처럼 "움직일 수 있는 가장 먼 곳"이 아니라 그 프레임에 실제로 나간 만큼에 맞춘다.
+    // 가운데 프레임은 부품 사이로 들어가는 검사 구간이라 모델 전체가 화면에 있지 않다 (test/media-tpl-exploded가 따로 잰다) — 처음 · 끝 프레임만 본다
+    const baked = grow > 0 && sc.cameraTrack.keyframes.length > 0;
+    const target0: Bounds = focus?.box ?? { min: b.min.map((x) => x - grow) as Vec3, max: b.max.map((x) => x + grow) as Vec3 };
     for (let i = 0; i < 6; i++) {
       const fs = evaluate(s, sc.startFrame + Math.round((i / 5) * (sc.durationFrames - 1)), ctx)!;
+      let target = target0;
+      if (baked) {
+        if (i > 0 && i < 5) { if (fs.camera && inside(fs.camera.position, b)) out.push(`${tag}: camera inside the model`); continue; }
+        const now = [0, 1, 2].map((a) => Math.max(0, ...Object.values(fs.model?.instances ?? {}).map((x) => Math.abs(x.offset[a]!))));
+        target = { min: b.min.map((x, a) => x - now[a]!) as Vec3, max: b.max.map((x, a) => x + now[a]!) as Vec3 };
+      }
       if (!finite({ c: fs.camera, m: fs.media, i: fs.model?.instances, o: fs.overlays.map((o) => o.box) })) { out.push(`${tag}: not a number`); break; }
       if (!fs.camera) continue;
       if (inside(fs.camera.position, b)) { out.push(`${tag}: camera inside the model`); break; }
@@ -112,7 +121,7 @@ describe('template matrix', () => {
       const sc = snap.scenes.map((x) => x.name);
       if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * (4 + 4) * 4 * 3); // 템플릿 4개 (템플릿 통합 B) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
+    expect(n).toBe(KINDS.length * (5 + 4) * 4 * 3); // 템플릿 5개 (템플릿 통합 B + Exploded View) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 

@@ -9,12 +9,14 @@ import { loadModel, type LoadedModel } from '@/lib/media/model';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { textFormatter } from '@/lib/media/text-format';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { LIGHT_KEY_CONFIG } from '@api/lib/media-light-key-config';
 import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { drawMedia } from '@/lib/media/draw-media';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
 import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, retouchBaseKey, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 import { retouchCanvas } from '@/lib/media/retouch-paint';
+import { postCanvas } from '@/lib/media/post-paint';
 import { publishRetouchBase, registerRetouchRedraw, retouchBaseWanted } from '@/lib/media/retouch-tiles';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
@@ -163,6 +165,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     if (still && drawn && retouchBaseWanted()) publishRetouchBase(c, retouchBaseKey(snapshot), e.kind === 'media' ? 'photo' : 'model');
     // 이미지 보정(Retouch): 배경 + 사진 · 3D까지 그린 직후 (글자 · 로고는 이 캔버스 위 DOM이라 보정을 받지 않는다) — 내보내기(scene-render paintFrame)와 같은 함수
     if (e.retouch) { try { retouchCanvas(ctx, s, e.retouch); } catch (err) { console.warn('Retouch could not read the preview', err); } }
+    // 프레임 후처리(S6): 비네트 · 그레인 · 플래시 — 보정 다음 (내보내기 paintFrame과 같은 자리 · 같은 함수 · 같은 evaluate().post 값). 글자는 캔버스 위 DOM이라 받지 않는다
+    if (e.post) postCanvas(ctx, s, e.post);
   };
   const drawRef = useRef(draw); drawRef.current = draw;
   useEffect(() => registerRetouchRedraw(() => drawRef.current()), []);
@@ -174,6 +178,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     v.onFrame = () => drawRef.current();
     // 편집기 미리보기 · 내보내기와 같은 한 줄 (카메라 · 보이는 거리 · 빛 · 부품 움직임 · 강조) — 예전에는 조립 "단계"만 보여 분해 · 강조 · 아래에서 위로 쌓기가 움직이지 않았다
     const view = ev.kind === 'model' ? sceneFrameView(ev) : null;
+    v.setShadowStep(LIGHT_KEY_CONFIG.shadowStepDeg.preview); // 조명 키프레임으로 빛이 움직일 때 그림자 지도를 다시 그리는 최소 변화 (미리보기만 — 내보내기는 0)
     if (view) v.showSceneFrame(view);
     v.controls.dispatchEvent({ type: 'change' });
     draw();

@@ -73,7 +73,7 @@ describe('STYLES data', () => {
 });
 
 describe('applyStyle on every template and aspect', () => {
-  for (const tpl of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) for (const aspect of MEDIA_ASPECTS) it(`${tpl.slug} ${aspect}`, () => {
+  for (const tpl of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) for (const aspect of MEDIA_ASPECTS) it(`${tpl.slug} ${aspect}`, () => {
     const s0 = build(tpl.slug, aspect);
     for (const slug of STYLE_SLUGS) {
       const s = must(applyStyle(s0, slug));
