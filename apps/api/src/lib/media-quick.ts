@@ -398,7 +398,7 @@ export function setSceneSource(s: ProjectSnapshot, sceneId: string, assetId: str
 }
 
 /** 템플릿 바꾸기 미리 보기 (MLQ02): 새 스냅샷과 남는 것 · 템플릿 것으로 돌아가는 것. 'blank'는 장면 하나로 (목적 "Blank") */
-export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
+export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
   if (slug === 'blank') return blankSwitch(s);
   const r = applyTemplate(s, slug, 'keep-content', o);
   return { snapshot: r.snapshot, kept: r.kept, reset: r.reset };

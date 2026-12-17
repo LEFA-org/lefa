@@ -146,3 +146,5 @@ ORDER.push('179-media-post'); Object.assign(NEEDS, { '179-media-post': [] });
 ORDER.push('178-media-tpl-loop'); Object.assign(NEEDS, { '178-media-tpl-loop': [] });
 // Media Lab 이벤트 효과음 (S8): 효과음을 켜면(direction.sfx) 내보낸 영상에 소리 트랙이 생기고 길이가 영상과 같다 · 끄면(기본) 소리 트랙이 없다 (공유 계정의 E2E Car로)
 ORDER.push('180-media-sfx'); Object.assign(NEEDS, { '180-media-sfx': ['03-signup', '04-handle', '10-upload-publish'] });
+// Media Lab 템플릿 개편 S9 · Cinematic (MEDIA_TEMPLATES_V3): 카드 → 18초(프레임 0~539) · First glimpse로 시작 Hero reveal · Signature로 끝 · 조립 장면 없음 · 첫 프레임이 Hero reveal보다 어둡다 · Mood 셋(DB의 direction.atmosphere)이 배경 · 후처리 · 미리보기 그림을 바꾼다 · 내보내기 mp4 18초 + 효과음 소리 트랙 · axe 라이트/다크 · 휴대폰 390px (공유 계정의 E2E Car로)
+ORDER.push('181-media-tpl-cinematic'); Object.assign(NEEDS, { '181-media-tpl-cinematic': ['03-signup', '10-upload-publish'] });

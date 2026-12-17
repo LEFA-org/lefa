@@ -16,6 +16,7 @@ export const TEMPLATE_REGISTRY = [
   // 템플릿 개편 (MEDIA_TEMPLATES_V3 뒤 — 정의의 listed: 'v3'): 새 3D 템플릿은 사진 템플릿 앞, 3D 묶음 끝에
   { slug: 'exploded-view', name: 'Exploded View', purpose: 'technical', family: 'engine', v3: true },
   { slug: 'infinite-loop', name: 'Infinite Loop', purpose: 'showcase', family: 'director', v3: true },
+  { slug: 'cinematic', name: 'Cinematic', purpose: 'showcase', family: 'engine', v3: true },
   { slug: 'build-timelapse', name: 'Build Timelapse', purpose: 'build', family: 'photo' },
   { slug: 'before-after', name: 'Before & After', purpose: 'build', family: 'photo' },
   { slug: 'detail-reveal', name: 'Detail Reveal', purpose: 'showcase', family: 'photo' },
