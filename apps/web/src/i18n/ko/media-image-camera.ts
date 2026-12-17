@@ -7,5 +7,6 @@ export const mediaImageCamera: Catalog = {
   'Low|camera angle': '아래에서',
   'Level|camera angle': '수평',
   'Above|camera angle': '위에서',
+  'The image shows this side, seen at an angle.': '이미지가 이쪽을 비스듬히 보여 줘요.',
   'Size in frame': '화면 속 크기',
 };

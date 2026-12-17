@@ -7,5 +7,6 @@ export const mediaImageCamera: Catalog = {
   'Low|camera angle': '下から',
   'Level|camera angle': '水平',
   'Above|camera angle': '上から',
+  'The image shows this side, seen at an angle.': '画像はこの面を斜めから映します。',
   'Size in frame': 'フレーム内のサイズ',
 };
