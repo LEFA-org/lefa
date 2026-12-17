@@ -19,7 +19,7 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-  optimizeDeps: { include: ['lucide-react', 'superjson', 'ultima-ds'] },
+  optimizeDeps: { include: ['lucide-react', 'superjson', 'ultima-ds', 'mediabunny', 'three'] },
   server: { proxy: { '/api': api, '/files': api, '/robots.txt': api, '/sitemap.xml': api, '^/out/': api, '^/og/': api, '^/i/': api } },
   ssr: { noExternal: ['ultima-ds', '@lefa/viewer', '@lefa/model-package'] },
 });

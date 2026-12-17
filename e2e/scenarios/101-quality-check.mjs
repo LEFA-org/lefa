@@ -72,13 +72,22 @@ export default {
     await titles.nth(1).click(); await insp.waitFor();
     await panel.getByTestId('text-size').fill('40'); await panel.getByTestId('text-size').press('Enter');
     await panel.getByTestId('text-start').fill('12'); await panel.getByTestId('text-start').press('Enter');
-    // 만든 이 줄 (엔딩 카드의 작품 주소 줄 "View on Lefa …"은 빼고 — 영상 연출 3.5, 조립 장면의 "Build progress"도 빼고 — 편집기 D5 결정 8)
-    const byline = panel.getByTestId('text-item').filter({ hasNotText: 'E2E Car' }).filter({ hasNotText: 'View on Lefa' }).filter({ hasNotText: 'Build progress' }).first();
-    if (await byline.count()) { await byline.click(); await insp.waitFor(); await panel.getByTestId('text-start').fill('12'); await panel.getByTestId('text-start').press('Enter'); }
+    // 만든 이 줄 · 부품 수 줄 (엔딩 카드의 작품 주소 줄 "View on Lefa …"은 빼고 — 영상 연출 3.5, 조립 장면의 "Build progress"도 빼고 — 편집기 D5 결정 8)
+    // 장면에 글이 둘 이상이면(만든 이 줄 + 부품 수 줄) 전부 옮긴다 — 하나라도 마지막 장면 안에 남으면 아래 3c에서 장면을 1초로 줄일 때 "장면 끝을 지난 글"로 거절돼 길이가 그대로다
+    const bylines = panel.getByTestId('text-item').filter({ hasNotText: 'E2E Car' }).filter({ hasNotText: 'View on Lefa' }).filter({ hasNotText: 'Build progress' });
+    // 글 상세 칸이 방금 누른 글로 바뀐 뒤에 고친다 (이미 열려 있는 상세 칸에 바로 쓰면 앞에 고른 글을 고친다) — 목록 줄의 시작 시각("0:14.4 – …")과 칸의 시작 값이 같아질 때까지
+    const startOf = (label) => { const m = /(\d+):(\d+(?:\.\d+)?)\s*–/.exec(label); return Number(m[1]) * 60 + Number(m[2]); };
+    for (let i = 0, n = await bylines.count(); i < n; i++) {
+      const row = bylines.nth(i); const from = startOf(await row.innerText()); await row.click(); await insp.waitFor();
+      await p.waitForFunction((v) => Math.abs(Number(document.querySelector('[data-testid="text-start"]')?.value) - v) < 0.15, from, { timeout: 5000 });
+      await panel.getByTestId('text-start').fill('13'); await panel.getByTestId('text-start').press('Enter'); // 마지막 장면의 시작 (같은 글 줄 안의 앞 글 "Build progress"와 겹치면 옮겨지지 않는다 — 13 s는 그 끝)
+    }
     // 3c. 마지막 장면 1초
     await p.getByTestId('side-scene').nth(2).click();
     await p.locator('.lf-mle-inspector').getByRole('tab', { name: 'Scene' }).click();
-    await p.locator('.lf-mle-inspector').getByTestId('panel-scene').getByLabel('Length').selectOption('1');
+    const lengthSel = p.locator('.lf-mle-inspector').getByTestId('panel-scene').getByLabel('Length');
+    await lengthSel.selectOption('1');
+    expect(await lengthSel.inputValue() === '1', `the last scene did not shorten to 1 s (the select says ${await lengthSel.inputValue()} s)`);
     await saved(p);
 
     // 4. 편집기의 Quality check: 항목이 보이고 Fix 한 번은 되돌리기 한 단계

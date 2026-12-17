@@ -70,6 +70,8 @@ export default {
     /** 미리보기 캔버스가 바뀔 때까지 (조건이 맞는 값을 돌려준다) */
     const until = async (page, fn, label, ms = 15000) => { const t0 = Date.now(); let last; while (Date.now() - t0 < ms) { last = await sample(canvas); if (fn(last)) return last; await page.waitForTimeout(250); } throw new Error(`${label}: the preview is ${JSON.stringify(last)}`); };
     const same = (a, c, tol = 1) => a.every((v, i) => Math.abs(v - c[i]) <= tol);
+    /** 그림이 더 안 바뀔 때까지 (이어 두 번 같다): 100%로 그린 뒤 70%로 다시 그리는 사이처럼 조건을 만족하는 중간 그림을 집지 않으려고 */
+    const stable = async (page, label, ms = 15000) => { const t0 = Date.now(); let prev = await sample(canvas); while (Date.now() - t0 < ms) { await page.waitForTimeout(400); const cur = await sample(canvas); if (cur.w === prev.w && same(cur.corner, prev.corner) && same(cur.centre, prev.centre)) return cur; prev = cur; } throw new Error(`${label}: the preview keeps changing`); };
 
     // 1. 이미지 프로젝트 (사진 한 장 · 한 색)
     const title = `Retouch ${stamp}`;
@@ -146,10 +148,12 @@ export default {
     const kept = await until(p, (s) => lum(s.corner) < lum(before.corner) * 0.75, 'Vignette again');
     await p.getByTestId('save-state').getByText('Saved').waitFor({ timeout: 20000 });
     await saved(p, id, (s) => s.retouch?.preset === 'vignette' && s.retouch.amount === 0.7, 'Vignette 70 saved');
+    const keptStable = await stable(p, 'Vignette again (settled)');
     await p.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(p);
     await p.getByTestId('image-layers').waitFor();
-    const again = await until(p, (s) => s.w === kept.w && lum(s.corner) < lum(before.corner) * 0.75, 'after reload');
-    expect(Math.abs(lum(again.corner) - lum(kept.corner)) <= 3, `reload changed the look: ${JSON.stringify([again.corner, kept.corner])}`);
+    await until(p, (s) => s.w === kept.w && lum(s.corner) < lum(before.corner) * 0.75, 'after reload');
+    const again = await stable(p, 'after reload (settled)');
+    expect(Math.abs(lum(again.corner) - lum(keptStable.corner)) <= 3, `reload changed the look: ${JSON.stringify([again.corner, keptStable.corner])}`);
     expect((await p.getByTestId('mi-look-toggle').innerText()).includes('Vignette · 70%'), `the summary after reload: ${await p.getByTestId('mi-look-toggle').innerText()}`);
     await p.getByTestId('mi-look-toggle').click(); await amount.waitFor();
     expect(await amount.inputValue() === '70' && await tile(p, 'vignette').getAttribute('aria-pressed') === 'true', 'the slider and tile are not restored after reload');
