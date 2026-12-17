@@ -11,6 +11,7 @@ import { captionLines, partsChips, techniqueOf } from './photo-p3';
 import { aimsAtDetail } from './camera-path';
 import { BRAND_HANDLE_TRACK, CTA_TRACK, isCallToAction, staleLinkIn, yieldedLinks } from './ending';
 import { sampleFrames, textModelOverlaps, type TextModelOverlap } from './composition';
+import { lightingAt } from './light-keys';
 import { evaluate, modelInfoOf, steeredScene, type EvalContext } from './evaluate';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
 import { reflowSnapshot, setAspectBox } from './reflow';
@@ -457,7 +458,8 @@ function lightingItems(c: Ctx): QualityItem[] {
     const a = c.scenes[i - 1]!, b = c.scenes[i]!;
     if (a.kind !== 'model' || b.kind !== 'model') continue; // 사진 · 영상 장면은 그 그림이 빛이다
     const bg = Math.abs(backgroundLuminance(a.environment.background) - backgroundLuminance(b.environment.background));
-    const ia = Math.max(0.05, a.environment.lighting.intensity), ib = Math.max(0.05, b.environment.lighting.intensity);
+    // 컷 경계의 빛: 앞 장면이 끝나는 프레임의 빛 vs 이 장면이 시작하는 프레임의 빛. 장면 안에서 조명 키프레임으로 연속해 바뀌는 빛은 점프가 아니다 (키가 없으면 장면의 정적 빛 그대로)
+    const ia = Math.max(0.05, lightingAt(a, a.durationFrames - 1).intensity), ib = Math.max(0.05, lightingAt(b, 0).intensity);
     if (bg <= C.lighting.maxBackgroundJump && Math.max(ia, ib) / Math.min(ia, ib) <= C.lighting.maxIntensityRatio) continue;
     out.push({ id: `lighting_jump:${b.id}`, rule: 'lighting_jump', severity: 'advice', targetId: b.id, frame: b.startFrame,
       title: 'The light changes sharply into scene {n}', detail: 'The background or light jumps between scene {from} and scene {n}. If it isn’t on purpose, match them.', params: { n: i + 1, from: i } });

@@ -18,6 +18,7 @@ import { clipMutedNow, clipRateOf, mediaClipOf, mediaSourceFrame } from './media
 import { dayLabelOf, pillBox, PILL_STYLE, sequencePick } from './photo-sequence';
 import type { ClipShape, MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
+import { lightingAt } from './light-keys';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
 import { turntableRange } from './turntable';
@@ -700,7 +701,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeys(snapshot, scene, bounds);
   const pose = cameraAt(keys, f) ?? restingPose(snapshot, scene, bounds);
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
-  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
+  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(lightingAt(scene, f), pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */

@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type
 import type { PartsFile } from '@lefa/model-package';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { LIGHT_KEY_CONFIG } from '@api/lib/media-light-key-config';
 import { transitionMix } from '@api/lib/media-export/render-plan';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import { aspectRatio, evaluate, modelInfoOf, projectBox, safeZoneRect, sceneFrameView, transitionChoiceOf, type BindingValue, type Bounds, type FrameState, type ModelInfo, type ProjectSnapshot, type TextFormatter } from '@api/lib/media-scene';
@@ -119,6 +120,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         stillFor.current = { snapshot, scene, w: still.width, h: still.height, late, model: v };
       }
     }
+    if (v) v.setShadowStep(LIGHT_KEY_CONFIG.shadowStepDeg.preview); // 조명 키프레임으로 빛이 움직일 때 그림자 지도를 다시 그리는 최소 변화 (미리보기만 — 내보내기는 0)
     if (v && view) v.showSceneFrame(view);
   }, [fs, model, late]); // eslint-disable-line react-hooks/exhaustive-deps
   const vp = useViewport({ viewer: model?.loaded.viewer ?? null, host, snapshot, fs, bounds: model?.info.bounds ?? null, ...(edit ? { edit } : {}), playing });

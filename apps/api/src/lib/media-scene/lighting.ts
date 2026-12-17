@@ -5,6 +5,7 @@
 import { add, cross, length, normalize, scale, sub } from './camera';
 import { cameraAzimuth, lightShiftDeg } from './light-follow';
 import { DIRECTION_CONFIG } from '../media-direction-config';
+import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import type { CameraPose, Environment, LightingPreset, MediaBackground, Vec3 } from './schema';
 
 export type Lighting = Environment['lighting'];
@@ -89,17 +90,26 @@ export function lightDirection(pose: CameraPose | null, azDeg: number, elDeg: nu
  * 장면 조명 + 그 프레임의 카메라 → 빛 목록. 값이 범위를 벗어나도 그릴 수 있게 붙잡는다. heroDeg = 영웅 각도 (viewDir 방위) — 주면 빛이 카메라를 따라 도는 것을 줄여 월드에 가깝게 고정한다
  * (카메라가 영웅 각도에서 벗어난 만큼 빛을 되돌린다 — light-follow lightShiftDeg). 없으면 예전처럼 카메라 기준. background = 배경 — 주면 바닥 그림자(floor)도 배경에 맞춘다
  */
-export function lightRig(lighting: Lighting, pose: CameraPose | null, o: { heroDeg?: number | null; background?: MediaBackground } = {}): LightRig {
+export function lightRig(lighting: Lighting & { warmth?: number }, pose: CameraPose | null, o: { heroDeg?: number | null; background?: MediaBackground } = {}): LightRig {
   const spec = RIGS[lighting.preset] ?? RIGS[DEFAULT_LIGHTING.preset];
   const k = Number.isFinite(lighting.intensity) ? Math.max(0, Math.min(3, lighting.intensity)) : 1;
   const az = Number.isFinite(lighting.azimuthDeg) ? lighting.azimuthDeg : DEFAULT_LIGHTING.azimuthDeg;
   const shift = pose ? lightShiftDeg(cameraAzimuth(pose.position, pose.target), o.heroDeg) : 0;
+  const w = Number.isFinite(lighting.warmth) ? Math.max(-1, Math.min(1, lighting.warmth!)) : 0; // 조명 키프레임의 따뜻함 (없거나 0이면 색은 예전 그대로)
   return {
-    hemisphere: { ...spec.hemisphere, intensity: spec.hemisphere.intensity * k },
+    hemisphere: { ...spec.hemisphere, ...(w ? { sky: tint(spec.hemisphere.sky, w) } : {}), intensity: spec.hemisphere.intensity * k },
     environment: spec.environment * k,
-    lights: spec.lights.map((l) => ({ color: l.color, intensity: l.intensity * k, direction: lightDirection(pose, az + shift + l.az, l.el) })),
+    lights: spec.lights.map((l) => ({ color: w ? tint(l.color, w) : l.color, intensity: l.intensity * k, direction: lightDirection(pose, az + shift + l.az, l.el) })),
     ...(o.background ? { floor: floorShadowOf(o.background) } : {}),
   };
+}
+
+/** 색에 따뜻함(-1 차가움 .. 1 따뜻함)을 곱한다: 따뜻하면 주황 쪽, 차가우면 파랑 쪽 색을 |w|만큼 섞어 곱한다 (밝기는 조금 줄 수 있다). 순수 */
+export function tint(hex: string, warmth: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex); if (!m) return hex;
+  const to = (warmth > 0 ? LIGHT_KEY_CONFIG.warmth.warm : LIGHT_KEY_CONFIG.warmth.cool).slice(1); const a = Math.abs(warmth);
+  const ch = (i: number) => { const base = parseInt(m[1]!.slice(i, i + 2), 16), t = parseInt(to.slice(i, i + 2), 16); return Math.round(base * (1 + (t / 255 - 1) * a)).toString(16).padStart(2, '0'); };
+  return `#${ch(0)}${ch(2)}${ch(4)}`;
 }
 
 /** 방향 숫자를 -180..180으로 (한 바퀴 넘게 적어도 같은 방향) */

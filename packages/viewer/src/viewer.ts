@@ -412,6 +412,11 @@ export class ModelViewer {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * v); this.resize();
   }
   /** 장면 빛 (ML-018 — media-scene lightRig). null이면 뷰어의 기본 빛 */
+  /**
+   * 빛이 장면 안 조명 키프레임으로 움직이는 동안 그림자를 다시 그리는 최소 방위 · 고도 변화 (도, 0 = 매번 정확히). 미리보기만 켠다 — 내보내기 · 공개 뷰어는 0이라 프레임마다 정확히 그린다.
+   * 켜면 그림자를 던지는 첫 빛의 방향이 이 격자로 맞춰져 (snapDirection) 같은 프레임은 같은 그림이다
+   */
+  setShadowStep(deg: number) { this.lights.setStep(deg); }
   setLights(rig: LightRig | null) { this.lights.apply(rig); this.setFloorLook(rig?.floor ?? FLOOR_DEFAULT); this.dirty = true; }
   /** 바닥 그림자의 불투명도 · 색 (장면 빛이 정한다 — 어두운 배경에서 그림자가 배경에 묻히지 않게). 모델을 다시 올려도 이어진다 */
   private setFloorLook(look: { opacity: number; color: string }) {

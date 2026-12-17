@@ -11,6 +11,7 @@ export * from './motion-edit';
 export * from './submodel-directions';
 export * from './media-clip';
 export * from './lighting';
+export * from './light-keys';
 export * from './viewport';
 export * from './part-labels';
 export * from './part-effects';
