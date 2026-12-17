@@ -296,7 +296,7 @@ describe('fitted preset paths', () => {
 
 describe('new templates', () => {
   it('at every aspect: no safe-zone warnings, no text over the model, scene lengths add up, hard cuts, small moves', () => {
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) for (const aspect of MEDIA_ASPECTS) for (const b of [WIDE, TALL]) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) for (const aspect of MEDIA_ASPECTS) for (const b of [WIDE, TALL]) {
       const s = build(t.slug, aspect);
       expect(checkSnapshot(s).filter((i) => i.code === 'safe-zone'), `${t.slug} ${aspect}`).toEqual([]);
       expect(checkSnapshot(s).filter((i) => i.severity === 'error')).toEqual([]);

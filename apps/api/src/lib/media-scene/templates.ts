@@ -5,6 +5,8 @@ import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, TITLE_CONFIG } from '../
 import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, planTourOf, type DirectorRecipe, type TourOptions } from './director';
 import type { DirectorSpot } from './director-data';
 import { assemblyMotionOf, type ModelInfo } from './evaluate';
+import { LOOP_CONFIG } from '../media-loop-config';
+import { buildLoopScenes, fitLoopMusic, loopVariantFrom, type LoopVariant } from './loop';
 import { carryCameraPaths } from './camera-path';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
@@ -166,6 +168,20 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t show build steps.' },
       { kind: 'build-steps', label: 'Build steps in the file', optional: false, note: 'Only offered when the file has real build steps. The order is never made up.' },
       WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    // Infinite Loop (템플릿 개편 S4 · 계약서 3장 ⑥): 6초, 글자 없음, 끝에서 처음으로 이어지는 루프. 장면은 media-scene/loop (Variant: Orbit · Expand & Collapse · Build & Break).
+    // 엔딩은 기본 끔(붙이면 루프가 끊긴다 — outroDefault), 엔딩 · 리듬 점검은 이 템플릿에서 끈다. 카드의 장면 목록은 기본 Variant(Orbit)
+    slug: 'infinite-loop', name: 'Infinite Loop', tagline: 'A short clip that repeats forever.', loop: true, listed: 'v3', outroDefault: 'off', checks: { skip: ['ending', 'rhythm'] },
+    description: 'A six-second clip whose last frame leads straight into the first, so it repeats without a jump. Pick Orbit, Expand and collapse, or Build and break. No text, and no ending card by default.',
+    purpose: 'showcase', aspects: ['9:16', '1:1', '4:5', '16:9'], durationS: LOOP_CONFIG.seconds, background: 'studio_dark',
+    defaults: { variant: LOOP_CONFIG.defaultVariant },
+    variants: [{ slug: 'orbit', name: 'Orbit' }, { slug: 'expand-collapse', name: 'Expand and collapse' }, { slug: 'build-break', name: 'Build and break' }],
+    scenes: [{ name: 'Orbit', seconds: LOOP_CONFIG.seconds, summary: 'The camera circles the model once and meets itself. Other variants pull the parts apart or build them again.' }],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t make a loop.' },
+      MUSIC_NEED,
     ],
   },
   // ── 사진 템플릿 (실물 창작자 P1 · D16): 작품의 Build Log 사진으로. 장면 길이는 사진 수 × Speed라 여기 seconds는 카드용 요약 (18장 · Medium 기준)
@@ -372,7 +388,7 @@ const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', o
 // 전환은 모두 하드 컷 — 템플릿 네 개 모두 같은 모델의 각도만 바뀌어 디졸브가 필요한 곳이 없다 (계획 6장 결정 2)
 const CUT = { type: 'cut', seconds: 0 } as const;
 const D = DIRECTION_CONFIG;
-type ClassicSlug = Exclude<MediaTemplateSlug | PastSlug, DirectorRecipe | PhotoTemplateSlug>;
+type ClassicSlug = Exclude<MediaTemplateSlug | PastSlug, DirectorRecipe | PhotoTemplateSlug | 'infinite-loop'>; // 루프는 자체 엔진 (media-scene/loop)
 const CINEMATIC_OPEN: ScenePlan = { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] };
 // 실제 단계로 조립하는 동안 "N% built" (편집기 D5 결정 8 — 장면 길이는 그대로). 단계가 없으면 이 글자를 두지 않는다 (아래 조립 장면)
 const CINEMATIC_BUILD: ScenePlan = { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1, rhythm: false }] };
@@ -548,6 +564,8 @@ export type TemplateBuildOptions = {
   tour?: TourOptions;
   /** 사진 자산 id → Build Log 글 날짜 (YYYY-MM-DD, 실물 창작자 P1): 자산 목록에 그대로 실어 Day n을 센다. 사진 템플릿이 아니어도 날짜는 잃지 않는다 */
   photoDates?: Record<string, string | undefined>;
+  /** Infinite Loop의 Variant (direction.motion.variant — 사람이 고른 것만 넘긴다. 모르는 값은 기본 Orbit) */
+  variant?: string;
   /** 사진 템플릿(P1): Speed · 마지막 사진 멈춤 · 영상 위 글자 · Before / After로 고른 사진 */
   speed?: PhysicalSpeed; hold?: boolean; labels?: boolean; before?: string | null; after?: string | null;
   /** 사진 템플릿 P2: 끝 화면 크레딧 줄 · Detail Reveal의 점 · 머무는 시간(초) · 사진 · Final Brick의 영상 클립 · 원본 길이(영상 자산 id → 초) · 배속 · 마지막 벽돌 느리게 */
@@ -640,11 +658,42 @@ function buildPhotoFromOptions(slug: PhotoTemplateSlug, t: MediaTemplate, o: Tem
   return { snapshot: { ...snapshot, work: { ...snapshot.work, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null } }, notes };
 }
 
+/**
+ * Infinite Loop (S4): 모델 하나의 루프. 글자 · 엔딩 카드 없음 (작품 정보는 스냅샷에 남는다), 길이는 LOOP_CONFIG.seconds, 음악은 루프 길이에 맞춘다.
+ * 모델이 없으면(사진만) 만들 수 없다 — 갤러리가 이 템플릿을 목록에서 뺀다 (장면 없는 프로젝트가 나오지 않게 notes에 no-media-yet)
+ */
+function buildLoopFromOptions(t: MediaTemplate, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
+  const fps = o.fps ?? DEFAULT_FPS; const seed = o.seed ?? 42;
+  const total = secondsToFrames(LOOP_CONFIG.seconds, fps);
+  const notes = new Set<TemplateNote>();
+  const modelId = o.hasModel ? o.modelAssetId ?? 'model' : null;
+  const stills = o.photos ?? []; const videos = o.videos ?? [];
+  const assets: AssetRef[] = [...(modelId ? [{ id: modelId, kind: 'model' as const }] : []), ...stills.map((id) => ({ id, kind: 'image' as const, ...(o.photoDates?.[id] ? { date: o.photoDates[id]! } : {}) })), ...videos.map((id) => ({ id, kind: 'video' as const }))];
+  if (o.musicAssetId) assets.push({ id: o.musicAssetId, kind: 'audio' }); else notes.add('music-not-included');
+  if (!modelId) notes.add('no-media-yet');
+  const variant: LoopVariant = loopVariantFrom(o.variant);
+  const environment: Scene['environment'] = { background: t.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
+  const scenes = modelId ? buildLoopScenes({ fps, totalFrames: total, modelId, environment, variant, seed, hasBuildSteps: !!o.hasBuildSteps, model: o.model ?? null })
+    : [createScene({ id: 'scene-1', name: 'Loop', durationFrames: total, kind: 'model', assetRefs: [], environment })];
+  const tracks: Track[] = [];
+  if (o.musicAssetId) tracks.push(createTrack({ id: 'track-audio-music', type: 'audio', name: 'Music', zIndex: 0, clips: [createClip({ id: 'music-1', type: 'audio', startFrame: 0, durationFrames: total, assetId: o.musicAssetId, audioGain: 0.8 })] }));
+  if (o.logoAssetId) {
+    if (!assets.some((a) => a.id === o.logoAssetId)) assets.push({ id: o.logoAssetId, kind: 'image' });
+    tracks.push(createTrack({ id: 'track-overlay-logo', type: 'overlay', name: 'Logo', zIndex: 30, clips: [createClip({ id: 'logo-1', type: 'overlay', startFrame: 0, durationFrames: total, box: elementBox(o.aspect, 'top-right'), assetId: o.logoAssetId })] }));
+  }
+  const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
+  // 사람이 고른 Variant만 남긴다 (기본은 적지 않는다 — 고르지 않은 것은 템플릿 모습)
+  const chosen = o.variant !== undefined && variant !== LOOP_CONFIG.defaultVariant;
+  const direction: ProjectDirection | null = o.frontYawDeg != null || chosen ? { frontYawDeg: o.frontYawDeg ?? null, ...(chosen ? { motion: { variant } } : {}) } : null;
+  return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: total, work, assets, scenes, tracks, templateSlug: 'infinite-loop', ...(direction ? { direction } : {}) }, notes: [...notes] };
+}
+
 /** 템플릿으로 편집할 수 있는 프로젝트를 만든다 (Quick Create · New project). notes는 대체 장면 · 빠진 것 안내 */
 export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateSlug, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
   // 옛 slug는 그 옛 템플릿 그대로 (옛 프로젝트의 글자를 알아볼 때 — applyTemplate). 새 프로젝트 · 템플릿 바꾸기는 지금 slug만 넘긴다
   const t = sourceTemplate(slug); if (!t) throw new Error(`unknown template ${slug}`);
   if (isPhotoTemplate(slug)) return buildPhotoFromOptions(slug, t, o);
+  if (slug === 'infinite-loop') return buildLoopFromOptions(t, o);
   const fps = o.fps ?? DEFAULT_FPS; const seed = o.seed ?? 42;
   const totalS = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, o.durationS ?? t.durationS));
   const notes = new Set<TemplateNote>();
@@ -819,7 +868,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant (없으면 direction.motion.variant, 그것도 없으면 Orbit) */ variant?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -845,6 +894,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const carried = isTechniqueTemplate(slug) ? techniqueOf(existing) : null;
   if (o.steps && isTechniqueTemplate(slug)) input.steps = o.steps;
   else if (carried) Object.assign(input, { steps: carried.steps.map((x) => ({ photo: x.photo, caption: x.caption, parts: x.parts })), numberStyle: carried.numberStyle, timeS: carried.timeS, ending: carried.ending === 'instructions' ? 'instructions' : 'free' });
+  // Infinite Loop: Variant는 고른 것, 없으면 템플릿을 바꿔도 남은 direction.motion.variant (다른 템플릿의 이름이면 buildLoop이 기본으로 돌린다)
+  if (slug === 'infinite-loop') { const v = o.variant ?? existing.direction?.motion?.variant; if (v !== undefined) input.variant = v; }
   const built = buildProjectFromTemplate(slug, input);
   // 옛 템플릿이 둔 그대로인 글자는 새 템플릿의 글자로 바꾼다 — 옛 장면 시간에 남으면 새 디테일 컷 · 다른 장면 위에 얹힌다. 사람이 고친 글자는 그대로
   // 옛 템플릿을 지금 비율로, 그리고 다른 비율로 만든 뒤 지금 비율로 다시 놓은 것 (Quick에서 비율을 한 번 바꾼 프로젝트도 알아본다)
@@ -860,6 +911,11 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const before = versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wasInput, aspect: a }).snapshot, existing.aspect))));
   const texts = swapTemplateTexts(existing, before, built.snapshot);
   texts.tracks = keepEndingLine(texts.tracks, built.snapshot);
+  // 루프에는 템플릿 글자가 없었다 — 새 템플릿의 글자를 그대로 더한다 (사람이 쓴 글은 그대로 두고, 같은 줄 id가 있으면 건너뛴다)
+  if (isLoopTemplate(existing.templateSlug) && !texts.replaced) {
+    const taken = new Set(texts.tracks.map((t) => t.id));
+    texts.tracks = [...texts.tracks, ...built.snapshot.tracks.filter((t) => t.type === 'text' && !taken.has(t.id))]; texts.replaced = true;
+  }
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
   // 사람이 고른 배경은 남긴다
@@ -889,7 +945,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  let snapshot = isPhotoTemplate(slug) ? fitClipsToTotal(paths.snapshot) : paths.snapshot;
+  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' ? fitClipsToTotal(paths.snapshot) : paths.snapshot;
+  // 루프: 음악은 루프 길이로 자르고 끝에서 줄이지 않는다 (이음새가 들리지 않게 — loop.fitLoopMusic)
+  if (slug === 'infinite-loop') snapshot = { ...snapshot, tracks: fitLoopMusic(snapshot.tracks, snapshot.durationFrames) };
   // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)
   if (isPhotoTemplate(slug) && existing.tracks.some((t) => t.id === CREDIT_TRACK)) {
     const text = photoCreditOf(existing); const bare = { ...snapshot, tracks: snapshot.tracks.filter((t) => t.id !== CREDIT_TRACK) };
@@ -1011,6 +1069,12 @@ function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<
   // 투어 배치는 투어에만 (다른 템플릿으로 바꾸면 지운다)
   const tourLayout = existing.direction?.tourLayout;
   if (tourLayout && built.templateSlug === 'hero-reveal') mine.tourLayout = tourLayout;
+  // 루프의 Variant는 새로 만든 쪽이 정한다 (Orbit = 적지 않음) — 옛 Variant 이름을 그대로 이어 붙이지 않는다. 사람이 고른 Feel은 남는다
+  if (built.templateSlug === 'infinite-loop') {
+    const { variant: _v, ...feel } = mine.motion ?? {}; void _v;
+    const motion = { ...feel, ...(built.direction?.motion?.variant ? { variant: built.direction.motion.variant } : {}) };
+    if (Object.keys(motion).length) mine.motion = motion; else delete mine.motion;
+  }
   return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
     ...(built.direction?.visualBuild !== undefined ? { visualBuild: built.direction.visualBuild } : {}),
     ...(built.direction?.buildFirst !== undefined ? { buildFirst: built.direction.buildFirst } : {}) } };

@@ -15,6 +15,8 @@ type Src = Parameters<typeof outroOptsOf>[0];
 type Props = {
   H: ElementType; snap: ProjectSnapshot; src: Src; assets: ExportAsset[]; aspect: MediaAspect;
   /** 엔딩 옵션이 실제로 켜져 있나(길이가 맞을 때만) · 내 로고 · 쓸 수 있는 내 로고 파일 id (브랜드 프리셋의 로고, 없으면 null) · 한도 판단 */
+  /** 루프 템플릿(Infinite Loop): 엔딩이 기본 꺼짐 · 켜면 끝이 처음으로 이어지지 않는다는 경고 */
+  loop?: boolean;
   lefa: boolean; logo: boolean; logoId: string | null; fit: OutroFit;
   onLefa: (v: boolean) => void; onLogo: (v: boolean) => void;
 };
@@ -23,7 +25,7 @@ type Props = {
 const STILL_LONG = 128;
 const stillSize = (a: MediaAspect) => { const [w, h] = MEDIA_CONFIG.image.size[a]; const k = STILL_LONG / Math.max(w, h); return { w: Math.round(w * k), h: Math.round(h * k) }; };
 
-export function OutroGroup({ H, snap, src, assets, aspect, lefa, logo, logoId, fit, onLefa, onLogo }: Props) {
+export function OutroGroup({ H, snap, src, assets, aspect, loop, lefa, logo, logoId, fit, onLefa, onLogo }: Props) {
   const t = useT();
   const off = !fit.ok;
   // 카드 그림: 옵션이 꺼져 있어도 어떤 카드가 붙는지 보여 준다 (흐리게). 한도 때문에 못 붙이면 그림이 없다
@@ -34,6 +36,7 @@ export function OutroGroup({ H, snap, src, assets, aspect, lefa, logo, logoId, f
   }, [fit.ok, snap, src, logo, logoId]);
   const note = !fit.ok
     ? fit.reason === 'too-long' ? t('This video is too long for the ending. Shorten it by {n} s to use it.', { n: fit.overSeconds }) : t('This video has the most scenes allowed, so there’s no room for the ending.')
+    : loop && !lefa ? t('Loops start with the ending off. With an ending, the end no longer leads into the start.')
     : !logoId ? t('Add a logo in Brand presets to use this.')
     : t('Adds {n} s to the end of the video. You can turn it off any time.', { n: OUTRO_CONFIG.seconds });
   return (
@@ -44,6 +47,7 @@ export function OutroGroup({ H, snap, src, assets, aspect, lefa, logo, logoId, f
           <Checkbox checked={lefa} disabled={off} onChange={(e) => onLefa(e.currentTarget.checked)} label={t('Include “Made with LEFA” outro')} data-testid="export-outro" />
           <Checkbox checked={logo} disabled={off || !lefa || !logoId} onChange={(e) => onLogo(e.currentTarget.checked)} label={t('Add my creator logo')} data-testid="export-outro-logo" />
           <p className="lf-caption lf-mx__ending-note" data-testid="export-outro-note">{note}</p>
+          {!off && loop && lefa && <p className="lf-caption lf-mx__ending-warn" role="note" data-testid="export-outro-loop-warn">{t('The ending breaks the loop. It will look like a jump when the video repeats.')}</p>}
           {!off && !logoId && <Link href="/studio/media/brands" className="lf-mx__fix lf-mx__ending-link" data-testid="export-outro-brands">{t('Open Brand presets')}</Link>}
         </div>
         <OutroStill card={card} assets={assets} aspect={aspect} dim={!lefa} />

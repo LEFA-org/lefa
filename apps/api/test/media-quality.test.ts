@@ -37,7 +37,7 @@ const text = (id: string, p: Partial<Clip>): Clip => createClip({ id, type: 'tex
 
 describe('fresh template projects', () => {
   it('a new project has no rework items at any aspect and scores at least the pass mark of the checkable points', () => {
-    for (const t of MEDIA_TEMPLATES) for (const aspect of MEDIA_ASPECTS) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.loop)) for (const aspect of MEDIA_ASPECTS) { // 루프는 점검 예외가 있다 — test/media-tpl-loop
       const r = check(build(t.slug, aspect));
       expect(r.items.filter((x) => x.severity === 'rework'), `${t.slug} ${aspect}`).toEqual([]);
       expect(r.score.possible).toBe(100);

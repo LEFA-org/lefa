@@ -18,7 +18,7 @@ import { gridModel, placedHull } from './media-scene-fixture';
 const FPS = 30;
 const MEDIA_SIZE = MEDIA_CONFIG.image.size;
 // 사진 템플릿(실물 창작자 P1 — photoFirst)은 3D 모델 매트릭스가 아니라 test/media-physical-p1에서
-const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug);
+const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop).map((t) => t.slug);
 /** 모델 투어 (템플릿 통합 B): 예전 Gallery Walk(Walk) · Detail Shorts(클로즈업으로 시작 · 셋) 자리 + 클로즈업 하나 */
 const TOURS: TourOptions[] = [{ layout: 'walk' }, { layout: 'compact', closeUps: 3, closeFirst: true }, { layout: 'compact', closeUps: 1 }, { layout: 'walk', closeUps: 3, closeFirst: true }];
 const VARIANTS: [MediaTemplateSlug, TourOptions | undefined][] = [...SLUGS.map((x): [MediaTemplateSlug, undefined] => [x, undefined]), ...TOURS.map((x): [MediaTemplateSlug, TourOptions] => ['hero-reveal', x])];

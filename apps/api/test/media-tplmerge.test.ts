@@ -173,14 +173,14 @@ describe('template registry: the three places agree (template overhaul S1)', () 
     for (const e of TEMPLATE_REGISTRY) {
       const t = MEDIA_TEMPLATES.find((x) => x.slug === e.slug)!;
       expect(t.name, e.slug).toBe(e.name); expect(t.purpose, e.slug).toBe(e.purpose);
-      expect(!!t.director, `${e.slug} director`).toBe(e.family === 'director'); expect(!!t.photoFirst, `${e.slug} photo`).toBe(e.family === 'photo');
+      expect(!!t.director || !!t.loop, `${e.slug} director`).toBe(e.family === 'director'); // 루프(Infinite Loop)도 모델이 필요한 템플릿이라 director 열 표를 쓴다 (S4) expect(!!t.photoFirst, `${e.slug} photo`).toBe(e.family === 'photo');
       expect(isTemplateSlug(under(e.slug)), e.slug).toBe(true); // 만들 수 있다
       expect(templateOf(under(e.slug)).purpose, e.slug).not.toBe('blank'); // 저장된 열은 빈 프로젝트로 열리지 않는다
       expect(resolveTemplateSlug(e.slug), e.slug).toBe(e.slug);
     }
     expect(TEMPLATES.showcase).toEqual({ slug: 'cinematic_reveal', name: 'Cinematic Showcase' });
     expect(TEMPLATES.instructions).toEqual({ slug: 'instructions_promo_light', name: 'Instructions Promo' });
-    expect(Object.keys(DIRECTOR_TEMPLATES)).toEqual(['hero_reveal', 'assembly_preview']);
+    expect(Object.keys(DIRECTOR_TEMPLATES)).toEqual(['hero_reveal', 'assembly_preview', 'infinite_loop']);
     expect(Object.keys(PHOTO_TEMPLATES)).toEqual(['build_timelapse', 'before_after', 'detail_reveal', 'final_brick', 'technique_tutorial', 'photo_carousel']);
   });
 
@@ -193,16 +193,17 @@ describe('template registry: the three places agree (template overhaul S1)', () 
 });
 
 describe('template meta defaults and the V3 flag (template overhaul S1)', () => {
-  it('with the flag off, the listed templates are exactly today’s ten, in order — and the same with it on while no new template exists', () => {
+  it('with the flag off, the listed templates are exactly today’s ten, in order — and with it on the new templates (listed: "v3") join in definition order', () => {
     expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
-    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual(TEN);
-    expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES);
+    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual(MEDIA_TEMPLATES.map((t) => t.slug));
+    expect(MEDIA_TEMPLATES.filter((t) => t.listed === 'v3').map((t) => t.slug)).toContain('infinite-loop');
+    expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES.filter((t) => t.listed !== 'v3'));
     expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview']);
-    expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual(PUBLIC_TEMPLATES.map((t) => t.slug));
+    expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual([...PUBLIC_TEMPLATES.map((t) => t.slug), ...MEDIA_TEMPLATES.filter((t) => t.listed === 'v3' && !t.photoFirst).map((t) => t.slug)].sort((a, b) => MEDIA_TEMPLATES.findIndex((t) => t.slug === a) - MEDIA_TEMPLATES.findIndex((t) => t.slug === b)));
   });
 
   it('a template that leaves every meta field out behaves as today: no recommendation, no variants, ending on, no check skipped, listed, not a loop', () => {
-    for (const t of MEDIA_TEMPLATES) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3')) { // 개편 템플릿(listed: "v3")은 메타를 채운다 — 아래 · test/media-tpl-loop
       for (const k of ['defaults', 'variants', 'outroDefault', 'checks', 'listed', 'loop'] as const) expect(t[k], `${t.slug}.${k}`).toBeUndefined();
       expect(templateMetaOf(t), t.slug).toEqual({ defaults: {}, variants: [], outroDefault: 'on', skipChecks: [], listed: true, loop: false });
       expect(outroDefaultOn(t.slug), t.slug).toBe(true); expect(skippedChecksOf(t.slug), t.slug).toEqual([]); expect(isLoopTemplate(t.slug), t.slug).toBe(false);
@@ -221,7 +222,7 @@ describe('template meta defaults and the V3 flag (template overhaul S1)', () => 
     const was = [...MEDIA_TEMPLATES];
     try {
       MEDIA_TEMPLATES.splice(0, MEDIA_TEMPLATES.length, loop, hidden, ...was.slice(1));
-      expect(listedTemplates({ v3: false }).map((t) => t.name)).toEqual(was.slice(1).map((t) => t.name));
+      expect(listedTemplates({ v3: false }).map((t) => t.name)).toEqual(was.slice(1).filter((t) => t.listed !== 'v3').map((t) => t.name));
       expect(listedTemplates({ v3: true }).map((t) => t.name)).toEqual(['Probe', ...was.slice(1).map((t) => t.name)]);
       expect(templateUsable('cinematic-reveal', { v3: false })).toBe(false); expect(templateUsable('cinematic_reveal', { v3: true })).toBe(true);
       expect(templateMetaOf(loop)).toMatchObject({ outroDefault: 'off', skipChecks: ['ending', 'rhythm'], loop: true, listed: 'v3' });

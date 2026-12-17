@@ -2,7 +2,7 @@
 // 접히는 묶음 (템플릿 고유 묶음 — 쇼케이스는 Build — 가 맨 위, 그 아래 Words · Look · Sound · Format · Details) + 위의 모델 카드(+ 옛 프로젝트 안내) + 아래 Fine-tune 단추.
 // 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
 // 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setBuildFirst.
-import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Route, Stamp, Type, WandSparkles } from 'lucide-react';
+import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Repeat, Route, Stamp, Type, WandSparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
@@ -12,6 +12,7 @@ import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { ImageView } from './image-view';
 import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker, hasModelScene } from './template-parts';
 import { TourBody, hasTourGroup, tourSummary } from './tour-section';
+import { LoopBody, hasLoopGroup, loopSummary } from './loop-section';
 import { MovedNote } from './moved-note';
 import { BuildSection } from './build-section';
 import { BrandApply } from '@/components/media/BrandApply';
@@ -45,7 +46,7 @@ const SWATCHES: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper'
 const BINDING_NAME: Record<QuickBinding, string> = { title: 'Work name', creator: 'Creator name', 'part-count': 'Parts count', dimensions: 'Size' };
 
 /** Template 모드의 묶음. id는 localStorage의 기억 값이기도 하다. 템플릿 고유 묶음이 맨 위: build = 쇼케이스 (조립 장면이 있고 3D 모델이 있을 때만), tour = 모델 투어 (템플릿 통합 B) */
-const GROUPS = ['photos', 'build', 'tour', 'words', 'look', 'sound', 'format', 'details'] as const;
+const GROUPS = ['photos', 'build', 'tour', 'loop', 'words', 'look', 'sound', 'format', 'details'] as const;
 type GroupId = (typeof GROUPS)[number];
 const OPEN_KEY = 'lefa-makeit-open';
 /** 템플릿마다 따로 기억한다 — 다른 템플릿에서 펼친 것이 이 템플릿의 처음 펼침(DEFAULT_OPEN)을 가리지 않게 */
@@ -59,7 +60,7 @@ function rememberOpen(slug: string | null, id: GroupId | null) {
   try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
 /** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words, 쇼케이스는 "Build the model first"가 보이게 Build (기억한 것이 먼저) */
-const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'build-timelapse': 'photos', 'before-after': 'photos', 'detail-reveal': 'photos', 'final-brick': 'photos', 'technique-tutorial': 'photos', 'photo-carousel': 'photos' };
+const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'infinite-loop': 'loop', 'build-timelapse': 'photos', 'before-after': 'photos', 'detail-reveal': 'photos', 'final-brick': 'photos', 'technique-tutorial': 'photos', 'photo-carousel': 'photos' };
 /** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
 /** 이미지 모드의 묶음: 시간이 없어서 Build · Tour · Sound · 템플릿 묶음이 없다 */
 const IMAGE_GROUPS: readonly GroupId[] = ['words', 'look', 'format', 'details'];
@@ -72,7 +73,7 @@ export function MakeItYours({ sh }: { sh: Shell }) {
   // 사진 템플릿(실물 창작자 P1): 맨 위 Timelapse / Before & After 묶음, 3D 카메라가 없어 Details는 뺀다
   const photo = isPhotoProject(sh.s);
   const image = sh.image;
-  const groups = GROUPS.filter((id) => image ? IMAGE_GROUPS.includes(id) : (id !== 'photos' || photo) && (id !== 'details' || !photo) && (id !== 'sound' || resolveTemplateSlug(sh.s.templateSlug) !== 'photo-carousel') && (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)));
+  const groups = GROUPS.filter((id) => image ? IMAGE_GROUPS.includes(id) : (id !== 'photos' || photo) && (id !== 'details' || !photo) && (id !== 'sound' || resolveTemplateSlug(sh.s.templateSlug) !== 'photo-carousel') && (id !== 'build' || hasBuildGroup(sh)) && (id !== 'tour' || hasTourGroup(sh)) && (id !== 'loop' || hasLoopGroup(sh)));
   const toggle = (id: GroupId) => { const next = open === id ? null : id; rememberOpen(sh.s.templateSlug, next); setOpen(next); };
   // 미리보기에서 끝 글의 "고치기" (템플릿 통합 C · TPL04): Words를 펼친다 — Closing line 칸이 포커스한다
   useEffect(() => { if (sh.closingAsk && open !== 'words') setOpen('words'); }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -119,8 +120,8 @@ function PhotoGroupBody({ sh, onPhotos }: { sh: Shell; onPhotos?: () => void }) 
 /** 접히는 묶음 하나. 닫혀 있으면 머리글(누르는 단추)에 지금 값 한 줄, 펼치면 내용 */
 function Group({ sh, id, open, onToggle }: { sh: Shell; id: GroupId; open: boolean; onToggle: () => void }) {
   const { t, image } = sh;
-  const title = { photos: t(photoGroupName(sh.s)), build: t('Build'), tour: t('Tour'), words: t('Words'), look: image ? t('Retouch') : t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
-  const ICON = { photos: photoGroupIcon(sh.s, 20), build: <Hammer size={20} />, tour: <Route size={20} />, words: <Type size={20} />, look: image ? <WandSparkles size={20} /> : <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
+  const title = { photos: t(photoGroupName(sh.s)), build: t('Build'), tour: t('Tour'), loop: t('Loop'), words: t('Words'), look: image ? t('Retouch') : t('Look'), sound: t('Sound'), format: t('Format'), details: t('Details') }[id];
+  const ICON = { photos: photoGroupIcon(sh.s, 20), build: <Hammer size={20} />, tour: <Route size={20} />, loop: <Repeat size={20} />, words: <Type size={20} />, look: image ? <WandSparkles size={20} /> : <Palette size={20} />, sound: <Music size={20} />, format: <RectangleHorizontal size={20} />, details: <Crosshair size={20} /> }[id];
   const summary = groupSummary[id](sh);
   const bodyId = `mi-${id}-body`;
   return (
@@ -147,6 +148,8 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
   build: ({ t, s }) => `${buildFirstOf(s) ? t('Build first') : t('Quick cuts')} · ${t('{n} s', { n: lengthSeconds(s) })}`,
   /** TPL03: "Walk · 2 close-ups" */
   tour: (sh) => tourSummary(sh),
+  /** S4: "Orbit · 6 s" */
+  loop: (sh) => loopSummary(sh),
   /** ED01: "Gingerbread House · Lefa Samples · 1,461 parts" — 켜 둔 정보의 값만 */
   words: ({ t, s, p, bounds }) => {
     const shown = shownBindings(s);
@@ -189,6 +192,7 @@ const groupBody: Record<GroupId, MiBody> = {
   photos: (sh) => <PhotoGroupBody sh={sh} />,
   build: (sh) => <BuildBody sh={sh} />,
   tour: () => <TourBody />,
+  loop: () => <LoopBody />,
   words: (sh, id) => <WordsBody sh={sh} id={id} />,
   look: (sh, id) => sh.image ? <RetouchBody sh={sh} /> : <LookBody sh={sh} id={id} />,
   sound: (sh, id) => <SoundBody sh={sh} id={id} />,

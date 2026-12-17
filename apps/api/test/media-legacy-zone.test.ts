@@ -37,7 +37,7 @@ describe('saved 9:16 projects made before the safe zone change', () => {
   it('the fixture is the old geometry: without the migration every template has text outside the new safe zone', () => {
     // 픽스처는 통합 전 8종 (템플릿 통합 A로 지운 Satisfying Build · Technical Showcase Light의 옛 프로젝트도 — 별칭으로 열린다)
     expect(KEYS.length).toBe(8 * 2);
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) expect(KEYS).toContain(t.slug);
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) expect(KEYS).toContain(t.slug);
     expect(KEYS).toEqual(expect.arrayContaining(['satisfying-build', 'technical-showcase-light']));
     for (const k of KEYS) expect(zoneItems(FIXTURE[k]!).length, k).toBeGreaterThan(0);
   });
@@ -123,7 +123,7 @@ describe('saved 9:16 projects made before the safe zone change', () => {
     const v = validateBrandData({ ...DEFAULT_BRAND, colors: ['#f2c94c', '#7cc4f2', '#e5674f'], titleWeight: 700, bodyWeight: 400, outro: 'Follow @mybricks', handle: '@mybricks' });
     if (!v.ok) throw new Error('brand');
     const brand = { presetId: null, name: 'Mine', data: v.data, logoAssetId: null };
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) {
       // 옛 저장본: main이 입히던 모양 — 끝맺는 말은 따로 줄, 48px · 굵기 700 · 브랜드의 세 번째 색
       const old = { ...FIXTURE[`${t.slug}+brand`]!, brand };
       const oldLine = old.tracks.find((x) => x.id === 'track-text-brand-outro')!.clips[0]!;

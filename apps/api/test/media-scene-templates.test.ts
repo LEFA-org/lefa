@@ -8,14 +8,14 @@ import {
 describe('media-scene templates', () => {
   it('lists the templates in the gallery order (template merge A · B — TPL01) and the two director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => [t.slug, t.name])).toEqual([
-      ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['instructions-promo-light', 'Instructions Promo'], ['assembly-preview', 'Assembly Preview'],
+      ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['instructions-promo-light', 'Instructions Promo'], ['assembly-preview', 'Assembly Preview'], ['infinite-loop', 'Infinite Loop'],
     ]);
     // 사진 템플릿(실물 창작자 P1)은 목록 끝에 — 3D 템플릿 순서는 그대로 (test/media-physical-p1)
     expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After'], ['detail-reveal', 'Detail Reveal'], ['final-brick', 'Final Brick'], ['technique-tutorial', 'Technique Tutorial'], ['photo-carousel', 'Photo carousel']]);
     expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
     expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst)) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) {
       expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);
       expect([...t.aspects].sort()).toEqual([...MEDIA_ASPECTS].sort());
       expect(t.needs.some((n) => n.kind === 'music' && n.optional)).toBe(true);
@@ -33,7 +33,7 @@ describe('media-scene templates', () => {
 
   // 디렉터 레시피는 모델 사실(디테일 묶음)에 따라 장면이 달라진다 — test/media-director.test.ts
   it('builds a valid, editable project for every template × aspect, with and without a model', () => {
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.director && !x.photoFirst)) for (const aspect of MEDIA_ASPECTS) for (const hasModel of [true, false]) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.director && !x.photoFirst && !x.loop)) for (const aspect of MEDIA_ASPECTS) for (const hasModel of [true, false]) {
       const { snapshot, notes } = buildProjectFromTemplate(t.slug, { aspect, hasModel, photos: ['p1', 'p2'], title: 'Moon base', creator: 'mira', hasBuildSteps: true, cta: 'Instructions on Rebrickable' });
       const r = validateSnapshot(snapshot);
       expect(r.ok, `${t.slug} ${aspect} ${hasModel}: ${JSON.stringify(r.ok ? [] : r.issues)}`).toBe(true);

@@ -185,3 +185,4 @@ import { mediaImageText } from './ja/media-image-text'; Object.assign(ja, mediaI
 import { mediaRetouch } from './ja/media-retouch'; Object.assign(ja, mediaRetouch); // Media Lab 이미지 모드 보정: Retouch 묶음 · 배경 · 조명 · 로고 · 브랜드
 import { mediaImageCamera } from './ja/media-image-camera'; Object.assign(ja, mediaImageCamera); // Media Lab 이미지 모드 시점: 각도 칩 · 크기 슬라이더
 import { mediaOutro } from './ja/media-outro'; Object.assign(ja, mediaOutro); // Media Lab ブランドのエンディングクレジット: 書き出しパネルのエンディング欄 · コピー用キャプション
+import { mediaTplV3Loop } from './ja/media-tplv3-loop'; Object.assign(ja, mediaTplV3Loop); // Media Lab テンプレート刷新 S4: Infinite Loop — テンプレートカード · Loop欄 · ループ確認 · 書き出しのエンディング案内

@@ -23,6 +23,8 @@ import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { carouselEstimateMB, carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate, techniqueOf } from '@api/lib/media-scene';
 import { OUTRO_CONFIG } from '@api/lib/media-outro-config';
+import { isLoopTemplate, outroDefaultOn } from '@api/lib/media-scene/templates';
+import { loopSeamIn } from '@api/lib/media-scene/loop';
 import { outroFit, outroFrames, outroLogoOf } from '@api/lib/media-scene/outro';
 import { OutroGroup } from './OutroGroup';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
@@ -62,8 +64,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   const [quality, setQuality] = useState<ExportQuality>(DEFAULT_EXPORT.quality);
   const [fps, setFps] = useState<ExportFps>((EXPORT_FPS as readonly number[]).includes(d.snapshot.fps) ? d.snapshot.fps as ExportFps : DEFAULT_EXPORT.fps);
   const [rights, setRights] = useState(false);
-  // 브랜드 엔딩 크레딧: 켬이 기본 (누구나 끌 수 있다 · 마지막 선택은 기억하지 않는다), 내 로고는 브랜드 프리셋의 로고가 있을 때만
-  const [outroOn, setOutroOn] = useState<boolean>(OUTRO_CONFIG.defaultOn); const [outroLogo, setOutroLogo] = useState(false);
+  // 브랜드 엔딩 크레딧: 켬이 기본 — 루프 템플릿만 끔(템플릿 메타 outroDefault: 붙이면 끝이 처음으로 이어지지 않는다). 누구나 켜고 끌 수 있다 · 마지막 선택은 기억하지 않는다, 내 로고는 브랜드 프리셋의 로고가 있을 때만
+  const [outroOn, setOutroOn] = useState<boolean>(() => outroDefaultOn(d.snapshot.templateSlug)); const [outroLogo, setOutroLogo] = useState(false);
   // undefined = 아직 조사 중, null = 조사하지 못함 (경고만)
   const [cap, setCap] = useState<ExportCapability | null | undefined>(undefined);
   const [busy, setBusy] = useState<ActiveJob | null>(null);
@@ -90,10 +92,12 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
   const fit = useMemo(() => outroFit(snap), [snap]);
   const logoId = useMemo(() => outroLogoOf(snap, d.assets), [snap, d.assets]);
   const lefaOn = kind === 'video' && outroOn && fit.ok; const logoOn = lefaOn && outroLogo && !!logoId;
+  // 루프(Infinite Loop): 이음새가 이어지는지 — 엔딩 카드를 붙이면 끝이 카드라서 이어지지 않는다 (checks loop_seam)
+  const loop = useMemo(() => (kind === 'video' && isLoopTemplate(snap.templateSlug) ? { hitch: lefaOn || !(loopSeamIn(snap, { bounds: d.modelBounds })?.ok ?? true), ending: lefaOn } : undefined), [kind, snap, lefaOn, d.modelBounds]);
   const result = useMemo(() => runExportChecks(checkInput(snap, {
     aspect, requested: { format, quality, fps }, assets: d.assets, model: p.model ? { version: p.model.version, newer } : null,
-    rightsConfirmed: rights, capability: cap ?? null, usage, extraFrames: lefaOn ? outroFrames(snap.fps) : 0,
-  })), [snap, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer, lefaOn]);
+    rightsConfirmed: rights, capability: cap ?? null, usage, extraFrames: lefaOn ? outroFrames(snap.fps) : 0, ...(loop ? { loop } : {}),
+  })), [snap, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer, lefaOn, loop]);
   // 표본 프레임 (계획 3.4): 시작 전에 저해상도 몇 장을 이 탭에서 그린다 — 화면을 막지 않고, 떠나거나 바뀌면 멈춘다. 서버에 보내지 않는다
   useEffect(() => {
     const ac = new AbortController(); setFrames({ state: 'running' }); setSamples(null);
@@ -226,7 +230,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
         </>
       )}
 
-      {kind === 'video' && <OutroGroup H={H} snap={snap} src={d} assets={d.assets} aspect={aspect} lefa={lefaOn} logo={logoOn} logoId={logoId} fit={fit} onLefa={setOutroOn} onLogo={setOutroLogo} />}
+      {kind === 'video' && <OutroGroup H={H} snap={snap} src={d} assets={d.assets} aspect={aspect} loop={isLoopTemplate(snap.templateSlug)} lefa={lefaOn} logo={logoOn} logoId={logoId} fit={fit} onLefa={setOutroOn} onLogo={setOutroLogo} />}
 
       <section className="lf-mx__checks" aria-labelledby="mx-checks" data-testid="export-checks">
         <H id="mx-checks" className="lf-mx__label">{t('Before you export')}</H>

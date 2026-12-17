@@ -14,7 +14,7 @@ import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { SLOT_STYLE, endingFrames, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
+import { SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { carriedDirection } from './direction-carry';
 import { safeZoneRect } from './text';
@@ -53,6 +53,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'hero-reveal': [], 'detail-shorts': [], 'gallery-walk': [], 'assembly-preview': [1, 2, 3],
   // 사진 템플릿 (실물 창작자 P1): 모델이 움직이는 장면이 없다
   'build-timelapse': [], 'before-after': [], 'detail-reveal': [], 'final-brick': [], 'technique-tutorial': [], 'photo-carousel': [],
+  // Infinite Loop (S4): 장면 길이는 루프 전체가 정한다 (리듬 가중치 없음)
+  'infinite-loop': [],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
@@ -170,7 +172,8 @@ export function applyStyle(s: ProjectSnapshot, slug: StyleSlug | null, o: { repl
     const background = o.replaceCustom || env.background === cur.background ? next.background : env.background;
     const lighting = o.replaceCustom || sameLighting(env.lighting, cur.lighting) ? { ...next.lighting } : env.lighting;
     let cameraTrack = sc.cameraTrack;
-    if (sc.kind === 'model' && sc.cameraTrack.preset && !sc.cameraTrack.keyframes.length) {
+    // 루프(Infinite Loop)의 카메라는 한 바퀴 · 고정이 이음새를 만든다 — 스타일이 각도 · 고도 · 거리를 곱하면 이어지지 않으니 건드리지 않는다
+    if (sc.kind === 'model' && sc.cameraTrack.preset && !sc.cameraTrack.keyframes.length && !isLoopTemplate(s.templateSlug)) {
       const op = sc.cameraTrack.options; const k = sc.durationFrames / (oldDur.get(sc.id) ?? sc.durationFrames);
       const options = {
         ...op,
@@ -247,7 +250,7 @@ function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): Pro
  * 템플릿 바꾸기 (Quick · 편집기 레일의 확인 대화상자): 스타일과 정면은 남긴다. 지금 스타일을 먼저 벗기고(템플릿 모습 — 사람이 고른 배경만 남는다)
  * 템플릿을 바꾼 다음 같은 스타일을 다시 입힌다. kept · reset은 media-quick previewTemplateSwitch 그대로
  */
-export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
+export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
   const style = styleOf(s);
   const bare = style ? applyStyle(s, null) : null;
   const from = bare?.ok ? bare.snapshot : s;
@@ -255,7 +258,7 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
   let snapshot: ProjectSnapshot = { ...r.snapshot };
   const { shots, poi, visualBuild, buildFirst, tourLayout } = r.snapshot.direction ?? {};
-  if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined || tourLayout) {
+  if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined || tourLayout || r.snapshot.direction?.motion) {
     // 사람이 고른 값(DIRECTION_CARRY의 carry — 정면 · 스타일 · Mood · Feel · 효과음 …)은 옛 것에서, 샷 계획 · 디테일 칸 · 배치는 새 템플릿이 만든 것에서
     // (조립 스위치 visualBuild · buildFirst는 새 스냅샷의 것만 — 빈 프로젝트로 바꾸면 없다)
     const { visualBuild: _v, buildFirst: _b, ...kept } = carriedDirection(from.direction); void _v; void _b;
@@ -265,6 +268,8 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     if (visualBuild !== undefined) dir.visualBuild = visualBuild;
     if (buildFirst !== undefined) dir.buildFirst = buildFirst;
     if (tourLayout) dir.tourLayout = tourLayout;
+    // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
+    if (slug === 'infinite-loop' && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }

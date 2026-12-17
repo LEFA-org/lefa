@@ -13,6 +13,7 @@ export const TEMPLATE_REGISTRY = [
   { slug: 'hero-reveal', name: 'Model Tour', purpose: 'showcase', family: 'director' },
   { slug: 'instructions-promo-light', name: 'Instructions Promo', purpose: 'instructions', family: 'instructions' },
   { slug: 'assembly-preview', name: 'Assembly Preview', purpose: 'build', family: 'director' },
+  { slug: 'infinite-loop', name: 'Infinite Loop', purpose: 'showcase', family: 'director', v3: true },
   { slug: 'build-timelapse', name: 'Build Timelapse', purpose: 'build', family: 'photo' },
   { slug: 'before-after', name: 'Before & After', purpose: 'build', family: 'photo' },
   { slug: 'detail-reveal', name: 'Detail Reveal', purpose: 'showcase', family: 'photo' },
