@@ -138,3 +138,5 @@ ORDER.push('173-media-outro'); Object.assign(NEEDS, { '173-media-outro': ['03-si
 
 // Media Lab 템플릿 개편 S4 · Infinite Loop (MEDIA_TEMPLATES_V3): 갤러리 카드 → 6초 프로젝트 · Make it yours의 Loop 묶음(Variant 셋이 미리보기 그림 · 장면 이름을 바꾸고 길이는 6초 그대로 · Loop check · 되돌리기) · 내보내기 패널의 엔딩 기본 꺼짐 + 안내 · 이음새 체크리스트 · 엔딩을 켜면 경고 · 내보내기 시작 · ko · axe 라이트/다크 · 휴대폰 390px (자기 계정을 만든다)
 ORDER.push('178-media-tpl-loop'); Object.assign(NEEDS, { '178-media-tpl-loop': [] });
+// Media Lab 이벤트 효과음 (S8): 효과음을 켜면(direction.sfx) 내보낸 영상에 소리 트랙이 생기고 길이가 영상과 같다 · 끄면(기본) 소리 트랙이 없다 (공유 계정의 E2E Car로)
+ORDER.push('180-media-sfx'); Object.assign(NEEDS, { '180-media-sfx': ['03-signup', '04-handle', '10-upload-publish'] });
