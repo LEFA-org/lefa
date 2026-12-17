@@ -31,6 +31,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? 
   LITOR_UI_ENABLED: env.E2E_LITOR_UI === '0' ? '' : '1',
   // Media Lab v2(프로젝트 · MEDIA_LAB_V2)는 기본으로 숨기지만 E2E는 켜고 돈다 (65). 꺼진 모습은 E2E_MEDIA_V2=0으로 65 시나리오만 돌려 본다
   MEDIA_LAB_V2: env.E2E_MEDIA_V2 === '0' ? '' : '1',
+  // 템플릿 개편(MEDIA_TEMPLATES_V3)은 운영 기본이 꺼짐이지만 E2E는 켜고 돈다. 꺼진 모습(지금 화면)은 E2E_TPL_V3=0
+  MEDIA_TEMPLATES_V3: env.E2E_TPL_V3 === '0' ? '' : '1',
   // Media Lab 통째(MEDIA_LAB)는 개발 .env에 =0이 있어도 E2E는 켜고 돈다 (Media 시나리오들). 꺼진 모습은 E2E_MEDIA_LAB=0으로 131 시나리오만 돌려 본다
   MEDIA_LAB: env.E2E_MEDIA_LAB === '0' ? '0' : '',
   // 계정에 보관하는 Media Lab 결과의 한 사람 전체 크기 (기본 1 GB → E2E는 낮춰서 "공간이 모자라요"를 보인다 — 91 시나리오)

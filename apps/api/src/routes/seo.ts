@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
 import { lefaEnv } from '@api/lib/env';
 import { mediaV2On } from '@api/lib/media-v2';
-import { MEDIA_TEMPLATES } from '@api/lib/media-templates-public';
+import { publicTemplates } from '@api/lib/media-templates-public';
 import { projectPublic, suspended } from '@api/lib/visibility';
 
 /** 한 파일에 50,000개까지 (sitemap 규격). 넘치면 최근 것부터 */
@@ -12,7 +12,7 @@ export const SITEMAP_LIMITS = { projects: 40_000, profiles: 9_000 } as const;
 // /는 Explore로 보내기만 해서 뺐다. /for-creators(창작자 랜딩)는 어디에 걸지 정할 때까지 넣지 않는다 (화면도 noindex)
 const STATIC_PAGES = ['/explore', '/creators', '/founding-creators', '/parts', '/about', '/help', '/terms', '/privacy', '/copyright', '/licenses'];
 // Media Lab v2의 공개 화면(소개 · 템플릿 목록 · 템플릿 상세)은 MEDIA_LAB_V2가 켜져 있을 때만
-const mediaV2Pages = () => (mediaV2On() ? ['/tools/media', '/tools/media/templates', ...MEDIA_TEMPLATES.map((t) => `/tools/media/templates/${t.slug}`)] : []);
+const mediaV2Pages = () => (mediaV2On() ? ['/tools/media', '/tools/media/templates', ...publicTemplates().map((t) => `/tools/media/templates/${t.slug}`)] : []);
 // 로그인해야 보는 곳 · 개인 화면 · 끝없이 늘어나는 검색 결과는 읽지 않게. /r/은 영상 엔딩의 짧은 주소 (작품 화면으로 보내기만 한다 — 색인은 작품 주소로)
 const PRIVATE_PATHS = ['/studio', '/settings', '/library', '/notifications', '/orders', '/checkout', '/get-parts', '/connect', '/ops', '/welcome', '/reset', '/verify-email', '/search', '/api/', '/r/'];
 

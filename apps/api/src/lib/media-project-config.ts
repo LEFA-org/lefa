@@ -7,33 +7,24 @@ export type MediaProjectStatus = 'draft' | 'ready' | 'archived';
 export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 
 import { TEMPLATE_ALIASES } from './media-scene/template-aliases';
+import { columnTemplates, firstOfFamily } from './media-scene/template-registry';
 import { SCENE_LIMITS } from './media-scene/schema';
 import { phoneFormatRefusal, refusedName } from './media-physical-config';
 
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
 /** 목적(템플릿의 종류) → 템플릿 (기본 템플릿 + 빈 프로젝트). 템플릿 통합(A)으로 Satisfying Build · Technical Showcase Light는 쇼케이스로 합쳤다 — 옛 slug는 currentTemplate */
 export const TEMPLATES: Record<'showcase' | 'instructions' | 'blank', { slug: string; name: string }> = {
-  showcase: { slug: 'cinematic_reveal', name: 'Cinematic Showcase' },
-  instructions: { slug: 'instructions_promo_light', name: 'Instructions Promo' },
+  showcase: firstOfFamily('showcase'), // 등록부(media-scene/template-registry)에서 — cinematic_reveal
+  instructions: firstOfFamily('instructions'), // instructions_promo_light
   blank: { slug: 'blank', name: 'Blank' },
 };
 /**
  * 디렉터 레시피 템플릿 (영상 연출 3.2 — media-scene/director): 템플릿 화면의 "Use this template"으로 고른다.
  * 템플릿 통합 B: Detail Shorts · Gallery Walk는 모델 투어(hero_reveal — 화면 이름 Model Tour)에 합쳤다 — 옛 slug는 currentTemplate
  */
-export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
-  hero_reveal: { purpose: 'showcase', name: 'Model Tour' },
-  assembly_preview: { purpose: 'build', name: 'Assembly Preview' },
-};
+export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('director'); // hero_reveal · assembly_preview (등록부에서)
 /** 사진 템플릿 (실물 창작자 P1 — media-scene/photo-templates): 3D 모델 없이 작품의 Build Log 사진으로. 새 프로젝트의 "Make a progress video"가 고른다 */
-export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
-  build_timelapse: { purpose: 'build', name: 'Build Timelapse' },
-  before_after: { purpose: 'build', name: 'Before & After' },
-  detail_reveal: { purpose: 'showcase', name: 'Detail Reveal' },
-  final_brick: { purpose: 'build', name: 'Final Brick' },
-  technique_tutorial: { purpose: 'build', name: 'Technique Tutorial' },
-  photo_carousel: { purpose: 'build', name: 'Photo carousel' },
-};
+export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('photo'); // build_timelapse … photo_carousel (등록부에서)
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
 /**
