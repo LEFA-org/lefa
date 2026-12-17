@@ -16,7 +16,7 @@ import {
 import { defaultFormat, projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
 import { clipMutedNow, clipRateOf, mediaClipOf, mediaSourceFrame } from './media-clip';
 import { dayLabelOf, pillBox, PILL_STYLE, sequencePick } from './photo-sequence';
-import type { MediaFit } from './schema';
+import type { ClipShape, MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
 import { yieldedLinks } from './ending';
@@ -108,7 +108,7 @@ export type SceneFrame = {
 };
 export type OverlayState = {
   clipId: string; trackId: string; kind: 'text' | 'image' | 'shape'; zIndex: number; opacity: number;
-  box: Box | null; text: string | null; textStyle: TextStyle | null; assetId: string | null; shape: 'rect' | 'ellipse' | null;
+  box: Box | null; text: string | null; textStyle: TextStyle | null; assetId: string | null; shape: ClipShape | null;
   /** 라벨(부품을 가리키는 글자 — ML-102)의 선: 상자 테두리 → 이 프레임에서 그 부품의 화면 위치 (0..1). 라벨이 아니면 없다, 가리킬 곳이 화면에 없으면 null */
   leader?: Leader | null;
   /**

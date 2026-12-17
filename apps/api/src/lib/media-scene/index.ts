@@ -57,3 +57,5 @@ export * from './still-view';
 export * from './image-text';
 // 이미지 모드 보정 (Retouch): 프리셋 8개 · 값 · applyRetouch (미리보기 · 내보내기 · 썸네일이 같은 함수)
 export * from './retouch';
+// 브랜드 엔딩 크레딧 (outro): 영상 끝에 1.5초 카드를 덧붙이는 순수 함수 (내보내기 · 카드 그림이 같이 쓴다)
+export * from './outro';
