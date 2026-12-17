@@ -54,3 +54,5 @@ export * from './photo-p3';
 export * from './still';
 // 이미지 모드 글자 패널 (D25): 선택 합치기 · 글꼴 · 글자 색 · 스타일 조각
 export * from './image-text';
+// 이미지 모드 보정 (Retouch): 프리셋 8개 · 값 · applyRetouch (미리보기 · 내보내기 · 썸네일이 같은 함수)
+export * from './retouch';

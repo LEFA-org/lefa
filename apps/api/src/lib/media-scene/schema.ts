@@ -9,6 +9,7 @@ import { P2_CONFIG } from '../media-physical-p2-config';
 import { safeZoneEdges } from './text';
 import { rescaleGainKeys, withGainKeys } from './gain-keys';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
+import { retouchProblems, type Retouch } from './retouch';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
 import { validCameraPath, type CameraPath } from './camera-path-data';
 
@@ -334,6 +335,8 @@ export type ProjectSnapshot = {
   direction?: ProjectDirection;
   /** 사용자 마커 (타임라인 깃발 — 선택 필드, 판 올림 없음). 없으면 마커 없음 — 예전 스냅샷도 그대로 맞다. 저장은 프레임 순 · 한 프레임에 하나 (normalizeMarkers) */
   markers?: Marker[];
+  /** 이미지 모드 보정 (Retouch — ./retouch). 없으면 보정 없음 (Original은 필드를 지운다) — 예전 스냅샷 · 영상 프로젝트는 필드가 없고 그리는 모습이 그대로다 (판 올림 없음) */
+  retouch?: Retouch;
 };
 /**
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
@@ -675,6 +678,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   });
   c.nullable(x.templateSlug, () => c.str('templateSlug', x.templateSlug));
   if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
+  if (x.retouch !== undefined) for (const [path, why] of retouchProblems(x.retouch)) c.err(path, 'type', why);
   if (x.direction !== undefined && c.obj('direction', x.direction)) {
     const d = x.direction;
     c.nullable(d.frontYawDeg, () => c.num('direction.frontYawDeg', d.frontYawDeg, { min: -180, max: 180 }));
