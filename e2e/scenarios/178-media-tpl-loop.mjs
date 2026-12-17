@@ -290,7 +290,8 @@ export default {
           expect(koText.includes('루프') && koText.includes('방식'), `ko: the Loop group: ${koText}`);
           await openLoop(q);
           const body = await q.getByTestId('loop-body').innerText();
-          for (const w of ['방식', '펼쳤다 모으기', '쌓았다 부수기', '루프 점검', '매끄러워요']) expect(body.includes(w), `ko: "${w}" is missing from the Loop group: ${body}`);
+          for (const w of ['방식', '펼쳤다 모으기', '루프 점검', '매끄러워요']) expect(body.includes(w), `ko: "${w}" is missing from the Loop group: ${body}`);
+          expect(!body.includes('쌓았다 부수기'), `ko: the hidden Build and break variant is listed: ${body}`); // 첫 공개에서 숨김 (LOOP_HIDDEN_VARIANTS)
           expect(!/[A-Za-z]{4,}/.test(body.replace(/TBD|Orbit/g, '')), `ko: untranslated text in the Loop group: ${body}`);
         } finally { await c.close(); }
       }
