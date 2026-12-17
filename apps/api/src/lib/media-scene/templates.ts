@@ -26,6 +26,7 @@ import { TEXT_STYLE_CONFIG, type TextAnim } from '../media-text-style-config';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
+import { carriedDirection } from './direction-carry';
 import { fitsOnTrack, lineHeightFrac, refitMovedBoxes } from './text-edit';
 import { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf, type Slot } from './title-slot';
 export { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf } from './title-slot';
@@ -1005,10 +1006,11 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
 function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<ProjectSnapshot, 'direction'> | Record<string, never> {
   if (!existing.direction && !built.direction) return {};
   // 변환 중에 만든 표시는 다시 적용하면 지운다 (결정 9 — 새 템플릿은 지금 모델로 만든다)
-  const { shots: _s, poi: _p, builtWhileConverting: _b, tourLayout, ...mine } = existing.direction ?? { frontYawDeg: null };
-  void _s; void _p; void _b;
+  // 남는 것 = DIRECTION_CARRY의 carry (정면 · 스타일 · Mood · Feel · 효과음 · 조립 스위치). 샷 계획 · 디테일 · 변환 중 표시 · 투어 배치는 새 템플릿의 것
+  const mine: ProjectDirection = carriedDirection(existing.direction);
   // 투어 배치는 투어에만 (다른 템플릿으로 바꾸면 지운다)
-  if (tourLayout && built.templateSlug === 'hero-reveal') (mine as ProjectDirection).tourLayout = tourLayout;
+  const tourLayout = existing.direction?.tourLayout;
+  if (tourLayout && built.templateSlug === 'hero-reveal') mine.tourLayout = tourLayout;
   return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
     ...(built.direction?.visualBuild !== undefined ? { visualBuild: built.direction.visualBuild } : {}),
     ...(built.direction?.buildFirst !== undefined ? { buildFirst: built.direction.buildFirst } : {}) } };

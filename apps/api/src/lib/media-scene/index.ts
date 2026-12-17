@@ -33,6 +33,8 @@ export * from './camera-view-edit';
 export * from './text-measure';
 export * from './switch-summary';
 export * from './template-state';
+export * from './direction-carry';
+export * from './template-registry';
 export * from './source-steps';
 export * from './project-settings';
 export * from './thumb-frames';

@@ -3,6 +3,7 @@
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
 import { P2_CONFIG } from '../media-physical-p2-config';
@@ -372,6 +373,14 @@ export type ProjectDirection = {
    * 다른 템플릿으로 바꾸면 지운다
    */
   tourLayout?: 'compact' | 'walk';
+  // ── 템플릿 개편 V3 (S1 — 모두 선택 필드, 판 올림 · 마이그레이션 없음). 사람이 고른 값만 저장한다 — 없으면 템플릿 모습 그대로.
+  //    템플릿을 바꿔도 남는지는 DIRECTION_CARRY(./direction-carry)가 키마다 정한다 (새 키를 분류하지 않으면 컴파일 오류)
+  /** Mood(분위기 — 배경 · 조명 · 따뜻함만 바꾼다. 글자 · 카메라 · 리듬은 Style 몫). 이름이 atmosphere인 것은 mood가 style.ts MOOD_SCENES의 다른 뜻과 겹쳐서 */
+  atmosphere?: AtmosphereSlug;
+  /** Motion: Feel(Calm · Balanced · Bold — Style의 카메라 값 위에 곱하는 배율)과 템플릿별 Variant(그 템플릿이 정한 목록 안의 이름) */
+  motion?: { feel?: FeelSlug; variant?: string };
+  /** 이벤트 효과음(합성): 켬 · 끔과 음량(0..1, 없으면 설정 기본) */
+  sfx?: { on: boolean; volume?: number };
 };
 
 // ── 검증 ──
@@ -692,6 +701,17 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.buildFirst !== undefined) c.bool('direction.buildFirst', d.buildFirst);
     if (d.builtWhileConverting !== undefined) c.bool('direction.builtWhileConverting', d.builtWhileConverting);
     if (d.tourLayout !== undefined) c.oneOf('direction.tourLayout', d.tourLayout, ['compact', 'walk'] as const);
+    // 템플릿 개편 V3 선택 필드 (옛 스냅샷은 필드가 없다 — 모르는 enum 값은 거절하므로 Mood는 5개를 다 받는다)
+    if (d.atmosphere !== undefined) c.oneOf('direction.atmosphere', d.atmosphere, ATMOSPHERE_SLUGS);
+    if (d.motion !== undefined && c.obj('direction.motion', d.motion)) {
+      if (d.motion.feel !== undefined) c.oneOf('direction.motion.feel', d.motion.feel, FEEL_SLUGS);
+      const v = d.motion.variant;
+      if (v !== undefined && !(typeof v === 'string' && v.length <= TEMPLATE_V3_CONFIG.variant.maxLength && TEMPLATE_V3_CONFIG.variant.pattern.test(v))) c.err('direction.motion.variant', 'type', 'expected a variant name');
+    }
+    if (d.sfx !== undefined && c.obj('direction.sfx', d.sfx)) {
+      c.bool('direction.sfx.on', d.sfx.on);
+      if (d.sfx.volume !== undefined) c.num('direction.sfx.volume', d.sfx.volume, TEMPLATE_V3_CONFIG.sfx.volume);
+    }
   }
   if (x.markers !== undefined && c.arr('markers', x.markers)) {
     if (x.markers.length > SCENE_LIMITS.maxMarkers) c.err('markers', 'type', `at most ${SCENE_LIMITS.maxMarkers} markers`);
