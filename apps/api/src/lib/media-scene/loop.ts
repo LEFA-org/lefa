@@ -10,7 +10,7 @@ import { assemblyMotionOf, evaluate, modelInfoOf, type EvalContext, type FrameSt
 import { createAnimationTrack, createScene } from './ops';
 import { DEFAULT_CAMERA_OPTIONS, sortedScenes, type AnimationTrack, type Bounds, type CameraPresetOptions, type Environment, type ProjectSnapshot, type Scene, type Track } from './schema';
 
-export { LOOP_VARIANTS, type LoopVariant } from '../media-loop-config';
+export { LOOP_VARIANTS, LOOP_SHOWN_VARIANTS, type LoopVariant } from '../media-loop-config';
 /** 모르는 값 · 다른 템플릿의 Variant 이름은 기본(Orbit)으로 — 템플릿을 바꿔도 남는 direction.motion.variant가 이 템플릿의 것이 아닐 수 있다 */
 export const loopVariantFrom = (v: unknown): LoopVariant => ((LOOP_VARIANTS as readonly unknown[]).includes(v) ? (v as LoopVariant) : LOOP_CONFIG.defaultVariant);
 

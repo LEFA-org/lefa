@@ -5,8 +5,8 @@ export const mediaTplV3Loop: Catalog = {
   // 템플릿 (media-scene/templates — 목록 · 공개 화면 · 카드)
   'Infinite Loop': '무한 루프',
   'A short clip that repeats forever.': '끝나면 처음으로 이어져서 계속 반복되는 짧은 영상이에요.',
-  'A six-second clip whose last frame leads straight into the first, so it repeats without a jump. Pick Orbit, Expand and collapse, or Build and break. No text, and no ending card by default.':
-    '마지막 장면이 첫 장면으로 바로 이어지는 6초 영상이라 끊김 없이 반복돼요. 한 바퀴, 펼쳤다 모으기, 쌓았다 부수기 중에서 고를 수 있어요. 글자와 엔딩 카드는 기본으로 없어요.',
+  'A six-second clip whose last frame leads straight into the first, so it repeats without a jump. Pick Orbit or Expand and collapse. No text, and no ending card by default.':
+    '마지막 장면이 첫 장면으로 바로 이어지는 6초 영상이라 끊김 없이 반복돼요. 한 바퀴 돌기와 펼쳤다 모으기 중에서 고를 수 있어요. 글자와 엔딩 카드는 기본으로 없어요.',
   'The camera circles the model once and meets itself. Other variants pull the parts apart or build them again.': '카메라가 모델을 한 바퀴 돌아서 처음 자리로 돌아와요. 다른 방식은 부품을 펼치거나 다시 쌓아요.',
   'Photos alone can’t make a loop.': '사진만으로는 루프를 만들 수 없어요.',
   'Expand and collapse': '펼쳤다 모으기',

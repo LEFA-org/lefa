@@ -1,5 +1,5 @@
 // Media Lab 템플릿 개편 S4 · Infinite Loop (MEDIA_TEMPLATES_V3): 샘플 3D 모델 프로젝트 → 갤러리에서 Infinite Loop를 고르면 6초 프로젝트가 되고 Make it yours 맨 위에 Loop 묶음이 생긴다 →
-// Variant(Orbit · Expand and collapse · Build and break)를 바꾸면 미리보기 그림이 달라지고 · 길이는 6초 그대로 · 장면 이름이 바뀌고 · Loop check는 "Seamless" · 되돌리기 →
+// Variant(Orbit · Expand and collapse — Build and break는 첫 공개에서 숨김)를 바꾸면 미리보기 그림이 달라지고 · 길이는 6초 그대로 · 장면 이름이 바뀌고 · Loop check는 "Seamless" · 되돌리기 →
 // 내보내기 패널: 엔딩이 기본 꺼짐(Cinematic은 켬) + 안내 한 줄 · 체크리스트 "The loop closes smoothly" · 엔딩을 켜면 경고 + "The loop shows a hitch at the seam"(경고) · 끄면 돌아온다 → 내보내기 시작 →
 // ko · axe(라이트 · 다크: Loop 묶음 · 내보내기 패널) · 휴대폰 390px(가로 스크롤 없음 · 44px).
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)으로 돈다. 3D 샘플 모델이 필요하다(e2e:isolated가 LITOR_PACK_BIN으로 시드한다).
@@ -12,7 +12,7 @@ import { exportSettled, openExport, startExport } from '../export-panel.mjs';
 import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
-const VARIANTS = [['orbit', 'Orbit'], ['expand-collapse', 'Expand and collapse'], ['build-break', 'Build and break']];
+const VARIANTS = [['orbit', 'Orbit'], ['expand-collapse', 'Expand and collapse']]; // Build and break는 첫 공개에서 목록에 숨긴다 (LOOP_HIDDEN_VARIANTS)
 
 export default {
   name: 'Media Lab Infinite Loop: the gallery card makes a 6 s project, the Loop group (Variant changes the preview pixels, keeps 6 s, renames the scenes, Loop check Seamless, Undo), export panel ending off by default with the loop notes and checklist, ko, axe, phone',
@@ -142,7 +142,7 @@ export default {
       expect((await p.locator('[data-testid="mi-loop"] .lf-mi-group__t').innerText()) === 'Loop', 'the Loop group title');
       expect((await p.locator('[data-testid="mi-loop"] .lf-mi-group__sum').innerText()) === 'Orbit · 6 s', `the Loop summary: ${await p.locator('[data-testid="mi-loop"] .lf-mi-group__sum').innerText()}`);
       expect((await p.locator('.lf-mi-group').first().getAttribute('data-testid')) === 'mi-loop', 'the Loop group is not the first group of Make it yours');
-      expect((await p.getByTestId('loop-variant').getByRole('radio').allInnerTexts()).join('|') === 'Orbit|Expand and collapse|Build and break', 'the variant chips');
+      expect((await p.getByTestId('loop-variant').getByRole('radio').allInnerTexts()).join('|') === 'Orbit|Expand and collapse', 'the variant chips (Build and break is hidden in the first release)');
       expect(await variantRadio(p, 'Orbit').getAttribute('aria-checked') === 'true', 'Orbit is not the first variant');
       expect(await p.getByTestId('loop-variant-why').innerText() === 'The camera circles once and meets itself.', 'the Orbit line');
       soft(await p.getByTestId('loop-check').getAttribute('data-state') === 'ok' && await p.getByTestId('loop-check-badge').innerText() === 'Seamless', `Orbit is not Seamless on the sample model: ${await seamText(p)}`);
@@ -160,7 +160,7 @@ export default {
       await axe(p, 'dark editor · Loop group', '[data-testid=loop-body]');
       await axe(p, 'dark editor · whole page (Orbit)');
 
-      // 3. Variant: Expand and collapse → Build and break → Orbit. 미리보기 그림 · 길이 6초 · 장면 이름 · Loop check · 저장
+      // 3. Variant: Orbit → Expand and collapse → Orbit (Build and break는 첫 공개에서 숨김). 미리보기 그림 · 길이 6초 · 장면 이름 · Loop check · 저장
       const seen = { orbit };
       let before = orbit; let beforeName = 'Orbit';
       for (const [slug, name] of VARIANTS.slice(1)) {
@@ -182,12 +182,8 @@ export default {
         await shot(p, slug);
         await axe(p, `dark editor · Loop group (${name})`, '[data-testid=loop-body]');
       }
-      // 되돌리기: 토스트의 Undo가 Build and break → Expand and collapse, 위쪽 Undo가 → Orbit
-      await p.locator('.ult-toast').filter({ hasText: 'Loop variant: Build and break' }).getByRole('button', { name: 'Undo' }).click();
-      await variantRadio(p, 'Expand and collapse').and(p.locator('[aria-checked=true]')).waitFor();
-      await saved(p);
-      expect(sameLook(await frames(p), seen['expand-collapse']), 'Undo did not bring Expand and collapse back');
-      await undoTop(p).click();
+      // 되돌리기: 토스트의 Undo가 Expand and collapse → Orbit
+      await p.locator('.ult-toast').filter({ hasText: 'Loop variant: Expand and collapse' }).getByRole('button', { name: 'Undo' }).click();
       await variantRadio(p, 'Orbit').and(p.locator('[aria-checked=true]')).waitFor();
       await saved(p);
       expect(sameLook(await frames(p), orbit), 'Undo did not bring Orbit back'); console.log(`Loop check after Undo to Orbit: ${await seamText(p)}`);
@@ -334,7 +330,7 @@ export default {
         await m.getByTestId('loop-variant').waitFor({ timeout: 10000 });
         expect(await m.getByTestId('loop-check').count() === 1, 'the Template sheet shows the Loop check');
         const chips = await m.getByTestId('loop-variant').getByRole('radio').count();
-        expect(chips === 3, `three Variant chips on the phone (got ${chips})`);
+        expect(chips === 2, `two Variant chips on the phone (got ${chips})`);
         const chipBox = await m.getByTestId('loop-variant').evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('[role=radio]')].map((c) => { const b = c.getBoundingClientRect(); return { l: b.left, r: b.right, h: b.height, inside: b.left >= r.left - 1 && b.right <= r.right + 1 }; }); });
         expect(chipBox.every((x) => x.inside), 'Variant chips stay inside their box on the phone');
         expect(chipBox.every((x) => x.h >= 44), `Variant chips are at least 44px tall on the phone (${chipBox.map((x) => Math.round(x.h)).join(', ')})`);

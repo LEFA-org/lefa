@@ -135,6 +135,8 @@ ORDER.push('172-media-image-camera'); Object.assign(NEEDS, { '172-media-image-ca
 
 // Media Lab 브랜드 엔딩 크레딧 (D27 FT-MI-O0~O3c · OM1 · OM1b): 내보내기 패널의 Ending 묶음(기본 켬 · 내 로고는 브랜드 로고가 있을 때만 · 58.5초 넘으면 꺼짐 + 이유) · 끝까지 내보낸 영상이 몸 + 1.5초이고 마지막 프레임이 카드 그림과 같음 · 끄면 길이 그대로 · 라이트 카드 · 완료 화면 캡션(공개 작품일 때만 3D 주소 줄) · Copied · ko/ja · axe · 휴대폰 (자기 계정을 만들고, 라이트 카드 · 주소 줄은 공유 계정의 공개 3D 작품 E2E Car로)
 ORDER.push('173-media-outro'); Object.assign(NEEDS, { '173-media-outro': ['03-signup', '04-handle', '10-upload-publish'] });
+// Media Lab 템플릿 개편 S3 — Exploded View(MEDIA_TEMPLATES_V3 켬): 공개 화면 · 10초 프로젝트 · 프레임이 벌어졌다 돌아옴 · 내보내기 끝까지 · axe 라이트 · 다크 · 390px
+ORDER.push('175-media-tpl-exploded'); Object.assign(NEEDS, { '175-media-tpl-exploded': ['03-signup', '10-upload-publish'] });
 
 // Media Lab 템플릿 개편 S4 · Infinite Loop (MEDIA_TEMPLATES_V3): 갤러리 카드 → 6초 프로젝트 · Make it yours의 Loop 묶음(Variant 셋이 미리보기 그림 · 장면 이름을 바꾸고 길이는 6초 그대로 · Loop check · 되돌리기) · 내보내기 패널의 엔딩 기본 꺼짐 + 안내 · 이음새 체크리스트 · 엔딩을 켜면 경고 · 내보내기 시작 · ko · axe 라이트/다크 · 휴대폰 390px (자기 계정을 만든다)
 ORDER.push('178-media-tpl-loop'); Object.assign(NEEDS, { '178-media-tpl-loop': [] });

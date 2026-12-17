@@ -53,6 +53,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'hero-reveal': [], 'detail-shorts': [], 'gallery-walk': [], 'assembly-preview': [1, 2, 3],
   // 사진 템플릿 (실물 창작자 P1): 모델이 움직이는 장면이 없다
   'build-timelapse': [], 'before-after': [], 'detail-reveal': [], 'final-brick': [], 'technique-tutorial': [], 'photo-carousel': [],
+  // Exploded View (템플릿 개편 S3): 분해 · 검사 · 재결합이 이어지는 가운데 장면이 분위기 장면
+  'exploded-view': [1],
   // Infinite Loop (S4): 장면 길이는 루프 전체가 정한다 (리듬 가중치 없음)
   'infinite-loop': [],
 };

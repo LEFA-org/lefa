@@ -3,6 +3,12 @@
 
 export const LOOP_VARIANTS = ['orbit', 'expand-collapse', 'build-break'] as const;
 export type LoopVariant = (typeof LOOP_VARIANTS)[number];
+/**
+ * 이번 첫 공개에서 목록(갤러리 · Variant 칩)에 숨기는 Variant (결정: Build and break는 장면 경계에서 빈 화면이 보이고 모델이 작다 — 진짜 파괴 연출은 assemble reverse(스키마 추가) 뒤).
+ * 엔진 · 테스트 · 저장된 값은 그대로 두고 목록만 거른다. 다시 켜려면 이 한 줄을 비운다
+ */
+export const LOOP_HIDDEN_VARIANTS: readonly LoopVariant[] = ['build-break'];
+export const LOOP_SHOWN_VARIANTS: readonly LoopVariant[] = LOOP_VARIANTS.filter((v) => !LOOP_HIDDEN_VARIANTS.includes(v));
 
 export const LOOP_CONFIG = {
   /** 기본 길이 (초). 계약서 S4 — 6초 */
@@ -16,7 +22,7 @@ export const LOOP_CONFIG = {
   /** Orbit: 카메라 고도 (도, 내내 같다) — 턴테이블의 고도와 같은 값을 쓴다 (DIRECTION_CONFIG.turntable) */
   orbitSign: 1 as 1 | -1,
   /** Expand & Collapse: 부품이 벌어지는 거리 (모델 상자 대각선의 비율 — 기존 explode의 distanceFit) · 고도 · 분해 한 번이 장면을 채우는 비율 */
-  expand: { distanceFit: 0.35, elevationDeg: 18, spinDeg: 0 },
+  expand: { distanceFit: 0.2, elevationDeg: 18, spinDeg: 0 },
   /** Build & Break: 앞 장면(Break — 부서진다)이 전체 길이의 이 비율, 뒤 장면(Build — 다시 쌓는다)이 나머지. 부서지는 거리 · 돌림 */
   buildBreak: { breakShare: 0.5, distanceFit: 0.5, spinDeg: 90, elevationDeg: 18 },
   /** 음악: 루프 길이로 자르고 모자라면 되풀이한다. 페이드 아웃을 두지 않는다 (끝에서 소리가 줄면 이음새가 들린다) */

@@ -4,8 +4,8 @@ import type { Catalog } from '..';
 export const mediaTplV3Loop: Catalog = {
   'Infinite Loop': '無限ループ',
   'A short clip that repeats forever.': '最後が最初につながって、ずっと繰り返される短い動画です。',
-  'A six-second clip whose last frame leads straight into the first, so it repeats without a jump. Pick Orbit, Expand and collapse, or Build and break. No text, and no ending card by default.':
-    '最後のフレームが最初のフレームにそのままつながる6秒の動画なので、途切れずに繰り返せます。回り込み、広げて戻す、組んで壊す、から選べます。文字とエンディングカードは初期設定ではありません。',
+  'A six-second clip whose last frame leads straight into the first, so it repeats without a jump. Pick Orbit or Expand and collapse. No text, and no ending card by default.':
+    '最後のフレームが最初のフレームにそのままつながる6秒の動画なので、途切れずに繰り返せます。回り込みと、広げて戻す、から選べます。文字とエンディングカードは初期設定ではありません。',
   'The camera circles the model once and meets itself. Other variants pull the parts apart or build them again.': 'カメラがモデルを一周して最初の位置に戻ります。ほかの方式では、パーツを広げたり、組み直したりします。',
   'Photos alone can’t make a loop.': '写真だけではループを作れません。',
   'Expand and collapse': '広げて戻す',

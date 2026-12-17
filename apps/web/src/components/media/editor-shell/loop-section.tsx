@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { SegmentedControl, useToast } from '@/ui';
 import type { T } from '@/lib/i18n';
 import { resolveTemplateSlug } from '@api/lib/media-scene';
-import { LOOP_VARIANTS, loopSeamIn, loopVariantOf, type LoopVariant } from '@api/lib/media-scene/loop';
+import { LOOP_SHOWN_VARIANTS, loopSeamIn, loopVariantOf, type LoopVariant } from '@api/lib/media-scene/loop';
 import { previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
 import { useShellContext, type Shell } from './useShell';
 import '@/styles/media-tplv3-loop.css';
@@ -42,7 +42,7 @@ export function LoopBody() {
       <div className="lf-lp-sec">
         <span className="lf-lp-label" id="lp-variant">{t('Variant')}</span>
         <div data-testid="loop-variant"><SegmentedControl<LoopVariant> aria-label={t('Variant')} size="md" fullWidth value={variant}
-          options={LOOP_VARIANTS.map((v) => ({ value: v, label: variantName(t, v) }))} onValueChange={pickVariant} /></div>
+          options={LOOP_SHOWN_VARIANTS.map((v) => ({ value: v, label: variantName(t, v) }))} onValueChange={pickVariant} /></div>
         <p className="lf-lp-cap" data-testid="loop-variant-why">{t(VARIANT_WHY[variant])}</p>
       </div>
       <div className="lf-lp-card" data-state={ok ? 'ok' : 'warn'} data-testid="loop-check" role="group" aria-label={t('Loop check')}>

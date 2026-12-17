@@ -1,6 +1,6 @@
 // Infinite Loop (템플릿 개편 S4 · 순수): 세 Variant 모두 이음새를 통과한다, 길이 6초, 글자 없음, 엔딩 기본 끔, 점검 예외, 기존 템플릿은 그대로
 import { describe, expect, it } from 'vitest';
-import { LOOP_CONFIG, LOOP_VARIANTS } from '../src/lib/media-loop-config';
+import { LOOP_CONFIG, LOOP_HIDDEN_VARIANTS, LOOP_SHOWN_VARIANTS, LOOP_VARIANTS } from '../src/lib/media-loop-config';
 import { MEDIA_TEMPLATES, applyTemplate, buildProjectFromTemplate, createClip, createTrack, evaluate, secondsToFrames, sortedScenes, validateSnapshot, type ProjectSnapshot, type ModelInfo } from '../src/lib/media-scene';
 import { applyStyle } from '../src/lib/media-scene/style';
 import { frameDelta, loopSeam, loopVariantFrom, loopVariantOf } from '../src/lib/media-scene/loop';
@@ -25,7 +25,8 @@ describe('infinite-loop template', () => {
     expect(listedTemplates({ v3: false }).some((x) => x.slug === 'infinite-loop')).toBe(false);
     expect(listedTemplates({ v3: true }).some((x) => x.slug === 'infinite-loop')).toBe(true);
     expect(templateUsable('infinite-loop', { v3: false })).toBe(false); expect(templateUsable('infinite_loop', { v3: true })).toBe(true);
-    expect(t.variants?.map((v) => v.slug)).toEqual([...LOOP_VARIANTS]);
+    expect(t.variants?.map((v) => v.slug)).toEqual([...LOOP_SHOWN_VARIANTS]); // 목록에는 Build and break를 숨긴다 (첫 공개 결정) — 엔진은 셋 다 만든다
+    expect(LOOP_HIDDEN_VARIANTS).toEqual(['build-break']); expect(LOOP_SHOWN_VARIANTS).toEqual(['orbit', 'expand-collapse']);
   });
 
   it('flag off = the same ten templates as before (nothing else changed)', () => {
@@ -83,7 +84,7 @@ describe('infinite-loop template', () => {
     const s = build('expand-collapse');
     const mid = evaluate(s, Math.round(s.durationFrames * 0.4), { models })!;
     expect(Object.keys(mid.model!.instances).length).toBeGreaterThan(0); // 가운데에서는 부품이 벌어져 있다 (모델 정보가 있을 때)
-    expect(frameDelta(mid, evaluate(s, 0, { models })!, 64)).toBeGreaterThan(0.3);
+    expect(frameDelta(mid, evaluate(s, 0, { models })!, 64)).toBeGreaterThan(0.2);
   });
 
   it('a normal template is not a loop: the seam is not checked there and its quality report has no loop rule', () => {
