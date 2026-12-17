@@ -63,7 +63,7 @@ export const DIRECTION_CONFIG = {
    * ellipse = 화면에 그리는 접촉 타원(web lib/media/render.ts paintFloorShadow)의 가운데 alpha (밝은 · 어두운 배경), core = 어두운 배경에서 모델 바로 아래에 얹는 작고 짙은 한 겹 (alpha, 타원 반지름에 대한 크기 비율),
    * ramp = 조립 장면에서 놓인 부품 비율이 이만큼이 될 때까지 접촉 타원이 서서히 나타난다 (부품이 하나도 없는 처음 프레임에 그림자 덩어리만 허공에 떠 있지 않게). 모두 TBD
    */
-  floor: { surface: { light: { opacity: 0.22, color: '#1b1d22' }, dark: { opacity: 0.5, color: '#000000' } }, ellipse: { light: 0.22, dark: 0.55 }, core: { alpha: 0.7, size: 0.5 }, ramp: 0.15 },
+  floor: { surface: { light: { opacity: 0.22, color: '#1b1d22' }, dark: { opacity: 0.4, color: '#000000' } }, ellipse: { light: 0.22, dark: 0.55 }, core: { alpha: 0.7, size: 0.5 }, ramp: 0.5 },
   /**
    * 세로 구도 (camera.ts fitToBox): 글자를 피한 모델 자리(region)에 세로 여유가 있으면 모델을 자리 가운데가 아니라 여유의 절반 × lowerBias만큼 아래쪽으로 — 안전영역 아래 SNS 가림 띠(9:16은 35%)가 비어 보이는 것을 덜고,
    * 모델은 늘 자리 안이라 글자와의 틈(textGap)과 안전영역은 그대로다. 0 = 가운데. 디테일(focus) 컷과 조립 컷(build-follow)에는 쓰지 않는다. TBD

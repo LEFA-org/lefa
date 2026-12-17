@@ -177,7 +177,7 @@ describe('바닥 그림자 (floor)', () => {
   it('밝은 배경은 예전 그대로(0.22 · #1b1d22 — 공개 뷰어의 기본과 같다), 어두운 배경은 더 짙고 검정에 가깝다', () => {
     expect(floorShadowOf('studio_light')).toEqual({ opacity: 0.22, color: '#1b1d22' });
     for (const bg of ['warm_paper', 'sky', 'sunny'] as const) expect(floorShadowOf(bg)).toEqual(floorShadowOf('studio_light'));
-    for (const bg of DARK_BACKGROUNDS) { expect(isDarkBackground(bg)).toBe(true); expect(floorShadowOf(bg).opacity).toBeGreaterThan(floorShadowOf('studio_light').opacity * 2); expect(floorShadowOf(bg).color).toBe('#000000'); }
+    for (const bg of DARK_BACKGROUNDS) { expect(isDarkBackground(bg)).toBe(true); expect(floorShadowOf(bg).opacity).toBeGreaterThan(floorShadowOf('studio_light').opacity * 1.5); expect(floorShadowOf(bg).color).toBe('#000000'); }
     expect(F.surface.light.opacity).toBe(0.22);
   });
   it('lightRig: background를 주면 floor가 붙고, 안 주면 붙지 않는다 (뷰어는 기본 그림자). 빛 목록은 그대로', () => {

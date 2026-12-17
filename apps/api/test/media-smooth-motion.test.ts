@@ -54,8 +54,10 @@ describe.each([['assembly-preview', 22], ['assembly-preview', 15], ['assembly-pr
       for (const d of dyaw) { expect(d).toBeGreaterThan(w * 0.9); expect(d).toBeLessThan(w * 1.1); }
       // 속도가 바뀌는 크기 (프레임 사이 변화의 변화): 이전 0.49°/프레임², 지금 거의 0
       expect(maxAbs(dyaw.slice(1).map((d, i) => d - dyaw[i]!))).toBeLessThan(0.05);
-      expect(maxAbs(deltas(xs, 'pitch'))).toBeLessThan(0.05);
-      expect(Math.abs(xs[0]!.pitch - TT.elevationDeg)).toBeLessThan(0.5); expect(Math.abs(xs.at(-1)!.pitch - TT.elevationDeg)).toBeLessThan(0.5);
+      // 고도는 영상 전체에 걸친 하나의 완만한 호 (camera-arc): 프레임 사이 변화가 작고, 처음 · 끝은 기본 − 호 폭, 가운데에서 기본 + 호 폭
+      expect(maxAbs(deltas(xs, 'pitch'))).toBeLessThan(0.15);
+      const A = DIRECTION_CONFIG.arc.turntable.elevationDeg;
+      expect(Math.abs(xs[0]!.pitch - (TT.elevationDeg - A))).toBeLessThan(0.5); expect(Math.abs(xs.at(-1)!.pitch - (TT.elevationDeg - A))).toBeLessThan(0.5);
       // 영상 한 편에 초당 각도 × 길이만큼 돈다 (영웅 각도가 가운데에 오는 것은 아래 "a chosen front")
       const total = (xs.at(-1)!.yaw - xs[0]!.yaw + 360) % 360; expect(total).toBeCloseTo((TT.degPerSecond * (s.durationFrames - 1)) / fps, 0);
       expect(validateSnapshot(JSON.parse(JSON.stringify(s))).ok).toBe(true);
@@ -136,7 +138,7 @@ describe('a turntable keeps turning through style and length edits', () => {
       const r = applyStyle(s0, style); expect(r.ok, `${slug} ${style}`).toBe(true); if (!r.ok) continue;
       const w = Math.abs(speed(r.snapshot)!) / r.snapshot.fps;
       const d = deltas(sample(r.snapshot, model), 'yaw');
-      for (const x of d) { expect(Math.abs(x), `${slug} ${style}`).toBeGreaterThan(w * 0.9); expect(Math.abs(x), `${slug} ${style}`).toBeLessThan(w * 1.1); }
+      for (const x of d) { expect(Math.abs(x), `${slug} ${style}`).toBeGreaterThan(w * 0.9); expect(Math.abs(x), `${slug} ${style}`).toBeLessThan(w * 1.15); } // 1.15: 느린 스타일(1.5°/초)에서는 바라보는 점의 가운데 맞춤 이동(고도 호 · 아래쪽 앉힘)이 방위각 읽기에 0.005°/프레임쯤 섞인다
       // 스타일의 orbit 배수만큼 (처음 속도 × 배수) — 스타일을 벗기면 처음 값으로
       const mult = (style === 'premium-product' ? 0.4 : style === 'playful-build' ? 1.3 : null);
       if (mult !== null) expect(speed(r.snapshot)! / speed(s0)!).toBeCloseTo(mult, 6);

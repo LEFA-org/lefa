@@ -468,7 +468,10 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   const S = framing.reference ?? safeZoneRect(aspect);
   // k(멀리서 시작하는 비율): focus는 가장 가까운 끝(k = 1)을 맞추고 나머지는 그만큼 멀리 — 다가가는 정도가 그대로 남는다. 다른 경로는 예전 그대로
   const dist = (s: Step, fill = o.fill) => {
-    const dir = dirFrom(s.az, s.el); let d = fitToBox(fb, dir, s.fov, aspect, { fill, region: s.region, reference: S }).distance;
+    // 카메라 호의 고도로 가운데가 풀리지 않으면(긴 모델의 끝쪽 방위) 풀리는 고도까지 호를 줄여 맞춘다 — pose()와 같은 순서. 안 그러면 풀리지 않은 자세의 먼 거리가 turntableDistance에 들어가 거리가 튄다
+    let dir = dirFrom(s.az, s.el); let fit = fitToBox(fb, dir, s.fov, aspect, { fill, region: s.region, reference: S });
+    if (!fit.ok && s.el0 !== undefined) for (const e of [(s.el + s.el0) / 2, s.el0]) { const t = fitToBox(fb, dirFrom(s.az, e), s.fov, aspect, { fill, region: s.region, reference: S }); if (t.ok) { dir = dirFrom(s.az, e); fit = t; break; } }
+    let d = fit.distance;
     // 디테일은 낮고 얇은 모델에 바싹 붙어 카메라가 모델 상자 안으로 들어갈 수 있다 (안전영역이 위로 치우칠수록 가운데 맞춤이 카메라를 내린다) — 2mm 틈으로 밖에 나올 때까지 조금씩 물러난다
     if (preset === 'focus') for (let i = 0; i < 40; i++) {
       const p = fitToBox(fb, dir, s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: d }).pose.position;
@@ -500,7 +503,7 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   // 턴테이블: 카메라 거리는 방위각만의 함수 (영상 전체의 방위 범위에서 한 번 정한다) — 이어진 장면이 같은 방위에서 같은 거리라 컷에서 크기가 튀지 않고,
   // 모델이 돌며 넓어졌다 좁아져도 카메라는 가능한 한 앞뒤로 움직이지 않는다 (아래 turntableDistance). 가운데 맞춤(바라보는 점)은 방위마다
   const steady = preset === 'orbit' && o.turntable && framing.turntable
-    ? turntableDistance(framing.turntable.fromDeg, framing.turntable.toDeg, (az, fill) => dist(at(az, o.elevationDeg + turntableArcAt(framing.turntable, az).elevation), fill), o.fill) : null;
+    ? turntableDistance(framing.turntable.fromDeg, framing.turntable.toDeg, (az, fill) => dist(at(az, o.elevationDeg + turntableArcAt(framing.turntable, az).elevation, { el0: o.elevationDeg }), fill), o.fill) : null;
   const kf = (frame: number, v: CameraPose, easing: Easing): Keyframe => ({ targetId: CAMERA_TARGET, property: 'pose', frame, value: v, easing });
   // 조립 컷: 키프레임마다 그 때까지 놓인 부품의 윤곽을 가운데에 맞추고, 거리는 턴테이블 거리 × 비율 (frames는 간격이 고르고 처음 · 끝을 포함한다)
   if (steady && framing.build && last > 0) {

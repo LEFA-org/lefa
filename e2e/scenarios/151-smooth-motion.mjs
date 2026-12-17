@@ -1,9 +1,10 @@
 // Media Lab 부드러운 재생 (smooth-motion): 내 작품(E2E Car — 실제 조립 단계 있음)으로 새 프로젝트 → Template 모드에서 Assembly Preview · Instructions Promo를 고르고,
 // 미리보기가 그리는 카메라(data-camera = evaluate의 위치 · 바라보는 점)로 하나의 턴테이블인지 본다 — 컷(Next scene)마다 앞뒤 프레임의 방위각이 한 프레임 몫(6°/초 ÷ 30 fps = 0.2°)만 돌고,
-// 영상 처음부터 끝까지 10프레임마다 같은 각도(2°)를 돌고(서는 곳 · 되돌아가는 곳 없음), 고도는 그대로다. 끝나면 프로젝트를 지운다
+// 영상 처음부터 끝까지 10프레임마다 같은 각도(2°)를 돌고(서는 곳 · 되돌아가는 곳 없음), 고도는 하나의 완만한 호로 오르내린다 (기본 24° ± 6° — camera-arc, 컷에서 튀지 않는다). 끝나면 프로젝트를 지운다
 import { toSource, sourceContinue } from '../lib.mjs';
 const RUN = Date.now().toString(36);
 const DEG_PER_SECOND = 6; // DIRECTION_CONFIG.turntable.degPerSecond
+const BASE_PITCH = 24, ARC_PITCH = 6; // DIRECTION_CONFIG.turntable.elevationDeg · DIRECTION_CONFIG.arc.turntable.elevationDeg
 export default {
   name: 'Media Lab smooth motion: Assembly Preview and Instructions Promo turn as one continuous turntable across every cut',
   tags: ['media', 'studio', 'smooth'],
@@ -68,7 +69,7 @@ export default {
         expect(Math.abs(b.pitch - a.pitch) < 0.5, `${slug}: the camera height changed by ${(b.pitch - a.pitch).toFixed(2)}° at the cut at frame ${c}`);
       }
 
-      // 4. 처음부터 끝까지 10프레임마다: 같은 각도(2°) — 이징으로 서는 곳 · 컷에서 되돌아가는 곳이 없다. 고도는 내내 같다
+      // 4. 처음부터 끝까지 10프레임마다: 같은 각도(2°) — 이징으로 서는 곳 · 컷에서 되돌아가는 곳이 없다. 고도는 기본 ± 호 안에서 오르내리고 (실제로 움직인다), 10프레임 사이에는 1°도 안 변한다
       let prev = null; const pitches = []; const turns = [];
       for (let f = 0; f <= last; f += 10) {
         await seek(f); const x = await pose(); pitches.push(x.pitch);
@@ -76,7 +77,9 @@ export default {
         prev = x;
       }
       expect(turns.every((t) => t > step * 10 * 0.85 && t < step * 10 * 1.15), `${slug}: the camera does not turn evenly: ${turns.map((t) => t.toFixed(2)).join(' ')}`);
-      expect(Math.max(...pitches) - Math.min(...pitches) < 0.6, `${slug}: the camera height moves from ${Math.min(...pitches).toFixed(1)}° to ${Math.max(...pitches).toFixed(1)}°`);
+      expect(Math.min(...pitches) > BASE_PITCH - ARC_PITCH - 1 && Math.max(...pitches) < BASE_PITCH + ARC_PITCH + 1, `${slug}: the camera height leaves the arc: ${Math.min(...pitches).toFixed(1)}° to ${Math.max(...pitches).toFixed(1)}°`);
+      expect(Math.max(...pitches) - Math.min(...pitches) > ARC_PITCH, `${slug}: the camera height barely moves: ${Math.min(...pitches).toFixed(1)}° to ${Math.max(...pitches).toFixed(1)}°`);
+      expect(pitches.every((x, i) => !i || Math.abs(x - pitches[i - 1]) < 1.5), `${slug}: the camera height jumps: ${pitches.map((x) => x.toFixed(1)).join(' ')}`);
     }
 
     // 5. 정리
