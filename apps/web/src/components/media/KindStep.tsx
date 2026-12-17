@@ -1,5 +1,5 @@
-// 새 프로젝트 1단계 · Type (이미지 모드 FT-MI-A1 · A1b · AM1): 이미지 또는 영상. 만든 뒤에는 종류를 바꾸지 않는다 — 같은 작품으로 다른 쪽을 새로 만든다.
-// 카드 아래 칩은 이어서 정할 것: 이미지는 Source › Aspect ratio (길이 없음), 영상은 Source › Aspect ratio › Length
+// 새 프로젝트 2단계 · Type (1단계 Source 다음) (이미지 모드 FT-MI-A1 · A1b · AM1): 이미지 또는 영상. 만든 뒤에는 종류를 바꾸지 않는다 — 같은 작품으로 다른 쪽을 새로 만든다.
+// 카드 아래 칩은 이어서 정할 것(Source는 이미 골랐다): 이미지는 Aspect ratio (길이 없음), 영상은 Aspect ratio › Length
 import { ArrowRight, Box, Check, ChevronRight, Clapperboard, Image as ImageIcon, Play } from 'lucide-react';
 import type { RefObject } from 'react';
 import { Button } from 'ultima-ds';
@@ -7,11 +7,11 @@ import { useT } from '@/lib/i18n';
 import type { MediaProjectKind } from '@api/lib/media-project-config';
 
 const KINDS: { kind: MediaProjectKind; steps: string[] }[] = [
-  { kind: 'image', steps: ['Source', 'Aspect ratio'] },
-  { kind: 'video', steps: ['Source', 'Aspect ratio', 'Length'] },
+  { kind: 'image', steps: ['Aspect ratio'] },
+  { kind: 'video', steps: ['Aspect ratio', 'Length'] },
 ];
 
-export function KindStep({ kind, onKind, cover, heading, onContinue }: { kind: MediaProjectKind; onKind: (k: MediaProjectKind) => void; cover: string | null; heading: RefObject<HTMLHeadingElement | null>; onContinue: () => void }) {
+export function KindStep({ kind, onKind, cover, heading, onBack, onContinue }: { kind: MediaProjectKind; onKind: (k: MediaProjectKind) => void; cover: string | null; heading: RefObject<HTMLHeadingElement | null>; onBack: () => void; onContinue: () => void }) {
   const t = useT();
   return (
     <>
@@ -44,7 +44,7 @@ export function KindStep({ kind, onKind, cover, heading, onContinue }: { kind: M
           </label>
         ))}
       </div>
-      <div className="lf-mwiz__bar"><span /><Button variant="primary" trailingIcon={<ArrowRight size={16} />} onClick={onContinue} data-testid="mv2-kind-continue">{t('Continue')}</Button></div>
+      <div className="lf-mwiz__bar"><Button onClick={onBack}>{t('Back')}</Button><Button variant="primary" trailingIcon={<ArrowRight size={16} />} onClick={onContinue} data-testid="mv2-kind-continue">{t('Continue')}</Button></div>
     </>
   );
 }
