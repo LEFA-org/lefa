@@ -6,7 +6,7 @@ import { sceneArc, turntableArc } from '../src/lib/media-scene/camera-arc';
 import { cameraAzimuth, lightShiftDeg } from '../src/lib/media-scene/light-follow';
 import {
   DARK_BACKGROUNDS, buildProjectFromTemplate, evaluate, floorShadowOf, isDarkBackground, fitToBox, heroAzimuth, lightRig, modelInfoOf, safeZoneRect, viewDir, sortedScenes, validateSnapshot, withSilhouette,
-  type CameraPose, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
+  projectBox, regionAvoiding, sceneTextBoxes, type Box, type CameraPose, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 
 const FPS = 30;
@@ -191,5 +191,50 @@ describe('바닥 그림자 (floor)', () => {
       for (const f of [0, 200, 400]) { const fs = evaluate(s, f, ctx(model))!; if (fs.kind !== 'model') continue; expect(fs.lights!.floor, `${slug} ${bg}`).toEqual(floorShadowOf(fs.environment.background)); }
       expect(s.scenes[0]!.environment.background).toBe(bg);
     }
+  });
+});
+
+// ── ④ 세로 구도 ──
+describe('세로 구도 (fitToBox lowerBias)', () => {
+  const inside = (b: Box, R: Box, tol = 1e-6) => b.x >= R.x - tol && b.y >= R.y - tol && b.x + b.w <= R.x + R.w + tol && b.y + b.h <= R.y + R.h + tol;
+  it('세로 여유가 있으면 모델이 자리 가운데보다 아래쪽에 앉는다 — 여유의 절반 × lowerBias만큼, 자리 안에서 (0이면 예전 가운데)', () => {
+    const wide = MODELS[1]![1]; // 낮고 긴 모델 — 9:16에서 세로 여유가 크다
+    const R = safeZoneRect('9:16'); const dir = viewDir(35, 24);
+    const base = fitToBox(wide.bounds, dir, 35, '9:16', { fill: 0.9, region: R });
+    const none = fitToBox(wide.bounds, dir, 35, '9:16', { fill: 0.9, region: R, lowerBias: 0 });
+    expect(none.pose).toEqual(base.pose); // 안 주면 예전 그대로
+    const low = fitToBox(wide.bounds, dir, 35, '9:16', { fill: 0.9, region: R, lowerBias: DIRECTION_CONFIG.vertical.lowerBias });
+    const cy = (r: ReturnType<typeof fitToBox>) => r.box.y + r.box.h / 2;
+    const slack = R.h - base.box.h;
+    expect(slack).toBeGreaterThan(0.1);
+    expect(cy(low) - cy(base)).toBeCloseTo((DIRECTION_CONFIG.vertical.lowerBias * slack) / 2, 3);
+    expect(Math.abs(base.box.x - low.box.x)).toBeLessThan(1e-3); expect(low.distance).toBeCloseTo(base.distance, 6); // 가로 · 거리는 그대로
+    expect(inside(low.box, R)).toBe(true);
+  });
+  it('여유가 없으면(자리를 가득 채우는 키 큰 모델) 움직이지 않고, lowerBias 1이어도 자리 밖으로 나가지 않는다', () => {
+    const tall = MODELS[2]![1]; const R = safeZoneRect('9:16'); const dir = viewDir(35, 24);
+    const base = fitToBox(tall.bounds, dir, 35, '9:16', { fill: 0.9, region: R });
+    const low = fitToBox(tall.bounds, dir, 35, '9:16', { fill: 0.9, region: R, lowerBias: 1 });
+    expect(inside(low.box, R, 1e-4)).toBe(true);
+    expect(Math.abs((low.box.y + low.box.h / 2) - (base.box.y + base.box.h / 2))).toBeLessThanOrEqual(Math.max(0, R.h - base.box.h) / 2 + 1e-4);
+  });
+  it('글자가 있는 컷: 모델이 글자를 피한 자리 안에서 아래로 앉아도 안전영역을 벗어나지 않는다 (템플릿 4개 × 비율 × 모델 — 글자와의 겹침은 템플릿 매트릭스 테스트가 본다)', () => {
+    // 키 큰 모델은 모델 자리를 위 · 아래로 넓혀 맞춘다 (CAM06b tallZone — 예전부터 안전영역 밖으로 나간다)라 뺀다
+    for (const [name, model] of MODELS.filter(([n]) => n !== 'tall')) for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'assembly-preview', 'hero-reveal'] as const) {
+      const s = build(slug, model, aspect, slug === 'assembly-preview' ? 22 : 20); const Z = safeZoneRect(aspect);
+      for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset !== 'focus' && !x.animationTracks.length)) {
+        for (const u of [0, 0.5, 1]) {
+          const fs = evaluate(s, sc.startFrame + Math.round(u * (sc.durationFrames - 1)), ctx(model))!;
+          const b = projectBox(fs.camera!, model.bounds, aspect, fs.camera!.near)!;
+          expect(inside(b, Z, 5e-3), `${name} ${aspect} ${slug} ${sc.name}`).toBe(true);
+        }
+      }
+    }
+  });
+  it('regionAvoiding은 그대로 — 글자를 뺀 자리의 계산은 바뀌지 않았다 (세로 이동은 그 자리 안에서만)', () => {
+    const Z = safeZoneRect('9:16'); const text: Box = { x: Z.x, y: Z.y + Z.h - 0.2, w: Z.w, h: 0.2 };
+    const R = regionAvoiding('9:16', [text], 1.5);
+    expect(R.y + R.h).toBeLessThanOrEqual(text.y + 1e-9); expect(R.y).toBeCloseTo(Z.y, 9);
+    expect(sceneTextBoxes).toBeTypeOf('function');
   });
 });

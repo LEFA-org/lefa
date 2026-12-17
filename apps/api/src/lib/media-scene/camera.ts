@@ -288,7 +288,7 @@ export function projectedAspect(bounds: Bounds, dir: Vec3): number {
  * 바라보는 점은 화면과 나란히만 옮긴다(카메라가 같이 평행 이동) — 모델이 화면 가운데가 아니라 region 가운데에 놓인다.
  * distance를 주면 거리는 그대로 두고 가운데만 맞춘다. 카메라는 늘 모델 경계구 밖
  */
-export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAspect, o: { fill: number; region?: Box | null; reference?: Box | null; distance?: number; shadow?: ShadowLight | null }): { pose: CameraPose; distance: number; box: Box; /** 가운데 · 거리가 풀렸는지 (false = 풀리지 않아 모델 상자 가운데로 물러난 자세) */ ok: boolean } {
+export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAspect, o: { fill: number; region?: Box | null; reference?: Box | null; distance?: number; shadow?: ShadowLight | null; /** 모델 자리에 세로 여유가 있을 때 가운데에서 아래쪽으로 옮기는 정도 (여유 절반에 대한 비율, 0 = 가운데 — DIRECTION_CONFIG.vertical.lowerBias) */ lowerBias?: number }): { pose: CameraPose; distance: number; box: Box; /** 가운데 · 거리가 풀렸는지 (false = 풀리지 않아 모델 상자 가운데로 물러난 자세) */ ok: boolean } {
   const R = o.region ?? safeZoneRect(aspect); const S = o.reference ?? R; const cap = Math.max(o.fill, DIRECTION_CONFIG.fill.regionMax);
   const { center: c, radius } = boundsSphere(bounds);
   const d0 = normalize(dir); const f = scale(d0, -1); const { r, u } = basis(f);
@@ -333,28 +333,32 @@ export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAs
   // 그래도 흩어지면 가운데로 (바라보는 점 = 상자 가운데, 경계구가 다 들어오는 거리) — 카메라가 모델 밖에 있고 모델이 화면 안에 있는 것이 먼저다
   if (!fit.ok) fit = { d: Math.max(d00, safeDistance(radius, fov, aspect)), a: 0, b: 0, ok: false };
   const { d } = fit; let { a, b } = fit;
-  // 긴 그림자가 눕는 쪽 가장자리에서 잘리지 않게, 그림자 끝까지 넣은 폭의 가운데가 자리 가운데에 오도록 모델을 반대쪽으로 옮긴다 (거리는 그대로)
-  if (o.shadow && fit.ok) {
-    const sp = shadowPoints(bounds, f, o.shadow, radius);
+  // 가운데에서 더 옮기기 (거리는 그대로): ① 긴 그림자가 눕는 쪽 가장자리에서 잘리지 않게, 그림자 끝까지 넣은 폭의 가운데가 자리 가운데에 오도록 모델을 반대쪽으로 (s2, 가로)
+  // ② 자리에 세로 여유가 있으면 가운데가 아니라 여유의 lowerBias만큼 아래쪽으로 (sy) — 안전영역 아래 SNS 가림 띠가 비어 보이는 것을 덜고 (모델은 늘 자리 안, 글자와의 틈은 자리가 이미 지킨다)
+  let s2 = 0, sy = 0;
+  if (fit.ok) {
+    const hb = bbox(d, a, b);
+    if ((o.lowerBias ?? 0) > 0) sy = Math.max(0, (Math.min(1, o.lowerBias!) * (R.h - hb.h)) / 2);
+    const sp = o.shadow ? shadowPoints(bounds, f, o.shadow, radius) : [];
     if (sp.length) {
-      const sc = toCam(sp); const hb = bbox(d, a, b); const sb = bboxOf(sc, d, a, b);
+      const sc = toCam(sp); const sb = bboxOf(sc, d, a, b);
       const ux = (Math.min(hb.x, sb.x) + Math.max(hb.x + hb.w, sb.x + sb.w)) / 2 - (hb.x + hb.w / 2);
       const lim = DIRECTION_CONFIG.shadow.maxShift;
       // 모델(윤곽)은 글자를 피한 자리(R) 안에 둔다 (R은 안전영역 안) — 옮긴 뒤 hb.x - s ≥ R.x, hb.x + hb.w - s ≤ R.x + R.w. 이미 R을 넘었으면(채움 상한 때문에) 더 넘지는 않는다
       const lowest = Math.min(0, hb.x + hb.w - (R.x + R.w)), highest = Math.max(0, hb.x - R.x);
-      let s2 = Math.max(lowest, Math.min(highest, Math.max(-lim, Math.min(lim, ux))));
-      for (let tries = 0; tries < 4 && Math.abs(s2) > 1e-4; tries++) {
-        let aa = a, bb2 = b;
-        for (let i = 0; i < 80; i++) {
-          const q = bbox(d, aa, bb2); const ex = q.x + q.w / 2 - (rcx - s2), ey = rcy - (q.y + q.h / 2);
-          aa += ex * 2 * d * th * 0.7; bb2 += ey * 2 * d * tv * 0.7;
-          if (Math.abs(ex) + Math.abs(ey) < 1e-10) break;
-        }
-        const q = bbox(d, aa, bb2);
-        if (Math.abs(q.x + q.w / 2 - (rcx - s2)) < 1e-4 && Math.abs(rcy - (q.y + q.h / 2)) < 1e-4) { a = aa; b = bb2; break; }
-        s2 /= 2; // 원근이 센 경우 걸음이 맞지 않으면 반으로 줄여 다시
-      }
+      s2 = Math.max(lowest, Math.min(highest, Math.max(-lim, Math.min(lim, ux))));
     }
+  }
+  for (let tries = 0; tries < 4 && (Math.abs(s2) > 1e-4 || sy > 1e-4); tries++) {
+    let aa = a, bb2 = b;
+    for (let i = 0; i < 80; i++) {
+      const q = bbox(d, aa, bb2); const ex = q.x + q.w / 2 - (rcx - s2), ey = rcy + sy - (q.y + q.h / 2);
+      aa += ex * 2 * d * th * 0.7; bb2 += ey * 2 * d * tv * 0.7;
+      if (Math.abs(ex) + Math.abs(ey) < 1e-10) break;
+    }
+    const q = bbox(d, aa, bb2);
+    if (Math.abs(q.x + q.w / 2 - (rcx - s2)) < 1e-4 && Math.abs(rcy + sy - (q.y + q.h / 2)) < 1e-4) { a = aa; b = bb2; break; }
+    s2 /= 2; sy /= 2; // 원근이 센 경우 걸음이 맞지 않으면 반으로 줄여 다시
   }
   const t = add(c, add(scale(r, a), scale(u, b)));
   return { pose: { position: add(t, scale(d0, d)), target: t, fov }, distance: d, box: bbox(d, a, b), ok: fit.ok };
@@ -479,9 +483,10 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     for (let i = 0; i <= m; i++) D = Math.max(D, dist(path(lerp(p0, p1, i / m))));
     return D;
   };
+  const bias = preset === 'focus' ? 0 : DIRECTION_CONFIG.vertical.lowerBias; // 디테일(클로즈업)은 그대로
   const pose = (p: number, D: number): CameraPose => {
     const s = path(p);
-    const go = (el: number, m: number) => fitToBox(fb, dirFrom(s.az, el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k * m, shadow: framing.shadow });
+    const go = (el: number, m: number) => fitToBox(fb, dirFrom(s.az, el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k * m, shadow: framing.shadow, lowerBias: bias });
     // 카메라 호(camera-arc)의 고도로 가운데가 풀리지 않으면(긴 모델의 가장자리 경우) 호를 줄여 가며 다시 — 끝내 안 풀리면 호 없이 (예전 고도)
     let el = s.el; let base = go(el, 1);
     if (!base.ok && s.el0 !== undefined) for (const e of [(s.el + s.el0) / 2, s.el0]) { const t = go(e, 1); if (t.ok) { el = e; base = t; break; } }
