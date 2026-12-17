@@ -15,6 +15,7 @@ import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { decode } from '../../apps/api/src/wire.ts';
 import { openExport, startExport } from '../export-panel.mjs';
 import { toSource, sourceContinue } from '../lib.mjs';
+import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 
 const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
@@ -107,7 +108,7 @@ export default {
     expect(await p.getByTestId('editor-preview').locator('video').count() > 0, 'the preview does not play the video clip');
     const vOut = await exportVideo(videoProject);
     const vi = vOut.info; const vd = vi?.format === 'mp4' ? vi.video : vi;
-    expect(vd?.width === 720 && vd?.height === 720 && Math.abs((vi.durationSec ?? 0) - 10) < 0.3, `video-only export: ${JSON.stringify(vi)}`);
+    expect(vd?.width === 720 && vd?.height === 720 && Math.abs((vi.durationSec ?? 0) - (10 + OUTRO_CONFIG.seconds)) < 0.3, `video-only export: ${JSON.stringify(vi)}`);
     expect(vOut.colours > 20, `the video-only export looks empty (${vOut.colours} colours)`);
 
     // ── 3. [W1-B] 만든 뒤 개요에서 사진 더하기
@@ -153,7 +154,7 @@ export default {
     const out = await exportVideo(project);
     const mi = out.info;
     expect(mi?.format === 'mp4' && mi.video?.codec === 'avc1', `core export is not an H.264 MP4: ${JSON.stringify(mi)}`);
-    expect(mi.video.width === 720 && mi.video.height === 1280 && mi.video.frames === Math.round(mi.durationSec * 24), `core export size/frames: ${JSON.stringify(mi.video)} · ${mi.durationSec} s`);
+    expect(mi.video.width === 720 && mi.video.height === 1280 && Math.abs(mi.video.frames - mi.durationSec * 24) <= 1, `core export size/frames: ${JSON.stringify(mi.video)} · ${mi.durationSec} s`);
     expect(!!mi.audio && /^(mp4a|Opus)$/.test(mi.audio.codec), `core export has no audio track: ${JSON.stringify(mi.audio)}`);
     expect(out.colours > 20, `core export frame looks empty (${out.colours} colours)`);
 

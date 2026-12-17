@@ -16,6 +16,7 @@ import { dropJobOutputs } from './media-outputs';
 import { formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaFormat, type MediaKind } from './media-config';
 import type { ProjectDetail } from './media-projects';
 import { STILL_FRAME, checkStill, validateSnapshot, type ProjectSnapshot } from './media-scene';
+import { outroFrames, outroLogoOf, outroOptsOf, withOutro } from './media-scene/outro';
 import { closingLineState } from './media-scene/closing-line';
 import { carouselSize, carouselSlides, isCarouselAspect, type CarouselAspect } from './media-scene/photo-p3';
 import { isPhotoTemplate } from './media-scene/photo-templates';
@@ -28,7 +29,8 @@ export type ExportAsset = { id: string; kind: 'model' | 'image' | 'video' | 'aud
   credit?: string | null;
   /** 영상이면 코덱 · 크기 · 길이(초) — 내보내기 확인 · 되풀이 계산 */
   codec?: string | null; width?: number | null; height?: number | null; durationS?: number | null };
-export type ExportSource = { project: ProjectDetail; snapshot: ProjectSnapshot; revision: number; stored: boolean; assets: ExportAsset[]; creator: string | null };
+/** creator = 표시 이름 · handle = 공개 핸들(@ 없이, 첫 게시 전에는 null) — 엔딩 카드의 "Designed by" */
+export type ExportSource = { project: ProjectDetail; snapshot: ProjectSnapshot; revision: number; stored: boolean; assets: ExportAsset[]; creator: string | null; handle: string | null };
 
 /** 내보낼 프로젝트 · 스냅샷 · 파일. 주인 것만 (아니면 null) */
 export async function exportSource(userId: string, id: unknown, x: Exec = db): Promise<ExportSource | null> {
@@ -37,20 +39,22 @@ export async function exportSource(userId: string, id: unknown, x: Exec = db): P
   const project = loaded.project;
   const [[m], [who]] = await Promise.all([
     x.execute(sql`select a.id, a.revision_id from media_project_assets a where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1`) as unknown as Promise<{ id: string; revision_id: string | null }[]>,
-    x.execute(sql`select display_name from profiles where user_id = ${userId}`) as unknown as Promise<{ display_name: string | null }[]>,
+    x.execute(sql`select display_name, handle from profiles where user_id = ${userId}`) as unknown as Promise<{ display_name: string | null; handle: string | null }[]>,
   ]);
   const creator = who?.display_name ?? null;
   const model: ExportAsset[] = m && project.model ? [{ id: m.id, kind: 'model', name: project.model.title, revisionId: project.model.revisionId,
     status: project.model.state === 'ready' ? 'ready' : project.model.state === 'converting' ? 'pending' : 'failed', url: null, credit: project.model.credit }] : [];
   const assets: ExportAsset[] = [...model, ...project.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, status: a.status, revisionId: null, url: a.url,
     ...(a.kind === 'video' ? { codec: a.codec ?? null, width: a.width ?? null, height: a.height ?? null, durationS: a.durationS } : {}) }))];
-  return { project, snapshot: loaded.snapshot, revision: loaded.revision, stored: loaded.stored, assets, creator };
+  return { project, snapshot: loaded.snapshot, revision: loaded.revision, stored: loaded.stored, assets, creator, handle: who?.handle?.trim() || null };
 }
 
 /** settings.v2: 이 내보내기를 만든 설정 (Try again · "This export" 표) */
 export type ExportSettingsV2 = { quality: ExportQuality; fps: number; frames: number; seconds: number; projectRevision: number; frame: number | null;
   /** Photo carousel (실물 창작자 P3): 장면마다 이미지 한 장을 이 탭에서 그려 zip으로 묶는다. 한 번 = 이미지 1개 (kind는 image · frames = 슬라이드 수). 없으면 한 장짜리 스틸 · 영상 */
-  carousel?: { slides: number; width: number; height: number } };
+  carousel?: { slides: number; width: number; height: number };
+  /** 브랜드 엔딩 크레딧 (영상만 · 없으면 엔딩 옵션을 보내지 않은 작업): 켬 · 끔, 내 로고 사용, 덧붙은 초 (끄면 0). 카드 장면은 이 작업에 얼린 스냅샷 안에 있다 */
+  outro?: { lefa: boolean; logo: boolean; seconds: number } };
 export type ExportJobSettings = MediaSettings & { v2: ExportSettingsV2; removed?: boolean };
 export const exportSettingsOf = (s: unknown): ExportSettingsV2 | null => {
   const v = (s as { v2?: ExportSettingsV2 } | null)?.v2;
@@ -59,7 +63,9 @@ export const exportSettingsOf = (s: unknown): ExportSettingsV2 | null => {
 
 export type ExportStartInput = { mediaProjectId: string; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; quality: ExportQuality; fps: number; frame?: number | null;
   /** true면 Photo carousel: kind image · 비율 4:5 또는 1:1 · 장면마다 한 장 (최대 10장) — 월 이미지 한도는 1개만 쓴다 */
-  carousel?: boolean };
+  carousel?: boolean;
+  /** 영상 끝에 브랜드 엔딩 카드(1.5초)를 덧붙인다 — lefa: "Made with LEFA" 엔딩, logo: 내 로고(브랜드 프리셋의 로고)도 카드에. 없으면 엔딩 없이 (예전 큐 · 앱 호환). 영상만 */
+  outro?: { lefa: boolean; logo: boolean } };
 export type ExportStartResult =
   | { ok: true; jobId: string; token: string; revisionId: string | null; usage: MediaUsage; settings: ExportJobSettings;
       /** 이 작업에 얼린 스냅샷 — 그리는 탭은 이것을 그린다 (편집기 · 화면이 들고 있던 것이 아니라) */
@@ -67,6 +73,8 @@ export type ExportStartResult =
   | { error: string; code: 'not_found' | 'no_model' | 'bad_input' | 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
 
 const BAD: ExportStartResult = { error: 'Some of those settings can’t be used. Check them and try again.', code: 'bad_input' };
+const OUTRO_TOO_LONG: ExportStartResult = { error: 'This video is too long for the ending. Turn it off or shorten the video.', code: 'bad_input' };
+const OUTRO_NO_LOGO: ExportStartResult = { error: 'Add a logo in Brand presets to use this.', code: 'bad_input' };
 
 /** 얼릴 스냅샷: 검증(예전 판은 지금 판으로) · 크기 한도(편집기 저장과 같은 EDITOR_CONFIG.maxSnapshotBytes) · 해시. 안 되면 사람에게 보일 말 */
 export function freezeSnapshot(x: unknown): { ok: true; snapshot: ProjectSnapshot; json: string; hash: string } | { ok: false; error: string } {
@@ -87,10 +95,23 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   if (i.kind === 'video' && !(EXPORT_FPS as readonly number[]).includes(i.fps)) return BAD;
   const carousel = i.carousel === true;
   if (carousel && (i.kind !== 'image' || !isCarouselAspect(i.aspect))) return BAD;
+  // 엔딩 옵션 (영상만): 모양 · 내 로고는 엔딩과 함께만. 이미지 · 캐러셀은 거절한다
+  const outro = i.outro;
+  if (outro !== undefined && !(outro && typeof outro === 'object' && typeof outro.lefa === 'boolean' && typeof outro.logo === 'boolean' && (outro.lefa || !outro.logo))) return BAD;
+  if (outro !== undefined && i.kind !== 'video') return { error: 'The ending can only be added to a video.', code: 'bad_input' };
   const src = await exportSource(userId, i.mediaProjectId);
   if (!src) return { error: 'That project wasn’t found.', code: 'not_found' };
-  const fz = freezeSnapshot(frozen ? frozen.snapshot : src.snapshot);
+  let fz = freezeSnapshot(frozen ? frozen.snapshot : src.snapshot);
   if (!fz.ok) return { error: fz.error, code: 'bad_input' };
+  // 브랜드 엔딩 카드: 얼리기 직전에 스냅샷에서 파생한다 (프로젝트에는 저장하지 않는다). 얼린 스냅샷에는 이미 붙어 있어 다시 붙이지 않는다 (Try again)
+  if (outro?.lefa) {
+    const logo = outro.logo ? outroLogoOf(fz.snapshot, src.assets) : null;
+    if (outro.logo && !logo) return OUTRO_NO_LOGO;
+    const d = withOutro(fz.snapshot, outroOptsOf(src, { lefa: true, logoAssetId: logo }));
+    if ('error' in d) return OUTRO_TOO_LONG;
+    fz = freezeSnapshot(d);
+    if (!fz.ok) return { error: fz.error, code: 'bad_input' };
+  }
   const s = fz.snapshot;
   if (carousel && !isPhotoTemplate(s.templateSlug)) return BAD; // 슬라이드 묶음은 사진 템플릿에서만 (P3)
   // 이미지 프로젝트(Media 이미지 모드): 영상 · 슬라이드 묶음은 내보내지 않고, 그리는 프레임은 늘 STILL_FRAME (미리보기와 같은 프레임 — 편집기 재생 위치나 마지막 프레임은 무시)
@@ -115,7 +136,8 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const frame = still ? STILL_FRAME : i.kind === 'image' && !carousel ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
   const slides = carousel ? carouselSlides(s).slides.length : 0;
   const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: carousel ? slides : Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: frozen ? frozen.projectRevision : src.revision, frame,
-    ...(carousel ? { carousel: { slides, ...carouselSize(i.aspect as CarouselAspect) } } : {}) };
+    ...(carousel ? { carousel: { slides, ...carouselSize(i.aspect as CarouselAspect) } } : {}),
+    ...(outro ? { outro: { lefa: outro.lefa, logo: outro.logo, seconds: outro.lefa ? outroFrames(s.fps) / s.fps : 0 } } : {}) };
   const settings: ExportJobSettings = { ...cleanSettings({}, i.kind, i.format)!, smaller: i.quality === '720p', v2 };
   const modelRevisionId = src.assets.find((a) => a.kind === 'model' && used.has(a.id))?.revisionId ?? null;
   const r = await reserveJob(userId, { projectId: src.project.work?.id ?? null, revisionId: modelRevisionId, kind: i.kind, format: i.format, aspect: i.aspect, settings, mediaProjectId: src.project.id,
@@ -141,7 +163,7 @@ export async function retryProjectExport(userId: string, jobId: unknown, o: { qu
   if (!j || !v2 || !j.media_project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
   const quality = (EXPORT_QUALITIES as readonly unknown[]).includes(o.quality) ? o.quality as ExportQuality : v2.quality;
-  return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}) },
+  return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}), ...(v2.outro && j.kind === 'video' ? { outro: { lefa: v2.outro.lefa, logo: v2.outro.logo } } : {}) },
     j.snapshot ? { snapshot: j.snapshot, projectRevision: v2.projectRevision } : null);
 }
 

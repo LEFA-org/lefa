@@ -247,6 +247,8 @@ export type Box = { x: number; y: number; w: number; h: number };
  * 여기에 없는 비율은 box에서 다시 놓는다 (reflow.ts reflowSnapshot). 글자 · 얹은 것(overlay)만
  */
 export type AspectBoxes = Partial<Record<MediaAspect, Box>>;
+export const CLIP_SHAPES = ['rect', 'ellipse', 'lefa-mark'] as const;
+export type ClipShape = (typeof CLIP_SHAPES)[number];
 export type Clip = {
   id: string; type: TrackType;
   startFrame: number; durationFrames: number;
@@ -268,7 +270,8 @@ export type Clip = {
   text: { binding: TextBinding; content: string } | null;
   textStyle: TextStyle | null;
   assetId: string | null;
-  shape: 'rect' | 'ellipse' | null;
+  /** 'lefa-mark' = 엔딩 카드의 Lefa 로고 (media-outro-config LEFA_MARK — 글자 색으로 한 색 칠한다). 엔딩 카드(withOutro)만 쓴다 */
+  shape: ClipShape | null;
   audioGain: number; muted: boolean;
   /**
    * 음원의 볼륨 점 (Fine-tune 슬라이스 D — 선택 필드 · 판 그대로, ./gain-keys): frame은 클립 시작 기준 0..durationFrames에서 엄격히 늘어나고, gain은 클립 볼륨(audioGain)에 대한 비율 0..1.
@@ -598,7 +601,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   });
   if (x.textAnim !== undefined) checkTextAnim(c, `${p}.textAnim`, x.textAnim);
   c.nullable(x.assetId, () => c.str(`${p}.assetId`, x.assetId, true));
-  c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, ['rect', 'ellipse'] as const));
+  c.nullable(x.shape, () => c.oneOf(`${p}.shape`, x.shape, CLIP_SHAPES));
   c.num(`${p}.audioGain`, x.audioGain, { min: 0, max: 2 }); c.bool(`${p}.muted`, x.muted); c.bool(`${p}.locked`, x.locked);
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
   if (x.gainKeys !== undefined) checkGainKeys(c, `${p}.gainKeys`, x.gainKeys, typeof x.durationFrames === 'number' ? x.durationFrames : 0);

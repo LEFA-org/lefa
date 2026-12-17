@@ -9,6 +9,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { exportReady, exportSettled, openExport, startExport } from '../export-panel.mjs';
 import { toSource, sourceContinue } from '../lib.mjs';
+import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 
 const RUN = Date.now().toString(36);
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -36,7 +37,7 @@ export default {
     };
     /** 패널 안에서 보이는 조작의 크기 (가장 작은 높이 · 그 이름) */
     const smallest = (page) => page.evaluate(() => {
-      const els = [...document.querySelectorAll('[data-testid=export-panel] [role=dialog] :is(button, a[href], input, select, [role=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; });
+      const els = [...document.querySelectorAll('[data-testid=export-panel] [role=dialog] :is(button, a[href], input:not(.ult-choice__input), label.ult-choice, select, [role=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; });
       return els.map((e) => ({ h: Math.round(e.getBoundingClientRect().height), name: (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 40) })).sort((x, y) => x.h - y.h)[0] ?? null;
     });
     const focused = (page) => page.evaluate(() => {
@@ -156,7 +157,7 @@ export default {
     await panel(p).getByRole('heading', { name: 'Your video is ready' }).waitFor();
     const vid = await download(p);
     const v = vid.info; const dims = v?.format === 'mp4' ? v.video : v;
-    expect(dims?.width === 720 && dims?.height === 720 && Math.abs((v.durationSec ?? 0) - 10) < 0.3, `video ${JSON.stringify(v)}`);
+    expect(dims?.width === 720 && dims?.height === 720 && Math.abs((v.durationSec ?? 0) - (10 + OUTRO_CONFIG.seconds)) < 0.3, `video ${JSON.stringify(v)}`);
     await axe(p, 'dark panel (ready video)');
     await shot(p, 'ready-video');
     // Back to editing = 닫기 → 편집기

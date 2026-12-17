@@ -5,6 +5,7 @@
 // 이 파일은 그 상태를 캔버스에 칠한다 (숫자는 @api/lib/media-export/render-plan, 테스트는 apps/api/test/media-export-render-plan)
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, canEncodeAudio, type AudioCodec, type VideoCodec } from 'mediabunny';
 import { MEDIA_CONFIG, type MediaAspect, type MediaBackground, type MediaFormat } from '@api/lib/media-config';
+import { LEFA_MARK } from '@api/lib/media-outro-config';
 import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { BitmapCache, maxMediaZoom } from '@api/lib/media-export/photo-decode';
 import { boxRect, containRect, creditLine, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
@@ -181,12 +182,25 @@ function paintOverlay(c: Ctx, size: Size, o: OverlayState, l: Loaded) {
     const img = l.images.get(o.assetId);
     // 로고 · 그림은 자르지 않고 상자 안에 다 보이게 (미리보기 object-fit: contain과 같다)
     if (img) { const q = containRect({ width: img.width, height: img.height }, r); c.drawImage(img, q.x, q.y, q.w, q.h); }
+  } else if (o.kind === 'shape' && o.shape === 'lefa-mark') {
+    // 엔딩 카드의 Lefa 로고: 로고 컴포넌트와 같은 그림 데이터(LEFA_MARK)를 글자 색 한 색으로, 상자 안에 정사각으로
+    turnAboutCentre(c, r, o.rotationDeg);
+    paintLefaMark(c, r, o.textStyle?.color ?? '#fff');
   } else if (o.kind === 'shape') {
     turnAboutCentre(c, r, o.rotationDeg);
     c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath();
     if (o.shape === 'ellipse') c.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2); else c.rect(r.x, r.y, r.w, r.h);
     c.fill();
   }
+  c.restore();
+}
+
+/** Lefa 로고를 한 색으로 (LEFA_MARK의 막대 + 점). 상자 안 가운데에 정사각으로 */
+function paintLefaMark(c: Ctx, r: { x: number; y: number; w: number; h: number }, color: string) {
+  const k = Math.min(r.w, r.h) / LEFA_MARK.size;
+  c.save(); c.translate(r.x + (r.w - LEFA_MARK.size * k) / 2, r.y + (r.h - LEFA_MARK.size * k) / 2); c.scale(k, k);
+  c.fillStyle = color; c.fill(new Path2D(LEFA_MARK.bar));
+  c.beginPath(); c.arc(LEFA_MARK.dot.cx, LEFA_MARK.dot.cy, LEFA_MARK.dot.r, 0, Math.PI * 2); c.fill();
   c.restore();
 }
 

@@ -9,6 +9,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { openExport, startExport } from '../export-panel.mjs';
 import { toSource, sourceContinue } from '../lib.mjs';
+import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 
 const RUN = Date.now().toString(36);
 // 휴대폰 문맥은 iPhone UA로 — capability가 "이 기기"(mobile)로 본다
@@ -120,8 +121,8 @@ export default {
     const v = vid.info; const dims = v?.format === 'mp4' ? v.video : v;
     expect((v?.format === 'mp4' && v.video?.codec === 'avc1') || (v?.format === 'webm' && /V_VP[89]/.test(v.codec ?? '')), `video: ${JSON.stringify(v)}`);
     expect(dims?.width === 720 && dims?.height === 720 && vid.size > 10000, `video size ${vid.size} bytes, ${dims?.width}×${dims?.height}`);
-    expect(Math.abs((v.durationSec ?? 0) - 10) < 0.3, `video length ${v.durationSec}`);
-    if (v.format === 'mp4') expect(v.video.frames === 240, `MP4 frames: ${v.video.frames}`);
+    expect(Math.abs((v.durationSec ?? 0) - (10 + OUTRO_CONFIG.seconds)) < 0.3, `video length ${v.durationSec} (10 s + the ending card)`);
+    if (v.format === 'mp4') expect(v.video.frames === Math.round((10 + OUTRO_CONFIG.seconds) * 24), `MP4 frames: ${v.video.frames}`);
     // 영상의 한 장면도 비어 있지 않다 (재생기에서 1초 지점)
     const frame = await p.getByTestId('export-result').evaluate(async (el) => {
       el.muted = true; el.currentTime = 1; await new Promise((r) => el.addEventListener('seeked', r, { once: true }));

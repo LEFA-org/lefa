@@ -26,6 +26,7 @@ import type { load } from '@api/loaders/studio-media-project-job';
 import { exportPanelHref } from './ExportPanel';
 import { ApplyToWork } from './ApplyToWork';
 import { CarouselResult, type CarouselFiles } from './CarouselResult';
+import { CaptionCard } from './CaptionCard';
 import { asZip, slidesFromZip } from '@/lib/media/carousel';
 import { carouselSlides } from '@api/lib/media-scene/photo-p3';
 import { sceneName } from '@/lib/media/scene-name';
@@ -244,6 +245,9 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
       {!still && file && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
     </div>
   ) : missing ? <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert> : null;
+  // 복사용 캡션 (영상만): 작품명(작품이 없으면 프로젝트 이름) · 주소는 공개한 작품일 때만 (이 작업에 얼린 스냅샷 — 없는 예전 작업은 지금 스냅샷)
+  const snap = frozen ?? source.snapshot;
+  const captionBox = !still && !carousel && (file || saved) && <CaptionCard key={job.id} title={snap.work.title?.trim() || p.title} link={snap.work.link ?? null} panel={panel} />;
   const storage = !carousel && (file || missing) && <SaveToAccount jobId={job.id} blob={file?.blob ?? null} name={name} saved={saved} space={space} onChanged={refresh} saver={applyHere && !panel ? saver : undefined} />;
   const applyBox = applyHere && (file || missing || saved) && (panel
     ? <LinkButton href={`${project}/exports/${job.id}`} size="lg" full icon={<ImageIcon size={16} />} data-testid="apply-open-page">{t('Use it in {work}', { work: apply!.work.title })}</LinkButton>
@@ -313,7 +317,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
         </div>
         {rendering && <>{stepList}{keepOpen}<p className="lf-caption">{t('Cancelled and failed exports don’t count toward your monthly limit.')}</p></>}
         {elsewhereBox}
-        {phase === 'succeeded' && <>{fontNote}{downloadRow}{storage}{applyBox}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
+        {phase === 'succeeded' && <>{fontNote}{downloadRow}{captionBox}{storage}{applyBox}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
         {failedBox}
         {version}
       </div>
@@ -379,6 +383,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
             {downloadRow}
             {videoNote}
           </section>
+          {captionBox}
           {applyBox}
           {storage}
           <section className="lf-mpanel" aria-labelledby="mj-next">

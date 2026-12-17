@@ -89,3 +89,23 @@
   .lf-mxj .lf-mjob__side .ult-button { min-height: 44px; }
   .lf-mxo__item { min-height: 64px; }
 }
+
+/* ── 엔딩 묶음 (FT-MI-O1 · O1b · O1c · OM1): 옵션 칸과 카드 정지 그림이 나란히, 휴대폰은 같은 줄에서 그림을 줄인다 */
+.lf-mx__ending-row { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.lf-mx__ending-opts { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lf-mx__ending-opts label { min-height: 32px; align-items: center; }
+.lf-mx__ending-note { margin: 4px 0 0; }
+.lf-mx__ending-link { align-self: flex-start; margin: 2px 0 0 -8px; }
+.lf-mx__ending-still { flex: none; display: block; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: 8px; background: #0c0c0d; transition: opacity .15s; }
+.lf-mx__ending-still canvas { display: block; }
+.lf-mx__ending-still[data-dim] { opacity: .4; }
+@media (max-width: 760px) {
+  .lf-mx__ending-opts label { min-height: 48px; }
+  .lf-mx__ending-link { min-height: 48px; }
+}
+
+/* ── 복사용 캡션 (FT-MI-O3 · OM1b) */
+.lf-mx__caption { display: flex; flex-direction: column; gap: 10px; }
+.lf-mx__caption textarea { width: 100%; min-height: 120px; resize: vertical; }
+.lf-mx__caption [data-copied] { color: var(--color-feedback-success); }
+@media (max-width: 760px) { .lf-mx__caption .ult-button { min-height: 48px; } }
