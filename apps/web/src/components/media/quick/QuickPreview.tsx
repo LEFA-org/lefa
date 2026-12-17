@@ -16,6 +16,7 @@ import { drawMedia } from '@/lib/media/draw-media';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
 import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, retouchBaseKey, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 import { retouchCanvas } from '@/lib/media/retouch-paint';
+import { postCanvas } from '@/lib/media/post-paint';
 import { publishRetouchBase, registerRetouchRedraw, retouchBaseWanted } from '@/lib/media/retouch-tiles';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
@@ -164,6 +165,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     if (still && drawn && retouchBaseWanted()) publishRetouchBase(c, retouchBaseKey(snapshot), e.kind === 'media' ? 'photo' : 'model');
     // 이미지 보정(Retouch): 배경 + 사진 · 3D까지 그린 직후 (글자 · 로고는 이 캔버스 위 DOM이라 보정을 받지 않는다) — 내보내기(scene-render paintFrame)와 같은 함수
     if (e.retouch) { try { retouchCanvas(ctx, s, e.retouch); } catch (err) { console.warn('Retouch could not read the preview', err); } }
+    // 프레임 후처리(S6): 비네트 · 그레인 · 플래시 — 보정 다음 (내보내기 paintFrame과 같은 자리 · 같은 함수 · 같은 evaluate().post 값). 글자는 캔버스 위 DOM이라 받지 않는다
+    if (e.post) postCanvas(ctx, s, e.post);
   };
   const drawRef = useRef(draw); drawRef.current = draw;
   useEffect(() => registerRetouchRedraw(() => drawRef.current()), []);

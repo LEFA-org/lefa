@@ -16,6 +16,7 @@ import { audioEvents } from '@api/lib/media-scene/audio-events';
 import { scheduleSfx } from './sfx-synth';
 import { BACKGROUNDS } from './labels';
 import { retouchCanvas } from './retouch-paint';
+import { postCanvas } from './post-paint';
 import { loadModel, type LoadedModel } from './model';
 import { drawMedia } from './draw-media';
 import { decodePhoto } from './photo-bitmap';
@@ -236,6 +237,8 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
   }
   // 이미지 보정(Retouch): 배경 + 사진 · 3D까지 그린 직후, 글자 · 로고 전 — 미리보기(QuickPreview.draw)와 같은 자리 · 같은 함수
   if (fs.retouch) retouchCanvas(c, size, fs.retouch);
+  // 프레임 후처리(S6): 비네트 · 그레인 · 플래시 — 보정 다음, 글자 전. 알파는 그대로 두고(source-atop) 투명 PNG에도 같다. 미리보기(QuickPreview.draw)와 같은 함수
+  if (fs.post) postCanvas(c, size, fs.post);
   for (const o of fs.overlays) paintOverlay(c, size, o, l);
   if (l.credit) paintCredit(c, size, l.credit, fs.environment.background, l.aspect);
 }
@@ -290,7 +293,8 @@ export async function renderSamples(run: ProjectRun, frames: number[], size: Siz
     for (const f of frames) {
       check();
       const fs = evaluate(run.snapshot, f, l.ctx); if (!fs) continue;
-      await paintFrame(c, size, fs, l, run.snapshot.fps, scratch, true);
+      const { post: _post, ...plain } = fs; void _post; // 품질 점검은 구도 · 글자 · 모델 윤곽을 본다 — 후처리(그레인 · 플래시)는 점검 결과에 영향을 주지 않는다
+      await paintFrame(c, size, plain, l, run.snapshot.fps, scratch, true);
       const m = fs.kind === 'model' && fs.model?.assetId ? l.models.get(fs.model.assetId) : null;
       let alpha: ImageData | null = null;
       if (m) { mc.clearRect(0, 0, size.width, size.height); mc.drawImage(m.viewer.renderer.domElement, 0, 0, size.width, size.height); alpha = mc.getImageData(0, 0, size.width, size.height); }

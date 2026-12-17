@@ -982,6 +982,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   });
   const placed: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) && tracks.length === existing.tracks.length ? existing.tracks : tracks,
     ...(existing.brand !== undefined ? { brand: existing.brand } : {}), // 적용한 브랜드(글자 · 로고와 함께 남는다)
+    ...(existing.post ? { post: existing.post } : {}), // 프레임 후처리(S6)도 남는다 (사람이 켠 값)
     ...(existing.retouch ? { retouch: existing.retouch } : {}), // 이미지 보정(Retouch)도 남는다 (안전망 — 새 스냅샷을 만들 때 선택 필드가 떨어지지 않게)
     ...(existing.markers?.some((m) => m.frame < built.snapshot.durationFrames) ? { markers: existing.markers.filter((m) => m.frame < built.snapshot.durationFrames) } : {}), // 사용자 마커(나만 보는 표시)는 템플릿을 바꿔도 남는다 — 새 길이 밖의 것만 뺀다
     ...keptDirection(existing, built.snapshot) };
