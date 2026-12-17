@@ -26,6 +26,7 @@ import { TEXT_STYLE_CONFIG, type TextAnim } from '../media-text-style-config';
 import { elementBox } from './media-clip';
 import { reflowSnapshot } from './reflow';
 import { CTA_TRACK, endingSpan, protectInfo, protectLast } from './ending';
+import { carriedDirection } from './direction-carry';
 import { fitsOnTrack, lineHeightFrac, refitMovedBoxes } from './text-edit';
 import { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf, type Slot } from './title-slot';
 export { SLOT_STYLE, textRulesOf, titleLinesIn, titleNeededLines, titleSlotLines, titleSlotLinesOf } from './title-slot';
@@ -33,7 +34,12 @@ import { endingLinkBox, linkBox, linkNeededLines } from './text-home';
 export { linkBox, linkNeededLines } from './text-home';
 
 /** 지금 템플릿 (목록 · 공개 화면). 디렉터 레시피 중 detail-shorts · gallery-walk는 지운 것 (템플릿 통합 B — 모델 투어의 배치 · 첫 컷) */
-export type MediaTemplateSlug = 'cinematic-reveal' | 'instructions-promo-light' | Exclude<DirectorRecipe, RetiredTemplateSlug> | PhotoTemplateSlug;
+export type MediaTemplateSlug = TemplateRegistrySlug;
+// 등록부(template-registry)가 옛 4종 · 디렉터 레시피 · 사진 템플릿을 모두 담는다 — 하나라도 빠지면 컴파일 오류 (새 템플릿은 등록부에 한 줄)
+const _registryCoversKnown: ('cinematic-reveal' | 'instructions-promo-light' | Exclude<DirectorRecipe, RetiredTemplateSlug> | PhotoTemplateSlug) extends TemplateRegistrySlug ? true : never = true; void _registryCoversKnown;
+import type { TemplateRegistrySlug } from './template-registry';
+import type { QualityRule } from './quality';
+import type { AtmosphereSlug, FeelSlug } from '../media-template-v3-config';
 import { TEMPLATE_ALIASES, isRetiredTemplate as isRetired, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
 export { CURRENT_TEMPLATE_SLUGS, TEMPLATE_ALIASES, resolveTemplateSlug, type RetiredTemplateSlug } from './template-aliases';
 export type MediaTemplatePurpose = 'showcase' | 'build' | 'instructions' | 'technical';
@@ -61,7 +67,27 @@ export type MediaTemplate = {
   photoFirst?: true; durationMaxS?: number;
   /** 카드에 "{a}–{b} scenes"로 적을 때의 위쪽 끝 (점 수에 따라 장면 수가 바뀌는 Detail Reveal — 실물 창작자 P2) */
   scenesMax?: number;
+  // ── 템플릿 개편 메타 (S1 — 모두 선택, JSON만). 안 채우면 지금과 똑같이 동작한다 (아래 templateMetaOf의 기본값이 현재 동작)
+  /** 추천 Mood · Feel · Variant. 사람이 고르기 전의 템플릿 모습이다 — 스냅샷에는 사람이 고른 값만 저장하고, 이것은 템플릿을 만들 때 장면에 굽는다 */
+  defaults?: TemplateDefaults;
+  /** 고를 수 있는 Variant (이름은 영어 키 — 화면이 t()로). defaults.variant는 이 안의 것이다 */
+  variants?: TemplateVariant[];
+  /** 내보내기 패널의 엔딩 크레딧 기본 체크. 없으면 'on'(전역 기본 OUTRO_CONFIG.defaultOn). 루프는 'off' */
+  outroDefault?: 'on' | 'off';
+  /** 품질 점검 예외: 이 템플릿에서는 끄는 규칙 (예: 글자 · 엔딩이 없는 루프의 ending · rhythm) */
+  checks?: { skip?: QualityRule[] };
+  /** 갤러리 · 공개 화면에 보이는지. 없으면 true. 'v3' = MEDIA_TEMPLATES_V3가 켜졌을 때만, false = 목록에 안 나오고 열기만 된다 */
+  listed?: boolean | 'v3';
+  /** 루프 영상 (첫 프레임과 끝이 이어진다 — 이음새 검사 · 엔딩 끔 안내) */
+  loop?: true;
 };
+export type TemplateVariant = { slug: string; name: string };
+export type TemplateDefaults = { atmosphere?: AtmosphereSlug; feel?: FeelSlug; variant?: string };
+/** 템플릿 메타를 기본값으로 채운 것 (안 채운 템플릿 = 지금 동작: 추천 없음 · Variant 없음 · 엔딩 켬 · 점검 예외 없음 · 보임 · 루프 아님) */
+export type TemplateMeta = { defaults: TemplateDefaults; variants: readonly TemplateVariant[]; outroDefault: 'on' | 'off'; skipChecks: readonly QualityRule[]; listed: boolean | 'v3'; loop: boolean };
+export function templateMetaOf(t: Pick<MediaTemplate, 'defaults' | 'variants' | 'outroDefault' | 'checks' | 'listed' | 'loop'> | null | undefined): TemplateMeta {
+  return { defaults: t?.defaults ?? {}, variants: t?.variants ?? [], outroDefault: t?.outroDefault ?? 'on', skipChecks: t?.checks?.skip ?? [], listed: t?.listed ?? true, loop: t?.loop === true };
+}
 
 const MUSIC_NEED = { kind: 'music', label: 'Music isn’t included', optional: true, note: 'Add music you own or have permission to use.' } as const;
 const PART_GROUPS_NEED = { kind: 'part-groups', label: 'Submodels or build steps', optional: true, note: 'Details are picked from them. Without them, the video shows the whole model.' } as const;
@@ -309,6 +335,19 @@ export function retiredTemplateOf(slug: string | null | undefined): { slug: Reti
 const PAST_VERSIONS: Partial<Record<string, PastSlug[]>> = { 'cinematic-reveal': ['cinematic-reveal-v1'] };
 /** 지금 템플릿 (옛 slug는 옮겨 간 템플릿) — 이름 · 목적 · 갤러리 강조 · 디렉터인지 */
 export const findTemplate = (slug: string): MediaTemplate | null => { const to = resolveTemplateSlug(slug); return to ? MEDIA_TEMPLATES.find((t) => t.slug === to)! : null; };
+/**
+ * 갤러리 · 공개 화면에 보이는 템플릿 (MEDIA_TEMPLATES 순서 그대로). 플래그(MEDIA_TEMPLATES_V3)가 꺼져 있으면 개편 전의 10개와 정확히 같다.
+ * 열기 · 이름표 · 템플릿 바꾸기는 이것이 아니라 findTemplate · resolveTemplateSlug를 쓴다 (저장된 프로젝트는 목록에 없어도 열린다)
+ */
+export const listedTemplates = (o: { v3: boolean }): MediaTemplate[] =>
+  MEDIA_TEMPLATES.filter((t) => { const l = templateMetaOf(t).listed; return l === true || (l === 'v3' && o.v3); });
+/** 새 프로젝트를 이 템플릿으로 만들 수 있는지: 개편 플래그 뒤의 템플릿(listed 'v3')은 플래그가 켜졌을 때만. 열기 · 저장은 이것을 보지 않는다. slug는 하이픈형 · 밑줄형 모두 */
+export const templateUsable = (slug: string, o: { v3: boolean }): boolean => { const t = findTemplate(slug.replace(/_/g, '-')); return !t || templateMetaOf(t).listed !== 'v3' || o.v3; };
+/** 이 템플릿으로 내보낼 때 엔딩 크레딧의 기본 체크 (템플릿 메타 — 모르는 slug · 옛 slug는 켬) */
+export const outroDefaultOn = (slug: string | null | undefined): boolean => templateMetaOf(findTemplate(slug ?? '')).outroDefault === 'on';
+/** 이 템플릿에서 품질 점검이 끄는 규칙 */
+export const skippedChecksOf = (slug: string | null | undefined): readonly QualityRule[] => templateMetaOf(findTemplate(slug ?? '')).skipChecks;
+export const isLoopTemplate = (slug: string | null | undefined): boolean => templateMetaOf(findTemplate(slug ?? '')).loop;
 /** 이 스냅샷을 만든 템플릿 그대로 (옛 slug면 지운 템플릿의 정의) — 그 템플릿이 둔 배경 · 장면 길이를 알아볼 때. 모르면 null */
 export const sourceTemplate = (slug: string | null | undefined): MediaTemplate | null =>
   (MEDIA_TEMPLATES.find((t) => t.slug === slug) ?? (RETIRED_TEMPLATES.find((t) => t.slug === slug) as MediaTemplate | undefined)) ?? null;
@@ -967,10 +1006,11 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
 function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<ProjectSnapshot, 'direction'> | Record<string, never> {
   if (!existing.direction && !built.direction) return {};
   // 변환 중에 만든 표시는 다시 적용하면 지운다 (결정 9 — 새 템플릿은 지금 모델로 만든다)
-  const { shots: _s, poi: _p, builtWhileConverting: _b, tourLayout, ...mine } = existing.direction ?? { frontYawDeg: null };
-  void _s; void _p; void _b;
+  // 남는 것 = DIRECTION_CARRY의 carry (정면 · 스타일 · Mood · Feel · 효과음 · 조립 스위치). 샷 계획 · 디테일 · 변환 중 표시 · 투어 배치는 새 템플릿의 것
+  const mine: ProjectDirection = carriedDirection(existing.direction);
   // 투어 배치는 투어에만 (다른 템플릿으로 바꾸면 지운다)
-  if (tourLayout && built.templateSlug === 'hero-reveal') (mine as ProjectDirection).tourLayout = tourLayout;
+  const tourLayout = existing.direction?.tourLayout;
+  if (tourLayout && built.templateSlug === 'hero-reveal') mine.tourLayout = tourLayout;
   return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
     ...(built.direction?.visualBuild !== undefined ? { visualBuild: built.direction.visualBuild } : {}),
     ...(built.direction?.buildFirst !== undefined ? { buildFirst: built.direction.buildFirst } : {}) } };

@@ -1,7 +1,11 @@
 // Media Lab 템플릿 통합 A (순수, DB 없음): 별칭표 · 시네마틱 쇼케이스 "Build the model first" · 옛 프로젝트의 템플릿 바꾸기(제목이 둘이 되지 않는다) · 토스트 문구
 import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../web/src/i18n';
-import { DEFAULT_TEMPLATE, cleanCreate, currentTemplate, isTemplateSlug, startMode, templateOf } from '../src/lib/media-project-config';
+import { DEFAULT_TEMPLATE, DIRECTOR_TEMPLATES, PHOTO_TEMPLATES, TEMPLATES, cleanCreate, currentTemplate, isTemplateSlug, startMode, templateOf } from '../src/lib/media-project-config';
+import { CURRENT_TEMPLATE_SLUGS } from '../src/lib/media-scene/template-aliases';
+import { TEMPLATE_REGISTRY } from '../src/lib/media-scene/template-registry';
+import { listedTemplates, outroDefaultOn, skippedChecksOf, isLoopTemplate, templateMetaOf, templateUsable } from '../src/lib/media-scene/templates';
+import { MEDIA_TEMPLATES as PUBLIC_TEMPLATES, mediaTemplate, publicTemplates } from '../src/lib/media-templates-public';
 import { projectTemplateSlug } from '../src/lib/media-project-save';
 import { previewTemplateSwitch } from '../src/lib/media-quick';
 import {
@@ -151,5 +155,78 @@ describe('S0 toast: only the template name', () => {
     for (const lang of ['ko', 'ja'] as const) for (const k of ['Satisfying Build', 'Technical Showcase Light', 'This project used {name}', 'Build the model first', 'Opening'])
       expect(CATALOGS[lang][k], `${lang} ${k}`).toBeTruthy();
     expect(CATALOGS.ko['This project used {name}']).not.toContain('(으)');
+  });
+});
+
+// ── 템플릿 개편 S1: slug 등록부 한 곳 + 템플릿 메타 + 플래그 뒤의 목록
+const TEN = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel'];
+const under = (s: string) => s.replace(/-/g, '_');
+
+describe('template registry: the three places agree (template overhaul S1)', () => {
+  it('MEDIA_TEMPLATES, the alias table and the project column tables all come from the one registry, in the same order', () => {
+    const reg = TEMPLATE_REGISTRY.map((t) => t.slug as string);
+    expect(MEDIA_TEMPLATES.map((t) => t.slug as string)).toEqual(reg); // ① 정의 목록 (이름 · 장면은 따로 들고 있어서 여기서 맞춰 본다)
+    expect([...CURRENT_TEMPLATE_SLUGS] as string[]).toEqual(reg); // ② 별칭표의 지금 slug
+    // ③ 프로젝트 열(밑줄형) 표: showcase · instructions + 디렉터 + 사진
+    const column = [TEMPLATES.showcase.slug, ...Object.keys(DIRECTOR_TEMPLATES).filter((k) => k === 'hero_reveal'), TEMPLATES.instructions.slug, ...Object.keys(DIRECTOR_TEMPLATES).filter((k) => k !== 'hero_reveal'), ...Object.keys(PHOTO_TEMPLATES)];
+    expect([...column].sort()).toEqual(reg.map(under).sort());
+    for (const e of TEMPLATE_REGISTRY) {
+      const t = MEDIA_TEMPLATES.find((x) => x.slug === e.slug)!;
+      expect(t.name, e.slug).toBe(e.name); expect(t.purpose, e.slug).toBe(e.purpose);
+      expect(!!t.director, `${e.slug} director`).toBe(e.family === 'director'); expect(!!t.photoFirst, `${e.slug} photo`).toBe(e.family === 'photo');
+      expect(isTemplateSlug(under(e.slug)), e.slug).toBe(true); // 만들 수 있다
+      expect(templateOf(under(e.slug)).purpose, e.slug).not.toBe('blank'); // 저장된 열은 빈 프로젝트로 열리지 않는다
+      expect(resolveTemplateSlug(e.slug), e.slug).toBe(e.slug);
+    }
+    expect(TEMPLATES.showcase).toEqual({ slug: 'cinematic_reveal', name: 'Cinematic Showcase' });
+    expect(TEMPLATES.instructions).toEqual({ slug: 'instructions_promo_light', name: 'Instructions Promo' });
+    expect(Object.keys(DIRECTOR_TEMPLATES)).toEqual(['hero_reveal', 'assembly_preview']);
+    expect(Object.keys(PHOTO_TEMPLATES)).toEqual(['build_timelapse', 'before_after', 'detail_reveal', 'final_brick', 'technique_tutorial', 'photo_carousel']);
+  });
+
+  it('an unknown slug still opens as a blank project (saved projects and old tests are untouched)', () => {
+    for (const odd of ['nope', 'exploded_view', 'exploded-view', 'constructor', '']) {
+      expect(templateOf(odd), odd).toMatchObject({ purpose: 'blank', slug: 'blank' });
+      expect(startMode(odd), odd).toBe('advanced');
+    }
+  });
+});
+
+describe('template meta defaults and the V3 flag (template overhaul S1)', () => {
+  it('with the flag off, the listed templates are exactly today’s ten, in order — and the same with it on while no new template exists', () => {
+    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
+    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual(TEN);
+    expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES);
+    expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview']);
+    expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual(PUBLIC_TEMPLATES.map((t) => t.slug));
+  });
+
+  it('a template that leaves every meta field out behaves as today: no recommendation, no variants, ending on, no check skipped, listed, not a loop', () => {
+    for (const t of MEDIA_TEMPLATES) {
+      for (const k of ['defaults', 'variants', 'outroDefault', 'checks', 'listed', 'loop'] as const) expect(t[k], `${t.slug}.${k}`).toBeUndefined();
+      expect(templateMetaOf(t), t.slug).toEqual({ defaults: {}, variants: [], outroDefault: 'on', skipChecks: [], listed: true, loop: false });
+      expect(outroDefaultOn(t.slug), t.slug).toBe(true); expect(skippedChecksOf(t.slug), t.slug).toEqual([]); expect(isLoopTemplate(t.slug), t.slug).toBe(false);
+      expect(templateUsable(t.slug, { v3: false }), t.slug).toBe(true);
+    }
+    // 모르는 · 옛 slug도 지금처럼 (엔딩 켬 · 점검 예외 없음)
+    for (const s of [null, undefined, '', 'nope', 'satisfying-build']) { expect(outroDefaultOn(s), String(s)).toBe(true); expect(skippedChecksOf(s), String(s)).toEqual([]); expect(isLoopTemplate(s), String(s)).toBe(false); }
+    expect(templateUsable('blank', { v3: false })).toBe(true);
+  });
+
+  it('listed: "v3" hides a template until the flag is on, listed: false never lists it — but both still open by slug', () => {
+    const base = MEDIA_TEMPLATES[0]!;
+    const loop = { ...base, slug: 'cinematic-reveal' as const, name: 'Probe', listed: 'v3' as const, loop: true as const, outroDefault: 'off' as const, checks: { skip: ['ending', 'rhythm'] as ('ending' | 'rhythm')[] } };
+    const hidden = { ...base, name: 'Hidden probe', listed: false as const };
+    // 정의 목록은 읽기 전용 모양이지만 같은 배열이다 — 시험용으로 잠깐 넣고 되돌린다
+    const was = [...MEDIA_TEMPLATES];
+    try {
+      MEDIA_TEMPLATES.splice(0, MEDIA_TEMPLATES.length, loop, hidden, ...was.slice(1));
+      expect(listedTemplates({ v3: false }).map((t) => t.name)).toEqual(was.slice(1).map((t) => t.name));
+      expect(listedTemplates({ v3: true }).map((t) => t.name)).toEqual(['Probe', ...was.slice(1).map((t) => t.name)]);
+      expect(templateUsable('cinematic-reveal', { v3: false })).toBe(false); expect(templateUsable('cinematic_reveal', { v3: true })).toBe(true);
+      expect(templateMetaOf(loop)).toMatchObject({ outroDefault: 'off', skipChecks: ['ending', 'rhythm'], loop: true, listed: 'v3' });
+    } finally { MEDIA_TEMPLATES.splice(0, MEDIA_TEMPLATES.length, ...was); }
+    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
+    expect(mediaTemplate('hero-reveal')?.slug).toBe('hero-reveal'); expect(mediaTemplate('build-timelapse')).toBeNull(); expect(mediaTemplate('nope')).toBeNull();
   });
 });

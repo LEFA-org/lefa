@@ -4,3 +4,7 @@ export const mediaV2On = () => mediaLabOn() && process.env.MEDIA_LAB_V2 === '1';
 // Media Lab 통째(소개 · 샘플 체험 · Studio › Media · 액션). 기본 켜짐 — MEDIA_LAB=0이면 모든 Media 경로가 404이고 메뉴 · 링크도 숨는다.
 // 이미 내보낸 영상의 짧은 주소(/r/…)와 Ops › Media는 이 스위치와 상관없이 연다
 export const mediaLabOn = () => process.env.MEDIA_LAB !== '0';
+// 템플릿 개편 V3(새 3D 템플릿 · Make it yours 5묶음, 계약서 LEFA_Media_Template_Overhaul_Contract) — 기본으로 꺼 둔다, MEDIA_TEMPLATES_V3=1로 켠다.
+// 꺼져 있으면 갤러리 · 공개 템플릿 화면 · 만들기가 지금 그대로다(새 slug는 목록에 없고 만들 수 없다). 새 slug로 이미 저장된 프로젝트를 여는 것은 플래그와 상관없다.
+// MEDIA_LAB_V2가 꺼져 있으면 이 스위치는 의미가 없다
+export const mediaTemplatesV3On = () => mediaV2On() && process.env.MEDIA_TEMPLATES_V3 === '1';

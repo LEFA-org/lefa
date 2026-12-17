@@ -21,8 +21,8 @@ import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
 import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, isProjectKind, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectKind, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
-import { assetInUse, forgetAsset, isDay, type ProjectSnapshot } from './media-scene';
-import { mediaV2On } from './media-v2';
+import { assetInUse, forgetAsset, isDay, templateUsable, type ProjectSnapshot } from './media-scene';
+import { mediaTemplatesV3On, mediaV2On } from './media-v2';
 import { ENTRY_PHOTOS_GONE, ENTRY_PRESETS, cleanEntry, cleanMediaIds } from './media-entry-config';
 import { validAppliedBrand, type AppliedBrand } from './media-scene/brand-data';
 import { parseAudioBeats, type AudioBeats } from './media-scene/beats';
@@ -347,6 +347,8 @@ async function removeHiddenWorks(userId: string, ids: string[]) {
 export async function createProject(userId: string, raw: CreateInput, files?: FormData | null): Promise<ProjectResult<{ id: string; warnings: string[]; hevc?: string[] }>> {
   const c = cleanCreate(raw);
   if ('error' in c) return { error: c.error, code: 'BAD_INPUT' };
+  // 템플릿 개편 플래그가 꺼져 있으면 새 템플릿으로는 만들 수 없다 (이미 저장된 프로젝트를 여는 것은 상관없다)
+  if (!templateUsable(c.input.template, { v3: mediaTemplatesV3On() })) return { error: 'That template isn’t available.', code: 'BAD_INPUT' };
   const rude = contentError(c.input.title);
   if (rude) return { error: rude, code: 'BAD_INPUT' };
   if (await projectsFull(userId, db)) return PROJECTS_LIMIT; // 사진을 올리기 전에 먼저

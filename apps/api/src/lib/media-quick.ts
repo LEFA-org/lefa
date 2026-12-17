@@ -19,6 +19,7 @@ export {
 } from './media-scene/closing-line';
 import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
 import type { TourOptions } from './media-scene/director';
+import { carriedDirection } from './media-scene/direction-carry';
 import type { DirectorSpot } from './media-scene/director-data';
 
 /** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */
@@ -422,8 +423,9 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
     cameraTrack: media ? { preset: null, options: { ...DEFAULT_CAMERA_OPTIONS }, keyframes: [] } : { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target }, keyframes: [] },
   });
   // 템플릿의 샷 계획 · 디테일 칸 · 보여주기용 조립은 빈 모습에 없다 (정면 · 스타일은 사람이 고른 것이라 남는다)
-  const { shots: _s, poi: _p, visualBuild: _v, buildFirst: _b, tourLayout: _l, ...dir } = s.direction ?? { frontYawDeg: null };
-  void _s; void _p; void _v; void _b; void _l;
+  // 사람이 고른 값(carry — 정면 · 스타일 · Mood · Feel · 효과음)만 남는다. 보여주기용 조립 스위치(visualBuild · buildFirst)도 빈 모습에는 없다
+  const { visualBuild: _v, buildFirst: _b, ...dir } = carriedDirection(s.direction);
+  void _v; void _b;
   const direction = s.direction ? (Object.keys(dir).length === 1 && dir.frontYawDeg === null ? undefined : dir) : undefined;
   const snapshot = layoutScenes({ ...s, scenes: [scene], templateSlug: null, direction });
   if (!direction) delete snapshot.direction;

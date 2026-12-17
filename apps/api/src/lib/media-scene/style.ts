@@ -16,6 +16,7 @@ import {
 } from './schema';
 import { SLOT_STYLE, endingFrames, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
+import { carriedDirection } from './direction-carry';
 import { safeZoneRect } from './text';
 import { rechainTurntable, turntableSpeedOf } from './turntable';
 import { lineHeightFrac, refitMovedBoxes } from './text-edit';
@@ -255,8 +256,10 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   let snapshot: ProjectSnapshot = { ...r.snapshot };
   const { shots, poi, visualBuild, buildFirst, tourLayout } = r.snapshot.direction ?? {};
   if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined || tourLayout) {
-    const dir: NonNullable<ProjectSnapshot['direction']> = { frontYawDeg: from.direction?.frontYawDeg ?? null };
-    if (from.direction?.style !== undefined) dir.style = from.direction.style;
+    // 사람이 고른 값(DIRECTION_CARRY의 carry — 정면 · 스타일 · Mood · Feel · 효과음 …)은 옛 것에서, 샷 계획 · 디테일 칸 · 배치는 새 템플릿이 만든 것에서
+    // (조립 스위치 visualBuild · buildFirst는 새 스냅샷의 것만 — 빈 프로젝트로 바꾸면 없다)
+    const { visualBuild: _v, buildFirst: _b, ...kept } = carriedDirection(from.direction); void _v; void _b;
+    const dir: NonNullable<ProjectSnapshot['direction']> = kept;
     if (shots) dir.shots = shots;
     if (poi) dir.poi = poi;
     if (visualBuild !== undefined) dir.visualBuild = visualBuild;
