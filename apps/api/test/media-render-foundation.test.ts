@@ -1,7 +1,7 @@
 // 렌더 · 카메라 기초 (3D 영상 템플릿 4개): ① 카메라 호 — 턴테이블(설명서 홍보 · 조립 미리보기)과 쇼케이스 orbit의 고도 · 거리가 시간에 따라 완만하게 변한다 (모델 투어 · 사람이 만든 orbit은 그대로)
 // ② 빛이 카메라를 따라 돌지 않는다 (월드 고정에 가깝게) ③ 어두운 배경의 바닥 그림자 ④ 세로 구도: 모델이 글자를 피한 자리 안에서 아래쪽 여유를 쓴다. 순수 — evaluate()만, DB · 브라우저 없음
 import { describe, expect, it } from 'vitest';
-import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
+import { CHECK_CONFIG, DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { sceneArc, turntableArc } from '../src/lib/media-scene/camera-arc';
 import { cameraAzimuth, lightShiftDeg } from '../src/lib/media-scene/light-follow';
 import {
@@ -179,6 +179,8 @@ describe('바닥 그림자 (floor)', () => {
     for (const bg of ['warm_paper', 'sky', 'sunny'] as const) expect(floorShadowOf(bg)).toEqual(floorShadowOf('studio_light'));
     for (const bg of DARK_BACKGROUNDS) { expect(isDarkBackground(bg)).toBe(true); expect(floorShadowOf(bg).opacity).toBeGreaterThan(floorShadowOf('studio_light').opacity * 1.5); expect(floorShadowOf(bg).color).toBe('#000000'); }
     expect(F.surface.light.opacity).toBe(0.22);
+    // 바닥 그림자는 뷰어 캔버스의 알파로 들어간다 — 품질 점검(modelEdges)이 알파 alphaMin 이상을 모델 픽셀로 센다. 그림자가 그보다 진하면 긴 그림자가 가장자리에 닿을 때 "모델이 잘렸다"고 잘못 나온다 (E2E 101-quality-check)
+    expect(F.surface.dark.opacity * 255).toBeLessThan(CHECK_CONFIG.sample.alphaMin);
   });
   it('lightRig: background를 주면 floor가 붙고, 안 주면 붙지 않는다 (뷰어는 기본 그림자). 빛 목록은 그대로', () => {
     const lighting = { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } as const;

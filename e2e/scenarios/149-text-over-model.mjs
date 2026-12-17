@@ -92,7 +92,8 @@ export default {
     expect(near((await wrapBox()).height, w0.height, 0.6), 'the preview column changed height when the text was selected');
     await shot(p, 'quick-selected');
     const pb = await preview(p).boundingBox(); const hb = await title(p).boundingBox();
-    const aim = { x: hb.x + hb.width / 2, y: pb.y + (v0.model.y + v0.model.h / 2) * pb.height };
+    // 모델 가운데로 끈다 (가로도 — 모델은 그림자까지 가운데에 맞춰 옆으로 앉을 수 있다)
+    const aim = { x: pb.x + (v0.model.x + v0.model.w / 2) * pb.width, y: pb.y + (v0.model.y + v0.model.h / 2) * pb.height };
     await drag(p, { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 }, aim, async (i) => {
       const v = await read(p, 'quick-preview'); sameView(v0, v, `dragging step ${i}`); sameModel(v0, v, `dragging step ${i}`);
     });
@@ -192,7 +193,7 @@ export default {
     await shot(p, 'fine-selected');
     const sf = await p.getByTestId('selection-frame').first().boundingBox(); const fpb = await p.getByTestId('editor-preview').boundingBox();
     const centreF = { x: sf.x + sf.width / 2, y: sf.y + sf.height / 2 };
-    const toModel = { x: centreF.x, y: fpb.y + (f0.model.y + f0.model.h / 2) * fpb.height };
+    const toModel = { x: fpb.x + (f0.model.x + f0.model.w / 2) * fpb.width, y: fpb.y + (f0.model.y + f0.model.h / 2) * fpb.height };
     await drag(p, centreF, toModel, async (i) => { const v = await read(p, 'editor-preview'); sameView(f0, v, `Fine-tune drag step ${i}`); sameModel(f0, v, `Fine-tune drag step ${i}`); });
     await savedF(p); await p.waitForTimeout(300);
     const fOver = await read(p, 'editor-preview'); sameView(f0, fOver, 'Fine-tune: dropped over the model'); sameModel(f0, fOver, 'Fine-tune: dropped over the model');
