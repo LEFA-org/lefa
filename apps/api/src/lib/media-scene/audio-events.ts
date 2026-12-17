@@ -1,11 +1,11 @@
 // 이벤트 효과음의 일정 (템플릿 개편 S8): 스냅샷 → "언제 어떤 소리를 낼지"의 목록. 순수 · 결정적 (같은 스냅샷 + 모델 정보 = 같은 목록, seed는 프레임에서만).
 // 미리보기와 내보내기가 같은 audioEvents를 받아 같은 합성기(apps/web/src/lib/media/sfx-synth)로 소리를 만든다 — 서버는 소리를 만들지 않는다.
 //
-// 도착 시각은 evaluate가 정한 ModelState.assembled(놓인 비율)가 오르는 프레임에서 그대로 읽는다 (그래서 모션 엔진이 곡선 · 속도를 바꿔도 따라간다).
-// S7의 arrivalFrames(부품 단위 도착 프레임)가 머지되면 아래 arrivals() 한 함수만 바꿔 끼우면 된다.
+// 도착 시각은 S7의 arrivalFrames(evaluate가 쓰는 조립 시간표 그대로 — ModelState.assembled가 오르는 프레임과 같다)에서 읽는다 (그래서 모션 엔진이 곡선 · 속도를 바꿔도 따라간다).
 // 사용자 값은 snapshot.direction.sfx ({ on, volume? } — S1이 저장 · 검증하는 그 자리)다. 없으면 템플릿 defaults.sfx, 그것도 없으면 SFX_CONFIG.defaultOn(꺼짐).
 import { SFX_CONFIG, type SfxKind } from '../media-sfx-config';
-import { evaluateScene, seededUnit, type EvalContext } from './evaluate';
+import { arrivalFrames } from './arrival';
+import { seededUnit, type EvalContext } from './evaluate';
 import { sortedScenes, type ProjectSnapshot, type Scene } from './schema';
 import { findTemplate, templateMetaOf } from './templates';
 import { transitionChoiceOf } from './transition';
@@ -34,26 +34,14 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 type Arrival = { frame: number; parts: number; last: boolean };
 
 /**
- * 조립 장면마다 놓임 비율(assembled)이 오르는 프레임 — 그 프레임에 놓인 부품 수와 함께 (같은 프레임은 하나). 모델 정보가 없으면 빈 목록.
- * 조립 트랙이 걸친 프레임만 훑고 (evaluateScene 그대로), 비율이 처음 1이 되는 프레임에 last를 붙인다
+ * 조립 장면의 도착 프레임 — 그 프레임에 놓인 부품 수와 함께 (같은 프레임은 하나). 모델 정보가 없으면 빈 목록.
+ * S7의 arrivalFrames(evaluate가 쓰는 조립 시간표 그대로)를 읽고, 장면의 마지막 도착(모두 놓임)에 last를 붙인다
  */
 function arrivals(snapshot: ProjectSnapshot, scene: Scene, ctx: EvalContext): Arrival[] {
-  const tracks = scene.animationTracks.filter((a) => a.kind === 'assemble');
-  const id = scene.kind === 'model' ? scene.assetRefs[0] : undefined;
-  const model = id ? ctx.models?.[id] : undefined;
-  if (!tracks.length || !model) return [];
-  const total = Math.max(1, model.instances.length);
-  const from = Math.max(0, Math.min(...tracks.map((a) => a.startFrame)));
-  const to = Math.min(scene.durationFrames - 1, Math.max(...tracks.map((a) => a.startFrame + a.durationFrames)));
-  const out: Arrival[] = []; let prev = 0; let done = false;
-  for (let f = from; f <= to && !done; f++) {
-    const a = evaluateScene(snapshot, scene, f, ctx).model?.assembled;
-    if (a == null || a <= prev + 1e-9) continue;
-    const last = a >= 1 - 1e-9;
-    out.push({ frame: scene.startFrame + f, parts: Math.max(1, Math.round((a - prev) * total)), last });
-    prev = a; done = last;
-  }
-  return out;
+  const byFrame = new Map<number, number>();
+  for (const e of arrivalFrames(snapshot, ctx)) if (e.sceneId === scene.id) byFrame.set(e.frame, (byFrame.get(e.frame) ?? 0) + e.count);
+  const frames = [...byFrame.keys()].sort((x, y) => x - y);
+  return frames.map((frame, i) => ({ frame, parts: Math.max(1, byFrame.get(frame)!), last: i === frames.length - 1 }));
 }
 
 /** 결합음 세기: 묶인 부품 수에 로그로 (1개 = base, 두 배마다 perDoubling씩) */
