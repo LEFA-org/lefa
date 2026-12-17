@@ -45,7 +45,7 @@ export default function MediaProject() {
   const lastDone = p.exports.find((e) => e.status !== 'rendering'); // Needs attention · export_failed가 가리키는 것 (healthOf와 같은 규칙)
   // 프로젝트를 여는 편집기: 마지막으로 연 것(mode), 예전 프로젝트는 템플릿 규칙 (템플릿 → Quick)
   const quick = projectMode(p) === 'quick';
-  const canMake =!!p.work && p.model?.state === 'ready' && !!p.model.revisionId && p.model.revisionId === p.work.currentRevisionId;
+  const image = p.kind === 'image';
   const link = async (workId: string | null) => {
     setLinking(true);
     try {
@@ -65,11 +65,15 @@ export default function MediaProject() {
         </div>
         <div className="lf-row lf-row--wrap">
           <LinkButton href={`/studio/media/projects/${p.id}/check`} icon={<FileCheck2 size={16} />} variant="secondary">{t('Check files')}</LinkButton>
-          <LinkButton href={exportPanelHref(p.id)} icon={<Upload size={16} />} variant="secondary">{t.ctx('Export', 'media')}</LinkButton>
-          {canMake && <LinkButton href={`/studio/media/new?work=${p.work!.id}&mp=${p.id}&aspect=${encodeURIComponent(p.aspect)}`} icon={<Clapperboard size={16} />} variant="secondary">{t('Make an image or video')}</LinkButton>}
+          <LinkButton href={exportPanelHref(p.id)} icon={<Upload size={16} />} variant="secondary">{image ? t('Export image') : t.ctx('Export', 'media')}</LinkButton>
+          {/* 같은 작품으로 새 프로젝트: 마법사가 첫 단계에서 이미지 · 영상을 묻는다 */}
+          {!!p.work && <LinkButton href={`/studio/media/new?source=work&work=${p.work.id}`} icon={<Clapperboard size={16} />} variant="secondary">{t('Make an image or video')}</LinkButton>}
           {/* MLS04: Quick Create(편집기 Template 모드) · Open editor(Fine-tune) 둘 다, 이 프로젝트가 쓰던 쪽이 먼저(primary) */}
+          {image
+            ? <LinkButton href={`/studio/media/projects/${p.id}/edit`} icon={<Zap size={16} />} variant="primary">{t('Open editor')}</LinkButton>
+            : <>
           <LinkButton href={`/studio/media/projects/${p.id}/edit`} icon={<Zap size={16} />} variant={quick ? 'primary' : 'secondary'}>{t('Template')}</LinkButton>
-          <LinkButton href={`/studio/media/projects/${p.id}/edit?mode=fine`} icon={<SlidersHorizontal size={16} />} variant={quick ? 'secondary' : 'primary'}>{t('Open editor')}</LinkButton>
+          <LinkButton href={`/studio/media/projects/${p.id}/edit?mode=fine`} icon={<SlidersHorizontal size={16} />} variant={quick ? 'secondary' : 'primary'}>{t('Open editor')}</LinkButton></>}
         </div>
       </div>
 
@@ -101,8 +105,8 @@ export default function MediaProject() {
             <b id="mp-details">{t('Details')}</b>
             <dl className="lf-mfacts">
               <dt>{t('Aspect ratio')}</dt><dd>{p.aspect}</dd>
-              <dt>{t('Length')}</dt><dd>{t('{n} s', { n: p.durationS })}</dd>
-              <dt>{t('Template')}</dt><dd>{t(tpl.name)}</dd>
+              {!image && <><dt>{t('Length')}</dt><dd>{t('{n} s', { n: p.durationS })}</dd>
+              <dt>{t('Template')}</dt><dd>{t(tpl.name)}</dd></>}
               <dt>{t('Started from')}</dt><dd>{projectKindLine(t, { ...p, hasModel: false }).split(' · ')[0]}{p.source === 'sample' ? ` · ${t('Sample')}` : p.source === 'upload' ? ` · ${t('Uploaded model')}` : ''}</dd>
               {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}{versionSwitchable(p) && <> · <Link href={`/studio/media/projects/${p.id}/model`} className="lf-link" data-testid="use-another-version">{t('Use another version')}</Link></>}</dd></>}
               <dt>{t('Last edited')}</dt><dd>{t.date(p.updatedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
@@ -121,7 +125,6 @@ export default function MediaProject() {
                     <Link href={`/studio/projects/${p.work.id}`} className="lf-link lf-caption">{t('Open the work')}</Link></span>
                 </div>
               )}
-              {!canMake && p.model?.state === 'ready' && <span className="lf-caption">{t('This project is locked to an older model version than the work’s current one, so making images and videos opens with the new editor.')}</span>}
               <div><Button size="sm" variant="ghost" leadingIcon={<Unlink size={14} />} loading={linking} onClick={() => link(null)}>{t('Unlink')}</Button></div>
             </> : <>
               <span className="lf-muted">{t('Not linked. This project is private and independent.')}</span>

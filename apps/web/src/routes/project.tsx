@@ -182,7 +182,7 @@ function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; 
         {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>{t('Download BOM · CSV')}</MenuItem>}
         {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit work')}</MenuItem>}
         {/* Media Lab v2 (켜져 있을 때): 이 작품으로 새 영상 프로젝트 — 이미 연결한 프로젝트가 있으면 새 프로젝트 화면이 그것을 먼저 알린다 */}
-        {p.isOwner && mediaV2 && <MenuItem icon={<Clapperboard size={16} />} onClick={() => { sendMediaEvent('media_entry_clicked', { entry: 'work_page' }); router.push(`/studio/media/new?source=work&work=${p.id}`); }}>{t('Make a video')}</MenuItem>}
+        {p.isOwner && mediaV2 && <MenuItem icon={<Clapperboard size={16} />} onClick={() => { sendMediaEvent('media_entry_clicked', { entry: 'work_page' }); router.push(`/studio/media/new?source=work&work=${p.id}`); }}>{t('Make an image or video')}</MenuItem>}
         {/* 13-02: 프로젝트 신고 */}
         {!p.isOwner && <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report work')}</MenuItem>}
       </DropdownMenu>

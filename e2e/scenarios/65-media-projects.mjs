@@ -3,6 +3,7 @@
 // axe(라이트 · 다크, 심각 · 치명 0) · 휴대폰 390px에서 가로로 넘치지 않는다.
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 65-media-projects — /studio/media는 지금의 목록, 새 경로는 404
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -36,9 +37,9 @@ export default {
 
     // 템플릿 화면의 "Use template"(?template=)은 그 템플릿으로 만든다 (목적을 묻지 않는다) — 만든 뒤 개요에서 확인하고 지운다
     await p.goto(`${base}/studio/media/new?template=instructions-promo-light`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByLabel('Project name').fill(`E2E Car · Tpl ${RUN}`);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -50,24 +51,25 @@ export default {
     await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
     await p.waitForURL(/\/studio\/media$/);
 
-    // 2. 새 프로젝트: Source → Setup (MLS02) — 목적 · 로고 · 템플릿 카드가 없다
+    // 2. 새 프로젝트: Source → Type → Setup (MLS02) — 목적 · 로고 · 템플릿 카드가 없다
     await p.goto(`${base}/studio/media`);
     await p.getByRole('link', { name: 'New project' }).first().click(); await p.waitForURL(/\/studio\/media\/new$/);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     expect(!(await p.getByRole('radio', { name: /Upload a model/ }).isDisabled()), 'Upload a model is off (76-media-model-upload covers the upload)');
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await axe(p, 'dark /studio/media/new (source)');
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const name = p.getByLabel('Project name');
     expect(await name.inputValue() === 'E2E Car', `the name is not filled in: ${await name.inputValue()}`);
-    expect(await p.locator('.lf-mwiz__steps li').count() === 2, 'the steps are not Source and Setup');
+    const stepNames = (await p.locator('.lf-mwiz__steps li').allInnerTexts()).map((x) => x.replace(/^\d\s*/, '').trim());
+    expect(stepNames.join(',') === 'Source,Type,Setup', `the steps are not Source, Type and Setup: ${stepNames}`);
     expect(await p.getByText('What is the video for?').count() === 0 && await p.getByTestId('wizard-logo').count() === 0 && await p.locator('.lf-mwiz__tpl').count() === 0, 'Purpose, logo or template picking is still on the wizard');
     // Back을 눌러도 고른 것은 남는다
     await p.getByRole('button', { name: 'Back' }).first().click();
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     expect(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked(), 'the work was forgotten after Back');
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^4:5/ }).check({ force: true });
     await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Feed ${RUN}`;

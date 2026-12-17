@@ -1,6 +1,6 @@
 // Studio IA v2 S6 · 작품에서 Media Lab으로 들어오는 주소 (lib/media-entry-config): 모르는 값은 버리고, 돌아갈 주소는 서버가 만들고, 사진 id는 모양만 본다
 import { describe, expect, it } from 'vitest';
-import { ENTRY_PRESETS, cleanEntry, cleanMediaIds, entryBack, entryTemplate, parseEntry } from '../src/lib/media-entry-config';
+import { ENTRY_PRESETS, cleanEntry, cleanMediaIds, entryBack, entryKind, entryTemplate, parseEntry } from '../src/lib/media-entry-config';
 import { PHOTOS_MAX } from '../src/lib/media-project-config';
 
 const W = '3f2b8a6e-1c4d-4e5f-9a0b-1c2d3e4f5a6b';
@@ -60,5 +60,11 @@ describe('cleanEntry and entryTemplate', () => {
     expect(entryTemplate('promo', 1)).toBe('detail_reveal');
     expect(entryTemplate('promo', 2)).toBe('before_after');
     expect(entryTemplate('promo', 5)).toBe('build_timelapse');
+  });
+});
+
+describe('entryKind (image mode)', () => {
+  it('a cover or gallery image is made as an image, a promo as a video — the wizard skips its Type step', () => {
+    expect([entryKind('cover'), entryKind('gallery'), entryKind('promo')]).toEqual(['image', 'image', 'video']);
   });
 });

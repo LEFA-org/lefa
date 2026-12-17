@@ -4,6 +4,7 @@
 // 헤드리스 Chromium에 WebCodecs H.264가 있으면 MP4, 없으면 WebM 경로를 확인한다 (어느 쪽이었는지 state.mediaVideo에 남긴다)
 import { readFile } from 'node:fs/promises';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { toSource } from '../lib.mjs';
 
 export default {
   name: 'Media Lab: sample try-out signed out, images and a turntable video from your own work',
@@ -18,7 +19,7 @@ export default {
     const v2 = process.env.E2E_MEDIA_V2 !== '0'; const LIST = v2 ? '/studio/media?tab=exports' : '/studio/media';
     const openCar = async (page) => {
       await page.goto(`${base}/studio/media/new`);
-      if (v2) { const id = await page.getByRole('radio', { name: /E2E Car/ }).first().getAttribute('value'); await page.goto(`${base}/studio/media/new?work=${id}`); return; }
+      if (v2) { await toSource(page.getByRole('heading', { level: 1 })); const id = await page.getByRole('radio', { name: /E2E Car/ }).first().getAttribute('value'); await page.goto(`${base}/studio/media/new?work=${id}`); return; }
       await page.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
       await page.getByRole('button', { name: 'Continue' }).click(); await page.waitForURL(/work=/);
     };

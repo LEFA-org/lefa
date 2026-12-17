@@ -456,6 +456,13 @@
       "when": 1796601378149,
       "tag": "0064_media_derivation",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797421044646,
+      "tag": "0065_media_project_kind",
+      "breakpoints": true
     }
   ]
 }

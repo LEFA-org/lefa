@@ -5,6 +5,7 @@
 // 태블릿 폭(768 · 820 · 1024 · 1280)에서 도크가 넘치지 않음 · 끌어서 연 도크에도 안내가 보임 · 관성 중 단추가 이김 ·
 // 폰 390px: 영상 밑 시트(칩이 있어도 영상 430px 이상, 안내는 영상 위에 뜸, 누르는 것 48px, 가로로 넘치지 않음, 시트 높이가 변하지 않음) → 정리
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -50,9 +51,9 @@ export default {
 
     // 1. 내 작품으로 새 프로젝트 → Model Tour → Details › Camera
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });

@@ -156,3 +156,32 @@ export const findSmallTargets = (min = 44, mark = false) => {
   }
   return out;
 };
+
+/**
+ * 새 프로젝트 마법사의 첫 단계 Source('What do you want to start from?')까지 간다.
+ * 마법사 순서는 1 Source → 2 Type → 3 Setup이라 새로 열면 Source가 첫 화면이다. (?source=work&work= 처럼 작품을 이미 고른 진입은 Type부터 열리므로, 그때는 Back으로 Source에 돌아온다.)
+ * h1 = 첫 화면 제목의 로케이터 (h1(p)). opts는 waitFor의 옵션
+ */
+export async function toSource(h1, opts) {
+  const page = h1.page();
+  // 언어와 무관하게: Type 단계는 종류 카드(.lf-mkind__card), Source 단계는 시작 재료 라디오(mv2-source)로 알아본다
+  const card = page.locator('.lf-mkind__card'); const src = page.locator('input[name="mv2-source"]');
+  await card.first().or(src.first()).waitFor(opts);
+  if (await card.count()) { await page.locator('.lf-mwiz__bar').getByRole('button').first().click(); await src.first().waitFor(opts); }
+}
+
+/**
+ * Source에서 고를 것을 다 고른 뒤: Continue를 눌러 Setup('Name it and pick an aspect ratio')까지 간다.
+ * Continue 뒤에 Type 단계가 나오면(종류를 아직 모르는 진입) 원하는 종류(기본 video)를 고르고 한 번 더 Continue, ?kind= · ?template= 처럼 종류를 아는 진입은 바로 Setup이다.
+ * Continue 단추가 아직 눌릴 수 없으면(고른 것이 안 읽힘) 눌릴 때까지 기다린다. opts는 waitFor의 옵션
+ */
+export async function sourceContinue(page, kind = 'video', opts) {
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const card = page.locator('.lf-mkind__card'); const setup = page.locator('input[name="mv2-aspect"]');
+  await card.first().or(setup.first()).waitFor({ state: 'attached', ...opts });
+  if (await card.count()) {
+    await page.locator(`.lf-mkind__card[data-kind=${kind}]`).click();
+    await page.getByTestId('mv2-kind-continue').click();
+    await setup.first().waitFor({ state: 'attached', ...opts });
+  }
+}

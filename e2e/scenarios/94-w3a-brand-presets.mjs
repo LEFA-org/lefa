@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 export default {
   name: 'Media Lab v2 brand presets: make one, start a project with it, apply it in the editor without overwriting changes, see it in a still, delete it',
@@ -110,9 +111,9 @@ export default {
 
       // 3. 새 프로젝트: 사진 하나 · Showcase · 9:16 · 10 s · "Use brand" = 이 프리셋
       await q.goto(`${base}/studio/media/new?source=photos`);
-      await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
+      await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(png('photo.png', 'photo'));
-      await q.getByRole('button', { name: 'Continue' }).click();
+      await sourceContinue(q);
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
       await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });

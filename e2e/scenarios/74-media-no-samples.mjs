@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource } from '../lib.mjs';
 
 const TRY = 'a[href="/tools/media/try"], a[href^="/tools/media/try?"], a[href*="source=sample"]';
 
@@ -71,7 +72,7 @@ export default {
       // 4. 새 프로젝트: 샘플 카드가 없고, 사진과 동영상으로 시작하며 첫걸음 안내 (?source=sample로 와도)
       for (const path of ['/studio/media/new', '/studio/media/new?source=sample']) {
         await q.goto(`${base}${path}`, { waitUntil: 'networkidle' });
-        await q.getByRole('heading', { level: 1, name: 'What do you want to start from?' }).waitFor({ timeout: 15000 });
+        await toSource(q.getByRole('heading', { level: 1 }), { timeout: 15000 });
         const group = q.getByRole('radiogroup', { name: 'Start from' });
         expect(await group.getByRole('radio').count() === 3, `the wizard shows ${await group.getByRole('radio').count()} sources`);
         expect(await group.getByRole('radio', { name: /Try a sample/ }).count() === 0, `${path}: the wizard still offers a sample`);

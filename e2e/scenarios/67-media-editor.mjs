@@ -3,6 +3,7 @@
 // 다른 탭과 충돌(최신 받기 · 내 것을 복제로) · Export 링크 · 다른 계정은 404 · axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 길이 바꾸기 · 아래 시트)
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 67-media-editor — /edit도 404
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -32,9 +33,9 @@ export default {
 
     // 1. 프로젝트 만들기: 내 작품 E2E Car · Showcase(Cinematic Reveal) · 9:16 · 20 s
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Editor ${RUN}`;
     await p.getByLabel('Project name').fill(title);

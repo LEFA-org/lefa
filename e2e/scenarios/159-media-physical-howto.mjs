@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -88,7 +88,7 @@ export default {
 
     // 1. Media New: 작품을 고르면 Build Log 사진 카드 위에 한 줄 팁 (3D 길에는 없다)
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(workTitle).first().click().catch(() => {});
     await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
@@ -136,7 +136,7 @@ export default {
     expect(await focusId(p) === 'H1', `focus after hiding the tip: ${await focusId(p)}`);
     expect(await p.evaluate(() => localStorage.getItem('lefa.media.shootTip.hidden')) === '1', 'the dismissal is not stored in this browser');
     expect(!posts.length, `hiding the tip sent a request: ${posts.join(', ')}`);
-    await p.reload({ waitUntil: 'networkidle' });
+    await p.reload({ waitUntil: 'networkidle' }); await toSource(h1(p));
     await p.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     await p.getByText('Add photos and videos', { exact: true }).last().waitFor({ timeout: 10000 });
     expect(await p.getByTestId('shoot-tip').count() === 0, 'the hidden tip came back');
@@ -146,7 +146,7 @@ export default {
     const blocked = await b.newContext({ storageState: await mine.storageState(), viewport: { width: 1440, height: 1100 } });
     await blocked.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); });
     const bk = ready(await blocked.newPage()); const errs = []; bk.on('pageerror', (e) => errs.push(e.message));
-    await bk.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    await bk.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await toSource(h1(bk));
     await bk.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     await bk.getByTestId('shoot-tip').waitFor({ timeout: 10000 });
     await bk.getByTestId('shoot-tip-open').click(); await bk.getByTestId('shoot-guide').waitFor();
@@ -154,18 +154,18 @@ export default {
     await bk.keyboard.press('Escape'); await bk.getByTestId('shoot-guide').waitFor({ state: 'detached' });
     await bk.getByTestId('shoot-tip-hide').click();
     expect(await bk.getByTestId('shoot-tip').count() === 0, 'with storage blocked the tip should still close for this visit');
-    await bk.reload({ waitUntil: 'networkidle' });
+    await bk.reload({ waitUntil: 'networkidle' }); await toSource(h1(bk));
     await bk.getByRole('radio', { name: /Photos and videos/ }).check({ force: true });
     await bk.getByTestId('shoot-tip').waitFor({ timeout: 10000 });
     expect(!errs.length, `page errors with storage blocked: ${errs.join(' | ')}`);
     await blocked.close();
 
     // 5. Quick 편집기: 프로젝트를 만들고 여섯 템플릿마다 Shooting tips 단추 → 지금 템플릿의 안내
-    await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await toSource(h1(p));
     await p.getByRole('radio', { name: /One of my works/ }).check({ force: true });
     await p.getByText(workTitle).first().click().catch(() => {});
     await p.getByTestId('photo-chooser').waitFor({ timeout: 20000 });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByLabel('Project name').fill(`Shoot ${RUN}`);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
@@ -211,7 +211,7 @@ export default {
     await fresh.addInitScript(() => { try { localStorage.removeItem('lefa.media.shootTip.hidden'); } catch { /* */ } });
     await fresh.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const f = ready(await fresh.newPage());
-    await f.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+    await f.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await toSource(h1(f));
     await f.getByRole('radio', { name: /One of my works/ }).check({ force: true }); await f.getByText(workTitle).first().click().catch(() => {});
     await f.getByTestId('photo-chooser').waitFor({ timeout: 20000 }); await f.getByTestId('shoot-tip').waitFor();
     await shot(f, 'HS-B1-media-new-tip-light'); await axe(f, 'Media New · tip (light)');
@@ -227,7 +227,7 @@ export default {
       return c;
     };
     const phoneNew = async (m) => {
-      await m.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' });
+      await m.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await toSource(h1(m));
       await m.locator('input[name="mv2-source"][value="work"]').check({ force: true }); await m.getByText(workTitle).first().click().catch(() => {});
       await m.getByTestId('photo-chooser').waitFor({ timeout: 20000 }); await m.getByTestId('shoot-tip').waitFor({ timeout: 10000 });
     };

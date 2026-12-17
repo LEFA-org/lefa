@@ -333,6 +333,50 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
     });
   });
 
+  describe('image project (kind image)', () => {
+    beforeAll(() => { process.env.MEDIA_LAB_V2 = '1'; });
+    // 영상으로 만든 프로젝트를 이미지로 바꿔서 쓴다 (사진 올리기는 media-projects.int가 본다)
+    const imageProject = async () => {
+      const { id } = await create(who.a);
+      await db.update(t.mediaProjects).set({ kind: 'image', durationS: 3, template: 'blank', aspect: '4:5' }).where(o.eq(t.mediaProjects.id, id));
+      return id;
+    };
+    it('opens as one still scene, and saving keeps the length at 3 s', async () => {
+      const id = await imageProject();
+      const first = await load(id, who.a);
+      const snap = first.data.snapshot as ProjectSnapshot;
+      expect(first.data.project.kind).toBe('image');
+      expect(snap.scenes).toHaveLength(1);
+      expect(snap.durationFrames).toBe(3 * snap.fps);
+      expect(snap.tracks).toEqual([]);
+      expect((await save(id, snap, 1)).data).toEqual({ ok: true, revision: 2 });
+      expect(await row(id)).toMatchObject({ durationS: 3, kind: 'image', aspect: '4:5' });
+    });
+    it('refuses a second scene or a longer length, and the stored project stays as it was', async () => {
+      const id = await imageProject();
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const two = await save(id, ok(addScene(snap)), 1);
+      expect(two.data).toMatchObject({ ok: false, code: 'invalid' });
+      const longer = await save(id, ok(setSceneDuration(snap, snap.scenes[0]!.id, snap.scenes[0]!.durationFrames + 30)), 1);
+      expect(longer.data).toMatchObject({ ok: false, code: 'invalid' });
+      expect(await row(id)).toMatchObject({ revision: 1, snapshot: null });
+    });
+    it('text saved without a start at frame 0 is stored covering the whole still', async () => {
+      const id = await imageProject();
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      const { setShown } = await import('../src/lib/media-quick');
+      const withText = ok(setShown(snap, 'title', true));
+      expect((await save(id, withText, 1)).data).toEqual({ ok: true, revision: 2 });
+      const stored = (await row(id)).snapshot as ProjectSnapshot;
+      const clip = stored.tracks.flatMap((x) => x.clips)[0]!;
+      expect(clip).toMatchObject({ startFrame: 0, durationFrames: stored.durationFrames, fadeInFrames: 0 });
+    });
+    it('someone else gets 404 for the editor', async () => {
+      const id = await imageProject();
+      expect((await load(id, who.b)).notFound).toBe(true);
+    });
+  });
+
   it('flag off: the editor page and the save action are 404', async () => {
     vi.stubEnv('MEDIA_LAB_V2', '1');
     const { id } = await create(who.a);

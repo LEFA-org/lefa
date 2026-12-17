@@ -4,6 +4,7 @@
 // 16:9로 바꿔도 디테일이 맞다 → 스틸 PNG를 실제로 그려 받는다. axe(다크 · 라이트) · 휴대폰 390px(넘치지 않음 · Tour 시트의 44px). 다른 계정은 404. 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const FILL_MIN = 0.7; // DIRECTION_CONFIG.fill.min
@@ -67,9 +68,9 @@ export default {
     await h1(p).filter({ hasText: 'Model Tour' }).waitFor();
     await p.getByRole('link', { name: 'Use this template' }).click();
     await p.waitForURL(/\/studio\/media\/new\?template=hero-reveal/);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Director ${RUN}`;

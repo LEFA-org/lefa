@@ -3,6 +3,7 @@
 // Audio: 음원 파일이 없으면 "No audio yet" + Add a music file(올리기 · 되풀이 · 내보내기는 75-media-audio) · 규칙 링크 · No sound ·
 // axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px 시트(넘치지 않음 · 44px)
 import { AxeBuilder } from '@axe-core/playwright';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -29,9 +30,9 @@ export default {
 
     // 1. 프로젝트: 내 작품 E2E Car · Showcase · 9:16
     await p.goto(`${base}/studio/media/new`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     const title = `E2E Car · Text ${RUN}`;
     await p.getByLabel('Project name').fill(title);

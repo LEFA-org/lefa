@@ -4,6 +4,7 @@
 // 샘플은 공개할 작품이 없어서 엔딩 문구 칸은 "비공개"가 아니라 "비워 두면 이 줄은 없다". axe(다크) · 휴대폰 390px(가로 넘침 없음). 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
@@ -42,9 +43,9 @@ export default {
 
     // 1. 샘플(Sample Car)로 새 프로젝트 · 설명서 홍보 · 9:16
     await p.goto(`${base}/studio/media/new?source=sample`);
-    await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(p));
     await p.getByRole('radio', { name: /Sample Car/ }).first().check({ force: true });
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     const title = `Sample Car · Credit ${RUN}`;

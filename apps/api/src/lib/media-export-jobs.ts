@@ -15,7 +15,7 @@ import type { MediaUsage } from './media-limits';
 import { dropJobOutputs } from './media-outputs';
 import { formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaFormat, type MediaKind } from './media-config';
 import type { ProjectDetail } from './media-projects';
-import { validateSnapshot, type ProjectSnapshot } from './media-scene';
+import { STILL_FRAME, checkStill, validateSnapshot, type ProjectSnapshot } from './media-scene';
 import { closingLineState } from './media-scene/closing-line';
 import { carouselSize, carouselSlides, isCarouselAspect, type CarouselAspect } from './media-scene/photo-p3';
 import { isPhotoTemplate } from './media-scene/photo-templates';
@@ -93,6 +93,10 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   if (!fz.ok) return { error: fz.error, code: 'bad_input' };
   const s = fz.snapshot;
   if (carousel && !isPhotoTemplate(s.templateSlug)) return BAD; // 슬라이드 묶음은 사진 템플릿에서만 (P3)
+  // 이미지 프로젝트(Media 이미지 모드): 영상 · 슬라이드 묶음은 내보내지 않고, 그리는 프레임은 늘 STILL_FRAME (미리보기와 같은 프레임 — 편집기 재생 위치나 마지막 프레임은 무시)
+  const still = src.project.kind === 'image';
+  if (still && (i.kind !== 'image' || carousel)) return { error: 'This is an image project. Export it as a PNG or JPG.', code: 'bad_input' };
+  if (still && checkStill(s).length) return { error: 'Something in this project can’t be exported. Open it in the editor and check it.', code: 'bad_input' };
   // 엔딩 문구가 한도를 넘으면 시작하지 않는다 (화면의 확인 목록 closing_line과 같은 규칙 — 서버도 다시 본다)
   const line = closingLineState(s);
   if (line.over) return { error: 'The closing line is too long. Shorten it and try again.', code: 'bad_input' };
@@ -108,7 +112,7 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const seconds = s.durationFrames / s.fps;
   const fps = i.kind === 'video' ? i.fps : s.fps;
   if (i.kind === 'video' && (seconds > EXPORT_LIMITS.maxSeconds || seconds < EXPORT_LIMITS.minSeconds)) return { error: 'This video is too long or too short to export.', code: 'bad_input' };
-  const frame = i.kind === 'image' && !carousel ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
+  const frame = still ? STILL_FRAME : i.kind === 'image' && !carousel ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
   const slides = carousel ? carouselSlides(s).slides.length : 0;
   const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: carousel ? slides : Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: frozen ? frozen.projectRevision : src.revision, frame,
     ...(carousel ? { carousel: { slides, ...carouselSize(i.aspect as CarouselAspect) } } : {}) };

@@ -51,11 +51,13 @@ type Props = {
   overlay?: ReactNode;
   /** 있으면 멈춰 있을 때 글자를 눌러 고르고 · 끌어 옮기고 · 지운다 (슬라이스 TM) */
   textEdit?: QuickTextEditProps;
+  /** 이미지 모드: 시간이 없다 — 재생 줄(시간 · 재생 · 위치 막대)을 그리지 않고 extra만 둔다 */
+  still?: boolean;
 };
 
 export const timecode = (frame: number, fps: number) => { const s = Math.floor(frame / fps); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, textEdit, cameraLayer, cameraPose, dock, dockPx, overlay }: Props) {
+export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, onModel, onModelFailed, frame, playing, onSeek, onPlaying, extra, corner, credit, onMoveUp, textEdit, cameraLayer, cameraPose, dock, dockPx, overlay, still }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const shown = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<Size>({ width: 1, height: 1 });
@@ -251,7 +253,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
         {dock && <div className="lf-mq-preview__dock" style={{ left: CAMERA_DOCK_CONFIG.desktop.insetPx, right: CAMERA_DOCK_CONFIG.desktop.insetPx, bottom: CAMERA_DOCK_CONFIG.desktop.insetPx }}>{dock(layout)}</div>}
         {overlay && <div className="lf-mq-preview__overlay">{overlay}</div>}
       </div>
-      <div className="lf-mq-transport">
+      {still ? (extra ? <div className="lf-mq-transport lf-mq-transport--still">{extra}</div> : null) : <div className="lf-mq-transport">
         <span className="lf-mq-transport__time"><b>{timecode(f, snapshot.fps)}</b> / {timecode(snapshot.durationFrames, snapshot.fps)}<span className="lf-mq-transport__frame"> · {t('frame {n}', { n: f })}</span></span>
         <span className="lf-mq-transport__buttons">
           <IconButton aria-label={t('Previous scene')} variant="ghost" icon={<SkipBack size={18} />} onClick={() => jump(-1)} />
@@ -260,7 +262,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
         </span>
         <input className="lf-mq-transport__scrub" type="range" min={0} max={last} value={f} aria-label={t('Position in the video')} onChange={(e) => onSeek(Number(e.currentTarget.value))} />
         {extra}
-      </div>
+      </div>}
     </div>
   );
 }

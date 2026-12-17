@@ -1,6 +1,7 @@
 // 미디어 화면의 남은 영어 점검 (한국어 쿠키로 띄워서 본다): 가입 → Media Lab 주요 화면을 돌고,
 // 화면에 보이는 3글자 이상 라틴 말뭉치를 페이지마다 뽑는다(고유명사는 걷는다). ko 카탈로그 채우기의 안내막대
 import { execFileSync } from 'node:child_process';
+import { toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -51,10 +52,15 @@ export default {
     // 새 프로젝트 마법사
     await p.goto(`${base}/studio/media/new`);
     await p.waitForLoadState('networkidle');
+    await dump(p, '마법사 종류 단계');
+    await toSource(p.getByRole('heading', { level: 1 }));
     await dump(p, '마법사 1단계');
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: /Continue|계속/ }).click().catch(() => {});
-    await dump(p, '마법사 2단계');
+    await dump(p, '마법사 2단계 (Type)');
+    await p.getByTestId('mv2-kind-continue').click(); // Type 단계는 영상(기본) 그대로
+    await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached' });
+    await dump(p, '마법사 3단계');
     // 창작물 체크 화면
     await p.getByRole('button', { name: /Create project|편집 작업 만들기/ }).click();
     await p.waitForURL(/\/edit$/, { timeout: 30000 }); // 변환이 끝난 작품은 파일 확인 없이 바로 편집기

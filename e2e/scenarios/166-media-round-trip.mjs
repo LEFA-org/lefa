@@ -140,7 +140,8 @@ export default {
 
     // 4. 스틸 PNG → 패널의 "Use it in …" → 결과 화면. 저장 전에는 Apply가 꺼져 있다
     await openExport(p, base, `/studio/media/projects/${mp}`);
-    await p.getByRole('radio', { name: 'Still image' }).click();
+    // 갤러리 진입은 이미지 프로젝트(이미지 모드)라 종류 고르기가 없고 Still image만 — 영상 프로젝트일 때만 고른다
+    if (await p.getByRole('radio', { name: 'Still image' }).count()) await p.getByRole('radio', { name: 'Still image' }).click(); else await p.getByTestId('export-image-only').waitFor();
     await p.getByRole('radio', { name: 'PNG' }).click();
     const job = await startExport(p);
     await p.getByTestId('export-panel').getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });

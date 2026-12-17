@@ -50,3 +50,5 @@ export * from './photo-templates';
 export * from './photo-p2';
 // 실물 창작자 P3: Technique Tutorial · Photo carousel (단계 = 장면 = 슬라이드)
 export * from './photo-p3';
+// 이미지 모드: 한 장면 · STILL_FRAME · 이미지 규칙 검사 (Media 이미지 모드)
+export * from './still';

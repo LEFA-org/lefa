@@ -29,6 +29,7 @@ import { DEFAULT_EXPORT, EXPORT_FPS, QUALITY_CARD_CHECKS, checkInput, localRende
 import type { ActiveJob } from '@api/lib/media-jobs';
 import type { load } from '@api/loaders/studio-media-project-export';
 import '@/styles/media-export.css';
+import '@/styles/media-image.css';
 
 export type ExportData = Loaded<typeof load>;
 /** 품질 점검 고침을 저장했다 — 편집기가 새 기준으로 삼는다 (편집기 셸이 듣는다: 안 고친 편집기면 이 스냅샷 · revision으로 다시 시작) */
@@ -170,9 +171,11 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
 
   return <>
     <div className="lf-mx__body">
-      <SegmentedControl<Kind> aria-label={t('What to make')} value={kind} onValueChange={(k) => { setKind(k); if (k === 'carousel' && !isCarouselAspect(aspect)) setAspect(P3_CONFIG.carousel.defaultAspect); }} fullWidth={variant === 'panel'}
+      {p.kind === 'image'
+        ? <p className="lf-mx__kind" data-testid="export-image-only"><ImageIcon size={16} aria-hidden /> <b>{t('Still image')}</b></p>
+        : <SegmentedControl<Kind> aria-label={t('What to make')} value={kind} onValueChange={(k) => { setKind(k); if (k === 'carousel' && !isCarouselAspect(aspect)) setAspect(P3_CONFIG.carousel.defaultAspect); }} fullWidth={variant === 'panel'}
         options={[{ value: 'video', label: video === 'webm' ? t('WebM video') : t('MP4 video'), icon: <Film size={16} aria-hidden /> }, { value: 'image', label: t('Still image'), icon: <ImageIcon size={16} aria-hidden /> },
-          ...(isPhotoTemplate(snap.templateSlug) ? [{ value: 'carousel' as const, label: t('Carousel'), icon: <GalleryHorizontal size={16} aria-hidden /> }] : [])]} />
+          ...(isPhotoTemplate(snap.templateSlug) ? [{ value: 'carousel' as const, label: t('Carousel'), icon: <GalleryHorizontal size={16} aria-hidden /> }] : [])]} />}
 
       <div className="lf-stack lf-mx__group">
         <H className="lf-mx__label" id="mx-format">{t('Aspect ratio')}</H>
@@ -245,7 +248,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
           <span className="lf-stack" style={{ gap: 2 }}><b>{t(note.title)}</b><span>{t(note.detail, note.params)}</span></span>
         </div>
       )}
-      {kind === 'image' && !carousel && <p className="lf-caption">{d.frame !== null ? t('The image is made on this device from the frame you picked in the editor. Nothing is uploaded.') : t('The image is made on this device from the last frame of the project. Nothing is uploaded.')}</p>}
+      {kind === 'image' && !carousel && <p className="lf-caption">{p.kind === 'image' ? t('The image is made on this device from your project. Nothing is uploaded.') : d.frame !== null ? t('The image is made on this device from the frame you picked in the editor. Nothing is uploaded.') : t('The image is made on this device from the last frame of the project. Nothing is uploaded.')}</p>}
 
       {variant === 'page' && usageLine(t, kind, usage)}
 

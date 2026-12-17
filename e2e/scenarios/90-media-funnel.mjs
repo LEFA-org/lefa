@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
+import { toSource, sourceContinue } from '../lib.mjs';
 
 // 헤드리스 브라우저(HeadlessChrome)는 봇으로 보고 세지 않는다 — 창작자는 보통 Chrome 문자열로
 const RUN = Date.now().toString(36);
@@ -78,9 +79,9 @@ export default {
       return Array.from(new Uint8Array(await (await new Promise((r) => k.toBlob(r, 'image/png'))).arrayBuffer()));
     });
     await q.goto(`${base}/studio/media/new?source=photos`);
-    await h1(q).filter({ hasText: 'What do you want to start from?' }).waitFor();
+    await toSource(h1(q));
     await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer: Buffer.from(photo) });
-    await q.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(q);
     await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
     await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });

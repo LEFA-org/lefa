@@ -251,7 +251,6 @@ export const media: Catalog = {
   'Details': '詳細',
   'Started from': '始めた素材',
   'Linking doesn’t publish anything. The project stays private.': 'リンクしても何も公開されません。プロジェクトは非公開のままです。',
-  'This project is locked to an older model version than the work’s current one, so making images and videos opens with the new editor.': 'このプロジェクトは、作品の現在のモデルより古いバージョンに固定されています。そのため、画像と動画は新しいエディターで作ります。',
   'Unlink': 'リンクを外す',
   'Not linked. This project is private and independent.': 'リンクされていません。このプロジェクトは非公開で独立しています。',
   'Work to link': 'リンクする作品',

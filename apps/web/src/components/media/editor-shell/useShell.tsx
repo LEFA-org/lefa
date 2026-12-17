@@ -29,7 +29,7 @@ import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame, setAspect } from '@api/lib/media-quick';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import {
-  SCENE_LIMITS, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, openFrameOf, sortedScenes,
+  SCENE_LIMITS, STILL_FRAME, stillNormalize, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, openFrameOf, sortedScenes,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
@@ -83,26 +83,34 @@ function usePlayback(total: number, fps: number, initial: number) {
   return { frame, playing, toggle: () => setPlaying((p) => !p), setPlaying, seek, pause: () => setPlaying(false) };
 }
 
+/** 이미지: 재생 헤드는 STILL_FRAME에 서 있고 움직이지 않는다 (미리보기와 내보내기가 같은 프레임을 그린다) */
+const noop = () => undefined;
+const STILL_PLAY = { frame: STILL_FRAME, playing: false, toggle: noop, setPlaying: noop, seek: noop, pause: noop };
+
 export function useShell(d: ShellData) {
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const p = d.project;
   const [params, setParams] = useSearchParams();
-  const mode: EditorMode = params.get('mode') === 'fine' ? 'fine' : 'template';
+  // 이미지 프로젝트(이미지 모드): 늘 Template 화면, 재생 위치는 STILL_FRAME에 고정 — ?mode=fine 주소도 같다
+  const image = p.kind === 'image';
+  const mode: EditorMode = !image && params.get('mode') === 'fine' ? 'fine' : 'template';
   /** 주소의 몇 값만 바꾼다 (다시 읽지 않는다 — 라우트의 shouldRevalidate) */
   const patchParams = useCallback((f: (q: URLSearchParams) => void) => setParams((prev) => { const q = new URLSearchParams(prev); f(q); return q; }, { replace: true, preventScrollReset: true }), [setParams]);
   const setMode = useCallback((m: EditorMode) => patchParams((q) => { if (m === 'fine') q.set('mode', 'fine'); else q.delete('mode'); }), [patchParams]);
 
-  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'),
+  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'), ...(image ? { normalize: stillNormalize } : {}),
     onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit${modeRef.current === 'fine' ? '?mode=fine' : ''}`); } });
   const modeRef = useRef(mode); modeRef.current = mode;
   const s = ed.snapshot;
-  const play = usePlayback(s.durationFrames, s.fps, useMemo(() => openFrameOf(d.snapshot), [d.snapshot]));
+  const playRaw = usePlayback(s.durationFrames, s.fps, useMemo(() => openFrameOf(d.snapshot), [d.snapshot]));
+  const play: typeof playRaw = image ? STILL_PLAY : playRaw;
   useEffect(() => { if (play.playing) sendMediaEvent('preview_played', { project: p.id }); }, [play.playing, p.id]); // 퍼널: 미리보기 재생
   const phone = usePhone();
 
   // 이 모드로 열었다 — 다음에 개요에서 이 모드가 먼저 (revision을 올리지 않는다)
   const lastMode = useRef(p.mode);
   useEffect(() => {
+    if (image) return;
     const want = mode === 'fine' ? 'advanced' : 'quick';
     if (lastMode.current !== want) { lastMode.current = want; void setMediaProjectMode(p.id, want); }
   }, [mode, p.id]);
@@ -341,7 +349,7 @@ export function useShell(d: ShellData) {
   };
 
   return {
-    t, d, p, s, ed, play, phone, mode, setMode, patchParams,
+    t, d, p, s, ed, play, phone, mode, setMode, image, patchParams,
     view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps, tl,
     bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, stepChoice, setStepChoice, applyStepChoice, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo && !modelFailed, modelFailed,
     files: d.files as Record<string, QuickFile>,

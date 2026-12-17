@@ -79,6 +79,8 @@ describe.skipIf(!url)('deleting an account', () => {
     const still = `media/${ana.id}/clip-poster.png`; await storage.put(still, Buffer.from('png'));
     const [poster] = await db.insert(t.media).values({ ownerId: ana.id, kind: 'image', storageKey: still, mime: 'image/png', bytes: 3 }).returning();
     await db.insert(t.media).values({ ownerId: ana.id, kind: 'video', storageKey: clip, mime: 'video/mp4', bytes: 3, posterMediaId: poster!.id });
+    // Media Lab 이미지 프로젝트 (kind image, 0065): 영상 프로젝트와 같이 계정과 함께 지워진다
+    const [imgProject] = await db.insert(t.mediaProjects).values({ ownerId: ana.id, title: 'Still', aspect: '4:5', durationS: 3, template: 'blank', sourceKind: 'photos', kind: 'image' }).returning();
     // 내 초대 링크 · 내가 남의 초대 링크로 가입한 기록 (0051)
     const [mine] = await db.insert(t.inviteLinks).values({ ownerId: ana.id, code: randomBytes(5).toString('hex'), name: 'Club', expiresAt: new Date(Date.now() + 86_400_000) }).returning();
     const [bens] = await db.insert(t.inviteLinks).values({ ownerId: ben.id, code: randomBytes(5).toString('hex'), name: 'Forum', expiresAt: new Date(Date.now() + 86_400_000) }).returning();
@@ -99,9 +101,10 @@ describe.skipIf(!url)('deleting an account', () => {
     expect(u!.deletedAt).not.toBeNull(); expect(u!.email).not.toBe(ana.email);
     const [pf] = await db.select().from(t.profiles).where(o.eq(t.profiles.userId, ana.id));
     expect(pf).toMatchObject({ displayName: 'Deleted account', handle: null, bio: '' });
-    for (const [table, col] of [[t.sessions, t.sessions.userId], [t.apiTokens, t.apiTokens.userId], [t.media, t.media.ownerId], [t.projects, t.projects.ownerId], [t.wantedLists, t.wantedLists.ownerId]] as const) {
+    for (const [table, col] of [[t.sessions, t.sessions.userId], [t.apiTokens, t.apiTokens.userId], [t.media, t.media.ownerId], [t.projects, t.projects.ownerId], [t.mediaProjects, t.mediaProjects.ownerId], [t.wantedLists, t.wantedLists.ownerId]] as const) {
       expect(await db.select().from(table).where(o.eq(col, ana.id)), String(col.name)).toHaveLength(0);
     }
+    expect(await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, imgProject!.id))).toHaveLength(0);
     expect(await db.select().from(t.follows).where(o.or(o.eq(t.follows.followerId, ana.id), o.eq(t.follows.followeeId, ana.id)))).toHaveLength(0);
     expect(await db.select().from(t.saves).where(o.eq(t.saves.targetId, p!.id))).toHaveLength(0);
     expect(await db.select().from(t.comments).where(o.eq(t.comments.id, onAna!.id))).toHaveLength(0); // 지운 작품에 달린 댓글

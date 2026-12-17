@@ -33,7 +33,10 @@ function stillThere(s: ProjectSnapshot, sel: EditorSelection): boolean {
   return s.tracks.some((t) => t.id === sel.trackId && t.clips.some((c) => c.id === sel.id));
 }
 
-export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; revision: number; onCopied: (id: string) => void; copySuffix?: string }) {
+export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; revision: number; onCopied: (id: string) => void; copySuffix?: string;
+  /** 이미지 프로젝트: 편집이 끝날 때마다 스냅샷을 이미지 규칙에 맞춘다 (글자가 프레임 0에서 보이게 — media-scene/still) */
+  normalize?: (s: ProjectSnapshot) => ProjectSnapshot }) {
+  const norm = useRef(o.normalize); norm.current = o.normalize;
   const [h, setH] = useState<History<ProjectSnapshot>>(() => createHistory(o.snapshot, o.revision));
   const hr = useRef(h); hr.current = h;
   const [state, setState] = useState<SaveState>('saved');
@@ -118,7 +121,8 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
   }, [save]);
 
   const dispatch = useCallback((op: EditorOp): OpOutcome => {
-    const r = applyOp(hr.current.present, op);
+    const r0 = applyOp(hr.current.present, op);
+    const r = r0.ok && norm.current ? { ...r0, snapshot: norm.current(r0.snapshot) } : r0;
     if (r.ok) {
       const next = commit(hr.current, r.snapshot, op.coalesceKey ? { coalesceKey: op.coalesceKey } : {});
       hr.current = next; setH(next);
@@ -135,7 +139,8 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
 
   /** Template 모드의 편집 (media-quick · style · brand 같은 순수 함수 (x) => OpResult) — dispatch와 같은 이력 · 같은 자동 저장 */
   const apply = useCallback((op: (s: ProjectSnapshot) => OpResult, coalesceKey?: string): OpResult => {
-    const r = op(hr.current.present);
+    const r0 = op(hr.current.present);
+    const r = r0.ok && norm.current ? { ...r0, snapshot: norm.current(r0.snapshot) } : r0;
     if (r.ok && r.snapshot !== hr.current.present) { const next = commit(hr.current, r.snapshot, coalesceKey ? { coalesceKey } : {}); hr.current = next; setH(next); }
     return r;
   }, []);
