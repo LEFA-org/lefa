@@ -19,6 +19,7 @@ export * from './direction';
 export * from './composition';
 export * from './director-data';
 export * from './director';
+export * from './model-facts';
 export * from './turntable';
 export * from './build-follow';
 // Quick "Camera path" (편집기 D9): 컷마다 사람이 고른 시작 · 끝

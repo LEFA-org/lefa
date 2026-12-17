@@ -20,10 +20,10 @@ export const TEMPLATE_V3_CONFIG = {
   /** direction.sfx.volume: 0..1 (없으면 템플릿 · 설정 기본) */
   sfx: { volume: { min: 0, max: 1 } },
   /**
-   * 크기 등급(소 · 중 · 대): 부품 수와 상자 대각선(mm)으로. 부품 수가 둘 중 하나라도 큰 쪽이면 그 등급 (큰 모델이 느려지는 곳은 부품 수라서) — TBD.
-   * 부품 수 기준은 STYLE_CONFIG.suggest의 300 · 2000과 같다
+   * 크기 등급(small · medium · large): 부품 수 또는 상자 대각선(mm) 중 큰 쪽의 등급 (큰 모델이 느려지는 곳은 부품 수라서 둘 다 본다) — TBD.
+   * 부품 수 기준은 STYLE_CONFIG.suggest(smallParts 300 · largeParts 2000)와 같은 값을 쓴다 (model-facts가 거기서 읽는다)
    */
-  size: { medium: { parts: 300, diagMm: 160 }, large: { parts: 2000, diagMm: 480 } },
+  size: { diagMm: { medium: 160, large: 480 } },
   /** 주요 색: 비율이 이만큼 이상인 색만, 최대 이만큼 (색 코드 기준) — TBD */
   colors: { max: 5, minShare: 0.03 },
   /** 클로즈업 후보 접근 함수가 돌려주는 최대 수 (점수 순) — TBD */
