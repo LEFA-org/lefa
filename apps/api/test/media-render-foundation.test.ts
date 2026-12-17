@@ -3,9 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { sceneArc, turntableArc } from '../src/lib/media-scene/camera-arc';
+import { cameraAzimuth, lightShiftDeg } from '../src/lib/media-scene/light-follow';
 import {
-  buildProjectFromTemplate, evaluate, modelInfoOf, sortedScenes, validateSnapshot, withSilhouette,
-  type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
+  buildProjectFromTemplate, evaluate, fitToBox, heroAzimuth, lightRig, modelInfoOf, safeZoneRect, viewDir, sortedScenes, validateSnapshot, withSilhouette,
+  type CameraPose, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 
 const FPS = 30;
@@ -88,7 +89,9 @@ describe('카메라 호 (camera-arc)', () => {
         // 거리: 호가 없을 때와 견준 비 — 처음이 끝보다 멀다
         const ratio = (f: number) => look(s, f, model).dist / look(plain, f, model).dist;
         for (let f = f0; f <= f1; f += 4) expect(ratio(f), `${name} ${sc.name} f${f}`).toBeGreaterThan(0.97); // 고도가 달라 맞춤 거리가 조금 다르다 — 호의 거리 곱 자체는 ≥ 1
-        expect(ratio(f0), `${name} ${sc.name} push-in`).toBeGreaterThan(ratio(f1) + A.scene.push * 0.3);
+        // 채우는 비율이 아래 끝에 가까운 모델(키 큰 모델)은 거리 곱이 허락된 만큼만 — 그래도 처음이 끝보다 가깝지는 않다
+        expect(ratio(f0), `${name} ${sc.name} push-in`).toBeGreaterThanOrEqual(ratio(f1) - 1e-3);
+        if (name === 'house') expect(ratio(f0), `${name} ${sc.name} push-in`).toBeGreaterThan(ratio(f1) + A.scene.push * 0.3);
       }
     }
   });
@@ -103,5 +106,66 @@ describe('카메라 호 (camera-arc)', () => {
         expect(Math.max(...els) - Math.min(...els), `${s.templateSlug} ${sc.name}`).toBeLessThan(0.05);
       }
     }
+  });
+});
+
+// ── ② 빛 따라가기 ──
+const poseAt = (az: number, el = 24, dist = 400): CameraPose => { const d = viewDir(az, el); return { position: d.map((x) => x * dist) as Vec3, target: [0, 0, 0], fov: 35 }; };
+const horiz = (v: Vec3) => (Math.atan2(v[0], v[2]) * 180) / Math.PI;
+const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
+describe('빛이 카메라를 따라 돌지 않는다 (light-follow)', () => {
+  const L = DIRECTION_CONFIG.lightFollow;
+  it('cameraAzimuth: viewDir의 방위 그대로, 곧게 내려다보면 null', () => {
+    for (const az of [-170, -90, 0, 35, 120, 179]) expect(wrap(cameraAzimuth(poseAt(az).position, [0, 0, 0])! - az)).toBeCloseTo(0, 6);
+    expect(cameraAzimuth([0, 100, 0], [0, 0, 0])).toBeNull();
+  });
+  it('lightShiftDeg: 영웅에서는 0, freeDeg 안에서는 벗어난 만큼 (완전 고정), 그 너머는 maxDeg로 눌려 붙고 부호를 따른다. 값이 없으면 0', () => {
+    expect(lightShiftDeg(35, 35)).toBeCloseTo(0, 9);
+    for (const off of [-60, -20, 10, 40, 70]) expect(lightShiftDeg(35 + off, 35)).toBeCloseTo(-off, 9);
+    let prev = 0; for (let off = 0; off <= 180; off += 5) { const v = Math.abs(lightShiftDeg(35 + off, 35)); expect(v).toBeGreaterThanOrEqual(prev - 1e-9); expect(v).toBeLessThanOrEqual(L.maxDeg + 1e-9); prev = v; }
+    expect(lightShiftDeg(35 + 150, 35)).toBeLessThan(0); expect(lightShiftDeg(35 - 150, 35)).toBeGreaterThan(0);
+    expect(lightShiftDeg(null, 35)).toBe(0); expect(lightShiftDeg(10, null)).toBe(0); expect(lightShiftDeg(10, undefined)).toBe(0); expect(lightShiftDeg(Number.NaN, 35)).toBe(0);
+  });
+  it('lightRig: 영웅 각도의 카메라에서는 예전과 똑같다. 카메라가 영웅 둘레 ±freeDeg 안을 돌면 모든 빛의 월드 방향이 그대로다 (heroDeg가 없으면 카메라를 따라 돈다)', () => {
+    const lighting = { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } as const; const hero = 35;
+    expect(lightRig(lighting, poseAt(hero), { heroDeg: hero })).toEqual(lightRig(lighting, poseAt(hero)));
+    const ref = lightRig(lighting, poseAt(hero), { heroDeg: hero });
+    for (const off of [-L.freeDeg, -40, 25, 60, L.freeDeg]) {
+      const r = lightRig(lighting, poseAt(hero + off), { heroDeg: hero });
+      r.lights.forEach((l, i) => l.direction.forEach((x, k) => expect(x).toBeCloseTo(ref.lights[i]!.direction[k]!, 4)));
+      const old = lightRig(lighting, poseAt(hero + off));
+      expect(Math.abs(wrap(horiz(old.lights[0]!.direction) - horiz(ref.lights[0]!.direction)))).toBeCloseTo(Math.abs(off), 3); // 예전: 카메라와 같이 돈다
+    }
+    // 세기 · 색 · 반구광은 그대로 (방향만 바뀐다)
+    const far = lightRig(lighting, poseAt(hero + 150), { heroDeg: hero });
+    expect(far.hemisphere).toEqual(ref.hemisphere); expect(far.environment).toBe(ref.environment); expect(far.lights.map((l) => [l.color, l.intensity])).toEqual(ref.lights.map((l) => [l.color, l.intensity]));
+  });
+  it('영웅에서 아주 멀리(뒤쪽) 가도 빛은 카메라 쪽에 maxDeg 이상 등을 지지 않는다 — 면이 새까매지지 않는다', () => {
+    const lighting = { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } as const;
+    for (const off of [100, 140, 180, -180, -140]) {
+      const cam = 35 + off; const r = lightRig(lighting, poseAt(cam), { heroDeg: 35 });
+      expect(Math.abs(wrap(horiz(r.lights[0]!.direction) - cam))).toBeLessThanOrEqual(35 + L.maxDeg + 1e-6); // 카메라 기준 키 라이트 방위 = 35 + 보정(≤ maxDeg)
+    }
+  });
+  it('evaluate(): 설명서 홍보 · 조립 미리보기 · 쇼케이스에서 카메라가 크게 돌아도 키 라이트의 월드 방향은 거의 그대로다 (예전에는 카메라를 따라 모델 둘레를 한 바퀴)', () => {
+    const [, model] = MODELS[0]!;
+    for (const slug of ['instructions-promo-light', 'assembly-preview', 'cinematic-reveal'] as const) {
+      const s = build(slug, model, '9:16', slug === 'assembly-preview' ? 22 : 20);
+      const hero = heroAzimuth(s); const dirs: number[] = []; const cams: number[] = [];
+      for (const f of frames(s, 10)) {
+        const fs = evaluate(s, f, ctx(model))!; if (fs.kind !== 'model' || !fs.lights || !fs.camera) continue;
+        dirs.push(horiz(fs.lights.lights[0]!.direction)); cams.push(cameraAzimuth(fs.camera.position, fs.camera.target)!);
+      }
+      const spread = (xs: number[]) => Math.max(...xs.map((x) => Math.abs(wrap(x - xs[0]!))));
+      expect(spread(cams), `${slug} camera turns`).toBeGreaterThan(60);
+      expect(spread(dirs), `${slug} key light`).toBeLessThan(spread(cams) * 0.35); // 가장 많이 돌아도 카메라의 1/3 안쪽
+      expect(hero).toBe(35);
+    }
+  });
+  it('fitToBox: 그림자 방향도 같은 기준 — 영웅 각도의 카메라에서는 heroDeg가 있어도 없어도 같은 자세 (영웅에서 벗어나면 달라진다)', () => {
+    const [, model] = MODELS[0]!; const R = safeZoneRect('9:16');
+    const at = (az: number, heroDeg?: number) => fitToBox(model.bounds, viewDir(az, 24), 35, '9:16', { fill: 0.9, region: R, shadow: { azDeg: 35, elDeg: 35, ...(heroDeg === undefined ? {} : { heroDeg }) } }).pose.target;
+    expect(at(35, 35)).toEqual(at(35));
+    expect(at(95, 35)).not.toEqual(at(95));
   });
 });

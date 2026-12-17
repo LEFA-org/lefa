@@ -5,6 +5,7 @@ import { MEDIA_CONFIG } from '../media-config';
 import { CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, aspectRatio, type Bounds, type Box, type CameraPose, type CameraPreset, type CameraPresetOptions, type Easing, type Keyframe, type MediaAspect, type Quat, type Vec3 } from './schema';
 import { safeZoneRect } from './text';
 import { NO_ARC, sceneArc, turntableArcAt } from './camera-arc';
+import { cameraAzimuth, lightShiftDeg } from './light-follow';
 
 // ── easing · 벡터 · quaternion ──
 export function ease(e: Easing, t: number): number {
@@ -196,7 +197,7 @@ export type CameraFraming = {
 };
 export type BuildFollow = { frames: number[]; targets: Vec3[]; zoom: number[] };
 /** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
-export type ShadowLight = { azDeg: number; elDeg: number };
+export type ShadowLight = { azDeg: number; elDeg: number; /** 빛을 월드에 가깝게 고정하는 기준 방위 = 영웅 각도 (light-follow.ts) — 카메라가 영웅에서 벗어난 만큼 그림자 방향도 되돌린다. 없으면 카메라 기준 그대로 */ heroDeg?: number };
 
 const corners = (b: Bounds): Vec3[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]] as Vec3);
 /** 구도 맞춤 · 투영이 보는 점들: 윤곽(bounds.hull)이 있으면 그것, 없으면 상자 여덟 꼭짓점 */
@@ -287,7 +288,7 @@ export function projectedAspect(bounds: Bounds, dir: Vec3): number {
  * 바라보는 점은 화면과 나란히만 옮긴다(카메라가 같이 평행 이동) — 모델이 화면 가운데가 아니라 region 가운데에 놓인다.
  * distance를 주면 거리는 그대로 두고 가운데만 맞춘다. 카메라는 늘 모델 경계구 밖
  */
-export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAspect, o: { fill: number; region?: Box | null; reference?: Box | null; distance?: number; shadow?: ShadowLight | null }): { pose: CameraPose; distance: number; box: Box } {
+export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAspect, o: { fill: number; region?: Box | null; reference?: Box | null; distance?: number; shadow?: ShadowLight | null }): { pose: CameraPose; distance: number; box: Box; /** 가운데 · 거리가 풀렸는지 (false = 풀리지 않아 모델 상자 가운데로 물러난 자세) */ ok: boolean } {
   const R = o.region ?? safeZoneRect(aspect); const S = o.reference ?? R; const cap = Math.max(o.fill, DIRECTION_CONFIG.fill.regionMax);
   const { center: c, radius } = boundsSphere(bounds);
   const d0 = normalize(dir); const f = scale(d0, -1); const { r, u } = basis(f);
@@ -356,7 +357,7 @@ export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAs
     }
   }
   const t = add(c, add(scale(r, a), scale(u, b)));
-  return { pose: { position: add(t, scale(d0, d)), target: t, fov }, distance: d, box: bbox(d, a, b) };
+  return { pose: { position: add(t, scale(d0, d)), target: t, fov }, distance: d, box: bbox(d, a, b), ok: fit.ok };
 }
 
 /**
@@ -366,7 +367,8 @@ export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAs
 function shadowPoints(bounds: Bounds, view: Vec3, light: ShadowLight, radius: number): Vec3[] {
   const fh: Vec3 = [view[0], 0, view[2]]; if (length(fh) < 1e-6) return [];
   const fwd = normalize(fh); const right = normalize(cross(fwd, [0, 1, 0]));
-  const az = (light.azDeg * Math.PI) / 180;
+  // 빛은 영웅 각도에 가깝게 고정된다 (lighting.ts lightRig와 같은 식): 카메라 기준 방향에 영웅에서 벗어난 만큼의 보정을 더한다
+  const az = ((light.azDeg + lightShiftDeg(cameraAzimuth([-view[0], 0, -view[2]], [0, 0, 0]), light.heroDeg)) * Math.PI) / 180;
   const away = add(scale(fwd, Math.cos(az)), scale(right, -Math.sin(az))); // 빛(뒤 cos · 오른쪽 sin)의 반대
   const tanEl = Math.tan((Math.max(5, Math.min(85, light.elDeg)) * Math.PI) / 180);
   const reach = DIRECTION_CONFIG.shadow.reach * radius; const floor = bounds.min[1];
@@ -429,7 +431,7 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   const R = framing.region ?? safeZoneRect(aspect);
   const last = Math.max(0, durationFrames - 1);
   /** k = 멀리서 시작하는 비율 (맞춤은 가장 가까운 끝에서), m = 카메라 호의 거리 곱 (맞춤 거리 위에 곱할 뿐 — 맞춘 거리보다 가까워지지 않는다) */
-  type Step = { az: number; el: number; fov: number; k: number; m: number; region: Box };
+  type Step = { az: number; el: number; fov: number; k: number; m: number; region: Box; /** 카메라 호를 더하기 전의 고도 (호가 있을 때만) */ el0?: number };
   const at = (az: number, el: number, more: Partial<Step> = {}): Step => ({ az, el, fov: o.fov, k: 1, m: 1, region: R, ...more });
   let sweep = 0; let path: (p: number) => Step;
   switch (preset) {
@@ -437,7 +439,7 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
       sweep = o.turnDeg;
       // 카메라 호 (camera-arc): 고도 · 거리가 시간(턴테이블은 영상 전체의 방위 범위, 그 밖은 장면 진행)에 따라 완만하게 변한다 — 거리 곱 k ≥ 1이라 맞춤 거리 안쪽으로는 오지 않는다
       const tt = o.turntable ? framing.turntable : null; const scene = !o.turntable && framing.arc === 'scene';
-      path = (p) => { const az = az0 + o.turnDeg * p; const a = tt ? turntableArcAt(tt, az) : scene ? sceneArc(p) : NO_ARC; return at(az, o.elevationDeg + a.elevation, { m: a.distance }); };
+      path = (p) => { const az = az0 + o.turnDeg * p; const a = tt ? turntableArcAt(tt, az) : scene ? sceneArc(p) : NO_ARC; return at(az, o.elevationDeg + a.elevation, { m: a.distance, el0: o.elevationDeg }); };
       break;
     }
     case 'top': sweep = o.turnDeg / 2; path = (p) => at(az0 + sweep * p, 80); break;
@@ -477,7 +479,19 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     for (let i = 0; i <= m; i++) D = Math.max(D, dist(path(lerp(p0, p1, i / m))));
     return D;
   };
-  const pose = (p: number, D: number): CameraPose => { const s = path(p); return fitToBox(fb, dirFrom(s.az, s.el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k * s.m, shadow: framing.shadow }).pose; };
+  const pose = (p: number, D: number): CameraPose => {
+    const s = path(p);
+    const go = (el: number, m: number) => fitToBox(fb, dirFrom(s.az, el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k * m, shadow: framing.shadow });
+    // 카메라 호(camera-arc)의 고도로 가운데가 풀리지 않으면(긴 모델의 가장자리 경우) 호를 줄여 가며 다시 — 끝내 안 풀리면 호 없이 (예전 고도)
+    let el = s.el; let base = go(el, 1);
+    if (!base.ok && s.el0 !== undefined) for (const e of [(s.el + s.el0) / 2, s.el0]) { const t = go(e, 1); if (t.ok) { el = e; base = t; break; } }
+    if (s.m <= 1 || !base.ok) return base.pose;
+    // 호의 거리 곱은 모델이 채우는 비율의 아래 끝(fill.min + 0.01)이 허락하는 만큼만 — 이미 멀리 맞춘 방향에서 더 작아지지 않게
+    const room = fillOf(base.box, S) / (DIRECTION_CONFIG.fill.min + 0.01); const m = Math.max(1, Math.min(s.m, room));
+    if (m <= 1 + 1e-6) return base.pose;
+    const far = go(el, m);
+    return far.ok ? far.pose : base.pose;
+  };
   // 턴테이블: 카메라 거리는 방위각만의 함수 (영상 전체의 방위 범위에서 한 번 정한다) — 이어진 장면이 같은 방위에서 같은 거리라 컷에서 크기가 튀지 않고,
   // 모델이 돌며 넓어졌다 좁아져도 카메라는 가능한 한 앞뒤로 움직이지 않는다 (아래 turntableDistance). 가운데 맞춤(바라보는 점)은 방위마다
   const steady = preset === 'orbit' && o.turntable && framing.turntable

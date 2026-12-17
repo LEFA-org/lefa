@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LIGHTING, LIGHTING_PRESETS, VIEWPORT_CONFIG, boxInView, editableCameraKeyframes, buildProjectFromTemplate, cameraPoseAt, createAnimationTrack, evaluate, fitCameraAtPlayhead, highlightPart,
-  lightDirection, lightRig, modelInfoOf, previewBadge, previewTooSlow, sceneFrameView, updateScene, validateSnapshot, viewportCameraEdit, wrapAzimuth,
+  heroAzimuth, lightDirection, lightRig, modelInfoOf, previewBadge, previewTooSlow, sceneFrameView, updateScene, validateSnapshot, viewportCameraEdit, wrapAzimuth,
   type CameraPose, type EvalContext, type ModelInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 import { mediaW1a as ko } from '../../web/src/i18n/ko/media-w1a';
@@ -63,14 +63,14 @@ describe('lighting', () => {
       const fs = evaluate(s, f, ctx)!;
       const sc = s.scenes.find((x) => x.id === fs.sceneId)!;
       if (fs.kind !== 'model') { expect(fs.lights).toBeNull(); continue; }
-      expect(fs.lights).toEqual(lightRig(sc.environment.lighting, fs.camera));
+      expect(fs.lights).toEqual(lightRig(sc.environment.lighting, fs.camera, { heroDeg: heroAzimuth(s) }));
     }
     // 장면 조명을 바꾸면 그 장면의 빛만 바뀐다
     const t = setScene(s, 1, { environment: { ...s.scenes[1]!.environment, lighting: { preset: 'dramatic', intensity: 1.4, azimuthDeg: -60 } } });
     valid(t);
     const at = s.scenes[1]!.startFrame + 10;
     expect(evaluate(t, at, ctx)!.lights).not.toEqual(evaluate(s, at, ctx)!.lights);
-    expect(evaluate(t, at, ctx)!.lights).toEqual(lightRig({ preset: 'dramatic', intensity: 1.4, azimuthDeg: -60 }, evaluate(t, at, ctx)!.camera));
+    expect(evaluate(t, at, ctx)!.lights).toEqual(lightRig({ preset: 'dramatic', intensity: 1.4, azimuthDeg: -60 }, evaluate(t, at, ctx)!.camera, { heroDeg: heroAzimuth(t) }));
     expect(evaluate(t, 0, ctx)!.lights).toEqual(evaluate(s, 0, ctx)!.lights);
   });
 

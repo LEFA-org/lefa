@@ -498,7 +498,7 @@ const buildId = (b: object) => { let n = buildIds.get(b); if (n === undefined) {
 export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
   const r = framing.region, fb = framing.fitBounds;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}|${framing.arc ?? ''}`;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg},${framing.shadow.heroDeg ?? ''}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}|${framing.arc ?? ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
   if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options, framing); m.set(key, ks); }
@@ -573,7 +573,7 @@ function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): 
   const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds, true).map((x) => x.box), modelAspect, zone ?? undefined);
   // 카메라 호: 쇼케이스(cinematic-reveal)의 orbit 장면은 장면 안에서 고도 · 거리가 완만하게 변한다 (모델 투어 · 사람이 만든 orbit은 그대로)
   const arc = !focus && !o.turntable && scene.cameraTrack.preset === 'orbit' && snapshot.templateSlug === 'cinematic-reveal' ? { arc: 'scene' as const } : {};
-  return { azimuthDeg, region, fitBounds, shadow: keyLight(scene.environment.lighting), ...(zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
+  return { azimuthDeg, region, fitBounds, shadow: { ...keyLight(scene.environment.lighting), heroDeg: heroAzimuth(snapshot) }, ...(zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
 }
 
 /**
@@ -700,7 +700,7 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeys(snapshot, scene, bounds);
   const pose = cameraAt(keys, f) ?? restingPose(snapshot, scene, bounds);
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
-  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose) };
+  return { ...base, camera, model: modelState(scene, model, f), media: null, lights: lightRig(scene.environment.lighting, pose, { heroDeg: heroAzimuth(snapshot) }) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */

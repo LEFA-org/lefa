@@ -52,6 +52,11 @@ export const DIRECTION_CONFIG = {
    * 거리 곱은 늘 ≥ 1이라 모델이 채우는 비율의 목표 · 상한을 넘지 않는다. 모두 TBD
    */
   arc: { turntable: { elevationDeg: 6, distance: 0.07, cycles: 1 }, scene: { elevationDeg: 5, push: 0.06 } },
+  /**
+   * 빛 따라가기 (media-scene/light-follow.ts): 빛은 카메라 기준이라 카메라가 모델을 돌아도 늘 같은 쪽이 밝았다 — 영웅 각도에서 카메라가 벗어난 만큼 빛을 되돌려 월드에 가깝게 고정한다.
+   * 벗어남이 freeDeg까지는 완전히 고정(턴테이블이 도는 ±60° 안), 그 너머는 maxDeg로 눌러 붙는다 — 뒤 · 옆에서 볼 때 면이 새까매지지 않게. 영웅 각도에서는 이동이 0. TBD
+   */
+  lightFollow: { freeDeg: 70, maxDeg: 110 },
   /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
   explodeFit: 0.35,
   /** 글자-모델 겹침 재기(composition textModelOverlaps — 경고는 하지 않는다, 글자는 모델 위에 있어도 된다): 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 겹친 것으로 본다. TBD */
