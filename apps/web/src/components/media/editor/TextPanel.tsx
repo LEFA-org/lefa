@@ -9,12 +9,12 @@ import { DIRECT_CONFIG } from '@api/lib/media-direct-config';
 import { TEXT_CARDS, type TextCardId } from '@api/lib/media-text-style-config';
 import { addTextCard } from '@api/lib/media-scene/text-cards';
 import {
-  availableBindings, resolveText, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, updateClip, type Bounds, type Clip, type MediaAspect, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
+  availableBindings, resizePatch, resolveText, restylePatch, sceneAt, secondsToFrames, sizedWork, TEXT_BINDINGS, updateClip, type Bounds, type Clip, type MediaAspect, type OpResult, type ProjectSnapshot, type TextBinding, type TextStyle, type Track,
 } from '@api/lib/media-scene';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { placeText } from '@api/lib/media-scene/text-move';
 import { setTrackFlags } from '@api/lib/media-scene/timeline-ops';
-import { addTextPreset, boxLines, boxPlace, moveTextBox, placeBox, resizeTextBox, setTextLines, textLinesNeeded } from '@api/lib/media-scene/text-edit';
+import { addTextPreset, boxLines, boxPlace, moveTextBox, placeBox, setTextLines } from '@api/lib/media-scene/text-edit';
 import { aspectBoxOf } from '@api/lib/media-scene/reflow';
 import { useT, type T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
@@ -290,10 +290,9 @@ function TextInspector({ s, aspect: a, clip: c, track, run, t, onClose, focusWor
         </Section>
         )}
         {showPart('style') && <StyleGroup s={s} c={c} style={style} shown={shown} t={t} compact={compact} frame={frame} locked={locked} setStyle={(next, key) => {
-          // 배경 상자를 켜면 글자가 양옆 안쪽으로 들어가 줄이 늘 수 있다 — 상자 높이를 줄 수에 맞춘다 (안 그러면 마지막 줄이 …로 잘린다)
-          const need = next.background && !style.background && shown ? textLinesNeeded(a, shown, box.w, next) : 0;
-          patch({ textStyle: next, ...(need > boxLines(a, box, next.size) ? { box: setTextLines(a, box, next.size, need) } : {}) }, key);
-        }} setSize={(n) => { patch({ textStyle: { ...style, size: n }, box: resizeTextBox(a, box, style.size, n) }, 'size'); }} patch={patch} id={id} />}
+          // 배경 상자를 켜면 글자가 양옆 안쪽으로 들어가 줄이 늘 수 있다 — 상자 높이를 줄 수에 맞춘다 (안 그러면 마지막 줄이 …로 잘린다). 이미지 글자 패널과 같은 함수
+          patch(restylePatch(a, box, shown, style, next), key);
+        }} setSize={(n) => { patch(resizePatch(a, box, style, n), 'size'); }} patch={patch} id={id} />}
         {showPart('animation') && <AnimationGroup s={s} c={c} shown={shown} t={t} compact={compact} locked={locked} patch={patch} id={id} seek={seek} hidden={missing} />}
         {showPart('time') && (
         <Section id={id('place')} title={t('Place')}>

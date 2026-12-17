@@ -24,6 +24,12 @@ export type QuickTextEditProps = {
   onRemoved: (r: { off: boolean; before: ProjectSnapshot; after: ProjectSnapshot }) => void;
   /** 끝 글의 "고치기": Words의 Closing line 칸으로 (없으면 단추를 보이지 않는다) */
   onEditClosing?: () => void;
+  /**
+   * 고른 글자를 밖에서 정한다 (이미지 모드 — Layers 목록과 캔버스가 같은 선택 하나를 쓴다). onSelect를 주면 이 컴포넌트는 고른 글자를 따로 갖지 않는다:
+   * 눌러 고르기 · Esc · 빈 곳 누르기가 모두 onSelect로 가고, 고른 글자는 selected가 정한다. 안 주면 지금처럼 안에서 (영상 Template)
+   */
+  selected?: string | null;
+  onSelect?: (clipId: string | null) => void;
 };
 type Drag = { id: string; x0: number; y0: number; box: Box; key: string; moved: boolean };
 /** 누르는 곳은 44px 이상 (선택 테두리는 그려진 글자 그대로) */
@@ -31,9 +37,12 @@ const MIN_TARGET = 44;
 /** 선택 테두리는 그려진 글자보다 사방 3px 바깥 (css .lf-mtm__frame의 +6px) */
 const FRAME_PAD = 3;
 
-export function QuickTextEdit({ snapshot: s, overlays, box, apply, onRemoved, onEditClosing }: QuickTextEditProps & { snapshot: ProjectSnapshot; frame: number; overlays: OverlayState[]; box: Size; ctx: EvalContext }) {
+export function QuickTextEdit({ snapshot: s, overlays, box, apply, onRemoved, onEditClosing, selected, onSelect }: QuickTextEditProps & { snapshot: ProjectSnapshot; frame: number; overlays: OverlayState[]; box: Size; ctx: EvalContext }) {
   const t = useT(); const { toast } = useToast();
-  const [sel, setSel] = useState<string | null>(null);
+  const [own, setOwn] = useState<string | null>(null);
+  const controlled = !!onSelect;
+  const sel = controlled ? selected ?? null : own;
+  const setSel = (id: string | null) => { if (onSelect) onSelect(id); else setOwn(id); };
   const layer = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const texts = overlays.filter((o) => o.kind === 'text' && o.box && o.text && o.opacity > 0);
@@ -55,12 +64,19 @@ export function QuickTextEdit({ snapshot: s, overlays, box, apply, onRemoved, on
   const clipOf = (id: string) => s.tracks.flatMap((tr) => tr.clips).find((c) => c.id === id) ?? null;
 
   // 고른 글자가 이 프레임에 없으면 고르기를 푼다 · 미리보기 밖을 누르면 푼다
-  useEffect(() => { if (sel && !picked) setSel(null); }, [sel, picked]);
+  // (밖에서 정하는 선택은 글자가 이 프레임에 안 그려져도 — 글자를 비웠을 때 — 그대로 둔다: Layers에서 골라 패널을 여는 길이 끊기지 않게)
+  useEffect(() => { if (!controlled && sel && !picked) setSel(null); }, [sel, picked]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!sel) return;
-    const out = (e: PointerEvent) => { if (!layer.current?.contains(e.target as Node)) setSel(null); };
+    // 밖에서 정하는 선택(이미지)은 미리보기 판의 빈 곳을 누를 때만 푼다 — 오른쪽 글자 패널 · Layers · 위 막대를 눌러도 고른 글자는 그대로
+    const out = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (layer.current?.contains(el as Node)) return;
+      if (controlled && !el?.closest?.('.lf-mq-preview__wrap')) return;
+      setSel(null);
+    };
     document.addEventListener('pointerdown', out); return () => document.removeEventListener('pointerdown', out);
-  }, [sel]);
+  }, [sel, controlled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const place = (o: OverlayState, b: Box, key: string) => { const f = settle(o, b); return apply((x) => moveTextTo(x, o.clipId, x.aspect, f.box, { raw: f.raw }), key); };
   const down = (e: RPointerEvent, o: OverlayState) => {

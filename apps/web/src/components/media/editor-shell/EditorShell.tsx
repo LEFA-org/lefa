@@ -26,10 +26,12 @@ import { setAspect } from '@api/lib/media-quick';
 import { applyQualityFix } from '@api/lib/media-scene/quality';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
+import { IMAGE_TEXT_PANEL } from '@api/lib/media-text-style-config';
 import { MEDIA_ASPECTS, cameraCutState, dockHasChips, dockSpacePx, editPoseAt, type DockLayout, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { ImageLayers } from './image-parts';
+import { ImageTextPanel } from './image-text-panel';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
 import { MakeItSheet } from './makeit';
 import { isPhotoProject, photoGroupIcon, photoTabName } from './photo-parts';
@@ -106,6 +108,17 @@ export function EditorShell({ d }: { d: ShellData }) {
     addEventListener('keydown', onKey); return () => removeEventListener('keydown', onKey);
   }, [ed, s, play, report, phone, mode, fine, acts, sh]);
 
+  // 이미지: 글자 패널이 열려 있을 때 어디서든 Esc = 이미지 전체로 (패널 안 · 캔버스의 글자 위에서는 그쪽이 먼저 받는다). 대화상자가 열려 있으면 그 Esc가 먼저
+  useEffect(() => {
+    if (!sh.image || !sh.selText) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      e.preventDefault(); sh.selectText(null);
+    };
+    addEventListener('keydown', onEsc); return () => removeEventListener('keydown', onEsc);
+  }, [sh.image, !!sh.selText]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const sceneView: SceneView = {
     safeZoneOn: sh.safeAll, safeZone: (id) => sh.safeAll && !sh.safeOff.has(id),
     setSafeZone: (id, on) => sh.setSafeOff((x) => { const n = new Set(x); if (on) n.delete(id); else n.add(id); return n; }),
@@ -114,7 +127,8 @@ export function EditorShell({ d }: { d: ShellData }) {
   return (
     <ShellContext.Provider value={sh}>
       <SceneViewContext.Provider value={sceneView}>
-        <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined} data-image={sh.image || undefined}>
+        <div className={`lf-mle lf-ed5${phone ? ' lf-mle--phone' : ''}`} data-theme="dark" data-mode={mode} data-phone={phone || undefined} data-image={sh.image || undefined}
+          {...(phone && sh.selText ? { 'data-text-sheet': '', style: { ['--mit-sheet-max' as string]: `${IMAGE_TEXT_PANEL.sheetMaxHeightVh}vh` } } : {})}>
           {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
           <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
           <TopBar sh={sh} onTour={() => setTouring('replay')} />
@@ -127,7 +141,7 @@ export function EditorShell({ d }: { d: ShellData }) {
                 <ShellPreview sh={sh} />
                 {mode === 'template' && !sh.image && <SceneStrip sh={sh} />}
               </main>
-              {mode === 'template' ? <MakeItYours sh={sh} /> : <Inspector sh={sh} />}
+              {mode === 'template' ? (sh.selText ? <ImageTextPanel /> : <MakeItYours sh={sh} />) : <Inspector sh={sh} />}
               {/* 타임라인은 가운데 칸 아래에 보이지만 키보드 순서는 Inspector 뒤 (예전 편집기와 같은 순서) */}
               {mode === 'fine' && <div className="lf-ed5-tl"><FineTuneTimeline sh={sh} /></div>}
             </div>
@@ -196,7 +210,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
           cameraLayer={cameraLayer} cameraPose={editPose} dock={dock} dockPx={dock ? (layout: DockLayout) => dockSpacePx(dockChips, layout) : undefined} overlay={phoneNote}
           // 카메라 시점 편집 중에는 글자 층을 끈다 (미리보기 어디를 끌어도 카메라) — 편집하지 않을 때는 글자 위는 글자, 빈 곳은 카메라
           // 글자 고르기 · 옮기기 · 지우기 (슬라이스 TM) — 같은 되돌리기 이력. 지우면 "Text removed · Undo"
-          {...(sh.camEdit ? {} : { textEdit: { apply: sh.ed.apply, onEditClosing: () => sh.setClosingAsk(true), onRemoved: ({ off, before, after }) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success',
+          {...(sh.camEdit ? {} : { textEdit: { apply: sh.ed.apply, onEditClosing: () => sh.setClosingAsk(true), ...(sh.image ? { selected: sh.pickedText, onSelect: sh.selectText } : {}), onRemoved: ({ off, before, after }) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success',
             // 지운 뒤 다른 편집이 있었으면 이력 한 단계 되돌리기가 그 편집을 지운다 — 그때는 지운 글자만 다시 넣는다
             action: { label: t('Undo'), onClick: () => undoRemovedText(sh.ed, before, after, () => toast({ title: t('Couldn’t bring that text back. Use Undo at the top.'), tone: 'info' })) } }) } })} />
       </div>
@@ -342,7 +356,7 @@ function PhoneBody({ sh }: { sh: Shell }) {
           <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{icon}<span>{label === 'Focus' ? t.ctx('Focus', 'tab') : t(label)}</span></button>
         ))}
       </nav>}
-      <MakeItSheet sheet={miSheet} setSheet={(v) => setSheet((v as TemplateSheet | null) ?? null)} />
+      {sh.image && sh.selText ? <ImageTextPanel sheet /> : <MakeItSheet sheet={miSheet} setSheet={(v) => setSheet((v as TemplateSheet | null) ?? null)} />}
     </>;
   }
   return <FinePhone sh={sh} />;
