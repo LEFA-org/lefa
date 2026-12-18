@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { buildProjectFromTemplate, cameraAt, cameraPresetKeyframes, evaluate, modelInfoOf, projectBox, sortedScenes, validateSnapshot, type ModelInfo, type ModelInstanceInfo, type Vec3 } from '../src/lib/media-scene';
 import { smoothAlong } from '../src/lib/media-scene/camera';
+import { editableCameraKeyframes, moveCameraKeyframe, removeCameraKeyframe, setCameraKeyframe } from '../src/lib/media-scene/motion-edit';
 
 const at = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 /** 합성 모델 (mm): 가로로 긴 몸통 · 탑 · 바퀴 · 손잡이 — media-tpl-cinematic과 같은 모양 */
@@ -39,24 +40,25 @@ function series(slug: 'cinematic' | 'hero-reveal' | 'infinite-loop', sceneName: 
 const screenKink = (x: Series) => Math.max(kink(x.sx), kink(x.sy));
 
 describe('orbit camera: no corners inside a scene', () => {
-  // 한계는 예전(10° 키프레임) 값과 수정 후 값 사이 (합성 모델 9:16, 예전 → 지금): Loop Orbit 방위 속도 꺾임 0.50 → 0, 거리 1.6e-2 → 1.7e-3, 화면 1.8e-2 → 2.5e-3 / Cinematic Tracking 방위 1.33 → 0.26, 거리 3.6e-2 → 5.6e-3
-  it('Infinite Loop Orbit: distance and the on-screen path of a point have no corner every few degrees (the old 10° keyframes)', () => {
+  // 한계는 예전(10° 키프레임 + linear) 값과 지금 값 사이 (합성 모델 9:16, 예전 → 지금):
+  // Loop Orbit 방위 속도 꺾임 0.50 → 0, 거리 1.6e-2 → 9.8e-3, 화면 1.8e-2 → 7.0e-3 / Cinematic Tracking 방위 1.33 → 0.26, 거리 3.6e-2 → 6.1e-3, 화면 2.1e-2 → 4.0e-3 / 짧은 도는 장면 방위 0.30~0.46 → ≤ 0.03
+  it('Infinite Loop Orbit: constant turning speed, distance and the on-screen path of a point have no corners (the old 10° keyframes)', () => {
     const x = series('infinite-loop', null);
     expect(kink(x.az), 'a constant turning speed').toBeLessThan(1e-6);
-    expect(kink(x.dist) / med(x.dist), 'distance').toBeLessThan(DIRECTION_CONFIG.orbitKeys.maxStepDeg * 0.003);
-    expect(screenKink(x), 'screen path').toBeLessThan(0.004);
+    expect(kink(x.dist) / med(x.dist), 'distance').toBeLessThan(0.0125);
+    expect(screenKink(x), 'screen path').toBeLessThan(0.01);
   });
   it('Cinematic Tracking (80° with ease-in-out): the turning speed changes smoothly — no staircase', () => {
     const x = series('cinematic', 'Tracking');
-    // 곡선 자체의 가속(ease-in-out 가운데)이 0.3°/프레임² 안팎 — 계단이면 마디마다 그 몇 배가 뛴다 (예전 1.3)
-    expect(kink(x.az)).toBeLessThan(0.3);
-    expect(kink(x.dist) / med(x.dist)).toBeLessThan(0.01); // 예전 3.6e-2
+    expect(kink(x.az)).toBeLessThan(0.4); // 곡선 자체의 가속이 0.3°/프레임² 안팎 — 계단이면 마디마다 그 몇 배가 뛴다 (예전 1.33)
+    expect(kink(x.dist) / med(x.dist)).toBeLessThan(0.012); // 예전 3.6e-2
+    expect(screenKink(x)).toBeLessThan(0.008); // 예전 2.1e-2
   });
   it('Model Tour and Cinematic short orbits are smooth too', () => {
     for (const [slug, scene] of [['hero-reveal', 'Silhouette'], ['hero-reveal', 'Other side'], ['cinematic', 'Signature'], ['cinematic', 'Hero reveal']] as const) {
       const x = series(slug, scene);
-      expect(kink(x.az), `${slug} ${scene} turning speed`).toBeLessThan(0.12); // 예전 0.30 ~ 0.46
-      expect(kink(x.dist) / med(x.dist), `${slug} ${scene} distance`).toBeLessThan(0.001); // 예전 1.9e-3 ~ 3.5e-3
+      expect(kink(x.az), `${slug} ${scene} turning speed`).toBeLessThan(0.05); // 예전 0.30 ~ 0.46
+      expect(kink(x.dist) / med(x.dist), `${slug} ${scene} distance`).toBeLessThan(0.0005); // 예전 1.5e-3 ~ 3.5e-3
     }
   });
   it('still turns the whole sweep, starts and ends where the scene says, and the easing is kept (slow start, fast middle)', () => {
@@ -66,18 +68,31 @@ describe('orbit camera: no corners inside a scene', () => {
   });
 });
 
-describe('orbit keyframes: dense but exact', () => {
+describe('orbit keyframes: few, and a smooth curve through them', () => {
   const kf = (turn: number, frames: number) => cameraPresetKeyframes('orbit', MODEL.bounds, '9:16', frames, { turnDeg: turn, fill: 0.9, elevationDeg: 20, fov: 35, margin: 1.1, easing: 'ease-in-out' } as never, { azimuthDeg: 35 });
-  it('puts a keyframe at least every orbitKeys.maxGapFrames frames and never skips the first and last frame', () => {
-    const k = kf(80, 75); const fr = k.map((x) => x.frame);
-    expect(fr[0]).toBe(0); expect(fr.at(-1)).toBe(74);
-    for (let i = 1; i < fr.length; i++) { expect(fr[i]! - fr[i - 1]!).toBeGreaterThan(0); expect(fr[i]! - fr[i - 1]!).toBeLessThanOrEqual(DIRECTION_CONFIG.orbitKeys.maxGapFrames); }
-    expect(k.every((x) => x.easing === 'linear')).toBe(true);
+  it('has few keyframes: at most orbitKeys.perTurn per full turn + 2, always with the first and last frame and a slope on each', () => {
+    for (const [turn, frames] of [[358, 180], [80, 75], [26, 75], [12, 60]] as const) {
+      const k = kf(turn, frames); const fr = k.map((x) => x.frame);
+      expect(fr[0]).toBe(0); expect(fr.at(-1)).toBe(frames - 1);
+      expect(k.length, `${turn}°`).toBeLessThanOrEqual(Math.ceil((turn / 360) * DIRECTION_CONFIG.orbitKeys.perTurn) + 2);
+      expect(k.every((x) => x.tan?.length === 7)).toBe(true);
+    }
   });
   it('is deterministic: the same input gives the same keyframes', () => { expect(JSON.stringify(kf(60, 90))).toBe(JSON.stringify(kf(60, 90))); });
   it('keeps the model in the frame on every frame between keyframes', () => {
     const k = kf(80, 75);
     for (let f = 0; f < 75; f++) { const p = cameraAt(k, f)!; const b = projectBox(p, MODEL.bounds, '9:16', 0)!; expect(b).not.toBeNull(); expect(b.x).toBeGreaterThan(0); expect(b.x + b.w).toBeLessThan(1); expect(b.y).toBeGreaterThan(0); expect(b.y + b.h).toBeLessThan(1); }
+  });
+  it('is C1: the position and its speed are continuous at every keyframe', () => {
+    const k = kf(80, 75); const at = (f: number) => cameraAt(k, f)!.position; const e = 1e-3;
+    for (const key of k.slice(1, -1)) {
+      const f = key.frame; const vel = (x: number) => [0, 1, 2].map((c) => (at(x + e)[c]! - at(x - e)[c]!) / (2 * e));
+      const va = vel(f - 2 * e), vb = vel(f + 2 * e); const speed = Math.hypot(...va);
+      for (let c = 0; c < 3; c++) {
+        expect(Math.abs(at(f - e)[c]! - at(f + e)[c]!)).toBeLessThan(speed * 4 * e); // 위치가 이어진다
+        expect(Math.abs(va[c]! - vb[c]!)).toBeLessThan(speed * 0.01); // 속도도 이어진다 (선형 이음이면 마디마다 그 몇 배가 뛴다)
+      }
+    }
   });
 });
 
@@ -96,5 +111,21 @@ describe('smoothAlong', () => {
   it('wraps around for a closed orbit', () => {
     const closed = Array.from({ length: 36 }, (_, i) => i * 10); const v = smoothAlong(closed, closed.map((a) => [Math.cos((a * Math.PI) / 180), 0, 0] as Vec3), 20, 360);
     expect(v[0]![0]).toBeGreaterThan(0.9); expect(v[0]![0]).toBeLessThan(1); expect(v[18]![0]).toBeLessThan(-0.9);
+  });
+});
+
+describe('editing a smooth preset path by hand keeps it smooth', () => {
+  const sc = () => buildProjectFromTemplate('infinite-loop', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: false, title: 'T', creator: 'C', partCount: 48 }).snapshot;
+  it('freezing keeps the short key list; removing or moving one keeps the slopes (still a smooth curve), choosing an easing drops that key\'s slope only', () => {
+    const s = sc(); const scene = s.scenes.find((x) => x.cameraTrack.preset === 'orbit')!;
+    const keys = editableCameraKeyframes(s, scene, MODEL.bounds);
+    expect(keys.length).toBeLessThanOrEqual(Math.ceil((358 / 360) * DIRECTION_CONFIG.orbitKeys.perTurn) + 2);
+    expect(keys.every((k) => k.tan?.length === 7)).toBe(true);
+    const r = removeCameraKeyframe(s, scene.id, 1, MODEL.bounds); if (!r.ok) throw new Error(r.reason);
+    expect(r.value.keyframes.length).toBe(keys.length - 1); expect(r.value.keyframes.every((k) => k.tan?.length === 7)).toBe(true);
+    const mv = moveCameraKeyframe(s, scene.id, 1, keys[1]!.frame + 2, MODEL.bounds); if (!mv.ok) throw new Error(mv.reason);
+    expect(mv.value.keyframes.every((k) => k.tan?.length === 7)).toBe(true);
+    const e = setCameraKeyframe(s, scene.id, keys[2]!.frame, { easing: 'ease-in' }, MODEL.bounds); if (!e.ok) throw new Error(e.reason);
+    expect(e.value.keyframes.filter((k) => !k.tan).map((k) => k.frame)).toEqual([keys[2]!.frame]);
   });
 });

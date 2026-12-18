@@ -141,6 +141,47 @@ export function interpolatePose(a: CameraPose, b: CameraPose, t: number): Camera
   return { position: add(target, scale(dir, lerp(la, lb, t))), target, fov: lerp(a.fov, b.fov, t) };
 }
 
+// ── 매끈한 곡선 (curve: 'smooth') ──
+/** 자세를 곡선으로 이을 값 일곱: 바라보는 점 3, FOV, 거리, 방위각(도), 고도(도) */
+type Chan = [number, number, number, number, number, number, number];
+const chanOf = (p: CameraPose): Chan => {
+  const v = sub(p.position, p.target); const d = Math.max(1e-9, length(v));
+  return [p.target[0], p.target[1], p.target[2], p.fov, d, (Math.atan2(v[0], v[2]) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, v[1] / d))) * 180) / Math.PI];
+};
+const poseOfChan = (c: Chan): CameraPose => {
+  const az = (c[5] * Math.PI) / 180, el = (c[6] * Math.PI) / 180; const t: Vec3 = [c[0], c[1], c[2]];
+  return { position: add(t, scale([Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)], c[4])), target: t, fov: c[3] };
+};
+/** 단조 3차 곡선(Fritsch-Butland)의 점 i 기울기: 이웃과 같은 방향으로 늘거나 줄 때만, 아니면 0 (키프레임 사이에서 이웃 값 밖으로 넘치지 않는다). 끝은 안쪽 구간의 기울기 */
+function pchipSlope(t: number[], y: number[], i: number): number {
+  const n = t.length; const d = (k: number) => (y[k + 1]! - y[k]!) / Math.max(1e-9, t[k + 1]! - t[k]!);
+  if (i === 0) return d(0); if (i === n - 1) return d(n - 2);
+  const d0 = d(i - 1), d1 = d(i); if (d0 * d1 <= 0) return 0;
+  const h0 = t[i]! - t[i - 1]!, h1 = t[i + 1]! - t[i]!; const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+  return (w1 + w2) / (w1 / d0 + w2 / d1);
+}
+/** 일곱 값 안의 방위각을 앞 값에 이어지게 (±180° 건너뛰기 없이) */
+const unwrapAz = (c: Chan, prevAz: number): Chan => { let a = c[5]; while (a - prevAz > 180) a -= 360; while (a - prevAz < -180) a += 360; const o = [...c] as Chan; o[5] = a; return o; };
+/** a ~ b 사이 frame의 자세와 그 자리의 기울기: 두 키프레임의 값 · 기울기(tan)로만 정해지는 3차 에르미트 곡선 — 그 자리에 키프레임을 더해도(값 · 기울기를 그대로 담아) 곡선이 그대로다 */
+export function smoothSample(a: Keyframe, b: Keyframe, frame: number): { pose: CameraPose; tan: number[] } {
+  const ya = chanOf(a.value as CameraPose), yb = unwrapAz(chanOf(b.value as CameraPose), chanOf(a.value as CameraPose)[5]);
+  const h = b.frame - a.frame; const u = (frame - a.frame) / h; const u2 = u * u, u3 = u2 * u;
+  const out = [0, 0, 0, 0, 0, 0, 0] as Chan; const tan: number[] = [];
+  for (let c = 0; c < 7; c++) {
+    const m0 = a.tan![c]!, m1 = b.tan![c]!;
+    out[c] = (2 * u3 - 3 * u2 + 1) * ya[c]! + (u3 - 2 * u2 + u) * h * m0 + (-2 * u3 + 3 * u2) * yb[c]! + (u3 - u2) * h * m1;
+    tan.push(((6 * u2 - 6 * u) / h) * ya[c]! + (3 * u2 - 4 * u + 1) * m0 + ((-6 * u2 + 6 * u) / h) * yb[c]! + (3 * u2 - 2 * u) * m1);
+  }
+  return { pose: poseOfChan(out), tan };
+}
+/** 자세 키프레임들(프레임 순)에 기울기를 단 복사본 (단조 3차 곡선) */
+export function withSmoothTangents(keys: Keyframe[]): Keyframe[] {
+  const t = keys.map((k) => k.frame); const ch: Chan[] = [];
+  keys.forEach((k, i) => ch.push(i ? unwrapAz(chanOf(k.value as CameraPose), ch[i - 1]![5]) : chanOf(k.value as CameraPose)));
+  const slopes = Array.from({ length: 7 }, (_, c) => { const y = ch.map((q) => q[c]!); return keys.map((_, i) => pchipSlope(t, y, i)); });
+  return keys.map((k, i) => ({ ...k, tan: slopes.map((s) => s[i]!) }));
+}
+
 /** 키프레임(프레임 순)에서 그 프레임의 자세. 처음 앞 · 끝 뒤는 붙잡는다 */
 export function cameraAt(keyframes: Keyframe[], frame: number): CameraPose | null {
   const ks = keyframes.filter((k) => k.property === 'pose');
@@ -150,7 +191,10 @@ export function cameraAt(keyframes: Keyframe[], frame: number): CameraPose | nul
   if (frame >= lastK.frame) return clonePose(lastK.value as CameraPose);
   for (let i = 0; i < ks.length - 1; i++) {
     const a = ks[i]!, b = ks[i + 1]!;
-    if (frame >= a.frame && frame < b.frame) return interpolatePose(a.value as CameraPose, b.value as CameraPose, ease(a.easing, (frame - a.frame) / (b.frame - a.frame)));
+    if (frame >= a.frame && frame < b.frame) {
+      if (a.tan && b.tan) return smoothSample(a, b, frame).pose;
+      return interpolatePose(a.value as CameraPose, b.value as CameraPose, ease(a.easing, (frame - a.frame) / (b.frame - a.frame)));
+    }
   }
   return clonePose(lastK.value as CameraPose);
 }
@@ -617,9 +661,32 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   const wantEl = psK.map((p) => (path(p).el * Math.PI) / 180);
   const els = smoothAlong(azs, offs.map((o, i) => [o.el - wantEl[i]!, 0, 0] as Vec3), W, period);
   const dists = offs.map((o) => [o.d, 0, 0] as Vec3);
-  return poses.map((q, i) => {
+  const dense = poses.map((q, i) => {
     const o = offs[i]!; const h = Math.hypot(o.hx, o.hz) || 1; const el = wantEl[i]! + els[i]![0]!; const d = dists[i]![0]!;
     const dir: Vec3 = [(o.hx / h) * Math.cos(el), Math.sin(el), (o.hz / h) * Math.cos(el)];
     return kf(framesK[i]!, { position: add(targets[i]!, scale(dir, d)), target: targets[i]!, fov: q.fov }, 'linear');
   });
+  return sparseSmooth(dense, Math.abs(sweep));
+}
+
+/**
+ * 촘촘히 뽑은 매끈한 경로(dense)에서 듬성한 키프레임을 고른다 (curve 'smooth'로 이으면 거의 같은 경로): 처음 · 끝에서 시작해 곡선과 가장 어긋난 프레임에 키프레임을 하나씩 더한다 —
+ * 어긋남 = 위치 · 바라보는 점의 거리 비율, 그리고 곡선이 요구 거리보다 가까워진 만큼 (모델이 fill을 넘지 않게 3배로). 한도(orbitKeys.fitTolerance)를 넘지 않거나 키프레임이 한 바퀴당 perTurn개(+2)에 이르면 멈춘다
+ */
+function sparseSmooth(dense: Keyframe[], sweepDeg: number): Keyframe[] {
+  const K = DIRECTION_CONFIG.orbitKeys; const n = dense.length; if (n <= 2) return withSmoothTangents(dense);
+  const cap = Math.max(2, Math.min(n, Math.ceil((sweepDeg / 360) * K.perTurn) + 2));
+  const pick = new Set<number>([0, n - 1]);
+  const err = (keys: Keyframe[], k: Keyframe) => {
+    const q = cameraAt(keys, k.frame)!; const v = k.value as CameraPose; const d = Math.max(1e-9, length(sub(v.position, v.target)));
+    const dq = length(sub(q.position, q.target));
+    return Math.max(length(sub(q.position, v.position)) / d, length(sub(q.target, v.target)) / d, (3 * Math.max(0, d - dq)) / d);
+  };
+  for (;;) {
+    const keys = withSmoothTangents(dense.filter((_, i) => pick.has(i)));
+    if (pick.size >= cap) return keys;
+    let worst = 0, at = -1; dense.forEach((k, i) => { if (pick.has(i)) return; const e = err(keys, k); if (e > worst) { worst = e; at = i; } });
+    if (at < 0 || worst <= K.fitTolerance) return keys;
+    pick.add(at);
+  }
 }

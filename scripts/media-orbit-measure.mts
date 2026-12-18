@@ -75,13 +75,14 @@ for (const [name, dir] of models) {
       const thr = mx(kScr) * 0.4; const hits = kScr.map((x, i) => (x > thr ? i : -1)).filter((i) => i >= 0);
       const gaps = hits.slice(1).map((x, i) => x - hits[i]!).filter((g) => g > 1); const mode = gaps.length ? [...new Set(gaps)].sort((x, y) => gaps.filter((g) => g === y).length - gaps.filter((g) => g === x).length)[0]! : 0;
       const nHit = kScr.filter((x) => x > mx(kScr) * 0.4).length;
-      rows.push({ model: name, template: slug, scene: sc.name, preset: sc.cameraTrack.preset, frames: sc.durationFrames, sweepDeg: +sweep.toFixed(1), azRateMean: +mean.toFixed(4), azRateCV: +cv.toFixed(3),
+      const nKeys = M.sceneCameraKeyframes(sc, b, s.aspect, M.cameraFraming(s, sc, b)).length;
+      rows.push({ model: name, template: slug, scene: sc.name, preset: sc.cameraTrack.preset, frames: sc.durationFrames, keys: nKeys, sweepDeg: +sweep.toFixed(1), azRateMean: +mean.toFixed(4), azRateCV: +cv.toFixed(3),
         kAz: +mx(kAz).toExponential(2), kDist: +mx(kD).toExponential(2), kTgt: +mx(kT).toExponential(2), kScr: +mx(kScr).toExponential(2), hits: nHit, period: mode, dRange: +(Math.max(...dist) / Math.min(...dist)).toFixed(3) });
     }
   }
 }
 if (json) { console.log(JSON.stringify(rows)); } else {
-  const keys = ['model', 'template', 'scene', 'preset', 'frames', 'sweepDeg', 'azRateMean', 'azRateCV', 'kAz', 'kDist', 'kTgt', 'kScr', 'hits', 'period', 'dRange'];
+  const keys = ['model', 'template', 'scene', 'preset', 'frames', 'keys', 'sweepDeg', 'azRateMean', 'azRateCV', 'kAz', 'kDist', 'kTgt', 'kScr', 'hits', 'period', 'dRange'];
   console.log(keys.join('\t')); for (const r of rows) console.log(keys.map((k) => String(r[k])).join('\t'));
 }
 void writeFileSync;

@@ -73,7 +73,8 @@ export const KEYFRAME_PROPERTIES = ['pose', 'offset', 'rotation', 'visible', 'op
 export type KeyframeProperty = (typeof KEYFRAME_PROPERTIES)[number];
 export type KeyframeValue = number | boolean | Vec3 | Quat | CameraPose;
 /** easing은 이 키프레임에서 다음 키프레임으로 가는 구간에 쓴다 */
-export type Keyframe = { targetId: string; property: KeyframeProperty; frame: number; value: KeyframeValue; easing: Easing };
+/** tan: 카메라 자세 키프레임의 기울기 일곱 값(프레임당 — 바라보는 점 3 · FOV · 거리 · 방위각 · 고도, camera.ts smoothTangents). 이웃 키프레임에도 있으면 둘 사이를 위치 · 속도가 이어진 3차 곡선으로 잇는다 (프리셋이 만든 듬성한 경로). 없으면 easing으로 이 둘 사이만 */
+export type Keyframe = { targetId: string; property: KeyframeProperty; frame: number; value: KeyframeValue; easing: Easing; tan?: number[] };
 export const CAMERA_TARGET = 'camera';
 
 // ── 장면 ──
@@ -455,7 +456,7 @@ function checkKeyframes(c: Checker, path: string, list: unknown, maxFrame: numbe
     const p = `${path}[${i}]`;
     if (!c.obj(p, k)) return;
     c.str(`${p}.targetId`, k.targetId, true); c.oneOf(`${p}.property`, k.property, KEYFRAME_PROPERTIES);
-    c.frame(`${p}.frame`, k.frame); c.oneOf(`${p}.easing`, k.easing, EASINGS);
+    c.frame(`${p}.frame`, k.frame); c.oneOf(`${p}.easing`, k.easing, EASINGS); if (k.tan !== undefined && !(Array.isArray(k.tan) && k.tan.length === 7 && k.tan.every((x) => typeof x === 'number' && Number.isFinite(x)))) c.err(`${p}.tan`, 'type', 'tan must be seven numbers');
     checkKeyframeValue(c, `${p}.value`, k.property, k.value);
     if (typeof k.frame === 'number' && k.frame >= maxFrame) c.err(`${p}.frame`, 'keyframe-range', `frame ${k.frame} is past the end (${maxFrame - 1})`);
   });

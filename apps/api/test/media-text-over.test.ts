@@ -189,8 +189,8 @@ const sizeOf = (b: Box) => `${(b.w * 100).toFixed(1)}×${(b.h * 100).toFixed(1)}
 const house = MODELS.house!;
 describe('every way of moving or editing a text leaves the model alone', () => {
 
-  it('Fine-tune Position presets (they clear Clip.moved): Middle center puts the title on the model and the model stays — 9:16 69.1×39.1 · 16:9 34.5×61.9', () => {
-    for (const [a, want] of [['9:16', '69.1×39.1'], ['16:9', '34.5×61.9']] as const) {
+  it('Fine-tune Position presets (they clear Clip.moved): Middle center puts the title on the model and the model stays — 9:16 68.8×39.0 · 16:9 34.3×61.6', () => {
+    for (const [a, want] of [['9:16', '68.8×39.0'], ['16:9', '34.3×61.6']] as const) {
       const s = buildAny('cinematic-reveal', a); const t = titleOf(s).c;
       const placed = take(placeText(s, t.id, placeBox(a, t.box!, 'middle-center')));
       expect(placed.tracks.flatMap((x) => x.clips).find((c) => c.id === t.id)!.moved, 'a Position preset must not mark the text as moved').toBeUndefined();
@@ -202,9 +202,9 @@ describe('every way of moving or editing a text leaves the model alone', () => {
     }
   });
 
-  it('dragging a text while previewing another shape (a per-shape spot, no moved flag): 9:16 project → 16:9 34.7×62.3 · 1:1 67.3×68.5 · 4:5 74.9×62.2 stay — in the preview and in that shape’s export', () => {
+  it('dragging a text while previewing another shape (a per-shape spot, no moved flag): 9:16 project → 16:9 34.6×62.0 · 1:1 67.0×68.3 · 4:5 74.6×61.9 stay — in the preview and in that shape’s export', () => {
     const s = buildAny('cinematic-reveal', '9:16'); const t = titleOf(s).c;
-    for (const [a, want] of [['16:9', '34.7×62.3'], ['1:1', '67.3×68.5'], ['4:5', '74.9×62.2']] as const) {
+    for (const [a, want] of [['16:9', '34.6×62.0'], ['1:1', '67.0×68.3'], ['4:5', '74.6×61.9']] as const) {
       const base = reflowSnapshot(s, a);
       expect(sizeOf(modelBoxes(base, house)[0]!), `${a} before`).toBe(want);
       const dragged = take(moveTextTo(s, t.id, a, { ...titleOf(base).c.box!, y: 0.4 }));
@@ -229,12 +229,12 @@ describe('every way of moving or editing a text leaves the model alone', () => {
     expect(keysOf(take(moveTextTo(big, t.id, '9:16', { ...big.tracks.flatMap((x) => x.clips).find((c) => c.id === t.id)!.box!, y: 0.3 })), house)).toEqual(keysOf(s, house));
   });
 
-  it('a template text turned into your own words keeps counting at its template slot, so a 1% drag changes nothing (69.1×39.1)', () => {
+  it('a template text turned into your own words keeps counting at its template slot, so a 1% drag changes nothing (68.8×39.0)', () => {
     const s = buildAny('cinematic-reveal', '9:16'); const t = titleOf(s).c;
     const own = patch(s, t.id, { text: { binding: 'custom', content: 'My own title' } });
     expect(keysOf(own, house), 'the words changed').toEqual(keysOf(s, house));
     for (const dy of [0.01, -0.01, 0.2]) expect(keysOf(take(moveTextTo(own, t.id, '9:16', { ...t.box!, y: t.box!.y + dy })), house), `dy ${dy}`).toEqual(keysOf(s, house));
-    expect(sizeOf(modelBoxes(own, house)[0]!)).toBe('69.1×39.1');
+    expect(sizeOf(modelBoxes(own, house)[0]!)).toBe('68.8×39.0');
   });
 
   it('the address line (link slot) and the closing line count at the ending slot wherever they are dragged — with a published address, every shape', () => {
