@@ -16,4 +16,13 @@ export const PHOTO_UI_CONFIG = {
   settleMs: 520,
   /** 인쇄 부품으로 보는 LDraw 이름 모양 (3626bp01 · 973p90 · 3068bpb0001 · 2431pr0010 · 98138p0n): 변환기가 인쇄(텍스처)를 못 내보내 단색으로 나온다 */
   printedPartPattern: /\d[a-z]{0,2}p[a-z0-9]{2}/i,
+  /** 작품에 사용 (S4) · 촬영한 사진 (S5) — 모두 TBD */
+  apply: {
+    /** 작품 카드 썸네일 비율 (globals.css `.lf-pcard .lf-thumb` 384:220 cover). 미리보기는 이 값과 같은 CSS로 그린다 — 한쪽만 고치지 않는다 */
+    card: { width: 384, height: 220 },
+    /** 카드가 사진을 이만큼(%) 넘게 자르면 "크게 잘려요" 안내 (9:16 · 4:5 · 1:1). TBD */
+    bigCropPct: 25,
+    /** S4의 '갤러리 순서' 줄에 보여 줄 썸네일 수 (나머지는 …). TBD */
+    orderThumbs: 6,
+  },
 } as const;

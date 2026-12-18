@@ -89,7 +89,7 @@ export default {
     const dims = await p.getByTestId('photo-result-image').evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight, src: img.src }));
     expect(dims.w === 2048 && dims.h === 1152 && dims.src.startsWith('blob:'), `the result is ${dims.w} × ${dims.h}, expected 2048 × 1152`);
     expect(/2048 × 1152/.test(await p.getByTestId('photo-result-size').innerText()), 'S3 does not show the pixel size');
-    expect(await p.getByTestId('photo-use-cover').count() === 0 && await p.getByTestId('photo-add-gallery').count() === 0, 'S3 shows Use as cover / Add to gallery before they are wired (S-E)');
+    expect(await p.getByTestId('photo-use-cover').count() === 1 && await p.getByTestId('photo-add-gallery').count() === 1, 'S3 does not offer Use as cover / Add to gallery once the photo is saved');
     let list = await results(p, id);
     expect(list.length === 1 && list[0].width === 2048 && list[0].height === 1152 && list[0].snapshot.frame.aspect === '16:9' && list[0].snapshot.v === 1, `the saved result is wrong: ${JSON.stringify(list[0]?.snapshot?.frame)}`);
     expect(list[0].usedIn.cover === false && list[0].usedIn.gallery === false, 'shooting put the photo in the gallery');
@@ -148,7 +148,7 @@ export default {
     await p.getByTestId('photo-shutter').click(); await phase(p, 'save_failed');
     expect(await p.getByTestId('photo-result-state').getAttribute('data-phase') === 'save_failed', 'the failure chip is missing');
     expect(await p.getByTestId('photo-retry-save').isVisible() && await p.getByTestId('photo-download').isVisible(), 'Save again / Download PNG are missing on a failed save');
-    expect(await p.getByTestId('photo-use-cover').count() === 0, 'Use as cover is offered before the photo is saved');
+    expect(await p.getByTestId('photo-use-cover').count() === 0 || await p.getByTestId('photo-use-cover').isDisabled(), 'Use as cover is usable before the photo is saved');
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByTestId('photo-download').click()]);
     expect(/\.png$/.test(dl.suggestedFilename()), `the download is not a PNG: ${dl.suggestedFilename()}`);
     await shot(p, 'S3-failed'); await axe(p, 'S3 failed light');

@@ -166,3 +166,5 @@ ORDER.push('200-photo-shoot'); Object.assign(NEEDS, { '200-photo-shoot': ['03-si
 
 // Media Lab 이미지 모드 조명 (F-L1~F-Lm2): 3D 소스의 Details에 프리셋 · 밝기 0%~300% · 빛 방향 · 조명 되돌리기 · 미리보기 픽셀 · 저장된 environment.lighting · 내보낸 PNG가 미리보기와 같은 조명 · 되돌리기 · 새로고침 · ko/ja · axe · 휴대폰 시트 (자기 계정을 만든다)
 ORDER.push('199-media-image-light'); Object.assign(NEEDS, { '199-media-image-light': [] });
+// Photo Mode 작품에 사용 · 촬영한 사진 S-E (PHOTO_MODE): 대표로 사용(S4 비교 · 카드 비율) · 촬영한 사진(S5) · 두 장 추가 · 중복 제외 · 대표 교체 · 다른 탭 재비교 · 공개 작품 편집본 안내 · 삭제 가드 · 이전 버전 사진 · shot= · axe · 390px · 44px
+ORDER.push('201-photo-apply'); Object.assign(NEEDS, { '201-photo-apply': ['03-signup', '04-handle'] });

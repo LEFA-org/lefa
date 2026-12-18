@@ -8,7 +8,7 @@ import { photoBackgroundCss, ShotError, type CameraState, type FocusResult, type
 import type { EdgeMode } from '@lefa/viewer/edge-look';
 import { Button, Dialog, NativeSelect } from 'ultima-ds';
 import {
-  PHOTO_CONFIG, PHOTO_UI_CONFIG, buildSnapshot, canStartShot, captureRegion, defaultSettings, draftKey, fromViewerCamera, frameAll, hasUnsavedShot, isPrintedPart, keyToMove, marginsOrthographic, marginsPerspective,
+  PHOTO_CONFIG, PHOTO_UI_CONFIG, buildSnapshot, canStartShot, settingsFromSnapshot, captureRegion, defaultSettings, draftKey, fromViewerCamera, frameAll, hasUnsavedShot, isPrintedPart, keyToMove, marginsOrthographic, marginsPerspective,
   modelPoints, newRequestId, orbitBy, panBy, parseDraft, photoOutputSize, planShot, serializeDraft, sizeLabel, suggestCompositions, toViewerCamera, viewerLookOf,
   type Composition, type PhotoAspect, type PhotoQuality, type PhotoSettings, type SettingSection, type ShotPhase, type ShotSnapshot,
 } from '@api/lib/photo';
@@ -16,6 +16,7 @@ import { savePhotoResult } from '@/actions/photo-results';
 import { ASPECT_ORDER, PhotoSettingsPanel, aspectLabel } from '@/components/photo/PhotoSettingsPanel';
 import { PhotoResultPanel } from '@/components/photo/PhotoResultPanel';
 import { useT } from '@/lib/i18n';
+import { sendPhotoEvent } from '@/lib/photo-events';
 import { usePhotoResults } from '@/components/photo/usePhotoResults';
 import '@/styles/photo-mode.css';
 
@@ -29,6 +30,10 @@ export type PhotoModeProps = {
   onExit: () => void;
   /** S-E가 연결한다 — 없으면 S3에서 그 단추를 숨긴다 */
   onUseAsCover?: (resultId: string) => void; onAddToGallery?: (resultId: string) => void;
+  /** S5 '촬영 설정으로 열기': 저장한 촬영 설정 · 구도로 시작한다 (초안보다 앞선다) */
+  restore?: { snapshot: ShotSnapshot };
+  /** 하단의 '촬영한 사진 N'을 눌러 S5로 (없으면 숫자만) */
+  onOpenShots?: () => void;
 };
 type Shot = { url: string | null; width: number | null; height: number | null; blob: Blob | null; requestId: string; snapshot: ShotSnapshot | null; source: 'manual' | 'composition' | 'detail'; aspect: PhotoAspect };
 type Cand = { c: Composition; url: string | null };
@@ -41,12 +46,14 @@ export function PhotoMode(p: PhotoModeProps) {
   const model = useRef<{ bounds: { min: Vec3; max: Vec3 }; names: Map<string, string>; printed: number; undrawn: number } | null>(null);
   const [host, setHost] = useState({ w: 0, h: 0 });
   const [settings, setSettings] = useState<PhotoSettings>(() => {
+    if (p.restore) return settingsFromSnapshot(p.restore.snapshot);
     try { return parseDraft(localStorage.getItem(draftKey(p.workId)), p.workId, p.revisionId) ?? defaultSettings(); } catch { return defaultSettings(); }
   });
   const [panel, setPanel] = useState(false); const [section, setSection] = useState<SettingSection | null>('environment');
   const [phase, setPhase] = useState<ShotPhase>({ kind: 'idle' }); const [shot, setShot] = useState<Shot | null>(null);
   const [focus, setFocus] = useState<{ id: string; name: string } | null>(null); const [picking, setPicking] = useState(false);
   // 잘림 경고는 진입 시점을 그대로 보여 주는 동안에는 띄우지 않는다: 직접 구도를 잡거나 화면비를 바꾼 뒤부터 (PRD 2.1)
+  const openedAt = useRef(typeof performance === 'undefined' ? 0 : performance.now());
   const readyAt = useRef(0); const armed = useRef(false); const prevAspect = useRef<PhotoAspect | null>(null);
   const [cut, setCut] = useState(false); const [ortho, setOrtho] = useState(false);
   const [canUndo, setCanUndo] = useState(false); const [canRedo, setCanRedo] = useState(false);
@@ -91,7 +98,10 @@ export function PhotoMode(p: PhotoModeProps) {
         v.onNavigateEnd = () => { source.current = 'manual'; commit(); };
         const view = v.getView(); entry.current = view; hist.current = { past: [], future: [], cur: view };
         v.setLook(viewerLookOf(settingsRef.current, null));
+        // 저장한 사진의 구도로 시작 (원래 시점은 진입 때 그대로 — 실행 취소 · 원래 시점으로 돌아갈 수 있다)
+        if (p.restore) { v.applyShotCamera(toViewerCamera(p.restore.snapshot.camera), frameRatioNow(), 0); hist.current = { past: [view], future: [], cur: v.getView() }; }
         setOrtho(v.orthographic); readyAt.current = Date.now(); setState('ready');
+        sendPhotoEvent('photo_opened', p.workId, { stage: 'open', ms: Math.round(performance.now() - openedAt.current) });
       } catch { if (!cancelled) setState('error'); }
     })();
     return () => { cancelled = true; v?.dispose(); viewerRef.current = null; };
@@ -185,6 +195,7 @@ export function PhotoMode(p: PhotoModeProps) {
     // 후보는 지금 프레임 비율로 다시 맞춘다 (화면비를 바꾸면 거리가 달라진다)
     const s = suggestCompositions({ bounds: m.bounds, ratio: frameRatioNow(), current: { position: shotCam().position, target: shotCam().target }, upTo: 'all' }).items.find((x) => x.id === c.id) ?? c;
     clearFocus(); source.current = 'composition'; applyCam(s.camera); setMore(false);
+    sendPhotoEvent('composition_selected', p.workId, { stage: 'composition' });
   };
   // 도구 줄의 초점 선택: 다음 클릭 한 번이 접사
   useEffect(() => {
@@ -254,8 +265,9 @@ export function PhotoMode(p: PhotoModeProps) {
       const r = await savePhotoResult(p.workId, { requestId: s.requestId, revisionId: p.revisionId, snapshot: s.snapshot, source: s.source }, form);
       if (r && 'ok' in r) { setPhase({ kind: 'saved', resultId: r.result.id }); refresh(); return; }
       const e = r as { error?: string; params?: Record<string, string | number>; retry?: { maxLongSide: number } | null } | undefined;
+      sendPhotoEvent('photo_failed', p.workId, { stage: 'save', code: 'SAVE_REJECTED' });
       setPhase({ kind: 'save_failed', message: e?.error ? t(e.error, e.params) : '', retryMaxLongSide: e?.retry?.maxLongSide ?? null });
-    } catch { setPhase({ kind: 'save_failed', message: '', retryMaxLongSide: null }); }
+    } catch { sendPhotoEvent('photo_failed', p.workId, { stage: 'save', code: 'SAVE_FAILED' }); setPhase({ kind: 'save_failed', message: '', retryMaxLongSide: null }); }
   };
   const takeShot = async (qualityOverride?: PhotoQuality) => {
     const v = viewerRef.current; const m = model.current;
@@ -266,23 +278,28 @@ export function PhotoMode(p: PhotoModeProps) {
     const requestId = newRequestId();
     const stub: Shot = { url: null, width: null, height: null, blob: null, requestId, snapshot: null, source: focusRef.current ? 'detail' : source.current, aspect: s.aspect };
     setShot(stub);
-    if (!plan.check.ok) { setPhase({ kind: 'render_failed', code: 'TOO_LARGE', suggest: plan.check.suggest }); return; }
+    if (!plan.check.ok) { sendPhotoEvent('photo_failed', p.workId, { stage: 'render', code: 'TOO_LARGE' }); setPhase({ kind: 'render_failed', code: 'TOO_LARGE', suggest: plan.check.suggest }); return; }
+    sendPhotoEvent('capture_requested', p.workId, { stage: 'render' });
+    const t0 = performance.now();
     const ctl = new AbortController(); abort.current = ctl; setPhase({ kind: 'rendering' });
     try {
       const ratio = frameRatioNow();
       const camera = shotCam();
       const snapshot = buildSnapshot({ settings: s, revisionId: p.revisionId, frontYawDeg: null, bounds: { min: m.bounds.min, max: m.bounds.max }, camera, hostRatio: ratio, focusPartId: focusRef.current?.id ?? null });
       const res = await exclusive(() => v.captureShot({ camera: toViewerCamera(snapshot.camera), look: viewerLookOf(s, null) }, { size: plan.size, transparent: s.look.transparent, signal: ctl.signal }));
+      sendPhotoEvent('render_finished', p.workId, { stage: 'render', ms: Math.round(performance.now() - t0) });
       const next: Shot = { ...stub, url: blobUrl(res.blob), width: res.width, height: res.height, blob: res.blob, snapshot };
       setShot(next); await saveShot(next);
     } catch (e) {
       if (e instanceof ShotError && e.code === 'ABORTED') { setShot(null); setPhase({ kind: 'idle' }); return; }
       const big = e instanceof ShotError && (e.code === 'TOO_LARGE' || e.code === 'OUT_OF_MEMORY');
+      sendPhotoEvent('photo_failed', p.workId, { stage: 'render', code: e instanceof ShotError ? e.code : 'RENDER_FAILED' });
       setPhase({ kind: 'render_failed', code: e instanceof ShotError ? e.code : 'RENDER_FAILED', suggest: big && s.quality === 'default' ? 'light' : null });
     }
   };
   const download = () => {
     if (!shot?.url) return; const a = document.createElement('a'); a.href = shot.url; a.download = `lefa-photo-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '')}.png`; document.body.appendChild(a); a.click(); a.remove();
+    sendPhotoEvent('photo_downloaded', p.workId, { stage: 'download' });
   };
   const continueShooting = () => { setShot(null); setPhase({ kind: 'idle' }); };
   const unsaved = hasUnsavedShot(phase) && !!shot?.blob;
@@ -395,7 +412,9 @@ export function PhotoMode(p: PhotoModeProps) {
           </div>
           <div className="lf-ph__recent" data-testid="photo-recent">
             {last?.url && <span className="lf-ph__rthumb"><img src={last.url} alt="" /></span>}
-            <span className="lf-ph__count"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</span>
+            {p.onOpenShots
+              ? <button type="button" className="lf-ph__count" onClick={p.onOpenShots} data-testid="photo-open-shots"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</button>
+              : <span className="lf-ph__count"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</span>}
           </div>
         </footer>
       </div>

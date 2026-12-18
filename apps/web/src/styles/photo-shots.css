@@ -1,0 +1,55 @@
+/* Photo Mode S5 · 촬영한 사진 (승인 시안 S5a ~ S5d): 화면 전체 — 위 막대(S3와 같음) · 왼쪽 사진 격자 · 오른쪽 선택 패널(320px). 휴대폰(≤640px)은 격자 2열 + 아래에서 올라오는 선택 패널 */
+.lf-psh { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--color-bg-surface-1); color: var(--color-text-primary); }
+.lf-psh__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+.lf-psh__main { min-width: 0; min-height: 0; overflow: auto; padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 12px; }
+.lf-psh__sub { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--color-text-secondary); }
+.lf-psh__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.lf-psh__li { min-width: 0; }
+.lf-psh__card { position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.lf-psh__card:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+.lf-psh__img { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: var(--color-bg-surface-2); border: 2px solid var(--color-border-subtle); }
+.lf-psh__card:hover .lf-psh__img { border-color: var(--color-text-secondary); }
+.lf-psh__card[data-selected] .lf-psh__img { border-color: var(--color-text-primary); }
+.lf-psh__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.lf-psh__img[data-missing] { display: grid; place-items: center; text-align: center; padding: 8px; }
+.lf-psh__check { position: absolute; left: 10px; top: 10px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid rgb(255 255 255 / .9); background: rgb(0 0 0 / .45); color: #fff; font-size: 13px; }
+.lf-psh__check[data-on] { background: var(--color-text-primary); color: var(--color-bg-surface-1); border-color: var(--color-bg-surface-1); box-shadow: 0 0 0 1px var(--color-text-primary); }
+.lf-psh__check b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-psh__badges { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }
+.lf-psh__badge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; background: rgb(0 0 0 / .66); color: #fff; font-size: 12px; font-weight: 500; }
+.lf-psh__meta { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.lf-psh__chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--color-bg-surface-3); color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.lf-psh__chip[data-tone="warn"] { background: var(--color-feedback-warning-bg, var(--color-bg-surface-3)); }
+.lf-psh__chip[data-tone="warn"] svg { color: var(--color-feedback-warning, currentColor); }
+.lf-psh__day { margin-left: auto; color: var(--color-text-secondary); }
+.lf-psh__empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 48px auto; text-align: center; max-width: 360px; color: var(--color-text-secondary); }
+.lf-psh__side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 16px; border-left: 1px solid var(--color-border-subtle); }
+.lf-psh__one, .lf-psh__many { display: flex; flex-direction: column; gap: 12px; }
+.lf-psh__prev { display: grid; place-items: center; padding: 0; }
+.lf-psh__previmg { width: 100%; max-height: 220px; border-radius: 8px; overflow: hidden; background: var(--color-bg-canvas); border: 1px solid var(--color-border-subtle); }
+.lf-psh__previmg img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.lf-psh__old { margin: 0; }
+.lf-psh__old .lf-phr-box__icon { color: var(--color-feedback-warning, currentColor); }
+.lf-phr-box[data-tone="warn"] { background: var(--color-feedback-warning-bg, var(--color-bg-surface-2)); }
+.lf-psh__rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lf-psh__row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 4px 4px 10px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-psh__rnum { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--color-text-primary); color: var(--color-bg-surface-1); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-psh__rtext { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
+.lf-psh__dup { font-size: 12px; color: var(--color-feedback-warning, var(--color-text-secondary)); }
+.lf-psh__rbtns { display: flex; flex: none; }
+.lf-psh__mv { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--color-text-primary); cursor: pointer; }
+.lf-psh__mv:hover:not(:disabled) { background: var(--color-state-hover); }
+.lf-psh__mv:disabled { opacity: .35; cursor: default; }
+.lf-psh__mv:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .lf-psh__body { display: flex; flex-direction: column; }
+  .lf-psh__main { padding: 12px 12px 24px; flex: 1; }
+  .lf-psh__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .lf-psh__subr { display: none; }
+  .lf-psh__side { flex: none; max-height: 46vh; border-left: 0; border-top: 1px solid var(--color-border-subtle); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--color-bg-surface-1); }
+  .lf-psh__side[data-count="0"] { display: none; }
+  .lf-psh__prev { display: none; }
+  .lf-psh .lf-phr-link { min-height: 44px; }
+}
+.lf-psh .lf-phr-btn { min-height: 44px; }
+.lf-psh .lf-phr-link:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
