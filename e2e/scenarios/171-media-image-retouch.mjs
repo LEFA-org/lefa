@@ -8,7 +8,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
 import { exportReady, exportSettled, startExport } from '../export-panel.mjs';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, openGroup } from '../lib.mjs';
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -89,7 +89,7 @@ export default {
     // 2. Retouch 묶음: Look이 아니다 · Style 칩 없음 · 타일 8개가 사용자의 사진으로 그려진다 · Original이 골라져 있고 세기는 꺼져 있다 (R3)
     expect(await p.getByTestId('mi-look-toggle').innerText().then((x) => x.includes('Retouch') && !x.includes('Look')), 'the image sidebar group is not Retouch');
     expect(await p.getByTestId('mi-look-toggle').innerText().then((x) => x.includes('Original')), 'the closed summary does not say Original');
-    await p.getByTestId('mi-look-toggle').click();
+    await openGroup(p.getByTestId('mi-look-toggle'));
     const tiles = p.getByTestId('mi-retouch-tile');
     expect(await tiles.count() === 8, `${await tiles.count()} tiles, want 8`);
     expect((await tiles.allInnerTexts()).join('|') === 'Original|Vignette|Spotlight|Warm|Cool|Vivid|Matte|Mono', `tile names: ${(await tiles.allInnerTexts()).join('|')}`);
@@ -155,7 +155,7 @@ export default {
     const again = await stable(p, 'after reload (settled)');
     expect(Math.abs(lum(again.corner) - lum(keptStable.corner)) <= 3, `reload changed the look: ${JSON.stringify([again.corner, keptStable.corner])}`);
     expect((await p.getByTestId('mi-look-toggle').innerText()).includes('Vignette · 70%'), `the summary after reload: ${await p.getByTestId('mi-look-toggle').innerText()}`);
-    await p.getByTestId('mi-look-toggle').click(); await amount.waitFor();
+    await openGroup(p.getByTestId('mi-look-toggle')); await amount.waitFor();
     expect(await amount.inputValue() === '70' && await tile(p, 'vignette').getAttribute('aria-pressed') === 'true', 'the slider and tile are not restored after reload');
 
     // 7. 글자를 켜도 보정은 글자 위에 얹히지 않는다 (글자는 보정 뒤) · 내보낸 PNG에도 같은 보정
@@ -174,7 +174,7 @@ export default {
     await p.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(p); await p.getByTestId('image-layers').waitFor();
 
     // 8. Details: 배경 · 조명 / 로고 · 브랜드 소제목, 배경 스와치(사진 이미지에도), 닫힌 요약에 배경 이름 (R4)
-    await p.getByTestId('mi-details-toggle').click();
+    await openGroup(p.getByTestId('mi-details-toggle'));
     const details = p.getByTestId('mi-details');
     await details.getByTestId('mi-backgrounds').waitFor();
     const dtext = await details.innerText();
@@ -194,11 +194,11 @@ export default {
       await c.addCookies([{ name: 'lefa_lang', value: lang, url: base }]);
       const q = ready(await c.newPage());
       await q.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(q);
-      await q.getByTestId('mi-look-toggle').click(); await q.getByTestId('mi-retouch-tile').first().waitFor();
+      await openGroup(q.getByTestId('mi-look-toggle')); await q.getByTestId('mi-retouch-tile').first().waitFor();
       const txt = await q.getByTestId('mi-look').innerText();
       for (const w of want) expect(txt.includes(w), `${lang}: the Retouch group has no "${w}": ${txt.replace(/\n/g, ' | ')}`);
       expect(!txt.includes('Retouch') && !txt.includes('Strength'), `${lang}: English is left in the Retouch group`);
-      await q.getByTestId('mi-details-toggle').click(); await q.getByTestId('mi-backgrounds').waitFor();
+      await openGroup(q.getByTestId('mi-details-toggle')); await q.getByTestId('mi-backgrounds').waitFor();
       const d = await q.getByTestId('mi-details').innerText();
       for (const w of lang === 'ko' ? ['배경 · 조명', '로고 · 저장해 둔 키트'] : ['背景・照明', 'ロゴ・保存したキット']) expect(d.includes(w), `${lang}: Details has no "${w}"`);
       await c.close();
@@ -209,9 +209,9 @@ export default {
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const q = ready(await light.newPage());
     await q.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(q);
-    await q.getByTestId('mi-look-toggle').click(); await q.getByTestId('mi-retouch-tile').first().waitFor();
+    await openGroup(q.getByTestId('mi-look-toggle')); await q.getByTestId('mi-retouch-tile').first().waitFor();
     await axe(q, 'light · Retouch');
-    await q.getByTestId('mi-details-toggle').click(); await q.getByTestId('mi-backgrounds').waitFor();
+    await openGroup(q.getByTestId('mi-details-toggle')); await q.getByTestId('mi-backgrounds').waitFor();
     await axe(q, 'light · Details');
     await light.close();
 
@@ -253,7 +253,7 @@ export default {
       await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 60000 });
       const id3 = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
       await p.getByTestId('image-layers').waitFor(); await skipTour(p);
-      await p.getByTestId('mi-details-toggle').click();
+      await openGroup(p.getByTestId('mi-details-toggle'));
       const d3 = p.getByTestId('mi-details'); await d3.getByTestId('mi-backgrounds').waitFor();
       expect(await d3.getByTestId('scene-lighting').count() === 1 && await d3.getByText('Which side is the front?').count() >= 1, 'a 3D image does not show the lighting select and the front picker');
       expect((await d3.innerText()).indexOf('Background · lighting') < (await d3.innerText()).indexOf('Logo · saved kit'), 'the Details headings are out of order');
@@ -261,7 +261,7 @@ export default {
       await d3.getByTestId('scene-lighting').selectOption('dramatic');
       await saved(p, id3, (s) => s.scenes[0].environment.lighting.preset === 'dramatic' && s.scenes[0].environment.background === 'studio_light', '3D lighting + background');
       await p.getByTestId('mi-details-toggle').click(); // 접고
-      await p.getByTestId('mi-look-toggle').click();
+      await openGroup(p.getByTestId('mi-look-toggle'));
       await p.waitForFunction(() => document.querySelectorAll('[data-testid=mi-retouch-tile] img').length === 8, null, { timeout: 60000 });
       const orig3 = await until(p, (s) => lum(s.centre) > 5 && s.w > 100, '3D preview', 60000);
       const t3 = { mono: await sample(tile(p, 'mono').locator('img')), original: await sample(tile(p, 'original').locator('img')) };

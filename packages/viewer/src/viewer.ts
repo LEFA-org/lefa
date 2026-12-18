@@ -11,6 +11,7 @@ import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import { isHeavyModel, type EdgeMode } from './edge-look';
 import { PartEdges } from './edges';
+import { LensPipeline, type LensPolicy, type LensView } from './lens';
 import { chromeEnvironment, partBoxes, plasticMaterial, setBevel, studioEnvironment, type PartLook } from './plastic';
 import { ABS, REALISM, surfaceKey, surfaceOf, type Quality, type Surface } from './realism';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
@@ -36,6 +37,8 @@ export type SceneFrameView = {
   lights: LightRig | null;
   instances: Record<string, InstanceState> | null;
   highlight: SceneHighlight | null;
+  /** 렌즈 효과 (S11 — 피사계 심도 · 속도 블러): 이 프레임에 켜질 때만. 없으면 평소 그림 (셰이더 패스 0) */
+  lens?: LensView;
 };
 /** 끌어서 다루기: 끔 · 돌리기(Orbit) · 옮기기(Move). 휠은 둘 다 가까이 · 멀리 */
 export type Navigation = 'off' | 'orbit' | 'pan';
@@ -430,7 +433,30 @@ export class ModelViewer {
     this.camera.near = f.camera.near; this.camera.far = f.camera.far; this.camera.updateProjectionMatrix();
     this.lights.apply(f.lights); this.setFloorLook(f.lights?.floor ?? FLOOR_DEFAULT);
     this.setInstanceStates(f.instances, f.highlight);
+    this.lensView = f.lens ?? null;
     this.dirty = true;
+  }
+  // ── 렌즈 효과 (S11): 장면 프레임이 값을 주면 renderFrame이 DOF · 속도 블러를 건다. 값이 없으면 평소 renderer.render 한 번 (비용 0)
+  private lensView: LensView | null = null;
+  private lensPipe: LensPipeline | null = null;
+  private lensPolicy: LensPolicy = { enabled: true, skipRenderer: /swiftshader|llvmpipe|software|softpipe/i };
+  /** 렌즈 효과를 켜고 끈다 · 소프트웨어 렌더러 판별식을 바꾼다 (시험에서 강제로 켤 때 skipRenderer: null). 미리보기가 재생 중에만 끄는 데도 쓴다 */
+  setLensPolicy(p: Partial<LensPolicy>) { this.lensPolicy = { ...this.lensPolicy, ...p }; this.dirty = true; }
+  /** 지금 이 프레임에 렌즈 효과가 그려졌는지 · 걸린 시간 (측정 · 시험용) */
+  lensState: { drawn: boolean; ms: number } = { drawn: false, ms: 0 };
+  /**
+   * 그리기 한 번 (미리보기 · 내보내기 · 썸네일이 모두 이것): 렌즈 값이 있고 이 기기에서 되면 DOF · 속도 블러를 걸고, 아니면 평소 그림.
+   * 외부에서 renderer.render를 직접 부르면 렌즈 효과가 빠진다 — 3D 장면은 이것으로
+   */
+  renderFrame() {
+    const l = this.lensView;
+    if (l) {
+      this.lensPipe ??= new LensPipeline(this.renderer);
+      const drawn = this.lensPipe.render(this.scene, this.camera, this.controls.target, l, this.lensPolicy);
+      this.lensState = { drawn, ms: drawn ? this.lensPipe.lastMs : 0 };
+      if (drawn) return;
+    } else this.lensState = { drawn: false, ms: 0 };
+    this.renderer.render(this.scene, this.camera);
   }
   /** 부품 하나가 화면 가운데 오도록 */
   focus(id: string, ms = 450) {
@@ -745,7 +771,7 @@ export class ModelViewer {
     }
     for (const pool of this.ghosts.values()) for (const t of pool) { (t.material as Material).dispose(); t.dispose(); }
     for (const [mesh, orig] of this.swapped) { (mesh.material as Material).dispose(); mesh.material = orig; }
-    this.partEdges.dispose(); this.ids?.dispose(); this.chromeEnv?.dispose(); this.pmrem.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.partEdges.dispose(); this.lensPipe?.dispose(); this.ids?.dispose(); this.chromeEnv?.dispose(); this.pmrem.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 
   // ── 안에 묻힌 부품은 몸통만
@@ -917,7 +943,7 @@ export class ModelViewer {
     const moving = !this.camera.matrix.equals(this.lastView); this.lastView.copy(this.camera.matrix);
     this.prepareEdges(moving);
     this.updateShadows();
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
     if (this.ids) this.ids.fresh = false;
     if (this.onFrame) {
       // 핀 위치는 매 프레임, 가림은 OCCLUSION_MS마다 (그 사이엔 마지막 판정)

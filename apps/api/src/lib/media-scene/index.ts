@@ -65,6 +65,8 @@ export * from './image-text';
 export * from './retouch';
 // 프레임 후처리 (S6): 비네트 · 그레인 · 플래시 — framePost(미리보기 · 내보내기가 같은 값)
 export * from './post';
+// 렌즈 효과 (S11): 피사계 심도 · 속도 블러 — 프레임 값(CameraState.lens)과 프리셋 헬퍼(dofClose · rackFocus)
+export * from './lens';
 // 브랜드 엔딩 크레딧 (outro): 영상 끝에 3초 카드를 덧붙이는 순수 함수 (내보내기 · 카드 그림이 같이 쓴다)
 export * from './outro';
 export * from './exploded';

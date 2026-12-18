@@ -5,7 +5,7 @@
 import { Box, Check, CircleCheck, Info, Lock, Play, Sparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Button, Dialog } from '@/ui';
-import { clipFailed, clipFrames, renderTemplateClip, subscribeThumbs, type TemplateThumbInput } from '@/lib/media/thumbs';
+import { clipFailed, clipFrames, renderTemplateClip, subscribeThumbs, thumbUrlAlive, type TemplateThumbInput } from '@/lib/media/thumbs';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { TPLV3_SHELL_CONFIG } from '@api/lib/media-tplv3-shell-config';
 import { PURPOSE_NAME } from '@/components/media/Templates';
@@ -103,7 +103,7 @@ function Card({ sh, tpl, hovered, onHover, onInfo, still, playing, onPlay, tabSt
   const keep = useRef<string | null>(null);
   const thumb = useThumb(input ?? { slug, model: { revisionId: 'none' }, aspect: s.aspect }, !!input && seen && !photo);
   if (thumb?.state === 'ready') keep.current = thumb.url;
-  const stillUrl = thumb?.state === 'ready' ? thumb.url : keep.current;
+  const stillUrl = thumb?.state === 'ready' ? thumb.url : thumbUrlAlive(keep.current) ? keep.current : null;
   const url = clip.url ?? stillUrl;
   const failed = !photo && !!input && (thumb?.state === 'failed' || clip.failed) && !url;
   const m = templateMetaOf(tpl); const rec = recommendedOf(tpl);

@@ -74,6 +74,24 @@ export function buildTiming(frames: number): BuildTiming {
   return { frames, accelerate: Math.max(3, T(P.accelerate)), slow: Math.max(6, T(P.slow)), finalFlight: Math.max(0, final - Ff), final };
 }
 
+// ── 부품 크기 (연출용 — Slow Down의 큰 부품 · 날아오는 시간) ──
+/** 부품(id) → 크기 (무게 g, 부피에 비례). 부품 무게를 아는 인스턴스가 절반 미만이면 null (예전 그대로) */
+export function partSizes(model: ModelInfo | null | undefined): ((id: string) => number) | null {
+  if (!model) return null;
+  const w = new Map<string, number>();
+  for (const i of model.instances) { const g = typeof i.part === 'number' ? model.parts?.[i.part]?.weight_g : null; if (typeof g === 'number' && g > 0) w.set(i.id, g); }
+  if (w.size * 2 < model.instances.length) return null;
+  const mid = [...w.values()].sort((a, b) => a - b)[Math.floor(w.size / 2)] ?? 1;
+  return (id) => w.get(id) ?? mid;
+}
+/** 순서의 끝 window 안에서 가장 큰 k개를 (원래 순서 그대로) 맨 뒤로 보낸다. 나머지 순서는 그대로 */
+export function bigLast(seq: readonly string[], k: number, window: number, size: (id: string) => number): string[] {
+  if (k <= 0 || seq.length <= k) return [...seq];
+  const from = Math.max(0, seq.length - Math.max(k, window)); const win = seq.slice(from);
+  const pick = new Set([...win].sort((a, b) => size(b) - size(a) || (a < b ? -1 : 1)).slice(0, k));
+  return [...seq.slice(0, from), ...win.filter((id) => !pick.has(id)), ...win.filter((id) => pick.has(id))];
+}
+
 /** 누적 비율 F(τ) = (1 − base) τ^power + base τ 의 역함수 (이분법) */
 function invAccel(y: number): number {
   const { power, base } = C.accelerate; const F = (x: number) => (1 - base) * x ** power + base * x;
@@ -125,8 +143,17 @@ export function buildTracks(model: ModelInfo | null | undefined, variantIn: unkn
     tracks.push(mk('build-1', { ...common, name: 'Build up', startFrame: 0, durationFrames: tm.final + 1, curve: mf.curve ?? 'quint-out', ...(path ? { path } : {}), speedVar: mf.speedVar ?? 0.5, maxMovingParts: cap }));
     return { variant, feel, timing: tm, simple: true, cap, tracks };
   }
-  const seq = order.ids; const N = seq.length;
+  const N = order.ids.length;
   const R = N - 1; const k3 = Math.min(C.slow.parts, Math.floor(R / 3)); const k1 = Math.min(C.start.parts, Math.floor((R - k3) / 3));
+  // 부품 크기를 알면: Slow Down · Final Click에 순서 끝쪽의 큰 부품을 (작은 부품만 남아 화면이 멈춰 보이지 않게)
+  const size = partSizes(model);
+  const seq = size ? bigLast(order.ids, k3 + 1, Math.round(N * C.size.tailShare), size) : order.ids;
+  const slowSizes = size ? seq.slice(N - 1 - k3, N - 1).map(size) : [];
+  const flightOf = (j: number) => { // 큰 부품일수록 천천히 (느린 구간의 부품끼리 견준 크기 비)
+    if (!size || !slowSizes.length) return T(C.slow.flightS);
+    const hi = Math.cbrt(Math.max(...slowSizes)); const lo = Math.cbrt(Math.min(...slowSizes)); const x = hi > lo ? (Math.cbrt(slowSizes[j]!) - lo) / (hi - lo) : 0.5;
+    return Math.max(1, Math.round(T(C.slow.flightS) * (C.size.flightScale.min + (C.size.flightScale.max - C.size.flightScale.min) * x)));
+  };
   const bulk = R - k1 - k3;
   const single = (id: string, part: string, arrive: number, flight: number, curve: AnimationTrack['curve']) => {
     const start = Math.max(0, arrive - flight); const a = Math.max(arrive, start + 1);
@@ -136,7 +163,7 @@ export function buildTracks(model: ModelInfo | null | undefined, variantIn: unkn
   for (let j = 0; j < k1; j++) single(`start-${j + 1}`, seq[j]!, Math.max(3, T(C.start.arriveS[Math.min(j, C.start.arriveS.length - 1)]!)), T(C.start.flightS), C.start.curve);
   // Accelerate: 같은 수씩 (또는 자연스러운 묶음) → 도착 속도 곡선에 맞춘 창
   if (bulk > 0) {
-    const part = seq.slice(k1, k1 + bulk); const gr = order.group ? order.group.slice(k1, k1 + bulk) : null;
+    const part = seq.slice(k1, k1 + bulk); const groupOf = order.group ? new Map(order.ids.map((id, i) => [id, order.group![i]!])) : null; const gr = groupOf ? part.map((id) => groupOf.get(id)!) : null; // 순서를 바꿨어도 묶음 번호는 부품을 따라간다
     const runs: string[][] = [];
     if (gr) { let last = -1; part.forEach((id, i) => { if (gr[i] !== last) { runs.push([]); last = gr[i]!; } runs[runs.length - 1]!.push(id); }); }
     else { const nb = Math.max(1, Math.min(C.accelerate.batches, bulk)); for (let g = 0; g < nb; g++) runs.push(part.slice(Math.floor((g * bulk) / nb), Math.floor(((g + 1) * bulk) / nb))); }
@@ -162,7 +189,7 @@ export function buildTracks(model: ModelInfo | null | undefined, variantIn: unkn
   if (k3 > 0) {
     const g = C.slow.growth; const sum = Array.from({ length: k3 }, (_, i) => g ** i).reduce((s, x) => s + x, 0);
     const g0 = Math.max(1, (prev - tm.slow) / sum); let at = tm.slow;
-    for (let j = 0; j < k3; j++) { at += g0 * g ** j; single(`slow-${j + 1}`, seq[k1 + bulk + j]!, Math.round(Math.min(prev, at)), T(C.slow.flightS), C.slow.curve); }
+    for (let j = 0; j < k3; j++) { at += g0 * g ** j; single(`slow-${j + 1}`, seq[k1 + bulk + j]!, Math.round(Math.min(prev, at)), flightOf(j), C.slow.curve); }
   }
   // Final Click: 마지막 브릭은 장면의 마지막 프레임에 놓인다 (S8 final-click이 같은 도착 시각을 읽는다)
   single('final', seq[N - 1]!, tm.final, tm.final - tm.finalFlight, C.final.curve);
@@ -203,7 +230,9 @@ export function buildScenes(o: BuildBuild): Scene[] {
   const [f0, f1, f2] = buildFrames(o.totalFrames, o.fps); const K = C.camera;
   const environment: Scene['environment'] = { background: o.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
   const el = buildElevationDeg(o.model); const seed = o.seed ?? 42;
-  const cam = (turnDeg: number, yawOffsetDeg: number) => ({ preset: 'orbit' as const, options: { ...DEFAULT_CAMERA_OPTIONS, fov: K.fov, fill: DIRECTION_CONFIG.fill.target, elevationDeg: el, turnDeg, ...(yawOffsetDeg ? { yawOffsetDeg } : {}) }, keyframes: [] });
+  // 키 큰 모델(Voltron 같은)만 Complete에서 조금 작게 서서 윗부분이 위쪽 안전영역 가장자리에 붙지 않는다 — 가로로 넓은 모델은 기본 크기 그대로
+  const completeFill = el === K.elevationDeg.tall ? K.completeFill : DIRECTION_CONFIG.fill.target;
+  const cam = (turnDeg: number, yawOffsetDeg: number, fill: number = DIRECTION_CONFIG.fill.target) => ({ preset: 'orbit' as const, options: { ...DEFAULT_CAMERA_OPTIONS, fov: K.fov, fill, elevationDeg: el, turnDeg, ...(yawOffsetDeg ? { yawOffsetDeg } : {}) }, keyframes: [] });
   const base = { kind: 'model' as const, assetRefs: [o.modelId], environment, mediaMotion: null, transition: { type: 'cut' as const, durationFrames: 0 } };
   const plan = buildTracks(o.model, o.variant, o.feel, f1, seed, 'scene-2');
   const fit = (id: string, frames: number) => createAnimationTrack({ id, kind: 'explode', name: 'Camera fit', startFrame: frames - 1, durationFrames: 1, order: 'seeded', unit: 'part', direction: 'outward', distanceStuds: 400, distanceFit: C.hook.distanceFit, curve: C.hook.curve, easing: 'ease-out', seed, spinDeg: 0 });
@@ -212,6 +241,6 @@ export function buildScenes(o: BuildBuild): Scene[] {
   return [
     createScene({ ...base, id: 'scene-1', name: BUILD_SCENE_NAMES[0], order: 0, startFrame: 0, durationFrames: f0, cameraTrack: cam(t0, 0), animationTracks: burstTracks(f0, o.fps, seed) }),
     createScene({ ...base, id: 'scene-2', name: BUILD_SCENE_NAMES[1], order: 1, startFrame: f0, durationFrames: f1, cameraTrack: cam(t1, t0), animationTracks: plan.tracks }),
-    createScene({ ...base, id: 'scene-3', name: BUILD_SCENE_NAMES[2], order: 2, startFrame: f0 + f1, durationFrames: f2, cameraTrack: cam(-K.turnDeg, K.turnDeg), animationTracks: [] }),
+    createScene({ ...base, id: 'scene-3', name: BUILD_SCENE_NAMES[2], order: 2, startFrame: f0 + f1, durationFrames: f2, cameraTrack: cam(-K.turnDeg, K.turnDeg, completeFill), animationTracks: [] }),
   ];
 }

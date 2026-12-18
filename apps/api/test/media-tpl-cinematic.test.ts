@@ -264,3 +264,39 @@ describe('Cinematic: Mood chip and length follow-ups (S2)', () => {
     expect(Math.round(away.snapshot.durationFrames / away.snapshot.fps)).toBe(18); expect(away.kept).toContain('length');
   });
 });
+
+describe('Cinematic: weak spots (polish)', () => {
+  const tinyFar = (): ModelInfo => {
+    // 몸통(큰 서브모델 둘)과, 바닥 가장자리 멀리 흩어진 작은 소품(서브모델 3 · 4: 부품 4개씩, 몸통에 견주어 아주 작다)
+    const list: ModelInstanceInfo[] = []; const add = (n: number, sub: number, p: (i: number) => [number, number, number]) => { for (let i = 0; i < n; i++) list.push({ id: String(list.length), submodel: sub, color: 71, part: 0, step: null, transform: at(...p(i)) }); };
+    add(50, 1, (i) => [-60 + (i % 10) * 12, 10, -30 + (Math.floor(i / 10) % 5) * 10]);
+    add(50, 2, (i) => [-60 + (i % 10) * 12, 30, -30 + (Math.floor(i / 10) % 5) * 10]);
+    add(50, 3, (i) => [-40 + (i % 10) * 10, 50, -20 + (Math.floor(i / 10) % 5) * 10]);
+    add(50, 4, (i) => [-40 + (i % 10) * 10, 70, -20 + (Math.floor(i / 10) % 5) * 10]);
+    add(4, 5, (i) => [260 + i * 3, 4, 250]); add(4, 6, (i) => [-260 + i * 3, 4, 260]);
+    return modelInfoOf({ min: [-270, 0, -40], max: [270, 100, 270] }, list, { submodels: [{ id: 1, name: 'base' }, { id: 2, name: 'floor' }, { id: 3, name: 'roof' }, { id: 4, name: 'chimney' }, { id: 5, name: 'lorry' }, { id: 6, name: 'gift' }] });
+  };
+  it('picks close-ups by the model’s features: the body parts come before tiny props lying far away', () => {
+    const spots = cinematicSpots(tinyFar());
+    expect(spots.length).toBeGreaterThanOrEqual(2);
+    expect(['Base', 'Floor', 'Roof', 'Chimney']).toContain(spots[0]!.name); // 점수 1위는 몸통 쪽 (예전 점수는 먼 바닥의 Lorry · Gift가 1위였다)
+    expect(['Lorry', 'Gift']).not.toContain(spots[0]!.name);
+    expect(spots.every((x, i) => i === spots.findIndex((y) => y.name && y.name === x.name) || !x.name)).toBe(true); // 같은 이름을 두 번 고르지 않는다
+  });
+
+  it('Silhouette is lit from behind in every Mood: both lights come from the far side of the model, and the light stays within the check’s limit of the cuts around it', () => {
+    for (const mood of CINEMATIC_MOODS) {
+      const { snapshot: s, ctx } = build({ atmosphere: mood }); const sc = sortedScenes(s.scenes); const i = sc.findIndex((x) => x.name === 'Silhouette'); expect(i, mood).toBeGreaterThan(0);
+      const mid = sc[i]!.startFrame + Math.floor(sc[i]!.durationFrames / 2); const ev = evaluate(s, mid, ctx)!;
+      const toCam = [ev.camera!.position[0] - ev.camera!.target[0], ev.camera!.position[2] - ev.camera!.target[2]]; const n = Math.hypot(toCam[0]!, toCam[1]!);
+      for (const l of ev.lights!.lights) expect((l.direction[0] * toCam[0]! + l.direction[2] * toCam[1]!) / n, `${mood}: a light in front of the model`).toBeLessThan(-0.2);
+      const a = lightingAt(sc[i - 1]!, sc[i - 1]!.durationFrames - 1).intensity, b = lightingAt(sc[i]!, 0).intensity, c = lightingAt(sc[i]!, sc[i]!.durationFrames - 1).intensity, d = lightingAt(sc[i + 1]!, 0).intensity;
+      expect(Math.max(a, b) / Math.min(a, b), `${mood}: into the silhouette`).toBeLessThanOrEqual(1.75); expect(Math.max(c, d) / Math.min(c, d), `${mood}: out of it`).toBeLessThanOrEqual(1.75);
+    }
+  });
+
+  it('Pure does not open on a fully lit frame: the first frame is dim and the light comes up through First glimpse', () => {
+    const { snapshot: s } = build({ atmosphere: 'pure' }); const g = sortedScenes(s.scenes)[0]!;
+    expect(lightingAt(g, 0).intensity).toBeLessThanOrEqual(0.2); expect(lightingAt(g, g.durationFrames - 1).intensity).toBeGreaterThan(0.6);
+  });
+});

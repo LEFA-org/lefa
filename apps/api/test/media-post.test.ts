@@ -79,6 +79,12 @@ describe('flashAt', () => {
     expect(flashAt(withPost(video(), { flash: 0 }), c)).toBe(0);
     expect(flashAt(video(), c)).toBe(0);
   });
+  it('전환(페이드 · flash 같은 것)이 있는 장면의 시작에는 플래시가 없다 — 하드 컷의 순간에만 번쩍인다', () => {
+    const base = withPost(video(), { flash: 1 }); const order = [...base.scenes].sort((a, b) => a.order - b.order); const target = order[1]!;
+    const withFade = { ...base, scenes: base.scenes.map((sc) => (sc.id === target.id ? { ...sc, transition: { type: 'fade' as const, durationFrames: 6 } } : sc)) };
+    expect(flashAt(base, target.startFrame)).toBeGreaterThan(0); expect(flashAt(withFade, target.startFrame)).toBe(0);
+    const other = order[2]; if (other) expect(flashAt(withFade, other.startFrame)).toBe(flashAt(base, other.startFrame)); // 다른 컷은 그대로
+  });
   it('장면이 하나뿐이면 플래시가 없다', () => {
     const one = withPost({ ...video(), scenes: video().scenes.slice(0, 1) }, { flash: 1 });
     for (let f = 0; f < 30; f++) expect(flashAt(one, f)).toBe(0);

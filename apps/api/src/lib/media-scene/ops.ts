@@ -5,7 +5,7 @@ import { splitTextAnim } from './text-anim';
 import { sliceGainKeys, withGainKeys, withResizedKeys } from './gain-keys';
 import { duplicateStep, isTechniqueTemplate, syncTechnique } from './photo-p3';
 import {
-  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, remapLightKeys, secondsToFrames, sortedScenes,
+  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, remapLens, remapLightKeys, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
 } from './schema';
 
@@ -157,6 +157,7 @@ export function setSceneDuration(s: ProjectSnapshot, sceneId: string, durationFr
   const next: Scene = {
     ...sc, durationFrames: d,
     ...(sc.lightKeys ? { lightKeys: remapLightKeys(sc.lightKeys, f, d - 1) } : {}),
+    ...(sc.lens ? { lens: remapLens(sc.lens, f, d - 1)! } : {}),
     cameraTrack: { ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, d - 1, '', null) },
     animationTracks: sc.animationTracks.map((a) => {
       const start = f(a.startFrame); const dur = Math.max(1, Math.min(d - start, f(a.startFrame + a.durationFrames - 1) - start + 1));

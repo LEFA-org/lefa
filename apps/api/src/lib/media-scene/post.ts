@@ -27,7 +27,7 @@ export function grainSeedOf(frame: number): number {
 }
 
 /**
- * 플래시의 이 프레임 세기 (0~1, 이미 post.flash를 곱했다). 둘째 장면부터 장면 시작 프레임이 정점 —
+ * 플래시의 이 프레임 세기 (0~1, 이미 post.flash를 곱했다). 둘째 장면부터, 하드 컷(전환 없음)으로 들어오는 장면의 시작 프레임이 정점 —
  * 시작 attack 전부터 올라서 정점에서 가장 세고 decay 동안 줄어든다. 장면 사이가 아닌 프레임은 0
  */
 export function flashAt(snapshot: Pick<ProjectSnapshot, 'scenes' | 'fps' | 'post'>, frame: number): number {
@@ -39,6 +39,7 @@ export function flashAt(snapshot: Pick<ProjectSnapshot, 'scenes' | 'fps' | 'post
   let best = 0;
   [...snapshot.scenes].sort((a, b) => a.order - b.order || a.startFrame - b.startFrame).forEach((sc, i) => { // schema.sortedScenes와 같은 순서
     if (i === 0) return; // 첫 장면은 "바뀌는 순간"이 없다
+    if (sc.transition.type !== 'cut' && sc.transition.durationFrames > 0) return; // 전환(페이드 · 슬라이드 · flash 전환)이 있는 곳은 그 전환이 장면을 잇는다 — 하드 컷의 순간에만 번쩍인다
     const d = f - sc.startFrame;
     const k = d >= 0 ? (d < decay ? 1 - d / decay : 0) : attack > 0 && d >= -attack ? 1 + d / (attack + 1) : 0; // 정점 앞은 선형으로 올라오고, 뒤는 curve 제곱으로 내려간다
     best = Math.max(best, d >= 0 ? Math.pow(k, curve) : k);

@@ -1,7 +1,7 @@
 // 이벤트 효과음(S8) 일정: 도착 프레임이 evaluate의 assembled 증가와 같은 곳 · 결정성 · 솎아내기 · final-click 한 번 · 조립 없는 템플릿 · 스냅샷 왕복 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
 import {
-  audioEvents, buildProjectFromTemplate, clickGain, evaluate, sfxRingSeconds, sfxSettingOf, validateSnapshot,
+  MEDIA_TEMPLATES, audioEvents, buildProjectFromTemplate, clickGain, evaluate, sfxRingSeconds, sfxSettingOf, templateMetaOf, validateSnapshot,
   type AudioEvent, type EvalContext, type ModelInfo, type ProjectSnapshot, type Transition,
 } from '../src/lib/media-scene';
 import { SFX_CONFIG } from '../src/lib/media-sfx-config';
@@ -115,5 +115,14 @@ describe('media-sfx audioEvents', () => {
     const back = JSON.parse(JSON.stringify(s)) as ProjectSnapshot;
     expect(back.direction?.sfx).toEqual({ on: true, volume: 0.55 });
     expect(audioEvents(back, ctxFor())).toEqual(audioEvents(s, ctxFor()));
+  });
+});
+
+describe('sound defaults per template (owner decision 2026-12-18)', () => {
+  it('Cinematic, Satisfying Build and Exploded View start with sound on; every other template starts with it off', () => {
+    const on = MEDIA_TEMPLATES.filter((t) => templateMetaOf(t).defaults.sfx === true).map((t) => t.slug).sort();
+    expect(on).toEqual(['cinematic', 'exploded-view', 'satisfying-build-v2']);
+    for (const t of MEDIA_TEMPLATES.filter((x) => !on.includes(x.slug))) expect(templateMetaOf(t).defaults.sfx, t.slug).toBeUndefined();
+    expect(SFX_CONFIG.defaultOn).toBe(false); // 템플릿 기본이 없으면 꺼짐 (옛 프로젝트 · 내보내기는 소리 그대로)
   });
 });

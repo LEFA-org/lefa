@@ -54,19 +54,26 @@ export const CINEMATIC_CONFIG = {
   sweepDeg: { from: -75, to: 75 },
   /** 디테일 후보가 모자랄 때(서브모델 · 조립 단계가 없는 모델) 모델 부품을 칸으로 나눠 고르는 값 — S12(공간 기반 후보)가 오면 그쪽으로 바꾼다 */
   space: { gridXZ: 3, gridY: 2, minParts: 3, maxIds: 300, minSeparation: 0.2 },
+  /**
+   * Macro · 디테일의 클로즈업 후보를 모델의 특징으로 다시 매긴다 (director의 점수는 바깥 · 높이 · 밀도라 바닥의 작은 소품이 먼저 뽑혔다 — Gingerbread의 Lorry · Train, Voltron의 Jaws). TBD.
+   * weights(합 1): size = 묶음 상자가 모델에서 차지하는 크기(작은 소품은 낮게) · visible = 밖에서 보이는 정도 · contrast = 모델의 주된 색과 다른 정도 · density = 부품 밀도 · core = 모델의 몸통(부품 무게중심)에 가까운 정도.
+   * size: 묶음 상자 대각선 ÷ 모델 대각선이 min이면 0점, ideal 이상이면 만점. min보다 작은 묶음은 다른 후보가 모자랄 때만 쓴다. coreRadius = 부품 무게중심에서 이 거리(모델 대각선 비율)만큼 떨어지면 core 0점
+   */
+  closeup: { weights: { size: 0.3, visible: 0.15, contrast: 0.1, density: 0.05, core: 0.4 }, size: { min: 0.06, ideal: 0.2 }, coreRadius: 0.3 },
   /** 효과음: 템플릿 기본 켬 (Hero Reveal의 flash 전환에 impact) */
   sfx: true,
 } as const;
 
 /** 같은 분량의 밝기(`from === to`)는 키 없이 정적 빛으로 둔다. 밝기 비(앞 장면 끝 → 다음 장면 처음)는 1.75 이하 */
 export const CINEMATIC_MOOD_SPECS: Record<CinematicMood, CinematicMoodSpec> = {
+  // Silhouette는 세 Mood 모두 역광: dramatic 프리셋(키 +50° · 림 +170°)을 방위 0° (카메라가 영웅 각도에서 벗어난 만큼 빛이 따라 돌아 — light-follow 약 +66° — 두 빛이 카메라 기준 ±120° 뒤로 간다) — 앞면은 어둡고 가장자리만 빛난다. 밝기는 Mood마다 따로 (Midnight 0.9: 어두운 배경에서 가장자리가 보이게 · Motorsport 0.76 · Pure 0.6: 밝은 배경에 어두운 몸통), 앞 · 뒤 컷과는 점검 한도(1.75배) 안. TBD (사람이 보고 정할 것)
   // Midnight: 검은 배경 · 강한 림. 어둠에서 모서리에만 빛이 스치다 Hero에서 스튜디오 빛이 켜진다
   midnight: {
     background: 'studio_dark', speed: 1, post: { vignette: 0.35, grain: 0.1 }, elevationShift: 0,
     light: {
       glimpse: { preset: 'dramatic', from: 0.05, to: 0.35, azimuthDeg: 25, warmth: -0.2 },
       macro: { preset: 'dramatic', from: 0.35, to: 0.9, azimuthDeg: 25, warmth: -0.1 },
-      silhouette: { preset: 'dramatic', from: 0.6, to: 0.6, azimuthDeg: 150 },
+      silhouette: { preset: 'dramatic', from: 0.9, to: 0.9, azimuthDeg: 0 },
       tracking: { preset: 'dramatic', from: 0.9, to: 0.9, azimuthDeg: 0 },
       detail: { preset: 'dramatic', from: 0.95, to: 0.95, azimuthDeg: 20 },
       hero: { preset: 'studio-3-point', from: 0.6, to: 1.4, azimuthDeg: 35, warmth: 0 },
@@ -77,9 +84,9 @@ export const CINEMATIC_MOOD_SPECS: Record<CinematicMood, CinematicMoodSpec> = {
   pure: {
     background: 'studio_light', speed: 0.85, post: { vignette: 0.1, grain: 0 }, elevationShift: 4,
     light: {
-      glimpse: { preset: 'soft', from: 0.45, to: 0.8, azimuthDeg: 20 },
+      glimpse: { preset: 'soft', from: 0.1, to: 0.8, azimuthDeg: 20 },
       macro: { preset: 'soft', from: 0.8, to: 1, azimuthDeg: 20 },
-      silhouette: { preset: 'soft', from: 0.6, to: 0.6, azimuthDeg: 140 },
+      silhouette: { preset: 'dramatic', from: 0.6, to: 0.6, azimuthDeg: 0 },
       tracking: { preset: 'soft', from: 1, to: 1, azimuthDeg: 0 },
       detail: { preset: 'soft', from: 1, to: 1, azimuthDeg: 20 },
       hero: { preset: 'soft', from: 0.7, to: 1.15, azimuthDeg: 30 },
@@ -92,7 +99,7 @@ export const CINEMATIC_MOOD_SPECS: Record<CinematicMood, CinematicMoodSpec> = {
     light: {
       glimpse: { preset: 'dramatic', from: 0.06, to: 0.75, azimuthDeg: 40, warmth: 0.25 },
       macro: { preset: 'dramatic', from: 0.75, to: 1.25, azimuthDeg: 40, warmth: 0.25 },
-      silhouette: { preset: 'dramatic', from: 1, to: 1, azimuthDeg: 95, warmth: 0.2 },
+      silhouette: { preset: 'dramatic', from: 0.76, to: 0.76, azimuthDeg: 0, warmth: 0.2 },
       tracking: { preset: 'dramatic', from: 1.3, to: 1.3, azimuthDeg: 10, warmth: 0.25 },
       detail: { preset: 'dramatic', from: 1.3, to: 1.3, azimuthDeg: 35, warmth: 0.25 },
       hero: { preset: 'dramatic', from: 0.9, to: 1.7, azimuthDeg: 45, warmth: 0.15 },

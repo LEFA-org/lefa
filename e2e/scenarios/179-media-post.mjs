@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { exportReady, exportSettled, startExport } from '../export-panel.mjs';
-import { sourceContinue } from '../lib.mjs';
+import { sourceContinue, openGroup } from '../lib.mjs';
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -77,7 +77,7 @@ export default {
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const editUrl = `${base}/studio/media/projects/${id}/edit`;
     await p.getByTestId('image-layers').waitFor(); await skipTour(p);
-    await p.getByTestId('mi-look-toggle').click();
+    await openGroup(p.getByTestId('mi-look-toggle'));
     await p.locator('[data-testid=mi-retouch-tile][data-preset=vignette]').click();
     await p.getByTestId('save-state').getByText('Saved').waitFor({ timeout: 20000 });
     await p.locator('[data-testid=mi-retouch-tile][data-preset=original]').click();
