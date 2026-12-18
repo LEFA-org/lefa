@@ -12,6 +12,12 @@ import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import { isHeavyModel, type EdgeMode } from './edge-look';
 import { PartEdges } from './edges';
 import { LensPipeline, type LensPolicy, type LensView } from './lens';
+import { PHOTO_CONFIG } from './photo-config';
+import { PhotoCamera } from './photo-camera';
+import {
+  ShotError, ViewStack, classifyCaptureError, clampFov, clampOrthoZoom, containRegion, focusDistance, frameScale, lensDistance, orthoHalfHeight, paintPhotoBackground, planCapture, shotFov, viewFov,
+  type CaptureLimits, type CaptureOptions, type CaptureResult, type FocusResult, type LensName, type PhotoLook, type ShotCamera, type ShotView,
+} from './photo';
 import { chromeEnvironment, partBoxes, plasticMaterial, setBevel, studioEnvironment, type PartLook } from './plastic';
 import { ABS, REALISM, surfaceKey, surfaceOf, type Quality, type Surface } from './realism';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
@@ -43,6 +49,8 @@ export type SceneFrameView = {
 /** 끌어서 다루기: 끔 · 돌리기(Orbit) · 옮기기(Move). 휠은 둘 다 가까이 · 멀리 */
 export type Navigation = 'off' | 'orbit' | 'pan';
 export type { LightRig, EdgeMode, Quality };
+/** Photo Mode (PM-03 · 04): 카메라의 한 구도 — 위치 · 시야각에 롤 · 직교(확대율)까지. 이전 구도 스택이 이 값을 쌓는다 */
+export type ViewState = { camera: CameraState; roll: number; ortho: number | null };
 
 type Slot = { mesh: InstancedMesh | Mesh; slot: number };
 const HIGHLIGHT = new Color('#ff5a4d');
@@ -190,7 +198,7 @@ const encode = (n: number): [number, number, number] => [(n & 255) / 255, ((n >>
 export class ModelViewer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(40, 1, 1, 10000);
+  readonly camera = new PhotoCamera(40, 1, 1, 10000);
   readonly controls: OrbitControls;
   private root: Object3D | null = null;
   private parts: PartsFile | null = null;
@@ -262,6 +270,9 @@ export class ModelViewer {
     this.controls.addEventListener('end', () => this.onNavigateEnd?.(this.getCamera()));
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
+    // 촬영이 컨텍스트 손실을 오류 코드로 구분한다 (기존 동작은 그대로 — 막지 않고 알기만)
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
     this.resize();
     const loop = () => { this.raf = requestAnimationFrame(loop); this.tick(); };
     loop();
@@ -361,7 +372,7 @@ export class ModelViewer {
     this.anim = null;
     this.camera.position.set(...c.position); this.controls.target.set(...c.target);
     if (this.camera.fov !== c.fov) { this.camera.fov = c.fov; this.camera.updateProjectionMatrix(); }
-    this.controls.update(); this.dirty = true;
+    this.updateControls(); this.dirty = true;
   }
   resetCamera(ms = 450) { if (this.home) this.setCamera(this.home, ms); }
   /**
@@ -420,7 +431,7 @@ export class ModelViewer {
    * 켜면 그림자를 던지는 첫 빛의 방향이 이 격자로 맞춰져 (snapDirection) 같은 프레임은 같은 그림이다
    */
   setShadowStep(deg: number) { this.lights.setStep(deg); }
-  setLights(rig: LightRig | null) { this.lights.apply(rig); this.setFloorLook(rig?.floor ?? FLOOR_DEFAULT); this.dirty = true; }
+  setLights(rig: LightRig | null) { this.rigNow = rig; this.lights.apply(rig); this.setFloorLook(rig?.floor ?? FLOOR_DEFAULT); this.dirty = true; }
   /** 바닥 그림자의 불투명도 · 색 (장면 빛이 정한다 — 어두운 배경에서 그림자가 배경에 묻히지 않게). 모델을 다시 올려도 이어진다 */
   private setFloorLook(look: { opacity: number; color: string }) {
     this.floorLook = look;
@@ -431,7 +442,7 @@ export class ModelViewer {
   showSceneFrame(f: SceneFrameView) {
     this.setCamera({ position: f.camera.position, target: f.camera.target, fov: f.camera.fov });
     this.camera.near = f.camera.near; this.camera.far = f.camera.far; this.camera.updateProjectionMatrix();
-    this.lights.apply(f.lights); this.setFloorLook(f.lights?.floor ?? FLOOR_DEFAULT);
+    this.rigNow = f.lights; this.lights.apply(f.lights); this.setFloorLook(f.lights?.floor ?? FLOOR_DEFAULT);
     this.setInstanceStates(f.instances, f.highlight);
     this.lensView = f.lens ?? null;
     this.dirty = true;
@@ -449,6 +460,7 @@ export class ModelViewer {
    * 외부에서 renderer.render를 직접 부르면 렌즈 효과가 빠진다 — 3D 장면은 이것으로
    */
   renderFrame() {
+    if (this.orthoOn) { this.renderOrtho(); return; }
     const l = this.lensView;
     if (l) {
       this.lensPipe ??= new LensPipeline(this.renderer);
@@ -762,8 +774,282 @@ export class ModelViewer {
   /** 스냅샷 (PNG data URL) */
   snapshot(): string { this.prepareEdges(false); this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
 
+  // ══ Photo Mode 촬영 엔진 (PRD v1 PM-03 · 04 · 07 · 08) ══
+  // 아래는 모두 새 메서드다. 쓰지 않으면 (직교 · 롤 · 룩 · 촬영 · 접사 모두 꺼짐) 위의 어느 경로도 달라지지 않는다.
+  // 숫자는 photo-config.ts, 순수한 식은 photo.ts, 직교 투영은 photo-camera.ts
+  private rigNow: LightRig | null = null;
+  private lookNow: PhotoLook | null = null;
+  private floorOn = true;
+  private floorForcedOff = false;
+  private rollRad = 0;
+  private rollAnim: { from: number; to: number; t0: number; ms: number } | null = null;
+  private orthoOn = false;
+  private orthoZoomV = 1;
+  private readonly viewStack = new ViewStack<ViewState>();
+  private capturing = false;
+  private contextLost = false;
+  private readonly onContextLost = () => { this.contextLost = true; };
+  private readonly onContextRestored = () => { this.contextLost = false; };
+  /** 더블클릭 접사가 끝났을 때 (setDoubleClickFocus로 켠 경우) */
+  onFocus: ((r: FocusResult) => void) | null = null;
+  private dblHandler: ((e: MouseEvent) => void) | null = null;
+
+  /** OrbitControls를 갱신하고 롤을 얹는다 (롤 0이면 controls.update() 그대로) */
+  private updateControls(): boolean {
+    const changed = this.controls.update();
+    if (this.rollRad !== 0) this.camera.rotateZ(this.rollRad);
+    return changed;
+  }
+  private hostAspect() { return (this.host.clientWidth || 1) / (this.host.clientHeight || 1); }
+
+  // ── 촬영 룩 (PM-05 · 06)
+  /** 촬영 룩을 통째로 적용한다: 조명 · 바닥 · 배경(촬영 PNG에 칠한다) · 품질. 카메라 · 선택 부품은 건드리지 않는다. null이면 뷰어 기본으로 */
+  setLook(look: PhotoLook | null) { this.lookNow = look; this.applyLook(look); }
+  get look(): PhotoLook | null { return this.lookNow; }
+  private applyLook(look: PhotoLook | null) {
+    const l = look ?? {};
+    this.rigNow = l.lights ?? null; this.lights.apply(this.rigNow);
+    const f = l.floor ?? this.rigNow?.floor ?? FLOOR_DEFAULT;
+    this.floorOn = !(l.floor === null || (l.floor && l.floor.visible === false));
+    this.setFloorLook({ opacity: f.opacity, color: f.color });
+    this.syncFloor();
+    if (l.quality && l.quality !== this.qualityNow) this.setQuality(l.quality);
+    this.dirty = true;
+  }
+  private syncFloor() { if (this.floor) this.floor.visible = this.floorOn && !this.floorForcedOff; }
+
+  // ── 카메라: 롤 · 직교 · 렌즈 (PM-03)
+  /** 카메라 롤 (도, 시선을 축으로 한 기울기). 0이 수평 */
+  get roll(): number { return (this.rollRad * 180) / Math.PI; }
+  setRoll(degrees: number, ms = 0) {
+    const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
+    const to = this.rollRad + (wrap(degrees - this.roll) * Math.PI) / 180; // 가까운 쪽으로
+    if (ms > 0) { this.rollAnim = { from: this.rollRad, to, t0: performance.now(), ms }; this.dirty = true; return; }
+    this.rollAnim = null; this.rollRad = Math.abs(to) < 1e-9 ? 0 : to; this.dirty = true;
+  }
+  /** 수평 맞춤: 롤을 0으로 */
+  levelHorizon(ms: number = PHOTO_CONFIG.focus.ms) { this.setRoll(0, ms); }
+  private stepRoll() {
+    const a = this.rollAnim!; const t = Math.min(1, (performance.now() - a.t0) / a.ms); const e = 1 - (1 - t) ** 3;
+    this.rollRad = a.from + (a.to - a.from) * e;
+    if (t >= 1) { this.rollAnim = null; if (Math.abs(this.rollRad) < 1e-9) this.rollRad = 0; }
+    this.dirty = true;
+  }
+  /** 직교 카메라 (PM-02 등각 · PM-03). 켤 때 보는 점 평면의 크기가 원근과 같다 (zoom 1). 휠은 보는 점까지의 거리로 확대한다 */
+  get orthographic(): boolean { return this.orthoOn; }
+  get orthoZoom(): number { return this.orthoZoomV; }
+  /** 지금 직교가 보이는 세로 절반 (월드 길이). 원근이면 null */
+  get orthoView(): number | null { return this.orthoOn ? this.camera.orthoHalfHeight : null; }
+  setOrthographic(on: boolean, o?: { zoom?: number }) {
+    if (o?.zoom !== undefined) this.orthoZoomV = clampOrthoZoom(o.zoom);
+    else if (on && !this.orthoOn) this.orthoZoomV = 1;
+    this.orthoOn = on;
+    if (on) this.syncOrtho(true); else { this.camera.orthoHalfHeight = null; this.camera.updateProjectionMatrix(); }
+    this.dirty = true;
+  }
+  /** 직교 확대율 (1 = 켤 때와 같은 크기, 클수록 가까이) */
+  set orthoZoom(z: number) { this.orthoZoomV = clampOrthoZoom(z); if (this.orthoOn) this.syncOrtho(true); this.dirty = true; }
+  /** 직교의 세로 절반을 보는 점까지의 거리 · 시야각 · 확대율로 맞춘다 (매 프레임) */
+  private syncOrtho(force = false) {
+    const half = orthoHalfHeight(this.camera.position.distanceTo(this.controls.target), this.camera.fov, this.orthoZoomV);
+    if (force || half !== this.camera.orthoHalfHeight) { this.camera.orthoHalfHeight = half; this.camera.updateProjectionMatrix(); }
+  }
+  private renderOrtho() {
+    this.syncOrtho(); this.lensState = { drawn: false, ms: 0 }; // 렌즈 효과(DOF)는 원근의 깊이 식이라 직교에서는 건너뛴다
+    this.camera.isOrthographicCamera = true; // 렌더러가 시선 방향을 화소마다가 아니라 늘 같게 계산한다 (그리는 동안만 — OrbitControls는 원근으로 안다)
+    try { this.renderer.render(this.scene, this.camera); } finally { this.camera.isOrthographicCamera = false; }
+  }
+  /** 시야각(렌즈). keepFraming(기본)이면 보는 점의 화면 크기를 지키도록 거리도 옮긴다 */
+  setFov(fov: number, o: { keepFraming?: boolean } = {}) {
+    const next = clampFov(fov); const c = this.getCamera();
+    let position = c.position;
+    if (o.keepFraming !== false) {
+      const t = new Vector3(...c.target); const off = new Vector3(...c.position).sub(t);
+      const dist = Math.min(Math.max(lensDistance(off.length(), c.fov, next), this.controls.minDistance), this.controls.maxDistance);
+      position = t.addScaledVector(off.setLength(1), dist).toArray() as Vec3;
+    }
+    this.setCamera({ position, target: c.target, fov: next });
+  }
+  /** 렌즈 3종 (광각 · 표준 · 망원) 또는 시야각 숫자. 숫자는 photo-config의 임시값 — 앱의 정본 값을 setFov로 넘겨도 된다 */
+  setLens(lens: LensName | number, o?: { keepFraming?: boolean }) { this.setFov(typeof lens === 'number' ? lens : PHOTO_CONFIG.lens[lens], o); }
+
+  // ── 구도: 저장 · 되돌림 · 촬영 프레임 기준으로 바꾸기
+  getView(): ViewState { return { camera: this.getCamera(), roll: this.roll, ortho: this.orthoOn ? this.orthoZoomV : null }; }
+  setView(v: ViewState, ms = 0) {
+    this.setRoll(v.roll); this.setOrthographic(v.ortho !== null, v.ortho !== null ? { zoom: v.ortho } : undefined);
+    if (ms > 0 && this.camera.fov !== v.camera.fov) { this.camera.fov = v.camera.fov; this.camera.updateProjectionMatrix(); } // 움직임 중에는 시야각을 따로 옮기지 않는다
+    this.setCamera(v.camera, ms);
+  }
+  /** 지금 구도를 이전 구도 스택에 쌓는다 (접사 · 큰 구도 변경 앞에서) */
+  pushView() { this.viewStack.push(this.getView()); }
+  /** 이전 구도로 (접사 전 카메라 복원). 쌓인 게 없으면 false */
+  previousView(ms: number = PHOTO_CONFIG.focus.ms): boolean {
+    const v = this.viewStack.pop(); if (!v) return false;
+    this.setView(v, ms); return true;
+  }
+  get viewDepth(): number { return this.viewStack.depth; }
+  clearViews() { this.viewStack.clear(); }
+  /** 지금 화면을 화면비 aspect(가로/세로, 기본 지금 화면)의 촬영 프레임 기준 카메라로 — 보이는 화면 한가운데를 그 비율로 자른다. 이 값이 captureShot · 저장에 들어간다 */
+  getShotCamera(aspect: number = this.hostAspect()): ShotCamera {
+    const c = this.getCamera(); const ha = this.hostAspect();
+    const shot: ShotCamera = { position: c.position, target: c.target, fov: shotFov(c.fov, ha, aspect), roll: this.roll, projection: this.orthoOn ? 'orthographic' : 'perspective' };
+    if (this.orthoOn) shot.orthoHalfHeight = orthoHalfHeight(new Vector3(...c.position).distanceTo(new Vector3(...c.target)), c.fov, this.orthoZoomV) * frameScale(ha, aspect);
+    return shot;
+  }
+  /** getShotCamera의 거꾸로: 저장한 촬영 카메라를 지금 화면에 다시 연다 */
+  applyShotCamera(cam: ShotCamera, aspect: number = this.hostAspect(), ms = 0) {
+    const ha = this.hostAspect(); const fov = clampFov(viewFov(cam.fov, ha, aspect));
+    this.setRoll(cam.roll ?? 0);
+    if (cam.projection === 'orthographic') {
+      const dist = new Vector3(...cam.position).distanceTo(new Vector3(...cam.target));
+      const viewHalf = cam.orthoHalfHeight !== undefined ? cam.orthoHalfHeight / frameScale(ha, aspect) : orthoHalfHeight(dist, fov, 1);
+      this.setOrthographic(true, { zoom: orthoHalfHeight(dist, fov, 1) / viewHalf });
+    } else this.setOrthographic(false);
+    if (ms > 0 && this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    this.setCamera({ position: cam.position, target: cam.target, fov }, ms);
+  }
+
+  // ── 접사 (PM-04)
+  /**
+   * 화면 좌표(요소 기준 px)의 표면을 회전 중심으로 가까이 간다. 맞은 부품이 있으면 부품 크기로 거리를 정하고, 부품 식별자가 없는 표면이면 교차점으로 중심만 옮긴다 (거리 그대로).
+   * 빈 공간이면 아무것도 하지 않고 null (이전 구도도 쌓지 않는다). 가려진 내부를 노출하지 않는다 — 화면에 보이는 첫 표면만 쓴다
+   */
+  focusPick(x: number, y: number, o: { ms?: number; select?: boolean } = {}): FocusResult | null {
+    if (!this.root || !this.parts) return null;
+    const ms = o.ms ?? PHOTO_CONFIG.focus.ms;
+    const c = this.getCamera(); const cur = new Vector3(...c.position); const tgt = new Vector3(...c.target);
+    const hit = this.pick(x, y);
+    if (hit) {
+      const world = new Vector3(...hit.world); const box = this.boxOf(hit.id);
+      const want = box ? focusDistance(box.getSize(new Vector3()).length(), this.camera.near) : cur.distanceTo(tgt);
+      const dist = Math.min(Math.max(want, this.controls.minDistance), this.controls.maxDistance);
+      this.pushView();
+      this.setCamera({ position: world.clone().addScaledVector(cur.clone().sub(tgt).normalize(), dist).toArray() as Vec3, target: world.toArray() as Vec3, fov: c.fov }, ms);
+      if (o.select) this.select(hit.id);
+      return { kind: 'part', id: hit.id, world: world.toArray() as Vec3 };
+    }
+    const world = this.rayAt(x, y).intersectObject(this.root, true).find((h) => h.object.visible)?.point;
+    if (!world) return null;
+    this.pushView();
+    this.setCamera({ position: cur.add(world.clone().sub(tgt)).toArray() as Vec3, target: world.toArray() as Vec3, fov: c.fov }, ms);
+    return { kind: 'surface', id: null, world: world.toArray() as Vec3 };
+  }
+  /** 더블클릭으로 접사 (기본 꺼짐). 끝나면 onFocus */
+  setDoubleClickFocus(on: boolean) {
+    const el = this.renderer.domElement;
+    if (this.dblHandler) { el.removeEventListener('dblclick', this.dblHandler); this.dblHandler = null; }
+    if (!on) return;
+    this.dblHandler = (e) => { const r = el.getBoundingClientRect(); const f = this.focusPick(e.clientX - r.left, e.clientY - r.top); if (f) this.onFocus?.(f); };
+    el.addEventListener('dblclick', this.dblHandler);
+  }
+
+  // ── 촬영 (PM-07 · 08)
+  /** 이 기기에서 한 번에 그릴 수 있는 크기 · 타일 · 출력 한도 */
+  captureLimits(): CaptureLimits {
+    const gl = this.renderer.getContext(); const vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | number[];
+    const maxDim = Math.min(this.renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, vp[0] ?? Infinity, vp[1] ?? Infinity);
+    return { ...PHOTO_CONFIG.capture, maxDim };
+  }
+  /**
+   * 누른 순간의 장면으로 PNG 한 장. shot의 카메라 · 룩이 없으면 지금 것으로 (카메라는 화면비 틀로 자른다 — getShotCamera). 선택 윤곽 · 강조 · 단계 상자는 빼고 (핀 · 가이드는 DOM이라 애초에 없다),
+   * renderFrame으로 그려 렌즈(DOF) · 조명 룩이 화면과 같다. transparent면 바닥(그림자)과 배경을 빼고 조명은 그대로.
+   * 크기가 기기 한도를 넘으면 타일로 나눠 그린다 (setViewOffset — 렌즈 효과가 켜져 있으면 타일 경계가 어긋나므로 TOO_LARGE).
+   * 그리는 동안 화면의 캔버스 크기를 바꾸지만 모두 한 번의 동기 작업이라 중간 모습이 보이지 않고, 끝나면 원래 크기 · 카메라 · 룩으로 한 번 다시 그린다.
+   * 실패는 ShotError(code)로: 호출한 화면이 코드에 따라 안내 · 작은 크기 재시도를 정한다. 기존 snapshot()은 그대로다
+   */
+  async captureShot(shot: ShotView | null, o: CaptureOptions): Promise<CaptureResult> {
+    if (!this.root || !this.parts) throw new ShotError('NOT_READY', 'The model is not loaded yet.');
+    if (this.capturing) throw new ShotError('BUSY', 'A photo is already being taken.');
+    if (this.contextLost || this.renderer.getContext().isContextLost()) throw new ShotError('CONTEXT_LOST', 'The graphics context was lost.');
+    const { width, height } = o.size;
+    const plan = planCapture(o.size, this.captureLimits());
+    if (plan.mode === 'tiled' && (shot?.lens ?? this.lensView)) throw new ShotError('TOO_LARGE', 'Lens effects need a smaller size than this device can draw in one piece.');
+    if (o.signal?.aborted) throw new ShotError('ABORTED');
+    const transparent = !!o.transparent;
+    this.capturing = true;
+    let out: HTMLCanvasElement | null = null;
+    try {
+      const t0 = performance.now();
+      out = document.createElement('canvas'); out.width = width; out.height = height;
+      const c2d = out.getContext('2d');
+      if (!c2d || out.width !== width || out.height !== height) throw new ShotError('OUT_OF_MEMORY', 'The browser could not allocate the picture.');
+      const bg = transparent ? undefined : (shot?.look ? shot.look.background : this.lookNow?.background);
+      paintPhotoBackground(c2d, width, height, bg);
+      const restore = this.beginShot(shot, width, height, transparent);
+      const gl = this.renderer.getContext();
+      try {
+        const r = this.renderer; r.setPixelRatio(1);
+        const edgePr = width / Math.max(1, containRegion({ width: this.host.clientWidth || 1, height: this.host.clientHeight || 1 }, width / height).width);
+        const draw = (tw: number, th: number, dx: number, dy: number) => {
+          r.setSize(tw, th, false);
+          const b = r.getDrawingBufferSize(new Vector2());
+          if (b.x !== tw || b.y !== th) throw new ShotError('TOO_LARGE', 'This browser cannot draw a picture this large.');
+          this.camera.updateMatrixWorld(true); this.prepareEdges(false, edgePr); this.updateShadows(); this.renderFrame();
+          if (gl.getError() === gl.OUT_OF_MEMORY) throw new ShotError('OUT_OF_MEMORY', 'Not enough memory to draw this size.');
+          c2d.drawImage(r.domElement, 0, 0, tw, th, dx, dy, tw, th);
+        };
+        if (plan.mode === 'single') { this.camera.clearViewOffset(); this.camera.aspect = width / height; this.camera.updateProjectionMatrix(); draw(width, height, 0, 0); }
+        else for (const t of plan.tiles) { this.camera.setViewOffset(width, height, t.x, t.y, t.width, t.height); draw(t.width, t.height, t.x, t.y); }
+      } catch (e) {
+        throw classifyCaptureError(e, { contextLost: this.contextLost || this.renderer.getContext().isContextLost() });
+      } finally { restore(); }
+      const t1 = performance.now();
+      if (o.signal?.aborted) throw new ShotError('ABORTED');
+      const png = out;
+      const blob = await new Promise<Blob | null>((res) => { try { png.toBlob(res, 'image/png'); } catch { res(null); } });
+      if (!blob) throw new ShotError('ENCODE_FAILED', 'The browser could not make the PNG.');
+      return { blob, width, height, tiles: plan.mode === 'tiled' ? plan.tiles.length : 1, ms: { render: t1 - t0, encode: performance.now() - t1 } };
+    } finally {
+      if (out) { out.width = 0; out.height = 0; } // 큰 캔버스의 메모리를 바로 돌려준다
+      this.capturing = false;
+    }
+  }
+  /** 촬영 직전 상태를 저장하고 shot의 카메라 · 룩을 걸고 화면 UI(선택 · 강조 · 단계 상자)를 숨긴다. 돌려주는 함수가 모두 되돌리고 화면을 한 번 다시 그린다 */
+  private beginShot(shot: ShotView | null, w: number, h: number, transparent: boolean): () => void {
+    const r = this.renderer; const cam = this.camera;
+    const saved = {
+      pixelRatio: r.getPixelRatio(), size: r.getSize(new Vector2()), view: cam.view ? { ...cam.view } : null, aspect: cam.aspect, fov: cam.fov,
+      pos: cam.position.clone(), target: this.controls.target.clone(), roll: this.rollRad, ortho: this.orthoOn, zoom: this.orthoZoomV, half: cam.orthoHalfHeight,
+      rig: this.rigNow, floor: this.floorLook, floorOn: this.floorOn, quality: this.qualityNow, lens: this.lensView,
+      selected: this.selectedId, hot: [...this.hot].map((k) => this.parts!.instances[k]!.id), stepBox: this.stepBox?.visible ?? true,
+    };
+    // 화면 UI는 결과에 넣지 않는다 (선택 윤곽 · 선택 색 · 목록에서 가리킨 강조 · 단계 상자)
+    if (saved.selected !== null) this.select(null);
+    if (saved.hot.length) this.setHot([]);
+    if (this.stepBox) this.stepBox.visible = false;
+    if (shot?.look) this.applyLook(shot.look);
+    if (shot && 'lens' in shot) this.lensView = shot.lens ?? null;
+    this.floorForcedOff = transparent; this.syncFloor();
+    // 카메라: 촬영 프레임 기준 값으로 (shot이 없으면 지금 화면을 이 화면비로 자른 것). 컨트롤러는 거치지 않는다 — 감쇠가 구도를 옮기지 않게
+    const sc = shot?.camera ?? this.getShotCamera(w / h);
+    cam.position.set(...sc.position); this.controls.target.set(...sc.target);
+    cam.fov = clampFov(sc.fov); cam.aspect = w / h;
+    const dist = cam.position.distanceTo(this.controls.target);
+    this.orthoOn = sc.projection === 'orthographic';
+    if (this.orthoOn) { this.orthoZoomV = sc.orthoHalfHeight ? orthoHalfHeight(dist, cam.fov, 1) / sc.orthoHalfHeight : 1; cam.orthoHalfHeight = orthoHalfHeight(dist, cam.fov, this.orthoZoomV); } else cam.orthoHalfHeight = null;
+    cam.clearViewOffset(); cam.updateProjectionMatrix();
+    cam.lookAt(this.controls.target); cam.rotateZ(((sc.roll ?? 0) * Math.PI) / 180); cam.updateMatrixWorld(true);
+    return () => {
+      cam.position.copy(saved.pos); this.controls.target.copy(saved.target);
+      cam.fov = saved.fov; cam.aspect = saved.aspect; cam.view = saved.view; cam.orthoHalfHeight = saved.half;
+      this.orthoOn = saved.ortho; this.orthoZoomV = saved.zoom; cam.updateProjectionMatrix();
+      cam.lookAt(saved.target); if (saved.roll !== 0) cam.rotateZ(saved.roll); cam.updateMatrix(); cam.updateMatrixWorld(true);
+      r.setPixelRatio(saved.pixelRatio); r.setSize(saved.size.x, saved.size.y, false);
+      this.rigNow = saved.rig; this.lights.apply(saved.rig); this.setFloorLook(saved.floor); this.floorOn = saved.floorOn; this.floorForcedOff = false; this.syncFloor();
+      if (saved.quality !== this.qualityNow) this.setQuality(saved.quality);
+      this.lensView = saved.lens;
+      if (this.stepBox) this.stepBox.visible = saved.stepBox;
+      if (saved.hot.length) this.setHot(saved.hot);
+      if (saved.selected !== null) this.select(saved.selected);
+      this.dirty = true;
+      try { this.prepareEdges(false); this.updateShadows(); this.renderFrame(); } catch { /* 다음 프레임이 다시 그린다 */ }
+    };
+  }
+
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose();
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost); this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
+    this.setDoubleClickFocus(false);
     this.root?.traverse((o) => { if (o instanceof Mesh) { o.geometry.disposeBoundsTree?.(); o.geometry.dispose(); } });
     for (const line of [this.hotLine, this.xrayLine]) {
       for (const pair of line.twins.values()) for (const t of pair) if (t instanceof InstancedMesh) t.dispose();
@@ -842,6 +1128,13 @@ export class ModelViewer {
   private rayAt(x: number, y: number): Raycaster {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ray = new Raycaster(); ray.firstHitOnly = true;
+    if (this.orthoOn) {
+      // 직교: 광선은 모두 시선과 나란하다 (원근 카메라로 알고 쏘면 화면 끝에서 어긋난다)
+      ray.ray.origin.set((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1, -1).unproject(this.camera);
+      ray.ray.direction.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      ray.camera = this.camera;
+      return ray;
+    }
     ray.setFromCamera(new Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), this.camera);
     return ray;
   }
@@ -892,7 +1185,7 @@ export class ModelViewer {
   private placeFloor(minY: number, c: Vector3, size: number) {
     this.floor?.removeFromParent();
     const f = new Mesh(new PlaneGeometry(size * 8, size * 8), new ShadowMaterial({ opacity: this.floorLook.opacity, color: new Color(this.floorLook.color), depthWrite: false }));
-    f.rotation.x = -Math.PI / 2; f.position.set(c.x, minY - size * 0.0005, c.z); f.receiveShadow = true; f.raycast = () => {}; f.renderOrder = -1;
+    f.rotation.x = -Math.PI / 2; f.position.set(c.x, minY - size * 0.0005, c.z); f.receiveShadow = true; f.raycast = () => {}; f.renderOrder = -1; f.visible = this.floorOn && !this.floorForcedOff;
     this.floor = f; this.scene.add(f);
   }
   /** 그림자 지도는 모델(행렬 · 개수 · 보임)이 바뀐 프레임에만 다시 그린다 */
@@ -908,12 +1201,12 @@ export class ModelViewer {
    * 아주 큰 모델(heavy — 보는 사람이 "Turn on anyway"로 켠 경우)은 카메라가 움직이는 동안 선을 숨기고 멈추면 다시 그린다
    * (perf: 1만 부품 · 삼각형 490만에서 선을 켜면 그리기 17–21ms → 움직이는 동안은 끈 것과 같은 9ms)
    */
-  private prepareEdges(moving: boolean) {
+  private prepareEdges(moving: boolean, pixelRatio?: number) {
     this.edgesHeld = false;
     if (this.edgeMode === 'off') return;
     this.edgesHeld = moving && this.heavy;
     this.partEdges.hold = this.edgesHeld;
-    this.partEdges.sync(); this.partEdges.setViewport(this.renderer.getPixelRatio(), this.renderer.getDrawingBufferSize(this.drawSize));
+    this.partEdges.sync(); this.partEdges.setViewport(pixelRatio ?? this.renderer.getPixelRatio(), this.renderer.getDrawingBufferSize(this.drawSize));
   }
   private resize() {
     const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1;
@@ -929,7 +1222,8 @@ export class ModelViewer {
       if (t >= 1) this.anim = null;
       this.dirty = true;
     }
-    if (this.controls.update()) this.dirty = true;
+    if (this.rollAnim) this.stepRoll();
+    if (this.updateControls()) this.dirty = true;
     if (!this.dirty) {
       // 움직임이 멈췄다: 움직이는 동안 숨긴 테두리를 다시 그린다 (아래로 이어서)
       if (!this.edgesHeld) {
@@ -976,8 +1270,11 @@ export class ModelViewer {
       if (id === 0 || id === own + 1) return false;
       return depth === null || depth < -v.clone().applyMatrix4(this.camera.matrixWorldInverse).z - 1.5;
     }
-    const toCam = this.camera.position.clone().sub(v);
-    const ray = new Raycaster(this.camera.position, v.clone().sub(this.camera.position).normalize(), 0, toCam.length() - 1.5);
+    // 직교는 카메라 자리가 아니라 핀에서 시선 반대쪽으로 거슬러 본다
+    const fwd = this.orthoOn ? this.camera.getWorldDirection(new Vector3()) : null;
+    const from = fwd ? v.clone().addScaledVector(fwd, -this.camera.far) : this.camera.position;
+    const toCam = from.clone().sub(v);
+    const ray = new Raycaster(from, v.clone().sub(from).normalize(), 0, toCam.length() - 1.5);
     return ray.intersectObject(this.root, true).some((h) => this.indexOfHit(h.object as Mesh, h.instanceId) !== own);
   }
 }

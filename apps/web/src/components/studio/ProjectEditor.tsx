@@ -93,9 +93,11 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
  * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5 · Touch up — 열면 이 화면 대신 QuickEdit, 닫으면 연 단추로 초점) · Media Lab에서 편집(S7)이 들어올 자리다.
  * onMediaLab: 사진의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
  */
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, photoHint = null }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
+  /** Photo Mode (PHOTO_MODE): 모델 줄의 끝말 (예: 'Shots 3') · 목록 아래의 한 줄 안내. 꺼져 있으면 둘 다 없다 */
+  modelNote?: string | null; photoHint?: ReactNode;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {
@@ -340,7 +342,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
               <button type="button" className="lf-sc__pick" aria-current={selected === 'model' || undefined} onClick={() => setChosen('model')}>
                 <span className="lf-thumb lf-sc__thumb lf-sc__thumb--model"><Box size={20} aria-hidden /></span>
                 <span className="lf-sc__name"><b className="lf-clamp1">{t('3D model · v{n}', { n: model.number })}</b>
-                  <span className="lf-caption">{model.status === 'ready' ? t(model.current ? 'Ready · current version' : 'Ready') : model.status === 'failed' ? t('Upload stopped') : t('Converting')}</span>
+                  <span className="lf-caption">{model.status === 'ready' ? t(model.current ? 'Ready · current version' : 'Ready') : model.status === 'failed' ? t('Upload stopped') : t('Converting')}{modelNote && model.status === 'ready' ? ` · ${modelNote}` : ''}</span>
                   {model.next && <span className="lf-caption">{t(model.next.failed ? 'v{v} upload stopped' : 'Uploading v{v}', { v: model.next.number })}</span>}</span>
               </button>
               {(model.status === 'failed' || model.next?.failed) && <Tag color="danger" dot>{t('Failed')}</Tag>}
@@ -351,6 +353,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         {shown.length > 1 && <p className="lf-caption"><span className="lf-hide-mobile">{t('Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.')}</span><span className="lf-sc__phone">{t('To reorder, tap ⋯ on a photo and use Move up or Move down.')}</span></p>}
         {shown.length === 1 && <p className="lf-caption">{t('One photo is enough to publish. Add more whenever you like.')}</p>}
         {model && ((model.status !== 'ready' && model.status !== 'failed') || (model.next && !model.next.failed)) && <p className="lf-caption">{t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.')}</p>}
+        {selected === 'model' && photoHint}
         <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.', { mb: MAX_VIDEO_MB })}</span>
         {addPhotos}
         {hidden}

@@ -59,7 +59,8 @@ void main() {
   vec4 a = mv * vec4(position, 1.0);
   vec4 b = mv * vec4(other, 1.0);
   // 카메라 앞면(near) 뒤로 넘어간 끝은 앞면까지 잘라 화면 방향을 바르게 (둘 다 뒤면 그리지 않는다)
-  float near = projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0);
+  // 원근은 [2][3] = -1, 직교(Photo Mode)는 [2][3] = 0 — 근 평면의 시선 방향 z를 각각의 식으로
+  float near = projectionMatrix[2][3] == 0.0 ? -(-1.0 - projectionMatrix[3][2]) / projectionMatrix[2][2] : projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0);
   float zn = -near * 1.0001;
   if (a.z > zn && b.z > zn) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vEdgeColor = vec3(0.0); return; }
   if (a.z > zn) a = mix(a, b, (zn - a.z) / (b.z - a.z));
