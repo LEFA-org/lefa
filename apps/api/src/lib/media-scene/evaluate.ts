@@ -43,7 +43,7 @@ import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRank
 export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null; color?: number | null; part?: number | null };
 /** parts.json의 색 · 부품 종류 · 서브모델 표와 analysis.json의 가시성 (인스턴스 id → 0..1). 모두 선택 — 없으면 디렉터가 그 점수를 건너뛴다 */
 export type ModelColorInfo = { code: number; name: string; rgb: string; alpha?: number | null };
-export type ModelPartInfo = { designation: string; name: string; category?: string };
+export type ModelPartInfo = { designation: string; name: string; category?: string; /** 부품 무게 (g — parts.json PartDef.weight_g, 부피에 비례). 있으면 Satisfying Build가 큰 부품 · 작은 부품의 움직임을 다르게 한다 */ weight_g?: number | null };
 export type ModelExtras = { colors?: readonly ModelColorInfo[]; parts?: readonly ModelPartInfo[]; submodels?: readonly { id: number; name: string }[]; visibility?: Readonly<Record<string, number>> | null };
 export type ModelInfo = { bounds: Bounds; instances: ModelInstanceInfo[] } & ModelExtras;
 export type EvalContext = {

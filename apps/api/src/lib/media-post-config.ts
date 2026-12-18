@@ -16,7 +16,7 @@ export const POST_CONFIG = {
    */
   grain: { tilePx: 256, poolSize: 6, cellFrac: 1 / 720, maxAlpha: 0.15, holdFrames: 1 },
   /**
-   * 플래시: 장면이 바뀌는 순간(둘째 장면부터 장면 시작 프레임)에 흰색이 순간 덮였다 사라진다.
+   * 플래시: 하드 컷으로 장면이 바뀌는 순간(둘째 장면부터 장면 시작 프레임 — 페이드 · 슬라이드 · flash 같은 전환이 있는 곳은 제외)에 흰색이 순간 덮였다 사라진다.
    * 시작 attackS 전부터 올라 시작 프레임에서 가장 세고, decayS 동안 줄어든다. 강도 1일 때 최대 흰색 불투명도 = peak. TBD
    */
   flash: { attackS: 0.05, decayS: 0.3, peak: 0.85, curve: 2 },
