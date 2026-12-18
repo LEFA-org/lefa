@@ -146,12 +146,21 @@ export function lookWithMood(s: Pick<ProjectSnapshot, 'templateSlug' | 'directio
 }
 /** 장면의 배경 · 조명 중 `from` 모습 그대로인 장면만 `to` 모습으로 (replaceCustom이면 모두) */
 export function repaintLook(s: ProjectSnapshot, from: { background: MediaBackground; lighting: Lighting }, to: { background: MediaBackground; lighting: Lighting }, replaceCustom = false): ProjectSnapshot {
-  return { ...s, scenes: s.scenes.map((sc): Scene => {
+  const scenes = s.scenes.map((sc): Scene => {
     const env = sc.environment;
     const background = replaceCustom || env.background === from.background ? to.background : env.background;
     const lighting = replaceCustom || sameLighting(env.lighting, from.lighting) ? { ...to.lighting } : env.lighting;
     return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { background, lighting } };
-  }) };
+  });
+  if (scenes.every((sc, i) => sc === s.scenes[i])) return { ...s, scenes };
+  // 배경이 바뀌었으면 템플릿 글자색(흰색 · 검정)도 그 배경에 맞춘다 — 밝은 Mood(Pure)가 어두운 템플릿 배경 위의 흰 글자를 그대로 두면 제목이 안 보였다. 사람이 고른 다른 색은 그대로 (readableOn)
+  const list = sortedScenes(scenes); const bgAt = (f: number): MediaBackground | null => (list.find((sc) => f < sc.startFrame + sc.durationFrames) ?? list.at(-1))?.environment.background ?? null;
+  const tracks = s.tracks.map((t) => {
+    if (t.type !== 'text') return t;
+    const clips = t.clips.map((c) => { const bg = bgAt(c.startFrame); return bg ? readableOn(c, bg) : c; });
+    return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
+  });
+  return { ...s, scenes, tracks };
 }
 /** Mood A로 입힌 장면을 Mood B로 (null = 입히지 않은 Style · 템플릿 모습). direction은 건드리지 않는다 */
 export const repaintMood = (s: ProjectSnapshot, from: AtmosphereSlug | null, to: AtmosphereSlug | null): ProjectSnapshot => repaintLook(s, lookWithMood(s, from), lookWithMood(s, to));

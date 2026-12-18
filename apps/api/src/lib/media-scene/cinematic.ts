@@ -7,7 +7,7 @@
 import { CINEMATIC_CONFIG as C, CINEMATIC_DEFAULT_MOOD, CINEMATIC_MOOD_SPECS, isCinematicMood, type CinematicLight, type CinematicMood, type CinematicRole } from '../media-cinematic-config';
 import { DIRECTION_CONFIG, DIRECTOR_CONFIG, ENDING_CONFIG } from '../media-direction-config';
 import { boundsSphere, length, sub } from './camera';
-import { focusOptions, groupKey, modelFacts, pickSpots, type DetailGroup } from './director';
+import { focusOptions, groupKey, modelFacts, type DetailGroup } from './director';
 import type { ModelInfo, ModelInstanceInfo } from './evaluate';
 import { lightReveal, lightSweep } from './light-keys';
 import { createScene } from './ops';
@@ -66,26 +66,46 @@ export function spaceSpots(model: ModelInfo): DetailGroup[] {
   return out.sort((x, y) => y.score - x.score || (x.key < y.key ? -1 : 1));
 }
 
-/** 서로 충분히 떨어진 것만 n개 (director pickSpots와 같은 규칙) */
-function separated(list: readonly DetailGroup[], n: number, bounds: Bounds, taken: readonly DetailGroup[] = []): DetailGroup[] {
-  const min = diag(bounds) * (taken.length ? C.space.minSeparation : DIRECTOR_CONFIG.minSeparation); const out: DetailGroup[] = [];
-  for (const g of list) {
+/** 부품 원점의 무게중심 (모델의 몸통 위치 — 바닥에 흩어진 소품이 아니라 본체 쪽 후보를 고르는 기준). 모델 정보마다 한 번 */
+const massCache = new WeakMap<ModelInfo, Vec3 | null>();
+function massCenter(model: ModelInfo): Vec3 | null {
+  if (massCache.has(model)) return massCache.get(model)!;
+  const ps = model.instances.flatMap((i) => { const p = posOf(i); return p ? [p] : []; });
+  const c: Vec3 | null = ps.length ? [0, 1, 2].map((a) => ps.reduce((t, p) => t + p[a]!, 0) / ps.length) as Vec3 : null;
+  massCache.set(model, c); return c;
+}
+
+/** 클로즈업 후보의 점수 (0..1): 크기 · 보이는 정도 · 색 대비 · 밀도 · 몸통에 가까움 — media-cinematic-config closeup */
+export function closeupScore(g: DetailGroup, model: ModelInfo): number {
+  const K = C.closeup; const W = K.weights; const modelDiag = Math.max(1e-6, diag(model.bounds));
+  const size = clamp01((diag(g.box) / modelDiag - K.size.min) / Math.max(1e-6, K.size.ideal - K.size.min));
+  const mc = massCenter(model); const core = mc ? clamp01(1 - length(sub(g.center, mc)) / Math.max(1e-6, modelDiag * K.coreRadius)) : 0.5;
+  const sum = W.size + W.visible + W.contrast + W.density + W.core;
+  return (W.size * size + W.visible * g.scores.outer + W.contrast * g.scores.contrast + W.density * g.scores.density + W.core * core) / sum;
+}
+
+/** 후보를 점수 순으로 서로 충분히 떨어진 것만 n개 (이름이 있는 후보는 같은 이름을 두 번 고르지 않는다 — 같은 모양의 묶음이 여러 곳에 있다). 너무 작은 묶음은 뒤로 미룬다 */
+function pickCloseups(list: readonly DetailGroup[], n: number, model: ModelInfo, taken: readonly DetailGroup[] = []): DetailGroup[] {
+  const modelDiag = diag(model.bounds); const min = modelDiag * (taken.length ? C.space.minSeparation : DIRECTOR_CONFIG.minSeparation); const out: DetailGroup[] = [];
+  const big = (g: DetailGroup) => diag(g.box) >= modelDiag * C.closeup.size.min;
+  const ranked = list.map((g) => ({ g, s: closeupScore(g, model) })).sort((x, y) => y.s - x.s || (x.g.key < y.g.key ? -1 : 1)).map((x) => x.g);
+  for (const g of [...ranked.filter(big), ...ranked.filter((x) => !big(x))]) {
     if (out.length >= n) break;
-    if ([...taken, ...out].every((x) => length(sub(x.center, g.center)) >= min)) out.push(g);
+    if ([...taken, ...out].every((x) => length(sub(x.center, g.center)) >= min && !(g.name && x.name === g.name))) out.push(g);
   }
   return out;
 }
 
 /**
- * Macro 하나 + 디테일 컷의 클로즈업 후보 (점수 순): 서브모델 · 조립 단계 후보가 먼저(model-facts closeupCandidates), 모자라면 부품 위치로 나눈 후보로 채운다.
+ * Macro 하나 + 디테일 컷의 클로즈업 후보 (점수 순): 서브모델 · 조립 단계 후보를 모델의 특징으로 다시 매겨 먼저(closeupScore), 모자라면 부품 위치로 나눈 후보로 채운다.
  * 모델 정보가 없거나 후보가 하나도 없으면 빈 목록 (Macro는 전체 모델에 다가가는 컷으로 대신)
  */
 export function cinematicSpots(model: ModelInfo | null | undefined, want: number = 1 + C.maxDetails): DetailGroup[] {
   if (!model) return [];
   const facts = modelFacts(model); if (!facts) return [];
-  const first = pickSpots(facts, want);
+  const first = pickCloseups(facts.groups, want, model);
   if (first.length >= want) return first;
-  return [...first, ...separated(spaceSpots(model), want - first.length, model.bounds, first)];
+  return [...first, ...pickCloseups(spaceSpots(model), want - first.length, model, first)];
 }
 
 // ── 컷 길이 ──
