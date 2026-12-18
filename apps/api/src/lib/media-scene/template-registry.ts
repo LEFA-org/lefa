@@ -19,6 +19,7 @@ export const TEMPLATE_REGISTRY = [
   { slug: 'satisfying-build-v2', name: 'Satisfying Build', purpose: 'build', family: 'engine', v3: true },
   { slug: 'build-story', name: 'Build Story', purpose: 'build', family: 'engine', v3: true },
   { slug: 'cinematic', name: 'Cinematic', purpose: 'showcase', family: 'engine', v3: true },
+  { slug: 'instructions-promo', name: 'Instructions Teaser', purpose: 'instructions', family: 'engine', v3: true },
   { slug: 'build-timelapse', name: 'Build Timelapse', purpose: 'build', family: 'photo' },
   { slug: 'before-after', name: 'Before & After', purpose: 'build', family: 'photo' },
   { slug: 'detail-reveal', name: 'Detail Reveal', purpose: 'showcase', family: 'photo' },

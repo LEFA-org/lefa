@@ -80,7 +80,9 @@ describe('ending card: every template × aspect', () => {
       for (const { c } of ending) expect(c.startFrame + c.durationFrames - Math.max(c.startFrame, last.startFrame), `${tag} ${c.id}`).toBeGreaterThanOrEqual(min);
       // 작품 이름 · 만든 이 · 주소 줄
       const shown = endTexts(s).map((o) => o.text!);
-      expect(shown.filter((x) => x.startsWith('View on Lefa')), tag).toEqual([`View on Lefa\n${LINK}`]);
+      // Instructions Promo(S13)는 끝맺는 문구("Get the instructions")가 늘 있다 — 주소 줄을 대신한다 (한 화면에 행동 유도는 하나. 주소는 내보내기의 엔딩 크레딧이 보인다)
+      if (slug === 'instructions-promo') { expect(shown.filter((x) => x.startsWith('View on Lefa')), tag).toEqual([]); expect(shown, tag).toContain('Get the instructions'); }
+      else expect(shown.filter((x) => x.startsWith('View on Lefa')), tag).toEqual([`View on Lefa\n${LINK}`]);
       expect(shown, tag).toContain('by Orion');
       expect(shown, tag).toContain('Gingerbread House');
       expect(s.tracks.find((t) => t.id === CTA_TRACK)!.clips, tag).toHaveLength(1);

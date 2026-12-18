@@ -152,6 +152,8 @@ ORDER.push('180-media-sfx'); Object.assign(NEEDS, { '180-media-sfx': ['03-signup
 
 // Media Lab 템플릿 개편 S10 · Satisfying Build (MEDIA_TEMPLATES_V3): 갤러리 카드 → 12초 · 장면 셋(Burst · Build · Complete) · 첫 프레임이 모델 전체 · 끝이 처음 구도 · Variant(Rain · Magnetic)가 그림을 바꿈 · 내보내기 확인 목록의 순서 안내 · 끝까지 내보내기(12초 · 소리 트랙) · axe · 390px
 ORDER.push('182-media-tpl-build'); Object.assign(NEEDS, { '182-media-tpl-build': [] });
+// Media Lab 템플릿 개편 S13 · Instructions Promo(카드 이름 Instructions Teaser, MEDIA_TEMPLATES_V3): 카드 → 15초 · Hero로 시작 · "Get the instructions"로 끝 · 없는 정보(표지 사진)는 장면이 없다 · 조립 트랙은 실제 단계만 · Quick lines 칩이 끝맺는 문구를 바꿈 · Mood 셋 · 끝까지 내보내기(15초 + 크레딧 · 소리 트랙 없음) · axe · 390px
+ORDER.push('189-media-tpl-instructions'); Object.assign(NEEDS, { '189-media-tpl-instructions': [] });
 // Media Lab 템플릿 개편 S14 · Build Story (MEDIA_TEMPLATES_V3): 카드 → 25초 · 장면 셋 · 조립 트랙이 실제 단계 순서 · 선택(단계 번호 · 앞 부품 반투명 · 멈춤)은 기본 꺼짐이고 켜면 direction.story · 내보내기(25초 + 엔딩 · 소리 트랙) · axe 라이트 · 다크 · 휴대폰 390px · 44px
 ORDER.push('183-media-tpl-story'); Object.assign(NEEDS, { '183-media-tpl-story': [] });
 // Media Lab 템플릿 개편 S9 · Cinematic (MEDIA_TEMPLATES_V3): 카드 → 18초(프레임 0~539) · First glimpse로 시작 Hero reveal · Signature로 끝 · 조립 장면 없음 · 첫 프레임이 Hero reveal보다 어둡다 · Mood 셋(DB의 direction.atmosphere)이 배경 · 후처리 · 미리보기 그림을 바꾼다 · 내보내기 mp4 18초 + 효과음 소리 트랙 · axe 라이트/다크 · 휴대폰 390px (공유 계정의 E2E Car로)
