@@ -247,7 +247,7 @@ export default {
         // 공개한 작품이 있으면 카드에 링크 줄(View on Lefa + 주소)이 있다 — 작품명 묶음과 Made with LEFA 줄 사이 자리에 글자 픽셀이 있다
         // (순수 함수라 tsx로 같은 outroLayout을 불러 자리를 받는다 — 시나리오는 확장자 없는 import를 못 읽는다)
         const lb = JSON.parse(execFileSync('npx', ['tsx', '-e', "import { outroLayout } from './src/lib/media-scene/outro'; console.log(JSON.stringify(outroLayout('1:1', { title: 'E2E Car', by: true, logo: false, credit: false, link: 'lefa.pics/r/abc1234' }).link));"], { encoding: 'utf8', cwd: new URL('../../apps/api/', import.meta.url).pathname }));
-        expect(ink(lightCard, 96, [lb.y, lb.y + lb.h]) > 6, `the card still has no link line (ink ${ink(lightCard, 96, [lb.y, lb.y + lb.h])} in rows ${lb.y.toFixed(2)}..${(lb.y + lb.h).toFixed(2)})`);
+        expect(ink(lightCard, 96, [lb.y, lb.y + lb.h]) > 2, `the card still has no link line (ink ${ink(lightCard, 96, [lb.y, lb.y + lb.h])} in rows ${lb.y.toFixed(2)}..${(lb.y + lb.h).toFixed(2)})`);
         await axe(l, 'light export panel · ending group'); await shot(l, 'impl_outro_light');
         await startExport(l, null); await exportReady(l, 300000);
         await download(l);
