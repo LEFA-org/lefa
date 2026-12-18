@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { STORY_CONFIG } from '../src/lib/media-story-config';
 import { contentBounds, silhouettePad } from '../src/lib/media-scene/camera';
 import {
-  MEDIA_TEMPLATES, arrivalFrames, audioEvents, buildProjectFromTemplate, evaluate, findTemplate, listedTemplates, modelInfoOf, projectBox, sortedScenes, storyFrames, storyGroups, storyPauses, storyPlan,
+  MEDIA_TEMPLATES, arrivalFrames, audioEvents, buildProjectFromTemplate, evaluate, findTemplate, listedTemplates, modelInfoOf, projectBox, sceneTextBoxes, sortedScenes, storyFrames, storyGroups, storyPauses, storyPlan,
   storySteps, templateAvailability, templateMetaOf, validateSnapshot, withSilhouette, applyTemplate,
   type MediaAspect, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
@@ -275,5 +275,19 @@ describe('Build Story: Feel and Mood', () => {
   });
   it('the template recommends the Pure mood and the Balanced feel (a card chip, not stored)', () => {
     const meta = templateMetaOf(findTemplate(SLUG)); expect(meta.defaults.atmosphere).toBe('pure'); expect(meta.defaults.feel).toBe('balanced');
+  });
+});
+
+describe('Build Story: the title and the model', () => {
+  it('in the first and last scene the model stays clear of the title and creator lines, in every aspect (a gap is left above the text)', () => {
+    for (const m of [HOUSE, layered({ size: [700, 200, 300] }), layered({ size: [150, 500, 150] })]) for (const aspect of ['9:16', '1:1', '4:5', '16:9'] as const) {
+      const s = build({ model: m, aspect }); const sc = scenesOf(s);
+      for (const scene of [sc[0]!, sc[2]!]) {
+        const f = scene.startFrame + scene.durationFrames - 2; const e = evaluate(s, f, ctx(m))!;
+        const hull = contentBounds(m.instances, silhouettePad(m.bounds, m.instances), m.bounds)!; const b = projectBox(e.camera!, hull, aspect)!;
+        const top = Math.min(...sceneTextBoxes(s, scene, m.bounds, true).map((x) => x.box.y));
+        expect(b.y + b.h, `${aspect} ${scene.name}`).toBeLessThanOrEqual(top - 0.01);
+      }
+    }
   });
 });

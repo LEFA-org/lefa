@@ -190,7 +190,7 @@ export type StoryBuild = { fps: number; totalFrames: number; background: MediaBa
 /** 이어진 턴테이블의 한 장면 카메라 옵션 (turntable.turntableOptions와 같은 식 — 초당 각도만 이 템플릿의 값) */
 export function storyCamera(span: { startFrame: number; durationFrames: number }, totalFrames: number, fps: number, followStep: boolean) {
   const w = C.camera.degPerSecond;
-  return { fov: C.camera.fov, fill: DIRECTION_CONFIG.fill.target, margin: 1.15, turnDeg: (w * Math.max(0, span.durationFrames - 1)) / fps, yawOffsetDeg: (w * (span.startFrame - totalFrames / 2)) / fps,
+  return { fov: C.camera.fov, fill: C.camera.fill, margin: 1.15, turnDeg: (w * Math.max(0, span.durationFrames - 1)) / fps, yawOffsetDeg: (w * (span.startFrame - totalFrames / 2)) / fps,
     easing: 'linear' as const, elevationDeg: C.camera.elevationDeg, turntable: true as const, ...(followStep ? { stepFocus: C.camera.stepFocus } : {}) };
 }
 /** 이전 부품 반투명을 만들 수 있나: 단계가 fade.maxSteps 이하 (그보다 많으면 키프레임이 폭증해 만들지 않는다 — 화면이 이유를 보인다) */

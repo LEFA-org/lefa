@@ -27,7 +27,7 @@ export const STORY_CONFIG = {
    * 카메라: 초당 도는 각도(턴테이블 기본 6°보다 느리다 — 안정적) · 고도 · 시야각 ·
    * stepFocus = 현재 놓이는 부품 쪽으로 바라보는 점을 옮기는 정도 (0 = 놓인 부품 전체의 가운데, 1 = 지금 놓이는 부품의 가운데) · focusWindowSeconds = "지금 놓이는" 부품을 세는 앞 · 뒤 시간
    */
-  camera: { degPerSecond: 3.5, elevationDeg: 22, fov: 35, stepFocus: 0.55, focusWindowSeconds: 0.7 },
+  camera: { degPerSecond: 3.5, elevationDeg: 22, fov: 35, fill: 0.8, /* 모델이 자리를 채우는 비율 — 제목 · 만든 이 줄 위에 여백이 남게 세 장면 모두 같은 값 (TBD) */ stepFocus: 0.55, focusWindowSeconds: 0.7 },
   /** 단계 표시 ("Step 12 / 187"): 묶음마다 마지막 단계 번호를 보인다. 모양은 'of' = "12 / 187" 앞에 Step을 붙인 글자는 화면이 만든다 (text step-number) */
   stepLabel: { style: 'step-of' as const },
   /** 이전 부품 반투명 (선택, 기본 꺼짐): 새 묶음이 놓이기 시작하면 앞 묶음의 부품이 이 투명도까지 흐려진다. 단계가 이보다 많으면 키프레임이 폭증해서 끄고 이유를 보인다 */
