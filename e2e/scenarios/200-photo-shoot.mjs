@@ -69,6 +69,7 @@ export default {
     await p.waitForFunction(() => document.querySelectorAll('[data-testid^="photo-comp-"] img').length === 3, null, { timeout: 60000 });
     expect(/PNG · \d+ × \d+/.test(await p.getByTestId('photo-size').innerText()), 'the output size is not shown before shooting');
     expect(await p.getByTestId('photo-mask').count() === 0, 'the capture mask shows for “Current view”');
+    expect(await p.getByTestId('photo-cut').count() === 0, 'the cut-off warning shows right after entering (the entry view is shown as it is)');
     await shot(p, 'S1');
     await axe(p, 'S1 light');
 
@@ -192,6 +193,10 @@ export default {
         expect(bad.length === 0, `${label}: touch targets under 44px: ${bad.join(', ')}`);
         expect(await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && document.body.scrollWidth <= window.innerWidth + 1), `${label}: horizontal scroll at 390px`);
       };
+      // 진입 직후에는 경고가 없고(저장된 16:9 초안이어도), 추천 구도 썸네일은 불러오는 동안 자리 표시 → 곧 그림
+      expect(await mp.getByTestId('photo-cut').count() === 0, 'phone: the cut-off warning shows right after entering');
+      await mp.waitForFunction(() => document.querySelectorAll('[data-testid^="photo-comp-"] img').length === 3, null, { timeout: 60000 });
+      expect(await mp.getByTestId('photo-thumb-loading').count() === 0, 'phone: suggested thumbnails are still loading placeholders');
       await small('S1 phone'); await shot(mp, 'S1m');
       await mp.getByTestId('photo-settings-btn').click(); await mp.getByTestId('photo-settings').waitFor();
       for (const k of ['environment', 'camera', 'material', 'output']) { const h = mp.getByTestId(`photo-sec-${k}`); if ((await h.getAttribute('aria-expanded')) !== 'true') await h.click(); await small(`S2 ${k} phone`); }

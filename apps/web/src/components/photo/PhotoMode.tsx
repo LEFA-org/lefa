@@ -46,6 +46,8 @@ export function PhotoMode(p: PhotoModeProps) {
   const [panel, setPanel] = useState(false); const [section, setSection] = useState<SettingSection | null>('environment');
   const [phase, setPhase] = useState<ShotPhase>({ kind: 'idle' }); const [shot, setShot] = useState<Shot | null>(null);
   const [focus, setFocus] = useState<{ id: string; name: string } | null>(null); const [picking, setPicking] = useState(false);
+  // 잘림 경고는 진입 시점을 그대로 보여 주는 동안에는 띄우지 않는다: 직접 구도를 잡거나 화면비를 바꾼 뒤부터 (PRD 2.1)
+  const readyAt = useRef(0); const armed = useRef(false); const prevAspect = useRef<PhotoAspect | null>(null);
   const [cut, setCut] = useState(false); const [ortho, setOrtho] = useState(false);
   const [canUndo, setCanUndo] = useState(false); const [canRedo, setCanRedo] = useState(false);
   const [cands, setCands] = useState<Cand[]>([]); const [more, setMore] = useState(false);
@@ -89,7 +91,7 @@ export function PhotoMode(p: PhotoModeProps) {
         v.onNavigateEnd = () => { source.current = 'manual'; commit(); };
         const view = v.getView(); entry.current = view; hist.current = { past: [], future: [], cur: view };
         v.setLook(viewerLookOf(settingsRef.current, null));
-        setOrtho(v.orthographic); setState('ready');
+        setOrtho(v.orthographic); readyAt.current = Date.now(); setState('ready');
       } catch { if (!cancelled) setState('error'); }
     })();
     return () => { cancelled = true; v?.dispose(); viewerRef.current = null; };
@@ -125,13 +127,14 @@ export function PhotoMode(p: PhotoModeProps) {
   const syncHist = () => { setCanUndo(hist.current.past.length > 0); setCanRedo(hist.current.future.length > 0); };
   const commit = useCallback(() => {
     const v = viewerRef.current; if (!v) return; const h = hist.current;
+    if (Date.now() - readyAt.current > PHOTO_UI_CONFIG.entryQuietMs) armed.current = true;
     if (h.cur) { h.past.push(h.cur); if (h.past.length > PHOTO_UI_CONFIG.historyDepth) h.past.shift(); }
     h.future = []; h.cur = v.getView(); syncHist(); setOrtho(v.orthographic); checkCut();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /** 움직임이 끝난 뒤 지금 구도를 기록 (프로그램이 옮긴 구도: 추천 · 전체 보기 · 수평 맞춤 · 접사) */
   const settle = useCallback((before?: ViewState) => {
-    const v = viewerRef.current; if (!v) return; const h = hist.current;
+    const v = viewerRef.current; if (!v) return; const h = hist.current; armed.current = true;
     if (before ?? h.cur) { h.past.push((before ?? h.cur)!); if (h.past.length > PHOTO_UI_CONFIG.historyDepth) h.past.shift(); }
     h.future = []; syncHist();
     window.setTimeout(() => { h.cur = viewerRef.current?.getView() ?? h.cur; setOrtho(viewerRef.current?.orthographic ?? false); checkCut(); }, PHOTO_UI_CONFIG.settleMs);
@@ -143,14 +146,17 @@ export function PhotoMode(p: PhotoModeProps) {
 
   /** 프레임 안에 모델이 다 들어오는가 ('일부가 잘려요'). 접사 중에는 경고하지 않는다 */
   const checkCut = () => {
-    const v = viewerRef.current; const m = model.current; if (!v || !m || focusRef.current) { setCut(false); return; }
+    const v = viewerRef.current; const m = model.current; if (!v || !m || focusRef.current || !armed.current) { setCut(false); return; }
     const cam = fromViewerCamera(v.getShotCamera(frameRatioNow()));
     const pts = modelPoints(m.bounds);
     const r = cam.projection.kind === 'orthographic' ? marginsOrthographic(cam.position, cam.target, cam.projection.height, frameRatioNow(), pts) : marginsPerspective(cam.position, cam.target, cam.projection.fovDeg, frameRatioNow(), pts);
     setCut(!r.inView || r.min < 0);
   };
   const frameRatioNow = () => { const el = hostEl.current; const w = el?.clientWidth || 1, h = el?.clientHeight || 1; const r = captureRegion({ width: w, height: h }, settingsRef.current.aspect, w / h); return r.px.w / r.px.h; };
-  useEffect(() => { if (state === 'ready') checkCut(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [settings.aspect, host, state]);
+  useEffect(() => {
+    if (state !== 'ready') return;
+    if (prevAspect.current !== null && prevAspect.current !== settings.aspect) armed.current = true;
+    prevAspect.current = settings.aspect; checkCut(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [settings.aspect, host, state]);
 
   // ── 조작: 전체 보기 · 수평 맞춤 · 렌즈 · 초점 · 추천 구도
   const shotCam = () => { const v = viewerRef.current!; return fromViewerCamera(v.getShotCamera(frameRatioNow())); };
@@ -368,13 +374,13 @@ export function PhotoMode(p: PhotoModeProps) {
         </div>
 
         <footer className="lf-ph__bar">
-          <div className="lf-ph__comps" role="group" aria-label={t('Suggested compositions')}>
+          <div className="lf-ph__comps" role="group" aria-label={t('Suggested compositions')} aria-busy={ready && !cands.length}>
             <span className="lf-ph__cap">{t('Suggested')}</span>
             <ul>
               {(cands.length ? cands : Array.from({ length: PHOTO_CONFIG.compose.initialCount }, () => null)).map((c, i) => (
                 <li key={c?.c.id ?? i}>
                   <button type="button" disabled={!ready || !c} onClick={() => c && pickComposition(c.c)} data-testid={c ? `photo-comp-${c.c.id}` : undefined} aria-label={c ? compLabel(t, c.c.id) : t('Loading')}>
-                    <span className="lf-ph__thumb">{c?.url ? <img src={c.url} alt="" /> : null}</span><span>{c ? compLabel(t, c.c.id) : ''}</span>
+                    <span className={`lf-ph__thumb${c ? '' : ' lf-ph__thumb--load'}`} data-testid={c ? undefined : 'photo-thumb-loading'}>{c?.url ? <img src={c.url} alt="" /> : null}</span><span>{c ? compLabel(t, c.c.id) : ''}</span>
                   </button>
                 </li>
               ))}
