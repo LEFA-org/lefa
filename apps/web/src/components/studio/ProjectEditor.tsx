@@ -93,11 +93,13 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
  * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5 · Touch up — 열면 이 화면 대신 QuickEdit, 닫으면 연 단추로 초점) · Media Lab에서 편집(S7)이 들어올 자리다.
  * onMediaLab: 사진의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
  */
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, photoHint = null }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, photoHint = null, photoShots = null }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
   /** Photo Mode (PHOTO_MODE): 모델 줄의 끝말 (예: 'Shots 3') · 목록 아래의 한 줄 안내. 꺼져 있으면 둘 다 없다 */
   modelNote?: string | null; photoHint?: ReactNode;
+  /** Photo Mode S0: '촬영한 사진 N' 진입 (선택과 상관없이 목록 아래에 — 모델을 고르지 않아도 찾을 수 있다) */
+  photoShots?: ReactNode;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {
@@ -354,6 +356,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         {shown.length === 1 && <p className="lf-caption">{t('One photo is enough to publish. Add more whenever you like.')}</p>}
         {model && ((model.status !== 'ready' && model.status !== 'failed') || (model.next && !model.next.failed)) && <p className="lf-caption">{t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.')}</p>}
         {selected === 'model' && photoHint}
+        {photoShots}
         <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.', { mb: MAX_VIDEO_MB })}</span>
         {addPhotos}
         {hidden}

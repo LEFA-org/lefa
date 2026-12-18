@@ -1,0 +1,47 @@
+/* Photo Mode S4 · 작품에 사용 (승인 시안 S4): 대표 비교 · 갤러리 순서 · 안내 줄. 색은 ultima 토큰만 — 라이트 · 다크 모두 대비를 지킨다 */
+.ult-dialog.lf-pa { max-width: 980px; overflow: hidden; display: flex; flex-direction: column; }
+.lf-pa .ult-dialog__body, .lf-pa > :nth-child(2) { min-height: 0; }
+.lf-pa__body { display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 220px); overflow: auto; padding: 2px 4px 2px 2px; margin: -2px; }
+.lf-pa__cols { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 16px; align-items: start; }
+.lf-pa__col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-pa__h { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+.lf-pa__arrow { margin-top: 36px; color: var(--color-text-secondary); }
+.lf-pa__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.lf-pa__orig { position: relative; aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; background: var(--color-bg-surface-3); border: 1px solid var(--color-border-subtle); }
+.lf-pa__orig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.lf-pa__card { gap: 6px; }
+.lf-pa__card .lf-thumb { border-radius: 10px; border: 1px solid var(--color-border-subtle); }
+.lf-pa__cardwrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-pa__chip { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 28px; padding: 0 10px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-text-primary); font-size: 12px; }
+.lf-pa__chip svg { color: var(--color-feedback-warning, currentColor); }
+.lf-pa__none { margin: 0; display: grid; place-items: center; min-height: 120px; border-radius: 10px; border: 1px dashed var(--color-border-subtle); color: var(--color-text-secondary); font-size: 13px; }
+.lf-pa__note { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-3); color: var(--color-text-primary); font-size: 13px; line-height: 20px; }
+.lf-pa__note > svg { flex: none; margin-top: 2px; }
+.lf-pa__note[data-tone="warn"] { background: var(--color-feedback-warning-bg, var(--color-bg-surface-3)); }
+.lf-pa__note[data-tone="warn"] > svg { color: var(--color-feedback-warning, currentColor); }
+.lf-pa__note[data-tone="danger"] { background: var(--color-feedback-danger-bg, var(--color-bg-surface-3)); }
+.lf-pa__note[data-tone="danger"] > svg { color: var(--color-feedback-danger, currentColor); }
+.lf-pa__note[data-tone="info"] > svg { color: var(--color-text-secondary); }
+.lf-pa__order { display: flex; flex-direction: column; gap: 8px; }
+.lf-pa__strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lf-pa__sitem, .lf-pa__add { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.lf-pa__thumb { position: relative; display: block; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--color-bg-surface-3); border: 2px solid transparent; }
+.lf-pa__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-pa__sitem[data-cover] .lf-pa__thumb { border-color: var(--color-text-primary); }
+.lf-pa__sitem[data-new] .lf-pa__thumb { border-color: var(--color-feedback-warning, var(--color-text-primary)); }
+.lf-pa__num { position: absolute; left: 4px; bottom: 4px; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 9px; background: rgb(0 0 0 / .66); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
+.lf-pa__new { font-size: 11px; line-height: 14px; font-weight: 600; color: var(--color-text-primary); white-space: nowrap; }
+.lf-pa__more { color: var(--color-text-secondary); font-size: 18px; letter-spacing: 2px; }
+.lf-pa__adds { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px; padding: 0; list-style: none; }
+.lf-pa__adds .lf-pa__thumb { width: 96px; height: 64px; }
+.lf-pa__auto { max-width: 320px; }
+@media (max-width: 760px) {
+  .ult-dialog-overlay:has(.lf-pa) { padding: 0; align-items: flex-end; }
+  .ult-dialog.lf-pa { max-width: none; max-height: 92vh; border-radius: 16px 16px 0 0; padding: 16px; }
+  .lf-pa__body { max-height: calc(92vh - 170px); }
+  .lf-pa__cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .lf-pa__arrow { display: none; }
+  .lf-pa__pair { grid-template-columns: 96px minmax(0, 1fr); }
+  .lf-pa .ult-dialog__footer { position: sticky; bottom: 0; }
+  .lf-pa .ult-dialog__footer button { min-height: 44px; }
+}

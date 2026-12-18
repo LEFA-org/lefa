@@ -8,7 +8,7 @@ import { photoBackgroundCss, ShotError, type CameraState, type FocusResult, type
 import type { EdgeMode } from '@lefa/viewer/edge-look';
 import { Button, Dialog, NativeSelect } from 'ultima-ds';
 import {
-  PHOTO_CONFIG, PHOTO_UI_CONFIG, buildSnapshot, canStartShot, captureRegion, defaultSettings, draftKey, fromViewerCamera, frameAll, hasUnsavedShot, isPrintedPart, keyToMove, marginsOrthographic, marginsPerspective,
+  PHOTO_CONFIG, PHOTO_UI_CONFIG, buildSnapshot, canStartShot, settingsFromSnapshot, captureRegion, defaultSettings, draftKey, fromViewerCamera, frameAll, hasUnsavedShot, isPrintedPart, keyToMove, marginsOrthographic, marginsPerspective,
   modelPoints, newRequestId, orbitBy, panBy, parseDraft, photoOutputSize, planShot, serializeDraft, sizeLabel, suggestCompositions, toViewerCamera, viewerLookOf,
   type Composition, type PhotoAspect, type PhotoQuality, type PhotoSettings, type SettingSection, type ShotPhase, type ShotSnapshot,
 } from '@api/lib/photo';
@@ -29,6 +29,10 @@ export type PhotoModeProps = {
   onExit: () => void;
   /** S-E가 연결한다 — 없으면 S3에서 그 단추를 숨긴다 */
   onUseAsCover?: (resultId: string) => void; onAddToGallery?: (resultId: string) => void;
+  /** S5 '촬영 설정으로 열기': 저장한 촬영 설정 · 구도로 시작한다 (초안보다 앞선다) */
+  restore?: { snapshot: ShotSnapshot };
+  /** 하단의 '촬영한 사진 N'을 눌러 S5로 (없으면 숫자만) */
+  onOpenShots?: () => void;
 };
 type Shot = { url: string | null; width: number | null; height: number | null; blob: Blob | null; requestId: string; snapshot: ShotSnapshot | null; source: 'manual' | 'composition' | 'detail'; aspect: PhotoAspect };
 type Cand = { c: Composition; url: string | null };
@@ -41,6 +45,7 @@ export function PhotoMode(p: PhotoModeProps) {
   const model = useRef<{ bounds: { min: Vec3; max: Vec3 }; names: Map<string, string>; printed: number; undrawn: number } | null>(null);
   const [host, setHost] = useState({ w: 0, h: 0 });
   const [settings, setSettings] = useState<PhotoSettings>(() => {
+    if (p.restore) return settingsFromSnapshot(p.restore.snapshot);
     try { return parseDraft(localStorage.getItem(draftKey(p.workId)), p.workId, p.revisionId) ?? defaultSettings(); } catch { return defaultSettings(); }
   });
   const [panel, setPanel] = useState(false); const [section, setSection] = useState<SettingSection | null>('environment');
@@ -91,6 +96,8 @@ export function PhotoMode(p: PhotoModeProps) {
         v.onNavigateEnd = () => { source.current = 'manual'; commit(); };
         const view = v.getView(); entry.current = view; hist.current = { past: [], future: [], cur: view };
         v.setLook(viewerLookOf(settingsRef.current, null));
+        // 저장한 사진의 구도로 시작 (원래 시점은 진입 때 그대로 — 실행 취소 · 원래 시점으로 돌아갈 수 있다)
+        if (p.restore) { v.applyShotCamera(toViewerCamera(p.restore.snapshot.camera), frameRatioNow(), 0); hist.current = { past: [view], future: [], cur: v.getView() }; }
         setOrtho(v.orthographic); readyAt.current = Date.now(); setState('ready');
       } catch { if (!cancelled) setState('error'); }
     })();
@@ -395,7 +402,9 @@ export function PhotoMode(p: PhotoModeProps) {
           </div>
           <div className="lf-ph__recent" data-testid="photo-recent">
             {last?.url && <span className="lf-ph__rthumb"><img src={last.url} alt="" /></span>}
-            <span className="lf-ph__count"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</span>
+            {p.onOpenShots
+              ? <button type="button" className="lf-ph__count" onClick={p.onOpenShots} data-testid="photo-open-shots"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</button>
+              : <span className="lf-ph__count"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</span>}
           </div>
         </footer>
       </div>

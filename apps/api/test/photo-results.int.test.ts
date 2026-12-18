@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { strFromU8, unzipSync } from 'fflate';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PHOTO_CONFIG, SHOT_SNAPSHOT_VERSION, type ShotSnapshot } from '../src/lib/photo';
+import { PHOTO_CONFIG, SHOT_SNAPSHOT_VERSION, planApply, type ApplyAs, type ShotSnapshot } from '../src/lib/photo';
 import { outputSizeMatches } from '../src/lib/photo-results';
 
 const url = process.env.DATABASE_URL_TEST;
@@ -227,6 +227,50 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
     const w2 = await makeWork(who.a);
     expect(await apply(who.a, w2.id, [s1.result.id], 'gallery')).toMatchObject({ code: 'NOT_FOUND' });
     expect(await kinds(who.a.id)).toEqual(expect.arrayContaining(['photo_applied:cover', 'photo_applied:gallery']));
+  });
+
+  it('the preview the screen shows (planApply) is what the server then does', async () => {
+    await clearHits();
+    const w = await makeWork(who.a);
+    const shots = [] as { result: { id: string; mediaId: string } }[];
+    for (let i = 0; i < 6; i++) shots.push(await save(who.a, w.id, w.rev, png(2048, 1152, false, 90 + i)));
+    const preview = async (ids: string[], as: ApplyAs) => {
+      const page = (await load(w.id, who.a)).data;
+      const byId = new Map<string, { mediaId: string | null }>(page.results.map((r: { id: string; mediaId: string | null }) => [r.id, r]));
+      return { plan: planApply(as, ids.map((id) => ({ resultId: id, mediaId: byId.get(id)!.mediaId })), { coverId: page.work.coverId, galleryIds: page.work.gallery.map((g: { id: string }) => g.id), max: page.work.max }), rev: page.work.rev as string };
+    };
+    const media = (i: number) => shots[i]!.result.mediaId;
+    const step = async (idx: number[], as: ApplyAs) => {
+      const ids = idx.map((i) => shots[i]!.result.id);
+      const { plan, rev } = await preview(ids, as);
+      const r = await apply(who.a, w.id, ids, as, rev);
+      expect(r).toMatchObject({ ok: true, added: plan.fresh.length, skipped: plan.skipped.length + (plan.kind === 'promote' ? 0 : 0), autoCover: plan.autoCover });
+      const cover = await coverOf(w.id);
+      const want = plan.newCover ? shots.find((x) => x.result.id === plan.newCover)!.result.mediaId : undefined;
+      if (want) expect(cover).toBe(want);
+      expect(r.coverChanged).toBe(as === 'cover' && plan.newCover !== null);
+      return { plan, gallery: await galleryOf(w.id) };
+    };
+    // 대표가 없다: 대표로 사용 = 첫 대표 (갤러리에 한 번)
+    let x = await step([0], 'cover');
+    expect(x.plan.kind).toBe('first_cover'); expect(x.gallery).toEqual([media(0)]);
+    // 대표가 있다: 새 사진은 맨 뒤에, 대표 참조만 바뀐다
+    x = await step([1], 'cover');
+    expect(x.plan.kind).toBe('replace_cover'); expect(x.plan.positions).toEqual([2]); expect(x.gallery).toEqual([media(0), media(1)]);
+    // 이미 든 사진을 대표로: 자리는 그대로
+    x = await step([0], 'cover');
+    expect(x.plan.kind).toBe('promote'); expect(x.gallery).toEqual([media(0), media(1)]);
+    // N장 추가: 선택 순서대로, 이미 있는 것은 건너뛴다
+    x = await step([3, 1, 2], 'gallery');
+    expect(x.plan.kind).toBe('add'); expect(x.plan.positions).toEqual([3, 4]); expect(x.plan.skipped).toEqual([shots[1]!.result.id]); expect(x.gallery).toEqual([media(0), media(1), media(3), media(2)]);
+    // 대표가 없는 작품에 갤러리 추가: 첫 사진이 대표가 된다는 예고 (autoCover)
+    const w2 = await makeWork(who.a);
+    const n = await save(who.a, w2.id, w2.rev, png(2048, 1152, false, 99)); const n2 = await save(who.a, w2.id, w2.rev, png(2048, 1152, false, 98));
+    const pg = (await load(w2.id, who.a)).data;
+    const plan2 = planApply('gallery', [n, n2].map((r) => ({ resultId: r.result.id, mediaId: r.result.mediaId })), { coverId: pg.work.coverId, galleryIds: [], max: pg.work.max });
+    expect(plan2).toMatchObject({ kind: 'add', autoCover: true, newCover: n.result.id });
+    const r2 = await apply(who.a, w2.id, [n.result.id, n2.result.id], 'gallery', pg.work.rev);
+    expect(r2).toMatchObject({ ok: true, added: 2, autoCover: true, coverChanged: false, coverId: n.result.mediaId });
   });
 
   it('tells the owner when the first photo became the cover on its own, and when the gallery is full', async () => {

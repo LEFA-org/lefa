@@ -8,3 +8,4 @@ export * from './photo-compose';
 export * from './photo-session';
 export * from './photo-ui-config';
 export * from './photo-keys';
+export * from './photo-apply';

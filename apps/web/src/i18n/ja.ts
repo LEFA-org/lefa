@@ -202,3 +202,4 @@ import { mediaPhotoshootSettings } from './ja/media-photoshoot-settings'; Object
 import { mediaPhotoshootResult } from './ja/media-photoshoot-result'; Object.assign(ja, mediaPhotoshootResult); // Photo Mode S-D: 촬영 화면
 import { mediaImgLight } from './ja/media-imglight';
 Object.assign(ja, mediaImgLight);
+import { mediaPhotoapply } from './ja/media-photoapply'; Object.assign(ja, mediaPhotoapply); // Photo Mode S-E: 작품에 사용 · 촬영한 사진
