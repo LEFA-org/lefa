@@ -28,6 +28,7 @@ import { buildFollow, isBuildScene } from './build-follow';
 import { liftOffCredit } from './credit';
 import type { Retouch } from './retouch';
 import { framePost, isNeutralPost, type FramePost } from './post';
+import { dofAt, hasLens, motionBlurAt, type LensFrame } from './lens';
 import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
@@ -79,7 +80,11 @@ export function modelInfoOf(bounds: Bounds, instances: readonly ModelInstanceInf
 export const DEFAULT_BOUNDS: Bounds = { min: [-128, 0, -128], max: [128, 320, 128] };
 export const STUD_MM = 8;
 
-export type CameraState = CameraPose & { near: number; far: number; framing: 'model' | 'default-bounds' };
+export type CameraState = CameraPose & {
+  near: number; far: number; framing: 'model' | 'default-bounds';
+  /** 렌즈 효과 (S11 — 피사계 심도 · 속도 블러): 장면에 Scene.lens가 있고 이 프레임에 켜질 것이 있을 때만. 없으면 키 자체가 없다 (예전과 같은 모양) */
+  lens?: LensFrame;
+};
 /** opacity: X-ray(ML-102)로 비치게 그릴 때만 (0..1, 없으면 그대로) */
 export type InstanceState = { offset: Vec3; rotation: Quat; visible: boolean; opacity?: number };
 export type ModelState = {
@@ -743,6 +748,12 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const keys = sceneCameraKeys(snapshot, scene, bounds);
   const pose = cameraAt(keys, f) ?? restingPose(snapshot, scene, bounds);
   const camera: CameraState = { ...pose, ...clipPlanes(pose, bounds), framing: model ? 'model' : 'default-bounds' };
+  // 렌즈 효과 (S11): 켜진 장면만 — 꺼진 장면은 이 줄이 아무 일도 안 한다 (cameraAt를 한 번 더 부르지도 않는다)
+  if (hasLens(scene)) {
+    const dof = dofAt(scene.lens, pose, f);
+    const mb = scene.lens!.motionBlur ? motionBlurAt(scene.lens, f > 0 ? cameraAt(keys, f - 1) : null, pose, bounds, snapshot.fps) : null;
+    if (dof || mb) camera.lens = { ...(dof ? { dof } : {}), ...(mb ? { motionBlur: mb } : {}) };
+  }
   return { ...base, camera, model: modelState(scene, model, f, snapshot.fps), media: null, lights: lightRig(lightingAt(scene, f), pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
 }
 

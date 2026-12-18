@@ -153,7 +153,7 @@ async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: num
   const v = m.viewer;
   // 편집기 미리보기와 같은 한 줄 (카메라 · 빛 · 부품 · 강조 외곽선) — sceneFrameView
   v.showSceneFrame(sceneFrameView(f)!);
-  v.renderer.render(v.scene, v.camera);
+  v.renderFrame(); // 렌즈 효과(S11 — 피사계 심도 · 속도 블러)가 켜진 프레임이면 그것까지, 아니면 평소 그림 한 번 — 미리보기와 같은 그리기
   const shadow = f.environment.background === 'transparent' ? null : floorEllipse(v, m.bounds, size, floorStrength(f.model?.assembled));
   if (shadow) paintFloorShadow(c, shadow, BACKGROUNDS[f.environment.background].dark);
   c.drawImage(v.renderer.domElement, 0, 0, size.width, size.height);
