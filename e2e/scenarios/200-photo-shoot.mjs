@@ -125,6 +125,8 @@ export default {
     await shot(p, 'S2');
     await axe(p, 'S2 environment light');
     await p.getByTestId('photo-reset-environment').click();
+    // 배경은 설정이 바뀐 뒤 effect에서 칠해진다 — 클릭 직후 바로 읽지 않고 돌아올 때까지 기다린다
+    await p.waitForFunction((v) => document.querySelector('[data-testid=photo-canvas]').style.background === v, before, { timeout: 5000 }).catch(() => undefined);
     expect(await bg() === before, 'Reset this section did not restore the environment');
     await p.getByTestId('photo-env-dark_studio').click();
     await open2('camera'); await p.getByTestId('photo-lens-tele').click(); await axe(p, 'S2 camera light');
