@@ -23,11 +23,13 @@ export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing
  * Media Lab은 브라우저에만 있는 일(열기 · 들어온 곳 · 미리보기 재생 · 다시 열기 — lib/media-events)만. media_rendered는 0059부터 받지 않는다 — 서버가 render_succeeded를 남긴다
  */
 export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_downloaded',
-  'media_opened', 'media_entry_clicked', 'preview_played', 'project_reopened']);
+  'media_opened', 'media_entry_clicked', 'preview_played', 'project_reopened',
+  // Photo Mode (0066): 브라우저에만 있는 일 — lib/photo-events. PHOTO_MODE가 꺼져 있으면 POST /api/events가 거절한다
+  'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'photo_downloaded', 'photo_failed']);
 /** 렌더 이벤트 (0059): link_id = 그 작업(media_jobs.id)이라 걸린 시간을 읽을 수 있다 */
 export const RENDER_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['render_requested', 'render_succeeded', 'render_failed']);
 /** 기기 · 브라우저 묶음(client)을 남기는 종류 — 어느 브라우저에서 렌더 · 미리보기가 되는지 (N-13). 그 밖은 null */
-export const CLIENT_CLASS_KINDS: ReadonlySet<AnalyticsEventKind> = new Set([...RENDER_KINDS, 'preview_played']);
+export const CLIENT_CLASS_KINDS: ReadonlySet<AnalyticsEventKind> = new Set([...RENDER_KINDS, 'preview_played', 'render_finished', 'photo_failed']);
 
 export type EventInput = {
   kind: AnalyticsEventKind;

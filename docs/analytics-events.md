@@ -101,7 +101,7 @@
 | 열 | 뜻 |
 | --- | --- |
 | `id` | 증가 번호 |
-| `kind` | 위 목록의 25가지 (0059에 Media Lab 11가지). DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
+| `kind` | 위 목록의 25가지 + 0066 Photo Mode 8가지 = 33가지 (0059에 Media Lab 11가지). DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
 | `target_kind` · `target_id` | 대상 (`project` · `post` · `profile` · 0059의 `media_project`), 없을 수 있다. 지워진 대상의 숫자가 남도록 FK는 없다 (종류도 DB 제약 없이 `ANALYTICS_TARGET_KINDS`) |
 | `owner_id` | 이 이벤트가 누구의 것에 관한 것인지(창작자). 계정을 지우면 함께 지운다 (`ON DELETE CASCADE`) |
 | `day` | UTC `YYYY-MM-DD` |
@@ -206,3 +206,23 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S
 - **실패 코드 · 기기/브라우저**: 이름이 있는 칸이 5 미만이면 이름 없이 한 줄로 묶는다 (몇 칸인지 · 합). 기기/브라우저 줄의 "가장 잦은 오류"는 그 줄의 실패가 5 이상일 때만.
 - **그 밖**: "Make a video"를 누른 곳(클릭 수), 다시 온 계정, 보관한 프로젝트.
 - **한계**: 0059 전에는 Media Lab 이벤트가 없다 (예전 `media_rendered`만). 미리보기를 누르지 않고 내보낸 사람은 "미리보기 → 내보내기 시작"에서 이어 간 것으로 세지 않는다 — 단계 수 자체는 그대로. 헤드리스 · 봇 브라우저의 일은 세지 않는다.
+
+## Photo Mode (0066 · PRD 6)
+
+코드: `lib/photo-events.ts`(브라우저 본문 검사 · 보충 한 줄), `lib/photo-results.ts`(저장 · 작품에 쓰기에서 서버가 남김). 종류는 `schema.ts`의 `PHOTO_EVENT_KINDS` (DB `CHECK`는 0066에서 33가지로 바꿨다).
+모두 **창작자 본인의 일**: `owner_id` = 본인, target = 본인 작품(`project`) 하나. 방문자 이벤트 규칙(본인 제외)은 쓰지 않고, 봇 · 헤드리스는 세지 않는다. `PHOTO_MODE`가 꺼져 있으면 브라우저가 보내는 여섯 가지는 400이다. **원본 파일 · 이미지 내용 · 작품명 · 촬영 설정은 남기지 않는다.**
+
+| kind | 누가 · 어디서 | 브라우저 | `detail` |
+| --- | --- | --- | --- |
+| `photo_opened` | 촬영 모드를 열었다 | 예 | 선택(아래) |
+| `composition_selected` | 추천 구도를 골랐다 | 예 | 선택 |
+| `capture_requested` | 촬영 단추를 눌렀다 | 예 | 선택 |
+| `render_finished` | PNG 만들기가 끝났다 (걸린 시간 · 기기 등급 · 부품 수 구간) — `client` 기기 · 브라우저 묶음도 남긴다 | 예 | 선택 |
+| `result_saved` | 계정에 비공개로 저장했다 (`savePhotoResult`, 같은 요청 id를 다시 보낸 것은 세지 않는다) | 아니오 | 출력 크기 `2048x1152` |
+| `photo_applied` | 작품에 썼다 (`applyPhotoResults`, 이미 적용된 두 번째 요청은 세지 않는다) | 아니오 | `cover` · `gallery` |
+| `photo_downloaded` | 파일로 내려받았다 | 예 | 선택 |
+| `photo_failed` | 실패했다 — `client` 기록 | 예 | 선택 (단계 + 오류 코드) |
+
+- 보충(`detail`)은 정해 둔 낱말만 점으로 이어 한 줄로 만든다: `단계.ms걸린시간.기기등급.부품수구간.오류코드` — 단계 `open|composition|render|save|apply|download`, 걸린 시간은 100ms로 반올림(`ms2400`), 기기 등급 `low|mid|high`, 부품 수 `lt100|100-999|1000-4999|5000plus`, 오류 코드는 `[a-z0-9_]{1,24}`. 그 밖의 필드 · 값은 400.
+- 브라우저가 보내는 여섯은 로그인한 사람, 작품은 본인 것일 때만 (아니면 받은 척 204). 요청 한도는 `LIMITS.eventsPerIp`.
+- **내 데이터 내려받기**: `photoResults`(촬영 설정 · 모델 버전 · 크기 · 파일) · `photoActivity`(종류 · 날 · 보충 · 기기 묶음). **계정 지우기**: `photo_results`와 이 종류들을 직접 지운다 (계정은 지운 표시만 남아 FK cascade가 돌지 않는다).

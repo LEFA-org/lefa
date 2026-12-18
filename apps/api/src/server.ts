@@ -8,6 +8,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { commerceOn } from './lib/commerce/flag';
 import { mediaLabOn, mediaV2On } from './lib/media-v2';
+import { photoModeOn } from './lib/photo-mode';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
 import { assertEnv, lefaEnv, redact } from './lib/env';
@@ -75,6 +76,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   studio: () => import('./actions/studio'),
   support: () => import('./actions/support'),
   'media-outputs': () => (mediaV2On() ? import('./actions/media-outputs') : Promise.resolve({})), // Media Lab 결과를 계정에 보관 (꺼져 있으면 없다)
+  'photo-results': () => (photoModeOn() ? import('./actions/photo-results') : Promise.resolve({})), // Photo Mode 촬영 결과 보관 · 작품에 사용 (꺼져 있으면 없다)
   'ops-media': () => import('./actions/ops-media'), // Ops › Media (IA-22): staff만 — 작업 취소 · 끊김 · 변환 취소
 };
 

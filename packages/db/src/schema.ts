@@ -1150,10 +1150,14 @@ export const ANALYTICS_EVENT_KINDS = [
   // media_rendered는 예전 이름 (0059부터 서버는 render_succeeded를 남긴다 — 지난 행은 그대로, 퍼널이 둘을 같이 센다)
   'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
   'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived',
+  // Photo Mode (0066 · PRD 6): 창작자 본인이 한 일 — 서버가 일이 끝난 자리에서(result_saved · photo_applied), 브라우저에만 있는 것(나머지 여섯)은 브라우저가. 작품 id만 대상으로, 작품명 · 이미지 내용은 남기지 않는다
+  'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed',
 ] as const;
 /** Media Lab에서 창작자 본인이 한 일 (내 데이터 내보내기의 mediaLabActivity) */
 export const MEDIA_LAB_EVENT_KINDS = ['media_rendered', 'media_downloaded', 'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
   'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
+/** Photo Mode에서 창작자 본인이 한 일 (내 데이터 내려받기의 photoActivity · 계정 지우기) */
+export const PHOTO_EVENT_KINDS = ['photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
 /** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049 · 0051이 이 목록을 쓴다 */
 export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened', 'media_opened', 'preview_played', 'project_reopened'] as const;
 export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
@@ -1481,6 +1485,32 @@ export const brandPresets = pgTable('brand_presets', {
   check('brand_presets_name_check', sql`char_length(${t.name}) between 1 and 40`),
   index('brand_presets_owner_idx').on(t.ownerId, t.position),
   index('brand_presets_logo_idx').on(t.logoMediaId),
+]);
+
+// ── Photo Mode 촬영 결과 (0066 · PRD 4 PhotoResult): 창작자가 3D 화면을 찍어 비공개로 보관한 사진 한 장 + 찍는 순간 얼린 촬영 설정(ShotSnapshot, jsonb).
+// 주인만 본다. media_id = 영구 이미지(media, 저장에 성공했을 때만 행이 생긴다) — 이미지가 사라지면 null("사진 없음"). 작품에 쓰면 같은 media를 project_media가 참조한다(복사 없음).
+// request_id = 저장 재시도의 멱등 키(주인마다 유일 — 같은 요청을 두 번 보내도 결과 하나). 모델은 revision_id(불변 버전)로 고정 — 버전을 지워도 사진은 남는다(null)
+export const PHOTO_RESULT_SOURCES = ['manual', 'composition', 'detail'] as const; // 직접 · 추천 구도로 · 디테일(접사)로 찍었다
+export type PhotoResultSource = (typeof PHOTO_RESULT_SOURCES)[number];
+export const photoResults = pgTable('photo_results', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  mediaId: uuid('media_id').references(() => media.id, { onDelete: 'set null' }),
+  snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+  requestId: text('request_id').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  source: text('source').$type<PhotoResultSource>().notNull().default('manual'),
+  createdAt: createdAt(),
+}, (t) => [
+  check('photo_results_request_check', sql`char_length(${t.requestId}) between 8 and 200`),
+  check('photo_results_size_check', sql`${t.width} > 0 and ${t.height} > 0`),
+  check('photo_results_source_check', sql`${t.source} in (${sql.raw(PHOTO_RESULT_SOURCES.map((s) => `'${s}'`).join(', '))})`),
+  uniqueIndex('photo_results_owner_request_key').on(t.ownerId, t.requestId),
+  index('photo_results_project_idx').on(t.projectId, t.createdAt),
+  index('photo_results_media_idx').on(t.mediaId),
 ]);
 
 // ── 부품 확인 (S3 · PT01 · PT02): 창작자가 작품의 부품 줄마다 정한 BrickLink 번호 · 색. 줄 키는 모델의 LDraw 부품 번호 + 원래 색 —
