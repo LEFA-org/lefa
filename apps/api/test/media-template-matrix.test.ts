@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_SLUGS } from '../src/lib/media-direction-config';
 import { BUILD_CONFIG, BUILD_SLUG } from '../src/lib/media-build-config';
 import { DETAIL_CONFIG, DETAIL_SLUG } from '../src/lib/media-detail-config';
+import { templateOwnLengthS } from '../src/lib/media-cinematic-config';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { previewTemplateSwitch, setLength, setMusic, setShown } from '../src/lib/media-quick';
 import { applyStyle, previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
@@ -127,7 +128,7 @@ describe('template matrix', () => {
       const sc = snap.scenes.map((x) => x.name);
       if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * (8 + 4) * 4 * 3); // 템플릿 8개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic + Detail Edit) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
+    expect(n).toBe(KINDS.length * (9 + 4) * 4 * 3); // 템플릿 8개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic + Detail Edit + Instructions Promo) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 
@@ -155,13 +156,14 @@ describe('template matrix', () => {
         const tag = `${k.id} ${aspect} ${from}→${to}`;
         const was = from === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : from === DETAIL_SLUG && k.hasModel ? DETAIL_CONFIG.seconds.total : 20; // 12초로 정해진 템플릿에서 바꾸면 그 길이가 이어진다
         // Cinematic은 길이를 사람이 정하지 않았으면(20초 · 옛 템플릿의 기본 길이) 자기 길이 18초를 따른다 (S9 후속)
-        const ownLen = to === 'cinematic' && from !== 'cinematic';
-        for (const p of problems(r.snapshot, k, ownLen ? 18 : to === BUILD_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
+        // Instructions Promo도 같다 — 자기 길이 15초 (S13)
+        const ownS = from !== to ? templateOwnLengthS(to) : null; const ownLen = ownS !== null;
+        for (const p of problems(r.snapshot, k, ownLen ? ownS : to === BUILD_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
         const mine = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'my-note');
         if (JSON.stringify(mine) !== JSON.stringify(own)) bad.push(`${tag}: own text changed`);
         if (!r.kept.includes('text') || !r.kept.includes('music')) bad.push(`${tag}: kept ${r.kept.join(',')}`);
         // 고치지 않은 템플릿 글자는 새 템플릿의 때로 (사람 글자 · 음원만 빼고 새로 만든 것과 같다)
-        const fresh = build(to, k, aspect, ownLen ? 18 : was).snapshot;
+        const fresh = build(to, k, aspect, ownLen ? ownS : was).snapshot;
         const texts = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.id !== 'my-note').map((c) => `${c.text?.binding}:${c.startFrame}+${c.durationFrames}`).sort();
         if (JSON.stringify(texts(r.snapshot)) !== JSON.stringify(texts(fresh))) bad.push(`${tag}: template text not moved to the new template`);
       }
