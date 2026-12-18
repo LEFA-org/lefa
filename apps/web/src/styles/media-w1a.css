@@ -22,3 +22,14 @@
 .lf-mlw-light__range { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .lf-mlw-light__range input[type="range"] { flex: 1; min-width: 0; accent-color: var(--ed-accent); min-height: 24px; }
 .lf-mlw-light__range output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
+
+/* 이미지 Details의 조명 (F-L1): 이름 · 값 한 줄 → 슬라이더(터치 44px) → 끝값 한 줄 */
+.lf-mi-light { display: flex; flex-direction: column; gap: 12px; }
+.lf-mi-light__row { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.lf-mi-light__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--color-text-secondary); font-size: 14px; line-height: 20px; }
+.lf-mi-light__head output { font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+.lf-mi-light__row input[type="range"] { width: 100%; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--ed-accent); touch-action: pan-y; }
+.lf-mi-light__row input[type="range"]:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mi-light__ends { display: flex; justify-content: space-between; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.lf-mi-light__reset { display: flex; }
+.lf-mi-light__reset .ult-button { min-height: 44px; }
