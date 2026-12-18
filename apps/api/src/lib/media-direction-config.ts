@@ -69,6 +69,8 @@ export const DIRECTION_CONFIG = {
    * 모델은 늘 자리 안이라 글자와의 틈(textGap)과 안전영역은 그대로다. 0 = 가운데. 디테일(focus) 컷과 조립 컷(build-follow)에는 쓰지 않는다. TBD
    */
   vertical: { lowerBias: 0.45 },
+  /** 도는 경로(orbit · top · fly-through)의 키프레임 (camera.ts fittedKeyframes): 가장 빠른 곳에서 키프레임 사이 방위 변화 ≤ maxStepDeg, 키프레임마다 도는 속도(°/프레임)가 바뀌는 만큼 ≤ maxRateStepDeg, 사이 프레임 ≤ maxGapFrames. 거리는 방위각 sampleDeg마다 재서 앞뒤 smoothDeg로 넓힌 뒤 평균, 바라보는 점 · 풀리지 않은 고도는 앞뒤 smoothTargetDeg 안에서 삼각 가중 평균. TBD */
+  orbitKeys: { maxStepDeg: 2.5, maxRateStepDeg: 0.03, maxGapFrames: 6, sampleDeg: 1, smoothDeg: 5, smoothTargetDeg: 9 },
   /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
   explodeFit: 0.35,
   /** 글자-모델 겹침 재기(composition textModelOverlaps — 경고는 하지 않는다, 글자는 모델 위에 있어도 된다): 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 겹친 것으로 본다. TBD */

@@ -424,6 +424,54 @@ export function turntableDistance(fromDeg: number, toDeg: number, fit: (az: numb
 }
 
 /**
+ * 진행 곡선 (프레임 → 0..1): 각도로 고르게 10°마다 둔 마디(진행 u = k / (n - 1)가 되는 프레임을 easing을 거꾸로 풀어 구한 것)를 지나는 단조 3차 곡선 (Fritsch-Butland).
+ * easing이 linear면 마디가 한 직선 위라 그대로 직선이다. 마디 사이를 linear로 이으면 속도가 마디마다 계단으로 뛴다 — 이 곡선은 속도도 이어진다
+ */
+function progressWarp(e: Easing, sweepDeg: number, last: number): (f: number) => number {
+  const n = Math.max(2, Math.ceil(sweepDeg / 10) + 1);
+  const xs: number[] = [], ys: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const u = k / (n - 1); let lo = 0, hi = 1; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (ease(e, m) < u) lo = m; else hi = m; }
+    xs.push(k === n - 1 ? last : ((lo + hi) / 2) * last); ys.push(u);
+  }
+  const h = xs.slice(1).map((x, i) => x - xs[i]!); const d = h.map((hk, i) => (hk > 1e-12 ? (ys[i + 1]! - ys[i]!) / hk : 0));
+  const m = xs.map((_, k) => {
+    if (k === 0) return d[0]!; if (k === n - 1) return d[n - 2]!;
+    if (d[k - 1]! * d[k]! <= 0) return 0;
+    const w1 = 2 * h[k]! + h[k - 1]!, w2 = h[k]! + 2 * h[k - 1]!; return (w1 + w2) / (w1 / d[k - 1]! + w2 / d[k]!);
+  });
+  return (f) => {
+    if (f <= 0) return 0; if (f >= last) return 1;
+    let k = 0; while (k < n - 2 && f > xs[k + 1]!) k++;
+    const t = h[k]! > 1e-12 ? (f - xs[k]!) / h[k]! : 0, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[k]! + (t3 - 2 * t2 + t) * h[k]! * m[k]! + (-2 * t3 + 3 * t2) * ys[k + 1]! + (t3 - t2) * h[k]! * m[k + 1]!;
+  };
+}
+
+/**
+ * 방위각(도, 오름차순)을 따라 놓인 점들을 삼각 가중(반폭 halfDeg)으로 이어 평균. period가 있으면 그 둘레(도)로 이어진 주기 (한 바퀴 궤도), 없으면 양 끝을 끝값 기준으로 뒤집어 이어
+ * 처음 · 끝 값과 직선 추세를 그대로 둔다. 가중은 방위각 간격(사다리꼴)이라 키프레임이 고르지 않아도 같은 곡선이다
+ */
+export function smoothAlong(az: number[], v: Vec3[], halfDeg: number, period: number | null): Vec3[] {
+  const m = az.length; if (m < 3 || halfDeg <= 0) return v.map((p) => [...p] as Vec3);
+  const reach = Math.min(m - 1, Math.max(2, m));
+  const A: number[] = [], V: Vec3[] = [];
+  for (let k = -reach; k <= m - 1 + reach; k++) {
+    if (k >= 0 && k < m) { A.push(az[k]!); V.push(v[k]!); continue; }
+    if (period !== null) { const q = Math.floor(k / m), r = k - q * m; A.push(az[r]! + q * period); V.push(v[r]!); continue; }
+    const r = k < 0 ? -k : 2 * (m - 1) - k; if (r < 0 || r > m - 1) { continue; }
+    if (k < 0) { A.push(2 * az[0]! - az[r]!); V.push([0, 1, 2].map((a) => 2 * v[0]![a]! - v[r]![a]!) as Vec3); }
+    else { A.push(2 * az[m - 1]! - az[r]!); V.push([0, 1, 2].map((a) => 2 * v[m - 1]![a]! - v[r]![a]!) as Vec3); }
+  }
+  const W = A.map((_, k) => ((A[Math.min(A.length - 1, k + 1)]! - A[Math.max(0, k - 1)]!) / 2));
+  return az.map((a0) => {
+    let sw = 0; let x = 0, y = 0, z = 0;
+    for (let k = 0; k < A.length; k++) { const t = 1 - Math.abs(A[k]! - a0) / halfDeg; if (t <= 0) continue; const w = t * W[k]!; sw += w; x += w * V[k]![0]!; y += w * V[k]![1]!; z += w * V[k]![2]!; }
+    return sw > 1e-12 ? ([x / sw, y / sw, z / sw] as Vec3) : ([...v[az.indexOf(a0)]!] as Vec3);
+  });
+}
+
+/**
  * fill이 있는 장면의 프리셋 경로. 채우는 비율은 안전영역 기준, 모델은 글자를 피한 자리(region) 안.
  * 밀기 · 당기기(dolly · zoom · pan)는 거리 하나: 양 끝을 맞춰 보고 먼 쪽. 도는 경로(orbit · top · fly-through)는 10°마다 키프레임을 두고,
  * 키프레임마다 그 둘레(앞뒤 키프레임과의 가운데까지)를 1°쯤마다 맞춰 본 가장 먼 거리 — 방향에 따라 모델 폭이 달라도 채우는 비율이 고르고, 어느 프레임에서도 fill · 자리를 넘지 않는다.
@@ -487,12 +535,15 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     return D;
   };
   const bias = preset === 'focus' ? 0 : DIRECTION_CONFIG.vertical.lowerBias; // 디테일(클로즈업)은 그대로
+  /** 마지막 pose()의 가운데 맞춤이 풀렸는지 (false = 모델 상자 가운데로 물러난 자세 — 좁은 방위 구간에서만 생긴다) */
+  let solved = true;
   const pose = (p: number, D: number): CameraPose => {
     const s = path(p);
     const go = (el: number, m: number) => fitToBox(fb, dirFrom(s.az, el), s.fov, aspect, { fill: o.fill, region: s.region, reference: S, distance: D * s.k * m, shadow: framing.shadow, lowerBias: bias });
     // 카메라 호(camera-arc)의 고도로 가운데가 풀리지 않으면(긴 모델의 가장자리 경우) 호를 줄여 가며 다시 — 끝내 안 풀리면 호 없이 (예전 고도)
     let el = s.el; let base = go(el, 1);
     if (!base.ok && s.el0 !== undefined) for (const e of [(s.el + s.el0) / 2, s.el0]) { const t = go(e, 1); if (t.ok) { el = e; base = t; break; } }
+    solved = base.ok;
     if (s.m <= 1 || !base.ok) return base.pose;
     // 호의 거리 곱은 모델이 채우는 비율의 아래 끝(fill.min + 0.01)이 허락하는 만큼만 — 이미 멀리 맞춘 방향에서 더 작아지지 않게
     const room = fillOf(base.box, S) / (DIRECTION_CONFIG.fill.min + 0.01); const m = Math.max(1, Math.min(s.m, room));
@@ -511,23 +562,64 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     return B.frames.map((f, i) => { const s = path(f / last); const t = B.targets[i]!; return kf(f, { position: add(t, scale(dirFrom(s.az, s.el), steady(s.az) * s.m * B.zoom[i]!)), target: [...t], fov: s.fov }, 'linear'); });
   }
   if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
-  // 도는 경로: 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)
-  const n = Math.min(Math.max(2, Math.ceil(Math.abs(sweep) / 10) + 1), last + 1);
-  if (n < 2) return [kf(0, pose(0, farthest(0, 0)), 'linear')];
-  const frameOf = (p: number) => { let lo = 0, hi = 1; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (ease(o.easing, m) < p) lo = m; else hi = m; } return Math.round(((lo + hi) / 2) * last); };
-  const ps: number[] = []; const frames: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const p = i / (n - 1); const f = i === n - 1 ? last : frameOf(p);
-    // 같은 프레임에 둘은 두지 않는다 (끝은 늘 남긴다)
-    if (frames.length && f <= frames[frames.length - 1]!) { if (i < n - 1) continue; ps.pop(); frames.pop(); }
-    ps.push(p); frames.push(f);
+  if (steady) {
+    // 턴테이블(steady): 예전 그대로 — 각도로 고르게 10°마다 키프레임, 그 각도에 닿는 프레임은 전체 easing을 거꾸로 풀어 정한다 (구간은 linear — 속도 곡선은 easing을 따른다)
+    const n = Math.min(Math.max(2, Math.ceil(Math.abs(sweep) / 10) + 1), last + 1);
+    if (n < 2) return [kf(0, pose(0, farthest(0, 0)), 'linear')];
+    const frameOf = (p: number) => { let lo = 0, hi = 1; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (ease(o.easing, m) < p) lo = m; else hi = m; } return Math.round(((lo + hi) / 2) * last); };
+    const ps: number[] = []; const frames: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const p = i / (n - 1); const f = i === n - 1 ? last : frameOf(p);
+      // 같은 프레임에 둘은 두지 않는다 (끝은 늘 남긴다)
+      if (frames.length && f <= frames[frames.length - 1]!) { if (i < n - 1) continue; ps.pop(); frames.pop(); }
+      ps.push(p); frames.push(f);
+    }
+    return ps.map((p, i) => kf(frames[i]!, pose(p, steady(az0 + sweep * p)), 'linear'));
   }
-  const m = ps.length;
-  // 닫힌 궤도 (한 바퀴 − 한 칸, 무한 루프의 Orbit): 마지막 키프레임(예 358°)과 첫 키프레임(0°)은 각도로 한 칸 차이인데, 거리를 각자 한쪽 창으로만 맞추면 그 한 칸에 창 사이의 차이가 몰려 이음새가 튄다.
-  // 그래서 첫 키프레임은 앞뒤 대칭 창으로, 마지막 키프레임은 이전 키프레임 ~ 첫 키프레임(360°) 사이를 각도로 보간한다 — 거리가 방위각의 주기 함수가 된다. 한 바퀴가 아니면 예전 그대로
+  // 도는 경로: 키프레임은 프레임으로 고르게 촘촘히 둔다 (orbitKeys — 가장 빠른 곳에서 키프레임 사이 방위 변화 ≤ maxStepDeg, 사이 프레임 ≤ maxGapFrames).
+  // 예전에는 각도로 고르게 10°마다만 두고 그 사이를 linear로 이어, 도는 속도가 마디마다 계단으로 뛰고 거리 · 바라보는 점도 10°마다 꺾였다 (원이 아니라 다각형으로 보인다).
+  // 속도 곡선은 예전 마디(각도 10°마다 easing을 거꾸로 푼 프레임)를 지나는 단조 3차 곡선으로 이어 그대로 둔다 — 마디 사이만 계단 없이 매끈하다
+  const K = DIRECTION_CONFIG.orbitKeys;
+  if (last === 0) return [kf(0, pose(0, farthest(0, 0)), 'linear')];
+  const warp = progressWarp(o.easing, Math.abs(sweep), last); const sweepAbs = Math.abs(sweep);
+  let peak = 0; for (let f = 0; f < last; f++) peak = Math.max(peak, sweepAbs * (warp(f + 1) - warp(f)));
+  let acc = 0; for (let f = 1; f < last; f++) acc = Math.max(acc, Math.abs(sweepAbs * (warp(f + 1) - 2 * warp(f) + warp(f - 1))));
+  const gap = Math.max(1, Math.min(K.maxGapFrames, Math.floor(K.maxStepDeg / Math.max(peak, 1e-6)), Math.floor(K.maxRateStepDeg / Math.max(acc, 1e-9))));
+  const frames: number[] = []; for (let f = 0; f < last; f += gap) frames.push(f); frames.push(last);
+  const ps = frames.map(warp);
+  // 닫힌 궤도 (한 바퀴 − 한 칸, 무한 루프의 Orbit): 마지막 키프레임(예 358°)과 첫 키프레임(0°)은 각도로 한 칸 차이 — 거리를 360° 둘레의 주기 함수로 정해 이음새가 튀지 않게 한다. 한 바퀴가 아니면 열린 구간
   const stepDeg = Math.abs(sweep) / Math.max(1, last); const gapDeg = 360 - Math.abs(sweep);
-  const closed = preset === 'orbit' && !steady && m > 2 && Math.abs(sweep) > 300 && gapDeg > 0 && gapDeg <= 1.5 * stepDeg;
-  const Ds = ps.map((p, i) => (steady || (closed && i >= m - 1) ? 0 : farthest(i ? (ps[i - 1]! + p) / 2 : closed ? -ps[1]! / 2 : p, i < m - 1 ? (p + ps[i + 1]!) / 2 : p)));
-  if (closed) { const a = Math.abs(sweep) * ps[m - 2]!; Ds[m - 1] = lerp(Ds[m - 2]!, Ds[0]!, (Math.abs(sweep) - a) / (360 - a)); }
-  return ps.map((p, i) => kf(frames[i]!, pose(p, steady ? steady(az0 + sweep * p) : Ds[i]!), 'linear'));
+  const closed = preset === 'orbit' && ps.length > 2 && Math.abs(sweep) > 300 && gapDeg > 0 && gapDeg <= 1.5 * stepDeg;
+  // 거리: 방위각 1°마다 그 방향이 요구하는 거리 → 앞뒤 smoothDeg까지 가장 먼 값으로 넓힌 뒤 같은 폭으로 평균 (넓힌 값의 평균이라 요구 거리보다 가까워지지 않는다 — 모델이 fill · 자리를 넘지 않는다).
+  // 그 결과는 위치 · 속도가 이어진 곡선이라 키프레임이 아무리 촘촘해도 마디가 없다. 바라보는 점은 키프레임마다 그 거리에서 자리 가운데로 다시 맞춘다
+  let Dat: (p: number) => number = () => 0;
+  {
+    const span = closed ? 360 : Math.abs(sweep); const N = Math.max(1, Math.ceil(span / K.sampleDeg)); const n = closed ? N : N + 1;
+    const req = Array.from({ length: n }, (_, j) => dist(path((j / N) * (span / Math.abs(sweep)))));
+    const r = Math.max(0, Math.round(K.smoothDeg / (span / N)));
+    const pick = (x: number[], i: number) => (closed ? x[((i % n) + n) % n]! : x[Math.max(0, Math.min(n - 1, i))]!);
+    const widen = req.map((_, i) => { let m = 0; for (let k = -r; k <= r; k++) m = Math.max(m, pick(req, i + k)); return m; });
+    const D = widen.map((_, i) => { let t = 0; for (let k = -r; k <= r; k++) t += pick(widen, i + k); return t / (2 * r + 1); });
+    Dat = (p) => { const u = Math.max(0, Math.min(span / Math.abs(sweep), p)) * Math.abs(sweep) / (span / N); const i = Math.floor(u); const f = u - i; return lerp(pick(D, i), pick(D, i + 1), f); };
+  }
+  const solvedAt: boolean[] = [];
+  const all = ps.map((p) => { const q = pose(p, Dat(p)); solvedAt.push(solved); return q; });
+  // 맞춤이 풀리지 않은 키프레임은 좁은 방위 구간에서만 생기고 (10°마다 재던 예전에는 대부분 건너뛰었다) 가운데 · 거리가 물러난 값이라 촘촘하면 한 프레임에 튄다 — 처음 · 끝이 아니면 빼고 이웃에서 이어 간다
+  const keep = all.map((_, i) => solvedAt[i]! || i === 0 || i === all.length - 1);
+  const poses = all.filter((_, i) => keep[i]); const psK = ps.filter((_, i) => keep[i]); const framesK = frames.filter((_, i) => keep[i]);
+  // 자세 이어 주기: 키프레임마다 자리 가운데로 맞춘 값(바라보는 점 · 풀리지 않을 때 물러나는 고도 · 거리)이 방위에 따라 갑자기 뛸 수 있다 (그림자 쪽 옮김이 영웅 반대편에서 뒤집히고, 긴 모델의 끝쪽 방위에서 맞춤이 풀리지 않는다).
+  // 키프레임이 10°마다일 때는 선형 보간이 그 뛰기를 열 몇 프레임에 퍼뜨렸다 — 촘촘한 키프레임에서는 한 프레임에 뛰므로 방위각 smoothTargetDeg 안에서 삼각 가중 평균으로 이어 준다.
+  // 방위(수평 방향)는 그대로 두고 고도 · 바라보는 점은 평균. 거리는 턴테이블(steady)만 이어 준다 (그 밖은 위에서 이미 요구 거리를 넓혀 평균한 곡선). 끝 · 이음새 바깥은 끝값 기준으로 뒤집어 이어 처음 · 끝 자세는 그대로
+  const azs = psK.map((p) => Math.abs(sweep) * p); const W = K.smoothTargetDeg, WD = K.smoothDeg; const period = closed ? 360 : null;
+  const offs = poses.map((q) => { const v = sub(q.position, q.target); const d = length(v); return { d, el: Math.asin(Math.max(-1, Math.min(1, v[1] / d))), hx: v[0], hz: v[2] }; });
+  const targets = smoothAlong(azs, poses.map((q) => q.target), W, period);
+  // 고도: 경로가 정한 고도(호 포함)는 그대로, 풀리지 않아 호를 줄인 만큼의 어긋남만 평균 (호의 꼭대기가 깎이지 않게)
+  const wantEl = psK.map((p) => (path(p).el * Math.PI) / 180);
+  const els = smoothAlong(azs, offs.map((o, i) => [o.el - wantEl[i]!, 0, 0] as Vec3), W, period);
+  const dists = offs.map((o) => [o.d, 0, 0] as Vec3);
+  return poses.map((q, i) => {
+    const o = offs[i]!; const h = Math.hypot(o.hx, o.hz) || 1; const el = wantEl[i]! + els[i]![0]!; const d = dists[i]![0]!;
+    const dir: Vec3 = [(o.hx / h) * Math.cos(el), Math.sin(el), (o.hz / h) * Math.cos(el)];
+    return kf(framesK[i]!, { position: add(targets[i]!, scale(dir, d)), target: targets[i]!, fov: q.fov }, 'linear');
+  });
 }
