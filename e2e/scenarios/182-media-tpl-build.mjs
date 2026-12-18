@@ -123,7 +123,8 @@ export default {
       const last = await at(p, max);
       expect(first.scene === 'Burst' && flying.scene === 'Build' && last.scene === 'Complete', `scene names: ${first.scene} · ${flying.scene} · ${last.scene}`);
       expect(dist(first.px, flying.px) > MOVED, 'the Build frame looks like the first frame — no part is in flight');
-      expect(dist(first.px, last.px) < SAME * 4, `the last frame is not close to the first (diff ${dist(first.px, last.px).toFixed(2)}) — the end does not return to the starting composition`);
+      // Complete은 엔딩 카드의 모델 크기 기준 때문에 처음보다 조금 가까이 선다 (같은 방위 · 고도) — 그래서 화소 차이의 허용이 넓다. 같은 모델이 보이는 장면이라는 것만 본다 (빈 무대와는 확실히 다르고, 처음 모습과 가깝다)
+      expect(dist(first.px, last.px) < SAME * 10, `the last frame is not close to the first (diff ${dist(first.px, last.px).toFixed(2)}) — the end does not return to the starting view`);
       const hidden = await at(p, burst.startFrame + burst.durationFrames - 1);
       expect(dist(first.px, hidden.px) > MOVED, 'the end of the Burst looks like its first frame — the model did not burst apart');
       const rainMid = flying.px;
@@ -169,7 +170,8 @@ export default {
       const file = `${artifacts}/182-build.mp4`; await d.saveAs(file);
       const info = readMedia(new Uint8Array(await readFile(file)));
       expect(info?.format === 'mp4', `the export is not an MP4: ${JSON.stringify(info)}`);
-      expect(Math.abs((info.durationSec ?? 0) - 12) < 0.3, `the video is ${info.durationSec}s, not 12 s`);
+      // 영상은 12초 + 브랜드 엔딩 카드 1.5초 (엔딩은 기본 켬 — Cinematic의 18 + 1.5초와 같다)
+      expect(Math.abs((info.durationSec ?? 0) - 13.5) < 0.3, `the video is ${info.durationSec}s, not 12 s + the 1.5 s ending card`);
       expect(!!info.audio && info.audio.channels === 2, `the export has no stereo sound-effects track: ${JSON.stringify(info.audio)}`);
       const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', file], { encoding: 'utf8' });
       if (probe.status === 0) {
