@@ -96,6 +96,7 @@
 
 /* Settings › Benefits (FND09 · 10) */
 .lf-ben-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid var(--color-border-subtle); font-size: 14px; }
+@media (max-width: 640px) { .lf-ben-more { min-height: 44px; } }
 .lf-ben-icon { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-icon-primary); }
 .lf-ben-icon.lf-fnd__brand { color: var(--color-brand-fg); }
 .lf-ben-meter__bar { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; max-width: 100%; }

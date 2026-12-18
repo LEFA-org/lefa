@@ -46,6 +46,12 @@
 .lf-im-job__main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; color: inherit; }
 .lf-im-job__main b { font-weight: 500; font-size: 14px; }
 a.lf-im-job__main:hover b { text-decoration: underline; }
+/* 휴대폰: 이름 칸이 상태 태그 · 버튼에 눌려 40px대가 되지 않게, 태그와 버튼은 다음 줄로 내리고 이름 링크는 손가락 크기로 */
+@media (max-width: 640px) {
+  .lf-im-job { flex-wrap: wrap; }
+  .lf-im-job__main { flex: 1 1 160px; }
+  a.lf-im-job__main { min-height: 44px; justify-content: center; }
+}
 .lf-im-hero { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px; border-radius: 16px; background: var(--color-bg-surface-2); border: 1px solid var(--color-border-subtle); text-align: center; }
 .lf-im-hero > .lf-caption { max-width: 560px; font-size: 14px; }
 .lf-im-hero__art { display: flex; gap: 8px; }

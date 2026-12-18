@@ -111,6 +111,9 @@ export const findSqueezed = () => {
   for (const cell of document.body.querySelectorAll('td, th')) {
     const cs = getComputedStyle(cell); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     const r = cell.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    // 화면 읽기 프로그램용 표(차트의 데이터 표 등)는 1px 상자에 잘려 눈에는 안 보인다 — 눌린 칸이 아니다 (findSmallTargets도 1px로 잘린 것은 뺀다)
+    let sr = false; for (let q = cell.parentElement; q && q !== document.body; q = q.parentElement) { const qr = q.getBoundingClientRect(); const qs = getComputedStyle(q); if ((qr.width <= 2 || qr.height <= 2) && /(hidden|clip)/.test(`${qs.overflowX} ${qs.overflowY}`)) { sr = true; break; } }
+    if (sr) continue;
     const contentW = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     if (contentW >= 40) continue;
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);

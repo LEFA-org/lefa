@@ -104,6 +104,9 @@ a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
 /* ── 로그인 · 가입 · 재설정 (A01 Auth · M25–27) */
 .lf-or { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--color-text-tertiary); }
 .lf-or::before, .lf-or::after { content: ''; flex: 1; height: 1px; background: var(--color-border-subtle); }
+/* 연결(토큰) 표: 휴대폰에서 이름 칸이 토큰 칸에 눌려 두 줄로 쌓이지 않게 */
+.lf-tokens td:first-child { min-width: 144px; }
+.lf-tokens td:not(:first-child) { white-space: nowrap; }
 .lf-linkbtn { padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; cursor: pointer; }
 .lf-linkbtn:disabled { opacity: .5; cursor: default; }
 

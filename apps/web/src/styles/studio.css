@@ -53,6 +53,7 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-sp__table tr:last-child td { border-bottom: 0; }
 .lf-sp__table tbody tr:hover { background: var(--color-state-hover); }
 .lf-sp__actions { text-align: right; white-space: nowrap; }
+.lf-sp__links { white-space: nowrap; } /* "1 link"가 긴 제목 칸에 밀려 두 줄이 되지 않게 */
 .lf-sp__actions > * { vertical-align: middle; }
 .lf-sp__actions > * + * { margin-left: 4px; }
 .lf-sp__check { width: 44px; padding-right: 0; vertical-align: middle; }

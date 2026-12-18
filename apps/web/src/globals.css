@@ -304,6 +304,7 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
   .lf-studio__main { padding: 20px 16px 80px; }
   .lf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lf-table { display: block; overflow-x: auto; }
+  .lf-table th { white-space: nowrap; } /* 표는 옆으로 밀리는 상자: 머리글이 칸에 눌려 한 글자씩 쌓이지 않게 */
 }
 .lf-stage__legend { position: absolute; left: 12px; bottom: 36px; display: flex; gap: 12px; padding: 6px 10px; border-radius: 8px; background: var(--lf-glass); font-size: 12px; }
 .lf-stage__legend span { display: inline-flex; align-items: center; gap: 6px; }

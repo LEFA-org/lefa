@@ -86,7 +86,7 @@ export default function StudioProjects() {
                     <td><Link href={edit} className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 48, height: 36, flex: 'none' }}>{p.cover && <img src={p.cover} alt="" />}</span><span className="lf-sp__name"><b className="lf-clamp1" style={{ fontWeight: 500 }}>{p.title}</b><span className="lf-caption">{p.category ? t(p.category) : p.kind === 'buildable' ? t('Buildable') : t('Showcase')}</span></span></Link></td>
                     <td><StatusTag status={p.status} /></td>
                     <td><VisibilityCell p={p} /></td>
-                    <td>{p.links ? t.plural(p.links, 'link') : <span className="lf-caption">—</span>}</td>
+                    <td className="lf-sp__links">{p.links ? t.plural(p.links, 'link') : <span className="lf-caption">—</span>}</td>
                     <td><ModelCell p={p} /></td>
                     <td className="lf-caption">{recent(t, p.updatedAt)}</td>
                     <td className="lf-sp__actions">
