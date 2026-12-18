@@ -9,7 +9,7 @@ export const SFX_CONFIG = {
   /** 효과음 기본: 프로젝트에 direction.sfx가 없고 템플릿 defaults.sfx도 없을 때. 꺼짐 = 예전 프로젝트와 내보내기는 소리가 그대로다 */
   defaultOn: false,
   /** direction.sfx.volume이 없을 때의 음량 (0..1) */
-  defaultVolume: 0.8,
+  defaultVolume: 0.6,
   /**
    * 소리 한 번이 울리는 길이 (초) — 최대 동시 개수를 셀 때 쓰고, 합성기도 이 길이만큼만 소리를 만든다 (whoosh는 전환 길이를 따르되 min..max 안에서).
    * 합성기의 나머지 값(주파수 · 감쇠)은 웹 sfx-config
