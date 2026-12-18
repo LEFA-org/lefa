@@ -196,7 +196,8 @@ export function burstTracks(frames: number, fps: number, seed: number, idPrefix 
 }
 /**
  * 장면 셋 (Burst · Build · Complete). 카메라는 프리셋(orbit) — 완성 모델을 안전영역에 맞추고(터지는 거리만큼 물러난 상자 — 세 장면이 같은 크기), Burst · Build에서 조금 돌고 Complete가 같은 만큼 되돌아 처음 방위로 끝난다.
- * Build · Complete에도 마지막 프레임 한 개짜리 분해 트랙을 두어 카메라 맞춤 상자가 Burst와 같다 (한 프레임짜리는 부품을 움직이지 않는다)
+ * Build에는 마지막 프레임 한 개짜리 분해 트랙을 두어 카메라 맞춤 상자가 Burst와 같다 (한 프레임짜리는 부품을 움직이지 않는다).
+ * Complete는 맞춤 트랙이 없다 — 엔딩 카드의 모델 크기 기준(ENDING_CONFIG.minFill)을 지키려고 모델이 더 크게 선다 (처음 구도와 방위 · 고도는 같고 크기만 커진다)
  */
 export function buildScenes(o: BuildBuild): Scene[] {
   const [f0, f1, f2] = buildFrames(o.totalFrames, o.fps); const K = C.camera;
@@ -210,7 +211,7 @@ export function buildScenes(o: BuildBuild): Scene[] {
   const t0 = K.turnDeg * (f0 / (f0 + f1)); const t1 = K.turnDeg - t0;
   return [
     createScene({ ...base, id: 'scene-1', name: BUILD_SCENE_NAMES[0], order: 0, startFrame: 0, durationFrames: f0, cameraTrack: cam(t0, 0), animationTracks: burstTracks(f0, o.fps, seed) }),
-    createScene({ ...base, id: 'scene-2', name: BUILD_SCENE_NAMES[1], order: 1, startFrame: f0, durationFrames: f1, cameraTrack: cam(t1, t0), animationTracks: [...plan.tracks, fit('scene-2-fit', f1)] }),
-    createScene({ ...base, id: 'scene-3', name: BUILD_SCENE_NAMES[2], order: 2, startFrame: f0 + f1, durationFrames: f2, cameraTrack: cam(-K.turnDeg, K.turnDeg), animationTracks: [fit('scene-3-fit', f2)] }),
+    createScene({ ...base, id: 'scene-2', name: BUILD_SCENE_NAMES[1], order: 1, startFrame: f0, durationFrames: f1, cameraTrack: cam(t1, t0), animationTracks: plan.tracks }),
+    createScene({ ...base, id: 'scene-3', name: BUILD_SCENE_NAMES[2], order: 2, startFrame: f0 + f1, durationFrames: f2, cameraTrack: cam(-K.turnDeg, K.turnDeg), animationTracks: [] }),
   ];
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILD_CONFIG } from '../src/lib/media-build-config';
 import { MOTION_CONFIG } from '../src/lib/media-motion-config';
 import {
-  BUILD_VARIANTS, MEDIA_TEMPLATES, arrivalFrames, audioEvents, buildProjectFromTemplate, buildTiming, buildTracks, evaluate, findTemplate, listedTemplates, modelInfoOf, sortedScenes,
+  BUILD_VARIANTS, MEDIA_TEMPLATES, arrivalFrames, buildFrames, audioEvents, buildProjectFromTemplate, buildTiming, buildTracks, evaluate, findTemplate, listedTemplates, modelInfoOf, sortedScenes,
   templateMetaOf, validateSnapshot, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
@@ -70,7 +70,10 @@ describe('Satisfying Build: the template', () => {
 
   it('builds with no model info (the gallery card, before the model is read), a short video, and photos only', () => {
     const noInfo = build({ model: null }).snapshot; expect(validateSnapshot(noInfo).ok).toBe(true); expect(buildScene(noInfo).animationTracks.some((a) => a.kind === 'assemble')).toBe(true);
-    for (const d of [3, 4, 8]) { const s = buildProjectFromTemplate(SLUG, { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: HOUSE, durationS: d, title: 'x' }).snapshot; expect(validateSnapshot(s).ok, `${d} s`).toBe(true); expect(s.durationFrames).toBe(d * s.fps); }
+    // 길이는 12초로 정해져 있다 — 프로젝트가 10 · 20 · 30초여도 템플릿이 12초로 만든다 (Infinite Loop처럼)
+    for (const d of [3, 10, 20, 30]) { const s = buildProjectFromTemplate(SLUG, { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: HOUSE, durationS: d, title: 'x' }).snapshot; expect(validateSnapshot(s).ok, `${d} s`).toBe(true); expect(s.durationFrames, `${d} s`).toBe(12 * s.fps); }
+    // 엔진은 짧은 길이도 견딘다 (buildScenes를 직접)
+    for (const frames of [90, 120, 240]) { const f = buildFrames(frames, 30); expect(f.reduce((a, b) => a + b, 0), `${frames}`).toBe(frames); expect(f.every((x) => x >= 30), `${frames}: ${f}`).toBe(true); }
     const none = buildProjectFromTemplate(SLUG, { aspect: '9:16', hasModel: false, photos: ['p1', 'p2'], title: 'x' }).snapshot;
     expect(none.templateSlug).toBe(SLUG); expect(validateSnapshot(none).ok).toBe(true); expect(none.scenes.every((sc) => sc.kind === 'media' && sc.animationTracks.length === 0)).toBe(true);
   });
@@ -124,9 +127,14 @@ describe('Satisfying Build: the twelve seconds', () => {
     expect(arrivals.filter((e) => e.frame === last)[0]!.count).toBe(1); // 마지막은 브릭 하나
   });
 
-  it('the camera returns to the first framing on the last frame', () => {
+  it('the camera returns to the first viewing direction on the last frame (Complete stands a bit closer so the ending card keeps its model size)', () => {
     const a = evaluate(s, 0, ctx)!.camera!, b = evaluate(s, s.durationFrames - 1, ctx)!.camera!;
-    expect(len([a.position[0] - b.position[0], a.position[1] - b.position[1], a.position[2] - b.position[2]])).toBeLessThan(len(a.position) * 0.04);
+    const off = (c: typeof a) => [c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]] as number[];
+    const oa = off(a), ob = off(b);
+    const cos = (oa[0]! * ob[0]! + oa[1]! * ob[1]! + oa[2]! * ob[2]!) / (len(oa) * len(ob));
+    expect((Math.acos(Math.min(1, cos)) * 180) / Math.PI).toBeLessThan(2);
+    expect(len(ob) / len(oa)).toBeGreaterThan(0.5);
+    expect(len(ob) / len(oa)).toBeLessThanOrEqual(1.0001);
     expect(Math.abs(a.fov - b.fov)).toBeLessThan(1);
   });
 });

@@ -18,7 +18,7 @@ export const BUILD_CONFIG = {
    * Burst 장면: 부품이 나가는 시각(초 — 이 뒤로는 돌아오는 부품을 가려 빈 무대가 된다) · 거리 (모델 상자 대각선의 비율 — 카메라가 이만큼 물러나 맞춘다, 작을수록 모델이 크다) · 곡선.
    * 조립 트랙은 시작 전의 부품을 가리므로 완성 모델이 보이는 Hook은 조립 트랙이 없는 장면이어야 한다 (그래서 Burst가 따로 있다)
    */
-  hook: { hideAtS: 0.5, distanceFit: 0.22, curve: 'expo-out' as const, spinDeg: 0 },
+  hook: { hideAtS: 0.5, distanceFit: 0.14, curve: 'expo-out' as const, spinDeg: 0 },
   /**
    * Build 장면(8.5초 기준 — 총 12초 · Burst 1 · Complete 2.5)의 구간 경계 (초): Start(0 ~ accelerate: 첫 브릭이 천천히) → Accelerate(accelerate ~ slow: 점점 빠르게) →
    * Slow Down(slow ~ final 직전의 정적: 마지막 주요 부품이 하나씩) → Final Click(final: 마지막 브릭 — 장면의 마지막 프레임). 장면 길이가 이와 다르면 비율로

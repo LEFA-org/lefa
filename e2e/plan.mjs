@@ -146,3 +146,6 @@ ORDER.push('179-media-post'); Object.assign(NEEDS, { '179-media-post': [] });
 ORDER.push('178-media-tpl-loop'); Object.assign(NEEDS, { '178-media-tpl-loop': [] });
 // Media Lab 이벤트 효과음 (S8): 효과음을 켜면(direction.sfx) 내보낸 영상에 소리 트랙이 생기고 길이가 영상과 같다 · 끄면(기본) 소리 트랙이 없다 (공유 계정의 E2E Car로)
 ORDER.push('180-media-sfx'); Object.assign(NEEDS, { '180-media-sfx': ['03-signup', '04-handle', '10-upload-publish'] });
+
+// Media Lab 템플릿 개편 S10 · Satisfying Build (MEDIA_TEMPLATES_V3): 갤러리 카드 → 12초 · 장면 셋(Burst · Build · Complete) · 첫 프레임이 모델 전체 · 끝이 처음 구도 · Variant(Rain · Magnetic)가 그림을 바꿈 · 내보내기 확인 목록의 순서 안내 · 끝까지 내보내기(12초 · 소리 트랙) · axe · 390px
+ORDER.push('182-media-tpl-build'); Object.assign(NEEDS, { '182-media-tpl-build': [] });

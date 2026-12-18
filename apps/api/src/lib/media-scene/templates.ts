@@ -810,7 +810,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     if (o.variant !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, motion: { variant: isExplodedVariant(o.variant) ? o.variant : EXPLODED_DEFAULT_VARIANT } };
   } else if (slug === BUILD_SLUG && modelId) {
     // Satisfying Build (S10): 장면 셋 (Burst · Build · Complete) — 글자는 마지막 장면(완성 · 엔딩 카드)의 작품 이름 한 줄(+ 만든 이)뿐. 카메라는 프리셋(분해 거리만큼 물러나 맞춘다)이라 따로 굳히지 않는다
-    const total = secondsToFrames(totalS, fps);
+    const total = secondsToFrames(BUILD_CONFIG.seconds.total, fps); // 길이는 12초로 정해져 있다 (Infinite Loop처럼 — 프로젝트의 지금 길이를 따르지 않는다)
     buildScenes({ fps, totalFrames: total, background: bg, modelId: modelId!, model: o.model ?? null, variant: o.variant, feel: o.feel, seed })
       .forEach((scene, i, all) => plans.push({ scene, texts: i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] : [] }));
     // 저장은 사람이 고른 값만 (variant · feel을 받았을 때만 — 템플릿 기본은 적지 않는다)
@@ -1033,7 +1033,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' ? fitClipsToTotal(paths.snapshot) : paths.snapshot;
+  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
   // 루프: 음악은 루프 길이로 자르고 끝에서 줄이지 않는다 (이음새가 들리지 않게 — loop.fitLoopMusic)
   if (slug === 'infinite-loop') snapshot = { ...snapshot, tracks: fitLoopMusic(snapshot.tracks, snapshot.durationFrames) };
   // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)
