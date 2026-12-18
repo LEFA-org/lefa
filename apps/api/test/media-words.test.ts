@@ -228,7 +228,7 @@ describe('9:16 safe zone follows the Instagram Reels UI (Meta ad guide: top 14%,
   });
   it('the ending card text sits above y = 1248, and the model keeps at least half the safe width without covering any text, in every template and aspect', () => {
     const bounds = { min: [-190, 0, -120], max: [190, 230, 120] } as Bounds;
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) for (const a of MEDIA_ASPECTS) { // 루프는 글자 · 엔딩 줄이 없다
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop && x.slug !== 'detail-edit')) for (const a of MEDIA_ASPECTS) { // 루프 · Detail Edit(S12)는 글자 · 엔딩 줄이 없다
       const s = take(setEndingLine(build(t.slug as MediaTemplateSlug, a, { dimensions: { length: 10, width: 8, height: 6, unit: 'cm' } }), 'Instructions in my shop'));
       const safe = safeZoneRect(a);
       const boxes = sceneTextBoxes(s, lastOf(s), null).map((x) => x.box);

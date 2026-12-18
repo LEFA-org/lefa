@@ -66,6 +66,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'satisfying-build-v2': [0],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
+  // Detail Edit (S12): 컷 길이는 엔진이 정한다 (박자 격자 — 리듬 가중치 없음)
+  'detail-edit': [],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';

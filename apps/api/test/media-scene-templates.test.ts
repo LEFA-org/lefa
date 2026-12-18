@@ -13,6 +13,7 @@ describe('media-scene templates', () => {
       ['infinite-loop', 'Infinite Loop'], // S4
       ['satisfying-build-v2', 'Satisfying Build'], // S10
       ['cinematic', 'Cinematic'], // S9
+      ['detail-edit', 'Detail Edit'], // S12
     ]);
     // 사진 템플릿(실물 창작자 P1)은 목록 끝에 — 3D 템플릿 순서는 그대로 (test/media-physical-p1)
     expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After'], ['detail-reveal', 'Detail Reveal'], ['final-brick', 'Final Brick'], ['technique-tutorial', 'Technique Tutorial'], ['photo-carousel', 'Photo carousel']]);
@@ -47,6 +48,7 @@ describe('media-scene templates', () => {
         // Exploded View는 카드 · 공개 화면에 다섯 구간을 요약하지만 실제 장면은 셋이다 (분해 · 검사 · 재결합이 한 장면 안에서 이어진다 — test/media-tpl-exploded가 따로 본다)
         // Cinematic도 카드에는 일곱 구간(디테일은 한 줄)이지만 실제 장면은 디테일 후보 수만큼 (test/media-tpl-cinematic)
         if (t.slug === 'cinematic') { expect(snapshot.scenes.length).toBeGreaterThanOrEqual(6); expect(snapshot.scenes[0]!.name).toBe('First glimpse'); continue; }
+        if (t.slug === 'detail-edit') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Detail 1', 'Detail 2', 'Detail 3', 'Side pass', 'Descent', 'Reveal', 'Loop back']); continue; } // S12 — 카드는 여섯 구간, 실제 장면은 여덟 (test/media-tpl-detail)
         if (t.slug === 'exploded-view') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Whole', 'Pull apart', 'Ending']); continue; }
         // Satisfying Build (S10)도 카드에는 여섯 구간, 실제 장면은 셋 (Burst · Build · Complete — test/media-tpl-build가 따로 본다)
         if (t.slug === 'satisfying-build-v2') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Burst', 'Build', 'Complete']); continue; }

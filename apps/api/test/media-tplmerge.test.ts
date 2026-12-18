@@ -182,7 +182,7 @@ describe('template registry: the three places agree (template overhaul S1)', () 
     expect(TEMPLATES.instructions).toEqual({ slug: 'instructions_promo_light', name: 'Instructions Promo' });
     expect(Object.keys(DIRECTOR_TEMPLATES)).toEqual(['hero_reveal', 'assembly_preview', 'infinite_loop']);
     expect(Object.keys(PHOTO_TEMPLATES)).toEqual(['build_timelapse', 'before_after', 'detail_reveal', 'final_brick', 'technique_tutorial', 'photo_carousel']);
-    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['exploded_view', 'satisfying_build_v2', 'cinematic']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
+    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['exploded_view', 'satisfying_build_v2', 'cinematic', 'detail_edit']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
   });
 
   it('an unknown slug still opens as a blank project (saved projects and old tests are untouched)', () => {
@@ -196,10 +196,10 @@ describe('template registry: the three places agree (template overhaul S1)', () 
 describe('template meta defaults and the V3 flag (template overhaul S1)', () => {
   it('with the flag off, the listed templates are exactly today’s ten, in order — with it on the new templates come after them', () => {
     expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
-    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual([...TEN.slice(0, 4), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'cinematic', ...TEN.slice(4)]); // 템플릿 개편 S3: 새 3D 템플릿은 3D 묶음 끝, 사진 템플릿 앞
+    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual([...TEN.slice(0, 4), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'cinematic', 'detail-edit', ...TEN.slice(4)]); // 템플릿 개편 S3: 새 3D 템플릿은 3D 묶음 끝, 사진 템플릿 앞
     expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES.filter((t) => t.listed !== 'v3'));
     expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview']);
-    expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual([...PUBLIC_TEMPLATES.map((t) => t.slug), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'cinematic']);
+    expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual([...PUBLIC_TEMPLATES.map((t) => t.slug), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'cinematic', 'detail-edit']);
   });
 
   it('a template that leaves every meta field out behaves as today: no recommendation, no variants, ending on, no check skipped, listed, not a loop', () => {

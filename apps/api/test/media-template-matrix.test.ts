@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_SLUGS } from '../src/lib/media-direction-config';
 import { BUILD_CONFIG, BUILD_SLUG } from '../src/lib/media-build-config';
+import { DETAIL_CONFIG, DETAIL_SLUG } from '../src/lib/media-detail-config';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { previewTemplateSwitch, setLength, setMusic, setShown } from '../src/lib/media-quick';
 import { applyStyle, previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
@@ -73,7 +74,8 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
   const scenes = sortedScenes(s.scenes);
   if (scenes.reduce((n, sc) => n + sc.durationFrames, 0) !== s.durationFrames) out.push('scene lengths do not add up');
   // Satisfying Build는 길이가 12초로 정해져 있다 (Infinite Loop처럼 — 프로젝트의 길이를 따르지 않는다)
-  const want = s.templateSlug === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : seconds; // 사진만 있는 프로젝트는 사진 장면 계획이라 길이를 따른다
+  // Detail Edit(S12)도 9초로 정해져 있다
+  const want = s.templateSlug === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : s.templateSlug === DETAIL_SLUG && k.hasModel ? DETAIL_CONFIG.seconds.total : seconds; // 사진만 있는 프로젝트는 사진 장면 계획이라 길이를 따른다
   if (want !== null && s.durationFrames !== secondsToFrames(want, s.fps)) out.push(`length ${s.durationFrames} instead of ${secondsToFrames(want, s.fps)}`);
   const b = k.model?.bounds ?? { min: [-128, 0, -128], max: [128, 320, 128] } as Bounds;
   const ctx = k.model ? { models: { model: k.model } } : {};
@@ -125,7 +127,7 @@ describe('template matrix', () => {
       const sc = snap.scenes.map((x) => x.name);
       if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * (7 + 4) * 4 * 3); // 템플릿 7개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
+    expect(n).toBe(KINDS.length * (8 + 4) * 4 * 3); // 템플릿 8개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic + Detail Edit) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 
@@ -151,7 +153,7 @@ describe('template matrix', () => {
       for (const to of SLUGS) {
         const r = previewTemplateSwitchStyled(s, to, { hasBuildSteps: stepsOf(k.model), model: k.model });
         const tag = `${k.id} ${aspect} ${from}→${to}`;
-        const was = from === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : 20; // 12초로 정해진 템플릿에서 바꾸면 그 길이가 이어진다
+        const was = from === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : from === DETAIL_SLUG && k.hasModel ? DETAIL_CONFIG.seconds.total : 20; // 12초로 정해진 템플릿에서 바꾸면 그 길이가 이어진다
         // Cinematic은 길이를 사람이 정하지 않았으면(20초 · 옛 템플릿의 기본 길이) 자기 길이 18초를 따른다 (S9 후속)
         const ownLen = to === 'cinematic' && from !== 'cinematic';
         for (const p of problems(r.snapshot, k, ownLen ? 18 : to === BUILD_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것

@@ -53,13 +53,13 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
   // 목록이 맞는 것만 내놓아 거절될 일이 없다 (없는 장면 · 다른 종류) — 그래도 거절되면 바꾸지 않는다
   const replace = (r: ReturnType<typeof setSceneSource>) => { if (r.ok) run({ type: 'replace', snapshot: r.snapshot }); };
 
-  const secs = Number((sc.durationFrames / s.fps).toFixed(1));
+  const secs = Number((sc.durationFrames / s.fps).toFixed(2)); // 0.75초 같은 짧은 컷(Detail Edit)은 둘째 자리까지
   const lengths = [...new Set([...EDITOR_CONFIG.lengthChoices.filter((n) => n >= SCENE_LIMITS.minSceneSeconds && n <= SCENE_LIMITS.maxTotalSeconds), secs])].sort((a, b) => a - b);
   const setBackground = (b: MediaBackground) => update({ environment: { ...sc.environment, background: b } });
 
   const length = (
     <NativeSelect id={id('len')} value={String(secs)} onChange={(e) => run({ type: 'set-scene-duration', sceneId: sc.id, durationFrames: secondsToFrames(Number(e.currentTarget.value), s.fps) })}>
-      {lengths.map((n) => <option key={n} value={String(n)}>{t('{n} s', { n: n.toFixed(1) })}</option>)}
+      {lengths.map((n) => <option key={n} value={String(n)}>{t('{n} s', { n: Number.isInteger(n * 10) ? n.toFixed(1) : n.toFixed(2) })}</option>)}
     </NativeSelect>
   );
   const first = sortedScenes(s.scenes)[0]?.id === sc.id;

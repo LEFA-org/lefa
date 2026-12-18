@@ -5,7 +5,7 @@ import { splitTextAnim } from './text-anim';
 import { sliceGainKeys, withGainKeys, withResizedKeys } from './gain-keys';
 import { duplicateStep, isTechniqueTemplate, syncTechnique } from './photo-p3';
 import {
-  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, minSceneFrames, overlappingClips, remapKeyframes, remapLens, remapLightKeys, secondsToFrames, sortedScenes,
+  DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, layoutScenes, maxTotalFrames, maxTransitionFrames, editMinSceneFrames, overlappingClips, remapKeyframes, remapLens, remapLightKeys, secondsToFrames, sortedScenes,
   type AnimationKind, type AnimationTrack, type Bounds, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type Track, type WorkInfo,
 } from './schema';
 
@@ -99,7 +99,7 @@ export function addScene(s: ProjectSnapshot, o: { after?: string; kind?: Scene['
   const prev = sorted[after];
   const scene = createScene({
     id, name: o.name ?? `Scene ${sorted.length + 1}`, kind: o.kind ?? prev?.kind ?? 'model',
-    durationFrames: Math.max(minSceneFrames(s.fps), o.durationFrames ?? secondsToFrames(3, s.fps)),
+    durationFrames: Math.max(editMinSceneFrames(s.fps), o.durationFrames ?? secondsToFrames(3, s.fps)),
     assetRefs: o.assetRefs ?? prev?.assetRefs ?? [], environment: prev?.environment ?? createScene({ id, durationFrames: 1 }).environment,
     mediaMotion: (o.kind ?? prev?.kind) === 'media' ? { zoomFrom: 1, zoomTo: 1.08, easing: 'ease-in-out' } : null,
   });
@@ -150,7 +150,7 @@ export function updateScene(s: ProjectSnapshot, sceneId: string, patch: Partial<
 export function setSceneDuration(s: ProjectSnapshot, sceneId: string, durationFrames: number): OpResult {
   const sc = findScene(s, sceneId); if (!sc) return fail('not-found');
   const d = Math.round(durationFrames);
-  if (d < minSceneFrames(s.fps)) return fail('too-short');
+  if (d < editMinSceneFrames(s.fps)) return fail('too-short');
   if (s.durationFrames - sc.durationFrames + d > maxTotalFrames(s.fps)) return fail('too-long');
   const k = sc.durationFrames > 1 ? (d - 1) / (sc.durationFrames - 1) : 1;
   const f = (x: number) => Math.round(x * k);

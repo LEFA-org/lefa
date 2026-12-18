@@ -2,7 +2,7 @@
 // 비트는 스냅샷이 아니라 음원 파일(media_project_assets.meta.beats)에 붙는다: 같은 파일이면 어느 클립 · 복제본에서도 같은 비트, 장면 그래프 스키마는 그대로.
 // 장면 길이를 바꾸는 것은 평범한 장면 데이터라 미리보기와 내보내기가 같은 결과를 낸다
 import { setSceneDuration } from './ops';
-import { minSceneFrames, secondsToFrames, sortedScenes, SCENE_LIMITS, type ProjectSnapshot } from './schema';
+import { editMinSceneFrames, secondsToFrames, sortedScenes, SCENE_LIMITS, type ProjectSnapshot } from './schema';
 
 /** 한도. TBD — 사람이 정하지 않은 임시값 */
 export const BEAT_CONFIG = {
@@ -89,7 +89,7 @@ export type CutToBeatResult = { ok: true; snapshot: ProjectSnapshot; moved: numb
  */
 export function cutToBeat(s: ProjectSnapshot, beatFrames: readonly number[], o: { maxShiftFrames?: number } = {}): CutToBeatResult {
   const maxShift = o.maxShiftFrames ?? secondsToFrames(BEAT_CONFIG.cutMaxShiftSeconds, s.fps);
-  const min = minSceneFrames(s.fps); const minTotal = secondsToFrames(SCENE_LIMITS.minTotalSeconds, s.fps);
+  const min = editMinSceneFrames(s.fps); const minTotal = secondsToFrames(SCENE_LIMITS.minTotalSeconds, s.fps);
   const beats = [...new Set(beatFrames)].sort((a, b) => a - b);
   let cur = s; let moved = 0;
   const count = s.scenes.length;
