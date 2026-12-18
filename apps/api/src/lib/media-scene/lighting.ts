@@ -13,6 +13,8 @@ export type Lighting = Environment['lighting'];
 export const DEFAULT_LIGHTING: Lighting = { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 };
 /** 편집 범위: 밝기는 스키마(0..3) 안에서 사람이 쓸 만한 만큼, 방향은 한 바퀴 */
 export const LIGHTING_LIMITS = { intensity: { min: 0.2, max: 2 }, azimuthDeg: { min: -180, max: 180 } } as const;
+/** 이미지 모드의 편집 범위: 밝기는 스키마(0..3) 전체 (0%~300%) — 정지 사진이라 어둡게 · 아주 밝게도 고른다. 방향은 같다 */
+export const IMAGE_LIGHTING_LIMITS = { intensity: { min: 0, max: 3 }, azimuthDeg: LIGHTING_LIMITS.azimuthDeg } as const;
 
 /** 방향광 하나: direction은 모델 쪽에서 빛 쪽으로 (월드, 단위 벡터) */
 export type DirectionalLightSpec = { color: string; intensity: number; direction: Vec3 };

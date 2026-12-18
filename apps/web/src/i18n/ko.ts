@@ -199,3 +199,5 @@ import { mediaTplv3Instructions } from './ko/media-tplv3-instructions'; Object.a
 import { mediaPhotoshoot } from './ko/media-photoshoot'; Object.assign(ko, mediaPhotoshoot); // Photo Mode S-D: 촬영 화면
 import { mediaPhotoshootSettings } from './ko/media-photoshoot-settings'; Object.assign(ko, mediaPhotoshootSettings); // Photo Mode S-D: 촬영 화면
 import { mediaPhotoshootResult } from './ko/media-photoshoot-result'; Object.assign(ko, mediaPhotoshootResult); // Photo Mode S-D: 촬영 화면
+import { mediaImgLight } from './ko/media-imglight';
+Object.assign(ko, mediaImgLight);

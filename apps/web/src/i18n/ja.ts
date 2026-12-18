@@ -200,3 +200,5 @@ import { mediaTplv3Instructions } from './ja/media-tplv3-instructions'; Object.a
 import { mediaPhotoshoot } from './ja/media-photoshoot'; Object.assign(ja, mediaPhotoshoot); // Photo Mode S-D: 촬영 화면
 import { mediaPhotoshootSettings } from './ja/media-photoshoot-settings'; Object.assign(ja, mediaPhotoshootSettings); // Photo Mode S-D: 촬영 화면
 import { mediaPhotoshootResult } from './ja/media-photoshoot-result'; Object.assign(ja, mediaPhotoshootResult); // Photo Mode S-D: 촬영 화면
+import { mediaImgLight } from './ja/media-imglight';
+Object.assign(ja, mediaImgLight);
