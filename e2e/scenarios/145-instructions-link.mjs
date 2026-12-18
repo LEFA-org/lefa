@@ -62,6 +62,8 @@ export default {
     // 1. 내 작품 · Instructions Promo · 9:16 → 편집기 Template 모드
     const title = `E2E Car · Instructions ${RUN}`;
     const id = await newProject('', /E2E Car/, title);
+    // 펼친 묶음은 템플릿마다 localStorage에 기억된다(앞 시나리오가 접어 둔 값이 남는다) — 처음 열 때의 기본(Words가 펼쳐짐)을 보려면 기억을 비운다
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit')) localStorage.removeItem(k); });
     await open(p, id, title);
     // 갤러리 카드 (TPL01): "Light" 없는 이름 · 한 줄 설명. 골라져 있다
     const card = p.getByTestId('tpl-card-instructions-promo-light');

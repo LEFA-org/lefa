@@ -195,7 +195,7 @@ export default {
     expect(await p.locator('[data-testid="mi-words"]').getByRole('textbox', { name: 'Work name' }).count() === 0, 'the Words body rendered after reload while collapsed');
 
     // 10. 키보드: Enter로 펴고 닫는다, 포커스 링은 CSS로 (누르는 단추라서)
-    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit-open')) localStorage.removeItem(k); });
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit')) localStorage.removeItem(k); });
     await p.reload(); await h1(p).filter({ hasText: title }).waitFor(); await preview(p).waitFor();
     await p.locator('[data-testid="mi-words-toggle"]').focus();
     await p.keyboard.press('Enter');

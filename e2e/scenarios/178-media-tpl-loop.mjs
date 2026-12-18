@@ -100,8 +100,9 @@ export default {
     const flip = async (page, to) => { if ((await outro(page).isChecked()) !== to) await outro(page).locator('xpath=ancestor::label').click(); expect((await outro(page).isChecked()) === to, `the ending did not turn ${to ? 'on' : 'off'}`); };
     const checkItem = async (page, text) => { for (let i = 0; i < 30; i++) { const it = (await checks(page)).find((x) => x.text.includes(text)); if (it) return it; await page.waitForTimeout(200); } return null; };
     const openLoop = async (page) => {
-      await page.getByTestId('mi-loop').waitFor();
-      if ((await page.getByTestId('mi-loop-toggle').getAttribute('aria-expanded')) !== 'true') await page.getByTestId('mi-loop-toggle').click();
+      // 새 화면에서는 Loop 본문(Variant · 이음새 점검)이 Motion 묶음 안에 있다 (옛 Loop 묶음 mi-loop는 없다)
+      await page.getByTestId('mi-motion').waitFor();
+      if ((await page.getByTestId('mi-motion-toggle').getAttribute('aria-expanded')) !== 'true') await page.getByTestId('mi-motion-toggle').click();
       await page.getByTestId('loop-body').waitFor();
     };
 
@@ -123,7 +124,7 @@ export default {
       const project = `/studio/media/projects/${id}`;
       await skipTour(p);
       await p.getByTestId('tpl-card-cinematic-reveal').waitFor({ timeout: 30000 });
-      expect(await p.getByTestId('mi-loop').count() === 0, 'the Loop group shows before a loop template is picked');
+      expect(await p.getByTestId('loop-body').count() === 0, 'the Loop section shows before a loop template is picked');
 
       // 1. 갤러리에서 Infinite Loop → 6초 · Loop 묶음 · 장면 이름
       const loopCard = card(p, 'infinite-loop');
@@ -139,9 +140,10 @@ export default {
       expect(s1.scenes.length === 1 && s1.scenes[0].name === 'Orbit', `the first variant is not Orbit: ${s1.scenes.map((x) => x.name).join(' / ')}`);
       expect((await stripLines(p)).join('|') === '1 Orbit 6.0 s', `the scene strip: ${(await stripLines(p)).join('|')}`);
       await openLoop(p);
-      expect((await p.locator('[data-testid="mi-loop"] .lf-mi-group__t').innerText()) === 'Loop', 'the Loop group title');
-      expect((await p.locator('[data-testid="mi-loop"] .lf-mi-group__sum').innerText()) === 'Orbit · 6 s', `the Loop summary: ${await p.locator('[data-testid="mi-loop"] .lf-mi-group__sum').innerText()}`);
-      expect((await p.locator('.lf-mi-group').first().getAttribute('data-testid')) === 'mi-loop', 'the Loop group is not the first group of Make it yours');
+      // 새 화면: Loop 본문은 Motion 묶음 안에 있다 (머리글 값 줄에 Variant 이름)
+      expect((await p.locator('[data-testid="mi-motion"] .lf-mi-group__t').innerText()) === 'Motion', 'the Motion group title');
+      expect((await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()).includes('Orbit'), `the Motion summary: ${await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()}`);
+      expect(await p.locator('[data-testid="mi-motion"] [data-testid="loop-body"]').count() === 1, 'the Loop section is not inside the Motion group');
       expect((await p.getByTestId('loop-variant').getByRole('radio').allInnerTexts()).join('|') === 'Orbit|Expand and collapse', 'the variant chips (Build and break is hidden in the first release)');
       expect(await variantRadio(p, 'Orbit').getAttribute('aria-checked') === 'true', 'Orbit is not the first variant');
       expect(await p.getByTestId('loop-variant-why').innerText() === 'The camera circles once and meets itself.', 'the Orbit line');
@@ -172,7 +174,7 @@ export default {
         expect(sixSeconds(s), `${name}: the project is not 6 s (${s.durationFrames} frames at ${s.fps} fps)`);
         const lines = await stripLines(p);
         expect(lines.join('|') === (slug === 'build-break' ? '1 Break 3.0 s|2 Build 3.0 s' : `1 ${name} 6.0 s`), `${name}: the scene strip is ${lines.join('|')}`);
-        expect(await p.locator('[data-testid="mi-loop"] .lf-mi-group__sum').innerText() === `${name} · 6 s`, `${name}: the summary is ${await p.locator('[data-testid="mi-loop"] .lf-mi-group__sum').innerText()}`);
+        expect((await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()).includes(name), `${name}: the summary is ${await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()}`);
         soft(await p.getByTestId('loop-check').getAttribute('data-state') === 'ok' && await p.getByTestId('loop-check-badge').innerText() === 'Seamless', `${name}: the Loop check is not Seamless: ${await seamText(p)}`);
         const look = await frames(p);
         expect(look.max === orbit.max, `${name}: the length changed (${look.max} vs ${orbit.max})`);
@@ -196,15 +198,15 @@ export default {
       await openLoop(p);
       expect(await variantRadio(p, 'Expand and collapse').getAttribute('aria-checked') === 'true', 'after a reload the variant is not kept');
       expect(sameLook(await frames(p), seen['expand-collapse']) || diffLook(await frames(p), orbit), 'after a reload the preview is not the Expand and collapse look');
-      await p.getByTestId('mi-loop-toggle').click(); // 접으면 머리글에 값 한 줄
-      expect(await p.locator('[data-testid="mi-loop"] .lf-mi-group__sum').innerText() === 'Expand and collapse · 6 s', 'the closed Loop header does not show the variant');
+      await p.getByTestId('mi-motion-toggle').click(); // 접으면 머리글에 값 한 줄
+      expect((await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()).includes('Expand and collapse'), 'the closed Motion header does not show the variant');
       await openLoop(p);
 
       // 4. 비교: Cinematic Showcase에서는 엔딩이 켜져 있다 (다른 템플릿의 기본) — 같은 프로젝트에서 템플릿을 바꿔 본다 (Loop 묶음은 사라진다)
       await card(p, 'cinematic-reveal').scrollIntoViewIfNeeded(); await card(p, 'cinematic-reveal').click();
       await p.locator('[data-testid=quick-preview][data-template="cinematic-reveal"]').waitFor({ timeout: 30000 });
       await saved(p);
-      expect(await p.getByTestId('mi-loop').count() === 0, 'the Loop group stays after leaving Infinite Loop');
+      expect(await p.getByTestId('loop-body').count() === 0, 'the Loop section stays after leaving Infinite Loop');
       await openExport(p, base, project); await skipTour(p);
       expect(await outro(p).isChecked() && await outro(p).isEnabled(), 'the ending is not on by default for Cinematic Showcase');
       expect(await panel(p).getByTestId('export-outro-loop-warn').count() === 0 && !(await checks(p)).some((x) => /loop/i.test(x.text)), 'a non-loop template shows loop notes in the export panel');
@@ -285,9 +287,7 @@ export default {
           expect((await q.getByTestId('export-outro-loop-warn').innerText()).includes('엔딩이 붙으면 끝에서 처음으로 이어지지 않아요.'), 'ko: the loop warning');
           expect((await q.getByTestId('export-checks').innerText()).includes('루프 이음새가 끊겨 보여요'), 'ko: the hitch item');
           await q.goto(`${base}${project}/edit`); await skipTour(q);
-          await q.getByTestId('mi-loop').waitFor();
-          const koText = await q.getByTestId('mi-loop').innerText();
-          expect(koText.includes('루프') && koText.includes('방식'), `ko: the Loop group: ${koText}`);
+          await q.getByTestId('mi-motion').waitFor();
           await openLoop(q);
           const body = await q.getByTestId('loop-body').innerText();
           for (const w of ['방식', '펼쳤다 모으기', '루프 점검', '매끄러워요']) expect(body.includes(w), `ko: "${w}" is missing from the Loop group: ${body}`);
