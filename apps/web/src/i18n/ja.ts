@@ -197,3 +197,6 @@ import { mediaTplV3Loop } from './ja/media-tplv3-loop'; Object.assign(ja, mediaT
 import { mediaTplv3Cinematic } from './ja/media-tplv3-cinematic'; Object.assign(ja, mediaTplv3Cinematic); // Media Lab テンプレート刷新 S9: Cinematic (3Dテンプレート · 区間 · 必要なもの)
 import { mediaTplv3Detail } from './ja/media-tplv3-detail'; Object.assign(ja, mediaTplv3Detail); // Media Lab テンプレート刷新 S12: Detail Edit (3Dテンプレート · 区間 · 必要なもの)
 import { mediaTplv3Instructions } from './ja/media-tplv3-instructions'; Object.assign(ja, mediaTplv3Instructions); // Media Lab テンプレート刷新 S13: Instructions Teaser (3Dテンプレート · 区間 · 必要なもの · 締めの一言)
+import { mediaPhotoshoot } from './ja/media-photoshoot'; Object.assign(ja, mediaPhotoshoot); // Photo Mode S-D: 촬영 화면
+import { mediaPhotoshootSettings } from './ja/media-photoshoot-settings'; Object.assign(ja, mediaPhotoshootSettings); // Photo Mode S-D: 촬영 화면
+import { mediaPhotoshootResult } from './ja/media-photoshoot-result'; Object.assign(ja, mediaPhotoshootResult); // Photo Mode S-D: 촬영 화면

@@ -5,3 +5,4 @@ export * from './photo-look';
 export * from './photo-output';
 export * from './photo-frame';
 export * from './photo-compose';
+export * from './photo-session';
