@@ -103,7 +103,7 @@ export default {
       }
       const dbs = Object.values(looks).map((x) => x.db.split('|').slice(0, 3).join('|'));
       expect(new Set(dbs).size === 3, `the Moods write the same background and post: ${dbs.join(' / ')}`);
-      expect(looks.midnight.db.startsWith('studio_dark|') && looks.pure.db.startsWith('studio_light|') && looks.motorsport.db.startsWith('studio_dark|'), `backgrounds: ${dbs.join(' / ')}`);
+      expect(looks.midnight.db.startsWith('studio_dark|') && looks.pure.db.startsWith('studio_light|') && looks.motorsport.db.startsWith('brick_red|'), `backgrounds: ${dbs.join(' / ')}`);
       expect(new Set(Object.values(looks).map((x) => x.hero)).size === 3 && new Set(Object.values(looks).map((x) => x.mid)).size === 3, 'two Moods show the same preview picture');
       expect((await brightness(p, looks.pure.hero)) > (await brightness(p, looks.midnight.hero)), 'Pure is not brighter than Midnight');
       if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/181-motorsport.png` });

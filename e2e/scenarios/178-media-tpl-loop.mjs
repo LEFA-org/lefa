@@ -9,7 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { exportSettled, openExport, startExport } from '../export-panel.mjs';
-import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const VARIANTS = [['orbit', 'Orbit'], ['expand-collapse', 'Expand and collapse']]; // Build and break는 첫 공개에서 목록에 숨긴다 (LOOP_HIDDEN_VARIANTS)
@@ -140,9 +140,8 @@ export default {
       expect(s1.scenes.length === 1 && s1.scenes[0].name === 'Orbit', `the first variant is not Orbit: ${s1.scenes.map((x) => x.name).join(' / ')}`);
       expect((await stripLines(p)).join('|') === '1 Orbit 6.0 s', `the scene strip: ${(await stripLines(p)).join('|')}`);
       await openLoop(p);
-      // 새 화면: Loop 본문은 Motion 묶음 안에 있다 (머리글 값 줄에 Variant 이름)
+      // 새 화면: Loop 본문은 Motion 묶음 안에 있다 (접으면 머리글 값 줄에 Variant 이름 — 아래 4번)
       expect((await p.locator('[data-testid="mi-motion"] .lf-mi-group__t').innerText()) === 'Motion', 'the Motion group title');
-      expect((await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()).includes('Orbit'), `the Motion summary: ${await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()}`);
       expect(await p.locator('[data-testid="mi-motion"] [data-testid="loop-body"]').count() === 1, 'the Loop section is not inside the Motion group');
       expect((await p.getByTestId('loop-variant').getByRole('radio').allInnerTexts()).join('|') === 'Orbit|Expand and collapse', 'the variant chips (Build and break is hidden in the first release)');
       expect(await variantRadio(p, 'Orbit').getAttribute('aria-checked') === 'true', 'Orbit is not the first variant');
@@ -174,7 +173,6 @@ export default {
         expect(sixSeconds(s), `${name}: the project is not 6 s (${s.durationFrames} frames at ${s.fps} fps)`);
         const lines = await stripLines(p);
         expect(lines.join('|') === (slug === 'build-break' ? '1 Break 3.0 s|2 Build 3.0 s' : `1 ${name} 6.0 s`), `${name}: the scene strip is ${lines.join('|')}`);
-        expect((await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()).includes(name), `${name}: the summary is ${await p.locator('[data-testid="mi-motion"] .lf-mi-group__sum').innerText()}`);
         soft(await p.getByTestId('loop-check').getAttribute('data-state') === 'ok' && await p.getByTestId('loop-check-badge').innerText() === 'Seamless', `${name}: the Loop check is not Seamless: ${await seamText(p)}`);
         const look = await frames(p);
         expect(look.max === orbit.max, `${name}: the length changed (${look.max} vs ${orbit.max})`);
@@ -325,11 +323,11 @@ export default {
         await m.goto(`${base}${project}/edit`); await skipTour(m);
         await m.getByTestId('quick-preview').waitFor({ timeout: 30000 });
         await noSideways(m, 'editor at 390px');
-        // 폰에는 묶음 줄이 아니라 아래 탭의 시트다: Template 시트에 Loop 줄이 있어야 Variant를 바꿀 수 있다
-        await m.getByRole('button', { name: 'Template', exact: true }).click(); await settle(m);
-        // Template 시트 안에 Loop 묶음(Variant 칩 + Loop check)이 있다
+        // 폰에는 묶음 줄이 아니라 아래 탭의 시트다: 새 화면에서는 Motion 시트에 Loop 본문이 있어야 Variant를 바꿀 수 있다
+        await phoneTab(m, 'Motion'); await settle(m);
+        // Motion 시트 안에 Loop 본문(Variant 칩 + Loop check)이 있다
         await m.getByTestId('loop-variant').waitFor({ timeout: 10000 });
-        expect(await m.getByTestId('loop-check').count() === 1, 'the Template sheet shows the Loop check');
+        expect(await m.getByTestId('loop-check').count() === 1, 'the Motion sheet shows the Loop check');
         const chips = await m.getByTestId('loop-variant').getByRole('radio').count();
         expect(chips === 2, `two Variant chips on the phone (got ${chips})`);
         const chipBox = await m.getByTestId('loop-variant').evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('[role=radio]')].map((c) => { const b = c.getBoundingClientRect(); return { l: b.left, r: b.right, h: b.height, inside: b.left >= r.left - 1 && b.right <= r.right + 1 }; }); });

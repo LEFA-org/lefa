@@ -307,6 +307,8 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   // 벗기는 순서: Feel · Mood(고른 것 · 템플릿 추천 모두) → Style. 다시 입힐 때는 Style → Mood · Feel (템플릿 개편 S2). 사람이 고른 값만 저장돼 있으니 그것만 다시 저장한다
   const mood = s.direction?.atmosphere ?? null; const feel = s.direction?.motion?.feel ?? null;
   let from = stripLookMotion(s);
+  // Cinematic을 떠날 때: Mood가 준 후처리(비네트 · 그레인)는 사람이 켠 값이 아니다. 위에서 direction.atmosphere가 벗겨져 아래(applyTemplate)는 Mood를 모르니, 여기서 먼저 뺀다
+  if (s.templateSlug === 'cinematic' && s.post && sameCinematicPost(s.post, cinematicPost(s.direction?.atmosphere))) { const { post: _post, ...rest } = from; void _post; from = rest as ProjectSnapshot; }
   const bare = style ? applyStyle(from, null) : null;
   if (bare?.ok) from = bare.snapshot;
   // Cinematic은 사람이 고른 Mood가 장면(빛 · 카메라 속도 · 후처리)을 정한다: 위에서 벗긴 direction에는 없으니 새로 만들 때 따로 넘긴다 (이번에 넘긴 값이 먼저)

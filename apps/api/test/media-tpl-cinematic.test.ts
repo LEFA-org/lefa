@@ -7,7 +7,7 @@ import {
   sfxSettingOf, sortedScenes, templateMetaOf, validateSnapshot, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
-import { applyCinematicMood, applyStyle, styleConflicts } from '../src/lib/media-scene/style';
+import { applyCinematicMood, applyStyle, previewTemplateSwitchStyled, styleConflicts } from '../src/lib/media-scene/style';
 import { STYLE_SLUGS } from '../src/lib/media-direction-config';
 
 const at = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
@@ -140,6 +140,12 @@ describe('Cinematic: Mood', () => {
     expect(back.direction?.atmosphere).toBe('motorsport'); expect(back.post).toEqual(CINEMATIC_MOOD_SPECS.motorsport.post);
     const other = applyTemplate(s, 'hero-reveal', 'keep-content', { model: MODELS['with submodels']! }).snapshot;
     expect(other.post).toBeUndefined(); expect(sortedScenes(other.scenes)[0]!.environment.background).not.toBe('studio_light');
+    // 편집기가 쓰는 길(previewTemplateSwitchStyled)은 Mood를 먼저 벗기므로 Midnight이 아닌 Mood의 후처리도 따로 빼야 한다
+    for (const mood of ['pure', 'motorsport'] as const) {
+      const m = build({ atmosphere: mood }).snapshot;
+      expect(previewTemplateSwitchStyled(m, 'hero-reveal', { model: MODELS['with submodels']! }).snapshot.post).toBeUndefined();
+      expect(previewTemplateSwitchStyled({ ...m, post: { vignette: 0.9, grain: 0 } }, 'hero-reveal', { model: MODELS['with submodels']! }).snapshot.post).toEqual({ vignette: 0.9, grain: 0 });
+    }
     const human: ProjectSnapshot = { ...s, post: { vignette: 0.9, grain: 0 } };
     expect(applyTemplate(human, 'hero-reveal', 'keep-content', { model: MODELS['with submodels']! }).snapshot.post).toEqual({ vignette: 0.9, grain: 0 }); // 사람이 켠 값은 남는다
   });
