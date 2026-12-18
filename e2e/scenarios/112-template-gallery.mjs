@@ -326,6 +326,7 @@ export default {
       await axe(m, 'phone gallery sheet'); await shot(m, 'phone-list');
     }
     await sheet.getByTestId('tpl-card-instructions-promo-light').click({ timeout: 10000 });
+    await m.mouse.move(2, 2); // 알림 위에 포인터가 남으면 알림이 멈춰 Done을 가린다 (카드가 늘면 눌린 카드가 알림 자리에 놓인다)
     await sheet.getByRole('button', { name: 'Done' }).click();
     await preview(m).and(m.locator('[data-template="instructions-promo-light"]')).waitFor();
     await saved(m);

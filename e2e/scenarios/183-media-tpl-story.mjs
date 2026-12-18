@@ -111,6 +111,8 @@ export default {
       await body.waitFor({ timeout: 15000 });
       return page.getByTestId('story-body');
     };
+    // 스위치 입력은 가려져 있어 라벨을 누른다 (force로 좌표를 누르면 위에 뜬 알림을 누른다)
+    const tog = (page, name) => page.getByTestId('story-body').getByText(name, { exact: true }).click({ timeout: 20000 });
     const sw = (page, name) => page.getByTestId('story-body').getByRole('checkbox', { name }).or(page.getByTestId('story-body').getByRole('switch', { name })).first();
 
     try {
@@ -146,24 +148,25 @@ export default {
       // 4. 선택(Make it yours · Motion): 셋 다 기본 꺼짐 · 번호를 켜면 글자 클립이 생기고 direction.story에 저장 · 끄면 사라진다
       let body = await motionBody(p);
       for (const name of ['Show step numbers', 'Fade earlier parts']) expect(!(await sw(p, name).isChecked()), `${name} is on by default`);
-      await sw(p, 'Show step numbers').click({ force: true });
+      await tog(p, 'Show step numbers');
       const sLabels = await savedSnap(p, idA, (x) => x.direction?.story?.stepLabel === true, 'step numbers saved');
       const labelClips = sLabels.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.text?.binding === 'step-number');
       expect(labelClips.length >= 5, `${labelClips.length} step-number clips`);
       expect(sLabels.durationFrames === sA.durationFrames && sLabels.scenes.length === 3, 'step numbers changed the length or the scenes');
-      await sw(p, 'Fade earlier parts').click({ force: true });
+      await tog(p, 'Fade earlier parts');
       const sFade = await savedSnap(p, idA, (x) => x.direction?.story?.fadePrevious === true, 'fade saved');
       expect(sFade.scenes[1].animationTracks.some((a) => a.kind === 'keyframes'), 'the fade has no keyframes track');
       expect(JSON.stringify(sFade.direction.story) === JSON.stringify({ stepLabel: true, fadePrevious: true }), `direction.story: ${JSON.stringify(sFade.direction.story)}`);
       const faded = await at(p, build.startFrame + Math.round(build.durationFrames * 0.8));
       expect(dist(flying.px, faded.px) > 0.5, 'fading earlier parts changed nothing on screen');
-      // 서브모델이 둘 이상이면 멈춤 줄이 있다 (Gingerbread House는 서브모델이 여럿)
-      if (await sw(p, 'Pause when a submodel is done').count()) {
-        await sw(p, 'Pause when a submodel is done').click({ force: true });
-        await savedSnap(p, idA, (x) => x.direction?.story?.pause === true, 'pause saved');
-      }
-      for (const name of ['Show step numbers', 'Fade earlier parts']) await sw(p, name).click({ force: true });
-      if (await sw(p, 'Pause when a submodel is done').count() && await sw(p, 'Pause when a submodel is done').isChecked()) await sw(p, 'Pause when a submodel is done').click({ force: true });
+      // 서브모델이 둘 이상이면 멈춤을 켤 수 있고, 아니면 스위치가 잠기고 이유가 보인다 (이 파일이 어느 쪽인지는 모델에 달려 있다)
+      const pauseSw = sw(p, 'Pause when a submodel is done'); let paused = false;
+      if (await pauseSw.isEnabled()) {
+        await tog(p, 'Pause when a submodel is done');
+        await savedSnap(p, idA, (x) => x.direction?.story?.pause === true, 'pause saved'); paused = true;
+      } else expect(await p.getByTestId('story-pause-hint').innerText() === 'Needs two or more submodels.', 'the locked pause switch has no reason line');
+      for (const name of ['Show step numbers', 'Fade earlier parts']) await tog(p, name);
+      if (paused) await tog(p, 'Pause when a submodel is done');
       const sOff = await savedSnap(p, idA, (x) => !x.direction?.story && !x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).some((c) => c.text?.binding === 'step-number'), 'options off again');
       expect(sOff.scenes[1].animationTracks.every((a) => a.kind === 'assemble'), 'the build scene still has non-assemble tracks after turning the options off');
       await axe(p, 'dark editor, Build story options', '[data-testid=story-body]');
