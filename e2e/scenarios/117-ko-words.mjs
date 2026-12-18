@@ -33,7 +33,8 @@ export default {
         let n;
         while ((n = walker.nextNode())) {
           const el = n.parentElement;
-          if (!el || el.closest('script,style,noscript')) continue;
+          // 만들 작품을 고르는 목록의 작품 이름은 사용자 데이터라 번역 대상이 아니다 (앞 시나리오가 만든 영어 이름 'Kraken ship' 등). 그 줄의 나머지 글자(종류 · 상태)는 그대로 검사한다
+          if (!el || el.closest('script,style,noscript,.lf-mwiz__list b.lf-clamp1')) continue;
           const txt = (n.textContent || '').trim();
           if (!/\p{Script=Latin}{3}/u.test(txt)) continue;
           w.add(txt.slice(0, 80));

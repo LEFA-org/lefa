@@ -62,7 +62,7 @@ export default {
 
     // 2. 목록 (TPL01): 4장 + Blank · Model Tour가 골라져 있다. Tour 묶음 (TPL03): 맨 위 · 펼쳐짐 · Auto · 클로즈업 둘 · Reset 흐림
     const slugs = await p.getByRole('radiogroup', { name: 'Templates' }).locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
-    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', ...(process.env.E2E_TPL_V3 === '0' ? [] : ['exploded-view', 'infinite-loop', 'satisfying-build-v2', 'cinematic', 'detail-edit', 'instructions-promo']), 'blank']), `the template list: ${slugs.join(', ')}`);
+    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', ...(process.env.E2E_TPL_V3 === '0' ? [] : ['exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit', 'instructions-promo']), 'blank']), `the template list: ${slugs.join(', ')}`);
     expect(await card(p, 'hero-reveal').getAttribute('aria-checked') === 'true', 'Model Tour is not the chosen card');
     expect((await card(p, 'hero-reveal').textContent()).includes('Model Tour'), `the Model Tour card: ${await card(p, 'hero-reveal').textContent()}`);
     const groups = await p.locator('[data-testid="make-it-yours"] .lf-mi-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));

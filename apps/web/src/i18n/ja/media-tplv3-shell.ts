@@ -20,7 +20,7 @@ export const mediaTplv3Shell: Catalog = {
   Feel: '動きの雰囲気', Smooth: 'なめらか', Dynamic: 'ダイナミック', Aggressive: 'アグレッシブ',
   'Slow, gentle camera moves.': 'ゆっくりやさしいカメラです。', 'Lively camera moves.': '活気のあるカメラです。', 'Big, fast camera moves.': '大きく速いカメラです。',
   'Feel: {name}': '動きの雰囲気: {name}', Variant: 'バリエーション', 'Variant: {name}': 'バリエーション: {name}', 'This template': 'このテンプレート',
-  'Recommended: {list}': 'おすすめ: {list}', Reset: 'リセット', 'Back to the template’s look and moves': 'テンプレート本来の見た目と動きに戻しました',
+  'Recommended: {list}': 'おすすめ: {list}', 'Reset|template': 'リセット', 'Back to the template’s look and moves': 'テンプレート本来の見た目と動きに戻しました',
   'Staged build': '演出用の組み立て', 'Your file has no build steps, so this shows the look, not the real order. The video does not say so.': 'ファイルに組み立て手順がないため、実際の順番ではなく見た目だけを見せます。動画にはその旨は表示されません。',
   'Sound effects': '効果音', 'Clicks, whooshes and impacts, made on this device to match each move.': 'カチッ、ヒュッ、ドンといった音を、この端末で動きに合わせて作ります。', 'Effects volume': '効果音の音量',
   'Your logo sits over the video.': 'ロゴは動画の上に重なります。', 'A logo is optional. Add one and it sits over the video.': 'ロゴは必須ではありません。追加すると動画の上に重なります。',

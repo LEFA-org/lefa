@@ -76,7 +76,7 @@ export const mediaPhotoapply: Catalog = {
   'Choose one photo to use it, or several to add them to the gallery together.': '한 장을 고르면 작품에 쓸 수 있고, 여러 장을 고르면 갤러리에 한꺼번에 추가할 수 있어요.',
   // ── S5 한 장 · 여러 장
   '1 selected': '1장 선택',
-  '{n} selected': '{n}장 선택',
+  '{n} photos selected': '{n}장 선택',
   'Not used yet': '아직 안 써요',
   'Published version': '공개본',
   'Cropped copy': '다듬은 사본',

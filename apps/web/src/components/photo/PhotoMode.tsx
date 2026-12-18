@@ -364,7 +364,7 @@ export function PhotoMode(p: PhotoModeProps) {
                 <div className="lf-ph__chips">
                   {cut && <span className="lf-ph__chip lf-ph__chip--warn" role="status" data-testid="photo-cut"><TriangleAlert size={14} aria-hidden />{t('Part of the model is cut off')}<button type="button" onClick={onFrameAll}>{t('Frame all')}</button></span>}
                   {focus ? (
-                    <span className="lf-ph__chip" data-testid="photo-focus"><Crosshair size={14} aria-hidden />{focus.name ? t('Focus · {name}', { name: focus.name }) : t('Focus')}
+                    <span className="lf-ph__chip" data-testid="photo-focus"><Crosshair size={14} aria-hidden />{focus.name ? t('Focus · {name}', { name: focus.name }) : t.ctx('Focus', 'photo')}
                       <button type="button" onClick={closer} data-testid="photo-closer"><ZoomIn size={14} aria-hidden />{t('Get closer')}</button>
                       <button type="button" onClick={previous} data-testid="photo-previous"><RotateCcw size={14} aria-hidden />{t('Previous view')}</button></span>
                   ) : <span className="lf-ph__chip lf-ph__chip--hint">{hint}</span>}
@@ -392,7 +392,7 @@ export function PhotoMode(p: PhotoModeProps) {
 
         <footer className="lf-ph__bar">
           <div className="lf-ph__comps" role="group" aria-label={t('Suggested compositions')} aria-busy={ready && !cands.length}>
-            <span className="lf-ph__cap">{t('Suggested')}</span>
+            <span className="lf-ph__cap">{t('Suggested views')}</span>
             <ul>
               {(cands.length ? cands : Array.from({ length: PHOTO_CONFIG.compose.initialCount }, () => null)).map((c, i) => (
                 <li key={c?.c.id ?? i}>
@@ -439,4 +439,4 @@ export function PhotoMode(p: PhotoModeProps) {
   );
 }
 
-const compLabel = (t: ReturnType<typeof useT>, id: Composition['id']) => t(({ three_quarter: 'Three-quarter', low: 'Low angle', side: 'Side', top: 'From above', back: 'Back', isometric: 'Isometric' } as const)[id]);
+const compLabel = (t: ReturnType<typeof useT>, id: Composition['id']) => t.ctx(({ three_quarter: 'Three-quarter', low: 'Low angle', side: 'Side', top: 'From above', back: 'Back', isometric: 'Isometric' } as const)[id], 'photo');

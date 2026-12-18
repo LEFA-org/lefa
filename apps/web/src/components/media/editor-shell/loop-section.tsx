@@ -40,8 +40,8 @@ export function LoopBody() {
   return (
     <div className="lf-lp" data-testid="loop-body">
       <div className="lf-lp-sec">
-        <span className="lf-lp-label" id="lp-variant">{t('Variant')}</span>
-        <div data-testid="loop-variant"><SegmentedControl<LoopVariant> aria-label={t('Variant')} size="md" fullWidth value={variant}
+        <span className="lf-lp-label" id="lp-variant">{t.ctx('Variant', 'loop')}</span>
+        <div data-testid="loop-variant"><SegmentedControl<LoopVariant> aria-label={t.ctx('Variant', 'loop')} size="md" fullWidth value={variant}
           options={LOOP_SHOWN_VARIANTS.map((v) => ({ value: v, label: variantName(t, v) }))} onValueChange={pickVariant} /></div>
         <p className="lf-lp-cap" data-testid="loop-variant-why">{t(VARIANT_WHY[variant])}</p>
       </div>
@@ -49,7 +49,7 @@ export function LoopBody() {
         <div className="lf-lp-card__head">
           {ok ? <CheckCircle2 size={18} aria-hidden /> : <TriangleAlert size={18} aria-hidden />}
           <b>{t('Loop check')}</b>
-          <span className="lf-lp-badge" data-testid="loop-check-badge">{ok ? t('Seamless') : t('Check the seam')}</span>
+          <span className="lf-lp-badge" data-testid="loop-check-badge">{ok ? t.ctx('Seamless', 'loop') : t('Check the seam')}</span>
         </div>
         <p className="lf-lp-cap" data-testid="loop-check-text">{ok ? t('The last frame leads smoothly into the first.') : t('The last frame jumps to the first, so the loop shows a hitch. Try Orbit, or make the move shorter.')}</p>
         {seam && <p className="lf-lp-cap lf-lp-cap--soft" data-testid="loop-check-ratio">{t('Change at the seam: {ratio}× a normal frame step (limit {max}×, TBD)', { ratio: Number.isFinite(seam.ratio) ? (Math.round(seam.ratio * 10) / 10).toString() : '∞', max: seam.max })}</p>}

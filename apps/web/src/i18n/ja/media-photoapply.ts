@@ -19,7 +19,7 @@ export const mediaPhotoapply: Catalog = {
   'Cover|photo': 'カバー',
   'No cover yet|photo': 'まだカバーがありません',
   'Current cover|photo': '今のカバー',
-  'New cover': '新しいカバー',
+  'New cover': '新しい表紙',
   'Gallery #{n}': 'ギャラリー{n}番',
   'How it looks on the card': '作品カードでの見え方',
   'Will be the cover': 'カバーになります',
@@ -75,7 +75,7 @@ export const mediaPhotoapply: Catalog = {
   'Choose one photo to use it, or several to add them to the gallery together.': '1枚選ぶと作品に使えます。複数選ぶとまとめてギャラリーに追加できます。',
   // ── S5 1枚 · 複数
   '1 selected': '1枚選択中',
-  '{n} selected': '{n}枚選択中',
+  '{n} photos selected': '{n}枚選択中',
   'Not used yet': 'まだ使っていません',
   'Published version': '公開版',
   'Cropped copy': 'トリミングしたコピー',
