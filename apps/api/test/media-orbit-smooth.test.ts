@@ -79,6 +79,12 @@ describe('orbit keyframes: few, and a smooth curve through them', () => {
     }
   });
   it('is deterministic: the same input gives the same keyframes', () => { expect(JSON.stringify(kf(60, 90))).toBe(JSON.stringify(kf(60, 90))); });
+  it('a repeated input is answered from the cache with a copy: editing what you got back never changes the next answer, and a different input is solved on its own', () => {
+    const first = kf(60, 90); const want = JSON.stringify(first);
+    (first[0]!.value as { position: number[] }).position[0] = 1e9; first.pop(); first.length = 0;
+    expect(JSON.stringify(kf(60, 90))).toBe(want);
+    expect(JSON.stringify(kf(61, 90))).not.toBe(want);
+  });
   it('keeps the model in the frame on every frame between keyframes', () => {
     const k = kf(80, 75);
     for (let f = 0; f < 75; f++) { const p = cameraAt(k, f)!; const b = projectBox(p, MODEL.bounds, '9:16', 0)!; expect(b).not.toBeNull(); expect(b.x).toBeGreaterThan(0); expect(b.x + b.w).toBeLessThan(1); expect(b.y).toBeGreaterThan(0); expect(b.y + b.h).toBeLessThan(1); }

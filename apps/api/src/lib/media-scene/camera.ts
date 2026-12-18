@@ -349,9 +349,10 @@ export function fitToBox(bounds: Bounds, dir: Vec3, fov: number, aspect: MediaAs
   const minD = radius * 1.02 + 1;
   const bboxOf = (P: typeof pts, d: number, a: number, b: number): Box => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const [X, Y, Z] of P) {
-      const z = Z + d; const x = 0.5 + (0.5 * (X - a)) / (z * th), y = 0.5 - (0.5 * (Y - b)) / (z * tv);
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    // 안쪽 반복이라 구조분해 · Math.min/max 없이 (같은 값, 더 빠르다)
+    for (let i = 0; i < P.length; i++) {
+      const q = P[i]!; const z = q[2] + d; const x = 0.5 + (0.5 * (q[0] - a)) / (z * th), y = 0.5 - (0.5 * (q[1] - b)) / (z * tv);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   };
@@ -517,7 +518,10 @@ export function smoothAlong(az: number[], v: Vec3[], halfDeg: number, period: nu
   const W = A.map((_, k) => ((A[Math.min(A.length - 1, k + 1)]! - A[Math.max(0, k - 1)]!) / 2));
   return az.map((a0) => {
     let sw = 0; let x = 0, y = 0, z = 0;
-    for (let k = 0; k < A.length; k++) { const t = 1 - Math.abs(A[k]! - a0) / halfDeg; if (t <= 0) continue; const w = t * W[k]!; sw += w; x += w * V[k]![0]!; y += w * V[k]![1]!; z += w * V[k]![2]!; }
+    // A는 한쪽으로만 늘거나 줄므로 a0 ± halfDeg 안쪽 구간만 훑는다 (이분 탐색)
+    const up = A[A.length - 1]! >= A[0]!; let lo = 0, hi = A.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (up ? A[mid]! < a0 - halfDeg : A[mid]! > a0 + halfDeg) lo = mid + 1; else hi = mid; }
+    for (let k = lo; k < A.length; k++) { const dA = A[k]! - a0; if (up ? dA > halfDeg : dA < -halfDeg) break; const t = 1 - Math.abs(dA) / halfDeg; if (t <= 0) continue; const w = t * W[k]!; sw += w; x += w * V[k]![0]!; y += w * V[k]![1]!; z += w * V[k]![2]!; }
     return sw > 1e-12 ? ([x / sw, y / sw, z / sw] as Vec3) : ([...v[az.indexOf(a0)]!] as Vec3);
   });
 }
@@ -528,7 +532,21 @@ export function smoothAlong(az: number[], v: Vec3[], halfDeg: number, period: nu
  * 키프레임마다 그 둘레(앞뒤 키프레임과의 가운데까지)를 1°쯤마다 맞춰 본 가장 먼 거리 — 방향에 따라 모델 폭이 달라도 채우는 비율이 고르고, 어느 프레임에서도 fill · 자리를 넘지 않는다.
  * 키프레임마다 바라보는 점은 그 방향에서 자리 가운데로 다시 맞춘다
  */
+/**
+ * 프리셋 카메라 키프레임은 (프리셋 · 모델 윤곽 · 비율 · 길이 · 옵션 · 구도)만으로 정해지는 순수 계산이고 한 번에 수십 ms가 든다 — 같은 입력이 되풀이되면(템플릿 바꾸기 · 길이 바꾸기 · 같은 모델의 다른 제목) 다시 풀지 않고 사본을 돌려준다.
+ * 입력 전체를 키로 쓰니 값이 한 자리만 달라도 따로 푼다 (최근 것만 DIRECTION_CONFIG.orbitKeys.cacheSize개 남긴다)
+ */
+const fittedCache = new Map<string, Keyframe[]>();
 function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspect, durationFrames: number, o: CameraPresetOptions & { fill: number }, framing: CameraFraming): Keyframe[] {
+  const key = JSON.stringify([preset, bounds, aspect, durationFrames, o, framing]);
+  const hit = fittedCache.get(key);
+  if (hit) { fittedCache.delete(key); fittedCache.set(key, hit); return structuredClone(hit); }
+  const keys = solveFittedKeyframes(preset, bounds, aspect, durationFrames, o, framing);
+  fittedCache.set(key, keys);
+  while (fittedCache.size > DIRECTION_CONFIG.orbitKeys.cacheSize) fittedCache.delete(fittedCache.keys().next().value!);
+  return structuredClone(keys);
+}
+function solveFittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspect, durationFrames: number, o: CameraPresetOptions & { fill: number }, framing: CameraFraming): Keyframe[] {
   const az0 = framing.azimuthDeg ?? LEGACY_AZ0;
   const fb = framing.fitBounds ?? bounds;
   const R = framing.region ?? safeZoneRect(aspect);
@@ -676,6 +694,20 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
   return sparseSmooth(dense, Math.abs(sweep), closed ? { frames: last + 1, azDeg: 360 } : undefined);
 }
 
+/** 기울기(tan)가 달린 키프레임들의 곡선을 프레임마다 빠르게 재는 함수 (키프레임마다 일곱 값을 한 번만 구해 둔다 — cameraAt은 호출마다 다시 구한다). 값은 cameraAt과 같다 */
+function smoothEvaluator(keys: Keyframe[]): (frame: number) => CameraPose {
+  const n = keys.length; const ch: Chan[] = [];
+  keys.forEach((k, i) => ch.push(i ? unwrapAz(chanOf(k.value as CameraPose), ch[i - 1]![5]) : chanOf(k.value as CameraPose)));
+  return (frame) => {
+    if (frame <= keys[0]!.frame) return poseOfChan(ch[0]!); if (frame >= keys[n - 1]!.frame) return poseOfChan(ch[n - 1]!);
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (keys[mid]!.frame <= frame) lo = mid; else hi = mid; }
+    const a = keys[lo]!, b = keys[hi]!; const ya = ch[lo]!, yb = ch[hi]!; const h = b.frame - a.frame; const u = (frame - a.frame) / h; const u2 = u * u, u3 = u2 * u;
+    const out = [0, 0, 0, 0, 0, 0, 0] as Chan;
+    for (let c = 0; c < 7; c++) out[c] = (2 * u3 - 3 * u2 + 1) * ya[c]! + (u3 - 2 * u2 + u) * h * a.tan![c]! + (-2 * u3 + 3 * u2) * yb[c]! + (u3 - u2) * h * b.tan![c]!;
+    return poseOfChan(out);
+  };
+}
+
 /**
  * 촘촘히 뽑은 매끈한 경로(dense)에서 듬성한 키프레임을 고른다 (curve 'smooth'로 이으면 거의 같은 경로): 처음 · 끝에서 시작해 곡선과 가장 어긋난 프레임에 키프레임을 하나씩 더한다 —
  * 어긋남 = 위치 · 바라보는 점의 거리 비율, 그리고 곡선이 요구 거리보다 가까워진 만큼 (모델이 fill을 넘지 않게 3배로). 한도(orbitKeys.fitTolerance)를 넘지 않거나 키프레임이 한 바퀴당 perTurn개(+2)에 이르면 멈춘다
@@ -684,14 +716,14 @@ function sparseSmooth(dense: Keyframe[], sweepDeg: number, wrap?: { frames: numb
   const K = DIRECTION_CONFIG.orbitKeys; const n = dense.length; if (n <= 2) return withSmoothTangents(dense);
   const cap = Math.max(2, Math.min(n, Math.max(K.minKeys, Math.ceil((sweepDeg / 360) * K.perTurn) + 2)));
   const pick = new Set<number>([0, n - 1]);
-  const err = (keys: Keyframe[], k: Keyframe) => {
-    const q = cameraAt(keys, k.frame)!; const v = k.value as CameraPose; const d = Math.max(1e-9, length(sub(v.position, v.target)));
+  const err = (at: (frame: number) => CameraPose, k: Keyframe) => {
+    const q = at(k.frame); const v = k.value as CameraPose; const d = Math.max(1e-9, length(sub(v.position, v.target)));
     const dq = length(sub(q.position, q.target));
     return Math.max(length(sub(q.position, v.position)) / d, length(sub(q.target, v.target)) / d, (3 * Math.max(0, d - dq)) / d);
   };
   const build = (set: Set<number>) => withSmoothTangents(dense.filter((_, i) => set.has(i)), wrap);
   /** 키프레임 집합의 가장 어긋난 프레임과 그 어긋남 */
-  const worstOf = (set: Set<number>) => { const keys = build(set); let worst = 0, at = -1; dense.forEach((k, i) => { if (set.has(i)) return; const e = err(keys, k); if (e > worst) { worst = e; at = i; } }); return { keys, worst, at }; };
+  const worstOf = (set: Set<number>) => { const keys = build(set); const ev = smoothEvaluator(keys); let worst = 0, at = -1; dense.forEach((k, i) => { if (set.has(i)) return; const e = err(ev, k); if (e > worst) { worst = e; at = i; } }); return { keys, worst, at }; };
   for (;;) {
     const w = worstOf(pick);
     if (pick.size >= cap || w.at < 0 || w.worst <= K.fitTolerance) {
