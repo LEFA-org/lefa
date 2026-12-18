@@ -195,3 +195,5 @@ import { mediaTplV3Loop } from './ko/media-tplv3-loop'; Object.assign(ko, mediaT
 import { mediaTplv3Cinematic } from './ko/media-tplv3-cinematic'; Object.assign(ko, mediaTplv3Cinematic); // Media Lab 템플릿 개편 S9: Cinematic (3D 템플릿 · 구간 · 필요한 것)
 import { mediaTplv3Detail } from './ko/media-tplv3-detail'; Object.assign(ko, mediaTplv3Detail); // Media Lab 템플릿 개편 S12: Detail Edit (3D 템플릿 · 구간 · 필요한 것)
 import { mediaTplv3Instructions } from './ko/media-tplv3-instructions'; Object.assign(ko, mediaTplv3Instructions); // Media Lab 템플릿 개편 S13: Instructions Teaser (3D 템플릿 · 구간 · 필요한 것 · 끝맺는 문구 후보)
+import { mediaImgLight } from './ko/media-imglight';
+Object.assign(ko, mediaImgLight);

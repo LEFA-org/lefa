@@ -20,7 +20,7 @@ import { StylePicker } from '@/components/media/StylePicker';
 import { AssetUploadButton, useAssetUpload } from '@/components/media/AssetUpload';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
-import { LightingSelect } from '@/components/media/editor/LightingControls';
+import { LightingRows } from '@/components/media/editor/LightingControls';
 import { RetouchBody, retouchSummary } from './retouch-panel';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
@@ -296,17 +296,14 @@ export function BackgroundPicker({ sh }: { sh: Shell }) {
   </>;
 }
 
-/** 이미지의 조명 한 줄 (3D 모델 소스일 때만): 프리셋 — 영상 Scene 패널과 같은 LightingSelect, 같은 environment.lighting */
+/** 이미지의 조명 (3D 모델 소스일 때만): 프리셋 · 밝기 · 빛 방향 · 되돌리기 — 영상 Scene 패널과 같은 LightingRows, 같은 environment.lighting (F-L1) */
 function ImageLighting({ sh }: { sh: Shell }) {
-  const { t, s, edit } = sh;
+  const { s, edit } = sh;
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
   const scene = s.scenes.find((x) => x.kind === 'model');
   if (!scene) return null;
   return (
-    <div className="lf-mi-row">
-      <label htmlFor={`${uid}-light`}>{t('Lighting')}</label>
-      <LightingSelect id={`${uid}-light`} scene={scene} update={(patch, key) => edit((x) => updateScene(x, scene.id, patch), key)} />
-    </div>
+    <LightingRows id={`${uid}-light`} scene={scene} layout="stacked" update={(patch, key) => edit((x) => updateScene(x, scene.id, patch), key)} />
   );
 }
 
