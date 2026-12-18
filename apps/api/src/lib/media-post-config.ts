@@ -14,7 +14,7 @@ export const POST_CONFIG = {
    * - cellFrac: 입자 한 칸의 크기 = 짧은 변 × 이 값 (1080짜리 짧은 변에서 약 1.5화소). 해상도가 달라도 입자 모양이 같다
    * - holdFrames: 같은 그레인을 몇 프레임 유지할지 (1 = 매 프레임 바뀜). 올리면 파일 크기가 줄지만 "떨림"이 느려진다
    */
-  grain: { tilePx: 256, poolSize: 6, cellFrac: 1 / 720, maxAlpha: 0.3, holdFrames: 1 },
+  grain: { tilePx: 256, poolSize: 6, cellFrac: 1 / 720, maxAlpha: 0.15, holdFrames: 1 },
   /**
    * 플래시: 장면이 바뀌는 순간(둘째 장면부터 장면 시작 프레임)에 흰색이 순간 덮였다 사라진다.
    * 시작 attackS 전부터 올라 시작 프레임에서 가장 세고, decayS 동안 줄어든다. 강도 1일 때 최대 흰색 불투명도 = peak. TBD

@@ -62,7 +62,7 @@ export const CINEMATIC_CONFIG = {
 export const CINEMATIC_MOOD_SPECS: Record<CinematicMood, CinematicMoodSpec> = {
   // Midnight: 검은 배경 · 강한 림. 어둠에서 모서리에만 빛이 스치다 Hero에서 스튜디오 빛이 켜진다
   midnight: {
-    background: 'studio_dark', speed: 1, post: { vignette: 0.35, grain: 0.2 }, elevationShift: 0,
+    background: 'studio_dark', speed: 1, post: { vignette: 0.35, grain: 0.1 }, elevationShift: 0,
     light: {
       glimpse: { preset: 'dramatic', from: 0.05, to: 0.35, azimuthDeg: 25, warmth: -0.2 },
       macro: { preset: 'dramatic', from: 0.35, to: 0.9, azimuthDeg: 25, warmth: -0.1 },
@@ -88,7 +88,7 @@ export const CINEMATIC_MOOD_SPECS: Record<CinematicMood, CinematicMoodSpec> = {
   },
   // Motorsport: 강한 대비 · 빠른 카메라. 따뜻한 하드 라이트가 처음부터 끝까지, 낮은 시점
   motorsport: {
-    background: 'studio_dark', speed: 1.5, post: { vignette: 0.5, grain: 0.35 }, elevationShift: -3,
+    background: 'studio_dark', speed: 1.5, post: { vignette: 0.5, grain: 0.18 }, elevationShift: -3,
     light: {
       glimpse: { preset: 'dramatic', from: 0.06, to: 0.75, azimuthDeg: 40, warmth: 0.25 },
       macro: { preset: 'dramatic', from: 0.75, to: 1.25, azimuthDeg: 40, warmth: 0.25 },
