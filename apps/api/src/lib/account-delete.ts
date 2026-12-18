@@ -4,7 +4,7 @@
 // 주문이 users를 가리키므로 users 행은 빈 껍데기로 남는다 (메일은 풀어 줘서 같은 메일로 다시 가입할 수 있다)
 import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { MEDIA_LAB_EVENT_KINDS } from '@lefa/db';
+import { MEDIA_LAB_EVENT_KINDS, PHOTO_EVENT_KINDS } from '@lefa/db';
 import { db } from './db';
 import { NO_PASSWORD } from './google';
 import { remove } from './storage';
@@ -79,6 +79,9 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from media_outputs where owner_id = ${userId}`);
     // 내보내기 작업 줄은 남지만(이번 달 사용량 · 통계) 얼린 스냅샷(글자 · 장면 — 0061)은 지운다
     await tx.execute(sql`update media_jobs set snapshot = null, snapshot_hash = null where user_id = ${userId}`);
+    // Photo Mode 촬영 결과 (0066 — 사진 파일은 아래 media와 함께 지워진다) · 촬영 이벤트 기록
+    await tx.execute(sql`delete from photo_results where owner_id = ${userId}`);
+    await tx.execute(sql`delete from analytics_events where owner_id = ${userId} and kind in (${sql.join(PHOTO_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)})`);
     // 브랜드 프리셋 (ML-105 — 로고 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from brand_presets where owner_id = ${userId}`);
     // 영상 엔딩의 짧은 주소 (ML-106 — 작품을 지우면 함께 지워지지만, 남는 줄이 없게 직접)

@@ -7,6 +7,8 @@ import { CLIENT_KINDS, eventContext, isUuid, publicTargetOwner, recordEvent } fr
 import { dayKey } from '@api/lib/analytics-normalize';
 import { isMediaClientKind, ownMediaProject, parseMediaClientEvent } from '@api/lib/media-events';
 import { LIMITS, rateLimited, requestIp } from '@api/lib/limits';
+import { isPhotoClientKind, ownPhotoWork, parsePhotoClientEvent } from '@api/lib/photo-events';
+import { photoModeOn } from '@api/lib/photo-mode';
 
 // POST /api/events — 브라우저가 남기는 이벤트 (landing_view · share_clicked · external_link_clicked · parts_exported · media_downloaded ·
 // Media Lab의 media_opened · media_entry_clicked · preview_played · project_reopened — lib/media-events).
@@ -30,6 +32,8 @@ export async function POST(req: Request) {
   const kind = body.kind as AnalyticsEventKind;
   if (typeof kind !== 'string' || !CLIENT_KINDS.has(kind)) return bad('That event kind isn’t accepted here.');
   const t = body.target;
+  const photo = isPhotoClientKind(kind) ? (photoModeOn() ? parsePhotoClientEvent(body) : { error: 'That event kind isn’t accepted here.' }) : null;
+  if (photo && 'error' in photo) return bad(photo.error);
   const media = isMediaClientKind(kind) ? parseMediaClientEvent(body) : null;
   if (media && 'error' in media) return bad(media.error);
   if (!media && t != null && (typeof t !== 'object' || !['project', 'post', 'profile'].includes(String(t.kind)) || !isUuid(t.id))) return bad('That target isn’t valid.');
@@ -45,6 +49,12 @@ export async function POST(req: Request) {
   const target = t ? { kind: t.kind as AnalyticsTargetKind, id: t.id as string } : null;
 
   if (kind === 'landing_view') { await recordEvent(common, ctx); return done(); }
+  if (photo) {
+    // Photo Mode: 로그인한 창작자 본인의 일만, 작품은 본인 것일 때만 — 아니면 받은 척 204
+    if (!viewer || !(await ownPhotoWork(viewer.id, photo.projectId))) return done();
+    await recordEvent({ kind, ownerId: viewer.id, viewerId: viewer.id, target: { kind: 'project', id: photo.projectId }, detail: photo.detail }, ctx);
+    return done();
+  }
   if (media) {
     // Media Lab: 로그인한 창작자 본인의 일만. 프로젝트는 본인 것일 때만 (다시 열기는 만든 날이 오늘보다 앞일 때만) — 아니면 받은 척 204
     if (!viewer) return done();
