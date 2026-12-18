@@ -35,7 +35,7 @@ export function PreviewMedia({ media, asset, playing, fps, aspect }: { media: Me
     ? { inset: 'auto', left: `${(placed.x / dst.w) * 100}%`, top: `${placed.y * 100}%`, width: `${(placed.w / dst.w) * 100}%`, height: `${placed.h * 100}%`, maxWidth: 'none', maxHeight: 'none', objectFit: 'fill' }
     : { transform: `scale(${media?.zoom ?? 1})`, objectFit: media?.fit === 'fit' ? 'contain' : 'cover' };
   if (!url || !media) return <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{t('No photo or video in this scene')}</span>;
-  const inBox = (el: ReactNode) => (box ? <span className="lf-mle-preview__box" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} data-testid="preview-media-box">{el}</span> : el);
+  const inBox = (el: ReactNode) => (box ? <span className="lf-mle-preview__mbox" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} data-testid="preview-media-box">{el}</span> : el);
   if (asset?.kind === 'video' && media.video) return inBox(<PreviewVideo src={url} poster={asset.poster ?? null} seconds={media.video.seconds} muted={media.video.muted} rate={media.video.rate ?? 1} playing={playing} fps={fps} style={style} onSize={(w, h) => setDims({ id: url, w, h })} />);
   return inBox(<img ref={imgRef} src={url} alt="" className="lf-mle-preview__media" style={style} onLoad={(e) => setDims({ id: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />);
 }
