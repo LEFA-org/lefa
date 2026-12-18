@@ -62,6 +62,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'exploded-view': [1],
   // Infinite Loop (S4): 장면 길이는 루프 전체가 정한다 (리듬 가중치 없음)
   'infinite-loop': [],
+  // Satisfying Build (S10): 조립이 이어지는 Build 장면이 분위기 장면
+  'satisfying-build-v2': [0],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
 };
@@ -323,7 +325,7 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     if (buildFirst !== undefined) dir.buildFirst = buildFirst;
     if (tourLayout) dir.tourLayout = tourLayout;
     // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
-    if (slug === 'infinite-loop' && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
+    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }

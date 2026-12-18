@@ -4,6 +4,7 @@
 // 그리고 찾은 고장마다 하나씩: 템플릿 바꾸기의 글자, 긴 모델 끝에서 본 맞춤, 스타일의 디테일 고도, 빈 모습, 작은 모델의 분해, 아주 짧은 디렉터 영상. 순수, 브라우저 · DB 없음
 import { describe, expect, it } from 'vitest';
 import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_SLUGS } from '../src/lib/media-direction-config';
+import { BUILD_CONFIG, BUILD_SLUG } from '../src/lib/media-build-config';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { previewTemplateSwitch, setLength, setMusic, setShown } from '../src/lib/media-quick';
 import { applyStyle, previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
@@ -71,7 +72,9 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
   for (const w of v.warnings) out.push(`warning ${w.code} ${w.path}`);
   const scenes = sortedScenes(s.scenes);
   if (scenes.reduce((n, sc) => n + sc.durationFrames, 0) !== s.durationFrames) out.push('scene lengths do not add up');
-  if (seconds !== null && s.durationFrames !== secondsToFrames(seconds, s.fps)) out.push(`length ${s.durationFrames} instead of ${secondsToFrames(seconds, s.fps)}`);
+  // Satisfying Build는 길이가 12초로 정해져 있다 (Infinite Loop처럼 — 프로젝트의 길이를 따르지 않는다)
+  const want = s.templateSlug === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : seconds; // 사진만 있는 프로젝트는 사진 장면 계획이라 길이를 따른다
+  if (want !== null && s.durationFrames !== secondsToFrames(want, s.fps)) out.push(`length ${s.durationFrames} instead of ${secondsToFrames(want, s.fps)}`);
   const b = k.model?.bounds ?? { min: [-128, 0, -128], max: [128, 320, 128] } as Bounds;
   const ctx = k.model ? { models: { model: k.model } } : {};
   if (!k.hasModel && scenes.some((sc) => sc.kind === 'model')) out.push('a photo-only project has a 3D scene');
@@ -122,7 +125,7 @@ describe('template matrix', () => {
       const sc = snap.scenes.map((x) => x.name);
       if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * (6 + 4) * 4 * 3); // 템플릿 6개 (템플릿 통합 B + Exploded View + Cinematic) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
+    expect(n).toBe(KINDS.length * (7 + 4) * 4 * 3); // 템플릿 7개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 
@@ -148,14 +151,15 @@ describe('template matrix', () => {
       for (const to of SLUGS) {
         const r = previewTemplateSwitchStyled(s, to, { hasBuildSteps: stepsOf(k.model), model: k.model });
         const tag = `${k.id} ${aspect} ${from}→${to}`;
-        for (const p of problems(r.snapshot, k, to === 'cinematic' && from !== 'cinematic' ? 18 : 20)) if (!p.includes('my-note')) bad.push(`${tag}: ${p}`);
+        const was = from === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : 20; // 12초로 정해진 템플릿에서 바꾸면 그 길이가 이어진다
+        // Cinematic은 길이를 사람이 정하지 않았으면(20초 · 옛 템플릿의 기본 길이) 자기 길이 18초를 따른다 (S9 후속)
+        const ownLen = to === 'cinematic' && from !== 'cinematic';
+        for (const p of problems(r.snapshot, k, ownLen ? 18 : to === BUILD_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
         const mine = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'my-note');
         if (JSON.stringify(mine) !== JSON.stringify(own)) bad.push(`${tag}: own text changed`);
         if (!r.kept.includes('text') || !r.kept.includes('music')) bad.push(`${tag}: kept ${r.kept.join(',')}`);
         // 고치지 않은 템플릿 글자는 새 템플릿의 때로 (사람 글자 · 음원만 빼고 새로 만든 것과 같다)
-        // Cinematic은 길이를 사람이 정하지 않았으면(20초) 자기 길이 18초를 따른다 (S9 후속)
-        const secs = to === 'cinematic' && from !== 'cinematic' ? 18 : 20;
-        const fresh = build(to, k, aspect, secs).snapshot;
+        const fresh = build(to, k, aspect, ownLen ? 18 : was).snapshot;
         const texts = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.id !== 'my-note').map((c) => `${c.text?.binding}:${c.startFrame}+${c.durationFrames}`).sort();
         if (JSON.stringify(texts(r.snapshot)) !== JSON.stringify(texts(fresh))) bad.push(`${tag}: template text not moved to the new template`);
       }

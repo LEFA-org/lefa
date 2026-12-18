@@ -29,6 +29,8 @@ export type ExportCheckInput = {
   closingLine?: { chars: number; max: number };
   /** 루프 템플릿(Infinite Loop)의 영상 내보내기: hitch = 이음새가 끊겨 보인다 (엔딩을 붙이거나 이음새 검사가 실패) · ending = 엔딩 카드를 붙인다 */
   loop?: { hitch: boolean; ending: boolean };
+  /** Satisfying Build의 영상 내보내기: 부품 순서가 실제 조립 단계가 아니라 연출용이라는 안내 한 줄 (정보 — 막지 않고 경고도 아니다) */
+  staged?: boolean;
   /** 3D 모델이 없는 프로젝트(사진 · 영상만)는 null */
   model: { version: number; lockedVersion: number | null; newerVersionExists: boolean } | null;
   /** present = 소리가 나는 음원 클립이 하나라도 있다 (숨긴 트랙 · 끈 클립 · 소리 0은 빼고 — 내보내기 믹스와 같은 기준). 있으면 권리 확인 · 음원 인코딩이 필요하다 */
@@ -49,7 +51,7 @@ export const MAX_CLIP_PIXELS = 3840 * 2160;
 export type CheckState = 'ok' | 'warn' | 'error';
 export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
 export type CheckAction = { kind: CheckActionKind; label: string; targetId?: string; value?: string };
-export type CheckId = 'files' | 'safe_zone' | 'closing_line' | 'loop_seam' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
+export type CheckId = 'files' | 'safe_zone' | 'closing_line' | 'loop_seam' | 'staged_build' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
 export type CheckItem = {
   /** 'files' · 'safe_zone'은 대상마다 하나씩이라 'files:<assetId>' · 'safe_zone:<textId>' */
   id: string;
@@ -165,6 +167,13 @@ function loopChecks(i: ExportCheckInput): CheckItem[] {
     detail: l.ending ? 'The ending card comes after the last frame, so the end doesn’t lead into the start. Turn the ending off to keep the loop.' : 'The last frame jumps to the first. Try Orbit, or make the move shorter.', params: {} }];
 }
 
+/** 연출용 조립 순서 (Satisfying Build): 영상의 부품 순서는 보여 주려고 만든 순서이지 실제 조립 단계가 아니다 — 설명서로 오해하지 않게 정보 한 줄. state는 ok(경고가 아니다) */
+function stagedChecks(i: ExportCheckInput): CheckItem[] {
+  if (!i.staged) return [];
+  return [{ id: 'staged_build', check: 'staged_build', state: 'ok', title: 'The parts go together in a staged order',
+    detail: 'This order is made for the video. It isn’t your model’s real build steps.', params: {} }];
+}
+
 function browserCheck(i: ExportCheckInput, hasModel: boolean): CheckItem {
   const c = i.capability; const f = i.requested.format;
   const base = { id: 'browser', check: 'browser' as const };
@@ -268,6 +277,7 @@ export function runExportChecks(i: ExportCheckInput): ExportCheckResult {
     ...safeZoneChecks(i),
     ...closingLineChecks(i),
     ...(video ? loopChecks(i) : []),
+    ...(video ? stagedChecks(i) : []),
     browserCheck(i, hasModel),
     ...(i.model ? [modelCheck(i.model)] : []),
     ...(video ? [musicCheck(i.audio)].filter((x): x is CheckItem => !!x) : []),

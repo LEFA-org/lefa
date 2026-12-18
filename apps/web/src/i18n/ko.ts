@@ -189,5 +189,6 @@ Object.assign(ko, mediaTplv3Gallery);
 import { mediaTplv3Shell } from './ko/media-tplv3-shell';
 Object.assign(ko, mediaTplv3Shell);
 import { mediaTplv3Exploded } from './ko/media-tplv3-exploded'; Object.assign(ko, mediaTplv3Exploded); // Media Lab 템플릿 개편 S3: Exploded View (3D 템플릿 · Variant · 구간)
+import { mediaTplv3Build } from './ko/media-tplv3-build'; Object.assign(ko, mediaTplv3Build); // Media Lab 템플릿 개편 S10: Satisfying Build (Variant · 구간 · 점검)
 import { mediaTplV3Loop } from './ko/media-tplv3-loop'; Object.assign(ko, mediaTplV3Loop); // Media Lab 템플릿 개편 S4: Infinite Loop — 템플릿 카드 · Loop 묶음 · 루프 점검 · 내보내기 엔딩 안내
 import { mediaTplv3Cinematic } from './ko/media-tplv3-cinematic'; Object.assign(ko, mediaTplv3Cinematic); // Media Lab 템플릿 개편 S9: Cinematic (3D 템플릿 · 구간 · 필요한 것)
