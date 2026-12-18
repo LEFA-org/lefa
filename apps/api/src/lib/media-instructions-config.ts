@@ -41,8 +41,6 @@ export const INSTRUCTIONS_CONFIG = {
   build: { share: 0.2, maxParts: 120, from: 0.05, to: 0.9, distanceStuds: 40, dimOthers: 0 },
   /** 표지 장면의 느린 확대 (장면의 줌 시작 · 끝) */
   coverZoom: { from: 1, to: 1.06 },
-  /** 효과음: 템플릿 기본 켬 (조립 장면에 결합음) */
-  sfx: true,
   /** 끝맺는 문구가 이보다 길면 템플릿이 만들 때 잘라 쓴다 (코드포인트). 사람이 칸에 쓴 글은 ENDING_CONFIG.lineMaxChars가 따로 본다. TBD */
   ctaMaxChars: 48,
 } as const;

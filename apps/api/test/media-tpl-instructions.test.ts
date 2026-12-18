@@ -45,7 +45,7 @@ describe('Instructions Promo (new): the template', () => {
     expect(t.durationS).toBe(15); expect(t.scenes).toHaveLength(6); expect(t.scenes.reduce((n, x) => n + x.seconds, 0)).toBeCloseTo(15, 6);
     expect(t.purpose).toBe('instructions'); expect(t.listed).toBe('v3'); expect(t.modelInfo).toBe(true);
     expect(t.needs.filter((n) => !n.optional).map((n) => n.kind)).toEqual(['model']);
-    expect(meta.defaults).toMatchObject({ atmosphere: 'pure', feel: 'balanced', sfx: true });
+    expect(meta.defaults).toMatchObject({ atmosphere: 'pure', feel: 'balanced' }); expect(meta.defaults.sfx).toBeUndefined();
     expect(meta.skipChecks).toEqual(['rhythm']); expect(meta.outroDefault).toBe('on');
     // 화면 이름은 옛 Instructions Promo와 겹치지 않는다 (토스트 · 레일의 이름 찾기가 둘을 함께 잡지 않게)
     expect(t.name).not.toContain('Instructions Promo');
@@ -248,6 +248,14 @@ describe('Instructions Promo: Mood, Feel and switching', () => {
     for (const [mood, colour] of [['midnight', '#ffffff'], ['pure', '#161616'], ['motorsport', '#ffffff']] as const) {
       const r = applyAtmosphere(s, mood); if (!r.ok) throw new Error(mood);
       expect(colours(r.snapshot), mood).toEqual([colour]);
+    }
+    // 같은 규칙이 Cinematic · Hero Reveal에도 (밝은 배경 = 검정, 어두운 배경 = 흰색)
+    for (const slug of ['cinematic', 'hero-reveal'] as const) {
+      const base = buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'T', creator: 'C', partCount: 50, model: STEPS, hasBuildSteps: true }).snapshot;
+      for (const [mood, colour] of [['midnight', '#ffffff'], ['pure', '#161616'], ['motorsport', '#ffffff']] as const) {
+        const r = applyAtmosphere(base, mood); if (!r.ok) throw new Error(mood);
+        expect(colours(r.snapshot), `${slug} ${mood}`).toEqual([colour]);
+      }
     }
     // 사람이 고른 글자색은 그대로
     const firstId = textClips(s)[0]!.id;

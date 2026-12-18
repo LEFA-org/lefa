@@ -265,7 +265,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     slug: INSTRUCTIONS_SLUG, name: 'Instructions Teaser', tagline: 'Show off the build, then point to your instructions.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
     description: 'Opens on the finished model, moves in on a few details, shows part of the real build steps if your model has them, then your cover, the part count and size, and a line that points to your instructions. Only what you have is shown: nothing is made up.',
     purpose: 'instructions', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: INSTRUCTIONS_CONFIG.seconds.total, background: 'studio_light',
-    defaults: { atmosphere: 'pure', feel: 'balanced', sfx: INSTRUCTIONS_CONFIG.sfx },
+    defaults: { atmosphere: 'pure', feel: 'balanced' }, // 효과음은 꺼짐 — 주인 결정(2026-12-18): 켜는 템플릿은 Cinematic · Satisfying Build · Exploded View뿐
     scenes: [
       { name: 'Hero', seconds: INSTRUCTIONS_CONFIG.seconds.hero, summary: 'The finished model, at its best.' },
       { name: 'Close-ups', seconds: INSTRUCTIONS_CONFIG.seconds.detail * INSTRUCTIONS_CONFIG.detailCuts, summary: 'Moves in on the main details.' },

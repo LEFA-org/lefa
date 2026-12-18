@@ -1,7 +1,7 @@
 // Media Lab 템플릿 개편 S13 · Instructions Promo — 카드 이름은 "Instructions Teaser" (MEDIA_TEMPLATES_V3): 샘플 3D 모델 프로젝트 → 갤러리에서 고르면 15초 · 장면은 Hero로 시작해 "Get the instructions"로 끝남 →
 // 있는 정보만 보인다(샘플 모델은 표지 사진이 없다 → Cover 장면이 없고 클로즈업이 대신하며, Build 장면은 조립 단계가 있을 때만 있고 그 안의 조립 트랙은 실제 단계(step:N)만 가리킨다) →
 // Make it yours › Text › Closing line의 "Quick lines" 칩이 끝맺는 문구(Get the instructions · Build it yourself · Available on Rebrickable · Free instructions available · Link in bio)를 바꾼다 →
-// Mood 셋(Midnight · Pure · Motorsport)이 배경을 바꾼다 → 끝까지 내보내기(영상 15초 + 크레딧 카드 · 효과음 소리 트랙) → axe(다크 · 라이트) · 휴대폰 390px(가로 스크롤 없음 · 44px).
+// Mood 셋(Midnight · Pure · Motorsport)이 배경을 바꾼다 → 끝까지 내보내기(영상 15초 + 크레딧 카드 · 소리 트랙 없음 — 효과음 기본 꺼짐) → axe(다크 · 라이트) · 휴대폰 390px(가로 스크롤 없음 · 44px).
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)으로 돈다. 3D 샘플 모델이 필요하다(e2e:isolated가 LITOR_PACK_BIN으로 시드한다).
 // 꺼진 모습(MEDIA_TEMPLATES_V3 꺼짐)은 별도 서버가 필요해 API 단위 테스트(media-tpl-instructions)가 잠근다
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -16,7 +16,7 @@ import { findSmallTargets, toSource, sourceContinue, phoneTab } from '../lib.mjs
 
 const SLUG = 'instructions-promo';
 export default {
-  name: 'Media Lab Instructions Teaser: the gallery card makes a 15 s project that starts with the Hero and ends with the instructions line, only information that exists is shown (no cover photo → no Cover scene), the Quick lines chips change the closing line, the Moods change the look, the export ends with a 15 s video and a sound-effects track, phone 390px',
+  name: 'Media Lab Instructions Teaser: the gallery card makes a 15 s project that starts with the Hero and ends with the instructions line, only information that exists is shown (no cover photo → no Cover scene), the Quick lines chips change the closing line, the Moods change the look, the export ends with a 15 s video (no sound track — effects are off by default), phone 390px',
   tags: ['media', 'studio', 'a11y', 'mobile', 'tplv3'],
   async run({ b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0' || process.env.E2E_TPL_V3 === '0') return; // 꺼진 모습은 API 단위 테스트
@@ -187,13 +187,12 @@ export default {
       const info = readMedia(new Uint8Array(await readFile(file)));
       expect(info?.format === 'mp4', `the export is not an MP4: ${JSON.stringify(info)}`);
       expect(Math.abs((info.durationSec ?? 0) - (15 + OUTRO_CONFIG.seconds)) < 0.3, `the video is ${info.durationSec}s, not 15 s + the ${OUTRO_CONFIG.seconds} s ending card`);
-      expect(!!info.audio && info.audio.channels === 2, `the export has no stereo sound-effects track: ${JSON.stringify(info.audio)}`);
+      expect(!info.audio, `the export has a sound track although sound effects are off by default: ${JSON.stringify(info.audio)}`); // 효과음 기본 꺼짐 (주인 결정 2026-12-18)
       const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', file], { encoding: 'utf8' });
       if (probe.status === 0) {
         const streams = JSON.parse(probe.stdout).streams;
-        const au = streams.find((s) => s.codec_type === 'audio'); const vi = streams.find((s) => s.codec_type === 'video');
-        expect(!!au && !!vi && Math.abs(Number(au.duration) - Number(vi.duration)) < 0.2, `ffprobe streams: ${probe.stdout}`);
-      } else console.log('ffprobe is not available — the audio length check was skipped');
+        expect(!streams.some((s) => s.codec_type === 'audio') && streams.some((s) => s.codec_type === 'video'), `ffprobe streams: ${probe.stdout}`);
+      } else console.log('ffprobe is not available — the stream check was skipped');
 
       // 5. 라이트 · 휴대폰 390px (칩은 44px 이상, 가로 스크롤 없음)
       const light = await open('light', { width: 1440, height: 900 });
