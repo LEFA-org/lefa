@@ -6,7 +6,9 @@ export type PhotoBeaconDetail = { stage?: 'open' | 'composition' | 'render' | 's
 
 export function sendPhotoEvent(kind: PhotoBeacon, workId: string, detail?: PhotoBeaconDetail) {
   try {
-    const body = { kind, target: { kind: 'project', id: workId }, ...(detail ? { detail } : {}) };
+    // 서버는 code를 소문자 · 숫자 · _ 24자 안으로만 받는다 (SAVE_FAILED → save_failed)
+    const d = detail?.code ? { ...detail, code: detail.code.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 24) } : detail;
+    const body = { kind, target: { kind: 'project', id: workId }, ...(d ? { detail: d } : {}) };
     void fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
   } catch { /* 세지 못해도 간다 */ }
 }
