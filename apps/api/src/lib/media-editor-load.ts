@@ -28,6 +28,6 @@ export async function loadEditorData(v: Viewer, projectId: unknown) {
   const [work] = await db.execute(sql`select pr.category, pr.tags from media_project_assets a join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id
     where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1`) as unknown as { category: string; tags: string[] }[];
   const styleHints = { category: work?.category || null, tags: work?.tags ?? [] };
-  // brands: "Apply brand" (내 프리셋)
+  // brands: "Use this kit" (내 프리셋)
   return { project, state: projectState(project, healthOf(project)), snapshot, revision, stored, issues, files, brands: await listBrands(v.id), styleHints };
 }

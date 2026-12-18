@@ -23,7 +23,7 @@ import { useShellContext, type Shell } from './useShell';
 import { TemplateGalleryContent, templateMemo } from './gallery';
 import { MovedNote } from './moved-note';
 import { LoopBody, hasLoopGroup } from './loop-section';
-import { AspectPicker, StoryboardPart } from './template-parts';
+import { AspectPicker, FrontRow, StoryboardPart } from './template-parts';
 import { sceneName } from '@/lib/media/scene-name';
 import { TourBody, TourPicker, hasTourGroup } from './tour-section';
 import { BackgroundPicker, BuildBody, DetailsBody, FormatBody, LogoBit, ModelCard, SoundBody, WordsBody, hasBuildGroup } from './makeit';
@@ -53,7 +53,7 @@ const MOOD_DESC: Record<AtmosphereSlug, string> = {
 };
 const FEEL_NAME: Record<FeelSlug, string> = { calm: 'Smooth', balanced: 'Dynamic', bold: 'Aggressive' };
 const FEEL_DESC: Record<FeelSlug, string> = { calm: 'Slow, gentle camera moves.', balanced: 'Lively camera moves.', bold: 'Big, fast camera moves.' };
-const TITLE: Record<V3Id, string> = { look: 'Look', motion: 'Motion', highlights: 'Highlights', sound: 'Audio', branding: 'Branding', words: 'Text', format: 'Format', details: 'Details' };
+const TITLE: Record<V3Id, string> = { look: 'Look', motion: 'Motion', highlights: 'Highlights', sound: 'Audio', branding: 'Logo & ending', words: 'Text', format: 'Format', details: 'Details' };
 const ICON: Record<V3Id, ReactNode> = {
   look: <Palette size={20} />, motion: <Activity size={20} />, highlights: <Crosshair size={20} />, sound: <Music size={20} />, branding: <Stamp size={20} />,
   words: <Type size={20} />, format: <RectangleHorizontal size={20} />, details: <SlidersHorizontal size={20} />,
@@ -79,10 +79,11 @@ const SUM: Record<V3Id, (sh: Shell) => string | null> = {
     const m = musicOf(s); const sfx = sfxOf(s);
     return [m ? files[m]?.name || t('Music') : t('No music'), TPLV3_SHELL_CONFIG.sfxEngineReady ? ((sfx?.on ?? true) ? t('effects on') : t('effects off')) : null].filter(Boolean).join(' · ');
   },
-  branding: ({ t, s }) => `${s.brand?.name ?? t('No brand')} · ${outroDefaultOn(s.templateSlug) ? t('ending on') : t('ending off')}`,
+  // 실제 값: 저장한 키트를 입혔으면 그 이름, 아니면 로고가 있나 (없어도 영상은 만들어진다)
+  branding: ({ t, s, p }) => `${s.brand?.name ?? (p.assets.some((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ? t('Your logo') : t('No logo yet'))} · ${outroDefaultOn(s.templateSlug) ? t('ending on') : t('ending off')}`,
   words: (sh) => (sh.s.work.title ? [sh.s.work.title, sh.s.work.creator].filter(Boolean).join(' · ') : sh.t('None')),
   format: ({ t, s }) => { const tpl = findTemplate(s.templateSlug ?? ''); const n = Math.round((s.durationFrames / s.fps) * 10) / 10; return `${s.aspect} · ${tpl && tpl.durationS === n ? t('{n} s (template length)', { n }) : t('{n} s', { n })}`; },
-  details: ({ t, s }) => (s.scenes.some((sc) => sc.kind === 'model') ? t('front side set') : t('Photos, a logo or other details.')),
+  details: ({ t, s }) => (s.scenes.some((sc) => sc.kind === 'model') ? t('Camera path and photos') : t('Photos, a logo or other details.')),
 };
 /** 사람이 이 묶음에서 직접 고른 값이 있나 (머리글 아이콘의 점 — 템플릿 추천에는 점이 없다) */
 const CHOSE: Partial<Record<V3Id, (s: ProjectSnapshot) => boolean>> = {
@@ -234,21 +235,15 @@ function AudioBody({ sh }: { sh: Shell }) {
   );
 }
 
-/* ── Branding (F8): 브랜드 프리셋 · 로고 · 엔딩(내보내기에서 켜고 끈다) */
+/* ── Logo & ending (F8): 로고 · 엔딩(내보내기에서 켜고 끈다) · 저장해 둔 키트(선택). 아무것도 안 해도 영상은 된다 */
 function BrandingBody({ sh }: { sh: Shell }) {
   const { t, s, p, ed, exportHref, openExport } = sh;
   const logo = p.assets.find((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ?? null;
   const on = outroDefaultOn(s.templateSlug);
   return (
     <div className="lf-v3-branding" data-testid="mi-branding-body">
-      <span className="lf-mi-rowhead"><span className="lf-mi-label">{t('Brand preset')}</span><span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span></span>
-      <BrandApply snapshot={s} run={(f) => {
-        const r = ed.apply(f); // 브랜드의 끝맺는 말이 엔딩 문구 줄을 채우면 미리보기가 엔딩으로 가서 보여 준다
-        if (r.ok && endingLineOf(r.snapshot) !== endingLineOf(s)) sh.reveal(r.snapshot, (_c, tr) => tr.id === CTA_TRACK);
-        return r;
-      }} />
       <div><LogoBit logo={logo} /></div>
-      <p className="lf-caption">{logo ? t('Your logo sits over the video.') : t('Your logo sits over the video. Add one, or apply a brand preset.')}</p>
+      <p className="lf-caption">{logo ? t('Your logo sits over the video.') : t('A logo is optional. Add one and it sits over the video.')}</p>
       <button type="button" className="lf-v3-ending" data-on={on || undefined} data-testid="mi-ending-card" onClick={() => void openExport(exportHref())}>
         <span className="lf-v3-ending__pic" aria-hidden><Stamp size={20} /></span>
         <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
@@ -257,6 +252,12 @@ function BrandingBody({ sh }: { sh: Shell }) {
         </span>
         <ArrowUpRight size={16} aria-hidden />
       </button>
+      <span className="lf-mi-rowhead"><span className="lf-mi-label">{t('Saved kit')}</span><span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span></span>
+      <BrandApply snapshot={s} run={(f) => {
+        const r = ed.apply(f); // 키트의 끝맺는 말이 엔딩 문구 줄을 채우면 미리보기가 엔딩으로 가서 보여 준다
+        if (r.ok && endingLineOf(r.snapshot) !== endingLineOf(s)) sh.reveal(r.snapshot, (_c, tr) => tr.id === CTA_TRACK);
+        return r;
+      }} />
     </div>
   );
 }
@@ -300,6 +301,7 @@ export function MakeItYoursV3({ sh }: { sh: Shell }) {
       <div className="lf-mi-head"><h2>{t('Make it yours')}</h2><p className="lf-caption">{t('Changes show in the preview right away.')}</p></div>
       <ModelCard />
       <MovedNote />
+      <FrontRow />
       {V3_GROUPS.map((id) => <V3Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
       <p className="lf-v3-also" id="mi-also">{t('Also in this video')}</p>
       {V3_ALSO.map((id) => <V3Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
@@ -360,5 +362,5 @@ export function MakeItSheetV3({ sheet, setSheet }: { sheet: string | null; setSh
 }
 function TemplateSheetBody({ sh }: { sh: Shell }) {
   // A가 만드는 갤러리 내용 (칩 · 구역 · 카드)을 그대로 — 폰은 미리보기만 위에 두고 모든 편집이 시트다
-  return <div data-testid="v3-template-sheet"><MovedNote /><TemplateGalleryContent sh={sh} /></div>;
+  return <div data-testid="v3-template-sheet"><MovedNote /><FrontRow /><TemplateGalleryContent sh={sh} /></div>;
 }

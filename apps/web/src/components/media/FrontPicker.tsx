@@ -13,10 +13,11 @@ export function FrontPicker({ snapshot, onPick, labelledBy, className = 'lf-mq-c
   labelledBy: string; className?: string;
 }) {
   const t = useT(); const now = frontSideOf(snapshot);
+  const unset = snapshot.direction?.frontYawDeg == null; // 아직 안 골랐다면 지금 보이는 면(Front)을 눌러도 "이 면이 맞다"로 남는다
   return (
     <div className={className} role="group" aria-labelledby={labelledBy} data-testid="front-picker" data-front={now ?? ''}>
       {FRONT_SIDES.map((side) => (
-        <Chip key={side} selected={now === side} aria-pressed={now === side} data-side={side} onClick={() => { if (now !== side) onPick(side); }}>{t.ctx(SIDE_NAME[side], 'side')}</Chip>
+        <Chip key={side} selected={now === side} aria-pressed={now === side} data-side={side} onClick={() => { if (now !== side || unset) onPick(side); }}>{t.ctx(SIDE_NAME[side], 'side')}</Chip>
       ))}
     </div>
   );

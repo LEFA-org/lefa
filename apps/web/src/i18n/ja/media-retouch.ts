@@ -16,6 +16,6 @@ export const mediaRetouch: Catalog = {
   'Applies the same to the preview and the file you download.': 'プレビューとダウンロードするファイルに同じように適用されます。',
   'Pick a preset to set its strength.': 'プリセットを選ぶと強さを決められます。',
   'Background · lighting': '背景・照明',
-  'Logo · brand': 'ロゴ・ブランド',
-  'Your logo sits over the image. Add one, or apply a brand preset.': 'ロゴは画像の上に重なります。ロゴを追加するか、ブランドプリセットを適用してください。',
+  'Logo · saved kit': 'ロゴ・保存したキット',
+  'A logo is optional. Add one and it sits over the image.': 'ロゴは必須ではありません。追加すると画像の上に重なります。',
 };

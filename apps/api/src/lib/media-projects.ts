@@ -354,7 +354,7 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   if (await projectsFull(userId, db)) return PROJECTS_LIMIT; // 사진을 올리기 전에 먼저
   const i = c.input;
   const preset = i.brandId ? await getBrand(userId, i.brandId) : null; // 내 프리셋만 (파일을 받기 전에 먼저)
-  if (i.brandId && !preset) return { error: 'That brand preset wasn’t found.', code: 'NOT_FOUND' };
+  if (i.brandId && !preset) return { error: 'That saved kit wasn’t found.', code: 'NOT_FOUND' };
   const assets: Omit<AssetRow, 'projectId'>[] = []; const warnings: string[] = []; const hevc: string[] = [];
   let workId: string | null = null; let modelRevisionId: string | null = null; let hidden: string | null = null;
   if (i.source === 'upload') {
@@ -437,7 +437,7 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
       else warnings.push(k.ok ? (r as { error: string }).error : fillParams(k.error, k.params));
     }
   }
-  // 브랜드 프리셋 (마지막 단계 "Use brand"): 그때의 값을 프로젝트에 두고 처음 모습(initialSnapshot)이 입힌다. 로고는 직접 고른 로고가 없을 때만 프로젝트 로고로
+  // 브랜드 프리셋 (마지막 단계 "Use a saved kit"): 그때의 값을 프로젝트에 두고 처음 모습(initialSnapshot)이 입힌다. 로고는 직접 고른 로고가 없을 때만 프로젝트 로고로
   let brand: AppliedBrand | null = null;
   if (preset) {
     let logoAssetId: string | null = null;

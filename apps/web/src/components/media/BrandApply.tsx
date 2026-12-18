@@ -1,4 +1,4 @@
-// "Apply brand" (ML-105 · ML-116): 편집기 Scene · Text 패널과 Quick Create "Show in the video"가 같이 쓴다.
+// "Use this kit" (ML-105 · ML-116): 편집기 Scene · Text 패널과 Quick Create "Show in the video"가 같이 쓴다.
 // 고르고 Apply → 서버가 로고를 이 프로젝트 파일로 붙인다(attachMediaBrand) → applyBrand로 한 번에 입힌다 (되돌리기 한 단계, 자동 저장).
 // 사람이 고친 글자 · 로고가 있으면 덮어쓰기 전에 묻는다: "Apply to all text" · "Only unchanged text"
 import { Palette } from 'lucide-react';
@@ -39,7 +39,7 @@ export function BrandApply({ snapshot, run, compact }: { snapshot: ProjectSnapsh
 
   const done = (brand: AppliedBrand, mode: BrandMode) => {
     const r = run((s) => applyBrand(s, brand, mode));
-    if (r && !r.ok) { toast({ title: t('The brand couldn’t be applied. Undo your last change and try again.'), tone: 'danger' }); return; }
+    if (r && !r.ok) { toast({ title: t('The kit couldn’t be applied. Undo your last change and try again.'), tone: 'danger' }); return; }
     setAsk(null);
     toast({ title: t('Applied {name}', { name: brand.name }), tone: 'success' });
   };
@@ -61,26 +61,26 @@ export function BrandApply({ snapshot, run, compact }: { snapshot: ProjectSnapsh
     <div className="lf-mw3a-apply" data-testid="brand-apply" data-compact={compact || undefined}>
       {presets.length ? <>
         <div className="lf-mw3a-apply__row">
-          <label htmlFor={`${uid}-b`} className="lf-visually-hidden">{t('Brand preset')}</label>
+          <label htmlFor={`${uid}-b`} className="lf-visually-hidden">{t('Saved kit')}</label>
           <NativeSelect id={`${uid}-b`} value={pick} onChange={(e) => setPick(e.currentTarget.value)} data-testid="brand-pick">
             {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </NativeSelect>
-          <Button size={compact ? 'md' : 'sm'} variant="secondary" leadingIcon={<Palette size={14} />} loading={busy} onClick={() => void apply()} data-testid="brand-apply-button">{t('Apply brand')}</Button>
+          <Button size={compact ? 'md' : 'sm'} variant="secondary" leadingIcon={<Palette size={14} />} loading={busy} onClick={() => void apply()} data-testid="brand-apply-button">{t('Use this kit')}</Button>
         </div>
         <p className="lf-caption">{snapshot.brand ? t('Uses {name}. Text you changed stays unless you choose otherwise.', { name: snapshot.brand.name }) : t('Sets the colours, text style, logo and closing line. You can undo it.')}</p>
       </> : (
-        <p className="lf-caption">{t('Save your logo, colours and closing line once, then use them in every video.')}{' '}
-          <Link href="/studio/media/brands">{t('Make a brand preset')}</Link></p>
+        <p className="lf-caption">{t('Optional: save your logo, colours and closing line once, then reuse them in every video.')}{' '}
+          <Link href="/studio/media/brands">{t('Save a kit')}</Link></p>
       )}
       {ask && (
         <Dialog open onOpenChange={(o) => { if (!o) setAsk(null); }} size="sm" title={t('Apply {name}?', { name: ask.brand.name })} closeLabel={t('Close')}
-          description={ask.skipped === 1 ? t('You changed 1 thing that this brand also sets.') : t('You changed {n} things that this brand also sets.', { n: ask.skipped })}
+          description={ask.skipped === 1 ? t('You changed 1 thing that this kit also sets.') : t('You changed {n} things that this kit also sets.', { n: ask.skipped })}
           footer={<>
             <Button variant="secondary" onClick={() => setAsk(null)}>{t('Cancel')}</Button>
             <Button variant="secondary" onClick={() => done(ask.brand, 'unchanged')} data-testid="brand-only-unchanged">{t('Only unchanged text')}</Button>
             <Button variant="primary" onClick={() => done(ask.brand, 'all')} data-testid="brand-apply-all">{t('Apply to all text')}</Button>
           </>}>
-          <p className="lf-caption">{t('“Only unchanged text” keeps your own colours, text and logo. “Apply to all text” uses the brand everywhere.')}</p>
+          <p className="lf-caption">{t('“Only unchanged text” keeps your own colours, text and logo. “Apply to all text” uses the kit everywhere.')}</p>
         </Dialog>
       )}
     </div>

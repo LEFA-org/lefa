@@ -12,9 +12,9 @@ export const mediaImageText: Catalog = {
   'Custom colour': '직접 고르기',
   'Colour code': '색 번호',
   'Type # and 6 letters or digits, like #F2C94C.': '#와 6자리 숫자·영문으로 입력해 주세요. 예: #F2C94C',
-  'Your brand colours': '내 브랜드 색',
-  'Colours from your brand preset.': '브랜드 프리셋의 색이에요',
-  'Brand {n}': '브랜드 {n}',
+  'Your kit colours': '내 키트 색',
+  'Colours from your saved kit.': '저장해 둔 키트의 색이에요',
+  'Kit colour {n}': '키트 색 {n}',
   'Changes here apply to this text only. Press Esc to go back to the whole image.': '바꾼 것은 이 글자에만 적용돼요. Esc를 누르면 이미지 전체로 돌아가요.',
   // 글꼴 목록 (사이드바 안 화면)
   'Choose a font': '글꼴 고르기',

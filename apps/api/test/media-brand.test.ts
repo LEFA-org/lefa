@@ -172,7 +172,7 @@ describe('brand wording', () => {
     const { BRANDS_FULL, BRAND_NAME_ERROR } = await import('../src/lib/media-brands');
     const bad = (x: Record<string, unknown>) => { const v = validateBrandData({ ...data(), ...x }); return v.ok ? [] : v.issues.map((i) => i.error); };
     const lines = new Set([
-      BRANDS_FULL, BRAND_NAME_ERROR, 'That brand preset wasn’t found.',
+      BRANDS_FULL, BRAND_NAME_ERROR, 'That saved kit wasn’t found.',
       ...bad({ colors: [], font: 'x', titleWeight: 1, align: 'x', handle: 'x'.repeat(99), outro: 'x'.repeat(99) }), ...bad({ handle: 1, outro: 1 }), ...(validateBrandData(null).ok ? [] : ['Reload the page and try again.']),
       'Closing line', 'Handle', 'Logo',
     ]);

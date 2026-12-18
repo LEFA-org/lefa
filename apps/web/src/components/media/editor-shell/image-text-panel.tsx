@@ -206,15 +206,15 @@ function ColourSection({ sh, style, setStyle, locked }: { sh: Shell; style: Text
       {invalid && shownError && <p id={errId} className="lf-caption lf-mit__error" role="alert" data-testid="image-text-code-error">{t('Type # and 6 letters or digits, like #F2C94C.')}</p>}
       {brand.length > 0 && (
         <div className="lf-mit__brand" data-testid="image-text-brand">
-          <span className="lf-mit__label" id={`${uid}-brand`}>{t('Your brand colours')}</span>
+          <span className="lf-mit__label" id={`${uid}-brand`}>{t('Your kit colours')}</span>
           <div className="lf-mit__brandrow">
             <div className="lf-mit__swatches" role="group" aria-labelledby={`${uid}-brand`}>
               {brand.map((hex, i) => (
-                <button key={hex} type="button" aria-pressed={style.color.toLowerCase() === hex} aria-label={t('Brand {n}', { n: i + 1 })} title={t('Brand {n}', { n: i + 1 })} className="lf-mit__swatch lf-mit__swatch--brand" data-hex={hex}
+                <button key={hex} type="button" aria-pressed={style.color.toLowerCase() === hex} aria-label={t('Kit colour {n}', { n: i + 1 })} title={t('Kit colour {n}', { n: i + 1 })} className="lf-mit__swatch lf-mit__swatch--brand" data-hex={hex}
                   style={{ background: hex, color: onSwatch(hex) }} onClick={() => pick(hex)}>{style.color.toLowerCase() === hex && <Check size={18} aria-hidden />}</button>
               ))}
             </div>
-            <span className="lf-caption">{t('Colours from your brand preset.')}</span>
+            <span className="lf-caption">{t('Colours from your saved kit.')}</span>
           </div>
         </div>
       )}

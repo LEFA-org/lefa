@@ -145,7 +145,7 @@ export function TextPanel({ snapshot: s, dispatch, selection, select, frame, see
         ) : <p className="lf-caption" style={{ margin: 0 }}>{t('No text in this video yet.')}</p>}
       </Section>
       {brands && (
-        <Section id="txt-brand" title={t('Brand')}>
+        <Section id="txt-brand" title={t('Saved kit')}>
           <BrandApply snapshot={s} compact={compact} run={(f) => { const r = f(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot }, endingLineOf(r.snapshot) !== endingLineOf(s) ? endingLineClip(r.snapshot)?.clip.id : undefined); return r; }} />
         </Section>
       )}

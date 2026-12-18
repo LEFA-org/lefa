@@ -146,8 +146,8 @@ export default {
     const tabs = p.getByRole('navigation', { name: 'Media' });
     expect(await tabs.getByRole('link', { name: 'Edit jobs' }).getAttribute('aria-current') === 'page', 'Edit jobs is not the current tab');
     await tabs.getByRole('link', { name: 'Results' }).waitFor();
-    expect(await tabs.getByRole('link', { name: 'Brand', exact: true }).count() === 0, 'Brand is still a tab');
-    expect(await p.getByRole('link', { name: 'Brands' }).getAttribute('href') === '/studio/media/brands', 'the Brands link');
+    expect(await tabs.getByRole('link', { name: 'Saved kits', exact: true }).count() === 0, 'Saved kits is still a tab');
+    expect(await p.getByRole('link', { name: 'Saved kits' }).getAttribute('href') === '/studio/media/brands', 'the Saved kits link');
     const cards = p.locator('.lf-mpcard');
     const card = (title) => cards.filter({ hasText: title });
     await card(`Loose reel ${RUN}`).getByText('Standalone').waitFor();
@@ -185,7 +185,7 @@ export default {
     await m.goto(entryUrl(work, `&media=${photos[0]}`), { waitUntil: 'networkidle' }); await m.getByTestId('media-entry-source').waitFor(); await settle(m);
     await noSideways(m, 'phone · new edit job'); await small(m, 'phone · new edit job', /lf-mentry|Change|Back to /);
     await m.goto(`${base}/studio/media?work=${work}`, { waitUntil: 'networkidle' }); await m.getByTestId('media-work-chip').waitFor(); await settle(m);
-    await noSideways(m, 'phone · Media Lab list'); await small(m, 'phone · Media Lab list', /ult-select__controlWork$|Continue editing|Clear work filter|Brands/);
+    await noSideways(m, 'phone · Media Lab list'); await small(m, 'phone · Media Lab list', /ult-select__controlWork$|Continue editing|Clear work filter|Saved kits/);
     await axe(m, 'dark · phone list');
     await phone.close();
 

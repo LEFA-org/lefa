@@ -178,7 +178,7 @@ export default {
     const details = p.getByTestId('mi-details');
     await details.getByTestId('mi-backgrounds').waitFor();
     const dtext = await details.innerText();
-    expect(dtext.includes('Background · lighting') && dtext.includes('Logo · brand') && dtext.includes('Your logo sits over the image. Add one, or apply a brand preset.'), `Details headings: ${dtext.replace(/\n/g, ' | ')}`);
+    expect(dtext.includes('Background · lighting') && dtext.includes('Logo · saved kit') && dtext.includes('A logo is optional. Add one and it sits over the image.'), `Details headings: ${dtext.replace(/\n/g, ' | ')}`);
     expect(await details.getByTestId('mi-backgrounds').getByRole('radio').count() === 7, 'Details does not have the seven background swatches');
     expect(await details.getByTestId('scene-lighting').count() === 0, 'a photo image shows the lighting select');
     expect((await details.getByTestId('mi-bg-scope').innerText()) === 'Studio dark', `background caption: ${await details.getByTestId('mi-bg-scope').innerText()}`);
@@ -200,7 +200,7 @@ export default {
       expect(!txt.includes('Retouch') && !txt.includes('Strength'), `${lang}: English is left in the Retouch group`);
       await q.getByTestId('mi-details-toggle').click(); await q.getByTestId('mi-backgrounds').waitFor();
       const d = await q.getByTestId('mi-details').innerText();
-      for (const w of lang === 'ko' ? ['배경 · 조명', '로고 · 브랜드'] : ['背景・照明', 'ロゴ・ブランド']) expect(d.includes(w), `${lang}: Details has no "${w}"`);
+      for (const w of lang === 'ko' ? ['배경 · 조명', '로고 · 저장해 둔 키트'] : ['背景・照明', 'ロゴ・保存したキット']) expect(d.includes(w), `${lang}: Details has no "${w}"`);
       await c.close();
     }
 
@@ -256,7 +256,7 @@ export default {
       await p.getByTestId('mi-details-toggle').click();
       const d3 = p.getByTestId('mi-details'); await d3.getByTestId('mi-backgrounds').waitFor();
       expect(await d3.getByTestId('scene-lighting').count() === 1 && await d3.getByText('Which side is the front?').count() >= 1, 'a 3D image does not show the lighting select and the front picker');
-      expect((await d3.innerText()).indexOf('Background · lighting') < (await d3.innerText()).indexOf('Logo · brand'), 'the Details headings are out of order');
+      expect((await d3.innerText()).indexOf('Background · lighting') < (await d3.innerText()).indexOf('Logo · saved kit'), 'the Details headings are out of order');
       await d3.getByTestId('mi-backgrounds').getByRole('radio', { name: 'Studio light' }).click(); // 밝은 바탕이라 가장자리가 어두워지는 것이 또렷하다
       await d3.getByTestId('scene-lighting').selectOption('dramatic');
       await saved(p, id3, (s) => s.scenes[0].environment.lighting.preset === 'dramatic' && s.scenes[0].environment.background === 'studio_light', '3D lighting + background');

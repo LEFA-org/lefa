@@ -26,7 +26,7 @@ export const tourText = (t: T, phone: boolean, v3 = false): Record<TourId, { tit
   sound: { title: t('Sound'), body: t('Add music you own, or keep it silent.') },
   format: { title: t('Format'), body: t('Choose how long the video runs. The shape is under the preview.') },
   details: { title: t('Details'), body: t('Pick close-up spots, steer the camera, set the front, choose how bricks fly in, add photos or a logo.') },
-  tabs: v3 ? { title: t('Template, Look, Motion, Audio, More'), body: t('Each tab opens a sheet. Highlights, Branding, Text and Format are under More.') }
+  tabs: v3 ? { title: t('Template, Look, Motion, Audio, More'), body: t('Each tab opens a sheet. Highlights, Logo & ending, Text and Format are under More.') }
     : { title: t('Words, Look, Sound, Format'), body: t('Each tab opens a sheet. Details are inside Format.') },
   fine: { title: t('Need more control?'), body: t('Fine-tune opens the timeline: scenes, camera keyframes, the model and each text clip.') },
   export: { title: t.ctx('Export', 'media'), body: t('When it looks right, export. We check the video first and tell you what could be better.') },

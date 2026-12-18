@@ -17,5 +17,4 @@ export const mediaD5Makeit: Catalog = {
   'My file': '내 파일',
   'No music in this project yet.': '아직 이 영상에 음악이 없어요.',
   // 세부
-  'Your logo sits over the video. Add one, or use a brand preset above.': '로고는 영상 위에 얹혀요. 여기서 올리거나 위의 브랜드 프리셋을 써 보세요.',
 };

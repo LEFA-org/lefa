@@ -23,9 +23,9 @@ export type BrandPreset = { id: string; name: string; data: BrandData; logo: { m
 export type BrandInput = { name: unknown; data: unknown; logo?: unknown };
 
 /** 프리셋 수 한도 문장 ({n}은 화면이 채운다 — BRAND_LIMITS.perUser) */
-export const BRANDS_FULL = 'You can keep up to {n} brand presets. Delete one to add another.';
-export const BRAND_NAME_ERROR = `Give the brand preset a name (up to ${BRAND_LIMITS.nameMax} characters).`;
-const NOT_FOUND: BrandError = { error: 'That brand preset wasn’t found.', code: 'NOT_FOUND' };
+export const BRANDS_FULL = 'You can keep up to {n} saved kits. Delete one to add another.';
+export const BRAND_NAME_ERROR = `Give the kit a name (up to ${BRAND_LIMITS.nameMax} characters).`;
+const NOT_FOUND: BrandError = { error: 'That saved kit wasn’t found.', code: 'NOT_FOUND' };
 type Exec = Pick<typeof db, 'execute'>;
 type Row = Record<string, unknown>;
 
@@ -137,7 +137,7 @@ export async function deleteBrand(userId: string, id: unknown): Promise<BrandRes
 export const appliedOf = (b: BrandPreset, logoAssetId: string | null): AppliedBrand => ({ presetId: b.id, name: b.name, data: b.data, logoAssetId });
 
 /**
- * 프리셋을 프로젝트에 붙인다 (편집기 · Quick Create의 "Apply brand"): 로고가 있으면 그 파일을 프로젝트 파일로 더하고(이미 있으면 그것), 입힐 값을 돌려준다.
+ * 프리셋을 프로젝트에 붙인다 (편집기 · Quick Create의 "Use this kit"): 로고가 있으면 그 파일을 프로젝트 파일로 더하고(이미 있으면 그것), 입힐 값을 돌려준다.
  * 프로젝트에 로고가 없으면 이것이 프로젝트 로고가 된다. 장면 그래프 · revision은 그대로 — 편집기가 applyBrand로 입히고 저장한다
  */
 export async function attachBrand(userId: string, projectId: unknown, brandId: unknown): Promise<BrandResult<{ brand: AppliedBrand }>> {

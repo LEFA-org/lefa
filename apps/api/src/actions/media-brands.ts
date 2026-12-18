@@ -30,7 +30,7 @@ export async function deleteMediaBrand(id: string) {
   return r;
 }
 
-/** 편집기 · Quick Create의 "Apply brand": 로고를 프로젝트 파일로 붙이고 입힐 값을 받는다 (장면 그래프는 화면이 applyBrand로 바꾸고 저장한다) */
+/** 편집기 · Quick Create의 "Use this kit": 로고를 프로젝트 파일로 붙이고 입힐 값을 받는다 (장면 그래프는 화면이 applyBrand로 바꾸고 저장한다) */
 export async function attachMediaBrand(projectId: string, brandId: string) {
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await b.attachBrand(v.id, projectId, brandId);

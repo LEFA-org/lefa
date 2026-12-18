@@ -205,10 +205,10 @@ export default {
     await p.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(p);
     await p.getByRole('button', { name: `Text: ${title}` }).click(); await panel.waitFor();
     const brand = panel.getByTestId('image-text-brand'); await brand.waitFor();
-    expect(await brand.getByRole('button').count() === 3 && (await brand.innerText()).includes('Your brand colours') && (await brand.innerText()).includes('Colours from your brand preset.'), 'T3b: the brand row is not three swatches with its caption');
-    await brand.getByRole('button', { name: 'Brand 2' }).click();
+    expect(await brand.getByRole('button').count() === 3 && (await brand.innerText()).includes('Your kit colours') && (await brand.innerText()).includes('Colours from your saved kit.'), 'T3b: the brand row is not three swatches with its caption');
+    await brand.getByRole('button', { name: 'Kit colour 2' }).click();
     await waitLook(p, title, { color: 'rgb(255, 213, 79)' }, 'brand colour');
-    expect(await brand.getByRole('button', { name: 'Brand 2' }).getAttribute('aria-pressed') === 'true', 'the picked brand colour is not marked');
+    expect(await brand.getByRole('button', { name: 'Kit colour 2' }).getAttribute('aria-pressed') === 'true', 'the picked brand colour is not marked');
     await axe(p, 'dark · brand colours (T3b)');
     await panel.getByTestId('image-text-code').fill('#8bd17c');
     await waitLook(p, title, { color: 'rgb(139, 209, 124)' }, 'green again');
@@ -241,7 +241,7 @@ export default {
     expect(sans.sum !== serif.sum && sans.w === serif.w && sans.h === serif.h, 'changing the font did not change the exported image');
 
     // 8. ko · ja 문구 (줄바꿈 · 번역 키: "Weight"는 글자 굵기 문맥)
-    for (const [lang, want] of [['ko', ['이미지 전체', '글자 레이어', '글자 모양', '글꼴', '굵기', '글자 색', '색 번호', '내 브랜드 색', '바꾼 것은 이 글자에만 적용돼요. Esc를 누르면 이미지 전체로 돌아가요.']], ['ja', ['画像全体', 'テキストレイヤー', '文字の見た目', 'フォント', '太さ', '文字色', 'カラーコード', 'ブランドカラー']]]) {
+    for (const [lang, want] of [['ko', ['이미지 전체', '글자 레이어', '글자 모양', '글꼴', '굵기', '글자 색', '색 번호', '내 키트 색', '바꾼 것은 이 글자에만 적용돼요. Esc를 누르면 이미지 전체로 돌아가요.']], ['ja', ['画像全体', 'テキストレイヤー', '文字の見た目', 'フォント', '太さ', '文字色', 'カラーコード', 'キットの色']]]) {
       const c = await b.newContext({ storageState: await ctx.storageState(), viewport: { width: 1440, height: 1000 } });
       await c.addCookies([{ name: 'lefa_lang', value: lang, url: base }]);
       const q = ready(await c.newPage());
