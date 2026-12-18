@@ -13,6 +13,8 @@ import { buildScenes, isBuildVariant, isFeelSlug } from './build';
 import { storyBuild, storyToSave, type StoryOptions } from './build-story';
 import { STORY_CONFIG, STORY_SLUG } from '../media-story-config';
 import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BUILD_VARIANTS } from '../media-build-config';
+import { detailEditScenes, withDetailCamera } from './detail-edit';
+import { DETAIL_CONFIG, DETAIL_SLUG } from '../media-detail-config';
 import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes, sameCinematicPost } from './cinematic';
 import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD, templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '../media-cinematic-config';
 import { instructionsCta, instructionsFactsOf, instructionsScenes, type InstructionsRole } from './instructions';
@@ -279,6 +281,27 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     ],
   },
   {
+    // Detail Edit (템플릿 개편 S12 · 계약서 3장 ④): 박자에 맞춘 9초 릴스 — 모델은 정지하고 카메라만 움직인다. 장면은 media-scene/detail-edit — 여기 장면 목록은 카드 · 공개 화면용 요약이고
+    // 실제 장면은 Hook · Detail 1~3 · Side pass · Descent · Reveal · Loop back 여덟이다. 글자(작품 이름 · 만든 이 · 부품 수)는 Reveal 장면에 숨긴 줄로만 둔다. 엔딩 크레딧은 전역 기본(켬) — 끝 프레임이 첫 프레임으로 이어지는 것은 영상 자체다
+    slug: DETAIL_SLUG, name: 'Detail Edit', tagline: 'Quick close-ups, cut to the beat.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm', 'ending'] },
+    description: 'Nine seconds of fast cuts that swing from one detail to the next, pass along the side, drop in from above and end on the whole model. The last frame leads into the first, so it plays well on repeat. Pick Midnight, Pure or Motorsport. Your work name stays hidden until you show it.',
+    purpose: 'showcase', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: DETAIL_CONFIG.seconds.total, background: 'studio_dark',
+    defaults: { atmosphere: 'midnight', feel: 'balanced' }, // 소리는 기본 꺼짐 (주인 결정 2026-12-18 — 켜진 채 시작하는 템플릿은 Cinematic · Build · Exploded View뿐). 켜면 Whip Pan마다 휙 소리
+    scenes: [
+      { name: 'Hook', seconds: DETAIL_CONFIG.seconds.hook, summary: 'The finished model, shown for a moment.' },
+      { name: 'Close-up cuts', seconds: DETAIL_CONFIG.seconds.detail * DETAIL_CONFIG.maxDetails, summary: 'Three quick close-ups, each swept in from the side.' },
+      { name: 'Side pass', seconds: DETAIL_CONFIG.seconds.side, summary: 'Slides low along the side of the model.' },
+      { name: 'Descent', seconds: DETAIL_CONFIG.seconds.descent, summary: 'Drops in from above.' },
+      { name: 'Reveal', seconds: DETAIL_CONFIG.seconds.reveal, summary: 'Shows the whole model.' },
+      { name: 'Loop back', seconds: DETAIL_CONFIG.seconds.link, summary: 'Turns back into the first frame.' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t make this edit.' },
+      { kind: 'part-groups', label: 'Submodels or build steps', optional: true, note: 'Close-ups are picked from them. Without them, close-ups are picked by where parts sit in the model.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
     // Instructions Promo 개편 (템플릿 개편 S13 · 계약서 3장 ⑦): 설명서를 알리는 15초. 옛 Instructions Promo(instructions-promo-light)는 그대로 두고 새 slug로 더한다 (S16 갈아타기 전까지).
     // 이름이 옛것과 겹치면 화면의 이름 찾기(토스트 · 레일)가 둘을 함께 잡아서 새 이름은 Instructions Teaser — S16에서 정한다. 장면은 media-scene/instructions — 여기 장면 목록은 카드 · 공개 화면용 요약이고
     // 실제 장면은 있는 정보에 따라 정해진다 (조립 단계 · 표지 사진이 없으면 그 구간은 디테일 컷). 끝맺는 문구는 Closing line이 맡는다 (기본 "Get the instructions")
@@ -538,6 +561,11 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   cinematic: [
     ...[0, 1, 2, 3, 4, 5].map((i): ScenePlan => ({ preset: 'orbit', camera: { elevationDeg: 10 + i }, transition: CUT, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] : [] })),
     { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+  ],
+  // Detail Edit: 장면은 모델이 있을 때 ./detail-edit이 만든다. 이 줄은 모델 없이(사진만) 열었을 때 이어 가는 여섯 구간 자리 (글자 줄은 모두 숨긴다)
+  'detail-edit': [
+    ...[0, 1, 2, 3, 4].map((i): ScenePlan => ({ preset: 'orbit', camera: { elevationDeg: 10 + i }, transition: CUT, texts: i === 4 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] : [] })),
+    { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [] },
   ],
   // Instructions Promo (S13): 장면은 모델이 있을 때 ./instructions가 만든다. 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 여섯 구간 자리
   'instructions-promo': [
@@ -899,6 +927,12 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     bg = cinematicBackground(o.atmosphere);
     cinematicScenes({ fps, totalFrames: secondsToFrames(totalS, fps), aspect: o.aspect, modelId: modelId!, model: o.model ?? null, atmosphere: o.atmosphere, frontYawDeg: o.frontYawDeg ?? null }).forEach((scene) => plans.push({ scene, texts: [] }));
     if (o.atmosphere !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, atmosphere: cinematicMoodFrom(o.atmosphere) };
+  } else if (slug === DETAIL_SLUG && modelId) {
+    // Detail Edit (S12): 장면 여덟 (Hook · Detail 1~3 · Side pass · Descent · Reveal · Loop back) — 길이는 9초로 정해져 있다 (Infinite Loop · Satisfying Build처럼).
+    // 글자는 Reveal 장면의 작품 이름 · 만든 이 · 부품 수뿐이고 줄을 숨겨 둔다 (아래 tracks). Descent의 카메라는 글자가 놓인 뒤 아래에서 굳힌다 (모델 정보가 있을 때)
+    const total = secondsToFrames(DETAIL_CONFIG.seconds.total, fps);
+    detailEditScenes({ fps, totalFrames: total, aspect: o.aspect, background: bg, modelId: modelId!, model: o.model ?? null, frontYawDeg: o.frontYawDeg ?? null })
+      .forEach((scene) => plans.push({ scene, texts: scene.name === 'Reveal' ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.2, to: 1 }] : [] }));
   } else if (slug === INSTRUCTIONS_SLUG && modelId) {
     // Instructions Promo (S13): 장면은 ./instructions (있는 정보로 구성 — 조립 단계 · 표지 사진 · 부품 수 · 크기가 없으면 그 구간은 디테일 컷). 글자는 Facts의 부품 수 · 크기(있을 때만)와 마지막 엔딩 카드뿐이다
     const showsFacts = shows('part-count') || shows('dimensions');
@@ -1004,7 +1038,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     // 행동 유도 = 사람이 쓴 "Where to get it"이 있으면 그것, 없으면 작품 페이지 주소 줄 (모델이 있을 때 — 공개한 작품이 없으면 숨는다)
     const ending = index === plans.length - 1;
     if (plan.some((x) => x.content === 'cta') && !cta) notes.add('add-link-text');
-    const list = ending ? endingTexts(plan) : plan;
+    const list = ending && !(slug === DETAIL_SLUG && modelId) ? endingTexts(plan) : plan; // Detail Edit의 글자는 Reveal 장면의 숨긴 줄뿐 (마지막 장면은 루프로 이어진다)
     const startOf = (from: number) => at + (ending ? Math.min(Math.round(from * dur), Math.max(0, dur - minText)) : Math.round(from * dur));
     for (const tx of list) {
       if (tx.binding === 'build-progress' && isMedia) continue; // 사진에는 조립 진행률이 없다
@@ -1020,7 +1054,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     }
     // 사람이 쓴 "Where to get it"은 그 자리가 있는 템플릿(설명서 홍보)만
     const own = plan.some((x) => x.content === 'cta') ? cta : '';
-    if (ending && (own || modelId)) {
+    if (ending && (own || modelId) && !(slug === DETAIL_SLUG && modelId)) { // Detail Edit은 끝 프레임이 첫 프레임으로 이어진다 — 주소 줄을 두지 않는다
       const start = startOf(0.1); const end = at + dur;
       const st = SLOT_STYLE.sub;
       ctas.push(createClip({
@@ -1033,7 +1067,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     return scene;
   });
   const names: Record<Slot, string> = { title: 'Title', sub: 'Second line', detail: 'Details' };
-  const tracks: Track[] = (['title', 'sub', 'detail'] as Slot[]).filter((s) => texts[s].length).map((s, i) => createTrack({ id: `track-text-${s}`, type: 'text', name: names[s], zIndex: 10 + i, clips: texts[s] }));
+  const textHidden = slug === DETAIL_SLUG && !!modelId; // Detail Edit: 글자 줄은 기본 숨김 (사람이 켜면 Reveal 장면에 나온다)
+  const tracks: Track[] = (['title', 'sub', 'detail'] as Slot[]).filter((s) => texts[s].length).map((s, i) => createTrack({ id: `track-text-${s}`, type: 'text', name: names[s], zIndex: 10 + i, clips: texts[s], ...(textHidden ? { hidden: true } : {}) }));
   if (ctas.length) tracks.push(createTrack({ id: CTA_TRACK, type: 'text', name: 'Call to action', zIndex: 13, clips: ctas }));
   if (o.musicAssetId) {
     tracks.push(createTrack({ id: 'track-audio-music', type: 'audio', name: 'Music', zIndex: 0, clips: [createClip({ id: 'music-1', type: 'audio', startFrame: 0, durationFrames: at, assetId: o.musicAssetId, audioGain: 0.8, fadeOutFrames: secondsToFrames(1, fps) })] }));
@@ -1054,6 +1089,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   let built: ProjectSnapshot = { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}), ...(post ? { post } : {}) };
   // Exploded View: 글자까지 놓인 스냅샷에서 카메라를 굳힌다 (Whole의 끝 · Ending의 처음 자세에 이어지고, 검사 구간에서 부품 사이로 다가간다)
   if (slug === 'exploded-view' && o.model) built = withExplodedCamera(built, o.model, modelId!);
+  // Detail Edit: Hook · Loop back(루프 이음새)과 Descent(위에서 내려오는 컷)의 카메라를 굳힌다
+  if (slug === DETAIL_SLUG && modelId) built = withDetailCamera(built, o.model ?? null);
   return { snapshot: built, notes: [...notes] };
 }
 
@@ -1163,7 +1200,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || slug === STORY_SLUG || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
+  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || slug === STORY_SLUG || slug === DETAIL_SLUG || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
   // 루프: 음악은 루프 길이로 자르고 끝에서 줄이지 않는다 (이음새가 들리지 않게 — loop.fitLoopMusic)
   if (slug === 'infinite-loop') snapshot = { ...snapshot, tracks: fitLoopMusic(snapshot.tracks, snapshot.durationFrames) };
   // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)

@@ -20,9 +20,9 @@ const step = Number(arg('--step', '0.5'));
 const only = arg('--frames', '') ? arg('--frames', '').split(',').map(Number) : null;
 const mood = arg('--mood', '');
 const variant = arg('--variant', '');
-const NAME = { cinematic: 'cinematic', 'satisfying-build-v2': 'build' };
+const NAME = { cinematic: 'cinematic', 'satisfying-build-v2': 'build', 'detail-edit': 'detail_edit' };
 const SHORT = { 'Sample Car': 'car', 'Gingerbread House': 'house', Voltron: 'voltron' };
-const LEN = { cinematic: 18, 'satisfying-build-v2': 12 };
+const LEN = { cinematic: 18, 'satisfying-build-v2': 12, 'detail-edit': 9 };
 mkdirSync(out, { recursive: true });
 const frames = join(out, `frames_${tag}`); mkdirSync(frames, { recursive: true });
 const sql = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
@@ -58,7 +58,7 @@ for (const title of works) {
       await p.locator(`[data-testid="quick-preview"][data-template="${slug}"]`).waitFor({ timeout: 60000 });
       await p.waitForFunction(() => !document.querySelector('[data-testid=tpl-pending]'), null, { timeout: 60000 });
       await p.waitForTimeout(2000);
-      if (mood && slug === 'cinematic') { // Make it yours › Look의 Mood 칩
+      if (mood && (slug === 'cinematic' || slug === 'detail-edit')) { // Make it yours › Look의 Mood 칩
         if (!(await p.getByTestId('mood-chips').isVisible())) await p.getByTestId('mi-look-toggle').click();
         await p.getByTestId('mood-chips').getByRole('button', { name: new RegExp(mood, 'i') }).click(); await p.waitForTimeout(3500);
       }
@@ -86,7 +86,7 @@ for (const title of works) {
         const img = await sharp(s.png).resize(W, H).png().toBuffer();
         return [{ input: img, left: (i % cols) * W, top: Math.floor(i / cols) * (H + lab) }, { input: svg, left: (i % cols) * W, top: Math.floor(i / cols) * (H + lab) + H }];
       }));
-      const name = `${NAME[slug]}${mood && slug === 'cinematic' ? `_${mood}` : ''}_${SHORT[title]}_${tag}.png`;
+      const name = `${NAME[slug]}${mood && (slug === 'cinematic' || slug === 'detail-edit') ? `_${mood}` : ''}_${SHORT[title]}_${tag}.png`;
       await sharp({ create: { width: cols * W, height: rows * (H + lab), channels: 3, background: '#000' } }).composite(tiles.flat()).png().toFile(join(out, name));
       console.log('wrote', name, shots.length, 'frames', `${total}f @${fps}fps`);
     } catch (e) { console.log('FAILED', title, slug, e.message.split('\n')[0]); }

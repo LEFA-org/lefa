@@ -74,7 +74,7 @@ describe('STYLES data', () => {
 
 describe('applyStyle on every template and aspect', () => {
   // Cinematic은 장면마다 자기 빛이 있다 — 스타일이 덮을지 묻는 충돌(styleConflicts)이 뜨는 것이 맞다 (test/media-tpl-cinematic이 따로 본다)
-  for (const tpl of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop && x.slug !== 'cinematic')) for (const aspect of MEDIA_ASPECTS) it(`${tpl.slug} ${aspect}`, () => {
+  for (const tpl of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop && x.slug !== 'cinematic' && x.slug !== 'detail-edit')) for (const aspect of MEDIA_ASPECTS) it(`${tpl.slug} ${aspect}`, () => {
     const s0 = build(tpl.slug, aspect);
     for (const slug of STYLE_SLUGS) {
       const s = must(applyStyle(s0, slug));

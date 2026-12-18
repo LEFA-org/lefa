@@ -76,3 +76,4 @@ export * from './cinematic';
 export * from './instructions';
 // 이벤트 효과음 일정 (S8)
 export * from './audio-events';
+export * from './detail-edit';

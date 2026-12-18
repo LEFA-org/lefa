@@ -7,7 +7,7 @@ import { clipPlayFrames, clipRateOf, DEFAULT_MEDIA_CLIP, mediaClipOf } from './m
 import { EMPTY_WORK, type OpResult } from './ops';
 import { relayoutResult } from './photo-p3';
 import { assetList, CREDIT_TRACK, creditTrack, endingTracks, extraTracks, placeScenes, photoScene, titleBox, type PhotoBuild } from './photo-templates';
-import { aspectRatio, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
+import { aspectRatio, DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, editMinSceneFrames, minSceneFrames, secondsToFrames, sortedScenes, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
 export type { FocusZoomLevel } from '../media-physical-p2-config';
 
 export type FocusPoint = { x: number; y: number; level: FocusZoomLevel };
@@ -168,7 +168,7 @@ export function clipRoomS(bricks: number, holdS: number): number {
   return Math.max(0, F.totalMaxS - brickSeconds(bricks) - holdS);
 }
 /** Last bricks 장면의 길이 (초): 사진 수 × 장당 시간, 장면 최소 길이보다 짧으면 최소로 (실제 장면과 같다) */
-const brickSeconds = (n: number) => (n > 0 ? Math.max(SCENE_LIMITS.minSceneSeconds, n * P2_CONFIG.finalBrick.perPhotoS) : 0);
+const brickSeconds = (n: number) => (n > 0 ? Math.max(SCENE_LIMITS.layoutMinSceneSeconds, n * P2_CONFIG.finalBrick.perPhotoS) : 0);
 /** 클립 장면이 아직 없을 때의 영상 길이 (초) */
 const UNKNOWN_CLIP_S = 5;
 
@@ -353,7 +353,7 @@ export function setClipRate(s: ProjectSnapshot, sceneId: string, rate: number, s
   const { rate: _old, ...rest } = mediaClipOf(sc); void _old;
   const next: MediaClip = rate === 1 ? rest : { ...rest, rate };
   const play = clipPlayFrames(next, sourceFrames);
-  const dur = play === null ? sc.durationFrames : Math.max(minSceneFrames(s.fps), play);
+  const dur = play === null ? sc.durationFrames : Math.max(editMinSceneFrames(s.fps), play);
   const t = sc.transition;
   return placeScenes(s, s.scenes.map((x) => (x.id === sceneId ? { ...x, mediaClip: next, durationFrames: dur, transition: t.type === 'cut' ? t : { ...t, durationFrames: Math.min(t.durationFrames, dur) } } : x)));
 }

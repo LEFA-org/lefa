@@ -20,7 +20,8 @@ import { gridModel } from './media-scene-fixture';
 
 const FPS = 30;
 // 사진 템플릿(실물 창작자 P1 — photoFirst)은 3D 모델 매트릭스가 아니라 test/media-physical-p1에서
-const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop).map((t) => t.slug);
+// Detail Edit(S12)는 글자 줄이 기본으로 숨겨져 있고 엔딩 장면이 없다 — 이 시험은 보이는 제목을 전제로 한다 (test/media-tpl-detail이 따로 본다)
+const SLUGS = MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop && t.slug !== 'detail-edit').map((t) => t.slug);
 const model = gridModel({ steps: true });
 const flat = gridModel({ steps: false });
 const B = model.bounds;

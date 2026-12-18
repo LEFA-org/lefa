@@ -250,12 +250,12 @@ describe('모든 비율 · 어떤 점이든 만든 스냅샷이 유효하다', (
 
 describe('setClipRate — Fine-tune의 영상 장면 배속', () => {
   const clipScene = (s: ProjectSnapshot) => s.scenes.find((x) => x.id === 'scene-clip')!;
-  it('배속과 장면 길이를 한 번에 (자른 길이 ÷ 배속, 최소 1초) · 뒤 장면 · 글자가 따라 옮긴다', () => {
+  it('배속과 장면 길이를 한 번에 (자른 길이 ÷ 배속, 최소 0.5초) · 뒤 장면 · 글자가 따라 옮긴다', () => {
     const s = withClip(6, 8); const before = sortedScenes(s.scenes).at(-1)!.startFrame;
     const r = ok(setClipRate(s, 'scene-clip', 4, 8 * FPS)); expect(clipScene(r).durationFrames).toBe(2 * FPS); expect(clipScene(r).mediaClip!.rate).toBe(4);
     const last = sortedScenes(r.scenes).at(-1)!; expect(last.startFrame).toBe(before - 6 * FPS); expect(r.tracks.find((t) => t.id === 'track-text-title')!.clips[0]!.startFrame).toBe(last.startFrame);
     expect(r.durationFrames).toBe(s.durationFrames - 6 * FPS); valid(r);
-    expect(clipScene(ok(setClipRate(r, 'scene-clip', 32, 8 * FPS))).durationFrames).toBe(FPS); // 최소 1초
+    expect(clipScene(ok(setClipRate(r, 'scene-clip', 32, 8 * FPS))).durationFrames).toBe(FPS / 2); // 최소 0.5초 (S12 전역 변경 — 1초에서 낮춤)
     const slow = ok(setClipRate(s, 'scene-clip', 0.25, 8 * FPS)); expect(clipScene(slow).durationFrames).toBe(32 * FPS);
   });
   it('원본 길이를 모르면 길이는 그대로, 1배는 필드를 쓰지 않는다, 범위 밖 · 사진 장면은 거절', () => {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { beatSteps, detectBeats } from '../src/lib/media-scene/beat-detect';
 import { BEAT_CONFIG, beatSnapFrames, clipBeatFrames, cutToBeat, parseAudioBeats, type AudioBeats } from '../src/lib/media-scene/beats';
-import { createClip, createTrack, emptySnapshot, minSceneFrames, setSceneDuration, addScene, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
+import { createClip, createTrack, emptySnapshot, editMinSceneFrames, setSceneDuration, addScene, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
 import { rng } from './media-scene-fixture';
 
 const opts = { minBpm: BEAT_CONFIG.minBpm, maxBpm: BEAT_CONFIG.maxBpm };
@@ -133,8 +133,8 @@ describe('cut to the beat', () => {
     const r1 = cutToBeat(s, [120 + far, 300 - far]);
     expect(r1).toEqual({ ok: false, reason: 'no-beats-near' });
     // 첫 장면을 1초 밑으로 만드는 비트는 쓰지 않는다
-    let short = withMusic(); const d = setSceneDuration(short, short.scenes[0]!.id, minSceneFrames(fps) + 3); short = d.ok ? d.snapshot : short;
-    const r2 = cutToBeat(short, [minSceneFrames(fps) - 5]);
+    let short = withMusic(); const d = setSceneDuration(short, short.scenes[0]!.id, editMinSceneFrames(fps) + 3); short = d.ok ? d.snapshot : short;
+    const r2 = cutToBeat(short, [editMinSceneFrames(fps) - 5]);
     expect(r2.ok).toBe(false);
     // 60초 영상 끝은 늘리지 않는다
     let long = emptySnapshot({ aspect: '9:16', fps, seconds: 60 });

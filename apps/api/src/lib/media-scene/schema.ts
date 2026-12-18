@@ -29,8 +29,10 @@ export const DEFAULT_FPS: number = MEDIA_CONFIG.video.fps;
 
 /** 길이 한도. TBD — 사람이 정하지 않은 임시값 (초 단위로 두고 fps에 맞춰 프레임으로 바꾼다) */
 export const SCENE_LIMITS = {
-  /** 장면 하나의 최소 길이 (ML-010) */
-  minSceneSeconds: 1,
+  /** 장면 하나의 최소 길이 (ML-010) — 검증(validateSnapshot) · 편집(장면 길이 · 자르기 · 비트 맞추기)의 아래 끝. 1 → 0.5 (템플릿 개편 S12 — Detail Edit의 0.75초 컷 · 사람이 비트에 맞추는 짧은 컷). 이 값 하나를 바꾸면 된다 (editMinSceneFrames) */
+  minSceneSeconds: 0.5,
+  /** 템플릿 · 스타일이 컷 길이를 짤 때 지키는 아래 끝 (초 — minSceneFrames). 위 값을 0.5로 낮춰도 기존 템플릿의 컷 배치는 그대로 1초를 지킨다. Detail Edit만 위 값을 쓴다. TBD */
+  layoutMinSceneSeconds: 1,
   /** 프로젝트 전체 최대 길이 (ML-010 · ML-025) */
   maxTotalSeconds: 60,
   /** 프로젝트 전체 최소 길이 */
@@ -48,7 +50,10 @@ export const SCENE_LIMITS = {
 
 export const secondsToFrames = (s: number, fps: number) => Math.round(s * fps);
 export const framesToSeconds = (f: number, fps: number) => f / fps;
-export const minSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.minSceneSeconds, fps);
+/** 템플릿 · 스타일이 컷 길이를 짤 때의 아래 끝 (프레임) — 기존 템플릿의 배치는 이 값(1초)을 그대로 쓴다. 검증 · 편집의 최소는 editMinSceneFrames (S12) */
+export const minSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.layoutMinSceneSeconds, fps);
+/** 검증 · 편집이 허용하는 장면의 최소 길이 (프레임) — SCENE_LIMITS.minSceneSeconds (0.5초) */
+export const editMinSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.minSceneSeconds, fps);
 export const maxTotalFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTotalSeconds, fps);
 export const maxTransitionFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTransitionSeconds, fps);
 /** '9:16' → 0.5625 (가로 / 세로) */
@@ -842,7 +847,7 @@ export function checkSnapshot(s: ProjectSnapshot): Issue[] {
   s.assets.forEach((a, i) => id(`assets[${i}].id`, a.id));
   if (!s.scenes.length) err('scenes', 'no-scenes', 'a project needs at least one scene');
   if (s.scenes.length > SCENE_LIMITS.maxScenes) err('scenes', 'too-many-scenes', `at most ${SCENE_LIMITS.maxScenes} scenes`);
-  const minScene = minSceneFrames(s.fps);
+  const minScene = editMinSceneFrames(s.fps);
   let at = 0;
   sortedScenes(s.scenes).forEach((sc) => {
     const i = s.scenes.indexOf(sc); const p = `scenes[${i}]`;
@@ -956,7 +961,7 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
   const scenes = s.scenes.map((sc, i) => {
     const p = `scenes[${i}]`;
     const span = remapSpan(sc.startFrame, sc.durationFrames, k);
-    if (span.dur < minSceneFrames(fps)) conflicts.push({ kind: 'scene-too-short', path: p, sceneId: sc.id });
+    if (span.dur < editMinSceneFrames(fps)) conflicts.push({ kind: 'scene-too-short', path: p, sceneId: sc.id });
     const dur = Math.max(1, span.dur);
     const f = (x: number) => Math.round(x * k);
     return {

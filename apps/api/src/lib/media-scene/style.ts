@@ -69,6 +69,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'build-story': [1],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
+  // Detail Edit (S12): 컷 길이는 엔진이 정한다 (박자 격자 — 리듬 가중치 없음)
+  'detail-edit': [],
   // Instructions Promo (S13): 컷 길이는 엔진이 정한다 (조립은 일부만 — 리듬 가중치 없음)
   'instructions-promo': [],
 };

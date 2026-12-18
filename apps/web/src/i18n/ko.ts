@@ -193,4 +193,5 @@ import { mediaTplv3Build } from './ko/media-tplv3-build'; Object.assign(ko, medi
 import { mediaTplv3Story } from './ko/media-tplv3-story'; Object.assign(ko, mediaTplv3Story); // Media Lab 템플릿 개편 S14: Build Story (단계 표시 · 이전 부품 반투명 · 멈춤)
 import { mediaTplV3Loop } from './ko/media-tplv3-loop'; Object.assign(ko, mediaTplV3Loop); // Media Lab 템플릿 개편 S4: Infinite Loop — 템플릿 카드 · Loop 묶음 · 루프 점검 · 내보내기 엔딩 안내
 import { mediaTplv3Cinematic } from './ko/media-tplv3-cinematic'; Object.assign(ko, mediaTplv3Cinematic); // Media Lab 템플릿 개편 S9: Cinematic (3D 템플릿 · 구간 · 필요한 것)
+import { mediaTplv3Detail } from './ko/media-tplv3-detail'; Object.assign(ko, mediaTplv3Detail); // Media Lab 템플릿 개편 S12: Detail Edit (3D 템플릿 · 구간 · 필요한 것)
 import { mediaTplv3Instructions } from './ko/media-tplv3-instructions'; Object.assign(ko, mediaTplv3Instructions); // Media Lab 템플릿 개편 S13: Instructions Teaser (3D 템플릿 · 구간 · 필요한 것 · 끝맺는 문구 후보)
