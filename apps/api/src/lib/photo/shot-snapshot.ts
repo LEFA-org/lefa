@@ -8,7 +8,7 @@
 // zod 같은 새 의존성 없이 손으로 쓴 검증기다 (저장소의 cleanDerivation 방식). 서버 전용 import 금지 — 웹이 그대로 읽는다.
 import type { Vec3 } from '../media-scene/schema';
 import {
-  PHOTO_ASPECTS, PHOTO_CONFIG, PHOTO_ENVIRONMENTS, PHOTO_LENSES, PHOTO_MATERIALS, PHOTO_QUALITIES, PHOTO_SOLIDS,
+  PHOTO_ASPECTS, PHOTO_CONFIG, SHOT_SNAPSHOT_MAX_BYTES, PHOTO_ENVIRONMENTS, PHOTO_LENSES, PHOTO_MATERIALS, PHOTO_QUALITIES, PHOTO_SOLIDS,
   type PhotoAspect, type PhotoEnvironment, type PhotoLens, type PhotoMaterial, type PhotoQuality, type PhotoSolid,
 } from './photo-look-config';
 
@@ -107,6 +107,7 @@ class Ctx {
  */
 export function parseShotSnapshot(input: unknown): ShotParse {
   const c = new Ctx(); const C = PHOTO_CONFIG;
+  try { if (JSON.stringify(input).length > SHOT_SNAPSHOT_MAX_BYTES) return { ok: false, errors: [`snapshot: larger than ${SHOT_SNAPSHOT_MAX_BYTES} bytes`] }; } catch { return { ok: false, errors: ['snapshot: not serializable'] }; }
   const top = c.obj('snapshot', input, ['v', 'renderer', 'model', 'camera', 'lens', 'frame', 'quality', 'look', 'material', 'focus', 'effect']);
   if (!top) return { ok: false, errors: c.errors };
   if (top.v !== SHOT_SNAPSHOT_VERSION) c.err('snapshot.v', `schema version ${SHOT_SNAPSHOT_VERSION} expected`);

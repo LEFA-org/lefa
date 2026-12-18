@@ -1,6 +1,6 @@
 // Photo Mode ShotSnapshot 계약 (lib/photo/shot-snapshot): 검증 · 클램프 · 정규화 · 멱등. 순수, DB 없음
 import { describe, expect, it } from 'vitest';
-import { PHOTO_CONFIG, parseShotSnapshot, sameShot, SHOT_SNAPSHOT_VERSION, type ShotSnapshot } from '../src/lib/photo';
+import { PHOTO_CONFIG, SHOT_SNAPSHOT_MAX_BYTES, parseShotSnapshot, sameShot, SHOT_SNAPSHOT_VERSION, type ShotSnapshot } from '../src/lib/photo';
 
 const base = (): ShotSnapshot => ({
   v: SHOT_SNAPSHOT_VERSION, renderer: PHOTO_CONFIG.rendererVersion,
@@ -38,6 +38,11 @@ describe('ShotSnapshot 검증', () => {
     const str: any = clone(base()); str.camera.rollDeg = '3'; expect(errs(str)).toContain('finite number');
     expect(errs(null)).toContain('object expected');
     expect(errs([])).toContain('object expected');
+  });
+
+  it('직렬화 크기 상한을 넘으면 거절한다', () => {
+    const s: any = clone(base()); s.renderer = 'r'.repeat(40); expect(JSON.stringify(ok(s).snapshot).length).toBeLessThan(SHOT_SNAPSHOT_MAX_BYTES / 2);
+    const big: any = clone(base()); big.extra = 'x'.repeat(SHOT_SNAPSHOT_MAX_BYTES); expect(errs(big)).toContain('larger than');
   });
 
   it('판 · 좌표계 · 효과 종류가 다르면 거절한다', () => {

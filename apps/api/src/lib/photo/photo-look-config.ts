@@ -96,6 +96,23 @@ export const PHOTO_CONFIG = {
   frameAllMargin: 0.06,
 } as const;
 
+/**
+ * 배경을 칠하는 모양 (뷰어가 촬영 PNG의 배경을 직접 칠한다 — PRD D2). 색은 apps/web/src/lib/media/labels.ts BACKGROUNDS와 같은 값이다 (영상과 같은 배경색) — 한쪽만 고치지 않는다.
+ * radial은 가운데 위(0.42)에서 퍼지는 원형 (labels.ts radial과 같다), linear는 위에서 아래
+ */
+export type PhotoPaint = { type: 'transparent' } | { type: 'solid'; color: string } | { type: 'linear'; top: string; bottom: string } | { type: 'radial'; inner: string; outer: string };
+export const PHOTO_BACKGROUND_PAINT: Record<MediaBackground, PhotoPaint> = {
+  studio_light: { type: 'radial', inner: '#fbfaf7', outer: '#e2ded6' },
+  studio_dark: { type: 'radial', inner: '#34343a', outer: '#0c0c0e' },
+  warm_paper: { type: 'solid', color: '#f1e8d6' },
+  brick_red: { type: 'linear', top: '#cf3a2c', bottom: '#8e1d16' },
+  sky: { type: 'linear', top: '#eef4fb', bottom: '#b8cbe4' },
+  sunny: { type: 'linear', top: '#ffd45c', bottom: '#fff1cc' },
+  transparent: { type: 'transparent' },
+};
+/** 저장하는 ShotSnapshot JSON의 크기 상한 (바이트). 알 수 없는 필드를 거절하니 정상 값은 1KB 안쪽이다 — 방어용 (TBD) */
+export const SHOT_SNAPSHOT_MAX_BYTES = 4096;
+
 /** 고정 비율의 가로 : 세로 */
 export const photoRatioOf = (aspect: PhotoFixedAspect): number => PHOTO_CONFIG.ratios[aspect];
 export const isPhotoEnvironment = (v: unknown): v is PhotoEnvironment => typeof v === 'string' && (PHOTO_ENVIRONMENTS as readonly string[]).includes(v);
