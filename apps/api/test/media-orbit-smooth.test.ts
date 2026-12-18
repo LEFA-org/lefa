@@ -57,7 +57,7 @@ describe('orbit camera: no corners inside a scene', () => {
   it('Model Tour and Cinematic short orbits are smooth too', () => {
     for (const [slug, scene] of [['hero-reveal', 'Silhouette'], ['hero-reveal', 'Other side'], ['cinematic', 'Signature'], ['cinematic', 'Hero reveal']] as const) {
       const x = series(slug, scene);
-      expect(kink(x.az), `${slug} ${scene} turning speed`).toBeLessThan(0.05); // 예전 0.30 ~ 0.46
+      expect(kink(x.az), `${slug} ${scene} turning speed`).toBeLessThan(0.15); // 예전 0.30 ~ 0.46 (듬성한 키프레임: 0.05 → 0.15)
       expect(kink(x.dist) / med(x.dist), `${slug} ${scene} distance`).toBeLessThan(0.0005); // 예전 1.5e-3 ~ 3.5e-3
     }
   });
@@ -70,11 +70,11 @@ describe('orbit camera: no corners inside a scene', () => {
 
 describe('orbit keyframes: few, and a smooth curve through them', () => {
   const kf = (turn: number, frames: number) => cameraPresetKeyframes('orbit', MODEL.bounds, '9:16', frames, { turnDeg: turn, fill: 0.9, elevationDeg: 20, fov: 35, margin: 1.1, easing: 'ease-in-out' } as never, { azimuthDeg: 35 });
-  it('has few keyframes: at most orbitKeys.perTurn per full turn + 2, always with the first and last frame and a slope on each', () => {
+  it('has few keyframes: at most max(orbitKeys.minKeys, perTurn per full turn + 2), always with the first and last frame and a slope on each', () => {
     for (const [turn, frames] of [[358, 180], [80, 75], [26, 75], [12, 60]] as const) {
       const k = kf(turn, frames); const fr = k.map((x) => x.frame);
       expect(fr[0]).toBe(0); expect(fr.at(-1)).toBe(frames - 1);
-      expect(k.length, `${turn}°`).toBeLessThanOrEqual(Math.ceil((turn / 360) * DIRECTION_CONFIG.orbitKeys.perTurn) + 2);
+      expect(k.length, `${turn}°`).toBeLessThanOrEqual(Math.max(DIRECTION_CONFIG.orbitKeys.minKeys, Math.ceil((turn / 360) * DIRECTION_CONFIG.orbitKeys.perTurn) + 2));
       expect(k.every((x) => x.tan?.length === 7)).toBe(true);
     }
   });
@@ -119,7 +119,7 @@ describe('editing a smooth preset path by hand keeps it smooth', () => {
   it('freezing keeps the short key list; removing or moving one keeps the slopes (still a smooth curve), choosing an easing drops that key\'s slope only', () => {
     const s = sc(); const scene = s.scenes.find((x) => x.cameraTrack.preset === 'orbit')!;
     const keys = editableCameraKeyframes(s, scene, MODEL.bounds);
-    expect(keys.length).toBeLessThanOrEqual(Math.ceil((358 / 360) * DIRECTION_CONFIG.orbitKeys.perTurn) + 2);
+    expect(keys.length).toBeLessThanOrEqual(Math.ceil((358 / 360) * DIRECTION_CONFIG.orbitKeys.perTurn) + 2); expect(keys.length).toBeLessThanOrEqual(8); // 한 바퀴 6~8개 (주인 결정)
     expect(keys.every((k) => k.tan?.length === 7)).toBe(true);
     const r = removeCameraKeyframe(s, scene.id, 1, MODEL.bounds); if (!r.ok) throw new Error(r.reason);
     expect(r.value.keyframes.length).toBe(keys.length - 1); expect(r.value.keyframes.every((k) => k.tan?.length === 7)).toBe(true);

@@ -174,12 +174,19 @@ export function smoothSample(a: Keyframe, b: Keyframe, frame: number): { pose: C
   }
   return { pose: poseOfChan(out), tan };
 }
-/** 자세 키프레임들(프레임 순)에 기울기를 단 복사본 (단조 3차 곡선) */
-export function withSmoothTangents(keys: Keyframe[]): Keyframe[] {
-  const t = keys.map((k) => k.frame); const ch: Chan[] = [];
+/** 자세 키프레임들(프레임 순)에 기울기를 단 복사본 (단조 3차 곡선). wrap이 있으면 닫힌 궤도 — 끝과 처음을 한 주기(frames 프레임 · azDeg도)로 이어, 이음매에서도 기울기가 같다 */
+export function withSmoothTangents(keys: Keyframe[], wrap?: { frames: number; azDeg: number }): Keyframe[] {
+  const ch: Chan[] = [];
   keys.forEach((k, i) => ch.push(i ? unwrapAz(chanOf(k.value as CameraPose), ch[i - 1]![5]) : chanOf(k.value as CameraPose)));
-  const slopes = Array.from({ length: 7 }, (_, c) => { const y = ch.map((q) => q[c]!); return keys.map((_, i) => pchipSlope(t, y, i)); });
-  return keys.map((k, i) => ({ ...k, tan: slopes.map((s) => s[i]!) }));
+  let t = keys.map((k) => k.frame); let rows = ch; let off = 0;
+  if (wrap && keys.length > 3) {
+    const n = keys.length; off = 1; const az = (ch[n - 1]![5] >= ch[0]![5] ? 1 : -1) * wrap.azDeg;
+    const shift = (q: Chan, d: number): Chan => { const o = [...q] as Chan; o[5] = q[5] + d; return o; };
+    t = [keys[n - 2]!.frame - wrap.frames, ...t, keys[1]!.frame + wrap.frames];
+    rows = [shift(ch[n - 2]!, -az), ...ch, shift(ch[1]!, az)];
+  }
+  const slopes = Array.from({ length: 7 }, (_, c) => { const y = rows.map((q) => q[c]!); return keys.map((_, i) => pchipSlope(t, y, i + off)); });
+  return keys.map((k, i) => ({ ...k, tan: slopes.map((sl) => sl[i]!) }));
 }
 
 /** 키프레임(프레임 순)에서 그 프레임의 자세. 처음 앞 · 끝 뒤는 붙잡는다 */
@@ -666,27 +673,40 @@ function fittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: MediaAspe
     const dir: Vec3 = [(o.hx / h) * Math.cos(el), Math.sin(el), (o.hz / h) * Math.cos(el)];
     return kf(framesK[i]!, { position: add(targets[i]!, scale(dir, d)), target: targets[i]!, fov: q.fov }, 'linear');
   });
-  return sparseSmooth(dense, Math.abs(sweep));
+  return sparseSmooth(dense, Math.abs(sweep), closed ? { frames: last + 1, azDeg: 360 } : undefined);
 }
 
 /**
  * 촘촘히 뽑은 매끈한 경로(dense)에서 듬성한 키프레임을 고른다 (curve 'smooth'로 이으면 거의 같은 경로): 처음 · 끝에서 시작해 곡선과 가장 어긋난 프레임에 키프레임을 하나씩 더한다 —
  * 어긋남 = 위치 · 바라보는 점의 거리 비율, 그리고 곡선이 요구 거리보다 가까워진 만큼 (모델이 fill을 넘지 않게 3배로). 한도(orbitKeys.fitTolerance)를 넘지 않거나 키프레임이 한 바퀴당 perTurn개(+2)에 이르면 멈춘다
  */
-function sparseSmooth(dense: Keyframe[], sweepDeg: number): Keyframe[] {
+function sparseSmooth(dense: Keyframe[], sweepDeg: number, wrap?: { frames: number; azDeg: number }): Keyframe[] {
   const K = DIRECTION_CONFIG.orbitKeys; const n = dense.length; if (n <= 2) return withSmoothTangents(dense);
-  const cap = Math.max(2, Math.min(n, Math.ceil((sweepDeg / 360) * K.perTurn) + 2));
+  const cap = Math.max(2, Math.min(n, Math.max(K.minKeys, Math.ceil((sweepDeg / 360) * K.perTurn) + 2)));
   const pick = new Set<number>([0, n - 1]);
   const err = (keys: Keyframe[], k: Keyframe) => {
     const q = cameraAt(keys, k.frame)!; const v = k.value as CameraPose; const d = Math.max(1e-9, length(sub(v.position, v.target)));
     const dq = length(sub(q.position, q.target));
     return Math.max(length(sub(q.position, v.position)) / d, length(sub(q.target, v.target)) / d, (3 * Math.max(0, d - dq)) / d);
   };
+  const build = (set: Set<number>) => withSmoothTangents(dense.filter((_, i) => set.has(i)), wrap);
+  /** 키프레임 집합의 가장 어긋난 프레임과 그 어긋남 */
+  const worstOf = (set: Set<number>) => { const keys = build(set); let worst = 0, at = -1; dense.forEach((k, i) => { if (set.has(i)) return; const e = err(keys, k); if (e > worst) { worst = e; at = i; } }); return { keys, worst, at }; };
   for (;;) {
-    const keys = withSmoothTangents(dense.filter((_, i) => pick.has(i)));
-    if (pick.size >= cap) return keys;
-    let worst = 0, at = -1; dense.forEach((k, i) => { if (pick.has(i)) return; const e = err(keys, k); if (e > worst) { worst = e; at = i; } });
-    if (at < 0 || worst <= K.fitTolerance) return keys;
-    pick.add(at);
+    const w = worstOf(pick);
+    if (pick.size >= cap || w.at < 0 || w.worst <= K.fitTolerance) {
+      // 개수를 채운 뒤: 키프레임을 하나씩 빼고 가장 어긋난 곳에 다시 두어 최악의 어긋남이 줄면 그대로 (K.refinePasses번)
+      let best = w;
+      for (let pass = 0; pass < K.refinePasses && pick.size >= cap && wrap; pass++) {
+        let moved = false;
+        for (const j of [...pick].filter((i) => i !== 0 && i !== n - 1)) {
+          const t = new Set(pick); t.delete(j); const a = worstOf(t); if (a.at < 0) continue; t.add(a.at); const b = worstOf(t);
+          if (b.worst < best.worst - 1e-9) { pick.delete(j); pick.add(a.at); best = b; moved = true; }
+        }
+        if (!moved) break;
+      }
+      return best.keys;
+    }
+    pick.add(w.at);
   }
 }

@@ -70,7 +70,7 @@ export const DIRECTION_CONFIG = {
    */
   vertical: { lowerBias: 0.45 },
   /** 도는 경로(orbit · top · fly-through)의 키프레임 (camera.ts fittedKeyframes): 촘촘히(아래) 뽑은 경로에서 듬성한 키프레임을 고른다 — 한 바퀴당 perTurn개(+2) 이내, 곡선과 거리의 fitTolerance 안 (sparseSmooth). 촘촘한 쪽: 가장 빠른 곳에서 키프레임 사이 방위 변화 ≤ maxStepDeg, 키프레임마다 도는 속도(°/프레임)가 바뀌는 만큼 ≤ maxRateStepDeg, 사이 프레임 ≤ maxGapFrames. 거리는 방위각 sampleDeg마다 재서 앞뒤 smoothDeg로 넓힌 뒤 평균, 바라보는 점 · 풀리지 않은 고도는 앞뒤 smoothTargetDeg 안에서 삼각 가중 평균. TBD */
-  orbitKeys: { maxStepDeg: 2.5, maxRateStepDeg: 0.03, maxGapFrames: 6, sampleDeg: 1, smoothDeg: 5, smoothTargetDeg: 9, perTurn: 16, fitTolerance: 0.0012 },
+  orbitKeys: { maxStepDeg: 2.5, maxRateStepDeg: 0.03, maxGapFrames: 6, sampleDeg: 1, smoothDeg: 5, smoothTargetDeg: 9, perTurn: 6, refinePasses: 3, minKeys: 5, fitTolerance: 0.0012 },
   /** 템플릿 분해 장면: 부품이 나가는 거리를 모델 상자 대각선의 이 비율까지로 (24스터드와 견줘 짧은 쪽) — 작은 모델이 점처럼 작아지지 않게. TBD */
   explodeFit: 0.35,
   /** 글자-모델 겹침 재기(composition textModelOverlaps — 경고는 하지 않는다, 글자는 모델 위에 있어도 된다): 장면마다 보는 프레임 수 (최대), 겹친 넓이가 글자 상자의 이 비율을 넘으면 겹친 것으로 본다. TBD */
