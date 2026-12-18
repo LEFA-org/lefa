@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 import { exportReady, exportSettled, openExport, startExport } from '../export-panel.mjs';
 import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 
@@ -170,8 +171,8 @@ export default {
       const file = `${artifacts}/182-build.mp4`; await d.saveAs(file);
       const info = readMedia(new Uint8Array(await readFile(file)));
       expect(info?.format === 'mp4', `the export is not an MP4: ${JSON.stringify(info)}`);
-      // 영상은 12초 + 브랜드 엔딩 카드 1.5초 (엔딩은 기본 켬 — Cinematic의 18 + 1.5초와 같다)
-      expect(Math.abs((info.durationSec ?? 0) - 13.5) < 0.3, `the video is ${info.durationSec}s, not 12 s + the 1.5 s ending card`);
+      // 영상은 12초 + 브랜드 엔딩 카드 3초 (엔딩은 기본 켬 — Cinematic의 18 + 3초와 같다)
+      expect(Math.abs((info.durationSec ?? 0) - (12 + OUTRO_CONFIG.seconds)) < 0.3, `the video is ${info.durationSec}s, not 12 s + the ${OUTRO_CONFIG.seconds} s ending card`);
       expect(!!info.audio && info.audio.channels === 2, `the export has no stereo sound-effects track: ${JSON.stringify(info.audio)}`);
       const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', file], { encoding: 'utf8' });
       if (probe.status === 0) {

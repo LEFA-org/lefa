@@ -1,14 +1,14 @@
-// 브랜드 엔딩 크레딧(outro): 영상 끝에 1.5초 카드를 덧붙인다 (오버레이가 아니다). 순수 — 내보내기가 스냅샷을 얼리기 직전에 한 번 파생하고(프로젝트에는 저장하지 않는다),
+// 브랜드 엔딩 크레딧(outro): 영상 끝에 3초 카드를 덧붙인다 (오버레이가 아니다). 순수 — 내보내기가 스냅샷을 얼리기 직전에 한 번 파생하고(프로젝트에는 저장하지 않는다),
 // 내보내기 패널의 카드 그림(paintStill)도 같은 함수로 같은 카드를 만든다 — 미리보기와 내보내기가 같은 evaluate() · 같은 장면을 그린다.
 // 카드 = 본편 뒤에 붙는 빈 사진 장면 하나(배경만, 전환 fade) + 글자 · 로고 줄들. 옵션이 켜지면 본편 마지막 장면의 옛 엔딩 카드(작품명 · by · 주소 줄)는 빠지고
-// 이 카드가 그 자리를 대신한다. 숫자 · 문구는 모두 media-outro-config (TBD). 파생 id가 고정이라 이미 붙은 스냅샷에는 다시 붙이지 않는다 (Try again은 얼린 스냅샷 그대로)
+// 이 카드가 그 자리를 대신한다 (옛 주소 줄은 카드의 링크 줄이 이어받는다 — 공개한 작품이 있을 때만). 숫자 · 문구는 모두 media-outro-config (TBD). 파생 id가 고정이라 이미 붙은 스냅샷에는 다시 붙이지 않는다 (Try again은 얼린 스냅샷 그대로)
 import { MEDIA_ASPECTS, MEDIA_CONFIG, type MediaAspect } from '../media-config';
 import { EXPORT_LIMITS } from '../media-export/config';
 import { OUTRO_CONFIG, OUTRO_IDS } from '../media-outro-config';
 import { creditBand } from './credit';
 import { createClip, createScene, createTrack } from './ops';
 import { maxTotalFrames, secondsToFrames, sortedScenes, SCENE_LIMITS, type Box, type Clip, type ProjectSnapshot, type TextStyle, type Track } from './schema';
-import { safeZoneRect } from './text';
+import { defaultFormat, safeZoneRect } from './text';
 import { estimateTextWidth, wrappedLineCount } from './text-measure';
 
 const C = OUTRO_CONFIG;
@@ -66,12 +66,15 @@ export function designedByText(o: Pick<OutroOpts, 'handle' | 'creator' | 'design
   return who ? `${C.text.designedBy} ${who}` : null;
 }
 
-type Layout = { title: Box | null; by: Box | null; logo: Box | null; mark: Box; wordmark: Box };
+type Layout = { title: Box | null; by: Box | null; logo: Box | null; link: Box | null; mark: Box; wordmark: Box };
+/** 링크 줄의 글 (기본 영어 문구 — 줄 수를 재는 데만 쓴다. 화면 언어 문구는 그리는 쪽이 같은 상자에 그린다) */
+const linkText = (address: string) => defaultFormat({ binding: 'work-link', address });
 /**
  * 한 비율의 카드 자리 (0..1 상자). 작품명 묶음(내 로고 · 작품명 · Designed by)은 안전영역 안 세로 가운데 쯤, Made with LEFA 줄은 안전영역 아래쪽.
+ * 링크 줄(o.link = 작품 주소)이 있으면 묶음과 Made with LEFA 줄 사이에 놓고, 묶음의 아래 한계를 링크 줄 위로 올린다 (작품명이 두 줄이어도 겹치지 않는다).
  * 작품명 상자의 높이는 실제 줄 수(1 ~ 2줄)로 — 글자 넓이 표(text-measure)로 잰다
  */
-export function outroLayout(aspect: MediaAspect, o: { title: string | null; by: boolean; logo: boolean; credit: boolean }): Layout {
+export function outroLayout(aspect: MediaAspect, o: { title: string | null; by: boolean; logo: boolean; credit: boolean; link?: string | null }): Layout {
   const [W, H] = MEDIA_CONFIG.image.size[aspect]; const u = Math.min(W, H) / 1080; const z = safeZoneRect(aspect); const land = W > H;
   const tw = W * C.titleWidth[land ? 'landscape' : 'portrait']; const tpx = C.size.title * u;
   const lines = o.title ? Math.min(C.titleMaxLines, wrappedLineCount(o.title, tw, tpx, 700)) : 0;
@@ -81,20 +84,28 @@ export function outroLayout(aspect: MediaAspect, o: { title: string | null; by: 
   if (o.by) parts.push({ key: 'by', h: C.size.by * u * LINE });
   const total = parts.reduce((a, p) => a + p.h, 0) + Math.max(0, parts.length - 1) * C.gap * u;
   const zTop = z.y * H, zBottom = (z.y + z.h) * H;
-  let y = Math.max(zTop, Math.min(zBottom - total, (z.y + C.stackCenter * z.h) * H - total / 2));
+  // Made with LEFA 줄 (아래) → 링크 줄 → 작품명 묶음 순으로 아래에서부터 자리를 정한다
+  const mk = C.size.mark * u; const wpx = C.size.wordmark * u; const gap = C.markGap * u;
+  const textW = estimateTextWidth(C.text.wordmark, wpx, 500); const rowW = mk + gap + textW;
+  const cy = (z.y + C.markCenter * z.h) * H - (o.credit ? creditBand(aspect).h * H : 0);
+  let link: Box | null = null; let stackBottom = zBottom;
+  if (o.link) {
+    const lpx = C.size.link * u; const n = Math.min(C.link.maxLines, wrappedLineCount(linkText(o.link), tw, lpx, C.link.weight)); const lh = n * lpx * LINE;
+    const bottom = cy - mk / 2 - C.link.gap * u;
+    link = { x: (W - tw) / 2 / W, y: (bottom - lh) / H, w: tw / W, h: lh / H };
+    stackBottom = bottom - lh - C.gap * u;
+  }
+  let y = Math.max(zTop, Math.min(stackBottom - total, (z.y + C.stackCenter * z.h) * H - total / 2));
   const at: Partial<Record<'logo' | 'title' | 'by', Box>> = {};
   for (const p of parts) {
     const w = p.key === 'logo' ? p.h : tw; // 로고는 정사각, 글자는 작품명 폭
     at[p.key] = { x: (W - w) / 2 / W, y: y / H, w: w / W, h: p.h / H }; y += p.h + C.gap * u;
   }
   // Made with LEFA 줄: [로고][글자] 한 줄을 가로 가운데에. 크레딧 줄이 있으면 그 띠 위로
-  const mk = C.size.mark * u; const wpx = C.size.wordmark * u; const gap = C.markGap * u;
-  const textW = estimateTextWidth(C.text.wordmark, wpx, 500); const rowW = mk + gap + textW;
-  const cy = (z.y + C.markCenter * z.h) * H - (o.credit ? creditBand(aspect).h * H : 0);
   const mark: Box = { x: (W - rowW) / 2 / W, y: (cy - mk / 2) / H, w: mk / W, h: mk / H };
   // 글자 상자는 어림 넓이보다 조금 넉넉히 (줄바꿈이 생기지 않게)
   const wordmark: Box = { x: ((W - rowW) / 2 + mk + gap) / W, y: (cy - (wpx * LINE) / 2) / H, w: (textW * 1.15 + 4 * u) / W, h: (wpx * LINE) / H };
-  return { title: at.title ?? null, by: at.by ?? null, logo: at.logo ?? null, mark, wordmark };
+  return { title: at.title ?? null, by: at.by ?? null, logo: at.logo ?? null, link, mark, wordmark };
 }
 
 /** 한 비율의 자리를 클립 상자(프로젝트 비율)와 따로 둔 자리(나머지 비율)로 */
@@ -118,7 +129,8 @@ export function withOutro(s: ProjectSnapshot, o: OutroOpts): ProjectSnapshot | {
   const light = isLightOutro(s); const look = light ? C.light : C.dark; const ink = look.ink;
   const title = s.work.title?.trim() || o.title?.trim() || null;
   const by = designedByText(o); const logo = o.logoAssetId;
-  const layoutOpts = { title, by: !!by, logo: !!logo, credit: o.credit };
+  const link = s.work.link?.trim() || null; // 공개한 작품이 있을 때만 링크 줄이 있다 (work-link 바인딩이 같은 값으로 그린다)
+  const layoutOpts = { title, by: !!by, logo: !!logo, credit: o.credit, link };
 
   // 옛 엔딩 카드는 빼고, 끝까지 이어진 음원은 카드 끝까지
   const gone = (c: Clip) => scenes.length > 1 && c.startFrame >= last.startFrame && !!c.text && (c.text.binding === 'title' || c.text.binding === 'creator' || c.text.binding === 'work-link');
@@ -138,8 +150,9 @@ export function withOutro(s: ProjectSnapshot, o: OutroOpts): ProjectSnapshot | {
   if (logo) added.push(track(OUTRO_IDS.logo, 'Outro logo', 'overlay', clip('outro-logo', 'overlay', C.at.title, { assetId: logo, ...placed(s, (l) => l.logo, layoutOpts) }), 41));
   if (title) added.push(track(OUTRO_IDS.title, 'Outro title', 'text', clip('outro-title', 'text', C.at.title, { ...text(title, C.size.title, 700, 'center'), ...placed(s, (l) => l.title, layoutOpts) }), 42));
   if (by) added.push(track(OUTRO_IDS.by, 'Outro by', 'text', clip('outro-by', 'text', C.at.by, { ...text(by, C.size.by, 500, 'center'), opacity: C.byAlpha, ...placed(s, (l) => l.by, layoutOpts) }), 43));
-  added.push(track(OUTRO_IDS.mark, 'Outro mark', 'overlay', clip('outro-mark', 'overlay', C.at.mark, { shape: 'lefa-mark', opacity: C.markAlpha, textStyle: { size: C.size.mark, weight: 700, color: ink, align: 'center' }, ...placed(s, (l) => l.mark, layoutOpts) }), 44));
-  added.push(track(OUTRO_IDS.wordmark, 'Outro wordmark', 'text', clip('outro-wordmark', 'text', C.at.mark, { ...text(C.text.wordmark, C.size.wordmark, 500, 'left'), opacity: C.markAlpha, ...placed(s, (l) => l.wordmark, layoutOpts) }), 45));
+  if (link) added.push(track(OUTRO_IDS.link, 'Outro link', 'text', clip('outro-link', 'text', C.at.link, { text: { binding: 'work-link', content: '' }, textStyle: { size: C.size.link, weight: C.link.weight, color: ink, align: 'center' }, opacity: C.byAlpha, ...placed(s, (l) => l.link, layoutOpts) }), 44));
+  added.push(track(OUTRO_IDS.mark, 'Outro mark', 'overlay', clip('outro-mark', 'overlay', C.at.mark, { shape: 'lefa-mark', opacity: C.markAlpha, textStyle: { size: C.size.mark, weight: 700, color: ink, align: 'center' }, ...placed(s, (l) => l.mark, layoutOpts) }), 45));
+  added.push(track(OUTRO_IDS.wordmark, 'Outro wordmark', 'text', clip('outro-wordmark', 'text', C.at.mark, { ...text(C.text.wordmark, C.size.wordmark, 500, 'left'), opacity: C.markAlpha, ...placed(s, (l) => l.wordmark, layoutOpts) }), 46));
 
   const scene = createScene({
     id: OUTRO_IDS.scene, name: 'Outro', order: Math.max(...s.scenes.map((x) => x.order)) + 1, startFrame: start, durationFrames: n, kind: 'media', assetRefs: [],

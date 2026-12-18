@@ -2,6 +2,7 @@
 // 행동 유도는 작품 페이지 주소(work-link 바인딩 — 영상은 링크를 걸 수 없어 글자로)이고, 사람이 쓴 행동 유도("Where to get it" · 브랜드의 끝맺는 말)가
 // 같은 때 보이면 주소 줄이 물러난다 — 한 화면에 행동 유도는 하나 (품질 점검 ending 규칙과 같은 판단). 순수 — 미리보기 · 내보내기 · 점검이 같이 쓴다
 import { ENDING_CONFIG } from '../media-direction-config';
+import { OUTRO_IDS } from '../media-outro-config';
 import { SHORT_LINKS } from '../short-link-config';
 import { secondsToFrames, sortedScenes, type ProjectSnapshot, type Track } from './schema';
 
@@ -30,6 +31,7 @@ export function endingSpan(s: Pick<ProjectSnapshot, 'scenes' | 'fps'>): { startF
   return { startFrame, durationFrames, fadeInFrames: Math.min(secondsToFrames(0.3, s.fps), Math.floor(durationFrames / 3)) };
 }
 
+const OUTRO_TRACKS = new Set<string>(Object.values(OUTRO_IDS));
 const yielded = new WeakMap<Track[], Set<string>>();
 /**
  * 물러나는 주소 줄 (클립 id): 숨기지 않은 글자 트랙에서 같은 때 보이는 "직접 쓴 글"이 행동 유도이면 주소 줄은 보이지 않는다.
@@ -38,7 +40,8 @@ const yielded = new WeakMap<Track[], Set<string>>();
 export function yieldedLinks(s: Pick<ProjectSnapshot, 'tracks'>): Set<string> {
   const hit = yielded.get(s.tracks); if (hit) return hit;
   const out = new Set<string>();
-  const texts = s.tracks.filter((t) => t.type === 'text' && !t.hidden).flatMap((t) => t.clips);
+  // 브랜드 엔딩 크레딧 카드의 글(Designed by @핸들 · 링크 줄)은 따지지 않는다 — 카드의 @핸들은 이름표라 행동 유도가 아니고, 링크 줄은 늘 보인다
+  const texts = s.tracks.filter((t) => t.type === 'text' && !t.hidden && !OUTRO_TRACKS.has(t.id)).flatMap((t) => t.clips);
   const links = texts.filter((c) => c.text?.binding === 'work-link');
   if (links.length) {
     // 행동 유도 줄(CTA_TRACK)에 사람이 쓴 문구는 정규식에 걸리지 않아도 행동 유도다 — "내 문구가 이긴다" (Quick의 Closing line)

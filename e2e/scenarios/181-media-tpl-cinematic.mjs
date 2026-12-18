@@ -1,12 +1,13 @@
 // Media Lab 템플릿 개편 S9 — Cinematic (MEDIA_TEMPLATES_V3 켬, MEDIA_LAB_V2): E2E Car 9:16 프로젝트(18초는 마법사에 없어 DB의 길이로 맞춘다)에서 카드 "Cinematic"을 고르면 18초(프레임 0~539),
 // 장면은 First glimpse로 시작해 Hero reveal · Signature로 끝나고 조립 장면이 없다 → 첫 프레임은 어둡고(Hero reveal보다) 장면마다 그림이 다르다 →
 // Mood 셋(Midnight · Pure · Motorsport): Look의 Mood 칩이 direction.atmosphere를 쓰고 장면을 다시 짠다 — 장면 · 배경 · 후처리 · 미리보기 그림이 Mood마다 다르다 →
-// 내보내기를 끝까지(mp4 18초 + 크레딧 카드 1.5초 · 효과음 소리 트랙) → axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음). 끝나면 프로젝트를 지운다. (E2E_TPL_V3=0이면 건너뛴다 — 꺼진 모습은 112 · 143 · 144)
+// 내보내기를 끝까지(mp4 18초 + 크레딧 카드 3초 · 효과음 소리 트랙) → axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음). 끝나면 프로젝트를 지운다. (E2E_TPL_V3=0이면 건너뛴다 — 꺼진 모습은 112 · 143 · 144)
 import { AxeBuilder } from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 import { exportReady, exportSettled, openExport, startExport } from '../export-panel.mjs';
 import { sourceContinue, toSource } from '../lib.mjs';
 
@@ -120,8 +121,8 @@ export default {
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), panel(p).getByTestId('export-download').click()]);
       const file = `${artifacts}/181-cinematic.mp4`; await d.saveAs(file);
       const info = readMedia(new Uint8Array(await readFile(file)));
-      // 영상 18초 + 내보내기가 덧붙이는 브랜드 크레딧 카드 1.5초 (S173 — 엔딩 기본 켬)
-      expect(info?.format === 'mp4' && Math.abs((info.durationSec ?? 0) - 19.5) < 0.3, `the export is ${JSON.stringify(info)}`);
+      // 영상 18초 + 내보내기가 덧붙이는 브랜드 크레딧 카드 3초 (S173 — 엔딩 기본 켬)
+      expect(info?.format === 'mp4' && Math.abs((info.durationSec ?? 0) - (18 + OUTRO_CONFIG.seconds)) < 0.3, `the export is ${JSON.stringify(info)}`);
       expect(!!info.audio && info.audio.channels === 2, `the export has no sound-effect track: ${JSON.stringify(info?.audio)}`);
 
       // 5. 라이트 · 휴대폰 390px

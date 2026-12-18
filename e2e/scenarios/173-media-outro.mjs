@@ -1,5 +1,5 @@
 // Media Lab 브랜드 엔딩 크레딧 (D27 FT-MI-O0 · O1 · O1b · O1c · O2 · O3 · O3b · O3c · OM1 · OM1b): 영상 내보내기 패널의 "Ending" 묶음(기본 켬 · 내 로고는 브랜드 프리셋의 로고가 있을 때만 ·
-// 58.5초를 넘으면 두 옵션이 꺼지고 이유 한 줄) → 사진만으로 만든 프로젝트(작품 없음)를 끝까지 내보내면 영상이 몸 + 1.5초이고 마지막 프레임이 패널의 카드 그림과 같다 →
+// 57초를 넘으면 두 옵션이 꺼지고 이유 한 줄) → 사진만으로 만든 프로젝트(작품 없음)를 끝까지 내보내면 영상이 몸 + 3초이고 마지막 프레임이 패널의 카드 그림과 같다 →
 // 엔딩을 끄면 길이가 그대로 → 라이트 배경은 밝은 카드 → 작품에 이어진 프로젝트는 완료 화면의 캡션에 3D 주소 줄이 있고 작품이 없으면 그 줄을 뺀다 → 복사 단추는 "Copied"로 바뀐다 →
 // 브랜드 프리셋의 로고를 켜면 카드에 로고가 그려진다 → ko · ja → axe(라이트 · 다크) · 휴대폰 390px(가로 스크롤 없음 · 44px).
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)으로 돈다. 영상 한도는 이 계정에만 넉넉히 준다. 꺼진 모습(E2E_MEDIA_V2=0)은 169가 본다
@@ -32,7 +32,7 @@ function png(w, h, [r, g, b], block = true) {
 }
 
 export default {
-  name: 'Media Lab brand ending: the Ending group in the export panel (default on, creator logo needs a brand logo, over 58.5 s disabled), a real video that is body + 1.5 s with the card as its last frame, off keeps the length, light card, caption with the 3D link only for a public work, Copied, ko/ja, axe, phone',
+  name: 'Media Lab brand ending: the Ending group in the export panel (default on, creator logo needs a brand logo, over 57 s disabled), a real video that is body + 3 s with the card as its last frame, off keeps the length, light card, caption with the 3D link only for a public work, Copied, ko/ja, axe, phone',
   tags: ['media', 'studio', 'a11y', 'mobile'],
   async run({ p: shared, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return; // 꺼진 모습은 169
@@ -94,6 +94,8 @@ export default {
       const k = document.createElement('canvas'); k.width = k.height = n; const g = k.getContext('2d'); g.drawImage(el, 0, 0, n, n);
       return Array.from(g.getImageData(0, 0, n, n).data);
     }, [t, n]);
+    // 패널의 카드 그림은 카드가 다 떠오른 때(끝에서 fadeOut + 0.1초 앞) — 영상에서도 같은 때를 본다
+    const STILL_BACK = -(OUTRO_CONFIG.fadeOutSeconds + 0.1);
     const lum = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
     const corner = (d, n = 96) => lum(d, (4 * n + 4) * 4);
     const diff = (a, c) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2]); return s / (a.length / 4) / 3; };
@@ -135,7 +137,7 @@ export default {
       await shot(p, 'impl_outro_o1b');
       if (process.env.E2E_SHOTS === '1') { await ending(p).scrollIntoViewIfNeeded(); await shot(p, 'impl_outro_o1b-group'); }
 
-      // 2. 끝까지 내보내기 (엔딩 켬): 몸 10 s + 1.5 s · 프레임 수 · 마지막 프레임 = 패널의 카드 그림 · 처음 프레임은 카드가 아니다
+      // 2. 끝까지 내보내기 (엔딩 켬): 몸 10 s + 3 s · 프레임 수 · 마지막 프레임 = 패널의 카드 그림 · 처음 프레임은 카드가 아니다
       const job1 = await startExport(p); expect(!!job1, 'no export job');
       await exportReady(p, 300000);
       await panel(p).getByRole('heading', { name: 'Your video is ready' }).waitFor();
@@ -145,7 +147,7 @@ export default {
       expect(Math.abs((v.durationSec ?? 0) - total) < 0.3, `video length ${v.durationSec} (want ${total})`);
       if (v.format === 'mp4') expect(v.video.frames === Math.round(total * 24), `MP4 frames ${v.video.frames} (want ${Math.round(total * 24)})`);
       await p.getByTestId('export-result').evaluate((el) => (el.readyState >= 1 ? null : new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }))));
-      const last = await framePixels(p, -0.1);
+      const last = await framePixels(p, STILL_BACK);
       expect(diff(dim, last) < 26, `the last frame is not the card from the panel (mean difference ${diff(dim, last).toFixed(1)})`);
       expect(corner(last) < 90 && ink(last, 96, [0.3, 0.65]) > 40, `the last frame has no card text (corner ${corner(last)}, ink ${ink(last, 96, [0.3, 0.65])})`);
       const first = await framePixels(p, 0.3);
@@ -190,7 +192,7 @@ export default {
       const jobOff = sqlRun(`select settings->'v2'->'outro' from media_jobs where media_project_id = '${photos.split('/').pop()}' order by created_at desc limit 1`);
       expect(/"lefa": ?false/.test(jobOff) && /"seconds": ?0/.test(jobOff), `settings.v2.outro of the job without the ending: ${jobOff}`);
 
-      // 6. 58.5초를 넘는 프로젝트 (O1c): 두 옵션이 꺼지고 이유 한 줄 (오류 줄이 아니다) · 끄고 내보내도 막히지 않는다
+      // 6. 57초를 넘는 프로젝트 (O1c): 두 옵션이 꺼지고 이유 한 줄 (오류 줄이 아니다) · 끄고 내보내도 막히지 않는다
       const long = await createProject(p, { name: `Long ${RUN}` });
       sqlRun(`update media_projects set duration_s = 60, revision = revision + 1 where id = '${long.split('/').pop()}'`);
       await openExport(p, base, long); await skipTour(p);
@@ -223,7 +225,7 @@ export default {
       await startExport(p, null); await exportReady(p, 300000);
       await download(p);
       await p.getByTestId('export-result').evaluate((el) => (el.readyState >= 1 ? null : new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }))));
-      const lastLogo = await framePixels(p, -0.1);
+      const lastLogo = await framePixels(p, STILL_BACK);
       expect(greens(lastLogo) > 20, `the exported last frame does not show the logo (${greens(lastLogo)} green pixels)`);
       const rec = sqlRun(`select settings->'v2'->'outro' from media_jobs where media_project_id = '${branded.split('/').pop()}' order by created_at desc limit 1`);
       expect(/"logo": ?true/.test(rec) && /"lefa": ?true/.test(rec), `settings.v2.outro of the job with the logo: ${rec}`);
@@ -242,11 +244,15 @@ export default {
         await openExport(l, base, linked); await skipTour(l); await pickSize(l);
         const lightCard = await stillPixels(l);
         expect(corner(lightCard) > 170 && ink(lightCard, 96, [0.3, 0.65]) > 40, `a light background did not give a light card (corner ${corner(lightCard)}, ink ${ink(lightCard, 96, [0.3, 0.65])})`);
+        // 공개한 작품이 있으면 카드에 링크 줄(View on Lefa + 주소)이 있다 — 작품명 묶음과 Made with LEFA 줄 사이 자리에 글자 픽셀이 있다
+        // (순수 함수라 tsx로 같은 outroLayout을 불러 자리를 받는다 — 시나리오는 확장자 없는 import를 못 읽는다)
+        const lb = JSON.parse(execFileSync('npx', ['tsx', '-e', "import { outroLayout } from './src/lib/media-scene/outro'; console.log(JSON.stringify(outroLayout('1:1', { title: 'E2E Car', by: true, logo: false, credit: false, link: 'lefa.pics/r/abc1234' }).link));"], { encoding: 'utf8', cwd: new URL('../../apps/api/', import.meta.url).pathname }));
+        expect(ink(lightCard, 96, [lb.y, lb.y + lb.h]) > 2, `the card still has no link line (ink ${ink(lightCard, 96, [lb.y, lb.y + lb.h])} in rows ${lb.y.toFixed(2)}..${(lb.y + lb.h).toFixed(2)})`);
         await axe(l, 'light export panel · ending group'); await shot(l, 'impl_outro_light');
         await startExport(l, null); await exportReady(l, 300000);
         await download(l);
         await l.getByTestId('export-result').evaluate((el) => (el.readyState >= 1 ? null : new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }))));
-        const lastLight = await framePixels(l, -0.1);
+        const lastLight = await framePixels(l, STILL_BACK);
         expect(diff(lightCard, lastLight) < 26 && corner(lastLight) > 170, `the exported last frame is not the light card (difference ${diff(lightCard, lastLight).toFixed(1)}, corner ${corner(lastLight)})`);
         const lcap = l.getByTestId('export-panel').getByTestId('export-caption'); await lcap.waitFor();
         const lt = await lcap.getByTestId('caption-text').inputValue();
