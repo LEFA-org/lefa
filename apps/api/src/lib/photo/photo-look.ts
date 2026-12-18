@@ -4,7 +4,7 @@
 import { LIGHTING_LIMITS, lightRig, type LightRig } from '../media-scene/lighting';
 import type { CameraPose, Environment } from '../media-scene/schema';
 import type { MediaBackground } from '../media-config';
-import { PHOTO_CONFIG, type PhotoEnvironment, type PhotoMaterial, type PhotoSolid } from './photo-look-config';
+import { PHOTO_BACKGROUND_PAINT, PHOTO_CONFIG, type PhotoEnvironment, type PhotoMaterial, type PhotoPaint, type PhotoSolid } from './photo-look-config';
 import type { ShotLook } from './shot-snapshot';
 
 /** 뷰어 재질 모드 (packages/viewer realism.ts Quality와 같은 이름) */
@@ -44,6 +44,8 @@ export function lightAnchor(frontYawDeg: number | null): CameraPose {
 export type CompiledLook = {
   /** 이 장면을 그릴 때 뒤에 칠할 배경 — 투명 출력이면 'transparent' */
   background: MediaBackground;
+  /** 위 배경을 칠하는 모양 (뷰어가 PNG 배경을 직접 칠한다) */
+  paint: PhotoPaint;
   /** 뷰어 setLights에 넘길 빛 목록. 바닥 그림자(floor)는 floor.visible이 참일 때만 들어 있다 */
   lights: LightRig;
   /** 바닥(그림자만 받는 면): 투명 배경이거나 그림자를 껐으면 보이지 않는다 */
@@ -68,6 +70,7 @@ export function compileLook(look: ShotLook, material: PhotoMaterial, frontYawDeg
   const { floor: _floor, ...rest } = rig; void _floor;
   return {
     background: look.transparent ? 'transparent' : bg,
+    paint: PHOTO_BACKGROUND_PAINT[look.transparent ? 'transparent' : bg],
     lights: visible && rig.floor ? { ...rest, floor: rig.floor } : rest,
     floor: { visible, locked: look.transparent },
     viewerQuality: viewerQualityOf(material),

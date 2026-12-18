@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { LIGHTING_LIMITS, LIGHTING_PRESETS, MEDIA_BACKGROUNDS } from '../src/lib/media-scene';
 import {
-  PHOTO_ASPECTS, PHOTO_CONFIG, PHOTO_ENVIRONMENTS, PHOTO_QUALITIES, aspectSizeLabels, captureRegion, changeEnvironment, checkOutput, compileLook, defaultLook, frameRatio,
-  lightAnchor, photoOutputSize, regionFovDeg, sizeLabel, viewerQualityOf,
+  PHOTO_ASPECTS, PHOTO_BACKGROUND_PAINT, PHOTO_CONFIG, PHOTO_ENVIRONMENTS, PHOTO_QUALITIES, aspectSizeLabels, captureRegion, changeEnvironment, checkOutput, compileLook, defaultLook, frameRatio,
+  canvasFovDeg, lightAnchor, photoOutputSize, regionFovDeg, sizeLabel, viewerQualityOf,
 } from '../src/lib/photo';
 
 describe('환경 4종 → Media Lab 타입', () => {
@@ -26,6 +26,12 @@ describe('환경 4종 → Media Lab 타입', () => {
     expect(compileLook(defaultLook('soft_daylight'), 'clean').background).toBe('sky');
     expect(compileLook(defaultLook('solid'), 'clean').background).toBe(PHOTO_CONFIG.defaultSolid);
     expect(compileLook(defaultLook('solid', { solid: 'brick_red' }), 'clean').background).toBe('brick_red');
+  });
+
+  it('배경 칠하기 모양이 모든 배경에 있고, 투명이면 transparent', () => {
+    for (const bg of MEDIA_BACKGROUNDS) expect(PHOTO_BACKGROUND_PAINT[bg]).toBeDefined();
+    expect(compileLook(defaultLook('bright_studio'), 'clean').paint).toEqual({ type: 'radial', inner: '#fbfaf7', outer: '#e2ded6' });
+    expect(compileLook({ ...defaultLook('bright_studio'), transparent: true }, 'clean').paint).toEqual({ type: 'transparent' });
   });
 
   it('Clean = standard, Realistic = realistic', () => {
@@ -102,6 +108,7 @@ describe('출력 크기 (PRD §2.3 표)', () => {
     expect(regionFovDeg(40, 600, 600)).toBeCloseTo(40, 9);
     const f = regionFovDeg(40, 600, 450);
     expect(Math.tan((f * Math.PI) / 360)).toBeCloseTo(Math.tan((40 * Math.PI) / 360) * 0.75, 9);
+    expect(canvasFovDeg(f, 600, 450)).toBeCloseTo(40, 9);
   });
 
   it('기기 한도: 실패 이유와 더 낮은 품질 제안 (고해상도는 꺼져 있다)', () => {

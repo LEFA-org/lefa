@@ -53,6 +53,12 @@ export function regionFovDeg(fovDeg: number, canvasHeight: number, regionHeight:
   return (2 * Math.atan(Math.tan((fovDeg * Math.PI) / 360) * k) * 180) / Math.PI;
 }
 
+/** regionFovDeg의 반대: 촬영 영역의 세로 시야각(= ShotSnapshot의 fovDeg)에서 뷰어 캔버스 전체 높이에 대한 시야각을 구한다 (뷰어 setCamera.fov) */
+export function canvasFovDeg(regionFov: number, canvasHeight: number, regionHeight: number): number {
+  const k = Math.max(1, Math.max(1, canvasHeight) / Math.max(1e-6, regionHeight));
+  return (2 * Math.atan(Math.tan((regionFov * Math.PI) / 360) * k) * 180) / Math.PI;
+}
+
 export type DeviceCaps = { /** 렌더 · 캔버스 한 변의 상한 (gl.MAX_TEXTURE_SIZE · MAX_RENDERBUFFER_SIZE 중 작은 것) */ maxSide?: number; /** 캔버스 전체 화소 상한 (iOS 약 16.7MP) */ maxPixels?: number };
 export type OutputCheck = { ok: true } | { ok: false; reason: 'side' | 'pixels'; /** 사용자 동의를 받아 권할 수 있는 같은 비율의 더 낮은 품질. 없으면 null */ suggest: PhotoQuality | null };
 
