@@ -1,5 +1,5 @@
 // 내보내기 패널의 "Ending" 묶음 (FT-MI-O1 · O1b · O1c · OM1): 영상 품질 · fps 아래. ☑ "Made with LEFA" 엔딩 넣기(기본 켬) · ☐ 내 로고 넣기(브랜드 프리셋의 로고가 있을 때만),
-// 오른쪽에 서버가 얼릴 카드와 같은 정지 그림 (withOutro → paintStill). 길이가 58.5초를 넘거나 장면이 가득이면 두 옵션을 끄고 이유 한 줄 (오류 줄이 아니다 — 끄면 옛 엔딩 카드로 그대로 내보낸다)
+// 오른쪽에 서버가 얼릴 카드와 같은 정지 그림 (withOutro → paintStill). 길이가 57초를 넘거나 장면이 가득이면 두 옵션을 끄고 이유 한 줄 (오류 줄이 아니다 — 끄면 옛 엔딩 카드로 그대로 내보낸다)
 import { useEffect, useMemo, useRef, type ElementType } from 'react';
 import { Checkbox } from '@/ui';
 import Link from '@/components/Link';

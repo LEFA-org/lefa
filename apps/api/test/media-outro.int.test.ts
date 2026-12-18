@@ -81,9 +81,9 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
   it('on: the card is added to the frozen snapshot and settings.v2.outro is kept; the project itself is not changed', async () => {
     const before = (await saved(mp.work)).snapshot;
     const r = await start(who.a, { mediaProjectId: mp.work, outro: { lefa: true, logo: false } });
-    expect(r).toMatchObject({ ok: true, settings: { v2: { frames: 645, seconds: 21.5, outro: { lefa: true, logo: false, seconds: 1.5 } } } });
+    expect(r).toMatchObject({ ok: true, settings: { v2: { frames: 690, seconds: 23, outro: { lefa: true, logo: false, seconds: 3 } } } });
     const s = r.snapshot as Snap;
-    expect(hasCard(s)).toBe(true); expect(s.durationFrames).toBe(645);
+    expect(hasCard(s)).toBe(true); expect(s.durationFrames).toBe(690);
     expect(clip(s, 'outro-title')!.text!.content).toBe(`Outro house ${stamp}`); // 연결된 작품명
     expect(clip(s, 'outro-by')!.text!.content).toBe(`Designed by @${handle}`);
     // 작업 줄에 얼린 스냅샷 · 프로젝트는 그대로
@@ -91,7 +91,7 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
     expect((await saved(mp.work)).snapshot).toEqual(before);
     // 내 데이터 내려받기(data-export)의 내보내기 줄과 같은 식: 엔딩 설정도 들어간다
     const [ex] = await db.execute(o.sql`select settings->'v2'->'outro' as outro from media_jobs where id = ${r.jobId}`) as unknown as { outro: { lefa: boolean; logo: boolean; seconds: number } }[];
-    expect(ex!.outro).toEqual({ lefa: true, logo: false, seconds: 1.5 });
+    expect(ex!.outro).toEqual({ lefa: true, logo: false, seconds: 3 });
     await done(who.a, r);
   });
 
@@ -133,7 +133,7 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
 
   it('my logo: used only when the project has a brand logo, and it is in the card', async () => {
     const r = await start(who.a, { mediaProjectId: mp.branded, outro: { lefa: true, logo: true } });
-    expect(r).toMatchObject({ ok: true, settings: { v2: { outro: { lefa: true, logo: true, seconds: 1.5 } } } });
+    expect(r).toMatchObject({ ok: true, settings: { v2: { outro: { lefa: true, logo: true, seconds: 3 } } } });
     const s = r.snapshot as Snap; const logo = clip(s, 'outro-logo')!;
     expect(logo.assetId).toBe(s.brand!.logoAssetId); expect(s.assets.some((a) => a.id === logo.assetId)).toBe(true);
     await done(who.a, r);
@@ -143,11 +143,11 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
 
   it('Try again keeps the frozen card (not added twice) and the same options; someone else’s project is 404', async () => {
     const r = await start(who.a, { mediaProjectId: mp.work, outro: { lefa: true, logo: false } });
-    expect(await jobs.failJob(who.a.id, r.token, 'This device ran out of memory while saving the file. Stopped at frame 412 of 645.')).toEqual({ ok: true });
+    expect(await jobs.failJob(who.a.id, r.token, 'This device ran out of memory while saving the file. Stopped at frame 412 of 690.')).toEqual({ ok: true });
     const again = (await rpc('media-export', 'retryExport', [r.jobId, '720p'], who.a)).data;
-    expect(again).toMatchObject({ ok: true, settings: { smaller: true, v2: { frames: 645, outro: { lefa: true, logo: false, seconds: 1.5 } } } });
+    expect(again).toMatchObject({ ok: true, settings: { smaller: true, v2: { frames: 690, outro: { lefa: true, logo: false, seconds: 3 } } } });
     expect((again.snapshot as Snap).scenes.filter((x) => x.id === 'scene-outro')).toHaveLength(1);
-    expect((again.snapshot as Snap).durationFrames).toBe(645);
+    expect((again.snapshot as Snap).durationFrames).toBe(690);
     await done(who.a, again);
     expect(await start(who.b, { mediaProjectId: mp.work, outro: { lefa: true, logo: false } })).toMatchObject({ code: 'not_found' });
     expect(await db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.userId, who.b.id))).toHaveLength(0);

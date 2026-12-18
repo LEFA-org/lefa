@@ -202,7 +202,7 @@ export default {
     await p.getByRole('radio', { name: '720p' }).click(); await p.getByRole('radio', { name: '24 fps' }).click();
     await p.getByLabel('I own this music or have permission to use it.').check({ force: true });
     await p.waitForFunction(() => !document.querySelector('[data-testid=export-start]')?.disabled);
-    // "Made with LEFA" 엔딩(내보내기가 끝에 1.5초를 더함, #235)이 켜져 있으면 음악 끝 페이드가 그만큼 뒤로 가 미리보기(엔딩 없음)와 일정이 달라진다 — 같은 길이로 견주려고 끈다
+    // "Made with LEFA" 엔딩(내보내기가 끝에 3초를 더함, #235)이 켜져 있으면 음악 끝 페이드가 그만큼 뒤로 가 미리보기(엔딩 없음)와 일정이 달라진다 — 같은 길이로 견주려고 끈다
     if (await p.getByTestId('export-outro').isChecked()) await p.getByTestId('export-outro').locator('xpath=ancestor::label').click();
     await p.evaluate(() => { window.__ramps = []; });
     await startExport(p); await exportReady(p);
