@@ -64,7 +64,7 @@ export const exportSettingsOf = (s: unknown): ExportSettingsV2 | null => {
 export type ExportStartInput = { mediaProjectId: string; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; quality: ExportQuality; fps: number; frame?: number | null;
   /** true면 Photo carousel: kind image · 비율 4:5 또는 1:1 · 장면마다 한 장 (최대 10장) — 월 이미지 한도는 1개만 쓴다 */
   carousel?: boolean;
-  /** 영상 끝에 브랜드 엔딩 카드(1.5초)를 덧붙인다 — lefa: "Made with LEFA" 엔딩, logo: 내 로고(브랜드 프리셋의 로고)도 카드에. 없으면 엔딩 없이 (예전 큐 · 앱 호환). 영상만 */
+  /** 영상 끝에 브랜드 엔딩 카드(3초)를 덧붙인다 — lefa: "Made with LEFA" 엔딩, logo: 내 로고(브랜드 프리셋의 로고)도 카드에. 없으면 엔딩 없이 (예전 큐 · 앱 호환). 영상만 */
   outro?: { lefa: boolean; logo: boolean } };
 export type ExportStartResult =
   | { ok: true; jobId: string; token: string; revisionId: string | null; usage: MediaUsage; settings: ExportJobSettings;
