@@ -10,8 +10,8 @@ import { previewTemplateSwitch, setLength, setMusic, setShown } from '../src/lib
 import { applyStyle, previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
 import { updateAnimation } from '../src/lib/media-scene/motion-edit';
 import {
-  MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, boxInView, buildProjectFromTemplate, cameraPresetKeyframes, createClip, createTrack, evaluate, fitToBox, modelInfoOf, projectBox,
-  findTemplate, safeZoneRect, sceneCameraKeys, sceneTextBoxes, secondsToFrames, sortedScenes, templateMetaOf, textModelOverlaps, travelMm, validateSnapshot, viewDir,
+  MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, findTemplate, templateMetaOf, boxInView, buildProjectFromTemplate, cameraPresetKeyframes, createClip, createTrack, evaluate, fitToBox, modelInfoOf, projectBox,
+  safeZoneRect, sceneCameraKeys, sceneTextBoxes, secondsToFrames, sortedScenes, textModelOverlaps, travelMm, validateSnapshot, viewDir,
   type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type PastTemplateSlug, type ProjectSnapshot, type TourOptions, type Vec3,
 } from '../src/lib/media-scene';
 import { gridModel, placedHull } from './media-scene-fixture';
@@ -80,13 +80,12 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
   if (!k.hasModel && scenes.some((sc) => sc.kind === 'model')) out.push('a photo-only project has a 3D scene');
   const media = s.assets.some((a) => a.kind === 'image' || a.kind === 'video');
   const infoMin = secondsToFrames(CHECK_CONFIG.rhythm.infoMinSeconds, s.fps);
-  // 리듬 점검을 끄는 템플릿(Satisfying Build의 1초 Burst 장면 — 템플릿 메타 checks.skip)은 짧은 장면에 걸친 글자를 문제로 보지 않는다
-  const skipsRhythm = templateMetaOf(findTemplate(s.templateSlug ?? '')).skipChecks.includes('rhythm');
   for (const sc of scenes) {
     const tag = `${sc.name}@${sc.startFrame}`;
     if (sc.kind === 'media' && media && !sc.assetRefs.length) out.push(`${tag}: empty photo scene`);
     // 글자가 보이는 장면은 2초 이상 (영상이 그만큼 길 때)
-    if (s.durationFrames >= secondsToFrames(10, s.fps) && sc.durationFrames < infoMin && !skipsRhythm && sceneTextBoxes(s, sc, null).length) out.push(`${tag}: ${sc.durationFrames} frames with text`);
+    // Cinematic의 First glimpse(1.5초)는 어둠에서 빛이 스치는 컷이라 글자 · 읽기 시간 점검을 끈다 (checks.skip rhythm) — 사람이 쓴 글자가 겹칠 수 있다
+    if (!templateMetaOf(findTemplate(s.templateSlug ?? '')).skipChecks.includes('rhythm') && s.durationFrames >= secondsToFrames(10, s.fps) && sc.durationFrames < infoMin && sceneTextBoxes(s, sc, null).length) out.push(`${tag}: ${sc.durationFrames} frames with text`);
     const focus = sc.kind === 'model' && sc.cameraTrack.preset === 'focus' ? sc.cameraTrack.options.focus ?? null : null;
     const grow = Math.max(0, ...sc.animationTracks.filter((a) => a.kind === 'explode').map((a) => travelMm(a, b)));
     // 굳힌 카메라(Exploded View의 분해 장면 — keyframes가 있고 부품이 움직인다)는 프리셋처럼 "움직일 수 있는 가장 먼 곳"이 아니라 그 프레임에 실제로 나간 만큼에 맞춘다.
@@ -126,7 +125,7 @@ describe('template matrix', () => {
       const sc = snap.scenes.map((x) => x.name);
       if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * (6 + 4) * 4 * 3); // 템플릿 6개 (템플릿 통합 B + Exploded View + Satisfying Build) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
+    expect(n).toBe(KINDS.length * (7 + 4) * 4 * 3); // 템플릿 7개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 

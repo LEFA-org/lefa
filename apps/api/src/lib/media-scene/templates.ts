@@ -11,6 +11,8 @@ import { carryCameraPaths } from './camera-path';
 import { explodedScenes, withExplodedCamera, isExplodedVariant, EXPLODED_DEFAULT_VARIANT } from './exploded';
 import { buildScenes, isBuildVariant, isFeelSlug } from './build';
 import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BUILD_VARIANTS } from '../media-build-config';
+import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes, sameCinematicPost } from './cinematic';
+import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD } from '../media-cinematic-config';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -229,6 +231,28 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     ],
     needs: [
       { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t show parts snapping together.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
+  {
+    // Cinematic (템플릿 개편 S9 · 계약서 3장 ①): 모델은 정지하고 카메라와 빛만 움직이는 18초 제품 광고 (조립 장면 없음). 장면은 media-scene/cinematic — 여기 장면 목록은 카드 · 공개 화면용 요약이고
+    // 실제 장면은 디테일 후보에 따라 Detail 1~3이다. Mood(Midnight · Pure · Motorsport — direction.atmosphere)가 배경 · 빛 · 후처리 · 카메라 속도를 정한다. 엔딩 켬이면 새 엔딩이 Signature의 글자를 대신한다
+    slug: 'cinematic', name: 'Cinematic', tagline: 'A premium product film in 18 seconds.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
+    description: 'Opens in the dark with light catching only the edges, moves in on a detail, passes along the side, cuts through a few close-ups, then the lights come up on the whole model. The model stays still and only the camera and the light move. Pick Midnight, Pure or Motorsport.',
+    purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: CINEMATIC_CONFIG.seconds.total, background: 'studio_dark',
+    defaults: { atmosphere: CINEMATIC_DEFAULT_MOOD, feel: 'balanced', sfx: CINEMATIC_CONFIG.sfx },
+    scenes: [
+      { name: 'First glimpse', seconds: CINEMATIC_CONFIG.seconds.glimpse, summary: 'Starts dark, with light catching only the edges.' },
+      { name: 'Macro', seconds: CINEMATIC_CONFIG.seconds.macro, summary: 'Moves in close on one detail.' },
+      { name: 'Silhouette', seconds: CINEMATIC_CONFIG.seconds.silhouette, summary: 'Shows the model from a low angle with light from behind.' },
+      { name: 'Tracking', seconds: CINEMATIC_CONFIG.seconds.tracking, summary: 'Passes along the side while the light sweeps over it.' },
+      { name: 'Close-up cuts', seconds: CINEMATIC_CONFIG.seconds.detail * CINEMATIC_CONFIG.maxDetails, summary: 'Cuts quickly between a few close-ups.' },
+      { name: 'Hero reveal', seconds: CINEMATIC_CONFIG.seconds.hero, summary: 'The lights come up and the whole model is revealed.' },
+      { name: 'Signature', seconds: CINEMATIC_CONFIG.seconds.signature, summary: 'Slows down on the whole model with your name.' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t make this film.' },
+      { kind: 'part-groups', label: 'Submodels or build steps', optional: true, note: 'Close-ups are picked from them. Without them, close-ups are picked by where parts sit in the model.' },
       WORK_NEED, MUSIC_NEED,
     ],
   },
@@ -458,6 +482,11 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
     { preset: 'orbit', camera: { elevationDeg: 18 }, transition: CUT, texts: [] },
     { preset: 'orbit', final: true, camera: { elevationDeg: 18 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
   ],
+  // Cinematic: 장면은 모델이 있을 때 ./cinematic이 만든다. 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 일곱 구간 자리
+  cinematic: [
+    ...[0, 1, 2, 3, 4, 5].map((i): ScenePlan => ({ preset: 'orbit', camera: { elevationDeg: 10 + i }, transition: CUT, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] : [] })),
+    { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+  ],
   // 쇼케이스 (템플릿 통합 S2): 여는 장면 · 조립(스위치를 끄면 완성된 모델의 짧은 컷) · 반대쪽으로 돌며 제목 · 만든 이 · 부품 수 (옛 Satisfying Build의 끝)
   'cinematic-reveal': [
     CINEMATIC_OPEN, CINEMATIC_BUILD,
@@ -629,6 +658,8 @@ export type TemplateBuildOptions = {
   variant?: string;
   /** Feel (calm · balanced · bold — 사람이 고른 값, 없으면 템플릿 기본). 지금은 Satisfying Build만 읽는다 (조립 트랙의 곡선 · 호 · 속도 편차 · 동시 부품 수). direction.motion.feel에 남는다 */
   feel?: string;
+  /** Mood (direction.atmosphere — 사람이 고른 값만 넘긴다): Cinematic은 midnight · pure · motorsport (모르는 값은 기본 Midnight). 배경 · 빛 · 후처리 · 카메라 속도를 정한다 */
+  atmosphere?: string;
   /** 모델 투어(hero-reveal)의 배치 · 클로즈업 수 · 첫 컷 (템플릿 통합 B — 없으면 Auto 배치 · 클로즈업 2 · 영웅 컷부터) */
   tour?: TourOptions;
   /** 사진 자산 id → Build Log 글 날짜 (YYYY-MM-DD, 실물 창작자 P1): 자산 목록에 그대로 실어 Day n을 센다. 사진 템플릿이 아니어도 날짜는 잃지 않는다 */
@@ -803,6 +834,11 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     built.forEach((scene, i) => plans.push({ scene, texts: plan.shots[i]!.overlay.map((x, k) => ({ binding: x.binding, slot: x.slot, from: 0.1 + 0.08 * k, to: 1 })) }));
     direction = { frontYawDeg: o.frontYawDeg ?? null, shots: plan.shots, poi: plan.spots };
     used = plan.recipe; // 조립 소개를 골랐어도 실제 단계가 없으면 작품 공개로 만든다 — 스냅샷도 그렇게 적는다
+  } else if (slug === 'cinematic' && modelId) {
+    // Cinematic (S9): 장면은 ./cinematic (카메라 · 빛 키프레임 · flash 전환까지) — 글자는 아래의 엔딩 카드(마지막 장면)뿐이다. Mood가 배경을 정한다 (글자색도 그 배경에 맞춘다)
+    bg = cinematicBackground(o.atmosphere);
+    cinematicScenes({ fps, totalFrames: secondsToFrames(totalS, fps), aspect: o.aspect, modelId: modelId!, model: o.model ?? null, atmosphere: o.atmosphere, frontYawDeg: o.frontYawDeg ?? null }).forEach((scene) => plans.push({ scene, texts: [] }));
+    if (o.atmosphere !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, atmosphere: cinematicMoodFrom(o.atmosphere) };
   } else if (slug === 'exploded-view' && modelId) {
     // Exploded View (S3): 장면 셋 (Whole · Pull apart · Ending) — 글자는 작품 이름 한 줄(+ 만든 이)뿐이고 마지막은 엔딩 카드. 카메라는 글자가 놓인 뒤 아래에서 굳힌다 (모델 정보가 있을 때)
     const total = secondsToFrames(totalS, fps);
@@ -935,7 +971,9 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   const work: WorkInfo = { ...EMPTY_WORK, title: o.title?.trim() || null, creator: o.creator?.trim() || null, partCount: o.partCount ?? null, dimensions: o.dimensions ?? null };
   // 기본(단계가 있으면 켬)과 다르게 고른 것만 남긴다 (기본은 적지 않는다 — 예전 스냅샷과 같은 모양. 그 밖은 장면이 말한다: buildFirstOf)
   if (!t.director && o.buildFirst !== undefined && o.buildFirst !== !!o.hasBuildSteps && modelId && assemblySceneOf(slug) !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, buildFirst: o.buildFirst };
-  let built: ProjectSnapshot = { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}) };
+  // Cinematic: Mood의 후처리 기본값(비네트 · 그레인)을 구워 둔다 — 사람이 켠 값과 구별하려고 Mood의 기본값 그대로면 템플릿을 바꿀 때 따라가지 않는다 (applyTemplate)
+  const post = slug === 'cinematic' && modelId ? cinematicPost(o.atmosphere) : null;
+  let built: ProjectSnapshot = { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}), ...(post ? { post } : {}) };
   // Exploded View: 글자까지 놓인 스냅샷에서 카메라를 굳힌다 (Whole의 끝 · Ending의 처음 자세에 이어지고, 검사 구간에서 부품 사이로 다가간다)
   if (slug === 'exploded-view' && o.model) built = withExplodedCamera(built, o.model, modelId!);
   return { snapshot: built, notes: [...notes] };
@@ -951,7 +989,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -974,6 +1012,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     // 사람이 고른 Feel도 따라간다 (Satisfying Build가 읽는다)
     ...(existing.direction?.motion?.feel ? { feel: existing.direction.motion.feel } : {}), ...o,
   };
+  // Cinematic: 사람이 고른 Mood(direction.atmosphere — 다른 템플릿에서 고른 것도 이어 간다)는 새로 만들 때 따른다 (이번에 넘긴 값이 먼저)
+  if (slug === 'cinematic' && o.atmosphere === undefined && existing.direction?.atmosphere !== undefined) input.atmosphere = existing.direction.atmosphere;
   // 모델 투어: 사람이 고른 배치(direction.tourLayout)는 다시 만들어도 그대로 (이번에 배치를 정해 넘기지 않았으면)
   const chosenLayout = existing.direction?.tourLayout;
   if (slug === 'hero-reveal' && chosenLayout && !o.tour?.layout) input.tour = { ...o.tour, layout: chosenLayout };
@@ -1006,7 +1046,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const have = new Set(existing.assets.map((a) => a.id));
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
   // 사람이 고른 배경은 남긴다
-  const templateBg = sourceTemplate(existing.templateSlug)?.background ?? null;
+  // Cinematic은 Mood가 배경을 둔다 (템플릿 정의의 배경이 아니다 — 안 그러면 Pure의 흰 배경이 사람이 고른 배경으로 남는다)
+  const templateBg = existing.templateSlug === 'cinematic' ? cinematicBackground(existing.direction?.atmosphere) : sourceTemplate(existing.templateSlug)?.background ?? null;
   // 지운 템플릿으로 만든 옛 프로젝트를 옮겨 간 템플릿으로 다시 만들 때(모델 투어 편집 등)는 그때 배경을 사람이 고른 것처럼 남긴다 — 옛 Gallery Walk의 밝은 배경이 편집 한 번에 어두워지지 않게
   const was0Slug = existing.templateSlug ?? '';
   const sameFamily = isRetired(was0Slug) && TEMPLATE_ALIASES[was0Slug] === slug;
@@ -1026,7 +1067,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   });
   const placed: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) && tracks.length === existing.tracks.length ? existing.tracks : tracks,
     ...(existing.brand !== undefined ? { brand: existing.brand } : {}), // 적용한 브랜드(글자 · 로고와 함께 남는다)
-    ...(existing.post ? { post: existing.post } : {}), // 프레임 후처리(S6)도 남는다 (사람이 켠 값)
+    // Cinematic이 Mood의 기본값으로 굽은 후처리는 사람이 켠 값이 아니다 — 새 템플릿(또는 새 Mood)의 것을 따른다
+    ...(existing.post && !(existing.templateSlug === 'cinematic' && sameCinematicPost(existing.post, cinematicPost(existing.direction?.atmosphere))) ? { post: existing.post } : {}), // 프레임 후처리(S6)도 남는다 (사람이 켠 값)
     ...(existing.retouch ? { retouch: existing.retouch } : {}), // 이미지 보정(Retouch)도 남는다 (안전망 — 새 스냅샷을 만들 때 선택 필드가 떨어지지 않게)
     ...(existing.markers?.some((m) => m.frame < built.snapshot.durationFrames) ? { markers: existing.markers.filter((m) => m.frame < built.snapshot.durationFrames) } : {}), // 사용자 마커(나만 보는 표시)는 템플릿을 바꿔도 남는다 — 새 길이 밖의 것만 뺀다
     ...keptDirection(existing, built.snapshot) };
