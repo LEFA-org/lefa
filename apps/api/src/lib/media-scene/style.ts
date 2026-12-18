@@ -7,6 +7,7 @@ import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, TITLE_CONFIG
 import { previewTemplateSwitch, retimeClips } from '../media-quick';
 import { sceneTextBoxes, type ModelInfo } from './evaluate';
 import type { TourOptions } from './director';
+import type { StoryOptions } from './build-story';
 import type { DirectorSpot } from './director-data';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
 import { setSceneDuration, type OpResult } from './ops';
@@ -64,6 +65,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'infinite-loop': [],
   // Satisfying Build (S10): 조립이 이어지는 Build 장면이 분위기 장면
   'satisfying-build-v2': [0],
+  // Build Story (S14): 조립이 이어지는 Build 장면이 분위기 장면
+  'build-story': [1],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
 };
@@ -302,7 +305,7 @@ function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): Pro
  * 템플릿 바꾸기 (Quick · 편집기 레일의 확인 대화상자): 스타일과 정면은 남긴다. 지금 스타일을 먼저 벗기고(템플릿 모습 — 사람이 고른 배경만 남는다)
  * 템플릿을 바꾼 다음 같은 스타일을 다시 입힌다. kept · reset은 media-quick previewTemplateSwitch 그대로
  */
-export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
+export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; /** Build Story의 선택 */ story?: Partial<StoryOptions>; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
   const style = styleOf(s);
   // 벗기는 순서: Feel · Mood(고른 것 · 템플릿 추천 모두) → Style. 다시 입힐 때는 Style → Mood · Feel (템플릿 개편 S2). 사람이 고른 값만 저장돼 있으니 그것만 다시 저장한다
   const mood = s.direction?.atmosphere ?? null; const feel = s.direction?.motion?.feel ?? null;
@@ -316,7 +319,7 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
   let snapshot: ProjectSnapshot = { ...r.snapshot };
   const { shots, poi, visualBuild, buildFirst, tourLayout } = r.snapshot.direction ?? {};
-  if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined || tourLayout || r.snapshot.direction?.motion) {
+  if (from.direction || shots || poi || visualBuild !== undefined || buildFirst !== undefined || tourLayout || r.snapshot.direction?.motion || r.snapshot.direction?.story) {
     // 사람이 고른 값(DIRECTION_CARRY의 carry — 정면 · 스타일 · Mood · Feel · 효과음 …)은 옛 것에서, 샷 계획 · 디테일 칸 · 배치는 새 템플릿이 만든 것에서
     // (조립 스위치 visualBuild · buildFirst는 새 스냅샷의 것만 — 빈 프로젝트로 바꾸면 없다)
     const { visualBuild: _v, buildFirst: _b, ...kept } = carriedDirection(from.direction); void _v; void _b;
@@ -326,8 +329,9 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     if (visualBuild !== undefined) dir.visualBuild = visualBuild;
     if (buildFirst !== undefined) dir.buildFirst = buildFirst;
     if (tourLayout) dir.tourLayout = tourLayout;
+    if (r.snapshot.direction?.story) dir.story = r.snapshot.direction.story; // Build Story의 선택은 새로 만든 쪽 (다른 템플릿으로 바꾸면 없다)
     // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
-    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
+    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }

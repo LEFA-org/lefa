@@ -108,6 +108,11 @@ export type CameraPresetOptions = {
    */
   turntable?: true;
   /**
+   * 조립 컷의 "지금 놓이는 부품" 따라가기 (선택 필드 — Build Story): 0..1. 있으면 조립 컷 카메라(build-follow)가 바라보는 점을 놓인 부품 전체의 가운데에서 지금 놓이는 부품 쪽으로 이만큼 옮긴다
+   * (놓인 부품이 모두 화면 안에 드는 범위에서만). 없으면 놓인 부품 전체의 가운데 그대로 (조립 미리보기)
+   */
+  stepFocus?: number;
+  /**
    * Quick "Camera path" (편집기 D9 — 판을 올리지 않고 더한 선택 필드): 사람이 고른 시작 방향 · 높이와 끝(모델 전체 · 디테일 묶음). 있으면 사람이 손댄 컷이다.
    * 나머지 옵션은 Auto(템플릿 · 스타일이 둔 값) 그대로 두고, 평가할 때 이것을 얹는다 (camera-path steerTrack · evaluate steeredScene) — 지우면 Auto로 돌아간다.
    * 키프레임이 있으면 키프레임이 이긴다. 얹은 경로가 디테일 칸이 꺼졌거나 모델 안 · 화면 밖이면 그 컷은 Auto로 돈다
@@ -408,6 +413,11 @@ export type ProjectDirection = {
   motion?: { feel?: FeelSlug; variant?: string };
   /** 이벤트 효과음(합성): 켬 · 끔과 음량(0..1, 없으면 설정 기본) */
   sfx?: { on: boolean; volume?: number };
+  /**
+   * Build Story의 선택 (S14 — 판 올림 없음, 사람이 켠 것만 저장한다): stepLabel = 단계 표시("Step 12 / 187") · fadePrevious = 이전 부품 반투명 · pause = 서브모델 완성 시점에서 잠깐 멈춤.
+   * 템플릿을 바꾸면 지운다 (Build Story로 다시 만들 때만 남는다 — templates keptDirection)
+   */
+  story?: { stepLabel?: boolean; fadePrevious?: boolean; pause?: boolean };
 };
 
 // ── 검증 ──
@@ -527,6 +537,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (o.fill !== undefined) c.num(`${p}.cameraTrack.options.fill`, o.fill, { min: 0.3, max: 0.95 });
       if (o.push !== undefined) c.num(`${p}.cameraTrack.options.push`, o.push, { min: 0, max: 1 });
       if (o.yawOffsetDeg !== undefined) c.num(`${p}.cameraTrack.options.yawOffsetDeg`, o.yawOffsetDeg, { min: -360, max: 360 });
+      if (o.stepFocus !== undefined) c.num(`${p}.cameraTrack.options.stepFocus`, o.stepFocus, { min: 0, max: 1 });
       if (o.turntable !== undefined && o.turntable !== true) c.err(`${p}.cameraTrack.options.turntable`, 'type', 'expected true or nothing');
       if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
       if (o.path !== undefined && !validCameraPath(o.path)) c.err(`${p}.cameraTrack.options.path`, 'type', 'expected where the camera starts and ends');
@@ -761,6 +772,9 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
       if (d.motion.feel !== undefined) c.oneOf('direction.motion.feel', d.motion.feel, FEEL_SLUGS);
       const v = d.motion.variant;
       if (v !== undefined && !(typeof v === 'string' && v.length <= TEMPLATE_V3_CONFIG.variant.maxLength && TEMPLATE_V3_CONFIG.variant.pattern.test(v))) c.err('direction.motion.variant', 'type', 'expected a variant name');
+    }
+    if (d.story !== undefined && c.obj('direction.story', d.story)) {
+      for (const k of ['stepLabel', 'fadePrevious', 'pause'] as const) if (d.story[k] !== undefined) c.bool(`direction.story.${k}`, d.story[k]);
     }
     if (d.sfx !== undefined && c.obj('direction.sfx', d.sfx)) {
       c.bool('direction.sfx.on', d.sfx.on);

@@ -327,7 +327,7 @@ describe('build steps known at upload (gallery lock)', () => {
   });
 
   it('templateAvailability locks only Assembly Preview, with a reason, as soon as the steps are known', () => {
-    for (const slug of SLUGS.filter((x) => x !== 'assembly-preview')) expect(templateAvailability(slug, { hasSteps: false, modelState: null, hasModel: false })).toEqual({ ok: true });
+    for (const slug of SLUGS.filter((x) => x !== 'assembly-preview' && x !== 'build-story')) expect(templateAvailability(slug, { hasSteps: false, modelState: null, hasModel: false })).toEqual({ ok: true }); // Build Story (S14)도 실제 단계가 필요해 잠긴다 (test/media-tpl-story)
     const A = (hasSteps: boolean | null, modelState: 'converting' | 'ready' | 'failed' | null, hasModel = true) => templateAvailability('assembly-preview', { hasSteps, modelState, hasModel });
     expect(A(true, 'ready')).toEqual({ ok: true });
     expect(A(true, 'converting')).toEqual({ ok: true }); // 원본에서 단계를 셌다 — 변환을 기다리지 않는다

@@ -10,6 +10,8 @@ import { buildLoopScenes, fitLoopMusic, loopVariantFrom, type LoopVariant } from
 import { carryCameraPaths } from './camera-path';
 import { explodedScenes, withExplodedCamera, isExplodedVariant, EXPLODED_DEFAULT_VARIANT } from './exploded';
 import { buildScenes, isBuildVariant, isFeelSlug } from './build';
+import { storyBuild, storyToSave, type StoryOptions } from './build-story';
+import { STORY_CONFIG, STORY_SLUG } from '../media-story-config';
 import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BUILD_VARIANTS } from '../media-build-config';
 import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes, sameCinematicPost } from './cinematic';
 import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD, templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '../media-cinematic-config';
@@ -234,6 +236,24 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       WORK_NEED, MUSIC_NEED,
     ],
   },
+  // ── 템플릿 개편 S14 (MEDIA_TEMPLATES_V3 뒤): 실제 조립 단계를 그 순서대로 기록하는 25초. 장면 엔진은 ./build-story — 여기 장면 목록은 카드 · 공개 화면용 요약이고
+  // 실제 장면은 Finished model · Build steps(단계마다 부품이 내려앉는다 — 단계가 많으면 이웃한 단계끼리 묶는다) · Finished again 셋이다. 부품 순서는 실제 조립 단계다 (단계가 없는 파일에는 고를 수 없다 — 순서를 지어내지 않는다)
+  {
+    slug: STORY_SLUG, name: 'Build Story', tagline: 'Your real build, one step at a time.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
+    description: 'Shows the finished model, then rebuilds it step by step in the real order from your file. The camera follows the part being added, calmly. You can show the step number, fade the earlier parts, or pause when a submodel is done. Only for files with build steps.',
+    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: STORY_CONFIG.seconds.total, background: 'studio_light',
+    defaults: { atmosphere: 'pure', feel: 'balanced', sfx: true }, // 효과음 켬 — 결합음 · 마지막 딸깍(S8)
+    scenes: [
+      { name: 'Finished model', seconds: 2.5, summary: 'Shows the finished model with the work name.' },
+      { name: 'Build steps', seconds: 19, summary: 'Builds it again in the real step order, with the camera on the part being added.' },
+      { name: 'Finished again', seconds: 3.5, summary: 'Returns to the finished model with your name.' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t show build steps.' },
+      { kind: 'build-steps', label: 'Build steps in the file', optional: false, note: 'Only offered when the file has real build steps. The order is never made up.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
   {
     // Cinematic (템플릿 개편 S9 · 계약서 3장 ①): 모델은 정지하고 카메라와 빛만 움직이는 18초 제품 광고 (조립 장면 없음). 장면은 media-scene/cinematic — 여기 장면 목록은 카드 · 공개 화면용 요약이고
     // 실제 장면은 디테일 후보에 따라 Detail 1~3이다. Mood(Midnight · Pure · Motorsport — direction.atmosphere)가 배경 · 빛 · 후처리 · 카메라 속도를 정한다. 엔딩 켬이면 새 엔딩이 Signature의 글자를 대신한다
@@ -442,7 +462,7 @@ export const sourceTemplate = (slug: string | null | undefined): MediaTemplate |
 
 // ── 장면 만드는 법 (공개 데이터와 따로) ──
 /** rhythm: false = 장면 길이를 정할 때 글자 장면으로 세지 않는다 (나중에 더한 글자 — 그 템플릿의 장면 길이를 바꾸지 않게) */
-type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; content?: 'cta'; rhythm?: false };
+type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; content?: 'cta'; rhythm?: false; /** 글자 클립의 content를 정해서 넣는다 (Build Story의 단계 표시 — step-number) */ stepContent?: string; /** 나타날 때 서서히 켜지 않는다 (묶음마다 바뀌는 단계 표시) */ noFade?: true };
 type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'distanceFit' | 'easing' | 'spinDeg' | 'dimOthers'> & { from: number; to: number };
 type ScenePlan = {
   preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
@@ -481,6 +501,12 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
     { preset: 'orbit', camera: { elevationDeg: 18 }, transition: CUT, texts: [] },
     { preset: 'orbit', camera: { elevationDeg: 18 }, transition: CUT, texts: [] },
     { preset: 'orbit', final: true, camera: { elevationDeg: 18 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+  ],
+  // Build Story: 장면은 모델이 있을 때 ./build-story가 만든다 (셋). 이 줄은 모델 없이(사진만) 열었을 때 이어 가는 자리 (갤러리가 사진 프로젝트에는 이 템플릿을 뺀다)
+  'build-story': [
+    { preset: 'orbit', camera: { elevationDeg: 22 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', camera: { elevationDeg: 22 }, transition: CUT, texts: [] },
+    { preset: 'orbit', final: true, camera: { elevationDeg: 22 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
   ],
   // Cinematic: 장면은 모델이 있을 때 ./cinematic이 만든다. 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 일곱 구간 자리
   cinematic: [
@@ -656,6 +682,8 @@ export type TemplateBuildOptions = {
   spots?: DirectorSpot[]; style?: string | null; frontYawDeg?: number | null;
   /** Variant — 사람이 고른 값. Exploded View: radial · vertical · horizontal · submodel (모르는 값은 기본 radial), Infinite Loop: orbit · expand-collapse · build-break (모르는 값은 기본 Orbit). direction.motion.variant에 남는다 */
   variant?: string;
+  /** Build Story의 선택 (단계 표시 · 이전 부품 반투명 · 서브모델 완성에서 멈춤 — 사람이 켠 것). direction.story에 남는다 */
+  story?: Partial<StoryOptions>;
   /** Feel (calm · balanced · bold — 사람이 고른 값, 없으면 템플릿 기본). 지금은 Satisfying Build만 읽는다 (조립 트랙의 곡선 · 호 · 속도 편차 · 동시 부품 수). direction.motion.feel에 남는다 */
   feel?: string;
   /** Mood (direction.atmosphere — 사람이 고른 값만 넘긴다): Cinematic은 midnight · pure · motorsport (모르는 값은 기본 Midnight). 배경 · 빛 · 후처리 · 카메라 속도를 정한다 */
@@ -844,6 +872,17 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     const total = secondsToFrames(totalS, fps);
     explodedScenes({ fps, totalFrames: total, background: bg, modelId: modelId!, model: o.model ?? null, variant: o.variant }).forEach((scene, i) => plans.push({ scene, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] : [] }));
     if (o.variant !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, motion: { variant: isExplodedVariant(o.variant) ? o.variant : EXPLODED_DEFAULT_VARIANT } };
+  } else if (slug === STORY_SLUG && modelId) {
+    // Build Story (S14): 장면 셋 (Finished model · Build steps · Finished again) — 글자는 첫 장면의 작품 이름 · 마지막(엔딩 카드)의 이름 + 만든 이, 선택하면 Build 장면에 단계 표시.
+    // 길이는 25초로 정해져 있다 (프로젝트의 지금 길이를 따르지 않는다). 부품 순서는 실제 단계 — 단계가 없으면 이 템플릿은 고를 수 없다 (template-state)
+    const total = secondsToFrames(STORY_CONFIG.seconds.total, fps);
+    const story = storyBuild({ fps, totalFrames: total, background: bg, modelId: modelId!, model: o.model ?? null, options: o.story, feel: o.feel, seed, hasSteps: o.hasBuildSteps });
+    story.scenes.forEach((scene, i, all) => plans.push({ scene, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }]
+      : i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }]
+      : story.plan.labels.map((x): TextPlan => ({ binding: 'step-number', slot: 'detail', from: x.from, to: x.to, stepContent: x.content, noFade: true, rhythm: false })) }));
+    // 저장은 사람이 켠 값만 (기본 꺼짐은 적지 않는다) · Feel은 사람이 고른 값만
+    const saved = storyToSave(o.story); const motion = isFeelSlug(o.feel) ? { feel: o.feel } : null;
+    if (saved || motion) direction = { frontYawDeg: o.frontYawDeg ?? null, ...(motion ? { motion } : {}), ...(saved ? { story: saved } : {}) };
   } else if (slug === BUILD_SLUG && modelId) {
     // Satisfying Build (S10): 장면 셋 (Burst · Build · Complete) — 글자는 마지막 장면(완성 · 엔딩 카드)의 작품 이름 한 줄(+ 만든 이)뿐. 카메라는 프리셋(분해 거리만큼 물러나 맞춘다)이라 따로 굳히지 않는다
     const total = secondsToFrames(BUILD_CONFIG.seconds.total, fps); // 길이는 12초로 정해져 있다 (Infinite Loop처럼 — 프로젝트의 지금 길이를 따르지 않는다)
@@ -934,9 +973,9 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
       const st = SLOT_STYLE[tx.slot];
       texts[tx.slot].push(createClip({
         id: `text-${tx.slot}-${texts[tx.slot].length + 1}`, type: 'text', startFrame: start, durationFrames: end - start,
-        fadeInFrames: Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
+        fadeInFrames: tx.noFade ? 0 : Math.min(secondsToFrames(0.3, fps), Math.floor((end - start) / 3)),
         box: slotBox(o.aspect, tx.slot, tx.slot === 'title' ? titleSlotLines(o.aspect, tx.binding === 'title' ? o.title : tx.content === 'cta' ? cta : null) : 1),
-        text: { binding: tx.binding, content: tx.content === 'cta' ? cta : '' },
+        text: { binding: tx.binding, content: tx.content === 'cta' ? cta : tx.stepContent ?? '' },
         textStyle: { size: st.size, weight: st.weight, color: textColorOn(bg), align: 'left' },
       }));
     }
@@ -989,7 +1028,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; /** Build Story의 선택 (사람이 켠 것 전부 — 이번에 넘기면 옛 선택을 덮는다) */ story?: Partial<StoryOptions>; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -1016,7 +1055,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     // 사람이 고른 Variant는 템플릿을 바꿔도 따라간다 (새 템플릿에 없는 이름이면 그 템플릿의 기본 — Exploded의 variant 해석)
     ...(existing.direction?.motion?.variant ? { variant: existing.direction.motion.variant } : {}),
     // 사람이 고른 Feel도 따라간다 (Satisfying Build가 읽는다)
-    ...(existing.direction?.motion?.feel ? { feel: existing.direction.motion.feel } : {}), ...o,
+    ...(existing.direction?.motion?.feel ? { feel: existing.direction.motion.feel } : {}),
+    // Build Story의 선택(단계 표시 · 반투명 · 멈춤)은 같은 템플릿을 다시 만들 때 남는다 (이번에 넘긴 값이 먼저)
+    ...(existing.direction?.story ? { story: existing.direction.story } : {}), ...o,
   };
   // Cinematic: 사람이 고른 Mood(direction.atmosphere — 다른 템플릿에서 고른 것도 이어 간다)는 새로 만들 때 따른다 (이번에 넘긴 값이 먼저)
   if (slug === 'cinematic' && o.atmosphere === undefined && existing.direction?.atmosphere !== undefined) input.atmosphere = existing.direction.atmosphere;
@@ -1040,6 +1081,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const wasInput: TemplateBuildOptions = { ...input, durationS: nowS, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')),
     tour: was0 ?? {}, ...(poi ? { spots: poi } : {}) };
   if (!poi) delete wasInput.spots;
+  // 옛 템플릿은 옛 선택대로 (Build Story의 단계 표시 글자가 옛 것과 같아야 알아본다)
+  if (existing.direction?.story) wasInput.story = existing.direction.story; else delete wasInput.story;
   const versions = sourceTemplate(was) ? [was as MediaTemplateSlug | PastSlug, ...(PAST_VERSIONS[was] ?? [])] : [];
   const before = versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wasInput, aspect: a }).snapshot, existing.aspect))));
   const texts = swapTemplateTexts(existing, before, built.snapshot);
@@ -1081,7 +1124,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
+  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || slug === STORY_SLUG || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
   // 루프: 음악은 루프 길이로 자르고 끝에서 줄이지 않는다 (이음새가 들리지 않게 — loop.fitLoopMusic)
   if (slug === 'infinite-loop') snapshot = { ...snapshot, tracks: fitLoopMusic(snapshot.tracks, snapshot.durationFrames) };
   // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)
@@ -1207,11 +1250,13 @@ function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<
   const tourLayout = existing.direction?.tourLayout;
   if (tourLayout && built.templateSlug === 'hero-reveal') mine.tourLayout = tourLayout;
   // 루프의 Variant는 새로 만든 쪽이 정한다 (Orbit = 적지 않음) — 옛 Variant 이름을 그대로 이어 붙이지 않는다. 사람이 고른 Feel은 남는다
-  if (built.templateSlug === 'infinite-loop' || built.templateSlug === BUILD_SLUG) {
+  if (built.templateSlug === 'infinite-loop' || built.templateSlug === BUILD_SLUG || built.templateSlug === STORY_SLUG) {
     const { variant: _v, ...feel } = mine.motion ?? {}; void _v;
     const motion = { ...feel, ...(built.direction?.motion?.variant ? { variant: built.direction.motion.variant } : {}) };
     if (Object.keys(motion).length) mine.motion = motion; else delete mine.motion;
   }
+  // Build Story의 선택은 새로 만든 쪽이 말한다 (다른 템플릿으로 바꾸면 지운다)
+  if (built.direction?.story) mine.story = built.direction.story;
   return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
     ...(built.direction?.visualBuild !== undefined ? { visualBuild: built.direction.visualBuild } : {}),
     ...(built.direction?.buildFirst !== undefined ? { buildFirst: built.direction.buildFirst } : {}) } };

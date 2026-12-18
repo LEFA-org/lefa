@@ -27,6 +27,7 @@ export const DESCS: Partial<Record<MediaTemplateSlug, string>> = {
   'technique-tutorial': 'Step photos with short captions', 'photo-carousel': 'Step slides to post as images', // 사진 템플릿 (실물 창작자 P3)
   'exploded-view': 'Parts pull apart, then snap back.', // 템플릿 개편 S3 (MEDIA_TEMPLATES_V3 뒤)
   'satisfying-build-v2': 'Bricks snap together, faster and faster.', // 템플릿 개편 S10 (MEDIA_TEMPLATES_V3 뒤)
+  'build-story': 'Your real build, one step at a time.', // 템플릿 개편 S14 (MEDIA_TEMPLATES_V3 뒤)
 };
 
 /** 템플릿 카드의 그림 입력 (사람의 모델 · 지금 비율 · 작품 글 · 연출 · 스타일로 그린다). 준비된 3D 모델이 없으면 null */
@@ -93,7 +94,7 @@ export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   // 템플릿 개편(MEDIA_TEMPLATES_V3)이 꺼져 있으면 개편 전의 카드뿐이다 (열린 프로젝트의 현재 템플릿은 목록에 없어도 열려 있다)
   const listed = listedTemplates({ v3: !!sh.d.templatesV3 });
   if (p.model) return listed.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
-  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2');
+  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'build-story');
   return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
 }
 

@@ -9,6 +9,7 @@
 //    z는 변화율을 제한한 뒤 zoomSmoothSeconds만큼 앞 · 뒤로 펼치고(dilate) 같은 폭으로 번지게 한다 — 번진 값은 펼친 값 이상이라 늘 z ≥ 필요한 비율이다.
 // 평가 · 키프레임 굳히기 · 뷰포트가 모두 camera framing의 build를 읽는다 (evaluate cameraFraming) — 미리보기와 내보내기가 같다
 import { DIRECTION_CONFIG } from '../media-direction-config';
+import { STORY_CONFIG } from '../media-story-config';
 import { DEFAULT_CAMERA_OPTIONS, sortedScenes, type Bounds, type ProjectSnapshot, type Box, type Scene, type Vec3 } from './schema';
 import { add, contentBounds, fitToBox, projectBox, scale, silhouettePad, viewDir, type BuildFollow, type CameraFraming } from './camera';
 import { safeZoneRect } from './text';
@@ -87,9 +88,14 @@ export function buildFollow(snapshot: ProjectSnapshot, input: BuildFollowInput):
   for (const run of runs) {
     const samples: Sample[] = [];
     const dirs: Vec3[] = []; const hulls: Bounds[] = []; const fits: number[] = []; const fovs: number[] = []; const areas: Box[] = [];
-    // 놓인 부품이 아직 없는 처음 키프레임은 처음으로 놓인 부품의 윤곽을 따라간다
-    const placedHull = (sc: Scene, frames: number[], i: number) => contentBounds(input.placed(sc, frames[i + 1] ?? frames[i]!), pad, input.bounds);
-    const firstHull = run.flatMap((sc) => { const fr = buildSampleFrames(sc.durationFrames, snapshot.fps); return fr.map((_, i) => placedHull(sc, fr, i)); }).find((h): h is Bounds => !!h) ?? input.bounds;
+    // 장면마다 키프레임 자리에서 놓인 부품 (한 번만 잰다 — 놓인 부품은 늘어나기만 한다)
+    const placedBy = new Map<Scene, ReturnType<BuildFollowInput['placed']>[]>();
+    for (const sc of run) { const fr = buildSampleFrames(sc.durationFrames, snapshot.fps); placedBy.set(sc, fr.map((lf) => input.placed(sc, lf))); }
+    // 놓인 부품이 아직 없는 처음 키프레임은 처음으로 놓인 부품의 윤곽을 따라간다. 한 칸 뒤까지 놓인 부품 (사이 프레임의 부품은 앞 · 뒤 키프레임이 모두 담는다)
+    const placedHull = (sc: Scene, i: number) => { const pl = placedBy.get(sc)!; return contentBounds(pl[i + 1] ?? pl[i]!, pad, input.bounds); };
+    const firstHull = run.flatMap((sc) => placedBy.get(sc)!.map((_, i) => placedHull(sc, i))).find((h): h is Bounds => !!h) ?? input.bounds;
+    // 지금 놓이는 부품 (stepFocus — Build Story): 앞 · 뒤 focusWindowSeconds 사이에 새로 놓이는 부품. 비어 있으면(묶음 사이의 쉼) 마지막으로 놓인 부품이 이어 간다
+    let lastNow: ReturnType<BuildFollowInput['placed']> = [];
     for (const sc of run) {
       const o = { ...DEFAULT_CAMERA_OPTIONS, ...sc.cameraTrack.options };
       const f = input.framing(sc);
@@ -97,29 +103,49 @@ export function buildFollow(snapshot: ProjectSnapshot, input: BuildFollowInput):
       const fill = o.fill ?? DIRECTION_CONFIG.fill.target; const last = Math.max(1, sc.durationFrames - 1);
       const cap = Math.max(fill, DIRECTION_CONFIG.fill.regionMax);
       const frames = buildSampleFrames(sc.durationFrames, snapshot.fps);
+      const pl = placedBy.get(sc)!;
+      const focusW = Math.max(0, Math.min(1, o.stepFocus ?? 0)); const win = Math.max(1, Math.round(STORY_CONFIG.camera.focusWindowSeconds / C.sampleSeconds));
       frames.forEach((lf, i) => {
-        // 한 칸 뒤까지 놓인 부품 (놓인 부품은 늘어나기만 한다)
-        const hull = placedHull(sc, frames, i);
+        const hull = placedHull(sc, i);
         const az = (f.azimuthDeg ?? 35) + o.turnDeg * (lf / last);
         const dir = viewDir(az, o.elevationDeg + turntableArcAt(f.turntable, az).elevation); // 카메라 호(camera-arc)와 같은 고도 — 카메라 거리는 camera.ts가 호의 거리 곱을 더한다 (≥ 1이라 놓인 부품은 자리 안)
         const fit = (b: Bounds, shadow?: CameraFraming["shadow"]) => fitToBox(b, dir, o.fov, snapshot.aspect, { fill, region: R, reference: S, shadow });
         const wholeFit = fit(whole).distance; const h = hull ?? firstHull;
         const ratio = hull ? fit(hull).distance / wholeFit : 0;
-        samples.push({ scene: sc, frame: lf, seconds: (sc.startFrame + lf) / snapshot.fps, raw: Math.min(1, Math.max(C.minDistanceRatio, ratio)), target: fit(h, f.shadow).pose.target });
+        let tgt: Vec3 = fit(h, f.shadow).pose.target;
+        if (focusW > 0) {
+          const before = new Set(pl[Math.max(0, i + 1 - win)]!);
+          const now = (pl[Math.min(pl.length - 1, i + 1 + win)] ?? []).filter((p) => !before.has(p));
+          if (now.length) lastNow = now;
+          const nowHull = lastNow.length ? contentBounds(lastNow, pad, input.bounds) : null;
+          if (nowHull) {
+            // 지금 놓이는 부품 쪽으로 옮기되, 모델 전체 거리에서도 놓인 부품이 자리 안에 들도록 (안 들면 반씩 줄인다)
+            const to = fit(nowHull, f.shadow).pose.target; const A = { x: R.x + (R.w * (1 - cap)) / 2, y: R.y + (R.h * (1 - cap)) / 2, w: R.w * cap, h: R.h * cap };
+            for (let w = focusW, n = 0; n < 4; w /= 2, n++) {
+              const T: Vec3 = [0, 1, 2].map((a) => tgt[a]! + (to[a]! - tgt[a]!) * w) as Vec3;
+              const b = projectBox({ position: add(T, scale(dir, wholeFit)), target: T, fov: o.fov }, h, snapshot.aspect);
+              if (b && b.x >= A.x - 1e-9 && b.y >= A.y - 1e-9 && b.x + b.w <= A.x + A.w + 1e-9 && b.y + b.h <= A.y + A.h + 1e-9) { tgt = T; break; }
+            }
+          }
+        }
+        samples.push({ scene: sc, frame: lf, seconds: (sc.startFrame + lf) / snapshot.fps, raw: Math.min(1, Math.max(C.minDistanceRatio, ratio)), target: tgt });
         dirs.push(dir); hulls.push(h); fits.push(wholeFit); fovs.push(o.fov);
         areas.push({ x: R.x + (R.w * (1 - cap)) / 2, y: R.y + (R.h * (1 - cap)) / 2, w: R.w * cap, h: R.h * cap });
       });
     }
     const sec = samples.map((s) => s.seconds);
     // 바라보는 점: 시간으로 번지게 (놓이는 부품이 늘 때마다 윤곽 가운데가 옮겨 가는 것을 부드럽게)
+    // Build Story(stepFocus): 카메라가 턴테이블 거리 대신 이 프레임 방위의 완성 모델 거리를 바닥으로 쓴다 (camera.ts floor)
+    const focused = run.some((sc) => (sc.cameraTrack.options.stepFocus ?? 0) > 0);
     const target = [0, 1, 2].map((a) => smooth(sec, samples.map((s) => s.target[a]!), half));
     const tgt = (k: number): Vec3 => [target[0]![k]!, target[1]![k]!, target[2]![k]!];
     // 번진 자리에서 놓인 부품이 자리(region의 채움 상한) 안에 드는 가장 가까운 거리 비율: 모자라면 비율을 올린다
-    const fitsAt = (k: number, r: number) => {
-      const T = tgt(k); const pos = add(T, scale(dirs[k]!, fits[k]! * r)); const A = areas[k]!;
+    const fitsAtT = (k: number, r: number, T: Vec3) => {
+      const pos = add(T, scale(dirs[k]!, fits[k]! * r)); const A = areas[k]!;
       const b = projectBox({ position: pos, target: T, fov: fovs[k]! }, hulls[k]!, snapshot.aspect);
       return !!b && b.x >= A.x - 1e-9 && b.y >= A.y - 1e-9 && b.x + b.w <= A.x + A.w + 1e-9 && b.y + b.h <= A.y + A.h + 1e-9;
     };
+    const fitsAt = (k: number, r: number) => fitsAtT(k, r, tgt(k));
     const need = samples.map((s, k) => {
       if (fitsAt(k, s.raw)) return s.raw;
       if (!fitsAt(k, 1)) return 1;
@@ -130,7 +156,7 @@ export function buildFollow(snapshot: ProjectSnapshot, input: BuildFollowInput):
     const zoom = smooth(sec, dilate(sec, limitRate(sec, need, C.maxChangePerSecond), C.zoomSmoothSeconds), C.zoomSmoothSeconds / 2);
     for (const sc of run) {
       const idx = samples.map((s, i) => (s.scene === sc ? i : -1)).filter((i) => i >= 0);
-      out.set(sc.id, { frames: idx.map((i) => samples[i]!.frame), targets: idx.map(tgt), zoom: idx.map((i) => Math.min(1, zoom[i]!)) });
+      out.set(sc.id, { frames: idx.map((i) => samples[i]!.frame), targets: idx.map(tgt), zoom: idx.map((i) => Math.min(1, zoom[i]!)), ...(focused ? { floor: idx.map((i) => fits[i]!) } : {}) });
     }
   }
   return out;

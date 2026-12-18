@@ -36,7 +36,7 @@ describe('template card availability (gallery lock — ED01 · ED04)', () => {
   });
   it('other templates stay usable while converting, and the reason lines read fine in ko and ja', () => {
     const o = { hasSteps: false as const, modelState: 'ready' as const, hasModel: true, stepCount: 2 };
-    expect(MEDIA_TEMPLATES.filter((t) => templateAvailability(t.slug, o).ok).length).toBe(MEDIA_TEMPLATES.length - 1);
+    expect(MEDIA_TEMPLATES.filter((t) => templateAvailability(t.slug, o).ok).length).toBe(MEDIA_TEMPLATES.length - 2); // 조립 미리보기 · Build Story (S14) 둘이 단계 없는 파일에서 잠긴다
     for (const lang of ['ko', 'ja'] as const) {
       const cat = CATALOGS[lang];
       expect(cat['Needs build steps in the file']).toBeTruthy();

@@ -16,6 +16,6 @@ export const textFormatter = (t: T): TextFormatter => (v: BindingValue) => {
     case 'before': return t('Before');
     case 'after': return t('After');
     // 단계 번호 (실물 창작자 P3): 장면 순서에서 나온 번호
-    case 'step-number': return v.style === 'plain' ? t.num(v.n) : v.style === 'of' ? t('{n} / {total}', { n: v.n, total: v.total }) : t('Step {n}', { n: v.n });
+    case 'step-number': return v.style === 'plain' ? t.num(v.n) : v.style === 'of' ? t('{n} / {total}', { n: v.n, total: v.total }) : v.style === 'step-of' ? t('Step {n} / {total}', { n: v.n, total: v.total }) : t('Step {n}', { n: v.n });
   }
 };

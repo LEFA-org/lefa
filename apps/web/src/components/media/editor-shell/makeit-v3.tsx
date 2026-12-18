@@ -23,6 +23,7 @@ import { useShellContext, type Shell } from './useShell';
 import { TemplateGalleryContent, templateMemo } from './gallery';
 import { MovedNote } from './moved-note';
 import { LoopBody, hasLoopGroup } from './loop-section';
+import { StoryBody, hasStoryGroup, storySummary } from './story-section';
 import { AspectPicker, FrontRow, StoryboardPart } from './template-parts';
 import { sceneName } from '@/lib/media/scene-name';
 import { TourBody, TourPicker, hasTourGroup } from './tour-section';
@@ -41,7 +42,7 @@ function rememberedOpen(slug: string | null): V3Id | null | undefined {
 }
 function rememberOpen(slug: string | null, id: V3Id | null) { try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 */ } }
 /** 처음 열 때 펼쳐 두는 묶음 (기억이 먼저): 설명서 홍보는 엔딩 문구(Text), 조립이 있는 쇼케이스는 "Build the model first"가 있는 Motion, 모델 투어는 Highlights */
-const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'instructions-promo-light': 'words', 'hero-reveal': 'highlights', 'infinite-loop': 'motion' };
+const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'instructions-promo-light': 'words', 'hero-reveal': 'highlights', 'infinite-loop': 'motion', 'build-story': 'motion' };
 
 const MOOD_NAME: Record<AtmosphereSlug, string> = { midnight: 'Midnight', pure: 'Pure', motorsport: 'Motorsport', 'golden-hour': 'Golden Hour', industrial: 'Industrial' };
 const MOOD_DESC: Record<AtmosphereSlug, string> = {
@@ -73,7 +74,7 @@ const SUM: Record<V3Id, (sh: Shell) => string | null> = {
     const scope = backgroundScope(s); const bg = scope.project ?? scope.base ?? 'studio_dark'; const mood = moodNow(s);
     return `${t(findStyle(styleOf(s))?.name ?? 'None')} · ${mood ? t(MOOD_NAME[mood]) : t(BG_NAME[bg])}`;
   },
-  motion: ({ t, s }) => { const v = variantOf(s); const name = v ? variantsOf(s).find((x) => x.slug === v)?.name : null; return [t(FEEL_NAME[feelNow(s)]), name ? t(name) : null].filter(Boolean).join(' · '); },
+  motion: ({ t, s }) => { const v = variantOf(s); const name = v ? variantsOf(s).find((x) => x.slug === v)?.name : null; return [t(FEEL_NAME[feelNow(s)]), name ? t(name) : null, ...(hasStoryGroup({ s }) ? storySummary({ t, s }) : [])].filter(Boolean).join(' · '); },
   highlights: highlightsSummary,
   sound: ({ t, s, files }) => {
     const m = musicOf(s); const sfx = sfxOf(s);
@@ -199,6 +200,7 @@ function MotionBody({ sh }: { sh: Shell }) {
         </div>
       )}
       {hasLoopGroup(sh) && <><hr className="lf-tr-hr" /><LoopBody /></>} {/* Infinite Loop: Variant와 이음새 점검은 S4의 Loop 본문이 맡는다 */}
+      {hasStoryGroup(sh) && <><hr className="lf-tr-hr" /><StoryBody /></>} {/* Build Story: 단계 표시 · 이전 부품 반투명 · 서브모델 완성에서 멈춤 (S14) */}
       {hasBuildGroup(sh) && <><hr className="lf-tr-hr" /><BuildBody sh={sh} /></>}
     </div>
   );

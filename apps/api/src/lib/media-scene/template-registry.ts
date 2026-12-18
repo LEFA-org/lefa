@@ -17,6 +17,7 @@ export const TEMPLATE_REGISTRY = [
   { slug: 'exploded-view', name: 'Exploded View', purpose: 'technical', family: 'engine', v3: true },
   { slug: 'infinite-loop', name: 'Infinite Loop', purpose: 'showcase', family: 'director', v3: true },
   { slug: 'satisfying-build-v2', name: 'Satisfying Build', purpose: 'build', family: 'engine', v3: true },
+  { slug: 'build-story', name: 'Build Story', purpose: 'build', family: 'engine', v3: true },
   { slug: 'cinematic', name: 'Cinematic', purpose: 'showcase', family: 'engine', v3: true },
   { slug: 'build-timelapse', name: 'Build Timelapse', purpose: 'build', family: 'photo' },
   { slug: 'before-after', name: 'Before & After', purpose: 'build', family: 'photo' },

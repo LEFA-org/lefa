@@ -6,10 +6,12 @@ import type { Bounds, Box, DimensionUnit, MediaAspect, ProjectSnapshot, TextBind
 export const STEP_NUMBER_STYLES = ['step', 'plain', 'of'] as const;
 export type StepNumberStyle = (typeof STEP_NUMBER_STYLES)[number];
 /** 단계 번호 글자 클립의 content */
-export const stepNumberContent = (style: StepNumberStyle, n: number, total: number): string => `${style}:${n}/${total}`;
-const parseStepNumber = (v: string): { style: StepNumberStyle; n: number; total: number } | null => {
-  const m = /^(step|plain|of):(\d{1,3})\/(\d{1,3})$/.exec(v.trim());
-  return m ? { style: m[1] as StepNumberStyle, n: Number(m[2]), total: Number(m[3]) } : null;
+export const stepNumberContent = (style: StepLabelStyle, n: number, total: number): string => `${style}:${n}/${total}`;
+/** 단계 번호 글자가 읽는 모양: 사진 템플릿의 세 모양 + Build Story의 "Step 12 / 187" (step-of — 사람이 고르는 칸에는 없다) */
+export type StepLabelStyle = StepNumberStyle | 'step-of';
+const parseStepNumber = (v: string): { style: StepLabelStyle; n: number; total: number } | null => {
+  const m = /^(step-of|step|plain|of):(\d{1,4})\/(\d{1,4})$/.exec(v.trim());
+  return m ? { style: m[1] as StepLabelStyle, n: Number(m[2]), total: Number(m[3]) } : null;
 };
 
 /** 바인딩마다 실제로 쓰는 값. 없으면 그 글자는 숨는다 */
@@ -26,7 +28,7 @@ export type BindingValue =
   | { binding: 'day'; n: number }
   | { binding: 'before' | 'after' }
   /** 단계 번호 (실물 창작자 P3): 장면 순서에서 나온 번호 n · 전체 단계 수 · 모양 (Step 1 · 1 · 1 / 5). 글자 클립의 content에 "<모양>:<n>/<전체>"로 들어 있다 (stepNumberContent) */
-  | { binding: 'step-number'; n: number; total: number; style: StepNumberStyle };
+  | { binding: 'step-number'; n: number; total: number; style: StepLabelStyle };
 /** 화면 언어로 바꾸는 함수 (웹은 t()로 감싼다). 내보내기와 미리보기가 같은 것을 넘겨야 같은 글자가 나온다 */
 export type TextFormatter = (v: BindingValue) => string;
 
@@ -63,7 +65,7 @@ export const defaultFormat: TextFormatter = (v) => {
     case 'day': return `Day ${v.n}`;
     case 'before': return 'Before';
     case 'after': return 'After';
-    case 'step-number': return v.style === 'plain' ? String(v.n) : v.style === 'of' ? `${v.n} / ${v.total}` : `Step ${v.n}`;
+    case 'step-number': return v.style === 'plain' ? String(v.n) : v.style === 'of' ? `${v.n} / ${v.total}` : v.style === 'step-of' ? `Step ${v.n} / ${v.total}` : `Step ${v.n}`;
   }
 };
 

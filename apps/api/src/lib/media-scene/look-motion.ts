@@ -156,4 +156,4 @@ export function setSfx(s: ProjectSnapshot, sfx: { on: boolean; volume?: number }
 
 /** 사람이 이 묶음에서 직접 고른 값이 있는지 (머리글 아이콘의 점 — 템플릿 추천에는 점이 없다) */
 export const choseLook = (s: ProjectSnapshot) => !!(s.direction?.style || s.direction?.atmosphere);
-export const choseMotion = (s: ProjectSnapshot) => !!s.direction?.motion;
+export const choseMotion = (s: ProjectSnapshot) => !!s.direction?.motion || !!s.direction?.story;

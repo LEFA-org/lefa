@@ -45,7 +45,7 @@ export const TEMPLATE_LOCK_REASONS = ['Needs a 3D model', 'The model is still co
 export type TemplateLockReason = (typeof TEMPLATE_LOCK_REASONS)[number];
 
 /**
- * 갤러리에서 지금 고를 수 있는 템플릿인지 (잠금 규칙은 여기 하나): Assembly Preview만 잠근다 — 실제 단계로만 만든다 (순서를 지어내지 않는다).
+ * 갤러리에서 지금 고를 수 있는 템플릿인지 (잠금 규칙은 여기 하나): Assembly Preview · Build Story만 잠근다 — 실제 단계로만 만든다 (순서를 지어내지 않는다).
  * 모델이 없거나 변환에 실패했으면 "Needs a 3D model", 단계를 아직 모르고 변환 중이면 "The model is still converting", 단계가 없으면 "Needs build steps in the file".
  * 다른 템플릿은 늘 고를 수 있다 (모델이 없으면 사진으로, 단계가 없으면 외관 몽타주로 만든다 — 템플릿 notes). stepCount를 알면 단계가 없다는 까닭 아래 "This file has 1 step."
  */
@@ -56,7 +56,7 @@ export function templateAvailability(slug: MediaTemplateSlug | string, o: { hasS
     const need = photoTemplateMin(slug); // 한 장이면 단수 문구 ("Needs {n} photos"는 한 장에서 맞지 않는다)
     return need === 1 ? { ok: false, reason: 'Needs 1 photo' } : { ok: false, reason: 'Needs {n} photos', params: { n: need } };
   }
-  if (slug !== 'assembly-preview') return { ok: true };
+  if (slug !== 'assembly-preview' && slug !== 'build-story') return { ok: true };
   if (!o.hasModel || o.modelState === 'failed') return { ok: false, reason: 'Needs a 3D model' };
   if (o.hasSteps === true) return { ok: true };
   if (o.hasSteps === null && o.modelState === 'converting') return { ok: false, reason: 'The model is still converting' };

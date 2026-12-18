@@ -12,6 +12,7 @@ describe('media-scene templates', () => {
       ['exploded-view', 'Exploded View'], // 템플릿 개편 S3 (플래그 뒤 — listed: 'v3')
       ['infinite-loop', 'Infinite Loop'], // S4
       ['satisfying-build-v2', 'Satisfying Build'], // S10
+      ['build-story', 'Build Story'], // S14
       ['cinematic', 'Cinematic'], // S9
     ]);
     // 사진 템플릿(실물 창작자 P1)은 목록 끝에 — 3D 템플릿 순서는 그대로 (test/media-physical-p1)
