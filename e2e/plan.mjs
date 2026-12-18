@@ -161,3 +161,5 @@ ORDER.push('181-media-tpl-cinematic'); Object.assign(NEEDS, { '181-media-tpl-cin
 ORDER.push('195-media-lens'); Object.assign(NEEDS, { '195-media-lens': ['03-signup', '10-upload-publish'] });
 // Media Lab 템플릿 개편 S12 · Detail Edit (MEDIA_TEMPLATES_V3): 카드 → 9초 · 컷 여덟(전역 최소 장면 길이 0.5초) · 글자 줄 숨김 · 끝 프레임이 첫 프레임으로 이어짐 · Mood · Feel · 내보내기(9초 + 엔딩 · 소리 트랙) · axe · 390px
 ORDER.push('188-media-tpl-detail'); Object.assign(NEEDS, { '188-media-tpl-detail': [] });
+// Photo Mode 촬영 화면 S-D (PHOTO_MODE): 사진·3D의 'Shoot from this angle' → 촬영 · 설정 · 접사 · 저장 실패와 다시 저장 · 꺼짐이면 옛 화면 · axe 라이트 · 다크 · 휴대폰 390px · 44px
+ORDER.push('200-photo-shoot'); Object.assign(NEEDS, { '200-photo-shoot': ['03-signup', '04-handle'] });

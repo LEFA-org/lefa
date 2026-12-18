@@ -12,7 +12,7 @@
 .lf-ph__icon, .lf-ph__text, .lf-ph__tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
 .lf-ph__text, .lf-ph__tool { border-color: var(--color-border-subtle); padding: 0 14px; font-size: 14px; }
 .lf-ph__icon:hover:not(:disabled), .lf-ph__text:hover:not(:disabled), .lf-ph__tool:hover:not(:disabled) { background: var(--color-bg-surface-2); }
-.lf-ph__text[data-on], .lf-ph__tool[aria-pressed='true'] { background: var(--color-text-primary); color: var(--color-bg-surface-1); border-color: var(--color-text-primary); }
+.lf-ph__text[data-on], .lf-ph__tool[aria-pressed='true'], .lf-ph__text[data-on]:hover:not(:disabled), .lf-ph__tool[aria-pressed='true']:hover:not(:disabled) { background: var(--color-text-primary); color: var(--color-bg-surface-1); border-color: var(--color-text-primary); }
 .lf-ph button:disabled { opacity: .45; cursor: not-allowed; }
 .lf-ph button:focus-visible, .lf-ph [tabindex='0']:focus-visible { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
 .lf-ph__aspect { min-width: 140px; }
