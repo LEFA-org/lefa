@@ -264,7 +264,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     slug: DETAIL_SLUG, name: 'Detail Edit', tagline: 'Quick close-ups, cut to the beat.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm', 'ending'] },
     description: 'Nine seconds of fast cuts that swing from one detail to the next, pass along the side, drop in from above and end on the whole model. The last frame leads into the first, so it plays well on repeat. Pick Midnight, Pure or Motorsport. Your work name stays hidden until you show it.',
     purpose: 'showcase', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: DETAIL_CONFIG.seconds.total, background: 'studio_dark',
-    defaults: { atmosphere: 'midnight', feel: 'balanced', sfx: DETAIL_CONFIG.sfx },
+    defaults: { atmosphere: 'midnight', feel: 'balanced' }, // 소리는 기본 꺼짐 (주인 결정 2026-12-18 — 켜진 채 시작하는 템플릿은 Cinematic · Build · Exploded View뿐). 켜면 Whip Pan마다 휙 소리
     scenes: [
       { name: 'Hook', seconds: DETAIL_CONFIG.seconds.hook, summary: 'The finished model, shown for a moment.' },
       { name: 'Close-up cuts', seconds: DETAIL_CONFIG.seconds.detail * DETAIL_CONFIG.maxDetails, summary: 'Three quick close-ups, each swept in from the side.' },

@@ -41,7 +41,7 @@ describe('Detail Edit: the template', () => {
     expect(t.name).toBe('Detail Edit'); expect(t.durationS).toBe(9); expect(t.durationS).toBe(DETAIL_CONFIG.seconds.total);
     expect(t.scenes.map((x) => x.name)).toEqual(['Hook', 'Close-up cuts', 'Side pass', 'Descent', 'Reveal', 'Loop back']);
     expect(t.scenes.reduce((a, x) => a + x.seconds, 0)).toBeCloseTo(9, 6);
-    expect(meta.variants).toEqual([]); expect(meta.defaults).toEqual({ atmosphere: 'midnight', feel: 'balanced', sfx: true });
+    expect(meta.variants).toEqual([]); expect(meta.defaults).toEqual({ atmosphere: 'midnight', feel: 'balanced' });
     expect(meta.skipChecks).toEqual(['rhythm', 'ending']); expect(meta.outroDefault).toBe('on'); expect(meta.loop).toBe(false); // 엔딩 크레딧은 전역 기본(켬) — 루프 템플릿이 아니다
     expect(t.needs.filter((n) => !n.optional).map((n) => n.kind)).toEqual(['model']);
     expect(t.listed).toBe('v3'); expect(t.purpose).toBe('showcase');
@@ -232,9 +232,11 @@ describe('Detail Edit: Mood, Feel and sound', () => {
     expect(validateSnapshot(calm.snapshot).ok && validateSnapshot(bold.snapshot).ok).toBe(true);
   });
 
-  it('has sound on by default, with a whoosh on each Whip Pan and no impact', () => {
-    const { snapshot: s, ctx } = build();
-    expect(sfxSettingOf(s).on).toBe(true);
+  it('starts with sound off (owner decision 2026-12-18); when it is turned on there is a whoosh on each Whip Pan and no impact', () => {
+    const { snapshot: off, ctx } = build();
+    expect(sfxSettingOf(off).on).toBe(false);
+    expect(audioEvents(off, ctx)).toEqual([]);
+    const s = { ...off, direction: { ...(off.direction ?? { frontYawDeg: null }), sfx: { on: true, volume: 0.5 } } };
     const ev = audioEvents(s, ctx); expect(ev.filter((e) => e.kind === 'whoosh').length).toBeGreaterThanOrEqual(1); expect(ev.some((e) => e.kind === 'impact')).toBe(false);
     expect(audioEvents({ ...s, direction: { ...(s.direction ?? { frontYawDeg: null }), sfx: { on: false, volume: 0.5 } } }, ctx)).toEqual([]);
   });

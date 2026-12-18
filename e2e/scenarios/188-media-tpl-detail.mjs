@@ -1,9 +1,9 @@
 // Media Lab 템플릿 개편 S12 · Detail Edit (MEDIA_TEMPLATES_V3): 샘플 3D 모델 프로젝트 → 갤러리에서 Detail Edit을 고르면 9초 · 컷 여덟(Hook · Detail ×3 · Side pass · Descent · Reveal · Loop back) · 어느 컷도 0.5초보다 짧지 않다(전역 최소 장면 길이) ·
 // 글자 줄(작품 이름 · 만든 이 · 부품 수)은 모두 숨김 · 미리보기 그림이 컷마다 다르고 끝 프레임은 첫 프레임으로 이어짐 → Mood 칩(Pure)이 모든 컷의 배경을 바꾸고 · Feel(Aggressive)이 저장됨 · 길이는 9초 그대로 →
-// 끝까지 내보내기(영상 9초 + 브랜드 엔딩 카드 · 소리 트랙 = 템플릿 기본 효과음) → axe(라이트 · 다크) · 휴대폰 390px(가로 스크롤 없음 · 44px).
+// 끝까지 내보내기(영상 9초 + 브랜드 엔딩 카드 · 소리는 기본 꺼짐이라 소리 트랙 없음) → axe(라이트 · 다크) · 휴대폰 390px(가로 스크롤 없음 · 44px).
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)으로 돈다. 3D 샘플 모델이 필요하다(e2e:isolated가 LITOR_PACK_BIN으로 시드한다).
 // 꺼진 모습(MEDIA_TEMPLATES_V3 꺼짐)은 별도 서버가 필요해 API 단위 테스트(media-tpl-detail)가 잠근다
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 
 const SLUG = 'detail-edit';
 export default {
-  name: 'Media Lab Detail Edit: the gallery card makes a 9 s project of eight cuts on the beat grid (none under 0.5 s), the text lines are hidden, the last frame leads back to the first, Mood and Feel rewrite it, the export ends with a 9 s video and a sound-effects track, phone 390px',
+  name: 'Media Lab Detail Edit: the gallery card makes a 9 s project of eight cuts on the beat grid (none under 0.5 s), the text lines are hidden, the last frame leads back to the first, Mood and Feel rewrite it, the export ends with a 9 s video and no sound track, phone 390px',
   tags: ['media', 'studio', 'a11y', 'mobile', 'tplv3'],
   async run({ b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0' || process.env.E2E_TPL_V3 === '0') return; // 꺼진 모습은 API 단위 테스트
@@ -163,7 +163,7 @@ export default {
       expect(!list.some((x) => /ending is too short|is short for its text/.test(x.text)), `the export checks flag the ending or the rhythm: ${JSON.stringify(list)}`);
       await axe(p, 'dark export panel', '[data-testid=export-panel]');
 
-      // 6. 끝까지 내보내기: 영상 9초 + 브랜드 엔딩 카드 · 소리 트랙(템플릿 기본 효과음: Whip Pan의 휙 소리)
+      // 6. 끝까지 내보내기: 영상 9초 + 브랜드 엔딩 카드 · 소리 없음 (효과음은 기본 꺼짐 — 주인 결정 2026-12-18)
       await panel(p).getByRole('radio', { name: '1:1' }).click(); await panel(p).getByRole('radio', { name: '720p' }).click(); await panel(p).getByRole('radio', { name: '24 fps' }).click();
       await exportSettled(p);
       await startExport(p, null); await exportReady(p, 480000);
@@ -173,14 +173,7 @@ export default {
       const info = readMedia(new Uint8Array(await readFile(file)));
       expect(info?.format === 'mp4', `the export is not an MP4: ${JSON.stringify(info)}`);
       expect(Math.abs((info.durationSec ?? 0) - (9 + OUTRO_CONFIG.seconds)) < 0.3, `the video is ${info.durationSec}s, not 9 s + the ${OUTRO_CONFIG.seconds} s ending card`);
-      expect(!!info.audio && info.audio.channels === 2, `the export has no stereo sound-effects track: ${JSON.stringify(info.audio)}`);
-      const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', file], { encoding: 'utf8' });
-      if (probe.status === 0) {
-        const streams = JSON.parse(probe.stdout).streams;
-        const au = streams.find((s) => s.codec_type === 'audio'); const vi = streams.find((s) => s.codec_type === 'video');
-        expect(!!au && !!vi && Math.abs(Number(au.duration) - Number(vi.duration)) < 0.2, `ffprobe streams: ${probe.stdout}`);
-        console.log(`188 export: video ${vi.duration}s, audio ${au.duration}s`);
-      } else console.log('ffprobe is not available — the audio length check was skipped');
+      expect(!info.audio, `the export has a sound track although sound effects start off: ${JSON.stringify(info.audio)}`);
 
       // 7. 라이트 · 휴대폰 390px
       const light = await open('light', { width: 1440, height: 900 });

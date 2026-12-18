@@ -40,6 +40,4 @@ export const DETAIL_CONFIG = {
   push: { detail: 0.1 },
   /** Whip Pan: 컷 사이를 가로로 훑는 전환 (push) 길이 (초). 한 영상의 전환은 이 하나뿐이다 */
   whip: { seconds: 0.2 },
-  /** 효과음: 템플릿 기본 켬 (Whip Pan의 push 전환에 whoosh) */
-  sfx: true,
 } as const;
