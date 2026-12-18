@@ -10,10 +10,12 @@ import { buildStepsOf, listedTemplates, findTemplate, isPhotoTemplate, projectPh
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { ChoosePhotosDialog, PhotoCardShot } from './photo-parts';
 import type { Shell } from './useShell';
+import { galleryV3 } from './tplv3';
+import { GalleryV3 } from './gallery-v3';
 import '@/styles/media-d5-gallery.css';
 
 /** 카드의 새 한 줄 (옛 tagline과 달라요 — 갤러리용. ko · ja는 media-d5-gallery 카탈로그) */
-const DESCS: Record<MediaTemplateSlug, string> = {
+export const DESCS: Partial<Record<MediaTemplateSlug, string>> = {
   'cinematic-reveal': 'Open, build, reveal.',
   'instructions-promo-light': 'Cover, facts, instructions link',
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
@@ -28,7 +30,7 @@ const DESCS: Record<MediaTemplateSlug, string> = {
 };
 
 /** 템플릿 카드의 그림 입력 (사람의 모델 · 지금 비율 · 작품 글 · 연출 · 스타일로 그린다). 준비된 3D 모델이 없으면 null */
-function thumbInputOf(sh: Shell, slug: MediaTemplateSlug): TemplateThumbInput | null {
+export function thumbInputOf(sh: Shell, slug: MediaTemplateSlug): TemplateThumbInput | null {
   const { s, p, files } = sh;
   const model = Object.values(files).find((f) => f.kind === 'model' && f.revisionId);
   if (!model?.revisionId) return null;
@@ -40,7 +42,7 @@ function thumbInputOf(sh: Shell, slug: MediaTemplateSlug): TemplateThumbInput | 
 }
 
 /** 그 키의 그림 상태 (thumbs의 상태 보기 + 그리기 시작). 실패는 상태로 본다 */
-function useThumb(input: TemplateThumbInput, on: boolean): ThumbState | null {
+export function useThumb(input: TemplateThumbInput, on: boolean): ThumbState | null {
   const key = templateThumbKey(input);
   useSyncExternalStore(subscribeThumbs, () => thumbState(key), () => null);
   useEffect(() => {
@@ -51,7 +53,7 @@ function useThumb(input: TemplateThumbInput, on: boolean): ThumbState | null {
 }
 
 /** 화면에 보이면 그린다 (보이는 카드부터 — 갤러리 8장을 한 번에 그리지 않게) */
-function useInView<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
+export function useInView<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T | null>(null);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -128,6 +130,10 @@ function galleryKey(e: KeyboardEvent) {
  * 편집은 껍데기의 pick (바로 적용 + Undo 토스트) — 잠긴 카드는 누르지 않고 이유를 aria-describedby로 읽는다
  */
 export function TemplateGalleryContent({ sh }: { sh: Shell }) {
+  if (galleryV3(sh)) return <GalleryV3 sh={sh} />; // 템플릿 개편 플래그가 켜진 영상 프로젝트: 3D / 사진 구역 · 목적 칩 · 움직이는 카드 (gallery-v3.tsx)
+  return <LegacyGalleryContent sh={sh} />;
+}
+function LegacyGalleryContent({ sh }: { sh: Shell }) {
   const { t, s, p, pick, pendingTemplate } = sh;
   const converting = p.model?.state === 'converting';
   const memo = templateMemo(s);
@@ -152,7 +158,7 @@ export function TemplateGalleryContent({ sh }: { sh: Shell }) {
             {isPhotoTemplate(tpl.slug) ? <span className="lf-c5-card__shot" data-state="ready" style={{ aspectRatio: '1 / 1' }}><PhotoCardShot slug={tpl.slug} /><Lock className="lf-c5-card__lock" size={14} aria-hidden data-testid="tpl-lock" /></span> : <CardThumb sh={sh} slug={tpl.slug} on />}
             <span className="lf-c5-card__body">
               <b className="lf-c5-card__name">{t(tpl.name)}</b>
-              <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug])}</span>
+              <span className="lf-c5-card__desc">{converting ? t('Render comes when your model is ready.') : t(DESCS[tpl.slug] ?? tpl.tagline)}</span>
               <span className="lf-c5-card__meta">{tpl.slug === 'photo-carousel' ? t('Images only · up to {n}', { n: P3_CONFIG.carousel.maxSlides }) : <>{tpl.durationMaxS ? t('{a}–{b} s', { a: tpl.durationS, b: tpl.durationMaxS }) : t('{n} s', { n: tpl.durationS })} · {tpl.scenesMax ? t('{a}–{b} scenes', { a: tpl.scenes.length, b: tpl.scenesMax }) : tpl.scenes.length === 1 ? t('1 scene') : t('{n} scenes', { n: tpl.scenes.length })}</>}</span>
               {converting && <span className="lf-c5-card__note">{t('Render comes when your model is ready.')}</span>}
               {waiting && <span className="lf-c5-card__note" aria-hidden data-testid="tpl-pending">{t('Your model is still loading. This template applies as soon as it’s ready.')}</span>}

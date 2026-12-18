@@ -100,3 +100,12 @@ export const CINEMATIC_MOOD_SPECS: Record<CinematicMood, CinematicMoodSpec> = {
     },
   },
 };
+
+/**
+ * 새 프로젝트 마법사의 길이 칩은 10 · 20 · 30초뿐이라 템플릿 자신의 기본 길이가 반영되지 않았다 (S9 후속):
+ * 이 표에 든 템플릿은 마법사가 그 길이 칩을 더 보이고, 편집기에서 템플릿을 고를 때도 사람이 길이를 정하지 않았으면(옛 템플릿의 기본 길이 그대로) 이 길이를 따른다
+ */
+/** 새 프로젝트 마법사가 처음 고르는 길이 (초) — 사람이 따로 정하지 않은 길이로 본다 */
+export const WIZARD_DEFAULT_LENGTH_S = 20;
+export const TEMPLATE_OWN_LENGTH_S: Readonly<Record<string, number>> = { cinematic: CINEMATIC_CONFIG.seconds.total };
+export const templateOwnLengthS = (slug: string | null | undefined): number | null => (slug ? TEMPLATE_OWN_LENGTH_S[slug] ?? null : null);

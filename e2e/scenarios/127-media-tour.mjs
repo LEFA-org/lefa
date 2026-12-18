@@ -182,10 +182,12 @@ export default {
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await m.getByTestId('quick-preview').waitFor(); await hydrated(m);
     expect(await replay(m).evaluate((el) => Math.min(el.offsetHeight, el.offsetWidth)) >= 44, 'the ? button is under 44px on a phone');
     await replay(m).click(); await tour(m).waitFor({ timeout: 20000 }); // 무거운 3D 화면이 그려지는 동안 눌림이 늦게 먹을 수 있다
-    const phoneSteps = [['Pick a template', 'top'], ['Your video, live', 'bottom'], ['Words, Look, Sound, Format', 'top'], ['Need more control?', 'bottom'], ['Export', 'bottom']];
+    // 새 화면(템플릿 개편)의 폰은 갤러리가 Template 시트로 옮겨 가 미리보기가 화면 아래까지 길어진다 — 카드는 그 위(화면 안)에 놓인다
+    const phoneSteps = [['Pick a template', 'top'], ['Your video, live', process.env.E2E_TPL_V3 === '0' ? 'bottom' : 'top'], [process.env.E2E_TPL_V3 === '0' ? 'Words, Look, Sound, Format' : 'Template, Look, Motion, Audio, More', 'top'], ['Need more control?', 'bottom'], ['Export', 'bottom']];
     for (const [i, [name, at]] of phoneSteps.entries()) {
       await step(m, i + 1, 5, name);
       const cb = await cardBox(m);
+      expect(cb.y >= 0 && cb.y + cb.height <= 844, `the phone card for “${name}” leaves the screen: ${cb.y}…${cb.y + cb.height}`);
       expect(at === 'top' ? cb.y < 422 : cb.y + cb.height > 422, `the phone card for “${name}” is on the ${at === 'top' ? 'bottom' : 'top'}, not the ${at}`);
       const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(over <= 1, `the phone is ${over}px wider than the screen during “${name}”`);

@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
-import { publishProject, toSource, sourceContinue } from '../lib.mjs';
+import { publishProject, toSource, sourceContinue, miGroup, phoneTab, TPL_V3 } from '../lib.mjs';
 import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -65,7 +65,7 @@ export default {
     const count = (page = p) => page.getByTestId('mi-closing-count').innerText();
     /** Build 묶음 (쇼케이스 "Build the model first" 스위치가 그 안에 있다 — Make it yours 맨 위) — 기억한 펼침이 있으면 그대로 */
     const unfoldBuild = async (page = p) => {
-      const t = page.locator('[data-testid="mi-build-toggle"]');
+      const t = page.getByTestId(`mi-${miGroup('build')}-toggle`);
       if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
     };
     const workName = async () => { await unfoldWords(); return p.getByRole('textbox', { name: 'Work name' }).inputValue(); };
@@ -362,11 +362,14 @@ export default {
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
     // 휴대폰: 템플릿 목록 아래에 "Build the model first" 스위치가 있고(44px), Words 시트의 엔딩 문구 칸은 44px 이상
-    await m.locator('.lf-mq-visual').first().waitFor();
-    const target = await m.locator('.lf-mq-visual .ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
+    if (TPL_V3) { await phoneTab(m, 'Motion'); await m.getByRole('dialog', { name: 'Motion' }).waitFor(); await settle(m); } // 새 화면: Build 스위치는 Motion 시트 안
+    const vis = TPL_V3 ? m.getByRole('dialog', { name: 'Motion' }) : m.locator('.lf-mq-visual');
+    await vis.first().waitFor();
+    const target = await vis.locator('.ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
     expect(target >= 44, `the build switch is ${target}px tall on the phone`);
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
-    const wsheet = m.getByRole('dialog', { name: 'Words' }); await wsheet.waitFor(); await settle(m);
+    if (TPL_V3) await m.getByRole('dialog', { name: 'Motion' }).getByRole('button', { name: 'Done' }).click();
+    await phoneTab(m, 'Words');
+    const wsheet = m.getByRole('dialog', { name: TPL_V3 ? 'Text' : 'Words' }); await wsheet.waitFor(); await settle(m);
     const tbox = await wsheet.locator('.lf-mi-closing__head .ult-choice').boundingBox();
     expect(tbox.height >= 44, `the Closing line switch is ${tbox.height}px tall on the phone`);
     const cbox = await wsheet.getByTestId('mi-closing-line').boundingBox();

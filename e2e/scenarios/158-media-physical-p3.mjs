@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue, TPL_V3 } from '../lib.mjs';
 import { exportReady, exportSettled, openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -96,7 +96,7 @@ export default {
     await p.goto(`${base}${project}/edit`, { waitUntil: 'networkidle' });
     await p.getByTestId('tpl-card-build-timelapse').waitFor({ timeout: 20000 });
     const card = async (slug) => p.getByTestId(`tpl-card-${slug}`).innerText();
-    expect(/15–45 s/.test(await card('technique-tutorial')) && /3–10 scenes/.test(await card('technique-tutorial')), `Technique Tutorial card: ${await card('technique-tutorial')}`);
+    expect(/15–45 s/.test(await card('technique-tutorial')) && (TPL_V3 || /3–10 scenes/.test(await card('technique-tutorial'))), `Technique Tutorial card: ${await card('technique-tutorial')}`);
     expect(/Images only · up to 10/.test(await card('photo-carousel')), `Photo carousel card: ${await card('photo-carousel')}`);
 
     // 2. Technique Tutorial: 사진 6장 = 단계 6개 · 장면 8개 · 29초

@@ -12,7 +12,7 @@ import { explodedScenes, withExplodedCamera, isExplodedVariant, EXPLODED_DEFAULT
 import { buildScenes, isBuildVariant, isFeelSlug } from './build';
 import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BUILD_VARIANTS } from '../media-build-config';
 import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes, sameCinematicPost } from './cinematic';
-import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD } from '../media-cinematic-config';
+import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD, templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '../media-cinematic-config';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -1001,8 +1001,14 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const photos = (isPhotoTemplate(slug) && stills.some((a) => a.date) ? stills.filter((a) => a.date) : stills).map((a) => a.id);
   const photoDates = Object.fromEntries(existing.assets.flatMap((a) => (a.date ? [[a.id, a.date] as const] : [])));
   const videos = existing.assets.filter((a) => a.kind === 'video').map((a) => a.id);
+  // 길이: 사람이 정하지 않은 길이(옛 템플릿의 기본 길이 그대로)는 새 템플릿의 기본 길이를 따른다 — 마법사 길이 선택이 10 · 20 · 30초뿐이라 Cinematic의 18초가 반영되지 않던 일 (S9 후속).
+  // 모든 템플릿이 아니라 TEMPLATE_OWN_LENGTH_S에 든 것만 (나머지는 지금처럼 길이를 그대로 둔다)
+  const nowS = existing.durationFrames / existing.fps;
+  const prevDefaultS = sourceTemplate(existing.templateSlug ?? '')?.durationS;
+  const followsTemplate = templateOwnLengthS(slug) !== null && existing.templateSlug !== slug && (Math.round(nowS) === WIZARD_DEFAULT_LENGTH_S || (prevDefaultS !== undefined && Math.round(nowS) === Math.round(prevDefaultS)));
+  const lengthS = followsTemplate ? findTemplate(slug)!.durationS : nowS;
   const input: TemplateBuildOptions = {
-    aspect: existing.aspect, fps: existing.fps, durationS: existing.durationFrames / existing.fps,
+    aspect: existing.aspect, fps: existing.fps, durationS: lengthS,
     hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, photoDates, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
     // 작품 정보는 새 스냅샷에 그대로 남는다 (아래) — 여기서는 어떤 글자가 보일지(장면 길이)를 새로 만든 것과 같게 정하려고 넘긴다
     title: existing.work.title, creator: existing.work.creator, dimensions: existing.work.dimensions,
@@ -1031,7 +1037,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const was = existing.templateSlug ?? '';
   // 디렉터 템플릿은 그때의 계획대로 — 투어의 배치 · 클로즈업 칸 수 · 첫 컷(planTourOf)과 고른 칸(poi). 이번에 바꾸려는 값(o.tour · o.spots)이 아니다
   const was0 = planTourOf(existing); const poi = existing.direction?.poi;
-  const wasInput: TemplateBuildOptions = { ...input, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')),
+  const wasInput: TemplateBuildOptions = { ...input, durationS: nowS, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')),
     tour: was0 ?? {}, ...(poi ? { spots: poi } : {}) };
   if (!poi) delete wasInput.spots;
   const versions = sourceTemplate(was) ? [was as MediaTemplateSlug | PastSlug, ...(PAST_VERSIONS[was] ?? [])] : [];
@@ -1075,7 +1081,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
+  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
   // 루프: 음악은 루프 길이로 자르고 끝에서 줄이지 않는다 (이음새가 들리지 않게 — loop.fitLoopMusic)
   if (slug === 'infinite-loop') snapshot = { ...snapshot, tracks: fitLoopMusic(snapshot.tracks, snapshot.durationFrames) };
   // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)
@@ -1091,8 +1097,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   if (existing.assets.length) kept.push('assets');
   if (keptBackground) kept.push('background');
   if (paths.kept) kept.push('camera-path');
-  kept.push('work-info', 'aspect', 'length');
-  const reset: TemplatePart[] = ['scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const]), ...(texts.replaced && !texts.mine ? ['text' as const] : []), ...(paths.dropped ? ['camera-path' as const] : [])];
+  const lengthChanged = Math.round(snapshot.durationFrames / snapshot.fps) !== Math.round(nowS);
+  kept.push('work-info', 'aspect', ...(lengthChanged ? [] : ['length' as const]));
+  const reset: TemplatePart[] = [...(lengthChanged ? ['length' as const] : []), 'scenes', 'camera', 'model-animation', 'transitions', ...(keptBackground ? [] : ['background' as const]), ...(texts.replaced && !texts.mine ? ['text' as const] : []), ...(paths.dropped ? ['camera-path' as const] : [])];
   const notes = built.notes.filter((n) => n !== 'music-not-included' || !anyClip('audio')).filter((n) => n !== 'add-link-text');
   return { snapshot, kept, reset, notes };
 }

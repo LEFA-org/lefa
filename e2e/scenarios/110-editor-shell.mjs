@@ -4,7 +4,7 @@
 // 밝은 테마로 설정해도 편집기는 어둡고 모드를 바꿔도 그대로 · 위 막대 axe(어둡게, 심각 · 치명 0) · 위 막대를 키보드로 지나간다 · 휴대폰 390px에서 가로로 넘치지 않는다.
 // 꺼진 모습: E2E_MEDIA_V2=0 — /edit · /quick 모두 404
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -64,7 +64,7 @@ export default {
 
     // 3. 미리보기는 작품 이름이 다 보이는 프레임에서 열린다 (0프레임이 아니라). 이름 칸은 Make it yours › Words 안 — D5
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
-    await p.locator('[data-testid="mi-words-toggle"]').click();
+    { const g = p.locator('[data-testid="mi-words-toggle"]'); if ((await g.getAttribute('aria-expanded')) !== 'true') await g.click(); } // 앞 단계가 펼쳐 둔 묶음은 기억된다
     const name0 = await workName(p).inputValue();
     expect(!!name0, 'the project has no work name');
     const opened = await frameOf(p, 'quick-preview');
@@ -166,7 +166,7 @@ export default {
     expect(await tabs.count() === 5, `the phone tab bar has ${await tabs.count()} tabs`);
     for (const h of await tabs.evaluateAll((els) => els.map((e) => Math.min(e.offsetHeight, e.offsetWidth)))) expect(h >= 44, `a phone tab is ${h}px`);
     for (const h of await m.locator('.lf-ed5-top a, .lf-ed5-top button').evaluateAll((els) => els.filter((e) => !e.disabled).map((e) => e.offsetHeight))) expect(h >= 44, `a phone top bar target is ${h}px tall`);
-    await tabs.filter({ hasText: 'Format' }).click();
+    await phoneTab(m, 'Format');
     const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await axe(m, 'phone template format sheet');

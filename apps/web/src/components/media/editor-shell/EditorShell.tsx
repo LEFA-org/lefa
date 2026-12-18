@@ -1,7 +1,7 @@
 // Media Lab v2 편집기 껍데기 (D5 ED00 · ED01 · ED05 · EDM01): 한 화면, 늘 어두운 편집기 테마(data-theme="dark" — 사이트가 밝은 테마여도 바뀌지 않는다), 두 모드.
 // 위 막대 56 · 왼쪽 320 · 가운데(미리보기) · 오른쪽 360. Template: 미리보기 + 비율 · 안전영역 + 장면 줄. Fine-tune: 미리보기(뷰포트 도구) + 재생 줄 + 타임라인.
 // 왼쪽 · 오른쪽 · 가운데 아래는 자리(slots.tsx) — 다음 단계가 내용만 바꾼다. 휴대폰(SHELL_CONFIG.phoneMaxWidth 아래): 미리보기 위, Template은 아래 탭 줄
-import { ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, WandSparkles, X } from 'lucide-react';
+import { Activity, Ellipsis, ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Tab, TabList, TabPanel, Tabs, useToast } from 'ultima-ds';
 import { ExportPanelHost } from '@/components/media/export/ExportPanel';
@@ -34,6 +34,9 @@ import { ImageLayers } from './image-parts';
 import { ImageTextPanel } from './image-text-panel';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
 import { MakeItSheet } from './makeit';
+import { MORE_SHEETS } from './makeit-v3';
+import { MovedNote } from './moved-note';
+import { makeV3 } from './tplv3';
 import { isPhotoProject, photoGroupIcon, photoTabName } from './photo-parts';
 import { SlideNav } from './photo-p3-parts';
 import { MediaTour } from './MediaTour';
@@ -328,6 +331,12 @@ const PHONE_TABS: [TemplateSheet, string, ReactNode][] = [
   ['style', 'Look', <Palette key="i" size={24} aria-hidden />], ['music', 'Sound', <Music key="i" size={24} aria-hidden />], ['format', 'Format', <RectangleHorizontal key="i" size={24} aria-hidden />],
 ];
 
+/** 템플릿 개편 S2(makeV3) 폰 탭: Template · Look · Motion · Audio · More (F1m~F10m) */
+const PHONE_TABS_V3: [TemplateSheet, string, ReactNode][] = [
+  ['template', 'Template', <LayoutTemplate key="i" size={24} aria-hidden />], ['style', 'Look', <Palette key="i" size={24} aria-hidden />], ['motion', 'Motion', <Activity key="i" size={24} aria-hidden />],
+  ['music', 'Audio', <Music key="i" size={24} aria-hidden />], ['more', 'More', <Ellipsis key="i" size={24} aria-hidden />],
+];
+
 function PhoneBody({ sh }: { sh: Shell }) {
   const { t, mode } = sh;
   const [sheet, setSheet] = useState<TemplateSheet | null>(null);
@@ -339,7 +348,8 @@ function PhoneBody({ sh }: { sh: Shell }) {
   useEffect(() => { if (sh.closingAsk) setSheet('text'); }, [sh.closingAsk]);
   if (mode === 'template') {
     // Words · Look · Sound · Format 탭은 makeit.tsx의 바닥 시트 (길이 · Details는 Format 안). Template 시트는 갤러리 쪽(TemplatePhone)
-    const miSheet = sheet === 'text' || sheet === 'style' || sheet === 'music' || sheet === 'format' || sheet === 'photos' || sheet === 'photolist' ? sheet : null;
+    const v3 = makeV3(sh);
+    const miSheet = v3 ? sheet : sheet === 'text' || sheet === 'style' || sheet === 'music' || sheet === 'format' || sheet === 'photos' || sheet === 'photolist' ? sheet : null;
     const cam = sh.camEdit; const camBounds = sh.modelInfo?.bounds ?? null;
     return <>
       <main className={`lf-mq-phone lf-ed5-phone${cam ? ' lf-mcv-phone' : ''}`} style={cam ? { ['--cdock-preview-min' as string]: `${CAMERA_DOCK_CONFIG.phone.previewMinPx}px` } : undefined}>
@@ -348,11 +358,13 @@ function PhoneBody({ sh }: { sh: Shell }) {
         {cam && camBounds ? (
           <CameraDock s={sh.s} facts={sh.facts} bounds={camBounds} target={cam} tip={sh.camTip} apply={(op, key) => sh.edit(op, key)} phone
             onSide={(side) => sh.openCamera({ sceneId: cam.sceneId, side })} onDone={closeCamera} onFineTune={sh.cameraInFineTune} />
-        ) : sh.image ? null : <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />}
+        ) : sh.image ? null : v3 ? <MovedNote /> : <TemplatePhone sheet={sheet && !miSheet ? sheet : null} setSheet={setSheet} />}
       </main>
       {!sh.camEdit && <nav className="lf-ed5-tabbar" aria-label={t('Editor sections')}>
         {/* 사진 템플릿(실물 창작자 P1)은 탭이 여섯 개: Template 다음에 첫 묶음 이름의 탭 (Timelapse · Before & After) — 3D 카메라가 없어 Details는 없다 */}
-        {(sh.image ? PHONE_TABS.filter(([k]) => k !== 'template' && k !== 'music') : isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1).filter(([k]) => !(k === 'music' && sh.s.templateSlug === 'photo-carousel'))] : PHONE_TABS).map(([k, label, icon]) => (
+        {v3 ? PHONE_TABS_V3.map(([k, label, icon]) => (
+          <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" data-active={(sheet ? (MORE_SHEETS.has(sheet) ? 'more' : sheet) === k : undefined) || undefined} data-testid={`phone-tab-${k}`} onClick={() => setSheet(k)}>{icon}<span>{t(label)}</span></button>
+        )) : (sh.image ? PHONE_TABS.filter(([k]) => k !== 'template' && k !== 'music') : isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1).filter(([k]) => !(k === 'music' && sh.s.templateSlug === 'photo-carousel'))] : PHONE_TABS).map(([k, label, icon]) => (
           <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{sh.image && k === 'style' ? <WandSparkles size={24} aria-hidden /> : icon}<span>{label === 'Focus' ? t.ctx('Focus', 'tab') : sh.image && k === 'style' ? t('Retouch') : t(label)}</span></button>
         ))}
       </nav>}

@@ -36,6 +36,8 @@ import { BeforeAfterBody, PhotoSourceRow, PhotosSheetBody, TimelapseBody, isPhot
 import { CreditLine, FinalBrickBody, FocusBody } from './photo-p2-parts';
 import { StepsBody } from './photo-p3-parts';
 import { useShellContext, type Shell } from './useShell';
+import { makeV3 } from './tplv3';
+import { MakeItYoursV3, MakeItSheetV3 } from './makeit-v3';
 import '@/styles/media-d5-makeit.css';
 import '@/styles/media-quick.css';
 import '@/styles/media-tplmerge.css';
@@ -64,10 +66,14 @@ const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-lig
 /** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
 /** 이미지 모드의 묶음: 시간이 없어서 Build · Tour · Sound · 템플릿 묶음이 없다 */
 const IMAGE_GROUPS: readonly GroupId[] = ['words', 'look', 'format', 'details'];
-const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
+export const hasBuildGroup = (sh: Shell) => !!sh.p.model && canSetBuildFirst(sh.s);
 
 /** 오른쪽 360 (데스크톱) — ED01 */
 export function MakeItYours({ sh }: { sh: Shell }) {
+  if (makeV3(sh)) return <MakeItYoursV3 sh={sh} />; // 템플릿 개편 S2: 플래그가 켜진 영상 3D 프로젝트만 새 5묶음 (이미지 · 사진 프로젝트와 플래그 꺼짐은 아래 지금 것)
+  return <MakeItYoursOld sh={sh} />;
+}
+function MakeItYoursOld({ sh }: { sh: Shell }) {
   const { t, setMode } = sh;
   const [open, setOpen] = useState<GroupId | null>(() => sh.image ? 'words' : rememberedOpen(sh.s.templateSlug) ?? DEFAULT_OPEN[resolveTemplateSlug(sh.s.templateSlug) ?? ''] ?? null);
   // 사진 템플릿(실물 창작자 P1): 맨 위 Timelapse / Before & After 묶음, 3D 카메라가 없어 Details는 뺀다
@@ -95,7 +101,7 @@ export function MakeItYours({ sh }: { sh: Shell }) {
 }
 
 /** 모델 카드 (ED01): 모델 · 버전 · "Change" = 개요의 "Use another version" (샘플 · 올린 파일 모델은 그 화면이 없어서 뺀다) */
-function ModelCard() {
+export function ModelCard() {
   const { t, p } = useShellContext();
   if (!p.model) return null;
   const m = p.model;
@@ -202,7 +208,7 @@ const groupBody: Record<GroupId, MiBody> = {
 
 /* ── Words (ED03 · EDM02): 작품 이름 · 만든 이 (스위치 + 칸) · 부품 수 · 크기 · 직접 쓴 문구는 Fine-tune에서 */
 
-function WordsBody({ sh }: { sh: Shell; id: string }) {
+export function WordsBody({ sh }: { sh: Shell; id: string }) {
   const { t, s, p, edit, setMode, setTab, bounds } = sh;
   const shown = shownBindings(s);
   const has = { title: !!s.work.title, creator: !!s.work.creator, 'part-count': !!s.work.partCount, dimensions: sizeSource(s, bounds) !== 'none' } satisfies Record<QuickBinding, boolean>;
@@ -264,7 +270,7 @@ function LookBody({ sh }: { sh: Shell; id: string }) {
 }
 
 /** 배경 스와치 7개 (+ 범위 · 이름 한 줄). 영상은 Look 묶음, 이미지는 Details의 "Background · lighting" 소제목 아래 (모든 이미지 프로젝트 — 투명 PNG 사진도 배경을 고른다) */
-function BackgroundPicker({ sh }: { sh: Shell }) {
+export function BackgroundPicker({ sh }: { sh: Shell }) {
   const { t, s, edit, image } = sh;
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
   const bgId = `${uid}-bg`;
@@ -305,7 +311,7 @@ function ImageLighting({ sh }: { sh: Shell }) {
 
 /* ── Sound (ED05의 Sound 블록): No music / My file / Music files + 권리 안내 + 현재 음악(이름 · 빼기 · 음량) */
 
-function SoundBody({ sh }: { sh: Shell; id: string }) {
+export function SoundBody({ sh }: { sh: Shell; id: string }) {
   const { t, s, p, files, edit, panelDispatch } = sh;
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
   const [pane, setPane] = useState<'mine' | 'files' | null>(null);
@@ -377,7 +383,7 @@ export function sceneSplit(t: Shell['t'], s: ProjectSnapshot): string {
   return out.join(' · ');
 }
 
-function BuildBody({ sh }: { sh: Shell }) {
+export function BuildBody({ sh }: { sh: Shell }) {
   const { t, s } = sh;
   return (
     <div className="lf-tm-build" data-testid="mi-build-body">
@@ -393,7 +399,7 @@ function BuildBody({ sh }: { sh: Shell }) {
 
 /* ── Format (ED01): 길이 칩만 — 비율은 미리보기 아래 한 곳 (결정 2) */
 
-function FormatBody({ sh }: { sh: Shell; id?: string }) {
+export function FormatBody({ sh }: { sh: Shell; id?: string }) {
   const { t, s } = sh;
   // 이미지: 길이가 없다 — 크기 한 줄 (비율은 미리보기 아래 한 곳 — 폰은 위 AspectPicker)
   if (sh.image) return <div className="lf-mi-format"><span className="lf-mi-label">{t('Size')}</span><p className="lf-caption" data-testid="mi-image-size">{imageSizeLine(t, s.aspect)}</p></div>;
@@ -414,7 +420,7 @@ function FormatBody({ sh }: { sh: Shell; id?: string }) {
 
 /* ── Details (ED04 · D10 CAM01): 카메라 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고. 디테일 칸은 모델 투어의 Tour 묶음 (템플릿 통합 B) */
 
-function DetailsBody({ sh }: { sh: Shell; id?: string }) {
+export function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   const { t, p } = sh;
   const logo = p.assets.find((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ?? null;
   if (sh.image) return (
@@ -444,7 +450,7 @@ function DetailsBody({ sh }: { sh: Shell; id?: string }) {
 }
 
 /** 로고 올리기 (Elements와 같은 액션): 올리면 영상 위 오른쪽 위로 얹는다. 이미 있으면 "Add your logo" */
-function LogoBit({ logo }: { logo: { id: string } | null }) {
+export function LogoBit({ logo }: { logo: { id: string } | null }) {
   const { t, s, p, panelDispatch, ed } = useShellContext();
   const add = (assetId: string) => {
     const r = addElement(s, { assetId, name: 'Logo', position: 'top-right' });
@@ -466,6 +472,7 @@ const MI_SHEETS: Record<string, { title: string; body: MiBody }> = {
 };
 export function MakeItSheet({ sheet, setSheet }: { sheet: string | null; setSheet: (s: string | null) => void }) {
   const sh = useShellContext(); const { t } = sh;
+  if (makeV3(sh)) return <MakeItSheetV3 sheet={sheet} setSheet={setSheet} />;
   // 사진 템플릿의 폰 시트 (실물 창작자 P1): 맨 위 묶음(Timelapse · Before & After) 시트와 그 안의 Photos 시트
   if (sheet === 'photos' || sheet === 'photolist') {
     const list = sheet === 'photolist';

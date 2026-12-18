@@ -3,7 +3,7 @@
 // 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px: 가로로 넘치지 않고, 편집은 아래 시트 · 44px.
 // 꺼진 모습: E2E_MEDIA_V2=0 — Quick 경로는 404. 앞 시나리오(60 · 65)가 만든 프로젝트가 있을 수 있어 개수는 세지 않는다
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -162,7 +162,7 @@ export default {
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
     expect(await m.getByRole('link', { name: 'Export' }).isVisible(), 'no Export button on the phone');
-    await m.locator('.lf-ed5-tabbar').getByRole('button', { name: 'Format' }).click();
+    await phoneTab(m, 'Format');
     const sheet = m.getByRole('dialog', { name: 'Format' }); await sheet.waitFor(); await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))); // 열리는 동안 색이 섞여 있다 — 끝난 뒤에 잰다
     const box = await sheet.boundingBox();
     expect(box && box.y + box.height >= 844 - 2, 'the phone editor is not a bottom sheet');

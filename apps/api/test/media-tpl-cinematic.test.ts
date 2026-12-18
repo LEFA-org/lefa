@@ -7,7 +7,7 @@ import {
   sfxSettingOf, sortedScenes, templateMetaOf, validateSnapshot, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
-import { applyStyle, styleConflicts } from '../src/lib/media-scene/style';
+import { applyCinematicMood, applyStyle, previewTemplateSwitchStyled, styleConflicts } from '../src/lib/media-scene/style';
 import { STYLE_SLUGS } from '../src/lib/media-direction-config';
 
 const at = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
@@ -140,6 +140,12 @@ describe('Cinematic: Mood', () => {
     expect(back.direction?.atmosphere).toBe('motorsport'); expect(back.post).toEqual(CINEMATIC_MOOD_SPECS.motorsport.post);
     const other = applyTemplate(s, 'hero-reveal', 'keep-content', { model: MODELS['with submodels']! }).snapshot;
     expect(other.post).toBeUndefined(); expect(sortedScenes(other.scenes)[0]!.environment.background).not.toBe('studio_light');
+    // 편집기가 쓰는 길(previewTemplateSwitchStyled)은 Mood를 먼저 벗기므로 Midnight이 아닌 Mood의 후처리도 따로 빼야 한다
+    for (const mood of ['pure', 'motorsport'] as const) {
+      const m = build({ atmosphere: mood }).snapshot;
+      expect(previewTemplateSwitchStyled(m, 'hero-reveal', { model: MODELS['with submodels']! }).snapshot.post).toBeUndefined();
+      expect(previewTemplateSwitchStyled({ ...m, post: { vignette: 0.9, grain: 0 } }, 'hero-reveal', { model: MODELS['with submodels']! }).snapshot.post).toEqual({ vignette: 0.9, grain: 0 });
+    }
     const human: ProjectSnapshot = { ...s, post: { vignette: 0.9, grain: 0 } };
     expect(applyTemplate(human, 'hero-reveal', 'keep-content', { model: MODELS['with submodels']! }).snapshot.post).toEqual({ vignette: 0.9, grain: 0 }); // 사람이 켠 값은 남는다
   });
@@ -215,5 +221,46 @@ describe('Cinematic: styles', () => {
       if (!r.ok) continue;
       expect(validateSnapshot(r.snapshot).ok, slug).toBe(true); expect(r.snapshot.durationFrames).toBe(s.durationFrames); expect(r.snapshot.scenes).toHaveLength(s.scenes.length);
     }
+  });
+});
+
+describe('Cinematic: Mood chip and length follow-ups (S2)', () => {
+  const model = MODELS['with submodels']!;
+  it('the Mood chip writes direction.atmosphere and rebuilds the cuts: the background and the post change, the length stays, undo is one step (a pure snapshot swap)', () => {
+    const { snapshot: s } = build();
+    const pure = applyCinematicMood(s, 'pure', { model }); const moto = applyCinematicMood(s, 'motorsport', { model });
+    expect(pure.ok && moto.ok).toBe(true); if (!pure.ok || !moto.ok) return;
+    expect(pure.snapshot.direction?.atmosphere).toBe('pure'); expect(moto.snapshot.direction?.atmosphere).toBe('motorsport');
+    expect(pure.snapshot.durationFrames).toBe(s.durationFrames);
+    expect(pure.snapshot.scenes[0]!.environment.background).not.toBe(s.scenes[0]!.environment.background);
+    expect(pure.snapshot.post).toEqual(CINEMATIC_MOOD_SPECS.pure.post); expect(moto.snapshot.post).toEqual(CINEMATIC_MOOD_SPECS.motorsport.post);
+    expect(validateSnapshot(pure.snapshot).ok).toBe(true);
+    // 같은 Mood를 다시 만든 것과 같다 (처음부터 그 Mood로 만든 것 = 칩으로 바꾼 것)
+    const direct = build({ atmosphere: 'pure' }).snapshot;
+    expect(pure.snapshot.scenes.map((x) => x.environment)).toEqual(direct.scenes.map((x) => x.environment));
+    // Default(null)는 direction에서 빼고 Midnight 모습으로 돌아간다
+    const back = applyCinematicMood(pure.snapshot, null, { model }); expect(back.ok).toBe(true);
+    if (back.ok) { expect(back.snapshot.direction?.atmosphere).toBeUndefined(); expect(back.snapshot.scenes[0]!.environment.background).toBe(s.scenes[0]!.environment.background); }
+  });
+  it('a background the person chose survives a Mood change', () => {
+    const { snapshot: s } = build();
+    const mine: ProjectSnapshot = { ...s, scenes: s.scenes.map((sc, i) => (i === 0 ? { ...sc, environment: { ...sc.environment, background: 'brick_red' as const } } : sc)) };
+    const r = applyCinematicMood(mine, 'pure', { model }); expect(r.ok).toBe(true);
+    if (r.ok) expect(r.snapshot.scenes[0]!.environment.background).toBe('brick_red');
+  });
+  it('refuses a Mood Cinematic does not have, and other templates', () => {
+    const { snapshot: s } = build();
+    expect(applyCinematicMood(s, 'golden-hour' as never, { model }).ok).toBe(false);
+    expect(applyCinematicMood({ ...s, templateSlug: 'hero-reveal' }, 'pure', { model }).ok).toBe(false);
+  });
+  it('switching from a template left at its own length to Cinematic takes 18 s; a length the person chose stays; leaving Cinematic keeps 18 s', () => {
+    const showcase = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'x', creator: 'y', model, durationS: 20 }).snapshot;
+    const to = applyTemplate(showcase, 'cinematic', 'keep-content', { model });
+    expect(Math.round(to.snapshot.durationFrames / to.snapshot.fps)).toBe(18); expect(to.reset).toContain('length'); expect(to.kept).not.toContain('length');
+    const chosen = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'x', creator: 'y', model, durationS: 30 }).snapshot;
+    const kept = applyTemplate(chosen, 'cinematic', 'keep-content', { model });
+    expect(Math.round(kept.snapshot.durationFrames / kept.snapshot.fps)).toBe(30); expect(kept.kept).toContain('length');
+    const away = applyTemplate(to.snapshot, 'cinematic-reveal', 'keep-content', { model });
+    expect(Math.round(away.snapshot.durationFrames / away.snapshot.fps)).toBe(18); expect(away.kept).toContain('length');
   });
 });

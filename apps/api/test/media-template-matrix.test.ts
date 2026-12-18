@@ -152,12 +152,14 @@ describe('template matrix', () => {
         const r = previewTemplateSwitchStyled(s, to, { hasBuildSteps: stepsOf(k.model), model: k.model });
         const tag = `${k.id} ${aspect} ${from}→${to}`;
         const was = from === BUILD_SLUG && k.hasModel ? BUILD_CONFIG.seconds.total : 20; // 12초로 정해진 템플릿에서 바꾸면 그 길이가 이어진다
-        for (const p of problems(r.snapshot, k, to === BUILD_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
+        // Cinematic은 길이를 사람이 정하지 않았으면(20초 · 옛 템플릿의 기본 길이) 자기 길이 18초를 따른다 (S9 후속)
+        const ownLen = to === 'cinematic' && from !== 'cinematic';
+        for (const p of problems(r.snapshot, k, ownLen ? 18 : to === BUILD_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
         const mine = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'my-note');
         if (JSON.stringify(mine) !== JSON.stringify(own)) bad.push(`${tag}: own text changed`);
         if (!r.kept.includes('text') || !r.kept.includes('music')) bad.push(`${tag}: kept ${r.kept.join(',')}`);
         // 고치지 않은 템플릿 글자는 새 템플릿의 때로 (사람 글자 · 음원만 빼고 새로 만든 것과 같다)
-        const fresh = build(to, k, aspect, was).snapshot;
+        const fresh = build(to, k, aspect, ownLen ? 18 : was).snapshot;
         const texts = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.id !== 'my-note').map((c) => `${c.text?.binding}:${c.startFrame}+${c.durationFrames}`).sort();
         if (JSON.stringify(texts(r.snapshot)) !== JSON.stringify(texts(fresh))) bad.push(`${tag}: template text not moved to the new template`);
       }

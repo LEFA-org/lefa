@@ -5,7 +5,7 @@
 // 위로 · 아래로 한 줄씩, 고치기는 Words 칸으로 포커스, Delete로 지우면 스위치가 꺼지고 Undo로 돌아온다 → 스위치 끔/켬 → 다시 열어도 그대로 →
 // 샘플(Sample Car) 설명서 홍보: 단추가 꺼지고 까닭, 쓴 끝 글은 원작자(CC BY) 줄 위 → axe(다크 · 라이트) · 폰 390px(가로 넘침 없음 · 44px · 시트의 위로 · 아래로 · 지우기 · 미리보기 고치기 → Words 시트). 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -62,6 +62,8 @@ export default {
     // 1. 내 작품 · Instructions Promo · 9:16 → 편집기 Template 모드
     const title = `E2E Car · Instructions ${RUN}`;
     const id = await newProject('', /E2E Car/, title);
+    // 펼친 묶음은 템플릿마다 localStorage에 기억된다(앞 시나리오가 접어 둔 값이 남는다) — 처음 열 때의 기본(Words가 펼쳐짐)을 보려면 기억을 비운다
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit')) localStorage.removeItem(k); });
     await open(p, id, title);
     // 갤러리 카드 (TPL01): "Light" 없는 이름 · 한 줄 설명. 골라져 있다
     const card = p.getByTestId('tpl-card-instructions-promo-light');
@@ -182,8 +184,8 @@ export default {
     const m = ready(await phone.newPage());
     await open(m, id, title);
     expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the phone editor scrolls sideways');
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Words' }).click();
-    let sheet = m.getByRole('dialog', { name: 'Words' }); await sheet.waitFor(); await settle(m);
+    await phoneTab(m, 'Words');
+    let sheet = m.getByRole('dialog', { name: process.env.E2E_TPL_V3 === '0' ? 'Words' : 'Text' }); await sheet.waitFor(); await settle(m);
     await sheet.getByTestId('mi-closing-tools').scrollIntoViewIfNeeded();
     for (const [n, h, w] of await sheet.locator('[data-testid="mi-closing-tools"] button, [data-testid="mi-closing-link-remove"]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid'), e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `phone ${n} is ${w}×${h}px`);
     expect((await sheet.locator('.lf-mi-closing__head .ult-choice').boundingBox()).height >= 44, 'the phone Closing line switch is under 44px');
@@ -198,7 +200,7 @@ export default {
     for (const [n, h, w] of await m.locator('[data-testid="quick-text-tools"] button').evaluateAll((els) => els.map((e) => [e.getAttribute('data-testid'), e.offsetHeight, e.offsetWidth]))) expect(h >= 44 && w >= 44, `phone toolbar ${n} is ${w}×${h}px`);
     expect(await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'the phone preview toolbar scrolls sideways');
     await m.getByTestId('quick-text-edit').tap();
-    sheet = m.getByRole('dialog', { name: 'Words' }); await sheet.waitFor();
+    sheet = m.getByRole('dialog', { name: process.env.E2E_TPL_V3 === '0' ? 'Words' : 'Text' }); await sheet.waitFor();
     await m.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'mi-closing-line', null, { timeout: 5000 });
     await sheet.getByTestId('mi-closing-remove').tap();
     const mt = m.locator('.ult-toast').filter({ hasText: 'Text removed' }); await mt.waitFor();

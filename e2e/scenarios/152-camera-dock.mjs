@@ -5,7 +5,7 @@
 // 태블릿 폭(768 · 820 · 1024 · 1280)에서 도크가 넘치지 않음 · 끌어서 연 도크에도 안내가 보임 · 관성 중 단추가 이김 ·
 // 폰 390px: 영상 밑 시트(칩이 있어도 영상 430px 이상, 안내는 영상 위에 뜸, 누르는 것 48px, 가로로 넘치지 않음, 시트 높이가 변하지 않음) → 정리
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -284,7 +284,7 @@ export default {
     await lightPhone.addInitScript(() => { try { localStorage.removeItem('lefa.media.cameraTip'); } catch { /* 없어도 */ } });
     const lm = ready(await lightPhone.newPage());
     await lm.goto(`${project}/edit`); await h1(lm).filter({ hasText: title }).waitFor(); await noTour(lm); await modelReady(lm);
-    await lm.getByRole('navigation', { name: 'Editor sections' }).getByRole('button').filter({ hasText: 'Format' }).click();
+    await phoneTab(lm, 'Format');
     const lsheet = lm.getByRole('dialog', { name: 'Format' }); await lsheet.waitFor();
     await lsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await panel(lsheet).waitFor({ timeout: 30000 });
@@ -299,7 +299,7 @@ export default {
     await phone.addInitScript(() => { try { localStorage.removeItem('lefa.media.cameraTip'); } catch { /* 없어도 */ } });
     const m = ready(await phone.newPage());
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await noTour(m); await modelReady(m);
-    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button').filter({ hasText: 'Format' }).click();
+    await phoneTab(m, 'Format');
     const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor();
     await fsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     await panel(fsheet).waitFor({ timeout: 30000 });

@@ -1,0 +1,46 @@
+/* Media Lab 템플릿 개편 S2 — Make it yours 5묶음과 폰 시트 (FT-TV3-F3~F8 · F1m~F10m). makeit-v3.tsx가 불러온다. 편집기 테마 값(--ed-*)은 media-editor.css */
+
+/* 머리글 64px · 아이콘 모서리의 "내가 바꾼 값" 점 */
+.lf-v3-group .lf-mi-group__head { min-height: 64px; }
+.lf-v3-group .lf-mi-group__icon { position: relative; }
+.lf-v3-chose { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand-fg); box-shadow: 0 0 0 2px var(--ed-panel, var(--color-bg-surface-1)); }
+.lf-v3-also { margin: 12px 4px 0; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+
+/* Mood 칩의 색 점 · Recommended 라벨 */
+.lf-v3-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 1px solid var(--color-border-default); vertical-align: -1px; }
+.lf-style__tag.lf-v3-rec { background: none; color: var(--color-brand-fg); padding: 0; margin-left: 8px; }
+
+/* Motion */
+.lf-v3-motion, .lf-v3-audio, .lf-v3-branding, .lf-v3-highlights, .lf-v3-sfx { display: flex; flex-direction: column; gap: 10px; }
+.lf-v3-staged { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: var(--color-bg-info-subtle, var(--ed-surface-2, var(--color-bg-surface-2))); font-size: 13px; line-height: 18px; }
+.lf-v3-staged b { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.lf-v3-tplbadge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--color-bg-info-subtle, var(--ed-surface-2, var(--color-bg-surface-2))); color: var(--color-text-info, var(--color-text-secondary)); font-size: 12px; }
+.lf-v3-rec-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+.lf-v3-rec-row .lf-caption { display: inline-flex; align-items: center; gap: 6px; color: var(--color-brand-fg); }
+
+/* Branding: 엔딩 카드 */
+.lf-v3-ending { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--ed-surface-1, var(--color-bg-surface-1)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-v3-ending:hover { background: var(--ed-surface-2, var(--color-bg-surface-2)); }
+.lf-v3-ending:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-v3-ending > svg { margin-left: auto; flex: none; color: var(--color-text-secondary); }
+.lf-v3-ending__pic { display: grid; place-items: center; width: 48px; height: 64px; border-radius: 6px; background: var(--ed-surface-2, var(--color-bg-surface-2)); color: var(--color-text-secondary); flex: none; }
+.lf-v3-ending[data-on] .lf-v3-ending__pic { color: var(--color-text-primary); }
+
+/* 폰: 탭 줄의 눌린 탭 · More 시트의 줄 */
+.lf-ed5-tabbar__item[data-active] { background: var(--ed-surface-2, var(--color-bg-surface-2)); color: var(--color-text-primary); }
+.lf-ed5-tabbar__item:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.lf-v3-more { display: flex; flex-direction: column; gap: 12px; }
+.lf-v3-more__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-v3-more__row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--ed-surface-1, var(--color-bg-surface-1)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-v3-more__row:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-v3-more__row > svg:last-child { margin-left: auto; flex: none; color: var(--color-text-secondary); }
+@media (max-width: 639px) {
+  .lf-v3-sheet .lf-v3-ending, .lf-v3-sheet .lf-v3-more__row { min-height: 64px; }
+  .lf-v3-sheet .lf-v3-rec-row .ult-button { min-height: 44px; }
+  .lf-v3-sheet [data-testid="feel-seg"] button { min-height: 44px; }
+  .lf-v3-sheet input[type="range"] { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .lf-v3-group * { transition: none; } }
+
+/* 긴 요약 줄이 칸 밖으로 나가지 않게 */
+.lf-v3-group .lf-mi-group__head > .lf-stack { flex: 1 1 auto; min-width: 0; }

@@ -5,7 +5,7 @@
 // (Got it → 새로 고쳐도 없다). axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음 · 스위치와 안내 단추 44px). 끝나면 프로젝트를 지운다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, miGroup, TPL_V3, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -43,7 +43,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 30000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const project = `${base}/studio/media/projects/${id}`;
-    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit-open')) localStorage.removeItem(k); });
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit')) localStorage.removeItem(k); });
     await p.goto(`${project}/edit`); await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await modelReady(p);
@@ -54,13 +54,15 @@ export default {
     const slugs = await gal.locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
     expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', ...(process.env.E2E_TPL_V3 === '0' ? [] : ['exploded-view', 'infinite-loop', 'satisfying-build-v2', 'cinematic']), 'blank']), `the template list: ${slugs.join(', ')}`);
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'Cinematic Showcase is not the chosen card');
-    expect((await card(p, 'cinematic-reveal').innerText()).includes('20 s · 3 scenes'), `the Showcase card meta: ${await card(p, 'cinematic-reveal').innerText()}`);
+    expect((await card(p, 'cinematic-reveal').innerText()).includes(TPL_V3 ? '20 s' : '20 s · 3 scenes'), `the Showcase card meta: ${await card(p, 'cinematic-reveal').innerText()}`);
 
     // 3. Build 묶음 (TPL02): 맨 위 · 처음부터 펼쳐짐, 스위치 켬 + 실제 순서, 길이 칩, 장면 나눔 한 줄, 서브모델 방향
     const groups = await p.locator('[data-testid="make-it-yours"] .lf-mi-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(groups[0] === 'mi-build' && groups.length === 6, `Make it yours groups: ${groups.join(', ')}`);
-    expect(await p.getByTestId('mi-build-toggle').getAttribute('aria-expanded') === 'true', 'the Build group is not open by default');
-    expect(/Build first · 20 s/.test(await p.getByTestId('mi-build-toggle').innerText()), `the Build summary: ${await p.getByTestId('mi-build-toggle').innerText()}`);
+    // 새 화면(V3): Build는 Motion 묶음 안으로 (Look · Motion · Highlights · Audio · Branding + Text · Format · Details), 쇼케이스는 Motion이 처음부터 펼쳐짐
+    if (TPL_V3) expect(groups.join() === 'mi-look,mi-motion,mi-highlights,mi-sound,mi-branding,mi-words,mi-format,mi-details', `Make it yours groups: ${groups.join(', ')}`);
+    else expect(groups[0] === 'mi-build' && groups.length === 6, `Make it yours groups: ${groups.join(', ')}`);
+    expect(await p.getByTestId(`mi-${miGroup('build')}-toggle`).getAttribute('aria-expanded') === 'true', 'the Build group is not open by default');
+    if (!TPL_V3) expect(/Build first · 20 s/.test(await p.getByTestId('mi-build-toggle').innerText()), `the Build summary: ${await p.getByTestId('mi-build-toggle').innerText()}`);
     const sw = p.getByRole('switch', { name: 'Build the model first' });
     await p.waitForFunction(() => !document.querySelector('[data-testid="build-first-row"] input')?.disabled, null, { timeout: 30000 });
     expect(await sw.isChecked(), 'the build is off by default');
@@ -128,11 +130,14 @@ export default {
     for (const t of [m.getByTestId('template-moved-ok'), m.getByTestId('template-moved').getByRole('button', { name: 'Close' })]) {
       const bx = await t.boundingBox(); expect(bx && bx.height >= 44 && bx.width >= 44, `a note button is ${bx?.width}×${bx?.height}px on the phone`);
     }
-    await m.locator('.lf-mq-visual').first().waitFor();
-    const swh = await m.locator('.lf-mq-visual .ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
+    if (TPL_V3) { await phoneTab(m, 'Motion'); await m.getByRole('dialog', { name: 'Motion' }).waitFor(); await settle(m); } // 새 화면: Build 스위치는 Motion 시트 안
+    const vis = TPL_V3 ? m.getByRole('dialog', { name: 'Motion' }) : m.locator('.lf-mq-visual');
+    await vis.first().waitFor();
+    const swh = await vis.locator('.ult-choice').first().evaluate((e) => e.getBoundingClientRect().height);
     expect(swh >= 44, `the build switch is ${swh}px tall on the phone`);
     await shot(m, 'phone');
     await axe(m, 'phone old project note');
+    if (TPL_V3) await m.getByRole('dialog', { name: 'Motion' }).getByRole('button', { name: 'Done' }).click();
     await phone.close();
     // Got it → 사라지고, 새로 고쳐도 다시 보이지 않는다
     await p.getByTestId('template-moved-ok').click();

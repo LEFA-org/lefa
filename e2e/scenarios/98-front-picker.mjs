@@ -2,7 +2,7 @@
 // 앞을 Right, 그다음 Back으로 → 미리보기 첫 프레임(시작 각도)의 픽셀이 매번 바뀐다 → Undo는 Right로 되돌린다 → 새로 고쳐도 Right →
 // 편집기 Camera 패널도 같은 값. 다른 계정은 404. axe(다크 · 라이트, 심각 · 치명 0) · 휴대폰 390px(넘치지 않음 · 시트의 44px)
 import { AxeBuilder } from '@axe-core/playwright';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, TPL_V3, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -130,8 +130,9 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    await m.getByRole('button', { name: /^Front of the model/ }).click();
-    const sheet = m.getByRole('dialog', { name: 'Front of the model' }); await sheet.waitFor();
+    // 새 화면(V3): 정면은 More › Format 시트의 Details 본문 안 (시트 이름은 Format)
+    if (TPL_V3) await phoneTab(m, 'Format'); else await m.getByRole('button', { name: /^Front of the model/ }).click();
+    const sheet = m.getByRole('dialog', { name: TPL_V3 ? 'Format' : 'Front of the model' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the front sheet is ${h}px tall`);
     await axe(m, 'phone quick · front sheet');

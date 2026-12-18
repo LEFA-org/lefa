@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue, TPL_V3 } from '../lib.mjs';
 import { exportReady, openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -95,7 +95,7 @@ export default {
     await p.goto(`${base}${project}/edit`, { waitUntil: 'networkidle' });
     await p.getByTestId('tpl-card-build-timelapse').waitFor({ timeout: 20000 });
     for (const slug of ['detail-reveal', 'final-brick']) expect(await p.getByTestId(`tpl-card-${slug}`).count() === 1, `${slug} is not in the gallery`);
-    expect(/7–13 s/.test(await p.getByTestId('tpl-card-detail-reveal').innerText()) && /3–5 scenes/.test(await p.getByTestId('tpl-card-detail-reveal').innerText()), `the Detail Reveal card: ${await p.getByTestId('tpl-card-detail-reveal').innerText()}`);
+    expect(/7–13 s/.test(await p.getByTestId('tpl-card-detail-reveal').innerText()) && (TPL_V3 || /3–5 scenes/.test(await p.getByTestId('tpl-card-detail-reveal').innerText())) /* 새 카드는 시간 · 태그만 */, `the Detail Reveal card: ${await p.getByTestId('tpl-card-detail-reveal').innerText()}`);
     expect(/5–15 s/.test(await p.getByTestId('tpl-card-final-brick').innerText()), `the Final Brick card: ${await p.getByTestId('tpl-card-final-brick').innerText()}`);
 
     // 2. Detail Reveal: 점 하나가 가운데에 이미 있다 · 7초 · Whole / Point 1 / Final

@@ -1,6 +1,6 @@
 // Media Lab 템플릿 개편 S9 — Cinematic (MEDIA_TEMPLATES_V3 켬, MEDIA_LAB_V2): E2E Car 9:16 프로젝트(18초는 마법사에 없어 DB의 길이로 맞춘다)에서 카드 "Cinematic"을 고르면 18초(프레임 0~539),
 // 장면은 First glimpse로 시작해 Hero reveal · Signature로 끝나고 조립 장면이 없다 → 첫 프레임은 어둡고(Hero reveal보다) 장면마다 그림이 다르다 →
-// Mood 셋(Midnight · Pure · Motorsport): Mood 고르는 화면이 아직 없어(S2) 프로젝트의 direction.atmosphere를 DB에 쓰고 템플릿을 다시 골라 다시 만든다 — 장면 · 배경 · 후처리 · 미리보기 그림이 Mood마다 다르다 →
+// Mood 셋(Midnight · Pure · Motorsport): Look의 Mood 칩이 direction.atmosphere를 쓰고 장면을 다시 짠다 — 장면 · 배경 · 후처리 · 미리보기 그림이 Mood마다 다르다 →
 // 내보내기를 끝까지(mp4 18초 + 크레딧 카드 1.5초 · 효과음 소리 트랙) → axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음). 끝나면 프로젝트를 지운다. (E2E_TPL_V3=0이면 건너뛴다 — 꺼진 모습은 112 · 143 · 144)
 import { AxeBuilder } from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
@@ -87,12 +87,14 @@ export default {
       expect(seen.size === 8, `only ${seen.size} different pictures among 8 frames — the cuts look alike`);
       await axe(p, 'dark editor');
 
-      // 3. Mood 셋: direction.atmosphere를 DB에 쓰고 다른 템플릿을 거쳐 Cinematic을 다시 골라 다시 만든다 (Mood 고르는 화면은 S2)
+      // 3. Mood 셋: Make it yours › Look의 Mood 칩이 direction.atmosphere를 쓰고 장면을 다시 짠다 (길이 18초는 그대로) — 배경 · 후처리 · 미리보기 그림이 Mood마다 다르다
       const looks = {};
-      for (const mood of ['midnight', 'pure', 'motorsport']) {
-        await pick(p, 'hero-reveal'); await p.waitForTimeout(2500);
-        sql(`update media_projects set snapshot = jsonb_set(snapshot, '{direction}', '{"frontYawDeg":null,"atmosphere":"${mood}"}'::jsonb, true) where id = '${id}'`);
-        await open(p, project); await pick(p, 'cinematic');
+      const saved = (page) => page.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
+      for (const [mood, label] of [['midnight', /Midnight/], ['pure', /Pure/], ['motorsport', /Motorsport/]]) {
+        if (!(await p.getByTestId('mood-chips').isVisible())) await p.getByTestId('mi-look-toggle').click();
+        await p.getByTestId('mood-chips').getByRole('button', { name: label }).click(); await saved(p); await p.waitForTimeout(2500);
+        const atm = sql(`select coalesce(snapshot->'direction'->>'atmosphere', '-') from media_projects where id = '${id}'`);
+        expect(atm === mood, `${mood}: the chip saved ${atm}`);
         const hero = await seek(p, max - 60); const mid = await seek(p, 210);
         const db = sql(`select (snapshot->'scenes'->0->'environment'->>'background') || '|' || coalesce(snapshot->'post'->>'vignette', '-') || '|' || coalesce(snapshot->'post'->>'grain', '-') || '|' || jsonb_array_length(snapshot->'scenes') from media_projects where id = '${id}'`);
         looks[mood] = { hero: hero.png, mid: mid.png, db, names: (await sceneNames(p)).join(',') };
@@ -101,7 +103,7 @@ export default {
       }
       const dbs = Object.values(looks).map((x) => x.db.split('|').slice(0, 3).join('|'));
       expect(new Set(dbs).size === 3, `the Moods write the same background and post: ${dbs.join(' / ')}`);
-      expect(looks.midnight.db.startsWith('studio_dark|') && looks.pure.db.startsWith('studio_light|') && looks.motorsport.db.startsWith('studio_dark|'), `backgrounds: ${dbs.join(' / ')}`);
+      expect(looks.midnight.db.startsWith('studio_dark|') && looks.pure.db.startsWith('studio_light|') && looks.motorsport.db.startsWith('brick_red|'), `backgrounds: ${dbs.join(' / ')}`);
       expect(new Set(Object.values(looks).map((x) => x.hero)).size === 3 && new Set(Object.values(looks).map((x) => x.mid)).size === 3, 'two Moods show the same preview picture');
       expect((await brightness(p, looks.pure.hero)) > (await brightness(p, looks.midnight.hero)), 'Pure is not brighter than Midnight');
       if (process.env.E2E_SHOTS === '1') await p.screenshot({ path: `${artifacts}/181-motorsport.png` });
@@ -109,7 +111,6 @@ export default {
       await pick(p, 'hero-reveal'); await p.waitForTimeout(2500);
       const left = sql(`select coalesce((snapshot->'post')::text, 'none') from media_projects where id = '${id}'`);
       expect(left === 'none' || left === 'null', `leaving Cinematic kept its post: ${left}`);
-      sql(`update media_projects set snapshot = jsonb_set(snapshot, '{direction}', '{"frontYawDeg":null,"atmosphere":"midnight"}'::jsonb, true) where id = '${id}'`);
       await open(p, project); await pick(p, 'cinematic');
 
       // 4. 내보내기: 끝까지 → mp4 18초 · 효과음(템플릿 기본 켬)이라 소리 트랙이 있다
