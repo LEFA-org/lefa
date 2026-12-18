@@ -6,7 +6,7 @@
 // 플래그가 꺼진 실행(E2E_TPL_V3=0)은 지금 화면 그대로인지만 본다: 새 갤러리 · 새 묶음 없음. 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
-import { toSource, sourceContinue, findSmallTargets } from '../lib.mjs';
+import { toSource, sourceContinue, findSmallTargets, openGroup } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -51,7 +51,7 @@ export default {
         expect(await p.getByTestId('tpl-info-cinematic-reveal').count() === 0, 'a card details button showed with the flag off');
         for (const g of ['build', 'words', 'look', 'sound', 'format', 'details']) expect(await p.getByTestId(`mi-${g}-toggle`).count() === 1, `the ${g} group is missing with the flag off`);
         for (const g of ['motion', 'highlights', 'branding']) expect(await p.getByTestId(`mi-${g}-toggle`).count() === 0, `the ${g} group showed with the flag off`);
-        await p.getByTestId('mi-look-toggle').click();
+        await openGroup(p.getByTestId('mi-look-toggle'));
         expect(await p.getByTestId('mood-chips').count() === 0, 'Mood chips showed with the flag off');
         return;
       }
@@ -115,7 +115,7 @@ export default {
       expect(await p.getByTestId('mi-sound-toggle').innerText().then((x) => /Audio/.test(x)), 'the sound group is not named Audio');
       expect(await p.getByTestId('mi-build-toggle').count() === 0 && await p.getByTestId('mi-tour-toggle').count() === 0, 'the old Build · Tour groups are still there');
       // 한 번에 하나: 하나를 펼치면 다른 것이 닫힌다 · 닫은 머리글은 값 한 줄
-      await p.getByTestId('mi-look-toggle').click();
+      await openGroup(p.getByTestId('mi-look-toggle'));
       expect(await p.getByTestId('mi-look-toggle').getAttribute('aria-expanded') === 'true', 'Look did not open');
       await p.getByTestId('mi-branding-toggle').click();
       expect(await p.getByTestId('mi-look-toggle').getAttribute('aria-expanded') === 'false' && await p.getByTestId('mi-branding-toggle').getAttribute('aria-expanded') === 'true', 'two groups were open');

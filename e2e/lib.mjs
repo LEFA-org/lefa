@@ -19,6 +19,10 @@ export async function phoneRow(m, name) {
   await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'More' }).click();
   await m.getByTestId(`mi-more-${{ Scenes: 'scenes', Tour: 'highlights' }[name] ?? name.toLowerCase()}`).click();
 }
+/** 묶음(아코디언) 머리글을 "펼친 상태로" 만든다. 편집기가 펼친 묶음 하나를 템플릿마다 기억하므로(localStorage) 앞 시나리오가 펼쳐 둔 것을 그대로 누르면 접힌다 — 상태를 보고 닫혀 있을 때만 누른다 */
+export async function openGroup(toggle) {
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}
 export const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 export const expectCount = async (page, name, n) => { for (let i = 0; i < 40 && (await page.getByRole('button', { name }).count()) !== n; i++) await page.waitForTimeout(250); };
 

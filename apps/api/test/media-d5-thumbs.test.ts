@@ -24,6 +24,7 @@ const el = () => ({ style: {} as Record<string, string>, width: 0, height: 0, se
 vi.stubGlobal('document', { createElement: el, body: { append() {} } });
 
 const T = await import('../../web/src/lib/media/thumbs');
+const { THUMB_CONFIG } = await import('../src/lib/media-editor-config');
 const REV = '00000000-0000-4000-8000-000000000001';
 const assets = [{ id: 'model', kind: 'model' as const, url: null, revisionId: REV }];
 const snap = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'model', title: 'Cabin', hasBuildSteps: true }).snapshot;
@@ -116,5 +117,29 @@ describe('thumbnail model viewer (gallery cards + scene strip)', () => {
     expect(T.sceneThumbKey(warm, sc.id, size)).not.toBe(T.sceneThumbKey(cool, sc.id, size));
     expect(T.sceneThumbKey({ ...warm, retouch: { ...warm.retouch, amount: 0.5 } }, sc.id, size)).not.toBe(T.sceneThumbKey(warm, sc.id, size));
     expect(T.sceneThumbKey(withRetouch(warm, null), sc.id, size)).toBe(base);
+  });
+});
+
+// E2E 149: 캐시가 밀어낸(revoke한) 그림 주소를 카드가 다시 img에 꽂아 "ERR_FILE_NOT_FOUND"가 났다 — 보이는 카드의 그림은 밀어내지 않고, 밀려난 주소는 쓸 수 없다고 알려 준다
+describe('thumbnail cache eviction vs. what is on screen', () => {
+  const card = (n: number) => ({ slug: 'hero-reveal' as const, model: { revisionId: REV }, aspect: '16:9' as const, work: { title: `card ${n}` } });
+  it('an evicted picture is revoked and no longer alive; a pinned one survives the same pressure', async () => {
+    const shown = card(0); const shownUrl = await T.renderTemplateThumb(shown);
+    const dropped = card(1); const droppedUrl = await T.renderTemplateThumb(dropped);
+    expect(T.thumbUrlAlive(shownUrl) && T.thumbUrlAlive(droppedUrl)).toBe(true);
+    const unpin = T.pinThumb(T.templateThumbKey(shown));
+    for (let i = 2; i < 2 + THUMB_CONFIG.cacheSize + 4; i++) await T.renderTemplateThumb(card(i)); // 화면 밖에서 새 그림이 계속 쌓인다
+    expect(T.thumbState(T.templateThumbKey(shown))?.state).toBe('ready'); expect(T.thumbUrlAlive(shownUrl)).toBe(true);
+    expect(T.thumbState(T.templateThumbKey(dropped))).toBeNull(); expect(T.thumbUrlAlive(droppedUrl)).toBe(false);
+    unpin();
+    for (let i = 100; i < 100 + THUMB_CONFIG.cacheSize; i++) await T.renderTemplateThumb(card(i)); // 놓으면 다음 압력에 밀려난다
+    expect(T.thumbUrlAlive(shownUrl)).toBe(false);
+  });
+  it('pins count: two holders of one picture both have to let go', async () => {
+    const a = card(500); const url = await T.renderTemplateThumb(a); const key = T.templateThumbKey(a);
+    const u1 = T.pinThumb(key); const u2 = T.pinThumb(key); u1();
+    for (let i = 501; i < 501 + THUMB_CONFIG.cacheSize + 2; i++) await T.renderTemplateThumb(card(i));
+    expect(T.thumbUrlAlive(url)).toBe(true);
+    u2();
   });
 });

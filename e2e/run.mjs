@@ -36,7 +36,8 @@ b.newContext = async ({ showPhoneNotice, ...opts } = {}) => {
 const p = ready(await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
-p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[34]/.test(m.text()) && errors.push(m.text().slice(0, 200)));
+// 어느 주소가 실패했는지도 남긴다 ("Failed to load resource"만으로는 찾을 수 없다 — 149의 revoke된 blob URL)
+p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[34]/.test(m.text()) && errors.push(`${m.text().slice(0, 200)}${m.location().url ? ` @ ${m.location().url.slice(0, 160)}` : ''}`));
 mkdirSync(artifacts, { recursive: true }); // 시나리오가 실패 전에도 여기에 파일을 쓴다 (25의 v2 모델)
 const ctx = { p, b, base, model, email: `e2e-${Date.now()}@lefa.local`, ready, expect, expectCount, artifacts, state: {} };
 
