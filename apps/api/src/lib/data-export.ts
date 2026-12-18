@@ -9,7 +9,7 @@ import { mkdir, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { Zip, ZipPassThrough, strToU8 } from 'fflate';
-import { MEDIA_LAB_EVENT_KINDS, dataExports, jobs, users } from '@lefa/db';
+import { MEDIA_LAB_EVENT_KINDS, PHOTO_EVENT_KINDS, dataExports, jobs, users } from '@lefa/db';
 import { db } from './db';
 import { sendMailSoft } from './outbox';
 import { remove, storagePath } from './storage';
@@ -107,6 +107,9 @@ export async function buildExport(exportId: string): Promise<void> {
       pathOf.set(String(m.id), path);
     }
     const derivedMedia = mine.filter((m) => m.source_media_id || m.derivation).map((m) => ({ file: pathOf.get(String(m.id)), source_file: m.source_media_id ? pathOf.get(String(m.source_media_id)) ?? null : null, derivation: m.derivation }));
+    // Photo Mode 촬영 결과 (0066): 촬영 설정(카메라 · 환경 · 초점 부품) + 사진 파일(위 pathOf — 작품에 안 쓴 것은 other-files/)
+    const photoResults = (await q(sql`select r.id, r.project_id, rv.number as model_version, r.media_id, r.snapshot, r.width, r.height, r.source, r.created_at from photo_results r left join revisions rv on rv.id = r.revision_id where r.owner_id = ${uid} order by r.created_at`))
+      .map(({ media_id, ...r }) => ({ ...r, file: media_id ? pathOf.get(String(media_id)) ?? null : null }));
     const data = {
       exportedAt: new Date().toISOString(),
       account: { email: u.email, createdAt: u.createdAt, emailConfirmed: !!u.emailVerifiedAt, googleConnected: !!u.googleSub, notificationPrefs: u.notificationPrefs },
@@ -128,7 +131,9 @@ export async function buildExport(exportId: string): Promise<void> {
       // Media Lab 퍼널 이벤트 (0059): 내가 한 일의 기록 — 종류 · 날(UTC) · 짧은 보충(형식 · 코드 · 들어온 곳) · 기기/브라우저 묶음. 익명 키 · 유입처는 넣지 않는다
       mediaLabActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       mediaOutputs: await q(sql`select file_name as name, kind, format, bytes::float8 as bytes, created_at, expires_at from media_outputs where owner_id = ${uid} and deleted_at is null and expires_at > now() order by created_at`),
-      otherFiles, derivedMedia,
+      otherFiles, derivedMedia, photoResults,
+      // Photo Mode 활동 (0066): 종류 · 날(UTC) · 짧은 보충(단계 · 걸린 시간 · 기기 등급 · 부품 수 구간 · 오류 코드) · 기기/브라우저 묶음. 사진 · 작품명은 없다
+      photoActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(PHOTO_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
       shortLinks: await q(sql`select sl.slug, sl.work_id, w.title as work_title, sl.created_at from short_links sl join projects w on w.id = sl.work_id where sl.owner_id = ${uid} order by sl.created_at`),
     };
@@ -144,7 +149,8 @@ export async function buildExport(exportId: string): Promise<void> {
     readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists, orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab saved kits.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
       'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
       'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
-      'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n'), true);
+      'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n' +
+      'photoResults lists the photos you took of your 3D models in Photo Mode, with the settings of each shot (camera, lighting, background, the part you focused on), the model version and the file. photoActivity lists what you did in Photo Mode by day. Lefa uses it only for its own totals.\n'), true);
     for (const f of files) {
       const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
       if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다
