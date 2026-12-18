@@ -4,7 +4,8 @@
 // 값 · 판단은 모두 media-scene/closing-line의 순수 함수 (closingLineState · instructionsLinkState) — 타이핑할 때마다 같은 스냅샷에서 다시 구해 미리보기 · 내보내기와 한 곳에서 같다.
 import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, Info, Link2, Lock, Trash2, TriangleAlert, Unlink } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { IconButton, Switch, Tag, Textarea, useToast } from '@/ui';
+import { Chip, IconButton, Switch, Tag, Textarea, useToast } from '@/ui';
+import { INSTRUCTIONS_CTA_PRESETS, INSTRUCTIONS_SLUG } from '@api/lib/media-instructions-config';
 import { ENDING_CONFIG } from '@api/lib/media-direction-config';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
 import { addInstructionsLink, closingLineState, endingLineOf, instructionsLinkState, removeInstructionsLink, removeText, setEndingLine, setEndingLineShown, type InstructionsLinkState } from '@api/lib/media-quick';
@@ -127,6 +128,17 @@ export function ClosingLine({ sh }: { sh: Shell }) {
       <Textarea ref={box} id={`${id}-line`} rows={3} value={text} maxLength={ENDING_CONFIG.lineInputMaxChars} disabled={!st.ending} invalid={st.over} data-testid="mi-closing-line"
         placeholder={st.on && st.fallback === 'address' && st.address ? `${t('View on Lefa')} · ${st.address}` : t('Nothing shown')} aria-describedby={`${id}-msg`} onKeyDown={onKey}
         onChange={(e) => set(e.currentTarget.value, 'ending-line')} />
+      {/* Instructions Promo (S13): 끝맺는 문구 후보 — 누르면 칸에 그 문구가 들어간다 (직접 쓴 글이 우선이라 칸을 고치면 그대로 따라간다). 목록에 없는 문구는 칸에 쓴다 */}
+      {st.ending && s.templateSlug === INSTRUCTIONS_SLUG && (
+        <div className="lf-stack" style={{ gap: 4 }} data-testid="mi-cta-presets">
+          <span className="lf-mi-label" id={`${id}-presets`}>{t('Quick lines')}</span>
+          <div className="lf-style__chips" role="group" aria-labelledby={`${id}-presets`}>
+            {INSTRUCTIONS_CTA_PRESETS.map((p) => (
+              <Chip key={p} selected={text.trim() === t(p) || text.trim() === p} onClick={() => set(t(p), 'ending-line')} data-cta={p}>{t(p)}</Chip>
+            ))}
+          </div>
+        </div>
+      )}
       <p className="lf-mi-closing__msg lf-caption" id={`${id}-msg`} data-tone={state} data-testid="mi-closing-msg">{message.icon}<span>{message.text}</span></p>
       <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="mi-closing-announce">{announce}</span>
       {st.staleLink && (

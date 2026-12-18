@@ -66,6 +66,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'satisfying-build-v2': [0],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
+  // Instructions Promo (S13): 컷 길이는 엔진이 정한다 (조립은 일부만 — 리듬 가중치 없음)
+  'instructions-promo': [],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
@@ -146,12 +148,22 @@ export function lookWithMood(s: Pick<ProjectSnapshot, 'templateSlug' | 'directio
 }
 /** 장면의 배경 · 조명 중 `from` 모습 그대로인 장면만 `to` 모습으로 (replaceCustom이면 모두) */
 export function repaintLook(s: ProjectSnapshot, from: { background: MediaBackground; lighting: Lighting }, to: { background: MediaBackground; lighting: Lighting }, replaceCustom = false): ProjectSnapshot {
-  return { ...s, scenes: s.scenes.map((sc): Scene => {
+  const scenes = s.scenes.map((sc): Scene => {
     const env = sc.environment;
     const background = replaceCustom || env.background === from.background ? to.background : env.background;
     const lighting = replaceCustom || sameLighting(env.lighting, from.lighting) ? { ...to.lighting } : env.lighting;
     return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { background, lighting } };
-  }) };
+  });
+  if (scenes.every((sc, i) => sc === s.scenes[i])) return s;
+  // 배경이 밝아지거나 어두워지면 템플릿 글자색(흰색 · 검정)도 새 배경에 맞춘다 — Midnight에서 검은 글자가 묻히지 않게 (사람이 고른 글자색은 그대로: readableOn)
+  const ordered = sortedScenes(scenes);
+  const bgAt = (frame: number) => (ordered.find((sc) => frame < sc.startFrame + sc.durationFrames) ?? ordered.at(-1)!).environment.background;
+  const tracks = s.tracks.map((t) => {
+    if (t.type !== 'text' || t.locked) return t;
+    const clips = t.clips.map((c) => (c.locked ? c : readableOn(c, bgAt(c.startFrame))));
+    return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
+  });
+  return { ...s, scenes, tracks };
 }
 /** Mood A로 입힌 장면을 Mood B로 (null = 입히지 않은 Style · 템플릿 모습). direction은 건드리지 않는다 */
 export const repaintMood = (s: ProjectSnapshot, from: AtmosphereSlug | null, to: AtmosphereSlug | null): ProjectSnapshot => repaintLook(s, lookWithMood(s, from), lookWithMood(s, to));

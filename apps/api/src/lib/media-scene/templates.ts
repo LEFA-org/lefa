@@ -13,6 +13,8 @@ import { buildScenes, isBuildVariant, isFeelSlug } from './build';
 import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BUILD_VARIANTS } from '../media-build-config';
 import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes, sameCinematicPost } from './cinematic';
 import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD, templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '../media-cinematic-config';
+import { instructionsCta, instructionsFactsOf, instructionsScenes, type InstructionsRole } from './instructions';
+import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_SLUG } from '../media-instructions-config';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -256,6 +258,30 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       WORK_NEED, MUSIC_NEED,
     ],
   },
+  {
+    // Instructions Promo 개편 (템플릿 개편 S13 · 계약서 3장 ⑦): 설명서를 알리는 15초. 옛 Instructions Promo(instructions-promo-light)는 그대로 두고 새 slug로 더한다 (S16 갈아타기 전까지).
+    // 이름이 옛것과 겹치면 화면의 이름 찾기(토스트 · 레일)가 둘을 함께 잡아서 새 이름은 Instructions Teaser — S16에서 정한다. 장면은 media-scene/instructions — 여기 장면 목록은 카드 · 공개 화면용 요약이고
+    // 실제 장면은 있는 정보에 따라 정해진다 (조립 단계 · 표지 사진이 없으면 그 구간은 디테일 컷). 끝맺는 문구는 Closing line이 맡는다 (기본 "Get the instructions")
+    slug: INSTRUCTIONS_SLUG, name: 'Instructions Teaser', tagline: 'Show off the build, then point to your instructions.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
+    description: 'Opens on the finished model, moves in on a few details, shows part of the real build steps if your model has them, then your cover, the part count and size, and a line that points to your instructions. Only what you have is shown: nothing is made up.',
+    purpose: 'instructions', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: INSTRUCTIONS_CONFIG.seconds.total, background: 'studio_light',
+    defaults: { atmosphere: 'pure', feel: 'balanced', sfx: INSTRUCTIONS_CONFIG.sfx },
+    scenes: [
+      { name: 'Hero', seconds: INSTRUCTIONS_CONFIG.seconds.hero, summary: 'The finished model, at its best.' },
+      { name: 'Close-ups', seconds: INSTRUCTIONS_CONFIG.seconds.detail * INSTRUCTIONS_CONFIG.detailCuts, summary: 'Moves in on the main details.' },
+      { name: 'Build', seconds: INSTRUCTIONS_CONFIG.seconds.build, summary: 'Shows the last real build steps, or more close-ups without steps.' },
+      { name: 'Cover', seconds: INSTRUCTIONS_CONFIG.seconds.cover, summary: 'Shows your cover, or one more close-up without one.' },
+      { name: 'Facts', seconds: INSTRUCTIONS_CONFIG.seconds.facts, summary: 'Shows the part count and size.' },
+      { name: 'Get the instructions', seconds: INSTRUCTIONS_CONFIG.seconds.closing, summary: 'The whole model with a line that points to your instructions.' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t make this video.' },
+      { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'With steps, part of the real build is shown. Without them, that time goes to close-ups.' },
+      { kind: 'cover-image', label: 'A cover image', optional: true, note: 'Without one, that time goes to a close-up.' },
+      { kind: 'link-text', label: 'Where people can get it', optional: true, note: 'Pick a line like “Get the instructions”, or write your own.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
   // ── 사진 템플릿 (실물 창작자 P1 · D16): 작품의 Build Log 사진으로. 장면 길이는 사진 수 × Speed라 여기 seconds는 카드용 요약 (18장 · Medium 기준)
   {
     slug: 'build-timelapse', name: 'Build Timelapse', tagline: 'Your photos, fast-forwarded', photoFirst: true, durationMaxS: 30,
@@ -486,6 +512,11 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   cinematic: [
     ...[0, 1, 2, 3, 4, 5].map((i): ScenePlan => ({ preset: 'orbit', camera: { elevationDeg: 10 + i }, transition: CUT, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] : [] })),
     { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+  ],
+  // Instructions Promo (S13): 장면은 모델이 있을 때 ./instructions가 만든다. 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 여섯 구간 자리
+  'instructions-promo': [
+    ...[0, 1, 2, 3, 4].map((i): ScenePlan => ({ preset: 'orbit', camera: { elevationDeg: 10 + i }, transition: CUT, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] : [] })),
+    { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }] },
   ],
   // 쇼케이스 (템플릿 통합 S2): 여는 장면 · 조립(스위치를 끄면 완성된 모델의 짧은 컷) · 반대쪽으로 돌며 제목 · 만든 이 · 부품 수 (옛 Satisfying Build의 끝)
   'cinematic-reveal': [
@@ -805,7 +836,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   else notes.add('music-not-included');
   if (!modelId) notes.add(photos.length ? 'photo-scenes-instead-of-model' : 'no-media-yet');
 
-  const cta = o.cta?.trim() ?? '';
+  // Instructions Promo는 끝맺는 문구가 늘 있다 (사람이 고르지 않았으면 기본 "Get the instructions") — 그 밖의 템플릿은 쓴 글만
+  const cta = slug === INSTRUCTIONS_SLUG ? instructionsCta(o.cta) : o.cta?.trim() ?? '';
   // 화면에 실제로 보일 글자인지 (데이터가 없으면 숨는다 — 장면 길이를 정할 때 글자 장면인지 본다). 주소 줄은 공개한 작품이 있어야 보여 세지 않는다
   const shows = (b: TextBinding, content?: 'cta'): boolean => {
     if (content === 'cta') return !!cta;
@@ -839,6 +871,13 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     bg = cinematicBackground(o.atmosphere);
     cinematicScenes({ fps, totalFrames: secondsToFrames(totalS, fps), aspect: o.aspect, modelId: modelId!, model: o.model ?? null, atmosphere: o.atmosphere, frontYawDeg: o.frontYawDeg ?? null }).forEach((scene) => plans.push({ scene, texts: [] }));
     if (o.atmosphere !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, atmosphere: cinematicMoodFrom(o.atmosphere) };
+  } else if (slug === INSTRUCTIONS_SLUG && modelId) {
+    // Instructions Promo (S13): 장면은 ./instructions (있는 정보로 구성 — 조립 단계 · 표지 사진 · 부품 수 · 크기가 없으면 그 구간은 디테일 컷). 글자는 Facts의 부품 수 · 크기(있을 때만)와 마지막 엔딩 카드뿐이다
+    const showsFacts = shows('part-count') || shows('dimensions');
+    const factsTexts = (role: InstructionsRole): TextPlan[] => role === 'facts' ? ([{ binding: 'part-count', slot: 'detail', from: 0.1, to: 1 }, { binding: 'dimensions', slot: 'sub', from: 0.2, to: 1 }] as TextPlan[]).filter((x) => shows(x.binding)) : [];
+    const endTexts: TextPlan[] = [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }];
+    instructionsScenes({ fps, totalFrames: secondsToFrames(totalS, fps), aspect: o.aspect, background: bg, modelId: modelId!, model: o.model ?? null, seed, coverId: stills[0] ?? null, facts: showsFacts, frontYawDeg: o.frontYawDeg ?? null })
+      .forEach(({ scene, role }) => plans.push({ scene, texts: role === 'closing' ? endTexts : factsTexts(role) }));
   } else if (slug === 'exploded-view' && modelId) {
     // Exploded View (S3): 장면 셋 (Whole · Pull apart · Ending) — 글자는 작품 이름 한 줄(+ 만든 이)뿐이고 마지막은 엔딩 카드. 카메라는 글자가 놓인 뒤 아래에서 굳힌다 (모델 정보가 있을 때)
     const total = secondsToFrames(totalS, fps);
