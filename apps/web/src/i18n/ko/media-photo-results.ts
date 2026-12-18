@@ -10,6 +10,7 @@ export const mediaPhotoResults: Catalog = {
   'We couldn’t read the photo. Try taking it again.': '사진을 읽을 수 없어요. 다시 찍어 주세요.',
   'This photo is larger than 20 MB, so it can’t be saved.': '이 사진은 20 MB보다 커서 저장할 수 없어요.',
   'This photo is too large to save. Take it again at a smaller size.': '이 사진은 너무 커서 저장할 수 없어요. 더 작은 크기로 다시 찍어 주세요.',
+  'The photo’s size doesn’t match the shot settings. Try taking it again.': '사진 크기가 촬영 설정과 달라요. 다시 찍어 주세요.',
   'A transparent photo has to be a PNG.': '투명한 사진은 PNG로만 저장할 수 있어요.',
   'You can keep up to {max} photos for each work. Delete one you don’t need to take another.': '작품마다 사진을 {max}장까지 보관할 수 있어요. 필요 없는 사진을 지운 뒤 다시 찍어 주세요.',
   'This photo is used in your work. Remove it from the work first.': '이 사진은 작품에서 쓰고 있어요. 먼저 작품에서 빼 주세요.',
