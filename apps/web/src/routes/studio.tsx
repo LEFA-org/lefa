@@ -105,7 +105,7 @@ export default function StudioHome() {
             <Link key={f.commentId} href={`/studio/feedback?c=${f.commentId}${f.status === 'needs_review' ? '&status=needs_review' : ''}`} className="lf-sd__pin">
               <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
               <div className="lf-grow lf-stack" style={{ gap: 4, minWidth: 0 }}>
-                <div className="lf-row" style={{ gap: 6 }}><CreatorAvatar c={f.author} size="xs" /><b style={{ fontSize: 14, fontWeight: 500 }}>{f.author.displayName}</b><span className="lf-caption">{t.ago(f.createdAt)}</span></div>
+                <div className="lf-row" style={{ gap: 6 }}><CreatorAvatar c={f.author} size="xs" /><b className="lf-clamp1" style={{ fontSize: 14, fontWeight: 500, minWidth: 0 }}>{f.author.displayName}</b><span className="lf-caption" style={{ flex: 'none', whiteSpace: 'nowrap' }}>{t.ago(f.createdAt)}</span></div>
                 <p className="lf-clamp2" style={{ fontSize: 14 }}>{f.body}</p>
                 <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>{f.partName && <span className="lf-partchip">{f.partName}</span>}<span className="lf-row lf-caption" style={{ gap: 4 }}><MessageCircle size={12} />{t.plural(f.replies, 'reply', 'replies')}</span></div>
               </div>
