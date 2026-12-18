@@ -195,7 +195,7 @@ export default {
         }
         // More 시트의 줄은 각자 시트를 연다 (Highlights · Branding · Text · Format)
         await tabs.getByRole('button', { name: 'More' }).click();
-        await m.getByTestId('mi-more').getByRole('button', { name: /Branding/ }).click();
+        await m.getByTestId('mi-more').getByRole('button', { name: /Logo & ending/ }).click();
         await m.getByRole('dialog').last().getByText(/Made with LEFA/).waitFor();
         await phone.close();
       }

@@ -30,7 +30,7 @@ export async function load({ sp }: LoadArgs) {
     const photos = ew ? (await workPhotos(v.id, ew.id, entry!.mediaIds)).map((p) => ({ id: p.id, kind: p.kind, url: p.url })) : [];
     // tour: 새 프로젝트 둘러보기. 처음 온 창작자에게는 Studio 둘러보기(환영 창)가 먼저 저절로 열리니, 그것을 본 뒤(다음에 열 때)로 미룬다 — 두 둘러보기가 겹쳐 뜨지 않게.
     //   작품에서 목적을 갖고 들어왔으면 저절로 열지 않는다 (Setup부터 여는 화면을 가리지 않게 — ?로 다시 볼 수 있다)
-    // brands: 마지막 단계의 "Use brand" (내 브랜드 프리셋)
+    // brands: 마지막 단계의 "Use a saved kit" (내 브랜드 프리셋)
     const wizard = { works, samples: samples.map((s) => ({ id: s.id, title: s.title, cover: s.cover, parts: s.parts })), linked, brands, tour: tour && !ew,
       entry: ew ? { workId: ew.id, intent: entry!.intent, origin: entry!.origin, photos, back: entryBack(ew.id, entry!.origin) } : null };
     return { mode: 'wizard' as const, wizard, works: [], work: null, usage: null, active: null, from: null, creator: v.displayName };

@@ -37,7 +37,7 @@ export function OutroGroup({ H, snap, src, assets, aspect, loop, lefa, logo, log
   const note = !fit.ok
     ? fit.reason === 'too-long' ? t('This video is too long for the ending. Shorten it by {n} s to use it.', { n: fit.overSeconds }) : t('This video has the most scenes allowed, so there’s no room for the ending.')
     : loop && !lefa ? t('Loops start with the ending off. With an ending, the end no longer leads into the start.')
-    : !logoId ? t('Add a logo in Brand presets to use this.')
+    : !logoId ? t('Add a logo in Saved kits to use this.')
     : t('Adds {n} s to the end of the video. You can turn it off any time.', { n: OUTRO_CONFIG.seconds });
   return (
     <div className="lf-stack lf-mx__group lf-mx__ending" data-testid="export-ending">
@@ -48,7 +48,7 @@ export function OutroGroup({ H, snap, src, assets, aspect, loop, lefa, logo, log
           <Checkbox checked={logo} disabled={off || !lefa || !logoId} onChange={(e) => onLogo(e.currentTarget.checked)} label={t('Add my creator logo')} data-testid="export-outro-logo" />
           <p className="lf-caption lf-mx__ending-note" data-testid="export-outro-note">{note}</p>
           {!off && loop && lefa && <p className="lf-caption lf-mx__ending-warn" role="note" data-testid="export-outro-loop-warn">{t('The ending breaks the loop. It will look like a jump when the video repeats.')}</p>}
-          {!off && !logoId && <Link href="/studio/media/brands" className="lf-mx__fix lf-mx__ending-link" data-testid="export-outro-brands">{t('Open Brand presets')}</Link>}
+          {!off && !logoId && <Link href="/studio/media/brands" className="lf-mx__fix lf-mx__ending-link" data-testid="export-outro-brands">{t('Open Saved kits')}</Link>}
         </div>
         <OutroStill card={card} assets={assets} aspect={aspect} dim={!lefa} />
       </div>

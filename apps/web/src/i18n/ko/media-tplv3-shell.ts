@@ -1,10 +1,10 @@
-// Media Lab 템플릿 개편 S2 (ko) — Make it yours 5묶음(Look · Motion · Highlights · Audio · Branding)과 폰 시트: components/media/editor-shell/makeit-v3.tsx
+// Media Lab 템플릿 개편 S2 (ko) — Make it yours 5묶음(Look · Motion · Highlights · Audio · Logo & ending)과 폰 시트: components/media/editor-shell/makeit-v3.tsx
 import type { Catalog } from '..';
 
 export const mediaTplv3Shell: Catalog = {
   // 묶음 이름 · 요약
-  Highlights: '하이라이트', Branding: '브랜딩', 'Also in this video': '영상에 함께 들어가는 것',
-  'No brand': '브랜드 없음', 'ending on': '엔딩 켬', 'ending off': '엔딩 끔', 'effects on': '효과음 켬', 'effects off': '효과음 끔',
+  Highlights: '하이라이트', 'Logo & ending': '로고와 엔딩', 'Also in this video': '영상에 함께 들어가는 것',
+  'Your logo': '내 로고', 'No logo yet': '아직 로고 없음', 'Camera path and photos': '카메라 경로와 사진', 'ending on': '엔딩 켬', 'ending off': '엔딩 끔', 'effects on': '효과음 켬', 'effects off': '효과음 끔',
   'No close-ups in this template': '이 템플릿에는 클로즈업이 없어요',
   'This template picks the close-ups for you. Model Tour lets you choose them.': '이 템플릿이 클로즈업을 알아서 골라요. 직접 고르려면 Model Tour를 써 보세요.',
   'This template has no close-ups. Model Tour lets you choose them.': '이 템플릿에는 클로즈업이 없어요. 직접 고르려면 Model Tour를 써 보세요.',
@@ -27,13 +27,14 @@ export const mediaTplv3Shell: Catalog = {
   'Staged build': '연출용 조립', 'Your file has no build steps, so this shows the look, not the real order. The video does not say so.': '파일에 조립 단계가 없어서, 실제 순서가 아니라 모양만 나와요. 영상에는 이 말이 들어가지 않아요.',
   // Audio
   'Sound effects': '효과음', 'Clicks, whooshes and impacts, made on this device to match each move.': '딸깍, 휙, 쿵 같은 소리를 이 기기에서 움직임에 맞춰 만들어요.', 'Effects volume': '효과음 크기',
-  // Branding
-  'Your logo sits over the video.': '로고는 영상 위에 얹혀요.', 'Your logo sits over the video. Add one, or apply a brand preset.': '로고는 영상 위에 얹혀요. 로고를 올리거나 브랜드 프리셋을 적용해 보세요.',
+  // Logo & ending
+  'Your logo sits over the video.': '로고는 영상 위에 얹혀요.', 'A logo is optional. Add one and it sits over the video.': '로고는 꼭 필요하지 않아요. 올리면 영상 위에 얹혀요.',
+  'Check the front': '앞면 확인해 주세요',
   '“Made with LEFA” ending is on': '“Made with LEFA” 엔딩이 켜져 있어요', '“Made with LEFA” ending is off': '“Made with LEFA” 엔딩이 꺼져 있어요',
   'Adds {n} s to the end of the video. Change it in Export.': '영상 끝에 {n}초가 더해져요. 내보내기에서 바꿀 수 있어요.',
   'Add it from Export. It adds {n} s to the end of the video.': '내보내기에서 켤 수 있어요. 영상 끝에 {n}초가 더해져요.',
   'Advanced: timeline, camera keyframes, light and each text clip.': '고급: 타임라인, 카메라 키프레임, 빛, 글자 하나하나를 고쳐요.',
   'Open the Template tab and tap a card to start. Every card shows your own model.': 'Template 탭을 열고 카드를 눌러 시작해요. 카드마다 내 모델이 나와요.',
   'Template, Look, Motion, Audio, More': 'Template, Look, Motion, Audio, More',
-  'Each tab opens a sheet. Highlights, Branding, Text and Format are under More.': '탭마다 시트가 열려요. 하이라이트, 브랜딩, 글자, 형식은 More 안에 있어요.',
+  'Each tab opens a sheet. Highlights, Logo & ending, Text and Format are under More.': '탭마다 시트가 열려요. 하이라이트, 로고와 엔딩, 글자, 형식은 More 안에 있어요.',
 };

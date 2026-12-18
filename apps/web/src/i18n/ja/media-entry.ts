@@ -18,7 +18,6 @@ export const mediaEntry: Catalog = {
   'The photos you picked aren’t in this work anymore. Reload and pick again.': '選んだ写真はもうこの作品にありません。再読み込みして選び直してください。',
   'Edit jobs': '編集作業',
   'Results': '書き出し結果',
-  'Brands': 'ブランド',
   'Work: {name}': '作品: {name}',
   'Clear work filter': '作品の絞り込みを解除',
   'Standalone': '単独の作業',

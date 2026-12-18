@@ -139,13 +139,20 @@ export function Backgrounds() {
   );
 }
 
-/** 모델의 앞 (영상 연출 3.1-3): 고르면 미리보기를 첫 3D 장면의 처음으로 — 시작 각도가 바로 보인다 */
-export function Front({ compact }: { compact?: boolean }) {
+/** 모델의 앞 (영상 연출 3.1-3): 고르면 미리보기를 첫 3D 장면의 처음으로 — 시작 각도가 바로 보인다.
+ *  top = Make it yours 맨 위 줄 (데스크톱 오른쪽 열 · 폰 Template 시트): 아직 고르지 않았으면 제목 옆에 "Check the front" 표시 (막지 않는다) */
+export function Front({ compact, top }: { compact?: boolean; top?: boolean }) {
   const { t, s, edit, play, image } = useShellContext();
-  const id = compact ? 'mq-front-sheet' : 'mq-front';
+  const id = top ? 'mq-front-top' : compact ? 'mq-front-sheet' : 'mq-front';
+  const unset = s.direction?.frontYawDeg == null;
   return (
-    <div className="lf-stack" style={{ gap: 6 }}>
-      {compact ? <h3 id={id} className="lf-mq-h">{t('Which side is the front?')}</h3> : null}
+    <div className="lf-stack" style={{ gap: 6 }} data-testid={top ? 'mi-front' : undefined}>
+      {top ? (
+        <div className="lf-v3-front__head">
+          <h3 id={id} className="lf-mq-h">{t('Which side is the front?')}</h3>
+          {unset && <span className="lf-v3-front__check" data-testid="front-check">{t('Check the front')}</span>}
+        </div>
+      ) : compact ? <h3 id={id} className="lf-mq-h">{t('Which side is the front?')}</h3> : null}
       <FrontPicker snapshot={s} labelledBy={id} onPick={(side) => {
         edit((x) => setFrontSide(x, side));
         const first = sortedScenes(s.scenes).find((sc) => sc.kind === 'model'); if (first) play.seek(first.startFrame);
@@ -153,6 +160,13 @@ export function Front({ compact }: { compact?: boolean }) {
       <span className="lf-caption">{image ? t('The image shows this side, seen at an angle.') : t('The video opens on this side, seen at an angle.')}</span>
     </div>
   );
+}
+
+/** 앞면 줄: Make it yours 맨 위 (5묶음 · 여섯 묶음보다 위) · 폰은 Template 시트 맨 위. 모델이 있는 영상 프로젝트에만 — 앞이 틀리면 모든 템플릿의 첫 장면 구도가 틀어진다 */
+export function FrontRow() {
+  const sh = useShellContext();
+  if (sh.image || !hasModelScene(sh.s)) return null;
+  return <section className="lf-v3-front" aria-label={sh.t('Which side is the front?')}><Front top /></section>;
 }
 
 export function Content() {

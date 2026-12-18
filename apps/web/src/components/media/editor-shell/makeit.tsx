@@ -10,7 +10,7 @@ import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { ImageView } from './image-view';
-import { AspectPicker, BuildFirst, CameraPathPart, Front, LengthPicker, hasModelScene } from './template-parts';
+import { AspectPicker, BuildFirst, CameraPathPart, Front, FrontRow, LengthPicker, hasModelScene } from './template-parts';
 import { TourBody, hasTourGroup, tourSummary } from './tour-section';
 import { LoopBody, hasLoopGroup, loopSummary } from './loop-section';
 import { MovedNote } from './moved-note';
@@ -91,6 +91,7 @@ function MakeItYoursOld({ sh }: { sh: Shell }) {
       </div>
       {image ? null : photo ? <PhotoSourceRow /> : <ModelCard />}
       {!image && <MovedNote />}
+      {!image && !photo && <FrontRow />}
       {groups.map((id) => <Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
       {!image && <div className="lf-ed5-fine">
         <Button variant="secondary" size="lg" fullWidth onClick={() => setMode('fine')} data-testid="to-fine-tune">{t('Fine-tune')}</Button>
@@ -191,7 +192,7 @@ const groupSummary: Record<GroupId, (sh: Shell) => string | null> = {
     return `${s.aspect} · ${len}`;
   },
   // 디테일 칸은 모델 투어의 Tour 묶음으로 옮겼다 (템플릿 통합 B)
-  details: ({ t, s, image }) => image ? [t(BG_NAME[backgroundOf(s)]), hasModelScene(s) ? t('front side set') : t('Photo and logo')].join(' · ') : (s.scenes.some((sc) => sc.kind === 'model') ? t('front side set') : t('Photos, a logo or other details.')),
+  details: ({ t, s, image }) => image ? [t(BG_NAME[backgroundOf(s)]), hasModelScene(s) ? t('front side set') : t('Photo and logo')].join(' · ') : (s.scenes.some((sc) => sc.kind === 'model') ? t('Camera path and photos') : t('Photos, a logo or other details.')),
 };
 
 const groupBody: Record<GroupId, MiBody> = {
@@ -420,6 +421,7 @@ export function FormatBody({ sh }: { sh: Shell; id?: string }) {
 
 /* ── Details (ED04 · D10 CAM01): 카메라 · 정면(여기만 — 결정 3) · 조립 보여 주기(단계 없는 모델) · 사진·영상 · 로고. 디테일 칸은 모델 투어의 Tour 묶음 (템플릿 통합 B) */
 
+/** 영상 3D의 정면은 여기 없다 — Make it yours 맨 위 줄 (template-parts FrontRow) · 폰 옛 화면은 Template 탭의 "Front of the model" 줄. 이미지 모드는 그대로 */
 export function DetailsBody({ sh }: { sh: Shell; id?: string }) {
   const { t, p } = sh;
   const logo = p.assets.find((a) => a.role === 'logo' && a.kind === 'image' && a.status === 'ready') ?? null;
@@ -430,21 +432,20 @@ export function DetailsBody({ sh }: { sh: Shell; id?: string }) {
       <ImageLighting sh={sh} />
       {hasModelScene(sh.s) ? <Front compact /> : <ImagePhoto />}
       <ImageView sh={sh} />
-      <h3 className="lf-mi-label lf-mi-sub">{t('Logo · brand')}</h3>
+      <h3 className="lf-mi-label lf-mi-sub">{t('Logo · saved kit')}</h3>
       <LogoBit logo={logo} />
       <BrandApply snapshot={sh.s} run={(f) => sh.ed.apply(f)} />
-      {!logo && <p className="lf-caption">{t('Your logo sits over the image. Add one, or apply a brand preset.')}</p>}
+      {!logo && <p className="lf-caption">{t('A logo is optional. Add one and it sits over the image.')}</p>}
     </div>
   );
   return (
     <div className="lf-mi-details">
       <CameraPathPart />
-      <Front compact />
       {/* 쇼케이스는 맨 위 Build 묶음에 있다 (폰은 Make it yours 묶음이 없어 여기 그대로) */}
       {(sh.phone || !hasBuildGroup(sh)) && <BuildSection />}
       <QuickMedia projectId={p.id} files={sh.files} q={sh.ed} />
       <LogoBit logo={logo} />
-      {!logo && <p className="lf-caption">{t('Your logo sits over the video. Add one, or use a brand preset above.')}</p>}
+      {!logo && <p className="lf-caption">{t('A logo is optional. Add one and it sits over the video.')}</p>}
     </div>
   );
 }

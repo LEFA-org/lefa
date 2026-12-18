@@ -1,6 +1,6 @@
 // Media Lab v2 · W3A 브랜드 프리셋 (ML-105 · IA-14 · API-12): 새 계정 → My Media › Brand에서 프리셋 만들기(이름 · 초록 로고 · 색 셋 · 굵기 · 손잡이 · 끝맺는 말) →
-// 새 프로젝트 마지막 단계 "Use brand"로 시작 → 편집기 미리보기 마지막 장면에 끝맺는 말 · 손잡이 · 로고 →
-// 제목 색을 직접 바꾼 뒤 Scene 패널 "Apply brand" → "Only unchanged text"(바꾼 색은 그대로) · 되돌리기 → "Apply to all text" →
+// 새 프로젝트 마지막 단계 "Use a saved kit"로 시작 → 편집기 미리보기 마지막 장면에 끝맺는 말 · 손잡이 · 로고 →
+// 제목 색을 직접 바꾼 뒤 Scene 패널 "Use this kit" → "Only unchanged text"(바꾼 색은 그대로) · 되돌리기 → "Apply to all text" →
 // Quick Create "Show in the video"의 브랜드 줄 → 스틸 PNG(오른쪽 위 초록 로고 · 끝맺는 말의 색) → 프리셋 지우기(프로젝트의 로고는 남는다).
 // axe 다크 · 라이트(심각 · 치명 0), 390px 가로 넘침 없음 · 44px 누르는 곳
 import { execFileSync } from 'node:child_process';
@@ -63,8 +63,8 @@ export default {
 
       // 1. My Media › Brand: 비어 있음 → 새 프리셋
       await h1(q).filter({ hasText: 'Media' }).waitFor();
-      expect(await q.getByRole('link', { name: 'Brand', exact: true }).getAttribute('aria-current') === 'page', 'the Brand tab is not current');
-      await q.getByText('No brand presets yet').waitFor();
+      expect(await q.getByRole('link', { name: 'Saved kits', exact: true }).getAttribute('aria-current') === 'page', 'the Saved kits tab is not current');
+      await q.getByText('No saved kits yet').waitFor();
       await axe(q, 'dark brand presets · empty');
       await q.getByTestId('brand-new').click();
       const ed = q.getByTestId('brand-editor'); await ed.waitFor();
@@ -109,7 +109,7 @@ export default {
         } finally { await c2.close(); }
       }
 
-      // 3. 새 프로젝트: 사진 하나 · Showcase · 9:16 · 10 s · "Use brand" = 이 프리셋
+      // 3. 새 프로젝트: 사진 하나 · Showcase · 9:16 · 10 s · "Use a saved kit" = 이 프리셋
       await q.goto(`${base}/studio/media/new?source=photos`);
       await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(png('photo.png', 'photo'));
@@ -152,7 +152,7 @@ export default {
       await axe(q, 'dark editor · Scene panel with Brand');
       await brandRow.getByTestId('brand-apply-button').click();
       const dialog = q.getByRole('dialog', { name: `Apply ${NAME}?` }); await dialog.waitFor();
-      expect((await dialog.innerText()).includes('You changed 1 thing that this brand also sets.'), `dialog: ${await dialog.innerText()}`);
+      expect((await dialog.innerText()).includes('You changed 1 thing that this kit also sets.'), `dialog: ${await dialog.innerText()}`);
       await axe(q, 'dark editor · Apply brand dialog');
       await dialog.getByTestId('brand-only-unchanged').click();
       await dialog.waitFor({ state: 'detached' });
@@ -205,7 +205,7 @@ export default {
       const del = q.getByRole('dialog', { name: `Delete ${NAME}?` }); await del.waitFor();
       await axe(q, 'dark delete brand dialog');
       await del.getByTestId('brand-delete-confirm').click();
-      await q.getByText('No brand presets yet').waitFor();
+      await q.getByText('No saved kits yet').waitFor();
       expect(sqlRun(`select count(*) from brand_presets where owner_id = '${uid}'`) === '0', 'the preset row is still there');
       expect(sqlRun(`select count(*) from media where id = '${preset.logo_media_id}'`) === '1', 'deleting the preset removed the logo a project still uses');
       // 프로젝트는 그대로 (편집기가 열리고 끝맺는 말이 보인다)
@@ -214,7 +214,7 @@ export default {
       await overlayColor(q, OUTRO);
       // 프리셋이 없으면 만들기로 안내한다
       await q.locator('.lf-mle-inspector').getByRole('tab', { name: 'Scene' }).click();
-      await q.locator('.lf-mle-inspector').getByTestId('brand-apply').getByRole('link', { name: 'Make a brand preset' }).waitFor();
+      await q.locator('.lf-mle-inspector').getByTestId('brand-apply').getByRole('link', { name: 'Save a kit' }).waitFor();
 
       expect(a11y.length === 0, `accessibility: ${a11y.join(' ; ')}`);
       expect(errors.length === 0, `page errors: ${errors.join(' | ')}`);

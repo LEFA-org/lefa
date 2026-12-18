@@ -2,8 +2,8 @@
 import type { Catalog } from '..';
 
 export const mediaTplv3Shell: Catalog = {
-  Highlights: 'ハイライト', Branding: 'ブランディング', 'Also in this video': '動画に一緒に入るもの',
-  'No brand': 'ブランドなし', 'ending on': 'エンディングあり', 'ending off': 'エンディングなし', 'effects on': '効果音オン', 'effects off': '効果音オフ',
+  Highlights: 'ハイライト', 'Logo & ending': 'ロゴとエンディング', 'Also in this video': '動画に一緒に入るもの',
+  'Your logo': 'あなたのロゴ', 'No logo yet': 'ロゴはまだありません', 'Camera path and photos': 'カメラの動きと写真', 'ending on': 'エンディングあり', 'ending off': 'エンディングなし', 'effects on': '効果音オン', 'effects off': '効果音オフ',
   'No close-ups in this template': 'このテンプレートにはクローズアップがありません',
   'This template picks the close-ups for you. Model Tour lets you choose them.': 'このテンプレートがクローズアップを自動で選びます。自分で選ぶには Model Tour を使ってください。',
   'This template has no close-ups. Model Tour lets you choose them.': 'このテンプレートにはクローズアップがありません。自分で選ぶには Model Tour を使ってください。',
@@ -23,12 +23,13 @@ export const mediaTplv3Shell: Catalog = {
   'Recommended: {list}': 'おすすめ: {list}', Reset: 'リセット', 'Back to the template’s look and moves': 'テンプレート本来の見た目と動きに戻しました',
   'Staged build': '演出用の組み立て', 'Your file has no build steps, so this shows the look, not the real order. The video does not say so.': 'ファイルに組み立て手順がないため、実際の順番ではなく見た目だけを見せます。動画にはその旨は表示されません。',
   'Sound effects': '効果音', 'Clicks, whooshes and impacts, made on this device to match each move.': 'カチッ、ヒュッ、ドンといった音を、この端末で動きに合わせて作ります。', 'Effects volume': '効果音の音量',
-  'Your logo sits over the video.': 'ロゴは動画の上に重なります。', 'Your logo sits over the video. Add one, or apply a brand preset.': 'ロゴは動画の上に重なります。ロゴを追加するか、ブランドプリセットを適用してください。',
+  'Your logo sits over the video.': 'ロゴは動画の上に重なります。', 'A logo is optional. Add one and it sits over the video.': 'ロゴは必須ではありません。追加すると動画の上に重なります。',
+  'Check the front': '正面を確認してください',
   '“Made with LEFA” ending is on': '「Made with LEFA」エンディングはオンです', '“Made with LEFA” ending is off': '「Made with LEFA」エンディングはオフです',
   'Adds {n} s to the end of the video. Change it in Export.': '動画の最後に{n}秒が加わります。書き出しで変更できます。',
   'Add it from Export. It adds {n} s to the end of the video.': '書き出しでオンにできます。動画の最後に{n}秒が加わります。',
   'Advanced: timeline, camera keyframes, light and each text clip.': '上級: タイムライン、カメラのキーフレーム、光、文字クリップを1つずつ編集します。',
   'Open the Template tab and tap a card to start. Every card shows your own model.': 'Templateタブを開いてカードをタップすると始まります。どのカードにも自分のモデルが表示されます。',
   'Template, Look, Motion, Audio, More': 'Template, Look, Motion, Audio, More',
-  'Each tab opens a sheet. Highlights, Branding, Text and Format are under More.': '各タブでシートが開きます。ハイライト、ブランディング、テキスト、フォーマットはMoreの中にあります。',
+  'Each tab opens a sheet. Highlights, Logo & ending, Text and Format are under More.': '各タブでシートが開きます。ハイライト、ロゴとエンディング、テキスト、フォーマットはMoreの中にあります。',
 };

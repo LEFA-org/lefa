@@ -70,7 +70,7 @@ export default {
     expect(sums[0] === 'Compact · 2 close-ups', `the Tour summary: ${sums[0]}`);
     expect(sums[1].startsWith('E2E Car'), `the Words summary does not name the work: ${sums[1]}`);
     expect(/9:16 · /.test(sums[4] ?? ''), `the Format summary does not have the aspect: ${sums[4]}`);
-    expect((sums[5] ?? '').includes('front side set'), `the Details summary does not say the front: ${sums[5]}`);
+    expect((sums[5] ?? '').includes('Camera path and photos'), `the Details summary: ${sums[5]}`);
     const col = p.locator('.lf-mi');
     const colBox = await col.boundingBox();
     expect(colBox && Math.round(colBox.width) === 360, `the column is ${colBox?.width}px wide`);
@@ -168,9 +168,12 @@ export default {
     await expand(p, 'details');
     const details = group(p, 'details');
     expect(await details.getByTestId('detail-spots').count() === 0, 'Details still has the old Detail spots row');
-    const front = details.getByRole('group', { name: 'Which side is the front?' });
+    // 정면은 Details가 아니라 Make it yours 맨 위 줄 (첫 묶음보다 위, 한 번만)
+    const front = p.getByTestId('mi-front').getByRole('group', { name: 'Which side is the front?' });
     await front.waitFor();
+    expect(await details.getByRole('group', { name: 'Which side is the front?' }).count() === 0, 'Details still has its own front picker');
     expect(await p.locator('.lf-mi').getByRole('group', { name: 'Which side is the front?' }).count() === 1, '“Which side is the front?” shows twice');
+    { const yf = (await p.getByTestId('mi-front').boundingBox())?.y ?? NaN; const y0 = (await p.locator('.lf-mi .lf-mi-group').first().boundingBox())?.y ?? NaN; expect(yf < y0, `the front row is not above the first group (${yf} vs ${y0})`); }
     await front.getByRole('button', { name: 'Left' }).click();
     await saved(p);
     // 사진 · 영상 자리와 로고 올리기
@@ -231,7 +234,7 @@ export default {
     const fsheet = m.getByRole('dialog', { name: 'Format' }); await fsheet.waitFor();
     await fsheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     expect(await fsheet.getByTestId('camera').count() === 1 && await fsheet.getByTestId('detail-spots').count() === 0, 'the phone Format sheet has no Details, or still has the old Detail spots');
-    expect(await fsheet.getByRole('group', { name: 'Which side is the front?' }).count() === 1, 'the phone Format sheet has no front picker');
+    expect(await fsheet.getByRole('group', { name: 'Which side is the front?' }).count() === 0, 'the phone Format sheet still has a front picker (it moved to the Template tab row)');
     for (const h of await fsheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the Format sheet is ${h}px tall`);
     await axe(m, 'phone make-it-yours · format sheet');
     await shot(m, 'phone-format');

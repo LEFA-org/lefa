@@ -87,8 +87,10 @@ export default {
     await cuts.first().click();
     const yOf = async (loc) => (await loc.boundingBox())?.y ?? NaN; // 칸이 스크롤돼 있으면 y가 음수일 수 있다 — 있는지와 차례만 본다
     const details = p.getByTestId('mi-details');
-    const ys = [await yOf(p.getByTestId(`mi-${miGroup('tour')}`)), await yOf(panel(p)), await yOf(details.getByRole('group', { name: 'Which side is the front?' }))];
-    expect(ys.every(Number.isFinite) && ys[0] < ys[1] && ys[1] < ys[2], `Camera is not below the Tour group and above Front: ${ys}`);
+    // 정면은 Make it yours 맨 위 줄로 옮겼다 (Details 안에 없다): 정면 줄 < Tour 묶음 < Camera
+    const ys = [await yOf(p.getByTestId('mi-front')), await yOf(p.getByTestId(`mi-${miGroup('tour')}`)), await yOf(panel(p))];
+    expect(ys.every(Number.isFinite) && ys[0] < ys[1] && ys[1] < ys[2], `Camera is not below the Tour group, or Front is not above them: ${ys}`);
+    expect(await details.getByRole('group', { name: 'Which side is the front?' }).count() === 0, 'Details still has its own front picker');
     expect(await details.getByTestId('detail-spots').count() === 0, 'Details still has the old Detail spots row');
     await cuts.first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === '0');

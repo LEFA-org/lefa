@@ -1,5 +1,12 @@
 /* Media Lab 템플릿 개편 S2 — Make it yours 5묶음과 폰 시트 (FT-TV3-F3~F8 · F1m~F10m). makeit-v3.tsx가 불러온다. 편집기 테마 값(--ed-*)은 media-editor.css */
 
+/* 앞면 줄: Make it yours 맨 위 (5묶음보다 위) · 폰은 Template 시트 맨 위. 아직 안 골랐으면 "Check the front" */
+.lf-v3-front { padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--ed-surface-1, var(--color-bg-surface-1)); }
+.lf-v3-front .lf-mq-h { margin: 0; }
+.lf-v3-front__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lf-v3-front__check { padding: 2px 10px; border-radius: 999px; background: var(--color-bg-info-subtle, var(--ed-surface-2, var(--color-bg-surface-2))); color: var(--color-brand-fg); font-size: 12px; line-height: 20px; font-weight: 600; }
+.lf-v3-sheet .lf-v3-front { margin-bottom: 12px; }
+
 /* 머리글 64px · 아이콘 모서리의 "내가 바꾼 값" 점 */
 .lf-v3-group .lf-mi-group__head { min-height: 64px; }
 .lf-v3-group .lf-mi-group__icon { position: relative; }

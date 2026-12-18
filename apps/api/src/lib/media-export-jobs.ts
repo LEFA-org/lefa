@@ -74,7 +74,7 @@ export type ExportStartResult =
 
 const BAD: ExportStartResult = { error: 'Some of those settings can’t be used. Check them and try again.', code: 'bad_input' };
 const OUTRO_TOO_LONG: ExportStartResult = { error: 'This video is too long for the ending. Turn it off or shorten the video.', code: 'bad_input' };
-const OUTRO_NO_LOGO: ExportStartResult = { error: 'Add a logo in Brand presets to use this.', code: 'bad_input' };
+const OUTRO_NO_LOGO: ExportStartResult = { error: 'Add a logo in Saved kits to use this.', code: 'bad_input' };
 
 /** 얼릴 스냅샷: 검증(예전 판은 지금 판으로) · 크기 한도(편집기 저장과 같은 EDITOR_CONFIG.maxSnapshotBytes) · 해시. 안 되면 사람에게 보일 말 */
 export function freezeSnapshot(x: unknown): { ok: true; snapshot: ProjectSnapshot; json: string; hash: string } | { ok: false; error: string } {

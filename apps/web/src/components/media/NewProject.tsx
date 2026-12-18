@@ -126,7 +126,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const imageSize = outputSize('image', aspect);
   const [title, setTitle] = useState(() => (entry ? (works.find((w) => w.id === entry.workId)?.title ?? '').slice(0, TITLE_MAX) : sp.get('log') === '1' && sp.get('source') === 'work' ? (works.find((w) => w.id === sp.get('work'))?.title ?? '').slice(0, TITLE_MAX) : '')); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
-  // "Use brand" (ML-105): 고르지 않음('') 또는 내 프리셋
+  // "Use a saved kit" (ML-105): 고르지 않음('') 또는 내 프리셋
   const [brandId, setBrandId] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);

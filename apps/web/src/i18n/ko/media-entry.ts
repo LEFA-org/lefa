@@ -22,7 +22,6 @@ export const mediaEntry: Catalog = {
   // 목록 (탭 · 보조 링크 · 작품 필터 · 카드)
   'Edit jobs': '편집 작업',
   'Results': '결과물',
-  'Brands': '브랜드',
   'Work: {name}': '작품: {name}',
   'Clear work filter': '작품 필터 해제',
   'Standalone': '독립 작업',

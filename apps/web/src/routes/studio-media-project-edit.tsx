@@ -28,7 +28,7 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
 export default function MediaEditorRoute() {
   const d = useLoaderData<typeof clientLoader>();
   useMediaOpened(d.project.id); // 퍼널: 열기 · 다시 열기
-  // 다른 프로젝트(복제본)로 가면 상태를 새로. 브랜드 프리셋은 Scene · Text 패널 · Template의 "Apply brand"가 읽는다
+  // 다른 프로젝트(복제본)로 가면 상태를 새로. 브랜드 프리셋은 Scene · Text 패널 · Template의 "Use this kit"가 읽는다
   // 편집기는 컴퓨터에서 쓰기 좋아서 휴대폰으로 열면 안내한다 (Studio의 다른 화면에는 띄우지 않는다 — 작품 등록은 폰에서도 끝낼 수 있어야 한다)
   return <><BrandContext.Provider value={{ projectId: d.project.id, presets: d.brands }}><EditorShell key={d.project.id} d={d} /></BrandContext.Provider><StudioPhoneNotice /></>;
 }
