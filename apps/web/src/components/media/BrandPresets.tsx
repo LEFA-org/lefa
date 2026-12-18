@@ -1,4 +1,4 @@
-// 브랜드 프리셋 (ML-105 · IA-14): My Media › Brand 화면(목록 · 만들기 · 고치기 · 지우기)과 새 프로젝트 마지막 단계의 "Use brand".
+// 브랜드 프리셋 (ML-105 · IA-14): My Media › Brand 화면(목록 · 만들기 · 고치기 · 지우기)과 새 프로젝트 마지막 단계의 "Use a saved kit".
 // 이름 · 로고(사진 하나 — 프로젝트 로고와 같은 확인) · 색 1 ~ 3개 · 글자 모양(앱에 든 글꼴만) · 손잡이 · 끝맺는 말. 미리보기는 내보내기와 같은 글꼴 · 색
 import { Pencil, Plus, Stamp, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
@@ -41,14 +41,14 @@ export function BrandPreview({ data, logo, small }: { data: BrandData; logo: str
 /** "3 colours · Bold titles" */
 const summary = (t: T, d: BrandData) => [t.plural(d.colors.length, 'colour'), t('{weight} titles', { weight: t(WEIGHT[d.titleWeight]) }), d.handle].filter(Boolean).join(' · ');
 
-/** 새 프로젝트 마지막 단계 "Use brand" (없음 · 내 프리셋) */
+/** 새 프로젝트 마지막 단계 "Use a saved kit" (없음 · 내 프리셋) */
 export function BrandPick({ brands, value, onChange }: { brands: BrandPreset[]; value: string; onChange: (id: string) => void }) {
   const t = useT();
   const picked = brands.find((b) => b.id === value);
   return (
-    <fieldset className="lf-mwiz__set lf-mw3a-pick" data-testid="wizard-brand"><legend>{t('Use brand')}</legend>
+    <fieldset className="lf-mwiz__set lf-mw3a-pick" data-testid="wizard-brand"><legend>{t('Use a saved kit')}</legend>
       {brands.length ? (
-        <div className="lf-mw3a-pick__list" role="radiogroup" aria-label={t('Use brand')}>
+        <div className="lf-mw3a-pick__list" role="radiogroup" aria-label={t('Use a saved kit')}>
           {[{ id: '', name: t('None') } as const, ...brands].map((b) => (
             <label key={b.id} className="lf-mw3a-pick__row" data-on={value === b.id || undefined}>
               <input type="radio" name="mv2-brand" className="lf-visually-hidden" value={b.id} checked={value === b.id} onChange={() => onChange(b.id)} />
@@ -60,7 +60,7 @@ export function BrandPick({ brands, value, onChange }: { brands: BrandPreset[]; 
       ) : null}
       <span className="lf-caption">
         {picked ? t('Uses its colours, text style, logo and closing line. You can change them in the editor.')
-          : brands.length ? t('Saved looks you can reuse across videos.') : <>{t('Save your logo, colours and closing line once, then use them in every video.')} <Link href="/studio/media/brands">{t('Make a brand preset')}</Link></>}
+          : brands.length ? t('Optional. Your logo, colours and closing line, saved to reuse.') : <>{t('Optional: save your logo, colours and closing line once, then reuse them in every video.')} <Link href="/studio/media/brands">{t('Save a kit')}</Link></>}
       </span>
     </fieldset>
   );
@@ -91,13 +91,13 @@ export function BrandPresets({ presets, limit }: { presets: BrandPreset[]; limit
   return (
     <div className="lf-stack lf-mw3a" data-testid="brand-presets">
       <div className="lf-row lf-row--between lf-row--wrap">
-        <p className="lf-muted" style={{ margin: 0 }}>{t('Save your logo, colours and closing line once, then use them in every video.')}</p>
-        {!draft && <Button variant="primary" leadingIcon={<Plus size={16} />} disabled={full} onClick={() => setDraft(draftOf(null))} data-testid="brand-new">{t('New brand preset')}</Button>}
+        <p className="lf-muted" style={{ margin: 0 }}>{t('Optional: save your logo, colours and closing line once, then reuse them in every video.')}</p>
+        {!draft && <Button variant="primary" leadingIcon={<Plus size={16} />} disabled={full} onClick={() => setDraft(draftOf(null))} data-testid="brand-new">{t('Save a new kit')}</Button>}
       </div>
-      {full && !draft && <p className="lf-caption" role="note">{t('You can keep up to {n} brand presets. Delete one to add another.', { n: limit })}</p>}
+      {full && !draft && <p className="lf-caption" role="note">{t('You can keep up to {n} saved kits. Delete one to add another.', { n: limit })}</p>}
       {draft && <BrandEditor key={draft.id ?? 'new'} start={draft} limit={limit} onClose={() => setDraft(null)} />}
       {presets.length ? (
-        <ul className="lf-mw3a-list" aria-label={t('Your brand presets')}>
+        <ul className="lf-mw3a-list" aria-label={t('Your saved kits')}>
           {presets.map((b) => (
             <li key={b.id} className="lf-mw3a-card" data-testid="brand-card">
               <BrandPreview data={b.data} logo={b.logo?.url ?? null} small />
@@ -114,8 +114,8 @@ export function BrandPresets({ presets, limit }: { presets: BrandPreset[]; limit
         </ul>
       ) : !draft && (
         <section className="lf-panel lf-stack lf-mempty">
-          <h2 className="lf-h2">{t('No brand presets yet')}</h2>
-          <p className="lf-muted">{t('A brand preset keeps your logo, colours, text style and closing line. Apply it in the editor or when you start a project.')}</p>
+          <h2 className="lf-h2">{t('No saved kits yet')}</h2>
+          <p className="lf-muted">{t('A saved kit keeps your logo, colours, text style and closing line. Use it in the editor or when you start a project. It’s optional.')}</p>
         </section>
       )}
       {gone && (
@@ -154,7 +154,7 @@ function BrandEditor({ start, limit, onClose }: { start: Draft; limit: number; o
         if (r.field) setErrors({ [r.field]: msg }); else toast({ title: msg, tone: 'danger' });
         return;
       }
-      toast({ title: d.id ? t('Brand preset saved') : t('Brand preset made'), tone: 'success' });
+      toast({ title: d.id ? t('Kit updated') : t('Kit saved'), tone: 'success' });
       onClose(); router.refresh();
     } catch { toast({ title: t('Something went wrong.'), tone: 'danger' }); }
     finally { setBusy(false); }
@@ -162,7 +162,7 @@ function BrandEditor({ start, limit, onClose }: { start: Draft; limit: number; o
 
   return (
     <section className="lf-panel lf-mw3a-editor" aria-labelledby={id('h')} data-testid="brand-editor">
-      <h2 id={id('h')} className="lf-h2">{d.id ? t('Edit brand preset') : t('New brand preset')}</h2>
+      <h2 id={id('h')} className="lf-h2">{d.id ? t('Edit saved kit') : t('Save a new kit')}</h2>
       <div className="lf-mw3a-editor__grid">
         <div className="lf-stack" style={{ gap: 16 }}>
           <Field label={t('Name')} error={errors.name}>
@@ -235,19 +235,19 @@ function BrandEditor({ start, limit, onClose }: { start: Draft; limit: number; o
           <Field label={t('Handle or credit line')} optional helper={t('Shown small at the end, like @yourname.')} error={errors.handle}>
             <Input value={d.data.handle ?? ''} maxLength={BRAND_LIMITS.handleMax} onChange={(e) => set({ handle: e.currentTarget.value })} data-testid="brand-handle" />
           </Field>
-          <Field label={t('Default closing line')} optional helper={t('Fills the closing line of every video you use this brand on. You can change it in each video.')} error={errors.outro}>
+          <Field label={t('Default closing line')} optional helper={t('Fills the closing line of every video you use this kit on. You can change it in each video.')} error={errors.outro}>
             <Input value={d.data.outro ?? ''} maxLength={BRAND_LIMITS.outroMax} onChange={(e) => set({ outro: e.currentTarget.value })} data-testid="brand-outro" />
           </Field>
         </div>
         <div className="lf-stack lf-mw3a-editor__preview">
           <b>{t('Preview')}</b>
           <BrandPreview data={d.data} logo={logo} />
-          <span className="lf-caption">{t('The last scene of a video with this brand.')}</span>
+          <span className="lf-caption">{t('The last scene of a video that uses this kit.')}</span>
         </div>
       </div>
       <div className="lf-mw3a-editor__bar">
         <Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
-        <Button variant="primary" loading={busy} disabled={!d.name.trim()} onClick={() => void save()} data-testid="brand-save">{t('Save brand preset')}</Button>
+        <Button variant="primary" loading={busy} disabled={!d.name.trim()} onClick={() => void save()} data-testid="brand-save">{t('Save kit')}</Button>
       </div>
     </section>
   );

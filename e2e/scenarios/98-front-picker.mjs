@@ -22,12 +22,8 @@ export default {
     const preview = (page) => page.getByTestId('quick-preview');
     const saved = (page) => page.locator('.lf-mq-save[data-state="saved"]').waitFor({ timeout: 15000 });
     const picker = (page) => page.getByRole('group', { name: 'Which side is the front?' });
-    /** D5: 정면은 Make it yours › Details 안에 있다 (결정 3) */
-    const unfoldDetails = async (page) => {
-      const g = page.locator('[data-testid="mi-details"]');
-      if ((await g.locator('[data-testid$="-toggle"]').getAttribute('aria-expanded')) !== 'true') await g.locator('[data-testid$="-toggle"]').click();
-      return g;
-    };
+    /** 정면은 Make it yours 맨 위 줄(묶음보다 위)에 있다 — 펼칠 것이 없다 (예전엔 Details 안, D5 결정 3). 새 화면 · 옛 화면 모두 */
+    const unfoldDetails = async (page) => { const row = page.getByTestId('mi-front'); await row.waitFor(); return row; };
     const front = (page) => page.getByTestId('front-picker').first().getAttribute('data-front');
     /** 미리보기 그림의 해시 — 같은 값이 세 번 연속(약 0.6초) 나오면 다 그린 것으로 본다. not이 있으면 그것과 다를 때까지 */
     const still = async (page, not = null) => page.waitForFunction((avoid) => {
@@ -64,10 +60,19 @@ export default {
     await picker(p).waitFor();
     expect(await front(p) === 'front', `the picker starts on ${await front(p)}`);
     expect(await picker(p).getByRole('button', { name: 'Front' }).getAttribute('aria-pressed') === 'true', 'Front is not pressed');
+    {
+      // 맨 위 줄: 첫 묶음보다 위, Details 안에는 없다, 아직 안 골랐으니 "Check the front" 표시 (막지 않는다)
+      const yf = (await p.getByTestId('mi-front').boundingBox())?.y ?? NaN; const yl = (await p.locator('.lf-mi .lf-mi-group').first().boundingBox())?.y ?? NaN;
+      expect(Number.isFinite(yf) && Number.isFinite(yl) && yf < yl, `the front row is not above the first group (${yf} vs ${yl})`);
+      expect(await p.getByTestId('front-check').count() === 1, 'no “Check the front” while the front is not chosen');
+      expect(await p.getByTestId('mi-details').getByRole('group', { name: 'Which side is the front?' }).count() === 0, 'Details still has its own front picker');
+      expect(await p.locator('.lf-mi').getByRole('group', { name: 'Which side is the front?' }).count() === 1, '“Which side is the front?” does not show exactly once');
+    }
     const h0 = await still(p);
 
     // 3. Right → Back: 미리보기가 첫 3D 장면의 처음으로 가고, 그때마다 그림이 바뀐다
     await picker(p).getByRole('button', { name: 'Right' }).click();
+    expect(await p.getByTestId('front-check').count() === 0, '“Check the front” stays after the front is chosen');
     await p.waitForFunction(() => document.querySelector('[data-testid="front-picker"]')?.getAttribute('data-front') === 'right');
     await atStart(p);
     const hRight = await still(p, h0);
@@ -130,11 +135,16 @@ export default {
     await m.goto(quickUrl); await h1(m).filter({ hasText: title }).waitFor(); await preview(m).waitFor();
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over <= 1, `Quick Create is ${over}px wider than the phone`);
-    // 새 화면(V3): 정면은 More › Format 시트의 Details 본문 안 (시트 이름은 Format)
-    if (TPL_V3) await phoneTab(m, 'Format'); else await m.getByRole('button', { name: /^Front of the model/ }).click();
-    const sheet = m.getByRole('dialog', { name: TPL_V3 ? 'Format' : 'Front of the model' }); await sheet.waitFor();
+    // 새 화면(V3): 정면은 Template 시트의 맨 위 줄 (옛 화면은 "Front of the model" 줄의 시트)
+    if (TPL_V3) await phoneTab(m, 'Template'); else await m.getByRole('button', { name: /^Front of the model/ }).click();
+    const sheet = m.getByRole('dialog', { name: TPL_V3 ? 'Templates' : 'Front of the model' }); await sheet.waitFor();
     await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    for (const h of await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the front sheet is ${h}px tall`);
+    if (TPL_V3) { // 정면 줄은 Template 시트 맨 위, 템플릿 카드 목록보다 위
+      expect(await sheet.getByTestId('mi-front').count() === 1, 'the Template sheet has no front row');
+      const yf = (await sheet.getByTestId('mi-front').boundingBox())?.y ?? NaN; const yg = (await sheet.locator('[data-testid="v3-template-sheet"] > :last-child').boundingBox())?.y ?? NaN;
+      expect(Number.isFinite(yf) && Number.isFinite(yg) && yf < yg, `the front row is not above the template list (${yf} vs ${yg})`);
+    }
+    for (const h of await (TPL_V3 ? sheet.getByTestId('mi-front') : sheet).getByRole('button').evaluateAll((els) => els.map((e) => e.offsetHeight))) expect(h >= 44, `a target in the front sheet is ${h}px tall`);
     await axe(m, 'phone quick · front sheet');
     await shot(m, 'phone-sheet');
     await sheet.getByRole('button', { name: 'Front', exact: true }).click();

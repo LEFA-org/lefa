@@ -10,7 +10,7 @@ export async function phoneTab(m, name) {
   const direct = { Template: 'Template', Look: 'Look', Motion: 'Motion', Audio: 'Audio', Sound: 'Audio' }[name];
   if (direct) { await nav.getByRole('button', { name: direct }).click(); return; }
   await nav.getByRole('button', { name: 'More' }).click();
-  const row = { Words: 'words', Format: 'format', Branding: 'branding', Highlights: 'highlights', Scenes: 'scenes' }[name];
+  const row = { Words: 'words', Format: 'format', 'Logo & ending': 'branding', Branding: 'branding', Highlights: 'highlights', Scenes: 'scenes' }[name];
   await m.getByTestId(`mi-more-${row}`).click();
 }
 /** 폰 Template 화면의 설정 줄(Scenes · Tour …) 열기. 새 화면(V3)은 그 줄이 More 시트에 있다 (Scenes → More › Scenes, Tour → More › Highlights) */

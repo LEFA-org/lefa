@@ -73,7 +73,7 @@ export function MyMedia({ d }: { d: Data }) {
           <p className="lf-muted">{exportsTab ? t('Finished videos and images. Download them or open the project to change them.') : t('Turn your builds into reels, build videos and images. Everything stays private until you choose to share.')}</p>
         </div>
         <div className="lf-row lf-row--wrap lf-mv2__head">
-          <LinkButton href="/studio/media/brands" icon={<Layers size={16} />} variant="ghost">{t('Brands')}</LinkButton>
+          <LinkButton href="/studio/media/brands" icon={<Layers size={16} />} variant="ghost">{t('Saved kits')}</LinkButton>
           {d.hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
           <LinkButton href="/studio/media/new" onClick={hub} icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>
         </div>

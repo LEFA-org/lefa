@@ -153,7 +153,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
 
       {brands && (
         <section className="lf-mle-scn-sec" aria-labelledby={id('h-brand')}>
-          <h3 id={id('h-brand')} className="lf-mle-scn-h">{t('Brand')}</h3>
+          <h3 id={id('h-brand')} className="lf-mle-scn-h">{t('Saved kit')}</h3>
           <BrandApply snapshot={s} run={(f) => { const r = f(s); if (r.ok) run({ type: 'replace', snapshot: r.snapshot }); return r; }} />
         </section>
       )}

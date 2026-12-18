@@ -100,7 +100,7 @@ export default {
     await p.getByTestId('mi-details-toggle').click();
     const view = p.getByTestId('mi-view'); await view.waitFor();
     const text = await p.getByTestId('mi-details').innerText();
-    expect(text.indexOf('Which side is the front?') < text.indexOf('View') && text.indexOf('View') < text.indexOf('Logo · brand'), `View is not between the front picker and the logo: ${text.replace(/\n/g, ' | ')}`);
+    expect(text.indexOf('Which side is the front?') < text.indexOf('View') && text.indexOf('View') < text.indexOf('Logo · saved kit'), `View is not between the front picker and the logo: ${text.replace(/\n/g, ' | ')}`);
     expect(await view.getByRole('heading', { name: 'View' }).count() === 1 && await view.getByText('Angle', { exact: true }).count() === 1, 'the View heading or the Angle label is missing');
     expect((await p.getByTestId('mi-view-angle').allInnerTexts()).join('|') === 'Low|Level|Above', `the angle chips: ${(await p.getByTestId('mi-view-angle').allInnerTexts()).join('|')}`);
     expect((await pressedAngles(p)).join() === 'above' && await angleOf(p) === 'above', `the picked angle at first: ${await pressedAngles(p)}`);
@@ -222,8 +222,7 @@ export default {
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit/, { timeout: 60000 }); await skipTour(p);
     await p.getByTestId('scene-strip').waitFor();
     expect(await p.getByRole('radiogroup', { name: 'Editor mode' }).count() === 1, 'the video editor lost its mode switch');
-    if (await p.getByTestId('mi-details-toggle').getAttribute('aria-expanded') !== 'true') await p.getByTestId('mi-details-toggle').click();
-    await p.getByTestId('mi-details').getByTestId('front-picker').first().waitFor();
+    await p.getByTestId('mi-front').getByTestId('front-picker').waitFor(); // 3D 영상의 정면은 Make it yours 맨 위 줄 (Details 안이 아니다)
     expect(await p.getByTestId('mi-view').count() === 0 && await p.getByText('Size in frame').count() === 0, 'the 3D video editor shows the image View group');
 
     await ctx.close();

@@ -12,7 +12,7 @@ describe('media project input', () => {
   });
   it('keeps only known values and starts from Cinematic Showcase unless a known template is given', () => {
     expect(cleanCreate(base)).toEqual({ ok: true, input: { kind: 'video', source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
-    // "Use brand" (ML-105): 프리셋 id만 (없으면 null, 모양이 틀리면 거절)
+    // "Use a saved kit" (ML-105): 프리셋 id만 (없으면 null, 모양이 틀리면 거절)
     expect(cleanCreate({ ...base, brandId: base.workId })).toMatchObject({ ok: true, input: { brandId: base.workId } });
     expect(cleanCreate({ ...base, brandId: 'abc' })).toHaveProperty('error');
     expect(cleanCreate({ ...base, aspect: '4:5', duration: 30 })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal', aspect: '4:5', durationS: 30 } });

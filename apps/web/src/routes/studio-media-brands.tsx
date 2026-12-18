@@ -13,7 +13,7 @@ import type { load } from '@api/loaders/studio-media-brands';
 export const clientLoader = apiClientLoader<typeof load>('studio-media-brands');
 export { HydrateFallback } from '@/components/PageLoading';
 export { MediaRouteError as ErrorBoundary } from '@/components/media/MediaRouteError';
-export const meta = () => studioTitle('Brand presets');
+export const meta = () => studioTitle('Saved kits');
 
 export default function StudioMediaBrands() {
   const d = useLoaderData<typeof clientLoader>();
@@ -23,14 +23,14 @@ export default function StudioMediaBrands() {
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title">{t('Media')}</h1>
-          <p className="lf-muted">{t('Brand presets keep your look the same across videos and images.')}</p>
+          <p className="lf-muted">{t('A saved kit keeps your logo and colours the same across videos and images. You can make a video without one.')}</p>
         </div>
         <LinkButton href="/studio/media/new" icon={<Plus size={16} />} variant="secondary">{t('New project')}</LinkButton>
       </div>
       <nav className="lf-mtabs" aria-label={t('Media')}>
         <Link href="/studio/media" scroll={false}>{t('Edit jobs')}</Link>
         <Link href="/studio/media?tab=exports" scroll={false}>{t('Results')}</Link>
-        <Link href="/studio/media/brands" aria-current="page" scroll={false}>{t('Brand')}</Link>
+        <Link href="/studio/media/brands" aria-current="page" scroll={false}>{t('Saved kits')}</Link>
       </nav>
       <BrandPresets presets={d.presets} limit={d.limit} />
     </div>

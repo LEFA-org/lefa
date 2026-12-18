@@ -167,7 +167,7 @@ export function copyTitle(title: string, suffix?: unknown): string {
   return title.length + tail.length <= TITLE_MAX ? `${title}${tail}` : `${title.slice(0, TITLE_MAX - tail.length - 1)}…${tail}`;
 }
 
-/** brandId: 마지막 단계의 "Use brand" (내 브랜드 프리셋, 고르지 않으면 없음) */
+/** brandId: 마지막 단계의 "Use a saved kit" (내 브랜드 프리셋, 고르지 않으면 없음) */
 export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknown; aspect: unknown; duration?: unknown; title: unknown; brandId?: unknown;
   /** 'image' | 'video'. 없으면 video (옛 클라이언트 · 이미 열려 있던 화면), 있는데 모르는 값이면 거절한다. image는 duration · template · buildLog를 받지 않는다 (길이는 STILL_SECONDS, 템플릿은 blank) */
   kind?: unknown;
@@ -201,7 +201,7 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   const kind: MediaProjectKind = r.kind === 'image' ? 'image' : 'video';
   const title = cleanTitle(r.title);
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
-  if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
+  if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That saved kit wasn’t found.' };
   const brandId = typeof r.brandId === 'string' ? r.brandId : null;
   // Build Log 사진: 작품에서 시작할 때만, 'all' 또는 media id 목록 (모양이 틀리면 받지 않는다 — 다른 것이 담기지 않게)
   const log = r.buildLog;

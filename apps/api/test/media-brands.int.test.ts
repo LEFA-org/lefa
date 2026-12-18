@@ -1,5 +1,5 @@
 // 브랜드 프리셋 통합 테스트 (ML-105 · API-12 — lefa_test DB, 실제 웹 경로 /api/rpc/media-brands · /api/load): 만들기 · 고치기 · 지우기는 주인만,
-// 한 사람에 BRAND_LIMITS.perUser개, 로고는 프로젝트 파일과 같은 확인(확장자 · MIME · 파일 머리), 새 프로젝트의 "Use brand" · 편집기의 붙이기 ·
+// 한 사람에 BRAND_LIMITS.perUser개, 로고는 프로젝트 파일과 같은 확인(확장자 · MIME · 파일 머리), 새 프로젝트의 "Use a saved kit" · 편집기의 붙이기 ·
 // 로고 파일 정리(프리셋 · 프로젝트가 쓰는 동안 남는다) · 데이터 내려받기 · 계정 지우기
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -109,7 +109,7 @@ describe.skipIf(!url)('media lab v2 · brand presets', () => {
     const made = await Promise.all(Array.from({ length: 7 }, (_, i) => create(who.b, `Preset ${i}`)));
     expect(made.filter((m) => m.ok)).toHaveLength(5);
     expect(made.filter((m) => m.code === 'LIMIT')).toHaveLength(2);
-    expect(made.find((m) => m.code === 'LIMIT').error).toBe('You can keep up to {n} brand presets. Delete one to add another.');
+    expect(made.find((m) => m.code === 'LIMIT').error).toBe('You can keep up to {n} saved kits. Delete one to add another.');
     expect(await create(who.b, 'Sixth')).toMatchObject({ code: 'LIMIT' });
     await clearHits(who.b);
     expect(await create(who.b, 'Sixth with logo', png())).toMatchObject({ code: 'LIMIT' }); // 로고를 받기 전에 막는다

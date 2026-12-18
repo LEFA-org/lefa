@@ -127,7 +127,7 @@ export default {
       expect((await ending(p).getByRole('heading', { name: 'Ending' }).count()) === 1, 'the Ending heading is missing');
       expect(await flag(p, 'export-outro').isChecked() && await flag(p, 'export-outro').isEnabled(), 'the “Made with LEFA” outro is not on by default');
       expect(await flag(p, 'export-outro-logo').isDisabled() && !(await flag(p, 'export-outro-logo').isChecked()), 'Add my creator logo is not disabled without a brand logo');
-      expect((await flag(p, 'export-outro-note').innerText()).includes('Add a logo in Brand presets to use this.'), 'no reason for the disabled logo option');
+      expect((await flag(p, 'export-outro-note').innerText()).includes('Add a logo in Saved kits to use this.'), 'no reason for the disabled logo option');
       expect((await flag(p, 'export-outro-brands').getAttribute('href')) === '/studio/media/brands', 'the Brand presets link is missing');
       await pickSize(p); await exportSettled(p);
       expect((await panel(p).getByTestId('export-estimate').innerText()).length > 0, 'no size estimate');
@@ -264,7 +264,7 @@ export default {
       } finally { await light.close(); }
 
       // 9. ko · ja 문구
-      for (const [lang, want] of [['ko', ['엔딩', '“Made with LEFA” 엔딩 넣기', '내 로고 넣기', '브랜드 프리셋에 로고를 추가하면 쓸 수 있어요.']], ['ja', ['エンディング', '「Made with LEFA」のエンディングを入れる', '自分のロゴを入れる']]]) {
+      for (const [lang, want] of [['ko', ['엔딩', '“Made with LEFA” 엔딩 넣기', '내 로고 넣기', '저장해 둔 키트에 로고를 추가하면 쓸 수 있어요.']], ['ja', ['エンディング', '「Made with LEFA」のエンディングを入れる', '自分のロゴを入れる']]]) {
         const c = await open('dark', { width: 1440, height: 982 }, { lang }); const q = ready(await c.newPage());
         try {
           await openExport(q, base, photos);
