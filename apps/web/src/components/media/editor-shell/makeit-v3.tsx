@@ -41,7 +41,7 @@ function rememberedOpen(slug: string | null): V3Id | null | undefined {
 }
 function rememberOpen(slug: string | null, id: V3Id | null) { try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 */ } }
 /** 처음 열 때 펼쳐 두는 묶음 (기억이 먼저): 설명서 홍보는 엔딩 문구(Text), 조립이 있는 쇼케이스는 "Build the model first"가 있는 Motion, 모델 투어는 Highlights */
-const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'instructions-promo-light': 'words', 'hero-reveal': 'highlights', 'infinite-loop': 'motion' };
+const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'instructions-promo-light': 'words', 'instructions-promo': 'words', 'hero-reveal': 'highlights', 'infinite-loop': 'motion' };
 
 const MOOD_NAME: Record<AtmosphereSlug, string> = { midnight: 'Midnight', pure: 'Pure', motorsport: 'Motorsport', 'golden-hour': 'Golden Hour', industrial: 'Industrial' };
 const MOOD_DESC: Record<AtmosphereSlug, string> = {
