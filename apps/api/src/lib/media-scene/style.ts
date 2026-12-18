@@ -17,7 +17,9 @@ import {
 import { SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { carriedDirection } from './direction-carry';
-import { effectiveAtmosphere, restoreLookMotion, setVariant, stripLookMotion } from './look-motion';
+import { effectiveAtmosphere, restoreLookMotion, setVariant, stripLookMotion, withAtmosphere } from './look-motion';
+import { isCinematicMood } from '../media-cinematic-config';
+import { cinematicBackground, cinematicPost, sameCinematicPost } from './cinematic';
 import { TPLV3_SHELL_CONFIG } from '../media-tplv3-shell-config';
 import type { AtmosphereSlug } from '../media-template-v3-config';
 import { safeZoneRect } from './text';
@@ -305,7 +307,8 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   let from = stripLookMotion(s);
   const bare = style ? applyStyle(from, null) : null;
   if (bare?.ok) from = bare.snapshot;
-  const r = previewTemplateSwitch(from, slug, o);
+  // Cinematic은 사람이 고른 Mood가 장면(빛 · 카메라 속도 · 후처리)을 정한다: 위에서 벗긴 direction에는 없으니 새로 만들 때 따로 넘긴다 (이번에 넘긴 값이 먼저)
+  const r = previewTemplateSwitch(from, slug, slug === 'cinematic' && mood && o.atmosphere === undefined ? { ...o, atmosphere: mood } : o);
   // applyTemplate는 스냅샷을 새로 만든다 — 정면 · 스타일(direction)은 옛 것에서, 샷 계획 · 디테일 칸은 새 템플릿이 만든 것에서 가져온다
   let snapshot: ProjectSnapshot = { ...r.snapshot };
   const { shots, poi, visualBuild, buildFirst, tourLayout } = r.snapshot.direction ?? {};
@@ -330,6 +333,23 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   const variant = snapshot.direction?.motion?.variant;
   if (variant && !(slug !== 'blank' && (findTemplate(slug)?.variants ?? []).some((v) => v.slug === variant))) { const x = setVariant(snapshot, null, true); if (x.ok) snapshot = x.snapshot; }
   return { ...r, snapshot, style };
+}
+
+/**
+ * Cinematic의 Mood 고르기 (null = Default → 템플릿 추천 Midnight): 이 템플릿은 Mood가 장면의 빛 · 카메라 속도 · 후처리까지 정하므로
+ * 배경 · 조명만 다시 칠하지 않고 direction.atmosphere에 쓴 뒤 템플릿을 다시 짠다 (템플릿 바꾸기와 같은 경로 — 정면 · Style · 사람이 고른 배경은 남는다)
+ */
+export function applyCinematicMood(s: ProjectSnapshot, slug: AtmosphereSlug | null, o: { hasBuildSteps?: boolean; model?: ModelInfo | null } = {}): OpResult {
+  if (slug !== null && !isCinematicMood(slug)) return { ok: false, reason: 'out-of-range' };
+  if (s.templateSlug !== 'cinematic') return { ok: false, reason: 'out-of-range' };
+  const d = withAtmosphere(s.direction, slug);
+  const from: ProjectSnapshot = { ...s }; if (d) from.direction = d; else delete from.direction;
+  // 옛 Mood의 기본 후처리는 사람이 켠 값이 아니다 — 새 Mood의 것으로 바뀌게 먼저 뺀다 (사람이 켠 값은 남는다)
+  if (s.post && sameCinematicPost(s.post, cinematicPost(s.direction?.atmosphere))) delete from.post;
+  // 옛 Mood의 배경도 템플릿이 준 것이지 사람이 고른 배경이 아니다 — 새 Mood의 배경으로 먼저 바꿔 둔다 (사람이 고른 배경은 남는다)
+  const oldBg = cinematicBackground(s.direction?.atmosphere); const newBg = cinematicBackground(slug);
+  if (oldBg !== newBg) from.scenes = from.scenes.map((sc) => (sc.environment.background === oldBg ? { ...sc, environment: { ...sc.environment, background: newBg } } : sc));
+  return { ok: true, snapshot: previewTemplateSwitchStyled(from, 'cinematic', o).snapshot };
 }
 
 // ── "What this changes": 스타일이 실제로 바꾸는 설정 (문서 9장 — 추상 요청을 카메라 · 배경 · 조명 · 글자 · 템포 설정으로)

@@ -9,6 +9,7 @@ export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 import { TEMPLATE_ALIASES } from './media-scene/template-aliases';
 import { columnTemplates, firstOfFamily } from './media-scene/template-registry';
 import { SCENE_LIMITS } from './media-scene/schema';
+import { templateOwnLengthS } from './media-cinematic-config';
 import { phoneFormatRefusal, refusedName } from './media-physical-config';
 
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
@@ -198,7 +199,6 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (!isProjectAspect(r.aspect)) return { error: 'Choose an aspect ratio.' };
   if (r.kind != null && !isProjectKind(r.kind)) return { error: 'Choose an image or a video.' };
   const kind: MediaProjectKind = r.kind === 'image' ? 'image' : 'video';
-  if (kind === 'video' && (typeof r.duration !== 'number' || !(PROJECT_DURATIONS as readonly number[]).includes(r.duration))) return { error: 'Choose a length.' };
   const title = cleanTitle(r.title);
   if (!title) return { error: `Give the project a name (up to ${TITLE_MAX} characters).` };
   if (r.brandId != null && !(typeof r.brandId === 'string' && UUID.test(r.brandId))) return { error: 'That brand preset wasn’t found.' };
@@ -214,6 +214,9 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   // 이미지는 템플릿이 없다 (영상 템플릿은 전부 길이 · 전환 · 움직임을 가진다) — 빈 프로젝트 slug로 고정
   const template = kind === 'image' ? TEMPLATES.blank.slug : asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
   if (!template) return { error: 'That template isn’t available.' };
+  // 길이: 10 · 20 · 30초, 그리고 이 템플릿이 따로 가진 길이(Cinematic 18초 — 마법사가 그 칩을 더 보인다)
+  const own = templateOwnLengthS(template);
+  if (kind === 'video' && (typeof r.duration !== 'number' || !([...PROJECT_DURATIONS, ...(own ? [own] : [])] as readonly number[]).includes(r.duration))) return { error: 'Choose a length.' };
   return { ok: true, input: { kind, source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: kind === 'image' ? STILL_SECONDS : (r.duration as number), title, brandId, ...(buildLog ? { buildLog } : {}) } };
 }
 

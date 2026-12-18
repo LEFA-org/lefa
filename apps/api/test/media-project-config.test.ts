@@ -4,6 +4,12 @@ import { MODEL_CONTENT_ERROR, MODEL_MAX_BYTES, MODEL_SIZE_ERROR, MODEL_TYPE_ERRO
 
 const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', aspect: '9:16', duration: 20, title: 'Reel' };
 describe('media project input', () => {
+  it('accepts the template’s own length (Cinematic 18 s) next to 10 / 20 / 30, and only for that template', () => {
+    expect(cleanCreate({ ...base, template: 'cinematic', duration: 18 })).toMatchObject({ ok: true, input: { template: 'cinematic', durationS: 18 } });
+    expect(cleanCreate({ ...base, duration: 18 })).toEqual({ error: 'Choose a length.' });
+    expect(cleanCreate({ ...base, template: 'cinematic', duration: 17 })).toEqual({ error: 'Choose a length.' });
+    expect(cleanCreate({ ...base, template: 'cinematic', duration: 30 })).toMatchObject({ ok: true, input: { durationS: 30 } });
+  });
   it('keeps only known values and starts from Cinematic Showcase unless a known template is given', () => {
     expect(cleanCreate(base)).toEqual({ ok: true, input: { kind: 'video', source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
     // "Use brand" (ML-105): 프리셋 id만 (없으면 null, 모양이 틀리면 거절)

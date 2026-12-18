@@ -11,7 +11,7 @@ import { BG_NAME } from '@/lib/media/labels';
 import { OUTRO_CONFIG } from '@api/lib/media-outro-config';
 import { TPLV3_SHELL_CONFIG } from '@api/lib/media-tplv3-shell-config';
 import { backgroundScope, findTemplate, templateMetaOf, outroDefaultOn, sortedScenes, updateScene, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
-import { findStyle, styleOf, previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
+import { findStyle, styleOf, previewTemplateSwitchStyled, applyCinematicMood } from '@api/lib/media-scene/style';
 import { tourState } from '@api/lib/media-scene/tour';
 import { musicOf, endingLineOf } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
@@ -94,7 +94,8 @@ function useMoodPick(sh: Shell) {
   const { t, s, ed, play } = sh; const { toast } = useToast();
   const [ask, setAsk] = useState<{ slug: AtmosphereSlug | null; conflicts: AtmosphereConflict[] } | null>(null);
   const apply = (slug: AtmosphereSlug | null, replaceCustom: boolean) => {
-    const r = ed.apply((x) => applyAtmosphere(x, slug, { replaceCustom }));
+    // Cinematic은 Mood가 장면의 빛 · 카메라 속도 · 후처리까지 정한다: 배경만 칠하지 않고 direction.atmosphere에 쓴 뒤 템플릿을 다시 짠다
+    const r = ed.apply((x) => (x.templateSlug === 'cinematic' ? applyCinematicMood(x, slug, { model: sh.modelInfo, hasBuildSteps: !!sh.p.model?.steps }) : applyAtmosphere(x, slug, { replaceCustom })));
     setAsk(null);
     if (!r.ok) return;
     play.seek(0);
@@ -102,7 +103,7 @@ function useMoodPick(sh: Shell) {
   };
   const pick = (slug: AtmosphereSlug | null) => {
     if (slug === atmosphereOf(s)) return;
-    const conflicts = atmosphereConflicts(s, slug);
+    const conflicts = s.templateSlug === 'cinematic' ? [] : atmosphereConflicts(s, slug);
     if (conflicts.length) setAsk({ slug, conflicts }); else apply(slug, false);
   };
   const dialog = ask ? <MoodAskDialog slug={ask.slug} conflicts={ask.conflicts} onKeep={() => apply(ask.slug, false)} onReplace={() => apply(ask.slug, true)} onCancel={() => setAsk(null)} /> : null;

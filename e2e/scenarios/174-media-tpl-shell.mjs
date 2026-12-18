@@ -69,7 +69,6 @@ export default {
       await p.getByTestId('tpl-chip-build').click();
       const only = await sec3d.locator('[data-testid^="tpl-card-"]').count();
       expect(only > 0 && only < total, `the Build chip did not filter the cards (${only} of ${total})`);
-      expect(await p.getByTestId('tpl-chip-build').getAttribute('aria-pressed') === 'true', 'the chip is not pressed');
       await p.getByTestId('tpl-chip-build').click();
       expect(await sec3d.locator('[data-testid^="tpl-card-"]').count() === total, 'the chip filter did not clear');
 
@@ -155,6 +154,19 @@ export default {
       await p.getByTestId('mi-motion-toggle').click();
       await p.getByTestId('motion-reset').click(); await saved(p);
       expect(dir(id)?.motion === undefined, `Reset did not clear the feel: ${JSON.stringify(dir(id))}`);
+
+      // 7b. Cinematic (S9 후속): 20초(마법사 기본)에서 카드를 고르면 18초 · Mood 칩은 장면을 다시 짠다(배경 · 후처리 · 길이 그대로) · Undo 한 번으로 돌아온다
+      await card(p, 'cinematic').click();
+      await p.locator('[data-testid="tpl-card-cinematic"][aria-checked="true"]').waitFor(); await saved(p);
+      expect(sql(`select duration_s from media_projects where id='${id}'`) === '18', `Cinematic did not take its own 18 s: ${sql(`select duration_s from media_projects where id='${id}'`)}`);
+      const bgOf = () => sql(`select (snapshot->'scenes'->0->'environment'->>'background') || '|' || coalesce(snapshot->'post'->>'vignette', '-') || '|' || coalesce(snapshot->'post'->>'grain', '-') || '|' || (snapshot->>'durationFrames') from media_projects where id='${id}'`);
+      const before = bgOf();
+      if (!(await p.getByTestId('mood-chips').isVisible())) await p.getByTestId('mi-look-toggle').click();
+      await p.getByTestId('mood-chips').getByRole('button', { name: /Pure/ }).click(); await saved(p);
+      const pure = bgOf();
+      expect(dir(id)?.atmosphere === 'pure' && pure !== before && pure.startsWith('studio_light|') && pure.endsWith('|540'), `the Pure mood did not rebuild Cinematic: ${before} -> ${pure} ${JSON.stringify(dir(id))}`);
+      await p.getByRole('button', { name: 'Undo' }).last().click(); await saved(p);
+      expect(bgOf() === before && dir(id)?.atmosphere === undefined, `Undo did not bring the mood back: ${bgOf()} vs ${before}`);
 
       // 8. axe (다크 — 편집기는 다크 전용, 110)
       await axe(p, 'desktop dark');

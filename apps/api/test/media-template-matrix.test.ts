@@ -148,12 +148,14 @@ describe('template matrix', () => {
       for (const to of SLUGS) {
         const r = previewTemplateSwitchStyled(s, to, { hasBuildSteps: stepsOf(k.model), model: k.model });
         const tag = `${k.id} ${aspect} ${from}→${to}`;
-        for (const p of problems(r.snapshot, k, 20)) if (!p.includes('my-note')) bad.push(`${tag}: ${p}`);
+        for (const p of problems(r.snapshot, k, to === 'cinematic' && from !== 'cinematic' ? 18 : 20)) if (!p.includes('my-note')) bad.push(`${tag}: ${p}`);
         const mine = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'my-note');
         if (JSON.stringify(mine) !== JSON.stringify(own)) bad.push(`${tag}: own text changed`);
         if (!r.kept.includes('text') || !r.kept.includes('music')) bad.push(`${tag}: kept ${r.kept.join(',')}`);
         // 고치지 않은 템플릿 글자는 새 템플릿의 때로 (사람 글자 · 음원만 빼고 새로 만든 것과 같다)
-        const fresh = build(to, k, aspect, 20).snapshot;
+        // Cinematic은 길이를 사람이 정하지 않았으면(20초) 자기 길이 18초를 따른다 (S9 후속)
+        const secs = to === 'cinematic' && from !== 'cinematic' ? 18 : 20;
+        const fresh = build(to, k, aspect, secs).snapshot;
         const texts = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.id !== 'my-note').map((c) => `${c.text?.binding}:${c.startFrame}+${c.durationFrames}`).sort();
         if (JSON.stringify(texts(r.snapshot)) !== JSON.stringify(texts(fresh))) bad.push(`${tag}: template text not moved to the new template`);
       }

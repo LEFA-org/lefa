@@ -21,6 +21,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
+import { templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '@api/lib/media-cinematic-config';
 import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, UPLOAD_ACCEPT, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, PROJECT_DURATIONS, IMAGE_ASPECT, TITLE_MAX, currentTemplate, isProjectKind, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect, type MediaProjectKind } from '@api/lib/media-project-config';
 import { outputSize } from '@api/lib/media-layout';
 import { HEVC_NOTICE, groupRefusals, phoneFormatRefusal } from '@api/lib/media-physical-config';
@@ -119,7 +120,9 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   /** Technique Tutorial · Photo carousel로 시작하면 사진은 단계 한도(8장)까지만 고른다 (P3) */
   const stepMax = template === 'technique_tutorial' || template === 'photo_carousel' ? P3_CONFIG.steps.max : null;
   const [aspect, setAspect] = useState<MediaProjectAspect>(entry ? ENTRY_PRESETS[entry.intent].aspect : knownKind === 'image' ? IMAGE_ASPECT : '9:16'); const aspectTouched = useRef(false);
-  const [duration, setDuration] = useState<number>(20);
+  const ownLength = templateOwnLengthS(template); // 이 템플릿이 따로 가진 길이 (Cinematic 18초): 칩을 더 보이고 처음부터 고른다
+  const durations = ownLength && !(PROJECT_DURATIONS as readonly number[]).includes(ownLength) ? [...PROJECT_DURATIONS, ownLength].sort((a, b) => a - b) : PROJECT_DURATIONS;
+  const [duration, setDuration] = useState<number>(ownLength ?? WIZARD_DEFAULT_LENGTH_S);
   const imageSize = outputSize('image', aspect);
   const [title, setTitle] = useState(() => (entry ? (works.find((w) => w.id === entry.workId)?.title ?? '').slice(0, TITLE_MAX) : sp.get('log') === '1' && sp.get('source') === 'work' ? (works.find((w) => w.id === sp.get('work'))?.title ?? '').slice(0, TITLE_MAX) : '')); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
@@ -387,7 +390,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
             </fieldset>
             {!image && <fieldset className="lf-mwiz__set"><legend>{t('Length')}</legend>
               <div className="lf-row" role="radiogroup" aria-label={t('Length')}>
-                {PROJECT_DURATIONS.map((s) => (
+                {durations.map((s) => (
                   <label key={s} className="lf-mwiz__len" data-on={duration === s || undefined}>
                     <input type="radio" name="mv2-length" className="lf-visually-hidden" value={s} checked={duration === s} onChange={() => setDuration(s)} />{t('{n} s', { n: s })}
                   </label>

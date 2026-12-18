@@ -33,7 +33,7 @@ const tplDefaultsOf = (s: Pick<ProjectSnapshot, 'templateSlug'>) => templateMeta
 export const effectiveAtmosphere = (s: Pick<ProjectSnapshot, 'templateSlug' | 'direction'>): AtmosphereSlug | null => atmosphereOf(s) ?? (isAtmosphere(tplDefaultsOf(s).atmosphere) ? tplDefaultsOf(s).atmosphere! : null);
 
 /** direction에 Mood를 넣거나(null이면 뺀다). 아무것도 안 남으면 direction을 지운다 */
-function withAtmosphere(d: ProjectDirection | undefined, slug: AtmosphereSlug | null): ProjectDirection | undefined {
+export function withAtmosphere(d: ProjectDirection | undefined, slug: AtmosphereSlug | null): ProjectDirection | undefined {
   const rest: ProjectDirection = { ...(d ?? { frontYawDeg: null }) }; delete rest.atmosphere;
   return withoutEmptyDirection(slug ? { ...rest, atmosphere: slug } : rest);
 }
