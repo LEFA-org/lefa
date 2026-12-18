@@ -8,19 +8,21 @@ import { deflateSync } from 'node:zlib';
 import { strFromU8, unzipSync } from 'fflate';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PHOTO_CONFIG, SHOT_SNAPSHOT_VERSION, type ShotSnapshot } from '../src/lib/photo';
+import { outputSizeMatches } from '../src/lib/photo-results';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
 
 const crc = (b: Buffer) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
 const chunk = (type: string, data: Buffer) => { const t = Buffer.concat([Buffer.from(type, 'ascii'), data]); const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc(t)); return Buffer.concat([len, t, c]); };
-/** 색 줄 하나짜리 진짜 PNG (alpha = RGBA). 줄마다 색이 달라 파일마다 바이트가 다르다 */
-const png = (w = 8, h = 8, alpha = false, tint = 0) => {
+/** 헤더가 w × h인 PNG (서버는 그림을 디코딩하지 않고 파일 머리만 읽으므로 데이터는 한 줄이면 된다 — 큰 크기도 가볍다). tint가 다르면 바이트가 다르다 */
+const png = (w = 2048, h = 1152, alpha = false, tint = 0) => {
   const bpp = alpha ? 4 : 3; const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(w * bpp, (tint % 250) + 1)]);
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = alpha ? 6 : 2;
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: h }, () => row)))), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(row)), chunk('IEND', Buffer.alloc(0))]);
 };
-const JPG = readFileSync(new URL('./fixtures/media/still-4x5.jpg', import.meta.url));
+/** 헤더가 w × h인 최소 JPEG */
+const jpg = (w = 2048, h = 1152) => { const sof = Buffer.alloc(19); sof.writeUInt16BE(17, 0); sof[2] = 8; sof.writeUInt16BE(h, 3); sof.writeUInt16BE(w, 5); sof[7] = 3; sof.set([1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1], 8); return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xc0]), sof, Buffer.from([0xff, 0xd9])]); };
 
 const snap = (revisionId: string, o: { transparent?: boolean } = {}): ShotSnapshot => ({
   v: SHOT_SNAPSHOT_VERSION, renderer: PHOTO_CONFIG.rendererVersion,
@@ -29,6 +31,20 @@ const snap = (revisionId: string, o: { transparent?: boolean } = {}): ShotSnapsh
   lens: 'standard', frame: { aspect: '16:9', ratio: 16 / 9 }, quality: 'default',
   look: { environment: 'bright_studio', solid: null, brightness: 1, azimuthDeg: 35, shadow: true, transparent: !!o.transparent },
   material: 'realistic', focus: { partId: null }, effect: { kind: 'none' },
+});
+
+describe('shot output size', () => {
+  const base = (aspect: string, quality: string, ratio: number) => ({ quality, frame: { aspect, ratio } }) as unknown as ShotSnapshot;
+  it('accepts the asked size or a lower quality, nothing else', () => {
+    expect(outputSizeMatches(base('16:9', 'default', 16 / 9), 2048, 1152)).toBe(true);
+    expect(outputSizeMatches(base('16:9', 'default', 16 / 9), 1024, 576)).toBe(true); // 동의해 낮춘 재시도
+    expect(outputSizeMatches(base('4:5', 'default', 0.8), 1638, 2048)).toBe(true);
+    expect(outputSizeMatches(base('9:16', 'light', 9 / 16), 1152, 2048)).toBe(false); // light로 찍었다면서 default 크기
+    expect(outputSizeMatches(base('16:9', 'default', 16 / 9), 2048, 2048)).toBe(false);
+    expect(outputSizeMatches(base('16:9', 'light', 16 / 9), 2048, 1152)).toBe(false);
+    expect(outputSizeMatches(base('current', 'default', 1.3), 2048, 1575)).toBe(true); // 1.3 → 1575.4, 반올림 오차 1px 안
+    expect(outputSizeMatches(base('current', 'default', 1.3), 2048, 1570)).toBe(false);
+  });
 });
 
 describe.skipIf(!url)('photo mode · saved shots', () => {
@@ -82,14 +98,14 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
 
   it('saves a shot privately: file + settings, only for the owner, and lists it newest first', async () => {
     const w = await makeWork(who.a);
-    const r = await save(who.a, w.id, w.rev, png(8, 6, false, 1));
-    expect(r).toMatchObject({ ok: true, replayed: false, result: { status: 'saved', width: 8, height: 6, source: 'manual', revision: { id: w.rev, number: 1, current: true }, usedIn: { cover: false, gallery: false } } });
+    const r = await save(who.a, w.id, w.rev, png(2048, 1152, false, 1));
+    expect(r).toMatchObject({ ok: true, replayed: false, result: { status: 'saved', width: 2048, height: 1152, source: 'manual', revision: { id: w.rev, number: 1, current: true }, usedIn: { cover: false, gallery: false } } });
     expect(r.result.url).toMatch(/^\/files\//); expect(r.result.snapshot.look.environment).toBe('bright_studio');
     const m = await mediaRow(r.result.mediaId);
     expect(m).toMatchObject({ kind: 'render', ownerId: who.a.id, mime: 'image/png', derivation: { kind: 'view', revisionId: w.rev } });
     expect(await storage.exists(m!.storageKey)).not.toBeNull();
     expect(await galleryOf(w.id)).toEqual([]); // 저장만으로는 작품에 붙지 않는다
-    const second = await save(who.a, w.id, w.rev, png(8, 6, false, 2));
+    const second = await save(who.a, w.id, w.rev, png(2048, 1152, false, 2));
     const page = (await load(w.id, who.a)).data;
     expect(page.results.map((x: { id: string }) => x.id)).toEqual([second.result.id, r.result.id]);
     expect(page).toMatchObject({ count: 2, limit: 60, work: { id: w.id, published: false, coverId: null, room: 100, currentRevisionId: w.rev } });
@@ -100,17 +116,17 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
     expect(await rpc('applyPhotoResults', [w.id, [r.result.id], 'gallery'], who.b)).toMatchObject({ data: { code: 'NOT_FOUND' } });
     expect(await row(r.result.id)).toBeDefined(); expect(await mediaRow(r.result.mediaId)).toBeDefined();
     expect(await rpc('applyPhotoResults', [w.id, [r.result.id], 'gallery'], { id: '', cookie: 'nope' })).toMatchObject({ data: { code: 'NOT_FOUND' } });
-    expect(await kinds(who.a.id)).toContain(`result_saved:8x6`);
+    expect(await kinds(who.a.id)).toContain(`result_saved:2048x1152`);
   });
 
   it('is idempotent: the same request id twice is one result, one file, one gallery item', async () => {
     const w = await makeWork(who.a); const requestId = rid();
-    const first = await save(who.a, w.id, w.rev, png(8, 8, false, 3), { requestId });
-    const again = await save(who.a, w.id, w.rev, png(8, 8, false, 4), { requestId }); // 다시 보냄 — 파일이 달라도 처음 것
+    const first = await save(who.a, w.id, w.rev, png(2048, 1152, false, 3), { requestId });
+    const again = await save(who.a, w.id, w.rev, png(2048, 1152, false, 4), { requestId }); // 다시 보냄 — 파일이 달라도 처음 것
     expect(again).toMatchObject({ ok: true, replayed: true, result: { id: first.result.id, mediaId: first.result.mediaId } });
-    const both = await Promise.all([save(who.a, w.id, w.rev, png(8, 8, false, 5), { requestId: rid() + '-p' }), save(who.a, w.id, w.rev, png(8, 8, false, 5), { requestId: rid() + '-q' })]);
+    const both = await Promise.all([save(who.a, w.id, w.rev, png(2048, 1152, false, 5), { requestId: rid() + '-p' }), save(who.a, w.id, w.rev, png(2048, 1152, false, 5), { requestId: rid() + '-q' })]);
     expect(both.every((x) => x.ok)).toBe(true);
-    const sameTwice = rid(); const race = await Promise.all([save(who.a, w.id, w.rev, png(8, 8, false, 6), { requestId: sameTwice }), save(who.a, w.id, w.rev, png(8, 8, false, 6), { requestId: sameTwice })]);
+    const sameTwice = rid(); const race = await Promise.all([save(who.a, w.id, w.rev, png(2048, 1152, false, 6), { requestId: sameTwice }), save(who.a, w.id, w.rev, png(2048, 1152, false, 6), { requestId: sameTwice })]);
     expect(new Set(race.map((x) => x.result.id)).size).toBe(1);
     expect(race.filter((x) => !x.replayed)).toHaveLength(1);
     const rows = await db.select().from(t.photoResults).where(o.eq(t.photoResults.projectId, w.id));
@@ -137,31 +153,34 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
     expect(await save(who.a, w.id, w.rev, null)).toMatchObject({ code: 'BAD_INPUT', field: 'file' });
     expect(await save(who.a, w.id, w.rev, Buffer.from('not an image'))).toMatchObject({ code: 'BAD_INPUT', field: 'file' });
     // 투명 설정인데 JPEG면 거절 (서버는 JPEG로 낮추지도 않는다), PNG면 통과
-    expect(await save(who.a, w.id, w.rev, JPG, { transparent: true, mime: 'image/jpeg' })).toMatchObject({ code: 'BAD_INPUT', field: 'file', error: 'A transparent photo has to be a PNG.' });
-    expect(await save(who.a, w.id, w.rev, png(8, 8, true), { transparent: true })).toMatchObject({ ok: true });
-    expect(await save(who.a, w.id, w.rev, JPG, { mime: 'image/jpeg' })).toMatchObject({ ok: true, result: { width: 40, height: 50 } });
+    expect(await save(who.a, w.id, w.rev, jpg(), { transparent: true, mime: 'image/jpeg' })).toMatchObject({ code: 'BAD_INPUT', field: 'file', error: 'A transparent photo has to be a PNG.' });
+    expect(await save(who.a, w.id, w.rev, png(2048, 1152, true), { transparent: true })).toMatchObject({ ok: true });
+    expect(await save(who.a, w.id, w.rev, jpg(), { mime: 'image/jpeg' })).toMatchObject({ ok: true, result: { width: 2048, height: 1152 } });
+    // 설정이 말하는 크기와 다르면 거절, 품질을 낮춰(1,024px) 다시 찍은 것은 받는다
+    expect(await save(who.a, w.id, w.rev, png(1000, 700))).toMatchObject({ code: 'BAD_INPUT', field: 'file', error: 'The photo’s size doesn’t match the shot settings. Try taking it again.' });
+    expect(await save(who.a, w.id, w.rev, png(1024, 576))).toMatchObject({ ok: true, result: { width: 1024, height: 576 } });
     // 4,096 넘는 긴 변 · 20 MB 넘는 파일: 줄이지 않고 1,024px로 다시 찍도록 안내
     expect(await save(who.a, w.id, w.rev, png(5000, 2))).toMatchObject({ code: 'TOO_LARGE', retry: { maxLongSide: 1024 } });
-    const big = Buffer.concat([png(8, 8), Buffer.alloc(21 * 1024 * 1024)]);
+    const big = Buffer.concat([png(2048, 1152), Buffer.alloc(21 * 1024 * 1024)]);
     expect(await save(who.a, w.id, w.rev, big)).toMatchObject({ code: 'TOO_LARGE', error: 'This photo is larger than 20 MB, so it can’t be saved.', retry: { maxLongSide: 1024 } });
-    expect((await db.select().from(t.photoResults).where(o.eq(t.photoResults.projectId, w.id)))).toHaveLength(2); // 거절한 것은 남지 않는다
-    expect((await db.select().from(t.media).where(o.and(o.eq(t.media.ownerId, who.a.id), o.eq(t.media.kind, 'render'), o.sql`${t.media.derivation}->>'revisionId' = ${w.rev}`)))).toHaveLength(2); // 올린 파일도 남지 않는다
+    expect((await db.select().from(t.photoResults).where(o.eq(t.photoResults.projectId, w.id)))).toHaveLength(3); // 거절한 것은 남지 않는다
+    expect((await db.select().from(t.media).where(o.and(o.eq(t.media.ownerId, who.a.id), o.eq(t.media.kind, 'render'), o.sql`${t.media.derivation}->>'revisionId' = ${w.rev}`)))).toHaveLength(3); // 올린 파일도 남지 않는다
   });
 
   it('caps shots per work and the save rate, without touching the monthly image allowance', async () => {
     process.env.PHOTO_RESULTS_MAX_PER_WORK = '3'; process.env.PHOTO_RESULTS_SAVES_PER_HOUR = '4'; await clearHits();
     try {
       const w = await makeWork(who.b);
-      for (let i = 0; i < 3; i++) expect(await save(who.b, w.id, w.rev, png(8, 8, false, 10 + i))).toMatchObject({ ok: true });
-      const full = await save(who.b, w.id, w.rev, png(8, 8, false, 20));
+      for (let i = 0; i < 3; i++) expect(await save(who.b, w.id, w.rev, png(2048, 1152, false, 10 + i))).toMatchObject({ ok: true });
+      const full = await save(who.b, w.id, w.rev, png(2048, 1152, false, 20));
       expect(full).toMatchObject({ code: 'LIMIT', params: { max: 3 } });
       // 같은 요청 id를 다시 보내는 것은 한도와 속도에 세지 않는다
       const first = (await db.select().from(t.photoResults).where(o.eq(t.photoResults.projectId, w.id)))[0]!;
       expect(await save(who.b, w.id, w.rev, png(), { requestId: first.requestId })).toMatchObject({ ok: true, replayed: true });
       // 한 사람의 속도: 다른 작품이라도 한 시간에 4번 (위 3번이 이미 셌다 — 한도에 걸려 거절된 것은 세지 않는다)
       const w2 = await makeWork(who.b);
-      expect(await save(who.b, w2.id, w2.rev, png(8, 8, false, 30))).toMatchObject({ ok: true });
-      expect(await save(who.b, w2.id, w2.rev, png(8, 8, false, 31))).toMatchObject({ code: 'RATE_LIMITED' });
+      expect(await save(who.b, w2.id, w2.rev, png(2048, 1152, false, 30))).toMatchObject({ ok: true });
+      expect(await save(who.b, w2.id, w2.rev, png(2048, 1152, false, 31))).toMatchObject({ code: 'RATE_LIMITED' });
       // 월 이미지 한도(media_image_monthly)에는 올라가지 않는다
       const usage = await db.execute(o.sql`select count(*)::int as n from media_jobs where user_id = ${who.b.id}`) as unknown as { n: number }[];
       expect(usage[0]!.n).toBe(0);
@@ -173,7 +192,7 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
     const w = await makeWork(who.a);
     const old = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: `media/${who.a.id}/old.jpg`, mime: 'image/jpeg', bytes: 3 }).returning();
     await db.insert(t.projectMedia).values({ projectId: w.id, mediaId: old[0]!.id, position: 0 }); await db.update(t.projects).set({ coverMediaId: old[0]!.id }).where(o.eq(t.projects.id, w.id));
-    const [s1, s2, s3, s4] = [await save(who.a, w.id, w.rev, png(8, 8, false, 40)), await save(who.a, w.id, w.rev, png(8, 8, false, 41)), await save(who.a, w.id, w.rev, png(8, 8, false, 42)), await save(who.a, w.id, w.rev, png(8, 8, false, 43))];
+    const [s1, s2, s3, s4] = [await save(who.a, w.id, w.rev, png(2048, 1152, false, 40)), await save(who.a, w.id, w.rev, png(2048, 1152, false, 41)), await save(who.a, w.id, w.rev, png(2048, 1152, false, 42)), await save(who.a, w.id, w.rev, png(2048, 1152, false, 43))];
     const rev0 = (await load(w.id, who.a)).data.work.rev;
     // 갤러리에: 대표는 그대로, 끝에 붙는다
     const g = await apply(who.a, w.id, [s1.result.id], 'gallery', rev0);
@@ -213,13 +232,13 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
   it('tells the owner when the first photo became the cover on its own, and when the gallery is full', async () => {
     await clearHits();
     const w = await makeWork(who.a);
-    const s = await save(who.a, w.id, w.rev, png(8, 8, false, 50));
+    const s = await save(who.a, w.id, w.rev, png(2048, 1152, false, 50));
     expect(await apply(who.a, w.id, [s.result.id], 'gallery')).toMatchObject({ ok: true, added: 1, coverChanged: false, autoCover: true, coverId: s.result.mediaId });
     // 갤러리 가득: 새로 붙일 것이 남은 자리보다 많으면 거절, 이미 든 것은 자리를 먹지 않는다
     const full = await makeWork(who.a);
     const fill = await db.insert(t.media).values(Array.from({ length: 99 }, (_, i) => ({ ownerId: who.a.id, kind: 'image' as const, storageKey: `media/${who.a.id}/f${i}-${stamp}.jpg`, mime: 'image/jpeg', bytes: 1 }))).returning();
     await db.insert(t.projectMedia).values(fill.map((m, i) => ({ projectId: full.id, mediaId: m.id, position: i })));
-    const [x, y] = [await save(who.a, full.id, full.rev, png(8, 8, false, 51)), await save(who.a, full.id, full.rev, png(8, 8, false, 52))];
+    const [x, y] = [await save(who.a, full.id, full.rev, png(2048, 1152, false, 51)), await save(who.a, full.id, full.rev, png(2048, 1152, false, 52))];
     expect(await apply(who.a, full.id, [x.result.id, y.result.id], 'gallery')).toMatchObject({ code: 'GALLERY_FULL', params: { room: 1, max: 100 } });
     expect(await galleryOf(full.id)).toHaveLength(99);
     expect(await apply(who.a, full.id, [x.result.id], 'gallery')).toMatchObject({ ok: true, added: 1 });
@@ -230,10 +249,10 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
   it('on a published work only the edit copy changes — the public copy waits for Publish changes', async () => {
     await clearHits();
     const w = await makeWork(who.a, { status: 'published', publishedAt: new Date() });
-    const first = await save(who.a, w.id, w.rev, png(8, 8, false, 60));
+    const first = await save(who.a, w.id, w.rev, png(2048, 1152, false, 60));
     await apply(who.a, w.id, [first.result.id], 'cover');
     const pub = await import('../src/lib/published-media'); await pub.publishMedia(w.id);
-    const next = await save(who.a, w.id, w.rev, png(8, 8, false, 61));
+    const next = await save(who.a, w.id, w.rev, png(2048, 1152, false, 61));
     const r = await apply(who.a, w.id, [next.result.id], 'cover');
     expect(r).toMatchObject({ ok: true, published: true, pendingPublish: expect.any(Number), coverChanged: true });
     expect(r.pendingPublish).toBeGreaterThan(0);
@@ -251,7 +270,7 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
   it('refuses to delete a shot a work uses and says where; deleting an unused one removes row and file', async () => {
     await clearHits();
     const w = await makeWork(who.a);
-    const used = await save(who.a, w.id, w.rev, png(8, 8, false, 70)); const spare = await save(who.a, w.id, w.rev, png(8, 8, false, 71));
+    const used = await save(who.a, w.id, w.rev, png(2048, 1152, false, 70)); const spare = await save(who.a, w.id, w.rev, png(2048, 1152, false, 71));
     await apply(who.a, w.id, [used.result.id], 'cover');
     const refused = (await rpc('deletePhotoResult', [used.result.id], who.a)).data;
     expect(refused).toMatchObject({ code: 'IN_USE', usedIn: { cover: true, gallery: true } });
@@ -270,7 +289,7 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
     await db.delete(t.projectMedia).where(o.eq(t.projectMedia.projectId, w.id)); await db.update(t.projects).set({ coverMediaId: null }).where(o.eq(t.projects.id, w.id));
     expect(await rpc('deletePhotoResult', [used.result.id], who.a)).toMatchObject({ data: { ok: true } });
     // 다른 작품이 쓰는 같은 사진이면 행만 지우고 파일은 남긴다 (게시물 등)
-    const w2 = await makeWork(who.a); const kept = await save(who.a, w2.id, w2.rev, png(8, 8, false, 72));
+    const w2 = await makeWork(who.a); const kept = await save(who.a, w2.id, w2.rev, png(2048, 1152, false, 72));
     const [post] = await db.insert(t.posts).values({ authorId: who.a.id, kind: 'general', body: 'x', visibility: 'draft' }).returning();
     await db.insert(t.postMedia).values({ postId: post!.id, mediaId: kept.result.mediaId, position: 0 });
     expect(await rpc('deletePhotoResult', [kept.result.id], who.a)).toMatchObject({ data: { ok: true } });
@@ -279,7 +298,7 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
 
   it('keeps shots from older model versions and marks them', async () => {
     await clearHits();
-    const w = await makeWork(who.a); const oldShot = await save(who.a, w.id, w.rev, png(8, 8, false, 80));
+    const w = await makeWork(who.a); const oldShot = await save(who.a, w.id, w.rev, png(2048, 1152, false, 80));
     const [r2] = await db.insert(t.revisions).values({ projectId: w.id, number: 2, source: 'litor', sourceFileKey: 'x', sourceFileName: 'a.litor', status: 'ready', packageKey: 'none' }).returning();
     await db.update(t.projects).set({ currentRevisionId: r2!.id }).where(o.eq(t.projects.id, w.id));
     const page = (await load(w.id, who.a)).data;
@@ -329,13 +348,13 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
 
   it('puts shots and Photo Mode activity in the data download, and removes them with the account', async () => {
     await clearHits();
-    const w = await makeWork(who.gone); const s = await save(who.gone, w.id, w.rev, png(8, 8, false, 90));
+    const w = await makeWork(who.gone); const s = await save(who.gone, w.id, w.rev, png(2048, 1152, false, 90));
     await db.insert(t.analyticsEvents).values({ kind: 'photo_opened', ownerId: who.gone.id, day: '2026-12-18', targetKind: 'project', targetId: w.id });
     const e = await ex.requestExport(who.gone.id); await ex.buildExport(e.id);
     const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${e.id}.zip`))));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.photoResults).toHaveLength(1);
-    expect(data.photoResults[0]).toMatchObject({ id: s.result.id, project_id: w.id, model_version: 1, width: 8, height: 8, source: 'manual', snapshot: { look: { environment: 'bright_studio' }, camera: { rollDeg: 0 } } });
+    expect(data.photoResults[0]).toMatchObject({ id: s.result.id, project_id: w.id, model_version: 1, width: 2048, height: 1152, source: 'manual', snapshot: { look: { environment: 'bright_studio' }, camera: { rollDeg: 0 } } });
     expect(files[data.photoResults[0].file]).toBeDefined(); expect(data.photoResults[0]).not.toHaveProperty('media_id');
     expect(data.photoActivity.map((x: { kind: string }) => x.kind)).toEqual(expect.arrayContaining(['photo_opened', 'result_saved']));
     expect(strFromU8(files['README.txt']!)).toContain('photoResults');

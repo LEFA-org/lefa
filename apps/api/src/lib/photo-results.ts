@@ -14,7 +14,7 @@ import { imageSize } from './image';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { putImage } from './media';
 import { discardPrepared, inUse, type PreparedMedia } from './media-derive';
-import { parseShotSnapshot, type ShotSnapshot } from './photo';
+import { PHOTO_CONFIG, PHOTO_QUALITIES, parseShotSnapshot, photoOutputSize, type ShotSnapshot } from './photo';
 import { PHOTO_RESULTS_CONFIG, REQUEST_ID, retrySide, type PhotoLimits } from './photo-results-config';
 import { mediaChanges } from './published-media';
 import { appendToGallery, MAX_GALLERY, type Tx } from './project-media';
@@ -34,6 +34,18 @@ const fail = (code: PhotoCode, error: string, more: Partial<PhotoError> = {}): P
 const NOT_FOUND = fail('NOT_FOUND', 'We couldn’t find that photo.');
 const WORK_NOT_FOUND = fail('NOT_FOUND', 'We couldn’t find that work.');
 const GALLERY_CHANGED = fail('GALLERY_CHANGED', 'The gallery changed. Reload and try again.');
+
+/**
+ * 올린 파일의 크기가 촬영 설정이 말하는 출력과 맞는지 (순수): 요청한 품질의 크기, 또는 그보다 낮은 품질의 크기(사용자가 동의해 1,024px로 다시 찍은 것). 'current' 비율은 반올림 오차 1px까지 받는다.
+ * 서버는 그림을 줄이거나 키우지 않으므로 다른 크기는 설정과 다른 사진이다
+ */
+export function outputSizeMatches(snapshot: ShotSnapshot, width: number, height: number): boolean {
+  const asked = PHOTO_CONFIG.qualities[snapshot.quality].longSide;
+  return PHOTO_QUALITIES.filter((q) => PHOTO_CONFIG.qualities[q].longSide <= asked).some((q) => {
+    const e = photoOutputSize(snapshot.frame.aspect, q, snapshot.frame.ratio);
+    return Math.abs(e.width - width) <= 1 && Math.abs(e.height - height) <= 1;
+  });
+}
 
 /** 작품(내 것, origin null — Media Lab의 숨은 작품은 아니다)에서 이 결과를 쓰는 곳 */
 export type UsedIn = { cover: boolean; gallery: boolean; publishedCover: boolean; publishedGallery: boolean; edited: boolean };
@@ -134,6 +146,7 @@ export async function savePhotoResult(userId: string, projectId: unknown, input:
   const info = imageSize(bytes);
   if (!info || !info.width || !info.height || (info.mime !== 'image/png' && info.mime !== 'image/jpeg')) return fail('BAD_INPUT', 'We couldn’t read the photo. Try taking it again.', { field: 'file' });
   if (Math.max(info.width, info.height) > L.maxLongSide) return fail('TOO_LARGE', 'This photo is too large to save. Take it again at a smaller size.', { retry: { maxLongSide: L.retryLongSide } });
+  if (!outputSizeMatches(snapshot, info.width, info.height)) return fail('BAD_INPUT', 'The photo’s size doesn’t match the shot settings. Try taking it again.', { field: 'file' });
   // 투명 배경은 PNG로만 — JPEG로 낮추면 배경이 검게 찬다
   if (snapshot.look.transparent && info.mime !== 'image/png') return fail('BAD_INPUT', 'A transparent photo has to be a PNG.', { field: 'file' });
 
