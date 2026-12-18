@@ -14,7 +14,7 @@ export default {
   name: 'Photo Mode use on work and My shots: cover compare, add many without duplicates, replace cover, stale compare, published note, delete guard, old model version; flag off keeps the old tab',
   tags: ['studio', 'photo', 'a11y', 'mobile'],
   async run({ p, b, base, expect, ready, artifacts }) {
-    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/photo-${n}.png` }); };
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') { await settle(page); await page.screenshot({ path: `${artifacts}/photo-${n}.png` }); } };
     const a11y = [];
     const T0 = Date.now(); const L = (m) => process.env.E2E_TRACE && appendFileSync(process.env.E2E_TRACE, `${((Date.now() - T0) / 1000).toFixed(1)} ${m}\n`);
     const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))));

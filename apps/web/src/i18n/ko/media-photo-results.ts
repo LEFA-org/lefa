@@ -16,7 +16,7 @@ export const mediaPhotoResults: Catalog = {
   'This photo is used in your work. Remove it from the work first.': '이 사진은 작품에서 쓰고 있어요. 먼저 작품에서 빼 주세요.',
   'Choose the photos to use.': '쓸 사진을 골라 주세요.',
   'Choose how to use the photo.': '사진을 어떻게 쓸지 골라 주세요.',
-  'Choose one photo for the cover.': '대표로 쓸 사진을 한 장만 골라 주세요.',
+  'Choose one photo for the cover.': '표지로 쓸 사진을 한 장만 골라 주세요.',
   'This photo’s image is gone, so it can’t be used. Take it again.': '이 사진의 이미지 파일이 없어져서 쓸 수 없어요. 다시 찍어 주세요.',
   'This work has room for {room} more photos (up to {max}).': '이 작품에는 사진을 {room}장 더 넣을 수 있어요 (최대 {max}장).',
 };

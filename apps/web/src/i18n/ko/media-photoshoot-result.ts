@@ -24,7 +24,7 @@ export const mediaPhotoshootResult: Catalog = {
   'Save again': '다시 저장',
   'Download PNG': 'PNG 다운로드',
   'Continue shooting': '계속 촬영',
-  'Use as cover|photo': '대표로 사용',
+  'Use as cover|photo': '표지로 사용',
   'You can’t use it on your work before it is saved. Downloading works right now.': '저장하기 전에는 작품에 쓸 수 없어요. 다운로드는 지금도 돼요.',
   'Retake at {px}px': '{px}px로 다시 찍기',
   'Saving works if you retake at {px}px.': '{px}px로 다시 찍으면 저장할 수 있어요.',
