@@ -89,7 +89,7 @@ export default function FeedbackPage() {
                 <button type="button" className="lf-sf__item" aria-current={selected?.commentId === f.commentId || undefined} onClick={() => go({ c: f.commentId })}>
                   <span className="lf-pin lf-pin--static" data-status={f.status}>{f.number}</span>
                   <span className="lf-grow lf-stack" style={{ gap: 3, minWidth: 0 }}>
-                    <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span style={{ flex: 'none' }}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1">{f.partName ?? t('Spot on the model')}</b></span>
+                    <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span className="lf-clamp1" style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '55%' }} title={f.projectTitle}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1" style={{ minWidth: 0 }} title={f.partName ?? undefined}>{f.partName ?? t('Spot on the model')}</b></span>
                     <span className="lf-clamp2" style={{ fontSize: 14 }}>{f.body}</span>
                     <span className="lf-caption lf-row lf-row--wrap" style={{ gap: 6 }}>{f.author.displayName} · {t.ago(f.createdAt)} · {t.plural(f.replies, 'reply', 'replies')}
                       {f.status === 'needs_review' ? <Tag color="warning" dot>v{f.revision} · {t(REASON[f.rebase?.reason ?? ''] ?? 'needs a check')}</Tag> : <Tag color="neutral">v{f.revision}</Tag>}{f.targetKind === 'post' && <Tag color="neutral">{t('On a post')}</Tag>}</span>
@@ -114,10 +114,10 @@ export default function FeedbackPage() {
               <LinkButton href={where(selected)} size="sm" full icon={<MapPin size={14} />}>{selected.status === 'needs_review' ? t('Check location in 3D') : t('View location in 3D')}</LinkButton>
               {selected.status === 'needs_review' && <p className="lf-caption lf-warning-text">{t('The model changed here in a newer version ({reason}). Check whether the comment still applies.', { reason: t(REASON[selected.rebase?.reason ?? ''] ?? 'changed') })}</p>}
               <div className="lf-sf__msgs">
-                <div className="lf-sf__msg"><CreatorAvatar c={selected.author} size="xs" /><div><div className="lf-row" style={{ gap: 6 }}><b>{selected.author.displayName}</b><span className="lf-caption">{t.ago(selected.createdAt)}</span></div><p>{selected.body}</p></div></div>
+                <div className="lf-sf__msg"><CreatorAvatar c={selected.author} size="xs" /><div><div className="lf-row" style={{ gap: 6 }}><b className="lf-clamp1" style={{ minWidth: 0 }}>{selected.author.displayName}</b><span className="lf-caption" style={{ flex: 'none', whiteSpace: 'nowrap' }}>{t.ago(selected.createdAt)}</span></div><p>{selected.body}</p></div></div>
                 {replies.map((r) => (
                   <div key={r.id} className="lf-sf__msg lf-sf__msg--reply"><CreatorAvatar c={r.author} size="xs" /><div className="lf-grow">
-                    <div className="lf-row" style={{ gap: 6 }}><b>{r.author.displayName}</b>{r.author.id === viewerId && <Tag color="neutral">{t('You')}</Tag>}<span className="lf-caption">{t.ago(r.createdAt)}</span></div>
+                    <div className="lf-row" style={{ gap: 6 }}><b className="lf-clamp1" style={{ minWidth: 0 }}>{r.author.displayName}</b>{r.author.id === viewerId && <Tag color="neutral">{t('You')}</Tag>}<span className="lf-caption" style={{ flex: 'none', whiteSpace: 'nowrap' }}>{t.ago(r.createdAt)}</span></div>
                     <p>{r.body}</p>
                     {r.mine && <button type="button" className="lf-sf__mini" onClick={() => start(async () => { await deleteComment(r.id); router.refresh(); })}>{t('Delete')}</button>}
                   </div></div>

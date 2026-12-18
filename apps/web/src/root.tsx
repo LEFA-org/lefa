@@ -21,6 +21,7 @@ import './styles/analytics.css';
 import './styles/media-w1d.css'; // Media Lab v2 상태 · 움직임 줄이기 (W1D)
 import './styles/media-w2a.css'; // Ops › Funnel · Media Lab (W2-1)
 import './styles/touch.css'; // 휴대폰에서 누르는 곳 44px (맨 끝: 앞 파일의 크기보다 이긴다)
+import './styles/studio-overflow.css'; // Studio 글 넘침 정리 (touch.css 뒤: 같은 무게일 때 이긴다)
 import { Providers } from '@/components/Providers';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';
@@ -29,6 +30,7 @@ import type { RootData } from '@/lib/root';
 import type { load as loadRoot } from '@api/loaders/root';
 import { parseTheme, THEME_COOKIE, THEME_SCRIPT } from '@api/lib/theme';
 import { LANG_COOKIE, pickLocale } from '@/lib/i18n';
+import { useTruncationTitles } from '@/lib/truncation-title';
 
 export async function loader({ request }: LoaderFunctionArgs): Promise<RootData> {
   const cookie = request.headers.get('cookie') ?? '';
@@ -75,6 +77,7 @@ function NavBridge() {
 }
 
 export default function App() {
+  useTruncationTitles(); // 말줄임으로 잘린 글은 가리키면 전체가 title로 보인다
   return <><NavBridge /><Outlet /></>;
 }
 
