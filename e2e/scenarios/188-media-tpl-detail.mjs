@@ -198,10 +198,14 @@ export default {
       await axe(m, 'phone editor');
       await phone.close();
 
-      // 8. 전역 최소 장면 길이 0.5초: Scene 패널의 Length에 0.5 s가 있고, 고르면 그 장면이 15프레임(0.5초)으로 저장된다 (옛 최소는 1초였다) — 프로젝트는 그만큼 짧아진다
-      await p.goto(`${base}/studio/media/projects/${id}/edit`); await preview(p).waitFor({ timeout: 30000 }); await skipTour(p);
+      // 8. 전역 최소 장면 길이 0.5초: Fine-tune 편집기(?mode=fine)의 Scene 패널 Length에 0.5 s가 있고, 고르면 그 장면이 15프레임(0.5초)으로 저장된다 (옛 최소는 1초였다) — 프로젝트는 그만큼 짧아진다
+      await p.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`); await h1(p).waitFor({ timeout: 20000 }); await skipTour(p);
+      const rail = p.getByRole('navigation', { name: 'Tools' });
+      if (!(await p.getByTestId('side-scene').count())) { await rail.getByRole('button', { name: 'Scenes' }).click(); }
+      await p.getByTestId('side-scene').first().waitFor({ timeout: 20000 });
+      expect(await p.getByTestId('side-scene').count() === 8, `the Scenes list has ${await p.getByTestId('side-scene').count()} cuts, not 8`);
       await p.getByTestId('side-scene').nth(6).click();
-      const lenSel = p.getByTestId('panel-scene').getByLabel('Length');
+      const lenSel = p.locator('.lf-mle-inspector').getByTestId('panel-scene').getByLabel('Length');
       const opts = await lenSel.locator('option').allInnerTexts();
       expect(opts[0].trim() === '0.5 s', `the Length choices start with ${JSON.stringify(opts.slice(0, 3))}, not 0.5 s`);
       await lenSel.selectOption('0.5'); await saved(p);
