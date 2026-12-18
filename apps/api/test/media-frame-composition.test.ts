@@ -1,5 +1,6 @@
 // 구도 엔진 (계획 3.1 · 3.2): 상자 기준 맞춤 · 글자를 피한 모델 자리 · 경로 전체 맞춤 · 글자-모델 겹침 · 새 템플릿 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
+import { STORY_CONFIG } from '../src/lib/media-story-config';
 import { DIRECTION_CONFIG, ENDING_CONFIG } from '../src/lib/media-direction-config';
 import { heroAzimuth } from '../src/lib/media-scene/direction';
 import { CTA_TRACK } from '../src/lib/media-scene/ending';
@@ -307,7 +308,8 @@ describe('new templates', () => {
       const scenes = sortedScenes(s.scenes);
       for (const sc of scenes) {
         expect(sc.transition).toEqual({ type: 'cut', durationFrames: 0 });
-        expect(sc.cameraTrack.options.fill).toBe(DIRECTION_CONFIG.fill.target);
+        // Build Story(S14)는 제목 · 만든 이 줄 위에 여백이 남도록 세 장면 모두 자기 fill을 쓴다 (media-story-config camera.fill — test/media-tpl-story가 본다)
+        expect(sc.cameraTrack.options.fill).toBe(t.slug === 'build-story' ? STORY_CONFIG.camera.fill : DIRECTION_CONFIG.fill.target);
         if (sc.cameraTrack.preset === 'orbit') expect(Math.abs(sc.cameraTrack.options.turnDeg)).toBeLessThanOrEqual(Math.max(DIRECTION_CONFIG.orbit.maxDeg, DIRECTION_CONFIG.finalTurnDeg));
         if (sc.cameraTrack.preset === 'dolly') expect(sc.cameraTrack.options.push).toBeGreaterThanOrEqual(DIRECTION_CONFIG.push.min);
       }

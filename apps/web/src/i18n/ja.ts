@@ -191,6 +191,7 @@ import { mediaTplv3Shell } from './ja/media-tplv3-shell';
 Object.assign(ja, mediaTplv3Shell);
 import { mediaTplv3Exploded } from './ja/media-tplv3-exploded'; Object.assign(ja, mediaTplv3Exploded); // Media Lab 템플릿 개편 S3: Exploded View (3D 템플릿 · Variant · 구간)
 import { mediaTplv3Build } from './ja/media-tplv3-build'; Object.assign(ja, mediaTplv3Build); // Media Lab 템플릿 개편 S10: Satisfying Build (Variant · 구간 · 점검)
+import { mediaTplv3Story } from './ja/media-tplv3-story'; Object.assign(ja, mediaTplv3Story); // Media Lab 템플릿 개편 S14: Build Story (단계 표시 · 이전 부품 반투명 · 멈춤)
 import { mediaTplV3Loop } from './ja/media-tplv3-loop'; Object.assign(ja, mediaTplV3Loop); // Media Lab テンプレート刷新 S4: Infinite Loop — テンプレートカード · Loop欄 · ループ確認 · 書き出しのエンディング案内
 import { mediaTplv3Cinematic } from './ja/media-tplv3-cinematic'; Object.assign(ja, mediaTplv3Cinematic); // Media Lab テンプレート刷新 S9: Cinematic (3Dテンプレート · 区間 · 必要なもの)
 import { mediaTplv3Detail } from './ja/media-tplv3-detail'; Object.assign(ja, mediaTplv3Detail); // Media Lab テンプレート刷新 S12: Detail Edit (3Dテンプレート · 区間 · 必要なもの)

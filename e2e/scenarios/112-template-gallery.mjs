@@ -232,6 +232,13 @@ export default {
     expect(await asm.getAttribute('aria-disabled') === 'true', 'the locked card reads as disabled');
     const why = await asm.evaluate((e) => e.getAttribute('aria-describedby') && document.getElementById(e.getAttribute('aria-describedby'))?.innerText);
     expect(why && /Needs build steps/.test(why), `the locked card has no reason line: ${why}`);
+    // Build Story (S14)도 같은 이유로 잠긴다 — 단계를 지어내지 않는다 (카드가 있을 때: MEDIA_TEMPLATES_V3)
+    const story = card(p, 'build-story');
+    if (await story.count()) {
+      expect(await story.getAttribute('aria-disabled') === 'true', 'Build Story is not locked for a file without build steps');
+      const whyStory = await story.evaluate((e) => e.getAttribute('aria-describedby') && document.getElementById(e.getAttribute('aria-describedby'))?.innerText);
+      expect(whyStory && /Needs build steps/.test(whyStory), `the locked Build Story card has no reason line: ${whyStory}`);
+    }
     // 눌러도 조용히 바뀌지 않는다 (화면 아래라 스크롤 없이 보낸다)
     await asm.dispatchEvent('click');
     await p.waitForTimeout(400);

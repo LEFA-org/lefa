@@ -71,6 +71,7 @@ export * from './lens';
 export * from './outro';
 export * from './exploded';
 export * from './build';
+export * from './build-story';
 export * from './cinematic';
 export * from './instructions';
 // 이벤트 효과음 일정 (S8)

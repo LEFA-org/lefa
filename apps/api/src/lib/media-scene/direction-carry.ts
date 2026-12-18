@@ -8,11 +8,11 @@ export type DirectionCarry = 'carry' | 'drop';
 /**
  * Record<keyof ProjectDirection, …> — ProjectDirection에 키를 더하면 여기에 없어서 컴파일 오류, 키를 지우면 남는 줄이 컴파일 오류.
  * (visualBuild는 이제 쓰지 않는 옛 값이지만 지금 템플릿 바꾸기가 그대로 남기고 있어서 carry — 읽기만 한다.
- *  tourLayout은 drop이지만 모델 투어로 다시 만들 때는 남는다: templates keptDirection이 그 한 줄을 따로 챙긴다.)
+ *  tourLayout은 drop이지만 모델 투어로 다시 만들 때는 남는다: templates keptDirection이 그 한 줄을 따로 챙긴다. story(Build Story의 선택)도 같다.)
  */
 export const DIRECTION_CARRY: Record<keyof ProjectDirection, DirectionCarry> = {
   frontYawDeg: 'carry', style: 'carry', atmosphere: 'carry', motion: 'carry', sfx: 'carry', buildFirst: 'carry', visualBuild: 'carry',
-  shots: 'drop', poi: 'drop', builtWhileConverting: 'drop', tourLayout: 'drop',
+  shots: 'drop', poi: 'drop', builtWhileConverting: 'drop', tourLayout: 'drop', story: 'drop',
 };
 export const DIRECTION_KEYS = Object.keys(DIRECTION_CARRY) as (keyof ProjectDirection)[];
 const carries = (k: keyof ProjectDirection) => DIRECTION_CARRY[k] === 'carry';

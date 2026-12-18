@@ -12,6 +12,7 @@ describe('media-scene templates', () => {
       ['exploded-view', 'Exploded View'], // 템플릿 개편 S3 (플래그 뒤 — listed: 'v3')
       ['infinite-loop', 'Infinite Loop'], // S4
       ['satisfying-build-v2', 'Satisfying Build'], // S10
+      ['build-story', 'Build Story'], // S14
       ['cinematic', 'Cinematic'], // S9
       ['detail-edit', 'Detail Edit'], // S12
       ['instructions-promo', 'Instructions Teaser'], // S13 (옛 Instructions Promo와 이름이 겹치지 않는다)
