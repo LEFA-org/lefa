@@ -12,6 +12,7 @@ build/
 .storage-e2e/
 .e2e-artifacts/
 .perf/
+packages/viewer/.baseline/
 
 # oh-my-claudecode working state
 .omc/
