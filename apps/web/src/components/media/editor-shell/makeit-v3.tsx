@@ -196,7 +196,7 @@ function MotionBody({ sh }: { sh: Shell }) {
         <div className="lf-v3-rec-row" data-testid="mi-recommended">
           <span className="lf-caption">{rec ? <><Info size={14} aria-hidden />{t('Recommended: {list}', { list: rec })}</> : null}</span>
           <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} disabled={!chosen} data-testid="motion-reset"
-            onClick={() => { const r = ed.apply((x) => { let y = x; for (const op of [(z: ProjectSnapshot) => applyFeel(z, null), (z: ProjectSnapshot) => setVariant(z, null), (z: ProjectSnapshot) => applyAtmosphere(z, null)]) { const o = op(y); if (o.ok) y = o.snapshot; } return { ok: true, snapshot: y }; }); if (r.ok) done(t('Back to the template’s look and moves')); }}>{t('Reset')}</Button>
+            onClick={() => { const r = ed.apply((x) => { let y = x; for (const op of [(z: ProjectSnapshot) => applyFeel(z, null), (z: ProjectSnapshot) => setVariant(z, null), (z: ProjectSnapshot) => applyAtmosphere(z, null)]) { const o = op(y); if (o.ok) y = o.snapshot; } return { ok: true, snapshot: y }; }); if (r.ok) done(t('Back to the template’s look and moves')); }}>{t.ctx('Reset', 'template')}</Button>
         </div>
       )}
       {hasLoopGroup(sh) && <><hr className="lf-tr-hr" /><LoopBody /></>} {/* Infinite Loop: Variant와 이음새 점검은 S4의 Loop 본문이 맡는다 */}

@@ -23,7 +23,7 @@ export const mediaTplv3Shell: Catalog = {
   Feel: '움직임 느낌', Smooth: '부드럽게', Dynamic: '다이내믹', Aggressive: '강렬하게',
   'Slow, gentle camera moves.': '느리고 부드러운 카메라예요.', 'Lively camera moves.': '활기 있는 카메라예요.', 'Big, fast camera moves.': '크고 빠른 카메라예요.',
   'Feel: {name}': '움직임 느낌: {name}', Variant: '변형', 'Variant: {name}': '변형: {name}', 'This template': '이 템플릿',
-  'Recommended: {list}': '추천: {list}', Reset: '되돌리기', 'Back to the template’s look and moves': '템플릿 원래의 모습과 움직임으로 돌아갔어요',
+  'Recommended: {list}': '추천: {list}', 'Reset|template': '되돌리기', 'Back to the template’s look and moves': '템플릿 원래의 모습과 움직임으로 돌아갔어요',
   'Staged build': '연출용 조립', 'Your file has no build steps, so this shows the look, not the real order. The video does not say so.': '파일에 조립 단계가 없어서, 실제 순서가 아니라 모양만 나와요. 영상에는 이 말이 들어가지 않아요.',
   // Audio
   'Sound effects': '효과음', 'Clicks, whooshes and impacts, made on this device to match each move.': '딸깍, 휙, 쿵 같은 소리를 이 기기에서 움직임에 맞춰 만들어요.', 'Effects volume': '효과음 크기',

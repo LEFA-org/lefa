@@ -60,6 +60,7 @@ export default {
     const project = `/studio/media/projects/${id}`;
 
     // 2. 편집기 위에 뜬다 (ED09): 420px 오른쪽 패널 · 편집기는 어둡게 보인다 · 페이지는 스크롤하지 않고 Start는 화면 안 · 누르는 곳 32px 이상
+    await p.setViewportSize({ width: 1440, height: 900 }); // 패널 크기는 이 뷰포트에서 잰다 (앞 시나리오가 1280 × 800을 남길 수 있다)
     await openExport(p, base, project);
     expect(new URL(p.url()).pathname === `${project}/edit`, `the panel is not over the editor: ${p.url()}`);
     await h1(p).filter({ hasText: title }).waitFor(); // 편집기가 그대로 아래에 있다

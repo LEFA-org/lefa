@@ -2,6 +2,9 @@
 // 그림이 실제 파일이고 재생 표시가 없다(진짜 영상이 없다), 없는 템플릿은 404, sitemap, 한국어, axe(다크 · 라이트, 심각 · 치명 0), 휴대폰 390px에서 가로로 넘치지 않는다.
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 66-media-public (옛 소개 그대로, 템플릿 화면은 404, sitemap에 없음)
 import { AxeBuilder } from '@axe-core/playwright';
+import { TPL_V3 } from '../lib.mjs';
+// 공개 템플릿 목록의 모습: 템플릿 개편(V3) 꺼짐 = 기본 2종 + 레시피 2종, 켬 = 거기에 7종(분해 · 반복 · 조립 · 스토리 · 시네마틱 · 디테일 · 설명서 티저)이 더해진다
+const CARDS = TPL_V3 ? 11 : 4, BUILD = TPL_V3 ? ['Assembly Preview', 'Satisfying Build', 'Build Story'] : ['Assembly Preview'], INSTR = TPL_V3 ? 2 : 1;
 
 // 템플릿 통합 A: 기본 템플릿은 쇼케이스 · 설명서 홍보 (Satisfying Build · Technical Showcase Light는 지웠다 — 옛 주소는 쇼케이스로)
 const SLUGS = ['cinematic-reveal', 'instructions-promo-light'];
@@ -13,6 +16,11 @@ const LOCAL_NAMES = {
   ko: ['시네마틱 쇼케이스', '모델 투어', '설명서 홍보', '조립 미리보기'],
   ja: ['シネマティックショーケース', 'モデルツアー', '説明書プロモ', '組み立てプレビュー'],
 };
+// 템플릿 개편(V3)이 켜지면 7종이 더해진다 (목록 순서: 분해 · 반복 · 조립 · 스토리 · 시네마틱 · 디테일 · 설명서 티저)
+if (TPL_V3) {
+  LOCAL_NAMES.ko.push('분해 뷰', '무한 루프', '차곡차곡 조립', '빌드 스토리', '시네마틱', '디테일 에디트', '설명서 티저');
+  LOCAL_NAMES.ja.push('分解ビュー', '無限ループ', 'コツコツ組み立て', 'ビルドストーリー', 'シネマティック', 'ディテールエディット', '説明書ティーザー');
+}
 const TRADEMARK = {
   en: 'LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.',
   ko: 'LEGO®는 LEGO Group의 상표이며, LEGO Group은 Lefa를 후원하거나 보증하지 않아요.',
@@ -79,22 +87,22 @@ export default {
       await a.getByRole('link', { name: 'See all templates' }).click(); await a.waitForURL(/\/tools\/media\/templates$/);
       expect(await heading(a, 'Pick a place to start'), `the templates headline is “${await h1(a)}”`);
       const cards = a.getByTestId('media-templates').locator('article');
-      expect(await cards.count() === 4, `${await cards.count()} template cards`); // 템플릿 통합 A · B: 기본 2종 + 디렉터 레시피 2종(모델 투어 · 조립 미리보기)
+      expect(await cards.count() === CARDS, `${await cards.count()} template cards (want ${CARDS})`); // 템플릿 통합 A · B: 기본 2종 + 디렉터 레시피 2종(모델 투어 · 조립 미리보기), V3는 7종 더
       const filters = a.getByRole('navigation', { name: 'Filter by purpose' });
       expect(await filters.getByRole('link', { name: 'All', exact: true }).getAttribute('aria-current') === 'true', 'All is not marked');
       await filters.getByRole('link', { name: 'Build', exact: true }).click(); await a.waitForURL(/purpose=build/);
-      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 1);
-      expect(await cards.first().getByRole('heading').innerText() === 'Assembly Preview', 'the Build filter does not show Assembly Preview');
+      await a.waitForFunction((n) => document.querySelectorAll('[data-testid=media-templates] article').length === n, BUILD.length);
+      expect(JSON.stringify(await cards.getByRole('heading').allInnerTexts()) === JSON.stringify(BUILD), `the Build filter shows ${await cards.getByRole('heading').allInnerTexts()} (want ${BUILD})`);
       expect(await filters.getByRole('link', { name: 'Build', exact: true }).getAttribute('aria-current') === 'true', 'the Build chip is not marked');
-      // 'Technical' 칩은 없다 (그 목적의 템플릿을 지웠다)
+      // 'Technical' 칩은 없다 (칩은 쇼케이스 · 빌드 · 설명서 셋뿐이고, V3의 분해 보기는 '전체'에서만 보인다)
       expect(await filters.getByRole('link', { name: 'Technical', exact: true }).count() === 0, 'the Technical chip is still there');
       await filters.getByRole('link', { name: 'All', exact: true }).click(); await a.waitForURL(/\/templates$/);
-      await a.waitForFunction(() => document.querySelectorAll('[data-testid=media-templates] article').length === 4);
+      await a.waitForFunction((n) => document.querySelectorAll('[data-testid=media-templates] article').length === n, CARDS);
       const use = await href(a.getByRole('link', { name: 'Use template: Instructions Promo' }));
       expect(use === `/signup?next=${encodeURIComponent('/studio/media/new?template=instructions-promo-light')}`, `Use template goes to ${use}`);
       // 주소로 바로 열어도 필터가 걸려 있다 (서버가 그린 첫 화면)
       await a.goto(`${base}/tools/media/templates?purpose=instructions`);
-      expect(await cards.count() === 1 && await cards.first().getByRole('heading').innerText() === 'Instructions Promo', 'opening ?purpose=instructions does not filter');
+      expect(await cards.count() === INSTR && await cards.first().getByRole('heading').innerText() === 'Instructions Promo', 'opening ?purpose=instructions does not filter');
       await a.goto(`${base}/tools/media/templates`, { waitUntil: 'networkidle' });
       expect(await trademark(a, 'en'), 'the templates page has no LEGO trademark line');
       const desc = await description(a);
@@ -136,7 +144,7 @@ export default {
         const hop = await a.request.get(`${base}/tools/media/templates/${old}`, { maxRedirects: 0 });
         expect(hop.status() === 301 && /\/tools\/media\/templates\/hero-reveal$/.test(hop.headers().location ?? ''), `the old ${old} address answered ${hop.status()} → ${hop.headers().location}`);
       }
-      for (const old of ['satisfying-build', 'detail-shorts', 'gallery-walk']) expect(!(await sitemap(a)).includes(`/tools/media/templates/${old}`), `the sitemap still lists the retired ${old}`);
+      for (const old of ['satisfying-build', 'detail-shorts', 'gallery-walk']) expect(!(await sitemap(a)).includes(`/tools/media/templates/${old}</loc>`), `the sitemap still lists the retired ${old}`); // 끝까지 맞춘다: satisfying-build-v2(V3)는 옛 satisfying-build와 다른 주소
       const xml = await sitemap(a);
       for (const p of ['/tools/media', '/tools/media/templates', ...SLUGS.map((s) => `/tools/media/templates/${s}`)]) expect(xml.includes(`<loc>${origin}${p}</loc>`), `the sitemap misses ${p}`);
       expect(!errors.length, `page errors: ${errors.join(' | ')}`);

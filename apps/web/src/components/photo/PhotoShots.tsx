@@ -226,7 +226,7 @@ export function PhotoShots(p: PhotoShotsProps) {
             const room = work.room;
             return (
               <div className="lf-psh__many" data-testid="photo-shots-many">
-                <h2 className="lf-phr-side__h">{t('{n} selected', { n: picked.length })}</h2>
+                <h2 className="lf-phr-side__h">{t('{n} photos selected', { n: picked.length })}</h2>
                 <p className="lf-caption">{t('This is the order they’re added to the end of the gallery, from the top.')}</p>
                 <ol className="lf-psh__rows">
                   {picked.map((r, i) => {

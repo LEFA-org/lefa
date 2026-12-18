@@ -188,6 +188,48 @@ describe('Media Lab catalogs', () => {
     }
   });
 
+  // 영어 문장이 키라 어느 파일이든 같은 키를 다른 번역으로 또 정의하면 나중에 합쳐지는 쪽이 조용히 이긴다 (#265: 'Suggested' → 가져오기 화면이 '추천 구도'로 바뀐 사고).
+  // 카탈로그 전체를 서로 견주고, 같은 값으로 겹치는 것은 통과한다. 화면마다 뜻이 다르면 t.ctx(영어, 'photo')처럼 ctx 키로 나눈다.
+  // 아래 허용 목록은 이 검사가 생기기 전부터 있던 겹침이다. 새로 겹치면 목록에 더하지 말고 ctx 키나 다른 영어 문장으로 고친다.
+  const KNOWN_CLASH: Record<string, string> = {
+    // Media 템플릿 v3 (쓰는 자리가 데이터 표라 ctx로 나누려면 템플릿 코드를 건드려야 한다 — 후속)
+    'ko|Vertical': 'media-tplv3-exploded(분해 방향) vs media(9:16 비율 이름)',
+    'ja|Vertical': 'media-tplv3-exploded(분해 방향) vs media(9:16 비율 이름)',
+    'ko|Showcase': 'media-tplv3-gallery(템플릿 용도) vs studio(작품 종류)',
+    'ja|Showcase': 'media-tplv3-gallery(템플릿 용도) vs discover · project · studio(작품 종류)',
+    // 일본어 옛 화면 파일끼리의 겹침 (같은 뜻을 다르게 옮긴 것이 대부분이라 값 통일은 번역 검수 때 같이)
+    'ja|Featured works': 'legacy account vs portfolio', 'ja|Exports': 'legacy analytics vs parts', 'ja|Progress': 'legacy discover/project/studio',
+    'ja|Clear filters': 'legacy discover/import/studio', 'ja|No works yet': 'legacy discover vs studio', 'ja|No posts yet': 'legacy discover vs studio',
+    'ja|Public': 'legacy discover/project/studio', 'ja|Log in to reply': 'legacy discover vs project', 'ja|Try another word or filter.': 'legacy import vs studio',
+    'ja|Select {title}': 'legacy import vs studio', 'ja|Cover': 'legacy import/studio + media-physical-p3', 'ja|Original sources': 'legacy import vs project',
+    'ja|Result': 'import vs media-physical-p3 (physical build result)', 'ja|Elsewhere': 'legacy landing vs studio', 'ja|Linked work': 'legacy project vs studio',
+    'ja|Open|status': 'legacy project vs studio', 'ja|Changes': 'legacy project vs studio', 'ja|{n} removed': 'legacy project vs studio',
+    'ja|Updated': 'legacy project vs studio', 'ja|Not shared': 'legacy project vs studio', 'ja|Pin {n}': 'legacy discover vs project',
+    'ja|Dismiss': 'legacy discover vs studio', 'ja|Step {n} of {total}': 'legacy account vs import', 'ja|Publish a work to feature it on your profile.': 'legacy account vs portfolio',
+  };
+  it('no English key is translated differently in two catalog files (the merge order would silently decide which screen changes)', async () => {
+    for (const lang of ['ko', 'ja'] as const) {
+      const dir = resolve(__dirname, `../../web/src/i18n/${lang}`);
+      const seen = new Map<string, Map<string, string[]>>(); // 키 → 값 → 파일들
+      for (const f of readdirSync(dir).filter((x) => x.endsWith('.ts')).sort()) {
+        const name = f.replace(/\.ts$/, '');
+        const mod = (await import(/* @vite-ignore */ `${dir}/${f}`)) as Record<string, unknown>;
+        for (const val of Object.values(mod)) {
+          if (!val || typeof val !== 'object' || !Object.values(val).every((v) => typeof v === 'string')) continue;
+          for (const [k, v] of Object.entries(val as Catalog)) {
+            const byVal = seen.get(k) ?? new Map<string, string[]>();
+            byVal.set(v, [...(byVal.get(v) ?? []), name]); seen.set(k, byVal);
+          }
+        }
+      }
+      const clash: string[] = []; const stale: string[] = [];
+      for (const [k, byVal] of seen) if (byVal.size > 1 && !KNOWN_CLASH[`${lang}|${k}`]) clash.push(`${lang}: "${k}" — ${[...byVal].map(([v, fs]) => `${fs.join('+')}=${v}`).join(' | ')}`);
+      for (const id of Object.keys(KNOWN_CLASH)) if (id.startsWith(`${lang}|`) && !((seen.get(id.slice(lang.length + 1))?.size ?? 0) > 1)) stale.push(id);
+      expect(clash, `${lang} clash`).toEqual([]);
+      expect(stale, `${lang} KNOWN_CLASH가 이미 풀린 항목 — 목록에서 지운다`).toEqual([]);
+    }
+  });
+
   it('Korean and Japanese have the same Media Lab keys', () => {
     for (const file of Object.keys(FILES.ko)) expect(Object.keys(FILES.ja[file]!).sort()).toEqual(Object.keys(FILES.ko[file]!).sort());
   });
