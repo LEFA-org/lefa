@@ -1,5 +1,37 @@
-// Photo Mode 촬영 화면 (S-D)
+// Photo Mode 촬영 화면 (S-D) · S3 촬영 결과
+// 이미 있는 것(Zoom in · Zoom out · Fit · Add to gallery · Model version)은 그대로 쓴다
 import type { Catalog } from '..';
 
 export const mediaPhotoshootResult: Catalog = {
+  'Photo result': '촬영 결과',
+  'Photo result preview': '촬영 결과 미리보기',
+  'Back to work': '작품으로',
+  'Go back to the work': '작품으로 돌아가기',
+  'Model v{n}': '모델 v{n}',
+  'Size|photo': '크기',
+  'Ratio|photo': '비율',
+  'Shooting|photo': '촬영 중',
+  'Saving|photo': '저장 중',
+  'Saved|photo': '저장됨',
+  'Save failed|photo': '저장 실패',
+  'Shot failed|photo': '촬영 실패',
+  'Cancel shot': '촬영 취소',
+  'The photo is being made. Keep this tab open.': '사진을 만들고 있어요. 이 탭을 열어 둔 채로 기다려 주세요.',
+  'Saving to My shots': '내 촬영 사진에 저장 중',
+  'Saved to My shots': '내 촬영 사진에 저장됐어요',
+  'Could not save to your account': '계정에 저장하지 못했어요',
+  'You can still get the PNG on this device. To use it on your work, save it again.': '이 기기에서 PNG를 받을 수 있어요. 작품에 쓰려면 다시 저장해 주세요.',
+  'Save again': '다시 저장',
+  'Download PNG': 'PNG 다운로드',
+  'Continue shooting': '계속 촬영',
+  'Use as cover|photo': '대표로 사용',
+  'You can’t use it on your work before it is saved. Downloading works right now.': '저장하기 전에는 작품에 쓸 수 없어요. 다운로드는 지금도 돼요.',
+  'Retake at {px}px': '{px}px로 다시 찍기',
+  'Saving works if you retake at {px}px.': '{px}px로 다시 찍으면 저장할 수 있어요.',
+  'Shoot again': '다시 촬영',
+  'Could not make the photo': '사진을 만들지 못했어요',
+  'The device may be low on memory.': '기기 메모리가 부족할 수 있어요.',
+  'Pinch with two fingers to zoom in and look closer.': '두 손가락으로 벌려 확대해서 살펴볼 수 있어요.',
+  'More actions': '더보기',
+  'Photo viewer. Scroll or drag to look around.': '촬영 사진 보기예요. 스크롤하거나 끌어서 살펴볼 수 있어요.',
 };

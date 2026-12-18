@@ -1,0 +1,96 @@
+/* Photo Mode S1 · 촬영 화면 (PRD v1 · IA v1 4 · 7절 · 승인 시안 S1 · S1m): 화면 전체를 덮는다. 색은 ultima 토큰만 — 라이트 · 다크 둘 다 대비를 지킨다 */
+.lf-ph { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--color-bg-canvas, var(--color-bg-surface-1)); color: var(--color-text-primary); min-height: 0; }
+.lf-ph__main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+:where(.lf-ph button) { font: inherit; color: inherit; }
+.lf-ph__top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--color-border-subtle); flex: none; }
+.lf-ph__topl, .lf-ph__topr, .lf-ph__topc { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lf-ph__topr { justify-content: flex-end; }
+.lf-ph__crumb { display: flex; gap: 4px; align-items: baseline; min-width: 0; font-size: 15px; }
+.lf-ph__crumbback { color: var(--color-text-secondary); white-space: nowrap; }
+.lf-ph__crumbback i { font-style: normal; padding: 0 4px; }
+.lf-ph__badge { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 8px; border-radius: 6px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); font-size: 12px; }
+.lf-ph__icon, .lf-ph__text, .lf-ph__tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+.lf-ph__text, .lf-ph__tool { border-color: var(--color-border-subtle); padding: 0 14px; font-size: 14px; }
+.lf-ph__icon:hover:not(:disabled), .lf-ph__text:hover:not(:disabled), .lf-ph__tool:hover:not(:disabled) { background: var(--color-bg-surface-2); }
+.lf-ph__text[data-on], .lf-ph__tool[aria-pressed='true'] { background: var(--color-text-primary); color: var(--color-bg-surface-1); border-color: var(--color-text-primary); }
+.lf-ph button:disabled { opacity: .45; cursor: not-allowed; }
+.lf-ph button:focus-visible, .lf-ph [tabindex='0']:focus-visible { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
+.lf-ph__aspect { min-width: 140px; }
+.lf-ph__aspect--m { display: none; }
+
+.lf-ph__body { display: flex; flex: 1; min-height: 0; }
+.lf-ph__stagewrap { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 16px 16px 0; gap: 12px; }
+.lf-ph__stage { position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--color-bg-surface-2); }
+.lf-ph__canvas { position: absolute; inset: 0; }
+.lf-ph__canvas canvas { display: block; width: 100%; height: 100%; }
+.lf-ph__mask { position: absolute; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); outline: 1px solid rgba(255, 255, 255, .9); }
+.lf-ph__guides { position: absolute; pointer-events: none; }
+.lf-ph__guides i { position: absolute; background: rgba(255, 255, 255, .7); mix-blend-mode: difference; }
+.lf-ph__guides i:nth-child(1) { left: 33.333%; top: 0; bottom: 0; width: 1px; }
+.lf-ph__guides i:nth-child(2) { left: 66.666%; top: 0; bottom: 0; width: 1px; }
+.lf-ph__guides i:nth-child(3) { top: 33.333%; left: 0; right: 0; height: 1px; }
+.lf-ph__guides i:nth-child(4) { top: 66.666%; left: 0; right: 0; height: 1px; }
+.lf-ph__state { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; text-align: center; padding: 16px; }
+.lf-ph__chips { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 0 12px; pointer-events: none; }
+.lf-ph__chip { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; min-height: 36px; padding: 6px 14px; border-radius: 999px; background: rgba(24, 24, 27, .88); color: #f4f4f5; font-size: 13px; }
+.lf-ph__chip button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -6px 0; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .24); border-radius: 999px; background: rgba(255, 255, 255, .1); color: #fff; cursor: pointer; }
+.lf-ph__chip--hint { pointer-events: none; }
+.lf-ph__chip--warn { background: #7a4a00; }
+.lf-ph__tools { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; flex: none; }
+.lf-ph__panel { flex: none; width: 360px; border-left: 1px solid var(--color-border-subtle); display: flex; flex-direction: column; min-height: 0; background: var(--color-bg-surface-1); }
+
+.lf-ph__bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 10px 16px 14px; border-top: 1px solid var(--color-border-subtle); margin-top: 12px; }
+.lf-ph__comps { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lf-ph__cap { font-size: 12px; color: var(--color-text-secondary); }
+.lf-ph__comps ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; align-items: stretch; overflow-x: auto; }
+.lf-ph__comps li { flex: none; }
+.lf-ph__comps li button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; font-size: 12px; color: var(--color-text-secondary); }
+.lf-ph__comps li button:hover:not(:disabled) { color: var(--color-text-primary); }
+.lf-ph__thumb { display: block; width: 110px; aspect-ratio: 1.6; border-radius: 8px; overflow: hidden; background: var(--color-bg-surface-2); border: 1px solid var(--color-border-subtle); }
+.lf-ph__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-ph__comps li button.lf-ph__more { font-size: 20px; color: var(--color-text-primary); width: 52px; min-width: 44px; height: 70px; border: 1px solid var(--color-border-subtle) !important; border-radius: 8px; font-size: 18px; }
+.lf-ph__shutterwrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.lf-ph__shutter { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 160px; min-height: 56px; border: 0; border-radius: 12px; background: var(--color-text-primary); color: var(--color-bg-surface-1); font-size: 16px; font-weight: 600; cursor: pointer; }
+.lf-ph__size { font-size: 12px; color: var(--color-text-secondary); }
+.lf-ph__recent { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.lf-ph__rthumb { width: 62px; aspect-ratio: 1.3; border-radius: 6px; overflow: hidden; border: 1px solid var(--color-border-subtle); }
+.lf-ph__rthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-ph__count { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border-subtle); border-radius: 8px; font-size: 14px; }
+
+.lf-ph__result { position: fixed; inset: 0; z-index: 61; }
+
+/* 휴대폰 세로 (S1m): 위에 뒤로 · 제목 · 설정, 가운데 뷰어, 도구 줄 + 화면비, 추천 구도 가로 목록, 아래 촬영 버튼 */
+@media (max-width: 640px) {
+  .lf-ph__top { grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 56px; padding: 8px 12px; row-gap: 4px; }
+  .lf-ph__topc { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+  .lf-ph__topc .lf-ph__text span { display: none; }
+  .lf-ph__topl { grid-column: 1; }
+  .lf-ph__topr { grid-column: 2; grid-row: 1; }
+  .lf-ph__topr .lf-ph__aspect { display: none; }
+  .lf-ph__topr .lf-ph__text--set span { display: none; }
+  .lf-ph__crumbback, .lf-ph__badge { display: none; }
+  .lf-ph__body { flex-direction: column; position: relative; }
+  .lf-ph__stagewrap { padding: 8px 12px 0; }
+  .lf-ph__tools { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; align-items: center; }
+  .lf-ph__aspect--m { display: block; margin-left: auto; min-width: 150px; flex: none; }
+  .lf-ph__tool span { display: none; }
+  .lf-ph__tool { padding: 0; width: 44px; }
+  .lf-ph__panel { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 62%; z-index: 3; border-left: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .3); }
+  .lf-ph__bar { grid-template-columns: 1fr; gap: 8px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); margin-top: 8px; }
+  .lf-ph__comps { order: 1; }
+  .lf-ph__shutterwrap { order: 2; flex-direction: row; justify-content: center; gap: 12px; }
+  .lf-ph__recent { order: 3; justify-content: center; }
+  .lf-ph__shutter { min-width: 72px; width: 72px; height: 72px; border-radius: 50%; }
+  .lf-ph__shutter span { display: none; }
+  .lf-ph__thumb { width: 96px; }
+  .lf-ph__size { position: absolute; left: -9999px; }
+}
+/* 가로 화면 · 낮은 높이: 구도 목록을 접고 촬영 버튼을 오른쪽에 둔다 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .lf-ph__top { height: 48px; }
+  .lf-ph__bar { grid-template-columns: 1fr auto; padding: 6px 12px; margin-top: 4px; }
+  .lf-ph__comps { display: none; }
+  .lf-ph__recent { justify-content: flex-start; }
+  .lf-ph__shutter { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .lf-ph * { transition: none !important; animation: none !important; } }

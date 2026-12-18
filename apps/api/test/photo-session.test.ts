@@ -119,3 +119,30 @@ describe('촬영 진행 상태 (S3)', () => {
     expect(hasUnsavedShot({ kind: 'save_failed', message: 'x', retryMaxLongSide: null })).toBe(true);
   });
 });
+
+import { isPrintedPart, keyToMove, orbitBy, panBy } from '../src/lib/photo';
+describe('키보드 구도 조작 (photo-keys)', () => {
+  it('방향키 = 회전, Shift+방향키 = 이동, +/- = 줌, 그 밖의 키 · 단축키는 무시', () => {
+    expect(keyToMove({ key: 'ArrowLeft' })).toMatchObject({ kind: 'orbit' });
+    expect(keyToMove({ key: 'ArrowUp', shiftKey: true })).toEqual({ kind: 'pan', right: 0, up: 1 });
+    expect(keyToMove({ key: '+' })).toMatchObject({ kind: 'zoom', factor: expect.any(Number) });
+    expect((keyToMove({ key: '-' }) as { factor: number }).factor).toBeGreaterThan(1);
+    expect(keyToMove({ key: 'a' })).toBeNull(); expect(keyToMove({ key: 'ArrowLeft', metaKey: true })).toBeNull();
+  });
+  it('회전해도 보는 점까지의 거리가 같고 위아래는 수직을 넘지 않는다', () => {
+    const t: [number, number, number] = [0, 10, 0], p: [number, number, number] = [100, 10, 0];
+    const q = orbitBy(p, t, 30, 0);
+    expect(Math.hypot(q[0], q[1] - 10, q[2])).toBeCloseTo(100, 6); expect(q[2]).not.toBeCloseTo(0, 2);
+    const top = orbitBy(p, t, 0, 400); expect(top[1] - 10).toBeLessThan(100); expect(Math.hypot(top[0], top[1] - 10, top[2])).toBeCloseTo(100, 6);
+  });
+  it('이동은 카메라와 보는 점을 같이 옮긴다 (거리 · 방향 그대로)', () => {
+    const t: [number, number, number] = [0, 0, 0], p: [number, number, number] = [0, 0, 100];
+    const m = panBy(p, t, 1, 0);
+    expect(m.target[0]).toBeGreaterThan(0); expect(m.position[0] - m.target[0]).toBeCloseTo(0, 9); expect(m.position[2] - m.target[2]).toBeCloseTo(100, 9);
+    expect(panBy(p, t, 0, 1).target[1]).toBeGreaterThan(0);
+  });
+  it('인쇄 부품 이름을 알아본다', () => {
+    for (const d of ['3626bp01', '973p90', '3068bpb0001', '2431pr0010', '98138p0n']) expect(isPrintedPart(d)).toBe(true);
+    for (const d of ['3001', '3004', '30374', '4073', 'x1234.dat']) expect(isPrintedPart(d)).toBe(false);
+  });
+});

@@ -15,7 +15,10 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { BuildLogCard } from '@/components/studio/BuildLogCard';
+import { PhotoMode } from '@/components/photo/PhotoMode';
+import { usePhotoResults } from '@/components/photo/usePhotoResults';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
+import type { CameraState } from '@lefa/viewer';
 import { EDGE_LABEL } from '@/components/EdgesControl';
 import { isEdgeMode } from '@lefa/viewer/edge-look';
 import { InstructionsVersions } from '@/components/guide/InstructionsVersions';
@@ -66,8 +69,10 @@ function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
 
 /** 탭만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다 */
 export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
-  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); return q.toString(); };
-  if (!formMethod && currentUrl.pathname === nextUrl.pathname && currentUrl.searchParams.get('tab') !== nextUrl.searchParams.get('tab') && rest(currentUrl) === rest(nextUrl)) return false;
+  // 탭 · 촬영 화면(mode=photo)만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다
+  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); q.delete('mode'); return q.toString(); };
+  const moved = (k: string) => currentUrl.searchParams.get(k) !== nextUrl.searchParams.get(k);
+  if (!formMethod && currentUrl.pathname === nextUrl.pathname && (moved('tab') || moved('mode')) && rest(currentUrl) === rest(nextUrl)) return false;
   return defaultShouldRevalidate;
 }
 
@@ -83,7 +88,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 export default function EditProject() {
   const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
-  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2;
+  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode;
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
   const [touring, setTouring] = useState(false);
   useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,6 +112,12 @@ export default function EditProject() {
   const sp = useSearchParams(); const path = usePathname();
   const asked = sp.get('tab');
   const tab: TabKey = TABS.find(([k]) => k === asked)?.[0] ?? 'overview';
+  // Photo Mode (PHOTO_MODE): 촬영 화면은 이 화면의 같은 상태다 (?tab=showcase&mode=photo). 꺼져 있으면 mode를 무시하고 옛 화면 그대로. 주소를 열어도 촬영 · 저장은 실행되지 않는다
+  const entryCam = useRef<CameraState | null>(null);
+  const photoOpen = photoOn && tab === 'showcase' && sp.get('mode') === 'photo' && !!sel?.capabilities?.view3d;
+  const photoUrl = (on: boolean) => { const q = new URLSearchParams(sp); q.set('tab', 'showcase'); if (on) q.set('mode', 'photo'); else q.delete('mode'); return `${path}?${q}`; };
+  const openPhoto = () => { entryCam.current = stage.current?.camera() ?? null; router.push(photoUrl(true), { scroll: false }); };
+  const photoStats = usePhotoResults(p.id, photoOn && !!sel?.capabilities?.view3d);
   const goTab = (k: string) => {
     if (k === tab) return;
     const q = new URLSearchParams(sp); if (k === 'overview') q.delete('tab'); else q.set('tab', k);
@@ -284,6 +295,10 @@ export default function EditProject() {
       <form id={FORM} ref={form} onSubmit={(e) => { e.preventDefault(); saveAll(); }} hidden />
       {guard.dialog}
       {/* 이미 이 작품에 편집 작업이 있으면 (FT-IA-C2): 이어서 할지 새로 할지 — 둘 다 이 탭을 저장한 뒤 간다 */}
+      {photoOpen && sel && (
+        <PhotoMode workId={p.id} workTitle={p.title} revisionId={sel.id} revisionNumber={sel.number} entryCamera={entryCam.current ?? sel.camera ?? null} hasCover={!!draftCover} edges={previewEdges}
+          onExit={() => { router.push(photoUrl(false), { scroll: false }); photoStats.refresh(); }} />
+      )}
       <Dialog open={!!asking} onOpenChange={(o) => { if (!o) setAsking(null); }} size="sm" title={t('{name} already has an edit job', { name: asking?.name ?? '' })}
         description={t('Continue where you left off, or start a new edit from the original photo. We save this tab before Media Lab opens.')}
         footer={<>
@@ -380,6 +395,10 @@ export default function EditProject() {
       {/* ── 사진·3D (Studio IA v2 · FT-IA-A1 ~ AM3 · WE02 · WE06): 고른 자료의 큰 미리보기 | 전시 자료 목록. 3D 모델을 고르면 3D 미리보기 · 버전 | 방문자용 3D 표시 */}
       <div {...panel('showcase')}>
         <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`} pick={pick} onMediaLab={mediaV2 ? editInMedia : undefined}
+          modelNote={photoOn && photoStats.count > 0 ? t('Shots {n}', { n: photoStats.count }) : null}
+          photoHint={photoOn ? (sel?.capabilities?.view3d
+            ? <p className="lf-caption lf-row" style={{ gap: 6 }} data-testid="photo-hint"><Camera size={14} aria-hidden />{t(draftCover ? 'Your cover stays as it is. Photos you take can join the gallery or replace the cover later.' : 'Turn the model to a good angle and press Shoot from this angle. You can use the photo as the cover.')}</p>
+            : busy ? <p className="lf-caption lf-row" style={{ gap: 6 }} data-testid="photo-hint"><Camera size={14} aria-hidden />{t('You can take photos of the model here once it’s ready.')}</p> : null) : null}
           model={sel ? { number: sel.number, status: 'ready', current: sel.isCurrent, next: latest && latest.id !== sel.id && latest.status !== 'ready' && latest.number > sel.number ? { number: latest.number, failed: latest.status === 'failed' } : null }
             : latest ? { number: latest.number, status: latest.status, current: latest.isCurrent } : null}
           addModel={versions.length === 0 ? <ModelUpload projectId={p.id} first button={own.length ? 'secondary' : 'primary'} /> : null}
@@ -396,6 +415,9 @@ export default function EditProject() {
                 }}><Camera size={14} />{t('Use this view as cover')}</button>
               </ModelPreview>
               <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. Use this view as cover saves a picture; the model doesn’t change.')}</p>
+              {photoOn && <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+                <Button variant="primary" leadingIcon={<Camera size={16} />} onClick={openPhoto} data-testid="photo-open">{t(draftCover ? 'Take more photos' : 'Shoot from this angle')}</Button>
+              </div>}
             </div>
           ) : (
             <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span>

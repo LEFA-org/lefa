@@ -6,3 +6,5 @@ export * from './photo-output';
 export * from './photo-frame';
 export * from './photo-compose';
 export * from './photo-session';
+export * from './photo-ui-config';
+export * from './photo-keys';
