@@ -2,10 +2,11 @@
 // 동시에 나는 부품 수 상한, Final Click이 마지막 도착(효과음과 같은 시각) · 직전의 정적, 연출용 순서(orderSource), 단계 없는 모델, 플래그 꺼짐(옛 목록) 동등성
 import { describe, expect, it } from 'vitest';
 import { BUILD_CONFIG } from '../src/lib/media-build-config';
+import { DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { MOTION_CONFIG } from '../src/lib/media-motion-config';
 import {
-  BUILD_VARIANTS, MEDIA_TEMPLATES, arrivalFrames, buildFrames, audioEvents, buildProjectFromTemplate, buildTiming, buildTracks, evaluate, findTemplate, listedTemplates, modelInfoOf, sortedScenes,
-  templateMetaOf, validateSnapshot, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
+  BUILD_VARIANTS, MEDIA_TEMPLATES, arrivalFrames, bigLast, buildElevationDeg, buildFrames, buildOrder, audioEvents, buildProjectFromTemplate, buildTiming, buildTracks, evaluate, findTemplate, listedTemplates, modelInfoOf, sortedScenes,
+  partSizes, templateMetaOf, validateSnapshot, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
 const SLUG = 'satisfying-build-v2' as const;
@@ -97,7 +98,7 @@ describe('Satisfying Build: the twelve seconds', () => {
     expect(flying(s, ctx, 0).length).toBe(0); expect(hidden(s, ctx, 0)).toBe(0); // 처음 프레임 = 완성 모델
     expect(flying(s, ctx, Math.round(0.45 * fps)).length).toBeGreaterThan(HOUSE.instances.length * 0.9); // 순식간에 모두 나가 있다 (0.7초 안)
     expect(hidden(s, ctx, hideAt - 1)).toBe(0); expect(hidden(s, ctx, hideAt + 1)).toBe(HOUSE.instances.length); // 그 뒤로는 돌아오는 부품을 가린다
-    expect(hidden(s, ctx, bs.durationFrames - 1)).toBe(HOUSE.instances.length); expect(hidden(s, ctx, bs.durationFrames)).toBe(HOUSE.instances.length); // Build가 시작해도 아직 안 놓인 부품은 숨어 있다
+    expect(hidden(s, ctx, bs.durationFrames - 1)).toBe(HOUSE.instances.length); expect(hidden(s, ctx, bs.durationFrames)).toBeGreaterThanOrEqual(HOUSE.instances.length - BUILD_CONFIG.start.parts); // Build가 시작해도 아직 안 놓인 부품은 숨어 있다 (첫 브릭은 이 프레임에 날기 시작한다 — Burst 뒤 빈 무대를 줄인다)
     expect(first).toBeGreaterThan(bs.durationFrames); expect(first / fps).toBeLessThan(2.2); expect(first / fps).toBeGreaterThan(1.5); // 첫 브릭: Start 구간 (≈2초)
   });
 
@@ -236,5 +237,59 @@ describe('Satisfying Build: not every part moves the same way', () => {
     const plan = buildTracks(synthetic({ n: BUILD_CONFIG.maxTargetIds + 5 }), 'rain', 'balanced', 300); expect(plan.simple).toBe(true);
     expect(plan.tracks.filter((a) => a.kind === 'assemble')).toHaveLength(1); expect(plan.tracks.find((a) => a.kind === 'assemble')!.targetIds).toEqual([]);
     const none = buildTracks(null, 'rain', 'balanced', 300); expect(none.simple).toBe(true);
+  });
+});
+
+describe('Satisfying Build: part sizes and the empty beat (polish)', () => {
+  /** 부품 무게(weight_g)가 있는 합성 모델: 부품 종류 0은 아주 가볍고(0.5 g) 종류 3은 무겁다(12 g) — 위쪽(순서의 끝)에 가벼운 부품이 많고 무거운 부품이 몇 개 섞여 있다 */
+  const weighted = (): ModelInfo => {
+    const list: ModelInstanceInfo[] = []; for (let i = 0; i < 160; i++) list.push({ id: `w${i}`, submodel: 1, color: 71, part: i % 7 === 0 ? 3 : i % 2 ? 2 : 0, transform: at(-160 + (i % 12) * 20, 8 + Math.floor(i / 12) * 9.6, -50 + (i % 5) * 20) });
+    const parts = [{ designation: '3005', name: 'Brick 1 x 1', weight_g: 0.5 }, { designation: '3024', name: 'Plate 1 x 1', weight_g: 0.3 }, { designation: '3003', name: 'Brick 2 x 2', weight_g: 2 }, { designation: '3033', name: 'Plate 6 x 10', weight_g: 12 }];
+    return modelInfoOf({ min: [-170, 0, -60], max: [170, 170, 60] }, list, { parts });
+  };
+  it('partSizes reads weight_g, and is null when most parts have no weight (the old order is kept)', () => {
+    expect(partSizes(HOUSE)).toBeNull(); expect(partSizes(null)).toBeNull();
+    const w = weighted(); const size = partSizes(w)!; expect(size).not.toBeNull();
+    expect(size(w.instances.find((i) => i.part === 3)!.id)).toBe(12);
+  });
+
+  it('bigLast moves the biggest k of the tail window to the end in their own order, and leaves the rest alone', () => {
+    const size = (id: string) => ({ a: 1, b: 9, c: 2, d: 8, e: 1, f: 1 }[id] ?? 1);
+    expect(bigLast(['x', 'a', 'b', 'c', 'd', 'e', 'f'], 2, 5, size)).toEqual(['x', 'a', 'c', 'e', 'f', 'b', 'd']);
+    expect(bigLast(['a', 'b'], 2, 5, size)).toEqual(['a', 'b']); expect(bigLast(['a', 'b', 'c'], 0, 5, size)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('with part weights, Slow Down and Final Click are the biggest parts of the top of the build, and bigger parts fly longer', () => {
+    const w = weighted(); const size = partSizes(w)!; const frames = buildFrames(360, 30)[1];
+    const tracks = buildTracks(w, 'rain', 'balanced', frames).tracks; const slow = tracks.filter((t) => t.id.includes('-slow-')); const fin = tracks.find((t) => t.id.endsWith('-final'))!;
+    const tail = [...slow.map((t) => t.targetIds![0]!), fin.targetIds![0]!]; expect(tail).toHaveLength(BUILD_CONFIG.slow.parts + 1);
+    const order = buildOrder(w, 'rain', 42).ids; const window = order.slice(-Math.max(tail.length, Math.round(order.length * BUILD_CONFIG.size.tailShare)));
+    const rest = window.filter((id) => !tail.includes(id)); expect(rest.length).toBeGreaterThan(0);
+    expect(Math.min(...tail.map(size))).toBeGreaterThanOrEqual(Math.max(...rest.map(size)));
+    const flights = slow.map((t) => ({ size: size(t.targetIds![0]!), dur: t.durationFrames })).sort((x, y) => x.size - y.size);
+    expect(flights.at(-1)!.size).toBeGreaterThan(flights[0]!.size); expect(flights.at(-1)!.dur).toBeGreaterThan(flights[0]!.dur); // 가장 큰 부품이 가장 작은 부품보다 오래 난다
+  });
+
+  it('no part weights: the order and the arrivals are exactly what they were', () => {
+    const plain = buildTracks(HOUSE, 'rain', 'balanced', buildFrames(360, 30)[1]).tracks; const again = buildTracks(HOUSE, 'rain', 'balanced', buildFrames(360, 30)[1]).tracks;
+    expect(plain).toEqual(again); expect(partSizes(HOUSE)).toBeNull();
+  });
+
+  it('the first brick starts flying on the first frame of the Build scene, so the stage is not left empty after the Burst', () => {
+    const { snapshot: s, ctx } = build(); const b = buildScene(s);
+    expect(BUILD_CONFIG.start.arriveS[0]).toBeGreaterThanOrEqual(BUILD_CONFIG.start.flightS - 1e-9);
+    expect(flying(s, ctx, b.startFrame).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Satisfying Build: Complete framing for tall models (polish)', () => {
+  const tall = (): ModelInfo => { // 키 큰 모델: 가로 40 × 세로 200 (너비/높이 < tallBelow)
+    const list: ModelInstanceInfo[] = []; for (let i = 0; i < 100; i++) list.push({ id: `t${i}`, submodel: 1, color: 71, part: i % 4, transform: at(-20 + (i % 4) * 12, 10 + Math.floor(i / 4) * 8, (i % 3) * 10) });
+    return modelInfoOf({ min: [-25, 0, -15], max: [25, 210, 25] }, list, { parts: PARTS });
+  };
+  it('a tall model stands smaller in Complete (completeFill) so its top is not on the edge; a wide one keeps the normal size', () => {
+    const complete = (m: ModelInfo) => sortedScenes(build({ model: m }).snapshot.scenes).at(-1)!.cameraTrack.options.fill;
+    expect(buildElevationDeg(tall())).toBe(BUILD_CONFIG.camera.elevationDeg.tall); expect(complete(tall())).toBe(BUILD_CONFIG.camera.completeFill);
+    expect(complete(HOUSE)).toBe(DIRECTION_CONFIG.fill.target); expect(BUILD_CONFIG.camera.completeFill).toBeLessThan(DIRECTION_CONFIG.fill.target);
   });
 });

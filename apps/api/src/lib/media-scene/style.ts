@@ -154,13 +154,12 @@ export function repaintLook(s: ProjectSnapshot, from: { background: MediaBackgro
     const lighting = replaceCustom || sameLighting(env.lighting, from.lighting) ? { ...to.lighting } : env.lighting;
     return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { background, lighting } };
   });
-  if (scenes.every((sc, i) => sc === s.scenes[i])) return s;
-  // 배경이 밝아지거나 어두워지면 템플릿 글자색(흰색 · 검정)도 새 배경에 맞춘다 — Midnight에서 검은 글자가 묻히지 않게 (사람이 고른 글자색은 그대로: readableOn)
-  const ordered = sortedScenes(scenes);
-  const bgAt = (frame: number) => (ordered.find((sc) => frame < sc.startFrame + sc.durationFrames) ?? ordered.at(-1)!).environment.background;
+  if (scenes.every((sc, i) => sc === s.scenes[i])) return { ...s, scenes };
+  // 배경이 바뀌었으면 템플릿 글자색(흰색 · 검정)도 그 배경에 맞춘다 — 밝은 Mood(Pure)가 어두운 템플릿 배경 위의 흰 글자를 그대로 두면 제목이 안 보였다. 사람이 고른 다른 색은 그대로 (readableOn)
+  const list = sortedScenes(scenes); const bgAt = (f: number): MediaBackground | null => (list.find((sc) => f < sc.startFrame + sc.durationFrames) ?? list.at(-1))?.environment.background ?? null;
   const tracks = s.tracks.map((t) => {
-    if (t.type !== 'text' || t.locked) return t;
-    const clips = t.clips.map((c) => (c.locked ? c : readableOn(c, bgAt(c.startFrame))));
+    if (t.type !== 'text') return t;
+    const clips = t.clips.map((c) => { const bg = bgAt(c.startFrame); return bg ? readableOn(c, bg) : c; });
     return clips.every((c, i) => c === t.clips[i]) ? t : { ...t, clips };
   });
   return { ...s, scenes, tracks };

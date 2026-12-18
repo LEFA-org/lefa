@@ -30,7 +30,7 @@ export function paintStill(canvas: HTMLCanvasElement, from: SceneFrame, o: { vie
   }
   const view = from.kind === 'model' && o.viewer ? sceneFrameView(from) : null;
   if (view && o.viewer) {
-    o.viewer.showSceneFrame(view); o.viewer.renderer.render(o.viewer.scene, o.viewer.camera);
+    o.viewer.showSceneFrame(view); o.viewer.renderFrame();
     c.drawImage(o.viewer.renderer.domElement, 0, 0, size.width, size.height);
   }
 }

@@ -1,7 +1,7 @@
 // Media Lab 템플릿 개편 S2 (순수): Make it yours의 Mood · Feel · Variant · 효과음 연산 (look-motion) —
 // 고른 값만 저장하고, 템플릿을 바꿔도 남고, 안 고르면 direction에 아무것도 없고, 템플릿이 추천한 값은 장면에만 구워진다.
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildProjectFromTemplate, MEDIA_TEMPLATES, type MediaTemplateSlug, type ProjectSnapshot } from '../src/lib/media-scene';
+import { TEMPLATE_TEXT_COLOR, buildProjectFromTemplate, MEDIA_TEMPLATES, type MediaTemplateSlug, type ProjectSnapshot } from '../src/lib/media-scene';
 import { PUBLIC_ATMOSPHERES, applyAtmosphere, applyFeel, atmosphereConflicts, atmosphereOf, effectiveAtmosphere, effectiveFeel, feelOf, setSfx, setVariant, sfxOf, variantOf, variantsOf } from '../src/lib/media-scene/look-motion';
 import { applyStyle, previewTemplateSwitchStyled, styleConflicts, styleOf } from '../src/lib/media-scene/style';
 import { STYLE_CONFIG } from '../src/lib/media-direction-config';
@@ -32,6 +32,14 @@ describe('Mood (direction.atmosphere)', () => {
     expect(back.scenes.map((x) => x.environment)).toEqual(s0.scenes.map((x) => x.environment));
     expect(back.direction).toBeUndefined(); // 아무것도 안 고른 것과 같다
     expect(applyAtmosphere(s0, 'nope' as never).ok).toBe(false);
+  });
+
+  it('a light mood turns the template’s white text dark (and back), so the title stays readable; a colour the person picked stays', () => {
+    const s0 = build('satisfying-build-v2'); const colors = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => c.textStyle?.color));
+    expect(new Set(colors(s0))).toEqual(new Set([TEMPLATE_TEXT_COLOR.dark]));
+    const pure = ok(applyAtmosphere(s0, 'pure', { store: false })); expect(bgs(pure)).toEqual(['studio_light']); expect(new Set(colors(pure))).toEqual(new Set([TEMPLATE_TEXT_COLOR.light]));
+    const mine: ProjectSnapshot = { ...s0, tracks: s0.tracks.map((t, i) => (t.type === 'text' && i === s0.tracks.findIndex((x) => x.type === 'text') ? { ...t, clips: t.clips.map((c) => ({ ...c, textStyle: { ...c.textStyle!, color: '#ff0000' } })) } : t)) };
+    expect(colors(ok(applyAtmosphere(mine, 'pure'))).filter((c) => c === '#ff0000').length).toBeGreaterThan(0);
   });
 
   it('a background or light the person set by hand is a conflict (asked first); "keep mine" leaves it, "use the mood\'s" replaces it', () => {

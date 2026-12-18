@@ -109,7 +109,8 @@ export function editPoseAt(s: ProjectSnapshot, target: { sceneId: string; side: 
  */
 export function editingFrame(ev: FrameState, pose: CameraPose, bounds: Bounds): FrameState {
   if (ev.kind !== 'model' || !ev.camera) return ev;
-  return { ...ev, transition: null, camera: { ...ev.camera, ...pose, ...clipPlanes(pose, bounds) } };
+  const { lens: _lens, ...cam } = ev.camera; void _lens; // 렌즈(초점 · 속도 블러)는 원래 자세의 값이라 손으로 옮긴 시점에는 맞지 않는다 — 편집 중에는 끈다
+  return { ...ev, transition: null, camera: { ...cam, ...pose, ...clipPlanes(pose, bounds) } };
 }
 
 /** 그 시점의 카메라 자세 (편집 중 미리보기 — 쓰지 못하는 시점이어도 그 자세 그대로 보인다) */

@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type
 import type { PartsFile } from '@lefa/model-package';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
+import { LENS_CONFIG } from '@api/lib/media-lens-config';
 import { LIGHT_KEY_CONFIG } from '@api/lib/media-light-key-config';
 import { transitionMix } from '@api/lib/media-export/render-plan';
 import type { ProjectDetail } from '@api/lib/media-projects';
@@ -124,8 +125,9 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
       }
     }
     if (v) v.setShadowStep(LIGHT_KEY_CONFIG.shadowStepDeg.preview); // 조명 키프레임으로 빛이 움직일 때 그림자 지도를 다시 그리는 최소 변화 (미리보기만 — 내보내기는 0)
+    if (v) v.setLensPolicy({ enabled: !(playing && LENS_CONFIG.preview.mode === 'still') }); // 렌즈 효과(S11): 설정이 'still'이면 재생 중에는 끈다 (느린 기기 — 내보내기는 늘 켠다)
     if (v && view) v.showSceneFrame(view);
-  }, [fs, model, late]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fs, model, late, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const vp = useViewport({ viewer: model?.loaded.viewer ?? null, host, snapshot, fs, bounds: model?.info.bounds ?? null, ...(edit ? { edit } : {}), playing });
 
   if (!fs) return null;

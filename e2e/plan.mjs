@@ -156,3 +156,4 @@ ORDER.push('182-media-tpl-build'); Object.assign(NEEDS, { '182-media-tpl-build':
 ORDER.push('189-media-tpl-instructions'); Object.assign(NEEDS, { '189-media-tpl-instructions': [] });
 // Media Lab 템플릿 개편 S9 · Cinematic (MEDIA_TEMPLATES_V3): 카드 → 18초(프레임 0~539) · First glimpse로 시작 Hero reveal · Signature로 끝 · 조립 장면 없음 · 첫 프레임이 Hero reveal보다 어둡다 · Mood 셋(DB의 direction.atmosphere)이 배경 · 후처리 · 미리보기 그림을 바꾼다 · 내보내기 mp4 18초 + 효과음 소리 트랙 · axe 라이트/다크 · 휴대폰 390px (공유 계정의 E2E Car로)
 ORDER.push('181-media-tpl-cinematic'); Object.assign(NEEDS, { '181-media-tpl-cinematic': ['03-signup', '10-upload-publish'] });
+ORDER.push('195-media-lens'); Object.assign(NEEDS, { '195-media-lens': ['03-signup', '10-upload-publish'] });

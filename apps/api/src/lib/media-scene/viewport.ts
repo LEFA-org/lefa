@@ -1,5 +1,6 @@
 // 편집기 미리보기의 뷰포트 도구 (D4 MLE01 · ML-007 · ML-016 · R-02): Orbit/Move로 옮긴 카메라 · Fit · 부품 하나 강조를 장면 값으로 바꾸고,
 // 미리보기 머리표("Keyframe 2 of 3 · 0:08.5" · "Assemble · 62% placed")와 미리보기 해상도 낮추기를 정한다. 순수 — 편집기는 결과를 update-scene 한 번(되돌리기 한 단계)으로 넣는다
+import { LENS_CONFIG } from '../media-lens-config';
 import { DEFAULT_BOUNDS, sceneCameraKeys, trackProgress, type FrameState, type ModelState, type SceneFrame } from './evaluate';
 import type { LightRig } from './lighting';
 import { addAnimation, cameraPoseAt, fitPose, setCameraKeyframe, updateAnimation, type MotionResult } from './motion-edit';
@@ -24,13 +25,30 @@ export type ViewerFrame = {
   lights: LightRig | null;
   instances: ModelState['instances'] | null;
   highlight: ModelState['highlight'];
+  /** 렌즈 효과 (S11 — 피사계 심도 · 속도 블러): 이 프레임에 켜질 것이 있을 때만 (없으면 키가 없다 — 예전 모양 그대로). 셰이더에 넘길 값은 설정(media-lens-config)에서 채운다 */
+  lens?: ViewerLens;
 };
+/** 뷰어(packages/viewer lens.ts LensView)에 넘기는 값: 장면이 정한 것(초점 깊이 · 조리개 · 세기 · 앞 자세) + 설정의 크기 · 표본 수. 반경은 짧은 변 비율 */
+export type ViewerLens = {
+  dof?: { focusDistance: number; aperture: number; maxRadiusFrac: number; inFocusFrac: number; rampFrac: number; taps: number };
+  motionBlur?: { strength: number; shutter: number; maxRadiusFrac: number; taps: number; prev: { position: [number, number, number]; target: [number, number, number]; fov: number } };
+};
+/** CameraState.lens → 뷰어 값. 켜진 것이 없으면 undefined */
+export function viewerLensOf(l: NonNullable<SceneFrame['camera']>['lens']): ViewerLens | undefined {
+  if (!l || (!l.dof && !l.motionBlur)) return undefined;
+  const D = LENS_CONFIG.dof, M = LENS_CONFIG.motionBlur;
+  return {
+    ...(l.dof ? { dof: { focusDistance: l.dof.focusDistance, aperture: l.dof.aperture, maxRadiusFrac: D.maxRadiusFrac, inFocusFrac: D.inFocusFrac, rampFrac: D.rampFrac, taps: D.taps } } : {}),
+    ...(l.motionBlur ? { motionBlur: { strength: l.motionBlur.strength, shutter: M.shutter, maxRadiusFrac: M.maxRadiusFrac, taps: M.taps, prev: { position: [...l.motionBlur.prev.position], target: [...l.motionBlur.prev.target], fov: l.motionBlur.prev.fov } } } : {}),
+  };
+}
 export function sceneFrameView(f: SceneFrame): ViewerFrame | null {
   if (f.kind !== 'model' || !f.camera) return null;
-  const c = f.camera;
+  const c = f.camera; const lens = viewerLensOf(c.lens);
   return {
     camera: { position: [...c.position], target: [...c.target], fov: c.fov, near: c.near, far: c.far },
     lights: f.lights, instances: f.model?.instances ?? null, highlight: f.model?.highlight ?? null,
+    ...(lens ? { lens } : {}),
   };
 }
 
