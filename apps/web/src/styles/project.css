@@ -208,6 +208,8 @@
   .lf-ptable__sub { display: block; }
   .lf-buildthis__head { align-items: flex-start; }
 }
+/* 휴대폰: 세 칸이면 글 칸이 40px대로 눌려 "you already have"가 한 글자씩 쌓인다 — 한 줄에 하나씩 */
+@media (max-width: 640px) { .lf-buildthis .lf-buildthis__stats { grid-template-columns: minmax(0, 1fr); } }
 
 /* 원본 출처 (IMP-P1) */
 .lf-proj-src { display: flex; align-items: center; gap: 10px; }

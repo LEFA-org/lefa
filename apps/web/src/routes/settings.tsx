@@ -194,7 +194,7 @@ function Connections({ tokens, refused }: { tokens: Tokens; refused: Refused }) 
         )}
         <TokenForm origin={origin} />
         {tokens.length > 0 && (
-          <table className="lf-table">
+          <table className="lf-table lf-tokens">
             <thead><tr><th>{t('Name')}</th><th>{t('Token')}</th><th>{t('Last used')}</th><th /></tr></thead>
             <tbody>{tokens.map((tk) => (
               <tr key={tk.id}><td>{tk.name}{tk.scope === 'read' && <> <Tag color="neutral">{t('Read only')}</Tag></>}</td><td><code className="lf-code">{tk.prefix}…</code></td><td className="lf-caption">{tk.lastUsedAt ? t.ago(tk.lastUsedAt.toISOString()) : t.ctx('Never', 'used')}</td>

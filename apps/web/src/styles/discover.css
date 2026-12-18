@@ -63,6 +63,7 @@
 .lf-profile-links { gap: 16px; font-size: 13px; color: var(--color-text-secondary); }
 .lf-profile-links a span { text-decoration: underline; text-underline-offset: 3px; }
 .lf-profile-links a:hover { color: var(--color-text-primary); }
+@media (max-width: 640px) { .lf-profile-links a { min-height: 44px; } }
 .lf-profile-statswrap { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
 .lf-profile-drafts { margin: 0; text-align: right; }
 .lf-profile-stats { display: flex; gap: 28px; margin: 0; flex: none; }

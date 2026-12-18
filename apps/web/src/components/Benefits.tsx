@@ -34,7 +34,7 @@ export function Benefits({ d }: { d: B }) {
         <section className="lf-panel lf-stack" style={{ gap: 4 }} aria-labelledby="ben-founding">
           <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
             <h3 id="ben-founding" className="lf-h2">{t('Founding Creator')}</h3>
-            <span className="lf-row" style={{ gap: 12 }}>{stateTag(t, f.badge === 'revoked' ? 'revoked' : f.media ?? f.badge)}<Link href="/founding-creators" className="lf-link lf-row" style={{ gap: 4, fontSize: 13 }}>{t('What you get')}<ArrowRight size={14} aria-hidden /></Link></span>
+            <span className="lf-row" style={{ gap: 12 }}>{stateTag(t, f.badge === 'revoked' ? 'revoked' : f.media ?? f.badge)}<Link href="/founding-creators" className="lf-link lf-row lf-ben-more" style={{ gap: 4, fontSize: 13 }}>{t('What you get')}<ArrowRight size={14} aria-hidden /></Link></span>
           </div>
           <p className="lf-caption">{f.endsAt ? t('Since {since} · ends {date}', { since: t.date(f.since), date: t.date(f.endsAt, long) }) : t('Since {since}', { since: t.date(f.since) })}</p>
           {f.removed && <Alert tone="danger" title={t('Your Founding Creator badge was removed')} actions={<LinkButton href={CONTACT_URL} size="sm" trailing={<ArrowRight size={14} />}>{t('Contact Lefa')}</LinkButton>}>{f.removed.message ? <>{t('From Lefa:')} “{f.removed.message}” </> : null}{t('Media Lab is back to the free plan.')}</Alert>}
