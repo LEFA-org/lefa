@@ -4,7 +4,7 @@
 // 그림은 lib/media/thumbs (renderTemplateThumb — 미리보기 · 내보내기와 같은 그리기): 보이는 카드부터 그리고, 다시 그리는 동안에는 지난 그림이 남는다 (깜빡임 없이)
 import { Box, Lock } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
-import { renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, type ThumbState, type TemplateThumbInput } from '@/lib/media/thumbs';
+import { pinThumb, renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, thumbUrlAlive, type ThumbState, type TemplateThumbInput } from '@/lib/media/thumbs';
 import { styleOf } from '@api/lib/media-scene/style';
 import { buildStepsOf, listedTemplates, findTemplate, isPhotoTemplate, projectPhotoIds, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
@@ -44,12 +44,15 @@ export function thumbInputOf(sh: Shell, slug: MediaTemplateSlug): TemplateThumbI
 /** 그 키의 그림 상태 (thumbs의 상태 보기 + 그리기 시작). 실패는 상태로 본다 */
 export function useThumb(input: TemplateThumbInput, on: boolean): ThumbState | null {
   const key = templateThumbKey(input);
-  useSyncExternalStore(subscribeThumbs, () => thumbState(key), () => null);
+  const st = useSyncExternalStore(subscribeThumbs, () => thumbState(key), () => null);
+  // 보이는 동안은 캐시가 이 그림을 버리지 않는다 (다른 그림이 쌓여 밀려나 revoke되면 카드가 깨진 그림을 든다)
+  useEffect(() => (on ? pinThumb(key) : undefined), [key, on]);
+  // st가 null이 되면(밀려났다) 다시 그린다
   useEffect(() => {
     if (!on) return;
     void renderTemplateThumb(input).catch(() => { /* 실패 — 상태(failed)로 본다 */ });
-  }, [key, on]); // eslint-disable-line react-hooks/exhaustive-deps -- input의 바뀜은 key에 담긴다
-  return thumbState(key);
+  }, [key, on, st === null]); // eslint-disable-line react-hooks/exhaustive-deps -- input의 바뀜은 key에 담긴다
+  return st;
 }
 
 /** 화면에 보이면 그린다 (보이는 카드부터 — 갤러리 8장을 한 번에 그리지 않게) */
@@ -72,7 +75,7 @@ function CardThumb({ sh, slug, on }: { sh: Shell; slug: MediaTemplateSlug; on: b
   const keep = useRef<string | null>(null);
   const st = useThumb(input ?? { slug, model: { revisionId: 'none' }, aspect: s.aspect }, on && !!input && seen);
   if (st?.state === 'ready' && st.url) keep.current = st.url;
-  const url = st?.state === 'ready' ? st.url : keep.current;
+  const url = st?.state === 'ready' ? st.url : thumbUrlAlive(keep.current) ? keep.current : null; // 지난 그림이 이미 revoke됐으면 쓰지 않는다
   const ghost = !url ? <span className="lf-c5-card__ghost" aria-hidden>{st?.state === 'failed' ? <Box size={20} /> : null}</span> : null;
   return (
     <span ref={ref} className="lf-c5-card__shot" style={input ? { aspectRatio: s.aspect.replace(':', ' / ') as CSSProperties['aspectRatio'] } : undefined}

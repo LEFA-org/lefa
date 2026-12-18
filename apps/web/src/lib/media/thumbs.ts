@@ -46,11 +46,21 @@ function touch(key: string): Entry | null {
   const e = cache.get(key); if (!e) return null;
   cache.delete(key); cache.set(key, e); return e;
 }
+/** 아직 쓸 수 있는 blob URL (revoke하지 않은 것) — 화면이 옛 그림을 들고 있다가 이미 revoke된 주소를 다시 img에 꽂지 않게 (ERR_FILE_NOT_FOUND) */
+const live = new Set<string>();
+export const thumbUrlAlive = (url: string | null | undefined): url is string => !!url && live.has(url);
+function revoke(url: string) { live.delete(url); URL.revokeObjectURL(url); }
+/** 화면에 보이는 카드가 쓰는 키 (개수) — 버리지 않는다. 장면 그림처럼 내용이 바뀔 때마다 새 키가 쌓이는 것에 밀려 보이는 카드의 그림이 revoke되지 않게 */
+const pins = new Map<string, number>();
+export function pinThumb(key: string): () => void {
+  pins.set(key, (pins.get(key) ?? 0) + 1);
+  return () => { const n = (pins.get(key) ?? 1) - 1; if (n > 0) pins.set(key, n); else pins.delete(key); };
+}
 function evict() {
   for (const [k, e] of cache) {
     if (cache.size <= THUMB_CONFIG.cacheSize) return;
-    if (e.state.state === 'pending') continue;
-    if (e.state.state === 'ready') URL.revokeObjectURL(e.state.url);
+    if (e.state.state === 'pending' || pins.has(k)) continue;
+    if (e.state.state === 'ready') revoke(e.state.url);
     cache.delete(k);
   }
 }
@@ -69,7 +79,7 @@ function request(key: string, make: (gen: number) => Promise<Blob>): Promise<str
   const gen = generation;
   entry.promise = queue(() => (gen === generation ? make(gen) : Promise.reject(new Error(CLOSED)))).then((blob) => {
     const url = URL.createObjectURL(blob);
-    if (cache.get(key) === entry) entry.state = { state: 'ready', url, ms: Math.round(performance.now() - started) }; else URL.revokeObjectURL(url);
+    if (cache.get(key) === entry) { live.add(url); entry.state = { state: 'ready', url, ms: Math.round(performance.now() - started) }; } else URL.revokeObjectURL(url);
     emit(); return url;
   }, (e: unknown) => {
     entry.state = { state: 'failed', error: e instanceof Error ? e.message : String(e) }; emit(); throw e;
@@ -208,7 +218,7 @@ function rememberClip(keys: string[]) {
   const at = clipSets.findIndex((k) => k[0] === keys[0]); if (at >= 0) clipSets.splice(at, 1);
   clipSets.push(keys);
   while (clipSets.length > TPLV3_SHELL_CONFIG.clipCacheMax) {
-    for (const k of clipSets.shift()!) { const e = cache.get(k); if (e && e.state.state !== 'pending') { if (e.state.state === 'ready') URL.revokeObjectURL(e.state.url); cache.delete(k); } }
+    for (const k of clipSets.shift()!) { const e = cache.get(k); if (e && e.state.state !== 'pending') { if (e.state.state === 'ready') revoke(e.state.url); cache.delete(k); } }
     emit();
   }
 }

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, openGroup } from '../lib.mjs';
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -84,7 +84,7 @@ export default {
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 60000 });
     await p.getByTestId('image-layers').waitFor(); await skipTour(p);
-    await p.getByTestId('mi-details-toggle').click(); await p.getByTestId('mi-details').getByTestId('mi-backgrounds').waitFor();
+    await openGroup(p.getByTestId('mi-details-toggle')); await p.getByTestId('mi-details').getByTestId('mi-backgrounds').waitFor();
     expect(await p.getByTestId('mi-view').count() === 0 && await p.getByText('Size in frame').count() === 0, 'a photo image shows the View group');
 
     // 2. 3D 모델 이미지: Details에 View — 앞면 아래 · 로고 위, 처음은 Above · 90%
@@ -97,7 +97,7 @@ export default {
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     const editUrl = `${base}/studio/media/projects/${id}/edit`;
     await p.getByTestId('image-layers').waitFor(); await skipTour(p);
-    await p.getByTestId('mi-details-toggle').click();
+    await openGroup(p.getByTestId('mi-details-toggle'));
     const view = p.getByTestId('mi-view'); await view.waitFor();
     const text = await p.getByTestId('mi-details').innerText();
     expect(text.indexOf('Which side is the front?') < text.indexOf('View') && text.indexOf('View') < text.indexOf('Logo · saved kit'), `View is not between the front picker and the logo: ${text.replace(/\n/g, ' | ')}`);
@@ -160,7 +160,7 @@ export default {
     const snapKept = await saved(p, id, (s) => opts(s).elevationDeg === 4 && opts(s).fill === 0.75, 'Level + 75 saved');
     expect(opts(snapKept).turnDeg === 0, 'the camera started turning');
     await p.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(p); await p.getByTestId('image-layers').waitFor();
-    await p.getByTestId('mi-details-toggle').click(); await view.waitFor();
+    await openGroup(p.getByTestId('mi-details-toggle')); await view.waitFor();
     const again = await until(p, canvas, (s) => s.n > 200 && diff(s, kept) < SAME * 2, 'after reload');
     expect(!!again && await angleOf(p) === 'level' && await slider.inputValue() === '75', `after reload: ${await angleOf(p)} ${await slider.inputValue()}`);
 
@@ -170,7 +170,7 @@ export default {
       await c.addCookies([{ name: 'lefa_lang', value: lang, url: base }]);
       const q = ready(await c.newPage());
       await q.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(q);
-      await q.getByTestId('mi-details-toggle').click(); await q.getByTestId('mi-view').waitFor();
+      await openGroup(q.getByTestId('mi-details-toggle')); await q.getByTestId('mi-view').waitFor();
       const txt = await q.getByTestId('mi-view').innerText();
       for (const w of want) expect(txt.includes(w), `${lang}: View has no "${w}": ${txt.replace(/\n/g, ' | ')}`);
       expect(!/\b(View|Angle|Low|Level|Above|Size in frame)\b/.test(txt), `${lang}: English is left in View: ${txt.replace(/\n/g, ' | ')}`);
@@ -182,7 +182,7 @@ export default {
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const q = ready(await light.newPage());
     await q.goto(editUrl, { waitUntil: 'networkidle' }); await skipTour(q);
-    await q.getByTestId('mi-details-toggle').click(); await q.getByTestId('mi-view').waitFor();
+    await openGroup(q.getByTestId('mi-details-toggle')); await q.getByTestId('mi-view').waitFor();
     await axe(q, 'light · Details View');
     await light.close();
 

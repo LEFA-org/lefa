@@ -4,7 +4,7 @@
 // "Before you export"에 글자-모델 겹침 경고가 없다. axe(다크 · 라이트) · 휴대폰 390px(가로로 넘치지 않는다, 재생 단추 44px). 끝나면 프로젝트를 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { openExport, startExport } from '../export-panel.mjs';
-import { toSource, sourceContinue } from '../lib.mjs';
+import { toSource, sourceContinue, openGroup } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 const PAPER = [0xf1, 0xe8, 0xd6]; // BACKGROUNDS.warm_paper
@@ -92,7 +92,7 @@ export default {
     // 1. 16:9 · 9:16 미리보기 — 처음 · 가운데 · 끝
     const wide = await checkProject('16:9');
     // 2. 스틸 PNG의 배경을 무늬 없는 Warm paper로 (모델 픽셀을 가려내려고) — Make it yours › Look
-    await p.locator('[data-testid="mi-look-toggle"]').click();
+    await openGroup(p.locator('[data-testid="mi-look-toggle"]'));
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Warm paper' }).click();
     await saved(p);
     await axe(p, 'dark quick 16:9');

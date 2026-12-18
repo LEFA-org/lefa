@@ -12,7 +12,7 @@ import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { exportReady, exportSettled, startExport } from '../export-panel.mjs';
-import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue, openGroup } from '../lib.mjs';
 
 /** MEDIA_CONFIG.image.size (apps/api/src/lib/media-config.ts) — 시나리오는 설정 파일을 직접 읽지 못해(확장자 없는 import) 같은 값을 적어 둔다. 바뀌면 이 표도 */
 const IMAGE_SIZE = { '4:5': [1080, 1350], '1:1': [1080, 1080], '9:16': [1080, 1920], '16:9': [1920, 1080] };
@@ -142,7 +142,7 @@ export default {
     await axe(p, 'dark · image editor');
     await small(p, 'image editor', /image-layer|mi-.*-toggle|image-replace/);
     // Details: 사진은 더하지 않고 바꾼다
-    await p.getByTestId('mi-details-toggle').click();
+    await openGroup(p.getByTestId('mi-details-toggle'));
     await p.getByTestId('image-photo').waitFor();
     expect(await p.getByTestId('quick-media').count() === 0, 'the image editor lets you add more photos or videos');
 
