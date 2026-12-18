@@ -97,7 +97,7 @@ describe('long titles: up to two lines at the same size (decision 7)', () => {
       for (const o of textModelOverlaps(s, B)) bad.push(`${tag}: ${o.clipId} over the model in ${o.sceneId}`);
     }
     expect(bad.slice(0, 20)).toEqual([]);
-  });
+  }, 30_000); // 템플릿 × 비율 × 길이 × 모델 × 제목 — 템플릿이 늘어 5초를 넘는다 (템플릿 개편)
 
   it('the ending link sits above a two-line title', () => {
     for (const aspect of MEDIA_ASPECTS) {
