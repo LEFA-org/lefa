@@ -1,7 +1,7 @@
 // 카메라 키프레임 (MLE02) · 모델 애니메이션 (MLE03) 편집. 순수 — 장면의 cameraTrack · animationTracks 새 값을 돌려주고, 편집기는 그것을 update-scene 한 번(되돌리기 한 단계)으로 넣는다.
 // 키프레임 프레임 · 애니메이션 시간은 장면 로컬. 프리셋 경로(keyframes가 빈 것)를 손대면 그 자리에서 키프레임으로 굳힌 뒤 바꾼다 — 미리보기 · 내보내기가 같은 evaluate()로 그린다
 import { DEFAULT_BOUNDS, STUD_MM, restingPose, sceneCameraKeys } from './evaluate';
-import { add, boundsSphere, boxInView, cameraAt, clipPlanes, length, normalize, safeDistance, scale, sub } from './camera';
+import { add, boundsSphere, boxInView, cameraAt, clipPlanes, length, normalize, safeDistance, scale, smoothSample, sub, withSmoothTangents } from './camera';
 import { createAnimationTrack, uniqueId, type OpError } from './ops';
 import {
   ANIMATION_DIRECTIONS, CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, SUBMODEL_KEY, secondsToFrames, upsertKeyframe,
@@ -45,6 +45,8 @@ export function segmentEasing(keys: Keyframe[], frame: number, fallback: Easing)
 }
 
 const track = (scene: Scene, keyframes: Keyframe[]): CameraTrack => ({ ...scene.cameraTrack, keyframes });
+/** 사람이 키프레임을 지우거나 옮기거나 고친 뒤: 프리셋의 매끈한 곡선(tan)이 있었으면 새 키프레임들로 기울기를 다시 낸다 — 곡선이 계속 매끈하다. 하나라도 tan이 없으면(easing을 고른 마디) 그대로 */
+const retan = (keys: Keyframe[]): Keyframe[] => (keys.length > 1 && keys.every((k) => k.tan) ? withSmoothTangents(keys) : keys);
 
 /** 재생 헤드에 키프레임 더하기: 그 순간의 자세 그대로 (그림이 바뀌지 않는다). 이미 있으면 그대로 */
 export function addCameraKeyframe(snapshot: ProjectSnapshot, sceneId: string, localFrame: number, bounds: Bounds | null): MotionResult<CameraTrack> {
@@ -55,6 +57,9 @@ export function addCameraKeyframe(snapshot: ProjectSnapshot, sceneId: string, lo
   if (keys.some((k) => k.frame === f)) return { ok: true, value: track(sc, keys) };
   const pose = cameraPoseAt(snapshot, sc, f, bounds);
   const k: Keyframe = { targetId: CAMERA_TARGET, property: 'pose', frame: f, value: pose, easing: segmentEasing(keys, f, sc.cameraTrack.options.easing) };
+  // 매끈한 경로(기울기가 있는 키프레임)에 더하면 그 자리의 기울기도 담는다 — 곡선이 그대로
+  const ia = keys.findIndex((x) => x.frame > f) - 1; const ka = keys[ia], kb = keys[ia + 1];
+  if (ia >= 0 && ka?.tan && kb?.tan) k.tan = smoothSample(ka, kb, f).tan;
   return { ok: true, value: track(sc, upsertKeyframe(keys, k)) };
 }
 
@@ -64,7 +69,7 @@ export function removeCameraKeyframe(snapshot: ProjectSnapshot, sceneId: string,
   const keys = editableCameraKeyframes(snapshot, sc, bounds);
   if (!keys[index]) return fail('not-found');
   if (keys.length <= 1) return fail('too-short');
-  return { ok: true, value: track(sc, keys.filter((_, i) => i !== index)) };
+  return { ok: true, value: track(sc, retan(keys.filter((_, i) => i !== index))) };
 }
 
 /** 키프레임 옮기기: 이웃 키프레임을 넘지 않는다 (순서가 그대로 — 끄는 동안 같은 index를 계속 쓴다). 실제로 놓인 프레임도 돌려준다 */
@@ -76,7 +81,7 @@ export function moveCameraKeyframe(snapshot: ProjectSnapshot, sceneId: string, i
   const hi = index < keys.length - 1 ? keys[index + 1]!.frame - 1 : sc.durationFrames - 1;
   const frame = clampInt(toFrame, lo, Math.max(lo, hi));
   const next = keys.map((x, i) => (i === index ? { ...x, frame } : x));
-  return { ok: true, value: track(sc, next), frame };
+  return { ok: true, value: track(sc, retan(next)), frame };
 }
 
 /** 재생 헤드의 키프레임 고치기 (자세 일부 · easing). 그 자리에 키프레임이 없으면 지금 자세로 하나 만들고 고친다 */
@@ -91,9 +96,10 @@ export function setCameraKeyframe(
   const keys = added.value.keyframes.map((k) => {
     if (k.frame !== f) return k;
     const pose = k.value as CameraPose;
-    return { ...k, ...(patch.easing ? { easing: patch.easing } : {}), value: { position: [...(patch.pose?.position ?? pose.position)] as Vec3, target: [...(patch.pose?.target ?? pose.target)] as Vec3, fov: patch.pose?.fov ?? pose.fov } };
+    const { tan: _drop, ...rest } = k; // easing을 고르면 그 마디는 그 easing으로 (곡선 없이)
+    return { ...(patch.easing ? rest : k), ...(patch.easing ? { easing: patch.easing } : {}), value: { position: [...(patch.pose?.position ?? pose.position)] as Vec3, target: [...(patch.pose?.target ?? pose.target)] as Vec3, fov: patch.pose?.fov ?? pose.fov } };
   });
-  return { ok: true, value: track(sc, keys) };
+  return { ok: true, value: track(sc, retan(keys)) };
 }
 
 /** 안전 프레이밍: 보는 방향은 그대로, 모델 가운데를 보고 경계구가 화면에 다 들어오는 거리로 */

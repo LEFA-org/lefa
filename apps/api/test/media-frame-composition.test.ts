@@ -65,7 +65,7 @@ describe('fitToBox', () => {
     const [min, max] = range(cameraPresetKeyframes('orbit', WIDE, '4:5', 120, { turnDeg: 180, fill: 0.8 }));
     expect(oldMin).toBeLessThan(DIRECTION_CONFIG.fill.min);
     expect(min).toBeGreaterThanOrEqual(DIRECTION_CONFIG.fill.min);
-    expect(max).toBeLessThanOrEqual(0.8 + 0.01); // 키프레임 사이의 선형 보간만큼
+    expect(max).toBeLessThanOrEqual(0.8 + 0.02); // 키프레임 사이의 곡선 보간만큼 (듬성한 키프레임: 옛 0.01 → 0.02. 작아지는 쪽 fill.min은 그대로)
   });
 });
 

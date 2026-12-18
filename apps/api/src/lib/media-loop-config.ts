@@ -15,7 +15,7 @@ export const LOOP_CONFIG = {
   seconds: 6,
   /** 기본 Variant (Orbit — 지금 엔진으로 되고 이음새가 가장 단단하다) */
   defaultVariant: 'orbit' as LoopVariant,
-  /** 이음새 검사: 마지막 프레임 → 첫 프레임의 변화량이 평소 한 프레임 변화의 이 배수 이하여야 한다 (TBD — 계약서 1.5) */
+  /** 이음새 검사: 마지막 프레임 → 첫 프레임의 변화량이 평소 한 프레임 변화의 이 배수 이하여야 한다 (TBD — 계약서 1.5.) */
   seamMaxRatio: 1.5,
   /** 이음새 변화량이 이 값(모델 상자 대각선에 대한 비율) 이하면 "움직임이 없는 이음새"로 보고 통과한다 (평소 변화가 0에 가까워 비율이 의미 없을 때) — TBD */
   seamStillEpsilon: 0.0005,
