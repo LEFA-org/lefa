@@ -119,10 +119,15 @@ export default {
       if (software) expect(fastOn.hash === fastOff.hash, 'on software WebGL the speed blur must be skipped');
       else expect(fastOn.hash !== fastOff.hash && fastOn.sharp < fastOff.sharp * 0.97, `speed blur did not soften the fast shot: off ${fastOff.sharp.toFixed(3)} vs on ${fastOn.sharp.toFixed(3)}`);
 
-      // 3e. 투명 PNG: 알파를 지킨다 — 모서리는 비어 있고, 흐려져도 배경이 칠해지지 않는다 (알파 0 화소가 대부분 남는다)
+      // 3e. 투명 PNG: 알파를 지킨다 — 흐려져도 배경이 칠해지지 않는다 (알파 0 화소가 대부분 남는다).
+      //     Macro는 모델을 바싹 당긴 컷이라 몸통이 모서리까지 덮을 수 있다(어느 부분을 고르느냐에 따라 다르다) — 모서리가 비어 있는지는 모델이 통째로 보이는 Hero reveal 컷에서 본다
       const tOff = await exportFrame(base0, MACRO, true), tOn = await exportFrame(withLens(base0, 'Macro', D(1)), MACRO, true);
-      expect(tOn.corners.every((a) => a === 0) && tOff.corners.every((a) => a === 0), `a transparent PNG has filled corners: ${JSON.stringify([tOff.corners, tOn.corners])}`);
+      expect(tOff.clear > 0.05, `the transparent Macro picture has no clear background to check (clear ${tOff.clear.toFixed(3)})`);
       expect(tOn.clear > tOff.clear * 0.6 && tOn.clear <= 1, `the lens filled the transparent background: clear ${tOff.clear.toFixed(3)} → ${tOn.clear.toFixed(3)}`);
+      expect(tOn.corners.every((a, i) => a <= tOff.corners[i]), `the lens filled a corner of the transparent Macro picture: ${JSON.stringify([tOff.corners, tOn.corners])}`);
+      const hOff = await exportFrame(base0, HERO, true), hOn = await exportFrame(withLens(base0, 'Hero reveal', D(1)), HERO, true);
+      expect(hOn.corners.every((a) => a === 0) && hOff.corners.every((a) => a === 0), `a transparent PNG has filled corners: ${JSON.stringify([hOff.corners, hOn.corners])}`);
+      expect(hOn.clear > hOff.clear * 0.6 && hOn.clear <= 1, `the lens filled the transparent background of the whole-model shot: clear ${hOff.clear.toFixed(3)} → ${hOn.clear.toFixed(3)}`);
 
       // 4. 미리보기 캔버스: 같은 스냅샷이 같은 그림 · 빈 lens는 그대로 · 켜면 달라진다 (내보내기와 같은 방향)
       setSnap(base0); await open(project); await seek(MACRO);
