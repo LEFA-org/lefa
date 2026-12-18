@@ -3,6 +3,7 @@
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
@@ -124,6 +125,13 @@ export const LIGHTING_PRESETS = ['studio-3-point', 'soft', 'top', 'dramatic', 'f
 export type LightingPreset = (typeof LIGHTING_PRESETS)[number];
 /** 조명 키 하나 (장면 안 상대 frame). easing = 이 키에서 다음 키까지의 곡선 (없으면 ease-in-out) — 값은 절대값, 방위는 접지 않는다 (0 → 360 = 한 바퀴) */
 export type LightKey = { frame: number; intensity: number; azimuthDeg: number; warmth?: number; easing?: Easing };
+/**
+ * 렌즈 효과 (템플릿 개편 S11 — 선택 필드, 판 그대로): 3D 장면 하나의 피사계 심도(DOF)와 속도 블러. 없으면 효과가 한 줄도 돌지 않는다 (예전과 비트까지 같다).
+ * dof.aperture 0..1 = 얕은 정도 (0 = 꺼짐). dof.focus = 초점 키 (장면 안 상대 frame, 엄격히 늘어난다) — at는 세계 좌표(mm)의 한 점 (초점면 = 카메라에서 그 점까지의 깊이) 또는 'target' (카메라가 바라보는 점).
+ * 키 둘이면 Rack Focus (앞 키 → 뒤 키로 초점이 옮겨 간다), 비면 'target'에 맞춘다. motionBlur 0..1 = 속도 블러 양 (0 = 꺼짐) — 느린 장면은 0이고, 카메라가 빠르게 움직이는 프레임에서만 켜진다 (lens.ts motionBlurStrength)
+ */
+export type FocusKey = { frame: number; at: Vec3 | 'target'; easing?: Easing };
+export type SceneLens = { dof?: { aperture: number; focus: FocusKey[] }; motionBlur?: number };
 export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number } };
 
 export const TRANSITION_TYPES = ['cut', 'fade', 'cross-dissolve', 'slide', 'zoom'] as const;
@@ -240,6 +248,8 @@ export type Scene = {
    * 없거나 비면 environment.lighting 그대로 (예전과 같다). 있으면 프레임마다 키를 보간한 값이 environment.lighting을 대신한다 — 프리셋(빛의 배치)만 장면 것 (media-scene/light-keys lightingAt)
    */
   lightKeys?: LightKey[];
+  /** 렌즈 효과 (S11 — 피사계 심도 · 속도 블러, 선택 필드 · 판 그대로). 3D 장면만. 없으면 효과 없음 — ./lens */
+  lens?: SceneLens;
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
@@ -504,6 +514,30 @@ function checkLightKeys(c: Checker, path: string, list: unknown, dur: number) {
   });
 }
 
+function checkLens(c: Checker, path: string, lens: unknown, dur: number) {
+  if (!c.obj(path, lens)) return;
+  const R = LENS_CONFIG.range;
+  if (lens.motionBlur !== undefined) c.num(`${path}.motionBlur`, lens.motionBlur, { min: R.min, max: R.max });
+  if (lens.dof === undefined) return;
+  const d = lens.dof; if (!c.obj(`${path}.dof`, d)) return;
+  c.num(`${path}.dof.aperture`, d.aperture, { min: R.min, max: R.max });
+  if (!c.arr(`${path}.dof.focus`, d.focus)) return;
+  if (d.focus.length > LENS_CONFIG.maxFocusKeys) c.err(`${path}.dof.focus`, 'type', `a scene has at most ${LENS_CONFIG.maxFocusKeys} focus keys`);
+  let prev = -1;
+  d.focus.forEach((k, i) => {
+    const p = `${path}.dof.focus[${i}]`;
+    if (!c.obj(p, k)) return;
+    c.frame(`${p}.frame`, k.frame);
+    if (k.at !== 'target') c.vec(`${p}.at`, k.at);
+    if (k.easing !== undefined) c.oneOf(`${p}.easing`, k.easing, EASINGS);
+    if (typeof k.frame !== 'number') return;
+    if (k.frame >= dur) c.err(`${p}.frame`, 'keyframe-range', `frame ${k.frame} is past the end (${dur - 1})`);
+    if (k.frame === prev) c.err(p, 'duplicate-keyframe', `two focus keys at frame ${k.frame}`);
+    else if (k.frame < prev) c.err(p, 'keyframe-order', `focus key at frame ${k.frame} comes after frame ${prev}`);
+    prev = Math.max(prev, k.frame);
+  });
+}
+
 function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   if (!c.obj(p, s)) return;
   c.str(`${p}.id`, s.id, true); c.str(`${p}.name`, s.name); c.num(`${p}.order`, s.order, { int: true, min: 0 });
@@ -519,6 +553,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   }
   const dur = typeof s.durationFrames === 'number' ? s.durationFrames : 0;
   if (s.lightKeys !== undefined) checkLightKeys(c, `${p}.lightKeys`, s.lightKeys, dur);
+  if (s.lens !== undefined) checkLens(c, `${p}.lens`, s.lens, dur);
   if (c.obj(`${p}.cameraTrack`, s.cameraTrack)) {
     const t = s.cameraTrack; c.nullable(t.preset, () => c.oneOf(`${p}.cameraTrack.preset`, t.preset, CAMERA_PRESETS));
     if (c.obj(`${p}.cameraTrack.options`, t.options)) {
@@ -878,6 +913,17 @@ export function remapKeyframes(list: Keyframe[], map: (f: number) => number, max
   return out;
 }
 
+/** 렌즈의 초점 키를 같이 옮긴다 (remapLightKeys와 같은 규칙). 초점 키가 없으면 그대로 */
+export function remapLens(lens: SceneLens | undefined, map: (f: number) => number, maxFrame: number): SceneLens | undefined {
+  if (!lens?.dof || lens.dof.focus.length === 0) return lens;
+  const out: FocusKey[] = [];
+  for (const k of lens.dof.focus) {
+    const frame = Math.max(0, Math.min(maxFrame, map(k.frame)));
+    if (out.length && out[out.length - 1]!.frame >= frame) out[out.length - 1] = { ...k, frame: out[out.length - 1]!.frame }; else out.push({ ...k, frame });
+  }
+  return { ...lens, dof: { ...lens.dof, focus: out } };
+}
+
 /** 장면 길이가 바뀔 때 키를 같이 옮긴다 (setSceneDuration · fps 바꾸기). map = 프레임 → 새 프레임, maxFrame = 새 마지막 프레임. 같은 프레임에 겹치면 나중 키를 남긴다 */
 export function remapLightKeys(keys: LightKey[] | undefined, map: (f: number) => number, maxFrame: number): LightKey[] | undefined {
   if (!keys || keys.length === 0) return keys;
@@ -902,6 +948,7 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
     return {
       ...sc, startFrame: span.start, durationFrames: dur,
       ...(sc.lightKeys ? { lightKeys: remapLightKeys(sc.lightKeys, f, dur - 1) } : {}),
+      ...(sc.lens ? { lens: remapLens(sc.lens, f, dur - 1)! } : {}),
       cameraTrack: { ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, dur - 1, `${p}.cameraTrack.keyframes`, conflicts) },
       animationTracks: sc.animationTracks.map((a, j) => {
         const as = remapSpan(a.startFrame, a.durationFrames, k); const ad = Math.max(1, Math.min(as.dur, dur - as.start));
