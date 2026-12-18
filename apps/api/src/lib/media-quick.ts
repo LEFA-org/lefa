@@ -3,7 +3,7 @@
 import { MEDIA_CONFIG } from './media-config';
 import { CHECK_CONFIG, DIRECTION_CONFIG } from './media-direction-config';
 import {
-  DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, minSceneFrames, maxTotalFrames,
+  DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, editMinSceneFrames, maxTotalFrames,
   removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, sceneTextBoxes, secondsToFrames, setFrontYaw, setProjectBackground, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
   resolveText, sizedWork, type Bounds, type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
@@ -71,7 +71,7 @@ export function setLength(s: ProjectSnapshot, seconds: number): OpResult {
 function setLengthRaw(s: ProjectSnapshot, seconds: number): OpResult {
   const total = secondsToFrames(seconds, s.fps);
   if (total === s.durationFrames) return ok(s);
-  const scenes = sortedScenes(s.scenes); const min = minSceneFrames(s.fps);
+  const scenes = sortedScenes(s.scenes); const min = editMinSceneFrames(s.fps);
   if (total > maxTotalFrames(s.fps)) return { ok: false, reason: 'too-long' };
   if (total < min * scenes.length) return { ok: false, reason: 'too-short' };
   const k = total / s.durationFrames;
@@ -361,7 +361,7 @@ export function setQuickSceneLength(s: ProjectSnapshot, sceneId: string, seconds
 export const sceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.round((sc.durationFrames / s.fps) * 10) / 10;
 /** 이 장면을 늘릴 수 있는 최대 길이 (초) — 전체 한도 안에서 */
 export const maxSceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.floor(((maxTotalFrames(s.fps) - s.durationFrames + sc.durationFrames) / s.fps) * 2) / 2;
-export const minSceneSeconds = (s: ProjectSnapshot) => Math.ceil((minSceneFrames(s.fps) / s.fps) * 2) / 2;
+export const minSceneSeconds = (s: ProjectSnapshot) => Math.ceil((editMinSceneFrames(s.fps) / s.fps) * 2) / 2;
 
 /** 장면 이름 (비우면 그대로) */
 export function renameQuickScene(s: ProjectSnapshot, sceneId: string, name: string): OpResult {

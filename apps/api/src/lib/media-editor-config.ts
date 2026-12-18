@@ -1,5 +1,5 @@
 // Media Lab v2 편집기(MLE01 · MLM03)의 고정값 — 웹도 이 파일을 읽는다 (DB · node 모듈 금지).
-// 장면 길이 한도(최소 1 s · 최대 60 s)는 media-scene/schema의 SCENE_LIMITS, 안전영역은 media-scene/text. 여기는 저장 · 화면 값만. TBD = 사람이 정하지 않은 임시값
+// 장면 길이 한도(최소 0.5 s · 최대 60 s)는 media-scene/schema의 SCENE_LIMITS, 안전영역은 media-scene/text. 여기는 저장 · 화면 값만. TBD = 사람이 정하지 않은 임시값
 export const EDITOR_CONFIG = {
   /** 마지막 편집 뒤 이만큼 조용하면 저장한다 (ms). TBD */
   autosaveMs: 1_500,
@@ -12,7 +12,7 @@ export const EDITOR_CONFIG = {
   /** 타임라인 확대 (픽셀 / 초): 처음 · 최소 · 최대 */
   zoom: { initial: 48, min: 12, max: 240 },
   /** 장면 길이 고르기 (초) — 휴대폰 · Inspector 목록. 범위 밖 값은 SCENE_LIMITS가 막는다 */
-  lengthChoices: [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20] as readonly number[],
+  lengthChoices: [0.5, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20] as readonly number[],
   /** 화살표 키로 재생 헤드를 옮기는 칸 (Shift = 1초) */
   nudgeFrames: 1,
   /** 타임라인 (슬라이스 A): 줄 머리 너비 (px — 이름 + 잠금 · 숨김 단추 둘이 들어가려면 112보다 넓어야 한다). TBD · 잠긴 클립을 끌었을 때 안내가 떠 있는 시간 (ms) */

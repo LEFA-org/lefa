@@ -319,6 +319,9 @@ export default {
       await axe(m, 'phone gallery sheet'); await shot(m, 'phone-list');
     }
     await sheet.getByTestId('tpl-card-instructions-promo-light').click({ timeout: 10000 });
+    // 바뀌었다는 알림이 아래쪽에서 올라와 Done 버튼을 덮는다 (마우스가 위에 있으면 알림이 안 닫혀 영영 못 누른다) — 알림이 뜬 뒤 닫고 Done을 누른다
+    const changed = m.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
+    await changed.waitFor({ timeout: 30000 }); await changed.getByRole('button', { name: 'Dismiss notification' }).click(); await changed.waitFor({ state: 'detached' });
     await sheet.getByRole('button', { name: 'Done' }).click();
     await preview(m).and(m.locator('[data-template="instructions-promo-light"]')).waitFor();
     await saved(m);

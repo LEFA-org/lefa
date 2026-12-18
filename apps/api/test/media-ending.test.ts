@@ -22,7 +22,8 @@ import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '../src/lib/medi
 
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
 const LINK = 'lefa.pics/projects/3f2a9c1e-1234-4abc-9def-0123456789ab';
-const ALL = MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop).map((t) => t.slug);
+// Detail Edit(S12)는 글자 줄이 숨겨져 있고 마지막 컷이 처음으로 이어지는 1초 컷이라 엔딩 카드가 없다 (test/media-tpl-detail)
+const ALL = MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop && t.slug !== 'detail-edit').map((t) => t.slug);
 const build = (slug: MediaTemplateSlug, o: Partial<Parameters<typeof buildProjectFromTemplate>[1]> = {}) =>
   buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 1461, ...o });
 const ctx = { models: { m: { bounds: DEFAULT_BOUNDS, instances: [] } } };

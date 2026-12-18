@@ -13,7 +13,7 @@ describe('titleFrameOf', () => {
   it.each(MEDIA_TEMPLATES.map((t) => t.slug))('%s: opens where the title is fully visible, and not a frame later', (slug) => {
     const s = build(slug);
     const f = titleFrameOf(s);
-    const has = s.tracks.some((t) => t.type === 'text' && t.clips.some((c) => c.text?.binding === 'title'));
+    const has = s.tracks.some((t) => t.type === 'text' && !t.hidden && t.clips.some((c) => c.text?.binding === 'title'));
     if (!has) { expect(f).toBe(0); return; }
     const ov = titleAt(s, f);
     expect(ov?.text).toBe('Gingerbread House');

@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useToast } from 'ultima-ds';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
-import { duplicateScene, minSceneFrames, removeAnimation, setSceneDuration, sortedScenes, updateScene, type Clip, type ProjectSnapshot, type Track } from '@api/lib/media-scene';
+import { duplicateScene, editMinSceneFrames, removeAnimation, setSceneDuration, sortedScenes, updateScene, type Clip, type ProjectSnapshot, type Track } from '@api/lib/media-scene';
 import { useT, type T } from '@/lib/i18n';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import { clockTenths } from './motion-ui';
@@ -18,7 +18,7 @@ export const hasTrackFlags = (tr: Track) => tr.type === 'text' || tr.type === 'o
 /** 재생 헤드에서 장면 나누기: 복제 → 두 길이로 (되돌리기 한 단계) */
 export function splitSceneAt(s: ProjectSnapshot, sceneId: string, frame: number): OpOutcome {
   const sc = s.scenes.find((x) => x.id === sceneId); if (!sc) return { ok: false, reason: 'not-found' };
-  const left = frame - sc.startFrame; const right = sc.durationFrames - left; const min = minSceneFrames(s.fps);
+  const left = frame - sc.startFrame; const right = sc.durationFrames - left; const min = editMinSceneFrames(s.fps);
   if (left < min || right < min) return { ok: false, reason: 'too-short' };
   const d = duplicateScene(s, sceneId); if (!d.ok || !d.sceneId) return d;
   const a = setSceneDuration(d.snapshot, sceneId, left); if (!a.ok) return a;

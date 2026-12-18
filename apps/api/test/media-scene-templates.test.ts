@@ -13,6 +13,7 @@ describe('media-scene templates', () => {
       ['infinite-loop', 'Infinite Loop'], // S4
       ['satisfying-build-v2', 'Satisfying Build'], // S10
       ['cinematic', 'Cinematic'], // S9
+      ['detail-edit', 'Detail Edit'], // S12
       ['instructions-promo', 'Instructions Teaser'], // S13 (옛 Instructions Promo와 이름이 겹치지 않는다)
     ]);
     // 사진 템플릿(실물 창작자 P1)은 목록 끝에 — 3D 템플릿 순서는 그대로 (test/media-physical-p1)
@@ -48,6 +49,7 @@ describe('media-scene templates', () => {
         // Exploded View는 카드 · 공개 화면에 다섯 구간을 요약하지만 실제 장면은 셋이다 (분해 · 검사 · 재결합이 한 장면 안에서 이어진다 — test/media-tpl-exploded가 따로 본다)
         // Cinematic도 카드에는 일곱 구간(디테일은 한 줄)이지만 실제 장면은 디테일 후보 수만큼 (test/media-tpl-cinematic)
         if (t.slug === 'cinematic') { expect(snapshot.scenes.length).toBeGreaterThanOrEqual(6); expect(snapshot.scenes[0]!.name).toBe('First glimpse'); continue; }
+        if (t.slug === 'detail-edit') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Detail 1', 'Detail 2', 'Detail 3', 'Side pass', 'Descent', 'Reveal', 'Loop back']); continue; } // S12 — 카드는 여섯 구간, 실제 장면은 여덟 (test/media-tpl-detail)
         // Instructions Promo (S13): 있는 정보에 따라 장면이 정해진다 (test/media-tpl-instructions) — 처음은 Hero, 끝은 엔딩 카드
         if (t.slug === 'instructions-promo') { expect(snapshot.scenes[0]!.name).toBe('Hero'); expect(snapshot.scenes.at(-1)!.name).toBe('Get the instructions'); continue; }
         if (t.slug === 'exploded-view') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Whole', 'Pull apart', 'Ending']); continue; }

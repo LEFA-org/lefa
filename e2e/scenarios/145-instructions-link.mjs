@@ -51,7 +51,7 @@ export default {
       await p.getByLabel('Project name').fill(title);
       await p.getByRole('button', { name: 'Create project' }).click();
       await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check\?auto=1)$/);
-      if (!p.url().endsWith('/edit')) { await Promise.race([p.waitForURL(/\/edit$/, { timeout: 30000 }), p.getByRole('link', { name: 'Continue' }).waitFor({ timeout: 30000 })]).catch(() => {}); if (!p.url().endsWith('/edit')) await p.getByRole('link', { name: 'Continue' }).click(); await p.waitForURL(/\/edit$/); }
+      if (!p.url().endsWith('/edit')) { await Promise.race([p.waitForURL(/\/edit$/, { timeout: 30000 }), p.getByRole('link', { name: 'Continue' }).waitFor({ timeout: 30000 })]).catch(() => {}); if (!p.url().endsWith('/edit')) await p.getByRole('link', { name: 'Continue' }).click({ timeout: 8000 }).catch(() => undefined); await p.waitForURL(/\/edit$/); }
       return /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
     };
     const open = async (page, id, title) => {
