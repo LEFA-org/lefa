@@ -46,7 +46,7 @@ describe('Build Story: the template', () => {
   it('is a 25 s template with three summarized sections, no variants, and a model with real build steps as hard needs', () => {
     const t = findTemplate(SLUG)!; const meta = templateMetaOf(t);
     expect(t.durationS).toBe(25); expect(t.scenes).toHaveLength(3); expect(t.scenes.reduce((s, x) => s + x.seconds, 0)).toBeCloseTo(25, 6);
-    expect(meta.variants).toEqual([]); expect(meta.defaults).toMatchObject({ atmosphere: 'pure', feel: 'balanced', sfx: true });
+    expect(meta.variants).toEqual([]); expect(meta.defaults).toMatchObject({ atmosphere: 'pure', feel: 'balanced' }); expect(meta.defaults.sfx).toBeUndefined(); // 소리는 꺼진 채로 시작 (주인 결정 2026-12-18)
     expect(t.needs.filter((n) => !n.optional).map((n) => n.kind)).toEqual(['model', 'build-steps']);
     expect(t.listed).toBe('v3'); expect(t.purpose).toBe('build'); expect(t.name).toBe('Build Story'); expect(t.description).toMatch(/Only for files with build steps/);
   });

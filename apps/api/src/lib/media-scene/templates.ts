@@ -242,7 +242,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     slug: STORY_SLUG, name: 'Build Story', tagline: 'Your real build, one step at a time.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
     description: 'Shows the finished model, then rebuilds it step by step in the real order from your file. The camera follows the part being added, calmly. You can show the step number, fade the earlier parts, or pause when a submodel is done. Only for files with build steps.',
     purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: STORY_CONFIG.seconds.total, background: 'studio_light',
-    defaults: { atmosphere: 'pure', feel: 'balanced', sfx: true }, // 효과음 켬 — 결합음 · 마지막 딸깍(S8)
+    defaults: { atmosphere: 'pure', feel: 'balanced' }, // 효과음은 꺼진 채로 시작한다 (주인 결정 2026-12-18: Cinematic · Satisfying Build · Exploded View만 켬) — 켜면 단계마다 결합음 · 마지막 딸깍(S8)
     scenes: [
       { name: 'Finished model', seconds: 2.5, summary: 'Shows the finished model with the work name.' },
       { name: 'Build steps', seconds: 19, summary: 'Builds it again in the real step order, with the camera on the part being added.' },

@@ -1,7 +1,7 @@
 // Media Lab 템플릿 개편 S14 · Build Story (MEDIA_TEMPLATES_V3): 샘플 3D 모델(Gingerbread House — 실제 조립 단계가 있다) 프로젝트 → 갤러리에서 Build Story를 고르면 25초 · 장면 셋(Finished model · Build steps · Finished again) ·
 // 저장된 조립 트랙이 실제 단계 순서(step:n 오름차순)로 이어지고 마지막 부품이 Build 장면의 끝에 붙는다 → 첫 프레임(완성 모델)과 Build 한가운데(부품이 날아오는 중)가 다른 그림 →
 // Make it yours · Motion의 Build story: 단계 번호 · 앞 부품 반투명 · 서브모델 완성에서 멈춤이 기본 꺼짐 → 켜면 direction.story에 저장되고(글자 클립 · 키프레임 트랙이 생긴다) 끄면 사라진다 →
-// 끝까지 내보내기(영상 25초 + 엔딩 카드 · 소리 트랙) → axe(라이트 · 다크) · 휴대폰 390px(가로 스크롤 없음 · 44px).
+// 끝까지 내보내기(영상 25초 + 엔딩 카드 · 소리는 꺼진 채로 시작해 소리 트랙 없음) → axe(라이트 · 다크) · 휴대폰 390px(가로 스크롤 없음 · 44px).
 // 단계 없는 파일에서 잠기는 모습(카드 잠금 · 이유 한 줄)은 112-template-gallery가 같은 업로드(단계 없는 .ldr)로 함께 본다.
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)으로 돈다. 3D 샘플 모델이 필요하다(e2e:isolated가 LITOR_PACK_BIN으로 시드한다).
 // 꺼진 모습(MEDIA_TEMPLATES_V3 꺼짐)은 별도 서버가 필요해 API 단위 테스트(media-tpl-story)가 잠근다
@@ -17,7 +17,7 @@ import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 
 const SLUG = 'build-story';
 export default {
-  name: 'Media Lab Build Story: the gallery card makes a 25 s project of three scenes in the real step order, the options (step numbers · fade earlier parts · pause) are off by default and save only when on, the export has the sound track, light and dark pass axe and the phone editor has no sideways scroll and 44 px targets',
+  name: 'Media Lab Build Story: the gallery card makes a 25 s project of three scenes in the real step order, the options (step numbers · fade earlier parts · pause) are off by default and save only when on, the export has no sound track by default, light and dark pass axe and the phone editor has no sideways scroll and 44 px targets',
   tags: ['media', 'studio', 'a11y', 'mobile', 'tplv3'],
   async run({ b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0' || process.env.E2E_TPL_V3 === '0') return; // 꺼진 모습은 API 단위 테스트
@@ -171,7 +171,7 @@ export default {
       expect(sOff.scenes[1].animationTracks.every((a) => a.kind === 'assemble'), 'the build scene still has non-assemble tracks after turning the options off');
       await axe(p, 'dark editor, Build story options', '[data-testid=story-body]');
 
-      // 5. 내보내기 패널: 끝까지 내보내기 (영상 25초 + 엔딩 카드 · 소리 트랙 = 템플릿 기본 효과음)
+      // 5. 내보내기 패널: 끝까지 내보내기 (영상 25초 + 엔딩 카드 · 소리 트랙 없음)
       await openExport(p, base, `/studio/media/projects/${idA}`); await skipTour(p);
       await panel(p).getByRole('radio', { name: '1:1' }).click(); await panel(p).getByRole('radio', { name: '720p' }).click(); await panel(p).getByRole('radio', { name: '24 fps' }).click();
       await exportSettled(p);
@@ -184,14 +184,8 @@ export default {
       const info = readMedia(new Uint8Array(await readFile(file)));
       expect(info?.format === 'mp4', `the export is not an MP4: ${JSON.stringify(info)}`);
       expect(Math.abs((info.durationSec ?? 0) - (25 + OUTRO_CONFIG.seconds)) < 0.3, `the video is ${info.durationSec}s, not 25 s + the ${OUTRO_CONFIG.seconds} s ending card`);
-      expect(!!info.audio && info.audio.channels === 2, `the export has no stereo sound-effects track: ${JSON.stringify(info.audio)}`);
-      const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', file], { encoding: 'utf8' });
-      if (probe.status === 0) {
-        const streams = JSON.parse(probe.stdout).streams;
-        const au = streams.find((s) => s.codec_type === 'audio'); const vi = streams.find((s) => s.codec_type === 'video');
-        expect(!!au && !!vi && Math.abs(Number(au.duration) - Number(vi.duration)) < 0.2, `ffprobe streams: ${probe.stdout}`);
-        console.log(`183 export: video ${vi.duration}s, audio ${au.duration}s`);
-      } else console.log('ffprobe is not available — the audio length check was skipped');
+      expect(!info.audio, `the export has a sound track although sound effects start off: ${JSON.stringify(info.audio)}`); // 소리는 꺼진 채로 시작한다 (주인 결정 2026-12-18) — 켠 내보내기는 test/media-sfx · 180-media-sfx가 본다
+      console.log(`183 export: ${info.durationSec}s, no audio track`);
 
       // 6. 라이트 · 휴대폰 390px
       const light = await open('light', { width: 1440, height: 900 });
