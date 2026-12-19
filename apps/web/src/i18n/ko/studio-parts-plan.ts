@@ -23,7 +23,6 @@ export const studioPartsPlan: Catalog = {
   '{n} lines with a price': '가격 있는 {n}줄',
   'The cheapest listings can’t fill {n} lines, so they’re priced at the average.': '싼 매물로 다 채우지 못해서 {n}줄은 평균으로 계산했어요.',
   'There’s no used price for {n} lines, so they’re priced as new.': '중고 가격이 없어서 {n}줄은 새것으로 계산했어요.',
-  'Here’s how to cut the number of shops.': '가게 수를 줄이는 방법을 알려 드려요.',
   'Parts only: {n} lines, filling each from the cheapest current listings first.': '부품 값만이에요. {n}줄을 지금 매물 중 싼 것부터 채운 가격으로 계산했어요.',
   // 서버(setPartCondition 등)가 돌려주는 문구
   'Pick new or used.': '새것이나 중고를 골라 주세요.',

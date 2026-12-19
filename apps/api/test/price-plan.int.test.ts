@@ -193,7 +193,7 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     const e = await ex.requestExport(who.gone.id); await ex.buildExport(e.id);
     const files = unzipSync(new Uint8Array(readFileSync(storageLib.storagePath(`exports/${who.gone.id}/${e.id}.zip`))));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
-    expect(data.partsPricePlans).toEqual([{ project_id: p2!.id, title: 'Gone work', overall: 'used', lines: [{ part: '3001', color: 4, condition: 'new' }] }]);
+    expect(data.partsPricePlans).toEqual([{ project_id: p2!.id, title: 'Gone work', overall: 'used', price_basis: null, lines: [{ part: '3001', color: 4, condition: 'new' }] }]);
     expect(strFromU8(files['README.txt']!)).toMatch(/price settings: new or used/);
     expect(await del.deleteAccount(who.gone.id)).toMatchObject({ ok: true });
     expect(await db.select().from(t.workPricePlans).where(o.eq(t.workPricePlans.projectId, p2!.id))).toEqual([]);

@@ -162,7 +162,8 @@ describe.skipIf(!url)('buy plans', () => {
     expect(r.status).toBe(200);
     const xml = await r.text();
     expect(xml).toMatch(/<ITEMID>3001<\/ITEMID>/);
-    expect(xml).toMatch(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/);
+    expect(xml).not.toMatch(/MAXPRICE/); // 상한가는 기본 꺼짐 (PRD S4)
+    expect(await (await app.request(`/api/wanted/${listId}/plan.xml?which=all&max=1`)).text()).toMatch(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/);
     expect(xml).toMatch(/<REMARKS>LEFA: LDraw 3001\/4/);
     expect(xml).not.toMatch(/You approved a substitute/); // 제안은 승인해야 들어간다 (plan-edits 테스트)
     viewer.id = (await db.insert(t.users).values({ email: `plan-other-${stamp}@t.local`, passwordHash: 'x' }).returning())[0]!.id;

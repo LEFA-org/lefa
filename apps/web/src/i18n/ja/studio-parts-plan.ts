@@ -22,7 +22,6 @@ export const studioPartsPlan: Catalog = {
   '{n} lines with a price': '価格のある{n}行',
   'The cheapest listings can’t fill {n} lines, so they’re priced at the average.': '安い出品では埋めきれないため、{n}行は平均で計算しました。',
   'There’s no used price for {n} lines, so they’re priced as new.': '中古の価格がないため、{n}行は新品で計算しました。',
-  'Here’s how to cut the number of shops.': 'ショップ数を減らす方法をご案内します。',
   'Parts only: {n} lines, filling each from the cheapest current listings first.': 'パーツのみ：{n}行を現在の出品の安いものから順に埋めた価格で。',
   'Pick new or used.': '新品か中古を選んでください。',
   'That line is gone.': 'その行はなくなりました。',

@@ -65,25 +65,25 @@ describe('optimize', () => {
     expect(optimize(input({ lines, owned, demand, usage, prefs: { ...DEFAULT_PREFS, useMyParts: false } }), NO_MARKET).lines[0]!.buys[0]!.qty).toBe(5);
   });
 
-  it('keeps visible parts in their colour and new, unless used is clearly cheaper and allowed', () => {
+  it('keeps visible parts in their colour and new, unless used is allowed and cheaper', () => {
     const m = market({ '3069b:5:N': [20, 3000, 50], '3069b:5:U': [18, 3000, 50] });
     const line = [{ part: '3069b', color: 4, qty: 10 }];
     expect(optimize(input({ lines: line }), m).lines[0]!.buys[0]).toMatchObject({ blColor: 5, condition: 'N', unit: 20, maxPrice: 30 });
-    // 중고 허용: 10%만 싸면 새것 그대로, 15% 넘게 싸면 중고
-    expect(optimize(input({ lines: line, prefs: { ...DEFAULT_PREFS, visible: 'any' } }), m).lines[0]!.buys[0]!.condition).toBe('N');
+    // 중고 허용: 수량이 충분하면 조금이라도 싼 쪽 (15% 규칙은 없다, PRD R2)
+    expect(optimize(input({ lines: line, prefs: { ...DEFAULT_PREFS, visible: 'any' } }), m).lines[0]!.buys[0]!.condition).toBe('U');
     const cheap = market({ '3069b:5:N': [20, 3000, 50], '3069b:5:U': [12, 3000, 50] });
     const b = optimize(input({ lines: line, prefs: { ...DEFAULT_PREFS, visible: 'any', strictness: 'tight' } }), cheap).lines[0]!.buys[0]!;
     expect([b.condition, b.unit, b.maxPrice]).toEqual(['U', 12, 14.4]);
   });
 
-  it('picks another mould of the same part when it is cheaper, and prefers enough supply over the lowest price', () => {
-    const m = market({ '3023:5:N': [10, 40, 2], '3023b:5:N': [12, 5000, 60] });
+  it('suggests another mould of the same part when the original can’t fill the line (enough supply beats the lowest price)', () => {
+    const m = market({ '3023:5:N': [10, 25, 2], '3023b:5:N': [12, 5000, 60] });
     const l = optimize(input({ lines: [{ part: '3023', color: 4, qty: 30 }] }), m).lines[0]!;
-    // 3023은 더 싸지만 40개뿐(30개의 2배가 안 된다) → 원래 번호로 계획하고, 충분히 있는 3023b는 제안으로 (더 비싸다 — 값이 마이너스)
-    expect(l.buys[0]).toMatchObject({ itemId: '3023', unit: 10, rarity: 'rare' });
+    // 3023은 더 싸지만 25개뿐(30개가 모자란다) → 원래 번호로 계획하고(5개 부족), 충분히 있는 3023b는 제안으로. 모자란 줄은 절감액을 견주지 않는다
+    expect(l.buys[0]).toMatchObject({ itemId: '3023', unit: 10, rarity: 'rare', qty: 30, short: 5 });
     expect(l.buys[0]!.alts).toHaveLength(1);
     const alt = l.buys[0]!.alts[0]!;
-    expect(alt).toMatchObject({ itemId: '3023b', unit: 12, rarity: 'common', kind: 'mould', saving: -60 });
+    expect(alt).toMatchObject({ itemId: '3023b', unit: 12, rarity: 'common', kind: 'mould', saving: null });
     // 무엇이 다른가: 모양(몰드 · LDraw 이름), 색은 같다
     expect(alt.diff).toEqual({ shape: 'mould', fromId: '3023', toId: '3023b', fromName: 'Plate 1 x 2', toName: 'Plate 1 x 2 with Groove', sameName: false, colourChanged: false, fromColour: 'Red', toColour: 'Red', hidden: false });
     // 승인하면 그것을 사고, BrickLink 줄에도 이유와 함께 들어간다. 승인 전에는 원래 번호 그대로
@@ -101,7 +101,7 @@ describe('optimize', () => {
     expect(p.review).toEqual([
       { part: '973pr9999', color: 4, why: 'check' },
       { part: '3023', color: 4, why: 'rare' },
-      { part: '3001', color: 4, why: 'costly', share: 0.98 },
+      { part: '3001', color: 4, why: 'costly', share: 0.987 },
     ]);
     expect(p.lines.find((l) => l.part === '973pr9999')).toMatchObject({ confidence: 'check', cost: null });
     expect(p.totals).toMatchObject({ priced: 3, unpriced: 1, naive: null });
@@ -141,17 +141,19 @@ describe('optimize', () => {
     const n: Record<string, [number, number, number] | null> = { '3001:5:N': [5000, 100, 9], '3069b:5:N': [10, 9000, 50], '3023:5:N': null };
     expect(ask(market(n))).toEqual(['3023:5:U', '3001:5:U', '3069b:5:U']);
     const p = optimize({ ...inp, prefs: { ...DEFAULT_PREFS, moulds: false } }, market({ ...n, '3001:5:U': [300, 500, 40], '3069b:5:U': [9.5, 9000, 50], '3023:5:U': [20, 300, 10] }));
-    // 2×4: 새것 5000 → 중고 300 (줄 9,400 절약), 타일: 5%밖에 안 싸서 그대로, 3023: 중고로만 판다
-    expect(p.used).toEqual({ saving: 9400, lines: 1, onlyUsed: 1, checked: 3 });
+    // 2×4: 새것 5000 → 중고 300 (줄 9,400 절약), 타일: 5%만 싸도 수량이 충분하면 중고(5 절약, 15% 규칙 없음), 3023: 중고로만 판다
+    expect(p.used).toEqual({ saving: 9405, lines: 2, onlyUsed: 1, checked: 3 });
     expect(p.lines.every((l) => l.buys.every((b) => b.condition === 'N' || b.unit === null))).toBe(true); // 이 계획 자체는 새것만
     expect(optimize({ ...inp, prefs: { ...DEFAULT_PREFS, visible: 'any' } }, market(n)).used).toBeUndefined();
   });
 
-  it('writes BrickLink lines with MAXPRICE, condition and the reasons, and splits hard-to-find lines', () => {
+  it('writes BrickLink lines with condition and the reasons (MAXPRICE only on request), and splits hard-to-find lines', () => {
     const m = market({ '3001:5:N': [100, 5000, 50], '3023:5:N': [5, 10, 2] });
     const p = optimize(input({ lines: [{ part: '3001', color: 4, qty: 2 }, { part: '3023', color: 4, qty: 8 }] }), m);
     expect(planItems(p, 'rare').map((i) => i.itemId)).toEqual(['3023']);
-    expect(planItems(p, 'rest')).toEqual([{ itemId: '3001', color: 5, qty: 2, condition: 'new', maxPrice: 150, remarks: 'LEFA: LDraw 3001/4' }]);
+    // 상한가는 기본 꺼짐 (PRD S4), 켜면 MAXPRICE
+    expect(planItems(p, 'rest')).toEqual([{ itemId: '3001', color: 5, qty: 2, condition: 'new', maxPrice: null, remarks: 'LEFA: LDraw 3001/4' }]);
+    expect(planItems(p, 'rest', { maxPrice: true })[0]!.maxPrice).toBe(150);
     expect(planItems(p).length).toBe(2);
   });
 
@@ -180,7 +182,7 @@ describe('optimize', () => {
   });
 
   it('approve-all of one kind and the summary of what is offered', () => {
-    const m = market({ '3023:5:N': [10, 40, 2], '3023b:5:N': [12, 5000, 60], '3001:5:N': [100, 5000, 50], '3001:86:N': [10, 5000, 50], '3001:86:U': [8, 5000, 50], '3001:5:U': [70, 5000, 50] }, { 3001: [86] });
+    const m = market({ '3023:5:N': [10, 25, 2], '3023b:5:N': [12, 5000, 60], '3001:5:N': [100, 5000, 50], '3001:86:N': [10, 5000, 50], '3001:86:U': [8, 5000, 50], '3001:5:U': [70, 5000, 50] }, { 3001: [86] });
     const p = optimize(input({ lines: [{ part: '3023', color: 4, qty: 30 }, { part: '3001', color: 4, qty: 3 }], usage: new Map([['3001:4', { total: 3, hidden: 3 }]]) }), m);
     expect(approvalsForKind(p, 'colour')).toEqual([{ part: '3001', color: 4, hidden: true, altId: '3001:86' }]);
     expect(substituteSummary(p)).toEqual({ mould: { offered: 1, approved: 0, saving: 0 }, alias: { offered: 0, approved: 0, saving: 0 }, colour: { offered: 1, approved: 0, saving: 186 } });

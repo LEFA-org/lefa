@@ -11,6 +11,7 @@ import { BRICKLINK_TO_LDRAW } from './colors';
 import { family } from './compare';
 import { colorInfo, partInfo, toBrickLink } from './lookup';
 import { describeDiff, movedTo, type AltKind, type SubDiff } from './sub-diff';
+import { fillFrom, fromMicros, lotsOf, peekFill, unitOfTakes, type Basis, type Pool } from './plan-fill';
 export type { AltKind, SubDiff };
 
 export type Cond = 'N' | 'U';
@@ -49,7 +50,11 @@ export const MAX_FACTOR: Record<PlanPrefs['strictness'], number> = { tight: 1.2,
 
 /** cond: 이 줄만의 조건 (사용자가 Wanted List에서 고른 것) — 없으면 계획의 기본 */
 export type LineCond = 'new' | 'used' | 'any';
-export type WantLine = { part: string; color: number; qty: number; cond?: LineCond | null };
+/**
+ * bl: 창작자가 확인한 BrickLink 번호 · 색 (Studio 부품 확인) — 있으면 카탈로그로 맞추지 않고 그것으로 값을 본다.
+ * full: 내 부품을 이미 뺀 목록(ownedSubtracted)에서 원래 필요했던 수량 — 보유 차감 · 복원에 쓴다 (qty = 아직 사야 할 수량)
+ */
+export type WantLine = { part: string; color: number; qty: number; cond?: LineCond | null; bl?: { itemId: string; color: number | null } | null; full?: number | null };
 /** 모델에서 이 부품 · 색이 몇 개 쓰이고 그중 몇 개가 밖에서 안 보이는지 (리비전의 analysis.json) */
 export type Usage = Map<string, { total: number; hidden: number }>;
 export type Owned = { part: string; color: number; qty: number; needsCheck?: string | null }[];
@@ -68,6 +73,8 @@ export type PlanInput = {
   usage: Usage | null;
   prefs: PlanPrefs;
   cat: Catalog;
+  /** 가격 기준 (작품에서 복사한 것): average = 판매 중 수량 가중 평균, lowest = 싼 매물부터 필요한 개수를 채운 부품가. 없으면 평균 */
+  basis?: Basis;
 };
 
 export type Rarity = 'common' | 'scarce' | 'rare' | 'unavailable' | 'unknown';
@@ -81,19 +88,27 @@ export type BuyCore = {
 export type Alt = BuyCore & { id: string; kind: AltKind; saving: number | null; diff: SubDiff; reasons: Reason[] };
 /** 승인되어 이 줄에 쓰인 대체 부품: 원래 것(from)을 남겨 둔다 — 원래 BOM은 그대로 */
 export type AppliedSub = { altId: string; kind: AltKind; diff: SubDiff; from: BuyCore };
-export type Buy = BuyCore & { qty: number; hidden: boolean; reasons: Reason[]; alts: Alt[]; sub?: AppliedSub };
+/**
+ * qty: 사려는 수량 전부 (모자라도 줄이지 않는다 — 내보내기가 이 수량을 쓴다). cost: 단가를 확인한 수량의 금액 (배정한 매물 금액의 합 — 평균 단가 × 수량이 아니다).
+ * short: 시장에 없는 수량, unconfirmed: 팔고 있지만 단가 상세를 모르는 수량 — 둘 다 cost에 들어 있지 않다
+ */
+export type Buy = BuyCore & { qty: number; hidden: boolean; reasons: Reason[]; alts: Alt[]; sub?: AppliedSub; cost?: number | null; short?: number; unconfirmed?: number };
 export type PlanLine = {
   part: string; color: number; name: string; colorName: string; need: number;
   /** 내 부품으로 채운 것: 같은 색 · 다른 색(안 보이는 자리) */
   ownSame: number; ownOther: { part: string; color: number; qty: number }[];
   hidden: number; buys: Buy[]; confidence: 'sure' | 'check'; check: string | null;
   /** 이 줄을 손대지 않고 산다면 (원래 번호 · 색, 기본 조건) */
-  naive: number | null; cost: number | null;
+  naive: number | null;
+  /** 단가를 확인한 수량의 금액. 값을 모르는 줄만 null — 모자라거나(short) 상세를 모르는(unconfirmed) 수량이 있으면 그 수량은 들어 있지 않다 */
+  cost: number | null;
+  short: number; unconfirmed: number;
 };
 export type Savings = { owned: number; ownAnyColor: number; hiddenColor: number; condition: number; mould: number };
 export type Plan = {
   lines: PlanLine[];
-  totals: { naive: number | null; cost: number | null; priced: number; unpriced: number; pieces: number; buyPieces: number; hiddenPieces: number; ownedPieces: number };
+  /** complete: 사려는 수량 전부의 단가를 확인했다 (모자라거나 미확인인 수량이 없고 값을 모르는 줄이 없다) — 아니면 cost는 확인한 만큼일 뿐이다 */
+  totals: { naive: number | null; cost: number | null; priced: number; unpriced: number; pieces: number; buyPieces: number; hiddenPieces: number; ownedPieces: number; shortPieces: number; unconfirmedPieces: number; complete: boolean };
   savings: Savings;
   /** 먼저 볼 줄 — 확인 필요 · 못 구함 · 희소 · 비용이 몰린 줄 */
   review: { part: string; color: number; why: 'check' | 'unavailable' | 'rare' | 'scarce' | 'costly'; share?: number }[];
@@ -106,6 +121,8 @@ export type Plan = {
 
 const key = (part: string, color: number) => `${part.toLowerCase()}:${color}`;
 const COND_ORDER: Cond[] = ['N', 'U'];
+/** 이 시세만으로 필요한 수량을 채울 수 있다 (수량 ≥ 필요). 2배 · 5배 같은 여유는 희소도 안내(rarityOf)에만 쓴다 */
+export const enoughOf = (q: (Partial<Quote> & { qty: number }) | null | undefined, need: number) => !!q && q.qty >= need;
 /** 새것만일 때 중고 시세를 견줘 볼 줄 수 — 비용이 큰 줄부터 (BrickLink 호출을 계획 하나에 이만큼만 더 쓴다) */
 export const USED_CHECK_LINES = 40;
 /** 안 보이는 자리에 볼 색 후보 수 (많이 나온 색부터, 충분히 있는 것이 나오면 멈춘다) */
@@ -130,8 +147,8 @@ function familyIndex(cat: Catalog): Map<string, [string, string][]> {
 
 export type Cand = { itemId: string; ldraw: string; via: 'base' | 'mould' | 'alias' };
 /** 한 줄의 BrickLink 품목 후보: 원래 번호(첫째) + (moulds면) 같은 계열의 다른 몰드 · LDraw에서 옮겨 간 번호 — 다른 것은 제안일 뿐 승인해야 쓴다 */
-export function itemCandidates(cat: Catalog, part: string, color: number, moulds: boolean): Cand[] {
-  const base = toBrickLink(cat, part, color).itemId;
+export function itemCandidates(cat: Catalog, part: string, color: number, moulds: boolean, bl?: WantLine['bl']): Cand[] {
+  const base = bl?.itemId ?? toBrickLink(cat, part, color).itemId;
   const out = new Map<string, Cand>([[base.toLowerCase(), { itemId: base, ldraw: part, via: 'base' }]]);
   if (moulds) {
     const to = movedTo(cat, part); // 옮겨 간 번호가 먼저 (같은 계열이어도 "다른 몰드"가 아니라 같은 부품의 새 번호)
@@ -141,22 +158,32 @@ export function itemCandidates(cat: Catalog, part: string, color: number, moulds
   return [...out.values()];
 }
 
+/** 줄의 BrickLink 번호 · 색: 창작자가 확인한 것이 먼저, 아니면 카탈로그로 맞춘 것 */
+const baseOf = (cat: Catalog, line: WantLine): { itemId: string; color: number | null; check: string | null } =>
+  line.bl ? { itemId: line.bl.itemId, color: line.bl.color, check: null } : toBrickLink(cat, line.part, line.color);
+
 type Option = { itemId: string; blColor: number; cond: Cond; q: Quote | null | undefined; ldraw: string; via: Cand['via']; at?: string };
 /** 줄의 조건: 사용자가 고른 것이 먼저, 아니면 계획의 기본 (보이는 자리는 새것만 · 안 보이는 자리는 둘 다) */
 export function condsFor(line: WantLine, hidden: boolean, prefs: PlanPrefs): Cond[] {
   if (line.cond === 'new') return ['N']; if (line.cond === 'used') return ['U']; if (line.cond === 'any') return COND_ORDER;
   return hidden || prefs.visible === 'any' ? COND_ORDER : ['N'];
 }
-/** 충분히 있는 것(필요의 2배 이상) 중 가장 싼 것. 없으면 가장 많이 있는 것. 시세를 모르면 null */
-function pick(options: Option[], need: number): Option | null {
+/**
+ * 한 후보만 고를 때(제안 비교): 필요한 수량을 채울 수 있는 것(수량 ≥ 필요) 중 가장 싼 것, 같으면 앞의 것(새것이 앞이다). 하나도 못 채우면 가장 많이 있는 것.
+ * 2배 · 5배 같은 여유는 보지 않는다 — 그건 희소도 안내(rarityOf)에만 남는다. 시세를 모르면 null
+ */
+function pick(options: Option[], need: number, basis: Basis): Option | null {
   const priced = options.filter((o) => o.q);
   if (!priced.length) return null;
-  const enough = priced.filter((o) => o.q!.qty >= need * 2);
-  const pool = enough.length ? enough : priced;
-  return pool.reduce((a, b) => {
-    const pa = enough.length ? a.q!.unit : -a.q!.qty; const pb = enough.length ? b.q!.unit : -b.q!.qty;
-    return pb < pa ? b : a;
-  });
+  const enough = priced.filter((o) => o.q!.qty >= need);
+  if (!enough.length) return priced.reduce((a, b) => (b.q!.qty > a.q!.qty ? b : a));
+  return enough.reduce((a, b) => (unitOf(b, need, basis) < unitOf(a, need, basis) ? b : a));
+}
+/** 이 후보 하나로 need개를 샀을 때의 평균 단가 (채울 수 없으면 가진 만큼의 평균 · 값을 모르면 시세의 평균) */
+function unitOf(o: Option, need: number, basis: Basis): number {
+  const f = peekFill([lotsOf(o.q!, basis)], need);
+  const t = f.takes[0];
+  return t ? unitOfTakes(t.qty, t.micros) : o.q!.unit;
 }
 
 /**
@@ -169,16 +196,17 @@ function pick(options: Option[], need: number): Option | null {
 export function marketNeeds(input: PlanInput, market: Market): { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[] } {
   const colors = new Set<string>(); const quotes = new Map<string, { itemId: string; blColor: number; cond: Cond }>();
   const want = (itemId: string, blColor: number, cond: Cond) => { if (market.quote(itemId, blColor, cond) === undefined) quotes.set(`${itemId}:${blColor}:${cond}`, { itemId, blColor, cond }); };
-  const enough = (q: Quote | null | undefined, need: number) => !!q && q.qty >= need * 2;
+  const enough = enoughOf;
   for (const a of allocate(input)) {
-    const cands = itemCandidates(input.cat, a.line.part, a.line.color, input.prefs.moulds);
-    const bl = toBrickLink(input.cat, a.line.part, a.line.color).color;
+    const cands = itemCandidates(input.cat, a.line.part, a.line.color, input.prefs.moulds, a.line.bl);
+    const bl = baseOf(input.cat, a.line).color;
     if (a.visible > 0 && bl !== null) {
       const conds = condsFor(a.line, false, input.prefs);
       for (const c of cands) {
         for (const cond of conds) want(c.itemId, bl, cond);
         const qs = conds.map((cond) => market.quote(c.itemId, bl, cond));
-        if (qs.some((q) => q === undefined) || qs.some((q) => enough(q, a.visible))) break; // 아직 모르거나 이 몰드로 충분하다
+        // 아직 모르거나, 이 몰드의 허용한 상태를 합쳐 충분하다
+        if (qs.some((q) => q === undefined) || qs.some((q) => enough(q, a.visible)) || enough({ qty: qs.reduce((n, q) => n + (q?.qty ?? 0), 0) }, a.visible)) break;
       }
     }
     if (a.hidden > 0) {
@@ -209,8 +237,8 @@ function usedCheckLines(input: PlanInput, market: Market): { itemId: string; blC
   const rows: { itemId: string; blColor: number; weight: number }[] = [];
   for (const a of allocate(input)) {
     if (a.visible <= 0 || a.line.cond) continue; // 조건을 고른 줄은 견주지 않는다
-    const bl = toBrickLink(input.cat, a.line.part, a.line.color).color; if (bl === null) continue;
-    const itemId = itemCandidates(input.cat, a.line.part, a.line.color, false)[0]!.itemId;
+    const bl = baseOf(input.cat, a.line).color; if (bl === null) continue;
+    const itemId = itemCandidates(input.cat, a.line.part, a.line.color, false, a.line.bl)[0]!.itemId;
     const n = market.quote(itemId, bl, 'N');
     if (n === undefined) return null;
     rows.push({ itemId, blColor: bl, weight: n ? n.unit * a.visible : Infinity });
@@ -232,13 +260,19 @@ function allocate(input: PlanInput): Alloc[] {
   for (const [k, n] of input.demand) { const have = pool.get(k) ?? 0; const r = Math.min(have, n); if (r) { reserved.set(k, r); pool.set(k, have - r); } }
   const out: Alloc[] = [];
   for (const line of input.lines) {
-    const need = line.qty; if (need <= 0) continue;
+    // 내 부품을 이미 뺀 목록이 원래 수량(full)을 알면: 필요한 수량은 원래 수량, 이미 뺀 만큼(full − qty)이 내 부품이다 — 다시 빼지 않는다.
+    // 내 부품을 쓰지 않기로 하면 원래 수량 전부를 산다 (복원)
+    const full = input.ownedSubtracted && line.full != null && line.full > line.qty ? line.full : null;
+    const need = full ?? line.qty; if (need <= 0) continue;
     const k = key(line.part, line.color);
     const u = input.usage?.get(k);
     const hiddenTotal = u && u.total > 0 ? Math.min(need, Math.round((need * u.hidden) / u.total)) : 0;
     let visible = need - hiddenTotal; let hidden = hiddenTotal;
     let ownSame = 0;
-    if (!input.ownedSubtracted) {
+    if (full !== null) {
+      ownSame = prefs.useMyParts ? full - line.qty : 0;
+      const v = Math.min(visible, ownSame); visible -= v; hidden -= Math.min(hidden, ownSame - v);
+    } else if (!input.ownedSubtracted) {
       // 잡아 둔 것 중 이 줄의 몫 = 이 줄이 바로 그 수요다
       const mine = Math.min(reserved.get(k) ?? 0, need);
       reserved.set(k, (reserved.get(k) ?? 0) - mine);
@@ -287,37 +321,62 @@ export function reviewOf(lines: PlanLine[]): Plan['review'] {
   return review;
 }
 
+type Slot = { ai: number; hidden: boolean; qty: number; conds: Cond[]; opts: Option[]; priced: Option[]; f: ReturnType<typeof fillFrom> | null };
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
+
 /** 층 1~4: 계획. 시세를 모르는 줄도 계획에 들어간다 (값만 비고, 이유에 적는다) */
 export function optimize(input: PlanInput, market: Market): Plan {
-  const { cat, prefs } = input;
+  const { cat, prefs } = input; const basis: Basis = input.basis ?? 'average';
   const savings: Savings = { owned: 0, ownAnyColor: 0, hiddenColor: 0, condition: 0, mould: 0 };
   const lines: PlanLine[] = [];
-  for (const a of allocate(input)) {
+  const allocs = allocate(input);
+  const optOf = (c: Cand, blColor: number, cond: Cond): Option => ({ itemId: c.itemId, blColor, cond, q: market.quote(c.itemId, blColor, cond), ldraw: c.ldraw, via: c.via, at: market.at?.(c.itemId, blColor, cond) });
+
+  // 1) 자리마다 (줄 × 보이는 · 안 보이는) 허용한 상태의 시세를 모은다
+  const slots: Slot[] = [];
+  allocs.forEach((a, ai) => {
+    const base = baseOf(cat, a.line); const cands = itemCandidates(cat, a.line.part, a.line.color, prefs.moulds, a.line.bl);
+    for (const hidden of [false, true]) {
+      const qty = hidden ? a.hidden : a.visible; if (qty <= 0) continue;
+      const conds = condsFor(a.line, hidden, prefs);
+      const opts = base.color === null ? [] : conds.map((cond) => optOf(cands[0]!, base.color!, cond));
+      slots.push({ ai, hidden, qty, conds, opts, priced: opts.filter((o) => o.q), f: null });
+    }
+  });
+  // 2) 같은 품목 · 색 · 상태의 매물은 한 번씩만 쓴다: 새것 · 중고를 하나로 정한 줄(강제)을 먼저 채우고, 둘 다 허용한 줄은 남은 매물만 쓴다
+  const pools = new Map<string, Pool>();
+  const poolOf = (o: Option): Pool => { const k = `${o.itemId.toLowerCase()}:${o.blColor}:${o.cond}`; let p = pools.get(k); if (!p) { p = lotsOf(o.q!, basis); pools.set(k, p); } return p; };
+  for (const slot of [...slots.filter((s) => s.conds.length === 1), ...slots.filter((s) => s.conds.length > 1)]) {
+    slot.f = slot.priced.length ? fillFrom(slot.priced.map(poolOf), slot.qty) : null;
+  }
+
+  allocs.forEach((a, ai) => {
     const { line } = a;
-    const base = toBrickLink(cat, line.part, line.color);
-    const cands = itemCandidates(cat, line.part, line.color, prefs.moulds);
+    const base = baseOf(cat, line);
+    const cands = itemCandidates(cat, line.part, line.color, prefs.moulds, line.bl);
     const naiveQ = base.color === null ? undefined : market.quote(base.itemId, base.color, 'N');
     const naiveUnit = naiveQ ? naiveQ.unit : null;
     const buys: Buy[] = [];
     const ldrawOf = (bl: number) => BRICKLINK_TO_LDRAW[bl] ?? null;
-    const optOf = (c: Cand, blColor: number, cond: Cond): Option => ({ itemId: c.itemId, blColor, cond, q: market.quote(c.itemId, blColor, cond), ldraw: c.ldraw, via: c.via, at: market.at?.(c.itemId, blColor, cond) });
     const baseColour = colorInfo(cat, line.color).name;
-    const coreOf = (o: Option | null, hidden: boolean): BuyCore => {
+    const maxOf = (unit: number) => Math.max(unit, Math.round(unit * MAX_FACTOR[prefs.strictness] * 100) / 100);
+    const coreOf = (o: Option | null, hidden: boolean, unitOverride?: number): BuyCore => {
       if (!o) {
         const forced = line.cond === 'new' ? 'N' : line.cond === 'used' ? 'U' : null;
         return { itemId: base.itemId, ldraw: line.part, blColor: base.color, color: line.color, colorName: baseColour, condition: forced ?? (hidden || prefs.visible === 'any' || line.cond === 'any' ? 'X' : 'N'),
           unit: null, maxPrice: null, supply: null, lots: null, rarity: 'unknown', checkedAt: null };
       }
-      const ld = ldrawOf(o.blColor); const unit = o.q ? o.q.unit : null;
+      const ld = ldrawOf(o.blColor); const unit = unitOverride ?? (o.q ? o.q.unit : null);
       return {
         itemId: o.itemId, ldraw: o.ldraw, blColor: o.blColor, color: ld, colorName: ld !== null ? colorInfo(cat, ld).name : `BrickLink colour ${o.blColor}`, condition: o.cond,
-        unit, maxPrice: unit === null ? null : Math.max(unit, Math.round(unit * MAX_FACTOR[prefs.strictness] * 100) / 100), supply: o.q?.qty ?? null, lots: o.q?.lots ?? null, rarity: 'unknown', checkedAt: o.at ?? null,
+        unit, maxPrice: unit === null ? null : maxOf(unit), supply: o.q?.qty ?? null, lots: o.q?.lots ?? null, rarity: 'unknown', checkedAt: o.at ?? null,
       };
     };
     // 조건 · 희소도 이유 (줄을 사는 것 · 대체 부품 둘 다)
     const reasonsOf = (o: Option, qty: number, hidden: boolean): { reasons: Reason[]; rarity: Rarity } => {
       const reasons: Reason[] = [];
-      if (o.cond === 'U') reasons.push({ kind: 'condition', text: line.cond === 'used' ? 'You chose used for this line' : hidden ? 'Hidden, so used is fine' : 'Used is clearly cheaper and there is plenty' });
+      if (o.cond === 'U') reasons.push({ kind: 'condition', text: line.cond === 'used' ? 'You chose used for this line' : hidden ? 'Hidden, so used is fine' : 'Used is cheaper and there is enough' });
       else if (line.cond === 'new') reasons.push({ kind: 'condition', text: 'You chose new for this line' });
       const rarity = rarityOf(o.q, qty);
       if (rarity === 'rare' || rarity === 'scarce' || rarity === 'unavailable') reasons.push({ kind: 'scarce', text: rarity === 'unavailable' ? 'Nobody is selling this right now' : `Only ${o.q!.qty.toLocaleString('en')} for sale in ${o.q!.lots} lots` });
@@ -329,69 +388,75 @@ export function optimize(input: PlanInput, market: Market): Plan {
       const opts = conds.map((cond) => optOf(cands[0]!, base.color!, cond));
       return opts.every((x) => x.q === null) ? { ...opts[0]!, at: opts.map((x) => x.at).filter(Boolean).sort().pop() } : null;
     };
-    const buyFrom = (o: Option | null, qty: number, hidden: boolean, fallbackReasons: Reason[], alts: Alt[], none: Option | null = null): Buy => {
-      const core = coreOf(o, hidden);
-      if (!o && none) return { ...core, rarity: 'unavailable', checkedAt: none.at ?? null, qty, hidden, reasons: [...checkReasons, { kind: 'scarce', text: 'Nobody is selling this right now' }], alts };
+    const buyFrom = (o: Option | null, qty: number, hidden: boolean, fallbackReasons: Reason[], alts: Alt[], none: Option | null = null, unitOverride?: number): Buy => {
+      const core = coreOf(o, hidden, unitOverride);
+      if (!o && none) return { ...core, rarity: 'unavailable', checkedAt: none.at ?? null, qty, hidden, reasons: [...checkReasons, { kind: 'scarce', text: 'Nobody is selling this right now' }], alts, short: qty };
       if (!o) return { ...core, qty, hidden, reasons: fallbackReasons, alts };
       const r = reasonsOf(o, qty, hidden);
       return { ...core, rarity: r.rarity, qty, hidden, reasons: r.reasons, alts };
     };
-    // 한 품목 · 색에서 조건을 고른다. 중고는 15% 넘게 싸야 (새것이 기본 — 조건을 고르지 않은 보이는 자리)
-    const bestOf = (c: Cand, blColor: number, conds: Cond[], need: number, hidden: boolean): Option | null => {
-      const opts = conds.map((cond) => optOf(c, blColor, cond));
-      let o = pick(opts, need);
-      if (o?.cond === 'U' && !hidden && !line.cond) { const n = pick(opts.filter((x) => x.cond === 'N'), need); if (n && n.q && o.q && o.q.unit > n.q.unit * 0.85) o = n; }
-      return o;
-    };
-    const enoughOf = (o: Option | null, need: number) => !!o?.q && o.q.qty >= need * 2;
-    /** 제안할 만한가: 시세가 있고, 원래 것을 못 사거나 · 재고가 더 충분하거나 · 3% 넘게 싸다 */
-    const worthIt = (alt: Option, orig: Option | null, need: number) => {
+    // 제안 비교용: 한 후보(품목 · 색)에서 허용한 상태 중 하나 — 필요한 수량을 채울 수 있는 가장 싼 것 (2배 · 15% 같은 여유는 보지 않는다)
+    const bestOf = (c: Cand, blColor: number, conds: Cond[], need: number): Option | null => pick(conds.map((cond) => optOf(c, blColor, cond)), need, basis);
+    /** 제안할 만한가: 시세가 있고, 원래 것을 못 사거나 · 원래 것은 모자란데 이것은 충분하거나 · 원래 것도 모자랄 땐 재고가 더 많거나 · 둘 다 충분하면 3% 넘게 싸다 */
+    const worthIt = (alt: Option, orig: Option | null, origUnit: number | null, need: number) => {
       if (!alt.q) return false; if (!orig?.q) return true;
-      if (enoughOf(alt, need) !== enoughOf(orig, need)) return enoughOf(alt, need);
-      return enoughOf(alt, need) ? alt.q.unit < orig.q.unit * 0.97 : alt.q.qty > orig.q.qty * 1.5;
+      if (enoughOf(alt.q, need) !== enoughOf(orig.q, need)) return enoughOf(alt.q, need);
+      return enoughOf(alt.q, need) ? origUnit === null || unitOf(alt, need, basis) < origUnit * 0.97 : alt.q.qty > orig.q.qty * 1.5;
     };
-    const mkAlt = (o: Option, kind: AltKind, orig: Option | null, qty: number, hidden: boolean): Alt => {
-      const core = coreOf(o, hidden); const r = reasonsOf(o, qty, hidden);
-      return { ...core, rarity: r.rarity, id: `${o.itemId}:${o.blColor}`.toLowerCase(), kind, reasons: r.reasons, saving: orig?.q && o.q ? Math.round((orig.q.unit - o.q.unit) * qty * 100) / 100 : null,
+    const mkAlt = (o: Option, kind: AltKind, origUnit: number | null, qty: number, hidden: boolean): Alt => {
+      const unit = unitOf(o, qty, basis); const core = coreOf(o, hidden, unit); const r = reasonsOf(o, qty, hidden);
+      return { ...core, rarity: r.rarity, id: `${o.itemId}:${o.blColor}`.toLowerCase(), kind, reasons: r.reasons, saving: origUnit !== null && o.q ? Math.round((origUnit - unit) * qty * 100) / 100 : null,
         diff: describeDiff(cat, { ldraw: line.part, colour: baseColour }, { ldraw: o.ldraw, colour: core.colorName }, o.via, hidden) };
     };
     // 제안: 같은 계열의 다른 몰드 · 옮겨 간 번호(색은 그대로), 안 보이는 자리는 다른 색까지 — 종류마다 가장 좋은 것 하나
-    const altsFor = (orig: Option | null, conds: Cond[], qty: number, hidden: boolean): Alt[] => {
+    const altsFor = (orig: Option | null, origUnit: number | null, conds: Cond[], qty: number, hidden: boolean): Alt[] => {
       const out: Alt[] = []; const colour = base.color;
       if (colour !== null) for (const via of ['mould', 'alias'] as const) {
-        const o = pick(cands.filter((c) => c.via === via).map((c) => bestOf(c, colour, conds, qty, hidden)).filter((x): x is Option => !!x), qty);
-        if (o && worthIt(o, orig, qty)) out.push(mkAlt(o, via, orig, qty, hidden));
+        const o = pick(cands.filter((c) => c.via === via).map((c) => bestOf(c, colour, conds, qty)).filter((x): x is Option => !!x), qty, basis);
+        if (o && worthIt(o, orig, origUnit, qty)) out.push(mkAlt(o, via, origUnit, qty, hidden));
       }
       if (hidden && prefs.hiddenAnyColor) {
         const all: Option[] = [];
-        for (const c of cands) for (const k of market.colors(c.itemId)?.slice(0, HIDDEN_COLOR_CANDIDATES) ?? []) if (k.color !== colour) { const o = bestOf(c, k.color, conds, qty, true); if (o) all.push(o); }
-        const o = pick(all, qty);
-        if (o && worthIt(o, orig, qty)) out.push(mkAlt(o, 'colour', orig, qty, true));
+        for (const c of cands) for (const k of market.colors(c.itemId)?.slice(0, HIDDEN_COLOR_CANDIDATES) ?? []) if (k.color !== colour) { const o = bestOf(c, k.color, conds, qty); if (o) all.push(o); }
+        const o = pick(all, qty, basis);
+        if (o && worthIt(o, orig, origUnit, qty)) out.push(mkAlt(o, 'colour', origUnit, qty, true));
       }
       return out.sort((x, y) => (y.saving ?? Infinity) - (x.saving ?? Infinity));
     };
     const checkReasons: Reason[] = base.check ? [{ kind: 'check', text: `Check: ${base.check}` }] : [];
     const noPrice: Reason[] = [...checkReasons, { kind: 'no_price', text: 'No price yet' }];
-    // 보이는 자리: 같은 색 · 원래 번호. 몰드 · 번호 대체는 제안으로
-    if (a.visible > 0) {
-      const conds = condsFor(line, false, prefs);
-      const o = base.color === null ? null : bestOf(cands[0]!, base.color, conds, a.visible, false);
-      const b = buyFrom(o, a.visible, false, noPrice, altsFor(o, conds, a.visible, false), o ? null : noneOf(conds));
-      if (o) b.reasons.unshift(...checkReasons);
-      buys.push(b);
+    // 자리마다: 같은 색 · 원래 번호에서 허용한 새것 · 중고를 싼 값부터 채운다. 몰드 · 번호 · 색 대체는 제안으로
+    for (const slot of slots.filter((s) => s.ai === ai)) {
+      const { hidden, qty, conds, f } = slot; const at = buys.length;
+      const fallback = hidden ? (prefs.hiddenAnyColor ? [...noPrice, { kind: 'hidden_color' as const, text: 'Hidden inside the model — any colour works' }] : noPrice) : noPrice;
+      if (!f) { // 값을 모른다 (시세를 아직 못 봤다 · 파는 곳이 없다)
+        const b = buyFrom(null, qty, hidden, fallback, altsFor(null, null, conds, qty, hidden), noneOf(conds));
+        buys.push(b); continue;
+      }
+      const takes = f.takes.map((t) => ({ ...t, o: slot.priced[t.pool]!, unit: unitOfTakes(t.qty, t.micros) })).sort((x, y) => x.unit - y.unit || x.pool - y.pool);
+      const rest = f.blind + f.short;
+      if (!takes.length) { // 단가를 아는 매물이 하나도 없다: 전부 미확인이거나 시장에 없다
+        const o = slot.priced[0]!;
+        const b = buyFrom(o, qty, hidden, fallback, altsFor(o, null, conds, qty, hidden), null, undefined);
+        buys.push({ ...b, unit: null, maxPrice: null, cost: null, short: f.short, unconfirmed: f.blind, reasons: [...checkReasons, ...b.reasons, { kind: 'no_price', text: f.blind ? 'Offers found, but no price detail' : 'Nobody is selling enough' }] });
+        continue;
+      }
+      const mixed = takes.length > 1;
+      const first = takes[0]!;
+      takes.forEach((t, i) => {
+        const last = i === takes.length - 1; const q2 = t.qty + (last ? rest : 0);
+        const alts = !mixed && i === 0 ? altsFor(first.o, rest ? null : first.unit, conds, qty, hidden) : []; // 모자란 자리일수록 다른 후보가 필요하다 (절감액은 견줄 수 없으니 비운다)
+        const b = buyFrom(t.o, qty, hidden, fallback, alts, null, t.unit);
+        buys.push({ ...b, qty: q2, cost: fromMicros(t.micros), ...(last && f.short ? { short: f.short } : {}), ...(last && f.blind ? { unconfirmed: f.blind } : {}) });
+      });
+      if (checkReasons.length) buys[at]!.reasons.unshift(...checkReasons); // 시세를 아는 자리의 첫 줄에 번호 · 색 확인 이유
+      if (rest) { const l = buys[buys.length - 1]!; l.reasons = [...l.reasons, { kind: 'scarce', text: f.short ? `Only ${qty - rest} of ${qty} found for sale` : `${f.blind} offers have no price detail` }]; }
     }
-    // 안 보이는 자리: 원래 번호 · 색에서 새것 · 중고. 다른 몰드 · 다른 색은 제안으로
-    if (a.hidden > 0) {
-      const conds = condsFor(line, true, prefs);
-      const o = base.color === null ? null : bestOf(cands[0]!, base.color, conds, a.hidden, true);
-      const b = buyFrom(o, a.hidden, true, prefs.hiddenAnyColor ? [...noPrice, { kind: 'hidden_color', text: 'Hidden inside the model — any colour works' }] : noPrice, altsFor(o, conds, a.hidden, true), o ? null : noneOf(conds));
-      if (o) b.reasons.unshift(...checkReasons);
-      buys.push(b);
-    }
-    const cost = buys.every((b) => b.unit !== null) ? buys.reduce((s, b) => s + b.unit! * b.qty, 0) : null;
+    const short = buys.reduce((s, b) => s + (b.short ?? 0), 0); const unconfirmed = buys.reduce((s, b) => s + (b.unconfirmed ?? 0), 0);
+    const cost = buys.every((b) => b.unit !== null) ? fromMicros(buys.reduce((s, b) => s + Math.round((b.cost ?? 0) * 1e6), 0)) : null;
     const naive = naiveUnit === null ? null : naiveUnit * a.need;
-    // 절감 내역 (같은 단위값으로): 내 부품 · 남는 내 부품 · 안 보이는 자리의 색 · 조건 · 몰드
-    if (naiveUnit !== null) {
+    // 절감 내역 (같은 단위값으로): 내 부품 · 남는 내 부품 · 안 보이는 자리의 색 · 조건 · 몰드. 모자라거나 미확인인 수량이 있는 줄은 견줄 수 없으니 뺀다
+    if (naiveUnit !== null && !short && !unconfirmed) {
       savings.owned += a.ownSame * naiveUnit;
       savings.ownAnyColor += a.ownOther.reduce((s, x) => s + x.qty, 0) * naiveUnit;
       for (const b of buys) {
@@ -403,16 +468,16 @@ export function optimize(input: PlanInput, market: Market): Plan {
     }
     lines.push({
       part: line.part, color: line.color, name: partInfo(cat, line.part).name, colorName: colorInfo(cat, line.color).name, need: a.need, ownSame: a.ownSame, ownOther: a.ownOther,
-      hidden: a.hiddenTotal, buys: buys.filter((b) => b.qty > 0), confidence: base.check ? 'check' : 'sure', check: base.check, naive, cost,
+      hidden: a.hiddenTotal, buys: buys.filter((b) => b.qty > 0), confidence: base.check ? 'check' : 'sure', check: base.check, naive, cost, short, unconfirmed,
     });
-  }
+  });
   const priced = lines.filter((l) => l.cost !== null);
   const sum = (f: (l: PlanLine) => number) => lines.reduce((s, l) => s + f(l), 0);
   const cost = priced.length === lines.length && lines.length ? sum((l) => l.cost!) : priced.length ? priced.reduce((s, l) => s + l.cost!, 0) : null;
   const naiveAll = lines.every((l) => l.naive !== null) && lines.length ? sum((l) => l.naive!) : null;
   const review = reviewOf(lines);
-  const round = (n: number) => Math.round(n * 100) / 100;
-  // 새것만이면: 같은 시세로 중고도 허용한 계획과 줄마다 견준다
+  const round = round2;
+  // 새것만이면: 같은 시세로 중고도 허용한 계획과 줄마다 견준다. 양쪽 모두 전량의 단가를 확인한 줄만 비교한다 (미완성의 낮은 소계를 더 싸다고 하지 않는다)
   let used: Plan['used'];
   if (prefs.visible === 'new') {
     const alt = optimize({ ...input, prefs: { ...prefs, visible: 'any' } }, market);
@@ -422,29 +487,56 @@ export function optimize(input: PlanInput, market: Market): Plan {
     lines.forEach((l, i) => {
       const b = alt.lines[i]!;
       if (!b.buys.some((x) => !x.hidden && x.condition === 'U')) return;
-      if (l.cost === null && b.cost !== null) used!.onlyUsed++;
-      else if (l.cost !== null && b.cost !== null && b.cost < l.cost) { used!.saving += l.cost - b.cost; used!.lines++; }
+      const whole = (x: PlanLine) => x.cost !== null && !x.short && !x.unconfirmed;
+      if (l.cost === null && whole(b)) used!.onlyUsed++;
+      else if (whole(l) && whole(b) && b.cost! < l.cost!) { used!.saving += l.cost! - b.cost!; used!.lines++; }
     });
     used.saving = round(used.saving);
   }
+  const shortPieces = sum((l) => l.short); const unconfirmedPieces = sum((l) => l.unconfirmed);
   return {
     used,
     lines,
     totals: {
-      naive: naiveAll === null ? null : round(naiveAll), cost: cost === null ? null : round(cost), priced: priced.length, unpriced: lines.length - priced.length,
+      naive: naiveAll === null ? null : round4(naiveAll), cost: cost === null ? null : round4(cost), priced: priced.length, unpriced: lines.length - priced.length,
       pieces: sum((l) => l.need), buyPieces: sum((l) => l.buys.reduce((s, b) => s + b.qty, 0)), hiddenPieces: sum((l) => l.hidden),
       ownedPieces: sum((l) => l.ownSame + l.ownOther.reduce((s, x) => s + x.qty, 0)),
+      shortPieces, unconfirmedPieces, complete: lines.length > 0 && priced.length === lines.length && !shortPieces && !unconfirmedPieces,
     },
     savings: { owned: round(savings.owned), ownAnyColor: round(savings.ownAnyColor), hiddenColor: round(savings.hiddenColor), condition: round(savings.condition), mould: round(savings.mould) },
     review,
   };
 }
 
-/** 계획 → BrickLink Wanted List 줄. which: 전부 · 희소한 줄만(먼저 채울 것) · 나머지(Easy Buy에) */
-export function planItems(plan: Plan, which: 'all' | 'rare' | 'rest' = 'all'): { itemId: string; color: number | null; qty: number; condition: 'new' | 'used' | 'any'; maxPrice: number | null; remarks: string }[] {
+export type PlanItem = { itemId: string; color: number | null; qty: number; condition: 'new' | 'used' | 'any'; maxPrice: number | null; remarks: string };
+/**
+ * 계획 → BrickLink Wanted List 줄. which: 전부 · 희소한 줄만(먼저 채울 것) · 나머지(Easy Buy에).
+ * 수량은 모자라도 줄이지 않는다(buy.qty 그대로). 같은 품목 · 색 · 상태는 한 줄로 합친다 (보이는 자리 + 안 보이는 자리). maxPrice: 기본 꺼짐 — 상한가를 넣을 때만 값이 나간다
+ */
+export function planItems(plan: Plan, which: 'all' | 'rare' | 'rest' = 'all', opts: { maxPrice?: boolean } = {}): PlanItem[] {
   const hard = (b: Buy) => b.rarity === 'rare' || b.rarity === 'unavailable' || b.rarity === 'scarce';
-  return plan.lines.flatMap((l) => l.buys.filter((b) => which === 'all' || (which === 'rare') === hard(b)).map((b) => ({
-    itemId: b.itemId, color: b.blColor, qty: b.qty, condition: b.condition === 'N' ? 'new' as const : b.condition === 'U' ? 'used' as const : 'any' as const, maxPrice: b.maxPrice,
-    remarks: [`LEFA: LDraw ${l.part}/${l.color}`, ...b.reasons.map((r) => r.text)].join(' · ').slice(0, 250),
-  })));
+  const out = new Map<string, PlanItem>();
+  for (const l of plan.lines) for (const b of l.buys) {
+    if (which !== 'all' && (which === 'rare') !== hard(b)) continue;
+    const condition = b.condition === 'N' ? 'new' as const : b.condition === 'U' ? 'used' as const : 'any' as const;
+    const remarks = [`LEFA: LDraw ${l.part}/${l.color}`, ...b.reasons.map((r) => r.text)].join(' · ').slice(0, 250);
+    const maxPrice = opts.maxPrice ? b.maxPrice : null;
+    const k = `${b.itemId.toLowerCase()}:${b.blColor}:${condition}`; const had = out.get(k);
+    if (had) { had.qty += b.qty; if (maxPrice !== null) had.maxPrice = Math.max(had.maxPrice ?? 0, maxPrice); } else out.set(k, { itemId: b.itemId, color: b.blColor, qty: b.qty, condition, maxPrice, remarks });
+  }
+  return [...out.values()];
+}
+
+const countOf = (items: PlanItem[]) => ({ items: items.length, qty: items.reduce((n, i) => n + i.qty, 0) });
+/**
+ * 내보내기 파일 대조 (다운로드 전): 전체 · 희귀 · 나머지의 품목 수와 총수량, 희귀 + 나머지가 전체와 같은지(overlap은 같은 품목 · 색 · 상태가 두 파일에 다 있는 수 — 있어도 수량 합은 맞다).
+ * 두 파일을 함께 가져오면서 전체 파일도 가져오면 수량이 두 번 들어간다 — 화면이 그 안내를 보인다
+ */
+export function planFileSummary(plan: Plan) {
+  const all = planItems(plan, 'all'); const rare = planItems(plan, 'rare'); const rest = planItems(plan, 'rest');
+  const k = (i: PlanItem) => `${i.itemId.toLowerCase()}:${i.color}:${i.condition}`;
+  const sum = new Map<string, number>(); for (const i of [...rare, ...rest]) sum.set(k(i), (sum.get(k(i)) ?? 0) + i.qty);
+  const same = all.length === sum.size && all.every((i) => sum.get(k(i)) === i.qty);
+  const restKeys = new Set(rest.map(k));
+  return { all: countOf(all), rare: countOf(rare), rest: countOf(rest), splitMatches: same, overlap: rare.filter((i) => restKeys.has(k(i))).length };
 }
