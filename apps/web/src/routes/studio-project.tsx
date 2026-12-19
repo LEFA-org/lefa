@@ -1,7 +1,7 @@
-import { AlertTriangle, Archive, CircleHelp, Clapperboard, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Image as ImageIcon, Images, Info, Link2, Lock, Maximize, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, CircleHelp, Clapperboard, ArrowLeft, ArrowRight, Box, Camera, CircleCheck, Circle, Copy, ExternalLink, Eye, FileBox, Globe, Image as ImageIcon, Images, Info, Link2, Lock, Maximize, MoreHorizontal, Star, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
-import { Alert, Breadcrumb, Button, Dialog, IconButton, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
+import { Alert, Breadcrumb, Button, Dialog, DropdownMenu, IconButton, MenuItem, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
 import { dismissHint } from '@/actions/settings';
 import { saveExternalLinks } from '@/actions/external-links';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
@@ -28,7 +28,10 @@ import { EDGE_LABEL } from '@/components/EdgesControl';
 import { isEdgeMode } from '@lefa/viewer/edge-look';
 import { InstructionsVersions } from '@/components/guide/InstructionsVersions';
 import { PartsEditor } from '@/components/parts/PartsEditor';
-import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges } from '@/components/studio/ProjectEditor';
+import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges, type ShowcaseSection } from '@/components/studio/ProjectEditor';
+import { sectionOf, withSection } from '@/lib/showcase-section';
+import { DisplayRows } from '@/components/studio/DisplayRows';
+import { PHOTO_RESULTS_CONFIG } from '@api/lib/photo-results-config';
 import { ExternalLinks, linkIcon, rowError, rowInput, rowsOf, sameRows, type LinkRow } from '@/components/studio/ExternalLinks';
 import { BackgroundField, EdgesField, KindField, PermissionFields, ProjectFields, RightsCheck, RotateFields, WhoSelect } from '@/components/studio/ProjectFields';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
@@ -75,9 +78,9 @@ function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
 /** 탭만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다 */
 export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
   // 탭 · 촬영 화면(mode=photo)만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다
-  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); q.delete('mode'); q.delete('shot'); q.delete('from'); q.delete('origin'); q.delete('edit'); return q.toString(); };
+  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); q.delete('section'); q.delete('mode'); q.delete('shot'); q.delete('from'); q.delete('origin'); q.delete('edit'); return q.toString(); };
   const moved = (k: string) => currentUrl.searchParams.get(k) !== nextUrl.searchParams.get(k);
-  if (!formMethod && currentUrl.pathname === nextUrl.pathname && (moved('tab') || moved('mode') || moved('shot') || moved('from')) && rest(currentUrl) === rest(nextUrl)) return false;
+  if (!formMethod && currentUrl.pathname === nextUrl.pathname && (moved('tab') || moved('section') || moved('mode') || moved('shot') || moved('from')) && rest(currentUrl) === rest(nextUrl)) return false;
   return defaultShouldRevalidate;
 }
 
@@ -125,6 +128,9 @@ export default function EditProject() {
   // 촬영한 사진 (S5): ?tab=showcase&mode=shots[&shot=<결과 id>][&from=photo]. from=photo = 촬영 화면에서 열었다 (뒤로 가면 거기로). 주소를 열었다고 쓰기 · 지우기는 실행되지 않는다
   const shotsOpen = photoOn && tab === 'showcase' && sp.get('mode') === 'shots';
   const shotId = shotsOpen ? sp.get('shot') : null; const shotsFrom = sp.get('from') === 'photo';
+  // 사진·3D 탭의 구역 (D31): ?section=photos|model. 촬영 화면에서 돌아와도 같은 구역으로 (modeUrl이 section을 그대로 둔다)
+  const section: ShowcaseSection = sectionOf(sp.get('section'), { hasModel: versions.length > 0, photos: own.length });
+  const goSection = (to: ShowcaseSection) => { if (to !== section) router.replace(`${path}?${withSection(sp, to)}`, { scroll: false }); };
   const modeUrl = (mode: 'photo' | 'shots' | null, o: { shot?: string | null; from?: boolean } = {}) => {
     const q = new URLSearchParams(sp); q.set('tab', 'showcase'); q.delete('shot'); q.delete('from');
     if (mode) q.set('mode', mode); else q.delete('mode');
@@ -139,7 +145,7 @@ export default function EditProject() {
   // 작품에 사용 (S4): 촬영 결과(S3) · 촬영한 사진(S5) 어디서든 같은 비교 화면을 연다. 적용하면 작품 화면(S0)에서 처음 적용한 사진을 고른다
   const [apply, setApply] = useState<{ as: ApplyAs; ids: string[] } | null>(null);
   const [shotsVersion, setShotsVersion] = useState(0); const [want, setWant] = useState<string | null>(null);
-  const toWork = (mediaId: string | null) => { setApply(null); setWant(mediaId); router.push(modeUrl(null), { scroll: false }); };
+  const toWork = (mediaId: string | null) => { setApply(null); setWant(mediaId); const u = new URL(modeUrl(null), 'http://x'); if (mediaId) u.searchParams.set('section', 'photos'); router.push(`${u.pathname}${u.search}`, { scroll: false }); };
   // Media Lab 출발이면 쓴 뒤에도 결과 화면에 머문다 (C4: "표지로 썼어요" + 작품 보기). 작품 편집 출발은 그 작품 화면으로 (E1)
   const [appliedAs, setAppliedAs] = useState<{ as: ApplyAs; resultId: string } | null>(null); const [appliedMedia, setAppliedMedia] = useState<string | null>(null);
   const applied = (a: PhotoApplied) => {
@@ -147,7 +153,7 @@ export default function EditProject() {
     if (mlOrigin && photoOpen) { setAppliedAs({ as: a.as, resultId: rid }); setAppliedMedia(a.firstMediaId); return; }
     toWork(a.firstMediaId);
   };
-  const viewWork = () => { setWant(appliedMedia); router.push(`/studio/projects/${p.id}?tab=showcase`, { scroll: false }); };
+  const viewWork = () => { setWant(appliedMedia); router.push(`/studio/projects/${p.id}?tab=showcase&section=photos`, { scroll: false }); };
   // 미디어 랩에서 편집 / 편집기에 쓰기: 서버가 하고 (이미지 프로젝트를 만들거나 사진을 바꾼다), 끝나면 편집기로. 문장을 돌려주면 그 오류를 보인다
   const toMedia = async (resultId: string, requestId: string): Promise<string | null> => {
     const r = await createImageProject({ resultId, requestId });
@@ -457,30 +463,61 @@ export default function EditProject() {
       {/* ── 사진·3D (Studio IA v2 · FT-IA-A1 ~ AM3 · WE02 · WE06): 고른 자료의 큰 미리보기 | 전시 자료 목록. 3D 모델을 고르면 3D 미리보기 · 버전 | 방문자용 3D 표시 */}
       <div {...panel('showcase')}>
         <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`} pick={pick} onMediaLab={mediaV2 ? editInMedia : undefined}
-          modelNote={photoOn && photoStats.count > 0 ? t('Shots {n}', { n: photoStats.count }) : null}
-          photoShots={photoOn && photoStats.count > 0 ? <div className="lf-row lf-row--wrap" style={{ gap: 8 }}><Button variant="secondary" leadingIcon={<Images size={16} />} onClick={() => router.push(modeUrl('shots'), { scroll: false })} data-testid="photo-shots-open">{t('Shots {n}', { n: photoStats.count })}</Button></div> : null}
-          photoHint={photoOn ? (sel?.capabilities?.view3d
-            ? <p className="lf-caption lf-row" style={{ gap: 6 }} data-testid="photo-hint"><Camera size={14} aria-hidden />{t(draftCover ? 'Your cover stays as it is. Photos you take can join the gallery or replace the cover later.' : 'Turn the model to a good angle and press Shoot from this angle. You can use the photo as the cover.')}</p>
-            : busy ? <p className="lf-caption lf-row" style={{ gap: 6 }} data-testid="photo-hint"><Camera size={14} aria-hidden />{t('You can take photos of the model here once it’s ready.')}</p> : null) : null}
+          section={section} onSection={goSection}
+          modelNote={photoOn && photoStats.count > 0 ? t('Shots from the model: {n} · in the gallery: {m}', { n: photoStats.count, m: (photoStats.list?.results ?? []).filter((r) => r.usedIn.gallery || r.usedIn.cover).length }) : null}
+          shelf={photoOn && sel?.capabilities?.view3d ? (
+            <section className="lf-panel lf-sc__shelf" aria-labelledby="sc-shots" data-testid="photo-shelf">
+              <div className="lf-row lf-row--between" style={{ gap: 8 }}>
+                <h3 id="sc-shots" className="lf-h3 lf-row" style={{ gap: 8, alignItems: 'baseline' }}>{t('Photos you took')}{photoStats.count > 0 && <span className="lf-caption">{t('{n} / {max}', { n: photoStats.count, max: PHOTO_RESULTS_CONFIG.maxPerWork })}</span>}</h3>
+                {photoStats.count > 0 && <Button variant="ghost" leadingIcon={<Images size={16} />} onClick={() => router.push(modeUrl('shots'), { scroll: false })} data-testid="photo-shots-open">{t('See all')}<span className="lf-visually-hidden"> · {t('Shots {n}', { n: photoStats.count })}</span></Button>}
+              </div>
+              {photoStats.count > 0 ? <>
+                <ul className="lf-sc__shots">
+                  {(photoStats.list?.results ?? []).filter((r) => r.url).slice(0, 3).map((r, i) => (
+                    <li key={r.id}>
+                      <button type="button" className="lf-sc__shot" onClick={() => router.push(modeUrl('shots', { shot: r.id }), { scroll: false })} aria-label={t('Photo you took {n}', { n: i + 1 })}>
+                        <img src={r.url!} alt="" />
+                        {(r.usedIn.cover || r.usedIn.gallery) && <span className="lf-sc__shotbadge">{r.usedIn.cover ? <><Star size={12} aria-hidden />{t('Cover')}</> : t('In gallery')}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="lf-caption">{t('Photos you take are kept here first. To use one as the cover or in the gallery, pick it.')}</p>
+              </> : (
+                <p className="lf-sc__shotsempty lf-caption lf-row" style={{ gap: 8 }} data-testid="photo-hint"><Camera size={16} aria-hidden />{t(draftCover ? 'No photos yet. Your cover stays as it is; photos you take can join the gallery or replace the cover later.' : 'No photos yet. Turn the model to a good angle and press Shoot from this angle. You can use the photo as the cover.')}</p>
+              )}
+            </section>
+          ) : (photoOn && busy ? <p className="lf-caption lf-row" style={{ gap: 6 }} data-testid="photo-hint"><Camera size={14} aria-hidden />{t('You can take photos of the model here once it’s ready.')}</p> : null)}
           model={sel ? { number: sel.number, status: 'ready', current: sel.isCurrent, next: latest && latest.id !== sel.id && latest.status !== 'ready' && latest.number > sel.number ? { number: latest.number, failed: latest.status === 'failed' } : null }
             : latest ? { number: latest.number, status: latest.status, current: latest.isCurrent } : null}
           addModel={versions.length === 0 ? <ModelUpload projectId={p.id} first button={own.length ? 'secondary' : 'primary'} /> : null}
           modelStage={sel?.capabilities?.view3d && seen.has('showcase') ? (
-            <div className="lf-stack" style={{ gap: 8 }}>
+            <div className="lf-stack" style={{ gap: 12 }}>
               <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={460} camera={sel.camera} controls speed={(now.rotateSpeed || p.showcase.speed) as 'slow' | 'medium' | 'fast'}
                 background={(now.background || p.showcase.background) as 'studio_light' | 'studio_dark' | 'transparent'} poster={draftCover?.url ?? null} edges={previewEdges}>
                 {/* 방문자용 테두리를 바로 보여 준다 (VE05) */}
                 <span className="lf-mp__badge"><Eye size={14} aria-hidden />{t('Preview · Edges {level}', { level: t.ctx(EDGE_LABEL[previewEdges], 'edges') })}</span>
-                {/* 지금 각도를 그림으로 (표지) — 모델 · 버전 · 기본 시점은 바뀌지 않는다 */}
-                <button type="button" className="lf-mp__btn" onClick={async () => {
-                  const shot = stage.current?.snapshot(); if (!shot) return;
-                  const r = await saveSnapshot(p.id, shot, true, { revisionId: sel.id }); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
-                }}><Camera size={14} />{t('Use this view as cover')}</button>
               </ModelPreview>
-              <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. Use this view as cover saves a picture; the model doesn’t change.')}</p>
-              {photoOn && <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-                <Button variant="primary" leadingIcon={<Camera size={16} />} onClick={openPhoto} data-testid="photo-open">{t(draftCover ? 'Take more photos' : 'Shoot from this angle')}</Button>
-              </div>}
+              <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. Shooting a picture doesn’t change the model.')}</p>
+              {/* 카메라 동작은 뷰어 바로 아래에: 촬영(주) · 기본 시점 · ⋯ (이 각도를 표지로 바로) — D31 */}
+              <div className="lf-row lf-row--wrap lf-sc__camera" role="group" aria-label={t('Camera actions')}>
+                {photoOn && <Button variant="primary" leadingIcon={<Camera size={16} />} onClick={openPhoto} data-testid="photo-open">{t(draftCover ? 'Take more photos' : 'Shoot from this angle')}</Button>}
+                <Button variant="secondary" leadingIcon={<Maximize size={16} />} onClick={async () => {
+                  const cam = stage.current?.camera(); if (!cam) return;
+                  const r = await setDefaultView(sel.id, cam); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
+                }}>{t('Use this angle as default view')}</Button>
+                {(() => {
+                  const quickCover = async () => {
+                    const shot = stage.current?.snapshot(); if (!shot) return;
+                    const r = await saveSnapshot(p.id, shot, true, { revisionId: sel.id }); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
+                  };
+                  return photoOn
+                    ? <DropdownMenu aria-label={t('More for the 3D view')} width={260} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More for the 3D view')} data-testid="model-more" />}>
+                        <MenuItem className="lf-sc__menuitem" icon={<Camera size={16} />} onClick={quickCover}>{t('Use this view as cover')}</MenuItem>
+                      </DropdownMenu>
+                    : <Button variant="primary" leadingIcon={<Camera size={16} />} onClick={quickCover}>{t('Use this view as cover')}</Button>;
+                })()}
+              </div>
             </div>
           ) : (
             <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span>
@@ -510,17 +547,24 @@ export default function EditProject() {
                     </NativeSelect>
                     {sel.isCurrent ? <Tag color="success" dot>{published ? t('Published') : t('Ready')}</Tag> : <Tag color="neutral">{t('Not current')}</Tag>}
                   </div>
-                  <div className="lf-se__caps">
-                    {([
-                      [t('3D view'), sel.capabilities?.view3d ? t('Viewable in the browser') : t('Not available for this file'), !!sel.capabilities?.view3d],
-                      [t('Part selection'), matchLine(t, sel), !!sel.capabilities?.partSelection],
-                      [t('3D comments'), !p.permissions.allow3dComments ? t('Turned off in Publish') : sel.capabilities?.partSelection ? t('Comments can be pinned to single parts') : t('Works only when parts can be selected'), !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
-                    ] as const).map(([name, d, on]) => (
-                      <div key={name} className="lf-se__cap"><div><div className="lf-se__rowtitle">{name}</div><div className="lf-caption">{d}</div></div>{on ? <Tag color="success" dot>{t('Available')}</Tag> : <Tag color="neutral" dot>{t('Off')}</Tag>}</div>
-                    ))}
-                  </div>
-                  {/* 10-04: 단계마다 그림 (선택) */}
-                  {sel.capabilities?.steps && seen.has('showcase') && <StepImagesField key={`steps-${sel.id}`} revisionId={sel.id} />}
+                  <p className="lf-caption">{sel.capabilities?.view3d ? t('Viewable in the browser') : t('Not available for this file')} · {matchLine(t, sel)}</p>
+                  {/* 기능 표 · 단계 그림은 자세히 안에 (D31) — 접어 두어도 폼 칸은 그려 둔다 */}
+                  <details className="lf-sc__more">
+                    <summary>{t('More details')}</summary>
+                    <div className="lf-stack" style={{ gap: 12, marginTop: 12 }}>
+                      <div className="lf-se__caps">
+                        {([
+                          [t('3D view'), sel.capabilities?.view3d ? t('Viewable in the browser') : t('Not available for this file'), !!sel.capabilities?.view3d],
+                          [t('Part selection'), matchLine(t, sel), !!sel.capabilities?.partSelection],
+                          [t('3D comments'), !p.permissions.allow3dComments ? t('Turned off in Publish') : sel.capabilities?.partSelection ? t('Comments can be pinned to single parts') : t('Works only when parts can be selected'), !!sel.capabilities?.partSelection && p.permissions.allow3dComments],
+                        ] as const).map(([name, d, on]) => (
+                          <div key={name} className="lf-se__cap"><div><div className="lf-se__rowtitle">{name}</div><div className="lf-caption">{d}</div></div>{on ? <Tag color="success" dot>{t('Available')}</Tag> : <Tag color="neutral" dot>{t('Off')}</Tag>}</div>
+                        ))}
+                      </div>
+                      {/* 10-04: 단계마다 그림 (선택) */}
+                      {sel.capabilities?.steps && seen.has('showcase') && <StepImagesField key={`steps-${sel.id}`} revisionId={sel.id} />}
+                    </div>
+                  </details>
                 </>
               )}
               {versions.length > 0 && <ModelUpload projectId={p.id} first={false} />}
@@ -534,41 +578,28 @@ export default function EditProject() {
           }
           modelSide={
             <aside className="lf-stack lf-se__side" aria-label={t('Showcase settings')} role="region">
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D display for visitors')}</h2>
-              {/* 기본 시점 (05-06): 프로젝트 3D 탭 · 이 버전을 붙인 게시물이 이 시점으로 열린다. 버전마다 바로 저장 */}
-              <section className="lf-panel lf-stack" aria-label={t('Default view')} style={{ gap: 10 }}>
-                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Default view')}</h2>
-                <p className="lf-caption">{t('The angle visitors see when the 3D view opens.')}</p>
-                {sel?.capabilities?.view3d ? <>
-                  <div className="lf-row" style={{ gap: 8 }}>
-                    <Button size="sm" variant="primary" leadingIcon={<Maximize size={14} />} onClick={async () => {
-                      const cam = stage.current?.camera(); if (!cam) return;
-                      const r = await setDefaultView(sel.id, cam); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
-                    }}>{t('Use this angle')}</Button>
-                    {sel.camera && <Button size="sm" variant="secondary" onClick={async () => {
-                      const r = await setDefaultView(sel.id, null); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh(); stage.current?.reset();
-                    }}>{t('Reset')}</Button>}
-                  </div>
-                  <span className="lf-caption lf-row" style={{ gap: 6 }}>{sel.camera ? <><CircleCheck size={14} className="lf-ok" aria-hidden />{t('Saved for v{v}', { v: sel.number })}</> : t('Automatic — the whole model, from the front corner')}</span>
-                </> : <span className="lf-caption">{t('Upload a 3D model to choose the angle.')}</span>}
-              </section>
-              <section className="lf-panel lf-stack" aria-label={t('Auto-rotate')} style={{ gap: 10 }}>
-                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Auto-rotate')}</h2>
-                <RotateFields autoRotate={p.showcase.autoRotate} speed={p.showcase.speed} form={FORM} onChange={touch} />
-              </section>
-              <section className="lf-panel lf-stack" aria-label={t('Edges for visitors')} style={{ gap: 10 }}>
-                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Edges for visitors')}</h2>
-                <EdgesField initial={p.showcase.edges} form={FORM} onChange={touch} />
-              </section>
-              <section className="lf-panel lf-stack" aria-label={t('Background')} style={{ gap: 10 }}>
-                <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Background')}</h2>
-                <BackgroundField initial={p.showcase.background} form={FORM} onChange={touch} />
+              <section className="lf-panel lf-stack" aria-label={t('3D display for visitors')} style={{ gap: 4 }}>
+                <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D display for visitors')}</h2><p className="lf-caption">{t('This is how the 3D view looks on the work page. It is saved with the Save bar.')}</p></div>
+                <DisplayRows rows={[
+                  { id: 'view', label: t('Default view'), value: sel?.camera ? t('Saved for v{v}', { v: sel.number }) : t('Automatic'),
+                    body: sel?.capabilities?.view3d ? <>
+                      <p className="lf-caption">{t('The angle visitors see when the 3D view opens.')} {t('Turn the model, then press Use this angle as default view under the viewer.')}</p>
+                      {sel.camera ? <div><Button size="sm" variant="secondary" onClick={async () => {
+                        const r = await setDefaultView(sel.id, null); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh(); stage.current?.reset();
+                      }}>{t('Reset')}</Button></div> : <span className="lf-caption lf-row" style={{ gap: 6 }}>{t('Automatic — the whole model, from the front corner')}</span>}
+                    </> : <span className="lf-caption">{t('Upload a 3D model to choose the angle.')}</span> },
+                  { id: 'rotate', label: t('Auto-rotate'), value: (now.autoRotate ?? (p.showcase.autoRotate ? 'on' : 'off')) === 'off' ? t('Off') : t(({ slow: 'Slow', medium: 'Medium', fast: 'Fast' } as Record<string, string>)[now.rotateSpeed || p.showcase.speed] ?? 'Medium'),
+                    body: <RotateFields autoRotate={p.showcase.autoRotate} speed={p.showcase.speed} form={FORM} onChange={touch} /> },
+                  { id: 'edges', label: t('Edges for visitors'), value: t.ctx(EDGE_LABEL[previewEdges], 'edges'), body: <EdgesField initial={p.showcase.edges} form={FORM} onChange={touch} /> },
+                  { id: 'background', label: t('Background'), value: t(({ studio_light: 'Studio light', studio_dark: 'Studio dark', transparent: 'Transparent' } as Record<string, string>)[now.background || p.showcase.background] ?? 'Studio light'), body: <BackgroundField initial={p.showcase.background} form={FORM} onChange={touch} /> },
+                ]} />
               </section>
               <section className="lf-panel lf-stack" aria-label={t('If the 3D view can’t load')} style={{ gap: 10 }}>
                 <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('If the 3D view can’t load')}</h2>
                 <p className="lf-caption">{t('Visitors see your cover photo instead, with a Try again button.')}</p>
                 {draftCover ? <span className="lf-row" style={{ gap: 12 }}><span className="lf-thumb" style={{ width: 64, height: 48, flex: 'none' }}><img src={draftCover.url} alt="" /></span>{t('Cover photo')}</span>
                   : <span className="lf-caption">{t('No cover yet.')} {t('Turn the model to a good angle and press Use this view as cover. It becomes the first picture visitors see.')}</span>}
+                <div><Button size="sm" variant="ghost" onClick={() => goSection('photos')}>{t('Change the cover')}</Button></div>
               </section>
             </aside>
           } />
