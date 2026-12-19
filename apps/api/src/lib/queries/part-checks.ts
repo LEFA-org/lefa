@@ -1,7 +1,7 @@
 // 부품 확인 (S3 · PT01 ~ PT07) — 읽기. 쓰기는 actions/part-checks.ts
 // 줄 키는 모델의 LDraw 부품 · 원래 색(lineKey)이라 버전이 바뀌어도 같은 줄이면 창작자가 고른 것이 그대로 다시 쓰인다
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
-import { analyticsEvents, partOverrideEvents, partOverrides, projects, revisions } from '@lefa/db';
+import { analyticsEvents, partConditions, partOverrideEvents, partOverrides, projects, revisions, workPricePlans, type PartCondition } from '@lefa/db';
 import type { Catalog } from '@lefa/pipeline/catalog';
 import { db } from '../db';
 import { catalog, colorInfo, partInfo } from '../parts/catalog';
@@ -22,6 +22,19 @@ export async function overridesOf(projectId: string): Promise<Map<string, Overri
   const rows = await db.select().from(partOverrides).where(eq(partOverrides.projectId, projectId));
   return new Map(rows.map((r) => [lineKey(r.part, r.color), { item: r.item, blColor: r.blColor, originalItem: r.originalItem, originalColor: r.originalColor, decidedAt: r.decidedAt.toISOString() }]));
 }
+
+/** 가격 계산 설정 (D37): 작품 전체의 상태(새것/중고) + 줄마다 창작자가 직접 고른 것(줄 키 → 상태). 행이 없으면 새것 · 직접 고른 것 없음 */
+export type PricePlan = { cond: PartCondition; own: Map<string, PartCondition> };
+export const DEFAULT_PLAN: PricePlan = { cond: 'new', own: new Map() };
+export async function pricePlanOf(projectId: string): Promise<PricePlan> {
+  const [[plan], own] = await Promise.all([
+    db.select({ cond: workPricePlans.cond }).from(workPricePlans).where(eq(workPricePlans.projectId, projectId)),
+    db.select().from(partConditions).where(eq(partConditions.projectId, projectId)),
+  ]);
+  return { cond: plan?.cond ?? 'new', own: new Map(own.map((r) => [lineKey(r.part, r.color), r.cond])) };
+}
+/** 이 줄을 어느 상태로 칠까: 직접 고른 것 → 작품 전체 상태 */
+export const condOf = (plan: PricePlan, key: string): PartCondition => plan.own.get(key) ?? plan.cond;
 
 /** BrickLink 색 번호의 이름 (LDraw 쪽 이름으로) */
 export const blColourName = (cat: Catalog, id: number | null) => (id === null ? null : BRICKLINK_TO_LDRAW[id] === undefined ? `BrickLink ${id}` : colorInfo(cat, BRICKLINK_TO_LDRAW[id]!).name);
@@ -48,16 +61,16 @@ export async function checkedLines(projectId: string, lines: BomLine[]): Promise
 }
 
 /** 값을 볼 줄 (창작자가 고른 번호 · 색으로) */
-export const estimateLines = (lines: ExportLine[]) => lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, ...(l.status === 'checked' && l.item ? { bl: { itemId: l.item, color: l.blColor } } : {}) }));
+export const estimateLines = (lines: ExportLine[], plan: PricePlan = DEFAULT_PLAN) => lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, ...(condOf(plan, l.key) === 'used' ? { cond: 'used' as const } : {}), ...(l.status === 'checked' && l.item ? { bl: { itemId: l.item, color: l.blColor } } : {}) }));
 
 export type CostEstimate = Estimate & { krw: { rate: number; date: string | null; from: 'ecb' | 'builtin' } | null };
 /** 어림값 (PT04): USD 그대로, 한국어 화면이 쓸 원화 환율(구매 계획과 같은 ECB 환율)을 곁들인다. 캐시된 시세만 — 화면을 여는 것이 BrickLink를 부르지 않는다 */
-export async function costEstimate(lines: ExportLine[]): Promise<CostEstimate> {
-  return (await costEstimateRows(lines)).estimate;
+export async function costEstimate(lines: ExportLine[], plan: PricePlan = DEFAULT_PLAN): Promise<CostEstimate> {
+  return (await costEstimateRows(lines, PRICE_BASIS.default, plan)).estimate;
 }
 /** costEstimate + 줄마다의 시세 (lines와 같은 순서, Parts 탭 표) */
-export async function costEstimateRows(lines: ExportLine[], basis: PriceBasis = PRICE_BASIS.default): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {
-  const { estimate: e, rows } = await quickEstimateRows(estimateLines(lines), 'USD', basis);
+export async function costEstimateRows(lines: ExportLine[], basis: PriceBasis = PRICE_BASIS.default, plan: PricePlan = DEFAULT_PLAN): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {
+  const { estimate: e, rows } = await quickEstimateRows(estimateLines(lines, plan), 'USD', basis);
   const fx = e.source ? await fxRates(e.source, true) : null;
   return { estimate: { ...e, krw: fx ? { rate: fx.rates.KRW, date: fx.date, from: fx.from } : null }, rows };
 }
@@ -76,6 +89,8 @@ export type EditorLine = {
   need: number;
   /** 이 줄의 단가 · 줄 합계 (USD, 캐시된 시세만). 값이 없으면 null — 0이 아니다 */
   price: LinePrice;
+  /** 이 줄의 상태(새것/중고) · 창작자가 이 줄을 직접 골랐나 (작품 전체 상태를 따르지 않는다) */
+  cond: PartCondition; picked: boolean;
 };
 export type GoneLine = { key: string; part: string; name: string; colour: string; item: string; decidedAt: string };
 export type HistoryItem = { at: string; kind: 'set' | 'undo'; name: string; toItem: string | null; toColour: string | null; fromItem: string | null; fromColour: string | null } | { at: string; kind: 'version'; version: number; source: 'litor' | 'web_upload' };
@@ -91,6 +106,8 @@ export type PartsEditor = {
   counts: Record<CheckStatus, number>;
   lines: EditorLine[]; gone: GoneLine[]; history: HistoryItem[]; colours: BlColour[];
   estimate: CostEstimate;
+  /** 가격 계산 설정 (D37): 작품 전체 상태와 줄마다 직접 고른 수 */
+  plan: { cond: PartCondition; picked: number };
   /** 방문자가 지난 30일(UTC 날짜 — Analytics와 같은 기준)에 이 목록을 내려받은 수 (parts_exported) */
   exports30d: number;
 };
@@ -131,13 +148,14 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
     db.select({ n: sql<number>`count(*)::int` }).from(analyticsEvents).where(and(eq(analyticsEvents.kind, 'parts_exported'), eq(analyticsEvents.targetKind, 'project'), eq(analyticsEvents.targetId, projectId), sql`${analyticsEvents.day} > to_char((now() at time zone 'utc') - interval '30 days', 'YYYY-MM-DD')`)),
   ]);
   const rgb = new Map(b.lines.map((l) => [lineKey(l.designation, l.color.code), l.color.rgb]));
-  const { estimate, rows: prices } = await costEstimateRows(lines, basis);
+  const plan = await pricePlanOf(projectId);
+  const { estimate, rows: prices } = await costEstimateRows(lines, basis, plan);
   const priceOf = new Map(lines.map((l, i) => [l.key, prices[i]!]));
   const out: EditorLine[] = lines.map((l) => {
     const o = overrides.get(l.key); const m = o ? catalogMatch(cat, l.part, l.color) : null;
     const was = o && (o.originalItem !== o.item || o.originalColor !== o.blColor) ? { item: o.originalItem, colour: blColourName(cat, o.originalColor) } : null;
     return { key: l.key, part: l.part, name: l.name, colour: l.colour, colorCode: l.color, rgb: rgb.get(l.key) ?? '#888888', qty: l.qty, item: l.item, blColor: l.blColor, blColorName: blColourName(cat, l.blColor),
-      status: l.status, reasons: m?.reasons ?? l.reasons, options: l.status === 'matched' ? [] : partOptions(cat, l.part), was, decidedAt: o?.decidedAt ?? null, need: mine?.rows.get(l.key)?.missing ?? l.qty, price: priceOf.get(l.key)! };
+      status: l.status, reasons: m?.reasons ?? l.reasons, options: l.status === 'matched' ? [] : partOptions(cat, l.part), was, decidedAt: o?.decidedAt ?? null, need: mine?.rows.get(l.key)?.missing ?? l.qty, price: priceOf.get(l.key)!, cond: condOf(plan, l.key), picked: plan.own.has(l.key) };
   });
   // 확인할 줄 먼저 (못 찾은 줄 → 고른 줄 → 맞은 줄), 같은 무리 안에서는 많이 쓰인 순
   const rank: Record<CheckStatus, number> = { check: 0, missing: 1, checked: 2, matched: 3 };
@@ -152,7 +170,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
   ].sort((a, c) => c.at.localeCompare(a.at)).slice(0, 12);
   const counts = { matched: 0, check: 0, missing: 0, checked: 0 } as Record<CheckStatus, number>;
   for (const l of out) counts[l.status]++;
-  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate, exports30d: ex?.n ?? 0 };
+  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate, plan: { cond: plan.cond, picked: [...plan.own.keys()].filter((k) => keys.has(k)).length }, exports30d: ex?.n ?? 0 };
 }
 
 // ── 공개 작품 페이지 › Parts (PT07): 방문자에게는 고친 방법이 아니라 결과만 — 확인 안 됨 · 못 찾음 · 창작자가 확인함
@@ -169,7 +187,7 @@ export async function publicChecks(projectId: string, bomLines: BomLine[]): Prom
     const partUnsure = l.reasons.some((r) => r === 'no-number' || r === 'renamed');
     out[l.key] = { state, reasons: state === 'checked' ? [] : l.reasons, could: state === 'unconfirmed' && partUnsure ? partOptions(cat, l.part).map((o) => o.item) : [] };
   }
-  return { lines: out, unconfirmed, missing, checked, estimate: await costEstimate(lines) };
+  return { lines: out, unconfirmed, missing, checked, estimate: await costEstimate(lines, await pricePlanOf(projectId)) };
 }
 
 /** 지금 버전에서 창작자가 아직 확인하지 않은 줄 수와 전체 줄 수 (Analytics AN02 · AN06 "Lines that need a check: 4 of 318"). 목록이 없으면 null */

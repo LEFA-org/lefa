@@ -79,20 +79,41 @@ async function blGet<T>(path: string, query: Record<string, string> = {}, base =
   }
 }
 
+/** stockQuote가 돌려주는 시세. ladder: 싼 lot 몇 개 [수량, 단가] (없으면 묻지 않은 것, 빈 배열이면 물어봤는데 목록을 못 받은 것) */
+export type StockQuote = { unit: number; min: number | null; qty: number; lots: number; ladder?: [number, number][] };
+/** 싼 lot을 몇 칸까지 담는지 (lib/parts/optimize의 LADDER_MAX와 같다 — 순환을 피해 여기에도 둔다) */
+const LADDER_CELLS = 25;
+// 소수 넷째 자리까지: 1×1 부품은 개당 0.002 USD쯤이라 둘째 자리에서 자르면 최저가가 0이 된다 (화면은 통화에 맞게 다시 줄인다)
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+
 /**
  * 구매 계획용 시세 (lib/parts/market): 판매 중인 재고의 수량 가중 평균 · 최저가 · 수량 · lot 수, 그 통화로. 파는 곳이 없으면 null.
- * 없는 품목 · 색 조합(BrickLink 404)도 null — 그 색으로는 살 수 없다
+ * 없는 품목 · 색 조합(BrickLink 404)도 null — 그 색으로는 살 수 없다.
+ * o.ladder를 주면 싼 lot 목록도 담는다 ("최저가"를 싼 매물부터 채운 단가로 계산하려고, D37). 목록의 출처는 두 가지다:
+ *  1) 시세 응답의 price_detail (공식 API가 lot별 {quantity, unit_price}를 준다고 알려져 있다 — 공식 문서 원문은 못 확인했다. 있으면 그것을 쓴다)
+ *  2) 모사 서버의 확장 경로 /lots (한 번에 최대 25개, 값 순). 실제 BrickLink에는 이 경로가 없다 — 모사 서버(BASE)가 공식 주소가 아닐 때만 묻는다
+ * 둘 다 안 되면 ladder = [] (물어봤는데 못 받음): 부르는 쪽이 옛 최저가(min_price)로 떨어진다. 이 가정은 실제 키로 확인하지 못했다
+ * o.ladder.take: /lots 호출은 시세 호출과 별개라 하루 한도를 한 번 더 센다. false면 묻지 않는다 (ladder = []). refund: /lots가 실패했을 때 거둔다
  */
-export async function stockQuote(itemNo: string, colorId: number, condition: 'N' | 'U', currency: string): Promise<{ unit: number; min: number | null; qty: number; lots: number } | null> {
-  type D = { qty_avg_price?: string; min_price?: string; unit_quantity?: number; total_quantity?: number };
+export async function stockQuote(itemNo: string, colorId: number, condition: 'N' | 'U', currency: string, o: { ladder?: { take(): Promise<boolean>; refund(): Promise<void> } } = {}): Promise<StockQuote | null> {
+  type D = { qty_avg_price?: string; min_price?: string; unit_quantity?: number; total_quantity?: number; price_detail?: { quantity?: number; unit_price?: string | number }[] };
   let d: D;
   try { d = await blGet<D>(`/items/PART/${encodeURIComponent(itemNo)}/price`, { color_id: String(colorId), guide_type: 'stock', new_or_used: condition, currency_code: currency }); }
   catch (e) { if (/BrickLink 404/.test((e as Error).message)) return null; throw e; }
   const unit = Number(d.qty_avg_price); const min = Number(d.min_price);
   if (!d.total_quantity || !Number.isFinite(unit) || unit <= 0) return null;
-  // 소수 넷째 자리까지: 1×1 부품은 개당 0.002 USD쯤이라 둘째 자리에서 자르면 최저가가 0이 된다 (화면은 통화에 맞게 다시 줄인다)
-  const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
-  return { unit: r4(unit), min: Number.isFinite(min) && min > 0 ? r4(min) : null, qty: d.total_quantity, lots: d.unit_quantity ?? 0 };
+  const base: StockQuote = { unit: r4(unit), min: Number.isFinite(min) && min > 0 ? r4(min) : null, qty: d.total_quantity, lots: d.unit_quantity ?? 0 };
+  if (!o.ladder) return base;
+  return { ...base, ladder: await ladderOf(itemNo, colorId, condition, currency, d.price_detail, o.ladder) };
+}
+
+async function ladderOf(itemNo: string, colorId: number, condition: 'N' | 'U', currency: string, detail: { quantity?: number; unit_price?: string | number }[] | undefined, budget: { take(): Promise<boolean>; refund(): Promise<void> }): Promise<[number, number][]> {
+  const cheapest = (rows: [number, number][]) => rows.filter(([n, u]) => n > 0 && Number.isFinite(u) && u > 0).sort((a, b) => a[1] - b[1]).slice(0, LADDER_CELLS).map(([n, u]) => [n, r4(u)] as [number, number]);
+  if (Array.isArray(detail) && detail.length) { const r = cheapest(detail.map((x) => [Number(x.quantity), Number(x.unit_price)])); if (r.length) return r; }
+  if (BASE === OFFICIAL_URL) return []; // 공식 주소만 있다 — /lots 경로가 없다
+  if (!(await budget.take())) return [];
+  try { const r = await stockLots(itemNo, colorId, condition, currency, null, LADDER_CELLS); return cheapest((r?.lots ?? []).map((l) => [l.qty, l.unit])); }
+  catch { await budget.refund(); return []; }
 }
 
 /** 이 부품이 나온 색 (BrickLink 색 번호, 많이 나온 순) */

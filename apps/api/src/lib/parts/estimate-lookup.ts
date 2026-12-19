@@ -6,25 +6,26 @@ import type { EstimateLine } from './estimate';
 import { toBrickLink } from './lookup';
 import { cachedMarket, fetchMarket, marketSource } from './market';
 
-export type LookupNeed = { itemId: string; blColor: number; cond: 'N' };
+export type LookupNeed = { itemId: string; blColor: number; cond: 'N' | 'U' };
 
 /**
  * 순수: 어느 줄의 시세를 물을지. 캐시에 없는 줄이 먼저, 그다음 refreshAfterMs보다 오래된 줄; 같은 품목 · 색은 한 번만.
  * BrickLink 색이 없는 줄은 물을 수 없다. 한 번에 max개까지(수량이 많은 줄부터) — 나머지는 left로 센다
  */
 export function planLookups(
-  lines: { itemId: string; blColor: number | null; qty: number }[],
-  seenAt: (itemId: string, blColor: number) => string | undefined,
-  now: number, o: { refreshAfterMs: number; max: number } = { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup },
+  lines: { itemId: string; blColor: number | null; qty: number; cond?: 'N' | 'U' }[],
+  seenAt: (itemId: string, blColor: number, cond: 'N' | 'U') => string | undefined,
+  now: number, o: { refreshAfterMs: number; max: number; /** 이 시세가 싼 lot 목록을 갖고 있나 — 없으면(옛 캐시) 새것이어도 다시 묻는다 (D37) */ laddered?: (itemId: string, blColor: number, cond: 'N' | 'U') => boolean } = { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup },
 ): { need: LookupNeed[]; left: number; fresh: number } {
   const byKey = new Map<string, { n: LookupNeed; qty: number; missing: boolean }>(); let fresh = 0;
   for (const l of lines) {
     if (l.blColor === null) continue;
-    const k = `${l.itemId}:${l.blColor}`; const was = byKey.get(k);
+    const cond = l.cond ?? 'N';
+    const k = `${l.itemId}:${l.blColor}:${cond}`; const was = byKey.get(k);
     if (was) { was.qty += l.qty; continue; }
-    const at = seenAt(l.itemId, l.blColor);
-    if (at && now - Date.parse(at) < o.refreshAfterMs) { fresh++; continue; }
-    byKey.set(k, { n: { itemId: l.itemId, blColor: l.blColor, cond: 'N' }, qty: l.qty, missing: !at });
+    const at = seenAt(l.itemId, l.blColor, cond);
+    if (at && now - Date.parse(at) < o.refreshAfterMs && (o.laddered?.(l.itemId, l.blColor, cond) ?? true)) { fresh++; continue; }
+    byKey.set(k, { n: { itemId: l.itemId, blColor: l.blColor, cond }, qty: l.qty, missing: !at });
   }
   const all = [...byKey.values()].sort((a, b) => Number(b.missing) - Number(a.missing) || b.qty - a.qty);
   return { need: all.slice(0, o.max).map((x) => x.n), left: Math.max(0, all.length - o.max), fresh };
@@ -34,16 +35,21 @@ export function planLookups(
 const inFlight = new Map<string, Promise<LookupResult>>();
 export type LookupResult = { source: 'bricklink' | 'fake' | null; asked: number; skipped: number; failed: number; left: number; fresh: number; limited: boolean };
 
-export function lookupWorkPrices(projectId: string, lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>): { joined: boolean; result: Promise<LookupResult> } {
-  const running = inFlight.get(projectId);
+/**
+ * lines: cond가 'used'인 줄은 중고 시세도 묻는다 (새것은 모든 줄 — 줄을 펼치면 새것 값과 중고 값이 나란히 나온다).
+ * only: 'used'면 중고 시세만 (줄을 중고로 바꿨을 때 그 줄들만 — 새것과 중고를 미리 둘 다 받지 않는다, 호출 2배 방지)
+ */
+export function lookupWorkPrices(projectId: string, lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used'): { joined: boolean; result: Promise<LookupResult> } {
+  const key = `${projectId}:${only ?? 'all'}`;
+  const running = inFlight.get(key);
   if (running) return { joined: true, result: running };
-  const p = run(lines, beforeAsk).finally(() => inFlight.delete(projectId));
-  inFlight.set(projectId, p);
+  const p = run(lines, beforeAsk, only).finally(() => inFlight.delete(key));
+  inFlight.set(key, p);
   return { joined: false, result: p };
 }
 
 /** beforeAsk(물을 줄 수): false를 돌려주면 묻지 않는다 (속도 제한 — 실제로 물을 때만 센다) */
-async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>): Promise<LookupResult> {
+async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used'): Promise<LookupResult> {
   const source = marketSource();
   if (!source) return { source: null, asked: 0, skipped: 0, failed: 0, left: 0, fresh: 0, limited: false };
   const cat = await catalog();
@@ -51,9 +57,12 @@ async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boo
   const m = await cachedMarket(source, 'USD', keyed.map((x) => x.bl.itemId), true);
   // LDraw 라이브러리에 없는 부품(창작자가 아직 번호를 안 정한 줄)은 BrickLink에서 찾을 수 없으니 묻지 않는다 — 호출을 아낀다
   const askable = (x: (typeof keyed)[number]) => x.bl.color !== null && !x.bl.check?.includes('isn’t in the LDraw library');
-  const plan = planLookups(keyed.map((x) => ({ itemId: x.bl.itemId, blColor: askable(x) ? x.bl.color : null, qty: x.qty })), (i, c) => m.at?.(i, c, 'N'), Date.now());
+  const asks = keyed.flatMap((x) => [...(only ? [] : ['N' as const]), ...(x.cond === 'used' ? ['U' as const] : [])].map((cond) => ({ itemId: x.bl.itemId, blColor: askable(x) ? x.bl.color : null, qty: x.qty, cond })));
+  // 시세가 있어도 싼 lot 목록이 없는 옛 캐시는 다시 묻는다 (물어봤는데 파는 곳이 없는 칸 — null — 은 목록이 필요 없다)
+  const laddered = (i: string, c: number, cond: 'N' | 'U') => { const q = m.quote(i, c, cond); return q === null || q?.ladder !== undefined; };
+  const plan = planLookups(asks, (i, c, cond) => m.at?.(i, c, cond), Date.now(), { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered });
   if (!plan.need.length) return { source, asked: 0, skipped: 0, failed: 0, left: plan.left, fresh: plan.fresh, limited: false };
   if (beforeAsk && !(await beforeAsk(plan.need.length))) return { source, asked: 0, skipped: plan.need.length, failed: 0, left: plan.left, fresh: plan.fresh, limited: true };
-  const r = await fetchMarket(source, { colors: [], quotes: plan.need.map((n) => ({ itemId: n.itemId, blColor: n.blColor, cond: n.cond })) });
+  const r = await fetchMarket(source, { colors: [], quotes: plan.need.map((n) => ({ itemId: n.itemId, blColor: n.blColor, cond: n.cond })), ladder: true });
   return { source, ...r, left: plan.left, fresh: plan.fresh, limited: false };
 }

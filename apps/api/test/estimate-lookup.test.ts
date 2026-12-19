@@ -35,3 +35,19 @@ describe('planLookups', () => {
     expect([r.need.length, r.left]).toEqual([ESTIMATE_LOOKUP.maxLinesPerLookup, 5]);
   });
 });
+
+describe('planLookups with the condition (D37)', () => {
+  it('asks the new and the used price of the same item and colour separately', () => {
+    const r = planLookups([{ itemId: '3001', blColor: 5, qty: 10, cond: 'N' }, { itemId: '3001', blColor: 5, qty: 10, cond: 'U' }], () => undefined, NOW, o);
+    expect(r.need.map((n) => n.cond).sort()).toEqual(['N', 'U']);
+  });
+  it('knows a fresh new price does not make the used price fresh', () => {
+    const r = planLookups([{ itemId: '3001', blColor: 5, qty: 10, cond: 'N' }, { itemId: '3001', blColor: 5, qty: 10, cond: 'U' }], (_i, _c, cond) => (cond === 'N' ? ago(H) : undefined), NOW, o);
+    expect(r.need).toEqual([{ itemId: '3001', blColor: 5, cond: 'U' }]); expect(r.fresh).toBe(1);
+  });
+  it('asks again for a fresh price that has no lot list (an old cache), but not once it has one', () => {
+    const lines = [{ itemId: '3001', blColor: 5, qty: 10 }];
+    expect(planLookups(lines, () => ago(H), NOW, { ...o, laddered: () => false }).need).toHaveLength(1);
+    expect(planLookups(lines, () => ago(H), NOW, { ...o, laddered: () => true }).need).toHaveLength(0);
+  });
+});

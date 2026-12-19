@@ -8,3 +8,13 @@ export const ESTIMATE_LOOKUP = {
   /** 이 시간보다 오래된 시세는 다시 묻는다. 그보다 새것은 캐시를 그대로 쓴다. TBD */
   refreshAfterMs: 24 * 3600_000,
 } as const;
+
+// 가격 계산 필터 (D37): 줄마다 새것/중고. TBD — 사람이 정하지 않은 임시값. 시세 조회는 위 ESTIMATE_LOOKUP과 하루 한도(MARKET_DAILY_BUDGET)를 그대로 따른다
+export const PRICE_PLAN = {
+  /** 줄을 중고로 바꿀 때 그 줄의 중고 시세를 묻는 횟수와 그 기간 (작품마다). 새것 "다시 계산"의 한도(perProject)와 따로 센다. TBD */
+  usedLookups: { limit: 12, windowMs: 60 * 60_000 },
+  /** 새것/중고 설정을 바꿀 수 있는 횟수와 그 기간 (작품마다). TBD */
+  writes: { limit: 120, windowMs: 60_000 },
+  /** 한 작품에 줄별로 따로 고른 것의 최대 수. TBD */
+  maxLineChoices: 5000,
+} as const;

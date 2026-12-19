@@ -72,3 +72,42 @@ describe('official + proxy mix', () => {
     expect(asked.startsWith('http://127.0.0.1:4150/api/store/v1/items/PART/3024/lots')).toBe(true);
   });
 });
+
+// 싼 lot 목록 (D37 "최저가"): 시세와 같이 받는다. 출처는 시세 응답의 price_detail(공식) 또는 모사 서버의 /lots — 하루 한도는 /lots를 한 번 더 센다
+describe('stockQuote with the cheapest lots', () => {
+  afterEach(() => { setBricklinkFetch(null); delete process.env.BRICKLINK_OFFICIAL_BASE; delete process.env.BRICKLINK_PACE_MS; delete process.env.BRICKLINK_BASE_URL; });
+  const price = { qty_avg_price: '0.2000', min_price: '0.0500', unit_quantity: 40, total_quantity: 5000 };
+  const budget = () => { const calls = { take: 0, refund: 0 }; return { calls, ladder: { take: async () => { calls.take++; return true; }, refund: async () => { calls.refund++; } } }; };
+  async function proxy() {
+    process.env.BRICKLINK_BASE_URL = 'http://127.0.0.1:4150/api/store/v1'; process.env.BRICKLINK_PACE_MS = '0';
+    vi.resetModules(); return import('../src/lib/bricklink');
+  }
+
+  it('asks the proxy’s /lots (25 at most, sorted cheapest first) after the price and counts that call', async () => {
+    const bl = await proxy(); const asked: string[] = []; const b = budget();
+    bl.setBricklinkFetch(((u: string) => { asked.push(u); const url = new URL(u);
+      return (url.pathname.endsWith('/lots') ? ok({ total_count: 90, lots: [{ qty: 5, unit_price: '0.1000', store: 'a' }, { qty: 3, unit_price: '0.0500', store: 'b' }, { qty: 0, unit_price: '0.0100', store: 'c' }] }) : ok(price))(u as never); }) as unknown as typeof fetch);
+    const q = await bl.stockQuote('3001', 5, 'N', 'USD', { ladder: b.ladder });
+    expect(q).toEqual({ unit: 0.2, min: 0.05, qty: 5000, lots: 40, ladder: [[3, 0.05], [5, 0.1]] }); // 수량 0인 lot은 버리고, 싼 순으로
+    expect(asked).toHaveLength(2); expect(new URL(asked[1]!).searchParams.get('limit')).toBe('25'); expect(b.calls).toEqual({ take: 1, refund: 0 });
+  });
+  it('keeps the price and marks the list as “asked, none” when /lots fails, and gives the call back', async () => {
+    const bl = await proxy(); const b = budget();
+    bl.setBricklinkFetch(((u: string) => (new URL(u).pathname.endsWith('/lots') ? reply(503, { meta: { code: 503, message: 'down' } }) : ok(price))(u as never)) as unknown as typeof fetch);
+    expect(await bl.stockQuote('3001', 5, 'N', 'USD', { ladder: b.ladder })).toMatchObject({ unit: 0.2, ladder: [] }); expect(b.calls).toEqual({ take: 1, refund: 1 });
+  });
+  it('does not ask /lots when the day’s budget is gone, when the ladder is not wanted, or when only the official address exists', async () => {
+    let bl = await proxy(); let asked = 0;
+    bl.setBricklinkFetch(((u: string) => { asked++; return ok(price)(u as never); }) as unknown as typeof fetch);
+    expect((await bl.stockQuote('3001', 5, 'N', 'USD', { ladder: { take: async () => false, refund: async () => {} } }))?.ladder).toEqual([]); expect(asked).toBe(1);
+    asked = 0; expect((await bl.stockQuote('3001', 5, 'N', 'USD'))?.ladder).toBeUndefined(); expect(asked).toBe(1); // 목록을 원하지 않으면 필드 자체가 없다
+    delete process.env.BRICKLINK_BASE_URL; vi.resetModules(); bl = await import('../src/lib/bricklink'); asked = 0; const b = budget();
+    bl.setBricklinkFetch(((u: string) => { asked++; return ok(price)(u as never); }) as unknown as typeof fetch);
+    expect((await bl.stockQuote('3001', 5, 'N', 'USD', { ladder: b.ladder }))?.ladder).toEqual([]); expect(asked).toBe(1); expect(b.calls.take).toBe(0); // 공식 주소에는 /lots가 없다
+  });
+  it('uses the official price_detail when the price answer carries it, with no extra call', async () => {
+    const bl = await proxy(); const b = budget(); let asked = 0;
+    bl.setBricklinkFetch(((u: string) => { asked++; return ok({ ...price, price_detail: [{ quantity: 7, unit_price: '0.0900' }, { quantity: 2, unit_price: '0.0500' }] })(u as never); }) as unknown as typeof fetch);
+    expect((await bl.stockQuote('3001', 5, 'N', 'USD', { ladder: b.ladder }))?.ladder).toEqual([[2, 0.05], [7, 0.09]]); expect(asked).toBe(1); expect(b.calls.take).toBe(0);
+  });
+});
