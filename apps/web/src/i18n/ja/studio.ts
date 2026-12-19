@@ -50,7 +50,7 @@ export const studio: Catalog = {
   'Changes saved': '変更を保存しました', 'Saved|toast': '保存しました',
   'Work created': '作品を作成しました', 'Add photos and upload your model below. It stays a draft until you publish.': '下で写真を追加し、モデルをアップロードしてください。公開するまでは下書きのままです。',
   Basics: '基本情報', 'Shown on the work page and in the gallery.': '作品ページとギャラリーに表示されます。',
-  'What works in 3D depends on how well we could read your file.': 'ファイルをどこまで読み込めたかで、3Dで使える機能が変わります。', 'Manage versions': 'バージョンを管理',
+  'Manage versions': 'バージョンを管理',
   'v{v} upload stopped': 'v{v} のアップロードが停止しました', 'Uploading v{v}': 'v{v} をアップロード中', 'See what to do': '対処方法を見る',
   Version: 'バージョン', current: '現在', 'Not current': '現在のバージョンではない',
   'Set as default view': 'デフォルトの視点に設定', 'Use automatic view': '自動の視点を使う', 'Use this view as cover': 'この視点を表紙にする',

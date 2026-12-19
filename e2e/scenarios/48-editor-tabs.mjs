@@ -50,7 +50,6 @@ export default {
     await p.waitForURL((u) => u.searchParams.get('tab') === 'parts');
     await tabs.getByRole('tab', { name: 'Parts', selected: true }).waitFor({ timeout: 5000 });
     expect(await p.evaluate(() => document.activeElement?.getAttribute('id')) === 'se-tab-parts', 'the arrow keys did not move the focus to Parts');
-    await p.getByRole('region', { name: 'Work type' }).waitFor();
     await p.locator('#se-panel-parts').getByText('Upload a 3D model in Showcase to get a parts list.').waitFor();
     await p.keyboard.press('End');
     await p.waitForURL((u) => u.searchParams.get('tab') === 'publish');

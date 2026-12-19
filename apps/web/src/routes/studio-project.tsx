@@ -420,6 +420,7 @@ export default function EditProject() {
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Basics')}>
               <div><h2 className="lf-h2">{t('Basics')}</h2><p className="lf-caption">{t('Shown on the work page and in the gallery.')}</p></div>
               <ProjectFields v={p} form={FORM} onChange={touch} />
+              <KindField initial={p.kind} form={FORM} onChange={touch} ready={p.buildable} />
               {/* 사진 · 표지 · 순서는 사진·3D 탭으로 옮겼다 (Studio IA v2) — 여기는 표지만 보여 주고 그 탭으로 보낸다 */}
               <div className="lf-row lf-se__coverrow">
                 <span className="lf-thumb lf-se__coverthumb">{draftCover ? <img src={draftCover.url} alt={t('Cover')} /> : <ImageIcon size={20} aria-hidden />}</span>
@@ -489,7 +490,7 @@ export default function EditProject() {
           modelPanel={
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
               <div className="lf-row lf-row--between">
-                <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2><p className="lf-caption">{t('What works in 3D depends on how well we could read your file.')}</p></div>
+                <div><h2 className="lf-h2"><Term k="conversion">{t('Model')}</Term></h2></div>
                 <Link href={`/studio/projects/${p.id}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>{t('Manage versions')} <ArrowRight size={14} /></Link>
               </div>
               {latest && (latest.status === 'uploaded' || latest.status === 'converting' || latest.status === 'failed') && (
@@ -602,9 +603,6 @@ export default function EditProject() {
       <div {...panel('parts')}>
         <PartsEditor projectId={p.id} title={p.title} parts={parts} version={partsVersion} refused={refusedSync} prices={prices} hidden={p.permissions.viewParts !== 'everyone'} onShowcase={() => goTab('showcase')}
           who={<WhoSelect name="viewParts" value={p.permissions.viewParts} label="Who can see the parts list" form={FORM} />} />
-        <section className="lf-panel lf-stack lf-se__card" aria-label={t('Work type')}>
-          <KindField initial={p.kind} form={FORM} onChange={touch} ready={p.buildable} />
-        </section>
       </div>
 
       {/* ── Links (WE04): 어디서 더 구할 수 있는지 | 작품 페이지에서 보이는 모습 · 판매 상태 뜻 */}
