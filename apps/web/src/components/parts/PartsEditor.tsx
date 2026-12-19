@@ -1,10 +1,12 @@
-import { Box, ChevronDown, CircleAlert, CircleX, Download, RefreshCw, Star } from 'lucide-react';
+import { Box, ChevronDown, CircleAlert, CircleX, Download, RefreshCw } from 'lucide-react';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Chip, NativeSelect, Progress } from 'ultima-ds';
+import { Alert, Button, Chip, NativeSelect, Progress, Tag } from 'ultima-ds';
 import { dismissRefusedSync, undoPart } from '@/actions/part-checks';
 import { cancelUpload, makeCurrent, retryRevision } from '@/actions/studio';
 import { FewestCard, FewestDrawer } from '@/components/parts/FewestSellers';
 import { CheckPanel, EstimatePanel, ExportDialog, History, LitorSoon, reasonLong, reasonShort } from '@/components/parts/PartChecks';
+import { BulkAsk, LinePlan } from '@/components/parts/LinePlan';
+import { PriceMenu, type BulkAsk as BulkAskState } from '@/components/parts/PriceMenu';
 import { PriceStrip, priceText } from '@/components/parts/PartsPrice';
 import Link from '@/components/Link';
 import { ActionButton } from '@/components/studio/ActionButton';
@@ -12,6 +14,7 @@ import { overall } from '@/components/studio/Bits';
 import { useT } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
 import type { CheckStatus } from '@api/lib/parts/check';
+import type { PartCondition } from '@lefa/db';
 import type { EditorLine, PartsEditor as Data, VersionState } from '@api/lib/queries/part-checks';
 import type { ProjectRefusedSync } from '@api/lib/refused-syncs';
 import '@/styles/parts-check.css';
@@ -42,10 +45,15 @@ function LineDetail({ l, projectId, onOpen }: { l: EditorLine; projectId: string
     : p.state === 'nostock' ? t('No seller right now') : p.state === 'unknown' && (l.status === 'matched' || l.status === 'checked') ? t('Not priced yet. Calculate the prices to see it.') : '';
   const bl = l.item && l.status !== 'missing' ? t('BrickLink {item} · {colour}', { item: l.item, colour: l.blColorName ?? l.colour }) : '';
   const lines = [why, priceNote, bl].filter(Boolean);
+  const action = l.status === 'check' || l.status === 'missing' || l.status === 'checked';
   return (
-    <div className="lf-pp__detail" id={`pp-${l.key}`}>
-      <span className="lf-pp__why">{lines.map((x, i) => <span key={i} className="lf-caption">{x}</span>)}</span>
-      <RowAction l={l} projectId={projectId} onOpen={onOpen} />
+    <div className="lf-pp__opened" id={`pp-${l.key}`}>
+      {/* 새것/중고는 BrickLink 번호가 정해진 줄만 고를 수 있다 (D37) */}
+      {(l.status === 'matched' || l.status === 'checked') && <LinePlan l={l} projectId={projectId} />}
+      {(lines.length > 0 || action) && <div className="lf-pp__detail">
+        <span className="lf-pp__why">{lines.map((x, i) => <span key={i} className="lf-caption">{x}</span>)}</span>
+        <RowAction l={l} projectId={projectId} onOpen={onOpen} />
+      </div>}
     </div>
   );
 }
@@ -56,10 +64,20 @@ function Mark({ l }: { l: EditorLine }) {
   if (l.status === 'missing') return <span className="lf-pp__mark" data-tone="danger" role="img" aria-label={t('Not found')}><CircleX size={16} aria-hidden /></span>;
   return null;
 }
-/** 단가 · 합계 칸: 구하기 어려운 줄은 별 하나 (글은 펼쳤을 때) */
-function UnitPrice({ l }: { l: EditorLine }) {
+/** 단가 앞의 작은 표: 전체와 다르게 칠한 상태(중고 · 새것) · 평균으로 대신 친 줄 (D37). 색만으로 전하지 않도록 글자가 있다 */
+function UnitMarks({ l, overall }: { l: EditorLine; overall: PartCondition }) {
+  const t = useT(); const p = l.price;
+  if (p.state !== 'priced') return null;
+  const name = (c: 'new' | 'used') => (c === 'used' ? t('Used') : t.ctx('New', 'condition'));
+  return <>
+    {p.usedFell ? <Tag color="warning" data-testid="mark-used-fell">{name('new')}</Tag> : p.cond !== overall ? <Tag data-testid="mark-cond">{name(p.cond)}</Tag> : null}
+    {p.basisFell && <Tag color="warning" data-testid="mark-average">{t('Average')}</Tag>}
+  </>;
+}
+/** 단가 · 합계 칸 */
+function UnitPrice({ l, overall }: { l: EditorLine; overall: PartCondition }) {
   const t = useT();
-  return <span className="lf-pp__unit">{l.price.hard && <span className="lf-pp__star" role="img" aria-label={t('Hard to find')}><Star size={14} aria-hidden /></span>}{priceText(t, l.price.unit)}</span>;
+  return <span className="lf-pp__unit"><UnitMarks l={l} overall={overall} />{priceText(t, l.price.unit)}</span>;
 }
 
 function RowAction({ l, projectId, onOpen }: { l: EditorLine; projectId: string; onOpen: (key: string) => void }) {
@@ -161,6 +179,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
   const [filter, setFilter] = useState<Filter>('all'); const [all, setAll] = useState(false); const [picked, setPicked] = useState<Sort | null>(null);
   const [open, setOpen] = useState<string | null>(null); const [exporting, setExporting] = useState(false); const [estimating, setEstimating] = useState(false);
   const [more, setMore] = useState<string | null>(null); const [changes, setChanges] = useState(false);
+  const [bulk, setBulk] = useState<BulkAskState | null>(null); const [lookupNote, setLookupNote] = useState<string | null>(null); // 전체 상태를 바꾼 뒤 "전부 바꾸기"를 묻는 줄 · 중고 시세를 못 물었다는 안내 (D37)
   const [fewest, setFewest] = useState(false); const fewestBtn = useRef<HTMLButtonElement>(null); // 판매자 적게 사기 서랍 (D34): 주소에 담지 않는 화면 상태
   const lines = parts?.lines ?? [];
   const c = parts?.counts; const e = parts?.estimate;
@@ -193,28 +212,26 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
       {refused && ui && <RefusedSync r={refused} projectId={projectId} />}
       {version && <VersionCards v={version} projectId={projectId} />}
       {!parts ? <NoList v={version} onShowcase={onShowcase} /> : <>
-        <PriceStrip e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} />
+        <PriceStrip e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} extraNote={lookupNote} />
         <FewestCard open={fewest} onToggle={() => setFewest((o) => !o)} btnRef={fewestBtn} />
-        {c!.check > 0 && (
-          <div className="lf-pp__notice">
-            <span className="lf-pp__mark" data-tone="warning" aria-hidden><CircleAlert size={18} /></span>
-            <span className="lf-grow">{t.plural(c!.check, 'part needs a check', 'parts need a check')}</span>
-            <Button size="sm" variant="secondary" onClick={() => setOpen(checks[0]!.key)}>{t('Check now')}</Button>
-          </div>
-        )}
         {hidden && <Alert tone="info" title={t('Only you can see this parts list')}>{t('Your work page shows the model, but not part names, numbers or the export buttons. Change it in Publish › Rights.')}</Alert>}
+
+        <div className="lf-pp__bar">
+          <div className="lf-row lf-row--wrap lf-pc__chips" role="group" aria-label={t('Show')}>
+            {chips.map(([k, l, n]) => <span key={k} className="lf-pp__chipwrap"><Chip selected={filter === k} onClick={() => { setFilter(k); setAll(false); }}>{l} · {t.num(n)}</Chip>{k === 'check' && n > 0 && <span className="lf-pp__dot" data-tone="warning" aria-hidden />}</span>)}
+          </div>
+          <div className="lf-pp__ctl">
+            <NativeSelect className="lf-pp__sort" value={sort} onChange={(ev) => { setPicked(ev.target.value as Sort); setAll(false); }} aria-label={t('Sort')}>
+              <option value="price">{t('Price: high to low')}</option><option value="check">{t('Needs a check first')}</option>
+              <option value="qty">{t('Quantity: most first')}</option><option value="hard">{t('Hard to find first')}</option>
+            </NativeSelect>
+            {prices && <PriceMenu projectId={projectId} basis={parts.estimate.basis} cond={parts.plan.cond} picked={parts.plan.picked} onBulk={setBulk} onLookup={setLookupNote} />}
+          </div>
+        </div>
+        {bulk && <BulkAsk cond={bulk.cond} picked={bulk.picked} projectId={projectId} onDone={() => setBulk(null)} />}
 
         <div className="lf-pc__layout" data-fewest={fewest || undefined}>
           <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
-            <div className="lf-row lf-row--between lf-pp__bar">
-              <div className="lf-row lf-row--wrap lf-pc__chips" role="group" aria-label={t('Show')}>
-                {chips.map(([k, l, n]) => <Chip key={k} selected={filter === k} onClick={() => { setFilter(k); setAll(false); }}>{l} · {t.num(n)}</Chip>)}
-              </div>
-              <NativeSelect className="lf-pp__sort" value={sort} onChange={(ev) => { setPicked(ev.target.value as Sort); setAll(false); }} aria-label={t('Sort')}>
-                <option value="price">{t('Price: high to low')}</option><option value="check">{t('Needs a check first')}</option>
-                <option value="qty">{t('Quantity: most first')}</option><option value="hard">{t('Hard to find first')}</option>
-              </NativeSelect>
-            </div>
             <div className="lf-sp__tablewrap lf-pc__tablewrap">
               <table className="lf-table lf-pp__table" aria-label={t('Parts list')}>
                 <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th className="lf-pp__r">{t('Qty')}</th><th className="lf-pp__r">{t('Unit price')}</th><th className="lf-pp__r">{t('Subtotal')}</th><th><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
@@ -222,14 +239,13 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
                   <Fragment key={l.key}>
                     <tr data-status={l.status} data-open={more === l.key || undefined} onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button, a')) toggle(l.key); }}>
                       <td><span className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}><span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden /><span style={{ minWidth: 0 }}><span className="lf-clamp1" title={l.name}>{l.name}</span><span className="lf-caption">{l.part}</span></span><Mark l={l} /></span></td>
-                      <td>{l.colour}</td><td className="lf-pp__r">{t.num(l.qty)}</td><td className="lf-pp__r"><UnitPrice l={l} /></td><td className="lf-pp__r">{priceText(t, l.price.subtotal)}</td>
+                      <td>{l.colour}</td><td className="lf-pp__r">{t.num(l.qty)}</td><td className="lf-pp__r"><UnitPrice l={l} overall={parts.plan.cond} /></td><td className="lf-pp__r">{priceText(t, l.price.subtotal)}</td>
                       <td className="lf-pp__r"><button type="button" className="lf-pp__chev" aria-expanded={more === l.key} aria-controls={`pp-${l.key}`} aria-label={t(more === l.key ? 'Hide details for {name}' : 'Show details for {name}', { name: l.name })} onClick={() => toggle(l.key)}><ChevronDown size={16} aria-hidden /></button></td>
                     </tr>
                     {more === l.key && <tr className="lf-pp__open"><td colSpan={6}><LineDetail l={l} projectId={projectId} onOpen={setOpen} /></td></tr>}
                   </Fragment>
                 ))}
                 {!shown.length && <tr><td colSpan={6} className="lf-caption" style={{ textAlign: 'center', padding: 24 }}>{t('No parts match.')}</td></tr>}</tbody>
-                {e?.total != null && filter === 'all' && <tfoot><tr><td colSpan={4}>{t('Total of the {n} priced lines', { n: t.num(e.priced) })}</td><td className="lf-pp__r" colSpan={2}>{priceText(t, e.total)}</td></tr></tfoot>}
               </table>
             </div>
             {/* 휴대폰 (PTM01): 표 대신 카드. 카드 윗줄을 누르면 펼쳐진다 */}
@@ -242,7 +258,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
                   <ChevronDown size={16} aria-hidden className="lf-pp__cardchev" />
                 </button>
                 <div className="lf-row lf-row--between lf-pp__cardprice">
-                  <span className="lf-caption">{l.price.hard && <Star size={14} aria-hidden />}×{t.num(l.qty)}{l.price.unit !== null && ` × ${priceText(t, l.price.unit)}`}</span>
+                  <span className="lf-caption"><UnitMarks l={l} overall={parts.plan.cond} />×{t.num(l.qty)}{l.price.unit !== null && ` × ${priceText(t, l.price.unit)}`}</span>
                   <b>{priceText(t, l.price.subtotal)}</b>
                 </div>
                 {more === l.key && <LineDetail l={l} projectId={projectId} onOpen={setOpen} />}

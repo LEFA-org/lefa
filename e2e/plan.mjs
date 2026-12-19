@@ -173,3 +173,5 @@ ORDER.push('201-photo-apply'); Object.assign(NEEDS, { '201-photo-apply': ['03-si
 ORDER.push('202-photo-medialab'); Object.assign(NEEDS, { '202-photo-medialab': ['03-signup', '04-handle'] });
 // Parts 탭 "판매자 적게 사기" (D34): 한 줄 카드 · 옆 서랍(폰은 시트) · Wanted List 받기 · 닫기 · 평균/최저가 · axe · 390px · 44px
 ORDER.push('204-parts-fewest'); Object.assign(NEEDS, { '204-parts-fewest': ['03-signup', '04-handle'] });
+// Parts 탭 "가격 계산" 필터 (D37): 한 버튼 → 팝오버(폰은 시트) · 기준/상태 라디오 · 줄별 새것/중고 · 전부 바꾸기 확인 · 수량 부족은 평균으로 · axe · 390px · 44px
+ORDER.push('205-parts-plan'); Object.assign(NEEDS, { '205-parts-plan': ['03-signup', '04-handle'] });
