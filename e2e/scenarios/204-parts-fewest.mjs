@@ -1,4 +1,4 @@
-// Parts 탭 "판매자 적게 사기" (D34): 가격 띠 아래 한 줄 카드 → 누르면 옆 서랍(1100px 이하는 아래 시트) → 3단계 안내 · Wanted List 받기(XML, 가격 칸 없음) · 구하기 어려운 N줄만 받기 · "레파는 부품을 팔지 않아요" →
+// Parts 탭 "BrickLink에서 구매 준비" (D34 · PRD S4): 가격 띠 아래 한 줄 카드 → 누르면 옆 서랍(1100px 이하는 아래 시트) → 3단계 안내 · 파일 고르기(내 구매 목록 기본 · 작품 전체 · 구하기 어려운 부품 먼저) · 받기 전 줄 수/개수 · Wanted List 받기(XML, 가격 칸 없음) · "레파는 부품을 팔지 않아요" →
 // X · Esc · 카드 다시 누르기로 닫히고 포커스가 카드로 돌아온다 → 받아도 서랍은 닫히지 않는다 → 평균 · 최저가 어느 쪽에서도 열린다 → 새로 고치면 닫혀 있다(주소에 안 담는다) →
 // axe 라이트 · 다크 (서랍 열린 채) → 휴대폰 390px: 시트, 가로 넘침 없음, 누르는 칸 44px (애니메이션이 끝난 뒤 잰다)
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const LDR = ['0 Fewest sellers', '0 Name: fewest.ldr', '0 Author: e2e', '',
   ...Array.from({ length: 150 }, (_, i) => `1 25 ${(i % 15) * 20} ${-72 - Math.floor(i / 15) * 24} 0 1 0 0 0 1 0 0 0 1 3004.dat`), ''].join('\n');
 
 export default {
-  name: 'the Parts tab offers “Buy from fewer sellers”: a card opens a side drawer (a sheet on a phone) with the Wanted List files, and it closes by X, Esc or the card',
+  name: 'the Parts tab offers “Prepare to buy on BrickLink”: a card opens a side drawer (a sheet on a phone) with the Wanted List files, and it closes by X, Esc or the card',
   tags: ['parts', 'studio', 'a11y', 'mobile'],
   async run({ p, b, base, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/204-${n}.png` }); };
@@ -37,7 +37,7 @@ export default {
     // 1. 한 줄 카드: 가격 띠 바로 아래, 닫혀 있다, 서랍은 아직 없다
     const card = panel.getByTestId('fewest-card');
     await card.waitFor({ timeout: 5000 });
-    expect((await card.innerText()).includes('Buy from fewer sellers'), 'the card has no title');
+    expect((await card.innerText()).includes('Prepare to buy on BrickLink') && (await card.innerText()).includes('Choosing shops and checking shipping happen on BrickLink.'), 'the card has no title');
     expect(await card.getAttribute('aria-expanded') === 'false', 'the card starts open');
     expect(await p.getByTestId('fewest-drawer').count() === 0, 'the drawer exists before the card is pressed');
     const order = await panel.evaluate((el) => { const a = el.querySelector('.lf-pp__strip'), c = el.querySelector('[data-testid=fewest-card]'); return a && c && !!(a.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); });
@@ -52,12 +52,14 @@ export default {
     expect(await card.getAttribute('aria-expanded') === 'true', 'the card does not show it is open');
     expect(await drawer.evaluate((el) => !!el.closest('.lf-pc__rail')) && await drawer.evaluate((el) => getComputedStyle(el).position !== 'fixed'), 'on a desktop the drawer is not a column beside the table');
     expect(await drawer.evaluate((el) => el.contains(document.activeElement)), 'the focus did not move into the drawer');
-    await drawer.getByRole('heading', { name: 'Buy from fewer sellers' }).waitFor();
+    await drawer.getByRole('heading', { name: 'Prepare to buy on BrickLink' }).waitFor();
     expect(await drawer.locator('ol li').count() === 3, 'the drawer does not have the three steps');
     expect((await drawer.innerText()).includes('Lefa doesn’t sell parts. You pay on BrickLink yourself.'), 'the “Lefa doesn’t sell parts” line is missing');
     expect(!(await drawer.innerText()).includes('TBD'), 'the drawer shows a TBD mark');
     const xmlLink = drawer.getByTestId('fewest-xml');
-    expect(/what=all/.test(await xmlLink.getAttribute('href')) && /format=bricklink/.test(await xmlLink.getAttribute('href')), 'the XML link is not the whole-list Wanted List');
+    expect(/what=need/.test(await xmlLink.getAttribute('href')) && /format=bricklink/.test(await xmlLink.getAttribute('href')), 'the default file is not my purchase list');
+    expect(await drawer.getByTestId('fewest-choice-need').isChecked(), 'my purchase list is not the default choice');
+    await p.waitForFunction(() => /lines/.test(document.querySelector('[data-testid=fewest-count]')?.textContent ?? ''), null, { timeout: 8000 }); // 받기 전 줄 수 · 개수
     expect((await drawer.innerText()).includes('part numbers, colours and quantities only'), 'the file note is missing');
     await shot(p, 'open');
 
@@ -65,19 +67,27 @@ export default {
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), xmlLink.click()]);
     expect(/\.xml$/.test(dl.suggestedFilename()), `the file is ${dl.suggestedFilename()}`);
     const all = await (await p.request.get(new URL(await xmlLink.getAttribute('href'), base).toString())).text();
-    expect(all.startsWith('<INVENTORY>') && /<ITEMID>3001<\/ITEMID>/.test(all) && !/MAXPRICE/.test(all), `the whole-list XML is:\n${all.slice(0, 400)}`);
+    expect(all.startsWith('<INVENTORY>') && /<ITEMID>3001<\/ITEMID>/.test(all) && !/MAXPRICE/.test(all), `my purchase list XML is:\n${all.slice(0, 400)}`);
     expect(await drawer.isVisible(), 'the drawer closed after a download');
-    const rareBtn = drawer.getByTestId('fewest-rare');
-    expect(await rareBtn.count() === 1, 'the hard-to-find button is missing although 150 orange 1x2 bricks are hard to find');
+    // 작품 전체를 고르면 같은 단추가 작품 전체 파일을 가리킨다
+    await drawer.getByTestId('fewest-choice-all').check();
+    expect(/what=all/.test(await xmlLink.getAttribute('href')), 'the whole-work choice does not point at the whole work');
+    // 구하기 어려운 부품 먼저: 두 파일. 합은 내 구매 목록과 같고 겹치지 않는다
+    await drawer.getByTestId('fewest-choice-rare').check();
+    const rareBtn = drawer.getByTestId('fewest-rare'); const restBtn = drawer.getByTestId('fewest-rest');
+    expect(await rareBtn.count() === 1 && await restBtn.count() === 1, 'the two files are missing although 150 orange 1x2 bricks are hard to find');
     {
-      const href = await rareBtn.getAttribute('href'); expect(/what=rare/.test(href), `the rare link is ${href}`);
-      const n = Number(/Get only the (\d+) hard-to-find lines/.exec(await rareBtn.innerText())?.[1]);
-      const rare = await (await p.request.get(new URL(href, base).toString())).text();
-      const items = (x) => (x.match(/<ITEM>/g) ?? []).length;
-      expect(items(rare) === n && n <= items(all), `the button says ${n} lines but the file has ${items(rare)} (whole: ${items(all)})`);
+      const hrefR = await rareBtn.getAttribute('href'); const hrefC = await restBtn.getAttribute('href'); expect(/what=needrare/.test(hrefR) && /what=needcommon/.test(hrefC), `the links are ${hrefR} ${hrefC}`);
+      const get = async (h) => (await (await p.request.get(new URL(h, base).toString())).text());
+      const rare = await get(hrefR); const rest = await get(hrefC);
+      const items = (x) => [...x.matchAll(/<ITEMID>([^<]+)<\/ITEMID>\s*<COLOR>(\d+)<\/COLOR>\s*<MINQTY>(\d+)<\/MINQTY>/g)].map((m) => `${m[1]}:${m[2]}=${m[3]}`).sort();
+      expect(JSON.stringify([...items(rare), ...items(rest)].sort()) === JSON.stringify(items(all)), `the two files don't add up to my purchase list: ${items(rare)} + ${items(rest)} vs ${items(all)}`);
+      expect(items(rare).length > 0 && !items(rare).some((x) => items(rest).includes(x)), 'a line is in both files, or the hard-to-find file is empty');
+      expect((await drawer.innerText()).includes('doubles the quantities'), 'the double-import warning is missing');
       const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), rareBtn.click()]);
       expect(/\.xml$/.test(dl2.suggestedFilename()), 'the hard-to-find file is not an .xml');
     }
+    await drawer.getByTestId('fewest-choice-need').check();
 
     // 4. 닫기: X → 카드로 초점, 카드 다시 누르기, Esc
     await drawer.getByTestId('fewest-close').click();

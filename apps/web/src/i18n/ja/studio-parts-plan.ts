@@ -16,7 +16,6 @@ export const studioPartsPlan: Catalog = {
   'Switch all': 'すべて変える',
   'Keep my picks': '選んだものは残す',
   '{n} lines with a price': '価格のある{n}行',
-  'Here’s how to cut the number of shops.': 'ショップ数を減らす方法をご案内します。',
   'Parts only: {n} lines, filling each from the cheapest current listings first.': 'パーツのみ：{n}行を現在の出品の安いものから順に埋めた価格で。',
   'Pick new or used.': '新品か中古を選んでください。',
   'That line is gone.': 'その行はなくなりました。',

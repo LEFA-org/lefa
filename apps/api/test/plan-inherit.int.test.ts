@@ -113,6 +113,16 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     await workBasis.setWorkBasis(project, 'lowest');
   });
 
+  it('the data download carries the new list fields and the work’s basis; deleting the account removes them', async () => {
+    const ex = await import('../src/lib/data-export'); const storageLib = await import('../src/lib/storage'); const { strFromU8, unzipSync } = await import('fflate'); const { readFileSync } = await import('node:fs');
+    const e = await ex.requestExport(guest); await ex.buildExport(e.id);
+    const files = unzipSync(new Uint8Array(readFileSync(storageLib.storagePath(`exports/${guest}/${e.id}.zip`))));
+    const data = JSON.parse(strFromU8(files['lefa-data.json']!));
+    const list = data.wantedLists.find((l: { name: string }) => l.name.startsWith('Inherit me'));
+    expect(list.price_basis).toBe('lowest');
+    expect(list.lines).toEqual(expect.arrayContaining([expect.objectContaining({ part: '3001', requiredQty: 10, condition: 'used' }), expect.objectContaining({ part: '3023', blItem: '3024', blColor: 11 })]));
+  });
+
   it('works made before the basis was saved open on average, new ones on the default', async () => {
     const [legacy] = await db.insert(t.projects).values({ ownerId: maker, slug: `inh-old-${stamp}`, title: 'Old', permissions: t.DEFAULT_PERMISSIONS }).returning();
     expect((await checks.pricePlanOf(legacy!.id)).basis).toBe((await import('../src/lib/parts/estimate-basis-config')).PRICE_BASIS.default);
@@ -127,6 +137,11 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
       expect((await app.request(`/api/wanted/${listId}/export`)).status).toBe(who ? 404 : 401);
       expect(await plans.startPlan(listId)).toEqual({ error: who ? 'That list is gone.' : 'Log in first.' });
     }
+    // 계획 화면의 데이터도 남에게는 404
+    const load = (as: string) => { viewer.id = as; return app.request(`/api/load/wanted-plan?${new URLSearchParams({ __p: JSON.stringify({ id: listId }), __path: `/library/wanted/${listId}/plan` })}`); };
+    const wire = await import('../src/wire');
+    for (const who of [stranger, maker]) { const r = await load(who); expect(wire.decode<{ notFound?: boolean; data?: unknown }>(await r.text())).toMatchObject({ notFound: true }); }
+    const mine = wire.decode<{ notFound?: boolean }>(await (await load(guest)).text()); expect(mine.notFound).toBeUndefined();
     // 창작자도 방문자의 개인 목록은 못 본다
     viewer.id = maker;
     expect((await app.request(`/api/wanted/${listId}/plan.xml?which=all`)).status).toBe(404);

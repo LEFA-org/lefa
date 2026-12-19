@@ -17,7 +17,6 @@ export const studioPartsPlan: Catalog = {
   'Switch all': '전부 바꾸기',
   'Keep my picks': '내가 고른 건 두기',
   '{n} lines with a price': '가격 있는 {n}줄',
-  'Here’s how to cut the number of shops.': '가게 수를 줄이는 방법을 알려 드려요.',
   'Parts only: {n} lines, filling each from the cheapest current listings first.': '부품 값만이에요. {n}줄을 지금 매물 중 싼 것부터 채운 가격으로 계산했어요.',
   // 서버(setPartCondition 등)가 돌려주는 문구
   'Pick new or used.': '새것이나 중고를 골라 주세요.',
