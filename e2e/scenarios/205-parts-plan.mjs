@@ -13,7 +13,7 @@ const LDR = ['0 Parts plan', '0 Name: plan.ldr', '0 Author: e2e', '',
   ...Array.from({ length: 700 }, (_, i) => `1 25 ${(i % 35) * 20} ${-72 - Math.floor(i / 35) * 24} 0 1 0 0 0 1 0 0 0 1 3004.dat`), ''].join('\n');
 
 export default {
-  name: 'the Parts tab’s pricing filter: basis and condition from one button, per-line new or used, “switch all” when lines were picked, and a short market priced at the average',
+  name: 'the Parts tab’s pricing filter: basis and condition from one button, per-line new or used, “switch all” when lines were picked, and a short market left unconfirmed',
   tags: ['parts', 'studio', 'a11y', 'mobile'],
   async run({ p, b, base, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/205-${n}.png` }); };
@@ -30,13 +30,13 @@ export default {
     const calc = strip.getByRole('button', { name: /^Calculate (prices|again)$/ });
     await calc.waitFor({ timeout: 8000 }); await calc.click();
     await strip.and(p.locator('[aria-busy=false]')).waitFor({ timeout: 30000 });
-    await strip.getByText(/^About \$/).waitFor({ timeout: 20000 });
+    await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor({ timeout: 20000 });
     await open(p);
 
     const menu = panel.getByTestId('price-menu');
     const pop = p.getByRole('dialog', { name: 'Pricing' });
     const table = panel.getByRole('table', { name: 'Parts list' });
-    const amount = async () => Number((await strip.getByText(/^About \$/).innerText()).replace(/[^0-9.]/g, ''));
+    const amount = async () => { await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor(); const m = /(?:About|Confirmed so far:) \$([\d,.]+)/.exec(await strip.innerText()); return Number((m?.[1] ?? 'NaN').replace(/,/g, '')); }; // 일부만 확인한 금액이면 "Confirmed so far"
     const rowOf = (text) => table.locator('tbody tr:not(.lf-pp__open)', { hasText: text });
 
     // 1. 버튼: 필터 줄 오른쪽, 정렬 옆. 기본은 평균 · 새것이라 점이 없다. 가격 띠에는 기준 칩이 없다
@@ -57,13 +57,13 @@ export default {
     expect(!(await pop.getByTestId('price-basis-note').count()), 'the explanation shows before ⓘ is pressed');
     await pop.getByTestId('price-basis-help').click();
     const note = await pop.getByTestId('price-basis-note').innerText();
-    expect(/weighted by quantity/.test(note) && /cheapest listings first/.test(note) && /priced at the average/.test(note), `the explanation is “${note}”`);
+    expect(/weighted by quantity/.test(note) && /lowest unit price first/.test(note) && /Shipping and each shop/.test(note), `the explanation is “${note}”`);
     await shot(p, 'popover');
     await pop.getByTestId('price-basis-help').click();
     expect(!(await pop.getByTestId('price-basis-note').count()), 'ⓘ does not close the explanation');
     const avg = await amount();
     await pop.getByRole('radio', { name: 'Average' }).focus(); await p.keyboard.press('ArrowDown'); // 화살표로 최저가
-    await p.waitForURL(/basis=lowest/); await menu.getByText('Lowest').waitFor({ timeout: 8000 });
+    await p.waitForURL(/basis=lowest/); await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
     await menu.locator('.lf-pp__dot').waitFor();
     expect(await pop.isVisible(), 'the popover closed after a choice');
     const low = await amount(); expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
@@ -78,10 +78,10 @@ export default {
     await menu.getByText('Used').waitFor({ timeout: 30000 });
     await p.waitForFunction(() => !document.querySelector('[data-testid=price-menu-panel] [role=status]'), null, { timeout: 30000 });
     await p.keyboard.press('Escape');
-    await strip.getByText(/^About \$/).waitFor();
+    await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor();
     const lowUsed = await amount(); expect(lowUsed < lowNew, `used $${lowUsed} is not below new $${lowNew}`);
     await open(p, '&basis=lowest');
-    expect(/Lowest/.test(await menu.innerText()) && /Used/.test(await menu.innerText()), `after a reload the button reads “${await menu.innerText()}”`);
+    expect(/Parts price by quantity/.test(await menu.innerText()) && /Used/.test(await menu.innerText()), `after a reload the button reads “${await menu.innerText()}”`);
     expect(await amount() === lowUsed, 'the estimate changed after a reload');
     // 기준과 상태는 서로 독립이다: 평균으로 돌려도 중고는 그대로
     await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'Average' }).click(); await p.waitForFunction(() => !location.search.includes('basis='));
@@ -126,18 +126,21 @@ export default {
     // 전체 설정으로 되돌리기 (한 줄)
     await brick.getByRole('button', { name: /^(Show|Hide) details for / }).click().catch(() => {});
 
-    // 6. 수량 부족: 최저가에서 주황 3004 × 700은 싼 매물을 다 합쳐도 모자라 평균으로 계산 — 줄에 "평균" 표 · 펼치면 이유 · 가격 띠에 몇 줄인지
+    // 6. 수량 부족: 수량 기준 부품가에서 주황 3004 × 700은 싼 매물을 다 합쳐도 모자라다 — 평균으로 이어 채우지 않고 확인한 수만 보인다.
+    //    가격 띠는 완성 합계 대신 "가격 확인 n/m개 · 미확인 이유", 줄에는 "일부만 확인" 표, 펼치면 부족한 수
     await open(p, '&basis=lowest');
-    await strip.getByTestId('basis-fallback').waitFor({ timeout: 10000 });
-    expect(/1 lines are priced at the average|can’t fill 1 lines/.test(await strip.getByTestId('basis-fallback').innerText()), `the strip says “${await strip.getByTestId('basis-fallback').innerText()}”`);
-    const orange = table.locator('tbody tr:not(.lf-pp__open)', { has: p.getByTestId('mark-average') }).first();
+    await strip.getByTestId('price-partial').waitFor({ timeout: 10000 });
+    expect(/^Prices confirmed: [\d,]+\/[\d,]+ pieces$/.test(await strip.getByTestId('price-partial').innerText()), `the strip says “${await strip.getByTestId('price-partial').innerText()}”`);
+    expect(/Short on stock: [\d,]+ pieces/.test(await strip.getByTestId('price-missing').innerText()), `the strip says “${await strip.getByTestId('price-missing').innerText()}”`);
+    expect(!(await strip.getByText(/^About \$/).count()), 'the strip shows a finished total while pieces are unconfirmed');
+    const orange = table.locator('tbody tr:not(.lf-pp__open)', { has: p.getByTestId('mark-partial') }).first();
     await orange.waitFor(); await orange.getByRole('button', { name: /^Show details for / }).click();
     const short = table.locator('tr.lf-pp__open').getByTestId('line-short'); await short.waitFor();
     expect(/need 700/.test(await short.innerText()), `the shortage note is “${await short.innerText()}”`);
     await shot(p, 'shortage');
-    // 평균 기준에서는 표시가 없다
+    // 평균 기준에서는 평균으로 이어 채운 줄이 없다 — 있는 재고만큼은 평균 단가로 쳐서 "평균가 기준 추정"으로 보인다
     await open(p);
-    expect(!(await panel.getByTestId('mark-average').count()) && !(await strip.getByTestId('basis-fallback').count()), 'the average basis marks lines as fallbacks');
+    expect(!(await panel.getByTestId('mark-average').count()) && !(await strip.getByTestId('basis-fallback').count()), 'the old “priced at the average” marks are back');
 
     // 7. 방문자는 필터 버튼을 못 본다
     const guest = await b.newContext({ viewport: { width: 1440, height: 900 } }); const g = await guest.newPage();
@@ -156,7 +159,7 @@ export default {
       await scan('closed');
       await q.getByTestId('price-menu').click(); await q.getByRole('dialog', { name: 'Pricing' }).waitFor(); await q.getByTestId('price-basis-help').click(); await scan('popover');
       await shot(q, `popover-${theme}`); await q.keyboard.press('Escape');
-      await q.locator('#se-panel-parts tbody tr:not(.lf-pp__open)', { has: q.getByTestId('mark-average') }).first().getByRole('button', { name: /^Show details for / }).click();
+      await q.locator('#se-panel-parts tbody tr:not(.lf-pp__open)', { has: q.getByTestId('mark-partial') }).first().getByRole('button', { name: /^Show details for / }).click();
       await q.locator('#se-panel-parts tr.lf-pp__open [data-testid=line-plan]').waitFor(); await scan('line open'); await shot(q, `row-${theme}`);
       await c.close();
     }

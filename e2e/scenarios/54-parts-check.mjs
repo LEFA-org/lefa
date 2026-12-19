@@ -38,7 +38,7 @@ export default {
     const calc = strip.getByRole('button', { name: /^Calculate (prices|again)$/ });
     await calc.waitFor({ timeout: 8000 });
     const first = await strip.getByText('No prices yet').count() === 1;
-    expect(first ? (await calc.innerText()).includes('Calculate prices') : (await strip.innerText()).includes('About $'), 'the price strip is neither the first state nor the priced state');
+    expect(first ? (await calc.innerText()).includes('Calculate prices') : /About \$|Prices confirmed: /.test(await strip.innerText()), 'the price strip is neither the first state nor the priced state');
     const chips = panel.getByRole('group', { name: 'Show' });
     await chips.getByRole('button', { name: /^Needs a check · 2/ }).waitFor({ timeout: 5000 }); // 알림 줄은 칩의 경고 점으로 합쳐졌다 (D37)
     expect(!(await panel.locator('.lf-pp__notice').count()), 'the separate “parts need a check” line is back');
@@ -128,7 +128,7 @@ export default {
     // 7. 가격 계산 (D32): 누르면 계산 중 → 금액 · 줄마다 단가와 합계 · 가격 높은 순이 기본, 다시 누르면 "이미 최신"
     await calc.click();
     await strip.getByRole('button', { name: 'Calculate again' }).waitFor({ timeout: 30000 });
-    await strip.getByText(/^About \$/).waitFor({ timeout: 8000 });
+    await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor({ timeout: 8000 });
     expect(await panel.getByRole('combobox', { name: 'Sort' }).inputValue() === 'price', 'once there are prices the table does not sort by price');
     const priced = await table.locator('tbody tr td.lf-pp__r', { hasText: /^\$\d/ }).count();
     expect(priced >= 2, `the table shows ${priced} price cells after calculating`);
@@ -139,7 +139,7 @@ export default {
     await strip.getByText('Prices are already up to date.').waitFor({ timeout: 30000 });
     await shot(p, 'priced');
     // 7b. 가격 기준 (D33): 평균이 기본 · 최저가를 누르면 주소에 ?basis=lowest, 짧은 안내가 붙고 금액은 평균 이하 · 평균으로 돌아오면 주소에서 빠진다
-    const amount = async () => Number((await strip.getByText(/^About \$/).innerText()).replace(/[^0-9.]/g, ''));
+    const amount = async () => { await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor(); const m = /(?:About|Confirmed so far:) \$([\d,.]+)/.exec(await strip.innerText()); return Number((m?.[1] ?? 'NaN').replace(/,/g, '')); }; // 일부만 확인한 금액이면 "Confirmed so far"
     const menu = panel.getByTestId('price-menu');
     expect((await menu.innerText()).includes('Average') && (await menu.innerText()).includes('New'), `the price button reads “${await menu.innerText()}”`);
     expect(!(await menu.locator('.lf-pp__dot').count()), 'the default basis shows the changed dot');
@@ -147,9 +147,9 @@ export default {
     const avg = await amount();
     await menu.click();
     const pop = panel.getByRole('dialog', { name: 'Pricing' }); await pop.waitFor();
-    await pop.getByRole('radio', { name: 'Lowest' }).click();
+    await pop.getByRole('radio', { name: 'Parts price by quantity' }).click();
     await p.waitForURL(/basis=lowest/);
-    await menu.getByText('Lowest').waitFor({ timeout: 8000 });
+    await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
     await menu.locator('.lf-pp__dot').waitFor({ timeout: 8000 }); // 기본에서 벗어나면 주황 점
     const low = await amount();
     expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
@@ -182,7 +182,7 @@ export default {
       await q.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
       await scan('editor parts');
       await q.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
-      await q.getByTestId('price-menu').getByText('Lowest').waitFor(); await scan('editor parts, lowest basis'); await shot(q, `lowest-${theme}`);
+      await q.getByTestId('price-menu').getByText('Parts price by quantity').waitFor(); await scan('editor parts, lowest basis'); await shot(q, `lowest-${theme}`);
       await q.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
       await q.locator('#se-panel-parts tbody tr').first().getByRole('button', { name: /^Show details for / }).click();
       await q.locator('#se-panel-parts tr.lf-pp__open').waitFor();
@@ -233,7 +233,7 @@ export default {
     await shot(m, 'mobile-check');
     await m.keyboard.press('Escape');
     await m.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
-    await m.getByTestId('price-menu').getByText('Lowest').waitFor();
+    await m.getByTestId('price-menu').getByText('Parts price by quantity').waitFor();
     const overB = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overB <= 1, `the lowest-basis Parts tab is ${overB}px wider than a phone`);
     { const bx = await m.getByTestId('price-menu').boundingBox(); expect(bx && bx.height >= 44 - 1, `the price button is ${bx?.height}px tall on a phone (touch target)`); }

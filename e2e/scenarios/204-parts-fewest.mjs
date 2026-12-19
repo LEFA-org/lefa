@@ -31,7 +31,7 @@ export default {
     await calc.waitFor({ timeout: 8000 });
     // 앞 시나리오가 같은 부품의 시세를 캐시에 넣어 뒀으면 "Calculate again"이다 — 어느 쪽이든 눌러서 이 작품의 모든 줄 시세를 채운다
     await calc.click(); await panel.getByRole('region', { name: 'Estimated cost' }).and(p.locator('[aria-busy=false]')).waitFor({ timeout: 30000 });
-    await panel.getByText(/^About \$/).waitFor({ timeout: 20000 });
+    await panel.getByText(/(About|Confirmed so far:) \$/).first().waitFor({ timeout: 20000 });
     await open(p);
 
     // 1. 한 줄 카드: 가격 띠 바로 아래, 닫혀 있다, 서랍은 아직 없다
