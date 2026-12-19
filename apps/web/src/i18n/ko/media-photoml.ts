@@ -41,4 +41,6 @@ export const mediaPhotoMl: Catalog = {
   'We couldn’t open Media Lab. Try again.': '미디어 랩을 열지 못했어요. 다시 시도해 주세요.',
   'We couldn’t save your changes yet. Try again in a moment.': '아직 변경 사항을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   'Your work · {detail}': '내 작품 · {detail}',
+  'That photo can’t be opened in Media. Try again.': '이 사진은 미디어 랩에서 열 수 없어요. 다시 시도해 주세요.',
+  'This photo’s image is gone, so it can’t be opened in Media. Take it again.': '이 사진의 이미지 파일이 없어져서 미디어 랩에서 열 수 없어요. 다시 촬영해 주세요.',
 };
