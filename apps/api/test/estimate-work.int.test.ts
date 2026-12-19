@@ -21,13 +21,13 @@ describe.skipIf(!url)('estimate work cost', () => {
   const web = (path: string, as: Who | null, init: RequestInit = {}) => { const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`); return app.request(`http://lefa.local${path}`, { ...init, headers }); };
   const rpcRaw = async (fn: string, args: unknown[], as: Who | null) => { const r = await web(`/api/rpc/part-checks/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } }); return { status: r.status, body: wire.decode<{ data?: any; notFound?: boolean }>(await r.text()) }; }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const estimate = (as: Who | null = who.maker, rev = v1) => rpcRaw('estimateWorkCost', [project, rev], as);
-  const editor = async () => wire.decode<{ data: any }>(await (await web(`/api/load/studio-project?${new URLSearchParams({ __p: JSON.stringify({ id: project }), __path: `/studio/projects/${project}` })}`, who.maker)).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const editor = async (basis?: string) => wire.decode<{ data: any }>(await (await web(`/api/load/studio-project?${new URLSearchParams({ __p: JSON.stringify({ id: project }), __path: `/studio/projects/${project}`, ...(basis ? { basis } : {}) })}`, who.maker)).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
   const asked: string[] = []; let delay = 0;
   const bricklink = (stock: (item: string) => number) => bl.setBricklinkFetch(async (input) => {
     const u = new URL(String(input)); const item = decodeURIComponent(u.pathname.split('/PART/')[1]!.split('/')[0]!); asked.push(`${item}:${u.searchParams.get('color_id')}`);
     if (delay) await new Promise((r) => setTimeout(r, delay));
     const qty = stock(item);
-    return Response.json({ meta: { code: 200, message: 'OK' }, data: { qty_avg_price: '0.2500', min_price: '0.1000', unit_quantity: Math.ceil(qty / 40), total_quantity: qty } });
+    return Response.json({ meta: { code: 200, message: 'OK' }, data: { qty_avg_price: '0.2500', min_price: item === '3039p01' ? '0.0000' : '0.1000', unit_quantity: Math.ceil(qty / 40), total_quantity: qty } });
   });
   const reset = async () => { asked.length = 0; await limits.resetLimits('estimate:'); await db.delete(t.marketCalls); await db.delete(t.marketQuotes); await db.delete(t.marketColors); };
   const age = (ms: number) => db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - ms) });
@@ -99,6 +99,19 @@ describe.skipIf(!url)('estimate work cost', () => {
     const callsBefore = await calls(); asked.length = 0;
     for (let i = 0; i < 5; i++) expect((await estimate()).body.data).toMatchObject({ ok: true, message: 'Prices are already up to date.', counts: { priced: 2, asked: 0 } });
     expect(asked).toEqual([]); expect(await calls()).toBe(callsBefore);
+  });
+
+  it('price basis: the average is the default, the lowest uses the cheapest seller’s price (the average where it has none), and the payload says which one it used', async () => {
+    const avg = (await editor()).parts.estimate; const low = (await editor('lowest')).parts.estimate;
+    expect([avg.basis, avg.basisFallback]).toEqual(['average', 0]);
+    expect([low.basis, low.basisFallback]).toEqual(['lowest', 1]); // 3039p01은 최저가 값이 없어 평균(0.25)으로
+    expect(low.total).toBeCloseTo(0.1 * 6 + 0.25 * 3, 4); // 3001 × 6은 최저가 0.10, 3039p01 × 3은 평균 0.25
+    expect(low.total).toBeLessThan(avg.total); expect([low.priced, low.noStock, low.unknown]).toEqual([avg.priced, avg.noStock, avg.unknown]);
+    const lines = (await editor('lowest')).parts.lines; const price = (part: string) => lines.find((l: any) => l.part === part).price; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(price('3001')).toMatchObject({ unit: 0.1, subtotal: 0.6 }); expect(price('3039p01')).toMatchObject({ unit: 0.25, subtotal: 0.75 });
+    // 모르는 값 · 알 수 없는 기준은 기본(평균)으로, 시세 조회에는 영향이 없다
+    expect((await editor('cheapest')).parts.estimate.basis).toBe('average');
+    expect(asked).toEqual([]);
   });
 
   it('asks again for prices older than a day, but only so many times per hour for one work; the saved estimate stays', async () => {

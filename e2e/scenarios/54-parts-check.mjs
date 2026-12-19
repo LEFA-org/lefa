@@ -17,7 +17,7 @@ export default {
   async run({ p, b, base, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/54-${n}.png`, fullPage: true }); };
     const file = join(mkdtempSync(join(tmpdir(), 'lefa-e2e-check-')), 'parts-check.ldr'); writeFileSync(file, LDR);
-    await p.goto(`${base}/studio/projects/new`);
+    await p.goto(`${base}/studio/projects/new`); await p.waitForSelector('html[data-hydrated]', { state: 'attached' }); // 하이드레이션 전에 채우면 칸이 비워진다
     await p.fill('input[name=title]', 'E2E Parts Check'); await p.selectOption('select[name=category]', 'Vehicles');
     await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
     const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
@@ -138,6 +138,21 @@ export default {
     await strip.getByRole('button', { name: 'Calculate again' }).click();
     await strip.getByText('Prices are already up to date.').waitFor({ timeout: 30000 });
     await shot(p, 'priced');
+    // 7b. 가격 기준 (D33): 평균이 기본 · 최저가를 누르면 주소에 ?basis=lowest, 짧은 안내가 붙고 금액은 평균 이하 · 평균으로 돌아오면 주소에서 빠진다
+    const amount = async () => Number((await strip.getByText(/^About \$/).innerText()).replace(/[^0-9.]/g, ''));
+    const basis = strip.getByRole('group', { name: 'Price basis' });
+    expect(await basis.getByRole('button', { name: 'Average' }).getAttribute('aria-pressed') === 'true', 'the average basis is not selected by default');
+    expect(await strip.getByText(/one seller’s price/).count() === 0, 'the lowest-price note shows on the average basis');
+    const avg = await amount();
+    await basis.getByRole('button', { name: 'Lowest' }).click();
+    await p.waitForURL(/basis=lowest/);
+    await strip.getByText('The lowest price is one seller’s price, so you may not be able to buy everything at it.').waitFor({ timeout: 8000 });
+    const low = await amount();
+    expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
+    await shot(p, 'lowest');
+    await basis.getByRole('button', { name: 'Average' }).click();
+    await p.waitForFunction(() => !location.search.includes('basis='));
+    await strip.getByText(/one seller’s price/).waitFor({ state: 'detached', timeout: 8000 });
     // 어림값 (PT04): 출처 · 시각 · 판매자의 가격이 아님
     await panel.getByRole('button', { name: 'What it’s based on' }).click();
     const est = p.getByRole('dialog', { name: 'Estimated cost' });
@@ -159,6 +174,9 @@ export default {
         for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme} ${where}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`); };
       await q.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
       await scan('editor parts');
+      await q.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
+      await q.getByText(/one seller’s price/).waitFor(); await scan('editor parts, lowest basis'); await shot(q, `lowest-${theme}`);
+      await q.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
       await q.locator('#se-panel-parts tbody tr').first().getByRole('button', { name: /^Show details for / }).click();
       await q.locator('#se-panel-parts tr.lf-pp__open').waitFor();
       await scan('editor parts, a line open');
@@ -203,6 +221,12 @@ export default {
     await m.getByRole('dialog', { name: 'Check a part' }).waitFor({ timeout: 5000 });
     await shot(m, 'mobile-check');
     await m.keyboard.press('Escape');
+    await m.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
+    await m.getByText(/one seller’s price/).waitFor();
+    const overB = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overB <= 1, `the lowest-basis Parts tab is ${overB}px wider than a phone`);
+    for (const c of await m.getByRole('group', { name: 'Price basis' }).getByRole('button').all()) { const bx = await c.boundingBox(); expect(bx && bx.height >= 44 - 1, `a price-basis chip is ${bx?.height}px tall on a phone (touch target)`); }
+    await shot(m, 'lowest-mobile');
     await m.getByRole('button', { name: 'Export' }).waitFor();
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over2 <= 1, `the Parts tab is ${over2}px wider than a phone after the panel`);

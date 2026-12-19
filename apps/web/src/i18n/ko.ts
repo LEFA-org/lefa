@@ -206,3 +206,4 @@ import { mediaPhotoapply } from './ko/media-photoapply'; Object.assign(ko, media
 import { mediaPhotoMl } from './ko/media-photoml';
 Object.assign(ko, mediaPhotoMl);
 import { studioPartsPrice } from './ko/studio-parts-price'; Object.assign(ko, studioPartsPrice); // Parts 탭 가격 우선 (D32)
+import { studioPartsBasis } from './ko/studio-parts-basis'; Object.assign(ko, studioPartsBasis); // Parts 탭 가격 기준 (D33)
