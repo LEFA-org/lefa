@@ -177,7 +177,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
         {c!.check + c!.missing === 0 && <p className="lf-row lf-pc__ok" role="status"><CircleCheck size={16} aria-hidden />{t('All {n} parts are matched to BrickLink. Nothing to check.', { n: t.num(parts.unique) })}</p>}
         {hidden && <Alert tone="info" title={t('Only you can see this parts list')}>{t('Your work page shows the model, but not part names, numbers or the export buttons. Change it in Publish › Rights.')}</Alert>}
 
-        <div className="lf-pc__grid">
+        <div className="lf-pc__layout">
           <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
             <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
               <div className="lf-row lf-row--wrap lf-pc__chips" role="group" aria-label={t('Show')}>
