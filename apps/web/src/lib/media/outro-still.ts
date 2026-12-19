@@ -10,5 +10,5 @@ export async function paintOutroStill(canvas: HTMLCanvasElement, card: ProjectSn
   const frame = outroStillFrame(card); if (frame === null) return;
   const { paintStill } = await import('./scene-render');
   const view = reflowSnapshot(card, aspect);
-  await paintStill(canvas, { snapshot: view, assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId, credit: a.credit ?? null })), fps: view.fps, frames: 1, seconds: 0, still: frame }, frame, new Map(), signal ? { signal } : {});
+  await paintStill(canvas, { snapshot: view, assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId, credit: a.credit ?? null, ...(a.creditOnly ? { creditOnly: true } : {}) })), fps: view.fps, frames: 1, seconds: 0, still: frame }, frame, new Map(), signal ? { signal } : {});
 }

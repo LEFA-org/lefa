@@ -20,7 +20,7 @@ import { PhotoApplyDialog, type PhotoApplied } from '@/components/photo/PhotoApp
 import { PhotoShots } from '@/components/photo/PhotoShots';
 import { usePhotoResults } from '@/components/photo/usePhotoResults';
 import { createImageProject, replaceProjectPhoto } from '@/actions/photo-results';
-import { editorUrl, howUrl, parseEntry as parsePhotoEntry } from '@/lib/photo-ml';
+import { editorUrl, howUrl, parseEntry as parsePhotoEntry, sampleOfTags } from '@/lib/photo-ml';
 import type { ApplyAs, ShotSnapshot } from '@api/lib/photo';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import type { CameraState } from '@lefa/viewer';
@@ -348,8 +348,8 @@ export default function EditProject() {
         <PhotoMode workId={p.id} workTitle={p.title} revisionId={sel.id} revisionNumber={sel.number} entryCamera={entryCam.current ?? sel.camera ?? null} hasCover={!!draftCover} edges={previewEdges}
           restore={restore ?? undefined} onOpenShots={() => router.push(modeUrl('shots', { from: true }), { scroll: false })}
           origin={via.origin} appliedAs={appliedAs} onViewWork={viewWork} {...(mediaV2 ? { onEditInMediaLab: toMedia } : {})} {...(mlOrigin && via.editProject ? { onUseInEditor: intoEditor } : {})}
-          onUseAsCover={(id) => setApply({ as: 'cover', ids: [id] })} onAddToGallery={(id) => setApply({ as: 'gallery', ids: [id] })}
-          onExit={() => { if (mlOrigin) { router.push(via.editProject ? editorUrl(via.editProject) : howUrl(p.id)); return; } if (restore) setShown(''); setRestore(null); router.push(photoUrl(false), { scroll: false }); photoStats.refresh(); }} />
+          {...(sampleOfTags(p.tags) ? {} : { onUseAsCover: (id: string) => setApply({ as: 'cover', ids: [id] }), onAddToGallery: (id: string) => setApply({ as: 'gallery', ids: [id] }) })}
+          onExit={() => { if (mlOrigin) { router.push(via.editProject ? editorUrl(via.editProject) : howUrl(p.id, sampleOfTags(p.tags))); return; } if (restore) setShown(''); setRestore(null); router.push(photoUrl(false), { scroll: false }); photoStats.refresh(); }} />
       )}
       {shotsOpen && (
         <PhotoShots workId={p.id} workTitle={p.title} currentNumber={ready.find((r) => r.isCurrent)?.number ?? sel?.number ?? null} shotId={shotId} version={shotsVersion} canOpenRevision={canOpenRevision}

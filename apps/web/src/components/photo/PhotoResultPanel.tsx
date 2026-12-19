@@ -113,6 +113,7 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
   /** 데스크톱의 묶음 (이름표 + 단추들). 없으면 주 단추 + 나머지를 그대로 쌓는다 */
   type Group = { label?: string; acts: Act[]; row?: boolean };
   let groups: Group[] | null = null;
+  // 작품에 쓰는 단추가 없으면(샘플 모델) 묶음도 그리지 않는다 (아래 groups.filter)
   const useGroup = (): Group => ({ label: t('On the work'), acts: applies });
   const editGroup = (a: Act): Group => ({ label: t('Add text, retouching and light'), acts: [a] });
   switch (phase.kind) {
@@ -290,7 +291,7 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
 
           {!mobile && (
             <div className="lf-phr-acts" data-grouped={groups ? '' : undefined}>
-              {groups ? groups.map((g, i) => (
+              {groups ? groups.filter((g) => g.acts.length > 0).map((g, i) => (
                 <div key={i} className="lf-phr-group" data-row={g.row || undefined} role="group" aria-label={g.label}>
                   {g.label && <span className="lf-phr-group__h">{g.label}</span>}
                   <div className={g.row ? 'lf-phr-group__row' : 'lf-phr-group__col'}>{g.acts.map((a) => renderBtn(a, a.id === primary?.id ? 'primary' : 'secondary'))}</div>

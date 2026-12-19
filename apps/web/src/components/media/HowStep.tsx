@@ -12,8 +12,11 @@ export type How = 'current' | 'shoot';
 /** "Your work · 3D model v3 · 3 photos" */
 export const howWorkLine = (t: T, w: WizardWork) => t('Your work · {detail}', { detail: [w.version ? t('3D model v{n}', { n: w.version }) : t('3D model'), w.photos ? t.plural(w.photos, 'photo') : null].filter(Boolean).join(' · ') });
 
+/** 만드는 방법을 고를 3D 모델: 내 작품 또는 샘플 (line = 이름 아래 한 줄) */
+export type HowSubject = { title: string; cover: string | null; line: string };
+
 export function HowStep({ work, how, onHow, heading, onBack, onChangeWork, onCurrent, onShoot }: {
-  work: WizardWork; how: How; onHow: (h: How) => void; heading: RefObject<HTMLHeadingElement | null>;
+  work: HowSubject; how: How; onHow: (h: How) => void; heading: RefObject<HTMLHeadingElement | null>;
   onBack: () => void; onChangeWork: () => void; onCurrent: () => void; onShoot: () => void;
 }) {
   const t = useT();
@@ -35,7 +38,7 @@ export function HowStep({ work, how, onHow, heading, onBack, onChangeWork, onCur
         <b>{t('Work')}</b>
         <div className="lf-mhow__work" data-testid="photo-how-work">
           <span className="lf-mwiz__thumb">{work.cover ? <img src={work.cover} alt="" /> : <Box size={18} aria-hidden />}</span>
-          <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{work.title}</b><span className="lf-caption">{howWorkLine(t, work)}</span></span>
+          <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}><b className="lf-clamp1">{work.title}</b><span className="lf-caption">{work.line}</span></span>
           <Button variant="secondary" size="sm" onClick={onChangeWork} data-testid="photo-how-change">{t('Change')}</Button>
         </div>
       </section>

@@ -3,6 +3,7 @@
 import { getViewer } from '@api/lib/auth';
 import * as p from '@api/lib/photo-results';
 import * as ip from '@api/lib/photo-image-project';
+import * as sc from '@api/lib/media-sample-copy';
 import { mediaV2On } from '@api/lib/media-v2';
 import { notFound, revalidatePath } from '@api/request';
 
@@ -61,4 +62,14 @@ export async function replaceProjectPhoto(input: { projectId: string; resultId: 
   const r = await ip.replaceProjectPhoto(v.id, input?.projectId, input?.resultId);
   if ('ok' in r && !r.replayed) revalidatePath('/studio/media');
   return r;
+}
+
+/**
+ * New media › Image › "Try a sample"에서 "3D 모델을 직접 촬영"을 고르면: 그 샘플을 내 숨은 작품으로 가져와 그 작품 id를 돌려준다 (이미 가져왔으면 그것). 촬영 화면은 이 id로 연다 (작품 촬영과 같은 길).
+ * 샘플이 아니면 NOT_FOUND. 가져온 작품은 Studio 목록 · 작품 한도에 나오지 않는다 (lib/media-sample-copy)
+ */
+export async function adoptSample(sampleId: string): Promise<sc.SampleCopyOutcome | p.PhotoError> {
+  if (!mediaV2On()) notFound();
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  return sc.adoptSample(v.id, sampleId);
 }

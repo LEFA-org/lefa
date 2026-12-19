@@ -31,6 +31,7 @@ const ALLOWED: [string, string, string][] = [
   ['apps/api/src/lib/conversions.ts', "r.status in ('uploaded', 'converting')", 'the shared conversion limit counts Media Lab uploads on purpose'],
   ['apps/api/src/lib/media-projects.ts', 'pr.origin = ${MEDIA_LAB_ORIGIN}', 'counts only Media Lab uploads (the converting cap)'],
   ['apps/api/src/lib/media-projects.ts', 'origin = ${MEDIA_LAB_ORIGIN} and id in', 'deletes only hidden works'],
+  ['apps/api/src/lib/media-sample-copy.ts', 'origin = ${MEDIA_LAB_ORIGIN} and ${SAMPLE_COPY_TAG', 'finds this person’s own hidden copy of one sample (to shoot it in Photo Mode)'],
   ['apps/api/src/lib/projects.ts', 'projects.slug', 'slugs are unique per owner across all works, hidden ones too'],
   ['apps/api/src/lib/account-delete.ts', "'sources/' || p.id", 'account deletion removes every work’s files, hidden ones too'],
   ['apps/api/src/lib/data-export.ts', 'from projects where owner_id', 'the data download keeps hidden works, named as Media Lab uploads'],

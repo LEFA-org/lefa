@@ -19,6 +19,7 @@ import { PHOTO_RESULTS_CONFIG, REQUEST_ID, retrySide, type PhotoLimits } from '.
 import { mediaChanges } from './published-media';
 import { appendToGallery, MAX_GALLERY, type Tx } from './project-media';
 import { mediaUrl, remove } from './storage';
+import { shootable } from './visibility';
 
 const envInt = (k: string, d: number) => { const v = Number(process.env[k]); return process.env[k] && Number.isFinite(v) && v > 0 ? Math.floor(v) : d; };
 /** 지금 한도: config 값, env(PHOTO_RESULTS_*)가 있으면 그것 — 배포 · E2E가 바꾼다 */
@@ -47,7 +48,7 @@ export function outputSizeMatches(snapshot: ShotSnapshot, width: number, height:
   });
 }
 
-/** 작품(내 것, origin null — Media Lab의 숨은 작품은 아니다)에서 이 결과를 쓰는 곳 */
+/** 작품(내 것, origin null 또는 샘플 복사본 — Media Lab에 올린 모델의 숨은 작품은 아니다)에서 이 결과를 쓰는 곳 */
 /** imageProject = Media Lab 이미지 프로젝트가 이 촬영을 쓴다 (D30 — 지우면 배경 사진 · 다시 그리기가 깨진다) */
 export type UsedIn = { cover: boolean; gallery: boolean; publishedCover: boolean; publishedGallery: boolean; edited: boolean; imageProject: boolean };
 export type PhotoResultView = {
@@ -82,10 +83,10 @@ const SELECT = sql`select r.id, r.project_id, r.revision_id, r.media_id, r.snaps
   from photo_results r join projects pr on pr.id = r.project_id left join media m on m.id = r.media_id left join revisions rv on rv.id = r.revision_id`;
 const usedAnywhere = (u: UsedIn) => u.cover || u.gallery || u.publishedCover || u.publishedGallery || u.edited || u.imageProject;
 
-/** 내 작품(origin null)인지 — 아니면 null */
+/** 촬영할 수 있는 내 작품(origin null 또는 샘플 복사본 — visibility shootable)인지 — 아니면 null */
 async function ownWork(userId: string, projectId: unknown, x: Pick<typeof db, 'execute'> = db) {
   if (!isUuid(projectId)) return null;
-  const [p] = await x.execute(sql`select id, status::text as status, cover_media_id, current_revision_id from projects where id = ${projectId} and owner_id = ${userId} and origin is null`) as unknown as { id: string; status: string; cover_media_id: string | null; current_revision_id: string | null }[];
+  const [p] = await x.execute(sql`select id, status::text as status, cover_media_id, current_revision_id from projects where id = ${projectId} and owner_id = ${userId} and ${shootable('projects')}`) as unknown as { id: string; status: string; cover_media_id: string | null; current_revision_id: string | null }[];
   return p ?? null;
 }
 
@@ -157,7 +158,7 @@ export async function savePhotoResult(userId: string, projectId: unknown, input:
   let out: { id: string; created: boolean } | PhotoError;
   try {
     out = await db.transaction(async (tx): Promise<{ id: string; created: boolean } | PhotoError> => {
-      const [w] = await tx.execute(sql`select 1 from projects where id = ${work.id} and owner_id = ${userId} and origin is null for update`) as unknown as unknown[];
+      const [w] = await tx.execute(sql`select 1 from projects where id = ${work.id} and owner_id = ${userId} and ${shootable('projects')} for update`) as unknown as unknown[];
       if (!w) return WORK_NOT_FOUND;
       // 작품을 잠근 뒤 다시: 같은 요청이 먼저 들어갔나 · 한도
       const [again] = await tx.execute(sql`select id from photo_results where owner_id = ${userId} and request_id = ${requestId}`) as unknown as { id: string }[];
@@ -192,7 +193,7 @@ export type PhotoList = { work: PhotoWorkState; results: PhotoResultView[]; coun
 /** 작품 하나의 촬영 결과 (최근순) + 작품의 대표 · 갤러리 상태. 내 작품이 아니면 null */
 export async function listPhotoResults(userId: string, projectId: unknown): Promise<PhotoList | null> {
   if (!isUuid(projectId)) return null;
-  const [p] = await db.execute(sql`select id, title, status::text as status, cover_media_id, current_revision_id from projects where id = ${projectId} and owner_id = ${userId} and origin is null`) as unknown as { id: string; title: string; status: string; cover_media_id: string | null; current_revision_id: string | null }[];
+  const [p] = await db.execute(sql`select id, title, status::text as status, cover_media_id, current_revision_id from projects where id = ${projectId} and owner_id = ${userId} and ${shootable('projects')}`) as unknown as { id: string; title: string; status: string; cover_media_id: string | null; current_revision_id: string | null }[];
   if (!p) return null;
   const L = photoLimits();
   const rows = await db.execute(sql`${SELECT} where r.project_id = ${p.id} and r.owner_id = ${userId} order by r.created_at desc, r.id desc limit ${L.listLimit}`) as unknown as Row[];
@@ -263,7 +264,7 @@ export async function applyPhotoResults(userId: string, projectId: unknown, resu
   if (expect !== undefined && expect !== null && typeof expect !== 'string') return GALLERY_CHANGED;
 
   const r = await db.transaction(async (tx): Promise<Omit<Extract<ApplyOutcome, { ok: true }>, 'published' | 'pendingPublish'> & { status: string } | PhotoError> => {
-    const [w] = await tx.execute(sql`select id, status::text as status, cover_media_id from projects where id = ${projectId} and owner_id = ${userId} and origin is null for update`) as unknown as { id: string; status: string; cover_media_id: string | null }[];
+    const [w] = await tx.execute(sql`select id, status::text as status, cover_media_id from projects where id = ${projectId} and owner_id = ${userId} and ${shootable('projects')} for update`) as unknown as { id: string; status: string; cover_media_id: string | null }[];
     if (!w) return WORK_NOT_FOUND;
     const rows = await tx.execute(sql`select id, media_id from photo_results where owner_id = ${userId} and project_id = ${w.id} and id in (${sql.join(ids.map((x) => sql`${x}`), sql`, `)})`) as unknown as { id: string; media_id: string | null }[];
     if (rows.length !== ids.length) return NOT_FOUND;

@@ -62,6 +62,11 @@ export const MEDIA_LAB_ORIGIN = 'media_lab';
  */
 export const studioWork = (a = 'pr'): SQL => sql`${sql.raw(a)}.origin is distinct from ${MEDIA_LAB_ORIGIN}`;
 
+/** 샘플 모델을 내 것처럼 촬영하려고 만든 숨은 작품의 표시: tags에 `sample-copy:<샘플 작품 id>` 하나 (media-sample-copy). Photo Mode는 이 숨은 작품도 촬영 대상으로 본다 */
+export const SAMPLE_COPY_TAG = 'sample-copy:';
+/** 촬영할 수 있는 내 작품인가 (projects 별칭 a — origin이 null인 보통 작품, 또는 샘플 복사본). 다른 Media Lab 숨은 작품(올린 모델)은 아니다 */
+export const shootable = (a = 'pr'): SQL => sql`(${sql.raw(a)}.origin is null or (${sql.raw(a)}.origin = ${MEDIA_LAB_ORIGIN} and exists (select 1 from unnest(${sql.raw(a)}.tags) sc where sc like ${SAMPLE_COPY_TAG + '%'})))`;
+
 /** 한 사람의 작품 목록에 보이는 것 (projects 별칭 pr): 내 것은 다 (초안 · 링크 공개 포함, Media Lab 업로드는 빼고), 남의 것은 목록에 나오는 것만. 차단이면 주인 말고는 없다 */
 export const projectListedFor = (viewerId: string | null) => viewerId
   ? sql`((pr.owner_id = ${viewerId} and ${studioWork()}) or (${projectPublic()} and not ${blockedBetween(viewerId, sql`pr.owner_id`)}))`
