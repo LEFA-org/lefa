@@ -1,7 +1,7 @@
 // Photo Mode S1 · 촬영 화면 (PRD v1 PM-01 ~ 12 · IA v1 4 · 7절): 한 작품의 3D 모델을 보면서 구도를 잡고 한 장을 찍는다. S2 설정 패널(PhotoSettingsPanel) · S3 결과(PhotoResultPanel)를 품는다.
 // 규칙(설정 · 초기화 · 투명 잠금 · 초안 · 스냅샷 · 촬영 진행 상태)은 @api/lib/photo의 순수 함수가 정본이고 여기는 뷰어 · DOM과 잇는다.
 // 이 화면은 작품 편집의 같은 화면 상태다 (?tab=showcase&mode=photo). 주소를 열었다고 촬영 · 저장이 실행되지 않는다 — 촬영은 단추를 눌러야만 한다.
-import { AlignHorizontalSpaceAround, ArrowLeft, Box, Camera, Crosshair, Grid3x3, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, TriangleAlert, Images, ZoomIn } from 'lucide-react';
+import { AlignHorizontalSpaceAround, ArrowLeft, Box, Camera, Crosshair, Grid3x3, Image as ImageIcon, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, TriangleAlert, Images, ZoomIn } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import { photoBackgroundCss, ShotError, type CameraState, type FocusResult, type ModelViewer, type ViewState } from '@lefa/viewer';
@@ -10,12 +10,13 @@ import { Button, Dialog, NativeSelect } from 'ultima-ds';
 import {
   PHOTO_CONFIG, PHOTO_UI_CONFIG, buildSnapshot, canStartShot, settingsFromSnapshot, captureRegion, defaultSettings, draftKey, fromViewerCamera, frameAll, hasUnsavedShot, isPrintedPart, keyToMove, marginsOrthographic, marginsPerspective,
   modelPoints, newRequestId, orbitBy, panBy, parseDraft, photoOutputSize, planShot, serializeDraft, sizeLabel, suggestCompositions, toViewerCamera, viewerLookOf,
-  type Composition, type PhotoAspect, type PhotoQuality, type PhotoSettings, type SettingSection, type ShotPhase, type ShotSnapshot,
+  type ApplyAs, type Composition, type PhotoAspect, type PhotoQuality, type PhotoSettings, type SettingSection, type ShotPhase, type ShotSnapshot,
 } from '@api/lib/photo';
 import { savePhotoResult } from '@/actions/photo-results';
 import { ASPECT_ORDER, PhotoSettingsPanel, aspectLabel } from '@/components/photo/PhotoSettingsPanel';
 import { PhotoResultPanel } from '@/components/photo/PhotoResultPanel';
 import { useT } from '@/lib/i18n';
+import { PHOTO_ML_ASPECTS, draftOwner, mlAspectOf, type PhotoOrigin } from '@/lib/photo-ml';
 import { sendPhotoEvent } from '@/lib/photo-events';
 import { usePhotoResults } from '@/components/photo/usePhotoResults';
 import '@/styles/photo-mode.css';
@@ -34,6 +35,14 @@ export type PhotoModeProps = {
   restore?: { snapshot: ShotSnapshot };
   /** 하단의 '촬영한 사진 N'을 눌러 S5로 (없으면 숫자만) */
   onOpenShots?: () => void;
+  /** 출발지 (D30): 작품 편집(기본) · Media Lab. Media Lab 출발은 화면비가 이미지 네 가지(기본 4:5)이고 위 · 결과의 문구가 달라진다. 촬영 엔진 · 설정 패널은 같다 */
+  origin?: PhotoOrigin;
+  /** Media Lab › 이미지 편집기에서 다시 촬영하러 왔다: 결과의 주 버튼이 '편집기에 쓰기' (저장한 결과를 그 프로젝트의 사진으로 바꾼다) */
+  onUseInEditor?: (resultId: string) => Promise<string | null>;
+  /** '미디어 랩에서 편집': 저장한 결과로 이미지 프로젝트를 만들고 편집기로 간다. 오류 문장(없으면 성공)을 돌려준다 — 없으면 그 단추를 숨긴다 */
+  onEditInMediaLab?: (resultId: string, requestId: string) => Promise<string | null>;
+  /** 작품에 쓴 직후(Media Lab 출발은 결과 화면에 머문다): 표지 · 갤러리 쓴 표시 (C4) */
+  appliedAs?: { as: ApplyAs; resultId: string } | null; onViewWork?: () => void;
 };
 type Shot = { url: string | null; width: number | null; height: number | null; blob: Blob | null; requestId: string; snapshot: ShotSnapshot | null; source: 'manual' | 'composition' | 'detail'; aspect: PhotoAspect };
 type Cand = { c: Composition; url: string | null };
@@ -45,9 +54,15 @@ export function PhotoMode(p: PhotoModeProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'); const [pct, setPct] = useState(0); const [attempt, setAttempt] = useState(0);
   const model = useRef<{ bounds: { min: Vec3; max: Vec3 }; names: Map<string, string>; printed: number; undrawn: number } | null>(null);
   const [host, setHost] = useState({ w: 0, h: 0 });
+  const origin: PhotoOrigin = p.origin ?? 'work'; const ml = origin === 'medialab';
+  const owner = draftOwner(p.workId, origin);
   const [settings, setSettings] = useState<PhotoSettings>(() => {
-    if (p.restore) return settingsFromSnapshot(p.restore.snapshot);
-    try { return parseDraft(localStorage.getItem(draftKey(p.workId)), p.workId, p.revisionId) ?? defaultSettings(); } catch { return defaultSettings(); }
+    const base = (() => {
+      if (p.restore) return settingsFromSnapshot(p.restore.snapshot);
+      try { return parseDraft(localStorage.getItem(draftKey(owner)), owner, p.revisionId) ?? defaultSettings(); } catch { return defaultSettings(); }
+    })();
+    // Media Lab 출발: 화면비는 이미지 네 가지, 처음은 4:5 (저장한 사진을 다시 열어도 '현재 화면'이면 4:5로)
+    return ml ? { ...base, aspect: mlAspectOf(base.aspect) } : base;
   });
   const [panel, setPanel] = useState(false); const [section, setSection] = useState<SettingSection | null>('environment');
   const [phase, setPhase] = useState<ShotPhase>({ kind: 'idle' }); const [shot, setShot] = useState<Shot | null>(null);
@@ -128,10 +143,10 @@ export function PhotoMode(p: PhotoModeProps) {
   useEffect(() => {
     const d = defaultSettings(); const same = JSON.stringify(settings) === JSON.stringify(d);
     const id = window.setTimeout(() => {
-      try { if (same && !localStorage.getItem(draftKey(p.workId))) return; localStorage.setItem(draftKey(p.workId), serializeDraft(p.workId, p.revisionId, settings)); } catch { /* 저장소를 못 쓰면 초안만 건너뛴다 */ }
+      try { if (same && !localStorage.getItem(draftKey(owner))) return; localStorage.setItem(draftKey(owner), serializeDraft(owner, p.revisionId, settings)); } catch { /* 저장소를 못 쓰면 초안만 건너뛴다 */ }
     }, PHOTO_UI_CONFIG.draftSaveMs);
     return () => window.clearTimeout(id);
-  }, [settings, p.workId, p.revisionId]);
+  }, [settings, owner, p.revisionId]);
 
   // ── 구도 기록 (실행 취소 · 다시 실행 · 원래 시점)
   const syncHist = () => { setCanUndo(hist.current.past.length > 0); setCanRedo(hist.current.future.length > 0); };
@@ -301,7 +316,17 @@ export function PhotoMode(p: PhotoModeProps) {
     if (!shot?.url) return; const a = document.createElement('a'); a.href = shot.url; a.download = `lefa-photo-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '')}.png`; document.body.appendChild(a); a.click(); a.remove();
     sendPhotoEvent('photo_downloaded', p.workId, { stage: 'download' });
   };
-  const continueShooting = () => { setShot(null); setPhase({ kind: 'idle' }); };
+  const continueShooting = () => { setShot(null); setPhase({ kind: 'idle' }); setEditError(null); };
+  // 미디어 랩에서 편집 · 편집기에 쓰기: 저장한 결과가 있어야 한다. 성공하면 부모가 편집기로 옮긴다 (그동안 단추는 '여는 중'). 같은 결과로 다시 눌러도 같은 요청 번호 — 서버가 같은 프로젝트를 돌려준다
+  const [editBusy, setEditBusy] = useState(false); const [editError, setEditError] = useState<string | null>(null);
+  const editReq = useRef(new Map<string, string>());
+  const runEdit = async (job: (resultId: string, requestId: string) => Promise<string | null>) => {
+    if (phase.kind !== 'saved' || editBusy) return; const rid = phase.resultId;
+    let req = editReq.current.get(rid); if (!req) { req = newRequestId(); editReq.current.set(rid, req); }
+    setEditBusy(true); setEditError(null);
+    const err = await job(rid, req).catch(() => '');
+    if (err !== null) { setEditBusy(false); setEditError(err); }
+  };
   const unsaved = hasUnsavedShot(phase) && !!shot?.blob;
   useEffect(() => {
     if (!unsaved) return; const on = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -322,6 +347,8 @@ export function PhotoMode(p: PhotoModeProps) {
   const printNote = m && m.undrawn > 0 ? { kind: 'parts' as const, count: m.undrawn } : m && m.printed > 0 ? { kind: 'prints' as const, count: m.printed } : null;
   const shooting = phase.kind === 'rendering' || phase.kind === 'saving';
   const ready = state === 'ready';
+  const aspects = ml ? PHOTO_ML_ASPECTS : ASPECT_ORDER;
+  const backLabel = ml ? (p.onUseInEditor ? t('Back to the editor') : t.ctx('Back to Media Lab', 'photo')) : t('Back to work');
   const hint = picking ? t('Choose a part') : coarse ? t('Double-tap to focus on that part') : t('Double-click to focus on that part');
 
   return (
@@ -329,8 +356,8 @@ export function PhotoMode(p: PhotoModeProps) {
       <div className="lf-ph__main" aria-hidden={shot ? true : undefined} {...(shot ? { inert: true } : {})}>
         <header className="lf-ph__top">
           <div className="lf-ph__topl">
-            <button type="button" className="lf-ph__icon" aria-label={t('Back to work')} onClick={back} data-testid="photo-exit"><ArrowLeft size={18} aria-hidden /></button>
-            <span className="lf-ph__crumb"><span className="lf-ph__crumbback">{t('Back to work')} <i aria-hidden>/</i> </span><b className="lf-clamp1">{p.workTitle}</b></span>
+            <button type="button" className="lf-ph__icon" aria-label={backLabel} onClick={back} data-testid="photo-exit"><ArrowLeft size={18} aria-hidden /></button>
+            <span className="lf-ph__crumb"><span className="lf-ph__crumbback">{backLabel} <i aria-hidden>/</i> </span><b className="lf-clamp1">{p.workTitle}</b></span>
             <span className="lf-ph__badge"><Box size={13} aria-hidden />{t('Model v{n}', { n: p.revisionNumber })}</span>
           </div>
           <div className="lf-ph__topc" role="toolbar" aria-label={t('Undo and view')}>
@@ -340,7 +367,7 @@ export function PhotoMode(p: PhotoModeProps) {
           </div>
           <div className="lf-ph__topr">
             <NativeSelect aria-label={t('Frame')} value={settings.aspect} onChange={(e) => setSettings((s) => ({ ...s, aspect: e.target.value as PhotoAspect }))} className="lf-ph__aspect" data-testid="photo-aspect">
-              {ASPECT_ORDER.map((a) => <option key={a} value={a}>{aspectLabel(t, a)}</option>)}
+              {aspects.map((a) => <option key={a} value={a}>{aspectLabel(t, a)}</option>)}
             </NativeSelect>
             <button type="button" id="photo-settings-btn" className="lf-ph__text lf-ph__text--set" aria-expanded={panel} aria-controls="photo-settings" onClick={() => setPanel((o) => !o)} data-testid="photo-settings-btn" data-on={panel || undefined}>
               <SlidersHorizontal size={16} aria-hidden /><span>{t('Shooting settings')}</span>
@@ -358,6 +385,7 @@ export function PhotoMode(p: PhotoModeProps) {
               {ready && region && settings.guides && (
                 <div className="lf-ph__guides" aria-hidden style={{ left: region.px.x, top: region.px.y, width: region.px.w, height: region.px.h }} data-testid="photo-guides"><i /><i /><i /><i /></div>
               )}
+              {ml && ready && <span className="lf-ph__origin" data-testid="photo-ml-chip"><ImageIcon size={14} aria-hidden />{t('Media Lab image · {ratio}', { ratio: aspectLabel(t, settings.aspect) })}</span>}
               {state === 'loading' && <div className="lf-ph__state" role="status">{t('Loading the 3D view… {pct}%', { pct: Math.round(pct * 100) })}</div>}
               {state === 'error' && <div className="lf-ph__state" role="alert"><TriangleAlert size={18} aria-hidden />{t('Couldn’t load the 3D model.')}<Button size="sm" variant="secondary" onClick={() => setAttempt((a) => a + 1)}>{t('Try again')}</Button></div>}
               {ready && (
@@ -377,7 +405,7 @@ export function PhotoMode(p: PhotoModeProps) {
               <button type="button" className="lf-ph__tool" disabled={!ready} onClick={onLevel} data-testid="photo-level"><AlignHorizontalSpaceAround size={16} aria-hidden /><span>{t('Level horizon')}</span></button>
               <button type="button" className="lf-ph__tool" aria-pressed={settings.guides} disabled={!ready} onClick={() => setSettings((s) => ({ ...s, guides: !s.guides }))} data-testid="photo-guides-btn"><Grid3x3 size={16} aria-hidden /><span>{t('Guides')}</span></button>
               <NativeSelect aria-label={t('Frame')} value={settings.aspect} onChange={(e) => setSettings((s) => ({ ...s, aspect: e.target.value as PhotoAspect }))} className="lf-ph__aspect lf-ph__aspect--m" data-testid="photo-aspect-m">
-                {ASPECT_ORDER.map((a) => <option key={a} value={a}>{aspectLabel(t, a)}</option>)}
+                {aspects.map((a) => <option key={a} value={a}>{aspectLabel(t, a)}</option>)}
               </NativeSelect>
             </div>
           </div>
@@ -385,7 +413,7 @@ export function PhotoMode(p: PhotoModeProps) {
             <aside id="photo-settings" className="lf-ph__panel" aria-label={t('Shooting settings')}>
               <PhotoSettingsPanel settings={settings} onChange={(s) => { setSettings(s); if (s.lens !== settings.lens) setLens(s.lens); }} onClose={() => { setPanel(false); document.getElementById('photo-settings-btn')?.focus(); }}
                 open={section} onOpenChange={setSection} hostRatio={hostRatio} ortho={ortho} onLevelHorizon={onLevel} onFrameAll={onFrameAll} onFocusSelect={() => { setPicking(true); setPanel(false); }}
-                printNote={printNote} materialThumbs={thumbs} variant={coarse || host.w < 640 ? 'sheet' : 'side'} />
+                printNote={printNote} materialThumbs={thumbs} variant={coarse || host.w < 640 ? 'sheet' : 'side'} {...(ml ? { aspects } : {})} />
             </aside>
           )}
         </div>
@@ -424,8 +452,10 @@ export function PhotoMode(p: PhotoModeProps) {
           <PhotoResultPanel workTitle={p.workTitle} modelVersion={p.revisionNumber} imageUrl={shot.url} width={shot.width} height={shot.height} aspectLabel={aspectLabel(t, shot.aspect)}
             phase={phase} hasCover={p.hasCover} onBack={back} onRetrySave={() => saveShot(shot)} onDownload={download} onContinue={continueShooting}
             onCancelRender={() => abort.current?.abort()} onRetake={(q) => { continueShooting(); window.setTimeout(() => takeShot(q), 0); }}
-            onUseAsCover={p.onUseAsCover && phase.kind === 'saved' ? () => p.onUseAsCover!(phase.resultId) : p.onUseAsCover ? () => undefined : undefined}
-            onAddToGallery={p.onAddToGallery && phase.kind === 'saved' ? () => p.onAddToGallery!(phase.resultId) : p.onAddToGallery ? () => undefined : undefined} />
+            origin={origin} backLabel={backLabel} appliedAs={phase.kind === 'saved' && p.appliedAs?.resultId === phase.resultId ? p.appliedAs.as : null} onViewWork={p.onViewWork}
+            onEdit={p.onEditInMediaLab && !p.onUseInEditor ? () => runEdit(p.onEditInMediaLab!) : undefined} onUseInEditor={p.onUseInEditor ? () => runEdit((rid) => p.onUseInEditor!(rid)) : undefined} editBusy={editBusy} editError={editError}
+            onUseAsCover={p.onUseInEditor ? undefined : p.onUseAsCover && phase.kind === 'saved' ? () => p.onUseAsCover!(phase.resultId) : p.onUseAsCover ? () => undefined : undefined}
+            onAddToGallery={p.onUseInEditor ? undefined : p.onAddToGallery && phase.kind === 'saved' ? () => p.onAddToGallery!(phase.resultId) : p.onAddToGallery ? () => undefined : undefined} />
         </div>
       )}
 

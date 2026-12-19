@@ -1,11 +1,13 @@
 // Photo Mode S3 · 촬영 결과 화면 — 상단 막대 · 이미지 칸(확대) · 오른쪽 패널(휴대폰은 아래 고정 막대 + 더보기)
 // 상태 · 단추는 ShotPhase(photo-session)가 정한다. 작품에 쓰는 단추는 부모가 콜백을 줄 때만 그린다(가짜 완료 금지)
-import { ArrowLeft, Box, Camera, CloudAlert, CloudCheck, CloudUpload, Download, Ellipsis, ImagePlus, LoaderCircle, RotateCcw, Star, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Box, Camera, Check, CloudAlert, CloudCheck, CloudUpload, Download, Ellipsis, ImagePlus, LoaderCircle, RotateCcw, Star, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { Button } from '@/ui';
 import { useT } from '@/lib/i18n';
-import { PHOTO_CONFIG, type PhotoQuality, type ShotPhase } from '@api/lib/photo';
+import { PHOTO_CONFIG, type ApplyAs, type PhotoQuality, type ShotPhase } from '@api/lib/photo';
+import type { PhotoOrigin } from '@/lib/photo-ml';
 import '@/styles/photo-result.css';
+import '@/styles/photo-ml.css';
 
 export type PhotoResultPanelProps = {
   workTitle: string; modelVersion: number | null;
@@ -22,6 +24,16 @@ export type PhotoResultPanelProps = {
   onRetake?: (q: PhotoQuality) => void;
   onUseAsCover?: () => void;
   onAddToGallery?: () => void;
+  /** 출발지 (D30). 없으면 작품 편집 — 위 · 뒤로가기 문구 · 단추 묶음이 출발지를 따른다 */
+  origin?: PhotoOrigin;
+  backLabel?: string;
+  /** '미디어 랩에서 편집' (저장된 뒤에만 눌린다). 없으면 그 단추를 그리지 않는다 */
+  onEdit?: () => void;
+  /** 편집기에서 다시 촬영하러 왔다: 주 버튼이 '편집기에 쓰기'이고 작품에 쓰는 단추는 없다 */
+  onUseInEditor?: () => void;
+  editBusy?: boolean; editError?: string | null;
+  /** 작품에 쓴 직후 (Media Lab 출발은 이 화면에 머문다 — C4) */
+  appliedAs?: ApplyAs | null; onViewWork?: () => void;
 };
 
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
@@ -41,7 +53,7 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
   const t = useT();
   const mobile = useIsMobile();
   const { phase } = p;
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState<false | 'more' | 'use'>(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -79,18 +91,30 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
   const onUp = () => { drag.current = null; };
 
   // ── 단추: 상태가 정한다 (IA 6절 표). 주 동작은 항상 하나
+  const ml = p.origin === 'medialab';
   const retakePx = (q: PhotoQuality) => PHOTO_CONFIG.qualities[q].longSide;
   const download: Act = { id: 'download', testid: 'photo-download', label: t('Download PNG'), icon: <Download size={16} aria-hidden />, onClick: p.onDownload };
   const cont: Act = { id: 'continue', testid: 'photo-continue', label: t('Continue shooting'), icon: <Camera size={16} aria-hidden />, onClick: p.onContinue };
-  const cover: Act | null = p.onUseAsCover ? { id: 'cover', testid: 'photo-use-cover', label: t.ctx('Use as cover', 'photo'), icon: <Star size={16} aria-hidden />, onClick: p.onUseAsCover } : null;
+  const isCover = p.appliedAs === 'cover';
+  const cover: Act | null = p.onUseAsCover
+    ? isCover ? { id: 'cover', testid: 'photo-use-cover', label: t('This is the cover'), icon: <Check size={16} aria-hidden />, onClick: () => undefined, disabled: true }
+      : { id: 'cover', testid: 'photo-use-cover', label: t.ctx('Use as cover', 'photo'), icon: <Star size={16} aria-hidden />, onClick: p.onUseAsCover } : null;
   const gallery: Act | null = p.onAddToGallery ? { id: 'gallery', testid: 'photo-add-gallery', label: t('Add to gallery'), icon: <ImagePlus size={16} aria-hidden />, onClick: p.onAddToGallery } : null;
   const applies = (p.hasCover ? [gallery, cover] : [cover, gallery]).filter((a): a is Act => a !== null);
   const retake = (q: PhotoQuality): Act | null => (p.onRetake ? { id: 'retake', testid: 'photo-retake', label: t('Retake at {px}px', { px: retakePx(q) }), icon: <RotateCcw size={16} aria-hidden />, onClick: () => p.onRetake?.(q) } : null);
+  const saved = phase.kind === 'saved';
+  const edit: Act | null = p.onEdit ? { id: 'edit', testid: 'photo-edit-medialab', label: p.editBusy ? t('Opening the editor…') : t('Edit in Media Lab'), icon: p.editBusy ? <LoaderCircle size={16} className="lf-phr-spin" aria-hidden /> : <WandSparkles size={16} aria-hidden />, onClick: p.onEdit, disabled: !saved || !!p.editBusy } : null;
+  const useEd: Act | null = p.onUseInEditor ? { id: 'use-editor', testid: 'photo-use-in-editor', label: p.editBusy ? t('Opening the editor…') : t('Use in the editor'), icon: p.editBusy ? <LoaderCircle size={16} className="lf-phr-spin" aria-hidden /> : <Check size={16} aria-hidden />, onClick: p.onUseInEditor, disabled: !saved || !!p.editBusy } : null;
 
   let primary: Act | null = null;
   let rest: Act[] = [];
   let hint: string | null = null;
   let backLink = false;
+  /** 데스크톱의 묶음 (이름표 + 단추들). 없으면 주 단추 + 나머지를 그대로 쌓는다 */
+  type Group = { label?: string; acts: Act[]; row?: boolean };
+  let groups: Group[] | null = null;
+  const useGroup = (): Group => ({ label: t('On the work'), acts: applies });
+  const editGroup = (a: Act): Group => ({ label: t('Add text, retouching and light'), acts: [a] });
   switch (phase.kind) {
     case 'rendering':
       primary = p.onCancelRender ? { id: 'cancel', testid: 'photo-cancel-render', label: t('Cancel shot'), icon: <X size={16} aria-hidden />, onClick: p.onCancelRender } : null;
@@ -100,14 +124,25 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
       rest = applies.slice(0, 1).map((a) => ({ ...a, disabled: true }));
       break;
     case 'saved':
+      if (useEd) { primary = useEd; rest = [download, cont]; groups = [{ acts: [useEd] }, { acts: [download, cont], row: true }]; backLink = true; break; }
+      if (edit && ml) { primary = edit; rest = [...applies, download, cont]; groups = [editGroup(edit), useGroup(), { acts: [download, cont], row: true }]; backLink = true; break; }
+      if (edit) { primary = applies[0] ?? edit; rest = [...applies.slice(1), edit, download, cont].filter((a) => a !== primary); groups = [useGroup(), editGroup(edit), { acts: [download, cont], row: true }]; backLink = true; break; }
       primary = applies[0] ?? cont;
       rest = [...applies.slice(1), ...(primary === cont ? [] : [cont]), download];
       break;
     case 'save_failed': {
       primary = { id: 'retry', testid: 'photo-retry-save', label: t('Save again'), icon: <CloudUpload size={16} aria-hidden />, onClick: p.onRetrySave };
       const rt = phase.retryMaxLongSide !== null ? retake('light') : null;
-      rest = [...(rt ? [rt] : []), ...applies.slice(0, 1).map((a) => ({ ...a, disabled: true })), download, cont];
-      hint = phase.retryMaxLongSide !== null && rt ? t('Saving works if you retake at {px}px.', { px: phase.retryMaxLongSide }) : t('You can’t use it on your work before it is saved. Downloading works right now.');
+      if (ml || p.onUseInEditor) {
+        // D30 C3: 저장하기 전에는 미디어 랩 · 작품으로 보낼 수 없다 (눌리지 않는 단추로 보이되 이유를 알린다). 다운로드는 된다
+        const off = (a: Act | null): Act[] => (a ? [{ ...a, disabled: true }] : []);
+        hint = phase.retryMaxLongSide !== null && rt ? t('Saving works if you retake at {px}px.', { px: phase.retryMaxLongSide }) : t('Until it’s saved it can’t go to Media Lab or the work. Download works now.');
+        rest = [...(rt ? [rt] : []), ...off(edit ?? useEd), ...(p.onUseInEditor ? [] : applies.map((a) => ({ ...a, disabled: true }))), download, cont];
+        groups = [{ acts: [primary] }, ...(rt ? [{ acts: [rt] }] : []), ...(edit ?? useEd ? [editGroup(off(edit ?? useEd)[0]!)] : []), ...(p.onUseInEditor ? [] : [{ label: t('On the work'), acts: applies.map((a) => ({ ...a, disabled: true })) }]), { acts: [download, cont], row: true }];
+      } else {
+        rest = [...(rt ? [rt] : []), ...applies.slice(0, 1).map((a) => ({ ...a, disabled: true })), download, cont];
+        hint = phase.retryMaxLongSide !== null && rt ? t('Saving works if you retake at {px}px.', { px: phase.retryMaxLongSide }) : t('You can’t use it on your work before it is saved. Downloading works right now.');
+      }
       backLink = true;
       break;
     }
@@ -119,8 +154,13 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
     }
     case 'idle': break;
   }
-  const backAct: Act = { id: 'back', testid: 'photo-back-link', label: t('Go back to the work'), icon: <ArrowLeft size={16} aria-hidden />, onClick: p.onBack };
+  const backText = p.backLabel ?? t('Back to work');
+  const linkLabel = ml ? (p.onUseInEditor ? t('Go back to the editor') : t('Back to Media Lab')) : t('Go back to the work');
+  const backAct: Act = { id: 'back', testid: 'photo-back-link', label: linkLabel, icon: <ArrowLeft size={16} aria-hidden />, onClick: p.onBack };
   const sheetActs = backLink ? [...rest, backAct] : rest;
+  // 휴대폰(M3): 주 단추 옆에 '작품에 사용' 하나 (누르면 표지 · 갤러리 고르기), 나머지는 … 시트
+  const usePair = mobile && saved && !!edit && applies.length > 0 && !p.onUseInEditor;
+  const sheetRest = usePair ? sheetActs.filter((a) => !applies.includes(a)) : sheetActs;
 
   // 더보기 시트: 열면 첫 단추로, 닫으면 더보기로 포커스. Esc로 닫는다
   useEffect(() => {
@@ -133,6 +173,7 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
   useEffect(() => { if (!mobile) setSheet(false); }, [mobile]);
   useEffect(() => { setSheet(false); }, [phase.kind]);
   const closeSheet = () => { setSheet(false); moreRef.current?.focus(); };
+  const shown = sheet === 'use' ? applies : sheetRest;
 
   // ── 상태 표시
   const chip: { label: string; icon: ReactNode; tone: string } = (() => {
@@ -156,6 +197,9 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
     }
   })();
 
+  const appliedBox = saved && p.appliedAs ? (p.appliedAs === 'cover'
+    ? { title: t('Now the cover of “{title}”', { title: p.workTitle }), body: t('Saved as an edit. You can publish it from the work’s publish settings.') }
+    : { title: t('Added to the gallery of “{title}”', { title: p.workTitle }), body: t('Saved as an edit. You can publish it from the work’s publish settings.') }) : null;
   const sizeText = p.width && p.height ? `${p.width} × ${p.height} px · PNG` : '—';
   const modelText = p.modelVersion === null ? '—' : mobile ? t('Model v{n}', { n: p.modelVersion }) : `v${p.modelVersion}`;
   const canZoom = p.imageUrl !== null;
@@ -168,8 +212,8 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
     <section className="lf-phr" data-testid="photo-result" data-phase={phase.kind} aria-label={t('Photo result')}>
       <header className="lf-phr-top">
         <div className="lf-phr-top__l">
-          <button type="button" className="lf-phr-back" onClick={p.onBack} aria-label={t('Back to work')} data-testid="photo-back">
-            <ArrowLeft size={18} aria-hidden /><span className="lf-phr-back__txt">{t('Back to work')}</span>
+          <button type="button" className="lf-phr-back" onClick={p.onBack} aria-label={backText} data-testid="photo-back">
+            <ArrowLeft size={18} aria-hidden /><span className="lf-phr-back__txt">{backText}</span>
           </button>
           <span className="lf-phr-crumb" aria-hidden>/</span>
           <span className="lf-phr-work" title={p.workTitle}>{p.workTitle}</span>
@@ -232,12 +276,29 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
               </div>
             </div>
           )}
+          {appliedBox && (
+            <div className="lf-phr-box" data-tone="success" data-testid="photo-applied">
+              <span className="lf-phr-box__icon"><CloudCheck size={18} aria-hidden /></span>
+              <div className="lf-phr-box__txt">
+                <strong>{appliedBox.title}</strong><span>{appliedBox.body}</span>
+                {p.onViewWork && <button type="button" className="lf-phr-boxlink" onClick={p.onViewWork} data-testid="photo-view-work"><ArrowUpRight size={14} aria-hidden />{t('View the work')}</button>}
+              </div>
+            </div>
+          )}
+          {p.editError !== undefined && p.editError !== null && <p className="lf-phr-hint" role="alert" data-tone="danger" data-testid="photo-edit-error">{p.editError || t('We couldn’t open Media Lab. Try again.')}</p>}
           {hint && <p className="lf-phr-hint" data-testid="photo-result-hint">{hint}</p>}
 
           {!mobile && (
-            <div className="lf-phr-acts">
-              {primary && renderBtn(primary, 'primary')}
-              {rest.map((a) => renderBtn(a, 'secondary'))}
+            <div className="lf-phr-acts" data-grouped={groups ? '' : undefined}>
+              {groups ? groups.map((g, i) => (
+                <div key={i} className="lf-phr-group" data-row={g.row || undefined} role="group" aria-label={g.label}>
+                  {g.label && <span className="lf-phr-group__h">{g.label}</span>}
+                  <div className={g.row ? 'lf-phr-group__row' : 'lf-phr-group__col'}>{g.acts.map((a) => renderBtn(a, a.id === primary?.id ? 'primary' : 'secondary'))}</div>
+                </div>
+              )) : <>
+                {primary && renderBtn(primary, 'primary')}
+                {rest.map((a) => renderBtn(a, 'secondary'))}
+              </>}
               {backLink && (
                 <button type="button" className="lf-phr-link" onClick={p.onBack} data-testid={backAct.testid}>
                   <ArrowLeft size={16} aria-hidden />{backAct.label}
@@ -249,10 +310,11 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
       </div>
 
       {mobile && (primary || sheetActs.length > 0) && (
-        <div className="lf-phr-bar">
+        <div className="lf-phr-bar" data-pair={usePair || undefined}>
           {primary ? renderBtn(primary, 'primary') : <span className="lf-phr-bar__sp" />}
-          {sheetActs.length > 0 && (
-            <button ref={moreRef} type="button" className="lf-phr-more" aria-label={t('More actions')} aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet((v) => !v)} data-testid="photo-result-more">
+          {usePair && <Button variant="secondary" size="lg" className="lf-phr-btn" onClick={() => setSheet('use')} aria-haspopup="dialog" data-testid="photo-use-on-work">{t('Use on the work')}</Button>}
+          {sheetRest.length > 0 && (
+            <button ref={moreRef} type="button" className="lf-phr-more" aria-label={t('More actions')} aria-haspopup="dialog" aria-expanded={sheet === 'more'} onClick={() => setSheet((v) => (v ? false : 'more'))} data-testid="photo-result-more">
               <Ellipsis size={20} aria-hidden />
             </button>
           )}
@@ -261,8 +323,8 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
       {mobile && sheet && (
         <>
           <div className="lf-phr-scrim" onClick={closeSheet} aria-hidden />
-          <div ref={sheetRef} className="lf-phr-sheet" role="dialog" aria-label={t('More actions')}>
-            {sheetActs.map((a) => (
+          <div ref={sheetRef} className="lf-phr-sheet" role="dialog" aria-label={sheet === 'use' ? t('Use on the work') : t('More actions')}>
+            {shown.map((a) => (
               <button key={a.id} type="button" className="lf-phr-sheet__item" disabled={a.disabled} data-testid={a.testid} onClick={() => { setSheet(false); a.onClick(); }}>
                 {a.icon}<span>{a.label}</span>
               </button>

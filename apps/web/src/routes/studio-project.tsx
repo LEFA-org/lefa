@@ -19,6 +19,8 @@ import { PhotoMode } from '@/components/photo/PhotoMode';
 import { PhotoApplyDialog, type PhotoApplied } from '@/components/photo/PhotoApplyDialog';
 import { PhotoShots } from '@/components/photo/PhotoShots';
 import { usePhotoResults } from '@/components/photo/usePhotoResults';
+import { createImageProject, replaceProjectPhoto } from '@/actions/photo-results';
+import { editorUrl, howUrl, parseEntry as parsePhotoEntry } from '@/lib/photo-ml';
 import type { ApplyAs, ShotSnapshot } from '@api/lib/photo';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import type { CameraState } from '@lefa/viewer';
@@ -73,7 +75,7 @@ function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
 /** 탭만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다 */
 export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
   // 탭 · 촬영 화면(mode=photo)만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다
-  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); q.delete('mode'); q.delete('shot'); q.delete('from'); return q.toString(); };
+  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); q.delete('mode'); q.delete('shot'); q.delete('from'); q.delete('origin'); q.delete('edit'); return q.toString(); };
   const moved = (k: string) => currentUrl.searchParams.get(k) !== nextUrl.searchParams.get(k);
   if (!formMethod && currentUrl.pathname === nextUrl.pathname && (moved('tab') || moved('mode') || moved('shot') || moved('from')) && rest(currentUrl) === rest(nextUrl)) return false;
   return defaultShouldRevalidate;
@@ -117,6 +119,8 @@ export default function EditProject() {
   const tab: TabKey = TABS.find(([k]) => k === asked)?.[0] ?? 'overview';
   // Photo Mode (PHOTO_MODE): 촬영 화면은 이 화면의 같은 상태다 (?tab=showcase&mode=photo). 꺼져 있으면 mode를 무시하고 옛 화면 그대로. 주소를 열어도 촬영 · 저장은 실행되지 않는다
   const entryCam = useRef<CameraState | null>(null);
+  // 출발지 (D30): ?origin=media = Media Lab에서 왔다 (PHOTO_MODE · MEDIA_LAB_V2 둘 다 켜져 있을 때만 — 하나라도 꺼지면 옛 화면 그대로). &edit=<이미지 프로젝트> = 편집기에서 다시 촬영하러 왔다
+  const via = parsePhotoEntry(sp, photoOn && mediaV2); const mlOrigin = via.origin === 'medialab';
   const photoOpen = photoOn && tab === 'showcase' && sp.get('mode') === 'photo' && !!sel?.capabilities?.view3d;
   // 촬영한 사진 (S5): ?tab=showcase&mode=shots[&shot=<결과 id>][&from=photo]. from=photo = 촬영 화면에서 열었다 (뒤로 가면 거기로). 주소를 열었다고 쓰기 · 지우기는 실행되지 않는다
   const shotsOpen = photoOn && tab === 'showcase' && sp.get('mode') === 'shots';
@@ -136,7 +140,26 @@ export default function EditProject() {
   const [apply, setApply] = useState<{ as: ApplyAs; ids: string[] } | null>(null);
   const [shotsVersion, setShotsVersion] = useState(0); const [want, setWant] = useState<string | null>(null);
   const toWork = (mediaId: string | null) => { setApply(null); setWant(mediaId); router.push(modeUrl(null), { scroll: false }); };
-  const applied = (a: PhotoApplied) => { setApply(null); setShotsVersion((n) => n + 1); photoStats.refresh(); router.refresh(); toWork(a.firstMediaId); };
+  // Media Lab 출발이면 쓴 뒤에도 결과 화면에 머문다 (C4: "표지로 썼어요" + 작품 보기). 작품 편집 출발은 그 작품 화면으로 (E1)
+  const [appliedAs, setAppliedAs] = useState<{ as: ApplyAs; resultId: string } | null>(null); const [appliedMedia, setAppliedMedia] = useState<string | null>(null);
+  const applied = (a: PhotoApplied) => {
+    const rid = apply?.ids[0] ?? ''; setApply(null); setShotsVersion((n) => n + 1); photoStats.refresh(); router.refresh();
+    if (mlOrigin && photoOpen) { setAppliedAs({ as: a.as, resultId: rid }); setAppliedMedia(a.firstMediaId); return; }
+    toWork(a.firstMediaId);
+  };
+  const viewWork = () => { setWant(appliedMedia); router.push(`/studio/projects/${p.id}?tab=showcase`, { scroll: false }); };
+  // 미디어 랩에서 편집 / 편집기에 쓰기: 서버가 하고 (이미지 프로젝트를 만들거나 사진을 바꾼다), 끝나면 편집기로. 문장을 돌려주면 그 오류를 보인다
+  const toMedia = async (resultId: string, requestId: string): Promise<string | null> => {
+    const r = await createImageProject({ resultId, requestId });
+    if ('ok' in r) { router.push(editorUrl(r.projectId)); return null; }
+    return r.error ? t(r.error) : '';
+  };
+  const intoEditor = async (resultId: string): Promise<string | null> => {
+    if (!via.editProject) return '';
+    const r = await replaceProjectPhoto({ projectId: via.editProject, resultId });
+    if ('ok' in r) { router.push(editorUrl(via.editProject)); return null; }
+    return r.error ? t(r.error) : '';
+  };
   const canOpenRevision = (rid: string) => ready.some((r) => r.id === rid && !!r.capabilities?.view3d);
   const openInShooting = (r: { id: string; snapshot: ShotSnapshot }, revisionId: string | null) => {
     entryCam.current = null; setRestore({ snapshot: r.snapshot }); setShown(revisionId ?? '');
@@ -324,8 +347,9 @@ export default function EditProject() {
       {photoOpen && sel && (
         <PhotoMode workId={p.id} workTitle={p.title} revisionId={sel.id} revisionNumber={sel.number} entryCamera={entryCam.current ?? sel.camera ?? null} hasCover={!!draftCover} edges={previewEdges}
           restore={restore ?? undefined} onOpenShots={() => router.push(modeUrl('shots', { from: true }), { scroll: false })}
+          origin={via.origin} appliedAs={appliedAs} onViewWork={viewWork} {...(mediaV2 ? { onEditInMediaLab: toMedia } : {})} {...(mlOrigin && via.editProject ? { onUseInEditor: intoEditor } : {})}
           onUseAsCover={(id) => setApply({ as: 'cover', ids: [id] })} onAddToGallery={(id) => setApply({ as: 'gallery', ids: [id] })}
-          onExit={() => { if (restore) setShown(''); setRestore(null); router.push(photoUrl(false), { scroll: false }); photoStats.refresh(); }} />
+          onExit={() => { if (mlOrigin) { router.push(via.editProject ? editorUrl(via.editProject) : howUrl(p.id)); return; } if (restore) setShown(''); setRestore(null); router.push(photoUrl(false), { scroll: false }); photoStats.refresh(); }} />
       )}
       {shotsOpen && (
         <PhotoShots workId={p.id} workTitle={p.title} currentNumber={ready.find((r) => r.isCurrent)?.number ?? sel?.number ?? null} shotId={shotId} version={shotsVersion} canOpenRevision={canOpenRevision}

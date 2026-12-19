@@ -168,3 +168,5 @@ ORDER.push('200-photo-shoot'); Object.assign(NEEDS, { '200-photo-shoot': ['03-si
 ORDER.push('199-media-image-light'); Object.assign(NEEDS, { '199-media-image-light': [] });
 // Photo Mode 작품에 사용 · 촬영한 사진 S-E (PHOTO_MODE): 대표로 사용(S4 비교 · 카드 비율) · 촬영한 사진(S5) · 두 장 추가 · 중복 제외 · 대표 교체 · 다른 탭 재비교 · 공개 작품 편집본 안내 · 삭제 가드 · 이전 버전 사진 · shot= · axe · 390px · 44px
 ORDER.push('201-photo-apply'); Object.assign(NEEDS, { '201-photo-apply': ['03-signup', '04-handle'] });
+// Photo Mode를 Media Lab 이미지에서도 (D30 · PHOTO_MODE + MEDIA_LAB_V2): 어떻게 만들까요? → 촬영(네 가지 화면비, 4:5) → 결과 두 갈래 → 미디어 랩에서 편집 → 편집기 카드 → 다시 촬영해도 글자 유지 → 작품에 사용 · 3D 없는 작품 안내 · 꺼짐이면 옛 화면 · axe · 390px · 44px
+ORDER.push('202-photo-medialab'); Object.assign(NEEDS, { '202-photo-medialab': ['03-signup', '04-handle'] });

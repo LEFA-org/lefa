@@ -205,10 +205,13 @@ export async function toSource(h1, opts) {
 export async function sourceContinue(page, kind = 'video', opts) {
   await page.getByRole('button', { name: 'Continue' }).click();
   const card = page.locator('.lf-mkind__card'); const setup = page.locator('input[name="mv2-aspect"]');
-  await card.first().or(setup.first()).waitFor({ state: 'attached', ...opts });
+  // 이미지 + 3D 모델이 있는 작품(PHOTO_MODE · MEDIA_LAB_V2)은 Setup 앞에 "어떻게 만들까요?" — 기본인 지금 화면 그대로로 간다 (D30)
+  const how = page.getByTestId('photo-how-continue');
+  await card.first().or(setup.first()).or(how).waitFor({ state: 'attached', ...opts });
   if (await card.count()) {
     await page.locator(`.lf-mkind__card[data-kind=${kind}]`).click();
     await page.getByTestId('mv2-kind-continue').click();
-    await setup.first().waitFor({ state: 'attached', ...opts });
+    await setup.first().or(how).waitFor({ state: 'attached', ...opts });
   }
+  if (await how.count()) { await how.click(); await setup.first().waitFor({ state: 'attached', ...opts }); }
 }

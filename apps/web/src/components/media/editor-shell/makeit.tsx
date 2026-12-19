@@ -32,6 +32,7 @@ import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { ClosingLine } from './closing-line';
 import { ImagePhoto, imageSizeLine } from './image-parts';
+import { PhotoSourceCard } from './photo-source-card';
 import { BeforeAfterBody, PhotoSourceRow, PhotosSheetBody, TimelapseBody, isPhotoProject, photoGroupIcon, photoGroupName, photoSummary } from './photo-parts';
 import { CreditLine, FinalBrickBody, FocusBody } from './photo-p2-parts';
 import { StepsBody } from './photo-p3-parts';
@@ -89,7 +90,7 @@ function MakeItYoursOld({ sh }: { sh: Shell }) {
         <h2>{image ? t('Make your image') : t('Make it yours')}</h2>
         <p className="lf-caption">{t('Changes show in the preview right away.')}</p>
       </div>
-      {image ? null : photo ? <PhotoSourceRow /> : <ModelCard />}
+      {image ? <PhotoSourceCard sh={sh} /> : photo ? <PhotoSourceRow /> : <ModelCard />}
       {!image && <MovedNote />}
       {!image && !photo && <FrontRow />}
       {groups.map((id) => <Group key={id} sh={sh} id={id} open={open === id} onToggle={() => toggle(id)} />)}
@@ -466,7 +467,7 @@ const MI_SHEETS: Record<string, { title: string; body: MiBody }> = {
   text: { title: 'Words', body: (sh, id) => <WordsBody sh={sh} id={id} /> },
   style: { title: 'Look', body: (sh, id) => sh.image ? <RetouchBody sh={sh} /> : <LookBody sh={sh} id={id} /> },
   music: { title: 'Sound', body: (sh, id) => <SoundBody sh={sh} id={id} /> },
-  format: { title: 'Format', body: (sh, id) => <><AspectPicker /><FormatBody sh={sh} />{!isPhotoProject(sh.s) && <div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div>}</> },
+  format: { title: 'Format', body: (sh, id) => <>{sh.image && <PhotoSourceCard sh={sh} />}<AspectPicker /><FormatBody sh={sh} />{!isPhotoProject(sh.s) && <div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div>}</> },
 };
 export function MakeItSheet({ sheet, setSheet }: { sheet: string | null; setSheet: (s: string | null) => void }) {
   const sh = useShellContext(); const { t } = sh;

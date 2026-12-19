@@ -1,0 +1,80 @@
+/* Photo Mode를 Media Lab 이미지 만들기에서도 쓴다 (D30): 촬영 화면 · 결과 화면의 출발지별 차이, "어떻게 만들까요?" 단계, 편집기의 가져오기 카드 */
+
+/* 촬영 화면: 미디어 랩 이미지 · 비율 표시 (D30-04) */
+.lf-ph__origin { position: absolute; left: 12px; top: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px; border-radius: 999px; background: rgba(24, 24, 27, .88); color: #f4f4f5; font-size: 13px; pointer-events: none; }
+
+/* 결과 화면: 이름표가 붙은 단추 묶음 (D30-07 · 08 · 09) */
+.lf-phr-acts[data-grouped] { gap: 16px; }
+.lf-phr-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-phr-group__h { font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+.lf-phr-group__col { display: flex; flex-direction: column; gap: 8px; }
+.lf-phr-group__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lf-phr-group__row .lf-phr-btn { padding-inline: 8px; }
+.lf-phr-boxlink { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; margin: -6px 0 -10px; padding: 0 4px; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.lf-phr-boxlink:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: 6px; }
+.lf-phr-hint[data-tone="danger"] { color: var(--color-feedback-danger); }
+/* 휴대폰 결과 하단 막대: 주 단추 한 줄 + (작품에 사용 · …) 한 줄 (D30-15) */
+.lf-phr-bar[data-pair] { flex-wrap: wrap; }
+.lf-phr-bar[data-pair] > .lf-phr-btn:first-child { flex: 1 1 100%; }
+.lf-phr-bar[data-pair] > .lf-phr-btn:not(:first-child) { flex: 1 1 0; }
+
+/* New media › Image › 어떻게 만들까요? (D30-01 ~ 03 · 13) */
+.lf-mhow { display: flex; flex-direction: column; gap: 24px; }
+.lf-mhow__work { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-mhow__work .lf-mwiz__thumb { flex: none; }
+.lf-mhow__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lf-mhow__card { position: relative; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 20px; align-items: center; padding: 20px; min-height: 210px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); cursor: pointer; }
+.lf-mhow__card[data-on] { border: 2px solid var(--color-accent, #e8743b); padding: 19px; background: var(--color-bg-surface-2); }
+.lf-mhow__card[data-off] { opacity: .55; cursor: not-allowed; }
+.lf-mhow__card:focus-within { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-mhow__img { display: grid; place-items: center; height: 168px; border-radius: 10px; background: var(--color-bg-surface-2); overflow: hidden; }
+.lf-mhow__img img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mhow__txt { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-right: 28px; }
+.lf-mhow__name { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+.lf-mhow__name > span:first-child { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-2); }
+.lf-mhow__next { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--color-text-secondary); }
+.lf-mhow__stepchip { display: inline-flex; align-items: center; gap: 4px; }
+.lf-mhow__chip { padding: 2px 10px; border-radius: 999px; background: var(--color-bg-surface-2); color: var(--color-text-primary); }
+.lf-mhow__radio { position: absolute; right: 16px; top: 16px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--color-border-strong, var(--color-text-secondary)); border-radius: 50%; }
+.lf-mhow__card[data-on] .lf-mhow__radio { border-color: var(--color-text-primary); background: var(--color-text-primary); color: var(--color-bg-surface-1); }
+.lf-mhow__bar { display: flex; align-items: center; gap: 16px; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
+.lf-mhow__bar .lf-grow { flex: 1; min-width: 0; font-size: 14px; color: var(--color-text-secondary); }
+.lf-mhow__steps { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lf-mhow__steps li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--color-text-secondary); }
+.lf-mhow__steps li[aria-current="step"] { color: var(--color-text-primary); }
+.lf-mhow__steps li > span { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--color-border-strong, var(--color-text-secondary)); border-radius: 50%; font-size: 12px; }
+.lf-mhow__steps li[data-done] > span { background: var(--color-text-primary); color: var(--color-bg-surface-1); }
+.lf-mhow__steps li + li::before { content: ""; width: clamp(24px, 12vw, 180px); height: 1px; background: var(--color-border-subtle); }
+
+@media (max-width: 640px) {
+  .lf-mhow { gap: 16px; }
+  .lf-mhow__steps { gap: 8px; }
+  .lf-mhow__steps li + li::before { width: clamp(12px, 8vw, 48px); }
+  .lf-mhow__cards { grid-template-columns: minmax(0, 1fr); }
+  .lf-mhow__card { grid-template-columns: 88px minmax(0, 1fr); grid-template-areas: "img head" "img next" "desc desc"; column-gap: 12px; row-gap: 8px; min-height: 0; align-items: center; padding: 16px; }
+  .lf-mhow__card[data-on] { padding: 15px; }
+  .lf-mhow__img { grid-area: img; height: 88px; width: 88px; }
+  .lf-mhow__txt { display: contents; }
+  .lf-mhow__name { grid-area: head; font-size: 15px; line-height: 22px; padding-right: 28px; gap: 8px; align-self: end; }
+  .lf-mhow__next { gap: 4px; }
+  .lf-mhow__chip { padding: 2px 8px; }
+  .lf-mhow__name > span:first-child { width: 28px; height: 28px; flex: none; }
+  .lf-mhow__next { grid-area: next; align-self: start; }
+  .lf-mhow__desc { grid-area: desc; }
+  .lf-mhow__bar { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--color-bg-canvas, var(--color-bg-surface-1)); }
+  .lf-mhow__bar .lf-grow { display: none; }
+  .lf-mhow__bar .lf-mhow__go { flex: 1; }
+  .lf-mhow__steps li:not([aria-current="step"]) > b { display: none; }
+}
+
+/* 이미지 편집기: "3D 촬영에서 가져왔어요" 카드 (D30-11) */
+.lf-mshot { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-mshot__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lf-mshot__thumb { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 8px; background: var(--color-bg-surface-2); overflow: hidden; }
+.lf-mshot__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-mshot__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-mshot__txt b { font-size: 15px; line-height: 22px; }
+.lf-mshot__acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lf-mshot__acts button { min-height: 44px; }
+.lf-mshot__why { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--color-feedback-info-bg, var(--color-bg-surface-2)); font-size: 12px; line-height: 18px; }
+.lf-mshot__err { margin: 0; font-size: 12px; line-height: 18px; color: var(--color-feedback-danger); }
