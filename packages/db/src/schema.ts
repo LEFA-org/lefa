@@ -604,6 +604,8 @@ export const wantedLists = pgTable('wanted_lists', {
   revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
   // 만들 때 내 부품을 이미 뺐는지 ("missing parts" 목록) — 구매 계획이 같은 부품을 두 번 빼지 않게
   ownedSubtracted: boolean('owned_subtracted').notNull().default(false),
+  // 작품에서 만들 때 그 작품의 가격 기준을 복사해 둔다 (0069) — 이후 창작자가 바꿔도 이 목록의 계획은 그대로. 비어 있으면(옛 목록 · 직접 만든 목록) 평균
+  basis: text('basis', { enum: ['average', 'lowest'] }),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('wanted_lists_owner_idx').on(t.ownerId, t.updatedAt)]);
@@ -614,13 +616,20 @@ export const wantedLines = pgTable('wanted_lines', {
   color: integer('color').notNull(),
   qty: integer('qty').notNull(),
   received: integer('received').notNull().default(0),
+  // 작품에서 만든 목록이 Studio에서 정한 것을 이어 받는다 (0069): 원래 필요한 수량(보유를 빼기 전) · 줄의 새것/중고 · 창작자가 확인한 BrickLink 번호 · 색. 비어 있으면 옛 목록처럼 계산한다
+  required: integer('required'),
+  cond: text('cond', { enum: ['new', 'used'] }),
+  blItem: text('bl_item'),
+  blColor: integer('bl_color'),
 }, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);
 
 // ── 구매 계획 (lib/parts/optimize · plan). LEFA는 사지 않는다 — 무엇을 어떤 조건으로 사면 좋은지 계산해 BrickLink Wanted List로 넘긴다
 export type PlanPrefsJson = { visible: 'new' | 'any'; hiddenAnyColor: boolean; useMyParts: boolean; strictness: 'tight' | 'normal' | 'loose'; moulds: boolean };
 export type PlanSnapshotJson = {
   takenAt: string; hash: string; ownedSubtracted: boolean; revisionId: string | null;
-  lines: { part: string; color: number; qty: number; cond: 'new' | 'used' | 'any' | null }[];
+  lines: { part: string; color: number; qty: number; cond: 'new' | 'used' | 'any' | null; bl?: { itemId: string; color: number | null } | null; full?: number | null }[];
+  /** 작품에서 복사한 가격 기준 (이후 창작자가 바꿔도 이 계획은 그대로) · 내 부품 목록의 지문 (재고가 바뀌면 계획이 오래됐다고 말한다). 옛 계획은 없다 */
+  basis?: 'average' | 'lowest'; inventoryVersion?: string;
   left: { part: string; color: number; qty: number; why: 'excluded' | 'received' }[];
   owned: { part: string; color: number; qty: number; needsCheck: string | null }[];
 };
@@ -1547,11 +1556,14 @@ export const partOverrides = pgTable('part_overrides', {
 // 줄 키는 part_overrides와 같다(부품 + 색, 버전이 아니라 작품에 붙는다). 행이 있으면 "창작자가 이 줄을 직접 골랐다"(전체 상태가 바뀌어도 그대로 — "전부 바꾸기"를 눌러야 지워진다)
 export const PART_CONDITIONS = ['new', 'used'] as const;
 export type PartCondition = (typeof PART_CONDITIONS)[number];
+// basis (0069): 작품에 저장한 가격 기준(average · lowest). 0069가 이미 있던 작품 모두에 'average'를 채웠다 — 행이 없는 작품은 새 작품이라 기본 기준(PRICE_BASIS.default)으로 연다
+export const PRICE_BASES_DB = ['average', 'lowest'] as const;
 export const workPricePlans = pgTable('work_price_plans', {
   projectId: uuid('project_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),
   cond: text('cond', { enum: PART_CONDITIONS }).notNull().default('new'),
+  basis: text('basis', { enum: PRICE_BASES_DB }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check('work_price_plans_cond_check', sql`${t.cond} in ('new', 'used')`)]);
+}, (t) => [check('work_price_plans_cond_check', sql`${t.cond} in ('new', 'used')`), check('work_price_plans_basis_check', sql`${t.basis} is null or ${t.basis} in ('average', 'lowest')`)]);
 export const partConditions = pgTable('part_conditions', {
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   part: text('part').notNull(), // 모델의 LDraw 부품 번호(소문자)

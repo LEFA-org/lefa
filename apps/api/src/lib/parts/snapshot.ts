@@ -35,8 +35,12 @@ export async function currentSnapshot(listId: string, ownerId: string): Promise<
   ]);
   const lines: Snapshot['lines'] = []; const left: Snapshot['left'] = [];
   for (const r of rows) {
-    const x = effectiveLine(r, edits.get(`${r.part}:${r.color}`));
-    if (x.left) { if (x.qty > 0) left.push({ part: r.part, color: r.color, qty: x.qty, why: x.left }); } else lines.push({ part: r.part, color: r.color, qty: x.qty, cond: x.cond });
+    const e = edits.get(`${r.part}:${r.color}`);
+    const x = effectiveLine(r, e);
+    if (x.left) { if (x.qty > 0) left.push({ part: r.part, color: r.color, qty: x.qty, why: x.left }); continue; }
+    // Studio에서 이어 받은 것: 줄의 새것/중고 · 확인한 번호 · 색 · 원래 필요한 수량. 사용자가 이 목록에서 직접 고친 조건 · 수량이 먼저다 (옛 목록은 아무것도 없다)
+    lines.push({ part: r.part, color: r.color, qty: x.qty, cond: x.cond ?? r.cond ?? null,
+      ...(r.blItem ? { bl: { itemId: r.blItem, color: r.blColor } } : {}), ...(r.required != null && e?.qty == null && r.required > x.qty ? { full: r.required } : {}) });
   }
   const order = (a: { part: string; color: number }, b: { part: string; color: number }) => a.part.localeCompare(b.part) || a.color - b.color;
   lines.sort(order); left.sort(order);
@@ -44,8 +48,12 @@ export async function currentSnapshot(listId: string, ownerId: string): Promise<
   const fams = new Set(lines.map((l) => family(l.part)));
   const owned = have.filter((h) => h.qty > 0 && fams.has(family(h.part))).map((h) => ({ part: h.part, color: h.color, qty: h.qty, needsCheck: h.needsCheck })).sort(order);
   const ownedSubtracted = list?.ownedSubtracted ?? false; const revisionId = list?.revisionId ?? null;
-  const hash = createHash('sha256').update(JSON.stringify({ lines, owned, ownedSubtracted, revisionId })).digest('hex').slice(0, 16);
-  return { hash, ownedSubtracted, revisionId, lines, left, owned };
+  const basis = list?.basis ?? 'average';
+  // 내 부품의 지문 (재고 버전): 부품 · 색 · 수량 · 확인 필요 표시가 하나라도 바뀌면 달라진다 — 계획이 그 재고로 만들어졌는지 안다
+  const inventoryVersion = createHash('sha256').update(JSON.stringify(owned)).digest('hex').slice(0, 12);
+  // 새로 늘어난 입력(가격 기준)은 기본 값(평균)이 아닐 때만 해시에 넣는다 — 이미 만든 계획이 배포만으로 "오래됨"이 되지 않게
+  const hash = createHash('sha256').update(JSON.stringify({ lines, owned, ownedSubtracted, revisionId, ...(basis !== 'average' ? { basis } : {}) })).digest('hex').slice(0, 16);
+  return { hash, ownedSubtracted, revisionId, basis, inventoryVersion, lines, left, owned };
 }
 
 /** 최근 계획이 지금의 입력과 같은 것으로 만들어졌나. 옛 계획(스냅샷 없음)은 알 수 없다 → null */
@@ -53,3 +61,7 @@ export async function planIsCurrent(listId: string, ownerId: string, snapshot: P
   if (!snapshot) return null;
   return (await currentSnapshot(listId, ownerId)).hash === snapshot.hash;
 }
+
+/** 견적 계산의 입력 해시(lib/parts/estimate-hash의 extra)에 더할 구매 계획 쪽 입력: 재고 버전 · 재고 차감 여부 · 가격 기준 — 이 필드들만 여기서 정한다 */
+export const planHashExtra = (s: Pick<PlanSnapshotJson, 'ownedSubtracted' | 'basis' | 'inventoryVersion'>) =>
+  ({ ownedSubtracted: s.ownedSubtracted, inventoryVersion: s.inventoryVersion ?? null, planBasis: s.basis ?? 'average' });

@@ -4,7 +4,7 @@ import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { exportFile } from '@api/lib/parts/export';
 import { toBrickLinkXml } from '@api/lib/parts/io';
-import { planItems, type Plan } from '@api/lib/parts/optimize';
+import { planFileSummary, planItems, type Plan } from '@api/lib/parts/optimize';
 import { latestPlan } from '@api/lib/parts/plan';
 import { approvalsOf } from '@api/lib/parts/plan-view';
 import { applyApprovals } from '@api/lib/parts/substitutes';
@@ -30,6 +30,11 @@ export async function PLAN(req: Request, { params }: { params: Promise<{ id: str
   const q = new URL(req.url).searchParams.get('which');
   const which = q === 'rare' || q === 'rest' ? q : 'all';
   const safe = l.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'parts';
-  // 승인한 대체만 적용한다 — 승인하지 않은 제안은 내보내기에 들어가지 않는다 (09-09)
-  return new Response(toBrickLinkXml(planItems(applyApprovals(p.plan as Plan, await approvalsOf(id)), which)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': `attachment; filename="${safe}-plan${which === 'all' ? '' : `-${which}`}.xml"` } });
+  // 승인한 대체만 적용한다 — 승인하지 않은 제안은 내보내기에 들어가지 않는다 (09-09). 상한가(MAXPRICE)는 기본 꺼짐 — ?max=1일 때만 넣는다
+  const plan = applyApprovals(p.plan as Plan, await approvalsOf(id));
+  const maxPrice = new URL(req.url).searchParams.get('max') === '1';
+  const items = planItems(plan, which, { maxPrice });
+  // 다운로드 전 대조: ?summary=1이면 파일 대신 품목 수 · 총수량을 돌려준다. 희귀 + 나머지는 전체와 합이 같고 겹치지 않는다
+  if (new URL(req.url).searchParams.get('summary') === '1') return Response.json(planFileSummary(plan));
+  return new Response(toBrickLinkXml(items), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': `attachment; filename="${safe}-plan${which === 'all' ? '' : `-${which}`}.xml"` } });
 }
