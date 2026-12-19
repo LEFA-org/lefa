@@ -88,10 +88,18 @@ describe('T03 · one list of offers is used once across original lines', () => {
   // 서로 다른 원본 두 줄이 같은 품목 · 색 · 상태로 매핑, 각 1개, 매물 1개 × 10원과 2개 × 145원 → 합계 155원 (20원 아님)
   const bl = { itemId: '3069b', color: 5 };
   const lots = market({ '3069b:5:N': [100, 3, 2, [[1, 10], [2, 145]]] });
-  it('lowest basis: 10 + 145 = 155', () => {
+  it('lowest basis: 10 + 145 = 155, shared by the two lines in proportion to their quantity (77.5 each)', () => {
     const p = optimize(input({ basis: 'lowest', prefs: { ...DEFAULT_PREFS, visible: 'new' }, lines: [{ part: '3069b', color: 4, qty: 1, bl }, { part: '3069b', color: 1, qty: 1, bl }] }), lots);
-    expect(p.lines.map((l) => l.cost)).toEqual([10, 145]);
+    expect(p.lines.map((l) => l.cost)).toEqual([77.5, 77.5]);
     expect(p.totals.cost).toBe(155);
+  });
+  it('three lines of 1, 2 and 3 pieces split one group cost 1 : 2 : 3, and the lines add up to the group', () => {
+    const m = market({ '3069b:5:N': [100, 10, 3, [[1, 10], [2, 20], [3, 30], [4, 40]]] });
+    const p = optimize(input({ basis: 'lowest', prefs: { ...DEFAULT_PREFS, visible: 'new' }, lines: [1, 2, 3].map((q, i) => ({ part: '3069b', color: [4, 1, 0][i]!, qty: q, bl })) }), m);
+    // ladder는 [수량, 단가]: 싼 값부터 6개 = 1×10 + 2×20 + 3×30 = 140
+    expect(p.totals.cost).toBe(140);
+    p.lines.map((l) => l.cost).forEach((c, i) => expect(c).toBeCloseTo([140 / 6, 280 / 6, 70][i]!, 5));
+    expect(p.lines.reduce((s, l) => s + l.cost!, 0)).toBeCloseTo(140, 5);
   });
   it('a third piece than the offers hold is short, not a repeat of the cheapest', () => {
     const p = optimize(input({ basis: 'lowest', prefs: { ...DEFAULT_PREFS, visible: 'new' }, lines: [{ part: '3069b', color: 4, qty: 2, bl }, { part: '3069b', color: 1, qty: 2, bl }] }), lots);

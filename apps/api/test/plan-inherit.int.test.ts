@@ -123,6 +123,19 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     expect(list.lines).toEqual(expect.arrayContaining([expect.objectContaining({ part: '3001', requiredQty: 10, condition: 'used' }), expect.objectContaining({ part: '3023', blItem: '3024', blColor: 11 })]));
   });
 
+  it('only the creator saves the work’s price basis; a bad value is refused; the public estimate follows the saved basis and a made plan stays', async () => {
+    const act = await import('../src/actions/part-checks');
+    viewer.id = stranger; await expect(act.setWorkPriceBasis(project, 'average')).rejects.toThrow();
+    viewer.id = guest; await expect(act.setWorkPriceBasis(project, 'average')).rejects.toThrow();
+    viewer.id = maker;
+    expect(await act.setWorkPriceBasis(project, 'cheapest')).toMatchObject({ error: expect.any(String) });
+    expect((await checks.pricePlanOf(project)).basis).toBe('lowest');
+    expect(await act.setWorkPriceBasis(project, 'average')).toMatchObject({ ok: true });
+    expect((await checks.pricePlanOf(project)).basis).toBe('average');
+    const [lst] = await db.select({ basis: t.wantedLists.basis }).from(t.wantedLists).where(o.eq(t.wantedLists.ownerId, guest)); expect(lst!.basis).toBe('lowest'); // 만들어 둔 목록은 그대로
+    expect(await act.setWorkPriceBasis(project, 'lowest')).toMatchObject({ ok: true });
+  });
+
   it('works made before the basis was saved open on average, new ones on the default', async () => {
     const [legacy] = await db.insert(t.projects).values({ ownerId: maker, slug: `inh-old-${stamp}`, title: 'Old', permissions: t.DEFAULT_PERMISSIONS }).returning();
     expect((await checks.pricePlanOf(legacy!.id)).basis).toBe((await import('../src/lib/parts/estimate-basis-config')).PRICE_BASIS.default);
@@ -147,7 +160,8 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     expect((await app.request(`/api/wanted/${listId}/plan.xml?which=all`)).status).toBe(404);
     // 공개 쪽 응답에는 개인 재고 · 개인 계획이 없다 (집계 가격과 창작자의 공개 기준뿐)
     const pub = await checks.publicChecks(project, (await (await import('../src/lib/queries/project')).bom(rev))!.lines);
-    expect(JSON.stringify(pub)).not.toMatch(/inventory|owned|snapshot|wantedPlan/i);
+    expect(JSON.stringify(pub)).not.toMatch(/inventory|ownedSubtracted|snapshot|wantedPlan/i);
+    expect(JSON.stringify(pub)).not.toMatch(/"ownedQty":[1-9]/); // 공개 응답에 보유 수량이 섞이지 않는다
     viewer.id = guest;
   });
 

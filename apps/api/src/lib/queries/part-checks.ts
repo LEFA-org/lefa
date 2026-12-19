@@ -66,7 +66,7 @@ export const estimateLines = (lines: ExportLine[], plan: PricePlan = DEFAULT_PLA
 export type CostEstimate = Estimate & { krw: { rate: number; date: string | null; from: 'ecb' | 'builtin' } | null };
 /** 어림값 (PT04): USD 그대로, 한국어 화면이 쓸 원화 환율(구매 계획과 같은 ECB 환율)을 곁들인다. 캐시된 시세만 — 화면을 여는 것이 BrickLink를 부르지 않는다 */
 export async function costEstimate(lines: ExportLine[], plan: PricePlan = DEFAULT_PLAN, ctx: CalcContext = {}): Promise<CostEstimate> {
-  return (await costEstimateRows(lines, PRICE_BASIS.default, plan, ctx)).estimate;
+  return (await costEstimateRows(lines, plan.basis, plan, ctx)).estimate; // 창작자가 정해 둔 기준 (저장 안 한 작품은 기본)
 }
 /** costEstimate + 줄마다의 시세 (lines와 같은 순서, Parts 탭 표) */
 export async function costEstimateRows(lines: ExportLine[], basis: PriceBasis = PRICE_BASIS.default, plan: PricePlan = DEFAULT_PLAN, ctx: CalcContext = {}): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {

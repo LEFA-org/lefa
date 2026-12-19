@@ -13,6 +13,8 @@ import { ESTIMATE_LOOKUP, PRICE_PLAN } from '@api/lib/parts/estimate-lookup-conf
 import { lookupWorkPrices } from '@api/lib/parts/estimate-lookup';
 import { checkedLines, estimateLines, pricePlanOf } from '@api/lib/queries/part-checks';
 import { bom } from '@api/lib/queries/project';
+import { setWorkBasis } from '@api/lib/parts/work-basis';
+import { isBasis } from '@api/lib/parts/estimate-basis-config';
 import { dismissRefusedSync as dismissRefused } from '@api/lib/refused-syncs';
 
 export type CheckState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -199,4 +201,13 @@ export async function clearPartConditions(projectId: string): Promise<PlanChoice
   const lookup = plan?.cond === 'used' ? await askUsed(projectId, await currentLines(projectId, w.rev)) : undefined;
   done(projectId);
   return { ok: true, picked: 0, ...(lookup ? { lookup } : {}) };
+}
+
+/** 이 작품의 가격 기준을 저장한다 (창작자만). 이미 만든 개인 구매 계획은 그대로 — 계획은 만들 때 복사한 기준을 쓴다 */
+export async function setWorkPriceBasis(projectId: string, basis: string): Promise<PlanChoiceState> {
+  const w = await planWriter(projectId); if ('error' in w) return w;
+  if (!isBasis(basis)) return { error: 'Pick a price basis.' };
+  await setWorkBasis(projectId, basis);
+  done(projectId);
+  return { ok: true };
 }

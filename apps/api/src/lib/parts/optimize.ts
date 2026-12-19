@@ -12,7 +12,7 @@ import { family } from './compare';
 import { colorInfo, partInfo, toBrickLink } from './lookup';
 import { describeDiff, movedTo, type AltKind, type SubDiff } from './sub-diff';
 import type { QuoteDetail } from './quote-detail';
-import { fillFrom, fromMicros, lotsOf, peekFill, unitOfTakes, type Basis, type Pool } from './plan-fill';
+import { fillSlots, fromMicros, soloUnit, unitOfTakes, type Basis, type SlotFill } from './plan-fill';
 export type { AltKind, SubDiff };
 
 export type Cond = 'N' | 'U';
@@ -184,9 +184,7 @@ function pick(options: Option[], need: number, basis: Basis): Option | null {
 }
 /** 이 후보 하나로 need개를 샀을 때의 평균 단가 (채울 수 없으면 가진 만큼의 평균 · 값을 모르면 시세의 평균) */
 function unitOf(o: Option, need: number, basis: Basis): number {
-  const f = peekFill([lotsOf(o.q!, basis)], need);
-  const t = f.takes[0];
-  return t ? unitOfTakes(t.qty, t.micros) : o.q!.unit;
+  return soloUnit(o.itemId, o.blColor, o.cond, o.q!, need, basis) ?? o.q!.unit;
 }
 
 /**
@@ -324,7 +322,7 @@ export function reviewOf(lines: PlanLine[]): Plan['review'] {
   return review;
 }
 
-type Slot = { ai: number; hidden: boolean; qty: number; conds: Cond[]; opts: Option[]; priced: Option[]; f: ReturnType<typeof fillFrom> | null };
+type Slot = { ai: number; hidden: boolean; qty: number; conds: Cond[]; opts: Option[]; priced: Option[]; f: SlotFill | null };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
@@ -348,11 +346,9 @@ export function optimize(input: PlanInput, market: Market): Plan {
     }
   });
   // 2) 같은 품목 · 색 · 상태의 매물은 한 번씩만 쓴다: 새것 · 중고를 하나로 정한 줄(강제)을 먼저 채우고, 둘 다 허용한 줄은 남은 매물만 쓴다
-  const pools = new Map<string, Pool>();
-  const poolOf = (o: Option): Pool => { const k = `${o.itemId.toLowerCase()}:${o.blColor}:${o.cond}`; let p = pools.get(k); if (!p) { p = lotsOf(o.q!, basis); pools.set(k, p); } return p; };
-  for (const slot of [...slots.filter((s) => s.conds.length === 1), ...slots.filter((s) => s.conds.length > 1)]) {
-    slot.f = slot.priced.length ? fillFrom(slot.priced.map(poolOf), slot.qty) : null;
-  }
+  // (공통 배정 allocateFromLots: Studio 견적과 같은 함수)
+  const fills = fillSlots(slots.map((s, i) => ({ s, i })).filter(({ s }) => s.priced.length).map(({ s, i }) => ({ id: i, itemId: s.opts[0]!.itemId, blColor: s.opts[0]!.blColor, conds: s.conds, qty: s.qty })), market.quote, basis);
+  slots.forEach((slot, i) => { slot.f = fills.get(i) ?? null; });
 
   allocs.forEach((a, ai) => {
     const { line } = a;
@@ -436,7 +432,7 @@ export function optimize(input: PlanInput, market: Market): Plan {
         const b = buyFrom(null, qty, hidden, fallback, altsFor(null, null, conds, qty, hidden), noneOf(conds));
         buys.push(b); continue;
       }
-      const takes = f.takes.map((t) => ({ ...t, o: slot.priced[t.pool]!, unit: unitOfTakes(t.qty, t.micros) })).sort((x, y) => x.unit - y.unit || x.pool - y.pool);
+      const takes = f.takes.map((t) => ({ ...t, o: slot.priced.find((x) => x.cond === t.cond)!, unit: unitOfTakes(t.qty, t.micros) })).sort((x, y) => x.unit - y.unit || (x.cond === 'N' ? -1 : 1) - (y.cond === 'N' ? -1 : 1));
       const rest = f.blind + f.short;
       if (!takes.length) { // 단가를 아는 매물이 하나도 없다: 전부 미확인이거나 시장에 없다
         const o = slot.priced[0]!;
