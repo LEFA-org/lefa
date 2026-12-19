@@ -48,13 +48,13 @@ export default {
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).first().waitFor({ timeout: 90000 });
     await p.goto(`${workUrl}?tab=showcase`);
-    await p.getByRole('button', { name: 'Use this view as cover' }).waitFor({ timeout: 60000 });
+    await p.locator('[data-testid=model-more], button:has-text("Use this view as cover")').first().waitFor({ timeout: 60000 }); // 3D 모델 구역 (사진 없이 모델만 있는 작품은 처음부터 그 구역) — 사진 모드가 켜져 있으면 표지 단추는 ⋯ 안에
 
     // ── 플래그가 꺼졌을 때: 옛 화면 그대로
     if (!ON) {
       expect(await p.getByTestId('photo-shots-open').count() === 0, 'the Shots button shows while PHOTO_MODE is off');
       await p.goto(`${workUrl}?tab=showcase&mode=shots`);
-      await p.getByRole('button', { name: 'Use this view as cover' }).waitFor({ timeout: 30000 });
+      await p.getByRole('button', { name: 'Use this view as cover' }).waitFor({ timeout: 30000 }); // 꺼지면 옛 화면: 단추가 그대로 보인다
       expect(await p.getByTestId('photo-shots').count() === 0, 'mode=shots opened My shots while PHOTO_MODE is off');
       expect(await load(p, id) === null, 'the photo results loader answered while PHOTO_MODE is off');
       return;

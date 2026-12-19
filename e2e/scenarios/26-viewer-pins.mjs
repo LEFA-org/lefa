@@ -19,7 +19,8 @@ export default {
     await p.getByRole('button', { name: 'Use this angle' }).click();
     await p.getByText('Default view saved').waitFor({ timeout: 5000 });
     // 맞추지 못한 부품 (05-07): 새 litor-pack이면 센 그대로, 예전 것이면 "셀 수 없음" — 둘 다 임의 숫자를 만들지 않는다
-    await p.locator('#se-panel-showcase').getByText(/of \d+ parts can be selected|converted before Lefa counted bricks/).waitFor({ timeout: 5000 });
+    await p.locator('#se-panel-showcase').getByText(/of \d+ parts can be selected|converted before Lefa counted bricks/).first().waitFor({ timeout: 5000 });
+    await p.getByTestId('dr-view').click(); // D31: 방문자용 3D 표시의 기본 시점 줄을 펼치면 되돌리기가 있다
     await p.getByRole('button', { name: 'Reset', exact: true }).waitFor({ timeout: 5000 });
     await shot('default-view');
 

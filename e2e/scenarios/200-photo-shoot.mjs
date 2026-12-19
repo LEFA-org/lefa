@@ -41,13 +41,13 @@ export default {
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).first().waitFor({ timeout: 90000 });
     await p.goto(`${workUrl}?tab=showcase`);
-    await p.getByRole('button', { name: 'Use this view as cover' }).waitFor({ timeout: 60000 });
+    await p.locator('[data-testid=model-more], button:has-text("Use this view as cover")').first().waitFor({ timeout: 60000 }); // 3D 모델 구역 (사진 없이 모델만 있는 작품은 처음부터 그 구역) — 사진 모드가 켜져 있으면 표지 단추는 ⋯ 안에
 
     // ── 플래그가 꺼졌을 때: 옛 화면 그대로 (회귀 없음)
     if (!ON) {
       expect(await p.getByTestId('photo-open').count() === 0, 'the Shoot button shows while PHOTO_MODE is off');
       await p.goto(`${workUrl}?tab=showcase&mode=photo`);
-      await p.getByRole('button', { name: 'Use this view as cover' }).waitFor({ timeout: 30000 });
+      await p.getByRole('button', { name: 'Use this view as cover' }).waitFor({ timeout: 30000 }); // 꺼지면 옛 화면: 단추가 그대로 보인다
       expect(await mode(p).count() === 0, 'mode=photo opened the shooting screen while PHOTO_MODE is off');
       expect(await results(p, id) === null, 'the photo results loader answered while PHOTO_MODE is off');
       return;
@@ -57,7 +57,9 @@ export default {
     const open = p.getByTestId('photo-open');
     await open.waitFor({ timeout: 30000 });
     expect((await open.innerText()).includes('Shoot from this angle'), 'S0 (no cover) does not offer “Shoot from this angle”');
-    expect(await p.getByRole('button', { name: 'Use this view as cover' }).count() === 1, 'the old “Use this view as cover” button is gone');
+    await p.getByTestId('model-more').click();
+    expect(await p.getByRole('menuitem', { name: 'Use this view as cover' }).count() === 1, 'the “Use this view as cover” menu item is gone from ⋯');
+    await p.keyboard.press('Escape');
     expect(/Turn the model to a good angle/.test(await p.getByTestId('photo-hint').innerText()), 'S0 hint (no cover) is missing');
     await shot(p, 'S0');
 

@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
-import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
+import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, SegmentedControl, Tag, useToast } from 'ultima-ds';
 import AppLink from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeProjectPhoto, reorderProjectPhotos, setCover, uploadModel, type ActionState } from '@/actions/studio';
@@ -93,13 +93,18 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
  * 고른 자료의 동작 줄(lf-sc__actions)은 다듬기(S5 · Touch up — 열면 이 화면 대신 QuickEdit, 닫으면 연 단추로 초점) · Media Lab에서 편집(S7)이 들어올 자리다.
  * onMediaLab: 사진의 "Edit in Media Lab" (Media Lab v2가 켜져 있을 때만 부르는 쪽이 준다). pick: 처음 고를 자료 (Media Lab에서 돌아왔을 때 — 없는 id면 무시)
  */
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, photoHint = null, photoShots = null }: {
+/** 사진·3D 탭의 구역 (D31): 사진 = 표지 · 갤러리 · 사진 동작 / 3D 모델 = 뷰어 · 촬영 · 방문자용 3D 표시 · 모델 파일. 한 구역 = 한 대상 */
+export type ShowcaseSection = 'photos' | 'model';
+
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, shelf = null, section, onSection }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
-  /** Photo Mode (PHOTO_MODE): 모델 줄의 끝말 (예: 'Shots 3') · 목록 아래의 한 줄 안내. 꺼져 있으면 둘 다 없다 */
-  modelNote?: string | null; photoHint?: ReactNode;
-  /** Photo Mode S0: '촬영한 사진 N' 진입 (선택과 상관없이 목록 아래에 — 모델을 고르지 않아도 찾을 수 있다) */
-  photoShots?: ReactNode;
+  /** 사진 구역 아래 3D 모델 안내 카드의 한 줄 (예: '모델에서 찍은 사진 3장 · …'). 없으면 모델 상태만 */
+  modelNote?: string | null;
+  /** Photo Mode: 3D 모델 구역의 '촬영한 사진' 선반 (꺼져 있으면 없다) */
+  shelf?: ReactNode;
+  /** 보고 있는 구역과 바꾸는 함수 (주소 ?section=) */
+  section: ShowcaseSection; onSection: (s: ShowcaseSection) => void;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {
@@ -132,19 +137,20 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
     (want && !want.disabled ? want : row.querySelector<HTMLElement>('.lf-sc__pick'))?.focus();
     refocus.current = null;
   });
-  // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료 → 모델
+  // 고른 자료: 고른 것이 사라지면(지움 · 다른 탭) 표지 → 첫 자료. 모델은 따로 고르지 않는다 — 3D 모델 구역이면 곧 모델 (D31)
   const [chosen, setChosen] = useState<string | null>(pick);
-  useEffect(() => { if (pick) setChosen(pick); }, [pick]);
+  useEffect(() => { if (pick) { setChosen(pick); onSection('photos'); } }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps
   // 다듬기를 적용한 뒤 새로 읽기 전에는 새 사진이 목록에 없다 — 그동안은 바뀌기 전 사진(같은 줄)을 고른 채로 (표지로 튀지 않게)
   const swapped = useRef<{ to: string; from: string } | null>(null);
   const want = chosen && swapped.current?.to === chosen && !shown.some((m) => m.id === chosen) ? swapped.current.from : chosen;
-  const selected = want === 'model' && model ? 'model' : want && shown.some((m) => m.id === want) ? want : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? (model ? 'model' : null);
-  const at = shown.findIndex((m) => m.id === selected); const item = at >= 0 ? shown[at]! : null;
-  // 3D 파일을 새로 올리면(이 화면에서 변환이 시작되면) 모델 줄을 골라 진행을 보여 준다 — 처음 열 때 이미 변환 중이던 것은 고르지 않는다
+  const inModel = section === 'model';
+  const selected = inModel ? 'model' : want && shown.some((m) => m.id === want) ? want : coverId && shown.some((m) => m.id === coverId) ? coverId : shown[0]?.id ?? null;
+  const at = shown.findIndex((m) => m.id === selected); const item = !inModel && at >= 0 ? shown[at]! : null;
+  // 3D 파일을 새로 올리면(이 화면에서 변환이 시작되면) 3D 모델 구역으로 가서 진행을 보여 준다 — 처음 열 때 이미 변환 중이던 것은 옮기지 않는다
   const converting = model && model.status !== 'ready' && model.status !== 'failed' ? `v${model.number}` : model?.next && !model.next.failed ? `v${model.next.number}` : null;
   const wasConverting = useRef(converting);
-  useEffect(() => { if (converting && converting !== wasConverting.current) setChosen('model'); wasConverting.current = converting; }, [converting]);
-  const mixed = new Set(shown.map(kindOf)).size > 1 || (!!model && shown.some((m) => kindOf(m) === 'render'));
+  useEffect(() => { if (converting && converting !== wasConverting.current) onSection('model'); wasConverting.current = converting; }, [converting]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mixed = new Set(shown.map(kindOf)).size > 1;
   const name = (m: MediaRef, n: number) => t(KIND_NAME[kindOf(m)], { n: n + 1 });
 
   const upload = (files: FileList | null) => {
@@ -199,9 +205,6 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const next = asking ? shown.findIndex((m) => m.id !== asking.id && kindOf(m) !== 'video') : -1;
   const download = (m: MediaRef) => { const a = document.createElement('a'); a.href = m.url; a.download = ''; a.click(); };
   const addPhotos = <input ref={input} type="file" accept={`image/jpeg,image/png,image/webp,image/gif,${VIDEO_TYPES.join(',')}`} multiple hidden aria-label={t('Add photos or videos')} onChange={(e) => upload(e.target.files)} />;
-  // 모델 줄 · Add 3D model: 모델이 있으면 그 줄을 고르고 새 버전 올리기로
-  const pickModel = () => { setChosen('model'); requestAnimationFrame(() => document.querySelector<HTMLElement>('#upload input[name=model]')?.focus()); };
-  const hidden = <div hidden={selected !== 'model'} className="lf-sc__side">{modelSide}</div>;
   // 다듬기 (S5): 연 단추를 기억해 닫으면 그리로 초점을 돌린다. 적용하면 새 사진을 고르고, ⋯에서 열었으면 (줄이 새 사진으로 바뀌니) 그 줄로
   const [touching, setTouching] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -222,7 +225,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const backTo = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => { if (!touching && backTo.current) { backTo.current.focus(); backTo.current = null; } }, [touching]);
 
-  // 빈 상태 (A1 · AM1): 사진 · 3D 모델이 둘 다 주 동작, 가져오기는 보조. 도구 · 빈 목록은 숨긴다
+  // 빈 상태 (A1 · AM1): 사진 · 3D 모델이 둘 다 주 동작, 가져오기는 보조. 구역 전환 줄 · 도구 · 빈 목록은 숨긴다
   if (!shown.length && !gone.length && !model) return (
     <>
       <section className="lf-panel lf-sc__empty" aria-labelledby="sc-empty">
@@ -245,52 +248,87 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         <div className="lf-row" style={{ justifyContent: 'center' }}><AppLink href={importHref} className="lf-row lf-link" style={{ gap: 6 }}><Import size={16} aria-hidden />{t('Import from Instagram or files')}</AppLink></div>
         {addPhotos}
       </section>
-      {hidden}
+      <div hidden className="lf-sc__side">{modelSide}</div>
     </>
   );
 
+  // 사진 구역: 고른 사진의 동작. 자주 쓰는 셋만 보이고 나머지(원본 · 빼기)는 ⋯ (D31)
   const actions = item ? (
     <div className="lf-row lf-row--wrap lf-sc__actions" role="group" aria-label={t('Actions for {name}', { name: name(item, at) })}>
       {kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Crop size={16} />} data-touchup onClick={() => touchUp(item)}>{t('Touch up')}</Button>}
       {item.id !== coverId && kindOf(item) !== 'video' && <Button variant="secondary" leadingIcon={<Star size={16} />} loading={pending} onClick={() => makeCover(item)}>{t('Set as cover')}</Button>}
       {onMediaLab && kindOf(item) === 'photo' && <Button variant="ghost" leadingIcon={<Clapperboard size={16} />} onClick={() => onMediaLab(item, name(item, at))} data-testid="sc-media-lab">{t('Edit in Media Lab')}</Button>}
-      <Button variant="ghost" leadingIcon={<Download size={16} />} onClick={() => download(item)}>{t('Download original')}</Button>
-      <Button variant="ghost" leadingIcon={<Trash2 size={16} />} disabled={pending} onClick={() => remove(item)}>{t('Remove from this work')}</Button>
+      <DropdownMenu aria-label={t('More actions for {name}', { name: name(item, at) })} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More actions for {name}', { name: name(item, at) })} data-testid="sc-more" />}>
+        <MenuItem className="lf-sc__menuitem" icon={<Download size={16} />} onClick={() => download(item)}>{t('Download original')}</MenuItem>
+        <MenuSeparator />
+        <MenuItem className="lf-sc__menuitem" icon={<Trash2 size={16} />} danger disabled={pending} onClick={() => remove(item)}>{t('Remove from this work')}</MenuItem>
+      </DropdownMenu>
     </div>
   ) : null;
 
-  return (<>
-    <div className="lf-sc" hidden={!!touched}>
-      {/* 고른 자료 머리: 이름 · 표지 배지 · 종류 | 몇 번째 · 크기 */}
+  // 어느 구역에서나 보이는 표지 (누르면 사진 구역의 표지로)
+  const cover = coverId ? shown.find((m) => m.id === coverId) ?? null : null; const coverAt = cover ? shown.indexOf(cover) : -1;
+  const goCover = () => { if (cover) setChosen(cover.id); onSection('photos'); };
+  const nav = (
+    <div className="lf-sc__nav">
+      <SegmentedControl aria-label={t('Showcase sections')} size="md" value={section} onValueChange={(v) => onSection(v as ShowcaseSection)} className="lf-sc__seg"
+        options={[{ value: 'photos', label: t('Photos · {n}', { n: shown.length }) }, { value: 'model', label: t('3D model') }]} />
+      <button type="button" className="lf-sc__coverpill" onClick={goCover} data-testid="sc-cover-pill" aria-label={cover ? t('Cover: {name}', { name: name(cover, coverAt) }) : t('No cover yet')}>
+        <span className="lf-thumb lf-sc__coverthumb">{cover ? (kindOf(cover) === 'video' && cover.poster ? <img src={cover.poster} alt="" /> : <img src={cover.url} alt="" />) : <Star size={14} aria-hidden />}</span>
+        <span className="lf-caption">{t('Cover')}</span><b>{cover ? name(cover, coverAt) : t('None yet')}</b>
+      </button>
+    </div>
+  );
+
+  const list3d = model ? (
+    <div className="lf-sc__bridge lf-row" style={{ gap: 12 }}>
+      <span className="lf-thumb lf-sc__thumb lf-sc__thumb--model"><Box size={20} aria-hidden /></span>
+      <span className="lf-sc__name lf-grow"><b className="lf-clamp1">{t('3D model · v{n}', { n: model.number })}</b>
+        <span className="lf-caption">{modelNote && model.status === 'ready' ? modelNote : model.status === 'ready' ? t(model.current ? 'Ready · current version' : 'Ready') : model.status === 'failed' ? t('Upload stopped') : t('Converting')}</span></span>
+      {(model.status === 'failed' || model.next?.failed) && <Tag color="danger" dot>{t('Failed')}</Tag>}
+      <Button variant="ghost" trailingIcon={<ArrowRight size={16} />} onClick={() => onSection('model')} data-testid="sc-to-model">{t('To 3D model')}</Button>
+    </div>
+  ) : null;
+
+  const photosView = (
+    <>
       <div className="lf-sc__head">
-        {item ? <>
+        {item && <>
           <h2 className="lf-h2 lf-row lf-row--wrap" style={{ gap: 8 }}>{name(item, at)}{item.id === coverId && <Tag color="warning" dot={false} className="lf-sc__badge"><Star size={12} aria-hidden />{t('Cover')}</Tag>}{mixed && <KindTag k={kindOf(item)} />}</h2>
           <span className="lf-caption">{[t.ctx('{n} of {total}', 'item', { n: at + 1, total: shown.length }), item.width && item.height ? `${item.width} × ${item.height}` : null].filter(Boolean).join(' · ')}</span>
-        </> : selected === 'model' && model ? <h2 className="lf-h2 lf-row" style={{ gap: 8 }}>{t('3D model · v{n}', { n: model.number })}<KindTag k="model" /></h2> : null}
+        </>}
       </div>
       <div className="lf-sc__stage">
-        {item ? (
+        {item && (
           <figure className="lf-thumb lf-sc__view" data-kind={kindOf(item)}>
             {kindOf(item) === 'video' ? <video key={item.id} src={item.url} poster={item.poster ?? undefined} controls playsInline preload="metadata" aria-label={name(item, at)} />
               : <img src={item.url} alt={name(item, at)} />}
           </figure>
-        ) : selected === 'model' ? modelStage : null}
+        )}
+        {!item && (
+          <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Camera size={18} /></span>
+            <b>{t('No photos yet')}</b>
+            <span className="lf-caption">{model ? t('Add a photo, or take one of your 3D model. The first one becomes the cover.') : t('Add a photo. The first one becomes the cover.')}</span>
+            <div className="lf-row lf-row--wrap" style={{ gap: 8, justifyContent: 'center' }}>
+              <Button variant="primary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()}>{t('Add photos')}</Button>
+              {model && <Button variant="secondary" leadingIcon={<Box size={16} />} onClick={() => onSection('model')}>{t('To 3D model')}</Button>}
+            </div>
+          </div>
+        )}
         {item && kindOf(item) === 'render' && <p className="lf-caption">{t('Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.')}</p>}
         {item && shown.length === 1 && item.id === coverId && <p className="lf-caption">{t('Your first photo became the cover. You can change it any time.')}</p>}
       </div>
       {actions}
-      <div hidden={selected !== 'model'} className="lf-sc__model">{modelPanel}</div>
 
-      {/* 전시 자료 목록 (A2 ~ A6 · AM2): 추가 단추 · 줄 · 순서 안내 */}
+      {/* 표지와 갤러리 목록 (A2 ~ A6 · AM2): 추가 단추 · 줄 · 순서 안내. 3D 모델 줄은 없다 — 아래 안내 카드가 3D 모델 구역으로 이어 준다 */}
       <section className="lf-sc__list" aria-labelledby="sc-items">
         <div className="lf-stack" style={{ gap: 4 }}>
-          <h2 id="sc-items" className="lf-h2">{t('Showcase items · {n}', { n: shown.length + (model ? 1 : 0) })}</h2>
+          <h2 id="sc-items" className="lf-h2">{t('Cover and gallery · {n}', { n: shown.length })}</h2>
           <p className="lf-caption">{t('Visitors see them in this order. The cover comes first in lists and links.')}</p>
         </div>
         <div className="lf-row lf-row--wrap lf-sc__add" style={{ gap: 8 }}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
           <Button variant="secondary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()}>{t('Add photos')}</Button>
-          {model ? <Button variant="secondary" leadingIcon={<Box size={16} />} onClick={pickModel}>{t('Add 3D model')}</Button> : addModel}
           <LinkButton href={importHref} variant="ghost" icon={<Import size={16} />}>{t('Import')}</LinkButton>
         </div>
         {(fresh.size > 0 || gone.length > 0) && <span className="lf-caption">{[fresh.size && t('{n} new', { n: fresh.size }), gone.length && t('{n} removed', { n: gone.length })].filter(Boolean).join(', ')} — {t('not published')}</span>}
@@ -338,30 +376,41 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
               <span className="lf-sc__pick"><span className="lf-thumb lf-sc__thumb"><img src={m.url} alt="" /></span><span className="lf-sc__name"><b>{t('Removed')}</b><span className="lf-caption">{t('not published')}</span></span></span>
             </li>
           ))}
-          {model && (
-            <li className="lf-sc__row" data-selected={selected === 'model' || undefined} data-kind="model">
-              <span className="lf-sc__grip" /><span className="lf-sc__num" />
-              <button type="button" className="lf-sc__pick" aria-current={selected === 'model' || undefined} onClick={() => setChosen('model')}>
-                <span className="lf-thumb lf-sc__thumb lf-sc__thumb--model"><Box size={20} aria-hidden /></span>
-                <span className="lf-sc__name"><b className="lf-clamp1">{t('3D model · v{n}', { n: model.number })}</b>
-                  <span className="lf-caption">{model.status === 'ready' ? t(model.current ? 'Ready · current version' : 'Ready') : model.status === 'failed' ? t('Upload stopped') : t('Converting')}{modelNote && model.status === 'ready' ? ` · ${modelNote}` : ''}</span>
-                  {model.next && <span className="lf-caption">{t(model.next.failed ? 'v{v} upload stopped' : 'Uploading v{v}', { v: model.next.number })}</span>}</span>
-              </button>
-              {(model.status === 'failed' || model.next?.failed) && <Tag color="danger" dot>{t('Failed')}</Tag>}
-              <AppLink href={`/studio/projects/${projectId}/versions`} className="lf-sc__link">{t('Manage versions')}</AppLink>
-            </li>
-          )}
         </ol>
         {shown.length > 1 && <p className="lf-caption"><span className="lf-hide-mobile">{t('Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.')}</span><span className="lf-sc__phone">{t('To reorder, tap ⋯ on a photo and use Move up or Move down.')}</span></p>}
         {shown.length === 1 && <p className="lf-caption">{t('One photo is enough to publish. Add more whenever you like.')}</p>}
-        {model && ((model.status !== 'ready' && model.status !== 'failed') || (model.next && !model.next.failed)) && <p className="lf-caption">{t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.')}</p>}
-        {selected === 'model' && photoHint}
-        {photoShots}
+        {list3d}
         <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.', { mb: MAX_VIDEO_MB })}</span>
-        {addPhotos}
-        {hidden}
       </section>
+    </>
+  );
 
+  // 3D 모델 구역: 뷰어 · 촬영 · 촬영한 사진 선반 · 모델 파일 | 방문자용 3D 표시. 모델이 없으면 올리는 카드 하나
+  const modelView = (
+    <>
+      <div className="lf-sc__head">
+        {model ? <h2 className="lf-h2 lf-row" style={{ gap: 8 }}>{t('3D model · v{n}', { n: model.number })}<KindTag k="model" /></h2> : <h2 className="lf-h2">{t('3D model')}</h2>}
+      </div>
+      <div className="lf-sc__stage">
+        {model ? modelStage : (
+          <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span>
+            <b>{t('No 3D model yet')}</b>
+            <span className="lf-caption">{t('Add one so visitors can turn it around, and so you can take photos of it here.')}</span>
+            {addModel}</div>
+        )}
+      </div>
+      {model && shelf}
+      {model && <div className="lf-sc__file">{modelPanel}</div>}
+    </>
+  );
+
+  return (<>
+    <div className="lf-sc" data-section={section} hidden={!!touched}>
+      {nav}
+      {section === 'photos' ? photosView : modelView}
+      {/* 방문자용 3D 표시는 폼 칸이 있어 늘 그려 두고 3D 모델 구역에서만 보인다 */}
+      <div hidden={section !== 'model' || !model} className="lf-sc__side">{modelSide}</div>
+      {addPhotos}
       {/* 표지 빼기 (스펙 §4.2): 다음 표지를 이름으로 먼저 알린다 */}
       <Dialog open={!!asking} onOpenChange={(o) => { if (!o) setAsking(null); }} size="sm" title={t('Remove the cover?')}
         description={next >= 0 ? t('{name} becomes the cover.', { name: name(shown[next]!, next) }) : t('This work won’t have a cover until you add a photo or make one from the 3D model.')}

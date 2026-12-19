@@ -163,6 +163,7 @@ ORDER.push('195-media-lens'); Object.assign(NEEDS, { '195-media-lens': ['03-sign
 ORDER.push('188-media-tpl-detail'); Object.assign(NEEDS, { '188-media-tpl-detail': [] });
 // Photo Mode 촬영 화면 S-D (PHOTO_MODE): 사진·3D의 'Shoot from this angle' → 촬영 · 설정 · 접사 · 저장 실패와 다시 저장 · 꺼짐이면 옛 화면 · axe 라이트 · 다크 · 휴대폰 390px · 44px
 ORDER.push('200-photo-shoot'); Object.assign(NEEDS, { '200-photo-shoot': ['03-signup', '04-handle'] });
+ORDER.push('203-showcase-sections'); Object.assign(NEEDS, { '203-showcase-sections': ['03-signup', '04-handle'] }); // 사진·3D 탭의 두 구역 (D31)
 
 // Media Lab 이미지 모드 조명 (F-L1~F-Lm2): 3D 소스의 Details에 프리셋 · 밝기 0%~300% · 빛 방향 · 조명 되돌리기 · 미리보기 픽셀 · 저장된 environment.lighting · 내보낸 PNG가 미리보기와 같은 조명 · 되돌리기 · 새로고침 · ko/ja · axe · 휴대폰 시트 (자기 계정을 만든다)
 ORDER.push('199-media-image-light'); Object.assign(NEEDS, { '199-media-image-light': [] });

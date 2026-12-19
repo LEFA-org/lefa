@@ -37,7 +37,7 @@ export default {
     const visited = []; m.on('framenavigated', (f) => { if (f === m.mainFrame()) visited.push(new URL(f.url()).pathname); });
     const panel = m.locator('#se-panel-showcase'); const rows = panel.locator('.lf-sc__row');
 
-    // 빈 상태 (AM1)
+    // 빈 상태 (AM1) · 두 구역 (D31: 사진 / 3D 모델 — 폭을 다 쓰는 전환 줄)
     await m.goto(`${editor}?tab=showcase`);
     await panel.getByRole('heading', { name: 'Add what visitors will see' }).waitFor({ timeout: 8000 });
     await noSideways(m, 'empty Showcase'); await small(m, 'empty Showcase');
@@ -49,7 +49,8 @@ export default {
     expect(await rows.first().getAttribute('data-cover') === 'true', 'the only photo is not the cover');
     await panel.getByText('Your first photo became the cover. You can change it any time.').waitFor();
     const y = async (sel) => (await panel.locator(sel).first().boundingBox()).y;
-    expect(await y('.lf-sc__view') < await y('.lf-sc__rows') && await y('.lf-sc__rows') < await y('.lf-sc__actions'), 'the phone order is not preview → list → actions');
+    expect(await y('.lf-sc__view') < await y('.lf-sc__actions') && await y('.lf-sc__actions') < await y('.lf-sc__rows'), 'the phone order is not preview → actions → list');
+    expect(await panel.getByRole('radiogroup', { name: 'Showcase sections' }).boundingBox().then((r) => r.width > 330), 'the section switch is not full width on a phone');
     await noSideways(m, 'one photo'); await small(m, 'one photo');
     await shot(m, 'one-photo');
 
