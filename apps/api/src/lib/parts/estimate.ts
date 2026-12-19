@@ -9,6 +9,7 @@ import { toBrickLink } from './lookup';
 import { fillUnit } from './fill-price';
 import { allocateFromLots, MICRO, settleMoney, type AllocDemand, type MissingByReason } from './allocate';
 import { ESTIMATE_ENGINE_VERSION, estimateInputHash } from './estimate-hash';
+import { detailRetryable } from './quote-detail';
 import { rarityOf, type Quote, type Rarity } from './optimize';
 import { PRICE_BASIS, type PriceBasis } from './estimate-basis-config';
 
@@ -77,6 +78,8 @@ export type LinePrice = {
   hard: HardLine['rarity'] | null; supply: number | null; lots: number | null; at: string | null;
   /** 단가별 수량을 못 봤을 때의 참고값: 가장 싼 매물의 단가 (소계에 쓰지 않는다) */
   referenceMin: number | null;
+  /** 단가별 수량을 못 봤을 때 다시 조회하면 채워질 수 있나 (옛 캐시 · 실패 · 한도). 빈 응답이나 조회 상한 25개 너머는 다시 물어도 같다 */
+  detailRetryable: boolean;
 };
 
 export const isCurrency = (c: unknown): c is Currency => (CURRENCIES as readonly string[]).includes(c as string);
@@ -140,7 +143,7 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
       cond: cond === 'U' ? 'used' : 'new', basisFell: false, usedFell: false, short: a.missing.out_of_stock > 0 ? { have: l.qty - a.missing.out_of_stock, need: l.qty } : null,
       alt: { new: mapped ? alt(qNew) : null, used: mapped ? alt(qUsed) : null },
       hard: isHard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null,
-      referenceMin: q?.min ?? null,
+      referenceMin: q?.min ?? null, detailRetryable: !!q && detailRetryable(q),
     };
   });
   const order = { unavailable: 0, rare: 1, scarce: 2 } as const; hard.sort((a, b) => order[a.rarity] - order[b.rarity]);

@@ -56,6 +56,18 @@ describe.skipIf(!url)('estimate allocation', () => {
     expect(e.total).toBe(2.1); expect(rows[0]!.unit).toBe(0.0021); expect(rows[0]!.subtotal).toBe(2.1);
   });
 
+  it('average basis with 3 in the whole market and 100 needed: 30 is only the confirmed part — the screens must not show it as a finished total', async () => {
+    await put('T1', { unit: 10, min: 10, qty: 3, lots: 1, ladder: [] });
+    const { estimate: e } = await est.quickEstimateRows([line(100)], 'USD', 'average');
+    expect(e.total).toBe(30); expect(e.calc).toMatchObject({ pricedQty: 3, unpricedQty: 97, fullPartsTotal: null });
+    expect(e.calc.missingByReason.out_of_stock).toBe(97);
+    const { coverageOf } = await import('../../web/src/components/plan/coverage');
+    expect(coverageOf(e)).toBe('partial');
+    await put('T2', { unit: 10, min: 10, qty: 500, lots: 1, ladder: [] });
+    expect(coverageOf((await est.quickEstimateRows([line(100, 'T2')], 'USD', 'average')).estimate)).toBe('full');
+    expect(coverageOf((await est.quickEstimateRows([line(100, 'T9')], 'USD', 'average')).estimate)).toBe('none');
+  });
+
   it('T12: everything owned is 0 and “nothing to buy”; nothing looked up is no total and unconfirmed — the two are never shown the same way', async () => {
     const owned = await est.quickEstimateRows([], 'USD', 'lowest', { ownedQty: 12 });
     expect(owned.estimate.calc).toMatchObject({ buyQty: 0, ownedQty: 12, requiredQty: 12, unpricedQty: 0, fullPartsTotal: 0, pricedSubtotal: 0 });
