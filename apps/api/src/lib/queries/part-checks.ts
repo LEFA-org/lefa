@@ -24,14 +24,14 @@ export async function overridesOf(projectId: string): Promise<Map<string, Overri
 }
 
 /** 가격 계산 설정 (D37): 작품 전체의 상태(새것/중고) + 줄마다 창작자가 직접 고른 것(줄 키 → 상태). 행이 없으면 새것 · 직접 고른 것 없음 */
-export type PricePlan = { cond: PartCondition; own: Map<string, PartCondition> };
-export const DEFAULT_PLAN: PricePlan = { cond: 'new', own: new Map() };
+export type PricePlan = { cond: PartCondition; own: Map<string, PartCondition>; /** 작품에 저장한 가격 기준. 저장하지 않은 새 작품은 기본 기준 (0069가 기존 작품은 average로 채웠다) */ basis: PriceBasis };
+export const DEFAULT_PLAN: PricePlan = { cond: 'new', own: new Map(), basis: PRICE_BASIS.default };
 export async function pricePlanOf(projectId: string): Promise<PricePlan> {
   const [[plan], own] = await Promise.all([
-    db.select({ cond: workPricePlans.cond }).from(workPricePlans).where(eq(workPricePlans.projectId, projectId)),
+    db.select({ cond: workPricePlans.cond, basis: workPricePlans.basis }).from(workPricePlans).where(eq(workPricePlans.projectId, projectId)),
     db.select().from(partConditions).where(eq(partConditions.projectId, projectId)),
   ]);
-  return { cond: plan?.cond ?? 'new', own: new Map(own.map((r) => [lineKey(r.part, r.color), r.cond])) };
+  return { cond: plan?.cond ?? 'new', own: new Map(own.map((r) => [lineKey(r.part, r.color), r.cond])), basis: plan?.basis ?? PRICE_BASIS.default };
 }
 /** 이 줄을 어느 상태로 칠까: 직접 고른 것 → 작품 전체 상태 */
 export const condOf = (plan: PricePlan, key: string): PartCondition => plan.own.get(key) ?? plan.cond;

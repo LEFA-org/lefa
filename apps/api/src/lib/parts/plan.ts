@@ -44,14 +44,14 @@ async function planInput(planId: string): Promise<{ input: PlanInput; currency: 
   const [list] = await db.select().from(wantedLists).where(eq(wantedLists.id, p.listId));
   if (!list) throw new Error('This Wanted List is gone.');
   const [snap, cat] = await Promise.all([p.snapshot ?? currentSnapshot(list.id, p.ownerId), catalog()]);
-  const want = snap.lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, cond: l.cond }));
+  const want = snap.lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, cond: l.cond, bl: l.bl ?? null, full: l.full ?? null }));
   let model: Awaited<ReturnType<typeof modelUsage>> | null = null;
   if (snap.revisionId) {
     const [rv] = await db.select({ key: revisions.packageKey }).from(revisions).where(and(eq(revisions.id, snap.revisionId), eq(revisions.status, 'ready')));
     if (rv?.key) model = await modelUsage(rv.key).catch(() => null);
   }
   const demand = model?.demand ?? new Map(want.map((l) => [`${l.part.toLowerCase()}:${l.color}`, l.qty]));
-  return { input: { lines: want, owned: snap.owned, ownedSubtracted: snap.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat }, currency: p.currency as Currency, ownerId: p.ownerId };
+  return { input: { lines: want, owned: snap.owned, ownedSubtracted: snap.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat, basis: snap.basis ?? 'average' }, currency: p.currency as Currency, ownerId: p.ownerId };
 }
 
 /** 워커: 계획 하나. 실패해도 throw하지 않고 failed로 남긴다 */
@@ -70,7 +70,7 @@ export async function runPlan(planId: string): Promise<void> {
         const total = need.colors.length + need.quotes.length;
         if (!total) break;
         await set({ progress: { asked: 0, total } });
-        const r = await fetchMarket(source, need, (done) => set({ progress: { asked: done, total } }).then(() => {}));
+        const r = await fetchMarket(source, { ...need, ladder: input.basis === 'lowest' }, (done) => set({ progress: { asked: done, total } }).then(() => {}));
         skipped += r.skipped;
         if (r.skipped) break; // 오늘 한도를 다 썼다 — 있는 것으로 계획한다
       }
@@ -85,7 +85,7 @@ export async function runPlan(planId: string): Promise<void> {
 }
 
 /** 시세를 읽을 BrickLink 품목: 줄의 번호와 같은 계열의 다른 몰드까지 (optimize의 후보와 같게) */
-const allItems = (input: PlanInput) => [...new Set(input.lines.flatMap((l) => itemCandidates(input.cat, l.part, l.color, input.prefs.moulds).map((c) => c.itemId)))];
+const allItems = (input: PlanInput) => [...new Set(input.lines.flatMap((l) => itemCandidates(input.cat, l.part, l.color, input.prefs.moulds, l.bl).map((c) => c.itemId)))];
 
 export async function latestPlan(listId: string) {
   const [p] = await db.select().from(wantedPlans).where(eq(wantedPlans.listId, listId)).orderBy(desc(wantedPlans.createdAt)).limit(1);
