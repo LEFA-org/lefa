@@ -13,14 +13,12 @@
 .lf-pp__note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-pp__note[data-tone="warning"] { color: var(--color-feedback-warning); }
 .lf-pp__note svg { flex: none; }
-/* 가격 기준 (평균 · 최저가): 칩 두 개 */
-.lf-pp__basis { gap: 8px; margin-top: 2px; }
-/* 확인 한 줄 */
-.lf-pp__notice { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); font-weight: 500; }
 .lf-pp__mark { display: inline-flex; flex: none; }
 .lf-pp__mark[data-tone="warning"] { color: var(--color-feedback-warning); }
 .lf-pp__mark[data-tone="danger"] { color: var(--color-feedback-danger); }
-.lf-pp__bar { gap: 8px; align-items: flex-start; }
+/* 필터 줄 (D37): 왼쪽 칩, 오른쪽 정렬 + 가격 계산 버튼 — "무엇을 볼지(칩) + 어떻게 볼지(정렬 · 가격 계산)" 한 덩어리 */
+.lf-pp__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-pp__ctl { display: flex; align-items: center; gap: 8px; flex: none; }
 .lf-pp__sort { width: 176px; flex: none; }
 /* 표 */
 .lf-pp__table { table-layout: auto; }
@@ -36,7 +34,6 @@
 .lf-pp__table tfoot td { border-top: 1px solid var(--color-border-subtle); font-size: 16px; line-height: 24px; font-weight: 600; padding: 10px 16px; }
 .lf-pp__r { text-align: right !important; font-variant-numeric: tabular-nums; }
 .lf-pp__unit { display: inline-flex; align-items: center; gap: 4px; }
-.lf-pp__star { display: inline-flex; color: var(--color-feedback-warning); }
 .lf-pp__chev, .lf-pp__fold { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .lf-pp__chev { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border-radius: 8px; color: var(--color-text-secondary); }
 .lf-pp__chev svg { transition: transform .15s; }
@@ -45,6 +42,7 @@
 @media (prefers-reduced-motion: reduce) { .lf-pp__chev svg { transition: none; } }
 /* 펼친 줄: 글은 부품 이름 열에 맞추고(안쪽 16 + 견본 20 + 간격 10), 동작은 오른쪽 */
 .lf-pp__detail { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px 12px 46px; }
+.lf-pp__opened > .lf-pp__plan + .lf-pp__detail { padding-top: 0; }
 .lf-pp__why { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lf-pp__why .lf-caption { display: block; }
 /* 오른쪽 카드 한 장 */
@@ -58,13 +56,13 @@
 /* 휴대폰 */
 @media (max-width: 1100px) { .lf-pp__strip { gap: 16px; } }
 @media (max-width: 760px) {
-  .lf-pp__basis button { min-height: 44px; }
   .lf-pp__strip { flex-direction: column; align-items: stretch; padding: 16px; gap: 12px; }
   .lf-pp__strip > .ult-button { width: 100%; }
-  .lf-pp__notice { flex-wrap: wrap; padding: 8px 12px; }
-  .lf-pp__notice .ult-button { width: 100%; }
   .lf-pp__bar { flex-direction: column; align-items: stretch; }
-  .lf-pp__sort { width: 100%; }
+  .lf-pp__ctl { width: 100%; }
+  .lf-pp__sort { width: 132px; }
+  .lf-pp__menu { flex: 1; min-width: 0; }
+  .lf-pp__trigger { width: 100%; }
   .lf-pp__cards { gap: 6px; }
   .lf-pp__cards > li.lf-pp__card { padding: 12px; gap: 6px; }
   .lf-pp__cardtop { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -77,3 +75,85 @@
   .lf-pp__foot { flex-direction: column; }
 }
 .lf-pp__card { background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); border-radius: 12px; }
+
+/* ── 가격 계산 필터 (D37) ── */
+.lf-pp__chipwrap { position: relative; display: inline-flex; flex: none; }
+/* 점: 확인 필요 칩은 노랑(경고), 가격 계산 버튼은 주황. 글자가 같이 있어 색만으로 전하지 않는다 */
+.lf-pp__dot { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand-fg); box-shadow: 0 0 0 2px var(--color-bg-canvas); pointer-events: none; }
+.lf-pp__dot[data-tone="warning"] { background: var(--color-feedback-warning); }
+.lf-pp__menu { position: relative; flex: none; }
+.lf-pp__trigger { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 40px; max-width: 100%; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border-default); background: var(--color-bg-field, var(--color-bg-surface-1)); color: inherit; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer; }
+.lf-pp__trigger:hover { border-color: var(--color-border-hover, var(--color-border-strong)); }
+.lf-pp__trigger[aria-expanded="true"] { border-color: var(--color-brand-fg); box-shadow: 0 0 0 1px var(--color-brand-fg); }
+.lf-pp__trigger:focus-visible, .lf-pp__link:focus-visible, .lf-pp__pop :focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-pp__trigger > svg { flex: none; color: var(--color-text-secondary); }
+.lf-pp__triggertext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-pp__triggerchev { margin-left: auto; }
+.lf-pp__trigger .lf-pp__dot { top: -4px; right: -4px; }
+@media (max-width: 760px) { .lf-pp__trigger { height: 44px; } }
+/* 팝오버 (데스크톱): 버튼 아래 오른쪽 끝에 맞춘다 */
+.lf-pp__pop { position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; display: flex; flex-direction: column; gap: 12px; width: min(360px, calc(100vw - 32px)); padding: 16px; border-radius: 12px; border: 1px solid var(--color-border-default); background: var(--color-bg-surface-2); box-shadow: 0 8px 32px rgba(0, 0, 0, .24); overflow-wrap: anywhere; }
+:lang(ko) .lf-pp__pop { word-break: keep-all; }
+.lf-pp__group { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lf-pp__legend { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-pp__legend .ult-icon-button { margin: -4px 0; }
+.lf-pp__opts { display: flex; flex-direction: column; gap: 4px; }
+.lf-pp__opt { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 2px solid transparent; font-size: 14px; line-height: 20px; cursor: pointer; }
+.lf-pp__opt:hover { background: color-mix(in srgb, var(--color-bg-surface-3) 60%, transparent); }
+.lf-pp__opt[data-on] { border-color: var(--color-brand-fg); background: var(--color-bg-surface-3); font-weight: 600; }
+.lf-pp__opt:has(input:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-pp__opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lf-pp__radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--color-border-strong, var(--color-text-secondary)); box-sizing: border-box; }
+.lf-pp__opt[data-on] .lf-pp__radio { border-color: var(--color-brand-fg); background: radial-gradient(circle, var(--color-brand-fg) 0 4px, transparent 5px); }
+.lf-pp__help { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--color-bg-surface-3); font-size: 12px; line-height: 16px; }
+.lf-pp__help p { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.lf-pp__help b { font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-pp__help span { color: var(--color-text-secondary); }
+.lf-pp__hint { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-pp__hint[data-tone="warning"] { color: var(--color-feedback-warning); }
+.lf-pp__hint svg { flex: none; }
+.lf-pp__scrim, .lf-pp__grip, .lf-pp__pophead { display: none; }
+/* 폰 · 좁은 폭: 아래에서 올라오는 시트 */
+@media (max-width: 760px) {
+  .lf-pp__scrim { display: block; position: fixed; inset: 0; z-index: 790; background: rgba(0, 0, 0, .56); animation: lf-pp-fade var(--motion-duration-base, .15s) var(--motion-easing-standard, ease-out); }
+  .lf-pp__pop[data-sheet] { position: fixed; z-index: 791; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 92dvh; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; gap: 8px; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; border-width: 1px 1px 0; animation: lf-pp-up var(--motion-duration-slow, .25s) var(--motion-easing-standard, ease-out); }
+  .lf-pp__grip { display: block; align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--color-border-default); }
+  .lf-pp__pophead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .lf-pp__pophead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+  .lf-pp__pophead .ult-icon-button { margin: -4px -6px -4px 0; }
+}
+@keyframes lf-pp-fade { from { opacity: 0; } }
+@keyframes lf-pp-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .lf-pp__scrim, .lf-pp__pop[data-sheet] { animation: none; } }
+
+/* 줄 펼침: "이 줄만 바꿔요" + 새것 · 중고 값 두 칸 (D37 A3) */
+.lf-pp__plan { display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 12px 46px; }
+.lf-pp__planhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-pp__link { min-height: 32px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 16px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lf-pp__link:disabled { opacity: .5; cursor: default; }
+.lf-pp__picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lf-pp__pick { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 8px; border: 2px solid var(--color-border-subtle); background: var(--color-bg-surface-1); cursor: pointer; }
+.lf-pp__pick:hover { border-color: var(--color-border-default); }
+.lf-pp__pick[data-on] { border-color: var(--color-brand-fg); background: var(--color-bg-surface-3); }
+.lf-pp__pick:has(input:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-pp__pick:has(input:disabled) { cursor: default; opacity: .7; }
+.lf-pp__pickname { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 500; }
+.lf-pp__pickvalue { font-size: 16px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-pp__plan .lf-pp__note[data-tone="warning"] { color: var(--color-feedback-warning); }
+@media (max-width: 760px) {
+  .lf-pp__plan { padding: 8px 0 0; }
+  .lf-pp__picks { gap: 8px; }
+  .lf-pp__pick { padding: 0 12px; }
+}
+/* 단가 앞의 작은 표 */
+.lf-pp__unit { gap: 6px; }
+.lf-pp__cardprice .lf-caption { display: inline-flex; align-items: center; gap: 6px; }
+
+/* "전부 바꾸기 / 내가 고른 건 두기" 한 줄 (D37 A4) */
+.lf-pp__bulk { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--color-feedback-warning); background: var(--color-bg-surface-1); font-weight: 500; }
+.lf-pp__bulkbtns { gap: 8px; flex: none; }
+@media (max-width: 760px) {
+  .lf-pp__bulk { flex-wrap: wrap; }
+  .lf-pp__bulkbtns { width: 100%; }
+  .lf-pp__bulkbtns .ult-button { flex: 1; min-height: 44px; }
+}

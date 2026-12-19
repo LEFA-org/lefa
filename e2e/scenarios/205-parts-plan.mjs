@@ -1,0 +1,190 @@
+// Parts 탭 "가격 계산" 필터 (D37): 필터 줄의 버튼 → 팝오버(가격 기준 · 상태 라디오, 바로 반영, Esc로 닫으면 버튼으로 포커스) → ⓘ는 눌러야 설명 →
+// 기본에서 벗어나면 주황 점 · 새로 고쳐도 상태 유지 → 줄을 펼쳐 새것/중고 값을 나란히 보고 이 줄만 고르기 · "전체 설정으로" → 따로 고른 줄이 있을 때 전체를 바꾸면 "전부 바꾸기 / 내가 고른 건 두기" →
+// 싼 매물을 다 합쳐도 모자란 줄은 평균으로 계산하고 줄과 가격 띠에 알린다 → 방문자는 필터를 못 본다 → axe 라이트 · 다크 → 휴대폰 390px: 시트 · 가로 넘침 없음 · 44px
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AxeBuilder } from '@axe-core/playwright';
+import { createWork } from '../lib.mjs';
+
+// 빨강 흔한 줄 셋 + 주황(BrickLink 4, 가짜 시세에서 드문 색) 3004 × 700 한 줄 — 가짜 시세의 재고(최대 660개)보다 많아서 싼 매물을 다 합쳐도 모자란다
+const LDR = ['0 Parts plan', '0 Name: plan.ldr', '0 Author: e2e', '',
+  '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat', '1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat', '1 4 40 0 0 1 0 0 0 1 0 0 0 1 3004.dat', '1 4 0 -48 0 1 0 0 0 1 0 0 0 1 3022.dat',
+  ...Array.from({ length: 700 }, (_, i) => `1 25 ${(i % 35) * 20} ${-72 - Math.floor(i / 35) * 24} 0 1 0 0 0 1 0 0 0 1 3004.dat`), ''].join('\n');
+
+export default {
+  name: 'the Parts tab’s pricing filter: basis and condition from one button, per-line new or used, “switch all” when lines were picked, and a short market priced at the average',
+  tags: ['parts', 'studio', 'a11y', 'mobile'],
+  async run({ p, b, base, expect, artifacts }) {
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/205-${n}.png` }); };
+    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+    const file = join(mkdtempSync(join(tmpdir(), 'lefa-e2e-plan-')), 'plan.ldr'); writeFileSync(file, LDR);
+    const { url: editor } = await createWork(p, { base, title: `E2E Plan ${Date.now().toString(36)}` });
+    await p.setInputFiles('input[name=model]', file);
+    await p.getByRole('button', { name: 'Upload' }).click();
+    await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
+
+    const open = async (page, q = '') => { await page.goto(`${editor}?tab=parts${q}`, { waitUntil: 'networkidle' }); await page.waitForSelector('html[data-hydrated]', { state: 'attached' }); return page.locator('#se-panel-parts'); };
+    const panel = await open(p);
+    const strip = panel.getByRole('region', { name: 'Estimated cost' });
+    const calc = strip.getByRole('button', { name: /^Calculate (prices|again)$/ });
+    await calc.waitFor({ timeout: 8000 }); await calc.click();
+    await strip.and(p.locator('[aria-busy=false]')).waitFor({ timeout: 30000 });
+    await strip.getByText(/^About \$/).waitFor({ timeout: 20000 });
+    await open(p);
+
+    const menu = panel.getByTestId('price-menu');
+    const pop = p.getByRole('dialog', { name: 'Pricing' });
+    const table = panel.getByRole('table', { name: 'Parts list' });
+    const amount = async () => Number((await strip.getByText(/^About \$/).innerText()).replace(/[^0-9.]/g, ''));
+    const rowOf = (text) => table.locator('tbody tr:not(.lf-pp__open)', { hasText: text });
+
+    // 1. 버튼: 필터 줄 오른쪽, 정렬 옆. 기본은 평균 · 새것이라 점이 없다. 가격 띠에는 기준 칩이 없다
+    await menu.waitFor();
+    expect(/Average/.test(await menu.innerText()) && /New/.test(await menu.innerText()), `the price button reads “${await menu.innerText()}”`);
+    expect(!(await menu.locator('.lf-pp__dot').count()), 'the default shows the changed dot');
+    expect(!(await strip.getByRole('group', { name: 'Price basis' }).count()), 'the price strip still has the basis chips');
+    expect(await panel.locator('.lf-pp__ctl').evaluate((el, id) => !!el.querySelector('select') && !!el.querySelector(`[data-testid=${id}]`), 'price-menu'), 'the sort box and the price button are not side by side');
+    expect(!(await strip.getByText(/priced at the average|priced as new/).count()), 'the strip warns before anything is switched');
+    await shot(p, 'default');
+
+    // 2. 팝오버: 누르면 열리고 지금 고른 가격 기준에 초점. ⓘ 설명은 눌러야 보인다. 라디오는 화살표 키로 바뀌고 바로 반영된다 (적용 버튼 없음)
+    await menu.click(); await pop.waitFor(); await settle(p);
+    expect(await menu.getAttribute('aria-expanded') === 'true', 'the button does not say it is open');
+    expect(await pop.evaluate((el) => el.contains(document.activeElement)), 'the focus did not move into the popover');
+    expect(await pop.getByRole('radio', { name: 'Average' }).isChecked() && await pop.getByRole('radio', { name: 'New' }).isChecked(), 'the popover does not start at average · new');
+    expect(!(await pop.getByRole('button', { name: /^(Apply|Done|Save)/ }).count()), 'the popover has an apply button');
+    expect(!(await pop.getByTestId('price-basis-note').count()), 'the explanation shows before ⓘ is pressed');
+    await pop.getByTestId('price-basis-help').click();
+    const note = await pop.getByTestId('price-basis-note').innerText();
+    expect(/weighted by quantity/.test(note) && /cheapest listings first/.test(note) && /priced at the average/.test(note), `the explanation is “${note}”`);
+    await shot(p, 'popover');
+    await pop.getByTestId('price-basis-help').click();
+    expect(!(await pop.getByTestId('price-basis-note').count()), 'ⓘ does not close the explanation');
+    const avg = await amount();
+    await pop.getByRole('radio', { name: 'Average' }).focus(); await p.keyboard.press('ArrowDown'); // 화살표로 최저가
+    await p.waitForURL(/basis=lowest/); await menu.getByText('Lowest').waitFor({ timeout: 8000 });
+    await menu.locator('.lf-pp__dot').waitFor();
+    expect(await pop.isVisible(), 'the popover closed after a choice');
+    const low = await amount(); expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
+    // Esc로 닫으면 버튼으로 돌아온다
+    await p.keyboard.press('Escape'); await pop.waitFor({ state: 'detached' });
+    expect(await menu.evaluate((el) => el === document.activeElement), 'Esc did not return the focus to the price button');
+
+    // 3. 상태: 중고로 바꾸면 바로 반영 · 점 · 금액이 줄고, 새로 고쳐도 유지된다 (작품에 저장)
+    const lowNew = await amount();
+    await menu.click(); await pop.waitFor();
+    await pop.getByRole('radio', { name: 'Used' }).click();
+    await menu.getByText('Used').waitFor({ timeout: 30000 });
+    await p.waitForFunction(() => !document.querySelector('[data-testid=price-menu-panel] [role=status]'), null, { timeout: 30000 });
+    await p.keyboard.press('Escape');
+    await strip.getByText(/^About \$/).waitFor();
+    const lowUsed = await amount(); expect(lowUsed < lowNew, `used $${lowUsed} is not below new $${lowNew}`);
+    await open(p, '&basis=lowest');
+    expect(/Lowest/.test(await menu.innerText()) && /Used/.test(await menu.innerText()), `after a reload the button reads “${await menu.innerText()}”`);
+    expect(await amount() === lowUsed, 'the estimate changed after a reload');
+    // 기준과 상태는 서로 독립이다: 평균으로 돌려도 중고는 그대로
+    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'Average' }).click(); await p.waitForFunction(() => !location.search.includes('basis='));
+    await p.waitForFunction(() => /Average/.test(document.querySelector('[data-testid=price-menu]')?.textContent ?? ''), null, { timeout: 8000 });
+    expect(/Used/.test(await menu.innerText()), `changing the basis changed the condition: “${await menu.innerText()}”`);
+    await p.keyboard.press('Escape');
+
+    // 4. 줄을 펼치면 새것 값과 중고 값이 나란히, 이 줄만 새것으로 고를 수 있다 → 따로 고른 줄 1개 · 줄에 "새것" 표
+    const brick = rowOf('Brick 2 x 4').or(rowOf('3001')).first();
+    await brick.getByRole('button', { name: /^Show details for / }).click();
+    const plan = table.locator('tr.lf-pp__open').getByTestId('line-plan'); await plan.waitFor();
+    const vals = await plan.locator('.lf-pp__pickvalue').allInnerTexts();
+    expect(vals.length === 2 && vals.every((v) => /^\$\d/.test(v)), `the two values are ${JSON.stringify(vals)}`);
+    const num = (s) => Number(s.replace(/[^0-9.]/g, '')); expect(num(vals[1]) < num(vals[0]), `used ${vals[1]} is not cheaper than new ${vals[0]}`);
+    expect(await plan.getByRole('radio', { name: /^Used/ }).isChecked(), `the line does not follow the whole list (used): new=${await plan.getByRole('radio', { name: /^New/ }).isChecked()} used=${await plan.getByRole('radio', { name: /^Used/ }).isChecked()} menu=${await menu.innerText()}`);
+    expect(!(await plan.getByTestId('line-plan-reset').count()), 'a line that follows the list offers “follow the whole list”');
+    await shot(p, 'row-open');
+    await plan.locator('label.lf-pp__pick', { hasText: 'New' }).click();
+    await plan.getByTestId('line-plan-reset').waitFor({ timeout: 15000 });
+    await rowOf('3001').or(rowOf('Brick 2 x 4')).first().getByTestId('mark-cond').waitFor({ timeout: 8000 });
+    await menu.click(); await pop.waitFor();
+    expect(/Lines you picked yourself: 1/.test(await pop.getByTestId('price-picked').innerText()), 'the popover does not count the picked line');
+    await p.keyboard.press('Escape');
+
+    // 5. 줄을 따로 고른 채 전체를 새것으로 바꾸면 한 줄로 묻는다: "내가 고른 건 두기"는 닫기만, "전부 바꾸기"는 따로 고른 것을 지운다
+    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'New' }).click();
+    const ask = p.getByTestId('bulk-ask'); await ask.waitFor({ timeout: 30000 });
+    expect(/You picked 1 lines yourself\. Switch all of them to new\?/.test(await ask.innerText()), `the question is “${await ask.innerText()}”`);
+    await shot(p, 'bulk');
+    await ask.getByTestId('bulk-keep').click(); await ask.waitFor({ state: 'detached' });
+    await menu.click(); await pop.waitFor();
+    expect(/Lines you picked yourself: 1/.test(await pop.getByTestId('price-picked').innerText()), 'keeping the picks cleared them');
+    await p.keyboard.press('Escape');
+    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'Used' }).click(); await ask.waitFor({ timeout: 30000 });
+    expect(/Switch all of them to used\?/.test(await ask.innerText()), 'the question does not name used');
+    await ask.getByTestId('bulk-all').click(); await ask.waitFor({ state: 'detached' });
+    await p.waitForFunction(() => !document.querySelector('[data-testid=price-picked]'), null, { timeout: 15000 }).catch(() => {});
+    await p.keyboard.press('Escape');
+    await menu.click(); await pop.waitFor();
+    expect(!(await pop.getByTestId('price-picked').count()), 'switch all left picked lines behind');
+    await p.keyboard.press('Escape');
+    // 전체 설정으로 되돌리기 (한 줄)
+    await brick.getByRole('button', { name: /^(Show|Hide) details for / }).click().catch(() => {});
+
+    // 6. 수량 부족: 최저가에서 주황 3004 × 700은 싼 매물을 다 합쳐도 모자라 평균으로 계산 — 줄에 "평균" 표 · 펼치면 이유 · 가격 띠에 몇 줄인지
+    await open(p, '&basis=lowest');
+    await strip.getByTestId('basis-fallback').waitFor({ timeout: 10000 });
+    expect(/1 lines are priced at the average|can’t fill 1 lines/.test(await strip.getByTestId('basis-fallback').innerText()), `the strip says “${await strip.getByTestId('basis-fallback').innerText()}”`);
+    const orange = table.locator('tbody tr:not(.lf-pp__open)', { has: p.getByTestId('mark-average') }).first();
+    await orange.waitFor(); await orange.getByRole('button', { name: /^Show details for / }).click();
+    const short = table.locator('tr.lf-pp__open').getByTestId('line-short'); await short.waitFor();
+    expect(/need 700/.test(await short.innerText()), `the shortage note is “${await short.innerText()}”`);
+    await shot(p, 'shortage');
+    // 평균 기준에서는 표시가 없다
+    await open(p);
+    expect(!(await panel.getByTestId('mark-average').count()) && !(await strip.getByTestId('basis-fallback').count()), 'the average basis marks lines as fallbacks');
+
+    // 7. 방문자는 필터 버튼을 못 본다
+    const guest = await b.newContext({ viewport: { width: 1440, height: 900 } }); const g = await guest.newPage();
+    await g.goto(`${editor.replace('/studio', '')}?tab=parts`, { waitUntil: 'networkidle' });
+    expect(!(await g.getByTestId('price-menu').count()), 'a visitor sees the price button');
+    await guest.close();
+
+    // 8. axe 라이트 · 다크: 닫힌 채 · 팝오버 열린 채 · 줄 펼친 채
+    const storageState = await p.context().storageState(); const problems = [];
+    for (const theme of ['light', 'dark']) {
+      const c = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
+      await c.addCookies([{ name: 'lefa_theme', value: theme, url: base }]);
+      const q = await c.newPage(); await q.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
+      const scan = async (where) => { await settle(q); const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze();
+        for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme} ${where}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`); };
+      await scan('closed');
+      await q.getByTestId('price-menu').click(); await q.getByRole('dialog', { name: 'Pricing' }).waitFor(); await q.getByTestId('price-basis-help').click(); await scan('popover');
+      await shot(q, `popover-${theme}`); await q.keyboard.press('Escape');
+      await q.locator('#se-panel-parts tbody tr:not(.lf-pp__open)', { has: q.getByTestId('mark-average') }).first().getByRole('button', { name: /^Show details for / }).click();
+      await q.locator('#se-panel-parts tr.lf-pp__open [data-testid=line-plan]').waitFor(); await scan('line open'); await shot(q, `row-${theme}`);
+      await c.close();
+    }
+    expect(!problems.length, `axe: ${problems.join('; ')}`);
+
+    // 9. 휴대폰 390px: 필터 줄이 두 줄(칩 · 정렬 + 버튼), 시트로 열림, 가로 넘침 없음, 누르는 칸 44px
+    const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await phone.addInitScript(() => { try { localStorage.setItem('lefa.studioPhoneNotice.v1', String(Date.now())); } catch { /* 저장소를 못 쓰면 그대로 */ } });
+    const m = await phone.newPage(); await m.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
+    const wide = () => m.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(await wide() <= 1, `the Parts tab is ${await wide()}px wider than a phone`);
+    const mb = await m.getByTestId('price-menu').boundingBox(); expect(mb && mb.height >= 44 - 1 && mb.width >= 150, `the phone price button is ${mb?.width}×${mb?.height}`);
+    await shot(m, 'phone');
+    await m.getByTestId('price-menu').tap();
+    const sheet = m.getByTestId('price-menu-panel'); await sheet.waitFor(); await settle(m);
+    expect(await sheet.getAttribute('role') === 'dialog' && await sheet.getAttribute('aria-modal') === 'true', 'the phone popover is not a modal sheet');
+    const sb = await sheet.boundingBox(); expect(sb && Math.abs(sb.y + sb.height - 844) <= 1 && sb.width >= 389, `the sheet is not at the bottom: ${JSON.stringify(sb)}`);
+    expect(await wide() <= 1, 'the open sheet scrolls the page sideways');
+    const tiny = await sheet.evaluate((el) => [...el.querySelectorAll('button, label.lf-pp__opt')].filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return { s: (x.getAttribute('aria-label') ?? x.textContent ?? '').trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((x) => x.w < 44 || x.h < 44));
+    expect(!tiny.length, `targets under 44px in the sheet: ${JSON.stringify(tiny)}`);
+    await shot(m, 'phone-sheet');
+    await m.getByRole('button', { name: 'Close' }).tap(); await sheet.waitFor({ state: 'detached' });
+    expect(await m.getByTestId('price-menu').evaluate((el) => el === document.activeElement), 'closing the sheet did not return the focus to the button');
+    // 폰에서 줄을 펼쳐 고르기: 카드 안에서 두 칸이 44px 이상
+    await m.locator('.lf-pp__cards li').first().getByRole('button', { name: /^Show details for / }).tap();
+    const picks = m.locator('.lf-pp__cards li .lf-pp__pick').first(); await picks.waitFor();
+    for (const x of await m.locator('.lf-pp__cards li .lf-pp__pick').all()) { const bx = await x.boundingBox(); expect(bx && bx.height >= 44 - 1, `a phone pick is ${bx?.height}px tall`); }
+    expect(await wide() <= 1, 'the open card scrolls the page sideways');
+    await shot(m, 'phone-row');
+  },
+};

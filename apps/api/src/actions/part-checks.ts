@@ -1,16 +1,16 @@
 // 부품 확인 (S3 · PT02): 작품의 부품 줄마다 창작자가 BrickLink 번호 · 색을 정하거나 되돌린다. 작품의 주인만 — 모델 파일 · BOM은 건드리지 않는다
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { notFound, revalidatePath } from '@api/request';
-import { partOverrideEvents, partOverrides, projects } from '@lefa/db';
+import { partConditions, partOverrideEvents, partOverrides, projects, workPricePlans, type PartCondition } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { rateLimited } from '@api/lib/limits';
 import { catalog } from '@api/lib/parts/catalog';
 import { BL_COLOURS, BL_ITEM, catalogMatch } from '@api/lib/parts/check';
 import { quickEstimate } from '@api/lib/parts/estimate';
-import { ESTIMATE_LOOKUP } from '@api/lib/parts/estimate-lookup-config';
+import { ESTIMATE_LOOKUP, PRICE_PLAN } from '@api/lib/parts/estimate-lookup-config';
 import { lookupWorkPrices } from '@api/lib/parts/estimate-lookup';
-import { checkedLines, estimateLines } from '@api/lib/queries/part-checks';
+import { checkedLines, estimateLines, pricePlanOf } from '@api/lib/queries/part-checks';
 import { bom } from '@api/lib/queries/project';
 import { dismissRefusedSync as dismissRefused } from '@api/lib/refused-syncs';
 
@@ -91,7 +91,7 @@ export async function estimateWorkCost(projectId: string, revisionId: string): P
   const parts = await bom(w.rev).catch(() => null);
   if (!parts) return { error: 'The parts list isn’t ready.' };
   const { lines } = await checkedLines(projectId, parts.lines);
-  const est = estimateLines(lines);
+  const est = estimateLines(lines, await pricePlanOf(projectId)); // 중고로 정한 줄은 중고 시세도 묻는다
   const { perProject } = ESTIMATE_LOOKUP;
   const r = await lookupWorkPrices(projectId, est, async () => !(await rateLimited(`estimate:${projectId}`, perProject.limit, perProject.windowMs))).result;
   const e = await quickEstimate(est, 'USD');
@@ -103,4 +103,92 @@ export async function estimateWorkCost(projectId: string, revisionId: string): P
   done(projectId);
   const partial = r.skipped > 0;
   return { ok: true, ...(partial ? { partial: true as const } : {}), message: r.asked === 0 ? 'Prices are already up to date.' : partial ? 'Part of the prices were updated. Today’s BrickLink limit ran out.' : 'Prices updated.', counts };
+}
+
+
+// ── 가격 계산 설정 (D37): 작품 전체 상태(새것/중고)와 줄마다 따로 고른 것. 작품의 주인만(남은 404). 중고로 바꾸면 그 줄들의 중고 시세만 묻는다(새것을 미리 둘 다 받지 않는다 — 호출 2배 방지)
+
+export type PlanChoiceState = {
+  ok?: boolean; error?: string;
+  /** 지금 따로 고른 줄 수 (현재 모델에 있는 줄만) */ picked?: number;
+  /** 중고 시세를 물은 결과: 물은 수 · 한도로 못 물은 이유. 못 물어도 설정은 저장된다 — 값이 없는 줄은 새것으로 대신 계산한다 */
+  lookup?: { asked: number; left: number; reason?: 'budget' | 'rate' | 'unavailable' | 'failed' };
+} | undefined;
+const isCond = (c: unknown): c is PartCondition => c === 'new' || c === 'used';
+
+/** 쓰기 한도 + 주인 확인. 남의 작품 · 없는 작품은 404 */
+async function planWriter(projectId: string): Promise<{ userId: string; rev: string | null } | { error: string }> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  const w = await ownWork(v.id, projectId); if (!w) notFound();
+  if (await rateLimited(`price-plan:${projectId}`, PRICE_PLAN.writes.limit, PRICE_PLAN.writes.windowMs)) return { error: 'Too many changes. Try again in a moment.' };
+  return { userId: v.id, rev: w.rev };
+}
+
+/** 지금 모델의 줄 (아직 못 읽었으면 null) */
+async function currentLines(projectId: string, rev: string | null) {
+  const parts = rev ? await bom(rev).catch(() => null) : null;
+  return parts ? (await checkedLines(projectId, parts.lines)).lines : null;
+}
+
+/** 중고로 칠 줄들의 중고 시세만 묻는다 — 새것 "다시 계산"의 한도와 따로 센다. 한도 · 실패는 설정을 막지 않는다 */
+async function askUsed(projectId: string, lines: Awaited<ReturnType<typeof currentLines>>): Promise<NonNullable<PlanChoiceState>['lookup']> {
+  if (!lines) return undefined;
+  const used = estimateLines(lines, await pricePlanOf(projectId)).filter((l) => l.cond === 'used');
+  if (!used.length) return undefined;
+  const { usedLookups } = PRICE_PLAN;
+  try {
+    const r = await lookupWorkPrices(projectId, used, async () => !(await rateLimited(`estimate-used:${projectId}`, usedLookups.limit, usedLookups.windowMs)), 'used').result;
+    const reason = !r.source ? 'unavailable' as const : r.limited ? 'rate' as const : r.asked === 0 && r.skipped > 0 ? 'budget' as const : r.asked > 0 && r.failed === r.asked ? 'failed' as const : undefined;
+    return { asked: r.asked, left: r.left, ...(reason ? { reason } : {}) };
+  } catch { return { asked: 0, left: 0, reason: 'failed' }; }
+}
+
+const pickedCount = (lines: NonNullable<Awaited<ReturnType<typeof currentLines>>>, own: Map<string, PartCondition>) => lines.filter((l) => own.has(l.key)).length;
+
+/** 이 줄만 새것/중고로 (cond = null이면 직접 고른 것을 지워 작품 전체 상태를 따른다). 지금 모델에 있는 줄만 */
+export async function setPartCondition(projectId: string, part: string, color: number, cond: PartCondition | null): Promise<PlanChoiceState> {
+  const w = await planWriter(projectId); if ('error' in w) return w;
+  const designation = String(part).toLowerCase();
+  if (cond !== null && !isCond(cond)) return { error: 'Pick new or used.' };
+  if (!Number.isInteger(color)) return { error: 'That line is gone.' };
+  const lines = await currentLines(projectId, w.rev);
+  if (cond !== null) {
+    if (!lines) return { error: 'The parts list isn’t ready.' };
+    if (!lines.some((l) => l.part === designation && l.color === color)) return { error: 'That line is no longer in the model.' };
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(partConditions).where(eq(partConditions.projectId, projectId)) as [{ n: number }];
+    const [had] = await db.select().from(partConditions).where(and(eq(partConditions.projectId, projectId), eq(partConditions.part, designation), eq(partConditions.color, color)));
+    if (!had && n >= PRICE_PLAN.maxLineChoices) return { error: 'You’ve chosen for too many lines. Reset some of them first.' };
+    await db.insert(partConditions).values({ projectId, part: designation, color, cond })
+      .onConflictDoUpdate({ target: [partConditions.projectId, partConditions.part, partConditions.color], set: { cond, decidedAt: new Date() } });
+  } else {
+    await db.delete(partConditions).where(and(eq(partConditions.projectId, projectId), eq(partConditions.part, designation), eq(partConditions.color, color)));
+  }
+  // 이 줄만 묻는다 (전체 줄이 아니라)
+  const mine = lines?.filter((l) => l.part === designation && l.color === color);
+  const lookup = cond === null || cond === 'used' ? await askUsed(projectId, mine ?? null) : undefined;
+  done(projectId);
+  const plan = await pricePlanOf(projectId);
+  return { ok: true, picked: lines ? pickedCount(lines, plan.own) : plan.own.size, ...(lookup ? { lookup } : {}) };
+}
+
+/** 작품 전체를 새것/중고로. 줄마다 따로 고른 것은 그대로 둔다 (picked로 몇 개인지 알려 준다 — 화면이 "전부 바꾸기 / 내가 고른 건 두기"를 묻는다) */
+export async function setAllPartConditions(projectId: string, cond: PartCondition): Promise<PlanChoiceState> {
+  const w = await planWriter(projectId); if ('error' in w) return w;
+  if (!isCond(cond)) return { error: 'Pick new or used.' };
+  await db.insert(workPricePlans).values({ projectId, cond }).onConflictDoUpdate({ target: workPricePlans.projectId, set: { cond, updatedAt: new Date() } });
+  const lines = await currentLines(projectId, w.rev);
+  const lookup = cond === 'used' ? await askUsed(projectId, lines) : undefined;
+  done(projectId);
+  const plan = await pricePlanOf(projectId);
+  return { ok: true, picked: lines ? pickedCount(lines, plan.own) : plan.own.size, ...(lookup ? { lookup } : {}) };
+}
+
+/** 줄마다 따로 고른 것을 전부 지운다 — 모든 줄이 작품 전체 상태를 따른다 ("전부 바꾸기") */
+export async function clearPartConditions(projectId: string): Promise<PlanChoiceState> {
+  const w = await planWriter(projectId); if ('error' in w) return w;
+  await db.delete(partConditions).where(eq(partConditions.projectId, projectId));
+  const [plan] = await db.select({ cond: workPricePlans.cond }).from(workPricePlans).where(eq(workPricePlans.projectId, projectId));
+  const lookup = plan?.cond === 'used' ? await askUsed(projectId, await currentLines(projectId, w.rev)) : undefined;
+  done(projectId);
+  return { ok: true, picked: 0, ...(lookup ? { lookup } : {}) };
 }

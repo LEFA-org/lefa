@@ -29,7 +29,7 @@ export function FewestCard({ open, onToggle, btnRef }: { open: boolean; onToggle
       <span className="lf-fs__icon" aria-hidden><Store size={20} /></span>
       <span className="lf-fs__text">
         <b>{t('Buy from fewer sellers')}</b>
-        <span>{t('To keep your order from spreading across many shops, here’s how to cut the number of shops.')}</span>
+        <span>{t('Here’s how to cut the number of shops.')}</span>
       </span>
       <span className="lf-fs__cta" aria-hidden>{t('Show me how')}</span>
       <ChevronRight size={20} className="lf-fs__go" aria-hidden />

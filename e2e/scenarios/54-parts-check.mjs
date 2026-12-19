@@ -39,8 +39,9 @@ export default {
     await calc.waitFor({ timeout: 8000 });
     const first = await strip.getByText('No prices yet').count() === 1;
     expect(first ? (await calc.innerText()).includes('Calculate prices') : (await strip.innerText()).includes('About $'), 'the price strip is neither the first state nor the priced state');
-    await panel.getByText('2 parts need a check').waitFor({ timeout: 5000 });
     const chips = panel.getByRole('group', { name: 'Show' });
+    await chips.getByRole('button', { name: /^Needs a check · 2/ }).waitFor({ timeout: 5000 }); // 알림 줄은 칩의 경고 점으로 합쳐졌다 (D37)
+    expect(!(await panel.locator('.lf-pp__notice').count()), 'the separate “parts need a check” line is back');
     const table = panel.getByRole('table', { name: 'Parts list' });
     expect(await table.locator('tbody tr').count() === 3, 'the table does not have three lines');
     if (first) expect(await table.locator('tbody tr').first().getByRole('img', { name: 'Needs a check' }).count() === 1, 'the first line is not one that needs a check');
@@ -83,7 +84,6 @@ export default {
     await detail.getByText(/Checked by you/).waitFor({ timeout: 8000 });
     await chips.getByRole('button', { name: /^Checked by you · 1/ }).waitFor({ timeout: 5000 });
     await chips.getByRole('button', { name: /^Needs a check · 1/ }).waitFor({ timeout: 5000 });
-    await panel.getByText('1 part needs a check').waitFor({ timeout: 5000 });
     await panel.getByRole('button', { name: 'Show the changes to this list' }).click();
     await panel.getByText(`You chose ${item} · Blue for Brick 1 x 2`).waitFor({ timeout: 5000 });
 
@@ -140,19 +140,26 @@ export default {
     await shot(p, 'priced');
     // 7b. 가격 기준 (D33): 평균이 기본 · 최저가를 누르면 주소에 ?basis=lowest, 짧은 안내가 붙고 금액은 평균 이하 · 평균으로 돌아오면 주소에서 빠진다
     const amount = async () => Number((await strip.getByText(/^About \$/).innerText()).replace(/[^0-9.]/g, ''));
-    const basis = strip.getByRole('group', { name: 'Price basis' });
-    expect(await basis.getByRole('button', { name: 'Average' }).getAttribute('aria-pressed') === 'true', 'the average basis is not selected by default');
-    expect(await strip.getByText(/one seller’s price/).count() === 0, 'the lowest-price note shows on the average basis');
+    const menu = panel.getByTestId('price-menu');
+    expect((await menu.innerText()).includes('Average') && (await menu.innerText()).includes('New'), `the price button reads “${await menu.innerText()}”`);
+    expect(!(await menu.locator('.lf-pp__dot').count()), 'the default basis shows the changed dot');
+    expect(!(await strip.getByRole('group', { name: 'Price basis' }).count()), 'the old basis chips are still in the price strip');
     const avg = await amount();
-    await basis.getByRole('button', { name: 'Lowest' }).click();
+    await menu.click();
+    const pop = panel.getByRole('dialog', { name: 'Pricing' }); await pop.waitFor();
+    await pop.getByRole('radio', { name: 'Lowest' }).click();
     await p.waitForURL(/basis=lowest/);
-    await strip.getByText('The lowest price is one seller’s price, so you may not be able to buy everything at it.').waitFor({ timeout: 8000 });
+    await menu.getByText('Lowest').waitFor({ timeout: 8000 });
+    await menu.locator('.lf-pp__dot').waitFor({ timeout: 8000 }); // 기본에서 벗어나면 주황 점
     const low = await amount();
     expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
     await shot(p, 'lowest');
-    await basis.getByRole('button', { name: 'Average' }).click();
+    await pop.waitFor(); // 고르면 바로 반영되고 팝오버는 열려 있다
+    await pop.getByRole('radio', { name: 'Average' }).click();
     await p.waitForFunction(() => !location.search.includes('basis='));
-    await strip.getByText(/one seller’s price/).waitFor({ state: 'detached', timeout: 8000 });
+    await menu.getByText('Average').waitFor({ timeout: 8000 });
+    await p.keyboard.press('Escape'); await pop.waitFor({ state: 'detached' });
+    expect(await menu.evaluate((el) => el === document.activeElement), 'closing the price menu did not return the focus to its button');
     // 어림값 (PT04): 출처 · 시각 · 판매자의 가격이 아님
     await panel.getByRole('button', { name: 'What it’s based on' }).click();
     const est = p.getByRole('dialog', { name: 'Estimated cost' });
@@ -175,12 +182,16 @@ export default {
       await q.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
       await scan('editor parts');
       await q.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
-      await q.getByText(/one seller’s price/).waitFor(); await scan('editor parts, lowest basis'); await shot(q, `lowest-${theme}`);
+      await q.getByTestId('price-menu').getByText('Lowest').waitFor(); await scan('editor parts, lowest basis'); await shot(q, `lowest-${theme}`);
       await q.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
       await q.locator('#se-panel-parts tbody tr').first().getByRole('button', { name: /^Show details for / }).click();
       await q.locator('#se-panel-parts tr.lf-pp__open').waitFor();
       await scan('editor parts, a line open');
-      await q.getByRole('button', { name: 'Check now' }).click();
+      await q.getByTestId('price-menu').click(); await q.getByRole('dialog', { name: 'Pricing' }).waitFor(); await q.waitForTimeout(300);
+      await scan('price menu open'); await q.keyboard.press('Escape');
+      await q.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^Needs a check/ }).click();
+      await q.locator('#se-panel-parts tbody tr').first().getByRole('button', { name: /^Show details for / }).click();
+      await q.locator('#se-panel-parts tr.lf-pp__open').getByRole('button', { name: /^Check / }).first().click();
       await q.getByRole('dialog', { name: 'Check a part' }).waitFor();
       await q.waitForTimeout(500); // 패널이 옆에서 미끄러져 들어오는 동안(200ms)은 글자가 반투명이다
       await scan('check panel');
@@ -222,10 +233,13 @@ export default {
     await shot(m, 'mobile-check');
     await m.keyboard.press('Escape');
     await m.goto(`${editor}?tab=parts&basis=lowest`, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
-    await m.getByText(/one seller’s price/).waitFor();
+    await m.getByTestId('price-menu').getByText('Lowest').waitFor();
     const overB = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overB <= 1, `the lowest-basis Parts tab is ${overB}px wider than a phone`);
-    for (const c of await m.getByRole('group', { name: 'Price basis' }).getByRole('button').all()) { const bx = await c.boundingBox(); expect(bx && bx.height >= 44 - 1, `a price-basis chip is ${bx?.height}px tall on a phone (touch target)`); }
+    { const bx = await m.getByTestId('price-menu').boundingBox(); expect(bx && bx.height >= 44 - 1, `the price button is ${bx?.height}px tall on a phone (touch target)`); }
+    await m.getByTestId('price-menu').tap(); await m.getByRole('dialog', { name: 'Pricing' }).waitFor(); await m.waitForTimeout(500);
+    for (const r of await m.getByRole('dialog', { name: 'Pricing' }).locator('label.lf-pp__opt').all()) { const bx = await r.boundingBox(); expect(bx && bx.height >= 44 - 1, `a price option is ${bx?.height}px tall on a phone (touch target)`); }
+    await shot(m, 'menu-mobile'); await m.keyboard.press('Escape');
     await shot(m, 'lowest-mobile');
     await m.getByRole('button', { name: 'Export' }).waitFor();
     const over2 = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

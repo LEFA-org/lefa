@@ -1,12 +1,12 @@
 /* Parts 탭 "판매자 적게 사기" (D34): 가격 띠 아래 한 줄 카드 · 옆 서랍(1100px 넘는 화면) · 아래에서 올라오는 시트(1100px 이하).
  * 크기는 Studio의 체계 그대로 (소제목 16/24 · 본문 14/20 · 작은 글 12/16 · 카드 둥글기 12 · 간격 4의 배수) */
-.lf-fs__card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-fs__card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .lf-fs__card:hover { background: color-mix(in srgb, var(--color-bg-surface-2) 60%, var(--color-bg-surface-1)); }
 .lf-fs__card:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 /* 열려 있다: 주황 윤곽 (색만으로 전하지 않도록 서랍이 옆에 함께 보이고 aria-expanded가 달려 있다) */
 .lf-fs__card[data-open] { border-color: var(--color-brand-fg); box-shadow: 0 0 0 1px var(--color-brand-fg); }
 .lf-fs__icon { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
-.lf-fs__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lf-fs__text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; flex: 1; min-width: 0; }
 .lf-fs__text b { font-size: 16px; line-height: 24px; font-weight: 600; }
 .lf-fs__text span { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 :lang(ko) .lf-fs__text span { word-break: keep-all; }
@@ -59,7 +59,7 @@
   .lf-fs__card { padding: 12px; min-height: 64px; }
   .lf-fs__cta { display: none; }
   .lf-fs__go { display: block; }
-  .lf-fs__text span { font-size: 14px; line-height: 20px; }
+  .lf-fs__text span { display: none; } /* 폰: 제목만 (D37) */
   .lf-fs__drawer { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -6,7 +6,7 @@ import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { marketCalls, marketColors, marketFx, marketQuotes } from '@lefa/db';
 import { bricklinkConfigured, knownColors, stockQuote } from '../bricklink';
 import { db } from '../db';
-import type { Cond, Market, Quote } from './optimize';
+import { LADDER_MAX, type Cond, type Market, type Quote } from './optimize';
 
 export type Source = 'bricklink' | 'fake';
 /** 시세를 다시 묻기까지 — 부품 시세는 하루 단위로 거의 움직이지 않는다 (화면은 몇 일 전 값인지 보여 준다). 프록시의 익명 할당량을 아끼려 14일까지 쓴다 */
@@ -56,13 +56,22 @@ const money = (v: number, cur: Currency) => (cur === 'KRW' || cur === 'JPY' ? (v
 export function convertQuote(q: Quote, from: string, to: Currency, fx: Fx): Quote {
   if (from === to) return q;
   const k = fx.rates[to] / (fx.rates[from as Currency] ?? BUILTIN[from as Currency] ?? 1);
-  return { ...q, unit: money(q.unit * k, to), min: q.min === null ? null : money(q.min * k, to) };
+  // lot 목록의 단가도 같이 곱한다 (안 그러면 채우기 단가가 다른 통화로 남는다). 소수는 넷째 자리까지 — 줄 합계를 곱하기 전에 줄이면 1원 아래 부품이 틀어진다
+  return { ...q, unit: money(q.unit * k, to), min: q.min === null ? null : money(q.min * k, to), ...(q.ladder ? { ladder: q.ladder.map(([n, u]) => [n, Math.round(u * k * 1e4) / 1e4] as [number, number]) } : {}) };
 }
 
 // ── 가짜 시세: 같은 질문에는 늘 같은 대답. 흔한 색(LBG · 검정 · 흰색)은 싸고 많고, 몇 가지는 판매가 없다
 const RATE: Record<Currency, number> = { KRW: 1, USD: 1 / 1380, EUR: 1 / 1500, GBP: 1 / 1750, JPY: 0.108, CAD: 1 / 1000, AUD: 1 / 900 };
 const COMMON_BL = [86, 11, 1, 85, 5, 7, 3, 2];
 function seeded(s: string) { return createHash('sha256').update(s).digest().readUInt32BE(0) / 0xffffffff; }
+/** 가짜 lot 목록: 가장 싼 값(min)에서 평균의 0.95배까지 늘어나는 lot들 — 본 lot의 평균이 전체 평균 아래라 꼬리 평균은 늘 본 lot보다 비싸다 (진짜 시세와 같은 모양) */
+function fakeLadder(q: Quote, itemId: string, color: number, cond: Cond): [number, number][] {
+  if (q.min === null) return [];
+  const n = Math.min(LADDER_MAX, q.lots); const per = Math.max(1, Math.floor(q.qty / (n + 3)));
+  const top = Math.max(q.min, q.unit * 0.95);
+  return Array.from({ length: n }, (_, i) => [Math.max(1, Math.round(per * (0.5 + seeded(`${itemId}:${color}:${cond}:${i}`)))), Math.round((q.min! + (top - q.min!) * (n > 1 ? i / (n - 1) : 0)) * 1e4) / 1e4] as [number, number])
+    .map(([c, u]) => [Math.min(c, per), u]);
+}
 export const fakeMarket = {
   quote(itemId: string, color: number, cond: Cond, currency: Currency): Quote | null {
     const r = seeded(`${itemId}:${color}:${cond}`);
@@ -71,7 +80,9 @@ export const fakeMarket = {
     const krw = (60 + seeded(itemId) * 400) * (common >= 0 ? 0.6 + common * 0.08 : 1.3) * (cond === 'U' ? 0.7 : 1) * (0.85 + r * 0.3);
     const qty = Math.round((common >= 0 ? 4000 : 300) * (0.2 + r * 2));
     const unit = Math.round(krw * RATE[currency] * 100) / 100;
-    return { unit: currency === 'KRW' || currency === 'JPY' ? Math.round(unit) : unit, min: Math.round(unit * 0.6 * 100) / 100, qty, lots: Math.max(1, Math.round(qty / 40)) };
+    const lots = Math.max(1, Math.round(qty / 40));
+    const out: Quote = { unit: currency === 'KRW' || currency === 'JPY' ? Math.round(unit) : unit, min: Math.round(unit * 0.6 * 100) / 100, qty, lots };
+    return { ...out, ladder: fakeLadder(out, itemId, color, cond) };
   },
   colors(itemId: string): { color: number; qty: number }[] { return COMMON_BL.map((c, i) => ({ color: c, qty: Math.round(1000 * (1 - i * 0.1) * (0.5 + seeded(`${itemId}:${c}`))) })).sort((a, b) => b.qty - a.qty); },
 };
@@ -118,14 +129,14 @@ export async function unCall(source: Source): Promise<void> {
  * 모자란 시세를 USD로 물어 캐시에 넣는다. 한도를 넘는 것은 묻지 않는다(skipped). 하나가 실패해도 나머지는 계속한다.
  * onProgress: 물을 때마다 (화면의 "n / m")
  */
-export async function fetchMarket(source: Source, need: { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[] }, onProgress?: (done: number) => Promise<void>): Promise<{ asked: number; skipped: number; failed: number }> {
+export async function fetchMarket(source: Source, need: { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[]; /** 싼 lot 목록도 받는다 ("최저가" 계산용). 호출이 시세마다 하나 더 든다 */ ladder?: boolean }, onProgress?: (done: number) => Promise<void>): Promise<{ asked: number; skipped: number; failed: number }> {
   const jobs: (() => Promise<void>)[] = [
     ...need.colors.map((itemId) => async () => {
       const colors = source === 'fake' ? fakeMarket.colors(itemId) : await knownColors(itemId);
       await db.insert(marketColors).values({ source, itemId, colors }).onConflictDoUpdate({ target: [marketColors.source, marketColors.itemId], set: { colors, fetchedAt: new Date() } });
     }),
     ...need.quotes.map(({ itemId, blColor, cond }) => async () => {
-      const quote = source === 'fake' ? fakeMarket.quote(itemId, blColor, cond, BASE) : await stockQuote(itemId, blColor, cond, BASE);
+      const quote = source === 'fake' ? fakeMarket.quote(itemId, blColor, cond, BASE) : await stockQuote(itemId, blColor, cond, BASE, need.ladder ? { ladder: { take: () => takeCall(source), refund: () => unCall(source) } } : {});
       await db.insert(marketQuotes).values({ source, itemId, color: blColor, condition: cond, currency: BASE, quote })
         .onConflictDoUpdate({ target: [marketQuotes.source, marketQuotes.itemId, marketQuotes.color, marketQuotes.condition, marketQuotes.currency], set: { quote, fetchedAt: new Date() } });
     }),

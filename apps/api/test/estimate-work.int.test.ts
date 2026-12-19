@@ -75,7 +75,7 @@ describe.skipIf(!url)('estimate work cost', () => {
     // 아직 계산 전: 모든 줄이 "시세를 못 봄" — 0이 아니라 null
     const lineOf = (d: any, part: string) => d.parts.lines.find((l: any) => l.part === part); // eslint-disable-line @typescript-eslint/no-explicit-any
     const d0 = await editor();
-    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map(() => ({ state: 'unknown', unit: null, subtotal: null, hard: null, supply: null, lots: null, at: null }))); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map(() => ({ state: 'unknown', unit: null, subtotal: null, cond: 'new', basisFell: false, usedFell: false, short: null, alt: { new: null, used: null }, hard: null, supply: null, lots: null, at: null }))); // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = (await estimate()).body.data;
     // 색을 모르는 줄(3023) · LDraw에 없는 줄(custom-04)은 묻지 않는다
     expect(asked.sort()).toEqual(['3001:5', '3039p01:3', '3648:86']);

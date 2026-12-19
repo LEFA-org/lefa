@@ -215,7 +215,7 @@ export function EstimatePanel({ open, onClose, e, projectId, revisionId, signedI
           <dl className="lf-pc__table">
             <dt>{t('Currency')}</dt><dd>{v.krw && e.krw ? <>{t('USD, as BrickLink gives it. The won amount is only a guide:')} {rateText(t, 'KRW', e.krw)}</> : t('USD, as BrickLink gives it — no conversion')}</dd>
             {at && <><dt>{t('Prices as of')}</dt><dd>{at} · {sourceText(t, e)}</dd></>}
-            <dt>{t('Included')}</dt><dd>{t(e.basis === 'lowest' ? 'Parts only: {n} lines at the lowest price of the current listings.' : 'Parts only: {n} lines at the average price of the current listings.', { n: t.num(e.priced) })}</dd>
+            <dt>{t('Included')}</dt><dd>{t(e.basis === 'lowest' ? 'Parts only: {n} lines, filling each from the cheapest current listings first.' : 'Parts only: {n} lines at the average price of the current listings.', { n: t.num(e.priced) })}</dd>
             {e.lines - e.priced > 0 && <><dt>{t('Not counted')}</dt><dd>{t('{n} lines have no price right now. They’re left out of the total, not counted as 0.', { n: t.num(e.lines - e.priced) })}</dd></>}
             <dt>{t('Not included')}</dt><dd>{t('Shipping, seller minimum orders, payment fees and import taxes — Lefa has no data on them.')}</dd>
           </dl>

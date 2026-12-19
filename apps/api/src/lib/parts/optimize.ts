@@ -15,7 +15,13 @@ export type { AltKind, SubDiff };
 
 export type Cond = 'N' | 'U';
 /** 판매 중인 재고(stock) 시세 한 칸 — 계획의 통화로. null이면 물어봤는데 파는 곳이 없다 */
-export type Quote = { unit: number; min: number | null; qty: number; lots: number };
+export type Quote = {
+  unit: number; min: number | null; qty: number; lots: number;
+  /** 싼 lot 몇 개 [수량, 단가] (최대 LADDER_MAX칸, 이 시세와 같은 통화). 빈 배열 = 물어봤는데 목록을 못 받았다, 없음 = 옛 캐시 (lib/parts/fill-price) */
+  ladder?: [qty: number, unit: number][];
+};
+/** 한 시세에 담는 lot 수 (모사 서버 /lots의 한 번 최대) */
+export const LADDER_MAX = 25;
 export type Market = {
   /** undefined = 아직 모른다(안 물어봤다), null = 파는 곳 없음 */
   quote(itemId: string, blColor: number, cond: Cond): Quote | null | undefined;

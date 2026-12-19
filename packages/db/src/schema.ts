@@ -650,7 +650,7 @@ export const marketQuotes = pgTable('market_quotes', {
   color: integer('color').notNull(),
   condition: text('condition').$type<'N' | 'U'>().notNull(),
   currency: text('currency').notNull(),
-  quote: jsonb('quote').$type<{ unit: number; min: number | null; qty: number; lots: number } | null>(),
+  quote: jsonb('quote').$type<{ unit: number; min: number | null; qty: number; lots: number; ladder?: [number, number][] } | null>(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.source, t.itemId, t.color, t.condition, t.currency] })]);
 export const marketColors = pgTable('market_colors', {
@@ -1541,6 +1541,24 @@ export const partOverrides = pgTable('part_overrides', {
   decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
   decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.projectId, t.part, t.color] })]);
+
+// 가격 계산 설정 (D37 · 0068): 작품마다 전체 상태(새것/중고) 하나 + 줄마다 따로 고른 것. 행이 없으면 새것 · 따로 고른 것 없음.
+// 줄별 선택은 part_overrides에 열을 더하지 않고 따로 둔다 — 그 표의 행은 BrickLink 번호를 고른 줄에만 있고 item · bl_color가 NOT NULL이다.
+// 줄 키는 part_overrides와 같다(부품 + 색, 버전이 아니라 작품에 붙는다). 행이 있으면 "창작자가 이 줄을 직접 골랐다"(전체 상태가 바뀌어도 그대로 — "전부 바꾸기"를 눌러야 지워진다)
+export const PART_CONDITIONS = ['new', 'used'] as const;
+export type PartCondition = (typeof PART_CONDITIONS)[number];
+export const workPricePlans = pgTable('work_price_plans', {
+  projectId: uuid('project_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),
+  cond: text('cond', { enum: PART_CONDITIONS }).notNull().default('new'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check('work_price_plans_cond_check', sql`${t.cond} in ('new', 'used')`)]);
+export const partConditions = pgTable('part_conditions', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  part: text('part').notNull(), // 모델의 LDraw 부품 번호(소문자)
+  color: integer('color').notNull(), // 모델의 LDraw 색 코드
+  cond: text('cond', { enum: PART_CONDITIONS }).notNull(),
+  decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.projectId, t.part, t.color] }), check('part_conditions_cond_check', sql`${t.cond} in ('new', 'used')`)]);
 
 // 부품 확인 기록 (PT02 "Changes to this list"): 누가 · 언제 · 무엇에서 무엇으로. 확인을 되돌려도 기록은 남는다
 export const PART_OVERRIDE_ACTIONS = ['set', 'undo'] as const;

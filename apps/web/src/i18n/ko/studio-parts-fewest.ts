@@ -3,7 +3,6 @@ import type { Catalog } from '..';
 
 export const studioPartsFewest: Catalog = {
   'Buy from fewer sellers': '판매자 적게 사기',
-  'To keep your order from spreading across many shops, here’s how to cut the number of shops.': '여러 가게에 흩어지지 않게, 가게 수를 줄이는 방법을 알려 드려요.',
   'Show me how': '방법 보기',
   'Lefa can’t get sellers’ details from BrickLink, so it can’t work out the number of shops for you. BrickLink’s Wanted List can gather an order into a few shops, though.': '판매자 정보는 BrickLink에서 가져올 수 없어서, 레파가 가게 수를 계산하지는 못해요. 대신 BrickLink의 Wanted List에는 가게 몇 곳으로 모아 사 주는 기능이 있어요.',
   'Download the Wanted List file below.': '아래에서 Wanted List 파일을 받아요.',
