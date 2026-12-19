@@ -2,7 +2,7 @@
 .lf-pc__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .lf-pc__kpis .lf-sd__num[data-tone="warning"] { color: var(--color-feedback-warning); }
 .lf-pc__kpis .lf-sd__num[data-tone="danger"] { color: var(--color-feedback-danger); }
-.lf-pc__grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.lf-pc__layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .lf-pc__rail { min-width: 0; }
 .lf-pc__chips { gap: 8px; }
 .lf-pc__search { width: 220px; max-width: 100%; }
@@ -47,7 +47,7 @@
 /* 확인 패널 · 내보내기 */
 .lf-pc__part { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; background: var(--color-bg-surface-1); }
 .lf-pc__part .lf-caption { display: block; }
-.lf-pc__tile { width: 40px; height: 40px; flex: none; border-radius: 8px; border: 1px solid var(--lf-swatch-edge); }
+.lf-pc__swatch { width: 40px; height: 40px; flex: none; border-radius: 8px; border: 1px solid var(--lf-swatch-edge); }
 .lf-pc__why { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--color-bg-surface-1); }
 .lf-pc__why > svg { flex: none; margin-top: 2px; color: var(--color-text-secondary); }
 .lf-pc__why p { margin: 4px 0 0; }
@@ -73,7 +73,7 @@ button[aria-disabled="true"].ult-button { opacity: .5; cursor: not-allowed; }
 .lf-pc__check .lf-caption { font-size: 12px; }
 .lf-pc__checked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
 .lf-pc__checked svg { color: var(--color-feedback-success); }
-@media (max-width: 1100px) { .lf-pc__grid { grid-template-columns: minmax(0, 1fr); } .lf-pc__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .lf-pc__layout { grid-template-columns: minmax(0, 1fr); } .lf-pc__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   /* 휴대폰 (PTM01): 숫자 세 칸(내가 확인한 것은 뺀다) · 표 대신 카드 · 내보내기는 아래에 붙는다 */
   .lf-pc__kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

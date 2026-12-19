@@ -99,7 +99,7 @@ export function CheckPanel({ projectId, line, position, colours, history, onClos
       footer={<div className="lf-pc__foot"><LitorSoon label={t('Fix in Litor')} /><span className="lf-grow" /><Button variant="secondary" onClick={onNext}>{t('Skip')}</Button>
         <Button variant="primary" loading={busy} disabled={!ready} onClick={save}>{pick === LEAVE ? t('Leave unconfirmed') : item ? t('Use {item}', { item }) : t('Use this part')}</Button></div>}>
       <div className="lf-stack" style={{ gap: 20 }}>
-        <div className="lf-pc__part"><span className="lf-pc__tile" style={{ background: line.rgb }} aria-hidden /><div><b>{line.name}</b><span className="lf-caption">{t('LDraw {part} · {colour} · {n} in the model', { part: line.part, colour: line.colour, n: t.num(line.qty) })}</span></div></div>
+        <div className="lf-pc__part"><span className="lf-pc__swatch" style={{ background: line.rgb }} aria-hidden /><div><b>{line.name}</b><span className="lf-caption">{t('LDraw {part} · {colour} · {n} in the model', { part: line.part, colour: line.colour, n: t.num(line.qty) })}</span></div></div>
         {line.reasons.length > 0 && (
           <div className="lf-pc__why"><Info size={18} aria-hidden /><div><b>{t('Why it needs a check')}</b>{line.reasons.map((r) => <p key={r} className="lf-caption">{reasonLong(t, r)}</p>)}</div></div>
         )}
