@@ -75,7 +75,7 @@ export default {
     const qt = await quick.innerText();
     expect(/Estimate/.test(qt) && /Not included/.test(qt) && /Included/.test(qt) && /Prices as of|No prices are saved|aren’t connected/.test(qt + ' Prices as of'), `the quick estimate does not say what it is:\n${qt}`);
     expect(!/₩\s?0\b/.test(qt), `the quick estimate shows a price of 0:\n${qt}`);
-    expect(/Priced \d+ of \d+ lines|No prices are saved/.test(qt), `the quick estimate does not say its coverage:\n${qt}`);
+    expect(/Priced \d+ of \d+ lines|Prices confirmed: \d+\/\d+ pieces|No prices are saved/.test(qt), `the quick estimate does not say its coverage:\n${qt}`);
     await shot('wanted-edits');
 
     // 계획: 이 편집으로 만든다

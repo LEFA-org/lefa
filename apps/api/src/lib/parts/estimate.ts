@@ -120,6 +120,10 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
   const seen: number[] = []; const stamps: string[] = []; const hard: HardLine[] = [];
   const e: Estimate = { currency, source, basis, basisFallback: 0, usedFallback: 0, total: null, lines: lines.length, pieces, priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard, calc: undefined as unknown as CalcInfo };
   let retryAt: string | null = null; let kindsPriced = 0;
+  // "전체 매물이 이만큼뿐"은 줄이 아니라 같은 품목 · 색 · 상태 전체로 센다: 같은 부품 두 줄(각 100)에 재고가 100이면 줄마다 50이 아니라 "100개 필요 200개 · 재고 100"
+  const groupKey = (i: number) => { const b = keyed[i]!.bl; return `${b.itemId}:${b.color}:${lines[i]!.cond ?? 'new'}`; };
+  const tally = new Map<string, { have: number; need: number }>();
+  keyed.forEach(({ l }, i) => { const g = tally.get(groupKey(i)) ?? { have: 0, need: 0 }; g.need += l.qty; g.have += l.qty - r.lines[i]!.missing.out_of_stock; tally.set(groupKey(i), g); });
   const rows: LinePrice[] = keyed.map(({ l, bl }, i) => {
     const a = r.lines[i]!; const cond: 'N' | 'U' = l.cond === 'used' ? 'U' : 'N';
     const mapped = bl.color !== null;
@@ -140,7 +144,7 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
     return {
       state, pricedQty: a.pricedQty, unpricedQty: a.unpricedQty, missing: a.missing,
       unit: priced ? r6(a.costMicro! / a.pricedQty / MICRO) : null, subtotal: subtotalAt.get(i) ?? null,
-      cond: cond === 'U' ? 'used' : 'new', basisFell: false, usedFell: false, short: a.missing.out_of_stock > 0 ? { have: l.qty - a.missing.out_of_stock, need: l.qty } : null,
+      cond: cond === 'U' ? 'used' : 'new', basisFell: false, usedFell: false, short: a.missing.out_of_stock > 0 ? { ...tally.get(groupKey(i))! } : null,
       alt: { new: mapped ? alt(qNew) : null, used: mapped ? alt(qUsed) : null },
       hard: isHard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null,
       referenceMin: q?.min ?? null, detailRetryable: !!q && detailRetryable(q),

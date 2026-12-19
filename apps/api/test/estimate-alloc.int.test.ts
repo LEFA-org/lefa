@@ -68,6 +68,23 @@ describe.skipIf(!url)('estimate allocation', () => {
     expect(coverageOf((await est.quickEstimateRows([line(100, 'T9')], 'USD', 'average')).estimate)).toBe('none');
   });
 
+  it('short is counted over the whole item, not per line: two lines of 100 with 100 in stock say have 100 / need 200, not “have 50” twice', async () => {
+    await put('T3', { unit: 1, min: 1, qty: 100, lots: 1, ladder: [] });
+    const { rows } = await est.quickEstimateRows([line(100, 'T3'), line(100, 'T3')], 'USD', 'average');
+    expect(rows.map((r) => r.short)).toEqual([{ have: 100, need: 200 }, { have: 100, need: 200 }]);
+    expect(rows.reduce((a, r) => a + r.pricedQty, 0)).toBe(100); // 같은 재고를 두 번 쓰지 않는다
+  });
+
+  it('T11: the input hash moves with the basis, the condition and the quotes, and a reply from an older selection is recognised as stale', async () => {
+    const { isStaleReply } = await import('../../web/src/components/plan/coverage');
+    await put('T1', { unit: 0.3, min: 0.1, qty: 500, lots: 2, ladder: [[10, 0.1], [20, 0.2]] }); await put('T1', { unit: 0.15, min: 0.05, qty: 50, lots: 1, ladder: [[50, 0.15]] }, 'U');
+    const hash = async (basis: 'average' | 'lowest', cond?: 'used') => (await est.quickEstimateRows([line(5, 'T1', 5, cond)], 'USD', basis)).estimate.calc.inputHash;
+    const base = await hash('lowest');
+    expect(await hash('lowest')).toBe(base); // 같은 입력 · 같은 시세 · 같은 해시
+    expect(await hash('average')).not.toBe(base); expect(await hash('lowest', 'used')).not.toBe(base);
+    expect(isStaleReply(base, await hash('average'))).toBe(true); expect(isStaleReply(base, base)).toBe(false);
+  });
+
   it('T12: everything owned is 0 and “nothing to buy”; nothing looked up is no total and unconfirmed — the two are never shown the same way', async () => {
     const owned = await est.quickEstimateRows([], 'USD', 'lowest', { ownedQty: 12 });
     expect(owned.estimate.calc).toMatchObject({ buyQty: 0, ownedQty: 12, requiredQty: 12, unpricedQty: 0, fullPartsTotal: 0, pricedSubtotal: 0 });

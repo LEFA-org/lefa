@@ -3,3 +3,9 @@
 export type Coverage = 'none' | 'full' | 'partial';
 export const coverageOf = (e: { total: number | null; calc: { fullPartsTotal: number | null } }): Coverage =>
   e.calc.fullPartsTotal !== null ? 'full' : e.total === null ? 'none' : 'partial';
+
+/**
+ * 늦게 도착한 응답이 더 최근의 선택을 덮지 않게 (T11): 요청을 보낼 때의 입력 해시와 응답이 왔을 때 화면의 입력 해시가 다르면
+ * 그 사이 사용자가 기준 · 상태 · 줄 설정을 바꾼 것이다 — 응답의 안내(한도 · 남은 항목)는 지난 선택의 것이라 버린다.
+ */
+export const isStaleReply = (sentHash: string, currentHash: string): boolean => sentHash !== currentHash;

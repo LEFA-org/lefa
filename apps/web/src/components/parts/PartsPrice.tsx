@@ -3,6 +3,7 @@ import { useRef, useState, useTransition } from 'react';
 import { Button } from 'ultima-ds';
 import { estimateWorkCost } from '@/actions/part-checks';
 import { money, stamp, unitMoney } from '@/components/plan/format';
+import { isStaleReply } from '@/components/plan/coverage';
 import { missingText, timeText, usd } from '@/components/parts/PartChecks';
 import { useRouter } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
@@ -19,17 +20,18 @@ export function PriceStrip({ e, connected, projectId, revisionId, extraNote }: {
   const t = useT(); const router = useRouter();
   const [pending, start] = useTransition(); const [reply, setReply] = useState<Reply>(undefined);
   const v = usd(t, e); const at = timeText(t, e);
-  // 가격 계산은 한 번에 하나: 계산 중에는 또 누르지 않고, 늦게 도착한 응답이 더 최근 요청의 결과를 덮지 않는다 (T11)
-  const seq = useRef(0); const busy = useRef(false);
+  // 가격 계산은 한 번에 하나: 계산 중에는 또 누르지 않는다. 계산하는 동안 기준 · 상태를 바꾸면(입력 해시가 달라진다) 늦게 온 응답이 새 선택을 덮지 않게 버린다 (T11)
+  const busy = useRef(false); const live = useRef(e.calc.inputHash); live.current = e.calc.inputHash;
   const calc = () => {
     if (busy.current) return;
-    busy.current = true; const mine = ++seq.current;
+    busy.current = true; const sent = e.calc.inputHash;
     start(async () => {
       setReply(undefined);
       let r: Reply;
       try { r = await estimateWorkCost(projectId, revisionId, e.basis); } catch { r = { error: 'Couldn’t calculate the prices. Try again.', reason: 'failed' }; }
       busy.current = false;
-      if (mine === seq.current) { setReply(r); router.refresh(); }
+      if (!isStaleReply(sent, live.current)) setReply(r);
+      router.refresh();
     });
   };
   const priced = e.total !== null; const full = e.calc.fullPartsTotal !== null;

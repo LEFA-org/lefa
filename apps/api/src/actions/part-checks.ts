@@ -114,7 +114,7 @@ export async function estimateWorkCost(projectId: string, revisionId: string, ba
   if (r.asked > 0 && r.failed === r.asked) return { error: 'Couldn’t reach BrickLink. The estimate keeps the prices saved earlier.', reason: 'failed', ...base };
   done(projectId);
   const partial = r.skipped > 0;
-  return { ok: true, ...(partial ? { partial: true as const } : {}), message: r.asked === 0 ? 'Prices are already up to date.' : partial ? 'Part of the prices were updated. Today’s BrickLink limit ran out.' : 'Prices updated.', ...base };
+  return { ok: true, ...(partial ? { partial: true as const } : {}), message: r.asked === 0 ? 'Prices are already up to date.' : partial ? 'Part of the prices were updated. Today’s BrickLink limit ran out.' : r.detailFailed > 0 || r.detailLimited > 0 ? 'Prices updated, but some listings couldn’t be loaded.' : 'Prices updated.', ...(r.detailFailed > 0 || r.detailLimited > 0 ? { partial: true as const } : {}), ...base };
 }
 
 
