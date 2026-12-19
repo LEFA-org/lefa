@@ -202,3 +202,5 @@ import { mediaPhotoshootResult } from './ko/media-photoshoot-result'; Object.ass
 import { mediaImgLight } from './ko/media-imglight';
 Object.assign(ko, mediaImgLight);
 import { mediaPhotoapply } from './ko/media-photoapply'; Object.assign(ko, mediaPhotoapply); // Photo Mode S-E: 작품에 사용 · 촬영한 사진
+import { mediaPhotoMl } from './ko/media-photoml';
+Object.assign(ko, mediaPhotoMl);

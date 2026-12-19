@@ -359,7 +359,7 @@ export function useShell(d: ShellData) {
     view, setView, safeAll, setSafe, grid, setGrid, safeOff, setSafeOff, pps, setPps, tl,
     bounds, modelInfo, onModel, onModelFailed, facts, pendingTemplate: pending, stepChoice, setStepChoice, applyStepChoice, modelLoading: !!p.model && p.model.state === 'ready' && !modelInfo && !modelFailed, modelFailed,
     files: d.files as Record<string, QuickFile>,
-    report, edit, reveal, preview, closingAsk, setClosingAsk,
+    report, edit, reveal, preview, closingAsk, setClosingAsk, photoSource: d.photoSource ?? null,
     title, renaming, setRenaming, rename,
     pick, setSwitchTo, moved, dismissMoved,
     suggested, style,

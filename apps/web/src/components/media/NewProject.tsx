@@ -34,6 +34,9 @@ import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
 import { KindStep } from '@/components/media/KindStep';
+import { HowStep, type How } from '@/components/media/HowStep';
+import { useRoot } from '@/lib/root';
+import { shootUrl } from '@/lib/photo-ml';
 import type { BrandPreset } from '@api/lib/media-brands';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 import { uploadForm, type Picked } from '@/lib/media/upload';
@@ -62,6 +65,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 
 
 export function NewProject({ works, samples, brands = [], tour = false, entry = null }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[]; tour?: boolean; entry?: WizardEntry | null }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
+  const root = useRoot(); const photoMl = root.photoMode && root.mediaV2; // 촬영 연결 (D30): PHOTO_MODE · MEDIA_LAB_V2 둘 다 켜졌을 때만
   // 종류를 이미 아는 진입은 Type을 건너뛴다: 작품의 표지 · 갤러리 목적 = 이미지, 홍보 · ?log=1(Build Log) · ?template= = 영상, ?kind=image|video = 그것
   const deepLogUrl = sp.get('log') === '1' && sp.get('source') === 'work' && !!sp.get('work') && works.some((w) => w.id === sp.get('work') && (w.model !== 'none' || w.photos > 0));
   const knownKind: MediaProjectKind | null = entry ? entryKind(entry.intent) : deepLogUrl || isTemplateSlug(currentTemplate(sp.get('template') ?? '')) ? 'video' : isProjectKind(sp.get('kind')) ? (sp.get('kind') as MediaProjectKind) : null;
@@ -87,6 +91,9 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const [workId, setWorkId] = useState<string | null>(() => usable.find((w) => w.id === (entry?.workId ?? sp.get('work')?.toLowerCase()))?.id ?? usable[0]?.id ?? null);
   // 작품에서 들어온 그 작품을 그대로 쓰는 동안만 진입 흐름 (Build Log를 읽지 않고, 고른 사진 · 목적을 보낸다)
   const viaEntry = !!entry && source === 'work' && workId === entry.workId;
+  // 이미지 + 3D 모델이 있는 작품이면 Source 다음에 "어떻게 만들까요?" (D30 A1 · A2): 지금 화면 그대로 / 3D 모델을 직접 촬영. ?how=1로 바로 열 수 있다 (촬영 화면의 ← 가 돌아오는 곳)
+  const [how, setHow] = useState<How>(sp.get('how') === '1' ? 'shoot' : 'current');
+  const [howOpen, setHowOpen] = useState(() => sp.get('how') === '1' && photoMl && !entry && sp.get('source') === 'work' && works.some((w) => w.id === sp.get('work')?.toLowerCase() && w.model === 'ready'));
   const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
   // Build Log 사진 (작품을 고르면 읽는다 — 늦게 온 옛 응답은 버린다). 처음에는 한도까지 모두 고른 상태 · 한도 밖은 잠긴다
   const [log, setLog] = useState<BuildLog>({ state: 'idle' }); const [picked, setPicked] = useState<string[]>([]); const [logTry, setLogTry] = useState(0);
@@ -135,6 +142,9 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   useEffect(() => { setOnly720(isMobile(navigator as CapabilityEnv['navigator'])); }, []);
 
   const work = works.find((w) => w.id === workId) ?? null; const sample = samples.find((s) => s.id === sampleId) ?? null;
+  const askHow = photoMl && image && source === 'work' && !viaEntry && work?.model === 'ready';
+  /** Source(와 Type)를 마친 뒤: 3D 모델이 있는 작품의 이미지는 먼저 만드는 방법을 묻는다 */
+  const afterSource = (n: 1 | 2 | 3) => { if (n === 3 && askHow) { setError(null); setHowOpen(true); } else goStep(n); };
   // 고른 사진의 미리보기 주소 (화면을 떠나면 놓아준다)
   const fileUrl = useMemo(() => { const f = files.find((x) => x.type.startsWith('image/')); return f ? URL.createObjectURL(f) : null; }, [files]);
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
@@ -203,6 +213,15 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   };
 
   const steps: [1 | 2 | 3, string][] = [[1, 'Source'], [2, 'Type'], [3, 'Setup']];
+  if (howOpen && work && askHow) return (
+    <div className="lf-stack lf-mnew lf-mwiz">
+      <div className="lf-row lf-row--between">
+        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New media')}</span></nav>
+      </div>
+      <HowStep work={work} how={how} onHow={setHow} heading={heading} onBack={() => { setHowOpen(false); goStep(knownKind ? 1 : 2); }} onChangeWork={() => { setHowOpen(false); goStep(1); }}
+        onCurrent={() => { setHowOpen(false); goStep(3); }} onShoot={() => router.push(shootUrl(work.id))} />
+    </div>
+  );
   return (
     <div className="lf-stack lf-mnew lf-mwiz">
       <div className="lf-row lf-row--between">
@@ -218,7 +237,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
 
       {step === 2 && (
         <KindStep kind={kind} onKind={setKind} cover={(source === 'work' ? work?.cover : null) ?? EXAMPLE_COVER}
-          heading={heading} onBack={() => goStep(1)} onContinue={() => goStep(ready1 ? 3 : 1)} />
+          heading={heading} onBack={() => goStep(1)} onContinue={() => afterSource(ready1 ? 3 : 1)} />
       )}
 
       {step === 1 && <>
@@ -264,6 +283,13 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
               </div>
             )}
             <p className="lf-caption">{image ? t('Only your own works are listed. A private work stays private: the image isn’t shared unless you choose to.') : t('Only your own works are listed. A private work stays private: the video isn’t shared unless you choose to.')}</p>
+          </section>
+        )}
+        {photoMl && image && source === 'work' && work && work.model !== 'ready' && work.model !== 'converting' && (
+          <section className="lf-panel lf-stack" role="note" data-testid="photo-no-model">
+            <b>{t('{title} has no 3D model yet', { title: work.title })}</b>
+            <p className="lf-caption">{t('To shoot the 3D model, add one in Work editor › Overview first. You can still make an image from the photos.')}</p>
+            <span><LinkButton href={`/studio/projects/${work.id}`} variant="secondary" size="sm">{t('Open Work editor')}</LinkButton></span>
           </section>
         )}
         {source === 'work' && work && (
@@ -353,7 +379,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
             </div>
           </section>
         )}
-        <div className="lf-mwiz__bar"><span /><Button variant="primary" trailingIcon={<ArrowRight size={16} />} disabled={!ready1} onClick={() => goStep(knownKind ? 3 : 2)}>{t('Continue')}</Button></div>
+        <div className="lf-mwiz__bar"><span /><Button variant="primary" trailingIcon={<ArrowRight size={16} />} disabled={!ready1} onClick={() => afterSource(knownKind ? 3 : 2)}>{t('Continue')}</Button></div>
       </>}
 
       {step === 3 && <>

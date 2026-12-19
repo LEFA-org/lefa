@@ -32,6 +32,8 @@ export type PhotoSettingsPanelProps = {
   materialThumbs: { realistic: string | null; clean: string | null };
   /** 데스크톱 오른쪽 패널(side) / 모바일 아래 시트(sheet) */
   variant?: 'side' | 'sheet';
+  /** 고를 수 있는 화면비 (Media Lab 출발은 이미지 네 가지). 없으면 전부 */
+  aspects?: readonly PhotoAspect[];
 };
 
 /** 상단 바의 화면비 드롭다운과 패널이 같은 순서 · 이름을 쓴다 (16:9가 새 대표 후보의 기본 비율이라 현재 화면 다음에 먼저) */
@@ -186,7 +188,7 @@ export function PhotoSettingsPanel(p: PhotoSettingsPanelProps) {
       <div className="lf-phs-field" role="group" aria-label={t('Aspect ratio')}>
         <span className="lf-phs-label">{t('Aspect ratio')}</span>
         <div className="lf-phs-list">
-          {ASPECT_ORDER.map((a) => (
+          {(p.aspects ?? ASPECT_ORDER).map((a) => (
             <button key={a} type="button" className="lf-phs-opt" aria-pressed={s.aspect === a} onClick={() => set({ ...s, aspect: a })} data-testid={`photo-aspect-${a}`}>
               <span className="lf-phs-opt__name">{aspectLabel(t, a)}</span>
               <span className="lf-phs-opt__size">{sizeLabel(photoOutputSize(a, s.quality, p.hostRatio))}</span>
