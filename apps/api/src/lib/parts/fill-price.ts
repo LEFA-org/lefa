@@ -1,34 +1,27 @@
-// 싼 매물부터 채운 단가 (D37 · "최저가" 기준의 새 정의): 필요한 수량을 단가가 싼 lot부터 채웠을 때의 총액 ÷ 필요한 수량. 순수 함수 — 밖에 묻지 않는다.
-// min ≤ 채우기 단가 ≤ 평균. 본 lot만으로 모자라면 보지 못한 꼬리를 "꼬리 평균"으로 이어서 채운다 (진짜 값의 상한이라 조금 비싸게 나오는 쪽으로만 틀린다)
+// 수량 기준 부품가 (PRD R3): 필요한 수량을 단가가 싼 매물부터 채운 금액. 순수 함수 — 밖에 묻지 않는다.
+// 한 줄만 따로 볼 때(줄 펼침의 새것/중고 비교)의 계산이고, 줄이 여럿 겹치는 작품 전체는 allocateFromLots가 같은 규칙으로 한다.
+// 재고 부족을 목록 유무보다 먼저 기록하고, 상세를 못 본 수량을 평균 · 최저 단가로 채우지 않는다 (최저 단가는 참고값일 뿐이다).
+import { allocateFromLots, MICRO, type AllocBasis, type MissingByReason } from './allocate';
 import type { Quote } from './optimize';
 
-export type FillResult =
-  | { state: 'full'; unit: number }                                  // 본 lot만으로 필요한 수량을 채웠다
-  | { state: 'tail'; unit: number; tailQty: number }                 // 꼬리를 평균으로 이어서 채웠다 (상한값)
-  | { state: 'short'; unit: number; have: number; need: number }     // 시장에 있는 전체 수량이 필요한 수량보다 적다 — unit은 전체 평균. 부르는 쪽이 "평균으로 계산"으로 보여 준다
-  | { state: 'none'; unit: number };                                 // lot 목록이 없다 (옛 캐시 · 목록을 못 받음) — unit은 평균. 부르는 쪽이 min_price 방식으로 떨어진다
+export type FillResult = {
+  /** full: 필요한 수량을 매물로 다 채웠다 · partial: 일부만 단가를 안다 · none: 단가를 아는 수량이 없다 */
+  state: 'full' | 'partial' | 'none';
+  pricedQty: number; missing: MissingByReason;
+  /** 단가를 아는 수량의 금액 (마이크로). 아는 수량이 없으면 null */
+  costMicro: number | null;
+  /** 단가를 아는 수량의 가중 평균 단가 (통화 단위). 값이 없으면 null — 평균 단가에 수량을 다시 곱해 금액을 만들지 않는다 */
+  unit: number | null;
+};
 
-/** 소수 넷째 자리까지 (한 개에 1센트 아래인 부품이 0으로 사라지지 않게) */
-const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
-
-/**
- * q.ladder: 싼 lot 몇 개 [수량, 단가] (최대 25칸, 순서는 상관없다 — 다시 정렬한다). 빈 배열 = 물어봤는데 목록을 못 받았다. 없음(undefined) = 옛 캐시
- * q.unit: 전체 수량 가중 평균, q.qty: 전체 수량 — 꼬리 평균이 여기서 나온다
- */
-export function fillUnit(q: Pick<Quote, 'unit' | 'min' | 'qty' | 'ladder'>, need: number): FillResult {
-  const lots = (q.ladder ?? []).filter(([n, u]) => n > 0 && u > 0).map(([n, u]) => [n, u] as const).sort((a, b) => a[1] - b[1]);
-  if (!lots.length || need <= 0) return { state: 'none', unit: q.unit };
-  if (q.qty < need) return { state: 'short', unit: q.unit, have: q.qty, need };
-  let left = need; let cost = 0; let seen = 0;
-  for (const [n, u] of lots) { seen += n; if (left <= 0) continue; const take = Math.min(n, left); cost += take * u; left -= take; }
-  if (left <= 0) return { state: 'full', unit: clamp(q, r4(cost / need)) };
-  // 본 lot이 모자란다: 꼬리(보지 못한 lot들)의 평균 단가로 남은 수량을 채운다. 꼬리는 본 lot보다 비싸므로 마지막 본 단가보다 싸게 쳐지지 않게 한다
-  const sold = lots.reduce((s, [n, u]) => s + n * u, 0);
-  const tailQty = Math.max(0, q.qty - seen);
-  const last = lots[lots.length - 1]![1];
-  const tailUnit = tailQty > 0 ? Math.max(last, (q.qty * q.unit - sold) / tailQty) : q.unit;
-  return { state: 'tail', unit: clamp(q, r4((cost + left * tailUnit) / need)), tailQty };
+/** q: 시세 한 칸 (undefined = 안 물어봤다, null = 파는 곳 없음). need: 필요한 수량 */
+export function fillUnit(q: Quote | null | undefined, need: number, basis: AllocBasis = 'lowest'): FillResult {
+  const r = allocateFromLots([{ id: 'x', itemId: 'x', blColor: 0, cond: 'new', qty: need }], (_i, _c, cond) => (cond === 'N' ? q : null), basis);
+  const l = r.lines[0]!;
+  const priced = l.pricedQty;
+  return {
+    state: priced <= 0 ? 'none' : l.unpricedQty === 0 ? 'full' : 'partial',
+    pricedQty: priced, missing: l.missing, costMicro: l.costMicro,
+    unit: priced > 0 && l.costMicro !== null ? Math.round(l.costMicro / priced) / MICRO : null,
+  };
 }
-
-/** 부호 · 반올림 오차로 평균보다 비싸거나 최저가보다 싸게 나오지 않게 */
-const clamp = (q: Pick<Quote, 'unit' | 'min'>, v: number) => Math.min(q.unit, q.min === null ? v : Math.max(q.min, v));

@@ -113,12 +113,12 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     asked.length = 0; expect((await set('3001', 4, 'used')).body.data).toMatchObject({ ok: true, picked: 1 }); expect(asked).toEqual([]);
   });
 
-  it('prices a used line as new and says so when nobody sells it used', async () => {
+  it('does not price a used line as new when nobody sells it used — it stays unconfirmed and shows the new price next to it', async () => {
     asked.length = 0;
     expect((await set('3039p01', 14, 'used')).body.data).toMatchObject({ ok: true, picked: 2, lookup: { asked: 1 } });
     expect(asked).toEqual(['3039p01:3:U']); expect((await cache('3039p01', 'U'))?.quote).toBeNull(); // 물어봤는데 중고는 없다
-    const l = await line('3039p01'); expect(l.price).toMatchObject({ unit: 0.25, cond: 'new', usedFell: true, alt: { new: 0.25, used: null } }); expect(l.cond).toBe('used'); // 창작자는 중고로 골랐고, 값은 새것으로
-    const e = (await editor()).parts.estimate; expect(e.usedFallback).toBe(1); expect(e.total).toBeCloseTo(0.9 + 0.75, 4);
+    const l = await line('3039p01'); expect(l.price).toMatchObject({ state: 'nostock', unit: null, subtotal: null, cond: 'used', usedFell: false, pricedQty: 0, unpricedQty: 3, missing: { out_of_stock: 3 }, alt: { new: 0.25, used: null } }); expect(l.cond).toBe('used'); // 창작자가 중고로 골랐으니 새것으로 대신 쳐서 합계에 넣지 않는다 (새것 비교는 alt로)
+    const e = (await editor()).parts.estimate; expect(e.usedFallback).toBe(0); expect(e.total).toBeCloseTo(0.9, 4); expect(e.calc.fullPartsTotal).toBeNull();
     asked.length = 0; await set('3039p01', 14, 'used'); expect(asked).toEqual([]); // 없다는 답도 하루는 기억한다
   });
 
@@ -157,7 +157,7 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     await db.delete(t.marketQuotes).where(o.and(o.eq(t.marketQuotes.itemId, '3648'), o.eq(t.marketQuotes.condition, 'U'))); asked.length = 0;
     const r = (await setAll('used')).body.data; expect(r).toMatchObject({ ok: true, lookup: { asked: 0, reason: 'rate' } }); expect(asked).toEqual([]);
     expect((await editor()).parts.plan.cond).toBe('used'); // 저장은 됐다 — 값이 없는 줄은 새것으로 칠해진다
-    expect((await line('3648')).price).toMatchObject({ state: 'priced', cond: 'new', usedFell: true }); // 중고 값을 못 물어서 새것으로 칠하고 줄에 알린다
+    expect((await line('3648')).price).toMatchObject({ state: 'unknown', cond: 'used', usedFell: false, missing: { not_looked_up: 4 } }); // 중고 값을 못 물었으니 새것으로 칠하지 않고 미조회로 남긴다
     Object.assign(cfg.usedLookups, was); await limits.resetLimits('estimate-used:');
     process.env.MARKET_DAILY_BUDGET = '0'; expect((await setAll('used')).body.data).toMatchObject({ ok: true, lookup: { reason: 'budget' } }); process.env.MARKET_DAILY_BUDGET = '100';
     // 쓰기 한도: 한 작품에서 짧은 시간에 너무 많이 바꾸면 막는다

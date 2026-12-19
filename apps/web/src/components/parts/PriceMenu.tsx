@@ -83,14 +83,14 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
       if (r?.error) { setLocal(null); setError(r.error); return; }
       const why = r?.lookup?.reason;
       if (why === 'rate') onLookup('You calculated this a moment ago. Try again in a while.');
-      else if (why) onLookup('Couldn’t look up the used prices right now. Lines without a used price are priced as new.');
+      else if (why) onLookup('Couldn’t look up the used prices right now. Lines without a used price stay unconfirmed.');
       if (r?.picked) { onBulk({ cond: c, picked: r.picked }); close(); } // 묻는 줄이 팝오버에 가리지 않게 닫는다 (D37 A4)
       router.refresh();
     });
   };
 
   const changed = basis !== PRICE_BASIS.default || state !== 'new';
-  const basisName = (b: PriceBasis) => t(b === 'average' ? 'Average' : 'Lowest');
+  const basisName = (b: PriceBasis) => t(b === 'average' ? 'Average' : 'Parts price by quantity');
   const stateName = (c: PartCondition) => (c === 'used' ? t('Used') : t.ctx('New', 'condition'));
   const panel = (
     <div ref={root} id={`${uid}-panel`} className="lf-pp__pop" role="dialog" aria-modal={narrow || undefined} aria-label={t('Pricing')} data-sheet={narrow || undefined} data-testid="price-menu-panel" onKeyDown={onKeyDown}>
@@ -109,10 +109,10 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
           ))}
         </div>
         {help && (
-          // TBD: 두 정의가 BrickLink의 가격 가이드 정의와 맞는지는 확인 전이다 (최저가는 레파가 싼 매물부터 채워 계산한 값이다)
+          // 수량 기준 부품가(URL 값은 lowest)는 레파가 조회한 매물을 싼 것부터 채워 계산한 값이다. TBD: BrickLink 가격 가이드의 정의와 맞는지는 확인 전이다
           <div id={`${uid}-help`} className="lf-pp__help" role="note" data-testid="price-basis-note">
-            <p><b>{basisName('average')}</b><span>{t('The average price of all the listings right now, weighted by quantity.')}</span></p>
-            <p><b>{basisName('lowest')}</b><span>{t('The average unit price when you fill the quantity you need from the cheapest listings first. Lines that can’t be filled are priced at the average.')}</span></p>
+            <p><b>{basisName('average')}</b><span>{t('The average price of all the listings right now, weighted by quantity. Shown as an estimate based on the average.')}</span></p>
+            <p><b>{basisName('lowest')}</b><span>{t('Fills the quantity you need from the cheapest listings found, lowest unit price first. Shipping and each shop’s order conditions aren’t included.')}</span></p>
           </div>
         )}
       </fieldset>

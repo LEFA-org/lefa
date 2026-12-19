@@ -8,7 +8,7 @@ import { catalog, colorInfo, partInfo } from '../parts/catalog';
 import { blColours, catalogMatch, partOptions, resolveLine, type BlColour, type CheckReason, type CheckStatus, type Override, type PartOption } from '../parts/check';
 import { BRICKLINK_TO_LDRAW } from '../parts/colors';
 import { lineKey } from '../parts/colour-choice';
-import { quickEstimateRows, type Estimate, type LinePrice } from '../parts/estimate';
+import { quickEstimateRows, type CalcContext, type Estimate, type LinePrice } from '../parts/estimate';
 import { PRICE_BASIS, type PriceBasis } from '../parts/estimate-basis-config';
 import { fxRates } from '../parts/market';
 import { buildThis } from './parts';
@@ -65,12 +65,13 @@ export const estimateLines = (lines: ExportLine[], plan: PricePlan = DEFAULT_PLA
 
 export type CostEstimate = Estimate & { krw: { rate: number; date: string | null; from: 'ecb' | 'builtin' } | null };
 /** 어림값 (PT04): USD 그대로, 한국어 화면이 쓸 원화 환율(구매 계획과 같은 ECB 환율)을 곁들인다. 캐시된 시세만 — 화면을 여는 것이 BrickLink를 부르지 않는다 */
-export async function costEstimate(lines: ExportLine[], plan: PricePlan = DEFAULT_PLAN): Promise<CostEstimate> {
-  return (await costEstimateRows(lines, PRICE_BASIS.default, plan)).estimate;
+export async function costEstimate(lines: ExportLine[], plan: PricePlan = DEFAULT_PLAN, ctx: CalcContext = {}): Promise<CostEstimate> {
+  return (await costEstimateRows(lines, PRICE_BASIS.default, plan, ctx)).estimate;
 }
 /** costEstimate + 줄마다의 시세 (lines와 같은 순서, Parts 탭 표) */
-export async function costEstimateRows(lines: ExportLine[], basis: PriceBasis = PRICE_BASIS.default, plan: PricePlan = DEFAULT_PLAN): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {
-  const { estimate: e, rows } = await quickEstimateRows(estimateLines(lines, plan), 'USD', basis);
+export async function costEstimateRows(lines: ExportLine[], basis: PriceBasis = PRICE_BASIS.default, plan: PricePlan = DEFAULT_PLAN, ctx: CalcContext = {}): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {
+  // 작품 전체의 견적 (개인 재고를 뺀 것이 아니다) — 같은 계산 결과를 Studio · 공개 요약이 읽는다. 계획 쪽은 scope: 'plan'으로 부른다
+  const { estimate: e, rows } = await quickEstimateRows(estimateLines(lines, plan), 'USD', basis, { scope: 'work', ...ctx });
   const fx = e.source ? await fxRates(e.source, true) : null;
   return { estimate: { ...e, krw: fx ? { rate: fx.rates.KRW, date: fx.date, from: fx.from } : null }, rows };
 }
@@ -149,7 +150,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
   ]);
   const rgb = new Map(b.lines.map((l) => [lineKey(l.designation, l.color.code), l.color.rgb]));
   const plan = await pricePlanOf(projectId);
-  const { estimate, rows: prices } = await costEstimateRows(lines, basis, plan);
+  const { estimate, rows: prices } = await costEstimateRows(lines, basis, plan, { revisionId });
   const priceOf = new Map(lines.map((l, i) => [l.key, prices[i]!]));
   const out: EditorLine[] = lines.map((l) => {
     const o = overrides.get(l.key); const m = o ? catalogMatch(cat, l.part, l.color) : null;

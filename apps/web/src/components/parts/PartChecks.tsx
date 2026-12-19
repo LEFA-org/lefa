@@ -191,10 +191,21 @@ export function ExportDialog({ open, onClose, projectId, revisionId, title, vers
   );
 }
 
-/** 어림값 한 줄: USD, 한국어 화면이면 원화 어림을 곁들인다 (구매 계획과 같은 ECB 환율) */
+/** 어림값 한 줄: USD, 한국어 화면이면 원화 어림을 곁들인다 (구매 계획과 같은 ECB 환율). 원화는 반올림하기 전 마이크로 단위 합에 환율을 곱해 마지막에 한 번만 반올림한다 */
 export function usd(t: T, e: CostEstimate): { main: string; krw: string | null } {
   const main = e.total === null ? '—' : money(e.total, 'USD', t.locale);
-  return { main, krw: t.locale === 'ko' && e.total !== null && e.krw ? money(e.total * e.krw.rate, 'KRW', t.locale) : null };
+  const exact = e.calc.pricedSubtotalMicro !== null ? e.calc.pricedSubtotalMicro / 1_000_000 : e.total;
+  return { main, krw: t.locale === 'ko' && exact !== null && e.krw ? money(exact * e.krw.rate, 'KRW', t.locale) : null };
+}
+/** 확인하지 못한 수량의 이유를 한 문장으로 (이유별로 한 번씩만 센 수). 없으면 null */
+export function missingText(t: T, m: CostEstimate['calc']['missingByReason']): string | null {
+  const parts = [
+    m.out_of_stock > 0 && t('Short on stock: {n} pieces', { n: t.num(m.out_of_stock) }),
+    m.detail_unconfirmed > 0 && t('Unit prices not confirmed: {n} pieces', { n: t.num(m.detail_unconfirmed) }),
+    m.not_looked_up > 0 && t('Not looked up yet: {n} pieces', { n: t.num(m.not_looked_up) }),
+    m.needs_mapping > 0 && t('Needs a part number or colour: {n} pieces', { n: t.num(m.needs_mapping) }),
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
 }
 export const timeText = (t: T, e: CostEstimate) => e.newest ? (e.oldest && e.oldest.slice(0, 10) !== e.newest.slice(0, 10) ? `${stamp(t, e.oldest)} – ${stamp(t, e.newest)}` : stamp(t, e.newest)) : null;
 const sourceText = (t: T, e: CostEstimate) => (e.source === 'fake' ? t('Sample prices for testing') : t('BrickLink’s current stock'));
@@ -208,7 +219,8 @@ export function EstimatePanel({ open, onClose, e, projectId, revisionId, signedI
       {!e.source ? <p className="lf-caption">{t('Prices aren’t connected yet, so there are no estimates. The parts list and exports still work.')}</p> : (
         <div className="lf-stack" style={{ gap: 20 }}>
           <div className="lf-pc__big">
-            <span className="lf-row" style={{ gap: 10 }}><b className="lf-pc__about">{e.total === null ? t('No prices yet') : t('About {amount}', { amount: v.main })}</b><Tag color="warning">{t('Estimate')}</Tag></span>
+            <span className="lf-row" style={{ gap: 10 }}><b className="lf-pc__about">{e.total === null ? t('No prices yet') : e.calc.fullPartsTotal === null ? t('Prices confirmed: {n}/{m} pieces', { n: t.num(e.calc.pricedQty), m: t.num(e.calc.buyQty) }) : t('About {amount}', { amount: v.main })}</b><Tag color="warning">{e.basis === 'average' ? t('Estimate based on the average price') : t('Estimate')}</Tag></span>
+            {e.total !== null && e.calc.fullPartsTotal === null && <span>{t('Confirmed so far: {amount}', { amount: v.main })}</span>}
             {v.krw && <span>{t('≈ {amount}', { amount: v.krw })}</span>}
             <span className="lf-caption">{t('Not a quote from a seller. Each seller sets their own price.')}</span>
           </div>
@@ -216,7 +228,7 @@ export function EstimatePanel({ open, onClose, e, projectId, revisionId, signedI
             <dt>{t('Currency')}</dt><dd>{v.krw && e.krw ? <>{t('USD, as BrickLink gives it. The won amount is only a guide:')} {rateText(t, 'KRW', e.krw)}</> : t('USD, as BrickLink gives it — no conversion')}</dd>
             {at && <><dt>{t('Prices as of')}</dt><dd>{at} · {sourceText(t, e)}</dd></>}
             <dt>{t('Included')}</dt><dd>{t(e.basis === 'lowest' ? 'Parts only: {n} lines, filling each from the cheapest current listings first.' : 'Parts only: {n} lines at the average price of the current listings.', { n: t.num(e.priced) })}</dd>
-            {e.lines - e.priced > 0 && <><dt>{t('Not counted')}</dt><dd>{t('{n} lines have no price right now. They’re left out of the total, not counted as 0.', { n: t.num(e.lines - e.priced) })}</dd></>}
+            {e.calc.unpricedQty > 0 && <><dt>{t('Pieces without a confirmed price')}</dt><dd>{missingText(t, e.calc.missingByReason)}. {t('They’re left out of the sum, not counted as 0.')}</dd></>}
             <dt>{t('Not included')}</dt><dd>{t('Shipping, seller minimum orders, payment fees and import taxes — Lefa has no data on them.')}</dd>
           </dl>
           {e.hard.length > 0 && (

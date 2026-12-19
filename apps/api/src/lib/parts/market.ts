@@ -82,7 +82,8 @@ export const fakeMarket = {
     const unit = Math.round(krw * RATE[currency] * 100) / 100;
     const lots = Math.max(1, Math.round(qty / 40));
     const out: Quote = { unit: currency === 'KRW' || currency === 'JPY' ? Math.round(unit) : unit, min: Math.round(unit * 0.6 * 100) / 100, qty, lots };
-    return { ...out, ladder: fakeLadder(out, itemId, color, cond) };
+    const ladder = fakeLadder(out, itemId, color, cond);
+    return { ...out, ladder, detail: { status: ladder.length ? 'ok' : 'empty' } };
   },
   colors(itemId: string): { color: number; qty: number }[] { return COMMON_BL.map((c, i) => ({ color: c, qty: Math.round(1000 * (1 - i * 0.1) * (0.5 + seeded(`${itemId}:${c}`))) })).sort((a, b) => b.qty - a.qty); },
 };
@@ -129,7 +130,8 @@ export async function unCall(source: Source): Promise<void> {
  * 모자란 시세를 USD로 물어 캐시에 넣는다. 한도를 넘는 것은 묻지 않는다(skipped). 하나가 실패해도 나머지는 계속한다.
  * onProgress: 물을 때마다 (화면의 "n / m")
  */
-export async function fetchMarket(source: Source, need: { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[]; /** 싼 lot 목록도 받는다 ("최저가" 계산용). 호출이 시세마다 하나 더 든다 */ ladder?: boolean }, onProgress?: (done: number) => Promise<void>): Promise<{ asked: number; skipped: number; failed: number }> {
+export async function fetchMarket(source: Source, need: { colors: string[]; quotes: { itemId: string; blColor: number; cond: Cond }[]; /** 싼 lot 목록도 받는다 ("수량 기준 부품가" 계산용). 호출이 시세마다 하나 더 든다 */ ladder?: boolean }, onProgress?: (done: number) => Promise<void>): Promise<{ asked: number; skipped: number; failed: number; /** 시세는 받았지만 싼 매물 목록을 못 받은 칸 (오류 · 하루 한도) 과 가장 이른 재시도 시각 */ detailFailed: number; detailLimited: number; retryAt: string | null }> {
+  let detailFailed = 0; let detailLimited = 0; let retryAt: string | null = null;
   const jobs: (() => Promise<void>)[] = [
     ...need.colors.map((itemId) => async () => {
       const colors = source === 'fake' ? fakeMarket.colors(itemId) : await knownColors(itemId);
@@ -137,6 +139,14 @@ export async function fetchMarket(source: Source, need: { colors: string[]; quot
     }),
     ...need.quotes.map(({ itemId, blColor, cond }) => async () => {
       const quote = source === 'fake' ? fakeMarket.quote(itemId, blColor, cond, BASE) : await stockQuote(itemId, blColor, cond, BASE, need.ladder ? { ladder: { take: () => takeCall(source), refund: () => unCall(source) } } : {});
+      const status = quote?.detail?.status;
+      if (status === 'failed' || status === 'limited') {
+        if (status === 'failed') detailFailed++; else detailLimited++;
+        const at = quote?.detail?.retryAt; if (at && (!retryAt || at < retryAt)) retryAt = at;
+        // 목록을 못 받았을 때 전에 받아 둔 (아직 신선한) 목록이 있으면 그것을 지우지 않는다 — 이전 견적 유지
+        const [was] = await db.select({ quote: marketQuotes.quote }).from(marketQuotes).where(and(eq(marketQuotes.source, source), eq(marketQuotes.itemId, itemId), eq(marketQuotes.color, blColor), eq(marketQuotes.condition, cond), eq(marketQuotes.currency, BASE), gt(marketQuotes.fetchedAt, new Date(Date.now() - FRESH_MS))));
+        if (was?.quote?.ladder?.length) return;
+      }
       await db.insert(marketQuotes).values({ source, itemId, color: blColor, condition: cond, currency: BASE, quote })
         .onConflictDoUpdate({ target: [marketQuotes.source, marketQuotes.itemId, marketQuotes.color, marketQuotes.condition, marketQuotes.currency], set: { quote, fetchedAt: new Date() } });
     }),
@@ -151,5 +161,5 @@ export async function fetchMarket(source: Source, need: { colors: string[]; quot
       done++; if (onProgress && (done % 10 === 0 || done === jobs.length)) await onProgress(done);
     }
   }));
-  return { asked: done, skipped, failed };
+  return { asked: done, skipped, failed, detailFailed, detailLimited, retryAt };
 }

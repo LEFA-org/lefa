@@ -650,7 +650,7 @@ export const marketQuotes = pgTable('market_quotes', {
   color: integer('color').notNull(),
   condition: text('condition').$type<'N' | 'U'>().notNull(),
   currency: text('currency').notNull(),
-  quote: jsonb('quote').$type<{ unit: number; min: number | null; qty: number; lots: number; ladder?: [number, number][] } | null>(),
+  quote: jsonb('quote').$type<{ unit: number; min: number | null; qty: number; lots: number; ladder?: [number, number][]; detail?: { status: 'ok' | 'empty' | 'failed' | 'limited'; retryAt?: string } } | null>(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.source, t.itemId, t.color, t.condition, t.currency] })]);
 export const marketColors = pgTable('market_colors', {
