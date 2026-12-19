@@ -22,7 +22,19 @@ export function stillModelScene(s: ProjectSnapshot): Scene | null {
 export function stillViewOf(s: ProjectSnapshot): { elevationDeg: number; fill: number } | null {
   const sc = stillModelScene(s); if (!sc) return null;
   const o = sc.cameraTrack.options;
-  return { elevationDeg: o.elevationDeg, fill: o.fill ?? C.fill.initial };
+  return { elevationDeg: pinnedElevation(sc) ?? o.elevationDeg, fill: o.fill ?? C.fill.initial };
+}
+
+/**
+ * 촬영에서 가져온 장면(D30 rebuild)은 카메라가 자세 키프레임 하나로 고정돼 있다 — 그 자세의 고도(도). 키프레임이 없거나 자세가 아니면 null (프리셋이 정한 options.elevationDeg를 쓴다)
+ */
+function pinnedElevation(sc: Scene): number | null {
+  const k = sc.cameraTrack.keyframes.find((x) => x.property === 'pose');
+  if (!k) return null;
+  const p = k.value as { position: readonly number[]; target: readonly number[] };
+  const dx = p.position[0]! - p.target[0]!, dy = p.position[1]! - p.target[1]!, dz = p.position[2]! - p.target[2]!;
+  const d = Math.hypot(dx, dy, dz);
+  return d < 1e-9 ? null : (Math.asin(Math.max(-1, Math.min(1, dy / d))) * 180) / Math.PI;
 }
 
 /** 고도에 가장 가까운 각도 칩 (직접 고친 값이어도 칩 하나는 선택돼 보인다). 같은 거리면 앞(아래쪽) 칩 */
@@ -43,10 +55,12 @@ const clampPct = (pct: number) => clamp(pct, C.fill.minPct, C.fill.maxPct);
  */
 export function setStillView(s: ProjectSnapshot, v: { elevationDeg?: number; fill?: number }): ProjectSnapshot {
   const sc = stillModelScene(s); if (!sc) return s;
-  const o = sc.cameraTrack.options;
+  const pinned = sc.cameraTrack.keyframes.length > 0; // 촬영에서 가져온 고정 자세: 시점을 고치면 그 자세를 풀고 각도 칩 · 크기로 돌아간다 (그때의 고도에서 시작)
+  const o = pinned ? { ...sc.cameraTrack.options, elevationDeg: pinnedElevation(sc) ?? sc.cameraTrack.options.elevationDeg, turnDeg: 0 } : sc.cameraTrack.options;
   const elevationDeg = v.elevationDeg !== undefined && Number.isFinite(v.elevationDeg) ? clamp(v.elevationDeg, -89, 89) : o.elevationDeg;
   const fill = v.fill !== undefined && Number.isFinite(v.fill) ? Math.round(clamp(v.fill, C.fill.minPct / 100, C.fill.maxPct / 100) * 100) / 100 : o.fill;
-  if (elevationDeg === o.elevationDeg && fill === o.fill) return s;
-  const next: Scene = { ...sc, cameraTrack: { ...sc.cameraTrack, options: { ...o, elevationDeg, ...(fill !== undefined ? { fill } : {}) } } };
+  if (!pinned && elevationDeg === o.elevationDeg && fill === o.fill) return s;
+  if (pinned && v.elevationDeg === undefined && v.fill === undefined) return s;
+  const next: Scene = { ...sc, cameraTrack: { preset: pinned ? 'orbit' : sc.cameraTrack.preset, keyframes: pinned ? [] : sc.cameraTrack.keyframes, options: { ...o, elevationDeg, ...(fill !== undefined ? { fill } : { fill: C.fill.initial }) } } };
   return { ...s, scenes: [next] };
 }

@@ -1,0 +1,11 @@
+-- Photo Mode → Media Lab 이미지 (D30 · 0067): media_projects에 촬영 사진 연결(photo_result_id · photo_mode · photo_reason · photo_request_id — 멱등 키) + 분석 이벤트 종류 2개(제약 교체: photo_to_medialab · photo_reshoot_from_editor). 지난 행은 그대로, 더하기만 한다
+ALTER TABLE "analytics_events" DROP CONSTRAINT "analytics_events_kind_check";--> statement-breakpoint
+ALTER TABLE "media_projects" ADD COLUMN "photo_result_id" uuid;--> statement-breakpoint
+ALTER TABLE "media_projects" ADD COLUMN "photo_mode" text;--> statement-breakpoint
+ALTER TABLE "media_projects" ADD COLUMN "photo_reason" text;--> statement-breakpoint
+ALTER TABLE "media_projects" ADD COLUMN "photo_request_id" text;--> statement-breakpoint
+ALTER TABLE "media_projects" ADD CONSTRAINT "media_projects_photo_result_id_photo_results_id_fk" FOREIGN KEY ("photo_result_id") REFERENCES "public"."photo_results"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "media_projects_photo_request_key" ON "media_projects" USING btree ("owner_id","photo_request_id") WHERE "media_projects"."photo_request_id" is not null;--> statement-breakpoint
+CREATE INDEX "media_projects_photo_result_idx" ON "media_projects" USING btree ("photo_result_id");--> statement-breakpoint
+ALTER TABLE "analytics_events" ADD CONSTRAINT "analytics_events_kind_check" CHECK ("analytics_events"."kind" in ('landing_view', 'signup_completed', 'import_completed', 'work_published', 'media_rendered', 'media_downloaded', 'share_clicked', 'external_link_clicked', 'parts_exported', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened', 'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played', 'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived', 'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed', 'photo_to_medialab', 'photo_reshoot_from_editor'));--> statement-breakpoint
+ALTER TABLE "media_projects" ADD CONSTRAINT "media_projects_photo_check" CHECK (("media_projects"."photo_mode" is null or "media_projects"."photo_mode" in ('rebuild', 'backdrop')) and ("media_projects"."photo_reason" is null or "media_projects"."photo_reason" in ('model_changed', 'unavailable', 'not_reproducible')));

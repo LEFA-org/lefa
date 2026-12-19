@@ -2,7 +2,9 @@
 // PHOTO_MODE가 꺼져 있으면 server.ts가 이 모듈을 열지 않는다 (액션도 404). 화면 데이터(목록)는 로더 photo-results
 import { getViewer } from '@api/lib/auth';
 import * as p from '@api/lib/photo-results';
-import { revalidatePath } from '@api/request';
+import * as ip from '@api/lib/photo-image-project';
+import { mediaV2On } from '@api/lib/media-v2';
+import { notFound, revalidatePath } from '@api/request';
 
 export type { ApplyOutcome, DeleteOutcome, PhotoError, PhotoResultView, SaveInput, SaveOutcome } from '@api/lib/photo-results';
 const SIGNED_OUT: p.PhotoError = { error: 'Log in first.', code: 'NOT_FOUND' };
@@ -34,5 +36,29 @@ export async function applyPhotoResults(workId: string, resultIds: string[], as:
   const v = await getViewer(); if (!v) return SIGNED_OUT;
   const r = await p.applyPhotoResults(v.id, workId, resultIds, as, expect === null ? undefined : expect);
   if ('ok' in r && !r.replayed) { revalidatePath(`/studio/projects/${workId}`); revalidatePath(`/projects/${workId}`); }
+  return r;
+}
+
+// ── Photo Mode → Media Lab 이미지 (D30). PHOTO_MODE(이 모듈) + MEDIA_LAB_V2가 둘 다 켜져 있어야 한다 — 하나라도 꺼지면 액션도 404
+export type { CreateImageProjectInput, CreateImageProjectOutcome, PhotoSourceMode, PhotoSourceReason, PhotoSourceSummary, ReplaceProjectPhotoOutcome } from '@api/lib/photo-image-project';
+
+/**
+ * 촬영한 사진으로 Media Lab 이미지 프로젝트를 만든다 (작품 소속). input = { resultId, requestId } — requestId가 같으면 처음 프로젝트(replayed).
+ * 출력 mode: rebuild(같은 설정으로 다시 그린다) · backdrop(원본 PNG를 배경 사진으로 — reason: model_changed · unavailable · not_reproducible). 남의 사진은 NOT_FOUND
+ */
+export async function createImageProject(input: ip.CreateImageProjectInput): Promise<ip.CreateImageProjectOutcome> {
+  if (!mediaV2On()) notFound();
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await ip.createImageProject(v.id, input);
+  if ('ok' in r && !r.replayed) revalidatePath('/studio/media');
+  return r;
+}
+
+/** 편집기의 "다시 촬영"이 끝났을 때: 이 이미지 프로젝트의 사진을 새 촬영 결과로 바꾼다. 글자 · 보정은 그대로, 사진(카메라 · 환경 또는 배경 사진)과 연결만 바뀐다 */
+export async function replaceProjectPhoto(input: { projectId: string; resultId: string }): Promise<ip.ReplaceProjectPhotoOutcome> {
+  if (!mediaV2On()) notFound();
+  const v = await getViewer(); if (!v) return SIGNED_OUT;
+  const r = await ip.replaceProjectPhoto(v.id, input?.projectId, input?.resultId);
+  if ('ok' in r && !r.replayed) revalidatePath('/studio/media');
   return r;
 }

@@ -41,7 +41,7 @@ const NOT_FOUND: ProjectError = { error: 'That project wasn’t found.', code: '
 /** 프로젝트 수 한도 (PROJECTS_MAX). 문장의 {n}은 화면이 채운다 */
 export const PROJECTS_LIMIT: ProjectError = { error: PROJECTS_FULL, code: 'LIMIT' };
 /** 한도에 닿았는지. 트랜잭션 안에서 부르면 같은 사람의 만들기 · 복제를 한 번에 하나씩 세운다 (동시에 와도 한도를 넘지 않게) */
-async function projectsFull(userId: string, x: Exec, lock = false) {
+export async function projectsFull(userId: string, x: Exec, lock = false) {
   if (lock) await x.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`media-projects:${userId}`}, 0))`);
   const [r] = await x.execute(sql`select count(*)::int as n from media_projects where owner_id = ${userId}`) as unknown as { n: number }[];
   return (r?.n ?? 0) >= PROJECTS_MAX;

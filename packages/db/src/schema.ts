@@ -1152,12 +1152,14 @@ export const ANALYTICS_EVENT_KINDS = [
   'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived',
   // Photo Mode (0066 · PRD 6): 창작자 본인이 한 일 — 서버가 일이 끝난 자리에서(result_saved · photo_applied), 브라우저에만 있는 것(나머지 여섯)은 브라우저가. 작품 id만 대상으로, 작품명 · 이미지 내용은 남기지 않는다
   'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed',
+  // Photo Mode → Media Lab 이미지 (0067 · D30): 촬영한 사진으로 이미지 프로젝트를 만들었다 / 편집기에서 다시 촬영해 바꿨다. 서버가 일이 끝난 자리에서 남긴다. 작품 id만 대상으로, 이미지 · 제목 · 작품명은 남기지 않는다
+  'photo_to_medialab', 'photo_reshoot_from_editor',
 ] as const;
 /** Media Lab에서 창작자 본인이 한 일 (내 데이터 내보내기의 mediaLabActivity) */
 export const MEDIA_LAB_EVENT_KINDS = ['media_rendered', 'media_downloaded', 'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
   'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
 /** Photo Mode에서 창작자 본인이 한 일 (내 데이터 내려받기의 photoActivity · 계정 지우기) */
-export const PHOTO_EVENT_KINDS = ['photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
+export const PHOTO_EVENT_KINDS = ['photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed', 'photo_to_medialab', 'photo_reshoot_from_editor'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
 /** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049 · 0051이 이 목록을 쓴다 */
 export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened', 'media_opened', 'preview_played', 'project_reopened'] as const;
 export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
@@ -1375,6 +1377,9 @@ export const MEDIA_PROJECT_ASPECTS = ['9:16', '16:9', '1:1', '4:5'] as const;
 export const MEDIA_PROJECT_MODES = ['quick', 'advanced'] as const;
 /** 프로젝트 종류 (0065): 이미지 = 정지 한 컷, 영상 = 나머지 전부 */
 export const MEDIA_PROJECT_KINDS = ['image', 'video'] as const;
+/** 촬영 사진에서 만든 이미지 프로젝트 (0067 · D30): rebuild = 같은 촬영 설정으로 3D 장면을 다시 그린다, backdrop = 촬영한 PNG를 배경 사진으로 쓴다. reason = backdrop으로 대체된 까닭 */
+export const MEDIA_PHOTO_MODES = ['rebuild', 'backdrop'] as const;
+export const MEDIA_PHOTO_REASONS = ['model_changed', 'unavailable', 'not_reproducible'] as const;
 export const MEDIA_ENTRY_INTENTS = ['cover', 'gallery', 'promo'] as const;
 export const MEDIA_ENTRY_ORIGINS = ['showcase', 'publish', 'media'] as const;
 export type MediaProjectEntry = { intent: (typeof MEDIA_ENTRY_INTENTS)[number]; origin: (typeof MEDIA_ENTRY_ORIGINS)[number] };
@@ -1403,9 +1408,18 @@ export const mediaProjects = pgTable('media_projects', {
   brand: jsonb('brand').$type<unknown>(),
   // 작품에서 들어온 길 (0064 · Studio IA v2): 무엇을 만들러 왔나(intent) · 어느 탭에서 왔나(origin). 버전 비교는 model_revision_id로 한다. null = 작품 밖에서 시작
   entry: jsonb('entry').$type<MediaProjectEntry>(),
+  // 촬영 사진에서 만든 이미지 (0067 · D30): 어느 촬영 결과(photo_results)에서 왔나 · 어떻게 시작했나 · 왜 backdrop인가 · 만들기 요청 id(멱등 키, 주인마다 유일).
+  // 촬영 설정(ShotSnapshot)은 복사하지 않고 photo_results에서 읽는다. 결과를 지우면(작품을 지울 때) 연결만 풀린다 — 쓰는 동안은 deletePhotoResult가 IN_USE로 막는다
+  photoResultId: uuid('photo_result_id').references(() => photoResults.id, { onDelete: 'set null' }),
+  photoMode: text('photo_mode').$type<(typeof MEDIA_PHOTO_MODES)[number]>(),
+  photoReason: text('photo_reason').$type<(typeof MEDIA_PHOTO_REASONS)[number]>(),
+  photoRequestId: text('photo_request_id'),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
+  check('media_projects_photo_check', sql`(${t.photoMode} is null or ${t.photoMode} in (${sql.raw(MEDIA_PHOTO_MODES.map((k) => `'${k}'`).join(', '))})) and (${t.photoReason} is null or ${t.photoReason} in (${sql.raw(MEDIA_PHOTO_REASONS.map((k) => `'${k}'`).join(', '))}))`),
+  uniqueIndex('media_projects_photo_request_key').on(t.ownerId, t.photoRequestId).where(sql`${t.photoRequestId} is not null`),
+  index('media_projects_photo_result_idx').on(t.photoResultId),
   check('media_projects_status_check', sql`${t.status} in (${sql.raw(MEDIA_PROJECT_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   check('media_projects_source_check', sql`${t.sourceKind} in (${sql.raw(MEDIA_PROJECT_SOURCES.map((k) => `'${k}'`).join(', '))})`),
   check('media_projects_aspect_check', sql`${t.aspect} in (${sql.raw(MEDIA_PROJECT_ASPECTS.map((k) => `'${k}'`).join(', '))})`),

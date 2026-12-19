@@ -75,10 +75,10 @@ describe('여러 장 선택 순서', () => {
 });
 
 describe('사용 위치 · 모델 버전', () => {
-  const none = { cover: false, gallery: false, publishedCover: false, publishedGallery: false, edited: false };
+  const none = { cover: false, gallery: false, publishedCover: false, publishedGallery: false, edited: false, imageProject: false };
   it('아무 데서도 안 쓰면 isUsed false', () => { expect(isUsed(none)).toBe(false); for (const k of Object.keys(none)) expect(isUsed({ ...none, [k]: true })).toBe(true); });
   it('사용 줄: 대표 · 갤러리 자리 / 공개본에만', () => {
-    expect(useLine({ ...none, cover: true, gallery: true }, 'c', ['c', 'a'])).toEqual({ cover: true, galleryPos: 1, onlyPublished: false, edited: false });
+    expect(useLine({ ...none, cover: true, gallery: true }, 'c', ['c', 'a'])).toEqual({ cover: true, galleryPos: 1, onlyPublished: false, edited: false, imageProject: false });
     expect(useLine({ ...none, gallery: true }, 'a', ['c', 'a'])).toMatchObject({ cover: false, galleryPos: 2 });
     expect(useLine({ ...none, publishedGallery: true }, 'a', ['c'])).toMatchObject({ galleryPos: null, onlyPublished: true });
   });
