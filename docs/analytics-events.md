@@ -209,8 +209,8 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S
 
 ## Photo Mode (0066 · PRD 6)
 
-코드: `lib/photo-events.ts`(브라우저 본문 검사 · 보충 한 줄), `lib/photo-results.ts`(저장 · 작품에 쓰기에서 서버가 남김). 종류는 `schema.ts`의 `PHOTO_EVENT_KINDS` (DB `CHECK`는 0066에서 33가지로 바꿨다).
-모두 **창작자 본인의 일**: `owner_id` = 본인, target = 본인 작품(`project`) 하나. 방문자 이벤트 규칙(본인 제외)은 쓰지 않고, 봇 · 헤드리스는 세지 않는다. `PHOTO_MODE`가 꺼져 있으면 브라우저가 보내는 여섯 가지는 400이다. **원본 파일 · 이미지 내용 · 작품명 · 촬영 설정은 남기지 않는다.**
+코드: `lib/photo-events.ts`(브라우저 본문 검사 · 보충 한 줄), `lib/photo-results.ts`(저장 · 작품에 쓰기에서 서버가 남김). 종류는 `schema.ts`의 `PHOTO_EVENT_KINDS` (DB `CHECK`는 0066에서 33가지로, 0067에서 35가지로 바꿨다).
+모두 **창작자 본인의 일**: `owner_id` = 본인, target = 본인 작품(`project`) 하나. 방문자 이벤트 규칙(본인 제외)은 쓰지 않고, 봇 · 헤드리스는 세지 않는다. `PHOTO_MODE`가 꺼져 있으면 브라우저가 보내는 여섯 가지는 400이다. `photo_to_medialab` · `photo_reshoot_from_editor`는 서버만 남기고(브라우저가 보내면 400), `PHOTO_MODE`와 `MEDIA_LAB_V2`가 모두 켜져야 생긴다. target은 본인 작품 하나이고 프로젝트 id · 사진 · 제목은 남기지 않는다. **원본 파일 · 이미지 내용 · 작품명 · 촬영 설정은 남기지 않는다.**
 
 | kind | 누가 · 어디서 | 브라우저 | `detail` |
 | --- | --- | --- | --- |
@@ -220,9 +220,11 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S
 | `render_finished` | PNG 만들기가 끝났다 (걸린 시간 · 기기 등급 · 부품 수 구간) — `client` 기기 · 브라우저 묶음도 남긴다 | 예 | 선택 |
 | `result_saved` | 계정에 비공개로 저장했다 (`savePhotoResult`, 같은 요청 id를 다시 보낸 것은 세지 않는다) | 아니오 | 출력 크기 `2048x1152` |
 | `photo_applied` | 작품에 썼다 (`applyPhotoResults`, 이미 적용된 두 번째 요청은 세지 않는다) | 아니오 | `cover` · `gallery` |
+| `photo_to_medialab` | 촬영한 사진으로 Media Lab 이미지 프로젝트를 만들었다 (`createImageProject`, 같은 요청 id를 다시 보낸 것은 세지 않는다) — D30 | 아니오 | `rebuild` · `backdrop.model_changed` · `backdrop.unavailable` · `backdrop.not_reproducible` |
+| `photo_reshoot_from_editor` | 이미지 편집기의 "다시 촬영"으로 사진을 바꿨다 (`replaceProjectPhoto`, 같은 사진이면 세지 않는다) — D30 | 아니오 | 위와 같다 |
 | `photo_downloaded` | 파일로 내려받았다 | 예 | 선택 |
 | `photo_failed` | 실패했다 — `client` 기록 | 예 | 선택 (단계 + 오류 코드) |
 
 - 보충(`detail`)은 정해 둔 낱말만 점으로 이어 한 줄로 만든다: `단계.ms걸린시간.기기등급.부품수구간.오류코드` — 단계 `open|composition|render|save|apply|download`, 걸린 시간은 100ms로 반올림(`ms2400`), 기기 등급 `low|mid|high`, 부품 수 `lt100|100-999|1000-4999|5000plus`, 오류 코드는 `[a-z0-9_]{1,24}`. 그 밖의 필드 · 값은 400.
 - 브라우저가 보내는 여섯은 로그인한 사람, 작품은 본인 것일 때만 (아니면 받은 척 204). 요청 한도는 `LIMITS.eventsPerIp`.
-- **내 데이터 내려받기**: `photoResults`(촬영 설정 · 모델 버전 · 크기 · 파일) · `photoActivity`(종류 · 날 · 보충 · 기기 묶음). **계정 지우기**: `photo_results`와 이 종류들을 직접 지운다 (계정은 지운 표시만 남아 FK cascade가 돌지 않는다).
+- **내 데이터 내려받기**: `photoResults`(촬영 설정 · 모델 버전 · 크기 · 파일) · `photoActivity`(종류 · 날 · 보충 · 기기 묶음). **계정 지우기**: `photo_results`와 이 종류들을 직접 지운다 (촬영 → 이미지 프로젝트 연결 정보 `photo_result_id` · `photo_mode` · `photo_reason`은 `media_projects` 줄과 함께 내려받기 `mediaProjects`에 들어 있고 프로젝트와 함께 지워진다) (계정은 지운 표시만 남아 FK cascade가 돌지 않는다).

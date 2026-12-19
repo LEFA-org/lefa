@@ -91,13 +91,13 @@ export function moveSelected(order: readonly string[], id: string, dir: -1 | 1):
 export const keepSelected = (order: readonly string[], ids: ReadonlySet<string>): string[] => order.filter((x) => ids.has(x));
 
 // ── S5 · 카드 · 옆 패널이 읽는 상태
-export type UsedIn = { cover: boolean; gallery: boolean; publishedCover: boolean; publishedGallery: boolean; edited: boolean };
-export const isUsed = (u: UsedIn): boolean => u.cover || u.gallery || u.publishedCover || u.publishedGallery || u.edited;
+export type UsedIn = { cover: boolean; gallery: boolean; publishedCover: boolean; publishedGallery: boolean; edited: boolean; /** Media Lab 이미지 프로젝트가 쓴다 (D30) */ imageProject: boolean };
+export const isUsed = (u: UsedIn): boolean => u.cover || u.gallery || u.publishedCover || u.publishedGallery || u.edited || u.imageProject;
 /** 사용 위치 한 줄의 재료 — 문장은 화면이 만든다 (ko · ja) */
-export type UseLine = { cover: boolean; galleryPos: number | null; onlyPublished: boolean; edited: boolean };
+export type UseLine = { cover: boolean; galleryPos: number | null; onlyPublished: boolean; edited: boolean; imageProject: boolean };
 export function useLine(u: UsedIn, mediaId: string | null, galleryIds: readonly string[]): UseLine {
   const i = mediaId ? galleryIds.indexOf(mediaId) : -1;
-  return { cover: u.cover, galleryPos: i >= 0 ? i + 1 : null, onlyPublished: !u.cover && !u.gallery && (u.publishedCover || u.publishedGallery), edited: u.edited };
+  return { cover: u.cover, galleryPos: i >= 0 ? i + 1 : null, onlyPublished: !u.cover && !u.gallery && (u.publishedCover || u.publishedGallery), edited: u.edited, imageProject: u.imageProject };
 }
 /** 모델 버전 표시: 이전 버전이면 old */
 export type VersionNote = { kind: 'current'; n: number } | { kind: 'old'; n: number; current: number | null } | { kind: 'unknown' };
