@@ -24,7 +24,7 @@ export const studioPartsPrice: Catalog = {
   'Not priced yet. Calculate the prices to see it.': '아직 시세를 안 찾았어요. 가격을 계산하면 보여요.',
   'Hard to find: {lots} sellers have {qty}': '구하기 어려워요: 판매자 {lots}명이 {qty}개 보유',
   'Hard to find: no seller right now': '구하기 어려워요: 지금 파는 곳이 없어요',
-  'Lefa doesn’t sell parts. The cost is an estimate for the parts only — shipping, fees and taxes aren’t included.': '레파는 부품을 팔지 않아요. 비용은 부품 값만 어림한 것이고, 배송비 · 수수료 · 세금은 빠져 있어요.',
+  'Lefa doesn’t sell parts. The cost is an estimate for the parts only — shipping, fees and taxes aren’t included.': '레파는 부품을 팔지 않아요. 비용은 부품 값만 어림한 것이고, 배송비, 수수료, 세금은 빠져 있어요.',
   'Changes to this list · {n}': '이 목록의 변경 · {n}',
   'Show the changes to this list': '이 목록의 변경 보기',
   // 서버(estimateWorkCost)가 돌려주는 문구
