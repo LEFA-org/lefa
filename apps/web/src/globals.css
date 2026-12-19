@@ -12,7 +12,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ── 헤더 */
 .lf-header { position: sticky; top: 0; z-index: 20; background: var(--color-bg-canvas); border-bottom: 1px solid var(--color-border-subtle); }
-.lf-header__bar { max-width: 1200px; margin: 0 auto; height: 64px; padding: 0 16px; display: grid; grid-template-columns: auto minmax(0, 400px) 1fr; align-items: center; gap: 16px; }
+.lf-header__bar { max-width: 1200px; margin: 0 auto; height: 64px; padding: 0 16px; display: grid; grid-template-columns: 1fr minmax(0, 400px) 1fr; align-items: center; gap: 16px; }
 .lf-header__left, .lf-header__right { display: flex; align-items: center; gap: 4px; }
 .lf-header__right { justify-content: flex-end; }
 .lf-header__left { gap: 16px; }
