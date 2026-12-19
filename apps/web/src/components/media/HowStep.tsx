@@ -1,6 +1,6 @@
 // New media › Image › "어떻게 만들까요?" (D30 A1 · A2 · M1): 고른 3D 작품을 "지금 화면 그대로" 이미지 편집기로 보낼지, "3D 모델을 직접 촬영"(Photo Mode)할지.
 // PHOTO_MODE · MEDIA_LAB_V2가 둘 다 켜져 있고 3D 모델이 있는 작품일 때만 NewProject가 이 단계를 연다. 촬영을 고르면 같은 촬영 화면(origin=media)으로 간다.
-import { ArrowRight, Box, Camera, Check, Image as ImageIcon } from 'lucide-react';
+import { ArrowRight, Box, Camera, Check, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import type { RefObject } from 'react';
 import { Button } from 'ultima-ds';
 import { useT, type T } from '@/lib/i18n';
@@ -48,8 +48,8 @@ export function HowStep({ work, how, onHow, heading, onBack, onChangeWork, onCur
               <span className="lf-mhow__img" aria-hidden>{work.cover ? <img src={work.cover} alt="" /> : <Box size={28} />}</span>
               <span className="lf-mhow__txt">
                 <span className="lf-mhow__name"><span aria-hidden><c.icon size={18} /></span>{c.name}</span>
-                <span>{c.desc}</span>
-                <span className="lf-mhow__next"><span>{t('Next steps')}</span>{c.next.map((n, i) => <span key={i} className="lf-mhow__chip">{n}</span>)}</span>
+                <span className="lf-mhow__desc">{c.desc}</span>
+                <span className="lf-mhow__next"><span>{t('Next steps')}</span>{c.next.map((n, i) => <span key={i} className="lf-mhow__stepchip">{i > 0 && <ChevronRight size={12} aria-hidden />}<span className="lf-mhow__chip">{n}</span></span>)}</span>
               </span>
               <span className="lf-mhow__radio" aria-hidden>{how === c.id && <Check size={14} />}</span>
             </label>
