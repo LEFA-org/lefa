@@ -1,11 +1,16 @@
 // 부품 확인 (S3 · PT02): 작품의 부품 줄마다 창작자가 BrickLink 번호 · 색을 정하거나 되돌린다. 작품의 주인만 — 모델 파일 · BOM은 건드리지 않는다
 import { and, eq } from 'drizzle-orm';
-import { revalidatePath } from '@api/request';
+import { notFound, revalidatePath } from '@api/request';
 import { partOverrideEvents, partOverrides, projects } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
+import { rateLimited } from '@api/lib/limits';
 import { catalog } from '@api/lib/parts/catalog';
 import { BL_COLOURS, BL_ITEM, catalogMatch } from '@api/lib/parts/check';
+import { quickEstimate } from '@api/lib/parts/estimate';
+import { ESTIMATE_LOOKUP } from '@api/lib/parts/estimate-lookup-config';
+import { lookupWorkPrices } from '@api/lib/parts/estimate-lookup';
+import { checkedLines, estimateLines } from '@api/lib/queries/part-checks';
 import { bom } from '@api/lib/queries/project';
 import { dismissRefusedSync as dismissRefused } from '@api/lib/refused-syncs';
 
@@ -68,4 +73,34 @@ export async function dismissRefusedSync(projectId: string): Promise<CheckState>
   await dismissRefused(v.id, projectId);
   revalidatePath(`/studio/projects/${projectId}`);
   return { ok: true };
+}
+
+/** 값을 아는 줄 · 값을 모르는 줄(파는 곳이 없거나 아직 못 본 줄) · 구하기 어려운 줄. asked = 이번에 BrickLink에 물은 수, left = 한 번에 묻는 수를 넘어 다음으로 미룬 줄 */
+export type EstimateCounts = { priced: number; unpriced: number; hard: number; asked: number; left: number };
+export type EstimateState = { ok?: boolean; error?: string; message?: string; reason?: 'budget' | 'rate' | 'unavailable' | 'failed'; /** 오늘 한도가 도중에 끝나 일부만 물었다 */ partial?: true; counts?: EstimateCounts } | undefined;
+
+/**
+ * 예상 비용 계산하기 (D32): 이 작품의 지금 버전 줄마다 BrickLink 시세를 물어 캐시에 넣는다 — 값은 Parts 탭 · 작품 페이지가 캐시에서 읽는다.
+ * 주인만(남은 404), 지금 버전만, 작품마다 속도 제한(estimate-lookup-config), BrickLink 하루 한도가 끝나면 묻지 않고 전에 저장한 시세 그대로.
+ * 도중에 또 누르면 같은 조회를 기다린다(새로 묻지 않는다). 새 개인정보를 저장하지 않는다
+ */
+export async function estimateWorkCost(projectId: string, revisionId: string): Promise<EstimateState> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  const w = await ownWork(v.id, projectId); if (!w) notFound();
+  if (!w.rev || w.rev !== revisionId) return { error: 'This version isn’t the current one. Reload the page.' };
+  const parts = await bom(w.rev).catch(() => null);
+  if (!parts) return { error: 'The parts list isn’t ready.' };
+  const { lines } = await checkedLines(projectId, parts.lines);
+  const est = estimateLines(lines);
+  const { perProject } = ESTIMATE_LOOKUP;
+  const r = await lookupWorkPrices(projectId, est, async () => !(await rateLimited(`estimate:${projectId}`, perProject.limit, perProject.windowMs))).result;
+  const e = await quickEstimate(est, 'USD');
+  const counts: EstimateCounts = { priced: e.priced, unpriced: e.noStock + e.unknown, hard: e.hard.length, asked: r.asked, left: r.left };
+  if (!r.source) return { error: 'Prices aren’t available right now.', reason: 'unavailable', counts };
+  if (r.limited) return { error: 'You calculated this a moment ago. Try again in a while.', reason: 'rate', counts };
+  if (r.asked === 0 && r.skipped > 0) return { error: 'Today’s BrickLink price lookups are used up. The estimate keeps the prices saved earlier.', reason: 'budget', counts };
+  if (r.asked > 0 && r.failed === r.asked) return { error: 'Couldn’t reach BrickLink. The estimate keeps the prices saved earlier.', reason: 'failed', counts };
+  done(projectId);
+  const partial = r.skipped > 0;
+  return { ok: true, ...(partial ? { partial: true as const } : {}), message: r.asked === 0 ? 'Prices are already up to date.' : partial ? 'Part of the prices were updated. Today’s BrickLink limit ran out.' : 'Prices updated.', counts };
 }
