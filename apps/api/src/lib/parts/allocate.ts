@@ -42,7 +42,7 @@ export type AllocResult = {
   requiredQty: number; pricedQty: number; unpricedQty: number; missingByReason: MissingByReason;
   /** 값을 확인한 수량의 합계 (마이크로) — 확인한 것이 없으면 null (0이 아니다) */
   subtotalMicro: number | null;
-  /** 전량을 확인했을 때만 (미확인이 남으면 null) */
+  /** 전량을 확인했을 때만 (미확인이 남으면 null). 살 것이 없으면(requiredQty 0) 0 — 보유 완료와 미조회(null)를 가른다 */
   fullTotalMicro: number | null;
 };
 
@@ -165,7 +165,7 @@ export function allocateFromLots(demands: AllocDemand[], quote: Market['quote'],
   const pricedQty = lines.reduce((t, l) => t + l.pricedQty, 0);
   const unpricedQty = requiredQty - pricedQty;
   const subtotal = lines.reduce((t, l) => t + (l.costMicro ?? 0), 0);
-  return { lines, groups: [...groups.values()], requiredQty, pricedQty, unpricedQty, missingByReason, subtotalMicro: pricedQty > 0 ? subtotal : null, fullTotalMicro: unpricedQty === 0 && requiredQty > 0 ? subtotal : null };
+  return { lines, groups: [...groups.values()], requiredQty, pricedQty, unpricedQty, missingByReason, subtotalMicro: pricedQty > 0 ? subtotal : null, fullTotalMicro: unpricedQty === 0 ? subtotal : null };
 }
 
 /** 정수 total을 weights 비례로 (합 = total 보존) — 큰 소수 잔량 순 */

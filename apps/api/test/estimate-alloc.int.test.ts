@@ -56,10 +56,15 @@ describe.skipIf(!url)('estimate allocation', () => {
     expect(e.total).toBe(2.1); expect(rows[0]!.unit).toBe(0.0021); expect(rows[0]!.subtotal).toBe(2.1);
   });
 
-  it('T12: nothing looked up has no total; a line nobody has to buy is zero pieces (not "unknown")', async () => {
-    const { estimate: e } = await est.quickEstimateRows([line(7)], 'USD', 'lowest');
-    expect(e.total).toBeNull(); expect(e.unknown).toBe(1);
-    const none = await est.quickEstimateRows([], 'USD', 'lowest');
-    expect(none.estimate.total).toBeNull(); expect(none.estimate.pieces).toBe(0);
+  it('T12: everything owned is 0 and “nothing to buy”; nothing looked up is no total and unconfirmed — the two are never shown the same way', async () => {
+    const owned = await est.quickEstimateRows([], 'USD', 'lowest', { ownedQty: 12 });
+    expect(owned.estimate.calc).toMatchObject({ buyQty: 0, ownedQty: 12, requiredQty: 12, unpricedQty: 0, fullPartsTotal: 0, pricedSubtotal: 0 });
+    expect(owned.estimate.total).toBe(0);
+    const unknown = await est.quickEstimateRows([line(7)], 'USD', 'lowest', { ownedQty: 5 });
+    expect(unknown.estimate.total).toBeNull(); expect(unknown.estimate.unknown).toBe(1);
+    expect(unknown.estimate.calc).toMatchObject({ buyQty: 7, unpricedQty: 7, fullPartsTotal: null, pricedSubtotal: null });
+    expect(unknown.estimate.calc.missingByReason.not_looked_up).toBe(7);
+    const none = await est.quickEstimateRows([], 'USD', 'lowest'); // 줄도 보유도 없다 — 보유 완료가 아니다
+    expect(none.estimate.total).toBeNull(); expect(none.estimate.calc.fullPartsTotal).toBeNull(); expect(none.estimate.pieces).toBe(0);
   });
 });

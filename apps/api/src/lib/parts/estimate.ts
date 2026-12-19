@@ -144,7 +144,9 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
     };
   });
   const order = { unavailable: 0, rare: 1, scarce: 2 } as const; hard.sort((a, b) => order[a.rarity] - order[b.rarity]);
-  e.total = r.pricedQty > 0 ? settled.total : null;
+  // 살 것이 없고 보유로 채웠으면 0원(보유 완료). 줄도 보유도 없는 것(알 수 없음)과, 살 것이 있는데 값을 못 본 것은 null
+  const allOwned = r.requiredQty === 0 && (ctx.ownedQty ?? 0) > 0;
+  e.total = r.pricedQty > 0 ? settled.total : allOwned ? 0 : null;
   if (seen.length) { e.oldest = new Date(Math.min(...seen)).toISOString(); e.newest = new Date(Math.max(...seen)).toISOString(); }
   e.fx = m ? { rate: m.fx.rates[currency], date: m.fx.date, from: m.fx.from } : null;
   const scope = ctx.scope ?? 'lines'; const ownedQty = ctx.ownedQty ?? 0;
@@ -158,7 +160,7 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
     basis, currency,
     requiredQty: r.requiredQty + ownedQty, ownedQty, buyQty: r.requiredQty, pricedQty: r.pricedQty, unpricedQty: r.unpricedQty, missingByReason: r.missingByReason,
     kinds: { total: lines.length, priced: kindsPriced, unpriced: lines.length - kindsPriced },
-    pricedSubtotal: e.total, fullPartsTotal: r.unpricedQty === 0 && r.requiredQty > 0 ? e.total : null, pricedSubtotalMicro: r.subtotalMicro,
+    pricedSubtotal: e.total, fullPartsTotal: allOwned ? 0 : r.unpricedQty === 0 && r.requiredQty > 0 ? e.total : null, pricedSubtotalMicro: allOwned ? 0 : r.subtotalMicro,
     shippingStatus: 'not_included', landedTotal: null,
     quoteOldestAt: e.oldest, quoteNewestAt: e.newest,
     fxRate: e.fx?.rate ?? null, fxDate: e.fx?.date ?? null, fxSource: e.fx?.from ?? null,
