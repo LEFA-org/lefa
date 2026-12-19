@@ -135,7 +135,9 @@ export default {
     const sheet = m.getByTestId('fewest-drawer'); await sheet.waitFor(); await settle(m);
     expect(await sheet.getAttribute('role') === 'dialog' && await sheet.getAttribute('aria-modal') === 'true', 'the phone drawer is not a modal sheet');
     const sb = await sheet.boundingBox(); expect(sb && Math.abs(sb.y + sb.height - 844) <= 1 && sb.width >= 389, `the sheet is not at the bottom: ${JSON.stringify(sb)}`);
-    expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), 'the sheet needs scrolling');
+    // 파일 고르기가 들어와 시트가 길어졌다: 화면 92% 안에서 스스로 스크롤하고, 받기 단추는 스크롤하면 닿는다
+    expect(sb.height <= 844 * 0.92 + 1 && await sheet.evaluate((el) => getComputedStyle(el).overflowY === 'auto'), 'the sheet is taller than the screen and does not scroll');
+    await sheet.getByTestId('fewest-xml').scrollIntoViewIfNeeded(); expect(await sheet.getByTestId('fewest-xml').isVisible(), 'the download button is out of reach in the sheet');
     expect(await m.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, 'the open sheet scrolls the page sideways');
     const tiny = await sheet.evaluate((el) => [...el.querySelectorAll('a[href], button')].filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return { s: (x.getAttribute('aria-label') ?? x.textContent ?? '').trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((x) => x.w < 44 || x.h < 44));
     expect(!tiny.length, `targets under 44px in the sheet: ${JSON.stringify(tiny)}`);

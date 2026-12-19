@@ -185,7 +185,7 @@ function Result({ d, plan, currency, settings, onUsed, busy }: { d: D; plan: Pla
             <div className="lf-stack" style={{ gap: 4 }}>
               <span><Tag color="warning">{t('Estimate')}</Tag></span>
               <h2 className="lf-bp__total">{tot.cost !== null ? (tot.complete === false ? t('{amount} confirmed so far', { amount: fmt(tot.cost) }) : t('About {amount} on BrickLink', { amount: fmt(tot.cost) })) : t('{pieces} to buy', { pieces: t.plural(tot.buyPieces, 'piece') })}</h2>
-              {tot.complete === false && (tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0) > 0 && <p className="lf-caption" data-testid="plan-partial">{t('{n} of the pieces to buy are not priced yet. The total above leaves them out.', { n: t.num((tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0)) })}</p>}
+              {tot.complete === false && <p className="lf-caption" data-testid="plan-partial">{(tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0) > 0 ? t('{n} of the pieces to buy are not priced yet. The total above leaves them out.', { n: t.num((tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0)) }) : t('{n} lines have no price yet. The total above leaves them out.', { n: t.num(tot.unpriced) })}</p>}
               <p className="lf-caption">{t('{pieces} to buy', { pieces: t.plural(tot.buyPieces, 'piece') })}{hiddenBuys ? t(', {n} of them hidden inside', { n: t.num(hiddenBuys) }) : ''}{tot.ownedPieces ? ` · ${t('{n} from My parts', { n: t.num(tot.ownedPieces) })}` : ''}</p>
             </div>
             {tot.complete !== false && tot.naive !== null && tot.cost !== null && tot.naive > tot.cost && (

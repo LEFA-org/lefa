@@ -20,4 +20,5 @@ export const studioPartsBuyprep: Catalog = {
   'Together the two files make your purchase list. Importing them with the whole-work file doubles the quantities.': '2つのファイルを合わせると自分の購入リストになります。作品全体のファイルと一緒に取り込むと数量が重複します。',
   '{amount} confirmed so far': '確認済みの金額 {amount}',
   '{n} of the pieces to buy are not priced yet. The total above leaves them out.': '購入するパーツのうち{n}個は、まだ価格を確認できていません。上の金額には含まれていません。',
+  '{n} lines have no price yet. The total above leaves them out.': 'まだ価格のない行が{n}行あります。上の金額には含まれていません。',
 };
