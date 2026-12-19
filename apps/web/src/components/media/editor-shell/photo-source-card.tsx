@@ -47,11 +47,11 @@ export function PhotoSourceCard({ sh }: { sh: Shell }) {
       {ps.workId && (
         <div className="lf-mshot__acts">
           <Button variant="secondary" leadingIcon={<Camera size={14} />} loading={busy} onClick={shootAgain} data-testid="photo-source-reshoot">{t('Shoot again')}</Button>
-          <Button variant="secondary" leadingIcon={<Star size={14} />} onClick={() => setPick(true)} data-testid="photo-source-use">{t('Use on the work')}</Button>
+          {!ps.sampleId && <Button variant="secondary" leadingIcon={<Star size={14} />} onClick={() => setPick(true)} data-testid="photo-source-use">{t('Use on the work')}</Button>}
         </div>
       )}
       <p className="lf-caption">{t('Text and retouching you add stay when you shoot again.')}</p>
-      {ps.workId && <>
+      {ps.workId && !ps.sampleId && <>
         <Dialog open={pick} onOpenChange={setPick} size="sm" title={t('Use on the work')} description={t('Choose how this photo goes on the work. You compare before anything changes.')}
           footer={<Button variant="secondary" onClick={() => setPick(false)}>{t('Cancel')}</Button>}>
           <div className="lf-stack" style={{ gap: 8 }}>

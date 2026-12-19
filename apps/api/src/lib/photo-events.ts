@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { PHOTO_EVENT_KINDS, type AnalyticsEventKind } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
+import { shootable } from './visibility';
 
 /** 브라우저가 보낼 수 있는 Photo Mode 이벤트 (CLIENT_KINDS의 일부) — result_saved · photo_applied는 서버만 */
 export const PHOTO_CLIENT_KINDS = ['photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'photo_downloaded', 'photo_failed'] as const;
@@ -53,6 +54,6 @@ export function parsePhotoClientEvent(body: { kind?: unknown; target?: unknown; 
 
 /** 브라우저가 가리킨 작품이 이 사람의 (보통) 작품인지 */
 export async function ownPhotoWork(userId: string, id: string): Promise<boolean> {
-  const [r] = await db.execute(sql`select 1 from projects where id = ${id} and owner_id = ${userId} and origin is null`) as unknown as unknown[];
+  const [r] = await db.execute(sql`select 1 from projects where id = ${id} and owner_id = ${userId} and ${shootable('projects')}`) as unknown as unknown[];
   return !!r;
 }

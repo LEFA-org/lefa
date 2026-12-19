@@ -1,6 +1,7 @@
 // Photo Mode를 Media Lab 이미지 만들기에서도 쓴다 (D30 · PHOTO_MODE + MEDIA_LAB_V2): New media › Image › 3D 작품 → "어떻게 만들까요?" → 3D 모델을 직접 촬영 → 같은 촬영 화면(origin=media, 화면비 네 가지 · 기본 4:5)
 // → 결과 두 갈래(미디어 랩에서 편집 · 표지로 사용 / 갤러리에 추가) → "미디어 랩에서 편집" → 이미지 편집기의 "3D 촬영에서 가져왔어요" 카드 → 글자를 켜고 다시 촬영 → 글자는 그대로, 사진만 바뀜 → 작품에 사용.
 // 3D 없는 작품 안내 · Studio 촬영 결과에도 같은 "미디어 랩에서 편집" · 표지로 쓴 뒤 결과 화면에 머묾(C4) · axe 라이트 · 다크 · 휴대폰 390px(가로 스크롤 없음 · 터치 44px).
+// Try a sample(공식 샘플 모델)도 같은 "어떻게 만들까요?"를 거쳐 직접 촬영한다 — 샘플은 내 숨은 작품으로 한 번만 가져오고(Studio 목록에 없다), 편집기에 원작자 표기(CC BY)가 그려진다.
 // MEDIA_LAB_V2 또는 PHOTO_MODE가 꺼져 있으면: ?origin=media를 무시하고 옛 촬영 화면 그대로 (미디어 랩 단추 없음), 새 단계 없음
 import { AxeBuilder } from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
@@ -54,6 +55,13 @@ export default {
         await p.getByRole('button', { name: 'Continue' }).click();
         await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached', timeout: 15000 });
         expect(await p.getByTestId('photo-how').count() === 0, 'the how-to-make step shows while Photo Mode is off');
+        // 샘플도 마찬가지: 곧바로 Setup (샘플 복사본도 만들어지지 않는다)
+        await p.goto(`${base}/studio/media/new?kind=image`, { waitUntil: 'networkidle' }); await skipTour(p);
+        await p.locator('label.lf-mwiz__card', { hasText: 'Try a sample' }).click();
+        await p.getByRole('button', { name: 'Continue' }).click();
+        await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached', timeout: 15000 });
+        expect(await p.getByTestId('photo-how').count() === 0, 'the how-to-make step shows for a sample while Photo Mode is off');
+        expect(Number(sqlRun(`select count(*) from projects where origin = 'media_lab' and exists (select 1 from unnest(tags) t where t like 'sample-copy:%')`)) === 0, 'a sample copy was made while Photo Mode is off');
       }
       if (process.env.E2E_PHOTO_MODE !== '0') {
         await p.goto(`${A.url}?tab=showcase&mode=photo&origin=media`);
@@ -198,6 +206,52 @@ export default {
     await p.locator('#se-panel-showcase').waitFor({ state: 'visible', timeout: 15000 });
     expect(await p.getByTestId('photo-mode').count() === 0, 'a work without a 3D model opened the shooting screen');
 
+    // 9b. Try a sample: 같은 "어떻게 만들까요?" → 직접 촬영 → 샘플을 내 숨은 작품으로 가져와 촬영 → 편집기 카드 + 원작자 표기 (CC BY)
+    const me = sqlRun(`select owner_id from projects where id = '${A.id}'`);
+    const copies = () => Number(sqlRun(`select count(*) from projects where owner_id = '${me}' and origin = 'media_lab' and exists (select 1 from unnest(tags) t where t like 'sample-copy:%')`));
+    expect(copies() === 0, 'a sample copy exists before anyone shot a sample');
+    const sampleId = sqlRun(`select pr.id from projects pr join profiles pf on pf.user_id = pr.owner_id where pf.handle = 'samples' and pr.title = 'Gingerbread House' and pr.status = 'published' limit 1`);
+    expect(sampleId.length === 36, 'the seed has no Gingerbread House sample');
+    const openSampleHow = async (page) => {
+      await page.goto(`${base}/studio/media/new?kind=image`, { waitUntil: 'networkidle' }); await skipTour(page);
+      await page.locator('label.lf-mwiz__card', { hasText: 'Try a sample' }).click();
+      await page.locator('label', { hasText: 'Gingerbread House' }).first().click();
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await page.getByTestId('photo-how').waitFor({ timeout: 15000 });
+    };
+    await openSampleHow(p);
+    expect((await p.getByTestId('photo-how-work').innerText()).includes('Gingerbread House') && await p.getByTestId('photo-how-current').isChecked(), 'the sample how step shows the wrong model or default way');
+    expect(copies() === 0, 'opening the how step already copied the sample');
+    await shot(p, 'sample-how'); await axe(p, 'sample how light', '[data-testid=photo-how]');
+    await p.getByTestId('photo-how-shoot').check({ force: true });
+    await p.getByTestId('photo-how-start').click();
+    await p.waitForURL(/mode=photo&origin=media/, { timeout: 30000 });
+    await stage(p);
+    expect(copies() === 1, `the sample was not copied once (${copies()})`);
+    await p.getByTestId('photo-shutter').click(); await phase(p, 'saved');
+    expect(await p.getByTestId('photo-edit-medialab').isEnabled() && await p.getByTestId('photo-use-cover').count() === 0 && await p.getByTestId('photo-add-gallery').count() === 0, 'the sample result offers work buttons or lacks Edit in Media Lab');
+    await shot(p, 'sample-result'); await axe(p, 'sample result light', '[data-testid=photo-result]');
+    // ← 는 샘플의 "어떻게 만들까요?"로
+    await p.getByTestId('photo-back-link').click();
+    await p.waitForURL(/\/studio\/media\/new\?.*source=sample.*how=1/, { timeout: 15000 });
+    await p.getByTestId('photo-how').waitFor();
+    expect((await p.getByTestId('photo-how-work').innerText()).includes('Gingerbread House'), 'going back from a sample shot lost the sample');
+    await p.getByTestId('photo-how-shoot').check({ force: true }); await p.getByTestId('photo-how-start').click(); await stage(p);
+    expect(copies() === 1, 'shooting the same sample again made another copy');
+    await p.getByTestId('photo-shutter').click(); await phase(p, 'saved');
+    await p.getByTestId('photo-edit-medialab').click();
+    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit/, { timeout: 60000 });
+    const sampleProject = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+    await p.getByTestId('image-layers').waitFor({ timeout: 30000 }); await skipTour(p);
+    const sc = p.getByTestId('photo-source-card'); await sc.waitFor({ timeout: 15000 });
+    expect(await p.getByTestId('photo-source-reshoot').isVisible() && await p.getByTestId('photo-source-use').count() === 0, 'the sample card lacks Shoot again or still offers Use on the work');
+    expect(await p.getByTestId('credit-line').first().innerText() === 'Model: Orion Pobursky · CC BY 2.0', 'the sample credit line is missing in the editor');
+    expect(sqlRun(`select count(*) from media_project_assets where project_id = '${sampleProject}' and kind = 'model' and meta->>'sample' = 'true'`) === '1', 'the project’s model file is not marked as a sample');
+    await shot(p, 'sample-editor'); await axe(p, 'sample editor card light', '[data-testid=photo-source-card]');
+    // 숨은 작품은 Studio 목록에 없다
+    await p.goto(`${base}/studio/projects`, { waitUntil: 'networkidle' }); await skipTour(p);
+    expect(await p.getByText('Gingerbread House', { exact: true }).count() === 0, 'the sample copy shows in the Studio work list');
+
     // 10. 다크
     await p.context().addCookies([{ name: 'lefa_theme', value: 'dark', url: base }]);
     await p.goto(`${base}/studio/media/new?kind=image&source=work&work=${A.id}&how=1`, { waitUntil: 'networkidle' }); await skipTour(p);
@@ -216,6 +270,12 @@ export default {
       await noScroll(mp, 'how phone'); await shot(mp, 'how-m');
       const tg = await mp.evaluate(() => [...document.querySelectorAll('[data-testid=photo-how] button, [data-testid=photo-how] label.lf-mhow__card')].map((e) => { const r = e.getBoundingClientRect(); return { n: e.getAttribute('data-testid') ?? e.textContent.trim().slice(0, 18), w: r.width, h: r.height }; }).filter((x) => x.w < 43.5 || x.h < 43.5));
       expect(tg.length === 0, `how phone: touch targets under 44px: ${JSON.stringify(tg)}`);
+      // 샘플의 같은 단계도 휴대폰에서 가로 스크롤 없이 (샘플 id는 시드 것)
+      await mp.goto(`${base}/studio/media/new?kind=image&source=sample&sample=${sampleId}&how=1`, { waitUntil: 'networkidle' }); await skipTour(mp);
+      await mp.getByTestId('photo-how').waitFor();
+      await noScroll(mp, 'sample how phone'); await shot(mp, 'sample-how-m');
+      await mp.goto(`${base}/studio/media/new?kind=image&source=work&work=${A.id}&how=1`, { waitUntil: 'networkidle' }); await skipTour(mp);
+      await mp.getByTestId('photo-how').waitFor();
       await mp.getByTestId('photo-how-shoot').check({ force: true });
       await mp.getByTestId('photo-how-start').click();
       await mp.waitForSelector('[data-testid=photo-mode][data-state=ready]', { timeout: 60000 });

@@ -31,7 +31,10 @@ export function parseEntry(sp: { get(k: string): string | null }, mediaOn: boole
 export const shootUrl = (workId: string, editProject?: string | null): string =>
   `/studio/projects/${workId}?tab=showcase&mode=photo&origin=media${editProject ? `&edit=${editProject}` : ''}`;
 /** New media › Image의 "어떻게 만들까요?" 단계 (고른 작품이 그대로 남는다) */
-export const howUrl = (workId: string): string => `/studio/media/new?kind=image&source=work&work=${workId}&how=1`;
+export const howUrl = (workId: string, sampleId?: string | null): string =>
+  sampleId ? `/studio/media/new?kind=image&source=sample&sample=${sampleId}&how=1` : `/studio/media/new?kind=image&source=work&work=${workId}&how=1`;
+/** 샘플 모델을 찍으려고 가져온 숨은 작품(tags의 `sample-copy:<샘플 작품 id>` — api visibility SAMPLE_COPY_TAG)이면 그 샘플 id */
+export const sampleOfTags = (tags: readonly string[]): string | null => { const t = tags.find((x) => x.startsWith('sample-copy:')); return t ? t.slice('sample-copy:'.length) : null; };
 export const editorUrl = (projectId: string): string => `/studio/media/projects/${projectId}/edit`;
 
 /** 이미지 편집기 카드가 읽는 요약 · 대체 이유: 서버(로더 photoSource)와 같은 타입 */

@@ -21,7 +21,7 @@ export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], asp
   return {
     format: textFormatter(makeT(locale)), // 화면 언어로 — 미리보기와 같은 글자
     snapshot: view,
-    assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId, credit: a.credit ?? null })),
+    assets: assets.map((a) => ({ id: a.id, kind: a.kind, url: a.url, revisionId: a.revisionId, credit: a.credit ?? null, ...(a.creditOnly ? { creditOnly: true } : {}) })),
     fps: v2.fps, frames: v2.frames, seconds: v2.seconds, still: v2.frame,
     // Photo carousel (P3): 서버가 얼린 설정이 "장면마다 한 장"이면 슬라이드 프레임을 같은 순수 함수로 (미리보기의 슬라이드 이동과 같은 프레임)
     ...(v2.carousel ? { carousel: carouselSlides(view, v2.carousel.slides).slides.map((x) => x.frame) } : {}),

@@ -34,7 +34,8 @@ import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
 import { KindStep } from '@/components/media/KindStep';
-import { HowStep, type How } from '@/components/media/HowStep';
+import { HowStep, howWorkLine, type How, type HowSubject } from '@/components/media/HowStep';
+import { adoptSample } from '@/actions/photo-results';
 import { useRoot } from '@/lib/root';
 import { shootUrl } from '@/lib/photo-ml';
 import type { BrandPreset } from '@api/lib/media-brands';
@@ -93,8 +94,10 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const viaEntry = !!entry && source === 'work' && workId === entry.workId;
   // 이미지 + 3D 모델이 있는 작품이면 Source 다음에 "어떻게 만들까요?" (D30 A1 · A2): 지금 화면 그대로 / 3D 모델을 직접 촬영. ?how=1로 바로 열 수 있다 (촬영 화면의 ← 가 돌아오는 곳)
   const [how, setHow] = useState<How>(sp.get('how') === '1' ? 'shoot' : 'current');
-  const [howOpen, setHowOpen] = useState(() => sp.get('how') === '1' && photoMl && !entry && sp.get('source') === 'work' && works.some((w) => w.id === sp.get('work')?.toLowerCase() && w.model === 'ready'));
-  const [sampleId, setSampleId] = useState<string | null>(samples[0]?.id ?? null);
+  const sampleParam = sp.get('sample')?.toLowerCase(); // ?source=sample&sample=<샘플>&how=1 (샘플을 찍다가 ←로 돌아오는 곳)
+  const [howOpen, setHowOpen] = useState(() => sp.get('how') === '1' && photoMl && !entry
+    && (sp.get('source') === 'work' ? works.some((w) => w.id === sp.get('work')?.toLowerCase() && w.model === 'ready') : sp.get('source') === 'sample' && samples.some((s) => s.id === sampleParam)));
+  const [sampleId, setSampleId] = useState<string | null>(samples.find((s) => s.id === sampleParam)?.id ?? samples[0]?.id ?? null);
   // Build Log 사진 (작품을 고르면 읽는다 — 늦게 온 옛 응답은 버린다). 처음에는 한도까지 모두 고른 상태 · 한도 밖은 잠긴다
   const [log, setLog] = useState<BuildLog>({ state: 'idle' }); const [picked, setPicked] = useState<string[]>([]); const [logTry, setLogTry] = useState(0);
   // ?log=1 (작품 페이지의 "Make a progress video"): Source 단계를 건너뛰고 Setup부터. 이 작품에 Build Log 사진이 없으면 Source 단계로 돌아온다
@@ -142,7 +145,20 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   useEffect(() => { setOnly720(isMobile(navigator as CapabilityEnv['navigator'])); }, []);
 
   const work = works.find((w) => w.id === workId) ?? null; const sample = samples.find((s) => s.id === sampleId) ?? null;
-  const askHow = photoMl && image && source === 'work' && !viaEntry && work?.model === 'ready';
+  // 샘플의 3D 모델도 같다 (찍으려는 순간 내 숨은 작품으로 가져온다 — adoptSample)
+  const askHow = photoMl && image && ((source === 'work' && !viaEntry && work?.model === 'ready') || (source === 'sample' && !!sample));
+  const howSubject: HowSubject | null = source === 'sample' ? (sample ? { title: sample.title, cover: sample.cover, line: sample.parts ? t('{n} parts', { n: t.num(sample.parts) }) : t('3D model') } : null)
+    : work ? { title: work.title, cover: work.cover, line: howWorkLine(t, work) } : null;
+  const shoot = async () => {
+    if (source !== 'sample') { if (work) router.push(shootUrl(work.id)); return; }
+    if (!sample || busy) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await adoptSample(sample.id);
+      if ('error' in r) { setError(t(r.error)); setHowOpen(false); goStep(3); return; }
+      router.push(shootUrl(r.workId));
+    } finally { setBusy(false); }
+  };
   /** Source(와 Type)를 마친 뒤: 3D 모델이 있는 작품의 이미지는 먼저 만드는 방법을 묻는다 */
   const afterSource = (n: 1 | 2 | 3) => { if (n === 3 && askHow) { setError(null); setHowOpen(true); } else goStep(n); };
   // 고른 사진의 미리보기 주소 (화면을 떠나면 놓아준다)
@@ -213,13 +229,13 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   };
 
   const steps: [1 | 2 | 3, string][] = [[1, 'Source'], [2, 'Type'], [3, 'Setup']];
-  if (howOpen && work && askHow) return (
+  if (howOpen && howSubject && askHow) return (
     <div className="lf-stack lf-mnew lf-mwiz">
       <div className="lf-row lf-row--between">
         <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New media')}</span></nav>
       </div>
-      <HowStep work={work} how={how} onHow={setHow} heading={heading} onBack={() => { setHowOpen(false); goStep(knownKind ? 1 : 2); }} onChangeWork={() => { setHowOpen(false); goStep(1); }}
-        onCurrent={() => { setHowOpen(false); goStep(3); }} onShoot={() => router.push(shootUrl(work.id))} />
+      <HowStep work={howSubject} how={how} onHow={setHow} heading={heading} onBack={() => { setHowOpen(false); goStep(knownKind ? 1 : 2); }} onChangeWork={() => { setHowOpen(false); goStep(1); }}
+        onCurrent={() => { setHowOpen(false); goStep(3); }} onShoot={() => void shoot()} />
     </div>
   );
   return (

@@ -190,6 +190,8 @@ export type ProjectModel = {
   stepCountEarly?: number | null;
   /** 샘플 모델의 원작자 표기 (MEDIA_CONFIG.sample.credits, 모델 이름 = 샘플 작품 제목) — 내보낸 파일에 늘 들어간다. 샘플이 아니면 null */
   credit: string | null;
+  /** 이 모델은 장면에 쓰이지 않고 원작자 표기만 이어 간다 (샘플 복사본을 찍어 사진으로 시작한 이미지 — photo-image-project) */
+  creditOnly?: boolean;
   /** Media Lab에서 올린 파일인지 (숨은 작품의 버전) — 확인 화면의 "Try another file" */
   uploaded: boolean;
   /** 변환 중일 때 지금 단계: waiting = 아직 변환기를 기다린다 (워커가 바쁘다). 아니면 null */
@@ -211,7 +213,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       where a.project_id = ${id} and a.kind <> 'model' order by a.position, a.created_at`) as unknown as Promise<Row[]>,
     r.model_revision_id || r.source_kind === 'work' || r.source_kind === 'sample' || r.source_kind === 'upload'
       ? x.execute(sql`select a.name, rv.id as revision_id, rv.number, rv.status::text as status, ${READY('rv')} as ready, (rv.progress->>'pct')::int as pct, rv.progress->>'stage' as stage, rv.part_count,
-          rv.unmatched, rv.capabilities, rv.failure, coalesce((a.meta->>'sample')::boolean, false) as sample, a.meta->>'from' as origin, rv.created_at as since, rv.source_file_name
+          rv.unmatched, rv.capabilities, rv.failure, coalesce((a.meta->>'sample')::boolean, false) as sample, coalesce((a.meta->>'creditOnly')::boolean, false) as credit_only, a.meta->>'from' as origin, rv.created_at as since, rv.source_file_name
           from media_project_assets a left join revisions rv on rv.id = a.revision_id where a.project_id = ${id} and a.kind = 'model' order by a.position limit 1`) as unknown as Promise<Row[]>
       : Promise.resolve([] as Row[]),
     x.execute(sql`select id, kind, format, aspect, status, progress, width, height, bytes, created_at from media_jobs where media_project_id = ${id} and user_id = ${userId} and not coalesce((settings->>'removed')::boolean, false)
@@ -229,7 +231,7 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       stepsEarly: typeof caps?.stepsEarly === 'boolean' ? caps.stepsEarly : null,
       stepCountEarly: typeof caps?.stepCountEarly === 'number' ? caps.stepCountEarly : null,
       failure: state === 'failed' ? ((m.failure as { message?: string } | null)?.message ?? null) : null, sample: !!m.sample,
-      credit: m.sample ? sampleCredit(m.name as string) : null,
+      credit: m.sample ? sampleCredit(m.name as string) : null, ...(m.credit_only ? { creditOnly: true } : {}),
       uploaded: m.origin === 'upload',
       stage: state !== 'converting' ? null : m.status === 'uploaded' ? 'waiting' : ((m.stage as ProjectModel['stage']) ?? 'parse'),
       since: m.since ? iso(m.since) : null, fileName: (m.source_file_name as string | null) ?? null,
@@ -557,7 +559,8 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
       // 남은 프로젝트(복제본)가 그 작품의 버전을 쓰지 않을 때만 (dropHiddenWorks가 주인 것 · origin media_lab만 지운다)
       const unused = await tx.execute(sql`select pr.id from projects pr where pr.id in (${sql.join(hidden.map((h) => sql`${h.project_id}`), sql`, `)})
         and not exists (select 1 from media_project_assets a join revisions rv on rv.id = a.revision_id where rv.project_id = pr.id)
-        and not exists (select 1 from media_projects mp join revisions rv on rv.id = mp.model_revision_id where rv.project_id = pr.id)`) as unknown as { id: string }[];
+        and not exists (select 1 from media_projects mp join revisions rv on rv.id = mp.model_revision_id where rv.project_id = pr.id)
+        and not exists (select 1 from photo_results pg where pg.project_id = pr.id)`) as unknown as { id: string }[];
       keys.push(...await dropHiddenWorks(userId, unused.map((u) => u.id), tx));
     }
     if (uploaded.length) {

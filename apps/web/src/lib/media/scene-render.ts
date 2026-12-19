@@ -26,7 +26,7 @@ import { DEFAULT_TEXT_STYLE, paintText } from './text-paint';
 import { Cancelled, videoPath, type VideoPath } from './video';
 
 /** credit: 샘플 모델의 원작자 표기 — 스냅샷이 이 모델을 쓰면 모든 프레임에 그린다 (끌 수 없다) */
-export type SceneAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; url: string | null; revisionId: string | null; credit?: string | null };
+export type SceneAsset = { id: string; kind: 'model' | 'image' | 'video' | 'audio'; url: string | null; revisionId: string | null; credit?: string | null; /** 장면에 안 쓰여도 표기 줄을 그린다 */ creditOnly?: boolean };
 /** 내보내기 하나: 스냅샷과 그 자산, 출력 fps · 프레임 수 (서버 settings.v2와 같은 값), 스틸이면 그 프레임 */
 export type ProjectRun = { snapshot: ProjectSnapshot; assets: SceneAsset[]; fps: number; frames: number; seconds: number; still: number | null; format?: TextFormatter;
   /** Photo carousel (P3): 슬라이드마다 그릴 프로젝트 프레임 (장면 길이의 60% 시점) — 있으면 이미지 내보내기는 장면마다 한 장 */
@@ -63,7 +63,7 @@ async function fetchOk(url: string, signal?: AbortSignal) {
 async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, skip: ReadonlySet<SceneAsset['kind']> = new Set()): Promise<Loaded> {
   const s = run.snapshot;
   const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
-  const credit = run.assets.find((a) => used.has(a.id) && a.credit)?.credit ?? null;
+  const credit = run.assets.find((a) => a.credit && (used.has(a.id) || a.creditOnly))?.credit ?? null;
   // 원작자 표기가 있으면 evaluate()가 아래 끝 글자를 그 줄 높이만큼 올린다 — 미리보기(QuickPreview)와 같은 ctx
   const sceneRefs = new Set(s.scenes.flatMap((sc) => sc.assetRefs));
   const overlayRefs = new Set(s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((x): x is string => !!x))));

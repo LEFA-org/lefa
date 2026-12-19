@@ -20,6 +20,7 @@ import { parseShotSnapshot, type ShotSnapshot } from './photo';
 import type { PhotoError } from './photo-results';
 import { PHOTO_IMAGE_PROJECT_CONFIG, REQUEST_ID, type PhotoSourceMode, type PhotoSourceReason } from './photo-results-config';
 import { mediaUrl } from './storage';
+import { SAMPLE_COPY_TAG, shootable } from './visibility';
 
 export type { PhotoSourceMode, PhotoSourceReason };
 
@@ -36,6 +37,7 @@ export type PhotoSourceSummary = {
   resultId: string; mode: PhotoSourceMode; reason: PhotoSourceReason | null; thumbUrl: string | null; width: number | null; height: number | null;
   modelVersion: number | null; modelVersionNow: number | null;
   /** 찍은 작품 (다시 촬영 · 작품에 사용이 이 작품으로 열린다) */ workId: string | null;
+  /** 샘플 모델을 찍은 것이면 그 샘플 작품 id — 가져온 숨은 작품에는 "작품에 사용"이 없다 */ sampleId: string | null;
 };
 
 
@@ -49,12 +51,15 @@ type Exec = Pick<typeof db, 'execute'>;
 type Source = {
   resultId: string; workId: string; workTitle: string; shot: ShotSnapshot; width: number; height: number; mediaId: string | null; mediaBytes: number | null; hasFile: boolean;
   revisionId: string | null; revisionNumber: number | null; revisionReady: boolean; currentRevisionId: string | null; currentNumber: number | null;
+  /** 샘플 복사본(media-sample-copy)에서 찍었다 — 원작자 표기(CC BY)가 프로젝트에 따라 붙는다. sampleId = 원래 샘플 작품 */
+  sampleId: string | null;
 };
 async function sourceOf(userId: string, resultId: unknown, x: Exec): Promise<Source | null> {
   if (!isUuid(resultId)) return null;
   const [r] = await x.execute(sql`select r.id, r.project_id, r.snapshot, r.width, r.height, r.media_id, m.bytes::float8 as bytes, m.storage_key, r.revision_id, pr.title, pr.current_revision_id,
-      rv.number as rv_number, (rv.status = 'ready' and rv.package_key is not null and coalesce((rv.capabilities->>'view3d')::boolean, true)) as rv_ready, cur.number as cur_number
-    from photo_results r join projects pr on pr.id = r.project_id and pr.owner_id = r.owner_id and pr.origin is null
+      rv.number as rv_number, (rv.status = 'ready' and rv.package_key is not null and coalesce((rv.capabilities->>'view3d')::boolean, true)) as rv_ready, cur.number as cur_number,
+      (select substr(sc, ${SAMPLE_COPY_TAG.length + 1}) from unnest(pr.tags) sc where sc like ${SAMPLE_COPY_TAG + '%'} limit 1) as sample_id
+    from photo_results r join projects pr on pr.id = r.project_id and pr.owner_id = r.owner_id and ${shootable('pr')}
     left join media m on m.id = r.media_id left join revisions rv on rv.id = r.revision_id left join revisions cur on cur.id = pr.current_revision_id
     where r.id = ${resultId} and r.owner_id = ${userId}`) as unknown as Row[];
   if (!r) return null;
@@ -62,17 +67,23 @@ async function sourceOf(userId: string, resultId: unknown, x: Exec): Promise<Sou
   if (!parsed.ok) return null;
   return { resultId: r.id as string, workId: r.project_id as string, workTitle: r.title as string, shot: parsed.snapshot, width: Number(r.width), height: Number(r.height), mediaId: (r.media_id as string | null) ?? null,
     mediaBytes: r.bytes == null ? null : Number(r.bytes), hasFile: !!r.storage_key, revisionId: (r.revision_id as string | null) ?? null, revisionNumber: r.rv_number == null ? null : Number(r.rv_number), revisionReady: !!r.rv_ready,
-    currentRevisionId: (r.current_revision_id as string | null) ?? null, currentNumber: r.cur_number == null ? null : Number(r.cur_number) };
+    currentRevisionId: (r.current_revision_id as string | null) ?? null, currentNumber: r.cur_number == null ? null : Number(r.cur_number),
+    sampleId: typeof r.sample_id === 'string' && r.sample_id ? r.sample_id : null };
 }
 
 /** 프로젝트의 비율: rebuild는 촬영의 비율(4종에 들어야 한다), backdrop은 사진 비율에 가장 가까운 4종 */
 const aspectFor = (s: Source, mode: PhotoSourceMode): MediaAspect => (mode === 'rebuild' ? exactAspect(s.shot) : null) ?? nearestAspect(s.width / s.height);
 
-/** 새 파일 행 (프로젝트 파일 목록): rebuild = 작품의 모델 버전 하나 · backdrop = 촬영한 PNG (같은 파일을 가리킨다 — 복사 없음) */
-function assetRow(s: Source, mode: PhotoSourceMode, id: string): Omit<typeof mediaProjectAssets.$inferInsert, 'projectId'> {
-  return mode === 'rebuild'
-    ? { id, kind: 'model', name: s.workTitle, revisionId: s.revisionId, status: 'ready', meta: { version: s.revisionNumber, from: 'work' }, position: 0 }
-    : { id, kind: 'image', name: '', mediaId: s.mediaId, bytes: s.mediaBytes, status: 'ready', meta: { from: 'photo', resultId: s.resultId }, position: 0 };
+/**
+ * 새 파일 행 (프로젝트 파일 목록): rebuild = 작품의 모델 버전 하나 · backdrop = 촬영한 PNG (같은 파일을 가리킨다 — 복사 없음).
+ * 샘플 복사본에서 찍었으면 원작자 표기(CC BY)가 따라간다: 모델 행에 sample 표시(프로젝트의 model.credit이 읽는다). backdrop은 장면에 모델이 없으니
+ * 장면에 쓰이지 않는 모델 행(creditOnly)을 하나 더 둔다 — 표기 줄은 미리보기 · 내보내기에 늘 그려진다
+ */
+function assetRows(s: Source, mode: PhotoSourceMode, id: string): Omit<typeof mediaProjectAssets.$inferInsert, 'projectId'>[] {
+  const sample = s.sampleId ? { sample: true, sampleWorkId: s.sampleId } : {};
+  if (mode === 'rebuild') return [{ id, kind: 'model', name: s.workTitle, revisionId: s.revisionId, status: 'ready', meta: { version: s.revisionNumber, from: 'work', ...sample }, position: 0 }];
+  const photo = { id, kind: 'image' as const, name: '', mediaId: s.mediaId, bytes: s.mediaBytes, status: 'ready' as const, meta: { from: 'photo', resultId: s.resultId }, position: 0 };
+  return s.sampleId ? [photo, { kind: 'model', name: s.workTitle, revisionId: s.revisionId, status: 'ready', meta: { version: s.revisionNumber, from: 'work', ...sample, creditOnly: true }, position: 1 }] : [photo];
 }
 
 /** 장면 그래프 (검증까지) — 만들 수 없으면 null */
@@ -125,7 +136,7 @@ export async function createImageProject(userId: string, raw: unknown): Promise<
       const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title, aspect: final.aspect, durationS: STILL_SECONDS, template: 'blank', sourceKind: 'work', workId: src.workId,
         modelRevisionId: final.mode === 'rebuild' ? src.revisionId : null, kind: 'image', mode: 'quick', snapshot: final.snapshot,
         photoResultId: src.resultId, photoMode: final.mode, photoReason: 'reason' in final && final.reason ? final.reason : null, photoRequestId: requestId }).returning({ id: mediaProjects.id });
-      await tx.insert(mediaProjectAssets).values({ ...assetRow(src, final.mode, final.assetId), projectId: p!.id });
+      await tx.insert(mediaProjectAssets).values(assetRows(src, final.mode, final.assetId).map((a) => ({ ...a, projectId: p!.id })));
       return p!.id;
     });
   } catch (e) {
@@ -172,7 +183,8 @@ export async function replaceProjectPhoto(userId: string, projectId: unknown, re
     if (!lock) return NOT_FOUND;
     // 파일 행: 새것을 넣고, 바뀐 장면이 더는 쓰지 않는 옛 사진 · 모델 행은 뺀다 (사진 파일 자체는 촬영 결과가 가진다 — 지우지 않는다)
     const oldRefs = current.scenes[0]!.assetRefs;
-    await tx.insert(mediaProjectAssets).values({ ...assetRow(src, mode, made!.aid), projectId: projectId as string, position: 0 });
+    await tx.execute(sql`delete from media_project_assets where project_id = ${projectId} and kind = 'model' and coalesce((meta->>'creditOnly')::boolean, false)`); // 샘플의 원작자 표기용 모델 행은 새 것으로
+    await tx.insert(mediaProjectAssets).values(assetRows(src, mode, made!.aid).map((a) => ({ ...a, projectId: projectId as string })));
     const saved = await saveProjectSnapshot(userId, projectId, next, Number(lock.revision), tx);
     if (!saved.ok) throw new SaveFailed(saved.code);
     if (oldRefs.length) await tx.execute(sql`delete from media_project_assets where project_id = ${projectId} and id in (${sql.join(oldRefs.map((a) => sql`${a}`), sql`, `)})`);
@@ -189,11 +201,13 @@ export async function replaceProjectPhoto(userId: string, projectId: unknown, re
 
 /** 편집기 카드의 요약 (로더 photoSource). 촬영에서 온 내 프로젝트가 아니면 null */
 export async function photoSourceOf(userId: string, projectId: string, x: Exec = db): Promise<PhotoSourceSummary | null> {
-  const [r] = await x.execute(sql`select mp.photo_result_id, mp.photo_mode, mp.photo_reason, r.width, r.height, r.project_id as work_id, m.storage_key, rv.number as rv_number, cur.number as cur_number
+  const [r] = await x.execute(sql`select mp.photo_result_id, mp.photo_mode, mp.photo_reason, r.width, r.height, r.project_id as work_id, m.storage_key, rv.number as rv_number, cur.number as cur_number,
+      (select substr(sc, ${SAMPLE_COPY_TAG.length + 1}) from unnest(pr.tags) sc where sc like ${SAMPLE_COPY_TAG + '%'} limit 1) as sample_id
     from media_projects mp join photo_results r on r.id = mp.photo_result_id left join media m on m.id = r.media_id left join revisions rv on rv.id = r.revision_id
     left join projects pr on pr.id = r.project_id left join revisions cur on cur.id = pr.current_revision_id
     where mp.id = ${projectId} and mp.owner_id = ${userId} and r.owner_id = ${userId}`) as unknown as Row[];
   if (!r || !r.photo_mode) return null;
   return { resultId: r.photo_result_id as string, mode: r.photo_mode as PhotoSourceMode, reason: (r.photo_reason as PhotoSourceReason | null) ?? null, thumbUrl: r.storage_key ? mediaUrl(r.storage_key as string) : null,
-    width: r.width == null ? null : Number(r.width), height: r.height == null ? null : Number(r.height), modelVersion: r.rv_number == null ? null : Number(r.rv_number), modelVersionNow: r.cur_number == null ? null : Number(r.cur_number), workId: (r.work_id as string | null) ?? null };
+    width: r.width == null ? null : Number(r.width), height: r.height == null ? null : Number(r.height), modelVersion: r.rv_number == null ? null : Number(r.rv_number), modelVersionNow: r.cur_number == null ? null : Number(r.cur_number), workId: (r.work_id as string | null) ?? null,
+    sampleId: typeof r.sample_id === 'string' && r.sample_id ? r.sample_id : null };
 }
