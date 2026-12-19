@@ -48,7 +48,8 @@ export function outputSizeMatches(snapshot: ShotSnapshot, width: number, height:
 }
 
 /** 작품(내 것, origin null — Media Lab의 숨은 작품은 아니다)에서 이 결과를 쓰는 곳 */
-export type UsedIn = { cover: boolean; gallery: boolean; publishedCover: boolean; publishedGallery: boolean; edited: boolean };
+/** imageProject = Media Lab 이미지 프로젝트가 이 촬영을 쓴다 (D30 — 지우면 배경 사진 · 다시 그리기가 깨진다) */
+export type UsedIn = { cover: boolean; gallery: boolean; publishedCover: boolean; publishedGallery: boolean; edited: boolean; imageProject: boolean };
 export type PhotoResultView = {
   id: string; projectId: string; requestId: string; createdAt: string; width: number; height: number; source: PhotoResultSource; snapshot: ShotSnapshot;
   /** saved = 사진이 있다, missing = 사진 파일이 사라졌다 (설정만 남았다) */
@@ -65,7 +66,7 @@ const toView = (r: Row): PhotoResultView => {
     id: r.id as string, projectId: r.project_id as string, requestId: r.request_id as string, createdAt: new Date(r.created_at as string).toISOString(), width: Number(r.width), height: Number(r.height),
     source: r.source as PhotoResultSource, snapshot: r.snapshot as ShotSnapshot, status: key ? 'saved' : 'missing', mediaId: (r.media_id as string | null) ?? null, url: key ? mediaUrl(key) : null, bytes: r.bytes === null || r.bytes === undefined ? null : Number(r.bytes),
     revision: r.revision_id && r.rev_number != null ? { id: r.revision_id as string, number: Number(r.rev_number), current: !!r.rev_current } : null,
-    usedIn: { cover: !!r.is_cover, gallery: !!r.in_gallery, publishedCover: !!r.is_published_cover, publishedGallery: !!r.in_published, edited: !!r.edited },
+    usedIn: { cover: !!r.is_cover, gallery: !!r.in_gallery, publishedCover: !!r.is_published_cover, publishedGallery: !!r.in_published, edited: !!r.edited, imageProject: !!r.in_image_project },
   };
 };
 /** 결과(r) · 작품(pr) · 사진(m) · 버전(rv)을 이어 한 줄로 */
@@ -74,11 +75,12 @@ const SELECT = sql`select r.id, r.project_id, r.revision_id, r.media_id, r.snaps
     (pr.cover_media_id = r.media_id) as is_cover, (pr.published_cover_media_id = r.media_id) as is_published_cover,
     exists (select 1 from project_media x where x.project_id = r.project_id and x.media_id = r.media_id) as in_gallery,
     exists (select 1 from project_media_published x where x.project_id = r.project_id and x.media_id = r.media_id) as in_published,
+    exists (select 1 from media_projects x where x.photo_result_id = r.id) as in_image_project,
     -- 이 사진을 다듬은 사본(크롭)이 이 작품 표지 · 갤러리 · 공개본에 있다
     exists (select 1 from media c where c.source_media_id = r.media_id and c.owner_id = r.owner_id and (pr.cover_media_id = c.id or pr.published_cover_media_id = c.id
       or exists (select 1 from project_media x where x.project_id = r.project_id and x.media_id = c.id) or exists (select 1 from project_media_published x where x.project_id = r.project_id and x.media_id = c.id))) as edited
   from photo_results r join projects pr on pr.id = r.project_id left join media m on m.id = r.media_id left join revisions rv on rv.id = r.revision_id`;
-const usedAnywhere = (u: UsedIn) => u.cover || u.gallery || u.publishedCover || u.publishedGallery || u.edited;
+const usedAnywhere = (u: UsedIn) => u.cover || u.gallery || u.publishedCover || u.publishedGallery || u.edited || u.imageProject;
 
 /** 내 작품(origin null)인지 — 아니면 null */
 async function ownWork(userId: string, projectId: unknown, x: Pick<typeof db, 'execute'> = db) {
