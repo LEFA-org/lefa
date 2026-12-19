@@ -4,8 +4,8 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { CATALOGS } from '@/i18n';
 import { plural as enPlural } from '@api/lib/view';
 
-import { LOCALES, pickLocale, type Locale } from '@api/lib/locale';
-export { LOCALES, pickLocale, type Locale };
+import { LOCALES, isPaused, pickLocale, type Locale } from '@api/lib/locale';
+export { LOCALES, isPaused, pickLocale, type Locale };
 export const LANG_COOKIE = 'lefa_lang';
 /** 고르는 곳에는 그 언어의 이름으로 */
 export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ko: '한국어', ja: '日本語' };
