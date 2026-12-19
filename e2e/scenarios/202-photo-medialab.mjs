@@ -94,7 +94,7 @@ export default {
     expect(/1638 × 2048/.test(await p.getByTestId('photo-size').innerText()), 'the 4:5 output size is wrong');
     await p.getByTestId('photo-settings-btn').click(); await p.getByTestId('photo-settings').waitFor();
     const sec = p.getByTestId('photo-sec-output'); if ((await sec.getAttribute('aria-expanded')) !== 'true') await sec.click();
-    expect(await p.locator('[data-testid^="photo-aspect-"]').count() === 4 && await p.getByTestId('photo-aspect-current').count() === 0, 'the settings panel offers more than the four image ratios');
+    expect(await p.locator('button[data-testid^="photo-aspect-"]').count() === 4 && await p.locator('button[data-testid="photo-aspect-current"]').count() === 0, 'the settings panel offers more than the four image ratios');
     await p.getByTestId('photo-settings-close').click();
     await shot(p, 'shoot'); await axe(p, 'shoot light', '[data-testid=photo-mode]');
     // ← 는 출처 단계로 (고른 작품은 그대로)
