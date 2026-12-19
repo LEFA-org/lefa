@@ -1,25 +1,14 @@
 /* 부품 확인 (S3 · D3 PT01 ~ PT07 · PTM01): components/parts/PartsEditor · PartChecks · 공개 Parts 탭의 Check 칸 */
-.lf-pc__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.lf-pc__kpis .lf-sd__num[data-tone="warning"] { color: var(--color-feedback-warning); }
-.lf-pc__kpis .lf-sd__num[data-tone="danger"] { color: var(--color-feedback-danger); }
 .lf-pc__layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .lf-pc__rail { min-width: 0; }
 .lf-pc__chips { gap: 8px; }
-.lf-pc__search { width: 220px; max-width: 100%; }
-.lf-pc__status { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.lf-pc__status .lf-caption { font-size: 12px; }
-/* 표의 칸: 색 이름과 이유가 두세 줄로 꺾이지 않게 — 이름 칸은 줄이고(말줄임), 색 · BrickLink · 상태 칸은 한 줄로 */
-.lf-se__parts th, .lf-se__parts td:nth-child(2), .lf-se__parts td:nth-child(4) { white-space: nowrap; }
-.lf-se__parts td:nth-child(5) .lf-pc__status { white-space: nowrap; }
-.lf-se__parts td:nth-child(1) { width: 100%; max-width: 0; }
-.lf-se__parts td:nth-child(1) .lf-clamp1 { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lf-pc__more { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .lf-pc__more:hover { text-decoration-thickness: 2px; }
 .lf-pc__more:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: 4px; }
 .lf-pc__ok { gap: 8px; margin: 0; }
 .lf-pc__ok svg { color: var(--color-feedback-success); }
 .lf-pc__card { gap: 12px; }
-.lf-pc__cards, .lf-pc__mbar, .lf-pc__narrow { display: none; }
+.lf-pc__cards { display: none; }
 .lf-pc__cards { list-style: none; margin: 0; padding: 0; flex-direction: column; gap: 10px; }
 .lf-pc__cards > li { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .lf-pc__cards .lf-caption { display: block; }
@@ -73,19 +62,11 @@ button[aria-disabled="true"].ult-button { opacity: .5; cursor: not-allowed; }
 .lf-pc__check .lf-caption { font-size: 12px; }
 .lf-pc__checked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
 .lf-pc__checked svg { color: var(--color-feedback-success); }
-@media (max-width: 1100px) { .lf-pc__layout { grid-template-columns: minmax(0, 1fr); } .lf-pc__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 760px) {
+@media (max-width: 1100px) { .lf-pc__layout { grid-template-columns: minmax(0, 1fr); } @media (max-width: 760px) {
   /* 휴대폰 (PTM01): 숫자 세 칸(내가 확인한 것은 뺀다) · 표 대신 카드 · 내보내기는 아래에 붙는다 */
-  .lf-pc__kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .lf-pc__kpis [data-k="checked"] { display: none; }
-  .lf-pc__kpis .lf-se__kpi { padding: 12px; }
-  .lf-pc__kpis .lf-se__kpi > .lf-caption:last-child { display: none; }
-  .lf-pc__tablewrap, .lf-pc__wide, .lf-pc__tools { display: none; }
+          .lf-pc__tablewrap { display: none; }
   .lf-pc__cards { display: flex; }
-  .lf-pc__narrow { display: inline; }
   .lf-pc__chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
-  .lf-pc__search { width: 100%; }
-  .lf-pc__mbar { display: block; position: sticky; bottom: 0; z-index: 10; margin: 0 -16px; padding: 12px 16px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
   .lf-pc__choices--two { grid-template-columns: minmax(0, 1fr); }
   .lf-pc__table { grid-template-columns: 96px minmax(0, 1fr); }
 }

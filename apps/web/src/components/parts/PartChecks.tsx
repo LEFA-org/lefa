@@ -24,7 +24,7 @@ export function reasonShort(t: T, reasons: CheckReason[], options: string[]): st
   return reasons.includes('not-in-library') ? t('No BrickLink match') : '';
 }
 /** 확인 패널의 "Why it needs a check" */
-const reasonLong = (t: T, r: CheckReason) => ({
+export const reasonLong = (t: T, r: CheckReason) => ({
   renamed: t('LDraw renamed this part, so its BrickLink number may have changed too. Your model file doesn’t say which one, so Lefa can’t be sure.'),
   'no-number': t('LDraw doesn’t give a BrickLink number for this part, so Lefa can’t be sure which one it is.'),
   'colour-unknown': t('The model doesn’t say which colour this part is — it takes the colour of wherever it’s placed.'),
@@ -196,29 +196,8 @@ export function usd(t: T, e: CostEstimate): { main: string; krw: string | null }
   const main = e.total === null ? '—' : money(e.total, 'USD', t.locale);
   return { main, krw: t.locale === 'ko' && e.total !== null && e.krw ? money(e.total * e.krw.rate, 'KRW', t.locale) : null };
 }
-const timeText = (t: T, e: CostEstimate) => e.newest ? (e.oldest && e.oldest.slice(0, 10) !== e.newest.slice(0, 10) ? `${stamp(t, e.oldest)} – ${stamp(t, e.newest)}` : stamp(t, e.newest)) : null;
+export const timeText = (t: T, e: CostEstimate) => e.newest ? (e.oldest && e.oldest.slice(0, 10) !== e.newest.slice(0, 10) ? `${stamp(t, e.oldest)} – ${stamp(t, e.newest)}` : stamp(t, e.newest)) : null;
 const sourceText = (t: T, e: CostEstimate) => (e.source === 'fake' ? t('Sample prices for testing') : t('BrickLink’s current stock'));
-
-/** 어림값 요약 (PT01 오른쪽 · PT06 시세 없음 · PT07 아래): 출처와 시각을 함께 */
-export function EstimateSummary({ e, onMore }: { e: CostEstimate; onMore?: () => void }) {
-  const t = useT(); const v = usd(t, e); const at = timeText(t, e);
-  if (!e.source) return <p className="lf-caption">{t('Prices aren’t connected yet, so there are no estimates. The parts list and exports still work.')}</p>;
-  return (
-    <div className="lf-stack" style={{ gap: 10 }}>
-      {e.total === null ? <p className="lf-caption">{t('Lefa hasn’t looked up prices for these parts yet. A buying plan looks them up.')}</p> : <>
-        <b className="lf-pc__about">{t('About {amount}', { amount: v.main })}</b>
-        {v.krw && <span className="lf-caption">{t('≈ {amount} at today’s rate', { amount: v.krw })}</span>}
-        <span className="lf-caption">{t('Priced {n} of {of} lines', { n: t.num(e.priced), of: t.num(e.lines) })}{e.lines - e.priced > 0 ? ` · ${t('{n} have no price and aren’t counted as 0.', { n: t.num(e.lines - e.priced) })}` : ''}</span>
-        <dl className="lf-pc__facts">
-          {at && <><dt>{t('Prices as of')}</dt><dd>{at}</dd></>}
-          <dt>{t('Source')}</dt><dd>{sourceText(t, e)}</dd>
-          <dt>{t('Not included')}</dt><dd>{t('Shipping, fees, taxes')}</dd>
-        </dl>
-      </>}
-      {onMore && <button type="button" className="lf-pc__more" onClick={onMore}><Info size={14} aria-hidden />{t('What it’s based on')}</button>}
-    </div>
-  );
-}
 
 /** 어림값 자세히 (PT04): 통화 · 시각 · 넣은 것 · 세지 않은 것 · 넣지 않은 것 · 구하기 어려운 줄. 견적이 아니다 — 판매자마다 값이 다르다 */
 export function EstimatePanel({ open, onClose, e, projectId, revisionId, signedIn }: { open: boolean; onClose: () => void; e: CostEstimate; projectId: string; revisionId: string; signedIn: boolean }) {

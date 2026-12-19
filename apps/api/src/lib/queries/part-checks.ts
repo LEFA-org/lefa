@@ -8,7 +8,7 @@ import { catalog, colorInfo, partInfo } from '../parts/catalog';
 import { blColours, catalogMatch, partOptions, resolveLine, type BlColour, type CheckReason, type CheckStatus, type Override, type PartOption } from '../parts/check';
 import { BRICKLINK_TO_LDRAW } from '../parts/colors';
 import { lineKey } from '../parts/colour-choice';
-import { quickEstimate, type Estimate } from '../parts/estimate';
+import { quickEstimateRows, type Estimate, type LinePrice } from '../parts/estimate';
 import { fxRates } from '../parts/market';
 import { buildThis } from './parts';
 import { bom, type BomLine } from './project';
@@ -52,9 +52,13 @@ export const estimateLines = (lines: ExportLine[]) => lines.map((l) => ({ part: 
 export type CostEstimate = Estimate & { krw: { rate: number; date: string | null; from: 'ecb' | 'builtin' } | null };
 /** 어림값 (PT04): USD 그대로, 한국어 화면이 쓸 원화 환율(구매 계획과 같은 ECB 환율)을 곁들인다. 캐시된 시세만 — 화면을 여는 것이 BrickLink를 부르지 않는다 */
 export async function costEstimate(lines: ExportLine[]): Promise<CostEstimate> {
-  const e = await quickEstimate(estimateLines(lines), 'USD');
+  return (await costEstimateRows(lines)).estimate;
+}
+/** costEstimate + 줄마다의 시세 (lines와 같은 순서, Parts 탭 표) */
+export async function costEstimateRows(lines: ExportLine[]): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {
+  const { estimate: e, rows } = await quickEstimateRows(estimateLines(lines), 'USD');
   const fx = e.source ? await fxRates(e.source, true) : null;
-  return { ...e, krw: fx ? { rate: fx.rates.KRW, date: fx.date, from: fx.from } : null };
+  return { estimate: { ...e, krw: fx ? { rate: fx.rates.KRW, date: fx.date, from: fx.from } : null }, rows };
 }
 
 // ── Studio › Work › Parts (PT01 · PT02 · PT05 · PT06)
@@ -69,6 +73,8 @@ export type EditorLine = {
   decidedAt: string | null;
   /** 내 부품과 견줘 아직 필요한 수 (Only what I still need) */
   need: number;
+  /** 이 줄의 단가 · 줄 합계 (USD, 캐시된 시세만). 값이 없으면 null — 0이 아니다 */
+  price: LinePrice;
 };
 export type GoneLine = { key: string; part: string; name: string; colour: string; item: string; decidedAt: string };
 export type HistoryItem = { at: string; kind: 'set' | 'undo'; name: string; toItem: string | null; toColour: string | null; fromItem: string | null; fromColour: string | null } | { at: string; kind: 'version'; version: number; source: 'litor' | 'web_upload' };
@@ -124,11 +130,13 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
     db.select({ n: sql<number>`count(*)::int` }).from(analyticsEvents).where(and(eq(analyticsEvents.kind, 'parts_exported'), eq(analyticsEvents.targetKind, 'project'), eq(analyticsEvents.targetId, projectId), sql`${analyticsEvents.day} > to_char((now() at time zone 'utc') - interval '30 days', 'YYYY-MM-DD')`)),
   ]);
   const rgb = new Map(b.lines.map((l) => [lineKey(l.designation, l.color.code), l.color.rgb]));
+  const { estimate, rows: prices } = await costEstimateRows(lines);
+  const priceOf = new Map(lines.map((l, i) => [l.key, prices[i]!]));
   const out: EditorLine[] = lines.map((l) => {
     const o = overrides.get(l.key); const m = o ? catalogMatch(cat, l.part, l.color) : null;
     const was = o && (o.originalItem !== o.item || o.originalColor !== o.blColor) ? { item: o.originalItem, colour: blColourName(cat, o.originalColor) } : null;
     return { key: l.key, part: l.part, name: l.name, colour: l.colour, colorCode: l.color, rgb: rgb.get(l.key) ?? '#888888', qty: l.qty, item: l.item, blColor: l.blColor, blColorName: blColourName(cat, l.blColor),
-      status: l.status, reasons: m?.reasons ?? l.reasons, options: l.status === 'matched' ? [] : partOptions(cat, l.part), was, decidedAt: o?.decidedAt ?? null, need: mine?.rows.get(l.key)?.missing ?? l.qty };
+      status: l.status, reasons: m?.reasons ?? l.reasons, options: l.status === 'matched' ? [] : partOptions(cat, l.part), was, decidedAt: o?.decidedAt ?? null, need: mine?.rows.get(l.key)?.missing ?? l.qty, price: priceOf.get(l.key)! };
   });
   // 확인할 줄 먼저 (못 찾은 줄 → 고른 줄 → 맞은 줄), 같은 무리 안에서는 많이 쓰인 순
   const rank: Record<CheckStatus, number> = { check: 0, missing: 1, checked: 2, matched: 3 };
@@ -143,7 +151,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
   ].sort((a, c) => c.at.localeCompare(a.at)).slice(0, 12);
   const counts = { matched: 0, check: 0, missing: 0, checked: 0 } as Record<CheckStatus, number>;
   for (const l of out) counts[l.status]++;
-  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate: await costEstimate(lines), exports30d: ex?.n ?? 0 };
+  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate, exports30d: ex?.n ?? 0 };
 }
 
 // ── 공개 작품 페이지 › Parts (PT07): 방문자에게는 고친 방법이 아니라 결과만 — 확인 안 됨 · 못 찾음 · 창작자가 확인함

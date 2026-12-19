@@ -72,6 +72,10 @@ describe.skipIf(!url)('estimate work cost', () => {
     await reset(); bricklink((item) => (item === '3648' ? 0 : 5000)); // 3648은 파는 곳이 없다
     const before = (await editor()).parts.estimate;
     expect([before.total, before.priced, before.unknown]).toEqual([null, 0, 5]);
+    // 아직 계산 전: 모든 줄이 "시세를 못 봄" — 0이 아니라 null
+    const lineOf = (d: any, part: string) => d.parts.lines.find((l: any) => l.part === part); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const d0 = await editor();
+    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map(() => ({ state: 'unknown', unit: null, subtotal: null, hard: null, supply: null, lots: null, at: null }))); // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = (await estimate()).body.data;
     // 색을 모르는 줄(3023) · LDraw에 없는 줄(custom-04)은 묻지 않는다
     expect(asked.sort()).toEqual(['3001:5', '3039p01:3', '3648:86']);
@@ -81,6 +85,14 @@ describe.skipIf(!url)('estimate work cost', () => {
     expect(after.total).toBeCloseTo(0.25 * 6 + 0.25 * 3, 4); // 3001 × 6 + 3039p01 × 3, 3648은 파는 곳이 없어 값이 없다
     expect([after.priced, after.noStock, after.unknown, after.hard.map((h: { part: string }) => h.part)]).toEqual([2, 1, 2, ['3648']]);
     expect(after.newest).not.toBeNull();
+    // 줄마다: 값 있음(단가 × 개수 = 줄 합계) · 파는 곳 없음(구하기 어려움) · 못 봄(묻지 않은 줄)
+    const d1 = await editor(); const brick = lineOf(d1, '3001').price; const gear = lineOf(d1, '3648').price;
+    expect(brick).toMatchObject({ state: 'priced', unit: 0.25, subtotal: 1.5, hard: null }); expect(brick.at).not.toBeNull();
+    expect(gear).toMatchObject({ state: 'nostock', unit: null, subtotal: null, hard: 'unavailable' });
+    expect(lineOf(d1, '3023').price).toMatchObject({ state: 'unknown', unit: null, subtotal: null });
+    // 값 있는 줄의 합계를 더하면 위 큰 금액과 같다
+    const sum = d1.parts.lines.reduce((s: number, l: any) => s + (l.price.subtotal ?? 0), 0); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(sum).toBeCloseTo(after.total, 2);
   });
 
   it('does not ask again for prices that are fresh, and that does not use up the creator’s tries', async () => {

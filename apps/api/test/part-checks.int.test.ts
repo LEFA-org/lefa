@@ -79,6 +79,8 @@ describe.skipIf(!url)('part checks and overrides', () => {
     expect(line(d, '3023:16')).toMatchObject({ status: 'check', blColor: null, reasons: ['colour-unknown'] });
     expect(line(d, '3039p01:14')).toMatchObject({ status: 'check', reasons: ['no-number'] });
     expect(line(d, 'custom-04:15')).toMatchObject({ status: 'missing', item: null, reasons: ['not-in-library'] });
+    // 시세가 연결돼 있지 않으면 줄마다 값이 없다 — 0이 아니라 null
+    expect(d.parts.lines.every((l: { price: { state: string; unit: number | null; subtotal: number | null } }) => l.price.state === 'unknown' && l.price.unit === null && l.price.subtotal === null)).toBe(true);
     // 확인할 줄이 먼저
     expect(d.parts.lines.map((l: { status: string }) => l.status)).toEqual(['check', 'check', 'check', 'missing', 'matched']);
     expect(d.partsVersion).toMatchObject({ source: 'litor', current: { number: 1 }, newer: null });

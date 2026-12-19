@@ -205,3 +205,4 @@ Object.assign(ja, mediaImgLight);
 import { mediaPhotoapply } from './ja/media-photoapply'; Object.assign(ja, mediaPhotoapply); // Photo Mode S-E: 작품에 사용 · 촬영한 사진
 import { mediaPhotoMl } from './ja/media-photoml';
 Object.assign(ja, mediaPhotoMl);
+import { studioPartsPrice } from './ja/studio-parts-price'; Object.assign(ja, studioPartsPrice); // Parts タブ 価格優先 (D32)
