@@ -208,3 +208,4 @@ import { mediaPhotoMl } from './ja/media-photoml';
 Object.assign(ja, mediaPhotoMl);
 import { studioPartsPrice } from './ja/studio-parts-price'; Object.assign(ja, studioPartsPrice); // Parts タブ 価格優先 (D32)
 import { studioPartsBasis } from './ja/studio-parts-basis'; Object.assign(ja, studioPartsBasis); // Parts タブ 価格の基準 (D33)
+import { studioPartsFewest } from './ja/studio-parts-fewest'; Object.assign(ja, studioPartsFewest); // Parts タブ 販売者を少なく買う (D34)

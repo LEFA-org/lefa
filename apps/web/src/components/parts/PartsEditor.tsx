@@ -1,8 +1,9 @@
 import { Box, ChevronDown, CircleAlert, CircleX, Download, RefreshCw, Star } from 'lucide-react';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Chip, NativeSelect, Progress } from 'ultima-ds';
 import { dismissRefusedSync, undoPart } from '@/actions/part-checks';
 import { cancelUpload, makeCurrent, retryRevision } from '@/actions/studio';
+import { FewestCard, FewestDrawer } from '@/components/parts/FewestSellers';
 import { CheckPanel, EstimatePanel, ExportDialog, History, LitorSoon, reasonLong, reasonShort } from '@/components/parts/PartChecks';
 import { PriceStrip, priceText } from '@/components/parts/PartsPrice';
 import Link from '@/components/Link';
@@ -160,6 +161,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
   const [filter, setFilter] = useState<Filter>('all'); const [all, setAll] = useState(false); const [picked, setPicked] = useState<Sort | null>(null);
   const [open, setOpen] = useState<string | null>(null); const [exporting, setExporting] = useState(false); const [estimating, setEstimating] = useState(false);
   const [more, setMore] = useState<string | null>(null); const [changes, setChanges] = useState(false);
+  const [fewest, setFewest] = useState(false); const fewestBtn = useRef<HTMLButtonElement>(null); // 판매자 적게 사기 서랍 (D34): 주소에 담지 않는 화면 상태
   const lines = parts?.lines ?? [];
   const c = parts?.counts; const e = parts?.estimate;
   const noPrice = lines.filter((l) => l.price.state !== 'priced').length; const hardN = lines.filter((l) => l.price.hard).length;
@@ -192,6 +194,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
       {version && <VersionCards v={version} projectId={projectId} />}
       {!parts ? <NoList v={version} onShowcase={onShowcase} /> : <>
         <PriceStrip e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} />
+        <FewestCard open={fewest} onToggle={() => setFewest((o) => !o)} btnRef={fewestBtn} />
         {c!.check > 0 && (
           <div className="lf-pp__notice">
             <span className="lf-pp__mark" data-tone="warning" aria-hidden><CircleAlert size={18} /></span>
@@ -201,7 +204,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
         )}
         {hidden && <Alert tone="info" title={t('Only you can see this parts list')}>{t('Your work page shows the model, but not part names, numbers or the export buttons. Change it in Publish › Rights.')}</Alert>}
 
-        <div className="lf-pc__layout">
+        <div className="lf-pc__layout" data-fewest={fewest || undefined}>
           <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
             <div className="lf-row lf-row--between lf-pp__bar">
               <div className="lf-row lf-row--wrap lf-pc__chips" role="group" aria-label={t('Show')}>
@@ -265,6 +268,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
           </div>
 
           <aside className="lf-stack lf-pc__rail" style={{ gap: 16 }} aria-label={t('About this list')}>
+            {fewest && <FewestDrawer projectId={projectId} revisionId={version?.current?.id ?? ''} rare={rare.size} onClose={() => setFewest(false)} returnTo={fewestBtn} />}
             <section className="lf-panel lf-stack lf-pp__rail" aria-label={t('Who can see the parts list')}>
               <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Who can see the parts list')}</h2>{who}
               <span className="lf-caption">{t('If hidden, the model still shows but part names and numbers don’t.')}</span>
