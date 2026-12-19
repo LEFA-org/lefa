@@ -28,3 +28,19 @@ export const REQUEST_ID = /^[\w.-]{8,200}$/;
 
 /** 20 MB를 넘은 파일에 다시 찍기를 안내할 긴 변 — 이미 그보다 작으면 줄여도 소용없으니 null */
 export const retrySide = (width: number, height: number, retry: number = PHOTO_RESULTS_CONFIG.retryLongSide): number | null => (Math.max(width, height) > retry ? retry : null);
+
+/**
+ * 촬영 사진 → Media Lab 이미지 프로젝트 (D30 · lib/photo-image-project). 순수 값 — 웹도 읽는다. 사람이 정하지 않은 값은 TBD.
+ * 재현 실험(pml-a 보고)의 결론에 따라 rebuild를 기본으로 둘지 정한다: rebuildDefault = false면 모든 촬영이 backdrop(원본 PNG를 배경 사진으로)으로 시작한다.
+ */
+export const PHOTO_IMAGE_PROJECT_CONFIG = {
+  /** 다시 그리기(rebuild)로 시작할 수 있나. false면 늘 backdrop. TBD — 재현 실험 결과로 켠다 */
+  rebuildDefault: true,
+  /** 이미지 프로젝트 이름은 작품 제목 그대로 (번역 키가 필요 없다). 제목이 비면 이 이름 */
+  fallbackTitle: 'Photo',
+  /** 같은 사람이 한 시간에 이미지 프로젝트를 만들 수 있는 횟수 (같은 요청 id의 다시 보내기는 세지 않는다). TBD */
+  createsPerWindow: 30,
+  createWindowMs: 3_600_000,
+} as const;
+export type PhotoSourceMode = 'rebuild' | 'backdrop';
+export type PhotoSourceReason = 'model_changed' | 'unavailable' | 'not_reproducible';

@@ -11,6 +11,6 @@ export async function load({ params }: LoadArgs) {
   const v = await requireViewer(`/studio/media/projects/${params.id ?? ''}/quick`);
   const r = await loadEditorData(v, params.id ?? '');
   if (!r) notFound();
-  const { project, snapshot, revision, files, brands, styleHints } = r!;
-  return { project, snapshot, revision, files, brands, styleHints };
+  const { project, snapshot, revision, files, brands, styleHints, photoSource } = r!;
+  return { project, snapshot, revision, files, brands, styleHints, photoSource };
 }

@@ -4,6 +4,8 @@ import { db } from '@api/lib/db';
 import { listBrands } from '@api/lib/media-brands';
 import { loadProjectSnapshot } from '@api/lib/media-project-save';
 import { healthOf, projectState } from '@api/lib/media-project-status';
+import { photoModeOn } from '@api/lib/photo-mode';
+import { photoSourceOf } from '@api/lib/photo-image-project';
 
 export type EditorFile = { kind: 'model' | 'image' | 'video' | 'audio'; name: string; url: string | null; revisionId: string | null; durationS?: number | null; poster?: string | null;
   /** 사진의 크기 (실물 창작자 P1 — 모양이 다른 사진을 알린다). 모르면 없다 */
@@ -29,5 +31,7 @@ export async function loadEditorData(v: Viewer, projectId: unknown) {
     where a.project_id = ${project.id} and a.kind = 'model' order by a.position limit 1`) as unknown as { category: string; tags: string[] }[];
   const styleHints = { category: work?.category || null, tags: work?.tags ?? [] };
   // brands: "Use this kit" (내 프리셋)
-  return { project, state: projectState(project, healthOf(project)), snapshot, revision, stored, issues, files, brands: await listBrands(v.id), styleHints };
+  // 촬영 사진에서 온 이미지(D30): "3D 촬영에서 가져왔어요" 카드 요약. PHOTO_MODE가 꺼져 있으면 항상 null (옛 화면 그대로)
+  const photoSource = photoModeOn() && project.kind === 'image' ? await photoSourceOf(v.id, project.id) : null;
+  return { project, state: projectState(project, healthOf(project)), snapshot, revision, stored, issues, files, brands: await listBrands(v.id), styleHints, photoSource };
 }
