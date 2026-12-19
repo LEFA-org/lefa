@@ -4,6 +4,7 @@ import { projectById } from '@api/lib/queries/project';
 import { mediaChanges } from '@api/lib/published-media';
 import { buildLogFor, projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
 import { partsEditor, versionState } from '@api/lib/queries/part-checks';
+import { parseBasis, PRICE_BASIS } from '@api/lib/parts/estimate-basis-config';
 import { marketSource } from '@api/lib/parts/market';
 import { sourcesFor } from '@api/lib/queries/imports';
 import { ownerLinks } from '@api/lib/external-links';
@@ -25,7 +26,7 @@ export async function load({ params, sp }: LoadArgs) {
   const externalLinks = await ownerLinks(p.id); // 판매 · 받기 링크 (S1 · components/studio/ExternalLinks)
   // Parts 탭 (D3 · PT01 ~ PT06): 부품 확인 · 어림값 · 버전 상태. prices: 시세가 연결돼 있는지 (아니면 어림값 대신 그렇다고 말한다)
   // refusedSync: Litor가 오래된 base로 보내 거절된 마지막 Sync ("Someone was ahead", lib/refused-syncs) — 주인이 보낸 것만
-  const [parts, partsVersion, refusedSync] = await Promise.all([partsEditor(v.id, p.id, p.current?.id ?? null), versionState(p.id, p.current?.id ?? null), projectRefusedSync(v.id, p.id)]);
+  const [parts, partsVersion, refusedSync] = await Promise.all([partsEditor(v.id, p.id, p.current?.id ?? null, parseBasis(sp[PRICE_BASIS.param])), versionState(p.id, p.current?.id ?? null), projectRefusedSync(v.id, p.id)]);
   const prices = marketSource() !== null;
   const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).

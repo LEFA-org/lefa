@@ -13,6 +13,8 @@
 .lf-pp__note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-pp__note[data-tone="warning"] { color: var(--color-feedback-warning); }
 .lf-pp__note svg { flex: none; }
+/* 가격 기준 (평균 · 최저가): 칩 두 개 */
+.lf-pp__basis { gap: 8px; margin-top: 2px; }
 /* 확인 한 줄 */
 .lf-pp__notice { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); font-weight: 500; }
 .lf-pp__mark { display: inline-flex; flex: none; }
@@ -56,6 +58,7 @@
 /* 휴대폰 */
 @media (max-width: 1100px) { .lf-pp__strip { gap: 16px; } }
 @media (max-width: 760px) {
+  .lf-pp__basis button { min-height: 44px; }
   .lf-pp__strip { flex-direction: column; align-items: stretch; padding: 16px; gap: 12px; }
   .lf-pp__strip > .ult-button { width: 100%; }
   .lf-pp__notice { flex-wrap: wrap; padding: 8px 12px; }

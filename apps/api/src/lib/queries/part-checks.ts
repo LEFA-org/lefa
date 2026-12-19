@@ -9,6 +9,7 @@ import { blColours, catalogMatch, partOptions, resolveLine, type BlColour, type 
 import { BRICKLINK_TO_LDRAW } from '../parts/colors';
 import { lineKey } from '../parts/colour-choice';
 import { quickEstimateRows, type Estimate, type LinePrice } from '../parts/estimate';
+import { PRICE_BASIS, type PriceBasis } from '../parts/estimate-basis-config';
 import { fxRates } from '../parts/market';
 import { buildThis } from './parts';
 import { bom, type BomLine } from './project';
@@ -55,8 +56,8 @@ export async function costEstimate(lines: ExportLine[]): Promise<CostEstimate> {
   return (await costEstimateRows(lines)).estimate;
 }
 /** costEstimate + 줄마다의 시세 (lines와 같은 순서, Parts 탭 표) */
-export async function costEstimateRows(lines: ExportLine[]): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {
-  const { estimate: e, rows } = await quickEstimateRows(estimateLines(lines), 'USD');
+export async function costEstimateRows(lines: ExportLine[], basis: PriceBasis = PRICE_BASIS.default): Promise<{ estimate: CostEstimate; rows: LinePrice[] }> {
+  const { estimate: e, rows } = await quickEstimateRows(estimateLines(lines), 'USD', basis);
   const fx = e.source ? await fxRates(e.source, true) : null;
   return { estimate: { ...e, krw: fx ? { rate: fx.rates.KRW, date: fx.date, from: fx.from } : null }, rows };
 }
@@ -118,7 +119,7 @@ export async function versionState(projectId: string, currentId: string | null):
 }
 
 /** Parts 탭 (주인만 부른다). 지금 버전이 없거나 읽을 수 없으면 null — 상태는 versionState로 */
-export async function partsEditor(ownerId: string, projectId: string, revisionId: string | null): Promise<PartsEditor | null> {
+export async function partsEditor(ownerId: string, projectId: string, revisionId: string | null, basis: PriceBasis = PRICE_BASIS.default): Promise<PartsEditor | null> {
   if (!revisionId) return null;
   const [rv] = await db.execute(sql`select number, created_at from revisions where id = ${revisionId} and status = 'ready'`) as unknown as Row[];
   const b = rv ? await bom(revisionId).catch(() => null) : null;
@@ -130,7 +131,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
     db.select({ n: sql<number>`count(*)::int` }).from(analyticsEvents).where(and(eq(analyticsEvents.kind, 'parts_exported'), eq(analyticsEvents.targetKind, 'project'), eq(analyticsEvents.targetId, projectId), sql`${analyticsEvents.day} > to_char((now() at time zone 'utc') - interval '30 days', 'YYYY-MM-DD')`)),
   ]);
   const rgb = new Map(b.lines.map((l) => [lineKey(l.designation, l.color.code), l.color.rgb]));
-  const { estimate, rows: prices } = await costEstimateRows(lines);
+  const { estimate, rows: prices } = await costEstimateRows(lines, basis);
   const priceOf = new Map(lines.map((l, i) => [l.key, prices[i]!]));
   const out: EditorLine[] = lines.map((l) => {
     const o = overrides.get(l.key); const m = o ? catalogMatch(cat, l.part, l.color) : null;

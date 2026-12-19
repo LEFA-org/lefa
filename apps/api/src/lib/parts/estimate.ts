@@ -7,6 +7,9 @@ import { catalog, colorInfo, partInfo } from './catalog';
 import { CURRENCIES, cachedMarket, marketSource, type Currency, type Source } from './market';
 import { toBrickLink } from './lookup';
 import { rarityOf, type Rarity } from './optimize';
+import { PRICE_BASIS, type PriceBasis } from './estimate-basis-config';
+
+export type { PriceBasis };
 
 /** bl: 창작자가 정한 BrickLink 번호 · 색 (부품 확인, PT02) — 있으면 카탈로그로 맞추지 않고 그것으로 값을 본다 */
 export type EstimateLine = { part: string; color: number; qty: number; cond?: 'new' | 'used' | 'any' | null; bl?: { itemId: string; color: number | null } };
@@ -14,6 +17,8 @@ export type EstimateLine = { part: string; color: number; qty: number; cond?: 'n
 export type HardLine = { part: string; name: string; color: number; colorName: string; qty: number; rarity: Extract<Rarity, 'scarce' | 'rare' | 'unavailable'>; supply: number | null; lots: number | null; checkedAt: string | null };
 export type Estimate = {
   currency: Currency; source: Source | null;
+  /** 단가를 무엇으로 쳤는지: 평균(qty_avg_price) · 최저가(min_price). 최저가는 값이 없는 줄만 평균으로 대신한다(basisFallback) */
+  basis: PriceBasis; basisFallback: number;
   /** 값을 아는 줄의 합. 아는 줄이 없으면 null (0이 아니다) */
   total: number | null;
   lines: number; pieces: number;
@@ -42,14 +47,18 @@ export async function preferredCurrency(userId: string): Promise<Currency> {
   return isCurrency(p?.c) ? p.c : 'KRW';
 }
 
-export async function quickEstimate(lines: EstimateLine[], currency: Currency): Promise<Estimate> {
-  return (await quickEstimateRows(lines, currency)).estimate;
+export async function quickEstimate(lines: EstimateLine[], currency: Currency, basis: PriceBasis = PRICE_BASIS.default): Promise<Estimate> {
+  return (await quickEstimateRows(lines, currency, basis)).estimate;
 }
 
 /** quickEstimate + 줄마다의 시세 (lines와 같은 순서). 캐시만 읽는다 */
-export async function quickEstimateRows(lines: EstimateLine[], currency: Currency): Promise<{ estimate: Estimate; rows: LinePrice[] }> {
+/** 줄의 단가: 최저가 기준이면 가장 싼 판매자의 값(min), 그 값이 없으면 평균(unit)으로 대신한다 */
+export const unitFor = (q: { unit: number; min: number | null }, basis: PriceBasis): { unit: number; fellBack: boolean } =>
+  basis === 'lowest' && q.min !== null ? { unit: q.min, fellBack: false } : { unit: q.unit, fellBack: basis === 'lowest' };
+
+export async function quickEstimateRows(lines: EstimateLine[], currency: Currency, basis: PriceBasis = PRICE_BASIS.default): Promise<{ estimate: Estimate; rows: LinePrice[] }> {
   const source = marketSource(); const cat = await catalog();
-  const e: Estimate = { currency, source, total: null, lines: lines.length, pieces: lines.reduce((s, l) => s + l.qty, 0), priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard: [] };
+  const e: Estimate = { currency, source, basis, basisFallback: 0, total: null, lines: lines.length, pieces: lines.reduce((s, l) => s + l.qty, 0), priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard: [] };
   const none = (): LinePrice => ({ state: 'unknown', unit: null, subtotal: null, hard: null, supply: null, lots: null, at: null });
   const rows: LinePrice[] = [];
   if (!source) { e.unknown = lines.length; e.unknownPieces = e.pieces; return { estimate: e, rows: lines.map(none) }; }
@@ -63,10 +72,11 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
     const at = m.at?.(bl.itemId, bl.color!, cond); if (at) seen.push(Date.parse(at));
     const rarity = rarityOf(q, l.qty);
     const hard = rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable' ? rarity : null;
-    rows.push({ state: q === null ? 'nostock' : 'priced', unit: q === null ? null : q.unit, subtotal: q === null ? null : Math.round(q.unit * l.qty * 100) / 100, hard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null });
+    const u = q === null ? null : unitFor(q, basis);
+    rows.push({ state: q === null ? 'nostock' : 'priced', unit: u?.unit ?? null, subtotal: u ? Math.round(u.unit * l.qty * 100) / 100 : null, hard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null });
     if (rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable') e.hard.push({ part: l.part, name: partInfo(cat, l.part).name, color: l.color, colorName: colorInfo(cat, l.color).name, qty: l.qty, rarity, supply: q?.qty ?? null, lots: q?.lots ?? null, checkedAt: at ?? null });
     if (q === null) { e.noStock++; e.noStockPieces += l.qty; continue; }
-    e.priced++; e.pricedPieces += l.qty; total += q.unit * l.qty;
+    e.priced++; e.pricedPieces += l.qty; total += u!.unit * l.qty; if (u!.fellBack) e.basisFallback++;
   }
   const order = { unavailable: 0, rare: 1, scarce: 2 } as const; e.hard.sort((a, b) => order[a.rarity] - order[b.rarity]);
   e.total = e.priced ? Math.round(total * 100) / 100 : null;
