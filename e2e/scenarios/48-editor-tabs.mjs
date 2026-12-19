@@ -73,13 +73,16 @@ export default {
 
     // Showcase: 모델을 올리고, 천천히 돌기는 처음부터 켜져 있다 (방문자용 3D 표시는 3D 모델을 골랐을 때 보인다)
     await editorTab(p, 'Showcase');
-    const rotate = p.getByRole('region', { name: 'Auto-rotate' }).getByRole('switch', { name: 'Turn slowly when the view opens' });
+    // D31: 방문자용 3D 표시는 한 카드의 줄들 — 누른 줄만 펼쳐진다
+    const rotate = p.getByRole('switch', { name: 'Turn slowly when the view opens' });
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByRole('button', { name: 'Use this angle' }).waitFor({ timeout: 60000 });
+    await p.getByTestId('dr-rotate').click();
     expect(await rotate.isChecked(), 'auto-rotate is not on by default');
     await p.getByRole('toolbar', { name: 'View' }).getByRole('button', { name: 'Reset view' }).click();
     // 배경 · 빠르기 (D1 WE02)는 저장 막대로
+    await p.getByTestId('dr-background').click();
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio dark' }).click();
     await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
     await p.getByRole('button', { name: 'Discard' }).click();
@@ -107,12 +110,14 @@ export default {
 
     // 주인이 끄면 저장 막대 → 저장 → 다시 열어도 꺼져 있고, 공개 3D에는 단추도 돌기도 없다
     await p.goto(`${editor}?tab=showcase`);
+    await p.getByTestId('dr-rotate').click();
     await rotate.click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
     await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Auto-rotate/).waitFor({ timeout: 5000 });
     expect(await tabs.getByRole('tab', { name: 'Showcase · Unsaved changes' }).count() === 1, 'the Showcase tab does not show its unsaved change');
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
     await p.reload();
+    await p.getByTestId('dr-rotate').click();
     expect(!(await rotate.isChecked()), 'auto-rotate came back on after saving it off');
     await p.goto(`${base}/projects/${id}?tab=3d`, { waitUntil: 'networkidle' });
     await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });

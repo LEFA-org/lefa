@@ -1,0 +1,124 @@
+// 사진·3D 탭의 두 구역 (D31 · 사진 / 3D 모델): 구역은 주소(?section=)에 남고 새로 고쳐도 그대로, 사진 구역에는 모델 줄이 없고 3D 모델 구역으로 이어 주는 카드만 있다.
+// 3D 모델 구역: 촬영(주) · 기본 시점 · ⋯(표지로 바로) · 촬영한 사진 선반 · 모델 파일 | 방문자용 3D 표시는 한 카드의 줄 네 개 (누른 줄만 펼치고, 접힌 줄의 값도 저장 막대로 저장된다).
+// axe 라이트 · 다크, 휴대폰 390px에서 가로 넘침 없음 · 누르는 칸 44px (두 구역 모두)
+import { fileURLToPath } from 'node:url';
+import { AxeBuilder } from '@axe-core/playwright';
+import { createWork, editorTab, ready } from '../lib.mjs';
+const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
+const MODEL = fileURLToPath(new URL('../../apps/worker/seed/samples/gingerbread-house-10267.mpd', import.meta.url));
+const PHOTO_ON = process.env.E2E_PHOTO_MODE !== '0';
+
+export default {
+  name: 'the Showcase tab has two sections, Photos and 3D model: the section stays in the address, the 3D display card opens one row at a time, and both sections pass axe, 390px and 44px checks',
+  tags: ['studio', 'showcase', '3d', 'a11y', 'mobile'],
+  async run({ p, b, base, expect, artifacts }) {
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/203-${n}.png`, fullPage: true }); };
+    const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+    const problems = [];
+    const axe = async (page, label) => {
+      await settle(page);
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${label}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+    };
+    const noSideways = async (page, label) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, `${label}: the page scrolls sideways`);
+    const small = async (page, label) => {
+      await settle(page);
+      const list = await page.evaluate(() => [...document.querySelectorAll('#se-panel-showcase :is(a[href], button, select, [role=button], [role=radio], summary, label.ult-button)')]
+        .filter((el) => el.offsetParent && !el.disabled && !el.closest('[hidden]') && !(el.tagName === 'A' && getComputedStyle(el).display === 'inline') && !el.closest('.lf-mp'))
+        .map((el) => { const r = el.getBoundingClientRect(); return { s: `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 2).join('.')} “${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 24)}”`, w: Math.round(r.width), h: Math.round(r.height) }; })
+        .filter((x) => x.w < 44 || x.h < 44));
+      expect(!list.length, `${label}: targets under 44px: ${list.slice(0, 6).map((x) => `${x.s} ${x.w}×${x.h}`).join(', ')}`);
+    };
+    const sectionParam = (page) => new URL(page.url()).searchParams.get('section');
+
+    // 1. 사진 한 장 → 사진 구역이 기본 (주소에 section 없음). 모델이 없으면 3D 모델 구역은 올리는 카드 하나
+    const { url: editor } = await createWork(p, { base, title: `E2E Sections ${Date.now().toString(36)}` });
+    const panel = p.locator('#se-panel-showcase');
+    expect(await panel.getByRole('radiogroup', { name: 'Showcase sections' }).count() === 0, 'the section switch shows in the empty state');
+    await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo(1));
+    await panel.locator('.lf-sc__row').first().waitFor({ timeout: 15000 });
+    const seg = panel.getByRole('radiogroup', { name: 'Showcase sections' });
+    expect(await seg.getByRole('radio', { name: 'Photos · 1' }).getAttribute('aria-checked') === 'true' && !sectionParam(p), 'the photo section is not the default for a work with photos');
+    expect(await panel.getByTestId('sc-cover-pill').getAttribute('aria-label') === 'Cover: Photo 1', 'the cover pill does not name the cover');
+    await seg.getByRole('radio', { name: '3D model' }).click();
+    await p.waitForURL((u) => u.searchParams.get('section') === 'model');
+    await panel.getByText('No 3D model yet').waitFor({ timeout: 5000 });
+    expect(await panel.getByTestId('photo-open').count() === 0 && !(await panel.getByTestId('dr-view').isVisible()), 'the 3D model section shows model tools without a model');
+    await p.reload(); await panel.getByText('No 3D model yet').waitFor({ timeout: 10000 });
+    expect(sectionParam(p) === 'model', 'the section was lost on reload');
+    await panel.getByTestId('sc-cover-pill').click(); // 표지 알약 → 사진 구역
+    await p.waitForURL((u) => u.searchParams.get('section') === 'photos');
+
+    // 2. 모델 올리기 (변환 중에는 3D 모델 구역이 열려 진행을 보여 준다) → 준비
+    await seg.getByRole('radio', { name: '3D model' }).click();
+    await p.setInputFiles('input[name=model]', MODEL);
+    await panel.getByRole('button', { name: 'Upload', exact: true }).click();
+    await panel.getByTestId('dr-view').waitFor({ timeout: 90000 });
+    await p.locator('.lf-mp__bar').waitFor({ timeout: 60000 });
+
+    // 3. 사진 구역에는 모델 줄이 없고, 3D 모델로 이어 주는 카드가 있다
+    await seg.getByRole('radio', { name: /^Photos/ }).click();
+    expect(await panel.locator('.lf-sc__row[data-kind=model]').count() === 0, 'the photo list still has a model row');
+    await panel.getByTestId('sc-to-model').click();
+    await p.waitForURL((u) => u.searchParams.get('section') === 'model');
+
+    // 4. 3D 모델 구역: 촬영(주) · 기본 시점 · ⋯, 선반, 모델 파일
+    const camera = panel.getByRole('group', { name: 'Camera actions' });
+    await camera.getByRole('button', { name: 'Use this angle as default view' }).waitFor();
+    if (PHOTO_ON) {
+      expect((await camera.getByTestId('photo-open').innerText()).length > 0, 'the shoot button is missing in the 3D model section');
+      await panel.getByTestId('model-more').click();
+      expect(await p.getByRole('menuitem', { name: 'Use this view as cover' }).count() === 1, 'the cover shortcut is not in the ⋯ menu');
+      await p.keyboard.press('Escape');
+      await panel.getByTestId('photo-shelf').waitFor({ timeout: 10000 });
+    } else {
+      expect(await panel.getByRole('button', { name: 'Use this view as cover' }).count() === 1, 'the old cover button is gone while PHOTO_MODE is off');
+    }
+    await panel.getByText('Manage versions').waitFor();
+
+    // 5. 방문자용 3D 표시: 한 카드, 줄 네 개, 누른 줄만 펼친다. 접힌 줄의 값도 저장된다
+    const rows = ['view', 'rotate', 'edges', 'background'];
+    for (const r of rows) expect(await panel.getByTestId(`dr-${r}`).getAttribute('aria-expanded') === 'false', `the ${r} row starts open`);
+    await panel.getByTestId('dr-rotate').click();
+    await panel.getByTestId('dr-edges').click();
+    const open = [];
+    for (const r of rows) if (await panel.getByTestId(`dr-${r}`).getAttribute('aria-expanded') === 'true') open.push(r);
+    expect(open.join() === 'edges', `rows open after pressing two: ${open.join()}`);
+    await panel.getByTestId('dr-background').click();
+    await panel.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio dark' }).click();
+    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
+    expect((await panel.getByTestId('dr-background').innerText()).includes('Studio dark'), 'the row does not show the new value');
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Changes saved').first().waitFor({ timeout: 10000 });
+    await p.reload(); await panel.getByTestId('dr-background').waitFor({ timeout: 15000 });
+    expect((await panel.getByTestId('dr-background').innerText()).includes('Studio dark'), 'the saved background is not shown after reload');
+    await shot(p, 'model');
+
+    // 6. axe 라이트 · 다크 (두 구역) — 애니메이션이 끝난 뒤
+    for (const theme of ['light', 'dark']) {
+      const c = await b.newContext({ viewport: { width: 1360, height: 900 }, storageState: await p.context().storageState() });
+      await c.addCookies([{ name: 'lefa_theme', value: theme, url: base }]);
+      const t = ready(await c.newPage());
+      for (const section of ['photos', 'model']) {
+        await t.goto(`${editor}?tab=showcase&section=${section}`); await t.locator('#se-panel-showcase .lf-sc').waitFor({ timeout: 15000 });
+        if (section === 'model') await t.getByTestId('dr-view').waitFor({ timeout: 30000 });
+        await axe(t, `${section} (${theme})`);
+      }
+      await c.close();
+    }
+
+    // 7. 휴대폰 390px: 가로 넘침 없음 · 누르는 칸 44px, 전환 줄은 폭을 다 쓴다
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await p.context().storageState() });
+    const m = ready(await ctx.newPage());
+    for (const section of ['photos', 'model']) {
+      await m.goto(`${editor}?tab=showcase&section=${section}`); await m.locator('#se-panel-showcase .lf-sc').waitFor({ timeout: 15000 });
+      if (section === 'model') await m.getByTestId('dr-view').waitFor({ timeout: 30000 });
+      await noSideways(m, `phone ${section}`); await small(m, `phone ${section}`);
+      expect((await m.locator('#se-panel-showcase [role=radiogroup]').first().boundingBox()).width > 330, `phone ${section}: the section switch is not full width`);
+      await shot(m, `phone-${section}`);
+    }
+    await m.getByTestId('dr-edges').tap(); await noSideways(m, 'phone display row open'); await small(m, 'phone display row open');
+    await ctx.close();
+    expect(!problems.length, `accessibility problems:\n${problems.join('\n')}`);
+  },
+};
