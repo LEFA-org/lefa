@@ -50,7 +50,7 @@ export const studio: Catalog = {
   'Changes saved': '변경 사항을 저장했어요', 'Saved|toast': '저장했어요',
   'Work created': '작품을 만들었어요', 'Add photos and upload your model below. It stays a draft until you publish.': '아래에서 사진을 추가하고 모델을 올려 보세요. 공개하기 전까지는 초안으로 남아요.',
   Basics: '기본 정보', 'Shown on the work page and in the gallery.': '작품 페이지와 갤러리에 보여요.',
-  'What works in 3D depends on how well we could read your file.': '파일을 얼마나 잘 읽었는지에 따라 3D에서 쓸 수 있는 기능이 달라요.', 'Manage versions': '버전 관리',
+  'Manage versions': '버전 관리',
   'v{v} upload stopped': 'v{v} 올리기 멈춤', 'Uploading v{v}': 'v{v} 올리는 중', 'See what to do': '해결 방법 보기',
   Version: '버전', current: '현재', 'Not current': '현재 아님',
   'Set as default view': '기본 시점으로 설정', 'Use automatic view': '자동 시점 사용', 'Use this view as cover': '이 시점을 표지로 사용',
