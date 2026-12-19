@@ -1,4 +1,4 @@
-// S3 · D3 PT01 ~ PT07 · PTM01: 편집기 Parts 탭에서 부품을 확인 · 바꾸고 · 되돌린다 → 거르기 · 찾기 → 내보내기 대화상자(형식 · 확인 안 된 줄의 메모) →
+// S3 · D3 PT01 ~ PT07 · PTM01 · D32: 편집기 Parts 탭에서 가격 띠(처음 → 계산 → 최신 · 다시 눌러도 이미 최신) · 줄을 펼쳐 부품을 확인 · 바꾸고 · 되돌린다 → 거르기 · 정렬 → 내보내기 대화상자(형식 · 확인 안 된 줄의 메모) →
 // 공개 작품 페이지는 확인 안 된 부품을 "Unconfirmed"로, 확인한 것은 "Checked by the creator"로 → 키보드로 패널을 열고 닫으면 포커스가 돌아온다 →
 // axe(라이트 · 다크) → 휴대폰 390px
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -30,30 +30,36 @@ export default {
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
     await publishProject(p);
 
-    // 1. Parts 탭 (PT01): 숫자 · 안내 · 확인할 줄이 먼저
+    // 1. Parts 탭 (PT01 · D32): 가격 띠(처음: 아직 가격이 없다 · 계산 버튼) · 확인 한 줄 · 확인할 줄이 먼저
     await p.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' });
     const panel = p.locator('#se-panel-parts');
-    const kpi = async (name) => (await panel.locator('.lf-se__kpi', { hasText: name }).locator('b').innerText()).trim();
-    expect(await kpi('Needs a check') === '2' && await kpi('Matched to BrickLink') === '1' && await kpi('Checked by you') === '0', `the counts are ${await kpi('Matched to BrickLink')}/${await kpi('Needs a check')}/${await kpi('Checked by you')}`);
-    await panel.getByRole('alert').filter({ hasText: '2 parts need a check' }).waitFor({ timeout: 5000 });
-    const table = panel.getByRole('table', { name: 'Parts list' });
-    expect(/Check/.test(await table.locator('tbody tr').first().innerText()), 'the first line is not one that needs a check');
-    await shot(p, 'parts');
-
-    // 2. 거르기 · 찾기
+    const strip = panel.getByRole('region', { name: 'Estimated cost' });
+    // 처음이면(캐시에 시세가 없으면) "아직 가격이 없어요 · 가격 계산하기". 앞 시나리오(구매 계획)가 같은 부품의 시세를 캐시에 넣어 뒀으면 금액이 이미 보인다
+    const calc = strip.getByRole('button', { name: /^Calculate (prices|again)$/ });
+    await calc.waitFor({ timeout: 8000 });
+    const first = await strip.getByText('No prices yet').count() === 1;
+    expect(first ? (await calc.innerText()).includes('Calculate prices') : (await strip.innerText()).includes('About $'), 'the price strip is neither the first state nor the priced state');
+    await panel.getByText('2 parts need a check').waitFor({ timeout: 5000 });
     const chips = panel.getByRole('group', { name: 'Show' });
+    const table = panel.getByRole('table', { name: 'Parts list' });
+    expect(await table.locator('tbody tr').count() === 3, 'the table does not have three lines');
+    if (first) expect(await table.locator('tbody tr').first().getByRole('img', { name: 'Needs a check' }).count() === 1, 'the first line is not one that needs a check');
+    expect(!(await panel.locator('.lf-se__kpi').count()), 'the four number cards are back');
+    await shot(p, 'parts');
+    // 줄을 펼치면 이유와 동작이 보인다 (한 줄씩만 펼쳐진다)
+    const openRow = async (row) => { const t = row.getByRole('button', { name: /^Show details for / }); await t.click(); await table.locator('tr.lf-pp__open').waitFor(); return table.locator('tr.lf-pp__open'); };
+    const detail = table.locator('tr.lf-pp__open');
+
+    // 2. 거르기 · 정렬
     await chips.getByRole('button', { name: /^Needs a check · 2/ }).click();
     expect(await table.locator('tbody tr').count() === 2, 'Needs a check does not show the two lines');
-    await chips.getByRole('button', { name: /^Not found · 0/ }).click();
-    await table.getByText('No parts match.').waitFor();
     await chips.getByRole('button', { name: /^All · 3/ }).click();
-    await panel.getByRole('searchbox', { name: 'Search parts' }).or(panel.getByRole('textbox', { name: 'Search parts' })).fill('plate');
-    expect(await table.locator('tbody tr').count() === 1, 'search for “plate” does not leave one line');
-    await panel.getByRole('searchbox', { name: 'Search parts' }).or(panel.getByRole('textbox', { name: 'Search parts' })).fill('');
+    expect(await panel.getByRole('combobox', { name: 'Sort' }).inputValue() === (first ? 'check' : 'price'), 'the table does not start sorted by price once there are prices (by lines that need a check before)');
 
     // 3. 키보드로 확인 패널을 열고 Esc로 닫으면 연 단추로 포커스가 돌아온다 (PT02)
     const row = table.locator('tbody tr', { hasText: 'Main Colour' });
-    const checkBtn = row.getByRole('button', { name: /^Check / });
+    await openRow(row);
+    const checkBtn = detail.getByRole('button', { name: /^Check / });
     await checkBtn.focus(); await p.keyboard.press('Enter');
     const drawer = p.getByRole('dialog', { name: 'Check a part' });
     await drawer.waitFor({ timeout: 5000 });
@@ -74,22 +80,25 @@ export default {
     await p.getByText(`Saved — ${item} is used in every export`).waitFor({ timeout: 8000 });
     await p.keyboard.press('Escape').catch(() => {});
     await drawer.waitFor({ state: 'detached', timeout: 5000 }).catch(async () => { await drawer.getByRole('button', { name: 'Close' }).click(); });
-    await row.getByText('Checked by you').waitFor({ timeout: 8000 });
-    expect(await kpi('Checked by you') === '1' && await kpi('Needs a check') === '1', 'the counts did not move after the check');
-    await panel.getByRole('region', { name: 'Changes to this list' }).getByText(`You chose ${item} · Blue for Brick 1 x 2`).waitFor({ timeout: 5000 });
+    await detail.getByText(/Checked by you/).waitFor({ timeout: 8000 });
+    await chips.getByRole('button', { name: /^Checked by you · 1/ }).waitFor({ timeout: 5000 });
+    await chips.getByRole('button', { name: /^Needs a check · 1/ }).waitFor({ timeout: 5000 });
+    await panel.getByText('1 part needs a check').waitFor({ timeout: 5000 });
+    await panel.getByRole('button', { name: 'Show the changes to this list' }).click();
+    await panel.getByText(`You chose ${item} · Blue for Brick 1 x 2`).waitFor({ timeout: 5000 });
 
     // 5. 되돌리기 → 다시 확인할 줄 → 다시 확인
-    await row.getByRole('button', { name: 'Undo' }).click();
-    await row.getByRole('button', { name: /^Check / }).waitFor({ timeout: 8000 });
-    await panel.getByRole('region', { name: 'Changes to this list' }).getByText('You undid your choice for Brick 1 x 2').waitFor({ timeout: 5000 });
-    await row.getByRole('button', { name: /^Check / }).click(); await drawer.waitFor();
+    await detail.getByRole('button', { name: 'Undo' }).click();
+    await detail.getByRole('button', { name: /^Check / }).waitFor({ timeout: 8000 });
+    await panel.getByText('You undid your choice for Brick 1 x 2').waitFor({ timeout: 5000 });
+    await detail.getByRole('button', { name: /^Check / }).click(); await drawer.waitFor();
     await drawer.getByRole('combobox', { name: 'BrickLink colour' }).selectOption({ label: 'Blue · BrickLink 7' });
     await drawer.getByRole('button', { name: /^Use / }).click();
     await p.getByText(/is used in every export/).first().waitFor({ timeout: 8000 });
     await p.keyboard.press('Escape');
-    await row.getByText('Checked by you').waitFor({ timeout: 8000 });
+    await detail.getByText(/Checked by you/).waitFor({ timeout: 8000 });
     // 바꾸기: 다른 BrickLink 번호를 직접
-    await row.getByRole('button', { name: /^Change / }).click(); await drawer.waitFor();
+    await detail.getByRole('button', { name: /^Change / }).click(); await drawer.waitFor();
     await drawer.getByRole('textbox', { name: 'BrickLink part number' }).fill('3004');
     await drawer.getByRole('combobox', { name: 'BrickLink colour' }).selectOption({ label: 'Black · BrickLink 11' });
     await drawer.getByRole('button', { name: 'Use 3004' }).click();
@@ -116,13 +125,28 @@ export default {
     await p.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
 
-    // 7. 어림값 (PT04): 출처 · 시각 · 판매자의 가격이 아님
-    await panel.getByRole('button', { name: 'Estimate cost' }).click();
+    // 7. 가격 계산 (D32): 누르면 계산 중 → 금액 · 줄마다 단가와 합계 · 가격 높은 순이 기본, 다시 누르면 "이미 최신"
+    await calc.click();
+    await strip.getByRole('button', { name: 'Calculate again' }).waitFor({ timeout: 30000 });
+    await strip.getByText(/^About \$/).waitFor({ timeout: 8000 });
+    expect(await panel.getByRole('combobox', { name: 'Sort' }).inputValue() === 'price', 'once there are prices the table does not sort by price');
+    const priced = await table.locator('tbody tr td.lf-pp__r', { hasText: /^\$\d/ }).count();
+    expect(priced >= 2, `the table shows ${priced} price cells after calculating`);
+    await panel.getByRole('combobox', { name: 'Sort' }).selectOption('qty');
+    expect(/Main Colour/.test(await table.locator('tbody tr').first().innerText()), 'sort by quantity does not put the biggest line first');
+    await panel.getByRole('combobox', { name: 'Sort' }).selectOption('check');
+    await strip.getByRole('button', { name: 'Calculate again' }).click();
+    await strip.getByText('Prices are already up to date.').waitFor({ timeout: 30000 });
+    await shot(p, 'priced');
+    // 어림값 (PT04): 출처 · 시각 · 판매자의 가격이 아님
+    await panel.getByRole('button', { name: 'What it’s based on' }).click();
     const est = p.getByRole('dialog', { name: 'Estimated cost' });
     await est.waitFor();
     await est.getByText(/Not a quote from a seller|Prices aren’t connected yet|No prices yet/).first().waitFor();
     await est.getByText('Shipping, seller minimum orders, payment fees and import taxes — Lefa has no data on them.').or(est.getByText(/Prices aren’t connected yet/)).first().waitFor();
     await p.keyboard.press('Escape');
+    // 표 아래 작은 글은 늘 보인다 (레파는 부품을 팔지 않는다)
+    await panel.getByText('Lefa doesn’t sell parts. The cost is an estimate for the parts only — shipping, fees and taxes aren’t included.').waitFor();
 
     // 8. axe: 편집기 Parts 탭 · 확인 패널 (라이트 · 다크)
     const storageState = await p.context().storageState();
@@ -135,7 +159,10 @@ export default {
         for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme} ${where}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`); };
       await q.goto(`${editor}?tab=parts`, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
       await scan('editor parts');
-      await q.locator('#se-panel-parts tbody tr', { hasText: /Silver/  }).getByRole('button', { name: /^Check / }).click();
+      await q.locator('#se-panel-parts tbody tr').first().getByRole('button', { name: /^Show details for / }).click();
+      await q.locator('#se-panel-parts tr.lf-pp__open').waitFor();
+      await scan('editor parts, a line open');
+      await q.getByRole('button', { name: 'Check now' }).click();
       await q.getByRole('dialog', { name: 'Check a part' }).waitFor();
       await q.waitForTimeout(500); // 패널이 옆에서 미끄러져 들어오는 동안(200ms)은 글자가 반투명이다
       await scan('check panel');
@@ -171,7 +198,8 @@ export default {
     expect(over <= 1, `the Parts tab is ${over}px wider than a phone`);
     expect(!(await m.locator('#se-panel-parts table').isVisible()), 'the phone still shows the wide table');
     const cards = m.getByRole('list', { name: 'Parts list' });
-    await cards.locator('li', { hasText: /Silver/  }).getByRole('button', { name: /^Check / }).tap();
+    await cards.locator('li', { hasText: /Silver/ }).getByRole('button', { name: /^Show details for / }).tap();
+    await cards.locator('li', { hasText: /Silver/ }).getByRole('button', { name: /^Check / }).tap();
     await m.getByRole('dialog', { name: 'Check a part' }).waitFor({ timeout: 5000 });
     await shot(m, 'mobile-check');
     await m.keyboard.press('Escape');

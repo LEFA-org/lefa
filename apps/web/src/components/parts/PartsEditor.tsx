@@ -1,15 +1,15 @@
-import { Box, CircleCheck, Download, Info, RefreshCw, Tag as TagIcon } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, Button, Chip, Progress, SearchInput } from 'ultima-ds';
+import { Box, ChevronDown, CircleAlert, CircleX, Download, RefreshCw, Star } from 'lucide-react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Alert, Button, Chip, NativeSelect, Progress } from 'ultima-ds';
 import { dismissRefusedSync, undoPart } from '@/actions/part-checks';
 import { cancelUpload, makeCurrent, retryRevision } from '@/actions/studio';
-import { CheckPanel, EstimatePanel, EstimateSummary, ExportDialog, History, LitorSoon, reasonShort } from '@/components/parts/PartChecks';
+import { CheckPanel, EstimatePanel, ExportDialog, History, LitorSoon, reasonLong, reasonShort } from '@/components/parts/PartChecks';
+import { PriceStrip, priceText } from '@/components/parts/PartsPrice';
 import Link from '@/components/Link';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { overall } from '@/components/studio/Bits';
 import { useT } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
-import { Tag } from '@/ui';
 import type { CheckStatus } from '@api/lib/parts/check';
 import type { EditorLine, PartsEditor as Data, VersionState } from '@api/lib/queries/part-checks';
 import type { ProjectRefusedSync } from '@api/lib/refused-syncs';
@@ -18,20 +18,47 @@ import '@/styles/parts-check.css';
 // Studio › Work › Parts (D3 · PT01 · PT05 · PT06 · PTM01): BrickLink에 맞춘 부품 목록, 줄마다 확인 · 바꾸기 · 되돌리기(PT02),
 // 내보내기(PT03) · 어림값(PT04), Litor에서 온 버전 상태와 목록을 못 만들 때. 고른 것은 작품에 붙어 새 버전에도 그대로 쓰인다
 
-type Filter = 'all' | CheckStatus;
-const FILTERS: [Filter, string][] = [['all', 'All'], ['check', 'Needs a check'], ['missing', 'Not found'], ['checked', 'Checked by you']];
+type Filter = 'all' | CheckStatus | 'noprice' | 'hard';
+type Sort = 'price' | 'check' | 'qty' | 'hard';
 const PAGE = 200;
+const RANK: Record<CheckStatus, number> = { check: 0, missing: 1, checked: 2, matched: 3 };
+const HARD: Record<string, number> = { unavailable: 0, rare: 1, scarce: 2 };
+const sortLines = (lines: EditorLine[], sort: Sort) => [...lines].sort((a, b) => {
+  const byCheck = RANK[a.status] - RANK[b.status] || b.qty - a.qty || a.name.localeCompare(b.name);
+  if (sort === 'qty') return b.qty - a.qty || byCheck;
+  if (sort === 'hard') return (HARD[a.price.hard ?? ''] ?? 9) - (HARD[b.price.hard ?? ''] ?? 9) || byCheck;
+  if (sort === 'price') return (b.price.subtotal ?? -1) - (a.price.subtotal ?? -1) || byCheck; // 값이 없는 줄은 아래에
+  return byCheck;
+});
 
-function StatusCell({ l }: { l: EditorLine }) {
+/** 줄을 펼치면: 이유 · BrickLink 번호 · 시세 메모 · 동작. 표(데스크톱)와 카드(휴대폰)가 같이 쓴다 */
+function LineDetail({ l, projectId, onOpen }: { l: EditorLine; projectId: string; onOpen: (key: string) => void }) {
   const t = useT();
-  const sub = l.status === 'checked' ? [l.decidedAt && t.date(l.decidedAt), l.was?.item && l.was.item !== l.item ? t('was {item}', { item: l.was.item }) : l.was?.colour ? t('was {colour}', { colour: l.was.colour }) : null].filter(Boolean).join(' · ')
-    : l.status === 'matched' ? '' : reasonShort(t, l.reasons, l.options.map((o) => o.item));
+  const why = l.status === 'check' || l.status === 'missing' ? l.reasons.slice(0, 1).map((r) => reasonLong(t, r)).join(' ')
+    : l.status === 'checked' ? [t('Checked by you'), l.decidedAt && t.date(l.decidedAt), l.was?.item && l.was.item !== l.item ? t('was {item}', { item: l.was.item }) : l.was?.colour ? t('was {colour}', { colour: l.was.colour }) : null].filter(Boolean).join(' · ') : '';
+  const p = l.price;
+  const priceNote = p.hard ? (p.lots ? t('Hard to find: {lots} sellers have {qty}', { lots: t.num(p.lots), qty: t.num(p.supply ?? 0) }) : t('Hard to find: no seller right now'))
+    : p.state === 'nostock' ? t('No seller right now') : p.state === 'unknown' && (l.status === 'matched' || l.status === 'checked') ? t('Not priced yet. Calculate the prices to see it.') : '';
+  const bl = l.item && l.status !== 'missing' ? t('BrickLink {item} · {colour}', { item: l.item, colour: l.blColorName ?? l.colour }) : '';
+  const lines = [why, priceNote, bl].filter(Boolean);
   return (
-    <span className="lf-pc__status">
-      {l.status === 'matched' ? <Tag color="success">{t('Matched')}</Tag> : l.status === 'check' ? <Tag color="warning">{t('Check')}</Tag> : l.status === 'missing' ? <Tag color="danger">{t('Not found')}</Tag> : <Tag color="info">{t('Checked by you')}</Tag>}
-      {sub && <span className="lf-caption">{sub}</span>}
-    </span>
+    <div className="lf-pp__detail" id={`pp-${l.key}`}>
+      <span className="lf-pp__why">{lines.map((x, i) => <span key={i} className="lf-caption">{x}</span>)}</span>
+      <RowAction l={l} projectId={projectId} onOpen={onOpen} />
+    </div>
   );
+}
+/** 줄 이름 옆의 표시: 확인할 것 · 못 찾음. 색만으로 전하지 않도록 아이콘 + 글(스크린 리더) */
+function Mark({ l }: { l: EditorLine }) {
+  const t = useT();
+  if (l.status === 'check') return <span className="lf-pp__mark" data-tone="warning" role="img" aria-label={t('Needs a check')}><CircleAlert size={16} aria-hidden /></span>;
+  if (l.status === 'missing') return <span className="lf-pp__mark" data-tone="danger" role="img" aria-label={t('Not found')}><CircleX size={16} aria-hidden /></span>;
+  return null;
+}
+/** 단가 · 합계 칸: 구하기 어려운 줄은 별 하나 (글은 펼쳤을 때) */
+function UnitPrice({ l }: { l: EditorLine }) {
+  const t = useT();
+  return <span className="lf-pp__unit">{l.price.hard && <span className="lf-pp__star" role="img" aria-label={t('Hard to find')}><Star size={14} aria-hidden /></span>}{priceText(t, l.price.unit)}</span>;
 }
 
 function RowAction({ l, projectId, onOpen }: { l: EditorLine; projectId: string; onOpen: (key: string) => void }) {
@@ -130,11 +157,14 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
   /** Who can see the parts list (저장 막대 폼의 칸) */ who: ReactNode; onShowcase: () => void;
 }) {
   const t = useT();
-  const [filter, setFilter] = useState<Filter>('all'); const [q, setQ] = useState(''); const [all, setAll] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all'); const [all, setAll] = useState(false); const [picked, setPicked] = useState<Sort | null>(null);
   const [open, setOpen] = useState<string | null>(null); const [exporting, setExporting] = useState(false); const [estimating, setEstimating] = useState(false);
+  const [more, setMore] = useState<string | null>(null); const [changes, setChanges] = useState(false);
   const lines = parts?.lines ?? [];
-  const shown = useMemo(() => { const qq = q.trim().toLowerCase();
-    return lines.filter((l) => (filter === 'all' || l.status === filter) && (!qq || `${l.name} ${l.part} ${l.colour} ${l.item ?? ''}`.toLowerCase().includes(qq))); }, [lines, filter, q]);
+  const c = parts?.counts; const e = parts?.estimate;
+  const noPrice = lines.filter((l) => l.price.state !== 'priced').length; const hardN = lines.filter((l) => l.price.hard).length;
+  const sort: Sort = picked ?? (e?.total != null ? 'price' : 'check'); // 값이 있으면 가격 높은 순, 아직 없으면 확인할 줄 먼저
+  const shown = useMemo(() => sortLines(lines.filter((l) => filter === 'all' || (filter === 'noprice' ? l.price.state !== 'priced' : filter === 'hard' ? !!l.price.hard : l.status === filter)), sort), [lines, filter, sort]);
   const rows = all ? shown : shown.slice(0, PAGE);
   const checks = lines.filter((l) => l.status === 'check');
   // 확인 패널: 연 줄 · "몇 번째 중 몇 번째"는 확인이 필요한 줄 안에서
@@ -144,71 +174,85 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
   const rare = useMemo(() => new Set(parts?.estimate.hard.map((h) => `${h.part}:${h.color}`) ?? []), [parts]);
   const ui = useRoot().litor; const litor = version?.source === 'litor' && ui;
   const from = parts && version ? t(litor ? 'From Litor · version {v}, synced {date}. {pieces} · {unique}.' : 'From your upload · version {v}, read {date}. {pieces} · {unique}.', { v: parts.number, date: t.date(parts.readAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), pieces: t.plural(parts.pieces, 'piece'), unique: t('{n} different parts', { n: t.num(parts.unique) }) }) : null;
-  const c = parts?.counts;
+  const chips: [Filter, string, number][] = parts ? [['all', t('All'), lines.length], ['check', t('Needs a check'), c!.check],
+    ...(c!.missing ? [['missing', t('Not found'), c!.missing] as [Filter, string, number]] : []), ...(c!.checked ? [['checked', t('Checked by you'), c!.checked] as [Filter, string, number]] : []),
+    ...(e?.total != null ? [['noprice', t('No price'), noPrice] as [Filter, string, number]] : []), ...(hardN ? [['hard', t('Hard to find'), hardN] as [Filter, string, number]] : [])] : [];
+  const toggle = (key: string) => setMore((k) => (k === key ? null : key));
 
   return (
     <div className="lf-stack lf-pc" style={{ gap: 16 }}>
-      <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12, alignItems: 'flex-end' }}>
-        <div className="lf-stack" style={{ gap: 4 }}>
+      <div className="lf-row lf-row--between" style={{ gap: 12, alignItems: 'flex-end' }}>
+        <div className="lf-stack" style={{ gap: 4, minWidth: 0 }}>
           <h2 className="lf-title" style={{ fontSize: 24 }}>{t('Parts list')}</h2>
           <span className="lf-caption">{from ?? t('Upload a 3D model in Showcase to get a parts list.')}</span>
         </div>
-        {parts && (
-          <div className="lf-row lf-row--wrap lf-pc__tools" style={{ gap: 8 }}>
-            <Button size="sm" variant="secondary" leadingIcon={<Download size={14} />} onClick={() => setExporting(true)}>{t('Export')}</Button>
-            <Button size="sm" variant="secondary" leadingIcon={<TagIcon size={14} />} onClick={() => setEstimating(true)}>{t('Estimate cost')}</Button>
-          </div>
-        )}
+        {parts && <Button size="sm" variant="secondary" leadingIcon={<Download size={14} />} onClick={() => setExporting(true)}>{t('Export')}</Button>}
       </div>
       {refused && ui && <RefusedSync r={refused} projectId={projectId} />}
       {version && <VersionCards v={version} projectId={projectId} />}
       {!parts ? <NoList v={version} onShowcase={onShowcase} /> : <>
-        <div className="lf-pc__kpis">
-          {([['matched', t('Matched to BrickLink'), t('Ready to export')], ['check', t('Needs a check'), t('ID or colour is unsure')], ['missing', t('Not found'), t('Left out of the export')], ['checked', t('Checked by you'), t('Your choices are kept')]] as const).map(([k, l, sub]) => (
-            <div key={k} className="lf-panel lf-se__kpi" data-k={k}><span className="lf-caption">{l}</span><b className="lf-sd__num" data-tone={k === 'check' && c!.check ? 'warning' : k === 'missing' && c!.missing ? 'danger' : undefined}>{t.num(c![k])}</b><span className="lf-caption">{sub}</span></div>
-          ))}
-        </div>
+        <PriceStrip e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} />
         {c!.check > 0 && (
-          <Alert tone="warning" title={t.plural(c!.check, 'part needs a check', 'parts need a check')}>
-            <span className="lf-pc__wide">{t('Until you check them, your work page marks them “Unconfirmed” and the exports carry a note on those lines.')}</span>
-            <span className="lf-pc__narrow">{t('Visitors see them as “Unconfirmed” until you do.')}</span>
-          </Alert>
+          <div className="lf-pp__notice">
+            <span className="lf-pp__mark" data-tone="warning" aria-hidden><CircleAlert size={18} /></span>
+            <span className="lf-grow">{t.plural(c!.check, 'part needs a check', 'parts need a check')}</span>
+            <Button size="sm" variant="secondary" onClick={() => setOpen(checks[0]!.key)}>{t('Check now')}</Button>
+          </div>
         )}
-        {c!.check + c!.missing === 0 && <p className="lf-row lf-pc__ok" role="status"><CircleCheck size={16} aria-hidden />{t('All {n} parts are matched to BrickLink. Nothing to check.', { n: t.num(parts.unique) })}</p>}
         {hidden && <Alert tone="info" title={t('Only you can see this parts list')}>{t('Your work page shows the model, but not part names, numbers or the export buttons. Change it in Publish › Rights.')}</Alert>}
 
         <div className="lf-pc__layout">
           <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
-            <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
+            <div className="lf-row lf-row--between lf-pp__bar">
               <div className="lf-row lf-row--wrap lf-pc__chips" role="group" aria-label={t('Show')}>
-                {FILTERS.map(([k, l]) => <Chip key={k} selected={filter === k} onClick={() => { setFilter(k); setAll(false); }}>{t(l)} · {t.num(k === 'all' ? lines.length : c![k])}</Chip>)}
+                {chips.map(([k, l, n]) => <Chip key={k} selected={filter === k} onClick={() => { setFilter(k); setAll(false); }}>{l} · {t.num(n)}</Chip>)}
               </div>
-              <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search…')} aria-label={t('Search parts')} className="lf-pc__search" />
+              <NativeSelect className="lf-pp__sort" value={sort} onChange={(ev) => { setPicked(ev.target.value as Sort); setAll(false); }} aria-label={t('Sort')}>
+                <option value="price">{t('Price: high to low')}</option><option value="check">{t('Needs a check first')}</option>
+                <option value="qty">{t('Quantity: most first')}</option><option value="hard">{t('Hard to find first')}</option>
+              </NativeSelect>
             </div>
             <div className="lf-sp__tablewrap lf-pc__tablewrap">
-              <table className="lf-table lf-se__parts" aria-label={t('Parts list')}>
-                <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th style={{ textAlign: 'right' }}>{t('Qty')}</th><th>BrickLink</th><th>{t('Status')}</th><th><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
+              <table className="lf-table lf-pp__table" aria-label={t('Parts list')}>
+                <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th className="lf-pp__r">{t('Qty')}</th><th className="lf-pp__r">{t('Unit price')}</th><th className="lf-pp__r">{t('Subtotal')}</th><th><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
                 <tbody>{rows.map((l) => (
-                  <tr key={l.key} data-status={l.status}>
-                    <td><span className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}><span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden /><span style={{ minWidth: 0 }}><span className="lf-clamp1" title={l.name}>{l.name}</span><span className="lf-caption">{l.part}</span></span></span></td>
-                    <td>{l.colour}</td><td style={{ textAlign: 'right' }}>{t.num(l.qty)}</td><td>{l.status === 'missing' ? '—' : l.item}</td>
-                    <td><StatusCell l={l} /></td><td style={{ textAlign: 'right' }}><RowAction l={l} projectId={projectId} onOpen={setOpen} /></td>
-                  </tr>
+                  <Fragment key={l.key}>
+                    <tr data-status={l.status} data-open={more === l.key || undefined} onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button, a')) toggle(l.key); }}>
+                      <td><span className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}><span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden /><span style={{ minWidth: 0 }}><span className="lf-clamp1" title={l.name}>{l.name}</span><span className="lf-caption">{l.part}</span></span><Mark l={l} /></span></td>
+                      <td>{l.colour}</td><td className="lf-pp__r">{t.num(l.qty)}</td><td className="lf-pp__r"><UnitPrice l={l} /></td><td className="lf-pp__r">{priceText(t, l.price.subtotal)}</td>
+                      <td className="lf-pp__r"><button type="button" className="lf-pp__chev" aria-expanded={more === l.key} aria-controls={`pp-${l.key}`} aria-label={t(more === l.key ? 'Hide details for {name}' : 'Show details for {name}', { name: l.name })} onClick={() => toggle(l.key)}><ChevronDown size={16} aria-hidden /></button></td>
+                    </tr>
+                    {more === l.key && <tr className="lf-pp__open"><td colSpan={6}><LineDetail l={l} projectId={projectId} onOpen={setOpen} /></td></tr>}
+                  </Fragment>
                 ))}
                 {!shown.length && <tr><td colSpan={6} className="lf-caption" style={{ textAlign: 'center', padding: 24 }}>{t('No parts match.')}</td></tr>}</tbody>
+                {e?.total != null && filter === 'all' && <tfoot><tr><td colSpan={4}>{t('Total of the {n} priced lines', { n: t.num(e.priced) })}</td><td className="lf-pp__r" colSpan={2}>{priceText(t, e.total)}</td></tr></tfoot>}
               </table>
             </div>
-            {/* 휴대폰 (PTM01): 표 대신 카드 */}
-            <ul className="lf-pc__cards" aria-label={t('Parts list')}>{rows.map((l) => (
-              <li key={l.key} className="lf-panel">
-                <div className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}><span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden /><span className="lf-grow" style={{ minWidth: 0 }}><b className="lf-clamp1">{l.name}</b><span className="lf-caption">{l.part} · {l.colour}</span></span><b>×{t.num(l.qty)}</b></div>
-                <div className="lf-row lf-row--between" style={{ gap: 8 }}><StatusCell l={l} /><RowAction l={l} projectId={projectId} onOpen={setOpen} /></div>
+            {/* 휴대폰 (PTM01): 표 대신 카드. 카드 윗줄을 누르면 펼쳐진다 */}
+            <ul className="lf-pc__cards lf-pp__cards" aria-label={t('Parts list')}>{rows.map((l) => (
+              <li key={l.key} className="lf-pp__card" data-open={more === l.key || undefined}>
+                <button type="button" className="lf-pp__cardtop" aria-expanded={more === l.key} aria-controls={`pp-${l.key}`} aria-label={t(more === l.key ? 'Hide details for {name}' : 'Show details for {name}', { name: l.name })} onClick={() => toggle(l.key)}>
+                  <span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden />
+                  <span className="lf-grow"><b className="lf-clamp1">{l.name}</b><span className="lf-caption">{l.part} · {l.colour}</span></span>
+                  <Mark l={l} />
+                  <ChevronDown size={16} aria-hidden className="lf-pp__cardchev" />
+                </button>
+                <div className="lf-row lf-row--between lf-pp__cardprice">
+                  <span className="lf-caption">{l.price.hard && <Star size={14} aria-hidden />}×{t.num(l.qty)}{l.price.unit !== null && ` × ${priceText(t, l.price.unit)}`}</span>
+                  <b>{priceText(t, l.price.subtotal)}</b>
+                </div>
+                {more === l.key && <LineDetail l={l} projectId={projectId} onOpen={setOpen} />}
               </li>
             ))}</ul>
             <p className="lf-caption">
-              {filter === 'all' ? t('Showing {n} of {of} · lines that need a check first', { n: t.num(rows.length), of: t.num(lines.length) }) : t('Showing {n} of {of}', { n: t.num(rows.length), of: t.num(lines.length) })}. {t('The exports have all {n}.', { n: t.num(lines.length) })}
+              {t('Showing {n} of {of}', { n: t.num(rows.length), of: t.num(shown.length) })}. {t('The exports have all {n}.', { n: t.num(lines.length) })}
               {rows.length < shown.length && <> <button type="button" className="lf-link" onClick={() => setAll(true)}>{t('Show all {n} parts', { n: t.num(shown.length) })}</button></>}
             </p>
+            <div className="lf-row lf-row--between lf-pp__foot">
+              <p className="lf-caption">{t('Lefa doesn’t sell parts. The cost is an estimate for the parts only — shipping, fees and taxes aren’t included.')}</p>
+              {prices && <button type="button" className="lf-pc__more" onClick={() => setEstimating(true)}>{t('What it’s based on')}</button>}
+            </div>
             {parts.gone.length > 0 && (
               <section className="lf-panel lf-stack lf-pc__card" aria-label={t('No longer in the model')}>
                 <h2 className="lf-h2">{t('No longer in the model')}</h2>
@@ -221,41 +265,22 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
           </div>
 
           <aside className="lf-stack lf-pc__rail" style={{ gap: 16 }} aria-label={t('About this list')}>
-            <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('Estimated cost')}>
-              <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Estimated cost')}</h2><Tag color="warning">{t('Estimate')}</Tag></div>
-              {prices ? <EstimateSummary e={parts.estimate} onMore={() => setEstimating(true)} /> : <p className="lf-caption">{t('Prices aren’t connected yet, so there are no estimates. The parts list and exports still work.')}</p>}
-            </section>
-            <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t.ctx('Exports', 'parts')}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t.ctx('Exports', 'parts')}</h2>
-              <p className="lf-caption">{t('Wanted List (XML) — for BrickLink › Wanted › Upload. Unconfirmed lines carry a note.')}</p>
-              <p className="lf-caption">{t('CSV — part, colour, quantity, BrickLink ID and status.')}</p>
-              {parts.exports30d > 0 && <p className="lf-caption">{t('Visitors exported this list {n} times in the last 30 days.', { n: t.num(parts.exports30d) })}</p>}
-            </section>
-            {version && litor && (
-              <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('From Litor')}>
-                <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('From Litor')}</h2>{!version.newer && <Tag color="success" dot>{t('Current')}</Tag>}</div>
-                <p className="lf-caption">{t('Version {v}, synced {date}. If the model itself is wrong, fix it in Litor and sync again.', { v: parts.number, date: t.date(parts.readAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}</p>
-                <div><LitorSoon label={t('Open in Litor')} /></div>
-              </section>
-            )}
-            <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t('Who can see the parts list')}>
-              <h2 className="lf-caption">{t('Who can see the parts list')}</h2>{who}
+            <section className="lf-panel lf-stack lf-pp__rail" aria-label={t('Who can see the parts list')}>
+              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Who can see the parts list')}</h2>{who}
               <span className="lf-caption">{t('If hidden, the model still shows but part names and numbers don’t.')}</span>
-            </section>
-            <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('Changes to this list')}>
-              <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Changes to this list')}</h2>
-              <History items={parts.history.slice(0, 4)} />
+              <hr className="lf-pp__hr" />
+              <button type="button" className="lf-pp__fold" aria-expanded={changes} aria-controls="pp-changes" aria-label={t('Show the changes to this list')} onClick={() => setChanges((o) => !o)}>
+                <span>{t('Changes to this list · {n}', { n: t.num(parts.history.length) })}</span><ChevronDown size={16} aria-hidden data-open={changes || undefined} />
+              </button>
+              {changes && <div id="pp-changes"><History items={parts.history.slice(0, 4)} /></div>}
             </section>
           </aside>
         </div>
-        <div className="lf-pc__mbar"><Button fullWidth variant="secondary" leadingIcon={<Download size={16} />} onClick={() => setExporting(true)}>{t('Export')}</Button></div>
         <CheckPanel projectId={projectId} line={current} position={idx >= 0 ? { at: idx + 1, of: checks.length } : null} colours={parts.colours} history={parts.history} onClose={() => setOpen(null)} onNext={next} />
         {exporting && <ExportDialog open onClose={() => setExporting(false)} projectId={projectId} revisionId={version?.current?.id ?? ''} title={title} version={parts.number} lines={lines} rare={rare} />}
         <EstimatePanel open={estimating} onClose={() => setEstimating(false)} e={parts.estimate} projectId={projectId} revisionId={version?.current?.id ?? ''} signedIn />
       </>}
       {!parts && who && <section className="lf-panel lf-stack" style={{ gap: 8 }} aria-label={t('Who can see the parts list')}><h2 className="lf-caption">{t('Who can see the parts list')}</h2>{who}</section>}
-      <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Lefa doesn’t sell parts')}</b><p className="lf-caption">{t('Exports use BrickLink part and colour numbers. The cost is an estimate from BrickLink’s listings, not a seller’s price. You buy from BrickLink sellers yourself.')}</p></div></div>
     </div>
   );
 }
-

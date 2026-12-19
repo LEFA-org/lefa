@@ -134,7 +134,6 @@ export const parts: Catalog = {
   '{n} parts aren’t in BrickLink’s catalogue; they’re in the file marked Not found.': '부품 {n}개는 BrickLink 목록에 없어 파일에 Not found로 표시돼요.',
   'The file has part and colour numbers only — no prices.': '파일에는 부품 번호와 색 번호만 있고 가격은 없어요.',
   'Sample prices for testing': '테스트용 예시 가격',
-  'Lefa hasn’t looked up prices for these parts yet. A buying plan looks them up.': '아직 이 부품들의 시세를 찾아보지 않았어요. 구매 계획을 만들면 찾아봐요.',
   '≈ {amount} at today’s rate': '오늘 환율로 약 {amount}',
   'Priced {n} of {of} lines': '가격 있는 줄 {n}/{of}',
   '{n} have no price and aren’t counted as 0.': '{n}줄은 가격이 없고 0으로 세지 않아요.',

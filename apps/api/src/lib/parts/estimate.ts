@@ -27,6 +27,13 @@ export type Estimate = {
   hard: HardLine[];
 };
 
+/** 줄 하나의 시세 (Parts 탭 표): 값을 아는 줄 · 지금 파는 곳이 없는 줄 · 아직 시세를 못 본 줄. 값이 없으면 0이 아니라 null */
+export type LinePrice = {
+  state: 'priced' | 'nostock' | 'unknown';
+  unit: number | null; subtotal: number | null;
+  hard: HardLine['rarity'] | null; supply: number | null; lots: number | null; at: string | null;
+};
+
 export const isCurrency = (c: unknown): c is Currency => (CURRENCIES as readonly string[]).includes(c as string);
 
 /** 이 사람이 마지막에 계획한 통화 (없으면 KRW) */
@@ -36,18 +43,27 @@ export async function preferredCurrency(userId: string): Promise<Currency> {
 }
 
 export async function quickEstimate(lines: EstimateLine[], currency: Currency): Promise<Estimate> {
+  return (await quickEstimateRows(lines, currency)).estimate;
+}
+
+/** quickEstimate + 줄마다의 시세 (lines와 같은 순서). 캐시만 읽는다 */
+export async function quickEstimateRows(lines: EstimateLine[], currency: Currency): Promise<{ estimate: Estimate; rows: LinePrice[] }> {
   const source = marketSource(); const cat = await catalog();
   const e: Estimate = { currency, source, total: null, lines: lines.length, pieces: lines.reduce((s, l) => s + l.qty, 0), priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard: [] };
-  if (!source) { e.unknown = lines.length; e.unknownPieces = e.pieces; return e; }
+  const none = (): LinePrice => ({ state: 'unknown', unit: null, subtotal: null, hard: null, supply: null, lots: null, at: null });
+  const rows: LinePrice[] = [];
+  if (!source) { e.unknown = lines.length; e.unknownPieces = e.pieces; return { estimate: e, rows: lines.map(none) }; }
   const keyed = lines.map((l) => ({ l, bl: l.bl ?? toBrickLink(cat, l.part, l.color) }));
   const m = await cachedMarket(source, currency, keyed.map((x) => x.bl.itemId), true);
   let total = 0; const seen: number[] = [];
   for (const { l, bl } of keyed) {
     const cond = l.cond === 'used' ? 'U' : 'N';
     const q = bl.color === null ? undefined : m.quote(bl.itemId, bl.color, cond);
-    if (q === undefined) { e.unknown++; e.unknownPieces += l.qty; continue; }
+    if (q === undefined) { e.unknown++; e.unknownPieces += l.qty; rows.push(none()); continue; }
     const at = m.at?.(bl.itemId, bl.color!, cond); if (at) seen.push(Date.parse(at));
     const rarity = rarityOf(q, l.qty);
+    const hard = rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable' ? rarity : null;
+    rows.push({ state: q === null ? 'nostock' : 'priced', unit: q === null ? null : q.unit, subtotal: q === null ? null : Math.round(q.unit * l.qty * 100) / 100, hard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null });
     if (rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable') e.hard.push({ part: l.part, name: partInfo(cat, l.part).name, color: l.color, colorName: colorInfo(cat, l.color).name, qty: l.qty, rarity, supply: q?.qty ?? null, lots: q?.lots ?? null, checkedAt: at ?? null });
     if (q === null) { e.noStock++; e.noStockPieces += l.qty; continue; }
     e.priced++; e.pricedPieces += l.qty; total += q.unit * l.qty;
@@ -56,5 +72,5 @@ export async function quickEstimate(lines: EstimateLine[], currency: Currency): 
   e.total = e.priced ? Math.round(total * 100) / 100 : null;
   if (seen.length) { e.oldest = new Date(Math.min(...seen)).toISOString(); e.newest = new Date(Math.max(...seen)).toISOString(); }
   e.fx = { rate: m.fx.rates[currency], date: m.fx.date, from: m.fx.from };
-  return e;
+  return { estimate: e, rows };
 }

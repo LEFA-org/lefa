@@ -1,0 +1,76 @@
+/* Parts 탭 "가격 우선" (D32): 가격 띠 · 한 줄 알림 · 필터 칩 + 정렬 · 5열 표(줄을 누르면 펼침) · 폰 카드.
+ * 크기는 Studio의 체계 그대로 (금액 32/38 · 소제목 16/24 · 본문 14/20 · 작은 글 12/16 · 카드 둥글기 12 · 간격 4의 배수) */
+.lf-pp__strip { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+.lf-pp__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-pp__label { gap: 8px; }
+.lf-pp__label h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-text-secondary); }
+.lf-pp__amount { font-size: 32px; line-height: 38px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-pp__amount--none { font-size: 28px; line-height: 34px; color: var(--color-text-secondary); }
+.lf-pp__skeleton { display: block; width: 200px; height: 36px; border-radius: 8px; background: var(--color-bg-surface-2); animation: lf-pp-pulse 1.4s ease-in-out infinite; }
+@keyframes lf-pp-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .lf-pp__skeleton { animation: none; } }
+/* 오류 · 한도 소진 · 일부만: 사라지지 않는 한 줄 (색만으로 전하지 않도록 아이콘 + 글) */
+.lf-pp__note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-pp__note[data-tone="warning"] { color: var(--color-feedback-warning); }
+.lf-pp__note svg { flex: none; }
+/* 확인 한 줄 */
+.lf-pp__notice { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); font-weight: 500; }
+.lf-pp__mark { display: inline-flex; flex: none; }
+.lf-pp__mark[data-tone="warning"] { color: var(--color-feedback-warning); }
+.lf-pp__mark[data-tone="danger"] { color: var(--color-feedback-danger); }
+.lf-pp__bar { gap: 8px; align-items: flex-start; }
+.lf-pp__sort { width: 176px; flex: none; }
+/* 표 */
+.lf-pp__table { table-layout: auto; }
+.lf-pp__table th { padding: 6px 16px; color: var(--color-text-secondary); white-space: nowrap; }
+.lf-pp__table td { padding: 10px 16px; border-bottom: 0; border-top: 1px solid var(--color-border-subtle); white-space: nowrap; }
+.lf-pp__table td .lf-caption { display: block; }
+.lf-pp__table td:nth-child(1) { width: 100%; max-width: 0; white-space: normal; }
+.lf-pp__table td:nth-child(1) .lf-clamp1 { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-pp__table tbody tr:first-child td { border-top: 0; }
+.lf-pp__table tbody tr:not(.lf-pp__open) { cursor: pointer; }
+.lf-pp__table tbody tr:not(.lf-pp__open):hover td { background: color-mix(in srgb, var(--color-bg-surface-2) 60%, transparent); }
+.lf-pp__table .lf-pp__open td { padding: 0; border-top: 0; background: color-mix(in srgb, var(--color-bg-surface-3) 60%, var(--color-bg-surface-1)); white-space: normal; max-width: none; }
+.lf-pp__table tfoot td { border-top: 1px solid var(--color-border-subtle); font-size: 16px; line-height: 24px; font-weight: 600; padding: 10px 16px; }
+.lf-pp__r { text-align: right !important; font-variant-numeric: tabular-nums; }
+.lf-pp__unit { display: inline-flex; align-items: center; gap: 4px; }
+.lf-pp__star { display: inline-flex; color: var(--color-feedback-warning); }
+.lf-pp__chev, .lf-pp__fold { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lf-pp__chev { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border-radius: 8px; color: var(--color-text-secondary); }
+.lf-pp__chev svg { transition: transform .15s; }
+.lf-pp__chev[aria-expanded="true"] svg { transform: rotate(180deg); }
+.lf-pp__chev:focus-visible, .lf-pp__fold:focus-visible, .lf-pp__cardtop:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .lf-pp__chev svg { transition: none; } }
+/* 펼친 줄: 글은 부품 이름 열에 맞추고(안쪽 16 + 견본 20 + 간격 10), 동작은 오른쪽 */
+.lf-pp__detail { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px 12px 46px; }
+.lf-pp__why { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-pp__why .lf-caption { display: block; }
+/* 오른쪽 카드 한 장 */
+.lf-pp__rail { gap: 8px; padding: 16px; }
+.lf-pp__hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-pp__fold { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; width: 100%; padding: 0; font-weight: 500; text-align: left; }
+.lf-pp__fold svg { transition: transform .15s; color: var(--color-text-secondary); }
+.lf-pp__fold svg[data-open] { transform: rotate(180deg); }
+.lf-pp__foot { gap: 8px; align-items: flex-start; }
+.lf-pp__foot p { margin: 0; }
+/* 휴대폰 */
+@media (max-width: 1100px) { .lf-pp__strip { gap: 16px; } }
+@media (max-width: 760px) {
+  .lf-pp__strip { flex-direction: column; align-items: stretch; padding: 16px; gap: 12px; }
+  .lf-pp__strip > .ult-button { width: 100%; }
+  .lf-pp__notice { flex-wrap: wrap; padding: 8px 12px; }
+  .lf-pp__notice .ult-button { width: 100%; }
+  .lf-pp__bar { flex-direction: column; align-items: stretch; }
+  .lf-pp__sort { width: 100%; }
+  .lf-pp__cards { gap: 6px; }
+  .lf-pp__cards > li.lf-pp__card { padding: 12px; gap: 6px; }
+  .lf-pp__cardtop { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .lf-pp__cardtop .lf-caption { display: block; }
+  .lf-pp__cardchev { flex: none; color: var(--color-text-secondary); transition: transform .15s; }
+  .lf-pp__card[data-open] .lf-pp__cardchev { transform: rotate(180deg); }
+  .lf-pp__cardprice .lf-caption { display: inline-flex; align-items: center; gap: 4px; }
+  .lf-pp__cardprice .lf-caption svg { color: var(--color-feedback-warning); }
+  .lf-pp__card .lf-pp__detail { flex-direction: column; align-items: flex-start; padding: 4px 0 0; gap: 8px; }
+  .lf-pp__foot { flex-direction: column; }
+}
+.lf-pp__card { background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); border-radius: 12px; }
