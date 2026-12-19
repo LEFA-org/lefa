@@ -23,5 +23,6 @@ export const studioPartsPricing: Catalog = {
   'Some unit prices couldn’t be checked yet. Try again after {time}.': '일부 단가를 아직 확인하지 못했어요. {time} 이후에 다시 시도해 주세요.',
   'This time {n}/{m} kinds were confirmed.': '이번에 {n}/{m}종을 확인했어요.',
   'You can look up the remaining {n} again.': '남은 {n}종은 다시 조회할 수 있어요.',
+  '{n} kinds can’t be filled by looking them up again.': '{n}종은 다시 조회해도 채워지지 않아요.',
   'Try again after {time}.': '{time} 이후에 다시 시도해 주세요.',
 };

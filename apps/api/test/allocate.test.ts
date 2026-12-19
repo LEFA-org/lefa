@@ -40,7 +40,9 @@ describe('allocateFromLots', () => {
   it('T01: 100 needed with new 220 × 120 and used 150 · 199 · 200 × 50 → 5,000 whatever the used stock; new only is 12,000', () => {
     for (const used of [150, 199, 200]) {
       const m = market({ 'A:1:N': q(220, 120, [[220, 120]]), 'A:1:U': q(used, 50, [[used, 50]]) });
-      expect(units(allocateFromLots([d('x', 100, 'any')], m).fullTotalMicro)).toBe(used >= 100 ? 5000 : 5000);
+      const r = allocateFromLots([d('x', 100, 'any')], m);
+      expect(units(r.fullTotalMicro)).toBe(5000); // 중고 재고가 150 · 199 · 200 어느 쪽이든 새것(120원)을 섞지 않는다
+      expect(r.groups[0]!.allocations).toEqual([{ cond: 'U', qty: 100, unitMicro: 50 * MICRO, costMicro: 5000 * MICRO, kind: 'lot' }]);
       expect(units(allocateFromLots([d('x', 100, 'new')], m).fullTotalMicro)).toBe(12000);
     }
   });
@@ -74,6 +76,8 @@ describe('allocateFromLots', () => {
   it('T12: all owned (nothing to buy) has no demand and no unconfirmed; nothing looked up has no total', () => {
     const none = allocateFromLots([], market({}));
     expect(none.requiredQty).toBe(0); expect(none.unpricedQty).toBe(0);
+    expect(none.fullTotalMicro).toBe(0); // 살 것이 없으면 0원 (보유 완료) — 미조회(null)와 같지 않다
+    expect(allocateFromLots([d('x', 0)], market({})).fullTotalMicro).toBe(0);
     const unknown = allocateFromLots([d('x', 7)], market({}));
     expect(unknown.subtotalMicro).toBeNull(); expect(unknown.fullTotalMicro).toBeNull(); expect(unknown.missingByReason.not_looked_up).toBe(7);
   });

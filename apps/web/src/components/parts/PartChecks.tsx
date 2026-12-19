@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Checkbox, Dialog, Drawer, Input, NativeSelect, Radio, Tooltip } from 'ultima-ds';
 import { createWantedFromProject } from '@/actions/parts';
 import { checkPart, undoPart } from '@/actions/part-checks';
-import { money, rateText, stamp } from '@/components/plan/format';
+import { missingText, money, rateText, stamp } from '@/components/plan/format';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { useRouter } from '@/lib/navigation';
 import { useT, type T } from '@/lib/i18n';
@@ -197,16 +197,7 @@ export function usd(t: T, e: CostEstimate): { main: string; krw: string | null }
   const exact = e.calc.pricedSubtotalMicro !== null ? e.calc.pricedSubtotalMicro / 1_000_000 : e.total;
   return { main, krw: t.locale === 'ko' && exact !== null && e.krw ? money(exact * e.krw.rate, 'KRW', t.locale) : null };
 }
-/** 확인하지 못한 수량의 이유를 한 문장으로 (이유별로 한 번씩만 센 수). 없으면 null */
-export function missingText(t: T, m: CostEstimate['calc']['missingByReason']): string | null {
-  const parts = [
-    m.out_of_stock > 0 && t('Short on stock: {n} pieces', { n: t.num(m.out_of_stock) }),
-    m.detail_unconfirmed > 0 && t('Unit prices not confirmed: {n} pieces', { n: t.num(m.detail_unconfirmed) }),
-    m.not_looked_up > 0 && t('Not looked up yet: {n} pieces', { n: t.num(m.not_looked_up) }),
-    m.needs_mapping > 0 && t('Needs a part number or colour: {n} pieces', { n: t.num(m.needs_mapping) }),
-  ].filter(Boolean);
-  return parts.length ? parts.join(', ') : null;
-}
+export { missingText };
 export const timeText = (t: T, e: CostEstimate) => e.newest ? (e.oldest && e.oldest.slice(0, 10) !== e.newest.slice(0, 10) ? `${stamp(t, e.oldest)} – ${stamp(t, e.newest)}` : stamp(t, e.newest)) : null;
 const sourceText = (t: T, e: CostEstimate) => (e.source === 'fake' ? t('Sample prices for testing') : t('BrickLink’s current stock'));
 

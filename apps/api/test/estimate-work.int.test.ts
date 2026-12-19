@@ -77,7 +77,7 @@ describe.skipIf(!url)('estimate work cost', () => {
     // 아직 계산 전: 모든 줄이 "시세를 못 봄" — 0이 아니라 null
     const lineOf = (d: any, part: string) => d.parts.lines.find((l: any) => l.part === part); // eslint-disable-line @typescript-eslint/no-explicit-any
     const d0 = await editor();
-    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map((l: any) => ({ state: 'unknown', unit: null, subtotal: null, pricedQty: 0, unpricedQty: l.qty, missing: { out_of_stock: 0, detail_unconfirmed: 0, needs_mapping: l.blColor === null || l.part === 'custom-04' ? l.qty : 0, not_looked_up: l.blColor === null || l.part === 'custom-04' ? 0 : l.qty }, cond: 'new', basisFell: false, usedFell: false, short: null, alt: { new: null, used: null }, hard: null, supply: null, lots: null, at: null, referenceMin: null }))); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map((l: any) => ({ state: 'unknown', unit: null, subtotal: null, pricedQty: 0, unpricedQty: l.qty, missing: { out_of_stock: 0, detail_unconfirmed: 0, needs_mapping: l.blColor === null || l.part === 'custom-04' ? l.qty : 0, not_looked_up: l.blColor === null || l.part === 'custom-04' ? 0 : l.qty }, cond: 'new', basisFell: false, usedFell: false, short: null, alt: { new: null, used: null }, hard: null, supply: null, lots: null, at: null, referenceMin: null, detailRetryable: false }))); // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = (await estimate()).body.data;
     // 색을 모르는 줄(3023) · LDraw에 없는 줄(custom-04)은 묻지 않는다
     expect(asked.sort()).toEqual(['3001:5', '3039p01:3', '3648:86']);
@@ -122,6 +122,15 @@ describe.skipIf(!url)('estimate work cost', () => {
     // 모르는 값 · 알 수 없는 기준은 기본(평균)으로, 시세 조회에는 영향이 없다
     expect((await editor('cheapest')).parts.estimate.basis).toBe('average');
     expect(asked).toEqual([]);
+  });
+
+  it('counts the lines a new lookup can fill against the basis on screen: an empty list (no /lots here) is “can’t be filled by asking again”, not “remaining”', async () => {
+    await limits.resetLimits('estimate:');
+    const low = (await rpcRaw('estimateWorkCost', [project, v1, 'lowest'], who.maker)).body.data;
+    expect(low.counts).toMatchObject({ remaining: 0, unfillable: 1, confirmed: 1 }); // 3039p01은 목록이 비어 있다(빈 응답) — 다시 조회해도 같다
+    const avg = (await estimate()).body.data;
+    expect(avg.counts).toMatchObject({ remaining: 0, unfillable: 0 }); // 평균 기준에는 단가별 수량이 필요 없다
+    expect(low.inputHash).not.toBe(avg.inputHash); // 기준이 다르면 다른 입력이다
   });
 
   it('asks again for prices older than a day, but only so many times per hour for one work; the saved estimate stays', async () => {
