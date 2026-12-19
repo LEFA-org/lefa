@@ -45,19 +45,24 @@ export default {
 
     // ── 플래그가 꺼졌을 때: 옛 화면 그대로 (새 단계 없음 · origin 무시 · 미디어 랩 단추 없음)
     if (!ON) {
-      await p.goto(`${base}/studio/media/new?kind=image`, { waitUntil: 'networkidle' }); await skipTour(p);
-      await pick(p, `E2E PML ${stamp}`);
-      await p.getByRole('button', { name: 'Continue' }).click();
-      await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached', timeout: 15000 });
-      expect(await p.getByTestId('photo-how').count() === 0, 'the how-to-make step shows while a flag is off');
+      if (process.env.E2E_MEDIA_V2 === '0') {
+        await p.goto(`${base}/studio/media/new?kind=image&source=work&work=${A.id}&how=1`);
+        expect(await p.getByTestId('photo-how').count() === 0, 'the how-to-make step opens while Media Lab v2 is off');
+      } else {
+        await p.goto(`${base}/studio/media/new?kind=image`, { waitUntil: 'networkidle' }); await skipTour(p);
+        await pick(p, `E2E PML ${stamp}`);
+        await p.getByRole('button', { name: 'Continue' }).click();
+        await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached', timeout: 15000 });
+        expect(await p.getByTestId('photo-how').count() === 0, 'the how-to-make step shows while Photo Mode is off');
+      }
       if (process.env.E2E_PHOTO_MODE !== '0') {
         await p.goto(`${A.url}?tab=showcase&mode=photo&origin=media`);
         await stage(p);
         expect(await p.getByTestId('photo-ml-chip').count() === 0, 'origin=media changed the shooting screen while Media Lab v2 is off');
         await p.getByTestId('photo-shutter').click(); await phase(p, 'saved');
         expect(await p.getByTestId('photo-edit-medialab').count() === 0, 'the Edit in Media Lab button shows while Media Lab v2 is off');
-        const r = await p.evaluate(async () => (await fetch('/api/rpc/photo-results/createImageProject', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ args: [{ resultId: 'x', requestId: 'x' }] }) })).status);
-        expect(r === 404, `createImageProject answered ${r} while Media Lab v2 is off`);
+        const r = await p.evaluate(async () => { const x = await fetch('/api/rpc/photo-results/createImageProject', { method: 'POST', headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' }, body: JSON.stringify({ json: [{ resultId: 'x', requestId: 'x' }] }) }); return `${x.status} ${await x.text()}`; });
+        expect(r.startsWith('404') || /notFound|NOT_FOUND/.test(r), `createImageProject did not answer not-found while Media Lab v2 is off: ${r.slice(0, 120)}`);
       }
       return;
     }
