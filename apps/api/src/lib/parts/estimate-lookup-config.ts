@@ -18,3 +18,9 @@ export const PRICE_PLAN = {
   /** 한 작품에 줄별로 따로 고른 것의 최대 수. TBD */
   maxLineChoices: 5000,
 } as const;
+
+// 싼 매물 목록(상세) 조회의 재시도 (PRD 작업 04). TBD — 사람이 정하지 않은 임시값. 하루 한도로 못 받은 것은 한도가 풀리는 UTC 자정에 다시 묻는다
+export const DETAIL_LOOKUP = {
+  /** 상세 조회가 오류로 끝났을 때 이 시간 안에는 다시 묻지 않는다 (즉시 반복 호출 방지). TBD */
+  failedRetryMs: 15 * 60_000,
+} as const;

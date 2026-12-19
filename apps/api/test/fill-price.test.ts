@@ -1,81 +1,76 @@
-// 싼 매물부터 채운 단가 (D37): 정확히 채움 · 모자람 · lot 없음 · 동수량 경계 · 꼬리 잇기, 평균 ≥ 채우기 ≥ 최저가
+// 수량 기준 부품가 (D37 · PRD R3): 정확히 채움 · 모자람 · 목록 없음 · 동수량 경계. 재고 부족을 목록 유무보다 먼저, 상세를 못 본 수량을 평균으로 잇지 않는다
 import { describe, expect, it } from 'vitest';
 import { fillUnit } from '../src/lib/parts/fill-price';
-import { unitOfLine } from '../src/lib/parts/estimate';
+import { MICRO } from '../src/lib/parts/allocate';
 import { convertQuote, fakeMarket, type Fx } from '../src/lib/parts/market';
+import type { Quote } from '../src/lib/parts/optimize';
 
-// 싼 lot 3개: 10개 × 0.10, 20개 × 0.20, 30개 × 0.50 — 전체 재고 100개 평균 0.40 (본 60개의 합 = 1 + 4 + 15 = 20, 꼬리 40개 × 평균 0.50 = 20 → 총 40)
-const Q = { unit: 0.4, min: 0.1, qty: 100, lots: 3, ladder: [[10, 0.1], [20, 0.2], [30, 0.5]] as [number, number][] };
+// 싼 lot 3개: 10개 × 0.10, 20개 × 0.20, 30개 × 0.50 — 전체 재고 100개 (본 60개), 평균 0.40
+const Q: Quote = { unit: 0.4, min: 0.1, qty: 100, lots: 3, ladder: [[10, 0.1], [20, 0.2], [30, 0.5]] };
+const cost = (r: ReturnType<typeof fillUnit>) => (r.costMicro ?? 0) / MICRO;
 
 describe('fillUnit', () => {
-  it('fills the needed quantity from the cheapest lot up and divides the cost by the need', () => {
-    expect(fillUnit(Q, 10)).toEqual({ state: 'full', unit: 0.1 });                    // 첫 lot 하나로 끝
-    expect(fillUnit(Q, 30)).toEqual({ state: 'full', unit: Math.round((10 * 0.1 + 20 * 0.2) / 30 * 1e4) / 1e4 }); // 정확히 두 lot (경계: 두 번째 lot을 딱 다 씀)
-    expect(fillUnit(Q, 40).unit).toBeCloseTo((1 + 4 + 10 * 0.5) / 40, 4);              // 세 번째 lot을 10개만
-    expect(fillUnit(Q, 60)).toMatchObject({ state: 'full' });                          // 보인 lot을 정확히 다 씀
+  it('fills the needed quantity from the cheapest lot up and keeps the exact cost', () => {
+    expect(fillUnit(Q, 10)).toMatchObject({ state: 'full', pricedQty: 10, unit: 0.1 });
+    expect(cost(fillUnit(Q, 30))).toBeCloseTo(10 * 0.1 + 20 * 0.2, 9);
+    expect(cost(fillUnit(Q, 40))).toBeCloseTo(1 + 4 + 10 * 0.5, 9);
+    expect(fillUnit(Q, 60)).toMatchObject({ state: 'full' });
   });
   it('sorts the lots itself (the proxy orders by the price in the seller’s currency, so the order can be off)', () => {
-    const shuffled = { ...Q, ladder: [[30, 0.5], [10, 0.1], [20, 0.2]] as [number, number][] };
-    expect(fillUnit(shuffled, 30)).toEqual(fillUnit(Q, 30));
+    expect(fillUnit({ ...Q, ladder: [[30, 0.5], [10, 0.1], [20, 0.2]] }, 30)).toEqual(fillUnit(Q, 30));
   });
-  it('continues with the average of the lots it did not see when the listed lots are not enough', () => {
-    const r = fillUnit(Q, 80); // 본 60개 = 0.1·10 + 0.2·20 + 0.5·30 = 20, 나머지 20개는 꼬리 평균 (100·0.4 − 20) / 40 = 0.5
-    expect(r).toMatchObject({ state: 'tail', tailQty: 40 });
-    expect(r.unit).toBeCloseTo((20 + 20 * 0.5) / 80, 4);
+  it('does not continue with an average tail when the listed lots are not enough: the rest is detail unconfirmed', () => {
+    const r = fillUnit(Q, 80); // 본 60개만 값을 안다. 나머지 20개는 시장에 있지만 단가를 모른다
+    expect(r).toMatchObject({ state: 'partial', pricedQty: 60 });
+    expect(r.missing).toMatchObject({ detail_unconfirmed: 20, out_of_stock: 0 });
+    expect(cost(r)).toBeCloseTo(20, 9); // 평균으로 이은 20 + 20 × 0.5 가 아니다
   });
-  it('never prices the tail below the last cheap lot it saw', () => {
-    const odd = { unit: 0.2, min: 0.1, qty: 100, ladder: [[10, 0.1], [10, 0.3]] as [number, number][] }; // 전체 평균이 꼬리를 말도 안 되게 싸게 만든다 (반올림 오차 같은 것)
-    const r = fillUnit(odd, 50);
-    expect(r.state).toBe('tail'); expect(r.unit).toBeGreaterThanOrEqual(0.1);
-    expect(r.unit).toBeLessThanOrEqual(0.2);
+  it('PRD claim: a short market is recorded before the list is looked at — 3 in the whole market, empty list, 100 needed → 97 short, 3 unconfirmed, no cost', () => {
+    const r = fillUnit({ unit: 10, min: 10, qty: 3, lots: 1, ladder: [] }, 100);
+    expect(r.state).toBe('none'); expect(r.costMicro).toBeNull(); expect(r.unit).toBeNull();
+    expect(r.missing).toMatchObject({ out_of_stock: 97, detail_unconfirmed: 3 });
   });
-  it('says short when the whole market has fewer pieces than needed, and none when there is no lot list', () => {
-    expect(fillUnit(Q, 101)).toEqual({ state: 'short', unit: 0.4, have: 100, need: 101 });
-    expect(fillUnit(Q, 100)).toMatchObject({ state: 'tail' }); // 딱 전체 수량이면 모자라지 않다
-    expect(fillUnit({ ...Q, ladder: undefined }, 5)).toEqual({ state: 'none', unit: 0.4 }); // 옛 캐시
-    expect(fillUnit({ ...Q, ladder: [] }, 5)).toEqual({ state: 'none', unit: 0.4 });       // 물어봤는데 목록을 못 받음
-    expect(fillUnit(Q, 0)).toEqual({ state: 'none', unit: 0.4 });
+  it('a lowest price without a quantity list is only a reference (an old cache has no subtotal)', () => {
+    const r = fillUnit({ unit: 0.4, min: 0.1, qty: 100, lots: 3 }, 30);
+    expect(r.state).toBe('none'); expect(r.costMicro).toBeNull(); expect(r.missing.detail_unconfirmed).toBe(30);
+  });
+  it('says shortage only for what the whole market lacks; need 100 of 100 is not short', () => {
+    expect(fillUnit(Q, 101).missing).toMatchObject({ out_of_stock: 1, detail_unconfirmed: 40 });
+    expect(fillUnit(Q, 100).missing).toMatchObject({ out_of_stock: 0, detail_unconfirmed: 40 });
+    expect(fillUnit(Q, 0).state).toBe('none');
+    expect(fillUnit(null, 5).missing.out_of_stock).toBe(5);
+    expect(fillUnit(undefined, 5).missing.not_looked_up).toBe(5);
   });
   it('handles a single lot and a lot bigger than the need', () => {
-    expect(fillUnit({ unit: 0.3, min: 0.3, qty: 50, ladder: [[50, 0.3]] }, 7)).toEqual({ state: 'full', unit: 0.3 });
-    expect(fillUnit({ unit: 0.3, min: 0.3, qty: 50, ladder: [[1, 0.3]] }, 1)).toEqual({ state: 'full', unit: 0.3 });
+    expect(fillUnit({ unit: 0.3, min: 0.3, qty: 50, lots: 1, ladder: [[50, 0.3]] }, 7)).toMatchObject({ state: 'full', unit: 0.3 });
+    expect(fillUnit({ unit: 0.3, min: 0.3, qty: 50, lots: 1, ladder: [[1, 0.3]] }, 1)).toMatchObject({ state: 'full', unit: 0.3 });
   });
-  it('keeps four decimals so a 0.002 USD part does not turn into zero', () => {
-    expect(fillUnit({ unit: 0.004, min: 0.0021, qty: 900, ladder: [[100, 0.0021], [100, 0.0035]] }, 150).unit).toBeCloseTo((100 * 0.0021 + 50 * 0.0035) / 150, 4);
+  it('keeps the precision of a 0.0021 USD part (T07): 1000 × 0.0021 = 2.10 exactly', () => {
+    const r = fillUnit({ unit: 0.0021, min: 0.0021, qty: 5000, lots: 1, ladder: [[5000, 0.0021]] }, 1000);
+    expect(r.unit).toBe(0.0021); expect(r.costMicro).toBe(2_100_000);
   });
-  it('holds min ≤ fill ≤ average for every need, with and without the tail', () => {
-    for (const need of [1, 5, 10, 11, 29, 30, 31, 59, 60, 61, 80, 99, 100]) {
-      const r = fillUnit(Q, need); expect(r.unit).toBeLessThanOrEqual(Q.unit + 1e-9); expect(r.unit).toBeGreaterThanOrEqual(Q.min - 1e-9);
-    }
-    // 가짜 시장도 같은 모양: 모든 부품 · 색에서 불변식이 맞는다
+  it('average basis: the weighted average × the need, and a known shortage stays separate', () => {
+    const r = fillUnit(Q, 80, 'average');
+    expect(r).toMatchObject({ state: 'full', pricedQty: 80, unit: 0.4 });
+    expect(fillUnit(Q, 120, 'average').missing.out_of_stock).toBe(20);
+  });
+  it('every need on the fake market adds up: priced + unpriced = need, and the cost is never below the cheapest × the priced qty', () => {
     for (const item of ['3001', '3023', '3648b', '93273']) for (const color of [5, 86, 11, 999]) for (const cond of ['N', 'U'] as const) {
       const q = fakeMarket.quote(item, color, cond, 'USD'); if (!q) continue;
-      for (const need of [1, 7, 40, 500]) { const f = fillUnit(q, need); expect(f.unit).toBeLessThanOrEqual(q.unit + 1e-9); if (q.min !== null) expect(f.unit).toBeGreaterThanOrEqual(q.min - 1e-9); }
+      for (const need of [1, 7, 40, 500]) {
+        const f = fillUnit(q, need); const unpriced = Object.values(f.missing).reduce((s, v) => s + v, 0);
+        expect(f.pricedQty + unpriced).toBe(need);
+        if (q.min !== null && f.pricedQty > 0) expect(cost(f)).toBeGreaterThanOrEqual(q.min * f.pricedQty - 1e-6);
+      }
     }
-  });
-});
-
-describe('unitOfLine', () => {
-  it('average ignores the lots; lowest fills; a short market falls back to the average and says how many it has', () => {
-    expect(unitOfLine(Q, 'average', 30)).toEqual({ unit: 0.4, fellBack: false, short: null });
-    expect(unitOfLine(Q, 'lowest', 10)).toEqual({ unit: 0.1, fellBack: false, short: null });
-    expect(unitOfLine(Q, 'lowest', 120)).toEqual({ unit: 0.4, fellBack: true, short: { have: 100, need: 120 } });
-  });
-  it('falls back to the old cheapest-lot price when no lot list came (production without /lots)', () => {
-    expect(unitOfLine({ unit: 0.4, min: 0.1, qty: 100, lots: 3 }, 'lowest', 30)).toMatchObject({ unit: 0.1, fellBack: false });
-    expect(unitOfLine({ unit: 0.4, min: null, qty: 100, lots: 3 }, 'lowest', 30)).toMatchObject({ unit: 0.4, fellBack: true });
-  });
-  it('average ≥ fill ≥ lowest(min) for the same quote', () => {
-    const f = (b: 'average' | 'lowest') => unitOfLine(Q, b, 45).unit;
-    expect(f('average')).toBeGreaterThanOrEqual(f('lowest')); expect(f('lowest')).toBeGreaterThanOrEqual(Q.min);
   });
 });
 
 describe('convertQuote', () => {
-  it('converts the lot prices together with the average and the lowest', () => {
+  it('converts the lot prices together with the average and the lowest, and keeps the detail marker', () => {
     const fx: Fx = { rates: { USD: 1, KRW: 1000, EUR: 1, GBP: 1, JPY: 1, CAD: 1, AUD: 1 }, date: null, from: 'builtin' };
-    const c = convertQuote({ ...Q }, 'USD', 'KRW', fx);
-    expect(c.ladder).toEqual([[10, 100], [20, 200], [30, 500]]); expect(c.unit).toBe(400);
+    const c = convertQuote({ ...Q, detail: { status: 'ok' } }, 'USD', 'KRW', fx);
+    expect(c.ladder).toEqual([[10, 100], [20, 200], [30, 500]]); expect(c.unit).toBe(400); expect(c.detail).toEqual({ status: 'ok' });
     expect(convertQuote({ unit: 1, min: 1, qty: 1, lots: 1 }, 'USD', 'KRW', fx).ladder).toBeUndefined(); // 옛 캐시는 그대로 없음
   });
 });

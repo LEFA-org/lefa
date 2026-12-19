@@ -4,10 +4,10 @@ import { Alert, Button, Chip, NativeSelect, Progress, Tag } from 'ultima-ds';
 import { dismissRefusedSync, undoPart } from '@/actions/part-checks';
 import { cancelUpload, makeCurrent, retryRevision } from '@/actions/studio';
 import { FewestCard, FewestDrawer } from '@/components/parts/FewestSellers';
-import { CheckPanel, EstimatePanel, ExportDialog, History, LitorSoon, reasonLong, reasonShort } from '@/components/parts/PartChecks';
+import { CheckPanel, EstimatePanel, ExportDialog, History, LitorSoon, missingText, reasonLong, reasonShort } from '@/components/parts/PartChecks';
 import { BulkAsk, LinePlan } from '@/components/parts/LinePlan';
 import { PriceMenu, type BulkAsk as BulkAskState } from '@/components/parts/PriceMenu';
-import { PriceStrip, priceText } from '@/components/parts/PartsPrice';
+import { PriceStrip, priceText, unitText } from '@/components/parts/PartsPrice';
 import Link from '@/components/Link';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { overall } from '@/components/studio/Bits';
@@ -42,9 +42,11 @@ function LineDetail({ l, projectId, onOpen }: { l: EditorLine; projectId: string
     : l.status === 'checked' ? [t('Checked by you'), l.decidedAt && t.date(l.decidedAt), l.was?.item && l.was.item !== l.item ? t('was {item}', { item: l.was.item }) : l.was?.colour ? t('was {colour}', { colour: l.was.colour }) : null].filter(Boolean).join(' · ') : '';
   const p = l.price;
   const priceNote = p.hard ? (p.lots ? t('Hard to find: {lots} sellers have {qty}', { lots: t.num(p.lots), qty: t.num(p.supply ?? 0) }) : t('Hard to find: no seller right now'))
-    : p.state === 'nostock' ? t('No seller right now') : p.state === 'unknown' && (l.status === 'matched' || l.status === 'checked') ? t('Not priced yet. Calculate the prices to see it.') : '';
+    : p.state === 'nostock' ? t('No seller right now') : p.state === 'unknown' && p.missing.not_looked_up > 0 && (l.status === 'matched' || l.status === 'checked') ? t('Not priced yet. Calculate the prices to see it.') : '';
+  // 일부만 확인했거나 단가별 수량을 못 본 줄: 확인한 수와 이유를 말한다 (평균으로 대신 채우지 않는다)
+  const gap = p.state === 'partial' || (p.unpricedQty > 0 && p.state !== 'nostock') ? [p.state === 'partial' && t('Prices confirmed: {n}/{m} pieces', { n: t.num(p.pricedQty), m: t.num(l.qty) }), missingText(t, p.missing), p.missing.detail_unconfirmed > 0 && p.referenceMin !== null && t('Lowest listed price, for reference only: {amount}', { amount: unitText(t, p.referenceMin) })].filter(Boolean).join(', ') : '';
   const bl = l.item && l.status !== 'missing' ? t('BrickLink {item} · {colour}', { item: l.item, colour: l.blColorName ?? l.colour }) : '';
-  const lines = [why, priceNote, bl].filter(Boolean);
+  const lines = [why, priceNote, gap, bl].filter(Boolean);
   const action = l.status === 'check' || l.status === 'missing' || l.status === 'checked';
   return (
     <div className="lf-pp__opened" id={`pp-${l.key}`}>
@@ -67,17 +69,17 @@ function Mark({ l }: { l: EditorLine }) {
 /** 단가 앞의 작은 표: 전체와 다르게 칠한 상태(중고 · 새것) · 평균으로 대신 친 줄 (D37). 색만으로 전하지 않도록 글자가 있다 */
 function UnitMarks({ l, overall }: { l: EditorLine; overall: PartCondition }) {
   const t = useT(); const p = l.price;
-  if (p.state !== 'priced') return null;
+  if (p.state !== 'priced' && p.state !== 'partial') return null;
   const name = (c: 'new' | 'used') => (c === 'used' ? t('Used') : t.ctx('New', 'condition'));
   return <>
-    {p.usedFell ? <Tag color="warning" data-testid="mark-used-fell">{name('new')}</Tag> : p.cond !== overall ? <Tag data-testid="mark-cond">{name(p.cond)}</Tag> : null}
-    {p.basisFell && <Tag color="warning" data-testid="mark-average">{t('Average')}</Tag>}
+    {p.cond !== overall && <Tag data-testid="mark-cond">{name(p.cond)}</Tag>}
+    {p.state === 'partial' && <Tag color="warning" data-testid="mark-partial">{t('Partly confirmed')}</Tag>}
   </>;
 }
 /** 단가 · 합계 칸 */
 function UnitPrice({ l, overall }: { l: EditorLine; overall: PartCondition }) {
   const t = useT();
-  return <span className="lf-pp__unit"><UnitMarks l={l} overall={overall} />{priceText(t, l.price.unit)}</span>;
+  return <span className="lf-pp__unit"><UnitMarks l={l} overall={overall} />{unitText(t, l.price.unit)}</span>;
 }
 
 function RowAction({ l, projectId, onOpen }: { l: EditorLine; projectId: string; onOpen: (key: string) => void }) {
@@ -183,6 +185,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
   const [fewest, setFewest] = useState(false); const fewestBtn = useRef<HTMLButtonElement>(null); // 판매자 적게 사기 서랍 (D34): 주소에 담지 않는 화면 상태
   const lines = parts?.lines ?? [];
   const c = parts?.counts; const e = parts?.estimate;
+  // 일부만 확인한 줄도 "가격 없음" 쪽에 둔다 — 전량 확인한 줄만 완성이다
   const noPrice = lines.filter((l) => l.price.state !== 'priced').length; const hardN = lines.filter((l) => l.price.hard).length;
   const sort: Sort = picked ?? (e?.total != null ? 'price' : 'check'); // 값이 있으면 가격 높은 순, 아직 없으면 확인할 줄 먼저
   const shown = useMemo(() => sortLines(lines.filter((l) => filter === 'all' || (filter === 'noprice' ? l.price.state !== 'priced' : filter === 'hard' ? !!l.price.hard : l.status === filter)), sort), [lines, filter, sort]);
@@ -258,7 +261,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
                   <ChevronDown size={16} aria-hidden className="lf-pp__cardchev" />
                 </button>
                 <div className="lf-row lf-row--between lf-pp__cardprice">
-                  <span className="lf-caption"><UnitMarks l={l} overall={parts.plan.cond} />×{t.num(l.qty)}{l.price.unit !== null && ` × ${priceText(t, l.price.unit)}`}</span>
+                  <span className="lf-caption"><UnitMarks l={l} overall={parts.plan.cond} />×{t.num(l.qty)}{l.price.unit !== null && ` × ${unitText(t, l.price.unit)}`}</span>
                   <b>{priceText(t, l.price.subtotal)}</b>
                 </div>
                 {more === l.key && <LineDetail l={l} projectId={projectId} onOpen={setOpen} />}

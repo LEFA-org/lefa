@@ -11,6 +11,7 @@ import { BRICKLINK_TO_LDRAW } from './colors';
 import { family } from './compare';
 import { colorInfo, partInfo, toBrickLink } from './lookup';
 import { describeDiff, movedTo, type AltKind, type SubDiff } from './sub-diff';
+import type { QuoteDetail } from './quote-detail';
 export type { AltKind, SubDiff };
 
 export type Cond = 'N' | 'U';
@@ -19,6 +20,8 @@ export type Quote = {
   unit: number; min: number | null; qty: number; lots: number;
   /** 싼 lot 몇 개 [수량, 단가] (최대 LADDER_MAX칸, 이 시세와 같은 통화). 빈 배열 = 물어봤는데 목록을 못 받았다, 없음 = 옛 캐시 (lib/parts/fill-price) */
   ladder?: [qty: number, unit: number][];
+  /** 싼 매물 목록을 어떻게 받았나 (lib/parts/quote-detail) — 없으면 옛 캐시 */
+  detail?: QuoteDetail;
 };
 /** 한 시세에 담는 lot 수 (모사 서버 /lots의 한 번 최대) */
 export const LADDER_MAX = 25;

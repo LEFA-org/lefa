@@ -518,7 +518,8 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
   const dl = (format: string, label: ReactNode) => (
     <a className="ult-button" data-variant="secondary" data-size="sm" href={file(format)} download onClick={() => sendEvent({ kind: 'parts_exported', target: { kind: 'project', id: projectId }, detail: format === 'bricklink' ? 'xml' : 'csv' })}><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{label}</span></a>
   );
-  const e = checks?.estimate; const about = e && e.total !== null ? usd(t, e) : null;
+  // 전량 가격을 확인했을 때만 완성된 금액을 보인다. 일부만 확인했으면 확인한 범위만 말한다 (미확인 수량이 남았는데 전체 합계처럼 보이면 안 된다)
+  const e = checks?.estimate; const about = e && e.calc.fullPartsTotal !== null ? usd(t, e) : null; const partial = e && e.total !== null && e.calc.fullPartsTotal === null ? t('Prices confirmed: {n}/{m} pieces', { n: t.num(e.calc.pricedQty), m: t.num(e.calc.buyQty) }) : null;
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
@@ -536,7 +537,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
       <PartsTable lines={parts.lines} status={status} view={view} images={images} credit={credit} detailHref={(l) => `/parts/${encodeURIComponent(l.designation.toLowerCase())}?color=${l.color.code}&work=${projectId}${vq}`} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} checks={checks && checks.unconfirmed + checks.missing + checks.checked > 0 ? checks.lines : undefined}
         extra={colour ? (l) => { const c = colour.lines[`${l.designation.toLowerCase()}:${l.color.code}`]; return c ? <ColourChoice revisionId={revisionId} line={l} state={c} palette={colour.palette} /> : null; } : undefined} />
       <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Lefa doesn’t sell parts')}</b><p className="lf-caption">
-        {t('Downloads use BrickLink part and colour numbers.')} {about && e?.newest ? t('Estimated cost about {amount} — an estimate from BrickLink’s current stock on {date}, without shipping, fees or taxes.', { amount: about.main, date: stamp(t, e.newest) }) : t('You buy from BrickLink sellers yourself.')}
+        {t('Downloads use BrickLink part and colour numbers.')} {about && e?.newest ? t('Estimated cost about {amount} — an estimate from BrickLink’s current stock on {date}, without shipping, fees or taxes.', { amount: about.main, date: stamp(t, e.newest) }) : partial ? `${partial}. ${t('You buy from BrickLink sellers yourself.')}` : t('You buy from BrickLink sellers yourself.')}
       </p></div></div>
       {e && <EstimatePanel open={estimating} onClose={() => setEstimating(false)} e={e} projectId={projectId} revisionId={revisionId} signedIn={!!viewerId} />}
     </div>

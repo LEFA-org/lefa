@@ -207,5 +207,6 @@ import { mediaPhotoMl } from './ko/media-photoml';
 Object.assign(ko, mediaPhotoMl);
 import { studioPartsPrice } from './ko/studio-parts-price'; Object.assign(ko, studioPartsPrice); // Parts 탭 가격 우선 (D32)
 import { studioPartsBasis } from './ko/studio-parts-basis'; Object.assign(ko, studioPartsBasis); // Parts 탭 가격 기준 (D33)
+import { studioPartsPricing } from './ko/studio-parts-pricing'; Object.assign(ko, studioPartsPricing); // Parts 탭 견적의 확인 범위 (PRD P0)
 import { studioPartsFewest } from './ko/studio-parts-fewest'; Object.assign(ko, studioPartsFewest); // Parts 탭 판매자 적게 사기 (D34)
 import { studioPartsPlan } from './ko/studio-parts-plan'; Object.assign(ko, studioPartsPlan); // Parts 탭 가격 계산 필터 · 줄별 새것/중고 (D37)

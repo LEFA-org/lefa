@@ -5,6 +5,7 @@ import { ESTIMATE_LOOKUP } from './estimate-lookup-config';
 import type { EstimateLine } from './estimate';
 import { toBrickLink } from './lookup';
 import { cachedMarket, fetchMarket, marketSource } from './market';
+import { detailRetryable } from './quote-detail';
 
 export type LookupNeed = { itemId: string; blColor: number; cond: 'N' | 'U' };
 
@@ -33,7 +34,11 @@ export function planLookups(
 
 /** 같은 작품의 조회는 한 번에 하나 — 도중에 또 누르면 같은 조회를 기다린다 (이 프로세스 안. 여러 프로세스면 아래 속도 제한이 막는다) */
 const inFlight = new Map<string, Promise<LookupResult>>();
-export type LookupResult = { source: 'bricklink' | 'fake' | null; asked: number; skipped: number; failed: number; left: number; fresh: number; limited: boolean };
+export type LookupResult = {
+  source: 'bricklink' | 'fake' | null; asked: number; skipped: number; failed: number; left: number; fresh: number; limited: boolean;
+  /** 시세는 받았는데 싼 매물 목록을 못 받은 칸 수 (오류 · 하루 한도)와 다시 물을 수 있는 가장 이른 시각 (ISO). 그 전에는 같은 칸을 다시 묻지 않는다 */
+  detailFailed: number; detailLimited: number; retryAt: string | null;
+};
 
 /**
  * lines: cond가 'used'인 줄은 중고 시세도 묻는다 (새것은 모든 줄 — 줄을 펼치면 새것 값과 중고 값이 나란히 나온다).
@@ -48,21 +53,24 @@ export function lookupWorkPrices(projectId: string, lines: EstimateLine[], befor
   return { joined: false, result: p };
 }
 
+const NOTHING = { asked: 0, skipped: 0, failed: 0, detailFailed: 0, detailLimited: 0, retryAt: null as string | null };
+
 /** beforeAsk(물을 줄 수): false를 돌려주면 묻지 않는다 (속도 제한 — 실제로 물을 때만 센다) */
 async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used'): Promise<LookupResult> {
   const source = marketSource();
-  if (!source) return { source: null, asked: 0, skipped: 0, failed: 0, left: 0, fresh: 0, limited: false };
+  if (!source) return { source: null, ...NOTHING, left: 0, fresh: 0, limited: false };
   const cat = await catalog();
   const keyed = lines.map((l) => ({ ...l, bl: l.bl ? { ...l.bl, check: null as string | null } : toBrickLink(cat, l.part, l.color) }));
   const m = await cachedMarket(source, 'USD', keyed.map((x) => x.bl.itemId), true);
   // LDraw 라이브러리에 없는 부품(창작자가 아직 번호를 안 정한 줄)은 BrickLink에서 찾을 수 없으니 묻지 않는다 — 호출을 아낀다
   const askable = (x: (typeof keyed)[number]) => x.bl.color !== null && !x.bl.check?.includes('isn’t in the LDraw library');
   const asks = keyed.flatMap((x) => [...(only ? [] : ['N' as const]), ...(x.cond === 'used' ? ['U' as const] : [])].map((cond) => ({ itemId: x.bl.itemId, blColor: askable(x) ? x.bl.color : null, qty: x.qty, cond })));
-  // 시세가 있어도 싼 lot 목록이 없는 옛 캐시는 다시 묻는다 (물어봤는데 파는 곳이 없는 칸 — null — 은 목록이 필요 없다)
-  const laddered = (i: string, c: number, cond: 'N' | 'U') => { const q = m.quote(i, c, cond); return q === null || q?.ladder !== undefined; };
+  // 시세가 있어도 싼 lot 목록이 없는 옛 캐시는 다시 묻는다 (물어봤는데 파는 곳이 없는 칸 — null — 은 목록이 필요 없다).
+  // 목록이 빈 배열이면 받은 것이 아니다: 실패 · 한도로 못 받았고 재시도 시각이 지났을 때만 다시 묻는다 (즉시 반복 호출 금지)
+  const laddered = (i: string, c: number, cond: 'N' | 'U') => { const q = m.quote(i, c, cond); return q === null || (q !== undefined && !detailRetryable(q)); };
   const plan = planLookups(asks, (i, c, cond) => m.at?.(i, c, cond), Date.now(), { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered });
-  if (!plan.need.length) return { source, asked: 0, skipped: 0, failed: 0, left: plan.left, fresh: plan.fresh, limited: false };
-  if (beforeAsk && !(await beforeAsk(plan.need.length))) return { source, asked: 0, skipped: plan.need.length, failed: 0, left: plan.left, fresh: plan.fresh, limited: true };
+  if (!plan.need.length) return { source, ...NOTHING, left: plan.left, fresh: plan.fresh, limited: false };
+  if (beforeAsk && !(await beforeAsk(plan.need.length))) return { source, ...NOTHING, skipped: plan.need.length, left: plan.left, fresh: plan.fresh, limited: true };
   const r = await fetchMarket(source, { colors: [], quotes: plan.need.map((n) => ({ itemId: n.itemId, blColor: n.blColor, cond: n.cond })), ladder: true });
   return { source, ...r, left: plan.left, fresh: plan.fresh, limited: false };
 }

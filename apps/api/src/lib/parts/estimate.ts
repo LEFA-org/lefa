@@ -7,6 +7,8 @@ import { catalog, colorInfo, partInfo } from './catalog';
 import { CURRENCIES, cachedMarket, marketSource, type Currency, type Source } from './market';
 import { toBrickLink } from './lookup';
 import { fillUnit } from './fill-price';
+import { allocateFromLots, MICRO, settleMoney, type AllocDemand, type MissingByReason } from './allocate';
+import { ESTIMATE_ENGINE_VERSION, estimateInputHash } from './estimate-hash';
 import { rarityOf, type Quote, type Rarity } from './optimize';
 import { PRICE_BASIS, type PriceBasis } from './estimate-basis-config';
 
@@ -16,16 +18,40 @@ export type { PriceBasis };
 export type EstimateLine = { part: string; color: number; qty: number; cond?: 'new' | 'used' | 'any' | null; bl?: { itemId: string; color: number | null } };
 /** 구하기 어려운 줄 (09-08): 캐시에 있는 판매 중 재고에서만 나온다 — 재고가 적거나 없다는 뜻이지 단종이라는 뜻이 아니다 */
 export type HardLine = { part: string; name: string; color: number; colorName: string; qty: number; rarity: Extract<Rarity, 'scarce' | 'rare' | 'unavailable'>; supply: number | null; lots: number | null; checkedAt: string | null };
+/** 계산 결과의 식별 · 수량 · 가격 (PRD §5.1). 화면은 금액을 다시 계산하지 않고 이것을 읽는다 */
+export type CalcInfo = {
+  estimateId: string; revisionId: string | null; inputHash: string; engineVersion: number; scope: 'work' | 'plan' | 'lines';
+  basis: PriceBasis; currency: Currency;
+  /** 낱개 수: 원본 요구 = 보유 사용 + 구매 필요, 구매 필요 = 가격 확인 + 미확인 (미확인은 이유별로 한 번씩만) */
+  requiredQty: number; ownedQty: number; buyQty: number; pricedQty: number; unpricedQty: number; missingByReason: MissingByReason;
+  /** 줄(부품 종류) 수: 전체 · 전량 확인 · 아직 다 못 본 */
+  kinds: { total: number; priced: number; unpriced: number };
+  /** 확인한 수량의 합 (확인한 것이 없으면 null) · 전량 합계 (미확인이 남으면 null — 이 값이 있어야 "전체 예상 부품가"로 보인다) */
+  pricedSubtotal: number | null; fullPartsTotal: number | null;
+  /** 확인한 수량의 합 (정수 마이크로 단위, 반올림하기 전). 다른 통화로 바꿀 때 이것을 곱한다 */
+  pricedSubtotalMicro: number | null;
+  /** 배송비는 이번 범위에서 계산하지 않는다: 합계는 늘 null */
+  shippingStatus: 'not_included'; landedTotal: null;
+  /** 가장 이르게 · 가장 늦게 본 시세 시각, 환율 (내장 환율이면 참고 환율) */
+  quoteOldestAt: string | null; quoteNewestAt: string | null;
+  fxRate: number | null; fxDate: string | null; fxSource: 'ecb' | 'builtin' | null;
+  /** 평균가 기준이면 금액은 "평균가 기준 추정"이다 */
+  priceKind: 'quantity_fill' | 'average_estimate';
+  /** 단가별 수량을 못 본 칸의 가장 이른 재시도 시각 (실패 · 하루 한도) */
+  detailRetryAt: string | null;
+};
+export type CalcContext = { scope?: CalcInfo['scope']; revisionId?: string | null; ownedQty?: number; /** 해시 입력 확장 (재고 버전 · ownedSubtracted 등) */ hashExtra?: Record<string, unknown> };
+
 export type Estimate = {
   currency: Currency; source: Source | null;
-  /** 단가를 무엇으로 쳤는지: 평균(qty_avg_price) · 최저가(필요한 수량을 싼 매물부터 채운 평균 단가, D37). 채우지 못하는 줄(전체 재고가 모자람 · 값이 없음)은 평균으로 대신한다(basisFallback) */
-  basis: PriceBasis; basisFallback: number;
-  /** 중고로 쳐야 하는데 중고 값이 없어서(아직 안 봤거나 파는 곳이 없음) 새것으로 대신 계산한 줄 수 */
-  usedFallback: number;
-  /** 값을 아는 줄의 합. 아는 줄이 없으면 null (0이 아니다) */
+  /** 단가를 무엇으로 쳤는지: 평균(qty_avg_price, 평균가 기준 추정) · 최저가(수량 기준 부품가: 필요한 수량을 싼 매물부터 채운 금액, D37). 못 채우는 수량은 평균으로 대신하지 않고 미확인으로 남긴다 */
+  basis: PriceBasis;
+  /** 옛 필드 (호환): 이제 평균 · 새것으로 대신 계산하는 줄은 없다 — 늘 0 */
+  basisFallback: number; usedFallback: number;
+  /** 확인한 수량의 합 (pricedSubtotal과 같다). 확인한 것이 없으면 null (0이 아니다). 미확인 수량이 남았는지는 calc.fullPartsTotal로 */
   total: number | null;
   lines: number; pieces: number;
-  /** 값을 아는 줄 · 지금 파는 곳이 없는 줄 · 아직 시세를 못 본 줄 (BrickLink 색이 없는 줄 포함) */
+  /** 줄 수: 값을 아는 줄(일부만 알아도) · 지금 파는 곳이 없는 줄 · 아직 시세를 못 본 줄 (BrickLink 색이 없는 줄 포함) · 낱개 수 */
   priced: number; noStock: number; unknown: number;
   pricedPieces: number; noStockPieces: number; unknownPieces: number;
   /** 캐시에서 읽은 시세 중 가장 오래된 · 가장 새 시각 (ISO) */
@@ -33,17 +59,24 @@ export type Estimate = {
   fx: { rate: number; date: string | null; from: 'ecb' | 'builtin' } | null;
   /** 구하기 어려운 줄: 없는 것 → 아주 적은 것 → 적은 것 순 */
   hard: HardLine[];
+  calc: CalcInfo;
 };
 
-/** 줄 하나의 시세 (Parts 탭 표): 값을 아는 줄 · 지금 파는 곳이 없는 줄 · 아직 시세를 못 본 줄. 값이 없으면 0이 아니라 null */
+/** 줄 하나의 시세 (Parts 탭 표). 값이 없으면 0이 아니라 null */
 export type LinePrice = {
-  state: 'priced' | 'nostock' | 'unknown';
+  /** priced: 전량 확인 · partial: 일부만 확인 · nostock: 지금 파는 곳이 없다 · unknown: 아직 못 봤다 / 상세를 못 봤다 / 번호가 없다 */
+  state: 'priced' | 'partial' | 'nostock' | 'unknown';
+  /** 확인한 수량의 가중 평균 단가 (소수 6자리까지) · 확인한 수량의 금액. 확인한 것이 없으면 null */
   unit: number | null; subtotal: number | null;
-  /** 어느 상태의 값으로 쳤나 (중고 값이 없으면 새것) · 가격 기준 대신 평균으로 쳤나 · 중고 대신 새것으로 쳤나 · 시장 전체 수량이 필요한 수량보다 적다 */
+  /** 낱개: 확인한 수 · 못 본 수 · 못 본 이유별 수 */
+  pricedQty: number; unpricedQty: number; missing: MissingByReason;
+  /** 어느 상태의 값으로 쳤나 · 옛 필드(늘 false: 대신 계산하지 않는다) · 시장 전체 수량이 필요한 수량보다 적다 */
   cond: 'new' | 'used'; basisFell: boolean; usedFell: boolean; short: { have: number; need: number } | null;
-  /** 두 상태의 단가를 나란히 (지금 가격 기준으로). null = 모른다(아직 안 봤거나 파는 곳이 없다) */
+  /** 두 상태의 단가를 나란히 (지금 가격 기준으로 이 줄만 볼 때). null = 모른다(아직 안 봤거나 파는 곳이 없다) */
   alt: { new: number | null; used: number | null };
   hard: HardLine['rarity'] | null; supply: number | null; lots: number | null; at: string | null;
+  /** 단가별 수량을 못 봤을 때의 참고값: 가장 싼 매물의 단가 (소계에 쓰지 않는다) */
+  referenceMin: number | null;
 };
 
 export const isCurrency = (c: unknown): c is Currency => (CURRENCIES as readonly string[]).includes(c as string);
@@ -54,58 +87,82 @@ export async function preferredCurrency(userId: string): Promise<Currency> {
   return isCurrency(p?.c) ? p.c : 'KRW';
 }
 
-export async function quickEstimate(lines: EstimateLine[], currency: Currency, basis: PriceBasis = PRICE_BASIS.default): Promise<Estimate> {
-  return (await quickEstimateRows(lines, currency, basis)).estimate;
+export async function quickEstimate(lines: EstimateLine[], currency: Currency, basis: PriceBasis = PRICE_BASIS.default, ctx?: CalcContext): Promise<Estimate> {
+  return (await quickEstimateRows(lines, currency, basis, ctx)).estimate;
 }
 
-/** quickEstimate + 줄마다의 시세 (lines와 같은 순서). 캐시만 읽는다 */
-/** 줄의 단가: 최저가 기준이면 가장 싼 판매자의 값(min), 그 값이 없으면 평균(unit)으로 대신한다 */
-export const unitFor = (q: { unit: number; min: number | null }, basis: PriceBasis): { unit: number; fellBack: boolean } =>
-  basis === 'lowest' && q.min !== null ? { unit: q.min, fellBack: false } : { unit: q.unit, fellBack: basis === 'lowest' };
+const decimalsOf = (c: Currency) => (c === 'KRW' || c === 'JPY' ? 0 : 2);
+const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
 
-type Unit = { unit: number; fellBack: boolean; short: { have: number; need: number } | null };
 /**
- * 줄의 단가 (D37): 평균이면 q.unit. 최저가면 필요한 수량을 싼 매물부터 채운 평균 단가(fillUnit). 전체 재고가 모자라면 평균으로 대신하고(short),
- * lot 목록이 없으면(옛 캐시 · 운영에서 목록을 못 받음) 옛 방식(최저가 한 건, unitFor)으로 떨어진다
+ * quickEstimate + 줄마다의 시세 (lines와 같은 순서). 캐시만 읽는다.
+ * 같은 BrickLink 품목 · 색 · 허용 상태의 줄은 합쳐서 매물을 한 번씩만 배정한다 (allocateFromLots) — 줄마다 같은 매물을 다시 쓰지 않는다.
+ * 중고로 정한 줄에 중고 매물이 없으면 새것으로 대신 쳐서 합계에 넣지 않는다: 그 수량은 미확인(재고 부족)으로 남고 alt에 새것 단가를 보여 준다
  */
-export function unitOfLine(q: Quote, basis: PriceBasis, need: number): Unit {
-  if (basis === 'average') return { unit: q.unit, fellBack: false, short: null };
-  const f = fillUnit(q, need);
-  if (f.state === 'none') return { ...unitFor(q, 'lowest'), short: null };
-  if (f.state === 'short') return { unit: f.unit, fellBack: true, short: { have: f.have, need: f.need } };
-  return { unit: f.unit, fellBack: false, short: null };
-}
-
-const altUnit = (q: Quote | null | undefined, basis: PriceBasis, need: number) => (q ? unitOfLine(q, basis, need).unit : null);
-
-export async function quickEstimateRows(lines: EstimateLine[], currency: Currency, basis: PriceBasis = PRICE_BASIS.default): Promise<{ estimate: Estimate; rows: LinePrice[] }> {
+export async function quickEstimateRows(lines: EstimateLine[], currency: Currency, basis: PriceBasis = PRICE_BASIS.default, ctx: CalcContext = {}): Promise<{ estimate: Estimate; rows: LinePrice[] }> {
   const source = marketSource(); const cat = await catalog();
-  const e: Estimate = { currency, source, basis, basisFallback: 0, usedFallback: 0, total: null, lines: lines.length, pieces: lines.reduce((s, l) => s + l.qty, 0), priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard: [] };
-  const none = (alt: LinePrice['alt'] = { new: null, used: null }): LinePrice => ({ state: 'unknown', unit: null, subtotal: null, cond: 'new', basisFell: false, usedFell: false, short: null, alt, hard: null, supply: null, lots: null, at: null });
-  const rows: LinePrice[] = [];
-  if (!source) { e.unknown = lines.length; e.unknownPieces = e.pieces; return { estimate: e, rows: lines.map(() => none()) }; }
-  const keyed = lines.map((l) => ({ l, bl: l.bl ?? toBrickLink(cat, l.part, l.color) }));
-  const m = await cachedMarket(source, currency, keyed.map((x) => x.bl.itemId), true);
-  let total = 0; const seen: number[] = [];
-  for (const { l, bl } of keyed) {
-    let cond: 'N' | 'U' = l.cond === 'used' ? 'U' : 'N'; let usedFell = false;
-    let q = bl.color === null ? undefined : m.quote(bl.itemId, bl.color, cond);
-    // 중고 값이 없으면(아직 안 봤거나 중고로 파는 곳이 없다) 새것으로 대신 쳐서 줄에 알린다 — 값을 지어내지 않는다
-    if (cond === 'U' && !q && bl.color !== null) { const n = m.quote(bl.itemId, bl.color, 'N'); if (n) { q = n; cond = 'N'; usedFell = true; } }
-    const alt = bl.color === null ? { new: null, used: null } : { new: altUnit(m.quote(bl.itemId, bl.color, 'N'), basis, l.qty), used: altUnit(m.quote(bl.itemId, bl.color, 'U'), basis, l.qty) };
-    if (q === undefined) { e.unknown++; e.unknownPieces += l.qty; rows.push(none(alt)); continue; }
-    const at = m.at?.(bl.itemId, bl.color!, cond); if (at) seen.push(Date.parse(at));
-    const rarity = rarityOf(q, l.qty);
-    const hard = rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable' ? rarity : null;
-    const u = q === null ? null : unitOfLine(q, basis, l.qty);
-    rows.push({ state: q === null ? 'nostock' : 'priced', unit: u?.unit ?? null, subtotal: u ? Math.round(u.unit * l.qty * 100) / 100 : null, cond: cond === 'U' ? 'used' : 'new', basisFell: !!u?.fellBack, usedFell, short: u?.short ?? null, alt, hard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null });
-    if (rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable') e.hard.push({ part: l.part, name: partInfo(cat, l.part).name, color: l.color, colorName: colorInfo(cat, l.color).name, qty: l.qty, rarity, supply: q?.qty ?? null, lots: q?.lots ?? null, checkedAt: at ?? null });
-    if (q === null) { e.noStock++; e.noStockPieces += l.qty; continue; }
-    e.priced++; e.pricedPieces += l.qty; total += u!.unit * l.qty; if (u!.fellBack) e.basisFallback++; if (usedFell) e.usedFallback++;
-  }
-  const order = { unavailable: 0, rare: 1, scarce: 2 } as const; e.hard.sort((a, b) => order[a.rarity] - order[b.rarity]);
-  e.total = e.priced ? Math.round(total * 100) / 100 : null;
+  const pieces = lines.reduce((s, l) => s + l.qty, 0);
+  const allocBasis = basis === 'average' ? 'average' as const : 'lowest' as const;
+  // LDraw 라이브러리에 없는 부품(번호를 아직 안 정한 줄)은 BrickLink에서 찾을 수 없다 — 시세를 묻지 않으니 "미조회"가 아니라 "매핑 필요"다
+  const keyed = lines.map((l) => { const bl: { itemId: string; color: number | null; check?: string | null } = l.bl ?? toBrickLink(cat, l.part, l.color); return { l, bl: { ...bl, color: bl.check?.includes('isn’t in the LDraw library') ? null : bl.color } }; });
+  const m = source ? await cachedMarket(source, currency, keyed.map((x) => x.bl.itemId), true) : null;
+  const quote = (i: string, c: number, cond: 'N' | 'U') => m?.quote(i, c, cond);
+  const demands: AllocDemand[] = keyed.map(({ l, bl }, i) => ({ id: String(i), itemId: bl.color === null ? null : bl.itemId, blColor: bl.color, cond: l.cond === 'used' ? 'used' : l.cond === 'any' ? 'any' : 'new', qty: l.qty }));
+  const r = allocateFromLots(demands, quote, allocBasis);
+  const dec = decimalsOf(currency);
+  const withCost = r.lines.map((x, i) => [x, i] as const).filter(([x]) => x.costMicro !== null);
+  const settled = settleMoney(withCost.map(([x]) => x.costMicro!), dec);
+  const subtotalAt = new Map(withCost.map(([, i], k) => [i, settled.rows[k]!]));
+
+  const seen: number[] = []; const stamps: string[] = []; const hard: HardLine[] = [];
+  const e: Estimate = { currency, source, basis, basisFallback: 0, usedFallback: 0, total: null, lines: lines.length, pieces, priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard, calc: undefined as unknown as CalcInfo };
+  let retryAt: string | null = null; let kindsPriced = 0;
+  const rows: LinePrice[] = keyed.map(({ l, bl }, i) => {
+    const a = r.lines[i]!; const cond: 'N' | 'U' = l.cond === 'used' ? 'U' : 'N';
+    const mapped = bl.color !== null;
+    const qNew = mapped ? quote(bl.itemId, bl.color!, 'N') : undefined; const qUsed = mapped ? quote(bl.itemId, bl.color!, 'U') : undefined;
+    const q = cond === 'U' ? qUsed : qNew;
+    const at = mapped ? m?.at?.(bl.itemId, bl.color!, cond) : undefined;
+    for (const c of ['N', 'U'] as const) { const when = mapped ? m?.at?.(bl.itemId, bl.color!, c) : undefined; if (when && (c === cond || l.cond === 'any')) { seen.push(Date.parse(when)); stamps.push(`${bl.itemId}:${bl.color}:${c}:${when}`); } }
+    const detail = q?.detail; if (detail?.retryAt && a.missing.detail_unconfirmed > 0 && (!retryAt || detail.retryAt < retryAt)) retryAt = detail.retryAt;
+    const rarity = q === undefined ? 'unknown' : rarityOf(q, l.qty);
+    const isHard = rarity === 'scarce' || rarity === 'rare' || rarity === 'unavailable' ? rarity : null;
+    if (isHard) hard.push({ part: l.part, name: partInfo(cat, l.part).name, color: l.color, colorName: colorInfo(cat, l.color).name, qty: l.qty, rarity: isHard, supply: q?.qty ?? null, lots: q?.lots ?? null, checkedAt: at ?? null });
+    const alt = (qq: Quote | null | undefined) => (qq ? fillUnit(qq, l.qty, allocBasis).unit : null);
+    const priced = a.pricedQty > 0;
+    const onlyStock = a.missing.out_of_stock === a.unpricedQty && a.unpricedQty > 0 && q !== undefined;
+    const state: LinePrice['state'] = priced ? (a.unpricedQty === 0 ? 'priced' : 'partial') : onlyStock ? 'nostock' : 'unknown';
+    if (priced) { e.priced++; if (a.unpricedQty === 0) kindsPriced++; } else if (state === 'nostock') e.noStock++; else e.unknown++;
+    e.pricedPieces += a.pricedQty; e.noStockPieces += a.missing.out_of_stock; e.unknownPieces += a.missing.detail_unconfirmed + a.missing.not_looked_up + a.missing.needs_mapping;
+    return {
+      state, pricedQty: a.pricedQty, unpricedQty: a.unpricedQty, missing: a.missing,
+      unit: priced ? r6(a.costMicro! / a.pricedQty / MICRO) : null, subtotal: subtotalAt.get(i) ?? null,
+      cond: cond === 'U' ? 'used' : 'new', basisFell: false, usedFell: false, short: a.missing.out_of_stock > 0 ? { have: l.qty - a.missing.out_of_stock, need: l.qty } : null,
+      alt: { new: mapped ? alt(qNew) : null, used: mapped ? alt(qUsed) : null },
+      hard: isHard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null,
+      referenceMin: q?.min ?? null,
+    };
+  });
+  const order = { unavailable: 0, rare: 1, scarce: 2 } as const; hard.sort((a, b) => order[a.rarity] - order[b.rarity]);
+  e.total = r.pricedQty > 0 ? settled.total : null;
   if (seen.length) { e.oldest = new Date(Math.min(...seen)).toISOString(); e.newest = new Date(Math.max(...seen)).toISOString(); }
-  e.fx = { rate: m.fx.rates[currency], date: m.fx.date, from: m.fx.from };
+  e.fx = m ? { rate: m.fx.rates[currency], date: m.fx.date, from: m.fx.from } : null;
+  const scope = ctx.scope ?? 'lines'; const ownedQty = ctx.ownedQty ?? 0;
+  const inputHash = estimateInputHash({
+    scope, revisionId: ctx.revisionId ?? null, basis: allocBasis, currency,
+    lines: keyed.map(({ l, bl }) => ({ part: l.part, color: l.color, qty: l.qty, cond: l.cond ?? 'new', item: bl.itemId, blColor: bl.color })),
+    quoteStamps: stamps, fx: e.fx ? { rate: e.fx.rate, date: e.fx.date, from: e.fx.from } : null,
+  }, ctx.hashExtra);
+  e.calc = {
+    estimateId: `${scope}:${inputHash.slice(0, 16)}`, revisionId: ctx.revisionId ?? null, inputHash, engineVersion: ESTIMATE_ENGINE_VERSION, scope,
+    basis, currency,
+    requiredQty: r.requiredQty + ownedQty, ownedQty, buyQty: r.requiredQty, pricedQty: r.pricedQty, unpricedQty: r.unpricedQty, missingByReason: r.missingByReason,
+    kinds: { total: lines.length, priced: kindsPriced, unpriced: lines.length - kindsPriced },
+    pricedSubtotal: e.total, fullPartsTotal: r.unpricedQty === 0 && r.requiredQty > 0 ? e.total : null, pricedSubtotalMicro: r.subtotalMicro,
+    shippingStatus: 'not_included', landedTotal: null,
+    quoteOldestAt: e.oldest, quoteNewestAt: e.newest,
+    fxRate: e.fx?.rate ?? null, fxDate: e.fx?.date ?? null, fxSource: e.fx?.from ?? null,
+    priceKind: basis === 'average' ? 'average_estimate' : 'quantity_fill', detailRetryAt: retryAt,
+  };
   return { estimate: e, rows };
 }

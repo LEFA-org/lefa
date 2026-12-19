@@ -3,7 +3,7 @@ import { useEffect, useId, useState, useTransition } from 'react';
 import { clearPartConditions, setPartCondition } from '@/actions/part-checks';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
-import { priceText } from '@/components/parts/PartsPrice';
+import { unitText } from '@/components/parts/PartsPrice';
 import type { EditorLine } from '@api/lib/queries/part-checks';
 import type { PartCondition } from '@lefa/db';
 
@@ -24,7 +24,7 @@ export function LinePlan({ l, projectId }: { l: EditorLine; projectId: string })
   });
   const pick = (c: PartCondition) => { if (c === state) return; setLocal(c); run(c); };
   const names: Record<PartCondition, string> = { new: t.ctx('New', 'condition'), used: t('Used') };
-  const value = (c: PartCondition) => priceText(t, c === 'new' ? l.price.alt.new : l.price.alt.used);
+  const value = (c: PartCondition) => unitText(t, c === 'new' ? l.price.alt.new : l.price.alt.used);
   const p = l.price;
   return (
     <div className="lf-pp__plan" data-testid="line-plan">
@@ -42,8 +42,8 @@ export function LinePlan({ l, projectId }: { l: EditorLine; projectId: string })
         ))}
       </div>
       {pending && local === 'used' && <p className="lf-pp__note" role="status">{t('Looking up used prices…')}</p>}
-      {!pending && state === 'used' && p.usedFell && <p className="lf-pp__note" data-tone="warning"><CircleAlert size={16} aria-hidden />{t('No used price yet, so this line is priced as new.')}</p>}
-      {p.short && <p className="lf-pp__note" data-tone="warning" data-testid="line-short"><CircleAlert size={16} aria-hidden />{t('All listings together have {have}, but you need {need}, so this line is priced at the average.', { have: t.num(p.short.have), need: t.num(p.short.need) })}</p>}
+      {!pending && state === 'used' && p.state === 'nostock' && <p className="lf-pp__note" data-tone="warning" data-testid="line-no-used"><CircleAlert size={16} aria-hidden />{t('No used listing was found for this line. The new price is shown next to it for comparison.')}</p>}
+      {p.short && <p className="lf-pp__note" data-tone="warning" data-testid="line-short"><CircleAlert size={16} aria-hidden />{t('All listings together have {have}, but you need {need}. The missing pieces aren’t in the price.', { have: t.num(p.short.have), need: t.num(p.short.need) })}</p>}
       {error && <p className="lf-pp__note" role="alert" data-tone="warning"><CircleAlert size={16} aria-hidden />{t(error)}</p>}
     </div>
   );

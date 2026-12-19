@@ -27,7 +27,9 @@ describe.skipIf(!url)('estimate work cost', () => {
     const u = new URL(String(input)); const item = decodeURIComponent(u.pathname.split('/PART/')[1]!.split('/')[0]!); asked.push(`${item}:${u.searchParams.get('color_id')}`);
     if (delay) await new Promise((r) => setTimeout(r, delay));
     const qty = stock(item);
-    return Response.json({ meta: { code: 200, message: 'OK' }, data: { qty_avg_price: '0.2500', min_price: item === '3039p01' ? '0.0000' : '0.1000', unit_quantity: Math.ceil(qty / 40), total_quantity: qty } });
+    // 3001은 싼 lot 목록(10개 × 0.10, 20개 × 0.20)을 같이 준다. 3039p01은 목록도 최저가도 없다 (공식 주소만 있어 /lots도 없다)
+    return Response.json({ meta: { code: 200, message: 'OK' }, data: { qty_avg_price: '0.2500', min_price: item === '3039p01' ? '0.0000' : '0.1000', unit_quantity: Math.ceil(qty / 40), total_quantity: qty,
+      ...(item === '3001' ? { price_detail: [{ quantity: 20, unit_price: '0.2000' }, { quantity: 10, unit_price: '0.1000' }] } : {}) } });
   });
   const reset = async () => { asked.length = 0; await limits.resetLimits('estimate:'); await db.delete(t.marketCalls); await db.delete(t.marketQuotes); await db.delete(t.marketColors); };
   const age = (ms: number) => db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() - ms) });
@@ -75,15 +77,20 @@ describe.skipIf(!url)('estimate work cost', () => {
     // 아직 계산 전: 모든 줄이 "시세를 못 봄" — 0이 아니라 null
     const lineOf = (d: any, part: string) => d.parts.lines.find((l: any) => l.part === part); // eslint-disable-line @typescript-eslint/no-explicit-any
     const d0 = await editor();
-    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map(() => ({ state: 'unknown', unit: null, subtotal: null, cond: 'new', basisFell: false, usedFell: false, short: null, alt: { new: null, used: null }, hard: null, supply: null, lots: null, at: null }))); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map((l: any) => ({ state: 'unknown', unit: null, subtotal: null, pricedQty: 0, unpricedQty: l.qty, missing: { out_of_stock: 0, detail_unconfirmed: 0, needs_mapping: l.blColor === null || l.part === 'custom-04' ? l.qty : 0, not_looked_up: l.blColor === null || l.part === 'custom-04' ? 0 : l.qty }, cond: 'new', basisFell: false, usedFell: false, short: null, alt: { new: null, used: null }, hard: null, supply: null, lots: null, at: null, referenceMin: null }))); // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = (await estimate()).body.data;
     // 색을 모르는 줄(3023) · LDraw에 없는 줄(custom-04)은 묻지 않는다
     expect(asked.sort()).toEqual(['3001:5', '3039p01:3', '3648:86']);
-    expect(r).toMatchObject({ ok: true, message: 'Prices updated.', counts: { priced: 2, unpriced: 3, hard: 1, asked: 3, left: 0 } });
+    expect(r).toMatchObject({ ok: true, message: 'Prices updated.', counts: { priced: 2, unpriced: 3, hard: 1, asked: 3, left: 0, confirmed: 2, total: 5, remaining: 0 } });
+    expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/); expect(r.retryAt).toBeUndefined();
     expect(await calls()).toBe(3);
     const after = (await editor()).parts.estimate;
     expect(after.total).toBeCloseTo(0.25 * 6 + 0.25 * 3, 4); // 3001 × 6 + 3039p01 × 3, 3648은 파는 곳이 없어 값이 없다
     expect([after.priced, after.noStock, after.unknown, after.hard.map((h: { part: string }) => h.part)]).toEqual([2, 1, 2, ['3648']]);
+    // 새 계산 결과 (PRD §5.1): 평균 기준이라 확인한 수량으로 전량(미확인이 남은 줄이 있어 완성 합계는 null), 배송 포함 합계는 늘 null
+    expect(after.calc).toMatchObject({ scope: 'work', engineVersion: 2, basis: 'average', priceKind: 'average_estimate', buyQty: 17, pricedQty: 9, unpricedQty: 8, fullPartsTotal: null, landedTotal: null, shippingStatus: 'not_included', pricedSubtotal: after.total });
+    expect(after.calc.missingByReason).toEqual({ out_of_stock: 4, detail_unconfirmed: 0, not_looked_up: 0, needs_mapping: 4 }); // 3648 파는 곳 없음 4, 색을 모르는 3023 · LDraw에 없는 custom-04는 매핑 필요 4
+    expect(after.calc.inputHash).toMatch(/^[0-9a-f]{64}$/); expect((await editor()).parts.estimate.calc.inputHash).toBe(after.calc.inputHash); // 같은 입력 · 같은 시세면 같은 해시
     expect(after.newest).not.toBeNull();
     // 줄마다: 값 있음(단가 × 개수 = 줄 합계) · 파는 곳 없음(구하기 어려움) · 못 봄(묻지 않은 줄)
     const d1 = await editor(); const brick = lineOf(d1, '3001').price; const gear = lineOf(d1, '3648').price;
@@ -104,11 +111,14 @@ describe.skipIf(!url)('estimate work cost', () => {
   it('price basis: the average is the default, the lowest uses the cheapest seller’s price (the average where it has none), and the payload says which one it used', async () => {
     const avg = (await editor()).parts.estimate; const low = (await editor('lowest')).parts.estimate;
     expect([avg.basis, avg.basisFallback]).toEqual(['average', 0]);
-    expect([low.basis, low.basisFallback]).toEqual(['lowest', 1]); // 3039p01은 최저가 값이 없어 평균(0.25)으로
-    expect(low.total).toBeCloseTo(0.1 * 6 + 0.25 * 3, 4); // 3001 × 6은 최저가 0.10, 3039p01 × 3은 평균 0.25
-    expect(low.total).toBeLessThan(avg.total); expect([low.priced, low.noStock, low.unknown]).toEqual([avg.priced, avg.noStock, avg.unknown]);
+    expect([low.basis, low.basisFallback]).toEqual(['lowest', 0]); // 평균으로 대신 계산하는 줄은 없다
+    // 3001 × 6은 싼 lot 목록으로 0.10 × 6. 3039p01 × 3은 단가별 수량을 못 봐서 평균으로 잇지 않고 상세 미확인으로 남는다
+    expect(low.total).toBeCloseTo(0.1 * 6, 4);
+    expect(low.total).toBeLessThan(avg.total); expect([low.priced, low.noStock, low.unknown]).toEqual([1, 1, 3]);
+    expect(low.calc).toMatchObject({ priceKind: 'quantity_fill', fullPartsTotal: null, pricedQty: 6 }); expect(low.calc.missingByReason.detail_unconfirmed).toBe(3);
     const lines = (await editor('lowest')).parts.lines; const price = (part: string) => lines.find((l: any) => l.part === part).price; // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(price('3001')).toMatchObject({ unit: 0.1, subtotal: 0.6 }); expect(price('3039p01')).toMatchObject({ unit: 0.25, subtotal: 0.75 });
+    expect(price('3001')).toMatchObject({ state: 'priced', unit: 0.1, subtotal: 0.6 });
+    expect(price('3039p01')).toMatchObject({ state: 'unknown', unit: null, subtotal: null, pricedQty: 0, unpricedQty: 3, missing: { detail_unconfirmed: 3 } });
     // 모르는 값 · 알 수 없는 기준은 기본(평균)으로, 시세 조회에는 영향이 없다
     expect((await editor('cheapest')).parts.estimate.basis).toBe('average');
     expect(asked).toEqual([]);
@@ -130,7 +140,7 @@ describe.skipIf(!url)('estimate work cost', () => {
     process.env.MARKET_DAILY_BUDGET = '0'; await age(2 * 24 * 3600_000);
     const total = (await editor()).parts.estimate.total;
     const r = (await estimate()).body.data;
-    expect(r).toMatchObject({ reason: 'budget', counts: { priced: 2, asked: 0 } }); expect(r.error).toMatch(/used up/);
+    expect(r).toMatchObject({ reason: 'budget', counts: { priced: 2, asked: 0 } }); expect(r.error).toMatch(/used up/); expect(Date.parse(r.retryAt)).toBeGreaterThan(Date.now()); // 한도가 풀리는 시각(UTC 자정)을 알려 준다
     expect(asked).toEqual([]); expect((await editor()).parts.estimate.total).toBe(total);
     // 도중에 끝나면 일부만 — 앞의 것(수량이 많은 줄)부터 묻는다
     await limits.resetLimits('estimate:'); process.env.MARKET_DAILY_BUDGET = '2';

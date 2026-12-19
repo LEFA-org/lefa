@@ -2,6 +2,8 @@
 // 쓰는 것은 시세와 색 목록, 판매자 목록 — 판매자를 고르거나 다른 상점에 주문하는 API는 없다. 상점 선택 · 주문은 운영자가 BrickLink에서 한다
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createHmac, randomBytes } from 'node:crypto';
+import { DETAIL_LOOKUP } from './parts/estimate-lookup-config';
+import { nextUtcMidnight, type QuoteDetail } from './parts/quote-detail';
 
 // 검증용 프록시(bricklink_turn_api)를 쓸 때 BRICKLINK_BASE_URL=http://127.0.0.1:4150/api/store/v1 로 가리킨다
 const BASE = (process.env.BRICKLINK_BASE_URL ?? 'https://api.bricklink.com/api/store/v1').replace(/\/+$/, '');
@@ -80,7 +82,7 @@ async function blGet<T>(path: string, query: Record<string, string> = {}, base =
 }
 
 /** stockQuote가 돌려주는 시세. ladder: 싼 lot 몇 개 [수량, 단가] (없으면 묻지 않은 것, 빈 배열이면 물어봤는데 목록을 못 받은 것) */
-export type StockQuote = { unit: number; min: number | null; qty: number; lots: number; ladder?: [number, number][] };
+export type StockQuote = { unit: number; min: number | null; qty: number; lots: number; ladder?: [number, number][]; /** 목록을 어떻게 받았나 (실패 · 한도 · 빈 응답을 가른다) */ detail?: QuoteDetail };
 /** 싼 lot을 몇 칸까지 담는지 (lib/parts/optimize의 LADDER_MAX와 같다 — 순환을 피해 여기에도 둔다) */
 const LADDER_CELLS = 25;
 // 소수 넷째 자리까지: 1×1 부품은 개당 0.002 USD쯤이라 둘째 자리에서 자르면 최저가가 0이 된다 (화면은 통화에 맞게 다시 줄인다)
@@ -104,16 +106,20 @@ export async function stockQuote(itemNo: string, colorId: number, condition: 'N'
   if (!d.total_quantity || !Number.isFinite(unit) || unit <= 0) return null;
   const base: StockQuote = { unit: r4(unit), min: Number.isFinite(min) && min > 0 ? r4(min) : null, qty: d.total_quantity, lots: d.unit_quantity ?? 0 };
   if (!o.ladder) return base;
-  return { ...base, ladder: await ladderOf(itemNo, colorId, condition, currency, d.price_detail, o.ladder) };
+  const l = await ladderOf(itemNo, colorId, condition, currency, d.price_detail, o.ladder);
+  return { ...base, ladder: l.ladder, detail: l.detail };
 }
 
-async function ladderOf(itemNo: string, colorId: number, condition: 'N' | 'U', currency: string, detail: { quantity?: number; unit_price?: string | number }[] | undefined, budget: { take(): Promise<boolean>; refund(): Promise<void> }): Promise<[number, number][]> {
+/** 싼 매물 목록과 그것을 어떻게 받았는지: 빈 목록이어도 이유가 남는다 (빈 응답 · 상세 경로 없음 = empty, 오류 = failed, 하루 한도 = limited) */
+async function ladderOf(itemNo: string, colorId: number, condition: 'N' | 'U', currency: string, detail: { quantity?: number; unit_price?: string | number }[] | undefined, budget: { take(): Promise<boolean>; refund(): Promise<void> }): Promise<{ ladder: [number, number][]; detail: QuoteDetail }> {
   const cheapest = (rows: [number, number][]) => rows.filter(([n, u]) => n > 0 && Number.isFinite(u) && u > 0).sort((a, b) => a[1] - b[1]).slice(0, LADDER_CELLS).map(([n, u]) => [n, r4(u)] as [number, number]);
-  if (Array.isArray(detail) && detail.length) { const r = cheapest(detail.map((x) => [Number(x.quantity), Number(x.unit_price)])); if (r.length) return r; }
-  if (BASE === OFFICIAL_URL) return []; // 공식 주소만 있다 — /lots 경로가 없다
-  if (!(await budget.take())) return [];
-  try { const r = await stockLots(itemNo, colorId, condition, currency, null, LADDER_CELLS); return cheapest((r?.lots ?? []).map((l) => [l.qty, l.unit])); }
-  catch { await budget.refund(); return []; }
+  if (Array.isArray(detail) && detail.length) { const r = cheapest(detail.map((x) => [Number(x.quantity), Number(x.unit_price)])); if (r.length) return { ladder: r, detail: { status: 'ok' } }; }
+  if (BASE === OFFICIAL_URL) return { ladder: [], detail: { status: 'empty' } }; // 공식 주소만 있다 — /lots 경로가 없다
+  if (!(await budget.take())) return { ladder: [], detail: { status: 'limited', retryAt: nextUtcMidnight() } };
+  try {
+    const r = cheapest(((await stockLots(itemNo, colorId, condition, currency, null, LADDER_CELLS))?.lots ?? []).map((l) => [l.qty, l.unit]));
+    return r.length ? { ladder: r, detail: { status: 'ok' } } : { ladder: [], detail: { status: 'empty' } };
+  } catch { await budget.refund(); return { ladder: [], detail: { status: 'failed', retryAt: new Date(Date.now() + DETAIL_LOOKUP.failedRetryMs).toISOString() } }; }
 }
 
 /** 이 부품이 나온 색 (BrickLink 색 번호, 많이 나온 순) */
