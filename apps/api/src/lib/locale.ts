@@ -3,8 +3,18 @@ export const LOCALES = ['en', 'ko', 'ja'] as const;
 export type Locale = (typeof LOCALES)[number];
 const isLocale = (v: string): v is Locale => (LOCALES as readonly string[]).includes(v);
 
+/**
+ * 잠시 보이지 않게 두는 언어 (일본어는 아직 초안). 고르는 곳에 안 나오고, 브라우저 언어 · 접속 나라 · 가입 나라로 자동 선택되지도 않는다.
+ * 이미 lefa_lang 쿠키로 고른 사람과 E2E는 그대로 일본어로 본다. 다시 열려면 이 배열을 비운다 (TBD)
+ */
+export const PAUSED_LOCALES: readonly Locale[] = ['ja'];
+export const isPaused = (l: Locale): boolean => PAUSED_LOCALES.includes(l);
+
 /** 이 나라에서 쓰는 언어 (없으면 null) */
-export const localeForCountry = (country: string | null | undefined): Locale | null => ({ KR: 'ko', JP: 'ja' } as Record<string, Locale>)[(country ?? '').toUpperCase()] ?? null;
+export const localeForCountry = (country: string | null | undefined): Locale | null => {
+  const l = ({ KR: 'ko', JP: 'ja' } as Record<string, Locale>)[(country ?? '').toUpperCase()] ?? null;
+  return l && !isPaused(l) ? l : null;
+};
 
 /** 가입에서 고른 나라의 화면 언어: 한국이면 한국어, 일본이면 일본어, 나머지는 모두 영어 */
 export const languageForCountry = (country: string | null | undefined): Locale => localeForCountry(country) ?? 'en';
@@ -16,7 +26,7 @@ export function acceptedLocales(acceptLanguage: string | null | undefined): Loca
     const [tag, ...params] = part.trim().split(';');
     const l = (tag ?? '').toLowerCase().slice(0, 2);
     const q = Number(params.map((p) => p.trim()).find((p) => p.startsWith('q='))?.slice(2) ?? 1);
-    if (isLocale(l) && q > 0) out.push({ l, q, i });
+    if (isLocale(l) && !isPaused(l) && q > 0) out.push({ l, q, i });
   });
   return [...new Set(out.sort((a, b) => b.q - a.q || a.i - b.i).map((x) => x.l))];
 }
