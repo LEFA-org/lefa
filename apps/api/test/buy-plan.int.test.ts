@@ -10,6 +10,10 @@ vi.mock('@api/lib/auth', () => ({
   requireViewer: async () => ({ id: viewer.id }),
 }));
 
+// 금액 내역(steps) 계산이 던져도 계획은 만들어진다 (아래 테스트가 boom을 켠다)
+const boom = vi.hoisted(() => ({ on: false }));
+vi.mock('../src/lib/parts/optimize', async (orig) => { const m = await orig<typeof import('../src/lib/parts/optimize')>(); return { ...m, costSteps: (...a: Parameters<typeof m.costSteps>) => { if (boom.on) throw new Error('steps boom'); return m.costSteps(...a); } }; });
+
 const url = process.env.DATABASE_URL_TEST;
 describe.skipIf(!url)('buy plans', () => {
   let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
@@ -206,6 +210,12 @@ describe.skipIf(!url)('buy plans', () => {
     viewer.id = (await db.insert(t.users).values({ email: `plan-d38-${stamp}@t.local`, passwordHash: 'x' }).returning())[0]!.id;
     try { for (const q of ['summary=1', 'unconfirmed=0', 'which=rare']) expect((await app.request(`/api/wanted/${l2!.id}/plan.xml?${q}`)).status, q).toBe(404); expect(await ld()).toMatchObject({ notFound: true }); }
     finally { viewer.id = me; }
+  });
+
+  it('D38: a failing steps calculation only drops the breakdown, the plan itself is made', async () => {
+    process.env.MARKET_PROVIDER = 'fake'; boom.on = true;
+    try { const p = await go(); expect([p.status, p.error]).toEqual(['ready', null]); expect((p.plan as import('../src/lib/parts/optimize').Plan).steps).toBeUndefined(); }
+    finally { boom.on = false; }
   });
 
   it('a second start while one is waiting returns the same plan', async () => {

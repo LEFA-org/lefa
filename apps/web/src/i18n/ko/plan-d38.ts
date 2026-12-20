@@ -68,4 +68,5 @@ export const planD38: Catalog = {
   'How to use the file on BrickLink': 'BrickLink에서 파일 쓰는 방법',
   'Matches “Parts to buy {n}” on the plan.': '구매 계획의 ‘살 부품 {n}개’와 같아요.',
   'Doesn’t match “Parts to buy {n}” on the plan.': '구매 계획의 ‘살 부품 {n}개’와 달라요. 가져오기 전에 확인해 주세요.',
+  'The whole quantity, because My parts are not used. The New or Used choices from Studio are kept.': '내 부품을 쓰지 않아서 작품 전체 수량이에요. Studio에서 고른 새것·중고는 그대로 반영돼요.',
 };

@@ -76,6 +76,15 @@ export default {
     expect(await drawer.getByTestId('fewest-checked-only').count() === 0, 'the whole-work choice offers checked-only');
     const whole = await get(await href(drawer.getByTestId('fewest-xml')));
     expect(xmlItems(whole).length > 0 && !/MAXPRICE/.test(whole), 'the whole-work file is empty or has a price column');
+    // "확인한 항목만"을 켠 채 작품 전체로 바꿔도 그 선택이 새지 않는다: 직접 고르지 않은 줄이 조용히 빠지면 안 된다
+    await drawer.getByTestId('fewest-choice-need').check(); await only.check(); await left.waitFor({ timeout: 8000 });
+    await drawer.getByTestId('fewest-choice-all').check();
+    expect(await only.count() === 0, 'the checked-only box stays on the whole-work choice');
+    const leakHref = await href(drawer.getByTestId('fewest-xml'));
+    expect(!/unconfirmed=0/.test(leakHref), `the whole-work link still asks for checked-only: ${leakHref}`);
+    const whole2 = await get(leakHref);
+    expect(JSON.stringify(xmlItems(whole2)) === JSON.stringify(xmlItems(whole)) && !/Left out because/.test(whole2), 'the whole-work file lost lines after checked-only was switched on');
+    await drawer.getByTestId('fewest-choice-need').check(); expect(!(await only.isChecked()), 'checked-only was kept after leaving the whole-work choice');
     await drawer.getByTestId('fewest-close').click(); await drawer.waitFor({ state: 'detached' });
 
     // 5. axe 라이트 · 다크 (확인한 항목만 + 뺀 줄 경고가 보이는 상태)

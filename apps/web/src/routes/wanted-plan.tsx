@@ -19,8 +19,7 @@ import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/wanted-plan';
 import { CostBasis, QuickEstimate } from '@/components/plan/CostBasis';
 import { PlanInputNote, StaleAlert } from '@/components/plan/PlanInput';
-import { Stock } from '@/components/plan/Stock';
-import { SubstituteRow, SubstitutesPanel } from '@/components/plan/Substitutes';
+import { SubstitutesPanel } from '@/components/plan/Substitutes';
 
 export const clientLoader = apiClientLoader<typeof load>('wanted-plan');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -76,7 +75,9 @@ export default function WantedPlan() {
               : <Alert tone="info" title={d.model.linked ? t('This model version can’t show hidden parts yet') : t('Not linked to a 3D model')}>{d.model.linked ? t('Upload the model again to find parts hidden inside.') : t('Lists made from a work’s parts can plan hidden parts in any colour.')} {t('This list is planned by part and colour.')}</Alert>}
             {busy ? <Planning p={p!} /> : <>
               {d.estimate && <QuickEstimate e={d.estimate} />}
-              <p className="lf-caption">{t('The plan will use {lines} · {pieces}, as you set them on the Wanted List.', { lines: t.plural(d.input.lines, 'line'), pieces: t.plural(d.input.pieces, 'piece') })}{d.input.left > 0 && ` ${t('{lines} ({pieces}) are left out.', { lines: t.plural(d.input.left, 'line'), pieces: t.plural(d.input.leftPieces, 'piece') })}`} <Link href={`/library/wanted/${d.list.id}`} style={{ textDecoration: 'underline' }}>{t('Edit the list')}</Link></p>
+              {d.stock === 'failed'
+                ? <Alert tone="warning" title={t('Couldn’t check my parts')}>{t('I couldn’t load your parts, so only the whole-work price is shown for now.')}</Alert>
+                : <p className="lf-caption">{t('The plan will use {lines} · {pieces}, as you set them on the Wanted List.', { lines: t.plural(d.input.lines, 'line'), pieces: t.plural(d.input.pieces, 'piece') })}{d.input.left > 0 && ` ${t('{lines} ({pieces}) are left out.', { lines: t.plural(d.input.left, 'line'), pieces: t.plural(d.input.leftPieces, 'piece') })}`} <Link href={`/library/wanted/${d.list.id}`} style={{ textDecoration: 'underline' }}>{t('Edit the list')}</Link></p>}
               <Settings d={d} prefs={prefs} setPrefs={setPrefs} currency={currency} setCurrency={setCurrency} />
               <div className="lf-row lf-row--wrap" style={{ gap: 12, alignItems: 'center' }}>
                 <Button size="lg" loading={starting} onClick={() => go()}>{t('Make a plan')}</Button>
@@ -233,9 +234,9 @@ function Result({ d, plan, currency, settings, onUsed, onOwn, onAgain, busy }: {
         </details>
       </div>
       <PlanSummary plan={plan} mode={mode} stockFailed={stockFailed} currency={currency} breakdown={d.breakdown} useMyParts={prefs.useMyParts} busy={busy}
-        onToggle={onOwn} onExport={(b) => { ret.current = b; setPrep(true); }} onRetry={() => router.refresh()} unresolved={unresolved.length} onReview={review} />
+        onToggle={onOwn} onExport={(b) => { ret.current = b; setPrep(true); }} onRetry={() => router.refresh()} unresolved={unresolved.length} onReview={review} canWhole={!!d.list.projectId} />
       <PlanBar amount={amount} currency={currency} unresolved={unresolved.length} reviewed={reviewed} onReview={review} onExport={(b) => { ret.current = b; setPrep(true); }} mode={mode} failed={stockFailed} onRetry={() => router.refresh()} />
-      {prep && d.prep && <BuyPrepDrawer source={{ kind: 'plan', listId: d.list.id, projectId: d.list.projectId, revisionId: d.list.revisionId, expect: { kinds: needKinds, pieces: tot.buyPieces } }} rare={d.prep.rare} unconfirmed={d.prep.unconfirmed} unconfirmedPieces={d.prep.unconfirmedPieces} initialChoice={stockFailed ? 'all' : 'need'} onClose={() => setPrep(false)} returnTo={ret} />}
+      {prep && d.prep && <BuyPrepDrawer ownApplied={mode !== 'whole'} wholeOnly={stockFailed} source={{ kind: 'plan', listId: d.list.id, projectId: d.list.projectId, revisionId: d.list.revisionId, expect: { kinds: needKinds, pieces: tot.buyPieces } }} rare={d.prep.rare} unconfirmed={d.prep.unconfirmed} unconfirmedPieces={d.prep.unconfirmedPieces} initialChoice={stockFailed ? 'all' : 'need'} onClose={() => setPrep(false)} returnTo={ret} />}
     </div>
   );
 }

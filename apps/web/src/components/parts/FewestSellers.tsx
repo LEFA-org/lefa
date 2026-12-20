@@ -33,18 +33,22 @@ type Summary = { file: Count; excluded: { part: string; colour: string; qty: num
 export type PrepSource =
   | { kind: 'plan'; listId: string; /** 작품 전체 파일은 이어진 작품의 부품 목록에서 받는다 (없으면 그 선택은 숨긴다) */ projectId: string | null; revisionId: string | null; expect: { kinds: number; pieces: number } }
   | { kind: 'project'; projectId: string; revisionId: string };
-type Props = { source: PrepSource; rare: number; unconfirmed: number; unconfirmedPieces?: number; initialChoice?: FewestChoice; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> };
+type Props = { source: PrepSource; /** 계획이 내 부품을 뺀 것인가 (내 부품 사용을 끄거나 재고를 못 읽었으면 아니다 — 그때 "내 구매 목록"은 작품 전체 수량이다) */ ownApplied?: boolean; /** 내 재고를 못 읽었다: 계획이 이미 내 부품을 뺐을 수 있어 작품 전체 파일만 받을 수 있다 */ wholeOnly?: boolean; rare: number; unconfirmed: number; unconfirmedPieces?: number; initialChoice?: FewestChoice; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> };
 
 const whichOf = (c: FewestChoice, part?: 'rare' | 'rest') => (c === 'rare' ? (part === 'rest' ? 'rest' : 'rare') : 'all');
 function hrefFor(src: PrepSource, c: FewestChoice, part: 'rare' | 'rest' | undefined, o: { checkedOnly?: boolean; summary?: boolean }) {
-  if (c === 'all') return src.projectId ? fewestFileHref(src.projectId, src.revisionId ?? '', 'all', o) : '';
+  // 작품 전체는 "확인한 항목만"이 없다: 직접 고르지 않은 줄을 조용히 빼지 않는다
+  if (c === 'all') return src.projectId ? fewestFileHref(src.projectId, src.revisionId ?? '', 'all', { summary: o.summary }) : '';
   if (src.kind === 'plan') return planFileHref(src.listId, whichOf(c, part), o);
   return fewestFileHref(src.projectId, src.revisionId, c === 'rare' ? (part === 'rest' ? 'needcommon' : 'needrare') : 'need', o);
 }
 
-export function BuyPrepDrawer({ source, rare, unconfirmed, unconfirmedPieces, initialChoice, onClose, returnTo }: Props) {
+export function BuyPrepDrawer({ source, ownApplied = true, wholeOnly = false, rare, unconfirmed, unconfirmedPieces, initialChoice, onClose, returnTo }: Props) {
   const t = useT(); const sheet = useSheet();
-  const [choice, setChoice] = useState<FewestChoice>(initialChoice === 'all' && !source.projectId ? 'need' : initialChoice ?? 'need'); const [checkedOnly, setCheckedOnly] = useState(false);
+  // 내 부품을 빼지 않은 계획이면 "내 구매 목록"은 작품 전체와 같은 수량이다: 작품 전체가 있으면 그쪽만 보이고 기본이 된다
+  const hideNeed = (!ownApplied || wholeOnly) && !!source.projectId;
+  const [choice, setChoice0] = useState<FewestChoice>(hideNeed ? 'all' : initialChoice === 'all' && !source.projectId ? 'need' : initialChoice ?? 'need'); const [checkedOnly, setCheckedOnly] = useState(false);
+  const setChoice = (v: FewestChoice) => { setChoice0(v); if (v === 'all') setCheckedOnly(false); };
   const root = useRef<HTMLElement>(null); const closeBtn = useRef<HTMLButtonElement>(null); const close = useRef(onClose); close.current = onClose;
   const opts = { checkedOnly };
   const file = (c: FewestChoice, part?: 'rare' | 'rest') => hrefFor(source, c, part, opts);
@@ -107,9 +111,9 @@ export function BuyPrepDrawer({ source, rare, unconfirmed, unconfirmedPieces, in
   const left = choice !== 'all' && need ? (need.leftOut ?? { items: need.excluded.length, qty: need.excluded.reduce((n, x) => n + x.qty, 0) }) : null;
   const leftNames = need ? need.excluded.map((x) => `${x.part} ×${x.qty}`).join(' · ') : '';
   const cards: { v: FewestChoice; label: string; sub: string; count: string; off: boolean; def?: boolean }[] = [
-    { v: 'need', label: t('My purchase list'), sub: t('What you still need after your own parts, with the New or Used choices from Studio.'), count: expect ? counts({ items: expect.kinds, qty: expect.pieces }) : t('Counting…'), off: false, def: true },
-    ...(canWhole ? [{ v: 'all' as const, label: t('Whole work'), sub: t('Every part of the work. Your own parts and changes are not mixed in.'), count: whole ? counts(whole.files.all) : t('Counting…'), off: false }] : []),
-    { v: 'rare', label: t('Hard-to-find parts first'), sub: need ? t('Your purchase list in two files: {rare} of the hard-to-find parts, and {rest} for the rest.', { rare: t.plural(need.files.rare.items, 'kind'), rest: t.plural(need.files.common.items + (need.leftOut?.items ?? 0), 'kind') }) : t('Your purchase list in two files: the hard-to-find parts, and the rest.'), count: t('{n} files', { n: 2 }), off: !showRareFile(rareN) },
+    ...(hideNeed ? [] : [{ v: 'need' as const, label: t('My purchase list'), sub: ownApplied ? t('What you still need after your own parts, with the New or Used choices from Studio.') : t('The whole quantity, because My parts are not used. The New or Used choices from Studio are kept.'), count: expect ? counts({ items: expect.kinds, qty: expect.pieces }) : t('Counting…'), off: false, def: true }]),
+    ...(canWhole ? [{ v: 'all' as const, label: t('Whole work'), sub: t('Every part of the work. Your own parts and changes are not mixed in.'), count: whole ? counts(whole.files.all) : t('Counting…'), off: false, def: hideNeed }] : []),
+    ...(wholeOnly ? [] : [{ v: 'rare' as const, label: t('Hard-to-find parts first'), sub: need ? t('Your purchase list in two files: {rare} of the hard-to-find parts, and {rest} for the rest.', { rare: t.plural(need.files.rare.items, 'kind'), rest: t.plural(need.files.common.items + (need.leftOut?.items ?? 0), 'kind') }) : t('Your purchase list in two files: the hard-to-find parts, and the rest.'), count: t('{n} files', { n: 2 }), off: !showRareFile(rareN) }]),
   ];
   return (
     <>

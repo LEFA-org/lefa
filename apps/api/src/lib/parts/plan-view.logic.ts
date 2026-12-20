@@ -5,14 +5,25 @@ import { PLAN_VIEW } from './plan-view-config';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** 금액이 달라진 이유. whole + own + changes + price = total 이 늘 맞는다 (맞지 않으면 null — 분해가 안 되는 차액은 절약으로 세지 않는다) */
+/**
+ * 금액이 달라진 이유. whole + own + changes + price = total 이 화면에 보이는 자릿수에서도 정확히 맞는다.
+ * digits: 화면 금액의 소수 자릿수 (원 · 엔 0, 그 밖 2). 단계마다 이 자릿수로 먼저 맞춘 뒤 차를 구해서, 보이는 줄을 더하면 합계가 된다.
+ * 단계 값은 같은 시세로 다시 계산한 것이라 서로 모순이 없어야 한다 (아래). 맞지 않으면 null — 분해가 안 되는 차액은 절약으로 세지 않는다.
+ * price(시세 갱신)는 한 계획 안에서는 늘 0이다 (계획 사이의 시세 변화는 공통 상태 "시세 변경"의 몫) — 화면은 0인 단계 줄을 숨긴다.
+ */
 export type Breakdown = { whole: number; own: number; changes: number; price: number; total: number };
-export function breakdownOf(plan: Plan): Breakdown | null {
+export function breakdownOf(plan: Plan, digits = 2): Breakdown | null {
   const s = plan.steps; const total = plan.totals.cost;
   if (!s || s.whole === null || s.afterOwn === null || total === null || !plan.totals.complete) return null;
-  const whole = r2(s.whole); const afterOwn = r2(s.afterOwn); const end = r2(total);
-  const b = { whole, own: r2(afterOwn - whole), changes: r2(end - afterOwn), price: 0, total: end };
-  return Math.abs(b.whole + b.own + b.changes + b.price - b.total) <= PLAN_VIEW.sumTolerance ? b : null;
+  const f = 10 ** digits; const r = (n: number) => Math.round(n * f) / f; const tol = 1 / f;
+  // 단계 값(whole · afterOwn)은 같은 시세로 다시 계산한 것이다. 서로 모순이면 보이지 않는다.
+  // (작품 전체를 줄마다 새것 시세 하나로 곱한 값 totals.naive와는 견주지 않는다: 많이 사면 값이 올라가고 안 보이는 색은 더 싸서 어느 쪽으로도 어긋난다.)
+  // 내 부품은 금액을 늘릴 수 없고, 가진 부품이 없으면 줄일 것도 없고, 전체 금액보다 더 줄일 수도 없다
+  const owned = plan.totals.ownedPieces;
+  if (s.afterOwn > s.whole + tol || s.afterOwn < -tol) return null;
+  if (owned <= 0 && Math.abs(s.afterOwn - s.whole) >= tol) return null;
+  const whole = r(s.whole); const afterOwn = r(s.afterOwn); const end = r(total);
+  return { whole, own: r(afterOwn - whole), changes: r(end - afterOwn), price: 0, total: end };
 }
 
 /** 표의 한 줄 = BrickLink 한 품목(번호 · 색 · 상태). 보이는 자리와 안 보이는 자리의 같은 품목은 한 줄로 합친다 (파일과 같은 키) */

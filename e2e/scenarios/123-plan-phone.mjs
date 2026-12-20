@@ -59,9 +59,9 @@ export default {
         else {
           if (r.scrolls > 1) bad.push(`${label}: the buy table scrolls sideways by ${r.scrolls}px`);
           if (r.headVisible) bad.push(`${label}: the buy table keeps its column header on a phone`);
-          const vw = await q.evaluate(() => innerWidth); const off = r.cells.filter((c) => c.text > 0 && c.right > vw + 1);
-          if (off.length) bad.push(`${label}: cells off screen: ${JSON.stringify(off)}`);
-          if (!/\d/.test(r.rowText) || r.cells.filter((c) => c.text > 0).length < 5) bad.push(`${label}: the lot card dropped information: ${r.rowText}`);
+          const vw = await q.evaluate(() => innerWidth); const off = r.cells.filter((c) => c.w > 0 && c.text > 0 && (c.right > vw + 1 || (c.w < 48 && c.text > 8))); // 폰에서 색 칸은 부품 칸 아래 줄로 합쳐져 너비 0이다. 카드의 금액 · 수량 칸은 글자 수만큼만 차지해 좁은 것이 정상이라(예: "760원" 45px) 좁음 검사는 긴 글(8자 초과)만 본다
+          if (off.length) bad.push(`${label}: cells off screen or narrower than 48px: ${JSON.stringify(off)}`);
+          if (!/\d/.test(r.rowText) || r.cells.filter((c) => c.w > 0 && c.text > 0).length < 5) bad.push(`${label}: the lot card dropped information: ${r.rowText}`);
         }
         // 계획 화면에서 누르는 것(요약 단추 · 줄 펼치기 · 아래 고정 바)은 44px 이상 (스위치 입력은 제외: 겉 칸이 누르는 곳)
         const small = await q.evaluate(() => [...document.querySelectorAll('.lf-pl button, .lf-pl a.ult-button, .lf-pl summary')].map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ el, r }) => `${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 28)} ${Math.round(r.width)}x${Math.round(r.height)}`));

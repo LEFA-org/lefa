@@ -20,6 +20,7 @@ export type SummaryProps = {
   onToggle: (on: boolean) => void; onExport: (btn: HTMLButtonElement) => void; onRetry: () => void;
   /** 이 화면에서 아직 해결하지 않은 종 수 (폰의 고정 바가 "확인할 N종 보기"를 먼저 보인다) */
   unresolved: number; onReview: () => void;
+  /** 작품 전체 파일을 받을 수 있다 (작품에 이어진 목록). 재고를 못 읽은 상태에서는 그 파일만 내보낼 수 있다 */ canWhole: boolean;
 };
 
 export function PlanSummary(p: SummaryProps) {
@@ -77,7 +78,7 @@ export function PlanSummary(p: SummaryProps) {
       )}
       {failed ? (<>
         <Button size="lg" variant="primary" leadingIcon={<RefreshCw size={16} />} onClick={p.onRetry} data-testid="plan-retry">{t('Try again')}</Button>
-        <Button size="lg" variant="ghost" onClick={(e) => p.onExport(e.currentTarget)} data-testid="plan-export">{t('Export the whole work')}</Button>
+        {p.canWhole && <Button size="lg" variant="ghost" onClick={(e) => p.onExport(e.currentTarget)} data-testid="plan-export">{t('Export the whole work')}</Button>}
       </>) : p.mode === 'none' ? (
         <Link href="/library?tab=parts" className="ult-button lf-pl__go" data-variant="secondary" data-size="lg"><span className="ult-button__icon" aria-hidden><PackageCheck size={16} /></span><span className="ult-button__label">{t('See my parts')}</span></Link>
       ) : (
@@ -95,9 +96,10 @@ function Why({ id, b, pieces, fmt }: { id: string; b: Breakdown; pieces: number;
     <div id={id} className="lf-pl__whybox" data-testid="plan-breakdown">
       <dl>
         <div><dt>{t('Whole work')}</dt><dd>{fmt(b.whole)}</dd></div>
-        <div><dt>{t('My parts · {pieces}', { pieces: t.plural(pieces, 'piece') })}</dt><dd data-tone={b.own < 0 ? 'good' : undefined}>{sgn(b.own)}</dd></div>
-        <div><dt>{t('Changes you approved')}</dt><dd>{sgn(b.changes)}</dd></div>
-        <div><dt>{t('Price update')}</dt><dd>{sgn(b.price)}</dd></div>
+        {/* 값이 0인 단계는 줄을 숨긴다 (맞지 않는 단계를 0으로 채워 보이지 않는다) */}
+        {b.own !== 0 && <div><dt>{t('My parts · {pieces}', { pieces: t.plural(pieces, 'piece') })}</dt><dd data-tone={b.own < 0 ? 'good' : undefined}>{sgn(b.own)}</dd></div>}
+        {b.changes !== 0 && <div><dt>{t('Changes you approved')}</dt><dd>{sgn(b.changes)}</dd></div>}
+        {b.price !== 0 && <div><dt>{t('Price update')}</dt><dd>{sgn(b.price)}</dd></div>}
         <div className="lf-pl__sumrow"><dt>{t('Parts price')}</dt><dd data-testid="plan-breakdown-total">{fmt(b.total)}</dd></div>
       </dl>
       <p className="lf-pl__cap">{t('Same prices for every step, so each effect adds up to the difference.')}</p>

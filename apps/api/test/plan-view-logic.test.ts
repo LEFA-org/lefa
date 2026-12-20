@@ -32,6 +32,23 @@ describe('금액 내역 (D38 S2 · PRD R4)', () => {
     expect(b.whole + b.own + b.changes + b.price).toBe(b.total);
     expect(b.total).toBe(p.totals.cost);
   });
+  it('단계 값은 서로 다른 근거로 견준다: 내 부품이 금액을 늘리거나, 가진 것 없이 줄면 보이지 않는다', () => {
+    const p = plan();
+    expect(breakdownOf({ ...p, steps: { whole: 100, afterOwn: -80 } })).toBeNull(); // 음수 금액
+    expect(breakdownOf({ ...p, steps: { whole: p.steps!.whole!, afterOwn: p.steps!.whole! + 10 } })).toBeNull();
+    expect(breakdownOf({ ...p, totals: { ...p.totals, ownedPieces: 0 } })).toBeNull(); // 가진 부품이 없는데 afterOwn이 줄었다
+    // 작품 전체가 줄마다 새것 시세 합(naive)보다 싸거나 비싸도 단계끼리 모순이 없으면 보인다 (많이 사면 오르고 안 보이는 색은 싸다)
+    expect(breakdownOf({ ...p, steps: { whole: p.steps!.whole! + 500, afterOwn: p.steps!.afterOwn! + 500 } })).not.toBeNull();
+    expect(breakdownOf({ ...p, steps: { whole: p.steps!.whole! - 500, afterOwn: p.steps!.afterOwn! - 500 } })).not.toBeNull();
+  });
+  it('보이는 자릿수에서도 합이 정확하다 (원 0자리 · 달러 2자리)', () => {
+    const base = plan();
+    const k = 1000;
+    const frac = { ...base, totals: { ...base.totals, cost: k + 0.6 - 360 }, steps: { whole: k + 0.4, afterOwn: k + 0.5 - 300 } };
+    const d = breakdownOf(frac, 0)!; expect([d.whole, d.own, d.changes]).toEqual([k, Math.round(k + 0.5 - 300) - k, Math.round(k + 0.6 - 360) - Math.round(k + 0.5 - 300)]);
+    expect(d.total).toBe(Math.round(k + 0.6 - 360)); expect(d.whole + d.own + d.changes + d.price).toBe(d.total);
+    const c = breakdownOf(frac, 2)!; expect(Math.round((c.whole + c.own + c.changes + c.price - c.total) * 100)).toBe(0);
+  });
   it('내 부품을 끄면 내 부품 효과가 0이다', () => {
     const i = input({ lines, owned, demand, prefs: { ...DEFAULT_PREFS, useMyParts: false } });
     const p = { ...optimize(i, M), steps: costSteps(i, M) };

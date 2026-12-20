@@ -44,7 +44,7 @@ export async function load({ params }: LoadArgs) {
     list: { id: l.id, name: l.name, revisionId: row?.revisionId ?? null, projectId: l.projectId, projectTitle: l.projectTitle, pieces: l.pieces - l.received, kinds: l.lines.filter((x) => x.qty > x.received).length },
     plan: p ? { id: p.id, status: p.status, prefs: p.prefs as PlanPrefs, currency: p.currency, progress: p.progress, plan, market: p.market, error: p.error, createdAt: p.createdAt.toISOString(),
       snapshot: p.snapshot ? { takenAt: p.snapshot.takenAt, lines: p.snapshot.lines.length, pieces: p.snapshot.lines.reduce((n, x) => n + x.qty, 0), left: p.snapshot.left.length, leftPieces: p.snapshot.left.reduce((n, x) => n + x.qty, 0), conds: p.snapshot.lines.filter((x) => x.cond).length } : null } : null,
-    stale: current === false, breakdown: plan ? breakdownOf(plan) : null, prep, stock, summary, input, estimate,
+    stale: current === false, breakdown: plan ? breakdownOf(plan, cur === 'KRW' || cur === 'JPY' ? 0 : 2) : null, prep, stock, summary, input, estimate,
     defaults: DEFAULT_PREFS, currencies: CURRENCIES, source: marketSource(), model, rgb,
   };
 }

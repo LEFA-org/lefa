@@ -29,11 +29,16 @@ export default {
     expect(await sum.getByTestId('plan-breakdown').count() === 0, 'the explanation shows before it is opened');
     await sum.getByTestId('plan-why').click();
     const why = sum.getByTestId('plan-breakdown'); await why.waitFor();
-    const vals = (await why.locator('.lf-pl__bdv, dd').allInnerTexts()).map(num);
-    expect(vals.length >= 5, `the explanation has ${vals.length} numbers`);
-    const [w, own, ch, price, tot] = vals;
-    expect(w + own + ch + price === tot && tot === total, `the steps do not add up: ${w} + ${own} + ${ch} + ${price} ≠ ${tot} (summary ${total})`);
-    expect(own < 0, `the own-parts step is ${own}, not a saving`);
+    // 값이 0인 단계 줄은 숨긴다: 처음(작품 전체)과 마지막(예상 부품가) 사이에 0이 아닌 줄만 있고, 보이는 줄을 더하면 합계가 된다
+    const vals = (await why.locator('dd').allInnerTexts()).map(num);
+    expect(vals.length >= 3 && vals.every((v, i) => i === 0 || i === vals.length - 1 || v !== 0), `the explanation shows a zero step: ${vals}`);
+    const tot = vals.at(-1);
+    expect(vals.slice(0, -1).reduce((a, c) => a + c, 0) === tot && tot === total, `the steps do not add up: ${vals} (summary ${total})`);
+    expect(vals[1] < 0, `the own-parts step is ${vals[1]}, not a saving`);
+    expect(!(await why.innerText()).includes('Price update'), 'a 0 “Price update” row is shown');
+    // 효과 문장의 값 = 내 부품 단계 (3022 하나)
+    const effect = await sum.getByTestId('plan-effect').innerText();
+    expect(/Using 1 piece of my parts/.test(effect) && num(effect.replace(/^.*it is\s*/, '')) === -vals[1], `the effect sentence “${effect}” does not match the own-parts step ${vals[1]}`);
     await shot(p, 'breakdown');
 
     // 3. 표: 부품 · 색상 · 살 수량 · 단가 · 소계 + 상태 (넘는 열이 없다)
@@ -65,6 +70,10 @@ export default {
     expect(total2 >= total && await sum.getByTestId('plan-effect').count() === 0, `without my parts: ${total2} (before ${total}), effect ${await sum.getByTestId('plan-effect').count()}`);
     expect(await p.getByTestId('plan-table').locator('thead th').nth(2).innerText() === 'Qty', 'the whole-work table header is not “Qty”');
     await shot(p, 'whole');
+    // 내 부품을 쓰지 않는 계획: "내 구매 목록"은 작품 전체와 같은 수량이라 카드를 숨기고 작품 전체가 기본이다
+    await sum.getByTestId('plan-export').click(); const wd = p.getByTestId('fewest-drawer'); await wd.waitFor();
+    expect(await wd.getByTestId('fewest-choice-need').count() === 0 && await wd.getByTestId('fewest-choice-all').isChecked(), 'with my parts off, the drawer still offers “My purchase list” (without my parts) as the default');
+    await p.keyboard.press('Escape'); await wd.waitFor({ state: 'detached' });
     await sum.getByTestId('plan-use-mine').click({ force: true });
     await sum.getByTestId('plan-pieces').waitFor({ timeout: 40000 });
     expect(num(await sum.getByTestId('plan-pieces').innerText()) === pieces && num(await sum.getByTestId('plan-total').innerText()) === total, 'switching my parts back on does not give the same plan');
@@ -80,6 +89,10 @@ export default {
     expect(await p.getByTestId('plan-breakdown').count() === 0, 'a breakdown is shown although the check failed');
     expect(num(await p.getByTestId('plan-total').innerText()) >= total, 'the failed state does not show the whole-work price');
     await shot(p, 'stock-failed');
+    // 재고를 못 읽었을 때는 내 부품이 빠졌는지 알 수 없다: 서랍은 작품 전체만 준다
+    await p.getByTestId('plan-export').click(); const fd = p.getByTestId('fewest-drawer'); await fd.waitFor();
+    expect(await fd.getByTestId('fewest-choice-need').count() === 0 && await fd.getByTestId('fewest-choice-rare').count() === 0 && await fd.getByTestId('fewest-choice-all').isChecked(), 'a failed stock check still offers files that may already be without my parts');
+    await p.keyboard.press('Escape'); await fd.waitFor({ state: 'detached' });
     // 이전 결과는 지우지 않는다 + 내보내기는 작품 전체가 먼저
     await p.unroute('**/api/load/wanted-plan**');
     await p.getByTestId('plan-retry').click();

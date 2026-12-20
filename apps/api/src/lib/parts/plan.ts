@@ -77,7 +77,10 @@ export async function runPlan(planId: string): Promise<void> {
     }
     const m = source ? await cachedMarket(source, currency, allItems(input)) : null;
     const market = m ?? { quote: () => undefined, colors: () => undefined };
-    const plan: Plan = { ...optimize(input, market), steps: costSteps(input, market) };
+    // 금액 내역(steps)은 부가 정보다 — 계산이 던져도 계획 자체는 만든다 (내역만 안 보인다)
+    let steps: Plan['steps'];
+    try { steps = costSteps(input, market); } catch (e) { console.error('[plan] steps', (e as Error).message); }
+    const plan: Plan = { ...optimize(input, market), ...(steps ? { steps } : {}) };
     await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, newest: m?.newest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from, rate: m.fx.rates[currency] } } : {}) } });
   } catch (e) {
     console.error('[plan]', (e as Error).message);
