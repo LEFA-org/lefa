@@ -36,3 +36,11 @@ export function describeDiff(cat: Catalog, from: { ldraw: string; colour: string
     colourChanged: from.colour !== to.colour, fromColour: from.colour, toColour: to.colour, hidden,
   };
 }
+
+/** BrickLink 줄의 REMARKS에도 남는 "승인한 대체" 이유 (계획에 승인을 적용한 줄 — substitutes · optimize가 같은 문장을 쓴다) */
+export function describeSubstitute(d: SubDiff, to: { itemId: string; colorName: string }, from: { itemId: string; colorName: string }): string {
+  const parts: string[] = [];
+  if (d.shape !== 'same') parts.push(`${d.shape === 'alias' ? 'renamed' : 'other mould'} ${to.itemId} instead of ${from.itemId}`);
+  if (d.colourChanged) parts.push(`${to.colorName} instead of ${from.colorName}`);
+  return `You approved a substitute: ${parts.join(', ')}`;
+}

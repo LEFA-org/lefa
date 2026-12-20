@@ -3,12 +3,14 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, desc, eq } from 'drizzle-orm';
-import { revisions, wantedLists, wantedPlans } from '@lefa/db';
+import type { Catalog } from '@lefa/pipeline/catalog';
+import { revisions, wantedLists, wantedPlans, type PlanSnapshotJson } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';
 import { db } from '../db';
 import { storagePath } from '../storage';
 import { catalog } from './catalog';
 import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
+import { recordMarket } from './market-snap';
 import { costSteps, itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
 import { currentSnapshot } from './snapshot';
 
@@ -19,22 +21,39 @@ const MAX_ROUNDS = 10;
 export const HIDDEN_AT = 0;
 
 /** 리비전 패키지에서: 부품:색마다 개수(모델 전체 수요)와 그중 안 보이는 개수. analysis.json에 가시성이 없으면 usage는 null */
-export async function modelUsage(packageKey: string): Promise<{ demand: Map<string, number>; usage: Usage | null }> {
+export type ModelUsage = { demand: Map<string, number>; usage: Usage | null; /** 부품:색마다 안 보이는 · 보이는 인스턴스 번호 (3D에서 바뀌는 부품을 가리킨다) */ ids: Map<string, { hidden: string[]; visible: string[] }> };
+export async function modelUsage(packageKey: string): Promise<ModelUsage> {
   const dir = storagePath(packageKey);
   const parts = parsePackageFile('parts', JSON.parse(await readFile(join(dir, 'parts.json'), 'utf8')));
   // litor-pack rays-v1: 목록에 없는 부품은 재지 못한 것(형상 없음) — 안 보인다고 보지 않는다
   const analysis = await readFile(join(dir, 'analysis.json'), 'utf8').then((t) => parsePackageFile('analysis', JSON.parse(t))).catch(() => null);
   const vis = analysis?.visibility?.instances ?? null;
-  const demand = new Map<string, number>(); const usage: Usage = new Map();
+  const demand = new Map<string, number>(); const usage: Usage = new Map(); const ids: ModelUsage['ids'] = new Map();
   for (const i of parts.instances) {
     const k = `${(parts.parts[i.part]?.designation ?? '').toLowerCase()}:${i.color}`;
     demand.set(k, (demand.get(k) ?? 0) + 1);
     if (!vis) continue;
     const u = usage.get(k) ?? { total: 0, hidden: 0 };
-    u.total++; if ((vis[i.id] ?? 1) <= HIDDEN_AT) u.hidden++;
+    const hid = (vis[i.id] ?? 1) <= HIDDEN_AT;
+    u.total++; if (hid) u.hidden++;
     usage.set(k, u);
+    const g = ids.get(k) ?? { hidden: [], visible: [] }; (hid ? g.hidden : g.visible).push(i.id); ids.set(k, g);
   }
-  return { demand, usage: vis ? usage : null };
+  return { demand, usage: vis ? usage : null, ids };
+}
+
+export type PlanRow = typeof wantedPlans.$inferSelect;
+/** 계획 행 + 모델 → optimize의 입력. 계획을 누른 순간의 스냅샷(편집 반영한 줄 · 내 부품)을 그대로 쓴다 — 워커도 화면(절약 제안)도 같은 입력으로 계산한다 */
+export function inputOfRow(p: PlanRow, snap: Omit<PlanSnapshotJson, 'takenAt'>, cat: Catalog, model: Pick<ModelUsage, 'demand' | 'usage'> | null): PlanInput {
+  const want = snap.lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, cond: l.cond, bl: l.bl ?? null, full: l.full ?? null }));
+  const demand = model?.demand ?? new Map(want.map((l) => [`${l.part.toLowerCase()}:${l.color}`, l.qty]));
+  return { lines: want, owned: snap.owned, ownedSubtracted: snap.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat, basis: snap.basis ?? 'average' };
+}
+/** 계획이 만들어질 때 본 모델 (스냅샷의 버전) */
+export async function modelOfSnapshot(revisionId: string | null): Promise<ModelUsage | null> {
+  if (!revisionId) return null;
+  const [rv] = await db.select({ key: revisions.packageKey }).from(revisions).where(and(eq(revisions.id, revisionId), eq(revisions.status, 'ready')));
+  return rv?.key ? modelUsage(rv.key).catch(() => null) : null;
 }
 
 /** 계획에 넣을 것: 계획을 누른 순간의 스냅샷 (편집 반영한 줄 · 내 부품). 스냅샷이 없는 옛 계획만 지금 목록에서 모은다 */
@@ -44,14 +63,8 @@ async function planInput(planId: string): Promise<{ input: PlanInput; currency: 
   const [list] = await db.select().from(wantedLists).where(eq(wantedLists.id, p.listId));
   if (!list) throw new Error('This Wanted List is gone.');
   const [snap, cat] = await Promise.all([p.snapshot ?? currentSnapshot(list.id, p.ownerId), catalog()]);
-  const want = snap.lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, cond: l.cond, bl: l.bl ?? null, full: l.full ?? null }));
-  let model: Awaited<ReturnType<typeof modelUsage>> | null = null;
-  if (snap.revisionId) {
-    const [rv] = await db.select({ key: revisions.packageKey }).from(revisions).where(and(eq(revisions.id, snap.revisionId), eq(revisions.status, 'ready')));
-    if (rv?.key) model = await modelUsage(rv.key).catch(() => null);
-  }
-  const demand = model?.demand ?? new Map(want.map((l) => [`${l.part.toLowerCase()}:${l.color}`, l.qty]));
-  return { input: { lines: want, owned: snap.owned, ownedSubtracted: snap.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat, basis: snap.basis ?? 'average' }, currency: p.currency as Currency, ownerId: p.ownerId };
+  const model = await modelOfSnapshot(snap.revisionId);
+  return { input: inputOfRow(p, snap, cat, model), currency: p.currency as Currency, ownerId: p.ownerId };
 }
 
 /** 워커: 계획 하나. 실패해도 throw하지 않고 failed로 남긴다 */
@@ -80,8 +93,10 @@ export async function runPlan(planId: string): Promise<void> {
     // 금액 내역(steps)은 부가 정보다 — 계산이 던져도 계획 자체는 만든다 (내역만 안 보인다)
     let steps: Plan['steps'];
     try { steps = costSteps(input, market); } catch (e) { console.error('[plan] steps', (e as Error).message); }
-    const plan: Plan = { ...optimize(input, market), ...(steps ? { steps } : {}) };
-    await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, newest: m?.newest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from, rate: m.fx.rates[currency] } } : {}) } });
+    // 계획이 읽은 시세를 그대로 남긴다 — 절약 제안(S3)이 같은 시세 · 같은 환율로 다시 계산한다
+    const rec = recordMarket(market);
+    const plan: Plan = { ...optimize(input, rec.market), ...(steps ? { steps } : {}) };
+    await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, newest: m?.newest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from, rate: m.fx.rates[currency] } } : {}), snap: rec.snap() } });
   } catch (e) {
     console.error('[plan]', (e as Error).message);
     await set({ status: 'failed', error: (e as Error).message.slice(0, 300), progress: null });

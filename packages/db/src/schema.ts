@@ -644,7 +644,7 @@ export const wantedPlans = pgTable('wanted_plans', {
   progress: jsonb('progress').$type<{ asked: number; total: number }>(),
   plan: jsonb('plan'),
   // 시세 출처와 가장 오래된 시세의 시각 (화면에 "n시간 전 시세"로)
-  market: jsonb('market').$type<{ source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number } }>(), // plan: newest · fx.rate
+  market: jsonb('market').$type<{ source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number }; /** D38 S3: 계획이 읽은 시세 그대로 (lib/parts/market-snap) — 절약 제안을 같은 시세 · 환율로 다시 계산한다. 화면으로는 내보내지 않는다 */ snap?: unknown }>(), // plan: newest · fx.rate
   // plan: 계획을 누른 순간의 입력(편집 반영한 줄 · 내 부품 · 해시) — 결과와 내보내기가 항상 이 입력과 맞는다. 옛 계획은 null
   snapshot: jsonb('snapshot').$type<PlanSnapshotJson>(),
   error: text('error'),
@@ -1074,7 +1074,7 @@ export const wantedLineEdits = pgTable('wanted_line_edits', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);
 
-// 승인한 대체 부품: 줄(+보이는/안 보이는 자리)마다 하나. altId는 계획이 낸 제안의 번호(품목:색)
+// 승인한 대체 부품: 줄(+보이는/안 보이는 자리)마다 하나. altId는 계획이 낸 제안의 번호(품목:색). D38 S3: kind 'condition'은 보이는 자리를 중고로(altId 'used'), altId가 'keep:…'이면 "원본 유지"로 내려 둔 제안이다 (승인이 아니다)
 export const wantedSubstitutions = pgTable('wanted_substitutions', {
   listId: uuid('list_id').notNull().references(() => wantedLists.id, { onDelete: 'cascade' }),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -1082,7 +1082,7 @@ export const wantedSubstitutions = pgTable('wanted_substitutions', {
   color: integer('color').notNull(),
   hidden: boolean('hidden').notNull().default(false),
   altId: text('alt_id').notNull(),
-  kind: text('kind').$type<'mould' | 'alias' | 'colour'>().notNull(),
+  kind: text('kind').$type<'mould' | 'alias' | 'colour' | 'condition'>().notNull(),
   approvedAt: timestamp('approved_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.listId, t.part, t.color, t.hidden] }), index('wanted_substitutions_owner_idx').on(t.ownerId)]);
 
