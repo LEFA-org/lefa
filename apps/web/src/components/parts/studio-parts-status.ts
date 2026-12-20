@@ -1,4 +1,5 @@
-import type { T } from '@/lib/i18n';
+// 화면의 t()에서 쓰는 부분만 (서버 테스트가 화면 코드를 끌어오지 않게 lib/i18n을 가져오지 않는다 — 진짜 T가 그대로 들어간다)
+export type T = ((s: string, vars?: Record<string, string | number>) => string) & { num: (n: number) => string };
 
 // 공통 상태 7가지 (D38 · PRD §3): Studio 부품 탭 · 구매 계획 · 내보내기가 같은 문구와 다음 동작을 쓴다.
 // 순수 함수만 둔다(서버 테스트가 그대로 부른다): 어떤 상태인지 판정하고, 문구와 다음 동작을 정한다. 화면은 StatusNote.tsx.
