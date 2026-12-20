@@ -10,6 +10,10 @@ vi.mock('@api/lib/auth', () => ({
   requireViewer: async () => ({ id: viewer.id }),
 }));
 
+// 금액 내역(steps) 계산이 던져도 계획은 만들어진다 (아래 테스트가 boom을 켠다)
+const boom = vi.hoisted(() => ({ on: false }));
+vi.mock('../src/lib/parts/optimize', async (orig) => { const m = await orig<typeof import('../src/lib/parts/optimize')>(); return { ...m, costSteps: (...a: Parameters<typeof m.costSteps>) => { if (boom.on) throw new Error('steps boom'); return m.costSteps(...a); } }; });
+
 const url = process.env.DATABASE_URL_TEST;
 describe.skipIf(!url)('buy plans', () => {
   let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
@@ -169,6 +173,49 @@ describe.skipIf(!url)('buy plans', () => {
     viewer.id = (await db.insert(t.users).values({ email: `plan-other-${stamp}@t.local`, passwordHash: 'x' }).returning())[0]!.id;
     try { expect((await app.request(`/api/wanted/${listId}/plan.xml`)).status).toBe(404); expect(await plans.startPlan(listId)).toEqual({ error: 'That list is gone.' }); }
     finally { viewer.id = me; }
+  });
+
+  it('D38: plan keeps same-price steps, the file summary reconciles, and checked-only leaves out unconfirmed lines (owner only)', async () => {
+    process.env.MARKET_PROVIDER = 'fake';
+    const [l2] = await db.insert(t.wantedLists).values({ ownerId: me, name: 'D38 prep' }).returning();
+    await db.insert(t.wantedLines).values([{ listId: l2!.id, part: '3001', color: 4, qty: 5 }, { listId: l2!.id, part: '3069b', color: 4, qty: 3 }, { listId: l2!.id, part: '3829c01', color: 4, qty: 2 }]);
+    const r = await plans.startPlan(l2!.id, undefined, 'KRW'); expect(r?.ok).toBe(true);
+    await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${r!.planId!}`);
+    await run.runPlan(r!.planId!);
+    const plan = (await planOf(r!.planId!)).plan as import('../src/lib/parts/optimize').Plan;
+    expect(plan.steps).toBeDefined();
+    const sum = async (q: string) => (await app.request(`/api/wanted/${l2!.id}/plan.xml?summary=1&${q}`)).json() as Promise<{ file: { items: number; qty: number }; excluded: unknown[]; leftOut: { items: number; qty: number }; files: Record<'all' | 'rare' | 'common', { items: number; qty: number }>; overlap: number; splitMatches: boolean }>;
+    const whole = await sum('which=all'); const checked = await sum('which=all&unconfirmed=0');
+    expect(whole.excluded).toEqual([]); expect(whole.leftOut).toEqual({ items: 0, qty: 0 });
+    expect(checked.excluded).toEqual([{ part: expect.any(String), colour: 'Red', qty: 2, why: 'unconfirmed' }]);
+    expect(checked.leftOut.qty).toBe(2); expect(checked.file.items).toBe(whole.file.items - 1);
+    expect(checked.files.rare.qty + checked.files.common.qty + checked.leftOut.qty).toBe(whole.file.qty); // 희귀 + 나머지 + 뺀 것 = 내 구매 목록
+    expect([checked.overlap, checked.splitMatches]).toEqual([0, true]);
+    // 파일: 기본은 확인 안 된 줄도 넣고, 고르면 빼고 끝에 메모를 남긴다
+    const all = await (await app.request(`/api/wanted/${l2!.id}/plan.xml?which=all`)).text();
+    const only = await (await app.request(`/api/wanted/${l2!.id}/plan.xml?which=all&unconfirmed=0`)).text();
+    expect(all).toMatch(/3829c01/); expect(only).not.toMatch(/<ITEMID>3829c01<\/ITEMID>/); expect(only).toMatch(/Left out because you chose to export checked lines only/);
+    expect(all).not.toMatch(/Left out because/);
+    // 둘로 나눈 파일에는 전체 파일과 함께 가져오지 말라는 메모
+    expect(await (await app.request(`/api/wanted/${l2!.id}/plan.xml?which=rare`)).text()).toMatch(/Don't import it together with the whole list/);
+    // 계획 화면 데이터: 금액 내역은 계산한 시세로만, 서랍이 읽는 파일 수는 표와 같다
+    const wire = await import('../src/wire');
+    const ld = async () => wire.decode<{ notFound?: boolean; data?: { stock: string; breakdown: { whole: number; own: number; changes: number; price: number; total: number } | null; prep: { kinds: number; pieces: number; unconfirmed: number; unconfirmedPieces: number }; plan: { plan: { totals: { cost: number | null; buyPieces: number } } } } }>(await (await app.request(`/api/load/wanted-plan?${new URLSearchParams({ __p: JSON.stringify({ id: l2!.id }), __path: `/library/wanted/${l2!.id}/plan` })}`)).text());
+    const d = (await ld()).data!;
+    expect(d.stock).toBe('ok');
+    expect(d.prep).toMatchObject({ kinds: whole.file.items, pieces: whole.file.qty, unconfirmed: 1, unconfirmedPieces: 2 });
+    expect(d.plan.plan.totals.buyPieces).toBe(whole.file.qty);
+    if (d.breakdown) expect(d.breakdown.whole + d.breakdown.own + d.breakdown.changes + d.breakdown.price).toBe(d.breakdown.total);
+    // 남의 목록은 요약도 파일도 404
+    viewer.id = (await db.insert(t.users).values({ email: `plan-d38-${stamp}@t.local`, passwordHash: 'x' }).returning())[0]!.id;
+    try { for (const q of ['summary=1', 'unconfirmed=0', 'which=rare']) expect((await app.request(`/api/wanted/${l2!.id}/plan.xml?${q}`)).status, q).toBe(404); expect(await ld()).toMatchObject({ notFound: true }); }
+    finally { viewer.id = me; }
+  });
+
+  it('D38: a failing steps calculation only drops the breakdown, the plan itself is made', async () => {
+    process.env.MARKET_PROVIDER = 'fake'; boom.on = true;
+    try { const p = await go(); expect([p.status, p.error]).toEqual(['ready', null]); expect((p.plan as import('../src/lib/parts/optimize').Plan).steps).toBeUndefined(); }
+    finally { boom.on = false; }
   });
 
   it('a second start while one is waiting returns the same plan', async () => {

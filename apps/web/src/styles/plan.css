@@ -21,8 +21,6 @@
 .lf-subs__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .lf-subs__kinds { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lf-subs__kinds li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-bg-surface-2); }
-.lf-bp__buys tr.lf-subrow > td { padding: 0 12px 12px; border-top: 0; background: none; }
-.lf-bp__buys tr[data-subrow-above] > td { border-bottom: 0; }
 .lf-sub { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-2); }
 .lf-sub[data-approved] { border-color: var(--color-feedback-success); }
 .lf-sub__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

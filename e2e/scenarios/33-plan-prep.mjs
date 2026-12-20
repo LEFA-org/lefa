@@ -84,7 +84,9 @@ export default {
     await p.getByRole('heading', { name: 'How should Lefa plan?' }).waitFor({ timeout: 8000 });
     await shot('plan-settings');
     await p.getByRole('button', { name: 'Make a plan' }).click();
-    await p.getByText(/ confirmed so far$/).waitFor({ timeout: 40000 });
+    await p.getByTestId('plan-summary').waitFor({ timeout: 40000 });
+    // 계산 기준은 접혀 있다 (D38: 요약이 먼저, 근거는 펼쳐서)
+    await p.getByTestId('plan-basis').locator('summary').click();
     const est = p.getByRole('region', { name: 'Estimate' });
     const basis = await est.getByRole('term').allInnerTexts();
     for (const k of ['Kind of number', 'Currency', 'Converted', 'Prices as of', 'Included', 'Not included']) expect(basis.includes(k), `the total does not say "${k}" (has: ${basis.join(', ')})`);
@@ -94,22 +96,25 @@ export default {
     expect(/BrickLink prices are in US dollars: about (US)?\$[\d,.]+ before converting/.test(estText), `the total does not show the US dollar amount before converting:\n${estText}`);
     expect(/Made from \d+ lines?/.test(estText) && /left out/.test(estText), `the plan does not say what it was made from:\n${estText}`);
     // 재고를 본 때. "단종"이라고 말하지 않는다
-    const buys = p.getByRole('region', { name: 'What to buy' });
-    expect((await buys.locator('thead th').allInnerTexts()).includes('Stock'), 'the buy table has no Stock column');
+    const buys = p.getByTestId('plan-table');
+    if (await p.getByTestId('plan-more').count()) await p.getByTestId('plan-more').click();
+    // 재고를 본 때는 줄을 펼치면 나온다 (표에는 열 하나를 더하지 않는다)
+    await buys.locator('.lf-pl__tog').first().click();
     expect(await buys.getByText(/stock as of /).count() > 0, 'no line says when its stock was seen');
     expect(!/discontinu|retired|end of life/i.test(await p.locator('main').innerText()), 'the page says a part is discontinued');
     // 뺀 줄은 계획에 없다
     expect(!(await buys.locator('tbody tr').allInnerTexts()).some((t) => t.includes(first) && t.includes(firstId) && t.includes(firstColour)), `the excluded line "${first} ${firstId} ${firstColour}" is in the plan`);
-    expect((await buys.innerText()).includes('You chose used for this line') || (await buys.innerText()).includes(second) === false, 'the line set to used does not say so');
+    expect((await buys.innerText()).includes('own choice') || (await buys.innerText()).includes(second) === false, 'the line set to used does not say so');
     await shot('plan');
 
     // 대체 부품: 제안이 있으면 줄마다 승인해야 쓴다
     const subs = p.getByRole('region', { name: 'Substitutes to review' });
-    const xmlHref = await p.getByRole('region', { name: 'Buy on BrickLink' }).locator('a[download]').first().getAttribute('href');
-    const getXml = async () => (await p.request.get(new URL(xmlHref, base).toString())).text();
+    const getXml = async () => (await p.request.get(new URL(`/api/wanted/${listUrl.split('/').pop()}/plan.xml?which=all`, base).toString())).text();
     if (await subs.count()) {
       expect(!/You approved a substitute/.test(await getXml()), 'a substitute is in the BrickLink file before it was approved');
-      const toggle = buys.getByRole('button', { name: /substitute suggestion/ }).first();
+      // 대체 제안은 줄을 펼친 안에 있다
+      let toggle = buys.getByRole('button', { name: /substitute suggestion/ }).first();
+      for (let i = 0, n = await buys.locator('.lf-pl__tog').count(); i < n && !(await toggle.count()); i++) { await buys.locator('.lf-pl__tog').nth(i).click(); }
       await toggle.click();
       const diff = buys.getByRole('term').filter({ hasText: /^(Shape|Colour|Connection|Safety)$/ });
       expect(await diff.count() >= 4, 'a suggestion does not show what differs (shape, colour, connection, safety)');
@@ -134,7 +139,7 @@ export default {
     await stale.waitFor({ timeout: 8000 });
     await shot('plan-stale');
     await stale.getByRole('button', { name: 'Plan again' }).click();
-    await p.getByText(/ confirmed so far$/).waitFor({ timeout: 40000 });
+    await p.getByTestId('plan-summary').waitFor({ timeout: 40000 });
     await p.waitForFunction(() => !document.body.innerText.includes('This plan is out of date'), null, { timeout: 15000 });
   },
 };

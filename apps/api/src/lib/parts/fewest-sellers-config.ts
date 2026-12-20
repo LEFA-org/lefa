@@ -17,3 +17,6 @@ export const showRareFile = (rareLines: number) => rareLines >= FEWEST.minRareLi
 /** 서랍에서 고르는 세 가지: 내 구매 목록(기본) · 작품 전체 · 구하기 어려운 부품 먼저(파일 둘) */
 export const FEWEST_CHOICES = ['need', 'all', 'rare'] as const;
 export type FewestChoice = (typeof FEWEST_CHOICES)[number];
+/** 구매 계획(위시리스트 계획)이 원본일 때의 파일 주소: 내 구매 목록 = which=all, 구하기 어려운 부품 · 나머지 = which=rare | rest (확인한 항목만 · 대조 summary는 같은 옵션) */
+export const planFileHref = (listId: string, which: 'all' | 'rare' | 'rest', o: { checkedOnly?: boolean; summary?: boolean } = {}) =>
+  `/api/wanted/${encodeURIComponent(listId)}/plan.xml?which=${which}${o.checkedOnly ? '&unconfirmed=0' : ''}${o.summary ? '&summary=1' : ''}`;
