@@ -3,7 +3,8 @@ import { useT } from '@/lib/i18n';
 import type { Estimate } from '@api/lib/parts/estimate';
 import type { Plan } from '@api/lib/parts/optimize';
 import '@/styles/plan.css';
-import { money, rateText, stamp, usdBefore } from './format';
+import { coverageOf } from './coverage';
+import { missingText, money, rateText, stamp, usdBefore } from './format';
 import { HardToFind } from './HardToFind';
 
 type Market = { source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number } } | null;
@@ -39,18 +40,24 @@ export function CostBasis({ currency, market, tot }: { currency: string; market:
 export function QuickEstimate({ e, className }: { e: Estimate; className?: string }) {
   const t = useT();
   const money_ = (n: number) => money(n, e.currency, t.locale);
-  const known = e.priced;
+  const cover = coverageOf(e); const missing = missingText(t, e.calc.missingByReason);
   return (
     <section className={`lf-panel lf-stack ${className ?? ''}`} style={{ gap: 12 }} aria-label={t('Quick estimate')}>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
         <h2 className="lf-h2">{t('Quick estimate')}</h2>
         <Tag color="warning">{t('Estimate')}</Tag>
       </div>
-      {!e.source ? <p className="lf-caption">{t('Prices aren’t connected yet, so there are no estimates.')}</p> : e.total === null
+      {!e.source ? <p className="lf-caption">{t('Prices aren’t connected yet, so there are no estimates.')}</p> : cover === 'none'
         ? <p className="lf-caption">{t('No prices are saved for these parts yet. Make a plan and Lefa will look them up.')}</p>
-        : <p><b className="lf-bp__total">{t('About {amount}', { amount: money_(e.total) })}</b></p>}
-      {e.source && e.lines > 0 && <p className="lf-caption" role="status">
-        {t('Priced {x} of {n} lines', { x: t.num(known), n: t.num(e.lines) })}
+        : cover === 'full' ? <p><b className="lf-bp__total">{t('About {amount}', { amount: money_(e.total!) })}</b></p>
+        // 일부만 확인했으면 완성 합계처럼 보이는 큰 금액을 만들지 않는다 — 확인한 수와 미확인 이유를 먼저 보인다
+        : <p><b className="lf-bp__total" data-testid="quick-partial">{t('Prices confirmed: {n}/{m} pieces', { n: t.num(e.calc.pricedQty), m: t.num(e.calc.buyQty) })}</b></p>}
+      {e.source && e.lines > 0 && cover === 'partial' && <p className="lf-caption" role="status" data-testid="quick-missing">
+        {[t('{n} pieces not confirmed', { n: t.num(e.calc.unpricedQty) }), t('Confirmed so far: {amount}', { amount: money_(e.total!) }), missing].filter(Boolean).join(' · ')}
+        {` — ${t('left out of the total, not counted as 0')}`}
+      </p>}
+      {e.source && e.lines > 0 && cover !== 'partial' && <p className="lf-caption" role="status">
+        {t('Priced {x} of {n} lines', { x: t.num(e.calc.kinds.priced), n: t.num(e.lines) })}
         {e.unknown > 0 && ` · ${t('price unknown for {pieces}', { pieces: t.plural(e.unknownPieces, 'part') })}`}
         {e.noStock > 0 && ` · ${t('{lines} with nothing for sale right now', { lines: t.plural(e.noStock, 'line') })}`}
         {e.unknown > 0 || e.noStock > 0 ? ` — ${t('left out of the total, not counted as 0')}` : ''}

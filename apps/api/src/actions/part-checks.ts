@@ -7,6 +7,7 @@ import { db } from '@api/lib/db';
 import { rateLimited } from '@api/lib/limits';
 import { catalog } from '@api/lib/parts/catalog';
 import { BL_COLOURS, BL_ITEM, catalogMatch } from '@api/lib/parts/check';
+import { parseBasis } from '@api/lib/parts/estimate-basis-config';
 import { quickEstimateRows } from '@api/lib/parts/estimate';
 import { nextUtcMidnight } from '@api/lib/parts/quote-detail';
 import { ESTIMATE_LOOKUP, PRICE_PLAN } from '@api/lib/parts/estimate-lookup-config';
@@ -81,6 +82,7 @@ export type EstimateCounts = {
   priced: number; unpriced: number; hard: number; asked: number; left: number;
   /** 전량 가격을 확인한 줄 수 · 전체 줄 수 ("가격 확인 n/m종") 와, 아직 시세나 단가별 수량을 못 본 줄 수 (다시 조회하면 채워질 수 있는 것만) */
   confirmed: number; total: number; remaining: number;
+  /** 단가별 수량을 못 봤지만 다시 조회해도 채워지지 않는 줄 수 (빈 응답 · 조회 상한 너머) */ unfillable: number;
 };
 export type EstimateState = { ok?: boolean; error?: string; message?: string; reason?: 'budget' | 'rate' | 'unavailable' | 'failed'; /** 오늘 한도가 도중에 끝나 일부만 물었다 */ partial?: true; counts?: EstimateCounts; /** 다시 조회할 수 있는 가장 이른 시각 (ISO) — 하루 한도 · 상세 조회 실패. 이 전에는 같은 칸을 다시 묻지 않는다 */ retryAt?: string; /** 이 계산의 입력 해시 — 화면이 오래된 응답을 가려낸다 */ inputHash?: string } | undefined;
 
@@ -89,7 +91,7 @@ export type EstimateState = { ok?: boolean; error?: string; message?: string; re
  * 주인만(남은 404), 지금 버전만, 작품마다 속도 제한(estimate-lookup-config), BrickLink 하루 한도가 끝나면 묻지 않고 전에 저장한 시세 그대로.
  * 도중에 또 누르면 같은 조회를 기다린다(새로 묻지 않는다). 새 개인정보를 저장하지 않는다
  */
-export async function estimateWorkCost(projectId: string, revisionId: string): Promise<EstimateState> {
+export async function estimateWorkCost(projectId: string, revisionId: string, basis?: string): Promise<EstimateState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
   const w = await ownWork(v.id, projectId); if (!w) notFound();
   if (!w.rev || w.rev !== revisionId) return { error: 'This version isn’t the current one. Reload the page.' };
@@ -99,9 +101,11 @@ export async function estimateWorkCost(projectId: string, revisionId: string): P
   const est = estimateLines(lines, await pricePlanOf(projectId)); // 중고로 정한 줄은 중고 시세도 묻는다
   const { perProject } = ESTIMATE_LOOKUP;
   const r = await lookupWorkPrices(projectId, est, async () => !(await rateLimited(`estimate:${projectId}`, perProject.limit, perProject.windowMs))).result;
-  const { estimate: e, rows } = await quickEstimateRows(est, 'USD', undefined, { scope: 'work', revisionId: w.rev });
-  const remaining = rows.filter((x) => x.missing.not_looked_up > 0 || x.missing.detail_unconfirmed > 0).length;
-  const counts: EstimateCounts = { priced: e.priced, unpriced: e.noStock + e.unknown, hard: e.hard.length, asked: r.asked, left: r.left, confirmed: e.calc.kinds.priced, total: e.calc.kinds.total, remaining };
+  const { estimate: e, rows } = await quickEstimateRows(est, 'USD', parseBasis(basis), { scope: 'work', revisionId: w.rev });
+  // 다시 조회하면 채워질 수 있는 줄(미조회 · 옛 캐시 · 실패/한도로 못 받은 목록)과, 다시 물어도 같은 줄(빈 응답 · 조회 상한 25개 너머)을 가른다
+  const remaining = rows.filter((x) => x.missing.not_looked_up > 0 || (x.missing.detail_unconfirmed > 0 && x.detailRetryable)).length;
+  const unfillable = rows.filter((x) => x.missing.detail_unconfirmed > 0 && !x.detailRetryable && x.missing.not_looked_up === 0).length;
+  const counts: EstimateCounts = { priced: e.priced, unpriced: e.noStock + e.unknown, hard: e.hard.length, asked: r.asked, left: r.left, confirmed: e.calc.kinds.priced, total: e.calc.kinds.total, remaining, unfillable };
   const budgetStop = r.skipped > 0; const retryAt = r.retryAt ?? (budgetStop ? nextUtcMidnight() : e.calc.detailRetryAt ?? undefined);
   const base = { counts, inputHash: e.calc.inputHash, ...(retryAt ? { retryAt } : {}) };
   if (!r.source) return { error: 'Prices aren’t available right now.', reason: 'unavailable', ...base };
@@ -110,7 +114,7 @@ export async function estimateWorkCost(projectId: string, revisionId: string): P
   if (r.asked > 0 && r.failed === r.asked) return { error: 'Couldn’t reach BrickLink. The estimate keeps the prices saved earlier.', reason: 'failed', ...base };
   done(projectId);
   const partial = r.skipped > 0;
-  return { ok: true, ...(partial ? { partial: true as const } : {}), message: r.asked === 0 ? 'Prices are already up to date.' : partial ? 'Part of the prices were updated. Today’s BrickLink limit ran out.' : 'Prices updated.', ...base };
+  return { ok: true, ...(partial ? { partial: true as const } : {}), message: r.asked === 0 ? 'Prices are already up to date.' : partial ? 'Part of the prices were updated. Today’s BrickLink limit ran out.' : r.detailFailed > 0 || r.detailLimited > 0 ? 'Prices updated, but some listings couldn’t be loaded.' : 'Prices updated.', ...(r.detailFailed > 0 || r.detailLimited > 0 ? { partial: true as const } : {}), ...base };
 }
 
 

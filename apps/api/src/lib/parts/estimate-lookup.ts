@@ -16,7 +16,7 @@ export type LookupNeed = { itemId: string; blColor: number; cond: 'N' | 'U' };
 export function planLookups(
   lines: { itemId: string; blColor: number | null; qty: number; cond?: 'N' | 'U' }[],
   seenAt: (itemId: string, blColor: number, cond: 'N' | 'U') => string | undefined,
-  now: number, o: { refreshAfterMs: number; max: number; /** 이 시세가 싼 lot 목록을 갖고 있나 — 없으면(옛 캐시) 새것이어도 다시 묻는다 (D37) */ laddered?: (itemId: string, blColor: number, cond: 'N' | 'U') => boolean } = { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup },
+  now: number, o: { refreshAfterMs: number; max: number; /** 이 시세가 싼 lot 목록을 갖고 있나 — 없으면(옛 캐시) 새것이어도 다시 묻는다 (D37) */ laddered?: (itemId: string, blColor: number, cond: 'N' | 'U') => boolean; /** 이 칸은 retryAt까지 다시 묻지 않는다 (상세 조회가 실패해 전에 받은 목록을 지킨 칸 — 시세가 24시간보다 오래돼도 묻지 않는다) */ hold?: (itemId: string, blColor: number, cond: 'N' | 'U') => boolean } = { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup },
 ): { need: LookupNeed[]; left: number; fresh: number } {
   const byKey = new Map<string, { n: LookupNeed; qty: number; missing: boolean }>(); let fresh = 0;
   for (const l of lines) {
@@ -25,6 +25,7 @@ export function planLookups(
     const k = `${l.itemId}:${l.blColor}:${cond}`; const was = byKey.get(k);
     if (was) { was.qty += l.qty; continue; }
     const at = seenAt(l.itemId, l.blColor, cond);
+    if (at && o.hold?.(l.itemId, l.blColor, cond)) { fresh++; continue; }
     if (at && now - Date.parse(at) < o.refreshAfterMs && (o.laddered?.(l.itemId, l.blColor, cond) ?? true)) { fresh++; continue; }
     byKey.set(k, { n: { itemId: l.itemId, blColor: l.blColor, cond }, qty: l.qty, missing: !at });
   }
@@ -68,7 +69,8 @@ async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boo
   // 시세가 있어도 싼 lot 목록이 없는 옛 캐시는 다시 묻는다 (물어봤는데 파는 곳이 없는 칸 — null — 은 목록이 필요 없다).
   // 목록이 빈 배열이면 받은 것이 아니다: 실패 · 한도로 못 받았고 재시도 시각이 지났을 때만 다시 묻는다 (즉시 반복 호출 금지)
   const laddered = (i: string, c: number, cond: 'N' | 'U') => { const q = m.quote(i, c, cond); return q === null || (q !== undefined && !detailRetryable(q)); };
-  const plan = planLookups(asks, (i, c, cond) => m.at?.(i, c, cond), Date.now(), { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered });
+  const hold = (i: string, c: number, cond: 'N' | 'U') => { const at = m.quote(i, c, cond)?.detail?.retryAt; return !!at && Date.parse(at) > Date.now(); };
+  const plan = planLookups(asks, (i, c, cond) => m.at?.(i, c, cond), Date.now(), { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered, hold });
   if (!plan.need.length) return { source, ...NOTHING, left: plan.left, fresh: plan.fresh, limited: false };
   if (beforeAsk && !(await beforeAsk(plan.need.length))) return { source, ...NOTHING, skipped: plan.need.length, left: plan.left, fresh: plan.fresh, limited: true };
   const r = await fetchMarket(source, { colors: [], quotes: plan.need.map((n) => ({ itemId: n.itemId, blColor: n.blColor, cond: n.cond })), ladder: true });

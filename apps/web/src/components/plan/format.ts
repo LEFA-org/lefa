@@ -21,3 +21,14 @@ export const rateText = (t: T, cur: string, fx: { rate?: number; date: string | 
 /** 환율을 거치기 전 금액(BrickLink가 주는 USD) — 합계를 계획의 통화 환율로 되돌린 어림값이라 "about"으로만 쓴다 */
 export const usdBefore = (t: T, total: number | null, cur: string, fx: { rate?: number } | null | undefined) =>
   total !== null && cur !== 'USD' && fx?.rate ? t('BrickLink prices are in US dollars: about {usd} before converting', { usd: money(total / fx.rate, 'USD', t.locale) }) : null;
+
+/** 확인하지 못한 수량의 이유를 한 문장으로 (이유별로 한 번씩만 센 수). 없으면 null */
+export function missingText(t: T, m: { out_of_stock: number; detail_unconfirmed: number; not_looked_up: number; needs_mapping: number }): string | null {
+  const parts = [
+    m.out_of_stock > 0 && t('Short on stock: {n} pieces', { n: t.num(m.out_of_stock) }),
+    m.detail_unconfirmed > 0 && t('Unit prices not confirmed: {n} pieces', { n: t.num(m.detail_unconfirmed) }),
+    m.not_looked_up > 0 && t('Not looked up yet: {n} pieces', { n: t.num(m.not_looked_up) }),
+    m.needs_mapping > 0 && t('Needs a part number or colour: {n} pieces', { n: t.num(m.needs_mapping) }),
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
+}

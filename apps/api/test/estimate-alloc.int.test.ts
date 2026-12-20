@@ -56,10 +56,44 @@ describe.skipIf(!url)('estimate allocation', () => {
     expect(e.total).toBe(2.1); expect(rows[0]!.unit).toBe(0.0021); expect(rows[0]!.subtotal).toBe(2.1);
   });
 
-  it('T12: nothing looked up has no total; a line nobody has to buy is zero pieces (not "unknown")', async () => {
-    const { estimate: e } = await est.quickEstimateRows([line(7)], 'USD', 'lowest');
-    expect(e.total).toBeNull(); expect(e.unknown).toBe(1);
-    const none = await est.quickEstimateRows([], 'USD', 'lowest');
-    expect(none.estimate.total).toBeNull(); expect(none.estimate.pieces).toBe(0);
+  it('average basis with 3 in the whole market and 100 needed: 30 is only the confirmed part — the screens must not show it as a finished total', async () => {
+    await put('T1', { unit: 10, min: 10, qty: 3, lots: 1, ladder: [] });
+    const { estimate: e } = await est.quickEstimateRows([line(100)], 'USD', 'average');
+    expect(e.total).toBe(30); expect(e.calc).toMatchObject({ pricedQty: 3, unpricedQty: 97, fullPartsTotal: null });
+    expect(e.calc.missingByReason.out_of_stock).toBe(97);
+    const { coverageOf } = await import('../../web/src/components/plan/coverage');
+    expect(coverageOf(e)).toBe('partial');
+    await put('T2', { unit: 10, min: 10, qty: 500, lots: 1, ladder: [] });
+    expect(coverageOf((await est.quickEstimateRows([line(100, 'T2')], 'USD', 'average')).estimate)).toBe('full');
+    expect(coverageOf((await est.quickEstimateRows([line(100, 'T9')], 'USD', 'average')).estimate)).toBe('none');
+  });
+
+  it('short is counted over the whole item, not per line: two lines of 100 with 100 in stock say have 100 / need 200, not “have 50” twice', async () => {
+    await put('T3', { unit: 1, min: 1, qty: 100, lots: 1, ladder: [] });
+    const { rows } = await est.quickEstimateRows([line(100, 'T3'), line(100, 'T3')], 'USD', 'average');
+    expect(rows.map((r) => r.short)).toEqual([{ have: 100, need: 200 }, { have: 100, need: 200 }]);
+    expect(rows.reduce((a, r) => a + r.pricedQty, 0)).toBe(100); // 같은 재고를 두 번 쓰지 않는다
+  });
+
+  it('T11: the input hash moves with the basis, the condition and the quotes, and a reply from an older selection is recognised as stale', async () => {
+    const { isStaleReply } = await import('../../web/src/components/plan/coverage');
+    await put('T1', { unit: 0.3, min: 0.1, qty: 500, lots: 2, ladder: [[10, 0.1], [20, 0.2]] }); await put('T1', { unit: 0.15, min: 0.05, qty: 50, lots: 1, ladder: [[50, 0.15]] }, 'U');
+    const hash = async (basis: 'average' | 'lowest', cond?: 'used') => (await est.quickEstimateRows([line(5, 'T1', 5, cond)], 'USD', basis)).estimate.calc.inputHash;
+    const base = await hash('lowest');
+    expect(await hash('lowest')).toBe(base); // 같은 입력 · 같은 시세 · 같은 해시
+    expect(await hash('average')).not.toBe(base); expect(await hash('lowest', 'used')).not.toBe(base);
+    expect(isStaleReply(base, await hash('average'))).toBe(true); expect(isStaleReply(base, base)).toBe(false);
+  });
+
+  it('T12: everything owned is 0 and “nothing to buy”; nothing looked up is no total and unconfirmed — the two are never shown the same way', async () => {
+    const owned = await est.quickEstimateRows([], 'USD', 'lowest', { ownedQty: 12 });
+    expect(owned.estimate.calc).toMatchObject({ buyQty: 0, ownedQty: 12, requiredQty: 12, unpricedQty: 0, fullPartsTotal: 0, pricedSubtotal: 0 });
+    expect(owned.estimate.total).toBe(0);
+    const unknown = await est.quickEstimateRows([line(7)], 'USD', 'lowest', { ownedQty: 5 });
+    expect(unknown.estimate.total).toBeNull(); expect(unknown.estimate.unknown).toBe(1);
+    expect(unknown.estimate.calc).toMatchObject({ buyQty: 7, unpricedQty: 7, fullPartsTotal: null, pricedSubtotal: null });
+    expect(unknown.estimate.calc.missingByReason.not_looked_up).toBe(7);
+    const none = await est.quickEstimateRows([], 'USD', 'lowest'); // 줄도 보유도 없다 — 보유 완료가 아니다
+    expect(none.estimate.total).toBeNull(); expect(none.estimate.calc.fullPartsTotal).toBeNull(); expect(none.estimate.pieces).toBe(0);
   });
 });
