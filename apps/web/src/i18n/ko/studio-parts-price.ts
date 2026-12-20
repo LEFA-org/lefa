@@ -26,6 +26,7 @@ export const studioPartsPrice: Catalog = {
   'Changes to this list · {n}': '이 목록의 변경 · {n}',
   'Show the changes to this list': '이 목록의 변경 보기',
   // 서버(estimateWorkCost)가 돌려주는 문구
+  'Prices updated, but some listings couldn’t be loaded.': '가격은 새로 찾았지만 일부 매물 목록은 불러오지 못했어요.',
   'Prices updated.': '가격을 새로 찾았어요.',
   'Prices are already up to date.': '가격이 이미 최신이에요.',
   'Part of the prices were updated. Today’s BrickLink limit ran out.': '일부만 새로 찾았어요. 오늘 BrickLink 조회 한도가 다 찼어요.',

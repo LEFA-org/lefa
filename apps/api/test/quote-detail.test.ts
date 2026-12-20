@@ -26,13 +26,14 @@ describe('detailRetryable', () => {
 
 describe('planLookups with a failed detail', () => {
   const lines = [{ itemId: 'a', blColor: 1, qty: 5 }, { itemId: 'b', blColor: 1, qty: 3 }];
-  const seen = () => new Date(NOW - H).toISOString();
-  it('does not ask again before the retry time, asks only that cell after it, and leaves finished cells alone (T11: only the rest is retried)', () => {
-    const retry: Record<string, boolean> = { a: false, b: true };
-    // laddered = "다시 물을 필요 없다": 받은 칸(b)은 true, 재시도 시각 전의 실패 칸(a)도 true
-    const before = planLookups(lines, seen, NOW, { refreshAfterMs: 24 * H, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered: () => true });
-    expect(before.need).toEqual([]);
-    const after = planLookups(lines, seen, NOW, { refreshAfterMs: 24 * H, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered: (i) => !retry[i]! });
-    expect(after.need.map((n) => n.itemId)).toEqual(['b']);
+  const old = (d: number) => () => new Date(NOW - d * 24 * H).toISOString();
+  const base = { refreshAfterMs: 24 * H, max: ESTIMATE_LOOKUP.maxLinesPerLookup };
+  it('asks only the cells that still need it: a cell on hold (retry time not reached) is left alone even when its price is older than a day', () => {
+    const hold = (i: string) => i === 'a'; // a: 실패 뒤 재시도 시각 전. b: 받지 못한 옛 캐시
+    const r = planLookups(lines, old(3), NOW, { ...base, laddered: (i) => i === 'a', hold });
+    expect(r.need.map((n) => n.itemId)).toEqual(['b']);
+    expect(planLookups(lines, old(3), NOW, { ...base, laddered: () => false, hold: () => true }).need).toEqual([]); // 둘 다 보류
+    expect(planLookups(lines, old(3), NOW, { ...base, laddered: () => false }).need.map((n) => n.itemId).sort()).toEqual(['a', 'b']); // 보류가 없으면 둘 다 다시 묻는다
   });
+  // 실제 lookupWorkPrices의 run 닫힘(retryAt → hold)은 market-detail.int.test.ts가 BrickLink 응답을 흉내 내어 확인한다
 });

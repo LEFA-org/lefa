@@ -9,6 +9,7 @@ import { toBrickLink } from './lookup';
 import { fillUnit } from './fill-price';
 import { allocateFromLots, MICRO, settleMoney, type AllocDemand, type MissingByReason } from './allocate';
 import { ESTIMATE_ENGINE_VERSION, estimateInputHash } from './estimate-hash';
+import { detailRetryable } from './quote-detail';
 import { rarityOf, type Quote, type Rarity } from './optimize';
 import { PRICE_BASIS, type PriceBasis } from './estimate-basis-config';
 
@@ -77,6 +78,8 @@ export type LinePrice = {
   hard: HardLine['rarity'] | null; supply: number | null; lots: number | null; at: string | null;
   /** 단가별 수량을 못 봤을 때의 참고값: 가장 싼 매물의 단가 (소계에 쓰지 않는다) */
   referenceMin: number | null;
+  /** 단가별 수량을 못 봤을 때 다시 조회하면 채워질 수 있나 (옛 캐시 · 실패 · 한도). 빈 응답이나 조회 상한 25개 너머는 다시 물어도 같다 */
+  detailRetryable: boolean;
 };
 
 export const isCurrency = (c: unknown): c is Currency => (CURRENCIES as readonly string[]).includes(c as string);
@@ -117,6 +120,10 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
   const seen: number[] = []; const stamps: string[] = []; const hard: HardLine[] = [];
   const e: Estimate = { currency, source, basis, basisFallback: 0, usedFallback: 0, total: null, lines: lines.length, pieces, priced: 0, noStock: 0, unknown: 0, pricedPieces: 0, noStockPieces: 0, unknownPieces: 0, oldest: null, newest: null, fx: null, hard, calc: undefined as unknown as CalcInfo };
   let retryAt: string | null = null; let kindsPriced = 0;
+  // "전체 매물이 이만큼뿐"은 줄이 아니라 같은 품목 · 색 · 상태 전체로 센다: 같은 부품 두 줄(각 100)에 재고가 100이면 줄마다 50이 아니라 "100개 필요 200개 · 재고 100"
+  const groupKey = (i: number) => { const b = keyed[i]!.bl; return `${b.itemId}:${b.color}:${lines[i]!.cond ?? 'new'}`; };
+  const tally = new Map<string, { have: number; need: number }>();
+  keyed.forEach(({ l }, i) => { const g = tally.get(groupKey(i)) ?? { have: 0, need: 0 }; g.need += l.qty; g.have += l.qty - r.lines[i]!.missing.out_of_stock; tally.set(groupKey(i), g); });
   const rows: LinePrice[] = keyed.map(({ l, bl }, i) => {
     const a = r.lines[i]!; const cond: 'N' | 'U' = l.cond === 'used' ? 'U' : 'N';
     const mapped = bl.color !== null;
@@ -137,14 +144,16 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
     return {
       state, pricedQty: a.pricedQty, unpricedQty: a.unpricedQty, missing: a.missing,
       unit: priced ? r6(a.costMicro! / a.pricedQty / MICRO) : null, subtotal: subtotalAt.get(i) ?? null,
-      cond: cond === 'U' ? 'used' : 'new', basisFell: false, usedFell: false, short: a.missing.out_of_stock > 0 ? { have: l.qty - a.missing.out_of_stock, need: l.qty } : null,
+      cond: cond === 'U' ? 'used' : 'new', basisFell: false, usedFell: false, short: a.missing.out_of_stock > 0 ? { ...tally.get(groupKey(i))! } : null,
       alt: { new: mapped ? alt(qNew) : null, used: mapped ? alt(qUsed) : null },
       hard: isHard, supply: q?.qty ?? null, lots: q?.lots ?? null, at: at ?? null,
-      referenceMin: q?.min ?? null,
+      referenceMin: q?.min ?? null, detailRetryable: !!q && detailRetryable(q),
     };
   });
   const order = { unavailable: 0, rare: 1, scarce: 2 } as const; hard.sort((a, b) => order[a.rarity] - order[b.rarity]);
-  e.total = r.pricedQty > 0 ? settled.total : null;
+  // 살 것이 없고 보유로 채웠으면 0원(보유 완료). 줄도 보유도 없는 것(알 수 없음)과, 살 것이 있는데 값을 못 본 것은 null
+  const allOwned = r.requiredQty === 0 && (ctx.ownedQty ?? 0) > 0;
+  e.total = r.pricedQty > 0 ? settled.total : allOwned ? 0 : null;
   if (seen.length) { e.oldest = new Date(Math.min(...seen)).toISOString(); e.newest = new Date(Math.max(...seen)).toISOString(); }
   e.fx = m ? { rate: m.fx.rates[currency], date: m.fx.date, from: m.fx.from } : null;
   const scope = ctx.scope ?? 'lines'; const ownedQty = ctx.ownedQty ?? 0;
@@ -158,7 +167,7 @@ export async function quickEstimateRows(lines: EstimateLine[], currency: Currenc
     basis, currency,
     requiredQty: r.requiredQty + ownedQty, ownedQty, buyQty: r.requiredQty, pricedQty: r.pricedQty, unpricedQty: r.unpricedQty, missingByReason: r.missingByReason,
     kinds: { total: lines.length, priced: kindsPriced, unpriced: lines.length - kindsPriced },
-    pricedSubtotal: e.total, fullPartsTotal: r.unpricedQty === 0 && r.requiredQty > 0 ? e.total : null, pricedSubtotalMicro: r.subtotalMicro,
+    pricedSubtotal: e.total, fullPartsTotal: allOwned ? 0 : r.unpricedQty === 0 && r.requiredQty > 0 ? e.total : null, pricedSubtotalMicro: allOwned ? 0 : r.subtotalMicro,
     shippingStatus: 'not_included', landedTotal: null,
     quoteOldestAt: e.oldest, quoteNewestAt: e.newest,
     fxRate: e.fx?.rate ?? null, fxDate: e.fx?.date ?? null, fxSource: e.fx?.from ?? null,

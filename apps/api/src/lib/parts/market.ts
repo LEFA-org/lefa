@@ -145,7 +145,12 @@ export async function fetchMarket(source: Source, need: { colors: string[]; quot
         const at = quote?.detail?.retryAt; if (at && (!retryAt || at < retryAt)) retryAt = at;
         // 목록을 못 받았을 때 전에 받아 둔 (아직 신선한) 목록이 있으면 그것을 지우지 않는다 — 이전 견적 유지
         const [was] = await db.select({ quote: marketQuotes.quote }).from(marketQuotes).where(and(eq(marketQuotes.source, source), eq(marketQuotes.itemId, itemId), eq(marketQuotes.color, blColor), eq(marketQuotes.condition, cond), eq(marketQuotes.currency, BASE), gt(marketQuotes.fetchedAt, new Date(Date.now() - FRESH_MS))));
-        if (was?.quote?.ladder?.length) return;
+        if (was?.quote?.ladder?.length) {
+          // 지킨 목록에도 다시 물을 수 있는 시각을 남긴다 — 안 그러면 시세가 24시간보다 오래된 칸을 "가격 계산"마다 다시 부른다
+          const keep = { ...was.quote, detail: { status: was.quote.detail?.status ?? 'ok' as const, retryAt: at } };
+          await db.update(marketQuotes).set({ quote: keep }).where(and(eq(marketQuotes.source, source), eq(marketQuotes.itemId, itemId), eq(marketQuotes.color, blColor), eq(marketQuotes.condition, cond), eq(marketQuotes.currency, BASE)));
+          return;
+        }
       }
       await db.insert(marketQuotes).values({ source, itemId, color: blColor, condition: cond, currency: BASE, quote })
         .onConflictDoUpdate({ target: [marketQuotes.source, marketQuotes.itemId, marketQuotes.color, marketQuotes.condition, marketQuotes.currency], set: { quote, fetchedAt: new Date() } });

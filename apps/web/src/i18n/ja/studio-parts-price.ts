@@ -25,6 +25,7 @@ export const studioPartsPrice: Catalog = {
   'Lefa doesn’t sell parts. The cost is an estimate for the parts only — shipping, fees and taxes aren’t included.': 'Lefaはパーツを販売しません。費用はパーツ代だけの目安で、送料 · 手数料 · 税金は含まれません。',
   'Changes to this list · {n}': 'このリストの変更 · {n}',
   'Show the changes to this list': 'このリストの変更を見る',
+  'Prices updated, but some listings couldn’t be loaded.': '価格は更新しましたが、一部の出品リストは読み込めませんでした。',
   'Prices updated.': '価格を更新しました。',
   'Prices are already up to date.': '価格はすでに最新です。',
   'Part of the prices were updated. Today’s BrickLink limit ran out.': '一部だけ更新しました。今日のBrickLink照会の上限に達しました。',
