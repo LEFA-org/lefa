@@ -11,6 +11,8 @@ import { catalog, colorInfo, fromBrickLink, partInfo } from '@api/lib/parts/cata
 import { MAX_QTY, PART_ID, parseBrickLinkXml, parseRebrickableCsv } from '@api/lib/parts/io';
 import { mergeRows, rowsFromBrickLink, rowsFromRebrickable, UNKNOWN_COLOR, type ImportRow } from '@api/lib/parts/import-rows';
 import { buildThis, ownWanted } from '@api/lib/queries/parts';
+import { checkedLines, condOf, pricePlanOf } from '@api/lib/queries/part-checks';
+import { bom } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
 export type PartsState = { ok?: boolean; error?: string; message?: string; duplicate?: true } | undefined;
@@ -134,10 +136,19 @@ export async function createWantedFromProject(projectId: string, revisionId: str
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
   const acc = await revisionAccess(v.id, revisionId); if (!acc?.canParts || acc.projectId !== projectId) return { error: 'The parts list isn’t shared.' };
   const b = await buildThis(v.id, revisionId); if (!b) return { error: 'The parts list isn’t ready.' };
-  const lines = [...b.rows.values()].filter((r) => r.missing > 0);
-  if (!lines.length) return { ok: true, message: 'You already have every part.' };
+  const rows = [...b.rows].filter(([, r]) => r.missing > 0);
+  if (!rows.length) return { ok: true, message: 'You already have every part.' };
   const [p] = await db.select({ title: projects.title }).from(projects).where(eq(projects.id, projectId));
-  const listId = await createWantedList(v.id, { name: `${p?.title ?? 'Project'} — missing parts (v${acc.number})`, projectId, revisionId, ownedSubtracted: true }, lines.map((r) => ({ part: r.part, color: r.color, qty: r.missing })));
+  // Studio에서 정한 것을 함께 넘긴다: 줄별 새것/중고(없으면 작품 전체가 중고일 때만 중고) · 창작자가 확인한 번호 · 색 · 가격 기준 · 보유를 빼기 전 수량(보유 사용을 끄면 복원)
+  const [price, parts] = await Promise.all([pricePlanOf(projectId), bom(revisionId)]);
+  const checked = parts ? new Map((await checkedLines(projectId, parts.lines)).lines.map((l) => [l.key, l])) : new Map();
+  const lines = rows.map(([key, r]) => {
+    const c = checked.get(key);
+    const sameColour = c && c.color === r.color; // 내가 색을 바꿔 골랐으면 창작자가 확인한 번호 · 색은 맞지 않는다
+    const cond = price.own.get(key) ?? (price.cond === 'used' ? 'used' as const : null);
+    return { part: r.part, color: r.color, qty: r.missing, required: r.need, cond, ...(sameColour && c.status === 'checked' && c.item ? { blItem: c.item, blColor: c.blColor } : {}) };
+  });
+  const listId = await createWantedList(v.id, { name: `${p?.title ?? 'Project'} — missing parts (v${acc.number})`, projectId, revisionId, ownedSubtracted: true, basis: price.basis }, lines);
   redirect(then === 'plan' ? `${wantedPage(listId)}/plan` : wantedPage(listId));
 }
 

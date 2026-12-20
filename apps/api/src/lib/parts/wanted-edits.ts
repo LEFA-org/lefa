@@ -2,7 +2,7 @@
 import type { WantedLineRow, WantedSummary } from '../queries/parts';
 import { isCurrency, preferredCurrency, quickEstimate } from './estimate';
 import { latestPlan } from './plan';
-import { currentSnapshot, effectiveLine, lineEdits, type LineEdit } from './snapshot';
+import { currentSnapshot, effectiveLine, lineEdits, planHashExtra, type LineEdit } from './snapshot';
 
 export type LineState = {
   edit: LineEdit | null;
@@ -15,14 +15,15 @@ export type LineState = {
 export async function wantedPlanState(userId: string, l: WantedSummary & { lines: WantedLineRow[] }) {
   const [edits, snap, plan] = await Promise.all([lineEdits(l.id), currentSnapshot(l.id, userId), latestPlan(l.id)]);
   const subtracted = snap.ownedSubtracted;
-  const lines: Record<string, LineState> = {}; const buy: { part: string; color: number; qty: number; cond: LineEdit['condition'] }[] = [];
+  const lines: Record<string, LineState> = {}; const buy: { part: string; color: number; qty: number; cond: LineEdit['condition']; bl?: { itemId: string; color: number | null } }[] = [];
+  const inherited = new Map(snap.lines.map((s) => [`${s.part}:${s.color}`, s])); // Studio에서 이어 받은 줄별 상태 · 확인한 번호 (계획과 같은 값으로 어림한다)
   for (const x of l.lines) {
     const k = `${x.part}:${x.color}`; const e = edits.get(k) ?? null;
     const eff = effectiveLine({ part: x.part, color: x.color, qty: x.qty, received: x.received }, e);
     const planQty = eff.left ? 0 : eff.qty;
     const covered = subtracted || eff.left ? 0 : Math.min(x.haveNow, planQty);
     lines[k] = { edit: e, planQty, left: eff.left, covered };
-    if (!eff.left && planQty - covered > 0) buy.push({ part: x.part, color: x.color, qty: planQty - covered, cond: eff.cond });
+    if (!eff.left && planQty - covered > 0) { const h = inherited.get(k); buy.push({ part: x.part, color: x.color, qty: planQty - covered, cond: eff.cond ?? h?.cond ?? null, ...(h?.bl ? { bl: h.bl } : {}) }); }
   }
   const currency = isCurrency(plan?.currency) ? plan.currency : await preferredCurrency(userId);
   return {
@@ -30,7 +31,7 @@ export async function wantedPlanState(userId: string, l: WantedSummary & { lines
     input: { lines: snap.lines.length, pieces: snap.lines.reduce((n, x) => n + x.qty, 0), left: snap.left.length, leftPieces: snap.left.reduce((n, x) => n + x.qty, 0) },
     // 계획은 이만큼 사려 한다 (내 부품이 덮는 것을 뺀 어림값 — 숨은 자리의 남는 부품은 계획이 더 줄인다)
     toBuy: { lines: buy.length, pieces: buy.reduce((n, x) => n + x.qty, 0) },
-    estimate: await quickEstimate(buy, currency),
+    estimate: await quickEstimate(buy, currency, snap.basis ?? 'average', { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) }),
     latest: plan ? { status: plan.status, takenAt: plan.snapshot?.takenAt ?? plan.createdAt.toISOString(), stale: plan.snapshot ? plan.snapshot.hash !== snap.hash : null } : null,
   };
 }

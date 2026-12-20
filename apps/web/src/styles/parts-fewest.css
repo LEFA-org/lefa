@@ -38,6 +38,20 @@
 .lf-fs__legal svg { flex: none; margin-top: 0; }
 .lf-fs__drawer :focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 
+/* 파일에 넣을 내용 고르기 (내 구매 목록 · 작품 전체 · 구하기 어려운 부품 먼저): 줄 전체가 누르는 칸 (44px 이상) */
+.lf-fs__choices { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-fs__choices legend { margin: 0 0 8px; padding: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-fs__choice, .lf-fs__check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--color-border-subtle); cursor: pointer; }
+.lf-fs__choice[data-on] { border-color: var(--color-brand-fg); box-shadow: 0 0 0 1px var(--color-brand-fg); }
+.lf-fs__choice[data-disabled] { opacity: .56; cursor: not-allowed; }
+.lf-fs__choice input, .lf-fs__check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-brand-fg); }
+.lf-fs__choice > span, .lf-fs__check > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-fs__choice b, .lf-fs__check b { font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-fs__choice > span > span, .lf-fs__check > span > span { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-fs__choice:focus-within, .lf-fs__check:focus-within { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-fs__count { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-fs__count span { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); }
+
 /* 서랍이 열리면 오른쪽 열이 넓어진다 (320 → 420). 왼쪽 표는 좁아질 뿐 가려지지 않는다 */
 .lf-pc__layout[data-fewest] { grid-template-columns: minmax(0, 1fr) 420px; }
 

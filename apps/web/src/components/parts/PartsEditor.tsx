@@ -287,7 +287,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
           </div>
 
           <aside className="lf-stack lf-pc__rail" style={{ gap: 16 }} aria-label={t('About this list')}>
-            {fewest && <FewestDrawer projectId={projectId} revisionId={version?.current?.id ?? ''} rare={rare.size} onClose={() => setFewest(false)} returnTo={fewestBtn} />}
+            {fewest && <FewestDrawer projectId={projectId} revisionId={version?.current?.id ?? ''} rare={rare.size} unconfirmed={c?.check ?? 0} onClose={() => setFewest(false)} returnTo={fewestBtn} />}
             <section className="lf-panel lf-stack lf-pp__rail" aria-label={t('Who can see the parts list')}>
               <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Who can see the parts list')}</h2>{who}
               <span className="lf-caption">{t('If hidden, the model still shows but part names and numbers don’t.')}</span>

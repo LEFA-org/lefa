@@ -484,6 +484,13 @@
       "when": 1797691584303,
       "tag": "0068_part_conditions",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797697135341,
+      "tag": "0069_part_plan_inherit",
+      "breakpoints": true
     }
   ]
 }

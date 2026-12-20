@@ -1,4 +1,4 @@
-// 부품 구매 계획: 프로젝트의 빠진 부품 → Wanted List → Plan purchase(가짜 시세) → 계획 · BrickLink XML (MAXPRICE · 조건 · 이유)
+// 부품 구매 계획: 프로젝트의 빠진 부품 → Wanted List → Plan purchase(가짜 시세) → 계획 · BrickLink XML (조건 · 이유 · 상한가는 요청할 때만)
 export default {
   name: 'plan buying the missing parts on BrickLink',
   tags: ['parts'],
@@ -32,13 +32,17 @@ export default {
     await shot('settings');
     await p.getByRole('button', { name: 'Make a plan' }).click();
     // 워커가 가짜 시세로 계획한다
-    await p.getByText(/^About .+ on BrickLink$/).waitFor({ timeout: 30000 });
+    // 번호가 안 맞는 두 줄은 가격이 없다 — 그래서 합계는 "지금까지 확인된 금액"으로 정직하게 나온다 (완성 합계가 아니다)
+    await p.getByText(/ confirmed so far$/).waitFor({ timeout: 30000 });
+    await p.getByTestId('plan-partial').waitFor({ timeout: 2000 });
     await shot('plan');
     const lots = await p.getByRole('region', { name: 'What to buy' }).locator('tbody tr').count();
     expect(lots > 0, 'the plan has nothing to buy');
     const link = p.getByRole('region', { name: 'Buy on BrickLink' }).locator('a[download]').first();
     const xml = await (await p.request.get(new URL(await link.getAttribute('href'), base).toString())).text();
-    expect(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/.test(xml) && /<REMARKS>LEFA: LDraw /.test(xml), `the Wanted List has no max prices or reasons:\n${xml.slice(0, 400)}`);
+    expect(!/MAXPRICE/.test(xml) && /<REMARKS>LEFA: LDraw /.test(xml), `the Wanted List has max prices (off by default) or no reasons:\n${xml.slice(0, 400)}`);
+    const withMax = await (await p.request.get(new URL(await link.getAttribute('href'), base).toString() + (String(await link.getAttribute('href')).includes('?') ? '&' : '?') + 'max=1')).text();
+    expect(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/.test(withMax), 'max prices are not available on request');
     // 새것만으로 계획했다 — 중고를 허용하면 얼마나 줄어드는지 알려 주고, 누르면 그렇게 다시 계획한다
     const hint = p.getByRole('status').filter({ hasText: /Allowing used parts would save about|only sold used/ });
     await hint.waitFor({ timeout: 5000 });

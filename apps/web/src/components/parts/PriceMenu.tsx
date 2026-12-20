@@ -1,6 +1,6 @@
 import { Calculator, ChevronDown, CircleAlert, Info, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent as RKeyboardEvent } from 'react';
-import { setAllPartConditions } from '@/actions/part-checks';
+import { setAllPartConditions, setWorkPriceBasis } from '@/actions/part-checks';
 import { IconButton } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
@@ -69,10 +69,17 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
 
+  // 고른 기준은 작품에 저장한다 (구매 계획이 만들 때 이것을 복사한다). 주소는 그대로 기준을 담는다 (#281 호환): 저장이 끝난 뒤에 바꾼다
   const pickBasis = (b: PriceBasis) => {
     if (b === basis) return;
-    const q = new URLSearchParams(sp); if (b === PRICE_BASIS.default) q.delete(PRICE_BASIS.param); else q.set(PRICE_BASIS.param, b);
-    router.replace(`${path}${q.size ? `?${q}` : ''}`, { scroll: false });
+    setError(null);
+    start(async () => {
+      let r: Awaited<ReturnType<typeof setWorkPriceBasis>>;
+      try { r = await setWorkPriceBasis(projectId, b); } catch { r = { error: 'Couldn’t calculate the prices. Try again.' }; }
+      if (r?.error) { setError(r.error); return; }
+      const q = new URLSearchParams(sp); if (b === PRICE_BASIS.default) q.delete(PRICE_BASIS.param); else q.set(PRICE_BASIS.param, b);
+      router.replace(`${path}${q.size ? `?${q}` : ''}`, { scroll: false });
+    });
   };
   const pickState = (c: PartCondition) => {
     if (c === state) return;

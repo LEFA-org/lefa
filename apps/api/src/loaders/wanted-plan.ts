@@ -8,7 +8,7 @@ import { DEFAULT_PREFS, type PlanPrefs } from '@api/lib/parts/optimize';
 import { quickEstimate, preferredCurrency, isCurrency } from '@api/lib/parts/estimate';
 import { modelUsage } from '@api/lib/parts/plan';
 import { planView } from '@api/lib/parts/plan-view';
-import { currentSnapshot } from '@api/lib/parts/snapshot';
+import { currentSnapshot, planHashExtra } from '@api/lib/parts/snapshot';
 import { wantedList } from '@api/lib/queries/parts';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -33,7 +33,7 @@ export async function load({ params }: LoadArgs) {
   // 지금의 입력 (09-10): 편집을 반영한 줄. 계획이 이것과 다르면 오래된 계획이다. 계획 전에는 캐시된 시세만으로 어림값 (09-11)
   const snap = await currentSnapshot(id, v.id);
   const cur = isCurrency(p?.currency) ? p.currency : await preferredCurrency(v.id);
-  const estimate = p?.status === 'ready' ? null : await quickEstimate(snap.lines.map((x) => ({ part: x.part, color: x.color, qty: x.qty, cond: x.cond })), cur);
+  const estimate = p?.status === 'ready' ? null : await quickEstimate(snap.lines.map((x) => ({ part: x.part, color: x.color, qty: x.qty, cond: x.cond, ...(x.bl ? { bl: x.bl } : {}) })), cur, snap.basis ?? 'average', { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) });
   const input = { lines: snap.lines.length, pieces: snap.lines.reduce((n, x) => n + x.qty, 0), left: snap.left.length, leftPieces: snap.left.reduce((n, x) => n + x.qty, 0) };
   return {
     list: { id: l.id, name: l.name, projectId: l.projectId, projectTitle: l.projectTitle, pieces: l.pieces - l.received, kinds: l.lines.filter((x) => x.qty > x.received).length },

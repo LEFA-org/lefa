@@ -163,7 +163,11 @@ describe.skipIf(!url)('part checks and overrides', () => {
     expect(xml.text).toMatch(/<!-- Not in BrickLink's catalogue, left out of this file: custom-04 White x2 -->/);
     // 확인 안 된 줄을 빼고
     const without = await file('format=bricklink&unconfirmed=0');
-    expect(without.text).not.toMatch(/3039p01/); expect([...without.text.matchAll(/<ITEM>/g)]).toHaveLength(3);
+    expect(without.text).not.toMatch(/<ITEMID>3039p01/); expect([...without.text.matchAll(/<ITEM>/g)]).toHaveLength(3);
+    // 뺀 줄은 파일 끝에 적는다 (제외 내역을 숨기지 않는다)
+    expect(without.text).toMatch(/<!-- Left out because you chose to export checked lines only: 3039p01 Yellow x3 -->/);
+    const sum = await file('format=bricklink&unconfirmed=0&summary=1');
+    expect(JSON.parse(sum.text)).toMatchObject({ file: { items: 3 }, excluded: expect.arrayContaining([{ part: '3039p01', colour: 'Yellow', qty: 3, why: 'unconfirmed' }, { part: 'custom-04', colour: 'White', qty: 2, why: 'not-in-catalogue' }]) });
     // CSV: 모든 줄과 BrickLink 번호 · 확인 상태
     const csv = (await file('format=bl-csv')).text.trim().split('\n');
     expect(csv[0]).toBe('Part,Name,Colour,Quantity,BrickLink ID,BrickLink colour,Check');

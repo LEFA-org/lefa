@@ -211,3 +211,4 @@ import { studioPartsBasis } from './ja/studio-parts-basis'; Object.assign(ja, st
 import { studioPartsPricing } from './ja/studio-parts-pricing'; Object.assign(ja, studioPartsPricing); // Parts タブ 見積もりの確認範囲 (PRD P0)
 import { studioPartsFewest } from './ja/studio-parts-fewest'; Object.assign(ja, studioPartsFewest); // Parts タブ 販売者を少なく買う (D34)
 import { studioPartsPlan } from './ja/studio-parts-plan'; Object.assign(ja, studioPartsPlan); // Parts タブ 価格計算フィルター・行ごとの新品/中古 (D37)
+import { studioPartsBuyprep } from './ja/studio-parts-buyprep'; Object.assign(ja, studioPartsBuyprep); // Parts 탭 BrickLink에서 구매 준비 (PRD S4)

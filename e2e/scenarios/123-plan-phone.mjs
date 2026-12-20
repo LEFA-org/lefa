@@ -23,7 +23,7 @@ export default {
     await p.getByRole('link', { name: 'Plan purchase' }).click(); await p.waitForURL(/\/plan$/);
     const planUrl = p.url();
     await p.getByRole('button', { name: 'Make a plan' }).click();
-    await p.getByText(/^About .+ on BrickLink$/).waitFor({ timeout: 30000 });
+    await p.getByText(/ confirmed so far$/).waitFor({ timeout: 30000 });
     // 살 것 표 · 대체 부품이 있는 줄(있으면)이 휴대폰에서도 보이도록 중고를 허용한 계획도 하나
     const lots = await p.getByRole('region', { name: 'What to buy' }).locator('tbody tr').count();
     expect(lots > 3, `the plan has too few lines to check a phone layout (${lots})`);
