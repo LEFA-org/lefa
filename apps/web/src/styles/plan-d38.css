@@ -22,6 +22,7 @@
 .lf-pl__eff svg { flex: none; margin-top: 2px; color: var(--color-feedback-success); }
 .lf-pl__hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
 .lf-pl__own { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lf-pl__own .ult-choice, .lf-pl__more .ult-choice { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: flex-end; flex: none; margin: -8px 0; }
 .lf-pl__ownt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lf-pl__ownt b { font-size: 16px; line-height: 24px; font-weight: 600; }
 .lf-pl__whybtn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer; }

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Download, Info, Store, TriangleAlert, X } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleCheck, Download, Info, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type RefObject } from 'react';
 import { IconButton } from '@/ui';
 import { useT } from '@/lib/i18n';
@@ -24,22 +24,6 @@ const useSheet = () => useSyncExternalStore(subscribe, () => window.matchMedia(S
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const visible = (el: HTMLElement) => el.getClientRects().length > 0;
 
-/** (예전 Studio 진입) 카드 한 줄 전체가 누르는 칸. Studio 쪽 진입은 D38에서 없어지고, 이 카드는 그 정리가 끝날 때까지 남겨 둔 것이다 */
-export function FewestCard({ open, onToggle, btnRef }: { open: boolean; onToggle: () => void; btnRef: RefObject<HTMLButtonElement | null> }) {
-  const t = useT();
-  return (
-    <button ref={btnRef} type="button" className="lf-fs__card" data-open={open || undefined} aria-expanded={open} aria-controls="fs-drawer" data-testid="fewest-card" onClick={onToggle}>
-      <span className="lf-fs__icon" aria-hidden><Store size={20} /></span>
-      <span className="lf-fs__text">
-        <b>{t('Prepare to buy on BrickLink')}</b>
-        <span>{t('Choosing shops and checking shipping happen on BrickLink.')}</span>
-      </span>
-      <span className="lf-fs__cta" aria-hidden>{t('Show me how')}</span>
-      <ChevronRight size={20} className="lf-fs__go" aria-hidden />
-    </button>
-  );
-}
-
 const DRAG_CLOSE = 80;
 
 type Count = { items: number; qty: number };
@@ -56,11 +40,6 @@ function hrefFor(src: PrepSource, c: FewestChoice, part: 'rare' | 'rest' | undef
   if (c === 'all') return src.projectId ? fewestFileHref(src.projectId, src.revisionId ?? '', 'all', o) : '';
   if (src.kind === 'plan') return planFileHref(src.listId, whichOf(c, part), o);
   return fewestFileHref(src.projectId, src.revisionId, c === 'rare' ? (part === 'rest' ? 'needcommon' : 'needrare') : 'need', o);
-}
-
-/** 예전 Studio 진입(판매자 적게 사기 카드)이 쓰던 모양: 작품의 부품 목록을 원본으로 */
-export function FewestDrawer({ projectId, revisionId, rare, unconfirmed, onClose, returnTo }: { projectId: string; revisionId: string; rare: number; unconfirmed: number; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> }) {
-  return <BuyPrepDrawer source={{ kind: 'project', projectId, revisionId }} rare={rare} unconfirmed={unconfirmed} onClose={onClose} returnTo={returnTo} />;
 }
 
 export function BuyPrepDrawer({ source, rare, unconfirmed, unconfirmedPieces, initialChoice, onClose, returnTo }: Props) {

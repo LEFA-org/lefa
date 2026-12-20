@@ -171,7 +171,11 @@ ORDER.push('199-media-image-light'); Object.assign(NEEDS, { '199-media-image-lig
 ORDER.push('201-photo-apply'); Object.assign(NEEDS, { '201-photo-apply': ['03-signup', '04-handle'] });
 // Photo Mode를 Media Lab 이미지에서도 (D30 · PHOTO_MODE + MEDIA_LAB_V2): 어떻게 만들까요? → 촬영(네 가지 화면비, 4:5) → 결과 두 갈래 → 미디어 랩에서 편집 → 편집기 카드 → 다시 촬영해도 글자 유지 → 작품에 사용 · 3D 없는 작품 안내 · 꺼짐이면 옛 화면 · axe · 390px · 44px
 ORDER.push('202-photo-medialab'); Object.assign(NEEDS, { '202-photo-medialab': ['03-signup', '04-handle'] });
-// Parts 탭 "판매자 적게 사기" (D34): 한 줄 카드 · 옆 서랍(폰은 시트) · Wanted List 받기 · 닫기 · 평균/최저가 · axe · 390px · 44px
+// 구매 계획의 "BrickLink에서 구매 준비" 서랍 (D38 S4): 요약 단추 → 옆 서랍(폰은 시트) · 파일 고르기 · Wanted List 받기 · 닫기 · 포커스 복귀 · axe · 390px · 44px
 ORDER.push('204-parts-fewest'); Object.assign(NEEDS, { '204-parts-fewest': ['03-signup', '04-handle'] });
 // Parts 탭 "가격 계산" 필터 (D37): 한 버튼 → 팝오버(폰은 시트) · 기준/상태 라디오 · 줄별 새것/중고 · 전부 바꾸기 확인 · 수량 부족은 평균으로 · axe · 390px · 44px
 ORDER.push('205-parts-plan'); Object.assign(NEEDS, { '205-parts-plan': ['03-signup', '04-handle'] });
+// 개인 구매 계획 화면 (D38 S2): 요약 하나 · 내 부품 스위치 · 금액이 달라진 이유(합이 정확히 맞을 때만) · 5열 표 · 줄 펼침 · 전부 보유 · 재고 확인 실패 · axe · 390px · 44px
+ORDER.push('210-parts-plan-d38'); Object.assign(NEEDS, { '210-parts-plan-d38': ['03-signup', '04-handle'] });
+// 구매 목록 내보내기 대조 (D38 S4): 받기 전 확인 = 표 · "확인한 항목만" 직접 골랐을 때만 번호 미확인 줄을 빼고 서랍과 파일 끝 메모에 적는다 · 두 파일의 합 = 전체, 겹침 없음 · 가격 없는 줄 포함 · axe · 390px
+ORDER.push('211-parts-export-d38'); Object.assign(NEEDS, { '211-parts-export-d38': ['03-signup', '04-handle'] });

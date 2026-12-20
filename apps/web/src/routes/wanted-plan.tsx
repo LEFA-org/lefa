@@ -11,6 +11,7 @@ import { useRouter } from '@/lib/navigation';
 import { Alert, Button, NativeSelect, Progress, SegmentedControl, Switch, Tag, useToast } from '@/ui';
 import type { Plan, PlanPrefs } from '@api/lib/parts/optimize';
 import { amountOf, modeOf, rowsOf, wholeRowsOf } from '@api/lib/parts/plan-view.logic';
+import { StatusNote } from '@/components/parts/StatusNote';
 import { BuyPrepDrawer } from '@/components/parts/FewestSellers';
 import { PlanBar, PlanSummary, PlanTable } from '@/components/parts/plan/PlanScreen';
 import { planMoney, stamp } from '@/components/plan/format';
@@ -186,6 +187,10 @@ function Result({ d, plan, currency, settings, onUsed, onOwn, onAgain, busy }: {
     <div className="lf-pl" data-mode={mode}>
       <div className="lf-pl__main">
         {plan.used && (plan.used.saving > 0 || plan.used.onlyUsed > 0) && <UsedHint used={plan.used} visibleKinds={plan.lines.filter((l) => l.buys.some((b) => !b.hidden)).length} cost={tot.cost} currency={currency} onUsed={onUsed} busy={busy} />}
+        {mode === 'own' && tot.complete === false && tot.cost !== null && (() => {
+          const have = rows.reduce((n, r) => n + (r.unit !== null ? r.qty - r.short - r.unconfirmed : 0), 0);
+          return <StatusNote kind="partial" facts={{ amount: fmt(tot.cost), have, total: tot.buyPieces, missing: Math.max(0, tot.buyPieces - have) }} onAction={unresolved.length ? review : undefined} />;
+        })()}
         {mode === 'none' ? (
           <section className="lf-pl__empty" aria-label={t.ctx('Nothing to buy', 'plan')}>
             <PackageCheckIcon />

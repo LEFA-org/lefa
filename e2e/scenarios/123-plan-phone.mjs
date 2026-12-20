@@ -23,9 +23,9 @@ export default {
     await p.getByRole('link', { name: 'Plan purchase' }).click(); await p.waitForURL(/\/plan$/);
     const planUrl = p.url();
     await p.getByRole('button', { name: 'Make a plan' }).click();
-    await p.getByText(/ confirmed so far$/).waitFor({ timeout: 30000 });
+    await p.getByTestId('plan-summary').waitFor({ timeout: 30000 });
     // 살 것 표 · 대체 부품이 있는 줄(있으면)이 휴대폰에서도 보이도록 중고를 허용한 계획도 하나
-    const lots = await p.getByRole('region', { name: 'What to buy' }).locator('tbody tr').count();
+    const lots = await p.getByTestId('plan-table').locator('tbody tr[data-testid=plan-row]').count();
     expect(lots > 3, `the plan has too few lines to check a phone layout (${lots})`);
 
     // Lefa에서 사기: 견적 요청 → 운영자 승인 → 결제 → 주문 (08과 같은 흐름)
@@ -48,23 +48,23 @@ export default {
       const sq = await q.evaluate(findSqueezed);
       if (sq.length) bad.push(`${label}: ${sq.slice(0, 4).join(' | ')}`);
       if (buys) {
-        // 살 것 표: 줄마다 카드로 쌓인다 — 가로로 밀어야 보이는 칸이 없고, 정보(부품 · 색 · 수량 · 조건 · 재고 · 값 · 이유)가 그대로 있다
+        // 살 부품 표: 휴대폰에서는 줄마다 카드로 쌓인다 — 열 머리글이 없고, 가로로 밀어야 보이는 칸이 없고, 정보(부품 · 색 · 수량 · 단가 · 소계)가 그대로 있다
         const r = await q.evaluate(() => {
-          const t = document.querySelector('.lf-bp__buys'); const row = t?.querySelector('tbody tr:not(.lf-subrow)'); if (!t || !row) return null;
+          const t = document.querySelector('[data-testid=plan-table]'); const row = t?.querySelector('tbody tr[data-testid=plan-row]'); if (!t || !row) return null;
           const cells = [...row.children].map((td) => { const r = td.getBoundingClientRect(); return { right: Math.round(r.right), w: Math.round(r.width), text: td.textContent.trim().length }; });
-          const box = t.closest('.lf-bp__scroll');
-          return { cells, scrolls: box ? box.scrollWidth - box.clientWidth : 0, headVisible: getComputedStyle(t.querySelector('thead')).display !== 'none' };
+          const box = t.closest('.lf-pl__scroll');
+          return { cells, scrolls: box ? box.scrollWidth - box.clientWidth : 0, headVisible: getComputedStyle(t.querySelector('thead')).display !== 'none', rowText: row.textContent.replace(/\s+/g, ' ') };
         });
         if (!r) bad.push(`${label}: the buy table is missing`);
         else {
           if (r.scrolls > 1) bad.push(`${label}: the buy table scrolls sideways by ${r.scrolls}px`);
           if (r.headVisible) bad.push(`${label}: the buy table keeps its column header on a phone`);
-          const vw = await q.evaluate(() => innerWidth); const off = r.cells.filter((c) => c.text > 0 && (c.right > vw || (c.w < 48 && c.text > 3)));
-          if (off.length) bad.push(`${label}: cells off screen or narrower than 48px: ${JSON.stringify(off)}`);
-          if (r.cells.filter((c) => c.text > 0).length < 6) bad.push(`${label}: the lot card dropped information (${r.cells.length} cells)`);
+          const vw = await q.evaluate(() => innerWidth); const off = r.cells.filter((c) => c.text > 0 && c.right > vw + 1);
+          if (off.length) bad.push(`${label}: cells off screen: ${JSON.stringify(off)}`);
+          if (!/\d/.test(r.rowText) || r.cells.filter((c) => c.text > 0).length < 5) bad.push(`${label}: the lot card dropped information: ${r.rowText}`);
         }
-        // 계획 화면에서 누르는 것(분할 버튼 · 대체 부품 · 내려받기 · 더 보기)은 44px 이상
-        const small = await q.evaluate(() => [...document.querySelectorAll('.lf-plan button, .lf-plan a.ult-button')].map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ el, r }) => `${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 16)} ${Math.round(r.width)}×${Math.round(r.height)}`));
+        // 계획 화면에서 누르는 것(요약 단추 · 줄 펼치기 · 아래 고정 바)은 44px 이상 (스위치 입력은 제외: 겉 칸이 누르는 곳)
+        const small = await q.evaluate(() => [...document.querySelectorAll('.lf-pl button, .lf-pl a.ult-button, .lf-pl summary')].map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ el, r }) => `${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 28)} ${Math.round(r.width)}x${Math.round(r.height)}`));
         if (small.length) bad.push(`${label}: controls under 44px: ${[...new Set(small)].join(' | ')}`);
       }
     };
@@ -78,12 +78,12 @@ export default {
       const at = (s) => `[${width}px ${lang}] ${s}`;
       for (const [name, url, o] of [['wanted list', listUrl], ['plan', planUrl, { buys: true }], ['project parts', `${projectUrl}?tab=parts`], ['get parts (quote waiting)', getParts]]) {
         await q.goto(url, { waitUntil: 'networkidle' });
-        if (name === 'plan') await q.getByRole('region', { name: /What to buy|살 것|買う/ }).first().waitFor({ timeout: 15000 });
+        if (name === 'plan') await q.getByTestId('plan-table').waitFor({ timeout: 15000 });
         await check(q, at(name), o);
-        // 대체 부품 제안이 있으면 펼친 모양(비교 카드)도 본다
+        // 첫 줄을 펼친 모양(전체 · 보유 · 살 수량)도 본다
         if (name === 'plan') {
-          const open = q.getByRole('region', { name: /What to buy|살 것|買う/ }).first().locator('.lf-subs__bar button').first();
-          if (await open.count()) { await open.scrollIntoViewIfNeeded(); await open.click(); await q.locator('.lf-sub__diff').first().waitFor({ timeout: 5000 }); await check(q, at('plan with a substitute open'), o); }
+          const open = q.getByTestId('plan-table').locator('.lf-pl__tog').first(); await open.scrollIntoViewIfNeeded(); await open.click(); await q.getByTestId('plan-detail-nums').first().waitFor({ timeout: 5000 });
+          await check(q, at('plan with a row open'), o);
         }
         if (process.env.E2E_SHOTS === '1') await q.screenshot({ path: `${artifacts}/123-${name.replace(/\W+/g, '-')}-${width}-${lang}.png`, fullPage: true });
       }

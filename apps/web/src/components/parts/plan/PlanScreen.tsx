@@ -1,6 +1,7 @@
 import { ChevronDown, CircleAlert, CircleCheck, Download, PackageCheck, RefreshCw, SlidersHorizontal, TrendingDown, TriangleAlert } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from '@/components/Link';
+import { StatusNote } from '@/components/parts/StatusNote';
 import { Stock } from '@/components/plan/Stock';
 import { SubstituteRow } from '@/components/plan/Substitutes';
 import { planMoney as money, stamp } from '@/components/plan/format';
@@ -109,7 +110,7 @@ function Why({ id, b, pieces, fmt }: { id: string; b: Breakdown; pieces: number;
 function CondCell({ r }: { r: PlanRow }) {
   const t = useT();
   const name = r.cond === 'N' ? t.ctx('New', 'condition') : r.cond === 'U' ? t('Used') : t.ctx('Any', 'condition');
-  if (r.ownChoice) return <span className="lf-pl__chip" data-tone="own"><SlidersHorizontal size={12} aria-hidden />{r.cond === 'U' ? t('Used · own choice') : t('New · own choice')}</span>;
+  if (r.ownChoice) return <span className="lf-pl__chip" data-tone="own"><SlidersHorizontal size={12} aria-hidden />{t('{cond} · own choice', { cond: name })}</span>;
   return <span className="lf-pl__condtxt" data-cond={r.cond}>{name}</span>;
 }
 
@@ -148,13 +149,13 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
   if (!rows.length) return null;
-  const qtyHead = whole ? t('Qty') : t('To buy');
+  const qtyHead = whole ? t.ctx('Qty', 'parts table') : t('To buy');
   return (
     <>
       <div className="lf-pl__scroll">
         <table className="lf-pl__table" aria-label={t('Parts to buy')} data-testid="plan-table">
           <thead><tr>
-            <th scope="col">{t('Part')}</th><th scope="col">{t('Colour')}</th><th scope="col" className="lf-pl__num">{qtyHead}</th><th scope="col" className="lf-pl__num">{t('Each')}</th><th scope="col" className="lf-pl__num">{t('Subtotal')}</th><th scope="col">{t('Status')}</th><th scope="col"><span className="lf-sr">{t('Details')}</span></th>
+            <th scope="col">{t('Part')}</th><th scope="col">{t.ctx('Colour', 'parts table')}</th><th scope="col" className="lf-pl__num">{qtyHead}</th><th scope="col" className="lf-pl__num">{t('Unit price')}</th><th scope="col" className="lf-pl__num">{t.ctx('Subtotal', 'parts table')}</th><th scope="col">{t('Status')}</th><th scope="col"><span className="lf-sr">{t('Details')}</span></th>
           </tr></thead>
           <tbody>
             {shown.map((r) => {
@@ -163,10 +164,10 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }:
                 <Fragment key={r.key}>
                   <tr ref={(el) => { if (el) rowRefs.current.set(r.key, el); else rowRefs.current.delete(r.key); }} data-open={isOpen || undefined} data-unresolved={r.unresolved || undefined} data-testid="plan-row">
                     <td className="lf-pl__partc"><div className="lf-pl__part"><span className="lf-swatch lf-swatch--sm" style={{ background: r.color !== null ? rgb[r.color] ?? 'transparent' : 'transparent' }} aria-hidden /><span className="lf-pl__pn"><span className="lf-pl__name">{r.name}</span><span><span className="lf-pl__id">{r.itemId}</span><span className="lf-pl__colm"> · {r.colourName}</span></span></span></div></td>
-                    <td className="lf-pl__col" data-label={t('Colour')}>{r.colourName}</td>
+                    <td className="lf-pl__col" data-label={t.ctx('Colour', 'parts table')}>{r.colourName}</td>
                     <td className="lf-pl__num lf-pl__qty" data-label={qtyHead}>×{t.num(r.qty)}</td>
-                    <td className="lf-pl__num lf-pl__each" data-label={t('Each')}>{r.unit !== null ? fmt(r.unit) : '—'}</td>
-                    <td className="lf-pl__num lf-pl__sub" data-label={t('Subtotal')}>{r.subtotal !== null ? fmt(r.subtotal) : '—'}</td>
+                    <td className="lf-pl__num lf-pl__each" data-label={t('Unit price')}>{r.unit !== null ? fmt(r.unit) : '—'}</td>
+                    <td className="lf-pl__num lf-pl__sub" data-label={t.ctx('Subtotal', 'parts table')}>{r.subtotal !== null ? fmt(r.subtotal) : '—'}</td>
                     <td className="lf-pl__stc"><div className="lf-pl__st"><CondCell r={r} /><Flags r={r} /></div></td>
                     <td className="lf-pl__t"><button type="button" className="lf-pl__tog" aria-expanded={isOpen} aria-controls={`pl-d-${r.key.replace(/[^a-z0-9]/gi, '_')}`} aria-label={`${isOpen ? t('Hide details for {name}', { name: r.name }) : t('Show details for {name}', { name: r.name })}`} onClick={() => setOpen(isOpen ? null : r.key)}><ChevronDown size={16} aria-hidden /></button></td>
                   </tr>
@@ -193,10 +194,12 @@ function Detail({ r, line, buys, plan, listId, rgb, fmt, whole, t }: { r: PlanRo
       <dl className="lf-pl__nums" data-testid="plan-detail-nums">
         <div><dt>{t.ctx('Whole work', 'stat')}</dt><dd>{t.plural(r.need, 'piece')}</dd></div>
         {!whole && <div><dt>{t('Owned')}</dt><dd>{r.owned > 0 ? `−${t.plural(r.owned, 'piece')}` : t.plural(0, 'piece')}</dd></div>}
-        <div><dt>{whole ? t('Qty') : t('To buy')}</dt><dd>{t.plural(whole ? r.need : r.buy, 'piece')}</dd></div>
+        <div><dt>{whole ? t.ctx('Qty', 'parts table') : t('To buy')}</dt><dd>{t.plural(whole ? r.need : r.buy, 'piece')}</dd></div>
       </dl>
       {!whole && r.owned > 0 && <p className="lf-pl__cap">{t('Took {owned} from my parts. Still {buy} to buy as {cond}.', { owned: t.num(r.owned), buy: t.num(r.buy), cond })}</p>}
       {line.check && <p className="lf-pl__cap" data-testid="plan-check-note">{line.check}</p>}
+      {!whole && r.short > 0 && <StatusNote kind="short" compact facts={{ need: r.qty, have: r.qty - r.short }} />}
+      {!whole && r.unconfirmed > 0 && <StatusNote kind="nodetail" compact facts={{}} />}
       {!whole && buys.map((b, i) => (
         <div key={i} className="lf-pl__buy">
           <div className="lf-pl__buyh"><b>{b.hidden ? t.ctx('Hidden', 'plan') : t('Shows')} · ×{t.num(b.qty)}</b>{b.maxPrice !== null && <span className="lf-pl__cap">{t('Max {amount}', { amount: fmt(b.maxPrice) })}</span>}</div>
