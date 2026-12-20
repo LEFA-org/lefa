@@ -62,6 +62,35 @@ describe('clear path: a part that slides in under an overhang', () => {
   });
 });
 
+describe('clear path: a part that is placed last inside a closed box appears in place instead of flying through the walls', () => {
+  const BASE: Box = [-64, 0, -64, 64, 4.8, 64]; const LID: Box = [-50, 0, -50, 50, 4.8, 50]; const WALL_X: Box = [-4, 0, -64, 4, 40, 64]; const WALL_Z: Box = [-56, 0, -4, 56, 40, 4];
+  const CLOSED: [string, number, number, number, number, number][] = [
+    ['base', 0, 1, 0, 0, 0], ['wl', 1, 2, -60, 0, 0], ['wr', 1, 2, 60, 0, 0], ['wf', 2, 2, 0, 0, -60], ['wb', 2, 2, 0, 0, 60], ['lid', 4, 3, 0, 20, 0], ['inside', 3, 4, 0, 4.8, 0],
+  ];
+  const model = synth([BASE, WALL_X, WALL_Z, BRICK, LID], CLOSED);
+  const t = track({ distanceStuds: 10 });
+  const at = (s: ProjectSnapshot, f: number) => evaluate(s, f, { models: { m: model } })!.model!.instances.inside;
+  it('before: the part flew through the lid; now: no overlap, it stays at its seat and fades in', () => {
+    expect(findPenetrations(model, { ...t, approach: 'free' }, FPS).pairs).toBeGreaterThan(0);
+    expect(findPenetrations(model, t, FPS).pairs).toBe(0);
+    const s = snapOf([t]);
+    let sawFade = false;
+    for (let f = 0; f < 89; f++) { const x = at(s, f); if (!x) continue; expect(Math.hypot(...x.offset)).toBe(0); if (x.visible && x.opacity !== undefined && x.opacity > 0 && x.opacity < 1) sawFade = true; }
+    expect(sawFade).toBe(true);
+  });
+  it('the other parts still fly as before, and the last frame is the finished model', () => {
+    const s = snapOf([t]);
+    expect(frames(s, model, 89, 89)[0]!.instances).toEqual({}); expect(frames(s, model, 89, 89)[0]!.assembled).toBe(1);
+    const lid = Array.from({ length: 89 }, (_, f) => evaluate(s, f, { models: { m: model } })!.model!.instances.lid).filter((x) => x && x.visible && Math.hypot(...x.offset) > 1e-6);
+    expect(lid.length).toBeGreaterThan(0);
+  });
+  it('with approach "free" the old flight is unchanged (it flies, no fade)', () => {
+    const s = snapOf([{ ...t, approach: 'free' as const }]);
+    const xs = Array.from({ length: 89 }, (_, f) => at(s, f)).filter((x) => x && x.visible && Math.hypot(...x.offset) > 1e-6);
+    expect(xs.length).toBeGreaterThan(0); expect(xs.every((x) => x!.opacity === undefined)).toBe(true);
+  });
+});
+
 describe('clear path: right and outward flights through parts that landed first', () => {
   // 한 줄로 늘어선 벽돌 9개, 오른쪽 것부터 놓인다 — 왼쪽 것은 오른쪽에서 날아오다 오른쪽의 놓인 부품을 모두 뚫는다
   const ROW: [string, number, number, number, number, number][] = [['floor', 0, 0, 0, 0, 0], ...Array.from({ length: 9 }, (_, i) => [`b${i}`, 3, 10 - i, -64 + i * 16, 3.2, 0] as [string, number, number, number, number, number])];
