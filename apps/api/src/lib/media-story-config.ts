@@ -53,7 +53,7 @@ export const STORY_CONFIG = {
    *  - pace: 처음 천천히 → 점점 빠르게. 묶음 시간 ÷ (startSpeed → endSpeed로 늘어나는 배속)
    *  - rest: 서브어셈블리가 끝난 뒤 아무 부품도 오지 않는 쉼 (이 동안 카메라가 물러나 지금까지 놓인 것을 보여 준다)
    *  - flight: 부품이 위에서 떨어지는 거리 · 시간 · 곡선 (classic보다 크게 — 가볍게 떨어져 짧게 안착)
-   *  - camera: 한 바퀴(360°)를 영상 전체에 고르게 — 처음 · 끝 방위가 같다. minRatio = 가장 가까이 갈 때의 거리 비율(완성 모델 거리 대비) · maxRatio = 놓인 부품 전체를 담으려고 완성 모델 거리보다 더 물러날 수 있는 한도 · frameMargin = 다가가도 이미 놓인 부품이 화면 가장자리에서 떨어져 있어야 하는 비율 ·
+   *  - camera: 한 바퀴(360°)를 영상 전체에 고르게 — 처음 · 끝 방위가 같다. minRatio = 가장 가까이 갈 때의 거리 비율(완성 모델 거리 대비) · maxRatio = 놓인 부품 전체를 담으려고 완성 모델 거리보다 더 물러날 수 있는 한도 · frameMargin = 다가가도 이미 놓인 부품이 화면 가장자리에서 떨어져 있어야 하는 비율(음수 = 그만큼 잘려도 된다 — 지금 놓이는 부품만 온전하면 된다) · recentSeconds = 서브어셈블리 안에서도 최근 이만큼 놓인 부품 둘레로 좁혀 따라간다 · region = 9:16에서 Build 장면의 모델 자리(화면 비율 0..1 — 안전영역 아래 UI 띠까지 써서 모델이 화면 가운데, 약 45%에 크게 오게) ·
    *    restSeconds = 이보다 긴 쉼(= 서브어셈블리의 경계)에서만 물러난다 · smoothSeconds = 바라보는 점을 번지게 하는 폭 · zoomSmoothSeconds = 거리 비율을 번지게 하는 폭 · maxChangePerSecond = 거리 비율이 변하는 가장 빠른 속도
    *  - lens: 피사계 심도(Build 장면에만, 초점은 카메라가 바라보는 곳). 배경은 한 장의 그림이라 흐려지지 않는다 — 모델 앞 · 뒤 부품만 흐려진다
    *  - credit: Build 장면 아래의 작은 크레딧 줄(만든 이) — 위쪽 자리는 단계 표시가 쓴다 (작품 이름은 처음 · 끝 장면)
@@ -67,7 +67,8 @@ export const STORY_CONFIG = {
     pace: { startSpeed: 1, endSpeed: 2.4 },
     rest: { seconds: 1.0 },
     flight: { maxSeconds: 2.2, distanceFit: 0.32, curve: 'quint-out' as const },
-    camera: { totalTurnDeg: 360, startYawDeg: 0, elevationDeg: 32, fov: 32, fill: 0.9, stepFocus: 1, stepZoom: 1, minRatio: 0.4, frameMargin: 0.03, maxRatio: 1.8, restSeconds: 0.7, smoothSeconds: 0.7, zoomSmoothSeconds: 0.35, maxChangePerSecond: 1.6 },
+    camera: { totalTurnDeg: 360, startYawDeg: 0, elevationDeg: 32, fov: 32, fill: 0.95, stepFocus: 1, stepZoom: 1, minRatio: 0.3, frameMargin: -0.12, maxRatio: 1.8, recentSeconds: 1.4,
+      region: { x: -0.04, y: 0.17, w: 1.08, h: 0.6 }, restSeconds: 0.7, smoothSeconds: 0.7, zoomSmoothSeconds: 0.35, maxChangePerSecond: 1.6 },
     lens: { aperture: 0.75 },
   },
 } as const;

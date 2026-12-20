@@ -953,11 +953,11 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
     if (dio) bg = STORY_CONFIG.diorama.background; // Diorama: 따뜻한 낮 (글자색도 이 배경에 맞춘다)
     const total = secondsToFrames(storyTotalSeconds(variant), fps);
     const story = storyBuild({ fps, totalFrames: total, background: bg, modelId: modelId!, model: o.model ?? null, options: o.story, feel: o.feel, seed, hasSteps: o.hasBuildSteps, variant });
-    // Diorama의 Build 장면 글자: 아래에 작은 크레딧 줄(만든 이 — 둘째 줄 자리). 위쪽 자리는 단계 표시가 쓴다 (작품 이름은 처음 · 끝 장면에 있다 — 'title'은 점검이 제목(64px 이상)으로 보므로 작은 줄에 쓰지 않는다)
-    const dioText = (): TextPlan[] => [{ binding: 'creator', slot: 'sub', from: 0.05, to: 1, rhythm: false }];
+    // Diorama의 Build 장면 글자: 위쪽에 작은 크레딧 줄(만든 이). 모델이 화면 가운데에 크게 오도록 아래 글자 자리는 비운다 — 단계 표시를 켜면 위쪽 자리는 그것이 쓰니 크레딧은 아래 둘째 줄 자리로 (작품 이름은 처음 · 끝 장면에 있다 — 'title'은 점검이 제목(64px 이상)으로 보므로 작은 줄에 쓰지 않는다)
+    const dioText = (labels: boolean): TextPlan[] => [{ binding: 'creator', slot: labels ? 'sub' : 'detail', from: 0.05, to: 1, rhythm: false }];
     story.scenes.forEach((scene, i, all) => plans.push({ scene, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }]
       : i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }]
-      : [...(dio ? dioText() : []), ...story.plan.labels.map((x): TextPlan => ({ binding: 'step-number', slot: 'detail', from: x.from, to: x.to, stepContent: x.content, noFade: true, rhythm: false }))] }));
+      : [...(dio ? dioText(story.plan.labels.length > 0) : []), ...story.plan.labels.map((x): TextPlan => ({ binding: 'step-number', slot: 'detail', from: x.from, to: x.to, stepContent: x.content, noFade: true, rhythm: false }))] }));
     // 저장은 사람이 켠 값만 (기본 꺼짐은 적지 않는다) · Feel은 사람이 고른 값만 · Variant는 diorama만 (classic = 적지 않음 — 기본 모습은 예전 스냅샷과 같다)
     const saved = storyToSave(o.story); const motion = { ...(isFeelSlug(o.feel) ? { feel: o.feel } : {}), ...(dio ? { variant } : {}) };
     if (saved || Object.keys(motion).length) direction = { frontYawDeg: o.frontYawDeg ?? null, ...(Object.keys(motion).length ? { motion } : {}), ...(saved ? { story: saved } : {}) };

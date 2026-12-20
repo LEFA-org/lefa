@@ -20,6 +20,11 @@ const C = DIRECTION_CONFIG.buildFollow;
 const DIO = STORY_CONFIG.diorama.camera;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/** Diorama(stepZoom) Build 장면의 모델 자리 — 9:16에서만, 안전영역 아래 UI 띠까지 써서 모델이 화면 가운데에 크게 온다. 다른 비율 · 다른 장면은 null (글자를 피한 자리 그대로) */
+export function dioramaRegion(aspect: ProjectSnapshot['aspect'], sc: Pick<Scene, 'cameraTrack'>): Box | null {
+  return aspect === '9:16' && (sc.cameraTrack.options.stepZoom ?? 0) > 0 ? { ...DIO.region } : null;
+}
+
 /**
  * 서브어셈블리 사이의 긴 쉼 (Diorama): 조립 트랙이 하나도 돌지 않는 틈 가운데 restSeconds 이상인 것 → [쉼이 시작하는 프레임, 다음 조립이 시작하는 프레임] (장면 안 프레임, 오름차순).
  * 처음 트랙 앞 · 마지막 트랙 뒤는 쉼이 아니다. 쉼이 서브어셈블리의 경계라 카메라는 쉼마다 물러났다가 다음 서브어셈블리에 다시 다가간다
@@ -135,7 +140,9 @@ export function buildFollow(snapshot: ProjectSnapshot, input: BuildFollowInput):
         let minRatio: number = C.minDistanceRatio; let closeHere = false;
         if (zoomW > 0) {
           // Diorama: 지금 만드는 서브어셈블리(마지막 쉼이 끝난 뒤 놓인 부품 + 곧 놓일 부품)에 다가가고, 서브어셈블리 사이의 쉼에서는 놓인 부품 전체가 보이게 물러난다
-          const segStart = gaps.filter((g) => g[1] <= lf).at(-1)?.[1] ?? 0; const j = Math.max(0, frames.findIndex((x) => x >= segStart));
+          // 서브어셈블리 안에서도 가장 최근 recentSeconds 동안 놓인 부품 둘레로 좁힌다 (넓게 걸친 서브어셈블리에서도 지금 놓는 자리에 다가간다)
+          const segStart = gaps.filter((g) => g[1] <= lf).at(-1)?.[1] ?? 0; const recentFrom = Math.max(segStart, lf - Math.round(DIO.recentSeconds * snapshot.fps));
+          const j = Math.max(0, frames.findIndex((x) => x >= recentFrom));
           const before = new Set(pl[j]!);
           const recent = (pl[Math.min(pl.length - 1, i + 1 + win)] ?? []).filter((p) => !before.has(p));
           if (recent.length) lastClose = recent;

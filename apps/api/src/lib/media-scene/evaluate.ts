@@ -24,7 +24,7 @@ import { yieldedLinks } from './ending';
 import { turntableRange } from './turntable';
 import { transitionChoiceOf, transitionDirOf } from './transition';
 import { keyFactorAt, type SecondsKey } from './gain-keys';
-import { buildFollow, isBuildScene } from './build-follow';
+import { buildFollow, dioramaRegion, isBuildScene } from './build-follow';
 import { liftOffCredit } from './credit';
 import type { Retouch } from './retouch';
 import { framePost, isNeutralPost, type FramePost } from './post';
@@ -621,7 +621,8 @@ function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): 
   const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds, true).map((x) => x.box), modelAspect, zone ?? undefined);
   // 카메라 호: 쇼케이스(cinematic-reveal)의 orbit 장면은 장면 안에서 고도 · 거리가 완만하게 변한다 (모델 투어 · 사람이 만든 orbit은 그대로)
   const arc = !focus && !o.turntable && scene.cameraTrack.preset === 'orbit' && snapshot.templateSlug === 'cinematic-reveal' ? { arc: 'scene' as const } : {};
-  return { azimuthDeg, region, fitBounds, shadow: { ...keyLight(scene.environment.lighting), heroDeg: heroAzimuth(snapshot) }, ...(zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
+  const dio = dioramaRegion(snapshot.aspect, scene); // Diorama의 Build 장면: 안전영역 아래 UI 띠까지 쓰는 모델 자리 (그 자리가 채움의 기준이기도 하다)
+  return { azimuthDeg, region: dio ?? region, fitBounds, shadow: { ...keyLight(scene.environment.lighting), heroDeg: heroAzimuth(snapshot) }, ...(dio ? { reference: dio } : zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
 }
 
 /**

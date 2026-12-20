@@ -8,7 +8,7 @@ import {
 } from '../src/lib/media-scene';
 import { dioramaAllocate, dioramaGroups, dioramaSegments } from '../src/lib/media-scene/build-story-diorama';
 import { dioramaPost, storyVariantFrom, storyVariantOf } from '../src/lib/media-scene/build-story';
-import { restGaps } from '../src/lib/media-scene/build-follow';
+import { dioramaRegion, restGaps } from '../src/lib/media-scene/build-follow';
 import { contentBounds, silhouettePad } from '../src/lib/media-scene/camera';
 import { setVariant, variantOf, variantsOf } from '../src/lib/media-scene/look-motion';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
@@ -183,7 +183,7 @@ describe('Diorama: the project', () => {
     for (const t of tracks) { expect(t.direction).toBe('above'); expect(t.curve).toBe(D.flight.curve); expect(t.distanceFit).toBe(D.flight.distanceFit); expect(t.durationFrames / 30).toBeLessThanOrEqual(D.flight.maxSeconds + 1e-9); expect(t.order).toBe('build-step'); }
     expect(tracks.map((t) => t.targetIds[0])).toEqual(dioramaGroups(HOUSE, b.durationFrames / 30).groups.map((g) => `step:${g.steps[0]}`));
   });
-  it('shows the creator as a small credit line at the bottom of the build scene (second-line slot); the work name stays on the first and last scenes; ending card unchanged', () => {
+  it('shows the creator as a small credit line at the top of the build scene (first-line slot); the work name stays on the first and last scenes; ending card unchanged', () => {
     const s = dio(); const b = buildScene(s); const inB = (c: { startFrame: number }) => c.startFrame >= b.startFrame && c.startFrame < b.startFrame + b.durationFrames;
     const credit = texts(s, 'creator').filter(inB);
     expect(credit).toHaveLength(1); expect(texts(s, 'title').filter(inB)).toHaveLength(0);
@@ -191,6 +191,8 @@ describe('Diorama: the project', () => {
     expect(credit[0]!.startFrame + credit[0]!.durationFrames).toBe(b.startFrame + b.durationFrames);
     const end = scenesOf(s)[2]!; expect(texts(s, 'title').some((c) => c.startFrame >= end.startFrame)).toBe(true); expect(texts(s, 'creator').some((c) => c.startFrame >= end.startFrame)).toBe(true);
     expect(texts(s, 'title').some((c) => c.startFrame < b.startFrame)).toBe(true);
+    // 크레딧은 위쪽(첫 줄 자리) — 모델 자리(아래쪽)와 겹치지 않는다
+    expect(credit[0]!.box!.y + credit[0]!.box!.h).toBeLessThan(D.camera.region.y + 0.02);
     // 단계 표시는 윗 자리를 쓴다 (크레딧 줄과 겹치지 않는다)
     const l = dio({ story: { stepLabel: true } }); const lb = buildScene(l); const lab = texts(l, 'step-number'); expect(lab.length).toBeGreaterThan(0);
     const cr = texts(l, 'creator').find((c) => c.startFrame >= lb.startFrame && c.startFrame < lb.startFrame + lb.durationFrames)!; expect(cr).toBeDefined();
@@ -239,14 +241,25 @@ describe('Diorama: the camera', () => {
     }
     expect(tighter).toBe(4); expect(stepsBack).toBeGreaterThanOrEqual(2); // 첫 서브어셈블리의 쉼은 놓인 부품이 그것뿐이라 물러날 이유가 없다
   });
-  it('keeps the placed parts inside the frame while it comes close (never crops what is already built)', () => {
+  it('may crop old parts by at most the configured margin while it comes close (the parts being placed now stay whole); rests show the model near the middle of the frame', () => {
     const s = dio({ model: SECT }); const b = buildScene(s); const pad = silhouettePad(SECT.bounds, SECT.instances); let worst = Infinity; let checked = 0;
     for (let f = b.startFrame + 5; f < b.startFrame + b.durationFrames; f += 7) {
       const e = evaluate(s, f, ctx(SECT))!; const st = e.model!.instances; const placed = SECT.instances.filter((i) => { const x = st[i.id]; return !x || (x.visible && !x.offset[0] && !x.offset[1] && !x.offset[2]); });
       const hull = placed.length ? contentBounds(placed, pad, SECT.bounds) : null; const box = hull ? projectBox(e.camera!, hull, s.aspect) : null; if (!box) continue;
       worst = Math.min(worst, box.x, box.y, 1 - (box.x + box.w), 1 - (box.y + box.h)); checked++;
     }
-    expect(checked).toBeGreaterThan(40); expect(worst).toBeGreaterThan(-0.02); // 가장자리를 넘지 않는다 (번지는 오차만)
+    expect(checked).toBeGreaterThan(40); expect(worst).toBeGreaterThan(D.camera.frameMargin - 0.04); // 오래전에 놓인 부품은 설정한 만큼까지만 잘린다 (번지는 오차 포함)
+    // 쉼(물러난 모습): 놓인 부품 전체가 화면 세로 가운데 근처 (0.3~0.62)에 온다 — 위쪽 40%에 뜨지 않는다
+    for (const g of restGaps(b, 30)) {
+      const e = evaluate(s, b.startFrame + Math.round((g[0] + g[1]) / 2), ctx(SECT))!; const st = e.model!.instances;
+      const placed = SECT.instances.filter((i) => { const x = st[i.id]; return !x || (x.visible && !x.offset[0] && !x.offset[1] && !x.offset[2]); });
+      const box = projectBox(e.camera!, contentBounds(placed, pad, SECT.bounds)!, s.aspect)!; const mid = box.y + box.h / 2; expect(mid).toBeGreaterThan(0.3); expect(mid).toBeLessThan(0.62);
+    }
+  });
+  it('the build scene of a 9:16 diorama gets its own model region (big, centred); other aspects, other scenes and classic keep the text-avoiding region', () => {
+    const s = dio(); const sc = scenesOf(s); expect(dioramaRegion('9:16', sc[1]!)).toEqual(D.camera.region); expect(dioramaRegion('9:16', sc[0]!)).toBeNull(); expect(dioramaRegion('9:16', sc[2]!)).toBeNull();
+    expect(dioramaRegion('16:9', sc[1]!)).toBeNull(); expect(dioramaRegion('9:16', scenesOf(build())[1]!)).toBeNull();
+    const r = D.camera.region; expect(r.y + r.h / 2).toBeGreaterThan(0.42); expect(r.y + r.h / 2).toBeLessThan(0.5); expect(r.h).toBeGreaterThanOrEqual(0.55);
   });
   it('the camera never jumps between neighbouring frames (smooth follow)', () => {
     const s = dio({ model: SECT }); const b = buildScene(s); let prev = evaluate(s, b.startFrame + 1, ctx(SECT))!.camera!; let max = 0; let maxTurn = 0;
