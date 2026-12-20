@@ -150,3 +150,18 @@ describe('T05 · pieces I already received are not mine', () => {
     expect(off.buys.reduce((s, b) => s + b.qty, 0)).toBe(9);
   });
 });
+
+describe('the plan total is a complete total only when every piece is priced', () => {
+  const m = market({ '3069b:5:N': [10, 5000, 50] });
+  it('all priced → complete, with a cost', () => {
+    const p = optimize(input({ lines: [line(3)] }), m);
+    expect(p.totals).toMatchObject({ complete: true, shortPieces: 0, unconfirmedPieces: 0, cost: 30 });
+  });
+  it('a line nobody sells, or too few for sale → not complete, the cost counts only what is priced', () => {
+    const noOne = optimize(input({ lines: [line(3), { part: '3001', color: 4, qty: 2 }] }), market({ '3069b:5:N': [10, 5000, 50], '3001:5:N': null }));
+    expect(noOne.totals.complete).toBe(false);
+    expect(noOne.totals.cost).toBe(30);
+    const few = optimize(input({ lines: [line(10)] }), market({ '3069b:5:N': [10, 4, 2] }));
+    expect(few.totals).toMatchObject({ complete: false, shortPieces: 6 });
+  });
+});
