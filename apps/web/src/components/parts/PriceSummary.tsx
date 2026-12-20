@@ -36,10 +36,14 @@ export function PriceSummary({ e, connected, projectId, revisionId, extraNote, m
   const [pending, start] = useTransition(); const [reply, setReply] = useState<Reply>(undefined);
   const fx = fxOf(t, e); const at = timeText(t, e);
   // 가격 계산은 한 번에 하나: 계산 중에는 또 누르지 않는다. 계산하는 동안 기준 · 상태를 바꾸면(입력 해시가 달라진다) 늦게 온 응답이 새 선택을 덮지 않게 버린다 (T11)
-  const busy = useRef(false); const live = useRef(e.calc.inputHash); live.current = e.calc.inputHash;
+  // 가드 열쇠는 시세 시각이 없는 "고른 것" 해시다: 계산 중 시세가 채워져 입력 해시가 바뀌어도 정상 응답을 버리지 않는다
+  const busy = useRef(false); const live = useRef(e.calc.selectionHash); live.current = e.calc.selectionHash;
+  // 기준 · 새것/중고 · 줄 설정을 바꾸면 지난 선택의 응답(한도 카드 · 잠금 · "이미 최신")은 지운다
+  const seen = useRef(e.calc.selectionHash);
+  useEffect(() => { if (seen.current !== e.calc.selectionHash) { seen.current = e.calc.selectionHash; setReply(undefined); } }, [e.calc.selectionHash]);
   const calc = () => {
     if (busy.current) return;
-    busy.current = true; const sent = e.calc.inputHash;
+    busy.current = true; const sent = e.calc.selectionHash;
     start(async () => {
       setReply(undefined);
       let r: Reply;

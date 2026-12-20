@@ -22,6 +22,12 @@ const canon = (v: unknown): unknown => Array.isArray(v) ? v.map(canon)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, canon(x)]))
   : v;
 
+/** 고른 것만의 해시: 시세 시각 · 환율을 뺀다. 계산하는 동안 시세가 채워져도 안 변하고, 기준 · 상태 · 줄 설정을 바꾸면 변한다 — 늦은 응답을 버릴지 가르는 열쇠 */
+export function estimateSelectionHash(input: HashInput, extra?: Record<string, unknown>): string {
+  const { quoteStamps: _q, fx: _f, ...rest } = input;
+  return estimateInputHash({ ...rest, quoteStamps: [], fx: null }, extra);
+}
+
 export function estimateInputHash(input: HashInput, extra?: Record<string, unknown>): string {
   const lines = [...input.lines].sort((a, b) => (`${a.part}:${a.color}:${a.cond}` < `${b.part}:${b.color}:${b.cond}` ? -1 : 1));
   const body = canon({ v: ESTIMATE_ENGINE_VERSION, ...input, lines, quoteStamps: [...input.quoteStamps].sort(), extra: extra ?? null });

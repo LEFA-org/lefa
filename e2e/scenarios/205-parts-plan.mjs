@@ -137,6 +137,11 @@ export default {
     await orange.waitFor(); await orange.getByRole('button', { name: /^Show details for / }).click();
     const short = table.locator('tr.lf-pp__open').getByTestId('status-short'); await short.waitFor();
     expect(/of the 700 needed/.test(await short.innerText()), `the shortage note is “${await short.innerText()}”`);
+    // 부분 줄의 비교 카드: 확인된 수량만의 평균에 전량을 곱한 소계를 만들지 않는다 (표의 소계와 같은 값만, 아니면 —)
+    const subs = await table.locator('tr.lf-pp__open .lf-pp__picksub').allInnerTexts();
+    expect(subs.length === 2 && subs.every((x) => /^Subtotal —$/.test(x.trim()) || x.trim() === 'Subtotal —'), `the compare cards show subtotals for a short line: ${JSON.stringify(subs)}`);
+    expect(!(await strip.getByTestId('price-total').count()), 'the strip shows a finished total while the line is short');
+    expect(/\$\d/.test(await strip.getByTestId('price-confirmed').innerText()), 'the confirmed-so-far amount is missing');
     await shot(p, 'shortage');
     // 평균 기준에서는 평균으로 이어 채운 줄이 없다 — 있는 재고만큼은 평균 단가로 쳐서 "평균가 기준 추정"으로 보인다
     await open(p);

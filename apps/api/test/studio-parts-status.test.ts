@@ -1,6 +1,6 @@
 // 공통 상태 7가지 (D38 · PRD §3): 판정 · 문구 · 다음 동작. 순수 함수라 DB 없이 돈다. 화면 컴포넌트는 E2E 206이 본다
 import { describe, expect, it } from 'vitest';
-import { STATUS, STATUS_ORDER, estimateStatuses, lineStatuses, primaryStatus, statusText, toneLabel, type EstimateFacts, type LineFacts, type StatusKind } from '../../web/src/components/parts/studio-parts-status';
+import { STATUS, compareSubtotal, STATUS_ORDER, estimateStatuses, lineStatuses, primaryStatus, statusText, toneLabel, type EstimateFacts, type LineFacts, type StatusKind } from '../../web/src/components/parts/studio-parts-status';
 import { studioPartsStatus as ko } from '../../web/src/i18n/ko/studio-parts-status';
 import { studioPartsStatus as ja } from '../../web/src/i18n/ja/studio-parts-status';
 import { studioPartsPrice as koPrice } from '../../web/src/i18n/ko/studio-parts-price';
@@ -40,10 +40,23 @@ describe('studio parts status — which states apply', () => {
   });
   it('lines: short stock · no used listing · no listing detail, in that priority', () => {
     expect(lineStatuses(line({ short: { have: 3, need: 100 }, missing: { ...none, out_of_stock: 97, detail_unconfirmed: 3 } }), 'new')).toEqual(['short', 'nodetail']);
-    expect(lineStatuses(line({ state: 'nostock', cond: 'used' }), 'used')).toEqual(['noused']);
+    // 실데이터 모양: 지정 중고가 하나도 없으면 out_of_stock이 채워지고 short도 같이 세팅된다 — 그래도 "재고 부족"이 아니라 "지정 중고 없음"이다
+    const real = line({ state: 'nostock', cond: 'used', short: { have: 0, need: 5 }, missing: { ...none, out_of_stock: 5 } });
+    expect(lineStatuses(real, 'used')).toEqual(['noused']);
+    expect(primaryStatus(lineStatuses(real, 'used'))).toBe('noused');
+    expect(lineStatuses(line({ state: 'nostock', cond: 'new', short: { have: 0, need: 5 }, missing: { ...none, out_of_stock: 5 } }), 'new')).toEqual(['short']); // 새것은 그대로 재고 부족
     expect(lineStatuses(line({ state: 'nostock', cond: 'new' }), 'new')).toEqual([]); // 새것인데 파는 곳이 없는 것은 "지정 중고 없음"이 아니다
     expect(lineStatuses(line({ state: 'partial', missing: { ...none, detail_unconfirmed: 3 }, referenceMin: 1 }), 'new')).toEqual(['nodetail']);
   });
+  it('compare cards: a line that is only partly filled never gets quantity × a partial average as its subtotal', () => {
+    // 필요 100 · 재고 40: 표는 40개분($4), alt 단가는 확인된 40개의 평균($0.10) — 100 × 0.10 = $10을 소계로 쓰면 안 된다
+    const partial = { cond: 'new' as const, state: 'partial' as const, subtotal: 4, alt: { new: 0.1, used: 0.2 }, altFull: { new: false, used: false } };
+    expect(compareSubtotal(partial, 100, 'new')).toBeNull(); expect(compareSubtotal(partial, 100, 'used')).toBeNull();
+    const full = { cond: 'new' as const, state: 'priced' as const, subtotal: 10, alt: { new: 0.1, used: 0.05 }, altFull: { new: true, used: true } };
+    expect(compareSubtotal(full, 100, 'new')).toBe(10); expect(compareSubtotal(full, 100, 'used')).toBeCloseTo(5, 6);
+    expect(compareSubtotal({ ...full, altFull: { new: true, used: false } }, 100, 'used')).toBeNull(); // 다른 상태가 모자라면 그쪽만 —
+  });
+
   it('one primary state when several overlap: limit beats short beats partial', () => {
     expect(primaryStatus(['partial', 'short', 'limit'])).toBe('limit');
     expect(primaryStatus(['before', 'partial'])).toBe('partial');
@@ -64,7 +77,7 @@ describe('studio parts status — wording', () => {
     expect(statusText(en, 'limit', { checked: 180, kindsTotal: 208, remaining: 28 }).message).toBe('Checked 180/208 kinds this time. You can try the other 28 again.');
     expect(statusText(en, 'limit', { checked: 180, kindsTotal: 208, remaining: 28, retryAt: 'Dec 21, 9:00 AM' }).message).toContain('Try again after Dec 21, 9:00 AM.');
     expect(statusText(en, 'limit', { remaining: 28 }).action).toBe('Try the other 28 again');
-    expect(statusText(en, 'nodetail', { reference: '$0.10' }).message).toBe('Unit prices by quantity can’t be checked. Reference average: $0.10');
+    expect(statusText(en, 'nodetail', { reference: '$0.10' }).message).toBe('Unit prices by quantity can’t be checked. Lowest listed price: $0.10');
     expect(statusText(en, 'nodetail').message).toBe('Unit prices by quantity can’t be checked.');
     expect(statusText(en, 'changed', { delta: '$1', direction: 'down' }).message).toBe('It went down $1 since the last calculation.');
     expect(statusText(en, 'changed', { delta: '$1', direction: 'up' }).message).toBe('It went up $1 since the last calculation.');
