@@ -1,0 +1,209 @@
+// 조립 접근 경로 (순수 기하): 날아오는 부품이 이미 놓인 부품 · 바닥을 뚫지 않는 방향을 부품마다 한 번 고른다.
+// evaluate.ts가 장면 단위로 불러(approachOf) 계획과 같이 기억한다 — 프레임마다 계산하지 않는다. 이 파일은 evaluate를 가져오지 않는다 (순환 없음).
+//
+// 모델: 부품 종류마다 로컬 상자(model.glb 메시 POSITION accessor의 min / max — glTF 필수 필드)를 인스턴스의 최종 transform으로 옮긴 "축 정렬 바깥 상자"를 쓴다.
+// 상자는 안쪽으로 shrink만큼 줄여 겹침을 본다 (스터드 맞물림 · 곡면 귀퉁이를 겹침으로 세지 않게). 날아오는 길은 최종 자리에서 시작 자리까지의 스윕(상자를 직선 · 호로 끌고 간 자국)이고,
+// 막는 것은 "이 부품보다 먼저 놓이는 부품"(ord가 더 작은 것 + 처음부터 놓여 있는 것)과 모델 바닥(최저 y) 아래뿐이다. 날아가는 부품끼리의 교차는 보지 않는다
+import { APPROACH_CONFIG as C } from '../media-approach-config';
+import { arcOffset, arcSide } from './motion-engine';
+import type { Vec3 } from './schema';
+
+/** 부품 종류의 로컬 상자: [minX, minY, minZ, maxX, maxY, maxZ] (mm, 부품 원점 기준) */
+export type Box6 = readonly number[];
+export function isBox6(b: unknown): b is Box6 {
+  return Array.isArray(b) && b.length === 6 && b.every((v) => typeof v === 'number' && Number.isFinite(v)) && b[0]! <= b[3]! && b[1]! <= b[4]! && b[2]! <= b[5]!;
+}
+
+// ── GLB 읽기 (JSON 청크만 — 형식: 12바이트 머리 + [길이 u32, 종류 u32, JSON]) ──
+const GLB_MAGIC = 0x46546c67; const CHUNK_JSON = 0x4e4f534a;
+/** 머리(앞 20바이트 이상)에서 JSON 청크가 끝나는 바이트 위치. GLB가 아니거나 첫 청크가 JSON이 아니면 null */
+export function glbJsonEnd(head: Uint8Array): number | null {
+  if (head.length < 20) return null;
+  const v = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  if (v.getUint32(0, true) !== GLB_MAGIC || v.getUint32(16, true) !== CHUNK_JSON) return null;
+  const len = v.getUint32(12, true);
+  return len > 64 * 1024 * 1024 ? null : 20 + len;
+}
+/**
+ * GLB 앞부분(JSON 청크까지)에서 부품 종류별 로컬 상자. litor-pack은 메시마다 extras.part(parts.json parts의 칸)와 POSITION accessor의 min / max를 쓴다.
+ * 읽지 못하면 null — 부품 종류마다 못 읽으면 그 칸만 null (그 부품은 예전 방향 그대로)
+ */
+export function partBoxesFromGlb(bytes: Uint8Array, partCount: number): (Box6 | null)[] | null {
+  const end = glbJsonEnd(bytes); if (end === null || bytes.length < end) return null;
+  try {
+    const doc = JSON.parse(new TextDecoder().decode(bytes.subarray(20, end))) as { meshes?: { extras?: { part?: unknown }; primitives?: { attributes?: { POSITION?: number } }[] }[]; accessors?: { min?: unknown; max?: unknown }[] };
+    const out: (Box6 | null)[] = new Array(partCount).fill(null);
+    for (const m of doc.meshes ?? []) {
+      const part = m.extras?.part; const acc = doc.accessors?.[m.primitives?.[0]?.attributes?.POSITION ?? -1];
+      if (typeof part !== 'number' || !Number.isInteger(part) || part < 0 || part >= partCount || !acc || out[part]) continue;
+      const mn = acc.min as number[] | undefined; const mx = acc.max as number[] | undefined;
+      const box = mn && mx && mn.length === 3 && mx.length === 3 ? [mn[0]!, mn[1]!, mn[2]!, mx[0]!, mx[1]!, mx[2]!] : null;
+      if (box && isBox6(box)) out[part] = box;
+    }
+    return out;
+  } catch { return null; }
+}
+
+// ── 모델 상자 (인스턴스마다) ──
+type ModelLike = { instances: readonly { transform?: readonly number[] | null; part?: number | null }[]; parts?: readonly { box?: Box6 | null }[] };
+/** 인스턴스 i의 축 정렬 바깥 상자 = box[6i..6i+5] (모를 때 minX = NaN), shr = 같은 상자를 안쪽으로 shrink만큼 줄인 것 */
+export type WorldBoxes = { n: number; box: Float64Array; shr: Float64Array; known: number };
+const worlds = new WeakMap<object, WorldBoxes | null>();
+/** 모델의 인스턴스 상자들. 아는 상자가 하나도 없으면 null (이 모델은 예전 방향 그대로) */
+export function worldBoxesOf(model: ModelLike): WorldBoxes | null {
+  const hit = worlds.get(model); if (hit !== undefined) return hit;
+  const n = model.instances.length; const box = new Float64Array(n * 6).fill(NaN); const shr = new Float64Array(n * 6).fill(NaN); let known = 0;
+  for (let i = 0; i < n; i++) {
+    const inst = model.instances[i]!; const t = inst.transform; const b = inst.part != null ? model.parts?.[inst.part]?.box : null;
+    if (!t || t.length < 16 || !b || !isBox6(b)) continue;
+    const cx = (b[0]! + b[3]!) / 2, cy = (b[1]! + b[4]!) / 2, cz = (b[2]! + b[5]!) / 2; const hx = (b[3]! - b[0]!) / 2, hy = (b[4]! - b[1]!) / 2, hz = (b[5]! - b[2]!) / 2;
+    const o = i * 6;
+    for (let k = 0; k < 3; k++) {
+      const c = t[k]! * cx + t[4 + k]! * cy + t[8 + k]! * cz + t[12 + k]!;
+      const h = Math.abs(t[k]!) * hx + Math.abs(t[4 + k]!) * hy + Math.abs(t[8 + k]!) * hz;
+      box[o + k] = c - h; box[o + 3 + k] = c + h;
+      const s = Math.min(C.shrinkMm + 1e-3, h / 2); // 한 축 길이 2h의 1/4 (+ 부동소수점으로 면이 닿는 것을 겹침으로 세지 않는 1μm)
+      shr[o + k] = c - h + s; shr[o + 3 + k] = c + h - s;
+    }
+    known++;
+  }
+  const out = known ? { n, box, shr, known } : null;
+  worlds.set(model, out);
+  return out;
+}
+
+// ── 공간 격자 ──
+type Grid = { cell: number; cells: Map<number, number[]>; big: number[] };
+const grids = new WeakMap<WorldBoxes, Grid>();
+const cellKey = (ix: number, iy: number, iz: number) => ((ix + 4096) * 8192 + (iy + 4096)) * 8192 + (iz + 4096);
+const cellOf = (v: number, cell: number) => Math.max(-4095, Math.min(4095, Math.floor(v / cell)));
+function gridOf(w: WorldBoxes): Grid {
+  const hit = grids.get(w); if (hit) return hit;
+  const cell = C.grid.cellMm; const g: Grid = { cell, cells: new Map(), big: [] };
+  for (let i = 0; i < w.n; i++) {
+    const o = i * 6; if (Number.isNaN(w.shr[o]!)) continue;
+    const x0 = cellOf(w.shr[o]!, cell), y0 = cellOf(w.shr[o + 1]!, cell), z0 = cellOf(w.shr[o + 2]!, cell);
+    const x1 = cellOf(w.shr[o + 3]!, cell), y1 = cellOf(w.shr[o + 4]!, cell), z1 = cellOf(w.shr[o + 5]!, cell);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > C.grid.maxCellsPerBox) { g.big.push(i); continue; }
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+      const k = cellKey(x, y, z); const l = g.cells.get(k); if (l) l.push(i); else g.cells.set(k, [i]);
+    }
+  }
+  grids.set(w, g);
+  return g;
+}
+
+// ── 스윕 겹침 ──
+type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 */ self: number };
+/** 두 인스턴스의 (줄인) 상자가 최종 자리에서 겹치는가 — 축 정렬 상자는 곡면 · 경사 · 맞물린 부품의 빈 귀퉁이까지 감싸 원래부터 겹친 쌍이 있다. 그런 쌍은 막는 것으로 세지 않는다 (길이 어디로 나 있어도 상자로는 못 피한다) */
+export function overlapsAtRest(w: WorldBoxes, a: number, b: number): boolean {
+  const s = w.shr; const p = a * 6, q = b * 6;
+  return s[p]! < s[q + 3]! && s[p + 3]! > s[q]! && s[p + 1]! < s[q + 4]! && s[p + 4]! > s[q + 1]! && s[p + 2]! < s[q + 5]! && s[p + 5]! > s[q + 2]!;
+}
+const EPS = 1e-9;
+/**
+ * 상자(반 크기 h, 가운데가 p0 → p1로 직선으로 옮겨 간 자국)가 ord가 ordP보다 작은 부품의 상자와 겹친 길이의 합 (mm). 0이면 막히지 않았다.
+ * 겹침 = 가운데가 "그 상자를 h만큼 부풀린 열린 상자" 안을 지나는 길이 (슬랩 방법) — 면이 닿기만 하는 것은 겹침이 아니다
+ */
+function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3): number {
+  const vx = p1[0] - p0[0], vy = p1[1] - p0[1], vz = p1[2] - p0[2]; const len = Math.hypot(vx, vy, vz);
+  const cell = c.g.cell; const m = Math.max(1, Math.ceil(len / (cell / 2)));
+  const sid = ++c.sid; let total = 0; const shr = c.w.shr;
+  const test = (q: number) => {
+    if (c.stamp[q] === sid) return; c.stamp[q] = sid;
+    if (!(c.ord[q]! < ordP) || overlapsAtRest(c.w, c.self, q)) return;
+    c.left--;
+    const o = q * 6; let lo = 0, hi = 1;
+    for (let k = 0; k < 3; k++) {
+      const a = shr[o + k]! - h[k]!, b = shr[o + 3 + k]! + h[k]!; const d = k === 0 ? vx : k === 1 ? vy : vz; const s = p0[k]!;
+      if (Math.abs(d) < EPS) { if (s <= a || s >= b) return; continue; }
+      let ta = (a - s) / d, tb = (b - s) / d; if (ta > tb) { const x = ta; ta = tb; tb = x; }
+      if (ta > lo) lo = ta; if (tb < hi) hi = tb;
+      if (hi - lo <= EPS) return;
+    }
+    const l = (hi - lo) * len; if (l > 1e-4) total += l;
+  };
+  for (const q of c.g.big) test(q);
+  for (let i = 0; i <= m; i++) {
+    if (c.left <= 0) break;
+    const f = i / m; const x = p0[0] + vx * f, y = p0[1] + vy * f, z = p0[2] + vz * f;
+    const x0 = cellOf(x - h[0], cell), x1 = cellOf(x + h[0], cell), y0 = cellOf(y - h[1], cell), y1 = cellOf(y + h[1], cell), z0 = cellOf(z - h[2], cell), z1 = cellOf(z + h[2], cell);
+    for (let ix = x0; ix <= x1; ix++) for (let iy = y0; iy <= y1; iy++) for (let iz = z0; iz <= z1; iz++) {
+      const l = c.g.cells.get(cellKey(ix, iy, iz)); if (l) for (const q of l) test(q);
+    }
+    c.left--;
+  }
+  return total;
+}
+
+/** 방향 후보: 정한 방향 → 위 → 기울인 위(방위마다) → 옆(방위마다). 방위는 정한 방향의 수평 쪽(없으면 radial, 그것도 없으면 +x)에서 가까운 순서 */
+export function approachCandidates(d0: Vec3, radial: Vec3 | null): Vec3[] {
+  const out: Vec3[] = [d0];
+  const add = (d: Vec3) => { if (!out.some((o) => o[0] * d[0] + o[1] * d[1] + o[2] * d[2] > 0.9999)) out.push(d); };
+  add([0, 1, 0]);
+  const hd = Math.hypot(d0[0], d0[2]); const hr = radial ? Math.hypot(radial[0], radial[2]) : 0;
+  const az0 = hd > 0.3 ? Math.atan2(d0[2], d0[0]) : hr > 1e-6 ? Math.atan2(radial![2], radial![0]) : 0;
+  const N = C.candidates.azimuths; const step = (Math.PI * 2) / N;
+  const az: number[] = [az0]; for (let j = 1; az.length < N; j++) { az.push(az0 + j * step); if (az.length < N) az.push(az0 - j * step); }
+  for (const deg of C.candidates.tiltDeg) { const e = (deg * Math.PI) / 180; for (const a of az) add([Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)]); }
+  for (const a of az) add([Math.cos(a), 0, Math.sin(a)]);
+  return out;
+}
+
+export type ApproachReq = {
+  /** model.instances의 칸 */ idx: number;
+  /** 이 부품의 도착 순서 (obstacle은 이보다 작은 ord만) */ ord: number;
+  /** 정한 방향 (단위 벡터 — evaluate unitDir) */ dir: Vec3; /** 이동 거리 (mm) */ dist: number;
+  /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
+};
+/** dir = 쓸 방향, arc = 호의 부푸는 정도에 곱할 비율 (1 = 그대로, 0 = 직선) */
+export type Approach = { dir: Vec3; arc: number };
+
+/**
+ * 부품마다 방향 · 호 정도를 고른다. ord: 인스턴스마다 도착 순서 (처음부터 놓인 것 −1, 장면에서 늘 가려진 것 Infinity). 반환은 reqs와 같은 순서 —
+ * null = 정한 방향 그대로 (막히지 않았거나, 상자를 모르거나, 예산이 떨어졌다)
+ */
+export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number };
+export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats): (Approach | null)[] {
+  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1 };
+  const res = reqs.map((r) => {
+    if (stats) stats.parts++;
+    if (ctx.left <= 0 || Number.isNaN(w.shr[r.idx * 6]!) || !(r.dist > C.seatMm)) { if (stats) stats.skipped++; return null; }
+    ctx.self = r.idx; const o = r.idx * 6; const s = w.shr;
+    const h: Vec3 = [(s[o + 3]! - s[o]!) / 2, (s[o + 4]! - s[o + 1]!) / 2, (s[o + 5]! - s[o + 2]!) / 2];
+    const c0: Vec3 = [(s[o]! + s[o + 3]!) / 2, (s[o + 1]! + s[o + 4]!) / 2, (s[o + 2]! + s[o + 5]!) / 2];
+    const bottomRel = w.box[o + 1]! - c0[1]; // 원래 상자 아래면 − 가운데 높이
+    const L = r.dist; const seat = C.seatMm;
+    const at = (d: Vec3, t: number): Vec3 => [c0[0] + d[0] * t, c0[1] + d[1] * t, c0[2] + d[2] * t];
+    // 바닥: 아래로 오는 방향은 시작 자리의 아래면이 바닥(모델 최저 y) 아래에 있으면 막힌다
+    const floorHit = (d: Vec3) => (c0[1] + d[1] * L + bottomRel < floorY - C.shrinkMm ? C.score.floorPenalty * L : 0);
+    const straight = (d: Vec3) => floorHit(d) + sweepOverlap(ctx, r.ord, h, at(d, seat), at(d, L));
+    let best: Vec3 = r.dir; let bestScore = Infinity; let bestStraight = Infinity;
+    for (const d of approachCandidates(r.dir, r.radial)) {
+      const sc = straight(d);
+      if (sc < bestScore - 1e-9) { best = d; bestScore = sc; bestStraight = sc; }
+      if (sc === 0 || ctx.left <= 0) break;
+    }
+    // 호: 부푼 정도를 줄여 가며 첫 번째로 막히지 않는 것
+    let arc = 1;
+    if (r.bulge !== 0) {
+      const side = arcSide(best, r.radial); const lmin = seat / L; const S = C.arc.segments;
+      let arcBest = Infinity;
+      for (const sc of C.arc.scales) {
+        let score: number;
+        if (sc === 0) score = bestStraight;
+        else {
+          const pts: Vec3[] = [];
+          for (let i = 0; i <= S; i++) { const left = 1 - (1 - lmin) * (i / S); const off = arcOffset([best[0] * L * left, best[1] * L * left, best[2] * L * left], side, r.bulge * sc, L, left); pts.push([c0[0] + off[0], c0[1] + off[1], c0[2] + off[2]]); }
+          score = 0; for (let i = 0; i < S; i++) score += sweepOverlap(ctx, r.ord, h, pts[i]!, pts[i + 1]!);
+        }
+        if (score < arcBest - 1e-9) { arcBest = score; arc = sc; }
+        if (score === 0) break;
+      }
+    }
+    if (stats) { if (bestScore > 0) stats.blocked++; else if (best === r.dir) stats.keptUserDir++; else stats.rerouted++; }
+    return best === r.dir && arc === 1 ? null : { dir: best, arc };
+  });
+  if (stats) stats.boxTests = C.budget.boxTests - ctx.left;
+  return res;
+}

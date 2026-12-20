@@ -3,6 +3,7 @@ import type { Manifest, PartsFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
 import type { ModelExtras } from '@api/lib/media-scene';
 import { withSilhouette } from '@api/lib/media-scene/camera';
+import { glbJsonEnd, partBoxesFromGlb, type Box6 } from '@api/lib/media-scene/approach';
 import type { Bounds } from './render';
 
 /**
@@ -11,7 +12,30 @@ import type { Bounds } from './render';
  */
 export type LoadedModel = { viewer: ModelViewer; bounds: Bounds; parts: number; home: CameraState; instances: PartsFile['instances']; extras: ModelExtras };
 
-type ModelFiles = { manifest: Manifest; parts: PartsFile; analysis: { visibility?: { instances?: Record<string, number> } } | null };
+/** boxes: 부품 종류마다 로컬 상자 (model.glb JSON 청크 — 조립이 놓인 부품 · 바닥을 뚫지 않는 길로 오게). 못 읽으면 null → 예전 방향 그대로 */
+type ModelFiles = { manifest: Manifest; parts: PartsFile; analysis: { visibility?: { instances?: Record<string, number> } } | null; boxes: (Box6 | null)[] | null };
+
+/**
+ * model.glb의 앞부분(머리 + JSON 청크, 보통 수백 KB)만 읽어 부품 종류별 상자를 얻는다 — 본문(지오메트리)은 받지 않고 스트림을 끊는다.
+ * 읽지 못하면(파일 없음 · 권한 · 옛 형식 · 끊김) null: 그 모델은 예전처럼 정한 방향 직선으로 조립한다
+ */
+async function readPartBoxes(url: string, partCount: number, signal?: AbortSignal): Promise<(Box6 | null)[] | null> {
+  if (!(partCount > 0)) return null;
+  try {
+    const r = await fetch(url, { signal });
+    if (!r.ok || !r.body) return null;
+    const reader = r.body.getReader();
+    let buf = new Uint8Array(0); let need = 20;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return null;
+      const next = new Uint8Array(buf.length + value.length); next.set(buf); next.set(value, buf.length); buf = next;
+      if (buf.length < need) continue;
+      if (need === 20) { const end = glbJsonEnd(buf); if (end === null) { void reader.cancel().catch(() => {}); return null; } need = end; }
+      if (buf.length >= need) { void reader.cancel().catch(() => {}); return partBoxesFromGlb(buf, partCount); }
+    }
+  } catch { return null; }
+}
 /** 모델 패키지의 설명 파일 (manifest · parts · analysis) — 뷰어 없이 읽는다 */
 async function modelFiles(revisionId: string, signal?: AbortSignal): Promise<ModelFiles> {
   const base = `/api/revisions/${revisionId}`;
@@ -22,13 +46,15 @@ async function modelFiles(revisionId: string, signal?: AbortSignal): Promise<Mod
   };
   const manifest = (await get('manifest.json')) as Manifest;
   const has = (p: string) => manifest.files.some((f) => f.path === p);
-  const [parts, analysis] = await Promise.all([get('parts.json') as Promise<PartsFile>, has('analysis.json') ? get('analysis.json').catch(() => null) : null]) as [PartsFile, ModelFiles['analysis']];
+  // 상자는 parts.json · analysis.json과 같이 받는다 (부품 종류 수는 manifest에 있다)
+  const [parts, analysis, boxes] = await Promise.all([get('parts.json') as Promise<PartsFile>, has('analysis.json') ? get('analysis.json').catch(() => null) : null,
+    has('model.glb') ? readPartBoxes(`${base}/model.glb`, manifest.counts.unique_parts, signal) : null]) as [PartsFile, ModelFiles['analysis'], ModelFiles['boxes']];
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  return { manifest, parts, analysis };
+  return { manifest, parts, analysis, boxes };
 }
 /** 모델 상자 + 윤곽(bounds.hull — 구도 · 점검이 쓴다). 뷰어로 불러온 것(loadModel)과 정보만 읽은 것(loadModelData)이 같은 값 · 같은 모양이다 */
 const boundsOf = ({ manifest, parts }: ModelFiles): Bounds => withSilhouette(manifest.model.bounds as Bounds, parts.instances);
-const extrasOf = ({ parts, analysis }: ModelFiles): ModelExtras => ({ colors: parts.colors, parts: parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null });
+const extrasOf = ({ parts, analysis, boxes }: ModelFiles): ModelExtras => ({ colors: parts.colors, parts: boxes ? parts.parts.map((p, i) => (boxes[i] ? { ...p, box: boxes[i] } : p)) : parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null });
 
 /**
  * 모델 정보만 (3D 뷰어 · GLB 없이): 미리보기가 모델을 불러오지 않을 때(모델 장면이 없는 프로젝트) 템플릿을 만들 부품 · 단계 · 서브모델.

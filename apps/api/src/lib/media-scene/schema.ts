@@ -192,6 +192,11 @@ export type AnimationTrack = {
   curve?: MotionCurve;
   /** 곡선 경로: 직선 대신 옆으로 부푸는 호 하나 (2차 곡선). bulge = 이동 거리에 대한 부푸는 폭의 비율(부호 = 도는 쪽). 출발 · 도착은 직선과 같다 */
   path?: MotionPath;
+  /**
+   * 조립에서 부품이 오는 길 (선택 필드 — 판을 올리지 않고 더함): 없으면 부품이 이미 놓인 부품 · 바닥을 뚫지 않는 방향으로 온다 (모델에 부품 상자가 있을 때 — media-scene/approach:
+   * 정한 방향이 막히면 위 → 기울인 위 → 옆 순으로 막히지 않는 첫 방향). 'free' = 예전처럼 정한 방향 직선으로만 (뚫어도 그대로)
+   */
+  approach?: 'free';
   /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
   speedVar?: number;
   /** 스톱모션식 프레임 단위 이동: 초당 이만큼만 움직임이 바뀐다 (끝 프레임은 늘 제자리) */
@@ -628,6 +633,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
     if (a.curve !== undefined) c.oneOf(`${q}.curve`, a.curve, MOTION_CURVES);
     if (a.path !== undefined && c.obj(`${q}.path`, a.path)) { c.oneOf(`${q}.path.kind`, a.path.kind, ['arc'] as const); c.num(`${q}.path.bulge`, a.path.bulge, MOTION_CONFIG.path.bulge); }
+    if (a.approach !== undefined) c.oneOf(`${q}.approach`, a.approach, ['free'] as const);
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });

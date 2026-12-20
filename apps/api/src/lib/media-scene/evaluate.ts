@@ -34,6 +34,7 @@ import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
 import { MOTION_CONFIG } from '../media-motion-config';
+import { solveApproaches, worldBoxesOf, type Approach, type ApproachReq, type ApproachStats } from './approach';
 import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRanks, steppedFrame, trackEase } from './motion-engine';
 
 /**
@@ -43,7 +44,9 @@ import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRank
 export type ModelInstanceInfo = { id: string; step?: number | null; submodel?: number | null; transform?: readonly number[] | null; color?: number | null; part?: number | null };
 /** parts.json의 색 · 부품 종류 · 서브모델 표와 analysis.json의 가시성 (인스턴스 id → 0..1). 모두 선택 — 없으면 디렉터가 그 점수를 건너뛴다 */
 export type ModelColorInfo = { code: number; name: string; rgb: string; alpha?: number | null };
-export type ModelPartInfo = { designation: string; name: string; category?: string; /** 부품 무게 (g — parts.json PartDef.weight_g, 부피에 비례). 있으면 Satisfying Build가 큰 부품 · 작은 부품의 움직임을 다르게 한다 */ weight_g?: number | null };
+export type ModelPartInfo = { designation: string; name: string; category?: string; /** 부품 무게 (g — parts.json PartDef.weight_g, 부피에 비례). 있으면 Satisfying Build가 큰 부품 · 작은 부품의 움직임을 다르게 한다 */ weight_g?: number | null;
+  /** 부품 종류의 로컬 상자 [minX, minY, minZ, maxX, maxY, maxZ] (mm, 부품 원점 기준 — model.glb 메시 POSITION accessor의 min / max). 있으면 조립에서 부품이 놓인 부품 · 바닥을 뚫지 않는 길로 온다 (./approach). 없으면 예전 방향 그대로 */
+  box?: readonly number[] | null };
 export type ModelExtras = { colors?: readonly ModelColorInfo[]; parts?: readonly ModelPartInfo[]; submodels?: readonly { id: number; name: string }[]; visibility?: Readonly<Record<string, number>> | null };
 export type ModelInfo = { bounds: Bounds; instances: ModelInstanceInfo[] } & ModelExtras;
 export type EvalContext = {
@@ -402,6 +405,62 @@ export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
   return slots;
 }
 
+// ── 조립 접근 경로 (./approach): 부품이 이미 놓인 부품 · 바닥을 뚫지 않는 방향 ──
+type SceneApproach = (Map<string, Approach> | null)[];
+const approaches = new WeakMap<ModelInfo, WeakMap<readonly AnimationTrack[], { refs: readonly AnimationTrack[]; by: SceneApproach | null }>>();
+/**
+ * 장면의 조립 트랙마다 부품(인스턴스 id) → 쓸 방향 · 호 정도 (막히지 않은 부품은 없다 = 정한 방향 그대로). 트랙 목록(장면)마다 한 번 — 프레임마다 계산하지 않는다.
+ * "먼저 놓이는 부품" = 도착 시각(트랙 시작 + (슬롯 start + fall) × 트랙 길이)이 앞선 부품 + 어떤 조립 트랙의 대상도 아니고 숨겨지지도 않는 부품(처음부터 놓여 있다).
+ * 숨기기 키프레임(visible = false, 다시 켜지 않는 것)의 대상은 그 장면에서 놓이지 않으니 막지 않는다. 모든 조립 트랙이 approach 'free'면 · 부품 상자를 모르면 null
+ */
+function approachOf(model: ModelInfo, tracks: readonly AnimationTrack[]): SceneApproach | null {
+  if (!tracks.some((t) => t.kind === 'assemble' && t.approach !== 'free')) return null;
+  let byTracks = approaches.get(model); if (!byTracks) { byTracks = new WeakMap(); approaches.set(model, byTracks); }
+  const hit = byTracks.get(tracks);
+  // 트랙 객체가 하나라도 바뀌었으면(편집은 새 객체) 다시 계산 — 같은 배열 안에서 객체만 바뀐 경우를 놓치지 않게 참조를 견준다
+  if (hit && hit.refs.length === tracks.length && hit.refs.every((r, i) => r === tracks[i])) return hit.by;
+  const by = computeApproach(model, tracks);
+  byTracks.set(tracks, { refs: tracks.slice(), by });
+  return by;
+}
+/** 마지막 접근 계산의 통계 (측정 · 테스트용 — 결과에는 영향이 없다) */
+let approachStats: ApproachStats = { parts: 0, keptUserDir: 0, rerouted: 0, blocked: 0, skipped: 0, boxTests: 0 };
+export const lastApproachStats = (): ApproachStats => approachStats;
+function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[]): SceneApproach | null {
+  approachStats = { parts: 0, keptUserDir: 0, rerouted: 0, blocked: 0, skipped: 0, boxTests: 0 };
+  const w = worldBoxesOf(model); if (!w) return null;
+  const slotAt = new Map<string, number>(); model.instances.forEach((i, k) => slotAt.set(i.id, k));
+  const ord = new Float64Array(model.instances.length).fill(-1);
+  // 장면 내내 가려진 부품 (숨기기 키프레임만 있고 다시 보이게 하는 키프레임이 없는 대상)
+  for (const a of tracks) if (a.kind === 'keyframes') {
+    const shown = new Set(a.keyframes.filter((k) => k.property === 'visible' && k.value === true).map((k) => k.targetId));
+    for (const k of a.keyframes) if (k.property === 'visible' && k.value === false && !shown.has(k.targetId)) for (const i of resolveTargets(model, [k.targetId])) { const x = slotAt.get(i.id); if (x !== undefined) ord[x] = Infinity; }
+  }
+  type Arrival = { t: number; ti: number; si: number; ids: string[]; a: AnimationTrack; sl: PartSlot };
+  const arrivals: Arrival[] = [];
+  tracks.forEach((a, ti) => {
+    if (a.kind !== 'assemble') return;
+    const slots = assemblySlots(planFor(model, a), a); const span = Math.max(0, a.durationFrames - 1);
+    slots.forEach((sl, si) => arrivals.push({ t: a.startFrame + (sl.start + sl.fall) * span, ti, si, ids: sl.ids, a, sl }));
+  });
+  arrivals.sort((x, y) => x.t - y.t || x.ti - y.ti || x.si - y.si);
+  arrivals.forEach((r, rank) => { for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) ord[x] = rank; } });
+  const center = boundsSphere(model.bounds).center;
+  const reqs: ApproachReq[] = []; const owner: { ti: number; ids: string[] }[] = [];
+  for (let rank = 0; rank < arrivals.length; rank++) {
+    const r = arrivals[rank]!; if (r.a.approach === 'free') continue;
+    const x = slotAt.get(r.ids[0]!); if (x === undefined) continue;
+    const dist = travelMm(r.a, model.bounds);
+    reqs.push({ idx: x, ord: rank, dir: unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null });
+    owner.push({ ti: r.ti, ids: r.ids });
+  }
+  if (!reqs.length) return null;
+  const solved = solveApproaches(w, ord, model.bounds.min[1], reqs, approachStats);
+  const by: SceneApproach = tracks.map(() => null);
+  solved.forEach((ap, k) => { if (!ap) return; const o = owner[k]!; const m = (by[o.ti] ??= new Map()); for (const id of o.ids) m.set(id, ap); });
+  return by;
+}
+
 /** 키프레임 값 (offset · rotation · visible · opacity) — 처음 앞 · 끝 뒤는 붙잡는다 */
 function keyValue(ks: Keyframe[], frame: number): Keyframe['value'] | null {
   if (!ks.length) return null;
@@ -454,7 +513,7 @@ function rotateGroup(model: ModelInfo, a: AnimationTrack, turn: GroupRotation, a
   });
 }
 
-function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, fps: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }) {
+function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, fps: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }, apprOf: (() => ReadonlyMap<string, Approach> | null) | null = null) {
   const p = trackProgress(a, steppedFrame(a, localFrame, fps));
   if (a.kind === 'highlight') {
     if (p < 0 || p >= 1 || !a.targetIds.length) return;
@@ -489,10 +548,11 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
   const spin = (u: Unit, amount: number): Quat | null =>
     a.spinDeg && amount > 0 ? quatFromAxisAngle([0, 1, 0], ((seededUnit(a.seed + 1, u.key) < 0.5 ? -1 : 1) * a.spinDeg * amount * Math.PI) / 180) : null;
   // 부품이 오는 자리: 직선 (dir × dist × left), path가 있으면 옆으로 부푼 호를 더한다. left < 0(오버슈트)은 한도까지만
-  const offsetOf = (u: Unit, left: number): Vec3 => {
-    const dir = unitDir(a, u, center);
+  // ap = 접근 경로가 정한 이 부품의 방향 · 호 정도 (./approach — 막히지 않으면 없다 = 정한 방향 그대로)
+  const offsetOf = (u: Unit, left: number, ap?: Approach): Vec3 => {
+    const dir = ap?.dir ?? unitDir(a, u, center);
     const base = scale(dir, dist * left);
-    return a.path ? arcOffset(base, arcSide(dir, u.center ? sub(u.center, center) : null), a.path.bulge, dist, left) : base;
+    return a.path ? arcOffset(base, arcSide(dir, u.center ? sub(u.center, center) : null), a.path.bulge * (ap?.arc ?? 1), dist, left) : base;
   };
   if (a.kind === 'assemble') {
     if (p >= 1) { out.assembled = 1; return; }
@@ -501,12 +561,14 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
     // 한 순간에 날아오는 서브모델은 둘까지 (subSchedule). 시작 · 길이는 assemblySlots — 도착 시각(arrivalFrames)과 같은 표.
     // 동작이 바뀌었다: 서브모델 단위 변경(S3) 전의 unit:'submodel' 조립은 서브모델 하나가 통째로(모든 부품이 같은 offset) 0.25 동안 날아왔다 — 그렇게 저장된 트랙도 이제 이렇게 움직인다.
     // 편집기에 단위를 고르는 칸이 없어 그런 트랙은 템플릿 · 편집기로는 만들어지지 않았다 (분해의 서브모델 단위는 그대로 통째로)
+    let appr: ReadonlyMap<string, Approach> | null | undefined; // 날고 있는 부품이 처음 나올 때 한 번 — 멈춘 프레임(다 놓였거나 아직 안 시작)은 접근 경로를 계산하지 않는다
     for (const sl of assemblySlots(plan, a)) {
       const q = (p - sl.start) / sl.fall;
       if (p < 0 || q < 0) { move(acc, sl.ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
       if (q >= 1) { placed += sl.ids.length; continue; }
+      if (appr === undefined) appr = apprOf ? apprOf() : null;
       const left = overshootFloor(a, 1 - trackEase(a, q), dist);
-      move(acc, sl.ids, offsetOf(sl.u, left), spin(sl.u, left), true);
+      move(acc, sl.ids, offsetOf(sl.u, left, appr?.get(sl.ids[0]!)), spin(sl.u, left), true);
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
     return;
@@ -520,11 +582,17 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
   }
 }
 
+/** 한 장면의 한 프레임에서 부품 상태 (evaluate의 model과 같다 — 카메라 · 글자 없이. 검증기 · 점검용) */
+export function modelStateAt(scene: Scene, model: ModelInfo | null, localFrame: number, fps: number): ModelState { return modelState(scene, model, localFrame, fps); }
 function modelState(scene: Scene, model: ModelInfo | null, localFrame: number, fps: number): ModelState {
   const out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null } = { assembled: null, highlight: null, source: null };
   const acc: Acc = new Map();
   // 모델 정보가 없으면 부품을 움직이지 않고 진행률도 모른다 (null — 진행률 글자는 숨는다)
-  if (model) for (const a of scene.animationTracks) applyTrack(model, a, localFrame, scene.durationFrames, fps, acc, out);
+  if (model) {
+    let all: SceneApproach | null | undefined;
+    const sceneApproach = () => (all === undefined ? (all = approachOf(model, scene.animationTracks)) : all);
+    scene.animationTracks.forEach((a, i) => applyTrack(model, a, localFrame, scene.durationFrames, fps, acc, out, a.kind === 'assemble' && a.approach !== 'free' ? () => sceneApproach()?.[i] ?? null : null));
+  }
   const instances: Record<string, InstanceState> = {};
   for (const [id, s] of acc) {
     if (!s.visible || (s.opacity !== undefined && s.opacity < 1) || s.offset[0] !== 0 || s.offset[1] !== 0 || s.offset[2] !== 0 || !isIdentityQuat(s.rotation)) instances[id] = s;
