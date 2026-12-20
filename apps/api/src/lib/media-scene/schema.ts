@@ -119,6 +119,11 @@ export type CameraPresetOptions = {
    */
   stepFocus?: number;
   /**
+   * 조립 컷 거리 (선택 필드 — Build Story · Diorama): 0..1. 있으면 조립 컷 카메라(build-follow)가 놓인 부품 전체가 아니라 "지금 만드는 부분"(최근 부품)을 맞추는 거리까지 이만큼 다가가고,
+   * 서브어셈블리가 끝난 긴 쉼(부품이 오지 않는 틈)에서는 놓인 부품 전체가 보이게 물러난다. stepFocus와 같이 쓴다. 없으면 놓인 부품 전체 (Build Story classic)
+   */
+  stepZoom?: number;
+  /**
    * Quick "Camera path" (편집기 D9 — 판을 올리지 않고 더한 선택 필드): 사람이 고른 시작 방향 · 높이와 끝(모델 전체 · 디테일 묶음). 있으면 사람이 손댄 컷이다.
    * 나머지 옵션은 Auto(템플릿 · 스타일이 둔 값) 그대로 두고, 평가할 때 이것을 얹는다 (camera-path steerTrack · evaluate steeredScene) — 지우면 Auto로 돌아간다.
    * 키프레임이 있으면 키프레임이 이긴다. 얹은 경로가 디테일 칸이 꺼졌거나 모델 안 · 화면 밖이면 그 컷은 Auto로 돈다
@@ -578,6 +583,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (o.push !== undefined) c.num(`${p}.cameraTrack.options.push`, o.push, { min: 0, max: 1 });
       if (o.yawOffsetDeg !== undefined) c.num(`${p}.cameraTrack.options.yawOffsetDeg`, o.yawOffsetDeg, { min: -360, max: 360 });
       if (o.stepFocus !== undefined) c.num(`${p}.cameraTrack.options.stepFocus`, o.stepFocus, { min: 0, max: 1 });
+      if (o.stepZoom !== undefined) c.num(`${p}.cameraTrack.options.stepZoom`, o.stepZoom, { min: 0, max: 1 });
       if (o.turntable !== undefined && o.turntable !== true) c.err(`${p}.cameraTrack.options.turntable`, 'type', 'expected true or nothing');
       if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
       if (o.path !== undefined && !validCameraPath(o.path)) c.err(`${p}.cameraTrack.options.path`, 'type', 'expected where the camera starts and ends');

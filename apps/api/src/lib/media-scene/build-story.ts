@@ -8,17 +8,27 @@
 //  - 이전 부품 반투명(선택): 키프레임(opacity) 한 줄 — 단계마다 키 셋. 단계가 많으면(fade.maxSteps) 끄고 이유를 보인다.
 //  - 서브모델 완성 시점에서 잠깐 멈춤(선택): 그 묶음 뒤에 아무 부품도 오지 않는 쉼. 단계 표시(선택): 묶음마다 "Step n / total" 글자 (step-number).
 import { DIRECTION_CONFIG, ENDING_CONFIG } from '../media-direction-config';
-import { STORY_CONFIG as C, STORY_SLUG } from '../media-story-config';
+import { STORY_CONFIG as C, STORY_DEFAULT_VARIANT, STORY_SLUG, STORY_VARIANTS, type StoryVariant } from '../media-story-config';
 import type { FeelSlug } from '../media-template-v3-config';
 import { isFeelSlug } from './build';
 import { type ModelInfo, type ModelInstanceInfo } from './evaluate';
 import { modelProfile } from './model-facts';
 import { motionFeel } from './motion-engine';
+import { dioramaAllocate, dioramaGroups } from './build-story-diorama';
 import { createAnimationTrack, createScene } from './ops';
-import { minSceneFrames, secondsToFrames, type AnimationTrack, type Keyframe, type MediaBackground, type ProjectDirection, type Scene } from './schema';
+import { minSceneFrames, secondsToFrames, type AnimationTrack, type Keyframe, type LightKey, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene } from './schema';
 import { stepNumberContent } from './text';
 
-export { STORY_SLUG };
+export { STORY_SLUG, STORY_VARIANTS, STORY_DEFAULT_VARIANT, type StoryVariant };
+/** 저장된 · 넘어온 Variant 이름을 읽는다: 모르는 값(다른 템플릿의 이름 · 빈 값)은 classic */
+export const storyVariantFrom = (v: unknown): StoryVariant => (v === 'diorama' ? 'diorama' : STORY_DEFAULT_VARIANT);
+/** 프로젝트가 고른 Variant (direction.motion.variant — 저장은 diorama만, 없으면 classic) */
+export const storyVariantOf = (s: { direction?: ProjectDirection } | ProjectDirection | undefined | null): StoryVariant => {
+  const d = s && 'direction' in s ? s.direction : (s as ProjectDirection | undefined | null) ?? undefined;
+  return storyVariantFrom(d?.motion?.variant);
+};
+/** Build Story의 총 길이 (초): Variant가 정한다 */
+export const storyTotalSeconds = (variant: StoryVariant): number => (variant === 'diorama' ? C.diorama.seconds.total : C.seconds.total);
 /** 이 템플릿의 부품 순서는 실제 조립 단계다 (점검 · 화면이 연출용 순서와 구별한다) */
 export const isStoryTemplate = (slug: string | null | undefined): boolean => slug === STORY_SLUG;
 /** 장면 이름 (영어 = 번역 키) */
@@ -94,8 +104,8 @@ export function storyPauses(model: ModelInfo, groups: readonly StoryGroup[]): Se
 
 // ── 장면 길이 ──
 /** 장면 길이 (프레임) [Intro, Build, Outro]: Intro는 장면 최소 길이 이상 · Outro는 엔딩 카드 목표 길이 이상 · 나머지가 Build. 아주 짧은 영상은 Intro · Outro를 줄여 Build가 장면 최소 길이를 지킨다 */
-export function storyFrames(totalFrames: number, fps: number): [number, number, number] {
-  const min = minSceneFrames(fps); const S = C.seconds;
+export function storyFrames(totalFrames: number, fps: number, variant: StoryVariant = 'classic'): [number, number, number] {
+  const min = minSceneFrames(fps); const S = variant === 'diorama' ? C.diorama.seconds : C.seconds;
   let a = Math.max(min, secondsToFrames(S.intro, fps));
   let z = Math.max(min, secondsToFrames(S.outro, fps), secondsToFrames(ENDING_CONFIG.targetSeconds, fps));
   while (totalFrames - a - z < min && (a > min || z > min)) { if (z >= a && z > min) z--; else if (a > min) a--; else z--; }
@@ -129,12 +139,13 @@ function allocate(groups: readonly StoryGroup[], total: number, minFrames: numbe
  * Build 장면의 트랙 · 시간표 · 글자. 순서는 늘 실제 단계 순서다 (model.instances의 단계) — 단계가 없는 부품은 조립에 넣지 않고 처음부터 놓여 있다 (순서를 지어내지 않는다).
  * 마지막 부품은 장면의 마지막 프레임에 놓인다 (효과음 final-click이 같은 시각 — arrivalFrames)
  */
-export function storyPlan(model: ModelInfo | null | undefined, frames: number, fps: number, o: StoryOptions, feelIn?: unknown, seed = 42, hasSteps?: boolean, idPrefix = 'scene-2'): StoryPlan {
+export function storyPlan(model: ModelInfo | null | undefined, frames: number, fps: number, o: StoryOptions, feelIn?: unknown, seed = 42, hasSteps?: boolean, idPrefix = 'scene-2', variant: StoryVariant = 'classic'): StoryPlan {
+  const dio = variant === 'diorama'; const F = dio ? C.diorama.flight : C.flight;
   const feel: FeelSlug = isFeelSlug(feelIn) ? feelIn : 'balanced'; const mf = motionFeel(feel);
   const sizeClass = model ? modelProfile(model)?.sizeClass ?? 'medium' : 'medium';
   const cap = Math.max(1, Math.floor((mf.maxMovingParts ?? 260) * C.capScale[sizeClass]));
   const mk = (id: string, p: Partial<AnimationTrack> & Pick<AnimationTrack, 'kind' | 'durationFrames'>) => createAnimationTrack({ id: `${idPrefix}-${id}`, seed, ...p });
-  const common = { kind: 'assemble' as const, unit: 'part' as const, direction: 'above' as const, distanceStuds: 400, distanceFit: C.flight.distanceFit, order: 'build-step' as const, easing: C.flight.curve, spinDeg: 0, maxMovingParts: cap };
+  const common = { kind: 'assemble' as const, unit: 'part' as const, direction: 'above' as const, distanceStuds: 400, distanceFit: F.distanceFit, order: 'build-step' as const, easing: C.flight.curve, ...(dio ? { curve: C.diorama.flight.curve } : {}), spinDeg: 0, maxMovingParts: cap };
   const steps = storySteps(model); const total = steps.length;
   const simple = !model || !storyPossible(model) || model.instances.length > C.maxTargetIds || total > C.maxTargetIds;
   if (simple) {
@@ -143,17 +154,19 @@ export function storyPlan(model: ModelInfo | null | undefined, frames: number, f
     const honest = model ? total >= 1 : hasSteps === true;
     return { groups: [], windows: [], totalSteps: total, simple: true, fadeSkipped: false, cap, labels: [], tracks: honest ? [mk('build-1', { ...common, name: 'Build up', startFrame: 0, durationFrames: Math.max(1, frames) })] : [] };
   }
-  const groups = storyGroups(model, frames / fps);
-  const pauses = o.pause ? storyPauses(model, groups) : new Set<number>();
-  const pauseF = Math.max(0, Math.round(C.pause.seconds * fps));
+  // Diorama: 서브어셈블리 단위 묶음 + 서브어셈블리가 끝난 뒤의 쉼은 늘 있다 (사람이 켜는 "서브모델 완성에서 멈춤"은 이 Variant에서는 따로 없다)
+  const dg = dio ? dioramaGroups(model, frames / fps) : null;
+  const groups = dg ? dg.groups : storyGroups(model, frames / fps);
+  const pauses = dg ? new Set(dg.ends) : o.pause ? storyPauses(model, groups) : new Set<number>();
+  const pauseF = Math.max(0, Math.round((dio ? C.diorama.rest.seconds : C.pause.seconds) * fps));
   // 멈춤이 시간을 다 먹지 않게: 묶음마다 최소 시간은 남긴다
   const minF = Math.max(2, Math.round(C.groups.minSeconds * fps));
   let pauseTotal = pauses.size * pauseF;
   while (pauseTotal > 0 && frames - pauseTotal < groups.length * minF) { pauseTotal -= pauseF; pauses.delete([...pauses].at(-1)!); }
-  const lens = allocate(groups, frames - pauseTotal, minF);
+  const lens = dio ? dioramaAllocate(groups, frames - pauseTotal, minF) : allocate(groups, frames - pauseTotal, minF);
   const windows: StoryWindow[] = []; let at = 0;
   groups.forEach((_, k) => { const pause = pauses.has(k) ? pauseF : 0; windows.push({ start: at, end: at + lens[k]!, pause }); at += lens[k]! + pause; });
-  const fl = Math.max(2, Math.round(C.flight.maxSeconds * fps));
+  const fl = Math.max(2, Math.round(F.maxSeconds * fps));
   const tracks: AnimationTrack[] = [];
   groups.forEach((g, k) => {
     const w = windows[k]!; const len = Math.min(w.end - w.start, fl);
@@ -186,27 +199,44 @@ export function storyPlan(model: ModelInfo | null | undefined, frames: number, f
 }
 
 // ── 장면 ──
-export type StoryBuild = { fps: number; totalFrames: number; background: MediaBackground; modelId: string; model: ModelInfo | null; options?: Partial<StoryOptions>; feel?: unknown; seed?: number; /** 모델 정보가 없을 때(변환 중) 파일에 실제 단계가 있다고 알려졌나 */ hasSteps?: boolean };
+export type StoryBuild = { fps: number; totalFrames: number; background: MediaBackground; modelId: string; model: ModelInfo | null; options?: Partial<StoryOptions>; feel?: unknown; seed?: number; /** 모델 정보가 없을 때(변환 중) 파일에 실제 단계가 있다고 알려졌나 */ hasSteps?: boolean; /** Variant (없으면 classic) */ variant?: StoryVariant };
 /** 이어진 턴테이블의 한 장면 카메라 옵션 (turntable.turntableOptions와 같은 식 — 초당 각도만 이 템플릿의 값) */
 export function storyCamera(span: { startFrame: number; durationFrames: number }, totalFrames: number, fps: number, followStep: boolean) {
   const w = C.camera.degPerSecond;
   return { fov: C.camera.fov, fill: C.camera.fill, margin: 1.15, turnDeg: (w * Math.max(0, span.durationFrames - 1)) / fps, yawOffsetDeg: (w * (span.startFrame - totalFrames / 2)) / fps,
     easing: 'linear' as const, elevationDeg: C.camera.elevationDeg, turntable: true as const, ...(followStep ? { stepFocus: C.camera.stepFocus } : {}) };
 }
+/**
+ * Diorama의 카메라: 영상 전체에서 한 바퀴(totalTurnDeg)를 고르게 돈다 — 첫 프레임과 끝이 같은 방위라 끝이 시작 구도로 돌아온다 (시작 방위는 영웅 각도 + startYawDeg).
+ * Build 장면은 지금 놓이는 부품을 바짝 따라간다 (stepFocus 1 · stepZoom 1 — build-follow: 가까이 → 서브어셈블리가 끝나는 쉼에서 물러남)
+ */
+export function dioramaCamera(span: { startFrame: number; durationFrames: number }, totalFrames: number, fps: number, followStep: boolean) {
+  const K = C.diorama.camera; const w = K.totalTurnDeg / (totalFrames / fps);
+  return { fov: K.fov, fill: K.fill, margin: 1.15, turnDeg: (w * Math.max(0, span.durationFrames - 1)) / fps, yawOffsetDeg: K.startYawDeg + (w * span.startFrame) / fps,
+    easing: 'linear' as const, elevationDeg: K.elevationDeg, turntable: true as const, ...(followStep ? { stepFocus: K.stepFocus, stepZoom: K.stepZoom } : {}) };
+}
+/** Diorama의 빛 키 하나 (따뜻한 낮 — 장면 셋이 같은 키라 컷에서 빛이 튀지 않는다) */
+const dioramaLightKeys = (): LightKey[] => [{ frame: 0, intensity: C.diorama.lighting.intensity, azimuthDeg: C.diorama.lighting.azimuthDeg, warmth: C.diorama.lighting.warmth }];
+/** Diorama가 구워 두는 후처리 (사람이 켠 값과 구별하려고 이것과 같으면 Variant를 바꿀 때 따라가지 않는다 — templates) */
+export const dioramaPost = (): NonNullable<ProjectSnapshot['post']> => ({ ...C.diorama.post });
 /** 이전 부품 반투명을 만들 수 있나: 단계가 fade.maxSteps 이하 (그보다 많으면 키프레임이 폭증해 만들지 않는다 — 화면이 이유를 보인다) */
 export const storyFadeAllowed = (model: ModelInfo | null | undefined): boolean => storySteps(model).length <= C.fade.maxSteps;
 
 /** 장면 셋 (Intro · Build · Outro) + 계획 (글자 · 시간표): 카메라는 모두 하나의 느린 턴테이블 (build-follow가 Build의 거리 · 바라보는 점을 맞춘다). 글자는 templates가 얹는다 */
 export function storyBuild(o: StoryBuild): { scenes: Scene[]; plan: StoryPlan } {
-  const [f0, f1, f2] = storyFrames(o.totalFrames, o.fps);
-  const environment: Scene['environment'] = { background: o.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
+  const variant = o.variant ?? 'classic'; const dio = variant === 'diorama';
+  const [f0, f1, f2] = storyFrames(o.totalFrames, o.fps, variant);
+  const environment: Scene['environment'] = dio ? { background: o.background, lighting: { preset: C.diorama.lighting.preset, intensity: C.diorama.lighting.intensity, azimuthDeg: C.diorama.lighting.azimuthDeg } }
+    : { background: o.background, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } };
   const opts: StoryOptions = { ...storyOptionsOf(undefined), ...(o.options ?? {}) };
-  const plan = storyPlan(o.model, f1, o.fps, opts, o.feel, o.seed ?? 42, o.hasSteps);
-  const base = { kind: 'model' as const, assetRefs: [o.modelId], environment, mediaMotion: null, transition: { type: 'cut' as const, durationFrames: 0 } };
-  const cam = (startFrame: number, durationFrames: number, follow: boolean) => ({ preset: 'orbit' as const, options: storyCamera({ startFrame, durationFrames }, o.totalFrames, o.fps, follow), keyframes: [] });
+  const plan = storyPlan(o.model, f1, o.fps, opts, o.feel, o.seed ?? 42, o.hasSteps, 'scene-2', variant);
+  const base = { kind: 'model' as const, assetRefs: [o.modelId], environment, mediaMotion: null, transition: { type: 'cut' as const, durationFrames: 0 }, ...(dio ? { lightKeys: dioramaLightKeys() } : {}) };
+  const cam = (startFrame: number, durationFrames: number, follow: boolean) => ({ preset: 'orbit' as const, options: (dio ? dioramaCamera : storyCamera)({ startFrame, durationFrames }, o.totalFrames, o.fps, follow), keyframes: [] });
+  // 피사계 심도는 Build 장면에만 (초점 = 카메라가 바라보는 곳 — 지금 만드는 서브어셈블리)
+  const lens = dio ? { lens: { dof: { aperture: C.diorama.lens.aperture, focus: [{ frame: 0, at: 'target' as const }] } } } : {};
   const scenes = [
     createScene({ ...base, id: 'scene-1', name: STORY_SCENE_NAMES[0], order: 0, startFrame: 0, durationFrames: f0, cameraTrack: cam(0, f0, false), animationTracks: [] }),
-    createScene({ ...base, id: 'scene-2', name: STORY_SCENE_NAMES[1], order: 1, startFrame: f0, durationFrames: f1, cameraTrack: cam(f0, f1, true), animationTracks: plan.tracks }),
+    createScene({ ...base, ...lens, id: 'scene-2', name: STORY_SCENE_NAMES[1], order: 1, startFrame: f0, durationFrames: f1, cameraTrack: cam(f0, f1, true), animationTracks: plan.tracks }),
     createScene({ ...base, id: 'scene-3', name: STORY_SCENE_NAMES[2], order: 2, startFrame: f0 + f1, durationFrames: f2, cameraTrack: cam(f0 + f1, f2, false), animationTracks: [] }),
   ];
   return { scenes, plan };

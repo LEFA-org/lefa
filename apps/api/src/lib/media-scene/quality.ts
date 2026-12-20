@@ -235,6 +235,8 @@ const modelScenes = (c: Ctx) => c.scenes.filter((sc) => sc.kind === 'model' && s
  */
 export const isFullModelShot = (sc: Scene, s?: ProjectSnapshot, bounds?: Bounds | null) => {
   if (sc.kind !== 'model') return false;
+  // Build Story · Diorama의 Build 장면은 서브어셈블리에 일부러 다가가는 컷이다 (디테일 focus처럼 모델 전체가 늘 화면 안일 필요는 없다 — 놓인 부품이 잘리지 않는 것은 build-follow가 지킨다)
+  if ((sc.cameraTrack.options.stepZoom ?? 0) > 0) return false;
   // Quick "Camera" 시점(D10)이 도는 컷: 어느 쪽이든 디테일을 고르면 디테일 컷
   const path = sc.cameraTrack.options.path;
   if (s && bounds && path && (path.start || path.end) && !sc.cameraTrack.keyframes.length && !steeredScene(s, sc, bounds).problem) return !path.start?.detail && !path.end?.detail;

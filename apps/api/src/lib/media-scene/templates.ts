@@ -10,8 +10,8 @@ import { buildLoopScenes, fitLoopMusic, loopVariantFrom, type LoopVariant } from
 import { carryCameraPaths } from './camera-path';
 import { explodedScenes, withExplodedCamera, isExplodedVariant, EXPLODED_DEFAULT_VARIANT } from './exploded';
 import { buildScenes, isBuildVariant, isFeelSlug } from './build';
-import { storyBuild, storyToSave, type StoryOptions } from './build-story';
-import { STORY_CONFIG, STORY_SLUG } from '../media-story-config';
+import { dioramaPost, storyBuild, storyToSave, storyTotalSeconds, storyVariantFrom, storyVariantOf, type StoryOptions } from './build-story';
+import { STORY_CONFIG, STORY_DEFAULT_VARIANT, STORY_SLUG, STORY_VARIANTS } from '../media-story-config';
 import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BUILD_VARIANTS } from '../media-build-config';
 import { detailEditScenes, withDetailCamera } from './detail-edit';
 import { DETAIL_CONFIG, DETAIL_SLUG } from '../media-detail-config';
@@ -246,7 +246,8 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     slug: STORY_SLUG, name: 'Build Story', tagline: 'Your real build, one step at a time.', modelInfo: true, listed: 'v3', checks: { skip: ['rhythm'] },
     description: 'Shows the finished model, then rebuilds it step by step in the real order from your file. The camera follows the part being added, calmly. You can show the step number, fade the earlier parts, or pause when a submodel is done. Only for files with build steps.',
     purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: STORY_CONFIG.seconds.total, background: 'studio_light',
-    defaults: { atmosphere: 'pure', feel: 'balanced' }, // 효과음은 꺼진 채로 시작한다 (주인 결정 2026-12-18: Cinematic · Satisfying Build · Exploded View만 켬) — 켜면 단계마다 결합음 · 마지막 딸깍(S8)
+    defaults: { atmosphere: 'pure', feel: 'balanced', variant: STORY_DEFAULT_VARIANT }, // 효과음은 꺼진 채로 시작한다 (주인 결정 2026-12-18: Cinematic · Satisfying Build · Exploded View만 켬) — 켜면 단계마다 결합음 · 마지막 딸깍(S8)
+    variants: STORY_VARIANTS.map((v) => ({ slug: v, name: v === 'diorama' ? 'Diorama' : 'Classic' })), // Classic = 지금까지의 모습 (저장하지 않는다) · Diorama = 서브어셈블리가 그 자리에서 자라는 야외 디오라마 (30초)
     scenes: [
       { name: 'Finished model', seconds: 2.5, summary: 'Shows the finished model with the work name.' },
       { name: 'Build steps', seconds: 19, summary: 'Builds it again in the real step order, with the camera on the part being added.' },
@@ -948,14 +949,18 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   } else if (slug === STORY_SLUG && modelId) {
     // Build Story (S14): 장면 셋 (Finished model · Build steps · Finished again) — 글자는 첫 장면의 작품 이름 · 마지막(엔딩 카드)의 이름 + 만든 이, 선택하면 Build 장면에 단계 표시.
     // 길이는 25초로 정해져 있다 (프로젝트의 지금 길이를 따르지 않는다). 부품 순서는 실제 단계 — 단계가 없으면 이 템플릿은 고를 수 없다 (template-state)
-    const total = secondsToFrames(STORY_CONFIG.seconds.total, fps);
-    const story = storyBuild({ fps, totalFrames: total, background: bg, modelId: modelId!, model: o.model ?? null, options: o.story, feel: o.feel, seed, hasSteps: o.hasBuildSteps });
+    const variant = storyVariantFrom(o.variant); const dio = variant === 'diorama';
+    if (dio) bg = STORY_CONFIG.diorama.background; // Diorama: 따뜻한 낮 (글자색도 이 배경에 맞춘다)
+    const total = secondsToFrames(storyTotalSeconds(variant), fps);
+    const story = storyBuild({ fps, totalFrames: total, background: bg, modelId: modelId!, model: o.model ?? null, options: o.story, feel: o.feel, seed, hasSteps: o.hasBuildSteps, variant });
+    // Diorama의 Build 장면 글자: 아래에 작은 크레딧 줄(만든 이 — 둘째 줄 자리). 위쪽 자리는 단계 표시가 쓴다 (작품 이름은 처음 · 끝 장면에 있다 — 'title'은 점검이 제목(64px 이상)으로 보므로 작은 줄에 쓰지 않는다)
+    const dioText = (): TextPlan[] => [{ binding: 'creator', slot: 'sub', from: 0.05, to: 1, rhythm: false }];
     story.scenes.forEach((scene, i, all) => plans.push({ scene, texts: i === 0 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }]
       : i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }]
-      : story.plan.labels.map((x): TextPlan => ({ binding: 'step-number', slot: 'detail', from: x.from, to: x.to, stepContent: x.content, noFade: true, rhythm: false })) }));
-    // 저장은 사람이 켠 값만 (기본 꺼짐은 적지 않는다) · Feel은 사람이 고른 값만
-    const saved = storyToSave(o.story); const motion = isFeelSlug(o.feel) ? { feel: o.feel } : null;
-    if (saved || motion) direction = { frontYawDeg: o.frontYawDeg ?? null, ...(motion ? { motion } : {}), ...(saved ? { story: saved } : {}) };
+      : [...(dio ? dioText() : []), ...story.plan.labels.map((x): TextPlan => ({ binding: 'step-number', slot: 'detail', from: x.from, to: x.to, stepContent: x.content, noFade: true, rhythm: false }))] }));
+    // 저장은 사람이 켠 값만 (기본 꺼짐은 적지 않는다) · Feel은 사람이 고른 값만 · Variant는 diorama만 (classic = 적지 않음 — 기본 모습은 예전 스냅샷과 같다)
+    const saved = storyToSave(o.story); const motion = { ...(isFeelSlug(o.feel) ? { feel: o.feel } : {}), ...(dio ? { variant } : {}) };
+    if (saved || Object.keys(motion).length) direction = { frontYawDeg: o.frontYawDeg ?? null, ...(Object.keys(motion).length ? { motion } : {}), ...(saved ? { story: saved } : {}) };
   } else if (slug === BUILD_SLUG && modelId) {
     // Satisfying Build (S10): 장면 셋 (Burst · Build · Complete) — 글자는 마지막 장면(완성 · 엔딩 카드)의 작품 이름 한 줄(+ 만든 이)뿐. 카메라는 프리셋(분해 거리만큼 물러나 맞춘다)이라 따로 굳히지 않는다
     const total = secondsToFrames(BUILD_CONFIG.seconds.total, fps); // 길이는 12초로 정해져 있다 (Infinite Loop처럼 — 프로젝트의 지금 길이를 따르지 않는다)
@@ -1085,7 +1090,7 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   // 기본(단계가 있으면 켬)과 다르게 고른 것만 남긴다 (기본은 적지 않는다 — 예전 스냅샷과 같은 모양. 그 밖은 장면이 말한다: buildFirstOf)
   if (!t.director && o.buildFirst !== undefined && o.buildFirst !== !!o.hasBuildSteps && modelId && assemblySceneOf(slug) !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, buildFirst: o.buildFirst };
   // Cinematic: Mood의 후처리 기본값(비네트 · 그레인)을 구워 둔다 — 사람이 켠 값과 구별하려고 Mood의 기본값 그대로면 템플릿을 바꿀 때 따라가지 않는다 (applyTemplate)
-  const post = slug === 'cinematic' && modelId ? cinematicPost(o.atmosphere) : null;
+  const post = slug === 'cinematic' && modelId ? cinematicPost(o.atmosphere) : slug === STORY_SLUG && modelId && storyVariantFrom(o.variant) === 'diorama' ? dioramaPost() : null; // Diorama도 가장자리 비네트를 구워 둔다
   let built: ProjectSnapshot = { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}), ...(post ? { post } : {}) };
   // Exploded View: 글자까지 놓인 스냅샷에서 카메라를 굳힌다 (Whole의 끝 · Ending의 처음 자세에 이어지고, 검사 구간에서 부품 사이로 다가간다)
   if (slug === 'exploded-view' && o.model) built = withExplodedCamera(built, o.model, modelId!);
@@ -1159,6 +1164,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   if (!poi) delete wasInput.spots;
   // 옛 템플릿은 옛 선택대로 (Build Story의 단계 표시 글자가 옛 것과 같아야 알아본다)
   if (existing.direction?.story) wasInput.story = existing.direction.story; else delete wasInput.story;
+  // Build Story의 옛 Variant도 그때 그대로 (Diorama의 Build 글자 줄이 Classic에는 없다 — 새 Variant로 만들면 옛 글자를 템플릿 것으로 알아보지 못한다)
+  if (was === STORY_SLUG) { if (existing.direction?.motion?.variant) wasInput.variant = existing.direction.motion.variant; else delete wasInput.variant; }
   const versions = sourceTemplate(was) ? [was as MediaTemplateSlug | PastSlug, ...(PAST_VERSIONS[was] ?? [])] : [];
   const before = versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wasInput, aspect: a }).snapshot, existing.aspect))));
   const texts = swapTemplateTexts(existing, before, built.snapshot);
@@ -1172,7 +1179,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const assets = [...existing.assets, ...built.snapshot.assets.filter((a) => !have.has(a.id))];
   // 사람이 고른 배경은 남긴다
   // Cinematic은 Mood가 배경을 둔다 (템플릿 정의의 배경이 아니다 — 안 그러면 Pure의 흰 배경이 사람이 고른 배경으로 남는다)
-  const templateBg = existing.templateSlug === 'cinematic' ? cinematicBackground(existing.direction?.atmosphere) : sourceTemplate(existing.templateSlug)?.background ?? null;
+  // Build Story · Diorama도 Variant가 배경을 둔다 (안 그러면 Diorama의 밝은 노랑이 사람이 고른 배경으로 남아 Classic으로 돌아가도 그대로다)
+  const templateBg = existing.templateSlug === 'cinematic' ? cinematicBackground(existing.direction?.atmosphere)
+    : existing.templateSlug === STORY_SLUG && storyVariantOf(existing) === 'diorama' ? STORY_CONFIG.diorama.background : sourceTemplate(existing.templateSlug)?.background ?? null;
   // 지운 템플릿으로 만든 옛 프로젝트를 옮겨 간 템플릿으로 다시 만들 때(모델 투어 편집 등)는 그때 배경을 사람이 고른 것처럼 남긴다 — 옛 Gallery Walk의 밝은 배경이 편집 한 번에 어두워지지 않게
   const was0Slug = existing.templateSlug ?? '';
   const sameFamily = isRetired(was0Slug) && TEMPLATE_ALIASES[was0Slug] === slug;
@@ -1193,7 +1202,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const placed: ProjectSnapshot = { ...built.snapshot, scenes, work: existing.work, assets, tracks: tracks.every((t, i) => t === existing.tracks[i]) && tracks.length === existing.tracks.length ? existing.tracks : tracks,
     ...(existing.brand !== undefined ? { brand: existing.brand } : {}), // 적용한 브랜드(글자 · 로고와 함께 남는다)
     // Cinematic이 Mood의 기본값으로 굽은 후처리는 사람이 켠 값이 아니다 — 새 템플릿(또는 새 Mood)의 것을 따른다
-    ...(existing.post && !(existing.templateSlug === 'cinematic' && sameCinematicPost(existing.post, cinematicPost(existing.direction?.atmosphere))) ? { post: existing.post } : {}), // 프레임 후처리(S6)도 남는다 (사람이 켠 값)
+    // Build Story · Diorama가 구워 둔 비네트도 같다 (Variant를 바꾸면 새 Variant의 것)
+    ...(existing.post && !(existing.templateSlug === 'cinematic' && sameCinematicPost(existing.post, cinematicPost(existing.direction?.atmosphere)))
+      && !(existing.templateSlug === STORY_SLUG && storyVariantOf(existing) === 'diorama' && sameCinematicPost(existing.post, dioramaPost())) ? { post: existing.post } : {}), // 프레임 후처리(S6)도 남는다 (사람이 켠 값)
     ...(existing.retouch ? { retouch: existing.retouch } : {}), // 이미지 보정(Retouch)도 남는다 (안전망 — 새 스냅샷을 만들 때 선택 필드가 떨어지지 않게)
     ...(existing.markers?.some((m) => m.frame < built.snapshot.durationFrames) ? { markers: existing.markers.filter((m) => m.frame < built.snapshot.durationFrames) } : {}), // 사용자 마커(나만 보는 표시)는 템플릿을 바꿔도 남는다 — 새 길이 밖의 것만 뺀다
     ...keptDirection(existing, built.snapshot) };

@@ -211,3 +211,4 @@ import { studioPartsPricing } from './ko/studio-parts-pricing'; Object.assign(ko
 import { studioPartsFewest } from './ko/studio-parts-fewest'; Object.assign(ko, studioPartsFewest); // Parts 탭 판매자 적게 사기 (D34)
 import { studioPartsPlan } from './ko/studio-parts-plan'; Object.assign(ko, studioPartsPlan); // Parts 탭 가격 계산 필터 · 줄별 새것/중고 (D37)
 import { studioPartsBuyprep } from './ko/studio-parts-buyprep'; Object.assign(ko, studioPartsBuyprep); // Parts 탭 BrickLink에서 구매 준비 (PRD S4)
+import { mediaStoryDiorama } from './ko/media-story-diorama'; Object.assign(ko, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (이름 · 안내)

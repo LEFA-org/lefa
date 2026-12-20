@@ -346,6 +346,8 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
     if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
+    // Build Story: Diorama에서 Classic으로 돌아오면 남는 게 없다 — 정면도 고르지 않았으면 direction을 지운다 (Classic은 처음부터 direction이 없었다)
+    if (slug === 'build-story') { if (!r.snapshot.direction) delete dir.motion; if (dir.frontYawDeg == null && Object.keys(dir).every((k) => k === 'frontYawDeg')) delete snapshot.direction; }
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }
   // 사람이 고른 Mood · Feel을 새 템플릿 위에 다시 입힌다. 안 골랐으면 새 템플릿이 추천한 값을 굽는다 (저장하지 않는다 — 사람이 고른 값만 저장)
