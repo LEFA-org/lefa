@@ -12,7 +12,7 @@ import { dioramaRegion, restGaps } from '../src/lib/media-scene/build-follow';
 import { contentBounds, silhouettePad } from '../src/lib/media-scene/camera';
 import { setVariant, variantOf, variantsOf } from '../src/lib/media-scene/look-motion';
 import { runQualityCheck } from '../src/lib/media-scene/quality';
-import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
+import { previewTemplateSwitchStyled, resetVariant } from '../src/lib/media-scene/style';
 
 const SLUG = 'build-story' as const;
 const C = STORY_CONFIG; const D = C.diorama;
@@ -74,6 +74,9 @@ describe('Diorama: variants and storage', () => {
     expect(variantOf(build())).toBeNull(); // 저장이 없으면 화면은 템플릿 기본(classic)을 고른 것으로 보인다
     expect(setVariant(build(), 'diorama')).toMatchObject({ ok: true }); expect(setVariant(build(), 'rain')).toEqual({ ok: false, reason: 'out-of-range' });
     expect(setVariant(dio(), null)).toMatchObject({ ok: true });
+    // classic은 저장하지 않는다 (기본 모습 = 값 없음): 직접 'classic'을 불러도 direction에 남지 않는다
+    expect(setVariant(build(), 'classic')).toMatchObject({ ok: true }); expect((setVariant(build(), 'classic') as { snapshot: ProjectSnapshot }).snapshot.direction).toBeUndefined();
+    expect((setVariant(dio(), 'classic') as { snapshot: ProjectSnapshot }).snapshot.direction?.motion?.variant).toBeUndefined();
   });
   it('validateSnapshot accepts the diorama project; a messy or oversized variant name is rejected', () => {
     for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) { const r = validateSnapshot(dio({ aspect })); expect(r.ok, JSON.stringify(r)).toBe(true); }
@@ -304,6 +307,28 @@ describe('Diorama: switching variants', () => {
     const sb = buildProjectFromTemplate('satisfying-build-v2', { aspect: '9:16', fps: 30, hasModel: true, modelAssetId: 'm', title: 'T', creator: 'C', hasBuildSteps: true, model: HOUSE, variant: 'wave' }).snapshot;
     expect(sb.direction?.motion?.variant).toBe('wave');
     const s = previewTemplateSwitchStyled(sb, SLUG, { model: HOUSE, hasBuildSteps: true }).snapshot; expect(storyVariantOf(s)).toBe('classic'); expect(s.durationFrames).toBe(750); expect(s.direction?.motion?.variant).toBeUndefined();
+  });
+});
+
+describe('Diorama: Reset in the editor', () => {
+  const opts = { model: HOUSE, hasBuildSteps: true } as const;
+  it('Reset from Diorama rebuilds the scenes as classic (length, background, vignette, lens, light), not just the chip', () => {
+    const d = previewTemplateSwitchStyled(build(), SLUG, { ...opts, variant: 'diorama' }).snapshot; expect(d.durationFrames).toBe(900);
+    const r = resetVariant(d, opts); expect(r.ok).toBe(true); const c = (r as { snapshot: ProjectSnapshot }).snapshot;
+    expect(storyVariantOf(c)).toBe('classic'); expect(c.durationFrames).toBe(750); expect(c.post).toBeUndefined();
+    expect(scenesOf(c).every((x) => x.environment.background === 'studio_light' && x.lens === undefined && x.lightKeys === undefined && x.cameraTrack.options.stepZoom === undefined)).toBe(true);
+    expect(diff(c, previewTemplateSwitchStyled(build(), SLUG, { ...opts, variant: 'classic' }).snapshot)).toEqual([]);
+    expect(validateSnapshot(c).ok).toBe(true);
+  });
+  it('keeps the person\'s step-number choice when resetting the variant', () => {
+    const d = previewTemplateSwitchStyled(build(), SLUG, { ...opts, variant: 'diorama', story: { stepLabel: true } }).snapshot;
+    const c = (resetVariant(d, opts) as { snapshot: ProjectSnapshot }).snapshot; expect(storyVariantOf(c)).toBe('classic'); expect(c.direction?.story).toEqual({ stepLabel: true }); expect(texts(c, 'step-number').length).toBeGreaterThan(0);
+  });
+  it('classic and other templates reset exactly as before (setVariant(null))', () => {
+    const c = build(); expect(JSON.stringify((resetVariant(c, opts) as { snapshot: ProjectSnapshot }).snapshot)).toBe(JSON.stringify((setVariant(c, null) as { snapshot: ProjectSnapshot }).snapshot));
+    const sb = buildProjectFromTemplate('satisfying-build-v2', { aspect: '9:16', fps: 30, hasModel: true, modelAssetId: 'm', title: 'T', creator: 'C', hasBuildSteps: true, model: HOUSE, variant: 'wave' }).snapshot;
+    expect(sb.direction?.motion?.variant).toBe('wave');
+    expect(JSON.stringify((resetVariant(sb, opts) as { snapshot: ProjectSnapshot }).snapshot)).toBe(JSON.stringify((setVariant(sb, null) as { snapshot: ProjectSnapshot }).snapshot));
   });
 });
 

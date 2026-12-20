@@ -7,7 +7,7 @@ import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, TITLE_CONFIG
 import { previewTemplateSwitch, retimeClips } from '../media-quick';
 import { sceneTextBoxes, type ModelInfo } from './evaluate';
 import type { TourOptions } from './director';
-import type { StoryOptions } from './build-story';
+import { storyVariantOf, type StoryOptions } from './build-story';
 import type { DirectorSpot } from './director-data';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
 import { setSceneDuration, type OpResult } from './ops';
@@ -356,6 +356,15 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   const variant = snapshot.direction?.motion?.variant;
   if (variant && !(slug !== 'blank' && (findTemplate(slug)?.variants ?? []).some((v) => v.slug === variant))) { const x = setVariant(snapshot, null, true); if (x.ok) snapshot = x.snapshot; }
   return { ...r, snapshot, style };
+}
+
+/**
+ * 편집기 Motion의 Reset에서 Variant를 템플릿 기본으로: 보통은 저장한 값만 지운다(setVariant null).
+ * Build Story의 Diorama는 길이 · 배경 · 비네트 · 카메라까지 장면에 구워져 있어서, Classic 템플릿으로 장면을 다시 짠다 (Variant 칩과 같은 경로 — 사람이 고른 단계 표시 · Style은 그대로)
+ */
+export function resetVariant(s: ProjectSnapshot, o: { hasBuildSteps?: boolean; model?: ModelInfo | null }): OpResult {
+  if (s.templateSlug === 'build-story' && storyVariantOf(s) === 'diorama') return { ok: true, snapshot: previewTemplateSwitchStyled(s, 'build-story', { ...o, variant: 'classic' }).snapshot };
+  return setVariant(s, null);
 }
 
 /**
