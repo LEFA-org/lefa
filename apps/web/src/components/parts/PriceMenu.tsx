@@ -8,7 +8,7 @@ import { PRICE_BASES, PRICE_BASIS, type PriceBasis } from '@api/lib/parts/estima
 import type { PartCondition } from '@lefa/db';
 import '@/styles/parts-price.css';
 
-// Parts 탭 필터 줄 오른쪽의 "가격 계산 · {기준} · {상태}" 버튼 (D37 A안). 누르면 팝오버(760px 이하는 아래에서 올라오는 시트)가 열리고
+// Parts 탭 가격 요약 안의 "{기준} · {상태} · 개별 설정 N종" 칩 (D37 A안 → D38: 요약 안으로). 누르면 팝오버(760px 이하는 아래에서 올라오는 시트)가 열리고
 // 안에 "가격 기준 ⓘ [평균 | 최저가]"와 "상태 [새것 | 중고]" 라디오가 있다 — 적용 버튼 없이 바로 반영된다.
 // 기준은 주소(?basis=lowest)에 담아 서버가 그 기준으로 다시 계산하고(#281 호환), 상태는 작품에 저장한다(setAllPartConditions).
 // 기본값(평균 · 새것)에서 벗어나면 버튼 모서리에 주황 점 — 색만으로 전하지 않도록 버튼 글자에 기준 · 상태가 함께 보인다.
@@ -145,7 +145,7 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
     <div ref={wrap} className="lf-pp__menu">
       <button ref={btn} type="button" className="lf-pp__trigger" aria-haspopup="dialog" aria-expanded={open} aria-controls={`${uid}-panel`} data-changed={changed || undefined} data-testid="price-menu" onClick={() => (open ? close() : setOpen(true))}>
         <Calculator size={16} aria-hidden />
-        <span className="lf-pp__triggertext">{t('Pricing · {basis} · {state}', { basis: basisName(basis), state: stateName(state) })}</span>
+        <span className="lf-pp__triggertext">{[basisName(basis), stateName(state), picked > 0 && t('{n} custom', { n: t.num(picked) })].filter(Boolean).join(' · ')}</span>
         <ChevronDown size={16} aria-hidden className="lf-pp__triggerchev" />
         {changed && <span className="lf-pp__dot" aria-hidden />}
       </button>

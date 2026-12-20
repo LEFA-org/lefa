@@ -6,7 +6,7 @@ import { Button, useToast } from 'ultima-ds';
 type Result = { ok?: boolean; error?: string; message?: string } | undefined | void;
 
 // 서버 액션 하나를 부르는 버튼. 결과는 토스트로
-export function ActionButton({ action, children, variant = 'secondary', size = 'sm', icon, confirm }: { action: () => Promise<Result>; children: ReactNode; variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft'; size?: 'sm' | 'md'; icon?: ReactNode; confirm?: string }) {
+export function ActionButton({ action, children, variant = 'secondary', size = 'sm', icon, confirm }: { action: () => Promise<Result>; children: ReactNode; variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft'; size?: 'sm' | 'md' | 'lg'; icon?: ReactNode; confirm?: string }) {
   const [pending, start] = useTransition(); const ask = useConfirm(); const { toast } = useToast(); const router = useRouter();
   return (
     <Button variant={variant} size={size} leadingIcon={icon} loading={pending} onClick={async () => {
