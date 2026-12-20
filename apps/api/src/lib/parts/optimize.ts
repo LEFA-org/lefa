@@ -513,22 +513,23 @@ export type PlanItem = { itemId: string; color: number | null; qty: number; cond
  * 수량은 모자라도 줄이지 않는다(buy.qty 그대로). 같은 품목 · 색 · 상태는 한 줄로 합친다 (보이는 자리 + 안 보이는 자리). maxPrice: 기본 꺼짐 — 상한가를 넣을 때만 값이 나간다
  */
 export function planItems(plan: Plan, which: 'all' | 'rare' | 'rest' = 'all', opts: { maxPrice?: boolean } = {}): PlanItem[] {
-  const hard = (b: Buy) => b.rarity === 'rare' || b.rarity === 'unavailable' || b.rarity === 'scarce';
-  const out = new Map<string, PlanItem>();
+  // 같은 품목 · 색 · 상태로 먼저 합친 뒤, 합친 수량으로 한 번만 희소도를 가른다 (보이는 자리와 숨은 자리가 다른 파일로 갈라지지 않게)
+  type G = PlanItem & { supply: number | null; lots: number; worst: Rarity };
+  const out = new Map<string, G>();
   for (const l of plan.lines) for (const b of l.buys) {
-    if (which !== 'all' && (which === 'rare') !== hard(b)) continue;
     const condition = b.condition === 'N' ? 'new' as const : b.condition === 'U' ? 'used' as const : 'any' as const;
     const remarks = [`LEFA: LDraw ${l.part}/${l.color}`, ...b.reasons.map((r) => r.text)].join(' · ').slice(0, 250);
     const maxPrice = opts.maxPrice ? b.maxPrice : null;
     const k = `${b.itemId.toLowerCase()}:${b.blColor}:${condition}`; const had = out.get(k);
-    if (had) { had.qty += b.qty; if (maxPrice !== null) had.maxPrice = Math.max(had.maxPrice ?? 0, maxPrice); } else out.set(k, { itemId: b.itemId, color: b.blColor, qty: b.qty, condition, maxPrice, remarks });
+    if (had) { had.qty += b.qty; if (maxPrice !== null) had.maxPrice = Math.max(had.maxPrice ?? 0, maxPrice); if (b.rarity === 'unavailable') had.worst = 'unavailable'; }
+    else out.set(k, { itemId: b.itemId, color: b.blColor, qty: b.qty, condition, maxPrice, remarks, supply: b.supply, lots: b.lots ?? 0, worst: b.rarity });
   }
-  return [...out.values()];
+  const hard = (g: G) => { const r = g.supply === null ? g.worst : g.worst === 'unavailable' ? 'unavailable' : rarityOf({ unit: 0, min: null, qty: g.supply, lots: g.lots }, g.qty); return r === 'rare' || r === 'unavailable' || r === 'scarce'; };
+  return [...out.values()].filter((g) => which === 'all' || (which === 'rare') === hard(g)).map(({ supply: _s, lots: _l, worst: _w, ...item }) => item);
 }
-
 const countOf = (items: PlanItem[]) => ({ items: items.length, qty: items.reduce((n, i) => n + i.qty, 0) });
 /**
- * 내보내기 파일 대조 (다운로드 전): 전체 · 희귀 · 나머지의 품목 수와 총수량, 희귀 + 나머지가 전체와 같은지(overlap은 같은 품목 · 색 · 상태가 두 파일에 다 있는 수 — 있어도 수량 합은 맞다).
+ * 내보내기 파일 대조 (다운로드 전): 전체 · 희귀 · 나머지의 품목 수와 총수량, 희귀 + 나머지가 전체와 같은지(overlap은 같은 품목 · 색 · 상태가 두 파일에 다 있는 수 — 늘 0이어야 한다).
  * 두 파일을 함께 가져오면서 전체 파일도 가져오면 수량이 두 번 들어간다 — 화면이 그 안내를 보인다
  */
 export function planFileSummary(plan: Plan) {

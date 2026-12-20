@@ -136,6 +136,14 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     expect(await act.setWorkPriceBasis(project, 'lowest')).toMatchObject({ ok: true });
   });
 
+  it('received pieces are not counted as mine: full = required − received', async () => {
+    const listId = await makeList();
+    await db.update(t.wantedLines).set({ received: 2 }).where(o.and(o.eq(t.wantedLines.listId, listId), o.eq(t.wantedLines.part, '3001')));
+    const snap = await (await import('../src/lib/parts/snapshot')).currentSnapshot(listId, guest);
+    // 필요 10, 내 부품 4 → 목록 6, 이미 받은 2 → 남은 4. 다시 세는 "원래 수량"은 10이 아니라 8 (받은 2는 이미 산 것)
+    expect(snap.lines.find((l) => l.part === '3001')).toMatchObject({ qty: 4, full: 8 });
+  });
+
   it('works made before the basis was saved open on average, new ones on the default', async () => {
     const [legacy] = await db.insert(t.projects).values({ ownerId: maker, slug: `inh-old-${stamp}`, title: 'Old', permissions: t.DEFAULT_PERMISSIONS }).returning();
     expect((await checks.pricePlanOf(legacy!.id)).basis).toBe((await import('../src/lib/parts/estimate-basis-config')).PRICE_BASIS.default);

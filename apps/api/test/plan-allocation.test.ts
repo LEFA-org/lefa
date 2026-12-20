@@ -2,7 +2,7 @@
 // 부품 하나를 사는 가장 싼 방법: 수량이 충분하면(qty ≥ need) 단일 후보도 충족, 둘 다 허용이면 두 목록을 합쳐 싼 값부터 채운다
 import { describe, expect, it } from 'vitest';
 import type { Catalog } from '@lefa/pipeline/catalog';
-import { DEFAULT_PREFS, enoughOf, marketNeeds, optimize, planItems, type Market, type PlanInput, type Quote } from '../src/lib/parts/optimize';
+import { DEFAULT_PREFS, enoughOf, marketNeeds, optimize, planFileSummary, planItems, type Market, type PlanInput, type Quote } from '../src/lib/parts/optimize';
 
 const cat: Catalog = {
   builtAt: '', colors: { 0: ['Black', '#000000'], 4: ['Red', '#FF0000'], 1: ['Blue', '#0000FF'] },
@@ -125,5 +125,28 @@ describe('T05 · a list that already subtracted my parts', () => {
   it('an older list without the original quantity behaves as before', () => {
     const l = optimize(input({ lines: [line(70)], owned, demand, ownedSubtracted: true }), m).lines[0]!;
     expect([l.need, l.ownSame, l.buys.reduce((s, b) => s + b.qty, 0)]).toEqual([70, 0, 70]);
+  });
+});
+
+describe('T10 · the two purchase files never share an item (rare + rest = whole, no overlap)', () => {
+  // 3001 새것 재고 120개: 보이는 98 + 숨은 2를 합친 100개로 한 번만 가른다 (슬롯별로 가르면 98은 희귀, 2는 나머지로 갈라진다)
+  const m = market({ '3069b:5:N': [10, 120, 20, [[120, 10]]] });
+  it('a visible and a hidden slot of the same item go to one file', () => {
+    const p = optimize(input({ prefs: { ...DEFAULT_PREFS, visible: 'new' }, lines: [line(100, { bl: { itemId: '3069b', color: 5 } })], usage: new Map([['3069b:4', { total: 100, hidden: 2 }]]) }), m);
+    expect(p.lines[0]!.buys.length).toBeGreaterThan(1); // 보이는 자리와 숨은 자리가 따로 살 줄로 나뉜다
+    const whole = planItems(p, 'all'); const rare = planItems(p, 'rare'); const rest = planItems(p, 'rest');
+    expect(whole).toHaveLength(1);
+    expect(rare.length + rest.length).toBe(1);
+    expect([...rare, ...rest].reduce((n, i) => n + i.qty, 0)).toBe(whole[0]!.qty);
+    expect(planFileSummary(p)).toMatchObject({ overlap: 0, splitMatches: true });
+  });
+});
+
+describe('T05 · pieces I already received are not mine', () => {
+  it('qty 7 of full 12 with 3 already received (full = 9): turning my parts off buys 9, not 12, and owned stays 5', () => {
+    const l = optimize(input({ lines: [line(4, { full: 9 })], owned: [{ part: '3069b', color: 4, qty: 5 }], demand: new Map([['3069b:4', 9]]), ownedSubtracted: true }), market({ '3069b:5:N': [10, 5000, 50] })).lines[0]!;
+    expect([l.need, l.ownSame, l.buys.reduce((s, b) => s + b.qty, 0)]).toEqual([9, 5, 4]);
+    const off = optimize(input({ lines: [line(4, { full: 9 })], owned: [{ part: '3069b', color: 4, qty: 5 }], demand: new Map([['3069b:4', 9]]), ownedSubtracted: true, prefs: { ...DEFAULT_PREFS, useMyParts: false } }), market({ '3069b:5:N': [10, 5000, 50] })).lines[0]!;
+    expect(off.buys.reduce((s, b) => s + b.qty, 0)).toBe(9);
   });
 });

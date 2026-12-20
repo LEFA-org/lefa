@@ -40,7 +40,7 @@ export async function currentSnapshot(listId: string, ownerId: string): Promise<
     if (x.left) { if (x.qty > 0) left.push({ part: r.part, color: r.color, qty: x.qty, why: x.left }); continue; }
     // Studio에서 이어 받은 것: 줄의 새것/중고 · 확인한 번호 · 색 · 원래 필요한 수량. 사용자가 이 목록에서 직접 고친 조건 · 수량이 먼저다 (옛 목록은 아무것도 없다)
     lines.push({ part: r.part, color: r.color, qty: x.qty, cond: x.cond ?? r.cond ?? null,
-      ...(r.blItem ? { bl: { itemId: r.blItem, color: r.blColor } } : {}), ...(r.required != null && e?.qty == null && r.required > x.qty ? { full: r.required } : {}) });
+      ...(r.blItem ? { bl: { itemId: r.blItem, color: r.blColor } } : {}), ...(r.required != null && e?.qty == null && r.required - r.received > x.qty ? { full: r.required - r.received } : {}) }); // 받은 수량은 이미 산 것: 내 부품으로 세지 않는다
   }
   const order = (a: { part: string; color: number }, b: { part: string; color: number }) => a.part.localeCompare(b.part) || a.color - b.color;
   lines.sort(order); left.sort(order);
