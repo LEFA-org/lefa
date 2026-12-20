@@ -157,7 +157,7 @@ export type ApproachReq = {
   /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
 };
 /** dir = 쓸 방향, arc = 호의 부푸는 정도에 곱할 비율 (1 = 그대로, 0 = 직선) */
-export type Approach = { dir: Vec3; arc: number };
+export type Approach = { dir: Vec3; arc: number; /** 어느 방향도 막혀 날아오지 않는다 — 제자리에서 나타난다 (offset 0 · 투명 → 불투명) */ inplace?: true };
 
 /**
  * 부품마다 방향 · 호 정도를 고른다. ord: 인스턴스마다 도착 순서 (처음부터 놓인 것 −1, 장면에서 늘 가려진 것 Infinity). 반환은 reqs와 같은 순서 —
@@ -202,6 +202,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       }
     }
     if (stats) { if (bestScore > 0) stats.blocked++; else if (best === r.dir) stats.keptUserDir++; else stats.rerouted++; }
+    if (bestScore > C.inplace.blockedMm) return { dir: r.dir, arc: 0, inplace: true as const };
     return best === r.dir && arc === 1 ? null : { dir: best, arc };
   });
   if (stats) stats.boxTests = C.budget.boxTests - ctx.left;
