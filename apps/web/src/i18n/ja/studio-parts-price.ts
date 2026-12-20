@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const studioPartsPrice: Catalog = {
-  'Calculate prices': '価格を計算する',
+  'Calculate prices': '価格を計算',
   'Calculate again': '再計算',
   'Looking up…': '調べています…',
   'Looking up prices…': '価格を調べています…',

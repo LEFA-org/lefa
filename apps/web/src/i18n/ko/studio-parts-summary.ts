@@ -1,0 +1,50 @@
+// Studio 부품 탭 S1 (D38): 가격 요약 한 장 · 확인할 항목 한 줄 · 표(부품 · 색상 · 필요 수량 · 단가 · 소계 · 상태) · 줄 펼침
+import type { Catalog } from '..';
+
+export const studioPartsSummary: Catalog = {
+  // 가격 요약
+  'Parts price for the whole work': '전체 예상 부품가',
+  'How it’s calculated': '계산 기준',
+  'Shipping not included': '배송비 별도',
+  'Prices as of {time} · reference rate $1 = ₩{rate}': '시세 {time} 기준 · 참고 환율 1달러 = {rate}원',
+  'Recalculate': '다시 계산',
+  'See my purchase cost': '내 구매 비용 보기',
+  'Prices checked {n}/{m} pieces · {k}/{kk} kinds': '가격 확인 {n}/{m}개 · {k}/{kk}종',
+  'Checking · {n}/{m} kinds': '가격 확인 중 · {n}/{m}종',
+  'Checking {n}/{m} kinds': '계산 중 {n}/{m}종',
+  'Checking prices…': '가격을 확인하는 중이에요',
+  'You can leave this page. Results already checked are kept.': '다른 화면으로 가도 돼요. 확인한 가격은 그대로 남아요.',
+  'No price yet': '아직 가격이 없어요',
+  '{n} custom': '개별 설정 {n}종',
+  // 머리글 · 확인할 항목 · 칩 · 정렬
+  'Version {v} · synced {date} · {pieces} · {unique}': '버전 {v} · {date} 동기화 · {pieces} · {unique}',
+  'Version {v} · uploaded {date} · {pieces} · {unique}': '버전 {v} · {date} 올림 · {pieces} · {unique}',
+  '{n} kinds': '{n}종',
+  'Parts to check': '확인할 부품',
+  '1 kind needs a number or colour check': '번호·색을 확인할 부품이 1종 있어요',
+  '{n} kinds need a number or colour check': '번호·색을 확인할 부품이 {n}종 있어요',
+  'Review|parts': '확인하기',
+  'Own choice': '개별 설정',
+  'Unconfirmed': '미확인',
+  'Unresolved first, then subtotal': '미해결 먼저, 소계 높은 순',
+  'Highest subtotal first': '소계 높은 순',
+  // 표
+  'Colour|parts table': '색상',
+  'Qty|parts table': '필요 수량',
+  'Subtotal|parts table': '소계',
+  'Check number': '번호 확인',
+  'Check colour': '색 확인',
+  'Checking…|price': '조회 중',
+  '{cond} · own choice': '{cond} · 개별',
+  'Shipping, fees and tax are not included. Each price is the subtotal divided by the quantity.': '배송비, 수수료, 세금은 포함하지 않았어요. 단가는 소계를 수량으로 나눈 값이에요.',
+  // 줄 펼침
+  'Original number': '원본 번호',
+  'Matched on BrickLink': 'BrickLink에서 맞춘 부품',
+  'Linked automatically': '자동 연결',
+  'That’s right': '맞아요',
+  'Change|fix': '고치기',
+  'Compare for this line only': '이 줄만 비교해 봐요',
+  '/pc': '/개',
+  'Subtotal {amount}': '소계 {amount}',
+  'Picking Used here is saved as an own choice. If a number or colour is wrong, use Change.': '여기서 중고를 고르면 이 줄만의 개별 설정으로 저장돼요. 번호나 색이 틀렸다면 ‘고치기’로 바꿔요.',
+};
