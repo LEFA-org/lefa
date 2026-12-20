@@ -26,17 +26,17 @@ export default {
 
     const open = async (page, q = '') => { await page.goto(`${editor}?tab=parts${q}`, { waitUntil: 'networkidle' }); await page.waitForSelector('html[data-hydrated]', { state: 'attached' }); return page.locator('#se-panel-parts'); };
     const panel = await open(p);
-    const strip = panel.getByRole('region', { name: 'Estimated cost' });
-    const calc = strip.getByRole('button', { name: /^Calculate (prices|again)$/ });
+    const strip = panel.getByRole('region', { name: 'Parts price for the whole work' });
+    const calc = strip.getByRole('button', { name: /^(Calculate prices|Recalculate)$/ });
     await calc.waitFor({ timeout: 8000 }); await calc.click();
     await strip.and(p.locator('[aria-busy=false]')).waitFor({ timeout: 30000 });
-    await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor({ timeout: 20000 });
+    await strip.getByText(/\$\d/).first().waitFor({ timeout: 20000 });
     await open(p);
 
     const menu = panel.getByTestId('price-menu');
     const pop = p.getByRole('dialog', { name: 'Pricing' });
     const table = panel.getByRole('table', { name: 'Parts list' });
-    const amount = async () => { await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor(); const m = /(?:About|Confirmed so far:) \$([\d,.]+)/.exec(await strip.innerText()); return Number((m?.[1] ?? 'NaN').replace(/,/g, '')); }; // 일부만 확인한 금액이면 "Confirmed so far"
+    const amount = async () => { const tot = strip.getByTestId('price-total').or(strip.getByTestId('price-confirmed')).first(); await tot.waitFor(); const m = /\$([\d,.]+)/.exec(await tot.innerText()); return Number((m?.[1] ?? 'NaN').replace(/,/g, '')); }; // 일부만 확인한 금액이면 "Confirmed so far"
     const rowOf = (text) => table.locator('tbody tr:not(.lf-pp__open)', { hasText: text });
 
     // 1. 버튼: 필터 줄 오른쪽, 정렬 옆. 기본은 평균 · 새것이라 점이 없다. 가격 띠에는 기준 칩이 없다
@@ -44,7 +44,7 @@ export default {
     expect(/Average/.test(await menu.innerText()) && /New/.test(await menu.innerText()), `the price button reads “${await menu.innerText()}”`);
     expect(!(await menu.locator('.lf-pp__dot').count()), 'the default shows the changed dot');
     expect(!(await strip.getByRole('group', { name: 'Price basis' }).count()), 'the price strip still has the basis chips');
-    expect(await panel.locator('.lf-pp__ctl').evaluate((el, id) => !!el.querySelector('select') && !!el.querySelector(`[data-testid=${id}]`), 'price-menu'), 'the sort box and the price button are not side by side');
+    expect(await menu.evaluate((el) => !!el.closest('.lf-ps')) && await panel.locator('.lf-pp__bar select').count() === 1, 'the price button is not a chip inside the price summary, or the sort box is not in the filter row');
     expect(!(await strip.getByText(/priced at the average|priced as new/).count()), 'the strip warns before anything is switched');
     await shot(p, 'default');
 
@@ -78,7 +78,7 @@ export default {
     await menu.getByText('Used').waitFor({ timeout: 30000 });
     await p.waitForFunction(() => !document.querySelector('[data-testid=price-menu-panel] [role=status]'), null, { timeout: 30000 });
     await p.keyboard.press('Escape');
-    await strip.getByText(/(About|Confirmed so far:) \$/).first().waitFor();
+    await strip.getByText(/\$\d/).first().waitFor();
     const lowUsed = await amount(); expect(lowUsed < lowNew, `used $${lowUsed} is not below new $${lowNew}`);
     await open(p, '&basis=lowest');
     expect(/Parts price by quantity/.test(await menu.innerText()) && /Used/.test(await menu.innerText()), `after a reload the button reads “${await menu.innerText()}”`);
@@ -133,10 +133,15 @@ export default {
     expect(/^Prices confirmed: [\d,]+\/[\d,]+ pieces$/.test(await strip.getByTestId('price-partial').innerText()), `the strip says “${await strip.getByTestId('price-partial').innerText()}”`);
     expect(/Short on stock: [\d,]+ pieces/.test(await strip.getByTestId('price-missing').innerText()), `the strip says “${await strip.getByTestId('price-missing').innerText()}”`);
     expect(!(await strip.getByText(/^About \$/).count()), 'the strip shows a finished total while pieces are unconfirmed');
-    const orange = table.locator('tbody tr:not(.lf-pp__open)', { has: p.getByTestId('mark-partial') }).first();
+    const orange = table.locator('tbody tr:not(.lf-pp__open)', { has: p.locator('[data-testid=mark-short], [data-testid=mark-partial]') }).first();
     await orange.waitFor(); await orange.getByRole('button', { name: /^Show details for / }).click();
-    const short = table.locator('tr.lf-pp__open').getByTestId('line-short'); await short.waitFor();
-    expect(/need 700/.test(await short.innerText()), `the shortage note is “${await short.innerText()}”`);
+    const short = table.locator('tr.lf-pp__open').getByTestId('status-short'); await short.waitFor();
+    expect(/of the 700 needed/.test(await short.innerText()), `the shortage note is “${await short.innerText()}”`);
+    // 부분 줄의 비교 카드: 확인된 수량만의 평균에 전량을 곱한 소계를 만들지 않는다 (표의 소계와 같은 값만, 아니면 —)
+    const subs = await table.locator('tr.lf-pp__open .lf-pp__picksub').allInnerTexts();
+    expect(subs.length === 2 && subs.every((x) => /^Subtotal —$/.test(x.trim()) || x.trim() === 'Subtotal —'), `the compare cards show subtotals for a short line: ${JSON.stringify(subs)}`);
+    expect(!(await strip.getByTestId('price-total').count()), 'the strip shows a finished total while the line is short');
+    expect(/\$\d/.test(await strip.getByTestId('price-confirmed').innerText()), 'the confirmed-so-far amount is missing');
     await shot(p, 'shortage');
     // 평균 기준에서는 평균으로 이어 채운 줄이 없다 — 있는 재고만큼은 평균 단가로 쳐서 "평균가 기준 추정"으로 보인다
     await open(p);
@@ -159,7 +164,7 @@ export default {
       await scan('closed');
       await q.getByTestId('price-menu').click(); await q.getByRole('dialog', { name: 'Pricing' }).waitFor(); await q.getByTestId('price-basis-help').click(); await scan('popover');
       await shot(q, `popover-${theme}`); await q.keyboard.press('Escape');
-      await q.locator('#se-panel-parts tbody tr:not(.lf-pp__open)', { has: q.getByTestId('mark-partial') }).first().getByRole('button', { name: /^Show details for / }).click();
+      await q.locator('#se-panel-parts tbody tr:not(.lf-pp__open)', { has: q.locator('[data-testid=mark-short], [data-testid=mark-partial]') }).first().getByRole('button', { name: /^Show details for / }).click();
       await q.locator('#se-panel-parts tr.lf-pp__open [data-testid=line-plan]').waitFor(); await scan('line open'); await shot(q, `row-${theme}`);
       await c.close();
     }

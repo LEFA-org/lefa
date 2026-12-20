@@ -85,6 +85,20 @@ describe.skipIf(!url)('estimate allocation', () => {
     expect(isStaleReply(base, await hash('average'))).toBe(true); expect(isStaleReply(base, base)).toBe(false);
   });
 
+  it('T11b: a quote refreshing while a calculation runs moves the input hash but not the selection hash — only the selection hash may decide a reply is stale', async () => {
+    const { isStaleReply } = await import('../../web/src/components/plan/coverage');
+    await put('T1', { unit: 0.3, min: 0.1, qty: 500, lots: 2, ladder: [[10, 0.1], [20, 0.2]] });
+    const calc = async (basis: 'average' | 'lowest' = 'lowest', cond?: 'used') => (await est.quickEstimateRows([line(5, 'T1', 5, cond)], 'USD', basis)).estimate.calc;
+    const before = await calc();
+    await db.update(t.marketQuotes).set({ fetchedAt: new Date(Date.now() + 60_000) }).where((await import('drizzle-orm')).eq(t.marketQuotes.source, 'fake'));
+    const after = await calc();
+    expect(after.inputHash).not.toBe(before.inputHash); // 시세 시각이 입력 해시에 들어간다
+    expect(after.selectionHash).toBe(before.selectionHash); // 고른 것(기준 · 상태 · 줄)은 그대로
+    expect(isStaleReply(before.selectionHash, after.selectionHash)).toBe(false); // 폴링 중 시세가 채워져도 응답을 버리지 않는다
+    expect((await calc('average')).selectionHash).not.toBe(before.selectionHash);
+    expect((await calc('lowest', 'used')).selectionHash).not.toBe(before.selectionHash);
+  });
+
   it('T12: everything owned is 0 and “nothing to buy”; nothing looked up is no total and unconfirmed — the two are never shown the same way', async () => {
     const owned = await est.quickEstimateRows([], 'USD', 'lowest', { ownedQty: 12 });
     expect(owned.estimate.calc).toMatchObject({ buyQty: 0, ownedQty: 12, requiredQty: 12, unpricedQty: 0, fullPartsTotal: 0, pricedSubtotal: 0 });

@@ -1,0 +1,45 @@
+/* Studio 부품 탭 가격 요약 한 장 (D38 S1): 위 줄(금액 · 주 버튼) → 구분선 → 칩 줄(범위 · 기준) → 안내. 크기는 Studio의 체계 그대로 */
+.lf-ps { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); min-width: 0; }
+:lang(ko) .lf-ps { word-break: keep-all; }
+.lf-ps__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.lf-ps__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.lf-ps__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.lf-ps__head h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-text-secondary); }
+.lf-ps__link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px; margin: 0 -4px; border: 0; border-radius: 6px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 12px; line-height: 16px; cursor: pointer; }
+.lf-ps__link:hover:not(:disabled) { color: var(--color-text-primary); }
+.lf-ps__link:disabled { opacity: .5; cursor: default; }
+.lf-ps__link:focus-visible, .lf-ps__chip:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-ps__row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.lf-ps__amount { font-size: 32px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-ps__amount--soft { font-size: 28px; line-height: 36px; color: var(--color-text-secondary); font-weight: 500; }
+.lf-ps__amount--partial { font-size: 24px; line-height: 32px; }
+.lf-ps__ship { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-ps__sub { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__stamp { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__bar { display: block; width: min(520px, 100%); height: 6px; margin-top: 8px; border-radius: 3px; background: var(--color-bg-surface-3); overflow: hidden; }
+.lf-ps__bar > span { display: block; height: 100%; border-radius: 3px; background: var(--color-brand-fg); transition: width .4s ease; }
+.lf-ps__cta { flex: none; display: flex; }
+.lf-ps__chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
+.lf-ps__chip { display: inline-flex; align-items: center; gap: 8px; height: 44px; max-width: 100%; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border-default); background: var(--color-bg-field, var(--color-bg-surface-1)); color: inherit; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer; }
+.lf-ps__chip:hover { border-color: var(--color-border-hover, var(--color-border-strong)); }
+.lf-ps__chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-ps__chip > svg { flex: none; color: var(--color-text-secondary); }
+.lf-ps__chip[data-tone="ok"] > svg:first-child { color: var(--color-feedback-success); }
+.lf-ps__chip[data-tone="warn"] > svg:first-child { color: var(--color-feedback-warning); }
+.lf-ps__spin { animation: lf-ps-spin 1s linear infinite; }
+@keyframes lf-ps-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lf-ps__spin { animation: none; } .lf-ps__bar > span { transition: none; } }
+.lf-ps__notes { display: flex; flex-direction: column; gap: 8px; }
+/* 기준 칩(D37 팝오버)은 같은 높이, 팝오버는 칩의 왼쪽 끝에 맞춘다 */
+.lf-ps .lf-pp__menu { flex: none; max-width: 100%; }
+.lf-ps .lf-pp__trigger { height: 44px; }
+@media (min-width: 761px) { .lf-ps .lf-pp__pop { left: 0; right: auto; } }
+@media (max-width: 760px) {
+  .lf-ps { padding: 16px; gap: 12px; }
+  .lf-ps__top { flex-direction: column; align-items: stretch; gap: 12px; }
+  .lf-ps__cta > * { width: 100%; }
+  .lf-ps__chips { flex-direction: column; align-items: stretch; }
+  .lf-ps__chip, .lf-ps .lf-pp__menu, .lf-ps .lf-pp__trigger { width: 100%; }
+  .lf-ps__link { min-height: 44px; }
+  .lf-ps__stamp { flex-direction: column; align-items: flex-start; gap: 0; }
+}

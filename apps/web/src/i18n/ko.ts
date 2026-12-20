@@ -210,5 +210,7 @@ import { studioPartsBasis } from './ko/studio-parts-basis'; Object.assign(ko, st
 import { studioPartsPricing } from './ko/studio-parts-pricing'; Object.assign(ko, studioPartsPricing); // Parts 탭 견적의 확인 범위 (PRD P0)
 import { studioPartsFewest } from './ko/studio-parts-fewest'; Object.assign(ko, studioPartsFewest); // Parts 탭 판매자 적게 사기 (D34)
 import { studioPartsPlan } from './ko/studio-parts-plan'; Object.assign(ko, studioPartsPlan); // Parts 탭 가격 계산 필터 · 줄별 새것/중고 (D37)
+import { studioPartsStatus } from './ko/studio-parts-status'; Object.assign(ko, studioPartsStatus); // Parts 탭 공통 상태 7가지 (D38)
+import { studioPartsSummary } from './ko/studio-parts-summary'; Object.assign(ko, studioPartsSummary); // Parts 탭 S1: 가격 요약 · 표 · 줄 펼침 (D38)
 import { studioPartsBuyprep } from './ko/studio-parts-buyprep'; Object.assign(ko, studioPartsBuyprep); // Parts 탭 BrickLink에서 구매 준비 (PRD S4)
 import { mediaStoryDiorama } from './ko/media-story-diorama'; Object.assign(ko, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (이름 · 안내)

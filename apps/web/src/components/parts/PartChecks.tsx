@@ -95,7 +95,7 @@ export function CheckPanel({ projectId, line, position, colours, history, onClos
   const ready = pick === LEAVE || (!!item && !!colour);
   return (
     <Drawer open onOpenChange={(o) => { if (!o) onClose(); }} size="lg" title={t('Check a part')} closeLabel={t('Close')}
-      description={position ? t('Needs a check {at} of {of}', { at: position.at, of: position.of }) : line.status === 'missing' ? t('Not found') : t('Checked by you')}
+      description={position ? t('Needs a check {at} of {of}', { at: position.at, of: position.of }) : line.status === 'missing' ? t('Not found') : line.status === 'checked' ? t('Checked by you') : t('Linked automatically')}
       footer={<div className="lf-pc__foot"><LitorSoon label={t('Fix in Litor')} /><span className="lf-grow" /><Button variant="secondary" onClick={onNext}>{t('Skip')}</Button>
         <Button variant="primary" loading={busy} disabled={!ready} onClick={save}>{pick === LEAVE ? t('Leave unconfirmed') : item ? t('Use {item}', { item }) : t('Use this part')}</Button></div>}>
       <div className="lf-stack" style={{ gap: 20 }}>
