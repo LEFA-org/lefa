@@ -5,7 +5,8 @@ import { Layers } from 'lucide-react';
 import { useMemo } from 'react';
 import { Switch, useToast } from '@/ui';
 import { resolveTemplateSlug, sortedScenes, submodelsInUse } from '@api/lib/media-scene';
-import { storyFadeAllowed, storyGroups, storyOptionsOf, storySteps, type StoryOptions } from '@api/lib/media-scene/build-story';
+import { dioramaGroups } from '@api/lib/media-scene/build-story-diorama';
+import { storyFadeAllowed, storyGroups, storyOptionsOf, storySteps, storyVariantOf, type StoryOptions } from '@api/lib/media-scene/build-story';
 import { previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
 import { STORY_CONFIG } from '@api/lib/media-story-config';
 import { useShellContext, type Shell } from './useShell';
@@ -21,10 +22,10 @@ export function storySummary({ t, s }: Pick<Shell, 't' | 's'>): string[] {
 
 export function StoryBody() {
   const sh = useShellContext(); const { t, s, p, modelInfo, edit, ed, play } = sh; const { toast } = useToast();
-  const o = storyOptionsOf(s);
+  const o = storyOptionsOf(s); const dio = storyVariantOf(s) === 'diorama'; // Diorama: 서브어셈블리가 끝날 때마다 쉼이 늘 있다 — 사람이 켜는 멈춤은 따로 없다
   const steps = useMemo(() => storySteps(modelInfo).length, [modelInfo]);
   const buildSeconds = useMemo(() => { const b = sortedScenes(s.scenes)[1]; return b ? b.durationFrames / s.fps : 0; }, [s.scenes, s.fps]);
-  const groups = useMemo(() => (modelInfo && steps >= 2 && buildSeconds > 0 ? storyGroups(modelInfo, buildSeconds).length : 0), [modelInfo, steps, buildSeconds]);
+  const groups = useMemo(() => (modelInfo && steps >= 2 && buildSeconds > 0 ? (dio ? dioramaGroups(modelInfo, buildSeconds).groups : storyGroups(modelInfo, buildSeconds)).length : 0), [modelInfo, steps, buildSeconds, dio]);
   const fadeOk = !modelInfo || storyFadeAllowed(modelInfo);
   const manySubmodels = !modelInfo || submodelsInUse(modelInfo).length >= STORY_CONFIG.pause.minSubmodels;
   const set = (patch: Partial<StoryOptions>) => {
@@ -44,11 +45,12 @@ export function StoryBody() {
       <div className="lf-lp-sec">
         <span className="lf-lp-label"><Layers size={14} aria-hidden /> {t('Build story')}</span>
         <p className="lf-lp-cap" data-testid="story-order">{t('The parts are added in the real build order from your file.')}</p>
+        {dio && <p className="lf-lp-cap" data-testid="story-diorama">{t('Diorama grows one part of the model at a time. The camera stays close, steps back between parts, and ends where it started.')}</p>}
         {groups > 0 && groups < steps && <p className="lf-lp-cap lf-lp-cap--soft" data-testid="story-grouped">{t('Your file has {n} steps. To fit the video, neighbouring steps are shown together ({g} groups, still in order).', { n: steps, g: groups })}</p>}
       </div>
       {row('labels', 'Show step numbers', 'Shows “Step 3 / 12” while each step is added.', o.stepLabel, 'stepLabel', false)}
       {row('fade', 'Fade earlier parts', 'Parts already placed turn translucent when the next step starts, so the new one stands out.', o.fadePrevious && fadeOk, 'fadePrevious', !fadeOk, 'Your file has {n} steps. Fading is off for builds this long.')}
-      {row('pause', 'Pause when a submodel is done', 'Holds for a moment after each submodel is finished.', o.pause && manySubmodels, 'pause', !manySubmodels, 'Needs two or more submodels.')}
+      {row('pause', 'Pause when a submodel is done', 'Holds for a moment after each submodel is finished.', o.pause && manySubmodels && !dio, 'pause', !manySubmodels || dio, dio ? 'Diorama already rests after each part of the model.' : 'Needs two or more submodels.')}
     </div>
   );
 }

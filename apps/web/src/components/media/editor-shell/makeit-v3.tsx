@@ -11,12 +11,12 @@ import { BG_NAME } from '@/lib/media/labels';
 import { OUTRO_CONFIG } from '@api/lib/media-outro-config';
 import { TPLV3_SHELL_CONFIG } from '@api/lib/media-tplv3-shell-config';
 import { backgroundScope, findTemplate, templateMetaOf, outroDefaultOn, sortedScenes, updateScene, type OpResult, type ProjectSnapshot } from '@api/lib/media-scene';
-import { findStyle, styleOf, previewTemplateSwitchStyled, applyCinematicMood } from '@api/lib/media-scene/style';
+import { findStyle, styleOf, previewTemplateSwitchStyled, resetVariant, applyCinematicMood } from '@api/lib/media-scene/style';
 import { tourState } from '@api/lib/media-scene/tour';
 import { musicOf, endingLineOf } from '@api/lib/media-quick';
 import { CTA_TRACK } from '@api/lib/media-scene/ending';
 import {
-  PUBLIC_ATMOSPHERES, applyAtmosphere, applyFeel, atmosphereConflicts, atmosphereOf, choseLook, choseMotion, feelOf, setSfx, setVariant, sfxOf, variantOf, variantsOf, type AtmosphereConflict,
+  PUBLIC_ATMOSPHERES, applyAtmosphere, applyFeel, atmosphereConflicts, atmosphereOf, choseLook, choseMotion, feelOf, setSfx, sfxOf, variantOf, variantsOf, type AtmosphereConflict,
 } from '@api/lib/media-scene/look-motion';
 import { FEEL_SLUGS, type AtmosphereSlug, type FeelSlug } from '@api/lib/media-template-v3-config';
 import { useShellContext, type Shell } from './useShell';
@@ -196,7 +196,7 @@ function MotionBody({ sh }: { sh: Shell }) {
         <div className="lf-v3-rec-row" data-testid="mi-recommended">
           <span className="lf-caption">{rec ? <><Info size={14} aria-hidden />{t('Recommended: {list}', { list: rec })}</> : null}</span>
           <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} disabled={!chosen} data-testid="motion-reset"
-            onClick={() => { const r = ed.apply((x) => { let y = x; for (const op of [(z: ProjectSnapshot) => applyFeel(z, null), (z: ProjectSnapshot) => setVariant(z, null), (z: ProjectSnapshot) => applyAtmosphere(z, null)]) { const o = op(y); if (o.ok) y = o.snapshot; } return { ok: true, snapshot: y }; }); if (r.ok) done(t('Back to the template’s look and moves')); }}>{t.ctx('Reset', 'template')}</Button>
+            onClick={() => { const r = ed.apply((x) => { let y = x; for (const op of [(z: ProjectSnapshot) => applyFeel(z, null), (z: ProjectSnapshot) => resetVariant(z, { model: sh.modelInfo, hasBuildSteps: !!sh.p.model?.steps }), (z: ProjectSnapshot) => applyAtmosphere(z, null)]) { const o = op(y); if (o.ok) y = o.snapshot; } return { ok: true, snapshot: y }; }); if (r.ok) done(t('Back to the template’s look and moves')); }}>{t.ctx('Reset', 'template')}</Button>
         </div>
       )}
       {hasLoopGroup(sh) && <><hr className="lf-tr-hr" /><LoopBody /></>} {/* Infinite Loop: Variant와 이음새 점검은 S4의 Loop 본문이 맡는다 */}

@@ -7,7 +7,7 @@ import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_CONFIG, STYLE_SLUGS, TITLE_CONFIG
 import { previewTemplateSwitch, retimeClips } from '../media-quick';
 import { sceneTextBoxes, type ModelInfo } from './evaluate';
 import type { TourOptions } from './director';
-import type { StoryOptions } from './build-story';
+import { storyVariantOf, type StoryOptions } from './build-story';
 import type { DirectorSpot } from './director-data';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
 import { setSceneDuration, type OpResult } from './ops';
@@ -346,6 +346,8 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
     if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
+    // Build Story: Diorama에서 Classic으로 돌아오면 남는 게 없다 — 정면도 고르지 않았으면 direction을 지운다 (Classic은 처음부터 direction이 없었다)
+    if (slug === 'build-story') { if (!r.snapshot.direction) delete dir.motion; if (dir.frontYawDeg == null && Object.keys(dir).every((k) => k === 'frontYawDeg')) delete snapshot.direction; }
   } else delete snapshot.direction;
   if (style) { const again = applyStyle(snapshot, style); if (again.ok) snapshot = again.snapshot; }
   // 사람이 고른 Mood · Feel을 새 템플릿 위에 다시 입힌다. 안 골랐으면 새 템플릿이 추천한 값을 굽는다 (저장하지 않는다 — 사람이 고른 값만 저장)
@@ -354,6 +356,15 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   const variant = snapshot.direction?.motion?.variant;
   if (variant && !(slug !== 'blank' && (findTemplate(slug)?.variants ?? []).some((v) => v.slug === variant))) { const x = setVariant(snapshot, null, true); if (x.ok) snapshot = x.snapshot; }
   return { ...r, snapshot, style };
+}
+
+/**
+ * 편집기 Motion의 Reset에서 Variant를 템플릿 기본으로: 보통은 저장한 값만 지운다(setVariant null).
+ * Build Story의 Diorama는 길이 · 배경 · 비네트 · 카메라까지 장면에 구워져 있어서, Classic 템플릿으로 장면을 다시 짠다 (Variant 칩과 같은 경로 — 사람이 고른 단계 표시 · Style은 그대로)
+ */
+export function resetVariant(s: ProjectSnapshot, o: { hasBuildSteps?: boolean; model?: ModelInfo | null }): OpResult {
+  if (s.templateSlug === 'build-story' && storyVariantOf(s) === 'diorama') return { ok: true, snapshot: previewTemplateSwitchStyled(s, 'build-story', { ...o, variant: 'classic' }).snapshot };
+  return setVariant(s, null);
 }
 
 /**

@@ -4,6 +4,14 @@
 /** 점검 · 갤러리가 같이 읽는 템플릿 이름 (등록부와 같아야 한다 — media-tplmerge 테스트가 본다) */
 export const STORY_SLUG = 'build-story' as const;
 
+/**
+ * Variant (direction.motion.variant에 저장되는 이름, 화면은 t()): classic = 지금까지의 Build Story (저장값이 없으면 이것) · diorama = 서브모델(서브어셈블리) 단위로 그 자리에서 자라는
+ * 야외 디오라마 연출 (아래 STORY_CONFIG.diorama). classic은 저장하지 않는다 — 기본 모습은 이 Variant를 더하기 전과 한 비트도 다르지 않다
+ */
+export const STORY_VARIANTS = ['classic', 'diorama'] as const;
+export type StoryVariant = (typeof STORY_VARIANTS)[number];
+export const STORY_DEFAULT_VARIANT: StoryVariant = 'classic';
+
 export const STORY_CONFIG = {
   /**
    * 총 길이 (초) · Intro(완성 모델 한 번 보여 주기) · Outro(완성 모델로 돌아와 엔딩 카드 자리 — 엔딩 카드 목표 길이 2.5초 이상). 나머지가 Build.
@@ -36,4 +44,31 @@ export const STORY_CONFIG = {
   pause: { seconds: 0.9, max: 4, minSubmodels: 2 },
   /** 처음 모습의 선택 값 기본 (사람이 고르기 전 — 저장은 사람이 고른 값만) */
   defaults: { stepLabel: false, fadePrevious: false, pauseAtSubmodels: false },
+  /**
+   * Diorama Variant (인스타 조립 영상 느낌 — 야외 디오라마에서 서브어셈블리가 하나씩 자란다). 숫자는 모두 TBD(눈으로 맞출 값).
+   *  - seconds: 총 길이(classic 25초보다 길다) · Intro(완성 모델 짧게 — 제목) · Outro(완성 모델이 시작 구도로 돌아온다 + 엔딩 카드 자리). 나머지가 Build
+   *  - background · lighting · warmth: 따뜻한 낮 (배경은 MEDIA_BACKGROUNDS 안에서 — 모래 · 풀밭 바닥은 렌더러에 없다) · post: 가장자리를 살짝 눌러 시선을 모은다 (비네트만 — 그레인은 끈다)
+   *  - segments: 서브어셈블리 묶음. 서브모델이 바뀌는 곳이 경계 (같은 서브모델이 이어지는 단계끼리 한 묶음) — 너무 작은 묶음은 이웃과 합치고 max개 이하로.
+   *    서브모델로 나눌 수 없으면(서브모델이 거의 없다) fallback개로 부품 수가 같게 나눈다. minShare = 한 묶음이 가져야 할 가장 작은 부품 비율
+   *  - pace: 처음 천천히 → 점점 빠르게. 묶음 시간 ÷ (startSpeed → endSpeed로 늘어나는 배속)
+   *  - rest: 서브어셈블리가 끝난 뒤 아무 부품도 오지 않는 쉼 (이 동안 카메라가 물러나 지금까지 놓인 것을 보여 준다)
+   *  - flight: 부품이 위에서 떨어지는 거리 · 시간 · 곡선 (classic보다 크게 — 가볍게 떨어져 짧게 안착)
+   *  - camera: 한 바퀴(360°)를 영상 전체에 고르게 — 처음 · 끝 방위가 같다. minRatio = 가장 가까이 갈 때의 거리 비율(완성 모델 거리 대비) · maxRatio = 놓인 부품 전체를 담으려고 완성 모델 거리보다 더 물러날 수 있는 한도 · frameMargin = 다가가도 이미 놓인 부품이 화면 가장자리에서 떨어져 있어야 하는 비율(음수 = 그만큼 잘려도 된다 — 지금 놓이는 부품만 온전하면 된다) · recentSeconds = 서브어셈블리 안에서도 최근 이만큼 놓인 부품 둘레로 좁혀 따라간다 · region = 9:16에서 Build 장면의 모델 자리(화면 비율 0..1 — 안전영역 아래 UI 띠까지 써서 모델이 화면 가운데, 약 45%에 크게 오게) ·
+   *    restSeconds = 이보다 긴 쉼(= 서브어셈블리의 경계)에서만 물러난다 · smoothSeconds = 바라보는 점을 번지게 하는 폭 · zoomSmoothSeconds = 거리 비율을 번지게 하는 폭 · maxChangePerSecond = 거리 비율이 변하는 가장 빠른 속도
+   *  - lens: 피사계 심도(Build 장면에만, 초점은 카메라가 바라보는 곳). 배경은 한 장의 그림이라 흐려지지 않는다 — 모델 앞 · 뒤 부품만 흐려진다
+   *  - credit: Build 장면 아래의 작은 크레딧 줄(만든 이) — 위쪽 자리는 단계 표시가 쓴다 (작품 이름은 처음 · 끝 장면)
+   */
+  diorama: {
+    seconds: { total: 30, intro: 1.2, outro: 3.5 },
+    background: 'sunny' as const,
+    lighting: { preset: 'studio-3-point' as const, intensity: 1.1, azimuthDeg: 55, warmth: 0.3 },
+    post: { vignette: 0.25 },
+    segments: { max: 8, min: 3, fallback: 4, minShare: 0.06 },
+    pace: { startSpeed: 1, endSpeed: 2.4 },
+    rest: { seconds: 1.0 },
+    flight: { maxSeconds: 2.2, distanceFit: 0.32, curve: 'quint-out' as const },
+    camera: { totalTurnDeg: 360, startYawDeg: 0, elevationDeg: 32, fov: 32, fill: 0.95, stepFocus: 1, stepZoom: 1, minRatio: 0.3, frameMargin: -0.12, maxRatio: 1.8, recentSeconds: 1.4,
+      region: { x: -0.04, y: 0.17, w: 1.08, h: 0.6 }, restSeconds: 0.7, smoothSeconds: 0.7, zoomSmoothSeconds: 0.35, maxChangePerSecond: 1.6 },
+    lens: { aperture: 0.75 },
+  },
 } as const;
