@@ -15,8 +15,8 @@ const line = (o: Partial<LineFacts> = {}): LineFacts => ({ state: 'priced', cond
 
 // 화면 언어 흉내: 카탈로그에서 영어 키를 찾아 {변수}를 채운다 (lib/i18n의 fill과 같은 규칙)
 const tOf = (cat: Record<string, string> | null) => {
-  const t = ((s: string, v?: Record<string, string | number>) => (cat?.[s] ?? s).replace(/\{(\w+)\}/g, (m, k: string) => (v && k in v ? String(v[k]) : m))) as never as import('../../web/src/lib/i18n').T;
-  t.num = (n: number) => n.toLocaleString('en'); t.locale = 'en';
+  const t = ((s: string, v?: Record<string, string | number>) => (cat?.[s] ?? s).replace(/\{(\w+)\}/g, (m, k: string) => (v && k in v ? String(v[k]) : m))) as never as import('../../web/src/components/parts/studio-parts-status').T;
+  t.num = (n: number) => n.toLocaleString('en');
   return t;
 };
 

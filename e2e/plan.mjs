@@ -175,6 +175,7 @@ ORDER.push('202-photo-medialab'); Object.assign(NEEDS, { '202-photo-medialab': [
 ORDER.push('204-parts-fewest'); Object.assign(NEEDS, { '204-parts-fewest': ['03-signup', '04-handle'] });
 // Parts 탭 "가격 계산" 필터 (D37): 한 버튼 → 팝오버(폰은 시트) · 기준/상태 라디오 · 줄별 새것/중고 · 전부 바꾸기 확인 · 수량 부족은 평균으로 · axe · 390px · 44px
 ORDER.push('205-parts-plan'); Object.assign(NEEDS, { '205-parts-plan': ['03-signup', '04-handle'] });
+ORDER.push('206-parts-studio-d38'); Object.assign(NEEDS, { '206-parts-studio-d38': ['03-signup', '04-handle'] });
 // 개인 구매 계획 화면 (D38 S2): 요약 하나 · 내 부품 스위치 · 금액이 달라진 이유(합이 정확히 맞을 때만) · 5열 표 · 줄 펼침 · 전부 보유 · 재고 확인 실패 · axe · 390px · 44px
 ORDER.push('210-parts-plan-d38'); Object.assign(NEEDS, { '210-parts-plan-d38': ['03-signup', '04-handle'] });
 // 구매 목록 내보내기 대조 (D38 S4): 받기 전 확인 = 표 · "확인한 항목만" 직접 골랐을 때만 번호 미확인 줄을 빼고 서랍과 파일 끝 메모에 적는다 · 두 파일의 합 = 전체, 겹침 없음 · 가격 없는 줄 포함 · axe · 390px
