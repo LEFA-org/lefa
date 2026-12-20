@@ -120,7 +120,14 @@ export type Plan = {
    * lines: 중고가 훨씬 싼 줄, onlyUsed: 새것은 팔지 않고 중고만 있는 줄, checked: 중고 시세를 본 줄
    */
   used?: { saving: number; lines: number; onlyUsed: number; checked: number };
+  /**
+   * 금액 내역(D38 S2)용: 같은 시세로 단계를 다시 계산한 합계 (costSteps). whole = 내 부품 없이 · 변경 없이 작품 전체, afterOwn = 내 부품만 반영. 값은 단가를 전부 확인한 때만(아니면 null).
+   * 없는 계획(옛 계획)은 금액 내역을 보이지 않는다
+   */
+  steps?: PlanSteps;
 };
+/** costSteps의 결과 (계획의 통화) */
+export type PlanSteps = { whole: number | null; afterOwn: number | null };
 
 const key = (part: string, color: number) => `${part.toLowerCase()}:${color}`;
 const COND_ORDER: Cond[] = ['N', 'U'];
@@ -327,7 +334,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
 /** 층 1~4: 계획. 시세를 모르는 줄도 계획에 들어간다 (값만 비고, 이유에 적는다) */
-export function optimize(input: PlanInput, market: Market): Plan {
+export function optimize(input: PlanInput, market: Market, opts: { noUsed?: boolean } = {}): Plan {
   const { cat, prefs } = input; const basis: Basis = input.basis ?? 'average';
   const savings: Savings = { owned: 0, ownAnyColor: 0, hiddenColor: 0, condition: 0, mould: 0 };
   const lines: PlanLine[] = [];
@@ -478,7 +485,7 @@ export function optimize(input: PlanInput, market: Market): Plan {
   const round = round2;
   // 새것만이면: 같은 시세로 중고도 허용한 계획과 줄마다 견준다. 양쪽 모두 전량의 단가를 확인한 줄만 비교한다 (미완성의 낮은 소계를 더 싸다고 하지 않는다)
   let used: Plan['used'];
-  if (prefs.visible === 'new') {
+  if (prefs.visible === 'new' && !opts.noUsed) {
     const alt = optimize({ ...input, prefs: { ...prefs, visible: 'any' } }, market);
     used = { saving: 0, lines: 0, onlyUsed: 0, checked: 0 };
     const checked = new Set((usedCheckLines(input, market) ?? []).filter((x) => market.quote(x.itemId, x.blColor, 'U') !== undefined).map((x) => `${x.itemId}:${x.blColor}`));
@@ -507,16 +514,29 @@ export function optimize(input: PlanInput, market: Market): Plan {
   };
 }
 
+/**
+ * 금액 내역 (D38 S2 · PRD R4): 모든 단계를 같은 시세로 다시 계산해, 단계별 효과를 더하면 차이와 같게 한다.
+ *  whole: 내 부품을 쓰지 않고, 새것으로, 번호 · 몰드 변경 없이 산 작품 전체  ·  afterOwn: 거기에 내 부품만 반영 (줄별 조건 · 중고 허용 · 승인한 대체는 아직)
+ * 단가를 전부 확인한 계산만 값이 된다 — 모자라거나 미확인인 수량이 있으면 null (분해가 안 되는 차액은 절약으로 세지 않는다)
+ */
+export function costSteps(input: PlanInput, market: Market): PlanSteps {
+  const base: PlanInput = { ...input, lines: input.lines.map((l) => ({ ...l, cond: null })) };
+  const run = (useMyParts: boolean) => { const p = optimize({ ...base, prefs: { ...input.prefs, visible: 'new', moulds: false, useMyParts } }, market, { noUsed: true }); return p.totals.complete ? p.totals.cost : null; };
+  const whole = run(false);
+  return { whole, afterOwn: input.prefs.useMyParts ? run(true) : whole };
+}
+
 export type PlanItem = { itemId: string; color: number | null; qty: number; condition: 'new' | 'used' | 'any'; maxPrice: number | null; remarks: string };
 /**
  * 계획 → BrickLink Wanted List 줄. which: 전부 · 희소한 줄만(먼저 채울 것) · 나머지(Easy Buy에).
  * 수량은 모자라도 줄이지 않는다(buy.qty 그대로). 같은 품목 · 색 · 상태는 한 줄로 합친다 (보이는 자리 + 안 보이는 자리). maxPrice: 기본 꺼짐 — 상한가를 넣을 때만 값이 나간다
  */
-export function planItems(plan: Plan, which: 'all' | 'rare' | 'rest' = 'all', opts: { maxPrice?: boolean } = {}): PlanItem[] {
+export function planItems(plan: Plan, which: 'all' | 'rare' | 'rest' = 'all', opts: { maxPrice?: boolean; onlyChecked?: boolean } = {}): PlanItem[] {
   // 같은 품목 · 색 · 상태로 먼저 합친 뒤, 합친 수량으로 한 번만 희소도를 가른다 (보이는 자리와 숨은 자리가 다른 파일로 갈라지지 않게)
   type G = PlanItem & { supply: number | null; lots: number; worst: Rarity };
   const out = new Map<string, G>();
   for (const l of plan.lines) for (const b of l.buys) {
+    if (opts.onlyChecked && l.confidence === 'check') continue; // 직접 "확인한 항목만"을 고른 때만 번호 · 색을 확인하지 않은 줄을 뺀다
     const condition = b.condition === 'N' ? 'new' as const : b.condition === 'U' ? 'used' as const : 'any' as const;
     const remarks = [`LEFA: LDraw ${l.part}/${l.color}`, ...b.reasons.map((r) => r.text)].join(' · ').slice(0, 250);
     const maxPrice = opts.maxPrice ? b.maxPrice : null;
@@ -528,15 +548,28 @@ export function planItems(plan: Plan, which: 'all' | 'rare' | 'rest' = 'all', op
   return [...out.values()].filter((g) => which === 'all' || (which === 'rare') === hard(g)).map(({ supply: _s, lots: _l, worst: _w, ...item }) => item);
 }
 const countOf = (items: PlanItem[]) => ({ items: items.length, qty: items.reduce((n, i) => n + i.qty, 0) });
+/** 확인한 항목만 내보내기로 파일에서 빠지는 줄: 번호 · 색을 확인하지 않은 줄 (이름 · 색 · 수량) */
+export function planLeftOut(plan: Plan): { part: string; colour: string; qty: number; why: 'unconfirmed' }[] {
+  return plan.lines.filter((l) => l.confidence === 'check').map((l) => ({ part: l.name, colour: l.colorName, qty: l.buys.reduce((n, b) => n + b.qty, 0), why: 'unconfirmed' as const })).filter((x) => x.qty > 0);
+}
 /**
  * 내보내기 파일 대조 (다운로드 전): 전체 · 희귀 · 나머지의 품목 수와 총수량, 희귀 + 나머지가 전체와 같은지(overlap은 같은 품목 · 색 · 상태가 두 파일에 다 있는 수 — 늘 0이어야 한다).
- * 두 파일을 함께 가져오면서 전체 파일도 가져오면 수량이 두 번 들어간다 — 화면이 그 안내를 보인다
+ * 두 파일을 함께 가져오면서 전체 파일도 가져오면 수량이 두 번 들어간다 — 화면이 그 안내를 보인다.
+ * onlyChecked: 확인한 항목만 (확인 안 된 줄을 뺀다). file = which가 고른 파일, excluded = 뺀 줄, files = 서랍이 읽는 모양(희귀 · 나머지)
  */
-export function planFileSummary(plan: Plan) {
-  const all = planItems(plan, 'all'); const rare = planItems(plan, 'rare'); const rest = planItems(plan, 'rest');
+export function planFileSummary(plan: Plan, o: { which?: 'all' | 'rare' | 'rest'; onlyChecked?: boolean } = {}) {
+  const onlyChecked = !!o.onlyChecked;
+  const all = planItems(plan, 'all', { onlyChecked }); const rare = planItems(plan, 'rare', { onlyChecked }); const rest = planItems(plan, 'rest', { onlyChecked });
   const k = (i: PlanItem) => `${i.itemId.toLowerCase()}:${i.color}:${i.condition}`;
   const sum = new Map<string, number>(); for (const i of [...rare, ...rest]) sum.set(k(i), (sum.get(k(i)) ?? 0) + i.qty);
   const same = all.length === sum.size && all.every((i) => sum.get(k(i)) === i.qty);
   const restKeys = new Set(rest.map(k));
-  return { all: countOf(all), rare: countOf(rare), rest: countOf(rest), splitMatches: same, overlap: rare.filter((i) => restKeys.has(k(i))).length };
+  const overlap = rare.filter((i) => restKeys.has(k(i))).length;
+  const pick = o.which === 'rare' ? rare : o.which === 'rest' ? rest : all;
+  // 파일에서 빠진 품목 수 · 수량 (빼지 않은 전체와의 차이) — 희귀 + 나머지 + 제외 = 내 구매 목록이 늘 맞는다
+  const full = onlyChecked ? planItems(plan, 'all') : all; const leftOut = { items: full.length - all.length, qty: full.reduce((n, i) => n + i.qty, 0) - all.reduce((n, i) => n + i.qty, 0) };
+  return {
+    all: countOf(all), rare: countOf(rare), rest: countOf(rest), splitMatches: same, overlap,
+    file: countOf(pick), excluded: onlyChecked ? planLeftOut(plan) : [], leftOut, files: { all: countOf(all), rare: countOf(rare), common: countOf(rest) },
+  };
 }

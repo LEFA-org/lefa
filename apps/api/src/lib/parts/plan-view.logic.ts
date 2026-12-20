@@ -1,0 +1,103 @@
+// 구매 계획 화면 (D38 S2)의 순수 계산: 금액 내역 · 표 줄 · 내려받을 파일과의 대조. 파일 · 네트워크를 읽지 않고 타입만 가져온다 — 웹도 이 파일을 쓴다.
+// 미리보기(화면)와 내보내기(XML)는 같은 plan을 읽는다: 표의 줄 키는 planItems가 같은 품목을 합치는 키와 같아서, 표의 종 수 = 파일의 품목 수다.
+import type { Buy, Cond, Plan, PlanLine } from './optimize';
+import { PLAN_VIEW } from './plan-view-config';
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** 금액이 달라진 이유. whole + own + changes + price = total 이 늘 맞는다 (맞지 않으면 null — 분해가 안 되는 차액은 절약으로 세지 않는다) */
+export type Breakdown = { whole: number; own: number; changes: number; price: number; total: number };
+export function breakdownOf(plan: Plan): Breakdown | null {
+  const s = plan.steps; const total = plan.totals.cost;
+  if (!s || s.whole === null || s.afterOwn === null || total === null || !plan.totals.complete) return null;
+  const whole = r2(s.whole); const afterOwn = r2(s.afterOwn); const end = r2(total);
+  const b = { whole, own: r2(afterOwn - whole), changes: r2(end - afterOwn), price: 0, total: end };
+  return Math.abs(b.whole + b.own + b.changes + b.price - b.total) <= PLAN_VIEW.sumTolerance ? b : null;
+}
+
+/** 표의 한 줄 = BrickLink 한 품목(번호 · 색 · 상태). 보이는 자리와 안 보이는 자리의 같은 품목은 한 줄로 합친다 (파일과 같은 키) */
+export type PlanRow = {
+  key: string; lineIndex: number; buyIndexes: number[];
+  part: string; color: number; itemId: string; name: string; colourName: string; blColor: number | null;
+  qty: number; unit: number | null; subtotal: number | null; cond: Cond | 'X';
+  /** 이 줄만 새것/중고를 직접 골랐다 (Studio · Wanted List) */
+  ownChoice: boolean;
+  /** 이 부품·색 한 줄(plan line)의 수량: 전체 · 보유 · 살 수량 */
+  need: number; owned: number; buy: number;
+  check: boolean; short: number; unconfirmed: number; noPrice: boolean; unavailable: boolean;
+  /** 해결할 것이 있다 (표에서 먼저 보인다) */
+  unresolved: boolean;
+};
+const condName = (c: Cond | 'X') => (c === 'N' ? 'new' : c === 'U' ? 'used' : 'any');
+export const rowKey = (b: Pick<Buy, 'itemId' | 'blColor' | 'condition'>) => `${b.itemId.toLowerCase()}:${b.blColor}:${condName(b.condition)}`;
+const costOf = (b: Buy) => b.cost !== undefined ? b.cost : b.unit !== null ? b.unit * b.qty : null;
+
+export function rowsOf(plan: Plan): PlanRow[] {
+  const map = new Map<string, PlanRow>();
+  plan.lines.forEach((l, li) => l.buys.forEach((b, bi) => {
+    const k = rowKey(b); const had = map.get(k);
+    const own = b.reasons.some((r) => r.kind === 'condition' && /^You chose (used|new) for this line/.test(r.text));
+    const c = costOf(b);
+    if (had) {
+      had.qty += b.qty; had.buyIndexes.push(bi);
+      if (c !== null) had.subtotal = (had.subtotal ?? 0) + c;
+      had.short += b.short ?? 0; had.unconfirmed += b.unconfirmed ?? 0; had.ownChoice ||= own; had.unavailable ||= b.rarity === 'unavailable';
+      if (b.unit === null) had.noPrice = true;
+      return;
+    }
+    map.set(k, {
+      key: k, lineIndex: li, buyIndexes: [bi], part: l.part, color: l.color, itemId: b.itemId, name: l.name, colourName: b.colorName, blColor: b.blColor, qty: b.qty, unit: null, subtotal: c, cond: b.condition, ownChoice: own,
+      need: l.need, owned: l.ownSame + l.ownOther.reduce((n, x) => n + x.qty, 0), buy: l.buys.reduce((n, x) => n + x.qty, 0),
+      check: l.confidence === 'check', short: b.short ?? 0, unconfirmed: b.unconfirmed ?? 0, noPrice: b.unit === null, unavailable: b.rarity === 'unavailable', unresolved: false,
+    });
+  }));
+  const rows = [...map.values()].map((x) => {
+    const priced = x.qty - x.short - x.unconfirmed;
+    // 단가 = 소계 ÷ 확인한 수량 (소계는 확인한 수량의 금액이다)
+    const unit = x.subtotal !== null && priced > 0 ? x.subtotal / priced : null;
+    return { ...x, unit, unresolved: x.check || x.short > 0 || x.unconfirmed > 0 || x.noPrice || x.unavailable };
+  });
+  // 해결할 줄이 먼저, 그다음 소계가 큰 순 (소계를 모르는 줄은 맨 끝)
+  return rows.sort((a, b) => Number(b.unresolved) - Number(a.unresolved) || (b.subtotal ?? -1) - (a.subtotal ?? -1) || a.name.localeCompare(b.name));
+}
+
+/** 작품 전체(내 부품을 빼지 않은) 줄: 내 재고를 못 읽었을 때 · 내 부품 사용을 끈 계획 — 줄마다 필요 수량과 원래 번호 · 새것 시세 */
+export function wholeRowsOf(plan: Plan): PlanRow[] {
+  const rows = plan.lines.map((l, li): PlanRow => {
+    const b = l.buys[0];
+    return {
+      key: `${l.part}:${l.color}`, lineIndex: li, buyIndexes: l.buys.map((_, i) => i), part: l.part, color: l.color, itemId: b?.itemId ?? l.part, name: l.name, colourName: l.colorName, blColor: b?.blColor ?? null,
+      qty: l.need, unit: l.naive !== null && l.need > 0 ? l.naive / l.need : null, subtotal: l.naive, cond: 'N', ownChoice: false, need: l.need, owned: 0, buy: l.need,
+      check: l.confidence === 'check', short: 0, unconfirmed: 0, noPrice: l.naive === null, unavailable: false, unresolved: l.confidence === 'check' || l.naive === null,
+    };
+  });
+  return rows.sort((a, b) => Number(b.unresolved) - Number(a.unresolved) || (b.subtotal ?? -1) - (a.subtotal ?? -1) || a.name.localeCompare(b.name));
+}
+
+/** 화면의 모양: own = 내 부품을 뺀 살 부품, whole = 작품 전체 (내 부품 끔 · 재고 확인 실패), none = 이미 전부 보유 */
+export type PlanMode = 'own' | 'whole' | 'none';
+export function modeOf(plan: Plan, o: { useMyParts: boolean; stockFailed: boolean }): PlanMode {
+  if (o.stockFailed || !o.useMyParts) return 'whole';
+  return plan.totals.buyPieces === 0 && plan.totals.pieces > 0 ? 'none' : 'own';
+}
+
+/** 요약의 금액: 이미 전부 보유 = 0원. 재고를 못 읽어 작품 전체로 보일 때 내 부품을 뺀 계획이면 줄마다 새것 시세의 전체값(하나라도 모르면 null). 아니면 계획의 합계 (일부만 확인했으면 확인한 만큼) */
+export function amountOf(plan: Plan, mode: PlanMode, o: { useMyParts: boolean }): number | null {
+  if (mode === 'none') return 0;
+  if (mode === 'whole' && o.useMyParts && plan.totals.ownedPieces > 0) return plan.lines.length && plan.lines.every((l) => l.naive !== null) ? plan.totals.naive : null;
+  return plan.totals.cost;
+}
+
+/** 내려받을 "내 구매 목록"이 화면의 값과 같은가: 품목 수(표의 종) · 총수량(살 부품 개수) */
+export function reconcile(plan: Plan, file: { items: number; qty: number }): { kinds: number; pieces: number; matches: boolean } {
+  const kinds = rowsOf(plan).length; const pieces = plan.totals.buyPieces;
+  return { kinds, pieces, matches: file.items === kinds && file.qty === pieces };
+}
+
+/** "내 부품 N개를 사용해 …원 줄었어요" — 금액 내역이 맞을 때만 */
+export function ownEffect(plan: Plan, b: Breakdown | null): { pieces: number; amount: number } | null {
+  if (!b || b.own >= 0 || plan.totals.ownedPieces <= 0) return null;
+  return { pieces: plan.totals.ownedPieces, amount: -b.own };
+}
+
+export type LineSummary = Pick<PlanLine, 'need' | 'part' | 'color'>;

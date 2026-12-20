@@ -4,7 +4,8 @@ import { requireViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { catalog, colorInfo } from '@api/lib/parts/catalog';
 import { CURRENCIES, marketSource } from '@api/lib/parts/market';
-import { DEFAULT_PREFS, type PlanPrefs } from '@api/lib/parts/optimize';
+import { DEFAULT_PREFS, planFileSummary, planLeftOut, type PlanPrefs } from '@api/lib/parts/optimize';
+import { breakdownOf } from '@api/lib/parts/plan-view.logic';
 import { quickEstimate, preferredCurrency, isCurrency } from '@api/lib/parts/estimate';
 import { modelUsage } from '@api/lib/parts/plan';
 import { planView } from '@api/lib/parts/plan-view';
@@ -31,15 +32,19 @@ export async function load({ params }: LoadArgs) {
   const rgb: Record<number, string> = {};
   for (const ln of plan?.lines ?? []) { rgb[ln.color] = colorInfo(cat, ln.color).rgb; for (const b of ln.buys) { if (b.color !== null) rgb[b.color] = colorInfo(cat, b.color).rgb; for (const a of b.alts) if (a.color !== null) rgb[a.color] = colorInfo(cat, a.color).rgb; } }
   // 지금의 입력 (09-10): 편집을 반영한 줄. 계획이 이것과 다르면 오래된 계획이다. 계획 전에는 캐시된 시세만으로 어림값 (09-11)
-  const snap = await currentSnapshot(id, v.id);
+  // 내 재고를 읽지 못하면 (D38 S2-A4) 화면은 작품 전체 부품가만 보인다. 계획 자체는 저장된 것이라 그대로 읽는다
+  const snap = await currentSnapshot(id, v.id).catch((e) => { console.error('[plan] stock', (e as Error).message); return null; });
+  const stock: 'ok' | 'failed' = snap ? 'ok' : 'failed';
   const cur = isCurrency(p?.currency) ? p.currency : await preferredCurrency(v.id);
-  const estimate = p?.status === 'ready' ? null : await quickEstimate(snap.lines.map((x) => ({ part: x.part, color: x.color, qty: x.qty, cond: x.cond, ...(x.bl ? { bl: x.bl } : {}) })), cur, snap.basis ?? 'average', { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) });
-  const input = { lines: snap.lines.length, pieces: snap.lines.reduce((n, x) => n + x.qty, 0), left: snap.left.length, leftPieces: snap.left.reduce((n, x) => n + x.qty, 0) };
+  const estimate = p?.status === 'ready' || !snap ? null : await quickEstimate(snap.lines.map((x) => ({ part: x.part, color: x.color, qty: x.qty, cond: x.cond, ...(x.bl ? { bl: x.bl } : {}) })), cur, snap.basis ?? 'average', { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) });
+  const input = snap ? { lines: snap.lines.length, pieces: snap.lines.reduce((n, x) => n + x.qty, 0), left: snap.left.length, leftPieces: snap.left.reduce((n, x) => n + x.qty, 0) } : { lines: 0, pieces: 0, left: 0, leftPieces: 0 };
+  // 서랍(BrickLink에서 구매 준비)이 처음 보이는 값: 구하기 어려운 줄 수 · 확인하지 않은 줄
+  const prep = plan ? (() => { const f = planFileSummary(plan); const left = planLeftOut(plan); return { kinds: f.all.items, pieces: f.all.qty, rare: f.rare.items, unconfirmed: left.length, unconfirmedPieces: left.reduce((n, x) => n + x.qty, 0) }; })() : null;
   return {
-    list: { id: l.id, name: l.name, projectId: l.projectId, projectTitle: l.projectTitle, pieces: l.pieces - l.received, kinds: l.lines.filter((x) => x.qty > x.received).length },
+    list: { id: l.id, name: l.name, revisionId: row?.revisionId ?? null, projectId: l.projectId, projectTitle: l.projectTitle, pieces: l.pieces - l.received, kinds: l.lines.filter((x) => x.qty > x.received).length },
     plan: p ? { id: p.id, status: p.status, prefs: p.prefs as PlanPrefs, currency: p.currency, progress: p.progress, plan, market: p.market, error: p.error, createdAt: p.createdAt.toISOString(),
       snapshot: p.snapshot ? { takenAt: p.snapshot.takenAt, lines: p.snapshot.lines.length, pieces: p.snapshot.lines.reduce((n, x) => n + x.qty, 0), left: p.snapshot.left.length, leftPieces: p.snapshot.left.reduce((n, x) => n + x.qty, 0), conds: p.snapshot.lines.filter((x) => x.cond).length } : null } : null,
-    stale: current === false, summary, input, estimate,
+    stale: current === false, breakdown: plan ? breakdownOf(plan) : null, prep, stock, summary, input, estimate,
     defaults: DEFAULT_PREFS, currencies: CURRENCIES, source: marketSource(), model, rgb,
   };
 }

@@ -9,7 +9,7 @@ import { db } from '../db';
 import { storagePath } from '../storage';
 import { catalog } from './catalog';
 import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
-import { itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
+import { costSteps, itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
 import { currentSnapshot } from './snapshot';
 
 /** 시세를 묻는 차례의 최대 수 (안 보이는 자리는 색 후보 × 중고 · 새것을 하나씩 본다) */
@@ -76,7 +76,8 @@ export async function runPlan(planId: string): Promise<void> {
       }
     }
     const m = source ? await cachedMarket(source, currency, allItems(input)) : null;
-    const plan: Plan = optimize(input, m ?? { quote: () => undefined, colors: () => undefined });
+    const market = m ?? { quote: () => undefined, colors: () => undefined };
+    const plan: Plan = { ...optimize(input, market), steps: costSteps(input, market) };
     await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, newest: m?.newest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from, rate: m.fx.rates[currency] } } : {}) } });
   } catch (e) {
     console.error('[plan]', (e as Error).message);

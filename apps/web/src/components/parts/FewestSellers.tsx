@@ -1,28 +1,30 @@
-import { ChevronRight, Download, Info, Store, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Download, Info, Store, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type RefObject } from 'react';
 import { IconButton } from '@/ui';
 import { useT } from '@/lib/i18n';
-import { fewestFileHref, showRareFile, type FewestChoice } from '@api/lib/parts/fewest-sellers-config';
+import { fewestFileHref, planFileHref, showRareFile, type FewestChoice } from '@api/lib/parts/fewest-sellers-config';
 import '@/styles/parts-fewest.css';
 
-// Parts 탭 "BrickLink에서 구매 준비" (D34 · PRD S4): 가격 띠 아래 한 줄 카드 + 옆 서랍(폰 · 좁은 화면은 아래에서 올라오는 시트).
-// 레파는 판매자 수와 합계를 계산하지 않는다. BrickLink Wanted List(XML)를 넘기고, BrickLink의 전체 구매(Buy All)가 가게를 고르게 한다.
-// 파일은 기존 내보내기 경로(/api/projects/:id/missing?all=1&format=bricklink&what=need|all|needrare+needcommon)가 만든다 — 부품 번호 · 색 · 수량(· 새것/중고)만 들어가고 가격 칸은 없다.
-// 고르는 것: 내 구매 목록(기본, 내 부품을 뺀 수량) · 작품 전체 · 구하기 어려운 부품 먼저(내 구매 목록을 두 파일로). 받기 전에 줄 수 · 개수를 보여 주고, 확인한 항목만 내보내면 뺀 것을 알려 준다.
-// 서랍 열림은 주소에 담지 않는 화면 상태다 (PartsEditor의 useState).
+// "BrickLink에서 구매 준비" (D38 S4 · PRD S4): 구매 계획의 주 버튼 "구매 목록 내보내기"가 여는 오른쪽 서랍(폰은 아래에서 올라오는 시트).
+// 레파는 판매자 수와 합계를 계산하지 않는다. BrickLink Wanted List(XML)를 넘기고, 상점 선택과 배송비 확인은 BrickLink에서 한다.
+// 파일은 내보내기 경로가 만든다 — 구매 계획이 원본(/api/wanted/:id/plan.xml?which=all|rare|rest), "작품 전체"만 작품 부품 목록(/api/projects/:id/missing?what=all).
+// 부품 번호 · 색 · 수량(· 새것/중고)만 들어가고 가격 칸은 없다.
+// 고르는 것: 내 구매 목록(기본, 내 부품을 뺀 수량) · 작품 전체 · 구하기 어려운 부품 먼저(내 구매 목록을 두 파일로).
+// 받기 전에 품목 수 · 총수량이 구매 계획의 값과 같은지 대조하고, 번호 · 색을 확인하지 않은 줄은 직접 "확인한 항목만 내보내기"를 고른 때만 뺀다 — 뺀 품목 · 수량은 받기 전후에 보이고 파일 끝 메모에도 남는다.
+// 서랍 열림은 주소에 담지 않는 화면 상태다.
 //
-// TBD(BrickLink 약관·화면 확인 뒤 확정): 아래 3단계 문구의 BrickLink 화면 이름("Wanted List에 올리기", "Buy", "전체 구매")은 실제 화면을 직접 확인한 것이 아니다.
+// TBD(BrickLink 약관 · 화면 확인 뒤 확정): "BrickLink에서 파일 쓰는 방법" 3단계 문구의 BrickLink 화면 이름("Wanted List에 올리기", "Buy", "전체 구매")은 실제 화면을 직접 확인한 것이 아니다.
 // 3단계가 Buy All이 가게를 어떻게 줄이는지 얼마나 설명할지(설명 수위)도 미정이다.
 
-const SHEET = '(max-width: 1100px)';
+const SHEET = '(max-width: 760px)';
 const subscribe = (on: () => void) => { const m = window.matchMedia(SHEET); m.addEventListener('change', on); return () => m.removeEventListener('change', on); };
-/** 서랍이 시트(아래에서 올라오는 창)로 뜨는 폭인가 — 이때만 뒤를 가리고 초점을 가둔다 */
+/** 서랍이 시트(아래에서 올라오는 창)로 뜨는 폭인가 — 서랍 · 시트 모두 뒤를 가리고 초점을 가둔다. 시트일 때만 손잡이와 아래 정렬 */
 const useSheet = () => useSyncExternalStore(subscribe, () => window.matchMedia(SHEET).matches, () => false);
 
-const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const visible = (el: HTMLElement) => el.getClientRects().length > 0;
 
-/** 카드 한 줄 전체가 누르는 칸 (폰은 오른쪽 화살표). 열려 있으면 주황 윤곽. 닫는 글자는 따로 두지 않는다 — 닫는 곳은 서랍 안 X · Esc · 이 카드를 다시 누르기 */
+/** (예전 Studio 진입) 카드 한 줄 전체가 누르는 칸. Studio 쪽 진입은 D38에서 없어지고, 이 카드는 그 정리가 끝날 때까지 남겨 둔 것이다 */
 export function FewestCard({ open, onToggle, btnRef }: { open: boolean; onToggle: () => void; btnRef: RefObject<HTMLButtonElement | null> }) {
   const t = useT();
   return (
@@ -40,41 +42,70 @@ export function FewestCard({ open, onToggle, btnRef }: { open: boolean; onToggle
 
 const DRAG_CLOSE = 80;
 
-type Summary = { file: { items: number; qty: number }; excluded: { part: string; colour: string; qty: number; why: string }[]; files: { all: { items: number; qty: number }; rare: { items: number; qty: number }; common: { items: number; qty: number } }; splitMatches: boolean };
+type Count = { items: number; qty: number };
+type Summary = { file: Count; excluded: { part: string; colour: string; qty: number; why: string }[]; leftOut?: Count; files: { all: Count; rare: Count; common: Count }; splitMatches: boolean; overlap?: number };
 
+/** 파일을 받는 곳: 구매 계획(위시리스트 계획) 또는 작품 부품 목록 */
+export type PrepSource =
+  | { kind: 'plan'; listId: string; /** 작품 전체 파일은 이어진 작품의 부품 목록에서 받는다 (없으면 그 선택은 숨긴다) */ projectId: string | null; revisionId: string | null; expect: { kinds: number; pieces: number } }
+  | { kind: 'project'; projectId: string; revisionId: string };
+type Props = { source: PrepSource; rare: number; unconfirmed: number; unconfirmedPieces?: number; initialChoice?: FewestChoice; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> };
+
+const whichOf = (c: FewestChoice, part?: 'rare' | 'rest') => (c === 'rare' ? (part === 'rest' ? 'rest' : 'rare') : 'all');
+function hrefFor(src: PrepSource, c: FewestChoice, part: 'rare' | 'rest' | undefined, o: { checkedOnly?: boolean; summary?: boolean }) {
+  if (c === 'all') return src.projectId ? fewestFileHref(src.projectId, src.revisionId ?? '', 'all', o) : '';
+  if (src.kind === 'plan') return planFileHref(src.listId, whichOf(c, part), o);
+  return fewestFileHref(src.projectId, src.revisionId, c === 'rare' ? (part === 'rest' ? 'needcommon' : 'needrare') : 'need', o);
+}
+
+/** 예전 Studio 진입(판매자 적게 사기 카드)이 쓰던 모양: 작품의 부품 목록을 원본으로 */
 export function FewestDrawer({ projectId, revisionId, rare, unconfirmed, onClose, returnTo }: { projectId: string; revisionId: string; rare: number; unconfirmed: number; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> }) {
-  const t = useT(); const sheet = useSheet();
-  const [choice, setChoice] = useState<FewestChoice>('need'); const [checkedOnly, setCheckedOnly] = useState(false);
-  const opts = { checkedOnly };
-  const root = useRef<HTMLElement>(null); const closeBtn = useRef<HTMLButtonElement>(null); const close = useRef(onClose); close.current = onClose;
-  const file = (what: Parameters<typeof fewestFileHref>[2]) => fewestFileHref(projectId, revisionId, what, opts);
-  // 받기 전 대조: 고른 파일의 줄 수 · 개수와 뺀 줄. 파일과 같은 길로 센다
-  const [sum, setSum] = useState<Summary | null | 'failed'>(null);
-  const key = `${choice}:${checkedOnly}`;
-  useEffect(() => {
-    setSum(null); const ac = new AbortController();
-    fetch(fewestFileHref(projectId, revisionId, choice === 'rare' ? 'needrare' : choice, { checkedOnly, summary: true }), { signal: ac.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => setSum(j as Summary)).catch((e: Error) => { if (e.name !== 'AbortError') setSum('failed'); });
-    return () => ac.abort();
-  }, [projectId, revisionId, choice, checkedOnly]);
-  const counts = (c: { items: number; qty: number }) => t('{lines} lines · {pieces}', { lines: t.num(c.items), pieces: t.plural(c.qty, 'piece') });
-  const s = sum && sum !== 'failed' ? sum : null;
-  const rareN = s?.files.rare.items ?? rare;
+  return <BuyPrepDrawer source={{ kind: 'project', projectId, revisionId }} rare={rare} unconfirmed={unconfirmed} onClose={onClose} returnTo={returnTo} />;
+}
 
-  // 열면 초점이 서랍 안으로, 닫으면 한 줄 카드로 돌아온다
+export function BuyPrepDrawer({ source, rare, unconfirmed, unconfirmedPieces, initialChoice, onClose, returnTo }: Props) {
+  const t = useT(); const sheet = useSheet();
+  const [choice, setChoice] = useState<FewestChoice>(initialChoice === 'all' && !source.projectId ? 'need' : initialChoice ?? 'need'); const [checkedOnly, setCheckedOnly] = useState(false);
+  const root = useRef<HTMLElement>(null); const closeBtn = useRef<HTMLButtonElement>(null); const close = useRef(onClose); close.current = onClose;
+  const opts = { checkedOnly };
+  const file = (c: FewestChoice, part?: 'rare' | 'rest') => hrefFor(source, c, part, opts);
+  const canWhole = !!source.projectId;
+
+  // 받기 전 대조: 고른 파일의 품목 수 · 총수량과 뺀 줄. 파일과 같은 길로 센다. 작품 전체 파일은 작품 부품 목록 길이라 따로 읽는다
+  const [sums, setSums] = useState<{ need: Summary | 'failed' | null; all: Summary | 'failed' | null }>({ need: null, all: null });
+  useEffect(() => {
+    const ac = new AbortController(); setSums((s) => ({ ...s, need: null }));
+    const href = hrefFor(source, choice === 'all' ? 'need' : choice, 'rare', { checkedOnly: choice === 'all' ? false : checkedOnly, summary: true });
+    fetch(href, { signal: ac.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => setSums((s) => ({ ...s, need: j as Summary }))).catch((e: Error) => { if (e.name !== 'AbortError') setSums((s) => ({ ...s, need: 'failed' })); });
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source.kind, source.projectId, source.revisionId, source.kind === 'plan' ? source.listId : '', choice === 'all' ? 'need' : choice, checkedOnly]);
+  useEffect(() => {
+    if (!canWhole) return;
+    const ac = new AbortController();
+    fetch(hrefFor(source, 'all', undefined, { summary: true }), { signal: ac.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => setSums((s) => ({ ...s, all: j as Summary }))).catch((e: Error) => { if (e.name !== 'AbortError') setSums((s) => ({ ...s, all: 'failed' })); });
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source.projectId, source.revisionId]);
+  const need = sums.need && sums.need !== 'failed' ? sums.need : null;
+  const whole = sums.all && sums.all !== 'failed' ? sums.all : null;
+  const rareN = need?.files.rare.items ?? rare;
+  const expect = source.kind === 'plan' ? source.expect : need ? { kinds: need.files.all.items + (need.leftOut?.items ?? need.excluded.length), pieces: need.files.all.qty + (need.leftOut?.qty ?? need.excluded.reduce((n, x) => n + x.qty, 0)) } : null;
+
+  // 열면 초점이 서랍 안으로, 닫으면 서랍을 연 버튼으로 돌아온다
   useEffect(() => {
     closeBtn.current?.focus({ preventScroll: true });
     const back = returnTo.current;
     return () => { back?.focus({ preventScroll: true }); };
   }, [returnTo]);
-  // 시트일 때는 뒤 화면을 굴리지 않는다
+  // 뒤 화면은 굴리지 않는다
   useEffect(() => {
-    if (!sheet) return;
     const html = document.documentElement; const was = html.style.overflow; html.style.overflow = 'hidden';
     return () => { html.style.overflow = was; };
-  }, [sheet]);
+  }, []);
   const onKeyDown = (e: RKeyboardEvent) => {
     if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); close.current(); return; }
-    if (e.key !== 'Tab' || !sheet || !root.current) return;
+    if (e.key !== 'Tab' || !root.current) return;
     const all = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible);
     if (!all.length) return;
     const first = all[0]!; const last = all[all.length - 1]!;
@@ -88,65 +119,101 @@ export function FewestDrawer({ projectId, revisionId, rare, unconfirmed, onClose
   const onMove = (e: RPointerEvent<HTMLButtonElement>) => { const d = drag.current; if (!d || !root.current) return; d.dy = Math.max(0, e.clientY - d.y); root.current.style.transform = d.dy ? `translateY(${d.dy}px)` : ''; };
   const onUp = () => { const d = drag.current; drag.current = null; if (!d || !root.current) return; root.current.style.transform = ''; if (d.dy > DRAG_CLOSE) close.current(); };
 
+  const counts = (c: Count) => t('{kinds} · {pieces}', { kinds: t.plural(c.items, 'kind'), pieces: t.plural(c.qty, 'piece') });
   const steps = [
     t('Download the Wanted List file below.'), // TBD: BrickLink 화면 이름은 확정 아님
     t('Upload it to your BrickLink Wanted List.'), // TBD
     t('In Buy, choose to buy everything, pick the shops, and compare the number of shops and the total.'), // TBD (설명 수위)
   ];
+  const left = choice !== 'all' && need ? (need.leftOut ?? { items: need.excluded.length, qty: need.excluded.reduce((n, x) => n + x.qty, 0) }) : null;
+  const leftNames = need ? need.excluded.map((x) => `${x.part} ×${x.qty}`).join(' · ') : '';
+  const cards: { v: FewestChoice; label: string; sub: string; count: string; off: boolean; def?: boolean }[] = [
+    { v: 'need', label: t('My purchase list'), sub: t('What you still need after your own parts, with the New or Used choices from Studio.'), count: expect ? counts({ items: expect.kinds, qty: expect.pieces }) : t('Counting…'), off: false, def: true },
+    ...(canWhole ? [{ v: 'all' as const, label: t('Whole work'), sub: t('Every part of the work. Your own parts and changes are not mixed in.'), count: whole ? counts(whole.files.all) : t('Counting…'), off: false }] : []),
+    { v: 'rare', label: t('Hard-to-find parts first'), sub: need ? t('Your purchase list in two files: {rare} of the hard-to-find parts, and {rest} for the rest.', { rare: t.plural(need.files.rare.items, 'kind'), rest: t.plural(need.files.common.items + (need.leftOut?.items ?? 0), 'kind') }) : t('Your purchase list in two files: the hard-to-find parts, and the rest.'), count: t('{n} files', { n: 2 }), off: !showRareFile(rareN) },
+  ];
   return (
     <>
       <div className="lf-fs__scrim" aria-hidden onClick={onClose} />
-      <section ref={root} id="fs-drawer" className="lf-fs__drawer" role={sheet ? 'dialog' : 'region'} aria-modal={sheet || undefined} aria-labelledby="fs-title" data-testid="fewest-drawer" onKeyDown={onKeyDown}>
+      <section ref={root} id="fs-drawer" className="lf-fs__drawer" role="dialog" aria-modal="true" aria-labelledby="fs-title" data-sheet={sheet || undefined} data-testid="fewest-drawer" onKeyDown={onKeyDown}>
         <button type="button" className="lf-fs__handle" aria-label={t('Close')} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={() => { if (!drag.current) onClose(); }}><span aria-hidden /></button>
         <header className="lf-fs__head">
           <h2 id="fs-title">{t('Prepare to buy on BrickLink')}</h2>
           <IconButton ref={closeBtn} variant="ghost" size="md" aria-label={t('Close')} icon={<X size={20} />} onClick={onClose} data-testid="fewest-close" />
         </header>
         <div className="lf-fs__body">
-          <p className="lf-fs__intro">{t('Lefa can’t get sellers’ details from BrickLink, so it can’t work out the number of shops for you. BrickLink’s Wanted List can gather an order into a few shops, though.')}</p>
-          <ol className="lf-fs__steps">{steps.map((s, i) => <li key={i}><span className="lf-fs__n" aria-hidden>{i + 1}</span><span>{s}</span></li>)}</ol>
-          <hr className="lf-fs__hr" />
           <fieldset className="lf-fs__choices">
             <legend>{t('What to put in the file')}</legend>
-            {([['need', t('My purchase list'), t('What you still need after your own parts, with the new or used choices from Studio.'), false], ['all', t('Whole work'), t('Every part of the work. Your own parts are not subtracted.'), false],
-              ['rare', t('Hard-to-find parts first'), t('Your purchase list in two files: the hard-to-find parts, and the rest.'), !showRareFile(rareN)]] as const).map(([v, label, sub, off]) => (
+            {cards.map(({ v, label, sub, count, off, def }) => (
               <label key={v} className="lf-fs__choice" data-on={choice === v || undefined} data-disabled={off || undefined}>
                 <input type="radio" name="fs-what" value={v} checked={choice === v} disabled={off} onChange={() => setChoice(v)} data-testid={`fewest-choice-${v}`} />
-                <span><b>{label}</b><span>{sub}</span></span>
+                <span><b>{label}{def && <span className="lf-fs__badge">{t('Default')}</span>}</b><span>{sub}</span><span className="lf-fs__cnt">{count}</span></span>
               </label>
             ))}
           </fieldset>
           {unconfirmed > 0 && choice !== 'all' && (
             <label className="lf-fs__check">
               <input type="checkbox" checked={checkedOnly} onChange={(e) => setCheckedOnly(e.target.checked)} data-testid="fewest-checked-only" />
-              <span><b>{t('Export checked lines only')}</b><span>{t('{n} lines aren’t confirmed yet. Fix them in the table, or leave them out of this file.', { n: t.num(unconfirmed) })}</span></span>
+              <span><b>{t('Export checked lines only')}</b><span>{unconfirmedPieces !== undefined ? t('Leaves out {kinds} ({pieces}) whose number or colour is not confirmed.', { kinds: t.plural(unconfirmed, 'kind'), pieces: t.plural(unconfirmedPieces, 'piece') }) : t('{n} lines aren’t confirmed yet. Fix them in the table, or leave them out of this file.', { n: t.num(unconfirmed) })}</span></span>
             </label>
           )}
-          <p className="lf-fs__count" role="status" aria-live="polite" data-testid="fewest-count">
-            {sum === 'failed' ? '' : s ? (choice === 'rare' ? `${counts(s.files.rare)} + ${counts(s.files.common)}` : counts(choice === 'all' ? s.files.all : s.file)) : t('Counting…')}
-            {s && s.excluded.length > 0 && <span>{t('{n} lines ({pieces}) are left out of this file and listed at its end.', { n: t.num(s.excluded.length), pieces: t.plural(s.excluded.reduce((n, x) => n + x.qty, 0), 'piece') })}</span>}
-          </p>
-          <div className="lf-fs__file" key={key}>
+          <section className="lf-fs__check-box" aria-labelledby="fs-recon" data-testid="fewest-count" role="status" aria-live="polite">
+            <h3 id="fs-recon">{t('Check before downloading')}</h3>
+            {sums.need === 'failed' ? <p className="lf-fs__warn"><CircleAlert size={16} aria-hidden /><span>{t('Couldn’t count the file. Try again in a moment.')}</span></p>
+              : choice === 'all' ? (
+                whole ? <dl className="lf-fs__rows"><div className="lf-fs__tot"><dt>{t('This file')}</dt><dd>{counts(whole.files.all)}</dd></div></dl> : <p className="lf-fs__quiet">{t('Counting…')}</p>
+              ) : !need ? <p className="lf-fs__quiet">{t('Counting…')}</p>
+              : choice === 'need' ? (<>
+                <dl className="lf-fs__rows"><div className="lf-fs__tot"><dt>{t('This file')}</dt><dd>{counts(need.file)}</dd></div>
+                  {left && left.items > 0 && <div><dt>{t('Left out')}</dt><dd>{counts(left)}</dd></div>}</dl>
+                <Matches ok={!!expect && need.file.items + (left?.items ?? 0) === expect.kinds && need.file.qty + (left?.qty ?? 0) === expect.pieces} pieces={expect?.pieces ?? 0} />
+              </>) : (<>
+                <dl className="lf-fs__rows">
+                  <div><dt>{t('Hard-to-find file')}</dt><dd>{counts(need.files.rare)}</dd></div>
+                  <div><dt>{t('Rest file')}</dt><dd>{counts(need.files.common)}</dd></div>
+                  {left && left.items > 0 && <div><dt>{t('Left out')}</dt><dd>{counts(left)}</dd></div>}
+                  <div className="lf-fs__tot"><dt>{t('Total')}</dt><dd>{counts({ items: need.files.rare.items + need.files.common.items + (left?.items ?? 0), qty: need.files.rare.qty + need.files.common.qty + (left?.qty ?? 0) })}</dd></div>
+                </dl>
+                {need.splitMatches && (need.overlap ?? 0) === 0 && !!expect && need.files.rare.items + need.files.common.items + (left?.items ?? 0) === expect.kinds && need.files.rare.qty + need.files.common.qty + (left?.qty ?? 0) === expect.pieces
+                  ? <p className="lf-fs__ok"><CircleCheck size={16} aria-hidden /><span>{t('Matches my purchase list ({kinds} · {pieces}). No item is in both files.', { kinds: t.plural(expect.kinds, 'kind'), pieces: t.plural(expect.pieces, 'piece') })}</span></p>
+                  : <p className="lf-fs__warn"><TriangleAlert size={16} aria-hidden /><span>{t('The two files don’t add up to my purchase list. Don’t import them yet.')}</span></p>}
+              </>)}
+            {choice !== 'all' && left && left.items > 0 && (
+              <p className="lf-fs__warn" data-testid="fewest-left-out"><TriangleAlert size={16} aria-hidden /><span>{t('Left out: {items}. Listed at the end of the file and in My purchase list.', { items: leftNames })}</span></p>
+            )}
+          </section>
+          {choice === 'rare' && <p className="lf-fs__info"><Info size={16} aria-hidden /><span>{t('The two files together are my purchase list. Importing them with the Whole work file doubles the quantities.')}</span></p>}
+          <div className="lf-fs__file" key={`${choice}:${checkedOnly}`}>
             {choice === 'rare' ? (<>
-              <a className="ult-button lf-fs__dl" data-variant="primary" data-size="lg" href={file('needrare')} download data-testid="fewest-rare">
-                <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Get the hard-to-find parts (XML)')}</span>
+              <a className="ult-button lf-fs__dl" data-variant="primary" data-size="lg" href={file('rare', 'rare')} download data-testid="fewest-rare">
+                <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Get hard-to-find parts (XML) · {n} kinds', { n: need ? t.num(need.files.rare.items) : '…' })}</span>
               </a>
-              <a className="ult-button lf-fs__dl" data-variant="secondary" data-size="lg" href={file('needcommon')} download data-testid="fewest-rest">
-                <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Get the rest (XML)')}</span>
+              <a className="ult-button lf-fs__dl" data-variant="secondary" data-size="lg" href={file('rare', 'rest')} download data-testid="fewest-rest">
+                <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Get the rest (XML) · {n} kinds', { n: need ? t.num(need.files.common.items) : '…' })}</span>
               </a>
-              <span className="lf-fs__note">{t('Together the two files make your purchase list. Importing them with the whole-work file doubles the quantities.')}</span>
-              <span className="lf-fs__note">{t('Fill the hard-to-find lines first, and the rest is easier to gather in a few shops.')}</span>
-            </>) : (<>
+            </>) : (
               <a className="ult-button lf-fs__dl" data-variant="primary" data-size="lg" href={file(choice)} download data-testid="fewest-xml">
-                <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Get the Wanted List (XML)')}</span>
+                <span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t('Get Wanted List (XML)')}</span>
               </a>
-              <span className="lf-fs__note">{t('The file has part numbers, colours and quantities only.')}</span>
-            </>)}
+            )}
+            <span className="lf-fs__note">{t('Choosing shops and checking shipping happen on BrickLink.')}</span>
           </div>
-          <hr className="lf-fs__hr" />
+          <details className="lf-fs__how">
+            <summary>{t('How to use the file on BrickLink')}<ChevronDown size={16} aria-hidden /></summary>
+            <p className="lf-fs__intro">{t('Lefa can’t get sellers’ details from BrickLink, so it can’t work out the number of shops for you. BrickLink’s Wanted List can gather an order into a few shops, though.')}</p>
+            <ol className="lf-fs__steps">{steps.map((s, i) => <li key={i}><span className="lf-fs__n" aria-hidden>{i + 1}</span><span>{s}</span></li>)}</ol>
+            <p className="lf-fs__note">{t('The file has part numbers, colours and quantities only.')}</p>
+          </details>
           <p className="lf-fs__legal"><Info size={16} aria-hidden /><span>{t('Lefa doesn’t sell parts. You pay on BrickLink yourself.')}</span></p>
         </div>
       </section>
     </>
   );
+}
+
+function Matches({ ok, pieces }: { ok: boolean; pieces: number }) {
+  const t = useT();
+  return ok
+    ? <p className="lf-fs__ok"><CircleCheck size={16} aria-hidden /><span>{t('Matches “Parts to buy {n}” on the plan.', { n: t.num(pieces) })}</span></p>
+    : <p className="lf-fs__warn"><TriangleAlert size={16} aria-hidden /><span>{t('Doesn’t match “Parts to buy {n}” on the plan.', { n: t.num(pieces) })}</span></p>;
 }
