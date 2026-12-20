@@ -96,6 +96,7 @@ export function PriceSummary({ e, connected, projectId, revisionId, extraNote, m
             : priced ? <>
               {/* 일부만 확인: 완성 합계처럼 보이는 큰 금액을 만들지 않는다 */}
               <b className="lf-ps__amount lf-ps__amount--partial" data-testid="price-partial">{t('Prices confirmed: {n}/{m} pieces', { n: t.num(e.calc.pricedQty), m: t.num(e.calc.buyQty) })}</b>
+              <span className="lf-ps__sub" data-testid="price-confirmed">{t('Confirmed so far: {amount}', { amount: totalText(t, e, fx) })}</span>
               {missing && !pending && <span className="lf-ps__sub" data-testid="price-missing">{missing}</span>}
             </>
             : <>

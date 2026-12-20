@@ -33,7 +33,7 @@
 /* 기준 칩(D37 팝오버)은 같은 높이, 팝오버는 칩의 왼쪽 끝에 맞춘다 */
 .lf-ps .lf-pp__menu { flex: none; max-width: 100%; }
 .lf-ps .lf-pp__trigger { height: 44px; }
-.lf-ps .lf-pp__pop { left: 0; right: auto; }
+@media (min-width: 761px) { .lf-ps .lf-pp__pop { left: 0; right: auto; } }
 @media (max-width: 760px) {
   .lf-ps { padding: 16px; gap: 12px; }
   .lf-ps__top { flex-direction: column; align-items: stretch; gap: 12px; }

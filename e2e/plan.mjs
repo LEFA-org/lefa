@@ -175,3 +175,4 @@ ORDER.push('202-photo-medialab'); Object.assign(NEEDS, { '202-photo-medialab': [
 ORDER.push('204-parts-fewest'); Object.assign(NEEDS, { '204-parts-fewest': ['03-signup', '04-handle'] });
 // Parts 탭 "가격 계산" 필터 (D37): 한 버튼 → 팝오버(폰은 시트) · 기준/상태 라디오 · 줄별 새것/중고 · 전부 바꾸기 확인 · 수량 부족은 평균으로 · axe · 390px · 44px
 ORDER.push('205-parts-plan'); Object.assign(NEEDS, { '205-parts-plan': ['03-signup', '04-handle'] });
+ORDER.push('206-parts-studio-d38'); Object.assign(NEEDS, { '206-parts-studio-d38': ['03-signup', '04-handle'] });
