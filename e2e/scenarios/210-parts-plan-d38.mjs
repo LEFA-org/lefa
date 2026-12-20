@@ -132,7 +132,7 @@ export default {
     const review = m.getByTestId('plan-review');
     if (await review.count()) { await review.tap(); await m.getByTestId('plan-export-bar').waitFor({ timeout: 5000 }); }
     // "확인할 N종 보기"는 그 줄을 펼쳐 보여 준다. 아직 안 펼쳐졌으면 첫 줄을 누른다
-    if (!(await m.getByTestId('plan-detail-nums').count())) await m.getByTestId('plan-table').locator('.lf-pl__tog').first().tap();
+    await m.getByTestId('plan-detail-nums').first().waitFor({ timeout: 2500 }).catch(() => m.getByTestId('plan-table').locator('.lf-pl__tog').first().tap()); // 펼치는 것은 잠시 뒤라 먼저 기다린 다음에만 누른다
     await m.getByTestId('plan-detail-nums').first().waitFor({ timeout: 8000 }).catch(async () => { throw new Error(`the opened line is not visible: ${JSON.stringify(await m.getByTestId('plan-detail-nums').evaluateAll((els) => els.map((e) => ({ d: getComputedStyle(e).display, r: e.getBoundingClientRect().toJSON(), tr: getComputedStyle(e.closest('tr')).display, td: getComputedStyle(e.closest('td')).display }))))}`); }); await settle(m);
     expect(await overflowX(m) <= 1, 'an opened line scrolls the phone sideways');
     const tiny = await m.evaluate(() => [...document.querySelectorAll('.lf-pl button, .lf-pl a.ult-button, .lf-pl summary, .lf-pl label')].filter((x) => x.offsetParent).map((x) => ({ x, r: x.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ x, r }) => `${x.tagName}.${x.className} ${(x.getAttribute('aria-label') ?? x.textContent ?? '').trim().slice(0, 24)} ${Math.round(r.width)}x${Math.round(r.height)}`));
