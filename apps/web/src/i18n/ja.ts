@@ -215,3 +215,4 @@ import { studioPartsStatus } from './ja/studio-parts-status'; Object.assign(ja, 
 import { studioPartsSummary } from './ja/studio-parts-summary'; Object.assign(ja, studioPartsSummary); // Parts タブ S1: 価格サマリー · 表 · 行の展開 (D38)
 import { studioPartsBuyprep } from './ja/studio-parts-buyprep'; Object.assign(ja, studioPartsBuyprep); // Parts 탭 BrickLink에서 구매 준비 (PRD S4)
 import { planD38 } from './ja/plan-d38'; Object.assign(ja, planD38); // 購入プラン (D38 S2) · BrickLinkで購入の準備ドロワー (D38 S4)
+import { mediaStoryDiorama } from './ja/media-story-diorama'; Object.assign(ja, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (名前 · 案内)

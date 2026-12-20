@@ -247,7 +247,8 @@ export type CameraFraming = {
   arc?: 'scene';
 };
 /** floor: (Build Story) 그 키프레임의 방위에서 완성 모델이 자리 안에 드는 거리 — 턴테이블 거리가 이보다 가까우면(긴 모델이 옆으로 설 때) 이 거리에서 비율을 곱한다 */
-export type BuildFollow = { frames: number[]; targets: Vec3[]; zoom: number[]; floor?: number[] };
+/** exact: (Build Story · Diorama) 턴테이블 거리 대신 floor × zoom을 그대로 거리로 쓴다 — 지금 만드는 부분에 바짝 다가갈 수 있게 */
+export type BuildFollow = { frames: number[]; targets: Vec3[]; zoom: number[]; floor?: number[]; exact?: true };
 /** 그림자를 던지는 키 라이트: 카메라 기준 방향(도, + = 카메라 오른쪽)과 올려 보는 각 (lighting.ts keyLight) */
 export type ShadowLight = { azDeg: number; elDeg: number; /** 빛을 월드에 가깝게 고정하는 기준 방위 = 영웅 각도 (light-follow.ts) — 카메라가 영웅에서 벗어난 만큼 그림자 방향도 되돌린다. 없으면 카메라 기준 그대로 */ heroDeg?: number };
 
@@ -629,7 +630,7 @@ function solveFittedKeyframes(preset: CameraPreset, bounds: Bounds, aspect: Medi
   // 조립 컷: 키프레임마다 그 때까지 놓인 부품의 윤곽을 가운데에 맞추고, 거리는 턴테이블 거리 × 비율 (frames는 간격이 고르고 처음 · 끝을 포함한다)
   if (steady && framing.build && last > 0) {
     const B = framing.build;
-    return B.frames.map((f, i) => { const s = path(f / last); const t = B.targets[i]!; return kf(f, { position: add(t, scale(dirFrom(s.az, s.el), Math.max(steady(s.az) * s.m, B.floor?.[i] ?? 0) * B.zoom[i]!)), target: [...t], fov: s.fov }, 'linear'); });
+    return B.frames.map((f, i) => { const s = path(f / last); const t = B.targets[i]!; return kf(f, { position: add(t, scale(dirFrom(s.az, s.el), Math.max(B.exact ? 0 : steady(s.az) * s.m, B.floor?.[i] ?? 0) * B.zoom[i]!)), target: [...t], fov: s.fov }, 'linear'); });
   }
   if (!sweep) { const D = farthest(0, 1); return last === 0 ? [kf(0, pose(1, D), o.easing)] : [kf(0, pose(0, D), o.easing), kf(last, pose(1, D), o.easing)]; }
   if (steady) {

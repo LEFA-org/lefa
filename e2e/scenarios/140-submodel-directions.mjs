@@ -88,7 +88,7 @@ export default {
         const M = await import(lib); const D = await import('/src/lib/media/model.ts');
         const m = await D.loadModelData(rev); const info = M.modelInfoOf(m.bounds, m.instances, m.extras);
         const assetId = snap.assets.find((a) => a.kind === 'model').id;
-        const out = {};
+        const out = { boxes: !!info.parts?.length && info.parts.every((x) => Array.isArray(x.box) && x.box.length === 6) }; // 부품 상자(model.glb) — 조립이 놓인 부품을 뚫지 않는 길로 온다
         for (const [name, s] of Object.entries({ saved: snap, plain: { ...snap, scenes: snap.scenes.map((sc) => ({ ...sc, animationTracks: sc.animationTracks.map(({ directions, ...a }) => a) })) } })) {
           const st = M.evaluate(s, frame, { models: { [assetId]: info } }).model.instances;
           for (const sub of subs) {
@@ -164,6 +164,7 @@ export default {
     // 미리보기 프레임: 그 서브모델은 왼쪽(−x)에서 날아오고, 다른 서브모델의 움직임은 그대로 (같은 evaluate)
     const other = Number(await rows(p).first().getAttribute('data-submodel'));
     const m1 = await offsets(p, gid, f1, [treeId, other]);
+    expect(m1.boxes, 'the model info read in the browser has no part boxes (model.glb head)');
     const tv = m1.saved[treeId];
     expect(tv.n > 0 && tv.v[0] < 0 && Math.abs(tv.v[0]) > Math.hypot(...tv.v) * 0.99, `the sub-model does not fly in from the left at frame ${f1}: ${JSON.stringify(tv)}`);
     expect(JSON.stringify(m1.saved[other]) === JSON.stringify(m1.plain[other]), 'another sub-model moved differently after the change');

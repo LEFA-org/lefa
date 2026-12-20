@@ -119,6 +119,11 @@ export type CameraPresetOptions = {
    */
   stepFocus?: number;
   /**
+   * 조립 컷 거리 (선택 필드 — Build Story · Diorama): 0..1. 있으면 조립 컷 카메라(build-follow)가 놓인 부품 전체가 아니라 "지금 만드는 부분"(최근 부품)을 맞추는 거리까지 이만큼 다가가고,
+   * 서브어셈블리가 끝난 긴 쉼(부품이 오지 않는 틈)에서는 놓인 부품 전체가 보이게 물러난다. stepFocus와 같이 쓴다. 없으면 놓인 부품 전체 (Build Story classic)
+   */
+  stepZoom?: number;
+  /**
    * Quick "Camera path" (편집기 D9 — 판을 올리지 않고 더한 선택 필드): 사람이 고른 시작 방향 · 높이와 끝(모델 전체 · 디테일 묶음). 있으면 사람이 손댄 컷이다.
    * 나머지 옵션은 Auto(템플릿 · 스타일이 둔 값) 그대로 두고, 평가할 때 이것을 얹는다 (camera-path steerTrack · evaluate steeredScene) — 지우면 Auto로 돌아간다.
    * 키프레임이 있으면 키프레임이 이긴다. 얹은 경로가 디테일 칸이 꺼졌거나 모델 안 · 화면 밖이면 그 컷은 Auto로 돈다
@@ -192,6 +197,11 @@ export type AnimationTrack = {
   curve?: MotionCurve;
   /** 곡선 경로: 직선 대신 옆으로 부푸는 호 하나 (2차 곡선). bulge = 이동 거리에 대한 부푸는 폭의 비율(부호 = 도는 쪽). 출발 · 도착은 직선과 같다 */
   path?: MotionPath;
+  /**
+   * 조립에서 부품이 오는 길 (선택 필드 — 판을 올리지 않고 더함): 없으면 부품이 이미 놓인 부품 · 바닥을 뚫지 않는 방향으로 온다 (모델에 부품 상자가 있을 때 — media-scene/approach:
+   * 정한 방향이 막히면 위 → 기울인 위 → 옆 순으로 막히지 않는 첫 방향). 'free' = 예전처럼 정한 방향 직선으로만 (뚫어도 그대로)
+   */
+  approach?: 'free';
   /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
   speedVar?: number;
   /** 스톱모션식 프레임 단위 이동: 초당 이만큼만 움직임이 바뀐다 (끝 프레임은 늘 제자리) */
@@ -578,6 +588,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (o.push !== undefined) c.num(`${p}.cameraTrack.options.push`, o.push, { min: 0, max: 1 });
       if (o.yawOffsetDeg !== undefined) c.num(`${p}.cameraTrack.options.yawOffsetDeg`, o.yawOffsetDeg, { min: -360, max: 360 });
       if (o.stepFocus !== undefined) c.num(`${p}.cameraTrack.options.stepFocus`, o.stepFocus, { min: 0, max: 1 });
+      if (o.stepZoom !== undefined) c.num(`${p}.cameraTrack.options.stepZoom`, o.stepZoom, { min: 0, max: 1 });
       if (o.turntable !== undefined && o.turntable !== true) c.err(`${p}.cameraTrack.options.turntable`, 'type', 'expected true or nothing');
       if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
       if (o.path !== undefined && !validCameraPath(o.path)) c.err(`${p}.cameraTrack.options.path`, 'type', 'expected where the camera starts and ends');
@@ -628,6 +639,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
     if (a.curve !== undefined) c.oneOf(`${q}.curve`, a.curve, MOTION_CURVES);
     if (a.path !== undefined && c.obj(`${q}.path`, a.path)) { c.oneOf(`${q}.path.kind`, a.path.kind, ['arc'] as const); c.num(`${q}.path.bulge`, a.path.bulge, MOTION_CONFIG.path.bulge); }
+    if (a.approach !== undefined) c.oneOf(`${q}.approach`, a.approach, ['free'] as const);
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });
