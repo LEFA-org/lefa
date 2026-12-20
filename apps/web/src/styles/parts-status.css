@@ -1,0 +1,13 @@
+/* 공통 상태 한 장 (D38 Common): 라벨 줄(아이콘 · 이름 · 톤 이름) → 본문 → 다음 동작 하나 → 구분선 + 보조 설명 */
+.lf-st { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); min-width: 0; overflow-wrap: anywhere; }
+:lang(ko) .lf-st { word-break: keep-all; }
+.lf-st__head { display: flex; align-items: center; gap: 12px; width: 100%; }
+.lf-st__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
+.lf-st__label { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.lf-st__tone { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-text-info, var(--color-feedback-info)); background: var(--color-feedback-info-bg, var(--color-bg-surface-3)); }
+.lf-st[data-tone="warning"] .lf-st__tone { color: var(--color-text-warning, var(--color-feedback-warning)); background: var(--color-feedback-warning-bg, var(--color-bg-surface-3)); }
+.lf-st[data-tone="danger"] .lf-st__tone { color: var(--color-text-danger, var(--color-feedback-danger)); background: var(--color-feedback-danger-bg, var(--color-bg-surface-3)); }
+.lf-st__msg { margin: 0; font-size: 14px; line-height: 20px; }
+.lf-st__action { min-height: 44px; }
+.lf-st__note { width: 100%; margin: 0; padding-top: 12px; border-top: 1px solid var(--color-border-subtle); font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-st[data-compact] { padding: 12px; gap: 8px; }
