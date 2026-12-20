@@ -47,12 +47,12 @@ export default {
     const withMax = await (await p.request.get(new URL(await link.getAttribute('href'), base).toString() + (String(await link.getAttribute('href')).includes('?') ? '&' : '?') + 'max=1')).text();
     expect(/<MAXPRICE>\d+\.\d\d<\/MAXPRICE>/.test(withMax), 'max prices are not available on request');
     await p.getByTestId('fewest-close').click();
-    // 새것만으로 계획했다 — 중고를 허용하면 얼마나 줄어드는지 알려 주고, 누르면 그렇게 다시 계획한다
-    const hint = p.getByRole('status').filter({ hasText: /Allowing used parts would save about|only sold used/ });
-    await hint.waitFor({ timeout: 5000 });
-    await hint.getByRole('button', { name: 'Plan with new or used' }).click();
+    // 새것만으로 계획했다 — 중고 안내 배너는 없고(D38), 계획 설정에서 "새것 또는 중고"로 바꿔 다시 계획하면 중고 줄이 생긴다
+    expect(!(await p.getByText(/Allowing used parts would save about/).count()), 'the used banner should be gone');
+    await p.getByTestId('plan-settings').locator('summary').click();
+    await p.getByRole('radio', { name: 'New or used' }).click();
+    await p.getByRole('button', { name: 'Plan again' }).click();
     await p.locator('[data-testid=plan-table] [data-cond=U]').first().waitFor({ timeout: 30000 }); // 새 계획에는 중고 줄이 있다
-    expect(!(await p.getByText(/Allowing used parts would save about/).count()), 'the used hint is still shown after planning with used');
     await shot('plan-used');
   },
 };

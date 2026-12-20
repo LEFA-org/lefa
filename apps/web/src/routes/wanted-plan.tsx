@@ -62,7 +62,6 @@ export default function WantedPlan() {
       </div>
       {ready && d.stale && <div style={{ marginBottom: 16 }}><StaleAlert onAgain={() => go()} busy={starting} /></div>}
       {ready ? <Result d={d} plan={p.plan!} currency={p.currency} busy={starting}
-        onUsed={() => { const next = { ...prefs, visible: 'any' as const }; setPrefs(next); void go(next); }}
         onOwn={(on) => { const next = { ...prefs, useMyParts: on }; setPrefs(next); void go(next); }}
         onAgain={() => go()}
         settings={<Settings d={d} prefs={prefs} setPrefs={setPrefs} currency={currency} setCurrency={setCurrency} compact hideOwn onGo={() => go()} busy={starting} />} /> : (
@@ -151,22 +150,7 @@ function How() {
   );
 }
 
-/** 새것만으로 계획했을 때: 보이는 자리에 중고도 허용하면 (옛 부품은 새것이 드물어 몇 배 비싸다) */
-function UsedHint({ used, visibleKinds, cost, currency, onUsed, busy }: { used: NonNullable<Plan['used']>; visibleKinds: number; cost: number | null; currency: string; onUsed: () => void; busy: boolean }) {
-  const share = cost && used.saving ? Math.round((used.saving / cost) * 100) : 0; const t = useT();
-  const what = [
-    used.lines > 0 && t.plural(used.lines, 'kind is much cheaper used', 'kinds are much cheaper used'),
-    used.onlyUsed > 0 && t.plural(used.onlyUsed, 'kind is only sold used', 'kinds are only sold used'),
-  ].filter(Boolean).join(t(', and '));
-  return (
-    <Alert tone="info" title={used.saving > 0 ? t('Allowing used parts would save about {amount}', { amount: `${money(used.saving, currency, t.locale)}${share >= 1 ? ` (${share}%)` : ''}` }) : t('Some parts are only sold used')}
-      actions={<Button size="sm" variant="secondary" loading={busy} onClick={onUsed}>{t('Plan with new or used')}</Button>}>
-      {t('{what}.', { what })} {used.checked >= visibleKinds ? t('Lefa compared used prices for every part that shows.') : t('Lefa compared used prices for the {kinds}.', { kinds: t.plural(used.checked, 'costliest kind') })} {t('Visible parts stay in their colour; used is chosen only when it’s clearly cheaper.')}
-    </Alert>
-  );
-}
-
-function Result({ d, plan, currency, settings, onUsed, onOwn, onAgain, busy }: { d: D; plan: Plan; currency: string; settings: React.ReactNode; onUsed: () => void; onOwn: (on: boolean) => void; onAgain: () => void; busy: boolean }) {
+function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; plan: Plan; currency: string; settings: React.ReactNode; onOwn: (on: boolean) => void; onAgain: () => void; busy: boolean }) {
   const t = useT(); const router = useRouter();
   const tot = plan.totals; const fmt = (n: number) => planMoney(n, currency, t.locale);
   const prefs = d.plan!.prefs; const stockFailed = d.stock === 'failed';
@@ -187,7 +171,6 @@ function Result({ d, plan, currency, settings, onUsed, onOwn, onAgain, busy }: {
   return (
     <div className="lf-pl" data-mode={mode}>
       <div className="lf-pl__main">
-        {plan.used && (plan.used.saving > 0 || plan.used.onlyUsed > 0) && <UsedHint used={plan.used} visibleKinds={plan.lines.filter((l) => l.buys.some((b) => !b.hidden)).length} cost={tot.cost} currency={currency} onUsed={onUsed} busy={busy} />}
         {mode === 'own' && tot.complete === false && tot.cost !== null && (() => {
           const have = rows.reduce((n, r) => n + (r.unit !== null ? r.qty - r.short - r.unconfirmed : 0), 0);
           return <StatusNote kind="partial" facts={{ amount: fmt(tot.cost), have, total: tot.buyPieces, missing: Math.max(0, tot.buyPieces - have) }} onAction={unresolved.length ? review : undefined} />;
