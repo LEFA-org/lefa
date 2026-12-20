@@ -77,7 +77,7 @@ describe.skipIf(!url)('estimate work cost', () => {
     // 아직 계산 전: 모든 줄이 "시세를 못 봄" — 0이 아니라 null
     const lineOf = (d: any, part: string) => d.parts.lines.find((l: any) => l.part === part); // eslint-disable-line @typescript-eslint/no-explicit-any
     const d0 = await editor();
-    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map((l: any) => ({ state: 'unknown', unit: null, subtotal: null, pricedQty: 0, unpricedQty: l.qty, missing: { out_of_stock: 0, detail_unconfirmed: 0, needs_mapping: l.blColor === null || l.part === 'custom-04' ? l.qty : 0, not_looked_up: l.blColor === null || l.part === 'custom-04' ? 0 : l.qty }, cond: 'new', basisFell: false, usedFell: false, short: null, alt: { new: null, used: null }, hard: null, supply: null, lots: null, at: null, referenceMin: null, detailRetryable: false }))); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(d0.parts.lines.map((l: any) => l.price)).toEqual(d0.parts.lines.map((l: any) => ({ state: 'unknown', unit: null, subtotal: null, pricedQty: 0, unpricedQty: l.qty, missing: { out_of_stock: 0, detail_unconfirmed: 0, needs_mapping: l.blColor === null || l.part === 'custom-04' ? l.qty : 0, not_looked_up: l.blColor === null || l.part === 'custom-04' ? 0 : l.qty }, cond: 'new', basisFell: false, usedFell: false, short: null, alt: { new: null, used: null }, altFull: { new: false, used: false }, hard: null, supply: null, lots: null, at: null, referenceMin: null, detailRetryable: false }))); // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = (await estimate()).body.data;
     // 색을 모르는 줄(3023) · LDraw에 없는 줄(custom-04)은 묻지 않는다
     expect(asked.sort()).toEqual(['3001:5', '3039p01:3', '3648:86']);

@@ -61,7 +61,7 @@ function LineStatus({ l, building }: { l: EditorLine; building: boolean }) {
 }
 
 /** 줄을 펼치면(표와 폰 카드가 같이 쓴다): 원본 번호 · BrickLink에서 맞춘 부품(맞아요 · 고치기) → 이 줄만 비교(새것 · 중고) → 안내 */
-function LineDetail({ l, projectId, onOpen, fx, onRecalc }: { l: EditorLine; projectId: string; onOpen: (key: string) => void; fx: Fx; onRecalc: () => void }) {
+function LineDetail({ l, scope, projectId, onOpen, fx, onRecalc }: { l: EditorLine; /** 표 · 폰 카드가 함께 DOM에 있어 id가 겹치지 않게 */ scope: 'table' | 'card'; projectId: string; onOpen: (key: string) => void; fx: Fx; onRecalc: () => void }) {
   const t = useT(); const p = l.price;
   const reason = unresolved(l) ? l.reasons.slice(0, 1).map((r) => reasonLong(t, r)).join(' ') : '';
   const was = l.status === 'checked' ? [l.decidedAt && t.date(l.decidedAt), l.was?.item && l.was.item !== l.item ? t('was {item}', { item: l.was.item }) : l.was?.colour ? t('was {colour}', { colour: l.was.colour }) : null].filter(Boolean).join(' · ') : '';
@@ -72,7 +72,7 @@ function LineDetail({ l, projectId, onOpen, fx, onRecalc }: { l: EditorLine; pro
   const notes = [reason, was, priceNote, gap].filter(Boolean);
   const guess = l.status === 'check' && !!l.item && l.blColor !== null;
   return (
-    <div className="lf-pp__opened" id={`pp-${l.key}`}>
+    <div className="lf-pp__opened" id={`pp-${scope}-${l.key}`}>
       <div className="lf-tb__map">
         <dl className="lf-tb__facts">
           <div><dt>{t('Original number')}</dt><dd><b>{l.part}</b></dd></div>
@@ -206,7 +206,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
   const from = parts && version ? t(litor ? 'Version {v} · synced {date} · {pieces} · {unique}' : 'Version {v} · uploaded {date} · {pieces} · {unique}', { v: parts.number, date: t.date(parts.readAt), pieces: t.plural(parts.pieces, 'piece'), unique: t('{n} kinds', { n: t.num(parts.unique) }) }) : null;
   const chips: [Filter, string, number][] = parts ? [['all', t('All'), lines.length], ['check', t('Needs a check'), todo.length], ['picked', t('Own choice'), pickedN], ...(unpriced ? [['unpriced', t('Unconfirmed'), unpriced] as [Filter, string, number]] : [])] : [];
   const toggle = (key: string) => setMore((k) => (k === key ? null : key));
-  const detail = (l: EditorLine) => <LineDetail l={l} projectId={projectId} onOpen={setOpen} fx={fx} onRecalc={() => recalc.current()} />;
+  const detail = (l: EditorLine, scope: 'table' | 'card') => <LineDetail l={l} scope={scope} projectId={projectId} onOpen={setOpen} fx={fx} onRecalc={() => recalc.current()} />;
 
   return (
     <div className="lf-stack lf-pc" style={{ gap: 16 }}>
@@ -260,9 +260,9 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
                         <td className="lf-pp__r">{wait ? <span className="lf-tb__skel" aria-hidden /> : unitText(t, l.price.unit, fx)}</td>
                         <td className="lf-pp__r">{wait ? <span className="lf-tb__skel" aria-hidden /> : priceText(t, l.price.subtotal, fx)}</td>
                         <td className="lf-tb__statuscol"><LineStatus l={l} building={building} /></td>
-                        <td className="lf-pp__r"><button type="button" className="lf-pp__chev" aria-expanded={more === l.key} aria-controls={`pp-${l.key}`} aria-label={t(more === l.key ? 'Hide details for {name}' : 'Show details for {name}', { name: l.name })} onClick={() => toggle(l.key)}><ChevronDown size={16} aria-hidden /></button></td>
+                        <td className="lf-pp__r"><button type="button" className="lf-pp__chev" aria-expanded={more === l.key} aria-controls={`pp-table-${l.key}`} aria-label={t(more === l.key ? 'Hide details for {name}' : 'Show details for {name}', { name: l.name })} onClick={() => toggle(l.key)}><ChevronDown size={16} aria-hidden /></button></td>
                       </tr>
-                      {more === l.key && <tr className="lf-pp__open"><td colSpan={7}>{detail(l)}</td></tr>}
+                      {more === l.key && <tr className="lf-pp__open"><td colSpan={7}>{detail(l, 'table')}</td></tr>}
                     </Fragment>
                   );
                 })}
@@ -272,7 +272,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
             {/* 휴대폰 (PTM01): 표 대신 카드. 카드 윗줄을 누르면 펼쳐진다 */}
             <ul className="lf-pc__cards lf-pp__cards" aria-label={t('Parts list')}>{rows.map((l) => (
               <li key={l.key} className="lf-pp__card" data-open={more === l.key || undefined}>
-                <button type="button" className="lf-pp__cardtop" aria-expanded={more === l.key} aria-controls={`pp-${l.key}`} aria-label={t(more === l.key ? 'Hide details for {name}' : 'Show details for {name}', { name: l.name })} onClick={() => toggle(l.key)}>
+                <button type="button" className="lf-pp__cardtop" aria-expanded={more === l.key} aria-controls={`pp-card-${l.key}`} aria-label={t(more === l.key ? 'Hide details for {name}' : 'Show details for {name}', { name: l.name })} onClick={() => toggle(l.key)}>
                   <span className="lf-se__swatch" style={{ background: l.rgb }} aria-hidden />
                   <span className="lf-grow"><b className="lf-clamp1">{l.name}</b><span className="lf-caption">{l.part} · {l.colour}</span></span>
                   <ChevronDown size={16} aria-hidden className="lf-pp__cardchev" />
@@ -282,7 +282,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
                   <b>{priceText(t, l.price.subtotal, fx)}</b>
                 </div>
                 <div className="lf-tb__cardstatus"><LineStatus l={l} building={building} /></div>
-                {more === l.key && detail(l)}
+                {more === l.key && detail(l, 'card')}
               </li>
             ))}</ul>
             {rows.length < shown.length && <p className="lf-caption">

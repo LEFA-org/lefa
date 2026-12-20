@@ -46,6 +46,12 @@ export default {
     expect(await strip.getByRole('button', { name: 'Recalculate' }).count() === 1, '“Recalculate” is not next to the prices-as-of line');
     expect(await strip.locator('.lf-ps__cta button').count() === 1, 'there is more than one main button after calculating');
     await open(p);
+    // 금액: 전량 확인이면 완성 합계 하나, 일부만이면 "확인 n/m개" + 확인한 금액 (완성 합계처럼 보이는 큰 금액을 만들지 않는다)
+    const sumEl = panel.getByRole('region', { name: 'Parts price for the whole work' });
+    const nTotal = await sumEl.getByTestId('price-total').count(); const nPart = await sumEl.getByTestId('price-partial').count();
+    expect(nTotal + nPart === 1, `the summary shows ${nTotal} totals and ${nPart} partial headlines`);
+    if (nTotal) expect(/\$\d/.test(await sumEl.getByTestId('price-total').innerText()), 'the total has no amount');
+    else { expect(/^Prices confirmed: [\d,]+\/[\d,]+ pieces$/.test(await sumEl.getByTestId('price-partial').innerText()), 'the partial headline is not “Prices confirmed: n/m pieces”'); expect(/\$\d/.test(await sumEl.getByTestId('price-confirmed').innerText()), 'the confirmed-so-far amount is missing'); }
     await shot(p, 'done');
 
     // 2. 확인할 항목 한 줄 + 확인하기 → 패널 → Esc → 초점이 확인하기로 돌아온다
