@@ -242,7 +242,7 @@ export const account: Catalog = {
   'We couldn’t create an account with these details. If you already have one, log in or reset your password.': 'この情報ではアカウントを作成できませんでした。すでにアカウントをお持ちの場合は、ログインするかパスワードを再設定してください。',
   Posts: '投稿',
   'My parts': 'マイパーツ',
-  'Wanted lists': 'Wanted List',
+  'Wanted lists': '購入リスト',
   'Looking for a 3D comment? Open it from its notification or a shared link — it takes you to the exact pin.': '3Dコメントをお探しですか？通知や共有リンクから開くと、そのピンに直接移動します。',
   '3D comments open from their notification or a shared link.': '3Dコメントは通知や共有リンクから開きます。',
   Category: 'カテゴリ',

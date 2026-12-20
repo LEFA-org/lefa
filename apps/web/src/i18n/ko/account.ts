@@ -241,7 +241,7 @@ export const account: Catalog = {
   'We couldn’t create an account with these details. If you already have one, log in or reset your password.': '이 정보로는 계정을 만들 수 없어요. 이미 계정이 있다면 로그인하거나 비밀번호를 재설정해 주세요.',
   Posts: '게시물',
   'My parts': '내 부품',
-  'Wanted lists': 'Wanted List',
+  'Wanted lists': '구매 목록',
   'Looking for a 3D comment? Open it from its notification or a shared link — it takes you to the exact pin.': '3D 댓글을 찾나요? 알림이나 공유된 링크에서 열면 바로 그 핀으로 가요.',
   '3D comments open from their notification or a shared link.': '3D 댓글은 알림이나 공유된 링크에서 열어요.',
   Category: '분류',
