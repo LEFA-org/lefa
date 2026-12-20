@@ -84,7 +84,7 @@ export default {
     await p.getByRole('heading', { name: 'How should Lefa plan?' }).waitFor({ timeout: 8000 });
     await shot('plan-settings');
     await p.getByRole('button', { name: 'Make a plan' }).click();
-    await p.getByText(/^(About .+ on BrickLink|.+ confirmed so far)$/).waitFor({ timeout: 40000 });
+    await p.getByText(/^About .+ on BrickLink$/).waitFor({ timeout: 40000 });
     const est = p.getByRole('region', { name: 'Estimate' });
     const basis = await est.getByRole('term').allInnerTexts();
     for (const k of ['Kind of number', 'Currency', 'Converted', 'Prices as of', 'Included', 'Not included']) expect(basis.includes(k), `the total does not say "${k}" (has: ${basis.join(', ')})`);
@@ -134,7 +134,7 @@ export default {
     await stale.waitFor({ timeout: 8000 });
     await shot('plan-stale');
     await stale.getByRole('button', { name: 'Plan again' }).click();
-    await p.getByText(/^(About .+ on BrickLink|.+ confirmed so far)$/).waitFor({ timeout: 40000 });
+    await p.getByText(/^About .+ on BrickLink$/).waitFor({ timeout: 40000 });
     await p.waitForFunction(() => !document.body.innerText.includes('This plan is out of date'), null, { timeout: 15000 });
   },
 };

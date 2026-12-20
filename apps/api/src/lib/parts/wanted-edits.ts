@@ -15,14 +15,15 @@ export type LineState = {
 export async function wantedPlanState(userId: string, l: WantedSummary & { lines: WantedLineRow[] }) {
   const [edits, snap, plan] = await Promise.all([lineEdits(l.id), currentSnapshot(l.id, userId), latestPlan(l.id)]);
   const subtracted = snap.ownedSubtracted;
-  const lines: Record<string, LineState> = {}; const buy: { part: string; color: number; qty: number; cond: LineEdit['condition'] }[] = [];
+  const lines: Record<string, LineState> = {}; const buy: { part: string; color: number; qty: number; cond: LineEdit['condition']; bl?: { itemId: string; color: number | null } }[] = [];
+  const inherited = new Map(snap.lines.map((s) => [`${s.part}:${s.color}`, s])); // Studio에서 이어 받은 줄별 상태 · 확인한 번호 (계획과 같은 값으로 어림한다)
   for (const x of l.lines) {
     const k = `${x.part}:${x.color}`; const e = edits.get(k) ?? null;
     const eff = effectiveLine({ part: x.part, color: x.color, qty: x.qty, received: x.received }, e);
     const planQty = eff.left ? 0 : eff.qty;
     const covered = subtracted || eff.left ? 0 : Math.min(x.haveNow, planQty);
     lines[k] = { edit: e, planQty, left: eff.left, covered };
-    if (!eff.left && planQty - covered > 0) buy.push({ part: x.part, color: x.color, qty: planQty - covered, cond: eff.cond });
+    if (!eff.left && planQty - covered > 0) { const h = inherited.get(k); buy.push({ part: x.part, color: x.color, qty: planQty - covered, cond: eff.cond ?? h?.cond ?? null, ...(h?.bl ? { bl: h.bl } : {}) }); }
   }
   const currency = isCurrency(plan?.currency) ? plan.currency : await preferredCurrency(userId);
   return {

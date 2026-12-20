@@ -3,6 +3,8 @@ import { projects } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { catalog } from '@api/lib/parts/catalog';
+import { resolveLine } from '@api/lib/parts/check';
+import { colorInfo } from '@api/lib/parts/lookup';
 import { lineKey } from '@api/lib/parts/colour-choice';
 import { sumLines } from '@api/lib/wanted';
 import { exportFile } from '@api/lib/parts/export';
@@ -57,7 +59,7 @@ const countOf = (xs: { qty: number }[]) => ({ items: xs.length, qty: xs.reduce((
  */
 async function checkedExport(projectId: string, rev: string, title: string, viewerId: string | null, sp: URLSearchParams): Promise<Response> {
   const parts = await bom(rev); if (!parts) return new Response('Not ready', { status: 409 });
-  const [{ lines: base }, price] = await Promise.all([checkedLines(projectId, parts.lines), pricePlanOf(projectId)]);
+  const [{ cat, lines: base }, price] = await Promise.all([checkedLines(projectId, parts.lines), pricePlanOf(projectId)]);
   const what = sp.get('what') ?? 'all';
   const personal = what === 'need' || what === 'needrare' || what === 'needcommon';
   const half: 'rare' | 'common' | null = what === 'rare' || what === 'needrare' ? 'rare' : what === 'common' || what === 'needcommon' ? 'common' : null;
@@ -66,7 +68,12 @@ async function checkedExport(projectId: string, rev: string, title: string, view
     if (!viewerId) return new Response('Log in first.', { status: 401 });
     const b = await buildThis(viewerId, rev); if (!b) return new Response('Not ready', { status: 409 });
     // 줄별 새것/중고: 창작자가 정한 대로 (정하지 않은 줄은 새것) — 시세를 새것으로 쳤으니 파일도 같은 상태로
-    lines = lines.map((l) => ({ ...l, qty: b.rows.get(l.key)?.missing ?? l.qty, cond: condOf(price, l.key) })).filter((l) => l.qty > 0);
+    // 내가 색을 바꿔 골랐으면 그 색으로 (창작자가 확인한 번호 · 색은 원래 색에만 맞다 — 구매 계획이 목록을 만들 때와 같은 규칙)
+    lines = lines.map((l) => {
+      const row = b.rows.get(l.key); const swapped = row && row.color !== l.color;
+      const own = swapped ? { ...resolveLine(cat, l.part, row.color), color: row.color, colour: colorInfo(cat, row.color).name, key: lineKey(l.part, row.color) } : {};
+      return { ...l, ...own, qty: row?.missing ?? l.qty, cond: condOf(price, l.key) };
+    }).filter((l) => l.qty > 0);
   }
   const hardKeys = half || sp.get('summary') === '1' ? new Set((await costEstimate(lines, price)).hard.map((h) => lineKey(h.part, h.color))) : null;
   const part = (xs: OutLine[], w: 'rare' | 'common') => xs.filter((l) => hardKeys!.has(l.key) === (w === 'rare'));

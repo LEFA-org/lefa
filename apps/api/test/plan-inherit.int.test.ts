@@ -136,6 +136,17 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     expect(await act.setWorkPriceBasis(project, 'lowest')).toMatchObject({ ok: true });
   });
 
+  it('my purchase list uses the colour I picked, not the creator’s (same rule as the plan’s list)', async () => {
+    viewer.id = guest;
+    await db.insert(t.bomColorChoices).values({ userId: guest, revisionId: rev, part: '3001', color: 4, chosenColor: 71 });
+    try {
+      const items = await parse(`/api/projects/${project}/missing?all=1&format=bricklink&what=need&rev=${rev}`);
+      const brick = items.filter((i) => i.itemId === '3001' || i.color === 86); // 3001은 LDraw 71(밝은 청회색) → BrickLink 86
+      expect(brick.length).toBeGreaterThan(0);
+      expect(items.some((i) => i.itemId === '3001' && i.color === 5)).toBe(false); // 창작자의 원래 색(빨강 5)으로 나가지 않는다
+    } finally { await db.delete(t.bomColorChoices).where(o.eq(t.bomColorChoices.userId, guest)); }
+  });
+
   it('received pieces are not counted as mine: full = required − received', async () => {
     const listId = await makeList();
     await db.update(t.wantedLines).set({ received: 2 }).where(o.and(o.eq(t.wantedLines.listId, listId), o.eq(t.wantedLines.part, '3001')));

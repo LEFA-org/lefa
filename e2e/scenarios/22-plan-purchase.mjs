@@ -33,7 +33,7 @@ export default {
     await p.getByRole('button', { name: 'Make a plan' }).click();
     // 워커가 가짜 시세로 계획한다
     // 번호가 안 맞는 두 줄은 가격이 없다 — 그래서 합계는 "지금까지 확인된 금액"으로 정직하게 나온다 (완성 합계가 아니다)
-    await p.getByText(/^(About .+ on BrickLink|.+ confirmed so far)$/).waitFor({ timeout: 30000 });
+    await p.getByText(/ confirmed so far$/).waitFor({ timeout: 30000 });
     await p.getByTestId('plan-partial').waitFor({ timeout: 2000 });
     await shot('plan');
     const lots = await p.getByRole('region', { name: 'What to buy' }).locator('tbody tr').count();
