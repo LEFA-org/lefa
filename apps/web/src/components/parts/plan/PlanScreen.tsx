@@ -20,6 +20,8 @@ export type SummaryProps = {
   onToggle: (on: boolean) => void; onExport: (btn: HTMLButtonElement) => void; onRetry: () => void;
   /** 이 화면에서 아직 해결하지 않은 종 수 (폰의 고정 바가 "확인할 N종 보기"를 먼저 보인다) */
   unresolved: number; onReview: () => void;
+  /** 처음 보이는 절약 제안을 모두 적용하면 더 줄어드는 금액 (폰의 요약에만 한 줄로 — 데스크톱은 제안 위에 있다) */
+  combined?: { n: number; saving: number } | null;
   /** 작품 전체 파일을 받을 수 있다 (작품에 이어진 목록). 재고를 못 읽은 상태에서는 그 파일만 내보낼 수 있다 */ canWhole: boolean;
 };
 
@@ -61,6 +63,7 @@ export function PlanSummary(p: SummaryProps) {
         </span>
         {partial && amount !== null && !(p.stockFailed && p.useMyParts && tot.ownedPieces > 0) && <span className="lf-pl__cap" data-testid="plan-partial">{t('{amount} confirmed so far', { amount: fmt(amount) })}. {(tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0) > 0 ? t('{n} of the pieces to buy are not priced yet. The total above leaves them out.', { n: t.num((tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0)) }) : t('{n} lines have no price yet. The total above leaves them out.', { n: t.num(tot.unpriced) })}</span>}
       </div>
+      {p.combined && <p className="lf-pl__combo" data-testid="plan-combined">{t('Applying all {n} saves about {amount} more.', { n: t.num(p.combined.n), amount: fmt(p.combined.saving) })}</p>}
       {p.mode === 'own' && eff && <p className="lf-pl__eff" data-testid="plan-effect"><TrendingDown size={16} aria-hidden /><span>{t('Using {pieces} of my parts, it is {amount} less.', { pieces: t.plural(eff.pieces, 'piece'), amount: fmt(eff.amount) })}</span></p>}
       <hr className="lf-pl__hr" />
       <div className="lf-pl__own">

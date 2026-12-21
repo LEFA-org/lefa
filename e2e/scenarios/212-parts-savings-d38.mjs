@@ -1,0 +1,124 @@
+// 절약 제안 + 3D 확인 (D38 S3): 구매 계획 위의 "아낄 수 있는 방법" 카드(모양 · 조립 영향, 변경마다 예상 절감액) · "3D에서 확인"(원본 · 변경 후) ·
+// 적용하면 예상 부품가가 보인 절감액만큼 정확히 줄고, 실행 취소하면 돌아온다 · "원본 유지"는 다시 보이기로 되돌린다 · 원본 조건으로 돌아가기 ·
+// 닫으면 누른 단추로 초점이 돌아온다 · axe 라이트 · 다크(카드 + 3D 확인) · 휴대폰 390px 가로 넘침 없음 · 누르는 칸 44px
+import { AxeBuilder } from '@axe-core/playwright';
+import { num, overflowX, planForWork, settle } from '../lib-plan.mjs';
+
+export default {
+  name: 'savings suggestions: cards with look/build impact, check in 3D, apply and undo change the price by exactly the shown saving, keep original, reset, focus returns, axe, phone',
+  tags: ['parts', 'plan', 'savings', 'a11y', 'mobile'],
+  async run({ p, b, base, expect, artifacts }) {
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/212-${n}.png`, fullPage: true }); };
+    const { planUrl } = await planForWork(p, { base, title: `E2E Savings ${Date.now().toString(36)}` });
+    const sum = p.getByTestId('plan-summary'); const sec = p.getByTestId('savings');
+    await sec.waitFor({ timeout: 15000 });
+    const total = async (page = p) => num(await page.getByTestId('plan-summary').getByTestId('plan-total').innerText());
+    const t0 = await total();
+
+    // 1. 카드: 제목 · 절감액(양수) · 모양 · 조립 영향 · 배송비 별도 · 판매자 수를 말하지 않는다
+    const cards = sec.getByTestId('sv-card');
+    expect(await cards.count() >= 1, 'there is no suggestion card');
+    const c0 = cards.first();
+    const text = await sec.innerText();
+    expect(/Look/.test(text) && /Build/.test(text), `a card has no look/build impact: ${text.slice(0, 200)}`);
+    expect(text.includes('Shipping, fees and tax are not included.'), 'the section does not say shipping is separate');
+    expect(!/\b\d+ (shops?|sellers?|stores?)\b/i.test(text), 'the section claims a number of shops');
+    const sv0 = Math.abs(num(await c0.getByTestId('sv-saving').innerText()));
+    expect(sv0 > 0, `the first card saves ${sv0}`);
+    const savings = (await sec.getByTestId('sv-saving').allInnerTexts()).map((x) => Math.abs(num(x)));
+    expect(JSON.stringify(savings) === JSON.stringify([...savings].sort((a, c) => c - a)), `the cards are not sorted by saving: ${savings}`);
+    await shot(p, 'cards');
+
+    // 2. 3D에서 확인: 위에 덮는 화면 · 원본 / 변경 후 · 같은 절감액 · 닫으면 누른 단추로 초점이 돌아온다
+    const opener = c0.getByTestId('sv-check'); await opener.click();
+    const view = p.getByTestId('sv-check-view'); await view.waitFor({ timeout: 5000 });
+    expect(await view.getAttribute('role') === 'dialog', 'the 3D check is not a dialog');
+    await settle(p);
+    expect(await view.evaluate((el) => el.contains(document.activeElement)), 'focus did not move into the 3D check');
+    expect(Math.abs(num(await view.getByTestId('sv-check-saving').innerText())) === sv0, 'the 3D check shows a different saving than the card');
+    expect(await view.getByTestId('sv-canvas').count() === 1, 'the 3D check has no 3D view');
+    const tog = view.locator('.lf-svc__toggle');
+    expect(await tog.getByText('Original', { exact: true }).count() === 1 && await tog.getByText('After change', { exact: true }).count() === 1, 'the 3D check has no original / after switch');
+    await tog.getByText('Original', { exact: true }).click(); await tog.getByText('After change', { exact: true }).click();
+    await shot(p, 'check');
+    await p.keyboard.press('Escape'); await view.waitFor({ state: 'detached', timeout: 5000 });
+    expect(await opener.evaluate((el) => el === document.activeElement), 'focus did not return to “Check in 3D”');
+
+    // 3. 적용: 예상 부품가가 보인 절감액만큼 정확히 줄고, 카드는 "적용했어요"로 바뀐다
+    await c0.getByTestId('sv-apply').click();
+    await p.waitForFunction(([n]) => document.querySelector('[data-testid=savings] [data-status=applied]') && n > 0, [1], { timeout: 20000 });
+    await settle(p);
+    const t1 = await total();
+    expect(t0 - t1 === sv0, `applying changed the price by ${t0 - t1}, not ${sv0} (before ${t0}, after ${t1})`);
+    expect(await sec.getByTestId('sv-undo').count() >= 1 && await sec.getByTestId('sv-reset').count() === 1, 'there is no undo / back to the original conditions after applying');
+    // 3D 확인 안에서도 적용된 상태가 보이고 되돌릴 수 있다
+    await sec.getByTestId('sv-check').first().click(); await view.waitFor();
+    expect(await view.getByTestId('sv-check-undo').isEnabled(), 'the 3D check cannot undo an applied change');
+    await p.keyboard.press('Escape'); await view.waitFor({ state: 'detached' });
+
+    // 4. 실행 취소 → 처음 금액으로 돌아온다
+    await sec.locator('[data-status=applied]').first().getByTestId('sv-undo').click();
+    await p.waitForFunction(() => !document.querySelector('[data-testid=savings] [data-status=applied]'), null, { timeout: 20000 });
+    await settle(p);
+    expect(await total() === t0, `undo did not restore the price: ${await total()} (was ${t0})`);
+
+    // 5. 원본 유지: 금액은 그대로, 카드에 "원본 유지" 표시와 "다시 보이기" 단추
+    const first = sec.getByTestId('sv-card').first(); const firstTitle = await first.locator('h3').innerText();
+    await first.getByTestId('sv-keep').click();
+    // 원본 유지한 제안은 맨 위 몇 개에서 빠지고 "모두 보기"에 남는다
+    await p.waitForFunction((tt) => ![...document.querySelectorAll('[data-testid=sv-card] h3')].some((h) => h.textContent === tt), firstTitle, { timeout: 20000 });
+    await sec.getByTestId('sv-all').click();
+    await p.waitForFunction((tt) => [...document.querySelectorAll('[data-testid=sv-card][data-status=kept] h3')].some((h) => h.textContent === tt), firstTitle, { timeout: 20000 });
+    expect(await total() === t0, 'keeping the original changed the price');
+    await sec.locator('[data-status=kept]').first().getByTestId('sv-again').click();
+    await p.waitForFunction(() => !document.querySelector('[data-testid=savings] [data-status=kept]'), null, { timeout: 20000 });
+
+    // 6. 원본 조건으로 돌아가기: 둘 이상 적용했어도 한 번에 처음으로
+    const n = Math.min(2, await sec.getByTestId('sv-card').count());
+    for (let i = 0; i < n; i++) {
+      const before = await sec.locator('[data-status=applied]').count();
+      await sec.locator('[data-status=offered]').first().getByTestId('sv-apply').click();
+      await p.waitForFunction((k) => document.querySelectorAll('[data-testid=savings] [data-status=applied]').length > k, before, { timeout: 20000 });
+    }
+    await settle(p);
+    expect(await total() < t0, 'applying two suggestions did not lower the price');
+    await sec.getByTestId('sv-reset').click();
+    await p.waitForFunction(() => !document.querySelector('[data-testid=savings] [data-status=applied]'), null, { timeout: 20000 });
+    expect(await total() === t0, `going back to the original conditions did not restore the price: ${await total()} (was ${t0})`);
+    await p.reload({ waitUntil: 'networkidle' });
+    expect(await total() === t0 && await p.locator('[data-testid=savings] [data-status=applied]').count() === 0, 'the original conditions did not survive a reload');
+
+    // 7. axe 라이트 · 다크 (카드, 그리고 3D 확인을 연 화면)
+    const storageState = await p.context().storageState(); const problems = [];
+    for (const theme of ['light', 'dark']) {
+      const c = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
+      await c.addCookies([{ name: 'lefa_theme', value: theme, url: base }]);
+      const q = await c.newPage(); await q.goto(planUrl, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
+      await q.getByTestId('savings').waitFor(); await settle(q);
+      const scan = async (where) => { const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze(); for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme} ${where}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join(' | ')}`); };
+      await scan('cards');
+      await q.getByTestId('sv-check').first().click(); await q.getByTestId('sv-check-view').waitFor(); await settle(q);
+      await scan('3d-check');
+      await c.close();
+    }
+    expect(!problems.length, `axe: ${problems.join('; ')}`);
+
+    // 8. 휴대폰 390px: 가로 넘침 없음 · 누르는 칸 44px · 3D 확인도 화면 안에 들어온다
+    const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await phone.addInitScript(() => { try { localStorage.setItem('lefa.studioPhoneNotice.v1', String(Date.now())); } catch { /* 저장소를 못 쓰면 그대로 */ } });
+    const m = await phone.newPage(); await m.goto(planUrl, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
+    await m.getByTestId('savings').waitFor();
+    expect(await overflowX(m) <= 1, `the plan scrolls sideways on a phone (${await overflowX(m)}px)`);
+    const small = (scope) => m.evaluate((s) => [...document.querySelectorAll(`${s} button, ${s} a`)].filter((x) => x.offsetParent).map((x) => ({ x, r: x.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ x, r }) => `${x.tagName}.${x.className} ${(x.getAttribute('aria-label') ?? x.textContent ?? '').trim().slice(0, 24)} ${Math.round(r.width)}x${Math.round(r.height)}`), scope);
+    const tiny = await small('[data-testid=savings]');
+    expect(!tiny.length, `targets under 44px in the suggestions on the phone: ${[...new Set(tiny)].join(' | ')}`);
+    await shot(m, 'phone');
+    await m.getByTestId('sv-check').first().tap(); const mv = m.getByTestId('sv-check-view'); await mv.waitFor(); await settle(m);
+    expect(await overflowX(m) <= 1, 'the 3D check scrolls the phone sideways');
+    const tiny2 = await small('[data-testid=sv-check-view]');
+    expect(!tiny2.length, `targets under 44px in the 3D check on the phone: ${[...new Set(tiny2)].join(' | ')}`);
+    const box = await mv.boundingBox(); expect(box && box.width <= 391 && box.height >= 843, `the phone 3D check does not fill the screen: ${JSON.stringify(box)}`);
+    await m.screenshot({ path: `${artifacts}/212-phone-check.png` }).catch(() => undefined);
+    await phone.close();
+  },
+};
