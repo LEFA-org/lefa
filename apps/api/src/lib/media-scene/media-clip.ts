@@ -168,9 +168,9 @@ export function setElementTiming(s: ProjectSnapshot, clipId: string, startFrame:
   return { ok: true, snapshot: { ...s, tracks: s.tracks.map((t) => (t === track ? { ...t, clips } : t)) } };
 }
 
-/** 스냅샷이 이 파일을 쓰는지 (장면 · 보이든 숨겼든 모든 클립) — 프로젝트에서 파일을 빼기 전에 */
+/** 스냅샷이 이 파일을 쓰는지 (장면 · 장면의 배경 사진 · 보이든 숨겼든 모든 클립) — 프로젝트에서 파일을 빼기 전에 */
 export function assetInUse(s: ProjectSnapshot, assetId: string): boolean {
-  return s.scenes.some((sc) => sc.assetRefs.includes(assetId)) || s.tracks.some((t) => t.clips.some((c) => c.assetId === assetId));
+  return s.scenes.some((sc) => sc.assetRefs.includes(assetId) || sc.environment.backgroundImage?.assetId === assetId) || s.tracks.some((t) => t.clips.some((c) => c.assetId === assetId));
 }
 /** 쓰지 않는 파일을 스냅샷 자산 목록에서 뺀다 (프로젝트에서 그 파일을 지운 뒤). 쓰고 있으면 그대로 */
 export function forgetAsset(s: ProjectSnapshot, assetId: string): ProjectSnapshot {

@@ -4,6 +4,7 @@
 // 순수 — 템플릿 만들기(templates.ts buildProjectFromTemplate) · Quick의 편집(아래 ops) · 테스트가 같이 쓴다
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import { createClip, createScene, createTrack, EMPTY_WORK, type OpResult } from './ops';
+import { backgroundImageIds } from './background-image';
 import { dayLabelState, isDateOrdered, moveItem, SEQUENCE_MAX } from './photo-sequence';
 import {
   DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes,
@@ -309,7 +310,7 @@ export function setBeforeAfterLabels(s: ProjectSnapshot, on: boolean): OpResult 
  */
 export function projectPhotoIds(s: Pick<ProjectSnapshot, 'assets' | 'scenes' | 'tracks'>): string[] {
   const inScenes = new Set(s.scenes.flatMap((sc) => sc.assetRefs));
-  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !inScenes.has(id)));
+  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).concat(backgroundImageIds(s)).filter((id): id is string => !!id && !inScenes.has(id)));
   const stills = s.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id));
   return (stills.some((a) => a.date) ? stills.filter((a) => a.date) : stills).map((a) => a.id);
 }

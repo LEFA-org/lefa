@@ -43,6 +43,8 @@ export * from './direction-carry';
 export * from './template-registry';
 export * from './source-steps';
 export * from './project-settings';
+// 배경 사진 (선택 필드): 장면 환경의 사용자 사진 — 프로젝트 전체에 한 번
+export * from './background-image';
 export * from './thumb-frames';
 export * from './text-anim';
 export * from './text-look';

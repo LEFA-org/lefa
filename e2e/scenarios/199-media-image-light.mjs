@@ -77,6 +77,7 @@ export default {
     await sampleCard.click();
     await p.locator('.lf-mwiz__row').first().click();
     await p.getByRole('button', { name: 'Continue' }).click();
+    { const how = p.getByTestId('photo-how-continue'); if (await how.isVisible({ timeout: 5000 }).catch(() => false)) await how.click(); } // Photo Mode가 켜져 있으면 "어떻게 만들까요?" 단계 — 지금 시점 그대로
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 60000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];

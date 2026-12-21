@@ -8,6 +8,7 @@ import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
+import { BACKGROUND_PHOTO_CONFIG, BACKGROUND_PHOTO_FITS, type BackgroundPhotoFit } from '../media-bgphoto-config';
 import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
 import { P2_CONFIG } from '../media-physical-p2-config';
 import { safeZoneEdges } from './text';
@@ -147,7 +148,13 @@ export type LightKey = { frame: number; intensity: number; azimuthDeg: number; w
  */
 export type FocusKey = { frame: number; at: Vec3 | 'target'; easing?: Easing };
 export type SceneLens = { dof?: { aperture: number; focus: FocusKey[] }; motionBlur?: number };
-export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number } };
+/**
+ * 배경 사진 (선택 필드 — 판 그대로, ./background-image): 있으면 배경 프리셋 칠 대신 이 사진을 그린다 (화면에 고정된 2D 뒷판 — 3D 카메라와 무관). 없으면 예전과 똑같이 프리셋만 그린다.
+ * assetId = 이 프로젝트의 사진 파일 (자산 목록 · 쓰는 파일에 든다), fit = cover(화면을 가득) | contain(사진 전체), scale = 확대 (1 = fit이 정한 크기),
+ * offset = 확대로 넘치는 여유 대비 위치 비율 (-1..1, [0,0] = 가운데), brightness · saturation · contrast = 1이 그대로, blur = 0..1 (화면 짧은 변 대비), dim = 검은 막 0..1. 범위 = media-bgphoto-config
+ */
+export type BackgroundImage = { assetId: string; fit: BackgroundPhotoFit; scale: number; offset: [number, number]; brightness: number; saturation: number; contrast: number; blur: number; dim: number };
+export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number }; backgroundImage?: BackgroundImage };
 
 export const TRANSITION_TYPES = ['cut', 'fade', 'cross-dissolve', 'slide', 'zoom'] as const;
 export type TransitionType = (typeof TRANSITION_TYPES)[number];
@@ -571,6 +578,13 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   if (c.arr(`${p}.assetRefs`, s.assetRefs)) s.assetRefs.forEach((a, i) => c.str(`${p}.assetRefs[${i}]`, a, true));
   if (c.obj(`${p}.environment`, s.environment)) {
     const e = s.environment; c.oneOf(`${p}.environment.background`, e.background, MEDIA_BACKGROUNDS);
+    if (e.backgroundImage !== undefined && c.obj(`${p}.environment.backgroundImage`, e.backgroundImage)) {
+      const b = e.backgroundImage; const bp = `${p}.environment.backgroundImage`; const K = BACKGROUND_PHOTO_CONFIG;
+      c.str(`${bp}.assetId`, b.assetId, true); c.oneOf(`${bp}.fit`, b.fit, BACKGROUND_PHOTO_FITS);
+      c.num(`${bp}.scale`, b.scale, { min: K.scale.min, max: K.scale.max });
+      if (c.vec(`${bp}.offset`, b.offset, 2)) (b.offset as number[]).forEach((v, i) => c.num(`${bp}.offset[${i}]`, v, { min: K.offset.min, max: K.offset.max }));
+      for (const k of ['brightness', 'saturation', 'contrast', 'blur', 'dim'] as const) c.num(`${bp}.${k}`, b[k], { min: K[k].min, max: K[k].max });
+    }
     if (c.obj(`${p}.environment.lighting`, e.lighting)) {
       c.oneOf(`${p}.environment.lighting.preset`, e.lighting.preset, LIGHTING_PRESETS);
       c.num(`${p}.environment.lighting.intensity`, e.lighting.intensity, { min: 0, max: 3 }); c.num(`${p}.environment.lighting.azimuthDeg`, e.lighting.azimuthDeg);
@@ -867,6 +881,8 @@ export function checkSnapshot(s: ProjectSnapshot): Issue[] {
     if (sc.startFrame !== at) err(`${p}.startFrame`, 'scene-gap', `scene "${sc.name}" should start at frame ${at}`);
     if (sc.durationFrames < minScene) err(`${p}.durationFrames`, 'scene-too-short', `scenes are at least ${SCENE_LIMITS.minSceneSeconds} s`);
     for (const a of sc.assetRefs) if (!assets.has(a)) err(`${p}.assetRefs`, 'unknown-asset', `asset "${a}" is not in the project`);
+    const bgImg = sc.environment?.backgroundImage;
+    if (bgImg && (!assets.has(bgImg.assetId) || assets.get(bgImg.assetId) !== 'image')) err(`${p}.environment.backgroundImage.assetId`, 'unknown-asset', `background photo "${bgImg.assetId}" is not a photo in the project`);
     const prev = s.scenes.find((o) => o.startFrame + o.durationFrames === sc.startFrame && o !== sc);
     const t = sc.transition;
     if (t.type !== 'cut') {

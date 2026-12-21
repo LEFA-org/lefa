@@ -157,7 +157,7 @@ export function repaintLook(s: ProjectSnapshot, from: { background: MediaBackgro
     const env = sc.environment;
     const background = replaceCustom || env.background === from.background ? to.background : env.background;
     const lighting = replaceCustom || sameLighting(env.lighting, from.lighting) ? { ...to.lighting } : env.lighting;
-    return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { background, lighting } };
+    return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { ...env, background, lighting } };
   });
   if (scenes.every((sc, i) => sc === s.scenes[i])) return { ...s, scenes };
   // 배경이 바뀌었으면 템플릿 글자색(흰색 · 검정)도 그 배경에 맞춘다 — 밝은 Mood(Pure)가 어두운 템플릿 배경 위의 흰 글자를 그대로 두면 제목이 안 보였다. 사람이 고른 다른 색은 그대로 (readableOn)

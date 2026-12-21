@@ -29,6 +29,7 @@ import { buildTechnique, isTechniqueTemplate, techniqueOf } from './photo-p3';
 import { P3_CONFIG } from '../media-physical-p3-config';
 import { EXPLODED_CONFIG, EXPLODED_VARIANTS } from '../media-exploded-config';
 import { P2_CONFIG } from '../media-physical-p2-config';
+import { backgroundImageIds } from './background-image';
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import {
   DEFAULT_CAMERA_OPTIONS, DEFAULT_FPS, MEDIA_ASPECTS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, minSceneFrames, secondsToFrames, sortedScenes,
@@ -1115,7 +1116,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
   // 얹은 그림(로고 등)으로만 쓰는 사진은 장면에 넣지 않는다
   const sceneUse = new Set(existing.scenes.flatMap((sc) => sc.assetRefs));
-  const overlayOnly = new Set(existing.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !sceneUse.has(id)));
+  const overlayOnly = new Set(existing.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).concat(backgroundImageIds(existing)).filter((id): id is string => !!id && !sceneUse.has(id))); // 배경 사진도 장면 사진이 아니다
   const stills = existing.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id));
   // 사진 템플릿(P1)은 날짜가 있는 사진(Build Log)이 있으면 그것만 — 작품 사진이 날짜 없이 섞이면 Day 글자를 못 쓴다
   const photos = (isPhotoTemplate(slug) && stills.some((a) => a.date) ? stills.filter((a) => a.date) : stills).map((a) => a.id);
@@ -1188,10 +1189,11 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const old = sortedScenes(existing.scenes);
   let keptBackground = false;
   const scenes = sortedScenes(built.snapshot.scenes).map((sc, i) => {
-    const mine = old[Math.min(i, old.length - 1)]?.environment.background;
-    if (!mine || (mine === templateBg && !sameFamily)) return sc;
+    const was = old[Math.min(i, old.length - 1)]?.environment; const mine = was?.background;
+    const photo = was?.backgroundImage; // 사람이 고른 배경 사진도 그대로 (배경 프리셋과 따로)
+    if (!mine || (mine === templateBg && !sameFamily)) return photo ? { ...sc, environment: { ...sc.environment, backgroundImage: photo } } : sc;
     keptBackground = true;
-    return { ...sc, environment: { ...sc.environment, background: mine } };
+    return { ...sc, environment: { ...sc.environment, background: mine, ...(photo ? { backgroundImage: photo } : {}) } };
   });
   const bgAt = (frame: number) => (scenes.find((sc) => frame < sc.startFrame + sc.durationFrames) ?? scenes.at(-1)!).environment.background;
   const tracks = texts.tracks.map((t) => {

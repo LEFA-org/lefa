@@ -3,7 +3,7 @@
 import { MEDIA_CONFIG } from './media-config';
 import { CHECK_CONFIG, DIRECTION_CONFIG } from './media-direction-config';
 import {
-  DEFAULT_CAMERA_OPTIONS, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, editMinSceneFrames, maxTotalFrames,
+  DEFAULT_CAMERA_OPTIONS, backgroundImageIds, addClip, addScene, addTrack, applyTemplate, convertSize, createClip, createScene, createTrack, duplicateScene, hasManualSize, layoutScenes, mergeConflict, markSaved, editMinSceneFrames, maxTotalFrames,
   removeClip, removeScene, resetHistory, roundSize, safeZoneRect, sameContent, sceneTextBoxes, secondsToFrames, setFrontYaw, setProjectBackground, setSceneDuration, sizeUnitOf, sortedScenes, textColorOn, uniqueId, updateScene,
   resolveText, sizedWork, type Bounds, type Box, type CameraPreset, type Clip, type DimensionUnit, type History, type MediaAspect, type MediaBackground, type MediaMotion, type MediaTemplateSlug, type ModelInfo, type OpResult, type ProjectSnapshot,
   type Scene, type TemplatePart, type TextBinding, type Track, type WorkInfo,
@@ -413,7 +413,7 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
   const model = s.scenes.find((x) => x.kind === 'model' && x.assetRefs[0])?.assetRefs[0] ?? s.assets.find((a) => a.kind === 'model')?.id;
   // 사진이 없으면 영상 (영상만 있는 프로젝트가 빈 3D 장면이 되지 않게). 로고처럼 얹는 그림으로만 쓰는 사진은 장면에 넣지 않는다 (applyTemplate과 같다)
   const inScenes = new Set(s.scenes.flatMap((x) => x.assetRefs));
-  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !inScenes.has(id)));
+  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).concat(backgroundImageIds(s)).filter((id): id is string => !!id && !inScenes.has(id)));
   const photo = s.assets.find((a) => a.kind === 'image' && !overlayOnly.has(a.id))?.id;
   const pic = photo ?? s.assets.find((a) => a.kind === 'video')?.id;
   const media = !model && !!pic;
