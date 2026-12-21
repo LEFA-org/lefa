@@ -339,18 +339,20 @@ function withRetime<R extends OpResult>(s: ProjectSnapshot, op: (x: ProjectSnaps
   return (r.ok ? { ...r, snapshot: retimeClips(s, r.snapshot) } : r) as R;
 }
 
+/** 장면을 더하고 · 지우고 · 복제하면 영상 전체 길이가 손으로 바뀐 것이다: 길이 설정은 Manual (칩으로 Auto · 목표를 다시 고르면 돌아간다) */
+const manualResult = <R extends OpResult>(r: R): R => (r.ok ? { ...r, snapshot: markManual(r.snapshot) } : r);
 /** 장면 더하기: 고른 장면(없으면 마지막) 뒤에, 같은 내용 · 배경으로 3초 */
 export function addQuickScene(s: ProjectSnapshot, after?: string): OpResult & { sceneId?: string } {
   const last = sortedScenes(s.scenes).at(-1);
   const at = after ?? last?.id;
-  return withRetime(s, (x) => addScene(x, at ? { after: at } : {}));
+  return manualResult(withRetime(s, (x) => addScene(x, at ? { after: at } : {})));
 }
-export const duplicateQuickScene = (s: ProjectSnapshot, sceneId: string): OpResult & { sceneId?: string } => withRetime(s, (x) => duplicateScene(x, sceneId));
+export const duplicateQuickScene = (s: ProjectSnapshot, sceneId: string): OpResult & { sceneId?: string } => manualResult(withRetime(s, (x) => duplicateScene(x, sceneId)));
 /** 장면 지우기. 마지막 하나는 지우지 않는다 — 영상에는 장면이 하나 있어야 한다 */
 export function removeQuickScene(s: ProjectSnapshot, sceneId: string): OpResult {
   if (!s.scenes.some((x) => x.id === sceneId)) return { ok: false, reason: 'not-found' };
   if (s.scenes.length <= 1) return { ok: false, reason: 'last-scene' };
-  return withRetime(s, (x) => removeScene(x, sceneId));
+  return manualResult(withRetime(s, (x) => removeScene(x, sceneId)));
 }
 /** 장면 길이 (초, 0.5초 단위로 맞춘다). 전체 길이도 그만큼 바뀐다 */
 export function setQuickSceneLength(s: ProjectSnapshot, sceneId: string, seconds: number): OpResult {

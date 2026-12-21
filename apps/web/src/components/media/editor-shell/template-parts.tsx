@@ -17,7 +17,7 @@ import {
 import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type MediaAspect, type ProjectSnapshot } from '@api/lib/media-scene';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS } from '@api/lib/media-length-config';
-import { applyLengthChoice, clampTargetSeconds, hasAssembly, lengthOf, setFullBuild, type LengthContext } from '@api/lib/media-scene/length-mode';
+import { applyLengthChoice, clampTargetSeconds, hasFullBuild, lengthOf, setFullBuild, type LengthContext } from '@api/lib/media-scene/length-mode';
 import { SCENE_LIMITS } from '@api/lib/media-scene';
 import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '@api/lib/media-scene/visual-build';
 import { buildFirstOf } from '@api/lib/media-scene/templates';
@@ -115,11 +115,11 @@ export function LengthPicker() {
         <Button type="button" variant="secondary" disabled={busy || !customOk} onClick={setCustomLength} data-testid="mi-length-custom-set">{t('Set length')}</Button>
       </div>
       <span className="lf-caption" data-testid="mi-length-caption">{len.mode === 'auto' ? t('The length is set to fit the template.') : len.mode === 'manual' ? t('You changed scene lengths. Pick Auto or a length to let the template set it again.') : t('The scenes are fitted to this length.')}</span>
-      {hasAssembly(s) && (
+      {hasFullBuild(s) && (
         <Switch label={t('Full Build')} checked={!!len.fullBuild} disabled={busy} data-testid="mi-length-fullbuild"
           onChange={(e) => { const on = e.currentTarget.checked; edit((x) => setFullBuild(x, on, ctx())); }} />
       )}
-      {hasAssembly(s) && <span className="lf-caption">{t('Show every part, one after another.')}</span>}
+      {hasFullBuild(s) && <span className="lf-caption">{t('Show every part, one after another.')}</span>}
     </div>
   );
 }

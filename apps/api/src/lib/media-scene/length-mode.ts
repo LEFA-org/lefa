@@ -17,8 +17,11 @@ export function markManual(s: ProjectSnapshot): ProjectSnapshot {
   return { ...s, length: { mode: 'manual', ...(s.length?.fullBuild ? { fullBuild: true } : {}) } };
 }
 
-/** 모든 부품을 차례로 보이는 조립 장면이 있는가 (Full Build 토글은 이런 프로젝트에서만 보인다) */
+/** 조립 장면이 있는가 */
 export const hasAssembly = (s: ProjectSnapshot): boolean => s.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble'));
+
+/** Full Build 토글을 보일 프로젝트: 자기 Auto 산식을 가진 조립 템플릿만 (그 밖의 템플릿은 이 표시를 읽지 않아 켜도 달라지는 것이 없다) */
+export const hasFullBuild = (s: ProjectSnapshot): boolean => { const slug = resolveTemplateSlug(s.templateSlug); return !!slug && AUTO_FORMULA_TEMPLATES.includes(slug) && hasAssembly(s); };
 
 /** 목표 길이로 고를 수 있는 초 (직접 입력): 장면 한도 · 엔딩 카드가 붙는 본편 한도 안으로 */
 export const clampTargetSeconds = (n: number): number => Math.min(LENGTH_CUSTOM_MAX_SECONDS, Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(n)));

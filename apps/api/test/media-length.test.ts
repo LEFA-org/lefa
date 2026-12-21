@@ -4,9 +4,9 @@ import { EXPORT_LIMITS, fillCopy, runExportChecks, type CheckItem, type ExportCa
 import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
 import { STILL_SECONDS, cleanCreate, startLengthS } from '../src/lib/media-project-config';
 import { initialSnapshot } from '../src/lib/media-project-save';
-import { setQuickSceneLength, lengthSeconds, setLength } from '../src/lib/media-quick';
+import { addQuickScene, duplicateQuickScene, removeQuickScene, setQuickSceneLength, lengthSeconds, setLength } from '../src/lib/media-quick';
 import { MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, isPhotoTemplate, setSceneDuration, sortedScenes, validateSnapshot, type MediaTemplateSlug, type ProjectSnapshot } from '../src/lib/media-scene';
-import { applyLengthChoice, clampTargetSeconds, hasAssembly, lengthOf, markManual, setFullBuild } from '../src/lib/media-scene/length-mode';
+import { applyLengthChoice, clampTargetSeconds, hasAssembly, hasFullBuild, lengthOf, markManual, setFullBuild } from '../src/lib/media-scene/length-mode';
 import { outroMaxBodySeconds } from '../src/lib/media-scene/outro';
 
 const MODEL = '00000000-0000-4000-8000-000000000001';
@@ -168,6 +168,27 @@ describe('length chips on an open project', () => {
     expect(r.ok && secs(r.snapshot)).toBe(75); expect(r.ok && r.snapshot.length).toEqual({ mode: 'target', seconds: 75 });
     const a = applyLengthChoice(blank, { mode: 'auto' }); expect(a.ok && a.snapshot.length).toEqual({ mode: 'auto' });
     expect(setLength(s0(), 600).ok).toBe(false);
+  });
+  it('adding, duplicating or removing a scene by hand also turns the setting to manual', () => {
+    const s = s0(); const first = sortedScenes(s.scenes)[0]!;
+    const a = addQuickScene(s); expect(a.ok && a.snapshot.length).toEqual({ mode: 'manual' });
+    const d = duplicateQuickScene(s, first.id); expect(d.ok && d.snapshot.length).toEqual({ mode: 'manual' });
+    const r = removeQuickScene(s, first.id); expect(r.ok && r.snapshot.length).toEqual({ mode: 'manual' });
+    expect(removeQuickScene({ ...s, scenes: [first] }, first.id).ok).toBe(false);
+  });
+  it('a target that cannot be met is stored as the real length, not the asked one', () => {
+    // 장면이 많아 3초로 줄일 수 없는 프로젝트: 목표 3초를 요청해도 length.seconds는 실제 합
+    const many = build('hero-reveal', { durationS: 20, length: { mode: 'auto' } });
+    const r = applyLengthChoice(many, { mode: 'target', seconds: 3 }, { hasBuildSteps: true });
+    if (!r.ok) throw new Error('no');
+    const real = r.snapshot.durationFrames / r.snapshot.fps;
+    expect(r.snapshot.length).toMatchObject({ mode: 'target' });
+    expect(Math.abs((r.snapshot.length!.seconds ?? 0) - real)).toBeLessThan(0.02);
+    expect(validateSnapshot(r.snapshot).ok).toBe(true);
+  });
+  it('Full Build toggle is only for templates that read it (own Auto formula) — none yet', () => {
+    expect(hasFullBuild(build('satisfying-build-v2'))).toBe(false);
+    expect(hasFullBuild(build('build-story'))).toBe(false);
   });
   it('Full Build toggle stores the flag (templates without their own formula keep their scenes) and shows only with an assembly scene', () => {
     const a = build('satisfying-build-v2', { durationS: 20, length: { mode: 'auto' } });

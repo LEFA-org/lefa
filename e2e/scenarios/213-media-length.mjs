@@ -1,5 +1,5 @@
 // Media Lab 영상 길이 Auto · 목표 · Manual: 새 프로젝트 마법사에는 길이 칩이 없고 한 줄 안내만 있다 → 만들기 됨 (snapshot.length = auto) →
-// 편집기 Format의 Length 칩(Auto · 15 · 30 · 60 · 90 · 직접 입력 · Full Build)이 길이를 바꾸고 length 필드에 저장 → 새로 고쳐도 유지 →
+// 편집기 Format의 Length 칩(Auto · 15 · 30 · 60 · 90 · 직접 입력)이 길이를 바꾸고 length 필드에 저장 → 새로 고쳐도 유지 →
 // Fine-tune에서 장면 길이를 직접 바꾸면 Manual → Auto 칩으로 복귀 → 내보내기는 90초를 막지 않고 큰 값(177초)에서 "오래 걸려요"를 알린다 (제작 단계에는 렌더 비용 말이 없다) →
 // 390px 가로 스크롤 없음 · 터치 44px · axe 라이트 · 다크. 자기 계정을 만들고 프로젝트는 끝에 지운다
 import { AxeBuilder } from '@axe-core/playwright';
@@ -9,7 +9,7 @@ import { openExport } from '../export-panel.mjs';
 import { findSmallTargets, toSource, sourceContinue } from '../lib.mjs';
 
 export default {
-  name: 'Media Lab video length: no length chips in the wizard, Length chips (Auto · 15 · 30 · 60 · 90 · custom · Full Build) change and save the length, Manual after a hand edit, export warns on long videos and never blocks 90 s',
+  name: 'Media Lab video length: no length chips in the wizard, Length chips (Auto · 15 · 30 · 60 · 90 · custom) change and save the length, Manual after a hand edit, export warns on long videos and never blocks 90 s',
   tags: ['media', 'studio', 'a11y', 'mobile', 'length'],
   async run({ b, base, expect, ready }) {
     if (process.env.E2E_MEDIA_V2 === '0' || process.env.E2E_TPL_V3 === '0') return;
@@ -69,12 +69,12 @@ export default {
       expect(sqlRun(`select duration_s from media_projects where id = '${id}'`) === '20', 'the new project did not start at the default length');
       await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }).catch(() => undefined);
 
-      // 2. Format: Auto가 눌려 있고, 칩 · 직접 입력 · Full Build가 있다 (제작 단계에는 렌더 비용 얘기가 없다)
+      // 2. Format: Auto가 눌려 있고, 칩 · 직접 입력이 있다 (제작 단계에는 렌더 비용 얘기가 없다)
       await openFormat(p);
       const chipNames = (await lengthGroup(p).getByRole('button').allInnerTexts()).map((x) => x.trim());
       expect(chipNames.join(',') === 'Auto,15 s,30 s,60 s,90 s', `the length chips are ${chipNames}`);
       expect(await pressed(p, 'Auto'), 'Auto is not the chosen length');
-      expect(await p.getByTestId('mi-length-custom').count() === 1 && await p.getByTestId('mi-length-fullbuild').count() === 1, 'the custom field or Full Build is missing');
+      expect(await p.getByTestId('mi-length-custom').count() === 1, 'the custom field is missing');
       const body = await p.getByTestId('mi-format').innerText();
       expect(!/render|export|slow|laptop/i.test(body), `the Format group talks about rendering cost: ${body.slice(0, 120)}`);
       await axe(p, 'dark length chips');
@@ -96,12 +96,9 @@ export default {
       await p.getByTestId('mi-length-custom').fill('999');
       expect(await p.getByTestId('mi-length-custom-set').isDisabled(), 'a custom length over the limit can be set');
 
-      // 4. Full Build: 켜면 length.fullBuild, 새로 고쳐도 켜져 있다 (조립 템플릿에서만 보인다)
-      await p.locator('label', { hasText: 'Full Build' }).click();
-      r = await until(p, id, (x) => x.len?.fullBuild === true && x.len.mode === 'target', 'Full Build saved');
-      await p.reload({ waitUntil: 'networkidle' }); await skipTour(p); await openFormat(p);
-      expect(await p.getByTestId('mi-length-fullbuild').isChecked(), 'Full Build did not survive a reload');
-      expect(await pressed(p, '15 s') === false && /0:45/.test(await time(p)), 'Full Build changed the chosen length');
+      // 4. Full Build: 자기 Auto 산식을 가진 조립 템플릿만 보인다 (지금은 없다 — 켜도 달라지는 것이 없는 토글을 보이지 않는다)
+      expect(await p.getByTestId('mi-length-fullbuild').count() === 0, 'Full Build shows for a template that does not read it');
+      expect(await pressed(p, '15 s') === false && /0:45/.test(await time(p)), 'the chosen length changed');
 
       // 5. Manual: Fine-tune에서 장면 길이를 직접 바꾸면 Manual — Auto 칩으로 돌아온다
       await p.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`); await h1(p).waitFor({ timeout: 20000 }); await skipTour(p);
@@ -111,8 +108,7 @@ export default {
       await p.getByTestId('side-scene').first().click();
       await p.locator('.lf-mle-inspector').getByTestId('panel-scene').getByLabel('Length').selectOption('3');
       r = await until(p, id, (x) => x.len?.mode === 'manual', 'Manual saved');
-      expect(r.len.fullBuild === true, 'Full Build was dropped by the hand edit');
-      await p.goto(`${base}/studio/media/projects/${id}/edit`); await skipTour(p); await openFormat(p);
+            await p.goto(`${base}/studio/media/projects/${id}/edit`); await skipTour(p); await openFormat(p);
       expect((await lengthGroup(p).getByRole('button', { name: /^Manual/ }).count()) === 1, 'the Manual chip is not shown');
       await lengthGroup(p).getByRole('button', { name: 'Auto', exact: true }).click();
       r = await until(p, id, (x) => x.len?.mode === 'auto', 'Auto saved again');

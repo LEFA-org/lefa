@@ -24,6 +24,7 @@ export const LENGTH_CUSTOM_MAX_SECONDS: number = LENGTH_CONFIG.maxTotalSeconds -
  * 여기 든 템플릿만 Auto · 목표 · Full Build 변경에서 다시 만든다 (length 옵션을 읽는다). 나머지 기존 템플릿은 Auto = 고정 길이 그대로 · 목표 = setLength로 비례해 맞춘다.
  * 산식을 만든 템플릿(조립 템플릿)이 자기 slug를 여기에 더한다
  */
+// 산식이 있는 템플릿은 목표 길이를 배속이 아니라 구성(그룹화 · 동시 조립 · 컷 수)으로 맞춘다. 산식이 없는 기존 템플릿은 장면을 균일하게 늘이고 줄인다 (임시).
 export const AUTO_FORMULA_TEMPLATES: readonly string[] = [];
 
 /** 영상 길이 설정 — ProjectSnapshot.length. 없으면 Auto와 같이 읽되 옛 프로젝트의 장면 길이는 건드리지 않는다 */

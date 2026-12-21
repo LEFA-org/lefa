@@ -886,7 +886,9 @@ const lengthField = (l: NonNullable<TemplateBuildOptions['length']>): ProjectLen
   const sec = l.mode === 'target' && l.seconds && Number.isFinite(l.seconds) ? Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(l.seconds))) : null;
   return { mode: sec ? 'target' : 'auto', ...(sec ? { seconds: sec } : {}), ...(l.fullBuild ? { fullBuild: true } : {}) };
 };
-/** 목표 길이(Target)에 맞춘다: 템플릿이 그 길이로 만들지 못했으면(고정 길이 템플릿) 지금의 setLength로 장면을 비례해 늘이고 줄인다. 못 맞추면(장면이 너무 많아 짧게 못 줄이는 등) 그대로 */
+/** 목표 길이를 못 맞춘 채(장면이 너무 많아 3초로 줄일 수 없는 등) 목표 그대로 저장하면 칩이 거짓말을 한다 — 실제 길이(초)를 저장한다 (±1프레임 안이면 목표 그대로) */
+const truthfulLength = (s: ProjectSnapshot, l: ProjectLength): ProjectLength => (l.mode === 'target' && l.seconds && Math.abs(s.durationFrames - secondsToFrames(l.seconds, s.fps)) > 1 ? { ...l, seconds: Math.round((s.durationFrames / s.fps) * 100) / 100 } : l);
+/** 목표 길이(Target)에 맞춘다 (산식이 있는 템플릿은 배속이 아니라 구성으로 맞추고, 산식이 없는 기존 템플릿은 장면을 균일하게 늘이고 줄인다 — 임시): 템플릿이 그 길이로 만들지 못했으면(고정 길이 템플릿) 지금의 setLength로 장면을 비례해 늘이고 줄인다. 못 맞추면(장면이 너무 많아 짧게 못 줄이는 등) 그대로 */
 export function fitToTarget(snapshot: ProjectSnapshot, seconds: number): ProjectSnapshot {
   if (snapshot.durationFrames === secondsToFrames(seconds, snapshot.fps)) return snapshot;
   const r = setLength(snapshot, seconds);
@@ -899,7 +901,8 @@ export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateS
   if (!len) return buildProjectCore(slug, o);
   const target = len.mode === 'target' ? len.seconds! : null;
   const built = buildProjectCore(slug, target !== null && o.durationS === undefined ? { ...o, durationS: target } : o);
-  return { ...built, snapshot: { ...(target !== null ? fitToTarget(built.snapshot, target) : built.snapshot), length: len } };
+  const fitted = target !== null ? fitToTarget(built.snapshot, target) : built.snapshot;
+  return { ...built, snapshot: { ...fitted, length: truthfulLength(fitted, len) } };
 }
 function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
   // 옛 slug는 그 옛 템플릿 그대로 (옛 프로젝트의 글자를 알아볼 때 — applyTemplate). 새 프로젝트 · 템플릿 바꾸기는 지금 slug만 넘긴다
@@ -1254,7 +1257,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 영상 길이 설정: 목표 길이는 고정 길이 템플릿도 setLength로 맞추고, 설정(length)은 스냅샷에 남는다 (Manual · 옛 프로젝트는 지금 길이 그대로)
   if (carriedLen) {
     if (carriedLen.mode === 'target' && carriedLen.seconds) snapshot = fitToTarget(snapshot, carriedLen.seconds);
-    snapshot = { ...snapshot, length: carriedLen };
+    snapshot = { ...snapshot, length: truthfulLength(snapshot, carriedLen) };
   }
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
