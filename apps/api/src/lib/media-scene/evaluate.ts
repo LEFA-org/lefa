@@ -4,6 +4,7 @@ import {
   add, boundsSphere, boxInView, cameraAt, cameraPresetKeyframes, clipPlanes, cross, ease, isIdentityQuat, lerp, normalize, projectBox, projectedAspect, QUAT_IDENTITY, quatFromAxisAngle, quatMultiply,
   regionAvoiding, scale, slerpQuat, sub, viewDir, type CameraFraming,
 } from './camera';
+import { APPROACH_CONFIG } from '../media-approach-config';
 import { steerTrack, type CameraPathProblem } from './camera-path';
 import type { CameraPath, CameraView } from './camera-path-data';
 import { FULL_FRAME, endPoses, occupancy, viewKeyframes, viewPose } from './camera-view';
@@ -568,7 +569,10 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
       if (q >= 1) { placed += sl.ids.length; continue; }
       if (appr === undefined) appr = apprOf ? apprOf() : null;
       const left = overshootFloor(a, 1 - trackEase(a, q), dist);
-      move(acc, sl.ids, offsetOf(sl.u, left, appr?.get(sl.ids[0]!)), spin(sl.u, left), true);
+      const ap = appr?.get(sl.ids[0]!);
+      // 막힌 부품(approach inplace): 날아오지 않고 제자리에서 투명 → 불투명 (뚫고 들어가는 것보다 낫다)
+      if (ap?.inplace) { move(acc, sl.ids, [0, 0, 0], null, true, Math.max(0, Math.min(1, (q - APPROACH_CONFIG.inplace.fadeFrom) / (APPROACH_CONFIG.inplace.fadeTo - APPROACH_CONFIG.inplace.fadeFrom)))); continue; }
+      move(acc, sl.ids, offsetOf(sl.u, left, ap), spin(sl.u, left), true);
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
     return;

@@ -25,6 +25,12 @@ export const APPROACH_CONFIG = {
   budget: { boxTests: 24_000_000 },
   /** 막힌 방향 가운데 가장 덜 겹치는 것을 고를 때 한 방향에서 세는 겹침 길이(mm)의 위 끝 · 바닥 아래로 내려가는 방향의 벌점 (경로 길이 대비 배수) */
   score: { floorPenalty: 4 },
+  /**
+   * 어느 방향으로도 막힌 부품(닫힌 곳 안에 늦게 놓이는 부품)은 날아오지 않고 제자리에서 나타난다 (TBD — 주인이 정한 값이 아니다).
+   * blockedMm = 가장 덜 겹치는 방향에서도 겹친 길이(mm)가 이보다 길면 막힌 것 (짧은 겹침은 끼워 넣는 오차로 보고 그대로 날아온다) ·
+   * fadeFrom/fadeTo = 비행 진행(0 = 출발, 1 = 도착) 중 투명 → 불투명으로 가는 구간 (도착 프레임은 그대로 불투명)
+   */
+  inplace: { blockedMm: 3, fadeFrom: 0.2, fadeTo: 0.8 },
   /** 검증기(findPenetrations)가 비행을 표본으로 보는 간격 (프레임) — 1 = 모든 프레임 */
   verify: { everyFrames: 1 },
 } as const;
