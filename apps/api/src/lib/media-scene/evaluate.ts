@@ -26,6 +26,7 @@ import { turntableRange } from './turntable';
 import { transitionChoiceOf, transitionDirOf } from './transition';
 import { keyFactorAt, type SecondsKey } from './gain-keys';
 import { buildFollow, dioramaRegion, isBuildScene } from './build-follow';
+import { shotKeyframes } from './camera-shots';
 import { liftOffCredit } from './credit';
 import type { Retouch } from './retouch';
 import { framePost, isNeutralPost, type FramePost } from './post';
@@ -97,7 +98,7 @@ export type ModelState = {
   instances: Record<string, InstanceState>;
   /** 조립 애니메이션이 있는 장면에서 놓인 비율 0..1 (없으면 null — "62% placed") */
   assembled: number | null;
-  highlight: { ids: string[]; amount: number; dimOthers: number } | null;
+  highlight: { ids: string[]; amount: number; dimOthers: number; /** Cinematic Assembly(spotlight)만: 뷰어가 시네마틱 강조로 그린다 · 세기 0..1 */ look?: 'cinematic'; strength?: number } | null;
   /** 조립 · 분해 순서를 실제로 정한 것 (build-step을 골랐어도 단계 정보가 없으면 seeded) */
   orderSource: AnimationOrder | null;
 };
@@ -514,6 +515,30 @@ function rotateGroup(model: ModelInfo, a: AnimationTrack, turn: GroupRotation, a
   });
 }
 
+/**
+ * 조립의 개별 부품 하이라이트 (track.spotlight — Cinematic Assembly): 지금 날아오는 부품 (막혀 제자리에서 나타나는 부품 포함)의 ids를 하이라이트로 낸다.
+ * 부품마다 [비행 시작 − lead, 도착 + hold] 구간에서 amount가 부드럽게 오르고(비행 앞) 내린다(도착 뒤 — 강조 해제). 시각은 assemblySlots(도착 시각 arrivalFrames와 같은 표)에서 읽고,
+ * 프레임 하나의 값은 그 프레임만으로 정해진다 (순서 · 이전 프레임에 기대지 않는다 — 임의 프레임 · 역재생에서 같은 값). 동시에 나는 부품은 ids를 합치고 amount는 가장 센 쪽.
+ * 이미 다른 하이라이트(highlight 종류 트랙)가 있으면 ids를 합치고 amount는 큰 쪽
+ */
+function spotlightApply(a: AnimationTrack, plan: Plan, localFrame: number, out: { highlight: ModelState['highlight'] }) {
+  const sp = a.spotlight!; const span = Math.max(0, a.durationFrames - 1);
+  if (localFrame < a.startFrame - sp.lead || localFrame > a.startFrame + span + sp.hold) return;
+  let amount = 0; const ids: string[] = [];
+  for (const sl of assemblySlots(plan, a)) {
+    const t0 = a.startFrame + sl.start * span; const t1 = a.startFrame + (sl.start + sl.fall) * span;
+    const k = localFrame < t0 ? (sp.lead > 0 ? (localFrame - (t0 - sp.lead)) / sp.lead : 0) : localFrame <= t1 ? 1 : sp.hold > 0 ? 1 - (localFrame - t1) / sp.hold : 0;
+    if (!(k > 0)) continue;
+    const m = k >= 1 ? 1 : k * k * (3 - 2 * k);
+    amount = Math.max(amount, m); ids.push(...sl.ids);
+  }
+  if (!ids.length) return;
+  const prev = out.highlight;
+  out.highlight = prev
+    ? { ...prev, ids: [...new Set([...prev.ids, ...ids])], amount: Math.max(prev.amount, amount), dimOthers: Math.max(prev.dimOthers, sp.dim), look: 'cinematic', strength: Math.max(prev.strength ?? 0, sp.strength) }
+    : { ids, amount, dimOthers: sp.dim, look: 'cinematic', strength: sp.strength };
+}
+
 function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, fps: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }, apprOf: (() => ReadonlyMap<string, Approach> | null) | null = null) {
   const p = trackProgress(a, steppedFrame(a, localFrame, fps));
   if (a.kind === 'highlight') {
@@ -555,6 +580,7 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
     const base = scale(dir, dist * left);
     return a.path ? arcOffset(base, arcSide(dir, u.center ? sub(u.center, center) : null), a.path.bulge * (ap?.arc ?? 1), dist, left) : base;
   };
+  if (a.kind === 'assemble' && a.spotlight) spotlightApply(a, plan, localFrame, out);
   if (a.kind === 'assemble') {
     if (p >= 1) { out.assembled = 1; return; }
     let placed = 0;
@@ -621,7 +647,12 @@ export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: Proje
   const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg},${framing.shadow.heroDeg ?? ''}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}|${framing.arc ?? ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
-  if (!ks) { ks = cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, scene.cameraTrack.options, framing); m.set(key, ks); }
+  if (!ks) {
+    const o = scene.cameraTrack.options;
+    // 구도 계획이 있으면 그 구도들을 잇는 경로 (Cinematic Assembly — camera-shots), 없으면 프리셋 (예전 장면은 이 줄이 아무 일도 안 한다)
+    ks = o.shots?.length ? shotKeyframes(o.shots, bounds, aspect, scene.durationFrames, o.fov, framing) : cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, o, framing);
+    m.set(key, ks);
+  }
   return ks;
 }
 

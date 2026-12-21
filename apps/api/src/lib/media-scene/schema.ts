@@ -17,6 +17,7 @@ import { retouchProblems, type Retouch } from './retouch';
 import { postProblems, type Post } from './post';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
 import { validCameraPath, type CameraPath } from './camera-path-data';
+import { CAS_CAMERA_LEVELS, CAS_SPOTLIGHT_LEVELS, type CasCameraLevel, type CasSpotlightLevel } from '../media-cinematic-assembly-config';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
@@ -129,7 +130,14 @@ export type CameraPresetOptions = {
    * 키프레임이 있으면 키프레임이 이긴다. 얹은 경로가 디테일 칸이 꺼졌거나 모델 안 · 화면 밖이면 그 컷은 Auto로 돈다
    */
   path?: CameraPath;
+  /**
+   * 구도 계획 (선택 필드 — Cinematic Assembly): 있으면 키프레임이 비어 있을 때 이 구도들을 차례로 잇는 카메라 경로를 만든다 (camera-shots). 구도는 화면 비율과 상관없는 값이라
+   * 비율을 바꿔도 맞춤이 따라간다. 사람이 키프레임을 만들면 키프레임이 이긴다. 구도의 방위 · 높이는 만들 때 가려지지 않게 · 모델 밖에 서게 정한 값이다
+   */
+  shots?: CameraShot[];
 };
+/** 구도 하나: frame = 이 구도에 자리를 잡는 프레임(장면 로컬) · box = 맞출 상자(부품 묶음의 자리 + 여유, mm — 만들 때 모델에서 잰 값) · yawDeg · elevationDeg = 보는 방향 · fill = 안전영역을 채우는 비율 · driftDeg = 이 구도에서 다음 구도까지 천천히 도는 각 */
+export type CameraShot = { frame: number; box: Bounds; yawDeg: number; elevationDeg: number; fill: number; driftDeg?: number; /** 이 구도가 끝나고 다음으로 옮겨 가는 데 쓰는 프레임 수(마지막 구도는 쓰지 않는다) */ travelFrames?: number };
 export type CameraFocus = { targetIds: string[]; box: Bounds; yawDeg: number | null };
 export const DEFAULT_CAMERA_OPTIONS: CameraPresetOptions = { fov: 35, easing: 'ease-in-out', turnDeg: 180, elevationDeg: 15, margin: 1.15 };
 /** keyframes가 비어 있으면 preset과 실제 모델 상자로 그때그때 경로를 만든다 (모델 버전이 바뀌어도 프레이밍이 맞다). 편집하면 keyframes로 굳힌다 */
@@ -210,6 +218,12 @@ export type AnimationTrack = {
   maxMovingParts?: number;
   /** highlight: 나머지 부품을 흐리게 하는 정도 0..1 */
   dimOthers: number;
+  /**
+   * 조립의 개별 부품 하이라이트 (선택 필드 — Cinematic Assembly): 있으면 지금 날아오는 부품(막혀 제자리에서 나타나는 부품 포함)이 ModelState.highlight로 나간다.
+   * dim = 나머지 부품이 어두워지는 정도 0..1 · strength = 세기 0..1 · lead = 비행 시작 앞(프레임)에서 · hold = 도착 뒤(프레임)까지 부드럽게 오르내린다. 동시에 나는 부품은 한 번에 합친다.
+   * 없으면 하이라이트가 없다 — dimOthers는 highlight 종류만 읽으므로 이 필드가 없는 예전 장면은 비트 단위로 같다
+   */
+  spotlight?: { dim: number; strength: number; lead: number; hold: number };
   /** kind = 'keyframes'일 때만: offset · rotation · visible */
   keyframes: Keyframe[];
   locked: boolean;
@@ -435,7 +449,7 @@ export type ProjectDirection = {
   /** Mood(분위기 — 배경 · 조명 · 따뜻함만 바꾼다. 글자 · 카메라 · 리듬은 Style 몫). 이름이 atmosphere인 것은 mood가 style.ts MOOD_SCENES의 다른 뜻과 겹쳐서 */
   atmosphere?: AtmosphereSlug;
   /** Motion: Feel(Calm · Balanced · Bold — Style의 카메라 값 위에 곱하는 배율)과 템플릿별 Variant(그 템플릿이 정한 목록 안의 이름) */
-  motion?: { feel?: FeelSlug; variant?: string };
+  motion?: { feel?: FeelSlug; variant?: string; /** Cinematic Assembly의 선택 (사람이 고른 값만): 하이라이트 세기 · 카메라 거리 */ spotlight?: CasSpotlightLevel; camera?: CasCameraLevel };
   /** 이벤트 효과음(합성): 켬 · 끔과 음량(0..1, 없으면 설정 기본) */
   sfx?: { on: boolean; volume?: number };
   /**
@@ -539,6 +553,25 @@ function checkLightKeys(c: Checker, path: string, list: unknown, dur: number) {
   });
 }
 
+/** 구도 계획 (options.shots): 프레임이 엄격히 늘어나는 구도들, 방위 · 높이 · 채움 · 상자가 숫자. 장면 안이어야 한다 (Cinematic Assembly) */
+const SHOTS_MAX = 64;
+function checkShots(c: Checker, path: string, shots: unknown, dur: number) {
+  if (!c.arr(path, shots)) return;
+  if (shots.length > SHOTS_MAX) c.err(path, 'type', `at most ${SHOTS_MAX} camera shots`);
+  let prev = -1;
+  (shots as unknown[]).slice(0, SHOTS_MAX + 1).forEach((raw, i) => {
+    const p = `${path}[${i}]`; const k = raw as Record<string, unknown>;
+    if (!c.obj(p, k)) return;
+    c.frame(`${p}.frame`, k.frame);
+    if (typeof k.frame === 'number' && (k.frame <= prev || k.frame >= Math.max(1, dur))) c.err(`${p}.frame`, 'keyframe-order', 'camera shots go in order, inside the scene'); else if (typeof k.frame === 'number') prev = k.frame;
+    c.num(`${p}.yawDeg`, k.yawDeg, { min: -3600, max: 3600 }); c.num(`${p}.elevationDeg`, k.elevationDeg, { min: -89, max: 89 }); c.num(`${p}.fill`, k.fill, { min: 0.05, max: 0.98 });
+    if (k.driftDeg !== undefined) c.num(`${p}.driftDeg`, k.driftDeg, { min: -720, max: 720 });
+    if (k.travelFrames !== undefined) c.num(`${p}.travelFrames`, k.travelFrames, { int: true, min: 0, max: 100000 });
+    const b = k.box as { min?: unknown; max?: unknown } | undefined;
+    const ok3 = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+    if (!b || !ok3(b.min) || !ok3(b.max) || (b.min as number[]).some((v, a) => v > (b.max as number[])[a]!)) c.err(`${p}.box`, 'type', 'expected the box a shot looks at');
+  });
+}
 function checkLens(c: Checker, path: string, lens: unknown, dur: number) {
   if (!c.obj(path, lens)) return;
   const R = LENS_CONFIG.range;
@@ -592,6 +625,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (o.turntable !== undefined && o.turntable !== true) c.err(`${p}.cameraTrack.options.turntable`, 'type', 'expected true or nothing');
       if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
       if (o.path !== undefined && !validCameraPath(o.path)) c.err(`${p}.cameraTrack.options.path`, 'type', 'expected where the camera starts and ends');
+      if (o.shots !== undefined) checkShots(c, `${p}.cameraTrack.options.shots`, o.shots, dur);
     }
     checkKeyframes(c, `${p}.cameraTrack.keyframes`, t.keyframes, dur);
     if (Array.isArray(t.keyframes)) t.keyframes.forEach((k: Obj, i) => { if (k && (k.targetId !== CAMERA_TARGET || k.property !== 'pose')) c.err(`${p}.cameraTrack.keyframes[${i}]`, 'type', 'camera keyframes are pose keyframes on "camera"'); });
@@ -644,6 +678,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });
     c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);
+    if (a.spotlight !== undefined && c.obj(`${q}.spotlight`, a.spotlight)) { c.num(`${q}.spotlight.dim`, a.spotlight.dim, { min: 0, max: 1 }); c.num(`${q}.spotlight.strength`, a.spotlight.strength, { min: 0, max: 1 }); c.num(`${q}.spotlight.lead`, a.spotlight.lead, { min: 0, max: 600 }); c.num(`${q}.spotlight.hold`, a.spotlight.hold, { min: 0, max: 600 }); }
     checkKeyframes(c, `${q}.keyframes`, a.keyframes, typeof a.durationFrames === 'number' ? a.durationFrames : 0);
     if (typeof a.startFrame === 'number' && typeof a.durationFrames === 'number' && a.startFrame + a.durationFrames > dur) c.err(q, 'animation-range', 'the animation runs past the end of its scene');
   });
@@ -822,6 +857,8 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.atmosphere !== undefined) c.oneOf('direction.atmosphere', d.atmosphere, ATMOSPHERE_SLUGS);
     if (d.motion !== undefined && c.obj('direction.motion', d.motion)) {
       if (d.motion.feel !== undefined) c.oneOf('direction.motion.feel', d.motion.feel, FEEL_SLUGS);
+      if (d.motion.spotlight !== undefined) c.oneOf('direction.motion.spotlight', d.motion.spotlight, CAS_SPOTLIGHT_LEVELS);
+      if (d.motion.camera !== undefined) c.oneOf('direction.motion.camera', d.motion.camera, CAS_CAMERA_LEVELS);
       const v = d.motion.variant;
       if (v !== undefined && !(typeof v === 'string' && v.length <= TEMPLATE_V3_CONFIG.variant.maxLength && TEMPLATE_V3_CONFIG.variant.pattern.test(v))) c.err('direction.motion.variant', 'type', 'expected a variant name');
     }
