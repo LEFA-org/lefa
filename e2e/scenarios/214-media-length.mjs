@@ -107,12 +107,16 @@ export default {
       await p.getByTestId('mi-length-fullbuild').waitFor({ timeout: 10000 });
       await lengthGroup(p).getByRole('button', { name: 'Auto', exact: true }).click();
       const autoRow = await until(p, id, (x) => x.len?.mode === 'auto' && !x.len.fullBuild && x.d !== 45, 'Auto saved for Cinematic Assembly');
+      // 개별로 나오는 부품 수 (조립 트랙 중 한 번에 하나씩 움직이는 것: maxMovingParts 3 = 하이라이트 + 날아오기). 길이는 모델이 작으면 그대로일 수 있다 (부품 수 × 0.14초가 Auto 길이보다 짧을 때) — 늘어나는 것은 개별 부품 수다
+      const individual = () => Number(sqlRun(`select coalesce(sum(jsonb_array_length(t->'targetIds')), 0) from media_projects m, jsonb_array_elements(m.snapshot->'scenes') sc, jsonb_array_elements(sc->'animationTracks') t where m.id = '${id}' and t->>'kind' = 'assemble' and (t->>'maxMovingParts')::int = 3`));
+      const autoIndividual = individual();
       await p.getByTestId('mi-length-fullbuild').click({ force: true });
       const full = await until(p, id, (x) => x.len?.mode === 'auto' && x.len.fullBuild === true, 'Full Build saved');
-      expect(full.d > autoRow.d, `Full Build did not make the video longer (${autoRow.d} s -> ${full.d} s)`);
+      const fullIndividual = individual();
+      expect(full.d >= autoRow.d && fullIndividual > autoIndividual, `Full Build did not show more parts one by one (${autoIndividual} -> ${fullIndividual} parts, ${autoRow.d} s -> ${full.d} s)`);
       await p.getByTestId('mi-length-fullbuild').click({ force: true });
       const off = await until(p, id, (x) => x.len?.mode === 'auto' && !x.len.fullBuild, 'Full Build off saved');
-      expect(off.d === autoRow.d, `turning Full Build off did not bring back the Auto length (${autoRow.d} s vs ${off.d} s)`);
+      expect(off.d === autoRow.d && individual() === autoIndividual, `turning Full Build off did not bring back the Auto result (${autoRow.d} s / ${autoIndividual} vs ${off.d} s / ${individual()})`);
       await p.getByTestId('mi-length-custom').fill('45'); await p.getByTestId('mi-length-custom-set').click();
       await until(p, id, (x) => x.d === 45 && x.len?.mode === 'target', 'the 45 s target again');
 
