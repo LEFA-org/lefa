@@ -14,6 +14,9 @@ import { amountOf, modeOf, rowsOf, wholeRowsOf } from '@api/lib/parts/plan-view.
 import { StatusNote } from '@/components/parts/StatusNote';
 import { BuyPrepDrawer } from '@/components/parts/FewestSellers';
 import { PlanBar, PlanSummary, PlanTable } from '@/components/parts/plan/PlanScreen';
+import { SavingsSection, useSavingsActions } from '@/components/parts/plan/Savings';
+import { SavingsCheck } from '@/components/parts/plan/SavingsCheck';
+import type { Proposal } from '@api/lib/parts/savings';
 import { planMoney, stamp } from '@/components/plan/format';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/wanted-plan';
@@ -163,6 +166,11 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
   // 서랍: 구매 계획의 주 버튼이 연다. 닫으면 연 버튼으로 초점이 돌아온다 (데스크톱 요약의 버튼 · 폰의 하단 바 버튼 중 누른 쪽)
   const [prep, setPrep] = useState(false); const ret = useRef<HTMLButtonElement | null>(null);
   const [reviewed, setReviewed] = useState(false); const [focusKey, setFocusKey] = useState<string | null>(null);
+  // 절약 제안 (D38 S3): "3D에서 확인"은 화면 위에 덮고, 닫으면 누른 버튼으로 초점이 돌아온다
+  const sv = d.savings; const sa = useSavingsActions(d.list.id, !!d.stale);
+  const [checking, setChecking] = useState<string | null>(null); const checkBtn = useRef<HTMLElement | null>(null);
+  const checkP = sv?.proposals.find((x: Proposal) => x.id === checking) ?? null;
+  const showSavings = !!sv && (sv.proposals.length > 0 || sv.approved > 0) && !stockFailed && mode !== 'none';
   const first = unresolved[0];
   const review = () => { if (!first) return; setReviewed(true); setFocusKey(null); setTimeout(() => setFocusKey(first.key), 0); };
   const title = mode === 'whole' ? t('Whole-work parts · {kinds}', { kinds: t.plural(rows.length, 'kind') }) : t('Parts to buy · {kinds}', { kinds: t.plural(rows.length, 'kind') });
@@ -175,6 +183,7 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
           const have = rows.reduce((n, r) => n + (r.unit !== null ? r.qty - r.short - r.unconfirmed : 0), 0);
           return <StatusNote kind="partial" facts={{ amount: fmt(tot.cost), have, total: tot.buyPieces, missing: Math.max(0, tot.buyPieces - have) }} onAction={unresolved.length ? review : undefined} />;
         })()}
+        {showSavings && <SavingsSection s={sv!} fmt={fmt} a={sa} canCheck onCheck={(p, btn) => { checkBtn.current = btn; setChecking(p.id); }} />}
         {mode === 'none' ? (
           <section className="lf-pl__empty" aria-label={t.ctx('Nothing to buy', 'plan')}>
             <PackageCheckIcon />
@@ -202,7 +211,7 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
             </tbody></table>
           </section>
         )}
-        {d.summary && !stockFailed && <SubstitutesPanel listId={d.list.id} summary={d.summary} fmt={fmt} />}
+        {d.summary && !stockFailed && <SubstitutesPanel listId={d.list.id} summary={d.summary} fmt={fmt} withSavings={!!sv} />}
         <details className="lf-pl__more" data-testid="plan-basis">
           <summary>{t('How it’s calculated')}</summary>
           <section className="lf-stack" style={{ gap: 12 }} aria-label={t('Estimate')}>
@@ -216,8 +225,9 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
           {settings}
         </details>
       </div>
+      {checkP && sv && <SavingsCheck p={checkP} revisionId={sv.revisionId} rgb={d.rgb} fmt={fmt} a={sa} hasApplied={sv.proposals.some((x: Proposal) => x.status === 'applied')} listId={d.list.id} returnTo={checkBtn} onClose={() => setChecking(null)} />}
       <PlanSummary plan={plan} mode={mode} stockFailed={stockFailed} currency={currency} breakdown={d.breakdown} useMyParts={prefs.useMyParts} busy={busy}
-        onToggle={onOwn} onExport={(b) => { ret.current = b; setPrep(true); }} onRetry={() => router.refresh()} unresolved={unresolved.length} onReview={review} canWhole={!!d.list.projectId} />
+        combined={showSavings && sv?.combined ? { n: sv.combined.count, saving: sv.combined.saving } : null} onToggle={onOwn} onExport={(b) => { ret.current = b; setPrep(true); }} onRetry={() => router.refresh()} unresolved={unresolved.length} onReview={review} canWhole={!!d.list.projectId} />
       <PlanBar amount={amount} currency={currency} unresolved={unresolved.length} reviewed={reviewed} onReview={review} onExport={(b) => { ret.current = b; setPrep(true); }} mode={mode} failed={stockFailed} onRetry={() => router.refresh()} />
       {prep && d.prep && <BuyPrepDrawer ownApplied={mode !== 'whole'} wholeOnly={stockFailed} source={{ kind: 'plan', listId: d.list.id, projectId: d.list.projectId, revisionId: d.list.revisionId, expect: { kinds: needKinds, pieces: tot.buyPieces } }} rare={d.prep.rare} unconfirmed={d.prep.unconfirmed} unconfirmedPieces={d.prep.unconfirmedPieces} initialChoice={stockFailed ? 'all' : 'need'} onClose={() => setPrep(false)} returnTo={ret} />}
     </div>

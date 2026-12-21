@@ -4,10 +4,8 @@ import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { exportFile } from '@api/lib/parts/export';
 import { toBrickLinkXml } from '@api/lib/parts/io';
-import { planFileSummary, planItems, planLeftOut, type Plan } from '@api/lib/parts/optimize';
-import { latestPlan } from '@api/lib/parts/plan';
-import { approvalsOf } from '@api/lib/parts/plan-view';
-import { applyApprovals } from '@api/lib/parts/substitutes';
+import { planFileSummary, planItems, planLeftOut } from '@api/lib/parts/optimize';
+import { planView } from '@api/lib/parts/plan-view';
 import { ownWanted } from '@api/lib/queries/parts';
 
 // GET /api/wanted/:id/export?format=bricklink|csv — 아직 받지 않은 수량만
@@ -25,13 +23,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 export async function PLAN(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const v = await getViewer(); if (!v) return new Response('Log in first.', { status: 401 });
   const { id } = await params; const l = await ownWanted(v.id, id); if (!l) return new Response('Not found', { status: 404 });
-  const p = await latestPlan(id);
-  if (!p || p.status !== 'ready' || !p.plan) return new Response('Make a plan first.', { status: 409 });
+  // 승인한 변경만 적용한 계획 (화면과 같은 계산 — 승인하지 않은 제안은 내보내기에 들어가지 않는다 09-09 · D38 S3)
+  const { row: p, plan } = await planView(id, v.id);
+  if (!p || p.status !== 'ready' || !plan) return new Response('Make a plan first.', { status: 409 });
   const sp = new URL(req.url).searchParams; const q = sp.get('which');
   const which = q === 'rare' || q === 'rest' ? q : 'all';
   const safe = l.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'parts';
-  // 승인한 대체만 적용한다 — 승인하지 않은 제안은 내보내기에 들어가지 않는다 (09-09). 상한가(MAXPRICE)는 기본 꺼짐 — ?max=1일 때만 넣는다
-  const plan = applyApprovals(p.plan as Plan, await approvalsOf(id));
+  // 상한가(MAXPRICE)는 기본 꺼짐 — ?max=1일 때만 넣는다
   const maxPrice = sp.get('max') === '1';
   // 확인한 항목만(?unconfirmed=0): 직접 고른 때만 번호 · 색을 확인하지 않은 줄을 뺀다. 뺀 것은 파일 끝 메모와 summary에 적는다
   const onlyChecked = sp.get('unconfirmed') === '0';

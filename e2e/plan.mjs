@@ -180,3 +180,4 @@ ORDER.push('206-parts-studio-d38'); Object.assign(NEEDS, { '206-parts-studio-d38
 ORDER.push('210-parts-plan-d38'); Object.assign(NEEDS, { '210-parts-plan-d38': ['03-signup', '04-handle'] });
 // 구매 목록 내보내기 대조 (D38 S4): 받기 전 확인 = 표 · "확인한 항목만" 직접 골랐을 때만 번호 미확인 줄을 빼고 서랍과 파일 끝 메모에 적는다 · 두 파일의 합 = 전체, 겹침 없음 · 가격 없는 줄 포함 · axe · 390px
 ORDER.push('211-parts-export-d38'); Object.assign(NEEDS, { '211-parts-export-d38': ['03-signup', '04-handle'] });
+ORDER.push('212-parts-savings-d38'); Object.assign(NEEDS, { '212-parts-savings-d38': ['03-signup', '04-handle'] });

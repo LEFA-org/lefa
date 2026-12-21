@@ -98,25 +98,29 @@ function AltCard({ a, l, b, rgb, fmt, busy, onApprove }: { a: Alt; l: PlanLine; 
   );
 }
 
-/** 계획 위 요약: 어떤 종류의 제안이 몇 개 있는지, 한꺼번에 승인(편의) · 거두기 */
-export function SubstitutesPanel({ listId, summary, fmt }: { listId: string; summary: SubSummary; fmt: (n: number) => string }) {
+/**
+ * 계획 위 요약: 어떤 종류의 제안이 몇 개 있는지, 한꺼번에 승인(편의) · 거두기.
+ * withSavings = 새 "아낄 수 있는 방법" 구역이 있는 계획: 거기서 금액을 같은 시세로 다시 계산해 보여 주므로 여기서는 (독립 절감액을 더한) 금액 문구와
+ * 일괄 승인을 보이지 않는다 — 두 금액이 어긋나고, 색 변경을 3D로 확인하지 않고 한꺼번에 적용하게 되기 때문이다. 줄마다 승인과 거두기는 그대로다
+ */
+export function SubstitutesPanel({ listId, summary, fmt, withSavings = false }: { listId: string; summary: SubSummary; fmt: (n: number) => string; withSavings?: boolean }) {
   const t = useT(); const { busy, run } = useSubAction();
   const shown = KINDS.filter((k) => summary[k].offered > 0);
   if (!shown.length) return null;
   return (
     <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('Substitutes to review')}>
       <h2 className="lf-h2">{t('Substitutes to review')}</h2>
-      <p className="lf-caption">{t('Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below — or approve a whole kind at once. Your Wanted List and the model’s parts list stay as they are.')}</p>
+      <p className="lf-caption">{withSavings ? t('Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.') : t('Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below — or approve a whole kind at once. Your Wanted List and the model’s parts list stay as they are.')}</p>
       <ul className="lf-subs__kinds">
         {shown.map((k) => { const s = summary[k]; return (
           <li key={k}>
             <span className="lf-stack" style={{ gap: 2 }}>
               <b className="lf-bp__strong">{kindLabel(t, k)}</b>
-              <span className="lf-caption">{t.plural(s.offered, 'suggestion')} · {t('{n} approved', { n: t.num(s.approved) })}{s.saving > 0 ? ` · ${t('approving the rest could save {amount}', { amount: fmt(s.saving) })}` : ''}</span>
+              <span className="lf-caption">{t.plural(s.offered, 'suggestion')} · {t('{n} approved', { n: t.num(s.approved) })}{!withSavings && s.saving > 0 ? ` · ${t('approving the rest could save {amount}', { amount: fmt(s.saving) })}` : ''}</span>
             </span>
             <span className="lf-row" style={{ gap: 8 }}>
               {s.approved > 0 && <Button size="sm" variant="ghost" loading={busy} onClick={() => run(() => setSubstitutionsOfKind(listId, k, false))}>{t('Remove approvals')}</Button>}
-              {s.approved < s.offered && <Button size="sm" variant="secondary" loading={busy} onClick={() => run(() => setSubstitutionsOfKind(listId, k, true))}>{t('Approve all {n}', { n: t.num(s.offered - s.approved) })}</Button>}
+              {!withSavings && s.approved < s.offered && <Button size="sm" variant="secondary" loading={busy} onClick={() => run(() => setSubstitutionsOfKind(listId, k, true))}>{t('Approve all {n}', { n: t.num(s.offered - s.approved) })}</Button>}
             </span>
           </li>
         ); })}

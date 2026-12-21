@@ -10,7 +10,7 @@ import type { Catalog } from '@lefa/pipeline/catalog';
 import { BRICKLINK_TO_LDRAW } from './colors';
 import { family } from './compare';
 import { colorInfo, partInfo, toBrickLink } from './lookup';
-import { describeDiff, movedTo, type AltKind, type SubDiff } from './sub-diff';
+import { describeDiff, describeSubstitute, movedTo, type AltKind, type SubDiff } from './sub-diff';
 import type { QuoteDetail } from './quote-detail';
 import { fillSlots, fromMicros, soloUnit, unitOfTakes, type Basis, type SlotFill } from './plan-fill';
 export type { AltKind, SubDiff };
@@ -62,6 +62,16 @@ export type WantLine = { part: string; color: number; qty: number; cond?: LineCo
 export type Usage = Map<string, { total: number; hidden: number }>;
 export type Owned = { part: string; color: number; qty: number; needsCheck?: string | null }[];
 
+/**
+ * 승인한 변경 (D38 S3): 자리(줄 × 보이는 · 안 보이는) 하나를 다르게 사기로 한 것. 같은 시세로 계획을 다시 계산할 때 optimize가 이 자리만 바꿔 채운다 (매물은 여전히 한 번씩만 쓴다).
+ *  대체 (colour · alias · mould): 품목 · 색을 바꾼다 (제안 번호 = 품목:색)  ·  condition: 보이는 자리를 중고로 산다
+ * 하나도 적용되지 못하는 변경(후보가 없어졌다)은 조용히 무시한다 — 계획이 달라졌다는 뜻이다
+ */
+export type Change =
+  | { kind: AltKind; part: string; color: number; hidden: boolean; itemId: string; blColor: number }
+  | { kind: 'condition'; part: string; color: number; hidden: false };
+export const changeKey = (c: Pick<Change, 'part' | 'color' | 'hidden'>) => `${c.part.toLowerCase()}:${c.color}:${c.hidden ? 'h' : 'v'}`;
+
 export type PlanInput = {
   lines: WantLine[];
   /** 내 부품 (needsCheck가 있는 것은 쓰지 않는다) */
@@ -78,10 +88,12 @@ export type PlanInput = {
   cat: Catalog;
   /** 가격 기준 (작품에서 복사한 것): average = 판매 중 수량 가중 평균, lowest = 싼 매물부터 필요한 개수를 채운 부품가. 없으면 평균 */
   basis?: Basis;
+  /** 사용자가 승인한 변경 (슬롯마다 하나). 없으면 원래 조건 그대로 */
+  changes?: Change[];
 };
 
 export type Rarity = 'common' | 'scarce' | 'rare' | 'unavailable' | 'unknown';
-export type Reason = { kind: 'mould' | 'condition' | 'hidden_color' | 'own_any_color' | 'owned' | 'scarce' | 'check' | 'no_price' | 'substitute'; text: string };
+export type Reason = { kind: 'mould' | 'condition' | 'hidden_color' | 'own_any_color' | 'owned' | 'scarce' | 'check' | 'no_price' | 'substitute' | 'approved'; text: string };
 /** 한 줄이 사는 것: 품목 · 색 · 조건 · 시세. 시세는 BrickLink의 지금 판매 재고(lot 수 · 수량)와 그것을 본 때(checkedAt) */
 export type BuyCore = {
   itemId: string; ldraw: string; blColor: number | null; color: number | null; colorName: string; condition: Cond | 'X';
@@ -329,7 +341,7 @@ export function reviewOf(lines: PlanLine[]): Plan['review'] {
   return review;
 }
 
-type Slot = { ai: number; hidden: boolean; qty: number; conds: Cond[]; opts: Option[]; priced: Option[]; f: SlotFill | null };
+type Slot = { ai: number; hidden: boolean; qty: number; conds: Cond[]; opts: Option[]; priced: Option[]; f: SlotFill | null; change?: Change; via?: Cand['via']; from?: Option };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
@@ -347,9 +359,14 @@ export function optimize(input: PlanInput, market: Market, opts: { noUsed?: bool
     const base = baseOf(cat, a.line); const cands = itemCandidates(cat, a.line.part, a.line.color, prefs.moulds, a.line.bl);
     for (const hidden of [false, true]) {
       const qty = hidden ? a.hidden : a.visible; if (qty <= 0) continue;
-      const conds = condsFor(a.line, hidden, prefs);
-      const opts = base.color === null ? [] : conds.map((cond) => optOf(cands[0]!, base.color!, cond));
-      slots.push({ ai, hidden, qty, conds, opts, priced: opts.filter((o) => o.q), f: null });
+      let conds = condsFor(a.line, hidden, prefs);
+      let opts = base.color === null ? [] : conds.map((cond) => optOf(cands[0]!, base.color!, cond));
+      // 승인한 변경이 있는 자리는 그 조건으로 채운다. 적용할 수 없는 변경(줄에 조건이 이미 있다 · 후보가 없어졌다)은 무시한다
+      const ch = (input.changes ?? []).find((c) => changeKey(c) === changeKey({ part: a.line.part, color: a.line.color, hidden }));
+      let change: Change | undefined; let via: Cand['via'] | undefined; const from = opts.find((o) => o.q) ?? opts[0];
+      if (ch?.kind === 'condition') { if (!hidden && !a.line.cond && base.color !== null) { conds = ['U']; opts = [optOf(cands[0]!, base.color, 'U')]; change = ch; } }
+      else if (ch) { const c = cands.find((x) => x.itemId.toLowerCase() === ch.itemId.toLowerCase()); if (c) { opts = conds.map((cond) => optOf(c, ch.blColor, cond)); change = ch; via = c.via; } }
+      slots.push({ ai, hidden, qty, conds, opts, priced: opts.filter((o) => o.q), f: null, ...(change ? { change, via, from } : {}) });
     }
   });
   // 2) 같은 품목 · 색 · 상태의 매물은 한 번씩만 쓴다: 새것 · 중고를 하나로 정한 줄(강제)을 먼저 채우고, 둘 다 허용한 줄은 남은 매물만 쓴다
@@ -457,6 +474,18 @@ export function optimize(input: PlanInput, market: Market, opts: { noUsed?: bool
       });
       if (checkReasons.length) buys[at]!.reasons.unshift(...checkReasons); // 시세를 아는 자리의 첫 줄에 번호 · 색 확인 이유
       if (rest) { const l = buys[buys.length - 1]!; l.reasons = [...l.reasons, { kind: 'scarce', text: f.short ? `Only ${qty - rest} of ${qty} found for sale` : `${f.blind} offers have no price detail` }]; }
+    }
+    // 승인한 변경이 쓰인 자리: 무엇을 무엇으로 바꿨는지를 줄에 남긴다 (되돌리기 · BrickLink 파일의 이유). 원래 BOM은 그대로
+    for (const slot of slots.filter((s) => s.ai === ai && s.change)) {
+      const ch = slot.change!;
+      for (const b of buys) {
+        if (b.hidden !== slot.hidden) continue;
+        if (ch.kind === 'condition') { b.reasons = [...b.reasons, { kind: 'approved', text: 'You approved buying this as used' }]; continue; }
+        const from = coreOf(slot.from ?? null, slot.hidden);
+        const diff = describeDiff(cat, { ldraw: line.part, colour: baseColour }, { ldraw: b.ldraw, colour: b.colorName }, slot.via ?? 'base', slot.hidden);
+        b.sub = { altId: `${b.itemId}:${b.blColor}`.toLowerCase(), kind: ch.kind, diff, from };
+        b.reasons = [...b.reasons.filter((r) => r.kind === 'check'), { kind: 'substitute', text: describeSubstitute(diff, b, from) }, ...b.reasons.filter((r) => r.kind !== 'check')];
+      }
     }
     const short = buys.reduce((s, b) => s + (b.short ?? 0), 0); const unconfirmed = buys.reduce((s, b) => s + (b.unconfirmed ?? 0), 0);
     const cost = buys.every((b) => b.unit !== null) ? fromMicros(buys.reduce((s, b) => s + Math.round((b.cost ?? 0) * 1e6), 0)) : null;

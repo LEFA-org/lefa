@@ -1,0 +1,84 @@
+/* 절약 제안 (D38 S3): 구매 계획 맨 위 "아낄 수 있는 방법" 카드 + 3D에서 확인 화면. 크기는 D38 그림 그대로 (카드 둥글기 12 · 본문 14/20 · 작은 글 12/16 · 간격 4의 배수) */
+.lf-sv { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+:lang(ko) .lf-sv, :lang(ko) .lf-svc { word-break: keep-all; }
+.lf-sv__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lf-sv__ht { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lf-sv__ht h2 { font-size: 20px; line-height: 28px; margin: 0; }
+.lf-sv__cap { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-sv__combo { margin: 4px 0 0; font-size: 14px; line-height: 20px; }
+.lf-sv__list { display: flex; flex-direction: column; gap: 12px; }
+.lf-sv__card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); min-width: 0; }
+.lf-sv__card[data-status="applied"] { border-color: color-mix(in srgb, var(--color-feedback-success) 45%, var(--color-border-subtle)); }
+.lf-sv__card[data-status="kept"] { opacity: .85; }
+.lf-sv__top { display: flex; align-items: flex-start; gap: 12px; }
+.lf-sv__ic { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
+.lf-sv__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lf-sv__title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.lf-sv__why { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-sv__amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; text-align: right; max-width: 220px; }
+.lf-sv__sav { display: inline-flex; align-items: center; gap: 4px; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-feedback-success); white-space: nowrap; }
+.lf-sv__badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-sv__badge { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 10px; border-radius: 6px; font-size: 12px; line-height: 16px; background: var(--color-feedback-success-bg); color: var(--color-feedback-success); }
+.lf-sv__state { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-feedback-success); }
+.lf-sv__state[data-tone="muted"] { color: var(--color-text-secondary); }
+.lf-sv__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-sv__acts .ult-button, .lf-svc__panel .ult-button { min-height: 44px; }
+
+@media (max-width: 760px) {
+  .lf-sv__combo { display: none; } /* 폰은 요약 카드에 같은 문장이 있다 */
+  .lf-sv__card { padding: 16px; }
+  .lf-sv__top { flex-wrap: wrap; }
+  .lf-sv__txt { flex-basis: calc(100% - 52px); }
+  .lf-sv__amt { flex-direction: row; align-items: baseline; gap: 8px; flex-basis: 100%; max-width: none; text-align: left; padding-left: 52px; flex-wrap: wrap; }
+  .lf-sv__sav { font-size: 18px; line-height: 24px; }
+  .lf-sv__acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lf-sv__acts > :first-child { grid-column: 1 / -1; }
+  .lf-sv__acts .ult-button { min-height: 48px; width: 100%; justify-content: center; }
+}
+.lf-pl__combo { display: none; margin: 0; font-size: 14px; line-height: 20px; }
+@media (max-width: 760px) { .lf-pl__combo { display: block; } }
+
+/* 3D에서 확인: 화면 전체를 덮는다 (주소가 바뀌지 않는다 — 닫으면 스크롤 위치 그대로) */
+.lf-svc { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--color-bg-page, var(--color-bg-surface-1)); overflow: auto; }
+.lf-svc__head { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 24px; border-bottom: 1px solid var(--color-border-subtle); flex: none; }
+.lf-svc__back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; flex: none; }
+.lf-svc__back:hover, .lf-svc__x:hover { background: var(--color-bg-surface-2); }
+.lf-svc__back:focus-visible, .lf-svc__x:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-svc__title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lf-svc__x { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; flex: none; }
+.lf-svc__body { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; padding: 24px; align-items: start; }
+.lf-svc__main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-svc__stage { position: relative; height: min(760px, calc(100vh - 160px)); min-height: 360px; border-radius: 12px; overflow: hidden; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-2); }
+.lf-svc__canvas { position: absolute; inset: 0; }
+.lf-svc__toggle { position: absolute; top: 16px; left: 16px; z-index: 2; padding: 4px; border-radius: 10px; background: color-mix(in srgb, var(--color-bg-surface-1) 88%, transparent); border: 1px solid var(--color-border-subtle); }
+.lf-svc__chip { position: absolute; left: 16px; bottom: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 12px; line-height: 16px; background: color-mix(in srgb, var(--color-bg-surface-1) 88%, transparent); border: 1px solid var(--color-border-subtle); }
+.lf-svc__load { position: absolute; left: 24px; right: 24px; top: 50%; z-index: 2; }
+.lf-svc__list { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 32px; }
+.lf-svc__none { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-svc__list dl { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.lf-svc__list dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-radius: 8px; background: var(--color-bg-surface-1); font-size: 14px; }
+.lf-svc__list dt { color: var(--color-text-secondary); }
+.lf-svc__list dd { margin: 0; font-variant-numeric: tabular-nums; }
+.lf-svc__foot { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-svc__panel { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); min-width: 0; }
+.lf-svc__lbl { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-svc__h { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.lf-svc__swap { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; flex-wrap: wrap; }
+.lf-svc__sav { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--color-feedback-success); }
+.lf-svc__sav svg { flex: none; margin-top: 4px; }
+/* 비용이 늘어난 적용 카드: 초록(절약)이 아니라 본문색 — 색만으로 말하지 않고 "추가 비용" 글자와 + 기호를 함께 쓴다 */
+.lf-sv__sav[data-more], .lf-svc__sav[data-more] { color: var(--color-text-primary); }
+.lf-svc__sep { color: var(--color-text-secondary); }
+.lf-svc__hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-svc__panel .ult-button { width: 100%; justify-content: center; }
+.lf-svc__undo { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 8px; background: var(--color-bg-surface-2); }
+.lf-svc__undorow { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.lf-svc__undorow .ult-button { width: auto; }
+
+@media (max-width: 1000px) {
+  .lf-svc__body { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
+  .lf-svc__head { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+  .lf-svc__title { font-size: 16px; line-height: 24px; flex-basis: 100%; order: 3; }
+  .lf-svc__back { flex: 1; }
+  .lf-svc__stage { height: min(420px, 56vh); min-height: 260px; }
+}
