@@ -18,7 +18,7 @@ const lib = resolve(libArg);
 const M: any = await import(pathToFileURL(`${lib}/media-scene/index.ts`).href);
 
 const ASPECTS = ['16:9', '9:16', '4:5', '1:1'] as const;
-const TEMPLATES = ['cinematic-reveal', 'instructions-promo-light'] as const; // 템플릿 통합 A 뒤의 기본 템플릿
+const TEMPLATES = ['cinematic-reveal', 'cinematic-assembly'] as const; // 쇼케이스 · Cinematic Assembly (3D 모델 프로젝트의 기본 — 예전 Instructions Promo 자리). 모델 정보 없이 만든 모습이라 Assembly의 카메라는 구도 계획(shots) 없는 기본 orbit이다
 const MODELS: Record<string, Bounds> = {
   default: { min: [-128, 0, -128], max: [128, 320, 128] },
   wide: { min: [-156, 0, -105.5], max: [156, 243, 105.5] }, // 312 × 243 × 211 mm

@@ -35,21 +35,25 @@ export default {
     expect(await p.locator('.lf-studio__nav [aria-current="page"]').innerText() === 'Media Lab', 'the Studio sidebar does not mark Media Lab');
     await axe(p, 'dark /studio/media (empty)');
 
-    // 템플릿 화면의 "Use template"(?template=)은 그 템플릿으로 만든다 (목적을 묻지 않는다) — 만든 뒤 개요에서 확인하고 지운다
-    await p.goto(`${base}/studio/media/new?template=instructions-promo-light`);
-    await toSource(h1(p));
-    await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
-    await sourceContinue(p);
-    await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
-    await p.getByLabel('Project name').fill(`E2E Car · Tpl ${RUN}`);
-    await p.getByRole('button', { name: 'Create project' }).click();
-    await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
-    const tplUrl = `${base}/studio/media/projects/${/projects\/([0-9a-f-]{36})/.exec(p.url())[1]}`;
-    await p.goto(tplUrl); await h1(p).filter({ hasText: `E2E Car · Tpl ${RUN}` }).waitFor();
-    expect((await p.locator('dl.lf-mfacts').innerText()).includes('Instructions Promo'), '“Use template: Instructions Promo” did not make that template');
-    await p.getByRole('button', { name: 'Delete' }).click();
-    await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
-    await p.waitForURL(/\/studio\/media$/);
+    // 템플릿 화면의 "Use template"(?template=)은 그 템플릿으로 만든다 (목적을 묻지 않는다) — 만든 뒤 개요에서 확인하고 지운다.
+    // 3D 모델이 있는 작품의 기본이 Cinematic Assembly라서, ?template=이 정말 읽히는지는 기본이 아닌 Cinematic Showcase로 확인하고,
+    // 지운 옛 주소(instructions-promo-light, 예전 "Use template: Instructions Promo")는 Cinematic Assembly로 열리는지 본다
+    for (const [slug, name] of [['cinematic-reveal', 'Cinematic Showcase'], ['instructions-promo-light', 'Cinematic Assembly']]) {
+      await p.goto(`${base}/studio/media/new?template=${slug}`);
+      await toSource(h1(p));
+      await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
+      await sourceContinue(p);
+      await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+      await p.getByLabel('Project name').fill(`E2E Car · Tpl ${RUN}`);
+      await p.getByRole('button', { name: 'Create project' }).click();
+      await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);
+      const tplUrl = `${base}/studio/media/projects/${/projects\/([0-9a-f-]{36})/.exec(p.url())[1]}`;
+      await p.goto(tplUrl); await h1(p).filter({ hasText: `E2E Car · Tpl ${RUN}` }).waitFor();
+      expect((await p.locator('dl.lf-mfacts').innerText()).includes(name), `“Use template: ${slug}” did not make ${name}`);
+      await p.getByRole('button', { name: 'Delete' }).click();
+      await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click();
+      await p.waitForURL(/\/studio\/media$/);
+    }
 
     // 2. 새 프로젝트: Source → Type → Setup (MLS02) — 목적 · 로고 · 템플릿 카드가 없다
     await p.goto(`${base}/studio/media`);
@@ -71,7 +75,6 @@ export default {
     expect(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked(), 'the work was forgotten after Back');
     await sourceContinue(p);
     await p.getByRole('radio', { name: /^4:5/ }).check({ force: true });
-    await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Feed ${RUN}`;
     await name.fill(title);
     await axe(p, 'dark /studio/media/new (setup)');
@@ -95,8 +98,8 @@ export default {
 
     // 4. 개요 (MLS04)
     await h1(p).filter({ hasText: title }).waitFor();
-    const details = await p.locator('dl.lf-mfacts').innerText();
-    expect(details.includes('4:5') && details.includes('10 s') && details.includes('Cinematic Showcase') && /v\d+ · locked/.test(details), `details: ${details}`);
+    const details = await p.locator('dl.lf-mfacts').innerText(); // 템플릿을 고르지 않은 3D 모델 프로젝트의 기본 = Cinematic Assembly (예전엔 Cinematic Showcase). 마법사에 길이 칩이 없어 길이는 Auto — 모델이 정한다 (몇 초인지는 모델마다 달라 숫자 + s 모양만 본다)
+    expect(details.includes('4:5') && /\d+ s/.test(details) && details.includes('Cinematic Assembly') && /v\d+ · locked/.test(details), `details: ${details}`);
     expect((await p.locator('#mp-work').locator('..').innerText()).includes('E2E Car'), 'the linked work is missing');
     expect(await p.getByRole('link', { name: 'Make an image or video' }).count() === 1, 'no way to make an image or video from the project');
     await axe(p, 'dark overview');

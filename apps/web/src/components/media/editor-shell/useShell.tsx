@@ -56,7 +56,7 @@ const REASON: Record<OpError, string> = {
 /** Template 편집이 거절된 이유 (예전 Quick Create 문구) */
 const OP_ERROR: Record<OpError, string> = {
   'not-found': 'That part of the video is gone. Reload the page.', locked: 'That part is locked in the Advanced editor.', overlap: 'That would overlap something else in the video.',
-  'too-short': 'That’s too short for the scenes in this video.', 'too-long': 'Videos can be up to 60 seconds.', 'out-of-range': 'That doesn’t fit in this video.',
+  'too-short': 'That’s too short for the scenes in this video.', 'too-long': 'Videos can be up to {max} seconds.', 'out-of-range': 'That doesn’t fit in this video.',
   'clips-past-end': 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.', 'last-scene': 'A video needs at least one scene.',
   'marker-limit': 'That doesn’t fit in this video.', 'no-room': 'That doesn’t fit in this video.', 'asset-gone': 'That file is gone.',
 };
@@ -152,7 +152,7 @@ export function useShell(d: ShellData) {
   }, []);
   const edit = useCallback((op: (x: ProjectSnapshot) => OpResult, key?: string, show?: (c: Clip, t: Track) => boolean) => {
     const r = ed.apply(op, key);
-    if (!r.ok) { toast({ title: t(OP_ERROR[r.reason]), tone: 'danger' }); return; }
+    if (!r.ok) { toast({ title: t(OP_ERROR[r.reason], { max: SCENE_LIMITS.maxTotalSeconds }), tone: 'danger' }); return; }
     if (show) reveal(r.snapshot, show);
   }, [ed, t, toast, reveal]);
 

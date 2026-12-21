@@ -43,13 +43,12 @@ export default {
     const settled = (page) => page.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
     const panel = (page) => page.getByTestId('export-panel');
 
-    // 1. 새 v2 프로젝트: E2E Car · Showcase · 9:16 · 10 s
+    // 1. 새 v2 프로젝트: E2E Car · Showcase · 9:16 · 20 s (길이는 템플릿에 맞춰 자동)
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Export ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -121,8 +120,8 @@ export default {
     const v = vid.info; const dims = v?.format === 'mp4' ? v.video : v;
     expect((v?.format === 'mp4' && v.video?.codec === 'avc1') || (v?.format === 'webm' && /V_VP[89]/.test(v.codec ?? '')), `video: ${JSON.stringify(v)}`);
     expect(dims?.width === 720 && dims?.height === 720 && vid.size > 10000, `video size ${vid.size} bytes, ${dims?.width}×${dims?.height}`);
-    expect(Math.abs((v.durationSec ?? 0) - (10 + OUTRO_CONFIG.seconds)) < 0.3, `video length ${v.durationSec} (10 s + the ending card)`);
-    if (v.format === 'mp4') expect(v.video.frames === Math.round((10 + OUTRO_CONFIG.seconds) * 24), `MP4 frames: ${v.video.frames}`);
+    expect(Math.abs((v.durationSec ?? 0) - (20 + OUTRO_CONFIG.seconds)) < 0.3, `video length ${v.durationSec} (20 s + the ending card)`);
+    if (v.format === 'mp4') expect(v.video.frames === Math.round((20 + OUTRO_CONFIG.seconds) * 24), `MP4 frames: ${v.video.frames}`);
     // 영상의 한 장면도 비어 있지 않다 (재생기에서 1초 지점)
     const frame = await p.getByTestId('export-result').evaluate(async (el) => {
       el.muted = true; el.currentTime = 1; await new Promise((r) => el.addEventListener('seeked', r, { once: true }));

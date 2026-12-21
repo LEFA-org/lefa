@@ -106,7 +106,7 @@ describe('switching templates keeps what the person chose', () => {
   it('Mood · Feel · sound effects survive a template change; a project that chose nothing still has no direction', () => {
     const slugs = MEDIA_TEMPLATES.filter((t) => registryEntry(t.slug)?.family !== 'photo').map((t) => t.slug);
     const from = build('cinematic-reveal');
-    const to = slugs.find((x) => x !== 'cinematic-reveal' && x !== 'instructions-promo-light')!;
+    const to = slugs.find((x) => x !== 'cinematic-reveal')!;
     const chosen = ok(setSfx(ok(applyFeel(ok(applyAtmosphere(from, 'motorsport')), 'bold')), { on: true }));
     const r = previewTemplateSwitchStyled(chosen, to, { hasBuildSteps: true });
     expect(atmosphereOf(r.snapshot)).toBe('motorsport');

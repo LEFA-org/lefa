@@ -67,9 +67,9 @@ describe('switch toast data (decision 1 — apply at once, then Undo)', () => {
   it('the styled switch keeps the chosen style and the reapply path uses the same slug', () => {
     const withStyle = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', style: 'architectural-gallery' }).snapshot;
     expect(withStyle.templateSlug === 'cinematic-reveal').toBe(true);
-    const r = previewTemplateSwitchStyled(withStyle, 'instructions-promo-light', { hasBuildSteps: true, model: null });
+    const r = previewTemplateSwitchStyled(withStyle, 'cinematic-assembly', { hasBuildSteps: true, model: null });
     expect(r.kept.length > 0).toBe(true);
-    expect(() => previewTemplateSwitchStyled(r.snapshot, r.snapshot.templateSlug as 'instructions-promo-light', { hasBuildSteps: true, model: null })).not.toThrow();
+    expect(() => previewTemplateSwitchStyled(r.snapshot, r.snapshot.templateSlug as 'cinematic-assembly', { hasBuildSteps: true, model: null })).not.toThrow();
   });
 });
 

@@ -36,14 +36,13 @@ export default {
       return g;
     };
 
-    // 1. 새 프로젝트 (Showcase → Cinematic Reveal) → 개요
-    await p.goto(`${base}/studio/media/new`);
+    // 1. 새 프로젝트 (Cinematic Showcase) → 개요. 템플릿을 고르지 않은 3D 모델 프로젝트의 기본은 Cinematic Assembly라서, 이 시나리오가 아래에서 "Showcase → 다른 템플릿으로 바꾸기"를 보도록 ?template=으로 쇼케이스를 고른다
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Quick ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -94,16 +93,16 @@ export default {
 
     // 5. 템플릿 바꾸기 (결정 1): 묻지 않고 바로 적용 — 되돌리기 토스트는 템플릿 이름만 (템플릿 통합 S0 — 남은 것 · 바뀐 것 요약은 뺐다)
     const shotBefore = await preview(p).screenshot();
-    await p.getByTestId('tpl-card-instructions-promo-light').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
+    await p.getByTestId('tpl-card-cinematic-assembly').click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' });
     await toast.waitFor();
     const said = await toast.innerText();
     expect(!/Kept:|Changed:/.test(said) && /Undo/.test(said), `the toast says more than the template name: ${said}`);
     await p.waitForTimeout(400); // 토스트가 다 뜬 뒤 (나타나는 동안의 반투명은 대비 검사를 틀리게 한다)
     await axe(p, 'dark template switch');
     await shot(p, 'switch');
-    await preview(p).and(p.locator('[data-template="instructions-promo-light"][data-background="warm_paper"]')).waitFor();
-    expect((await story(p)).includes('Cover') && (await story(p)).includes('Facts') && !(await story(p)).includes('Opening'), `storyboard after the switch: ${await story(p)}`);
+    await preview(p).and(p.locator('[data-template="cinematic-assembly"][data-background="studio_dark"]')).waitFor(); // 이 템플릿의 배경은 어두운 스튜디오 (예전 Instructions Promo는 warm_paper)
+    expect((await story(p)).includes('Hook') && (await story(p)).includes('Assembly') && !(await story(p)).includes('Opening'), `storyboard after the switch: ${await story(p)}`);
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was lost when switching');
     await toEnd(p);
     await p.waitForFunction((s) => document.querySelector('.lf-mq-preview__texts')?.textContent.includes(s), myTitle, { timeout: 5000 });
@@ -124,11 +123,11 @@ export default {
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Sky' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="sky"]')).waitFor();
     await saved(p);
-    await p.getByTestId('tpl-card-instructions-promo-light').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).waitFor();
-    await preview(p).and(p.locator('[data-template="instructions-promo-light"][data-background="sky"]')).waitFor();
+    await p.getByTestId('tpl-card-cinematic-assembly').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' }).waitFor();
+    await preview(p).and(p.locator('[data-template="cinematic-assembly"][data-background="sky"]')).waitFor();
     await saved(p);
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).getByRole('button', { name: 'Undo' }).click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' }).getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"][data-background="sky"]')).waitFor();
     expect((await story(p)).includes('Opening'), 'undo did not bring the scenes back after the second switch');
     await unfold(p, 'words');

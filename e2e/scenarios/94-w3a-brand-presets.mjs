@@ -109,14 +109,13 @@ export default {
         } finally { await c2.close(); }
       }
 
-      // 3. 새 프로젝트: 사진 하나 · Showcase · 9:16 · 10 s · "Use a saved kit" = 이 프리셋
+      // 3. 새 프로젝트: 사진 하나 · Showcase · 9:16 · 20 s (프레임 560 = 끝 엔딩) · "Use a saved kit" = 이 프리셋
       await q.goto(`${base}/studio/media/new?source=photos`);
       await toSource(h1(q));
       await q.locator('.lf-mwiz__drop input[type=file]').first().setInputFiles(png('photo.png', 'photo'));
       await sourceContinue(q);
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-      await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       const pick = q.getByTestId('wizard-brand');
       await pick.getByRole('radio', { name: NAME }).check({ force: true });
       await pick.getByText('Uses its colours, text style, logo and closing line.').waitFor();
@@ -130,7 +129,7 @@ export default {
 
       // 4. 편집기: 마지막 장면(6 s ~)에 끝맺는 말 · 손잡이 · 로고, 브랜드 색
       await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
-      await scrub(q, 250);
+      await scrub(q, 560);
       expect(await overlayColor(q, OUTRO) === 'rgb(229, 103, 79)', 'the closing line is not in the brand’s third colour');
       expect(await overlayColor(q, HANDLE) === 'rgb(124, 196, 242)', 'the handle is not in the brand’s second colour');
       await q.waitForFunction(() => [...document.querySelectorAll('[data-testid=editor-preview] img')].some((i) => i.complete && i.naturalWidth > 0 && /\/files\//.test(i.src)), null, { timeout: 15000 });
@@ -181,8 +180,8 @@ export default {
       await q.locator('[data-testid="mi-details-toggle"]').click();
       await q.getByTestId('quick-media').first().waitFor({ timeout: 20000 });
 
-      // 7. 스틸 PNG (마지막 장면 · 8 s): 오른쪽 위 초록 로고 · 엔딩 문구 줄(제목 바로 위)에 끝맺는 말의 벽돌색 글자
-      await openExport(q, base, project, 'kind=image&frame=250');
+      // 7. 스틸 PNG (마지막 장면 · 18.7 s): 오른쪽 위 초록 로고 · 엔딩 문구 줄(제목 바로 위)에 끝맺는 말의 벽돌색 글자
+      await openExport(q, base, project, 'kind=image&frame=560');
       await q.getByRole('radio', { name: 'PNG' }).click();
       await startExport(q);
       await q.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 300000 });
@@ -210,7 +209,7 @@ export default {
       expect(sqlRun(`select count(*) from media where id = '${preset.logo_media_id}'`) === '1', 'deleting the preset removed the logo a project still uses');
       // 프로젝트는 그대로 (편집기가 열리고 끝맺는 말이 보인다)
       await q.goto(`${base}${project}/edit?mode=fine`); await q.getByTestId('editor-preview').waitFor({ timeout: 20000 });
-      await scrub(q, 250);
+      await scrub(q, 560);
       await overlayColor(q, OUTRO);
       // 프리셋이 없으면 만들기로 안내한다
       await q.locator('.lf-mle-inspector').getByRole('tab', { name: 'Scene' }).click();

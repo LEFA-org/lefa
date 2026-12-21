@@ -6,6 +6,7 @@ import {
 import { editorHref, projectMode, startMode } from '../src/lib/media-project-config';
 import { projectTemplateSlug } from '../src/lib/media-project-save';
 import type { ProjectAsset, ProjectModel } from '../src/lib/media-projects';
+import { CAS_CONFIG } from '../src/lib/media-cinematic-assembly-config';
 import { applyTemplate, buildProjectFromTemplate, setSceneDuration, sortedScenes, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
 
 const M = '11111111-1111-4111-8111-111111111111';
@@ -131,27 +132,31 @@ describe('scene source (model or photo)', () => {
 });
 
 describe('template look for one scene', () => {
+  // 셋째 장면(또는 둘째)의 배경만 손으로 따뜻한 종이색으로 바꿔 둔다 — 템플릿의 배경이 그것을 되돌리는지 보려고 (모델 템플릿은 모두 어두운 스튜디오라 같은 색으로는 구별되지 않는다)
+  const warmed = (s: ProjectSnapshot, id: string): ProjectSnapshot => ({ ...s, scenes: s.scenes.map((x) => (x.id === id ? { ...x, environment: { ...x.environment, background: 'warm_paper' as const } } : x)) });
+
   it('sets background, camera move and transition from the template, leaving the rest of the project', () => {
-    const s = base();
-    expect(templateLookOf(s, 'scene-2')).toBe('cinematic-reveal');
-    const r = ok(applyTemplateLook(s, 'scene-2', 'instructions-promo-light'));
-    const ref = scene(buildProjectFromTemplate('instructions-promo-light', { aspect: '9:16', hasModel: true }).snapshot, 1);
-    expect(scene(r, 1).environment.background).toBe('warm_paper');
+    const s = warmed(base(), 'scene-2');
+    expect(templateLookOf(base(), 'scene-2')).toBe('cinematic-reveal');
+    const r = ok(applyTemplateLook(s, 'scene-2', 'cinematic-assembly'));
+    const ref = scene(buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true }).snapshot, 1);
+    expect(scene(r, 1).environment.background).toBe(CAS_CONFIG.background);
     expect(scene(r, 1).cameraTrack).toEqual({ ...ref.cameraTrack, keyframes: [] });
+    expect(scene(r, 1).cameraTrack).not.toEqual(scene(s, 1).cameraTrack);
     expect(scene(r, 1).transition).toEqual(ref.transition);
     expect(scene(r, 1).animationTracks).toEqual(scene(s, 1).animationTracks);
     expect(scene(r, 0)).toEqual(scene(s, 0));
     expect(r.tracks).toEqual(s.tracks);
-    expect(templateLookOf(r, 'scene-2')).toBe('instructions-promo-light');
+    expect(templateLookOf(r, 'scene-2')).toBe('cinematic-assembly');
     expect(templateLookOf(r, 'scene-1')).toBe('cinematic-reveal');
   });
 
   it('keeps a photo scene’s camera alone and wraps around when there are more scenes than the template has', () => {
-    const s = ok(setSceneSource(base(), 'scene-3', { kind: 'image', assetId: P1 }));
-    const r = ok(applyTemplateLook(s, 'scene-3', 'instructions-promo-light'));
+    const s = warmed(ok(setSceneSource(base(), 'scene-3', { kind: 'image', assetId: P1 })), 'scene-3');
+    const r = ok(applyTemplateLook(s, 'scene-3', 'cinematic-assembly'));
     expect(scene(r, 2).cameraTrack).toEqual(scene(s, 2).cameraTrack);
-    expect(scene(r, 2).environment.background).toBe('warm_paper');
-    expect(applyTemplateLook(s, 'nope', 'instructions-promo-light')).toEqual({ ok: false, reason: 'not-found' });
+    expect(scene(r, 2).environment.background).toBe(CAS_CONFIG.background);
+    expect(applyTemplateLook(s, 'nope', 'cinematic-assembly')).toEqual({ ok: false, reason: 'not-found' });
   });
 
   it('reports a hand-edited scene as no template look', () => {
@@ -177,14 +182,15 @@ describe('which editor a project opens in', () => {
 
   it('maps a snapshot template back to the project column, ignoring unknown ones', () => {
     expect(projectTemplateSlug('cinematic-reveal')).toBe('cinematic_reveal');
-    expect(projectTemplateSlug('instructions-promo-light')).toBe('instructions_promo_light');
-    // 지운 템플릿은 옮겨 간 템플릿으로 (저장하면 열이 저절로 이사한다)
+    // 지운 템플릿은 옮겨 간 템플릿으로 (저장하면 열이 저절로 이사한다) — 설명서 홍보 둘은 Cinematic Assembly로
+    expect(projectTemplateSlug('instructions-promo-light')).toBe('cinematic_assembly');
+    expect(projectTemplateSlug('instructions-promo')).toBe('cinematic_assembly');
     expect(projectTemplateSlug('technical-showcase-light')).toBe('cinematic_reveal');
     expect(projectTemplateSlug('satisfying-build')).toBe('cinematic_reveal');
     expect(projectTemplateSlug(null)).toBeNull();
     expect(projectTemplateSlug('blank')).toBeNull();
     expect(projectTemplateSlug('made-up')).toBeNull();
     // applyTemplate keeps the slug the column follows
-    expect(projectTemplateSlug(applyTemplate(base(), 'instructions-promo-light', 'keep-content').snapshot.templateSlug)).toBe('instructions_promo_light');
+    expect(projectTemplateSlug(applyTemplate(base(), 'cinematic-assembly', 'keep-content').snapshot.templateSlug)).toBe('cinematic_assembly');
   });
 });

@@ -262,7 +262,7 @@ export function renderSceneThumb(snapshot: ProjectSnapshot, sceneId: string, siz
     const sc = sortedScenes(snapshot.scenes).find((x) => x.id === sceneId)!;
     // 이 장면에 나오는 파일만 불러온다 (장면의 사진 · 영상 · 모델, 그 때 얹은 그림)
     const end = sc.startFrame + sc.durationFrames;
-    const used = new Set([...sc.assetRefs, ...snapshot.tracks.flatMap((t) => (t.hidden ? [] : t.clips.filter((c) => c.assetId && c.startFrame < end && c.startFrame + c.durationFrames > sc.startFrame).map((c) => c.assetId!)))]);
+    const used = new Set([...sc.assetRefs, ...(sc.environment.backgroundImage ? [sc.environment.backgroundImage.assetId] : []), ...snapshot.tracks.flatMap((t) => (t.hidden ? [] : t.clips.filter((c) => c.assetId && c.startFrame < end && c.startFrame + c.durationFrames > sc.startFrame).map((c) => c.assetId!)))]);
     const assets = o.assets.filter((a) => used.has(a.id) && a.kind !== 'audio');
     const held = new Map<string, Held>();
     for (const id of sc.kind === 'model' ? sc.assetRefs : []) {

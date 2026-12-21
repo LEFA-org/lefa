@@ -31,7 +31,7 @@ export type CheckContext = {
 
 /** 스냅샷이 쓰는 자산 id (장면 · 보이는 트랙의 클립) */
 export function usedAssetIds(s: ProjectSnapshot): Set<string> {
-  return new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
+  return new Set([...s.scenes.flatMap((sc) => [...sc.assetRefs, ...(sc.environment.backgroundImage ? [sc.environment.backgroundImage.assetId] : [])]), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
 }
 
 const STATUS: Record<SnapshotAsset['status'], ExportAssetStatus> = { ready: 'ready', pending: 'processing', failed: 'failed' };

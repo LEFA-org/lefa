@@ -35,7 +35,7 @@ export type OutroFit = { ok: true } | { ok: false; reason: 'too-long'; overSecon
 /** 카드의 길이 · 전환 길이 (프레임) */
 export const outroFrames = (fps: number) => secondsToFrames(C.seconds, fps);
 const fadeFrames = (fps: number) => Math.min(secondsToFrames(C.fadeSeconds, fps), outroFrames(fps) - 1);
-/** 영상 전체 길이의 위 한도 (프레임) — 장면 규칙(최대 60초)과 내보내기 한도 중 짧은 쪽 */
+/** 영상 전체 길이의 위 한도 (프레임) — 장면 규칙(SCENE_LIMITS.maxTotalSeconds)과 내보내기 한도 중 짧은 쪽 */
 const maxFrames = (fps: number) => Math.min(maxTotalFrames(fps), secondsToFrames(EXPORT_LIMITS.maxSeconds, fps));
 /** 엔딩을 붙일 수 있는 본편의 최대 길이 (초) — 영상 한도 − 카드 길이 */
 export const outroMaxBodySeconds = (fps: number) => (maxFrames(fps) - outroFrames(fps)) / fps;
@@ -156,6 +156,7 @@ export function withOutro(s: ProjectSnapshot, o: OutroOpts): ProjectSnapshot | {
 
   const scene = createScene({
     id: OUTRO_IDS.scene, name: 'Outro', order: Math.max(...s.scenes.map((x) => x.order)) + 1, startFrame: start, durationFrames: n, kind: 'media', assetRefs: [],
+    // 엔딩 카드는 Lefa 자신의 모습이라 사용자의 배경 사진을 잇지 않는다 (backgroundImage 없음이 맞다)
     environment: { background: look.background as never, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
     transition: { type: 'fade', durationFrames: fadeFrames(fps) },
   });

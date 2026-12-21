@@ -1,5 +1,6 @@
 // ML-109 비트 마커: 합성 클릭 음원(여러 BPM)에서 비트 찾기 · 저장 모양 검증 · 타임라인 비트 프레임(되풀이 포함) · "Cut to the beat" 한도 (DB 없음)
 import { describe, expect, it } from 'vitest';
+import { SCENE_LIMITS } from '../src/lib/media-scene/schema';
 import { beatSteps, detectBeats } from '../src/lib/media-scene/beat-detect';
 import { BEAT_CONFIG, beatSnapFrames, clipBeatFrames, cutToBeat, parseAudioBeats, type AudioBeats } from '../src/lib/media-scene/beats';
 import { createClip, createTrack, emptySnapshot, editMinSceneFrames, setSceneDuration, addScene, validateSnapshot, type ProjectSnapshot } from '../src/lib/media-scene';
@@ -136,13 +137,14 @@ describe('cut to the beat', () => {
     let short = withMusic(); const d = setSceneDuration(short, short.scenes[0]!.id, editMinSceneFrames(fps) + 3); short = d.ok ? d.snapshot : short;
     const r2 = cutToBeat(short, [editMinSceneFrames(fps) - 5]);
     expect(r2.ok).toBe(false);
-    // 60초 영상 끝은 늘리지 않는다
-    let long = emptySnapshot({ aspect: '9:16', fps, seconds: 60 });
+    // 가장 긴 영상(한도)의 끝은 늘리지 않는다
+    const limit = SCENE_LIMITS.maxTotalSeconds * fps;
+    let long = emptySnapshot({ aspect: '9:16', fps, seconds: SCENE_LIMITS.maxTotalSeconds });
     long = { ...long };
-    const r3 = cutToBeat(long, [1800 + 5]);
+    const r3 = cutToBeat(long, [limit + 5]);
     expect(r3.ok).toBe(false);
-    const r4 = cutToBeat(long, [1800 - 5]);
-    expect(r4.ok && r4.snapshot.durationFrames).toBe(1795);
+    const r4 = cutToBeat(long, [limit - 5]);
+    expect(r4.ok && r4.snapshot.durationFrames).toBe(limit - 5);
   });
 
   it('does not make the whole video shorter than the minimum length', () => {

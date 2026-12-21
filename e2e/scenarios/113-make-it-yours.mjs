@@ -47,7 +47,6 @@ export default {
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Makeit ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -151,14 +150,14 @@ export default {
 
     // 6. Format: 길이 칩만 (비율은 미리보기 아래 — 이 칸에 없다)
     const format = group(p, 'format');
-    expect(await format.locator('.lf-mq-chips').getByRole('button', { name: '10 s' }).isVisible(), 'no length chips in the Format group');
+    expect(await format.locator('.lf-mq-chips').getByRole('button', { name: '30 s' }).isVisible(), 'no length chips in the Format group');
     expect(await format.locator('.lf-mi-format .lf-mq-chips').getByRole('button', { name: /9:16/ }).count() === 0, 'the Format group has the aspect picker too');
-    await format.getByRole('button', { name: '10 s' }).click();
-    await p.waitForFunction(() => /0:10/.test(document.querySelector('.lf-mq-transport__time')?.textContent ?? ''), null, { timeout: 8000 });
+    await format.getByRole('button', { name: '30 s' }).click();
+    await p.waitForFunction(() => /0:30/.test(document.querySelector('.lf-mq-transport__time')?.textContent ?? ''), null, { timeout: 8000 });
     await saved(p);
     const time = await p.locator('.lf-mq-transport__time').first().innerText();
-    expect(/0:10/.test(time), `the length chips did not change the total (${time})`);
-    expect((await p.locator('[data-testid="mi-format"] .lf-mi-group__sum').innerText()).startsWith('9:16 · 10 s'), `the Format summary did not follow the new length`);
+    expect(/0:30/.test(time), `the length chips did not change the total (${time})`);
+    expect((await p.locator('[data-testid="mi-format"] .lf-mi-group__sum').innerText()).startsWith('9:16 · 30 s'), `the Format summary did not follow the new length`);
     await saved(p);
 
     // 7. Tour: 클로즈업 칸 둘 (예전 Details › Detail spots — 템플릿 통합 B) · Details: 정면(여기만) · 사진 더하기 · 로고
@@ -251,15 +250,16 @@ export default {
     await lsheet.getByRole('button', { name: 'Done' }).click(); await lsheet.waitFor({ state: 'detached' });
     await phone.close();
 
-    // 11b. 설명서 홍보 템플릿(Instructions Promo)은 Words를 펼친 채 열리고(엔딩 문구 칸이 바로 보인다), 쓴 문구는 템플릿을 바꿔도 남아 새 엔딩에 보인다
-    // 다른 템플릿에서 펼쳐 둔 묶음(Look)이 이미 기억돼 있어도 이 템플릿은 처음 열리는 것이라 Words가 펼쳐진다 (기억은 템플릿마다)
+    // 11b. Cinematic Assembly(예전 설명서 홍보 자리 — 목록 맨 앞 · 3D 모델 프로젝트의 기본)는 Words를 펼치지 않고 열리고(예전 Instructions Promo는 펼쳤다 — 이제 처음 펼침은 Motion 묶음, 이 지금 화면에는 처음 펼치는 묶음이 없다),
+    // 엔딩 문구(Closing line)는 Words를 펼치면 있고, 쓴 문구는 템플릿을 바꿔도 남아 새 엔딩에 보인다
+    // 다른 템플릿에서 펼쳐 둔 묶음(Look)이 이미 기억돼 있어도 이 템플릿은 처음 열리는 것이라 그 기억이 따라오지 않는다 (기억은 템플릿마다)
     await p.evaluate(() => { localStorage.setItem('lefa-makeit-open', 'look'); localStorage.setItem('lefa-makeit-open:hero-reveal', 'look'); });
-    await p.goto(`${base}/tools/media/templates/instructions-promo-light`);
+    await p.goto(`${base}/tools/media/templates/cinematic-assembly`);
     await p.getByRole('link', { name: 'Use this template' }).click();
-    await p.waitForURL(/\/studio\/media\/new\?template=instructions-promo-light/);
+    await p.waitForURL(/\/studio\/media\/new\?template=cinematic-assembly/);
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    const promoTitle = `E2E Car · Promo ${RUN}`;
+    const promoTitle = `E2E Car · Assembly ${RUN}`;
     await p.getByLabel('Project name').fill(promoTitle);
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/); // 모델이 있어도 경고가 없으면 파일 확인에서 저절로 넘어온다
@@ -268,9 +268,11 @@ export default {
     await h1(p).filter({ hasText: promoTitle }).waitFor({ timeout: 15000 });
     await preview(p).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
-    expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') === 'true', 'Words is not open by default in Instructions Promo');
+    expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') !== 'true', 'Words is open by default in Cinematic Assembly (only the remembered or default group opens: the remembered Look is of another template)');
+    expect(await p.locator('[data-testid="mi-look-toggle"]').getAttribute('aria-expanded') !== 'true', 'a group remembered for another template opened in Cinematic Assembly');
+    await expand(p, 'words');
     const promoClosing = group(p, 'words').getByTestId('mi-closing-line');
-    await promoClosing.waitFor(); // 설명서 홍보는 Closing line 줄도 펼쳐진 채 열린다 (설계 ED19)
+    await promoClosing.waitFor(); // Closing line 줄은 Words 안에 있다 (설계 ED19)
     await promoClosing.fill(`Where to get it ${RUN}`);
     await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });
     await saved(p);

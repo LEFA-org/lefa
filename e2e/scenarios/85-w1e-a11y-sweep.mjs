@@ -100,8 +100,7 @@ export default {
     await tabTo(p, (f) => f.role === 'radio', trail3); // 비율
     for (let i = 0; i < 4 && !(await p.getByRole('radio', { name: /^1:1/ }).isChecked()); i++) await p.keyboard.press('ArrowRight');
     expect(await p.getByRole('radio', { name: /^1:1/ }).isChecked(), 'arrow keys did not reach 1:1');
-    await tabTo(p, (f) => f.role === 'radio' && /\d+ s/.test(f.name), trail3); // 길이 (10 s가 처음)
-    for (let i = 0; i < 3 && !(await p.getByRole('radio', { name: '10 s', exact: true }).isChecked()); i++) await p.keyboard.press('ArrowLeft');
+    // 길이 선택은 마법사에 없다 (템플릿에 맞춰 Auto)
     await tabTo(p, (f) => f.name === 'Create project', trail3);
     checkTrail('wizard step 2', trail3);
     // Back으로 가도 고른 것이 남는다 (키보드로 Shift+Tab → Back)
@@ -134,7 +133,8 @@ export default {
     await tabTo(p, (f) => /Templates/.test(f.name) && f.tag === 'button', trail4);
     await p.keyboard.press('Enter');
     await p.getByTestId('rail-template').first().waitFor();
-    const other = await tabTo(p, (f) => f.tag === 'button' && /Model Tour|Instructions Promo/.test(f.name), trail4);
+    // 이 프로젝트의 템플릿은 Cinematic Assembly(3D 모델 프로젝트의 기본)라서, 지금 것이 아닌 다른 템플릿 단추를 고른다 (Cinematic Assembly를 누르면 바뀌는 게 없다)
+    const other = await tabTo(p, (f) => f.tag === 'button' && /Model Tour|Cinematic Showcase/.test(f.name), trail4);
     await p.keyboard.press('Enter');
     // 템플릿은 확인창 없이 바로 바뀌고(결정 1) 토스트의 Undo가 되돌린다
     const switched = p.locator('.ult-toast').filter({ hasText: 'Template changed to' }); await switched.waitFor();
@@ -177,7 +177,7 @@ export default {
     await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 120000 });
 
     // ── 3. axe 훑기
-    const slugs = ['cinematic-reveal', 'instructions-promo-light']; // 템플릿 통합 A 뒤의 기본 템플릿
+    const slugs = ['cinematic-reveal', 'cinematic-assembly']; // 공개 템플릿 상세: 쇼케이스 · Cinematic Assembly (설명서 홍보는 Cinematic Assembly로 대체했다)
     const PUBLIC = ['/tools/media', '/tools/media/templates', ...slugs.map((s) => `/tools/media/templates/${s}`), '/tools/media/try'];
     const STUDIO = ['/studio/media', '/studio/media?tab=exports', '/studio/media/new', project, `${project}/check`, `${project}/edit`, `${project}/quick`, `${project}/export`, `${project}/exports`, `${project}/exports/${jobId}`];
     const ROUTES = [...PUBLIC, ...STUDIO];

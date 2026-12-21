@@ -27,10 +27,11 @@ export const TPLV3_SHELL_CONFIG = {
   clip: { frames: 10, fps: 8, hoverDelayMs: 250 },
   /** 카드 미리보기 그림 캐시: 모델 하나 · 템플릿 하나의 칸 묶음을 몇 개까지 들고 있을지 — TBD */
   clipCacheMax: 6,
-  /** 갤러리 카드: "Recommended" 칩을 다는 템플릿 하나 (새 프로젝트의 기본 showcase) — TBD */
-  recommendedSlug: 'cinematic-reveal',
+  /** 갤러리 카드: "Recommended" 칩을 다는 템플릿 하나 (3D 모델이 있는 새 프로젝트의 기본) — TBD */
+  recommendedSlug: 'cinematic-assembly',
   /** 카드의 태그 칩 (영어 키 — 화면이 t()로). 없는 템플릿은 목적(Showcase · Build …) 이름 — TBD */
   cardTag: {
+    'cinematic-assembly': 'Assembly',
     'cinematic-reveal': 'Premium', 'assembly-preview': 'Assembly', 'satisfying-build-v2': 'Assembly', 'build-story': 'Assembly', 'exploded-view': 'Engineering', 'detail-edit': 'Fast-paced', 'infinite-loop': 'Seamless',
   } as Record<string, string>,
   /** Make it yours 묶음: 펼친 것을 템플릿마다 기억하는 키 (localStorage) */

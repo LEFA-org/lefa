@@ -17,7 +17,7 @@ import '@/styles/media-d5-gallery.css';
 /** 카드의 새 한 줄 (옛 tagline과 달라요 — 갤러리용. ko · ja는 media-d5-gallery 카탈로그) */
 export const DESCS: Partial<Record<MediaTemplateSlug, string>> = {
   'cinematic-reveal': 'Open, build, reveal.',
-  'instructions-promo-light': 'Cover, facts, instructions link',
+  'cinematic-assembly': 'Parts appear, light up and snap together.', // Cinematic Assembly (목록 맨 앞 · 3D 모델 프로젝트의 기본)
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
   'infinite-loop': 'A short clip that repeats forever.', // 루프 (템플릿 개편 S4)
@@ -29,7 +29,6 @@ export const DESCS: Partial<Record<MediaTemplateSlug, string>> = {
   'satisfying-build-v2': 'Bricks snap together, faster and faster.', // 템플릿 개편 S10 (MEDIA_TEMPLATES_V3 뒤)
   'build-story': 'Your real build, one step at a time.', // 템플릿 개편 S14 (MEDIA_TEMPLATES_V3 뒤)
   'detail-edit': 'Quick close-ups, cut to the beat.', // 템플릿 개편 S12 (MEDIA_TEMPLATES_V3 뒤)
-  'instructions-promo': 'Show off the build, then point to your instructions.', // 템플릿 개편 S13 (MEDIA_TEMPLATES_V3 뒤)
 };
 
 /** 템플릿 카드의 그림 입력 (사람의 모델 · 지금 비율 · 작품 글 · 연출 · 스타일로 그린다). 준비된 3D 모델이 없으면 null */
@@ -99,7 +98,7 @@ export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   // 템플릿 개편(MEDIA_TEMPLATES_V3)이 꺼져 있으면 개편 전의 카드뿐이다 (열린 프로젝트의 현재 템플릿은 목록에 없어도 열려 있다)
   const listed = listedTemplates({ v3: !!sh.d.templatesV3 });
   if (p.model) return listed.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
-  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'detail-edit' && tpl.slug !== 'instructions-promo' && tpl.slug !== 'build-story');
+  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'detail-edit' && tpl.slug !== 'cinematic-assembly' && tpl.slug !== 'build-story');
   return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
 }
 

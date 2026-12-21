@@ -47,7 +47,7 @@ describe('media lab v2 scene evaluation cost (W1-E perf fixtures)', () => {
         expect([n, t.slug, first < 1000]).toEqual([n, t.slug, true]);
         expect([n, t.slug, bytes < EDITOR_CONFIG.maxSnapshotBytes / 20]).toEqual([n, t.slug, true]);
       }
-    });
+    }, 30_000); // 한도(프레임당 33 ms · 처음 한 장 1초)는 그대로 — 템플릿이 늘어 (Cinematic Assembly: 5000부품 프레임당 약 1.7 ms) 한 시험의 전체 시간이 5초를 넘는다
   }
   afterAll(() => {
     if (print) console.log(['| parts | steps | template | first frame ms | play ms/frame | scrub ms/frame | snapshot KB |', '|---|---|---|---|---|---|---|', ...rows].join('\n'));

@@ -21,6 +21,7 @@ import {
 import { chromeEnvironment, partBoxes, plasticMaterial, setBevel, studioEnvironment, type PartLook } from './plastic';
 import { ABS, REALISM, surfaceKey, surfaceOf, type Quality, type Surface } from './realism';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
+import { cinematicStrength, cinematicTint, HIGHLIGHT_LOOK, rimMaterial, setRimAmount, type HighlightLookName } from './highlight-look';
 import { FLOOR_DEFAULT, OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
 
 declare module 'three' { interface BufferGeometry { computeBoundsTree: typeof computeBoundsTree; disposeBoundsTree: typeof disposeBoundsTree } }
@@ -36,7 +37,8 @@ export type Pin = { number: number; partId: string; localPoint: Vec3; status: 'o
 export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: boolean };
 /** Media Lab v2 장면 상태 (media-scene evaluate의 ModelState.instances): 원래 자리에서 옮긴 만큼 (모델 공간 mm) · 부품 원점 기준 회전 · 보임 · 비치는 정도(X-ray, 없으면 그대로) */
 export type InstanceState = { offset: Vec3; rotation: [number, number, number, number]; visible: boolean; opacity?: number };
-export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number };
+/** look 없음 = 예전 외곽선 look. look 'cinematic' = 촬영 조명 느낌 (외곽선 없이 노출 · 림 라이트, 나머지는 같은 색을 어둡게 — highlight-look). strength 0..1 (없으면 1) */
+export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number; look?: HighlightLookName; strength?: number };
 /** Media Lab v2 한 프레임 (media-scene evaluate의 SceneFrame에서): 카메라 · 빛 · 부품 상태 · 강조. 미리보기와 내보내기가 같은 함수로 그린다 */
 export type SceneFrameView = {
   camera: CameraState & { near: number; far: number };
@@ -628,6 +630,11 @@ export class ModelViewer {
   private sceneMoved = false;
   private sceneDim = new Map<number, number>();
   private sceneHot = new Map<number, number>(); // 강조한 부품 → 정도 (외곽선 · 살짝 밝게)
+  /** 지금 장면의 강조가 cinematic look인가 (바뀌면 영향받는 부품 색을 다시 쓴다) */
+  private sceneCinematic = false;
+  /** cinematic 림 라이트: 그리는 메시마다 쌍둥이 하나 (고른 부품만 · 외곽선 쌍둥이와 달리 마스크 없이 하나) */
+  private rimTwins = new Map<Mesh, Mesh>();
+  private rimMat: ReturnType<typeof rimMaterial> | null = null;
   private hotLine: Silhouette = { twins: new Map(), mat: null, mask: null, color: OUTLINE_COLOR, stencil: OUTLINE_STENCIL };
   // X-ray (ML-102): 비치는 부품 → 정도. 원래 메시의 자리는 비우고 투명 재질 쌍둥이로 그린다 (인스턴싱이 아닌 메시는 재질을 잠깐 바꾼다) + 가장자리 외곽선
   private ghost = new Map<number, number>();
@@ -664,17 +671,21 @@ export class ModelViewer {
     }
     this.sceneTouched = next;
     this.afterWrite();
+    // cinematic이면 정도에 strength를 곱해 둔다 (dim = dimOthers × amount × strength, hot = amount × strength). 아니면 예전 값 그대로
+    const cin = highlight?.look === 'cinematic';
+    const str = cin ? cinematicStrength(highlight!.strength) : 1;
     const dim = new Map<number, number>();
     if (highlight && highlight.amount > 0 && highlight.dimOthers > 0) {
       const keep = new Set(highlight.ids.flatMap((id) => { const k = this.indexOfId.get(id); return k === undefined ? [] : [k]; }));
-      const a = Math.max(0, Math.min(1, highlight.dimOthers * highlight.amount));
-      this.parts.instances.forEach((_, k) => { if (!keep.has(k)) dim.set(k, a); });
+      const a = Math.max(0, Math.min(1, highlight.dimOthers * highlight.amount * str));
+      if (a > 0) this.parts.instances.forEach((_, k) => { if (!keep.has(k)) dim.set(k, a); });
     }
     const hot = new Map<number, number>();
-    if (highlight && highlight.amount > 0) for (const id of highlight.ids) { const k = this.indexOfId.get(id); if (k !== undefined) hot.set(k, Math.min(1, highlight.amount)); }
+    if (highlight && highlight.amount > 0) for (const id of highlight.ids) { const k = this.indexOfId.get(id); const h = Math.min(1, highlight.amount) * str; if (k !== undefined && h > 0) hot.set(k, h); }
     const old = this.sceneDim; this.sceneDim = dim;
     const oldHot = this.sceneHot; this.sceneHot = hot;
-    for (const k of new Set([...old.keys(), ...dim.keys(), ...oldHot.keys(), ...hot.keys()])) if (old.get(k) !== dim.get(k) || oldHot.get(k) !== hot.get(k)) this.repaint(k);
+    const lookChanged = cin !== this.sceneCinematic; this.sceneCinematic = cin;
+    for (const k of new Set([...old.keys(), ...dim.keys(), ...oldHot.keys(), ...hot.keys()])) if (lookChanged || old.get(k) !== dim.get(k) || oldHot.get(k) !== hot.get(k)) this.repaint(k);
     this.drawOutline();
     this.drawXray();
     this.dirty = true;
@@ -710,8 +721,51 @@ export class ModelViewer {
     }
     this.drawSilhouette(this.xrayLine, new Map([...this.ghost.keys()].map((k) => [k, 1])));
   }
-  /** 강조한 부품의 외곽선 */
-  private drawOutline() { this.drawSilhouette(this.hotLine, this.sceneHot); }
+  /** 강조한 부품의 외곽선. cinematic이면 외곽선 쌍둥이를 만들지 않고 (설정 hairline이 0보다 크면 가는 선만) 림 라이트를 얹는다 */
+  private drawOutline() {
+    if (!this.sceneCinematic) {
+      // look 없는 강조는 늘 예전 경로 그대로 (cinematic을 쓴 적이 있어도) — 림은 숨기기만
+      this.drawSilhouette(this.hotLine, this.sceneHot);
+      if (this.rimTwins.size) this.drawRim(new Map());
+      return;
+    }
+    const hair = HIGHLIGHT_LOOK.hairline > 0 ? new Map([...this.sceneHot].map(([k, a]) => [k, a * HIGHLIGHT_LOOK.hairline])) : new Map<number, number>();
+    this.drawSilhouette(this.hotLine, hair);
+    this.drawRim(this.sceneHot);
+  }
+  /** cinematic 림 라이트: 고른 부품이 그려지는 메시마다 쌍둥이 하나 (같은 형상 · 그 부품의 자리 · 그 부품의 지금 색에 흰색을 섞어 가장자리에만 더한다) */
+  private drawRim(parts: ReadonlyMap<number, number>) {
+    const by = new Map<Mesh, { k: number; slot: number }[]>();
+    let amount = 0;
+    for (const [k, a] of parts) {
+      if (this.hidden[k] || this.ghost.has(k)) continue;
+      amount = Math.max(amount, a);
+      for (const s of this.slots[k] ?? []) { const l = by.get(s.mesh); const e = { k, slot: s.slot }; if (l) l.push(e); else by.set(s.mesh, [e]); }
+    }
+    for (const [mesh, t] of this.rimTwins) if (!by.has(mesh)) t.visible = false;
+    if (!by.size) return;
+    const mat = this.rimMat ??= rimMaterial();
+    setRimAmount(mat, amount);
+    const c = new Color();
+    for (const [mesh, list] of by) {
+      let t = this.rimTwins.get(mesh);
+      if (!t) {
+        if (mesh instanceof InstancedMesh) {
+          const it = new InstancedMesh(mesh.geometry, mat, mesh.instanceMatrix.count);
+          it.instanceColor = new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
+          t = it;
+        } else t = new Mesh(mesh.geometry, mat);
+        // 메시의 자식 — 같은 월드 행렬. 고르기 · 가림 검사에는 끼지 않는다
+        t.frustumCulled = false; t.raycast = () => undefined; t.renderOrder = 2;
+        mesh.add(t); this.rimTwins.set(mesh, t);
+      }
+      if (t instanceof InstancedMesh && mesh instanceof InstancedMesh) {
+        list.forEach(({ k, slot }, i) => { t.setMatrixAt(i, this.posed[k]!); setInstanceColor(t, i, mesh.instanceColor ? instanceColorAt(mesh, slot, c) : c.set(0xffffff)); });
+        t.count = list.length; t.instanceMatrix.needsUpdate = true;
+      }
+      t.visible = true;
+    }
+  }
   /** 부품들의 외곽선: 그 부품이 그려지는 메시마다 쌍둥이 하나 (같은 형상 · 그 부품의 자리 행렬, 고른 것만). 숨긴 부품은 빼고, 정도는 가장 큰 것 */
   private drawSilhouette(line: Silhouette, parts: ReadonlyMap<number, number>) {
     const by = new Map<Mesh, number[]>();
@@ -1055,6 +1109,8 @@ export class ModelViewer {
       for (const pair of line.twins.values()) for (const t of pair) if (t instanceof InstancedMesh) t.dispose();
       line.mat?.dispose(); line.mask?.dispose();
     }
+    for (const t of this.rimTwins.values()) if (t instanceof InstancedMesh) t.dispose();
+    this.rimMat?.dispose();
     for (const pool of this.ghosts.values()) for (const t of pool) { (t.material as Material).dispose(); t.dispose(); }
     for (const [mesh, orig] of this.swapped) { (mesh.material as Material).dispose(); mesh.material = orig; }
     this.partEdges.dispose(); this.lensPipe?.dispose(); this.ids?.dispose(); this.chromeEnv?.dispose(); this.pmrem.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
@@ -1168,15 +1224,18 @@ export class ModelViewer {
         if (!this.base.has(key)) { this.base.set(key, instanceColorAt(s.mesh, s.slot, new Color())); }
         const c = this.base.get(key)!.clone();
         if (dim) c.lerp(STEP_DIM, STEP_DIM_AMOUNT);
-        const sd = this.sceneDim.get(k); if (sd) c.lerp(STEP_DIM, sd);
-        const hot = this.sceneHot.get(k); if (hot) c.lerp(EMPHASIS, EMPHASIS_AMOUNT * hot);
+        if (this.sceneCinematic) cinematicTint(c, this.sceneHot.get(k) ?? 0, this.sceneDim.get(k) ?? 0);
+        else {
+          const sd = this.sceneDim.get(k); if (sd) c.lerp(STEP_DIM, sd);
+          const hot = this.sceneHot.get(k); if (hot) c.lerp(EMPHASIS, EMPHASIS_AMOUNT * hot);
+        }
         if (t) c.lerp(t, 0.75);
         if (sel) c.lerp(HIGHLIGHT, 0.65);
         setInstanceColor(s.mesh, s.slot, c);
       } else {
         const m = s.mesh.material as MeshStandardMaterial;
         if (!this.base.has(key)) this.base.set(key, m.emissive.clone());
-        const hot = this.sceneHot.get(k);
+        const hot = this.sceneCinematic ? undefined : this.sceneHot.get(k);
         m.emissive.copy(sel ? HIGHLIGHT.clone().multiplyScalar(0.5) : t ? t.clone().multiplyScalar(0.45) : hot ? EMPHASIS.clone().multiplyScalar(EMPHASIS_AMOUNT * hot) : this.base.get(key)!);
       }
     }

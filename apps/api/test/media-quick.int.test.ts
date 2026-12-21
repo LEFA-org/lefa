@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { afterSave, setWork } from '../src/lib/media-quick';
+import { CAS_CONFIG } from '../src/lib/media-cinematic-assembly-config';
 import { applyTemplate, commit, createHistory, type ProjectSnapshot } from '../src/lib/media-scene';
 
 const url = process.env.DATABASE_URL_TEST;
@@ -32,7 +33,8 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
     const res = await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } });
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
-  const create = async (as: Who) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Quick reel' }], as)).data as { id: string };
+  // Quick의 열기 · 저장 · 충돌을 보는 파일이라 템플릿을 Cinematic Showcase로 고정한다 (모델이 있는 작품의 기본 Cinematic Assembly는 길이를 모델이 정한다 — 기본값은 아래 한 테스트와 media-projects.int가 본다)
+  const create = async (as: Who, template = 'cinematic_reveal') => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Quick reel', ...(template ? { template } : {}) }], as)).data as { id: string };
   const save = (id: string, s: unknown, rev: number, as: Who = who.a) => rpc('media-project-save', 'saveMediaProjectSnapshot', [id, s, rev], as);
 
   beforeAll(async () => {
@@ -73,6 +75,14 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       expect(s.scenes[1]!.animationTracks[0]!.order).toBe('build-step');
     });
 
+    it('a project made without a template from a work with a 3D model opens as Cinematic Assembly (Hook · Assembly · Reveal, length decided by the model)', async () => {
+      const { id } = await create(who.a, '');
+      const s = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      expect(s.templateSlug).toBe('cinematic-assembly');
+      expect(s.scenes.map((x) => x.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
+      expect(s.work).toMatchObject({ title: `Steam Elephant ${stamp}`, creator: 'MQ a', partCount: 812 });
+    });
+
     it('the one editor (/edit, D5 Template · Fine-tune) reads the same snapshot, files and style hints as Quick, plus the top bar state; others get 404', async () => {
       const { id } = await create(who.a);
       const q = (await load(id, who.a)).data; const e = (await loadEdit(id, who.a)).data;
@@ -90,15 +100,15 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       const edited = setWork(s, { title: 'My own title' }); if (!edited.ok) throw new Error('setWork');
       let r = await save(id, edited.snapshot, d.revision);
       expect(r.data).toEqual({ ok: true, revision: 2 });
-      const switched = applyTemplate(edited.snapshot, 'instructions-promo-light', 'keep-content').snapshot;
+      const switched = applyTemplate(edited.snapshot, 'cinematic-assembly', 'keep-content').snapshot;
       r = await save(id, switched, 2);
       expect(r.data).toEqual({ ok: true, revision: 3 });
       d = (await load(id, who.a)).data; s = d.snapshot;
       expect(d.revision).toBe(3);
-      expect(s.templateSlug).toBe('instructions-promo-light');
+      expect(s.templateSlug).toBe('cinematic-assembly');
       expect(s.work.title).toBe('My own title');
-      expect(s.scenes.map((x) => x.name)).toEqual(['Cover', 'Facts', 'Get the instructions']);
-      expect(s.scenes[0]!.environment.background).toBe('warm_paper');
+      expect(s.scenes.map((x) => x.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
+      expect(s.scenes[0]!.environment.background).toBe(CAS_CONFIG.background);
       // 개요의 revision도 같이 오른다 (이름 바꾸기와 같은 열)
       expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!.revision).toBe(3);
     });

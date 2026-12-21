@@ -22,6 +22,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { LightingRows } from '@/components/media/editor/LightingControls';
 import { RetouchBody, retouchSummary } from './retouch-panel';
+import { BackgroundPhotoRows } from './background-photo';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
@@ -63,7 +64,7 @@ function rememberOpen(slug: string | null, id: GroupId | null) {
   try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 — 동작은 그대로 */ }
 }
 /** 처음 열 때 펼쳐 두는 묶음: 설명서 홍보 템플릿은 엔딩 문구(Closing line)를 바로 쓰게 Words, 쇼케이스는 "Build the model first"가 보이게 Build (기억한 것이 먼저) */
-const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'instructions-promo-light': 'words', 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'infinite-loop': 'loop', 'build-timelapse': 'photos', 'before-after': 'photos', 'detail-reveal': 'photos', 'final-brick': 'photos', 'technique-tutorial': 'photos', 'photo-carousel': 'photos' };
+const DEFAULT_OPEN: Partial<Record<string, GroupId>> = { 'cinematic-reveal': 'build', 'hero-reveal': 'tour', 'infinite-loop': 'loop', 'build-timelapse': 'photos', 'before-after': 'photos', 'detail-reveal': 'photos', 'final-brick': 'photos', 'technique-tutorial': 'photos', 'photo-carousel': 'photos' };
 /** 쇼케이스 Build 묶음을 보일지 (모델이 있고 조립 장면 자리가 있을 때 — 옛 Satisfying Build 프로젝트도) */
 /** 이미지 모드의 묶음: 시간이 없어서 Build · Tour · Sound · 템플릿 묶음이 없다 */
 const IMAGE_GROUPS: readonly GroupId[] = ['words', 'look', 'format', 'details'];
@@ -294,6 +295,7 @@ export function BackgroundPicker({ sh }: { sh: Shell }) {
       ))}
     </div>
     <span className="lf-caption" data-testid="mi-bg-scope">{image ? t(BG_NAME[now]) : <>{t(BG_NAME[now])} · {scopeLine}</>}</span>
+    <BackgroundPhotoRows sh={sh} />
   </>;
 }
 

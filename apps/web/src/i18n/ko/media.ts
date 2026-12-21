@@ -622,7 +622,7 @@ export const media: Catalog = {
   text: '글자', 'pictures on top': '위에 올린 이미지', music: '음악', 'photos and model': '사진과 모델', 'work name and creator': '작품 이름과 창작자', format: '화면 비율', length: '길이',
   'scene order and lengths': '장면 순서와 길이', camera: '카메라', 'model animation': '모델 애니메이션', transitions: '장면 전환', background: '배경',
   'That part of the video is gone. Reload the page.': '영상의 그 부분이 없어졌어요. 페이지를 새로고침해 주세요.', 'That part is locked in the Advanced editor.': '그 부분은 세부 편집에서 잠겨 있어요.',
-  'That would overlap something else in the video.': '영상의 다른 것과 겹쳐요.', 'That’s too short for the scenes in this video.': '이 영상의 장면이 들어가기에는 너무 짧아요.', 'Videos can be up to 60 seconds.': '영상은 60초까지 만들 수 있어요.',
+  'That would overlap something else in the video.': '영상의 다른 것과 겹쳐요.', 'That’s too short for the scenes in this video.': '이 영상의 장면이 들어가기에는 너무 짧아요.', 'Videos can be up to {max} seconds.': '영상은 {max}초까지 만들 수 있어요.',
   'That doesn’t fit in this video.': '이 영상에 맞지 않아요.', 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.': '글자나 음악 일부가 끝을 넘어가요. 먼저 세부 편집에서 줄여 주세요.',
   Start: '시작', Detail: '디테일',
   // 문구 정리 (v2 검토): 코드가 영어로 채우던 이름 · 템플릿 이름 · 720p 안내

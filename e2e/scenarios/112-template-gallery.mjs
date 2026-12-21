@@ -31,14 +31,14 @@ export default {
     const card = (page, slug) => page.getByTestId(`tpl-card-${slug}`);
     const slugOf = (page) => page.getByTestId('tpl-card-cinematic-reveal').getAttribute('aria-checked');
 
-    // 1. 새 프로젝트 (E2E Car · Showcase → Cinematic Reveal · 9:16 · 20 s) → 편집기 Template 모드
-    await p.goto(`${base}/studio/media/new`);
+    // 1. 새 프로젝트 (E2E Car · Showcase → Cinematic Reveal · 9:16 · 20 s) → 편집기 Template 모드. 템플릿을 고르지 않은 3D 모델 프로젝트의 기본은 Cinematic Assembly(65가 본다)라서,
+    //    이 시나리오의 "지금 템플릿 = Cinematic Showcase" 전제(되돌리기 · 메모 · 다시 적용)가 그대로 맞게 ?template=으로 쇼케이스를 고른다
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Gallery ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -71,7 +71,13 @@ export default {
     const gal = p.getByRole('radiogroup', { name: 'Templates' });
     await gal.getByRole('radio', { name: /Cinematic Showcase/ }).waitFor();
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'the current template card is not marked');
-    // 템플릿 통합 A: 지운 두 템플릿은 목록에 없다 (6장 + Blank)
+    // Cinematic Assembly: 목록 맨 앞 카드 (3D 모델 프로젝트의 기본 템플릿), 갤러리 한 줄 · 이름 · 길이/장면 줄이 있다. 지금 템플릿이 아니니 체크는 없다
+    expect(await gal.getByRole('radio').first().getAttribute('data-slug') === 'cinematic-assembly', 'Cinematic Assembly is not the first card in the gallery');
+    const casText = await card(p, 'cinematic-assembly').innerText();
+    expect(casText.includes('Cinematic Assembly') && casText.includes('Parts appear, light up and snap together.') && (process.env.E2E_TPL_V3 === '0' ? /\d+ s · 3 scenes/ : /\d+ s/).test(casText), `the Cinematic Assembly card reads: ${casText}`);
+    expect(await card(p, 'cinematic-assembly').getAttribute('aria-checked') === 'false', 'the Cinematic Assembly card is marked while Cinematic Showcase is the template');
+    // 템플릿 통합 A: 지운 두 템플릿은 목록에 없다 (6장 + Blank). 설명서 홍보 둘(Instructions Promo · Instructions Teaser)도 Cinematic Assembly로 대체되어 카드가 없다
+    expect(await card(p, 'instructions-promo-light').count() === 0 && await card(p, 'instructions-promo').count() === 0, 'a retired Instructions template still has a card');
     expect(await card(p, 'satisfying-build').count() === 0 && await card(p, 'technical-showcase-light').count() === 0, 'a retired template still has a card');
     expect(await p.locator('h2').filter({ hasText: 'Templates' }).count() >= 1, 'no Templates heading');
     expect((await gal.getByRole('radio').filter({ hasText: /.+/ }).allInnerTexts()).some((x) => (process.env.E2E_TPL_V3 === '0' ? /20 s · 3 scenes/ : /20 s/).test(x)), 'the card meta line (seconds · scenes) is missing');
@@ -112,11 +118,11 @@ export default {
     expect(await slugOf(p) === 'true', 'undo did not bring the template back');
     await saved(p);
 
-    // 4. 다시 한 번 바로 적용 → Undo
-    await card(p, 'instructions-promo-light').scrollIntoViewIfNeeded();
-    await card(p, 'instructions-promo-light').click({ timeout: 10000 });
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).waitFor();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).getByRole('button', { name: 'Undo' }).click();
+    // 4. 다시 한 번 바로 적용 → Undo (Cinematic Assembly — 예전 Instructions Promo 자리)
+    await card(p, 'cinematic-assembly').scrollIntoViewIfNeeded();
+    await card(p, 'cinematic-assembly').click({ timeout: 10000 });
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' }).waitFor();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' }).getByRole('button', { name: 'Undo' }).click();
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
 
     // 4b. 새 프로젝트는 템플릿을 묻지 않는다 — 빈 프로젝트로 가는 길은 갤러리의 Blank 카드: 바로 적용되고 Undo가 되돌린다
@@ -212,14 +218,13 @@ export default {
     const raw = await import('node:fs/promises').then((fs) => fs.readFile(model, 'utf8'));
     await import('node:fs/promises').then((fs) => fs.writeFile(noSteps, raw.split('\n').filter((l) => !/\bSTEP\b/.test(l)).join('\n')));
     const upFile = `${artifacts}/112-nosteps-${RUN}.ldr`; await copyFile(noSteps, upFile);
-    await p.goto(`${base}/studio/media/new`);
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`); // 올린 모델의 기본도 Cinematic Assembly — 아래 "조용히 바뀌지 않는다 · 메모"가 쇼케이스 기준이라 쇼케이스를 고른다
     await toSource(h1(p));
     await p.getByRole('radio', { name: /Upload a model/ }).check({ force: true });
     await p.getByTestId('mv2-model-input').setInputFiles(upFile);
     await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title2 = `E2E NoSteps ${RUN} · Reel`;
     await p.getByLabel('Project name').fill(title2);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -256,7 +261,7 @@ export default {
       expect(await p.getByText('Your model is still converting. You can pick a template now.').count() === 1, 'no converting note while the model is converting');
       const st = await p.evaluate(() => [...document.querySelectorAll('.lf-c5-card:not([data-slug="blank"]) .lf-c5-card__shot')].map((s) => s.dataset.state));
       expect(st.every((x) => x === 'empty' || x === 'idle' || x === 'pending'), `the converting gallery renders real pictures: ${st.join(', ')}`);
-      expect((await card(p, 'instructions-promo-light').innerText()).includes('Render comes when your model is ready.'), 'no placeholder note on the cards while converting');
+      expect((await card(p, 'cinematic-assembly').innerText()).includes('Render comes when your model is ready.'), 'no placeholder note on the cards while converting');
       await card(p, 'hero-reveal').scrollIntoViewIfNeeded();
       await card(p, 'hero-reveal').click({ timeout: 10000 });
       await p.waitForTimeout(600);
@@ -318,19 +323,19 @@ export default {
     // "Template" 탭의 시트도 같은 카드를 쓴다
     await m.getByRole('button', { name: 'Template', exact: true }).click();
     const sheet = m.getByRole('dialog', { name: V3 ? 'Templates' : 'Template' });
-    await sheet.getByTestId('tpl-card-instructions-promo-light').waitFor();
+    await sheet.getByTestId('tpl-card-cinematic-assembly').waitFor();
     if (V3) {
       await settle(m);
       const small = await sheet.evaluate((el) => [...el.querySelectorAll('.lf-c5-card')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
       expect(small === 0, `${small} sheet cards are smaller than 44px`);
       await axe(m, 'phone gallery sheet'); await shot(m, 'phone-list');
     }
-    await sheet.getByTestId('tpl-card-instructions-promo-light').click({ timeout: 10000 });
+    await sheet.getByTestId('tpl-card-cinematic-assembly').click({ timeout: 10000 });
     // 바뀌었다는 알림이 아래쪽에서 올라와 Done 버튼을 덮는다 (마우스가 위에 있으면 알림이 안 닫혀 영영 못 누른다) — 알림이 뜬 뒤 닫고 Done을 누른다
-    const changed = m.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
+    const changed = m.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' });
     await changed.waitFor({ timeout: 30000 }); await changed.getByRole('button', { name: 'Dismiss notification' }).click(); await changed.waitFor({ state: 'detached' });
     await sheet.getByRole('button', { name: 'Done' }).click();
-    await preview(m).and(m.locator('[data-template="instructions-promo-light"]')).waitFor();
+    await preview(m).and(m.locator('[data-template="cinematic-assembly"]')).waitFor();
     await saved(m);
     await phone.close();
 

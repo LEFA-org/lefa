@@ -43,7 +43,6 @@ export default {
       else await page.getByRole('radio', { name: pick.sample }).first().check({ force: true });
       await sourceContinue(page);
       await page.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-      await page.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
       await page.getByLabel('Project name').fill(title);
       await page.getByRole('button', { name: 'Create project' }).click();
       await page.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check)/, { timeout: 60000 });

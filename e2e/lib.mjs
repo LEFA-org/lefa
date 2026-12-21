@@ -23,6 +23,18 @@ export async function phoneRow(m, name) {
 export async function openGroup(toggle) {
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 }
+/**
+ * 편집기 Template 모드 Format의 Length에서 직접 입력으로 영상 길이(초)를 정한다 — 새 프로젝트 마법사에는 길이 칩이 없어(길이는 템플릿에 맞춰 Auto)
+ * 특정 길이가 필요한 시나리오는 만든 뒤 여기서 고른다. 미리보기 시계가 그 길이가 될 때까지 기다린다 (저장은 편집기의 자동 저장)
+ */
+export async function setLengthSeconds(page, seconds) {
+  const toggle = page.getByTestId('mi-format-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.getByTestId('mi-length-custom').fill(String(seconds));
+  await page.getByTestId('mi-length-custom-set').click();
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  await page.waitForFunction((c) => (document.querySelector('.lf-mq-transport__time')?.textContent ?? '').includes(c), clock, { timeout: 20000 });
+}
 export const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 export const expectCount = async (page, name, n) => { for (let i = 0; i < 40 && (await page.getByRole('button', { name }).count()) !== n; i++) await page.waitForTimeout(250); };
 

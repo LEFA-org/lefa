@@ -9,14 +9,15 @@ export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 import { TEMPLATE_ALIASES } from './media-scene/template-aliases';
 import { columnTemplates, firstOfFamily } from './media-scene/template-registry';
 import { SCENE_LIMITS } from './media-scene/schema';
-import { templateOwnLengthS } from './media-cinematic-config';
+import { templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from './media-cinematic-config';
+import { CAS_SLUG } from './media-cinematic-assembly-config';
+import { LENGTH_CONFIG } from './media-length-config';
 import { phoneFormatRefusal, refusedName } from './media-physical-config';
 
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
 /** 목적(템플릿의 종류) → 템플릿 (기본 템플릿 + 빈 프로젝트). 템플릿 통합(A)으로 Satisfying Build · Technical Showcase Light는 쇼케이스로 합쳤다 — 옛 slug는 currentTemplate */
-export const TEMPLATES: Record<'showcase' | 'instructions' | 'blank', { slug: string; name: string }> = {
+export const TEMPLATES: Record<'showcase' | 'blank', { slug: string; name: string }> = {
   showcase: firstOfFamily('showcase'), // 등록부(media-scene/template-registry)에서 — cinematic_reveal
-  instructions: firstOfFamily('instructions'), // instructions_promo_light
   blank: { slug: 'blank', name: 'Blank' },
 };
 /**
@@ -28,8 +29,10 @@ export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose,
 export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('photo'); // build_timelapse … photo_carousel (등록부에서)
 /** 전용 장면 엔진 3D 템플릿 (템플릿 개편 — media-scene/exploded 같은 것): exploded_view … 모델이 있어야 한다. 디렉터 레시피가 아니다 */
 export const ENGINE_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('engine');
-/** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
+/** 새 프로젝트의 기본 템플릿 (고르지 않았을 때 — 3D 모델이 없는 사진만 프로젝트) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
+/** 3D 모델이 있는 새 프로젝트의 기본 템플릿 (고르지 않았을 때): Cinematic Assembly — 등록부 맨 앞 (예전 Instructions Promo를 대신한다). 모델 없는 프로젝트는 위의 DEFAULT_TEMPLATE */
+export const DEFAULT_MODEL_TEMPLATE = CAS_SLUG.replace(/-/g, '_');
 /**
  * 저장된 · 주소의 템플릿 slug(밑줄형 또는 하이픈형)를 지금 slug(밑줄형)로: 지운 템플릿은 옮겨 간 것 (별칭표는 media-scene TEMPLATE_ALIASES 한 곳).
  * 그 밖의 것은 밑줄형으로만 바꾼다 — 모르는 slug인지는 templateOf · isTemplateSlug가 본다
@@ -70,7 +73,10 @@ export const STILL_SECONDS = SCENE_LIMITS.minTotalSeconds;
 /** 이미지의 처음 화면비 (사람이 정한 값 — Instagram 피드). 마법사 Setup이 이것을 골라 둔다 */
 export const IMAGE_ASPECT: MediaProjectAspect = '4:5';
 
-export const PROJECT_DURATIONS = [10, 20, 30] as const;
+/** 옛 클라이언트(마법사 길이 칩)가 보내던 길이 — 새 마법사에는 길이 선택이 없다 (길이는 템플릿에 맞춰 Auto로 정해진다). API는 지금도 받는다 */
+export const PROJECT_DURATIONS: readonly number[] = LENGTH_CONFIG.legacyChoices;
+/** 새 프로젝트의 처음 길이 (초): 길이를 보내지 않으면 템플릿이 따로 가진 길이(Cinematic 18초), 없으면 20초. 이 길이면 스냅샷은 length Auto로 만든다 (media-project-save) */
+export const startLengthS = (template: string): number => templateOwnLengthS(template) ?? WIZARD_DEFAULT_LENGTH_S;
 export const TITLE_MAX = 120;
 /** 사진 · 동영상으로 시작할 때 한 번에 받는 파일 수 (크기 한도는 lib/media: 사진 20 MB · 동영상 100 MB) */
 export const PHOTOS_MAX = 20;
@@ -185,7 +191,7 @@ export type CreateInput = { source: unknown; workId?: unknown; sampleId?: unknow
   mediaIds?: unknown; entry?: unknown;
   /** @deprecated 목적 단계를 없앴다. 화면을 새로 받지 못한 옛 클라이언트가 보내는 값만 받아(template이 없을 때 그 목적의 기본 템플릿으로) 잇는다. 1~2번 배포 뒤 지운다 */
   purpose?: unknown };
-export type CleanCreate = { kind: MediaProjectKind; source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog?: string[] | 'all' };
+export type CleanCreate = { kind: MediaProjectKind; source: 'work' | 'upload' | 'photos' | 'sample'; workId: string | null; sampleId: string | null; template: string; /** 사람(또는 주소)이 템플릿을 골랐는가 — 아니면 모델이 있는 작품은 createProject가 DEFAULT_MODEL_TEMPLATE으로 */ templateAsked: boolean; aspect: MediaProjectAspect; durationS: number; title: string; brandId: string | null; buildLog?: string[] | 'all' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 새 프로젝트 입력 정리. 모르는 값은 받지 않는다(기본값으로 바꾸지 않는다) — 화면이 고른 것과 다른 것이 저장되지 않게 */
@@ -208,16 +214,16 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   if (log != null && log !== 'all' && !(Array.isArray(log) && log.every((v) => typeof v === 'string' && UUID.test(v)))) return { error: 'Choose photos from your Build Log.' };
   const buildLog = kind === 'video' && r.source === 'work' && log != null ? (log === 'all' ? ('all' as const) : (log as string[])) : null; // Build Log는 영상 전용
   // template이 없고 옛 클라이언트의 purpose만 있으면 그 목적의 템플릿 (지운 build · technical 목적은 쇼케이스 — 템플릿 통합 A)
-  const legacy = typeof r.purpose === 'string' ? (Object.hasOwn(TEMPLATES, r.purpose) ? TEMPLATES[r.purpose as keyof typeof TEMPLATES].slug : r.purpose === 'build' || r.purpose === 'technical' ? DEFAULT_TEMPLATE : null) : null;
+  const legacy = typeof r.purpose === 'string' ? (Object.hasOwn(TEMPLATES, r.purpose) ? TEMPLATES[r.purpose as keyof typeof TEMPLATES].slug : r.purpose === 'instructions' ? DEFAULT_MODEL_TEMPLATE : r.purpose === 'build' || r.purpose === 'technical' ? DEFAULT_TEMPLATE : null) : null;
   // 옛 slug(지운 템플릿 — 옛 "Use template" 주소)는 옮겨 간 템플릿으로 만든다
   const asked = typeof r.template === 'string' ? currentTemplate(r.template) : r.template;
   // 이미지는 템플릿이 없다 (영상 템플릿은 전부 길이 · 전환 · 움직임을 가진다) — 빈 프로젝트 slug로 고정
-  const template = kind === 'image' ? TEMPLATES.blank.slug : asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
+  const template = kind === 'image' ? TEMPLATES.blank.slug : asked == null ? legacy ?? (r.source === 'upload' || r.source === 'sample' ? DEFAULT_MODEL_TEMPLATE : DEFAULT_TEMPLATE) : isTemplateSlug(asked) ? asked : null;
   if (!template) return { error: 'That template isn’t available.' };
-  // 길이: 10 · 20 · 30초, 그리고 이 템플릿이 따로 가진 길이(Cinematic 18초 — 마법사가 그 칩을 더 보인다)
+  // 길이는 고르지 않는다 (보내지 않으면 템플릿의 길이 — Auto). 옛 클라이언트가 보내는 10 · 20 · 30초와 이 템플릿이 따로 가진 길이(Cinematic 18초)는 받고, 그 밖의 값은 받지 않는다
   const own = templateOwnLengthS(template);
-  if (kind === 'video' && (typeof r.duration !== 'number' || !([...PROJECT_DURATIONS, ...(own ? [own] : [])] as readonly number[]).includes(r.duration))) return { error: 'Choose a length.' };
-  return { ok: true, input: { kind, source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: kind === 'image' ? STILL_SECONDS : (r.duration as number), title, brandId, ...(buildLog ? { buildLog } : {}) } };
+  if (kind === 'video' && r.duration != null && (typeof r.duration !== 'number' || !([...PROJECT_DURATIONS, ...(own ? [own] : [])] as readonly number[]).includes(r.duration))) return { error: 'Choose a length.' };
+  return { ok: true, input: { kind, source: r.source, workId, sampleId, template, templateAsked: asked != null || legacy != null, aspect: r.aspect, durationS: kind === 'image' ? STILL_SECONDS : typeof r.duration === 'number' ? r.duration : startLengthS(template), title, brandId, ...(buildLog ? { buildLog } : {}) } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;

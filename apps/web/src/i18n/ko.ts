@@ -216,3 +216,6 @@ import { studioPartsBuyprep } from './ko/studio-parts-buyprep'; Object.assign(ko
 import { planD38 } from './ko/plan-d38'; Object.assign(ko, planD38); // 구매 계획 (D38 S2) · BrickLink에서 구매 준비 서랍 (D38 S4)
 import { planSavings } from './ko/plan-savings'; Object.assign(ko, planSavings); // 절약 제안 (D38 S3) · 3D에서 확인
 import { mediaStoryDiorama } from './ko/media-story-diorama'; Object.assign(ko, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (이름 · 안내)
+import { mediaBgphoto } from './ko/media-bgphoto'; Object.assign(ko, mediaBgphoto); // Media Lab 배경 사진: Look의 "배경 사진" (올리기 · 맞춤 · 어둡게 · 확대 · 위치 · 밝기 · 채도 · 대비 · 흐림)
+import { mediaLength } from './ko/media-length'; Object.assign(ko, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내
+import { mediaCinassembly } from './ko/media-cinassembly'; Object.assign(ko, mediaCinassembly); // Media Lab Cinematic Assembly (이름 · 구간 · 하이라이트 세기 · 카메라 거리)

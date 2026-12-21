@@ -102,9 +102,9 @@ describe.skipIf(!url)('media lab template merge A: old projects', () => {
     expect(again.snapshot.scenes).toEqual(ed.snapshot.scenes);
     expect(again.snapshot.templateSlug).toBe('satisfying-build');
     // 갤러리에서 다른 템플릿으로 바꾸면 그때는 기록한다 — 옛 제목이 둘이 되지 않는다
-    const switched = scene.applyTemplate(again.snapshot, 'instructions-promo-light', 'keep-content').snapshot;
+    const switched = scene.applyTemplate(again.snapshot, 'cinematic-assembly', 'keep-content').snapshot;
     const titles = (x: ProjectSnapshot) => x.tracks.flatMap((tr) => tr.clips).filter((c) => c.text?.binding === 'title').length;
-    expect(titles(switched)).toBe(titles(scene.buildProjectFromTemplate('instructions-promo-light', { aspect: '9:16', hasModel: true, title: 'x', partCount: 61 }).snapshot));
+    expect(titles(switched)).toBe(titles(scene.buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, title: 'x', partCount: 61 }).snapshot));
     expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [id, switched, 6], who.a)).toEqual({ ok: true, revision: 7 });
     expect((await applied(who.a)).length).toBe(before + 1);
   });

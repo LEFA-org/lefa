@@ -365,7 +365,7 @@ describe('per-aspect text boxes with larger text', () => {
   it('switching templates keeps the look the person added (outline · shadow · box · font) and the animation of replaced template text', () => {
     const s = base(); const t = textClip(s);
     const custom = withClip(s, t.id, { textStyle: { ...applyLook(t.textStyle!, 'outline'), family: 'noto-serif' }, textAnim: { in: { preset: 'pop', frames: 9 } } });
-    const r = applyTemplate(custom, 'instructions-promo-light', 'keep-content', {});
+    const r = applyTemplate(custom, 'cinematic-assembly', 'keep-content', {});
     const next = clips(r.snapshot).filter((c) => c.text?.binding === 'title');
     expect(next.length).toBeGreaterThan(0);
     // 새 템플릿의 제목이 사람이 더한 모양(글꼴 · 외곽선)과 움직임을 이어받는다 — 색은 새 배경에 맞춰 다시 정한다

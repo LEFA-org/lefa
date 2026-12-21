@@ -10,12 +10,14 @@ import { withWorkLink, yieldedLinks } from '../src/lib/media-scene/ending';
 import { fixAllQuality, runQualityCheck } from '../src/lib/media-scene/quality';
 import { applyBrand } from '../src/lib/media-scene/brand';
 import { DEFAULT_BRAND, brandColor, validateBrandData } from '../src/lib/media-scene/brand-data';
-import { buildProjectFromTemplate, type MediaTemplateSlug } from '../src/lib/media-scene';
+import { buildProjectFromTemplate, type MediaTemplateSlug, type PastTemplateSlug } from '../src/lib/media-scene';
 
 // 읽을 때 서버가 넣는 공개 작품 주소까지 넣어 둔다 — 주소 줄(work-link)도 보이는 글자가 되어 점검 · 겹침이 그 줄까지 본다
 const RAW = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-9x16-snapshots.json.gz', import.meta.url))).toString()) as Record<string, ProjectSnapshot>;
 const FIXTURE = Object.fromEntries(Object.entries(RAW).map(([k, v]) => [k, withWorkLink(v, 'lefa.pics/r/abc123')])) as Record<string, ProjectSnapshot>;
 const KEYS = Object.keys(FIXTURE);
+/** 안전영역을 바꾸기 전에 있던 템플릿: 지금 목록(템플릿 개편의 새 템플릿 listed: 'v3'와 Cinematic Assembly는 그때 없었다 — 저장본이 없다) + 지금은 지운 Instructions Promo(Cinematic Assembly로 옮겨 감 — 옛 프로젝트는 그대로 열린다) */
+const OLD_SLUGS = [...MEDIA_TEMPLATES.filter((x) => !x.photoFirst && x.listed !== 'v3' && x.slug !== 'cinematic-assembly').map((x) => x.slug), 'instructions-promo-light'] as (MediaTemplateSlug | PastTemplateSlug)[];
 const input = (s: ProjectSnapshot) => ({ snapshot: s, aspect: '9:16' as const, bounds: null });
 const zoneItems = (s: ProjectSnapshot) => runQualityCheck(input(s)).items.filter((i) => i.rule === 'text_safe_zone');
 const texts = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => ({ c, t })));
@@ -37,7 +39,7 @@ describe('saved 9:16 projects made before the safe zone change', () => {
   it('the fixture is the old geometry: without the migration every template has text outside the new safe zone', () => {
     // 픽스처는 통합 전 8종 (템플릿 통합 A로 지운 Satisfying Build · Technical Showcase Light의 옛 프로젝트도 — 별칭으로 열린다)
     expect(KEYS.length).toBe(8 * 2);
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && x.listed !== 'v3')) expect(KEYS).toContain(t.slug); // 템플릿 개편의 새 템플릿(listed: 'v3')은 안전영역 변경 전의 저장본이 없다
+    for (const slug of OLD_SLUGS) expect(KEYS).toContain(slug); // 새 템플릿(listed: 'v3' · Cinematic Assembly)은 안전영역 변경 전의 저장본이 없다
     expect(KEYS).toEqual(expect.arrayContaining(['satisfying-build', 'technical-showcase-light']));
     for (const k of KEYS) expect(zoneItems(FIXTURE[k]!).length, k).toBeGreaterThan(0);
   });
@@ -123,21 +125,21 @@ describe('saved 9:16 projects made before the safe zone change', () => {
     const v = validateBrandData({ ...DEFAULT_BRAND, colors: ['#f2c94c', '#7cc4f2', '#e5674f'], titleWeight: 700, bodyWeight: 400, outro: 'Follow @mybricks', handle: '@mybricks' });
     if (!v.ok) throw new Error('brand');
     const brand = { presetId: null, name: 'Mine', data: v.data, logoAssetId: null };
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && x.listed !== 'v3')) {
+    for (const slug of OLD_SLUGS) {
       // 옛 저장본: main이 입히던 모양 — 끝맺는 말은 따로 줄, 48px · 굵기 700 · 브랜드의 세 번째 색
-      const old = { ...FIXTURE[`${t.slug}+brand`]!, brand };
+      const old = { ...FIXTURE[`${slug}+brand`]!, brand };
       const oldLine = old.tracks.find((x) => x.id === 'track-text-brand-outro')!.clips[0]!;
       const oldStyle = { size: 48, weight: 700 as const, color: '#e5674f' };
       const aged: ProjectSnapshot = { ...old, tracks: old.tracks.map((x) => (x.id !== 'track-text-brand-outro' ? x : { ...x, clips: [{ ...oldLine, textStyle: { ...oldLine.textStyle!, ...oldStyle } }] })) };
       const merged = mergeLegacyBrandOutro(migrateLegacyZone(aged));
       const line = texts(merged).find(({ t: tr }) => tr.id === 'track-text-cta')!.c;
-      const fresh = applyBrand(buildProjectFromTemplate(t.slug as MediaTemplateSlug, { aspect: '9:16', hasModel: true, modelAssetId: 'model', title: 'Gingerbread House', creator: 'Orion Pobursky', partCount: 1461, dimensions: { length: 38, width: 20, height: 26, unit: 'cm' }, hasBuildSteps: true }).snapshot, brand, 'unchanged');
+      const fresh = applyBrand(buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: true, modelAssetId: 'model', title: 'Gingerbread House', creator: 'Orion Pobursky', partCount: 1461, dimensions: { length: 38, width: 20, height: 26, unit: 'cm' }, hasBuildSteps: true }).snapshot, brand, 'unchanged');
       if (!fresh.ok) throw new Error('apply');
       const now = texts(fresh.snapshot).find(({ t: tr }) => tr.id === 'track-text-cta')!.c;
-      expect(line.text?.content, t.slug).toBe('Follow @mybricks');
-      expect(line.textStyle, t.slug).toMatchObject({ color: brandColor(v.data, 'outro'), weight: 700, size: now.textStyle!.size, align: now.textStyle!.align });
-      expect(line.textStyle, t.slug).toEqual(now.textStyle);
-      expect(mergeLegacyBrandOutro(merged), t.slug).toBe(merged); // 멱등
+      expect(line.text?.content, slug).toBe('Follow @mybricks');
+      expect(line.textStyle, slug).toMatchObject({ color: brandColor(v.data, 'outro'), weight: 700, size: now.textStyle!.size, align: now.textStyle!.align });
+      expect(line.textStyle, slug).toEqual(now.textStyle);
+      expect(mergeLegacyBrandOutro(merged), slug).toBe(merged); // 멱등
     }
   });
 

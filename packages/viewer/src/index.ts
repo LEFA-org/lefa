@@ -6,3 +6,4 @@ export * from './lens';
 export * from './photo';
 export * from './photo-config';
 export { PhotoCamera } from './photo-camera';
+export * from './highlight-look';

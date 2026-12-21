@@ -1,6 +1,7 @@
 // Media Lab v2 · W1B: 영상 클립 장면(fit/fill · 자르기 · 되풀이/멈춤 · 소리) · Elements(로고 · 그림 · 도형 얹기) · 템플릿의 영상 · 로고 자리 ·
 // 새 파일 놓기(Quick "+") · 파일 빼기 전 확인 · 올리기 규칙 · 내보내기 확인의 영상 클립 줄 (DB 없음 — 순수 함수)
 import { describe, expect, it } from 'vitest';
+import { SCENE_LIMITS } from '../src/lib/media-scene/schema';
 import { CATALOGS } from '../../web/src/i18n';
 import { mediaW1b as koW1b } from '../../web/src/i18n/ko/media-w1b';
 import { mediaW1b as jaW1b } from '../../web/src/i18n/ja/media-w1b';
@@ -141,7 +142,7 @@ describe('templates and the starting look use videos', () => {
     }
     // 사진만 있는 프로젝트에서도 로고는 장면이 되지 않는다
     const photos = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: false, photos: ['p1'], logoAssetId: 'logo' }).snapshot;
-    expect(applyTemplate(photos, 'instructions-promo-light', 'keep-content').snapshot.scenes.flatMap((sc) => sc.assetRefs)).not.toContain('logo');
+    expect(applyTemplate(photos, 'cinematic-assembly', 'keep-content').snapshot.scenes.flatMap((sc) => sc.assetRefs)).not.toContain('logo');
   });
 });
 
@@ -220,10 +221,10 @@ describe('Quick “+”: new files go into the video', () => {
     expect(r.snapshot.durationFrames).toBe(blank.durationFrames + 90);
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     // 한도에 닿으면 프로젝트 파일로만 남는다
-    const many = Array.from({ length: 20 }, (_, i) => ({ id: `x${i}`, kind: 'image' as const }));
+    const many = Array.from({ length: SCENE_LIMITS.maxScenes }, (_, i) => ({ id: `x${i}`, kind: 'image' as const }));
     const full = placeNewMedia(r.snapshot, many);
-    expect(full.placed).toBeLessThan(20);
-    expect(full.snapshot.durationFrames).toBeLessThanOrEqual(60 * 30);
+    expect(full.placed).toBeLessThan(many.length);
+    expect(full.snapshot.durationFrames).toBeLessThanOrEqual(SCENE_LIMITS.maxTotalSeconds * 30);
     expect(validateSnapshot(full.snapshot).ok).toBe(true);
   });
 });

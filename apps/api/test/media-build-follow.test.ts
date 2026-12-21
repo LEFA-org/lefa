@@ -176,7 +176,7 @@ describe('everything else is untouched', () => {
     const [, model] = MODELS[0]!; const bare = modelInfoOf({ ...model.bounds }, []);
     const s = build(model, '9:16');
     for (const sc of sortedScenes(s.scenes)) if (sc.kind === 'model') expect(cameraFraming(s, sc, bare.bounds).build, sc.name).toBeUndefined();
-    for (const slug of ['instructions-promo-light', 'cinematic-reveal', 'hero-reveal'] as const) {
+    for (const slug of ['cinematic-assembly', 'cinematic-reveal', 'hero-reveal'] as const) {
       const t = build(model, '9:16', 20, slug);
       for (const sc of sortedScenes(t.scenes)) if (sc.kind === 'model') expect(cameraFraming(t, sc, model.bounds).build, `${slug} ${sc.name}`).toBeUndefined();
     }

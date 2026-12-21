@@ -1,4 +1,4 @@
-// 카메라 움직임 측정 (smooth-motion): 조립 미리보기 · 설명서 홍보를 evaluate()로 모든 프레임에서 찍어, 프레임 사이 카메라 방위각 · 고도 · 거리와 보이는 부품 수의 변화를 표로 낸다.
+// 카메라 움직임 측정 (smooth-motion): 조립 미리보기 · Cinematic Assembly(예전 설명서 홍보 자리 — 턴테이블이 아니라 구도를 옮겨 가는 카메라라 yaw/frame · accel은 구도 사이 이동에서 더 크게 나온다)를 evaluate()로 모든 프레임에서 찍어, 프레임 사이 카메라 방위각 · 고도 · 거리와 보이는 부품 수의 변화를 표로 낸다.
 // 컷을 넘는 프레임 쌍까지 센다 — 컷마다 각도가 튀는지, 속도가 조각마다 바뀌는지, 멈추는 곳이 있는지, 조립 장면 끝에서 부품이 한꺼번에 나타나는지.
 // 실행: pnpm --filter ./apps/api exec tsx ../../scripts/media-motion-measure.mts --model gingerbread=<패키지 폴더> --model voltron=<패키지 폴더> [--fps 30] [--aspect 9:16]
 //   패키지 폴더 = litor-pack 출력 (manifest.json · parts.json). 예: litor-pack apps/worker/seed/samples/gingerbread-house-10267.mpd -o /tmp/gb
@@ -26,7 +26,7 @@ for (const [name, dir] of models) {
   const parts = read('parts.json'); const manifest = read('manifest.json');
   const info = M.modelInfoOf(M.withSilhouette(manifest.model.bounds, parts.instances), parts.instances, { colors: parts.colors, parts: parts.parts, submodels: parts.submodels });
   const n = parts.instances.length; const hasSteps = new Set(parts.instances.map((i: { step: number | null }) => i.step).filter((s: unknown) => s != null)).size >= 2;
-  for (const slug of ['assembly-preview', 'instructions-promo-light']) {
+  for (const slug of ['assembly-preview', 'cinematic-assembly']) {
     if (slug === 'assembly-preview' && !hasSteps) continue;
     const s = M.buildProjectFromTemplate(slug, { aspect: ASPECT, fps: FPS, hasModel: true, modelAssetId: 'model', model: info, hasBuildSteps: hasSteps, title: 'Work name', creator: 'Creator', partCount: n }).snapshot;
     const yaw: number[] = [], dist: number[] = [], pitch: number[] = [], shown: number[] = [], scene: number[] = [];

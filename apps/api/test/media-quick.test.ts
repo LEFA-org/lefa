@@ -93,18 +93,22 @@ describe('media quick create edits', () => {
     let s = take(setWork(base(), { title: 'My own title' }));
     s = take(setMusic(s, 'a1'));
     s = take(setLength(s, 30));
-    const r = previewTemplateSwitch(s, 'instructions-promo-light');
-    expect(r.snapshot.templateSlug).toBe('instructions-promo-light');
-    expect(r.snapshot.scenes.map((sc) => sc.name)).toEqual(['Cover', 'Facts', 'Get the instructions']);
+    const r = previewTemplateSwitch(s, 'hero-reveal');
+    expect(r.snapshot.templateSlug).toBe('hero-reveal');
+    expect(r.snapshot.scenes.map((sc) => sc.name)).toEqual(['Hero', 'Silhouette', 'Other side', 'Ending']);
     expect(r.snapshot.work.title).toBe('My own title');
     expect(musicOf(r.snapshot)).toBe('a1');
     expect(r.snapshot.durationFrames).toBe(s.durationFrames);
     // 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로 (길이를 바꾼 뒤에도 알아본다), 글자색은 새 밝은 배경에 맞춘다. 음원은 그대로
     const timing = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => [c.text?.binding, c.startFrame, c.durationFrames, c.box]));
-    const fresh = previewTemplateSwitch(take(setLength(base(), 30)), 'instructions-promo-light').snapshot;
+    const fresh = previewTemplateSwitch(take(setLength(base(), 30)), 'hero-reveal').snapshot;
     expect(timing(r.snapshot)).toEqual(timing(fresh));
     expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual(s.tracks.find((t) => t.type === 'audio'));
-    expect(r.snapshot.tracks.flatMap((t) => t.clips).filter((c) => c.type === 'text').every((c) => c.textStyle!.color === '#161616')).toBe(true);
+    expect(r.snapshot.tracks.flatMap((t) => t.clips).filter((c) => c.type === 'text').every((c) => c.textStyle!.color === '#ffffff')).toBe(true); // 어두운 배경 위 흰 글자
+    // 밝은 배경의 템플릿으로 바꾸면 글자색이 그 배경에 맞춰 어두워진다 (Build Story는 밝은 배경 · 길이는 템플릿이 정한다)
+    const light = previewTemplateSwitch(s, 'build-story').snapshot;
+    expect(backgroundOf(light)).toBe('studio_light');
+    expect(light.tracks.flatMap((t) => t.clips).filter((c) => c.type === 'text').every((c) => c.textStyle!.color === '#161616')).toBe(true);
     expect(r.kept).toEqual(expect.arrayContaining(['music', 'assets', 'work-info']));
     expect(r.reset).toEqual(expect.arrayContaining(['scenes', 'camera', 'background', 'text']));
     valid(r.snapshot);

@@ -32,7 +32,7 @@ export default {
     }, f);
 
     // 1. 프로젝트 만들기: 내 작품 E2E Car · Showcase(Cinematic Reveal) · 9:16 · 20 s
-    await p.goto(`${base}/studio/media/new`);
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);

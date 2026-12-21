@@ -48,7 +48,7 @@ describe.skipIf(!url)('media lab physical P2: focus points and clip speed in the
     const [r] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${p!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status: 'ready',
       packageKey: `packages/${p!.id}/1`, partCount: 61, capabilities: { view3d: true, partSelection: true, poses: false, steps: false } }).returning();
     await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));
-    mp = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: p!.id, aspect: '9:16', duration: 20, title: `P2 ${stamp}` }], who.a)).data.id;
+    mp = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: p!.id, aspect: '9:16', duration: 20, template: 'cinematic_reveal', title: `P2 ${stamp}` }], who.a)).data.id;
   });
 
   it('a project made before this slice loads and re-saves unchanged (no new fields appear)', async () => {

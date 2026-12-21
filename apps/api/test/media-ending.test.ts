@@ -9,7 +9,7 @@ import { wrapText } from '../src/lib/media-export/render-plan';
 import { setLength, setShown } from '../src/lib/media-quick';
 import {
   DEFAULT_BOUNDS, MEDIA_ASPECTS, MEDIA_TEMPLATES, addClip, fillOf, projectBox, safeZoneRect, addTrack, applyTemplate, buildProjectFromTemplate, commit, createClip, createHistory, evaluate, migrateSnapshot, resolveText, safeZoneEdges,
-  sortedScenes, textModelOverlaps, undo, validateSnapshot, type Box, type MediaAspect, type MediaTemplateSlug, type OpResult, type ProjectSnapshot, type Scene, type WorkInfo,
+  sortedScenes, textModelOverlaps, undo, validateSnapshot, type Box, type MediaAspect, type MediaTemplateSlug, type OpResult, type PastTemplateSlug, type ProjectSnapshot, type Scene, type WorkInfo,
 } from '../src/lib/media-scene';
 import { applyBrand } from '../src/lib/media-scene/brand';
 import { DEFAULT_BRAND } from '../src/lib/media-scene/brand-data';
@@ -23,8 +23,9 @@ import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '../src/lib/medi
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
 const LINK = 'lefa.pics/projects/3f2a9c1e-1234-4abc-9def-0123456789ab';
 // Detail Edit(S12)는 글자 줄이 숨겨져 있고 마지막 컷이 처음으로 이어지는 1초 컷이라 엔딩 카드가 없다 (test/media-tpl-detail)
-const ALL = MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop && t.slug !== 'detail-edit').map((t) => t.slug);
-const build = (slug: MediaTemplateSlug, o: Partial<Parameters<typeof buildProjectFromTemplate>[1]> = {}) =>
+// 지운 설명서 홍보 둘(Cinematic Assembly로 옮겨 감)도 옛 프로젝트를 위해 그대로 다시 만들 수 있으니 같은 규칙으로 본다
+const ALL: (MediaTemplateSlug | PastTemplateSlug)[] = [...MEDIA_TEMPLATES.filter((t) => !t.photoFirst && !t.loop && t.slug !== 'detail-edit').map((t) => t.slug), 'instructions-promo-light', 'instructions-promo'];
+const build = (slug: MediaTemplateSlug | PastTemplateSlug, o: Partial<Parameters<typeof buildProjectFromTemplate>[1]> = {}) =>
   buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 1461, ...o });
 const ctx = { models: { m: { bounds: DEFAULT_BOUNDS, instances: [] } } };
 const lastOf = (s: ProjectSnapshot) => sortedScenes(s.scenes).at(-1)!;
@@ -127,6 +128,7 @@ describe('ending card: every template × aspect', () => {
     expect(photos.tracks.some((t) => t.id === CTA_TRACK)).toBe(false);
   });
 
+  // “Where to get it”(cta 옵션)는 지운 Instructions Promo가 다시 만들어질 때만 있는 글자 줄이다 — 옛 프로젝트를 위해 옛 slug로 만든다 (지금 템플릿의 끝 문구는 Closing line: media-words)
   it('the person’s own “Where to get it” wins: no address line is added, and one typed later makes the line step back', () => {
     const own = withWorkLink(build('instructions-promo-light', { cta: 'Instructions on my shop' }).snapshot, LINK);
     expect(own.tracks.flatMap((t) => t.clips).some((c) => c.text?.binding === 'work-link')).toBe(false);
@@ -287,12 +289,12 @@ describe('honest assembly', () => {
     const turned = take(setBuildFirst(build('cinematic-reveal').snapshot, true));
     expect(turned.scenes).toEqual(built.snapshot.scenes);
     // 다른 템플릿을 거쳐 돌아와도 켠 채로, 고르지 않은 것은 기본(단계가 없으니 짧은 컷)
-    const away = applyTemplate(built.snapshot, 'instructions-promo-light', 'keep-content').snapshot;
+    const away = applyTemplate(built.snapshot, 'cinematic-assembly', 'keep-content').snapshot;
     expect(away.direction?.buildFirst).toBe(true);
     const back = applyTemplate(away, 'cinematic-reveal', 'keep-content').snapshot;
     expect(buildFirstOf(back)).toBe(true);
     expect(regionOrder(back)).toBe('bottom-up');
-    const plain = applyTemplate(applyTemplate(build('cinematic-reveal').snapshot, 'instructions-promo-light', 'keep-content').snapshot, 'cinematic-reveal', 'keep-content').snapshot;
+    const plain = applyTemplate(applyTemplate(build('cinematic-reveal').snapshot, 'cinematic-assembly', 'keep-content').snapshot, 'cinematic-reveal', 'keep-content').snapshot;
     expect(buildFirstOf(plain)).toBe(false);
     expect(assemblyRegion(plain)!.scenes.every((sc) => sc.name === 'Exterior')).toBe(true);
     // 변환 중에 만든 것(단계를 몰라 짧은 컷)을 다시 적용하면 지금 단계대로 조립한다 — 짧은 컷은 고른 것이 아니다

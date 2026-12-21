@@ -25,6 +25,11 @@ export function rng(seed: number) {
  * 조립 컷이 아니면 null (그러면 모델 전체 상자로 점검한다), 아직 놓인 부품이 하나도 없으면 'nothing' (볼 것이 없다)
  */
 export function placedHull(s: ProjectSnapshot, sc: Scene, localFrame: number, model: ModelInfo): Bounds | 'nothing' | null {
+  // Cinematic Assembly: 카메라는 조립 위치를 따라간다 (options.shots) — 화면 안이어야 하는 것은 완성 모델이 아니라 지금 날아오는 부품 · 막 놓인 부품(하이라이트), 하이라이트가 없는 프레임은 볼 것이 없다
+  if (sc.cameraTrack.options.shots?.length) {
+    const ids = new Set(evaluate(s, sc.startFrame + localFrame, { models: { model } })!.model!.highlight?.ids ?? []);
+    return ids.size ? contentBounds(model.instances.filter((i) => ids.has(i.id)), silhouettePad(model.bounds, model.instances), model.bounds) ?? 'nothing' : 'nothing';
+  }
   if (!sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step') || sc.cameraTrack.options.turntable !== true) return null;
   const st = evaluate(s, sc.startFrame + localFrame, { models: { model } })!.model!.instances;
   const placed = model.instances.filter((i) => { const x = st[i.id]; return !x || (x.visible && !x.offset[0] && !x.offset[1] && !x.offset[2]); });

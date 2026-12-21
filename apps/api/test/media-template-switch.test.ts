@@ -7,9 +7,10 @@ import {
 } from '../src/lib/media-scene';
 
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
-// 단계 없는 모델의 조립 장면은 기본이 외관 몽타주(장면 수가 바뀐다) — 배경 규칙만 보려고 "Build the model first"를 켠다(장면 셋). 밝은 템플릿은 설명서 홍보(warm_paper), 어두운 것은 쇼케이스(studio_dark)
+// 단계 없는 모델의 조립 장면은 기본이 외관 몽타주(장면 수가 바뀐다) — 배경 규칙만 보려고 "Build the model first"를 켠다(장면 셋). 밝은 템플릿은 Build Story(studio_light · 장면 셋), 어두운 것은 쇼케이스(studio_dark)
 const cinematic = () => buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira', buildFirst: true }).snapshot;
-const LIGHT = 'instructions-promo-light' as const;
+const LIGHT = 'build-story' as const;
+const LIGHT_BG = 'studio_light'; // LIGHT의 배경
 const bgs = (s: ProjectSnapshot) => sortedScenes(s.scenes).map((sc) => sc.environment.background);
 const colors = (s: ProjectSnapshot) => Object.fromEntries(s.tracks.flatMap((t) => t.clips).filter((c) => c.textStyle).map((c) => [c.id, c.textStyle!.color]));
 const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); if (!v.ok) throw new Error(JSON.stringify(v.issues.slice(0, 3))); };
@@ -20,10 +21,10 @@ describe('switching templates and the background', () => {
     expect(bgs(s)).toEqual(['studio_dark', 'studio_dark', 'studio_dark']);
     const r = applyTemplate(s, LIGHT, 'keep-content');
     valid(r.snapshot);
-    expect(bgs(r.snapshot)).toEqual(['warm_paper', 'warm_paper', 'warm_paper']);
+    expect(bgs(r.snapshot)).toEqual([LIGHT_BG, LIGHT_BG, LIGHT_BG]);
     expect(r.kept).not.toContain('background');
     // 아무도 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로 (옛 장면 시간에 남으면 새 장면 위에 얹힌다)
-    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'background', 'text']);
+    expect(r.reset).toEqual(['length', 'scenes', 'camera', 'model-animation', 'transitions', 'background', 'text']); // Build Story는 길이를 스스로 정해 길이도 새로 맞춘다
     expect(r.kept).not.toContain('text');
     const fresh = buildProjectFromTemplate(LIGHT, { aspect: '9:16', hasModel: true, modelAssetId: 'm1', title: 'Moon base', creator: 'Mira' }).snapshot;
     const timing = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => [t.id, c.id, c.text?.binding, c.startFrame, c.durationFrames, c.box]));
@@ -37,8 +38,8 @@ describe('switching templates and the background', () => {
     const r = applyTemplate(s, LIGHT, 'keep-content');
     valid(r.snapshot);
     expect(bgs(r.snapshot)).toEqual(['sky', 'sky', 'sky']);
-    expect(r.kept).toEqual(['assets', 'background', 'work-info', 'aspect', 'length']);
-    expect(r.reset).toEqual(['scenes', 'camera', 'model-animation', 'transitions', 'text']);
+    expect(r.kept).toEqual(['assets', 'background', 'work-info', 'aspect']); // Build Story는 길이를 스스로 정해 길이는 남지 않는다
+    expect(r.reset).toEqual(['length', 'scenes', 'camera', 'model-animation', 'transitions', 'text']);
     // 밝은 배경이 남았으니 글자는 검정 그대로
     expect(Object.values(colors(r.snapshot)).every((c) => c === '#161616')).toBe(true);
     // 다시 바꿔도 그 배경 — 새 템플릿(어두운 쇼케이스)의 배경과 비교한다
@@ -75,7 +76,7 @@ describe('switching templates and the background', () => {
     const s = take(updateScene(cinematic(), 'scene-2', { environment: { ...cinematic().scenes[1]!.environment, background: 'brick_red' } }));
     const r = applyTemplate(s, LIGHT, 'keep-content');
     valid(r.snapshot);
-    expect(bgs(r.snapshot)).toEqual(['warm_paper', 'brick_red', 'warm_paper']);
+    expect(bgs(r.snapshot)).toEqual([LIGHT_BG, 'brick_red', LIGHT_BG]);
     expect(r.kept).toContain('background');
     expect(r.reset).not.toContain('background');
     // 둘째 장면(어두운 벽돌색)에서 시작하는 글자는 흰색, 나머지(밝은 종이)는 검정
@@ -83,7 +84,7 @@ describe('switching templates and the background', () => {
     const t = addTrack(r.snapshot, 'text', 'Mine');
     const withText = take(addClip(take(t), t.trackId!, createClip({ id: 'mine-1', type: 'text', startFrame: second!.startFrame + 1, durationFrames: 10, text: { binding: 'custom', content: 'Hi' }, textStyle: { size: 40, weight: 500, color: '#161616', align: 'left' } })));
     const back = applyTemplate(withText, LIGHT, 'keep-content');
-    expect(bgs(back.snapshot)).toEqual(['warm_paper', 'brick_red', 'warm_paper']);
+    expect(bgs(back.snapshot)).toEqual([LIGHT_BG, 'brick_red', LIGHT_BG]);
     expect(colors(back.snapshot)['mine-1']).toBe('#ffffff');
     expect(colors(back.snapshot)['text-title-1']).toBe('#161616');
   });
@@ -94,7 +95,7 @@ describe('switching templates and the background', () => {
     valid(two);
     const withSky = take(updateScene(two, 'scene-2', { environment: { ...two.scenes[1]!.environment, background: 'sky' } }));
     const r = applyTemplate(withSky, LIGHT, 'keep-content');
-    expect(bgs(r.snapshot)).toEqual(['warm_paper', 'sky', 'sky']);
+    expect(bgs(r.snapshot)).toEqual([LIGHT_BG, 'sky', 'sky']);
   });
 
   it('treats any background as the person’s when the project has no template or one we do not know', () => {

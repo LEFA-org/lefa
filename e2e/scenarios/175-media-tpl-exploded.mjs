@@ -3,7 +3,7 @@
 // 내보내기를 시작해 끝까지(미리보기와 같은 장면으로 그린다) → axe(다크 · 라이트) · 휴대폰 390px(가로 넘침 없음). 끝나면 프로젝트를 지운다. (E2E_TPL_V3=0이면 건너뛴다 — 꺼진 모습은 112 · 143 · 144)
 import { AxeBuilder } from '@axe-core/playwright';
 import { exportReady, openExport, startExport } from '../export-panel.mjs';
-import { toSource } from '../lib.mjs';
+import { setLengthSeconds, toSource } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -41,14 +41,13 @@ export default {
     expect(detail.includes('10 s') && detail.includes('Pull apart') && detail.includes('Inspect'), `the detail page: ${detail.slice(0, 300)}`);
     await axe(p, 'dark public detail');
 
-    // 2. Use this template → E2E Car · 9:16 · 10 s
+    // 2. Use this template → E2E Car · 9:16 (길이는 만든 뒤 편집기에서 10초로)
     await p.getByRole('link', { name: 'Use this template' }).click();
     await p.waitForURL(/\/studio\/media\/new\?template=exploded-view/);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Exploded ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -58,6 +57,7 @@ export default {
     await h1(p).filter({ hasText: title }).waitFor({ timeout: 15000 });
     await preview(p).and(p.locator('[data-template="exploded-view"]')).waitFor({ timeout: 30000 });
     await modelReady(p); await skipTour(p);
+    await setLengthSeconds(p, 10); // 마법사에는 길이 칩이 없다 (길이는 템플릿에 맞춰 Auto) — 10초 프로젝트는 편집기의 직접 입력으로
 
     // 3. 편집기: 카드 · 장면 셋 · 10초 · 가운데 프레임은 부품이 벌어진 그림, 끝은 이름 줄이 있는 엔딩
     expect(await card(p, 'exploded-view').getAttribute('aria-checked') === 'true', 'Exploded View is not the chosen card');
