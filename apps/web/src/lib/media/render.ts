@@ -60,10 +60,11 @@ export function paintFloorShadow(c: Ctx, shadow: NonNullable<ReturnType<typeof f
 }
 
 /** 화면 하나: 배경 → 그림자 → 3D → 글자. 미리보기와 파일이 모두 이 함수를 거친다 */
-export function compose(c: Ctx, s: Size, gl: CanvasImageSource, bg: MediaBackground, shadow: ReturnType<typeof floorEllipse>, text: TextSettings, labels: Labels) {
+export function compose(c: Ctx, s: Size, gl: CanvasImageSource, bg: MediaBackground, shadow: ReturnType<typeof floorEllipse>, text: TextSettings, labels: Labels, backdrop?: (c: Ctx) => void) {
   c.clearRect(0, 0, s.width, s.height);
   const preset = BACKGROUNDS[bg];
   preset.paint(c, s);
+  backdrop?.(c); // 배경 사진 (있으면 프리셋 위, 그림자 · 3D 아래) — background-photo
   if (shadow && bg !== 'transparent') paintFloorShadow(c, shadow, preset.dark);
   c.drawImage(gl, 0, 0, s.width, s.height);
   for (const l of textLayout(s, text)) {

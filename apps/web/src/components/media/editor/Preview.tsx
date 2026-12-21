@@ -14,6 +14,7 @@ import { aspectRatio, evaluate, modelInfoOf, projectBox, safeZoneRect, sceneFram
 import { useT, type T } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS } from '@/lib/media/labels';
+import { BackgroundPhotoLayer } from './BackgroundPhotoLayer';
 import type { LoadedModel } from '@/lib/media/model';
 import { PreviewText, type PreviewEdit } from './TextLayer';
 import { SelectionLayer } from './SelectionLayer';
@@ -110,6 +111,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
     return evaluate(snapshot, frame, { ...(models ? { models } : {}), format, mediaFrames: mediaFramesOf(project.assets, snapshot.fps), ...(credit ? { credit: true } : {}) });
   }, [snapshot, frame, model, modelAssetId, format, project.assets, credit]);
 
+  const urlOfAsset = (id: string | undefined) => (id ? project.assets.find((a) => a.id === id)?.url ?? null : null);
   // 3D: 이 프레임의 카메라 · 빛 · 부품 상태 · 강조 (내보내기 scene-render와 같은 줄)
   useLayoutEffect(() => {
     const v = model?.loaded.viewer; const view = fs ? sceneFrameView(fs) : null;
@@ -119,8 +121,8 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
       const scene = from ? `${from.sceneId}:${from.media?.assetId ?? ''}` : `backdrop:${fs!.environment.background}`;
       if (!k || k.snapshot !== snapshot || k.scene !== scene || k.w !== still.width || k.h !== still.height || k.late !== late || k.model !== v) {
         const assetId = from?.media?.assetId ?? null;
-        if (from) paintStill(still, from, { viewer: v ?? null, mediaUrl: assetId ? project.assets.find((a) => a.id === assetId)?.url ?? null : null, onLate: bumpLate });
-        else paintBackdrop(still, fs!.environment.background); // 앞 장면이 없다 (첫 장면): 내보내기처럼 이번 장면의 배경
+        if (from) paintStill(still, from, { viewer: v ?? null, mediaUrl: assetId ? project.assets.find((a) => a.id === assetId)?.url ?? null : null, onLate: bumpLate, backgroundUrl: urlOfAsset(from.environment.backgroundImage?.assetId) });
+        else paintBackdrop(still, fs!.environment.background, { bg: fs!.environment.backgroundImage, url: urlOfAsset(fs!.environment.backgroundImage?.assetId), onLate: bumpLate }); // 앞 장면이 없다 (첫 장면): 내보내기처럼 이번 장면의 배경
         stillFor.current = { snapshot, scene, w: still.width, h: still.height, late, model: v };
       }
     }
@@ -161,6 +163,7 @@ export function Preview({ snapshot, frame, project, modelAssetId, safeZone, grid
         <canvas ref={fromRef} className="lf-mle-preview__from" hidden={!mix} aria-hidden width={Math.round(box.width * dpr)} height={Math.round(box.height * dpr)}
           style={mix ? { opacity: mix.from, transform: `translate(${mix.fromShiftX * 100}%, ${mix.fromShiftY * 100}%)` } : undefined} />
         <div className="lf-mle-preview__layer" style={{ background: BACKGROUNDS[fs.environment.background].swatch, ...content }}>
+          {fs.environment.backgroundImage && <BackgroundPhotoLayer bg={fs.environment.backgroundImage} url={urlOf(fs.environment.backgroundImage.assetId)} box={box} dpr={dpr} />}
           {fs.kind === 'media' && <PreviewMedia media={media} asset={mediaUrl ? project.assets.find((a) => a.id === media?.assetId) ?? null : null} playing={playing} fps={snapshot.fps} aspect={aspectRatio(snapshot.aspect)} />}
           <div ref={host} className="lf-mle-preview__gl" hidden={fs.kind !== 'model'} />
           {fs.kind === 'model' && state === 'none' && <span className="lf-mle-preview__empty"><Box size={22} aria-hidden />{project.model?.state === 'converting' ? t('The 3D model is still being prepared.') : t('No 3D model in this project')}</span>}

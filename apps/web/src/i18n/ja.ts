@@ -217,3 +217,4 @@ import { studioPartsBuyprep } from './ja/studio-parts-buyprep'; Object.assign(ja
 import { planD38 } from './ja/plan-d38'; Object.assign(ja, planD38); // 購入プラン (D38 S2) · BrickLinkで購入の準備ドロワー (D38 S4)
 import { planSavings } from './ja/plan-savings'; Object.assign(ja, planSavings); // 절약 제안 (D38 S3) · 3D에서 확인
 import { mediaStoryDiorama } from './ja/media-story-diorama'; Object.assign(ja, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (名前 · 案内)
+import { mediaBgphoto } from './ja/media-bgphoto'; Object.assign(ja, mediaBgphoto); // Media Lab 背景写真: Look の「背景写真」 (アップロード · フィット · 暗くする · 拡大 · 位置 · 明るさ · 彩度 · コントラスト · ぼかし — 日本語は下書き)

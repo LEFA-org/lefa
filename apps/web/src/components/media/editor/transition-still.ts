@@ -5,6 +5,8 @@ import type { SceneFrame } from '@api/lib/media-scene';
 import { sceneFrameView } from '@api/lib/media-scene';
 import { drawMedia } from '@/lib/media/draw-media';
 import { BACKGROUNDS } from '@/lib/media/labels';
+import { paintBackgroundPhoto } from '@/lib/media/background-photo';
+import type { BackgroundImage } from '@api/lib/media-scene/background-image';
 import type { LoadedModel } from '@/lib/media/model';
 
 type Viewer = LoadedModel['viewer'];
@@ -18,11 +20,12 @@ function imageAt(url: string, onLoad: () => void): HTMLImageElement | null {
 }
 
 /** 이 장면 한 프레임을 캔버스에: 배경 → (3D | 사진). 3D가 아직 없거나 영상이면 배경만 */
-export function paintStill(canvas: HTMLCanvasElement, from: SceneFrame, o: { viewer: Viewer | null; mediaUrl: string | null; onLate: () => void }) {
+export function paintStill(canvas: HTMLCanvasElement, from: SceneFrame, o: { viewer: Viewer | null; mediaUrl: string | null; onLate: () => void; backgroundUrl?: string | null }) {
   const c = canvas.getContext('2d'); if (!c) return;
   const size = { width: canvas.width, height: canvas.height };
   c.clearRect(0, 0, size.width, size.height);
   BACKGROUNDS[from.environment.background].paint(c, size);
+  photoBackdrop(c, size, from.environment.backgroundImage, o.backgroundUrl ?? null, o.onLate);
   if (from.kind === 'media' && from.media && o.mediaUrl && !from.media.video) {
     const img = imageAt(o.mediaUrl, o.onLate);
     if (img) drawMedia(c, img, { width: img.naturalWidth, height: img.naturalHeight }, from.media, size);
@@ -36,9 +39,17 @@ export function paintStill(canvas: HTMLCanvasElement, from: SceneFrame, o: { vie
 }
 
 /** 앞 장면이 없는 전환(첫 장면이 된 장면)의 앞 겹: 이번 장면의 배경만 — 내보내기의 paintFrame이 앞 장면이 없을 때 하는 것과 같다 */
-export function paintBackdrop(canvas: HTMLCanvasElement, background: SceneFrame['environment']['background']) {
+export function paintBackdrop(canvas: HTMLCanvasElement, background: SceneFrame['environment']['background'], photo?: { bg: BackgroundImage | undefined; url: string | null; onLate: () => void }) {
   const c = canvas.getContext('2d'); if (!c) return;
   const size = { width: canvas.width, height: canvas.height };
   c.clearRect(0, 0, size.width, size.height);
   BACKGROUNDS[background].paint(c, size);
+  if (photo) photoBackdrop(c, size, photo.bg, photo.url, photo.onLate);
+}
+
+/** 배경 사진 (장면 환경의 선택 필드) — 미리보기 · 내보내기와 같은 background-photo 함수. 아직 못 불러왔으면 프리셋만 (불러오면 onLate로 다시 그린다) */
+function photoBackdrop(c: CanvasRenderingContext2D, size: { width: number; height: number }, bg: BackgroundImage | undefined, url: string | null, onLate: () => void) {
+  if (!bg || !url) return;
+  const img = imageAt(url, onLate);
+  if (img) paintBackgroundPhoto(c, size, { el: img, width: img.naturalWidth, height: img.naturalHeight }, bg);
 }

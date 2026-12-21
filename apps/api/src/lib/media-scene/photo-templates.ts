@@ -4,6 +4,7 @@
 // 순수 — 템플릿 만들기(templates.ts buildProjectFromTemplate) · Quick의 편집(아래 ops) · 테스트가 같이 쓴다
 import { PHYSICAL_CONFIG, type PhysicalSpeed } from '../media-physical-p1-config';
 import { createClip, createScene, createTrack, EMPTY_WORK, type OpResult } from './ops';
+import { backgroundImageIds, backgroundImageOf } from './background-image';
 import { dayLabelState, isDateOrdered, moveItem, SEQUENCE_MAX } from './photo-sequence';
 import {
   DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes,
@@ -219,7 +220,9 @@ export function fitClipsToTotal(s: ProjectSnapshot): ProjectSnapshot {
 export function relayout(s: ProjectSnapshot, patch: Record<string, Partial<Scene>>): OpResult { return placeScenes(s, s.scenes.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x))); }
 /** 장면 목록을 순서대로 이어 붙이고 (시작 프레임 · 전체 길이) 글자 · 얹은 것 · 음악이 따라 옮긴다. 전체 한도를 넘으면 거절 */
 export function placeScenes(s: ProjectSnapshot, scenes: Scene[]): OpResult {
-  let at = 0; const laid = sortedScenes(scenes).map((x, i) => { const n = { ...x, order: i, startFrame: at }; at += x.durationFrames; return n; });
+  // 배경 사진은 프로젝트에 하나 — 템플릿이 새로 만든 장면에도 같은 사진을 이어 준다
+  const bgPhoto = backgroundImageOf(s);
+  let at = 0; const laid = sortedScenes(scenes).map((x, i) => { const n = { ...x, ...(bgPhoto && !x.environment.backgroundImage ? { environment: { ...x.environment, backgroundImage: bgPhoto } } : {}), order: i, startFrame: at }; at += x.durationFrames; return n; });
   if (at > maxTotalFrames(s.fps)) return { ok: false, reason: 'too-long' };
   return { ok: true, snapshot: retimeContent(s, { ...s, scenes: laid, durationFrames: at }) };
 }
@@ -309,7 +312,7 @@ export function setBeforeAfterLabels(s: ProjectSnapshot, on: boolean): OpResult 
  */
 export function projectPhotoIds(s: Pick<ProjectSnapshot, 'assets' | 'scenes' | 'tracks'>): string[] {
   const inScenes = new Set(s.scenes.flatMap((sc) => sc.assetRefs));
-  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).filter((id): id is string => !!id && !inScenes.has(id)));
+  const overlayOnly = new Set(s.tracks.flatMap((t) => (t.type === 'overlay' ? t.clips.map((c) => c.assetId) : [])).concat(backgroundImageIds(s)).filter((id): id is string => !!id && !inScenes.has(id)));
   const stills = s.assets.filter((a) => a.kind === 'image' && !overlayOnly.has(a.id));
   return (stills.some((a) => a.date) ? stills.filter((a) => a.date) : stills).map((a) => a.id);
 }

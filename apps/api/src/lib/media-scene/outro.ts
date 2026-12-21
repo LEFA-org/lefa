@@ -156,6 +156,7 @@ export function withOutro(s: ProjectSnapshot, o: OutroOpts): ProjectSnapshot | {
 
   const scene = createScene({
     id: OUTRO_IDS.scene, name: 'Outro', order: Math.max(...s.scenes.map((x) => x.order)) + 1, startFrame: start, durationFrames: n, kind: 'media', assetRefs: [],
+    // 엔딩 카드는 Lefa 자신의 모습이라 사용자의 배경 사진을 잇지 않는다 (backgroundImage 없음이 맞다)
     environment: { background: look.background as never, lighting: { preset: 'studio-3-point', intensity: 1, azimuthDeg: 35 } },
     transition: { type: 'fade', durationFrames: fadeFrames(fps) },
   });

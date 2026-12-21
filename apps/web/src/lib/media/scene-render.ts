@@ -20,6 +20,8 @@ import { postCanvas } from './post-paint';
 import { loadModel, type LoadedModel } from './model';
 import { drawMedia } from './draw-media';
 import { decodePhoto } from './photo-bitmap';
+import { paintBackgroundPhoto } from './background-photo';
+import { backgroundImageIds } from '@api/lib/media-scene/background-image';
 import { canvasOf, floorEllipse, floorStrength, paintFloorShadow } from './render';
 import { loadTextFonts } from './fonts';
 import { DEFAULT_TEXT_STYLE, paintText } from './text-paint';
@@ -39,6 +41,8 @@ type Loaded = {
   models: Map<string, LoadedModel>;
   /** 얹은 그림(로고 · 그림 요소)의 사진: 작아서 다 풀어 둔다 */
   images: Map<string, ImageBitmap>;
+  /** 배경 사진 (장면 환경의 backgroundImage): 출력 크기에 맞춰 풀어 둔다. 못 불러온 것은 없다 — 그 장면은 배경 프리셋을 그린다 */
+  bgPhotos: Map<string, ImageBitmap>;
   /** 장면 사진: 파일(압축된 채)만 들고, 그릴 때 출력 크기에 맞춰 풀어 한꺼번에 몇 장만 들고 있는다 (P0 — 40장 × 1,200만 화소가 2 GB가 되지 않게) */
   blobs: Map<string, Blob>;
   photos: BitmapCache<ImageBitmap>;
@@ -62,13 +66,14 @@ async function fetchOk(url: string, signal?: AbortSignal) {
 /** 스냅샷이 쓰는 자산만 불러온다: 모델은 출력 크기의 화면 밖 상자에 뷰어 하나씩, 사진은 ImageBitmap, 영상은 video 요소, 음원은 AudioBuffer */
 async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, skip: ReadonlySet<SceneAsset['kind']> = new Set()): Promise<Loaded> {
   const s = run.snapshot;
-  const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
+  const bgIds = new Set(backgroundImageIds(s));
+  const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...bgIds, ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
   const credit = run.assets.find((a) => a.credit && (used.has(a.id) || a.creditOnly))?.credit ?? null;
   // 원작자 표기가 있으면 evaluate()가 아래 끝 글자를 그 줄 높이만큼 올린다 — 미리보기(QuickPreview)와 같은 ctx
   const sceneRefs = new Set(s.scenes.flatMap((sc) => sc.assetRefs));
   const overlayRefs = new Set(s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((x): x is string => !!x))));
   const blobs = new Map<string, Blob>(); const zoom = maxMediaZoom(s.scenes);
-  const out: Loaded = { models: new Map(), images: new Map(), blobs, photos: new BitmapCache((id) => decodePhoto(blobs.get(id)!, size, zoom), (b) => b.close()), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format, ...(credit ? { credit: true } : {}) }, hosts: [],
+  const out: Loaded = { models: new Map(), images: new Map(), bgPhotos: new Map(), blobs, photos: new BitmapCache((id) => decodePhoto(blobs.get(id)!, size, zoom), (b) => b.close()), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format, ...(credit ? { credit: true } : {}) }, hosts: [],
     credit, aspect: s.aspect };
   for (const a of run.assets) {
     if (!used.has(a.id) || skip.has(a.kind)) continue;
@@ -85,6 +90,12 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, ski
       out.models.set(a.id, m);
       (out.ctx.models as Record<string, ModelInfo>)[a.id] = modelInfoOf(m.bounds, m.instances, m.extras);
     } else if (a.kind === 'image' && a.url) {
+      // 배경 사진: 못 불러오면 (지워짐 · 네트워크 · 깨진 파일) 내보내기를 멈추지 않고 그 배경 프리셋으로 — 다른 곳에 쓰이는 같은 파일은 아래에서 따로 알린다
+      if (bgIds.has(a.id)) {
+        try { out.bgPhotos.set(a.id, await decodePhoto(await (await fetchOk(a.url, signal)).blob(), size, maxBackgroundScale(s))); }
+        catch (e) { if (e instanceof Cancelled || signal?.aborted) throw e; }
+        if (!sceneRefs.has(a.id) && !overlayRefs.has(a.id)) continue;
+      }
       // 파일은 지금 받아 없어진 파일을 처음에 알린다. 장면 사진은 그릴 때 풀고, 얹은 그림은 지금 푼다
       const blob = await (await fetchOk(a.url, signal)).blob();
       if (sceneRefs.has(a.id)) blobs.set(a.id, blob);
@@ -117,6 +128,7 @@ function release(l: Loaded) {
   for (const m of l.models.values()) { m.viewer.renderer.forceContextLoss(); m.viewer.dispose(); }
   for (const h of l.hosts) h.remove();
   for (const i of l.images.values()) i.close();
+  for (const i of l.bgPhotos.values()) i.close();
   l.photos.clear(); l.blobs.clear();
   for (const v of l.videos.values()) { v.removeAttribute('src'); v.load(); }
 }
@@ -128,16 +140,22 @@ const seek = (v: HTMLVideoElement, t: number) => new Promise<void>((res) => {
   v.addEventListener('seeked', done); v.currentTime = to;
 });
 
-function paintBackground(c: Ctx, size: Size, bg: MediaBackground, keepAlpha: boolean) {
+const maxBackgroundScale = (s: ProjectSnapshot) => Math.max(1, ...s.scenes.map((sc) => sc.environment.backgroundImage?.scale ?? 1));
+
+/** 배경: 프리셋 → (있으면) 배경 사진. 사진은 화면에 고정된 2D 뒷판 — 3D 카메라와 무관하다. 사진을 못 불러왔으면 프리셋만 (미리보기 QuickPreview와 같은 background-photo 함수) */
+function paintBackground(c: Ctx, size: Size, env: SceneFrame['environment'], l: Loaded, keepAlpha: boolean) {
   c.clearRect(0, 0, size.width, size.height);
   // 투명 배경은 PNG에서만 — 영상 · JPG는 밝은 스튜디오로 (확인 목록이 PNG만 고르게 한다)
+  const bg = env.background;
   const preset = bg === 'transparent' && !keepAlpha ? BACKGROUNDS.studio_light : BACKGROUNDS[bg];
   preset.paint(c, size);
+  const bmp = env.backgroundImage ? l.bgPhotos.get(env.backgroundImage.assetId) : null;
+  if (bmp) paintBackgroundPhoto(c, size, { el: bmp, width: bmp.width, height: bmp.height }, env.backgroundImage);
 }
 
 /** 장면 하나 (전환이 없을 때는 이것이 곧 그 프레임): 배경 → (사진 · 영상 | 그림자 + 3D) */
 async function paintScene(c: Ctx, size: Size, f: SceneFrame, l: Loaded, fps: number, keepAlpha: boolean) {
-  paintBackground(c, size, f.environment.background, keepAlpha);
+  paintBackground(c, size, f.environment, l, keepAlpha);
   if (f.kind === 'media' && f.media?.assetId) {
     const img = l.blobs.has(f.media.assetId) ? await l.photos.get(f.media.assetId) : l.images.get(f.media.assetId); const vid = l.videos.get(f.media.assetId);
     if (vid) await seek(vid, f.media.video ? f.media.video.seconds : f.localFrame / fps);
@@ -221,9 +239,9 @@ export async function paintFrame(c: Ctx, size: Size, fs: FrameState, l: Loaded, 
     const mix = transitionMix(t, t.progress);
     const [a, b] = scratch.map((x) => x.getContext('2d')!) as [Ctx, Ctx];
     // 이전 장면 (첫 장면이면 이번 장면의 배경)
-    if (t.from) await paintScene(a, size, t.from, l, fps, keepAlpha); else paintBackground(a, size, fs.environment.background, keepAlpha);
+    if (t.from) await paintScene(a, size, t.from, l, fps, keepAlpha); else paintBackground(a, size, fs.environment, l, keepAlpha);
     await paintScene(b, size, fs, l, fps, keepAlpha);
-    paintBackground(c, size, fs.environment.background, keepAlpha);
+    paintBackground(c, size, fs.environment, l, keepAlpha);
     if (mix.from > 0) { c.globalAlpha = mix.from; c.drawImage(scratch[0], mix.fromShiftX * size.width, mix.fromShiftY * size.height); }
     if (mix.to > 0) {
       c.save(); c.globalAlpha = mix.to;

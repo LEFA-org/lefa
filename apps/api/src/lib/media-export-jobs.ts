@@ -124,7 +124,7 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const line = closingLineState(s);
   if (line.over) return { error: 'The closing line is too long. Shorten it and try again.', code: 'bad_input' };
   // 스냅샷이 쓰는 파일이 모두 준비됐는지 (화면의 확인 목록과 같은 규칙 — 서버도 다시 본다)
-  const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...s.tracks.flatMap((t) => t.clips.map((c) => c.assetId).filter((a): a is string => !!a))]);
+  const used = new Set([...s.scenes.flatMap((sc) => [...sc.assetRefs, ...(sc.environment.backgroundImage ? [sc.environment.backgroundImage.assetId] : [])]), ...s.tracks.flatMap((t) => t.clips.map((c) => c.assetId).filter((a): a is string => !!a))]);
   // 준비되지 않은 모델은 스냅샷에 없어도 기다린다 (확인 목록 checkInput과 같은 규칙)
   for (const a of src.assets) if (a.kind === 'model' && a.status !== 'ready') used.add(a.id);
   const byId = new Map(src.assets.map((a) => [a.id, a]));

@@ -181,3 +181,5 @@ ORDER.push('210-parts-plan-d38'); Object.assign(NEEDS, { '210-parts-plan-d38': [
 // 구매 목록 내보내기 대조 (D38 S4): 받기 전 확인 = 표 · "확인한 항목만" 직접 골랐을 때만 번호 미확인 줄을 빼고 서랍과 파일 끝 메모에 적는다 · 두 파일의 합 = 전체, 겹침 없음 · 가격 없는 줄 포함 · axe · 390px
 ORDER.push('211-parts-export-d38'); Object.assign(NEEDS, { '211-parts-export-d38': ['03-signup', '04-handle'] });
 ORDER.push('212-parts-savings-d38'); Object.assign(NEEDS, { '212-parts-savings-d38': ['03-signup', '04-handle'] });
+// Media Lab 배경 사진 (environment.backgroundImage): 올리기 · 어둡게 · 맞춤 · 확대 · 위치 · 밝기 · 지우기 · 미리보기 = 내보내기 화소 · 모델 빛은 그대로 · ko/ja · axe · 휴대폰 390px · 44px
+ORDER.push('213-media-bgphoto'); Object.assign(NEEDS, { '213-media-bgphoto': [] });

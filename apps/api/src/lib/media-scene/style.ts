@@ -157,7 +157,7 @@ export function repaintLook(s: ProjectSnapshot, from: { background: MediaBackgro
     const env = sc.environment;
     const background = replaceCustom || env.background === from.background ? to.background : env.background;
     const lighting = replaceCustom || sameLighting(env.lighting, from.lighting) ? { ...to.lighting } : env.lighting;
-    return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { background, lighting } };
+    return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { ...env, background, lighting } };
   });
   if (scenes.every((sc, i) => sc === s.scenes[i])) return { ...s, scenes };
   // 배경이 바뀌었으면 템플릿 글자색(흰색 · 검정)도 그 배경에 맞춘다 — 밝은 Mood(Pure)가 어두운 템플릿 배경 위의 흰 글자를 그대로 두면 제목이 안 보였다. 사람이 고른 다른 색은 그대로 (readableOn)
@@ -245,7 +245,7 @@ function applyStyleCore(s: ProjectSnapshot, slug: StyleSlug | null, o: { replace
       const t = lastTransition(next, s.fps);
       transition = t.type === 'cut' ? t : { ...t, durationFrames: Math.min(t.durationFrames, maxTransitionFrames(s.fps), sc.durationFrames, prevOfLast!.durationFrames) };
     }
-    return { ...sc, environment: { background, lighting }, cameraTrack, transition };
+    return { ...sc, environment: { ...sc.environment, background, lighting }, cameraTrack, transition };
   });
   // 턴테이블 장면 (조립 미리보기 · 설명서 홍보): 장면마다 각도를 스타일 배수로 곱하면 길이가 다른 장면 사이에서 이어진 회전이 끊긴다 — 초당 각도를 바꾸고 이어서 다시 맞춘다
   const spin = turntableSpeedOf(s.scenes, s.fps);
