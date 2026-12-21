@@ -245,7 +245,7 @@ function applyStyleCore(s: ProjectSnapshot, slug: StyleSlug | null, o: { replace
       const t = lastTransition(next, s.fps);
       transition = t.type === 'cut' ? t : { ...t, durationFrames: Math.min(t.durationFrames, maxTransitionFrames(s.fps), sc.durationFrames, prevOfLast!.durationFrames) };
     }
-    return { ...sc, environment: { background, lighting }, cameraTrack, transition };
+    return { ...sc, environment: { ...sc.environment, background, lighting }, cameraTrack, transition };
   });
   // 턴테이블 장면 (조립 미리보기 · 설명서 홍보): 장면마다 각도를 스타일 배수로 곱하면 길이가 다른 장면 사이에서 이어진 회전이 끊긴다 — 초당 각도를 바꾸고 이어서 다시 맞춘다
   const spin = turntableSpeedOf(s.scenes, s.fps);

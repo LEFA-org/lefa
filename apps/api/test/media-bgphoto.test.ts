@@ -1,12 +1,15 @@
 // 배경 사진 (Environment.backgroundImage — 선택 필드): 스키마 검증, 옛 스냅샷 불변, 배치 사각형 · 필터 순수 계산(cover · contain · scale · offset · 카메라 무관), 켜기 · 지우기 ops,
 // 템플릿 바꾸기에서 보존 · 장면 사진으로 취급하지 않음 · 쓰는 파일 목록 · 지우기 막기, 사진을 못 불러올 때의 그리기 폴백. 순수 — DB · 브라우저 없음
 import { describe, expect, it } from 'vitest';
+import { STYLE_SLUGS } from '../src/lib/media-direction-config';
 import { BACKGROUND_PHOTO_CONFIG as K } from '../src/lib/media-bgphoto-config';
 import {
   MEDIA_TEMPLATES, applyTemplate, assetInUse, backgroundImageIds, backgroundImageOf, backgroundPhotoFilter, backgroundPhotoFilterText, backgroundPhotoRect, buildProjectFromTemplate, defaultBackgroundImage, evaluate,
-  setProjectBackground, setProjectBackgroundImage, sortedScenes, validateSnapshot, type BackgroundImage, type ProjectSnapshot,
+  setProjectBackground, setProjectBackgroundImage, stillSnapshot, sortedScenes, validateSnapshot, type BackgroundImage, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { usedAssetIds } from '../src/lib/media-export/from-snapshot';
+import { applyStyle } from '../src/lib/media-scene/style';
+import { swapPhoto } from '../src/lib/photo/photo-rebuild';
 import { paintBackgroundPhoto } from '../../web/src/lib/media/background-photo';
 
 const build = (slug: (typeof MEDIA_TEMPLATES)[number]['slug'] = 'cinematic-reveal'): ProjectSnapshot =>
@@ -99,7 +102,7 @@ describe('배치 사각형 · 필터 (순수 — 미리보기 · 내보내기 ·
     expect(backgroundPhotoFilterText(backgroundPhotoFilter(defaultBackgroundImage('x'), SIZE))).toBe('none');
     expect(hd.dim).toBe(0.4);
   });
-  it('기본 dim은 모델이 읽히도록 0보다 크다', () => { expect(defaultBackgroundImage('x').dim).toBeGreaterThan(0); });
+  it('기본 dim은 설정의 0.25 (모델이 사진 위에서 읽히도록)', () => { expect(defaultBackgroundImage('x').dim).toBe(0.25); expect(K.dim.default).toBe(0.25); });
 });
 
 describe('ops', () => {
@@ -151,6 +154,25 @@ describe('템플릿 바꾸기 · 쓰는 파일 · 지우기 막기', () => {
   });
 });
 
+describe('환경을 새로 만드는 곳에서도 사진이 남는다', () => {
+  it('스타일(Mood)을 바꿔도 · 지워도 사진이 남고, 모든 장면이 같은 사진이다', () => {
+    const s = withPhoto(build(), { dim: 0.4, blur: 0.3 }); const want = backgroundImageOf(s);
+    for (const slug of [...STYLE_SLUGS, null, STYLE_SLUGS[0]]) {
+      const r = applyStyle(s, slug, { replaceCustom: true }); expect(r.ok, String(slug)).toBe(true);
+      if (r.ok) { expect(r.snapshot.scenes.every((sc) => JSON.stringify(sc.environment.backgroundImage) === JSON.stringify(want)), String(slug)).toBe(true); expect(issues(r.snapshot), String(slug)).toEqual([]); }
+    }
+  });
+  it('다시 촬영(swapPhoto): 새 장면으로 바뀌어도 배경 사진은 그대로, 사진 파일도 쓰는 파일로 남는다', () => {
+    const old0 = stillSnapshot({ aspect: '4:5', photoAssetId: null, modelAssetId: 'm1', title: 't', creator: 'c' });
+    const old = withPhoto({ ...old0, assets: [...old0.assets] });
+    const next = stillSnapshot({ aspect: '4:5', photoAssetId: null, modelAssetId: 'm2', title: 't', creator: 'c' });
+    const out = swapPhoto(old, next);
+    expect(backgroundImageOf(out)).toEqual(backgroundImageOf(old));
+    expect(out.assets.some((a) => a.id === 'bg1')).toBe(true);
+    expect(issues(out)).toEqual([]);
+  });
+});
+
 describe('그리기 폴백 (paintBackgroundPhoto)', () => {
   const calls: string[] = [];
   const ctx = new Proxy({ filter: 'none' } as Record<string, unknown>, { get: (t, k: string) => (k in t ? t[k] : (...a: unknown[]) => { calls.push(`${k}(${a.map((x) => (typeof x === 'number' ? Math.round(x) : '')).join(',')})`); }), set: (t, k: string, v) => { t[k] = v; if (k === 'filter') calls.push(`filter=${v}`); return true; } }) as unknown as CanvasRenderingContext2D;
@@ -171,5 +193,25 @@ describe('그리기 폴백 (paintBackgroundPhoto)', () => {
     expect(i('drawImage')).toBeLessThan(i('filter=none'));
     expect(i('filter=none')).toBeLessThan(i('fillRect'));
     expect(calls.at(-1)).toBe('restore()');
+  });
+});
+
+describe('필터 적용본 캐시 (paintBackgroundPhoto)', () => {
+  it('같은 사진 · 크기 · 설정이면 흐림 필터를 다시 걸지 않고, 값이 바뀌면 다시 만든다', () => {
+    const filters: string[] = []; const draws: string[] = [];
+    const mk = () => new Proxy({ filter: 'none' } as Record<string, unknown>, { get: (t, k: string) => (k in t ? t[k] : (...a: unknown[]) => { if (k === 'drawImage') draws.push(a.length === 3 ? 'cached' : 'photo'); }), set: (t, k: string, v) => { t[k] = v; if (k === 'filter' && v !== 'none') filters.push(String(v)); return true; } });
+    class FakeOffscreen { constructor(public width: number, public height: number) {} getContext() { return mk(); } }
+    (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = FakeOffscreen;
+    try {
+      const out = mk() as unknown as CanvasRenderingContext2D; const el = {} as CanvasImageSource; const src = { el, width: 4000, height: 2000 };
+      const bg = { ...defaultBackgroundImage('x'), blur: 0.2 };
+      for (let i = 0; i < 5; i++) expect(paintBackgroundPhoto(out, SIZE, src, bg)).toBe(true);
+      expect(filters.length).toBe(1); // 다섯 프레임에 필터는 한 번
+      expect(draws.filter((d) => d === 'photo').length).toBe(1);
+      paintBackgroundPhoto(out, SIZE, src, { ...bg, blur: 0.4 });
+      expect(filters.length).toBe(2);
+      paintBackgroundPhoto(out, { width: 960, height: 540 }, src, { ...bg, blur: 0.4 }); // 크기가 다르면 다시
+      expect(filters.length).toBe(3);
+    } finally { delete (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas; }
   });
 });
