@@ -21,5 +21,9 @@ describe('highlight look', () => {
     expect(errorPaths(one({ strength: 1.5 }))).toEqual(['scenes[0].animationTracks[0].strength']);
     expect(errorPaths(one({ strength: -0.1 }))).toEqual(['scenes[0].animationTracks[0].strength']);
   });
+  it('rejects null, non-finite and non-numeric values (a look-less track stays valid)', () => {
+    expect(errorPaths(one({ look: null }))).toEqual(['scenes[0].animationTracks[0].look']);
+    for (const strength of [NaN, Infinity, -Infinity, null, '0.5']) expect(errorPaths(one({ look: 'cinematic', strength }))).toEqual(['scenes[0].animationTracks[0].strength']);
+  });
   it('createAnimationTrack keeps the fields', () => { expect(createAnimationTrack({ id: 'a', kind: 'highlight', durationFrames: 30, look: 'cinematic', strength: 0.7 })).toMatchObject({ look: 'cinematic', strength: 0.7 }); });
 });

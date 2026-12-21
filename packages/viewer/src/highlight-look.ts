@@ -23,6 +23,9 @@ export type HighlightLookConfig = typeof HIGHLIGHT_LOOK;
 const LUMA = [0.2126, 0.7152, 0.0722] as const;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
+/** strength 입력을 0..1로: 없음 · null · NaN · 숫자가 아닌 값은 기본 1, 범위 밖은 끝으로 (Infinity는 1, -Infinity는 0) */
+export function cinematicStrength(x: unknown): number { return typeof x === 'number' && !Number.isNaN(x) ? clamp01(x) : 1; }
+
 /** 부품 색 c를 (제자리에서) 바꾼다: dim = 나머지 부품의 어두운 정도 (dimOthers × amount × strength), hot = 고른 부품의 정도 (amount × strength). 둘 다 0이면 그대로 */
 export function cinematicTint(c: Color, hot: number, dim: number, cfg: HighlightLookConfig = HIGHLIGHT_LOOK): Color {
   if (dim > 0) {

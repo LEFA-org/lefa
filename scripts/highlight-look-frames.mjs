@@ -53,6 +53,10 @@ try {
       writeFileSync(join(out, `${tag}-${name}.png`), Buffer.from(await p.evaluate(() => window.P.png()), 'base64'));
       report.shots.push({ name, twins: tw }); console.log(name, 'twins', JSON.stringify(tw));
     }
+    // 회귀: cinematic을 쓴 뒤의 look 없는 강조는 예전 외곽선을 다시 그려야 한다
+    await p.evaluate((h) => window.P.show(h), cases[1][1]); await p.evaluate((h) => window.P.show(h), cases[0][1]);
+    const back = await p.evaluate(() => window.P.twins()); console.log('cinematic -> old twins', JSON.stringify(back));
+    if (!(back.outline > 0 && back.rim === 0)) { console.log('FAIL: old outline not drawn after cinematic'); process.exitCode = 1; }
     await p.evaluate(() => window.P.show(null));
     console.log('after release (null) twins', JSON.stringify(await p.evaluate(() => window.P.twins())));
   }

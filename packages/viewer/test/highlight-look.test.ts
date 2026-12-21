@@ -1,7 +1,8 @@
 // cinematic 하이라이트: 색 공식 (순수 함수) · 림 재질 (WebGL 없이)
 import { Color, AdditiveBlending } from 'three';
-import { describe, expect, it } from 'vitest';
-import { HIGHLIGHT_LOOK, cinematicTint, rimMaterial, setRimAmount } from '../src/highlight-look';
+import { describe, expect, it, vi } from 'vitest';
+import { ModelViewer } from '../src/viewer';
+import { HIGHLIGHT_LOOK, cinematicStrength, cinematicTint, rimMaterial, setRimAmount } from '../src/highlight-look';
 
 const rgb = (c: Color) => [c.r, c.g, c.b];
 const near = (a: number[], b: number[]) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i]!, 6));
@@ -40,5 +41,34 @@ describe('rimMaterial', () => {
     expect(m.uniforms.uAmount!.value).toBe(0);
     setRimAmount(m, 0.6); expect(m.uniforms.uAmount!.value).toBe(0.6);
     expect(m.uniforms.uIntensity!.value).toBe(HIGHLIGHT_LOOK.rim.intensity);
+  });
+});
+
+describe('cinematicStrength', () => {
+  it('defaults to 1 for missing or non-numeric input and clamps the rest', () => {
+    for (const x of [undefined, null, NaN, 'a', {}]) expect(cinematicStrength(x)).toBe(1);
+    expect(cinematicStrength(0)).toBe(0); expect(cinematicStrength(0.4)).toBe(0.4);
+    expect(cinematicStrength(Infinity)).toBe(1); expect(cinematicStrength(-Infinity)).toBe(0); expect(cinematicStrength(7)).toBe(1); expect(cinematicStrength(-2)).toBe(0);
+  });
+});
+
+// cinematic을 쓴 뒤에도 look 없는 강조는 예전 외곽선을 그린다 (회귀: 림 쌍둥이가 남아 있으면 옛 경로를 건너뛰던 문제). 뷰어를 WebGL 없이 만들 수 없어 drawOutline만 가짜 this로 부른다
+describe('drawOutline dispatch', () => {
+  type Fake = { sceneCinematic: boolean; sceneHot: Map<number, number>; hotLine: object; rimTwins: Map<unknown, unknown>; drawSilhouette: ReturnType<typeof vi.fn>; drawRim: ReturnType<typeof vi.fn> };
+  const run = (f: Fake) => (ModelViewer.prototype as unknown as { drawOutline(this: Fake): void }).drawOutline.call(f);
+  const fake = (o: Partial<Fake>): Fake => ({ sceneCinematic: false, sceneHot: new Map([[1, 1]]), hotLine: { id: 'hot' }, rimTwins: new Map(), drawSilhouette: vi.fn(), drawRim: vi.fn(), ...o });
+  it('no look: always the old outline with the real hot map, even after cinematic left rim twins behind; the rim is only hidden', () => {
+    for (const rim of [new Map(), new Map([['m', {}]])]) {
+      const f = fake({ rimTwins: rim });
+      run(f);
+      expect(f.drawSilhouette).toHaveBeenCalledTimes(1);
+      expect(f.drawSilhouette).toHaveBeenCalledWith(f.hotLine, f.sceneHot);
+      if (rim.size) expect(f.drawRim).toHaveBeenCalledWith(new Map()); else expect(f.drawRim).not.toHaveBeenCalled();
+    }
+  });
+  it('cinematic: no outline twins (empty hairline map) and the rim gets the hot parts', () => {
+    const f = fake({ sceneCinematic: true }); run(f);
+    expect(f.drawSilhouette).toHaveBeenCalledWith(f.hotLine, new Map());
+    expect(f.drawRim).toHaveBeenCalledWith(f.sceneHot);
   });
 });

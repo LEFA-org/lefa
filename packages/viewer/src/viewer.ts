@@ -21,7 +21,7 @@ import {
 import { chromeEnvironment, partBoxes, plasticMaterial, setBevel, studioEnvironment, type PartLook } from './plastic';
 import { ABS, REALISM, surfaceKey, surfaceOf, type Quality, type Surface } from './realism';
 import { segmentMatrices, segmentOf, type JointAngles } from './pose';
-import { cinematicTint, HIGHLIGHT_LOOK, rimMaterial, setRimAmount, type HighlightLookName } from './highlight-look';
+import { cinematicStrength, cinematicTint, HIGHLIGHT_LOOK, rimMaterial, setRimAmount, type HighlightLookName } from './highlight-look';
 import { FLOOR_DEFAULT, OUTLINE_COLOR, OUTLINE_STENCIL, outlineMaskMaterial, outlineMaterial, SceneLights, updateOutline, XRAY_EDGE, XRAY_STENCIL, xrayMaterial, type LightRig } from './scene-look';
 
 declare module 'three' { interface BufferGeometry { computeBoundsTree: typeof computeBoundsTree; disposeBoundsTree: typeof disposeBoundsTree } }
@@ -673,7 +673,7 @@ export class ModelViewer {
     this.afterWrite();
     // cinematic이면 정도에 strength를 곱해 둔다 (dim = dimOthers × amount × strength, hot = amount × strength). 아니면 예전 값 그대로
     const cin = highlight?.look === 'cinematic';
-    const str = cin ? Math.max(0, Math.min(1, highlight!.strength ?? 1)) : 1;
+    const str = cin ? cinematicStrength(highlight!.strength) : 1;
     const dim = new Map<number, number>();
     if (highlight && highlight.amount > 0 && highlight.dimOthers > 0) {
       const keep = new Set(highlight.ids.flatMap((id) => { const k = this.indexOfId.get(id); return k === undefined ? [] : [k]; }));
@@ -723,10 +723,15 @@ export class ModelViewer {
   }
   /** 강조한 부품의 외곽선. cinematic이면 외곽선 쌍둥이를 만들지 않고 (설정 hairline이 0보다 크면 가는 선만) 림 라이트를 얹는다 */
   private drawOutline() {
-    if (!this.sceneCinematic && !this.rimTwins.size) { this.drawSilhouette(this.hotLine, this.sceneHot); return; }
-    const hair = this.sceneCinematic && HIGHLIGHT_LOOK.hairline > 0 ? new Map([...this.sceneHot].map(([k, a]) => [k, a * HIGHLIGHT_LOOK.hairline])) : new Map<number, number>();
-    if (this.sceneCinematic) this.drawSilhouette(this.hotLine, hair); else if (this.hotLine.twins.size) this.drawSilhouette(this.hotLine, this.sceneHot);
-    this.drawRim(this.sceneCinematic ? this.sceneHot : new Map());
+    if (!this.sceneCinematic) {
+      // look 없는 강조는 늘 예전 경로 그대로 (cinematic을 쓴 적이 있어도) — 림은 숨기기만
+      this.drawSilhouette(this.hotLine, this.sceneHot);
+      if (this.rimTwins.size) this.drawRim(new Map());
+      return;
+    }
+    const hair = HIGHLIGHT_LOOK.hairline > 0 ? new Map([...this.sceneHot].map(([k, a]) => [k, a * HIGHLIGHT_LOOK.hairline])) : new Map<number, number>();
+    this.drawSilhouette(this.hotLine, hair);
+    this.drawRim(this.sceneHot);
   }
   /** cinematic 림 라이트: 고른 부품이 그려지는 메시마다 쌍둥이 하나 (같은 형상 · 그 부품의 자리 · 그 부품의 지금 색에 흰색을 섞어 가장자리에만 더한다) */
   private drawRim(parts: ReadonlyMap<number, number>) {
