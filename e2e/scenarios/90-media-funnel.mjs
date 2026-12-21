@@ -84,7 +84,6 @@ export default {
     await sourceContinue(q);
     await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     await q.getByLabel('Project name').fill(`Funnel ${RUN}`);
     await q.getByRole('button', { name: 'Create project' }).click();
     await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);

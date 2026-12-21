@@ -24,7 +24,6 @@ export default {
     await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Smooth ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -66,8 +65,9 @@ export default {
         expect(cutsA.length >= 2, `${slug}: expected 2 cuts (Hook | Assembly | Reveal), found ${cutsA.length}`);
         const reveal = cutsA[1];
         await seek(reveal - 1); const before = await pose(); await seek(reveal); const after = await pose();
-        expect(Math.abs(wrap(after.yaw - before.yaw)) < 10 && Math.abs(after.pitch - before.pitch) < 4, `${slug}: the camera jumps across the cut into the reveal (yaw ${wrap(after.yaw - before.yaw).toFixed(1)}°, height ${(after.pitch - before.pitch).toFixed(1)}°)`);
-        // 3b. 한 장면 안에서는 카메라가 튀지 않는다: 6프레임마다 방위 25° · 고도 15°보다 크게 바뀌지 않는다 (구도 사이는 0.9초에 걸쳐 옮겨 가고, 구도 안에서는 천천히 돈다)
+        // 실제 값(샘플 차 61부품 · cube 178부품, 세 비율 모두): Assembly → Reveal 넘김은 방위 0.0° · 고도 0.0° 차이 — 한도는 그 값에 여유만 (방위 2° · 고도 1°)
+        expect(Math.abs(wrap(after.yaw - before.yaw)) < 2 && Math.abs(after.pitch - before.pitch) < 1, `${slug}: the camera jumps across the cut into the reveal (yaw ${wrap(after.yaw - before.yaw).toFixed(1)}°, height ${(after.pitch - before.pitch).toFixed(1)}°)`);
+        // 3b. 한 장면 안에서는 카메라가 튀지 않는다: 6프레임마다 방위 30° · 고도 8°보다 크게 바뀌지 않는다. 실제 최대값(구도 사이를 0.9초에 걸쳐 옮겨 가는 Assembly): 샘플 차 방위 22.3° · 고도 4.6°, cube 12.6° · 2.5° (Hook · Reveal은 4° 이하)
         const bounds = [0, cutsA[0], reveal, last + 1]; let worst = { yaw: 0, pitch: 0, at: 0 };
         for (let i = 0; i < bounds.length - 1; i++) {
           let prev = null;
@@ -77,7 +77,7 @@ export default {
             prev = x;
           }
         }
-        expect(worst.yaw < 25 && worst.pitch < 15, `${slug}: the camera jumps inside a scene (up to ${worst.yaw.toFixed(1)}° around, ${worst.pitch.toFixed(1)}° in height per 6 frames, near frame ${worst.at})`);
+        expect(worst.yaw < 30 && worst.pitch < 8, `${slug}: the camera jumps inside a scene (up to ${worst.yaw.toFixed(1)}° around, ${worst.pitch.toFixed(1)}° in height per 6 frames, near frame ${worst.at})`);
         continue;
       }
 

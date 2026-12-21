@@ -91,7 +91,7 @@ export function swapPhoto(old: ProjectSnapshot, next: ProjectSnapshot): ProjectS
   const o = old.scenes[0]!; const n = next.scenes[0]!;
   const used = new Set(o.assetRefs);
   const kept: AssetRef[] = old.assets.filter((a) => !used.has(a.id));
-  return { ...old, assets: [...next.assets, ...kept], scenes: [{ ...n, id: o.id, name: o.name, order: o.order, startFrame: o.startFrame, durationFrames: o.durationFrames }] };
+  return { ...old, assets: [...next.assets, ...kept], scenes: [{ ...n, environment: o.environment.backgroundImage ? { ...n.environment, backgroundImage: o.environment.backgroundImage } : n.environment, id: o.id, name: o.name, order: o.order, startFrame: o.startFrame, durationFrames: o.durationFrames }] };
 }
 
 /**

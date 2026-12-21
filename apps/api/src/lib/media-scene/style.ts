@@ -16,7 +16,7 @@ import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { type CasChoice, SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplatePart } from './templates';
+import { type CasChoice, SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplateBuildOptions, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { carriedDirection } from './direction-carry';
 import { effectiveAtmosphere, restoreLookMotion, setVariant, stripLookMotion, withAtmosphere } from './look-motion';
@@ -160,7 +160,7 @@ export function repaintLook(s: ProjectSnapshot, from: { background: MediaBackgro
     const env = sc.environment;
     const background = replaceCustom || env.background === from.background ? to.background : env.background;
     const lighting = replaceCustom || sameLighting(env.lighting, from.lighting) ? { ...to.lighting } : env.lighting;
-    return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { background, lighting } };
+    return background === env.background && lighting === env.lighting ? sc : { ...sc, environment: { ...env, background, lighting } };
   });
   if (scenes.every((sc, i) => sc === s.scenes[i])) return { ...s, scenes };
   // 배경이 바뀌었으면 템플릿 글자색(흰색 · 검정)도 그 배경에 맞춘다 — 밝은 Mood(Pure)가 어두운 템플릿 배경 위의 흰 글자를 그대로 두면 제목이 안 보였다. 사람이 고른 다른 색은 그대로 (readableOn)
@@ -248,7 +248,7 @@ function applyStyleCore(s: ProjectSnapshot, slug: StyleSlug | null, o: { replace
       const t = lastTransition(next, s.fps);
       transition = t.type === 'cut' ? t : { ...t, durationFrames: Math.min(t.durationFrames, maxTransitionFrames(s.fps), sc.durationFrames, prevOfLast!.durationFrames) };
     }
-    return { ...sc, environment: { background, lighting }, cameraTrack, transition };
+    return { ...sc, environment: { ...sc.environment, background, lighting }, cameraTrack, transition };
   });
   // 턴테이블 장면 (조립 미리보기 · 설명서 홍보): 장면마다 각도를 스타일 배수로 곱하면 길이가 다른 장면 사이에서 이어진 회전이 끊긴다 — 초당 각도를 바꾸고 이어서 다시 맞춘다
   const spin = turntableSpeedOf(s.scenes, s.fps);
@@ -321,7 +321,7 @@ function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): Pro
  * 템플릿 바꾸기 (Quick · 편집기 레일의 확인 대화상자): 스타일과 정면은 남긴다. 지금 스타일을 먼저 벗기고(템플릿 모습 — 사람이 고른 배경만 남는다)
  * 템플릿을 바꾼 다음 같은 스타일을 다시 입힌다. kept · reset은 media-quick previewTemplateSwitch 그대로
  */
-export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: CasChoice & { hasBuildSteps?: boolean; model?: ModelInfo | null; /** Build Story의 선택 */ story?: Partial<StoryOptions>; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
+export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: CasChoice & { hasBuildSteps?: boolean; model?: ModelInfo | null; /** Build Story의 선택 */ story?: Partial<StoryOptions>; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string; /** 영상 길이 설정 (칩으로 고른 것 — media-scene/length) */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
   const style = styleOf(s);
   // 벗기는 순서: Feel · Mood(고른 것 · 템플릿 추천 모두) → Style. 다시 입힐 때는 Style → Mood · Feel (템플릿 개편 S2). 사람이 고른 값만 저장돼 있으니 그것만 다시 저장한다
   const mood = s.direction?.atmosphere ?? null; const feel = s.direction?.motion?.feel ?? null;

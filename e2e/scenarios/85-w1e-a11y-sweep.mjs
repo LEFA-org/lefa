@@ -100,8 +100,7 @@ export default {
     await tabTo(p, (f) => f.role === 'radio', trail3); // 비율
     for (let i = 0; i < 4 && !(await p.getByRole('radio', { name: /^1:1/ }).isChecked()); i++) await p.keyboard.press('ArrowRight');
     expect(await p.getByRole('radio', { name: /^1:1/ }).isChecked(), 'arrow keys did not reach 1:1');
-    await tabTo(p, (f) => f.role === 'radio' && /\d+ s/.test(f.name), trail3); // 길이 (10 s가 처음)
-    for (let i = 0; i < 3 && !(await p.getByRole('radio', { name: '10 s', exact: true }).isChecked()); i++) await p.keyboard.press('ArrowLeft');
+    // 길이 선택은 마법사에 없다 (템플릿에 맞춰 Auto)
     await tabTo(p, (f) => f.name === 'Create project', trail3);
     checkTrail('wizard step 2', trail3);
     // Back으로 가도 고른 것이 남는다 (키보드로 Shift+Tab → Back)

@@ -8,6 +8,8 @@ import {
   type Bounds, type ModelInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 import { setShown } from '../src/lib/media-quick';
+import { AUTO_FORMULA_TEMPLATES } from '../src/lib/media-length-config';
+import { applyLengthChoice, hasFullBuild, lengthOf, setFullBuild } from '../src/lib/media-scene/length-mode';
 import { REGISTRY_SLUGS } from '../src/lib/media-scene/template-registry';
 import { casLengths } from '../src/lib/media-scene/cinematic-assembly';
 import { sequentialPlan } from '../src/lib/media-scene/assembly-sequence/sequential';
@@ -185,6 +187,51 @@ describe('switching to Cinematic Assembly keeps the Size text on the new ending'
     expect(reveal.name).toBe('Reveal');
     expect(dim.startFrame).toBeGreaterThanOrEqual(reveal.startFrame); expect(dim.startFrame + dim.durationFrames).toBe(reveal.startFrame + reveal.durationFrames);
     expect(validateSnapshot(r).ok).toBe(true);
+  });
+});
+
+describe('cinematic-assembly: one length setting (length-auto)', () => {
+  const m = ginger();
+  const mk = (length?: { mode: 'auto' | 'target'; seconds?: number; fullBuild?: boolean }) =>
+    buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: m, hasBuildSteps: true, title: 'Ginger', creator: 'me', ...(length ? { length } : {}) } as never).snapshot;
+  const frames = (s: ProjectSnapshot) => s.durationFrames;
+  it('is registered as a template with its own Auto formula, so the Full Build switch shows', () => {
+    expect(AUTO_FORMULA_TEMPLATES).toContain('cinematic-assembly');
+    expect(hasFullBuild(mk({ mode: 'auto' }))).toBe(true);
+  });
+  it('auto · target 15 / 60 / 90 s hit the seconds within one frame and are saved in snapshot.length', () => {
+    const auto = mk({ mode: 'auto' }); expect(lengthOf(auto)).toEqual({ mode: 'auto' });
+    expect(frames(auto)).toBe(casLengths({ fps: FPS, model: m }).totalFrames);
+    for (const sec of [15, 60, 90]) {
+      const t = mk({ mode: 'target', seconds: sec }); expectValid(t);
+      expect(Math.abs(frames(t) - sec * FPS)).toBeLessThanOrEqual(1);
+      expect(t.length).toEqual({ mode: 'target', seconds: sec });
+      expect(sortedScenes(t.scenes).map((x) => x.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
+      expect(evaluate(t, t.durationFrames - 1, ctx(m))!.model!.instances).toEqual({});
+    }
+  });
+  it('fullBuild changes the length and the compositions, and stays inside the project limit', () => {
+    const a = mk({ mode: 'auto' }); const f = mk({ mode: 'auto', fullBuild: true });
+    expect(f.length).toEqual({ mode: 'auto', fullBuild: true });
+    expect(frames(f)).toBeGreaterThan(frames(a)); expect(frames(f)).toBeLessThanOrEqual(SCENE_LIMITS.maxTotalSeconds * FPS);
+    const small = synth(40, true); const sa = buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: small, hasBuildSteps: true, length: { mode: 'auto' } } as never).snapshot;
+    const sf = buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: small, hasBuildSteps: true, length: { mode: 'auto', fullBuild: true } } as never).snapshot;
+    // Full Build: 모든 부품이 개별로(작은 묶음 run — 한 번에 최대 3개) 나온다. Auto는 중요한 부품만 따로, 나머지는 묶음(burst)
+    const individual = (s: ProjectSnapshot) => asm(s).animationTracks.filter((t) => t.maxMovingParts === 3).reduce((n, t) => n + t.targetIds.length, 0);
+    expect(individual(sf)).toBeGreaterThan(individual(sa)); expect(individual(sf)).toBe(small.instances.length);
+    expectValid(sf);
+  });
+  it('the chips (applyLengthChoice) and the Full Build switch re-apply the template with the same rules', () => {
+    const ctxL = { model: m, hasBuildSteps: true };
+    const auto = mk({ mode: 'auto' });
+    const t = applyLengthChoice(auto, { mode: 'target', seconds: 60 }, ctxL); expect(t.ok).toBe(true); if (!t.ok) return;
+    expect(Math.abs(frames(t.snapshot) - 60 * FPS)).toBeLessThanOrEqual(1); expect(t.snapshot.length).toEqual({ mode: 'target', seconds: 60 }); expect(t.snapshot.templateSlug).toBe('cinematic-assembly');
+    const back = applyLengthChoice(t.snapshot, { mode: 'auto' }, ctxL); expect(back.ok).toBe(true); if (!back.ok) return;
+    expect(frames(back.snapshot)).toBe(frames(auto));
+    const fb = setFullBuild(back.snapshot, true, ctxL); expect(fb.ok).toBe(true); if (!fb.ok) return;
+    expect(frames(fb.snapshot)).toBeGreaterThan(frames(auto)); expect(fb.snapshot.length).toEqual({ mode: 'auto', fullBuild: true });
+    const off = setFullBuild(fb.snapshot, false, ctxL); expect(off.ok).toBe(true); if (!off.ok) return;
+    expect(frames(off.snapshot)).toBe(frames(auto));
   });
 });
 

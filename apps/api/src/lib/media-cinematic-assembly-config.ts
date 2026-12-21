@@ -48,7 +48,7 @@ export const CAS_CONFIG = {
   /** 부품 비행: 시작 거리(모델 대각선의 비율 — 자리 바로 위에서 짧게) · 곡선(오버슈트 없음) · 호 · 동시에 나는 부품 수 상한 */
   flight: { feature: { distanceFit: 0.26, curve: 'expo-out' as const, bulge: 0.1 }, burst: { distanceFit: 0.16, curve: 'quint-out' as const }, maxMovingParts: 90 },
   /** 하이라이트: dim = 나머지 부품이 어두워지는 정도 · strength = 레벨별 세기 · lead = 비행 앞(초) · hold = 도착 뒤(초)에 부드럽게 오르내린다 */
-  spotlight: { dim: 0.55, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.12, holdSeconds: 0.3 },
+  spotlight: { dim: 0.4, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.12, holdSeconds: 0.3 },
   /**
    * 카메라 (조립 구간). 구도(shot)는 그룹에서 모은다: 이웃한 그룹의 부품 상자가 합쳐도 모델 대각선의 mergeDiag 이하이고 구도 시간이 minHoldSeconds 이상이 되도록 묶는다 (구도 수 ≪ 부품 수).
    * 중요한 순간(macroMax개)에만 가까운 구도(macro)로 바꾼다. fill = 안전영역을 채우는 비율 · pad = 부품 상자에 더하는 여유 (모델 대각선의 비율) ·

@@ -22,6 +22,7 @@ import { textFormatter } from '@/lib/media/text-format';
 import { BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import { LightingRows } from '@/components/media/editor/LightingControls';
 import { RetouchBody, retouchSummary } from './retouch-panel';
+import { BackgroundPhotoRows } from './background-photo';
 import { versionSwitchable } from '@/lib/media/model-version';
 import { AUDIO_EDIT_CONFIG } from '@api/lib/media-editor-text-config';
 import { AUDIO_ACCEPT, AUDIO_FULL, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT } from '@api/lib/media-project-config';
@@ -294,6 +295,7 @@ export function BackgroundPicker({ sh }: { sh: Shell }) {
       ))}
     </div>
     <span className="lf-caption" data-testid="mi-bg-scope">{image ? t(BG_NAME[now]) : <>{t(BG_NAME[now])} · {scopeLine}</>}</span>
+    <BackgroundPhotoRows sh={sh} />
   </>;
 }
 

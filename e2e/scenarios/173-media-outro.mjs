@@ -32,7 +32,7 @@ function png(w, h, [r, g, b], block = true) {
 }
 
 export default {
-  name: 'Media Lab brand ending: the Ending group in the export panel (default on, creator logo needs a brand logo, over 57 s disabled), a real video that is body + 3 s with the card as its last frame, off keeps the length, light card, caption with the 3D link only for a public work, Copied, ko/ja, axe, phone',
+  name: 'Media Lab brand ending: the Ending group in the export panel (default on, creator logo needs a brand logo, over the length limit minus 3 s disabled), a real video that is body + 3 s with the card as its last frame, off keeps the length, light card, caption with the 3D link only for a public work, Copied, ko/ja, axe, phone',
   tags: ['media', 'studio', 'a11y', 'mobile'],
   async run({ p: shared, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return; // 꺼진 모습은 169
@@ -102,7 +102,7 @@ export default {
     /** 카드 배경과 크게 다른(= 글자 · 로고) 픽셀 수 */
     const ink = (d, n = 96, rows = [0, 1]) => { const bg = corner(d, n); let c = 0; for (let y = Math.floor(rows[0] * n); y < Math.floor(rows[1] * n); y++) for (let x = 0; x < n; x++) if (Math.abs(lum(d, (y * n + x) * 4) - bg) > 90) c++; return c; };
     const greens = (d) => { let c = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 90 && d[i + 1] > d[i] + 45 && d[i + 1] > d[i + 2] + 35) c++; return c; };
-    /** 패널에서 1:1 · 720p · 24 fps로 고른다 (몸 10 s = 240프레임) */
+    /** 패널에서 1:1 · 720p · 24 fps로 고른다 (몸 20 s = 480프레임) */
     const pickSize = async (page) => { await panel(page).getByRole('radio', { name: '1:1' }).click(); await panel(page).getByRole('radio', { name: '720p' }).click(); await panel(page).getByRole('radio', { name: '24 fps' }).click(); };
     const createProject = async (page, { name, work: w, brand }) => {
       if (w) { await page.goto(`${base}/studio/media/new`); await toSource(h1(page)); await page.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 30000 }); await skipTour(page); await page.getByRole('radio', { name: new RegExp(w) }).first().check({ force: true }); }
@@ -110,7 +110,6 @@ export default {
       await sourceContinue(page);
       await h1(page).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       await page.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-      await page.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       if (brand) await page.getByTestId('wizard-brand').getByRole('radio', { name: brand }).check({ force: true });
       await page.getByLabel('Project name').fill(name);
       await page.getByRole('button', { name: 'Create project' }).click();
@@ -137,13 +136,13 @@ export default {
       await shot(p, 'impl_outro_o1b');
       if (process.env.E2E_SHOTS === '1') { await ending(p).scrollIntoViewIfNeeded(); await shot(p, 'impl_outro_o1b-group'); }
 
-      // 2. 끝까지 내보내기 (엔딩 켬): 몸 10 s + 3 s · 프레임 수 · 마지막 프레임 = 패널의 카드 그림 · 처음 프레임은 카드가 아니다
+      // 2. 끝까지 내보내기 (엔딩 켬): 몸 20 s + 3 s · 프레임 수 · 마지막 프레임 = 패널의 카드 그림 · 처음 프레임은 카드가 아니다
       const job1 = await startExport(p); expect(!!job1, 'no export job');
       await exportReady(p, 300000);
       await panel(p).getByRole('heading', { name: 'Your video is ready' }).waitFor();
       const on = await download(p); const v = on.info;
       expect(v?.format === 'mp4' || v?.format === 'webm', `video: ${JSON.stringify(v)}`);
-      const body = 10; const total = body + OUTRO_CONFIG.seconds;
+      const body = 20; const total = body + OUTRO_CONFIG.seconds;
       expect(Math.abs((v.durationSec ?? 0) - total) < 0.3, `video length ${v.durationSec} (want ${total})`);
       if (v.format === 'mp4') expect(v.video.frames === Math.round(total * 24), `MP4 frames ${v.video.frames} (want ${Math.round(total * 24)})`);
       await p.getByTestId('export-result').evaluate((el) => (el.readyState >= 1 ? null : new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }))));
@@ -180,7 +179,7 @@ export default {
       await cap.scrollIntoViewIfNeeded(); await shot(p, 'impl_outro_phone-caption');
       await p.setViewportSize({ width: 1440, height: 982 });
 
-      // 5. 엔딩을 끄고 다시 (같은 프로젝트): 길이는 몸 그대로 (10 s · 240프레임) — 옛 엔딩 카드를 그대로 쓴다
+      // 5. 엔딩을 끄고 다시 (같은 프로젝트): 길이는 몸 그대로 (20 s · 480프레임) — 옛 엔딩 카드를 그대로 쓴다
       await openExport(p, base, photos); await skipTour(p); await pickSize(p);
       await flip(p, 'export-outro', false);
       expect(await flag(p, 'export-outro-logo').isDisabled(), 'the logo option stays enabled with the ending off');
@@ -192,11 +191,11 @@ export default {
       const jobOff = sqlRun(`select settings->'v2'->'outro' from media_jobs where media_project_id = '${photos.split('/').pop()}' order by created_at desc limit 1`);
       expect(/"lefa": ?false/.test(jobOff) && /"seconds": ?0/.test(jobOff), `settings.v2.outro of the job without the ending: ${jobOff}`);
 
-      // 6. 57초를 넘는 프로젝트 (O1c): 두 옵션이 꺼지고 이유 한 줄 (오류 줄이 아니다) · 끄고 내보내도 막히지 않는다
+      // 6. 본편 한도(영상 한도 180초 − 3초)를 넘는 프로젝트 (O1c): 두 옵션이 꺼지고 이유 한 줄 (오류 줄이 아니다) · 끄고 내보내도 막히지 않는다
       const long = await createProject(p, { name: `Long ${RUN}` });
-      sqlRun(`update media_projects set duration_s = 60, revision = revision + 1 where id = '${long.split('/').pop()}'`);
+      sqlRun(`update media_projects set duration_s = 180, revision = revision + 1 where id = '${long.split('/').pop()}'`);
       await openExport(p, base, long); await skipTour(p);
-      expect(await flag(p, 'export-outro').isDisabled() && await flag(p, 'export-outro-logo').isDisabled(), 'the ending options are enabled for a 60 s video');
+      expect(await flag(p, 'export-outro').isDisabled() && await flag(p, 'export-outro-logo').isDisabled(), 'the ending options are enabled for a 180 s video');
       const lnote = await flag(p, 'export-outro-note').innerText();
       expect(/too long for the ending/.test(lnote) && /\d/.test(lnote), `the too-long reason: ${lnote}`);
       expect(await panel(p).getByRole('alert').filter({ hasText: /ending/i }).count() === 0, 'the too-long reason is an error line');

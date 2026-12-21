@@ -75,7 +75,6 @@ export default {
     expect(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked(), 'the work was forgotten after Back');
     await sourceContinue(p);
     await p.getByRole('radio', { name: /^4:5/ }).check({ force: true });
-    await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Feed ${RUN}`;
     await name.fill(title);
     await axe(p, 'dark /studio/media/new (setup)');
@@ -99,8 +98,8 @@ export default {
 
     // 4. 개요 (MLS04)
     await h1(p).filter({ hasText: title }).waitFor();
-    const details = await p.locator('dl.lf-mfacts').innerText(); // 템플릿을 고르지 않은 3D 모델 프로젝트의 기본 = Cinematic Assembly (예전엔 Cinematic Showcase)
-    expect(details.includes('4:5') && details.includes('10 s') && details.includes('Cinematic Assembly') && /v\d+ · locked/.test(details), `details: ${details}`);
+    const details = await p.locator('dl.lf-mfacts').innerText(); // 템플릿을 고르지 않은 3D 모델 프로젝트의 기본 = Cinematic Assembly (예전엔 Cinematic Showcase). 마법사에 길이 칩이 없어 길이는 Auto — 모델이 정한다 (몇 초인지는 모델마다 달라 숫자 + s 모양만 본다)
+    expect(details.includes('4:5') && /\d+ s/.test(details) && details.includes('Cinematic Assembly') && /v\d+ · locked/.test(details), `details: ${details}`);
     expect((await p.locator('#mp-work').locator('..').innerText()).includes('E2E Car'), 'the linked work is missing');
     expect(await p.getByRole('link', { name: 'Make an image or video' }).count() === 1, 'no way to make an image or video from the project');
     await axe(p, 'dark overview');

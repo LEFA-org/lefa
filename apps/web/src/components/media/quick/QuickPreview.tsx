@@ -14,6 +14,7 @@ import { LIGHT_KEY_CONFIG } from '@api/lib/media-light-key-config';
 import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { fitInside, type Size } from '@api/lib/media-layout';
 import { drawMedia } from '@/lib/media/draw-media';
+import { paintBackgroundPhoto, type PhotoCtx } from '@/lib/media/background-photo';
 import { safeZoneHitsAt, type QualityFix } from '@api/lib/media-scene/quality';
 import { editingFrame, evaluate, modelInfoOf, type EvalContext, projectBox, safeZoneRect, dockLayout, sceneAt, sceneFrameView, retouchBaseKey, sortedScenes, steeredScene, type Bounds, type Box, type CameraPose, type DockLayout, type FrameState, type ModelInfo, type ProjectSnapshot } from '@api/lib/media-scene';
 import { retouchCanvas } from '@/lib/media/retouch-paint';
@@ -150,6 +151,10 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     // 이미지 모드는 보정(Retouch)이 매번 화소를 읽으니 처음부터 willReadFrequently로 연다 (getContext의 옵션은 처음 부른 때만 먹는다)
     const ctx = c.getContext('2d', still ? { willReadFrequently: true } : undefined)!; const bg = BACKGROUNDS[e.environment.background];
     ctx.clearRect(0, 0, s.width, s.height); bg.paint(ctx, s);
+    // 배경 사진 (장면 환경의 선택 필드): 프리셋 위 · 3D 아래의 2D 뒷판 — 내보내기(scene-render paintBackground)와 같은 background-photo 함수. 못 불러온 사진은 건너뛴다 (프리셋이 그대로)
+    const bgImg = e.environment.backgroundImage; const bgEl = bgImg ? images.current.get(bgImg.assetId) : null;
+    const photoBackdrop = (c2: PhotoCtx) => { if (bgEl?.complete && bgEl.naturalWidth) paintBackgroundPhoto(c2, s, { el: bgEl, width: bgEl.naturalWidth, height: bgEl.naturalHeight }, bgImg); };
+    photoBackdrop(ctx);
     let drawn = false; // 사진 · 3D가 실제로 그려졌는지 (보정 패널의 타일 바탕으로 넘길 만한 프레임인지)
     if (e.kind === 'media') {
       const img = e.media?.assetId ? images.current.get(e.media.assetId) : null;
@@ -160,7 +165,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
         drawMedia(ctx, src.el, { width: src.w, height: src.h }, e.media ?? { fit: 'fill', zoom: 1 }, s); drawn = true;
       }
     } else if (model && gl) {
-      model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s, model.r.floorStrength(e.model?.assembled)), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' }); drawn = true;
+      model.r.compose(ctx, s, gl, e.environment.background, model.r.floorEllipse(model.m.viewer, model.m.bounds, s, model.r.floorStrength(e.model?.assembled)), { title: false, byline: false, position: 'bottom_left' }, { title: '', byline: '' }, photoBackdrop); drawn = true;
     }
     // 보정 패널(Retouch)이 열려 있으면 타일 바탕으로 보정 전 그림을 작게 넘긴다 (사진이 바뀔 때만 실제로 받는다)
     if (still && drawn && retouchBaseWanted()) publishRetouchBase(c, retouchBaseKey(snapshot), e.kind === 'media' ? 'photo' : 'model');
@@ -229,7 +234,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
         )}
         {corner}
         <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
-          data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
+          data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-bgphoto={ev?.environment.backgroundImage?.assetId} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
           data-model-box={boxAttr(modelBox)} data-focus-box={boxAttr(focusBox)} data-safe-box={boxAttr(z)}
           data-camera={ev?.camera ? [...ev.camera.position, ...ev.camera.target].map((v) => v.toFixed(1)).join(',') : undefined}>
           <canvas ref={shown} className="lf-mq-preview__canvas" role="img" aria-label={t('Preview of {title}', { title })} />

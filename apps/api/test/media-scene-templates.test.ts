@@ -1,5 +1,6 @@
 // Media Lab v2 템플릿 · 이력 · 글자 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
+import { SCENE_LIMITS } from '../src/lib/media-scene/schema';
 import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, availableBindings, buildProjectFromTemplate, canRedo, canUndo, checkSnapshot, commit, createHistory, isDirty,
   markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type ProjectSnapshot, type WorkInfo,
@@ -108,7 +109,7 @@ describe('media-scene templates', () => {
     const short = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 1 }).snapshot;
     expect(validateSnapshot(short).ok).toBe(true);
     expect(short.scenes.every((x) => x.durationFrames >= 30)).toBe(true);
-    expect(buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 600 }).snapshot.durationFrames).toBe(60 * 30);
+    expect(buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 600 }).snapshot.durationFrames).toBe(SCENE_LIMITS.maxTotalSeconds * 30);
   });
 
   it('applyTemplate keeps text, assets and music, and resets scenes and camera', () => {

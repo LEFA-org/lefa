@@ -3,11 +3,14 @@
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { LENGTH_CONFIG, LENGTH_MODES, type ProjectLength } from '../media-length-config';
 import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
+import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
+import { BACKGROUND_PHOTO_CONFIG, BACKGROUND_PHOTO_FITS, type BackgroundPhotoFit } from '../media-bgphoto-config';
 import { PHYSICAL_CONFIG } from '../media-physical-p1-config';
 import { P2_CONFIG } from '../media-physical-p2-config';
 import { safeZoneEdges } from './text';
@@ -34,8 +37,8 @@ export const SCENE_LIMITS = {
   minSceneSeconds: 0.5,
   /** 템플릿 · 스타일이 컷 길이를 짤 때 지키는 아래 끝 (초 — minSceneFrames). 위 값을 0.5로 낮춰도 기존 템플릿의 컷 배치는 그대로 1초를 지킨다. Detail Edit만 위 값을 쓴다. TBD */
   layoutMinSceneSeconds: 1,
-  /** 프로젝트 전체 최대 길이 (ML-010 · ML-025) */
-  maxTotalSeconds: 60,
+  /** 프로젝트 전체 최대 길이 (ML-010 · ML-025) — 내보내기 한도(EXPORT_LIMITS.maxSeconds)와 같은 값 하나 (media-length-config). TBD */
+  maxTotalSeconds: LENGTH_CONFIG.maxTotalSeconds as number,
   /** 프로젝트 전체 최소 길이 */
   minTotalSeconds: 3,
   maxScenes: 30,
@@ -155,7 +158,13 @@ export type LightKey = { frame: number; intensity: number; azimuthDeg: number; w
  */
 export type FocusKey = { frame: number; at: Vec3 | 'target'; easing?: Easing };
 export type SceneLens = { dof?: { aperture: number; focus: FocusKey[] }; motionBlur?: number };
-export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number } };
+/**
+ * 배경 사진 (선택 필드 — 판 그대로, ./background-image): 있으면 배경 프리셋 칠 대신 이 사진을 그린다 (화면에 고정된 2D 뒷판 — 3D 카메라와 무관). 없으면 예전과 똑같이 프리셋만 그린다.
+ * assetId = 이 프로젝트의 사진 파일 (자산 목록 · 쓰는 파일에 든다), fit = cover(화면을 가득) | contain(사진 전체), scale = 확대 (1 = fit이 정한 크기),
+ * offset = 확대로 넘치는 여유 대비 위치 비율 (-1..1, [0,0] = 가운데), brightness · saturation · contrast = 1이 그대로, blur = 0..1 (화면 짧은 변 대비), dim = 검은 막 0..1. 범위 = media-bgphoto-config
+ */
+export type BackgroundImage = { assetId: string; fit: BackgroundPhotoFit; scale: number; offset: [number, number]; brightness: number; saturation: number; contrast: number; blur: number; dim: number };
+export type Environment = { background: MediaBackground; lighting: { preset: LightingPreset; intensity: number; azimuthDeg: number }; backgroundImage?: BackgroundImage };
 
 export const TRANSITION_TYPES = ['cut', 'fade', 'cross-dissolve', 'slide', 'zoom'] as const;
 export type TransitionType = (typeof TRANSITION_TYPES)[number];
@@ -171,6 +180,9 @@ export type TransitionDir = (typeof TRANSITION_DIRS)[number];
 /** 장면으로 들어오는 전환 (Inspector "Transition in"). 장면 첫 durationFrames 동안 이전 장면의 마지막 프레임에서 넘어온다 */
 export type Transition = { type: TransitionType; durationFrames: number; kind?: TransitionKind; dir?: TransitionDir };
 
+/** highlight 트랙의 모양: 없음 = 예전 외곽선 look */
+export const HIGHLIGHT_LOOKS = ['cinematic'] as const;
+export type HighlightLook = (typeof HIGHLIGHT_LOOKS)[number];
 export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
 export type AnimationKind = (typeof ANIMATION_KINDS)[number];
 export const ANIMATION_ORDERS = ['build-step', 'seeded', 'bottom-up'] as const;
@@ -224,6 +236,13 @@ export type AnimationTrack = {
    * 없으면 하이라이트가 없다 — dimOthers는 highlight 종류만 읽으므로 이 필드가 없는 예전 장면은 비트 단위로 같다
    */
   spotlight?: { dim: number; strength: number; lead: number; hold: number };
+  /**
+   * highlight의 모양 (선택 필드 — 판을 올리지 않고 더함). 없으면 예전 모습 그대로 (외곽선 + 나머지를 회색으로 섞기).
+   * 'cinematic' = 촬영 조명 느낌: 외곽선 없이 고른 부품에 빛이 모이고 (노출 · 은은한 림 라이트) 나머지는 같은 색을 어둡게 (viewer/highlight-look)
+   */
+  look?: HighlightLook;
+  /** look이 있을 때 효과의 세기 0..1 (없으면 1). 한도는 HIGHLIGHT_LOOK_CONFIG (TBD) */
+  strength?: number;
   /** kind = 'keyframes'일 때만: offset · rotation · visible */
   keyframes: Keyframe[];
   locked: boolean;
@@ -412,6 +431,8 @@ export type ProjectSnapshot = {
   retouch?: Retouch;
   /** 프레임 후처리 (S6 — ./post): 비네트 · 그레인 · 플래시 세기(0~1). 없으면 효과 없음 — 예전 스냅샷은 필드가 없고 그리는 모습이 그대로다 (판 올림 없음) */
   post?: Post;
+  /** 영상 길이 설정 (Auto · Target · Manual — ./media-length-config). 없으면 Auto와 같이 읽되 저장된 장면은 건드리지 않는다 (선택 필드, 판 올림 없음) */
+  length?: ProjectLength;
 };
 /**
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
@@ -604,6 +625,13 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   if (c.arr(`${p}.assetRefs`, s.assetRefs)) s.assetRefs.forEach((a, i) => c.str(`${p}.assetRefs[${i}]`, a, true));
   if (c.obj(`${p}.environment`, s.environment)) {
     const e = s.environment; c.oneOf(`${p}.environment.background`, e.background, MEDIA_BACKGROUNDS);
+    if (e.backgroundImage !== undefined && c.obj(`${p}.environment.backgroundImage`, e.backgroundImage)) {
+      const b = e.backgroundImage; const bp = `${p}.environment.backgroundImage`; const K = BACKGROUND_PHOTO_CONFIG;
+      c.str(`${bp}.assetId`, b.assetId, true); c.oneOf(`${bp}.fit`, b.fit, BACKGROUND_PHOTO_FITS);
+      c.num(`${bp}.scale`, b.scale, { min: K.scale.min, max: K.scale.max });
+      if (c.vec(`${bp}.offset`, b.offset, 2)) (b.offset as number[]).forEach((v, i) => c.num(`${bp}.offset[${i}]`, v, { min: K.offset.min, max: K.offset.max }));
+      for (const k of ['brightness', 'saturation', 'contrast', 'blur', 'dim'] as const) c.num(`${bp}.${k}`, b[k], { min: K[k].min, max: K[k].max });
+    }
     if (c.obj(`${p}.environment.lighting`, e.lighting)) {
       c.oneOf(`${p}.environment.lighting.preset`, e.lighting.preset, LIGHTING_PRESETS);
       c.num(`${p}.environment.lighting.intensity`, e.lighting.intensity, { min: 0, max: 3 }); c.num(`${p}.environment.lighting.azimuthDeg`, e.lighting.azimuthDeg);
@@ -679,6 +707,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });
     c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);
     if (a.spotlight !== undefined && c.obj(`${q}.spotlight`, a.spotlight)) { c.num(`${q}.spotlight.dim`, a.spotlight.dim, { min: 0, max: 1 }); c.num(`${q}.spotlight.strength`, a.spotlight.strength, { min: 0, max: 1 }); c.num(`${q}.spotlight.lead`, a.spotlight.lead, { min: 0, max: 600 }); c.num(`${q}.spotlight.hold`, a.spotlight.hold, { min: 0, max: 600 }); }
+    if (a.look !== undefined) c.oneOf(`${q}.look`, a.look, HIGHLIGHT_LOOKS);
+    if (a.strength !== undefined) c.num(`${q}.strength`, a.strength, HIGHLIGHT_LOOK_CONFIG.strength);
     checkKeyframes(c, `${q}.keyframes`, a.keyframes, typeof a.durationFrames === 'number' ? a.durationFrames : 0);
     if (typeof a.startFrame === 'number' && typeof a.durationFrames === 'number' && a.startFrame + a.durationFrames > dur) c.err(q, 'animation-range', 'the animation runs past the end of its scene');
   });
@@ -843,6 +873,15 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
   if (x.retouch !== undefined) for (const [path, why] of retouchProblems(x.retouch)) c.err(path, 'type', why);
   if (x.post !== undefined) for (const [path, why] of postProblems(x.post)) c.err(path, 'type', why);
+  // 영상 길이 설정 (선택): mode 값 · target일 때만 seconds(필수 · 한도 안) · fullBuild는 boolean
+  if (x.length !== undefined && c.obj('length', x.length)) {
+    const l = x.length;
+    if (c.oneOf('length.mode', l.mode, LENGTH_MODES)) {
+      if (l.mode === 'target') { if (l.seconds === undefined) c.err('length.seconds', 'type', 'a target length needs seconds'); else c.num('length.seconds', l.seconds, { min: SCENE_LIMITS.minTotalSeconds, max: SCENE_LIMITS.maxTotalSeconds }); }
+      else if (l.seconds !== undefined) c.err('length.seconds', 'type', 'seconds is only for a target length');
+    }
+    if (l.fullBuild !== undefined) c.bool('length.fullBuild', l.fullBuild);
+  }
   if (x.direction !== undefined && c.obj('direction', x.direction)) {
     const d = x.direction;
     c.nullable(d.frontYawDeg, () => c.num('direction.frontYawDeg', d.frontYawDeg, { min: -180, max: 180 }));
@@ -904,6 +943,8 @@ export function checkSnapshot(s: ProjectSnapshot): Issue[] {
     if (sc.startFrame !== at) err(`${p}.startFrame`, 'scene-gap', `scene "${sc.name}" should start at frame ${at}`);
     if (sc.durationFrames < minScene) err(`${p}.durationFrames`, 'scene-too-short', `scenes are at least ${SCENE_LIMITS.minSceneSeconds} s`);
     for (const a of sc.assetRefs) if (!assets.has(a)) err(`${p}.assetRefs`, 'unknown-asset', `asset "${a}" is not in the project`);
+    const bgImg = sc.environment?.backgroundImage;
+    if (bgImg && (!assets.has(bgImg.assetId) || assets.get(bgImg.assetId) !== 'image')) err(`${p}.environment.backgroundImage.assetId`, 'unknown-asset', `background photo "${bgImg.assetId}" is not a photo in the project`);
     const prev = s.scenes.find((o) => o.startFrame + o.durationFrames === sc.startFrame && o !== sc);
     const t = sc.transition;
     if (t.type !== 'cut') {

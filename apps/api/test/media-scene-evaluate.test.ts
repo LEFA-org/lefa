@@ -109,6 +109,19 @@ describe('media-scene evaluate', () => {
     expect(evaluate(t, sc.startFrame + sc.durationFrames - 1, ctxFor())!.model!.highlight).toBeNull();
   });
 
+  it('highlight look / strength are passed through only when the track has them (old tracks give the same object as before)', () => {
+    const s = project('technical-showcase-light');
+    const sc = s.scenes[2]!;
+    const mk = (extra: object) => ({ ...s, scenes: s.scenes.map((x) => (x === sc ? { ...x, animationTracks: [{ ...x.animationTracks[0]!, targetIds: ['submodel:2'], ...extra }] } : x)) });
+    const at = sc.startFrame + 90;
+    const old = evaluate(mk({}), at, ctxFor())!.model!.highlight!;
+    expect(Object.keys(old).sort()).toEqual(['amount', 'dimOthers', 'ids']);
+    const c = evaluate(mk({ look: 'cinematic' }), at, ctxFor())!.model!.highlight!;
+    expect(c).toEqual({ ...old, look: 'cinematic' });
+    const c2 = evaluate(mk({ look: 'cinematic', strength: 0.4 }), at, ctxFor())!.model!.highlight!;
+    expect(c2).toEqual({ ...old, look: 'cinematic', strength: 0.4 });
+  });
+
   it('trackProgress hits exactly 1 on the last frame of a track', () => {
     expect(trackProgress({ startFrame: 10, durationFrames: 21 }, 30)).toBe(1);
     expect(trackProgress({ startFrame: 10, durationFrames: 21 }, 10)).toBe(0);

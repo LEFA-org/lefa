@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXPORT_LIMITS } from '../src/lib/media-export/config';
 import { OUTRO_CONFIG, OUTRO_IDS } from '../src/lib/media-outro-config';
+import { LENGTH_CONFIG } from '../src/lib/media-length-config';
 import { captionOf } from '../src/lib/media-outro-caption';
 import {
   DEFAULT_BOUNDS, MEDIA_ASPECTS, MEDIA_TEMPLATES, buildProjectFromTemplate, evaluate, safeZoneEdges, secondsToFrames, sortedScenes, validateSnapshot,
@@ -131,9 +132,9 @@ type Rect = { name: string; x: number; y: number; w: number; h: number };
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6;
 
 describe('withOutro: 3초 카드 · 작품 링크 줄', () => {
-  it('카드는 3초 · 글자는 0.4 · 0.9 · 링크 1.2 · Made with LEFA 1.4초에 뜬다 · 본편 한도는 57초', () => {
+  it('카드는 3초 · 글자는 0.4 · 0.9 · 링크 1.2 · Made with LEFA 1.4초에 뜬다 · 본편 한도는 영상 한도 − 3초', () => {
     expect(OUTRO_CONFIG.seconds).toBe(3);
-    expect(outroMaxBodySeconds(30)).toBe(57);
+    expect(outroMaxBodySeconds(30)).toBe(LENGTH_CONFIG.maxTotalSeconds - OUTRO_CONFIG.seconds); // 영상 한도 − 엔딩 카드 3초 (한도는 media-length-config 한 곳)
     const r = ok(withOutro(withLink(build()), OPTS)); const fps = r.fps; const start = outroScene(r).startFrame;
     expect(outroScene(r).durationFrames).toBe(3 * fps);
     const at = (id: string) => (clipOf(r, id)!.startFrame - start) / fps;

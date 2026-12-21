@@ -6,6 +6,7 @@ import {
   type Bounds, type Box, type Clip, type MediaAspect, type ModelInfo, type OpError, type ProjectSnapshot, type Scene, type SceneKind, type Track,
 } from '@api/lib/media-scene';
 import { setAspectBox } from '@api/lib/media-scene/reflow';
+import { markManual } from '@api/lib/media-scene/length-mode';
 import { addMarker, cutClip, duplicateClip, hideClip, moveMarker, pasteClip, removeMarker, renameMarker, rippleDeleteClip, setTrackFlags } from '@api/lib/media-scene/timeline-ops';
 import type { ProjectDetail } from '@api/lib/media-projects';
 import { AudioPanel } from './AudioPanel';
@@ -51,13 +52,15 @@ export type EditorOp = { coalesceKey?: string } & (
 /** 새로 만든 것의 id (장면 · 트랙 · 나눈 클립 · 복제 · 붙여넣은 클립) — 편집기가 그것을 고른다. note = 했지만 알릴 것 (리플이 잠긴 클립 앞에서 멈췄다 · 그 프레임에 마커가 이미 있다) */
 export type OpOutcome = { ok: true; snapshot: ProjectSnapshot; created?: string; note?: 'ripple-stopped' | 'marker-exists' } | { ok: false; reason: OpError; ids?: string[] };
 
+/** 영상 전체 길이가 바뀌는 편집(장면 길이 · 장면 더하기 · 지우기 · 복제)은 길이 설정을 Manual로 바꾼다 — 칩으로 Auto · 목표를 다시 고르면 돌아간다 */
+const manual = <R extends OpOutcome>(r: R): R => (r.ok ? { ...r, snapshot: markManual(r.snapshot) } : r);
 export function applyOp(s: ProjectSnapshot, op: EditorOp): OpOutcome {
   switch (op.type) {
-    case 'add-scene': { const r = addScene(s, op); return r.ok ? { ...r, created: r.sceneId } : r; }
-    case 'duplicate-scene': { const r = duplicateScene(s, op.sceneId); return r.ok ? { ...r, created: r.sceneId } : r; }
-    case 'remove-scene': return removeScene(s, op.sceneId);
+    case 'add-scene': { const r = addScene(s, op); return manual(r.ok ? { ...r, created: r.sceneId } : r); }
+    case 'duplicate-scene': { const r = duplicateScene(s, op.sceneId); return manual(r.ok ? { ...r, created: r.sceneId } : r); }
+    case 'remove-scene': return manual(removeScene(s, op.sceneId));
     case 'move-scene': return moveScene(s, op.sceneId, op.toIndex);
-    case 'set-scene-duration': return setSceneDuration(s, op.sceneId, op.durationFrames);
+    case 'set-scene-duration': return manual(setSceneDuration(s, op.sceneId, op.durationFrames));
     case 'update-scene': return updateScene(s, op.sceneId, op.patch);
     case 'materialize-camera': return materializeCamera(s, op.sceneId, op.bounds);
     case 'add-track': { const r = addTrack(s, op.trackType, op.name); return r.ok ? { ...r, created: r.trackId } : r; }

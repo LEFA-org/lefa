@@ -57,7 +57,6 @@ export default {
     const finish = async (title, aspect = /^9:16/) => {
       await sourceContinue(p);
       await p.getByRole('radio', { name: aspect }).check({ force: true });
-      await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       await p.getByLabel('Project name').fill(title);
       await p.getByRole('button', { name: 'Create project' }).click();
       await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/(edit|check\?auto=1)$/, { timeout: 60000 });

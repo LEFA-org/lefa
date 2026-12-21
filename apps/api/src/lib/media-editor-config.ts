@@ -1,5 +1,5 @@
 // Media Lab v2 편집기(MLE01 · MLM03)의 고정값 — 웹도 이 파일을 읽는다 (DB · node 모듈 금지).
-// 장면 길이 한도(최소 0.5 s · 최대 60 s)는 media-scene/schema의 SCENE_LIMITS, 안전영역은 media-scene/text. 여기는 저장 · 화면 값만. TBD = 사람이 정하지 않은 임시값
+// 장면 길이 한도(최소 0.5 s · 최대 media-length-config의 한도)는 media-scene/schema의 SCENE_LIMITS, 안전영역은 media-scene/text. 여기는 저장 · 화면 값만. TBD = 사람이 정하지 않은 임시값
 export const EDITOR_CONFIG = {
   /** 마지막 편집 뒤 이만큼 조용하면 저장한다 (ms). TBD */
   autosaveMs: 1_500,
