@@ -28,8 +28,8 @@ export default {
     }, f);
     const conflict = (page) => page.getByRole('dialog', { name: 'This project changed somewhere else' });
 
-    // 1. 프로젝트: 내 작품 E2E Car · Showcase(Cinematic Reveal) · 9:16 · 20 s
-    await p.goto(`${base}/studio/media/new`);
+    // 1. 프로젝트: 내 작품 E2E Car · Showcase(Cinematic Reveal) · 9:16 · 20 s — 템플릿을 고르지 않은 3D 모델 프로젝트의 기본은 Cinematic Assembly라서, 아래의 장면 이름(Opening · Reveal)이 그대로 맞게 ?template=으로 쇼케이스를 고른다
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
@@ -77,10 +77,10 @@ export default {
     await p.waitForFunction(() => document.querySelectorAll('.lf-mle-preview__safe').length === 1);
     await sideScenes(p).nth(1).click();
     // 템플릿 모습 (이 장면만): 배경 · 카메라 · 전환 — 되돌리기 한 단계
-    await panel.getByLabel('Template look').selectOption('instructions-promo-light');
+    await panel.getByLabel('Template look').selectOption('cinematic-assembly');
     await panel.getByRole('button', { name: 'Apply', exact: true }).click();
-    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Warm paper"]')?.getAttribute('aria-checked') === 'true');
-    expect(await panel.getByLabel('Template look').inputValue() === 'instructions-promo-light', 'the template look is not shown as applied');
+    await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio dark"]')?.getAttribute('aria-checked') === 'true'); // Cinematic Assembly의 배경 (어두운 스튜디오) — 방금 고른 Studio light에서 바뀐다
+    expect(await panel.getByLabel('Template look').inputValue() === 'cinematic-assembly', 'the template look is not shown as applied');
     await p.getByRole('button', { name: 'Undo' }).first().click();
     await p.waitForFunction(() => document.querySelector('[data-testid="panel-scene"] [role="radio"][aria-label="Studio light"]')?.getAttribute('aria-checked') === 'true');
     await saved(p);
@@ -104,14 +104,14 @@ export default {
 
     // 5. 레일 Templates: 프로젝트 템플릿 바꾸기 → 바로 적용(결정 1) → 토스트 Undo (글자 · 길이는 그대로)
     await rail.getByRole('button', { name: 'Templates' }).click();
-    await p.getByTestId('rail-template').filter({ hasText: 'Instructions Promo' }).click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
+    await p.getByTestId('rail-template').filter({ hasText: 'Cinematic Assembly' }).click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' });
     await toast.waitFor();
     const said = await toast.innerText();
     expect(!/Kept:|Changed:|Reset:/.test(said), `the toast says more than the template name (template merge S0): ${said}`);
     await rail.getByRole('button', { name: 'Scenes' }).click();
-    await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[0]?.textContent?.includes('Cover'));
-    expect(JSON.stringify(await names(p)) === JSON.stringify(['Cover', 'Facts', 'Get the instructions']), `after the switch: ${await names(p)}`);
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[0]?.textContent?.includes('Hook'));
+    expect(JSON.stringify(await names(p)) === JSON.stringify(['Hook', 'Assembly', 'Reveal']), `after the switch: ${await names(p)}`);
     await toast.getByRole('button', { name: 'Undo' }).click();
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="side-scene"]')[1]?.textContent?.includes('Big build'));
     expect(JSON.stringify(await names(p)) === JSON.stringify(['Opening', 'Big build', 'Reveal']), `after undo: ${await names(p)}`);

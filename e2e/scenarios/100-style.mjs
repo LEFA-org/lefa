@@ -59,8 +59,8 @@ export default {
       return g;
     };
     const group = async (page) => { const g = await unfoldLook(page); await g.getByRole('group', { name: 'Style', exact: true }).first().waitFor(); return g; };
-    // 1. 프로젝트: E2E Car · Showcase · 16:9 · 10 s → Quick Create
-    await p.goto(`${base}/studio/media/new`);
+    // 1. 프로젝트: E2E Car · Showcase · 16:9 · 10 s → Quick Create. 템플릿을 고르지 않은 3D 모델 프로젝트의 기본은 Cinematic Assembly라서, 아래의 처음 모습(스타일 None · 제안 · 배경 studio_dark)이 그대로 맞게 ?template=으로 쇼케이스를 고른다
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
@@ -125,11 +125,12 @@ await (await group(p)).getByRole('button', { name: /^Playful Build/ }).click();
     expect(await styleNow(p) === 'cinematic-diorama', `after reload the style is ${await styleNow(p)}`);
 
     // 6. 템플릿을 바꿔도 스타일은 남는다 (결정 1 — 바로 적용)
-    await p.getByTestId('tpl-card-instructions-promo-light').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' }).waitFor();
-    await preview(p).and(p.locator('[data-template="instructions-promo-light"]')).waitFor();
+    // 바뀌는 템플릿은 자기 배경이 스타일의 배경(studio_dark)과 다른 것이어야 "스타일의 배경이 남는다"를 본다 — Assembly Preview(studio_light). 예전 Instructions Promo(warm_paper)는 지웠고, Cinematic Assembly는 같은 studio_dark라 이 확인이 되지 않는다
+    await p.getByTestId('tpl-card-assembly-preview').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly Preview' }).waitFor();
+    await preview(p).and(p.locator('[data-template="assembly-preview"]')).waitFor();
     await styleIs(p, 'cinematic-diorama');
-    expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is warm_paper)`);
+    expect(await bg(p) === 'studio_dark', `after the template switch the background is ${await bg(p)} (the template's own is studio_light)`);
     await saved(p);
 
     // 7. 직접 바꾼 배경: 다른 스타일은 먼저 묻는다 → Keep mine이면 배경은 그대로 (Make it yours › Look)
@@ -260,7 +261,7 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
     const sheetDir = process.env.E2E_STYLE_SHEET;
     {
       if (sheetDir) mkdirSync(sheetDir, { recursive: true });
-      await p.goto(`${base}/studio/media/new?source=sample`);
+      await p.goto(`${base}/studio/media/new?source=sample&template=cinematic-reveal`);
       await toSource(h1(p));
       await p.getByRole('radio', { name: /Gingerbread House/ }).first().check({ force: true });
       await sourceContinue(p);

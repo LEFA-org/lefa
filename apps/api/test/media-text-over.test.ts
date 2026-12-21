@@ -16,7 +16,7 @@ const MODELS: Record<string, Bounds> = {
   house: { min: [-75, 0, -75], max: [75, 160, 75] },
   tall: { min: [-30, 0, -30], max: [30, 300, 30] },
 };
-const SLUGS = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview'] as const;
+const SLUGS = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', 'cinematic-assembly'] as const; // 지운 Instructions Promo는 옛 프로젝트가 열릴 때의 모습으로 계속 본다 (Cinematic Assembly로 옮겨 감)
 const ASPECTS = ['9:16', '16:9', '1:1'] as const;
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
 const build = (slug: (typeof SLUGS)[number], aspect: (typeof ASPECTS)[number]) =>

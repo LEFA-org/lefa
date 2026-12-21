@@ -6,7 +6,7 @@ import { MEDIA_ASPECTS } from '../src/lib/media-config';
 import {
   addInstructionsLink, closingLineState, endingLineOf, hasInstructionsLink, instructionsLinkState, removeInstructionsLink, removeText, setEndingLine, setEndingLineShown,
 } from '../src/lib/media-quick';
-import { MEDIA_TEMPLATES, applyTemplate, buildProjectFromTemplate, evaluate, sortedScenes, validateSnapshot, type MediaAspect, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
+import { MEDIA_TEMPLATES, applyTemplate, buildProjectFromTemplate, evaluate, resolveTemplateSlug, retiredTemplateOf, sortedScenes, sourceTemplate, validateSnapshot, type MediaAspect, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
 import { endingLineClip } from '../src/lib/media-scene/closing-line';
 import { creditBand } from '../src/lib/media-scene/credit';
 import { CTA_TRACK, endingSpan } from '../src/lib/media-scene/ending';
@@ -25,9 +25,12 @@ const published = (s = build()) => fitEndingLink({ ...s, work: { ...s.work, link
 const ctaClips = (s: ProjectSnapshot) => s.tracks.filter((t) => t.id === CTA_TRACK).flatMap((t) => t.clips);
 const lastTexts = (s: ProjectSnapshot) => evaluate(s, s.durationFrames - 1)!.overlays.filter((o) => o.kind === 'text');
 
-describe('Instructions Promo: the template keeps its slug, shows the new name and the last scene name', () => {
-  it('is “Instructions Promo” with a “Get the instructions” ending', () => {
-    const t = MEDIA_TEMPLATES.find((x) => x.slug === 'instructions-promo-light')!;
+describe('Instructions Promo is retired: it is no longer listed, opens as Cinematic Assembly, and still rebuilds as it was', () => {
+  it('is not in the list, aliases to Cinematic Assembly, and its old “Get the instructions” ending is rebuilt the same', () => {
+    expect(MEDIA_TEMPLATES.some((x) => (x.slug as string) === 'instructions-promo-light')).toBe(false);
+    expect(resolveTemplateSlug('instructions-promo-light')).toBe('cinematic-assembly');
+    expect(retiredTemplateOf('instructions-promo-light')).toMatchObject({ slug: 'instructions-promo-light', name: 'Instructions Promo', to: 'cinematic-assembly' });
+    const t = sourceTemplate('instructions-promo-light')!;
     expect(t.name).toBe('Instructions Promo');
     expect(t.scenes.at(-1)!.name).toBe('Get the instructions');
     expect(sortedScenes(build().scenes).at(-1)!.name).toBe('Get the instructions');

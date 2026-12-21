@@ -231,10 +231,10 @@ describe('evaluate · 영상 · 템플릿', () => {
   });
   it('템플릿을 바꿔도 보정이 남는다 (이어받기 안전망)', () => {
     const s: ProjectSnapshot = { ...video(), retouch: preset('cool') };
-    const r = applyTemplate(s, 'instructions-promo-light', 'keep-content').snapshot;
+    const r = applyTemplate(s, 'cinematic-assembly', 'keep-content').snapshot;
     expect(r.retouch).toEqual(s.retouch);
     expect(validateSnapshot(r).ok).toBe(true);
-    expect('retouch' in applyTemplate(video(), 'instructions-promo-light', 'keep-content').snapshot).toBe(false);
+    expect('retouch' in applyTemplate(video(), 'cinematic-assembly', 'keep-content').snapshot).toBe(false);
   });
   it('JSON 왕복(저장 · 얼린 스냅샷 · 복제의 파일 id 바꿔 끼우기)에도 값이 같다', () => {
     const s = setRetouchPreset(still(), 'spotlight');

@@ -207,7 +207,7 @@ describe('rules', () => {
     expect(check(still).items.filter((x) => x.rule === 'rhythm').map((x) => x.title)).toEqual(['Scene {n} runs long without text']);
     const quick = oneScene('9:16', [text('t1', { durationFrames: 45 })], 1.5);
     expect(check(quick).items.find((x) => x.rule === 'rhythm')).toMatchObject({ title: 'Scene {n} is short for its text', params: { n: 1, min: 2, have: 1.5 } });
-    expect(rules(build('instructions-promo-light'))).not.toContain('rhythm');
+    expect(rules(build('cinematic-assembly'))).not.toContain('rhythm');
   });
 
   it('lighting jump: a dark scene cut into a light one is advice; matching backgrounds pass', () => {

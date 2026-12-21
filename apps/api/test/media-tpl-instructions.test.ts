@@ -1,10 +1,10 @@
-// Media Lab 템플릿 개편 S13 (순수): Instructions Promo 개편(slug instructions-promo, 화면 이름 Instructions Teaser) — 15초 구성, 있는 정보만 보이는 규칙(조립 단계 · 표지 · 부품 수 · 크기의 있음/없음 조합),
+// Media Lab 템플릿 개편 S13 (순수): Instructions Promo 개편(slug instructions-promo, 화면 이름 Instructions Teaser) — 지금은 지운 템플릿이다 (Cinematic Assembly가 대체, 옛 slug는 그쪽으로 열린다). 옛 프로젝트를 위해 그때 그대로 다시 만드는지를 본다: — 15초 구성, 있는 정보만 보이는 규칙(조립 단계 · 표지 · 부품 수 · 크기의 있음/없음 조합),
 // 실제 단계의 마지막 부분만 조립(앞 단계는 놓여 있고 끝에서 모두 제자리), 끝맺는 문구(기본 · 사람이 쓴 글 · 길이 한도 · 주소 줄과 겹치지 않음), 글자 안전영역, 옛 Instructions Promo는 그대로
 import { describe, expect, it } from 'vitest';
 import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_CTA_PRESETS, INSTRUCTIONS_DEFAULT_CTA } from '../src/lib/media-instructions-config';
 import { ENDING_CONFIG } from '../src/lib/media-direction-config';
 import {
-  MEDIA_TEMPLATES, applyTemplate, checkSnapshot, textModelOverlaps, buildProjectFromTemplate, buildSlice, evaluate, findTemplate, instructionsCta, instructionsPlan, listedTemplates, modelInfoOf, secondsToFrames, sortedScenes, templateMetaOf, validateSnapshot,
+  MEDIA_TEMPLATES, applyTemplate, checkSnapshot, textModelOverlaps, buildProjectFromTemplate, buildSlice, evaluate, findTemplate, instructionsCta, instructionsPlan, listedTemplates, modelInfoOf, resolveTemplateSlug, retiredTemplateOf, secondsToFrames, sortedScenes, sourceTemplate, templateMetaOf, validateSnapshot,
   type InstructionsFacts, type InstructionsRole, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { applyAtmosphere } from '../src/lib/media-scene/look-motion';
@@ -39,9 +39,10 @@ const sec = (s: ProjectSnapshot) => sortedScenes(s.scenes).map((x) => Math.round
 const textClips = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips);
 const textsAt = (s: ProjectSnapshot, f: number, m: ModelInfo | null = PLAIN) => evaluate(s, f, ctxOf(m))!.overlays.filter((o) => o.kind === 'text').map((o) => o.text);
 
-describe('Instructions Promo (new): the template', () => {
+describe('Instructions Teaser (retired): the template as old projects rebuild it', () => {
   it('is a 15 s v3 template of the instructions purpose, six summarized sections, the model as its one hard need — and Mood / Feel / sound defaults', () => {
-    const t = findTemplate(SLUG)!; const meta = templateMetaOf(t);
+    const t = sourceTemplate(SLUG)!; const meta = templateMetaOf(t); // 지운 템플릿의 정의 그대로
+    expect(t.slug).toBe(SLUG);
     expect(t.durationS).toBe(15); expect(t.scenes).toHaveLength(6); expect(t.scenes.reduce((n, x) => n + x.seconds, 0)).toBeCloseTo(15, 6);
     expect(t.purpose).toBe('instructions'); expect(t.listed).toBe('v3'); expect(t.modelInfo).toBe(true);
     expect(t.needs.filter((n) => !n.optional).map((n) => n.kind)).toEqual(['model']);
@@ -51,11 +52,18 @@ describe('Instructions Promo (new): the template', () => {
     expect(t.name).not.toContain('Instructions Promo');
   });
 
-  it('is listed only with the V3 switch, after the old template (which keeps its slug, 20 s and three scenes)', () => {
-    expect(listedTemplates({ v3: true }).map((x) => x.slug)).toContain(SLUG);
+  it('is retired: listed neither with the V3 switch nor without it, opens as Cinematic Assembly — and the old Instructions Promo (slug, 20 s, three scenes) rebuilds as it was', () => {
+    expect(listedTemplates({ v3: true }).map((x) => x.slug)).not.toContain(SLUG);
     const off = listedTemplates({ v3: false }).map((x) => x.slug);
     expect(off).not.toContain(SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3').map((x) => x.slug));
-    const old = findTemplate('instructions-promo-light')!;
+    expect(MEDIA_TEMPLATES.some((x) => (x.slug as string) === SLUG || (x.slug as string) === 'instructions-promo-light')).toBe(false);
+    for (const gone of [SLUG, 'instructions-promo-light']) {
+      expect(resolveTemplateSlug(gone), gone).toBe('cinematic-assembly');
+      expect(findTemplate(gone)?.name, gone).toBe('Cinematic Assembly');
+      expect(retiredTemplateOf(gone), gone).toMatchObject({ slug: gone, to: 'cinematic-assembly' });
+    }
+    expect(retiredTemplateOf(SLUG)).toMatchObject({ name: 'Instructions Teaser' });
+    const old = sourceTemplate('instructions-promo-light')!;
     expect([old.name, old.durationS, old.scenes.length]).toEqual(['Instructions Promo', 20, 3]);
     const s = buildProjectFromTemplate('instructions-promo-light', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'T', creator: 'C', partCount: 10 }).snapshot;
     expect(s.templateSlug).toBe('instructions-promo-light'); expect(s.durationFrames).toBe(20 * FPS); expect(s.scenes).toHaveLength(3);
@@ -264,18 +272,19 @@ describe('Instructions Promo: Mood, Feel and switching', () => {
     expect(textClips(r.snapshot).filter((c) => c.textStyle?.color === '#ff8800')).toHaveLength(1);
   });
 
-  it('switching from Cinematic Showcase takes the 15 s, keeps your own text and the work info; switching back works', () => {
+  it('switching from Cinematic Showcase to the template that replaces it keeps your own text and the work info, takes its own length; switching back works', () => {
     const from = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 120, model: STEPS, hasBuildSteps: true }).snapshot;
-    const r = previewTemplateSwitchStyled(from, SLUG, { hasBuildSteps: true, model: STEPS });
-    expect(r.snapshot.templateSlug).toBe(SLUG); expect(r.snapshot.durationFrames).toBe(450); expect(r.snapshot.work.title).toBe('Gingerbread House');
+    const TO = 'cinematic-assembly' as const;
+    const fresh = buildProjectFromTemplate(TO, { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 120, model: STEPS, hasBuildSteps: true }).snapshot;
+    const r = previewTemplateSwitchStyled(from, TO, { hasBuildSteps: true, model: STEPS });
+    expect(r.snapshot.templateSlug).toBe(TO); expect(r.snapshot.durationFrames).toBe(fresh.durationFrames); expect(r.snapshot.work.title).toBe('Gingerbread House'); // 길이는 모델이 정한다 (15초 같은 고정 길이가 아니다)
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     const back = previewTemplateSwitchStyled(r.snapshot, 'cinematic-reveal', { hasBuildSteps: true, model: STEPS });
     expect(back.snapshot.templateSlug).toBe('cinematic-reveal'); expect(validateSnapshot(back.snapshot).ok).toBe(true);
     const titles = (x: ProjectSnapshot) => textClips(x).filter((c) => c.text?.binding === 'title').length;
     expect(titles(back.snapshot)).toBe(titles(from)); // 돌아와도 제목이 늘지 않는다 (처음 만든 것과 같은 수)
-    expect(titles(r.snapshot)).toBe(titles(build({ model: STEPS })));
-    // 사람이 쓴 엔딩 문구는 새 엔딩에 남는다
-    const own = applyTemplate(from, SLUG, 'keep-content', { hasBuildSteps: true, model: STEPS });
-    expect(own.snapshot.templateSlug).toBe(SLUG);
+    expect(titles(r.snapshot)).toBe(titles(fresh));
+    const own = applyTemplate(from, TO, 'keep-content', { hasBuildSteps: true, model: STEPS });
+    expect(own.snapshot.templateSlug).toBe(TO);
   });
 });

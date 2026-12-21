@@ -37,7 +37,8 @@ describe.skipIf(!url)('media lab v2 model version switch', () => {
   };
   const switchTo = (id: string, rev: string, revision: number, as: Who = who.a, restore?: unknown) =>
     rpc('media-model-versions', 'switchMediaProjectModel', restore === undefined ? [id, rev, revision] : [id, rev, revision, restore], as);
-  const create = async (workId: string) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Reel' }], who.a)).data as { id: string };
+  // 모델 버전 바꾸기(없어진 부품이 장면 · 하이라이트에서 빠지는 것)를 보는 파일이라 템플릿을 Cinematic Showcase로 고정한다 (모델이 있는 작품의 기본 Cinematic Assembly는 조립 박자 트랙이 부품마다 따로 있어 빠지는 목록이 다르다)
+  const create = async (workId: string) => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Reel', template: 'cinematic_reveal' }], who.a)).data as { id: string };
   const row = async (id: string) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!;
   const modelRows = async (id: string) => (await db.select().from(t.mediaProjectAssets).where(o.and(o.eq(t.mediaProjectAssets.projectId, id), o.eq(t.mediaProjectAssets.kind, 'model'))))
     .sort((x, y) => x.position - y.position);

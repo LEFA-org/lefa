@@ -1,4 +1,4 @@
-// 재생 부드러움 측정 (smooth-motion): 실제 편집기(Template 모드 미리보기)에서 Assembly Preview · Instructions Promo를 처음부터 끝까지 재생하며
+// 재생 부드러움 측정 (smooth-motion): 실제 편집기(Template 모드 미리보기)에서 Assembly Preview · Cinematic Assembly(예전 Instructions Promo 자리)를 처음부터 끝까지 재생하며
 //   rAF 간격 · 화면에 실제로 올라간 프레임 번호(data-frame — 시계로 맞추니 느리면 번호가 건너뛴다) · long task · (--profile) 메인 스레드 JS 시간을 잰다.
 // 헤드리스 Chromium은 GPU 없이 소프트웨어 GL(SwiftShader)로 그리므로 절대값은 느리다 — 앞 · 뒤 비교용이고 숫자에 GL 렌더러를 남긴다. 카메라 · 조립이 계단식인지는 scripts/media-motion-measure.mts (evaluate()만).
 //   E2E_DB_NAME=lefa_e2e_<이름> E2E_API_PORT=… E2E_WEB_PORT=… E2E_RUN=scripts/media-motion-play.mjs node scripts/e2e-isolated.mjs [--tag before] [--profile] [--works "Sample Car,Gingerbread House"]
@@ -14,7 +14,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : pr
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const tag = arg('--tag', 'run');
 const works = (arg('--works', 'Sample Car,Gingerbread House')).split(',');
-const slugs = (arg('--templates', 'assembly-preview,instructions-promo-light')).split(',');
+const slugs = (arg('--templates', 'assembly-preview,cinematic-assembly')).split(',');
 const profile = process.argv.includes('--profile');
 const out = join(root, '.perf'); mkdirSync(out, { recursive: true });
 

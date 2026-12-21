@@ -104,12 +104,12 @@ describe.skipIf(!url)('director templates make real projects', () => {
     }
   });
 
-  it('refuses an unknown template; no template means Cinematic Reveal', async () => {
+  it('refuses an unknown template; no template means Cinematic Assembly for a work with a 3D model', async () => {
     expect(await create('nope')).toMatchObject({ error: 'That template isn’t available.' });
     expect(await create('showcase')).toMatchObject({ error: 'That template isn’t available.' }); // a purpose is not a template
     const { id } = await create(undefined);
     const [row] = await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id!));
-    expect(row!.template).toBe('cinematic_reveal');
+    expect(row!.template).toBe('cinematic_assembly'); // 모델이 있는 작품의 기본 템플릿 (사진만인 프로젝트는 Cinematic Reveal — media-projects.int)
     expect(((await load('studio-media-project-quick', id!, who.a)).data.snapshot as ProjectSnapshot).direction).toBeUndefined();
   });
 

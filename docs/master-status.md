@@ -369,7 +369,7 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 
 | 항목 | 상태 | 내용 |
 |---|---|---|
-| 이름 | Done | "Instructions Promo Light" → "Instructions Promo"(slug `instructions-promo-light` 그대로), 카드 한 줄 "Cover, facts, instructions link", 마지막 장면 "Get the instructions" |
+| 이름 | Retired | "Instructions Promo Light" → "Instructions Promo"(slug `instructions-promo-light` 그대로), 카드 한 줄 "Cover, facts, instructions link", 마지막 장면 "Get the instructions". **Cinematic Assembly로 대체했다**(아래 새 절) — 이 템플릿과 S13의 Instructions Teaser(`instructions-promo`)는 갤러리 · 공개 화면 · 등록부에서 빠졌고, 옛 주소 · 저장된 프로젝트 · API의 옛 slug는 별칭(`TEMPLATE_ALIASES`)으로 `cinematic-assembly`로 열린다(옛 프로젝트는 저장된 장면 그대로). 끝 글(Closing line)과 "Add my instructions link"는 템플릿과 상관없이 엔딩이 있는 모든 템플릿의 기능이라 그대로다 |
 | 끝 글 = 보통 글 항목 | Done | Words › Closing line이 접히지 않는 목록 항목(이름 · `n / 80` · 스위치 · 칸). 스위치를 끄면 미리보기에서 지운 것과 같다(`setEndingLineShown` = `removeText`) |
 | Add my instructions link | Done | 칸에 "Instructions: <작품 주소>"(work.link — 공개한 내 작품만, 호스트는 설정). 쓴 글이 있으면 뒤에 붙인다. "Link added" + Remove the link. 비공개 · 샘플 · 올린 모델 · 사진만은 꺼지고 까닭. 새 저장값 없음(장면 JSON의 글자 하나) |
 | 미리보기에서 고치기 | Done | 끝 글을 누르면 도구 줄에 이름 · 고치기(Words 칸으로) · 위로 · 아래로(한 줄씩) · 원래 자리로 · 지우기. 폰은 Words 시트의 "This line in the video" 위로 · 아래로 · 지우기 |
@@ -408,6 +408,20 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 볼륨 선 편집 | Done | 타임라인 음악 줄의 흰 선 · 점(끌기 · 두 번 눌러 더하기 · ↑↓←→ · Delete) · 페이드 손잡이(끌기 · ←/→) · 읽기값 · 끌기 전 선 · 비트 붙기(Alt로 끔). 패널 Volume shape(점 목록 · 시간 · 크기 · Add at playhead · Flatten) · 페이드 프리셋 None · Short 1초 · Long 3초. 폰은 시트의 112px 막대 + 스테퍼 |
 | 자동 줄이기 | 안 함 | 영상에 사람 목소리가 없어 줄일 대상이 없다(설계 §3). 음성 해설이 생길 때 같이 설계 |
 | 남은 것 | Human | 글자 · 요소 키프레임과 조립 속도 곡선(2차, 설계 없음) · 단축키 시트에 새 키 · 새 효과 이름과 개수 · 파형 저장 여부(큰 파일이 느릴 때) |
+
+## Media Lab Cinematic Assembly (2026-12-21) — 브랜치 `cinematic-assembly` (주인의 큰 Media Lab 스펙 P0, 아직 배포 안 함)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 새 템플릿 | Done | slug `cinematic-assembly`(열 값 `cinematic_assembly`), 카드 이름 "Cinematic Assembly", 한 줄 "Parts appear, light up and snap together.". 갤러리 · 공개 화면 · 등록부의 **맨 앞**이고 V3 플래그와 상관없이 보인다. 3D 모델이 있는 새 프로젝트의 기본 템플릿(`DEFAULT_MODEL_TEMPLATE` — 작품 · 올린 모델 · 샘플). 사진만인 프로젝트는 그대로 Cinematic Showcase. 순서: Cinematic Assembly · Cinematic Showcase · Model Tour · Assembly Preview · (V3) Exploded View · Infinite Loop · Satisfying Build · Build Story · Cinematic · Detail Edit |
+| 대체한 것 | Done | Instructions Promo(`instructions-promo-light`, 1:1 · 20초 · warm paper)와 Instructions Teaser(`instructions-promo`, 15초, V3)를 지웠다. 옛 slug · 주소(`?template=instructions-promo-light`) · API는 `resolveTemplateSlug`로 Cinematic Assembly를 연다. 공개 목록은 이제 4종(V3 켬 10종), "Instructions" 목적에는 템플릿이 없다 |
+| 장면 · 길이 | Done | Hook(완성 모델의 한 부분을 가까이) · Assembly · Reveal(물러나며 완성 모델 + 내 이름, 엔딩 카드). 길이는 **모델이 정한다**(`casLengths` — 자동 · 목표 길이 · 모든 부품 개별, 마법사에서 고른 초가 아니다). 기본 배경 `studio_dark` · 조명 dramatic. 효과음 기본 꺼짐 |
+| 개별 부품 하이라이트 | Done | 조립 트랙의 `spotlight`(선택 필드 — dim · strength · lead · hold): 지금 날아오는 부품만 밝고 나머지는 어두워진다. Make it yours › Motion의 "Part highlight"(Subtle · Normal · Strong)가 세기를 정하고 고른 값만 `direction.motion.spotlight`에 남는다 |
+| 카메라가 조립을 따라감 | Done | `cameraTrack.options.shots`(선택 필드 — 구도 계획: 부품 묶음 상자 · 방위 · 높이 · 채움 · 이동 프레임). 구도는 가려지지 않고 모델 밖에 서게 정하고, 중요한 순간에만 가까운 구도. "Camera distance"(Normal · Near)는 `direction.motion.camera` |
+| 오버슈트 없는 비행 | Done | 부품이 자리를 지나치지 않고 expo/quint-out으로 제자리에 딱 맞물린다. 어느 방향도 막힌 부품은 날아오지 않고 제자리에서 나타난다 |
+| 설정 | TBD | 모든 숫자(길이 · 구도 · 비행 · 하이라이트 · 박자)는 `apps/api/src/lib/media-cinematic-assembly-config.ts` 한 곳, 전부 임시값(TBD) — 눈으로 맞출 것 |
+| 테스트 | 진행 중 | API 단위 · 통합 테스트는 코드와 함께 갱신 중. E2E 65 · 66 · 69 · 72 · 82 · 85 · 100 · 112 · 113 · 116 · 143 · 144 · 145 · 151 · 174 · 189를 새 slug로 옮겼다(189는 Instructions Teaser 대신 Cinematic Assembly를 본다). 옮긴 E2E는 아직 한 번도 돌려 보지 않았다(주인이 돌린다) — 전체 E2E도 아직이다 |
+| 남은 것 | 안 함 | **P1**: Exploded Assembly · Dynamic Assembly(레지스트리의 2 · 3번 자리에 한 줄씩), 템플릿을 고르기 전 미리보기. 배포 안 함(운영 서버는 그대로) |
 
 ## 테스트 기반 (0단계에서 바꾼 것)
 

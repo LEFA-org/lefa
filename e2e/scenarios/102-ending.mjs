@@ -96,7 +96,7 @@ export default {
     };
 
     // 1. 프로젝트: E2E Car · Showcase · 9:16 · 20 s → Quick Create (모델을 다 불러온 뒤)
-    await p.goto(`${base}/studio/media/new`);
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
@@ -255,7 +255,7 @@ export default {
     const flat = `${artifacts}/E2E No Steps ${RUN}.ldr`;
     // 변환기는 낱말 STEP이 든 메타 줄(주석 포함)을 모두 단계로 센다 — 그런 줄을 다 뺀다
     await writeFile(flat, (await readFile(model, 'utf8')).split(/\r?\n/).filter((l) => !/^\s*0\b.*\b(step|rotstep)\b/i.test(l)).join('\n'));
-    await p.goto(`${base}/studio/media/new`);
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /Upload a model/ }).check({ force: true });
     await p.getByTestId('mv2-model-input').setInputFiles(flat);

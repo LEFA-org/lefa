@@ -10,19 +10,25 @@ describe('media project input', () => {
     expect(cleanCreate({ ...base, template: 'cinematic', duration: 17 })).toEqual({ error: 'Choose a length.' });
     expect(cleanCreate({ ...base, template: 'cinematic', duration: 30 })).toMatchObject({ ok: true, input: { durationS: 30 } });
   });
-  it('keeps only known values and starts from Cinematic Showcase unless a known template is given', () => {
-    expect(cleanCreate(base)).toEqual({ ok: true, input: { kind: 'video', source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
+  it('keeps only known values and starts from Cinematic Showcase unless a known template is given (a project with a 3D model that asked for none starts from Cinematic Assembly)', () => {
+    expect(cleanCreate(base)).toEqual({ ok: true, input: { kind: 'video', source: 'work', workId: base.workId, sampleId: null, template: 'cinematic_reveal', templateAsked: false, aspect: '9:16', durationS: 20, title: 'Reel', brandId: null } });
     // "Use a saved kit" (ML-105): 프리셋 id만 (없으면 null, 모양이 틀리면 거절)
     expect(cleanCreate({ ...base, brandId: base.workId })).toMatchObject({ ok: true, input: { brandId: base.workId } });
     expect(cleanCreate({ ...base, brandId: 'abc' })).toHaveProperty('error');
     expect(cleanCreate({ ...base, aspect: '4:5', duration: 30 })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal', aspect: '4:5', durationS: 30 } });
     // 템플릿은 slug로 바로 (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피). 목적(purpose)은 더 이상 받지 않는다
-    for (const template of ['instructions_promo_light', 'blank', 'hero_reveal', 'assembly_preview'])
-      expect(cleanCreate({ ...base, template })).toMatchObject({ ok: true, input: { template } });
+    for (const template of ['cinematic_assembly', 'blank', 'hero_reveal', 'assembly_preview'])
+      expect(cleanCreate({ ...base, template })).toMatchObject({ ok: true, input: { template, templateAsked: true } });
+    // 지운 설명서 홍보 둘(Instructions Promo · Instructions Teaser)의 옛 주소는 Cinematic Assembly로 만든다
+    for (const template of ['instructions_promo_light', 'instructions_promo', 'instructions-promo-light', 'instructions-promo'])
+      expect(cleanCreate({ ...base, template })).toMatchObject({ ok: true, input: { template: 'cinematic_assembly', templateAsked: true } });
     // 지운 템플릿의 옛 "Use template" 주소(밑줄형 · 하이픈형)는 옮겨 간 쇼케이스로 만든다 (템플릿 통합 A)
     for (const template of ['satisfying_build', 'technical_showcase_light', 'satisfying-build', 'technical-showcase-light'])
       expect(cleanCreate({ ...base, template })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
-    expect(cleanCreate({ ...base, template: null })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
+    expect(cleanCreate({ ...base, template: null })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal', templateAsked: false } });
+    // 모델 파일로 시작하거나 샘플로 시작하면 템플릿을 고르지 않았을 때 Cinematic Assembly (작품에서 시작한 프로젝트는 createProject가 모델이 있을 때 같은 것으로 — media-projects.int)
+    for (const source of ['upload', 'sample']) expect(cleanCreate({ ...base, source, ...(source === 'sample' ? { sampleId: base.workId } : {}) })).toMatchObject({ ok: true, input: { template: 'cinematic_assembly', templateAsked: false } });
+    expect(cleanCreate({ ...base, source: 'photos' })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } }); // 사진만은 그대로 쇼케이스
     expect(cleanCreate({ ...base, source: 'photos', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'photos', workId: null } });
     // 모델 파일로 시작 (Upload a model) — 작품 id는 버린다 (파일은 서버가 따로 받는다)
     expect(cleanCreate({ ...base, source: 'upload', workId: base.workId })).toMatchObject({ ok: true, input: { source: 'upload', workId: null, sampleId: null } });
@@ -33,7 +39,7 @@ describe('media project input', () => {
     for (const kind of ['carousel', '', 'IMAGE', 1, {}]) expect(cleanCreate({ ...base, kind })).toHaveProperty('error'); // 모르는 값은 video로 바꾸지 않는다
     expect(cleanCreate({ ...base, kind: 'video', duration: undefined })).toHaveProperty('error'); // 영상은 길이가 필요하다
     const { duration: _d, ...noLength } = base;
-    expect(cleanCreate({ ...noLength, kind: 'image', aspect: '4:5' })).toEqual({ ok: true, input: { kind: 'image', source: 'work', workId: base.workId, sampleId: null, template: 'blank', aspect: '4:5', durationS: STILL_SECONDS, title: 'Reel', brandId: null } });
+    expect(cleanCreate({ ...noLength, kind: 'image', aspect: '4:5' })).toEqual({ ok: true, input: { kind: 'image', source: 'work', workId: base.workId, sampleId: null, template: 'blank', templateAsked: false, aspect: '4:5', durationS: STILL_SECONDS, title: 'Reel', brandId: null } });
     // 이미지는 길이를 받지 않고 (보내도 쓰지 않는다) 템플릿은 blank 고정, Build Log는 영상 전용
     expect(cleanCreate({ ...base, kind: 'image', duration: 30, template: 'hero_reveal', buildLog: 'all' })).toMatchObject({ ok: true, input: { kind: 'image', durationS: STILL_SECONDS, template: 'blank' } });
     expect(cleanCreate({ ...base, kind: 'image', buildLog: 'all' })).not.toHaveProperty('input.buildLog');
@@ -47,6 +53,7 @@ describe('media project input', () => {
     expect(old('blank')).toMatchObject({ ok: true, input: { template: 'blank' } });
     expect(old('technical')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
     expect(old('showcase')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
+    expect(old('instructions')).toMatchObject({ ok: true, input: { template: 'cinematic_assembly' } }); // 설명서 홍보 목적은 Cinematic Assembly로 옮겨 갔다
     expect(old('build', 'hero_reveal')).toMatchObject({ ok: true, input: { template: 'hero_reveal' } });
     expect(old('ad')).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } }); // 모르는 목적은 기본 템플릿 (예전에도 목적 없이는 만들 수 없었지만 새 화면은 목적을 보내지 않는다)
     expect(old('build', 'nope')).toHaveProperty('error');
@@ -80,7 +87,8 @@ describe('media project input', () => {
     for (const bad of [undefined, '', '  ', 'x'.repeat(21), 3]) expect(copyTitle('Reel', bad)).toBe('Reel (copy)');
     expect(copyTitle('x'.repeat(TITLE_MAX), ' (사본)').endsWith('… (사본)')).toBe(true);
     const long = copyTitle('x'.repeat(TITLE_MAX)); expect(long.length).toBe(TITLE_MAX); expect(long.endsWith('… (copy)')).toBe(true);
-    expect(templateOf('instructions_promo_light')).toMatchObject({ purpose: 'instructions', name: 'Instructions Promo' });
+    // 지운 설명서 홍보 둘은 옮겨 간 Cinematic Assembly
+    for (const old of ['instructions_promo_light', 'instructions_promo']) expect(templateOf(old)).toMatchObject({ purpose: 'build', slug: 'cinematic_assembly', name: 'Cinematic Assembly' });
     // 지운 템플릿은 옮겨 간 쇼케이스 (빈 프로젝트가 되지 않는다)
     for (const old of ['satisfying_build', 'technical_showcase_light']) expect(templateOf(old)).toMatchObject({ purpose: 'showcase', slug: 'cinematic_reveal', name: 'Cinematic Showcase' });
     expect(templateOf('unknown')).toMatchObject({ purpose: 'blank' });

@@ -71,7 +71,7 @@ describe.skipIf(!url)('media lab funnel events', () => {
       const since = await last(who.a);
       const p = await create(who.a, 'Funnel reel');
       expect(p).toMatchObject({ ok: true });
-      expect(await kinds(who.a, since)).toEqual([['media_project_created', 'work'], ['template_applied', 'cinematic_reveal'], ['asset_imported', 'model']]);
+      expect(await kinds(who.a, since)).toEqual([['media_project_created', 'work'], ['template_applied', 'cinematic_assembly'], ['asset_imported', 'model']]);
       for (const e of (await events(who.a)).filter((x) => x.id > since)) expect(e).toMatchObject({ targetKind: 'media_project', targetId: p.id, ownerId: who.a.id, client: null, linkId: null });
     });
 
@@ -97,10 +97,10 @@ describe.skipIf(!url)('media lab funnel events', () => {
       const since = await last(who.a);
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, ed.snapshot, ed.revision], who.a)).toMatchObject({ ok: true, revision: 2 });
       expect(await kinds(who.a, since)).toEqual([]); // 같은 템플릿 그대로
-      const switched = applyTemplate(ed.snapshot, 'instructions-promo-light', 'keep-content').snapshot;
+      const switched = applyTemplate(ed.snapshot, 'cinematic-reveal', 'keep-content').snapshot;
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, switched, 2], who.a)).toMatchObject({ ok: true, revision: 3 });
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, switched, 3], who.a)).toMatchObject({ ok: true, revision: 4 });
-      expect(await kinds(who.a, since)).toEqual([['template_applied', 'instructions_promo_light']]);
+      expect(await kinds(who.a, since)).toEqual([['template_applied', 'cinematic_reveal']]);
       // 충돌한 저장(옛 revision)은 바뀐 것이 없다
       expect(await rpc('media-project-save', 'saveMediaProjectSnapshot', [p.id, ed.snapshot, 2], who.a)).toMatchObject({ ok: false, code: 'conflict' });
       expect(await kinds(who.a, since)).toHaveLength(1);

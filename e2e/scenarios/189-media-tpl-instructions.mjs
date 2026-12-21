@@ -1,9 +1,13 @@
-// Media Lab 템플릿 개편 S13 · Instructions Promo — 카드 이름은 "Instructions Teaser" (MEDIA_TEMPLATES_V3): 샘플 3D 모델 프로젝트 → 갤러리에서 고르면 15초 · 장면은 Hero로 시작해 "Get the instructions"로 끝남 →
-// 있는 정보만 보인다(샘플 모델은 표지 사진이 없다 → Cover 장면이 없고 클로즈업이 대신하며, Build 장면은 조립 단계가 있을 때만 있고 그 안의 조립 트랙은 실제 단계(step:N)만 가리킨다) →
-// Make it yours › Text › Closing line의 "Quick lines" 칩이 끝맺는 문구(Get the instructions · Build it yourself · Available on Rebrickable · Free instructions available · Link in bio)를 바꾼다 →
-// Mood 셋(Midnight · Pure · Motorsport)이 배경을 바꾼다 → 끝까지 내보내기(영상 15초 + 크레딧 카드 · 소리 트랙 없음 — 효과음 기본 꺼짐) → axe(다크 · 라이트) · 휴대폰 390px(가로 스크롤 없음 · 44px).
+// Media Lab 템플릿 개편 S13 → Cinematic Assembly — 이 파일은 예전에 Instructions Promo(카드 이름 Instructions Teaser, 15초 · Hero로 시작 · "Get the instructions"로 끝 · Quick lines 칩 · Mood 셋)를 봤다.
+// 그 템플릿은 지웠고(설명서 홍보 둘 모두 Cinematic Assembly로 대체 — 옛 slug는 별칭), 설명서 링크 끝 글은 145가 Cinematic Assembly의 끝 글로 본다. 그래서 이 시나리오는 같은 틀(샘플 3D 모델 프로젝트 → 갤러리 카드 → 장면 · 저장 모습 ·
+// 끝까지 내보내기 · axe · 휴대폰 390px)로 새 템플릿을 본다: 샘플 3D 모델 프로젝트는 템플릿을 고르지 않아도 Cinematic Assembly로 열리고(갤러리 맨 앞 · 고른 카드) →
+// 갤러리에서 쇼케이스로 갔다가 카드로 다시 고르면 장면은 Hook · Assembly · Reveal 셋이고 길이는 모델이 정하며(장면 길이의 합 = 프로젝트 길이) →
+// Assembly 장면은 부품마다 개별 하이라이트(조립 트랙의 spotlight)와 조립을 따라가는 카메라 구도(cameraTrack.options.shots)를 가진다 → 장면마다 그림이 다르다 →
+// Make it yours › Motion의 Part highlight(Subtle · Strong)가 하이라이트 세기를, Camera distance(Near)가 구도의 채움을 바꾸고 고른 값만 direction.motion에 남는다 →
+// 옛 주소 ?template=instructions-promo(지운 Instructions Teaser)는 Cinematic Assembly로 열린다 → 끝까지 내보내기(영상 길이 = 프로젝트 길이 + 크레딧 카드 · 소리 트랙 없음 — 효과음 기본 꺼짐) →
+// axe(다크 · 라이트) · 휴대폰 390px(가로 스크롤 없음 · 44px · Motion 시트의 Part highlight · Camera distance).
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)으로 돈다. 3D 샘플 모델이 필요하다(e2e:isolated가 LITOR_PACK_BIN으로 시드한다).
-// 꺼진 모습(MEDIA_TEMPLATES_V3 꺼짐)은 별도 서버가 필요해 API 단위 테스트(media-tpl-instructions)가 잠근다
+// Cinematic Assembly는 MEDIA_TEMPLATES_V3와 상관없이 열리지만, 이 시나리오가 보는 Make it yours › Motion 묶음은 새 화면(V3) 것이라 꺼진 실행(E2E_TPL_V3=0)에서는 건너뛴다 — 꺼진 모습은 API 단위 테스트가 잠근다
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -14,19 +18,20 @@ import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 import { exportReady, exportSettled, openExport, startExport } from '../export-panel.mjs';
 import { findSmallTargets, toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
-const SLUG = 'instructions-promo';
+const SLUG = 'cinematic-assembly';
+const RETIRED = 'instructions-promo'; // 지운 Instructions Teaser — 옛 주소 · 옛 프로젝트는 Cinematic Assembly로 잇는다
 export default {
-  name: 'Media Lab Instructions Teaser: the gallery card makes a 15 s project that starts with the Hero and ends with the instructions line, only information that exists is shown (no cover photo → no Cover scene), the Quick lines chips change the closing line, the Moods change the look, the export ends with a 15 s video (no sound track — effects are off by default), phone 390px',
+  name: 'Media Lab Cinematic Assembly (replaces Instructions Teaser): a 3D model project opens on it, three scenes Hook / Assembly / Reveal with the length set by the model, per-part highlights and a camera that follows the assembly, Part highlight and Camera distance change them, the old Instructions Teaser address opens it, the export ends with the model-set length (no sound track — effects are off by default), phone 390px',
   tags: ['media', 'studio', 'a11y', 'mobile', 'tplv3'],
   async run({ b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0' || process.env.E2E_TPL_V3 === '0') return; // 꺼진 모습은 API 단위 테스트
     const sqlRun = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
-    const stamp = Date.now(); const handle = `e2e_promo_${stamp.toString(36)}`;
+    const stamp = Date.now(); const handle = `e2e_cas_${stamp.toString(36)}`;
     const cookie = randomBytes(24).toString('base64url');
-    sqlRun(`with u as (insert into users (email, password_hash, email_verified_at) values ('e2e-promo-${stamp}@lefa.local', 'x', now()) returning id),
-      pr as (insert into profiles (user_id, display_name, handle) select id, 'Promo Maker', '${handle}' from u returning user_id),
+    sqlRun(`with u as (insert into users (email, password_hash, email_verified_at) values ('e2e-cas-${stamp}@lefa.local', 'x', now()) returning id),
+      pr as (insert into profiles (user_id, display_name, handle) select id, 'Assembly Maker', '${handle}' from u returning user_id),
       en as (insert into entitlements (user_id, kind, "limit", period, source, starts_at, ends_at, note)
-        select user_id, k, 500, 'once', 'grant', now() - interval '1 minute', null, 'e2e: the promo scenario starts an export' from pr, (values ('media_video_monthly'), ('media_image_monthly')) v(k) returning user_id),
+        select user_id, k, 500, 'once', 'grant', now() - interval '1 minute', null, 'e2e: the Cinematic Assembly scenario starts an export' from pr, (values ('media_video_monthly'), ('media_image_monthly')) v(k) returning user_id),
       s as (insert into sessions (id, user_id, expires_at) select '${createHash('sha256').update(cookie).digest('hex')}', user_id, now() + interval '2 hours' from pr returning user_id)
       select user_id from s`);
     const open = async (theme, viewport, extra = {}) => {
@@ -76,8 +81,8 @@ export default {
     mkdirSync(artifacts, { recursive: true });
 
     /** 샘플 3D 모델 · 9:16 프로젝트를 만들고 편집기 안에서 모델이 뜰 때까지 기다린다 (프로젝트 id) */
-    const makeProject = async (name) => {
-      await p.goto(`${base}/studio/media/new`);
+    const makeProject = async (name, query = '') => {
+      await p.goto(`${base}/studio/media/new${query}`);
       await toSource(h1(p)); await p.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 30000 }); await skipTour(p);
       const sampleCard = p.locator('label.lf-mwiz__card', { hasText: 'Try a sample' });
       if (!await sampleCard.count()) throw new Error('189: this database has no sample model — seed it with LITOR_PACK_BIN');
@@ -95,85 +100,75 @@ export default {
       await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }).catch(() => undefined);
       return id;
     };
-    const closingBox = (page) => page.getByTestId('mi-closing-line');
-    const unfoldWords = async (page) => {
-      const t = page.getByTestId('mi-words-toggle');
-      if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
-      await closingBox(page).waitFor({ timeout: 15000 });
-    };
     const savedState = (page) => page.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
-    const pickPromo = async (page) => {
-      const c = card(page, SLUG);
-      expect(await c.count() === 1, 'the Instructions Teaser card is not in the gallery (is MEDIA_TEMPLATES_V3 on?)');
-      expect((await c.innerText()).includes('Instructions Teaser'), `the card text: ${await c.innerText()}`);
+    const pick = async (page, slug, name) => {
+      const c = card(page, slug);
+      expect(await c.count() === 1, `the ${name} card is not in the gallery`);
+      expect((await c.innerText()).includes(name), `the card text: ${await c.innerText()}`);
       await c.scrollIntoViewIfNeeded(); await c.click();
-      await page.locator(`[data-testid=quick-preview][data-template="${SLUG}"]`).waitFor({ timeout: 30000 });
+      await page.locator(`[data-testid=quick-preview][data-template="${slug}"]`).waitFor({ timeout: 30000 });
     };
+    /** 조립 트랙들 (모든 장면) */
+    const assembleOf = (snap) => snap.scenes.flatMap((x) => x.animationTracks ?? []).filter((a) => a.kind === 'assemble');
+    const strengthOf = (snap) => Math.max(0, ...assembleOf(snap).map((a) => a.spotlight?.strength ?? 0));
+    const shotsOf = (snap) => snap.scenes.flatMap((x) => x.cameraTrack?.options?.shots ?? []);
+    const meanFill = (snap) => { const f = shotsOf(snap).map((x) => x.fill); return f.reduce((a, c) => a + c, 0) / Math.max(1, f.length); };
+    const motionOf = (id) => JSON.parse(sqlRun(`select coalesce(snapshot->'direction'->'motion', 'null'::jsonb) from media_projects where id = '${id}'`));
+    const seg = (page, id, label) => page.getByTestId(id).getByRole('radio', { name: label });
 
     try {
-      // 1. 카드 → 15초 · Hero로 시작 · 엔딩 카드로 끝 · 있는 정보만 (표지 사진이 없으니 Cover 장면 없음)
-      const id = await makeProject(`Promo ${stamp.toString(36)}`);
-      await pickPromo(p);
-      const s1 = await savedSnap(p, id, (x) => x.templateSlug === SLUG, 'Instructions Teaser saved');
-      expect(s1.durationFrames === s1.fps * 15, `the project is ${s1.durationFrames} frames at ${s1.fps} fps, not 15 s`);
+      // 1. 템플릿을 고르지 않은 샘플 3D 모델 프로젝트는 Cinematic Assembly로 열린다 (갤러리 맨 앞 · 고른 카드) — 지운 설명서 홍보 카드는 없다
+      const id = await makeProject(`Assembly ${stamp.toString(36)}`);
+      expect(await card(p, SLUG).getAttribute('aria-checked') === 'true', 'a sample 3D model project did not open on Cinematic Assembly');
+      expect(await p.getByRole('radiogroup', { name: 'Templates' }).locator('[data-slug]').first().getAttribute('data-slug') === SLUG, 'Cinematic Assembly is not the first card');
+      expect(await card(p, RETIRED).count() === 0 && await card(p, 'instructions-promo-light').count() === 0, 'a retired Instructions card is still in the gallery');
+      // 쇼케이스로 갔다가 카드로 다시 고른다 → 저장된 모습 (되돌아온 길도 같은 장면)
+      await pick(p, 'cinematic-reveal', 'Cinematic Showcase'); await savedState(p);
+      await pick(p, SLUG, 'Cinematic Assembly'); await savedState(p);
+      const s1 = await savedSnap(p, id, (x) => x.templateSlug === SLUG, 'Cinematic Assembly saved');
       const names = s1.scenes.map((x) => x.name);
-      expect(names[0] === 'Hero' && names[names.length - 1] === 'Get the instructions', `scenes: ${names.join(' / ')}`);
-      expect(!names.includes('Cover'), `a Cover scene shows without a cover photo: ${names.join(' / ')}`);
-      const assemble = s1.scenes.flatMap((x) => x.animationTracks ?? []).filter((a) => a.kind === 'assemble');
-      expect(names.includes('Build') === (assemble.length > 0), `the Build scene and the assemble track disagree: ${names.join(' / ')} · ${assemble.length} tracks`);
-      for (const a of assemble) expect((a.targetIds ?? []).length > 0 && a.targetIds.every((t) => /^step:\d+$/.test(t)), `the assemble track does not point at real steps: ${JSON.stringify(a.targetIds)}`);
+      expect(JSON.stringify(names) === JSON.stringify(['Hook', 'Assembly', 'Reveal']), `scenes: ${names.join(' / ')}`);
+      // 길이는 모델이 정한다: 장면 길이의 합 = 프로젝트 길이 (마법사에서 고른 초가 아니다)
+      const sum = s1.scenes.reduce((a, x) => a + x.durationFrames, 0);
+      expect(sum === s1.durationFrames && s1.scenes.at(-1).startFrame + s1.scenes.at(-1).durationFrames === s1.durationFrames, `the scene lengths (${sum}) do not add up to the project (${s1.durationFrames} frames)`);
       const lines = await stripLines(p);
-      expect(lines.length === names.length && /Hero/.test(lines[0]) && /Get the instructions/.test(lines[lines.length - 1]), `the scene strip: ${lines.join(' | ')}`);
+      expect(lines.length === names.length && /Hook/.test(lines[0]) && /Reveal/.test(lines[lines.length - 1]), `the scene strip: ${lines.join(' | ')}`);
       const max = Number(await p.locator('.lf-mq-transport__scrub').first().getAttribute('max'));
       expect(max === s1.durationFrames - 1, `the scrubber ends at ${max}, the project has ${s1.durationFrames} frames`);
+      // Assembly 장면: 부품마다 개별 하이라이트(spotlight)가 있는 조립 트랙과, 조립을 따라가는 카메라 구도 (shots)
+      const assemble = assembleOf(s1);
+      expect(assemble.length > 0 && assemble.some((a) => a.spotlight && a.spotlight.strength > 0 && a.spotlight.dim > 0), `the assemble tracks have no part highlight: ${JSON.stringify(assemble.slice(0, 2).map((a) => a.spotlight))}`);
+      const assembly = s1.scenes[1];
+      expect((assembly.animationTracks ?? []).some((a) => a.kind === 'assemble') && (assembly.cameraTrack?.options?.shots ?? []).length > 0, 'the Assembly scene has no assemble track or no camera shots that follow it');
+      expect(s1.scenes.every((x) => x.environment.background === 'studio_dark'), `the background is not the dark studio: ${s1.scenes.map((x) => x.environment.background).join(' / ')}`);
       // 장면마다 그림이 다르다 (같은 컷이 되풀이되지 않는다)
-      const seen = new Set(); const pics = [];
-      for (const sc of s1.scenes) { const r = await at(p, sc.startFrame + Math.floor(sc.durationFrames / 2)); expect(r.scene === sc.name, `scene at the middle of ${sc.name}: ${r.scene}`); pics.push(r.px); seen.add(r.px.join(',')); }
+      const seen = new Set();
+      for (const sc of s1.scenes) { const r = await at(p, sc.startFrame + Math.floor(sc.durationFrames / 2)); expect(r.scene === sc.name, `scene at the middle of ${sc.name}: ${r.scene}`); seen.add(r.px.join(',')); }
       expect(seen.size === s1.scenes.length, `only ${seen.size} different pictures among ${s1.scenes.length} scenes — the cuts look alike`);
-      // 끝맺는 문구: 기본은 "Get the instructions"이고 마지막 프레임에 글자가 있다 (작품 주소 줄은 크레딧 카드가 맡는다)
-      const ct = s1.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).map((c) => `${c.text?.binding}:${c.text?.content ?? ''}`);
-      expect(ct.some((x) => x === 'custom:Get the instructions'), `the closing text clips: ${ct.join(' | ')}`);
-      expect(!ct.some((x) => x.startsWith('work-link')), 'the closing card still has the work address line next to the instructions line');
       await axe(p, 'dark editor');
 
-      // 2. Quick lines: 칩이 끝맺는 문구를 바꾼다 (칸 · 저장된 글 · 미리보기 글자)
-      await unfoldWords(p);
-      const presets = p.getByTestId('mi-cta-presets');
-      await presets.waitFor({ timeout: 10000 });
-      const chips = await presets.locator('[data-cta]').evaluateAll((els) => els.map((e) => e.getAttribute('data-cta')));
-      expect(JSON.stringify(chips) === JSON.stringify(['Get the instructions', 'Build it yourself', 'Available on Rebrickable', 'Free instructions available', 'Link in bio']), `the chips: ${chips.join(' | ')}`);
-      for (const phrase of ['Build it yourself', 'Link in bio']) {
-        await presets.locator(`[data-cta="${phrase}"]`).click(); await savedState(p);
-        expect((await closingBox(p).inputValue()) === phrase, `the box after "${phrase}": ${await closingBox(p).inputValue()}`);
-        const sx = await savedSnap(p, id, (x) => x.tracks.some((t) => t.clips.some((c) => c.text?.binding === 'custom' && c.text.content === phrase)), `"${phrase}" saved`);
-        expect(sx.templateSlug === SLUG && sx.durationFrames === s1.durationFrames, `the chip changed the template or the length: ${sx.templateSlug} ${sx.durationFrames}`);
-        expect((await presets.locator(`[data-cta="${phrase}"]`).getAttribute('aria-pressed')) === 'true', `the "${phrase}" chip is not shown as chosen`);
-      }
-      // 칸에 직접 쓴 글이 칩보다 우선이고, 칩 중 어느 것도 눌린 모습이 아니다
-      await closingBox(p).fill('Instructions on my page'); await savedState(p);
-      expect((await presets.locator('[aria-pressed="true"]').count()) === 0, 'a chip is shown as chosen while the box has other words');
-      await closingBox(p).fill('Get the instructions'); await savedState(p);
-      // 48자를 넘는 글은 칸의 한도(설정)에서 알려 준다 — 길이 한도는 설정 파일 (TBD)
-      await axe(p, 'dark editor with Quick lines');
+      // 2. Make it yours › Motion: Part highlight · Camera distance. 고른 값만 direction.motion에 남고 템플릿 · 길이는 그대로
+      expect(motionOf(id) === null || (motionOf(id).spotlight === undefined && motionOf(id).camera === undefined), `a highlight or camera choice was saved before the person chose: ${JSON.stringify(motionOf(id))}`);
+      if (!(await p.getByTestId('cas-body').isVisible().catch(() => false))) await p.getByTestId('mi-motion-toggle').click();
+      await p.getByTestId('cas-body').waitFor({ timeout: 15000 });
+      await seg(p, 'cas-spotlight-seg', 'Subtle').click(); await savedState(p);
+      const soft = await savedSnap(p, id, (x) => x.direction?.motion?.spotlight === 'soft', 'Subtle highlight saved');
+      expect(soft.templateSlug === SLUG && soft.durationFrames === s1.durationFrames && soft.scenes.length === 3, `the highlight choice changed the template, the length or the scenes: ${soft.templateSlug} ${soft.durationFrames} ${soft.scenes.length}`);
+      await seg(p, 'cas-spotlight-seg', 'Strong').click(); await savedState(p);
+      const strong = await savedSnap(p, id, (x) => x.direction?.motion?.spotlight === 'strong', 'Strong highlight saved');
+      expect(strengthOf(soft) > 0 && strengthOf(strong) > strengthOf(soft), `the highlight strength did not follow the choice: Subtle ${strengthOf(soft)} · Strong ${strengthOf(strong)}`);
+      await seg(p, 'cas-camera-seg', 'Near').click(); await savedState(p);
+      const near = await savedSnap(p, id, (x) => x.direction?.motion?.camera === 'close', 'Near camera saved');
+      expect(shotsOf(near).length > 0 && meanFill(near) > meanFill(strong), `the camera shots did not move nearer: fill ${meanFill(strong).toFixed(3)} → ${meanFill(near).toFixed(3)}`);
+      expect(near.direction.motion.spotlight === 'strong' && near.templateSlug === SLUG, `the camera choice lost the highlight choice or the template: ${JSON.stringify(near.direction.motion)}`);
+      await axe(p, 'dark editor with Part highlight and Camera distance');
 
-      // 3. Mood 셋: 배경이 Mood마다 다르고 길이 15초 · 끝맺는 문구는 그대로
-      const looks = {};
-      for (const [mood, label] of [['midnight', /Midnight/], ['pure', /Pure/], ['motorsport', /Motorsport/]]) {
-        if (!(await p.getByTestId('mood-chips').isVisible())) await p.getByTestId('mi-look-toggle').click();
-        await p.getByTestId('mood-chips').getByRole('button', { name: label }).click(); await savedState(p); await p.waitForTimeout(2500);
-        const atm = sqlRun(`select coalesce(snapshot->'direction'->>'atmosphere', '-') from media_projects where id = '${id}'`);
-        expect(atm === mood, `${mood}: the chip saved ${atm}`);
-        const db = sqlRun(`select (snapshot->'scenes'->0->'environment'->>'background') || '|' || (snapshot->>'durationFrames') || '|' || jsonb_array_length(snapshot->'scenes') from media_projects where id = '${id}'`);
-        const [bg, frames] = db.split('|');
-        expect(Number(frames) === s1.durationFrames, `${mood}: the length changed to ${frames} frames`);
-        looks[mood] = { bg, px: (await at(p, 0)).px.join(',') };
-      }
-      expect(looks.midnight.bg === 'studio_dark' && looks.pure.bg === 'studio_light' && looks.motorsport.bg === 'brick_red', `backgrounds: ${Object.values(looks).map((x) => x.bg).join(' / ')}`);
-      expect(new Set(Object.values(looks).map((x) => x.px)).size === 3, 'two Moods show the same first frame');
-      const kept = sqlRun(`select count(*) from media_projects, jsonb_array_elements(snapshot->'tracks') t, jsonb_array_elements(t->'clips') c where id = '${id}' and c->'text'->>'binding' = 'custom' and c->'text'->>'content' = 'Get the instructions'`);
-      expect(kept === '1', `the closing line after the Moods: ${kept} clips with it`);
+      // 3. 지운 Instructions Teaser의 옛 주소(?template=instructions-promo)는 Cinematic Assembly로 열린다 — 별칭이 없으면 "That template isn't available"이다
+      const oldId = await makeProject(`Assembly old link ${stamp.toString(36)}`, `?template=${RETIRED}`);
+      expect(await card(p, SLUG).getAttribute('aria-checked') === 'true', `the old ${RETIRED} address did not open Cinematic Assembly`);
+      expect(sqlRun(`select template from media_projects where id = '${oldId}'`) === 'cinematic_assembly', `the old address saved the template ${sqlRun(`select template from media_projects where id = '${oldId}'`)}`);
 
-      // 4. 내보내기 (패널 · 확인 목록에 오류 없음) → 15초 + 크레딧 카드 · 효과음 소리 트랙
+      // 4. 내보내기 (패널 · 확인 목록에 오류 없음) → 프로젝트 길이 + 크레딧 카드 · 소리 트랙 없음
       await openExport(p, base, `/studio/media/projects/${id}`); await skipTour(p);
       await axe(p, 'dark export panel', '[data-testid=export-panel]');
       await panel(p).getByRole('radio', { name: '1:1' }).click(); await panel(p).getByRole('radio', { name: '720p' }).click(); await panel(p).getByRole('radio', { name: '24 fps' }).click();
@@ -183,10 +178,11 @@ export default {
       await startExport(p, null); await exportReady(p, 480000);
       await panel(p).getByRole('heading', { name: 'Your video is ready' }).waitFor();
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), panel(p).getByTestId('export-download').click()]);
-      const file = `${artifacts}/189-promo.mp4`; await d.saveAs(file);
+      const file = `${artifacts}/189-cinematic-assembly.mp4`; await d.saveAs(file);
       const info = readMedia(new Uint8Array(await readFile(file)));
       expect(info?.format === 'mp4', `the export is not an MP4: ${JSON.stringify(info)}`);
-      expect(Math.abs((info.durationSec ?? 0) - (15 + OUTRO_CONFIG.seconds)) < 0.3, `the video is ${info.durationSec}s, not 15 s + the ${OUTRO_CONFIG.seconds} s ending card`);
+      const want = s1.durationFrames / s1.fps + OUTRO_CONFIG.seconds;
+      expect(Math.abs((info.durationSec ?? 0) - want) < 0.3, `the video is ${info.durationSec}s, not the project's ${(s1.durationFrames / s1.fps).toFixed(2)} s + the ${OUTRO_CONFIG.seconds} s ending card`);
       expect(!info.audio, `the export has a sound track although sound effects are off by default: ${JSON.stringify(info.audio)}`); // 효과음 기본 꺼짐 (주인 결정 2026-12-18)
       const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', file], { encoding: 'utf8' });
       if (probe.status === 0) {
@@ -194,30 +190,31 @@ export default {
         expect(!streams.some((s) => s.codec_type === 'audio') && streams.some((s) => s.codec_type === 'video'), `ffprobe streams: ${probe.stdout}`);
       } else console.log('ffprobe is not available — the stream check was skipped');
 
-      // 5. 라이트 · 휴대폰 390px (칩은 44px 이상, 가로 스크롤 없음)
+      // 5. 라이트 · 휴대폰 390px (카드 · 컨트롤은 44px 이상, 가로 스크롤 없음)
       const light = await open('light', { width: 1440, height: 900 });
       const l = ready(await light.newPage());
       await l.goto(`${base}/studio/media/projects/${id}/edit`); await preview(l).waitFor({ timeout: 30000 }); await skipTour(l);
-      await unfoldWords(l); await axe(l, 'light editor');
+      await l.getByTestId('cas-body').waitFor({ timeout: 15000 }).catch(() => undefined);
+      await axe(l, 'light editor');
       await light.close();
       const phone = await open('dark', { width: 390, height: 844 }, { isMobile: true, hasTouch: true });
       const m = ready(await phone.newPage());
       await m.goto(`${base}/studio/media/projects/${id}/edit`); await preview(m).waitFor({ timeout: 30000 }); await skipTour(m); await settle(m);
       expect((await m.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, 'the phone editor scrolls sideways');
-      expect((await preview(m).getAttribute('data-template')) === SLUG, 'the phone editor did not open Instructions Teaser');
-      const tiny = (await m.evaluate(findSmallTargets)).filter((s) => !s.inline && /tpl-card|Instructions Teaser/.test(s.sel + s.name));
+      expect((await preview(m).getAttribute('data-template')) === SLUG, 'the phone editor did not open Cinematic Assembly');
+      const tiny = (await m.evaluate(findSmallTargets)).filter((s) => !s.inline && /tpl-card|Cinematic Assembly/.test(s.sel + s.name));
       expect(!tiny.length, `phone: gallery targets under 44px: ${tiny.slice(0, 4).map((s) => `${s.sel} ${s.w}×${s.h}`).join(', ')}`);
       await axe(m, 'phone editor');
-      // 폰: Text 시트 안의 Quick lines 칩 (44px · 가로 넘침 없음)
-      await phoneTab(m, 'Words');
-      const wsheet = m.getByRole('dialog', { name: 'Text' }); await wsheet.waitFor(); await settle(m);
-      const mp = wsheet.getByTestId('mi-cta-presets'); await mp.waitFor({ timeout: 10000 }); await mp.scrollIntoViewIfNeeded(); await settle(m);
-      const boxes = await mp.locator('[data-cta]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { cta: e.getAttribute('data-cta'), w: r.width, h: r.height, right: r.right }; }));
-      expect(boxes.length === 5, `phone: ${boxes.length} Quick lines chips`);
-      const small = boxes.filter((x) => x.h < 44 || x.w < 44); expect(!small.length, `phone: Quick lines chips under 44px: ${small.map((x) => `${x.cta} ${x.w}×${x.h}`).join(', ')}`);
-      expect(boxes.every((x) => x.right <= 390), `phone: a Quick lines chip runs past the screen edge: ${boxes.map((x) => x.right).join(', ')}`);
-      expect((await m.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, 'the phone Text sheet scrolls sideways');
-      await axe(m, 'phone Quick lines');
+      // 폰: Motion 시트 안의 Part highlight · Camera distance (44px · 가로 넘침 없음)
+      await phoneTab(m, 'Motion');
+      const msheet = m.getByRole('dialog', { name: 'Motion' }); await msheet.waitFor(); await settle(m);
+      const cas = msheet.getByTestId('cas-body'); await cas.waitFor({ timeout: 10000 }); await cas.scrollIntoViewIfNeeded(); await settle(m);
+      const boxes = await cas.getByRole('radio').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { name: e.getAttribute('aria-label') ?? e.textContent?.trim(), w: r.width, h: r.height, right: r.right }; }));
+      expect(boxes.length === 5, `phone: ${boxes.length} Part highlight · Camera distance options (want 3 + 2)`);
+      const small = boxes.filter((x) => x.h < 44 || x.w < 44); expect(!small.length, `phone: options under 44px: ${small.map((x) => `${x.name} ${x.w}×${x.h}`).join(', ')}`);
+      expect(boxes.every((x) => x.right <= 390), `phone: an option runs past the screen edge: ${boxes.map((x) => x.right).join(', ')}`);
+      expect((await m.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, 'the phone Motion sheet scrolls sideways');
+      await axe(m, 'phone Motion sheet');
       await phone.close();
 
       expect(!errors.length, `page errors: ${errors.slice(0, 3).join(' | ')}`);

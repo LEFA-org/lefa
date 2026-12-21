@@ -35,8 +35,8 @@ export default {
       return g;
     };
 
-    // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → Quick Create
-    await p.goto(`${base}/studio/media/new`);
+    // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → Quick Create. 템플릿을 고르지 않은 3D 모델 프로젝트의 기본은 Cinematic Assembly(길이는 모델이 정한다)라서, 이 시나리오의 장면 줄 · 20 s가 그대로 맞게 ?template=으로 쇼케이스를 고른다
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
@@ -127,10 +127,10 @@ export default {
     await saved(p);
 
     // 5. 템플릿 갤러리 (결정 1): 묻지 않고 바로 적용 — 글자(크기)는 남는다 → 토스트의 Undo는 그 전 모습 그대로
-    await p.getByTestId('tpl-card-instructions-promo-light').click();
-    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Instructions Promo' });
+    await p.getByTestId('tpl-card-cinematic-assembly').click();
+    const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Assembly' });
     await toast.waitFor();
-    await preview(p).and(p.locator('[data-template="instructions-promo-light"]')).waitFor();
+    await preview(p).and(p.locator('[data-template="cinematic-assembly"]')).waitFor();
     await saved(p);
     await toEnd(p); await textsHave(p, '300 × 120 × 80 mm'); // 글자(크기)는 템플릿을 바꿔도 남는다
     await toast.getByRole('button', { name: 'Undo' }).click();

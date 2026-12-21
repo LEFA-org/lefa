@@ -298,7 +298,7 @@ describe('fitted preset paths', () => {
 describe('new templates', () => {
   it('at every aspect: no safe-zone warnings, no text over the model, scene lengths add up, hard cuts, small moves', () => {
     // Cinematic은 컷 · push · flash 전환과 장면마다 다른 fill을 쓴다 — 프레임 안에 모델이 있는지는 test/media-tpl-cinematic이 본다
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop && x.slug !== 'cinematic' && x.slug !== 'detail-edit' && x.slug !== 'instructions-promo')) for (const aspect of MEDIA_ASPECTS) for (const b of [WIDE, TALL]) {
+    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop && x.slug !== 'cinematic' && x.slug !== 'detail-edit' && x.slug !== 'cinematic-assembly')) for (const aspect of MEDIA_ASPECTS) for (const b of [WIDE, TALL]) {
       const s = build(t.slug, aspect);
       expect(checkSnapshot(s).filter((i) => i.code === 'safe-zone'), `${t.slug} ${aspect}`).toEqual([]);
       expect(checkSnapshot(s).filter((i) => i.severity === 'error')).toEqual([]);

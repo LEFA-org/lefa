@@ -6,7 +6,7 @@ import { setLength } from '../src/lib/media-quick';
 import { applyStyle } from '../src/lib/media-scene/style';
 import {
   MEDIA_ASPECTS, buildProjectFromTemplate, evaluate, modelInfoOf, rechainTurntable, sortedScenes, turntableDistance, turntableOptions, turntableSpeedOf, validateSnapshot,
-  type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
+  type MediaAspect, type MediaTemplateSlug, type PastTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 
 const TT = DIRECTION_CONFIG.turntable;
@@ -24,7 +24,8 @@ const MODELS: [string, ModelInfo][] = [
   ['house', shaped({ size: [310, 210, 240] })], ['long', shaped({ size: [900, 90, 120] })], ['tall', shaped({ size: [80, 600, 80] })], ['many steps', shaped({ size: [300, 300, 300], perPart: 300 })],
 ];
 
-const build = (slug: MediaTemplateSlug, model: ModelInfo, aspect: MediaAspect, seconds: number, fps = 30): ProjectSnapshot =>
+// 지운 Instructions Promo(instructions-promo-light)도 옛 프로젝트가 저장된 장면 그대로 열리므로 그때의 하나의 턴테이블을 계속 본다 (Cinematic Assembly로 옮겨 감)
+const build = (slug: MediaTemplateSlug | PastTemplateSlug, model: ModelInfo, aspect: MediaAspect, seconds: number, fps = 30): ProjectSnapshot =>
   buildProjectFromTemplate(slug, { aspect, durationS: seconds, fps, hasModel: true, modelAssetId: 'model', model, hasBuildSteps: true, title: 'Winter Cabin', creator: 'Mira Kim', partCount: model.instances.length }).snapshot;
 
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -44,7 +45,7 @@ function sample(s: ProjectSnapshot, model: ModelInfo): Sample[] {
 const deltas = (xs: Sample[], key: 'yaw' | 'pitch' | 'dist') => xs.slice(1).map((x, i) => (key === 'yaw' ? wrap(x.yaw - xs[i]!.yaw) : key === 'dist' ? x.dist / xs[i]!.dist - 1 : x.pitch - xs[i]!.pitch));
 const maxAbs = (xs: number[]) => Math.max(0, ...xs.map(Math.abs));
 
-describe.each([['assembly-preview', 22], ['assembly-preview', 15], ['assembly-preview', 30], ['instructions-promo-light', 20], ['instructions-promo-light', 12]] as [MediaTemplateSlug, number][])('%s at %i s: one continuous turntable', (slug, seconds) => {
+describe.each([['assembly-preview', 22], ['assembly-preview', 15], ['assembly-preview', 30], ['instructions-promo-light', 20], ['instructions-promo-light', 12]] as [MediaTemplateSlug | PastTemplateSlug, number][])('%s at %i s: one continuous turntable', (slug, seconds) => {
   for (const [name, model] of MODELS) for (const aspect of MEDIA_ASPECTS) {
     it(`${name} ${aspect}: constant angular speed, steady pitch, no jump at any cut`, () => {
       const fps = 30; const s = build(slug, model, aspect, seconds, fps); const xs = sample(s, model);

@@ -29,8 +29,8 @@ export default {
     const sceneAt = (page, name) => page.waitForFunction((n) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-scene') === n, name, { timeout: 15000 });
     const modelReady = (page) => page.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
 
-    // 1. 새 프로젝트 (E2E Car · 기본 템플릿 · 9:16 · 20 s) → 편집기 Template 모드
-    await p.goto(`${base}/studio/media/new`);
+    // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → 편집기 Template 모드. 템플릿을 고르지 않은 3D 모델 프로젝트의 기본은 Cinematic Assembly라서, 이 시나리오가 보는 쇼케이스(Build 묶음 · 옛 Satisfying Build 이사)는 ?template=으로 고른다
+    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
@@ -48,11 +48,11 @@ export default {
     await preview(p).and(p.locator('[data-template="cinematic-reveal"]')).waitFor();
     await modelReady(p);
 
-    // 2. 목록 (TPL01): 4장 + Blank (템플릿 통합 B — Detail Shorts · Gallery Walk는 모델 투어로), 쇼케이스가 골라져 있다
+    // 2. 목록 (TPL01): 4장 + Blank (템플릿 통합 B — Detail Shorts · Gallery Walk는 모델 투어로 · Cinematic Assembly가 맨 앞에 — 설명서 홍보 둘은 대체되어 없다), 쇼케이스가 골라져 있다
     const gal = p.getByRole('radiogroup', { name: 'Templates' });
     await gal.getByRole('radio', { name: /Cinematic Showcase/ }).waitFor();
     const slugs = await gal.locator('[data-slug]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')));
-    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', ...(process.env.E2E_TPL_V3 === '0' ? [] : ['exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit', 'instructions-promo']), 'blank']), `the template list: ${slugs.join(', ')}`);
+    expect(JSON.stringify(slugs) === JSON.stringify(['cinematic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview', ...(process.env.E2E_TPL_V3 === '0' ? [] : ['exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']), 'blank']), `the template list: ${slugs.join(', ')}`);
     expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'Cinematic Showcase is not the chosen card');
     expect((await card(p, 'cinematic-reveal').innerText()).includes(TPL_V3 ? '20 s' : '20 s · 3 scenes'), `the Showcase card meta: ${await card(p, 'cinematic-reveal').innerText()}`);
 

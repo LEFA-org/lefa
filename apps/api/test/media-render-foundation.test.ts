@@ -6,7 +6,7 @@ import { sceneArc, turntableArc } from '../src/lib/media-scene/camera-arc';
 import { cameraAzimuth, lightShiftDeg } from '../src/lib/media-scene/light-follow';
 import {
   DARK_BACKGROUNDS, buildProjectFromTemplate, evaluate, floorShadowOf, isDarkBackground, fitToBox, heroAzimuth, lightRig, modelInfoOf, safeZoneRect, viewDir, sortedScenes, validateSnapshot, withSilhouette,
-  projectBox, regionAvoiding, sceneTextBoxes, type Box, type CameraPose, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
+  projectBox, regionAvoiding, sceneTextBoxes, type Box, type CameraPose, type MediaAspect, type MediaTemplateSlug, type PastTemplateSlug, type ModelInfo, type ModelInstanceInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 
 const FPS = 30;
@@ -20,7 +20,8 @@ function layered(size: Vec3, layers = 8, perLayer = 40): ModelInfo {
   return modelInfoOf(withSilhouette({ min: [-sx / 2, 0, -sz / 2], max: [sx / 2, sy, sz / 2] }, list), list, { submodels: [{ id: 1, name: 'Body' }] });
 }
 const MODELS: [string, ModelInfo][] = [['house', layered([310, 210, 240])], ['long', layered([900, 120, 140], 6)], ['tall', layered([90, 600, 90], 12, 24)]];
-const build = (slug: MediaTemplateSlug, model: ModelInfo, aspect: MediaAspect = '9:16', seconds = 20): ProjectSnapshot =>
+// 지운 Instructions Promo(instructions-promo-light)도 옛 프로젝트가 저장된 장면 그대로 열리므로 그때의 카메라 · 빛 · 글자 자리 규칙을 계속 본다 (Cinematic Assembly로 옮겨 감)
+const build = (slug: MediaTemplateSlug | PastTemplateSlug, model: ModelInfo, aspect: MediaAspect = '9:16', seconds = 20): ProjectSnapshot =>
   buildProjectFromTemplate(slug, { aspect, durationS: seconds, fps: FPS, hasModel: true, modelAssetId: 'model', model, hasBuildSteps: true, title: 'Winter Cabin', creator: 'Mira Kim', partCount: model.instances.length }).snapshot;
 const ctx = (model: ModelInfo) => ({ models: { model } });
 /** 한 프레임의 카메라 고도 (도) · 바라보는 점까지의 거리 */
@@ -189,7 +190,7 @@ describe('바닥 그림자 (floor)', () => {
   });
   it('evaluate(): 3D 장면의 빛에 그 장면 배경의 바닥 그림자가 실린다 (미리보기 · 내보내기가 같은 값을 뷰어에 넘긴다)', () => {
     const [, model] = MODELS[0]!;
-    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
+    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['cinematic-assembly', 'studio_dark'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
       const s = build(slug, model);
       for (const f of [0, 200, 400]) { const fs = evaluate(s, f, ctx(model))!; if (fs.kind !== 'model') continue; expect(fs.lights!.floor, `${slug} ${bg}`).toEqual(floorShadowOf(fs.environment.background)); }
       expect(s.scenes[0]!.environment.background).toBe(bg);
