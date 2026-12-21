@@ -143,6 +143,53 @@ describe.skipIf(!url)('savings suggestions', () => {
     viewer.id = me;
   });
 
+  it('an approval stays visible and can be taken back after the market moved and the suggestion is gone (extra cost, never a hidden change)', async () => {
+    await go(); await edits.resetChanges(listId);
+    const orig = await cost();
+    const pr = (await view.planView(listId, me)).savings!.proposals.find((x) => x.status === 'offered' && x.kind === 'colour')!;
+    await edits.applyProposal(listId, pr.id);
+    const applied = await cost(); expect(applied).toBeLessThan(orig);
+    // 시세가 바뀌어 승인한 색(검정 등)이 훨씬 비싸졌다: 저장한 시세의 그 품목 · 색 단가를 10배로
+    const row = (await db.select().from(t.wantedPlans).where(o.eq(t.wantedPlans.listId, listId)).orderBy(o.desc(t.wantedPlans.createdAt)))[0]!;
+    const target = pr.target; const snap = (row.market as { snap: { quotes: [string, { unit: number } | null][] } }).snap;
+    const quotes = snap.quotes.map(([k, q]) => [k, q && k.toLowerCase().startsWith(`${target}:`) ? { ...q, unit: q.unit * 10 } : q] as [string, { unit: number } | null]);
+    await db.update(t.wantedPlans).set({ market: { ...(row.market as object), snap: { ...snap, quotes } } as never, updatedAt: new Date(Date.now() + 1000) }).where(o.eq(t.wantedPlans.id, row.id));
+    const v = await view.planView(listId, me);
+    expect(v.savings!.approved).toBe(1);
+    const card = v.savings!.proposals.find((x) => x.status === 'applied')!;
+    expect(card).toBeDefined(); expect(card.saving!).toBeLessThan(0);       // "추가 비용"
+    expect(v.savings!.shown).toContain(card.id);
+    expect(v.plan!.totals.cost!).toBeGreaterThan(orig);                      // 숨은 증가가 아니라 보이는 카드가 설명한다
+    // 같은 카드로 되돌린다 (원래 계획 금액)
+    expect(await edits.undoProposal(listId, card.id)).toEqual({ ok: true });
+    const back = await view.planView(listId, me);
+    expect(back.savings!.approved).toBe(0); expect(back.savings!.proposals.some((x) => x.status === 'applied')).toBe(false);
+    expect(await subs()).toEqual([]);
+  });
+
+  it('a failing savings calculation falls back to the old plan view instead of breaking the screen, the export and the actions', async () => {
+    const id = await go(); const p = await rowOf(id);
+    await db.update(t.wantedPlans).set({ market: { ...(p.market as object), snap: { quotes: 5, colors: [], at: [] } } as never }).where(o.eq(t.wantedPlans.id, id));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const v = await view.planView(listId, me);
+      expect(v.savings).toBeNull(); expect(v.plan!.totals).toEqual((p.plan as Plan).totals);
+      expect(log).toHaveBeenCalledWith('[plan] savings', id, expect.any(String));
+      expect((await app.request(`/api/wanted/${listId}/plan.xml`)).status).toBe(200);
+      expect((await wantedPlan.load(args(listId))) as { savings: unknown }).toMatchObject({ savings: null });
+      expect(await edits.applyProposal(listId, 'colour:3001:4:h:3001:11')).toEqual({ error: 'That suggestion is no longer offered. Plan again.' });
+    } finally { log.mockRestore(); }
+  });
+
+  it('"Remove approvals" of a kind does not erase "keep original" markers', async () => {
+    await go(); await edits.resetChanges(listId);
+    const pr = (await view.planView(listId, me)).savings!.proposals.find((x) => x.status === 'offered' && x.kind === 'colour')!;
+    expect(await edits.keepOriginal(listId, pr.id)).toEqual({ ok: true });
+    expect(await edits.setSubstitutionsOfKind(listId, 'colour', false)).toEqual({ ok: true });
+    expect((await view.planView(listId, me)).savings!.proposals.find((x) => x.id === pr.id)!.status).toBe('kept');
+    await edits.undoProposal(listId, pr.id);
+  });
+
   it('an older plan without a stored market keeps the old behaviour and offers no suggestions', async () => {
     const id = await go(); const p = await rowOf(id);
     await db.update(t.wantedPlans).set({ market: { ...(p.market as object), snap: undefined } as never }).where(o.eq(t.wantedPlans.id, id));

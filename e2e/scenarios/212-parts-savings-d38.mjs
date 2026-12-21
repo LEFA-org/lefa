@@ -23,6 +23,13 @@ export default {
     expect(/Look/.test(text) && /Build/.test(text), `a card has no look/build impact: ${text.slice(0, 200)}`);
     expect(text.includes('Shipping, fees and tax are not included.'), 'the section does not say shipping is separate');
     expect(!/\b\d+ (shops?|sellers?|stores?)\b/i.test(text), 'the section claims a number of shops');
+    // 같은 화면의 옛 "Substitutes to review"는 독립 절감액을 더한 금액 문구와 일괄 승인을 보이지 않는다 (새 구역의 금액과 어긋나고, 색 변경을 3D 확인 없이 한꺼번에 적용하게 된다)
+    const oldPanel = p.getByRole('region', { name: 'Substitutes to review' });
+    if (await oldPanel.count()) {
+      const ot = await oldPanel.innerText();
+      expect(!/could save/.test(ot), `the old substitutes panel adds up a different saving: ${ot.slice(0, 300)}`);
+      expect(await oldPanel.getByRole('button', { name: /^Approve all/ }).count() === 0, 'the old substitutes panel still approves a whole kind at once');
+    }
     const sv0 = Math.abs(num(await c0.getByTestId('sv-saving').innerText()));
     expect(sv0 > 0, `the first card saves ${sv0}`);
     const savings = (await sec.getByTestId('sv-saving').allInnerTexts()).map((x) => Math.abs(num(x)));
@@ -87,6 +94,21 @@ export default {
     expect(await total() === t0, `going back to the original conditions did not restore the price: ${await total()} (was ${t0})`);
     await p.reload({ waitUntil: 'networkidle' });
     expect(await total() === t0 && await p.locator('[data-testid=savings] [data-status=applied]').count() === 0, 'the original conditions did not survive a reload');
+
+    // 6b. 계획이 오래됐으면(수량을 고쳤다) 적용을 막고 안내한다. 그래도 계획은 읽을 수 있다
+    const listUrl = planUrl.replace(/\/plan$/, '');
+    await p.goto(listUrl, { waitUntil: 'networkidle' });
+    const qty = p.locator('table.lf-inv tbody tr').first().getByLabel(/^Quantity to plan for /).first();
+    await qty.fill(String(Number(await qty.inputValue()) + 1)); await qty.blur(); await p.waitForTimeout(1500);
+    await p.goto(planUrl, { waitUntil: 'networkidle' });
+    await p.getByRole('alert').filter({ hasText: 'This plan is out of date' }).waitFor({ timeout: 8000 });
+    await sec.getByTestId('sv-stale').waitFor({ timeout: 5000 });
+    const applies = sec.getByTestId('sv-apply');
+    expect(await applies.count() >= 1 && (await applies.evaluateAll((els) => els.every((e) => e.disabled))), 'a suggestion can still be applied on an out-of-date plan');
+    await p.getByRole('alert').filter({ hasText: 'This plan is out of date' }).getByRole('button', { name: 'Plan again' }).click();
+    await p.getByTestId('plan-summary').waitFor({ timeout: 40000 });
+    await sec.waitFor({ timeout: 20000 });
+    await p.waitForFunction(() => !document.querySelector('[data-testid=sv-stale]'), null, { timeout: 20000 });
 
     // 7. axe 라이트 · 다크 (카드, 그리고 3D 확인을 연 화면)
     const storageState = await p.context().storageState(); const problems = [];

@@ -62,7 +62,7 @@ export async function setSubstitution(listId: string, part: string, color: numbe
 export async function setSubstitutionsOfKind(listId: string, kind: AltKind, approve: boolean): Promise<EditState> {
   const v = await getViewer(); if (!v) return { error: 'Log in first.' };
   if (!(await ownWanted(v.id, listId))) return { error: 'That list is gone.' };
-  if (!approve) { await db.delete(wantedSubstitutions).where(and(eq(wantedSubstitutions.listId, listId), eq(wantedSubstitutions.kind, kind))); return { ok: true }; }
+  if (!approve) { await db.delete(wantedSubstitutions).where(and(eq(wantedSubstitutions.listId, listId), eq(wantedSubstitutions.kind, kind), notLike(wantedSubstitutions.altId, 'keep:%'))); return { ok: true }; } // "원본 유지" 표시는 승인이 아니다 — 지우지 않는다
   const p = await latestPlan(listId); const plan = (p?.status === 'ready' ? p.plan : null) as Plan | null;
   if (!plan) return { error: 'Make a plan first.' };
   const rows = approvalsForKind(plan, kind);

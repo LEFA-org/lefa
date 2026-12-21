@@ -48,7 +48,7 @@ export async function load({ params }: LoadArgs) {
       snapshot: p.snapshot ? { takenAt: p.snapshot.takenAt, lines: p.snapshot.lines.length, pieces: p.snapshot.lines.reduce((n, x) => n + x.qty, 0), left: p.snapshot.left.length, leftPieces: p.snapshot.left.reduce((n, x) => n + x.qty, 0), conds: p.snapshot.lines.filter((x) => x.cond).length } : null } : null,
     stale: current === false, breakdown: plan ? breakdownOf(plan, cur === 'KRW' || cur === 'JPY' ? 0 : 2) : null, prep, stock, summary, input, estimate,
     // 절약 제안: 계획이 읽은 시세 그대로 다시 계산한 것. revisionId = 3D에서 보여 줄 버전 (계획을 만들 때의 버전)
-    savings: savings ? { proposals: savings.proposals, shown: savings.shown, combined: savings.combined, revisionId: p?.snapshot?.revisionId ?? null } : null,
+    savings: savings ? { proposals: savings.proposals, shown: savings.shown, combined: savings.combined, approved: savings.approved, revisionId: p?.snapshot?.revisionId ?? null } : null,
     defaults: DEFAULT_PREFS, currencies: CURRENCIES, source: marketSource(), model, rgb,
   };
 }

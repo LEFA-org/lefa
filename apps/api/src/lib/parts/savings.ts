@@ -36,6 +36,8 @@ export type SavingsView = {
   shown: string[];
   /** 처음 보이는 제안(아직 적용하지 않은 것)을 모두 적용하면 더 줄어드는 금액 — 두 개 이상이고 양쪽 전량을 확인한 때만 */
   combined: { saving: number; count: number } | null;
+  /** 지금 계획에 걸려 있는 승인의 수 (카드가 없어도 — 시세가 바뀌어 제안이 사라졌어도 — 되돌릴 수 있어야 한다) */
+  approved: number;
 };
 
 type Cand = { id: string; kind: ProposalKind; part: string; color: number; hidden: boolean; change: Change; target: string; est: number };
@@ -52,22 +54,23 @@ export function planWith(input: PlanInput, market: Market, base: Plan, changes: 
 
 /**
  * 두 계획(같은 입력 · 시세)의 차이. 보이는 자릿수(digits)로 먼저 맞춘 뒤 빼서, 단계마다의 절감액을 더하면 화면의 금액 차이와 정확히 같다.
- * 구매 수량이 달라졌으면 견줄 수 없다 (null)
+ * 구매 수량이 달라졌으면 견줄 수 없다 (null). saving이 음수면 비용이 늘었다 (적용한 변경은 그대로 보이고 "추가 비용"이라 말한다)
+ * kinds = 양쪽 전량을 확인해 견준 줄(종) 수 — "비교 가능한 N종"의 N. full이면 모든 줄이다
  */
 export function compare(before: Plan, after: Plan, digits = 2): { scope: 'full' | 'partial'; saving: number; kinds: number; ratio: number | null } | null {
   const f = 10 ** digits; const r = (n: number) => Math.round(n * f) / f;
   if (before.totals.buyPieces !== after.totals.buyPieces || before.lines.length !== after.lines.length) return null;
   if (before.totals.complete && after.totals.complete && before.totals.cost !== null && after.totals.cost !== null) {
     const b = r(before.totals.cost); const saving = r(b - r(after.totals.cost));
-    return { scope: 'full', saving, kinds: before.lines.filter((l, i) => l.cost !== after.lines[i]!.cost).length, ratio: b > 0 ? saving / b : null };
+    return { scope: 'full', saving, kinds: before.lines.length, ratio: b > 0 ? saving / b : null };
   }
-  let saving = 0; let kinds = 0;
+  let saving = 0; let kinds = 0; let changed = 0;
   before.lines.forEach((l, i) => {
     const a = after.lines[i]!;
     if (!whole(l) || !whole(a)) return;
-    const d = r(r(l.cost!) - r(a.cost!)); if (d !== 0) kinds++; saving = r(saving + d);
+    const d = r(r(l.cost!) - r(a.cost!)); kinds++; if (d !== 0) changed++; saving = r(saving + d);
   });
-  return kinds ? { scope: 'partial', saving, kinds, ratio: null } : null;
+  return changed ? { scope: 'partial', saving, kinds, ratio: null } : null;
 }
 
 /** 제안할 후보: 원래 계획의 대체 제안(번호 · 색)과 "보이는 자리를 중고로". 어림 절감액이 큰 것부터. 금형(mould)은 연결이 같은지 확인하지 못해서 넣지 않는다 */
@@ -105,10 +108,11 @@ export function savingsOf(input: PlanInput, market: Market, approved: Change[], 
   const base = optimize({ ...input, changes: [] }, market);
   const cur = planWith(input, market, base, approved);
   const eval1 = (list: Change[]) => planWith(input, market, base, list, { noUsed: true });
-  const props: Proposal[] = []; const changeById = new Map<string, Change>();
+  const props: Proposal[] = []; const changeById = new Map<string, Change>(); const matched = new Set<Change>();
   let evaluated = 0;
   for (const c of candidates(input, market, base)) {
     const mine = approved.find((x) => same(x, c.change));
+    if (mine) matched.add(mine);
     const slotTaken = !mine && approved.some((x) => changeKey(x) === changeKey(c.change)); // 이 자리는 다른 변경을 승인했다 — 먼저 거둬야 다른 제안이 보인다
     if (slotTaken) continue;
     if (!mine && evaluated >= SAVINGS.maxEvaluated) continue;
@@ -126,6 +130,22 @@ export function savingsOf(input: PlanInput, market: Market, approved: Change[], 
       saving: d?.saving ?? null, scope: d?.scope ?? null, kinds: d?.kinds ?? 0, ratio: d?.scope === 'full' ? d.ratio : null,
       instances: o.ids?.(c.part, c.color, c.hidden, qty) ?? [], look: c.kind === 'colour' ? 'hidden' : 'same', build: 'none' });
   }
+  // 승인했지만 제안 목록에는 이제 없는 변경 (시세가 바뀌어 더 싸지 않다 · 같은 자리에 다른 제안이 승인돼 있다): 카드로 계속 보여 줘서 되돌릴 수 있게 한다. 금액이 늘었으면 saving이 음수다 ("추가 비용")
+  for (const ch of approved) {
+    if (matched.has(ch) || ch.kind === 'mould') continue;
+    const line = base.lines.find((l) => l.part.toLowerCase() === ch.part.toLowerCase() && l.color === ch.color); if (!line) continue;
+    const bs = line.buys.filter((b) => b.hidden === ch.hidden); const b0 = bs[0]; if (!b0) continue;
+    const now = cur.lines.find((l) => l.part === line.part && l.color === line.color)?.buys.find((b) => b.hidden === ch.hidden && (ch.kind === 'condition' ? b.reasons.some((r) => r.kind === 'approved') : !!b.sub));
+    if (!now) continue; // 적용되지 못한 변경 (줄이 없어졌다 · 줄에 조건이 있다)은 계획에 영향이 없다
+    const d = compare(eval1(approved.filter((x) => x !== ch)), cur, digits);
+    const target = ch.kind === 'condition' ? 'used' : `${ch.itemId}:${ch.blColor}`.toLowerCase();
+    const kind = ch.kind as ProposalKind; const id = proposalId(kind, line.part, line.color, ch.hidden, target); if (props.some((p) => p.id === id)) continue;
+    const qty = bs.reduce((n, b) => n + b.qty, 0);
+    changeById.set(id, ch);
+    props.push({ id, kind, status: 'applied', target, part: line.part, color: line.color, hidden: ch.hidden, name: line.name, qty, from: sideOf(b0), to: ch.kind === 'condition' ? { ...sideOf(b0), condition: 'U' } : sideOf(now),
+      saving: d?.saving ?? null, scope: d?.scope ?? null, kinds: d?.kinds ?? 0, ratio: d?.scope === 'full' ? d.ratio : null,
+      instances: o.ids?.(line.part, line.color, ch.hidden, qty) ?? [], look: kind === 'colour' ? 'hidden' : 'same', build: 'none' });
+  }
   const rank = (p: Proposal) => (p.status === 'applied' ? 0 : p.status === 'offered' ? 1 : 2);
   props.sort((x, y) => rank(x) - rank(y) || (y.saving ?? -Infinity) - (x.saving ?? -Infinity) || x.id.localeCompare(y.id));
   const offered = props.filter((p) => p.status === 'offered');
@@ -137,5 +157,5 @@ export function savingsOf(input: PlanInput, market: Market, approved: Change[], 
     const all = compare(cur, eval1([...approved, ...top.map((p) => changeById.get(p.id)!)]), digits);
     if (all && all.scope === 'full' && all.saving > 0) combined = { saving: all.saving, count: top.length };
   }
-  return { plan: cur, proposals: props, shown, combined };
+  return { plan: cur, proposals: props, shown, combined, approved: approved.length };
 }

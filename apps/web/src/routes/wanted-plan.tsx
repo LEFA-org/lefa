@@ -167,10 +167,10 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
   const [prep, setPrep] = useState(false); const ret = useRef<HTMLButtonElement | null>(null);
   const [reviewed, setReviewed] = useState(false); const [focusKey, setFocusKey] = useState<string | null>(null);
   // 절약 제안 (D38 S3): "3D에서 확인"은 화면 위에 덮고, 닫으면 누른 버튼으로 초점이 돌아온다
-  const sv = d.savings; const sa = useSavingsActions(d.list.id);
+  const sv = d.savings; const sa = useSavingsActions(d.list.id, !!d.stale);
   const [checking, setChecking] = useState<string | null>(null); const checkBtn = useRef<HTMLElement | null>(null);
   const checkP = sv?.proposals.find((x: Proposal) => x.id === checking) ?? null;
-  const showSavings = !!sv && sv.proposals.length > 0 && !stockFailed && mode !== 'none';
+  const showSavings = !!sv && (sv.proposals.length > 0 || sv.approved > 0) && !stockFailed && mode !== 'none';
   const first = unresolved[0];
   const review = () => { if (!first) return; setReviewed(true); setFocusKey(null); setTimeout(() => setFocusKey(first.key), 0); };
   const title = mode === 'whole' ? t('Whole-work parts · {kinds}', { kinds: t.plural(rows.length, 'kind') }) : t('Parts to buy · {kinds}', { kinds: t.plural(rows.length, 'kind') });
@@ -211,7 +211,7 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
             </tbody></table>
           </section>
         )}
-        {d.summary && !stockFailed && <SubstitutesPanel listId={d.list.id} summary={d.summary} fmt={fmt} />}
+        {d.summary && !stockFailed && <SubstitutesPanel listId={d.list.id} summary={d.summary} fmt={fmt} withSavings={!!sv} />}
         <details className="lf-pl__more" data-testid="plan-basis">
           <summary>{t('How it’s calculated')}</summary>
           <section className="lf-stack" style={{ gap: 12 }} aria-label={t('Estimate')}>

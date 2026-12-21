@@ -120,12 +120,40 @@ describe('savings (S3)', () => {
     expect([p.scope, p.kinds, p.ratio]).toEqual(['partial', 1, null]);
     expect(p.saving).toBe(84 * 35);
     expect(v.combined).toBeNull();
+    // kinds는 "바뀐 줄 수"가 아니라 "견준 줄 수"다: 값이 그대로인 확인된 줄도 센다 (화면의 "비교할 수 있는 N종"과 같은 뜻)
+    const three = savingsOf(input({ lines: [lines[0]!, lines[1]!, lines[2]!], usage, demand }), market({ '3001:5:N': [100, 5000, 30], '3001:5:U': [80, 5000, 30], '3001:11:N': [50, 5000, 30], '3001:11:U': [45, 5000, 30], '3023:86:N': [40, 9000, 80] }, { 3001: [11], 3004: [11] }), []);
+    expect(three.plan.totals.complete).toBe(false);
+    expect([find(three, 'colour', '3001').scope, find(three, 'colour', '3001').kinds]).toEqual(['partial', 2]);
+  });
+
+  it('an approved change stays on screen as a card even after the market moved and the suggestion is gone; an increase is an extra cost (negative saving)', () => {
+    const a = changeOf(find(savingsOf(base(), m, []), 'colour', '3001'), savingsOf(base(), m, [])); const u = changeOf(find(savingsOf(base(), m, []), 'condition', '3023'), savingsOf(base(), m, []));
+    // 시세가 바뀐 뒤: 중고가 새것보다 비싸지고, 검정이 빨강보다 비싸졌다
+    const moved = market({
+      '3001:5:N': [100, 5000, 30], '3001:5:U': [80, 5000, 30], '3001:11:N': [120, 5000, 30], '3001:11:U': [110, 5000, 30],
+      '3023:86:N': [40, 9000, 80], '3023:86:U': [60, 9000, 80],
+      '3004:7:N': [30, 5000, 30], '3004:7:U': [28, 5000, 30], '3004:11:N': [26, 5000, 30], '3004:11:U': [26, 5000, 30],
+    }, { 3001: [11, 5], 3004: [11, 7] });
+    expect(savingsOf(base(), moved, []).proposals.some((p) => p.kind === 'condition' && p.part === '3023')).toBe(false); // 이제 제안하지 않는다
+    const v = savingsOf(base(), moved, [a, u]);
+    const orig = optimize(base(), moved).totals.cost!;
+    expect(v.plan.totals.cost!).toBeGreaterThan(orig); // 승인한 변경이 비용을 올렸다
+    expect(v.approved).toBe(2);
+    const applied = v.proposals.filter((p) => p.status === 'applied');
+    expect(applied.map((p) => p.kind).sort()).toEqual(['colour', 'condition']);
+    expect(applied.every((p) => p.saving !== null && p.saving < 0)).toBe(true);
+    expect(v.shown).toEqual(expect.arrayContaining(applied.map((p) => p.id)));
+    // 카드의 금액을 승인 순서대로 쌓은 차이가 실제 총액 차이다 (한 쪽만 거두면 그 카드의 금액만큼 달라진다)
+    const cond = applied.find((p) => p.kind === 'condition')!;
+    expect(v.plan.totals.cost! - savingsOf(base(), moved, [a]).plan.totals.cost!).toBeCloseTo(-cond.saving!, 2);
+    // 같은 id로 되돌릴 수 있다 (거두면 원래 금액)
+    expect(savingsOf(base(), moved, []).plan.totals.cost!).toBe(orig);
   });
 
   it('compare(): ratio only when both totals are fully confirmed and the base is above zero; quantity changes are not comparable', () => {
     const p = optimize(base(), m);
     const cheaper = { ...p, totals: { ...p.totals, cost: p.totals.cost! - 100 }, lines: p.lines.map((l, i) => (i === 0 ? { ...l, cost: l.cost! - 100 } : l)) } as Plan;
-    expect(compare(p, cheaper, 0)).toMatchObject({ scope: 'full', saving: 100, kinds: 1 });
+    expect(compare(p, cheaper, 0)).toMatchObject({ scope: 'full', saving: 100, kinds: 3 });
     expect(compare(p, cheaper, 0)!.ratio).toBeCloseTo(100 / p.totals.cost!, 6);
     const free = { ...p, totals: { ...p.totals, cost: 0 } } as Plan;
     expect(compare(free, { ...free, totals: { ...free.totals, cost: 0 } } as Plan, 0)?.ratio ?? null).toBeNull();

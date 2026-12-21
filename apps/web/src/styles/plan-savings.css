@@ -66,6 +66,8 @@
 .lf-svc__swap { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; flex-wrap: wrap; }
 .lf-svc__sav { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--color-feedback-success); }
 .lf-svc__sav svg { flex: none; margin-top: 4px; }
+/* 비용이 늘어난 적용 카드: 초록(절약)이 아니라 본문색 — 색만으로 말하지 않고 "추가 비용" 글자와 + 기호를 함께 쓴다 */
+.lf-sv__sav[data-more], .lf-svc__sav[data-more] { color: var(--color-text-primary); }
 .lf-svc__sep { color: var(--color-text-secondary); }
 .lf-svc__hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
 .lf-svc__panel .ult-button { width: 100%; justify-content: center; }

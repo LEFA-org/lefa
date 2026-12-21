@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, EyeOff, TrendingDown, X } from 'lucide-react';
+import { ArrowLeft, Check, EyeOff, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { Progress, SegmentedControl } from '@/ui';
 import type { Manifest, PartsFile } from '@lefa/model-package';
@@ -110,14 +110,15 @@ export function SavingsCheck({ p, revisionId, rgb, fmt, a, hasApplied, onClose, 
             {p.kind === 'colour' ? <>{sw(p.from.color)}<span aria-hidden>→</span>{sw(p.to.color)}<span>{p.name} · {p.to.itemId}</span></>
               : <><span>{changeOf(t, p)}</span><span className="lf-svc__sep" aria-hidden>·</span><span>{p.name}</span></>}
           </p>
-          {p.saving !== null && <p className="lf-svc__sav" data-testid="sv-check-saving"><TrendingDown size={20} aria-hidden /><span>{p.scope === 'partial' ? t('Saves about {amount} on the {kinds} that can be compared', { amount: fmt(p.saving), kinds: t.plural(p.kinds, 'kind') }) : t('Saves about {amount}', { amount: fmt(p.saving) })}</span></p>}
+          {p.saving !== null && p.saving < 0 && <p className="lf-svc__sav" data-testid="sv-check-saving" data-more>{<TrendingUp size={20} aria-hidden />}<span>{`+${fmt(-p.saving)} `}{t('Extra cost')}</span></p>}
+          {p.saving !== null && p.saving > 0 && <p className="lf-svc__sav" data-testid="sv-check-saving"><TrendingDown size={20} aria-hidden /><span>{p.scope === 'partial' ? t('Saves about {amount} on the {kinds} that can be compared', { amount: fmt(p.saving), kinds: t.plural(p.kinds, 'kind') }) : t('Saves about {amount}', { amount: fmt(p.saving) })}</span></p>}
           <Impact p={p} />
           <p className="lf-sv__cap">{explainOf(t, p)}</p>
           <hr className="lf-svc__hr" />
           {applied
             ? <p className="lf-sv__state" role="status"><Check size={14} aria-hidden />{t('Applied to my purchase list')}</p>
             : <>
-              <Button variant="primary" size="lg" loading={pending('apply')} disabled={lock || blocked} onClick={async () => { if (await a.apply(p.id)) close.current(); }} data-testid="sv-check-apply">{t('Apply this change')}</Button>
+              <Button variant="primary" size="lg" loading={pending('apply')} disabled={lock || blocked || a.stale} onClick={async () => { if (await a.apply(p.id)) close.current(); }} data-testid="sv-check-apply">{t('Apply this change')}</Button>
               <Button variant="secondary" size="lg" loading={pending('keep')} disabled={lock} onClick={async () => { if (await a.keep(p.id)) close.current(); }} data-testid="sv-check-keep">{t('Keep original')}</Button>
             </>}
           <div className="lf-svc__undo">
@@ -126,6 +127,7 @@ export function SavingsCheck({ p, revisionId, rgb, fmt, a, hasApplied, onClose, 
               <Button variant="ghost" size="sm" disabled={!hasApplied || lock} loading={a.busy === 'reset'} onClick={() => void a.reset()} data-testid="sv-check-reset">{t('Back to the original conditions')}</Button>
             </div>
             {!applied && <p className="lf-sv__cap">{t('Available after you apply it.')}</p>}
+            {!applied && a.stale && <p className="lf-sv__cap" data-testid="sv-check-stale">{t('Based on an earlier plan. Plan again, then apply.')}</p>}
           </div>
           <p className="lf-sv__cap">{t('If 3D can’t be shown, only the list of parts to change is shown and bulk colour or mould changes are blocked.')}</p>
         </aside>

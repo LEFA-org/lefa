@@ -57,7 +57,9 @@ export async function planView(listId: string, ownerId: string) {
   const p = await latestPlan(listId);
   const raw = (p?.status === 'ready' ? p.plan : null) as Plan | null;
   const rows = await rowsOf(listId);
-  const savings = p?.status === 'ready' ? await savingsOfRow(p, rows) : null;
+  // 절약 제안 계산이 어떤 이유로든 실패해도 계획 화면 · 내보내기 · 승인 액션이 막히면 안 된다 — 로그만 남기고 옛 방식(저장된 계획에 대체만 덧씌움)으로 돌아간다
+  let savings: SavingsView | null = null;
+  if (p?.status === 'ready') { try { savings = await savingsOfRow(p, rows); } catch (e) { console.error('[plan] savings', p.id, e instanceof Error ? e.message : String(e)); } }
   const plan = savings ? savings.plan : raw ? applyApprovals(raw, await approvalsOf(listId)) : null;
   const current = p ? await planIsCurrent(listId, ownerId, p.snapshot).catch(() => null) : null; // 내 재고를 못 읽으면 오래됐는지는 모른다 (null)
   return { row: p, plan, summary: plan ? substituteSummary(plan) : null, current, savings };
