@@ -7,6 +7,7 @@ import { LENGTH_CONFIG, LENGTH_MODES, type ProjectLength } from '../media-length
 import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
+import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { BACKGROUND_PHOTO_CONFIG, BACKGROUND_PHOTO_FITS, type BackgroundPhotoFit } from '../media-bgphoto-config';
@@ -171,6 +172,9 @@ export type TransitionDir = (typeof TRANSITION_DIRS)[number];
 /** 장면으로 들어오는 전환 (Inspector "Transition in"). 장면 첫 durationFrames 동안 이전 장면의 마지막 프레임에서 넘어온다 */
 export type Transition = { type: TransitionType; durationFrames: number; kind?: TransitionKind; dir?: TransitionDir };
 
+/** highlight 트랙의 모양: 없음 = 예전 외곽선 look */
+export const HIGHLIGHT_LOOKS = ['cinematic'] as const;
+export type HighlightLook = (typeof HIGHLIGHT_LOOKS)[number];
 export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
 export type AnimationKind = (typeof ANIMATION_KINDS)[number];
 export const ANIMATION_ORDERS = ['build-step', 'seeded', 'bottom-up'] as const;
@@ -218,6 +222,13 @@ export type AnimationTrack = {
   maxMovingParts?: number;
   /** highlight: 나머지 부품을 흐리게 하는 정도 0..1 */
   dimOthers: number;
+  /**
+   * highlight의 모양 (선택 필드 — 판을 올리지 않고 더함). 없으면 예전 모습 그대로 (외곽선 + 나머지를 회색으로 섞기).
+   * 'cinematic' = 촬영 조명 느낌: 외곽선 없이 고른 부품에 빛이 모이고 (노출 · 은은한 림 라이트) 나머지는 같은 색을 어둡게 (viewer/highlight-look)
+   */
+  look?: HighlightLook;
+  /** look이 있을 때 효과의 세기 0..1 (없으면 1). 한도는 HIGHLIGHT_LOOK_CONFIG (TBD) */
+  strength?: number;
   /** kind = 'keyframes'일 때만: offset · rotation · visible */
   keyframes: Keyframe[];
   locked: boolean;
@@ -661,6 +672,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });
     c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);
+    if (a.look !== undefined) c.oneOf(`${q}.look`, a.look, HIGHLIGHT_LOOKS);
+    if (a.strength !== undefined) c.num(`${q}.strength`, a.strength, HIGHLIGHT_LOOK_CONFIG.strength);
     checkKeyframes(c, `${q}.keyframes`, a.keyframes, typeof a.durationFrames === 'number' ? a.durationFrames : 0);
     if (typeof a.startFrame === 'number' && typeof a.durationFrames === 'number' && a.startFrame + a.durationFrames > dur) c.err(q, 'animation-range', 'the animation runs past the end of its scene');
   });
