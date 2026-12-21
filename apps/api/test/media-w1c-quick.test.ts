@@ -1,6 +1,7 @@
 // Media Lab v2 · Quick Create 빈 곳 (W1C, DB 없음): 크기 글자(모델 상자 · 직접 입력 · 단위), 비율 바꾸기 · 다른 비율 내보내기의 글자 reflow,
 // 스토리보드 장면 더하기 · 복제 · 지우기 · 길이 · 장면 설정, "Blank" 목적
 import { describe, expect, it } from 'vitest';
+import { SCENE_LIMITS } from '../src/lib/media-scene/schema';
 import {
   addQuickScene, duplicateQuickScene, maxSceneSeconds, previewTemplateSwitch, removeQuickScene, renameQuickScene, sceneMotionOf, sceneSeconds, setAspect, setLength, setMusic,
   setQuickSceneLength, setSceneCamera, setSceneMotion, setSceneSource, setShown, setSize, setSizeUnit, shownBindings, typeSize,
@@ -201,8 +202,8 @@ describe('Quick storyboard (N4.4c)', () => {
     expect(titleClip(n).startFrame - nr.startFrame).toBe(titleClip(s).startFrame - reveal!.startFrame);
     valid(n);
     expect(setQuickSceneLength(s, orbit!.id, 0.2)).toEqual({ ok: false, reason: 'too-short' });
-    expect(maxSceneSeconds(s, orbit!)).toBe(43); // 60 - 20 + 3
-    expect(setQuickSceneLength(s, orbit!.id, 46)).toEqual({ ok: false, reason: 'too-long' });
+    expect(maxSceneSeconds(s, orbit!)).toBe(SCENE_LIMITS.maxTotalSeconds - 17); // 한도 − 20 + 3
+    expect(setQuickSceneLength(s, orbit!.id, SCENE_LIMITS.maxTotalSeconds - 14)).toEqual({ ok: false, reason: 'too-long' });
     // 지금 장면들로 전체 길이 고르기도 그대로 된다
     valid(take(setLength(n, 30)));
   });

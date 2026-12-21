@@ -226,7 +226,7 @@ export default {
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     expect(await p.getByRole('radio', { name: new RegExp(workTitle) }).first().isChecked(), 'the work from the entry is not picked on Source');
 
-    // 5. 영상 흐름은 그대로: Source에 영상용 카드 → Type에서 Video → Setup에 길이
+    // 5. 영상 흐름은 그대로: Source에 영상용 카드 → Type에서 Video → Setup에 길이 안내
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await skipTour(p);
     await toSource(h1(p));
     await p.locator('label.lf-mwiz__card', { hasText: 'Photos and videos' }).click();
@@ -234,7 +234,7 @@ export default {
     expect(await p.getByTestId('mv2-photo-input').count() === 0, 'the video flow shows the image photo picker');
     await p.locator('input[type=file][multiple]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: photo() });
     await sourceContinue(p);
-    await p.getByRole('radiogroup', { name: 'Length' }).waitFor();
+    await p.getByTestId('wizard-length-note').waitFor(); // 영상 흐름: 길이 선택 대신 한 줄 안내 (이미지에는 없다)
     expect(await p.getByRole('radio', { name: /^9:16/ }).isChecked(), 'the video default aspect changed');
     await p.getByLabel('Project name').fill(`Reel ${stamp}`);
     await p.getByRole('button', { name: 'Create project' }).click();

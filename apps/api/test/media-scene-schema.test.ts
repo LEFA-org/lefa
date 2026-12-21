@@ -1,5 +1,6 @@
 // Media Lab v2 스냅샷 검증 · fps 바꾸기 · 편집 동작 (순수, DB 없음)
 import { describe, expect, it } from 'vitest';
+import { SCENE_LIMITS } from '../src/lib/media-scene/schema';
 import {
   addClip, addScene, buildProjectFromTemplate, checkSnapshot, createClip, duplicateScene, emptySnapshot, framesToSeconds, materializeCamera, moveScene, remapFps,
   removeScene, secondsToFrames, setSceneDuration, splitClip, timelineTracks, trimClip, upsertKeyframe, validateSnapshot, moveClip, updateClip,
@@ -57,7 +58,7 @@ describe('media-scene schema', () => {
     const s = base();
     const gap = clone(s); gap.scenes[1]!.startFrame += 1; expect(codes(gap)).toContain('scene-gap');
     const short = clone(s); short.scenes[0]!.durationFrames = 10; expect(codes(short)).toEqual(expect.arrayContaining(['scene-too-short']));
-    const long = clone(s); long.scenes[2]!.durationFrames += secondsToFrames(60, 30); long.durationFrames = long.scenes.reduce((n, x) => n + x.durationFrames, 0);
+    const long = clone(s); long.scenes[2]!.durationFrames += secondsToFrames(SCENE_LIMITS.maxTotalSeconds, 30); long.durationFrames = long.scenes.reduce((n, x) => n + x.durationFrames, 0);
     expect(codes(long)).toContain('total-too-long');
     const tr = clone(s); tr.scenes[1]!.transition = { type: 'fade', durationFrames: secondsToFrames(3, 30) }; expect(codes(tr)).toContain('transition-too-long');
     const asset = clone(s); asset.scenes[0]!.assetRefs = ['nope']; expect(codes(asset)).toContain('unknown-asset');
@@ -142,7 +143,7 @@ describe('media-scene ops', () => {
     expect(s.scenes[0]!.cameraTrack.keyframes.at(-1)!.frame).toBe(299);
     expect(s.scenes[1]!.startFrame).toBe(300);
     expect(setSceneDuration(s, 'scene-1', 5)).toEqual({ ok: false, reason: 'too-short' });
-    expect(setSceneDuration(s, 'scene-1', secondsToFrames(60, 30))).toEqual({ ok: false, reason: 'too-long' });
+    expect(setSceneDuration(s, 'scene-1', secondsToFrames(SCENE_LIMITS.maxTotalSeconds, 30))).toEqual({ ok: false, reason: 'too-long' });
   });
 
   it('refuses to shrink the project under a text clip instead of dropping it', () => {

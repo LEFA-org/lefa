@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { useToast } from 'ultima-ds';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { duplicateScene, editMinSceneFrames, removeAnimation, setSceneDuration, sortedScenes, updateScene, type Clip, type ProjectSnapshot, type Track } from '@api/lib/media-scene';
+import { markManual } from '@api/lib/media-scene/length-mode';
 import { useT, type T } from '@/lib/i18n';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 import { clockTenths } from './motion-ui';
@@ -24,7 +25,7 @@ export function splitSceneAt(s: ProjectSnapshot, sceneId: string, frame: number)
   const a = setSceneDuration(d.snapshot, sceneId, left); if (!a.ok) return a;
   const b = setSceneDuration(a.snapshot, d.sceneId, right); if (!b.ok) return b;
   const c = updateScene(b.snapshot, d.sceneId, { name: sc.name }); if (!c.ok) return c;
-  return { ok: true, snapshot: c.snapshot, created: d.sceneId };
+  return { ok: true, snapshot: markManual(c.snapshot), created: d.sceneId };
 }
 
 type ActionInput = { snapshot: ProjectSnapshot; frame: number; selection: EditorSelection; select: (s: EditorSelection) => void; dispatch: (op: EditorOp) => OpOutcome; report: (r: OpOutcome) => void };

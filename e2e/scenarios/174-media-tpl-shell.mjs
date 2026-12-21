@@ -35,7 +35,6 @@ export default {
     await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     await p.getByLabel('Project name').fill(`E2E Car · Shell ${RUN}`);
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 30000 });

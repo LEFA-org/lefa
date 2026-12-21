@@ -6,7 +6,7 @@ import type { MediaAspect } from '../media-config';
 import type { ExportCapability } from './capability';
 import { safeText, type CopyParams } from './copy';
 import { EXPORT_LIMITS, SNS_SAFE_ZONES, type ExportQuality } from './config';
-import { estimateExport, type ExportEstimate } from './estimate';
+import { estimateExport, timeRange, type ExportEstimate } from './estimate';
 
 export type ExportAssetKind = 'model' | 'image' | 'video' | 'audio' | 'pdf';
 /** ready 말고는 모두 문제: processing(변환 · 올리는 중) · missing(Media에서 지웠다) · expired(링크가 끝났다) · failed(읽지 못했다) */
@@ -51,7 +51,7 @@ export const MAX_CLIP_PIXELS = 3840 * 2160;
 export type CheckState = 'ok' | 'warn' | 'error';
 export type CheckActionKind = 'replace_asset' | 'fix_text' | 'set_quality' | 'set_format' | 'confirm_rights' | 'switch_model' | 'shorten' | 'lengthen' | 'reload';
 export type CheckAction = { kind: CheckActionKind; label: string; targetId?: string; value?: string };
-export type CheckId = 'files' | 'safe_zone' | 'closing_line' | 'loop_seam' | 'staged_build' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'limit';
+export type CheckId = 'files' | 'safe_zone' | 'closing_line' | 'loop_seam' | 'staged_build' | 'browser' | 'model_version' | 'music_rights' | 'length' | 'size' | 'render_time' | 'limit';
 export type CheckItem = {
   /** 'files' · 'safe_zone'은 대상마다 하나씩이라 'files:<assetId>' · 'safe_zone:<textId>' */
   id: string;
@@ -247,6 +247,14 @@ function limitChecks(i: ExportCheckInput, e: ExportEstimate | null): CheckItem[]
     else if (e.seconds < EXPORT_LIMITS.minSeconds) out.push({ id: 'length', check: 'length', state: 'error', title: 'This video is too short', detail: 'Videos need to be at least {min} s long. Add a scene or make one longer.', params: { min: EXPORT_LIMITS.minSeconds }, action: { kind: 'lengthen', label: 'Add a scene' }, blocker: 'Make the video longer first.' });
     if (e.sizeMB > EXPORT_LIMITS.warnAboveMB) {
       out.push({ id: 'size', check: 'size', state: 'warn', title: 'This file will be large', detail: i.requested.quality === '1080p' ? 'About {mb} MB. Some apps limit upload size. 720p makes it smaller.' : 'About {mb} MB. Some apps limit upload size. A shorter video makes it smaller.', params: { mb: e.sizeMB },
+        ...(i.requested.quality === '1080p' ? { action: { kind: 'set_quality' as const, label: 'Make 720p', value: '720p' } } : {}) });
+    }
+    // 길이 · 크기 때문에 렌더가 오래 걸린다: 막지 않고 알린다 (영상은 이 기기의 브라우저가 그린다 — 제작 단계가 아니라 내보내기 단계의 안내)
+    if (e.renderSeconds > EXPORT_LIMITS.warnRenderSeconds) {
+      const r = timeRange(e.typicalSeconds, e.renderSeconds);
+      out.push({ id: 'render_time', check: 'render_time', state: 'warn', title: 'This video will take a while to make',
+        detail: i.requested.quality === '1080p' ? 'About {from} to {to} seconds on a recent laptop, and much longer on slower devices. Keep this tab open while it works. 720p is faster.' : 'About {from} to {to} seconds on a recent laptop, and much longer on slower devices. Keep this tab open while it works. A shorter video is faster.',
+        params: { from: r.from, to: r.to },
         ...(i.requested.quality === '1080p' ? { action: { kind: 'set_quality' as const, label: 'Make 720p', value: '720p' } } : {}) });
     }
   }

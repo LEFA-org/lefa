@@ -45,13 +45,12 @@ export default {
       return { inside: !!el?.closest('[data-testid=export-panel] [role=dialog]'), trigger: el?.hasAttribute('data-export-trigger') ?? false, ring: !!cs && ((cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none'), name: (el?.getAttribute('aria-label') || el?.textContent || el?.tagName || '').trim().slice(0, 40), testid: el?.getAttribute('data-testid') ?? null };
     });
 
-    // 1. 프로젝트: E2E Car · Showcase · 9:16 · 10 s
+    // 1. 프로젝트: E2E Car · Showcase · 9:16 · 20 s (Auto)
     await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Panel ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -158,7 +157,7 @@ export default {
     await panel(p).getByRole('heading', { name: 'Your video is ready' }).waitFor();
     const vid = await download(p);
     const v = vid.info; const dims = v?.format === 'mp4' ? v.video : v;
-    expect(dims?.width === 720 && dims?.height === 720 && Math.abs((v.durationSec ?? 0) - (10 + OUTRO_CONFIG.seconds)) < 0.3, `video ${JSON.stringify(v)}`);
+    expect(dims?.width === 720 && dims?.height === 720 && Math.abs((v.durationSec ?? 0) - (20 + OUTRO_CONFIG.seconds)) < 0.3, `video ${JSON.stringify(v)}`);
     await axe(p, 'dark panel (ready video)');
     await shot(p, 'ready-video');
     // Back to editing = 닫기 → 편집기

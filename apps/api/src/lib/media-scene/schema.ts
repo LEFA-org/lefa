@@ -3,6 +3,7 @@
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
+import { LENGTH_CONFIG, LENGTH_MODES, type ProjectLength } from '../media-length-config';
 import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
@@ -34,8 +35,8 @@ export const SCENE_LIMITS = {
   minSceneSeconds: 0.5,
   /** 템플릿 · 스타일이 컷 길이를 짤 때 지키는 아래 끝 (초 — minSceneFrames). 위 값을 0.5로 낮춰도 기존 템플릿의 컷 배치는 그대로 1초를 지킨다. Detail Edit만 위 값을 쓴다. TBD */
   layoutMinSceneSeconds: 1,
-  /** 프로젝트 전체 최대 길이 (ML-010 · ML-025) */
-  maxTotalSeconds: 60,
+  /** 프로젝트 전체 최대 길이 (ML-010 · ML-025) — 내보내기 한도(EXPORT_LIMITS.maxSeconds)와 같은 값 하나 (media-length-config). TBD */
+  maxTotalSeconds: LENGTH_CONFIG.maxTotalSeconds as number,
   /** 프로젝트 전체 최소 길이 */
   minTotalSeconds: 3,
   maxScenes: 30,
@@ -405,6 +406,8 @@ export type ProjectSnapshot = {
   retouch?: Retouch;
   /** 프레임 후처리 (S6 — ./post): 비네트 · 그레인 · 플래시 세기(0~1). 없으면 효과 없음 — 예전 스냅샷은 필드가 없고 그리는 모습이 그대로다 (판 올림 없음) */
   post?: Post;
+  /** 영상 길이 설정 (Auto · Target · Manual — ./media-length-config). 없으면 Auto와 같이 읽되 저장된 장면은 건드리지 않는다 (선택 필드, 판 올림 없음) */
+  length?: ProjectLength;
 };
 /**
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
@@ -822,6 +825,15 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
   if (x.retouch !== undefined) for (const [path, why] of retouchProblems(x.retouch)) c.err(path, 'type', why);
   if (x.post !== undefined) for (const [path, why] of postProblems(x.post)) c.err(path, 'type', why);
+  // 영상 길이 설정 (선택): mode 값 · target일 때만 seconds(필수 · 한도 안) · fullBuild는 boolean
+  if (x.length !== undefined && c.obj('length', x.length)) {
+    const l = x.length;
+    if (c.oneOf('length.mode', l.mode, LENGTH_MODES)) {
+      if (l.mode === 'target') { if (l.seconds === undefined) c.err('length.seconds', 'type', 'a target length needs seconds'); else c.num('length.seconds', l.seconds, { min: SCENE_LIMITS.minTotalSeconds, max: SCENE_LIMITS.maxTotalSeconds }); }
+      else if (l.seconds !== undefined) c.err('length.seconds', 'type', 'seconds is only for a target length');
+    }
+    if (l.fullBuild !== undefined) c.bool('length.fullBuild', l.fullBuild);
+  }
   if (x.direction !== undefined && c.obj('direction', x.direction)) {
     const d = x.direction;
     c.nullable(d.frontYawDeg, () => c.num('direction.frontYawDeg', d.frontYawDeg, { min: -180, max: 180 }));

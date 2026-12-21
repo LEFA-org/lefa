@@ -9,7 +9,8 @@ export type MediaProjectSource = 'work' | 'upload' | 'photos' | 'sample';
 import { TEMPLATE_ALIASES } from './media-scene/template-aliases';
 import { columnTemplates, firstOfFamily } from './media-scene/template-registry';
 import { SCENE_LIMITS } from './media-scene/schema';
-import { templateOwnLengthS } from './media-cinematic-config';
+import { templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from './media-cinematic-config';
+import { LENGTH_CONFIG } from './media-length-config';
 import { phoneFormatRefusal, refusedName } from './media-physical-config';
 
 type MediaPurpose = 'showcase' | 'build' | 'instructions' | 'technical' | 'blank';
@@ -70,7 +71,10 @@ export const STILL_SECONDS = SCENE_LIMITS.minTotalSeconds;
 /** 이미지의 처음 화면비 (사람이 정한 값 — Instagram 피드). 마법사 Setup이 이것을 골라 둔다 */
 export const IMAGE_ASPECT: MediaProjectAspect = '4:5';
 
-export const PROJECT_DURATIONS = [10, 20, 30] as const;
+/** 옛 클라이언트(마법사 길이 칩)가 보내던 길이 — 새 마법사에는 길이 선택이 없다 (길이는 템플릿에 맞춰 Auto로 정해진다). API는 지금도 받는다 */
+export const PROJECT_DURATIONS: readonly number[] = LENGTH_CONFIG.legacyChoices;
+/** 새 프로젝트의 처음 길이 (초): 길이를 보내지 않으면 템플릿이 따로 가진 길이(Cinematic 18초), 없으면 20초. 이 길이면 스냅샷은 length Auto로 만든다 (media-project-save) */
+export const startLengthS = (template: string): number => templateOwnLengthS(template) ?? WIZARD_DEFAULT_LENGTH_S;
 export const TITLE_MAX = 120;
 /** 사진 · 동영상으로 시작할 때 한 번에 받는 파일 수 (크기 한도는 lib/media: 사진 20 MB · 동영상 100 MB) */
 export const PHOTOS_MAX = 20;
@@ -214,10 +218,10 @@ export function cleanCreate(raw: CreateInput | null | undefined): { ok: true; in
   // 이미지는 템플릿이 없다 (영상 템플릿은 전부 길이 · 전환 · 움직임을 가진다) — 빈 프로젝트 slug로 고정
   const template = kind === 'image' ? TEMPLATES.blank.slug : asked == null ? legacy ?? DEFAULT_TEMPLATE : isTemplateSlug(asked) ? asked : null;
   if (!template) return { error: 'That template isn’t available.' };
-  // 길이: 10 · 20 · 30초, 그리고 이 템플릿이 따로 가진 길이(Cinematic 18초 — 마법사가 그 칩을 더 보인다)
+  // 길이는 고르지 않는다 (보내지 않으면 템플릿의 길이 — Auto). 옛 클라이언트가 보내는 10 · 20 · 30초와 이 템플릿이 따로 가진 길이(Cinematic 18초)는 받고, 그 밖의 값은 받지 않는다
   const own = templateOwnLengthS(template);
-  if (kind === 'video' && (typeof r.duration !== 'number' || !([...PROJECT_DURATIONS, ...(own ? [own] : [])] as readonly number[]).includes(r.duration))) return { error: 'Choose a length.' };
-  return { ok: true, input: { kind, source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: kind === 'image' ? STILL_SECONDS : (r.duration as number), title, brandId, ...(buildLog ? { buildLog } : {}) } };
+  if (kind === 'video' && r.duration != null && (typeof r.duration !== 'number' || !([...PROJECT_DURATIONS, ...(own ? [own] : [])] as readonly number[]).includes(r.duration))) return { error: 'Choose a length.' };
+  return { ok: true, input: { kind, source: r.source, workId, sampleId, template, aspect: r.aspect, durationS: kind === 'image' ? STILL_SECONDS : typeof r.duration === 'number' ? r.duration : startLengthS(template), title, brandId, ...(buildLog ? { buildLog } : {}) } };
 }
 
 export const PROJECT_SORTS = ['edited', 'created', 'name'] as const;

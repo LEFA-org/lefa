@@ -183,3 +183,5 @@ ORDER.push('211-parts-export-d38'); Object.assign(NEEDS, { '211-parts-export-d38
 ORDER.push('212-parts-savings-d38'); Object.assign(NEEDS, { '212-parts-savings-d38': ['03-signup', '04-handle'] });
 // Media Lab 배경 사진 (environment.backgroundImage): 올리기 · 어둡게 · 맞춤 · 확대 · 위치 · 밝기 · 지우기 · 미리보기 = 내보내기 화소 · 모델 빛은 그대로 · ko/ja · axe · 휴대폰 390px · 44px
 ORDER.push('213-media-bgphoto'); Object.assign(NEEDS, { '213-media-bgphoto': [] });
+// Media Lab 영상 길이 (Auto · 목표 · Manual): 마법사에 길이 칩 없음 · Length 칩이 길이를 바꾸고 snapshot.length에 저장 · 직접 입력 · Full Build · 손으로 고치면 Manual · 내보내기는 90초를 막지 않고 큰 값에서 안내 · axe · 390px · 44px (자기 계정을 만든다)
+ORDER.push('214-media-length'); Object.assign(NEEDS, { '214-media-length': [] });

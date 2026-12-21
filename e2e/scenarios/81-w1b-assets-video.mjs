@@ -69,7 +69,6 @@ export default {
       await h1(q).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
       expect(await q.getByTestId('wizard-logo').count() === 0, 'the new project screen still asks for a logo'); // 로고는 만든 뒤 개요의 "Add a logo"로
       await q.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-      await q.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       await q.getByLabel('Project name').fill(`W1B video only ${stamp}`);
       await q.getByRole('button', { name: 'Create project' }).click();
       await q.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/);

@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { LENGTH_CONFIG } from '../src/lib/media-length-config';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
@@ -63,7 +64,7 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
     await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));
     workId = p!.id;
     mp.work = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, template: 'cinematic_reveal', aspect: '9:16', duration: 20, title: `Outro reel ${stamp}` }], who.a)).data.id;
-    // 작품 없는 프로젝트 (사진만) · 60초 프로젝트 · 이미지 프로젝트
+    // 작품 없는 프로젝트 (사진만) · 한도 길이 프로젝트 · 이미지 프로젝트
     const [m] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: `media/${who.a.id}/outro-${stamp}.png`, mime: 'image/png', bytes: 70, width: 1, height: 1 }).returning();
     const photos = async (title: string, durationS: number, extra: Record<string, unknown> = {}) => {
       const [x] = await db.insert(t.mediaProjects).values({ ownerId: who.a.id, title, aspect: '9:16', durationS, template: 'cinematic_reveal', sourceKind: 'photos', ...extra }).returning();
@@ -71,7 +72,7 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
       return x!.id;
     };
     mp.photos = await photos('Beach day', 10);
-    mp.long = await photos('Long one', 60);
+    mp.long = await photos('Long one', LENGTH_CONFIG.maxTotalSeconds);
     mp.image = await photos('Still beach', 3, { kind: 'image', mode: 'quick', template: 'blank' });
     // 브랜드 프리셋(로고 있음)을 쓴 프로젝트
     const b = await form('media-brands', 'createMediaBrand', [{ name: 'Launch', data: { colors: ['#f2c94c'], font: 'wanted-sans', titleWeight: 700, bodyWeight: 500, align: 'left', handle: '@maker', outro: null } }, 'FORM'], [['logo', new File([PNG], 'logo.png', { type: 'image/png' })]], who.a);
@@ -124,11 +125,11 @@ describe.skipIf(!url)('media lab v2 · export outro', () => {
     expect(await db.select().from(t.mediaJobs).where(o.eq(t.mediaJobs.mediaProjectId, mp.image))).toHaveLength(0);
   });
 
-  it('the ending needs room: a 60 s video can’t take it (turn it off to export), the limit is not a server error', async () => {
+  it('the ending needs room: a video at the length limit can’t take it (turn it off to export), the limit is not a server error', async () => {
     const r = await start(who.a, { mediaProjectId: mp.long, outro: { lefa: true, logo: false } });
     expect(r).toMatchObject({ code: 'bad_input', error: expect.stringContaining('too long for the ending') });
     const off = await start(who.a, { mediaProjectId: mp.long, outro: { lefa: false, logo: false } });
-    expect(off).toMatchObject({ ok: true, settings: { v2: { frames: 1800 } } }); await done(who.a, off);
+    expect(off).toMatchObject({ ok: true, settings: { v2: { frames: LENGTH_CONFIG.maxTotalSeconds * 30 } } }); await done(who.a, off);
   });
 
   it('my logo: used only when the project has a brand logo, and it is in the card', async () => {

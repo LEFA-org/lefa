@@ -22,6 +22,8 @@ import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_SLUG } from '../media-instructions-co
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
+import { setLength } from '../media-quick';
+import type { ProjectLength } from '../media-length-config';
 import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
 import type { PhotoBuild } from './photo-templates';
 import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
@@ -715,6 +717,11 @@ export type TemplateNote =
 export type TemplateBuildOptions = {
   aspect: MediaAspect;
   durationS?: number;
+  /**
+   * 영상 길이 설정 (Auto · Target — media-length-config). 템플릿이 자기 Auto 산식을 가졌으면 auto는 모델 · 단계 수로 길이를 정하고 target은 seconds에 맞추며 fullBuild면 모든 부품을 개별로.
+   * 산식이 없는 템플릿은 auto = 템플릿의 고정 길이 그대로, target = 만든 뒤 setLength(장면을 비례해 늘이고 줄인다)로 seconds에 맞춘다. 스냅샷의 length 필드에 남는다. 없으면 지금처럼
+   */
+  length?: { mode: 'auto' | 'target'; seconds?: number; fullBuild?: boolean };
   hasModel: boolean;
   /** 사진 자산 id (모델이 없을 때의 장면 · 표지) */
   photos?: string[];
@@ -875,8 +882,30 @@ function buildLoopFromOptions(t: MediaTemplate, o: TemplateBuildOptions): { snap
   return { snapshot: { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: total, work, assets, scenes, tracks, templateSlug: 'infinite-loop', ...(direction ? { direction } : {}) }, notes: [...notes] };
 }
 
+/** length 옵션 → 스냅샷의 length 필드 (target은 seconds가 있을 때만) */
+const lengthField = (l: NonNullable<TemplateBuildOptions['length']>): ProjectLength => {
+  const sec = l.mode === 'target' && l.seconds && Number.isFinite(l.seconds) ? Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(l.seconds))) : null;
+  return { mode: sec ? 'target' : 'auto', ...(sec ? { seconds: sec } : {}), ...(l.fullBuild ? { fullBuild: true } : {}) };
+};
+/** 목표 길이를 못 맞춘 채(장면이 너무 많아 3초로 줄일 수 없는 등) 목표 그대로 저장하면 칩이 거짓말을 한다 — 실제 길이(초)를 저장한다 (±1프레임 안이면 목표 그대로) */
+const truthfulLength = (s: ProjectSnapshot, l: ProjectLength): ProjectLength => (l.mode === 'target' && l.seconds && Math.abs(s.durationFrames - secondsToFrames(l.seconds, s.fps)) > 1 ? { ...l, seconds: Math.round((s.durationFrames / s.fps) * 100) / 100 } : l);
+/** 목표 길이(Target)에 맞춘다 (산식이 있는 템플릿은 배속이 아니라 구성으로 맞추고, 산식이 없는 기존 템플릿은 장면을 균일하게 늘이고 줄인다 — 임시): 템플릿이 그 길이로 만들지 못했으면(고정 길이 템플릿) 지금의 setLength로 장면을 비례해 늘이고 줄인다. 못 맞추면(장면이 너무 많아 짧게 못 줄이는 등) 그대로 */
+export function fitToTarget(snapshot: ProjectSnapshot, seconds: number): ProjectSnapshot {
+  if (snapshot.durationFrames === secondsToFrames(seconds, snapshot.fps)) return snapshot;
+  const r = setLength(snapshot, seconds);
+  return r.ok ? r.snapshot : snapshot;
+}
+
 /** 템플릿으로 편집할 수 있는 프로젝트를 만든다 (Quick Create · New project). notes는 대체 장면 · 빠진 것 안내 */
 export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateSlug, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
+  const len = o.length ? lengthField(o.length) : null;
+  if (!len) return buildProjectCore(slug, o);
+  const target = len.mode === 'target' ? len.seconds! : null;
+  const built = buildProjectCore(slug, target !== null && o.durationS === undefined ? { ...o, durationS: target } : o);
+  const fitted = target !== null ? fitToTarget(built.snapshot, target) : built.snapshot;
+  return { ...built, snapshot: { ...fitted, length: truthfulLength(fitted, len) } };
+}
+function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
   // 옛 slug는 그 옛 템플릿 그대로 (옛 프로젝트의 글자를 알아볼 때 — applyTemplate). 새 프로젝트 · 템플릿 바꾸기는 지금 slug만 넘긴다
   const t = sourceTemplate(slug); if (!t) throw new Error(`unknown template ${slug}`);
   if (isPhotoTemplate(slug)) return buildPhotoFromOptions(slug, t, o);
@@ -1110,7 +1139,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; /** Build Story의 선택 (사람이 켠 것 전부 — 이번에 넘기면 옛 선택을 덮는다) */ story?: Partial<StoryOptions>; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; /** Build Story의 선택 (사람이 켠 것 전부 — 이번에 넘기면 옛 선택을 덮는다) */ story?: Partial<StoryOptions>; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** 영상 길이 설정 — 사람이 칩으로 고른 것 (auto = 새 프로젝트를 길이 없이 만들 때의 처음 길이(템플릿이 따로 가진 길이, 없으면 20초)로 다시, target = 그 초로). 없으면 지금 길이를 이어 가고 snapshot.length도 그대로 */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -1127,7 +1156,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const nowS = existing.durationFrames / existing.fps;
   const prevDefaultS = sourceTemplate(existing.templateSlug ?? '')?.durationS;
   const followsTemplate = templateOwnLengthS(slug) !== null && existing.templateSlug !== slug && (Math.round(nowS) === WIZARD_DEFAULT_LENGTH_S || (prevDefaultS !== undefined && Math.round(nowS) === Math.round(prevDefaultS)));
-  const lengthS = followsTemplate ? findTemplate(slug)!.durationS : nowS;
+  // 칩으로 고른 길이(o.length): target = 그 초, auto = 템플릿의 길이 (사람이 고친 글자 · 배경 · 카메라는 아래에서 그대로 남는다). 안 골랐으면 지금 길이 · 옛 프로젝트의 length는 따라간다
+  const asked = o.length ? lengthField(o.length) : null; const carriedLen: ProjectLength | undefined = asked ?? existing.length;
+  const lengthS = asked?.mode === 'target' ? asked.seconds! : asked ? templateOwnLengthS(slug) ?? WIZARD_DEFAULT_LENGTH_S : followsTemplate ? findTemplate(slug)!.durationS : nowS;
   const input: TemplateBuildOptions = {
     aspect: existing.aspect, fps: existing.fps, durationS: lengthS,
     hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, photoDates, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
@@ -1140,7 +1171,10 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     ...(existing.direction?.motion?.feel ? { feel: existing.direction.motion.feel } : {}),
     // Build Story의 선택(단계 표시 · 반투명 · 멈춤)은 같은 템플릿을 다시 만들 때 남는다 (이번에 넘긴 값이 먼저)
     ...(existing.direction?.story ? { story: existing.direction.story } : {}), ...o,
+    // 템플릿이 자기 길이 산식을 가졌으면 읽는다 (Manual은 산식이 아니라 지금 장면 길이를 그대로 둔다)
+    ...(carriedLen && carriedLen.mode !== 'manual' ? { length: carriedLen as NonNullable<TemplateBuildOptions['length']> } : { length: undefined }),
   };
+  if (!input.length) delete input.length;
   // Cinematic: 사람이 고른 Mood(direction.atmosphere — 다른 템플릿에서 고른 것도 이어 간다)는 새로 만들 때 따른다 (이번에 넘긴 값이 먼저)
   if (slug === 'cinematic' && o.atmosphere === undefined && existing.direction?.atmosphere !== undefined) input.atmosphere = existing.direction.atmosphere;
   // 모델 투어: 사람이 고른 배치(direction.tourLayout)는 다시 만들어도 그대로 (이번에 배치를 정해 넘기지 않았으면)
@@ -1163,6 +1197,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const wasInput: TemplateBuildOptions = { ...input, durationS: nowS, hasBuildSteps: existing.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble' && a.order === 'build-step')),
     tour: was0 ?? {}, ...(poi ? { spots: poi } : {}) };
   if (!poi) delete wasInput.spots;
+  delete wasInput.length; // 옛 템플릿은 지금 길이(nowS)로 만든다 — 이번에 고른 목표 길이에 맞추면 옛 글자를 알아보지 못한다
   // 옛 템플릿은 옛 선택대로 (Build Story의 단계 표시 글자가 옛 것과 같아야 알아본다)
   if (existing.direction?.story) wasInput.story = existing.direction.story; else delete wasInput.story;
   // Build Story의 옛 Variant도 그때 그대로 (Diorama의 Build 글자 줄이 Classic에는 없다 — 새 Variant로 만들면 옛 글자를 템플릿 것으로 알아보지 못한다)
@@ -1220,6 +1255,11 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   if (isPhotoTemplate(slug) && existing.tracks.some((t) => t.id === CREDIT_TRACK)) {
     const text = photoCreditOf(existing); const bare = { ...snapshot, tracks: snapshot.tracks.filter((t) => t.id !== CREDIT_TRACK) };
     const again = setPhotoCredit(bare, text); snapshot = again.ok ? again.snapshot : bare;
+  }
+  // 영상 길이 설정: 목표 길이는 고정 길이 템플릿도 setLength로 맞추고, 설정(length)은 스냅샷에 남는다 (Manual · 옛 프로젝트는 지금 길이 그대로)
+  if (carriedLen) {
+    if (carriedLen.mode === 'target' && carriedLen.seconds) snapshot = fitToTarget(snapshot, carriedLen.seconds);
+    snapshot = { ...snapshot, length: truthfulLength(snapshot, carriedLen) };
   }
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
