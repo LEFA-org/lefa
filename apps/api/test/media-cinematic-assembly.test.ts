@@ -11,7 +11,7 @@ import { setShown } from '../src/lib/media-quick';
 import { AUTO_FORMULA_TEMPLATES } from '../src/lib/media-length-config';
 import { applyLengthChoice, hasFullBuild, lengthOf, setFullBuild } from '../src/lib/media-scene/length-mode';
 import { REGISTRY_SLUGS } from '../src/lib/media-scene/template-registry';
-import { casLengths } from '../src/lib/media-scene/cinematic-assembly';
+import { casLengths, hasCasSection } from '../src/lib/media-scene/cinematic-assembly';
 import { sequentialPlan } from '../src/lib/media-scene/assembly-sequence/sequential';
 import { insideBounds } from '../src/lib/media-scene/camera-shots';
 
@@ -232,6 +232,41 @@ describe('cinematic-assembly: one length setting (length-auto)', () => {
     expect(frames(fb.snapshot)).toBeGreaterThan(frames(auto)); expect(fb.snapshot.length).toEqual({ mode: 'auto', fullBuild: true });
     const off = setFullBuild(fb.snapshot, false, ctxL); expect(off.ok).toBe(true); if (!off.ok) return;
     expect(frames(off.snapshot)).toBe(frames(auto));
+  });
+});
+
+describe('cinematic-assembly: review fixes', () => {
+  const m = ginger();
+  const mk = (length?: { mode: 'auto' | 'target'; seconds?: number; fullBuild?: boolean }) =>
+    buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: m, hasBuildSteps: true, title: 'Ginger', creator: 'me', ...(length ? { length } : {}) } as never).snapshot;
+  it('a very short target leaves no highlight on the last Assembly frame', () => {
+    for (const sec of [3, 4, 5, 8]) {
+      const s = mk({ mode: 'target', seconds: sec }); const a = asm(s);
+      for (const f of [a.startFrame + a.durationFrames - 1, a.startFrame + a.durationFrames - 2]) { const h = evaluate(s, f, ctx(m))!.model!.highlight; expect(h?.amount ?? 0, `${sec} s, frame ${f}`).toBe(0); }
+      expect(evaluate(s, s.durationFrames - 1, ctx(m))!.model!.instances).toEqual({});
+    }
+  });
+  it('a project saved under an old Instructions slug keeps its scenes: no Full Build switch, the length chips fit the scenes in proportion', () => {
+    const cur = mk(); const old: ProjectSnapshot = { ...cur, templateSlug: 'instructions-promo' };
+    expect(hasFullBuild(old)).toBe(false); expect(hasFullBuild(cur)).toBe(true);
+    const r = applyLengthChoice(old, { mode: 'target', seconds: 30 }, { model: m, hasBuildSteps: true }); expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.snapshot.templateSlug).toBe('instructions-promo'); expect(Math.abs(r.snapshot.durationFrames - 30 * FPS)).toBeLessThanOrEqual(1); expect(r.snapshot.length).toMatchObject({ mode: 'target', seconds: 30 });
+    const fb = setFullBuild(old, true, { model: m, hasBuildSteps: true }); expect(fb.ok).toBe(true); if (!fb.ok) return;
+    expect(fb.snapshot.templateSlug).toBe('instructions-promo'); expect(fb.snapshot.durationFrames).toBe(old.durationFrames); // 표시만 — 장면은 그대로
+  });
+  it('the Make it yours section (Part highlight · Camera distance) shows only for the saved Cinematic Assembly, not for an old Instructions slug', () => {
+    const cur = mk(); expect(hasCasSection(cur)).toBe(true);
+    expect(hasCasSection({ ...cur, templateSlug: 'instructions-promo' })).toBe(false); expect(hasCasSection({ ...cur, templateSlug: 'instructions-promo-light' })).toBe(false);
+    expect(hasCasSection({ ...cur, templateSlug: 'cinematic-reveal' })).toBe(false);
+  });
+  it('switching a Manual project to Cinematic Assembly keeps its current length (a length-less one follows the template, like the others)', () => {
+    const base = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: m, hasBuildSteps: true, title: 'Car', creator: 'me', partCount: 61 } as never).snapshot;
+    const cur = Math.round(base.durationFrames / FPS);
+    for (const length of [{ mode: 'manual' as const }]) {
+      const src: ProjectSnapshot = { ...base, ...(length ? { length } : {}) }; if (!length) delete (src as { length?: unknown }).length;
+      const r = applyTemplate(src, 'cinematic-assembly', 'keep-content', { model: m, hasBuildSteps: true }).snapshot;
+      expect(r.templateSlug).toBe('cinematic-assembly'); expect(Math.abs(r.durationFrames - cur * FPS), `${length?.mode ?? 'no length'}: ${r.durationFrames / FPS} s vs ${cur} s`).toBeLessThanOrEqual(1);
+    }
   });
 });
 

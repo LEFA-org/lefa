@@ -21,7 +21,10 @@ export function markManual(s: ProjectSnapshot): ProjectSnapshot {
 export const hasAssembly = (s: ProjectSnapshot): boolean => s.scenes.some((sc) => sc.animationTracks.some((a) => a.kind === 'assemble'));
 
 /** Full Build 토글을 보일 프로젝트: 자기 Auto 산식을 가진 조립 템플릿만 (그 밖의 템플릿은 이 표시를 읽지 않아 켜도 달라지는 것이 없다) */
-export const hasFullBuild = (s: ProjectSnapshot): boolean => { const slug = resolveTemplateSlug(s.templateSlug); return !!slug && AUTO_FORMULA_TEMPLATES.includes(slug) && hasAssembly(s); };
+export const hasFullBuild = (s: ProjectSnapshot): boolean => !!s.templateSlug && AUTO_FORMULA_TEMPLATES.includes(s.templateSlug) && hasAssembly(s);
+
+/** 저장된 slug가 옛 이름(별칭)인가: 별칭으로 열리지만 저장된 장면은 그 템플릿의 것이 아니므로 템플릿으로 다시 만들지 않는다 — 길이 칩은 템플릿 없는 프로젝트처럼 장면을 비례해 맞춘다 */
+const isAliased = (s: ProjectSnapshot): boolean => !!s.templateSlug && resolveTemplateSlug(s.templateSlug) !== s.templateSlug;
 
 /** 목표 길이로 고를 수 있는 초 (직접 입력): 장면 한도 · 엔딩 카드가 붙는 본편 한도 안으로 */
 export const clampTargetSeconds = (n: number): number => Math.min(LENGTH_CUSTOM_MAX_SECONDS, Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(n)));
@@ -38,8 +41,8 @@ export function applyLengthChoice(s: ProjectSnapshot, choice: LengthChoice, o: L
   const fullBuild = o.fullBuild ?? s.length?.fullBuild ?? false;
   const length: ProjectLength = choice.mode === 'target' ? { mode: 'target', seconds: clampTargetSeconds(choice.seconds), ...(fullBuild ? { fullBuild } : {}) } : { mode: 'auto', ...(fullBuild ? { fullBuild } : {}) };
   const slug = resolveTemplateSlug(s.templateSlug);
-  if (!slug) {
-    // 템플릿 없음: Auto는 지금 장면 그대로 (표시만), 목표는 비례해 맞춘다
+  if (!slug || isAliased(s)) {
+    // 템플릿 없음 (옛 slug 포함): Auto는 지금 장면 그대로 (표시만), 목표는 비례해 맞춘다
     if (length.mode === 'auto') return { ok: true, snapshot: { ...s, length } };
     const r = setLength(s, length.seconds!);
     return r.ok ? { ok: true, snapshot: { ...r.snapshot, length } } : r;
@@ -60,7 +63,7 @@ export function setFullBuild(s: ProjectSnapshot, on: boolean, o: LengthContext =
   const next: ProjectLength = { ...cur, fullBuild: on };
   if (!on) delete next.fullBuild;
   // Manual이거나 자기 Auto 산식이 없는 템플릿이면 장면은 건드리지 않고 표시만, 산식이 있는 템플릿은 같은 길이 설정으로 다시 적용 (템플릿이 읽는다)
-  const slug = resolveTemplateSlug(s.templateSlug);
+  const slug = s.templateSlug;
   if (cur.mode === 'manual' || !slug || !AUTO_FORMULA_TEMPLATES.includes(slug)) return { ok: true, snapshot: { ...s, length: next } };
   return applyLengthChoice({ ...s, length: next }, cur.mode === 'target' && cur.seconds ? { mode: 'target', seconds: cur.seconds } : { mode: 'auto' }, { ...o, fullBuild: on });
 }

@@ -14,6 +14,7 @@ import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
+import { CAS_CONFIG } from '../../apps/api/src/lib/media-cinematic-assembly-config.ts';
 import { OUTRO_CONFIG } from '../../apps/api/src/lib/media-outro-config.ts';
 import { exportReady, exportSettled, openExport, startExport } from '../export-panel.mjs';
 import { findSmallTargets, toSource, sourceContinue, phoneTab } from '../lib.mjs';
@@ -140,7 +141,7 @@ export default {
       expect(assemble.length > 0 && assemble.some((a) => a.spotlight && a.spotlight.strength > 0 && a.spotlight.dim > 0), `the assemble tracks have no part highlight: ${JSON.stringify(assemble.slice(0, 2).map((a) => a.spotlight))}`);
       const assembly = s1.scenes[1];
       expect((assembly.animationTracks ?? []).some((a) => a.kind === 'assemble') && (assembly.cameraTrack?.options?.shots ?? []).length > 0, 'the Assembly scene has no assemble track or no camera shots that follow it');
-      expect(s1.scenes.every((x) => x.environment.background === 'studio_dark'), `the background is not the dark studio: ${s1.scenes.map((x) => x.environment.background).join(' / ')}`);
+      expect(s1.scenes.every((x) => x.environment.background === CAS_CONFIG.background), `the background is not the template's (${CAS_CONFIG.background}): ${s1.scenes.map((x) => x.environment.background).join(' / ')}`);
       // 장면마다 그림이 다르다 (같은 컷이 되풀이되지 않는다)
       const seen = new Set();
       for (const sc of s1.scenes) { const r = await at(p, sc.startFrame + Math.floor(sc.durationFrames / 2)); expect(r.scene === sc.name, `scene at the middle of ${sc.name}: ${r.scene}`); seen.add(r.px.join(',')); }

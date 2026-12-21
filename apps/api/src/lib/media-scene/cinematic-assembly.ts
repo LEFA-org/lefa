@@ -1,7 +1,7 @@
 // Cinematic Assembly (slug cinematic-assembly): 부품이 하나씩 나타나 결합하는 조립 광고. 장면 셋 — Hook(완성 모델의 특징 부분 매크로) · Assembly(조립 시퀀스, 카메라가 조립 위치를 따라간다) · Reveal(물러나며 완성 모델 3/4 공개 · 엔딩 카드).
 // 순수 — 서버(처음 모습)와 웹(카드 · 템플릿 바꾸기)이 같이 쓴다. 조립 시퀀스는 ./assembly-sequence/sequential (다른 시퀀스를 끼울 수 있는 독립 모듈), 숫자는 ../media-cinematic-assembly-config (TBD).
 // 장면 안의 구도는 options.shots(camera-shots)로 그때그때 만든다 — 화면 비율을 바꿔도 맞춤이 따라가고, 사람이 카메라 키프레임을 만들면 키프레임이 이긴다 (예전 카메라 편집 경로 그대로).
-import { CAS_CONFIG as C, type CasCameraLevel, type CasSpotlightLevel } from '../media-cinematic-assembly-config';
+import { CAS_CONFIG as C, CAS_SLUG, type CasCameraLevel, type CasSpotlightLevel } from '../media-cinematic-assembly-config';
 import { DIRECTION_CONFIG, ENDING_CONFIG } from '../media-direction-config';
 import { sequentialPlan, orderParts, type AssemblySequence } from './assembly-sequence/sequential';
 import { cinematicSpots } from './cinematic';
@@ -9,7 +9,7 @@ import { focusOptions } from './director';
 import type { ModelInfo } from './evaluate';
 import { lightSweep } from './light-keys';
 import { createAnimationTrack, createScene } from './ops';
-import { DEFAULT_CAMERA_OPTIONS, SCENE_LIMITS, minSceneFrames, secondsToFrames, type CameraPresetOptions, type FocusKey, type MediaAspect, type Scene } from './schema';
+import { DEFAULT_CAMERA_OPTIONS, SCENE_LIMITS, type ProjectSnapshot, minSceneFrames, secondsToFrames, type CameraPresetOptions, type FocusKey, type MediaAspect, type Scene } from './schema';
 import { dofClose } from './lens';
 
 /** 장면 이름 (영어 = 번역 키) */
@@ -36,6 +36,9 @@ export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = fals
  * 세 구간의 길이 (프레임, 합 = totalFrames 정확히). auto = 모델이 정한 자연 길이 · target = 사람이 정한 초 (합이 그 초 ±0 프레임) · fullBuild = 모든 부품이 따로 나올 만큼(전체 상한까지).
  * 목표가 자연 길이보다 짧으면 Hook · Reveal은 같은 비율로 줄고(아래 끝 targetFloor · 장면 최소 길이) 나머지가 조립이 가져간다 — 단순 배속이 아니라 시퀀스가 compact로 그룹 · 구도 · 개별 부품을 줄인다
  */
+/** Make it yours에 Cinematic Assembly 묶음(하이라이트 세기 · 카메라 거리)을 보일지: **저장된** 템플릿이 이 템플릿이고 모델 장면이 있을 때만. 옛 slug(instructions-promo)는 별칭으로 열리지만 저장된 장면은 그 템플릿의 것이 아니라서, 눌러도 장면을 통째로 다시 만들지 않게 묶음을 보이지 않는다 (옮기는 길은 템플릿 전환: 확인 · Undo) */
+export const hasCasSection = (s: Pick<ProjectSnapshot, 'templateSlug' | 'scenes'>): boolean => s.templateSlug === CAS_SLUG && s.scenes.some((x) => x.kind === 'model');
+
 export function casLengths(o: { fps: number; model: ModelInfo | null; length?: CasLength }): CasLengths {
   const { fps } = o; const L = o.length; const full = L?.fullBuild === true;
   const nat = naturalAssemblySeconds(o.model, full);

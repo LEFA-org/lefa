@@ -190,7 +190,7 @@ describe('바닥 그림자 (floor)', () => {
   });
   it('evaluate(): 3D 장면의 빛에 그 장면 배경의 바닥 그림자가 실린다 (미리보기 · 내보내기가 같은 값을 뷰어에 넘긴다)', () => {
     const [, model] = MODELS[0]!;
-    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['cinematic-assembly', 'studio_dark'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
+    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['cinematic-assembly', 'studio_light'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
       const s = build(slug, model);
       for (const f of [0, 200, 400]) { const fs = evaluate(s, f, ctx(model))!; if (fs.kind !== 'model') continue; expect(fs.lights!.floor, `${slug} ${bg}`).toEqual(floorShadowOf(fs.environment.background)); }
       expect(s.scenes[0]!.environment.background).toBe(bg);

@@ -1218,6 +1218,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     // 템플릿이 자기 길이 산식을 가졌으면 읽는다 (Manual은 산식이 아니라 지금 장면 길이를 그대로 둔다)
     ...(carriedLen && carriedLen.mode !== 'manual' ? { length: carriedLen as NonNullable<TemplateBuildOptions['length']> } : { length: undefined }),
   };
+  // Cinematic Assembly는 길이를 모델이 정한다. 사람이 장면 길이를 손으로 맞춘(Manual) 프로젝트는 지금 길이를 잃지 않게 목표 길이로 넘긴다 (length가 없는 옛 프로젝트는 다른 템플릿과 같이 새 템플릿의 길이를 따른다)
+  if (!input.length && slug === CAS_SLUG && existing.length?.mode === 'manual') input.length = { mode: 'target', seconds: Math.round(nowS) };
   if (!input.length) delete input.length;
   // Cinematic: 사람이 고른 Mood(direction.atmosphere — 다른 템플릿에서 고른 것도 이어 간다)는 새로 만들 때 따른다 (이번에 넘긴 값이 먼저)
   if (slug === 'cinematic' && o.atmosphere === undefined && existing.direction?.atmosphere !== undefined) input.atmosphere = existing.direction.atmosphere;

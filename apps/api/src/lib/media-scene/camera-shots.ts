@@ -39,11 +39,13 @@ export function shotKeyframes(shots: readonly CameraShot[], model: Bounds, aspec
 /** 이 구도들이 카메라를 모델 상자 안으로 들이는지 · 길이 (테스트 · 점검용) — 표본 프레임마다 카메라가 모델 밖인 가장 작은 틈(mm, 음수면 안) */
 export function shotClearance(keys: readonly Keyframe[], model: Bounds): number {
   let worst = Infinity;
-  for (const k of keys) {
-    const p = (k.value as CameraPose).position;
-    // 상자 밖까지의 거리 (안이면 음수: 가장 가까운 면까지)
-    const out = Math.max(...p.map((v, a) => Math.max(model.min[a]! - v, v - model.max[a]!)));
-    worst = Math.min(worst, out);
-  }
+  const gap = (p: readonly number[]) => Math.max(...p.map((v, a) => Math.max(model.min[a]! - v, v - model.max[a]!))); // 상자 밖까지의 거리 (안이면 음수: 가장 가까운 면까지)
+  const pos = (k: Keyframe) => (k.value as CameraPose).position;
+  keys.forEach((k, i) => {
+    worst = Math.min(worst, gap(pos(k)));
+    // 키프레임 사이를 옮겨 가는 동안도: 직선 보간 점 3개 (실제 곡선과 다를 수 있어 근사다)
+    const n = keys[i + 1]; if (!n) return;
+    for (const t of [0.25, 0.5, 0.75]) worst = Math.min(worst, gap(pos(k).map((v, a) => v + (pos(n)[a]! - v) * t)));
+  });
   return worst;
 }

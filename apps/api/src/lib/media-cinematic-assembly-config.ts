@@ -17,9 +17,9 @@ export const CAS_DEFAULT_CAMERA: CasCameraLevel = 'normal';
 export const isCasCameraLevel = (v: unknown): v is CasCameraLevel => (CAS_CAMERA_LEVELS as readonly unknown[]).includes(v);
 
 export const CAS_CONFIG = {
-  /** 어두운 시네마틱 배경 (MEDIA_BACKGROUNDS 안에서 — 사진 배경은 Environment 필드가 얹는다) · 빛 · 가장자리 비네트 */
-  background: 'studio_dark' as MediaBackground,
-  lighting: { preset: 'dramatic' as LightingPreset, intensity: 0.95, azimuthDeg: 40 },
+  /** 밝은 스튜디오 배경 (MEDIA_BACKGROUNDS 안에서 — 사진 배경은 Environment 필드가 얹는다) · 빛 · 가장자리 비네트. 어두운 배경(studio_dark) + 극적 조명은 부품이 칙칙해 보여 밝은 배경 + 스튜디오 3점 조명으로 바꿨다 (2026-12-22 프레임 비교) */
+  background: 'studio_light' as MediaBackground,
+  lighting: { preset: 'studio-3-point' as LightingPreset, intensity: 1, azimuthDeg: 40 },
   post: { vignette: 0.3 },
   /** 빛이 천천히 쓸고 간다 (방위 도): 조립 구간 · 공개 구간 */
   lightSweep: { assembly: [28, 56] as [number, number], reveal: [56, 22] as [number, number], warmth: 0.12 },
@@ -38,7 +38,7 @@ export const CAS_CONFIG = {
    */
   /** 박자의 속도: 처음 천천히 → 끝에서 endSpeed배 빠르게 (그룹 시간 ÷ 배속) */
   pace: { endSpeed: 1.7 },
-  groups: { max: 12, minSeconds: 1.4, minParts: 1, spatialMax: 8, weightPower: 0.55, fullBuildMaxIds: 9000 },
+  groups: { max: 12, minSeconds: 1.4, minParts: 1, spatialMax: 8, weightPower: 0.55 },
   /**
    * 박자: 그룹 안에서 중요한 부품(처음 나오는 종류 · 큰 부품 · 서브모델의 마지막)은 따로 느리고 크게(feature), 나머지 반복되는 작은 부품은 빠르게 한꺼번에(burst).
    * featuresPerGroup = 그룹 하나에서 따로 나오는 부품 수의 위쪽 끝 · featureSeconds = feature 하나가 날아오는 시간 · burstMinSeconds = burst가 가질 가장 짧은 시간 ·
@@ -48,7 +48,7 @@ export const CAS_CONFIG = {
   /** 부품 비행: 시작 거리(모델 대각선의 비율 — 자리 바로 위에서 짧게) · 곡선(오버슈트 없음) · 호 · 동시에 나는 부품 수 상한 */
   flight: { feature: { distanceFit: 0.26, curve: 'expo-out' as const, bulge: 0.1 }, burst: { distanceFit: 0.16, curve: 'quint-out' as const }, maxMovingParts: 90 },
   /** 하이라이트: dim = 나머지 부품이 어두워지는 정도 · strength = 레벨별 세기 · lead = 비행 앞(초) · hold = 도착 뒤(초)에 부드럽게 오르내린다 */
-  spotlight: { dim: 0.4, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.12, holdSeconds: 0.3 },
+  spotlight: { dim: 0.3, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.12, holdSeconds: 0.3 },
   /**
    * 카메라 (조립 구간). 구도(shot)는 그룹에서 모은다: 이웃한 그룹의 부품 상자가 합쳐도 모델 대각선의 mergeDiag 이하이고 구도 시간이 minHoldSeconds 이상이 되도록 묶는다 (구도 수 ≪ 부품 수).
    * 중요한 순간(macroMax개)에만 가까운 구도(macro)로 바꾼다. fill = 안전영역을 채우는 비율 · pad = 부품 상자에 더하는 여유 (모델 대각선의 비율) ·

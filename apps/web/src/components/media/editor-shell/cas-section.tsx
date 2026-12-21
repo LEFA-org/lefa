@@ -3,13 +3,13 @@
 // 새 필드 하나 없이 기본값으로 돌아간다. 플래그가 꺼진 옛 편집기(makeit.tsx)에는 이 묶음이 없고 기본값 그대로 만든다 (새 장면은 같은 기본 모습)
 import { Camera, Sparkles } from 'lucide-react';
 import { SegmentedControl, useToast } from '@/ui';
-import { resolveTemplateSlug } from '@api/lib/media-scene';
+import { hasCasSection } from '@api/lib/media-scene/cinematic-assembly';
 import { previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
 import { CAS_CAMERA_LEVELS, CAS_DEFAULT_CAMERA, CAS_DEFAULT_SPOTLIGHT, CAS_SLUG, CAS_SPOTLIGHT_LEVELS, isCasCameraLevel, isCasSpotlightLevel, type CasCameraLevel, type CasSpotlightLevel } from '@api/lib/media-cinematic-assembly-config';
 import { useShellContext, type Shell } from './useShell';
 
-/** Cinematic Assembly 묶음을 보일지: 이 템플릿 + 모델 장면 */
-export const hasCasGroup = (sh: Pick<Shell, 's'>) => resolveTemplateSlug(sh.s.templateSlug) === CAS_SLUG && sh.s.scenes.some((x) => x.kind === 'model');
+/** Cinematic Assembly 묶음을 보일지: 저장된 템플릿이 이 템플릿 + 모델 장면 (옛 slug는 보이지 않는다 — hasCasSection) */
+export const hasCasGroup = (sh: Pick<Shell, 's'>) => hasCasSection(sh.s);
 const SPOT_NAME: Record<CasSpotlightLevel, string> = { soft: 'Subtle', normal: 'Normal', strong: 'Strong' };
 const CAM_NAME: Record<CasCameraLevel, string> = { normal: 'Normal', close: 'Near' };
 export const casChoice = (s: Shell['s']): { spotlight: CasSpotlightLevel; camera: CasCameraLevel } => {
@@ -26,6 +26,7 @@ export function CasBody() {
   const sh = useShellContext(); const { t, s, p, modelInfo, edit, ed, play } = sh; const { toast } = useToast();
   const now = casChoice(s);
   const set = (patch: Partial<{ spotlight: CasSpotlightLevel; camera: CasCameraLevel }>) => {
+    if (!modelInfo) return; // 모델을 아직 못 읽었으면 장면을 다시 만들 수 없다 (빈 모델로 만들면 조립이 사라진다)
     const next = { ...now, ...patch }; let done = false;
     edit((x) => { const r = previewTemplateSwitchStyled(x, 'cinematic-assembly', { model: modelInfo, hasBuildSteps: !!p.model?.steps, spotlight: next.spotlight, cameraLevel: next.camera }); done = true; return { ok: true as const, snapshot: r.snapshot }; });
     if (done) { play.seek(0); toast({ title: t('Cinematic Assembly updated'), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } }); }

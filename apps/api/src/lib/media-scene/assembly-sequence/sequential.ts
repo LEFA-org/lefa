@@ -195,7 +195,7 @@ export function sequentialPlan(o: SequenceInput): AssemblySequence {
   const weights = groupParts.map((g) => { const p = g.length; const pos = (before + p / 2) / total; before += p; const speed = 1 + (C.pace.endSpeed - 1) * pos; return (p ** C.groups.weightPower) / speed; });
   const lens = split(usable, weights, Math.max(2, Math.round(minGroupS * fps)));
   // ── 박자와 트랙
-  const sp = C.spotlight; const lead = Math.round(sp.leadSeconds * fps); const hold = Math.round(sp.holdSeconds * fps);
+  const sp = C.spotlight; const lead = Math.round(sp.leadSeconds * fps); const hold = Math.max(0, Math.min(Math.round(sp.holdSeconds * fps), tail - 2)); // 꼬리가 짧으면 하이라이트도 그 안에서 끝낸다 (마지막 프레임에 amount가 남지 않게)
   const spot = (): NonNullable<AnimationTrack['spotlight']> => ({ dim: sp.dim, strength: sp.strength[o.spotlight ?? 'normal'], lead, hold });
   const tracks: AnimationTrack[] = []; const beats: SeqBeat[] = []; const groups: SeqGroup[] = [];
   const featFrames = Math.max(3, Math.round(C.beats.featureSeconds * fps)); const burstMin = Math.max(2, Math.round(C.beats.burstMinSeconds * fps));

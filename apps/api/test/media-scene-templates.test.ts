@@ -122,8 +122,10 @@ describe('media-scene templates', () => {
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     // 고친 글자 · 음원은 그대로, 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로
     const mineEdited = mine.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!;
-    // 어두운 배경에서 어두운 배경으로 가니 글자색(흰색) · 글 · 자리 · 때가 모두 그대로
-    expect(r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')).toEqual(mineEdited);
+    // 글 · 자리 · 때는 그대로. 배경이 어두운 쇼케이스에서 밝은 Cinematic Assembly로 가니 글자색만 배경에 맞춰 바뀐다 (흰색 → 어두운 색)
+    const kept = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!;
+    const bare = (c: typeof kept) => JSON.parse(JSON.stringify({ ...c, textStyle: { ...c.textStyle, color: undefined } }));
+    expect(bare(kept)).toEqual(bare(mineEdited)); expect(kept.text?.content).toBe('My own words');
     // 음원은 그대로 — 길이만 새 영상 길이에 맞춰 잘린다 (Cinematic Assembly의 길이는 모델이 정한다)
     const song = mine.tracks.find((t) => t.type === 'audio')!; const newLen = r.snapshot.durationFrames;
     expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual({ ...song, clips: song.clips.map((c) => ({ ...c, durationFrames: newLen, outFrame: newLen })) });
