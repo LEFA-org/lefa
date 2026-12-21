@@ -6,7 +6,7 @@ import type { InstanceState, ModelViewer, CameraState } from '@lefa/viewer';
 import { Button } from '@/ui';
 import { useT } from '@/lib/i18n';
 import type { Proposal } from '@api/lib/parts/savings';
-import { changeOf, Impact, titleOf, type SavingsActions } from './Savings';
+import { changeOf, explainOf, Impact, titleOf, type SavingsActions } from './Savings';
 
 // 3D에서 확인 (D38 S3-A2 · PRD S3): 바뀌는 부품만 강조하고 나머지는 반투명으로, 원본과 변경 후를 같은 카메라에서 바꿔 본다.
 // 적용 · 원본 유지 · 실행 취소 · 원본 조건으로 돌아가기는 여기서도 한다. 닫으면 열었던 버튼으로 초점이 돌아오고 스크롤 위치는 그대로다 (화면 위에 덮은 것이라 주소가 바뀌지 않는다).
@@ -112,6 +112,7 @@ export function SavingsCheck({ p, revisionId, rgb, fmt, a, hasApplied, onClose, 
           </p>
           {p.saving !== null && <p className="lf-svc__sav" data-testid="sv-check-saving"><TrendingDown size={20} aria-hidden /><span>{p.scope === 'partial' ? t('Saves about {amount} on the {kinds} that can be compared', { amount: fmt(p.saving), kinds: t.plural(p.kinds, 'kind') }) : t('Saves about {amount}', { amount: fmt(p.saving) })}</span></p>}
           <Impact p={p} />
+          <p className="lf-sv__cap">{explainOf(t, p)}</p>
           <hr className="lf-svc__hr" />
           {applied
             ? <p className="lf-sv__state" role="status"><Check size={14} aria-hidden />{t('Applied to my purchase list')}</p>

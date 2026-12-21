@@ -19,7 +19,7 @@ export function titleOf(t: T, p: Proposal): string {
   if (p.kind === 'condition') return t('Buy {n} {part} as Used', { n, part: p.name });
   return t('Buy {n} {part} under the new number {id}', { n, part: p.name, id: p.to.itemId });
 }
-const explainOf = (t: T, p: Proposal) => (p.kind === 'colour' ? t('These are positions we found hidden from outside. They may show if you open a moving part.')
+export const explainOf = (t: T, p: Proposal) => (p.kind === 'colour' ? t('These are positions we found hidden from outside. They may show if you open a moving part.')
   : p.kind === 'condition' ? t('Same shape as New. Used parts can have small marks.') : t('It is the same part under its new LDraw number, so nothing about the shape changes.'));
 /** 3D 화면 제목에 쓰는 "무엇이 무엇으로": 색이면 빨강 → 검정, 중고면 새것 → 중고, 번호면 3023 → 3023c */
 export function changeOf(t: T, p: Proposal): string {

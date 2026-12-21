@@ -97,8 +97,10 @@ export default {
       await q.getByTestId('savings').waitFor(); await settle(q);
       const scan = async (where) => { const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze(); for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme} ${where}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join(' | ')}`); };
       await scan('cards');
+      if (process.env.E2E_SHOTS === '1') await q.screenshot({ path: `${artifacts}/212-${theme}-cards.png`, fullPage: true });
       await q.getByTestId('sv-check').first().click(); await q.getByTestId('sv-check-view').waitFor(); await settle(q);
       await scan('3d-check');
+      if (process.env.E2E_SHOTS === '1') await q.screenshot({ path: `${artifacts}/212-${theme}-check.png` });
       await c.close();
     }
     expect(!problems.length, `axe: ${problems.join('; ')}`);
