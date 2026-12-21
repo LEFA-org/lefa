@@ -12,10 +12,13 @@ import { FrontPicker, frontSideName } from '@/components/media/FrontPicker';
 import { StylePicker } from '@/components/media/StylePicker';
 import { ASPECT_INFO, BACKGROUNDS, BG_NAME } from '@/lib/media/labels';
 import {
-  QUICK_BACKGROUNDS, QUICK_BINDINGS, QUICK_LENGTHS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setFrontSide, setLength, setMusic, setShown, setWork, shownBindings, type QuickBinding,
+  QUICK_BACKGROUNDS, QUICK_BINDINGS, backgroundOf, lengthSeconds, musicOf, setAspect, setBackground, setFrontSide, setMusic, setShown, setWork, shownBindings, type QuickBinding,
 } from '@api/lib/media-quick';
 import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type MediaAspect, type ProjectSnapshot } from '@api/lib/media-scene';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
+import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS } from '@api/lib/media-length-config';
+import { applyLengthChoice, clampTargetSeconds, hasAssembly, lengthOf, setFullBuild, type LengthContext } from '@api/lib/media-scene/length-mode';
+import { SCENE_LIMITS } from '@api/lib/media-scene';
 import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '@api/lib/media-scene/visual-build';
 import { buildFirstOf } from '@api/lib/media-scene/templates';
 import { useShellContext } from './useShell';
@@ -78,13 +81,45 @@ export function AspectPicker() {
     </div>
   );
 }
+/**
+ * 영상 길이: Auto(기본 — 템플릿이 정한다) · 목표 길이(15 · 30 · 60 · 90초 · 직접 입력) · Manual(타임라인에서 장면 길이를 바꾸면 저절로 — 칩이 보여 줄 뿐 누르는 것은 아니다).
+ * Full Build는 조립 장면이 있는 프로젝트에서만: 모든 부품을 차례로 보인다. 렌더 비용 · 기기 한도는 여기서 말하지 않는다 (내보내기 화면이 말한다)
+ */
 export function LengthPicker() {
-  const { t, s, edit } = useShellContext();
-  const now = lengthSeconds(s);
+  const { t, s, edit, modelInfo, modelLoading, p, files } = useShellContext();
+  const len = lengthOf(s); const now = lengthSeconds(s);
+  const [custom, setCustom] = useState('');
+  const ctx = (): LengthContext => ({
+    model: modelInfo, hasBuildSteps: !!p.model?.steps,
+    videoSeconds: Object.fromEntries(Object.entries(files).flatMap(([fid, f]) => (f.kind === 'video' && f.durationS ? [[fid, f.durationS] as const] : []))),
+  });
+  const choose = (c: { mode: 'auto' } | { mode: 'target'; seconds: number }) => edit((x) => applyLengthChoice(x, c, ctx()));
+  const busy = modelLoading; // 모델을 읽는 동안은 템플릿을 다시 만들 수 없다
+  const customN = Number(custom);
+  const customOk = custom.trim() !== '' && Number.isFinite(customN) && customN >= SCENE_LIMITS.minTotalSeconds && customN <= LENGTH_CUSTOM_MAX_SECONDS;
+  const setCustomLength = () => { if (!customOk) return; choose({ mode: 'target', seconds: clampTargetSeconds(customN) }); setCustom(''); };
+  const inChoices = (LENGTH_CONFIG.targetChoices as readonly number[]).includes(len.seconds ?? -1);
   return (
-    <div className="lf-mq-chips" role="group" aria-label={t('Length')}>
-      {QUICK_LENGTHS.map((n) => <Chip key={n} selected={now === n} onClick={() => edit((x) => setLength(x, n))}>{t('{n} s', { n })}</Chip>)}
-      {!(QUICK_LENGTHS as readonly number[]).includes(now) && <Chip selected disabled>{t('{n} s', { n: now })}</Chip>}
+    <div className="lf-stack" style={{ gap: 8 }}>
+      <div className="lf-mq-chips" role="group" aria-label={t('Length')}>
+        <Chip selected={len.mode === 'auto'} disabled={busy} onClick={() => { if (len.mode !== 'auto') choose({ mode: 'auto' }); }}>{t('Auto')}</Chip>
+        {LENGTH_CONFIG.targetChoices.map((n) => <Chip key={n} selected={len.mode === 'target' && len.seconds === n} disabled={busy} onClick={() => choose({ mode: 'target', seconds: n })}>{t('{n} s', { n })}</Chip>)}
+        {len.mode === 'target' && !inChoices && <Chip selected disabled>{t('{n} s', { n: len.seconds ?? now })}</Chip>}
+        {len.mode === 'manual' && <Chip selected disabled>{t('Manual')} · {t('{n} s', { n: now })}</Chip>}
+      </div>
+      <div className="lf-row" style={{ gap: 8, alignItems: 'end' }}>
+        <Field label={t('Custom length (seconds)')}>
+          <Input type="number" inputMode="numeric" min={SCENE_LIMITS.minTotalSeconds} max={LENGTH_CUSTOM_MAX_SECONDS} value={custom} placeholder={String(now)} data-testid="mi-length-custom"
+            onChange={(e) => setCustom(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') setCustomLength(); }} />
+        </Field>
+        <Button type="button" variant="secondary" disabled={busy || !customOk} onClick={setCustomLength} data-testid="mi-length-custom-set">{t('Set length')}</Button>
+      </div>
+      <span className="lf-caption" data-testid="mi-length-caption">{len.mode === 'auto' ? t('The length is set to fit the template.') : len.mode === 'manual' ? t('You changed scene lengths. Pick Auto or a length to let the template set it again.') : t('The scenes are fitted to this length.')}</span>
+      {hasAssembly(s) && (
+        <Switch label={t('Full Build')} checked={!!len.fullBuild} disabled={busy} data-testid="mi-length-fullbuild"
+          onChange={(e) => { const on = e.currentTarget.checked; edit((x) => setFullBuild(x, on, ctx())); }} />
+      )}
+      {hasAssembly(s) && <span className="lf-caption">{t('Show every part, one after another.')}</span>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Media Lab v2 내보내기 숫자 (ML-025 · PRD 5). 웹도 이 파일을 그대로 읽는다 — 서버 전용 import 금지 (lib/order.ts처럼).
 // placeholder: true가 붙은 값은 아직 사람이 정하지 않은 임시값이다 (PRD 5 "수치는 제안 목표이며 실측값이 아니다"). 정해지면 이 파일만 바꾼다
 import { MEDIA_CONFIG, type MediaAspect } from '../media-config';
+import { LENGTH_CONFIG } from '../media-length-config';
 import { outputSize, type Size } from '../media-layout';
 import { SAFE_ZONE_PX } from '../media-scene/text';
 
@@ -18,12 +19,14 @@ export const exportSize = (aspect: MediaAspect, quality: ExportQuality): Size =>
 /** 내보내기 한도. TBD — 실제 지원 한도는 테스트로 정한다 (PRD 5) */
 export const EXPORT_LIMITS = {
   placeholder: true,
-  /** 영상 최대 길이 (초). 넘으면 막는다. PRD의 20초 템플릿보다 넉넉히 */
-  maxSeconds: 60,
+  /** 영상 최대 길이 (초). 넘으면 막는다 — 장면 그래프의 한도(SCENE_LIMITS.maxTotalSeconds)와 같은 값 하나 (media-length-config). TBD */
+  maxSeconds: LENGTH_CONFIG.maxTotalSeconds as number,
   /** 영상 최소 길이 (초). 이보다 짧으면 막는다 */
   minSeconds: 1,
-  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓부터 — 20초는 13 MB · 60초는 39 MB). TBD */
+  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓부터 — 20초는 13 MB · 60초는 39 MB · 180초는 117 MB). TBD */
   warnAboveMB: 30,
+  /** 느린 기기까지 본 시간 어림(ESTIMATE_HEURISTIC slow)이 이보다 길면 내보내기 점검이 "오래 걸려요"를 알린다 — 막지 않는다. 제작 단계가 아니라 내보내기 단계의 안내다. TBD */
+  warnRenderSeconds: 60,
 } as const;
 
 /**

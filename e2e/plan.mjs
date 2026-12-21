@@ -181,3 +181,5 @@ ORDER.push('210-parts-plan-d38'); Object.assign(NEEDS, { '210-parts-plan-d38': [
 // 구매 목록 내보내기 대조 (D38 S4): 받기 전 확인 = 표 · "확인한 항목만" 직접 골랐을 때만 번호 미확인 줄을 빼고 서랍과 파일 끝 메모에 적는다 · 두 파일의 합 = 전체, 겹침 없음 · 가격 없는 줄 포함 · axe · 390px
 ORDER.push('211-parts-export-d38'); Object.assign(NEEDS, { '211-parts-export-d38': ['03-signup', '04-handle'] });
 ORDER.push('212-parts-savings-d38'); Object.assign(NEEDS, { '212-parts-savings-d38': ['03-signup', '04-handle'] });
+// Media Lab 영상 길이 (Auto · 목표 · Manual): 마법사에 길이 칩 없음 · Length 칩이 길이를 바꾸고 snapshot.length에 저장 · 직접 입력 · Full Build · 손으로 고치면 Manual · 내보내기는 90초를 막지 않고 큰 값에서 안내 · axe · 390px · 44px (자기 계정을 만든다)
+ORDER.push('213-media-length'); Object.assign(NEEDS, { '213-media-length': [] });

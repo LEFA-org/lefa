@@ -47,7 +47,6 @@ export default {
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
     await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-    await p.getByRole('radio', { name: '20 s', exact: true }).check({ force: true });
     const title = `E2E Car · Makeit ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -151,14 +150,14 @@ export default {
 
     // 6. Format: 길이 칩만 (비율은 미리보기 아래 — 이 칸에 없다)
     const format = group(p, 'format');
-    expect(await format.locator('.lf-mq-chips').getByRole('button', { name: '10 s' }).isVisible(), 'no length chips in the Format group');
+    expect(await format.locator('.lf-mq-chips').getByRole('button', { name: '30 s' }).isVisible(), 'no length chips in the Format group');
     expect(await format.locator('.lf-mi-format .lf-mq-chips').getByRole('button', { name: /9:16/ }).count() === 0, 'the Format group has the aspect picker too');
-    await format.getByRole('button', { name: '10 s' }).click();
-    await p.waitForFunction(() => /0:10/.test(document.querySelector('.lf-mq-transport__time')?.textContent ?? ''), null, { timeout: 8000 });
+    await format.getByRole('button', { name: '30 s' }).click();
+    await p.waitForFunction(() => /0:30/.test(document.querySelector('.lf-mq-transport__time')?.textContent ?? ''), null, { timeout: 8000 });
     await saved(p);
     const time = await p.locator('.lf-mq-transport__time').first().innerText();
-    expect(/0:10/.test(time), `the length chips did not change the total (${time})`);
-    expect((await p.locator('[data-testid="mi-format"] .lf-mi-group__sum').innerText()).startsWith('9:16 · 10 s'), `the Format summary did not follow the new length`);
+    expect(/0:30/.test(time), `the length chips did not change the total (${time})`);
+    expect((await p.locator('[data-testid="mi-format"] .lf-mi-group__sum').innerText()).startsWith('9:16 · 30 s'), `the Format summary did not follow the new length`);
     await saved(p);
 
     // 7. Tour: 클로즈업 칸 둘 (예전 Details › Detail spots — 템플릿 통합 B) · Details: 정면(여기만) · 사진 더하기 · 로고

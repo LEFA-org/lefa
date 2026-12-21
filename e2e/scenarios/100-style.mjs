@@ -65,7 +65,6 @@ export default {
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
     await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
-    await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
     const title = `E2E Car · Style ${RUN}`;
     await p.getByLabel('Project name').fill(title);
     await p.getByRole('button', { name: 'Create project' }).click();
@@ -265,7 +264,6 @@ await (await group(p)).getByRole('button', { name: /^Architectural Gallery/ }).c
       await p.getByRole('radio', { name: /Gingerbread House/ }).first().check({ force: true });
       await sourceContinue(p);
       await p.getByRole('radio', { name: /^16:9/ }).check({ force: true });
-      await p.getByRole('radio', { name: '10 s', exact: true }).check({ force: true });
       const gTitle = `Gingerbread styles ${RUN}`;
       await p.getByLabel('Project name').fill(gTitle);
       await p.getByRole('button', { name: 'Create project' }).click();

@@ -31,7 +31,8 @@ describe('media project input', () => {
     expect(cleanCreate(base)).toMatchObject({ ok: true, input: { kind: 'video', durationS: 20 } });
     expect(cleanCreate({ ...base, kind: 'video' })).toMatchObject({ ok: true, input: { kind: 'video' } });
     for (const kind of ['carousel', '', 'IMAGE', 1, {}]) expect(cleanCreate({ ...base, kind })).toHaveProperty('error'); // 모르는 값은 video로 바꾸지 않는다
-    expect(cleanCreate({ ...base, kind: 'video', duration: undefined })).toHaveProperty('error'); // 영상은 길이가 필요하다
+    // 길이는 고르지 않는다: 없으면 템플릿의 처음 길이 (아래 'length is optional' 테스트)
+    expect(cleanCreate({ ...base, kind: 'video', duration: undefined })).toMatchObject({ ok: true, input: { durationS: 20 } });
     const { duration: _d, ...noLength } = base;
     expect(cleanCreate({ ...noLength, kind: 'image', aspect: '4:5' })).toEqual({ ok: true, input: { kind: 'image', source: 'work', workId: base.workId, sampleId: null, template: 'blank', aspect: '4:5', durationS: STILL_SECONDS, title: 'Reel', brandId: null } });
     // 이미지는 길이를 받지 않고 (보내도 쓰지 않는다) 템플릿은 blank 고정, Build Log는 영상 전용

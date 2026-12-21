@@ -622,7 +622,7 @@ export const media: Catalog = {
   text: 'テキスト', 'pictures on top': '上に重ねた画像', music: '音楽', 'photos and model': '写真とモデル', 'work name and creator': '作品名とクリエイター名', format: 'アスペクト比', length: '長さ',
   'scene order and lengths': 'シーンの順番と長さ', camera: 'カメラ', 'model animation': 'モデルアニメーション', transitions: 'トランジション', background: '背景',
   'That part of the video is gone. Reload the page.': '動画のその部分がなくなりました。ページを再読み込みしてください。', 'That part is locked in the Advanced editor.': 'その部分は微調整でロックされています。',
-  'That would overlap something else in the video.': '動画のほかの部分と重なります。', 'That’s too short for the scenes in this video.': 'この動画のシーンには短すぎます。', 'Videos can be up to 60 seconds.': '動画は60秒までです。',
+  'That would overlap something else in the video.': '動画のほかの部分と重なります。', 'That’s too short for the scenes in this video.': 'この動画のシーンには短すぎます。', 'Videos can be up to {max} seconds.': '動画は{max}秒までです。',
   'That doesn’t fit in this video.': 'この動画に収まりません。', 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.': 'テキストや音楽の一部が動画の最後からはみ出します。先に微調整で短くしてください。',
   Start: 'スタート', Detail: 'ディテール',
   // 문구 정리 (v2 검토): 코드가 영어로 채우던 이름 · 템플릿 이름 · 720p 안내

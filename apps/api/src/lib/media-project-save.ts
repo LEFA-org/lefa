@@ -9,7 +9,7 @@ import { isUuid } from './analytics-events';
 import { recordMedia } from './media-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
-import { currentTemplate, templateOf } from './media-project-config';
+import { currentTemplate, startLengthS, templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
   MEDIA_TEMPLATES, SCENE_LIMITS, assemblySceneOf, isPhotoTemplate, assetInUse, buildProjectFromTemplate, buildStepsOf, emptySnapshot, fitEndingLink, forgetAsset, markBuiltWhileConverting, migrateSnapshot, resolveTemplateSlug, validateSnapshot,
@@ -78,12 +78,14 @@ function templateSnapshot({ project: p, modelAssetId, creator, model }: Snapshot
   const music = p.assets.find((a) => a.kind === 'audio' && a.status === 'ready')?.id ?? null;
   const seconds = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
   const slug = sceneTemplateSlug(p.template);
+  // 길이를 고르지 않고 만든 프로젝트(마법사 · 길이 없는 요청)는 템플릿의 처음 길이 = Auto. 옛 클라이언트가 고른 10 · 30초는 옛 방식 그대로 length 없이 만든다
+  const auto = p.durationS === startLengthS(p.template);
   if (slug) {
     // 조립 단계: 변환이 알려 준 값, 변환 중이면 올릴 때 원본에서 센 값 (buildStepsOf — 단계가 있는 파일은 변환을 기다리지 않고 실제 조립 장면으로)
     const built = buildProjectFromTemplate(slug, {
       aspect: p.aspect, durationS: seconds, hasModel, ...(hasModel ? { modelAssetId: modelAssetId! } : {}), photos, videos, photoDates, logoAssetId: logo, musicAssetId: music,
       title: p.model && !p.model.sample ? p.model.title : p.title, creator, partCount: p.model?.parts ?? null, hasBuildSteps: buildStepsOf(p.model) ?? false,
-      ...(hasModel && model ? { model } : {}),
+      ...(hasModel && model ? { model } : {}), ...(auto ? { length: { mode: 'auto' as const } } : {}),
     }).snapshot;
     // 변환 중에 만든 것은 적어 둔다 — 모델이 준비되면 화면이 다시 적용할지 묻는다 (편집기 D5 결정 9 · media-scene/template-state)
     return hasModel && p.model?.state === 'converting' && !isPhotoTemplate(slug) ? markBuiltWhileConverting(built) : built; // 사진 템플릿은 모델을 쓰지 않아 다시 적용할 것이 없다
@@ -97,7 +99,8 @@ function templateSnapshot({ project: p, modelAssetId, creator, model }: Snapshot
     : first;
   const base = { ...s, assets, scenes: [scene] };
   const withMusic = music ? addAudioAsset(base, music) : null;
-  return withMusic?.ok ? withMusic.snapshot : base;
+  const out = withMusic?.ok ? withMusic.snapshot : base;
+  return auto ? { ...out, length: { mode: 'auto' } } : out;
 }
 
 /** 처음 모습의 만든 사람: 프로젝트의 3D 모델이 가리키는 버전의 작품 주인(샘플이면 샘플 계정), 모델이 없으면 지금 쓰는 사람 */

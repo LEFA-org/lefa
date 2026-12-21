@@ -17,16 +17,15 @@ export {
   addInstructionsLink, closingLineState, endingLineOf, hasInstructionsLink, instructionsLinkState, removeInstructionsLink, setEndingLine, setEndingLineShown,
   type ClosingLineState, type InstructionsLinkState,
 } from './media-scene/closing-line';
-import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines } from './media-scene/templates';
+import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines, type TemplateBuildOptions } from './media-scene/templates';
 import type { TourOptions } from './media-scene/director';
 import type { StoryOptions } from './media-scene/build-story';
+import { markManual } from './media-scene/length-mode';
 import { carriedDirection } from './media-scene/direction-carry';
 import type { DirectorSpot } from './media-scene/director-data';
 
 /** Quick Create에서 고르는 배경 (MLQ01의 네 칸 + 햇살 — Playful Build 스타일의 배경) */
 export const QUICK_BACKGROUNDS: MediaBackground[] = ['studio_dark', 'studio_light', 'warm_paper', 'brick_red', 'sunny'];
-/** 길이 (초). TBD — 새 프로젝트 마법사와 같은 값 */
-export const QUICK_LENGTHS = [10, 20, 30] as const;
 /** "Show in the video" 스위치 (MLQ01) */
 export const QUICK_BINDINGS = ['title', 'creator', 'part-count', 'dimensions'] as const;
 export type QuickBinding = (typeof QUICK_BINDINGS)[number];
@@ -357,7 +356,8 @@ export function removeQuickScene(s: ProjectSnapshot, sceneId: string): OpResult 
 export function setQuickSceneLength(s: ProjectSnapshot, sceneId: string, seconds: number): OpResult {
   if (!Number.isFinite(seconds)) return { ok: false, reason: 'out-of-range' };
   const sec = Math.round(seconds * 2) / 2;
-  return withRetime(s, (x) => setSceneDuration(x, sceneId, secondsToFrames(sec, s.fps)));
+  const r = withRetime(s, (x) => setSceneDuration(x, sceneId, secondsToFrames(sec, s.fps)));
+  return r.ok ? { ...r, snapshot: markManual(r.snapshot) } : r; // 장면 길이를 손으로 바꾸면 영상 길이는 Manual
 }
 export const sceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.round((sc.durationFrames / s.fps) * 10) / 10;
 /** 이 장면을 늘릴 수 있는 최대 길이 (초) — 전체 한도 안에서 */
@@ -399,7 +399,7 @@ export function setSceneSource(s: ProjectSnapshot, sceneId: string, assetId: str
 }
 
 /** 템플릿 바꾸기 미리 보기 (MLQ02): 새 스냅샷과 남는 것 · 템플릿 것으로 돌아가는 것. 'blank'는 장면 하나로 (목적 "Blank") */
-export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; /** Build Story의 선택 */ story?: Partial<StoryOptions>; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
+export function previewTemplateSwitch(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; /** Build Story의 선택 */ story?: Partial<StoryOptions>; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string; /** 영상 길이 설정 (칩으로 고른 것 — media-scene/length) */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[] } {
   if (slug === 'blank') return blankSwitch(s);
   const r = applyTemplate(s, slug, 'keep-content', o);
   return { snapshot: r.snapshot, kept: r.kept, reset: r.reset };

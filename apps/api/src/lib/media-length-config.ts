@@ -1,0 +1,32 @@
+// 영상 길이의 숫자 (Media Lab — 영상 길이 Auto · Target · Manual). 순수 — 웹 · 서버가 함께 읽는다 (서버 전용 import 금지).
+// 영상 길이의 위쪽 끝은 여기 한 곳이다: 장면 그래프(SCENE_LIMITS.maxTotalSeconds), 내보내기(EXPORT_LIMITS.maxSeconds), 엔딩 카드가 붙는 본편 한도가 모두 이 값에서 나온다 — 어긋날 수 없다.
+// 값은 사람이 정하지 않은 임시값이다 (TBD). 렌더는 사용자의 브라우저가 한다 — 한도는 서버 비용이 아니라 기기 · 파일 크기 문제라서, 길어질 때의 안내는 내보내기 화면이 한다.
+
+export const LENGTH_CONFIG = {
+  placeholder: true,
+  /** 영상 전체의 최대 길이 (초). 장면 그래프 · 내보내기가 같이 읽는다. TBD (60 → 180) */
+  maxTotalSeconds: 180,
+  /** 엔딩 카드(OUTRO_CONFIG.seconds)와 같은 3초 — 본편이 이 길이를 넘으면 엔딩 카드를 붙일 수 없다 (media-scene/outro) */
+  outroSeconds: 3,
+  /** 목표 길이(Target)의 빠른 선택 (초). TBD */
+  targetChoices: [15, 30, 60, 90],
+  /** 목표 길이 직접 입력의 아래 끝 (초) — SCENE_LIMITS.minTotalSeconds와 같아야 한다 (테스트가 지킨다) */
+  customMinSeconds: 3,
+  /** 옛 클라이언트(길이 칩 10 · 20 · 30초)가 보내던 값. 새 프로젝트 만들기는 지금도 받는다 — 그때는 옛 방식 그대로(length 필드 없음) */
+  legacyChoices: [10, 20, 30],
+} as const;
+
+/** 목표 길이 직접 입력의 위 끝 (초): 엔딩 카드를 붙일 수 있는 본편 한도 */
+export const LENGTH_CUSTOM_MAX_SECONDS: number = LENGTH_CONFIG.maxTotalSeconds - LENGTH_CONFIG.outroSeconds;
+
+/**
+ * 자기 Auto 산식(부품 수 · 조립 Step · 서브모델 · 시퀀스 · 카메라 · 속도로 길이를 정하는 것)을 가진 템플릿 slug.
+ * 여기 든 템플릿만 Auto · 목표 · Full Build 변경에서 다시 만든다 (length 옵션을 읽는다). 나머지 기존 템플릿은 Auto = 고정 길이 그대로 · 목표 = setLength로 비례해 맞춘다.
+ * 산식을 만든 템플릿(조립 템플릿)이 자기 slug를 여기에 더한다
+ */
+export const AUTO_FORMULA_TEMPLATES: readonly string[] = [];
+
+/** 영상 길이 설정 — ProjectSnapshot.length. 없으면 Auto와 같이 읽되 옛 프로젝트의 장면 길이는 건드리지 않는다 */
+export const LENGTH_MODES = ['auto', 'target', 'manual'] as const;
+export type LengthMode = (typeof LENGTH_MODES)[number];
+export type ProjectLength = { mode: LengthMode; seconds?: number; fullBuild?: boolean };
