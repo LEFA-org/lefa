@@ -17,7 +17,7 @@ import {
 import { defaultFormat, projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
 import { clipMutedNow, clipRateOf, mediaClipOf, mediaSourceFrame } from './media-clip';
 import { dayLabelOf, pillBox, PILL_STYLE, sequencePick } from './photo-sequence';
-import type { ClipShape, MediaFit } from './schema';
+import type { ClipShape, HighlightLook, MediaFit } from './schema';
 import { keyLight, lightRig, type LightRig } from './lighting';
 import { lightingAt } from './light-keys';
 import { anchorOf, leaderLine, type Leader } from './part-labels';
@@ -97,7 +97,7 @@ export type ModelState = {
   instances: Record<string, InstanceState>;
   /** 조립 애니메이션이 있는 장면에서 놓인 비율 0..1 (없으면 null — "62% placed") */
   assembled: number | null;
-  highlight: { ids: string[]; amount: number; dimOthers: number } | null;
+  highlight: { ids: string[]; amount: number; dimOthers: number; look?: HighlightLook; strength?: number } | null;
   /** 조립 · 분해 순서를 실제로 정한 것 (build-step을 골랐어도 단계 정보가 없으면 seeded) */
   orderSource: AnimationOrder | null;
 };
@@ -519,7 +519,7 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
   if (a.kind === 'highlight') {
     if (p < 0 || p >= 1 || !a.targetIds.length) return;
     const ramp = 0.15; const amount = p < ramp ? ease(a.easing, p / ramp) : p > 1 - ramp ? ease(a.easing, (1 - p) / ramp) : 1;
-    if (amount > 0) out.highlight = { ids: resolveTargets(model, a.targetIds).map((i) => i.id), amount, dimOthers: a.dimOthers };
+    if (amount > 0) out.highlight = { ids: resolveTargets(model, a.targetIds).map((i) => i.id), amount, dimOthers: a.dimOthers, ...(a.look ? { look: a.look } : {}), ...(a.strength !== undefined ? { strength: a.strength } : {}) };
     return;
   }
   const turn = groupRotationOf(a);
