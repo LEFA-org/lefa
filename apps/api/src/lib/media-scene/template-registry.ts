@@ -4,14 +4,18 @@
 // 클라이언트 화면(media-project-config)도 읽으니 장면 엔진을 끌어오지 않는다.
 // 여기 있는 것 = "열 수 있는" 템플릿 (플래그와 상관없이 — 저장된 프로젝트를 보호한다). 갤러리 · 공개 화면에 "보이는지"는 템플릿의 listed(templates.ts listedTemplates)가 정한다.
 //
-// family: showcase = 새 프로젝트의 기본 템플릿 · instructions = 설명서 홍보 · director = 디렉터 레시피(모델 필수) · photo = 사진으로 시작 · engine = 전용 장면 엔진 3D 템플릿(모델 필수, 디렉터 레시피가 아니다 — 템플릿 개편의 새 3D 템플릿)
-export type TemplateFamily = 'showcase' | 'instructions' | 'director' | 'photo' | 'engine';
+// family: showcase = 사진만인 프로젝트의 기본 템플릿 · director = 디렉터 레시피(모델 필수) · photo = 사진으로 시작 · engine = 전용 장면 엔진 3D 템플릿(모델 필수, 디렉터 레시피가 아니다 — 템플릿 개편의 새 3D 템플릿)
+// 목록 노출 순서 = 아래 배열 순서 (갤러리 · 공개 화면 · 프로젝트 열 표가 모두 이것을 따른다 — 순서표는 이 한 곳):
+//   1 Cinematic Assembly · (2 Exploded Assembly · 3 Dynamic Assembly: P1 — 이 두 자리에 한 줄씩 끼운다) · 4 Cinematic Showcase · 5 그 밖의 템플릿
+// 설명서 홍보 둘(instructions-promo-light · instructions-promo)은 Cinematic Assembly로 대체했다 (template-aliases RETIRED).
+export type TemplateFamily = 'showcase' | 'director' | 'photo' | 'engine';
 export type TemplateEntry = { readonly slug: string; readonly name: string; readonly purpose: 'showcase' | 'build' | 'instructions' | 'technical'; readonly family: TemplateFamily; readonly v3?: true };
 
 export const TEMPLATE_REGISTRY = [
+  // 3D 모델 프로젝트의 기본 템플릿 (media-project-config DEFAULT_MODEL_TEMPLATE). V3 플래그와 상관없이 목록에 나온다 (listed 기본값)
+  { slug: 'cinematic-assembly', name: 'Cinematic Assembly', purpose: 'build', family: 'engine' },
   { slug: 'cinematic-reveal', name: 'Cinematic Showcase', purpose: 'showcase', family: 'showcase' },
   { slug: 'hero-reveal', name: 'Model Tour', purpose: 'showcase', family: 'director' },
-  { slug: 'instructions-promo-light', name: 'Instructions Promo', purpose: 'instructions', family: 'instructions' },
   { slug: 'assembly-preview', name: 'Assembly Preview', purpose: 'build', family: 'director' },
   // 템플릿 개편 (MEDIA_TEMPLATES_V3 뒤 — 정의의 listed: 'v3'): 새 3D 템플릿은 사진 템플릿 앞, 3D 묶음 끝에
   { slug: 'exploded-view', name: 'Exploded View', purpose: 'technical', family: 'engine', v3: true },
@@ -20,7 +24,6 @@ export const TEMPLATE_REGISTRY = [
   { slug: 'build-story', name: 'Build Story', purpose: 'build', family: 'engine', v3: true },
   { slug: 'cinematic', name: 'Cinematic', purpose: 'showcase', family: 'engine', v3: true },
   { slug: 'detail-edit', name: 'Detail Edit', purpose: 'showcase', family: 'engine', v3: true },
-  { slug: 'instructions-promo', name: 'Instructions Teaser', purpose: 'instructions', family: 'engine', v3: true },
   { slug: 'build-timelapse', name: 'Build Timelapse', purpose: 'build', family: 'photo' },
   { slug: 'before-after', name: 'Before & After', purpose: 'build', family: 'photo' },
   { slug: 'detail-reveal', name: 'Detail Reveal', purpose: 'showcase', family: 'photo' },
@@ -37,7 +40,7 @@ const underscore = (slug: string) => slug.replace(/-/g, '_');
 /** 프로젝트 열(밑줄형)의 slug 표: family별 — media-project-config가 TEMPLATES · DIRECTOR_TEMPLATES · PHOTO_TEMPLATES를 이것으로 만든다 */
 export const columnTemplates = (family: TemplateFamily): Record<string, { purpose: TemplateEntry['purpose']; name: string }> =>
   Object.fromEntries((TEMPLATE_REGISTRY as readonly TemplateEntry[]).filter((t) => t.family === family).map((t) => [underscore(t.slug), { purpose: t.purpose, name: t.name }]));
-/** 이 family의 첫 템플릿 (showcase · instructions — 새 프로젝트의 기본 · 설명서 템플릿) */
+/** 이 family의 첫 템플릿 (showcase — 사진만인 새 프로젝트의 기본 템플릿) */
 export const firstOfFamily = (family: TemplateFamily): { slug: string; name: string } => {
   const t = (TEMPLATE_REGISTRY as readonly TemplateEntry[]).find((x) => x.family === family)!; return { slug: underscore(t.slug), name: t.name };
 };
