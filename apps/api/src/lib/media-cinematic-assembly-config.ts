@@ -66,5 +66,5 @@ export const CAS_CONFIG = {
   lens: { aperture: 0.55 },
   /** Hook(완성 모델의 특징 부분 매크로) · Reveal(물러나며 완성 모델 3/4 공개)의 카메라 */
   hook: { fill: 0.55, push: 0.14, turnDeg: 18, elevationDeg: 14 },
-  reveal: { fill: 0.86, elevationFrom: 12, elevationTo: 18, turnDeg: -30, pullFill: 0.74 },
+  reveal: { fill: 0.80, elevationFrom: 12, elevationTo: 18, turnDeg: -30, pullFill: 0.74 },
 };

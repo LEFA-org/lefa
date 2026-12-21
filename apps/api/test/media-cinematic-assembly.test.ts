@@ -16,9 +16,9 @@ import { insideBounds } from '../src/lib/media-scene/camera-shots';
 const FPS = 30;
 type GingerFx = { bounds: Bounds; parts: { designation: string; name: string; box: [number, number, number, number, number, number] }[]; submodels: { id: number; name: string }[]; instances: (number | null)[][] };
 const FX = JSON.parse(readFileSync(new URL('./fixtures/clear-path-ginger.json', import.meta.url), 'utf8')) as GingerFx;
-const ginger = (o: { steps?: boolean; boxes?: boolean } = {}): ModelInfo => modelInfoOf(FX.bounds, FX.instances.map((r, i) => {
+const ginger = (o: { steps?: boolean; boxes?: boolean; zero?: 'steps' | 'all' } = {}): ModelInfo => modelInfoOf(FX.bounds, FX.instances.map((r, i) => {
   const [part, step, submodel, a, b, c, d, e, f, g, h, k, x, y, z] = r as number[];
-  return { id: `i${i}`, part, step: o.steps === false ? null : step ?? null, submodel: o.steps === false ? null : submodel ?? null, transform: [a!, b!, c!, 0, d!, e!, f!, 0, g!, h!, k!, 0, x!, y!, z!, 1] };
+  return { id: `i${i}`, part, step: o.zero ? 0 : o.steps === false ? null : step ?? null, submodel: o.zero === 'all' || o.steps === false ? null : submodel ?? null, transform: [a!, b!, c!, 0, d!, e!, f!, 0, g!, h!, k!, 0, x!, y!, z!, 1] };
 }), { parts: FX.parts.map((p) => ({ designation: p.designation, name: p.name, ...(o.boxes === false ? {} : { box: p.box }) })), submodels: FX.submodels });
 /** 합성 모델: n개 브릭을 격자로 쌓는다 (steps = 층마다 한 단계) */
 function synth(n: number, steps: boolean): ModelInfo {
@@ -70,6 +70,20 @@ describe('cinematic-assembly: scenes and tracks', () => {
       expect(shots.length).toBeLessThan(Math.max(8, m.instances.length / 4)); expect(shots.length).toBeLessThanOrEqual(40);
     });
   }
+  // 변환기는 단계 없는 파일도 모든 부품의 step을 0으로 쓴다 — 서로 다른 step이 둘 이상일 때만 "단계가 있다"
+  it('a file whose parts are all step 0 counts as step-less: submodel or spatial order, never shown as the real build order', () => {
+    const input = (m: ModelInfo) => ({ model: m, fps: FPS, frames: 600, seed: 1, idPrefix: 'a', endView: { yawDeg: 35, elevationDeg: 12, fill: 0.7 } });
+    expect(sequentialPlan(input(ginger({ zero: 'steps' }))).source).toBe('submodel');
+    expect(sequentialPlan(input(ginger({ zero: 'all' }))).source).toBe('spatial');
+    for (const z of ['steps', 'all'] as const) {
+      const m = ginger({ zero: z });
+      const r = buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: m, hasBuildSteps: true } as never); // 호출한 쪽이 "단계 있음"이라 해도
+      expect(r.notes).toContain('visual-only-assembly'); expectValid(r.snapshot);
+      const a = asm(r.snapshot); expect(a.animationTracks.every((t) => t.order === 'bottom-up')).toBe(true);
+      expect(new Set(a.animationTracks.flatMap((t) => t.targetIds)).size).toBe(m.instances.length);
+      expect(evaluate(r.snapshot, r.snapshot.durationFrames - 1, ctx(m))!.model!.instances).toEqual({});
+    }
+  });
   it('the order source is only called real when the file has build steps', () => {
     expect(buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: ginger(), hasBuildSteps: true } as never).notes).not.toContain('visual-only-assembly');
     expect(buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', model: ginger({ steps: false }), hasBuildSteps: false } as never).notes).toContain('visual-only-assembly');

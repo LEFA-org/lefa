@@ -96,7 +96,8 @@ export default {
       await a.waitForFunction((n) => document.querySelectorAll('[data-testid=media-templates] article').length === n, BUILD.length);
       expect(JSON.stringify(await cards.getByRole('heading').allInnerTexts()) === JSON.stringify(BUILD), `the Build filter shows ${await cards.getByRole('heading').allInnerTexts()} (want ${BUILD})`);
       expect(await filters.getByRole('link', { name: 'Build', exact: true }).getAttribute('aria-current') === 'true', 'the Build chip is not marked');
-      // 'Technical' 칩은 없다 (V3의 분해 보기는 '전체'에서만 보인다). 설명서 홍보를 Cinematic Assembly(빌드)로 대체해 'Instructions' 칸에는 템플릿이 없다 — 칩 자체를 뺄지는 사람이 정한다(media-templates-public MEDIA_TEMPLATE_PURPOSES)
+      // 'Technical' 칩은 없다 (V3의 분해 보기는 '전체'에서만 보인다). 설명서 홍보를 Cinematic Assembly(빌드)로 대체해 'Instructions' 칩도 뺐다 (media-templates-public MEDIA_TEMPLATE_PURPOSES)
+      expect(await filters.getByRole('link', { name: 'Instructions', exact: true }).count() === 0, 'the Instructions chip is still there');
       expect(await filters.getByRole('link', { name: 'Technical', exact: true }).count() === 0, 'the Technical chip is still there');
       await filters.getByRole('link', { name: 'All', exact: true }).click(); await a.waitForURL(/\/templates$/);
       await a.waitForFunction((n) => document.querySelectorAll('[data-testid=media-templates] article').length === n, CARDS);

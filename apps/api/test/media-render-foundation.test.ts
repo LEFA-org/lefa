@@ -224,7 +224,7 @@ describe('세로 구도 (fitToBox lowerBias)', () => {
   });
   it('글자가 있는 컷: 모델이 글자를 피한 자리 안에서 아래로 앉아도 안전영역을 벗어나지 않는다 (템플릿 4개 × 비율 × 모델 — 글자와의 겹침은 템플릿 매트릭스 테스트가 본다)', () => {
     // 키 큰 모델은 모델 자리를 위 · 아래로 넓혀 맞춘다 (CAM06b tallZone — 예전부터 안전영역 밖으로 나간다)라 뺀다
-    for (const [name, model] of MODELS.filter(([n]) => n !== 'tall')) for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'assembly-preview', 'hero-reveal'] as const) {
+    for (const [name, model] of MODELS.filter(([n]) => n !== 'tall')) for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'cinematic-assembly', 'assembly-preview', 'hero-reveal'] as const) {
       const s = build(slug, model, aspect, slug === 'assembly-preview' ? 22 : 20); const Z = safeZoneRect(aspect);
       for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset !== 'focus' && !x.animationTracks.length)) {
         for (const u of [0, 0.5, 1]) {
