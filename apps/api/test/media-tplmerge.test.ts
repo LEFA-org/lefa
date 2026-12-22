@@ -256,3 +256,31 @@ describe('template meta defaults and the V3 flag (template overhaul S1)', () => 
     expect(mediaTemplate('hero-reveal')?.slug).toBe('hero-reveal'); expect(mediaTemplate('build-timelapse')).toBeNull(); expect(mediaTemplate('nope')).toBeNull();
   });
 });
+
+// Cinematic Assembly(2026-12-22에 코드까지 지움): 저장된 프로젝트가 열리고 편집기가 깨지지 않는다
+describe('a project saved with the removed Cinematic Assembly template still opens', () => {
+  const saved = (): ProjectSnapshot => {
+    // 지우기 전에 저장된 모습: templateSlug · 장면 · 고른 하이라이트 세기 · 카메라 거리(direction.motion)가 그대로 있다
+    const base = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Moon base', creator: 'mira', partCount: 61, hasBuildSteps: true }).snapshot;
+    return { ...base, templateSlug: 'cinematic-assembly', direction: { frontYawDeg: null, motion: { spotlight: 'strong', camera: 'close' } } } as unknown as ProjectSnapshot;
+  };
+  it('validates, resolves to Cinematic Showcase and keeps the stored scenes untouched', () => {
+    const s = saved();
+    expect(validateSnapshot(s).ok).toBe(true);
+    expect(resolveTemplateSlug(s.templateSlug)).toBe('cinematic-reveal');
+    expect(findTemplate(s.templateSlug!)?.name).toBe('Cinematic Showcase');
+    expect(projectTemplateSlug(s.templateSlug)).toBe('cinematic_reveal');
+    expect(retiredTemplateOf(s.templateSlug)).toMatchObject({ name: 'Cinematic Assembly', to: 'cinematic-reveal' });
+    expect(templateMetaOf(findTemplate(s.templateSlug!)).listed).toBe(true);
+  });
+  it('can switch to another template and back without errors (the removed template has no scene recipe)', () => {
+    const s = saved();
+    for (const to of ['cinematic-reveal', 'hero-reveal', 'exploded-view', 'build-story'] as const) {
+      const r = applyTemplate(s, to, 'keep-content', { hasBuildSteps: true });
+      expect(r.snapshot.templateSlug, to).toBe(to);
+      expect(validateSnapshot(r.snapshot).ok, to).toBe(true);
+      expect(JSON.stringify(r.snapshot.direction?.motion ?? {}), to).not.toContain('spotlight'); // 지운 템플릿의 선택은 새 템플릿에 남지 않는다
+      expect(previewTemplateSwitch(s, to, { hasBuildSteps: true }).snapshot.templateSlug, to).toBe(to);
+    }
+  });
+});

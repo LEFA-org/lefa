@@ -1403,6 +1403,11 @@ function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<
     const motion = { ...feel, ...(built.direction?.motion?.variant ? { variant: built.direction.motion.variant } : {}) };
     if (Object.keys(motion).length) mine.motion = motion; else delete mine.motion;
   }
+  // 지운 Cinematic Assembly가 저장해 둔 선택(motion.spotlight · camera)은 지금 어느 템플릿도 읽지 않는다 — 템플릿을 바꾸면 남기지 않는다
+  if (mine.motion && ('spotlight' in mine.motion || 'camera' in mine.motion)) {
+    const { spotlight: _s, camera: _c, ...rest } = mine.motion as typeof mine.motion & { spotlight?: unknown; camera?: unknown }; void _s; void _c;
+    if (Object.keys(rest).length) mine.motion = rest; else delete mine.motion;
+  }
   // Build Story의 선택은 새로 만든 쪽이 말한다 (다른 템플릿으로 바꾸면 지운다)
   if (built.direction?.story) mine.story = built.direction.story;
   return { direction: { ...mine, frontYawDeg: existing.direction?.frontYawDeg ?? null, ...(built.direction?.shots ? { shots: built.direction.shots, poi: built.direction.poi ?? [] } : {}),
