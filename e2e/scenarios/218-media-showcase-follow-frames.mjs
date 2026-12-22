@@ -51,8 +51,10 @@ export default {
       await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }).catch(() => undefined);
       // 쇼케이스를 카드로 고른다 (저장된 모습이 있어야 프레임 수를 안다 — 189와 같은 길)
       await preview.waitFor({ timeout: 60000 }); await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }).catch(() => undefined);
-      if (await preview.getAttribute('data-template') !== 'cinematic-reveal') { const c = p.getByTestId('tpl-card-cinematic-reveal'); await c.scrollIntoViewIfNeeded(); await c.click(); }
-      await p.locator('[data-testid=quick-preview][data-template="cinematic-reveal"]').waitFor({ timeout: 30000 });
+      // 새 프로젝트의 기본이 쇼케이스라 가만두면 저장이 없다 — 다른 카드로 갔다가 쇼케이스 카드로 돌아와 저장된 모습을 만든다
+      const pickCard = async (slug) => { const c = p.getByTestId(`tpl-card-${slug}`); await c.scrollIntoViewIfNeeded(); await c.click(); await p.locator(`[data-testid=quick-preview][data-template="${slug}"]`).waitFor({ timeout: 30000 }); };
+      if (await preview.getAttribute('data-template') === 'cinematic-reveal') await pickCard('cinematic');
+      await pickCard('cinematic-reveal');
       await p.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
       let snap = null; for (let i = 0; i < 60 && !snap; i++) { snap = snapshotOf(id); if (!snap) await p.waitForTimeout(500); }
       const sc = [...snap.scenes].sort((a, b) => a.order - b.order); const build = sc[1]; const reveal = sc[2];
