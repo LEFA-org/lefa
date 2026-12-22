@@ -148,10 +148,10 @@ describe('showcase follow: hand-over, motion, occlusion, speed', () => {
         const focus = arr.filter((x) => x.at >= c.start - 1e-6 && x.at <= c.end + 1e-6); const placed = arr.filter((x) => x.at < c.start).map((x) => x.k);
         if (!focus.length || !placed.length) return;
         const pts = focus.filter((_, i) => i % Math.ceil(focus.length / 24) === 0).map((x) => [m.instances[x.k]!.transform![12]!, m.instances[x.k]!.transform![13]!, m.instances[x.k]!.transform![14]!] as Vec3);
-        const off = key.position.map((v, a) => v - key.target[a]!) as Vec3; const R = Math.hypot(...off); const el = Math.asin(off[1] / R); const y0 = Math.atan2(off[0], off[2]);
+        const off = key.position.map((v, a) => v - key.target[a]!) as Vec3; const R = Math.hypot(...off); const el = Math.asin(off[1] / R);
         const cam = (yawDeg: number): Vec3 => { const y = (yawDeg * Math.PI) / 180; return [key.target[0] + R * Math.cos(el) * Math.sin(y), key.target[1] + R * Math.sin(el), key.target[2] + R * Math.cos(el) * Math.cos(y)]; };
         chosen += blocked(m, pts, key.position as Vec3, placed);
-        random += [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].reduce((t, k) => t + blocked(m, pts, cam(k * 30), placed), 0) / 12; n++; void y0;
+        random += [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].reduce((t, k) => t + blocked(m, pts, cam(k * 30), placed), 0) / 12; n++;
       });
       console.log(`${name} (${m.instances.length} parts): blocked share chosen ${(chosen / n).toFixed(3)} vs average direction ${(random / n).toFixed(3)}`);
       // 막힌 곳이 있는 모델(평균 방향의 가려짐 10% 이상)은 고른 방향이 평균 방향보다 나쁘면 실패, 열린 모델은 어느 방향이나 거의 안 막혀(방향 한도 때문에 가장 트인 방향까지 못 가는 몫 포함) 절대값만 본다
@@ -201,7 +201,7 @@ function textOverlapOfLanding(s: ProjectSnapshot, m: ModelInfo, aspect: MediaAsp
     const fs = evaluate(s, sc.startFrame + lf, ctx(m))!; if (!fs.camera) continue; const texts = fs.overlays.filter((ov) => ov.kind === 'text' && ov.box && ov.opacity > 0);
     const done = arrivals.filter((x) => x.f < lf); const st = Math.max(1, Math.floor(done.length / 80));
     done.forEach(({ k }, i) => { if (i % st) return; const r = projectBox(fs.camera!, boxOfPart(k), aspect, fs.camera!.near); if (!r || r.w * r.h <= 0) return;
-      for (const ov of texts) { const w = Math.max(0, Math.min(r.x + r.w, ov.box!.x + ov.box!.w) - Math.max(r.x, ov.box!.x)), h = Math.max(0, Math.min(r.y + r.h, ov.box!.y + ov.box!.h) - Math.max(r.y, ov.box!.y)); const fr = (w * h) / (r.w * r.h); frameWorst = Math.max(frameWorst, fr); if (fr > placedWorst) { placedWorst = fr; (globalThis as { __dbg?: string }).__dbg = `lf ${lf} part rect ${[r.x, r.y, r.w, r.h].map((v) => v.toFixed(2))} text ${[ov.box!.x, ov.box!.y, ov.box!.w, ov.box!.h].map((v) => v.toFixed(2))}`; } } });
+      for (const ov of texts) { const w = Math.max(0, Math.min(r.x + r.w, ov.box!.x + ov.box!.w) - Math.max(r.x, ov.box!.x)), h = Math.max(0, Math.min(r.y + r.h, ov.box!.y + ov.box!.h) - Math.max(r.y, ov.box!.y)); const fr = (w * h) / (r.w * r.h); frameWorst = Math.max(frameWorst, fr); if (fr > placedWorst) { placedWorst = fr; } } });
     if (frameWorst > 0.1) placedBadFrames++;
   }
   return { worst, at, n, placedWorst, placedBadFrames, placedFrames };
@@ -210,7 +210,7 @@ describe('showcase follow: text', () => {
   for (const [name, make] of Object.entries({ 'cube 178': () => synth(178, true), 'ginger 1461': ginger })) for (const aspect of MEDIA_ASPECTS) {
     it(`${name} · ${aspect}: the parts being placed stay clear of the scene's text`, () => {
       const m = make(); const s = show(m, aspect); const r = textOverlapOfLanding(s, m, aspect);
-      console.log(`TEXT ${name} ${aspect}: worst ${(r.worst * 100).toFixed(1)}% at ${r.at} (${r.n} checks), placed parts ${(r.placedWorst * 100).toFixed(1)}% ${(globalThis as { __dbg?: string }).__dbg ?? ''}; frames with a placed part over the text ${r.placedBadFrames}/${r.placedFrames}`);
+      console.log(`TEXT ${name} ${aspect}: worst ${(r.worst * 100).toFixed(1)}% at ${r.at} (${r.n} checks), placed parts ${(r.placedWorst * 100).toFixed(1)}%`);
       expect(r.n).toBeGreaterThan(0); expect(r.worst).toBeLessThan(0.02); // 놓이는 부품은 글자를 덮지 않는다
       expect(r.placedBadFrames, 'frames where an already placed part sits over the text').toBeLessThanOrEqual(2); // 이미 놓인 부품은 카메라가 마지막 와이드로 물러나는 동안(표본 20 중 많아야 2) 글자 띠에 잠깐 걸칠 수 있다
     });
