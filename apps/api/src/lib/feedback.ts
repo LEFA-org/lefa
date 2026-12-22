@@ -65,6 +65,7 @@ export async function setPinStatus(userId: string, commentId: string, status: 'o
     .where(eq(annotations.commentId, commentId));
   if (!row) return { ok: false, error: 'Not found.' };
   if (userId !== row.owner && userId !== row.c.authorId) return { ok: false, error: 'Only the project owner or the author can change this.' };
+  if (row.a.status === status) return { ok: true }; // 이미 그 상태 — 시각·알림을 다시 쓰지 않는다 (받은함 일괄 처리·상세에서 또 눌러도)
   await db.update(annotations).set(status === 'resolved' ? { status, resolvedBy: userId, resolvedAt: new Date() } : { status, resolvedBy: null, resolvedAt: null })
     .where(eq(annotations.commentId, commentId));
   if (status === 'resolved' && row.c.authorId !== userId)

@@ -119,6 +119,25 @@ describe.skipIf(!url)('viewer: default view, unmatched parts, reply pins', () =>
     expect(await status(b.id)).toBe('needs_review');
   });
 
+  it('answering a pin that is already answered does not rewrite who/when or notify the author again', async () => {
+    const base = { target: { kind: 'project', id: project }, revisionId: rev, localPoint: [0, 0, 0], localNormal: null, camera: cam, pose: null };
+    const row = async (id: string) => (await db.select().from(t.annotations).where(o.eq(t.annotations.commentId, id)))[0]!;
+    const notes = async () => (await db.select().from(t.notifications).where(o.and(o.eq(t.notifications.userId, who.other.id), o.eq(t.notifications.kind, 'resolved')))).length;
+    const a = await rpc('annotations', 'addAnnotation', [{ ...base, body: 'Twice?', partId: '3' }], who.other);
+    const before = await notes();
+    expect((await rpc('annotations', 'setAnnotationStatus', [a.id, 'resolved'], who.owner)).ok).toBe(true);
+    const first = await row(a.id);
+    expect(first.status).toBe('resolved');
+    expect(await notes()).toBe(before + 1);
+    // 일괄 처리나 상세에서 한 번 더 눌러도 그대로
+    expect((await rpc('annotations', 'setAnnotationStatus', [a.id, 'resolved'], who.owner)).ok).toBe(true);
+    const again = await rpc('annotations', 'bulkAnnotationStatus', [[a.id], 'resolved'], who.owner);
+    expect(again.done).toBe(1);
+    const second = await row(a.id);
+    expect(second.resolvedAt?.getTime()).toBe(first.resolvedAt?.getTime());
+    expect(await notes()).toBe(before + 1);
+  });
+
   it('3D comments from a post go on its project, keep the post as their origin, and the post shows the project’s pins', async () => {
     const [post] = await db.insert(t.posts).values({ authorId: who.owner.id, kind: 'progress', body: 'step two', visibility: 'public', projectId: project, revisionId: rev }).returning();
     const base = { revisionId: rev, localPoint: [0, 0, 0], localNormal: null, camera: cam, pose: null, partId: '2' };

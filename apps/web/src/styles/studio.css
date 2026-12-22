@@ -131,6 +131,7 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-sf__status b { color: var(--color-text-primary); font-weight: 600; }
 .lf-sf__status[aria-selected="true"] { border-color: var(--color-border-strong); color: var(--color-text-primary); box-shadow: var(--lf-raised, none); }
 .lf-sf__dot { width: 6px; height: 6px; border-radius: 99px; background: var(--color-feedback-info); }
+.lf-sf__status[data-status="all"] .lf-sf__dot { background: var(--color-text-tertiary); }
 .lf-sf__status[data-status="needs_review"] .lf-sf__dot { background: var(--color-feedback-warning); }
 .lf-sf__status[data-status="resolved"] .lf-sf__dot { background: var(--color-feedback-success); }
 .lf-sf__split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
@@ -402,12 +403,12 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 .lf-sc__shelf { min-width: 0; align-items: center; margin: 0; }
 .lf-sc__more > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-8); min-height: 44px; padding: 0 var(--s-4); border-top: 1px solid var(--color-border-subtle); cursor: pointer; list-style: none; font-size: var(--type-b3-size); font-weight: 500; }
 .lf-sc__more > summary::-webkit-details-marker { display: none; }
-.lf-sc__more > summary svg { color: var(--color-text-tertiary); transition: transform .15s; }
+.lf-sc__more > summary svg { color: var(--color-text-tertiary); transition: transform var(--motion-duration-base) var(--motion-easing-standard); }
 .lf-sc__more[open] > summary svg { transform: rotate(180deg); }
 /* 모델 파일 한 줄: 파일 | 버전 고르기 + 상태 (좁으면 줄을 바꾸되 상태 칩이 혼자 떨어지지 않게 한 묶음) */
 .lf-sc__filerow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-8) var(--s-12); }
 .lf-sc__verwrap { display: inline-flex; align-items: center; gap: var(--s-8); flex: none; }
-.lf-sc__verwrap .lf-se__ver { width: 148px; }
+.lf-sc__verwrap .lf-se__ver { width: calc(var(--s-32) * 4 + var(--s-20)); }
 .lf-sc__more > summary:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 /* 방문자용 3D 표시: 한 카드에 설정마다 한 줄 */
 .lf-dr { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
