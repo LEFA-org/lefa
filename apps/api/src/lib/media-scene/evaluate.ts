@@ -617,12 +617,13 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
     // 한 순간에 날아오는 서브모델은 둘까지 (subSchedule). 시작 · 길이는 assemblySlots — 도착 시각(arrivalFrames)과 같은 표.
     // 동작이 바뀌었다: 서브모델 단위 변경(S3) 전의 unit:'submodel' 조립은 서브모델 하나가 통째로(모든 부품이 같은 offset) 0.25 동안 날아왔다 — 그렇게 저장된 트랙도 이제 이렇게 움직인다.
     // 편집기에 단위를 고르는 칸이 없어 그런 트랙은 템플릿 · 편집기로는 만들어지지 않았다 (분해의 서브모델 단위는 그대로 통째로)
-    let appr: ReadonlyMap<string, Approach> | null | undefined; // 날고 있는 부품이 처음 나올 때 한 번 — 멈춘 프레임(다 놓였거나 아직 안 시작)은 접근 경로를 계산하지 않는다
-    const st = startOf(model, a); // 시작 자리(분해)가 있으면 아직 놓이지 않은 부품도 그 자리에 보인다
+    let appr: ReadonlyMap<string, Approach> | null | undefined; // 날고 있는 부품이 처음 나올 때 한 번 — 멈춘 프레임(다 놓였거나 아직 안 시작)은 접근 경로를 계산하지 않는다 (시작 자리가 있는 트랙은 처음부터)
+    const st = startOf(model, a); // 시작 자리(분해)가 있으면 아직 놓이지 않은 부품도 그 자리에 보인다 — 어느 길도 막혀 날아올 수 없는 부품(제자리에서 나타나는 부품)만 빼고
+    if (st && appr === undefined) appr = apprOf ? apprOf() : null;
     for (const sl of assemblySlots(plan, a)) {
       const q = (p - sl.start) / sl.fall;
       if (p < 0 || q < 0) { // 아직 놓이지 않음
-        if (st) for (const id of sl.ids) move(acc, [id], st.at(id) ?? [0, 0, 0], null, true); else move(acc, sl.ids, [0, 0, 0], null, false);
+        if (st && !appr?.get(sl.ids[0]!)?.inplace) for (const id of sl.ids) move(acc, [id], st.at(id) ?? [0, 0, 0], null, true); else move(acc, sl.ids, [0, 0, 0], null, false);
         continue;
       }
       if (q >= 1) { placed += sl.ids.length; continue; }

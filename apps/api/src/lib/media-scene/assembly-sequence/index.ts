@@ -19,6 +19,16 @@ export { sanitizeSettings, snapCurve } from './settings';
 export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
 export { sequentialPlan, orderParts } from './sequential';
 
+/** 설정 이름표 · 선택지 이름표 (영어 문장이 번역 키 — apps/web/src/i18n/{ko,ja}/media-seq.ts). UI를 만드는 쪽이 t()에 그대로 넘긴다 */
+export const SEQUENCE_SETTING_LABELS: Readonly<Record<keyof SequenceSettings, string>> = {
+  speed: 'Assembly speed', stagger: 'Part-to-part delay', start: 'Starting layout', distance: 'Spread distance', direction: 'Approach direction', rotation: 'Part spin',
+  concurrency: 'Parts moving at once', ease: 'Motion curve', snap: 'Snap feel', spotlight: 'Highlight on parts', reverse: 'Play in reverse', targets: 'Parts to include',
+};
+export const SEQUENCE_CHOICE_LABELS: Readonly<Record<string, string>> = {
+  'in-place-offset': 'Appear near the spot', explode: 'Exploded layout',
+  above: 'Drop in from above', below: 'Rise from below', left: 'Slide in from the left', right: 'Slide in from the right', front: 'Come in from the front', back: 'Come in from behind', outward: 'Fly in from the sides',
+};
+
 const COMMON = { speed: { min: R.speed.min, max: R.speed.max, default: R.speed.default }, rotation: { min: R.rotation.min, max: R.rotation.max, default: 0 }, concurrency: { min: R.concurrency.min, max: R.concurrency.max }, snap: { min: R.snap.min, max: R.snap.max } } as const;
 const SEQUENTIAL_SPEC: SequenceSpec = {
   kind: 'sequential', label: 'Sequential', description: 'Parts appear one by one, or in small bursts, and snap into place.',

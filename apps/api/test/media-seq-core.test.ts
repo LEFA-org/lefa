@@ -7,13 +7,15 @@ import {
   type AnimationTrack, type ModelInfo, type ProjectSnapshot, type Scene, type Vec3,
 } from '../src/lib/media-scene';
 import {
-  SEQUENCE_KINDS, buildSequence, explodeLayout, explodeOffsetAt, isSequenceKind, listSequences, reverseSequence, sanitizeSettings, sequenceSpec, sequentialPlan,
+  SEQUENCE_CHOICE_LABELS, SEQUENCE_SETTING_LABELS, SEQUENCE_KINDS, buildSequence, explodeLayout, explodeOffsetAt, isSequenceKind, listSequences, reverseSequence, sanitizeSettings, sequenceSpec, sequentialPlan,
   type AssemblySequence, type SequenceInput, type SequenceSettings,
 } from '../src/lib/media-scene/assembly-sequence';
 import { defaultVia, explodePath } from '../src/lib/media-scene/assembly-sequence/explode-layout';
 import { ASEQ_CONFIG, ASEQ_RANGES } from '../src/lib/media-assembly-sequence-config';
 import { buildFor, digestOf, GOLDEN_MODELS, goldenSlugs } from './media-seq-golden';
 import { big, car, cube, ginger } from './media-seq-fixtures';
+import { mediaSeq as koSeq } from '../../web/src/i18n/ko/media-seq';
+import { mediaSeq as jaSeq } from '../../web/src/i18n/ja/media-seq';
 
 const FPS = 30;
 const END = { yawDeg: 35, elevationDeg: 14, fill: 0.74 };
@@ -89,6 +91,15 @@ describe('seq-core: registry', () => {
     const ex = buildSequence('exploded', input(m)); const exFast = buildSequence('exploded', input(m, 360, { settings }));
     expect(exFast.lastArrival).toBeLessThan(ex.lastArrival * 0.7);
     for (const seq of [fast, exFast]) { const sc = sceneOf(seq, 360); expect(instancesAt(snapOf(sc), m, 359)).toEqual({}); }
+  });
+});
+
+describe('seq-core: copy (the English sentence is the key)', () => {
+  it('every label, description, setting name and choice has a ko and ja translation', () => {
+    const keys = [...listSequences().flatMap((x) => [x.label, x.description]), ...Object.values(SEQUENCE_SETTING_LABELS), ...Object.values(SEQUENCE_CHOICE_LABELS)];
+    for (const spec of listSequences()) for (const c of [...spec.startChoices, ...spec.directionChoices]) expect(SEQUENCE_CHOICE_LABELS[c], c).toBeTruthy();
+    for (const k of keys) { expect(koSeq[k], k).toBeTruthy(); expect(jaSeq[k], k).toBeTruthy(); }
+    expect(Object.keys(koSeq).sort()).toEqual(Object.keys(jaSeq).sort()); expect(Object.keys(koSeq).sort()).toEqual([...new Set(keys)].sort());
   });
 });
 
@@ -187,8 +198,10 @@ describe('seq-core: Exploded module', () => {
       for (const t of seq.tracks) { expect(t.start).toEqual({ kind: 'explode' }); expect(t.startFrame + t.durationFrames).toBeLessThanOrEqual(frames); expect(t.curve).toBe('quint-out'); expect(t.spinDeg).toBe(0); }
       expect(seq.lastArrival).toBeLessThan(frames - 1); expect(seq.shots.length).toBe(2); expect(seq.explodedBounds!.max[1]).toBeGreaterThan(m.bounds.max[1]);
       const s = snapOf(sceneOf(seq, frames)); expect(validateSnapshot(s).ok).toBe(true);
-      const L = explodeLayout(m, {}); const f0 = instancesAt(s, m, 0);
-      for (const [k, inst] of m.instances.entries()) { const o = explodeOffsetAt(L, k); const got = f0[inst.id]; if (o[0] === 0 && o[1] === 0 && o[2] === 0) expect(got).toBeUndefined(); else { expect(got!.visible).toBe(true); expect(got!.offset).toEqual(o); } }
+      const L = explodeLayout(m, {}); const f0 = instancesAt(s, m, 0); let shown = 0, moved = 0;
+      // 분해 자리에 보이거나, 어느 길도 막힌 부품(제자리에서 나타남)이라 숨어 있다 — 그 외는 없다
+      for (const [k, inst] of m.instances.entries()) { const o = explodeOffsetAt(L, k); const got = f0[inst.id]; if (o[0] === 0 && o[1] === 0 && o[2] === 0) { expect(got === undefined || !got.visible || got.offset.every((v) => v === 0)).toBe(true); continue; } moved++; if (got?.visible) { shown++; expect(got.offset).toEqual(o); } }
+      expect(shown).toBeGreaterThan(moved * 0.88);
       expect(instancesAt(s, m, frames - 1)).toEqual({}); expect(instancesAt(s, m, seq.lastArrival)).toEqual({});
       expect(evaluate(s, frames - 1, { models: { m } })!.model!.assembled).toBe(1);
     });
@@ -248,7 +261,7 @@ describe('seq-core: reverse (disassembly) is the exact time mirror', () => {
       const fwd = snapOf(sceneOf(buildSequence(kind, input(m, frames)), frames)); const rev = snapOf(sceneOf(buildSequence(kind, input(m, frames, { settings: { reverse: true } })), frames));
       expect(instancesAt(rev, m, 0)).toEqual({}); expect(evaluate(rev, 0, { models: { m } })!.model!.assembled).toBe(1);
       const last = instancesAt(rev, m, frames - 1);
-      if (kind === 'exploded') { const L = explodeLayout(m, {}); for (const [k, inst] of m.instances.entries()) { const o = explodeOffsetAt(L, k); if (o.some((v) => v !== 0)) expect(last[inst.id]!.offset).toEqual(o); } expect(Object.keys(last).length).toBeGreaterThan(m.instances.length * 0.9); }
+      if (kind === 'exploded') { const L = explodeLayout(m, {}); let shown = 0, moved = 0; for (const [k, inst] of m.instances.entries()) { const o = explodeOffsetAt(L, k); if (!o.some((v) => v !== 0)) continue; moved++; if (last[inst.id]?.visible) { shown++; expect(last[inst.id]!.offset).toEqual(o); } } expect(shown).toBeGreaterThan(moved * 0.88); }
       else expect(Object.values(last).filter((x) => x.visible).length).toBeLessThanOrEqual(2); // 거꾸로의 끝 = 앞으로의 첫 프레임: 처음 날아오는 부품 하나가 출발 자리에 보일 수 있다
       for (const f of [0, 1, 17, 60, 119, 150, 199, 240, 280, 298, 299]) {
         const a = JSON.stringify(modelStateAt(rev.scenes[0]!, m, f, FPS).instances); const b = JSON.stringify(modelStateAt(fwd.scenes[0]!, m, frames - 1 - f, FPS).instances);
@@ -267,12 +280,13 @@ describe('seq-core: reverse (disassembly) is the exact time mirror', () => {
 describe('seq-core: no penetration through placed parts or the floor, and speed (numbers are printed)', () => {
   const measure = (name: string, m: ModelInfo, o: Partial<SequenceInput> = {}, every = 1) => {
     const frames = 360; const seq = buildSequence('exploded', input(m, frames, o)); const scene = sceneOf(seq, frames);
-    const t0 = performance.now(); const pen = findPenetrationsInScene(m, scene, FPS, { everyFrames: every, solidOnly: true }); const ms = performance.now() - t0;
-    console.log(`[seq-core] ${name}${o.settings?.reverse ? ' reversed' : ''}: ${m.instances.length} parts, ${seq.tracks.length} tracks, ${pen.pairs} overlapping pairs (${pen.partsHit} parts), floor ${pen.floorParts}, rest-overlap pairs ${pen.restPairs}, verify ${ms.toFixed(0)} ms`);
+    const L = explodeLayout(m, {}); const idx = new Map(m.instances.map((i, k) => [i.id, k] as const));
+    const t0 = performance.now(); const pen = findPenetrationsInScene(m, scene, FPS, { everyFrames: every, solidOnly: true, heldAt: (id) => explodeOffsetAt(L, idx.get(id)!) }); const ms = performance.now() - t0;
+    console.log(`[seq-core] ${name}${o.settings?.reverse ? ' reversed' : ''}: ${m.instances.length} parts, ${seq.tracks.length} tracks, ${pen.pairs} overlapping pairs (${pen.partsHit} parts), floor ${pen.floorParts}, rest-overlap pairs ${pen.restPairs}, waiting-part overlaps ${pen.heldPairs} (${pen.heldParts} parts), verify ${ms.toFixed(0)} ms`);
     return { pen, seq, scene };
   };
-  it('cube (178): clean', () => { const r = measure('cube178', cube()); expect(r.pen.checked).toBe(true); expect(r.pen.pairs).toBe(0); expect(r.pen.floorParts).toBe(0); });
-  it('stepless model: clean', () => { const r = measure('ginger-no-steps', ginger({ steps: 'zero' })); expect(r.pen.pairs).toBe(0); expect(r.pen.floorParts).toBe(0); });
+  it('cube (178): clean', () => { const r = measure('cube178', cube()); expect(r.pen.checked).toBe(true); expect(r.pen.pairs).toBe(0); expect(r.pen.heldPairs).toBe(0); expect(r.pen.floorParts).toBe(0); });
+  it('stepless model: clean', () => { const r = measure('ginger-no-steps', ginger({ steps: 'zero' })); expect(r.pen.pairs).toBe(0); expect(r.pen.heldPairs).toBe(0); expect(r.pen.floorParts).toBe(0); });
   it('synthetic 5000: at most a handful of grazes, no floor', () => { const r = measure('synthetic5000', big(), {}, 3); expect(r.pen.partsHit).toBeLessThanOrEqual(5); expect(r.pen.floorParts).toBe(0); });
   it('Gingerbread House (1461): grazes are few, nothing goes through the floor; reversed gives the same numbers', () => {
     const a = measure('ginger1461', ginger()); const b = measure('ginger1461', ginger(), { settings: { reverse: true } });

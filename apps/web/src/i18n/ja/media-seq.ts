@@ -1,0 +1,30 @@
+// Media Lab 組み立てシーケンスモジュール (ja) — 種類の名前 · 説明 · 設定のラベル · 選択肢
+import type { Catalog } from '..';
+
+export const mediaSeq: Catalog = {
+  Sequential: '一つずつ組み立て',
+  Exploded: '分解図から組み立て',
+  'Parts appear one by one, or in small bursts, and snap into place.': 'パーツが一つずつ、または数個ずつ現れて、所定の位置にカチッとはまります。',
+  'Parts hover in a tidy exploded layout, then gather into place group by group.': 'パーツが整った分解図で浮かんでいて、グループごとに順番に集まって所定の位置にはまります。',
+  'Assembly speed': '組み立ての速さ',
+  'Part-to-part delay': 'パーツ間のずれ',
+  'Starting layout': '始まりの形',
+  'Spread distance': '広げる距離',
+  'Approach direction': '入ってくる向き',
+  'Part spin': 'パーツの回転',
+  'Parts moving at once': '同時に動くパーツ数',
+  'Motion curve': '動きのカーブ',
+  'Snap feel': 'はまる感じ',
+  'Highlight on parts': 'パーツのハイライト',
+  'Play in reverse': '逆再生',
+  'Parts to include': '入れるパーツ',
+  'Appear near the spot': '所定の位置の近くに現れる',
+  'Exploded layout': '分解図から始める',
+  'Drop in from above': '上から降りてくる',
+  'Rise from below': '下から上がってくる',
+  'Slide in from the left': '左から入ってくる',
+  'Slide in from the right': '右から入ってくる',
+  'Come in from the front': '手前から入ってくる',
+  'Come in from behind': '奥から入ってくる',
+  'Fly in from the sides': '横から飛んでくる',
+};
