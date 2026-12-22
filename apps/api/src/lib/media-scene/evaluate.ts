@@ -27,7 +27,7 @@ import { transitionChoiceOf, transitionDirOf } from './transition';
 import { keyFactorAt, type SecondsKey } from './gain-keys';
 import { buildFollow, dioramaRegion, isBuildScene } from './build-follow';
 import { shotKeyframes } from './camera-shots';
-import { followsAssembly, showcaseFollowPlan, type ArrivalItem, type ShowcaseFollowPlan } from './showcase-follow';
+import { followsAssembly, showcaseFollowPlan, zoneHighlightAt, type ArrivalItem, type ShowcaseFollowPlan } from './showcase-follow';
 import { liftOffCredit } from './credit';
 import type { Retouch } from './retouch';
 import { framePost, isNeutralPost, type FramePost } from './post';
@@ -702,7 +702,7 @@ export function showcasePlanOf(snapshot: ProjectSnapshot, scene: Scene, bounds: 
   const no = next && next.kind === 'model' && next.cameraTrack.preset === 'orbit' ? next.cameraTrack.options : null;
   const o = scene.cameraTrack.options;
   const end = { yawDeg: heroAzimuth(snapshot) + (no?.yawOffsetDeg ?? 0), elevationDeg: no?.elevationDeg ?? SHOWCASE_FOLLOW_CONFIG.endElevationDeg, fill: no?.fill ?? DIRECTION_CONFIG.fill.target };
-  const key = `${snapshot.fps}|${scene.durationFrames}|${o.elevationDeg}|${end.yawDeg}|${end.elevationDeg}|${end.fill}`;
+  const key = `${snapshot.fps}|${scene.durationFrames}|${o.elevationDeg}|${end.yawDeg}|${end.elevationDeg}|${end.fill}|${o.yawOffsetDeg ?? 0}`;
   let byTracks = showcaseCache.get(model); if (!byTracks) { byTracks = new WeakMap(); showcaseCache.set(model, byTracks); }
   let m = byTracks.get(scene.animationTracks); if (!m) { m = new Map(); byTracks.set(scene.animationTracks, m); }
   if (m.has(key)) return m.get(key)!;
@@ -713,7 +713,7 @@ export function showcasePlanOf(snapshot: ProjectSnapshot, scene: Scene, bounds: 
     const span = Math.max(0, a.durationFrames - 1);
     for (const sl of assemblySlots(planFor(model, a), a)) items.push({ ids: sl.ids, start: a.startFrame + sl.start * span, arrive: a.startFrame + (sl.start + sl.fall) * span });
   }
-  const plan = showcaseFollowPlan({ model, fps: snapshot.fps, durationFrames: scene.durationFrames, items, flightMm, elevationDeg: o.elevationDeg, endView: end });
+  const plan = showcaseFollowPlan({ model, fps: snapshot.fps, durationFrames: scene.durationFrames, items, flightMm, elevationDeg: o.elevationDeg, endView: end, yawOffsetDeg: o.yawOffsetDeg });
   m.set(key, plan);
   return plan;
 }
@@ -888,7 +888,17 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
     const mb = scene.lens!.motionBlur ? motionBlurAt(scene.lens, f > 0 ? cameraAt(keys, f - 1) : null, pose, bounds, snapshot.fps) : null;
     if (dof || mb) camera.lens = { ...(dof ? { dof } : {}), ...(mb ? { motionBlur: mb } : {}) };
   }
-  return { ...base, camera, model: modelState(scene, model, f, snapshot.fps), media: null, lights: lightRig(lightingAt(scene, f), pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
+  const ms = modelState(scene, model, f, snapshot.fps);
+  // 쇼케이스의 Build 장면: 지금 조립 중인 구역에 하이라이트 (showcase-follow의 구역 — 구도와 같은 계획). 다른 하이라이트(highlight 트랙)가 있으면 ids를 합치고 amount는 큰 쪽
+  if (model && followsAssembly(snapshot.templateSlug, scene)) {
+    const plan = showcasePlanOf(snapshot, scene, bounds); const zh = plan ? zoneHighlightAt(plan.zones, f) : null;
+    if (zh) {
+      const H = SHOWCASE_FOLLOW_CONFIG.highlight; const prev = ms.highlight;
+      ms.highlight = prev ? { ...prev, ids: [...new Set([...prev.ids, ...zh.ids])], amount: Math.max(prev.amount, zh.amount), dimOthers: Math.max(prev.dimOthers, H.dim), look: 'cinematic', strength: Math.max(prev.strength ?? 0, H.strength) }
+        : { ids: zh.ids, amount: zh.amount, dimOthers: H.dim, look: 'cinematic', strength: H.strength };
+    }
+  }
+  return { ...base, camera, model: ms, media: null, lights: lightRig(lightingAt(scene, f), pose, { heroDeg: heroAzimuth(snapshot), background: scene.environment.background }) };
 }
 
 /** 그 프레임의 장면 (끝 뒤는 마지막 장면) */

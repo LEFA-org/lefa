@@ -214,7 +214,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
     : lowOnly ? t('Text is in the bottom {pct}%.', { pct: bottomPct })
     : t('Text is outside the safe zone.');
   const creditDark = ev ? BACKGROUNDS[ev.environment.background].dark : false;
-  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다. data-camera = 카메라 위치 · 바라보는 점 (mm — E2E 141 카메라 경로)
+  // 이 프레임에서 모델 상자가 화면에 놓인 자리 (0..1) — 구도 점검(E2E 97)이 읽는다. data-camera = 카메라 위치 · 바라보는 점 (mm — E2E 141 카메라 경로) · data-highlight = 하이라이트 부품 수,세기 (E2E 218 구역 하이라이트)
   const modelBox = ev?.kind === 'model' && ev.camera && model ? projectBox(ev.camera, model.info.bounds, snapshot.aspect) : null;
   // 디테일 장면(focus): 그 부품 묶음 상자가 놓인 자리 (E2E 99가 읽는다). 카메라 경로(Quick "Camera path")를 얹은 장면이면 얹은 것으로 — 평가와 같다
   const sceneNow = ev?.kind === 'model' ? scenes[ev.sceneIndex] ?? null : null;
@@ -236,7 +236,8 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
         <div className="lf-mq-preview__box" style={{ width: box.width, height: box.height }} data-testid="quick-preview"
           data-template={snapshot.templateSlug ?? ''} data-background={ev?.environment.background ?? ''} data-bgphoto={ev?.environment.backgroundImage?.assetId} data-scene={ev ? scenes[ev.sceneIndex]?.name ?? '' : ''} data-frame={f}
           data-model-box={boxAttr(modelBox)} data-focus-box={boxAttr(focusBox)} data-safe-box={boxAttr(z)}
-          data-camera={ev?.camera ? [...ev.camera.position, ...ev.camera.target].map((v) => v.toFixed(1)).join(',') : undefined}>
+          data-camera={ev?.camera ? [...ev.camera.position, ...ev.camera.target].map((v) => v.toFixed(1)).join(',') : undefined}
+          data-highlight={ev?.model?.highlight ? `${ev.model.highlight.ids.length},${ev.model.highlight.amount.toFixed(2)}` : undefined}>
           <canvas ref={shown} className="lf-mq-preview__canvas" role="img" aria-label={t('Preview of {title}', { title })} />
           <div ref={host} className="lf-mq-preview__gl" aria-hidden />
           {grid && <span className="lf-mq-preview__grid" aria-hidden />}
