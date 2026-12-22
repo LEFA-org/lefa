@@ -162,7 +162,9 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
     if (c.selfGrp !== 0 ? c.grp!.of[q] !== c.selfGrp || !(c.grp!.ordIn[q]! < ordP) : !(c.ord[q]! < ordP)) return;
     // 최종 자리에서 이미 겹친 쌍(곡면 · 경사 · 맞물림의 상자 귀퉁이): 가운데끼리 멀어지는 쪽으로만 가면 겹침이 줄기만 한다 (축 정렬 상자의 겹친 길이는 가운데가 멀어질수록 늘지 않는다) — 그러면 막지 않는다.
     // 한 축이라도 상대 쪽으로 다가가면 상자가 더 파고든다: 그 쌍도 막는 것으로 센다 (2026-12-22 — 예전에는 겹친 쌍을 통째로 건너뛰어 그 이웃을 뚫고 들어왔다)
-    // 한쪽 끝이 제자리 곁(seat 안)인 구간만 이 규칙으로 판정한다 — 제자리에서 떨어진 구간(분해 자리 → 중간 지점 · 호의 앞쪽)은 상자 겹침을 그대로 센다
+    // 한쪽 끝이 제자리 곁(seat 안)인 구간만 이 규칙으로 판정한다. 제자리에서 떨어진 구간(분해 자리 → 중간 지점 · 호의 앞쪽, restDir === null)에서는 겹친 쌍을 막지 않는 것으로 본다 —
+    // 그 구간 끝이 제자리 바로 밖이면 최종 자리의 정상 겹침(스터드 · 귀퉁이)만으로 막혀, 분해 자리에서 오는 부품 대부분이 제자리 등장으로 떨어진다 (2026-12-23 시험: 겹침을 그대로 세면 cube의 분해 대기 · 거꾸로 · 동시 출발이 깨졌다).
+    // 그 구간이 겹친 이웃을 정말 파고드는지는 검증기(penetration.ts restExcess)와 불변식 테스트가 센다
     if (overlapsAtRest(c.w, c.self, q)) { if (restDir === null) return; if (!approachesRestPair(shr, c.self, q, restDir[0], restDir[1], restDir[2])) return; }
     c.left--;
     const o = q * 6; let lo = 0, hi = 1;

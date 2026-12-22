@@ -163,12 +163,14 @@ describe('seq-float: Submodel', () => {
     for (const t of seq.tracks) for (const id of t.targetIds) expect(mine.has(id)).toBe(true);
     const st = stateAt(sceneOf(seq), m, 100).instances; for (const id of Object.keys(st)) expect(mine.has(id)).toBe(true);
   });
-  it('synthetic 5000 parts with 7 submodels (part boxes known): lumps are built with the path check, fast', () => {
+  it('synthetic 5000 parts with 7 submodels (part boxes known): lump spots farther than stage.maxFrac × diagonal are not used — it falls back to part-by-part Sequential, fast; the real Gingerbread House still gets its lumps', () => {
+    // 2026-12-22: 덩어리 조립 자리 상한 stage.maxFrac 1.3 → 0.6 (넓게 퍼지지 않게). 합성 격자의 7조각은 모델 밖으로 빼려면 대각선의 0.6보다 멀리 가야 해서 덩어리가 없다 (1.3이면 6개) — 그때는 부품별 Sequential로 대신한다
     const m = withSubmodels(big(), 7); const t0 = performance.now(); const seq = buildSequence('submodel', input(m)); const build = performance.now() - t0;
     const scene = sceneOf(seq); const t1 = performance.now(); for (const f of [20, 140, 260]) stateAt(scene, m, f); const frame = (performance.now() - t1) / 3;
     console.log(`submodel 5000 (7 subs): lumps ${lumpTracks(seq).length}, build ${build.toFixed(0)} ms, frame ${frame.toFixed(0)} ms`);
-    // 합성 격자는 32mm 브릭을 16mm 칸에 놓아 이웃과 상자가 겹친다 — 겹친 쌍도 더 파고드는 길은 막힌 것으로 보게 된 뒤(2026-12-22) 옆으로 빼낼 수 있는 덩어리가 없을 수 있다: 그러면 부품별 조립으로 대신한다
-    expect(lumpTracks(seq).length > 0 || seq.tracks.length > 0).toBe(true); expect(stateAt(scene, m, FRAMES - 1).instances).toEqual({}); expect(build).toBeLessThan(2500); expect(frame).toBeLessThan(500);
+    expect(lumpTracks(seq)).toHaveLength(0); expect(seq.fallback).toBe('sequential'); expect(new Set(seq.tracks.flatMap((t) => t.targetIds)).size).toBe(m.instances.length);
+    expect(stateAt(scene, m, FRAMES - 1).instances).toEqual({}); expect(build).toBeLessThan(2500); expect(frame).toBeLessThan(500);
+    const g = ginger(); const gs = buildSequence('submodel', input(g)); expect(gs.fallback).toBeUndefined(); expect(lumpTracks(gs)).toHaveLength(2); // 실제 모델: 덩어리 2개 (상한 안에서 조립 자리를 찾는다)
   });
   it('validates in a snapshot; a bad lump is rejected; penetration stays at the Sequential level', () => {
     const m = ginger(); const seq = buildSequence('submodel', input(m)); const scene = sceneOf(seq); expect(validateSnapshot(snapOf(scene)).ok).toBe(true);

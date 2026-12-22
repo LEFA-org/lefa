@@ -247,7 +247,8 @@ function sizeOf(model: ModelInfo, i: ModelInstanceInfo): number {
 
 /** 움직이는 단위와 순서. 같은 입력이면 늘 같은 결과 (모델 객체마다 기억) */
 export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
-  const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.targetIds.join(',')}`;
+  // reach · start는 안쪽 먼저 · 층 묶음(inner)을 바꾼다 — 키에 넣어야 reach를 지운 트랙이 옛 순서를 캐시에서 받지 않는다
+  const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.reach !== undefined}|${!!a.start}|${a.targetIds.join(',')}`;
   let byModel = plans.get(model); if (!byModel) { byModel = new Map(); plans.set(model, byModel); }
   const hit = byModel.get(key); if (hit) return hit;
   const targets = resolveTargets(model, a.targetIds);
@@ -271,15 +272,23 @@ export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
   // 서브모델 단위: 서브모델 사이는 첫 단계 → 같으면 아래 → 위, 서브모델 안의 부품도 단계 → 아래 → 위 (조립은 그 순서로 하나씩 붙는다 — applyTrack)
   const grouped = a.unit === 'submodel';
   // 부품마다 짧게 오는 조립(reach — 조립 시퀀스 모듈 · 쇼케이스 Build) · 분해 자리에서 모이는 조립(start — 안쪽이 먼저 떠나야 바깥 부품이 떠 있는 이웃을 가로지르지 않는다): 같은 높이 · 같은 단계 안에서는 안쪽(모델 가운데에서 가로로 가까운 것)부터 — 속을 먼저 쌓고 껍데기가 나중 (2026-12-22). 예전 트랙(reach 없음)은 예전 그대로 섞는다
+  // 층은 조립 시퀀스 모듈(structuralOrder)과 같은 기준: 부품 상자 아래 면 높이를 APPROACH_CONFIG.order.layerMm 단위로 (상자를 모르면 원점 높이).
+  // 그래서 reach · start 트랙은 부품 상자가 순서(도착 프레임)도 정한다 — 상자 아래 면이 실제 받침 순서에 맞다 (원점 높이로 하면 Gingerbread Exploded 관통 1 → 12부품, 2026-12-23 시험)
   const inner = a.reach !== undefined || !!a.start; const rad = (x: { center?: Vec3 | null }) => (x.center ? Math.hypot(x.center[0] - mc[0]!, x.center[2] - mc[2]!) : 0);
+  const wbo = inner ? worldBoxesOf(model) : null; const idxOf = inner ? instanceIndex(model) : null;
+  const bottomOf = (id: string, fallback: number) => { const k = idxOf?.get(id); return wbo && k !== undefined && !Number.isNaN(wbo.box[k * 6]!) ? wbo.box[k * 6 + 1]! : fallback; };
+  if (inner) for (const u of units) u.low = Math.min(...u.ids.map((id) => bottomOf(id, u.low)));
+  const band = (low: number) => (inner ? Math.round(low / APPROACH_CONFIG.order.layerMm) : low);
   const byOrder = (x: { key: string; step: number; low: number; center?: Vec3 | null }, y: { key: string; step: number; low: number; center?: Vec3 | null }) =>
-    (source === 'build-step' ? x.step - y.step : source === 'bottom-up' ? x.low - y.low : 0) || (grouped && source === 'build-step' ? x.low - y.low : 0)
+    (source === 'build-step' ? x.step - y.step : source === 'bottom-up' ? band(x.low) - band(y.low) : 0) || (grouped && source === 'build-step' ? band(x.low) - band(y.low) : 0)
+    || (inner && source === 'build-step' && !grouped ? band(x.low) - band(y.low) : 0)
     || (inner && source !== 'seeded' ? rad(x) - rad(y) : 0)
+    || (inner && source !== 'seeded' ? (idxOf!.get(x.key) ?? Infinity) - (idxOf!.get(y.key) ?? Infinity) || 0 : 0) // 속을 쌓는 순서는 structuralOrder처럼 모델 순서로 끝낸다 (seed와 상관없이 같은 조립)
     || seededUnit(a.seed, x.key) - seededUnit(a.seed, y.key) || (x.key < y.key ? -1 : 1);
   units.sort(byOrder);
   if (grouped) for (const u of units) {
     if (u.ids.length < 2) continue;
-    const list = groups.get(u.key)!.map((i) => ({ key: i.id, step: i.step ?? Infinity, low: position(i)?.[1] ?? 0, center: position(i) }));
+    const list = groups.get(u.key)!.map((i) => ({ key: i.id, step: i.step ?? Infinity, low: bottomOf(i.id, position(i)?.[1] ?? 0), center: position(i) }));
     u.ids = list.sort(byOrder).map((x) => x.key);
   }
   const plan: Plan = { units, rank: new Map(units.map((u, i) => [u.key, i])), source, targetCount: targets.length, sizeById };
@@ -528,7 +537,7 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
     if (st) {
       // 시작 자리가 있는 부품: 분해 자리 → 제자리 직선 하나만 본다 (다른 길로 돌면 분해 자리에서 보이던 부품이 튄다). 막히면 제자리에서 나타난다
       const len = vec ? Math.hypot(vec[0], vec[1], vec[2]) : 0;
-      // 제자리에 붙들린 부품(heldInPlace)은 장면 처음부터 제자리에 보인다 — 먼저 놓인 부품처럼 모든 길을 막는다 (도착 순서로 세면 그보다 먼저 오는 부품이 그 부품을 뚫었다)
+      // 제자리에 붙들린 부품(heldInPlace — 분해 자리가 이웃과 겹쳐 제자리에서 기다리는 부품)은 움직이지 않고 장면 내내 제자리에 보인다 (targets 장면 확인 2026-12-23: 200부품 모두 0~끝 프레임 제자리) — 먼저 놓인 부품처럼 모든 길을 막는다 (도착 순서로 세면 그보다 먼저 오는 부품이 그 부품을 뚫었다)
       if (st.held(r.ids[0]!)) for (const id of r.ids) { const k = slotAt.get(id); if (k !== undefined) ord[k] = -1; }
       if (vec && !st.held(r.ids[0]!) && len > 0) { waitOff[x * 3] = vec[0]; waitOff[x * 3 + 1] = vec[1]; waitOff[x * 3 + 2] = vec[2]; waitDep[x] = r.dep; anyWait = true; }
       reqs.push({ idx: x, ord: rank, dep: r.dep, dir: vec && len > 0 ? [vec[0] / len, vec[1] / len, vec[2] / len] : DIRS.above, dist: len, bulge: 0, radial: null, fixed: true, ...(st.held(r.ids[0]!) ? { held: true } : {}), ...(vec ? { via: defaultVia(st!.layout, vec), reach: st!.layout.clearMm } : {}) });

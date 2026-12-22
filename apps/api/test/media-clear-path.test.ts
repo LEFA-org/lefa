@@ -272,13 +272,21 @@ describe('clear path: the Gingerbread House sample (1461 parts) — before / aft
   }
   it('without boxes the same templates evaluate exactly as with approach "free" (old behaviour), and arrival frames never change', () => {
     for (const [slug, , extra] of cases) {
-      const sNo = template(slug, extra, GINGER_NO_BOX); const sBox = template(slug, extra, GINGER);
-      expect(arrivalFrames(sBox, { models: { m: GINGER } })).toEqual(arrivalFrames(sBox, { models: { m: GINGER_NO_BOX } }));
-      expect(arrivalFrames(sNo, { models: { m: GINGER_NO_BOX } })).toEqual(arrivalFrames(sBox, { models: { m: GINGER } }));
+      // reach 트랙(2026-12-22 조립 근본 수정)은 부품 상자가 거리와 층 순서(상자 아래 면 3.2mm 층 — 도착 프레임)도 정한다: 견줄 때는 둘 다 reach를 뺀 예전 트랙으로 — 그 트랙에서는 상자가 바꾸는 것이 길뿐이다
+      const noReach = (x: Scene): Scene => ({ ...x, animationTracks: x.animationTracks.map((a) => { const { reach: _r, ...rest } = a; void _r; return rest; }) });
+      const plain = (p: ProjectSnapshot): ProjectSnapshot => ({ ...p, scenes: p.scenes.map(noReach) });
+      const sNoR = template(slug, extra, GINGER_NO_BOX); const sBoxR = template(slug, extra, GINGER); const sNo = plain(sNoR); const sBox = plain(sBoxR);
+      // 분해 자리에서 모이는 트랙(start)도 상자 아래 면 층으로 순서를 정한다: 그 트랙은 트랙마다 도착한 부품 수만 견준다 (순서 · 프레임은 상자에 따라 다르다)
+      const startTracks = new Set(sBox.scenes.flatMap((x) => x.animationTracks.filter((a) => a.start).map((a) => a.id)));
+      const keep = (ev: ReturnType<typeof arrivalFrames>) => ev.filter((e) => !startTracks.has(e.trackId));
+      const perTrack = (ev: ReturnType<typeof arrivalFrames>) => { const m = new Map<string, number>(); for (const e of ev) if (startTracks.has(e.trackId)) m.set(e.trackId, (m.get(e.trackId) ?? 0) + e.count); return Object.fromEntries([...m].sort()); };
+      const aBox = arrivalFrames(sBox, { models: { m: GINGER } }), aBoxNo = arrivalFrames(sBox, { models: { m: GINGER_NO_BOX } }), aNo = arrivalFrames(sNo, { models: { m: GINGER_NO_BOX } });
+      expect(keep(aBox)).toEqual(keep(aBoxNo)); expect(perTrack(aBox)).toEqual(perTrack(aBoxNo));
+      // 상자 없는 모델로 만든 프로젝트: 템플릿이 만들 때 쓰는 조립 순서(reach — 상자 아래 면 층)가 달라 장면 내용이 다를 수 있다 — 트랙마다 도착한 부품 수와 마지막 도착 프레임만 같으면 된다
+      const sums = (ev: ReturnType<typeof arrivalFrames>) => { const m = new Map<string, [number, number]>(); for (const e of ev) { const v = m.get(e.trackId) ?? [0, 0]; m.set(e.trackId, [v[0] + e.count, Math.max(v[1], e.frame)]); } return Object.fromEntries([...m].sort()); };
+      expect(sums(aNo)).toEqual(sums(aBox));
       // 장면 안 한 프레임을 골라 비교
       const sc = assembling(sBox)[0]!; const f = sc.startFrame + Math.floor(sc.durationFrames * 0.45);
-      // 부품별 짧은 거리(reach — 2026-12-22)도 부품 상자로 정해지니 견줄 때는 둘 다 뺀다: 상자가 바꾸는 것은 길 · 거리뿐이다
-      const noReach = (x: Scene): Scene => ({ ...x, animationTracks: x.animationTracks.map((a) => { const { reach: _r, ...rest } = a; void _r; return rest; }) });
       const freed = { ...sBox, scenes: sBox.scenes.map((x) => (x.id === sc.id ? noReach(free(x)) : x)) };
       const sNo2 = { ...sNo, scenes: sNo.scenes.map((x) => (x.id === sc.id ? noReach(x) : x)) };
       expect(evaluate(sNo2, f, { models: { m: GINGER_NO_BOX } })!.model).toEqual(evaluate(freed, f, { models: { m: GINGER } })!.model);

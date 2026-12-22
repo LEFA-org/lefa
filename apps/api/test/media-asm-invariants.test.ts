@@ -4,7 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { ASM_INVARIANTS as L } from '../src/lib/media-assembly-invariants-config';
 import { DYA_CONFIG } from '../src/lib/media-dynamic-assembly-config';
-import { buildProjectFromTemplate, evaluate, modelStateAt, overlapsAtRest, projectBox, sortedScenes, worldBoxesOf, type ModelInfo } from '../src/lib/media-scene';
+import { buildProjectFromTemplate, evaluate, modelStateAt, overlapsAtRest, projectBox, sortedScenes, worldBoxesOf, type AnimationTrack, type ModelInfo } from '../src/lib/media-scene';
+import { planFor } from '../src/lib/media-scene/evaluate';
+import { createAnimationTrack } from '../src/lib/media-scene/ops';
 import { cube, ginger } from './media-seq-fixtures';
 
 const MODELS: Record<string, () => ModelInfo> = { ginger: () => ginger(), 'ginger-nosteps': () => ginger({ steps: 'zero' }), cube };
@@ -124,4 +126,15 @@ describe('assembly invariant 4: parts do not brighten while they are assembled',
     expect(r.highlightFrames).toBe(0);
     expect(r.opacitySamples).toBe(0);
   }, T);
+});
+
+describe('assembly order cache: the plan follows reach · start, so preview and export agree after an edit', () => {
+  it('same model object: removing reach from a track (motion edit) gives the plain order, the same as a fresh model', () => {
+    const m = ginger({ steps: 'zero' }); const base = createAnimationTrack({ id: 'a', kind: 'assemble', durationFrames: 300, order: 'bottom-up', unit: 'part', direction: 'above', distanceStuds: 10, easing: 'ease-out' });
+    const withReach: AnimationTrack = { ...base, reach: 2.5 }; const plain: AnimationTrack = { ...base };
+    const order = (mm: ModelInfo, t: AnimationTrack) => planFor(mm, t).units.map((u) => u.key).join(',');
+    const a = order(m, withReach); const b = order(m, plain); // 같은 모델 객체 — 캐시가 reach를 모르면 b가 a를 그대로 받는다
+    expect(b).not.toBe(a);
+    expect(b).toBe(order(ginger({ steps: 'zero' }), plain)); expect(a).toBe(order(ginger({ steps: 'zero' }), withReach));
+  });
 });

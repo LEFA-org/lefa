@@ -6,6 +6,7 @@
 // 박자: 조립 단위(그룹)마다 중요한 부품(처음 나오는 종류 · 큰 부품 · 서브모델의 끝)은 따로 느리고 크게(feature), 반복되는 작은 부품은 빠르게 한꺼번에(burst). 모든 부품에 같은 연출을 되풀이하지 않는다.
 // 카메라: 이웃한 그룹은 한 구도로 묶고 구도는 가려지지 않는 방위에서 모델 밖에 선다. 중요한 순간(feature)에만 가까운 구도(macro)로 바꾼다 — 구도 수 ≪ 부품 수.
 import { CAS_CONFIG as C, type CasSpotlightLevel } from '../../media-cinematic-assembly-config';
+import { APPROACH_CONFIG } from '../../media-approach-config';
 import { worldBoxesOf } from '../approach';
 import { boundsSphere } from '../camera';
 import type { ModelInfo, ModelInstanceInfo } from '../evaluate';
@@ -44,12 +45,12 @@ export function orderParts(model: ModelInfo): { units: Part[][]; source: Sequenc
 
 /**
  * 단계 · 서브모델이 없는 모델의 조립 순서 = "속을 쌓아 가는" 순서 (2026-12-22 — 겉모습 순서가 아니다):
- *  1) 아래에서 위로: 부품 상자 아래 면 높이를 플레이트 한 장(SPATIAL_ORDER.layerMm) 단위 층으로 — 아래층이 놓여야 위층을 받친다 (바닥에서 이어진 받침의 깊이를 높이로 어림한다)
+ *  1) 아래에서 위로: 부품 상자 아래 면 높이를 플레이트 한 장(SPATIAL_ORDER.layerMm) 단위 층으로 (평가의 planFor와 같은 기준) — 아래층이 놓여야 위층을 받친다 (바닥에서 이어진 받침의 깊이를 높이로 어림한다)
  *  2) 같은 층 안에서는 안쪽(모델 가운데에 가까운 것 — 코어 · 구조)이 먼저, 바깥 껍데기가 나중
  *  3) 같으면 모델 순서. 상자를 모르면 부품 원점 높이 · 위치로 같은 규칙
  * 보이는 순서(바깥에서 보이는 면부터)로 정렬하지 않는다
  */
-export const SPATIAL_ORDER = { layerMm: 3.2 } as const;
+export const SPATIAL_ORDER = APPROACH_CONFIG.order;
 export function structuralOrder(model: ModelInfo, parts: readonly Part[]): Part[] {
   const wb = worldBoxesOf(model); const b = model.bounds; const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;
   const key = (p: Part): [number, number] => {

@@ -5,9 +5,9 @@ export const ASM_INVARIANTS = {
   /**
    * 관통: 움직이는 부품의 (줄인) 상자가 다른 보이는 부품(놓인 부품 · 분해 자리에 떠 있는 부품)의 상자를 최종 자리의 겹침보다 더 파고든 부피 ÷ 움직이는 부품 상자 부피.
    * overlapFrac 넘게 파고든 적이 있는 부품의 비율 ≤ partsFrac · 가장 깊이 파고든 비율 ≤ volMax
-   * (Gingerbread House Exploded: 15.7% · 0.98 → 0.8% · 0.37, Dynamic: 6.5% · 0.68 → 0.1% · 0.32)
+   * (Gingerbread House Exploded: 15.7% · 0.98 → 0.07% · 0.03, Dynamic: 6.5% · 0.68 → 0.07% · 0.32, 쇼케이스 Build 4.9% → 0% · 0.01 — 2026-12-23 층 기준을 맞춘 뒤)
    */
-  penetration: { overlapFrac: 0.02, partsFrac: 0.015, volMax: 0.45 },
+  penetration: { overlapFrac: 0.02, partsFrac: 0.005, volMax: 0.35 },
   /**
    * 퍼짐: 부품 오프셋의 가장 긴 길이 ÷ 모델 대각선 — 일반 조립(Dynamic · 쇼케이스 Build) ≤ flightDiag, 분해 자리에서 모이는 Exploded ≤ explodeDiag ·
    * 움직이는 부품 표본 중 화면(가장자리 offscreenMargin 여유) 밖으로 나간 비율 ≤ offscreenFrac
@@ -16,9 +16,10 @@ export const ASM_INVARIANTS = {
   spread: { flightDiag: 0.25, explodeDiag: 0.55, offscreenFrac: 0.02, offscreenMargin: 0.02 },
   /**
    * 순서 (Dynamic): 단계가 없는 모델 — 도착 순위와 높이의 순위 상관 ≥ heightRho · 같은 층(아래 면 높이 layerMm) 안에서 도착 순위와 가로 중심 거리의 순위 상관 ≥ innerRho (안쪽 먼저).
-   * 단계가 있는 모델 — 도착 순위와 단계 번호의 순위 상관 ≥ stepRho (실제 순서를 지킨다)
+   * 단계가 있는 모델 — 도착 순위와 단계 번호의 순위 상관 ≥ stepRho (실제 순서를 지킨다).
+   * 측정 (2026-12-23 평가의 층 기준을 3.2mm 층으로 맞춘 뒤): 단계 없는 Gingerbread 높이 0.997 · 안쪽 먼저 0.538 (맞추기 전 0.313), cube 0.972 · 0.801, 단계 있는 Gingerbread 1.000
    */
-  order: { heightRho: 0.9, innerRho: 0.3, stepRho: 0.95, layerMm: 3.2 },
-  /** 막혀 날아오지 못하고 제자리에 나타나는 부품의 비율 위 끝 (불투명하게 — 비치지 않는다). Gingerbread 실제 단계 순서 Dynamic 8.3% */
+  order: { heightRho: 0.95, innerRho: 0.45, stepRho: 0.95, layerMm: 3.2 },
+  /** 막혀 날아오지 못하고 제자리에 나타나는 부품의 비율 위 끝 (불투명하게 — 비치지 않는다). Gingerbread 실제 단계 순서 Dynamic 8.3% → 6.4% (층 기준 맞춘 뒤), 쇼케이스 Build 8.5% */
   pop: { partsFrac: 0.1 },
 } as const;
