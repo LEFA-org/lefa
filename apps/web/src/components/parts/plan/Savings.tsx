@@ -1,7 +1,6 @@
-import { Check, EyeOff, ExternalLink, PaintBucket, RefreshCw, ScanEye, Tag as TagIcon, TrendingDown, TrendingUp } from 'lucide-react';
+import { Check, EyeOff, PaintBucket, RefreshCw, ScanEye, Tag as TagIcon, TrendingDown, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { applyProposal, keepOriginal, resetChanges, undoProposal } from '@/actions/plan-edits';
-import { blPartHref } from '@/lib/bricklink';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { Button, useToast } from '@/ui';
@@ -88,7 +87,7 @@ function Card({ p, fmt, a, onCheck, canCheck }: { p: Proposal; fmt: (n: number) 
       <div className="lf-sv__top">
         <span className="lf-sv__ic" aria-hidden><Icon size={20} /></span>
         <div className="lf-sv__txt">
-          <h3 id={`${id}-t`} className="lf-sv__title"><a className="lf-sv__ext" href={blPartHref(p.to.itemId, p.to.blColor)} target="_blank" rel="noopener noreferrer" aria-label={t('{name} on BrickLink (opens in a new tab)', { name: titleOf(t, p) })} data-testid="sv-bl">{titleOf(t, p)}<ExternalLink size={14} aria-hidden /></a></h3>
+          <h3 id={`${id}-t`} className="lf-sv__title">{titleOf(t, p)}</h3>
           <p className="lf-sv__why">{explainOf(t, p)}</p>
         </div>
         {p.saving !== null && p.saving !== 0 && (

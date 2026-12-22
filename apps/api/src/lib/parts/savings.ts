@@ -9,7 +9,7 @@ import { changeKey, optimize, type Change, type Cond, type Market, type Plan, ty
 import { SAVINGS } from './savings-config';
 
 export type ProposalKind = 'colour' | 'condition' | 'alias';
-export type ProposalSide = { itemId: string; color: number | null; /** BrickLink 색 번호 (카드의 BrickLink 링크) */ blColor: number | null; colorName: string; condition: Cond | 'X' };
+export type ProposalSide = { itemId: string; color: number | null; colorName: string; condition: Cond | 'X' };
 export type Proposal = {
   id: string; kind: ProposalKind; status: 'offered' | 'applied' | 'kept';
   /** 승인 기록에 남는 값: 대체 = 품목:색, 중고 = 'used' */
@@ -94,7 +94,7 @@ function candidates(input: PlanInput, market: Market, base: Plan): Cand[] {
   return out.sort((x, y) => y.est - x.est || x.id.localeCompare(y.id));
 }
 
-const sideOf = (c: { itemId: string; color: number | null; blColor: number | null; colorName: string; condition: Cond | 'X' }): ProposalSide => ({ itemId: c.itemId, color: c.color, blColor: c.blColor, colorName: c.colorName, condition: c.condition });
+const sideOf = (c: { itemId: string; color: number | null; colorName: string; condition: Cond | 'X' }): ProposalSide => ({ itemId: c.itemId, color: c.color, colorName: c.colorName, condition: c.condition });
 const same = (a: Change, b: Change) => changeKey(a) === changeKey(b) && a.kind === b.kind && (a.kind === 'condition' || (b.kind !== 'condition' && a.itemId.toLowerCase() === b.itemId.toLowerCase() && a.blColor === b.blColor));
 
 /**

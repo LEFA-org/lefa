@@ -1,5 +1,5 @@
 // 절약 제안 + 3D 확인 (D38 S3): 구매 계획 위의 "아낄 수 있는 방법" 카드(모양 · 조립 영향, 변경마다 예상 절감액) · "3D에서 확인"(원본 · 변경 후) ·
-// 적용하면 예상 부품가가 보인 절감액만큼 정확히 줄고 그 제안은 목록에서 사라진다(알림의 실행 취소로 돌아온다) · 더 보기 없이 한 목록으로 이어진다 · 카드 제목은 BrickLink 링크 ·
+// 적용하면 예상 부품가가 보인 절감액만큼 정확히 줄고 그 제안은 목록에서 사라진다(알림의 실행 취소로 돌아온다) · 더 보기 없이 한 목록으로 이어진다 · 부품 카드는 통째로 BrickLink 링크 ·
 // "원본 유지"는 다시 보이기로 되돌린다 · 원본 조건으로 돌아가기 ·
 // 닫으면 누른 단추로 초점이 돌아온다 · axe 라이트 · 다크(카드 + 3D 확인) · 휴대폰 390px 가로 넘침 없음 · 누르는 칸 44px
 import { AxeBuilder } from '@axe-core/playwright';
@@ -35,13 +35,23 @@ export default {
     expect(sv0 > 0, `the first card saves ${sv0}`);
     const savings = (await sec.getByTestId('sv-saving').allInnerTexts()).map((x) => Math.abs(num(x)));
     expect(JSON.stringify(savings) === JSON.stringify([...savings].sort((a, c) => c - a)), `the cards are not sorted by saving: ${savings}`);
-    // 더 보기 없이 한 목록: "모두 보기" 단추가 없다 · 구매 표에도 "더 보기"가 없다 · 카드 제목과 부품 이름은 BrickLink 새 탭 링크
+    // 더 보기 없이 한 목록: "모두 보기" 단추가 없다 · 구매 표에도 "더 보기"가 없다 · 부품 이름은 BrickLink 새 탭 링크
     expect(await p.getByTestId('sv-all').count() === 0 && await p.getByTestId('plan-more').count() === 0, 'a "see all" / "show more" button is still on the plan');
     expect(!/See all/.test(text), `the suggestions still have a "See all" label: ${text.slice(0, 200)}`);
-    const blCard = c0.getByTestId('sv-bl'); const blHref = await blCard.getAttribute('href');
-    expect(/^https:\/\/www\.bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/.test(blHref ?? '') && await blCard.getAttribute('target') === '_blank' && /noopener/.test(await blCard.getAttribute('rel') ?? ''), `the card title is not a BrickLink link: ${blHref}`);
+    expect(await sec.getByTestId('sv-bl').count() === 0, 'the suggestion card title became a BrickLink link, which was not asked for');
     const blRow = p.getByTestId('plan-bl').first(); const rowHref = await blRow.getAttribute('href');
     expect(/^https:\/\/www\.bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/.test(rowHref ?? '') && await blRow.getAttribute('target') === '_blank' && /noopener/.test(await blRow.getAttribute('rel') ?? ''), `the part name in the table is not a BrickLink link: ${rowHref}`);
+    // 부품 카드(줄)를 어디 눌러도 BrickLink의 그 부품(색) 판매 목록이 새 탭으로 열린다. 줄 안의 펼치기 단추는 이동하지 않고 줄을 편다
+    await p.context().route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+    const row0 = p.getByTestId('plan-table').locator('tr[data-testid=plan-row]').first();
+    const [pop] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), row0.locator('.lf-pl__sub').click({ force: true })]); // 가운데 칸은 이름 링크의 ::after가 덮고 있어 force로 실제 마우스 클릭만 보낸다
+    await pop.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
+    expect(pop.url() === rowHref || pop.url().startsWith(rowHref.split('#')[0]), `the card opened ${pop.url()}, not ${rowHref}`);
+    await pop.close(); expect(p.url() === planUrl || /\/plan/.test(p.url()), 'clicking the card moved the plan page itself');
+    let extra = 0; const onPage = () => { extra++; }; p.context().on('page', onPage);
+    await row0.locator('.lf-pl__tog').click(); await p.waitForTimeout(500); p.context().off('page', onPage);
+    expect(extra === 0 && await row0.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true', 'the details button inside the card opened BrickLink instead of the details');
+    await row0.locator('.lf-pl__tog').click();
     await shot(p, 'cards');
 
     // 2. 3D에서 확인: 위에 덮는 화면 · 원본 / 변경 후 · 같은 절감액 · 닫으면 누른 단추로 초점이 돌아온다
@@ -144,6 +154,15 @@ export default {
     const small = (scope) => m.evaluate((s) => [...document.querySelectorAll(`${s} button, ${s} a`)].filter((x) => x.offsetParent).map((x) => ({ x, r: x.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ x, r }) => `${x.tagName}.${x.className} ${(x.getAttribute('aria-label') ?? x.textContent ?? '').trim().slice(0, 24)} ${Math.round(r.width)}x${Math.round(r.height)}`), scope);
     const tiny = await small('[data-testid=savings]');
     expect(!tiny.length, `targets under 44px in the suggestions on the phone: ${[...new Set(tiny)].join(' | ')}`);
+    // 폰의 부품 카드도 아무 데나 누르면 BrickLink가 새 탭으로 열리고, 펼치기 단추는 줄을 편다
+    await phone.route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+    const card = m.getByTestId('plan-table').locator('tr[data-testid=plan-row]').first();
+    const [mp] = await Promise.all([phone.waitForEvent('page', { timeout: 8000 }), card.locator('.lf-pl__sub').tap({ force: true })]);
+    await mp.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
+    await mp.close();
+    await card.locator('.lf-pl__tog').tap(); await m.waitForTimeout(400);
+    expect(await card.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true' && phone.pages().length === 1, 'on the phone, the details button in the card did not just open the details');
+    await card.locator('.lf-pl__tog').tap();
     await shot(m, 'phone');
     await m.getByTestId('sv-check').first().tap(); const mv = m.getByTestId('sv-check-view'); await mv.waitFor(); await settle(m);
     expect(await overflowX(m) <= 1, 'the 3D check scrolls the phone sideways');

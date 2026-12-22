@@ -83,13 +83,9 @@
   .lf-svc__stage { height: min(420px, 56vh); min-height: 260px; }
 }
 
-/* 구매 계획 다듬기: 제안 카드는 길게 이어지므로 화면 밖 카드는 그리기를 미룬다(JS 가상화 없이 CSS만) · 카드 제목은 BrickLink 링크 · 적용 요약 */
+/* 구매 계획 다듬기: 제안 카드는 길게 이어지므로 화면 밖 카드는 그리기를 미룬다(JS 가상화 없이 CSS만) · 적용 요약 */
 .lf-sv__card { content-visibility: auto; contain-intrinsic-size: auto 200px; }
 .lf-sv__done { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
-.lf-sv__ext { display: inline; color: inherit; text-decoration: none; }
-.lf-sv__ext:hover { text-decoration: underline; }
-.lf-sv__ext svg { display: inline-block; vertical-align: -2px; margin-left: 6px; color: var(--color-text-secondary); }
 @media (max-width: 760px) {
   .lf-sv__done { justify-content: flex-start; }
-  .lf-sv__ext { display: block; padding: 10px 0; margin: -10px 0; } /* 누르는 칸 44px */
-}
+  }
