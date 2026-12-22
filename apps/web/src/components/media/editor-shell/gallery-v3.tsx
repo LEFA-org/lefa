@@ -224,15 +224,15 @@ function Details({ sh, slug, anchor, onClose }: { sh: Shell; slug: MediaTemplate
 }
 
 /**
- * 고른 카드가 가려져 있으면 가장 가까운 스크롤 칸 안에서 그 카드가 보이는 데까지만 스크롤한다 (카드가 늘어 고른 카드가 시트 · 칸 아래로 밀려도 열면 바로 보이게).
- * 맨 위 칸을 건드리지 않는다 — 가까운 스크롤 칸의 scrollTop만 바꾼다. 시트가 올라오는 동안의 변환에 흔들리지 않게 둘 다 화면 좌표의 차이로 잰다
+ * 고른 카드가 가려져 있으면 그 카드가 보이는 데까지만 스크롤한다 (카드가 늘어 고른 카드가 시트 · 칸 아래로 밀려도 열면 바로 보이게).
+ * `scrollIntoView({ block: 'nearest' })`라 이미 보이면 아무것도 움직이지 않는다. 시트가 올라오는 동안의 애니메이션이 끝난 뒤 한 번 더 맞춘다 (끝나지 않는 반복 애니메이션은 기다리지 않는다)
  */
 export function revealSelectedCard(root: HTMLElement | null) {
   const el = root?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]'); if (!el) return;
   // 브라우저가 스크롤되는 모든 조상(시트 몸통 · 화면)을 알아서 움직인다. 시트가 아래에서 올라오는 동안(애니메이션)은 자리가 아직 끝이 아니라, 끝난 뒤에 한 번 더 맞춘다
   const go = () => el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   go();
-  const running = document.getAnimations?.() ?? [];
+  const running = (document.getAnimations?.() ?? []).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity); // 반복이 끝나지 않는 것(스피너 · 미리보기)은 기다리면 영영 안 끝난다
   if (running.length) void Promise.all(running.map((a) => a.finished.catch(() => undefined))).then(() => { if (el.isConnected) go(); });
 }
 
