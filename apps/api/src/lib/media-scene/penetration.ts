@@ -31,7 +31,7 @@ const EMPTY: PenetrationReport = { checked: false, frames: 0, flightSamples: 0, 
 /** 장면의 조립을 모든 프레임(everyFrames 간격)에서 본다. scene = 모델 장면 하나 (조립 트랙들이 든 것) */
 export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: number, opts: { everyFrames?: number; /** 분해 자리에서 시작하는 조립: 부품의 기다리는 자리(오프셋) — 그 자리에 그대로 있으면 날아오는 부품이 아니라 기다리는 부품으로 따로 센다 */ heldAt?: (id: string) => readonly number[] | null; /** true = 투명해지는 중인 부품(제자리에서 나타나는 중)은 놓인 부품으로 세지 않는다 (아직 단단하지 않다) */ solidOnly?: boolean } = {}): PenetrationReport {
   const w = worldBoxesOf(model); if (!w) return EMPTY;
-  const assembles = scene.animationTracks.filter((a) => a.kind === 'assemble'); if (!assembles.length) return { ...EMPTY, checked: true };
+  const assembles = scene.animationTracks.filter((a) => a.kind === 'assemble' && !a.unplaced); if (!assembles.length) return { ...EMPTY, checked: true };
   const first = Math.min(...assembles.map((a) => a.startFrame)); const last = Math.min(scene.durationFrames - 1, Math.max(...assembles.map((a) => a.startFrame + a.durationFrames - 1)));
   const step = Math.max(1, opts.everyFrames ?? C.verify.everyFrames);
   // 놓인 부품을 찾는 격자 (접근 계산의 격자와 따로 — 같은 칸 크기만 쓴다)

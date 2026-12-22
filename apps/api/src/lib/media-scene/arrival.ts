@@ -24,7 +24,7 @@ export function arrivalFrames(snapshot: ProjectSnapshot, ctx: EvalContext = {}):
     const model = id ? ctx.models?.[id] : undefined;
     if (!model) continue;
     for (const a of scene.animationTracks) {
-      if (a.kind !== 'assemble') continue;
+      if (a.kind !== 'assemble' || a.unplaced) continue;
       const plan = planFor(model, a);
       const byFrame = new Map<number, string[]>();
       for (const sl of assemblySlots(plan, a)) {

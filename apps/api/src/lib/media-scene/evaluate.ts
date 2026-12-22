@@ -454,11 +454,13 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
     const shown = new Set(a.keyframes.filter((k) => k.property === 'visible' && k.value === true).map((k) => k.targetId));
     for (const k of a.keyframes) if (k.property === 'visible' && k.value === false && !shown.has(k.targetId)) for (const i of resolveTargets(model, [k.targetId])) { const x = slotAt.get(i.id); if (x !== undefined) ord[x] = Infinity; }
   }
+  // 아직 놓이지 않은 부품(unplaced 트랙)도 장면 내내 가려진 부품이다 — 막는 것으로 세지 않는다
+  for (const a of tracks) if (a.kind === 'assemble' && a.unplaced) for (const i of resolveTargets(model, a.targetIds)) { const x = slotAt.get(i.id); if (x !== undefined) ord[x] = Infinity; }
   const startCache = new Map<AnimationTrack, ReturnType<typeof startOf>>();
   type Arrival = { t: number; ti: number; si: number; ids: string[]; a: AnimationTrack; sl: PartSlot };
   const arrivals: Arrival[] = [];
   tracks.forEach((a, ti) => {
-    if (a.kind !== 'assemble') return;
+    if (a.kind !== 'assemble' || a.unplaced) return;
     const slots = assemblySlots(planFor(model, a), a); const span = Math.max(0, a.durationFrames - 1);
     // 거꾸로(reverse) 트랙은 장면 시간의 거울에서 앞으로 간 시간으로 센다 — 먼저 놓이는 부품(= 나중에 떠나는 부품)이 막는 것은 앞으로 갈 때와 같다
     const base = a.reverse ? sceneFrames - a.startFrame - a.durationFrames : a.startFrame;
@@ -567,6 +569,8 @@ function spotlightApply(a: AnimationTrack, plan: Plan, localFrame: number, out: 
 }
 
 function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, fps: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }, apprOf: (() => ReadonlyMap<string, Approach> | null) | null = null) {
+  // 아직 놓이지 않은 부품(unplaced — Dynamic Assembly): 이 장면 내내 보이지 않는다 (앞 장면에서 놓인 부품은 아무 트랙 없이 제자리에 남는다)
+  if (a.kind === 'assemble' && a.unplaced) { if (a.targetIds.length) for (const i of resolveTargets(model, a.targetIds)) move(acc, [i.id], [0, 0, 0], null, false); return; }
   // 거꾸로 재생(reverse): 트랙 구간의 시간을 거울로 뒤집어 같은 계산을 한다 — 구간 앞은 끝 모습(완성), 구간 뒤는 처음 모습(떠난 모습)이 된다
   if (a.reverse && a.kind === 'assemble') localFrame = 2 * a.startFrame + a.durationFrames - 1 - localFrame;
   const p = trackProgress(a, steppedFrame(a, localFrame, fps));

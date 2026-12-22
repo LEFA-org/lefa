@@ -21,6 +21,8 @@ import { retouchProblems, type Retouch } from './retouch';
 import { postProblems, type Post } from './post';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
 import { validCameraPath, type CameraPath } from './camera-path-data';
+import { EXA_DISTANCE_LEVELS, type ExplodeLevel } from '../media-exploded-assembly-config';
+import type { SequenceSettings } from './assembly-sequence/types';
 import { CAS_CAMERA_LEVELS, CAS_SPOTLIGHT_LEVELS, type CasCameraLevel, type CasSpotlightLevel } from '../media-cinematic-assembly-config';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
@@ -242,6 +244,11 @@ export type AnimationTrack = {
    * 구간의 첫 프레임은 모든 부품이 원래 transform이다. 한 장면에서 거꾸로인 트랙과 아닌 트랙이 같은 부품을 나누지 않는다 (통과 방지의 순서는 트랙 안의 앞 · 뒤 순서다)
    */
   reverse?: true;
+  /**
+   * 아직 놓이지 않은 부품 (선택 필드 — 조립만, Dynamic Assembly): true면 이 트랙의 targetIds는 이 장면 내내 보이지 않는다 (움직이지 않는다 — startFrame · durationFrames는 쓰지 않는다).
+   * 여러 장면에 걸친 조립에서 뒤 장면에서 놓일 부품을 앞 장면에서 감추고, 앞 장면에서 놓인 부품은 아무 트랙도 없이 제자리에 남는다 (장면 사이 상태 이어받기). 없으면 예전과 비트 단위로 같다
+   */
+  unplaced?: true;
   /** 부품 사이 시간차 0..0.95 (조립만, 선택 필드): 0 = 트랙 안의 부품이 모두 동시에, 클수록 차례로 (부품 하나가 나는 시간 = 트랙의 1 − stagger). 없으면 예전 시간표 그대로 */
   stagger?: number;
   /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
@@ -325,9 +332,16 @@ export type Scene = {
   lightKeys?: LightKey[];
   /** 렌즈 효과 (S11 — 피사계 심도 · 속도 블러, 선택 필드 · 판 그대로). 3D 장면만. 없으면 효과 없음 — ./lens */
   lens?: SceneLens;
+  /**
+   * 이 장면의 조립 시퀀스 (선택 필드 — 판 그대로, assembly-sequence 모듈): 어떤 종류(레지스트리 이름)로 어떤 설정으로 만들었는지. 편집기가 "지금 무슨 시퀀스인지" 읽고, 바꾸면 그 장면의 조립 트랙만 다시 만든다.
+   * 없으면 장면의 트랙에서 알아본다 (scene-sequence sceneSequenceOf). scoped = 모델 일부(이 장면에서 놓이는 부품)에만 적용한 장면 (Dynamic Assembly) — 부품 범위는 조립 트랙의 대상에서 읽는다
+   */
+  sequence?: SceneSequenceMeta;
   animationTracks: AnimationTrack[];
   transition: Transition;
 };
+/** endView = 장면의 끝에서 카메라가 보는 방위 · 높이 · 채움 (시퀀스를 다시 만들 때 같은 구도로 끝나게) */
+export type SceneSequenceMeta = { kind: string; settings?: SequenceSettings; scoped?: true; endView?: { yawDeg: number; elevationDeg: number; fill: number } };
 
 // ── 트랙 · 클립 (전역 프레임) ──
 export const TRACK_TYPES = ['scene', 'text', 'overlay', 'audio', 'model-animation', 'camera'] as const;
@@ -492,7 +506,7 @@ export type ProjectDirection = {
   /** Mood(분위기 — 배경 · 조명 · 따뜻함만 바꾼다. 글자 · 카메라 · 리듬은 Style 몫). 이름이 atmosphere인 것은 mood가 style.ts MOOD_SCENES의 다른 뜻과 겹쳐서 */
   atmosphere?: AtmosphereSlug;
   /** Motion: Feel(Calm · Balanced · Bold — Style의 카메라 값 위에 곱하는 배율)과 템플릿별 Variant(그 템플릿이 정한 목록 안의 이름) */
-  motion?: { feel?: FeelSlug; variant?: string; /** Cinematic Assembly의 선택 (사람이 고른 값만): 하이라이트 세기 · 카메라 거리 */ spotlight?: CasSpotlightLevel; camera?: CasCameraLevel };
+  motion?: { feel?: FeelSlug; variant?: string; /** Cinematic Assembly의 선택 (사람이 고른 값만): 하이라이트 세기 · 카메라 거리 */ spotlight?: CasSpotlightLevel; camera?: CasCameraLevel; /** Exploded Assembly의 선택 (사람이 고른 값만): 분해 거리 · 분해로 끝내기 */ explode?: ExplodeLevel; endReverse?: true };
   /** 이벤트 효과음(합성): 켬 · 끔과 음량(0..1, 없으면 설정 기본) */
   sfx?: { on: boolean; volume?: number };
   /**
@@ -733,6 +747,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       }
     }
     if (a.reverse !== undefined) { if (a.reverse !== true) c.err(`${q}.reverse`, 'type', 'expected true'); if (a.kind !== 'assemble') c.err(`${q}.reverse`, 'type', 'only an assemble animation can play backwards'); }
+    if (a.unplaced !== undefined) { if (a.unplaced !== true) c.err(`${q}.unplaced`, 'type', 'expected true'); if (a.kind !== 'assemble') c.err(`${q}.unplaced`, 'type', 'only an assemble animation can hold parts back'); }
     if (a.stagger !== undefined) { c.num(`${q}.stagger`, a.stagger, { min: ASEQ_RANGES.stagger.min, max: ASEQ_RANGES.stagger.max }); if (a.kind !== 'assemble') c.err(`${q}.stagger`, 'type', 'only an assemble animation has a part stagger'); }
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
@@ -744,6 +759,11 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     checkKeyframes(c, `${q}.keyframes`, a.keyframes, typeof a.durationFrames === 'number' ? a.durationFrames : 0);
     if (typeof a.startFrame === 'number' && typeof a.durationFrames === 'number' && a.startFrame + a.durationFrames > dur) c.err(q, 'animation-range', 'the animation runs past the end of its scene');
   });
+  if (s.sequence !== undefined && c.obj(`${p}.sequence`, s.sequence)) {
+    c.str(`${p}.sequence.kind`, s.sequence.kind, true);
+    if (s.sequence.settings !== undefined) c.obj(`${p}.sequence.settings`, s.sequence.settings);
+    if (s.sequence.scoped !== undefined && s.sequence.scoped !== true) c.err(`${p}.sequence.scoped`, 'type', 'expected true');
+  }
   if (c.obj(`${p}.transition`, s.transition)) {
     c.oneOf(`${p}.transition.type`, s.transition.type, TRANSITION_TYPES); c.frame(`${p}.transition.durationFrames`, s.transition.durationFrames);
     if (s.transition.kind !== undefined) c.oneOf(`${p}.transition.kind`, s.transition.kind, TRANSITION_KINDS);
@@ -930,6 +950,8 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
       if (d.motion.feel !== undefined) c.oneOf('direction.motion.feel', d.motion.feel, FEEL_SLUGS);
       if (d.motion.spotlight !== undefined) c.oneOf('direction.motion.spotlight', d.motion.spotlight, CAS_SPOTLIGHT_LEVELS);
       if (d.motion.camera !== undefined) c.oneOf('direction.motion.camera', d.motion.camera, CAS_CAMERA_LEVELS);
+      if (d.motion.explode !== undefined) c.oneOf('direction.motion.explode', d.motion.explode, EXA_DISTANCE_LEVELS);
+      if (d.motion.endReverse !== undefined && d.motion.endReverse !== true) c.err('direction.motion.endReverse', 'type', 'expected true');
       const v = d.motion.variant;
       if (v !== undefined && !(typeof v === 'string' && v.length <= TEMPLATE_V3_CONFIG.variant.maxLength && TEMPLATE_V3_CONFIG.variant.pattern.test(v))) c.err('direction.motion.variant', 'type', 'expected a variant name');
     }
