@@ -90,7 +90,12 @@ export function bandPlan(o: SequenceInput, spec: BandSpec): AssemblySequence {
   });
   const lastArrival = Math.max(...tracks.map((t) => t.startFrame + t.durationFrames - 1));
   // ── 카메라: 이웃한 띠를 한 구도로 (합친 상자가 모델 대각선의 mergeDiag 이하) — 시간이 짧은 구도는 이웃과 합친다 · 구도마다 가려지지 않는 방위
-  const boxes = bands.map((b) => boxOf(model, b, diag, 0));
+  // 구도 상자 = 띠의 상자 + 날아오는 길의 앞쪽 일부 (flightBoxFrac) — 날아오는 부품이 화면 밖으로 나가지 않게
+  const flightVec: Vec3 = spec.dir.vec ?? DIR_VEC[spec.dir.name as keyof typeof DIR_VEC] ?? [0, 1, 0];
+  const boxes = bands.map((b, i) => {
+    const base = boxOf(model, b, diag, 0); const f = Math.min(K.maxFit, spec.fitOf(b, i)) * diag * K.flightBoxFrac; const d = flightVec.map((v) => v * f);
+    return unionBox(base, { min: base.min.map((v, k) => v + d[k]!) as Vec3, max: base.max.map((v, k) => v + d[k]!) as Vec3 });
+  });
   const comps: { groups: number[]; box: Bounds }[] = [];
   boxes.forEach((b, gi) => { const last = comps[comps.length - 1]; const u = last ? unionBox(last.box, b) : b; if (last && diagOf(u) <= K.mergeDiag * diag) { last.groups.push(gi); last.box = u; } else comps.push({ groups: [gi], box: b }); });
   const partsIn = (c: { groups: number[] }) => c.groups.reduce((s, gi) => s + bands[gi]!.length, 0);
@@ -105,7 +110,7 @@ export function bandPlan(o: SequenceInput, spec: BandSpec): AssemblySequence {
   comps.forEach((c, ci) => {
     const focus = c.groups.flatMap((gi) => bands[gi]!); const placed = bands.slice(0, c.groups[0]!).flat();
     const [a, b] = [-K.yawSweepDeg / 2, K.yawSweepDeg / 2]; const u = comps.length > 1 ? ci / (comps.length - 1) : 0.5;
-    const box = boxOf(model, focus, diag, 0);
+    const box = c.box;
     const v = chooseView(model, focus, placed, box, 'follow', prev, heroYaw, fill, heroYaw + a + (b - a) * u); prev = v;
     const next = comps[ci + 1] ? starts[comps[ci + 1]!.groups[0]!]! : lastArrival;
     shots.push({ frame: starts[c.groups[0]!]!, box, yawDeg: v.yawDeg, elevationDeg: v.elevationDeg, fill, driftDeg: (ci % 2 ? -1 : 1) * K.driftDeg, travelFrames: Math.max(1, Math.min(travel, next - starts[c.groups[0]!]! - 1)) });
