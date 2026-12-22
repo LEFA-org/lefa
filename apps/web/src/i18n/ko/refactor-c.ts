@@ -41,7 +41,6 @@ export const refactorC: Catalog = {
   'Price unknown for {pieces}: left out, not counted as 0': '가격을 모르는 {pieces}: 합계에서 뺐어요 (0원으로 치지 않아요)',
   '{kinds} for sale on BrickLink · stock as of {time}': 'BrickLink에서 파는 {kinds} · {time} 기준 재고',
   'Showing {n} of {of} · lines that need a check first': '{n}/{of}개 표시 · 확인할 줄이 먼저',
-  '{suggestions} · could save {amount}': '{suggestions} · 약 {amount} 절약 가능',
   'Each {amount} · original {original}': '개당 {amount} · 원래 {original}',
   'Each {amount}': '개당 {amount}',
   '{edits} · Undo all': '{edits} · 모두 되돌리기',

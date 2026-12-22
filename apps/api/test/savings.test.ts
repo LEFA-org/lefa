@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Catalog } from '@lefa/pipeline/catalog';
 import { DEFAULT_PREFS, optimize, type Change, type Market, type Plan, type PlanInput, type Quote } from '../src/lib/parts/optimize';
 import { recordMarket, replayMarket } from '../src/lib/parts/market-snap';
-import { compare, planWith, savingsOf, type Proposal } from '../src/lib/parts/savings';
-import { SAVINGS } from '../src/lib/parts/savings-config';
+import { bestPerSlot, compare, planWith, savingsOf, type Proposal } from '../src/lib/parts/savings';
+import { splitProposals } from '../src/lib/parts/savings-view.logic';
+import { rowsOf, wholeRowsOf } from '../src/lib/parts/plan-view.logic';
+import { blPartHref } from '../../web/src/lib/bricklink';
 
 // LDraw 4 = Red(BL 5), 1 = Blue(BL 7), 71 = Light Bluish Gray(BL 86), 0 = Black(BL 11)
 const cat: Catalog = {
@@ -55,11 +57,10 @@ describe('savings (S3)', () => {
     expect([used.look, used.to.condition]).toEqual(['same', 'U']);
   });
 
-  it('orders by saving, shows the top N and puts the rest behind "see all" (N is configured, not hard-coded)', () => {
+  it('orders every offered suggestion by saving (the screen shows them all in one scrolling list)', () => {
     const v = savingsOf(base(), m, []);
     const offered = v.proposals.filter((p) => p.status === 'offered');
     expect(offered.map((p) => p.saving)).toEqual([...offered.map((p) => p.saving)].sort((a, b) => b! - a!));
-    expect(v.shown).toEqual(offered.slice(0, SAVINGS.topShown).map((p) => p.id));
   });
 
   it('applies in steps and undoing the last one goes back to the middle amount (T13); the combined number is a real recompute', () => {
@@ -72,7 +73,8 @@ describe('savings (S3)', () => {
     const s1 = find(two, 'colour', '3001').saving!; const s2 = find(two, 'condition', '3023').saving!;
     expect(Math.round((costOf(v0.plan) - costOf(two.plan)) * 100) / 100).toBe(Math.round((s1 + s2) * 100) / 100);
     expect(v0.combined).not.toBeNull();
-    const all = v0.shown.map((id) => changeOf(v0.proposals.find((p) => p.id === id)!, v0));
+    const all = v0.proposals.filter((p) => p.status === 'offered').map((p) => changeOf(p, v0));
+    expect(v0.combined!.count).toBe(all.length);
     expect(v0.combined!.saving).toBe(Math.round((costOf(v0.plan) - costOf(savingsOf(base(), m, all).plan)) * 100) / 100);
     // 원본 조건으로 돌아가기 = 모든 변경을 거둔다
     expect(costOf(savingsOf(base(), m, []).plan)).toBe(costOf(v0.plan));
@@ -104,11 +106,10 @@ describe('savings (S3)', () => {
     expect(v0.proposals.length).toBeGreaterThan(1);
   });
 
-  it('keeps the original when asked, but still lists it under "see all" as kept', () => {
+  it('keeps the original when asked, and still lists it as kept (not offered, not applied)', () => {
     const v0 = savingsOf(base(), m, []); const used = find(v0, 'condition', '3023');
     const v = savingsOf(base(), m, [], { kept: [used.id] });
     expect(v.proposals.find((p) => p.id === used.id)!.status).toBe('kept');
-    expect(v.shown).not.toContain(used.id);
   });
 
   it('says "comparable kinds" instead of a total when a quantity is not confirmed, and hides the ratio', () => {
@@ -142,7 +143,6 @@ describe('savings (S3)', () => {
     const applied = v.proposals.filter((p) => p.status === 'applied');
     expect(applied.map((p) => p.kind).sort()).toEqual(['colour', 'condition']);
     expect(applied.every((p) => p.saving !== null && p.saving < 0)).toBe(true);
-    expect(v.shown).toEqual(expect.arrayContaining(applied.map((p) => p.id)));
     // 카드의 금액을 승인 순서대로 쌓은 차이가 실제 총액 차이다 (한 쪽만 거두면 그 카드의 금액만큼 달라진다)
     const cond = applied.find((p) => p.kind === 'condition')!;
     expect(v.plan.totals.cost! - savingsOf(base(), moved, [a]).plan.totals.cost!).toBeCloseTo(-cond.saving!, 2);
@@ -177,5 +177,47 @@ describe('savings (S3)', () => {
     const b = p.lines.find((l) => l.part === '3001')!.buys.find((x) => x.hidden)!;
     expect(b.sub).toMatchObject({ kind: 'colour', from: { blColor: 5 } });
     expect(b.alts.length).toBeGreaterThan(0);
+  });
+
+  it('"apply all" counts one suggestion per slot (the biggest), and N is the number actually added up', () => {
+    const mk = (id: string, kind: Proposal['kind'], part: string, hidden: boolean, saving: number) => ({ id, kind, part, color: 4, hidden, saving }) as unknown as Proposal;
+    const list = [mk('a', 'colour', '3001', true, 100), mk('b', 'condition', '3001', true, 300), mk('c', 'condition', '3023', false, 50)];
+    expect(bestPerSlot(list).map((p) => p.id).sort()).toEqual(['b', 'c']); // 같은 자리(3001 숨은)는 큰 쪽 하나
+    // 겹침이 없으면 전부 합산에 든다: 화면의 "모두 N"과 같다
+    const v0 = savingsOf(base(), m, []);
+    const offered = v0.proposals.filter((p) => p.status === 'offered');
+    expect(v0.combined!.count).toBe(bestPerSlot(offered).length);
+    const picked = bestPerSlot(offered).map((p) => changeOf(p, v0));
+    expect(v0.combined!.saving).toBe(Math.round((costOf(v0.plan) - costOf(savingsOf(base(), m, picked).plan)) * 100) / 100);
+  });
+
+  it('every approval is in the "applied changes" group, including one that became an extra cost; the list holds only what can still be chosen', () => {
+    const v0 = savingsOf(base(), m, []);
+    const a = changeOf(find(v0, 'colour', '3001'), v0); const u = changeOf(find(v0, 'condition', '3023'), v0);
+    const moved = market({
+      '3001:5:N': [100, 5000, 30], '3001:5:U': [80, 5000, 30], '3001:11:N': [120, 5000, 30], '3001:11:U': [110, 5000, 30],
+      '3023:86:N': [40, 9000, 80], '3023:86:U': [60, 9000, 80],
+      '3004:7:N': [30, 5000, 30], '3004:7:U': [28, 5000, 30], '3004:11:N': [26, 5000, 30], '3004:11:U': [26, 5000, 30],
+    }, { 3001: [11, 5], 3004: [11, 7] });
+    const { listed, applied } = splitProposals(savingsOf(base(), moved, [a, u]).proposals);
+    expect(applied.map((p) => p.kind).sort()).toEqual(['colour', 'condition']);
+    expect(applied.every((p) => p.saving !== null && p.saving < 0)).toBe(true); // "추가 비용"인 승인도 되돌릴 카드가 있다
+    expect(listed.every((p) => p.status !== 'applied')).toBe(true);
+    // 3001 숨은 자리는 이미 승인했으므로 같은 자리의 다른 제안(중고)은 목록에 나오지 않는다
+    expect(listed.some((p) => p.part === '3001' && p.hidden)).toBe(false);
+  });
+
+  it('links a part row to BrickLink only when its number and colour are confirmed', () => {
+    expect(blPartHref('3001', 5)).toBe('https://www.bricklink.com/v2/catalog/catalogitem.page?P=3001&idColor=5#T=S&C=5');
+    expect(blPartHref('3001', null)).toBe('https://www.bricklink.com/v2/catalog/catalogitem.page?P=3001');
+    expect(blPartHref('3626bpb0001', 11)).toContain('P=3626bpb0001');
+    expect(blPartHref('a b/c', 1)).toContain('P=a%20b%2Fc');
+    const plan = optimize(base(), m);
+    expect(rowsOf(plan).every((r) => r.linkable === (r.blColor !== null && !r.check))).toBe(true);
+    expect(rowsOf(plan).some((r) => r.linkable)).toBe(true);
+    // 번호를 확인해야 하는 줄은 링크하지 않는다
+    const flagged = { ...plan, lines: plan.lines.map((l, i) => (i === 0 ? { ...l, confidence: 'check' as const, check: 'check the number' } : l)) };
+    expect(rowsOf(flagged).filter((r) => r.part === plan.lines[0]!.part).every((r) => !r.linkable)).toBe(true);
+    expect(wholeRowsOf(flagged).find((r) => r.part === plan.lines[0]!.part)!.linkable).toBe(false);
   });
 });

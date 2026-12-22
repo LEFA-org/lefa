@@ -12,7 +12,6 @@ export const planD38: Catalog = {
   'Quantities are for the whole work.': '내 부품을 빼지 않은 전체 수량이에요.',
   'Parts to buy': '살 부품',
   'To buy': '살 수량',
-  'Show {n} more kinds': '{n}종 더 보기',
   'Shipping, fees and tax are not included.': '배송비, 수수료, 세금은 포함하지 않았어요.',
   'Parts I still need to buy': '내가 더 살 부품',
   'Parts price': '예상 부품가',

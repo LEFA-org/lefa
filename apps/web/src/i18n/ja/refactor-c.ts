@@ -35,7 +35,6 @@ export const refactorC: Catalog = {
   'Price unknown for {pieces}: left out, not counted as 0': '{pieces}は価格不明のため合計に含めていません(0円としては数えません)',
   '{kinds} for sale on BrickLink · stock as of {time}': '{kinds}はBrickLinkで販売中 · {time}時点の在庫',
   'Showing {n} of {of} · lines that need a check first': '{of}件中{n}件を表示 · 要確認の行が先',
-  '{suggestions} · could save {amount}': '{suggestions} · 約{amount}節約できます',
   'Each {amount} · original {original}': '単価 {amount} · 元は{original}',
   'Each {amount}': '単価 {amount}',
   '{edits} · Undo all': '{edits} · すべて元に戻す',

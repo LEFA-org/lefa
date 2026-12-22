@@ -25,10 +25,8 @@ export const planSavings: Catalog = {
   'Applied to my purchase list': '내 구매 목록에 적용했어요',
   'Undo|savings': '실행 취소',
   'Back to the original conditions': '원본 조건으로 돌아가기',
-  'See all · {n}|savings': '모두 보기 · {n}',
   'Changes only affect your purchase list. The 3D file and the public work stay as they are.': '변경은 내 구매 목록에만 적용돼요. 3D 파일과 공개 작품은 그대로예요.',
   'Extra cost': '추가 비용',
-  'Counted with your other changes, so the amounts may not add up.': '다른 변경을 함께 반영한 금액이라, 서로 더한 값과 다를 수 있어요.',
   'Based on an earlier plan. Plan again, then apply.': '이전 계획 기준이에요. 다시 계산한 뒤 적용해 주세요.',
   'The changes you approved no longer match this plan. You can go back to the original conditions.': '승인한 변경이 지금 계획과 맞지 않아요. 원본 조건으로 돌아갈 수 있어요.',
   'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.': 'Lefa가 부품 카탈로그에서 찾은 제안이에요. 아래에서 줄마다 승인하기 전에는 아무것도 바뀌지 않아요. 내 Wanted List와 모델의 부품 목록은 그대로예요.',
@@ -42,7 +40,6 @@ export const planSavings: Catalog = {
   'Closing this brings back the earlier camera and scroll position.': '닫으면 이전 카메라와 스크롤 위치로 돌아가요.',
   'What changes|savings': '바뀌는 내용',
   'Quantity|savings': '수량',
-  'Available after you apply it.': '적용한 뒤에 쓸 수 있어요.',
   'If 3D can’t be shown, only the list of parts to change is shown and bulk colour or mould changes are blocked.': '3D를 보여 줄 수 없을 땐 바뀔 부품 목록만 보여 주고, 색과 금형 일괄 적용은 막아요.',
   'This list isn’t linked to a 3D model, so there is nothing to show here.': '이 목록은 3D 모델과 이어져 있지 않아서 보여 드릴 것이 없어요.',
 };

@@ -1,14 +1,14 @@
-import { ChevronDown, CircleAlert, CircleCheck, Download, PackageCheck, RefreshCw, SlidersHorizontal, TrendingDown, TriangleAlert } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleCheck, Download, ExternalLink, PackageCheck, RefreshCw, SlidersHorizontal, TrendingDown, TriangleAlert } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from '@/components/Link';
 import { StatusNote } from '@/components/parts/StatusNote';
 import { Stock } from '@/components/plan/Stock';
 import { SubstituteRow } from '@/components/plan/Substitutes';
 import { planMoney as money, stamp } from '@/components/plan/format';
+import { blPartHref } from '@/lib/bricklink';
 import { useT, type T } from '@/lib/i18n';
 import { Button, Switch } from '@/ui';
 import type { Plan } from '@api/lib/parts/optimize';
-import { PLAN_VIEW } from '@api/lib/parts/plan-view-config';
 import { amountOf, ownEffect, type Breakdown, type PlanMode, type PlanRow } from '@api/lib/parts/plan-view.logic';
 import '@/styles/plan-d38.css';
 
@@ -139,16 +139,12 @@ export type TableProps = {
 
 export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }: TableProps) {
   const t = useT(); const fmt = (n: number) => money(n, currency, t.locale);
-  const [more, setMore] = useState(false); const [open, setOpen] = useState<string | null>(null);
-  const first = PLAN_VIEW.firstRows;
-  const shown = more ? rows : rows.slice(0, first);
+  const [open, setOpen] = useState<string | null>(null);
   const whole = mode === 'whole';
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
   // "확인할 N종 보기": 해결할 첫 줄로 가서 펴고 초점을 둔다
   useEffect(() => {
     if (!focusKey) return;
-    const i = rows.findIndex((r) => r.key === focusKey);
-    if (i >= first) setMore(true);
     setOpen(focusKey);
     requestAnimationFrame(() => { const el = rowRefs.current.get(focusKey); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector<HTMLButtonElement>('.lf-pl__tog')?.focus({ preventScroll: true }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,12 +159,14 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }:
             <th scope="col">{t('Part')}</th><th scope="col">{t.ctx('Colour', 'parts table')}</th><th scope="col" className="lf-pl__num">{qtyHead}</th><th scope="col" className="lf-pl__num">{t('Unit price')}</th><th scope="col" className="lf-pl__num">{t.ctx('Subtotal', 'parts table')}</th><th scope="col">{t('Status')}</th><th scope="col"><span className="lf-sr">{t('Details')}</span></th>
           </tr></thead>
           <tbody>
-            {shown.map((r) => {
+            {rows.map((r) => {
               const isOpen = open === r.key; const line = plan.lines[r.lineIndex]!; const buys = r.buyIndexes.map((i) => line.buys[i]!);
               return (
                 <Fragment key={r.key}>
                   <tr ref={(el) => { if (el) rowRefs.current.set(r.key, el); else rowRefs.current.delete(r.key); }} data-open={isOpen || undefined} data-unresolved={r.unresolved || undefined} data-testid="plan-row">
-                    <td className="lf-pl__partc"><div className="lf-pl__part"><span className="lf-swatch lf-swatch--sm" style={{ background: r.color !== null ? rgb[r.color] ?? 'transparent' : 'transparent' }} aria-hidden /><span className="lf-pl__pn"><span className="lf-pl__name">{r.name}</span><span><span className="lf-pl__id">{r.itemId}</span><span className="lf-pl__colm"> · {r.colourName}</span></span></span></div></td>
+                    <td className="lf-pl__partc"><div className="lf-pl__part"><span className="lf-swatch lf-swatch--sm" style={{ background: r.color !== null ? rgb[r.color] ?? 'transparent' : 'transparent' }} aria-hidden /><span className="lf-pl__pn">{r.linkable
+                      ? <a className="lf-pl__name lf-pl__ext" href={blPartHref(r.itemId, r.blColor)} target="_blank" rel="noopener noreferrer" aria-label={t('{name} on BrickLink (opens in a new tab)', { name: r.name })} data-testid="plan-bl">{r.name}<ExternalLink size={12} aria-hidden /></a>
+                      : <span className="lf-pl__name">{r.name}</span>}<span><span className="lf-pl__id">{r.itemId}</span><span className="lf-pl__colm"> · {r.colourName}</span></span></span></div></td>
                     <td className="lf-pl__col" data-label={t.ctx('Colour', 'parts table')}>{r.colourName}</td>
                     <td className="lf-pl__num lf-pl__qty" data-label={qtyHead}>×{t.num(r.qty)}</td>
                     <td className="lf-pl__num lf-pl__each" data-label={t('Unit price')}>{r.unit !== null ? fmt(r.unit) : '—'}</td>
@@ -187,7 +185,6 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }:
           </tbody>
         </table>
       </div>
-      {!more && rows.length > first && <div><Button variant="ghost" size="sm" onClick={() => setMore(true)} data-testid="plan-more">{t('Show {n} more kinds', { n: t.num(rows.length - first) })}</Button></div>}
     </>
   );
 }

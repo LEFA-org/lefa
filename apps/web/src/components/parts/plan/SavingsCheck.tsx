@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, EyeOff, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { ArrowLeft, EyeOff, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { Progress, SegmentedControl } from '@/ui';
 import type { Manifest, PartsFile } from '@lefa/model-package';
@@ -76,7 +76,7 @@ export function SavingsCheck({ p, revisionId, rgb, fmt, a, hasApplied, onClose, 
   }, [ready, mode, p.id, ids, tint]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const title = t('Check in 3D · {change}, {pieces}', { change: changeOf(t, p), pieces: t.plural(p.qty, 'piece') });
-  const applied = p.status === 'applied'; const pending = (k: string) => a.busy === `${k}:${p.id}`; const lock = a.busy !== null;
+  const pending = (k: string) => a.busy === `${k}:${p.id}`; const lock = a.busy !== null;
   // 3D로 확인하지 못하면 색을 바꾸는 일괄 적용은 막는다 (모양이 어떻게 보이는지 모른 채 바꾸지 않는다). 모양이 같은 제안(중고 · 번호만 바뀜)은 목록만으로 적용할 수 있다
   const blocked = !canShow && p.kind === 'colour';
   const sw = (c: number | null) => <span className="lf-swatch lf-swatch--sm" style={{ background: c !== null ? rgb[c] ?? 'transparent' : 'transparent' }} aria-hidden />;
@@ -115,19 +115,13 @@ export function SavingsCheck({ p, revisionId, rgb, fmt, a, hasApplied, onClose, 
           <Impact p={p} />
           <p className="lf-sv__cap">{explainOf(t, p)}</p>
           <hr className="lf-svc__hr" />
-          {applied
-            ? <p className="lf-sv__state" role="status"><Check size={14} aria-hidden />{t('Applied to my purchase list')}</p>
-            : <>
-              <Button variant="primary" size="lg" loading={pending('apply')} disabled={lock || blocked || a.stale} onClick={async () => { if (await a.apply(p.id)) close.current(); }} data-testid="sv-check-apply">{t('Apply this change')}</Button>
-              <Button variant="secondary" size="lg" loading={pending('keep')} disabled={lock} onClick={async () => { if (await a.keep(p.id)) close.current(); }} data-testid="sv-check-keep">{t('Keep original')}</Button>
-            </>}
+          <Button variant="primary" size="lg" loading={pending('apply')} disabled={lock || blocked || a.stale} onClick={async () => { if (await a.apply(p.id)) close.current(); }} data-testid="sv-check-apply">{t('Apply this change')}</Button>
+          <Button variant="secondary" size="lg" loading={pending('keep')} disabled={lock} onClick={async () => { if (await a.keep(p.id)) close.current(); }} data-testid="sv-check-keep">{t('Keep original')}</Button>
           <div className="lf-svc__undo">
             <div className="lf-svc__undorow">
-              <Button variant="ghost" size="sm" disabled={!applied || lock} loading={pending('undo')} onClick={() => void a.undo(p.id)} data-testid="sv-check-undo">{t.ctx('Undo', 'savings')}</Button>
               <Button variant="ghost" size="sm" disabled={!hasApplied || lock} loading={a.busy === 'reset'} onClick={() => void a.reset()} data-testid="sv-check-reset">{t('Back to the original conditions')}</Button>
             </div>
-            {!applied && <p className="lf-sv__cap">{t('Available after you apply it.')}</p>}
-            {!applied && a.stale && <p className="lf-sv__cap" data-testid="sv-check-stale">{t('Based on an earlier plan. Plan again, then apply.')}</p>}
+            {a.stale && <p className="lf-sv__cap" data-testid="sv-check-stale">{t('Based on an earlier plan. Plan again, then apply.')}</p>}
           </div>
           <p className="lf-sv__cap">{t('If 3D can’t be shown, only the list of parts to change is shown and bulk colour or mould changes are blocked.')}</p>
         </aside>
