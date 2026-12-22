@@ -10,6 +10,7 @@ import { title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { useT } from '@/lib/i18n';
 import { rich } from '@/components/DocPage';
+import { blPartHref } from '@/lib/bricklink';
 import '@/styles/part-detail.css';
 import type { load } from '@api/loaders/part';
 
@@ -135,7 +136,7 @@ function useQuery() {
 function PriceCard({ c, partId }: { c: Colour; partId: string }) {
   const t = useT(); const set = useQuery(); const p = c.price;
   if (!p) return null;
-  const buy = c.bl.color !== null ? `https://www.bricklink.com/v2/catalog/catalogitem.page?P=${encodeURIComponent(c.bl.item)}&idColor=${c.bl.color}#T=S&C=${c.bl.color}` : `https://www.bricklink.com/v2/catalog/catalogitem.page?P=${encodeURIComponent(c.bl.item)}`;
+  const buy = blPartHref(c.bl.item, c.bl.color);
   const seeSellers = <a className="ult-button" data-variant="primary" data-size="md" href={buy} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden /><span className="ult-button__label">{t('See sellers on BrickLink')}</span></a>;
   return (
     <section className="lf-panel lf-pd__card" aria-label={t('Cheapest now')} data-state={p.state}>

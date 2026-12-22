@@ -68,7 +68,6 @@ export const plan: Catalog = {
   'approving the rest could save {amount}': '残りを承認すると約{amount}節約できます',
   'Remove approvals': '承認を取り消す',
   'Approve all {n}': '{n}件をすべて承認',
-  'unit:substitute suggestion': '代替の提案{n}件',
   'unit:suggestion': '提案{n}件',
   'Suggest other moulds and renamed parts of the same part (3023 and 3023b). You approve each one.': '同じパーツの別の金型や番号が変わったパーツ(3023と3023b)を提案します。ひとつずつ承認して初めて使われます。',
   '{pieces} can’t be seen from outside the model. Lefa suggests a cheaper colour for them — you approve each one.': '{pieces}はモデルの外から見えません。Lefaがより安い色を提案し、ひとつずつ承認して初めて使われます。',

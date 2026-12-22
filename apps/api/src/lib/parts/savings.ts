@@ -9,7 +9,7 @@ import { changeKey, optimize, type Change, type Cond, type Market, type Plan, ty
 import { SAVINGS } from './savings-config';
 
 export type ProposalKind = 'colour' | 'condition' | 'alias';
-export type ProposalSide = { itemId: string; color: number | null; colorName: string; condition: Cond | 'X' };
+export type ProposalSide = { itemId: string; color: number | null; /** BrickLink 색 번호 (카드의 BrickLink 링크) */ blColor: number | null; colorName: string; condition: Cond | 'X' };
 export type Proposal = {
   id: string; kind: ProposalKind; status: 'offered' | 'applied' | 'kept';
   /** 승인 기록에 남는 값: 대체 = 품목:색, 중고 = 'used' */
@@ -32,9 +32,7 @@ export type SavingsView = {
   /** 승인한 변경을 반영한 지금의 계획 (steps는 저장된 계획에서) */
   plan: Plan;
   proposals: Proposal[];
-  /** 처음 보이는 제안의 id: 적용한 것 전부 + 절감액이 큰 제안 topShown개 */
-  shown: string[];
-  /** 처음 보이는 제안(아직 적용하지 않은 것)을 모두 적용하면 더 줄어드는 금액 — 두 개 이상이고 양쪽 전량을 확인한 때만 */
+  /** 아직 적용하지 않은 제안을 모두 적용하면 더 줄어드는 금액 — 두 개 이상이고 같은 자리를 겹쳐 바꾸지 않고 양쪽 전량을 확인한 때만 */
   combined: { saving: number; count: number } | null;
   /** 지금 계획에 걸려 있는 승인의 수 (카드가 없어도 — 시세가 바뀌어 제안이 사라졌어도 — 되돌릴 수 있어야 한다) */
   approved: number;
@@ -96,7 +94,7 @@ function candidates(input: PlanInput, market: Market, base: Plan): Cand[] {
   return out.sort((x, y) => y.est - x.est || x.id.localeCompare(y.id));
 }
 
-const sideOf = (c: { itemId: string; color: number | null; colorName: string; condition: Cond | 'X' }): ProposalSide => ({ itemId: c.itemId, color: c.color, colorName: c.colorName, condition: c.condition });
+const sideOf = (c: { itemId: string; color: number | null; blColor: number | null; colorName: string; condition: Cond | 'X' }): ProposalSide => ({ itemId: c.itemId, color: c.color, blColor: c.blColor, colorName: c.colorName, condition: c.condition });
 const same = (a: Change, b: Change) => changeKey(a) === changeKey(b) && a.kind === b.kind && (a.kind === 'condition' || (b.kind !== 'condition' && a.itemId.toLowerCase() === b.itemId.toLowerCase() && a.blColor === b.blColor));
 
 /**
@@ -149,13 +147,11 @@ export function savingsOf(input: PlanInput, market: Market, approved: Change[], 
   const rank = (p: Proposal) => (p.status === 'applied' ? 0 : p.status === 'offered' ? 1 : 2);
   props.sort((x, y) => rank(x) - rank(y) || (y.saving ?? -Infinity) - (x.saving ?? -Infinity) || x.id.localeCompare(y.id));
   const offered = props.filter((p) => p.status === 'offered');
-  const top = offered.slice(0, SAVINGS.topShown);
-  const shown = [...props.filter((p) => p.status === 'applied'), ...top].map((p) => p.id);
-  // 처음 보이는 제안을 한꺼번에 승인하면: 겹치는 절약은 한 번만 세려고 함께 적용한 계획을 다시 계산한다 (독립 절감액의 합이 아니다)
+  // 보이는 제안을 한꺼번에 승인하면: 겹치는 절약은 한 번만 세려고 함께 적용한 계획을 다시 계산한다 (독립 절감액의 합이 아니다)
   let combined: SavingsView['combined'] = null;
-  if (top.length >= 2 && new Set(top.map((p) => changeKey(p))).size === top.length) {
-    const all = compare(cur, eval1([...approved, ...top.map((p) => changeById.get(p.id)!)]), digits);
-    if (all && all.scope === 'full' && all.saving > 0) combined = { saving: all.saving, count: top.length };
+  if (offered.length >= 2 && new Set(offered.map((p) => changeKey(p))).size === offered.length) {
+    const all = compare(cur, eval1([...approved, ...offered.map((p) => changeById.get(p.id)!)]), digits);
+    if (all && all.scope === 'full' && all.saving > 0) combined = { saving: all.saving, count: offered.length };
   }
-  return { plan: cur, proposals: props, shown, combined, approved: approved.length };
+  return { plan: cur, proposals: props, combined, approved: approved.length };
 }

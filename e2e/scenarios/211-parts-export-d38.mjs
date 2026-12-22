@@ -13,8 +13,7 @@ export default {
     const get = async (href) => (await p.request.get(new URL(href, base).toString())).text();
     const href = async (loc) => loc.getAttribute('href');
 
-    // 표의 종 수 · 살 수량 (열 머리글 "To buy"의 합). 줄 10개가 넘으면 "더 보기"를 누른다
-    if (await p.getByTestId('plan-more').count()) await p.getByTestId('plan-more').click();
+    // 표의 종 수 · 살 수량 (열 머리글 "To buy"의 합).
     const rows = p.getByTestId('plan-table').locator('tbody tr[data-testid=plan-row]');
     const kinds = await rows.count();
     const tableQty = (await rows.locator('.lf-pl__qty').allInnerTexts()).reduce((n, t) => n + Number(t.replace(/\D/g, '')), 0);

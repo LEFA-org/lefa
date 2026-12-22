@@ -4,7 +4,6 @@ import type { Catalog } from '@lefa/pipeline/catalog';
 import { DEFAULT_PREFS, optimize, type Change, type Market, type Plan, type PlanInput, type Quote } from '../src/lib/parts/optimize';
 import { recordMarket, replayMarket } from '../src/lib/parts/market-snap';
 import { compare, planWith, savingsOf, type Proposal } from '../src/lib/parts/savings';
-import { SAVINGS } from '../src/lib/parts/savings-config';
 
 // LDraw 4 = Red(BL 5), 1 = Blue(BL 7), 71 = Light Bluish Gray(BL 86), 0 = Black(BL 11)
 const cat: Catalog = {
@@ -55,11 +54,10 @@ describe('savings (S3)', () => {
     expect([used.look, used.to.condition]).toEqual(['same', 'U']);
   });
 
-  it('orders by saving, shows the top N and puts the rest behind "see all" (N is configured, not hard-coded)', () => {
+  it('orders every offered suggestion by saving (the screen shows them all in one scrolling list)', () => {
     const v = savingsOf(base(), m, []);
     const offered = v.proposals.filter((p) => p.status === 'offered');
     expect(offered.map((p) => p.saving)).toEqual([...offered.map((p) => p.saving)].sort((a, b) => b! - a!));
-    expect(v.shown).toEqual(offered.slice(0, SAVINGS.topShown).map((p) => p.id));
   });
 
   it('applies in steps and undoing the last one goes back to the middle amount (T13); the combined number is a real recompute', () => {
@@ -72,7 +70,8 @@ describe('savings (S3)', () => {
     const s1 = find(two, 'colour', '3001').saving!; const s2 = find(two, 'condition', '3023').saving!;
     expect(Math.round((costOf(v0.plan) - costOf(two.plan)) * 100) / 100).toBe(Math.round((s1 + s2) * 100) / 100);
     expect(v0.combined).not.toBeNull();
-    const all = v0.shown.map((id) => changeOf(v0.proposals.find((p) => p.id === id)!, v0));
+    const all = v0.proposals.filter((p) => p.status === 'offered').map((p) => changeOf(p, v0));
+    expect(v0.combined!.count).toBe(all.length);
     expect(v0.combined!.saving).toBe(Math.round((costOf(v0.plan) - costOf(savingsOf(base(), m, all).plan)) * 100) / 100);
     // 원본 조건으로 돌아가기 = 모든 변경을 거둔다
     expect(costOf(savingsOf(base(), m, []).plan)).toBe(costOf(v0.plan));
@@ -104,11 +103,10 @@ describe('savings (S3)', () => {
     expect(v0.proposals.length).toBeGreaterThan(1);
   });
 
-  it('keeps the original when asked, but still lists it under "see all" as kept', () => {
+  it('keeps the original when asked, and still lists it as kept (not offered, not applied)', () => {
     const v0 = savingsOf(base(), m, []); const used = find(v0, 'condition', '3023');
     const v = savingsOf(base(), m, [], { kept: [used.id] });
     expect(v.proposals.find((p) => p.id === used.id)!.status).toBe('kept');
-    expect(v.shown).not.toContain(used.id);
   });
 
   it('says "comparable kinds" instead of a total when a quantity is not confirmed, and hides the ratio', () => {
@@ -142,7 +140,6 @@ describe('savings (S3)', () => {
     const applied = v.proposals.filter((p) => p.status === 'applied');
     expect(applied.map((p) => p.kind).sort()).toEqual(['colour', 'condition']);
     expect(applied.every((p) => p.saving !== null && p.saving < 0)).toBe(true);
-    expect(v.shown).toEqual(expect.arrayContaining(applied.map((p) => p.id)));
     // 카드의 금액을 승인 순서대로 쌓은 차이가 실제 총액 차이다 (한 쪽만 거두면 그 카드의 금액만큼 달라진다)
     const cond = applied.find((p) => p.kind === 'condition')!;
     expect(v.plan.totals.cost! - savingsOf(base(), moved, [a]).plan.totals.cost!).toBeCloseTo(-cond.saving!, 2);
