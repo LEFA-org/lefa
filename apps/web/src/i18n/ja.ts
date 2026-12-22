@@ -224,3 +224,4 @@ import { mediaTplPreview } from './ja/media-tplpreview'; Object.assign(ja, media
 import { studioFeed } from './ja/studio-feed'; Object.assign(ja, studioFeed); // 作品エディター「記録・投稿」タブ (work-feed)
 import { mediaSeq } from './ja/media-seq'; Object.assign(ja, mediaSeq); // Media Lab 組み立てシーケンスモジュール (種類の名前 · 設定のラベル · 選択肢)
 import { mediaTplseq } from './ja/media-tplseq'; Object.assign(ja, mediaTplseq); // Media Lab Exploded Assembly · Dynamic Assembly (이름 · 구간 · 장면 이름) · 장면 속성 조립 방식 · 분해 거리
+import { studioPostPhotos } from './ja/studio-post-photos'; Object.assign(ja, studioPostPhotos); // 作品エディター 写真タブ: 記録・投稿に付いた写真

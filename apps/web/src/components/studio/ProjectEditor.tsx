@@ -96,13 +96,15 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
 /** 사진·3D 탭의 구역 (D31): 사진 = 표지 · 갤러리 · 사진 동작 / 3D 모델 = 뷰어 · 촬영 · 방문자용 3D 표시 · 모델 파일. 한 구역 = 한 대상 */
 export type ShowcaseSection = 'photos' | 'model';
 
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, shelf = null, section, onSection }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, afterPhotos = null, shelf = null, section, onSection }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
   /** 사진 구역 아래 3D 모델 안내 카드의 한 줄 (예: '모델에서 찍은 사진 3장 · …'). 없으면 모델 상태만 */
   modelNote?: string | null;
   /** Photo Mode: 3D 모델 구역의 '촬영한 사진' 선반 (꺼져 있으면 없다) */
   shelf?: ReactNode;
+  /** 사진 구역의 맨 아래에 이어 붙는 것 (읽기 전용 모음) */
+  afterPhotos?: ReactNode;
   /** 보고 있는 구역과 바꾸는 함수 (주소 ?section=) */
   section: ShowcaseSection; onSection: (s: ShowcaseSection) => void;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
@@ -266,18 +268,6 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
     </div>
   ) : null;
 
-  // 어느 구역에서나 보이는 표지 (누르면 사진 구역의 표지로)
-  const cover = coverId ? shown.find((m) => m.id === coverId) ?? null : null; const coverAt = cover ? shown.indexOf(cover) : -1;
-  const goCover = () => { if (cover) setChosen(cover.id); onSection('photos'); };
-  const nav = (
-    <div className="lf-sc__nav">
-      <button type="button" className="lf-sc__coverpill" onClick={goCover} data-testid="sc-cover-pill" aria-label={cover ? t('Cover: {name}', { name: name(cover, coverAt) }) : t('No cover yet')}>
-        <span className="lf-thumb lf-sc__coverthumb">{cover ? (kindOf(cover) === 'video' && cover.poster ? <img src={cover.poster} alt="" /> : <img src={cover.url} alt="" />) : <Star size={14} aria-hidden />}</span>
-        <span className="lf-caption">{t('Cover')}</span><b>{cover ? name(cover, coverAt) : t('None yet')}</b>
-      </button>
-    </div>
-  );
-
   const list3d = model ? (
     <div className="lf-sc__bridge lf-row" style={{ gap: 12 }}>
       <span className="lf-thumb lf-sc__thumb lf-sc__thumb--model"><Box size={20} aria-hidden /></span>
@@ -404,8 +394,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
 
   return (<>
     <div className="lf-sc" data-section={section} hidden={!!touched}>
-      {nav}
-      {section === 'photos' ? photosView : modelView}
+      {section === 'photos' ? <>{photosView}{afterPhotos}</> : modelView}
       {/* 방문자용 3D 표시는 폼 칸이 있어 늘 그려 두고 3D 모델 구역에서만 보인다 */}
       <div hidden={section !== 'model' || !model} className="lf-sc__side">{modelSide}</div>
       {addPhotos}
