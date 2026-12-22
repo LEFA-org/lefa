@@ -6,14 +6,12 @@
 //
 // family: showcase = 사진만인 프로젝트의 기본 템플릿 · director = 디렉터 레시피(모델 필수) · photo = 사진으로 시작 · engine = 전용 장면 엔진 3D 템플릿(모델 필수, 디렉터 레시피가 아니다 — 템플릿 개편의 새 3D 템플릿)
 // 목록 노출 순서 = 아래 배열 순서 (갤러리 · 공개 화면 · 프로젝트 열 표가 모두 이것을 따른다 — 순서표는 이 한 곳):
-//   1 Cinematic Assembly · (2 Exploded Assembly · 3 Dynamic Assembly: P1 — 이 두 자리에 한 줄씩 끼운다) · 4 Cinematic Showcase · 5 그 밖의 템플릿
-// 설명서 홍보 둘(instructions-promo-light · instructions-promo)은 Cinematic Assembly로 대체했다 (template-aliases RETIRED).
+//   1 Cinematic Showcase · 2 그 밖의 템플릿 (Cinematic Assembly는 지웠다 — 2026-12-22, template-aliases RETIRED)
+// 설명서 홍보 둘(instructions-promo-light · instructions-promo)도 지웠다 (template-aliases RETIRED).
 export type TemplateFamily = 'showcase' | 'director' | 'photo' | 'engine';
 export type TemplateEntry = { readonly slug: string; readonly name: string; readonly purpose: 'showcase' | 'build' | 'instructions' | 'technical'; readonly family: TemplateFamily; readonly v3?: true };
 
 export const TEMPLATE_REGISTRY = [
-  // 3D 모델 프로젝트의 기본 템플릿 (media-project-config DEFAULT_MODEL_TEMPLATE). V3 플래그와 상관없이 목록에 나온다 (listed 기본값)
-  { slug: 'cinematic-assembly', name: 'Cinematic Assembly', purpose: 'build', family: 'engine' },
   { slug: 'cinematic-reveal', name: 'Cinematic Showcase', purpose: 'showcase', family: 'showcase' },
   { slug: 'hero-reveal', name: 'Model Tour', purpose: 'showcase', family: 'director' },
   { slug: 'assembly-preview', name: 'Assembly Preview', purpose: 'build', family: 'director' },

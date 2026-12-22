@@ -28,7 +28,6 @@ export function MediaLabIntroV2({ templates, limits, hasSamples }: { templates: 
         <div className="lf-mlp__stack" aria-hidden>
           {shot('cinematic-reveal', 'tall') && <img className="lf-mlp__tall" src={shot('cinematic-reveal', 'tall')!} alt="" width={540} height={960} />}
           {shot('assembly-preview', 'card') && <img src={shot('assembly-preview', 'card')!} alt="" width={540} height={675} />}
-          {shot('cinematic-assembly', 'card') && <img src={shot('cinematic-assembly', 'card')!} alt="" width={540} height={675} />}
         </div>
       </section>
 

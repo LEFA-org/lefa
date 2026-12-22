@@ -20,7 +20,6 @@ import { retouchProblems, type Retouch } from './retouch';
 import { postProblems, type Post } from './post';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
 import { validCameraPath, type CameraPath } from './camera-path-data';
-import { CAS_CAMERA_LEVELS, CAS_SPOTLIGHT_LEVELS, type CasCameraLevel, type CasSpotlightLevel } from '../media-cinematic-assembly-config';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
@@ -470,7 +469,7 @@ export type ProjectDirection = {
   /** Mood(분위기 — 배경 · 조명 · 따뜻함만 바꾼다. 글자 · 카메라 · 리듬은 Style 몫). 이름이 atmosphere인 것은 mood가 style.ts MOOD_SCENES의 다른 뜻과 겹쳐서 */
   atmosphere?: AtmosphereSlug;
   /** Motion: Feel(Calm · Balanced · Bold — Style의 카메라 값 위에 곱하는 배율)과 템플릿별 Variant(그 템플릿이 정한 목록 안의 이름) */
-  motion?: { feel?: FeelSlug; variant?: string; /** Cinematic Assembly의 선택 (사람이 고른 값만): 하이라이트 세기 · 카메라 거리 */ spotlight?: CasSpotlightLevel; camera?: CasCameraLevel };
+  motion?: { feel?: FeelSlug; variant?: string };
   /** 이벤트 효과음(합성): 켬 · 끔과 음량(0..1, 없으면 설정 기본) */
   sfx?: { on: boolean; volume?: number };
   /**
@@ -896,8 +895,6 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
     if (d.atmosphere !== undefined) c.oneOf('direction.atmosphere', d.atmosphere, ATMOSPHERE_SLUGS);
     if (d.motion !== undefined && c.obj('direction.motion', d.motion)) {
       if (d.motion.feel !== undefined) c.oneOf('direction.motion.feel', d.motion.feel, FEEL_SLUGS);
-      if (d.motion.spotlight !== undefined) c.oneOf('direction.motion.spotlight', d.motion.spotlight, CAS_SPOTLIGHT_LEVELS);
-      if (d.motion.camera !== undefined) c.oneOf('direction.motion.camera', d.motion.camera, CAS_CAMERA_LEVELS);
       const v = d.motion.variant;
       if (v !== undefined && !(typeof v === 'string' && v.length <= TEMPLATE_V3_CONFIG.variant.maxLength && TEMPLATE_V3_CONFIG.variant.pattern.test(v))) c.err('direction.motion.variant', 'type', 'expected a variant name');
     }

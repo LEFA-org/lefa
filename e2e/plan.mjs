@@ -189,7 +189,5 @@ ORDER.push('212-parts-savings-d38'); Object.assign(NEEDS, { '212-parts-savings-d
 ORDER.push('213-media-bgphoto'); Object.assign(NEEDS, { '213-media-bgphoto': [] });
 // Media Lab 영상 길이 (Auto · 목표 · Manual): 마법사에 길이 칩 없음 · Length 칩이 길이를 바꾸고 snapshot.length에 저장 · 직접 입력 · Full Build · 손으로 고치면 Manual · 내보내기는 90초를 막지 않고 큰 값에서 안내 · axe · 390px · 44px (자기 계정을 만든다)
 ORDER.push('214-media-length'); Object.assign(NEEDS, { '214-media-length': [] });
-// Cinematic Assembly의 실제 화면: 하이라이트된 부품에 외곽선이 없는 cinematic look(어두운 배경 · 배경 사진 위)이고 프레임 8장 + 사진 위 3장을 E2E_FRAMES 폴더에 남긴다 (사람이 눈으로 본다)
-ORDER.push('215-media-cas-frames'); Object.assign(NEEDS, { '215-media-cas-frames': [] });
 // Media Lab 템플릿 반복 미리보기 (고르기 전에 보는 짧은 반복 재생): 로그아웃 공개 목록 · 상세에서 샘플 모델로 실제 프레임이 움직이고(두 시점 화소 차이) · 보이는 카드만 · 동시에 둘까지 · WebGL 컨텍스트 상한 · 멈춤 · 재생 · 탭 숨김 · 움직임 줄이기(재생 단추 한 바퀴) · 그리지 못하면 정지 그림 · axe 라이트 · 다크 · 390px · 44px
 ORDER.push('216-media-tplpreview'); Object.assign(NEEDS, { '216-media-tplpreview': [] });

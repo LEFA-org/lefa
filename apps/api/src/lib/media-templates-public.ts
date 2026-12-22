@@ -12,7 +12,7 @@ export const publicTemplates = (o: { v3: boolean } = { v3: mediaTemplatesV3On() 
 export const MEDIA_TEMPLATES = publicTemplates({ v3: false });
 export type { MediaTemplate };
 export type MediaTemplatePurpose = MediaTemplate['purpose'];
-// 'technical'은 템플릿 통합(A)으로, 'instructions'는 옛 Instructions Promo가 Cinematic Assembly(build)로 옮겨 가 그 목적의 템플릿이 없어 거르는 칩에서 뺐다 (옛 ?purpose=technical · instructions는 전체 목록)
+// 'technical'은 템플릿 통합(A)으로, 'instructions'는 옛 Instructions Promo가 쇼케이스로 옮겨 가 그 목적의 템플릿이 없어 거르는 칩에서 뺐다 (옛 ?purpose=technical · instructions는 전체 목록)
 export const MEDIA_TEMPLATE_PURPOSES: readonly MediaTemplatePurpose[] = ['showcase', 'build'];
 /** 공개 상세: 목록에 보이는 템플릿만 (플래그 꺼짐 + 새 템플릿 · 목록에서 뺀 것 · 사진 템플릿은 null — 404) */
 export const mediaTemplate = (slug: string | undefined) => { const t = slug ? findTemplate(slug) ?? null : null; return t && publicTemplates().some((x) => x.slug === t.slug) ? t : null; };

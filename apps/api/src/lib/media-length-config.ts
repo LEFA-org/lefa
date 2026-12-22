@@ -2,8 +2,6 @@
 // 영상 길이의 위쪽 끝은 여기 한 곳이다: 장면 그래프(SCENE_LIMITS.maxTotalSeconds), 내보내기(EXPORT_LIMITS.maxSeconds), 엔딩 카드가 붙는 본편 한도가 모두 이 값에서 나온다 — 어긋날 수 없다.
 // 값은 사람이 정하지 않은 임시값이다 (TBD). 렌더는 사용자의 브라우저가 한다 — 한도는 서버 비용이 아니라 기기 · 파일 크기 문제라서, 길어질 때의 안내는 내보내기 화면이 한다.
 
-import { CAS_SLUG } from './media-cinematic-assembly-config';
-
 export const LENGTH_CONFIG = {
   placeholder: true,
   /** 영상 전체의 최대 길이 (초). 장면 그래프 · 내보내기가 같이 읽는다. TBD (60 → 180) */
@@ -27,7 +25,7 @@ export const LENGTH_CUSTOM_MAX_SECONDS: number = LENGTH_CONFIG.maxTotalSeconds -
  * 산식을 만든 템플릿(조립 템플릿)이 자기 slug를 여기에 더한다
  */
 // 산식이 있는 템플릿은 목표 길이를 배속이 아니라 구성(그룹화 · 동시 조립 · 컷 수)으로 맞춘다. 산식이 없는 기존 템플릿은 장면을 균일하게 늘이고 줄인다 (임시).
-export const AUTO_FORMULA_TEMPLATES: readonly string[] = [CAS_SLUG]; // Cinematic Assembly: 모델의 조립 단위 수 · 중요도로 길이를 정한다 (media-scene/cinematic-assembly casLengths)
+export const AUTO_FORMULA_TEMPLATES: readonly string[] = []; // 지금은 산식을 가진 템플릿이 없다 (Cinematic Assembly를 지웠다 — 2026-12-22). P1의 조립 템플릿이 자기 slug를 더한다
 
 /** 영상 길이 설정 — ProjectSnapshot.length. 없으면 Auto와 같이 읽되 옛 프로젝트의 장면 길이는 건드리지 않는다 */
 export const LENGTH_MODES = ['auto', 'target', 'manual'] as const;

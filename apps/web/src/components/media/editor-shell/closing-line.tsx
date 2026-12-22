@@ -51,7 +51,7 @@ export function ClosingLine({ sh }: { sh: Shell }) {
   }, [sh.closingAsk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const message = (() => {
-    if (state === 'none') return { icon: <Info size={16} aria-hidden />, text: t('This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.', { template: t('Cinematic Assembly') }) };
+    if (state === 'none') return { icon: <Info size={16} aria-hidden />, text: t('This template has no ending card, so there is no closing line. Pick {template} or another template with an ending.', { template: t('Cinematic Showcase') }) };
     if (state === 'over') return { icon: <CircleAlert size={16} aria-hidden />, text: st.chars - st.max === 1 ? t('1 character too many. Shorten it to {max} or fewer.', { max: st.max }) : t('{n} characters too many. Shorten it to {max} or fewer.', { n: st.chars - st.max, max: st.max }) };
     // 설계 TPL04b: 링크가 들어 있으면 "마지막 글"이라는 것까지, 내가 쓴 글만이면 안전영역 한 줄만
     if (state === 'fits') return { icon: <CircleCheck size={16} aria-hidden />, text: link === 'added' ? `${lineWord(st.lines)} ${t('This is the last line of the video.')}` : lineWord(st.lines) };

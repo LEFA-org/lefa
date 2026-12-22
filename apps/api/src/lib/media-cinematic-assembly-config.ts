@@ -1,39 +1,13 @@
-// Cinematic Assembly (slug cinematic-assembly)의 고정값. 숫자는 모두 TBD(사람이 정하지 않은 임시값, 눈으로 맞출 것) — 로직 · 컴포넌트에 박지 않고 여기에만 둔다.
-// 장면 엔진(media-scene/cinematic-assembly · assembly-sequence)과 화면이 같이 읽으니 의존성이 없는 파일로 둔다 (media-scene 값 import 금지 — 타입만)
-import type { LightingPreset, MediaBackground } from './media-scene/schema';
+// 조립 시퀀스(assembly-sequence/sequential)와 카메라 구도(camera-shots)가 읽는 고정값. 숫자는 모두 TBD(사람이 정하지 않은 임시값, 눈으로 맞출 것) — 로직에 박지 않고 여기에만 둔다.
+// 이름이 CAS인 것은 Cinematic Assembly 템플릿(2026-12-22에 코드까지 지움)이 처음 쓴 값이라서다 — 템플릿 없이 남은 이름이고, P1(조립 템플릿 통합) 뒤에 이름을 바꾼다.
+// 장면 엔진과 화면이 같이 읽으니 의존성이 없는 파일로 둔다 (media-scene 값 import 금지 — 타입만)
 
-/** 등록부 · 갤러리 · 점검이 같이 읽는 템플릿 이름 (template-registry와 같아야 한다 — media-tplmerge 테스트가 본다) */
-export const CAS_SLUG = 'cinematic-assembly' as const;
-
-/** 하이라이트 세기 (Make it yours: 약 · 보통 · 강 — direction.motion.feel처럼 사람이 고른 값만 저장하고, 기본은 저장하지 않는다) */
+/** 하이라이트 세기 (soft · normal · strong): 시퀀스가 읽는다 — 값마다 spotlight.strength가 있다 */
 export const CAS_SPOTLIGHT_LEVELS = ['soft', 'normal', 'strong'] as const;
 export type CasSpotlightLevel = (typeof CAS_SPOTLIGHT_LEVELS)[number];
-export const CAS_DEFAULT_SPOTLIGHT: CasSpotlightLevel = 'normal';
-export const isCasSpotlightLevel = (v: unknown): v is CasSpotlightLevel => (CAS_SPOTLIGHT_LEVELS as readonly unknown[]).includes(v);
-/** 카메라 거리 (Make it yours: 보통 · 가까이) */
-export const CAS_CAMERA_LEVELS = ['normal', 'close'] as const;
-export type CasCameraLevel = (typeof CAS_CAMERA_LEVELS)[number];
-export const CAS_DEFAULT_CAMERA: CasCameraLevel = 'normal';
-export const isCasCameraLevel = (v: unknown): v is CasCameraLevel => (CAS_CAMERA_LEVELS as readonly unknown[]).includes(v);
 
 export const CAS_CONFIG = {
-  /** 밝은 스튜디오 배경 (MEDIA_BACKGROUNDS 안에서 — 사진 배경은 Environment 필드가 얹는다) · 빛 · 가장자리 비네트. 어두운 배경(studio_dark) + 극적 조명은 부품이 칙칙해 보여 밝은 배경 + 스튜디오 3점 조명으로 바꿨다 (2026-12-22 프레임 비교) */
-  background: 'studio_light' as MediaBackground,
-  lighting: { preset: 'studio-3-point' as LightingPreset, intensity: 1, azimuthDeg: 40 },
-  post: { vignette: 0.3 },
-  /** 빛이 천천히 쓸고 간다 (방위 도): 조립 구간 · 공개 구간 */
-  lightSweep: { assembly: [28, 56] as [number, number], reveal: [56, 22] as [number, number], warmth: 0.12 },
   fov: 32,
-  /** 9:16 글자 없는 장면(Hook · Assembly)의 모델 자리 (화면 비율 0..1): 안전영역의 아래 UI 띠(35%)를 일부 써서 위로 쏠리지 않게 가운데에 (화면 밖으로는 나가지 않는다 — 점검 model_clipped). TBD */
-  region916: { x: 0.04, y: 0.14, w: 0.92, h: 0.64 },
-  /**
-   * 길이 (초). card = 갤러리 카드에 적는 길이(실제는 모델이 정한다). hook = 완성 모델의 특징 부분 매크로 · reveal = 물러나며 완성 모델을 공개하고 엔딩 카드가 얹히는 곳 (엔딩 카드 목표 길이 이상).
-   * 자동(auto) 길이의 조립 구간 = base + 조립 단위(그룹) 수 × perGroup, [min, max]로 자른다. 전체 상한은 SCENE_LIMITS.maxTotalSeconds를 읽는다 (여기에 적지 않는다)
-   */
-  seconds: { card: 24, hook: 1.8, reveal: 4.2 },
-  auto: { assemblyBase: 6, perGroup: 2.0, assemblyMin: 8, assemblyMax: 36 },
-  /** 목표 길이를 줄여 맞출 때 장면 구간(hook · reveal)이 가져갈 수 있는 가장 작은 비율 (조립 구간이 이보다 적게 남지 않게) */
-  targetFloor: { hookShare: 0.05, revealShare: 0.14 },
   /**
    * 조립 단위(그룹): 카메라 구도의 단위이고 박자의 단위다. 순서는 늘 이미 정해진 순서(사람 지정 → 실제 Step → 서브모델 → 공간 추정)이고 이웃한 부품끼리만 묶는다.
    * max = 그룹 수 상한 (fullBuild는 쓰지 않는다) · minSeconds = 그룹 하나가 가질 가장 짧은 시간 · spatial = 단계 · 서브모델이 없는 모델을 위쪽에서부터 몇 칸으로 나눌지(위쪽 한도)
@@ -64,9 +38,4 @@ export const CAS_CONFIG = {
     /** 구도의 방위는 영상 처음 → 끝에서 이 각(영웅 방위 기준, 도)을 천천히 지나간다: 카메라가 모델 둘레를 한 번에 돌지 않고 조금씩 옮겨 간다 · 목표 방위에서 벗어난 만큼의 감점(도당) · 높이가 크게 바뀌는 것의 감점(도당) */
     yawSweepDeg: [-50, 85] as [number, number], yawTargetPenalty: 0.02, elevJumpPenalty: 0.012,
   },
-  /** 초점 (Focus Pull): 조리개 0..1 · 초점은 지금 조립 중인 구도의 가운데로 옮겨 간다 */
-  lens: { aperture: 0.55 },
-  /** Hook(완성 모델의 특징 부분 매크로) · Reveal(물러나며 완성 모델 3/4 공개)의 카메라 */
-  hook: { fill: 0.55, push: 0.14, turnDeg: 18, elevationDeg: 14 },
-  reveal: { fill: 0.80, elevationFrom: 12, elevationTo: 18, turnDeg: -30, pullFill: 0.74 },
 };
