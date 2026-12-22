@@ -7,7 +7,7 @@ export type TemplatePreviewModel = { revisionId: string; title: string; creator:
 
 /** 메모리에 두는 시간(ms) — TBD. 환경 변수 TPLPREVIEW_CACHE_MS로 바꾼다 (E2E는 0: 샘플을 숨기는 시나리오가 바로 보이게) */
 export const TPLPREVIEW_SERVER_CONFIG = { cacheMs: 20_000 } as const;
-const cacheMs = () => { const v = Number(process.env.TPLPREVIEW_CACHE_MS); return Number.isFinite(v) && process.env.TPLPREVIEW_CACHE_MS !== undefined && process.env.TPLPREVIEW_CACHE_MS !== '' ? v : TPLPREVIEW_SERVER_CONFIG.cacheMs; };
+const cacheMs = () => { if (process.env.VITEST) return 0; /* 테스트는 샘플을 바꾸고 바로 본다 */ const v = Number(process.env.TPLPREVIEW_CACHE_MS); return Number.isFinite(v) && process.env.TPLPREVIEW_CACHE_MS !== undefined && process.env.TPLPREVIEW_CACHE_MS !== '' ? v : TPLPREVIEW_SERVER_CONFIG.cacheMs; };
 let memo: { at: number; value: TemplatePreviewModel | null } | null = null;
 /** 테스트 · 샘플을 바꾼 직후 */
 export const clearTemplatePreviewCache = () => { memo = null; };

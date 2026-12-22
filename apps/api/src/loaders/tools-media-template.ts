@@ -1,3 +1,4 @@
+import { hasSamples } from '@api/lib/media-jobs';
 import { templatePreviewModel } from '@api/lib/media-tplpreview';
 import { mediaV2On } from '@api/lib/media-v2';
 import { mediaTemplate, movedTemplate } from '@api/lib/media-templates-public';
@@ -13,6 +14,7 @@ export async function load({ params }: LoadArgs) {
   if (moved) redirect(`/tools/media/templates/${moved}`, { permanent: true });
   const template = mediaTemplate(params.slug);
   if (!template) notFound();
-  const preview = await templatePreviewModel(); // 샘플이 하나라도 있는지(hasSamples)도 이 값으로 — 같은 조건(SAMPLE_FROM)이라 질의는 한 번
-  return { template, hasSamples: preview !== null, preview };
+  // 샘플이 있는지(버튼을 보일지)는 늘 실제 질의 (싼 질의 — 캐시하지 않는다). 무거운 미리보기 데이터만 짧게 캐시
+  const [has, preview] = await Promise.all([hasSamples(), templatePreviewModel()]);
+  return { template, hasSamples: has, preview };
 }
