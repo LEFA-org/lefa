@@ -20,6 +20,8 @@ import {
   type Bounds, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type ModelInstanceInfo, type PastTemplateSlug, type ProjectSnapshot, type TourOptions, type Vec3,
 } from '../src/lib/media-scene';
 import { gridModel, placedHull } from './media-scene-fixture';
+import { showcaseShotsOf } from '../src/lib/media-scene/evaluate';
+import { followsAssembly } from '../src/lib/media-scene/showcase-follow';
 
 const FPS = 30;
 const MEDIA_SIZE = MEDIA_CONFIG.image.size;
@@ -117,6 +119,8 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
       // 조립 컷(턴테이블 · build-step)은 지금까지 놓인 부품에 맞춘다 (build-follow) — 모델 전체가 아니라 그 부품이 화면 안이다
       const placed = k.model ? placedHull(s, sc, Math.round((i / 5) * (sc.durationFrames - 1)), k.model) : null;
       if (placed === 'nothing') continue;
+      // 쇼케이스의 조립(Build) 컷은 지금 놓이는 부품에 다가간다 (showcase-follow) — 모델 전체가 아니라 놓이는 부품이 화면 안인 것을 test/media-showcase-follow가 지킨다
+      if (k.model && followsAssembly(s.templateSlug, sc) && showcaseShotsOf(s, sc, b)) continue;
       if (!boxInView(fs.camera, placed ?? target, s.aspect, fs.camera.near).inView) { out.push(`${tag}: ${focus ? 'detail' : 'model'} cut off at ${i}`); break; }
     }
   }

@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHECK_CONFIG, DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { sceneArc, turntableArc } from '../src/lib/media-scene/camera-arc';
+import { showcaseShotsOf } from '../src/lib/media-scene/evaluate';
+import { followsAssembly } from '../src/lib/media-scene/showcase-follow';
 import { cameraAzimuth, lightShiftDeg } from '../src/lib/media-scene/light-follow';
 import {
   DARK_BACKGROUNDS, buildProjectFromTemplate, evaluate, floorShadowOf, isDarkBackground, fitToBox, heroAzimuth, lightRig, modelInfoOf, safeZoneRect, viewDir, sortedScenes, validateSnapshot, withSilhouette,
@@ -83,7 +85,7 @@ describe('카메라 호 (camera-arc)', () => {
   it('쇼케이스(cinematic-reveal)의 orbit 장면: 양 끝 고도는 템플릿이 정한 값, 가운데는 호만큼 높고, 거리는 호가 없을 때(템플릿 없음)와 견줘 거의 가까워지지 않고(고도가 달라 맞춤 거리가 조금 다르다) 멀리서 다가온다', () => {
     for (const [name, model] of MODELS) {
       const s = build('cinematic-reveal', model); const plain = { ...s, templateSlug: null };
-      for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset === 'orbit' && !x.animationTracks.some((a) => a.kind === 'explode'))) {
+      for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset === 'orbit' && !x.animationTracks.some((a) => a.kind === 'explode') && !(followsAssembly(s.templateSlug, x) && showcaseShotsOf(s, x, model.bounds)))) { // (부품이 있는 모델의 Build 컷은 따라가는 카메라 — test/media-showcase-follow)
         const base = sc.cameraTrack.options.elevationDeg; const f0 = sc.startFrame, f1 = sc.startFrame + sc.durationFrames - 1, mid = sc.startFrame + Math.floor(sc.durationFrames / 2);
         const a = look(s, f0, model), m = look(s, mid, model), b = look(s, f1, model);
         expect(a.el, `${name} ${sc.name} start`).toBeCloseTo(base, 0); expect(b.el, `${name} ${sc.name} end`).toBeCloseTo(base, 0);

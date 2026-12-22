@@ -12,7 +12,7 @@ import { heroAzimuth } from './direction';
 import { groupRotationOf, rotationAxisVector, type GroupRotation } from './group-rotation';
 import {
   sortedScenes, type AnimationTrack, type Bounds, type CameraPose, type Clip, type Environment, type Keyframe, type ProjectSnapshot, type Quat,
-  type Scene, type SceneKind, type TextStyle, type TransitionType, type TransitionKind, type TransitionDir, type Vec3, type Box, type AnimationOrder,
+  type CameraShot, type Scene, type SceneKind, type TextStyle, type TransitionType, type TransitionKind, type TransitionDir, type Vec3, type Box, type AnimationOrder,
 } from './schema';
 import { defaultFormat, projectModelBounds, resolveText, safeZoneRect, sizedWork, type TextFormatter } from './text';
 import { clipMutedNow, clipRateOf, mediaClipOf, mediaSourceFrame } from './media-clip';
@@ -27,6 +27,7 @@ import { transitionChoiceOf, transitionDirOf } from './transition';
 import { keyFactorAt, type SecondsKey } from './gain-keys';
 import { buildFollow, dioramaRegion, isBuildScene } from './build-follow';
 import { shotKeyframes } from './camera-shots';
+import { followsAssembly, showcaseFollowPlan, type ArrivalItem, type ShowcaseFollowPlan } from './showcase-follow';
 import { liftOffCredit } from './credit';
 import type { Retouch } from './retouch';
 import { framePost, isNeutralPost, type FramePost } from './post';
@@ -645,13 +646,14 @@ const buildId = (b: object) => { let n = buildIds.get(b); if (n === undefined) {
 export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
   const r = framing.region, fb = framing.fitBounds;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg},${framing.shadow.heroDeg ?? ''}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}|${framing.arc ?? ''}`;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg},${framing.shadow.heroDeg ?? ''}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}|${framing.arc ?? ''}|${framing.shots ? buildId(framing.shots) : ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
   if (!ks) {
     const o = scene.cameraTrack.options;
     // 구도 계획이 있으면 그 구도들을 잇는 경로 (Cinematic Assembly — camera-shots), 없으면 프리셋 (예전 장면은 이 줄이 아무 일도 안 한다)
-    ks = o.shots?.length ? shotKeyframes(o.shots, bounds, aspect, scene.durationFrames, o.fov, framing) : cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, o, framing);
+    const plan = o.shots?.length ? o.shots : framing.shots?.length ? framing.shots : null; // 사람이 둔 구도 계획이 먼저, 없으면 쇼케이스가 계산한 따라가기 구도
+    ks = plan ? shotKeyframes(plan, bounds, aspect, scene.durationFrames, o.fov, framing) : cameraPresetKeyframes(scene.cameraTrack.preset, bounds, aspect, scene.durationFrames, o, framing);
     m.set(key, ks);
   }
   return ks;
@@ -686,7 +688,34 @@ export function cameraFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: B
   const f = modelFraming(snapshot, scene, bounds);
   // 조립 컷: 지금까지 놓인 부품에 맞춰 서서히 물러난다 (build-follow) — 놓인 부품을 알 수 있을 때(부품이 있는 모델 정보)만
   const b = f.turntable && isBuildScene(scene) ? buildFollowOf(snapshot, bounds)?.get(scene.id) : undefined;
-  return b ? { ...f, build: b } : f;
+  // 쇼케이스의 Build 장면: 지금 조립되는 부품을 따라가는 구도 (showcase-follow) — 사람이 만든 카메라(키프레임 · 경로)가 있으면 쓰지 않는다
+  const shots = !b && followsAssembly(snapshot.templateSlug, scene) ? showcaseShotsOf(snapshot, scene, bounds) : null;
+  return b ? { ...f, build: b } : shots ? { ...f, shots } : f;
+}
+
+/** 쇼케이스 따라가기 구도 (모델 · 조립 트랙 · 장면 길이 · 끝 자세마다 한 번 계산해 기억한다 — 프레임마다 · 비율마다 다시 풀지 않게). 모델 정보(부품)를 알 수 없으면 null = 예전 orbit 그대로 */
+const showcaseCache = new WeakMap<ModelInfo, WeakMap<readonly AnimationTrack[], Map<string, ShowcaseFollowPlan | null>>>();
+export const showcaseShotsOf = (snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraShot[] | null => showcasePlanOf(snapshot, scene, bounds)?.shots ?? null;
+export function showcasePlanOf(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): ShowcaseFollowPlan | null {
+  const model = modelOfBounds.get(bounds); if (!model) return null;
+  const sorted = sortedScenes(snapshot.scenes); const next = sorted[sorted.findIndex((x) => x.id === scene.id) + 1];
+  const no = next && next.kind === 'model' && next.cameraTrack.preset === 'orbit' ? next.cameraTrack.options : null;
+  const o = scene.cameraTrack.options;
+  const end = { yawDeg: heroAzimuth(snapshot) + (no?.yawOffsetDeg ?? 0), elevationDeg: no?.elevationDeg ?? 12, fill: no?.fill ?? DIRECTION_CONFIG.fill.target };
+  const key = `${snapshot.fps}|${scene.durationFrames}|${o.elevationDeg}|${end.yawDeg}|${end.elevationDeg}|${end.fill}`;
+  let byTracks = showcaseCache.get(model); if (!byTracks) { byTracks = new WeakMap(); showcaseCache.set(model, byTracks); }
+  let m = byTracks.get(scene.animationTracks); if (!m) { m = new Map(); byTracks.set(scene.animationTracks, m); }
+  if (m.has(key)) return m.get(key)!;
+  const items: ArrivalItem[] = []; let flightMm = 0;
+  for (const a of scene.animationTracks) {
+    if (a.kind !== 'assemble') continue;
+    flightMm = Math.max(flightMm, travelMm(a, model.bounds));
+    const span = Math.max(0, a.durationFrames - 1);
+    for (const sl of assemblySlots(planFor(model, a), a)) items.push({ ids: sl.ids, start: a.startFrame + sl.start * span, arrive: a.startFrame + (sl.start + sl.fall) * span });
+  }
+  const plan = showcaseFollowPlan({ model, fps: snapshot.fps, durationFrames: scene.durationFrames, items, flightMm, elevationDeg: o.elevationDeg, endView: end });
+  m.set(key, plan);
+  return plan;
 }
 
 /** 조립 컷 따라가기 (스냅샷 · 상자마다 한 번 계산해 기억한다 — 프레임마다 부르는 평가가 다시 재지 않게) */
