@@ -63,27 +63,35 @@ export default {
       const chips = await p.locator('[data-testid^="tpl-chip-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid').replace('tpl-chip-', '')));
       // 칩은 템플릿이 있는 목적만이다: 설명서 홍보 둘을 Cinematic Assembly(빌드)로 대체해 Instructions 칩은 없다
       expect(chips.includes('showcase') && chips.includes('build') && !chips.includes('instructions'), `purpose chips are wrong (want showcase + build, no instructions): ${chips}`);
-      expect(await sec3d.locator('[data-testid^="tpl-card-"]').first().getAttribute('data-testid') === 'tpl-card-cinematic-assembly' && await card(p, 'cinematic-assembly').locator('[data-testid^="tpl-recommended-"]').count() === 1, 'Cinematic Assembly is not the first, recommended card');
+      expect(await sec3d.locator('[data-testid^="tpl-card-"]:not([data-testid^="tpl-card-bar-"])').first().getAttribute('data-testid') === 'tpl-card-cinematic-assembly' && await card(p, 'cinematic-assembly').locator('[data-testid^="tpl-recommended-"]').count() === 1, 'Cinematic Assembly is not the first, recommended card');
       expect(await p.getByTestId('tpl-info-cinematic-reveal').count() === 1, 'the card has no details button');
       // 목적 칩은 3D 구역을 거른다 (다시 누르면 풀림)
-      const total = await sec3d.locator('[data-testid^="tpl-card-"]').count();
+      const total = await sec3d.locator('[data-testid^="tpl-card-"]:not([data-testid^="tpl-card-bar-"])').count();
       await p.getByTestId('tpl-chip-build').click();
-      const only = await sec3d.locator('[data-testid^="tpl-card-"]').count();
+      const only = await sec3d.locator('[data-testid^="tpl-card-"]:not([data-testid^="tpl-card-bar-"])').count();
       expect(only > 0 && only < total, `the Build chip did not filter the cards (${only} of ${total})`);
       await p.getByTestId('tpl-chip-build').click();
-      expect(await sec3d.locator('[data-testid^="tpl-card-"]').count() === total, 'the chip filter did not clear');
+      expect(await sec3d.locator('[data-testid^="tpl-card-"]:not([data-testid^="tpl-card-bar-"])').count() === total, 'the chip filter did not clear');
 
-      // 3. 움직이는 미리보기: 선택된 카드 한 장만 (프레임 바가 한 장뿐) → 다른 카드를 호버하면 그 카드만 → 떠나면 다시 선택 카드
+      // 3. 움직이는 미리보기: 선택된 카드 한 장만 (프레임 바가 한 장뿐 · 캔버스가 실제 프레임을 계속 그린다) → 다른 카드를 호버하면 그 카드만 → 떠나면 다시 선택 카드
       await p.getByTestId('tpl-card-bar-cinematic-reveal').waitFor({ timeout: 40000 });
       expect(await p.locator('[data-testid^="tpl-card-bar-"]').count() === 1, 'more than one card is moving');
-      const srcs = (slug) => card(p, slug).locator('img').first().getAttribute('src');
-      const seen = new Set(); for (let i = 0; i < 40 && seen.size < 3; i++) { seen.add(await srcs('cinematic-reveal')); await p.waitForTimeout(250); }
-      expect(seen.size >= 3, `the selected card did not move (${seen.size} different pictures)`);
+      // 움직임은 카드 위 캔버스(미리보기와 같은 evaluate()로 6~8초 구간을 계속 그린다)의 화소로 본다 — 0.4초마다 떠서 서로 다른 모습이 셋 이상
+      const looks = async (slug, tries = 20) => {
+        const shots = [];
+        for (let i = 0; i < tries && shots.length < 3; i++) {
+          const px = await card(p, slug).locator('canvas[data-tpl-loop]').evaluate((c) => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; const o = []; for (let k = 0; k < d.length; k += 44) o.push(d[k], d[k + 1], d[k + 2]); return o; });
+          const diff = (a, b) => a.reduce((n, v, k) => n + (Math.abs(v - b[k]) > 12 ? 1 : 0), 0);
+          if (shots.every((s) => diff(s, px) > 20)) shots.push(px);
+          await p.waitForTimeout(400);
+        }
+        return shots.length;
+      };
+      expect(await looks('cinematic-reveal') >= 3, 'the selected card did not move (fewer than 3 different pictures)');
       await card(p, 'cinematic-assembly').hover();
       await p.getByTestId('tpl-card-bar-cinematic-assembly').waitFor({ timeout: 60000 });
       expect(await p.locator('[data-testid^="tpl-card-bar-"]').count() === 1, 'two cards moved at once');
-      const seen2 = new Set(); for (let i = 0; i < 40 && seen2.size < 3; i++) { seen2.add(await srcs('cinematic-assembly')); await p.waitForTimeout(250); }
-      expect(seen2.size >= 3, `the hovered card did not move (${seen2.size} different pictures)`);
+      expect(await looks('cinematic-assembly') >= 3, 'the hovered card did not move (fewer than 3 different pictures)');
       await p.mouse.move(700, 500);
       await p.getByTestId('tpl-card-bar-cinematic-reveal').waitFor({ timeout: 10000 });
       expect(await p.getByTestId('tpl-card-bar-cinematic-assembly').count() === 0, 'a card kept moving after the pointer left');
