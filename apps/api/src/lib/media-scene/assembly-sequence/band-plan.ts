@@ -138,7 +138,7 @@ function mergeBands(bands: Part[][], n: number): Part[][] {
 /** 값(key)이 작은 순으로 띠를 만든다: 값의 범위를 count 등분(같은 두께)해 부품을 넣고 빈 띠는 뺀다 — 같은 값은 model 순서(idx)가 정한다 */
 export function slabsOf(parts: Part[], keyOf: (p: Part) => number, count: number): Part[][] {
   if (!parts.length) return [];
-  const keys = parts.map(keyOf); const lo = Math.min(...keys), hi = Math.max(...keys); const span = hi - lo;
+  const keys = parts.map(keyOf); const lo = keys.reduce((m, v) => Math.min(m, v), Infinity), hi = keys.reduce((m, v) => Math.max(m, v), -Infinity); const span = hi - lo;
   const n = Math.max(1, Math.round(count));
   const out: Part[][] = Array.from({ length: n }, () => []);
   parts.forEach((p, i) => { const k = span > 1e-9 ? Math.min(n - 1, Math.floor(((keys[i]! - lo) / span) * n)) : 0; out[k]!.push(p); });

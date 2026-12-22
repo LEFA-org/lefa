@@ -171,6 +171,8 @@ export function updateAnimation(snapshot: ProjectSnapshot, sceneId: string, id: 
   const a = sc.animationTracks.find((x) => x.id === id); if (!a) return fail('not-found');
   if (a.locked && patch.locked !== false) return fail('locked');
   const next: AnimationTrack = { ...a, ...patch };
+  // 방향을 고치면 맞춤 방향(directionVec)은 빠진다 — 남으면 evaluate가 그것을 먼저 읽어 화면의 방향 선택이 안 먹는다
+  if (patch.direction !== undefined && patch.directionVec === undefined) delete next.directionVec;
   // 사람이 거리를 정하면 그 거리 그대로 (템플릿이 둔 "모델 크기까지" 줄이기는 뺀다 — 화면의 숫자와 같게)
   if (patch.distanceStuds !== undefined && patch.distanceStuds !== a.distanceStuds) delete next.distanceFit;
   // 사람이 이징을 고르면 그 이징이 이긴다 (템플릿 · Feel이 둔 curve는 easing보다 앞서므로 빼지 않으면 화면의 이징이 안 먹는다)
@@ -234,6 +236,7 @@ export function setSubmodelDirection(snapshot: ProjectSnapshot, sceneId: string,
   const rest = Object.fromEntries(Object.entries(a.directions ?? {}).filter(([k]) => k !== key)) as Record<string, AnimationDirection>;
   const directions = direction ? { ...rest, [key]: direction } : rest;
   const next: AnimationTrack = { ...a, directions };
+  if (direction) delete next.directionVec; // 서브모델 방향을 고르면 맞춤 방향은 빠진다 (directionVec가 directions보다 앞서 읽힌다)
   if (!Object.keys(directions).length) delete next.directions;
   return { ok: true, value: sc.animationTracks.map((x) => (x === a ? next : x)) };
 }

@@ -7,12 +7,12 @@ import { ASEQ_CONFIG as C, ASEQ_RANGES as R } from '../../media-assembly-sequenc
 import type { ModelInfo } from '../evaluate';
 import type { Vec3 } from '../schema';
 import { DIR_VEC, angleVec, bandPlan, centerOf, diagOf, maxProjection, modelCenter, nearestDirection, slabsOf, type Dir } from './band-plan';
-import { makePartList, orderParts, partition } from './sequential';
+import { makePartList, orderParts, partition, type Part } from './sequential';
 import type { AssemblySequence, SequenceInput } from './types';
 
-/** 설정 → 오는 쪽 (맞춤 각도가 있으면 그것, 없으면 방향 이름, 둘 다 없으면 위) */
+/** 설정 → 오는 쪽 (맞춤 각도 · 높이각 중 하나라도 있으면 그것 (빠진 쪽은 기본), 없으면 방향 이름, 둘 다 없으면 위) */
 export function directionalDir(S: NonNullable<SequenceInput['settings']>): { dir: Dir; vec: Vec3 } {
-  if (S.angle !== undefined) { const vec = angleVec(S.angle, S.elevation ?? R.elevation.default); return { dir: { name: nearestDirection(vec), vec }, vec }; }
+  if (S.angle !== undefined || S.elevation !== undefined) { const vec = angleVec(S.angle ?? R.angle.default, S.elevation ?? R.elevation.default); return { dir: { name: nearestDirection(vec), vec }, vec }; }
   const name = S.direction && S.direction !== 'outward' ? S.direction : 'above';
   return { dir: { name, vec: null }, vec: DIR_VEC[name as keyof typeof DIR_VEC] };
 }
@@ -32,8 +32,8 @@ export function directionalPlan(o: SequenceInput): AssemblySequence {
     bands = partition(ordered.units, Math.min(ordered.units.length, ordered.source === 'spatial' ? C.band.spatialMax : C.band.unitMax));
   }
   const outer = maxProjection(b, vec); const margin = (S.distance ?? C.band.marginFrac) * diag;
-  const fitOf = (band: { inst: unknown; idx: number }[]) => {
-    let far = 0; for (const p of band) far = Math.max(far, outer - proj(centerOf(o.model, p as never)));
+  const fitOf = (band: Part[]) => {
+    let far = 0; for (const p of band) far = Math.max(far, outer - proj(centerOf(model, p))); // p.idx는 걸러진 model 기준
     return (far + margin) / diag;
   };
   return bandPlan({ ...o, model }, { source, bands, dir, fitOf, idTag: 'd' });

@@ -1,5 +1,6 @@
 // 조립 시퀀스 Directional · Layer · Wave: 순서 독립 평가 · 끝 transform 일치 · 거꾸로 양끝 · 방향 / 층 / 파동의 의도 · 통과 방지 측정표 · 5000부품 시간. DB 없음
 import { describe, expect, it } from 'vitest';
+import { setBuildDirectionIn, setSubmodelDirectionIn, updateAnimation } from '../src/lib/media-scene';
 import { createScene, emptySnapshot, evaluate, findPenetrationsInScene, lastApproachStats, validateSnapshot, worldBoxesOf, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { buildSequence, listSequences, sanitizeSettings, sequenceSpec, type AssemblySequence, type SequenceInput, type SequenceSettings } from '../src/lib/media-scene/assembly-sequence';
 import { angleVec, nearestDirection } from '../src/lib/media-scene/assembly-sequence/band-plan';
@@ -66,12 +67,14 @@ describe('seq-dir directional: the direction is what the parts do', () => {
   it.each(SIDES)('%s: parts start outside the model on that side and the track says so', (dir, axis, sign) => {
     const seq = buildSequence('directional', input(m, 360, { settings: { direction: dir } })); const s = snapOf(sceneOf(seq, 360));
     for (const t of seq.tracks) { expect(t.direction).toBe(dir); expect(t.directionVec).toBeUndefined(); }
-    // 모델 가장자리 바깥에서 시작한다: 날아오는 첫 순간의 부품은 그 방향 쪽 모델 상자 밖
-    if (dir === 'below') return; // 아래에서 오는 길은 바닥을 뚫어 막힌다 (통과 방지가 제자리 페이드로 바꾼다) — 방향 이름만 본다
-    const b = m.bounds; const t0 = seq.tracks[0]!; const f = t0.startFrame + 1; const st = at(s, m, f);
-    const moving = Object.entries(st.instances).filter(([id, v]) => t0.targetIds.includes(id) && v.visible && v.offset[axis]! * sign > 1);
-    expect(moving.length).toBeGreaterThan(0);
-    for (const [id, v] of moving) { const c = center(m, id)[axis]! + v.offset[axis]!; const edge = sign > 0 ? b.max[axis]! : b.min[axis]!; if (Math.abs(v.offset[axis]!) > 40) expect((c - edge) * sign).toBeGreaterThan(-b.max[axis]! * 0.0 - 200); }
+    // 첫 순간(트랙 시작 프레임, 진행 0)의 부품 시작 위치 = 가운데 + 오프셋 — 그 방향 쪽 모델 상자 바깥이어야 한다 (통과 방지가 길을 바꾼 부품 · 제자리 페이드 부품은 뺀다)
+    const b = m.bounds; const edge = sign > 0 ? b.max[axis]! : b.min[axis]!; let checked = 0, outside = 0;
+    for (const t of seq.tracks) {
+      const st = at(s, m, t.startFrame);
+      for (const id of t.targetIds) { const v = st.instances[id]; if (!v || !v.visible || v.opacity !== undefined || v.offset[axis]! * sign < 1) continue; checked++; if ((center(m, id)[axis]! + v.offset[axis]! - edge) * sign >= -1) outside++; }
+    }
+    if (dir === 'below') return; // 아래에서 오는 길은 바닥에 막혀 부품이 제자리에서 나타난다 (날아오는 부품이 없다)
+    expect(checked).toBeGreaterThan(0); expect(outside / checked).toBeGreaterThanOrEqual(0.7); expect(outside).toBeGreaterThan(0);
   });
   it('sweep: the side the parts come from is built first (left-to-right: left parts first)', () => {
     for (const [dir, axis, sign] of SIDES) {
@@ -171,4 +174,48 @@ describe('seq-dir: no penetration (numbers are printed) and speed', () => {
       expect(tBuild).toBeLessThan(1500); expect(tFirst).toBeLessThan(3000); expect(tFrame).toBeLessThan(150);
     }
   }, 60000);
+});
+
+describe('seq-dir: a partial `targets` selection measures the selected parts (not the unfiltered model)', () => {
+  const m = cube(); const picked = m.instances.filter((_, i) => i % 3 === 1 && i > 60).map((i) => i.id); const set = new Set(picked);
+  const settings = { targets: picked } as const;
+  it.each(KINDS)('%s: only the picked parts move and the sequence ends clean', (kind) => {
+    const seq = buildSequence(kind, input(m, 360, { settings })); const all = seq.tracks.flatMap((t) => t.targetIds);
+    expect(all.length).toBe(picked.length); expect(all.every((id) => set.has(id))).toBe(true); expect(seq.parts).toBe(picked.length);
+    const s = snapOf(sceneOf(seq, 360)); expect(Object.keys(at(s, m, 359).instances)).toEqual([]);
+    expect(Object.keys(at(s, m, 0).instances).every((id) => set.has(id))).toBe(true);
+  });
+  it('directional: every picked part starts beyond the model edge on the chosen side (true centres, not shifted indices)', () => {
+    for (const [dir, axis, sign] of [['above', 1, 1], ['left', 0, -1], ['front', 2, 1]] as const) {
+      const seq = buildSequence('directional', input(m, 360, { settings: { ...settings, direction: dir } })); const b = m.bounds; const diag = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
+      const edge = sign > 0 ? b.max[axis]! : b.min[axis]!;
+      for (const t of seq.tracks) for (const id of t.targetIds) expect((center(m, id)[axis]! + sign * t.distanceFit! * diag - edge) * sign).toBeGreaterThanOrEqual(-1e-6);
+    }
+  });
+  it('layer and wave order the picked parts by their own positions', () => {
+    const lay = buildSequence('layer', input(m, 360, { settings: { ...settings, layers: 4 } })); const ys = lay.tracks.map((t) => mean(t.targetIds.map((id) => center(m, id)[1]!))); for (let i = 1; i < ys.length; i++) expect(ys[i]!).toBeGreaterThan(ys[i - 1]!);
+    const o = waveOrigin(m.bounds); const d = (id: string) => { const c = center(m, id); return Math.hypot(c[0] - o[0], c[1] - o[1], c[2] - o[2]); };
+    const wv = buildSequence('wave', input(m, 360, { settings })); const rings = wv.tracks.map((t) => t.targetIds.map(d)); for (let i = 1; i < rings.length; i++) expect(Math.min(...rings[i]!)).toBeGreaterThanOrEqual(Math.max(...rings[i - 1]!) - 1e-6);
+  });
+});
+
+describe('seq-dir: custom direction details', () => {
+  const m = cube();
+  it('elevation alone is honoured (angle defaults to 0 = from the front)', () => {
+    const seq = buildSequence('directional', input(m, 360, { settings: { elevation: 0 } })); for (const t of seq.tracks) { expect(t.directionVec![2]).toBeCloseTo(1); expect(t.direction).toBe('front'); }
+  });
+  it('a non-unit directionVec (validator accepts 0.5..1.5) is normalised when used', () => {
+    const seq = buildSequence('directional', input(m, 360, { settings: { angle: 90, elevation: 0 } })); const unit = snapOf(sceneOf(seq, 360));
+    const scaled = snapOf(sceneOf({ ...seq, tracks: seq.tracks.map((t) => ({ ...t, directionVec: [t.directionVec![0] * 1.4, 0, 0] as [number, number, number] })) }, 360));
+    expect(issues(scaled)).toEqual([]); for (const f of [30, 90, 150]) expect(JSON.stringify(at(scaled, m, f))).toBe(JSON.stringify(at(unit, m, f)));
+  });
+  it('editing the direction drops directionVec so the choice takes effect', () => {
+    const seq = buildSequence('directional', input(m, 360, { settings: { angle: 90, elevation: 30 } })); const sc = sceneOf(seq, 360); const snap = snapOf(sc); const id = sc.animationTracks[0]!.id;
+    const r = updateAnimation(snap, sc.id, id, { direction: 'below' }); expect(r.ok).toBe(true); if (!r.ok) return;
+    const a = r.value.find((x) => x.id === id)!; expect(a.direction).toBe('below'); expect(a.directionVec).toBeUndefined();
+    const other = r.value.find((x) => x.id !== id)!; expect(other.directionVec).toBeDefined();
+    const keep = updateAnimation(snap, sc.id, id, { spinDeg: 10 }); expect(keep.ok && keep.value.find((x) => x.id === id)!.directionVec).toBeDefined();
+    const r2 = setBuildDirectionIn(snap, [{ sceneId: sc.id, trackId: id }], 'left', 'above'); expect(r2.ok).toBe(true); if (r2.ok) { const t = r2.snapshot.scenes[0]!.animationTracks.find((x) => x.id === id)!; expect(t.direction).toBe('left'); expect(t.directionVec).toBeUndefined(); }
+    const r3 = setSubmodelDirectionIn(snap, [{ sceneId: sc.id, trackId: id }], 1, 'back'); if (r3.ok) expect(r3.snapshot.scenes[0]!.animationTracks.find((x) => x.id === id)!.directionVec).toBeUndefined();
+  });
 });
