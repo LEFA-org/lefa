@@ -77,6 +77,17 @@ export default {
       expect(await card(p).getByRole('button', { name: 'Back' }).count() === 0, 'a Back button would fight the auto-advance');
       expect(await p.evaluate(() => getComputedStyle(document.querySelector('.lf-spot')).pointerEvents === 'none'), 'the tutorial blocks the page behind it');
 
+      // 키보드: 포커스가 어디에도 없어도 Alt+T로 카드 제목에 닿고, 단계 제목 · 본문이 읽힘 영역에 있고, Esc로 그만둔다 (뒤 화면은 안 막는다)
+      await p.evaluate(() => { (document.activeElement)?.blur(); });
+      await p.keyboard.press('Alt+KeyT');
+      expect(await p.evaluate(() => document.activeElement?.matches('.lf-spot__card h2[data-tour-title]') ?? false), 'Alt+T did not move focus to the tutorial card');
+      expect((await card(p).locator('[role=status]').filter({ hasText: 'Open Create and choose New work.' }).count()) === 1, 'the step text is not in a live region');
+      await p.keyboard.press('Escape'); await tutorialGone(p, 'Esc from the card');
+      await side.getByRole('button', { name: 'Replay tutorial' }).click(); await at(p, 1);
+      await p.evaluate(() => { (document.activeElement)?.blur(); });
+      await p.keyboard.press('Escape'); await tutorialGone(p, 'Esc with focus on the page');
+      await side.getByRole('button', { name: 'Replay tutorial' }).click(); await at(p, 1);
+
       // 1 → 2: Create → New work (화면을 실제로 눌러야 간다)
       await p.locator('.lf-studio__create').click();
       await p.getByRole('menuitem', { name: 'New work' }).click();

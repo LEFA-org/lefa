@@ -28,9 +28,9 @@ export default function StudioLayout() {
   const router = useRouter(); const t = useT(); const { mediaLab } = useRoot();
   // 휴대폰 (SM02): 사이드바는 ☰로 여는 서랍. 다른 화면으로 가면 닫는다
   const [menu, setMenu] = useState(false); const loc = useLocation();
-  // 튜토리얼 중에는 화면이 바뀌어도 서랍을 닫지 않는다 (단계가 서랍을 여닫는다: 첫 단계의 만들기 단추만 서랍 안에 있다)
+  // 튜토리얼의 서랍은 단계(onStep)가 여닫는다: 첫 단계의 만들기 단추만 서랍 안에 있고, 화면이 바뀌면 닫힌다
   const [tour, setTour] = useState(false);
-  useEffect(() => { if (!tour) setMenu(false); }, [loc.pathname, loc.search, tour]);
+  useEffect(() => { setMenu(false); }, [loc.pathname, loc.search]);
   useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
   // Studio 튜토리얼(작품 올리고 게시물 만들기): 하던 것이 있으면 이어서, 처음 온 창작자에게는 저절로 한 번. 그 뒤로는 대시보드의 시작하기 카드가 같은 신호로, 사이드바의 Replay tutorial은 처음부터 연다
   const begin = () => { setTutorialStep(0); setTour(true); };

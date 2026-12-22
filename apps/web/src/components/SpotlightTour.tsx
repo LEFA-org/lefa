@@ -84,6 +84,28 @@ export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, t
     return () => { clearTimeout(late); document.removeEventListener('focusin', keep); };
   }, [open, interactive]);
 
+  // interactive: 뒤 화면을 쓰는 중이라 포커스를 빼앗지 않는다. 대신 (1) 단계가 바뀔 때 포커스가 어디에도 없으면(body) 카드 제목으로 옮겨 읽히게 하고,
+  // (2) Alt+T로 언제든 카드로 가고, (3) 포커스가 어디에도 없을 때 Esc로 그만둔다 (메뉴 · 입력 안의 Esc는 그 칸이 먼저 쓴다)
+  useEffect(() => {
+    if (!open || !interactive) return;
+    const goCard = () => card.current?.querySelector<HTMLElement>('[data-tour-title]')?.focus();
+    const idle = () => { const a = document.activeElement; return !a || a === document.body; };
+    const late = setTimeout(() => { if (idle()) goCard(); }, 350);
+    const key = (e: KeyboardEvent) => {
+      if (e.altKey && (e.key === 't' || e.key === 'T' || e.code === 'KeyT')) { e.preventDefault(); goCard(); }
+      else if (e.key === 'Escape' && idle() && !e.defaultPrevented) onClose(false);
+    };
+    document.addEventListener('keydown', key);
+    return () => { clearTimeout(late); document.removeEventListener('keydown', key); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, interactive, i]);
+  // 휴대폰: 카드가 아래에 붙으니 화면 맨 아래에 카드만큼 여백을 둔다 (spotlight.css가 읽는다)
+  useEffect(() => {
+    if (!open || !interactive) return;
+    document.documentElement.style.setProperty('--spot-reserve', `${cardH}px`);
+    return () => { document.documentElement.style.removeProperty('--spot-reserve'); };
+  }, [open, interactive, cardH]);
+
   // 창 크기 · 스크롤이 바뀌면 다시 잰다
   const remeasure = useCallback(() => { const el = step && find(step.target); if (el) setBox(measure(el)); }, [step]);
   useEffect(() => {
@@ -122,8 +144,9 @@ export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, t
   } : step.side === 'below-end' ? {
     width: W, left: Math.max(16, Math.min(box.left + box.width - W, vw - W - 16)), top: box.top + box.height + 12,
   } : {
-    width: W, left: Math.min(Math.max(16, box.width > 2 * W ? box.left + box.width - W : box.left + box.width / 2 - W / 2), vw - W - 16), // 아주 넓은 대상(단추 줄)은 오른쪽 끝에 — 왼쪽의 글을 가리지 않게
-    ...(below ? { top: box.top + box.height + 12 } : box.top >= 212 ? { bottom: vh - box.top + 12 } : big),
+    // interactive만: 아주 넓은 대상(단추 줄)은 오른쪽 끝에 — 왼쪽의 글을 가리지 않게. 위아래에 자리가 없으면 big. 다른 투어는 그대로 (가운데 · 아래 · 위)
+    width: W, left: Math.min(Math.max(16, interactive && box.width > 2 * W ? box.left + box.width - W : box.left + box.width / 2 - W / 2), vw - W - 16),
+    ...(below ? { top: box.top + box.height + 12 } : interactive && box.top < 212 ? big : { bottom: vh - box.top + 12 }),
   }) : { width: W, left: 16, top: 16 };
   const sheetTop = !!box && box.top + box.height / 2 > vh / 2; // 휴대폰: 대상이 아래쪽이면 카드는 위로 — 위 막대 아래(100px)에, 낮은 화면에서는 대상 위에 맞춰 더 올린다
   const sheetStyle = tone && sheetTop && box ? { '--spot-top': `${Math.max(8, Math.min(100, box.top - cardH - 12))}px` } as React.CSSProperties : {};
@@ -134,7 +157,8 @@ export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, t
       {box && <div className="lf-spot__hole" style={{ top: box.top, left: box.left, width: box.width, height: box.height }} aria-hidden />}
       <div ref={card} className="lf-spot__card" data-at={sheetTop ? 'top' : undefined} data-center={interactive && !box ? '' : undefined} style={{ ...style, ...sheetStyle }} role="dialog" aria-modal={interactive ? 'false' : 'true'} aria-label={label} aria-describedby={`${id}-b`}>
         <span className="lf-caption" aria-live="polite">{t('{n} of {total}', { n: (count?.offset ?? 0) + i + 1, total: count?.total ?? steps.length })}</span>
-        <h2 className="lf-h2" style={{ fontSize: 16 }}>{step.title}</h2>
+        <h2 className="lf-h2" style={{ fontSize: 16 }} tabIndex={interactive ? -1 : undefined} data-tour-title={interactive ? '' : undefined}>{step.title}</h2>
+        {interactive && <span className="lf-visually-hidden" role="status" aria-live="polite">{`${step.title}. ${step.body}`}</span>}
         <p id={`${id}-b`} className="lf-spot__body">{step.body}</p>
         <div className="lf-row lf-spot__foot">
           <Button variant="ghost" size="sm" onClick={() => onClose(false)}>{skipLabel ?? t('Skip tour')}</Button>
