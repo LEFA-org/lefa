@@ -5,7 +5,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { TPL_V3 } from '../lib.mjs';
 // 공개 템플릿 목록의 모습: 템플릿 개편(V3) 꺼짐 = Cinematic Assembly · 쇼케이스 + 레시피 2종, 켬 = 거기에 6종(분해 · 반복 · 조립 · 스토리 · 시네마틱 · 디테일)이 더해진다
 // (설명서 홍보 둘 — Instructions Promo · Instructions Teaser — 은 Cinematic Assembly로 대체해 목록에서 뺐다: 예전 11종 → 10종). 목록 맨 앞은 Cinematic Assembly
-const CARDS = TPL_V3 ? 10 : 4, BUILD = TPL_V3 ? ['Cinematic Assembly', 'Assembly Preview', 'Satisfying Build', 'Build Story'] : ['Cinematic Assembly', 'Assembly Preview'];
+const CARDS = TPL_V3 ? 12 : 6, BUILD = TPL_V3 ? ['Cinematic Assembly', 'Exploded Assembly', 'Dynamic Assembly', 'Assembly Preview', 'Satisfying Build', 'Build Story'] : ['Cinematic Assembly', 'Exploded Assembly', 'Dynamic Assembly', 'Assembly Preview'];
 
 // 템플릿 통합 A: 기본 템플릿은 쇼케이스 · Cinematic Assembly (Satisfying Build · Technical Showcase Light · 설명서 홍보 둘은 지웠다 — 옛 주소는 옮겨 간 템플릿으로)
 const SLUGS = ['cinematic-reveal', 'cinematic-assembly'];
@@ -14,10 +14,10 @@ const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates
 // 템플릿 넷의 한국어 · 일본어 이름 (목록 순서 — Cinematic Assembly, 쇼케이스, 모델 투어, 조립 미리보기)
 const LOCAL_NAMES = {
   // 템플릿 통합 B: Hero Reveal · Detail Shorts · Gallery Walk = 모델 투어. 설명서 홍보는 Cinematic Assembly(목록 맨 앞)로 대체했다
-  ko: ['시네마틱 조립', '시네마틱 쇼케이스', '모델 투어', '조립 미리보기'],
-  ja: ['シネマティック組み立て', 'シネマティックショーケース', 'モデルツアー', '組み立てプレビュー'],
+  ko: ['시네마틱 조립', '퍼져서 조립', '다이내믹 조립', '시네마틱 쇼케이스', '모델 투어', '조립 미리보기'],
+  ja: ['シネマティック組み立て', '広がって組み立て', 'ダイナミック組み立て', 'シネマティックショーケース', 'モデルツアー', '組み立てプレビュー'],
 };
-const TOUR = 2; // LOCAL_NAMES에서 모델 투어의 자리
+const TOUR = 4; // LOCAL_NAMES에서 모델 투어의 자리
 // 템플릿 개편(V3)이 켜지면 6종이 더해진다 (목록 순서: 분해 · 반복 · 조립 · 스토리 · 시네마틱 · 디테일)
 if (TPL_V3) {
   LOCAL_NAMES.ko.push('분해 뷰', '무한 루프', '차곡차곡 조립', '빌드 스토리', '시네마틱', '디테일 에디트');
