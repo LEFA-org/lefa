@@ -418,6 +418,19 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 남긴 것 | Done | 다른 P0 · P1이 같이 쓴다: `media-scene/assembly-sequence/sequential.ts` · `camera-shots.ts` · `background-image.ts`(배경 사진) · `length-mode.ts`와 길이 Auto/목표/Manual(`AUTO_FORMULA_TEMPLATES`는 지금 빈 목록 — 산식을 가진 조립 템플릿이 자기 slug를 더한다) · 하이라이트 cinematic look · 조립 트랙 `spotlight` · `options.shots` |
 | 이름 | 알림 | 시퀀스 · 카메라 구도가 읽는 숫자는 `media-cinematic-assembly-config.ts`(`CAS_CONFIG`)에 그대로 있다 — 템플릿 없이 CAS 이름만 남았다. P1 통합 뒤에 이름을 바꾼다. 템플릿 전용 값(배경 · 조명 · 길이 · region916)만 뺐다 |
 
+## Media Lab 조립 시퀀스 모듈 · Exploded / Dynamic Assembly (2026-12-22) — 브랜치 `p1-final` (주인 스펙 P1, 아직 배포 안 함)
+
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| 시퀀스 모듈 | Done | `media-scene/assembly-sequence/*`: Sequential · Exploded · Directional · Layer · Wave · Floating · Submodel · Reverse. 같은 입력 · 같은 출력(`AssemblySequence`)이라 템플릿이 종류만 고른다. 숫자는 `media-assembly-sequence-config.ts`(TBD) |
+| 템플릿 | Done | Exploded Assembly(ko "퍼져서 조립"): 부품이 퍼져 있다가 묶음마다 제자리로, "분해로 끝내기" 선택. Dynamic Assembly(ko "다이내믹 조립"): 장면마다 모델 모습에 맞는 시퀀스를 자동으로 고른다. 둘 다 Hook · 조립 · Reveal, 길이는 모델이 정한다(Auto · 목표 · Full Build). CAS는 되살리지 않았다 — 공용 값(배경 · 조명 · 비네트 · 렌즈 · 9:16 모델 자리)은 `media-assembly-template-config.ts`(`ATPL_CONFIG`) |
+| 장면 속성 | Done | "조립 방식"(`Assembly style`): 종류 · 속도 · 방향 · 높이 등 설정, "설정 더 보기"(`More settings`). 한 번의 편집 = 되돌리기 한 단계 |
+| 9:16 구도 | Done | 글자 없는 장면(Hook · 조립)은 안전영역 아래 띠 일부까지 쓰는 모델 자리(`region916`)로 가운데에 온다(`assemblyRegion`). 조립 · Reveal은 어느 프레임에서도 모델이 잘리지 않는다(시험 `media-tpl-seq-916`) |
+| 목록 순서 | Done | Cinematic Showcase → Exploded Assembly → Dynamic Assembly → Model Tour → … (Showcase가 기본 · Recommended라 맨 앞) |
+| 폰 템플릿 시트 | Done | 열 때 고른 카드가 보이게 시트가 스스로 스크롤한다(`revealSelectedCard`). E2E 216의 스크롤 우회를 지웠고 217이 셋째 카드(Dynamic)로 본다 |
+| 기존 템플릿 | Done | 골든 digest를 origin/main(20d6fe44)에서 다시 뽑았고, 기존 아홉 템플릿 모든 프레임이 그대로다(`media-seq-core`) |
+| 남은 것 | Human | 한국어 이름(임시) · 숫자 눈으로 맞추기(`media-exploded-assembly-config` · `media-dynamic-assembly-config` · `ATPL_CONFIG`) · 시퀀스 설정 문구 · Showcase Build 장면도 시퀀스를 고를지 · 이름 `CAS_CONFIG`를 바꿀지 |
+
 ## Media Lab 템플릿 반복 미리보기 (2026-12-22) — 브랜치 `tpl-preview` (주인 스펙 P1 "고르기 전에 움직임 확인", 아직 배포 안 함)
 
 | 항목 | 상태 | 내용 |

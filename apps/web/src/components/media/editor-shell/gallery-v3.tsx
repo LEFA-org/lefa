@@ -229,12 +229,11 @@ function Details({ sh, slug, anchor, onClose }: { sh: Shell; slug: MediaTemplate
  */
 export function revealSelectedCard(root: HTMLElement | null) {
   const el = root?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]'); if (!el) return;
-  let sc: HTMLElement | null = el.parentElement;
-  while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
-  if (!sc) return;
-  const a = el.getBoundingClientRect(); const b = sc.getBoundingClientRect(); const pad = 8;
-  if (a.bottom > b.bottom - pad) sc.scrollTop += a.bottom - b.bottom + pad;
-  else if (a.top < b.top + pad) sc.scrollTop -= b.top - a.top + pad;
+  // 브라우저가 스크롤되는 모든 조상(시트 몸통 · 화면)을 알아서 움직인다. 시트가 아래에서 올라오는 동안(애니메이션)은 자리가 아직 끝이 아니라, 끝난 뒤에 한 번 더 맞춘다
+  const go = () => el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  go();
+  const running = document.getAnimations?.() ?? [];
+  if (running.length) void Promise.all(running.map((a) => a.finished.catch(() => undefined))).then(() => { if (el.isConnected) go(); });
 }
 
 /** 갤러리의 내용 (플래그가 켜진 영상 프로젝트): 목적 칩 · 3D 구역 · 사진 구역 · Blank. 데스크톱 왼쪽 칸과 폰의 Template 시트가 같이 쓴다 */
