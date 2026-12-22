@@ -40,9 +40,9 @@ export function showcaseFollowPlan(o: ShowcaseFollowInput): ShowcaseFollowPlan |
   const idx = new Map<string, number>(); model.instances.forEach((i, k) => idx.set(i.id, k));
   const parts: Part[] = model.instances.map((inst, k) => ({ inst, idx: k, pos: posOf(inst), area: 1, score: 0 }));
   const items = o.items.filter((x) => x.ids.some((id) => idx.has(id))).map((x) => ({ ...x, ids: x.ids.filter((id) => idx.has(id)) })).sort((a, b) => a.arrive - b.arrive || a.start - b.start);
-  if (!items.length || o.durationFrames < 4) return null;
+  if (!items.length || o.durationFrames < C.minSceneFrames) return null;
   const moving = new Set<string>(); for (const x of items) for (const id of x.ids) moving.add(id);
-  const firstArrive = items[0]!.arrive; const lastArrival = Math.max(...items.map((x) => x.arrive));
+  const firstArrive = items[0]!.arrive; const lastArrival = items.reduce((m, x) => Math.max(m, x.arrive), 0);
   const total = items.reduce((s, x) => s + x.ids.length, 0);
   // ── 그룹: 놓이는 시각(arrive)을 groupSeconds쯤의 창으로 나눈다 — 창마다 그 안에 놓이는 부품이 그룹 (빈 창은 건너뛴다). 날아오는 구간은 겹치지만 놓이는 시각은 겹치지 않아 구도가 시간순으로 이어진다
   const win = Math.max(2, C.groupSeconds * fps); const G = Math.min(C.groupsMax, Math.max(1, Math.ceil((lastArrival - firstArrive + 1) / win)));
@@ -65,17 +65,17 @@ export function showcaseFollowPlan(o: ShowcaseFollowInput): ShowcaseFollowPlan |
   // ── 구도 프레임: 그 구도의 첫 부품이 놓이기 flightLead초 전(날아오는 중)에 자리를 잡는다 (첫 구도는 0). 앞 구도와 최소 간격
   const lead = Math.round(C.leadSeconds * fps); const last = o.durationFrames - 1;
   const frames: number[] = [];
-  comps.forEach((c, ci) => { const f = ci === 0 ? 0 : Math.max(frames[ci - 1]! + 3, Math.round(c.start) - lead); frames.push(Math.min(f, last - 2)); });
+  comps.forEach((c, ci) => { const f = ci === 0 ? 0 : Math.max(frames[ci - 1]! + C.minShotGapFrames, Math.round(c.start) - lead); frames.push(Math.min(f, last - C.tailFrames)); });
   const travelBase = Math.max(2, Math.round(C.travelSeconds * fps));
   // 마지막 와이드: 마지막 부품이 놓이기 조금 전에 완성 모델 전체로 물러난다 — Reveal 장면의 처음 자세(방위 · 높이 · 채움)와 같다
-  const wideFrame = clamp(Math.round(lastArrival - C.wideLeadSeconds * fps), frames[frames.length - 1]! + 4, last);
+  const wideFrame = clamp(Math.round(lastArrival - C.wideLeadSeconds * fps), frames[frames.length - 1]! + C.wideGapFrames, last);
   const interval = (ci: number) => (comps[ci + 1] ? frames[ci + 1]! : wideFrame) - frames[ci]!;
-  const travelOf = (ci: number) => Math.max(1, Math.min(travelBase, interval(ci) - 2)); // 구도를 지키는 시간이 적어도 두 프레임
+  const travelOf = (ci: number) => Math.max(1, Math.min(travelBase, interval(ci) - C.holdFrames)); // 구도를 지키는 시간이 적어도 holdFrames
   const driftOf = (ci: number) => Math.min(C.driftMaxDeg, (C.driftDegPerSecond * Math.max(0, interval(ci) - travelOf(ci))) / fps);
   // ── 구도마다 가려지지 않는 방위 (놓인 부품 = 앞 구도까지 놓인 부품 + 조립 트랙의 대상이 아닌 부품). 방위 · 높이 변화는 옮겨 오는 시간에 비례해 제한한다 (카메라 점프 한도)
   const heroYaw = o.endView.yawDeg; const [yawA, yawB] = C.yawSweepDeg;
   const flightUp = Math.min(o.flightMm * C.flightPad.share, C.flightPad.maxDiag * diag);
-  const fill = Math.min(0.95, C.fill);
+  const fill = Math.min(C.fillMax, C.fill);
   const fixed = parts.filter((p) => !moving.has(p.inst.id));
   const yawRate = C.maxYawPer6Frames / 6, elRate = C.maxElevPer6Frames / 6; // 프레임당
   // 마지막 와이드(Reveal의 시작 자세)까지 한도 안에서 닿으려면 각 구도가 와이드에서 얼마까지 떨어져도 되는지 (뒤에서부터 · 옮기는 시간 × 프레임당 한도의 합 — 방위는 구도마다 도는 각만큼 줄인다)

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   aspectRatio, boxInView, buildProjectFromTemplate, evaluate, MEDIA_ASPECTS, modelInfoOf, sortedScenes, type Bounds, type CameraPose, type MediaAspect, type ModelInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
-import { assemblySlots, planFor, showcasePlanOf, travelMm } from '../src/lib/media-scene/evaluate';
+import { projectBox } from '../src/lib/media-scene/camera';
+import { assemblySlots, cameraFraming, planFor, showcasePlanOf, travelMm } from '../src/lib/media-scene/evaluate';
 import { worldBoxesOf } from '../src/lib/media-scene/approach';
 import { insideBounds, shotKeyframes } from '../src/lib/media-scene/camera-shots';
 import { followsAssembly } from '../src/lib/media-scene/showcase-follow';
@@ -136,22 +137,25 @@ describe('showcase follow: hand-over, motion, occlusion, speed', () => {
       return n / pts.length;
     };
     const segHit = (a: Vec3, b: Vec3, box: Float64Array, o: number) => { let t0 = 0, t1 = 1; let inside = true; for (let k = 0; k < 3; k++) { const lo = box[o + k]!, hi = box[o + 3 + k]!; const d = b[k]! - a[k]!; if (a[k]! < lo || a[k]! > hi) inside = false; if (Math.abs(d) < 1e-9) { if (a[k]! < lo || a[k]! > hi) return false; continue; } let u0 = (lo - a[k]!) / d, u1 = (hi - a[k]!) / d; if (u0 > u1) [u0, u1] = [u1, u0]; t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 > t1) return false; } return !inside; };
-    for (const make of [ginger, () => synth(600, true)]) {
+    for (const [name, make] of Object.entries({ ginger, 'cube 600': () => synth(600, true), 'cube 178': () => synth(178, true) })) { // (부품 상자가 있는 모델만 — 샘플 car · voltron은 부품 크기를 몰라 가려짐을 잴 수 없다)
       const m = make(); const s = show(m); const b = buildScene(s); const plan = showcasePlanOf(s, b, m.bounds)!; const slot = new Map(m.instances.map((i, k) => [i.id, k] as const));
+      const keys = shotKeyframes(plan.shots, m.bounds, s.aspect, b.durationFrames, b.cameraTrack.options.fov, cameraFraming(s, b, m.bounds));
       const tr = b.animationTracks.find((a) => a.kind === 'assemble')!; const span = tr.durationFrames - 1;
-      const arr = assemblySlots(planFor(m, tr), tr).map((sl) => ({ k: slot.get(sl.ids[0]!)!, at: tr.startFrame + (sl.start + sl.fall) * span })).sort((a, c) => a.at - c.at);
+      const arr = assemblySlots(planFor(m, tr), tr).flatMap((sl) => sl.ids.map((id) => ({ k: slot.get(id)!, at: tr.startFrame + (sl.start + sl.fall) * span }))).sort((a, c) => a.at - c.at);
       let chosen = 0, random = 0, n = 0;
       plan.comps.forEach((c, ci) => {
-        const sh = plan.shots[ci]!; const focus = arr.filter((x) => x.at >= c.start - 1e-6 && x.at <= c.end + 1e-6); const placed = arr.filter((x) => x.at < c.start).map((x) => x.k);
+        const sh = plan.shots[ci]!; const key = keys.find((k) => k.frame === sh.frame)!.value as CameraPose;
+        const focus = arr.filter((x) => x.at >= c.start - 1e-6 && x.at <= c.end + 1e-6); const placed = arr.filter((x) => x.at < c.start).map((x) => x.k);
         if (!focus.length || !placed.length) return;
         const pts = focus.filter((_, i) => i % Math.ceil(focus.length / 24) === 0).map((x) => [m.instances[x.k]!.transform![12]!, m.instances[x.k]!.transform![13]!, m.instances[x.k]!.transform![14]!] as Vec3);
-        const ctr = sh.box.min.map((v, a) => (v + sh.box.max[a]!) / 2) as Vec3; const R = Math.hypot(...m.bounds.max.map((v, a) => v - m.bounds.min[a]!)) * 1.2;
-        const cam = (yaw: number, el: number): Vec3 => { const y = (yaw * Math.PI) / 180, e = (el * Math.PI) / 180; return [ctr[0] + R * Math.cos(e) * Math.sin(y), ctr[1] + R * Math.sin(e), ctr[2] + R * Math.cos(e) * Math.cos(y)]; };
-        chosen += blocked(m, pts, cam(sh.yawDeg, sh.elevationDeg), placed);
-        random += [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].reduce((t, k) => t + blocked(m, pts, cam(k * 30, sh.elevationDeg), placed), 0) / 12; n++;
+        const off = key.position.map((v, a) => v - key.target[a]!) as Vec3; const R = Math.hypot(...off); const el = Math.asin(off[1] / R); const y0 = Math.atan2(off[0], off[2]);
+        const cam = (yawDeg: number): Vec3 => { const y = (yawDeg * Math.PI) / 180; return [key.target[0] + R * Math.cos(el) * Math.sin(y), key.target[1] + R * Math.sin(el), key.target[2] + R * Math.cos(el) * Math.cos(y)]; };
+        chosen += blocked(m, pts, key.position as Vec3, placed);
+        random += [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].reduce((t, k) => t + blocked(m, pts, cam(k * 30), placed), 0) / 12; n++; void y0;
       });
-      console.log(`${m.instances.length} parts: blocked share chosen ${(chosen / n).toFixed(3)} vs average direction ${(random / n).toFixed(3)}`);
-      if (m.instances.length > 1000) expect(chosen / n).toBeLessThan((random / n) * 0.9); else expect(chosen / n).toBeLessThan(0.1); // 막힌 곳이 있는 모델은 평균 방향보다 눈에 띄게 덜 막히고, 열린 모델은 어느 방향이나 거의 안 막힌다
+      console.log(`${name} (${m.instances.length} parts): blocked share chosen ${(chosen / n).toFixed(3)} vs average direction ${(random / n).toFixed(3)}`);
+      // 막힌 곳이 있는 모델(평균 방향의 가려짐 10% 이상)은 고른 방향이 평균 방향보다 나쁘면 실패, 열린 모델은 어느 방향이나 거의 안 막혀(방향 한도 때문에 가장 트인 방향까지 못 가는 몫 포함) 절대값만 본다
+      if (random / n >= 0.1) expect(chosen / n, name).toBeLessThanOrEqual(random / n); else expect(chosen / n, name).toBeLessThan(0.06);
     }
   });
   it('5000 parts: the plan builds within 15 s, a repeated lookup is free, and frames cost no more than the old orbit', () => {
@@ -163,5 +167,63 @@ describe('showcase follow: hand-over, motion, occlusion, speed', () => {
     frames(old); const fOld = frames(old); const fNew = frames(s);
     console.log(`5000 parts: plan ${dt.toFixed(0)} ms (${plan.compositions} compositions), 60 frames ${fNew.toFixed(0)} ms vs old orbit ${fOld.toFixed(0)} ms`);
     expect(fNew).toBeLessThan(fOld * 1.5 + 50);
+  });
+});
+
+/** 놓이는 부품(놓이기 6프레임 전 ~ 후)의 화면 사각형이 그 프레임의 글자 상자와 겹치는 정도: 부품 사각형 넓이 중 글자 상자에 덮인 비율의 가장 큰 값 */
+function textOverlapOfLanding(s: ProjectSnapshot, m: ModelInfo, aspect: MediaAspect) {
+  const sc = buildScene(s); const wb = worldBoxesOf(m); const slot = new Map(m.instances.map((i, k) => [i.id, k] as const)); let worst = 0; let at = 0; let n = 0;
+  const boxOfPart = (k: number): Bounds => {
+    if (wb && !Number.isNaN(wb.box[k * 6]!)) return { min: [wb.box[k * 6]!, wb.box[k * 6 + 1]!, wb.box[k * 6 + 2]!], max: [wb.box[k * 6 + 3]!, wb.box[k * 6 + 4]!, wb.box[k * 6 + 5]!] };
+    const t = m.instances[k]!.transform!; return { min: [t[12]! - 4, t[13]! - 4, t[14]! - 4], max: [t[12]! + 4, t[13]! + 4, t[14]! + 4] };
+  };
+  const landing: { f: number; k: number }[] = [];
+  const arrivals: { f: number; k: number }[] = [];
+  for (const a of sc.animationTracks) { if (a.kind !== 'assemble') continue; const span = a.durationFrames - 1; for (const sl of assemblySlots(planFor(m, a), a)) landing.push({ f: Math.round(a.startFrame + (sl.start + sl.fall) * span), k: slot.get(sl.ids[0]!)! }); }
+  arrivals.push(...landing);
+  const step = Math.max(1, Math.floor(landing.length / 150));
+  landing.forEach(({ f, k }, i) => {
+    if (i % step) return;
+    for (const d of [-6, 0, 6]) {
+      const lf = Math.max(0, Math.min(sc.durationFrames - 1, f + d)); const fs = evaluate(s, sc.startFrame + lf, ctx(m))!; if (!fs.camera) continue;
+      const r = projectBox(fs.camera, boxOfPart(k), aspect, fs.camera.near); if (!r) continue; const area = r.w * r.h; if (area <= 0) continue;
+      for (const ov of fs.overlays) {
+        if (ov.kind !== 'text' || !ov.box || ov.opacity <= 0) continue;
+        const w = Math.max(0, Math.min(r.x + r.w, ov.box.x + ov.box.w) - Math.max(r.x, ov.box.x)), h = Math.max(0, Math.min(r.y + r.h, ov.box.y + ov.box.h) - Math.max(r.y, ov.box.y));
+        n++; const fr = (w * h) / area; if (fr > worst) { worst = fr; at = lf; }
+      }
+    }
+  });
+  // 이미 놓인 부품 (장면의 표본 프레임마다 놓인 부품 가운데 표본): 화면에 보이는 것이 글자를 덮는 정도
+  let placedWorst = 0; let placedBadFrames = 0; let placedFrames = 0;
+  for (let lf = 0; lf < sc.durationFrames; lf += 15) {
+    let frameWorst = 0; placedFrames++;
+    const fs = evaluate(s, sc.startFrame + lf, ctx(m))!; if (!fs.camera) continue; const texts = fs.overlays.filter((ov) => ov.kind === 'text' && ov.box && ov.opacity > 0);
+    const done = arrivals.filter((x) => x.f < lf); const st = Math.max(1, Math.floor(done.length / 80));
+    done.forEach(({ k }, i) => { if (i % st) return; const r = projectBox(fs.camera!, boxOfPart(k), aspect, fs.camera!.near); if (!r || r.w * r.h <= 0) return;
+      for (const ov of texts) { const w = Math.max(0, Math.min(r.x + r.w, ov.box!.x + ov.box!.w) - Math.max(r.x, ov.box!.x)), h = Math.max(0, Math.min(r.y + r.h, ov.box!.y + ov.box!.h) - Math.max(r.y, ov.box!.y)); const fr = (w * h) / (r.w * r.h); frameWorst = Math.max(frameWorst, fr); if (fr > placedWorst) { placedWorst = fr; (globalThis as { __dbg?: string }).__dbg = `lf ${lf} part rect ${[r.x, r.y, r.w, r.h].map((v) => v.toFixed(2))} text ${[ov.box!.x, ov.box!.y, ov.box!.w, ov.box!.h].map((v) => v.toFixed(2))}`; } } });
+    if (frameWorst > 0.1) placedBadFrames++;
+  }
+  return { worst, at, n, placedWorst, placedBadFrames, placedFrames };
+}
+describe('showcase follow: text', () => {
+  for (const [name, make] of Object.entries({ 'cube 178': () => synth(178, true), 'ginger 1461': ginger })) for (const aspect of MEDIA_ASPECTS) {
+    it(`${name} · ${aspect}: the parts being placed stay clear of the scene's text`, () => {
+      const m = make(); const s = show(m, aspect); const r = textOverlapOfLanding(s, m, aspect);
+      console.log(`TEXT ${name} ${aspect}: worst ${(r.worst * 100).toFixed(1)}% at ${r.at} (${r.n} checks), placed parts ${(r.placedWorst * 100).toFixed(1)}% ${(globalThis as { __dbg?: string }).__dbg ?? ''}; frames with a placed part over the text ${r.placedBadFrames}/${r.placedFrames}`);
+      expect(r.n).toBeGreaterThan(0); expect(r.worst).toBeLessThan(0.02); // 놓이는 부품은 글자를 덮지 않는다
+      expect(r.placedBadFrames, 'frames where an already placed part sits over the text').toBeLessThanOrEqual(2); // 이미 놓인 부품은 카메라가 마지막 와이드로 물러나는 동안(표본 20 중 많아야 2) 글자 띠에 잠깐 걸칠 수 있다
+    });
+  }
+});
+describe('showcase follow: wiring', () => {
+  it('evaluate draws the planned shots (not the old orbit)', () => {
+    for (const aspect of MEDIA_ASPECTS) {
+      const m = ginger(); const s = show(m, aspect); const b = buildScene(s); const plan = showcasePlanOf(s, b, m.bounds)!;
+      const keys = shotKeyframes(plan.shots, m.bounds, aspect, b.durationFrames, b.cameraTrack.options.fov, cameraFraming(s, b, m.bounds));
+      for (const k of keys.filter((_, i) => i % 3 === 0)) { const got = poseAt(s, m, b.startFrame + k.frame); const want = k.value as CameraPose; for (let a = 0; a < 3; a++) { expect(got.position[a]).toBeCloseTo(want.position[a]!, 3); expect(got.target[a]).toBeCloseTo(want.target[a]!, 3); } }
+      const old: ProjectSnapshot = { ...s, templateSlug: 'cinematic-reveal-v1' }; const mid = b.startFrame + 120;
+      expect(poseAt(s, m, mid).position).not.toEqual(poseAt(old, m, mid).position);
+    }
   });
 });

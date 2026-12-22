@@ -36,6 +36,7 @@ import { framingBox } from './text-home';
 import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
+import { SHOWCASE_FOLLOW_CONFIG } from '../media-showcase-follow-config';
 import { MOTION_CONFIG } from '../media-motion-config';
 import { CAS_CONFIG, CAS_SLUG } from '../media-cinematic-assembly-config';
 import { solveApproaches, worldBoxesOf, type Approach, type ApproachReq, type ApproachStats } from './approach';
@@ -701,7 +702,7 @@ export function showcasePlanOf(snapshot: ProjectSnapshot, scene: Scene, bounds: 
   const sorted = sortedScenes(snapshot.scenes); const next = sorted[sorted.findIndex((x) => x.id === scene.id) + 1];
   const no = next && next.kind === 'model' && next.cameraTrack.preset === 'orbit' ? next.cameraTrack.options : null;
   const o = scene.cameraTrack.options;
-  const end = { yawDeg: heroAzimuth(snapshot) + (no?.yawOffsetDeg ?? 0), elevationDeg: no?.elevationDeg ?? 12, fill: no?.fill ?? DIRECTION_CONFIG.fill.target };
+  const end = { yawDeg: heroAzimuth(snapshot) + (no?.yawOffsetDeg ?? 0), elevationDeg: no?.elevationDeg ?? SHOWCASE_FOLLOW_CONFIG.endElevationDeg, fill: no?.fill ?? DIRECTION_CONFIG.fill.target };
   const key = `${snapshot.fps}|${scene.durationFrames}|${o.elevationDeg}|${end.yawDeg}|${end.elevationDeg}|${end.fill}`;
   let byTracks = showcaseCache.get(model); if (!byTracks) { byTracks = new WeakMap(); showcaseCache.set(model, byTracks); }
   let m = byTracks.get(scene.animationTracks); if (!m) { m = new Map(); byTracks.set(scene.animationTracks, m); }
