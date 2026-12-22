@@ -73,7 +73,8 @@ export const sequenceSpec = (kind: string): SequenceSpec | null => (isSequenceKi
  *   speed > 1: 모듈을 frames / speed 길이로 만들고 남는 시간은 마지막 모습을 붙잡는다 · reverse: 그 결과를 시간 거울로 (한 장면 안에서 완성 → 분해)
  */
 export function buildSequence(kind: SequenceKind, input: SequenceInput): AssemblySequence {
-  const mod = SEQUENCE_MODULES[kind]; if (!mod) throw new Error(`unknown assembly sequence: ${String(kind)}`);
+  if (!isSequenceKind(kind)) throw new Error(`unknown assembly sequence: ${String(kind)}`); // 'constructor' · '__proto__' 같은 이름도 모듈이 아니다
+  const mod = SEQUENCE_MODULES[kind]!;
   const S: SequenceSettings = sanitizeSettings(input.settings, mod.spec);
   const targetIds = S.targets ? resolveTargets(input.model, S.targets).map((i) => i.id) : undefined;
   const inner = S.speed !== undefined && S.speed !== 1 ? Math.max(6, Math.round(input.frames / S.speed)) : input.frames;

@@ -6,9 +6,9 @@
 //   · 옆(x · z): 모델 가운데에서 바깥으로 spread 비율만큼 (가운데 − 부품 중심)에 비례 — 부품 사이 간격이 부품 크기에 비례해 벌어진다
 // 가장 멀리 가는 부품이 모델 대각선의 maxDiagFrac(× 거리 배수)를 넘으면 모든 오프셋을 같은 비율로 줄인다 (단조성 유지).
 import { ASEQ_CONFIG as C } from '../../media-assembly-sequence-config';
-import { worldBoxesOf } from '../approach';
+import { overlapsAtRest, worldBoxesOf } from '../approach';
 import type { ModelInfo } from '../evaluate';
-import type { AssembleStart, Bounds, Vec3 } from '../schema';
+import type { AssembleStart, Bounds, ExplodeMode, Vec3 } from '../schema';
 
 export type ExplodeLayout = {
   /** model.instances와 같은 순서, 부품마다 [dx, dy, dz] (mm) — 모델 상자와 같은 공간(y 위). 못 옮기는 부품(위치를 모름)은 0 */
@@ -21,14 +21,18 @@ export type ExplodeLayout = {
 type StartSpec = Pick<AssembleStart, 'mode' | 'distance'>;
 
 const cache = new WeakMap<ModelInfo, Map<string, ExplodeLayout>>();
+/** 모델마다 기억하는 배치 수 (distance 슬라이더를 끌면 값마다 배치가 생긴다 — 오래된 것부터 버린다) */
+const CACHE_MAX = 8;
 
 /** 모델의 분해 배치. 같은 모델 객체 · 같은 설정은 한 번만 계산한다 */
 export function explodeLayout(model: ModelInfo, start: StartSpec = {}): ExplodeLayout {
-  const mode = start.mode ?? 'layered'; const dist = start.distance ?? C.explode.distanceDefault;
+  const mode: ExplodeMode = start.mode && Object.prototype.hasOwnProperty.call(C.explode.modes, start.mode) ? start.mode : 'layered'; // 검증 안 된 값은 layered
+  const dist = typeof start.distance === 'number' && Number.isFinite(start.distance) && start.distance > 0 ? start.distance : C.explode.distanceDefault;
   const key = `${mode}|${dist}`;
   let byKey = cache.get(model); if (!byKey) { byKey = new Map(); cache.set(model, byKey); }
-  const hit = byKey.get(key); if (hit) return hit;
+  const hit = byKey.get(key); if (hit) { byKey.delete(key); byKey.set(key, hit); return hit; } // 최근에 쓴 것을 뒤로
   const out = compute(model, mode, dist); byKey.set(key, out);
+  if (byKey.size > CACHE_MAX) byKey.delete(byKey.keys().next().value!);
   return out;
 }
 
@@ -98,4 +102,41 @@ export function explodePath(e: Vec3, via: Vec3, left: number): Vec3 {
   if (s <= l2) { const k = l2 > 0 ? s / l2 : 0; return [via[0] * k, via[1] * k, via[2] * k]; }
   const k = l1 > 0 ? Math.min(1, (s - l2) / l1) : 1;
   return [via[0] + (e[0] - via[0]) * k, via[1] + (e[1] - via[1]) * k, via[2] + (e[2] - via[2]) * k];
+}
+
+const heldCache = new WeakMap<ExplodeLayout, WeakMap<ReadonlySet<string>, Uint8Array>>();
+/**
+ * 일부 부품만 움직이는 장면(targets): 움직이지 않는 부품(moved에 없는 부품)은 제자리에 그대로 있다.
+ * 분해 자리에서 기다리는 부품의 상자가 그런 부품(또는 이미 제자리에 두기로 한 부품)과 겹치면 그 부품은 제자리에서 기다린다 (1 = 제자리). 겹침이 없으면 null.
+ * 모델 · 배치 · moved(집합 객체)마다 한 번 — 칸 격자라 부품 수에 선형.
+ */
+export function heldInPlace(model: ModelInfo, layout: ExplodeLayout, moved: ReadonlySet<string>): Uint8Array | null {
+  let by = heldCache.get(layout); if (!by) { by = new WeakMap(); heldCache.set(layout, by); }
+  const hit = by.get(moved); if (hit) return hit.length ? hit : null;
+  const n = model.instances.length; const w = worldBoxesOf(model); const hold = new Uint8Array(n); let any = false;
+  if (w && moved.size < n) {
+    const cell = 32; const grid = new Map<string, number[]>(); const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+    const eachCell = (lo: number[], hi: number[], f: (k: string) => void) => { for (let x = Math.floor(lo[0]! / cell); x <= Math.floor(hi[0]! / cell); x++) for (let y = Math.floor(lo[1]! / cell); y <= Math.floor(hi[1]! / cell); y++) for (let z = Math.floor(lo[2]! / cell); z <= Math.floor(hi[2]! / cell); z++) f(key(x, y, z)); };
+    const rest = (i: number): [number[], number[]] => [[w.shr[i * 6]!, w.shr[i * 6 + 1]!, w.shr[i * 6 + 2]!], [w.shr[i * 6 + 3]!, w.shr[i * 6 + 4]!, w.shr[i * 6 + 5]!]];
+    const isMoved = (i: number) => moved.has(model.instances[i]!.id);
+    const addStatic = (i: number) => { const [lo, hi] = rest(i); eachCell(lo, hi, (k) => { const l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); }); };
+    for (let i = 0; i < n; i++) if (!Number.isNaN(w.shr[i * 6]!) && !isMoved(i)) addStatic(i);
+    const hits = (i: number): boolean => {
+      const o = i * 3; const lo = [w.shr[i * 6]! + layout.off[o]!, w.shr[i * 6 + 1]! + layout.off[o + 1]!, w.shr[i * 6 + 2]! + layout.off[o + 2]!]; const hi = [w.shr[i * 6 + 3]! + layout.off[o]!, w.shr[i * 6 + 4]! + layout.off[o + 1]!, w.shr[i * 6 + 5]! + layout.off[o + 2]!];
+      let bad = false;
+      eachCell(lo, hi, (k) => { if (bad) return; for (const j of grid.get(k) ?? []) { const s = j * 6; if (lo[0]! < w.shr[s + 3]! && hi[0]! > w.shr[s]! && lo[1]! < w.shr[s + 4]! && hi[1]! > w.shr[s + 1]! && lo[2]! < w.shr[s + 5]! && hi[2]! > w.shr[s + 2]! && !overlapsAtRest(w, i, j)) { bad = true; return; } } });
+      return bad;
+    };
+    // 제자리에 두기로 한 부품은 움직이지 않는 부품이 되니, 그 자리로 옮겨 오던 부품이 더 있을 수 있다 — 더 없을 때까지 (매번 하나 이상 늘어나므로 끝난다)
+    for (let again = true; again; ) {
+      again = false;
+      for (let i = 0; i < n; i++) {
+        if (hold[i] || !isMoved(i) || Number.isNaN(w.shr[i * 6]!)) continue;
+        const o = i * 3; if (layout.off[o] === 0 && layout.off[o + 1] === 0 && layout.off[o + 2] === 0) continue;
+        if (hits(i)) { hold[i] = 1; addStatic(i); any = true; again = true; }
+      }
+    }
+  }
+  by.set(moved, any ? hold : new Uint8Array(0));
+  return any ? hold : null;
 }
