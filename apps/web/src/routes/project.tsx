@@ -155,7 +155,7 @@ export default function ProjectPage() {
       {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} progressVideo={d.progressVideo} />}
       {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} credit={d.partImageCredit} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
-      {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={parts?.steps ?? []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
+      {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={d.specs.steps ? parts?.steps ?? [] : []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
       {tab === 'builds' && <BuiltByOthers />}
       {tab === '3d' && sel && <ThreeD p={p} sel={sel} viewerId={viewerId} canAnnotate={!!access?.canComment3d && !!viewerId} pin={pin} pose={pose} shot={shot} data={d.threeD} />}
       <MediaLightbox media={p.media} index={lightbox} onIndex={setLightbox} onClose={() => setLightbox(null)} alt={p.title} />
