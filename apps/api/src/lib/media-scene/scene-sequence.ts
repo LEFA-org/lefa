@@ -43,12 +43,24 @@ export function focusKeysOf(shots: readonly CameraShot[]): FocusKey[] {
   return focus;
 }
 
+/**
+ * 장면 속 일부 부품만 조립하는 시퀀스(scoped — Dynamic Assembly의 구간)의 구도: 다음 구도로 옮겨 가는 시간을 마지막 부품이 놓이는 때부터로 줄인다 (이동 시간의 절반까지).
+ * 조립 시퀀스는 카메라가 다음 구도로 먼저 출발하게 짜는데, 구간이 짧고 부품이 넓게 퍼진 모델(납작한 모델)에서는 막 놓인 부품이 그 사이 화면 밖으로 나가 있었다. 마지막 와이드로 가는 이동은 그대로 둔다
+ */
+const holdLastArrival = (seq: AssemblySequence): CameraShot[] => seq.shots.map((s, i, all) => {
+  const next = all[i + 1]; if (!next || i + 2 >= all.length || s.travelFrames === undefined) return s;
+  const holdEnd = Math.max(0, ...seq.tracks.filter((t) => t.startFrame < next.frame).map((t) => t.startFrame + t.durationFrames - 1));
+  const travel = Math.min(s.travelFrames, Math.max(Math.ceil(s.travelFrames / 2), next.frame - holdEnd));
+  return travel === s.travelFrames ? s : { ...s, travelFrames: travel };
+});
+
 /** 장면에 조립 시퀀스 결과를 얹는다: 조립 트랙 교체(아직 놓이지 않은 부품 트랙 · 다른 종류의 트랙은 그대로) · 구도 계획 · 초점 · 시퀀스 표시. 구도가 없는 결과는 구도를 건드리지 않는다 */
 export function withSequence(scene: Scene, seq: AssemblySequence, meta: SceneSequenceMeta, aperture: number = CAS_CONFIG.lens.aperture): Scene {
   const keep = scene.animationTracks.filter((a) => !isAssemble(a));
   const options = { ...scene.cameraTrack.options }; delete (options as { shots?: unknown }).shots;
-  const cameraTrack = seq.shots.length ? { ...scene.cameraTrack, options: { ...options, shots: seq.shots } } : scene.cameraTrack;
-  const focus = focusKeysOf(seq.shots);
+  const shots = meta.scoped ? holdLastArrival(seq) : seq.shots;
+  const cameraTrack = shots.length ? { ...scene.cameraTrack, options: { ...options, shots } } : scene.cameraTrack;
+  const focus = focusKeysOf(shots);
   const lens = focus.length ? { ...(scene.lens ?? {}), dof: { aperture: scene.lens?.dof?.aperture ?? aperture, focus } } : scene.lens;
   return { ...scene, animationTracks: [...seq.tracks, ...keep], cameraTrack, ...(lens ? { lens } : {}), sequence: meta };
 }

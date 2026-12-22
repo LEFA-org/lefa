@@ -1247,6 +1247,8 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  */
 /** Cinematic Assembly의 사람이 고른 값 (하이라이트 세기 · 카메라 거리) — 템플릿을 다시 만드는 함수들이 그대로 넘긴다. 길이는 TemplateBuildOptions.length 하나다 */
 export type CasChoice = { spotlight?: string; cameraLevel?: string; explode?: string; endReverse?: boolean };
+/** 조립 엔진 템플릿(모델이 길이를 정한다)의 자동 길이 — 사람이 고른 길이가 아니라 모델이 정한 길이라 다른 템플릿으로 바꿀 때 새 템플릿의 길이를 따른다 */
+const engineLengthOf = (s: ProjectSnapshot): boolean => ASSEMBLY_ENGINES.includes(s.templateSlug ?? '') && (s.length?.mode ?? 'auto') === 'auto' && !s.length?.fullBuild;
 export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: CasChoice & { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; /** Build Story의 선택 (사람이 켠 것 전부 — 이번에 넘기면 옛 선택을 덮는다) */ story?: Partial<StoryOptions>; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** 영상 길이 설정 — 사람이 칩으로 고른 것 (auto = 새 프로젝트를 길이 없이 만들 때의 처음 길이(템플릿이 따로 가진 길이, 없으면 20초)로 다시, target = 그 초로). 없으면 지금 길이를 이어 가고 snapshot.length도 그대로 */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
@@ -1263,7 +1265,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 모든 템플릿이 아니라 TEMPLATE_OWN_LENGTH_S에 든 것만 (나머지는 지금처럼 길이를 그대로 둔다)
   const nowS = existing.durationFrames / existing.fps;
   const prevDefaultS = sourceTemplate(existing.templateSlug ?? '')?.durationS;
-  const followsTemplate = templateOwnLengthS(slug) !== null && existing.templateSlug !== slug && (Math.round(nowS) === WIZARD_DEFAULT_LENGTH_S || (prevDefaultS !== undefined && Math.round(nowS) === Math.round(prevDefaultS)));
+  const followsTemplate = templateOwnLengthS(slug) !== null && existing.templateSlug !== slug && (Math.round(nowS) === WIZARD_DEFAULT_LENGTH_S || (prevDefaultS !== undefined && Math.round(nowS) === Math.round(prevDefaultS)) || engineLengthOf(existing));
   // 칩으로 고른 길이(o.length): target = 그 초, auto = 템플릿의 길이 (사람이 고친 글자 · 배경 · 카메라는 아래에서 그대로 남는다). 안 골랐으면 지금 길이 · 옛 프로젝트의 length는 따라간다
   const asked = o.length ? lengthField(o.length) : null; const carriedLen: ProjectLength | undefined = asked ?? existing.length;
   const lengthS = asked?.mode === 'target' ? asked.seconds! : asked ? templateOwnLengthS(slug) ?? WIZARD_DEFAULT_LENGTH_S : followsTemplate ? findTemplate(slug)!.durationS : nowS;

@@ -10,13 +10,13 @@ import type { TourOptions } from './director';
 import { storyVariantOf, type StoryOptions } from './build-story';
 import type { DirectorSpot } from './director-data';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
-import { CAS_CONFIG, CAS_SLUG } from '../media-cinematic-assembly-config';
+import { CAS_CONFIG } from '../media-cinematic-assembly-config';
 import { setSceneDuration, type OpResult } from './ops';
 import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { type CasChoice, SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplateBuildOptions, type TemplatePart } from './templates';
+import { ASSEMBLY_ENGINES, type CasChoice, SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplateBuildOptions, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { carriedDirection } from './direction-carry';
 import { effectiveAtmosphere, restoreLookMotion, setVariant, stripLookMotion, withAtmosphere } from './look-motion';
@@ -91,7 +91,7 @@ function rulesOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'direction'>, slug: S
 function styleRules(s: Pick<ProjectSnapshot, 'templateSlug'>, slug: StyleSlug | null): Rules {
   if (slug) { const c = STYLE_CONFIG.styles[slug]; return { ...c, lighting: { ...c.lighting } }; }
   return {
-    background: sourceTemplate(s.templateSlug)?.background ?? BLANK_BACKGROUND, lighting: s.templateSlug === CAS_SLUG ? { ...CAS_CONFIG.lighting } : { ...DEFAULT_LIGHTING }, text: SLOT_STYLE, // Cinematic Assembly는 자기 조명(어두운 극적 조명)이 템플릿의 기본이다 — 스타일을 빼면 돌아오는 모습
+    background: sourceTemplate(s.templateSlug)?.background ?? BLANK_BACKGROUND, lighting: ASSEMBLY_ENGINES.includes(s.templateSlug ?? '') ? { ...CAS_CONFIG.lighting } : { ...DEFAULT_LIGHTING }, text: SLOT_STYLE, // 조립 엔진 템플릿(Cinematic · Exploded · Dynamic Assembly)은 자기 조명(어두운 극적 조명)이 템플릿의 기본이다 — 스타일을 빼면 돌아오는 모습
     camera: { orbit: 1, push: 1, elevationDeg: 0, fill: DIRECTION_CONFIG.fill.target }, moodWeight: 1, lastDissolveS: null,
   };
 }

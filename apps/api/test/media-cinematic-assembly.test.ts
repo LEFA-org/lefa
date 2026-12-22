@@ -40,7 +40,7 @@ describe('cinematic-assembly: registry, aliases, default, list', () => {
     expect(REGISTRY_SLUGS[0]).toBe('cinematic-assembly'); expect(MEDIA_TEMPLATES[0]!.slug).toBe('cinematic-assembly');
     expect(MEDIA_TEMPLATES.map((t) => t.slug)).toEqual(REGISTRY_SLUGS);
     for (const v3 of [false, true]) { expect(listedTemplates({ v3 })[0]!.slug).toBe('cinematic-assembly'); expect(templateUsable('cinematic_assembly', { v3 })).toBe(true); }
-    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 2)).toEqual(['cinematic-assembly', 'cinematic-reveal']); // 2 · 3번 자리는 비어 있다 (P1)
+    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 4)).toEqual(['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly', 'cinematic-reveal']); // 2 · 3번 자리는 Exploded · Dynamic Assembly
     expect(Object.keys(ENGINE_TEMPLATES)[0]).toBe('cinematic_assembly');
   });
   it('both old Instructions Promo slugs open as Cinematic Assembly', () => {

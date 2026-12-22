@@ -29,8 +29,8 @@ describe('infinite-loop template', () => {
     expect(LOOP_HIDDEN_VARIANTS).toEqual(['build-break']); expect(LOOP_SHOWN_VARIANTS).toEqual(['orbit', 'expand-collapse']);
   });
 
-  it('flag off = ten templates (Cinematic Assembly takes the place of Instructions Promo, nothing else changed)', () => {
-    expect(listedTemplates({ v3: false }).map((x) => x.slug)).toEqual(['cinematic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel']);
+  it('flag off = twelve templates (Cinematic Assembly takes the place of Instructions Promo, Exploded · Dynamic Assembly follow it, nothing else changed)', () => {
+    expect(listedTemplates({ v3: false }).map((x) => x.slug)).toEqual(['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel']);
   });
 
   for (const variant of LOOP_VARIANTS) describe(variant, () => {

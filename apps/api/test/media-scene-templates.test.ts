@@ -6,12 +6,13 @@ import {
   markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type ProjectSnapshot, type WorkInfo,
 } from '../src/lib/media-scene';
 import { casLengths } from '../src/lib/media-scene/cinematic-assembly';
-import { sourceTemplate } from '../src/lib/media-scene/templates';
+import { ASSEMBLY_ENGINES, sourceTemplate } from '../src/lib/media-scene/templates';
 
 describe('media-scene templates', () => {
   it('lists the templates in the gallery order (template merge A · B — TPL01) and the two director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => [t.slug, t.name])).toEqual([
       ['cinematic-assembly', 'Cinematic Assembly'], // 맨 앞 · 3D 모델 프로젝트의 기본 (옛 Instructions Promo 둘을 대신한다 — 옛 slug는 별칭)
+      ['exploded-assembly', 'Exploded Assembly'], ['dynamic-assembly', 'Dynamic Assembly'], // 조립 엔진 템플릿 둘 (test/media-tpl-seq)
       ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['assembly-preview', 'Assembly Preview'],
       ['exploded-view', 'Exploded View'], // 템플릿 개편 S3 (플래그 뒤 — listed: 'v3')
       ['infinite-loop', 'Infinite Loop'], // S4
@@ -50,15 +51,16 @@ describe('media-scene templates', () => {
       const r = validateSnapshot(snapshot);
       expect(r.ok, `${t.slug} ${aspect} ${hasModel}: ${JSON.stringify(r.ok ? [] : r.issues)}`).toBe(true);
       expect(checkSnapshot(snapshot).filter((i) => i.code === 'safe-zone'), `${t.slug} ${aspect}`).toEqual([]);
-      // Cinematic Assembly는 길이를 모델이 정한다 (카드의 24초는 요약 — 이 모델 정보 없는 프로젝트는 casLengths의 기본 길이)
-      expect(snapshot.durationFrames).toBe(t.slug === 'cinematic-assembly' && hasModel ? casLengths({ fps: 30, model: null }).totalFrames : t.durationS * 30);
+      // 조립 엔진 템플릿(Cinematic · Exploded · Dynamic Assembly)은 길이를 모델이 정한다 (카드의 초는 요약 — 모델이 있으면 길이는 엔진의 몫이라 아래에서 따로 본다)
+      if (!(ASSEMBLY_ENGINES.includes(t.slug) && hasModel)) expect(snapshot.durationFrames).toBe(t.durationS * 30);
+      else if (t.slug === 'cinematic-assembly') expect(snapshot.durationFrames).toBe(casLengths({ fps: 30, model: null }).totalFrames);
       if (hasModel) {
         // Exploded View는 카드 · 공개 화면에 다섯 구간을 요약하지만 실제 장면은 셋이다 (분해 · 검사 · 재결합이 한 장면 안에서 이어진다 — test/media-tpl-exploded가 따로 본다)
         // Cinematic도 카드에는 일곱 구간(디테일은 한 줄)이지만 실제 장면은 디테일 후보 수만큼 (test/media-tpl-cinematic)
         if (t.slug === 'cinematic') { expect(snapshot.scenes.length).toBeGreaterThanOrEqual(6); expect(snapshot.scenes[0]!.name).toBe('First glimpse'); continue; }
         if (t.slug === 'detail-edit') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Detail 1', 'Detail 2', 'Detail 3', 'Side pass', 'Descent', 'Reveal', 'Loop back']); continue; } // S12 — 카드는 여섯 구간, 실제 장면은 여덟 (test/media-tpl-detail)
         // Cinematic Assembly: 카드는 세 구간, 실제 장면도 셋 (Hook · Assembly · Reveal) — 길이는 모델이 정한다 (test/media-cinematic-assembly)
-        if (t.slug === 'cinematic-assembly') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Assembly', 'Reveal']); continue; }
+        if (ASSEMBLY_ENGINES.includes(t.slug)) { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Assembly', 'Reveal']); continue; } // Exploded · Dynamic Assembly도 같은 세 장면 (길이는 test/media-tpl-seq가 본다)
         if (t.slug === 'exploded-view') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Whole', 'Pull apart', 'Ending']); continue; }
         // Satisfying Build (S10)도 카드에는 여섯 구간, 실제 장면은 셋 (Burst · Build · Complete — test/media-tpl-build가 따로 본다)
         if (t.slug === 'satisfying-build-v2') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Burst', 'Build', 'Complete']); continue; }

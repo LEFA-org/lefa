@@ -15,6 +15,7 @@ import {
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
 import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '../src/lib/media-scene/visual-build';
 import { HINTS } from '../src/lib/hints';
+import { ASSEMBLY_ENGINES } from '../src/lib/media-scene/templates';
 
 const OLD = ['satisfying-build', 'technical-showcase-light'] as const;
 /** 설명서 홍보 둘(Instructions Promo · Instructions Teaser): Cinematic Assembly가 대체해 지웠다 */
@@ -174,7 +175,7 @@ describe('S0 toast: only the template name', () => {
 });
 
 // ── 템플릿 개편 S1: slug 등록부 한 곳 + 템플릿 메타 + 플래그 뒤의 목록
-const TEN = ['cinematic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel'];
+const TWELVE = ['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel'];
 const under = (s: string) => s.replace(/-/g, '_');
 
 describe('template registry: the three places agree (template overhaul S1)', () => {
@@ -197,7 +198,7 @@ describe('template registry: the three places agree (template overhaul S1)', () 
     expect(Object.keys(TEMPLATES)).toEqual(['showcase', 'blank']); // 설명서 홍보(instructions)는 없다
     expect(Object.keys(DIRECTOR_TEMPLATES)).toEqual(['hero_reveal', 'assembly_preview', 'infinite_loop']);
     expect(Object.keys(PHOTO_TEMPLATES)).toEqual(['build_timelapse', 'before_after', 'detail_reveal', 'final_brick', 'technique_tutorial', 'photo_carousel']);
-    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['cinematic_assembly', 'exploded_view', 'satisfying_build_v2', 'build_story', 'cinematic', 'detail_edit']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
+    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['cinematic_assembly', 'exploded_assembly', 'dynamic_assembly', 'exploded_view', 'satisfying_build_v2', 'build_story', 'cinematic', 'detail_edit']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
   });
 
   it('an unknown slug still opens as a blank project (saved projects and old tests are untouched)', () => {
@@ -209,16 +210,16 @@ describe('template registry: the three places agree (template overhaul S1)', () 
 });
 
 describe('template meta defaults and the V3 flag (template overhaul S1)', () => {
-  it('with the flag off, the listed templates are exactly today’s ten, in order — with it on the new templates come after them', () => {
-    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
-    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual([...TEN.slice(0, 4), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit', ...TEN.slice(4)]); // 템플릿 개편 S3: 새 3D 템플릿은 3D 묶음 끝, 사진 템플릿 앞
+  it('with the flag off, the listed templates are exactly today’s twelve, in order — with it on the new templates come after them', () => {
+    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TWELVE);
+    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual([...TWELVE.slice(0, 6), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit', ...TWELVE.slice(6)]); // 템플릿 개편 S3: 새 3D 템플릿은 3D 묶음 끝, 사진 템플릿 앞
     expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES.filter((t) => t.listed !== 'v3'));
-    expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview']);
+    expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview']);
     expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual([...PUBLIC_TEMPLATES.map((t) => t.slug), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']);
   });
 
   it('a template that leaves every meta field out behaves as today: no recommendation, no variants, ending on, no check skipped, listed, not a loop', () => {
-    for (const t of MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3' && x.slug !== 'cinematic-assembly')) { // 개편의 새 템플릿과 Cinematic Assembly(점검 예외 rhythm)는 메타를 갖는다 (test/media-tpl-exploded · media-cinematic-assembly)
+    for (const t of MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3' && !ASSEMBLY_ENGINES.includes(x.slug))) { // 개편의 새 템플릿과 조립 엔진 템플릿(Cinematic · Exploded · Dynamic Assembly, 점검 예외 rhythm)은 메타를 갖는다 (test/media-tpl-exploded · media-cinematic-assembly)
       for (const k of ['defaults', 'variants', 'outroDefault', 'checks', 'listed', 'loop'] as const) expect(t[k], `${t.slug}.${k}`).toBeUndefined();
       expect(templateMetaOf(t), t.slug).toEqual({ defaults: {}, variants: [], outroDefault: 'on', skipChecks: [], listed: true, loop: false });
       expect(outroDefaultOn(t.slug), t.slug).toBe(true); expect(skippedChecksOf(t.slug), t.slug).toEqual([]); expect(isLoopTemplate(t.slug), t.slug).toBe(false);
@@ -244,7 +245,7 @@ describe('template meta defaults and the V3 flag (template overhaul S1)', () => 
       expect(templateUsable('cinematic-reveal', { v3: false })).toBe(false); expect(templateUsable('cinematic_reveal', { v3: true })).toBe(true);
       expect(templateMetaOf(loop)).toMatchObject({ outroDefault: 'off', skipChecks: ['ending', 'rhythm'], loop: true, listed: 'v3' });
     } finally { MEDIA_TEMPLATES.splice(0, MEDIA_TEMPLATES.length, ...was); }
-    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
+    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TWELVE);
     expect(mediaTemplate('hero-reveal')?.slug).toBe('hero-reveal'); expect(mediaTemplate('build-timelapse')).toBeNull(); expect(mediaTemplate('nope')).toBeNull();
   });
 });
