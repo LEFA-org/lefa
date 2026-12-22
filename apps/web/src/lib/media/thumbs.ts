@@ -14,7 +14,6 @@ import { applyStyle, isStyleSlug } from '@api/lib/media-scene/style';
 import { applyAtmosphere, applyFeel, setVariant } from '@api/lib/media-scene/look-motion';
 import { findTemplate } from '@api/lib/media-scene';
 import type { AtmosphereSlug, FeelSlug } from '@api/lib/media-template-v3-config';
-import { TPLV3_SHELL_CONFIG } from '@api/lib/media-tplv3-shell-config';
 import { loadModel } from './model';
 import { paintStill, type SceneAsset, type StillModel } from './scene-render';
 
@@ -128,7 +127,7 @@ async function withModels<T>(held: Held[], job: () => Promise<T>): Promise<T> {
 }
 /** 모델 뷰어를 닫는다 (편집기를 떠날 때). 그린 그림(캐시)은 그대로 */
 export async function releaseThumbModels(): Promise<void> {
-  builtMemo.clear(); clipSets.length = 0;
+  builtMemo.clear();
   generation++; // 줄에 서 있던 일은 차례가 와도 그리지 않는다
   const list = [...models.values()]; models.clear();
   for (const p of list) {
@@ -141,10 +140,29 @@ export async function releaseThumbModels(): Promise<void> {
   }
 }
 
+/** 한 프레임을 주어진 캔버스에 그린다 (크기는 캔버스가 정한다). 모델 뷰어는 같이 쓰는 것이라 한 번에 하나씩 */
+/**
+ * 모델 뷰어 하나만 닫는다 (공개 템플릿 화면을 떠날 때 — 편집기의 다른 모델 · 줄에 선 일은 건드리지 않는다). 그린 그림(캐시)은 그대로.
+ * 닫기 전에 줄에 서 있던 그리기를 끝낸 뒤 닫는다. 같은 모델을 다시 요청하면 새로 불러온다
+ */
+export async function releaseThumbModel(revisionId: string): Promise<void> {
+  const p = models.get(revisionId); if (!p) return;
+  models.delete(revisionId);
+  for (const k of [...builtMemo.keys()]) if (k.startsWith(`tpl|${revisionId}|`)) builtMemo.delete(k);
+  try {
+    const m = await p;
+    for (let l = m.lock; ; l = m.lock) { await l; if (l === m.lock) break; }
+    m.closed = true; m.loaded.viewer.renderer.forceContextLoss(); m.loaded.viewer.dispose(); m.host.remove();
+  } catch { /* 불러오지 못한 것 */ }
+}
+
+async function paintInto(canvas: HTMLCanvasElement, snapshot: ProjectSnapshot, frame: number, assets: SceneAsset[], held: Map<string, Held>, o: { format?: TextFormatter; text: boolean; transition?: boolean }): Promise<void> {
+  await withModels([...held.values()], () => paintStill(canvas, { snapshot, assets, fps: snapshot.fps, frames: 1, seconds: 0, still: frame, ...(o.format ? { format: o.format } : {}) }, frame, held, { text: o.text, ...(o.transition === false ? { transition: false } : {}) }));
+}
 async function paint(snapshot: ProjectSnapshot, frame: number, size: Size, assets: SceneAsset[], held: Map<string, Held>, o: { format?: TextFormatter; text: boolean; transition?: boolean }): Promise<Blob> {
   const canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
   try {
-    await withModels([...held.values()], () => paintStill(canvas, { snapshot, assets, fps: snapshot.fps, frames: 1, seconds: 0, still: frame, ...(o.format ? { format: o.format } : {}) }, frame, held, { text: o.text, ...(o.transition === false ? { transition: false } : {}) }));
+    await paintInto(canvas, snapshot, frame, assets, held, o);
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, THUMB_CONFIG.type, THUMB_CONFIG.quality));
     if (!blob) throw new Error('Couldn’t make the preview picture.');
     return blob;
@@ -156,7 +174,7 @@ const stepsOf = (m: ModelInfo) => new Set(m.instances.map((i) => i.step).filter(
 /** 템플릿 카드 그림의 입력. text = 글자도 그린다 (기본 끔 — 카드는 모델만, 구도는 제목 자리를 피한 그대로) */
 export type TemplateThumbInput = {
   slug: MediaTemplateSlug; model: ThumbModel; aspect: MediaAspect; background?: MediaBackground | null; size?: Size; work?: ThumbWork; text?: boolean; format?: TextFormatter;
-  /** 그릴 프레임의 위치 0..1 (움직이는 카드 미리보기의 칸). 없으면 제목 프레임 */
+  /** 그릴 프레임의 위치 0..1. 없으면 제목 프레임 */
   at?: number;
 };
 /** 템플릿 그림의 키: 모델 버전 · 템플릿 · 비율 · 배경 · 크기 · 그림을 바꾸는 작품 글 · 연출 */
@@ -169,7 +187,7 @@ function builtKeyParts(o: TemplateThumbInput): (string | number | boolean)[] {
   return ['tpl', o.model.revisionId, o.slug, o.aspect, o.background ?? '', `${s.width}x${s.height}`, o.text ? 'text' : '', w.title ?? '', w.creator ?? '', w.partCount ?? '', w.frontYawDeg ?? '', w.style ?? '', w.hasSteps ?? '', w.atmosphere ?? '', w.feel ?? '', w.variant ?? ''];
 }
 
-/** 같은 모델 · 템플릿 · 연출의 프로젝트는 한 번만 만든다 (움직이는 미리보기의 10칸이 같은 프로젝트를 쓴다). releaseThumbModels가 비운다 */
+/** 같은 모델 · 템플릿 · 연출의 프로젝트는 한 번만 만든다 (정지 그림 · 반복 미리보기가 같은 프로젝트를 쓴다). releaseThumbModels가 비운다 */
 const builtMemo = new Map<string, ProjectSnapshot>();
 function builtOf(o: TemplateThumbInput, info: ModelInfo): ProjectSnapshot {
   const key = builtKeyParts(o).join('|');
@@ -187,7 +205,7 @@ function builtOf(o: TemplateThumbInput, info: ModelInfo): ProjectSnapshot {
   if (feel) { const r = applyFeel(s, feel, { store: false }); if (r.ok) s = r.snapshot; }
   if (variant) { const r = setVariant(s, variant); if (r.ok) s = r.snapshot; }
   if (o.background) { const r = setProjectBackground(s, o.background); if (r.ok) s = r.snapshot; }
-  if (builtMemo.size >= 8) builtMemo.delete(builtMemo.keys().next().value!);
+  if (builtMemo.size >= 16) builtMemo.delete(builtMemo.keys().next().value!);
   builtMemo.set(key, s);
   return s;
 }
@@ -208,30 +226,26 @@ export function renderTemplateThumb(o: TemplateThumbInput): Promise<string> {
   });
 }
 
-// ── 움직이는 카드 미리보기 (템플릿 개편 S2 — 계약서 6장): 템플릿 길이를 n칸으로 나눈 프레임 n장. 영상 인코딩은 없다 — 같은 그리기로 프레임을 그려 blob URL 배열로 둔다
-/** i번째 칸의 입력 (0..n-1 → at 0..1) */
-export const clipFrameInput = (o: TemplateThumbInput, i: number, n: number): TemplateThumbInput => ({ ...o, at: n > 1 ? i / (n - 1) : 0 });
-export const clipKeys = (o: TemplateThumbInput, n: number): string[] => Array.from({ length: n }, (_, i) => templateThumbKey(clipFrameInput(o, i, n)));
-/** 지금 들고 있는 미리보기 묶음 (오래된 것부터 버린다 — TPLV3_SHELL_CONFIG.clipCacheMax) */
-const clipSets: string[][] = [];
-function rememberClip(keys: string[]) {
-  const at = clipSets.findIndex((k) => k[0] === keys[0]); if (at >= 0) clipSets.splice(at, 1);
-  clipSets.push(keys);
-  while (clipSets.length > TPLV3_SHELL_CONFIG.clipCacheMax) {
-    for (const k of clipSets.shift()!) { const e = cache.get(k); if (e && e.state.state !== 'pending') { if (e.state.state === 'ready') revoke(e.state.url); cache.delete(k); } }
-    emit();
-  }
+/**
+ * 템플릿의 반복 미리보기를 연다 (공개 템플릿 화면 · 편집기 카드): 같은 모델 · 같은 프로젝트 만들기(buildProjectFromTemplate) 위에서 프레임을 그때그때 그린다.
+ * 돌려주는 것 = 프로젝트의 fps · 길이 · 장면 + paint(frame, canvas): 그 프레임을 캔버스에 그린다 (미리보기 · 내보내기와 같은 evaluate() → paintFrame, 글자는 그리지 않는다).
+ * 모델 뷰어(WebGL)는 모델 버전마다 하나뿐이라 몇 장을 동시에 움직여도 컨텍스트는 늘지 않는다. 편집기를 떠나 뷰어를 닫았으면(releaseThumbModels) paint가 실패한다
+ */
+export type TemplateLoop = {
+  fps: number; durationFrames: number; scenes: { kind: 'model' | 'media'; startFrame: number; durationFrames: number }[];
+  paint(frame: number, canvas: HTMLCanvasElement): Promise<void>;
+};
+export async function openTemplateLoop(o: TemplateThumbInput): Promise<TemplateLoop> {
+  const gen = generation;
+  const m = await modelOf(o.model.revisionId, gen);
+  const s = builtOf(o, m.info);
+  const assets: SceneAsset[] = [{ id: 'model', kind: 'model', url: null, revisionId: o.model.revisionId, credit: o.model.credit ?? null }];
+  const held = new Map([['model', m]]);
+  return {
+    fps: s.fps, durationFrames: s.durationFrames, scenes: sortedScenes(s.scenes).map((x) => ({ kind: x.kind, startFrame: x.startFrame, durationFrames: x.durationFrames })),
+    paint: (frame, canvas) => { if (gen !== generation || m.closed) return Promise.reject(new Error(CLOSED)); return paintInto(canvas, s, Math.max(0, Math.min(s.durationFrames - 1, Math.round(frame))), assets, held, { format: o.format, text: !!o.text }); },
+  };
 }
-/** 그 템플릿의 미리보기 n칸을 그린다 (칸마다 같은 큐 — 앞 칸부터). 돌려주는 것 = 칸마다 blob URL (실패한 칸은 reject). 상태는 clipFrames로 본다 */
-export function renderTemplateClip(o: TemplateThumbInput, n: number = TPLV3_SHELL_CONFIG.clip.frames): Promise<string[]> {
-  rememberClip(clipKeys(o, n));
-  return Promise.all(Array.from({ length: n }, (_, i) => renderTemplateThumb(clipFrameInput(o, i, n))));
-}
-/** 지금까지 그려진 칸의 URL (아직 안 그려진 칸은 null) */
-export function clipFrames(o: TemplateThumbInput, n: number = TPLV3_SHELL_CONFIG.clip.frames): (string | null)[] {
-  return clipKeys(o, n).map((k) => { const st = thumbState(k); return st?.state === 'ready' ? st.url : null; });
-}
-export const clipFailed = (o: TemplateThumbInput, n: number = TPLV3_SHELL_CONFIG.clip.frames): boolean => clipKeys(o, n).some((k) => thumbState(k)?.state === 'failed');
 
 /**
  * 장면 그림의 키: 그 장면 · 그 때 보이는 글자 · 비율 · 작품 글 · 글자의 언어(locale — 글자를 그릴 때)가 바뀌면 바뀐다 (짧은 해시).

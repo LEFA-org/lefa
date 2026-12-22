@@ -1,3 +1,4 @@
+import { templatePreviewModel } from '@api/lib/media-tplpreview';
 import { hasSamples } from '@api/lib/media-jobs';
 import { mediaV2On } from '@api/lib/media-v2';
 import { mediaTemplate, movedTemplate } from '@api/lib/media-templates-public';
@@ -13,5 +14,5 @@ export async function load({ params }: LoadArgs) {
   if (moved) redirect(`/tools/media/templates/${moved}`, { permanent: true });
   const template = mediaTemplate(params.slug);
   if (!template) notFound();
-  return { template, hasSamples: await hasSamples() };
+  return { template, hasSamples: await hasSamples(), preview: await templatePreviewModel() };
 }

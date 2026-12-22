@@ -72,7 +72,7 @@ export default {
     // 재생하면 프레임이 움직인다
     await p.getByRole('button', { name: 'Play', exact: true }).click();
     await p.waitForFunction(() => Number(document.querySelector('[data-testid="quick-preview"]').dataset.frame) > 10, null, { timeout: 10000 });
-    await p.getByRole('button', { name: 'Pause' }).click();
+    await p.getByRole('button', { name: 'Pause', exact: true }).click();
     await saved(p);
     await axe(p, 'dark quick');
     await shot(p, 'quick');
