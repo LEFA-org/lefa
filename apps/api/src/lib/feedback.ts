@@ -44,6 +44,8 @@ export async function postComment(authorId: string, kind: Kind, targetId: string
   }
   const [c] = await db.insert(comments).values({ authorId, targetKind: kind, targetId, parentId: rootId, body: text }).returning({ id: comments.id });
   const owner = await ownerOf(kind, targetId);
+  // 작품 주인이 3D 핀 스레드에 답하면 그 핀은 '답했어요'로 남는다 (해결 단추를 안 눌러도). 열린 핀만 — 확인 필요 · 이미 답한 핀은 그대로
+  if (rootId && owner === authorId) await db.update(annotations).set({ status: 'resolved', resolvedBy: authorId, resolvedAt: new Date() }).where(and(eq(annotations.commentId, rootId), eq(annotations.status, 'open')));
   const notify = new Set<string>();
   if (owner && owner !== authorId) notify.add(owner);
   if (rootId) { const [root] = await db.select({ a: comments.authorId }).from(comments).where(eq(comments.id, rootId)); if (root && root.a !== authorId) notify.add(root.a); }

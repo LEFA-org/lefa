@@ -97,6 +97,28 @@ describe.skipIf(!url)('viewer: default view, unmatched parts, reply pins', () =>
     expect((await pinsAs(who.fan)).find((x) => x.number === r.number)).toMatchObject({ body: 'Two beams inside share the weight', edited: true, replyTo: { number: root.number } });
   });
 
+  it('a pin the owner replies to stays in the inbox as answered; a visitor reply or an already-flagged pin changes nothing', async () => {
+    const base = { target: { kind: 'project', id: project }, revisionId: rev, localPoint: [0, 0, 0], localNormal: null, camera: cam, pose: null };
+    const status = async (id: string) => (await db.select({ s: t.annotations.status }).from(t.annotations).where(o.eq(t.annotations.commentId, id)))[0]!.s;
+    const a = await rpc('annotations', 'addAnnotation', [{ ...base, body: 'Does this clip in?', partId: '1' }], who.other);
+    const b = await rpc('annotations', 'addAnnotation', [{ ...base, body: 'Is this loose?', partId: '2' }], who.other);
+    expect([await status(a.id), await status(b.id)]).toEqual(['open', 'open']);
+    // 방문자의 답은 상태를 바꾸지 않는다
+    expect((await rpc('comments', 'addComment', ['project', project, 'me too', a.id], who.fan)).ok).toBe(true);
+    expect(await status(a.id)).toBe('open');
+    // 주인이 댓글로 답하면 '답했어요'(resolved)로 남고, 목록에서 사라지지 않는다
+    expect((await rpc('comments', 'addComment', ['project', project, 'Yes, it clips in.', a.id], who.owner)).ok).toBe(true);
+    expect(await status(a.id)).toBe('resolved');
+    const inbox = await load('studio-feedback', '/studio/feedback', {}, who.owner);
+    expect(inbox.status).toBe('all');
+    expect(inbox.items.some((x: { commentId: string; status: string }) => x.commentId === a.id && x.status === 'resolved')).toBe(true);
+    expect(inbox.counts.all).toBe(inbox.counts.open + inbox.counts.needs_review + inbox.counts.resolved);
+    // 확인 필요인 핀은 그대로 (답해도 위치 확인이 먼저)
+    await db.update(t.annotations).set({ status: 'needs_review' }).where(o.eq(t.annotations.commentId, b.id));
+    expect((await rpc('comments', 'addComment', ['project', project, 'Checking.', b.id], who.owner)).ok).toBe(true);
+    expect(await status(b.id)).toBe('needs_review');
+  });
+
   it('3D comments from a post go on its project, keep the post as their origin, and the post shows the project’s pins', async () => {
     const [post] = await db.insert(t.posts).values({ authorId: who.owner.id, kind: 'progress', body: 'step two', visibility: 'public', projectId: project, revisionId: rev }).returning();
     const base = { revisionId: rev, localPoint: [0, 0, 0], localNormal: null, camera: cam, pose: null, partId: '2' };

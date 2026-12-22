@@ -144,11 +144,11 @@ export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise
 }
 
 /** 상태별 개수 (필터 탭) */
-export async function feedbackCounts(ownerId: string): Promise<Record<'open' | 'needs_review' | 'resolved', number>> {
+export async function feedbackCounts(ownerId: string): Promise<Record<'all' | 'open' | 'needs_review' | 'resolved', number>> {
   const rows = await db.execute(sql`select a.status, count(*)::int as n from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id
     join projects pr on pr.id = rv.project_id where pr.owner_id = ${ownerId} and ${studioWork()} and c.deleted_at is null and c.hidden_at is null group by a.status`) as unknown as { status: string; n: number }[];
   const m = Object.fromEntries(rows.map((r) => [r.status, r.n]));
-  return { open: m.open ?? 0, needs_review: m.needs_review ?? 0, resolved: m.resolved ?? 0 };
+  return { all: (m.open ?? 0) + (m.needs_review ?? 0) + (m.resolved ?? 0), open: m.open ?? 0, needs_review: m.needs_review ?? 0, resolved: m.resolved ?? 0 };
 }
 
 export type ThreadReply = { id: string; body: string; createdAt: string; author: CreatorRef; mine: boolean };

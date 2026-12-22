@@ -44,7 +44,7 @@ export default {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = await ctx.newPage();
     await q.goto(`${base}/login`); await q.fill('input[name=email]', 'samples@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
-    await q.goto(`${base}/studio/feedback`, { waitUntil: 'networkidle' });
+    await q.goto(`${base}/studio/feedback?status=open`, { waitUntil: 'networkidle' });
     const boxes = q.getByRole('list', { name: 'Feedback' }).getByRole('checkbox');
     expect(await boxes.count() >= 2, 'the samples account has fewer than two open pins');
     // 보이는 체크 상자(라벨)를 누른다 — 입력 요소는 그 아래에 숨어 있다
@@ -54,11 +54,11 @@ export default {
     expect(await boxes.nth(0).isChecked() && await boxes.nth(1).isChecked(), 'ticking did not select the comments');
     const bar = q.getByRole('region', { name: 'Selected comments' });
     await bar.getByText('2 selected').waitFor();
-    await bar.getByRole('button', { name: 'Resolve', exact: true }).click();
+    await bar.getByRole('button', { name: 'Mark as answered', exact: true }).click();
     await q.getByRole('dialog').getByText('Their authors are told').waitFor();
     await shot(q, 'bulk');
-    await q.getByRole('dialog').getByRole('button', { name: 'Resolve 2' }).click();
-    await q.getByText('Resolved 2', { exact: true }).waitFor({ timeout: 10000 });
+    await q.getByRole('dialog').getByRole('button', { name: 'Mark 2 as answered' }).click();
+    await q.getByText('Marked 2 as answered', { exact: true }).waitFor({ timeout: 10000 });
     // 다시 열어 둔다 (다른 시나리오가 열린 핀을 쓴다)
     await q.goto(`${base}/studio/feedback?status=resolved`, { waitUntil: 'networkidle' });
     await tick(list, 0); await tick(list, 1);

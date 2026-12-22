@@ -258,7 +258,7 @@ export default {
     const q = ready(await phone.newPage());
     await q.goto(`${base}/studio/media/projects/${mp}/exports/${job}`, { waitUntil: 'networkidle' }); await q.getByTestId('apply-panel').waitFor({ timeout: 30000 });
     await noSideways(q, 'phone result'); await small(q, 'phone result', /apl|apply/);
-    await q.goto(showcase, { waitUntil: 'networkidle' }); await q.getByTestId('work-media-jobs').waitFor();
+    await q.goto(`${showcase}&from=media&mp=${mp}`, { waitUntil: 'networkidle' }); await q.getByTestId('work-media-jobs').waitFor();
     await noSideways(q, 'phone showcase'); await small(q, 'phone showcase', /wjobs|sc-media-lab|Media Lab|promo|See all|Continue/);
     await axe(q, 'phone · showcase');
     await phone.close();
