@@ -66,18 +66,19 @@ export function playMode(o: { reduced: boolean; tabHidden: boolean; userPaused: 
 
 export type LoopCard = {
   order: number; visible: boolean; hovered: boolean; /** 고른 템플릿 같은 우선 카드 (편집기) */ pinned: boolean;
+  /** 사람이 이 카드의 재생 단추를 눌렀다 (터치에는 호버가 없다) — 호버 · 고른 카드보다 먼저 자리를 받는다 */ asked: boolean;
   /** 사람이 멈췄다 */ paused: boolean; reduced: boolean; /** 움직임 줄이기에서 사람이 재생을 눌렀다(한 바퀴) */ once: boolean;
   /** 지금까지 돈 바퀴 수 (차례 돌리기) */ loops: number; failed: boolean; active: boolean;
 };
 const eligible = (c: LoopCard, tabHidden: boolean): boolean => !c.failed && c.visible && playMode({ reduced: c.reduced, tabHidden, userPaused: c.paused, userPlayed: c.once }) !== 'off';
 
 /**
- * 움직일 카드 (최대 max장): 호버 · 포커스 → 고른 카드 → 덜 돈 카드(rotate이면 — 차례 돌리기) → 이미 움직이던 카드(자주 바뀌지 않게) → 보이는 순서.
+ * 움직일 카드 (최대 max장): 재생을 누른 카드 → 호버 · 포커스 → 고른 카드 → 덜 돈 카드(rotate이면 — 차례 돌리기) → 이미 움직이던 카드(자주 바뀌지 않게) → 보이는 순서.
  * 보이지 않는 카드 · 실패한 카드 · 멈춘 카드 · 움직임 줄이기(재생을 안 눌렀다) · 탭이 숨겨진 때는 뽑지 않는다
  */
 export function chooseActive(cards: ReadonlyMap<string, LoopCard>, max: number, o: { rotate: boolean; tabHidden: boolean }): string[] {
   const list = [...cards].filter(([, c]) => eligible(c, o.tabHidden));
-  list.sort(([, a], [, b]) => Number(b.hovered) - Number(a.hovered) || Number(b.pinned) - Number(a.pinned) || (o.rotate ? a.loops - b.loops : 0) || Number(b.active) - Number(a.active) || a.order - b.order);
+  list.sort(([, a], [, b]) => Number(b.asked) - Number(a.asked) || Number(b.hovered) - Number(a.hovered) || Number(b.pinned) - Number(a.pinned) || (o.rotate ? a.loops - b.loops : 0) || Number(b.active) - Number(a.active) || a.order - b.order);
   return list.slice(0, Math.max(0, max)).map(([id]) => id);
 }
 
@@ -90,7 +91,7 @@ export class LoopGroup {
   /** 카드를 등록하거나 상태를 바꾼다 (처음 보는 id는 등록) */
   set(id: string, patch: Partial<Omit<LoopCard, 'active' | 'loops'>>) {
     const prev = this.cards.get(id);
-    const next: LoopCard = { order: prev?.order ?? this.seq++, visible: false, hovered: false, pinned: false, paused: false, reduced: false, once: false, loops: 0, failed: false, active: false, ...prev, ...patch };
+    const next: LoopCard = { order: prev?.order ?? this.seq++, visible: false, hovered: false, pinned: false, asked: false, paused: false, reduced: false, once: false, loops: 0, failed: false, active: false, ...prev, ...patch };
     this.cards.set(id, next); this.recompute();
   }
   remove(id: string) { if (this.cards.delete(id)) this.recompute(); }

@@ -101,7 +101,7 @@ export default {
     await p.waitForTimeout(400); // 토스트가 다 뜬 뒤 (나타나는 동안의 반투명은 대비 검사를 틀리게 한다)
     await axe(p, 'dark template switch');
     await shot(p, 'switch');
-    await preview(p).and(p.locator('[data-template="cinematic-assembly"][data-background="studio_dark"]')).waitFor(); // 이 템플릿의 배경은 어두운 스튜디오 (예전 Instructions Promo는 warm_paper)
+    await preview(p).and(p.locator('[data-template="cinematic-assembly"][data-background="studio_light"]')).waitFor(); // 이 템플릿의 배경은 밝은 스튜디오 (CAS_CONFIG.background — 예전 Instructions Promo는 warm_paper)
     expect((await story(p)).includes('Hook') && (await story(p)).includes('Assembly') && !(await story(p)).includes('Opening'), `storyboard after the switch: ${await story(p)}`);
     expect(await p.getByRole('textbox', { name: 'Work name' }).inputValue() === myTitle, 'the work name was lost when switching');
     await toEnd(p);

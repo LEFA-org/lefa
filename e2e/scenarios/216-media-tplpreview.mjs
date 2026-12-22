@@ -171,6 +171,7 @@ export default {
         expect(/^Play the preview of /.test(await btn.getAttribute('aria-label')), 'no Play button with reduced motion');
         await btn.click();
         await p.waitForFunction((s) => document.querySelector(`canvas[data-tpl-loop="${s}"]`).dataset.state === 'playing', slug, { timeout: 90000 });
+        expect(await btn.getAttribute('aria-disabled') === 'true' && await btn.getAttribute('disabled') === null, 'the play button is not aria-disabled (it must keep keyboard focus) while its loop plays');
         await p.waitForFunction((s) => document.querySelector(`canvas[data-tpl-loop="${s}"]`).dataset.state !== 'playing', slug, { timeout: 30000 }); // 한 바퀴 뒤 멈춘다
         await keep(p, '06-list-reduced-motion');
       } finally { await ctx.close().catch(() => undefined); }
@@ -276,6 +277,15 @@ export default {
           await m.locator('[data-testid^="tpl-card-bar-"]').first().waitFor({ timeout: 90000 }); // 고른 카드(Showcase)가 움직인다
           expect(await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('aria-checked') === 'true', 'the card that moves on the phone is not the selected one');
           for (let i = 0; i < 6; i++) { expect(await m.locator('canvas[data-tpl-loop][data-state="playing"]').count() <= 1, 'more than one editor card moves on the phone'); await m.waitForTimeout(500); }
+          // 터치에는 호버가 없다: 고르지 않은 카드의 재생을 누르면 그 카드가 움직이고 고른 카드는 멈춘다 (자리는 하나)
+          const other = 'cinematic-assembly'; const sel = await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('data-slug');
+          expect(sel !== other, 'the selected card is the one the test wants to tap');
+          await m.getByTestId(`tpl-play-${other}`).tap();
+          await m.waitForFunction((s) => document.querySelector(`canvas[data-tpl-loop="${s}"]`)?.dataset.state === 'playing', other, { timeout: 90000 });
+          expect(await m.locator(`canvas[data-tpl-loop="${sel}"]`).getAttribute('data-state') !== 'playing' && await m.locator('canvas[data-tpl-loop][data-state="playing"]').count() === 1, 'the tapped card did not take the only slot from the selected card');
+          expect(/^Pause the preview of /.test(await m.getByTestId(`tpl-play-${other}`).getAttribute('aria-label')), 'the tapped card has no Pause button');
+          await m.getByTestId(`tpl-play-${other}`).tap(); // 멈추면 자리가 고른 카드로 돌아온다
+          await m.waitForFunction((s) => document.querySelector(`canvas[data-tpl-loop="${s}"]`)?.dataset.state === 'playing', sel, { timeout: 90000 });
           expect(await noScrollX(m), 'the phone Template sheet scrolls sideways');
           await keep(m, '12-editor-gallery-phone');
         } finally { await ph.close().catch(() => undefined); }

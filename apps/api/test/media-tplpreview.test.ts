@@ -90,7 +90,7 @@ describe('nextIntervalMs · playMode · loopSize', () => {
   });
 });
 
-const card = (o: Partial<LoopCard> = {}): LoopCard => ({ order: 0, visible: true, hovered: false, pinned: false, paused: false, reduced: false, once: false, loops: 0, failed: false, active: false, ...o });
+const card = (o: Partial<LoopCard> = {}): LoopCard => ({ order: 0, visible: true, hovered: false, pinned: false, asked: false, paused: false, reduced: false, once: false, loops: 0, failed: false, active: false, ...o });
 describe('chooseActive · LoopGroup', () => {
   it('moves only visible cards and never more than the maximum', () => {
     const m = new Map<string, LoopCard>(['a', 'b', 'c', 'd', 'e'].map((id, i) => [id, card({ order: i, visible: i !== 1 })]));
@@ -127,6 +127,15 @@ describe('chooseActive · LoopGroup', () => {
     g.loopDone('b'); expect(g.active()).toEqual(['b']);
     g.set('c', { hovered: true }); expect(g.active()).toEqual(['c']);
     g.set('c', { hovered: false }); expect(g.active()).toEqual(['b']);
+  });
+  it('a card whose play button the person pressed takes the slot even from the selected card (touch has no hover), and gives it back when paused', () => {
+    const g = new LoopGroup({ max: 1, rotate: false });
+    g.set('sel', { order: 0, visible: true, pinned: true }); g.set('other', { order: 1, visible: true });
+    expect(g.active()).toEqual(['sel']);
+    g.set('other', { asked: true }); expect(g.active()).toEqual(['other']);
+    g.set('other', { asked: false, paused: true }); expect(g.active()).toEqual(['sel']);
+    const m = new Map<string, LoopCard>([['a', card({ order: 0, pinned: true, active: true })], ['b', card({ order: 1, asked: true })], ['c', card({ order: 2, hovered: true })]]);
+    expect(chooseActive(m, 2, { rotate: false, tabHidden: false })).toEqual(['b', 'c']);
   });
   it('a reduced-motion card plays exactly one loop after play, then stops; a hidden tab stops everything and resumes', () => {
     const g = new LoopGroup({ max: 1, rotate: true });

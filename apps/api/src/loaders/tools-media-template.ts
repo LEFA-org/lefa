@@ -1,5 +1,4 @@
 import { templatePreviewModel } from '@api/lib/media-tplpreview';
-import { hasSamples } from '@api/lib/media-jobs';
 import { mediaV2On } from '@api/lib/media-v2';
 import { mediaTemplate, movedTemplate } from '@api/lib/media-templates-public';
 import { notFound, redirect } from '@api/request';
@@ -14,5 +13,6 @@ export async function load({ params }: LoadArgs) {
   if (moved) redirect(`/tools/media/templates/${moved}`, { permanent: true });
   const template = mediaTemplate(params.slug);
   if (!template) notFound();
-  return { template, hasSamples: await hasSamples(), preview: await templatePreviewModel() };
+  const preview = await templatePreviewModel(); // 샘플이 하나라도 있는지(hasSamples)도 이 값으로 — 같은 조건(SAMPLE_FROM)이라 질의는 한 번
+  return { template, hasSamples: preview !== null, preview };
 }

@@ -30,7 +30,7 @@ export function LoopGroupProvider({ surface, children }: { surface: LoopSurface;
   const max = TPLPREVIEW_CONFIG.maxConcurrent[surface][phone ? 'phone' : 'desktop'];
   const ref = useRef<LoopGroup | null>(null);
   if (!ref.current) ref.current = new LoopGroup({ max, rotate: surface === 'public' });
-  ref.current.setMax(max);
+  useEffect(() => { ref.current!.setMax(max); }, [max]); // 렌더 중에 구독자를 깨우지 않는다
   useEffect(() => {
     const g = ref.current!;
     const vis = () => g.setTabHidden(document.hidden);
@@ -38,7 +38,12 @@ export function LoopGroupProvider({ surface, children }: { surface: LoopSurface;
     return () => {
       document.removeEventListener('visibilitychange', vis);
       // 편집기는 자기 화면을 떠날 때 뷰어를 직접 닫는다 (EditorShell). 공개 화면만 여기서
-      if (surface === 'public') setTimeout(() => { if (!document.querySelector('[data-tpl-loop]') && opened.size) { const ids = [...opened]; opened.clear(); void import('@/lib/media/thumbs').then((m) => Promise.all(ids.map((x) => m.releaseThumbModel(x)))); } }, TPLPREVIEW_CONFIG.releaseDelayMs);
+      if (surface === 'public') setTimeout(() => {
+        // 아직 화면에 그 모델을 쓰는 캔버스가 있으면(목록 → 상세, 편집기가 같은 모델) 남기고, 없는 것만 닫는다 — 편집기로 넘어가도 샘플 모델이 남지 않는다
+        const ids = [...opened].filter((x) => !document.querySelector(`[data-tpl-revision="${x}"]`));
+        for (const x of ids) opened.delete(x);
+        if (ids.length) void import('@/lib/media/thumbs').then((m) => Promise.all(ids.map((x) => m.releaseThumbModel(x))));
+      }, TPLPREVIEW_CONFIG.releaseDelayMs);
     };
   }, [surface]);
   return <GroupCtx.Provider value={ref.current}>{children}</GroupCtx.Provider>;
@@ -48,7 +53,7 @@ export type LoopStatus = 'idle' | 'loading' | 'playing' | 'failed';
 export type TemplateLoopState = {
   /** 감싸는 칸에 단다 (보이는지 본다) */ shotRef: React.RefObject<HTMLElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
-  status: LoopStatus; seen: boolean; /** 지금 그리고 있다(자리를 받았다) */ active: boolean; reduced: boolean;
+  status: LoopStatus; surface: LoopSurface; revisionId: string | null; seen: boolean; /** 지금 그리고 있다(자리를 받았다) */ active: boolean; reduced: boolean;
   /** 사람이 멈췄다 */ paused: boolean; /** 0..barSegments-1: 이번 바퀴의 위치 (진행 막대) */ barIdx: number;
   toggle: () => void;
   /** 카드 전체에 펼친다: 호버 · 포커스로 우선권을 준다 */
@@ -78,9 +83,11 @@ export function useTemplateLoop(o: { id: string; /** 어느 화면의 카드인�
   // 등록: 모델이 있는 카드만 자리를 다툰다
   useEffect(() => {
     if (!has) { group.remove(id); return; }
-    group.set(id, { reduced, pinned: !!o.pinned || asked, hovered: o.hovered ?? hoverSelf, paused: reduced ? false : paused });
+    group.set(id, { reduced, pinned: !!o.pinned, asked, hovered: o.hovered ?? hoverSelf, paused: reduced ? false : paused });
   }, [group, id, has, reduced, o.pinned, o.hovered, hoverSelf, paused, asked]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => group.remove(id), [group, id]);
+  // 다른 모델 · 템플릿 · 비율로 바뀌면 실패 표시를 풀고 다시 시도한다
+  useEffect(() => { if (has) group.set(id, { failed: false }); setStatus((s) => (s === 'failed' ? 'idle' : s)); }, [group, id, inputKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // 보이는지 (카드가 threshold만큼 화면에 있다)
   useEffect(() => {
     const el = shotRef.current; if (!el || !has) return;
@@ -134,19 +141,19 @@ export function useTemplateLoop(o: { id: string; /** 어느 화면의 카드인�
   }, [active, inputKey, phone]); // eslint-disable-line react-hooks/exhaustive-deps -- input의 바뀜은 inputKey에 담긴다
 
   const toggle = () => {
-    if (reduced) { group.set(id, { once: true }); return; }
+    if (reduced) { if (!active) group.set(id, { once: true }); return; }
     if (active && !paused) { setPaused(true); setAsked(false); } else { setPaused(false); setAsked(true); }
   };
   const hover = {
     onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setHoverSelf(true); }, onPointerLeave: () => setHoverSelf(false),
     onFocusCapture: () => setHoverSelf(true), onBlurCapture: (e: React.FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHoverSelf(false); },
   };
-  return { shotRef, canvasRef, status, seen, active, reduced, paused, barIdx, toggle, hover };
+  return { shotRef, canvasRef, status, surface, revisionId: input?.model.revisionId ?? null, seen, active, reduced, paused, barIdx, toggle, hover };
 }
 
 /** 캔버스: 그릴 때만 보인다 (아니면 아래의 정지 그림). 화면 읽기 프로그램에는 숨긴다 — 정지 그림 · 이름이 이미 있다 */
 export function LoopCanvas({ loop, slug }: { loop: TemplateLoopState; slug: string }) {
-  return <canvas ref={loop.canvasRef} className="lf-tpl-loop__canvas" aria-hidden data-tpl-loop={slug} data-state={loop.status} data-testid={`tpl-loop-${slug}`} />;
+  return <canvas ref={loop.canvasRef} className="lf-tpl-loop__canvas" aria-hidden data-tpl-loop={slug} data-tpl-surface={loop.surface} data-tpl-revision={loop.revisionId ?? undefined} data-state={loop.status} data-testid={`tpl-loop-${slug}`} />;
 }
 
 /** 재생 · 멈춤 단추 (44px): 움직임 줄이기에서는 "재생"이 한 바퀴. 모델이 없으면 그리지 않는다 */
@@ -155,7 +162,7 @@ export function LoopButton({ loop, name, slug, className, testid }: { loop: Temp
   const moving = loop.active && !loop.paused && !loop.reduced;
   const Icon = moving ? Pause : Play;
   return (
-    <button type="button" className={`lf-tpl-loop__btn${className ? ` ${className}` : ''}`} data-testid={testid ?? `tpl-loop-btn-${slug}`} data-playing={moving || undefined} disabled={loop.reduced && loop.active} onClick={loop.toggle}
+    <button type="button" className={`lf-tpl-loop__btn${className ? ` ${className}` : ''}`} data-testid={testid ?? `tpl-loop-btn-${slug}`} data-playing={moving || undefined} aria-disabled={(loop.reduced && loop.active) || undefined} onClick={loop.toggle}
       aria-label={moving ? t('Pause the preview of {name}', { name }) : t('Play the preview of {name}', { name })}><Icon size={16} aria-hidden /></button>
   );
 }
