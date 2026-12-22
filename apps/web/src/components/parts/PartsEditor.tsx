@@ -43,7 +43,7 @@ export const matchFilter = (l: EditorLine, f: Filter) => f === 'all' || (f === '
 /** 표 · 카드의 짧은 확인 이유: 번호를 확인할 때와 색을 확인할 때 */
 const NUMBER_REASONS: CheckReason[] = ['no-number', 'renamed', 'not-in-library'];
 const checkLabel = (t: T, l: EditorLine) => (l.reasons.some((r) => NUMBER_REASONS.includes(r)) ? t('Check number') : t('Check colour'));
-const condName = (t: T, c: 'new' | 'used') => (c === 'used' ? t('Used') : t.ctx('New', 'condition'));
+const condName = (t: T, c: 'new' | 'used') => (c === 'used' ? t('New and used') : t.ctx('New', 'condition')); // 저장값 'used' = 새것과 중고 포함
 
 /** 줄의 상태 한 칸 (표 맨 끝 열 · 카드): 확인할 것 → 공통 상태 → 일부 확인 → 개별 설정 → 그냥 새것/중고. 색만으로 전하지 않도록 아이콘 + 글자 */
 function LineStatus({ l, building }: { l: EditorLine; building: boolean }) {
@@ -53,7 +53,7 @@ function LineStatus({ l, building }: { l: EditorLine; building: boolean }) {
   if (l.status === 'check') return chip('warning', <CircleAlert size={14} aria-hidden />, checkLabel(t, l));
   if (l.status === 'missing') return chip('danger', <CircleX size={14} aria-hidden />, t('Not found'));
   const facts: LineFacts = { state: p.state, cond: p.cond, short: p.short, missing: p.missing, referenceMin: p.referenceMin };
-  const kind = lineStatuses(facts, l.cond)[0];
+  const kind = lineStatuses(facts)[0];
   if (kind) return chip('warning', <CircleAlert size={14} aria-hidden />, statusText(t, kind).label, `mark-${kind}`);
   if (p.state === 'partial') return chip('warning', <CircleAlert size={14} aria-hidden />, t('Partly confirmed'), 'mark-partial');
   if (l.picked) return chip('info', <SlidersHorizontal size={14} aria-hidden />, t('{cond} · own choice', { cond: condName(t, l.cond) }), 'mark-cond');
@@ -220,7 +220,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
       {refused && ui && <RefusedSync r={refused} projectId={projectId} />}
       {version && <VersionCards v={version} projectId={projectId} />}
       {!parts ? <NoList v={version} onShowcase={onShowcase} /> : <>
-        <PriceSummary e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} extraNote={lookupNote} calcRef={recalc} unpricedLines={unpriced}
+        <PriceSummary e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} refreshAt={parts.refreshAt} refreshEveryMin={parts.refreshEveryMin} extraNote={lookupNote} calcRef={recalc} unpricedLines={unpriced}
           onUnpriced={() => { setFilter('unpriced'); setAll(false); }} onBasis={() => setEstimating(true)} onBusy={setBuilding}
           menu={prices && <PriceMenu projectId={projectId} basis={parts.estimate.basis} cond={parts.plan.cond} picked={parts.plan.picked} onBulk={setBulk} onLookup={setLookupNote} />} />
         {hidden && <Alert tone="info" title={t('Only you can see this parts list')}>{t('Your work page shows the model, but not part names, numbers or the export buttons. Change it in Publish › Rights.')}</Alert>}

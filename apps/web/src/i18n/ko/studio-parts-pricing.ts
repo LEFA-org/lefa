@@ -18,7 +18,6 @@ export const studioPartsPricing: Catalog = {
   'Partly confirmed': '일부만 확인',
   'Pieces without a confirmed price': '가격을 확인하지 못한 것',
   'They’re left out of the sum, not counted as 0.': '합계에서 빼고, 0으로 세지 않아요.',
-  'No used listing was found for this line. The new price is shown next to it for comparison.': '이 줄은 중고 매물을 찾지 못했어요. 비교할 수 있게 새것 가격을 옆에 같이 보여요.',
   'All listings together have {have}, but you need {need}. The missing pieces aren’t in the price.': '매물을 다 합쳐도 {have}개뿐이고 {need}개가 필요해요. 모자란 만큼은 금액에 넣지 않았어요.',
   'Some unit prices couldn’t be checked yet. Try again after {time}.': '일부 단가를 아직 확인하지 못했어요. {time} 이후에 다시 시도해 주세요.',
   'This time {n}/{m} kinds were confirmed.': '이번에 {n}/{m}종을 확인했어요.',

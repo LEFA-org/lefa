@@ -46,5 +46,5 @@ export const studioPartsSummary: Catalog = {
   'Compare for this line only': '이 줄만 비교해 봐요',
   '/pc': '/개',
   'Subtotal {amount}': '소계 {amount}',
-  'Picking Used here is saved as an own choice. If a number or colour is wrong, use Change.': '여기서 중고를 고르면 이 줄만의 개별 설정으로 저장돼요. 번호나 색이 틀렸다면 ‘고치기’로 바꿔요.',
+  'Picking New and used here is saved as an own choice. If a number or colour is wrong, use Change.': '여기서 새것과 중고 포함을 고르면 이 줄만의 개별 설정으로 저장돼요. 번호나 색이 틀렸다면 ‘고치기’로 바꿔요.',
 };

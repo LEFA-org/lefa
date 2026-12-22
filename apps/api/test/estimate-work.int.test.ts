@@ -20,8 +20,10 @@ describe.skipIf(!url)('estimate work cost', () => {
   const model = (lines: typeof V1) => { let n = 0; return { parts: lines.map(([designation, name]) => ({ designation, name })), colors: COLORS, instances: lines.flatMap(([, , color, count], i) => Array.from({ length: count }, () => ({ id: String(++n), part: i, color, transform: M }))) }; };
   const web = (path: string, as: Who | null, init: RequestInit = {}) => { const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`); return app.request(`http://lefa.local${path}`, { ...init, headers }); };
   const rpcRaw = async (fn: string, args: unknown[], as: Who | null) => { const r = await web(`/api/rpc/part-checks/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } }); return { status: r.status, body: wire.decode<{ data?: any; notFound?: boolean }>(await r.text()) }; }; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const estimate = (as: Who | null = who.maker, rev = v1) => rpcRaw('estimateWorkCost', [project, rev], as);
-  const editor = async (basis?: string) => wire.decode<{ data: any }>(await (await web(`/api/load/studio-project?${new URLSearchParams({ __p: JSON.stringify({ id: project }), __path: `/studio/projects/${project}`, ...(basis ? { basis } : {}) })}`, who.maker)).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+  // 이 파일의 시세 조회 · 캐시 · 속도 제한 시험은 평균 기준의 숫자로 쓰여 있어 평균을 분명히 넘긴다 (기본 기준은 수량 기준 부품가 — 아래 "price basis" 시험)
+  const estimate = (as: Who | null = who.maker, rev = v1) => rpcRaw('estimateWorkCost', [project, rev, 'average'], as);
+  const load = async (basis?: string) => wire.decode<{ data: any }>(await (await web(`/api/load/studio-project?${new URLSearchParams({ __p: JSON.stringify({ id: project }), __path: `/studio/projects/${project}`, ...(basis ? { basis } : {}) })}`, who.maker)).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const editor = (basis = 'average') => load(basis); // 기준을 안 넘기면 평균 (아래 "price basis" 시험만 load()로 기본 기준을 본다)
   const asked: string[] = []; let delay = 0;
   const bricklink = (stock: (item: string) => number) => bl.setBricklinkFetch(async (input) => {
     const u = new URL(String(input)); const item = decodeURIComponent(u.pathname.split('/PART/')[1]!.split('/')[0]!); asked.push(`${item}:${u.searchParams.get('color_id')}`);
@@ -108,10 +110,12 @@ describe.skipIf(!url)('estimate work cost', () => {
     expect(asked).toEqual([]); expect(await calls()).toBe(callsBefore);
   });
 
-  it('price basis: the average is the default, the lowest uses the cheapest seller’s price (the average where it has none), and the payload says which one it used', async () => {
-    const avg = (await editor()).parts.estimate; const low = (await editor('lowest')).parts.estimate;
+  it('price basis: the lowest (parts price by quantity) is the default, the average is a choice, and the payload says which one it used', async () => {
+    const def = (await load()).parts.estimate; const avg = (await editor('average')).parts.estimate; const low = (await editor('lowest')).parts.estimate;
+    expect([def.basis, def.basisFallback]).toEqual(['lowest', 0]); // 고르지 않았으면 가장 싼 쪽 (2026-12-22)
     expect([avg.basis, avg.basisFallback]).toEqual(['average', 0]);
     expect([low.basis, low.basisFallback]).toEqual(['lowest', 0]); // 평균으로 대신 계산하는 줄은 없다
+    expect(def.total).toBe(low.total); expect(def.calc.inputHash).toBe(low.calc.inputHash); // 기본은 ?basis=lowest와 같은 계산이다 (옛 링크가 그대로 맞는다)
     // 3001 × 6은 싼 lot 목록으로 0.10 × 6. 3039p01 × 3은 단가별 수량을 못 봐서 평균으로 잇지 않고 상세 미확인으로 남는다
     expect(low.total).toBeCloseTo(0.1 * 6, 4);
     expect(low.total).toBeLessThan(avg.total); expect([low.priced, low.noStock, low.unknown]).toEqual([1, 1, 3]);
@@ -119,8 +123,8 @@ describe.skipIf(!url)('estimate work cost', () => {
     const lines = (await editor('lowest')).parts.lines; const price = (part: string) => lines.find((l: any) => l.part === part).price; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(price('3001')).toMatchObject({ state: 'priced', unit: 0.1, subtotal: 0.6 });
     expect(price('3039p01')).toMatchObject({ state: 'unknown', unit: null, subtotal: null, pricedQty: 0, unpricedQty: 3, missing: { detail_unconfirmed: 3 } });
-    // 모르는 값 · 알 수 없는 기준은 기본(평균)으로, 시세 조회에는 영향이 없다
-    expect((await editor('cheapest')).parts.estimate.basis).toBe('average');
+    // 모르는 값 · 알 수 없는 기준은 기본(수량 기준 부품가)으로, 시세 조회에는 영향이 없다
+    expect((await editor('cheapest')).parts.estimate.basis).toBe('lowest');
     expect(asked).toEqual([]);
   });
 

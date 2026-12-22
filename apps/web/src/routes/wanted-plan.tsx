@@ -216,7 +216,7 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
           <summary>{t('How it’s calculated')}</summary>
           <section className="lf-stack" style={{ gap: 12 }} aria-label={t('Estimate')}>
             <div><Tag color="warning">{t('Estimate')}</Tag></div>
-            <CostBasis currency={currency} market={market} tot={tot} />
+            <CostBasis currency={currency} market={market} tot={tot} basis={d.plan!.snapshot?.basis ?? 'average'} />
             <PlanInputNote listId={d.list.id} snapshot={d.plan!.snapshot} />
           </section>
         </details>

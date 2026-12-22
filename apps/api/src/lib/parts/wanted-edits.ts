@@ -2,6 +2,7 @@
 import type { WantedLineRow, WantedSummary } from '../queries/parts';
 import { isCurrency, preferredCurrency, quickEstimate } from './estimate';
 import { latestPlan } from './plan';
+import { PRICE_BASIS } from './estimate-basis-config';
 import { currentSnapshot, effectiveLine, lineEdits, planHashExtra, type LineEdit } from './snapshot';
 
 export type LineState = {
@@ -31,7 +32,7 @@ export async function wantedPlanState(userId: string, l: WantedSummary & { lines
     input: { lines: snap.lines.length, pieces: snap.lines.reduce((n, x) => n + x.qty, 0), left: snap.left.length, leftPieces: snap.left.reduce((n, x) => n + x.qty, 0) },
     // 계획은 이만큼 사려 한다 (내 부품이 덮는 것을 뺀 어림값 — 숨은 자리의 남는 부품은 계획이 더 줄인다)
     toBuy: { lines: buy.length, pieces: buy.reduce((n, x) => n + x.qty, 0) },
-    estimate: await quickEstimate(buy, currency, snap.basis ?? 'average', { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) }),
+    estimate: await quickEstimate(buy, currency, snap.basis ?? PRICE_BASIS.default, { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) }),
     latest: plan ? { status: plan.status, takenAt: plan.snapshot?.takenAt ?? plan.createdAt.toISOString(), stale: plan.snapshot ? plan.snapshot.hash !== snap.hash : null } : null,
   };
 }

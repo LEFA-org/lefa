@@ -3,7 +3,7 @@ import { wantedLines, wantedLists } from '@lefa/db';
 import { db } from './db';
 
 /** required · cond · blItem · blColor: 작품에서 만든 목록이 Studio에서 이어 받은 것 (보유를 빼기 전 수량 · 줄의 새것/중고 · 창작자가 확인한 BrickLink 번호 · 색) */
-export type WantedLine = { part: string; color: number; qty: number; required?: number | null; cond?: 'new' | 'used' | null; blItem?: string | null; blColor?: number | null };
+export type WantedLine = { part: string; color: number; qty: number; required?: number | null; cond?: 'new' | 'used' | 'any' | null; blItem?: string | null; blColor?: number | null };
 
 /** 같은 부품 · 색은 한 줄로 더한다 (wanted_lines의 기본 키가 목록 · 부품 · 색). 부품 번호는 소문자로 */
 export function sumLines(lines: WantedLine[]): WantedLine[] {

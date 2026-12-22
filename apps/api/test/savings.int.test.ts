@@ -43,7 +43,7 @@ describe.skipIf(!url)('savings suggestions', () => {
     writeFileSync(join(storage, key, 'parts.json'), JSON.stringify({ parts: [{ designation: '3001', name: 'Brick 2 x 4' }, { designation: '3004', name: 'Brick 1 x 2' }], colors: [], instances: inst }));
     writeFileSync(join(storage, key, 'analysis.json'), JSON.stringify({ estimate: true, weight_g: 0, center_of_mass: [0, 0, 0], visibility: { method: 'rays-v1', directions: 64, ray_spacing_mm: 1.6, instances: Object.fromEntries(inst.map((x, i) => [x.id, i < 50 ? 0 : 0.5])) } }));
     const [rv] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'litor', sourceFileKey: 'x', sourceFileName: 'm.litor', status: 'ready', packageKey: key }).returning();
-    const [l] = await db.insert(t.wantedLists).values({ ownerId: me, name: 'Save — parts', projectId: p!.id, revisionId: rv!.id }).returning(); listId = l!.id;
+    const [l] = await db.insert(t.wantedLists).values({ ownerId: me, name: 'Save — parts', projectId: p!.id, revisionId: rv!.id, basis: 'average' /* 이 파일의 숫자는 평균 기준이다 (기준이 없는 목록의 기본은 lowest) */ }).returning(); listId = l!.id;
     await db.insert(t.wantedLines).values([{ listId, part: '3001', color: 4, qty: 80 }, { listId, part: '3004', color: 4, qty: 30 }]);
   });
   afterAll(() => { delete process.env.MARKET_PROVIDER; bl.setBricklinkFetch(null); market.setFxFetch(null); });

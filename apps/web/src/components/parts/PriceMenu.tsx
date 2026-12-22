@@ -9,9 +9,9 @@ import type { PartCondition } from '@lefa/db';
 import '@/styles/parts-price.css';
 
 // Parts 탭 가격 요약 안의 "{기준} · {상태} · 개별 설정 N종" 칩 (D37 A안 → D38: 요약 안으로). 누르면 팝오버(760px 이하는 아래에서 올라오는 시트)가 열리고
-// 안에 "가격 기준 ⓘ [평균 | 최저가]"와 "상태 [새것 | 중고]" 라디오가 있다 — 적용 버튼 없이 바로 반영된다.
+// 안에 "가격 기준 ⓘ [수량 기준 부품가 | 평균]"와 "상태 [새것 | 새것과 중고 포함]" 라디오가 있다 — 적용 버튼 없이 바로 반영된다.
 // 기준은 주소(?basis=lowest)에 담아 서버가 그 기준으로 다시 계산하고(#281 호환), 상태는 작품에 저장한다(setAllPartConditions).
-// 기본값(평균 · 새것)에서 벗어나면 버튼 모서리에 주황 점 — 색만으로 전하지 않도록 버튼 글자에 기준 · 상태가 함께 보인다.
+// 기본값(수량 기준 부품가 · 새것)에서 벗어나면 버튼 모서리에 주황 점 — 색만으로 전하지 않도록 버튼 글자에 기준 · 상태가 함께 보인다.
 
 const NARROW = '(max-width: 760px)';
 const subscribe = (on: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener('change', on); return () => m.removeEventListener('change', on); };
@@ -90,7 +90,7 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
       if (r?.error) { setLocal(null); setError(r.error); return; }
       const why = r?.lookup?.reason;
       if (why === 'rate') onLookup('You calculated this a moment ago. Try again in a while.');
-      else if (why) onLookup('Couldn’t look up the used prices right now. Lines without a used price stay unconfirmed.');
+      else if (why) onLookup('Couldn’t look up the used prices right now. Those lines are priced from new listings for now.');
       if (r?.picked) { onBulk({ cond: c, picked: r.picked }); close(); } // 묻는 줄이 팝오버에 가리지 않게 닫는다 (D37 A4)
       router.refresh();
     });
@@ -98,7 +98,7 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
 
   const changed = basis !== PRICE_BASIS.default || state !== 'new';
   const basisName = (b: PriceBasis) => t(b === 'average' ? 'Average' : 'Parts price by quantity');
-  const stateName = (c: PartCondition) => (c === 'used' ? t('Used') : t.ctx('New', 'condition'));
+  const stateName = (c: PartCondition) => (c === 'used' ? t('New and used') : t.ctx('New', 'condition')); // 저장값 'used' = 새것과 중고 포함 (싼 매물부터)
   const panel = (
     <div ref={root} id={`${uid}-panel`} className="lf-pp__pop" role="dialog" aria-modal={narrow || undefined} aria-label={t('Pricing')} data-sheet={narrow || undefined} data-testid="price-menu-panel" onKeyDown={onKeyDown}>
       {narrow && <span className="lf-pp__grip" aria-hidden />}
@@ -118,8 +118,8 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
         {help && (
           // 수량 기준 부품가(URL 값은 lowest)는 레파가 조회한 매물을 싼 것부터 채워 계산한 값이다. TBD: BrickLink 가격 가이드의 정의와 맞는지는 확인 전이다
           <div id={`${uid}-help`} className="lf-pp__help" role="note" data-testid="price-basis-note">
-            <p><b>{basisName('average')}</b><span>{t('The average price of all the listings right now, weighted by quantity. Shown as an estimate based on the average.')}</span></p>
             <p><b>{basisName('lowest')}</b><span>{t('Fills the quantity you need from the cheapest listings found, lowest unit price first. Shipping and each shop’s order conditions aren’t included.')}</span></p>
+            <p><b>{basisName('average')}</b><span>{t('The average price of all the listings right now, weighted by quantity. Shown as an estimate based on the average.')}</span></p>
           </div>
         )}
       </fieldset>

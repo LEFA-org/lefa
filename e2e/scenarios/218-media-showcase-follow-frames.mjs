@@ -1,6 +1,6 @@
 // Media Lab 시네마틱 쇼케이스(cinematic-reveal)의 조립(Build) 장면 카메라가 지금 조립되는 부품을 따라가는지 실제 화면으로 확인 (미리보기 = 내보내기와 같은 뷰어):
 // (1) Build 장면 안에서 카메라가 튀지 않는다 (6프레임마다 방위 30° · 고도 8° 이내 — 미리보기가 그리는 data-camera 값), (2) 조립 끝에서 Reveal로 같은 방향으로 이어진다 (방위 2° · 고도 1° 이내),
-// (3) Build 장면에서 서로 다른 시점 열 장을 PNG로 남긴다 (조립되는 부품이 보이는지는 사람이 눈으로 본다)
+// (3) 구역마다 하이라이트가 켜지고 마지막 프레임엔 꺼진다 (구역 프레임을 PNG로), (4) Build 장면에서 서로 다른 시점 열 장을 PNG로 남긴다 (조립되는 부품이 보이는지는 사람이 눈으로 본다)
 // 프레임은 E2E_FRAMES=<폴더>면 그 폴더에 PNG로 남긴다 (사람이 눈으로 본다). 자기 계정을 만든다 (e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다). 3D 샘플 모델이 필요하다
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -77,6 +77,16 @@ export default {
       // 3. Build 장면 열 장 (사람이 눈으로 본다): 조립되는 부품이 보이는가
       for (let k = 0; k < 10; k++) { const f = build.startFrame + Math.round(((k + 0.5) / 10) * (build.durationFrames - 1)); await at(f); await keep(`follow-${String(k + 1).padStart(2, '0')}-f${f}`); }
       await at(reveal.startFrame + 1); await keep('follow-reveal-first');
+      // 4. 구역 하이라이트: Build 장면을 3프레임마다 훑어 data-highlight(부품 수,세기)가 켜진 구간을 구역으로 센다 — 둘 이상이어야 하고, 구역마다 가장 센 프레임 한 장을 남긴다 (사람이 눈으로 본다), 마지막 프레임에는 하이라이트가 없다
+      const zones = []; let cur = null;
+      for (let lf = 0; lf < build.durationFrames; lf += 3) {
+        await at(build.startFrame + lf); const h = await preview.getAttribute('data-highlight'); const [n, a] = h ? h.split(',').map(Number) : [0, 0];
+        if (a > 0) { if (!cur) { cur = { from: lf, peak: lf, amount: a, n }; zones.push(cur); } else if (a > cur.amount || (a === cur.amount && cur.n !== n)) { cur.peak = lf; cur.amount = a; } if (cur.n !== n && a > 0.2) { cur = { from: lf, peak: lf, amount: a, n }; zones.push(cur); } } else cur = null;
+      }
+      console.log(`218 zone highlight: ${zones.length} zones — ${zones.map((z) => `${z.n} parts @${z.from}-${z.peak}`).join(', ')}`);
+      expect(zones.length >= 2, `the Build scene lights ${zones.length} zone(s) (expected two or more)`);
+      for (const [k, z] of zones.entries()) { await at(build.startFrame + z.peak); await keep(`zone-${String(k + 1).padStart(2, '0')}-f${build.startFrame + z.peak}-${z.n}parts`); }
+      await at(build.startFrame + build.durationFrames - 1); expect(!(await preview.getAttribute('data-highlight')), 'the last Build frame still has a highlight');
 
       expect(!errors.length, `page errors: ${errors.slice(0, 3).join(' | ')}`);
       sqlRun(`delete from media_projects where id = '${id}'`);

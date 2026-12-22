@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { inventoryItems, wantedLineEdits, wantedLines, wantedLists, type PlanSnapshotJson } from '@lefa/db';
 import { db } from '../db';
+import { lineCondOf } from './price-cond';
+import { PRICE_BASIS } from './estimate-basis-config';
 import { family } from './compare';
 
 export type LineEdit = { excluded: boolean; qty: number | null; condition: 'new' | 'used' | 'any' | null };
@@ -21,7 +23,7 @@ export function effectiveLine(l: { part: string; color: number; qty: number; rec
 
 export async function lineEdits(listId: string): Promise<Map<string, LineEdit>> {
   const rows = await db.select().from(wantedLineEdits).where(eq(wantedLineEdits.listId, listId));
-  return new Map(rows.map((r) => [`${r.part}:${r.color}`, { excluded: r.excluded, qty: r.qty, condition: r.condition }]));
+  return new Map(rows.map((r) => [`${r.part}:${r.color}`, { excluded: r.excluded, qty: r.qty, condition: lineCondOf(r.condition) }]));
 }
 
 export type Snapshot = Omit<PlanSnapshotJson, 'takenAt'>;
@@ -39,7 +41,7 @@ export async function currentSnapshot(listId: string, ownerId: string): Promise<
     const x = effectiveLine(r, e);
     if (x.left) { if (x.qty > 0) left.push({ part: r.part, color: r.color, qty: x.qty, why: x.left }); continue; }
     // Studio에서 이어 받은 것: 줄의 새것/중고 · 확인한 번호 · 색 · 원래 필요한 수량. 사용자가 이 목록에서 직접 고친 조건 · 수량이 먼저다 (옛 목록은 아무것도 없다)
-    lines.push({ part: r.part, color: r.color, qty: x.qty, cond: x.cond ?? r.cond ?? null,
+    lines.push({ part: r.part, color: r.color, qty: x.qty, cond: lineCondOf(x.cond ?? r.cond ?? null),
       ...(r.blItem ? { bl: { itemId: r.blItem, color: r.blColor } } : {}), ...(r.required != null && e?.qty == null && r.required - r.received > x.qty ? { full: r.required - r.received } : {}) }); // 받은 수량은 이미 산 것: 내 부품으로 세지 않는다
   }
   const order = (a: { part: string; color: number }, b: { part: string; color: number }) => a.part.localeCompare(b.part) || a.color - b.color;
@@ -48,11 +50,12 @@ export async function currentSnapshot(listId: string, ownerId: string): Promise<
   const fams = new Set(lines.map((l) => family(l.part)));
   const owned = have.filter((h) => h.qty > 0 && fams.has(family(h.part))).map((h) => ({ part: h.part, color: h.color, qty: h.qty, needsCheck: h.needsCheck })).sort(order);
   const ownedSubtracted = list?.ownedSubtracted ?? false; const revisionId = list?.revisionId ?? null;
-  const basis = list?.basis ?? 'average';
+  // 기준이 비어 있는 목록(직접 만든 목록)도 기본 기준(PRICE_BASIS.default = 가장 싼 쪽)으로 계산한다 — 작품에서 만든 목록은 0070이 이미 lowest로 바꿨다
+  const basis = list?.basis ?? PRICE_BASIS.default;
   // 내 부품의 지문 (재고 버전): 부품 · 색 · 수량 · 확인 필요 표시가 하나라도 바뀌면 달라진다 — 계획이 그 재고로 만들어졌는지 안다
   const inventoryVersion = createHash('sha256').update(JSON.stringify(owned)).digest('hex').slice(0, 12);
-  // 새로 늘어난 입력(가격 기준)은 기본 값(평균)이 아닐 때만 해시에 넣는다 — 이미 만든 계획이 배포만으로 "오래됨"이 되지 않게
-  const hash = createHash('sha256').update(JSON.stringify({ lines, owned, ownedSubtracted, revisionId, ...(basis !== 'average' ? { basis } : {}) })).digest('hex').slice(0, 16);
+  // 가격 기준은 항상 해시에 넣는다. 기본이 평균에서 lowest로 바뀌며(2026-12-22) 이미 만든 계획은 한 번 "오래됨"으로 보이고, 다시 계산하면 새 기본으로 나온다. 옛 스냅샷은 기준 칸이 없어 해시가 달라질 뿐 에러는 없다
+  const hash = createHash('sha256').update(JSON.stringify({ lines, owned, ownedSubtracted, revisionId, basis })).digest('hex').slice(0, 16);
   return { hash, ownedSubtracted, revisionId, basis, inventoryVersion, lines, left, owned };
 }
 
@@ -64,4 +67,4 @@ export async function planIsCurrent(listId: string, ownerId: string, snapshot: P
 
 /** 견적 계산의 입력 해시(lib/parts/estimate-hash의 extra)에 더할 구매 계획 쪽 입력: 재고 버전 · 재고 차감 여부 · 가격 기준 — 이 필드들만 여기서 정한다 */
 export const planHashExtra = (s: Pick<PlanSnapshotJson, 'ownedSubtracted' | 'basis' | 'inventoryVersion'>) =>
-  ({ ownedSubtracted: s.ownedSubtracted, inventoryVersion: s.inventoryVersion ?? null, planBasis: s.basis ?? 'average' });
+  ({ ownedSubtracted: s.ownedSubtracted, inventoryVersion: s.inventoryVersion ?? null, planBasis: s.basis ?? PRICE_BASIS.default });

@@ -42,5 +42,5 @@ export const studioPartsSummary: Catalog = {
   'Compare for this line only': 'この行だけ比べる',
   '/pc': '/個',
   'Subtotal {amount}': '小計 {amount}',
-  'Picking Used here is saved as an own choice. If a number or colour is wrong, use Change.': 'ここで中古を選ぶと、この行だけの個別設定として保存されます。番号や色が違うときは「変更する」を押してください。',
+  'Picking New and used here is saved as an own choice. If a number or colour is wrong, use Change.': 'ここで「新品と中古を含む」を選ぶと、この行だけの個別設定として保存されます。番号や色が違うときは「変更する」を押してください。',
 };

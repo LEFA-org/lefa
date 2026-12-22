@@ -604,7 +604,7 @@ export const wantedLists = pgTable('wanted_lists', {
   revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
   // 만들 때 내 부품을 이미 뺐는지 ("missing parts" 목록) — 구매 계획이 같은 부품을 두 번 빼지 않게
   ownedSubtracted: boolean('owned_subtracted').notNull().default(false),
-  // 작품에서 만들 때 그 작품의 가격 기준을 복사해 둔다 (0069) — 이후 창작자가 바꿔도 이 목록의 계획은 그대로. 비어 있으면(옛 목록 · 직접 만든 목록) 평균
+  // 작품에서 만들 때 그 작품의 가격 기준을 복사해 둔다 (0069) — 이후 창작자가 바꿔도 이 목록의 계획은 그대로. 0070이 작품에서 만든 목록의 average를 lowest로 바꿨다. 비어 있으면(직접 만든 목록) 평균
   basis: text('basis', { enum: ['average', 'lowest'] }),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -618,7 +618,8 @@ export const wantedLines = pgTable('wanted_lines', {
   received: integer('received').notNull().default(0),
   // 작품에서 만든 목록이 Studio에서 정한 것을 이어 받는다 (0069): 원래 필요한 수량(보유를 빼기 전) · 줄의 새것/중고 · 창작자가 확인한 BrickLink 번호 · 색. 비어 있으면 옛 목록처럼 계산한다
   required: integer('required'),
-  cond: text('cond', { enum: ['new', 'used'] }),
+  // 'any' = 새것과 중고 중 싼 매물부터 (작품의 "새것과 중고 포함"에서 온 줄). 'used'는 중고만 — 0070이 있던 'used'를 모두 'any'로 바꿨고, 구매 목록 화면에서 직접 고르면 여전히 쓸 수 있다
+  cond: text('cond', { enum: ['new', 'used', 'any'] }),
   blItem: text('bl_item'),
   blColor: integer('bl_color'),
 }, (t) => [primaryKey({ columns: [t.listId, t.part, t.color] })]);
@@ -1554,9 +1555,10 @@ export const partOverrides = pgTable('part_overrides', {
 // 가격 계산 설정 (D37 · 0068): 작품마다 전체 상태(새것/중고) 하나 + 줄마다 따로 고른 것. 행이 없으면 새것 · 따로 고른 것 없음.
 // 줄별 선택은 part_overrides에 열을 더하지 않고 따로 둔다 — 그 표의 행은 BrickLink 번호를 고른 줄에만 있고 item · bl_color가 NOT NULL이다.
 // 줄 키는 part_overrides와 같다(부품 + 색, 버전이 아니라 작품에 붙는다). 행이 있으면 "창작자가 이 줄을 직접 골랐다"(전체 상태가 바뀌어도 그대로 — "전부 바꾸기"를 눌러야 지워진다)
+// 작품의 가격 상태 (2026-12-22): 'new' = 새것 · 'used' = "새것과 중고 포함"(새것과 중고 매물 중 싼 것부터 채운다 — 중고만 고르는 선택지는 없다). 저장값은 그대로고 읽는 쪽이 'any'로 바꾼다 (apps/api lib/parts/price-cond)
 export const PART_CONDITIONS = ['new', 'used'] as const;
 export type PartCondition = (typeof PART_CONDITIONS)[number];
-// basis (0069): 작품에 저장한 가격 기준(average · lowest). 0069가 이미 있던 작품 모두에 'average'를 채웠다 — 행이 없는 작품은 새 작품이라 기본 기준(PRICE_BASIS.default)으로 연다
+// basis (0069): 작품에 저장한 가격 기준(average · lowest). 0069가 이미 있던 작품 모두에 'average'를 채웠고 0070이 그것을 'lowest'로 바꿨다 — 행이 없는 작품도 기본 기준(PRICE_BASIS.default)으로 연다
 export const PRICE_BASES_DB = ['average', 'lowest'] as const;
 export const workPricePlans = pgTable('work_price_plans', {
   projectId: uuid('project_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),

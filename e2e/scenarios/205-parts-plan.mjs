@@ -1,6 +1,6 @@
-// Parts 탭 "가격 계산" 필터 (D37): 필터 줄의 버튼 → 팝오버(가격 기준 · 상태 라디오, 바로 반영, Esc로 닫으면 버튼으로 포커스) → ⓘ는 눌러야 설명 →
-// 기본에서 벗어나면 주황 점 · 새로 고쳐도 상태 유지 → 줄을 펼쳐 새것/중고 값을 나란히 보고 이 줄만 고르기 · "전체 설정으로" → 따로 고른 줄이 있을 때 전체를 바꾸면 "전부 바꾸기 / 내가 고른 건 두기" →
-// 싼 매물을 다 합쳐도 모자란 줄은 평균으로 계산하고 줄과 가격 띠에 알린다 → 방문자는 필터를 못 본다 → axe 라이트 · 다크 → 휴대폰 390px: 시트 · 가로 넘침 없음 · 44px
+// Parts 탭 "가격 계산" 필터 (D37 · 2026-12-22): 필터 줄의 버튼 → 팝오버(가격 기준 [수량 기준 부품가(기본) | 평균] · 상태 [새것 | 새것과 중고 포함] 라디오, 바로 반영, Esc로 닫으면 버튼으로 포커스) → ⓘ는 눌러야 설명 →
+// 기본에서 벗어나면 주황 점 · 새로 고쳐도 상태 유지 → 줄을 펼쳐 새것 값과 새것과 중고 포함 값을 나란히 보고 이 줄만 고르기 · "전체 설정으로" → 따로 고른 줄이 있을 때 전체를 바꾸면 "전부 바꾸기 / 내가 고른 건 두기" →
+// 싼 매물을 다 합쳐도 모자란 줄은 확인한 수만 보이고 줄과 가격 띠에 알린다 → 방문자는 필터를 못 본다 → axe 라이트 · 다크 → 휴대폰 390px: 시트 · 가로 넘침 없음 · 44px
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +27,7 @@ export default {
     const open = async (page, q = '') => { await page.goto(`${editor}?tab=parts${q}`, { waitUntil: 'networkidle' }); await page.waitForSelector('html[data-hydrated]', { state: 'attached' }); return page.locator('#se-panel-parts'); };
     const panel = await open(p);
     const strip = panel.getByRole('region', { name: 'Parts price for the whole work' });
-    const calc = strip.getByRole('button', { name: /^(Calculate prices|Recalculate)$/ });
+    const calc = strip.getByRole('button', { name: /^(Calculate prices|Refresh prices from BrickLink)$/ });
     await calc.waitFor({ timeout: 8000 }); await calc.click();
     await strip.and(p.locator('[aria-busy=false]')).waitFor({ timeout: 30000 });
     await strip.getByText(/\$\d/).first().waitFor({ timeout: 20000 });
@@ -39,9 +39,9 @@ export default {
     const amount = async () => { const tot = strip.getByTestId('price-total').or(strip.getByTestId('price-confirmed')).first(); await tot.waitFor(); const m = /\$([\d,.]+)/.exec(await tot.innerText()); return Number((m?.[1] ?? 'NaN').replace(/,/g, '')); }; // 일부만 확인한 금액이면 "Confirmed so far"
     const rowOf = (text) => table.locator('tbody tr:not(.lf-pp__open)', { hasText: text });
 
-    // 1. 버튼: 필터 줄 오른쪽, 정렬 옆. 기본은 평균 · 새것이라 점이 없다. 가격 띠에는 기준 칩이 없다
+    // 1. 버튼: 필터 줄 오른쪽, 정렬 옆. 기본은 수량 기준 부품가 · 새것이라 점이 없다. 가격 띠에는 기준 칩이 없다
     await menu.waitFor();
-    expect(/Average/.test(await menu.innerText()) && /New/.test(await menu.innerText()), `the price button reads “${await menu.innerText()}”`);
+    expect(/Parts price by quantity/.test(await menu.innerText()) && /New/.test(await menu.innerText()) && !/Average|New and used/.test(await menu.innerText()), `the price button reads “${await menu.innerText()}”`);
     expect(!(await menu.locator('.lf-pp__dot').count()), 'the default shows the changed dot');
     expect(!(await strip.getByRole('group', { name: 'Price basis' }).count()), 'the price strip still has the basis chips');
     expect(await menu.evaluate((el) => !!el.closest('.lf-ps')) && await panel.locator('.lf-pp__bar select').count() === 1, 'the price button is not a chip inside the price summary, or the sort box is not in the filter row');
@@ -52,7 +52,7 @@ export default {
     await menu.click(); await pop.waitFor(); await settle(p);
     expect(await menu.getAttribute('aria-expanded') === 'true', 'the button does not say it is open');
     expect(await pop.evaluate((el) => el.contains(document.activeElement)), 'the focus did not move into the popover');
-    expect(await pop.getByRole('radio', { name: 'Average' }).isChecked() && await pop.getByRole('radio', { name: 'New' }).isChecked(), 'the popover does not start at average · new');
+    expect(await pop.getByRole('radio', { name: 'Parts price by quantity' }).isChecked() && await pop.getByRole('radio', { name: 'New', exact: true }).isChecked(), 'the popover does not start at parts price by quantity · new');
     expect(!(await pop.getByRole('button', { name: /^(Apply|Done|Save)/ }).count()), 'the popover has an apply button');
     expect(!(await pop.getByTestId('price-basis-note').count()), 'the explanation shows before ⓘ is pressed');
     await pop.getByTestId('price-basis-help').click();
@@ -61,32 +61,40 @@ export default {
     await shot(p, 'popover');
     await pop.getByTestId('price-basis-help').click();
     expect(!(await pop.getByTestId('price-basis-note').count()), 'ⓘ does not close the explanation');
-    const avg = await amount();
-    await pop.getByRole('radio', { name: 'Average' }).focus(); await p.keyboard.press('ArrowDown'); // 화살표로 최저가
-    await p.waitForURL(/basis=lowest/); await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
+    const low = await amount();
+    await pop.getByRole('radio', { name: 'Parts price by quantity' }).focus(); await p.keyboard.press('ArrowDown'); // 화살표로 평균
+    await p.waitForURL(/basis=average/); await menu.getByText('Average').waitFor({ timeout: 8000 });
     await menu.locator('.lf-pp__dot').waitFor();
     expect(await pop.isVisible(), 'the popover closed after a choice');
-    const low = await amount(); expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
+    const avg = await amount(); expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
+    // 평균은 재고 전체의 평균이라 비싼 매물에 끌려 올라간다 — 그래서 기본이 아니다. 다시 기본(수량 기준 부품가)으로: 주소에서 basis가 빠진다
+    await pop.getByRole('radio', { name: 'Parts price by quantity' }).click();
+    await p.waitForFunction(() => !location.search.includes('basis=')); await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
+    expect(await amount() === low, 'going back to the default changed the amount'); expect(!(await menu.locator('.lf-pp__dot').count()), 'the default shows the changed dot');
     // Esc로 닫으면 버튼으로 돌아온다
     await p.keyboard.press('Escape'); await pop.waitFor({ state: 'detached' });
     expect(await menu.evaluate((el) => el === document.activeElement), 'Esc did not return the focus to the price button');
 
-    // 3. 상태: 중고로 바꾸면 바로 반영 · 점 · 금액이 줄고, 새로 고쳐도 유지된다 (작품에 저장)
-    const lowNew = await amount();
+    // 3. 상태: 새것과 중고 포함으로 바꾸면 바로 반영 · 점 · 금액이 늘지 않고(싼 매물부터 채운다), 새로 고쳐도 유지된다 (작품에 저장). 중고만 고르는 선택지는 없다
+    // 합계가 아니라 전량을 채운 줄로 견준다: 새것만으로 모자란 줄은 새것과 중고를 함께 보면 더 많은 수량이 확인되어 "확인한 금액"이 커질 수 있다
+    const brickSub = async () => { const cells = await rowOf('Brick 2 x 4').or(rowOf('3001')).first().locator('td.lf-pp__r').allInnerTexts(); const v = cells.filter((x) => /^\$\d/.test(x.trim())).map((x) => Number(x.replace(/[^0-9.]/g, ''))); return v[v.length - 1]; };
+    const brickNew = await brickSub();
     await menu.click(); await pop.waitFor();
-    await pop.getByRole('radio', { name: 'Used' }).click();
-    await menu.getByText('Used').waitFor({ timeout: 30000 });
+    expect(await pop.getByRole('radio').count() === 4 && !(await pop.getByRole('radio', { name: /^Used$/ }).count()), 'the popover offers a used-only choice, or a wrong number of choices');
+    await pop.getByRole('radio', { name: 'New and used' }).click();
+    await menu.getByText('New and used').waitFor({ timeout: 30000 });
     await p.waitForFunction(() => !document.querySelector('[data-testid=price-menu-panel] [role=status]'), null, { timeout: 30000 });
     await p.keyboard.press('Escape');
     await strip.getByText(/\$\d/).first().waitFor();
-    const lowUsed = await amount(); expect(lowUsed < lowNew, `used $${lowUsed} is not below new $${lowNew}`);
+    const lowUsed = await amount();
     await open(p, '&basis=lowest');
-    expect(/Parts price by quantity/.test(await menu.innerText()) && /Used/.test(await menu.innerText()), `after a reload the button reads “${await menu.innerText()}”`);
+    const brickBoth = await brickSub(); expect(brickBoth <= brickNew, `new and used $${brickBoth} for the 3001 line is above new $${brickNew}`);
+    expect(/Parts price by quantity/.test(await menu.innerText()) && /New and used/.test(await menu.innerText()), `after a reload the button reads “${await menu.innerText()}”`);
     expect(await amount() === lowUsed, 'the estimate changed after a reload');
     // 기준과 상태는 서로 독립이다: 평균으로 돌려도 중고는 그대로
-    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'Average' }).click(); await p.waitForFunction(() => !location.search.includes('basis='));
+    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'Average' }).click(); await p.waitForFunction(() => location.search.includes('basis=average'));
     await p.waitForFunction(() => /Average/.test(document.querySelector('[data-testid=price-menu]')?.textContent ?? ''), null, { timeout: 8000 });
-    expect(/Used/.test(await menu.innerText()), `changing the basis changed the condition: “${await menu.innerText()}”`);
+    expect(/New and used/.test(await menu.innerText()), `changing the basis changed the condition: “${await menu.innerText()}”`);
     await p.keyboard.press('Escape');
 
     // 4. 줄을 펼치면 새것 값과 중고 값이 나란히, 이 줄만 새것으로 고를 수 있다 → 따로 고른 줄 1개 · 줄에 "새것" 표
@@ -95,11 +103,11 @@ export default {
     const plan = table.locator('tr.lf-pp__open').getByTestId('line-plan'); await plan.waitFor();
     const vals = await plan.locator('.lf-pp__pickvalue').allInnerTexts();
     expect(vals.length === 2 && vals.every((v) => /^\$\d/.test(v)), `the two values are ${JSON.stringify(vals)}`);
-    const num = (s) => Number(s.replace(/[^0-9.]/g, '')); expect(num(vals[1]) < num(vals[0]), `used ${vals[1]} is not cheaper than new ${vals[0]}`);
-    expect(await plan.getByRole('radio', { name: /^Used/ }).isChecked(), `the line does not follow the whole list (used): new=${await plan.getByRole('radio', { name: /^New/ }).isChecked()} used=${await plan.getByRole('radio', { name: /^Used/ }).isChecked()} menu=${await menu.innerText()}`);
+    const num = (s) => Number(s.replace(/[^0-9.]/g, '')); expect(num(vals[1]) <= num(vals[0]), `new and used ${vals[1]} is dearer than new ${vals[0]}`);
+    expect(await plan.getByRole('radio', { name: /^New and used/ }).isChecked(), `the line does not follow the whole list (new and used): new=${await plan.getByRole('radio', { name: /^New(?! and used)/ }).isChecked()} both=${await plan.getByRole('radio', { name: /^New and used/ }).isChecked()} menu=${await menu.innerText()}`);
     expect(!(await plan.getByTestId('line-plan-reset').count()), 'a line that follows the list offers “follow the whole list”');
     await shot(p, 'row-open');
-    await plan.locator('label.lf-pp__pick', { hasText: 'New' }).click();
+    await plan.locator('label.lf-pp__pick').first().click(); // 첫 칸이 새것
     await plan.getByTestId('line-plan-reset').waitFor({ timeout: 15000 });
     await rowOf('3001').or(rowOf('Brick 2 x 4')).first().getByTestId('mark-cond').waitFor({ timeout: 8000 });
     await menu.click(); await pop.waitFor();
@@ -107,7 +115,7 @@ export default {
     await p.keyboard.press('Escape');
 
     // 5. 줄을 따로 고른 채 전체를 새것으로 바꾸면 한 줄로 묻는다: "내가 고른 건 두기"는 닫기만, "전부 바꾸기"는 따로 고른 것을 지운다
-    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'New' }).click();
+    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'New', exact: true }).click();
     const ask = p.getByTestId('bulk-ask'); await ask.waitFor({ timeout: 30000 });
     expect(/You picked 1 lines yourself\. Switch all of them to new\?/.test(await ask.innerText()), `the question is “${await ask.innerText()}”`);
     await shot(p, 'bulk');
@@ -115,8 +123,8 @@ export default {
     await menu.click(); await pop.waitFor();
     expect(/Lines you picked yourself: 1/.test(await pop.getByTestId('price-picked').innerText()), 'keeping the picks cleared them');
     await p.keyboard.press('Escape');
-    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'Used' }).click(); await ask.waitFor({ timeout: 30000 });
-    expect(/Switch all of them to used\?/.test(await ask.innerText()), 'the question does not name used');
+    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'New and used' }).click(); await ask.waitFor({ timeout: 30000 });
+    expect(/Switch all of them to new and used\?/.test(await ask.innerText()), 'the question does not name new and used');
     await ask.getByTestId('bulk-all').click(); await ask.waitFor({ state: 'detached' });
     await p.waitForFunction(() => !document.querySelector('[data-testid=price-picked]'), null, { timeout: 15000 }).catch(() => {});
     await p.keyboard.press('Escape');
@@ -126,6 +134,10 @@ export default {
     // 전체 설정으로 되돌리기 (한 줄)
     await brick.getByRole('button', { name: /^(Show|Hide) details for / }).click().catch(() => {});
 
+    // 새것과 중고를 함께 보면 가짜 시세의 재고(새것 · 중고 각 최대 660개)를 합쳐 700개를 채울 수 있어서, 모자란 모습은 새것만으로 본다
+    await menu.click(); await pop.waitFor(); await pop.getByRole('radio', { name: 'New', exact: true }).click();
+    await menu.getByText(/New$/).waitFor({ timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('[data-testid=price-menu-panel] [role=status]'), null, { timeout: 30000 });
+    await p.keyboard.press('Escape');
     // 6. 수량 부족: 수량 기준 부품가에서 주황 3004 × 700은 싼 매물을 다 합쳐도 모자라다 — 평균으로 이어 채우지 않고 확인한 수만 보인다.
     //    가격 띠는 완성 합계 대신 "가격 확인 n/m개 · 미확인 이유", 줄에는 "일부만 확인" 표, 펼치면 부족한 수
     await open(p, '&basis=lowest');
@@ -139,12 +151,15 @@ export default {
     expect(/of the 700 needed/.test(await short.innerText()), `the shortage note is “${await short.innerText()}”`);
     // 부분 줄의 비교 카드: 확인된 수량만의 평균에 전량을 곱한 소계를 만들지 않는다 (표의 소계와 같은 값만, 아니면 —)
     const subs = await table.locator('tr.lf-pp__open .lf-pp__picksub').allInnerTexts();
-    expect(subs.length === 2 && subs.every((x) => /^Subtotal —$/.test(x.trim()) || x.trim() === 'Subtotal —'), `the compare cards show subtotals for a short line: ${JSON.stringify(subs)}`);
+    // 새것 칸은 모자라서 —. 새것과 중고 포함 칸은 중고까지 합치면 700개가 채워질 때만 금액이고, 그때는 단가 × 700 (확인된 일부의 평균에 전량을 곱한 값이 아니라 전량을 채운 값)
+    const units = (await table.locator('tr.lf-pp__open .lf-pp__pickvalue').allInnerTexts()).map(num);
+    expect(subs.length === 2 && subs[0].trim() === 'Subtotal —', `the New card shows a subtotal for a short line: ${JSON.stringify(subs)}`);
+    if (subs[1].trim() !== 'Subtotal —') expect(Math.abs(num(subs[1]) - units[1] * 700) <= num(subs[1]) * 0.01 + 1, `the New and used subtotal ${subs[1]} is not unit ${units[1]} × 700`);
     expect(!(await strip.getByTestId('price-total').count()), 'the strip shows a finished total while the line is short');
     expect(/\$\d/.test(await strip.getByTestId('price-confirmed').innerText()), 'the confirmed-so-far amount is missing');
     await shot(p, 'shortage');
     // 평균 기준에서는 평균으로 이어 채운 줄이 없다 — 있는 재고만큼은 평균 단가로 쳐서 "평균가 기준 추정"으로 보인다
-    await open(p);
+    await open(p, '&basis=average');
     expect(!(await panel.getByTestId('mark-average').count()) && !(await strip.getByTestId('basis-fallback').count()), 'the old “priced at the average” marks are back');
 
     // 7. 방문자는 필터 버튼을 못 본다

@@ -15,7 +15,8 @@ function Excluded() {
   return <>{t('Shipping, seller minimum orders, payment fees and import taxes — LEFA has no data on them, so they are not included.')}</>;
 }
 
-export function CostBasis({ currency, market, tot }: { currency: string; market: Market; tot: Plan['totals'] }) {
+/** basis: 이 계획을 계산한 가격 기준. 기준을 기록하기 전의 옛 계획은 비어 있고 평균으로 계산한 것이다 */
+export function CostBasis({ currency, market, tot, basis }: { currency: string; market: Market; tot: Plan['totals']; basis?: 'average' | 'lowest' }) {
   const t = useT();
   const none = !market || market.source === 'none';
   const lots = tot.priced;
@@ -29,7 +30,7 @@ export function CostBasis({ currency, market, tot }: { currency: string; market:
       <dt>{t('Prices as of')}</dt>
       <dd>{none ? t('Prices aren’t connected yet, so there are no estimates.') : market!.oldest ? `${market!.newest && market!.newest !== market!.oldest ? `${stamp(t, market!.oldest)} – ${stamp(t, market!.newest)}` : stamp(t, market!.oldest)} · ${market!.source === 'fake' ? t('test prices') : t('BrickLink’s current stock')}` : t('No prices were found for this plan.')}</dd>
       <dt>{t('Included')}</dt>
-      <dd>{none ? '—' : t('Parts only: {lots} bought at the average price of the current listings. Parts you already own are left out.', { lots: t.plural(lots, 'lot') })}{tot.unpriced > 0 && ` ${market?.skipped ? t('{lines} — today’s price checks ran out; plan again tomorrow.', { lines: t.plural(tot.unpriced, 'line has no price and is not counted', 'lines have no price and are not counted') }) : t.plural(tot.unpriced, 'line has no price and is not counted.', 'lines have no price and are not counted.')}`}</dd>
+      <dd>{none ? '—' : t(basis === 'lowest' ? 'Parts only: {lots} bought from the cheapest current listings first. Parts you already own are left out.' : 'Parts only: {lots} bought at the average price of the current listings. Parts you already own are left out.', { lots: t.plural(lots, 'lot') })}{tot.unpriced > 0 && ` ${market?.skipped ? t('{lines} — today’s price checks ran out; plan again tomorrow.', { lines: t.plural(tot.unpriced, 'line has no price and is not counted', 'lines have no price and are not counted') }) : t.plural(tot.unpriced, 'line has no price and is not counted.', 'lines have no price and are not counted.')}`}</dd>
       <dt>{t('Not included')}</dt>
       <dd><Excluded /></dd>
     </dl>
@@ -67,7 +68,7 @@ export function QuickEstimate({ e, className }: { e: Estimate; className?: strin
         {e.source && <><dt>{t('Currency')}</dt><dd>{e.currency}{e.currency !== 'USD' && e.fx ? ` · ${rateText(t, e.currency, e.fx)}` : ''}</dd></>}
         {e.source && usdBefore(t, e.total, e.currency, e.fx) && <><dt>{t('Converted')}</dt><dd>{usdBefore(t, e.total, e.currency, e.fx)}</dd></>}
         {e.source && e.oldest && <><dt>{t('Prices as of')}</dt><dd>{e.newest && e.newest !== e.oldest ? `${stamp(t, e.oldest)} – ${stamp(t, e.newest)}` : stamp(t, e.oldest)} · {t('only prices already saved — nothing was looked up just now')}</dd></>}
-        <dt>{t('Included')}</dt><dd>{t('Parts only, at the average price of current listings (new, or used where you chose it). Parts in My parts are taken off.')}</dd>
+        <dt>{t('Included')}</dt><dd>{t(e.basis === 'lowest' ? 'Parts only, filled from the cheapest current listings first (new, or new and used where you chose it). Parts in My parts are taken off.' : 'Parts only, at the average price of current listings (new, or new and used where you chose it). Parts in My parts are taken off.')}</dd>
         <dt>{t('Not included')}</dt><dd><Excluded /></dd>
       </dl>
     </section>
