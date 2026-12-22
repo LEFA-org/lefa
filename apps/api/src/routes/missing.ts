@@ -8,6 +8,7 @@ import { colorInfo } from '@api/lib/parts/lookup';
 import { lineKey } from '@api/lib/parts/colour-choice';
 import { sumLines } from '@api/lib/wanted';
 import { exportFile } from '@api/lib/parts/export';
+import { priceCondOf } from '@api/lib/parts/price-cond';
 import { choicesOf } from '@api/lib/queries/part-colors';
 import { checkedLines, condOf, costEstimate, pricePlanOf, unconfirmedNote, type ExportLine } from '@api/lib/queries/part-checks';
 import { buildThis } from '@api/lib/queries/parts';
@@ -72,7 +73,7 @@ async function checkedExport(projectId: string, rev: string, title: string, view
     lines = lines.map((l) => {
       const row = b.rows.get(l.key); const swapped = row && row.color !== l.color;
       const own = swapped ? { ...resolveLine(cat, l.part, row.color), color: row.color, colour: colorInfo(cat, row.color).name, key: lineKey(l.part, row.color) } : {};
-      return { ...l, ...own, qty: row?.missing ?? l.qty, cond: condOf(price, l.key) };
+      return { ...l, ...own, qty: row?.missing ?? l.qty, cond: priceCondOf(condOf(price, l.key)) };
     }).filter((l) => l.qty > 0);
   }
   const hardKeys = half || sp.get('summary') === '1' ? new Set((await costEstimate(lines, price)).hard.map((h) => lineKey(h.part, h.color))) : null;

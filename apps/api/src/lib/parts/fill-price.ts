@@ -14,9 +14,8 @@ export type FillResult = {
   unit: number | null;
 };
 
-/** q: 시세 한 칸 (undefined = 안 물어봤다, null = 파는 곳 없음). need: 필요한 수량 */
-export function fillUnit(q: Quote | null | undefined, need: number, basis: AllocBasis = 'lowest'): FillResult {
-  const r = allocateFromLots([{ id: 'x', itemId: 'x', blColor: 0, cond: 'new', qty: need }], (_i, _c, cond) => (cond === 'N' ? q : null), basis);
+function fillWith(qNew: Quote | null | undefined, qUsed: Quote | null | undefined, cond: 'new' | 'any', need: number, basis: AllocBasis): FillResult {
+  const r = allocateFromLots([{ id: 'x', itemId: 'x', blColor: 0, cond, qty: need }], (_i, _c, c) => (c === 'N' ? qNew : qUsed), basis);
   const l = r.lines[0]!;
   const priced = l.pricedQty;
   return {
@@ -24,4 +23,14 @@ export function fillUnit(q: Quote | null | undefined, need: number, basis: Alloc
     pricedQty: priced, missing: l.missing, costMicro: l.costMicro,
     unit: priced > 0 && l.costMicro !== null ? Math.round(l.costMicro / priced) / MICRO : null,
   };
+}
+
+/** q: 시세 한 칸 (undefined = 안 물어봤다, null = 파는 곳 없음). need: 필요한 수량 */
+export function fillUnit(q: Quote | null | undefined, need: number, basis: AllocBasis = 'lowest'): FillResult {
+  return fillWith(q, null, 'new', need, basis);
+}
+
+/** 새것과 중고를 함께 보고 싼 매물부터 채운다 ("새것과 중고 포함"): 같은 수량이면 새것만 채운 값보다 늘 같거나 싸다 */
+export function fillUnitAny(qNew: Quote | null | undefined, qUsed: Quote | null | undefined, need: number, basis: AllocBasis = 'lowest'): FillResult {
+  return fillWith(qNew, qUsed, 'any', need, basis);
 }

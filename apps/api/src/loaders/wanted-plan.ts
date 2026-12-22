@@ -9,6 +9,7 @@ import { breakdownOf } from '@api/lib/parts/plan-view.logic';
 import { quickEstimate, preferredCurrency, isCurrency } from '@api/lib/parts/estimate';
 import { modelUsage } from '@api/lib/parts/plan';
 import { planView } from '@api/lib/parts/plan-view';
+import { PRICE_BASIS } from '@api/lib/parts/estimate-basis-config';
 import { currentSnapshot, planHashExtra } from '@api/lib/parts/snapshot';
 import { wantedList } from '@api/lib/queries/parts';
 import { notFound } from '@api/request';
@@ -38,14 +39,14 @@ export async function load({ params }: LoadArgs) {
   const snap = await currentSnapshot(id, v.id).catch((e) => { console.error('[plan] stock', (e as Error).message); return null; });
   const stock: 'ok' | 'failed' = snap ? 'ok' : 'failed';
   const cur = isCurrency(p?.currency) ? p.currency : await preferredCurrency(v.id);
-  const estimate = p?.status === 'ready' || !snap ? null : await quickEstimate(snap.lines.map((x) => ({ part: x.part, color: x.color, qty: x.qty, cond: x.cond, ...(x.bl ? { bl: x.bl } : {}) })), cur, snap.basis ?? 'average', { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) });
+  const estimate = p?.status === 'ready' || !snap ? null : await quickEstimate(snap.lines.map((x) => ({ part: x.part, color: x.color, qty: x.qty, cond: x.cond, ...(x.bl ? { bl: x.bl } : {}) })), cur, snap.basis ?? PRICE_BASIS.default, { scope: 'plan', ownedQty: 0, hashExtra: planHashExtra(snap) });
   const input = snap ? { lines: snap.lines.length, pieces: snap.lines.reduce((n, x) => n + x.qty, 0), left: snap.left.length, leftPieces: snap.left.reduce((n, x) => n + x.qty, 0) } : { lines: 0, pieces: 0, left: 0, leftPieces: 0 };
   // 서랍(BrickLink에서 구매 준비)이 처음 보이는 값: 구하기 어려운 줄 수 · 확인하지 않은 줄
   const prep = plan ? (() => { const f = planFileSummary(plan); const left = planLeftOut(plan); return { kinds: f.all.items, pieces: f.all.qty, rare: f.rare.items, unconfirmed: left.length, unconfirmedPieces: left.reduce((n, x) => n + x.qty, 0) }; })() : null;
   return {
     list: { id: l.id, name: l.name, revisionId: row?.revisionId ?? null, projectId: l.projectId, projectTitle: l.projectTitle, pieces: l.pieces - l.received, kinds: l.lines.filter((x) => x.qty > x.received).length },
     plan: p ? { id: p.id, status: p.status, prefs: p.prefs as PlanPrefs, currency: p.currency, progress: p.progress, plan, market: p.market ? { ...p.market, snap: undefined } : p.market, error: p.error, createdAt: p.createdAt.toISOString(),
-      snapshot: p.snapshot ? { takenAt: p.snapshot.takenAt, lines: p.snapshot.lines.length, pieces: p.snapshot.lines.reduce((n, x) => n + x.qty, 0), left: p.snapshot.left.length, leftPieces: p.snapshot.left.reduce((n, x) => n + x.qty, 0), conds: p.snapshot.lines.filter((x) => x.cond).length } : null } : null,
+      snapshot: p.snapshot ? { takenAt: p.snapshot.takenAt, lines: p.snapshot.lines.length, pieces: p.snapshot.lines.reduce((n, x) => n + x.qty, 0), left: p.snapshot.left.length, leftPieces: p.snapshot.left.reduce((n, x) => n + x.qty, 0), conds: p.snapshot.lines.filter((x) => x.cond).length, basis: p.snapshot.basis ?? 'average' as const } : null } : null,
     stale: current === false, breakdown: plan ? breakdownOf(plan, cur === 'KRW' || cur === 'JPY' ? 0 : 2) : null, prep, stock, summary, input, estimate,
     // 절약 제안: 계획이 읽은 시세 그대로 다시 계산한 것. revisionId = 3D에서 보여 줄 버전 (계획을 만들 때의 버전)
     savings: savings ? { proposals: savings.proposals, shown: savings.shown, combined: savings.combined, approved: savings.approved, revisionId: p?.snapshot?.revisionId ?? null } : null,

@@ -17,6 +17,18 @@ export async function rateLimited(key: string, limit: number, windowMs: number):
     return false;
   });
 }
+/**
+ * key를 마지막으로 센 때부터 windowMs가 아직 안 지났으면 그것이 풀리는 시각, 아니면 null. 세지 않는다 — 단추를 잠글지 읽기만 한다 (limit 1짜리 쿨다운 키용).
+ * 같은 키를 rateLimited(key, 1, windowMs)로 센다
+ */
+export async function cooldownEndsAt(key: string, windowMs: number): Promise<Date | null> {
+  const [r] = await db.execute(sql`select max(at) as at from rate_hits where key = ${key}`) as unknown as { at: Date | string | null }[];
+  if (!r?.at) return null;
+  const end = new Date(new Date(r.at).getTime() + windowMs);
+  return end.getTime() > Date.now() ? end : null;
+}
+/** rateLimited로 센 가장 최근 한 번을 거둔다 (센 뒤에 실제로는 아무것도 하지 못했을 때). 같은 키의 가장 최근 줄 하나만 지운다 */
+export const refundHit = (key: string) => db.execute(sql`delete from rate_hits where ctid = (select ctid from rate_hits where key = ${key} order by at desc limit 1)`);
 /** 테스트용: 이 접두어로 시작하는 키를 지운다 (없으면 전부) */
 export const resetLimits = (prefix = '') => db.delete(rateHits).where(sql`${rateHits.key} like ${`${prefix.replace(/[%_]/g, '')}%`}`);
 /** 하루 지난 기록 치우기 (워커 정리 작업) */

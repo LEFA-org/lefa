@@ -1,4 +1,4 @@
-// 가격 계산 설정 (D37, lefa_test DB, 실제 웹 경로): 작품 전체 새것/중고 + 줄마다 따로 고른 것. 주인만(남은 404) · 검증 · 한도 · 일괄 변경 · 중고 시세는 새것 캐시와 섞이지 않고 중고로 바꾼 줄만 묻는다 ·
+// 가격 계산 설정 (D37, lefa_test DB, 실제 웹 경로): 작품 전체 새것 / 새것과 중고 포함(저장값 used) + 줄마다 따로 고른 것. 주인만(남은 404) · 검증 · 한도 · 일괄 변경 · 중고 시세는 새것 캐시와 섞이지 않고 중고로 바꾼 줄만 묻는다 ·
 // 싼 매물부터 채운 최저가 · 계정 삭제 · 데이터 내려받기
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -20,8 +20,10 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
   const model = (lines: typeof V1) => { let n = 0; return { parts: lines.map(([designation, name]) => ({ designation, name })), colors: COLORS, instances: lines.flatMap(([, , color, count], i) => Array.from({ length: count }, () => ({ id: String(++n), part: i, color, transform: M }))) }; };
   const web = (path: string, as: Who | null, init: RequestInit = {}) => { const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`); return app.request(`http://lefa.local${path}`, { ...init, headers }); };
   const rpcRaw = async (fn: string, args: unknown[], as: Who | null) => { const r = await web(`/api/rpc/part-checks/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } }); return { status: r.status, body: wire.decode<{ data?: any; notFound?: boolean }>(await r.text()) }; }; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const estimate = (as: Who | null = who.maker, rev = v1) => rpcRaw('estimateWorkCost', [project, rev], as);
-  const editor = async (basis?: string) => wire.decode<{ data: any }>(await (await web(`/api/load/studio-project?${new URLSearchParams({ __p: JSON.stringify({ id: project }), __path: `/studio/projects/${project}`, ...(basis ? { basis } : {}) })}`, who.maker)).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+  // 이 파일의 숫자는 평균 기준으로 쓰여 있어 평균을 분명히 넘긴다 (기본 기준은 수량 기준 부품가 — 마지막 두 시험 근처에서 따로 본다)
+  const estimate = (as: Who | null = who.maker, rev = v1) => rpcRaw('estimateWorkCost', [project, rev, 'average'], as);
+  const load = async (basis?: string) => wire.decode<{ data: any }>(await (await web(`/api/load/studio-project?${new URLSearchParams({ __p: JSON.stringify({ id: project }), __path: `/studio/projects/${project}`, ...(basis ? { basis } : {}) })}`, who.maker)).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const editor = (basis = 'average') => load(basis); // 기준을 안 넘기면 평균 (load()는 기본 기준)
   const asked: string[] = []; let delay = 0;
   // 새것 평균 0.25 · 최저 0.10 · 싼 lot [2×0.10, 3×0.12, 4×0.20] (줄 수량 6이면 (0.2 + 0.36 + 0.2) / 6 = 0.1267), 중고 평균 0.15 · 최저 0.05 · 싼 lot [3×0.05, 3×0.08]. 중고로 파는 3039p01은 없다
   const bricklink = (stock: (item: string) => number) => bl.setBricklinkFetch(async (input) => {
@@ -113,12 +115,14 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     asked.length = 0; expect((await set('3001', 4, 'used')).body.data).toMatchObject({ ok: true, picked: 1 }); expect(asked).toEqual([]);
   });
 
-  it('does not price a used line as new when nobody sells it used — it stays unconfirmed and shows the new price next to it', async () => {
+  it('“new and used” on a line nobody sells used is priced from the new listings — never worse than new — and the used lookup is remembered', async () => {
     asked.length = 0;
     expect((await set('3039p01', 14, 'used')).body.data).toMatchObject({ ok: true, picked: 2, lookup: { asked: 1 } });
     expect(asked).toEqual(['3039p01:3:U']); expect((await cache('3039p01', 'U'))?.quote).toBeNull(); // 물어봤는데 중고는 없다
-    const l = await line('3039p01'); expect(l.price).toMatchObject({ state: 'nostock', unit: null, subtotal: null, cond: 'used', usedFell: false, pricedQty: 0, unpricedQty: 3, missing: { out_of_stock: 3 }, alt: { new: 0.25, used: null } }); expect(l.cond).toBe('used'); // 창작자가 중고로 골랐으니 새것으로 대신 쳐서 합계에 넣지 않는다 (새것 비교는 alt로)
-    const e = (await editor()).parts.estimate; expect(e.usedFallback).toBe(0); expect(e.total).toBeCloseTo(0.9, 4); expect(e.calc.fullPartsTotal).toBeNull();
+    const l = await line('3039p01'); expect(l.cond).toBe('used'); // 저장값 used = 새것과 중고 포함
+    // 중고가 없으면 새것 매물로 채운다 (예전에는 "지정 중고 없음"으로 미확인이었다). 새것만의 값과 같다
+    expect(l.price).toMatchObject({ state: 'priced', unit: 0.25, subtotal: 0.75, cond: 'used', usedFell: false, pricedQty: 3, unpricedQty: 0, alt: { new: 0.25, used: 0.25 } });
+    const e = (await editor()).parts.estimate; expect(e.usedFallback).toBe(0); expect(e.total).toBeCloseTo(0.9 + 0.75, 4); expect(e.calc.fullPartsTotal).toBeNull(); // 3648은 파는 곳이 없어 아직 미확인
     asked.length = 0; await set('3039p01', 14, 'used'); expect(asked).toEqual([]); // 없다는 답도 하루는 기억한다
   });
 
@@ -157,7 +161,8 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     await db.delete(t.marketQuotes).where(o.and(o.eq(t.marketQuotes.itemId, '3648'), o.eq(t.marketQuotes.condition, 'U'))); asked.length = 0;
     const r = (await setAll('used')).body.data; expect(r).toMatchObject({ ok: true, lookup: { asked: 0, reason: 'rate' } }); expect(asked).toEqual([]);
     expect((await editor()).parts.plan.cond).toBe('used'); // 저장은 됐다 — 값이 없는 줄은 새것으로 칠해진다
-    expect((await line('3648')).price).toMatchObject({ state: 'unknown', cond: 'used', usedFell: false, missing: { not_looked_up: 4 } }); // 중고 값을 못 물었으니 새것으로 칠하지 않고 미조회로 남긴다
+    // 중고 값을 못 물었다: "새것과 중고 포함"이라 새것 매물로 채운 값이 나온다 (화면은 "그 줄은 우선 새것 매물로만 계산했어요"라고 알린다). 새것으로 채울 수 없는 수량이면 미조회로 남는다
+    expect((await line('3648')).price).toMatchObject({ state: 'priced', cond: 'used', usedFell: false, unit: 0.25, pricedQty: 4, missing: { not_looked_up: 0 }, alt: { new: 0.25, used: null } });
     Object.assign(cfg.usedLookups, was); await limits.resetLimits('estimate-used:');
     process.env.MARKET_DAILY_BUDGET = '0'; expect((await setAll('used')).body.data).toMatchObject({ ok: true, lookup: { reason: 'budget' } }); process.env.MARKET_DAILY_BUDGET = '100';
     // 쓰기 한도: 한 작품에서 짧은 시간에 너무 많이 바꾸면 막는다
@@ -175,14 +180,15 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     await clear(); await setAll('new');
   });
 
-  it('visitors only see the plan’s total: the saved settings decide the value, the basis stays the default', async () => {
+  it('visitors only see the plan’s total: the saved settings decide the value, the basis stays the default (the lowest)', async () => {
     await reset(); bricklink((item) => (item === '3648' ? 0 : 5000)); await estimate();
     const { publicChecks, pricePlanOf } = await import('../src/lib/queries/part-checks'); const { bom } = await import('../src/lib/queries/project');
     const parts = (await bom(v1))!;
-    const before = (await publicChecks(project, parts.lines)).estimate.total;
+    const before = (await publicChecks(project, parts.lines)).estimate;
+    expect(before.basis).toBe('lowest'); // 저장하지 않은 작품은 기본 기준(수량 기준 부품가)으로 열린다
     await set('3001', 4, 'used');
     const after = (await publicChecks(project, parts.lines)).estimate;
-    expect(after.total).toBeCloseTo(before! - 0.6, 4); expect(after.basis).toBe('average');
+    expect(after.total).toBeCloseTo(before.total! - (0.76 - 0.39), 4); expect(after.basis).toBe('lowest'); // 3001 × 6: 새것 싼 매물 0.76 → 새것과 중고 중 싼 매물 0.39
     expect((await pricePlanOf(project)).own.size).toBe(1); await clear();
   });
 
@@ -193,8 +199,8 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     const e = await ex.requestExport(who.gone.id); await ex.buildExport(e.id);
     const files = unzipSync(new Uint8Array(readFileSync(storageLib.storagePath(`exports/${who.gone.id}/${e.id}.zip`))));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
-    expect(data.partsPricePlans).toEqual([{ project_id: p2!.id, title: 'Gone work', overall: 'used', price_basis: null, lines: [{ part: '3001', color: 4, condition: 'new' }] }]);
-    expect(strFromU8(files['README.txt']!)).toMatch(/price settings: new or used/);
+    expect(data.partsPricePlans).toEqual([{ project_id: p2!.id, title: 'Gone work', overall: 'any', price_basis: null, lines: [{ part: '3001', color: 4, condition: 'new' }] }]); // 저장된 used는 "새것과 중고 포함"이라 내려받는 파일에는 any로 적는다
+    expect(strFromU8(files['README.txt']!)).toMatch(/price settings: new, or new and used \(any\)/);
     expect(await del.deleteAccount(who.gone.id)).toMatchObject({ ok: true });
     expect(await db.select().from(t.workPricePlans).where(o.eq(t.workPricePlans.projectId, p2!.id))).toEqual([]);
     expect(await db.select().from(t.partConditions).where(o.eq(t.partConditions.projectId, p2!.id))).toEqual([]);

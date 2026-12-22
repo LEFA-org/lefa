@@ -12,6 +12,7 @@ import { MAX_QTY, PART_ID, parseBrickLinkXml, parseRebrickableCsv } from '@api/l
 import { mergeRows, rowsFromBrickLink, rowsFromRebrickable, UNKNOWN_COLOR, type ImportRow } from '@api/lib/parts/import-rows';
 import { buildThis, ownWanted } from '@api/lib/queries/parts';
 import { checkedLines, condOf, pricePlanOf } from '@api/lib/queries/part-checks';
+import { priceCondOf } from '@api/lib/parts/price-cond';
 import { bom } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
@@ -145,7 +146,8 @@ export async function createWantedFromProject(projectId: string, revisionId: str
   const lines = rows.map(([key, r]) => {
     const c = checked.get(key);
     const sameColour = c && c.color === r.color; // 내가 색을 바꿔 골랐으면 창작자가 확인한 번호 · 색은 맞지 않는다
-    const cond = price.own.get(key) ?? (price.cond === 'used' ? 'used' as const : null);
+    // 줄에 정한 것이 먼저, 없으면 작품 전체가 "새것과 중고 포함"일 때만 'any' (정하지 않은 줄은 null = 계획의 기본). 저장된 'used'는 중고만이 아니라 새것과 중고를 뜻한다 (lib/parts/price-cond)
+    const own = price.own.get(key); const cond = own ? priceCondOf(own) : price.cond === 'used' ? 'any' as const : null;
     return { part: r.part, color: r.color, qty: r.missing, required: r.need, cond, ...(sameColour && c.status === 'checked' && c.item ? { blItem: c.item, blColor: c.blColor } : {}) };
   });
   const listId = await createWantedList(v.id, { name: `${p?.title ?? 'Project'} — missing parts (v${acc.number})`, projectId, revisionId, ownedSubtracted: true, basis: price.basis }, lines);

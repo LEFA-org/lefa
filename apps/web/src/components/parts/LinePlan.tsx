@@ -25,12 +25,12 @@ export function LinePlan({ l, projectId, fx = null, onChange }: { l: EditorLine;
     router.refresh();
   });
   const pick = (c: PartCondition) => { if (c === state) return; setLocal(c); run(c); };
-  const names: Record<PartCondition, string> = { new: t.ctx('New', 'condition'), used: t('Used') };
+  const names: Record<PartCondition, string> = { new: t.ctx('New', 'condition'), used: t('New and used') }; // 저장값 'used' = 새것과 중고 포함 (싼 매물부터)
   const unit = (c: PartCondition) => (c === 'new' ? l.price.alt.new : l.price.alt.used);
   // 소계: 지금 쓰는 상태는 줄의 값 그대로, 다른 상태는 단가 × 수량 (한 줄 안에서 새것과 중고를 섞지 않는다).
   // 단가가 필요한 수량 전부를 채운 값이 아니면(재고 부족 · 일부만 확인) 확인된 수량만의 평균이라 소계를 만들지 않는다
   const sub = (c: PartCondition) => compareSubtotal(l.price, l.qty, c);
-  const p = l.price; const kinds = lineStatuses(p, state);
+  const p = l.price; const kinds = lineStatuses(p);
   return (
     <div className="lf-pp__plan" data-testid="line-plan">
       <div className="lf-pp__planhead">
@@ -48,11 +48,9 @@ export function LinePlan({ l, projectId, fx = null, onChange }: { l: EditorLine;
         ))}
       </div>
       {pending && local === 'used' && <p className="lf-pp__note" role="status">{t('Looking up used prices…')}</p>}
-      {/* 지정 중고 없음: 새것 값으로 대신 치지 않는다. 새것으로 바꾸는 것은 이 단추를 눌러 승인할 때만 */}
-      {!pending && kinds.includes('noused') && <StatusNote kind="noused" compact onAction={() => pick('new')} />}
       {kinds.includes('short') && p.short && <StatusNote kind="short" compact facts={{ have: p.short.have, need: p.short.need }} onAction={onChange} />}
       {error && <p className="lf-pp__note" role="alert" data-tone="warning"><CircleAlert size={16} aria-hidden />{t(error)}</p>}
-      <p className="lf-caption">{t('Picking Used here is saved as an own choice. If a number or colour is wrong, use Change.')}</p>
+      <p className="lf-caption">{t('Picking New and used here is saved as an own choice. If a number or colour is wrong, use Change.')}</p>
     </div>
   );
 }
@@ -62,9 +60,9 @@ export function BulkAsk({ cond, picked, projectId, onDone }: { cond: PartConditi
   const t = useT(); const router = useRouter(); const [pending, start] = useTransition();
   const all = () => start(async () => { await clearPartConditions(projectId); onDone(); router.refresh(); });
   return (
-    <div className="lf-pp__bulk" role="group" aria-label={t(cond === 'used' ? 'You picked {n} lines yourself. Switch all of them to used?' : 'You picked {n} lines yourself. Switch all of them to new?', { n: t.num(picked) })} data-testid="bulk-ask">
+    <div className="lf-pp__bulk" role="group" aria-label={t(cond === 'used' ? 'You picked {n} lines yourself. Switch all of them to new and used?' : 'You picked {n} lines yourself. Switch all of them to new?', { n: t.num(picked) })} data-testid="bulk-ask">
       <span className="lf-pp__mark" data-tone="warning" aria-hidden><CircleAlert size={18} /></span>
-      <span className="lf-grow">{t(cond === 'used' ? 'You picked {n} lines yourself. Switch all of them to used?' : 'You picked {n} lines yourself. Switch all of them to new?', { n: t.num(picked) })}</span>
+      <span className="lf-grow">{t(cond === 'used' ? 'You picked {n} lines yourself. Switch all of them to new and used?' : 'You picked {n} lines yourself. Switch all of them to new?', { n: t.num(picked) })}</span>
       <div className="lf-row lf-pp__bulkbtns">
         <button type="button" className="ult-button" data-variant="primary" data-size="md" disabled={pending} onClick={all} data-testid="bulk-all"><span className="ult-button__label">{t('Switch all')}</span></button>
         <button type="button" className="ult-button" data-variant="secondary" data-size="md" disabled={pending} onClick={onDone} data-testid="bulk-keep"><span className="ult-button__label">{t('Keep my picks')}</span></button>

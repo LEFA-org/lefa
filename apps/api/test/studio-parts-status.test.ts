@@ -38,15 +38,15 @@ describe('studio parts status — which states apply', () => {
   it('limit never shows before anything was priced (the earlier result is what stays)', () => {
     expect(estimateStatuses(est({ total: null, fullPartsTotal: null, pricedQty: 0, unpricedQty: 10 }), { limited: true })).toEqual(['before']);
   });
-  it('lines: short stock · no used listing · no listing detail, in that priority', () => {
-    expect(lineStatuses(line({ short: { have: 3, need: 100 }, missing: { ...none, out_of_stock: 97, detail_unconfirmed: 3 } }), 'new')).toEqual(['short', 'nodetail']);
-    // 실데이터 모양: 지정 중고가 하나도 없으면 out_of_stock이 채워지고 short도 같이 세팅된다 — 그래도 "재고 부족"이 아니라 "지정 중고 없음"이다
+  it('lines: short stock · no listing detail, in that priority — there is no used-only choice, so “no used listing” is never raised for a line', () => {
+    expect(lineStatuses(line({ short: { have: 3, need: 100 }, missing: { ...none, out_of_stock: 97, detail_unconfirmed: 3 } }))).toEqual(['short', 'nodetail']);
+    // “새것과 중고 포함”(저장값 used) 줄에 새것도 중고도 없으면 지정 중고 없음이 아니라 그냥 재고 부족이다
     const real = line({ state: 'nostock', cond: 'used', short: { have: 0, need: 5 }, missing: { ...none, out_of_stock: 5 } });
-    expect(lineStatuses(real, 'used')).toEqual(['noused']);
-    expect(primaryStatus(lineStatuses(real, 'used'))).toBe('noused');
-    expect(lineStatuses(line({ state: 'nostock', cond: 'new', short: { have: 0, need: 5 }, missing: { ...none, out_of_stock: 5 } }), 'new')).toEqual(['short']); // 새것은 그대로 재고 부족
-    expect(lineStatuses(line({ state: 'nostock', cond: 'new' }), 'new')).toEqual([]); // 새것인데 파는 곳이 없는 것은 "지정 중고 없음"이 아니다
-    expect(lineStatuses(line({ state: 'partial', missing: { ...none, detail_unconfirmed: 3 }, referenceMin: 1 }), 'new')).toEqual(['nodetail']);
+    expect(lineStatuses(real)).toEqual(['short']);
+    expect(primaryStatus(lineStatuses(real))).toBe('short');
+    expect(lineStatuses(line({ state: 'nostock', cond: 'new', short: { have: 0, need: 5 }, missing: { ...none, out_of_stock: 5 } }))).toEqual(['short']);
+    expect(lineStatuses(line({ state: 'nostock', cond: 'new' }))).toEqual([]);
+    expect(lineStatuses(line({ state: 'partial', missing: { ...none, detail_unconfirmed: 3 }, referenceMin: 1 }))).toEqual(['nodetail']);
   });
   it('compare cards: a line that is only partly filled never gets quantity × a partial average as its subtotal', () => {
     // 필요 100 · 재고 40: 표는 40개분($4), alt 단가는 확인된 40개의 평균($0.10) — 100 × 0.10 = $10을 소계로 쓰면 안 된다
@@ -62,10 +62,10 @@ describe('studio parts status — which states apply', () => {
     expect(primaryStatus(['before', 'partial'])).toBe('partial');
     expect(primaryStatus([])).toBeNull();
   });
-  it('every state has an icon, a tone and exactly one next action', () => {
-    expect(STATUS_ORDER).toHaveLength(7);
+  it('every state (the old “no used listing” state is gone — there is no used-only choice) has an icon, a tone and exactly one next action', () => {
+    expect(STATUS_ORDER).toHaveLength(6);
     for (const k of STATUS_ORDER) { expect(STATUS[k].icon).toBeTruthy(); expect(['info', 'warning', 'danger']).toContain(STATUS[k].tone); expect(STATUS[k].action).toBeTruthy(); }
-    expect(new Set(STATUS_ORDER.map((k) => STATUS[k].action)).size).toBe(7);
+    expect(new Set(STATUS_ORDER.map((k) => STATUS[k].action)).size).toBe(6);
   });
 });
 

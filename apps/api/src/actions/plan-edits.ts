@@ -30,7 +30,7 @@ export async function setLineEdit(listId: string, part: string, color: number, p
     else if (!Number.isFinite(patch.qty) || patch.qty < 0 || patch.qty > MAX_QTY) return { error: `Use a quantity from 0 to ${MAX_QTY}.` };
     else next.qty = Math.floor(patch.qty) === Math.max(0, line.qty - line.received) ? null : Math.floor(patch.qty);
   }
-  if (patch.condition !== undefined) next.condition = patch.condition === 'new' || patch.condition === 'used' || patch.condition === 'any' ? patch.condition : null;
+  if (patch.condition !== undefined) next.condition = patch.condition === 'new' ? 'new' : patch.condition === 'used' || patch.condition === 'any' ? 'any' : null; // 중고만은 없다: used로 와도 새것과 중고 포함으로 저장한다
   if (!next.excluded && next.qty === null && next.condition === null) await db.delete(wantedLineEdits).where(where);
   else await db.insert(wantedLineEdits).values({ listId, part, color, ...next }).onConflictDoUpdate({ target: [wantedLineEdits.listId, wantedLineEdits.part, wantedLineEdits.color], set: { ...next, updatedAt: new Date() } });
   return { ok: true };

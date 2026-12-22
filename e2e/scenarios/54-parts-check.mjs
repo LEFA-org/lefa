@@ -35,7 +35,7 @@ export default {
     const panel = p.locator('#se-panel-parts');
     const strip = panel.getByRole('region', { name: 'Parts price for the whole work' });
     // 처음이면(캐시에 시세가 없으면) "아직 가격이 없어요 · 가격 계산하기". 앞 시나리오(구매 계획)가 같은 부품의 시세를 캐시에 넣어 뒀으면 금액이 이미 보인다
-    const calc = strip.getByRole('button', { name: /^(Calculate prices|Recalculate)$/ });
+    const calc = strip.getByRole('button', { name: /^(Calculate prices|Refresh prices from BrickLink)$/ });
     await calc.waitFor({ timeout: 8000 });
     const first = await strip.getByText('No price yet').count() === 1;
     expect(first ? (await calc.innerText()).includes('Calculate prices') : /\$\d|Prices confirmed: /.test(await strip.innerText()), 'the price strip is neither the first state nor the priced state');
@@ -126,7 +126,7 @@ export default {
 
     // 7. 가격 계산 (D32): 누르면 계산 중 → 금액 · 줄마다 단가와 합계 · 가격 높은 순이 기본, 다시 누르면 "이미 최신"
     await calc.click();
-    await strip.getByRole('button', { name: 'Recalculate' }).waitFor({ timeout: 30000 });
+    await strip.getByRole('button', { name: 'See my purchase cost' }).waitFor({ timeout: 30000 });
     await strip.getByText(/\$\d/).first().waitFor({ timeout: 8000 });
     expect(await panel.getByRole('combobox', { name: 'Sort' }).inputValue() === 'open', 'the sort box changed by itself');
     const priced = await table.locator('tbody tr td.lf-pp__r', { hasText: /^\$\d/ }).count();
@@ -134,29 +134,34 @@ export default {
     await panel.getByRole('combobox', { name: 'Sort' }).selectOption('qty');
     expect(/Main Colour/.test(await table.locator('tbody tr').first().innerText()), 'sort by quantity does not put the biggest line first');
     await panel.getByRole('combobox', { name: 'Sort' }).selectOption('subtotal');
-    await strip.getByRole('button', { name: 'Recalculate' }).click();
-    await strip.getByRole('status').filter({ hasText: 'Prices are already up to date.' }).or(strip.getByText('Prices are already up to date.')).first().waitFor({ state: 'attached', timeout: 30000 });
+    // 다시 계산과 시세 새로고침은 한 단추다: 앞에서 눌렀거나(이미 받은 시세) 여기서 누르면 그 작품은 한 시간 잠기고 남은 시간을 보여 준다
+    const again = strip.getByTestId('price-refresh');
+    if (await again.isEnabled()) await again.click();
+    await strip.getByText(/You can refresh again in \d+ min/).waitFor({ timeout: 30000 });
+    expect(await again.isDisabled() && !(await strip.getByRole('button', { name: 'Recalculate' }).count()), 'the refresh button stayed open, or the old “Recalculate” is back');
     await shot(p, 'priced');
-    // 7b. 가격 기준 (D33): 평균이 기본 · 최저가를 누르면 주소에 ?basis=lowest, 짧은 안내가 붙고 금액은 평균 이하 · 평균으로 돌아오면 주소에서 빠진다
+    // 7b. 가격 기준 (D33 · 2026-12-22): 수량 기준 부품가(싼 매물부터)가 기본 · 평균을 누르면 주소에 ?basis=average, 금액은 최저가 이상 · 기본으로 돌아오면 주소에서 빠진다
     const amount = async () => { const tot = strip.getByTestId('price-total').or(strip.getByTestId('price-confirmed')).first(); await tot.waitFor(); const m = /\$([\d,.]+)/.exec(await tot.innerText()); return Number((m?.[1] ?? 'NaN').replace(/,/g, '')); }; // 일부만 확인한 금액이면 "Confirmed so far"
     const menu = panel.getByTestId('price-menu');
-    expect((await menu.innerText()).includes('Average') && (await menu.innerText()).includes('New'), `the price button reads “${await menu.innerText()}”`);
+    expect((await menu.innerText()).includes('Parts price by quantity') && (await menu.innerText()).includes('New'), `the price button reads “${await menu.innerText()}”`);
     expect(!(await menu.locator('.lf-pp__dot').count()), 'the default basis shows the changed dot');
     expect(!(await strip.getByRole('group', { name: 'Price basis' }).count()), 'the old basis chips are still in the price strip');
-    const avg = await amount();
+    const low = await amount();
     await menu.click();
     const pop = panel.getByRole('dialog', { name: 'Pricing' }); await pop.waitFor();
-    await pop.getByRole('radio', { name: 'Parts price by quantity' }).click();
-    await p.waitForURL(/basis=lowest/);
-    await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
-    await menu.locator('.lf-pp__dot').waitFor({ timeout: 8000 }); // 기본에서 벗어나면 주황 점
-    const low = await amount();
-    expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
-    await shot(p, 'lowest');
-    await pop.waitFor(); // 고르면 바로 반영되고 팝오버는 열려 있다
+    expect(await pop.getByRole('radio', { name: 'Parts price by quantity' }).isChecked(), 'the cheapest basis is not the default');
     await pop.getByRole('radio', { name: 'Average' }).click();
-    await p.waitForFunction(() => !location.search.includes('basis='));
+    await p.waitForURL(/basis=average/);
     await menu.getByText('Average').waitFor({ timeout: 8000 });
+    await menu.locator('.lf-pp__dot').waitFor({ timeout: 8000 }); // 기본에서 벗어나면 주황 점
+    const avg = await amount();
+    expect(low <= avg, `the default (lowest) estimate $${low} is above the average $${avg}`);
+    await shot(p, 'average');
+    await pop.waitFor(); // 고르면 바로 반영되고 팝오버는 열려 있다
+    await pop.getByRole('radio', { name: 'Parts price by quantity' }).click();
+    await p.waitForFunction(() => !location.search.includes('basis='));
+    await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
+    expect(await amount() === low, 'going back to the default changed the amount');
     await p.keyboard.press('Escape'); await pop.waitFor({ state: 'detached' });
     expect(await menu.evaluate((el) => el === document.activeElement), 'closing the price menu did not return the focus to its button');
     // 어림값 (PT04): 출처 · 시각 · 판매자의 가격이 아님

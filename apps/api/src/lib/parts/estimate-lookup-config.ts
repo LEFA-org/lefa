@@ -24,3 +24,9 @@ export const DETAIL_LOOKUP = {
   /** 상세 조회가 오류로 끝났을 때 이 시간 안에는 다시 묻지 않는다 (즉시 반복 호출 방지). TBD */
   failedRetryMs: 15 * 60_000,
 } as const;
+
+// 시세 새로고침 (2026-12-22): "내 구매 비용 보기" 옆의 새로고침 단추. 이미 받아 둔 시세도 다시 물어 값을 새로 계산한다 (24시간 안의 캐시도 무시).
+// 작품마다 이 간격에 한 번만 — 서버가 센다(rate_hits, 키 estimate-refresh:<작품>). 단추를 눌러 BrickLink에 실제로 물을 때만 센다. TBD — 사람이 정하지 않은 임시값.
+export const ESTIMATE_REFRESH = {
+  refreshCooldownSeconds: 3600,
+} as const;
