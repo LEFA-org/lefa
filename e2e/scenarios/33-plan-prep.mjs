@@ -59,14 +59,14 @@ export default {
     // 줄 빼기 · 조건 · 수량
     await rows.nth(0).getByRole('switch').click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
     await bar.getByText(/left out/).first().waitFor({ timeout: 8000 });
-    await rows.nth(1).getByLabel(/^Condition for /).selectOption('used');
+    await rows.nth(1).getByLabel(/^Condition for /).selectOption('any');
     const qtyInput = rows.nth(2).getByLabel(/^Quantity to plan for /).first();
     await qtyInput.fill('2'); await qtyInput.blur();
     await p.waitForTimeout(1500);
     // 새로고침해도 남는다. 원래 줄(Need)은 그대로
     await p.goto(listUrl, { waitUntil: 'networkidle' });
     expect(!(await p.locator('table.lf-inv tbody tr').nth(0).getByRole('switch').isChecked()), 'the excluded line came back after a reload');
-    expect((await p.locator('table.lf-inv tbody tr').nth(1).getByLabel(/^Condition for /).inputValue()) === 'used', 'the line condition was not kept');
+    expect((await p.locator('table.lf-inv tbody tr').nth(1).getByLabel(/^Condition for /).inputValue()) === 'any', 'the line condition was not kept');
     expect((await p.locator('table.lf-inv tbody tr').nth(2).getByLabel(/^Quantity to plan for /).first().inputValue()) === '2', 'the quantity was not kept');
     expect((await bar.innerText()) !== before, 'the summary did not change with the edits');
     // 어림값: 저장된 시세만 · 어림값이라고 · 몇 줄의 값을 아는지
@@ -104,7 +104,8 @@ export default {
     expect(!/discontinu|retired|end of life/i.test(await p.locator('main').innerText()), 'the page says a part is discontinued');
     // 뺀 줄은 계획에 없다
     expect(!(await buys.locator('tbody tr').allInnerTexts()).some((t) => t.includes(first) && t.includes(firstId) && t.includes(firstColour)), `the excluded line "${first} ${firstId} ${firstColour}" is in the plan`);
-    expect((await buys.innerText()).includes('own choice') || (await buys.innerText()).includes(second) === false, 'the line set to used does not say so');
+    // 중고만 고르는 선택지는 없어졌다: 새것과 중고 포함으로 둔 줄은 계획에 그대로 있고 "중고를 골랐어요"라는 이유는 붙지 않는다
+    expect((await buys.innerText()).includes(second) && !/You chose used for this line/.test(await buys.innerText()), 'the line set to new and used is missing from the plan, or still says used only');
     await shot('plan');
 
     // 대체 부품: 제안이 있으면 줄마다 승인해야 쓴다

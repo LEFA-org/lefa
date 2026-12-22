@@ -111,6 +111,24 @@ describe.skipIf(!url)('price refresh and the two price states', () => {
     expect((await editor()).parts.refreshAt).not.toBeNull();
   });
 
+  it('the interval is exact: 3598 s ago is still closed, 3600 s ago is open', async () => {
+    const key = `estimate-refresh:${project}`;
+    await db.execute(o.sql`update rate_hits set at = now() - interval '3598 seconds' where key = ${key}`);
+    asked.length = 0; expect((await refresh()).body.data).toMatchObject({ reason: 'cooldown' }); expect(asked).toEqual([]);
+    expect((await editor()).parts.refreshAt).not.toBeNull();
+    await db.execute(o.sql`update rate_hits set at = now() - interval '3600 seconds' where key = ${key}`);
+    expect((await editor()).parts.refreshAt).toBeNull();
+    expect((await refresh()).body.data).toMatchObject({ ok: true }); expect(asked).toHaveLength(2);
+  });
+
+  it('two refreshes at the same moment use the interval once: BrickLink is asked for one round only', async () => {
+    await db.execute(o.sql`delete from rate_hits where key = ${`estimate-refresh:${project}`}`); asked.length = 0;
+    const both = await Promise.all([refresh(), refresh()]);
+    expect(await hits()).toBe(1); expect(asked).toHaveLength(2); // 2 품목 × 1회 (두 번 묻지 않는다)
+    for (const r of both) expect(r.body.data.ok === true || r.body.data.reason === 'cooldown').toBe(true);
+    expect((await refresh()).body.data).toMatchObject({ reason: 'cooldown' });
+  });
+
   it('does not use up the interval when BrickLink was never asked (the day’s budget is gone) or when everything failed', async () => {
     await reset(); bricklink(() => 5000); process.env.MARKET_DAILY_BUDGET = '0';
     expect((await refresh()).body.data).toMatchObject({ reason: 'budget' }); expect(await hits()).toBe(0); expect((await editor()).parts.refreshAt).toBeNull();
@@ -139,5 +157,16 @@ describe.skipIf(!url)('price refresh and the two price states', () => {
     // 평균 기준도 같다 (중고 평균 0.15 < 새것 평균 0.25)
     expect(await total('average')).toBeLessThanOrEqual(await (async () => { await setAll('new'); return total('average'); })());
     await setAll('new');
+  });
+
+  it('a purchase list line saved as “used” before this change is read as new and used on the plan side too (list default and the line’s own pick)', async () => {
+    const { createWantedList } = await import('../src/lib/wanted'); const snap = await import('../src/lib/parts/snapshot');
+    const listId = await createWantedList(who.maker.id, { name: 'legacy used', basis: 'lowest' }, [{ part: '3001', color: 4, qty: 3, cond: 'used' }, { part: '3648', color: 71, qty: 2, cond: 'new' }, { part: '3023', color: 4, qty: 1 }] as never);
+    await db.insert(t.wantedLineEdits).values({ listId, part: '3023', color: 4, condition: 'used' });
+    const sn = await snap.currentSnapshot(listId, who.maker.id);
+    const cond = (part: string) => sn.lines.find((l) => l.part === part)?.cond;
+    expect([cond('3001'), cond('3648'), cond('3023')]).toEqual(['any', 'new', 'any']); // 같은 작품의 Parts 탭과 같은 읽기(used → any)
+    expect((await snap.lineEdits(listId)).get('3023:4')?.condition).toBe('any');
+    await db.delete(t.wantedLists).where(o.eq(t.wantedLists.id, listId));
   });
 });

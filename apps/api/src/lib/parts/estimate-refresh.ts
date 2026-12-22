@@ -5,5 +5,7 @@ import { ESTIMATE_REFRESH } from './estimate-lookup-config';
 
 export const refreshKey = (projectId: string) => `estimate-refresh:${projectId}`;
 export const refreshCooldownMs = () => ESTIMATE_REFRESH.refreshCooldownSeconds * 1000;
+/** 화면 문구용: 간격을 분으로 (올림) */
+export const refreshCooldownMin = () => Math.max(1, Math.ceil(ESTIMATE_REFRESH.refreshCooldownSeconds / 60));
 /** 새로고침을 다시 할 수 있는 가장 이른 시각. 지금 해도 되면 null */
 export const refreshEndsAt = (projectId: string) => cooldownEndsAt(refreshKey(projectId), refreshCooldownMs());

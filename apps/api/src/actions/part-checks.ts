@@ -142,7 +142,9 @@ export async function refreshWorkCost(projectId: string, revisionId: string, bas
   const { lines } = await checkedLines(projectId, parts.lines);
   const est = estimateLines(lines, await pricePlanOf(projectId));
   let raced = false; let taken = false;
-  const r = await lookupWorkPrices(projectId, est, async () => { const hit = await rateLimited(refreshKey(projectId), 1, refreshCooldownMs()); raced = hit; taken = !hit; return !hit; }, undefined, true).result;
+  let r: LookupResult;
+  try { r = await lookupWorkPrices(projectId, est, async () => { const hit = await rateLimited(refreshKey(projectId), 1, refreshCooldownMs()); raced = hit; taken = !hit; return !hit; }, undefined, true).result; }
+  catch (e) { if (taken) await refundHit(refreshKey(projectId)).catch(() => {}); throw e; } // 조회가 예외로 끝나면 센 횟수를 돌려준다
   if (raced || r.limited) { const again = await refreshEndsAt(projectId); return { error: 'You refreshed the prices a moment ago.', reason: 'cooldown', ...(again ? { refreshAt: again.toISOString() } : {}) }; }
   // 센 뒤에 BrickLink에 아무것도 묻지 못했거나(하루 한도) 전부 실패했으면 간격을 쓰지 않은 것으로 거둔다
   if (taken && (r.asked === 0 || r.failed === r.asked)) await refundHit(refreshKey(projectId));

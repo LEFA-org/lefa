@@ -20,6 +20,7 @@
 .lf-ps__bar > span { display: block; height: 100%; border-radius: 3px; background: var(--color-brand-fg); transition: width .4s ease; }
 .lf-ps__cta { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 /* 시세 새로고침: 주 버튼 아래. 잠겨 있으면 이유(남은 분)를 바로 밑에 */
+.lf-ps__refresh button[aria-disabled=true] { opacity: .5; cursor: default; }
 .lf-ps__refresh { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .lf-ps__refresh > .lf-ps__sub { text-align: center; max-width: 220px; margin: 0 auto; }
 .lf-ps__chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }

@@ -62,10 +62,10 @@ describe('studio parts status — which states apply', () => {
     expect(primaryStatus(['before', 'partial'])).toBe('partial');
     expect(primaryStatus([])).toBeNull();
   });
-  it('every state has an icon, a tone and exactly one next action', () => {
-    expect(STATUS_ORDER).toHaveLength(7);
+  it('every state (the old “no used listing” state is gone — there is no used-only choice) has an icon, a tone and exactly one next action', () => {
+    expect(STATUS_ORDER).toHaveLength(6);
     for (const k of STATUS_ORDER) { expect(STATUS[k].icon).toBeTruthy(); expect(['info', 'warning', 'danger']).toContain(STATUS[k].tone); expect(STATUS[k].action).toBeTruthy(); }
-    expect(new Set(STATUS_ORDER.map((k) => STATUS[k].action)).size).toBe(7);
+    expect(new Set(STATUS_ORDER.map((k) => STATUS[k].action)).size).toBe(6);
   });
 });
 

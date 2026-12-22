@@ -60,10 +60,11 @@ describe.skipIf(!url)('plan preparation', () => {
   const line = (plan: Plan, part: string) => plan.lines.find((l) => l.part === part);
 
   it('the plan is computed from the edits made when it was started, and the list itself is untouched', async () => {
-    // 3069b를 빼고, 2×4는 다섯 개만 새것으로, 1×2는 중고로
+    // 3069b를 빼고, 2×4는 다섯 개만 새것으로, 1×2는 새것과 중고 포함으로 (옛 화면이 보내는 'used'도 any로 저장된다 — 중고만은 없다)
     expect(await edits.setLineEdit(listId, '3069b', 4, { excluded: true })).toEqual({ ok: true });
     expect(await edits.setLineEdit(listId, '3001', 4, { qty: 5, condition: 'new' })).toEqual({ ok: true });
     expect(await edits.setLineEdit(listId, '3004', 4, { condition: 'used' })).toEqual({ ok: true });
+    expect((await db.select().from(t.wantedLineEdits).where(o.and(o.eq(t.wantedLineEdits.listId, listId), o.eq(t.wantedLineEdits.part, '3004'))))[0]!.condition).toBe('any');
     // 원래 줄은 그대로
     expect((await db.select().from(t.wantedLines).where(o.eq(t.wantedLines.listId, listId))).map((x) => [x.part, x.qty]).sort()).toEqual([['3001', 10], ['3004', 5], ['3069b', 4]]);
     const id = await go(undefined, 'KRW', false);
@@ -73,9 +74,9 @@ describe.skipIf(!url)('plan preparation', () => {
     const p = await rowOf(id); const plan = p.plan as Plan;
     expect([p.status, p.error]).toEqual(['ready', null]);
     expect(plan.lines.map((l) => [l.part, l.need]).sort()).toEqual([['3001', 5], ['3004', 5]]);
-    expect(p.snapshot).toMatchObject({ lines: [{ part: '3001', color: 4, qty: 5, cond: 'new' }, { part: '3004', color: 4, qty: 5, cond: 'used' }], left: [{ part: '3069b', color: 4, qty: 4, why: 'excluded' }] });
+    expect(p.snapshot).toMatchObject({ lines: [{ part: '3001', color: 4, qty: 5, cond: 'new' }, { part: '3004', color: 4, qty: 5, cond: 'any' }], left: [{ part: '3069b', color: 4, qty: 4, why: 'excluded' }] });
     // 줄의 조건은 이유와 함께 계획에 있다
-    expect(line(plan, '3004')!.buys.every((b) => b.condition === 'U' && b.reasons.some((r) => r.text === 'You chose used for this line'))).toBe(true);
+    expect(line(plan, '3004')!.buys.length > 0 && line(plan, '3004')!.buys.every((b) => (b.condition === 'N' || b.condition === 'U') && !b.reasons.some((r) => r.text === 'You chose used for this line'))).toBe(true); // 중고만 고른 줄은 없다
     expect(line(plan, '3001')!.buys.every((b) => b.condition === 'N')).toBe(true);
     // 내보내기도 같은 입력: 3069b 없음
     const xml = await (await app.request(`/api/wanted/${listId}/plan.xml`)).text();

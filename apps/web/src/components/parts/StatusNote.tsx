@@ -1,4 +1,4 @@
-import { AlarmClock, Calculator, CircleAlert, CircleX, Info, Package, PackageSearch, ScanSearch, TrendingUp, TriangleAlert } from 'lucide-react';
+import { AlarmClock, Calculator, CircleAlert, CircleX, Info, Package, ScanSearch, TrendingUp, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
@@ -8,7 +8,7 @@ import '@/styles/parts-status.css';
 // 공통 상태 한 장 (D38 Common): 아이콘 + 라벨 + 톤 이름(안내·주의·오류) + 본문 + 다음 동작 하나 + 보조 설명.
 // 색만으로 구분하지 않는다: 톤은 글자로도 적힌다. Studio 부품 탭 · 구매 계획 · 내보내기가 같은 컴포넌트를 쓴다.
 
-const ICONS: Record<StatusIcon, typeof Info> = { calculator: Calculator, alert: CircleAlert, scan: ScanSearch, box: Package, 'box-search': PackageSearch, alarm: AlarmClock, trend: TrendingUp };
+const ICONS: Record<StatusIcon, typeof Info> = { calculator: Calculator, alert: CircleAlert, scan: ScanSearch, box: Package, alarm: AlarmClock, trend: TrendingUp };
 const TONE_ICON: Record<StatusTone, typeof Info> = { info: Info, warning: TriangleAlert, danger: CircleX };
 
 export function StatusNote({ kind, facts, onAction, actionBusy, actionHref, compact, hideNote, id, children }: {

@@ -347,7 +347,7 @@ const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
 /** 층 1~4: 계획. 시세를 모르는 줄도 계획에 들어간다 (값만 비고, 이유에 적는다) */
 export function optimize(input: PlanInput, market: Market, opts: { noUsed?: boolean } = {}): Plan {
-  const { cat, prefs } = input; const basis: Basis = input.basis ?? 'average';
+  const { cat, prefs } = input; const basis: Basis = input.basis ?? 'average'; // 기준이 없는 입력 = 옛 계획 · 직접 만든 목록 (snapshot.ts)
   const savings: Savings = { owned: 0, ownAnyColor: 0, hiddenColor: 0, condition: 0, mould: 0 };
   const lines: PlanLine[] = [];
   const allocs = allocate(input);

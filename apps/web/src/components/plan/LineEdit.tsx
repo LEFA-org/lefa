@@ -31,7 +31,6 @@ export function LineEditCell({ x, st, save }: { x: WantedLineRow; st: LineState;
       <NativeSelect aria-label={t('Condition for {name}', { name: x.name })} value={st.edit?.condition ?? ''} disabled={off} onChange={(e) => save(x, { condition: (e.target.value || null) as 'new' | 'used' | 'any' | null })}>
         <option value="">{t('Plan’s default')}</option>
         <option value="new">{t.ctx('New', 'condition')}</option>
-        <option value="used">{t('Used')}</option>
         <option value="any">{t.ctx('Any', 'condition')}</option>
       </NativeSelect>
       <span className="lf-wl__note">

@@ -60,7 +60,7 @@ export default {
     expect(await refreshBtn.count() === 1 && await refreshBtn.getAttribute('aria-label') === 'Refresh prices from BrickLink', 'the refresh button is missing or has no label');
     expect((await strip.locator('.lf-ps__cta').evaluate((el) => [...el.querySelectorAll('button')].map((x) => x.textContent?.trim()))).join('|').includes('See my purchase cost'), 'the refresh button replaced “See my purchase cost”');
     if (first) { // 처음 계산이었으면 새로고침은 아직 안 썼다: 열려 있고 한 시간에 한 번이라고 말한다
-      expect(await refreshBtn.isEnabled() && /once an hour/.test(await strip.getByTestId('price-refresh-note').innerText()), 'the refresh button is locked before it was used, or does not say it is once an hour');
+      expect(await refreshBtn.isEnabled() && /once every 60 min/.test(await strip.getByTestId('price-refresh-note').innerText()), 'the refresh button is locked before it was used, or does not say it is once an hour');
       await refreshBtn.click();
     } // 이미 받아 둔 시세여서 위 계산 단추가 새로고침이었으면 이미 쓴 것이다
     await strip.getByText(/You can refresh again in \d+ min/).waitFor({ timeout: 30000 });

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from 'reac
 import { Button } from 'ultima-ds';
 import { createWantedFromProject } from '@/actions/parts';
 import { estimateWorkCost, refreshWorkCost } from '@/actions/part-checks';
+import { REFRESH_UI } from './price-refresh-config';
 import { stamp } from '@/components/plan/format';
 import { isStaleReply } from '@/components/plan/coverage';
 import { missingText, timeText } from '@/components/parts/PartChecks';
@@ -23,9 +24,10 @@ type Reply = { ok?: boolean; error?: string; message?: string; reason?: 'budget'
 /** 계산하는 동안 진행을 보여 주려고 이 간격으로 목록을 다시 읽는다 (시세가 캐시에 쌓이는 만큼 확인한 종류가 늘어난다) */
 const POLL_MS = 2500;
 
-export function PriceSummary({ e, connected, projectId, revisionId, refreshAt, extraNote, menu, unpricedLines, onUnpriced, onBasis, onBusy, calcRef }: {
+export function PriceSummary({ e, connected, projectId, revisionId, refreshAt, refreshEveryMin, extraNote, menu, unpricedLines, onUnpriced, onBasis, onBusy, calcRef }: {
   e: CostEstimate; connected: boolean; projectId: string; revisionId: string;
   /** 시세 새로고침을 다시 할 수 있는 가장 이른 시각 (ISO). 지금 해도 되면 null */ refreshAt: string | null;
+  /** 새로고침 간격(분, 서버 설정) — 문구용 */ refreshEveryMin: number;
   /** 필터 줄에서 온 안내 한 줄 (중고 시세를 못 물었을 때) */ extraNote?: string | null;
   /** 기준 칩: D37 팝오버(PriceMenu) */ menu: ReactNode;
   /** 값을 다 못 본 줄 수 · "미확인 항목 보기"를 눌렀을 때 */ unpricedLines: number; onUnpriced: () => void;
@@ -62,12 +64,12 @@ export function PriceSummary({ e, connected, projectId, revisionId, refreshAt, e
   useEffect(() => {
     if (until === null) return;
     setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 15_000);
+    const id = setInterval(() => setNow(Date.now()), REFRESH_UI.tickMs);
     return () => clearInterval(id);
   }, [until]);
   const waitMs = until === null ? 0 : now === null ? 1 : Math.max(0, until - now); // 화면이 뜨기 전에는 잠근 채로
   const refresh = () => {
-    if (busy.current || waitMs > 0) return;
+    if (busy.current || waitMs > 0 || locked) return;
     busy.current = true; const sent = e.calc.selectionHash;
     start(async () => {
       setReply(undefined);
@@ -91,6 +93,8 @@ export function PriceSummary({ e, connected, projectId, revisionId, refreshAt, e
   const { kinds } = e.calc; const missing = missingText(t, e.calc.missingByReason);
   // 한도 · 속도 제한은 이 화면에서 더 눌러도 소용없다 — 이유가 보이는 채로 버튼을 잠근다
   const locked = reply?.reason === 'budget' || reply?.reason === 'rate' || reply?.reason === 'unavailable';
+  const refreshBlocked = pending || locked || waitMs > 0;
+  // 새로고침 단추: 계산 중 · 한도/속도 제한 · 간격 안에서는 막는다. 한도에 걸린 뒤에도 막혀 있는 것은 의도다(BrickLink에 더 물을 수 없다는 한도 카드가 이유를 보여 주고, 기준 · 상태를 바꾸거나 새로 고치면 풀린다). 처음 "가격 계산하기"도 같은 이유로 잠긴다
   const note = reply?.error ?? (reply?.partial || reply?.message === 'Prices are already up to date.' ? reply.message : undefined);
   const limitedReply = !!reply && (!!reply.reason || (reply.counts?.remaining ?? 0) > 0);
   const retryAt = reply?.retryAt ?? e.calc.detailRetryAt ?? null;
@@ -137,12 +141,13 @@ export function PriceSummary({ e, connected, projectId, revisionId, refreshAt, e
           {connected && pending && priced && <span className="lf-ps__sub">{t('Checking prices…')} {t('You can leave this page. Results already checked are kept.')}</span>}
         </div>
         {connected && <div className="lf-ps__cta">
-          {priced && !pending
+          {priced
             ? <>
               <ActionButton action={createWantedFromProject.bind(null, projectId, revisionId, 'plan')} variant="primary" size="lg" icon={<ShoppingBag size={16} />}>{t('See my purchase cost')}</ActionButton>
               <div className="lf-ps__refresh">
-                <Button variant="secondary" size="lg" leadingIcon={<RefreshCw size={16} />} disabled={locked || waitMs > 0} aria-label={t('Refresh prices from BrickLink')} aria-describedby="lf-ps-refresh-note" data-testid="price-refresh" onClick={refresh}>{t('Refresh prices')}</Button>
-                <span id="lf-ps-refresh-note" className="lf-ps__sub" data-testid="price-refresh-note">{waitMs > 0 ? (now === null ? t('You can refresh the prices once an hour.') : t('You can refresh again in {n} min', { n: t.num(waitMin) })) : t('Gets the latest prices again. You can do this once an hour.')}</span>
+                {/* disabled 대신 aria-disabled: 누른 뒤 계산 중이거나 간격 안이어도 키보드 초점이 단추에 남는다 (disabled면 초점이 body로 간다) */}
+                <Button variant="secondary" size="lg" leadingIcon={pending ? <LoaderCircle size={16} className="lf-ps__spin" /> : <RefreshCw size={16} />} aria-disabled={refreshBlocked || undefined} aria-busy={pending || undefined} aria-label={t('Refresh prices from BrickLink')} aria-describedby="lf-ps-refresh-note" data-testid="price-refresh" onClick={refresh}>{t('Refresh prices')}</Button>
+                <span id="lf-ps-refresh-note" className="lf-ps__sub" data-testid="price-refresh-note" role={pending ? 'status' : undefined}>{pending ? checking : waitMs > 0 ? (now === null ? t('You can refresh the prices once every {n} min.', { n: t.num(refreshEveryMin) }) : t('You can refresh again in {n} min', { n: t.num(waitMin) })) : t('Gets the latest prices again. You can do this once every {n} min.', { n: t.num(refreshEveryMin) })}</span>
               </div>
             </>
             : <Button variant="primary" size="lg" loading={pending} disabled={pending || locked} leadingIcon={pending ? undefined : <ShoppingBag size={16} />} onClick={calc}>{pending ? checking : t('Calculate prices')}</Button>}

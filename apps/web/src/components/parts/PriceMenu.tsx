@@ -118,8 +118,8 @@ export function PriceMenu({ projectId, basis, cond, picked, onBulk, onLookup }: 
         {help && (
           // 수량 기준 부품가(URL 값은 lowest)는 레파가 조회한 매물을 싼 것부터 채워 계산한 값이다. TBD: BrickLink 가격 가이드의 정의와 맞는지는 확인 전이다
           <div id={`${uid}-help`} className="lf-pp__help" role="note" data-testid="price-basis-note">
-            <p><b>{basisName('average')}</b><span>{t('The average price of all the listings right now, weighted by quantity. Shown as an estimate based on the average.')}</span></p>
             <p><b>{basisName('lowest')}</b><span>{t('Fills the quantity you need from the cheapest listings found, lowest unit price first. Shipping and each shop’s order conditions aren’t included.')}</span></p>
+            <p><b>{basisName('average')}</b><span>{t('The average price of all the listings right now, weighted by quantity. Shown as an estimate based on the average.')}</span></p>
           </div>
         )}
       </fieldset>

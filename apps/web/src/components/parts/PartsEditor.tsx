@@ -220,7 +220,7 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
       {refused && ui && <RefusedSync r={refused} projectId={projectId} />}
       {version && <VersionCards v={version} projectId={projectId} />}
       {!parts ? <NoList v={version} onShowcase={onShowcase} /> : <>
-        <PriceSummary e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} refreshAt={parts.refreshAt} extraNote={lookupNote} calcRef={recalc} unpricedLines={unpriced}
+        <PriceSummary e={parts.estimate} connected={prices} projectId={projectId} revisionId={version?.current?.id ?? ''} refreshAt={parts.refreshAt} refreshEveryMin={parts.refreshEveryMin} extraNote={lookupNote} calcRef={recalc} unpricedLines={unpriced}
           onUnpriced={() => { setFilter('unpriced'); setAll(false); }} onBasis={() => setEstimating(true)} onBusy={setBuilding}
           menu={prices && <PriceMenu projectId={projectId} basis={parts.estimate.basis} cond={parts.plan.cond} picked={parts.plan.picked} onBulk={setBulk} onLookup={setLookupNote} />} />
         {hidden && <Alert tone="info" title={t('Only you can see this parts list')}>{t('Your work page shows the model, but not part names, numbers or the export buttons. Change it in Publish › Rights.')}</Alert>}

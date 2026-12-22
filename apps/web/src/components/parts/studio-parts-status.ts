@@ -6,11 +6,11 @@ export type T = ((s: string, vars?: Record<string, string | number>) => string) 
 // 규칙: 모든 상태에 아이콘 + 글자(색만으로 구분하지 않기) · 다음 동작은 하나 · 이전 결과는 그대로 · 승인 전에는 아무것도 바꾸지 않는다.
 // 문구는 i18n/{ko,ja}/studio-parts-status.ts (영어 문장이 키). 금액은 호출한 쪽이 화면 언어로 만든 글자를 넘긴다(여기서 계산하지 않는다).
 
-export type StatusKind = 'before' | 'partial' | 'nodetail' | 'short' | 'noused' | 'limit' | 'changed';
+export type StatusKind = 'before' | 'partial' | 'nodetail' | 'short' | 'limit' | 'changed';
 export type StatusTone = 'info' | 'warning' | 'danger';
 /** 다음 동작: 화면이 어떤 버튼으로 이을지는 호출한 쪽이 정한다 */
-export type StatusAction = 'calculate' | 'show-unconfirmed' | 'retry-detail' | 'other-conditions' | 'compare-new' | 'retry-remaining' | 'show-changed';
-export type StatusIcon = 'calculator' | 'alert' | 'scan' | 'box' | 'box-search' | 'alarm' | 'trend';
+export type StatusAction = 'calculate' | 'show-unconfirmed' | 'retry-detail' | 'other-conditions' | 'retry-remaining' | 'show-changed';
+export type StatusIcon = 'calculator' | 'alert' | 'scan' | 'box' | 'alarm' | 'trend';
 
 /** 문구에 들어가는 값. 상태마다 쓰는 것만 채운다 */
 export type StatusFacts = {
@@ -29,12 +29,11 @@ export const STATUS: Record<StatusKind, StatusSpec> = {
   partial: { kind: 'partial', tone: 'warning', icon: 'alert', action: 'show-unconfirmed' },
   nodetail: { kind: 'nodetail', tone: 'warning', icon: 'scan', action: 'retry-detail' },
   short: { kind: 'short', tone: 'warning', icon: 'box', action: 'other-conditions' },
-  noused: { kind: 'noused', tone: 'warning', icon: 'box-search', action: 'compare-new' },
   limit: { kind: 'limit', tone: 'danger', icon: 'alarm', action: 'retry-remaining' },
   changed: { kind: 'changed', tone: 'info', icon: 'trend', action: 'show-changed' },
 };
 /** 한 화면에 여러 개가 겹치면 위쪽부터 하나만 크게 보여 준다 (다음 동작 하나) */
-export const STATUS_ORDER: StatusKind[] = ['limit', 'noused', 'short', 'nodetail', 'partial', 'changed', 'before'];
+export const STATUS_ORDER: StatusKind[] = ['limit', 'short', 'nodetail', 'partial', 'changed', 'before'];
 
 // ── 판정 (입력은 서버가 준 견적 · 줄 값에서 필요한 필드만)
 
@@ -59,7 +58,7 @@ export type LineFacts = {
   state: 'priced' | 'partial' | 'nostock' | 'unknown'; cond: 'new' | 'used'; short: { have: number; need: number } | null;
   missing: Missing; referenceMin: number | null; detailRetryable?: boolean;
 };
-/** 줄 하나: 재고 부족 · 매물 상세 없음. 줄의 상태는 새것 · 새것과 중고 포함 두 가지뿐이라(중고만 고르는 선택지가 없다) "지정 중고 없음"(noused)은 이 줄에서 만들어지지 않는다 */
+/** 줄 하나: 재고 부족 · 매물 상세 없음. 줄의 상태는 새것 · 새것과 중고 포함 두 가지뿐이라(중고만 고르는 선택지가 없다) "지정 중고 없음" 상태는 없다 */
 export function lineStatuses(p: LineFacts): StatusKind[] {
   const out: StatusKind[] = [];
   if (p.short || p.missing.out_of_stock > 0) out.push('short');
@@ -93,7 +92,6 @@ export function statusText(t: T, kind: StatusKind, f: StatusFacts = {}): StatusT
     case 'partial': return { tone, label: t('Partly calculated'), message: t('Checked so far: {amount} · {have}/{total} pieces · {missing} not confirmed', { amount: f.amount ?? '—', have: n(f.have), total: n(f.total), missing: n(f.missing) }), action: t('See unconfirmed lines'), note: t('The total saving rate is hidden. Only the sum of what was checked is shown.') };
     case 'nodetail': return { tone, label: t('No listing detail'), message: [t('Unit prices by quantity can’t be checked.'), f.reference ? t('Lowest listed price: {amount}', { amount: f.reference }) : ''].filter(Boolean).join(' '), action: t('Check the listing details again'), note: t('The lowest listed price is a reference only. It is not added to the total.') };
     case 'short': { const need = f.need ?? 0; const have = Math.min(f.have ?? 0, need); return { tone, label: t('Not enough stock'), message: t('Only {have} of the {need} needed were found. {short} more are needed.', { have: t.num(have), need: t.num(need), short: t.num(need - have) }), action: t('See other conditions or colours'), note: t('The wanted quantity is never reduced. The missing quantity is shown separately.') }; }
-    case 'noused': return { tone, label: t('No used listing'), message: t('No used listing found. Compare with New?'), action: t('Compare with New'), note: t('Nothing changes until you approve.') };
     case 'limit': return { tone, label: t('Limit reached or error'), message: [t('Checked {checked}/{total} kinds this time. You can try the other {remaining} again.', { checked: n(f.checked), total: n(f.kindsTotal), remaining: n(f.remaining) }), f.retryAt ? t('Try again after {time}.', { time: f.retryAt }) : ''].filter(Boolean).join(' '), action: t('Try the other {n} again', { n: n(f.remaining) }), note: t('The earlier result stays. If the limit reset time is known, it is shown.') };
     case 'changed': return { tone, label: t('Price changed'), message: t(f.direction === 'down' ? 'It went down {amount} since the last calculation.' : 'It went up {amount} since the last calculation.', { amount: f.delta ?? '—' }), action: t('See changed lines'), note: t('It is never counted as a saving. The earlier price is shown on each line.') };
   }

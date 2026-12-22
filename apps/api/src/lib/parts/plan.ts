@@ -47,7 +47,7 @@ export type PlanRow = typeof wantedPlans.$inferSelect;
 export function inputOfRow(p: PlanRow, snap: Omit<PlanSnapshotJson, 'takenAt'>, cat: Catalog, model: Pick<ModelUsage, 'demand' | 'usage'> | null): PlanInput {
   const want = snap.lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, cond: l.cond, bl: l.bl ?? null, full: l.full ?? null }));
   const demand = model?.demand ?? new Map(want.map((l) => [`${l.part.toLowerCase()}:${l.color}`, l.qty]));
-  return { lines: want, owned: snap.owned, ownedSubtracted: snap.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat, basis: snap.basis ?? 'average' };
+  return { lines: want, owned: snap.owned, ownedSubtracted: snap.ownedSubtracted, demand, usage: model?.usage ?? null, prefs: p.prefs as PlanPrefs, cat, basis: snap.basis ?? 'average' /* 기준 없는 스냅샷 = 직접 만든 목록 · 옛 계획: 평균으로 계산했던 그대로 (snapshot.ts 주석) */ };
 }
 /** 계획이 만들어질 때 본 모델 (스냅샷의 버전) */
 export async function modelOfSnapshot(revisionId: string | null): Promise<ModelUsage | null> {

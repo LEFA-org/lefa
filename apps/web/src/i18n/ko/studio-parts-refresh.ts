@@ -7,7 +7,7 @@ export const studioPartsRefresh: Catalog = {
   'Refresh prices': '시세 새로고침',
   'Refresh prices from BrickLink': 'BrickLink에서 시세 새로고침',
   'You can refresh again in {n} min': '{n}분 뒤에 다시 할 수 있어요',
-  'You can refresh the prices once an hour.': '시세 새로고침은 한 시간에 한 번 할 수 있어요.',
-  'Gets the latest prices again. You can do this once an hour.': '최신 시세를 다시 받아 와요. 한 시간에 한 번 할 수 있어요.',
+  'You can refresh the prices once every {n} min.': '시세 새로고침은 {n}분에 한 번 할 수 있어요.',
+  'Gets the latest prices again. You can do this once every {n} min.': '최신 시세를 다시 받아 와요. {n}분에 한 번 할 수 있어요.',
   'You refreshed the prices a moment ago.': '방금 시세를 새로고침했어요.',
 };

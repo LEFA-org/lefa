@@ -11,7 +11,7 @@ import { lineKey } from '../parts/colour-choice';
 import { quickEstimateRows, type CalcContext, type Estimate, type LinePrice } from '../parts/estimate';
 import { PRICE_BASIS, type PriceBasis } from '../parts/estimate-basis-config';
 import { priceCondOf } from '../parts/price-cond';
-import { refreshEndsAt } from '../parts/estimate-refresh';
+import { refreshCooldownMin, refreshEndsAt } from '../parts/estimate-refresh';
 import { fxRates } from '../parts/market';
 import { buildThis } from './parts';
 import { bom, type BomLine } from './project';
@@ -113,6 +113,7 @@ export type PartsEditor = {
   plan: { cond: PartCondition; picked: number };
   /** 시세 새로고침을 다시 할 수 있는 가장 이른 시각 (ISO). 지금 해도 되면 null */
   refreshAt: string | null;
+  /** 새로고침 간격(분) — 문구에 쓴다. 간격을 바꾸면 문구가 따라간다 */ refreshEveryMin: number;
   /** 방문자가 지난 30일(UTC 날짜 — Analytics와 같은 기준)에 이 목록을 내려받은 수 (parts_exported) */
   exports30d: number;
 };
@@ -175,7 +176,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
   ].sort((a, c) => c.at.localeCompare(a.at)).slice(0, 12);
   const counts = { matched: 0, check: 0, missing: 0, checked: 0 } as Record<CheckStatus, number>;
   for (const l of out) counts[l.status]++;
-  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate, plan: { cond: plan.cond, picked: [...plan.own.keys()].filter((k) => keys.has(k)).length }, refreshAt: refreshEnd ? refreshEnd.toISOString() : null, exports30d: ex?.n ?? 0 };
+  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate, plan: { cond: plan.cond, picked: [...plan.own.keys()].filter((k) => keys.has(k)).length }, refreshAt: refreshEnd ? refreshEnd.toISOString() : null, refreshEveryMin: refreshCooldownMin(), exports30d: ex?.n ?? 0 };
 }
 
 // ── 공개 작품 페이지 › Parts (PT07): 방문자에게는 고친 방법이 아니라 결과만 — 확인 안 됨 · 못 찾음 · 창작자가 확인함
