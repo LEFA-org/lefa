@@ -119,7 +119,8 @@ export default {
       // 글 줄은 상자 전체가 링크 하나, 사진 썸네일은 사진 이름이 aria-label
       expect(await row('Trunk gears finally move').locator('a.lf-wf__row').getAttribute('href') === `/studio/posts/${log}`, 'the build log row does not link to its post editor');
       expect(await thumb(p, 'Photo 2').count() === 1, 'the photo thumbnail is not named “Photo 2”');
-      await shot(p, 'desktop-dark'); await axe(p, 'Log & posts (dark)'); await targets(p, 'desktop list', 24); // 큰 화면의 Ultima 작은 단추 · 라디오는 28~32px (WCAG 2.2 최소 24px). 손가락 44px는 아래 휴대폰 점검 await noSideways(p, 'desktop list');
+      await shot(p, 'desktop-dark'); await axe(p, 'Log & posts (dark)'); // 큰 화면의 Ultima 작은 단추 · 라디오는 28~32px (WCAG 2.2 최소 24px). 손가락 44px는 아래 휴대폰 점검
+      await targets(p, 'desktop list', 24); await noSideways(p, 'desktop list');
 
       // ── 공개한 작품: 초록 'Published'는 지금 보이는 글만, 팔로워 전용은 초록이 아니고, 숨긴 글은 Hidden. 나만 보기로 공개한 작품은 따로 안내한다
       await feedTab(p, L);

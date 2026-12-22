@@ -19,5 +19,5 @@ export const studioFeed: Catalog = {
   '{n} for followers only': 'フォロワーのみ {n}件',
   '{n} not shown (drafts, Only me, hidden)': '非表示 {n}件(下書き・自分のみ・非表示)',
   'File {n}': 'ファイル {n}',
-  '{n} not published yet': '{n} 件は未公開',
+  '{n} not published yet': '{n}枚は未公開',
 };

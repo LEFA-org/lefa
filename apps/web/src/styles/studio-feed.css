@@ -20,7 +20,7 @@ li[data-state='hidden'] .ult-timeline__body { border-color: var(--color-feedback
 .lf-wf__name b { display: block; font-weight: 400; }
 .lf-wf__go { flex: none; color: var(--color-text-tertiary); }
 /* 사진 탭 아래 "기록·게시물에 붙은 사진" 모음 */
-.lf-wf--photos { padding: var(--s-20); }
+.lf-wf--photos { padding: var(--s-20); grid-column: 1 / -1; } /* 사진 탭의 두 칸 그리드 아래에 전체 폭으로 */
 .lf-wf--photos .lf-wf__titles { flex: none; }
 .lf-wf--photos .lf-wf__thumbs li { display: flex; flex-direction: column; gap: var(--s-4); align-items: flex-start; }
 /* 같은 날 올린 사진 묶음 */
@@ -30,7 +30,7 @@ li[data-state='hidden'] .ult-timeline__body { border-color: var(--color-feedback
 .lf-wf__thumb:hover { outline: 2px solid var(--color-border-default); outline-offset: 1px; }
 li[data-state='waiting'] > .lf-wf__thumb img, .lf-wf__thumbs li[data-state='waiting'] .lf-wf__thumb img { opacity: 0.6; }
 .lf-wf__thumbname { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--s-4) var(--s-8); background: color-mix(in srgb, var(--color-bg-surface-1) 82%, transparent); color: var(--color-text-primary); font-size: var(--type-c1-size); line-height: var(--type-c1-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lf-wf__empty { display: flex; flex-direction: column; align-items: center; gap: var(--s-12); padding: var(--s-32) var(--s-20); border: 1px dashed var(--color-border-default); border-radius: var(--radius-12); text-align: center; }
+.lf-wf__empty { display: flex; flex-direction: column; align-items: center; gap: var(--s-12); padding: var(--s-32) var(--s-20); border: 1px dashed var(--color-border-default); border-radius: var(--radius-lg); text-align: center; }
 .lf-wf__empty .lf-caption { max-width: 480px; }
 .lf-wf__emptytitle { margin: 0; font-size: 18px; font-weight: 600; }
 .lf-wf__emptyactions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-8); }

@@ -109,7 +109,7 @@ export function WorkFeed({ workId, active, filter, onFilter, onOpenPhoto, onAddP
       {c && total > 0 && (
         <SegmentedControl
           aria-label={t('Filter the list')} className="lf-wf__filters" value={filter} onValueChange={(f) => onFilter(f as FeedFilter)}
-          options={FEED_FILTER_ORDER.map((f) => ({ value: f, label: <>{t(FILTER_LABEL[f])}<span className="lf-wf__count">{countOf(c, f)}</span></> }))}
+          options={FEED_FILTER_ORDER.map((f) => ({ value: f, label: <>{t(FILTER_LABEL[f])}{' '}<span className="lf-wf__count">{countOf(c, f)}</span></> }))}
         />
       )}
 
@@ -181,7 +181,7 @@ function PhotoGroup({ items, workId, onOpenPhoto }: { items: FeedItem[]; workId:
   return (
     <TimelineItem
       icon={<Camera />} tone={waiting === items.length ? 'neutral' : 'success'} dateTime={items[0]!.at} time={agoText(t, items[0]!.at)}
-      title={<><b>{t(items.length > 1 ? 'Photos' : 'Photo')}</b>{items.length > 1 && <span className="lf-wf__count">{items.length}</span>}</>}
+      title={<><b>{t(items.length > 1 ? 'Photos' : 'Photo')}</b>{items.length > 1 && <> <span className="lf-wf__count">{items.length}</span></>}</>}
       data-kind="photo" data-state={waiting === items.length ? 'waiting' : 'live'}
     >
       <ul className="lf-wf__thumbs">
