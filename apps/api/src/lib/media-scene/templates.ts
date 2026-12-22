@@ -1,5 +1,6 @@
 // 기본 템플릿 4종 (ML-008 · ML-009 · MLP02 · MLP03 · MLQ01) + 디렉터 레시피 4종 (계획 3.2 — director.ts). MEDIA_TEMPLATES는 공개 화면도 읽는 순수 JSON 데이터 — 함수를 넣지 않는다.
 // 템플릿은 처음 프로젝트 그래프를 만드는 입력일 뿐, 이후 사용자가 고친 글자 · 자산 · 음원을 덮어쓰지 않는다 (PRD 4.1)
+import { APPROACH_CONFIG } from '../media-approach-config';
 import { MEDIA_CONFIG } from '../media-config';
 import { CHECK_CONFIG, DIRECTION_CONFIG, ENDING_CONFIG, TITLE_CONFIG } from '../media-direction-config';
 import { RECIPES, PURPOSE_OF, compileScenes, modelFacts, pickSpots, planShots, planTourOf, type DirectorRecipe, type TourOptions } from './director';
@@ -558,7 +559,7 @@ export const sourceTemplate = (slug: string | null | undefined): MediaTemplate |
 // ── 장면 만드는 법 (공개 데이터와 따로) ──
 /** rhythm: false = 장면 길이를 정할 때 글자 장면으로 세지 않는다 (나중에 더한 글자 — 그 템플릿의 장면 길이를 바꾸지 않게) */
 type TextPlan = { binding: TextBinding; slot: Slot; from: number; to: number; content?: 'cta'; rhythm?: false; /** 글자 클립의 content를 정해서 넣는다 (Build Story의 단계 표시 — step-number) */ stepContent?: string; /** 나타날 때 서서히 켜지 않는다 (묶음마다 바뀌는 단계 표시) */ noFade?: true };
-type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'distanceFit' | 'easing' | 'spinDeg' | 'dimOthers'> & { from: number; to: number };
+type AnimPlan = Pick<AnimationTrack, 'kind' | 'order' | 'unit' | 'direction' | 'distanceStuds' | 'distanceFit' | 'easing' | 'spinDeg' | 'dimOthers'> & Partial<Pick<AnimationTrack, 'reach'>> & { from: number; to: number };
 type ScenePlan = {
   preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
   /** orbit 각도를 장면 길이로 정한다 (부호 = 도는 쪽) */
@@ -569,7 +570,8 @@ type ScenePlan = {
   turntable?: true;
   transition: { type: TransitionType; seconds: number }; texts: TextPlan[]; cover?: boolean;
 };
-const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceStuds: 40, easing: 'ease-out', spinDeg: 0, dimOthers: 0.6, from: 0, to: 0.9, ...o });
+// reach: 부품마다 자리 곁에서 짧게 (2026-12-22 — 쇼케이스 Build가 모델 대각선의 2배 넘게 퍼졌다)
+const assemble = (o: Partial<AnimPlan> = {}): AnimPlan => ({ kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceStuds: 40, easing: 'ease-out', spinDeg: 0, dimOthers: 0.6, from: 0, to: 0.9, reach: APPROACH_CONFIG.reach.showcase, ...o });
 // 카메라 (계획 3.1 · 3.2, media-direction-config): 모든 모델 장면이 상자 기준 맞춤(fill)으로 글자를 피한 자리를 채우고 영웅 각도(heroAzimuth)에서 시작한다.
 // 움직임은 작게: orbit은 장면 길이 × 초당 각도(sweep의 부호 = 도는 쪽), 영웅 · 디테일 장면은 작은 dolly-in(push), 마지막 장면은 반대쪽 3/4까지(final).
 // 전환은 모두 하드 컷 — 템플릿 네 개 모두 같은 모델의 각도만 바뀌어 디졸브가 필요한 곳이 없다 (계획 6장 결정 2)

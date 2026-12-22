@@ -57,9 +57,11 @@ describe('assembly-sequence/sequential: fullBuild · 하이라이트 · 카메�
   it('the spotlight comes from the track and the chosen strength reaches it', () => {
     const normal = sequentialPlan(input(ginger(), { frames: 900 })); const strong = sequentialPlan(input(ginger(), { frames: 900, spotlight: 'strong' }));
     const strengths = (p: typeof normal) => new Set(p.tracks.filter((t) => t.spotlight).map((t) => t.spotlight!.strength));
-    expect([...strengths(normal)]).toEqual([CAS_CONFIG.spotlight.strength.normal]);
+    // 기본은 하이라이트 없음 (2026-12-22 — 조립 중 부품이 밝아지지 않는다). 사람이 세기를 고르면 그 세기
+    expect([...strengths(normal)]).toEqual([]);
+    expect([...strengths(sequentialPlan(input(ginger(), { frames: 900, spotlight: 'normal' })))]).toEqual([CAS_CONFIG.spotlight.strength.normal]);
     expect([...strengths(strong)]).toEqual([CAS_CONFIG.spotlight.strength.strong]);
-    expect(normal.tracks.some((t) => t.spotlight)).toBe(true);
+    expect(normal.tracks.some((t) => t.spotlight)).toBe(false);
   });
   it('the camera never goes inside the model and the shot count is far below the part count', () => {
     const m = ginger(); const p = sequentialPlan(input(m, { frames: 900 }));

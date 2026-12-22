@@ -35,13 +35,13 @@ export const ASEQ_CONFIG = {
    *  - layerSnapMm: 아래 면 높이를 이 간격으로 반올림해 같은 층으로 센다 (레고 플레이트 = 3.2mm의 반)
    *  - liftPitch: 층 사이를 띄우는 간격 = 층 사이 높이(pitch) × 이 값 · minGapFrac: 층 사이 최소 간격 = 부품 높이 중앙값 × 이 값 (플레이트 층도 눈에 보이게)
    *  - mode별 (lift = 위로 띄우는 배수, spread = 가운데에서 바깥으로 벌리는 비율): layered(기본) 둘 다 · radial 바깥으로 · vertical 위로만
-   *  - maxDiagFrac: 가장 멀리 나간 부품의 이동 거리 위쪽 한도 (모델 대각선의 비율 — 넘으면 모든 간격을 같은 비율로 줄인다)
+   *  - maxDiagFrac: 가장 멀리 나간 부품의 이동 거리 위쪽 한도 (모델 대각선의 비율 — 넘으면 모든 간격을 같은 비율로 줄인다). 2026-12-22 1.1 → 0.5: 넓게 흩어져 모델 상자 밖으로 튀던 분해를 정돈된 가까운 분해로 (0.3은 층 사이 최소 간격보다 좁아져 Floating의 떠 있는 부품끼리 겹쳤다)
    *  - baseLiftFrac: 맨 아래 층도 부품 높이 중앙값 × 이 값만큼은 떠 있다 (모든 부품이 마지막에 위에서 수직으로 내려앉을 길이를 가진다)
    *  - 결합 경로: 부품은 분해 자리에서 비스듬히 와서 마지막 구간은 수직으로 내려앉는다 (레고는 위에서 끼운다). 수직 구간의 길이 = max(떠 있는 높이 × verticalFinal, 부품 높이 중앙값 × clearFrac) (떠 있는 높이를 넘지 않는다), 수직 구간은 떠 있는 높이의 maxLateralU2(0.85)를 넘지 않는다 (옆으로 오는 구간이 늘 있다)
    *  - acceptOverlapMm: 모든 길이 막혔을 때 가장 덜 겹치는 길의 겹침 길이(mm)가 이 값 이하면 그 길로 날아오고(스치는 정도), 넘으면 제자리에서 나타난다 (일반 조립의 APPROACH_CONFIG.inplace.blockedMm보다 엄격 — 분해 자리에서 보이던 부품이 튀는 것보다 스치는 쪽이 낫지만 많이 스치면 안 된다)
    */
   explode: {
-    layerSnapMm: 1.6, liftPitch: 0.9, minGapFrac: 0.5, maxDiagFrac: 1.1, baseLiftFrac: 3,
+    layerSnapMm: 1.6, liftPitch: 0.9, minGapFrac: 0.5, maxDiagFrac: 0.5, baseLiftFrac: 3,
     modes: { layered: { lift: 1, spread: 0.35 }, radial: { lift: 0.35, spread: 0.9 }, vertical: { lift: 1.3, spread: 0 } },
     /** 분해 거리 배수(distance)의 기본 · 중앙값을 못 구하는(상자를 모르는) 모델의 가정 부품 높이 (mm) */
     distanceDefault: 1, unknownHeightMm: 9.6, verticalFinal: 0.45, clearFrac: 1.5, maxLateralU2: 0.85, acceptOverlapMm: 1,
@@ -77,7 +77,7 @@ export const ASEQ_CONFIG = {
    */
   submodel: {
     minParts: 3, maxLumps: 6,
-    stage: { marginFrac: 0.05, minFrac: 0.2, maxFrac: 1.3, gapFrac: 0.05 },
+    stage: { marginFrac: 0.05, minFrac: 0.2, maxFrac: 0.6, gapFrac: 0.05 },
     timing: { baseShare: 0.4, travelShare: 0.3, overlap: 0.25, tailSeconds: 1.2, lumpMinSeconds: 2.2, partStagger: 0.6 },
     camera: { fill: 0.7, travelSeconds: 1.1, driftDeg: 14, elevationDeg: 22, yawStepDeg: 48, pad: 0.06 },
   },
@@ -89,7 +89,7 @@ export const ASEQ_CONFIG = {
    *  - flightBoxFrac: 구도 상자에 더하는 날아오는 길의 비율 (이동 거리 × 이 값만큼 오는 쪽으로 늘린다)
    *  - mergeDiag: 이웃한 띠를 한 카메라 구도로 묶는 한도 (모델 대각선의 비율) · yawSweepDeg: 구도마다 도는 각 (도) · elevationDeg / pad / fill: 구도의 높이각 · 여유 · 채움
    */
-  band: { tailSeconds: 1.0, groupMinSeconds: 0.7, overlap: 0.3, marginFrac: 0.12, maxFit: 2.2, partStagger: 0.45, maxMovingParts: 120, groupMax: 24, unitMax: 12, spatialMax: 12, weightPower: 0.55, mergeDiag: 0.5, minHoldSeconds: 1.1, yawSweepDeg: 24, elevationDeg: 24, pad: 0.06, fill: 0.78, travelSeconds: 1.0, driftDeg: 12, flightBoxFrac: 0.4, curve: 'quint-out' as const },
+  band: { tailSeconds: 1.0, groupMinSeconds: 0.7, overlap: 0.3, marginFrac: 0.12, maxFit: 2.2, partStagger: 0.45, maxMovingParts: 120, groupMax: 24, unitMax: 12, spatialMax: 12, weightPower: 0.55, mergeDiag: 0.5, minHoldSeconds: 1.1, yawSweepDeg: 24, elevationDeg: 24, pad: 0.06, fill: 0.78, travelSeconds: 1.0, driftDeg: 12, flightBoxFrac: 0.4, curve: 'quint-out' as const, /** 부품마다 이동 거리 = 그 부품 상자 대각선 × reach (AnimationTrack.reach — 넓게 퍼지지 않게, 2026-12-22) */ reach: 2.5 },
   /** Layer: 층 수 자동 = 부품 수 ^ countPower × countScale (자르는 값 min · max) · 층 사이 쉼(초) · 층 안 부품 시간차 · 한 층의 가장 짧은 시간(초) · flightFit = 날아오는 거리 (모델 대각선의 비율, settings.distance가 없을 때) */
   layer: { countPower: 0.5, countScale: 0.6, min: 3, max: 24, pauseSeconds: 0.12, partStagger: 0.3, layerMinSeconds: 0.8, flightFit: 0.2 },
   /** Wave: 고리 수 자동 = 부품 수 ^ countPower × countScale (min · max) · 고리가 겹치는 비율(settings.stagger가 없을 때) · 가장 짧은 고리 시간(초) */

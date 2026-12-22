@@ -74,7 +74,8 @@ describe('seq-core: registry', () => {
   });
   it('sequential settings reach the tracks (rotation, parts at once, snap curve, ease, direction, distance, highlight off, targets)', () => {
     const m = cube(); const base = buildSequence('sequential', input(m));
-    expect(base.tracks.every((t) => t.spotlight)).toBe(true);
+    expect(base.tracks.some((t) => t.spotlight)).toBe(false); // 기본은 하이라이트 없음 (2026-12-22)
+    expect(buildSequence('sequential', input(m, 360, { settings: { spotlight: 'normal' } })).tracks.every((t) => t.spotlight)).toBe(true);
     const s = buildSequence('sequential', input(m, 360, { settings: { rotation: 30, concurrency: 5, snap: 1, direction: 'outward', distance: 0.3, spotlight: 'off' } }));
     expect(s.tracks.length).toBe(base.tracks.length);
     for (const t of s.tracks) { expect(t.spinDeg).toBe(30); expect(t.maxMovingParts).toBe(5); expect(t.curve).toBe('expo-out'); expect(t.direction).toBe('outward'); expect(t.distanceFit).toBe(0.3); expect(t.spotlight).toBeUndefined(); }
@@ -174,7 +175,9 @@ describe('seq-core: exploded layout is tidy (no overlaps, deterministic, proport
     }
     const mid = (m.bounds.min[0] + m.bounds.max[0]) / 2; const xs = m.instances.map((_, k) => ({ d: Math.abs((w.box[k * 6]! + w.box[k * 6 + 3]!) / 2 - mid), s: Math.abs(L.off[k * 3]!) })).sort((a, b) => a.d - b.d);
     expect(xs.at(-1)!.s).toBeGreaterThan(xs[0]!.s); for (let k = 1; k < xs.length; k++) expect(xs[k]!.s).toBeGreaterThanOrEqual(xs[k - 1]!.s - 1e-9);
-    for (const x of xs) expect(x.s).toBeCloseTo(ASEQ_CONFIG.explode.modes.layered.spread * x.d, 6);
+    // 상한에 닿으면 모든 오프셋이 같은 비율 k(≤ 1)로 준다 — 옆으로 벌어짐은 늘 spread × k × 가운데 거리
+    const k = xs.at(-1)!.s / (ASEQ_CONFIG.explode.modes.layered.spread * xs.at(-1)!.d); expect(k).toBeLessThanOrEqual(1 + 1e-9); expect(k).toBeGreaterThan(0.3);
+    for (const x of xs) expect(x.s).toBeCloseTo(ASEQ_CONFIG.explode.modes.layered.spread * k * x.d, 6);
   });
   it('an unchecked mode or distance falls back to the defaults (never throws)', () => {
     const m = cube(); const base = explodeLayout(m, {});
@@ -183,7 +186,8 @@ describe('seq-core: exploded layout is tidy (no overlaps, deterministic, proport
     expect(Array.from(explodeLayout(m, {}).off)).toEqual(Array.from(base.off));
   });
   it('distance scales the gaps (until the cap); a model with unknown boxes still gets a finite layout', () => {
-    const m = cube(); const one = explodeLayout(m, { distance: 1 }); const half = explodeLayout(m, { distance: 0.5 });
+    // 상한(maxDiagFrac × 대각선) 아래에서는 거리에 비례 (cube는 거리 1이면 상한에 닿는다 — 0.25와 0.125로 견준다)
+    const m = cube(); const one = explodeLayout(m, { distance: 0.25 }); const half = explodeLayout(m, { distance: 0.125 });
     for (let i = 0; i < m.instances.length * 3; i++) expect(half.off[i]!).toBeCloseTo(one.off[i]! * 0.5, 6);
     const nb = ginger({ boxes: false }); const L = explodeLayout(nb, {}); expect(L.maxMm).toBeGreaterThan(0); expect(L.layers).toBeGreaterThan(5);
   });
@@ -214,17 +218,13 @@ describe('seq-core: Exploded module', () => {
       expect(evaluate(s, frames - 1, { models: { m } })!.model!.assembled).toBe(1);
     });
   }
-  it('groups follow the real steps, then sub-models, then space; an inferred order is never labelled as verified', () => {
-    expect(buildSequence('exploded', input(cube())).source).toBe('build-step');
-    expect(buildSequence('exploded', input(ginger({ steps: 'zero' }))).source).toBe('spatial');
-    expect(buildSequence('exploded', input(ginger())).source).toBe('build-step');
-    const noSteps = ginger({ steps: 'real' }); const sub = { ...noSteps, instances: noSteps.instances.map((i) => ({ ...i, step: null })) };
-    expect(buildSequence('exploded', input(sub)).source).toBe('submodel');
-    const m = cube(); const seq = buildSequence('exploded', input(m)); const stepOf = new Map(m.instances.map((i) => [i.id, i.step!]));
-    const maxPrev: number[] = []; seq.tracks.forEach((t) => maxPrev.push(Math.max(...t.targetIds.map((id) => stepOf.get(id)!))));
-    for (let g = 1; g < seq.tracks.length; g++) expect(Math.min(...seq.tracks[g]!.targetIds.map((id) => stepOf.get(id)!))).toBeGreaterThanOrEqual(maxPrev[g - 1]!);
-    expect(seq.tracks.every((t) => t.order === 'build-step')); expect(buildSequence('exploded', input(ginger({ steps: 'zero' }))).tracks.every((t) => t.order === 'bottom-up')).toBe(true);
-    for (let g = 1; g < seq.tracks.length; g++) expect(seq.tracks[g]!.startFrame).toBeGreaterThan(seq.tracks[g - 1]!.startFrame);
+  it('groups gather layer by layer (bottom → top, inside → outside), labelled as an inferred order — even when the model has real steps (2026-12-22: step order made parts cross hovering ones)', () => {
+    for (const m of [cube(), ginger(), ginger({ steps: 'zero' })]) {
+      const seq = buildSequence('exploded', input(m)); expect(seq.source).toBe('spatial'); expect(seq.tracks.every((t) => t.order === 'bottom-up')).toBe(true);
+      const w = worldBoxesOf(m)!; const ix = new Map(m.instances.map((i, k) => [i.id, k] as const)); const low = (id: string) => Math.round(w.box[ix.get(id)! * 6 + 1]! / 3.2);
+      for (let g = 1; g < seq.tracks.length; g++) expect(Math.min(...seq.tracks[g]!.targetIds.map(low))).toBeGreaterThanOrEqual(Math.max(...seq.tracks[g - 1]!.targetIds.map(low)));
+      for (let g = 1; g < seq.tracks.length; g++) expect(seq.tracks[g]!.startFrame).toBeGreaterThan(seq.tracks[g - 1]!.startFrame);
+    }
   });
   it('settings: sideways vs up, distance, stagger, concurrency, rotation, highlight, ease/snap, targets', () => {
     const m = cube();

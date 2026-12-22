@@ -227,6 +227,12 @@ export type AnimationTrack = {
    * 없으면 distanceStuds 그대로 (예전 장면). 사람이 거리를 고치면 빠진다 (motion-edit)
    */
   distanceFit?: number;
+  /**
+   * 부품마다 짧게 (선택 필드 — 조립만, 2026-12-22 조립 근본 수정): 있으면 부품 하나의 이동 거리 = min(트랙 거리, max(REACH_CONFIG.minMm, reach × 그 부품 상자 대각선)) —
+   * 큰 부품은 조금 멀리, 작은 부품은 자리 바로 곁에서. 부품 상자를 모르면 트랙 거리 그대로. 없으면 모든 부품이 트랙 거리 그대로 · 순서도 예전 그대로(안쪽 먼저 없음).
+   * 다만 길 검사(approach.ts — 겹친 쌍도 더 파고들면 막힘 · 막힌 부품은 페이드 대신 불투명 등장 · 떠 있는 부품 피하기)는 reach와 상관없이 저장된 모든 조립 트랙에 적용된다 — 예전 프로젝트도 장면이 조금 바뀐다
+   */
+  reach?: number;
   easing: Easing; seed: number; spinDeg: number;
   // ── 모션 엔진 (템플릿 개편 S7 — 모두 선택 필드, 판 올림 · 마이그레이션 없음. 없으면 예전 모습 그대로: evaluate 결과가 비트 단위로 같다) ──
   /** 이징 곡선 이름 (MOTION_CURVES). 있으면 easing 대신 쓴다 — 오버슈트 back-out 등은 옛 Easing enum에 못 더해(옛 코드 탭이 거절) 따로 둔다. 사람이 easing을 고치면 빠진다 (motion-edit) */
@@ -749,6 +755,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     }
     if (a.directionVec !== undefined && c.vec(`${q}.directionVec`, a.directionVec, 3)) { const v = a.directionVec as number[]; const len = Math.hypot(v[0]!, v[1]!, v[2]!); if (!(len > 0.5 && len < 1.5)) c.err(`${q}.directionVec`, 'type', 'expected a unit vector'); }
     if (a.distanceFit !== undefined) c.num(`${q}.distanceFit`, a.distanceFit, { min: 0.01, max: 4 });
+    if (a.reach !== undefined) c.num(`${q}.reach`, a.reach, { min: 0.1, max: 20 });
     c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
     if (a.curve !== undefined) c.oneOf(`${q}.curve`, a.curve, MOTION_CURVES);
     if (a.path !== undefined && c.obj(`${q}.path`, a.path)) { c.oneOf(`${q}.path.kind`, a.path.kind, ['arc'] as const); c.num(`${q}.path.bulge`, a.path.bulge, MOTION_CONFIG.path.bulge); }

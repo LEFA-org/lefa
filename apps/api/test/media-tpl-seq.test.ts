@@ -97,11 +97,12 @@ describe('Dynamic Assembly: choosing sequences', () => {
   const shape = (o: Partial<ReturnType<typeof modelShape>>) => ({ parts: 100, submodels: 0, steps: 0, hasSteps: false, layers: 5, ...o });
   it('uses only kinds the registry has, in the config order; falls back to Sequential', () => {
     const only = (...k: string[]) => (x: string) => k.includes(x);
-    expect(pickSequences(shape({ submodels: 3 }), undefined, only('sequential', 'exploded')).map((p) => p.kind)).toEqual(['exploded', 'sequential', 'sequential']);
-    expect(pickSequences(shape({ submodels: 3 }), undefined, only('sequential', 'exploded', 'submodel', 'wave', 'layer', 'directional')).map((p) => p.kind)).toEqual(['exploded', 'submodel', 'sequential']);
-    expect(pickSequences(shape({ submodels: 0 }), undefined, only('sequential', 'exploded', 'submodel', 'layer', 'directional')).map((p) => p.kind)).toEqual(['exploded', 'layer', 'sequential']);
-    expect(pickSequences(shape({ submodels: 0, layers: 2 }), undefined, only('sequential', 'exploded', 'submodel', 'layer', 'directional')).map((p) => p.kind)).toEqual(['exploded', 'directional', 'sequential']);
-    expect(pickSequences(shape({ parts: 3 }), undefined, only('sequential', 'exploded')).map((p) => p.kind)[0]).toBe('sequential'); // 작은 모델은 Exploded 조건(minParts)이 안 맞는다
+    // 2026-12-22: 속을 쌓아 가는 순서를 지키는 모듈만 — 단계가 있으면 Sequential(단계 순서), 없으면 Layer(아래층부터). Exploded · Wave · Directional · Submodel은 고르지 않는다
+    const ALL = only('sequential', 'exploded', 'submodel', 'wave', 'layer', 'directional');
+    expect(pickSequences(shape({ submodels: 3 }), undefined, ALL).map((p) => p.kind)).toEqual(['layer', 'layer', 'sequential']);
+    expect(pickSequences(shape({ submodels: 3, steps: 9, hasSteps: true }), undefined, ALL).map((p) => p.kind)).toEqual(['sequential', 'sequential', 'sequential']);
+    expect(pickSequences(shape({ layers: 2 }), undefined, ALL).map((p) => p.kind)).toEqual(['sequential', 'sequential', 'sequential']);
+    expect(pickSequences(shape({}), undefined, only('sequential', 'exploded')).map((p) => p.kind)).toEqual(['sequential', 'sequential', 'sequential']);
     expect(pickSequences(shape({}), undefined, () => false).map((p) => p.kind)).toEqual(['sequential', 'sequential', 'sequential']); // 레지스트리가 비어도 안전
     for (const p of pickSequences(shape({ submodels: 3 }))) expect(isSequenceKind(p.kind)).toBe(true);
   });

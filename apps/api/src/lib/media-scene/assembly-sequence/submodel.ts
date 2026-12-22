@@ -149,7 +149,7 @@ export function submodelPlan(o: SequenceInput, sequential: (o: SequenceInput) =>
   const gOff = groups.length;
   lumps.forEach((l, i) => {
     tracks.push(withTrackSettings(createAnimationTrack({
-      id: `${o.idPrefix}-m${i + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: S.direction ?? 'above', distanceStuds: 400, distanceFit: S.distance ?? F.distanceFit, order: hasSteps ? 'build-step' : 'bottom-up',
+      id: `${o.idPrefix}-m${i + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', reach: C.band.reach, direction: S.direction ?? 'above', distanceStuds: 400, distanceFit: S.distance ?? F.distanceFit, order: hasSteps ? 'build-step' : 'bottom-up',
       easing: 'ease-out', curve: curve === C.flight.curve ? F.curve : curve, spinDeg: 0, seed: o.seed, targetIds: l.list.map((x) => x.id), startFrame: starts[i]!, durationFrames: durs[i]!, maxMovingParts: C.flight.maxMovingParts, stagger,
       lump: { offset: l.offset.map((v) => Math.round(v * 1000) / 1000) as Vec3, from: Math.round((1 - T.travelShare) * 1000) / 1000 },
     }), { ...S, spotlight: undefined, rotation: S.rotation }));

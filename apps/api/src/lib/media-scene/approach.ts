@@ -80,9 +80,16 @@ const cellKey = (ix: number, iy: number, iz: number) => ((ix + 4096) * 8192 + (i
 const cellOf = (v: number, cell: number) => Math.max(-4095, Math.min(4095, Math.floor(v / cell)));
 function gridOf(w: WorldBoxes): Grid {
   const hit = grids.get(w); if (hit) return hit;
+  const g = gridOfBoxes(w.shr, w.n);
+  grids.set(w, g);
+  return g;
+}
+/** 상자 배열(box[6i..6i+5], 모르면 NaN)의 격자 */
+function gridOfBoxes(shr: Float64Array, n: number, only?: (i: number) => boolean): Grid {
   const cell = C.grid.cellMm; const g: Grid = { cell, cells: new Map(), big: [] };
-  for (let i = 0; i < w.n; i++) {
-    const o = i * 6; if (Number.isNaN(w.shr[o]!)) continue;
+  const w = { shr };
+  for (let i = 0; i < n; i++) {
+    const o = i * 6; if (Number.isNaN(w.shr[o]!) || (only && !only(i))) continue;
     const x0 = cellOf(w.shr[o]!, cell), y0 = cellOf(w.shr[o + 1]!, cell), z0 = cellOf(w.shr[o + 2]!, cell);
     const x1 = cellOf(w.shr[o + 3]!, cell), y1 = cellOf(w.shr[o + 4]!, cell), z1 = cellOf(w.shr[o + 5]!, cell);
     if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > C.grid.maxCellsPerBox) { g.big.push(i); continue; }
@@ -90,12 +97,22 @@ function gridOf(w: WorldBoxes): Grid {
       const k = cellKey(x, y, z); const l = g.cells.get(k); if (l) l.push(i); else g.cells.set(k, [i]);
     }
   }
-  grids.set(w, g);
   return g;
+}
+/**
+ * 분해 자리에서 기다리는 부품 (시작 자리가 있는 조립 — Exploded · Floating): off = 인스턴스마다 기다리는 오프셋 (x, y, z) · dep = 그 자리를 떠나는 때 (장면 프레임, 기다리지 않는 부품은 −Infinity).
+ * 날아오는 부품은 자기보다 늦게 떠나는(그동안 그 자리에 떠 있는) 부품도 뚫지 않는다 (2026-12-22 — 예전에는 놓인 부품만 보아 떠 있는 부품을 뚫고 지나갔다)
+ */
+export type WaitingParts = { off: Float64Array; dep: Float64Array };
+type WaitCtx = { dep: Float64Array; shr: Float64Array; g: Grid; stamp: Int32Array };
+function waitCtxOf(w: WorldBoxes, wt: WaitingParts): WaitCtx {
+  const shr = new Float64Array(w.n * 6).fill(NaN);
+  for (let i = 0; i < w.n; i++) { if (!(wt.dep[i]! > -Infinity) || Number.isNaN(w.shr[i * 6]!)) continue; for (let k = 0; k < 6; k++) shr[i * 6 + k] = w.shr[i * 6 + k]! + wt.off[i * 3 + (k % 3)]!; }
+  return { dep: wt.dep, shr, g: gridOfBoxes(shr, w.n), stamp: new Int32Array(w.n) };
 }
 
 // ── 스윕 겹침 ──
-type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 */ self: number; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number };
+type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null };
 /** 덩어리 묶음 (한 덩어리의 부품은 그 덩어리 안의 놓인 부품만 막는 것으로 본다 — 덩어리는 다른 곳에서 조립된다) */
 export type LumpGroups = { of: Int32Array; ordIn: Float64Array };
 /** 두 인스턴스의 (줄인) 상자가 최종 자리에서 겹치는가 — 축 정렬 상자는 곡면 · 경사 · 맞물린 부품의 빈 귀퉁이까지 감싸 원래부터 겹친 쌍이 있다. 그런 쌍은 막는 것으로 세지 않는다 (길이 어디로 나 있어도 상자로는 못 피한다) */
@@ -103,7 +120,32 @@ export function overlapsAtRest(w: WorldBoxes, a: number, b: number): boolean {
   const s = w.shr; const p = a * 6, q = b * 6;
   return s[p]! < s[q + 3]! && s[p + 3]! > s[q]! && s[p + 1]! < s[q + 4]! && s[p + 4]! > s[q + 1]! && s[p + 2]! < s[q + 5]! && s[p + 5]! > s[q + 2]!;
 }
+/** 줄인 상자 a(offset da)와 b(offset db)의 겹친 부피 */
+function overlapVol(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[]): number {
+  let v = 1; for (let k = 0; k < 3; k++) { const l = Math.min(w.shr[a * 6 + 3 + k]! + da[k]!, w.shr[b * 6 + 3 + k]! + db[k]!) - Math.max(w.shr[a * 6 + k]! + da[k]!, w.shr[b * 6 + k]! + db[k]!); if (l <= 0) return 0; v *= l; }
+  return v;
+}
+const ZERO = [0, 0, 0] as const;
+/** 최종 자리에서 겹친 쌍이 지금 그 겹침보다 더 겹친 부피 ÷ 작은 쪽 상자 부피 (0 이하 = 더 파고들지 않았다) */
+export function restExcess(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[] = ZERO): number {
+  const vol = (i: number) => (w.shr[i * 6 + 3]! - w.shr[i * 6]!) * (w.shr[i * 6 + 4]! - w.shr[i * 6 + 1]!) * (w.shr[i * 6 + 5]! - w.shr[i * 6 + 2]!);
+  return (overlapVol(w, a, b, da, db) - overlapVol(w, a, b, ZERO, ZERO)) / Math.max(1e-9, Math.min(vol(a), vol(b)));
+}
+
 const EPS = 1e-9;
+/**
+ * 최종 자리에서 겹친 쌍: 부품 a가 제자리에서 방향 (vx, vy, vz)로 떠날 때 b와 겹친 길이가 느는 축이 있는가 (있으면 그 방향 길은 b를 더 파고든다).
+ * 축 하나의 겹친 길이 = min(hiA + s, hiB) − max(loA + s, loB)는 s에 대해 오르고 → 평평하고 → 내리는 꼴이라, 떠나는 순간(s = 0)에 오르는지만 보면 그 뒤로도 늘지 않는지 알 수 있다 (정확 — 축 정렬 상자)
+ */
+export function approachesRestPair(s: Float64Array, a: number, b: number, vx: number, vy: number, vz: number): boolean {
+  const p = a * 6, q = b * 6; const v = [vx, vy, vz]; const len = Math.hypot(vx, vy, vz) || 1; const e = 1e-6;
+  for (let k = 0; k < 3; k++) {
+    const d = v[k]! / len; if (Math.abs(d) < 1e-6) continue;
+    const loA = s[p + k]!, hiA = s[p + 3 + k]!, loB = s[q + k]!, hiB = s[q + 3 + k]!;
+    if (d > 0 ? hiA < hiB - e && loA < loB - e : loA > loB + e && hiA > hiB + e) return true;
+  }
+  return false;
+}
 /**
  * 상자(반 크기 h, 가운데가 p0 → p1로 직선으로 옮겨 간 자국)가 ord가 ordP보다 작은 부품의 상자와 겹친 길이의 합 (mm). 0이면 막히지 않았다.
  * 겹침 = 가운데가 "그 상자를 h만큼 부풀린 열린 상자" 안을 지나는 길이 (슬랩 방법) — 면이 닿기만 하는 것은 겹침이 아니다
@@ -112,10 +154,18 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
   const vx = p1[0] - p0[0], vy = p1[1] - p0[1], vz = p1[2] - p0[2]; const len = Math.hypot(vx, vy, vz);
   const cell = c.g.cell; const m = Math.max(1, Math.ceil(len / (stepMm ?? cell / 2)));
   const sid = ++c.sid; let total = 0; const shr = c.w.shr;
+  // 제자리 곁에서 멀어지는 방향 (한쪽 끝이 제자리에서 seat 안이면) — 겹친 쌍(overlapsAtRest)의 판정에 쓴다. 둘 다 멀면 null
+  const c0 = c.c0; const d0 = Math.hypot(p0[0] - c0[0], p0[1] - c0[1], p0[2] - c0[2]), d1 = Math.hypot(p1[0] - c0[0], p1[1] - c0[1], p1[2] - c0[2]); const near = C.seatMm + 1e-6;
+  const restDir: Vec3 | null = d0 <= near ? [vx, vy, vz] : d1 <= near ? [-vx, -vy, -vz] : null;
   const test = (q: number) => {
     if (c.stamp[q] === sid) return; c.stamp[q] = sid;
     if (c.selfGrp !== 0 ? c.grp!.of[q] !== c.selfGrp || !(c.grp!.ordIn[q]! < ordP) : !(c.ord[q]! < ordP)) return;
-    if (overlapsAtRest(c.w, c.self, q)) return;
+    // 최종 자리에서 이미 겹친 쌍(곡면 · 경사 · 맞물림의 상자 귀퉁이): 가운데끼리 멀어지는 쪽으로만 가면 겹침이 줄기만 한다 (축 정렬 상자의 겹친 길이는 가운데가 멀어질수록 늘지 않는다) — 그러면 막지 않는다.
+    // 한 축이라도 상대 쪽으로 다가가면 상자가 더 파고든다: 그 쌍도 막는 것으로 센다 (2026-12-22 — 예전에는 겹친 쌍을 통째로 건너뛰어 그 이웃을 뚫고 들어왔다)
+    // 한쪽 끝이 제자리 곁(seat 안)인 구간만 이 규칙으로 판정한다. 제자리에서 떨어진 구간(분해 자리 → 중간 지점 · 호의 앞쪽, restDir === null)에서는 겹친 쌍을 막지 않는 것으로 본다 —
+    // 그 구간 끝이 제자리 바로 밖이면 최종 자리의 정상 겹침(스터드 · 귀퉁이)만으로 막혀, 분해 자리에서 오는 부품 대부분이 제자리 등장으로 떨어진다 (2026-12-23 시험: 겹침을 그대로 세면 cube의 분해 대기 · 거꾸로 · 동시 출발이 깨졌다).
+    // 그 구간이 겹친 이웃을 정말 파고드는지는 검증기(penetration.ts restExcess)와 불변식 테스트가 센다
+    if (overlapsAtRest(c.w, c.self, q)) { if (restDir === null) return; if (!approachesRestPair(shr, c.self, q, restDir[0], restDir[1], restDir[2])) return; }
     c.left--;
     const o = q * 6; let lo = 0, hi = 1;
     for (let k = 0; k < 3; k++) {
@@ -136,6 +186,31 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
       const l = c.g.cells.get(cellKey(ix, iy, iz)); if (l) for (const q of l) test(q);
     }
     c.left--;
+  }
+  const W = c.wait;
+  if (W && c.selfDep !== null) {
+    const wsid = sid; const ws = W.shr;
+    const testW = (q: number) => {
+      if (W.stamp[q] === wsid) return; W.stamp[q] = wsid;
+      if (q === c.self || !(W.dep[q]! > c.selfDep!) || overlapsAtRest(c.w, c.self, q)) return;
+      c.left--;
+      const o = q * 6; let lo = 0, hi = 1;
+      for (let k = 0; k < 3; k++) {
+        const a = ws[o + k]! - h[k]!, b = ws[o + 3 + k]! + h[k]!; const d = k === 0 ? vx : k === 1 ? vy : vz; const s0 = p0[k]!;
+        if (Math.abs(d) < EPS) { if (s0 <= a || s0 >= b) return; continue; }
+        let ta = (a - s0) / d, tb = (b - s0) / d; if (ta > tb) { const x = ta; ta = tb; tb = x; }
+        if (ta > lo) lo = ta; if (tb < hi) hi = tb;
+        if (hi - lo <= EPS) return;
+      }
+      const l = (hi - lo) * len; if (l > 1e-4) total += l;
+    };
+    for (const q of W.g.big) testW(q);
+    for (let i = 0; i <= m; i++) {
+      if (c.left <= 0) break;
+      const f = i / m; const x = p0[0] + vx * f, y = p0[1] + vy * f, z = p0[2] + vz * f;
+      const x0 = cellOf(x - h[0], cell), x1 = cellOf(x + h[0], cell), y0 = cellOf(y - h[1], cell), y1 = cellOf(y + h[1], cell), z0 = cellOf(z - h[2], cell), z1 = cellOf(z + h[2], cell);
+      for (let ix = x0; ix <= x1; ix++) for (let iy = y0; iy <= y1; iy++) for (let iz = z0; iz <= z1; iz++) { const l = W.g.cells.get(cellKey(ix, iy, iz)); if (l) for (const q of l) testW(q); }
+    }
   }
   return total;
 }
@@ -161,11 +236,14 @@ export type ApproachReq = {
   /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
   /** 덩어리 묶음 번호 (LumpGroups.of와 같은 번호 — 있으면 ord는 묶음 안의 도착 순서) */ group?: number;
   /** true = 방향을 바꾸지 않는다 (분해 자리에서 시작하는 조립 — dir · dist가 곧 분해 자리 → 제자리 직선): 후보 · 호 · 바닥 검사 없이 그 직선이 막혔는지만 본다 */ fixed?: boolean;
+  /** 분해 자리를 떠나는 때 (장면 프레임 — WaitingParts.dep와 같은 시계). 있으면 그보다 늦게 떠나는 기다리는 부품도 막는 것으로 본다 */ dep?: number;
   /** true = 분해 자리가 제자리라 움직이지 않는 부품과 겹치는 부품(heldInPlace) — 날아오지 않고 제자리에서 나타난다 */ held?: boolean;
   /** fixed일 때: 분해 자리 → via → 제자리 (via = 제자리에서 본 중간 지점의 오프셋 — 없으면 분해 자리까지 직선) · reach = 다른 길을 찾을 때 마지막 구간 길이의 기본 (mm) */ via?: Vec3; reach?: number;
 };
 /** dir = 쓸 방향, arc = 호의 부푸는 정도에 곱할 비율 (1 = 그대로, 0 = 직선) */
-export type Approach = { dir: Vec3; arc: number; /** 어느 방향도 막혀 날아오지 않는다 — 제자리에서 나타난다 (offset 0 · 투명 → 불투명) */ inplace?: true;
+export type Approach = { dir: Vec3; arc: number; /** 어느 방향도 막혀 날아오지 않는다 — 제자리에 불투명하게 나타난다 (APPROACH_CONFIG.inplace.popAt — 비치지 않는다) */ inplace?: true;
+  /** 막힌 방향에서 처음 부딪히기 전까지의 짧은 길이 (mm): 이 길이만 직선으로 미끄러져 들어온다 (없으면 요청 거리 그대로) */ dist?: number;
+  /** 분해 자리에서 시작하는 조립인데 그 길이 모두 막혔다: 분해 자리에 떠 있지 않고(기다리는 동안 숨는다) dir · dist의 짧은 직선으로 들어온다 */ loose?: true;
   /** 분해 자리에서 시작하는 조립만: 막힌 기본 길 대신 쓸 중간 지점 (제자리에서 본 오프셋 — 분해 자리 → via → 제자리) */ via?: Vec3 };
 
 /**
@@ -198,22 +276,44 @@ function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | nul
   return best === first ? null : { dir: unit(best), arc: 0, via: best };
 }
 export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number };
-export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats, grp: LumpGroups | null = null): (Approach | null)[] {
-  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, grp, selfGrp: 0 };
+export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats, grp: LumpGroups | null = null, waiting: WaitingParts | null = null): (Approach | null)[] {
+  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null };
   const res = reqs.map((r) => {
     if (stats) stats.parts++;
     if (ctx.left <= 0 || Number.isNaN(w.shr[r.idx * 6]!) || !(r.dist > C.seatMm)) { if (stats) stats.skipped++; return null; }
-    ctx.self = r.idx; ctx.selfGrp = r.group ?? 0; const o = r.idx * 6; const s = w.shr;
+    ctx.self = r.idx; ctx.selfGrp = r.group ?? 0; ctx.selfDep = r.dep ?? null; const o = r.idx * 6; const s = w.shr;
     const h: Vec3 = [(s[o + 3]! - s[o]!) / 2, (s[o + 4]! - s[o + 1]!) / 2, (s[o + 5]! - s[o + 2]!) / 2];
     const c0: Vec3 = [(s[o]! + s[o + 3]!) / 2, (s[o + 1]! + s[o + 4]!) / 2, (s[o + 2]! + s[o + 5]!) / 2];
+    ctx.c0 = c0;
     const bottomRel = w.box[o + 1]! - c0[1]; // 원래 상자 아래면 − 가운데 높이
+    const solveLoose = (rq: ApproachReq, Lz: number): Approach => {
+      const at2 = (d: Vec3, t: number): Vec3 => [c0[0] + d[0] * t, c0[1] + d[1] * t, c0[2] + d[2] * t];
+      const under = (d: Vec3, t: number) => c0[1] + d[1] * t + bottomRel < floorY - C.shrinkMm;
+      let best: Vec3 = [0, 1, 0]; let bestScore = Infinity;
+      for (const d of approachCandidates([0, 1, 0], rq.dir[1] < 0.99 ? rq.dir : null)) {
+        const sc = (under(d, Lz) ? C.score.floorPenalty * Lz : 0) + sweepOverlap(ctx, rq.ord, h, at2(d, C.seatMm), at2(d, Lz));
+        if (sc < bestScore - 1e-9) { best = d; bestScore = sc; }
+        if (sc === 0 || ctx.left <= 0) break;
+      }
+      if (bestScore <= ASEQ_CONFIG.explode.acceptOverlapMm) return { dir: best, arc: 0, dist: Lz, loose: true as const }; // 분해 자리 조립과 같은 엄격한 허용 (스치는 정도만)
+      let lo: number = C.seatMm, hi: number = Lz;
+      for (let i = 0; i < 12 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (!under(best, mid) && sweepOverlap(ctx, rq.ord, h, at2(best, C.seatMm), at2(best, mid)) === 0) lo = mid; else hi = mid; }
+      return lo >= C.inplace.minSlideMm && lo > C.seatMm ? { dir: best, arc: 0, dist: lo, loose: true as const } : { dir: rq.dir, arc: 0, inplace: true as const };
+    };
     const L = r.dist; const seat = C.seatMm;
     const at = (d: Vec3, t: number): Vec3 => [c0[0] + d[0] * t, c0[1] + d[1] * t, c0[2] + d[2] * t];
     // 바닥: 아래로 오는 방향은 시작 자리의 아래면이 바닥(모델 최저 y) 아래에 있으면 막힌다
     const floorHit = (d: Vec3) => (c0[1] + d[1] * L + bottomRel < floorY - C.shrinkMm ? C.score.floorPenalty * L : 0);
     const straight = (d: Vec3) => floorHit(d) + sweepOverlap(ctx, r.ord, h, at(d, seat), at(d, L));
     let best: Vec3 = r.dir; let bestScore = Infinity; let bestStraight = Infinity;
-    if (r.fixed) return solveFixed(ctx, r, h, c0);
+    if (r.fixed) {
+      const f = solveFixed(ctx, r, h, c0);
+      if (!f?.inplace || r.held) return f;
+      // 분해 자리에서 오는 길이 모두 막혔다: 그 부품은 분해 자리에 떠 있지 않고(loose) 차례가 되면 막히지 않는 쪽에서 짧게 미끄러져 들어온다 — 제자리에 갑자기 나타나는 부품을 줄인다
+      const pd = 2 * Math.hypot(h[0], h[1], h[2]); const Lz = Math.min(r.dist, Math.max(C.reach.minMm, C.reach.loose * pd));
+      const lz = solveLoose(r, Lz);
+      return lz;
+    }
     for (const d of approachCandidates(r.dir, r.radial)) {
       const sc = straight(d);
       if (sc < bestScore - 1e-9) { best = d; bestScore = sc; bestStraight = sc; }
@@ -237,7 +337,14 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       }
     }
     if (stats) { if (bestScore > 0) stats.blocked++; else if (best === r.dir) stats.keptUserDir++; else stats.rerouted++; }
-    if (bestScore > C.inplace.blockedMm) return { dir: r.dir, arc: 0, inplace: true as const };
+    if (bestScore > C.inplace.blockedMm) {
+      // 어느 방향도 막혔다: 가장 덜 막힌 방향에서 처음 부딪히기 전까지 비어 있는 길이(이분 탐색)만큼 짧게 미끄러져 들어온다 — 그것도 짧으면 제자리에 나타난다
+      let lo: number = seat, hi: number = L;
+      if (sweepOverlap(ctx, r.ord, h, at(best, seat), at(best, lo + 1e-3)) === 0) {
+        for (let i = 0; i < 12 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (!(c0[1] + best[1] * mid + bottomRel < floorY - C.shrinkMm) && sweepOverlap(ctx, r.ord, h, at(best, seat), at(best, mid)) === 0) lo = mid; else hi = mid; }
+      }
+      return lo >= C.inplace.minSlideMm && lo > seat ? { dir: best, arc: 0, dist: lo } : { dir: r.dir, arc: 0, inplace: true as const };
+    }
     return best === r.dir && arc === 1 ? null : { dir: best, arc };
   });
   if (stats) stats.boxTests = C.budget.boxTests - ctx.left;

@@ -83,7 +83,7 @@ function buildSequential(o: SequenceInput): AssemblySequence {
 }
 
 const DIRECTIONAL_SPEC: SequenceSpec = {
-  kind: 'directional', label: 'Directional', description: 'Parts arrive from one direction, from outside the model, and join in place.',
+  kind: 'directional', label: 'Directional', description: 'Parts arrive from one direction and join in place.',
   supports: ['speed', 'stagger', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets', 'sweep', 'angle', 'elevation'],
   ranges: { ...COMMON, stagger: { min: R.stagger.min, max: R.stagger.max }, distance: { min: 0.02, max: 1, default: 0.12 }, angle: { ...R.angle }, elevation: { ...R.elevation } },
   startChoices: [], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back'],

@@ -2,7 +2,7 @@
 // 접근 경로 계산(./approach — 스윕 검사)과 따로 짠 것이다: 이쪽은 evaluate가 실제로 돌려준 프레임(호 · 속도 편차 · 오버슈트 포함)에서 상자끼리 겹침을 본다.
 // 상자 · shrink · seat는 같은 설정(media-approach-config)과 같은 상자(worldBoxesOf)를 쓴다. 테스트와 보고 수치에 쓴다
 import { APPROACH_CONFIG as C } from '../media-approach-config';
-import { overlapsAtRest, worldBoxesOf } from './approach';
+import { overlapsAtRest, restExcess, worldBoxesOf } from './approach';
 import { modelStateAt, type ModelInfo } from './evaluate';
 import { createScene } from './ops';
 import type { AnimationTrack, Scene } from './schema';
@@ -25,6 +25,8 @@ export type PenetrationReport = {
   /** 겹친 쌍이 하나라도 있는 부품 수 (날아오는 부품 기준) */
   partsHit: number;
 };
+
+const ZERO = [0, 0, 0] as const;
 
 const EMPTY: PenetrationReport = { checked: false, frames: 0, flightSamples: 0, pairs: 0, events: 0, floorParts: 0, floorEvents: 0, partsHit: 0, restPairs: 0, examples: [] };
 
@@ -54,6 +56,7 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
     const st = modelStateAt(scene, model, f, fps).instances;
     const flying = (id: string) => { const s = st[id]; return !!s && s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) > C.seatMm; };
     // 놓인 것 = 상태가 없는(제자리) 부품 + 제자리에 보이는 부품 (흐리기 · 이미 도착한 것)
+    const offsetOf = (k: number): readonly number[] => st[model.instances[k]!.id]?.offset ?? ZERO;
     const placed = (k: number) => { const s = st[model.instances[k]!.id]; return !s || (s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) <= 1e-6 && !(opts.solidOnly && s.opacity !== undefined && s.opacity < 1)); };
     for (const id of Object.keys(st)) {
       if (!flying(id)) continue;
@@ -71,7 +74,8 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
           if (q === k || seen.has(q)) continue; seen.add(q);
           const p = q * 6;
           if (mn[0]! < w.shr[p + 3]! && mx[0]! > w.shr[p]! && mn[1]! < w.shr[p + 4]! && mx[1]! > w.shr[p + 1]! && mn[2]! < w.shr[p + 5]! && mx[2]! > w.shr[p + 2]! && placed(q)) {
-            if (overlapsAtRest(w, k, q)) { restPairs.add(`${k}:${q}`); continue; }
+            // 최종 자리에서 이미 겹친 쌍: 그 겹침보다 더 파고든 만큼(부피, 작은 쪽 상자 대비)이 restExcessFrac을 넘으면 관통이다 (예전에는 통째로 뺐다)
+            if (overlapsAtRest(w, k, q)) { restPairs.add(`${k}:${q}`); if (restExcess(w, k, q, s.offset, offsetOf(q)) <= C.verify.restExcessFrac) continue; }
             if (isHeld) { heldPairs.add(`${k}:${q}`); heldParts.add(k); continue; }
             events++; hit = true; if (!pairs.has(`${k}:${q}`) && examples.length < 40) examples.push({ part: k, other: q, frame: f, offset: [dx, dy, dz] });
             pairs.add(`${k}:${q}`);

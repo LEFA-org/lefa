@@ -82,7 +82,7 @@ export function bandPlan(o: SequenceInput, spec: BandSpec): AssemblySequence {
     const t = createAnimationTrack({
       id: `${o.idPrefix}-${spec.idTag}${gi + 1}`, kind: 'assemble', name: spec.name ?? 'Build up', unit: 'part', direction: spec.dir.name, distanceStuds: 1000, distanceFit: Math.max(0.02, Math.min(K.maxFit, spec.fitOf(list, gi))),
       order: spec.source === 'build-step' ? 'build-step' : 'bottom-up', easing: 'ease-out', curve, spinDeg: 0, seed: o.seed, targetIds: ids, startFrame: gs, durationFrames: dur, maxMovingParts: K.maxMovingParts, stagger,
-      ...(spec.dir.vec ? { directionVec: spec.dir.vec } : {}), ...(spotlightLevel ? { spotlight: { dim: sp.dim, strength: sp.strength[spotlightLevel], lead, hold } } : {}),
+      ...(spec.dir.vec ? { directionVec: spec.dir.vec } : {}), reach: C.band.reach, ...(spotlightLevel ? { spotlight: { dim: sp.dim, strength: sp.strength[spotlightLevel], lead, hold } } : {}),
     });
     tracks.push(withTrackSettings(t, S));
     beats.push({ kind: 'burst', ids, group: gi, startFrame: gs, durationFrames: dur });

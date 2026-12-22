@@ -6,7 +6,8 @@
 //   · 옆(x · z): 모델 가운데에서 바깥으로 spread 비율만큼 (가운데 − 부품 중심)에 비례 — 부품 사이 간격이 부품 크기에 비례해 벌어진다
 // 가장 멀리 가는 부품이 모델 대각선의 maxDiagFrac(× 거리 배수)를 넘으면 모든 오프셋을 같은 비율로 줄인다 (단조성 유지).
 import { ASEQ_CONFIG as C } from '../../media-assembly-sequence-config';
-import { overlapsAtRest, worldBoxesOf } from '../approach';
+import { APPROACH_CONFIG } from '../../media-approach-config';
+import { overlapsAtRest, restExcess, worldBoxesOf } from '../approach';
 import type { ModelInfo } from '../evaluate';
 import type { AssembleStart, Bounds, ExplodeMode, Vec3 } from '../schema';
 
@@ -154,7 +155,7 @@ export function heldInPlace(model: ModelInfo, layout: ExplodeLayout, moved: Read
     const hits = (i: number): boolean => {
       const o = i * 3; const lo = [w.shr[i * 6]! + layout.off[o]!, w.shr[i * 6 + 1]! + layout.off[o + 1]!, w.shr[i * 6 + 2]! + layout.off[o + 2]!]; const hi = [w.shr[i * 6 + 3]! + layout.off[o]!, w.shr[i * 6 + 4]! + layout.off[o + 1]!, w.shr[i * 6 + 5]! + layout.off[o + 2]!];
       let bad = false;
-      eachCell(lo, hi, (k) => { if (bad) return; for (const j of grid.get(k) ?? []) { const s = j * 6; if (lo[0]! < w.shr[s + 3]! && hi[0]! > w.shr[s]! && lo[1]! < w.shr[s + 4]! && hi[1]! > w.shr[s + 1]! && lo[2]! < w.shr[s + 5]! && hi[2]! > w.shr[s + 2]! && !overlapsAtRest(w, i, j)) { bad = true; return; } } });
+      eachCell(lo, hi, (k) => { if (bad) return; for (const j of grid.get(k) ?? []) { const s = j * 6; if (lo[0]! < w.shr[s + 3]! && hi[0]! > w.shr[s]! && lo[1]! < w.shr[s + 4]! && hi[1]! > w.shr[s + 1]! && lo[2]! < w.shr[s + 5]! && hi[2]! > w.shr[s + 2]! && (!overlapsAtRest(w, i, j) || restExcess(w, i, j, [layout.off[o]!, layout.off[o + 1]!, layout.off[o + 2]!]) > APPROACH_CONFIG.verify.restExcessFrac)) { bad = true; return; } } });
       return bad;
     };
     // 제자리에 두기로 한 부품은 움직이지 않는 부품이 되니, 그 자리로 옮겨 오던 부품이 더 있을 수 있다 — 더 없을 때까지 (매번 하나 이상 늘어나므로 끝난다)

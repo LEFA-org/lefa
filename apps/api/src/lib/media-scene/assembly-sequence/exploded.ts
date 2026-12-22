@@ -10,7 +10,7 @@ import type { AnimationTrack, AssembleStart, CameraShot, ExplodeMode } from '../
 import { explodeLayout } from './explode-layout';
 import { curveOf, withTrackSettings } from './settings';
 import { emptySequence, type AssemblySequence, type SeqBeat, type SeqGroup, type SequenceInput, type SequenceSettings } from './types';
-import { orderParts, partition, split } from './sequential';
+import { makePartList, structuralOrder, partition, split } from './sequential';
 
 /** 이동 방향 설정 → 배치 방식: outward = 바깥으로 · above = 위로만 · 그 밖(없음) = 층 + 바깥을 섞은 기본 */
 export const explodeModeOf = (s: SequenceSettings): ExplodeMode => (s.direction === 'outward' ? 'radial' : s.direction === 'above' ? 'vertical' : 'layered');
@@ -26,7 +26,9 @@ export function explodedPlan(o: SequenceInput, variant: ExplodedVariant = {}): A
   const { model, fps } = o; const S = o.settings ?? {}; const T = { ...C.timing, ...variant.timing }; const K = { ...C.camera, ...variant.camera };
   const tset = o.targetIds ? new Set(o.targetIds) : null;
   const sub: ModelInfo = tset ? { ...model, instances: model.instances.filter((i) => tset.has(i.id)) } : model;
-  const ordered = orderParts(sub);
+  // 순서: 분해 배치가 층(아래 면 높이)으로 펼쳐지니 모일 때도 층 순서 — 아래 → 위, 같은 층은 안쪽 → 바깥 (structuralOrder). 실제 단계 순서로 모으면 늦은 단계의 낮은 부품이
+  // 아직 떠 있는 자리를 먼저 모이는 높은 부품이 가로질러 뚫고 지나갔다 (2026-12-22 측정: Gingerbread House 1461부품 중 단계 순서 445 · 층 순서 32부품이 길이 막혔다)
+  const ordered = { units: structuralOrder(sub, makePartList(sub)).map((p) => [p]), source: 'spatial' as const };
   const total = ordered.units.reduce((n, u) => n + u.length, 0);
   if (!total || o.frames < 6) return emptySequence(ordered.source);
   const start = explodeStartOf(S); const layout = explodeLayout(model, start);
@@ -49,7 +51,7 @@ export function explodedPlan(o: SequenceInput, variant: ExplodedVariant = {}): A
     const dur = Math.max(1, Math.min(Math.round(len * (1 + T.groupOverlap)), end - gs));
     const ids = list.map((p) => p.inst.id);
     tracks.push(withTrackSettings(createAnimationTrack({
-      id: `${o.idPrefix}-${variant.idTag ?? 'x'}${gi + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, order: ordered.source === 'build-step' ? 'build-step' : 'bottom-up',
+      id: `${o.idPrefix}-${variant.idTag ?? 'x'}${gi + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, order: 'bottom-up',
       easing: 'ease-out', curve, spinDeg: 0, seed: o.seed, targetIds: ids, startFrame: gs, durationFrames: dur, maxMovingParts: C.flight.maxMovingParts, stagger, start,
       ...(sp && S.spotlight && S.spotlight !== 'off' ? { spotlight: { dim: sp.dim, strength: sp.strength[S.spotlight], lead: lead2, hold: hold2 } } : {}),
     }), S));
