@@ -44,7 +44,7 @@ const MODELS: Record<string, () => ModelInfo> = {
   'cube 24 (steps)': () => synth(24, true), 'cube 300 (no signal)': () => synth(300, false), 'cube 300 (steps)': () => synth(300, true), 'cube 5000 (no signal)': () => synth(5000, false),
   '4 submodels': () => clusters(4, 60, { sub: true }), '2 far clusters, no signal': () => clusters(2, 90, { sub: false, tower: true }),
 };
-const METHODS: ZoneMethod[] = ['signal', 'spatial', 'mixed'];
+const METHODS: ZoneMethod[] = ['signal', 'spatial', 'mixed', 'hierarchy'];
 
 describe('showcase zones: split', () => {
   for (const [name, make] of Object.entries(MODELS)) for (const method of METHODS) {
@@ -59,13 +59,13 @@ describe('showcase zones: split', () => {
       a.zones.forEach((z, i) => { expect(z.first).toBeLessThanOrEqual(z.last); if (i) expect(z.first).toBeGreaterThanOrEqual(a.zones[i - 1]!.last); });
     });
   }
-  it('the chosen method (mixed) keeps 3 to 8 zones on models with room, none shorter than 0.75 × the minimum, and big models stay fast', () => {
+  it('the chosen method (hierarchy) keeps 3 to 8 zones on models with room, none shorter than 0.75 × the sub-zone minimum, and big models stay fast', () => {
     for (const [name, make] of Object.entries(MODELS)) {
       const m = make(); const s = show(m); const items = itemsOf(s, m); const dur = buildScene(s).durationFrames;
       const t0 = performance.now(); const r = splitZones(m, items, s.fps, dur); const ms = performance.now() - t0;
       const x = zoneMetrics(m, r.atoms, r.zones, s.fps);
       expect(r.zones.length, name).toBeGreaterThanOrEqual(3); expect(r.zones.length, name).toBeLessThanOrEqual(C.zones.max);
-      expect(x.durMin, `${name} shortest zone ${x.durMin.toFixed(2)} s`).toBeGreaterThanOrEqual(C.zones.minSeconds * 0.75);
+      expect(x.durMin, `${name} shortest zone ${x.durMin.toFixed(2)} s`).toBeGreaterThanOrEqual(Math.min(C.zones.minSeconds, C.zones.hierarchy.minSecondsIntra) * C.zones.hardMinShare - 0.05);
       expect(ms, `${name} ${ms.toFixed(0)} ms`).toBeLessThan(500);
       console.log(`ZONES ${name}: ${r.zones.length} zones [${r.zones.map((z) => z.parts).join(',')}] spread ${x.spreadMean.toFixed(2)} overlap ${x.overlapMean.toFixed(2)} cutInside ${x.cutInside.toFixed(2)} ${ms.toFixed(0)} ms`);
     }
@@ -95,6 +95,43 @@ describe('showcase zones: split', () => {
   it('a model whose parts are bounds-only (no boxes) still splits (positions plus a small margin)', () => {
     const m = sample('voltron'); expect(m.parts).toBeUndefined(); const s = show(m); const r = splitZones(m, itemsOf(s, m), s.fps, buildScene(s).durationFrames);
     expect(r.zones.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/** 서브모델 A (큰 것: 위아래 두 덩어리 · 150부품) 다음 서브모델 B (작은 것: 30부품, 멀리) — 계층형이 A는 안쪽에서 쪼개고 B는 한 구도로 두는지 */
+function bigThenSmall(): ModelInfo {
+  const instances: { id: string; part: number; step: null; submodel: number; transform: number[] }[] = [];
+  for (let i = 0; i < 150; i++) instances.push({ id: `a${i}`, part: 0, step: null, submodel: 0, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (i % 5) * 16, (i < 75 ? 0 : 300) + Math.floor((i % 75) / 25) * 9.6, (Math.floor(i / 5) % 5) * 16, 1] });
+  for (let i = 0; i < 30; i++) instances.push({ id: `b${i}`, part: 0, step: null, submodel: 1, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 600 + (i % 5) * 16, 700 + Math.floor(i / 25) * 9.6, (Math.floor(i / 5) % 5) * 16, 1] });
+  return modelInfoOf({ min: [0, 0, 0], max: [700, 720, 80] }, instances, { ...BRICK, submodels: [{ id: 0, name: 'big' }, { id: 1, name: 'small' }] });
+}
+describe('showcase zones: hierarchy (submodels first, then inside)', () => {
+  it('a big submodel is split inside (sub-zones share a parent), a small one is one zone, and no zone mixes the two', () => {
+    const m = bigThenSmall(); const s = show(m); const r = splitZones(m, itemsOf(s, m), s.fps, buildScene(s).durationFrames, 'hierarchy');
+    const subOf = (z: (typeof r.zones)[number]) => new Set(z.ids.map((id) => id[0]));
+    for (const z of r.zones) { const n = z.ids.filter((id) => id[0] === z.ids[0]![0]).length; expect(n / z.ids.length, `zone ${z.a}-${z.b} mixes submodels (${[...subOf(z)]})`).toBeGreaterThanOrEqual(0.85); } // 이웃 서브모델은 겹쳐 날아와 경계의 몇 부품은 넘나든다
+    const major = (z: (typeof r.zones)[number]) => (z.ids.filter((id) => id[0] === 'a').length >= z.ids.length / 2 ? 'a' : 'b'); const aZones = r.zones.filter((z) => major(z) === 'a'), bZones = r.zones.filter((z) => major(z) === 'b');
+    expect(aZones.length, 'big submodel is split inside').toBeGreaterThanOrEqual(2); expect(new Set(aZones.map((z) => z.parent)).size).toBe(1);
+    expect(bZones.length, 'small submodel is a single zone').toBe(1); expect(bZones[0]!.parent).not.toBe(aZones[0]!.parent);
+    expect(r.zones.length).toBeLessThanOrEqual(C.zones.max);
+  });
+  it('without submodels (or with a single one) it falls back to the flat split: every zone is its own group', () => {
+    for (const make of [() => synth(300, true), () => synth(300, false), () => clusters(1, 40, { sub: true })]) {
+      const m = make(); const s = show(m); const dur = buildScene(s).durationFrames; const items = itemsOf(s, m);
+      const h = splitZones(m, items, s.fps, dur, 'hierarchy'); const f = splitZones(m, items, s.fps, dur, 'mixed');
+      expect(h.cuts).toEqual(f.cuts); expect(h.zones.map((z) => z.parent)).toEqual(h.zones.map((_, i) => i));
+    }
+  });
+  it('very many tiny submodels are grouped (zones stay at the cap, each with the minimum parts), and the groups keep submodels whole', () => {
+    const m = clusters(30, 5, { sub: true, gap: 60 }); const s = show(m); const r = splitZones(m, itemsOf(s, m), s.fps, buildScene(s).durationFrames, 'hierarchy');
+    expect(r.zones.length).toBeLessThanOrEqual(C.zones.max); for (const z of r.zones) expect(z.parts).toBeGreaterThanOrEqual(C.zones.minParts);
+    expect(zoneMetrics(m, r.atoms, r.zones, s.fps).cutInside).toBe(0);
+  });
+  it('the camera moves shorter between sub-zones of one submodel group than between groups', () => {
+    const m = bigThenSmall(); const s = show(m); const b = buildScene(s); const plan = showcasePlanOf(s, b, m.bounds)!; const r = splitZones(m, itemsOf(s, m), s.fps, b.durationFrames);
+    const intraMax = Math.round(C.travelSecondsIntra * s.fps); let intra = 0, inter = 0, interLonger = false;
+    r.zones.forEach((z, i) => { if (i + 1 >= r.zones.length) return; const t = plan.shots[i]!.travelFrames ?? 0; if (r.zones[i + 1]!.parent === z.parent) { intra++; expect(t, `intra transition ${i}`).toBeLessThanOrEqual(intraMax); } else { inter++; if (t > intraMax) interLonger = true; } });
+    expect(intra).toBeGreaterThanOrEqual(1); expect(inter).toBeGreaterThanOrEqual(1); expect(interLonger, 'a transition between groups is longer than the sub-zone one').toBe(true);
   });
 });
 

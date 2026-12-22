@@ -68,11 +68,13 @@ export function showcaseFollowPlan(o: ShowcaseFollowInput): ShowcaseFollowPlan |
   const lead = Math.round(C.leadSeconds * fps); const last = o.durationFrames - 1;
   const frames: number[] = [];
   comps.forEach((c, ci) => { const f = ci === 0 ? 0 : Math.max(frames[ci - 1]! + C.minShotGapFrames, Math.round(c.start) - lead); frames.push(Math.min(f, last - C.tailFrames)); });
-  const travelBase = Math.max(2, Math.round(C.travelSeconds * fps));
+  // 구도 전환: 같은 1차 구역(서브모델 묶음) 안의 서브구역 사이는 짧고 작게(intra), 서브모델 묶음 사이는 길고 크게(inter) — 서브모델을 넘어갈 때가 더 부드럽다
+  const intra = (ci: number) => !!zones[ci + 1] && zones[ci + 1]!.parent === zones[ci]!.parent;
+  const travelBase = (ci: number) => Math.max(2, Math.round((intra(ci) ? C.travelSecondsIntra : C.travelSeconds) * fps));
   // 마지막 와이드: 마지막 부품이 놓이기 조금 전에 완성 모델 전체로 물러난다 — Reveal 장면의 처음 자세(방위 · 높이 · 채움)와 같다
   const wideFrame = clamp(Math.round(lastArrival - C.wideLeadSeconds * fps), frames[frames.length - 1]! + C.wideGapFrames, last);
   const interval = (ci: number) => (comps[ci + 1] ? frames[ci + 1]! : wideFrame) - frames[ci]!;
-  const travelOf = (ci: number) => Math.max(1, Math.min(travelBase, interval(ci) - C.holdFrames)); // 구도를 지키는 시간이 적어도 holdFrames
+  const travelOf = (ci: number) => Math.max(1, Math.min(travelBase(ci), interval(ci) - C.holdFrames)); // 구도를 지키는 시간이 적어도 holdFrames
   const driftOf = (ci: number) => Math.min(C.driftMaxDeg, (C.driftDegPerSecond * Math.max(0, interval(ci) - travelOf(ci))) / fps);
   // ── 구도마다 가려지지 않는 방위 (놓인 부품 = 앞 구도까지 놓인 부품 + 조립 트랙의 대상이 아닌 부품). 방위 · 높이 변화는 옮겨 오는 시간에 비례해 제한한다 (카메라 점프 한도)
   const heroYaw = o.endView.yawDeg; const [yawA, yawB] = C.yawSweepDeg;
