@@ -1,4 +1,4 @@
-/* 장면 속성 "Assembly sequence" (SequencePanel): 종류 선택 · 접히는 Fine-tune · 설정 줄. 가로 스크롤 없이 390px 안에 들어가고, 휴대폰 폭에서는 누르는 곳이 44px 이상이다 */
+/* 장면 속성 "Assembly sequence" (SequencePanel): 종류 선택 · 접히는 More settings · 설정 줄. 가로 스크롤 없이 390px 안에 들어가고, 휴대폰 폭에서는 누르는 곳이 44px 이상이다 */
 .lf-seq .ult-segmented { max-width: 100%; }
 .lf-seq .ult-segmented__item { flex: 1 1 0; min-width: 0; height: auto; min-height: 40px; padding: 6px 8px; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 16px; font-size: 13px; }
 .lf-seq-kind { display: flex; flex-direction: column; gap: 8px; }
@@ -21,4 +21,5 @@
   .lf-seq select, .lf-seq input[type="number"] { min-height: 44px; }
   .lf-seq .ult-slider__control { min-height: 44px; }
   .lf-seq-subs li { min-height: 44px; }
+  .lf-seq label, .lf-lp label { min-height: 44px; align-items: center; }
 }

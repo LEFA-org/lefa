@@ -50,7 +50,7 @@ export function SequenceSection({ snapshot: s, scene: sc, dispatch, seek, undoIf
         <p className="lf-caption lf-mle-scn-note" data-testid="seq-desc">{t(spec.description)}</p>
       </div>
       {controls.length > 0 && (
-        <Collapsible className="lf-seq-more" trigger={<button type="button" className="lf-seq-toggle" data-testid="seq-more"><ChevronRight size={16} aria-hidden className="lf-seq-chev" /><span>{t('Fine-tune')}</span></button>}>
+        <Collapsible className="lf-seq-more" trigger={<button type="button" className="lf-seq-toggle" data-testid="seq-more"><ChevronRight size={16} aria-hidden className="lf-seq-chev" /><span>{t('More settings')}</span></button>}>
           <div className="lf-seq-body" data-testid="seq-body">
             {controls.map((c) => <ControlRow key={c.key} c={c} sid={id(c.key)} t={t} settings={cur.settings} disabled={!ready} set={set} modelInfo={modelInfo ?? null} />)}
             <div><Button size="sm" variant="ghost" disabled={!ready || !touched} data-testid="seq-reset-all" onClick={() => apply(resetAllChange())}>{t('Reset all')}</Button></div>

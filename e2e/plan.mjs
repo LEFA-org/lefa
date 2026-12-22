@@ -191,3 +191,5 @@ ORDER.push('213-media-bgphoto'); Object.assign(NEEDS, { '213-media-bgphoto': [] 
 ORDER.push('214-media-length'); Object.assign(NEEDS, { '214-media-length': [] });
 // Cinematic Assembly의 실제 화면: 하이라이트된 부품에 외곽선이 없는 cinematic look(어두운 배경 · 배경 사진 위)이고 프레임 8장 + 사진 위 3장을 E2E_FRAMES 폴더에 남긴다 (사람이 눈으로 본다)
 ORDER.push('215-media-cas-frames'); Object.assign(NEEDS, { '215-media-cas-frames': [] });
+// Media Lab Exploded Assembly · Dynamic Assembly 화면: 두 템플릿 · 분해 거리 · 끝에서 흩어지기 · 장면 속성 조립 방식(종류 · 설정 · Undo) · 내보내기 길이 · axe · 390px · 44px · ko/ja (자기 계정을 만든다)
+ORDER.push('217-media-tplseq'); Object.assign(NEEDS, { '217-media-tplseq': [] });
