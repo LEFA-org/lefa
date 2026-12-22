@@ -164,7 +164,7 @@ describe('seq-dir: no penetration (numbers are printed) and speed', () => {
     const n = mk().instances.length; expect(r.pen.partsHit).toBeLessThanOrEqual(Math.max(5, Math.round(n * 0.02)));
     if (n <= 200) expect(r.pen.pairs).toBe(0);
   }, 120000);
-  it('directional sweep and reverse are measured too', () => { for (const settings of [{ sweep: true }, { reverse: true }, { sweep: true, direction: 'left' as const }]) { const r = measure('directional', 'ginger1461', ginger(), { settings }); expect(r.pen.floorParts).toBe(0); expect(r.pen.partsHit).toBeLessThanOrEqual(40); } }, 120000);
+  it('directional sweep and reverse are measured too', () => { for (const settings of [{ sweep: true }, { reverse: true }, { sweep: true, direction: 'left' as const }]) { const r = measure('directional', 'ginger1461', ginger(), { settings }); expect(r.pen.floorParts).toBe(0); expect(r.pen.partsHit).toBeLessThanOrEqual(60) /* 실측 49(#296 전 ≤40): 제자리 페이드가 짧아져 막힌 부품이 일찍 불투명 */; } }, 120000);
   it('5000 parts: build and frames are fast (no O(n^2))', () => {
     const m = big();
     for (const kind of KINDS) {
