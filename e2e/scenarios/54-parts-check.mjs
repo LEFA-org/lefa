@@ -137,26 +137,28 @@ export default {
     await strip.getByRole('button', { name: 'Recalculate' }).click();
     await strip.getByRole('status').filter({ hasText: 'Prices are already up to date.' }).or(strip.getByText('Prices are already up to date.')).first().waitFor({ state: 'attached', timeout: 30000 });
     await shot(p, 'priced');
-    // 7b. 가격 기준 (D33): 평균이 기본 · 최저가를 누르면 주소에 ?basis=lowest, 짧은 안내가 붙고 금액은 평균 이하 · 평균으로 돌아오면 주소에서 빠진다
+    // 7b. 가격 기준 (D33 · 2026-12-22): 수량 기준 부품가(싼 매물부터)가 기본 · 평균을 누르면 주소에 ?basis=average, 금액은 최저가 이상 · 기본으로 돌아오면 주소에서 빠진다
     const amount = async () => { const tot = strip.getByTestId('price-total').or(strip.getByTestId('price-confirmed')).first(); await tot.waitFor(); const m = /\$([\d,.]+)/.exec(await tot.innerText()); return Number((m?.[1] ?? 'NaN').replace(/,/g, '')); }; // 일부만 확인한 금액이면 "Confirmed so far"
     const menu = panel.getByTestId('price-menu');
-    expect((await menu.innerText()).includes('Average') && (await menu.innerText()).includes('New'), `the price button reads “${await menu.innerText()}”`);
+    expect((await menu.innerText()).includes('Parts price by quantity') && (await menu.innerText()).includes('New'), `the price button reads “${await menu.innerText()}”`);
     expect(!(await menu.locator('.lf-pp__dot').count()), 'the default basis shows the changed dot');
     expect(!(await strip.getByRole('group', { name: 'Price basis' }).count()), 'the old basis chips are still in the price strip');
-    const avg = await amount();
+    const low = await amount();
     await menu.click();
     const pop = panel.getByRole('dialog', { name: 'Pricing' }); await pop.waitFor();
-    await pop.getByRole('radio', { name: 'Parts price by quantity' }).click();
-    await p.waitForURL(/basis=lowest/);
-    await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
-    await menu.locator('.lf-pp__dot').waitFor({ timeout: 8000 }); // 기본에서 벗어나면 주황 점
-    const low = await amount();
-    expect(low <= avg, `the lowest estimate $${low} is above the average $${avg}`);
-    await shot(p, 'lowest');
-    await pop.waitFor(); // 고르면 바로 반영되고 팝오버는 열려 있다
+    expect(await pop.getByRole('radio', { name: 'Parts price by quantity' }).isChecked(), 'the cheapest basis is not the default');
     await pop.getByRole('radio', { name: 'Average' }).click();
-    await p.waitForFunction(() => !location.search.includes('basis='));
+    await p.waitForURL(/basis=average/);
     await menu.getByText('Average').waitFor({ timeout: 8000 });
+    await menu.locator('.lf-pp__dot').waitFor({ timeout: 8000 }); // 기본에서 벗어나면 주황 점
+    const avg = await amount();
+    expect(low <= avg, `the default (lowest) estimate $${low} is above the average $${avg}`);
+    await shot(p, 'average');
+    await pop.waitFor(); // 고르면 바로 반영되고 팝오버는 열려 있다
+    await pop.getByRole('radio', { name: 'Parts price by quantity' }).click();
+    await p.waitForFunction(() => !location.search.includes('basis='));
+    await menu.getByText('Parts price by quantity').waitFor({ timeout: 8000 });
+    expect(await amount() === low, 'going back to the default changed the amount');
     await p.keyboard.press('Escape'); await pop.waitFor({ state: 'detached' });
     expect(await menu.evaluate((el) => el === document.activeElement), 'closing the price menu did not return the focus to its button');
     // 어림값 (PT04): 출처 · 시각 · 판매자의 가격이 아님

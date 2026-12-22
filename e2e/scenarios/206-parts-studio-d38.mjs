@@ -34,7 +34,7 @@ export default {
     expect(await strip.getByRole('button', { name: 'How it’s calculated' }).count() === 1, 'the summary has no “How it’s calculated”');
     expect(await strip.getByTestId('price-menu').count() === 1, 'the price basis chip is not inside the summary');
     expect(!(await panel.getByTestId('fewest-card').count()) && !(await panel.getByText('Prepare to buy on BrickLink').count()), 'the “Prepare to buy on BrickLink” card is still on the Parts tab');
-    const mains = strip.locator('.lf-ps__cta button');
+    const mains = strip.locator('.lf-ps__cta [data-variant=primary]'); // 주 버튼은 하나. 시세 새로고침은 그 아래의 보조 단추라 세지 않는다
     expect(await mains.count() === 1, `the summary has ${await mains.count()} main buttons`);
     if (first) { expect((await mains.innerText()).includes('Calculate prices'), 'the first main button is not “Calculate prices”'); await shot(p, 'before'); }
     // 계산: 끝나면 role=status가 알리고, 주 버튼은 "내 구매 비용 보기", 시세 시각 옆에 "다시 계산"
@@ -44,7 +44,7 @@ export default {
     await strip.getByRole('button', { name: 'See my purchase cost' }).waitFor({ timeout: 20000 });
     await strip.locator('[role=status]').filter({ hasText: /Prices (updated|are already)/ }).first().waitFor({ state: 'attached', timeout: 10000 });
     expect(await strip.getByRole('button', { name: 'Recalculate' }).count() === 1, '“Recalculate” is not next to the prices-as-of line');
-    expect(await strip.locator('.lf-ps__cta button').count() === 1, 'there is more than one main button after calculating');
+    expect(await strip.locator('.lf-ps__cta [data-variant=primary]').count() === 1, 'there is more than one main button after calculating'); // 시세 새로고침은 보조 단추라 주 버튼으로 세지 않는다
     await open(p);
     // 금액: 전량 확인이면 완성 합계 하나, 일부만이면 "확인 n/m개" + 확인한 금액 (완성 합계처럼 보이는 큰 금액을 만들지 않는다)
     const sumEl = panel.getByRole('region', { name: 'Parts price for the whole work' });
@@ -53,6 +53,22 @@ export default {
     if (nTotal) expect(/\$\d/.test(await sumEl.getByTestId('price-total').innerText()), 'the total has no amount');
     else { expect(/^Prices confirmed: [\d,]+\/[\d,]+ pieces$/.test(await sumEl.getByTestId('price-partial').innerText()), 'the partial headline is not “Prices confirmed: n/m pieces”'); expect(/\$\d/.test(await sumEl.getByTestId('price-confirmed').innerText()), 'the confirmed-so-far amount is missing'); }
     await shot(p, 'done');
+
+    // 1b. 시세 새로고침 (2026-12-22): "내 구매 비용 보기" 아래의 보조 단추. 이미 받은 시세도 다시 물어 값을 새로 계산하고, 그 작품은 한 시간 동안 다시 못 누른다 (서버가 센다).
+    // 잠긴 동안은 남은 분을 단추 아래에 보여 주고, 새로 고쳐도 잠겨 있다
+    const refreshBtn = strip.getByTestId('price-refresh');
+    expect(await refreshBtn.count() === 1 && await refreshBtn.getAttribute('aria-label') === 'Refresh prices from BrickLink', 'the refresh button is missing or has no label');
+    expect(await refreshBtn.isEnabled() && /once an hour/.test(await strip.getByTestId('price-refresh-note').innerText()), 'the refresh button is locked before it was used, or does not say it is once an hour');
+    expect((await strip.locator('.lf-ps__cta').evaluate((el) => [...el.querySelectorAll('button')].map((x) => x.textContent?.trim()))).join('|').includes('See my purchase cost'), 'the refresh button replaced “See my purchase cost”');
+    await refreshBtn.click();
+    await strip.getByText(/You can refresh again in \d+ min/).waitFor({ timeout: 30000 });
+    await strip.and(p.locator('[aria-busy=false]')).waitFor({ timeout: 30000 });
+    expect(await refreshBtn.isDisabled(), 'the refresh button is still enabled right after refreshing');
+    expect(/You can refresh again in (59|60) min/.test(await strip.getByTestId('price-refresh-note').innerText()), `the wait note reads “${await strip.getByTestId('price-refresh-note').innerText()}”`);
+    expect(await strip.getByRole('button', { name: 'Recalculate' }).isEnabled(), '“Recalculate” got locked by the refresh interval');
+    await open(p);
+    expect(await refreshBtn.isDisabled() && /You can refresh again in \d+ min/.test(await strip.getByTestId('price-refresh-note').innerText()), 'the refresh lock was lost after a reload');
+    await shot(p, 'refreshed');
 
     // 2. 확인할 항목 한 줄 + 확인하기 → 패널 → Esc → 초점이 확인하기로 돌아온다
     const review = panel.getByTestId('review-line');
@@ -129,6 +145,8 @@ export default {
     expect(await wide() <= 1, 'the open card scrolls the page sideways');
     const small = (await m.evaluate(findSmallTargets)).filter((s) => !s.inline && /lf-ps|lf-tb|lf-pp__pick|lf-pp__cardtop|lf-st|ult-chip|lf-pp__sort|lf-pp__trigger|lf-pp__link/.test(s.sel));
     expect(!small.length, `targets under 44px on a phone: ${JSON.stringify(small)}`);
+    const rb = await m.getByTestId('price-refresh').boundingBox();
+    expect(rb && rb.height >= 43 && rb.x >= 0 && rb.x + rb.width <= 391, `the refresh button on a phone is ${JSON.stringify(rb)}`);
     await shot(m, 'phone');
     await phone.close();
   },
