@@ -50,7 +50,7 @@ export default {
     await panel.getByText('Your first photo became the cover. You can change it any time.').waitFor();
     const y = async (sel) => (await panel.locator(sel).first().boundingBox()).y;
     expect(await y('.lf-sc__view') < await y('.lf-sc__actions') && await y('.lf-sc__actions') < await y('.lf-sc__rows'), 'the phone order is not preview → actions → list');
-    expect(await panel.getByRole('radiogroup', { name: 'Showcase sections' }).boundingBox().then((r) => r.width > 330), 'the section switch is not full width on a phone');
+    expect(await m.getByRole('tab', { name: 'Photos', exact: true }).boundingBox().then((r) => r.height >= 44), 'the Photos tab is under 44px on a phone');
     await noSideways(m, 'one photo'); await small(m, 'one photo');
     await shot(m, 'one-photo');
 

@@ -47,8 +47,8 @@ export default {
         ['/studio/projects/new', 'new work'], ['/studio/posts/new', 'new post'], ['/studio/import/new', 'import']]) { await go(p, path); await dump(p, lang, label); }
       // 작품 편집기: 다섯 탭
       await go(p, editor.replace(base, ''));
-      for (const tab of ['Overview', 'Showcase', 'Parts', 'Links', 'Publish']) {
-        await p.locator(`#se-tab-${tab.toLowerCase()}`).click(); await p.locator(`#se-panel-${tab.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 }); await dump(p, lang, `editor · ${tab}`);
+      for (const [tab, panelOf] of [['Overview', 'overview'], ['Photos', 'showcase'], ['Model', 'showcase'], ['Parts', 'parts'], ['Links', 'links'], ['Publish', 'publish']]) {
+        await p.locator(`#se-tab-${tab.toLowerCase()}`).click(); await p.locator(`#se-panel-${panelOf}`).waitFor({ state: 'visible', timeout: 8000 }); await dump(p, lang, `editor · ${tab}`);
       }
       // 작품 편집기 둘러보기 (? 단추)
       await p.getByRole('button', { name: /Tour this page|이 화면 둘러보기|このページ|画面/ }).click();

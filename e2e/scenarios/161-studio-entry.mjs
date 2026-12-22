@@ -95,7 +95,7 @@ export default {
       await Promise.all([p.waitForURL(/\/studio\/projects\/new$/), p.keyboard.press('Enter')]);
       const work = await createWork(p, { title: `E2E Entry ${RUN}` });
       expect(work.landed === 'showcase', `a new work landed on ?tab=${work.landed}`);
-      expect(await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Showcase/ }).getAttribute('aria-selected') === 'true', 'Showcase is not the selected tab');
+      expect(await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Photos/ }).getAttribute('aria-selected') === 'true', 'the Photos tab is not the selected tab');
       expect(await p.getByText('Add photos or a 3D model. It stays a draft until you publish.').count() === 1, 'the “Work created” note has the old text');
 
       // 4. Works 머리: Upload model version · Import · New work. 모델 버전 올리기는 작품을 고르는 ?pick=upload 그대로

@@ -48,7 +48,7 @@ export default {
       expect(await card.getByRole('link', { name: 'Upload 3D file' }).getAttribute('href') === `/studio/projects/${draftId}?tab=showcase`, `Upload 3D file does not continue the same draft: ${await card.getByRole('link', { name: 'Upload 3D file' }).getAttribute('href')}`);
       await card.getByRole('link', { name: 'Upload 3D file' }).click();
       await p.waitForURL(new RegExp(`/studio/projects/${draftId}\\?tab=showcase`));
-      await p.getByRole('tab', { name: /^Showcase/ }).and(p.locator('[aria-selected="true"]')).waitFor({ timeout: 8000 });
+      await p.getByRole('tab', { name: /^(Photos|3D model)/ }).and(p.locator('[aria-selected="true"]')).waitFor({ timeout: 8000 });
       await p.goto(`${base}/studio/projects`, { waitUntil: 'networkidle' });
       expect(await p.locator('tbody tr').count() === 1, `Upload 3D file made another work (${await p.locator('tbody tr').count()} rows)`);
       await p.getByRole('link', { name: /First tutorial build/ }).first().click();

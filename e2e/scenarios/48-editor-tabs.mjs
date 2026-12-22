@@ -13,10 +13,10 @@ export default {
 
     // 새 작품은 사진·3D(Showcase) 탭에 내린다 (Studio IA v2). 처음 탭(Overview)은 주소에 적지 않는다
     const { url: editor, id } = await createWork(p, { base, title: 'E2E Tabs' });
-    expect((await selected()).startsWith('Showcase') && param() === 'showcase', `a new work does not land on Showcase (?tab=${param()})`);
+    expect((await selected()).startsWith('Photos') && param() === 'showcase', `a new work does not land on Photos (?tab=${param()})`);
     await editorTab(p, 'Overview');
     expect((await selected()).startsWith('Overview') && param() === null, `Overview set ?tab=${param()}`);
-    expect(await tabs.getByRole('tab').count() === 5, 'the editor does not have five tabs');
+    expect(await tabs.getByRole('tab').count() === 6, 'the editor does not have six tabs (Overview · Photos · 3D model · Parts · Links · Publish)');
     // 표지가 없다 → Publish 탭에 할 일 표시
     expect(await tabs.getByRole('tab', { name: 'Publish · Needs attention' }).count() === 1, 'the Publish tab is not marked while the checklist is incomplete');
 
@@ -46,6 +46,8 @@ export default {
     await tabs.getByRole('tab', { selected: true }).focus();
     await p.keyboard.press('ArrowRight');
     await p.waitForURL((u) => u.searchParams.get('tab') === 'showcase');
+    await p.keyboard.press('ArrowRight'); // 사진 → 3D 모델 (같은 ?tab=showcase, section만 다르다)
+    await p.waitForURL((u) => u.searchParams.get('section') === 'model');
     await p.keyboard.press('ArrowRight');
     await p.waitForURL((u) => u.searchParams.get('tab') === 'parts');
     await tabs.getByRole('tab', { name: 'Parts', selected: true }).waitFor({ timeout: 5000 });
@@ -113,7 +115,7 @@ export default {
     await p.getByTestId('dr-rotate').click();
     await rotate.click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
     await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Auto-rotate/).waitFor({ timeout: 5000 });
-    expect(await tabs.getByRole('tab', { name: 'Showcase · Unsaved changes' }).count() === 1, 'the Showcase tab does not show its unsaved change');
+    expect(await tabs.getByRole('tab', { name: '3D model · Unsaved changes' }).count() === 1, 'the 3D model tab does not show its unsaved change');
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
     await p.reload();

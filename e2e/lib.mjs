@@ -94,10 +94,12 @@ export async function finishWelcome(p, pick = [], handle = uniqueHandle()) {
 /** 가입 칸의 @핸들 — 시나리오마다 새 값 (같은 DB에서 겹치지 않게) */
 export const uniqueHandle = () => `e2e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/** Studio 프로젝트 편집기의 탭 (S1): Overview · Showcase · Parts · Links · Publish. 이름 뒤에 표시(· Needs attention)가 붙을 수 있다 */
+/** Studio 프로젝트 편집기의 탭 (S1): Overview · Photos · 3D model(옛 이름 Showcase = Photos) · Parts · Links · Publish. 이름 뒤에 표시(· Needs attention)가 붙을 수 있다 */
 export async function editorTab(p, name) {
-  await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: new RegExp(`^${name}\\b`) }).click();
-  await p.locator(`#se-panel-${name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
+  // 사진과 3D 모델은 위쪽 탭이 따로다 (같은 ?tab=showcase 패널). 옛 이름 'Showcase'는 사진 탭으로 읽는다
+  const tab = name === 'Showcase' ? 'Photos' : name;
+  await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: new RegExp(`^${tab}\\b`) }).click();
+  await p.locator(`#se-panel-${tab === 'Photos' || tab === '3D model' ? 'showcase' : name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
 }
 
 /** 새 작품 (Studio IA v2 · S3): New work 폼을 채워 Create work. 저장하면 늘 사진·3D(Showcase) 탭에 내린다(?created=1&tab=showcase).

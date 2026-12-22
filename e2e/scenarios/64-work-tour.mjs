@@ -41,13 +41,13 @@ export default {
     expect((await tour.innerText()).includes('1 of 6') && (await tour.getByRole('heading', { name: 'Overview' }).count()) === 1, 'the first step is not Overview 1 of 6');
     await p.waitForTimeout(400); expect(await near('overview'), 'the spotlight is not on the Overview tab');
     await tour.getByRole('button', { name: 'Next' }).click();
-    await tour.getByRole('heading', { name: 'Showcase' }).waitFor(); await p.waitForTimeout(400);
-    expect(await near('showcase'), 'the spotlight did not move to the Showcase tab');
+    await tour.getByRole('heading', { name: 'Photos' }).waitFor(); await p.waitForTimeout(400);
+    expect(await near('photos'), 'the spotlight did not move to the Photos tab');
     await shot(p, 'desktop');
     expect(await tour.getByRole('button', { name: 'Back' }).count() === 1, 'Back is missing on step 2');
     // 키보드: → 다음, ← 이전, Tab은 카드 안에서만 돈다
     await p.keyboard.press('ArrowRight'); await tour.getByRole('heading', { name: 'Parts' }).waitFor();
-    await p.keyboard.press('ArrowLeft'); await tour.getByRole('heading', { name: 'Showcase' }).waitFor();
+    await p.keyboard.press('ArrowLeft'); await tour.getByRole('heading', { name: 'Photos' }).waitFor();
     for (let i = 0; i < 6; i++) await p.keyboard.press('Tab');
     expect(await tour.evaluate((el) => el.contains(document.activeElement)), 'Tab moved the focus out of the tour card');
     // Esc로 닫으면 열었던 단추로 포커스가 돌아온다
