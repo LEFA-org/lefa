@@ -222,3 +222,4 @@ import { mediaBgphoto } from './ja/media-bgphoto'; Object.assign(ja, mediaBgphot
 import { mediaLength } from './ja/media-length'; Object.assign(ja, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내
 import { mediaTplPreview } from './ja/media-tplpreview'; Object.assign(ja, mediaTplPreview); // テンプレートのプレビュー (選ぶ前の短い繰り返し再生) の一時停止ボタン・モデルの出典
 import { studioFeed } from './ja/studio-feed'; Object.assign(ja, studioFeed); // 作品エディター「記録・投稿」タブ (work-feed)
+import { studioPostPhotos } from './ja/studio-post-photos'; Object.assign(ja, studioPostPhotos); // 作品エディター 写真タブ: 記録・投稿に付いた写真
