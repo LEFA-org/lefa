@@ -19,8 +19,8 @@ li[data-state='hidden'] .ult-timeline__body { border-color: var(--color-feedback
 .lf-wf__name { flex: 1; min-width: 0; }
 .lf-wf__name b { display: block; font-weight: 400; }
 .lf-wf__go { flex: none; color: var(--color-text-tertiary); }
-/* 사진 탭 아래 "기록·게시물에 붙은 사진" 모음 */
-.lf-wf--photos { padding: var(--s-20); grid-column: 1 / -1; } /* 사진 탭의 두 칸 그리드 아래에 전체 폭으로 */
+/* "표지와 갤러리" 목록 안, 줄 아래의 "기록·게시물에 붙은 사진" 모음 — 위 줄과 선으로 나눈다 */
+.lf-wf--photos { display: flex; flex-direction: column; gap: var(--s-12); padding-top: var(--s-16); border-top: 1px solid var(--color-border-subtle); }
 .lf-wf--photos .lf-wf__titles { flex: none; }
 .lf-wf--photos .lf-wf__thumbs li { display: flex; flex-direction: column; gap: var(--s-4); align-items: flex-start; }
 /* 같은 날 올린 사진 묶음 */

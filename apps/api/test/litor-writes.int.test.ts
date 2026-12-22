@@ -117,6 +117,8 @@ describe.skipIf(!url)('Litor API writes', () => {
     });
 
     it('resolves, notifying the author, then reopens', async () => {
+      // 앞 테스트에서 주인이 답글을 달아 핀이 이미 '답했어요'가 됐다 — 해결 경로를 보려고 다시 연다
+      await db.update(t.annotations).set({ status: 'open', resolvedBy: null, resolvedAt: null }).where(o.eq(t.annotations.commentId, pinA));
       const r = await post(`/projects/${projectId}/feedback/${pinA}`, { status: 'resolved' }, 'PATCH');
       expect(r.status).toBe(200);
       expect(await r.json()).toMatchObject({ comment_id: pinA, status: 'resolved', number: 1 });

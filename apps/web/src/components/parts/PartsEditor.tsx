@@ -1,4 +1,4 @@
-import { Box, ChevronDown, CircleAlert, CircleX, Download, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { Box, ChevronDown, CircleAlert, CircleX, Download, ExternalLink, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Chip, NativeSelect, Progress } from 'ultima-ds';
 import { checkPart, dismissRefusedSync, undoPart } from '@/actions/part-checks';
@@ -291,6 +291,11 @@ export function PartsEditor({ projectId, title, parts, version, refused, prices,
             <div className="lf-row lf-row--between lf-pp__foot">
               <p className="lf-caption">{t('Shipping, fees and tax are not included. Each price is the subtotal divided by the quantity.')}</p>
               {prices && <button type="button" className="lf-pc__more" onClick={() => setEstimating(true)}>{t('How it’s calculated')}</button>}
+            </div>
+            {/* 어디서 사는지: 목록 전체에 해당한다. 부품을 파는 곳은 BrickLink뿐이라 그 사이트로 바로 보낸다 (Lefa는 팔지 않는다) */}
+            <div className="lf-row lf-row--wrap lf-pp__buy" style={{ gap: 12 }} data-testid="parts-buy">
+              <a className="ult-button" data-variant="secondary" data-size="md" href="https://www.bricklink.com/" target="_blank" rel="noopener noreferrer"><span className="ult-button__icon" aria-hidden><ExternalLink size={16} /></span><span className="ult-button__label">{t('Buy on BrickLink')}</span></a>
+              <span className="lf-caption">{t('BrickLink opens in a new tab. Lefa doesn’t sell parts.')}</span>
             </div>
             {parts.gone.length > 0 && (
               <section className="lf-panel lf-stack lf-pc__card" aria-label={t('No longer in the model')}>

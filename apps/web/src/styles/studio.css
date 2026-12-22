@@ -131,6 +131,7 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-sf__status b { color: var(--color-text-primary); font-weight: 600; }
 .lf-sf__status[aria-selected="true"] { border-color: var(--color-border-strong); color: var(--color-text-primary); box-shadow: var(--lf-raised, none); }
 .lf-sf__dot { width: 6px; height: 6px; border-radius: 99px; background: var(--color-feedback-info); }
+.lf-sf__status[data-status="all"] .lf-sf__dot { background: var(--color-text-tertiary); }
 .lf-sf__status[data-status="needs_review"] .lf-sf__dot { background: var(--color-feedback-warning); }
 .lf-sf__status[data-status="resolved"] .lf-sf__dot { background: var(--color-feedback-success); }
 .lf-sf__split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
@@ -388,19 +389,23 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
   .lf-se__parts th:nth-child(4), .lf-se__parts td:nth-child(4) { display: none; }
 }
 /* 사진·3D 탭 (Studio IA v2 · FT-IA-A1 ~ AM3): 왼쪽 = 고른 자료(머리 · 큰 미리보기 · 동작 · 3D 모델 칸), 오른쪽 = 전시 자료 목록. 휴대폰은 미리보기 → 목록 → 고른 자료의 동작 */
-.lf-sc { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); grid-template-rows: auto auto auto 1fr; grid-template-areas: "head list" "stage list" "actions list" "model list"; gap: 16px 32px; align-items: start; }
-.lf-sc[data-section="model"] { grid-template-areas: "head side" "stage side" "shelf side" "file side"; }
-.lf-sc__camera { gap: 8px; align-items: center; }
-.lf-sc__bridge { padding: 12px; border-radius: 12px; background: var(--color-bg-surface-2); }
+.lf-sc { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); grid-template-areas: "viewer list"; gap: var(--s-16) var(--s-24); align-items: start; }
+.lf-sc[data-section="model"] { grid-template-areas: "viewer side" "file side"; grid-template-rows: auto 1fr; }
+/* 보는 칸 (사진 · 3D 모델 공통): 머리 · 미리보기 · 동작을 한 카드에. 동작은 아래 줄 위에 선 하나로 나눈다 */
+.lf-sc__viewer { grid-area: viewer; display: flex; flex-direction: column; gap: var(--s-12); padding: var(--s-20); min-width: 0; }
+.lf-sc__viewer[data-empty] { padding: 0; border: 0; background: none; }
+.lf-sc__camera { gap: var(--s-8); align-items: center; padding-top: var(--s-12); border-top: 1px solid var(--color-border-subtle); }
+.lf-sc__bridge { padding-top: var(--s-12); border-top: 1px solid var(--color-border-subtle); }
 .lf-sc__file { grid-area: file; min-width: 0; }
-.lf-sc__shelf { grid-area: shelf; display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; }
-.lf-sc__shots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.lf-sc__shot { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; min-height: 44px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--color-bg-surface-2); cursor: pointer; }
-.lf-sc__shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lf-sc__shot:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
-.lf-sc__shotbadge { position: absolute; left: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--color-bg-surface-1); color: var(--color-text-primary); font-size: 11px; font-weight: 500; }
-.lf-sc__shotsempty { padding: 12px; border: 1px dashed var(--color-border-subtle); border-radius: 8px; }
-.lf-sc__more > summary { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; cursor: pointer; font-size: 13px; font-weight: 500; }
+.lf-sc__shelf { min-width: 0; align-items: center; margin: 0; }
+.lf-sc__more > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-8); min-height: 44px; padding: 0 var(--s-4); border-top: 1px solid var(--color-border-subtle); cursor: pointer; list-style: none; font-size: var(--type-b3-size); font-weight: 500; }
+.lf-sc__more > summary::-webkit-details-marker { display: none; }
+.lf-sc__more > summary svg { color: var(--color-text-tertiary); transition: transform var(--motion-duration-base) var(--motion-easing-standard); }
+.lf-sc__more[open] > summary svg { transform: rotate(180deg); }
+/* 모델 파일 한 줄: 파일 | 버전 고르기 + 상태 (좁으면 줄을 바꾸되 상태 칩이 혼자 떨어지지 않게 한 묶음) */
+.lf-sc__filerow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-8) var(--s-12); }
+.lf-sc__verwrap { display: inline-flex; align-items: center; gap: var(--s-8); flex: none; }
+.lf-sc__verwrap .lf-se__ver { width: calc(var(--s-32) * 4 + var(--s-20)); }
 .lf-sc__more > summary:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 /* 방문자용 3D 표시: 한 카드에 설정마다 한 줄 */
 .lf-dr { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
@@ -413,18 +418,20 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 .lf-dr__head svg { flex: none; color: var(--color-text-tertiary); }
 .lf-dr__body { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 14px; }
 .lf-dr__body[hidden] { display: none; }
-.lf-sc__head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
-.lf-sc__stage { grid-area: stage; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.lf-sc__actions { grid-area: actions; gap: 8px; }
+.lf-sc__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-12); min-height: var(--size-control-md, 32px); }
+.lf-sc__stage { display: flex; flex-direction: column; gap: var(--s-8); min-width: 0; }
+.lf-sc__actions { gap: var(--s-8); padding-top: var(--s-12); border-top: 1px solid var(--color-border-subtle); }
 .lf-sc__model { grid-area: model; min-width: 0; }
-.lf-sc__list { grid-area: list; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-sc__list { grid-area: list; display: flex; flex-direction: column; gap: var(--s-12); padding: var(--s-20); min-width: 0; }
+.lf-sc__listhead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-8) var(--s-12); }
 .lf-sc__model[hidden], .lf-sc__side[hidden] { display: none; }
 .lf-sc__side { grid-area: side; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.lf-sc__view { margin: 0; aspect-ratio: 4 / 3; border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
+.lf-sc__view { margin: 0; aspect-ratio: 4 / 3; border-radius: var(--radius-md); display: grid; place-items: center; overflow: hidden; }
 .lf-sc__view img, .lf-sc__view video { width: 100%; height: 100%; object-fit: contain; }
 .lf-sc__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.lf-sc__row { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 6px 8px; border: 2px solid transparent; border-radius: 12px; }
-.lf-sc__row[data-selected] { border-color: var(--color-text-primary); background: var(--color-bg-surface-2); }
+.lf-sc__row { display: flex; align-items: center; gap: var(--s-8); min-height: 64px; padding: var(--s-4) var(--s-8); border: 1px solid transparent; border-radius: var(--radius-md); }
+.lf-sc__row:hover { background: var(--color-state-hover); }
+.lf-sc__row[data-selected] { border-color: var(--color-border-strong); background: var(--color-bg-surface-2); }
 .lf-sc__row[data-gone] { opacity: .55; }
 .lf-sc__row[draggable] { cursor: grab; }
 .lf-sc__grip { flex: none; width: 16px; display: inline-flex; color: var(--color-text-tertiary); }
@@ -452,11 +459,14 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 .lf-se__coverthumb { flex: none; width: 96px; height: 72px; border-radius: 8px; display: grid; place-items: center; color: var(--color-text-tertiary); }
 .lf-se__coverthumb img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 1100px) {
-  .lf-sc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "stage" "actions" "list" "model"; }
-  .lf-sc[data-section="model"] { grid-template-areas: "head" "stage" "shelf" "file" "side"; }
+  .lf-sc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "viewer" "list"; }
+  .lf-sc[data-section="model"] { grid-template-areas: "viewer" "file" "side"; grid-template-rows: none; }
 }
 @media (max-width: 760px) {
   .lf-sc { gap: 12px; }
+  .lf-sc__viewer, .lf-sc__list { padding: var(--s-16); }
+  .lf-sc__verwrap { flex: 1 1 100%; }
+  .lf-sc__verwrap .lf-se__ver { flex: 1; width: auto; }
   .lf-sc__camera .ult-button { min-height: 44px; }
   .lf-sc__camera .ult-icon-button { min-width: 44px; min-height: 44px; }
   .lf-sc__bridge .ult-button { min-height: 44px; }

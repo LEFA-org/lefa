@@ -103,7 +103,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   modelNote?: string | null;
   /** Photo Mode: 3D 모델 구역의 '촬영한 사진' 선반 (꺼져 있으면 없다) */
   shelf?: ReactNode;
-  /** 사진 구역의 맨 아래에 이어 붙는 것 (읽기 전용 모음) */
+  /** 표지와 갤러리 목록 안, 줄 아래에 이어 붙는 것 (읽기 전용 모음) */
   afterPhotos?: ReactNode;
   /** 보고 있는 구역과 바꾸는 함수 (주소 ?section=) */
   section: ShowcaseSection; onSection: (s: ShowcaseSection) => void;
@@ -280,6 +280,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
 
   const photosView = (
     <>
+      <div className="lf-panel lf-sc__viewer" data-empty={!item || undefined}>
       <div className="lf-sc__head">
         {item && <>
           <h2 className="lf-h2 lf-row lf-row--wrap" style={{ gap: 8 }}>{name(item, at)}{item.id === coverId && <Tag color="warning" dot={false} className="lf-sc__badge"><Star size={12} aria-hidden />{t('Cover')}</Tag>}{mixed && <KindTag k={kindOf(item)} />}</h2>
@@ -307,17 +308,20 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         {item && shown.length === 1 && item.id === coverId && <p className="lf-caption">{t('Your first photo became the cover. You can change it any time.')}</p>}
       </div>
       {actions}
+      </div>
 
       {/* 표지와 갤러리 목록 (A2 ~ A6 · AM2): 추가 단추 · 줄 · 순서 안내. 3D 모델 줄은 없다 — 아래 안내 카드가 3D 모델 구역으로 이어 준다 */}
-      <section className="lf-sc__list" aria-labelledby="sc-items">
-        <div className="lf-stack" style={{ gap: 4 }}>
-          <h2 id="sc-items" className="lf-h2">{t('Cover and gallery · {n}', { n: shown.length })}</h2>
-          <p className="lf-caption">{t('Visitors see them in this order. The cover comes first in lists and links.')}</p>
-        </div>
-        <div className="lf-row lf-row--wrap lf-sc__add" style={{ gap: 8 }}
-          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
-          <Button variant="secondary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()} data-tutorial="add-photos">{t('Add photos')}</Button>
-          <LinkButton href={importHref} variant="ghost" icon={<Import size={16} />}>{t('Import')}</LinkButton>
+      <section className="lf-panel lf-sc__list" aria-labelledby="sc-items">
+        <div className="lf-sc__listhead">
+          <div className="lf-stack" style={{ gap: 4 }}>
+            <h2 id="sc-items" className="lf-h2">{t('Cover and gallery · {n}', { n: shown.length })}</h2>
+            <p className="lf-caption">{t('Visitors see them in this order. The cover comes first in lists and links.')}</p>
+          </div>
+          <div className="lf-row lf-row--wrap lf-sc__add" style={{ gap: 8 }}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
+            <Button size="sm" variant="secondary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()} data-tutorial="add-photos">{t('Add photos')}</Button>
+            <LinkButton href={importHref} size="sm" variant="ghost" icon={<Import size={16} />}>{t('Import')}</LinkButton>
+          </div>
         </div>
         {(fresh.size > 0 || gone.length > 0) && <span className="lf-caption">{[fresh.size && t('{n} new', { n: fresh.size }), gone.length && t('{n} removed', { n: gone.length })].filter(Boolean).join(', ')} — {t('not published')}</span>}
         <span className="lf-visually-hidden" role="status" aria-live="polite">{said}</span>
@@ -368,6 +372,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         {shown.length > 1 && <p className="lf-caption"><span className="lf-hide-mobile">{t('Drag a row, or select it and use ↑ ↓ (Alt+↑ / Alt+↓ on a keyboard). The cover stays where it is.')}</span><span className="lf-sc__phone">{t('To reorder, tap ⋯ on a photo and use Move up or Move down.')}</span></p>}
         {shown.length === 1 && <p className="lf-caption">{t('One photo is enough to publish. Add more whenever you like.')}</p>}
         {list3d}
+        {afterPhotos}
         <span className="lf-caption">{t('Photos: JPEG, PNG, WebP up to 20 MB. Videos: MP4, MOV or WebM up to {mb} MB.', { mb: MAX_VIDEO_MB })}</span>
       </section>
     </>
@@ -376,6 +381,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   // 3D 모델 구역: 뷰어 · 촬영 · 촬영한 사진 선반 · 모델 파일 | 방문자용 3D 표시. 모델이 없으면 올리는 카드 하나
   const modelView = (
     <>
+      <div className="lf-panel lf-sc__viewer">
       <div className="lf-sc__head">
         {model ? <h2 className="lf-h2 lf-row" style={{ gap: 8 }}>{t('3D model · v{n}', { n: model.number })}<KindTag k="model" /></h2> : <h2 className="lf-h2">{t('3D model')}</h2>}
       </div>
@@ -388,13 +394,14 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         )}
       </div>
       {model && shelf}
+      </div>
       {model && <div className="lf-sc__file">{modelPanel}</div>}
     </>
   );
 
   return (<>
     <div className="lf-sc" data-section={section} hidden={!!touched}>
-      {section === 'photos' ? <>{photosView}{afterPhotos}</> : modelView}
+      {section === 'photos' ? photosView : modelView}
       {/* 방문자용 3D 표시는 폼 칸이 있어 늘 그려 두고 3D 모델 구역에서만 보인다 */}
       <div hidden={section !== 'model' || !model} className="lf-sc__side">{modelSide}</div>
       {addPhotos}

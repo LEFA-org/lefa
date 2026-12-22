@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "react-router dev --port 3000",
+    "dev": "react-router dev --port 3000 --host",
     "build": "react-router build",
     "start": "NODE_ENV=production node server.mjs",
     "typecheck": "react-router typegen && tsc --noEmit"
