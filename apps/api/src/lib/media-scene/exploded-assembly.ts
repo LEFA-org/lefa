@@ -22,7 +22,8 @@ export function naturalExplodedSeconds(model: ModelInfo | null, fullBuild = fals
   const A = C.auto; const T = ASEQ_CONFIG.timing;
   if (!model || !model.instances.length) return A.assemblyBase + A.perGroup * 3;
   const o = orderParts(model);
-  const groups = Math.min(o.units.length, o.source === 'spatial' ? T.spatialGroups : T.groupMax);
+  // Exploded 모듈은 늘 층 순서(공간)로 모은다 (assembly-sequence/exploded) — 묶음 수도 공간 규칙
+  const groups = Math.min(model.instances.length, T.spatialGroups);
   const auto = clampSeconds(A.assemblyBase + A.perGroup * groups, A.assemblyMin, A.assemblyMax);
   if (!fullBuild) return auto;
   const parts = o.units.reduce((n, u) => n + u.length, 0);

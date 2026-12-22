@@ -26,6 +26,18 @@ export type PenetrationReport = {
   partsHit: number;
 };
 
+/** 줄인 상자 a(offset da)와 b(offset db)의 겹친 부피 */
+function overlapVol(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[]): number {
+  let v = 1; for (let k = 0; k < 3; k++) { const l = Math.min(w.shr[a * 6 + 3 + k]! + da[k]!, w.shr[b * 6 + 3 + k]! + db[k]!) - Math.max(w.shr[a * 6 + k]! + da[k]!, w.shr[b * 6 + k]! + db[k]!); if (l <= 0) return 0; v *= l; }
+  return v;
+}
+const ZERO = [0, 0, 0] as const;
+/** 최종 자리에서 겹친 쌍이 지금 그 겹침보다 더 겹친 부피 ÷ 작은 쪽 상자 부피 (0 이하 = 더 파고들지 않았다) */
+export function restExcess(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[] = ZERO): number {
+  const vol = (i: number) => (w.shr[i * 6 + 3]! - w.shr[i * 6]!) * (w.shr[i * 6 + 4]! - w.shr[i * 6 + 1]!) * (w.shr[i * 6 + 5]! - w.shr[i * 6 + 2]!);
+  return (overlapVol(w, a, b, da, db) - overlapVol(w, a, b, ZERO, ZERO)) / Math.max(1e-9, Math.min(vol(a), vol(b)));
+}
+
 const EMPTY: PenetrationReport = { checked: false, frames: 0, flightSamples: 0, pairs: 0, events: 0, floorParts: 0, floorEvents: 0, partsHit: 0, restPairs: 0, examples: [] };
 
 /** 장면의 조립을 모든 프레임(everyFrames 간격)에서 본다. scene = 모델 장면 하나 (조립 트랙들이 든 것) */
@@ -54,6 +66,7 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
     const st = modelStateAt(scene, model, f, fps).instances;
     const flying = (id: string) => { const s = st[id]; return !!s && s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) > C.seatMm; };
     // 놓인 것 = 상태가 없는(제자리) 부품 + 제자리에 보이는 부품 (흐리기 · 이미 도착한 것)
+    const offsetOf = (k: number): readonly number[] => st[model.instances[k]!.id]?.offset ?? ZERO;
     const placed = (k: number) => { const s = st[model.instances[k]!.id]; return !s || (s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) <= 1e-6 && !(opts.solidOnly && s.opacity !== undefined && s.opacity < 1)); };
     for (const id of Object.keys(st)) {
       if (!flying(id)) continue;
@@ -71,7 +84,8 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
           if (q === k || seen.has(q)) continue; seen.add(q);
           const p = q * 6;
           if (mn[0]! < w.shr[p + 3]! && mx[0]! > w.shr[p]! && mn[1]! < w.shr[p + 4]! && mx[1]! > w.shr[p + 1]! && mn[2]! < w.shr[p + 5]! && mx[2]! > w.shr[p + 2]! && placed(q)) {
-            if (overlapsAtRest(w, k, q)) { restPairs.add(`${k}:${q}`); continue; }
+            // 최종 자리에서 이미 겹친 쌍: 그 겹침보다 더 파고든 만큼(부피, 작은 쪽 상자 대비)이 restExcessFrac을 넘으면 관통이다 (예전에는 통째로 뺐다)
+            if (overlapsAtRest(w, k, q)) { restPairs.add(`${k}:${q}`); if (restExcess(w, k, q, s.offset, offsetOf(q)) <= C.verify.restExcessFrac) continue; }
             if (isHeld) { heldPairs.add(`${k}:${q}`); heldParts.add(k); continue; }
             events++; hit = true; if (!pairs.has(`${k}:${q}`) && examples.length < 40) examples.push({ part: k, other: q, frame: f, offset: [dx, dy, dz] });
             pairs.add(`${k}:${q}`);

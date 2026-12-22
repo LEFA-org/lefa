@@ -21,8 +21,8 @@ export const CAS_CONFIG = {
    * importance = 부품 점수의 가중치(처음 나오는 종류 · 큰 부품 · 서브모델의 끝) · minPartsToSplit = 그룹 부품이 이보다 적으면 모두 feature 없이 하나의 흐름
    */
   beats: { featuresPerGroup: 2, featureSeconds: 0.85, burstMinSeconds: 0.5, importance: { firstKind: 1, size: 0.8, submodelEnd: 0.9 }, minPartsToSplit: 4, fullBuildMinPartSeconds: 0.14 },
-  /** 부품 비행: 시작 거리(모델 대각선의 비율 — 자리 바로 위에서 짧게) · 곡선(오버슈트 없음) · 호 · 동시에 나는 부품 수 상한 */
-  flight: { feature: { distanceFit: 0.26, curve: 'expo-out' as const, bulge: 0.1 }, burst: { distanceFit: 0.16, curve: 'quint-out' as const }, maxMovingParts: 90 },
+  /** 부품 비행: 시작 거리(모델 대각선의 비율 — 자리 바로 위에서 짧게) · 곡선(오버슈트 없음) · 호 · 동시에 나는 부품 수 상한 · 부품 크기 배수 거리 */
+  flight: { feature: { distanceFit: 0.26, curve: 'expo-out' as const, bulge: 0.1 }, burst: { distanceFit: 0.16, curve: 'quint-out' as const }, maxMovingParts: 90, /** 부품마다 이동 거리 = 그 부품 상자 대각선 × reach (AnimationTrack.reach — 위 distanceFit · APPROACH_CONFIG.reach가 위쪽 끝) */ reach: 2.5 },
   /** 하이라이트: dim = 나머지 부품이 어두워지는 정도 · strength = 레벨별 세기 · lead = 비행 앞(초) · hold = 도착 뒤(초)에 부드럽게 오르내린다 */
   spotlight: { dim: 0.12, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.25, holdSeconds: 0.5 },
   /**

@@ -32,14 +32,33 @@ export function orderParts(model: ModelInfo): { units: Part[][]; source: Sequenc
   const steps = [...new Set(parts.map((p) => p.inst.step).filter((s): s is number => typeof s === 'number'))].sort((a, b) => a - b);
   if (steps.length >= 2) {
     const by = new Map<number, Part[]>(); for (const p of parts) if (typeof p.inst.step === 'number') (by.get(p.inst.step) ?? by.set(p.inst.step, []).get(p.inst.step)!).push(p);
-    return { units: steps.map((s) => by.get(s)!), source: 'build-step' };
+    return { units: steps.map((s) => structuralOrder(model, by.get(s)!)), source: 'build-step' }; // 단계 순서는 그대로, 한 단계 안은 아래 → 위 · 안쪽 → 바깥 (분해 자리에서 오는 부품이 아직 떠 있는 이웃을 가로지르지 않게)
   }
   const subs = new Map<number | null, Part[]>(); for (const p of parts) (subs.get(p.inst.submodel ?? null) ?? subs.set(p.inst.submodel ?? null, []).get(p.inst.submodel ?? null)!).push(p);
   if ([...subs.keys()].filter((k) => k !== null).length >= 2) {
-    const units = [...subs].map(([k, list]) => ({ k, list: list.sort(byPos) })).sort((a, b) => byPos(a.list[0]!, b.list[0]!) || (a.k ?? -1) - (b.k ?? -1));
+    const units = [...subs].map(([k, list]) => ({ k, list: structuralOrder(model, list) })).sort((a, b) => byPos(a.list[0]!, b.list[0]!) || (a.k ?? -1) - (b.k ?? -1));
     return { units: units.map((u) => u.list), source: 'submodel' };
   }
-  return { units: [...parts].sort(byPos).map((p) => [p]), source: 'spatial' };
+  return { units: structuralOrder(model, parts).map((p) => [p]), source: 'spatial' };
+}
+
+/**
+ * 단계 · 서브모델이 없는 모델의 조립 순서 = "속을 쌓아 가는" 순서 (2026-12-22 — 겉모습 순서가 아니다):
+ *  1) 아래에서 위로: 부품 상자 아래 면 높이를 플레이트 한 장(SPATIAL_ORDER.layerMm) 단위 층으로 — 아래층이 놓여야 위층을 받친다 (바닥에서 이어진 받침의 깊이를 높이로 어림한다)
+ *  2) 같은 층 안에서는 안쪽(모델 가운데에 가까운 것 — 코어 · 구조)이 먼저, 바깥 껍데기가 나중
+ *  3) 같으면 모델 순서. 상자를 모르면 부품 원점 높이 · 위치로 같은 규칙
+ * 보이는 순서(바깥에서 보이는 면부터)로 정렬하지 않는다
+ */
+export const SPATIAL_ORDER = { layerMm: 3.2 } as const;
+export function structuralOrder(model: ModelInfo, parts: readonly Part[]): Part[] {
+  const wb = worldBoxesOf(model); const b = model.bounds; const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;
+  const key = (p: Part): [number, number] => {
+    const o = p.idx * 6;
+    if (wb && !Number.isNaN(wb.box[o]!)) return [Math.round(wb.box[o + 1]! / SPATIAL_ORDER.layerMm), Math.hypot((wb.box[o]! + wb.box[o + 3]!) / 2 - cx, (wb.box[o + 2]! + wb.box[o + 5]!) / 2 - cz)];
+    return p.pos ? [Math.round(p.pos[1] / SPATIAL_ORDER.layerMm), Math.hypot(p.pos[0] - cx, p.pos[2] - cz)] : [Infinity, 0];
+  };
+  const keys = new Map(parts.map((p) => [p, key(p)] as const));
+  return [...parts].sort((x, y) => { const a = keys.get(x)!, c = keys.get(y)!; return (a[0] === c[0] ? 0 : a[0] - c[0]) || a[1] - c[1] || x.idx - y.idx; });
 }
 
 /** 이웃한 단위를 n개 그룹으로 (부품 수가 비슷하게, 단위는 쪼개지 않는다) */
@@ -183,7 +202,7 @@ export function sequentialPlan(o: SequenceInput): AssemblySequence {
     tracks.push(createAnimationTrack({
       id: `${o.idPrefix}-b${tracks.length + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, distanceFit: F.distanceFit, order: ordered.source === 'build-step' ? 'build-step' : 'bottom-up',
       easing: 'ease-out', curve: F.curve, ...(feature ? { path: { kind: 'arc' as const, bulge: C.flight.feature.bulge } } : {}), spinDeg: 0, seed: o.seed, targetIds: idsOf(list), startFrame: start, durationFrames: Math.max(1, dur),
-      maxMovingParts: kind === 'run' ? 3 : C.flight.maxMovingParts, spotlight: spot(),
+      maxMovingParts: kind === 'run' ? 3 : C.flight.maxMovingParts, reach: C.flight.reach, ...(o.spotlight ? { spotlight: spot() } : {}), // 하이라이트는 사람이 고를 때만 (기본 꺼짐 — 조립 중 부품이 밝아지는 것은 2026-12-22 주인이 문제로 짚었다)
     }));
     beats.push({ kind, ids: idsOf(list), group: gi, startFrame: start, durationFrames: Math.max(1, dur) });
   };

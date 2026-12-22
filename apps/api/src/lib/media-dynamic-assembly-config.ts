@@ -13,12 +13,17 @@ export type DynamicWhen = { minParts?: number; minSubmodels?: number; maxSubmode
 export type DynamicSlot = { id: 'opening' | 'middle' | 'finale'; prefer: { kind: string; when?: DynamicWhen }[]; fallback: string; share: number; minSeconds: number; /** 이 구간에 걸 설정 (SequenceSettings 중 걸러져 쓰인다) */ settings?: Record<string, unknown> };
 
 export const DYA_CONFIG = {
-  /** 구간 목록 (순서대로 조립). 레지스트리에 없는 종류 · 조건이 안 맞는 종류는 건너뛴다 — 새 시퀀스 모듈이 등록되면 앞쪽 prefer부터 자동으로 쓰인다 */
+  /**
+   * 구간 목록 (순서대로 조립). 레지스트리에 없는 종류 · 조건이 안 맞는 종류는 건너뛴다.
+   * 2026-12-22 (주인): 다이내믹 조립은 "겉모습에 맞춘 조립"이 아니라 "속을 쌓아 가는 조립"이다 — 구간 순서는 늘 조립 순서(실제 단계 → 서브모델 → 아래에서 위 · 안쪽에서 바깥, sequential structuralOrder) 그대로이고,
+   * 구간마다 그 순서를 지키는 모듈만 쓴다: 단계가 있으면 Sequential(단계 순서) · 단계가 없으면 Layer(아래층부터, 층 안은 안쪽부터).
+   * 겉모습 · 퍼짐이 정하는 모듈(Exploded · Wave · Directional)과 모델 밖에서 덩어리를 지어 날려 오는 Submodel(덩어리가 화면 밖까지 퍼졌다)은 쓰지 않는다. 하이라이트(부품이 밝아진다)도 걸지 않는다
+   */
   slots: [
-    { id: 'opening', share: 0.4, minSeconds: 3, fallback: 'sequential', prefer: [{ kind: 'exploded', when: { minParts: 6 } }, { kind: 'wave', when: { minParts: 6 } }] },
-    { id: 'middle', share: 0.4, minSeconds: 3, fallback: 'sequential', prefer: [{ kind: 'submodel', when: { minSubmodels: 2 } }, { kind: 'layer', when: { minLayers: 3 } }, { kind: 'directional', when: { minParts: 6 } }] },
-    // 끝: 마지막 큰 부품을 느리게 · 크게 (순서 그대로의 마지막 몇 개). 같은 시퀀스(Sequential)의 하이라이트가 가장 중요한 부품을 따로 띄운다
-    { id: 'finale', share: 0.2, minSeconds: 2.4, fallback: 'sequential', prefer: [{ kind: 'sequential' }], settings: { spotlight: 'strong' } },
+    { id: 'opening', share: 0.4, minSeconds: 3, fallback: 'sequential', prefer: [{ kind: 'sequential', when: { hasSteps: true } }, { kind: 'layer', when: { hasSteps: false, minLayers: 3 } }] },
+    { id: 'middle', share: 0.4, minSeconds: 3, fallback: 'sequential', prefer: [{ kind: 'sequential', when: { hasSteps: true } }, { kind: 'layer', when: { hasSteps: false, minLayers: 3 } }] },
+    // 끝: 순서 그대로의 마지막 몇 개 부품을 느리게 (Sequential — 하이라이트 없이)
+    { id: 'finale', share: 0.2, minSeconds: 2.4, fallback: 'sequential', prefer: [{ kind: 'sequential' }] },
   ] satisfies DynamicSlot[],
   /** 구간 수 줄이기: 조립할 부품이 (구간 수 × minPartsPerSlot)보다 적거나 시간이 모자라면 dropOrder의 앞에서부터 구간을 뺀다 (구간이 하나면 시퀀스 하나로 이어진다 — finale의 하이라이트는 걸지 않는다) */
   minPartsPerSlot: 3, dropOrder: ['middle', 'opening'] as const,

@@ -4,6 +4,7 @@
 // Hook이 따로 장면인 까닭: 조립 트랙은 시작 전의 부품을 가려서(evaluate) 같은 장면에서는 완성 모델이 보일 수 없다.
 // 새 스키마 필드 없음: 기존 explode · assemble · keyframes(visible) 트랙에 S7의 선택 필드(curve · path · speedVar · maxMovingParts)만 쓴다. 속도 리듬은 트랙 여러 개의 시작 · 길이로 만든다 (아래 buildTracks).
 // 부품 순서는 연출용이다 — 실제 조립 단계(build-step)를 쓰지 않는다 (그건 Build Story의 몫). 그래서 evaluate의 orderSource는 늘 bottom-up · seeded이고 점검이 "연출용 순서"라고 알린다.
+import { APPROACH_CONFIG } from '../media-approach-config';
 import { BUILD_CONFIG as C, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BUILD_VARIANTS, type BuildVariant } from '../media-build-config';
 import { DIRECTION_CONFIG, ENDING_CONFIG } from '../media-direction-config';
 import { FEEL_SLUGS, type FeelSlug } from '../media-template-v3-config';
@@ -136,7 +137,7 @@ export function buildTracks(model: ModelInfo | null | undefined, variantIn: unkn
   const tracks: AnimationTrack[] = [];
   const mk = (id: string, p: Partial<AnimationTrack> & Pick<AnimationTrack, 'kind' | 'durationFrames'>) => createAnimationTrack({ id: `${idPrefix}-${id}`, seed, ...p });
   const order = model && model.instances.length && model.instances.length <= C.maxTargetIds ? buildOrder(model, variant, seed) : null;
-  const common = { kind: 'assemble' as const, unit: 'part' as const, direction: V.direction, distanceStuds: 400, distanceFit: V.distanceFit, order: variant === 'magnetic' ? ('seeded' as const) : ('bottom-up' as const), easing: 'ease-out' as const, spinDeg: 0 };
+  const common = { kind: 'assemble' as const, unit: 'part' as const, direction: V.direction, distanceStuds: 400, distanceFit: V.distanceFit, reach: APPROACH_CONFIG.reach.showcase, order: variant === 'magnetic' ? ('seeded' as const) : ('bottom-up' as const), easing: 'ease-out' as const, spinDeg: 0 };
   const path = mf.path ?? (V.bulge ? { kind: 'arc' as const, bulge: V.bulge } : undefined);
   if (!order) {
     // 단순: 모델 전체를 장면 처음부터 끝까지 한 번에 (부품이 아주 많거나 모델 정보가 없을 때)
