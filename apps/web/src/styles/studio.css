@@ -309,9 +309,6 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-term { display: inline-flex; align-items: center; gap: 4px; }
 .lf-term__tip { display: inline-flex; color: var(--color-text-tertiary); cursor: help; border-radius: 99px; }
 .lf-term__tip:hover, .lf-term__tip:focus-visible { color: var(--color-text-primary); }
-.lf-tour { text-align: left; }
-.lf-tour p { margin: 0; color: var(--color-text-secondary); line-height: 1.55; }
-.lf-tour__icon { display: inline-flex; width: 56px; height: 56px; align-items: center; justify-content: center; border-radius: 16px; background: var(--color-bg-surface-2); color: var(--color-text-primary); }
 button.lf-studio__footlink { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; font-size: 14px; }
 .lf-gs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .lf-gs-list li { display: flex; align-items: center; gap: 8px; }

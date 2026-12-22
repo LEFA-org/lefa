@@ -166,6 +166,11 @@ describe.skipIf(!url)('viewer: default view, unmatched parts, reply pins', () =>
     expect(page.pins.map((x: { commentId: string }) => x.commentId)).toEqual(expect.arrayContaining([fromPost.id, legacy.id]));
     expect(page.comments.some((th: { annotation: unknown }) => th.annotation)).toBe(false);
     expect(page.modelPins).toBeGreaterThanOrEqual(2);
+    // 사진이 없는 제작 기록(progress)도 글 화면으로 열린다 — 3D 화면은 ?mode=3d로 열 때만
+    expect(page.p.kind).toBe('progress');
+    expect(page.p.media).toHaveLength(0);
+    expect(page.mode).toBe('photos');
+    expect((await load('post', `/posts/${post!.id}`, { id: post!.id }, null, { mode: '3d' })).mode).toBe('3d');
     const thread = page.modelThreads.find((th: { id: string }) => th.id === fromPost.id);
     expect(thread.annotation.originPostId).toBe(post!.id);
     // 프로젝트 화면에서도 같은 3D 댓글이 보인다

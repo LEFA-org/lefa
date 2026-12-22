@@ -24,10 +24,8 @@ export const planSavings: Catalog = {
   'Applied to my purchase list': '自分の購入リストに適用しました',
   'Undo|savings': '元に戻す',
   'Back to the original conditions': '元の条件に戻す',
-  'See all · {n}|savings': 'すべて見る · {n}',
   'Changes only affect your purchase list. The 3D file and the public work stay as they are.': '変更は自分の購入リストにのみ反映されます。3Dファイルと公開作品はそのままです。',
   'Extra cost': '追加費用',
-  'Counted with your other changes, so the amounts may not add up.': '他の変更も合わせた金額のため、合計と一致しないことがあります。',
   'Based on an earlier plan. Plan again, then apply.': '以前のプランに基づいています。もう一度プランを作成してから適用してください。',
   'The changes you approved no longer match this plan. You can go back to the original conditions.': '承認した変更が現在のプランと合わなくなりました。元の条件に戻せます。',
   'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.': 'Lefaがパーツカタログから見つけた提案です。下で行ごとに承認するまで、何も変わりません。Wanted Listとモデルのパーツリストはそのままです。',
@@ -40,7 +38,6 @@ export const planSavings: Catalog = {
   'Closing this brings back the earlier camera and scroll position.': '閉じると、元のカメラとスクロール位置に戻ります。',
   'What changes|savings': '変更内容',
   'Quantity|savings': '数量',
-  'Available after you apply it.': '適用した後に使えます。',
   'If 3D can’t be shown, only the list of parts to change is shown and bulk colour or mould changes are blocked.': '3Dを表示できない場合は、変更する部品の一覧だけを表示し、色・金型の一括適用はできません。',
   'This list isn’t linked to a 3D model, so there is nothing to show here.': 'このリストは3Dモデルにつながっていないため、ここに表示するものはありません。',
 };

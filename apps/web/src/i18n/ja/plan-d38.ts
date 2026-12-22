@@ -10,7 +10,6 @@ export const planD38: Catalog = {
   'Quantities are for the whole work.': '手持ちの部品を引かない全体の数量です。',
   'Parts to buy': '買う部品',
   'To buy': '買う数',
-  'Show {n} more kinds': 'さらに{n}種類を表示',
   'Shipping, fees and tax are not included.': '送料・手数料・税は含みません。',
   'Parts I still need to buy': 'これから買う部品',
   'Parts price': '部品代の目安',

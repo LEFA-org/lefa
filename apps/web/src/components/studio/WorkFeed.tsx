@@ -96,7 +96,7 @@ export function WorkFeed({ workId, active, filter, onFilter, onOpenPhoto, onAddP
         </div>
         {total > 0 && (
           <div className="lf-wf__actions">
-            <LinkButton href={write} variant="primary" size="sm">{t('Write a build log entry')}</LinkButton>
+            <LinkButton href={write} variant="primary" size="sm" data-tutorial="write-log">{t('Write a build log entry')}</LinkButton>
             <Button variant="secondary" size="sm" onClick={onAddPhotos}>{t('Add photos')}</Button>
           </div>
         )}
@@ -126,7 +126,7 @@ export function WorkFeed({ workId, active, filter, onFilter, onOpenPhoto, onAddP
           <h3 className="lf-wf__emptytitle">{t('Nothing here yet')}</h3>
           <p className="lf-caption">{t('Add photos, or write a build log entry for this work. They show up here, newest first.')}</p>
           <div className="lf-wf__emptyactions">
-            <LinkButton href={write} variant="primary">{t('Write a build log entry')}</LinkButton>
+            <LinkButton href={write} variant="primary" data-tutorial="write-log">{t('Write a build log entry')}</LinkButton>
             <Button variant="secondary" onClick={onAddPhotos}>{t('Add photos')}</Button>
           </div>
         </div>

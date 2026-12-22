@@ -185,6 +185,38 @@ describe.skipIf(!url)('build: step parts, progress per revision, step images', (
     expect((await load('project', `/projects/${proj}`, { id: proj }, fan, { tab: 'instructions', step: '1' })).data.build.images).toEqual({});
   });
 
+  it('the Instructions tab, the overview entry and build mode appear only when the model has two or more steps; a direct address falls back to Overview', async () => {
+    const one = await makeProject('One Step', 'published');
+    const oneRev = await revision(one, 1, { ...FIXTURE, instances: FIXTURE.instances.map((i) => ({ ...i, step: 1 })) });
+    await db.update(t.projects).set({ currentRevisionId: oneRev }).where(o.eq(t.projects.id, one));
+    const page = async (id: string, q: Record<string, string> = {}) => (await load('project', `/projects/${id}`, { id }, null, q)).data;
+    const names = (d: { tabs: string[][] }) => d.tabs.map((x) => x[0]);
+    // 단계 1개: 탭 없음 · "N steps" 요약 없음 · 직접 주소는 오류 없이 개요로 · 조립 모드는 돌려보낸다
+    const single = await page(one, { tab: 'instructions' });
+    expect(names(single)).not.toContain('instructions');
+    expect(single.specs.steps).toBeNull();
+    expect(single.tab).toBe('overview');
+    expect((await load('project-build', `/projects/${one}/build`, { id: one }, null, {})).redirect).toBe(`/projects/${one}?tab=instructions`);
+    // 단계 3개(1 · 2 · 5): 탭 있음
+    const many = await page(proj, { tab: 'instructions' });
+    expect(names(many)).toContain('instructions');
+    expect(many.specs.steps).toBe(3);
+    expect(many.tab).toBe('instructions');
+  });
+
+  it('the parts-tab Build Ready summary and the post page work card count steps only from two up', async () => {
+    const one = await makeProject('One Step Ready', 'published');
+    const oneRev = await revision(one, 1, { ...FIXTURE, instances: FIXTURE.instances.map((i) => ({ ...i, step: 1 })) });
+    await db.update(t.projects).set({ currentRevisionId: oneRev }).where(o.eq(t.projects.id, one));
+    const [onePost] = await db.insert(t.posts).values({ authorId: who.owner.id, kind: 'progress', body: 'one step', visibility: 'public', projectId: one, revisionId: oneRev }).returning();
+    const [manyPost] = await db.insert(t.posts).values({ authorId: who.owner.id, kind: 'progress', body: 'three steps', visibility: 'public', projectId: proj, revisionId: v2 }).returning();
+    const ready = async (id: string) => (await load('project', `/projects/${id}`, { id }, who.fan, { tab: 'parts' })).data.partsTab.ready.instructions.steps;
+    expect(await ready(one)).toBe(0);
+    expect(await ready(proj)).toBe(3);
+    expect((await load('post', `/posts/${onePost!.id}`, { id: onePost!.id }, null)).data.steps).toBe(0);
+    expect((await load('post', `/posts/${manyPost!.id}`, { id: manyPost!.id }, null)).data.steps).toBeGreaterThanOrEqual(2); // 이 모델의 단계 번호는 1 · 2 · 5 (post 쪽은 마지막 번호를 센다)
+  });
+
   it('a person’s progress goes with their account', async () => {
     const gone = await person('gone');
     await rpc('build', 'saveBuildProgress', [v2, 2], gone);

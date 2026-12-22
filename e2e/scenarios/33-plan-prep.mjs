@@ -97,7 +97,6 @@ export default {
     expect(/Made from \d+ lines?/.test(estText) && /left out/.test(estText), `the plan does not say what it was made from:\n${estText}`);
     // 재고를 본 때. "단종"이라고 말하지 않는다
     const buys = p.getByTestId('plan-table');
-    if (await p.getByTestId('plan-more').count()) await p.getByTestId('plan-more').click();
     // 재고를 본 때는 줄을 펼치면 나온다 (표에는 열 하나를 더하지 않는다)
     await buys.locator('.lf-pl__tog').first().click();
     expect(await buys.getByText(/stock as of /).count() > 0, 'no line says when its stock was seen');
