@@ -277,7 +277,7 @@ export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
   const inner = a.reach !== undefined || !!a.start; const rad = (x: { center?: Vec3 | null }) => (x.center ? Math.hypot(x.center[0] - mc[0]!, x.center[2] - mc[2]!) : 0);
   const wbo = inner ? worldBoxesOf(model) : null; const idxOf = inner ? instanceIndex(model) : null;
   const bottomOf = (id: string, fallback: number) => { const k = idxOf?.get(id); return wbo && k !== undefined && !Number.isNaN(wbo.box[k * 6]!) ? wbo.box[k * 6 + 1]! : fallback; };
-  if (inner) for (const u of units) u.low = Math.min(...u.ids.map((id) => bottomOf(id, u.low)));
+  if (inner) for (const u of units) { let lo = Infinity; for (const id of u.ids) lo = Math.min(lo, bottomOf(id, u.low)); u.low = lo; } // 반복문 — 단위 하나가 수십만 부품이어도 인자 펼치기의 스택 한도에 안 걸린다
   const band = (low: number) => (inner ? Math.round(low / APPROACH_CONFIG.order.layerMm) : low);
   const byOrder = (x: { key: string; step: number; low: number; center?: Vec3 | null }, y: { key: string; step: number; low: number; center?: Vec3 | null }) =>
     (source === 'build-step' ? x.step - y.step : source === 'bottom-up' ? band(x.low) - band(y.low) : 0) || (grouped && source === 'build-step' ? band(x.low) - band(y.low) : 0)

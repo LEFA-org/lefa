@@ -137,4 +137,12 @@ describe('assembly order cache: the plan follows reach · start, so preview and 
     expect(b).not.toBe(a);
     expect(b).toBe(order(ginger({ steps: 'zero' }), plain)); expect(a).toBe(order(ginger({ steps: 'zero' }), withReach));
   });
+  it('same model object: a track with an exploded start (start, no reach) and the same track without it get their own orders', () => {
+    const m = ginger({ steps: 'zero' }); const base = createAnimationTrack({ id: 'b', kind: 'assemble', durationFrames: 300, order: 'bottom-up', unit: 'part', direction: 'above', distanceStuds: 10, easing: 'ease-out' });
+    const started: AnimationTrack = { ...base, start: { kind: 'explode' } }; const plain: AnimationTrack = { ...base };
+    const order = (mm: ModelInfo, t: AnimationTrack) => planFor(mm, t).units.map((u) => u.key).join(',');
+    const a = order(m, started); const b = order(m, plain); // 같은 모델 객체 — 캐시가 start를 모르면 b가 a를 그대로 받는다
+    expect(b).not.toBe(a);
+    expect(b).toBe(order(ginger({ steps: 'zero' }), plain)); expect(a).toBe(order(ginger({ steps: 'zero' }), started));
+  });
 });

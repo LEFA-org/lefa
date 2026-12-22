@@ -32,14 +32,13 @@ export const APPROACH_CONFIG = {
    * popAt = 그보다 짧으면 비행 진행(0 = 출발, 1 = 도착)이 이 값에 닿을 때 제자리에 불투명하게 나타난다 (뚫고 들어가지도, 비치지도 않는다). 1 = 도착 순간 — 더 일찍 나타나면 길 계산이 아직 없다고 본 부품이 길을 막는다
    */
   inplace: { blockedMm: 3, minSlideMm: 3, popAt: 1 },
-  /**
-   * 부품마다 짧은 비행 거리 (AnimationTrack.reach가 있는 트랙만 — 조립 시퀀스 모듈 · 쇼케이스 Build): 부품 하나의 이동 거리 = min(트랙 거리, maxDiagFrac × 모델 대각선, max(minMm, reach × 그 부품 상자 대각선)).
-   * "넓게 퍼져서 조립"(2026-12-22 주인 지적)을 막는 값 — 부품은 자리 바로 곁에서 짧게 들어온다. TBD
-   */
-  /** 속을 쌓는 순서의 층 두께(mm): 부품 상자 아래 면 높이를 이 단위로 묶어 아래층 → 위층, 같은 층은 안쪽 먼저 (플레이트 한 장 3.2mm). 조립 시퀀스 모듈(structuralOrder)과 평가(planFor)가 같이 쓴다. TBD */
+  /** 속을 쌓는 순서의 층 두께(mm): 부품 상자 아래 면 높이를 이 단위로 묶어 아래층 → 위층, 같은 층은 안쪽 먼저 (플레이트 한 장 3.2mm). 조립 시퀀스 모듈(structuralOrder)과 평가(planFor — reach · start 트랙)가 같이 쓴다. TBD */
   order: { layerMm: 3.2 },
-  /** 부품마다 짧게 (AnimationTrack.reach가 있는 트랙): 부품 이동 거리 = min(트랙 거리, maxDiagFrac × 모델 대각선, max(minMm, reach × 부품 상자 대각선)).
-   *  그래서 조립 시퀀스 설정의 Distance(distanceFit, 0~1)를 키워도 실제 거리는 모델 대각선의 0.2 · 부품 크기의 2.5배에서 멈춘다 — 의도(넓게 퍼지지 않게, 2026-12-22). Distance가 이 상한을 넘게 할지는 사람이 정한다. TBD */
+  /**
+   * 부품마다 짧은 비행 거리 (AnimationTrack.reach가 있는 트랙만 — 조립 시퀀스 모듈 · 쇼케이스 Build · Satisfying Build): 부품 하나의 이동 거리 = min(트랙 거리, maxDiagFrac × 모델 대각선, max(minMm, reach × 그 부품 상자 대각선)).
+   * "넓게 퍼져서 조립"(2026-12-22 주인 지적)을 막는 값 — 부품은 자리 바로 곁에서 짧게 들어온다. 그래서 조립 시퀀스 설정의 Distance(distanceFit, 0~1)를 키워도
+   * 실제 거리는 모델 대각선의 maxDiagFrac · 부품 크기의 reach배에서 멈춘다 (의도 — Distance가 이 상한을 넘게 할지는 사람이 정한다). 모두 TBD
+   */
   reach: { minMm: 8, maxDiagFrac: 0.2, /** 쇼케이스 Build · Satisfying Build 조립 트랙의 reach (부품 상자 대각선의 배수) */ showcase: 2.5, /** 분해 자리에서 오는 길이 막힌 부품(loose)이 대신 짧게 들어오는 거리 (부품 상자 대각선의 배수) */ loose: 2.5 },
   /** 검증기(findPenetrations)가 비행을 표본으로 보는 간격 (프레임) — 1 = 모든 프레임 */
   verify: { everyFrames: 1, /** 최종 자리에서 이미 상자가 겹친 쌍(곡면 · 경사)도 날아오는 동안 그 겹침보다 더 파고들면 관통으로 센다: 더 겹친 부피 ÷ 작은 쪽 상자 부피가 이 값을 넘을 때 (TBD) */ restExcessFrac: 0.05 },

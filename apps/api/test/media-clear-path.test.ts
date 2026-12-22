@@ -270,21 +270,37 @@ describe('clear path: the Gingerbread House sample (1461 parts) — before / aft
       expect(r.after.floor).toBe(0);
     });
   }
+  it('Exploded / Dynamic Assembly: boxes may reorder parts (box-bottom layers) but never move the slot times — per track [frame, count] is the same with or without boxes', () => {
+    for (const slug of ['exploded-assembly', 'dynamic-assembly']) {
+      const sBox = template(slug, {}, GINGER); const sNo = template(slug, {}, GINGER_NO_BOX);
+      const tracks = sBox.scenes.flatMap((x) => x.animationTracks.filter((t) => t.kind === 'assemble'));
+      if (slug === 'exploded-assembly') expect(tracks.some((t) => t.start)).toBe(true);
+      const varied = new Set(tracks.filter((t) => t.speedVar).map((t) => t.id));
+      const slots = (ev: ReturnType<typeof arrivalFrames>) => { const m = new Map<string, [number, number][]>(); for (const e of ev) { const l = m.get(e.trackId) ?? []; l.push([e.frame, e.count]); m.set(e.trackId, l); }
+        return Object.fromEntries([...m].sort().map(([k, l]) => [k, varied.has(k) ? [l.reduce((q, x) => q + x[1], 0), Math.max(...l.map((x) => x[0]))] : l.sort((x, y) => x[0] - y[0] || x[1] - y[1])])); };
+      const aBox = arrivalFrames(sBox, { models: { m: GINGER } }); expect(aBox.length).toBeGreaterThan(0);
+      expect(slots(arrivalFrames(sBox, { models: { m: GINGER_NO_BOX } })), slug).toEqual(slots(aBox));
+      expect(slots(arrivalFrames(sNo, { models: { m: GINGER_NO_BOX } })), slug).toEqual(slots(aBox));
+    }
+  });
   it('without boxes the same templates evaluate exactly as with approach "free" (old behaviour), and arrival frames never change', () => {
     for (const [slug, , extra] of cases) {
       // reach 트랙(2026-12-22 조립 근본 수정)은 부품 상자가 거리와 층 순서(상자 아래 면 3.2mm 층 — 도착 프레임)도 정한다: 견줄 때는 둘 다 reach를 뺀 예전 트랙으로 — 그 트랙에서는 상자가 바꾸는 것이 길뿐이다
       const noReach = (x: Scene): Scene => ({ ...x, animationTracks: x.animationTracks.map((a) => { const { reach: _r, ...rest } = a; void _r; return rest; }) });
       const plain = (p: ProjectSnapshot): ProjectSnapshot => ({ ...p, scenes: p.scenes.map(noReach) });
       const sNoR = template(slug, extra, GINGER_NO_BOX); const sBoxR = template(slug, extra, GINGER); const sNo = plain(sNoR); const sBox = plain(sBoxR);
-      // 분해 자리에서 모이는 트랙(start)도 상자 아래 면 층으로 순서를 정한다: 그 트랙은 트랙마다 도착한 부품 수만 견준다 (순서 · 프레임은 상자에 따라 다르다)
-      const startTracks = new Set(sBox.scenes.flatMap((x) => x.animationTracks.filter((a) => a.start).map((a) => a.id)));
-      const keep = (ev: ReturnType<typeof arrivalFrames>) => ev.filter((e) => !startTracks.has(e.trackId));
-      const perTrack = (ev: ReturnType<typeof arrivalFrames>) => { const m = new Map<string, number>(); for (const e of ev) if (startTracks.has(e.trackId)) m.set(e.trackId, (m.get(e.trackId) ?? 0) + e.count); return Object.fromEntries([...m].sort()); };
-      const aBox = arrivalFrames(sBox, { models: { m: GINGER } }), aBoxNo = arrivalFrames(sBox, { models: { m: GINGER_NO_BOX } }), aNo = arrivalFrames(sNo, { models: { m: GINGER_NO_BOX } });
-      expect(keep(aBox)).toEqual(keep(aBoxNo)); expect(perTrack(aBox)).toEqual(perTrack(aBoxNo));
-      // 상자 없는 모델로 만든 프로젝트: 템플릿이 만들 때 쓰는 조립 순서(reach — 상자 아래 면 층)가 달라 장면 내용이 다를 수 있다 — 트랙마다 도착한 부품 수와 마지막 도착 프레임만 같으면 된다
-      const sums = (ev: ReturnType<typeof arrivalFrames>) => { const m = new Map<string, [number, number]>(); for (const e of ev) { const v = m.get(e.trackId) ?? [0, 0]; m.set(e.trackId, [v[0] + e.count, Math.max(v[1], e.frame)]); } return Object.fromEntries([...m].sort()); };
-      expect(sums(aNo)).toEqual(sums(aBox));
+      // 분해 자리에서 모이는 트랙(start) · reach 트랙은 상자 아래 면 층으로 부품 순서를 정한다 — 그래도 슬롯 시각은 부품 순서와 상관없다:
+      // 트랙마다 [도착 프레임, 그 프레임에 놓인 부품 수] 목록(부품 id 없이)은 상자가 있든 없든 같아야 한다 (상자가 start 트랙 도착 시각을 바꾸는 회귀를 잡는다)
+      // 예외: 속도 차이(speedVar) 트랙은 부품 무게 · 부품 키마다 비행 시간이 달라 시각이 순서를 따라간다 — 그 트랙은 도착한 부품 수와 마지막 도착 프레임만 견준다
+      const varied = new Set(sBoxR.scenes.flatMap((x) => x.animationTracks.filter((t) => t.speedVar).map((t) => t.id)));
+      const slots = (ev: ReturnType<typeof arrivalFrames>) => { const m = new Map<string, [number, number][]>(); for (const e of ev) { const l = m.get(e.trackId) ?? []; l.push([e.frame, e.count]); m.set(e.trackId, l); }
+        return Object.fromEntries([...m].sort().map(([k, l]) => [k, varied.has(k) ? [l.reduce((s, x) => s + x[1], 0), Math.max(...l.map((x) => x[0]))] : l.sort((x, y) => x[0] - y[0] || x[1] - y[1])])); };
+      expect([...varied].some((id) => sBoxR.scenes.some((x) => x.animationTracks.some((t) => t.id === id && t.start)))).toBe(false); // start 트랙은 늘 시각까지 견준다
+      for (const [withBoxes, noBoxes] of [[sBox, sNo], [sBoxR, sNoR]] as const) {
+        const aBox = arrivalFrames(withBoxes, { models: { m: GINGER } });
+        expect(slots(aBox)).toEqual(slots(arrivalFrames(withBoxes, { models: { m: GINGER_NO_BOX } })));
+        expect(slots(arrivalFrames(noBoxes, { models: { m: GINGER_NO_BOX } }))).toEqual(slots(aBox));
+      }
       // 장면 안 한 프레임을 골라 비교
       const sc = assembling(sBox)[0]!; const f = sc.startFrame + Math.floor(sc.durationFrames * 0.45);
       const freed = { ...sBox, scenes: sBox.scenes.map((x) => (x.id === sc.id ? noReach(free(x)) : x)) };
