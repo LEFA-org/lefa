@@ -63,8 +63,8 @@ export default {
       if (list.length) bad.push(`${label}: targets under ${min}px: ${list.map((x) => `“${x.s}” ${x.w}×${x.h}`).join(', ')}`);
     };
     const noTour = async (page) => {
-      const w = page.getByRole('dialog', { name: 'Welcome to Studio' });
-      if (await w.isVisible().catch(() => false)) { await w.getByRole('button', { name: 'Skip tour' }).click(); await w.waitFor({ state: 'detached' }); }
+      const w = page.getByRole('dialog', { name: 'Studio tutorial' });
+      if (await w.isVisible().catch(() => false)) { await w.getByRole('button', { name: 'Stop tutorial' }).click(); await w.waitFor({ state: 'detached' }); }
     };
     const feedTab = (page, id, query = '') => page.goto(`${base}/studio/projects/${id}?tab=feed${query}`, { waitUntil: 'networkidle' }).then(() => noTour(page)).then(() => page.getByTestId('work-feed').waitFor());
     const TIMELINE = 'Photos, build log entries and posts';

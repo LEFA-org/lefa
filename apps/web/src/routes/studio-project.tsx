@@ -43,6 +43,7 @@ import { Term } from '@/components/studio/Term';
 import { apiClientLoader } from '@/lib/api';
 import { studioTitle } from '@/lib/meta';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
+import { tutorialActive } from '@/lib/tutorial-state';
 import { Tag } from '@/ui';
 import { viewerRef } from '@api/lib/view';
 import { sendMediaEvent } from '@/lib/events';
@@ -105,7 +106,7 @@ export default function EditProject() {
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode;
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
   const [touring, setTouring] = useState(false);
-  useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tour && !tutorialActive()) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps // Studio 튜토리얼 중에는 이 둘러보기가 위에 겹치지 않는다
   const tourSteps: TourStep[] = [
     { target: '#se-tab-overview', title: t('Overview'), body: t('The basics: title, description, tags and instructions.') },
     { target: '#se-tab-photos', title: t('Photos'), body: t('Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.') },
@@ -359,7 +360,7 @@ export default function EditProject() {
   );
 
   return (
-    <div key={`${p.id}:${gen}`} className="lf-se" onInput={touch} onChange={touch}>
+    <div key={`${p.id}:${gen}`} className="lf-se" data-status={p.status} onInput={touch} onChange={touch}>
       <RefreshWhile active={busy} ms={3000} />
       <SpotlightTour open={touring} steps={tourSteps} label={t('Work editor tour')} onClose={() => { setTouring(false); void dismissHint('work_tour'); }} />
       <form id={FORM} ref={form} onSubmit={(e) => { e.preventDefault(); saveAll(); }} hidden />

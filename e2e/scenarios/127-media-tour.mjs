@@ -251,10 +251,10 @@ export default {
     await f.getByText('I agree to the Terms').click(); await f.click('button[type=submit]'); await finishWelcome(f); await f.waitForURL(/\/explore/);
     await f.goto(`${base}/studio/media/new`); await toSource(h1(f)); await hydrated(f);
     if (auto) {
-      const studio = f.getByRole('dialog', { name: 'Welcome to Studio' });
+      const studio = f.getByRole('dialog', { name: 'Studio tutorial' });
       await studio.waitFor({ timeout: 10000 });
       expect(!(await tour(f).count()), 'the New project tour opened on top of the Studio welcome');
-      await studio.getByRole('button', { name: 'Skip tour' }).click(); await studio.waitFor({ state: 'detached' });
+      await studio.getByRole('button', { name: 'Stop tutorial' }).click(); await studio.waitFor({ state: 'detached' });
       await f.goto(`${base}/studio/media/new`); await toSource(h1(f)); await hydrated(f);
       await tour(f).waitFor({ timeout: 20000 }); // Studio 둘러보기를 본 뒤에 연다
     } else {

@@ -22,3 +22,14 @@
   .lf-spot[data-tone] .lf-spot__foot .ult-button { min-height: 48px; min-width: 48px; }
   .lf-spot[data-tone] .lf-spot__card[data-at="top"] { top: var(--spot-top, 100px) !important; bottom: auto !important; }
 }
+/* 따라 하는 튜토리얼 (interactive): 뒤의 화면을 누를 수 있다. 어둡게만 가리고, 눌리는 것은 카드뿐. 대상을 못 찾으면 카드를 가운데에 */
+.lf-spot[data-interactive] { pointer-events: none; }
+.lf-spot[data-interactive] .lf-spot__shield { display: none; }
+.lf-spot[data-interactive] .lf-spot__card { pointer-events: auto; }
+@media (min-width: 640px) {
+  .lf-spot__card[data-center] { left: 50% !important; top: 50% !important; bottom: auto !important; transform: translate(-50%, -50%); }
+}
+/* 휴대폰: 카드가 화면 아래에 붙으니, 튜토리얼 중에는 Studio 화면 맨 아래에 카드만큼 여백을 둬 마지막 단추(작품 만들기 등)가 카드에 가리지 않고 스크롤로 올라온다 */
+@media (max-width: 639px) {
+  body:has(.lf-spot[data-interactive]) .lf-studio__main { padding-bottom: 240px; }
+}

@@ -14,6 +14,7 @@ import { useRouter } from '@/lib/navigation';
 import { PORTFOLIO_HREF } from '@/lib/portfolio';
 import { useT } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
+import { setTutorialStep, tutorialStep } from '@/lib/tutorial-state';
 import { profileHref, viewerRef } from '@api/lib/view';
 import type { load } from '@api/loaders/studio-layout';
 
@@ -27,13 +28,14 @@ export default function StudioLayout() {
   const router = useRouter(); const t = useT(); const { mediaLab } = useRoot();
   // 휴대폰 (SM02): 사이드바는 ☰로 여는 서랍. 다른 화면으로 가면 닫는다
   const [menu, setMenu] = useState(false); const loc = useLocation();
-  // 둘러보기 중에는 화면이 바뀌어도 서랍을 닫지 않는다 (사이드바의 메뉴를 비추는 중이다)
+  // 튜토리얼 중에는 화면이 바뀌어도 서랍을 닫지 않는다 (단계가 서랍을 여닫는다: 첫 단계의 만들기 단추만 서랍 안에 있다)
   const [tour, setTour] = useState(false);
   useEffect(() => { if (!tour) setMenu(false); }, [loc.pathname, loc.search, tour]);
   useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
-  // Studio 둘러보기: 처음 온 창작자에게는 저절로 한 번, 그 뒤로는 대시보드의 시작하기 카드가 같은 신호로, 사이드바의 Replay tutorial은 바로 연다
-  useEffect(() => { if (autoTour) setTour(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const open = () => setTour(true); window.addEventListener('lefa:studio-tour', open); return () => window.removeEventListener('lefa:studio-tour', open); }, []);
+  // Studio 튜토리얼(작품 올리고 게시물 만들기): 하던 것이 있으면 이어서, 처음 온 창작자에게는 저절로 한 번. 그 뒤로는 대시보드의 시작하기 카드가 같은 신호로, 사이드바의 Replay tutorial은 처음부터 연다
+  const begin = () => { setTutorialStep(0); setTour(true); };
+  useEffect(() => { if (tutorialStep() !== null) setTour(true); else if (autoTour) begin(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { window.addEventListener('lefa:studio-tour', begin); return () => window.removeEventListener('lefa:studio-tour', begin); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const me = viewerRef(viewer);
   return (
     <Suspense>
@@ -79,8 +81,8 @@ export default function StudioLayout() {
               {/* 휴대폰 서랍에는 알림 줄이 없다 — 위 막대의 종 하나로 (EM1) */}
               <Link href="/notifications" className="lf-studio__footlink lf-hide-mobile"><Bell size={16} />{t('Notifications')}{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
               <Link href="/settings" className="lf-studio__footlink"><Settings size={16} />{t('Settings')}</Link>
-              {/* Studio 둘러보기를 언제든 다시 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
-              <button type="button" className="lf-studio__footlink" aria-haspopup="dialog" onClick={() => { setMenu(false); setTour(true); }}><CirclePlay size={16} />{t('Replay tutorial')}</button>
+              {/* Studio 튜토리얼을 언제든 처음부터 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
+              <button type="button" className="lf-studio__footlink" aria-haspopup="dialog" onClick={() => { setMenu(false); begin(); }}><CirclePlay size={16} />{t('Replay tutorial')}</button>
               <Link href={profileHref(me)} className="lf-studio__me">
                 <CreatorAvatar c={me} size="sm" />
                 <span className="lf-grow" style={{ minWidth: 0 }}><b className="lf-clamp1">{viewer.displayName}</b><span className="lf-caption">{t('View public profile')}</span></span>
@@ -89,7 +91,7 @@ export default function StudioLayout() {
             </div>
           </aside>
           <main className="lf-studio__main"><Outlet /></main>
-          <StudioTour open={tour} mediaLab={mediaLab} onStep={() => setMenu(true)} onClose={() => { setTour(false); setMenu(false); }} />
+          <StudioTour open={tour} onStep={setMenu} onClose={() => { setTour(false); setMenu(false); }} />
         </div>
       </LoginPromptProvider>
     </Suspense>
