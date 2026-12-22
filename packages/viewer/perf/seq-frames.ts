@@ -1,4 +1,4 @@
-// 조립 시퀀스 코어 정지 프레임 확인 페이지 — scripts/seq-core-frames.mjs가 번들해 브라우저(GPU)에 띄운다. 뷰어만 본다: 서버가 평가한 장면 프레임(카메라 · 부품 상태 · 강조)을 showSceneFrame으로 그려 PNG로 남긴다
+// 조립 시퀀스 코어 정지 프레임 확인 페이지 — scripts/seq-core-frames.mts가 번들해 브라우저(GPU)에 띄운다. 뷰어만 본다: 서버가 평가한 장면 프레임(카메라 · 부품 상태 · 강조)을 showSceneFrame으로 그려 PNG로 남긴다
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import * as lib from '../src';
 

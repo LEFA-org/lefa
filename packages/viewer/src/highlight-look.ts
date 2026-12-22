@@ -8,13 +8,13 @@ export type HighlightLookName = 'cinematic';
 
 export const HIGHLIGHT_LOOK = {
   /** 고른 부품의 노출: 밝기 × (1 + exposure × amount × strength) */
-  exposure: 0.15,
+  exposure: 0.08,
   /** 나머지 부품의 밝기 하한 (dimOthers × amount × strength가 1이어도 완전히 검게 묻히지 않게) */
   minBrightness: 0.12,
   /** 나머지 부품의 채도를 줄이는 비율 (dim 정도에 곱한다, 0이면 채도 그대로) */
-  dimDesaturate: 0.1,
+  dimDesaturate: 0,
   /** 림 라이트: power = 가장자리 쏠림(클수록 가는 띠), intensity = 가장 센 곳의 더하는 양, whiteMix = 부품색에 섞는 흰색 비율 */
-  rim: { power: 3, intensity: 0.32, whiteMix: 0.7 },
+  rim: { power: 3, intensity: 0.12, whiteMix: 0.7 },
   /** 외곽선 헤어라인의 불투명도 (0 = 없음 — 기본). 0보다 크면 amount × strength × hairline으로 가는 선이 얹힌다 */
   hairline: 0,
 };

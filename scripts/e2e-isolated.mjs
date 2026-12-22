@@ -33,6 +33,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? 
   MEDIA_LAB_V2: env.E2E_MEDIA_V2 === '0' ? '' : '1',
   // Photo Mode(PHOTO_MODE)도 기본으로 꺼 두지만 E2E는 켜고 돈다 (200). 꺼진 모습은 E2E_PHOTO_MODE=0으로 200 시나리오만 돌려 본다
   PHOTO_MODE: env.E2E_PHOTO_MODE === '0' ? '' : '1',
+  // 공개 템플릿 화면의 샘플 모델 메모리 캐시는 E2E에서 끈다 (샘플을 숨기는 시나리오가 바로 보이게)
+  TPLPREVIEW_CACHE_MS: '0',
   // 템플릿 개편(MEDIA_TEMPLATES_V3)은 운영 기본이 꺼짐이지만 E2E는 켜고 돈다. 꺼진 모습(지금 화면)은 E2E_TPL_V3=0
   MEDIA_TEMPLATES_V3: env.E2E_TPL_V3 === '0' ? '' : '1',
   // Media Lab 통째(MEDIA_LAB)는 개발 .env에 =0이 있어도 E2E는 켜고 돈다 (Media 시나리오들). 꺼진 모습은 E2E_MEDIA_LAB=0으로 131 시나리오만 돌려 본다

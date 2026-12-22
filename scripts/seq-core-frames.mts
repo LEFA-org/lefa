@@ -1,7 +1,10 @@
-// 조립 시퀀스 정지 프레임 계산 (scripts/seq-core-frames.mjs가 부른다): 모델 패키지 폴더 → 시퀀스(kind · settings) → 장면 → 고른 프레임의 뷰어 입력(JSON). 사용:
-//   tsx scripts/seq-core-frames.mts --model <패키지 폴더> --kind exploded|sequential --seconds 12 --settings '{"reverse":true}' --at 0,0.2,0.5,0.8,1 --out views.json
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// 조립 시퀀스(Exploded · Sequential · reverse) 점검 도구 하나: 모델 패키지 폴더 → 시퀀스(kind · settings) → 장면 → (--measure) 통과 방지 수치 → (기본) 실제 브라우저 GPU(ANGLE Metal)로 정지 프레임 PNG.
+//   cd apps/api && npx tsx ../../scripts/seq-core-frames.mts --model <패키지 폴더> [--kind exploded|sequential] [--settings '{"reverse":true}'] [--seconds 12] [--at 0,0.2,0.4,0.6,0.8,1]
+//       [--tag car-exploded] [--out ~/Downloads/LEFA_seq_core_frames] [--measure [--examples]] [--no-render]
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
 import { parsePackageFile } from '../packages/model-package/src';
 import { DEFAULT_CAMERA_OPTIONS, createScene, emptySnapshot, evaluate, findPenetrationsInScene, glbJsonEnd, modelInfoOf, modelStateAt, partBoxesFromGlb, sceneFrameView, worldBoxesOf } from '../apps/api/src/lib/media-scene';
 import { buildSequence, explodeLayout, explodeOffsetAt } from '../apps/api/src/lib/media-scene/assembly-sequence';
@@ -26,5 +29,35 @@ if (process.argv.includes('--measure')) {
   if (process.argv.includes('--examples')) { const w = worldBoxesOf(model)!; for (const e of pen.examples.slice(0, 12)) { const b = (k: number) => Array.from(w.box.slice(k * 6, k * 6 + 6)).map((v) => +v.toFixed(1)); console.log('ex', e.frame, 'offset', e.offset.map((v) => +v.toFixed(1)), 'part', e.part, model.parts?.[model.instances[e.part]!.part!]?.name, b(e.part), 'other', e.other, model.parts?.[model.instances[e.other]!.part!]?.name, b(e.other)); } }
   console.log(`measure ${kind}${settings.reverse ? ' reversed' : ''}: ${model.instances.length} parts, checked=${pen.checked}, overlapping pairs ${pen.pairs} (${pen.partsHit} parts), waiting-part overlaps ${pen.heldPairs ?? '-'} (${pen.heldParts ?? '-'} parts), floor parts ${pen.floorParts}, fade-in-place ${faded.size}, verify ${ms.toFixed(0)} ms`);
 }
-writeFileSync(arg('--out')!, JSON.stringify({ instances: model.instances.length, tracks: seq.tracks.length, lastArrival: seq.lastArrival, frames, views: out }));
-console.log(`views: ${out.length}, tracks ${seq.tracks.length}, lastArrival ${seq.lastArrival}/${frames}`);
+console.log(`tracks ${seq.tracks.length}, lastArrival ${seq.lastArrival}/${frames}`);
+if (process.argv.includes('--no-render')) process.exit(0);
+
+// ── 그리기: 뷰어 showSceneFrame (packages/viewer/perf/seq-frames.ts)를 묶어 chromium에서 ──
+const root = new URL('..', import.meta.url).pathname; const modelDir = resolve(dir); const out2 = resolve(arg('--out', join(homedir(), 'Downloads/LEFA_seq_core_frames'))!); const tag = arg('--tag', 'model')!;
+const work = join(root, '.perf'); mkdirSync(work, { recursive: true }); mkdirSync(out2, { recursive: true });
+const { build } = await import('esbuild'); const { chromium } = await import('playwright');
+await build({ entryPoints: [join(root, 'packages/viewer/perf/seq-frames.ts')], bundle: true, format: 'esm', outfile: join(work, 'seq-frames.js'), logLevel: 'warning', nodePaths: [join(root, 'packages/viewer/node_modules')] });
+writeFileSync(join(work, 'seq-frames.html'), '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#16181c}#stage{width:540px;height:960px}</style><div id="stage"></div><script type="module" src="seq-frames.js"></script>');
+const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary' };
+const server = createServer((req, res) => {
+  const path = decodeURIComponent(new URL(req.url!, 'http://x').pathname);
+  const file = path.startsWith('/fx/') ? join(modelDir, path.slice(4)) : join(work, path);
+  if (!file.startsWith(path.startsWith('/fx/') ? modelDir : work) || !existsSync(file)) { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+}).listen(0);
+const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
+try {
+  const ctx = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 1 });
+  const p = await ctx.newPage(); const errors: string[] = [];
+  p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await p.goto(`${origin}/seq-frames.html`); await p.waitForSelector('html[data-ready]', { state: 'attached' });
+  type W = { P: { load(b: string): unknown; show(v: unknown): string } };
+  console.log('model', JSON.stringify(await p.evaluate((b) => (window as unknown as W).P.load(b), `${origin}/fx`)), 'instances', model.instances.length);
+  for (const v of out) {
+    if (!v.view) continue;
+    const b64 = await p.evaluate((f) => (window as unknown as W).P.show(f), v.view);
+    const file = join(out2, `${tag}-${v.name}.png`); writeFileSync(file, Buffer.from(b64, 'base64')); console.log(file, 'assembled', v.assembled);
+  }
+  console.log('errors', JSON.stringify(errors));
+} finally { await browser.close(); server.close(); }
