@@ -5,10 +5,13 @@
 // 화면은 listSequences()로 종류 · 라벨 · 설정 범위를 읽는다.
 import { ASEQ_RANGES as R } from '../../media-assembly-sequence-config';
 import { resolveTargets, type ModelInfo } from '../evaluate';
+import { directionalPlan } from './directional';
 import { explodedPlan } from './exploded';
+import { layerPlan } from './layer';
 import { reverseSequence } from './reverse';
 import { sanitizeSettings, withTrackSettings } from './settings';
 import { sequentialPlan } from './sequential';
+import { wavePlan } from './wave';
 import type { AssemblySequence, SequenceInput, SequenceModule, SequenceSettings, SequenceSpec } from './types';
 
 export type { AssemblySequence, SeqBeat, SeqGroup, SequenceInput, SequenceModule, SequenceSettings, SequenceSettingKey, SequenceSource, SequenceSpec, SettingRange } from './types';
@@ -18,15 +21,21 @@ export { reverseSequence, reverseShots } from './reverse';
 export { sanitizeSettings, snapCurve } from './settings';
 export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
 export { sequentialPlan, orderParts } from './sequential';
+export { directionalPlan, directionalDir } from './directional';
+export { layerPlan, layerCount } from './layer';
+export { wavePlan, waveOrigin, ringCount } from './wave';
 
 /** 설정 이름표 · 선택지 이름표 (영어 문장이 번역 키 — apps/web/src/i18n/{ko,ja}/media-seq.ts). UI를 만드는 쪽이 t()에 그대로 넘긴다 */
 export const SEQUENCE_SETTING_LABELS: Readonly<Record<keyof SequenceSettings, string>> = {
   speed: 'Assembly speed', stagger: 'Part-to-part delay', start: 'Starting layout', distance: 'Spread distance', direction: 'Approach direction', rotation: 'Part spin',
   concurrency: 'Parts moving at once', ease: 'Motion curve', snap: 'Snap feel', spotlight: 'Highlight on parts', reverse: 'Play in reverse', targets: 'Parts to include',
+  sweep: 'Sweep along the direction', angle: 'Custom direction angle', elevation: 'Custom direction height', axis: 'Layer axis', layers: 'Number of layers', origin: 'Wave starting point',
 };
 export const SEQUENCE_CHOICE_LABELS: Readonly<Record<string, string>> = {
   'in-place-offset': 'Appear near the spot', explode: 'Exploded layout',
   above: 'Drop in from above', below: 'Rise from below', left: 'Slide in from the left', right: 'Slide in from the right', front: 'Come in from the front', back: 'Come in from behind', outward: 'Fly in from the sides',
+  x: 'Left to right', y: 'Bottom to top', z: 'Front to back',
+  'base-center': 'Base center', 'top-center': 'Top center', center: 'Middle of the model', 'front-corner': 'Front corner', 'back-corner': 'Back corner',
 };
 
 const COMMON = { speed: { min: R.speed.min, max: R.speed.max, default: R.speed.default }, rotation: { min: R.rotation.min, max: R.rotation.max, default: 0 }, concurrency: { min: R.concurrency.min, max: R.concurrency.max }, snap: { min: R.snap.min, max: R.snap.max } } as const;
@@ -57,11 +66,33 @@ function buildSequential(o: SequenceInput): AssemblySequence {
   return { ...seq, tracks };
 }
 
+const DIRECTIONAL_SPEC: SequenceSpec = {
+  kind: 'directional', label: 'Directional', description: 'Parts arrive from one direction, from outside the model, and join in place.',
+  supports: ['speed', 'stagger', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets', 'sweep', 'angle', 'elevation'],
+  ranges: { ...COMMON, stagger: { min: R.stagger.min, max: R.stagger.max }, distance: { min: 0.02, max: 1, default: 0.12 }, angle: { ...R.angle }, elevation: { ...R.elevation } },
+  startChoices: [], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back'],
+};
+const LAYER_SPEC: SequenceSpec = {
+  kind: 'layer', label: 'Layer', description: 'The model is built layer by layer, each layer a quick burst with a short pause between.',
+  supports: ['speed', 'stagger', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets', 'axis', 'layers'],
+  ranges: { ...COMMON, stagger: { min: R.stagger.min, max: R.stagger.max }, distance: { min: 0.02, max: 1, default: 0.2 }, layers: { ...R.layers } },
+  startChoices: [], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back'], axisChoices: ['y', 'x', 'z'],
+};
+const WAVE_SPEC: SequenceSpec = {
+  kind: 'wave', label: 'Wave', description: 'Parts assemble in a ripple that spreads outward from one point.',
+  supports: ['speed', 'stagger', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets', 'origin'],
+  ranges: { ...COMMON, stagger: { min: R.stagger.min, max: R.stagger.max }, distance: { min: 0.02, max: 1, default: 0.2 } },
+  startChoices: [], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back'], originChoices: ['base-center', 'top-center', 'center', 'front-corner', 'back-corner'],
+};
+
 export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   sequential: { spec: SEQUENTIAL_SPEC, build: buildSequential },
   exploded: { spec: EXPLODED_SPEC, build: explodedPlan },
+  directional: { spec: DIRECTIONAL_SPEC, build: directionalPlan },
+  layer: { spec: LAYER_SPEC, build: layerPlan },
+  wave: { spec: WAVE_SPEC, build: wavePlan },
 };
-export type SequenceKind = 'sequential' | 'exploded';
+export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave';
 export const SEQUENCE_KINDS = Object.keys(SEQUENCE_MODULES) as SequenceKind[];
 export const isSequenceKind = (k: unknown): k is SequenceKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SEQUENCE_MODULES, k);
 /** 화면용: 등록된 모듈의 종류 · 라벨 · 읽는 설정 · 범위 (등록 순서) */
