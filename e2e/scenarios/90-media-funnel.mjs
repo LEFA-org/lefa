@@ -95,7 +95,7 @@ export default {
     await q.getByRole('button', { name: 'Play', exact: true }).click();
     const playReq = await played;
     expect(playReq.status() === 204 && playReq.request().postData().includes(id), 'the preview play was not sent for this project');
-    await q.getByRole('button', { name: 'Pause' }).click().catch(() => undefined);
+    await q.getByRole('button', { name: 'Pause', exact: true }).click().catch(() => undefined);
 
     // 6. PNG 내보내기 → 요청 · 성공 (서버가 작업 상태가 바뀔 때 남긴다)
     await openExport(q, base, project, 'kind=image');

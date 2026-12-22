@@ -1,11 +1,13 @@
 // Media Lab 편집기 — 새 템플릿 갤러리 (템플릿 개편 S2 · MEDIA_TEMPLATES_V3 · Figma D28 F1 · F1b · F1c · F2 · F2b · 폰 F1m · F2m).
 // 3D 템플릿 / 사진 템플릿 구역 + 목적 칩, 카드(시간 · 태그 · Recommended · 추천 Mood · Feel), 카드 한 장만 움직이는 미리보기, 카드 자세히.
-// 움직이는 미리보기: 호버 · 포커스된 카드 한 장, 없으면 고른 카드 한 장만. 10칸(TBD)을 8fps(TBD)로 번갈아 보인다 — 영상이 아니다 (thumbs renderTemplateClip).
-// 터치 기기 · 움직임 줄이기에서는 정지 그림 + 재생 단추(한 번 재생). 숫자 · 태그 · 추천 칩은 media-tplv3-shell-config (TBD), 화면 문구는 media-tplv3-gallery 카탈로그
-import { Box, Check, CircleCheck, Info, Lock, Play, Sparkles } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+// 움직이는 미리보기: 호버 · 포커스된 카드 한 장, 없으면 고른 카드 한 장만 — 영상이 아니라 미리보기와 같은 evaluate()로 6~8초 구간을 계속 그린다 (TemplateLoop · media-tplpreview-config).
+// 움직임 줄이기에서는 정지 그림 + 재생 단추(한 바퀴 재생). 카드마다 멈춤 · 재생 단추. 숫자 · 태그 · 추천 칩은 media-tplv3-shell-config (TBD), 화면 문구는 media-tplv3-gallery 카탈로그
+import { Box, Check, CircleCheck, Info, Lock, Sparkles } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, Dialog } from '@/ui';
-import { clipFailed, clipFrames, renderTemplateClip, subscribeThumbs, thumbUrlAlive, type TemplateThumbInput } from '@/lib/media/thumbs';
+import { thumbUrlAlive, type TemplateThumbInput } from '@/lib/media/thumbs';
+import { LoopButton, LoopCanvas, LoopGroupProvider, useTemplateLoop } from '@/components/media/TemplateLoop';
+import { TPLPREVIEW_CONFIG } from '@/lib/media-tplpreview-config';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { TPLV3_SHELL_CONFIG } from '@api/lib/media-tplv3-shell-config';
 import { PURPOSE_NAME } from '@/components/media/Templates';
@@ -24,55 +26,11 @@ type PurposeChip = (typeof PURPOSE_CHIPS)[number];
 const CHIP_NAME: Record<PurposeChip, string> = { ...PURPOSE_NAME, loop: 'Loop' };
 const purposeOf = (tpl: MediaTemplate): string => (templateMetaOf(tpl).loop ? 'loop' : tpl.purpose);
 
-function useMedia(query: string): boolean {
-  return useSyncExternalStore((cb) => { const m = window.matchMedia(query); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); }, () => window.matchMedia(query).matches, () => false);
-}
-/** 호버가 없는 기기(터치) 또는 움직임 줄이기: 저절로 움직이지 않는다 — 정지 그림 + 재생 단추 */
-export function useStillOnly(): boolean {
-  const reduced = useMedia('(prefers-reduced-motion: reduce)'); const noHover = useMedia('(hover: none)');
-  return reduced || noHover;
-}
-
 /** 추천 칩의 글자들: ["Midnight", "Dynamic", "Rain"] (템플릿 메타 defaults에 있는 것만) */
 function recommendedOf(tpl: MediaTemplate): { mood?: AtmosphereSlug; feel?: FeelSlug; variant?: { slug: string; name: string } } {
   const m = templateMetaOf(tpl); const d = m.defaults;
   const variant = d.variant ? m.variants.find((v) => v.slug === d.variant) : undefined;
   return { ...(d.atmosphere ? { mood: d.atmosphere } : {}), ...(d.feel ? { feel: d.feel } : {}), ...(variant ? { variant } : {}) };
-}
-
-/**
- * 한 카드의 움직이는 미리보기: run이면 10칸을 그리고(그린 칸부터 차례로) 다 그려지면 fps로 번갈아 보인다. loop=false면 한 번 돌고 onDone.
- * 돌려주는 것: 지금 보일 칸의 URL(없으면 null — 정지 그림) · 칸 번호 · 칸 수
- */
-function useClip(input: TemplateThumbInput | null, run: boolean, o: { loop: boolean; onDone?: () => void }) {
-  const n = TPLV3_SHELL_CONFIG.clip.frames; const fps = TPLV3_SHELL_CONFIG.clip.fps;
-  const key = input ? `${input.model.revisionId}|${input.slug}|${input.aspect}|${JSON.stringify(input.work ?? {})}` : '';
-  const ready = useSyncExternalStore(subscribeThumbs, () => (input && run ? clipFrames(input, n).filter(Boolean).length : 0), () => 0);
-  const failed = useSyncExternalStore(subscribeThumbs, () => (input && run ? clipFailed(input, n) : false), () => false);
-  const [idx, setIdx] = useState(0);
-  const done = useRef(o.onDone); done.current = o.onDone;
-  // 편집기를 닫았다 여는 사이(뷰어 세대가 바뀜)에 줄에 서 있던 칸은 실패로 끝난다 — 두 번까지 다시 그린다 (그린 칸은 캐시에서 바로)
-  const [retry, setRetry] = useState(0);
-  useEffect(() => { if (failed && run && retry < 2) { const id = setTimeout(() => setRetry((r) => r + 1), 300); return () => clearTimeout(id); } }, [failed, run, retry]);
-  useEffect(() => {
-    if (!input || !run) return;
-    // 한 틱 미룬다: 개발 서버(StrictMode)의 첫 마운트가 곧바로 닫히며 뷰어를 놓는데, 그 사이 시작한 그리기가 모델을 한 번 더 불러오게 하지 않는다
-    const id = setTimeout(() => { void renderTemplateClip(input, n).catch(() => { /* 실패는 상태(failed)로 본다 */ }); }, 0);
-    return () => clearTimeout(id);
-  }, [key, run, retry]); // eslint-disable-line react-hooks/exhaustive-deps -- input의 바뀜은 key에 담긴다
-  useEffect(() => {
-    if (!run) { setIdx(0); return; }
-    if (ready < n) return;
-    let i = 0; setIdx(0);
-    const id = setInterval(() => {
-      i++;
-      if (i >= n) { if (o.loop) i = 0; else { clearInterval(id); done.current?.(); return; } }
-      setIdx(i);
-    }, 1000 / fps);
-    return () => clearInterval(id);
-  }, [run, ready >= n, key, o.loop]); // eslint-disable-line react-hooks/exhaustive-deps
-  const frames = input && run ? clipFrames(input, n) : [];
-  return { url: run && ready >= n ? frames[idx] ?? null : null, idx: run ? (ready >= n ? idx : 0) : -1, n, failed };
 }
 
 /** 프레임 바: n칸, 지금 칸까지 켠다 */
@@ -81,8 +39,8 @@ function FrameBar({ idx, n, slug }: { idx: number; n: number; slug: string }) {
 }
 
 /** 목록 한 줄의 카드 */
-function Card({ sh, tpl, hovered, onHover, onInfo, still, playing, onPlay, tabStop }: {
-  tabStop: string; sh: Shell; tpl: MediaTemplate; hovered: string | null; onHover: (slug: string | null) => void; onInfo: (slug: string, el: HTMLElement) => void; still: boolean; playing: string | null; onPlay: (slug: string | null) => void;
+function Card({ sh, tpl, hovered, onHover, onInfo, suspended, tabStop }: {
+  tabStop: string; sh: Shell; tpl: MediaTemplate; hovered: string | null; onHover: (slug: string | null) => void; onInfo: (slug: string, el: HTMLElement) => void; /** 카드 자세히가 열려 있다 — 거기서 움직이니 카드는 멈춘다 */ suspended: boolean;
 }) {
   const { t, s, p, pick, pendingTemplate } = sh;
   const slug = tpl.slug;
@@ -96,22 +54,22 @@ function Card({ sh, tpl, hovered, onHover, onInfo, still, playing, onPlay, tabSt
   const why = `lf-c5-why-${slug}`;
   const waiting = pendingTemplate === slug;
   const input = photo ? null : thumbInputOf(sh, slug);
-  const moving = !still && !photo && !locked && !!input && (hovered ? hovered === slug : current); // 호버 · 포커스된 카드, 없으면 고른 카드 한 장만
-  const once = still && playing === slug;
-  const clip = useClip(input, moving || once, { loop: !once, onDone: () => onPlay(null) });
+  // 호버 · 포커스된 카드, 없으면 고른 카드 한 장만 움직인다 (편집기 묶음은 한 자리 — TPLPREVIEW_CONFIG.maxConcurrent.editor). 움직임 줄이기는 재생 단추를 누르면 한 바퀴
+  const loop = useTemplateLoop({ id: slug, input: photo || locked || suspended ? null : input, pinned: current, hovered: hovered === slug });
+  const moving = loop.active;
   const [ref, seen] = useInView<HTMLSpanElement>();
   const keep = useRef<string | null>(null);
   const thumb = useThumb(input ?? { slug, model: { revisionId: 'none' }, aspect: s.aspect }, !!input && seen && !photo);
   if (thumb?.state === 'ready') keep.current = thumb.url;
   const stillUrl = thumb?.state === 'ready' ? thumb.url : thumbUrlAlive(keep.current) ? keep.current : null;
-  const url = clip.url ?? stillUrl;
-  const failed = !photo && !!input && (thumb?.state === 'failed' || clip.failed) && !url;
+  const url = stillUrl;
+  const failed = !photo && !!input && thumb?.state === 'failed' && !url;
   const m = templateMetaOf(tpl); const rec = recommendedOf(tpl);
   const recLine = [rec.mood ? t(MOOD_NAME[rec.mood]) : null, rec.feel ? t(FEEL_NAME[rec.feel]) : null, rec.variant ? t(rec.variant.name) : null].filter(Boolean).join(' · ');
   const tag = TPLV3_SHELL_CONFIG.cardTag[slug] ?? PURPOSE_NAME[tpl.purpose];
   const infoId = `lf-c6-info-${slug}`;
   return (
-    <div className="lf-c6-item" data-item={slug} data-moving={moving || once || undefined}
+    <div className="lf-c6-item" ref={loop.shotRef as React.RefObject<HTMLDivElement>} data-item={slug} data-moving={moving || undefined}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') onHover(slug); }} onPointerLeave={() => onHover(null)}
       onFocusCapture={() => onHover(slug)} onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onHover(null); }}>
       <button type="button" role="radio" aria-checked={current} aria-disabled={locked || undefined} aria-describedby={locked ? why : undefined}
@@ -123,7 +81,8 @@ function Card({ sh, tpl, hovered, onHover, onInfo, still, playing, onPlay, tabSt
             <span ref={ref} className="lf-c5-card__shot lf-c6-shot" data-state={input ? (failed ? 'failed' : url ? 'ready' : thumb?.state ?? 'idle') : 'empty'}>
               {url && <img src={url} alt="" loading="lazy" />}
               {!url && <span className="lf-c5-card__ghost" aria-hidden>{failed ? <Box size={20} /> : null}</span>}
-              {(moving || once) && <FrameBar idx={clip.idx} n={clip.n} slug={slug} />}
+              <LoopCanvas loop={loop} slug={slug} />
+              {loop.status === 'playing' && <FrameBar idx={loop.barIdx} n={TPLPREVIEW_CONFIG.barSegments} slug={slug} />}
               <Lock className="lf-c5-card__lock" size={14} aria-hidden data-testid="tpl-lock" />
             </span>
           )}
@@ -145,9 +104,8 @@ function Card({ sh, tpl, hovered, onHover, onInfo, still, playing, onPlay, tabSt
       </button>
       {!photo && <button type="button" id={infoId} className="lf-c6-info" aria-label={t('Details of {name}', { name: t(tpl.name) })} aria-haspopup="dialog" data-testid={`tpl-info-${slug}`}
         onClick={(e) => onInfo(slug, e.currentTarget)}><Info size={16} aria-hidden /></button>}
-      {still && !photo && !locked && !!input && !!(url || thumb?.state === 'pending') && (
-        <button type="button" className="lf-c6-play" aria-label={t('Play the preview of {name}', { name: t(tpl.name) })} data-testid={`tpl-play-${slug}`} disabled={once}
-          onClick={() => onPlay(slug)}><Play size={14} aria-hidden /></button>
+      {!photo && !locked && !!input && !suspended && !!(url || thumb?.state === 'pending') && loop.status !== 'failed' && (
+        <LoopButton loop={loop} name={t(tpl.name)} slug={slug} className="lf-c6-play" testid={`tpl-play-${slug}`} />
       )}
     </div>
   );
@@ -176,16 +134,14 @@ function needsOf(sh: Shell, tpl: MediaTemplate): { rows: Need[]; locked: ReturnT
 }
 
 /** 카드 자세히 (F2 · F2b · F2m): 움직이는 미리보기 · 이름 · 시간 · 태그 · 설명 · 추천 · 필요한 것 · 쓰기 단추 */
-function DetailsBody({ sh, tpl, still, onUse, onTry }: { sh: Shell; tpl: MediaTemplate; still: boolean; onUse: () => void; onTry: (slug: MediaTemplateSlug) => void }) {
+function DetailsBody({ sh, tpl, onUse, onTry }: { sh: Shell; tpl: MediaTemplate; onUse: () => void; onTry: (slug: MediaTemplateSlug) => void }) {
   const { t, s, p } = sh;
   const slug = tpl.slug;
   const current = resolveTemplateSlug(s.templateSlug) === slug;
   const input = thumbInputOf(sh, slug);
-  const [once, setOnce] = useState(false);
-  const run = !!input && (!still || once);
-  const clip = useClip(input, run, { loop: !still, onDone: () => setOnce(false) });
+  const loop = useTemplateLoop({ id: `details-${slug}`, input, pinned: true, short: TPLPREVIEW_CONFIG.detailShort });
   const thumb = useThumb(input ?? { slug, model: { revisionId: 'none' }, aspect: s.aspect }, !!input);
-  const url = clip.url ?? (thumb?.state === 'ready' ? thumb.url : null);
+  const url = thumb?.state === 'ready' ? thumb.url : null;
   const { rows, locked } = needsOf(sh, tpl);
   const rec = recommendedOf(tpl);
   const hasRec = !!(rec.mood || rec.feel || rec.variant);
@@ -194,10 +150,11 @@ function DetailsBody({ sh, tpl, still, onUse, onTry }: { sh: Shell; tpl: MediaTe
   const alt = !locked.ok ? list.find((x) => x.slug !== slug && x.purpose === tpl.purpose && templateAvailability(x.slug, { hasSteps: buildStepsOf(p.model), modelState: p.model?.state === 'ready' || p.model?.state === 'converting' || p.model?.state === 'failed' ? p.model.state : null, hasModel: !!p.model }).ok) ?? list.find((x) => x.slug === TPLV3_SHELL_CONFIG.recommendedSlug) : null;
   return (
     <div className="lf-c6-det" data-testid="tpl-details" data-slug={slug}>
-      <span className="lf-c6-det__shot" style={{ aspectRatio: '16 / 9' } as CSSProperties}>
-        {url ? <img src={url} alt="" /> : <span className="lf-c5-card__ghost" aria-hidden>{clip.failed || thumb?.state === 'failed' ? <Box size={24} /> : null}</span>}
-        {run && <FrameBar idx={clip.idx} n={clip.n} slug={`details-${slug}`} />}
-        {still && !!input && <button type="button" className="lf-c6-play lf-c6-play--lg" disabled={once} aria-label={t('Play the preview of {name}', { name: t(tpl.name) })} onClick={() => setOnce(true)}><Play size={16} aria-hidden /></button>}
+      <span className="lf-c6-det__shot" ref={loop.shotRef as React.RefObject<HTMLSpanElement>} style={{ aspectRatio: '16 / 9' } as CSSProperties}>
+        {url ? <img src={url} alt="" /> : <span className="lf-c5-card__ghost" aria-hidden>{loop.status === 'failed' || thumb?.state === 'failed' ? <Box size={24} /> : null}</span>}
+        <LoopCanvas loop={loop} slug={`details-${slug}`} />
+        {loop.status === 'playing' && <FrameBar idx={loop.barIdx} n={TPLPREVIEW_CONFIG.barSegments} slug={`details-${slug}`} />}
+        {!!input && loop.status !== 'failed' && <LoopButton loop={loop} name={t(tpl.name)} slug={`details-${slug}`} className="lf-c6-play lf-c6-play--lg" testid="tpl-details-play" />}
       </span>
       <h3 className="lf-c6-det__name">{t(tpl.name)}</h3>
       <span className="lf-c6-chips"><span className="lf-c6-chip">{t('{n} s', { n: tpl.durationS })}</span><span className="lf-c6-chip">{t(tag)}</span>{TPLV3_SHELL_CONFIG.recommendedSlug === slug && <span className="lf-c6-chip lf-c6-chip--reco">{t('Recommended')}</span>}</span>
@@ -236,7 +193,6 @@ function DetailsBody({ sh, tpl, still, onUse, onTry }: { sh: Shell; tpl: MediaTe
 function Details({ sh, slug, anchor, onClose }: { sh: Shell; slug: MediaTemplateSlug; anchor: HTMLElement; onClose: () => void }) {
   const { t, pick, phone } = sh;
   const tpl = galleryTemplates(sh).find((x) => x.slug === slug);
-  const still = useStillOnly();
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const titleId = useId();
@@ -255,7 +211,7 @@ function Details({ sh, slug, anchor, onClose }: { sh: Shell; slug: MediaTemplate
     return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', down, true); anchor.focus(); };
   }, [phone]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!tpl) return null;
-  const body = <DetailsBody sh={sh} tpl={tpl} still={still} onUse={() => { pick(slug); onClose(); }} onTry={(x) => { pick(x); onClose(); }} />;
+  const body = <LoopGroupProvider surface="editor"><DetailsBody sh={sh} tpl={tpl} onUse={() => { pick(slug); onClose(); }} onTry={(x) => { pick(x); onClose(); }} /></LoopGroupProvider>;
   if (phone) {
     return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t(tpl.name)} closeLabel={t('Close')} className="lf-mq-sheet lf-c6-sheet"
       footer={<Button variant="primary" fullWidth onClick={onClose}>{t('Done')}</Button>}>{body}</Dialog>;
@@ -273,9 +229,7 @@ export function GalleryV3({ sh }: { sh: Shell }) {
   const [purpose, setPurpose] = useState<PurposeChip | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [playing, setPlaying] = useState<string | null>(null);
   const [open, setOpen] = useState<{ slug: MediaTemplateSlug; el: HTMLElement } | null>(null);
-  const still = useStillOnly();
   const onHover = (slug: string | null) => {
     clearTimeout(hoverTimer.current);
     if (slug === null) { setHovered(null); return; }
@@ -293,7 +247,7 @@ export function GalleryV3({ sh }: { sh: Shell }) {
   // Tab 정지점은 하나: 고른 카드, 보이지 않으면(거른 칩 · 숨긴 3D) 첫 카드, 빈 프로젝트는 Blank
   const visible = [...shown, ...photo].map((x) => x.slug) as string[];
   const tabStop = !s.templateSlug ? 'blank' : visible.includes(curSlug ?? '') ? (curSlug as string) : visible[0] ?? 'blank';
-  const cardProps = { tabStop, sh, hovered, onHover, onInfo: (slug: string, el: HTMLElement) => setOpen((o) => (o?.slug === slug ? null : { slug: slug as MediaTemplateSlug, el })), still, playing, onPlay: setPlaying } as const;
+  const cardProps = { tabStop, sh, hovered, onHover, onInfo: (slug: string, el: HTMLElement) => setOpen((o) => (o?.slug === slug ? null : { slug: slug as MediaTemplateSlug, el })), suspended: !!open } as const;
   const section = (id: string, title: string, sub: string, n: number, body: ReactNode, testid: string) => (
     <section className="lf-c6-sec" aria-labelledby={id} data-testid={testid}>
       <div className="lf-c6-sec__head"><h3 id={id}>{title}</h3><span className="lf-c6-count" aria-label={t('{n} templates', { n })}>{n}</span></div>
@@ -303,6 +257,7 @@ export function GalleryV3({ sh }: { sh: Shell }) {
   );
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
   return (
+    <LoopGroupProvider surface="editor">
     <div className="lf-c6-gal" data-testid="tpl-gallery-v3">
       {chips.length > 0 && (
         <div className="lf-c6-chipsbar" role="group" aria-label={t('Filter templates by purpose')}>
@@ -325,6 +280,7 @@ export function GalleryV3({ sh }: { sh: Shell }) {
       {sh.stepChoice && <ChoosePhotosDialog current={[]} cap={P3_CONFIG.steps.max} onClose={() => sh.setStepChoice(null)} onDone={(ids, fresh) => sh.applyStepChoice(ids, fresh)} />}
       {open && <Details key={open.slug} sh={sh} slug={open.slug} anchor={open.el} onClose={() => setOpen(null)} />}
     </div>
+    </LoopGroupProvider>
   );
 }
 

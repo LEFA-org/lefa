@@ -4,7 +4,8 @@ import { AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Play } from 'luc
 import { useLoaderData } from 'react-router';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
-import { PREVIEW_CREDIT, PURPOSE_NAME, previewOf, templateHref } from '@/components/media/Templates';
+import { LoopGroupProvider, useTemplateLoop } from '@/components/media/TemplateLoop';
+import { LoopShot, PREVIEW_CREDIT, PURPOSE_NAME, loopInputOf, previewOf, templateHref } from '@/components/media/Templates';
 import { apiLoader } from '@/lib/api.server';
 import { useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
@@ -19,10 +20,19 @@ export const meta = ({ loaderData: data }: { loaderData?: Awaited<ReturnType<typ
 
 /** 필요한 것의 이름 — 노트는 템플릿 데이터에 */
 
+/** 그림 칸: 미리보기 묶음 안에서 (탭이 숨겨지면 멈추고 마지막에 뷰어를 닫는 것은 묶음이 맡는다) */
+function DetailShot({ slug, name, preview, fallback }: { slug: string; name: string; preview: Parameters<typeof loopInputOf>[1]; fallback: string | null }) {
+  const t = useT();
+  const input = loopInputOf(slug, preview, '9:16');
+  const loop = useTemplateLoop({ id: slug, input, surface: 'public' });
+  return <LoopShot slug={slug} name={name} input={input} fallback={fallback} shape="tall" loop={loop} alt={t('A still of the sample model in the {name} look', { name })} />;
+}
+
 export default function MediaTemplate() {
-  const { template: tpl, hasSamples } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
+  const { template: tpl, hasSamples, preview } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
   const img = previewOf(tpl.slug, 'tall');
   return (
+    <LoopGroupProvider surface="public">
     <main className="lf-page lf-mlp lf-mlp--detail">
       <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}>
         <Link href="/tools">{t('Tools')}</Link><span aria-hidden>›</span><Link href="/tools/media">{t('Media Lab')}</Link><span aria-hidden>›</span>
@@ -30,8 +40,8 @@ export default function MediaTemplate() {
       </nav>
       <div className="lf-mlp__detail">
         <figure className="lf-mlp__figure">
-          {img && <img src={img} alt={t('A still of the sample model in the {name} look', { name: t(tpl.name) })} width={540} height={960} />}
-          <figcaption className="lf-caption">{t(PREVIEW_CREDIT)}</figcaption>
+          <DetailShot slug={tpl.slug} name={t(tpl.name)} preview={preview} fallback={img} />
+          <figcaption className="lf-caption" data-testid="preview-credit">{preview ? t('Preview model: {credit}', { credit: preview.credit ?? `${preview.title}, ${preview.creator}` }) : t(PREVIEW_CREDIT)}</figcaption>
         </figure>
         <div className="lf-stack" style={{ gap: 20 }}>
           <span className="lf-caption">{t(PURPOSE_NAME[tpl.purpose])} · {t('about {n} s', { n: tpl.durationS })}</span>
@@ -75,5 +85,6 @@ export default function MediaTemplate() {
       </div>
       <p className="lf-caption" data-testid="lego-trademark">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
     </main>
+    </LoopGroupProvider>
   );
 }

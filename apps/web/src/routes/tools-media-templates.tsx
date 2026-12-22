@@ -2,6 +2,7 @@
 import { Info } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import Link from '@/components/Link';
+import { LoopGroupProvider } from '@/components/media/TemplateLoop';
 import { PREVIEW_CREDIT, PURPOSE_NAME, TemplateCard } from '@/components/media/Templates';
 import { apiLoader } from '@/lib/api.server';
 import { useT } from '@/lib/i18n';
@@ -16,7 +17,7 @@ export const loader = apiLoader<typeof load>('tools-media-templates');
 export const meta = () => title('Media Lab templates', { description: 'Video templates for showing a brick build, sorted by purpose: showcase, build steps, instructions and technical details.' });
 
 export default function MediaTemplates() {
-  const { templates } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot(); const sp = useSearchParams();
+  const { templates, preview } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot(); const sp = useSearchParams();
   const raw = sp.get('purpose');
   const purpose = (MEDIA_TEMPLATE_PURPOSES as readonly string[]).includes(raw ?? '') ? (raw as MediaTemplatePurpose) : null;
   const shown = purpose ? templates.filter((x) => x.purpose === purpose) : templates;
@@ -35,7 +36,7 @@ export default function MediaTemplates() {
         <ul className="lf-mlp__filters">{chip(null, t('All'))}{MEDIA_TEMPLATE_PURPOSES.map((p) => chip(p, t(PURPOSE_NAME[p])))}</ul>
       </nav>
       <p className="lf-visually-hidden" aria-live="polite">{t('{n} templates', { n: shown.length })}</p>
-      <div className="lf-mlp__grid" data-testid="media-templates">{shown.map((tpl) => <TemplateCard key={tpl.slug} tpl={tpl} signedIn={!!viewer} headingLevel={2} />)}</div>
+      <LoopGroupProvider surface="public"><div className="lf-mlp__grid" data-testid="media-templates">{shown.map((tpl) => <TemplateCard key={tpl.slug} tpl={tpl} signedIn={!!viewer} headingLevel={2} preview={preview} />)}</div></LoopGroupProvider>
       <aside className="lf-panel lf-mlp__note">
         <Info size={18} aria-hidden />
         <div className="lf-stack" style={{ gap: 2 }}>
@@ -43,7 +44,7 @@ export default function MediaTemplates() {
           <span className="lf-caption">{t('Pages from a PDF come later. A template that needs more than you have will tell you what to add.')}</span>
         </div>
       </aside>
-      <p className="lf-caption">{t(PREVIEW_CREDIT)}</p>
+      <p className="lf-caption" data-testid="preview-credit">{preview ? t('Preview model: {credit}', { credit: preview.credit ?? `${preview.title}, ${preview.creator}` }) : t(PREVIEW_CREDIT)}</p>
       <p className="lf-caption" data-testid="lego-trademark">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
     </main>
   );
