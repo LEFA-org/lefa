@@ -11,6 +11,7 @@ import { useT } from '@/lib/i18n';
 import { LanguageMenuItems } from './LanguageControls';
 import { ThemeMenuItems } from './ThemeControls';
 import { CreatorAvatar } from './CreatorChip';
+import { setTutorialStep } from '@/lib/tutorial-state';
 
 export function UserMenu({ viewer, theme }: { viewer: Viewer; theme: ThemePref }) {
   const router = useRouter(); const { commerce } = useRoot(); const t = useT();
@@ -29,7 +30,7 @@ export function UserMenu({ viewer, theme }: { viewer: Viewer; theme: ThemePref }
       <div className="lf-menu-label">{t('Language')}</div>
       <LanguageMenuItems />
       <MenuSeparator />
-      <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); clearMediaQueue(); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
+      <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); clearMediaQueue(); setTutorialStep(null); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
     </DropdownMenu>
   );
 }

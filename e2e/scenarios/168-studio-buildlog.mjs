@@ -48,7 +48,7 @@ export default {
         .map((el) => { const r = el.getBoundingClientRect(); return { s: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30), w: Math.round(r.width), h: Math.round(r.height), min: m }; }).filter((x) => x.h < x.min || x.w < 44), min);
       if (list.length) bad.push(`${label}: targets under ${min}px: ${list.map((x) => `“${x.s}” ${x.w}×${x.h}`).join(', ')}`);
     };
-    const noTour = async (page) => { const w = page.getByRole('dialog', { name: 'Welcome to Studio' }); if (await w.isVisible().catch(() => false)) { await w.getByRole('button', { name: 'Skip tour' }).click(); await w.waitFor({ state: 'detached' }); } };
+    const noTour = async (page) => { const w = page.getByRole('dialog', { name: 'Studio tutorial' }); if (await w.isVisible().catch(() => false)) { await w.getByRole('button', { name: 'Stop tutorial' }).click(); await w.waitFor({ state: 'detached' }); } };
     const edit = (page, id, scheme) => page.goto(`${base}/studio/projects/${id}`, { waitUntil: 'networkidle' }).then(() => noTour(page)).then(() => page.getByRole('tab', { name: 'Overview' }).waitFor());
 
     try {

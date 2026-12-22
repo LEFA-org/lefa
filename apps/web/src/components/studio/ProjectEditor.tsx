@@ -239,7 +239,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
           <div className="lf-sc__start">
             <b className="lf-row" style={{ gap: 8 }}><Camera size={18} aria-hidden />{t('Photos')}</b>
             <span className="lf-caption">{t('JPG, PNG or WebP. One good photo is enough to publish.')}</span>
-            <div><Button variant="primary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()}>{t('Add photos')}</Button></div>
+            <div><Button variant="primary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()} data-tutorial="add-photos">{t('Add photos')}</Button></div>
           </div>
           <div className="lf-sc__start">
             <b className="lf-row" style={{ gap: 8 }}><Box size={18} aria-hidden />{t('3D model')}</b>
@@ -298,7 +298,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
             <b>{t('No photos yet')}</b>
             <span className="lf-caption">{model ? t('Add a photo, or take one of your 3D model. The first one becomes the cover.') : t('Add a photo. The first one becomes the cover.')}</span>
             <div className="lf-row lf-row--wrap" style={{ gap: 8, justifyContent: 'center' }}>
-              <Button variant="primary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()}>{t('Add photos')}</Button>
+              <Button variant="primary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()} data-tutorial="add-photos">{t('Add photos')}</Button>
               {model && <Button variant="secondary" leadingIcon={<Box size={16} />} onClick={() => onSection('model')}>{t('To 3D model')}</Button>}
             </div>
           </div>
@@ -316,7 +316,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         </div>
         <div className="lf-row lf-row--wrap lf-sc__add" style={{ gap: 8 }}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
-          <Button variant="secondary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()}>{t('Add photos')}</Button>
+          <Button variant="secondary" leadingIcon={<ImagePlus size={16} />} loading={pending} onClick={() => input.current?.click()} data-tutorial="add-photos">{t('Add photos')}</Button>
           <LinkButton href={importHref} variant="ghost" icon={<Import size={16} />}>{t('Import')}</LinkButton>
         </div>
         {(fresh.size > 0 || gone.length > 0) && <span className="lf-caption">{[fresh.size && t('{n} new', { n: fresh.size }), gone.length && t('{n} removed', { n: gone.length })].filter(Boolean).join(', ')} — {t('not published')}</span>}

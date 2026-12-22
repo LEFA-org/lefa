@@ -59,7 +59,7 @@ export default {
       return page.evaluate(() => (document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '').trim());
     };
     // 둘러보기 자동 열기(E2E_TOUR_AUTO=1)로 돌 때는 Studio 첫 방문의 환영 창이 가린다 — 닫고 간다
-    const noTour = async (page) => { const w = page.getByRole('dialog', { name: 'Welcome to Studio' }); if (await w.isVisible().catch(() => false)) { await w.getByRole('button', { name: 'Skip tour' }).click(); await w.waitFor({ state: 'detached' }); } };
+    const noTour = async (page) => { const w = page.getByRole('dialog', { name: 'Studio tutorial' }); if (await w.isVisible().catch(() => false)) { await w.getByRole('button', { name: 'Stop tutorial' }).click(); await w.waitFor({ state: 'detached' }); } };
     const items = async (menu) => (await menu.getByRole('menuitem').allInnerTexts()).map((s) => s.trim());
     const CREATE = ['New work', 'Import creations', 'New post', ...(media ? ['Create media'] : [])];
 

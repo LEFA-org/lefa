@@ -1,57 +1,64 @@
-import { CircleCheck, Compass } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
+import { useLocation } from 'react-router';
 import { dismissHint } from '@/actions/settings';
-import { SpotlightTour, type TourStep } from '@/components/SpotlightTour';
+import { SpotlightTour, type TourSide, type TourStep } from '@/components/SpotlightTour';
 import { useT } from '@/lib/i18n';
-import { useRouter } from '@/lib/navigation';
-import { PORTFOLIO_HREF } from '@/lib/portfolio';
-import { Button, Dialog } from '@/ui';
+import { setTutorialStep, tutorialStep } from '@/lib/tutorial-state';
 
 /**
- * Studio 둘러보기 (D7): 사이드바 메뉴를 차례로 비추며 그 메뉴가 여는 화면을 소개한다.
- * 환영 창 → 메뉴 하나당 한 단계(그 화면으로 옮겨 가며) → 마무리 창. 건너뛰어도 끝까지 가도 "봤다"(studio_tour)를 남겨 저절로는 다시 안 열린다
- * 휴대폰에서는 사이드바가 서랍이라 단계마다 연다 (onStep)
+ * Studio 튜토리얼: 작품 하나를 만들어 사진을 올리고, 공개하고, 게시물을 쓰는 한 가지 일을 실제 화면에서 따라 한다.
+ * - 데이터는 대신 만들지 않는다. 단계마다 실제 화면의 실제 칸을 비추고, 사용자가 그 일을 하면(주소 · 화면이 바뀜) 저절로 다음으로 간다
+ * - 막히지 않게 모든 단계에 "다음"(건너뛰기)과 "그만두기"가 있다. 비추는 칸이 화면에 없으면 가운데 카드로 안내만 한다
+ * - 진행 위치는 sessionStorage(lib/tutorial-state)에 두어 새로고침 · 다른 화면에 다녀와도 이어진다. 끝까지 가도, 그만둬도 "봤다"(studio_tour)를 남겨 저절로는 다시 안 열린다
+ * - 휴대폰에서는 사이드바가 서랍이라 첫 단계(만들기 단추)에서만 열고 나머지에서는 닫는다 (onStep)
  */
-export function StudioTour({ open, onClose, mediaLab, onStep }: { open: boolean; onClose: () => void; mediaLab: boolean; onStep: () => void }) {
-  const t = useT(); const router = useRouter();
-  const [phase, setPhase] = useState<'welcome' | 'steps' | 'finish'>('welcome');
-  useEffect(() => { if (open) setPhase('welcome'); }, [open]);
-  const close = () => { void dismissHint('studio_tour'); onClose(); };
+type Where = { path: string; search: URLSearchParams };
+const newWork = (w: Where) => w.path === '/studio/projects/new';
+const inWork = (w: Where) => /^\/studio\/projects\/[^/]+$/.test(w.path) && !newWork(w);
+const saw = (sel: string) => !!document.querySelector(sel);
 
-  const nav = (href: string) => `.lf-studio__nav a[href="${href}"]`;
-  const items: { target: string; href?: string; title: string; body: string }[] = [
-    { target: '.lf-studio__create', title: t('Create'), body: t('Start here: a new work, import creations you already made, or a new post.') },
-    { target: nav('/studio'), href: '/studio', title: t('Dashboard'), body: t('Your next step and how your works are doing. New here? The Getting started card walks you through your first work.') },
-    { target: nav('/studio/projects'), href: '/studio/projects', title: t('Works'), body: t('Each work keeps one build together: photos, the 3D model and its versions, parts, instructions and feedback. Drafts stay private until you publish.') },
-    ...(mediaLab ? [{ target: nav('/studio/media'), href: '/studio/media', title: t.ctx('Media Lab', 'studio menu'), body: t('Make a video or a still of your 3D model right in the browser: pick a template, fine-tune it, export.') }] : []),
-    { target: nav(PORTFOLIO_HREF), href: PORTFOLIO_HREF, title: t('Portfolio'), body: t('Your public page: your best works and links in one place for visitors.') },
-    { target: nav('/studio/stats'), href: '/studio/stats', title: t('Analytics'), body: t('How people found your works and what they did there: visits, sources and link clicks. Only you can see these numbers.') },
-    { target: nav('/studio/posts'), href: '/studio/posts', title: t('Posts'), body: t('Share updates: a work in progress, a finished shot or a question. They show up in the feed.') },
-    { target: nav('/studio/feedback'), href: '/studio/feedback', title: t('Feedback'), body: t('Every comment and pin people leave on your works and posts, in one inbox. The number shows what still needs a reply.') },
-    { target: nav('/studio/instruction-reports'), href: '/studio/instruction-reports', title: t('Instruction reports'), body: t('Problems people found in your instructions — which version, and where.') },
-  ];
-  const steps: TourStep[] = items.map((s) => ({ target: s.target, title: s.title, body: s.body, side: 'right', before: () => { onStep(); if (s.href) router.push(s.href); } }));
-  const total = steps.length + 2;
+type Step = { key: string; target: string; side?: TourSide; sidebar?: boolean; done: (w: Where) => boolean };
+// 대상 선택자는 "아직 그 탭이 안 열렸으면 탭 → 열렸으면 그 안의 칸" 순서로 쓴다 (문서에서 먼저 나오는 것이 비춰진다)
+export const TUTORIAL_STEPS: readonly Step[] = [
+  { key: 'create', target: '.lf-studio__create', side: 'right', sidebar: true, done: (w) => newWork(w) || inWork(w) },
+  { key: 'form', target: '[data-tutorial="new-work"]', done: (w) => inWork(w) },
+  { key: 'photos', target: '#se-tab-photos[aria-selected="false"], [data-tutorial="add-photos"]', done: () => saw('.lf-sc__rows .lf-sc__row, .lf-sc__bridge') },
+  { key: 'publish', target: '#se-tab-publish[aria-selected="false"], .lf-se__publishbar', done: () => saw('.lf-se[data-status="published"]') },
+  { key: 'log', target: '#se-tab-feed[aria-selected="false"], [data-tutorial="write-log"]', done: (w) => w.path === '/studio/posts/new' },
+  { key: 'post', target: '[data-tutorial="post-text"]', done: (w) => w.path === '/studio/posts' && w.search.has('saved') },
+];
 
-  return (
-    <>
-      <Dialog open={open && phase === 'welcome'} onOpenChange={(o) => { if (!o) close(); }} size="md" title={t('Welcome to Studio')} description={t('{total} steps · about a minute', { total })}
-        footer={<><Button variant="ghost" onClick={close}>{t('Skip tour')}</Button><Button variant="primary" onClick={() => setPhase('steps')}>{t('Start tour')}</Button></>}>
-        <div className="lf-stack lf-tour" style={{ gap: 12 }}>
-          <span className="lf-tour__icon" aria-hidden><Compass size={28} /></span>
-          <h3 className="lf-h2" style={{ fontSize: 18 }}>{t('A quick walk through the menu')}</h3>
-          <p>{t('We’ll open each part of Studio and show what’s inside, one menu item at a time. You can leave any time and replay it from the sidebar.')}</p>
-        </div>
-      </Dialog>
-      <SpotlightTour open={open && phase === 'steps'} steps={steps} label={t('Studio tour')} count={{ offset: 1, total }} lastLabel={t('Next')} onClose={(finished) => (finished ? setPhase('finish') : close())} />
-      <Dialog open={open && phase === 'finish'} onOpenChange={(o) => { if (!o) close(); }} size="md" title={t('That’s the whole menu')} description={t('{n} of {total}', { n: total, total })}
-        footer={<Button variant="primary" onClick={close}>{t('Done')}</Button>}>
-        <div className="lf-stack lf-tour" style={{ gap: 12 }}>
-          <span className="lf-tour__icon" aria-hidden><CircleCheck size={28} /></span>
-          <h3 className="lf-h2" style={{ fontSize: 18 }}>{t('You’re all set')}</h3>
-          <p>{t('Replay this tour any time with Replay tutorial at the bottom of the sidebar. Inside a work, the ? button tours the editor.')}</p>
-        </div>
-      </Dialog>
-    </>
-  );
+export function StudioTour({ open, onClose, onStep }: { open: boolean; onClose: () => void; onStep: (sidebar: boolean) => void }) {
+  const t = useT(); const loc = useLocation();
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  const total = TUTORIAL_STEPS.length;
+  const at = Math.min(tutorialStep() ?? 0, total - 1);
+  const go = (n: number) => { setTutorialStep(n); bump(); };
+  const finish = () => { void dismissHint('studio_tour'); setTutorialStep(null); onClose(); };
+
+  // 사용자가 그 일을 했는지 본다: 주소 · 화면이 바뀌면 다음 단계로 (앞서 한 일이 있으면 그만큼 건너뛴다). 마지막 일까지 했으면 끝낸다.
+  // 주소가 바뀐 순간은 라우터의 주소로 본다 (글을 저장하고 오면 ?saved=가 토스트를 띄운 뒤 곧바로 지워져 주기 점검으로는 놓친다). 화면 안의 변화(사진이 올라감 · 공개됨)는 0.3초마다 본다
+  const check = (w: Where) => {
+    const from = Math.min(tutorialStep() ?? 0, total - 1); let n = from;
+    while (n < total && TUTORIAL_STEPS[n]!.done(w)) n++;
+    if (n >= total) finish(); else if (n !== from) go(n);
+  };
+  useEffect(() => { if (open) check({ path: loc.pathname, search: new URLSearchParams(loc.search) }); }, [open, loc.pathname, loc.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    const id = setInterval(() => check({ path: location.pathname, search: new URLSearchParams(location.search) }), 300);
+    return () => clearInterval(id);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const copy: Record<string, { title: string; body: string }> = {
+    create: { title: t('Make a new work'), body: t('Open Create and choose New work.') },
+    form: { title: t('Name your work'), body: t('Type a title, pick a category, then press Create work.') },
+    photos: { title: t('Add photos or a 3D model'), body: t('Upload a photo in the Photos tab. For a 3D model, use the 3D model tab. One photo or a model is enough to publish.') },
+    publish: { title: t('Publish it'), body: t('Open the Publish tab, check the list and publish. It stays a draft until you do.') },
+    log: { title: t('Write about the build'), body: t('Open Log & posts and press Write a build log entry.') },
+    post: { title: t('Write your post'), body: t('Write a few lines and press Publish. That’s all it takes.') },
+  };
+  const steps: TourStep[] = TUTORIAL_STEPS.map((s) => ({ target: s.target, side: s.side, title: copy[s.key]!.title, body: copy[s.key]!.body, before: () => onStep(!!s.sidebar) }));
+
+  return <SpotlightTour open={open} steps={steps} at={at} onAt={go} interactive tone="flow" label={t('Studio tutorial')} count={{ offset: 0, total }} skipLabel={t('Stop tutorial')} onClose={finish} />;
 }
