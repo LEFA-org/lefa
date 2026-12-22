@@ -39,6 +39,7 @@ import { MOTION_CONFIG } from '../media-motion-config';
 import { CAS_CONFIG, CAS_SLUG } from '../media-cinematic-assembly-config';
 import { solveApproaches, worldBoxesOf, type Approach, type ApproachReq, type ApproachStats } from './approach';
 import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRanks, steppedFrame, trackEase } from './motion-engine';
+import { defaultVia, explodeLayout, explodeOffsetAt, explodePath, heldInPlace, type ExplodeLayout } from './assembly-sequence/explode-layout';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -314,7 +315,7 @@ export function submodelFlightProgress(model: ModelInfo, a: AnimationTrack, subm
   }
   const mine = plan.units.filter((u) => u.sub === submodel);
   if (!mine.length) return null;
-  const n = plan.units.length; const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
+  const n = plan.units.length; const fall = n === 1 ? 1 : a.stagger !== undefined ? 1 - a.stagger : DIRECTION_CONFIG.assembly.fall.part;
   const r = plan.rank.get(mine[Math.floor(mine.length / 2)]!.key)!;
   return (n === 1 ? 0 : (r / (n - 1)) * (1 - fall)) + fall / 2;
 }
@@ -371,7 +372,7 @@ function subSchedule(units: readonly Unit[]): Slot[] {
  */
 export type PartSlot = { ids: string[]; u: Unit; start: number; fall: number; lo: number; end: number };
 export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
-  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}`;
+  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}|${a.stagger ?? ''}`;
   const hit = plan.slots?.get(key); if (hit) return hit;
   const n = plan.units.length;
   let slots: PartSlot[] = [];
@@ -383,7 +384,8 @@ export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
       for (let j = 0; j < m; j++) slots.push({ ids: [u.ids[j]!], u, start: sl.start + (m > 1 ? (j / (m - 1)) * (sl.dur - sl.fall) : 0), fall: sl.fall, lo: sl.start, end: sl.start + sl.dur });
     });
   } else {
-    const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
+    // stagger(선택 필드): 부품 하나가 나는 시간 = 트랙의 (1 − stagger) — 0이면 모두 동시에. 없으면 예전 시간표
+    const fall = n === 1 ? 1 : a.stagger !== undefined ? 1 - a.stagger : DIRECTION_CONFIG.assembly.fall.part;
     slots = plan.units.map((u, k) => ({ ids: u.ids, u, start: n === 1 ? 0 : (k / (n - 1)) * (1 - fall), fall, lo: 0, end: 1 }));
   }
   if (a.speedVar || a.maxMovingParts) {
@@ -408,28 +410,55 @@ export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
   return slots;
 }
 
+// ── 조립의 시작 자리 (AnimationTrack.start — ./assembly-sequence/explode-layout) ──
+const instanceIndexes = new WeakMap<ModelInfo, Map<string, number>>();
+/** 인스턴스 id → model.instances의 칸 (모델마다 한 번) */
+function instanceIndex(model: ModelInfo): Map<string, number> {
+  let m = instanceIndexes.get(model); if (!m) { m = new Map(); model.instances.forEach((i, k) => m!.set(i.id, k)); instanceIndexes.set(model, m); }
+  return m;
+}
+/** 시작 자리가 있는 트랙의 부품별 오프셋 (분해 자리). 시작 자리가 없는 트랙이면 null */
+function startOf(model: ModelInfo, a: AnimationTrack, moved: ReadonlySet<string> | null = null): { layout: ExplodeLayout; at: (id: string) => Vec3 | null; held: (id: string) => boolean } | null {
+  if (!a.start) return null;
+  const layout = explodeLayout(model, a.start); const ix = instanceIndex(model);
+  // 일부 부품만 움직이는 장면: 움직이지 않는 부품과 겹치게 되는 대기 자리는 제자리에서 기다린다
+  const hold = moved ? heldInPlace(model, layout, moved) : null;
+  return { layout, held: (id) => { const k = ix.get(id); return k !== undefined && !!hold?.[k]; }, at: (id) => { const k = ix.get(id); return k === undefined ? null : hold?.[k] ? [0, 0, 0] : explodeOffsetAt(layout, k); } };
+}
+const movers = new WeakMap<readonly AnimationTrack[], WeakMap<ModelInfo, ReadonlySet<string> | null>>();
+/** 시작 자리가 있는 조립 트랙들이 옮기는 부품 (모두 옮기면 null — 움직이지 않는 부품이 없다). 장면(트랙 목록) · 모델마다 한 번 */
+function startMovers(model: ModelInfo, tracks: readonly AnimationTrack[]): ReadonlySet<string> | null {
+  let byModel = movers.get(tracks); if (!byModel) { byModel = new WeakMap(); movers.set(tracks, byModel); }
+  if (byModel.has(model)) return byModel.get(model)!;
+  const set = new Set<string>(); let any = false;
+  for (const a of tracks) if (a.kind === 'assemble' && a.start) { any = true; for (const i of resolveTargets(model, a.targetIds)) set.add(i.id); }
+  const out = any && set.size < model.instances.length ? set : null;
+  byModel.set(model, out);
+  return out;
+}
+
 // ── 조립 접근 경로 (./approach): 부품이 이미 놓인 부품 · 바닥을 뚫지 않는 방향 ──
 type SceneApproach = (Map<string, Approach> | null)[];
-const approaches = new WeakMap<ModelInfo, WeakMap<readonly AnimationTrack[], { refs: readonly AnimationTrack[]; by: SceneApproach | null }>>();
+const approaches = new WeakMap<ModelInfo, WeakMap<readonly AnimationTrack[], { refs: readonly AnimationTrack[]; frames: number; by: SceneApproach | null }>>();
 /**
  * 장면의 조립 트랙마다 부품(인스턴스 id) → 쓸 방향 · 호 정도 (막히지 않은 부품은 없다 = 정한 방향 그대로). 트랙 목록(장면)마다 한 번 — 프레임마다 계산하지 않는다.
  * "먼저 놓이는 부품" = 도착 시각(트랙 시작 + (슬롯 start + fall) × 트랙 길이)이 앞선 부품 + 어떤 조립 트랙의 대상도 아니고 숨겨지지도 않는 부품(처음부터 놓여 있다).
  * 숨기기 키프레임(visible = false, 다시 켜지 않는 것)의 대상은 그 장면에서 놓이지 않으니 막지 않는다. 모든 조립 트랙이 approach 'free'면 · 부품 상자를 모르면 null
  */
-function approachOf(model: ModelInfo, tracks: readonly AnimationTrack[]): SceneApproach | null {
+function approachOf(model: ModelInfo, tracks: readonly AnimationTrack[], sceneFrames: number): SceneApproach | null {
   if (!tracks.some((t) => t.kind === 'assemble' && t.approach !== 'free')) return null;
   let byTracks = approaches.get(model); if (!byTracks) { byTracks = new WeakMap(); approaches.set(model, byTracks); }
   const hit = byTracks.get(tracks);
   // 트랙 객체가 하나라도 바뀌었으면(편집은 새 객체) 다시 계산 — 같은 배열 안에서 객체만 바뀐 경우를 놓치지 않게 참조를 견준다
-  if (hit && hit.refs.length === tracks.length && hit.refs.every((r, i) => r === tracks[i])) return hit.by;
-  const by = computeApproach(model, tracks);
-  byTracks.set(tracks, { refs: tracks.slice(), by });
+  if (hit && hit.frames === sceneFrames && hit.refs.length === tracks.length && hit.refs.every((r, i) => r === tracks[i])) return hit.by;
+  const by = computeApproach(model, tracks, sceneFrames);
+  byTracks.set(tracks, { refs: tracks.slice(), frames: sceneFrames, by });
   return by;
 }
 /** 마지막 접근 계산의 통계 (측정 · 테스트용 — 결과에는 영향이 없다) */
 let approachStats: ApproachStats = { parts: 0, keptUserDir: 0, rerouted: 0, blocked: 0, skipped: 0, boxTests: 0 };
 export const lastApproachStats = (): ApproachStats => approachStats;
-function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[]): SceneApproach | null {
+function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sceneFrames: number): SceneApproach | null {
   approachStats = { parts: 0, keptUserDir: 0, rerouted: 0, blocked: 0, skipped: 0, boxTests: 0 };
   const w = worldBoxesOf(model); if (!w) return null;
   const slotAt = new Map<string, number>(); model.instances.forEach((i, k) => slotAt.set(i.id, k));
@@ -439,12 +468,15 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[]): S
     const shown = new Set(a.keyframes.filter((k) => k.property === 'visible' && k.value === true).map((k) => k.targetId));
     for (const k of a.keyframes) if (k.property === 'visible' && k.value === false && !shown.has(k.targetId)) for (const i of resolveTargets(model, [k.targetId])) { const x = slotAt.get(i.id); if (x !== undefined) ord[x] = Infinity; }
   }
+  const startCache = new Map<AnimationTrack, ReturnType<typeof startOf>>(); const moved = startMovers(model, tracks);
   type Arrival = { t: number; ti: number; si: number; ids: string[]; a: AnimationTrack; sl: PartSlot };
   const arrivals: Arrival[] = [];
   tracks.forEach((a, ti) => {
     if (a.kind !== 'assemble') return;
     const slots = assemblySlots(planFor(model, a), a); const span = Math.max(0, a.durationFrames - 1);
-    slots.forEach((sl, si) => arrivals.push({ t: a.startFrame + (sl.start + sl.fall) * span, ti, si, ids: sl.ids, a, sl }));
+    // 거꾸로(reverse) 트랙은 장면 시간의 거울에서 앞으로 간 시간으로 센다 — 먼저 놓이는 부품(= 나중에 떠나는 부품)이 막는 것은 앞으로 갈 때와 같다
+    const base = a.reverse ? sceneFrames - a.startFrame - a.durationFrames : a.startFrame;
+    slots.forEach((sl, si) => arrivals.push({ t: base + (sl.start + sl.fall) * span, ti, si, ids: sl.ids, a, sl }));
   });
   arrivals.sort((x, y) => x.t - y.t || x.ti - y.ti || x.si - y.si);
   arrivals.forEach((r, rank) => { for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) ord[x] = rank; } });
@@ -453,8 +485,16 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[]): S
   for (let rank = 0; rank < arrivals.length; rank++) {
     const r = arrivals[rank]!; if (r.a.approach === 'free') continue;
     const x = slotAt.get(r.ids[0]!); if (x === undefined) continue;
-    const dist = travelMm(r.a, model.bounds);
-    reqs.push({ idx: x, ord: rank, dir: unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null });
+    const st = r.a.start ? (startCache.get(r.a) ?? startCache.set(r.a, startOf(model, r.a, moved)).get(r.a)!) : null;
+    const vec = st ? st.at(r.ids[0]!) : null;
+    if (st) {
+      // 시작 자리가 있는 부품: 분해 자리 → 제자리 직선 하나만 본다 (다른 길로 돌면 분해 자리에서 보이던 부품이 튄다). 막히면 제자리에서 나타난다
+      const len = vec ? Math.hypot(vec[0], vec[1], vec[2]) : 0;
+      reqs.push({ idx: x, ord: rank, dir: vec && len > 0 ? [vec[0] / len, vec[1] / len, vec[2] / len] : DIRS.above, dist: len, bulge: 0, radial: null, fixed: true, ...(st.held(r.ids[0]!) ? { held: true } : {}), ...(vec ? { via: defaultVia(st!.layout, vec), reach: st!.layout.clearMm } : {}) });
+    } else {
+      const dist = travelMm(r.a, model.bounds);
+      reqs.push({ idx: x, ord: rank, dir: unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null });
+    }
     owner.push({ ti: r.ti, ids: r.ids });
   }
   if (!reqs.length) return null;
@@ -540,7 +580,9 @@ function spotlightApply(a: AnimationTrack, plan: Plan, localFrame: number, out: 
     : { ids, amount, dimOthers: sp.dim, look: 'cinematic', strength: sp.strength };
 }
 
-function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, fps: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }, apprOf: (() => ReadonlyMap<string, Approach> | null) | null = null) {
+function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sceneFrames: number, fps: number, acc: Acc, out: { assembled: number | null; highlight: ModelState['highlight']; source: AnimationOrder | null }, apprOf: (() => ReadonlyMap<string, Approach> | null) | null = null, moved: ReadonlySet<string> | null = null) {
+  // 거꾸로 재생(reverse): 트랙 구간의 시간을 거울로 뒤집어 같은 계산을 한다 — 구간 앞은 끝 모습(완성), 구간 뒤는 처음 모습(떠난 모습)이 된다
+  if (a.reverse && a.kind === 'assemble') localFrame = 2 * a.startFrame + a.durationFrames - 1 - localFrame;
   const p = trackProgress(a, steppedFrame(a, localFrame, fps));
   if (a.kind === 'highlight') {
     if (p < 0 || p >= 1 || !a.targetIds.length) return;
@@ -589,16 +631,22 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
     // 한 순간에 날아오는 서브모델은 둘까지 (subSchedule). 시작 · 길이는 assemblySlots — 도착 시각(arrivalFrames)과 같은 표.
     // 동작이 바뀌었다: 서브모델 단위 변경(S3) 전의 unit:'submodel' 조립은 서브모델 하나가 통째로(모든 부품이 같은 offset) 0.25 동안 날아왔다 — 그렇게 저장된 트랙도 이제 이렇게 움직인다.
     // 편집기에 단위를 고르는 칸이 없어 그런 트랙은 템플릿 · 편집기로는 만들어지지 않았다 (분해의 서브모델 단위는 그대로 통째로)
-    let appr: ReadonlyMap<string, Approach> | null | undefined; // 날고 있는 부품이 처음 나올 때 한 번 — 멈춘 프레임(다 놓였거나 아직 안 시작)은 접근 경로를 계산하지 않는다
+    let appr: ReadonlyMap<string, Approach> | null | undefined; // 날고 있는 부품이 처음 나올 때 한 번 — 멈춘 프레임(다 놓였거나 아직 안 시작)은 접근 경로를 계산하지 않는다 (시작 자리가 있는 트랙은 처음부터)
+    const st = startOf(model, a, moved); // 시작 자리(분해)가 있으면 아직 놓이지 않은 부품도 그 자리에 보인다 — 어느 길도 막혀 날아올 수 없는 부품(제자리에서 나타나는 부품)만 빼고
+    if (st && appr === undefined) appr = apprOf ? apprOf() : null;
     for (const sl of assemblySlots(plan, a)) {
       const q = (p - sl.start) / sl.fall;
-      if (p < 0 || q < 0) { move(acc, sl.ids, [0, 0, 0], null, false); continue; } // 아직 놓이지 않음
+      if (p < 0 || q < 0) { // 아직 놓이지 않음
+        if (st && !appr?.get(sl.ids[0]!)?.inplace) for (const id of sl.ids) move(acc, [id], st.at(id) ?? [0, 0, 0], null, true); else move(acc, sl.ids, [0, 0, 0], null, false);
+        continue;
+      }
       if (q >= 1) { placed += sl.ids.length; continue; }
       if (appr === undefined) appr = apprOf ? apprOf() : null;
       const left = overshootFloor(a, 1 - trackEase(a, q), dist);
       const ap = appr?.get(sl.ids[0]!);
       // 막힌 부품(approach inplace): 날아오지 않고 제자리에서 투명 → 불투명 (뚫고 들어가는 것보다 낫다)
       if (ap?.inplace) { move(acc, sl.ids, [0, 0, 0], null, true, Math.max(0, Math.min(1, (q - APPROACH_CONFIG.inplace.fadeFrom) / (APPROACH_CONFIG.inplace.fadeTo - APPROACH_CONFIG.inplace.fadeFrom)))); continue; }
+      if (st) { for (const id of sl.ids) { const e = st.at(id) ?? [0, 0, 0]; const l = overshootFloor(a, 1 - trackEase(a, q), Math.hypot(e[0], e[1], e[2])); move(acc, [id], explodePath(e, ap?.via ?? defaultVia(st.layout, e), l), spin(sl.u, l), true); } continue; }
       move(acc, sl.ids, offsetOf(sl.u, left, ap), spin(sl.u, left), true);
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
@@ -621,8 +669,8 @@ function modelState(scene: Scene, model: ModelInfo | null, localFrame: number, f
   // 모델 정보가 없으면 부품을 움직이지 않고 진행률도 모른다 (null — 진행률 글자는 숨는다)
   if (model) {
     let all: SceneApproach | null | undefined;
-    const sceneApproach = () => (all === undefined ? (all = approachOf(model, scene.animationTracks)) : all);
-    scene.animationTracks.forEach((a, i) => applyTrack(model, a, localFrame, scene.durationFrames, fps, acc, out, a.kind === 'assemble' && a.approach !== 'free' ? () => sceneApproach()?.[i] ?? null : null));
+    const sceneApproach = () => (all === undefined ? (all = approachOf(model, scene.animationTracks, scene.durationFrames)) : all);
+    scene.animationTracks.forEach((a, i) => applyTrack(model, a, localFrame, scene.durationFrames, fps, acc, out, a.kind === 'assemble' && a.approach !== 'free' ? () => sceneApproach()?.[i] ?? null : null, startMovers(model, scene.animationTracks)));
   }
   const instances: Record<string, InstanceState> = {};
   for (const [id, s] of acc) {
@@ -675,7 +723,12 @@ export function sceneTextBoxes(snapshot: ProjectSnapshot, scene: Scene, bounds: 
 function motionBounds(scene: Scene, bounds: Bounds): Bounds {
   let grow = 0;
   for (const a of scene.animationTracks) if (a.kind === 'explode') grow = Math.max(grow, travelMm(a, bounds));
-  return grow ? { min: [bounds.min[0] - grow, bounds.min[1] - grow, bounds.min[2] - grow], max: [bounds.max[0] + grow, bounds.max[1] + grow, bounds.max[2] + grow] } : bounds;
+  let out: Bounds = grow ? { min: [bounds.min[0] - grow, bounds.min[1] - grow, bounds.min[2] - grow], max: [bounds.max[0] + grow, bounds.max[1] + grow, bounds.max[2] + grow] } : bounds;
+  // 분해 자리에서 시작하는 조립(start)은 분해 상태가 보이니 그 상자까지 넓힌다
+  const started = scene.animationTracks.filter((a) => a.kind === 'assemble' && a.start);
+  const model = started.length ? modelOfBounds.get(bounds) : undefined;
+  if (model) for (const a of started) { const b = explodeLayout(model, a.start!).bounds; out = { min: out.min.map((v, k) => Math.min(v, b.min[k]!)) as Vec3, max: out.max.map((v, k) => Math.max(v, b.max[k]!)) as Vec3 }; }
+  return out;
 }
 
 /**

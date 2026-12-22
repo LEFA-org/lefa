@@ -1,0 +1,92 @@
+// 조립 시퀀스 모듈의 공통 인터페이스. 모듈 하나 = (입력 SequenceInput → 출력 AssemblySequence)인 순수 함수 + 설정 범위(SequenceSpec). 등록은 ./index의 SEQUENCE_MODULES 한 줄.
+// 새 모듈(Directional · Layer · Wave · Floating · Submodel …)은 이 파일의 타입만 맞추면 되고, 템플릿은 buildSequence(kind, input)만 부른다 (모듈 파일을 직접 가져오지 않는다).
+import type { CasSpotlightLevel } from '../../media-cinematic-assembly-config';
+import type { ModelInfo } from '../evaluate';
+import type { AnimationDirection, AnimationTrack, CameraShot, MotionCurve } from '../schema';
+
+/** 순서의 출처: build-step = 실제 조립 단계 · submodel · spatial = 추정 (검증된 순서가 아니다) */
+export type SequenceSource = 'build-step' | 'submodel' | 'spatial';
+
+/**
+ * 모든 모듈이 같이 쓰는 설정 — 전부 선택 필드. 없으면(또는 비어 있으면) 모듈의 기본 동작 그대로다 (비트 단위로 같다).
+ * 모듈마다 읽는 설정은 SequenceSpec.supports가 말한다: 읽지 않는 설정은 buildSequence가 버린다. 범위는 SequenceSpec.ranges · ASEQ_RANGES (TBD).
+ */
+export type SequenceSettings = {
+  /** 조립 속도 배율: 같은 동작이 1/speed의 시간에 끝나고 남는 시간은 마지막 모습을 붙잡는다 */
+  speed?: number;
+  /** 부품 사이 시간차 0..0.95: 0 = 한 묶음 안에서 모두 동시에, 클수록 차례로 */
+  stagger?: number;
+  /** 시작 위치: 'in-place-offset' = 제자리 근처(정한 방향 · 거리에서 날아온다) · 'explode' = 정돈된 분해 자리에서 모인다 (AnimationTrack.start). 모듈마다 고를 수 있는 값은 spec.startChoices */
+  start?: 'in-place-offset' | 'explode';
+  /** 이동 거리: Sequential = 모델 대각선의 비율 · Exploded = 분해 간격 배수 */
+  distance?: number;
+  /** 이동 방향: Sequential = 날아오는 쪽 · Exploded = above(위로 층층이) · outward(바깥으로) — 값이 없으면 둘을 섞은 기본 배치 */
+  direction?: AnimationDirection;
+  /** 회전 강도 (도): 부품이 날아오며 도는 각도 */
+  rotation?: number;
+  /** 동시에 조립되는 부품 수 상한 */
+  concurrency?: number;
+  /** 가속 · 감속 곡선 이름 (오버슈트 곡선 back-out은 쓰지 않는다) */
+  ease?: MotionCurve;
+  /** 결합 효과 0..1: 마지막에 짧고 정밀하게 붙는 정도 (ease가 없을 때 감속 곡선을 고른다) */
+  snap?: number;
+  /** 하이라이트: 지금 날아오는 부품을 빛으로 (CAS의 spotlight) — 'off' = 끈다 */
+  spotlight?: CasSpotlightLevel | 'off';
+  /** 거꾸로 (분해 연출): 같은 시퀀스를 시간 반대로 — 첫 프레임은 완성 모델, 끝은 분해 모습 */
+  reverse?: boolean;
+  /** 적용 대상: 인스턴스 id · 'submodel:<n>' · 'step:<n>' (evaluate resolveTargets와 같다). 없으면 모델 전체. 나머지 부품은 처음부터 제자리에 있다 */
+  targets?: string[];
+};
+export type SequenceSettingKey = keyof SequenceSettings;
+export const SEQUENCE_SETTING_KEYS = ['speed', 'stagger', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets'] as const satisfies readonly SequenceSettingKey[];
+
+export type SequenceInput = {
+  model: ModelInfo; fps: number;
+  /** 조립 시퀀스가 쓸 장면 안 프레임 수 (장면 길이 — 마지막 부품은 tail 프레임 전에 놓인다) */
+  frames: number;
+  seed: number; idPrefix: string;
+  /** 모든 부품을 개별로 (그룹 상한 없음 — 시간이 모자라면 뒤쪽을 더 묶는다) */
+  fullBuild?: boolean;
+  /** 하이라이트 세기 · 카메라 거리 (사람이 고른 값 — 없으면 기본) */
+  spotlight?: CasSpotlightLevel; closeCamera?: boolean;
+  /** 마지막 구도(완성 모델 와이드)가 보는 방위 · 높이 · 채움 — Reveal 장면의 처음과 같게 (모델 정보가 같으면 이어진다) */
+  endView: { yawDeg: number; elevationDeg: number; fill: number };
+  /** 이 시간(초)에 맞춰 줄이는 중인가 (목표 길이 — 그룹 수 · 개별 부품 수 · 구도 수를 줄인다). 그냥 자동이면 false */
+  compact?: boolean;
+  /** 공통 설정 (buildSequence가 spec에 맞게 걸러 모듈에 넘긴다) */
+  settings?: SequenceSettings;
+  /** settings.targets를 풀어 낸 인스턴스 id (buildSequence가 채운다 — 모듈은 이 목록의 부품만 움직인다). 없으면 모델 전체 */
+  targetIds?: readonly string[];
+};
+export type SeqBeat = { kind: 'feature' | 'burst' | 'run'; ids: string[]; group: number; startFrame: number; durationFrames: number };
+export type SeqGroup = { index: number; parts: number; startFrame: number; endFrame: number; composition: number };
+export type AssemblySequence = {
+  tracks: AnimationTrack[]; shots: CameraShot[]; groups: SeqGroup[]; beats: SeqBeat[]; source: SequenceSource;
+  /** 구도(composition) 수 · 따로 나오는 부품(개별 하이라이트) 수 · 개별로 나오는 부품 수 (fullBuild) */
+  compositions: number; featureCount: number; individualParts: number;
+  /** 마지막 부품이 놓이는 프레임 (장면 로컬 — 거꾸로면 마지막 부품이 떠나는 프레임) */
+  lastArrival: number;
+  /** 조립할 부품 수 (단계 없는 부품은 처음부터 놓여 있어 세지 않는다) */
+  parts: number;
+  /** buildSequence가 채운다: 모듈 이름 · 거꾸로 여부 · 걸러 낸 설정 (화면이 "지금 무슨 시퀀스인지" 읽는 곳) · 분해 상태 전체 상자 (Exploded) */
+  kind?: string; reversed?: boolean; settings?: SequenceSettings; explodedBounds?: { min: [number, number, number]; max: [number, number, number] };
+};
+
+/** 설정 하나의 범위 · 기본 (화면 슬라이더 · 검증이 읽는다). 숫자는 TBD (media-assembly-sequence-config) */
+export type SettingRange = { min: number; max: number; default?: number };
+export type SequenceSpec = {
+  /** 모듈 이름 (등록 열쇠 · 장면 트랙 이름 접두) */
+  kind: string;
+  /** 화면 문구 (영어 문장 = 번역 키, i18n media-seq) */
+  label: string; description: string;
+  /** 이 모듈이 읽는 설정 (나머지는 buildSequence가 버린다) */
+  supports: readonly SequenceSettingKey[];
+  /** 숫자 설정의 범위 (supports에 든 것만) */
+  ranges: Partial<Record<'speed' | 'stagger' | 'distance' | 'rotation' | 'concurrency' | 'snap', SettingRange>>;
+  /** 고를 수 있는 시작 위치 · 이동 방향 (없으면 그 설정은 고를 값이 하나뿐) */
+  startChoices: readonly NonNullable<SequenceSettings['start']>[];
+  directionChoices: readonly AnimationDirection[];
+};
+export type SequenceModule = { spec: SequenceSpec; build: (input: SequenceInput) => AssemblySequence };
+/** 트랙 없는 빈 결과 (모델이 없거나 조립할 부품이 없을 때) */
+export const emptySequence = (source: SequenceSource = 'spatial'): AssemblySequence => ({ tracks: [], shots: [], groups: [], beats: [], source, compositions: 0, featureCount: 0, individualParts: 0, lastArrival: 0, parts: 0 });

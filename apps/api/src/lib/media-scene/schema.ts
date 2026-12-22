@@ -8,6 +8,7 @@ import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
+import { ASEQ_RANGES } from '../media-assembly-sequence-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { BACKGROUND_PHOTO_CONFIG, BACKGROUND_PHOTO_FITS, type BackgroundPhotoFit } from '../media-bgphoto-config';
@@ -183,6 +184,15 @@ export type Transition = { type: TransitionType; durationFrames: number; kind?: 
 /** highlight 트랙의 모양: 없음 = 예전 외곽선 look */
 export const HIGHLIGHT_LOOKS = ['cinematic'] as const;
 export type HighlightLook = (typeof HIGHLIGHT_LOOKS)[number];
+/**
+ * 조립이 시작하는 자리 (AnimationTrack.start — 선택 필드, 판을 올리지 않고 더함). 없으면 예전 그대로: 부품은 날아오기 전에 보이지 않다가 정한 방향(direction)에서 같은 거리를 날아온다.
+ * 'explode' = 부품마다 모델 정보에서 정해지는 정돈된 분해 자리 (assembly-sequence/explode-layout — 무작위 없음): 트랙이 시작하기 전에도 그 자리에 보이고, 차례가 오면 제자리로 모인다.
+ * mode = 배치 방식 (layered 기본: 층마다 위로 + 바깥으로 · radial: 바깥으로 · vertical: 위로만) · distance = 분해 간격 배수 (1 = 기본, ASEQ_RANGES.distance)
+ */
+export const EXPLODE_MODES = ['layered', 'radial', 'vertical'] as const;
+export type ExplodeMode = (typeof EXPLODE_MODES)[number];
+export const ASSEMBLE_START_KINDS = ['explode'] as const;
+export type AssembleStart = { kind: (typeof ASSEMBLE_START_KINDS)[number]; mode?: ExplodeMode; distance?: number };
 export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
 export type AnimationKind = (typeof ANIMATION_KINDS)[number];
 export const ANIMATION_ORDERS = ['build-step', 'seeded', 'bottom-up'] as const;
@@ -222,6 +232,18 @@ export type AnimationTrack = {
    * 정한 방향이 막히면 위 → 기울인 위 → 옆 순으로 막히지 않는 첫 방향). 'free' = 예전처럼 정한 방향 직선으로만 (뚫어도 그대로)
    */
   approach?: 'free';
+  /**
+   * 조립이 시작하는 자리 (선택 필드 — 조립만): 없으면 부품은 날아오기 전까지 보이지 않고 direction · distanceStuds · distanceFit에서 날아온다 (예전 장면과 비트 단위로 같다).
+   * 있으면 부품이 정돈된 분해 자리(AssembleStart)에 보이다가 차례에 제자리로 모인다. 곡선 경로(path)와 서브모델별 방향(directions)은 이때 쓰지 않는다
+   */
+  start?: AssembleStart;
+  /**
+   * 거꾸로 재생 (선택 필드 — 조립만): true면 이 트랙의 시간을 거울로 뒤집는다 — 트랙 구간 앞은 완성 모델 그대로, 구간 안에서 부품이 제자리를 떠나고(조립의 반대 순서), 구간 뒤는 떠난 모습(분해 자리 또는 사라진 모습)을 장면 끝까지 붙잡는다.
+   * 구간의 첫 프레임은 모든 부품이 원래 transform이다. 한 장면에서 거꾸로인 트랙과 아닌 트랙이 같은 부품을 나누지 않는다 (통과 방지의 순서는 트랙 안의 앞 · 뒤 순서다)
+   */
+  reverse?: true;
+  /** 부품 사이 시간차 0..0.95 (조립만, 선택 필드): 0 = 트랙 안의 부품이 모두 동시에, 클수록 차례로 (부품 하나가 나는 시간 = 트랙의 1 − stagger). 없으면 예전 시간표 그대로 */
+  stagger?: number;
   /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
   speedVar?: number;
   /** 스톱모션식 프레임 단위 이동: 초당 이만큼만 움직임이 바뀐다 (끝 프레임은 늘 제자리) */
@@ -702,6 +724,16 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (a.curve !== undefined) c.oneOf(`${q}.curve`, a.curve, MOTION_CURVES);
     if (a.path !== undefined && c.obj(`${q}.path`, a.path)) { c.oneOf(`${q}.path.kind`, a.path.kind, ['arc'] as const); c.num(`${q}.path.bulge`, a.path.bulge, MOTION_CONFIG.path.bulge); }
     if (a.approach !== undefined) c.oneOf(`${q}.approach`, a.approach, ['free'] as const);
+    if (a.start !== undefined) {
+      if (a.kind !== 'assemble') c.err(`${q}.start`, 'type', 'only an assemble animation has a start position');
+      if (c.obj(`${q}.start`, a.start)) {
+        c.oneOf(`${q}.start.kind`, a.start.kind, ASSEMBLE_START_KINDS);
+        if (a.start.mode !== undefined) c.oneOf(`${q}.start.mode`, a.start.mode, EXPLODE_MODES);
+        if (a.start.distance !== undefined) c.num(`${q}.start.distance`, a.start.distance, { min: ASEQ_RANGES.distance.min, max: ASEQ_RANGES.distance.max });
+      }
+    }
+    if (a.reverse !== undefined) { if (a.reverse !== true) c.err(`${q}.reverse`, 'type', 'expected true'); if (a.kind !== 'assemble') c.err(`${q}.reverse`, 'type', 'only an assemble animation can play backwards'); }
+    if (a.stagger !== undefined) { c.num(`${q}.stagger`, a.stagger, { min: ASEQ_RANGES.stagger.min, max: ASEQ_RANGES.stagger.max }); if (a.kind !== 'assemble') c.err(`${q}.stagger`, 'type', 'only an assemble animation has a part stagger'); }
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });
