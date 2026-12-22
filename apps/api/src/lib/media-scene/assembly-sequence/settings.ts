@@ -17,9 +17,9 @@ export function snapCurve(snap: number): MotionCurve { return snap < SNAP.easeOu
 export function sanitizeSettings(raw: unknown, spec: SequenceSpec): SequenceSettings {
   const out: SequenceSettings = {}; if (!raw || typeof raw !== 'object') return out;
   const r = raw as Record<string, unknown>; const ok = (k: keyof SequenceSettings) => spec.supports.includes(k);
-  for (const k of ['speed', 'stagger', 'distance', 'rotation', 'concurrency', 'snap'] as const) {
+  for (const k of ['speed', 'stagger', 'distance', 'rotation', 'concurrency', 'snap', 'angle', 'elevation', 'layers'] as const) {
     const range = spec.ranges[k]; const v = r[k];
-    if (ok(k) && range && finite(v)) out[k] = k === 'concurrency' ? Math.round(clamp(v, range.min, range.max)) : clamp(v, range.min, range.max);
+    if (ok(k) && range && finite(v)) out[k] = k === 'concurrency' || k === 'layers' ? Math.round(clamp(v, range.min, range.max)) : clamp(v, range.min, range.max);
   }
   if (ok('start') && spec.startChoices.includes(r.start as never)) out.start = r.start as NonNullable<SequenceSettings['start']>;
   if (ok('direction') && spec.directionChoices.includes(r.direction as never) && (ANIMATION_DIRECTIONS as readonly unknown[]).includes(r.direction)) out.direction = r.direction as NonNullable<SequenceSettings['direction']>;
@@ -27,6 +27,9 @@ export function sanitizeSettings(raw: unknown, spec: SequenceSpec): SequenceSett
   if (ok('spotlight') && (r.spotlight === 'off' || (CAS_SPOTLIGHT_LEVELS as readonly unknown[]).includes(r.spotlight))) out.spotlight = r.spotlight as NonNullable<SequenceSettings['spotlight']>;
   if (ok('reverse') && r.reverse === true) out.reverse = true;
   if (ok('targets') && Array.isArray(r.targets) && r.targets.every((t) => typeof t === 'string' && t.length > 0 && t.length <= 200)) out.targets = (r.targets as string[]).slice(0, 5000);
+  if (ok('sweep') && r.sweep === true) out.sweep = true;
+  if (ok('axis') && spec.axisChoices?.includes(r.axis as never)) out.axis = r.axis as NonNullable<SequenceSettings['axis']>;
+  if (ok('origin') && spec.originChoices?.includes(r.origin as never)) out.origin = r.origin as NonNullable<SequenceSettings['origin']>;
   return out;
 }
 

@@ -217,6 +217,11 @@ export type AnimationTrack = {
    */
   directions?: Record<string, AnimationDirection>;
   /**
+   * 맞춤 방향 (선택 필드 — 판을 올리지 않고 더함): 부품이 오는 쪽의 단위 벡터 [x, y(위), z(앞)]. 있으면 direction · directions를 대신한다 (assembly-sequence의 Directional "custom").
+   * 없으면 예전 그대로. direction은 옛 코드 탭이 읽을 수 있게 가장 가까운 값을 함께 둔다
+   */
+  directionVec?: Vec3;
+  /**
    * 템플릿이 넣는 선택 필드 (판을 올리지 않고 더함): 움직이는 거리를 모델 상자 대각선의 이 비율까지로 줄인다 — 작은 모델이 분해 장면에서 점이 되지 않게.
    * 없으면 distanceStuds 그대로 (예전 장면). 사람이 거리를 고치면 빠진다 (motion-edit)
    */
@@ -719,6 +724,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (!SUBMODEL_KEY.test(k)) c.err(`${q}.directions`, 'type', `expected submodel:<n> keys, got ${k.slice(0, 40)}`);
       c.oneOf(`${q}.directions.${k.slice(0, 40)}`, d, ANIMATION_DIRECTIONS);
     }
+    if (a.directionVec !== undefined && c.vec(`${q}.directionVec`, a.directionVec, 3)) { const v = a.directionVec as number[]; const len = Math.hypot(v[0]!, v[1]!, v[2]!); if (!(len > 0.5 && len < 1.5)) c.err(`${q}.directionVec`, 'type', 'expected a unit vector'); }
     if (a.distanceFit !== undefined) c.num(`${q}.distanceFit`, a.distanceFit, { min: 0.01, max: 4 });
     c.oneOf(`${q}.easing`, a.easing, EASINGS); c.num(`${q}.seed`, a.seed, { int: true }); c.num(`${q}.spinDeg`, a.spinDeg, { min: -720, max: 720 });
     if (a.curve !== undefined) c.oneOf(`${q}.curve`, a.curve, MOTION_CURVES);

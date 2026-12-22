@@ -287,6 +287,7 @@ const DIRS: Record<Exclude<AnimationTrack['direction'], 'outward'>, Vec3> = { ab
  * 모델 가운데를 덮는 몸체(집 · 몸통 — 부품 자리의 가로 범위에 모델 가운데가 든 것)는 위에서 온다
  */
 function unitDir(a: AnimationTrack, u: Unit, center: Vec3): Vec3 {
+  if (a.directionVec) return normalize(a.directionVec); // 검증은 길이 0.5~1.5까지 받는다 — 쓸 때 단위 길이로
   const dir = (u.sub !== null ? a.directions?.[`submodel:${u.sub}`] : undefined) ?? a.direction;
   if (dir !== 'outward') return DIRS[dir];
   if (!u.center) return DIRS.above;

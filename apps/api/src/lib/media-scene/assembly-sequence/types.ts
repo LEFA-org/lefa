@@ -36,9 +36,18 @@ export type SequenceSettings = {
   reverse?: boolean;
   /** 적용 대상: 인스턴스 id · 'submodel:<n>' · 'step:<n>' (evaluate resolveTargets와 같다). 없으면 모델 전체. 나머지 부품은 처음부터 제자리에 있다 */
   targets?: string[];
+  // ── Directional · Layer · Wave 모듈이 읽는 설정 (전부 선택 — 없으면 모듈 기본) ──
+  /** Directional: 순서를 방향 축의 좌표 순으로 (방향이 오는 쪽의 부품부터 쓸고 가듯) — 없으면 실제 조립 순서 (단계 → 서브모델 → 공간) */
+  sweep?: boolean;
+  /** Directional custom 방향: 부품이 오는 쪽의 방위각 (도, 0 = 앞 · 90 = 오른쪽 · 180 = 뒤 · 270 = 왼쪽)과 높이각 (도, 90 = 위 · −90 = 아래) */
+  angle?: number; elevation?: number;
+  /** Layer: 층을 나누는 축 (기본 y = 높이) · 층 수 (없으면 부품 수 · 높이로 자동) */
+  axis?: 'x' | 'y' | 'z'; layers?: number;
+  /** Wave: 파동이 시작하는 자리 (모델 바닥 가운데 · 위 가운데 · 한가운데 · 앞쪽 모서리 · 뒤쪽 모서리) */
+  origin?: 'base-center' | 'top-center' | 'center' | 'front-corner' | 'back-corner';
 };
 export type SequenceSettingKey = keyof SequenceSettings;
-export const SEQUENCE_SETTING_KEYS = ['speed', 'stagger', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets'] as const satisfies readonly SequenceSettingKey[];
+export const SEQUENCE_SETTING_KEYS = ['speed', 'stagger', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets', 'sweep', 'angle', 'elevation', 'axis', 'layers', 'origin'] as const satisfies readonly SequenceSettingKey[];
 
 export type SequenceInput = {
   model: ModelInfo; fps: number;
@@ -82,7 +91,9 @@ export type SequenceSpec = {
   /** 이 모듈이 읽는 설정 (나머지는 buildSequence가 버린다) */
   supports: readonly SequenceSettingKey[];
   /** 숫자 설정의 범위 (supports에 든 것만) */
-  ranges: Partial<Record<'speed' | 'stagger' | 'distance' | 'rotation' | 'concurrency' | 'snap', SettingRange>>;
+  ranges: Partial<Record<'speed' | 'stagger' | 'distance' | 'rotation' | 'concurrency' | 'snap' | 'angle' | 'elevation' | 'layers', SettingRange>>;
+  /** 고를 수 있는 축 · 파동 자리 (없으면 그 설정은 이 모듈에 없다) */
+  axisChoices?: readonly NonNullable<SequenceSettings['axis']>[]; originChoices?: readonly NonNullable<SequenceSettings['origin']>[];
   /** 고를 수 있는 시작 위치 · 이동 방향 (없으면 그 설정은 고를 값이 하나뿐) */
   startChoices: readonly NonNullable<SequenceSettings['start']>[];
   directionChoices: readonly AnimationDirection[];
