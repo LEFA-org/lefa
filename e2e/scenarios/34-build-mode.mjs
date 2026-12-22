@@ -123,7 +123,8 @@ export default {
     await third.c.close();
 
     // ── 단계 이미지: 붙인 단계만 이미지, 나머지는 3D
-    await p.goto(`${editor}?tab=showcase`);
+    await p.goto(`${editor}?tab=showcase&section=model`);
+    await p.getByText('More details').click(); // 단계 그림은 "자세히" 안에 있다 (#280부터)
     await p.getByText('Step pictures').click();
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add a picture to step 2' }).click({ timeout: 10000 })]);
     await chooser.setFiles(photo);

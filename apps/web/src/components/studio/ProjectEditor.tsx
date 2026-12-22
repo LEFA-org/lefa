@@ -105,7 +105,6 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   shelf?: ReactNode;
   /** 보고 있는 구역과 바꾸는 함수 (주소 ?section=) */
   section: ShowcaseSection; onSection: (s: ShowcaseSection) => void;
-  /** 구역을 위쪽 탭(사진 · 3D 모델)이 고르면 안의 전환 막대는 숨긴다 (표지 알약은 그대로) */
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {

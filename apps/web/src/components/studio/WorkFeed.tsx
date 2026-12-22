@@ -79,6 +79,7 @@ export function WorkFeed({ workId, active, filter, onFilter, onOpenPhoto, onAddP
   const t = useT();
   const { state, status, more, retry, focusAt } = useFeed(workId, filter, active);
   const list = useRef<HTMLUListElement>(null);
+  useEffect(() => { focusAt.current = null; }, [filter, focusAt]); // 거르기를 바꾸면 이어 읽기 뒤의 포커스 이동 예약을 비운다
   // 더 보기를 누르면 버튼이 잠겼다가 (마지막 쪽이면) 사라진다 — 포커스를 첫 새 줄로 옮겨 잃지 않게 한다
   useEffect(() => {
     if (focusAt.current === null || !state || status !== 'idle' || state.items.length <= focusAt.current) return;

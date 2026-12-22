@@ -13,7 +13,6 @@ export const studioFeed: Catalog = {
   'Show all': 'すべて表示',
   'Photos, build log entries and posts': '写真・制作記録・投稿の一覧',
   'Show more': 'もっと見る',
-  'Not published yet': '未公開',
   'Shows on the work page after you publish changes': '変更を公開すると作品ページに表示されます',
   'Shows on the work page after you publish this work': '作品を公開すると作品ページに表示されます',
   'Visitors see {n}': '訪問者に表示されるもの {n}件',

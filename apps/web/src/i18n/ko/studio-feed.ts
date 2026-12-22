@@ -14,7 +14,6 @@ export const studioFeed: Catalog = {
   'Show all': '전체 보기',
   'Photos, build log entries and posts': '사진, 제작 기록, 게시물 목록',
   'Show more': '더 보기',
-  'Not published yet': '아직 공개 전',
   'Shows on the work page after you publish changes': '변경 사항을 공개하면 작품 페이지에 보여요',
   'Shows on the work page after you publish this work': '작품을 공개하면 작품 페이지에 보여요',
   'Visitors see {n}': '방문자에게 보이는 것 {n}개',
