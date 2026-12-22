@@ -435,6 +435,8 @@ function startMovers(model: ModelInfo, tracks: readonly AnimationTrack[]): Reado
   if (byModel.has(model)) return byModel.get(model)!;
   const set = new Set<string>(); let any = false;
   for (const a of tracks) if (a.kind === 'assemble' && a.start) { any = true; for (const i of resolveTargets(model, a.targetIds)) set.add(i.id); }
+  // 아직 놓이지 않은 부품(unplaced)은 보이지 않으니 움직이지 않는 부품처럼 길을 막지 않는다 (대기 자리가 숨은 부품 때문에 제자리에 붙들리지 않게)
+  if (any) for (const a of tracks) if (a.kind === 'assemble' && a.unplaced) for (const i of resolveTargets(model, a.targetIds)) set.add(i.id);
   const out = any && set.size < model.instances.length ? set : null;
   byModel.set(model, out);
   return out;

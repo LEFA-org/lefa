@@ -11,6 +11,7 @@ import { ASSEMBLY_ENGINES } from '../src/lib/media-scene/templates';
 import { REGISTRY_SLUGS } from '../src/lib/media-scene/template-registry';
 import { listSequences, isSequenceKind } from '../src/lib/media-scene/assembly-sequence';
 import { activeSlots, dynamicAssemblyScenes, modelShape, pickSequences, splitSegments } from '../src/lib/media-scene/dynamic-assembly';
+import { explodeLayout, explodeOffsetAt } from '../src/lib/media-scene/assembly-sequence';
 import { explodedAssemblyScenes } from '../src/lib/media-scene/exploded-assembly';
 import { assemblyTracksOf, sceneSequenceOf, sceneScopeIds, setSceneSequence } from '../src/lib/media-scene/scene-sequence';
 import { orderParts } from '../src/lib/media-scene/assembly-sequence';
@@ -146,7 +147,7 @@ describe('penetration (box overlaps counted frame by frame)', () => {
       const m = mk();
       for (const slug of ['exploded-assembly', 'dynamic-assembly']) {
         const s = build(slug, m); const rows: string[] = [];
-        for (const sc of scenesOf(s)) { if (!assemblyTracksOf(sc).length) continue; const r = findPenetrationsInScene(m, sc, FPS, { everyFrames: 3, solidOnly: true }); rows.push(`${sc.name} ${r.pairs} pairs / ${r.partsHit} parts / floor ${r.floorParts}`); expect(r.partsHit, `${slug} ${sc.name}`).toBeLessThanOrEqual(Math.ceil(m.instances.length * 0.02)); expect(r.floorParts).toBe(0); }
+        for (const sc of scenesOf(s)) { if (!assemblyTracksOf(sc).length) continue; const L = explodeLayout(m, {}); const idx = new Map(m.instances.map((i, k) => [i.id, k] as const)); const r = findPenetrationsInScene(m, sc, FPS, { everyFrames: 3, solidOnly: true, heldAt: (id) => explodeOffsetAt(L, idx.get(id)!) }); rows.push(`${sc.name} ${r.pairs} pairs / ${r.partsHit} parts / floor ${r.floorParts} / waiting ${r.heldPairs}`); expect(r.partsHit, `${slug} ${sc.name}`).toBeLessThanOrEqual(Math.ceil(m.instances.length * 0.02)); expect(r.floorParts).toBe(0); }
         console.log(`[tpl-seq] ${name} ${slug}: ${rows.join(' | ')}`);
       }
     });

@@ -177,6 +177,6 @@ describe('template order in the lists', () => {
     // 그 앞의 둘 말고는 "기타" — 쇼케이스 앞에 끼는 것은 위 목록의 Exploded · Dynamic뿐이다
     const before = slugs.slice(0, slugs.indexOf('cinematic-reveal'));
     expect(before.every((s) => ['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly'].includes(s))).toBe(true);
-    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 2)).toEqual(['cinematic-assembly', 'cinematic-reveal']);
+    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 3)).toEqual(['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly']);
   });
 });

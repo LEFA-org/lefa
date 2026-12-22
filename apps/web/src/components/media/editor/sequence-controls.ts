@@ -5,18 +5,18 @@ import { MOTION_CURVES, type MotionCurve } from '@api/lib/media-motion-config';
 import { SEQUENCE_CHOICE_LABELS, SEQUENCE_SETTING_KEYS, SEQUENCE_SETTING_LABELS, type SequenceSettingKey, type SequenceSettings, type SequenceSpec } from '@api/lib/media-scene/assembly-sequence';
 import { SEQ_UI } from '../editor-shell/config';
 
-type NumKey = 'speed' | 'stagger' | 'distance' | 'rotation' | 'concurrency' | 'snap';
+type NumKey = 'speed' | 'stagger' | 'distance' | 'rotation' | 'concurrency' | 'snap' | 'angle' | 'elevation' | 'layers';
 export type SeqChoice = { value: string; label: string };
 export type NumControl = { key: NumKey; kind: 'range' | 'number'; label: string; min: number; max: number; step: number; initial: number };
 export type SeqControl =
   | NumControl
-  | { key: 'start' | 'direction' | 'ease' | 'spotlight'; kind: 'select'; label: string; options: SeqChoice[] }
-  | { key: 'reverse'; kind: 'switch'; label: string }
+  | { key: 'start' | 'direction' | 'ease' | 'spotlight' | 'axis' | 'origin'; kind: 'select'; label: string; options: SeqChoice[] }
+  | { key: 'reverse' | 'sweep'; kind: 'switch'; label: string }
   | { key: 'targets'; kind: 'targets'; label: string };
 
 const EASE_NAME: Record<Exclude<MotionCurve, 'back-out'>, string> = { linear: 'Linear', 'ease-in': 'Ease in', 'ease-out': 'Ease out', 'ease-in-out': 'Ease in-out', 'expo-out': 'Sharp stop', 'quint-out': 'Long slow stop' };
 const SPOT_NAME: Record<string, string> = { off: 'Off', soft: 'Subtle', normal: 'Normal', strong: 'Strong' };
-const NUMERIC: readonly SequenceSettingKey[] = ['speed', 'stagger', 'distance', 'rotation', 'concurrency', 'snap'];
+const NUMERIC: readonly SequenceSettingKey[] = ['speed', 'stagger', 'distance', 'rotation', 'concurrency', 'snap', 'angle', 'elevation', 'layers'];
 
 /** 이 시퀀스가 읽는 설정마다 컨트롤 하나 (SEQUENCE_SETTING_KEYS 순서). 고를 값이 하나뿐인 선택(start · direction)은 뺀다 */
 export function sequenceControls(spec: SequenceSpec, o: { scoped?: boolean } = {}): SeqControl[] {
@@ -33,7 +33,8 @@ export function sequenceControls(spec: SequenceSpec, o: { scoped?: boolean } = {
       if (list.length > (key === 'start' ? 1 : 0)) out.push({ key, kind: 'select', label, options: list.map((v) => ({ value: v, label: SEQUENCE_CHOICE_LABELS[v] ?? v })) });
     } else if (key === 'ease') out.push({ key, kind: 'select', label, options: MOTION_CURVES.filter((c): c is Exclude<MotionCurve, 'back-out'> => c !== 'back-out').map((c) => ({ value: c, label: EASE_NAME[c] })) });
     else if (key === 'spotlight') out.push({ key, kind: 'select', label, options: ['off', ...CAS_SPOTLIGHT_LEVELS].map((v) => ({ value: v, label: SPOT_NAME[v] ?? v })) });
-    else if (key === 'reverse') out.push({ key, kind: 'switch', label });
+    else if (key === 'axis' || key === 'origin') { const list: readonly string[] = (key === 'axis' ? spec.axisChoices : spec.originChoices) ?? []; if (list.length) out.push({ key, kind: 'select', label, options: list.map((v) => ({ value: v, label: SEQUENCE_CHOICE_LABELS[v] ?? v })) }); }
+    else if (key === 'reverse' || key === 'sweep') out.push({ key, kind: 'switch', label });
     else if (key === 'targets' && !o.scoped) out.push({ key, kind: 'targets', label });
   }
   return out;
@@ -43,8 +44,8 @@ export function sequenceControls(spec: SequenceSpec, o: { scoped?: boolean } = {
 export function formatSetting(key: SequenceSettingKey, v: number): string {
   if (key === 'speed') return `${Number(v.toFixed(2))}×`;
   if (key === 'stagger' || key === 'snap') return `${Math.round(v * 100)} %`;
-  if (key === 'rotation') return `${Math.round(v)}°`;
-  if (key === 'concurrency') return String(Math.round(v));
+  if (key === 'rotation' || key === 'angle' || key === 'elevation') return `${Math.round(v)}°`;
+  if (key === 'concurrency' || key === 'layers') return String(Math.round(v));
   return String(Number(v.toFixed(2)));
 }
 
