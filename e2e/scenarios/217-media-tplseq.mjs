@@ -219,6 +219,13 @@ export default {
       const tiny = await msec.evaluate((el) => [...el.querySelectorAll('button, input, select, [role=slider], [role=radio]')].map((e) => ({ e, t: e.getAttribute('role') === 'slider' ? e.closest('.ult-slider__control') ?? e : e.matches('input[type=checkbox]') ? e.closest('label') ?? e : e })).filter(({ e, t }) => { const r = t.getBoundingClientRect(); return r.width && r.height && (r.height < 44 || r.width < 44) && !e.closest('[inert]'); }).map(({ e, t }) => `${e.getAttribute('data-testid') ?? e.getAttribute('role') ?? e.tagName} ${Math.round(t.getBoundingClientRect().width)}x${Math.round(t.getBoundingClientRect().height)}`));
       expect(!tiny.length, `phone assembly sequence targets under 44px: ${tiny.join(', ')}`);
       await noSideways(m, 'phone scene card'); await axe(m, 'phone scene card');
+      // 휴대폰 Template 시트: 카드가 많아 셋째 카드(Dynamic)가 처음 화면 밖이어도 열면 고른 카드가 보이게 스크롤된다 (우회 없이 — 시트가 스스로 스크롤한다)
+      await m.goto(`${base}/studio/media/projects/${dya}/edit`); await preview(m).waitFor({ timeout: 30000 }); await skipTour(m); await settle(m);
+      await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Template' }).click();
+      await m.getByTestId('tpl-gallery-v3').waitFor({ timeout: 60000 }); await settle(m);
+      const seen = await m.locator('.lf-c6-item [role="radio"][aria-checked="true"]').first().evaluate((el) => { const r = el.getBoundingClientRect(); return { slug: el.getAttribute('data-slug'), top: r.top, bottom: r.bottom, h: window.innerHeight }; });
+      expect(seen.slug === 'dynamic-assembly', `the phone Template sheet marks ${seen.slug} as the selected card`);
+      expect(seen.top >= 0 && seen.bottom <= seen.h, `the selected card is outside the phone screen when the Template sheet opens (top ${Math.round(seen.top)}, bottom ${Math.round(seen.bottom)}, screen ${seen.h})`);
       await phone.close();
       expect(!errors.length, `page errors: ${errors.slice(0, 3).join(' | ')}`);
     } finally {

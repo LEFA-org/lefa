@@ -37,6 +37,9 @@ import { isMoving, textMotion, type TextMotion } from './text-anim';
 import { CAMERA_PATH_CONFIG, CAMERA_VIEW_CONFIG, DIRECTION_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
 import { SHOWCASE_FOLLOW_CONFIG } from '../media-showcase-follow-config';
+import { ATPL_CONFIG } from '../media-assembly-template-config';
+import { DYA_SLUG } from '../media-dynamic-assembly-config';
+import { EXA_SLUG } from '../media-exploded-assembly-config';
 import { MOTION_CONFIG } from '../media-motion-config';
 import { solveApproaches, worldBoxesOf, type Approach, type ApproachReq, type ApproachStats, type LumpGroups } from './approach';
 import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRanks, steppedFrame, trackEase } from './motion-engine';
@@ -825,6 +828,14 @@ function placedParts(model: ModelInfo, scene: Scene, localFrame: number, fps: nu
   return model.instances.filter((i) => { const s = st[i.id]; return !s || (s.visible && s.offset[0] === 0 && s.offset[1] === 0 && s.offset[2] === 0); });
 }
 
+/**
+ * 조립 템플릿(Exploded · Dynamic Assembly)의 글자 없는 모델 장면(Hook · 조립 구간): 9:16에서 안전영역 아래 UI 띠 일부까지 써서 모델이 위로 쏠리지 않고 화면 가운데에 온다 (숫자는 media-assembly-template-config의 region916).
+ * 글자가 있는 장면(Reveal · 엔딩 카드)과 다른 비율은 null (글자를 피한 자리 그대로)
+ */
+export function assemblyRegion(snapshot: Pick<ProjectSnapshot, 'aspect' | 'templateSlug'>, scene: Pick<Scene, 'kind'>, textBoxes: number): Box | null {
+  return snapshot.aspect === '9:16' && (snapshot.templateSlug === EXA_SLUG || snapshot.templateSlug === DYA_SLUG) && scene.kind === 'model' && textBoxes === 0 ? { ...ATPL_CONFIG.region916 } : null;
+}
+
 /** 모델 구도 (조립 컷 따라가기를 더하기 전) */
 function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraFraming {
   const o = scene.cameraTrack.options;
@@ -843,7 +854,7 @@ function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): 
   const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds, true).map((x) => x.box), modelAspect, zone ?? undefined);
   // 카메라 호: 쇼케이스(cinematic-reveal)의 orbit 장면은 장면 안에서 고도 · 거리가 완만하게 변한다 (모델 투어 · 사람이 만든 orbit은 그대로)
   const arc = !focus && !o.turntable && scene.cameraTrack.preset === 'orbit' && snapshot.templateSlug === 'cinematic-reveal' ? { arc: 'scene' as const } : {};
-  const dio = dioramaRegion(snapshot.aspect, scene); // Diorama의 Build 장면: 안전영역 아래 UI 띠까지 쓰는 모델 자리 (그 자리가 채움의 기준이기도 하다)
+  const dio = dioramaRegion(snapshot.aspect, scene) ?? assemblyRegion(snapshot, scene, sceneTextBoxes(snapshot, scene, bounds, true).length); // Diorama의 Build 장면: 안전영역 아래 UI 띠까지 쓰는 모델 자리 (그 자리가 채움의 기준이기도 하다)
   return { azimuthDeg, region: dio ?? region, fitBounds, shadow: { ...keyLight(scene.environment.lighting), heroDeg: heroAzimuth(snapshot) }, ...(dio ? { reference: dio } : zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
 }
 
