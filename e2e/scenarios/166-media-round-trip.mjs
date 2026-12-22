@@ -93,7 +93,7 @@ export default {
     await p.goto(`${base}/studio/projects/${work}?tab=links`, { waitUntil: 'networkidle' });
     await p.getByRole('button', { name: 'Add a link' }).click();
     await p.locator('#se-panel-links input[data-link-url]').first().fill('not a link');
-    await p.getByRole('tab', { name: 'Showcase' }).click();
+    await p.getByRole('tab', { name: 'Photos', exact: true }).click();
     await row(p, photos[1]).locator('.lf-sc__pick').click();
     await p.getByTestId('sc-media-lab').click();
     await p.getByTestId('media-leave-failed').waitFor();

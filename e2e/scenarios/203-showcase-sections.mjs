@@ -34,13 +34,14 @@ export default {
     // 1. 사진 한 장 → 사진 구역이 기본 (주소에 section 없음). 모델이 없으면 3D 모델 구역은 올리는 카드 하나
     const { url: editor } = await createWork(p, { base, title: `E2E Sections ${Date.now().toString(36)}` });
     const panel = p.locator('#se-panel-showcase');
-    expect(await panel.getByRole('radiogroup', { name: 'Showcase sections' }).count() === 0, 'the section switch shows in the empty state');
+    // 위쪽 탭이 구역을 고른다 — 사진도 모델도 없는 새 작품에서도 두 탭이 다 보인다 (안쪽 전환 막대는 없다)
+    for (const name of ['Photos', '3D model']) expect(await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name, exact: true }).isVisible(), `the ${name} tab is missing on an empty work`);
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo(1));
     await panel.locator('.lf-sc__row').first().waitFor({ timeout: 15000 });
-    const seg = panel.getByRole('radiogroup', { name: 'Showcase sections' });
-    expect(await seg.getByRole('radio', { name: 'Photos · 1' }).getAttribute('aria-checked') === 'true' && !sectionParam(p), 'the photo section is not the default for a work with photos');
+    const tabOf = (name) => p.getByRole('tab', { name, exact: true });
+    expect(await tabOf('Photos').getAttribute('aria-selected') === 'true' && !sectionParam(p), 'the Photos tab is not the default for a work with photos');
     expect(await panel.getByTestId('sc-cover-pill').getAttribute('aria-label') === 'Cover: Photo 1', 'the cover pill does not name the cover');
-    await seg.getByRole('radio', { name: '3D model' }).click();
+    await tabOf('3D model').click();
     await p.waitForURL((u) => u.searchParams.get('section') === 'model');
     await panel.getByText('No 3D model yet').waitFor({ timeout: 5000 });
     expect(await panel.getByTestId('photo-open').count() === 0 && !(await panel.getByTestId('dr-view').isVisible()), 'the 3D model section shows model tools without a model');
@@ -50,14 +51,14 @@ export default {
     await p.waitForURL((u) => u.searchParams.get('section') === 'photos');
 
     // 2. 모델 올리기 (변환 중에는 3D 모델 구역이 열려 진행을 보여 준다) → 준비
-    await seg.getByRole('radio', { name: '3D model' }).click();
+    await tabOf('3D model').click();
     await p.setInputFiles('input[name=model]', MODEL);
     await panel.getByRole('button', { name: 'Upload', exact: true }).click();
     await panel.getByTestId('dr-view').waitFor({ timeout: 90000 });
     await p.locator('.lf-mp__bar').waitFor({ timeout: 60000 });
 
     // 3. 사진 구역에는 모델 줄이 없고, 3D 모델로 이어 주는 카드가 있다
-    await seg.getByRole('radio', { name: /^Photos/ }).click();
+    await tabOf('Photos').click();
     expect(await panel.locator('.lf-sc__row[data-kind=model]').count() === 0, 'the photo list still has a model row');
     await panel.getByTestId('sc-to-model').click();
     await p.waitForURL((u) => u.searchParams.get('section') === 'model');
@@ -114,7 +115,8 @@ export default {
       await m.goto(`${editor}?tab=showcase&section=${section}`); await m.locator('#se-panel-showcase .lf-sc').waitFor({ timeout: 15000 });
       if (section === 'model') await m.getByTestId('dr-view').waitFor({ timeout: 30000 });
       await noSideways(m, `phone ${section}`); await small(m, `phone ${section}`);
-      expect((await m.locator('#se-panel-showcase [role=radiogroup]').first().boundingBox()).width > 330, `phone ${section}: the section switch is not full width`);
+      const topTab = m.getByRole('tab', { name: section === 'photos' ? 'Photos' : '3D model', exact: true });
+      expect(await topTab.getAttribute('aria-selected') === 'true' && (await topTab.boundingBox()).height >= 44, `phone ${section}: the top tab is not selected or under 44px`);
       await shot(m, `phone-${section}`);
     }
     await m.getByTestId('dr-edges').tap(); await noSideways(m, 'phone display row open'); await small(m, 'phone display row open');

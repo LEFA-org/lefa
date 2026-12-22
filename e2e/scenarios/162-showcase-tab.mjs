@@ -123,7 +123,7 @@ export default {
     // 3D 모델 구역 (D31): 사진 구역 목록에는 모델 줄이 없다 → 구역을 3D 모델로 옮겨 올린다. 변환 중에도 다른 탭으로 가고 사진을 더할 수 있다 (A4)
     // → 준비되면 지금 각도로 표지 (렌더 · 버전 그대로). 사진 구역으로 돌아오면 렌더가 목록에 들어와 있다
     expect(await panel.locator('.lf-sc__row[data-kind=model]').count() === 0 && await panel.getByRole('button', { name: 'Add 3D model' }).count() === 0, 'the photo section still lists the model or offers Add 3D model');
-    await panel.getByRole('radio', { name: '3D model' }).click();
+    await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^3D model/ }).click();
     await panel.getByText('No 3D model yet').waitFor({ timeout: 5000 });
     await panel.getByText('Add 3D model', { exact: true }).waitFor();
     await p.setInputFiles('input[name=model]', model);
@@ -131,7 +131,7 @@ export default {
     await panel.getByRole('heading', { name: /^3D model · v1/ }).waitFor({ timeout: 15000 });
     await editorTab(p, 'Links'); await editorTab(p, 'Showcase');
     expect(!(await p.locator('#se-panel-overview textarea[name=description]').isDisabled()), 'the form is locked while converting');
-    await panel.getByRole('radio', { name: '3D model' }).click();
+    await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^3D model/ }).click();
     await panel.getByTestId('dr-view').waitFor({ timeout: 60000 });
     await p.locator('.lf-mp__bar').waitFor({ timeout: 60000 });
     expect(await panel.locator('select[aria-label=Version] option').count() === 1, 'the model has more than one version before the picture');
@@ -140,13 +140,13 @@ export default {
     if (await panel.getByTestId('model-more').count()) { await panel.getByTestId('model-more').click(); await p.getByRole('menuitem', { name: 'Use this view as cover' }).click(); }
     else await panel.getByRole('button', { name: 'Use this view as cover' }).click();
     await p.getByText('Saved as the cover').first().waitFor({ timeout: 15000 });
-    await panel.getByRole('radio', { name: /^Photos/ }).click();
+    await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Photos/ }).click();
     const render = panel.locator('.lf-sc__row[data-kind=render]');
     await render.waitFor({ timeout: 8000 });
     expect(await render.getAttribute('data-cover') === 'true', 'the picture from the 3D view did not become the cover');
     expect(await render.locator('.lf-sc__kind', { hasText: '3D render' }).count() === 1 && await rows.nth(0).locator('.lf-sc__kind', { hasText: 'Photo' }).count() === 1, 'photos and renders are not labelled apart');
     expect(await panel.getByTestId('sc-to-model').count() === 1, 'the photo section has no card that leads to the 3D model');
-    await panel.getByRole('radio', { name: '3D model' }).click();
+    await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^3D model/ }).click();
     await panel.locator('select[aria-label=Version]').waitFor({ timeout: 8000 });
     const versions = await panel.locator('select[aria-label=Version] option').allInnerTexts();
     expect(versions.length === 1 && versions[0].startsWith('v1'), `making a cover changed the model version: ${versions.join(', ')}`);

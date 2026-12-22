@@ -28,7 +28,7 @@ export default {
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 60000 });
-    await editorTab(p, 'Parts');
+    await editorTab(p, 'Overview'); // 작품 종류(Buildable)는 개요 탭의 기본 정보에 있다
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
@@ -123,7 +123,8 @@ export default {
     await third.c.close();
 
     // ── 단계 이미지: 붙인 단계만 이미지, 나머지는 3D
-    await p.goto(`${editor}?tab=showcase`);
+    await p.goto(`${editor}?tab=showcase&section=model`);
+    await p.getByText('More details').click(); // 단계 그림은 "자세히" 안에 있다 (#280부터)
     await p.getByText('Step pictures').click();
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Add a picture to step 2' }).click({ timeout: 10000 })]);
     await chooser.setFiles(photo);

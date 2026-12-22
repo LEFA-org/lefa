@@ -21,9 +21,8 @@ export default {
 
     // 1. 주인: Showcase › Edges for visitors = Bold (미리보기 표시도 바뀐다) → 저장
     await p.goto(state.projectUrl);
-    await editorTab(p, 'Showcase');
     // D31: 3D 모델 구역의 '방문자용 3D 표시' 카드, 테두리 줄을 펼친다
-    if (await p.getByRole('radio', { name: '3D model' }).count()) await p.getByRole('radio', { name: '3D model' }).click();
+    await p.goto(`${state.projectUrl.split('?')[0]}?tab=showcase&section=model`);
     await p.getByTestId('dr-edges').click();
     const field = p.getByRole('radiogroup', { name: 'Edges for visitors' });
     expect((await field.getByRole('radio', { name: 'Thin' }).getAttribute('aria-checked')) === 'true', 'the owner default does not start at Thin');

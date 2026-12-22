@@ -186,3 +186,5 @@ ORDER.push('214-media-length'); Object.assign(NEEDS, { '214-media-length': [] })
 // Media Lab 템플릿 반복 미리보기 (고르기 전에 보는 짧은 반복 재생): 로그아웃 공개 목록 · 상세에서 샘플 모델로 실제 프레임이 움직이고(두 시점 화소 차이) · 보이는 카드만 · 동시에 둘까지 · WebGL 컨텍스트 상한 · 멈춤 · 재생 · 탭 숨김 · 움직임 줄이기(재생 단추 한 바퀴) · 그리지 못하면 정지 그림 · axe 라이트 · 다크 · 390px · 44px
 ORDER.push('216-media-tplpreview'); Object.assign(NEEDS, { '216-media-tplpreview': [] });
 ORDER.push('218-media-showcase-follow-frames'); Object.assign(NEEDS, { '218-media-showcase-follow-frames': [] });
+// 작품 편집기 "Log & posts"(기록·게시물) 탭 (work-feed): 사진 · 제작 기록 · 게시물을 한 목록에 · 상태 칩 · 필터 · 줄 → 편집 화면 / 사진 탭 · 빈 상태 · 더 보기 · ko/ja · axe · 390px · 44px (자기 계정을 만든다)
+ORDER.push('219-work-feed'); Object.assign(NEEDS, { '219-work-feed': [] });

@@ -394,8 +394,6 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 .lf-sc { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); grid-template-rows: auto auto auto auto 1fr; grid-template-areas: "nav nav" "head list" "stage list" "actions list" "model list"; gap: 16px 32px; align-items: start; }
 .lf-sc[data-section="model"] { grid-template-areas: "nav nav" "head side" "stage side" "shelf side" "file side"; }
 .lf-sc__nav { grid-area: nav; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
-.lf-sc__seg.ult-segmented { flex: none; }
-.lf-sc__seg .ult-segmented__item { min-height: 44px; padding: 0 20px; font-size: 14px; }
 .lf-sc__coverpill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 280px; padding: 4px 14px 4px 4px; border: 1px solid var(--color-border-subtle); border-radius: 999px; background: var(--color-bg-surface-2); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .lf-sc__coverpill b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lf-sc__coverpill:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
@@ -469,9 +467,7 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 @media (max-width: 760px) {
   .lf-sc { gap: 12px; }
   .lf-sc__nav { flex-direction: column; align-items: stretch; }
-  .lf-sc__seg.ult-segmented { width: 100%; }
-  .lf-sc__seg .ult-segmented__item { flex: 1; min-height: 48px; }
-  .lf-sc__coverpill { display: none; }
+      .lf-sc__coverpill { display: none; }
   .lf-sc__camera .ult-button { min-height: 44px; }
   .lf-sc__camera .ult-icon-button { min-width: 44px; min-height: 44px; }
   .lf-sc__bridge .ult-button { min-height: 44px; }

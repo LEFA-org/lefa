@@ -15,6 +15,7 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { BuildLogCard } from '@/components/studio/BuildLogCard';
+import { FEED_FILTER_ORDER, WorkFeed } from '@/components/studio/WorkFeed';
 import { PhotoMode } from '@/components/photo/PhotoMode';
 import { PhotoApplyDialog, type PhotoApplied } from '@/components/photo/PhotoApplyDialog';
 import { PhotoShots } from '@/components/photo/PhotoShots';
@@ -47,6 +48,7 @@ import { sendMediaEvent } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
 import type { load } from '@api/loaders/studio-project';
+import type { FeedFilter } from '@api/lib/studio-feed';
 import { entryHref, readReturn, returnKey, type EntryIntent } from '@api/lib/media-entry-config';
 import '@/styles/media-apply.css';
 
@@ -58,8 +60,11 @@ const FORM = 'project-form';
 // 저장 막대에 보여 줄 이름
 const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', edges: 'Edges for visitors', kind: 'Work type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
 // 편집기 탭 (S1 · D1): 주소는 그대로 두고 ?tab=으로 고른다 (처음 탭은 주소에 적지 않는다)
-const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
+const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
 type TabKey = (typeof TABS)[number][0];
+// 위쪽 탭 줄에는 사진과 3D 모델이 따로 보인다. 주소는 그대로 ?tab=showcase&section=photos|model (둘 다 같은 패널이고 구역만 다르다)
+const VIEW_TABS: readonly (readonly [TabKey | 'photos' | 'model', string])[] = [['overview', 'Overview'], ['photos', 'Photos'], ['model', '3D model'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']];
+type ViewKey = TabKey | 'photos' | 'model';
 // 저장 막대의 칸이 어느 탭에 있는지 — 다른 탭에서 고친 것도 그 탭에 점으로 보인다 (links = Links 탭의 줄들, 폼 칸이 아니다)
 const FIELD_TAB: Record<string, TabKey> = { links: 'links', title: 'overview', description: 'overview', category: 'overview', tags: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', edges: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
 const VISIBLE: Record<string, string> = { published: 'Everyone', draft: 'Only you', private: 'Only you', archived: 'Only you' };
@@ -78,9 +83,9 @@ function snapshotOf(form: HTMLFormElement | null): Record<string, string> {
 /** 탭만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다 */
 export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
   // 탭 · 촬영 화면(mode=photo)만 바뀌면 다시 읽지 않는다 — 고치던 칸 · 3D 미리보기가 그대로 남는다
-  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); q.delete('section'); q.delete('mode'); q.delete('shot'); q.delete('from'); q.delete('origin'); q.delete('edit'); return q.toString(); };
+  const rest = (u: URL) => { const q = new URLSearchParams(u.search); q.delete('tab'); q.delete('section'); q.delete('mode'); q.delete('shot'); q.delete('from'); q.delete('origin'); q.delete('edit'); q.delete('filter'); return q.toString(); };
   const moved = (k: string) => currentUrl.searchParams.get(k) !== nextUrl.searchParams.get(k);
-  if (!formMethod && currentUrl.pathname === nextUrl.pathname && (moved('tab') || moved('section') || moved('mode') || moved('shot') || moved('from')) && rest(currentUrl) === rest(nextUrl)) return false;
+  if (!formMethod && currentUrl.pathname === nextUrl.pathname && (moved('tab') || moved('section') || moved('mode') || moved('shot') || moved('from') || moved('filter')) && rest(currentUrl) === rest(nextUrl)) return false;
   return defaultShouldRevalidate;
 }
 
@@ -102,7 +107,8 @@ export default function EditProject() {
   useEffect(() => { if (tour) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tourSteps: TourStep[] = [
     { target: '#se-tab-overview', title: t('Overview'), body: t('The basics: title, description, tags and instructions.') },
-    { target: '#se-tab-showcase', title: t.ctx('Showcase', 'tab'), body: t('Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.') },
+    { target: '#se-tab-photos', title: t('Photos'), body: t('Photos, the cover and the 3D model. Choose what visitors see first and in which order, and how the 3D view looks.') },
+    { target: '#se-tab-feed', title: t('Log & posts'), body: t('Photos, build log entries and posts linked to this work in one list, newest first. Open one to edit it.') },
     { target: '#se-tab-parts', title: t('Parts'), body: t('Lefa reads the parts list from your model. Check the lines it isn’t sure about, then export a Wanted list.') },
     { target: '#se-tab-links', title: t('Links'), body: t('Add where people can get the instructions or buy the build: your shop, Rebrickable or a free download.') },
     { target: '#se-tab-publish', title: t('Publish'), body: t('Choose who can see this work, then publish it. A draft stays private until you do.') },
@@ -130,7 +136,12 @@ export default function EditProject() {
   const shotId = shotsOpen ? sp.get('shot') : null; const shotsFrom = sp.get('from') === 'photo';
   // 사진·3D 탭의 구역 (D31): ?section=photos|model. 촬영 화면에서 돌아와도 같은 구역으로 (modeUrl이 section을 그대로 둔다)
   const section: ShowcaseSection = sectionOf(sp.get('section'), { hasModel: versions.length > 0, photos: own.length });
+  // Log & posts 탭 (work-feed): 거르기는 주소의 ?filter= (기본 all). 사진 줄은 사진 탭에서 그 사진을 고른 채로 연다 (아래 pick)
+  const feedFilter: FeedFilter = FEED_FILTER_ORDER.find((f) => f === sp.get('filter')) ?? 'all';
+  const setFeedFilter = (f: FeedFilter) => { const q = new URLSearchParams(sp); if (f === 'all') q.delete('filter'); else q.set('filter', f); router.replace(`${path}?${q}`, { scroll: false }); };
   const goSection = (to: ShowcaseSection) => { if (to !== section) router.replace(`${path}?${withSection(sp, to)}`, { scroll: false }); };
+  const viewTab: ViewKey = tab === 'showcase' ? section : tab;
+  const pickView = (k: string) => { if (k === 'photos' || k === 'model') { if (viewTab !== k) { const q = withSection(sp, k); q.delete('filter'); router.push(`${path}?${q}`, { scroll: false }); } } else goTab(k); };
   const modeUrl = (mode: 'photo' | 'shots' | null, o: { shot?: string | null; from?: boolean } = {}) => {
     const q = new URLSearchParams(sp); q.set('tab', 'showcase'); q.delete('shot'); q.delete('from');
     if (mode) q.set('mode', mode); else q.delete('mode');
@@ -174,12 +185,13 @@ export default function EditProject() {
   const goTab = (k: string) => {
     if (k === tab) return;
     const q = new URLSearchParams(sp); if (k === 'overview') q.delete('tab'); else q.set('tab', k);
+    if (k !== 'feed') q.delete('filter');
     router.push(`${path}${q.size ? `?${q}` : ''}`, { scroll: false });
   };
   // 3D 미리보기는 Showcase를 처음 열 때 불러온다. 고른 탭은 (좁은 화면에서) 탭 줄 안으로 보이게
   const [seen, setSeen] = useState<ReadonlySet<TabKey>>(() => new Set([tab]));
   useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
-  useEffect(() => { document.getElementById(`se-tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab]);
+  useEffect(() => { document.getElementById(`se-tab-${viewTab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [viewTab]);
   // 저장하려는데 다른 탭의 칸이 비었으면 (제목) 그 탭을 열고 브라우저의 안내를 보여 준다 — 숨은 칸은 안내를 띄우지 못한다
   const recheck = useRef(false);
   useEffect(() => { if (recheck.current) { recheck.current = false; form.current?.reportValidity(); } }, [tab]);
@@ -295,6 +307,8 @@ export default function EditProject() {
   };
   // 돌아왔을 때: ?item=(적용한 결과)이 먼저, 아니면 남긴 고른 자료 · 스크롤. 한 번 쓰면 지운다
   const [pick, setPick] = useState<string | null>(null);
+  // 같은 사진을 두 번 열어도 다시 고르도록 비웠다가 채운다 (CoverGallery는 pick이 바뀔 때만 읽는다)
+  const openFeedPhoto = (id: string) => { setPick(null); setTimeout(() => setPick(id), 0); pickView('photos'); };
   // 사진 적용 뒤: 새 목록이 오면 처음 적용한 사진을 고른다 (S4 → S0)
   useEffect(() => { if (want && own.some((m) => m.id === want)) { setPick(want); setWant(null); } }, [want, own]);
   useEffect(() => {
@@ -330,7 +344,7 @@ export default function EditProject() {
   if (fail?.kind === 'links' || badLinks) attention.links = 'todo';
   if (latest?.status === 'failed') attention.showcase = 'todo';
   if (!published && (!title.trim() || !hasCategory || !hasBody)) attention.publish = 'todo';
-  const panel = (k: TabKey) => ({ role: 'tabpanel', id: `se-panel-${k}`, 'aria-labelledby': `se-tab-${k}`, hidden: tab !== k, className: 'lf-stack lf-se__panel' } as const);
+  const panel = (k: TabKey) => ({ role: 'tabpanel', id: `se-panel-${k}`, 'aria-labelledby': `se-tab-${k === 'showcase' ? section : k}`, hidden: tab !== k, className: 'lf-stack lf-se__panel' } as const);
   const card = useMemo(() => ({ id: p.id, title: title || t('Untitled work'), category: now.category ?? p.category, kind: ((now.kind ?? p.kind) === 'buildable' ? 'buildable' : 'showcase') as 'buildable' | 'showcase',
     cover: draftCover, owner: viewerRef(viewer), has3d: !!p.current?.capabilities?.view3d, saved: false, status: p.status, visibility: p.visibility, updatedAt: p.updatedAt }), [p, draftCover, title, now.category, now.kind, viewer, t]);
   const visibleTo = published && p.visibility === 'unlisted' ? t('Anyone with the link') : VISIBLE[p.status] && t(VISIBLE[p.status]!);
@@ -409,13 +423,17 @@ export default function EditProject() {
       )}
       {pending && <UnpublishedChanges projectId={p.id} changes={pending} />}
 
-      <Tabs value={tab} defaultValue="overview" onValueChange={goTab} className="lf-se__tabs">
+      <Tabs value={viewTab} defaultValue="overview" onValueChange={pickView} className="lf-se__tabs">
         <TabList aria-label={t('Work sections')}>
-          {TABS.map(([k, l]) => (
-            <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k}`}>
-              {k === 'showcase' ? t.ctx(l, 'tab') : t(l)}{attention[k] && <span className="lf-se__tabdot" data-tone={attention[k]}><span className="lf-visually-hidden"> · {t(attention[k] === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
-            </Tab>
-          ))}
+          {VIEW_TABS.map(([k, l]) => {
+            // 사진 · 3D 모델은 같은 패널을 쓴다. 3D 표시 설정 · 변환 실패의 점은 3D 모델 탭에 붙는다
+            const dot = k === 'photos' ? undefined : attention[k === 'model' ? 'showcase' : k];
+            return (
+              <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k === 'photos' || k === 'model' ? 'showcase' : k}`}>
+                {t(l)}{dot && <span className="lf-se__tabdot" data-tone={dot}><span className="lf-visually-hidden"> · {t(dot === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
+              </Tab>
+            );
+          })}
         </TabList>
       </Tabs>
 
@@ -628,6 +646,11 @@ export default function EditProject() {
             </ul>
           </section>
         )}
+      </div>
+
+      {/* ── Log & posts (work-feed): 이 작품의 사진 · 제작 기록 · 게시물을 한 목록으로 (읽기 전용 — 줄을 열면 편집 화면). 저장할 칸이 없어 저장 막대도 없다 */}
+      <div {...panel('feed')}>
+        <WorkFeed workId={p.id} active={tab === 'feed'} filter={feedFilter} onFilter={setFeedFilter} onOpenPhoto={openFeedPhoto} onAddPhotos={() => pickView('photos')} />
       </div>
 
       {/* ── Parts (D3 · PT01 ~ PT06): 부품 확인 · 내보내기 · 어림값 · Litor 버전 상태 | 누가 보는지 · 쇼케이스 / 조립 가능 */}

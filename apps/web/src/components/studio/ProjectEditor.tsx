@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowRight, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
-import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, SegmentedControl, Tag, useToast } from 'ultima-ds';
+import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
 import AppLink from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeProjectPhoto, reorderProjectPhotos, setCover, uploadModel, type ActionState } from '@/actions/studio';
@@ -271,8 +271,6 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const goCover = () => { if (cover) setChosen(cover.id); onSection('photos'); };
   const nav = (
     <div className="lf-sc__nav">
-      <SegmentedControl aria-label={t('Showcase sections')} size="md" value={section} onValueChange={(v) => onSection(v as ShowcaseSection)} className="lf-sc__seg"
-        options={[{ value: 'photos', label: t('Photos · {n}', { n: shown.length }) }, { value: 'model', label: t('3D model') }]} />
       <button type="button" className="lf-sc__coverpill" onClick={goCover} data-testid="sc-cover-pill" aria-label={cover ? t('Cover: {name}', { name: name(cover, coverAt) }) : t('No cover yet')}>
         <span className="lf-thumb lf-sc__coverthumb">{cover ? (kindOf(cover) === 'video' && cover.poster ? <img src={cover.poster} alt="" /> : <img src={cover.url} alt="" />) : <Star size={14} aria-hidden />}</span>
         <span className="lf-caption">{t('Cover')}</span><b>{cover ? name(cover, coverAt) : t('None yet')}</b>

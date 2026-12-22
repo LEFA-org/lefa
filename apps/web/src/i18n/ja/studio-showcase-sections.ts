@@ -2,8 +2,6 @@
 import type { Catalog } from '..';
 
 export const studioShowcaseSections: Catalog = {
-  'Showcase sections': '写真・3D の区分',
-  'Photos · {n}': '写真 · {n}',
   'Cover: {name}': '表紙: {name}',
   'Cover and gallery · {n}': '表紙とギャラリー · {n} 件',
   'More actions for {name}': '{name} のその他の操作',
@@ -24,4 +22,7 @@ export const studioShowcaseSections: Catalog = {
   'Turn the model, then press Use this angle as default view under the viewer.': 'モデルを回してから、ビューアの下の「この角度をデフォルトの視点にする」を押してください。',
   'Add a photo, or take one of your 3D model. The first one becomes the cover.': '写真を追加するか、3D モデルから撮ってみましょう。最初の 1 枚が表紙になります。',
   'Add a photo. The first one becomes the cover.': '写真を追加しましょう。最初の 1 枚が表紙になります。',
+  'No photos yet. Your cover stays as it is; photos you take can join the gallery or replace the cover later.': 'まだ写真はありません。表紙はそのままで、撮った写真は後でギャラリーに入れたり表紙に変えたりできます。',
+  'No photos yet. Turn the model to a good angle and press Shoot from this angle. You can use the photo as the cover.': 'まだ写真はありません。モデルを見やすい角度に回して「この角度で撮影」を押してください。その写真を表紙にできます。',
+  'Change the cover': '表紙を変える',
 };

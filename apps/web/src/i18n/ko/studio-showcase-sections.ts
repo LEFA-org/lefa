@@ -2,8 +2,7 @@
 import type { Catalog } from '..';
 
 export const studioShowcaseSections: Catalog = {
-  'Showcase sections': '사진·3D 구역',
-  'Photos · {n}': '사진 · {n}',
+  Photos: '사진',
   'Cover: {name}': '표지: {name}',
   'Cover and gallery · {n}': '표지와 갤러리 · {n}개',
   'More actions for {name}': '{name} 더 보기',
@@ -24,4 +23,7 @@ export const studioShowcaseSections: Catalog = {
   'Turn the model, then press Use this angle as default view under the viewer.': '모델을 돌린 뒤 뷰어 아래의 「이 각도를 기본 시점으로」를 눌러 주세요.',
   'Add a photo, or take one of your 3D model. The first one becomes the cover.': '사진을 올리거나 3D 모델에서 직접 찍어 보세요. 첫 사진이 표지가 돼요.',
   'Add a photo. The first one becomes the cover.': '사진을 올려 보세요. 첫 사진이 표지가 돼요.',
+  'No photos yet. Your cover stays as it is; photos you take can join the gallery or replace the cover later.': '아직 사진이 없어요. 표지는 그대로 두고, 찍은 사진은 나중에 갤러리에 넣거나 표지로 바꿀 수 있어요.',
+  'No photos yet. Turn the model to a good angle and press Shoot from this angle. You can use the photo as the cover.': '아직 사진이 없어요. 모델을 보기 좋은 각도로 돌린 뒤 ‘이 각도로 촬영’을 눌러 보세요. 그 사진을 표지로 쓸 수 있어요.',
+  'Change the cover': '표지 바꾸기',
 };
