@@ -193,3 +193,4 @@ ORDER.push('214-media-length'); Object.assign(NEEDS, { '214-media-length': [] })
 ORDER.push('215-media-cas-frames'); Object.assign(NEEDS, { '215-media-cas-frames': [] });
 // Media Lab 템플릿 반복 미리보기 (고르기 전에 보는 짧은 반복 재생): 로그아웃 공개 목록 · 상세에서 샘플 모델로 실제 프레임이 움직이고(두 시점 화소 차이) · 보이는 카드만 · 동시에 둘까지 · WebGL 컨텍스트 상한 · 멈춤 · 재생 · 탭 숨김 · 움직임 줄이기(재생 단추 한 바퀴) · 그리지 못하면 정지 그림 · axe 라이트 · 다크 · 390px · 44px
 ORDER.push('216-media-tplpreview'); Object.assign(NEEDS, { '216-media-tplpreview': [] });
+ORDER.push('218-media-showcase-follow-frames'); Object.assign(NEEDS, { '218-media-showcase-follow-frames': [] });
