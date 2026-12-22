@@ -220,3 +220,4 @@ import { mediaBgphoto } from './ko/media-bgphoto'; Object.assign(ko, mediaBgphot
 import { mediaLength } from './ko/media-length'; Object.assign(ko, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내
 import { mediaCinassembly } from './ko/media-cinassembly'; Object.assign(ko, mediaCinassembly); // Media Lab Cinematic Assembly (이름 · 구간 · 하이라이트 세기 · 카메라 거리)
 import { mediaSeq } from './ko/media-seq'; Object.assign(ko, mediaSeq); // Media Lab 조립 시퀀스 모듈 (종류 이름 · 설정 이름표 · 선택지)
+import { mediaTplseq } from './ko/media-tplseq'; Object.assign(ko, mediaTplseq); // Media Lab Exploded Assembly · Dynamic Assembly (이름 · 구간 · 장면 이름) · 장면 속성 조립 방식 · 분해 거리

@@ -1,0 +1,24 @@
+/* 장면 속성 "Assembly sequence" (SequencePanel): 종류 선택 · 접히는 Fine-tune · 설정 줄. 가로 스크롤 없이 390px 안에 들어가고, 휴대폰 폭에서는 누르는 곳이 44px 이상이다 */
+.lf-seq .ult-segmented { max-width: 100%; }
+.lf-seq .ult-segmented__item { flex: 1 1 0; min-width: 0; height: auto; min-height: 40px; padding: 6px 8px; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 16px; font-size: 13px; }
+.lf-seq-kind { display: flex; flex-direction: column; gap: 8px; }
+.lf-seq-toggle { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
+.lf-seq-chev { flex: none; transition: transform 160ms; }
+.lf-seq-more[data-open] .lf-seq-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .lf-seq-chev { transition: none; } }
+.lf-seq-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 2px; min-width: 0; }
+.lf-seq-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-seq-row__head { display: flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0; }
+.lf-seq-label { flex: 1 1 auto; min-width: 0; color: var(--color-text-primary); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.lf-seq-value { flex: none; color: var(--color-text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.lf-seq-slider { min-width: 0; }
+.lf-seq select, .lf-seq input[type="number"] { max-width: 100%; }
+.lf-seq-subs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; }
+.lf-seq-subs li { min-height: 36px; display: flex; align-items: center; }
+@media (max-width: 639px) {
+  .lf-seq .ult-segmented__item { min-height: 44px; }
+  .lf-seq-row__head .ult-btn, .lf-seq-row__head button { min-height: 44px; min-width: 44px; }
+  .lf-seq select, .lf-seq input[type="number"] { min-height: 44px; }
+  .lf-seq .ult-slider__control { min-height: 44px; }
+  .lf-seq-subs li { min-height: 44px; }
+}

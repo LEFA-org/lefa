@@ -4,7 +4,9 @@ import { CAS_CONFIG } from '../media-cinematic-assembly-config';
 import { DIRECTION_CONFIG } from '../media-direction-config';
 import { buildSequence, isSequenceKind, sanitizeSettings, sequenceSpec, type AssemblySequence, type SequenceKind, type SequenceSettings } from './assembly-sequence';
 import type { ModelInfo } from './evaluate';
-import type { AnimationTrack, CameraShot, FocusKey, Scene, SceneSequenceMeta } from './schema';
+import type { OpResult } from './ops';
+import type { AnimationTrack, CameraShot, FocusKey, ProjectSnapshot, Scene, SceneSequenceMeta } from './schema';
+import { isCasSpotlightLevel } from '../media-cinematic-assembly-config';
 
 /** 레지스트리에 모듈이 없는 저장값의 안전한 기본 종류 */
 export const FALLBACK_SEQUENCE_KIND: SequenceKind = 'sequential';
@@ -79,4 +81,19 @@ export function setSceneSequence(scene: Scene, change: { kind?: string; settings
   // 만들 부품이 없으면(모델이 바뀌어 대상이 사라진 장면 등) 그대로 둔다 — 조립이 통째로 사라지지 않게
   if (!seq.tracks.length) return null;
   return withSequence(scene, seq, { kind, ...(Object.keys(settings).length ? { settings } : {}), ...(cur.scoped ? { scoped: true as const } : {}), endView });
+}
+
+/** 스냅샷으로 만든 시퀀스 만들기 입력: 모델 · fps · 정면 · Full Build · 하이라이트 세기 · 가까운 카메라 (템플릿이 처음 만들 때 쓴 값 그대로) */
+export function sequenceContextOf(s: Pick<ProjectSnapshot, 'fps' | 'direction' | 'length'>, model: ModelInfo): SequenceContext {
+  const m = s.direction?.motion;
+  return { model, fps: s.fps, frontYawDeg: s.direction?.frontYawDeg ?? null, ...(s.length?.fullBuild ? { fullBuild: true } : {}), ...(isCasSpotlightLevel(m?.spotlight) ? { spotlight: m!.spotlight! } : {}), ...(m?.camera === 'close' ? { closeCamera: true } : {}) };
+}
+/**
+ * 장면 하나의 시퀀스 종류 · 설정을 바꾼 새 스냅샷 (편집기 — 한 번의 편집 = 되돌리기 한 단계). 그 장면의 조립 트랙 · 구도만 다시 만들고 글자 · 배경 · 길이 · 다른 장면은 그대로다.
+ * 조립 장면이 아니거나 종류를 모르거나 만들 부품이 없으면 not-found (아무것도 바꾸지 않는다)
+ */
+export function setSnapshotSceneSequence(s: ProjectSnapshot, sceneId: string, change: { kind?: string; settings?: SequenceSettings }, model: ModelInfo): OpResult {
+  const sc = s.scenes.find((x) => x.id === sceneId); if (!sc) return { ok: false, reason: 'not-found' };
+  const next = setSceneSequence(sc, change, sequenceContextOf(s, model)); if (!next) return { ok: false, reason: 'not-found' };
+  return { ok: true, snapshot: { ...s, scenes: s.scenes.map((x) => (x.id === sceneId ? next : x)) } };
 }

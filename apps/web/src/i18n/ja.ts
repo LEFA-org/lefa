@@ -221,3 +221,4 @@ import { mediaBgphoto } from './ja/media-bgphoto'; Object.assign(ja, mediaBgphot
 import { mediaLength } from './ja/media-length'; Object.assign(ja, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내
 import { mediaCinassembly } from './ja/media-cinassembly'; Object.assign(ja, mediaCinassembly); // Media Lab Cinematic Assembly (名前 · 区間 · ハイライトの強さ · カメラの距離)
 import { mediaSeq } from './ja/media-seq'; Object.assign(ja, mediaSeq); // Media Lab 組み立てシーケンスモジュール (種類の名前 · 設定のラベル · 選択肢)
+import { mediaTplseq } from './ja/media-tplseq'; Object.assign(ja, mediaTplseq); // Media Lab Exploded Assembly · Dynamic Assembly (이름 · 구간 · 장면 이름) · 장면 속성 조립 방식 · 분해 거리

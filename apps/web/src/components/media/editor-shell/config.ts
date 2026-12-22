@@ -9,3 +9,6 @@ export const SHELL_CONFIG = {
   /** 모델 정보를 기다리는 템플릿 바꾸기의 한도 (ms) — 넘으면 기다림을 풀고 알린다 — TBD */
   modelWaitMs: 20000,
 } as const;
+
+/** 장면 속성 "Assembly sequence"의 입력 모양 (TBD): 범위가 이 값보다 넓으면 슬라이더 대신 숫자 칸 · 범위가 fineMaxSpan 이하면 fineStep, 넘으면 coarseStep 단위 */
+export const SEQ_UI = { sliderMaxSpan: 360, fineMaxSpan: 5, fineStep: 0.05, coarseStep: 1 } as const;
