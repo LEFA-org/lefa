@@ -38,7 +38,7 @@ describe('seq-core: existing scenes are bit-identical (every 3D template × repr
   const GOLDEN = JSON.parse(readFileSync(FIX, 'utf8')) as Record<string, string>;
   const AFTER_GOLDEN = ['exploded-assembly', 'dynamic-assembly']; // 골든 이후에 더한 템플릿 — 옛 장면이 그대로인지 보는 시험이라 이 둘은 건너뛴다 (test/media-tpl-seq)
   for (const [name, mk] of Object.entries(GOLDEN_MODELS)) {
-    it(`${name}: all templates give the same frames as before (golden digests: origin/main 20d6fe44)`, () => {
+    it(`${name}: all templates give the same frames as before (golden digests: origin/main 24088aac, numbers rounded to 1e-4)`, () => {
       const m = mk(); const every = m.instances.length > 3000 ? 29 : 7;
       for (const slug of goldenSlugs().filter((x) => !AFTER_GOLDEN.includes(x))) expect(digestOf(buildFor(slug, m), m, every), `${slug}|${name}`).toBe(GOLDEN[`${slug}|${name}`]);
     });
@@ -338,9 +338,9 @@ describe('seq-core: no penetration through placed parts or the floor, and speed 
     const a = measure('ginger1461', ginger()); const b = measure('ginger1461', ginger(), { settings: { reverse: true } });
     expect(a.pen.floorParts).toBe(0); expect(a.pen.pairs).toBeLessThanOrEqual(30) /* 실측 25쌍(22부품): #296이 제자리 페이드를 0.2~0.8→0.1~0.35로 줄이기 전엔 0 — 막힌 부품이 일찍 불투명해지는 만큼 */; expect(a.pen.heldPairs).toBeLessThanOrEqual(3);
     expect(b.pen.floorParts).toBe(0); expect(b.pen.pairs).toBe(a.pen.pairs); expect(b.pen.heldPairs).toBe(a.pen.heldPairs);
-    const faded = new Set<string>(); for (let f = 0; f < 360; f += 2) for (const [id, x] of Object.entries(modelStateAt(a.scene, ginger(), f, FPS).instances)) if (x.opacity !== undefined && x.opacity < 1) faded.add(id);
+    const faded = new Set<string>(); const gm = ginger(); for (let f = 0; f < 360; f += 2) for (const [id, x] of Object.entries(modelStateAt(a.scene, gm, f, FPS).instances)) if (x.opacity !== undefined && x.opacity < 1) faded.add(id);
     console.log(`[seq-core] ginger1461: ${faded.size} parts (${((faded.size / 1461) * 100).toFixed(1)}%) are boxed in and fade in place instead of flying`); expect(faded.size).toBeLessThan(1461 * 0.08);
-  }, 60000);
+  }, 180000); // CI(리눅스)는 이 머신보다 훨씬 느리다 (60초를 넘겼다)
   it('5000 parts: building the sequence, the layout and every frame are fast (no O(n^2))', () => {
     const m = big(); const t0 = performance.now(); const seq = buildSequence('exploded', input(m, 600)); const tBuild = performance.now() - t0;
     const t1 = performance.now(); const L = explodeLayout(m, {}); const tLayout = performance.now() - t1; void L;
