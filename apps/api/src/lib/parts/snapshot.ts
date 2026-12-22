@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { inventoryItems, wantedLineEdits, wantedLines, wantedLists, type PlanSnapshotJson } from '@lefa/db';
 import { db } from '../db';
 import { lineCondOf } from './price-cond';
+import { PRICE_BASIS } from './estimate-basis-config';
 import { family } from './compare';
 
 export type LineEdit = { excluded: boolean; qty: number | null; condition: 'new' | 'used' | 'any' | null };
@@ -49,12 +50,12 @@ export async function currentSnapshot(listId: string, ownerId: string): Promise<
   const fams = new Set(lines.map((l) => family(l.part)));
   const owned = have.filter((h) => h.qty > 0 && fams.has(family(h.part))).map((h) => ({ part: h.part, color: h.color, qty: h.qty, needsCheck: h.needsCheck })).sort(order);
   const ownedSubtracted = list?.ownedSubtracted ?? false; const revisionId = list?.revisionId ?? null;
-  // 기준이 비어 있는 목록은 작품에서 만들지 않은(직접 만든) 목록이다 — 이어 받을 작품이 없어 옛 방식(평균)으로 계산한다. 작품에서 만든 목록은 0070이 lowest로 바꿨다. (해시가 average일 때 기준을 빼는 것도 이 목록의 지난 결과를 그대로 두려는 것)
-  const basis = list?.basis ?? 'average';
+  // 기준이 비어 있는 목록(직접 만든 목록)도 기본 기준(PRICE_BASIS.default = 가장 싼 쪽)으로 계산한다 — 작품에서 만든 목록은 0070이 이미 lowest로 바꿨다
+  const basis = list?.basis ?? PRICE_BASIS.default;
   // 내 부품의 지문 (재고 버전): 부품 · 색 · 수량 · 확인 필요 표시가 하나라도 바뀌면 달라진다 — 계획이 그 재고로 만들어졌는지 안다
   const inventoryVersion = createHash('sha256').update(JSON.stringify(owned)).digest('hex').slice(0, 12);
-  // 새로 늘어난 입력(가격 기준)은 기본 값(평균)이 아닐 때만 해시에 넣는다 — 이미 만든 계획이 배포만으로 "오래됨"이 되지 않게
-  const hash = createHash('sha256').update(JSON.stringify({ lines, owned, ownedSubtracted, revisionId, ...(basis !== 'average' ? { basis } : {}) })).digest('hex').slice(0, 16);
+  // 가격 기준은 항상 해시에 넣는다. 기본이 평균에서 lowest로 바뀌며(2026-12-22) 이미 만든 계획은 한 번 "오래됨"으로 보이고, 다시 계산하면 새 기본으로 나온다. 옛 스냅샷은 기준 칸이 없어 해시가 달라질 뿐 에러는 없다
+  const hash = createHash('sha256').update(JSON.stringify({ lines, owned, ownedSubtracted, revisionId, basis })).digest('hex').slice(0, 16);
   return { hash, ownedSubtracted, revisionId, basis, inventoryVersion, lines, left, owned };
 }
 
@@ -66,4 +67,4 @@ export async function planIsCurrent(listId: string, ownerId: string, snapshot: P
 
 /** 견적 계산의 입력 해시(lib/parts/estimate-hash의 extra)에 더할 구매 계획 쪽 입력: 재고 버전 · 재고 차감 여부 · 가격 기준 — 이 필드들만 여기서 정한다 */
 export const planHashExtra = (s: Pick<PlanSnapshotJson, 'ownedSubtracted' | 'basis' | 'inventoryVersion'>) =>
-  ({ ownedSubtracted: s.ownedSubtracted, inventoryVersion: s.inventoryVersion ?? null, planBasis: s.basis ?? 'average' });
+  ({ ownedSubtracted: s.ownedSubtracted, inventoryVersion: s.inventoryVersion ?? null, planBasis: s.basis ?? PRICE_BASIS.default });

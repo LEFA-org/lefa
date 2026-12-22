@@ -169,4 +169,19 @@ describe.skipIf(!url)('price refresh and the two price states', () => {
     expect((await snap.lineEdits(listId)).get('3023:4')?.condition).toBe('any');
     await db.delete(t.wantedLists).where(o.eq(t.wantedLists.id, listId));
   });
+
+  it('a hand-made list (no saved basis) opens with the default basis; the basis is always in the hash; an old plan without it reads as out of date without an error', async () => {
+    const { createWantedList } = await import('../src/lib/wanted'); const snap = await import('../src/lib/parts/snapshot'); const { PRICE_BASIS } = await import('../src/lib/parts/estimate-basis-config');
+    const hand = await createWantedList(who.maker.id, { name: 'by hand' }, [{ part: '3001', color: 4, qty: 2 }] as never);
+    const avg = await createWantedList(who.maker.id, { name: 'avg kept', basis: 'average' }, [{ part: '3001', color: 4, qty: 2 }] as never);
+    const a = await snap.currentSnapshot(hand, who.maker.id); const b = await snap.currentSnapshot(avg, who.maker.id);
+    expect(a.basis).toBe(PRICE_BASIS.default); expect(PRICE_BASIS.default).toBe('lowest'); expect(b.basis).toBe('average');
+    expect(a.hash).not.toBe(b.hash); // 기준이 다르면 해시도 다르다 (평균일 때도 해시에 들어간다)
+    expect(snap.planHashExtra({ ownedSubtracted: false, inventoryVersion: undefined, basis: undefined })).toMatchObject({ planBasis: 'lowest' });
+    // 기준 칸이 없고 해시도 옛 방식인 계획: 에러 없이 "지금 입력과 다르다"
+    const old = { ...a, takenAt: new Date().toISOString(), hash: 'oldhash0000000000' } as never; delete (old as { basis?: unknown }).basis;
+    expect(await snap.planIsCurrent(hand, who.maker.id, old)).toBe(false);
+    expect(await snap.planIsCurrent(hand, who.maker.id, { ...a, takenAt: new Date().toISOString() } as never)).toBe(true);
+    await db.delete(t.wantedLists).where(o.inArray(t.wantedLists.id, [hand, avg]));
+  });
 });
