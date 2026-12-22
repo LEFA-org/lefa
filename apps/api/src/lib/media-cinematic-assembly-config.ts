@@ -24,6 +24,8 @@ export const CAS_CONFIG = {
   /** 빛이 천천히 쓸고 간다 (방위 도): 조립 구간 · 공개 구간 */
   lightSweep: { assembly: [28, 56] as [number, number], reveal: [56, 22] as [number, number], warmth: 0.12 },
   fov: 32,
+  /** 9:16 글자 없는 장면(Hook · Assembly)의 모델 자리 (화면 비율 0..1): 안전영역의 아래 UI 띠(35%)를 일부 써서 위로 쏠리지 않게 가운데에 (화면 밖으로는 나가지 않는다 — 점검 model_clipped). TBD */
+  region916: { x: 0.04, y: 0.14, w: 0.92, h: 0.64 },
   /**
    * 길이 (초). card = 갤러리 카드에 적는 길이(실제는 모델이 정한다). hook = 완성 모델의 특징 부분 매크로 · reveal = 물러나며 완성 모델을 공개하고 엔딩 카드가 얹히는 곳 (엔딩 카드 목표 길이 이상).
    * 자동(auto) 길이의 조립 구간 = base + 조립 단위(그룹) 수 × perGroup, [min, max]로 자른다. 전체 상한은 SCENE_LIMITS.maxTotalSeconds를 읽는다 (여기에 적지 않는다)
@@ -48,7 +50,7 @@ export const CAS_CONFIG = {
   /** 부품 비행: 시작 거리(모델 대각선의 비율 — 자리 바로 위에서 짧게) · 곡선(오버슈트 없음) · 호 · 동시에 나는 부품 수 상한 */
   flight: { feature: { distanceFit: 0.26, curve: 'expo-out' as const, bulge: 0.1 }, burst: { distanceFit: 0.16, curve: 'quint-out' as const }, maxMovingParts: 90 },
   /** 하이라이트: dim = 나머지 부품이 어두워지는 정도 · strength = 레벨별 세기 · lead = 비행 앞(초) · hold = 도착 뒤(초)에 부드럽게 오르내린다 */
-  spotlight: { dim: 0.3, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.12, holdSeconds: 0.3 },
+  spotlight: { dim: 0.12, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.25, holdSeconds: 0.5 },
   /**
    * 카메라 (조립 구간). 구도(shot)는 그룹에서 모은다: 이웃한 그룹의 부품 상자가 합쳐도 모델 대각선의 mergeDiag 이하이고 구도 시간이 minHoldSeconds 이상이 되도록 묶는다 (구도 수 ≪ 부품 수).
    * 중요한 순간(macroMax개)에만 가까운 구도(macro)로 바꾼다. fill = 안전영역을 채우는 비율 · pad = 부품 상자에 더하는 여유 (모델 대각선의 비율) ·
@@ -57,10 +59,10 @@ export const CAS_CONFIG = {
    */
   camera: {
     fill: { wide: 0.86, follow: 0.74, macro: 0.5 }, closeFillBoost: 1.15, minBoxFrac: 0.2, mergeDiag: 0.55, minHoldSeconds: 1.6, macroMax: 3, macroSeconds: 1.4,
-    pad: 0.06, driftDeg: 14, travelSeconds: 0.9, elevationDeg: { wide: 20, follow: 26, macro: 16, top: 62 }, yawStepDeg: 30, yawJumpPenalty: 0.012, insideGapMm: 40,
+    pad: 0.06, driftDeg: 22, travelSeconds: 0.9, elevationDeg: { wide: 20, follow: 26, macro: 16, top: 62 }, yawStepDeg: 30, yawJumpPenalty: 0.02, insideGapMm: 40,
     occlusion: { sampleParts: 24, sampleBoxes: 700, weight: 1.4 }, heroYawBias: 0.002, topEvery: 3,
     /** 구도의 방위는 영상 처음 → 끝에서 이 각(영웅 방위 기준, 도)을 천천히 지나간다: 카메라가 모델 둘레를 한 번에 돌지 않고 조금씩 옮겨 간다 · 목표 방위에서 벗어난 만큼의 감점(도당) · 높이가 크게 바뀌는 것의 감점(도당) */
-    yawSweepDeg: [-40, 35] as [number, number], yawTargetPenalty: 0.014, elevJumpPenalty: 0.012,
+    yawSweepDeg: [-50, 85] as [number, number], yawTargetPenalty: 0.02, elevJumpPenalty: 0.012,
   },
   /** 초점 (Focus Pull): 조리개 0..1 · 초점은 지금 조립 중인 구도의 가운데로 옮겨 간다 */
   lens: { aperture: 0.55 },
