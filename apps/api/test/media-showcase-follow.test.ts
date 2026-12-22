@@ -112,7 +112,11 @@ describe('showcase follow: hand-over, motion, occlusion, speed', () => {
     const m = ginger(); const s = show(m); const old: ProjectSnapshot = { ...s, templateSlug: 'cinematic-reveal-v1' }; const b = buildScene(s); const ob = buildScene(old); // 같은 장면 · 같은 트랙, 카메라만 따라가지 않는다
     expect(showcasePlanOf(old, ob, m.bounds)?.shots ?? null).not.toBeNull(); // (계획 함수 자체는 부르면 돈다 — 쓰는지는 followsAssembly가 정한다)
     expect(followsAssembly(old.templateSlug, ob)).toBe(false);
-    for (let lf = 0; lf < b.durationFrames; lf += 7) expect(evaluate(s, b.startFrame + lf, ctx(m))!.model, `frame ${lf}`).toEqual(evaluate(old, ob.startFrame + lf, ctx(m))!.model);
+    // 부품의 움직임(instances · assembled)은 같고, 쇼케이스만 구역 하이라이트가 더해진다 (옛 쇼케이스는 하이라이트 없음)
+    for (let lf = 0; lf < b.durationFrames; lf += 7) {
+      const a = evaluate(s, b.startFrame + lf, ctx(m))!.model!, o = evaluate(old, ob.startFrame + lf, ctx(m))!.model!;
+      expect({ ...a, highlight: null }, `frame ${lf}`).toEqual({ ...o, highlight: null }); expect(o.highlight, `old frame ${lf}`).toBeNull();
+    }
     const end = evaluate(s, b.startFrame + b.durationFrames - 1, ctx(m))!.model!; expect(Object.keys(end.instances)).toEqual([]); expect(end.assembled).toBe(1);
   });
   it('the build hands over to the reveal in the same direction (yaw and height within 2° / 1°)', () => {
