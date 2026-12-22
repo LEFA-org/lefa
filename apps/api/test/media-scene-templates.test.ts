@@ -143,6 +143,13 @@ describe('media-scene templates', () => {
 describe('media-scene history', () => {
   const a = { v: 1 }, b = { v: 2 }, c = { v: 3 }, d = { v: 4 };
 
+  it('applyTemplate trims a song that is longer than the new template, and leaves it when it is shorter', () => {
+    const start = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'm', title: 'Moon base', musicAssetId: 'song' }).snapshot;
+    const song = start.tracks.find((t) => t.type === 'audio')!;
+    const shortT = applyTemplate(start, 'cinematic', 'keep-content');
+    const newLen = shortT.snapshot.durationFrames; expect(newLen).toBeLessThan(song.clips[0]!.durationFrames);
+    expect(shortT.snapshot.tracks.find((t) => t.type === 'audio')).toEqual({ ...song, clips: song.clips.map((c) => ({ ...c, durationFrames: newLen, outFrame: newLen })) });
+  });
   it('undoes and redoes, and a new edit clears redo', () => {
     let h = createHistory(a);
     h = commit(commit(h, b), c);
