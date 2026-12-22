@@ -18,7 +18,8 @@ export const clientLoader = apiClientLoader<typeof load>('studio-feedback');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Feedback');
 const REASON: Record<string, string> = { removed: 'part removed', replaced: 'part replaced', moved: 'part moved', recolored: 'part recoloured', no_stable_id: 'part not matched' };
-const STATUS: [('open' | 'needs_review' | 'resolved'), string][] = [['open', 'Open'], ['needs_review', 'Needs review'], ['resolved', 'Resolved']];
+// 해결하면 사라지는 대신 '답했어요'로 남는다: 처음 보는 탭은 전부 (답한 것도 그대로 보인다), 답하면(스레드에 댓글을 달아도) 저절로 답한 것이 된다
+const STATUS: [('all' | 'open' | 'needs_review' | 'resolved'), string][] = [['all', 'All'], ['open', 'Needs reply'], ['needs_review', 'Needs review'], ['resolved', 'Answered']];
 
 type Item = Awaited<ReturnType<typeof load>>['items'][number];
 const where = (f: Item) => (f.targetKind === 'post' ? `/posts/${f.targetId}?mode=3d&pin=${f.number}` : `/projects/${f.projectId}?tab=3d&pin=${f.number}`);
@@ -44,7 +45,7 @@ export default function FeedbackPage() {
   });
   const resolve = (s: 'open' | 'resolved') => selected && start(async () => {
     const r = await setAnnotationStatus(selected.commentId, s);
-    if (!r.ok) toast({ title: r.error ?? t('Could not update'), tone: 'danger' }); else toast({ title: s === 'resolved' ? t('Resolved') : t('Reopened'), tone: 'success' });
+    if (!r.ok) toast({ title: r.error ?? t('Could not update'), tone: 'danger' }); else toast({ title: s === 'resolved' ? t('Marked as answered') : t('Reopened'), tone: 'success' });
     router.refresh();
   });
   return (
@@ -52,7 +53,7 @@ export default function FeedbackPage() {
       <div><h1 className="lf-title">{t('Feedback')}</h1><span className="lf-caption">{t('3D comments on all your works and posts')}</span></div>
       <div className="lf-row lf-row--wrap" role="tablist" aria-label={t('Status')} style={{ gap: 8 }}>
         {STATUS.map(([s, l]) => (
-          <button key={s} type="button" role="tab" aria-selected={status === s} className="lf-sf__status" data-status={s} onClick={() => go({ status: s === 'open' ? null : s, c: null })}>
+          <button key={s} type="button" role="tab" aria-selected={status === s} className="lf-sf__status" data-status={s} onClick={() => go({ status: s === 'all' ? null : s, c: null })}>
             <span className="lf-sf__dot" />{t.ctx(l, 'status')}<b>{counts[s]}</b>
           </button>
         ))}
@@ -66,10 +67,10 @@ export default function FeedbackPage() {
       </div>
       {/* 일괄 처리 결과는 목록이 비어도 (모두 해결 · 다시 열어 이 탭에서 빠져도) 보인다 */}
       {result && (result.failed.length
-        ? <Alert tone="warning" title={t(result.status === 'resolved' ? 'Resolved {n} of {total}' : 'Reopened {n} of {total}', { n: result.done, total: result.done + result.failed.length })}>
+        ? <Alert tone="warning" title={t(result.status === 'resolved' ? 'Marked {n} of {total} as answered' : 'Reopened {n} of {total}', { n: result.done, total: result.done + result.failed.length })}>
             {result.failed.map((f) => `${f.number ? `#${f.number}` : t('One')}: ${f.error}`).join(' ')} {t('The others are done; the ones left are still selected.')}
           </Alert>
-        : <Alert tone="success" title={t(result.status === 'resolved' ? 'Resolved {n}' : 'Reopened {n}', { n: result.done })} />)}
+        : <Alert tone="success" title={t(result.status === 'resolved' ? 'Marked {n} as answered' : 'Reopened {n}', { n: result.done })} />)}
       {items.length === 0 ? <EmptyState icon={<MapPin size={20} />} title={t('No feedback here')} description={t('When someone pins a comment to a part of your model, it shows up here.')} /> : (
         <div className="lf-sf__split">
           <div className="lf-stack" style={{ gap: 12, minWidth: 0 }}>
@@ -77,7 +78,7 @@ export default function FeedbackPage() {
             <div className="lf-panel lf-sf__bulk" role="region" aria-label={t('Selected comments')}>
               <b>{t('{n} selected', { n: picked.size })}</b>
               <span className="lf-grow" />
-              <Button size="sm" variant="ghost" leadingIcon={<Check size={14} />} onClick={() => setConfirm('resolved')}>{t('Resolve')}</Button>
+              <Button size="sm" variant="ghost" leadingIcon={<Check size={14} />} onClick={() => setConfirm('resolved')}>{t('Mark as answered')}</Button>
               <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => setConfirm('open')}>{t('Reopen')}</Button>
               <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>{t('Clear')}</Button>
             </div>
@@ -92,7 +93,7 @@ export default function FeedbackPage() {
                     <span className="lf-caption lf-row" style={{ gap: 4, minWidth: 0 }}><span className="lf-clamp1" style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '55%' }} title={f.projectTitle}>{f.projectTitle}</span><ChevronRight size={12} style={{ flex: 'none' }} /><b className="lf-clamp1" style={{ minWidth: 0 }} title={f.partName ?? undefined}>{f.partName ?? t('Spot on the model')}</b></span>
                     <span className="lf-clamp2" style={{ fontSize: 14 }}>{f.body}</span>
                     <span className="lf-caption lf-row lf-row--wrap" style={{ gap: 6 }}>{f.author.displayName} · {t.ago(f.createdAt)} · {t.plural(f.replies, 'reply', 'replies')}
-                      {f.status === 'needs_review' ? <Tag color="warning" dot>v{f.revision} · {t(REASON[f.rebase?.reason ?? ''] ?? 'needs a check')}</Tag> : <Tag color="neutral">v{f.revision}</Tag>}{f.targetKind === 'post' && <Tag color="neutral">{t('On a post')}</Tag>}</span>
+                      {f.status === 'needs_review' ? <Tag color="warning" dot>v{f.revision} · {t(REASON[f.rebase?.reason ?? ''] ?? 'needs a check')}</Tag> : <Tag color="neutral">v{f.revision}</Tag>}{f.targetKind === 'post' && <Tag color="neutral">{t('On a post')}</Tag>}{f.status === 'resolved' && <Tag color="success" dot>{t.ctx('Answered', 'status')}</Tag>}</span>
                   </span>
                   <span className="lf-sf__go">{f.status === 'needs_review' ? <><AlertTriangle size={14} />{t('Check location')}</> : <><Box size={14} />{t('View in 3D')}</>}</span>
                 </button>
@@ -125,22 +126,22 @@ export default function FeedbackPage() {
               </div>
               <Textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder={t('Reply…')} aria-label={t('Reply')} maxLength={4000} />
               <div className="lf-row lf-row--between">
-                {selected.status === 'resolved' ? <Tag color="success" dot>{t('Resolved')}</Tag> : selected.status === 'needs_review' ? <Tag color="warning" dot>{t('Needs review')}</Tag> : <Tag color="info" dot>{t.ctx('Open', 'status')}</Tag>}
+                {selected.status === 'resolved' ? <Tag color="success" dot>{t.ctx('Answered', 'status')}</Tag> : selected.status === 'needs_review' ? <Tag color="warning" dot>{t('Needs review')}</Tag> : <Tag color="info" dot>{t.ctx('Open', 'status')}</Tag>}
                 <div className="lf-row">
                   <Button size="sm" variant="secondary" loading={pending} disabled={!reply.trim()} onClick={send}>{t('Reply')}</Button>
                   {selected.status === 'resolved'
                     ? <Button size="sm" variant="ghost" leadingIcon={<RotateCcw size={14} />} onClick={() => resolve('open')}>{t('Reopen')}</Button>
-                    : <Button size="sm" variant="primary" leadingIcon={<Check size={14} />} onClick={() => resolve('resolved')}>{t('Resolve')}</Button>}
+                    : <Button size="sm" variant="primary" leadingIcon={<Check size={14} />} onClick={() => resolve('resolved')}>{t('Mark as answered')}</Button>}
                 </div>
               </div>
-              <p className="lf-caption">{t('Only work managers can resolve. Authors can edit or delete their own comments.')}</p>
+              <p className="lf-caption">{t('Only work managers can mark a comment as answered. Replying to it does that for you. Authors can edit or delete their own comments.')}</p>
             </aside>
           )}
         </div>
       )}
-      <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} size="md" title={t(confirm === 'resolved' ? 'Resolve {comments}?' : 'Reopen {comments}?', { comments: t.plural(pickedItems.length, 'comment') })}
+      <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} size="md" title={t(confirm === 'resolved' ? 'Mark {comments} as answered?' : 'Reopen {comments}?', { comments: t.plural(pickedItems.length, 'comment') })}
         description={confirm === 'resolved' ? t('Their authors are told. You can reopen any of them later.') : t('They show as open again.')}
-        footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>{t('Cancel')}</Button><Button variant="primary" loading={pending} onClick={() => confirm && runBulk(confirm)}>{t(confirm === 'resolved' ? 'Resolve {n}' : 'Reopen {n}', { n: pickedItems.length })}</Button></>}>
+        footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>{t('Cancel')}</Button><Button variant="primary" loading={pending} onClick={() => confirm && runBulk(confirm)}>{t(confirm === 'resolved' ? 'Mark {n} as answered' : 'Reopen {n}', { n: pickedItems.length })}</Button></>}>
         <ul className="lf-sf__confirm">{pickedItems.slice(0, 8).map((f) => <li key={f.commentId} className="lf-caption">#{f.number} {f.body}</li>)}{pickedItems.length > 8 && <li className="lf-caption">{t('and {n} more', { n: pickedItems.length - 8 })}</li>}</ul>
       </Dialog>
     </div>

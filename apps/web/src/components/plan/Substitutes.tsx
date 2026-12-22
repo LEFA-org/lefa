@@ -70,7 +70,7 @@ export function SubstituteRow({ listId, l, b, rgb, fmt }: { listId: string; l: P
   return (
     <div className="lf-subs">
       <div className="lf-subs__bar">
-        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{best !== null ? t('{suggestions} · could save {amount}', { suggestions: t.plural(b.alts.length, 'substitute suggestion'), amount: fmt(best) }) : t.plural(b.alts.length, 'substitute suggestion')}</Button>
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{best !== null ? t('See substitute suggestions · could save {amount}', { amount: fmt(best) }) : t('See substitute suggestions')}</Button>
         <span className="lf-caption">{t('Not used until you approve it.')}</span>
       </div>
       {open && b.alts.map((a) => <AltCard key={a.id} a={a} l={l} b={b} rgb={rgb} fmt={fmt} busy={busy} onApprove={() => approve(a.id)} />)}

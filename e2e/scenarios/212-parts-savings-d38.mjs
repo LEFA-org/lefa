@@ -1,5 +1,6 @@
 // 절약 제안 + 3D 확인 (D38 S3): 구매 계획 위의 "아낄 수 있는 방법" 카드(모양 · 조립 영향, 변경마다 예상 절감액) · "3D에서 확인"(원본 · 변경 후) ·
-// 적용하면 예상 부품가가 보인 절감액만큼 정확히 줄고, 실행 취소하면 돌아온다 · "원본 유지"는 다시 보이기로 되돌린다 · 원본 조건으로 돌아가기 ·
+// 적용하면 예상 부품가가 보인 절감액만큼 정확히 줄고 그 제안은 목록에서 사라진다(알림의 실행 취소로 돌아온다) · 더 보기 없이 한 목록으로 이어진다 · 부품 카드는 통째로 BrickLink 링크 ·
+// "원본 유지"는 다시 보이기로 되돌린다 · 원본 조건으로 돌아가기 ·
 // 닫으면 누른 단추로 초점이 돌아온다 · axe 라이트 · 다크(카드 + 3D 확인) · 휴대폰 390px 가로 넘침 없음 · 누르는 칸 44px
 import { AxeBuilder } from '@axe-core/playwright';
 import { num, overflowX, planForWork, settle } from '../lib-plan.mjs';
@@ -34,6 +35,25 @@ export default {
     expect(sv0 > 0, `the first card saves ${sv0}`);
     const savings = (await sec.getByTestId('sv-saving').allInnerTexts()).map((x) => Math.abs(num(x)));
     expect(JSON.stringify(savings) === JSON.stringify([...savings].sort((a, c) => c - a)), `the cards are not sorted by saving: ${savings}`);
+    // 더 보기 없이 한 목록: "모두 보기" 단추가 없다 · 구매 표에도 "더 보기"가 없다 · 부품 이름은 BrickLink 새 탭 링크
+    expect(await p.getByTestId('sv-all').count() === 0 && await p.getByTestId('plan-more').count() === 0, 'a "see all" / "show more" button is still on the plan');
+    expect(!/See all/.test(text), `the suggestions still have a "See all" label: ${text.slice(0, 200)}`);
+    expect(await sec.getByTestId('sv-bl').count() === 0, 'the suggestion card title became a BrickLink link, which was not asked for');
+    const blRow = p.getByTestId('plan-bl').first(); const rowHref = await blRow.getAttribute('href');
+    expect(/^https:\/\/www\.bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/.test(rowHref ?? '') && await blRow.getAttribute('target') === '_blank' && /noopener/.test(await blRow.getAttribute('rel') ?? ''), `the part name in the table is not a BrickLink link: ${rowHref}`);
+    // 부품 카드(줄)를 어디 눌러도 BrickLink의 그 부품(색) 판매 목록이 새 탭으로 열린다. 줄 안의 펼치기 단추는 이동하지 않고 줄을 편다
+    await p.context().route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+    const rowsAll = p.getByTestId('plan-table').locator('tr[data-testid=plan-row]');
+    const row0 = rowsAll.filter({ has: p.getByTestId('plan-bl') }).first(); // 번호 확인이 필요한 줄은 링크가 없다
+    expect(await rowsAll.filter({ hasNot: p.getByTestId('plan-bl') }).count() >= 1 && await rowsAll.filter({ hasText: 'Check part number' }).first().getByTestId('plan-bl').count() === 0, 'a line whose part number is unconfirmed is linked to BrickLink')
+    const [pop] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), row0.locator('.lf-pl__sub').click({ force: true })]); // 가운데 칸은 이름 링크의 ::after가 덮고 있어 force로 실제 마우스 클릭만 보낸다
+    await pop.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
+    expect(pop.url() === rowHref || pop.url().startsWith(rowHref.split('#')[0]), `the card opened ${pop.url()}, not ${rowHref}`);
+    await pop.close(); expect(p.url() === planUrl || /\/plan/.test(p.url()), 'clicking the card moved the plan page itself');
+    let extra = 0; const onPage = () => { extra++; }; p.context().on('page', onPage);
+    await row0.locator('.lf-pl__tog').click(); await p.waitForTimeout(500); p.context().off('page', onPage);
+    expect(extra === 0 && await row0.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true', 'the details button inside the card opened BrickLink instead of the details');
+    await row0.locator('.lf-pl__tog').click();
     await shot(p, 'cards');
 
     // 2. 3D에서 확인: 위에 덮는 화면 · 원본 / 변경 후 · 같은 절감액 · 닫으면 누른 단추로 초점이 돌아온다
@@ -51,49 +71,56 @@ export default {
     await p.keyboard.press('Escape'); await view.waitFor({ state: 'detached', timeout: 5000 });
     expect(await opener.evaluate((el) => el === document.activeElement), 'focus did not return to “Check in 3D”');
 
-    // 3. 적용: 예상 부품가가 보인 절감액만큼 정확히 줄고, 카드는 "적용했어요"로 바뀐다
+    // 3. 적용: 예상 부품가가 보인 절감액만큼 정확히 줄고, 그 제안은 목록에서 사라진다. 적용 요약과 원본 조건으로 돌아가기가 목록 밖에 남는다
+    const firstTitle0 = await c0.locator('h3').innerText(); const nCards = await cards.count();
+    const titles = () => p.evaluate(() => [...document.querySelectorAll('[data-testid=sv-card] h3')].map((h) => h.textContent));
     await c0.getByTestId('sv-apply').click();
-    await p.waitForFunction(([n]) => document.querySelector('[data-testid=savings] [data-status=applied]') && n > 0, [1], { timeout: 20000 });
+    await p.getByTestId('sv-applied').waitFor({ timeout: 20000 });
     await settle(p);
     const t1 = await total();
     expect(t0 - t1 === sv0, `applying changed the price by ${t0 - t1}, not ${sv0} (before ${t0}, after ${t1})`);
-    expect(await sec.getByTestId('sv-undo').count() >= 1 && await sec.getByTestId('sv-reset').count() === 1, 'there is no undo / back to the original conditions after applying');
-    // 3D 확인 안에서도 적용된 상태가 보이고 되돌릴 수 있다
-    await sec.getByTestId('sv-check').first().click(); await view.waitFor();
-    expect(await view.getByTestId('sv-check-undo').isEnabled(), 'the 3D check cannot undo an applied change');
-    await p.keyboard.press('Escape'); await view.waitFor({ state: 'detached' });
+    expect(await p.locator('[data-testid=savings] [data-status=applied]').count() === 0 && !(await titles()).includes(firstTitle0), 'the applied suggestion is still in the list');
+    expect(await cards.count() === nCards - 1, `the list has ${await cards.count()} cards after applying, expected ${nCards - 1}`);
+    expect(await sec.getByTestId('sv-reset').count() === 1, 'there is no back to the original conditions after applying');
 
-    // 4. 실행 취소 → 처음 금액으로 돌아온다
-    await sec.locator('[data-status=applied]').first().getByTestId('sv-undo').click();
-    await p.waitForFunction(() => !document.querySelector('[data-testid=savings] [data-status=applied]'), null, { timeout: 20000 });
+    // 4. 적용 직후 초점은 "적용한 변경" 줄로 간다. 새로고침해도(알림이 사라져도) 줄과 원본으로 돌아가기가 남고, 줄의 실행 취소로 하나만 거둔다
+    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'sv-applied-sum'), 'focus was lost after applying (it should move to the "Applied changes" line)');
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForSelector('html[data-hydrated]', { state: 'attached' });
+    await p.getByTestId('sv-applied').waitFor({ timeout: 15000 }); await settle(p);
+    expect(await total() === t1 && await sec.getByTestId('sv-reset').count() === 1, 'the applied change did not survive a reload');
+    expect(/Applied changes · 1/.test(await p.getByTestId('sv-applied-sum').innerText()), 'the applied line does not say how many changes are applied');
+    await p.getByTestId('sv-applied-sum').click();
+    const arow = p.getByTestId('sv-applied-row'); expect(await arow.count() === 1 && (await arow.innerText()).includes(firstTitle0), 'the applied change is not listed with its title in the applied line');
+    await arow.getByTestId('sv-undo').click();
+    await p.getByTestId('sv-applied').waitFor({ state: 'detached', timeout: 20000 });
     await settle(p);
     expect(await total() === t0, `undo did not restore the price: ${await total()} (was ${t0})`);
+    expect((await titles()).includes(firstTitle0) && await cards.count() === nCards, 'undo did not bring the suggestion back to the list');
 
     // 5. 원본 유지: 금액은 그대로, 카드에 "원본 유지" 표시와 "다시 보이기" 단추
     const first = sec.getByTestId('sv-card').first(); const firstTitle = await first.locator('h3').innerText();
     await first.getByTestId('sv-keep').click();
-    // 원본 유지한 제안은 맨 위 몇 개에서 빠지고 "모두 보기"에 남는다
-    await p.waitForFunction((tt) => ![...document.querySelectorAll('[data-testid=sv-card] h3')].some((h) => h.textContent === tt), firstTitle, { timeout: 20000 });
-    await sec.getByTestId('sv-all').click();
+    // 원본 유지한 제안은 같은 목록의 끝으로 가서 "원본을 그대로 쓰기로 했어요"로 남는다
     await p.waitForFunction((tt) => [...document.querySelectorAll('[data-testid=sv-card][data-status=kept] h3')].some((h) => h.textContent === tt), firstTitle, { timeout: 20000 });
     expect(await total() === t0, 'keeping the original changed the price');
     await sec.locator('[data-status=kept]').first().getByTestId('sv-again').click();
     await p.waitForFunction(() => !document.querySelector('[data-testid=savings] [data-status=kept]'), null, { timeout: 20000 });
 
     // 6. 원본 조건으로 돌아가기: 둘 이상 적용했어도 한 번에 처음으로
-    const n = Math.min(2, await sec.getByTestId('sv-card').count());
+    const n = Math.min(2, await sec.locator('[data-status=offered]').count());
     for (let i = 0; i < n; i++) {
-      const before = await sec.locator('[data-status=applied]').count();
+      const before = await sec.locator('[data-status=offered]').count();
       await sec.locator('[data-status=offered]').first().getByTestId('sv-apply').click();
-      await p.waitForFunction((k) => document.querySelectorAll('[data-testid=savings] [data-status=applied]').length > k, before, { timeout: 20000 });
+      await p.waitForFunction((k) => document.querySelectorAll('[data-testid=savings] [data-status=offered]').length < k, before, { timeout: 20000 });
+      await settle(p);
     }
     await settle(p);
     expect(await total() < t0, 'applying two suggestions did not lower the price');
     await sec.getByTestId('sv-reset').click();
-    await p.waitForFunction(() => !document.querySelector('[data-testid=savings] [data-status=applied]'), null, { timeout: 20000 });
+    await p.getByTestId('sv-applied').waitFor({ state: 'detached', timeout: 20000 });
     expect(await total() === t0, `going back to the original conditions did not restore the price: ${await total()} (was ${t0})`);
     await p.reload({ waitUntil: 'networkidle' });
-    expect(await total() === t0 && await p.locator('[data-testid=savings] [data-status=applied]').count() === 0, 'the original conditions did not survive a reload');
+    expect(await total() === t0 && await p.getByTestId('sv-applied').count() === 0, 'the original conditions did not survive a reload');
 
     // 6b. 계획이 오래됐으면(수량을 고쳤다) 적용을 막고 안내한다. 그래도 계획은 읽을 수 있다
     const listUrl = planUrl.replace(/\/plan$/, '');
@@ -136,6 +163,15 @@ export default {
     const small = (scope) => m.evaluate((s) => [...document.querySelectorAll(`${s} button, ${s} a`)].filter((x) => x.offsetParent).map((x) => ({ x, r: x.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ x, r }) => `${x.tagName}.${x.className} ${(x.getAttribute('aria-label') ?? x.textContent ?? '').trim().slice(0, 24)} ${Math.round(r.width)}x${Math.round(r.height)}`), scope);
     const tiny = await small('[data-testid=savings]');
     expect(!tiny.length, `targets under 44px in the suggestions on the phone: ${[...new Set(tiny)].join(' | ')}`);
+    // 폰의 부품 카드도 아무 데나 누르면 BrickLink가 새 탭으로 열리고, 펼치기 단추는 줄을 편다
+    await phone.route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+    const card = m.getByTestId('plan-table').locator('tr[data-testid=plan-row]').filter({ has: m.getByTestId('plan-bl') }).first();
+    const [mp] = await Promise.all([phone.waitForEvent('page', { timeout: 8000 }), card.locator('.lf-pl__sub').tap({ force: true })]);
+    await mp.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
+    await mp.close();
+    await card.locator('.lf-pl__tog').tap(); await m.waitForTimeout(400);
+    expect(await card.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true' && phone.pages().length === 1, 'on the phone, the details button in the card did not just open the details');
+    await card.locator('.lf-pl__tog').tap();
     await shot(m, 'phone');
     await m.getByTestId('sv-check').first().tap(); const mv = m.getByTestId('sv-check-view'); await mv.waitFor(); await settle(m);
     expect(await overflowX(m) <= 1, 'the 3D check scrolls the phone sideways');

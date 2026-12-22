@@ -74,16 +74,14 @@ export default {
       await p.getByRole('link', { name: 'Your first work' }).click();
       await p.getByRole('region', { name: 'Getting started' }).waitFor({ timeout: 8000 });
 
-      // Studio 둘러보기 (다시 보기): 환영 → 메뉴 단계 → 마무리 (자세한 확인은 84 시나리오)
-      await p.getByRole('button', { name: 'Take the Studio tour' }).click();
-      const welcome = p.getByRole('dialog', { name: 'Welcome to Studio' });
-      await welcome.waitFor({ timeout: 5000 });
+      // Studio 튜토리얼 (다시 보기): 환영 창 없이 첫 단계 카드가 바로 뜬다 → 그만두기 (자세한 확인은 84 시나리오)
+      await p.getByRole('button', { name: 'Follow the first-work tutorial' }).click();
+      const tutorial = p.getByRole('dialog', { name: 'Studio tutorial' });
+      await tutorial.waitFor({ timeout: 5000 });
+      expect(await tutorial.getByRole('heading', { name: 'Make a new work' }).count() === 1, 'the tutorial does not start at its first step');
       await shot('tour');
-      await welcome.getByRole('button', { name: 'Start tour' }).click();
-      const fin = p.getByRole('dialog', { name: 'That’s the whole menu' });
-      for (let i = 0; i < 15 && !(await fin.count()); i++) { await p.getByRole('dialog', { name: 'Studio tour' }).getByRole('button', { name: 'Next' }).click(); await p.waitForTimeout(150); }
-      await fin.getByRole('button', { name: 'Done' }).click();
-      await fin.waitFor({ state: 'detached', timeout: 5000 });
+      await tutorial.getByRole('button', { name: 'Stop tutorial' }).click();
+      await tutorial.waitFor({ state: 'detached', timeout: 5000 });
     } finally { await ctx.close(); }
   },
 };

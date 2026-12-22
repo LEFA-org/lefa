@@ -102,7 +102,7 @@ describe.skipIf(!url)('savings suggestions', () => {
     expect(await edits.keepOriginal(listId, pr.id)).toEqual({ ok: true });
     const v = await view.planView(listId, me);
     expect(v.savings!.proposals.find((x) => x.id === pr.id)!.status).toBe('kept');
-    expect(v.savings!.shown).not.toContain(pr.id); expect(await cost()).toBe(before);
+    expect(await cost()).toBe(before);
     expect(await edits.undoProposal(listId, pr.id)).toEqual({ ok: true });
     expect((await view.planView(listId, me)).savings!.proposals.find((x) => x.id === pr.id)!.status).toBe('offered');
     // 둘을 승인한 뒤 한꺼번에 돌아간다
@@ -158,7 +158,6 @@ describe.skipIf(!url)('savings suggestions', () => {
     expect(v.savings!.approved).toBe(1);
     const card = v.savings!.proposals.find((x) => x.status === 'applied')!;
     expect(card).toBeDefined(); expect(card.saving!).toBeLessThan(0);       // "추가 비용"
-    expect(v.savings!.shown).toContain(card.id);
     expect(v.plan!.totals.cost!).toBeGreaterThan(orig);                      // 숨은 증가가 아니라 보이는 카드가 설명한다
     // 같은 카드로 되돌린다 (원래 계획 금액)
     expect(await edits.undoProposal(listId, card.id)).toEqual({ ok: true });

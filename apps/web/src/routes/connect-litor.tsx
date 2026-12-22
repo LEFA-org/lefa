@@ -12,6 +12,7 @@ import { title } from '@/lib/meta';
 import { useT } from '@/lib/i18n';
 import { Alert, Button } from '@/ui';
 import type { load } from '@api/loaders/connect-litor';
+import { setTutorialStep } from '@/lib/tutorial-state';
 
 // Litor 브라우저 로그인 (docs/litor-api.md): Litor가 연 이 화면에서 Connect → 일회용 코드를 들고 Litor(이 컴퓨터의 주소)로 돌아간다
 export const clientLoader = apiClientLoader<typeof load>('connect-litor');
@@ -72,7 +73,7 @@ export default function ConnectLitorPage() {
             <b style={{ fontSize: 14, fontWeight: 500 }}>{d.viewer.displayName}</b>
             {d.viewer.handle && <span className="lf-caption">@{d.viewer.handle}</span>}
           </span>
-          <Button size="sm" variant="ghost" onClick={async () => { await logout(); clearMediaQueue(); window.location.assign(`/login?next=${encodeURIComponent(next)}`); }}>{t('Not you?')}</Button>
+          <Button size="sm" variant="ghost" onClick={async () => { await logout(); clearMediaQueue(); setTutorialStep(null); window.location.assign(`/login?next=${encodeURIComponent(next)}`); }}>{t('Not you?')}</Button>
         </div>
         <ul className="lf-accounts__list" aria-label={t('Litor will be able to')}>{CAN.map(([Icon, text]) => (
           <li key={text} className="lf-row" style={{ gap: 12 }}>

@@ -191,3 +191,5 @@ ORDER.push('216-media-tplpreview'); Object.assign(NEEDS, { '216-media-tplpreview
 ORDER.push('218-media-showcase-follow-frames'); Object.assign(NEEDS, { '218-media-showcase-follow-frames': [] });
 // 작품 편집기 "Log & posts"(기록·게시물) 탭 (work-feed): 사진 · 제작 기록 · 게시물을 한 목록에 · 상태 칩 · 필터 · 줄 → 편집 화면 / 사진 탭 · 빈 상태 · 더 보기 · ko/ja · axe · 390px · 44px (자기 계정을 만든다)
 ORDER.push('219-work-feed'); Object.assign(NEEDS, { '219-work-feed': [] });
+// 제작 기록 → 글 화면: 사진 없는 제작 기록(3D 모델 붙음)을 누르면 3D 댓글이 아니라 글이 열린다 · 개요 줄 단추 "Read post" · 3D 댓글은 자기 단추에서만 (공식 샘플 작품에 글을 달고 지운다)
+ORDER.push('220-buildlog-opens-log'); Object.assign(NEEDS, { '220-buildlog-opens-log': [] });

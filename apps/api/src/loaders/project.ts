@@ -24,6 +24,8 @@ import { notFound, redirect } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
 // Figma P02 순서: Overview · Gallery · Build Log · 3D Model · Parts · Instructions
+/** 조립 설명서(단계)가 의미 있는 최소 단계 수 — STEP이 없는 모델은 "1단계에 부품 전부"라 Instructions를 보이지 않는다 */
+export const MIN_STEPS = 2;
 export const TABS = [['overview', 'Overview'], ['gallery', 'Gallery'], ['log', 'Build Log'], ['3d', '3D Model'], ['parts', 'Parts'], ['instructions', 'Instructions'], ['builds', 'Built by others']] as const;
 export type Tab = (typeof TABS)[number][0];
 
@@ -49,11 +51,11 @@ export async function load({ params, sp }: LoadArgs) {
   ]);
   const instructions = guide.pdf.match && { ...guide.pdf.match, canDownload: guide.pdf.canDownload }; // 보고 있는 버전의 PDF만 (다른 버전의 PDF는 guide.pdf.pdfs에서 눌러서)
   // 있는 것만 탭으로 (사진만 있는 프로젝트도 그대로 — 3D · 부품 · 설명서를 요구하지 않는다)
-  const tabs = TABS.filter(([t]) => (t === '3d' ? has3d : t === 'instructions' ? (!!parts?.steps.length && p.kind === 'buildable') || guide.pdf.pdfs.length > 0 : t === 'builds' ? guide.showBuilds : t === 'parts' ? !!sel
+  const tabs = TABS.filter(([t]) => (t === '3d' ? has3d : t === 'instructions' ? ((parts?.steps.length ?? 0) >= MIN_STEPS && p.kind === 'buildable') || guide.pdf.pdfs.length > 0 : t === 'builds' ? guide.showBuilds : t === 'parts' ? !!sel
     : t === 'gallery' ? p.media.length > 0 : t === 'log' ? posts.length > 0 : true));
   const tab: Tab = (tabs.find(([t]) => t === sp.tab)?.[0] ?? 'overview') as Tab;
   const counts = { gallery: p.media.length, log: posts.length, parts: parts?.lines.length ?? 0, builds: guide.builds.count };
-  const specs = { pieces: parts?.total ?? sel?.partCount ?? null, kinds: parts?.lines.length ?? null, size, steps: parts?.steps.length || null };
+  const specs = { pieces: parts?.total ?? sel?.partCount ?? null, kinds: parts?.lines.length ?? null, size, steps: (parts?.steps.length ?? 0) >= MIN_STEPS ? parts!.steps.length : null };
 
   // 조립 진행 (10-02): 단계 없이 열면 이 버전에서 저장한 단계로 — 다른 버전의 진행은 이어 쓰지 않는다
   const build = tab === 'instructions' ? await buildFor(viewerId, p.id, sel?.id ?? null) : null;
@@ -73,7 +75,7 @@ export async function load({ params, sp }: LoadArgs) {
   if (tab === 'parts' && parts && sel) {
     const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, sel.id), inventoryPieces(viewerId)]) : [null, 0];
     const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing, colour: r.colour }])) : undefined;
-    const ready = viewerId && result ? await buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length }) : null; // plan: Build Ready 요약 (캐시된 시세만)
+    const ready = viewerId && result ? await buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length >= MIN_STEPS ? parts.steps.length : 0 }) : null; // plan: Build Ready 요약 (캐시된 시세만)
     partsTab = { result, pieces, status, ready };
   }
   // 색을 정해야 하는 줄과 내가 고른 색 (09-06) — 로그인했을 때만

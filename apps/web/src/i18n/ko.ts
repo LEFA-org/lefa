@@ -170,6 +170,9 @@ import { mediaPhysicalHowto } from './ko/media-physical-howto'; Object.assign(ko
 import { studioIaEntry } from './ko/studio-ia-entry'; Object.assign(ko, studioIaEntry); // Studio IA v2 · S3: 만들기 메뉴 · 사이드바 Media Lab · 새 작품 안내 · 가져오기 완료 주 단추
 import { studioShowcase } from './ko/studio-showcase'; Object.assign(ko, studioShowcase); // Studio IA v2 사진·3D 탭: 사진 · 표지 · 순서 · 3D 모델 (S4)
 import { studioShowcaseSections } from './ko/studio-showcase-sections'; Object.assign(ko, studioShowcaseSections); // 사진·3D 탭 구역 나누기 (D31)
+import { studioFeedbackAnswered } from './ko/studio-feedback-answered'; Object.assign(ko, studioFeedbackAnswered); // Studio 피드백: 답했어요로 남기기
+import { partsBuy } from './ko/parts-buy'; Object.assign(ko, partsBuy); // 부품 탭: 어디서 사는지 링크
+import { studioTutorial } from './ko/studio-tutorial'; Object.assign(ko, studioTutorial); // Studio 튜토리얼 (작품 올리고 게시물 만들기)
 import { mediaEntry } from './ko/media-entry'; Object.assign(ko, mediaEntry); // Studio IA v2 S6: 작품에서 Media Lab으로 (Setup 출처 줄 · v2 꺼짐 안내 · 목록 탭 · 작품 필터)
 import { studioQuickEdit } from './ko/studio-quick-edit'; Object.assign(ko, studioQuickEdit); // Studio IA v2 빠른 편집 Touch up: 자르기 · 돌리기 · 비교 · 원본으로 (S5)
 import { mediaApply } from './ko/media-apply'; Object.assign(ko, mediaApply); // Studio IA v2 S7: Media Lab 왕복 (미디어 랩에서 편집 · 편집 작업 줄 · 결과를 작품에 쓰기 · 적용 거절 문구)
@@ -216,6 +219,7 @@ import { studioPartsSummary } from './ko/studio-parts-summary'; Object.assign(ko
 import { studioPartsBuyprep } from './ko/studio-parts-buyprep'; Object.assign(ko, studioPartsBuyprep); // Parts 탭 BrickLink에서 구매 준비 (PRD S4)
 import { planD38 } from './ko/plan-d38'; Object.assign(ko, planD38); // 구매 계획 (D38 S2) · BrickLink에서 구매 준비 서랍 (D38 S4)
 import { planSavings } from './ko/plan-savings'; Object.assign(ko, planSavings); // 절약 제안 (D38 S3) · 3D에서 확인
+import { planPolish } from './ko/plan-polish'; Object.assign(ko, planPolish); // 구매 계획 다듬기
 import { mediaStoryDiorama } from './ko/media-story-diorama'; Object.assign(ko, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (이름 · 안내)
 import { mediaBgphoto } from './ko/media-bgphoto'; Object.assign(ko, mediaBgphoto); // Media Lab 배경 사진: Look의 "배경 사진" (올리기 · 맞춤 · 어둡게 · 확대 · 위치 · 밝기 · 채도 · 대비 · 흐림)
 import { mediaLength } from './ko/media-length'; Object.assign(ko, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내

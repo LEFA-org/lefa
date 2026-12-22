@@ -8,7 +8,6 @@
 .lf-sv__combo { margin: 4px 0 0; font-size: 14px; line-height: 20px; }
 .lf-sv__list { display: flex; flex-direction: column; gap: 12px; }
 .lf-sv__card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); min-width: 0; }
-.lf-sv__card[data-status="applied"] { border-color: color-mix(in srgb, var(--color-feedback-success) 45%, var(--color-border-subtle)); }
 .lf-sv__card[data-status="kept"] { opacity: .85; }
 .lf-sv__top { display: flex; align-items: flex-start; gap: 12px; }
 .lf-sv__ic { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
@@ -82,3 +81,20 @@
   .lf-svc__back { flex: 1; }
   .lf-svc__stage { height: min(420px, 56vh); min-height: 260px; }
 }
+
+/* 구매 계획 다듬기: 제안 카드는 길게 이어지므로 화면 밖 카드는 그리기를 미룬다(JS 가상화 없이 CSS만) · 적용 요약 */
+.lf-sv__card { content-visibility: auto; contain-intrinsic-size: auto 200px; }
+/* 적용한 변경: 접이식 줄 (머리의 개수는 이 줄에서만) + 항목마다 제목 · 금액 · 실행 취소 */
+.lf-sv__applied { border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-sv__applied > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; cursor: pointer; list-style: none; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-feedback-success); border-radius: 12px; }
+.lf-sv__applied > summary::-webkit-details-marker { display: none; }
+.lf-sv__applied > summary:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.lf-sv__applied > summary svg:last-child { margin-left: auto; color: var(--color-text-secondary); }
+.lf-sv__applied[open] > summary svg:last-child { transform: rotate(180deg); }
+.lf-sv__alist { display: flex; flex-direction: column; margin: 0; padding: 0 16px 8px; list-style: none; }
+.lf-sv__arow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-sv__atxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.lf-sv__applied > .lf-sv__cap { padding: 0 16px 12px; }
+.lf-sv__arow .ult-button { min-height: 44px; flex: none; }
+@media (max-width: 760px) {
+  }

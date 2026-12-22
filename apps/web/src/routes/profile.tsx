@@ -28,6 +28,7 @@ import { compact, profileHref } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import { FoundingTag } from '@/components/FoundingBadge';
 import type { load } from '@api/loaders/profile';
+import { setTutorialStep } from '@/lib/tutorial-state';
 
 export const loader = apiLoader<typeof load>('profile');
 type Data = Awaited<ReturnType<typeof load>>;
@@ -132,7 +133,7 @@ function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userI
           {viewer?.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>{t('Ops')}</MenuItem>}
           <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>{t('Settings')}</MenuItem>
           <MenuSeparator />
-          <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); clearMediaQueue(); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
+          <MenuItem icon={<LogOut size={16} />} onClick={async () => { await logout(); clearMediaQueue(); setTutorialStep(null); router.push('/explore'); router.refresh(); }}>{t('Log out')}</MenuItem>
         </> : <MenuItem icon={<Flag size={16} />} onClick={() => setReporting(true)}>{t('Report profile')}</MenuItem>}
       </DropdownMenu>
       {!isMe && <ReportDialog kind="user" targetId={userId} userId={userId} name={name} open={reporting} onOpenChange={setReporting} />}

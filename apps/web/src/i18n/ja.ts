@@ -171,6 +171,9 @@ import { mediaPhysicalHowto } from './ja/media-physical-howto'; Object.assign(ja
 import { studioIaEntry } from './ja/studio-ia-entry'; Object.assign(ja, studioIaEntry); // Studio IA v2 · S3: 만들기 메뉴 · 사이드바 Media Lab · 새 작품 안내 · 가져오기 완료 주 단추
 import { studioShowcase } from './ja/studio-showcase'; Object.assign(ja, studioShowcase); // Studio IA v2 사진·3D 탭: 사진 · 표지 · 순서 · 3D 모델 (S4)
 import { studioShowcaseSections } from './ja/studio-showcase-sections'; Object.assign(ja, studioShowcaseSections); // 写真・3D タブの区分 (D31)
+import { studioFeedbackAnswered } from './ja/studio-feedback-answered'; Object.assign(ja, studioFeedbackAnswered); // Studio フィードバック: 返信済みとして残す
+import { partsBuy } from './ja/parts-buy'; Object.assign(ja, partsBuy); // パーツタブ: 買う場所のリンク
+import { studioTutorial } from './ja/studio-tutorial'; Object.assign(ja, studioTutorial); // Studio 튜토리얼 (작품 올리고 게시물 만들기)
 import { mediaEntry } from './ja/media-entry'; Object.assign(ja, mediaEntry); // Studio IA v2 S6: 作品から Media Lab へ (Setup の出どころ行 · v2 オフの案内 · 一覧のタブ · 作品フィルター)
 import { studioQuickEdit } from './ja/studio-quick-edit'; Object.assign(ja, studioQuickEdit); // Studio IA v2 クイック編集 Touch up: 切り抜き · 回転 · 比較 · 元に戻す (S5)
 import { mediaApply } from './ja/media-apply'; Object.assign(ja, mediaApply); // Studio IA v2 S7: Media Lab の往復 (Media Lab で編集 · 編集作業の行 · 結果を作品に使う · 適用の拒否文言)
@@ -217,6 +220,7 @@ import { studioPartsSummary } from './ja/studio-parts-summary'; Object.assign(ja
 import { studioPartsBuyprep } from './ja/studio-parts-buyprep'; Object.assign(ja, studioPartsBuyprep); // Parts 탭 BrickLink에서 구매 준비 (PRD S4)
 import { planD38 } from './ja/plan-d38'; Object.assign(ja, planD38); // 購入プラン (D38 S2) · BrickLinkで購入の準備ドロワー (D38 S4)
 import { planSavings } from './ja/plan-savings'; Object.assign(ja, planSavings); // 절약 제안 (D38 S3) · 3D에서 확인
+import { planPolish } from './ja/plan-polish'; Object.assign(ja, planPolish); // 구매 계획 다듬기
 import { mediaStoryDiorama } from './ja/media-story-diorama'; Object.assign(ja, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (名前 · 案内)
 import { mediaBgphoto } from './ja/media-bgphoto'; Object.assign(ja, mediaBgphoto); // Media Lab 背景写真: Look の「背景写真」 (アップロード · フィット · 暗くする · 拡大 · 位置 · 明るさ · 彩度 · コントラスト · ぼかし — 日本語は下書き)
 import { mediaLength } from './ja/media-length'; Object.assign(ja, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내

@@ -8,7 +8,7 @@ import { decode, type Envelope } from '@api/wire';
 import type { PostPhoto, PostPhotos as Data } from '@api/lib/studio-post-photos';
 import '@/styles/studio-feed.css';
 
-// 사진 탭 아래: 이 작품의 제작 기록 · 게시물에 붙은 사진 (읽기 전용). 누르면 그 글의 편집 화면으로. 없으면 아무것도 그리지 않는다.
+// 사진 탭의 '표지와 갤러리' 목록 안, 줄 아래: 이 작품의 제작 기록 · 게시물에 붙은 사진 (읽기 전용 — 갤러리 순서에 들지 않는다). 누르면 그 글의 편집 화면으로. 없으면 아무것도 그리지 않는다.
 // 초안 · 팔로워 · 숨김 글의 사진은 그 상태를 알려서, 방문자에게 보이는 사진으로 오해하지 않게 한다.
 const stateOf = (p: PostPhoto): ['neutral' | 'info' | 'warning', string] | null =>
   p.hidden ? ['warning', 'Hidden'] : p.visibility === 'draft' ? ['neutral', 'Draft'] : p.visibility === 'followers' ? ['info', 'Followers'] : p.visibility === 'private' ? ['info', 'Only me'] : null;
@@ -28,7 +28,7 @@ export function PostPhotos({ workId, active }: { workId: string; active: boolean
   if (!data || data.total === 0) return null;
   const rest = data.total - data.items.length;
   return (
-    <section className="lf-panel lf-wf lf-wf--photos" aria-labelledby="wpp-title" data-testid="post-photos">
+    <div className="lf-wf lf-wf--photos" role="group" aria-labelledby="wpp-title" data-testid="post-photos">
       <div className="lf-wf__titles">
         <h3 id="wpp-title" className="lf-h3">{t('Photos in build log and posts')} <span className="lf-wf__count">{data.total}</span></h3>
         <p className="lf-caption">{t('Photos you attached to this work’s build log entries and posts. Open one to edit that post.')}</p>
@@ -48,6 +48,6 @@ export function PostPhotos({ workId, active }: { workId: string; active: boolean
         })}
       </ul>
       {rest > 0 && <p className="lf-caption">{t('{n} more photos in your posts', { n: rest })}</p>}
-    </section>
+    </div>
   );
 }

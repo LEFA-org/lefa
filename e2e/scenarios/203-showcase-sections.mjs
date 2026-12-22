@@ -60,6 +60,7 @@ export default {
     // 3. 사진 구역에는 모델 줄이 없고, 3D 모델로 이어 주는 카드가 있다
     await tabOf('Photos').click();
     expect(await panel.locator('.lf-sc__row[data-kind=model]').count() === 0, 'the photo list still has a model row');
+    await panel.getByTestId('sc-to-model').waitFor(); await shot(p, 'photos');
     await panel.getByTestId('sc-to-model').click();
     await p.waitForURL((u) => u.searchParams.get('section') === 'model');
 
@@ -71,7 +72,6 @@ export default {
       await panel.getByTestId('model-more').click();
       expect(await p.getByRole('menuitem', { name: 'Use this view as cover' }).count() === 1, 'the cover shortcut is not in the ⋯ menu');
       await p.keyboard.press('Escape');
-      await panel.getByTestId('photo-shelf').waitFor({ timeout: 10000 });
     } else {
       expect(await panel.getByRole('button', { name: 'Use this view as cover' }).count() === 1, 'the old cover button is gone while PHOTO_MODE is off');
     }
