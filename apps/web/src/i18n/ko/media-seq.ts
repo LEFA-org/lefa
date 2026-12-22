@@ -6,6 +6,10 @@ export const mediaSeq: Catalog = {
   Exploded: '분해도에서 조립',
   'Parts appear one by one, or in small bursts, and snap into place.': '부품이 하나씩, 또는 몇 개씩 나타나 제자리에 딱 맞물려요.',
   'Parts hover in a tidy exploded layout, then gather into place group by group.': '부품이 가지런한 분해도로 떠 있다가, 묶음마다 차례로 모여 제자리에 맞물려요.',
+  Floating: '공중에서 조립',
+  Submodel: '서브모델',
+  'Parts drift calmly in the air above the model, then glide together and settle into place.': '부품이 모델 위 공중에서 차분히 떠 있다가, 부드럽게 모여 제자리에 내려앉아요.',
+  'Each submodel is built on its own, then the finished pieces join the main body.': '서브모델을 하나씩 따로 조립한 뒤, 완성된 덩어리가 몸체에 결합해요.',
   // 설정 이름표
   'Assembly speed': '조립 속도',
   'Part-to-part delay': '부품 사이 간격',

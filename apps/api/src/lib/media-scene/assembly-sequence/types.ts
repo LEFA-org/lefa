@@ -69,6 +69,8 @@ export type AssemblySequence = {
   /** 조립할 부품 수 (단계 없는 부품은 처음부터 놓여 있어 세지 않는다) */
   parts: number;
   /** buildSequence가 채운다: 모듈 이름 · 거꾸로 여부 · 걸러 낸 설정 (화면이 "지금 무슨 시퀀스인지" 읽는 곳) · 분해 상태 전체 상자 (Exploded) */
+  /** 이 모델로는 못 만들어 다른 모듈로 대신 만들었다면 그 모듈 이름 (Submodel: 서브모델이 없거나 하나뿐 · 덩어리로 못 나르면 'sequential') */
+  fallback?: string;
   kind?: string; reversed?: boolean; settings?: SequenceSettings; explodedBounds?: { min: [number, number, number]; max: [number, number, number] };
 };
 

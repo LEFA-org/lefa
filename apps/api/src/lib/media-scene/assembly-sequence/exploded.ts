@@ -20,8 +20,10 @@ export function explodeStartOf(s: SequenceSettings): AssembleStart {
   return { kind: 'explode', ...(mode !== 'layered' ? { mode } : {}), ...(s.distance !== undefined && s.distance !== C.explode.distanceDefault ? { distance: s.distance } : {}) };
 }
 
-export function explodedPlan(o: SequenceInput): AssemblySequence {
-  const { model, fps } = o; const S = o.settings ?? {}; const T = C.timing;
+/** Exploded의 시간표 · 카메라를 바꿔 쓰는 변형 (Floating이 같은 배치 · 같은 모으기 계획을 더 느리게 쓴다). 없으면 Exploded 그대로 */
+export type ExplodedVariant = { timing?: Partial<Record<keyof typeof C.timing, number>>; camera?: Partial<Record<keyof typeof C.camera, number>>; idTag?: string };
+export function explodedPlan(o: SequenceInput, variant: ExplodedVariant = {}): AssemblySequence {
+  const { model, fps } = o; const S = o.settings ?? {}; const T = { ...C.timing, ...variant.timing }; const K = { ...C.camera, ...variant.camera };
   const tset = o.targetIds ? new Set(o.targetIds) : null;
   const sub: ModelInfo = tset ? { ...model, instances: model.instances.filter((i) => tset.has(i.id)) } : model;
   const ordered = orderParts(sub);
@@ -47,7 +49,7 @@ export function explodedPlan(o: SequenceInput): AssemblySequence {
     const dur = Math.max(1, Math.min(Math.round(len * (1 + T.groupOverlap)), end - gs));
     const ids = list.map((p) => p.inst.id);
     tracks.push(withTrackSettings(createAnimationTrack({
-      id: `${o.idPrefix}-x${gi + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, order: ordered.source === 'build-step' ? 'build-step' : 'bottom-up',
+      id: `${o.idPrefix}-${variant.idTag ?? 'x'}${gi + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, order: ordered.source === 'build-step' ? 'build-step' : 'bottom-up',
       easing: 'ease-out', curve, spinDeg: 0, seed: o.seed, targetIds: ids, startFrame: gs, durationFrames: dur, maxMovingParts: C.flight.maxMovingParts, stagger, start,
       ...(sp && S.spotlight && S.spotlight !== 'off' ? { spotlight: { dim: sp.dim, strength: sp.strength[S.spotlight], lead: lead2, hold: hold2 } } : {}),
     }), S));
@@ -57,12 +59,12 @@ export function explodedPlan(o: SequenceInput): AssemblySequence {
   const lastArrival = Math.max(...tracks.map((t) => t.startFrame + t.durationFrames - 1));
   // ── 카메라: 분해 상태 전체를 담는 구도 하나(천천히 돈다) → 마지막 묶음이 놓일 즈음 완성 모델 와이드로 (Reveal 장면의 처음과 같게)
   const diag = Math.hypot(model.bounds.max[0] - model.bounds.min[0], model.bounds.max[1] - model.bounds.min[1], model.bounds.max[2] - model.bounds.min[2]);
-  const pad = C.camera.pad * diag; const L = layout.bounds;
+  const pad = K.pad * diag; const L = layout.bounds;
   const box = { min: L.min.map((v) => v - pad) as [number, number, number], max: L.max.map((v) => v + pad) as [number, number, number] };
-  const travel = Math.max(2, Math.round(C.camera.travelSeconds * fps));
+  const travel = Math.max(2, Math.round(K.travelSeconds * fps));
   const wideFrame = Math.min(o.frames - 1, Math.max(2, lastArrival - Math.round(travel * 0.6)));
   const shots: CameraShot[] = [
-    { frame: 0, box, yawDeg: o.endView.yawDeg + C.camera.yawOffsetDeg, elevationDeg: C.camera.elevationDeg, fill: Math.min(0.95, C.camera.explodedFill * (o.closeCamera ? 1.1 : 1)), driftDeg: C.camera.driftDeg, travelFrames: Math.max(1, Math.min(travel, wideFrame - 1)) },
+    { frame: 0, box, yawDeg: o.endView.yawDeg + K.yawOffsetDeg, elevationDeg: K.elevationDeg, fill: Math.min(0.95, K.explodedFill * (o.closeCamera ? 1.1 : 1)), driftDeg: K.driftDeg, travelFrames: Math.max(1, Math.min(travel, wideFrame - 1)) },
     { frame: wideFrame, box: { min: [...model.bounds.min] as [number, number, number], max: [...model.bounds.max] as [number, number, number] }, yawDeg: o.endView.yawDeg, elevationDeg: o.endView.elevationDeg, fill: o.endView.fill, driftDeg: 0, travelFrames: 1 },
   ];
   return { tracks, shots, groups, beats, source: ordered.source, compositions: 2, featureCount: 0, individualParts: 0, lastArrival, parts: total, explodedBounds: { min: [...L.min] as [number, number, number], max: [...L.max] as [number, number, number] } };

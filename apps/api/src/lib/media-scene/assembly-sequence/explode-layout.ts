@@ -99,3 +99,33 @@ export function explodePath(e: Vec3, via: Vec3, left: number): Vec3 {
   const k = l1 > 0 ? Math.min(1, (s - l2) / l1) : 1;
   return [via[0] + (e[0] - via[0]) * k, via[1] + (e[1] - via[1]) * k, via[2] + (e[2] - via[2]) * k];
 }
+
+/**
+ * Floating의 기울임 여유 (mm): 부품마다 "기울어 상자가 옆으로 부푸는 폭"의 위 끝 — 분해 자리에서 위아래로 겹치는 높이에 있는 이웃과의 옆 간격의 절반(둘이 반씩 쓴다), 그리고 swingMm.
+ * 옆 간격이 없으면(이웃과 닿은 부품) 0 — 그 부품은 기울지 않아 서로 겹치지 않는다. 분해 자리(layout)마다 · 부유 폭(yMargin = 위아래로 움직여 이웃과 높이가 겹칠 수 있는 여유)마다 한 번 계산한다
+ */
+const swings = new WeakMap<ExplodeLayout, Map<number, Float64Array>>();
+export function floatSwingMm(model: ModelInfo, layout: ExplodeLayout, yMargin: number): Float64Array {
+  let byMargin = swings.get(layout); if (!byMargin) { byMargin = new Map(); swings.set(layout, byMargin); }
+  const hit = byMargin.get(yMargin); if (hit) return hit;
+  const n = model.instances.length; const out = new Float64Array(n).fill(C.float.swingMm); const w = worldBoxesOf(model);
+  if (w) {
+    const lo = new Float64Array(n * 3), hi = new Float64Array(n * 3);
+    const cell = 32; const grid = new Map<string, number[]>(); const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+    for (let i = 0; i < n; i++) {
+      const o = i * 6; if (Number.isNaN(w.shr[o]!)) continue;
+      for (let k = 0; k < 3; k++) { lo[i * 3 + k] = w.shr[o + k]! + layout.off[i * 3 + k]!; hi[i * 3 + k] = w.shr[o + 3 + k]! + layout.off[i * 3 + k]!; }
+      for (let x = Math.floor(lo[i * 3]! / cell); x <= Math.floor(hi[i * 3]! / cell); x++) for (let y = Math.floor((lo[i * 3 + 1]! - yMargin) / cell); y <= Math.floor((hi[i * 3 + 1]! + yMargin) / cell); y++) for (let z = Math.floor(lo[i * 3 + 2]! / cell); z <= Math.floor(hi[i * 3 + 2]! / cell); z++) { const k = key(x, y, z); const l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); }
+    }
+    // 같은 칸에 든 쌍만 본다 — 옆으로 한 칸(cell)보다 멀리 떨어진 쌍은 swingMm보다 간격이 넓다
+    for (const l of grid.values()) for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) {
+      const i = l[a]!, j = l[b]!;
+      if (lo[i * 3 + 1]! - yMargin >= hi[j * 3 + 1]! || lo[j * 3 + 1]! - yMargin >= hi[i * 3 + 1]!) continue; // 높이가 겹치지 않는다 (부유로도 겹치지 않는다)
+      const gx = Math.max(lo[j * 3]! - hi[i * 3]!, lo[i * 3]! - hi[j * 3]!), gz = Math.max(lo[j * 3 + 2]! - hi[i * 3 + 2]!, lo[i * 3 + 2]! - hi[j * 3 + 2]!);
+      const gap = Math.max(0, Math.max(gx, gz)); const allow = Math.max(0, gap / 2 - 0.05);
+      if (allow < out[i]!) out[i] = allow; if (allow < out[j]!) out[j] = allow;
+    }
+  }
+  byMargin.set(yMargin, out);
+  return out;
+}
