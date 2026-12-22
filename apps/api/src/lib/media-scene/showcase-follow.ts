@@ -26,7 +26,7 @@ export type ShowcaseFollowInput = {
 /** 구역 하이라이트의 한 구간: [s, e] 프레임(장면 안)에서 ids가 밝아진다 (앞 · 뒤 ramp 프레임에 걸쳐 부드럽게 오르내린다) */
 export type ZoneWindow = { s: number; e: number; ramp: number; ids: string[] };
 /** comps = 구역마다 시간(장면 안 프레임) · 부품 수 · 상자 대각선 / 모델 대각선 (테스트 · 점검용). zones = 구역마다 부품 id · 하이라이트 구간 */
-export type ShowcaseFollowPlan = { shots: CameraShot[]; compositions: number; groups: number; parts: number; lastArrival: number; comps: { start: number; end: number; parts: number; diagShare: number }[]; zones: ZoneWindow[] };
+export type ShowcaseFollowPlan = { shots: CameraShot[]; compositions: number; parts: number; lastArrival: number; comps: { start: number; end: number; parts: number; diagShare: number }[]; zones: ZoneWindow[] };
 
 const wrap180 = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -55,7 +55,7 @@ export function showcaseFollowPlan(o: ShowcaseFollowInput): ShowcaseFollowPlan |
   const split = splitZones(model, items, fps, o.durationFrames, o.zoneMethod);
   const zones = split.zones; if (!zones.length) return null;
   const zoneParts = zones.map((z) => z.ids.map((id) => parts[idx.get(id)!]!));
-  type Comp = { groups: number[]; box: Bounds; start: number; end: number };
+  type Comp = { box: Bounds; start: number; end: number };
   const wb = worldBoxesOf(model);
   // 구도의 상자: 구역의 부품 + 이미 놓인 주변 (구역 상자를 contextPad만큼 넓혀 닿는 놓인 부품 — 합친 상자가 모델 대각선의 contextMaxDiag를 넘으면 더하지 않는다)
   const contextBox = (base: Bounds, placed: readonly Part[]): Bounds => {
@@ -63,7 +63,7 @@ export function showcaseFollowPlan(o: ShowcaseFollowInput): ShowcaseFollowPlan |
     for (const p of placed) { const o = p.idx * 6; if (Number.isNaN(wb.box[o]!)) continue; let hit = true; for (let k = 0; k < 3; k++) if (wb.box[o + 3 + k]! < lo[k]! || wb.box[o + k]! > hi[k]!) { hit = false; break; } if (hit) u = unionBox(u, { min: [wb.box[o]!, wb.box[o + 1]!, wb.box[o + 2]!], max: [wb.box[o + 3]!, wb.box[o + 4]!, wb.box[o + 5]!] }); }
     return diagOf(u) <= Math.max(diagOf(base), C.context.maxDiag * diag) ? u : base;
   };
-  const comps: Comp[] = zones.map((z, i) => ({ groups: [i], box: boxOf(model, zoneParts[i]!, diag, 0), start: z.first, end: z.last }));
+  const comps: Comp[] = zones.map((z, i) => ({ box: boxOf(model, zoneParts[i]!, diag, 0), start: z.first, end: z.last }));
   // ── 구도 프레임: 그 구도의 첫 부품이 놓이기 flightLead초 전(날아오는 중)에 자리를 잡는다 (첫 구도는 0). 앞 구도와 최소 간격
   const lead = Math.round(C.leadSeconds * fps); const last = o.durationFrames - 1;
   const frames: number[] = [];
@@ -125,14 +125,14 @@ export function showcaseFollowPlan(o: ShowcaseFollowInput): ShowcaseFollowPlan |
     const prevEnd = i > 0 ? (zones[i - 1]!.last + z.first) / 2 : -Infinity; const nextStart = i < zones.length - 1 ? (z.last + zones[i + 1]!.first) / 2 : last;
     return { s: Math.max(z.first - hl, prevEnd, 0), e: Math.min(z.last + hh, nextStart, last), ramp: hr, ids: z.ids };
   });
-  return { shots: clean, compositions: comps.length, groups: zones.length, parts: total, lastArrival, comps: comps.map((c, i) => ({ start: c.start, end: c.end, parts: zones[i]!.parts, diagShare: diagOf(c.box) / diag })), zones: zoneWin };
+  return { shots: clean, compositions: comps.length, parts: total, lastArrival, comps: comps.map((c, i) => ({ start: c.start, end: c.end, parts: zones[i]!.parts, diagShare: diagOf(c.box) / diag })), zones: zoneWin };
 }
 
 /** 구역 하이라이트 (순수 · 프레임 하나가 그 프레임만으로 정해진다): 지금 구역이면 ids + 0..1 amount, 아니면 null. 구간 양끝에서 amount는 0 (smoothstep) */
 export function zoneHighlightAt(zones: readonly ZoneWindow[], frame: number): { ids: string[]; amount: number } | null {
   for (const z of zones) {
     if (frame <= z.s || frame >= z.e) continue;
-    const r = Math.max(1, Math.min(z.ramp, (z.e - z.s) / 3)); const k = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+    const r = Math.max(1, Math.min(z.ramp, (z.e - z.s) * C.highlight.rampMaxShare)); const k = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
     const amount = k((frame - z.s) / r) * k((z.e - frame) / r);
     return amount > 0 ? { ids: z.ids, amount } : null;
   }

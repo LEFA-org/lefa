@@ -162,13 +162,27 @@ describe('showcase zones: camera and highlight follow the zones', () => {
     expect(zoneHighlightAt(plan.zones, -5)).toBeNull(); expect(zoneHighlightAt(plan.zones, b.durationFrames + 5)).toBeNull();
   });
   it('a model with a single zone has no highlight (nothing to tell apart), and the old showcase (v1) never highlights', () => {
-    const m = clusters(1, 20, { sub: false }); const s = show(m); const plan = showcasePlanOf(s, buildScene(s), m.bounds);
-    if (plan) expect(plan.zones.length === 0 || plan.compositions >= 2).toBe(true);
+    const m = clusters(1, 6, { sub: false }); const s = show(m); const plan = showcasePlanOf(s, buildScene(s), m.bounds);
+    expect(plan, 'a model with part boxes gets a plan').not.toBeNull();
+    expect(plan!.zones.length, 'one zone window means no highlight is scheduled').toBeLessThanOrEqual(1);
+    expect(plan!.compositions, 'one zone → one shot for it + the final wide shot').toBe(1);
+    expect(plan!.shots.length).toBe(2);
+    const b1 = buildScene(s); for (let lf = 0; lf < b1.durationFrames; lf += 7) expect(evaluate(s, b1.startFrame + lf, { models: { m } })!.model!.highlight, `frame ${lf}`).toBeNull();
     const g = ginger(); const old: ProjectSnapshot = { ...show(g), templateSlug: 'cinematic-reveal-v1' }; const bo = buildScene(old);
     for (let lf = 0; lf < bo.durationFrames; lf += 9) expect(evaluate(old, bo.startFrame + lf, { models: { m: g } })!.model!.highlight).toBeNull();
   });
   it('the highlight does not reach the other scenes (Opening, Reveal)', () => {
     const m = ginger(); const s = show(m); const sc = sortedScenes(s.scenes);
     for (const x of [sc[0]!, sc[2]!]) for (let lf = 0; lf < x.durationFrames; lf += 11) expect(evaluate(s, x.startFrame + lf, { models: { m } })!.model!.highlight).toBeNull();
+  });
+  it('yawOffsetDeg is part of the plan cache key: same tracks, different offset → different camera', () => {
+    const m = ginger(); const s = show(m); const b = buildScene(s);
+    const withOffset = (deg: number): ProjectSnapshot => ({ ...s, scenes: s.scenes.map((x) => x.id === b.id ? { ...x, cameraTrack: { ...x.cameraTrack, options: { ...x.cameraTrack.options, yawOffsetDeg: deg } } } : x) });
+    const s0 = withOffset(0), s60 = withOffset(60); const b0 = buildScene(s0), b60 = buildScene(s60);
+    expect(b0.animationTracks, 'same track array (the cache is keyed on it)').toBe(b60.animationTracks);
+    const p0 = showcasePlanOf(s0, b0, m.bounds)!, p60 = showcasePlanOf(s60, b60, m.bounds)!;
+    expect(p60).not.toBe(p0);
+    expect(p60.shots.map((x) => x.yawDeg), 'the offset turns the shots').not.toEqual(p0.shots.map((x) => x.yawDeg));
+    expect(showcasePlanOf(withOffset(0), buildScene(withOffset(0)), m.bounds)).toBe(p0); // 같은 값이면 기억한 계획을 그대로
   });
 });

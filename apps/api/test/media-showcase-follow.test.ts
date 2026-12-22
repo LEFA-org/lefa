@@ -101,7 +101,7 @@ describe('showcase follow: camera', () => {
       expect(st.yaw, `yaw per 6 frames (${st.yaw.toFixed(1)}°)`).toBeLessThan(30); expect(st.pitch, `pitch per 6 frames (${st.pitch.toFixed(1)}°)`).toBeLessThan(8);
       expect(st.inside, 'frames with the camera inside the model box').toBe(0);
       const l = landingVisible(s, m, aspect, Math.max(1, Math.floor(plan.parts / 400)));
-      console.log(`${name} ${aspect}: ${plan.compositions} compositions, ${plan.groups} groups, yaw ${st.yaw.toFixed(1)}° pitch ${st.pitch.toFixed(1)}°, landing in frame ${(l.share * 100).toFixed(1)}% of ${l.seen}`);
+      console.log(`${name} ${aspect}: ${plan.compositions} compositions, yaw ${st.yaw.toFixed(1)}° pitch ${st.pitch.toFixed(1)}°, landing in frame ${(l.share * 100).toFixed(1)}% of ${l.seen}`);
       expect(l.share).toBeGreaterThanOrEqual(0.9);
     });
   }

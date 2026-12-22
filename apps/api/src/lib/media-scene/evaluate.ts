@@ -702,7 +702,7 @@ export function showcasePlanOf(snapshot: ProjectSnapshot, scene: Scene, bounds: 
   const no = next && next.kind === 'model' && next.cameraTrack.preset === 'orbit' ? next.cameraTrack.options : null;
   const o = scene.cameraTrack.options;
   const end = { yawDeg: heroAzimuth(snapshot) + (no?.yawOffsetDeg ?? 0), elevationDeg: no?.elevationDeg ?? SHOWCASE_FOLLOW_CONFIG.endElevationDeg, fill: no?.fill ?? DIRECTION_CONFIG.fill.target };
-  const key = `${snapshot.fps}|${scene.durationFrames}|${o.elevationDeg}|${end.yawDeg}|${end.elevationDeg}|${end.fill}`;
+  const key = `${snapshot.fps}|${scene.durationFrames}|${o.elevationDeg}|${end.yawDeg}|${end.elevationDeg}|${end.fill}|${o.yawOffsetDeg ?? 0}`;
   let byTracks = showcaseCache.get(model); if (!byTracks) { byTracks = new WeakMap(); showcaseCache.set(model, byTracks); }
   let m = byTracks.get(scene.animationTracks); if (!m) { m = new Map(); byTracks.set(scene.animationTracks, m); }
   if (m.has(key)) return m.get(key)!;

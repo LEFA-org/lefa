@@ -17,10 +17,13 @@ export type Atom = { ids: string[]; idx: number[]; start: number; arrive: number
 /** 구역: atoms [a, b)가 이어진 구간. first · last = 첫 · 마지막 부품이 놓이는 프레임, lo · hi = 부품 상자의 합 */
 export type Zone = { a: number; b: number; /** 1차 구역 번호 (같으면 같은 서브모델 묶음 안의 서브구역) */ parent: number; ids: string[]; parts: number; first: number; last: number; startMin: number; lo: Vec3; hi: Vec3; weight: number };
 
+/** 수학 상수: 부피가 0인 상자의 하한 · 같은 값으로 보는 비용 차이 · 값 + 큰 수 × 우선순위로 "먼저 이것, 같으면 저것"을 한 숫자로 정렬하는 큰 수 (튜닝값이 아니다) */
+const MIN_VOLUME = 1e-6, TIE_EPS = 1e-12, LEX = 1e6, CENTER = 0.5;
 const diagOfBox = (lo: ArrayLike<number>, hi: ArrayLike<number>) => Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
 const volOf = (lo: ArrayLike<number>, hi: ArrayLike<number>) => Math.max(0, hi[0]! - lo[0]!) * Math.max(0, hi[1]! - lo[1]!) * Math.max(0, hi[2]! - lo[2]!);
 
 /** 도착 순서 (도착 시각 → 시작 시각 → 입력 순서)로 칸을 만든다. 모델에 없는 id는 건너뛴다. 부품 상자를 모르는 부품은 위치 ± 모델 대각선의 작은 비율 */
+/** (알려진 한계: 같은 부품이 여러 트랙 슬롯에 나오면 구역에 두 번 들어간다 — 지금 템플릿은 조립 트랙 하나가 부품마다 슬롯 하나라 닿지 않는다. 겹치는 트랙을 허용할 때 id 중복 제거가 필요하다) */
 export function atomsOf(model: ModelInfo, items: readonly ArrivalItem[]): Atom[] {
   const idx = new Map<string, number>(); model.instances.forEach((i, k) => idx.set(i.id, k));
   const wb = worldBoxesOf(model); const eps = Z.unknownHalfBoxDiag * Math.max(1, diagOfBox(model.bounds.min, model.bounds.max));
@@ -38,8 +41,8 @@ export function atomsOf(model: ModelInfo, items: readonly ArrivalItem[]): Atom[]
         const b = known ? wb!.box[o + 3 + q]! : (t && t.length >= 15 ? t[12 + q]! : model.bounds.min[q]!) + eps;
         lo[q] = Math.min(lo[q]!, a); hi[q] = Math.max(hi[q]!, b);
       }
-      if (known) vol = Math.max(1e-6, volOf([wb!.box[o]!, wb!.box[o + 1]!, wb!.box[o + 2]!], [wb!.box[o + 3]!, wb!.box[o + 4]!, wb!.box[o + 5]!]));
-      w += vol ** (2 / 3); // 화면에서 차지하는 면적쯤 (부피^(2/3))
+      if (known) vol = Math.max(MIN_VOLUME, volOf([wb!.box[o]!, wb!.box[o + 1]!, wb!.box[o + 2]!], [wb!.box[o + 3]!, wb!.box[o + 4]!, wb!.box[o + 5]!]));
+      w += vol ** Z.areaExponent; // 화면에서 차지하는 면적쯤 (부피^(2/3))
     }
     const first = model.instances[ks[0]!]!;
     out.push({ ids: ks.map((k) => model.instances[k]!.id), idx: ks, start: x.start, arrive: x.arrive, step: typeof first.step === 'number' ? first.step : null, sub: typeof first.submodel === 'number' ? first.submodel : null, lo, hi, c: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2] as Vec3, weight: w });
@@ -66,7 +69,7 @@ function ctxOf(model: ModelInfo, atoms: readonly Atom[], fps: number, durationFr
   const first = atoms[0]?.arrive ?? 0; const last = atoms[atoms.length - 1]?.arrive ?? 0;
   const minFrames = Math.max(2, Math.round(Z.minSeconds * fps));
   // 구역 수는 부품이 놓이는 시간이 허락하는 만큼 (구역 하나가 minSeconds 이상) · 부품 수가 허락하는 만큼 (구역 하나에 부품 minParts 이상)
-  const byTime = Math.max(1, Math.floor((last - first + minFrames * 0.5) / minFrames));
+  const byTime = Math.max(1, Math.floor((last - first + minFrames * Z.roomSlack) / minFrames));
   const byParts = Math.max(1, Math.floor(atoms.length / Z.minParts));
   const maxZones = Math.max(1, Math.min(Z.max, byTime, byParts, atoms.length));
   return { atoms, str: strengthsOf(atoms), fps, diag, sceneFrames: durationFrames, maxZones, minZones: Math.min(Z.min, maxZones), minFrames };
@@ -99,7 +102,7 @@ function mergeShort(c: Ctx, segs: Seg[], maxZones: number): Seg[] {
   for (;;) {
     if (out.length <= 1) break;
     let pick = -1; let worst = Infinity;
-    out.forEach((s, i) => { if (bad(s) || out.length > maxZones) { const d = durOf(c.atoms, s); if (pick === -1 || (bad(s) ? d - 1e6 : d) < worst) { pick = i; worst = bad(s) ? d - 1e6 : d; } } });
+    out.forEach((s, i) => { if (bad(s) || out.length > maxZones) { const d = durOf(c.atoms, s); if (pick === -1 || (bad(s) ? d - LEX : d) < worst) { pick = i; worst = bad(s) ? d - LEX : d; } } });
     if (pick === -1) break;
     // 이웃 중 합쳐도 상자가 덜 커지는 쪽 (같으면 앞쪽). 서브모델이 같은 이웃을 먼저 본다
     const left = pick > 0 ? unionDiag(c.atoms, out[pick - 1]!.a, out[pick]!.b) : Infinity; const right = pick < out.length - 1 ? unionDiag(c.atoms, out[pick]!.a, out[pick + 1]!.b) : Infinity;
@@ -110,15 +113,15 @@ function mergeShort(c: Ctx, segs: Seg[], maxZones: number): Seg[] {
 /** 너무 큰 구역 (상자 대각선이 모델의 bigDiag 넘고 부품도 많은 것)을 칸의 가운데쯤 가장 약한 경계 · 가장 큰 공간 틈에서 둘로 */
 function splitBig(c: Ctx, segs: Seg[], maxZones: number): Seg[] {
   const out = segs.map((s) => ({ ...s }));
-  for (let guard = 0; guard < 64 && out.length < maxZones; guard++) {
+  while (out.length < maxZones) { // 한 번 돌 때마다 구역이 하나 늘거나 멈춘다
     let pick = -1; let share = 0;
     out.forEach((s, i) => { const d = unionDiag(c.atoms, s.a, s.b) / c.diag; const n = s.b - s.a; if (d > Z.bigDiag && n >= Z.minParts * 2 && durOf(c.atoms, s) >= c.minFrames * 2 && d > share) { pick = i; share = d; } });
     if (pick === -1) break;
     const s = out[pick]!; let best = -1; let bestScore = -Infinity;
     for (let k = s.a + Z.minParts; k <= s.b - Z.minParts; k++) {
       if (c.atoms[k]!.arrive - c.atoms[s.a]!.arrive < c.minFrames || c.atoms[s.b - 1]!.arrive - c.atoms[k]!.arrive < c.minFrames) continue;
-      const mid = 1 - Math.abs((k - s.a) / (s.b - s.a) - 0.5) * 2; // 가운데에 가까울수록 1
-      const sc = c.str[k]! * 2 + mid - (unionDiag(c.atoms, s.a, k) + unionDiag(c.atoms, k, s.b)) / c.diag;
+      const mid = 1 - Math.abs((k - s.a) / (s.b - s.a) - CENTER) / CENTER; // 가운데에 가까울수록 1
+      const sc = c.str[k]! * Z.splitBoundaryWeight + mid - (unionDiag(c.atoms, s.a, k) + unionDiag(c.atoms, k, s.b)) / c.diag;
       if (sc > bestScore) { bestScore = sc; best = k; }
     }
     if (best === -1) break;
@@ -148,7 +151,7 @@ export function spatialCuts(c: Ctx, k: number): number[] {
   const K = Math.max(1, Math.min(k, A.length)); const cent: Vec3[] = [[...A[0]!.c] as Vec3];
   while (cent.length < K) { let bi = 0, bd = -1; A.forEach((t, i) => { const d = Math.min(...cent.map((p) => Math.hypot(t.c[0] - p[0], t.c[1] - p[1], t.c[2] - p[2]))); if (d > bd + 1e-9) { bd = d; bi = i; } }); cent.push([...A[bi]!.c] as Vec3); }
   const label = new Array<number>(A.length).fill(0);
-  for (let it = 0; it < 12; it++) {
+  for (let it = 0; it < Z.kmeansIterations; it++) {
     let moved = false;
     A.forEach((t, i) => { let b = 0, bd = Infinity; cent.forEach((p, j) => { const d = Math.hypot(t.c[0] - p[0], t.c[1] - p[1], t.c[2] - p[2]); if (d < bd - 1e-9) { bd = d; b = j; } }); if (label[i] !== b) { label[i] = b; moved = true; } });
     cent.forEach((p, j) => { let n = 0; const s = [0, 0, 0]; A.forEach((t, i) => { if (label[i] === j) { n++; for (let q = 0; q < 3; q++) s[q]! += t.c[q]!; } }); if (n) for (let q = 0; q < 3; q++) p[q] = s[q]! / n; });
@@ -162,7 +165,7 @@ export function spatialCuts(c: Ctx, k: number): number[] {
 type Blk = { a: number; b: number; strength: number };
 /** 칸 [a0, a1)를 블록으로: 경계 세기가 있는 곳에서 끊고, 너무 큰 덩어리는 같은 크기로 더 쪼갠다 (끊은 곳의 세기 0). 블록이 blocksMax를 넘으면 가장 약한 경계부터 지운다 */
 function blocksOf(c: Ctx, a0: number, a1: number): Blk[] {
-  const N = a1 - a0; const chunk = Math.max(1, Math.ceil(c.atoms.length / Z.blocksTarget));
+  const chunk = Math.max(1, Math.ceil(c.atoms.length / Z.blocksTarget));
   const blocks: Blk[] = []; let at = a0;
   for (let i = a0 + 1; i <= a1; i++) {
     const s = i < a1 ? c.str[i]! : 1;
@@ -172,10 +175,9 @@ function blocksOf(c: Ctx, a0: number, a1: number): Blk[] {
       at = i;
     }
   }
-  void N;
   while (blocks.length > Z.blocksMax) { // 가장 약하고 가장 작은 경계 하나를 지운다
     let bi = 1; let bs = Infinity;
-    for (let i = 1; i < blocks.length; i++) { const key = blocks[i]!.strength * 1e6 + (blocks[i]!.b - blocks[i - 1]!.a); if (key < bs) { bs = key; bi = i; } }
+    for (let i = 1; i < blocks.length; i++) { const key = blocks[i]!.strength * LEX + (blocks[i]!.b - blocks[i - 1]!.a); if (key < bs) { bs = key; bi = i; } }
     blocks.splice(bi - 1, 2, { a: blocks[bi - 1]!.a, b: blocks[bi]!.b, strength: blocks[bi - 1]!.strength });
   }
   return blocks;
@@ -202,7 +204,7 @@ function dpCuts(c: Ctx, blocks: readonly Blk[], Kmin: number, Kmax: number, scal
       const share = W.timeShare * (dur / span) + (1 - W.timeShare) * (wt / wTot);
       let v = W.perZone + W.spread * scale * share * spread * spread;
       if (dur < c.minFrames) v += W.short * ((c.minFrames - dur) / c.minFrames) ** 2;
-      if (dur < c.minFrames * Z.hardMinShare) v += 1000; // 이보다 짧은 구역은 카메라가 따라갈 수 없다 (다른 길이 없을 때만 고른다)
+      if (dur < c.minFrames * Z.hardMinShare) v += Z.hardMinPenalty; // 이보다 짧은 구역은 카메라가 따라갈 수 없다 (다른 길이 없을 때만 고른다)
       const longF = Z.maxSeconds * c.fps; if (dur > longF) v += W.long * (dur - longF) / longF;
       if (n < Z.minParts) v += W.short;
       const pShare = n / pTot; if (pShare > Z.maxShare) v += W.big * (pShare - Z.maxShare) / (1 - Z.maxShare);
@@ -214,13 +216,13 @@ function dpCuts(c: Ctx, blocks: readonly Blk[], Kmin: number, Kmax: number, scal
   for (let k = 0; k <= Kmax; k++) { dp.push(new Float64Array(B + 1).fill(Infinity)); from.push(new Int32Array(B + 1).fill(-1)); }
   dp[0]![0] = 0;
   for (let k = 1; k <= Kmax; k++) for (let j = k; j <= B; j++) for (let i = k - 1; i < j; i++) { const v = dp[k - 1]![i]! + cost[i * (B + 1) + j]!; if (v < dp[k]![j]!) { dp[k]![j] = v; from[k]![j] = i; } }
-  let bk = Math.max(1, Kmin); for (let k = bk; k <= Kmax; k++) if (dp[k]![B]! < dp[bk]![B]! - 1e-12) bk = k;
+  let bk = Math.max(1, Kmin); for (let k = bk; k <= Kmax; k++) if (dp[k]![B]! < dp[bk]![B]! - TIE_EPS) bk = k;
   const cuts: number[] = []; let j = B;
   for (let k = bk; k > 1; k--) { const i = from[k]![j]!; cuts.unshift(blocks[i]!.a); j = i; }
   return cuts;
 }
 /** 한 구간 안에서 시간이 허락하는 구역 수 */
-const roomIn = (c: Ctx, a: number, b: number) => Math.max(1, Math.floor((c.atoms[b - 1]!.arrive - c.atoms[a]!.arrive + c.minFrames * 0.5) / c.minFrames));
+const roomIn = (c: Ctx, a: number, b: number) => Math.max(1, Math.floor((c.atoms[b - 1]!.arrive - c.atoms[a]!.arrive + c.minFrames * Z.roomSlack) / c.minFrames));
 
 /** (c) 혼합 (최적 분할): 서브모델 · 단계가 바뀌는 곳에서 끊은 블록에 대해 동적계획 (dpCuts) */
 export function mixedCuts(c: Ctx): number[] {
@@ -243,8 +245,8 @@ export function hierarchyCuts(c: Ctx): { cuts: number[]; parent: number[] } {
   while (top.length > Z.blocksMax) { let bi = 1, bs = Infinity; for (let i = 1; i < top.length; i++) { const k = top[i]!.b - top[i - 1]!.a; if (k < bs) { bs = k; bi = i; } } top.splice(bi - 1, 2, { a: top[bi - 1]!.a, b: top[bi]!.b, strength: 1 }); }
   if (top.length < 2) return flat();
   const k1 = Math.max(Math.min(c.minZones, c.maxZones), Math.round(c.maxZones * H.level1Share));
-  let cuts1 = dpCuts(c, top, 2, Math.min(c.maxZones, k1));
-  let groups: Seg[] = []; { let s = 0; for (const x of [...cuts1, N]) { if (x > s) groups.push({ a: s, b: x }); s = x; } }
+  const cuts1 = dpCuts(c, top, 2, Math.min(c.maxZones, k1));
+  const groups: Seg[] = []; { let s = 0; for (const x of [...cuts1, N]) { if (x > s) groups.push({ a: s, b: x }); s = x; } }
   // 2차: 큰 1차 구역부터 안쪽을 따로 나눈다 (남은 구역 수 안에서, 시간 · 부품이 허락하는 만큼 — 나눌지는 값이 정한다)
   const parentOf: number[] = []; const out: Seg[] = [];
   const order = groups.map((g, i) => ({ i, need: (g.b - g.a) * (unionDiag(A, g.a, g.b) / c.diag) })).sort((x, y) => y.need - x.need);
@@ -253,7 +255,7 @@ export function hierarchyCuts(c: Ctx): { cuts: number[]; parent: number[] } {
     if (left <= 0) break; const g = groups[i]!;
     const ci = { ...c, minFrames: Math.max(2, Math.round(H.minSecondsIntra * c.fps)) };
     const room = Math.min(1 + left, roomIn(ci, g.a, g.b), H.maxPerGroup, Math.floor((g.b - g.a) / Z.minParts) || 1); if (room < 2) continue;
-    const share = ((A[g.b - 1]!.arrive - A[g.a]!.arrive) / Math.max(1, A[N - 1]!.arrive - A[0]!.arrive)) * 0.5 + (g.b - g.a) / N * 0.5;
+    const share = ((A[g.b - 1]!.arrive - A[g.a]!.arrive) / Math.max(1, A[N - 1]!.arrive - A[0]!.arrive)) * Z.weights.timeShare + (g.b - g.a) / N * (1 - Z.weights.timeShare);
     const cuts = dpCuts(ci, blocksOf(ci, g.a, g.b), 1, room, share); if (!cuts.length) continue;
     split.set(i, cuts); left -= cuts.length;
   }
