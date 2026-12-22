@@ -20,7 +20,7 @@ import { appliedOf, brandLogoName, getBrand } from './media-brands';
 import { MEDIA_CONFIG, sampleCredit } from './media-config';
 import { activeJob, sampleWorks, type ActiveJob } from './media-jobs';
 import { isHevcCodec, phoneFormatRefusal } from './media-physical-config';
-import { ASSETS_FULL, DEFAULT_MODEL_TEMPLATE, DEFAULT_TEMPLATE, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, isProjectKind, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectKind, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
+import { ASSETS_FULL, ASSETS_PER_PROJECT, AUDIO_FULL, AUDIO_PER_PROJECT, PHOTOS_MAX, PROJECTS_FULL, PROJECTS_MAX, UPLOADS_CONVERTING_MAX, cleanCreate, cleanTitle, copyTitle, fillParams, isAudioFile, isProjectMode, isProjectSort, modelContentError, modelFileError, modelTitle, startMode, templateOf, isProjectKind, uploadKindOf, type CreateInput, type MediaProjectAspect, type MediaProjectKind, type MediaProjectMode, type MediaProjectSource, type MediaProjectStatus, type ProjectSort, type UploadKind } from './media-project-config';
 import { assetInUse, forgetAsset, isDay, templateUsable, type ProjectSnapshot } from './media-scene';
 import { mediaTemplatesV3On, mediaV2On } from './media-v2';
 import { ENTRY_PHOTOS_GONE, ENTRY_PRESETS, cleanEntry, cleanMediaIds } from './media-entry-config';
@@ -450,13 +450,11 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
     }
     brand = appliedOf(preset, logoAssetId);
   }
-  // 템플릿을 고르지 않았고 3D 모델이 있으면 Cinematic Assembly (모델이 없는 사진만 프로젝트는 쇼케이스) — 예전 쇼케이스가 기본이던 자리
-  const template = i.kind === 'video' && !i.templateAsked && modelRevisionId && i.template === DEFAULT_TEMPLATE ? DEFAULT_MODEL_TEMPLATE : i.template;
   let id: string | null = null;
   try {
     id = await db.transaction(async (tx) => {
       if (await projectsFull(userId, tx, true)) return null;
-      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template, sourceKind: i.source, workId, modelRevisionId, kind: i.kind, mode: i.kind === 'image' ? 'quick' : startMode(template), brand,
+      const [p] = await tx.insert(mediaProjects).values({ ownerId: userId, title: i.title, aspect: i.aspect, durationS: i.durationS, template: i.template, sourceKind: i.source, workId, modelRevisionId, kind: i.kind, mode: i.kind === 'image' ? 'quick' : startMode(i.template), brand,
         entry: workId ? cleanEntry(raw.entry) : null }).returning({ id: mediaProjects.id }); // 들어온 길 (작품에서 시작했을 때만)
       if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map((a, n) => ({ ...a, projectId: p!.id, position: n })));
       return p!.id;
@@ -467,7 +465,7 @@ export async function createProject(userId: string, raw: CreateInput, files?: Fo
   if (!id) return PROJECTS_LIMIT;
   // 퍼널 (E-02 · E-03 · E-04): 만들었다 · 고른 템플릿 · 담긴 파일의 종류마다 (작품 · 샘플에서 가져온 모델 · 사진도 "가져온 파일"이다). 로고는 logo
   await recordMedia(userId, 'media_project_created', { project: id, detail: i.source });
-  if (template !== 'blank') await recordMedia(userId, 'template_applied', { project: id, detail: template }); // Blank는 템플릿이 아니다
+  if (i.template !== 'blank') await recordMedia(userId, 'template_applied', { project: id, detail: i.template }); // Blank는 템플릿이 아니다
   for (const k of new Set(assets.filter((a) => a.status !== 'failed').map((a) => ((a.meta as { role?: string }).role === 'logo' ? 'logo' : a.kind)))) await recordMedia(userId, 'asset_imported', { project: id, detail: k });
   return { ok: true, id, warnings, ...(hevc.length ? { hevc } : {}) };
 }

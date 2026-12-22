@@ -21,10 +21,10 @@ describe('initial snapshot (pure)', () => {
     assets: [], ...o,
   });
   it('maps the stored slug to the scene template and builds a valid project', () => {
-    expect(sceneTemplateSlug('cinematic_assembly')).toBe('cinematic-assembly');
-    // 지운 설명서 홍보 둘은 Cinematic Assembly로 열린다 · 지운 템플릿(템플릿 통합 A)은 옮겨 간 쇼케이스 — 빈 프로젝트가 되지 않는다
-    expect(sceneTemplateSlug('instructions_promo_light')).toBe('cinematic-assembly');
-    expect(sceneTemplateSlug('instructions_promo')).toBe('cinematic-assembly');
+    // 지운 템플릿(템플릿 통합 A · Cinematic Assembly · 설명서 홍보 둘)은 옮겨 간 쇼케이스로 열린다 — 빈 프로젝트가 되지 않는다 (저장된 장면은 그대로)
+    expect(sceneTemplateSlug('cinematic_assembly')).toBe('cinematic-reveal');
+    expect(sceneTemplateSlug('instructions_promo_light')).toBe('cinematic-reveal');
+    expect(sceneTemplateSlug('instructions_promo')).toBe('cinematic-reveal');
     expect(sceneTemplateSlug('satisfying_build')).toBe('cinematic-reveal');
     expect(sceneTemplateSlug('technical_showcase_light')).toBe('cinematic-reveal');
     for (const odd of ['constructor', '__proto__', 'cinematic_reveal_v1']) expect(sceneTemplateSlug(odd)).toBeNull();
@@ -102,7 +102,7 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
     return { status: res.status, ...wire.decode<{ data?: any; notFound?: boolean }>(await res.text()) }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
   const save = (id: string, s: unknown, base: number, as: Who = who.a) => rpc('media-project-save', 'saveMediaProjectSnapshot', [id, s, base], as);
-  // 저장 · 복원 · 한도를 보는 파일이라 템플릿을 Cinematic Showcase로 고정한다 (모델이 있는 작품의 기본 템플릿 Cinematic Assembly는 길이를 모델이 정해 장면 수 · 길이 · 구워 둔 후처리가 다르다 — 기본값은 media-projects.int가 본다)
+  // 저장 · 복원 · 한도를 보는 파일이라 템플릿을 Cinematic Showcase로 고정한다
   const create = async (as: Who, template = 'cinematic_reveal') => (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: 'Reel', template }], as)).data as { id: string };
   const row = async (id: string) => (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!;
   const ok = <T>(r: { ok: true; snapshot: T } | { ok: false }) => { if (!r.ok) throw new Error('op failed'); return r.snapshot; };
@@ -286,12 +286,12 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
     it('a template switch in the snapshot moves the project’s template column (cards and overview follow)', async () => {
       const { id } = await create(who.a);
       const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
-      const switched = (await import('../src/lib/media-scene')).applyTemplate(snap, 'cinematic-assembly', 'keep-content').snapshot;
+      const switched = (await import('../src/lib/media-scene')).applyTemplate(snap, 'hero-reveal', 'keep-content').snapshot;
       expect((await save(id, { ...switched, aspect: '16:9' }, 1)).data).toEqual({ ok: true, revision: 2 });
-      expect(await row(id)).toMatchObject({ template: 'cinematic_assembly', aspect: '16:9' });
+      expect(await row(id)).toMatchObject({ template: 'hero_reveal', aspect: '16:9' });
       // 템플릿이 없는 스냅샷은 열을 그대로 둔다
       expect((await save(id, { ...switched, templateSlug: null }, 2)).data).toEqual({ ok: true, revision: 3 });
-      expect((await row(id)).template).toBe('cinematic_assembly');
+      expect((await row(id)).template).toBe('hero_reveal');
     });
 
     it('a new Cinematic Showcase (also from an old Satisfying Build row) reads the model: two or more sub-models build by sub-model from outside, one or none part by part from above', async () => {

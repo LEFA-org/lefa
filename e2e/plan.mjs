@@ -152,12 +152,6 @@ ORDER.push('180-media-sfx'); Object.assign(NEEDS, { '180-media-sfx': ['03-signup
 
 // Media Lab 템플릿 개편 S10 · Satisfying Build (MEDIA_TEMPLATES_V3): 갤러리 카드 → 12초 · 장면 셋(Burst · Build · Complete) · 첫 프레임이 모델 전체 · 끝이 처음 구도 · Variant(Rain · Magnetic)가 그림을 바꿈 · 내보내기 확인 목록의 순서 안내 · 끝까지 내보내기(12초 · 소리 트랙) · axe · 390px
 ORDER.push('182-media-tpl-build'); Object.assign(NEEDS, { '182-media-tpl-build': [] });
-// Media Lab 템플릿 개편 S13 · Instructions Promo(카드 이름 Instructions Teaser, MEDIA_TEMPLATES_V3): 카드 → 15초 · Hero로 시작 · "Get the instructions"로 끝 · 없는 정보(표지 사진)는 장면이 없다 · 조립 트랙은 실제 단계만 · Quick lines 칩이 끝맺는 문구를 바꿈 · Mood 셋 · 끝까지 내보내기(15초 + 크레딧 · 소리 트랙 없음) · axe · 390px
-ORDER.push('189-media-tpl-instructions'); Object.assign(NEEDS, { '189-media-tpl-instructions': [] });
-// Media Lab Cinematic Assembly (S13의 Instructions Promo · Instructions Teaser를 대체 — 두 템플릿은 지웠고 옛 slug는 별칭으로 Cinematic Assembly를 연다). 같은 파일(189-media-tpl-instructions)이 이제 이 템플릿을 본다:
-// 샘플 3D 모델 프로젝트는 템플릿을 고르지 않아도 이 템플릿으로 열림 · 갤러리 맨 앞 카드 · 장면 셋 Hook / Assembly / Reveal · 길이는 모델이 정함(장면 길이의 합 = 프로젝트 길이) · 부품마다 개별 하이라이트(조립 트랙 spotlight) · 조립을 따라가는 카메라 구도(options.shots) ·
-// Motion의 Part highlight(Subtle · Strong)와 Camera distance(Near)는 고른 값만 direction.motion에 남음 · 옛 주소 ?template=instructions-promo는 이 템플릿으로 열림 · 끝까지 내보내기(프로젝트 길이 + 크레딧 · 소리 트랙 없음) · axe · 390px.
-// Instructions Promo가 보던 "설명서 링크 끝 글"은 145가 Cinematic Assembly의 끝 글(Closing line)로, 갤러리 순서(Cinematic Assembly가 맨 앞)는 112 · 143 · 144 · 174가, 공개 템플릿 화면은 66이, 기본 템플릿은 65가 본다.
 // Media Lab 템플릿 개편 S14 · Build Story (MEDIA_TEMPLATES_V3): 카드 → 25초 · 장면 셋 · 조립 트랙이 실제 단계 순서 · 선택(단계 번호 · 앞 부품 반투명 · 멈춤)은 기본 꺼짐이고 켜면 direction.story · 내보내기(25초 + 엔딩 · 소리 트랙) · axe 라이트 · 다크 · 휴대폰 390px · 44px
 ORDER.push('183-media-tpl-story'); Object.assign(NEEDS, { '183-media-tpl-story': [] });
 // Media Lab 템플릿 개편 S9 · Cinematic (MEDIA_TEMPLATES_V3): 카드 → 18초(프레임 0~539) · First glimpse로 시작 Hero reveal · Signature로 끝 · 조립 장면 없음 · 첫 프레임이 Hero reveal보다 어둡다 · Mood 셋(DB의 direction.atmosphere)이 배경 · 후처리 · 미리보기 그림을 바꾼다 · 내보내기 mp4 18초 + 효과음 소리 트랙 · axe 라이트/다크 · 휴대폰 390px (공유 계정의 E2E Car로)
@@ -189,7 +183,6 @@ ORDER.push('212-parts-savings-d38'); Object.assign(NEEDS, { '212-parts-savings-d
 ORDER.push('213-media-bgphoto'); Object.assign(NEEDS, { '213-media-bgphoto': [] });
 // Media Lab 영상 길이 (Auto · 목표 · Manual): 마법사에 길이 칩 없음 · Length 칩이 길이를 바꾸고 snapshot.length에 저장 · 직접 입력 · Full Build · 손으로 고치면 Manual · 내보내기는 90초를 막지 않고 큰 값에서 안내 · axe · 390px · 44px (자기 계정을 만든다)
 ORDER.push('214-media-length'); Object.assign(NEEDS, { '214-media-length': [] });
-// Cinematic Assembly의 실제 화면: 하이라이트된 부품에 외곽선이 없는 cinematic look(어두운 배경 · 배경 사진 위)이고 프레임 8장 + 사진 위 3장을 E2E_FRAMES 폴더에 남긴다 (사람이 눈으로 본다)
-ORDER.push('215-media-cas-frames'); Object.assign(NEEDS, { '215-media-cas-frames': [] });
 // Media Lab 템플릿 반복 미리보기 (고르기 전에 보는 짧은 반복 재생): 로그아웃 공개 목록 · 상세에서 샘플 모델로 실제 프레임이 움직이고(두 시점 화소 차이) · 보이는 카드만 · 동시에 둘까지 · WebGL 컨텍스트 상한 · 멈춤 · 재생 · 탭 숨김 · 움직임 줄이기(재생 단추 한 바퀴) · 그리지 못하면 정지 그림 · axe 라이트 · 다크 · 390px · 44px
 ORDER.push('216-media-tplpreview'); Object.assign(NEEDS, { '216-media-tplpreview': [] });
+ORDER.push('218-media-showcase-follow-frames'); Object.assign(NEEDS, { '218-media-showcase-follow-frames': [] });

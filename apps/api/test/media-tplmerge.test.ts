@@ -1,7 +1,7 @@
 // Media Lab 템플릿 통합 A (순수, DB 없음): 별칭표 · 시네마틱 쇼케이스 "Build the model first" · 옛 프로젝트의 템플릿 바꾸기(제목이 둘이 되지 않는다) · 토스트 문구
 import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../web/src/i18n';
-import { DEFAULT_MODEL_TEMPLATE, DEFAULT_TEMPLATE, DIRECTOR_TEMPLATES, ENGINE_TEMPLATES, PHOTO_TEMPLATES, TEMPLATES, cleanCreate, currentTemplate, isTemplateSlug, startMode, templateOf } from '../src/lib/media-project-config';
+import { DEFAULT_TEMPLATE, DIRECTOR_TEMPLATES, ENGINE_TEMPLATES, PHOTO_TEMPLATES, TEMPLATES, cleanCreate, currentTemplate, isTemplateSlug, startMode, templateOf } from '../src/lib/media-project-config';
 import { CURRENT_TEMPLATE_SLUGS } from '../src/lib/media-scene/template-aliases';
 import { TEMPLATE_REGISTRY } from '../src/lib/media-scene/template-registry';
 import { listedTemplates, outroDefaultOn, skippedChecksOf, isLoopTemplate, templateMetaOf, templateUsable } from '../src/lib/media-scene/templates';
@@ -17,16 +17,17 @@ import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '../src/lib/medi
 import { HINTS } from '../src/lib/hints';
 
 const OLD = ['satisfying-build', 'technical-showcase-light'] as const;
-/** 설명서 홍보 둘(Instructions Promo · Instructions Teaser): Cinematic Assembly가 대체해 지웠다 */
+/** 설명서 홍보 둘(Instructions Promo · Instructions Teaser)과 Cinematic Assembly(2026-12-22에 코드까지 지움): 쇼케이스로 열린다 */
 const OLD_INSTRUCTIONS = ['instructions-promo-light', 'instructions-promo'] as const;
+const REMOVED_WHOLE = ['cinematic-assembly'] as const; // 정의까지 지운 것 — 옛 프로젝트는 열리되 옛 글자를 알아보지는 않는다
 const build = (slug: MediaTemplateSlug | PastTemplateSlug, o: Partial<Parameters<typeof buildProjectFromTemplate>[1]> = {}) =>
   buildProjectFromTemplate(slug, { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 1461, ...o }).snapshot;
 const textsOf = (s: ProjectSnapshot, binding: string) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c.text?.binding === binding);
 
 describe('template aliases (template merge A)', () => {
-  it('every retired slug resolves to Cinematic Showcase (the two instructions templates to Cinematic Assembly); current slugs stay; unknown ones are null and never read object keys', () => {
+  it('every retired slug resolves to Cinematic Showcase; current slugs stay; unknown ones are null and never read object keys', () => {
     // 템플릿 통합 B가 더한 Detail Shorts · Gallery Walk(→ 모델 투어)는 media-tour2.test에서 본다
-    expect(TEMPLATE_ALIASES).toEqual({ 'satisfying-build': 'cinematic-reveal', 'technical-showcase-light': 'cinematic-reveal', 'detail-shorts': 'hero-reveal', 'gallery-walk': 'hero-reveal', 'instructions-promo-light': 'cinematic-assembly', 'instructions-promo': 'cinematic-assembly' });
+    expect(TEMPLATE_ALIASES).toEqual({ 'satisfying-build': 'cinematic-reveal', 'technical-showcase-light': 'cinematic-reveal', 'detail-shorts': 'hero-reveal', 'gallery-walk': 'hero-reveal', 'instructions-promo-light': 'cinematic-reveal', 'instructions-promo': 'cinematic-reveal', 'cinematic-assembly': 'cinematic-reveal' });
     for (const old of OLD) {
       expect(resolveTemplateSlug(old), old).toBe('cinematic-reveal');
       expect(findTemplate(old)?.name, old).toBe('Cinematic Showcase');
@@ -34,17 +35,25 @@ describe('template aliases (template merge A)', () => {
       expect(MEDIA_TEMPLATES.some((t) => (t.slug as string) === old), old).toBe(false); // 목록 · 공개 화면에는 없다
       expect(sourceTemplate(old)?.slug, old).toBe(old); // 옛 템플릿 그대로 다시 만들 수 있다 (글자를 알아볼 때)
     }
-    // 설명서 홍보 둘은 Cinematic Assembly로 옮겨 열린다 — 목록에는 없고, 옛 프로젝트의 장면은 그대로 다시 만든다
+    // 설명서 홍보 둘은 쇼케이스로 옮겨 열린다 — 목록에는 없고, 옛 프로젝트의 장면은 그대로 다시 만든다
     for (const old of OLD_INSTRUCTIONS) {
-      expect(resolveTemplateSlug(old), old).toBe('cinematic-assembly');
-      expect(findTemplate(old)?.name, old).toBe('Cinematic Assembly');
-      expect(retiredTemplateOf(old), old).toMatchObject({ slug: old, to: 'cinematic-assembly', removed: false });
+      expect(resolveTemplateSlug(old), old).toBe('cinematic-reveal');
+      expect(findTemplate(old)?.name, old).toBe('Cinematic Showcase');
+      expect(retiredTemplateOf(old), old).toMatchObject({ slug: old, to: 'cinematic-reveal', removed: false });
       expect(MEDIA_TEMPLATES.some((t) => (t.slug as string) === old), old).toBe(false);
       expect(sourceTemplate(old)?.slug, old).toBe(old);
       expect(build(old).templateSlug, old).toBe(old);
     }
     expect(retiredTemplateOf('instructions-promo-light')).toMatchObject({ name: 'Instructions Promo' });
     expect(retiredTemplateOf('instructions-promo')).toMatchObject({ name: 'Instructions Teaser' });
+    // Cinematic Assembly: 정의 · 장면 엔진까지 지웠다 — 저장된 slug는 쇼케이스로 열리고 (저장된 장면은 그대로) 안내용 이름만 남는다
+    for (const old of REMOVED_WHOLE) {
+      expect(resolveTemplateSlug(old), old).toBe('cinematic-reveal');
+      expect(findTemplate(old)?.name, old).toBe('Cinematic Showcase');
+      expect(retiredTemplateOf(old), old).toEqual({ slug: old, name: 'Cinematic Assembly', to: 'cinematic-reveal', removed: false });
+      expect(MEDIA_TEMPLATES.some((t) => (t.slug as string) === old), old).toBe(false);
+      expect(sourceTemplate(old), old).toBeNull(); // 다시 만들 정의가 없다
+    }
     expect(retiredTemplateOf('satisfying-build')).toMatchObject({ name: 'Satisfying Build', removed: false });
     expect(retiredTemplateOf('technical-showcase-light')).toMatchObject({ name: 'Technical Showcase Light', removed: true });
     for (const t of MEDIA_TEMPLATES) { expect(resolveTemplateSlug(t.slug)).toBe(t.slug); expect(retiredTemplateOf(t.slug)).toBeNull(); }
@@ -67,8 +76,7 @@ describe('template aliases (template merge A)', () => {
     expect(projectTemplateSlug('technical-showcase-light')).toBe('cinematic_reveal');
     expect(currentTemplate('hero_reveal')).toBe('hero_reveal');
     expect(DEFAULT_TEMPLATE).toBe('cinematic_reveal'); // 사진만인 프로젝트의 기본
-    expect(DEFAULT_MODEL_TEMPLATE).toBe('cinematic_assembly'); // 3D 모델이 있는 프로젝트의 기본 (등록부 맨 앞)
-    for (const old of ['instructions_promo_light', 'instructions_promo']) { expect(currentTemplate(old), old).toBe('cinematic_assembly'); expect(startMode(old), old).toBe('quick'); expect(isTemplateSlug(old), old).toBe(false); }
+    for (const old of ['instructions_promo_light', 'instructions_promo', 'cinematic_assembly']) { expect(currentTemplate(old), old).toBe('cinematic_reveal'); expect(startMode(old), old).toBe('quick'); expect(isTemplateSlug(old), old).toBe(false); }
     const base = { source: 'work', workId: '00000000-0000-4000-8000-000000000001', aspect: '9:16', duration: 20, title: 'Reel' };
     expect(cleanCreate({ ...base, template: 'satisfying-build' })).toMatchObject({ ok: true, input: { template: 'cinematic_reveal' } });
     expect(cleanCreate({ ...base, template: 'constructor' })).toHaveProperty('error');
@@ -133,7 +141,7 @@ describe('old projects under a merged template', () => {
       expect(validateSnapshot(saved).ok).toBe(true);
       expect(findTemplate(saved.templateSlug!)?.slug).toBe('cinematic-reveal');
       const titles = (s: ProjectSnapshot) => textsOf(s, 'title').length;
-      for (const to of ['cinematic-reveal', 'cinematic-assembly', 'hero-reveal'] as const) {
+      for (const to of ['cinematic-reveal', 'assembly-preview', 'hero-reveal'] as const) {
         const fresh = build(to, { hasBuildSteps: true });
         const r = applyTemplate(saved, to, 'keep-content', { hasBuildSteps: true });
         expect(validateSnapshot(r.snapshot).ok, to).toBe(true);
@@ -174,7 +182,7 @@ describe('S0 toast: only the template name', () => {
 });
 
 // ── 템플릿 개편 S1: slug 등록부 한 곳 + 템플릿 메타 + 플래그 뒤의 목록
-const TEN = ['cinematic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel'];
+const NINE = ['cinematic-reveal', 'hero-reveal', 'assembly-preview', 'build-timelapse', 'before-after', 'detail-reveal', 'final-brick', 'technique-tutorial', 'photo-carousel'];
 const under = (s: string) => s.replace(/-/g, '_');
 
 describe('template registry: the three places agree (template overhaul S1)', () => {
@@ -182,7 +190,7 @@ describe('template registry: the three places agree (template overhaul S1)', () 
     const reg = TEMPLATE_REGISTRY.map((t) => t.slug as string);
     expect(MEDIA_TEMPLATES.map((t) => t.slug as string)).toEqual(reg); // ① 정의 목록 (이름 · 장면은 따로 들고 있어서 여기서 맞춰 본다)
     expect([...CURRENT_TEMPLATE_SLUGS] as string[]).toEqual(reg); // ② 별칭표의 지금 slug
-    // ③ 프로젝트 열(밑줄형) 표: showcase + 디렉터 + 사진 + 전용 엔진 (설명서 홍보는 Cinematic Assembly로 옮겨 전용 엔진 표 맨 앞)
+    // ③ 프로젝트 열(밑줄형) 표: showcase + 디렉터 + 사진 + 전용 엔진
     const column = [TEMPLATES.showcase.slug, ...Object.keys(DIRECTOR_TEMPLATES), ...Object.keys(PHOTO_TEMPLATES), ...Object.keys(ENGINE_TEMPLATES)];
     expect([...column].sort()).toEqual(reg.map(under).sort());
     for (const e of TEMPLATE_REGISTRY) {
@@ -197,7 +205,7 @@ describe('template registry: the three places agree (template overhaul S1)', () 
     expect(Object.keys(TEMPLATES)).toEqual(['showcase', 'blank']); // 설명서 홍보(instructions)는 없다
     expect(Object.keys(DIRECTOR_TEMPLATES)).toEqual(['hero_reveal', 'assembly_preview', 'infinite_loop']);
     expect(Object.keys(PHOTO_TEMPLATES)).toEqual(['build_timelapse', 'before_after', 'detail_reveal', 'final_brick', 'technique_tutorial', 'photo_carousel']);
-    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['cinematic_assembly', 'exploded_view', 'satisfying_build_v2', 'build_story', 'cinematic', 'detail_edit']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
+    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['exploded_view', 'satisfying_build_v2', 'build_story', 'cinematic', 'detail_edit']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
   });
 
   it('an unknown slug still opens as a blank project (saved projects and old tests are untouched)', () => {
@@ -209,16 +217,16 @@ describe('template registry: the three places agree (template overhaul S1)', () 
 });
 
 describe('template meta defaults and the V3 flag (template overhaul S1)', () => {
-  it('with the flag off, the listed templates are exactly today’s ten, in order — with it on the new templates come after them', () => {
-    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
-    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual([...TEN.slice(0, 4), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit', ...TEN.slice(4)]); // 템플릿 개편 S3: 새 3D 템플릿은 3D 묶음 끝, 사진 템플릿 앞
+  it('with the flag off, the listed templates are exactly today’s nine, in order — with it on the new templates come after them', () => {
+    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(NINE);
+    expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual([...NINE.slice(0, 3), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit', ...NINE.slice(3)]); // 템플릿 개편 S3: 새 3D 템플릿은 3D 묶음 끝, 사진 템플릿 앞
     expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES.filter((t) => t.listed !== 'v3'));
-    expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview']);
+    expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'assembly-preview']);
     expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual([...PUBLIC_TEMPLATES.map((t) => t.slug), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']);
   });
 
   it('a template that leaves every meta field out behaves as today: no recommendation, no variants, ending on, no check skipped, listed, not a loop', () => {
-    for (const t of MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3' && x.slug !== 'cinematic-assembly')) { // 개편의 새 템플릿과 Cinematic Assembly(점검 예외 rhythm)는 메타를 갖는다 (test/media-tpl-exploded · media-cinematic-assembly)
+    for (const t of MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3')) { // 개편의 새 템플릿은 메타를 갖는다 (test/media-tpl-exploded)
       for (const k of ['defaults', 'variants', 'outroDefault', 'checks', 'listed', 'loop'] as const) expect(t[k], `${t.slug}.${k}`).toBeUndefined();
       expect(templateMetaOf(t), t.slug).toEqual({ defaults: {}, variants: [], outroDefault: 'on', skipChecks: [], listed: true, loop: false });
       expect(outroDefaultOn(t.slug), t.slug).toBe(true); expect(skippedChecksOf(t.slug), t.slug).toEqual([]); expect(isLoopTemplate(t.slug), t.slug).toBe(false);
@@ -244,7 +252,35 @@ describe('template meta defaults and the V3 flag (template overhaul S1)', () => 
       expect(templateUsable('cinematic-reveal', { v3: false })).toBe(false); expect(templateUsable('cinematic_reveal', { v3: true })).toBe(true);
       expect(templateMetaOf(loop)).toMatchObject({ outroDefault: 'off', skipChecks: ['ending', 'rhythm'], loop: true, listed: 'v3' });
     } finally { MEDIA_TEMPLATES.splice(0, MEDIA_TEMPLATES.length, ...was); }
-    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(TEN);
+    expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(NINE);
     expect(mediaTemplate('hero-reveal')?.slug).toBe('hero-reveal'); expect(mediaTemplate('build-timelapse')).toBeNull(); expect(mediaTemplate('nope')).toBeNull();
+  });
+});
+
+// Cinematic Assembly(2026-12-22에 코드까지 지움): 저장된 프로젝트가 열리고 편집기가 깨지지 않는다
+describe('a project saved with the removed Cinematic Assembly template still opens', () => {
+  const saved = (): ProjectSnapshot => {
+    // 지우기 전에 저장된 모습: templateSlug · 장면 · 고른 하이라이트 세기 · 카메라 거리(direction.motion)가 그대로 있다
+    const base = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Moon base', creator: 'mira', partCount: 61, hasBuildSteps: true }).snapshot;
+    return { ...base, templateSlug: 'cinematic-assembly', direction: { frontYawDeg: null, motion: { spotlight: 'strong', camera: 'close' } } } as unknown as ProjectSnapshot;
+  };
+  it('validates, resolves to Cinematic Showcase and keeps the stored scenes untouched', () => {
+    const s = saved();
+    expect(validateSnapshot(s).ok).toBe(true);
+    expect(resolveTemplateSlug(s.templateSlug)).toBe('cinematic-reveal');
+    expect(findTemplate(s.templateSlug!)?.name).toBe('Cinematic Showcase');
+    expect(projectTemplateSlug(s.templateSlug)).toBe('cinematic_reveal');
+    expect(retiredTemplateOf(s.templateSlug)).toMatchObject({ name: 'Cinematic Assembly', to: 'cinematic-reveal' });
+    expect(templateMetaOf(findTemplate(s.templateSlug!)).listed).toBe(true);
+  });
+  it('can switch to another template and back without errors (the removed template has no scene recipe)', () => {
+    const s = saved();
+    for (const to of ['cinematic-reveal', 'hero-reveal', 'exploded-view', 'build-story'] as const) {
+      const r = applyTemplate(s, to, 'keep-content', { hasBuildSteps: true });
+      expect(r.snapshot.templateSlug, to).toBe(to);
+      expect(validateSnapshot(r.snapshot).ok, to).toBe(true);
+      expect(JSON.stringify(r.snapshot.direction?.motion ?? {}), to).not.toContain('spotlight'); // 지운 템플릿의 선택은 새 템플릿에 남지 않는다
+      expect(previewTemplateSwitch(s, to, { hasBuildSteps: true }).snapshot.templateSlug, to).toBe(to);
+    }
   });
 });

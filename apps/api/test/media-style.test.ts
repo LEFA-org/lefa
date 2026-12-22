@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIRECTION_CONFIG, STYLE_CONFIG } from '../src/lib/media-direction-config';
 import { setBackground, setLength, setShown } from '../src/lib/media-quick';
-import { CAS_CONFIG } from '../src/lib/media-cinematic-assembly-config';
 import {
   DEFAULT_LIGHTING, MEDIA_ASPECTS, MEDIA_TEMPLATES, SCENE_LIMITS, buildProjectFromTemplate, checkSnapshot, commit, createHistory, minSceneFrames, safeZoneEdges,
   setFrontYaw, setSceneDuration, sortedScenes, textModelOverlaps, undo, validateSnapshot, type Bounds, type Lighting, type ProjectSnapshot,
@@ -207,17 +206,17 @@ describe('applyStyle rules', () => {
 
   it('keeps the front side and the style when the template changes; the switch preview uses the new template', () => {
     const styled = must(applyStyle(must(setFrontYaw(s0, 90)), 'cinematic-diorama'));
-    const r = previewTemplateSwitchStyled(styled, 'cinematic-assembly');
-    expect(r.snapshot.templateSlug).toBe('cinematic-assembly');
+    const r = previewTemplateSwitchStyled(styled, 'hero-reveal');
+    expect(r.snapshot.templateSlug).toBe('hero-reveal');
     expect(styleOf(r.snapshot)).toBe('cinematic-diorama'); expect(r.snapshot.direction?.frontYawDeg).toBe(90);
     for (const sc of r.snapshot.scenes) expect(sc.environment.background).toBe('studio_dark'); // 스타일 배경 (Cinematic Assembly의 자기 배경도 studio_dark라 이 줄만으로는 구분이 안 된다 — 아래 '스타일을 빼면'이 템플릿 것을 본다)
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     // 스타일을 빼면 새 템플릿 모습
     const bare = must(applyStyle(r.snapshot, null));
-    for (const sc of bare.scenes) expect(sc.environment.background).toBe(CAS_CONFIG.background);
+    for (const sc of bare.scenes) expect(sc.environment.background).toBe('studio_dark'); // Model Tour의 배경
     // 사람이 고른 배경은 템플릿을 바꿔도 남는다
     const mine = must(applyStyle(must(setBackground(s0, 'sky')), 'playful-build'));
-    for (const sc of previewTemplateSwitchStyled(mine, 'cinematic-assembly').snapshot.scenes) expect(sc.environment.background).toBe('sky');
+    for (const sc of previewTemplateSwitchStyled(mine, 'hero-reveal').snapshot.scenes) expect(sc.environment.background).toBe('sky');
     // blank도
     const blank = previewTemplateSwitchStyled(styled, 'blank');
     expect(styleOf(blank.snapshot)).toBe('cinematic-diorama'); expect(validateSnapshot(blank.snapshot).ok).toBe(true);

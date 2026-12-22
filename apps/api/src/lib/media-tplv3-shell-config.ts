@@ -25,11 +25,10 @@ export const TPLV3_SHELL_CONFIG = {
   sfxDefaultVolume: 0.7,
   /** 갤러리 카드의 움직이는 미리보기: 호버 뒤 시작까지(ms) — TBD. 칸 수 · 초당 칸 · 길이는 이제 web의 media-tplpreview-config (실제 엔진으로 계속 그린다) */
   clip: { hoverDelayMs: 250 },
-  /** 갤러리 카드: "Recommended" 칩을 다는 템플릿 하나 (3D 모델이 있는 새 프로젝트의 기본) — TBD */
-  recommendedSlug: 'cinematic-assembly',
+  /** 갤러리 카드: "Recommended" 칩을 다는 템플릿 하나 (새 프로젝트의 기본 showcase) — TBD */
+  recommendedSlug: 'cinematic-reveal',
   /** 카드의 태그 칩 (영어 키 — 화면이 t()로). 없는 템플릿은 목적(Showcase · Build …) 이름 — TBD */
   cardTag: {
-    'cinematic-assembly': 'Assembly',
     'cinematic-reveal': 'Premium', 'assembly-preview': 'Assembly', 'satisfying-build-v2': 'Assembly', 'build-story': 'Assembly', 'exploded-view': 'Engineering', 'detail-edit': 'Fast-paced', 'infinite-loop': 'Seamless',
   } as Record<string, string>,
   /** Make it yours 묶음: 펼친 것을 템플릿마다 기억하는 키 (localStorage) */

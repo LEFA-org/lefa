@@ -26,7 +26,7 @@ const ctaClips = (s: ProjectSnapshot) => s.tracks.filter((t) => t.id === CTA_TRA
 
 describe('Closing line (the ending call to action, written in Quick)', () => {
   it('reads empty at first, writes custom text on the ending line, and the address line steps aside', () => {
-    const s = build('cinematic-assembly', '4:5', { durationS: 20 });
+    const s = build('cinematic-reveal', '4:5', { durationS: 20 });
     expect(endingLineOf(s)).toBe('');
     expect(ctaClips(s).map((c) => c.text?.binding)).toEqual(['work-link']);
     const w = take(setEndingLine({ ...s, work: { ...s.work, link: 'lefa.pics/projects/x' } }, 'Get the instructions at my shop'));
@@ -65,14 +65,14 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
   });
 
   it('counts the limit in characters, not code units: an emoji at the cut is kept whole', () => {
-    const s = build('cinematic-assembly');
+    const s = build('cinematic-reveal');
     const v = endingLineOf(take(setEndingLine(s, `${'a'.repeat(ENDING_CONFIG.lineInputMaxChars - 1)}👍b`)));
     expect(Array.from(v).length).toBe(ENDING_CONFIG.lineInputMaxChars);
     expect(v.endsWith('👍')).toBe(true);
     expect(/[\ud800-\udfff]/.test(v.replace(/[\ud800-\udbff][\udc00-\udfff]/g, ''))).toBe(false); // 짝 잃은 서로게이트 없음
   });
   it('cleans spaces, keeps what was typed past the limit up to the input cap, rejects a locked line, and keeps the same snapshot for the same text', () => {
-    const s = build('cinematic-assembly');
+    const s = build('cinematic-reveal');
     const long = take(setEndingLine(s, `  ${'a'.repeat(400)}  `));
     expect(endingLineOf(long).length).toBe(ENDING_CONFIG.lineInputMaxChars);
     const over = take(setEndingLine(s, 'b'.repeat(ENDING_CONFIG.lineMaxChars + 23)));
@@ -86,7 +86,7 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
 
   it('follows the aspect, the work name length and Quick text switches (the box stays above the title)', () => {
     for (const a of MEDIA_ASPECTS) {
-      let s = take(setEndingLine(build('cinematic-assembly', a), 'Instructions in my shop'));
+      let s = take(setEndingLine(build('cinematic-reveal', a), 'Instructions in my shop'));
       s = take(setWork(s, { title: 'A very long work name that needs two lines in the title place of this video' }));
       s = take(setShown(s, 'creator', false));
       valid(s);
@@ -97,8 +97,8 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
   });
 
   it('survives a template switch: the words stay, move to the new ending, and no address line is added next to them', () => {
-    const s = take(setEndingLine(build('cinematic-assembly'), 'Get it in my shop'));
-    for (const to of MEDIA_TEMPLATES.map((t) => t.slug).filter((x) => x !== 'cinematic-assembly')) {
+    const s = take(setEndingLine(build('cinematic-reveal'), 'Get it in my shop'));
+    for (const to of MEDIA_TEMPLATES.map((t) => t.slug).filter((x) => x !== 'cinematic-reveal')) {
       const next = previewTemplateSwitch(s, to).snapshot;
       expect(endingLineOf(next), to).toBe('Get it in my shop');
       const cta = ctaClips(next);
@@ -124,7 +124,7 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
   const callsToAction = (s: ProjectSnapshot) => runQualityCheck({ snapshot: withLink(s), aspect: '9:16', bounds: null }).items.filter((i) => i.id === 'ending:cta');
 
   it('a brand closing line fills the one closing line slot (no second line), the handle stays a separate name tag', () => {
-    const b = brand(build('cinematic-assembly'), 'unchanged');
+    const b = brand(build('cinematic-reveal'), 'unchanged');
     expect(endingLineOf(b.snapshot)).toBe('Follow @mybricks');
     expect(ctaClips(b.snapshot)).toHaveLength(1);
     expect(b.snapshot.tracks.some((t) => t.id === 'track-text-brand-outro')).toBe(false);
@@ -138,12 +138,12 @@ describe('Closing line (the ending call to action, written in Quick)', () => {
   });
 
   it('the person’s own closing line wins over the brand: typed before or after, “unchanged” keeps it, only “all” overwrites', () => {
-    const typedFirst = brand(take(setEndingLine(build('cinematic-assembly'), 'Get it in my shop')), 'unchanged');
+    const typedFirst = brand(take(setEndingLine(build('cinematic-reveal'), 'Get it in my shop')), 'unchanged');
     expect(endingLineOf(typedFirst.snapshot)).toBe('Get it in my shop');
     expect(typedFirst.skipped).toBe(1); // 사람이 쓴 글 하나만 건너뛴다
     expect(callsToAction(typedFirst.snapshot)).toEqual([]);
     // 브랜드를 먼저 입히고 Quick에서 고치면 덮어쓴다, 다시 입혀도('unchanged') 그대로
-    const brandFirst = brand(build('cinematic-assembly'), 'unchanged').snapshot;
+    const brandFirst = brand(build('cinematic-reveal'), 'unchanged').snapshot;
     const typed = take(setEndingLine(brandFirst, 'Instructions in my shop'));
     expect(endingLineOf(typed)).toBe('Instructions in my shop');
     expect(endingLineOf(brand(typed, 'unchanged').snapshot)).toBe('Instructions in my shop');
@@ -199,7 +199,7 @@ describe('the preview shows the text you just changed', () => {
     expect(f >= last.startFrame && f < last.startFrame + last.durationFrames).toBe(true);
   });
   it('the closing line is visible from its reveal frame', () => {
-    const s = take(setEndingLine(build('cinematic-assembly'), 'My shop'));
+    const s = take(setEndingLine(build('cinematic-reveal'), 'My shop'));
     const f = revealFrame(s, (_c, t) => t.id === CTA_TRACK, 0)!;
     expect(endTextsAt(s, f)).toContain('My shop');
   });

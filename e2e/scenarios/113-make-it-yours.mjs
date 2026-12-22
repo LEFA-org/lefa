@@ -250,16 +250,16 @@ export default {
     await lsheet.getByRole('button', { name: 'Done' }).click(); await lsheet.waitFor({ state: 'detached' });
     await phone.close();
 
-    // 11b. Cinematic Assembly(예전 설명서 홍보 자리 — 목록 맨 앞 · 3D 모델 프로젝트의 기본)는 Words를 펼치지 않고 열리고(예전 Instructions Promo는 펼쳤다 — 이제 처음 펼침은 Motion 묶음, 이 지금 화면에는 처음 펼치는 묶음이 없다),
+    // 11b. Cinematic Showcase(목록 맨 앞 · 3D 모델 프로젝트의 기본)는 Words를 펼치지 않고 열리고(예전 Instructions Promo는 펼쳤다 — 이 화면에는 처음 펼치는 묶음이 없다),
     // 엔딩 문구(Closing line)는 Words를 펼치면 있고, 쓴 문구는 템플릿을 바꿔도 남아 새 엔딩에 보인다
     // 다른 템플릿에서 펼쳐 둔 묶음(Look)이 이미 기억돼 있어도 이 템플릿은 처음 열리는 것이라 그 기억이 따라오지 않는다 (기억은 템플릿마다)
     await p.evaluate(() => { localStorage.setItem('lefa-makeit-open', 'look'); localStorage.setItem('lefa-makeit-open:hero-reveal', 'look'); });
-    await p.goto(`${base}/tools/media/templates/cinematic-assembly`);
+    await p.goto(`${base}/tools/media/templates/cinematic-reveal`);
     await p.getByRole('link', { name: 'Use this template' }).click();
-    await p.waitForURL(/\/studio\/media\/new\?template=cinematic-assembly/);
+    await p.waitForURL(/\/studio\/media\/new\?template=cinematic-reveal/);
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: 'Continue' }).click();
-    const promoTitle = `E2E Car · Assembly ${RUN}`;
+    const promoTitle = `E2E Car · Closing ${RUN}`;
     await p.getByLabel('Project name').fill(promoTitle);
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/); // 모델이 있어도 경고가 없으면 파일 확인에서 저절로 넘어온다
@@ -268,16 +268,16 @@ export default {
     await h1(p).filter({ hasText: promoTitle }).waitFor({ timeout: 15000 });
     await preview(p).waitFor();
     await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 });
-    expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') !== 'true', 'Words is open by default in Cinematic Assembly (only the remembered or default group opens: the remembered Look is of another template)');
-    expect(await p.locator('[data-testid="mi-look-toggle"]').getAttribute('aria-expanded') !== 'true', 'a group remembered for another template opened in Cinematic Assembly');
+    expect(await p.locator('[data-testid="mi-words-toggle"]').getAttribute('aria-expanded') !== 'true', 'Words is open by default in Cinematic Showcase (only the remembered or default group opens: the remembered Look is of another template)');
+    expect(await p.locator('[data-testid="mi-look-toggle"]').getAttribute('aria-expanded') !== 'true', 'a group remembered for another template opened in Cinematic Showcase');
     await expand(p, 'words');
     const promoClosing = group(p, 'words').getByTestId('mi-closing-line');
     await promoClosing.waitFor(); // Closing line 줄은 Words 안에 있다 (설계 ED19)
     await promoClosing.fill(`Where to get it ${RUN}`);
     await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });
     await saved(p);
-    await p.getByTestId('tpl-card-cinematic-reveal').click();
-    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Cinematic Showcase' }).waitFor();
+    await p.getByTestId('tpl-card-hero-reveal').click();
+    await p.locator('.ult-toast').filter({ hasText: 'Template changed to Model Tour' }).waitFor();
     expect(await promoClosing.inputValue() === `Where to get it ${RUN}`, 'the closing line was lost when the template changed');
     await scrubTo(1000000);
     await p.waitForFunction((x) => document.querySelector('.lf-mq-preview__texts')?.textContent?.includes(x), `Where to get it ${RUN}`, { timeout: 8000 });

@@ -28,8 +28,8 @@ export default {
     const saved = (page) => page.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 15000 });
     const dir = (id) => JSON.parse(sql(`select coalesce(snapshot->'direction','null'::jsonb) from media_projects where id = '${id}'`));
 
-    // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → 편집기. 템플릿을 고르지 않은 3D 모델 프로젝트의 기본은 Cinematic Assembly라서, 아래의 "고른 카드 = 쇼케이스" · 20초 → Cinematic 18초 확인이 그대로 맞게 ?template=으로 쇼케이스를 고른다
-    await p.goto(`${base}/studio/media/new?template=cinematic-reveal`);
+    // 1. 새 프로젝트 (E2E Car · Cinematic Showcase · 9:16 · 20 s) → 편집기
+    await p.goto(`${base}/studio/media/new`);
     await toSource(h1(p));
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await sourceContinue(p);
@@ -61,9 +61,9 @@ export default {
       await sec3d.getByRole('heading', { name: '3D templates' }).waitFor();
       expect(await card(p, 'cinematic-reveal').getAttribute('aria-checked') === 'true', 'the current template is not marked');
       const chips = await p.locator('[data-testid^="tpl-chip-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid').replace('tpl-chip-', '')));
-      // 칩은 템플릿이 있는 목적만이다: 설명서 홍보 둘을 Cinematic Assembly(빌드)로 대체해 Instructions 칩은 없다
+      // 칩은 템플릿이 있는 목적만이다: 설명서 홍보 둘을 지워 Instructions 칩은 없다
       expect(chips.includes('showcase') && chips.includes('build') && !chips.includes('instructions'), `purpose chips are wrong (want showcase + build, no instructions): ${chips}`);
-      expect(await sec3d.locator('[data-testid^="tpl-card-"]:not([data-testid^="tpl-card-bar-"])').first().getAttribute('data-testid') === 'tpl-card-cinematic-assembly' && await card(p, 'cinematic-assembly').locator('[data-testid^="tpl-recommended-"]').count() === 1, 'Cinematic Assembly is not the first, recommended card');
+      expect(await sec3d.locator('[data-testid^="tpl-card-"]:not([data-testid^="tpl-card-bar-"])').first().getAttribute('data-testid') === 'tpl-card-cinematic-reveal' && await card(p, 'cinematic-reveal').locator('[data-testid^="tpl-recommended-"]').count() === 1, 'Cinematic Showcase is not the first, recommended card');
       expect(await p.getByTestId('tpl-info-cinematic-reveal').count() === 1, 'the card has no details button');
       // 목적 칩은 3D 구역을 거른다 (다시 누르면 풀림)
       const total = await sec3d.locator('[data-testid^="tpl-card-"]:not([data-testid^="tpl-card-bar-"])').count();
@@ -88,22 +88,22 @@ export default {
         return shots.length;
       };
       expect(await looks('cinematic-reveal') >= 3, 'the selected card did not move (fewer than 3 different pictures)');
-      await card(p, 'cinematic-assembly').hover();
-      await p.getByTestId('tpl-card-bar-cinematic-assembly').waitFor({ timeout: 60000 });
+      await card(p, 'hero-reveal').hover();
+      await p.getByTestId('tpl-card-bar-hero-reveal').waitFor({ timeout: 60000 });
       expect(await p.locator('[data-testid^="tpl-card-bar-"]').count() === 1, 'two cards moved at once');
-      expect(await looks('cinematic-assembly') >= 3, 'the hovered card did not move (fewer than 3 different pictures)');
+      expect(await looks('hero-reveal') >= 3, 'the hovered card did not move (fewer than 3 different pictures)');
       await p.mouse.move(700, 500);
       await p.getByTestId('tpl-card-bar-cinematic-reveal').waitFor({ timeout: 10000 });
-      expect(await p.getByTestId('tpl-card-bar-cinematic-assembly').count() === 0, 'a card kept moving after the pointer left');
+      expect(await p.getByTestId('tpl-card-bar-hero-reveal').count() === 0, 'a card kept moving after the pointer left');
 
       // 4. 카드 자세히: 정보 단추 → 패널(이름 · 필요한 것 · 쓰기 단추), Esc로 닫고 정보 단추로 돌아온다
-      await p.getByTestId('tpl-info-cinematic-assembly').click();
+      await p.getByTestId('tpl-info-hero-reveal').click();
       const det = p.getByTestId('tpl-details'); await det.waitFor();
       await det.getByRole('heading', { name: 'What it needs' }).waitFor();
       expect(await det.getByTestId('tpl-details-use').isVisible(), 'the details have no use button');
       await axe(p, 'card details');
       await p.keyboard.press('Escape'); await det.waitFor({ state: 'detached' });
-      expect(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')) === 'tpl-info-cinematic-assembly', 'focus did not return to the info button');
+      expect(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')) === 'tpl-info-hero-reveal', 'focus did not return to the info button');
 
       // 5. reduced motion: 정지 그림 + 재생 단추 (자동으로 안 움직인다)
       {

@@ -48,7 +48,7 @@ describe('템플릿 바꾸기 (편집기 pick 경로: previewTemplateSwitchStyle
   it('Build Timelapse ↔ 3D 템플릿 ↔ Before & After 어느 쪽으로 가도 검증을 통과하고 사진 · 날짜가 남는다', async () => {
     const { previewTemplateSwitchStyled } = await import('../src/lib/media-scene/style');
     let s = make(6);
-    for (const slug of ['cinematic-reveal', 'before-after', 'build-timelapse', 'cinematic-assembly', 'build-timelapse'] as const) {
+    for (const slug of ['cinematic-reveal', 'before-after', 'build-timelapse', 'hero-reveal', 'build-timelapse'] as const) {
       const r = previewTemplateSwitchStyled(s, slug, { hasBuildSteps: false, model: null });
       expect(r.snapshot.templateSlug, slug).toBe(slug);
       expect(validateSnapshot(r.snapshot).ok, slug).toBe(true);

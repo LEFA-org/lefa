@@ -10,13 +10,12 @@ import type { TourOptions } from './director';
 import { storyVariantOf, type StoryOptions } from './build-story';
 import type { DirectorSpot } from './director-data';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
-import { CAS_CONFIG, CAS_SLUG } from '../media-cinematic-assembly-config';
 import { setSceneDuration, type OpResult } from './ops';
 import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
   type Box, type Clip, type MediaAspect, type MediaBackground, type ProjectDirection, type ProjectSnapshot, type Scene, type Track, type Transition,
 } from './schema';
-import { type CasChoice, SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplateBuildOptions, type TemplatePart } from './templates';
+import { SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplateBuildOptions, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { carriedDirection } from './direction-carry';
 import { effectiveAtmosphere, restoreLookMotion, setVariant, stripLookMotion, withAtmosphere } from './look-motion';
@@ -68,14 +67,14 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'satisfying-build-v2': [0],
   // Build Story (S14): 조립이 이어지는 Build 장면이 분위기 장면
   'build-story': [1],
-  // Cinematic Assembly: 조립이 이어지는 Assembly 장면이 분위기 장면 (장면 길이는 엔진이 정한다)
-  'cinematic-assembly': [1],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
   // Detail Edit (S12): 컷 길이는 엔진이 정한다 (박자 격자 — 리듬 가중치 없음)
   'detail-edit': [],
   // Instructions Promo (S13): 컷 길이는 엔진이 정한다 (조립은 일부만 — 리듬 가중치 없음)
   'instructions-promo': [],
+  // Cinematic Assembly (지운 템플릿 — 옛 프로젝트만): 조립이 이어지는 Assembly 장면이 분위기 장면
+  'cinematic-assembly': [1],
 };
 /** 템플릿이 없을 때(빈 프로젝트)의 배경 — 새 장면의 기본값 (ops createScene) */
 const BLANK_BACKGROUND: MediaBackground = 'studio_dark';
@@ -89,7 +88,7 @@ function rulesOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'direction'>, slug: S
 function styleRules(s: Pick<ProjectSnapshot, 'templateSlug'>, slug: StyleSlug | null): Rules {
   if (slug) { const c = STYLE_CONFIG.styles[slug]; return { ...c, lighting: { ...c.lighting } }; }
   return {
-    background: sourceTemplate(s.templateSlug)?.background ?? BLANK_BACKGROUND, lighting: s.templateSlug === CAS_SLUG ? { ...CAS_CONFIG.lighting } : { ...DEFAULT_LIGHTING }, text: SLOT_STYLE, // Cinematic Assembly는 자기 조명(어두운 극적 조명)이 템플릿의 기본이다 — 스타일을 빼면 돌아오는 모습
+    background: sourceTemplate(s.templateSlug)?.background ?? BLANK_BACKGROUND, lighting: { ...DEFAULT_LIGHTING }, text: SLOT_STYLE,
     camera: { orbit: 1, push: 1, elevationDeg: 0, fill: DIRECTION_CONFIG.fill.target }, moodWeight: 1, lastDissolveS: null,
   };
 }
@@ -321,7 +320,7 @@ function withStyle(d: ProjectDirection | undefined, slug: StyleSlug | null): Pro
  * 템플릿 바꾸기 (Quick · 편집기 레일의 확인 대화상자): 스타일과 정면은 남긴다. 지금 스타일을 먼저 벗기고(템플릿 모습 — 사람이 고른 배경만 남는다)
  * 템플릿을 바꾼 다음 같은 스타일을 다시 입힌다. kept · reset은 media-quick previewTemplateSwitch 그대로
  */
-export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: CasChoice & { hasBuildSteps?: boolean; model?: ModelInfo | null; /** Build Story의 선택 */ story?: Partial<StoryOptions>; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string; /** 영상 길이 설정 (칩으로 고른 것 — media-scene/length) */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
+export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTemplateSlug | 'blank', o: { hasBuildSteps?: boolean; model?: ModelInfo | null; /** Build Story의 선택 */ story?: Partial<StoryOptions>; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** Infinite Loop의 Variant */ variant?: string; /** Cinematic의 Mood (direction.atmosphere) */ atmosphere?: string; /** 영상 길이 설정 (칩으로 고른 것 — media-scene/length) */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; style: StyleSlug | null } {
   const style = styleOf(s);
   // 벗기는 순서: Feel · Mood(고른 것 · 템플릿 추천 모두) → Style. 다시 입힐 때는 Style → Mood · Feel (템플릿 개편 S2). 사람이 고른 값만 저장돼 있으니 그것만 다시 저장한다
   const mood = s.direction?.atmosphere ?? null; const feel = s.direction?.motion?.feel ?? null;
@@ -347,7 +346,7 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     if (tourLayout) dir.tourLayout = tourLayout;
     if (r.snapshot.direction?.story) dir.story = r.snapshot.direction.story; // Build Story의 선택은 새로 만든 쪽 (다른 템플릿으로 바꾸면 없다)
     // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
-    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story' || slug === 'cinematic-assembly') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
+    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
     // Build Story: Diorama에서 Classic으로 돌아오면 남는 게 없다 — 정면도 고르지 않았으면 direction을 지운다 (Classic은 처음부터 direction이 없었다)
     if (slug === 'build-story') { if (!r.snapshot.direction) delete dir.motion; if (dir.frontYawDeg == null && Object.keys(dir).every((k) => k === 'frontYawDeg')) delete snapshot.direction; }

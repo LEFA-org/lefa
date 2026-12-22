@@ -16,8 +16,8 @@ import { buildProjectFromTemplate, type MediaTemplateSlug, type PastTemplateSlug
 const RAW = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-9x16-snapshots.json.gz', import.meta.url))).toString()) as Record<string, ProjectSnapshot>;
 const FIXTURE = Object.fromEntries(Object.entries(RAW).map(([k, v]) => [k, withWorkLink(v, 'lefa.pics/r/abc123')])) as Record<string, ProjectSnapshot>;
 const KEYS = Object.keys(FIXTURE);
-/** 안전영역을 바꾸기 전에 있던 템플릿: 지금 목록(템플릿 개편의 새 템플릿 listed: 'v3'와 Cinematic Assembly는 그때 없었다 — 저장본이 없다) + 지금은 지운 Instructions Promo(Cinematic Assembly로 옮겨 감 — 옛 프로젝트는 그대로 열린다) */
-const OLD_SLUGS = [...MEDIA_TEMPLATES.filter((x) => !x.photoFirst && x.listed !== 'v3' && x.slug !== 'cinematic-assembly').map((x) => x.slug), 'instructions-promo-light'] as (MediaTemplateSlug | PastTemplateSlug)[];
+/** 안전영역을 바꾸기 전에 있던 템플릿: 지금 목록(템플릿 개편의 새 템플릿 listed: 'v3'는 그때 없었다 — 저장본이 없다) + 지금은 지운 Instructions Promo(쇼케이스로 옮겨 감 — 옛 프로젝트는 그대로 열린다) */
+const OLD_SLUGS = [...MEDIA_TEMPLATES.filter((x) => !x.photoFirst && x.listed !== 'v3').map((x) => x.slug), 'instructions-promo-light'] as (MediaTemplateSlug | PastTemplateSlug)[];
 const input = (s: ProjectSnapshot) => ({ snapshot: s, aspect: '9:16' as const, bounds: null });
 const zoneItems = (s: ProjectSnapshot) => runQualityCheck(input(s)).items.filter((i) => i.rule === 'text_safe_zone');
 const texts = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => ({ c, t })));
@@ -39,7 +39,7 @@ describe('saved 9:16 projects made before the safe zone change', () => {
   it('the fixture is the old geometry: without the migration every template has text outside the new safe zone', () => {
     // 픽스처는 통합 전 8종 (템플릿 통합 A로 지운 Satisfying Build · Technical Showcase Light의 옛 프로젝트도 — 별칭으로 열린다)
     expect(KEYS.length).toBe(8 * 2);
-    for (const slug of OLD_SLUGS) expect(KEYS).toContain(slug); // 새 템플릿(listed: 'v3' · Cinematic Assembly)은 안전영역 변경 전의 저장본이 없다
+    for (const slug of OLD_SLUGS) expect(KEYS).toContain(slug); // 새 템플릿(listed: 'v3')은 안전영역 변경 전의 저장본이 없다
     expect(KEYS).toEqual(expect.arrayContaining(['satisfying-build', 'technical-showcase-light']));
     for (const k of KEYS) expect(zoneItems(FIXTURE[k]!).length, k).toBeGreaterThan(0);
   });

@@ -33,8 +33,8 @@ const titles = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text')
 const ctx = (k: keyof typeof M) => ({ model: M[k], hasBuildSteps: true });
 
 describe('Model Tour: one template, two layouts (template merge B)', () => {
-  it('is the third card (after Cinematic Assembly and Cinematic Showcase), named Model Tour, still the hero-reveal slug; Detail Shorts and Gallery Walk are gone from the list', () => {
-    expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug)).toEqual(['cinematic-assembly', 'cinematic-reveal', 'hero-reveal', 'assembly-preview', 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']); // Cinematic Assembly가 첫 자리 (설명서 홍보 둘을 대신한다) · exploded-view부터는 템플릿 개편의 새 3D (S3 · S4) 템플릿 (플래그 뒤)
+  it('is the second card (after Cinematic Showcase), named Model Tour, still the hero-reveal slug; Detail Shorts and Gallery Walk are gone from the list', () => {
+    expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'assembly-preview', 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']); // exploded-view부터는 템플릿 개편의 새 3D (S3 · S4) 템플릿 (플래그 뒤)
     const t = findTemplate('hero-reveal')!;
     expect([t.name, t.durationS, t.scenes.length, t.director]).toEqual(['Model Tour', 18, 6, true]);
     expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);
@@ -276,7 +276,7 @@ describe('old Detail Shorts and Gallery Walk projects (aliases)', () => {
       if (old === 'detail-shorts') expect([st.layout, st.closeFirst, st.closeUps]).toEqual(['compact', true, 3]);
       else expect([st.layout, st.closeFirst, st.closeUps]).toEqual(['walk', false, 2]);
       expect(st.layoutSet).toBe(false);
-      for (const to of ['cinematic-reveal', 'cinematic-assembly', 'hero-reveal'] as const) {
+      for (const to of ['cinematic-reveal', 'assembly-preview', 'hero-reveal'] as const) {
         const r = applyTemplate(saved, to, 'keep-content', { hasBuildSteps: true, model: M[k] });
         expect(validateSnapshot(r.snapshot).ok, to).toBe(true);
         expect(titles(r.snapshot), `${old} → ${to}`).toBe(titles(build(to, k)));

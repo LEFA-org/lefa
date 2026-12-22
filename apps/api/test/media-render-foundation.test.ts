@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHECK_CONFIG, DIRECTION_CONFIG } from '../src/lib/media-direction-config';
 import { sceneArc, turntableArc } from '../src/lib/media-scene/camera-arc';
+import { showcaseShotsOf } from '../src/lib/media-scene/evaluate';
+import { followsAssembly } from '../src/lib/media-scene/showcase-follow';
 import { cameraAzimuth, lightShiftDeg } from '../src/lib/media-scene/light-follow';
 import {
   DARK_BACKGROUNDS, buildProjectFromTemplate, evaluate, floorShadowOf, isDarkBackground, fitToBox, heroAzimuth, lightRig, modelInfoOf, safeZoneRect, viewDir, sortedScenes, validateSnapshot, withSilhouette,
@@ -83,7 +85,7 @@ describe('카메라 호 (camera-arc)', () => {
   it('쇼케이스(cinematic-reveal)의 orbit 장면: 양 끝 고도는 템플릿이 정한 값, 가운데는 호만큼 높고, 거리는 호가 없을 때(템플릿 없음)와 견줘 거의 가까워지지 않고(고도가 달라 맞춤 거리가 조금 다르다) 멀리서 다가온다', () => {
     for (const [name, model] of MODELS) {
       const s = build('cinematic-reveal', model); const plain = { ...s, templateSlug: null };
-      for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset === 'orbit' && !x.animationTracks.some((a) => a.kind === 'explode'))) {
+      for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset === 'orbit' && !x.animationTracks.some((a) => a.kind === 'explode') && !(followsAssembly(s.templateSlug, x) && showcaseShotsOf(s, x, model.bounds)))) { // (부품이 있는 모델의 Build 컷은 따라가는 카메라 — test/media-showcase-follow)
         const base = sc.cameraTrack.options.elevationDeg; const f0 = sc.startFrame, f1 = sc.startFrame + sc.durationFrames - 1, mid = sc.startFrame + Math.floor(sc.durationFrames / 2);
         const a = look(s, f0, model), m = look(s, mid, model), b = look(s, f1, model);
         expect(a.el, `${name} ${sc.name} start`).toBeCloseTo(base, 0); expect(b.el, `${name} ${sc.name} end`).toBeCloseTo(base, 0);
@@ -190,7 +192,7 @@ describe('바닥 그림자 (floor)', () => {
   });
   it('evaluate(): 3D 장면의 빛에 그 장면 배경의 바닥 그림자가 실린다 (미리보기 · 내보내기가 같은 값을 뷰어에 넘긴다)', () => {
     const [, model] = MODELS[0]!;
-    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['cinematic-assembly', 'studio_light'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
+    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
       const s = build(slug, model);
       for (const f of [0, 200, 400]) { const fs = evaluate(s, f, ctx(model))!; if (fs.kind !== 'model') continue; expect(fs.lights!.floor, `${slug} ${bg}`).toEqual(floorShadowOf(fs.environment.background)); }
       expect(s.scenes[0]!.environment.background).toBe(bg);
@@ -224,7 +226,7 @@ describe('세로 구도 (fitToBox lowerBias)', () => {
   });
   it('글자가 있는 컷: 모델이 글자를 피한 자리 안에서 아래로 앉아도 안전영역을 벗어나지 않는다 (템플릿 4개 × 비율 × 모델 — 글자와의 겹침은 템플릿 매트릭스 테스트가 본다)', () => {
     // 키 큰 모델은 모델 자리를 위 · 아래로 넓혀 맞춘다 (CAM06b tallZone — 예전부터 안전영역 밖으로 나간다)라 뺀다
-    for (const [name, model] of MODELS.filter(([n]) => n !== 'tall')) for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'cinematic-assembly', 'assembly-preview', 'hero-reveal'] as const) {
+    for (const [name, model] of MODELS.filter(([n]) => n !== 'tall')) for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'assembly-preview', 'hero-reveal'] as const) {
       const s = build(slug, model, aspect, slug === 'assembly-preview' ? 22 : 20); const Z = safeZoneRect(aspect);
       for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset !== 'focus' && !x.animationTracks.length)) {
         for (const u of [0, 0.5, 1]) {

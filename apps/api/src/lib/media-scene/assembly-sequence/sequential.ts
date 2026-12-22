@@ -40,9 +40,9 @@ export type AssemblySequence = {
   parts: number;
 };
 
-type Part = { inst: ModelInstanceInfo; idx: number; pos: Vec3 | null; area: number; score: number };
-const posOf = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
-const diagOf = (b: Bounds) => Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
+export type Part = { inst: ModelInstanceInfo; idx: number; pos: Vec3 | null; area: number; score: number };
+export const posOf = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
+export const diagOf = (b: Bounds) => Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
 const areaOf = (model: ModelInfo, i: ModelInstanceInfo): number => {
   const hit = i.part != null ? /(\d+)\s*x\s*(\d+)/i.exec(model.parts?.[i.part]?.name ?? '') : null;
   return hit ? Number(hit[1]) * Number(hit[2]) : 1;
@@ -99,18 +99,18 @@ function split(total: number, weights: readonly number[], min: number): number[]
   return weights.map((w, i) => { acc += w || 1; const end = i === n - 1 ? rest : Math.round((acc / sum) * rest); const f = m + end - given; given = end; return f; });
 }
 
-type View = { yawDeg: number; elevationDeg: number };
+export type View = { yawDeg: number; elevationDeg: number };
 /** 이 구도에서 가려지지 않는 방위: 놓인 부품 상자가 부품 중심 → 카메라 선을 막는 정도 + 앞 구도에서 크게 돌아간 것 · 영웅 방위에서 먼 것에 작은 감점. 카메라가 모델 상자 안이 되는 후보는 버린다 */
-function chooseView(model: ModelInfo, focus: Part[], placed: Part[], box: Bounds, kind: 'wide' | 'follow' | 'macro', prev: View | null, heroYaw: number, fill: number, targetYaw: number): View {
+export function chooseView(model: ModelInfo, focus: Part[], placed: Part[], box: Bounds, kind: 'wide' | 'follow' | 'macro', prev: View | null, heroYaw: number, fill: number, targetYaw: number, opt: { baseElevationDeg?: number; yawStepDeg?: number; sampleBoxes?: number; occlusionWeight?: number; yawJumpPenalty?: number; yawTargetPenalty?: number } = {}): View {
   const prevYaw = prev ? prev.yawDeg : null;
-  const K = C.camera; const sphere = boundsSphere(box);
+  const K = C.camera; const sphere = boundsSphere(box); const yawStep = opt.yawStepDeg ?? K.yawStepDeg; const maxBoxes = opt.sampleBoxes ?? K.occlusion.sampleBoxes;
   const wb = worldBoxesOf(model);
   const pts = (focus.length > K.occlusion.sampleParts ? focus.filter((_, i) => i % Math.ceil(focus.length / K.occlusion.sampleParts) === 0) : focus).flatMap((p) => (p.pos ? [p.pos] : []));
-  const obstacles = (placed.length > K.occlusion.sampleBoxes ? placed.filter((_, i) => i % Math.ceil(placed.length / K.occlusion.sampleBoxes) === 0) : placed).flatMap((p) => (wb && !Number.isNaN(wb.box[p.idx * 6]!) ? [p.idx] : []));
+  const obstacles = (placed.length > maxBoxes ? placed.filter((_, i) => i % Math.ceil(placed.length / maxBoxes) === 0) : placed).flatMap((p) => (wb && !Number.isNaN(wb.box[p.idx * 6]!) ? [p.idx] : []));
   const dist = Math.max(sphere.radius * 1.6, (sphere.radius / Math.tan((C.fov * Math.PI) / 360)) / Math.max(0.2, fill) * 0.9);
-  const base = K.elevationDeg[kind]; const elevs = kind === 'wide' ? [base] : [base, base + 18, Math.max(6, base - 8)];
+  const base = opt.baseElevationDeg ?? K.elevationDeg[kind]; const elevs = kind === 'wide' ? [base] : [base, base + 18, Math.max(6, base - 8)];
   let best: { v: View; s: number } | null = null;
-  for (let yaw = 0; yaw < 360; yaw += K.yawStepDeg) for (const el of elevs) {
+  for (let yaw = 0; yaw < 360; yaw += yawStep) for (const el of elevs) {
     const a = (yaw * Math.PI) / 180, e = (el * Math.PI) / 180;
     const dir: Vec3 = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)];
     const cam: Vec3 = [sphere.center[0] + dir[0] * dist, sphere.center[1] + dir[1] * dist, sphere.center[2] + dir[2] * dist];
@@ -123,7 +123,7 @@ function chooseView(model: ModelInfo, focus: Part[], placed: Part[], box: Bounds
     }
     const dyaw = prevYaw === null ? 0 : Math.abs(((yaw - prevYaw + 540) % 360) - 180); const dhero = Math.abs(((yaw - heroYaw + 540) % 360) - 180);
     const dtar = Math.abs(((yaw - targetYaw + 540) % 360) - 180); const del = prev ? Math.abs(el - prev.elevationDeg) : 0;
-    const s = -(inside ? 100 : 0) - occ * K.occlusion.weight - dyaw * K.yawJumpPenalty - dhero * K.heroYawBias - dtar * K.yawTargetPenalty - del * K.elevJumpPenalty - Math.abs(el - base) * 0.004;
+    const s = -(inside ? 100 : 0) - occ * (opt.occlusionWeight ?? K.occlusion.weight) - dyaw * (opt.yawJumpPenalty ?? K.yawJumpPenalty) - dhero * K.heroYawBias - dtar * (opt.yawTargetPenalty ?? K.yawTargetPenalty) - del * K.elevJumpPenalty - Math.abs(el - base) * 0.004;
     if (!best || s > best.s + 1e-9) best = { v: { yawDeg: yaw, elevationDeg: el }, s };
   }
   return best!.v;
@@ -142,7 +142,7 @@ function segmentHitsBox(a: Vec3, b: Vec3, box: Float64Array, o: number): boolean
 }
 
 /** 부품들의 상자 (아는 상자가 있으면 그 합, 없으면 위치 ± 여유) — 여유 · 최소 크기는 모델 대각선의 비율 */
-function boxOf(model: ModelInfo, list: readonly Part[], diag: number, flightUp: number): Bounds {
+export function boxOf(model: ModelInfo, list: readonly Part[], diag: number, flightUp: number): Bounds {
   const wb = worldBoxesOf(model); const pad = C.camera.pad * diag; const lo: Vec3 = [Infinity, Infinity, Infinity]; const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (const p of list) {
     const o = p.idx * 6;
@@ -154,7 +154,7 @@ function boxOf(model: ModelInfo, list: readonly Part[], diag: number, flightUp: 
   for (let k = 0; k < 3; k++) { lo[k] = lo[k]! - pad; hi[k] = hi[k]! + pad + (k === 1 ? flightUp : 0); const w = hi[k]! - lo[k]!; if (w < min) { const c = (hi[k]! + lo[k]!) / 2; lo[k] = c - min / 2; hi[k] = c + min / 2; } }
   return { min: lo, max: hi };
 }
-const unionBox = (a: Bounds, b: Bounds): Bounds => ({ min: a.min.map((v, k) => Math.min(v, b.min[k]!)) as Vec3, max: a.max.map((v, k) => Math.max(v, b.max[k]!)) as Vec3 });
+export const unionBox = (a: Bounds, b: Bounds): Bounds => ({ min: a.min.map((v, k) => Math.min(v, b.min[k]!)) as Vec3, max: a.max.map((v, k) => Math.max(v, b.max[k]!)) as Vec3 });
 
 /** 조립 시퀀스 (Sequential) — 모델이 없거나 조립할 부품이 없으면 트랙 없는 빈 결과 */
 export function sequentialPlan(o: SequenceInput): AssemblySequence {

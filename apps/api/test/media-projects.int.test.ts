@@ -78,7 +78,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       const r = await create(who.a, { workId: work.aPublic, title: '  Elephant ·   Reel ' });
       expect(r).toMatchObject({ ok: true, warnings: [] });
       const p = await rowOf(r.id);
-      expect(p).toMatchObject({ ownerId: who.a.id, title: 'Elephant · Reel', status: 'draft', visibility: 'private', aspect: '9:16', durationS: 20, template: 'cinematic_assembly', sourceKind: 'work', workId: work.aPublic, modelRevisionId: rev['a-public'], revision: 1 }); // 모델이 있는 작품에서 템플릿을 고르지 않으면 Cinematic Assembly
+      expect(p).toMatchObject({ ownerId: who.a.id, title: 'Elephant · Reel', status: 'draft', visibility: 'private', aspect: '9:16', durationS: 20, template: 'cinematic_reveal', sourceKind: 'work', workId: work.aPublic, modelRevisionId: rev['a-public'], revision: 1 });
       const after = (await db.select().from(t.projects).where(o.eq(t.projects.id, work.aPublic)))[0]!;
       expect(after.updatedAt).toEqual(before.updatedAt); expect(after.currentRevisionId).toBe(before.currentRevisionId);
       // 개요 · 파일 확인: 고정한 버전의 실제 상태와 경고 (그려지지 않는 부품 3개, 조립 단계 없음)
@@ -86,19 +86,6 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       expect(d.data.project.model).toMatchObject({ revisionId: rev['a-public'], version: 1, state: 'ready', parts: 61, steps: false, unmatched: { undrawn: 3 } });
       expect(d.data.works.map((w: { id: string }) => w.id)).toEqual(expect.arrayContaining([work.aPublic, work.aPrivate]));
       expect(d.data.works.map((w: { id: string }) => w.id)).not.toContain(work.bPublic);
-    });
-
-    it('without a chosen template: a work with a 3D model starts as Cinematic Assembly, a photos-only work stays Cinematic Showcase, and a chosen template always wins', async () => {
-      const photos = await create(who.a, { workId: work.aPhotosOnly });
-      expect(photos).toMatchObject({ ok: true });
-      expect(await rowOf(photos.id)).toMatchObject({ template: 'cinematic_reveal', modelRevisionId: null });
-      const asked = await create(who.a, { workId: work.aPublic, template: 'cinematic_reveal' });
-      expect(await rowOf(asked.id)).toMatchObject({ template: 'cinematic_reveal' });
-      const modelled = await create(who.a, { workId: work.aPublic });
-      expect(await rowOf(modelled.id)).toMatchObject({ template: 'cinematic_assembly' });
-      // 옛 클라이언트가 보내는 목적(instructions)도 Cinematic Assembly로
-      const legacy = await create(who.a, { workId: work.aPublic, purpose: 'instructions' });
-      expect(await rowOf(legacy.id)).toMatchObject({ template: 'cinematic_assembly' });
     });
 
     it('refuses a work I don’t own, even a public one', async () => {
@@ -291,7 +278,7 @@ describe.skipIf(!url)('media lab v2 projects', () => {
       const { STILL_SECONDS } = await import('../src/lib/media-project-config');
       // 종류가 없으면 video (옛 클라이언트), 모르는 종류는 거절
       const v = await create(who.a, { workId: work.aPublic });
-      expect(await rowOf(v.id)).toMatchObject({ kind: 'video', durationS: 20, template: 'cinematic_assembly', mode: 'quick' });
+      expect(await rowOf(v.id)).toMatchObject({ kind: 'video', durationS: 20, template: 'cinematic_reveal', mode: 'quick' });
       expect(await create(who.a, { workId: work.aPublic, kind: 'carousel' })).toMatchObject({ code: 'BAD_INPUT' });
       // 이미지: 길이를 보내지 않는다 · 보내도 쓰지 않는다 · 템플릿은 blank · 편집기는 Quick · 모델이 담긴다
       const r = await create(who.a, { workId: work.aPublic, kind: 'image', aspect: '4:5', duration: undefined, template: 'hero_reveal', title: 'Elephant · Image' });

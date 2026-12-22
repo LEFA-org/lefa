@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { afterSave, setWork } from '../src/lib/media-quick';
-import { CAS_CONFIG } from '../src/lib/media-cinematic-assembly-config';
 import { applyTemplate, commit, createHistory, type ProjectSnapshot } from '../src/lib/media-scene';
 
 const url = process.env.DATABASE_URL_TEST;
@@ -75,13 +74,6 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       expect(s.scenes[1]!.animationTracks[0]!.order).toBe('build-step');
     });
 
-    it('a project made without a template from a work with a 3D model opens as Cinematic Assembly (Hook · Assembly · Reveal, length decided by the model)', async () => {
-      const { id } = await create(who.a, '');
-      const s = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
-      expect(s.templateSlug).toBe('cinematic-assembly');
-      expect(s.scenes.map((x) => x.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
-      expect(s.work).toMatchObject({ title: `Steam Elephant ${stamp}`, creator: 'MQ a', partCount: 812 });
-    });
 
     it('the one editor (/edit, D5 Template · Fine-tune) reads the same snapshot, files and style hints as Quick, plus the top bar state; others get 404', async () => {
       const { id } = await create(who.a);
@@ -100,15 +92,15 @@ describe.skipIf(!url)('media lab v2 quick create', () => {
       const edited = setWork(s, { title: 'My own title' }); if (!edited.ok) throw new Error('setWork');
       let r = await save(id, edited.snapshot, d.revision);
       expect(r.data).toEqual({ ok: true, revision: 2 });
-      const switched = applyTemplate(edited.snapshot, 'cinematic-assembly', 'keep-content').snapshot;
+      const switched = applyTemplate(edited.snapshot, 'exploded-view', 'keep-content').snapshot;
       r = await save(id, switched, 2);
       expect(r.data).toEqual({ ok: true, revision: 3 });
       d = (await load(id, who.a)).data; s = d.snapshot;
       expect(d.revision).toBe(3);
-      expect(s.templateSlug).toBe('cinematic-assembly');
+      expect(s.templateSlug).toBe('exploded-view');
       expect(s.work.title).toBe('My own title');
-      expect(s.scenes.map((x) => x.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
-      expect(s.scenes[0]!.environment.background).toBe(CAS_CONFIG.background);
+      expect(s.scenes.map((x) => x.name)).not.toEqual(edited.snapshot.scenes.map((x) => x.name)); // 장면이 새 템플릿 것으로 바뀌었다
+      expect(s.scenes[0]!.environment.background).toBe(switched.scenes[0]!.environment.background); // 저장 · 다시 열기 뒤에도 새 템플릿의 배경 그대로
       // 개요의 revision도 같이 오른다 (이름 바꾸기와 같은 열)
       expect((await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, id)))[0]!.revision).toBe(3);
     });

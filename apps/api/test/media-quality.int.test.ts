@@ -42,7 +42,6 @@ describe.skipIf(!url)('media lab quality check', () => {
       packageKey: `packages/${p!.id}/1`, partCount: 61, capabilities: { view3d: true, partSelection: true, poses: false, steps: false } }).returning();
     await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));
     workId = p!.id;
-    // 길이 · 장면 점검을 이 시험이 아는 Cinematic Showcase로 고정한다 — 새 기본(Cinematic Assembly)의 점검은 아래 따로
     mp = (await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId: p!.id, aspect: '9:16', duration: 20, template: 'cinematic_reveal', title: `Quality ${stamp}` }], who.a)).data.id;
   });
   afterEach(() => { vi.unstubAllEnvs(); });
@@ -64,18 +63,6 @@ describe.skipIf(!url)('media lab quality check', () => {
     const after = (await db.select().from(t.mediaProjects).where(o.eq(t.mediaProjects.id, mp)))[0]!;
     expect(after.revision).toBe(before.revision);
     expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
-  });
-
-  it('the default project for a 3D model (Cinematic Assembly) also scores 100 with nothing to rework; its rhythm check is skipped on purpose', async () => {
-    const keep = mp;
-    try {
-      const made = await rpc('media-projects', 'createMediaProject', [{ source: 'work', workId, aspect: '9:16', duration: 20, title: `Quality default ${stamp}` }], who.a);
-      mp = made.data.id;
-      const q = (await load(who.a)).data;
-      expect((q.snapshot as { templateSlug: string }).templateSlug).toBe('cinematic-assembly');
-      expect(q.quality).toMatchObject({ score: { total: 100 }, items: [], checked: expect.arrayContaining(['text_size', 'ending']) });
-      expect(q.quality.checked).not.toContain('rhythm'); // 길이가 모델 따라 정해지고 장면 리듬이 Hook · Assembly · Reveal로 정해진 템플릿 (checks.skip)
-    } finally { mp = keep; }
   });
 
   it('a broken project lists the items, still starts an export as before, and the saved fixes clear them', async () => {

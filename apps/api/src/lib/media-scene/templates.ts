@@ -19,8 +19,6 @@ import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes,
 import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD, templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '../media-cinematic-config';
 import { instructionsCta, instructionsFactsOf, instructionsScenes, type InstructionsRole } from './instructions';
 import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_SLUG } from '../media-instructions-config';
-import { CAS_CONFIG, CAS_SLUG, isCasCameraLevel, isCasSpotlightLevel } from '../media-cinematic-assembly-config';
-import { cinematicAssemblyScenes } from './cinematic-assembly';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -55,7 +53,7 @@ export { linkBox, linkNeededLines } from './text-home';
 /** 지금 템플릿 (목록 · 공개 화면). 디렉터 레시피 중 detail-shorts · gallery-walk는 지운 것 (템플릿 통합 B — 모델 투어의 배치 · 첫 컷) */
 export type MediaTemplateSlug = TemplateRegistrySlug;
 // 등록부(template-registry)가 옛 4종 · 디렉터 레시피 · 사진 템플릿을 모두 담는다 — 하나라도 빠지면 컴파일 오류 (새 템플릿은 등록부에 한 줄)
-const _registryCoversKnown: ('cinematic-reveal' | 'cinematic-assembly' | Exclude<DirectorRecipe, RetiredTemplateSlug> | PhotoTemplateSlug) extends TemplateRegistrySlug ? true : never = true; void _registryCoversKnown;
+const _registryCoversKnown: ('cinematic-reveal' | Exclude<DirectorRecipe, RetiredTemplateSlug> | PhotoTemplateSlug) extends TemplateRegistrySlug ? true : never = true; void _registryCoversKnown;
 import type { TemplateRegistrySlug } from './template-registry';
 import type { QualityRule } from './quality';
 import type { AtmosphereSlug, FeelSlug } from '../media-template-v3-config';
@@ -119,24 +117,6 @@ const BUILD_STEPS_NEED = { kind: 'build-steps', label: 'Build steps in the file'
 const WORK_NEED = { kind: 'work-info', label: 'Your work name and creator name', optional: true, note: 'Filled in for you. Change them any time.' } as const;
 
 export const MEDIA_TEMPLATES: MediaTemplate[] = [
-  {
-    // Cinematic Assembly (목록 맨 앞 · 새 3D 모델 프로젝트의 기본): 부품이 하나씩 나타나 결합하는 조립 광고. 예전 Instructions Promo 둘(instructions-promo-light · instructions-promo)을 대신한다 — 옛 slug는 이 템플릿으로 옮겨 열린다.
-    // 장면은 media-scene/cinematic-assembly (Hook · Assembly · Reveal) — 여기 장면 목록은 카드 · 공개 화면용 요약이고 길이는 모델이 정한다 (자동 · 목표 길이 · 모든 부품 개별).
-    // 개편 플래그(MEDIA_TEMPLATES_V3)와 상관없이 목록에 나오고 열린다 (listed 없음 = 항상). 효과음은 기본 꺼짐 — 주인 결정(2026-12-18): 켜는 템플릿은 Cinematic · Satisfying Build · Exploded View뿐
-    slug: CAS_SLUG, name: 'Cinematic Assembly', tagline: 'Parts appear, light up and snap together.', modelInfo: true, checks: { skip: ['rhythm'] },
-    description: 'Opens on a close-up of the finished model, then each part appears, lights up and snaps into place while the camera follows the build, and ends on a slow reveal with your name. The order comes from your build steps when the file has them.',
-    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: CAS_CONFIG.seconds.card, background: CAS_CONFIG.background,
-    scenes: [
-      { name: 'Hook', seconds: CAS_CONFIG.seconds.hook, summary: 'A close-up of one detail of the finished model.' },
-      { name: 'Assembly', seconds: Math.round((CAS_CONFIG.seconds.card - CAS_CONFIG.seconds.hook - CAS_CONFIG.seconds.reveal) * 10) / 10, summary: 'Parts appear one by one and snap together while the camera follows.' },
-      { name: 'Reveal', seconds: CAS_CONFIG.seconds.reveal, summary: 'The camera pulls back to the finished model with your name.' },
-    ],
-    needs: [
-      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t make this video.' },
-      { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'With steps, parts follow the real build order. Without them, parts are shown from the bottom up, which is a guess and not the real order.' },
-      WORK_NEED, MUSIC_NEED,
-    ],
-  },
   {
     // Cinematic Showcase (템플릿 통합 S2): 예전 Cinematic Reveal + Satisfying Build. slug는 그대로 — 새 프로젝트의 기본이고 저장값 · 테스트가 이 slug를 쓴다
     slug: 'cinematic-reveal', name: 'Cinematic Showcase', tagline: 'Open, build, reveal.',
@@ -380,7 +360,8 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
 ];
 
 /** 다시 만들 수 있는 옛 템플릿: 지운 것 + 같은 slug의 옛 모습 */
-export type PastTemplateSlug = RetiredTemplateSlug | 'cinematic-reveal-v1';
+/** (cinematic-assembly는 장면 엔진까지 지웠다 — 옛 프로젝트는 쇼케이스로 열리고 옛 글자를 알아보지는 않는다. 정의가 없다) */
+export type PastTemplateSlug = Exclude<RetiredTemplateSlug, 'cinematic-assembly'> | 'cinematic-reveal-v1';
 type PastSlug = PastTemplateSlug;
 /**
  * 옛 템플릿 (템플릿 통합 A): 목록 · 공개 화면에는 없다. 옛 프로젝트의 글자가 옛 템플릿이 둔 그대로인지 알아보려고(applyTemplate의 was) 그때처럼 다시 만들 때만 쓴다
@@ -506,11 +487,13 @@ const RETIRED_TEMPLATES: (Omit<MediaTemplate, 'slug'> & { slug: PastSlug })[] = 
     ],
   },
 ];
+/** 정의를 남기지 않고 지운 템플릿의 옛 이름 (retiredTemplateOf의 안내용) */
+const REMOVED_NAMES = { 'cinematic-assembly': 'Cinematic Assembly' } as const;
 /** 지운 템플릿이면 그 옛 이름과 옮겨 간 템플릿 (옛 프로젝트 안내 — 한 번만 보인다). 아니면 null */
 export function retiredTemplateOf(slug: string | null | undefined): { slug: RetiredTemplateSlug; name: string; to: MediaTemplateSlug; removed: boolean } | null {
   const s = slug ?? ''; if (!isRetired(s)) return null;
   // Technical Showcase Light는 합친 것이 아니라 지운 것 (설계 TPL06 — "That template was removed"). Detail Shorts · Gallery Walk는 모델 투어에 합쳤다 (B)
-  return { slug: s, name: RETIRED_TEMPLATES.find((t) => t.slug === s)!.name, to: TEMPLATE_ALIASES[s], removed: s === 'technical-showcase-light' };
+  return { slug: s, name: RETIRED_TEMPLATES.find((t) => t.slug === s)?.name ?? REMOVED_NAMES[s as 'cinematic-assembly'], to: TEMPLATE_ALIASES[s], removed: s === 'technical-showcase-light' };
 }
 /** 같은 slug의 옛 모습 (그때 만든 글자도 템플릿 글자로 알아본다 — applyTemplate) */
 const PAST_VERSIONS: Partial<Record<string, PastSlug[]>> = { 'cinematic-reveal': ['cinematic-reveal-v1'] };
@@ -590,12 +573,6 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   'detail-edit': [
     ...[0, 1, 2, 3, 4].map((i): ScenePlan => ({ preset: 'orbit', camera: { elevationDeg: 10 + i }, transition: CUT, texts: i === 4 ? [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.2, to: 1 }] : [] })),
     { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [] },
-  ],
-  // Cinematic Assembly: 장면은 모델이 있을 때 ./cinematic-assembly가 만든다 (셋). 이 줄은 모델 없이(사진만) 열었을 때 이어 가는 자리 (갤러리가 사진 프로젝트에는 이 템플릿을 뺀다)
-  'cinematic-assembly': [
-    { preset: 'orbit', camera: { elevationDeg: 14 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
-    { preset: 'orbit', camera: { elevationDeg: 20 }, transition: CUT, texts: [] },
-    { preset: 'orbit', final: true, camera: { elevationDeg: 14 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
   ],
   // Instructions Promo (S13): 장면은 모델이 있을 때 ./instructions가 만든다. 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 여섯 구간 자리
   'instructions-promo': [
@@ -745,7 +722,7 @@ export type TemplateBuildOptions = {
   durationS?: number;
   /**
    * 영상 길이 설정 (Auto · Target — media-length-config). 템플릿이 자기 Auto 산식을 가졌으면 auto는 모델 · 단계 수로 길이를 정하고 target은 seconds에 맞추며 fullBuild면 모든 부품을 개별로.
-   * Cinematic Assembly도 산식이 있다 (AUTO_FORMULA_TEMPLATES): auto = 모델의 조립 단위 수 · 중요도 분포가 정한다, target = 구성(그룹 · 구도 · 개별 부품 수)으로 그 초에 정확히, fullBuild = 모든 부품을 개별로 (SCENE_LIMITS.maxTotalSeconds를 넘으면 뒤쪽을 묶는다).
+   * 지금은 산식을 가진 템플릿이 없다 (AUTO_FORMULA_TEMPLATES가 비었다 — Cinematic Assembly를 지웠다). 조립 템플릿(P1)이 산식을 더하면 auto = 모델의 조립 단위 수 · 중요도가 정하고, target = 구성(그룹 · 구도 · 개별 부품 수)으로 그 초에 맞춘다.
    * 산식이 없는 템플릿은 auto = 템플릿의 고정 길이 그대로, target = 만든 뒤 setLength(장면을 비례해 늘이고 줄인다)로 seconds에 맞춘다. 스냅샷의 length 필드에 남는다. 없으면 지금처럼
    */
   length?: { mode: 'auto' | 'target'; seconds?: number; fullBuild?: boolean };
@@ -779,8 +756,6 @@ export type TemplateBuildOptions = {
   variant?: string;
   /** Build Story의 선택 (단계 표시 · 이전 부품 반투명 · 서브모델 완성에서 멈춤 — 사람이 켠 것). direction.story에 남는다 */
   story?: Partial<StoryOptions>;
-  /** Cinematic Assembly의 Make it yours (사람이 고른 값): 하이라이트 세기 · 카메라 거리. direction.motion에 남는다 */
-  spotlight?: string; cameraLevel?: string;
   /** Feel (calm · balanced · bold — 사람이 고른 값, 없으면 템플릿 기본). 지금은 Satisfying Build만 읽는다 (조립 트랙의 곡선 · 호 · 속도 편차 · 동시 부품 수). direction.motion.feel에 남는다 */
   feel?: string;
   /** Mood (direction.atmosphere — 사람이 고른 값만 넘긴다): Cinematic은 midnight · pure · motorsport (모르는 값은 기본 Midnight). 배경 · 빛 · 후처리 · 카메라 속도를 정한다 */
@@ -1000,17 +975,6 @@ function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: Templat
     const endTexts: TextPlan[] = [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'custom', content: 'cta', slot: 'title', from: 0.1, to: 1 }];
     instructionsScenes({ fps, totalFrames: secondsToFrames(totalS, fps), aspect: o.aspect, background: bg, modelId: modelId!, model: o.model ?? null, seed, coverId: stills[0] ?? null, facts: showsFacts, frontYawDeg: o.frontYawDeg ?? null })
       .forEach(({ scene, role }) => plans.push({ scene, texts: role === 'closing' ? endTexts : factsTexts(role) }));
-  } else if (slug === CAS_SLUG && modelId) {
-    // Cinematic Assembly: 장면 셋 (Hook · Assembly · Reveal) — 길이는 모델이 정한다 (o.length: 자동 · 목표 길이 · 모든 부품 개별 — 프로젝트의 지금 길이를 따르지 않는다). 글자는 마지막(엔딩 카드)의 작품 이름 · 만든 이 · 부품 수뿐.
-    // 조립 시퀀스(assembly-sequence/sequential)가 부품 순서 · 박자 · 하이라이트 · 카메라 구도를 짠다. 순서가 실제 단계가 아니면 (공간 추정) notes에 남겨 화면이 "실제 순서가 아니에요"로 보인다
-    const built = cinematicAssemblyScenes({ fps, aspect: o.aspect, modelId: modelId!, model: o.model ?? null, frontYawDeg: o.frontYawDeg ?? null, seed, ...(o.length ? { length: o.length } : {}),
-      ...(isCasSpotlightLevel(o.spotlight) ? { spotlight: o.spotlight } : {}), ...(isCasCameraLevel(o.cameraLevel) ? { camera: o.cameraLevel } : {}) });
-    bg = CAS_CONFIG.background;
-    if (o.model && built.sequence.source !== 'build-step') notes.add('visual-only-assembly');
-    built.scenes.forEach((scene, i, all) => plans.push({ scene, texts: i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.35, to: 1 }] : [] })); // 글자는 엔딩 카드(Reveal)에만 — Hook은 모델에 바싹 다가가는 컷이라 글자가 모델 위에 놓인다
-    // 저장은 사람이 고른 값만 (기본은 적지 않는다 — 예전 스냅샷과 같은 모양)
-    const motion = { ...(isCasSpotlightLevel(o.spotlight) && o.spotlight !== 'normal' ? { spotlight: o.spotlight } : {}), ...(isCasCameraLevel(o.cameraLevel) && o.cameraLevel !== 'normal' ? { camera: o.cameraLevel } : {}) };
-    if (Object.keys(motion).length) direction = { frontYawDeg: o.frontYawDeg ?? null, motion };
   } else if (slug === 'exploded-view' && modelId) {
     // Exploded View (S3): 장면 셋 (Whole · Pull apart · Ending) — 글자는 작품 이름 한 줄(+ 만든 이)뿐이고 마지막은 엔딩 카드. 카메라는 글자가 놓인 뒤 아래에서 굳힌다 (모델 정보가 있을 때)
     const total = secondsToFrames(totalS, fps);
@@ -1160,7 +1124,7 @@ function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: Templat
   // 기본(단계가 있으면 켬)과 다르게 고른 것만 남긴다 (기본은 적지 않는다 — 예전 스냅샷과 같은 모양. 그 밖은 장면이 말한다: buildFirstOf)
   if (!t.director && o.buildFirst !== undefined && o.buildFirst !== !!o.hasBuildSteps && modelId && assemblySceneOf(slug) !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, buildFirst: o.buildFirst };
   // Cinematic: Mood의 후처리 기본값(비네트 · 그레인)을 구워 둔다 — 사람이 켠 값과 구별하려고 Mood의 기본값 그대로면 템플릿을 바꿀 때 따라가지 않는다 (applyTemplate)
-  const post = slug === 'cinematic' && modelId ? cinematicPost(o.atmosphere) : slug === STORY_SLUG && modelId && storyVariantFrom(o.variant) === 'diorama' ? dioramaPost() : slug === CAS_SLUG && modelId ? { ...CAS_CONFIG.post } : null; // Diorama도 가장자리 비네트를 구워 둔다
+  const post = slug === 'cinematic' && modelId ? cinematicPost(o.atmosphere) : slug === STORY_SLUG && modelId && storyVariantFrom(o.variant) === 'diorama' ? dioramaPost() : null; // Diorama도 가장자리 비네트를 구워 둔다
   let built: ProjectSnapshot = { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}), ...(post ? { post } : {}) };
   // Exploded View: 글자까지 놓인 스냅샷에서 카메라를 굳힌다 (Whole의 끝 · Ending의 처음 자세에 이어지고, 검사 구간에서 부품 사이로 다가간다)
   if (slug === 'exploded-view' && o.model) built = withExplodedCamera(built, o.model, modelId!);
@@ -1179,9 +1143,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 글자의 템플릿 글자색(흰색 · 검정)은 글자가 시작하는 장면의 배경에 맞춘다 (Quick Create 배경과 같은 규칙).
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
-/** Cinematic Assembly의 사람이 고른 값 (하이라이트 세기 · 카메라 거리) — 템플릿을 다시 만드는 함수들이 그대로 넘긴다. 길이는 TemplateBuildOptions.length 하나다 */
-export type CasChoice = { spotlight?: string; cameraLevel?: string };
-export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: CasChoice & { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; /** Build Story의 선택 (사람이 켠 것 전부 — 이번에 넘기면 옛 선택을 덮는다) */ story?: Partial<StoryOptions>; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** 영상 길이 설정 — 사람이 칩으로 고른 것 (auto = 새 프로젝트를 길이 없이 만들 때의 처음 길이(템플릿이 따로 가진 길이, 없으면 20초)로 다시, target = 그 초로). 없으면 지금 길이를 이어 가고 snapshot.length도 그대로 */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
+export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; /** Build Story의 선택 (사람이 켠 것 전부 — 이번에 넘기면 옛 선택을 덮는다) */ story?: Partial<StoryOptions>; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** 영상 길이 설정 — 사람이 칩으로 고른 것 (auto = 새 프로젝트를 길이 없이 만들 때의 처음 길이(템플릿이 따로 가진 길이, 없으면 20초)로 다시, target = 그 초로). 없으면 지금 길이를 이어 가고 snapshot.length도 그대로 */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
   void mode;
   const usedModel = existing.scenes.find((s) => s.kind === 'model' && s.assetRefs[0])?.assetRefs[0];
   const model = usedModel ?? existing.assets.find((a) => a.kind === 'model')?.id;
@@ -1211,15 +1173,11 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     ...(existing.direction?.motion?.variant ? { variant: existing.direction.motion.variant } : {}),
     // 사람이 고른 Feel도 따라간다 (Satisfying Build가 읽는다)
     ...(existing.direction?.motion?.feel ? { feel: existing.direction.motion.feel } : {}),
-    // Cinematic Assembly의 선택 (하이라이트 세기 · 카메라 거리)도 같다
-    ...(existing.direction?.motion?.spotlight ? { spotlight: existing.direction.motion.spotlight } : {}), ...(existing.direction?.motion?.camera ? { cameraLevel: existing.direction.motion.camera } : {}),
     // Build Story의 선택(단계 표시 · 반투명 · 멈춤)은 같은 템플릿을 다시 만들 때 남는다 (이번에 넘긴 값이 먼저)
     ...(existing.direction?.story ? { story: existing.direction.story } : {}), ...o,
     // 템플릿이 자기 길이 산식을 가졌으면 읽는다 (Manual은 산식이 아니라 지금 장면 길이를 그대로 둔다)
     ...(carriedLen && carriedLen.mode !== 'manual' ? { length: carriedLen as NonNullable<TemplateBuildOptions['length']> } : { length: undefined }),
   };
-  // Cinematic Assembly는 길이를 모델이 정한다. 사람이 장면 길이를 손으로 맞춘(Manual) 프로젝트는 지금 길이를 잃지 않게 목표 길이로 넘긴다 (length가 없는 옛 프로젝트는 다른 템플릿과 같이 새 템플릿의 길이를 따른다)
-  if (!input.length && slug === CAS_SLUG && existing.length?.mode === 'manual') input.length = { mode: 'target', seconds: Math.round(nowS) };
   if (!input.length) delete input.length;
   // Cinematic: 사람이 고른 Mood(direction.atmosphere — 다른 템플릿에서 고른 것도 이어 간다)는 새로 만들 때 따른다 (이번에 넘긴 값이 먼저)
   if (slug === 'cinematic' && o.atmosphere === undefined && existing.direction?.atmosphere !== undefined) input.atmosphere = existing.direction.atmosphere;
@@ -1295,7 +1253,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || slug === STORY_SLUG || slug === DETAIL_SLUG || slug === CAS_SLUG || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
+  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || slug === STORY_SLUG || slug === DETAIL_SLUG || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
   // 루프: 음악은 루프 길이로 자르고 끝에서 줄이지 않는다 (이음새가 들리지 않게 — loop.fitLoopMusic)
   if (slug === 'infinite-loop') snapshot = { ...snapshot, tracks: fitLoopMusic(snapshot.tracks, snapshot.durationFrames) };
   // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)
@@ -1340,7 +1298,7 @@ function keepEndingLine(tracks: Track[], built: ProjectSnapshot): Track[] {
 }
 
 /**
- * Size 같은 "보이기" 글자(setShown)는 마지막 장면의 15%부터 끝까지에 놓인다. 템플릿을 바꿔 길이 · 마지막 장면이 달라지면(Cinematic Assembly는 모델이 길이를 정한다)
+ * Size 같은 "보이기" 글자(setShown)는 마지막 장면의 15%부터 끝까지에 놓인다. 템플릿을 바꿔 길이 · 마지막 장면이 달라지면(길이를 모델이 정하는 템플릿 — 산식 템플릿)
  * 옛 때에 남아 가운데 장면에 걸리지 않게 새 마지막 장면의 같은 자리로 옮긴다. 옛 끝 · 시작 때가 정확히 그 모양인 글자만 (사람이 옮기거나 다듬은 것은 그대로)
  */
 function retimeShownEnding(tracks: Track[], existing: ProjectSnapshot, built: ProjectSnapshot): Track[] {
@@ -1440,18 +1398,15 @@ function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<
   const tourLayout = existing.direction?.tourLayout;
   if (tourLayout && built.templateSlug === 'hero-reveal') mine.tourLayout = tourLayout;
   // 루프의 Variant는 새로 만든 쪽이 정한다 (Orbit = 적지 않음) — 옛 Variant 이름을 그대로 이어 붙이지 않는다. 사람이 고른 Feel은 남는다
-  if (built.templateSlug === 'infinite-loop' || built.templateSlug === BUILD_SLUG || built.templateSlug === STORY_SLUG || built.templateSlug === CAS_SLUG) {
+  if (built.templateSlug === 'infinite-loop' || built.templateSlug === BUILD_SLUG || built.templateSlug === STORY_SLUG) {
     const { variant: _v, ...feel } = mine.motion ?? {}; void _v;
     const motion = { ...feel, ...(built.direction?.motion?.variant ? { variant: built.direction.motion.variant } : {}) };
     if (Object.keys(motion).length) mine.motion = motion; else delete mine.motion;
   }
-  // Cinematic Assembly의 선택(하이라이트 세기 · 카메라 거리)은 새로 만든 쪽이 말한다 — 기본으로 돌리면 적지 않고, 다른 템플릿으로 바꾸면 지운다
-  if (mine.motion && (mine.motion.spotlight !== undefined || mine.motion.camera !== undefined)) {
-    const { spotlight: _s, camera: _c, ...rest } = mine.motion; void _s; void _c;
-    const motion = { ...rest, ...(built.templateSlug === CAS_SLUG ? { ...(built.direction?.motion?.spotlight ? { spotlight: built.direction.motion.spotlight } : {}), ...(built.direction?.motion?.camera ? { camera: built.direction.motion.camera } : {}) } : {}) };
-    if (Object.keys(motion).length) mine.motion = motion; else delete mine.motion;
-  } else if (built.templateSlug === CAS_SLUG && built.direction?.motion && (built.direction.motion.spotlight || built.direction.motion.camera)) {
-    mine.motion = { ...(mine.motion ?? {}), ...(built.direction.motion.spotlight ? { spotlight: built.direction.motion.spotlight } : {}), ...(built.direction.motion.camera ? { camera: built.direction.motion.camera } : {}) };
+  // 지운 Cinematic Assembly가 저장해 둔 선택(motion.spotlight · camera)은 지금 어느 템플릿도 읽지 않는다 — 템플릿을 바꾸면 남기지 않는다
+  if (mine.motion && ('spotlight' in mine.motion || 'camera' in mine.motion)) {
+    const { spotlight: _s, camera: _c, ...rest } = mine.motion as typeof mine.motion & { spotlight?: unknown; camera?: unknown }; void _s; void _c;
+    if (Object.keys(rest).length) mine.motion = rest; else delete mine.motion;
   }
   // Build Story의 선택은 새로 만든 쪽이 말한다 (다른 템플릿으로 바꾸면 지운다)
   if (built.direction?.story) mine.story = built.direction.story;

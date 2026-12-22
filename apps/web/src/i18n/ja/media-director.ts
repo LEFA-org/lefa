@@ -12,6 +12,7 @@ export const mediaDirector: Catalog = {
   'Three quick close-ups of the details that stand out, then the whole model with its part count, and an ending with your name. Made for short vertical videos.':
     '目立つディテールを3か所テンポよく近くで見せ、パーツ数と一緒にモデル全体を見せてから、あなたの名前で終わります。短い縦長の動画向けです。',
   'Gallery Walk': 'ギャラリー巡り',
+  'Cinematic Assembly': 'シネマティック組み立て', // 削除したテンプレート — 古いプロジェクトの案内にだけ使う
   'Front, sides and details of a building.': '建物の正面、側面、ディテールを順に見せます。',
   'For buildings and dioramas: the whole silhouette, the front and its size, a main area, the far side, a close detail and a wide view, then the work name and your name.':
     '建物やジオラマ向けです。全体のシルエットから始めて、正面とサイズ、主な部分、反対側を順に見せ、ディテールに寄ってから引いて全景を映し、作品名とあなたの名前で終わります。',

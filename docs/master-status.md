@@ -369,7 +369,7 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 
 | 항목 | 상태 | 내용 |
 |---|---|---|
-| 이름 | Retired | "Instructions Promo Light" → "Instructions Promo"(slug `instructions-promo-light` 그대로), 카드 한 줄 "Cover, facts, instructions link", 마지막 장면 "Get the instructions". **Cinematic Assembly로 대체했다**(아래 새 절) — 이 템플릿과 S13의 Instructions Teaser(`instructions-promo`)는 갤러리 · 공개 화면 · 등록부에서 빠졌고, 옛 주소 · 저장된 프로젝트 · API의 옛 slug는 별칭(`TEMPLATE_ALIASES`)으로 `cinematic-assembly`로 열린다(옛 프로젝트는 저장된 장면 그대로). 끝 글(Closing line)과 "Add my instructions link"는 템플릿과 상관없이 엔딩이 있는 모든 템플릿의 기능이라 그대로다 |
+| 이름 | Retired | "Instructions Promo Light" → "Instructions Promo"(slug `instructions-promo-light` 그대로), 카드 한 줄 "Cover, facts, instructions link", 마지막 장면 "Get the instructions". **Cinematic Assembly로 대체했다가 Cinematic Assembly도 2026-12-22에 지웠다 — 옛 slug는 쇼케이스로 열린다**(아래 절) — 이 템플릿과 S13의 Instructions Teaser(`instructions-promo`)는 갤러리 · 공개 화면 · 등록부에서 빠졌고, 옛 주소 · 저장된 프로젝트 · API의 옛 slug는 별칭(`TEMPLATE_ALIASES`)으로 `cinematic-assembly`로 열린다(옛 프로젝트는 저장된 장면 그대로). 끝 글(Closing line)과 "Add my instructions link"는 템플릿과 상관없이 엔딩이 있는 모든 템플릿의 기능이라 그대로다 |
 | 끝 글 = 보통 글 항목 | Done | Words › Closing line이 접히지 않는 목록 항목(이름 · `n / 80` · 스위치 · 칸). 스위치를 끄면 미리보기에서 지운 것과 같다(`setEndingLineShown` = `removeText`) |
 | Add my instructions link | Done | 칸에 "Instructions: <작품 주소>"(work.link — 공개한 내 작품만, 호스트는 설정). 쓴 글이 있으면 뒤에 붙인다. "Link added" + Remove the link. 비공개 · 샘플 · 올린 모델 · 사진만은 꺼지고 까닭. 새 저장값 없음(장면 JSON의 글자 하나) |
 | 미리보기에서 고치기 | Done | 끝 글을 누르면 도구 줄에 이름 · 고치기(Words 칸으로) · 위로 · 아래로(한 줄씩) · 원래 자리로 · 지우기. 폰은 Words 시트의 "This line in the video" 위로 · 아래로 · 지우기 |
@@ -409,19 +409,14 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 자동 줄이기 | 안 함 | 영상에 사람 목소리가 없어 줄일 대상이 없다(설계 §3). 음성 해설이 생길 때 같이 설계 |
 | 남은 것 | Human | 글자 · 요소 키프레임과 조립 속도 곡선(2차, 설계 없음) · 단축키 시트에 새 키 · 새 효과 이름과 개수 · 파형 저장 여부(큰 파일이 느릴 때) |
 
-## Media Lab Cinematic Assembly (2026-12-21) — 브랜치 `cinematic-assembly` (주인의 큰 Media Lab 스펙 P0, 아직 배포 안 함)
+## Media Lab Cinematic Assembly — 제거됨 (2026-12-22) — 브랜치 `cas-remove`
 
 | 항목 | 상태 | 내용 |
 |---|---|---|
-| 새 템플릿 | Done | slug `cinematic-assembly`(열 값 `cinematic_assembly`), 카드 이름 "Cinematic Assembly", 한 줄 "Parts appear, light up and snap together.". 갤러리 · 공개 화면 · 등록부의 **맨 앞**이고 V3 플래그와 상관없이 보인다. 3D 모델이 있는 새 프로젝트의 기본 템플릿(`DEFAULT_MODEL_TEMPLATE` — 작품 · 올린 모델 · 샘플). 사진만인 프로젝트는 그대로 Cinematic Showcase. 순서: Cinematic Assembly · Cinematic Showcase · Model Tour · Assembly Preview · (V3) Exploded View · Infinite Loop · Satisfying Build · Build Story · Cinematic · Detail Edit |
-| 대체한 것 | Done | Instructions Promo(`instructions-promo-light`, 1:1 · 20초 · warm paper)와 Instructions Teaser(`instructions-promo`, 15초, V3)를 지웠다. 옛 slug · 주소(`?template=instructions-promo-light`) · API는 `resolveTemplateSlug`로 Cinematic Assembly를 연다. 공개 목록은 이제 4종(V3 켬 10종), "Instructions" 목적에는 템플릿이 없다 |
-| 장면 · 길이 | Done | Hook(완성 모델의 한 부분을 가까이) · Assembly · Reveal(물러나며 완성 모델 + 내 이름, 엔딩 카드). 길이는 **모델이 정한다**(`casLengths` — 자동 · 목표 길이 · 모든 부품 개별, 마법사에서 고른 초가 아니다). 기본 배경 `studio_dark` · 조명 dramatic. 효과음 기본 꺼짐 |
-| 개별 부품 하이라이트 | Done | 조립 트랙의 `spotlight`(선택 필드 — dim · strength · lead · hold): 지금 날아오는 부품만 밝고 나머지는 어두워진다. Make it yours › Motion의 "Part highlight"(Subtle · Normal · Strong)가 세기를 정하고 고른 값만 `direction.motion.spotlight`에 남는다 |
-| 카메라가 조립을 따라감 | Done | `cameraTrack.options.shots`(선택 필드 — 구도 계획: 부품 묶음 상자 · 방위 · 높이 · 채움 · 이동 프레임). 구도는 가려지지 않고 모델 밖에 서게 정하고, 중요한 순간에만 가까운 구도. "Camera distance"(Normal · Near)는 `direction.motion.camera` |
-| 오버슈트 없는 비행 | Done | 부품이 자리를 지나치지 않고 expo/quint-out으로 제자리에 딱 맞물린다. 어느 방향도 막힌 부품은 날아오지 않고 제자리에서 나타난다 |
-| 설정 | TBD | 모든 숫자(길이 · 구도 · 비행 · 하이라이트 · 박자)는 `apps/api/src/lib/media-cinematic-assembly-config.ts` 한 곳, 전부 임시값(TBD) — 눈으로 맞출 것 |
-| 테스트 | 진행 중 | API 단위 · 통합 테스트는 코드와 함께 갱신 중. E2E 65 · 66 · 69 · 72 · 82 · 85 · 100 · 112 · 113 · 116 · 143 · 144 · 145 · 151 · 174 · 189를 새 slug로 옮겼다(189는 Instructions Teaser 대신 Cinematic Assembly를 본다). 옮긴 E2E는 아직 한 번도 돌려 보지 않았다(주인이 돌린다) — 전체 E2E도 아직이다 |
-| 남은 것 | 안 함 | **P1**: Exploded Assembly · Dynamic Assembly(레지스트리의 2 · 3번 자리에 한 줄씩), 템플릿을 고르기 전 미리보기. 배포 안 함(운영 서버는 그대로) |
+| 템플릿 | 제거됨 | P0(#295 · #296)로 넣은 Cinematic Assembly(`cinematic-assembly`)를 주인이 지우라고 해서 코드까지 지웠다: 템플릿 정의 · 장면 빌더(`media-scene/cinematic-assembly.ts`) · Make it yours의 하이라이트 세기 · 카메라 거리 묶음 · `casRegion` · 그 테스트 · E2E 189 · 215 · ko/ja 카탈로그 `media-cinassembly`. 갤러리 맨 앞과 새 3D 프로젝트의 기본은 다시 Cinematic Showcase(`cinematic-reveal`)다 |
+| 옛 프로젝트 | Done | 저장된 `templateSlug`가 `cinematic-assembly`(또는 `instructions-promo`, `instructions-promo-light`)여도 열린다: `template-aliases`가 `cinematic-reveal`로 풀어 연다(장면 · 글자 · 길이는 저장된 그대로, 편집기는 쇼케이스 이름표). 정의를 남기지 않아 템플릿을 바꿀 때 옛 Cinematic Assembly 글자를 템플릿 글자로 알아보지는 못한다(사람 글자로 남는다) — 배포 전이라 저장된 것은 개발 DB뿐 |
+| 남긴 것 | Done | 다른 P0 · P1이 같이 쓴다: `media-scene/assembly-sequence/sequential.ts` · `camera-shots.ts` · `background-image.ts`(배경 사진) · `length-mode.ts`와 길이 Auto/목표/Manual(`AUTO_FORMULA_TEMPLATES`는 지금 빈 목록 — 산식을 가진 조립 템플릿이 자기 slug를 더한다) · 하이라이트 cinematic look · 조립 트랙 `spotlight` · `options.shots` |
+| 이름 | 알림 | 시퀀스 · 카메라 구도가 읽는 숫자는 `media-cinematic-assembly-config.ts`(`CAS_CONFIG`)에 그대로 있다 — 템플릿 없이 CAS 이름만 남았다. P1 통합 뒤에 이름을 바꾼다. 템플릿 전용 값(배경 · 조명 · 길이 · region916)만 뺐다 |
 
 ## Media Lab 템플릿 반복 미리보기 (2026-12-22) — 브랜치 `tpl-preview` (주인 스펙 P1 "고르기 전에 움직임 확인", 아직 배포 안 함)
 
@@ -431,7 +426,7 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 | 반복 구간 | Done | 6~8초: 모델 장면이 이어진 부분(제목 · 맺음 카드는 뺀다)에서 7초를 골라(앞에서 25% 들어간 곳) 처음 · 끝 0.35초를 카드 배경으로 사라지게 해 점프를 가린다. Loop 템플릿은 처음부터 이음매 없이(`pickLoopWindow`) |
 | 성능 | Done | 보이는 카드만(IntersectionObserver) · 동시 재생 수 제한(공개 데스크톱 2 · 폰 1 · 편집기 1) · 모델 뷰어(WebGL)는 모델마다 하나를 같이 써서 카드마다 컨텍스트를 만들지 않는다 · 탭이 숨겨지면 멈춤 · 폰은 해상도를 낮춘다 · 그리는 데 오래 걸리면 간격을 늘린다 · 공개 화면을 떠나면 뷰어를 닫는다. 공개 목록은 덜 돈 카드에게 차례로 넘긴다(`LoopGroup`) |
 | 접근성 | Done | 카드마다 멈춤 · 재생 단추(44px, 이름 "Pause/Play the preview of …"), 움직임 줄이기에서는 저절로 안 움직이고 재생을 누르면 한 바퀴. 캔버스는 `aria-hidden` |
-| 순서 | Done | 공개 · 편집기 모두 레지스트리 순서 그대로(Cinematic Assembly → Cinematic Showcase → …). Exploded · Dynamic Assembly가 생기면 레지스트리 자리를 따라 자동으로 들어온다(`media-tplpreview.test.ts`가 상대 순서를 본다) |
+| 순서 | Done | 공개 · 편집기 모두 레지스트리 순서 그대로(Cinematic Showcase → Model Tour → …; Cinematic Assembly는 2026-12-22에 지웠다). 조립 템플릿(P1)이 생기면 레지스트리 자리를 따라 들어온다 |
 | 설정 | TBD | 모든 숫자(길이 · fps · 해상도 · 동시 재생 수 · 숨김 지연)는 `apps/web/src/lib/media-tplpreview-config.ts` 한 곳, 전부 임시값 |
 | 테스트 | Done | API 단위 `media-tplpreview.test.ts`(순수 부분) · E2E 216(공개 목록 · 상세 · 움직임 줄이기 · 모델 실패 · 390px · 편집기) · 174 갱신(움직임을 캔버스 화소로 본다) |
 | 남은 것 | Human | 숫자 눈으로 맞추기 · 폰 해상도(168px)가 흐리면 올릴지 · 운영 샘플 모델 접근(공개 샘플이 있어야 로그아웃 화면이 움직인다) |
