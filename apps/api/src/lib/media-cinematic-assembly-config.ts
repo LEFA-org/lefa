@@ -24,8 +24,8 @@ export const CAS_CONFIG = {
   /** 빛이 천천히 쓸고 간다 (방위 도): 조립 구간 · 공개 구간 */
   lightSweep: { assembly: [28, 56] as [number, number], reveal: [56, 22] as [number, number], warmth: 0.12 },
   fov: 32,
-  /** 9:16 글자 없는 장면(Hook · Assembly)의 모델 자리 (화면 비율 0..1): 안전영역(아래 35%는 릴스 UI)을 넘어 쓰되 위로 쏠리지 않게 가운데에 (Diorama와 같은 값). TBD */
-  region916: { x: -0.04, y: 0.17, w: 1.08, h: 0.6 },
+  /** 9:16 글자 없는 장면(Hook · Assembly)의 모델 자리 (화면 비율 0..1): 안전영역의 아래 UI 띠(35%)를 일부 써서 위로 쏠리지 않게 가운데에 (화면 밖으로는 나가지 않는다 — 점검 model_clipped). TBD */
+  region916: { x: 0.04, y: 0.14, w: 0.92, h: 0.64 },
   /**
    * 길이 (초). card = 갤러리 카드에 적는 길이(실제는 모델이 정한다). hook = 완성 모델의 특징 부분 매크로 · reveal = 물러나며 완성 모델을 공개하고 엔딩 카드가 얹히는 곳 (엔딩 카드 목표 길이 이상).
    * 자동(auto) 길이의 조립 구간 = base + 조립 단위(그룹) 수 × perGroup, [min, max]로 자른다. 전체 상한은 SCENE_LIMITS.maxTotalSeconds를 읽는다 (여기에 적지 않는다)
