@@ -36,9 +36,9 @@ export default {
       expect(!(await tour.count()), 'the tour opened on its own although automatic opening is off');
     }
 
-    // 단추로 연다: 1 of 6 · Overview → Next → Showcase (비추는 곳이 탭 위에)
+    // 단추로 연다: 1 of 7 · Overview → Next → Showcase (비추는 곳이 탭 위에)
     await open().click(); await tour.waitFor({ timeout: 5000 });
-    expect((await tour.innerText()).includes('1 of 6') && (await tour.getByRole('heading', { name: 'Overview' }).count()) === 1, 'the first step is not Overview 1 of 6');
+    expect((await tour.innerText()).includes('1 of 7') && (await tour.getByRole('heading', { name: 'Overview' }).count()) === 1, 'the first step is not Overview 1 of 7');
     await p.waitForTimeout(400); expect(await near('overview'), 'the spotlight is not on the Overview tab');
     await tour.getByRole('button', { name: 'Next' }).click();
     await tour.getByRole('heading', { name: 'Photos' }).waitFor(); await p.waitForTimeout(400);
@@ -46,7 +46,7 @@ export default {
     await shot(p, 'desktop');
     expect(await tour.getByRole('button', { name: 'Back' }).count() === 1, 'Back is missing on step 2');
     // 키보드: → 다음, ← 이전, Tab은 카드 안에서만 돈다
-    await p.keyboard.press('ArrowRight'); await tour.getByRole('heading', { name: 'Parts' }).waitFor();
+    await p.keyboard.press('ArrowRight'); await tour.getByRole('heading', { name: 'Log & posts' }).waitFor();
     await p.keyboard.press('ArrowLeft'); await tour.getByRole('heading', { name: 'Photos' }).waitFor();
     for (let i = 0; i < 6; i++) await p.keyboard.press('Tab');
     expect(await tour.evaluate((el) => el.contains(document.activeElement)), 'Tab moved the focus out of the tour card');
@@ -54,11 +54,11 @@ export default {
     await p.keyboard.press('Escape'); await tour.waitFor({ state: 'detached' });
     expect(await open().evaluate((el) => el === document.activeElement), 'the focus did not return to the Tour button');
 
-    // 끝까지: 6단계 · 마지막은 Done
+    // 끝까지: 7단계 · 마지막은 Done
     await open().click(); await tour.waitFor();
-    for (let i = 0; i < 5; i++) await tour.getByRole('button', { name: 'Next' }).click();
+    for (let i = 0; i < 6; i++) await tour.getByRole('button', { name: 'Next' }).click();
     await tour.getByRole('heading', { name: 'Save changes' }).waitFor();
-    expect((await tour.innerText()).includes('6 of 6'), 'the last step is not 6 of 6');
+    expect((await tour.innerText()).includes('7 of 7'), 'the last step is not 7 of 7');
     await tour.getByRole('button', { name: 'Done' }).click(); await tour.waitFor({ state: 'detached' });
 
     // 휴대폰: 카드는 화면 아래에 붙고 비추는 탭도 보인다

@@ -220,3 +220,4 @@ import { mediaStoryDiorama } from './ja/media-story-diorama'; Object.assign(ja, 
 import { mediaBgphoto } from './ja/media-bgphoto'; Object.assign(ja, mediaBgphoto); // Media Lab 背景写真: Look の「背景写真」 (アップロード · フィット · 暗くする · 拡大 · 位置 · 明るさ · 彩度 · コントラスト · ぼかし — 日本語は下書き)
 import { mediaLength } from './ja/media-length'; Object.assign(ja, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내
 import { mediaTplPreview } from './ja/media-tplpreview'; Object.assign(ja, mediaTplPreview); // テンプレートのプレビュー (選ぶ前の短い繰り返し再生) の一時停止ボタン・モデルの出典
+import { studioFeed } from './ja/studio-feed'; Object.assign(ja, studioFeed); // 作品エディター「記録・投稿」タブ (work-feed)

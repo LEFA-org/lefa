@@ -45,9 +45,9 @@ export default {
       await p.context().addCookies([{ name: 'lefa_lang', value: lang, domain: host, path: '/' }]);
       for (const [path, label] of [['/studio', 'dashboard'], ['/studio/projects', 'works'], ['/studio/posts', 'posts'], ['/studio/feedback', 'feedback'], ['/studio/instruction-reports', 'instruction reports'], ['/studio/stats', 'analytics'], ['/studio/portfolio', 'portfolio'],
         ['/studio/projects/new', 'new work'], ['/studio/posts/new', 'new post'], ['/studio/import/new', 'import']]) { await go(p, path); await dump(p, lang, label); }
-      // 작품 편집기: 다섯 탭
+      // 작품 편집기: 일곱 탭 (Feed = 기록·게시물)
       await go(p, editor.replace(base, ''));
-      for (const [tab, panelOf] of [['Overview', 'overview'], ['Photos', 'showcase'], ['Model', 'showcase'], ['Parts', 'parts'], ['Links', 'links'], ['Publish', 'publish']]) {
+      for (const [tab, panelOf] of [['Overview', 'overview'], ['Photos', 'showcase'], ['Model', 'showcase'], ['Feed', 'feed'], ['Parts', 'parts'], ['Links', 'links'], ['Publish', 'publish']]) {
         await p.locator(`#se-tab-${tab.toLowerCase()}`).click(); await p.locator(`#se-panel-${panelOf}`).waitFor({ state: 'visible', timeout: 8000 }); await dump(p, lang, `editor · ${tab}`);
       }
       // 작품 편집기 둘러보기 (? 단추)
