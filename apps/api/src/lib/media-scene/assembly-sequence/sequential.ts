@@ -201,12 +201,14 @@ export function sequentialPlan(o: SequenceInput): AssemblySequence {
   const featFrames = Math.max(3, Math.round(C.beats.featureSeconds * fps)); const burstMin = Math.max(2, Math.round(C.beats.burstMinSeconds * fps));
   let at = 0; let featureCount = 0; let individual = 0;
   const idsOf = (l: readonly Part[]) => l.map((p) => p.inst.id);
+  // 묶음(burst)의 부품 하나가 날아오는 시간: 짧은 트랙에서도 flightSeconds만큼은 보이게 (트랙 비율 fall로 — 부품은 겹쳐 날며 차례로 놓인다). 하한 minFall(예전 값) · 상한 maxFall = 모두 같은 순간에 날지는 않게
+  const burstFall = (dur: number) => Math.max(C.flight.burst.minFall, Math.min(C.flight.burst.maxFall, Math.max(2, Math.round(C.flight.burst.flightSeconds * fps)) / Math.max(1, dur - 1)));
   const mk = (kind: SeqBeat['kind'], list: readonly Part[], gi: number, start: number, dur: number) => {
     const feature = kind === 'feature'; const F = feature ? C.flight.feature : C.flight.burst;
     tracks.push(createAnimationTrack({
       id: `${o.idPrefix}-b${tracks.length + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, distanceFit: F.distanceFit, order: ordered.source === 'build-step' ? 'build-step' : 'bottom-up',
       easing: 'ease-out', curve: F.curve, ...(feature ? { path: { kind: 'arc' as const, bulge: C.flight.feature.bulge } } : {}), spinDeg: 0, seed: o.seed, targetIds: idsOf(list), startFrame: start, durationFrames: Math.max(1, dur),
-      maxMovingParts: kind === 'run' ? 3 : C.flight.maxMovingParts, spotlight: spot(),
+      maxMovingParts: kind === 'run' ? 3 : C.flight.maxMovingParts, ...(kind === 'burst' && list.length > 1 ? { fall: burstFall(dur) } : {}), spotlight: spot(),
     }));
     beats.push({ kind, ids: idsOf(list), group: gi, startFrame: start, durationFrames: Math.max(1, dur) });
   };

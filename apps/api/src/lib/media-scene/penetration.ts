@@ -27,7 +27,7 @@ export type PenetrationReport = {
 const EMPTY: PenetrationReport = { checked: false, frames: 0, flightSamples: 0, pairs: 0, events: 0, floorParts: 0, floorEvents: 0, partsHit: 0, restPairs: 0, examples: [] };
 
 /** 장면의 조립을 모든 프레임(everyFrames 간격)에서 본다. scene = 모델 장면 하나 (조립 트랙들이 든 것) */
-export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: number, opts: { everyFrames?: number } = {}): PenetrationReport {
+export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: number, opts: { everyFrames?: number; /** true = 투명해지는 중인 부품(제자리에서 나타나는 중)은 놓인 부품으로 세지 않는다 */ solidOnly?: boolean } = {}): PenetrationReport {
   const w = worldBoxesOf(model); if (!w) return EMPTY;
   const assembles = scene.animationTracks.filter((a) => a.kind === 'assemble'); if (!assembles.length) return { ...EMPTY, checked: true };
   const first = Math.min(...assembles.map((a) => a.startFrame)); const last = Math.min(scene.durationFrames - 1, Math.max(...assembles.map((a) => a.startFrame + a.durationFrames - 1)));
@@ -51,7 +51,7 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
     const st = modelStateAt(scene, model, f, fps).instances;
     const flying = (id: string) => { const s = st[id]; return !!s && s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) > C.seatMm; };
     // 놓인 것 = 상태가 없는(제자리) 부품 + 제자리에 보이는 부품 (흐리기 · 이미 도착한 것)
-    const placed = (k: number) => { const s = st[model.instances[k]!.id]; return !s || (s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) <= 1e-6); };
+    const placed = (k: number) => { const s = st[model.instances[k]!.id]; return !s || (s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) <= 1e-6 && !(opts.solidOnly && s.opacity !== undefined && s.opacity < 1)); };
     for (const id of Object.keys(st)) {
       if (!flying(id)) continue;
       const k = at.get(id); if (k === undefined || Number.isNaN(w.shr[k * 6]!)) continue;

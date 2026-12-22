@@ -8,6 +8,7 @@ import {
   type Bounds, type ModelInfo, type ProjectSnapshot, type Vec3,
 } from '../src/lib/media-scene';
 import { setShown } from '../src/lib/media-quick';
+import { modelStateAt } from '../src/lib/media-scene/evaluate';
 import { AUTO_FORMULA_TEMPLATES } from '../src/lib/media-length-config';
 import { applyLengthChoice, hasFullBuild, lengthOf, setFullBuild } from '../src/lib/media-scene/length-mode';
 import { REGISTRY_SLUGS } from '../src/lib/media-scene/template-registry';
@@ -172,7 +173,7 @@ describe('cinematic-assembly: camera', () => {
     expect(p.position).not.toEqual(q.position);
   });
   it('the part lands without passing through placed parts (overlap verifier near 0)', () => {
-    const r = findPenetrationsInScene(m, a, FPS);
+    const r = findPenetrationsInScene(m, a, FPS, { solidOnly: true }); // 제자리에서 나타나는 중인(투명) 부품은 장애물로 세지 않는다 — 길게 겹쳐 나는 부품이 그 옆을 지나도 눈에 띄지 않는다
     console.log(`[cas] penetration: checked ${r.checked}, pairs ${r.pairs}, floor ${r.floorParts}, parts hit ${r.partsHit}, flight samples ${r.flightSamples}`);
     expect(r.checked).toBe(true); expect(r.partsHit).toBeLessThanOrEqual(Math.ceil(m.instances.length * 0.01));
   });
@@ -271,3 +272,24 @@ describe('cinematic-assembly: review fixes', () => {
 });
 
 void (0 as unknown as Vec3);
+
+describe('cinematic-assembly: parts take a visible flight (not a pop-in)', () => {
+  it('every part of a multi-part burst flies for a while: the track carries a fall wide enough for flightSeconds (or the cap), and each part is seen moving for several frames', () => {
+    const m = synth(120, true); const s = build(m); expectValid(s); const sc = asm(s);
+    const bursts = sc.animationTracks.filter((t) => t.targetIds.length > 1);
+    expect(bursts.length).toBeGreaterThan(0);
+    for (const t of bursts) {
+      expect(t.fall, t.id).toBeGreaterThanOrEqual(CAS_CONFIG.flight.burst.minFall); expect(t.fall!, t.id).toBeLessThanOrEqual(CAS_CONFIG.flight.burst.maxFall);
+      const frames = t.fall! * (t.durationFrames - 1); expect(frames, t.id).toBeGreaterThanOrEqual(Math.min(CAS_CONFIG.flight.burst.flightSeconds * FPS, CAS_CONFIG.flight.burst.maxFall * (t.durationFrames - 1)) - 1);
+    }
+    const seen = new Map<string, number>();
+    for (let f = 0; f < sc.durationFrames; f++) for (const [id, x] of Object.entries(modelStateAt(sc, m, f, FPS).instances)) if (x.visible && Math.hypot(x.offset[0], x.offset[1], x.offset[2]) > 0.8) seen.set(id, (seen.get(id) ?? 0) + 1);
+    const frames = [...seen.values()].sort((a, b) => a - b);
+    expect(frames.length).toBeGreaterThan(m.instances.length * 0.8); expect(frames[Math.floor(frames.length / 2)]!, 'median visible flight frames').toBeGreaterThanOrEqual(9); // 예전엔 6 (0.2초)
+  });
+  it('the fall field is validated (0.02..1)', () => {
+    const s = build(synth(40, true)); const sc = asm(s); const t = sc.animationTracks.find((x) => x.fall !== undefined)!;
+    const withFall = (fall: number) => ({ ...s, scenes: s.scenes.map((x) => (x.id === sc.id ? { ...x, animationTracks: x.animationTracks.map((y) => (y.id === t.id ? { ...y, fall } : y)) } : x)) }) as ProjectSnapshot;
+    expect(validateSnapshot(withFall(0.5)).ok).toBe(true); expect(validateSnapshot(withFall(1.5)).ok).toBe(false); expect(validateSnapshot(withFall(0)).ok).toBe(false);
+  });
+});

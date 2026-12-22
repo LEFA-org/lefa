@@ -228,6 +228,8 @@ export type AnimationTrack = {
   stepHz?: number;
   /** 동시에 나는 부품 수 상한 (조립만 — 큰 모델에서 프레임 시간이 폭증하지 않게 부품이 나는 시간을 줄인다). 없음 = 지금처럼 제한 없음 */
   maxMovingParts?: number;
+  /** 부품 하나가 날아오는 시간이 트랙에서 차지하는 비율 0..1 (조립 · 부품 단위만 — 선택 필드, 판을 올리지 않고 더함). 없으면 DIRECTION_CONFIG.assembly.fall.part. 부품이 많은 묶음이 짧은 트랙에서 순간 튀어 들어오지 않게 한다 */
+  fall?: number;
   /** highlight: 나머지 부품을 흐리게 하는 정도 0..1 */
   dimOthers: number;
   /**
@@ -704,6 +706,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (a.approach !== undefined) c.oneOf(`${q}.approach`, a.approach, ['free'] as const);
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
+    if (a.fall !== undefined) c.num(`${q}.fall`, a.fall, { min: 0.02, max: 1 });
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });
     c.num(`${q}.dimOthers`, a.dimOthers, { min: 0, max: 1 }); c.bool(`${q}.locked`, a.locked);
     if (a.spotlight !== undefined && c.obj(`${q}.spotlight`, a.spotlight)) { c.num(`${q}.spotlight.dim`, a.spotlight.dim, { min: 0, max: 1 }); c.num(`${q}.spotlight.strength`, a.spotlight.strength, { min: 0, max: 1 }); c.num(`${q}.spotlight.lead`, a.spotlight.lead, { min: 0, max: 600 }); c.num(`${q}.spotlight.hold`, a.spotlight.hold, { min: 0, max: 600 }); }

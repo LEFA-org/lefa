@@ -314,7 +314,7 @@ export function submodelFlightProgress(model: ModelInfo, a: AnimationTrack, subm
   }
   const mine = plan.units.filter((u) => u.sub === submodel);
   if (!mine.length) return null;
-  const n = plan.units.length; const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
+  const n = plan.units.length; const fall = n === 1 ? 1 : a.fall ?? DIRECTION_CONFIG.assembly.fall.part;
   const r = plan.rank.get(mine[Math.floor(mine.length / 2)]!.key)!;
   return (n === 1 ? 0 : (r / (n - 1)) * (1 - fall)) + fall / 2;
 }
@@ -371,7 +371,7 @@ function subSchedule(units: readonly Unit[]): Slot[] {
  */
 export type PartSlot = { ids: string[]; u: Unit; start: number; fall: number; lo: number; end: number };
 export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
-  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}`;
+  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.fall ?? ''}|${a.durationFrames}|${a.seed}`;
   const hit = plan.slots?.get(key); if (hit) return hit;
   const n = plan.units.length;
   let slots: PartSlot[] = [];
@@ -383,7 +383,7 @@ export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
       for (let j = 0; j < m; j++) slots.push({ ids: [u.ids[j]!], u, start: sl.start + (m > 1 ? (j / (m - 1)) * (sl.dur - sl.fall) : 0), fall: sl.fall, lo: sl.start, end: sl.start + sl.dur });
     });
   } else {
-    const fall = n === 1 ? 1 : DIRECTION_CONFIG.assembly.fall.part;
+    const fall = n === 1 ? 1 : a.fall ?? DIRECTION_CONFIG.assembly.fall.part;
     slots = plan.units.map((u, k) => ({ ids: u.ids, u, start: n === 1 ? 0 : (k / (n - 1)) * (1 - fall), fall, lo: 0, end: 1 }));
   }
   if (a.speedVar || a.maxMovingParts) {

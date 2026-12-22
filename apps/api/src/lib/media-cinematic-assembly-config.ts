@@ -31,7 +31,7 @@ export const CAS_CONFIG = {
    * 자동(auto) 길이의 조립 구간 = base + 조립 단위(그룹) 수 × perGroup, [min, max]로 자른다. 전체 상한은 SCENE_LIMITS.maxTotalSeconds를 읽는다 (여기에 적지 않는다)
    */
   seconds: { card: 24, hook: 1.8, reveal: 4.2 },
-  auto: { assemblyBase: 6, perGroup: 2.0, assemblyMin: 8, assemblyMax: 36 },
+  auto: { assemblyBase: 6, perGroup: 2.3, assemblyMin: 8, assemblyMax: 36 },
   /** 목표 길이를 줄여 맞출 때 장면 구간(hook · reveal)이 가져갈 수 있는 가장 작은 비율 (조립 구간이 이보다 적게 남지 않게) */
   targetFloor: { hookShare: 0.05, revealShare: 0.14 },
   /**
@@ -48,7 +48,7 @@ export const CAS_CONFIG = {
    */
   beats: { featuresPerGroup: 2, featureSeconds: 0.85, burstMinSeconds: 0.5, importance: { firstKind: 1, size: 0.8, submodelEnd: 0.9 }, minPartsToSplit: 4, fullBuildMinPartSeconds: 0.14 },
   /** 부품 비행: 시작 거리(모델 대각선의 비율 — 자리 바로 위에서 짧게) · 곡선(오버슈트 없음) · 호 · 동시에 나는 부품 수 상한 */
-  flight: { feature: { distanceFit: 0.26, curve: 'expo-out' as const, bulge: 0.1 }, burst: { distanceFit: 0.16, curve: 'quint-out' as const }, maxMovingParts: 90 },
+  flight: { feature: { distanceFit: 0.26, curve: 'expo-out' as const, bulge: 0.1 }, burst: { distanceFit: 0.2, curve: 'ease-out' as const, flightSeconds: 0.8, minFall: 0.25, maxFall: 0.5 }, maxMovingParts: 90 },
   /** 하이라이트: dim = 나머지 부품이 어두워지는 정도 · strength = 레벨별 세기 · lead = 비행 앞(초) · hold = 도착 뒤(초)에 부드럽게 오르내린다 */
   spotlight: { dim: 0.12, strength: { soft: 0.55, normal: 0.8, strong: 1 } as Record<CasSpotlightLevel, number>, leadSeconds: 0.25, holdSeconds: 0.5 },
   /**
