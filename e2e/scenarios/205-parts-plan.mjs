@@ -27,7 +27,7 @@ export default {
     const open = async (page, q = '') => { await page.goto(`${editor}?tab=parts${q}`, { waitUntil: 'networkidle' }); await page.waitForSelector('html[data-hydrated]', { state: 'attached' }); return page.locator('#se-panel-parts'); };
     const panel = await open(p);
     const strip = panel.getByRole('region', { name: 'Parts price for the whole work' });
-    const calc = strip.getByRole('button', { name: /^(Calculate prices|Recalculate)$/ });
+    const calc = strip.getByRole('button', { name: /^(Calculate prices|Refresh prices from BrickLink)$/ });
     await calc.waitFor({ timeout: 8000 }); await calc.click();
     await strip.and(p.locator('[aria-busy=false]')).waitFor({ timeout: 30000 });
     await strip.getByText(/\$\d/).first().waitFor({ timeout: 20000 });

@@ -55,7 +55,7 @@ export function PriceSummary({ e, connected, projectId, revisionId, refreshAt, e
     });
   };
   if (calcRef) calcRef.current = calc;
-  // 시세 새로고침 (2026-12-22): 이미 받은 시세도 다시 물어 값을 새로 계산한다. 작품마다 간격에 한 번 — 서버가 세고, 여기서는 풀리는 시각까지 단추를 잠그고 남은 시간을 보여 준다.
+  // 시세 새로고침 (2026-12-22): "다시 계산"과 하나로 합친 단추 — 이미 받은 시세도 다시 물어 값을 새로 계산한다. 작품마다 간격에 한 번 — 서버가 세고, 여기서는 풀리는 시각까지 단추를 잠그고 남은 시간을 보여 준다.
   // 서버 렌더에는 지금 시각을 쓰지 않는다 (맞추지 못한다): 풀리는 시각이 있으면 잠근 채로 그리고, 화면이 뜬 뒤에 남은 분을 센다
   const [until, setUntil] = useState<number | null>(refreshAt ? Date.parse(refreshAt) : null); const [now, setNow] = useState<number | null>(null);
   useEffect(() => { setUntil(refreshAt ? Date.parse(refreshAt) : null); }, [refreshAt]);
@@ -133,10 +133,7 @@ export function PriceSummary({ e, connected, projectId, revisionId, refreshAt, e
               <b className="lf-ps__amount lf-ps__amount--soft">{t('No price yet')}</b>
               <span className="lf-ps__sub">{statusText(t, 'before', { kinds: kinds.total }).message}</span>
             </>}
-          {connected && priced && <span className="lf-ps__stamp">
-            {caption && <span>{caption}</span>}
-            <button type="button" className="lf-ps__link" disabled={pending || locked} onClick={calc}><RefreshCw size={14} aria-hidden />{t('Recalculate')}</button>
-          </span>}
+          {connected && priced && caption && <span className="lf-ps__stamp"><span>{caption}</span></span>}
           {connected && pending && priced && <span className="lf-ps__sub">{t('Checking prices…')} {t('You can leave this page. Results already checked are kept.')}</span>}
         </div>
         {connected && <div className="lf-ps__cta">
