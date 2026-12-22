@@ -223,14 +223,14 @@ function Focus({ d }: { d: Data }) {
   const base = `/posts/${p.id}`;
   const search = useSearchParams();
   const replies = Object.fromEntries(comments.map((th) => [th.id, th.replies.length]));
-  const toPhotos = p.media.length ? () => router.push(base) : undefined;
+  const toPhotos = () => router.push(base); // 사진이 없는 글도 글 화면이 있다
   const drag = useRef<{ y: number; at: Sheet } | null>(null);
   const ORDER: Sheet[] = ['collapsed', 'half', 'expanded'];
   const count = comments.reduce((n, th) => n + 1 + th.replies.length, 0);
   return (
     <main className="lf-focus" data-panel={panel || undefined}>
       <div className="lf-focus__stage">
-        <div className="lf-focus__back"><BackButton fallback={p.media.length ? base : '/explore'} label={t('Back to post')} /></div>
+        <div className="lf-focus__back"><BackButton fallback={base} label={t('Back to post')} /></div>
         <ModelStage revisionId={p.revision!.id} target={{ kind: 'project', id: p.project!.id }} origin={{ postId: p.id, projectTitle: p.project!.title }} pins={pins} pin={pin ? Number(pin) : undefined} signedIn={signedIn}
           canAnnotate={!!access?.canComment3d && signedIn} outdated={!p.revision!.isCurrent && p.project ? { latestHref: `/projects/${p.project.id}?tab=3d` } : null} initialPose={pose}
           poster={p.media[0]?.url ?? p.project?.cover?.url ?? null} onExit={toPhotos} api={stage} onPinOpen={(n) => { setActive(n); if (n !== null) { setPanel(true); setSheet((s) => (s === 'collapsed' ? 'half' : s)); } }}

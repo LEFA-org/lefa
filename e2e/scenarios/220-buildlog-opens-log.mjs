@@ -49,6 +49,13 @@ export default {
       await card.getByRole('link', { name: /^See 3D comments/ }).click();
       await p.waitForURL((u) => u.pathname === `/posts/${postId}` && u.searchParams.get('mode') === '3d', { timeout: 15000 });
       await p.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+
+      // 주소로 바로(알림 · 공유 링크) 3D 화면에 들어와 뒤로 가면 글이 열린다 — 사진이 없는 글도 탐색으로 가지 않는다
+      const direct = ready(await c.newPage());
+      await direct.goto(`${base}/posts/${postId}?mode=3d`, { waitUntil: 'networkidle' });
+      await direct.waitForSelector('.lf-stage__meta', { timeout: 30000 });
+      await direct.getByRole('link', { name: 'Back to post' }).or(direct.getByRole('button', { name: 'Back to post' })).first().click();
+      await direct.waitForURL((u) => u.pathname === `/posts/${postId}` && !u.searchParams.has('mode'), { timeout: 15000 });
     } finally {
       await c.close();
       sqlRun(`delete from posts where id = '${postId}'`);
