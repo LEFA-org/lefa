@@ -127,7 +127,8 @@ export default {
       expect(await sec.getAttribute('data-kind') === 'exploded', 'the section does not show the Exploded sequence');
       await p.waitForFunction(() => !document.querySelector('[data-testid="seq-wait"]'), null, { timeout: 60000 }); // 모델 정보를 읽으면 컨트롤이 켜진다
       await axe(p, 'dark scene panel');
-      await sec.getByRole('radio', { name: 'Sequential' }).click(); await savedState(p);
+      await sec.getByTestId('seq-kind-select').selectOption('sequential'); // 종류가 셋을 넘으면 선택 목록이다 (레지스트리가 일곱)
+      await savedState(p);
       s = await saved(exa, (x) => x.scenes[1].sequence?.kind === 'sequential', 'sequential saved');
       expect(!trackOf(s, 'Assembly').start, 'the sequential scene still starts from the exploded layout');
       expect(s.scenes[0].durationFrames > 0 && s.scenes.at(-1).startFrame + s.scenes.at(-1).durationFrames === s.durationFrames, 'changing the sequence changed the project length');
@@ -168,7 +169,7 @@ export default {
       const dsec = p.locator('.lf-mle-inspector').getByTestId('panel-scene').getByTestId('seq-section'); await dsec.waitFor({ timeout: 15000 });
       await p.waitForFunction(() => !document.querySelector('[data-testid="seq-wait"]'), null, { timeout: 60000 });
       const other = (await dsec.getAttribute('data-kind')) === 'exploded' ? 'Sequential' : 'Exploded';
-      await dsec.getByRole('radio', { name: other }).click(); await savedState(p);
+      await dsec.getByTestId('seq-kind-select').selectOption(other.toLowerCase()); await savedState(p);
       const s2 = await saved(dya, (x) => x.scenes[firstBuild].sequence?.kind !== s.scenes[firstBuild].sequence.kind, 'dynamic kind changed');
       expect(s2.scenes.every((x, i) => i === firstBuild || JSON.stringify(x) === JSON.stringify(s.scenes[i])), 'changing one scene changed another scene');
 
