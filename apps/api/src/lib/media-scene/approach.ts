@@ -4,6 +4,7 @@
 // 모델: 부품 종류마다 로컬 상자(model.glb 메시 POSITION accessor의 min / max — glTF 필수 필드)를 인스턴스의 최종 transform으로 옮긴 "축 정렬 바깥 상자"를 쓴다.
 // 상자는 안쪽으로 shrink만큼 줄여 겹침을 본다 (스터드 맞물림 · 곡면 귀퉁이를 겹침으로 세지 않게). 날아오는 길은 최종 자리에서 시작 자리까지의 스윕(상자를 직선 · 호로 끌고 간 자국)이고,
 // 막는 것은 "이 부품보다 먼저 놓이는 부품"(ord가 더 작은 것 + 처음부터 놓여 있는 것)과 모델 바닥(최저 y) 아래뿐이다. 날아가는 부품끼리의 교차는 보지 않는다
+import { ASEQ_CONFIG } from '../media-assembly-sequence-config';
 import { APPROACH_CONFIG as C } from '../media-approach-config';
 import { arcOffset, arcSide } from './motion-engine';
 import type { Vec3 } from './schema';
@@ -105,9 +106,9 @@ const EPS = 1e-9;
  * 상자(반 크기 h, 가운데가 p0 → p1로 직선으로 옮겨 간 자국)가 ord가 ordP보다 작은 부품의 상자와 겹친 길이의 합 (mm). 0이면 막히지 않았다.
  * 겹침 = 가운데가 "그 상자를 h만큼 부풀린 열린 상자" 안을 지나는 길이 (슬랩 방법) — 면이 닿기만 하는 것은 겹침이 아니다
  */
-function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3): number {
+function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?: number): number {
   const vx = p1[0] - p0[0], vy = p1[1] - p0[1], vz = p1[2] - p0[2]; const len = Math.hypot(vx, vy, vz);
-  const cell = c.g.cell; const m = Math.max(1, Math.ceil(len / (cell / 2)));
+  const cell = c.g.cell; const m = Math.max(1, Math.ceil(len / (stepMm ?? cell / 2)));
   const sid = ++c.sid; let total = 0; const shr = c.w.shr;
   const test = (q: number) => {
     if (c.stamp[q] === sid) return; c.stamp[q] = sid;
@@ -155,14 +156,41 @@ export type ApproachReq = {
   /** 이 부품의 도착 순서 (obstacle은 이보다 작은 ord만) */ ord: number;
   /** 정한 방향 (단위 벡터 — evaluate unitDir) */ dir: Vec3; /** 이동 거리 (mm) */ dist: number;
   /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
+  /** true = 방향을 바꾸지 않는다 (분해 자리에서 시작하는 조립 — dir · dist가 곧 분해 자리 → 제자리 직선): 후보 · 호 · 바닥 검사 없이 그 직선이 막혔는지만 본다 */ fixed?: boolean;
+  /** fixed일 때: 분해 자리 → via → 제자리 (via = 제자리에서 본 중간 지점의 오프셋 — 없으면 분해 자리까지 직선) · reach = 다른 길을 찾을 때 마지막 구간 길이의 기본 (mm) */ via?: Vec3; reach?: number;
 };
 /** dir = 쓸 방향, arc = 호의 부푸는 정도에 곱할 비율 (1 = 그대로, 0 = 직선) */
-export type Approach = { dir: Vec3; arc: number; /** 어느 방향도 막혀 날아오지 않는다 — 제자리에서 나타난다 (offset 0 · 투명 → 불투명) */ inplace?: true };
+export type Approach = { dir: Vec3; arc: number; /** 어느 방향도 막혀 날아오지 않는다 — 제자리에서 나타난다 (offset 0 · 투명 → 불투명) */ inplace?: true;
+  /** 분해 자리에서 시작하는 조립만: 막힌 기본 길 대신 쓸 중간 지점 (제자리에서 본 오프셋 — 분해 자리 → via → 제자리) */ via?: Vec3 };
 
 /**
  * 부품마다 방향 · 호 정도를 고른다. ord: 인스턴스마다 도착 순서 (처음부터 놓인 것 −1, 장면에서 늘 가려진 것 Infinity). 반환은 reqs와 같은 순서 —
  * null = 정한 방향 그대로 (막히지 않았거나, 상자를 모르거나, 예산이 떨어졌다)
  */
+/** 분해 자리에서 시작하는 부품: 정한 길(분해 자리 → via → 제자리) 하나를 보고, 막히면 마지막 구간의 방향을 위 → 기울인 위 → 옆으로 바꿔(길이는 reach의 1 · 2 · 4배) 막히지 않는 첫 길을 쓴다. 분해 자리는 그대로다 */
+function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | null {
+  const L = r.dist; const seat = C.seatMm; const e: Vec3 = [r.dir[0] * L, r.dir[1] * L, r.dir[2] * L];
+  const abs = (v: Vec3): Vec3 => [c0[0] + v[0], c0[1] + v[1], c0[2] + v[2]];
+  const unit = (v: Vec3): Vec3 => { const l = Math.hypot(v[0], v[1], v[2]); return l > 0 ? [v[0] / l, v[1] / l, v[2] / l] : r.dir; };
+  // 긴 직선 길이에서도 상자가 빈틈없이 훑도록 표본 간격을 상자 너비 이하로 (일반 조립의 격자 반 칸보다 촘촘)
+  const step = Math.max(2, Math.min(C.grid.cellMm / 2, 2 * Math.min(h[0], h[1], h[2])));
+  const score = (via: Vec3): number => {
+    const u = unit(via); const end: Vec3 = [c0[0] + u[0] * seat, c0[1] + u[1] * seat, c0[2] + u[2] * seat];
+    const last = sweepOverlap(ctx, r.ord, h, abs(via), end, step);
+    return via === e || (via[0] === e[0] && via[1] === e[1] && via[2] === e[2]) ? last : last + sweepOverlap(ctx, r.ord, h, abs(e), abs(via), step);
+  };
+  const first = r.via ?? e; let best = first; let bestScore = score(first);
+  if (bestScore > 0 && r.reach) {
+    const hr = Math.hypot(e[0], e[2]);
+    search: for (const d of approachCandidates([0, 1, 0], hr > 1e-6 ? e : null).slice(1)) for (const k of [1, 2, 3, 4, 6]) {
+      if (ctx.left <= 0) break search;
+      const via: Vec3 = [d[0] * r.reach * k, d[1] * r.reach * k, d[2] * r.reach * k]; const sc = score(via);
+      if (sc < bestScore - 1e-9) { best = via; bestScore = sc; if (sc === 0) break search; }
+    }
+  }
+  if (bestScore > ASEQ_CONFIG.explode.acceptOverlapMm) return { dir: r.dir, arc: 0, inplace: true as const };
+  return best === first ? null : { dir: unit(best), arc: 0, via: best };
+}
 export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number };
 export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats): (Approach | null)[] {
   const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1 };
@@ -179,6 +207,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
     const floorHit = (d: Vec3) => (c0[1] + d[1] * L + bottomRel < floorY - C.shrinkMm ? C.score.floorPenalty * L : 0);
     const straight = (d: Vec3) => floorHit(d) + sweepOverlap(ctx, r.ord, h, at(d, seat), at(d, L));
     let best: Vec3 = r.dir; let bestScore = Infinity; let bestStraight = Infinity;
+    if (r.fixed) return solveFixed(ctx, r, h, c0);
     for (const d of approachCandidates(r.dir, r.radial)) {
       const sc = straight(d);
       if (sc < bestScore - 1e-9) { best = d; bestScore = sc; bestStraight = sc; }

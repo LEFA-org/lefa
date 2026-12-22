@@ -1,0 +1,51 @@
+// 조립 시퀀스 모듈(media-scene/assembly-sequence — 레지스트리 · Exploded · Reverse)의 고정값. 숫자는 모두 TBD(사람이 정하지 않은 임시값, 눈으로 맞출 것) — 로직 · 컴포넌트에 박지 않고 여기에만 둔다.
+// 장면 엔진과 화면이 같이 읽으니 의존성이 없는 파일로 둔다 (media-scene 값 import 금지 — 타입만).
+
+/** 공통 설정(SequenceSettings)의 범위 · 기본: 화면(슬라이더)과 검증이 같이 읽는다. 설정마다 모듈이 쓰는지는 레지스트리의 supports가 정한다 */
+export const ASEQ_RANGES = {
+  /** 조립 속도 배율: 2면 같은 동작이 절반의 시간에 끝나고 남는 시간은 완성 모델을 보여 준다 (1 = 그대로) */
+  speed: { min: 0.25, max: 4, default: 1 },
+  /** 부품 사이 시간차 0..1: 0 = 한 묶음 안에서 모두 동시에, 1에 가까울수록 차례로 하나씩 */
+  stagger: { min: 0, max: 0.95 },
+  /** 이동 거리: Sequential = 모델 대각선의 비율(distanceFit) · Exploded = 분해 간격 배수(1 = 기본 간격) */
+  distance: { min: 0.05, max: 3 },
+  /** 회전 강도: 부품이 날아오며 도는 각도 (도, 0 = 돌지 않음) */
+  rotation: { min: 0, max: 180 },
+  /** 동시에 조립되는 부품 수 상한 (maxMovingParts) */
+  concurrency: { min: 1, max: 2000 },
+  /** 결합 효과 0..1: 0 = 부드러운 감속, 1 = 마지막에 짧고 정밀하게 붙는다 (오버슈트 없이 감속 곡선만 바뀐다) */
+  snap: { min: 0, max: 1, default: 0.5 },
+} as const;
+
+/** snap 0..1 → 감속 곡선 (오버슈트 곡선은 쓰지 않는다): 구간 [0, a) = ease-out · [a, b) = quint-out · [b, 1] = expo-out */
+export const ASEQ_SNAP_CURVES = { easeOutBelow: 0.25, quintBelow: 0.75 } as const;
+
+export const ASEQ_CONFIG = {
+  /**
+   * Exploded 배치 (부품을 제자리에서 정돈된 분해 위치로): 부품의 중심을 층(아래 면 높이)마다 위로, 모델 가운데에서 바깥으로 민다. 중심만 옮기고 크기는 그대로라 원래 겹치지 않던 부품은 분해 상태에서도 겹치지 않는다 (축마다 단조 증가).
+   *  - layerSnapMm: 아래 면 높이를 이 간격으로 반올림해 같은 층으로 센다 (레고 플레이트 = 3.2mm의 반)
+   *  - liftPitch: 층 사이를 띄우는 간격 = 층 사이 높이(pitch) × 이 값 · minGapFrac: 층 사이 최소 간격 = 부품 높이 중앙값 × 이 값 (플레이트 층도 눈에 보이게)
+   *  - mode별 (lift = 위로 띄우는 배수, spread = 가운데에서 바깥으로 벌리는 비율): layered(기본) 둘 다 · radial 바깥으로 · vertical 위로만
+   *  - maxDiagFrac: 가장 멀리 나간 부품의 이동 거리 위쪽 한도 (모델 대각선의 비율 — 넘으면 모든 간격을 같은 비율로 줄인다)
+   *  - baseLiftFrac: 맨 아래 층도 부품 높이 중앙값 × 이 값만큼은 떠 있다 (모든 부품이 마지막에 위에서 수직으로 내려앉을 길이를 가진다)
+   *  - 결합 경로: 부품은 분해 자리에서 비스듬히 와서 마지막 구간은 수직으로 내려앉는다 (레고는 위에서 끼운다). 수직 구간의 길이 = max(떠 있는 높이 × verticalFinal, 부품 높이 중앙값 × clearFrac) (떠 있는 높이를 넘지 않는다), 수직 구간은 떠 있는 높이의 maxLateralU2(0.85)를 넘지 않는다 (옆으로 오는 구간이 늘 있다)
+   *  - acceptOverlapMm: 모든 길이 막혔을 때 가장 덜 겹치는 길의 겹침 길이(mm)가 이 값 이하면 그 길로 날아오고(스치는 정도), 넘으면 제자리에서 나타난다 (일반 조립의 APPROACH_CONFIG.inplace.blockedMm보다 엄격 — 분해 자리에서 보이던 부품이 튀는 것보다 스치는 쪽이 낫지만 많이 스치면 안 된다)
+   */
+  explode: {
+    layerSnapMm: 1.6, liftPitch: 0.9, minGapFrac: 0.5, maxDiagFrac: 1.1, baseLiftFrac: 3,
+    modes: { layered: { lift: 1, spread: 0.35 }, radial: { lift: 0.35, spread: 0.9 }, vertical: { lift: 1.3, spread: 0 } },
+    /** 분해 거리 배수(distance)의 기본 · 중앙값을 못 구하는(상자를 모르는) 모델의 가정 부품 높이 (mm) */
+    distanceDefault: 1, unknownHeightMm: 9.6, verticalFinal: 0.45, clearFrac: 1.5, maxLateralU2: 0.85, acceptOverlapMm: 1,
+  },
+  /**
+   * Exploded 시간 배치: 처음 holdSeconds 동안 분해 상태를 보여 주고 → 묶음(단계 · 서브모델 · 공간 순서의 이웃 부품)마다 차례로 모이고 → 끝에 완성 모델을 tailSeconds 보여 준다.
+   * groups: 묶음 수의 위쪽 끝 · 묶음 하나의 가장 짧은 시간 · 묶음 시간이 겹치는 비율(다음 묶음이 앞 묶음이 끝나기 전에 시작) · 묶음 안 부품 시간차(stagger)의 기본
+   */
+  timing: { holdSeconds: 0.9, tailSeconds: 1.0, groupMax: 10, groupMinSeconds: 0.9, groupOverlap: 0.3, partStagger: 0.55, weightPower: 0.55, spatialGroups: 6 },
+  /** 비행: 기본 곡선(오버슈트 없음, 결합 직전 길게 감속) · 동시에 나는 부품 수 기본 상한 */
+  flight: { curve: 'quint-out' as const, maxMovingParts: 120 },
+  /** 카메라: 분해 상태 전체를 채우는 비율 · 완성 공개로 옮겨 가는 시간(초) · 분해 구도에서 천천히 도는 각(도) · 구도 방위가 영웅 방위에서 벗어난 각 */
+  camera: { explodedFill: 0.78, travelSeconds: 1.1, driftDeg: 16, yawOffsetDeg: 28, elevationDeg: 24, pad: 0.04 },
+  /** 하이라이트(settings.spotlight) 값: CAS와 같은 모양 — dim = 나머지가 어두워지는 정도 · strength = 세기별 · lead / hold = 비행 앞 · 도착 뒤(초) */
+  spotlight: { dim: 0.3, strength: { soft: 0.55, normal: 0.8, strong: 1 }, leadSeconds: 0.1, holdSeconds: 0.25 },
+} as const;

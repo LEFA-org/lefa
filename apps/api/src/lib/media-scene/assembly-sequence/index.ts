@@ -1,0 +1,74 @@
+// 조립 시퀀스 모듈 레지스트리 — 재사용 가능한 독립 모듈. 템플릿 · 편집기는 buildSequence(kind, input)만 부른다.
+//
+// 새 모듈 추가: (1) <이름>.ts에 (input: SequenceInput) => AssemblySequence 순수 함수를 쓴다 (2) 아래 SEQUENCE_MODULES에 { spec, build } 한 줄 (3) spec.supports에 읽는 설정만 적는다 (4) i18n media-seq에 label · description.
+// 모듈은 설정(SequenceSettings)을 읽되 설정이 없으면 기본 동작이다. 공통으로 buildSequence가 하는 일: 설정 거르기(sanitizeSettings) · 적용 대상(targets) 풀기 · 속도(speed)로 시간 줄이기 · 거꾸로(reverse). 그 밖은 모듈이 한다.
+// 화면은 listSequences()로 종류 · 라벨 · 설정 범위를 읽는다.
+import { ASEQ_RANGES as R } from '../../media-assembly-sequence-config';
+import { resolveTargets, type ModelInfo } from '../evaluate';
+import { explodedPlan } from './exploded';
+import { reverseSequence } from './reverse';
+import { sanitizeSettings, withTrackSettings } from './settings';
+import { sequentialPlan } from './sequential';
+import type { AssemblySequence, SequenceInput, SequenceModule, SequenceSettings, SequenceSpec } from './types';
+
+export type { AssemblySequence, SeqBeat, SeqGroup, SequenceInput, SequenceModule, SequenceSettings, SequenceSettingKey, SequenceSource, SequenceSpec, SettingRange } from './types';
+export { SEQUENCE_SETTING_KEYS, emptySequence } from './types';
+export { explodeLayout, explodeOffsetAt, type ExplodeLayout } from './explode-layout';
+export { reverseSequence, reverseShots } from './reverse';
+export { sanitizeSettings, snapCurve } from './settings';
+export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
+export { sequentialPlan, orderParts } from './sequential';
+
+const COMMON = { speed: { min: R.speed.min, max: R.speed.max, default: R.speed.default }, rotation: { min: R.rotation.min, max: R.rotation.max, default: 0 }, concurrency: { min: R.concurrency.min, max: R.concurrency.max }, snap: { min: R.snap.min, max: R.snap.max } } as const;
+const SEQUENTIAL_SPEC: SequenceSpec = {
+  kind: 'sequential', label: 'Sequential', description: 'Parts appear one by one, or in small bursts, and snap into place.',
+  supports: ['speed', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets'],
+  ranges: { ...COMMON, distance: { min: 0.02, max: 1, default: 0.16 } },
+  startChoices: ['in-place-offset'], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back', 'outward'],
+};
+const EXPLODED_SPEC: SequenceSpec = {
+  kind: 'exploded', label: 'Exploded', description: 'Parts hover in a tidy exploded layout, then gather into place group by group.',
+  supports: ['speed', 'stagger', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets'],
+  ranges: { ...COMMON, stagger: { min: R.stagger.min, max: R.stagger.max }, distance: { min: R.distance.min, max: R.distance.max, default: 1 } },
+  startChoices: ['explode'], directionChoices: ['above', 'outward'],
+};
+
+/** Sequential: 설정이 없으면 sequentialPlan 그대로 (비트 단위로 같다). 설정은 트랙에 걸리는 것만 읽는다 (회전 · 동시 부품 수 · 곡선 · 방향 · 거리 · 하이라이트) */
+function buildSequential(o: SequenceInput): AssemblySequence {
+  const S = o.settings ?? {}; const tset = o.targetIds ? new Set(o.targetIds) : null;
+  const model: ModelInfo = tset ? { ...o.model, instances: o.model.instances.filter((i) => tset.has(i.id)) } : o.model;
+  const spotlight = S.spotlight === 'off' ? undefined : S.spotlight ?? o.spotlight;
+  const seq = sequentialPlan({ ...o, model, ...(spotlight ? { spotlight } : {}) });
+  if (!Object.keys(S).length && !tset) return seq;
+  const tracks = seq.tracks.map((t) => {
+    const { spotlight, ...rest } = withTrackSettings(t, S);
+    return { ...rest, ...(S.direction ? { direction: S.direction } : {}), ...(S.distance !== undefined ? { distanceFit: S.distance } : {}), ...(spotlight && S.spotlight !== 'off' ? { spotlight } : {}) };
+  });
+  return { ...seq, tracks };
+}
+
+export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
+  sequential: { spec: SEQUENTIAL_SPEC, build: buildSequential },
+  exploded: { spec: EXPLODED_SPEC, build: explodedPlan },
+};
+export type SequenceKind = 'sequential' | 'exploded';
+export const SEQUENCE_KINDS = Object.keys(SEQUENCE_MODULES) as SequenceKind[];
+export const isSequenceKind = (k: unknown): k is SequenceKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SEQUENCE_MODULES, k);
+/** 화면용: 등록된 모듈의 종류 · 라벨 · 읽는 설정 · 범위 (등록 순서) */
+export const listSequences = (): SequenceSpec[] => SEQUENCE_KINDS.map((k) => SEQUENCE_MODULES[k]!.spec);
+export const sequenceSpec = (kind: string): SequenceSpec | null => (isSequenceKind(kind) ? SEQUENCE_MODULES[kind]!.spec : null);
+
+/**
+ * 시퀀스를 만든다. settings가 없으면 모듈의 기본 동작 (Sequential은 sequentialPlan과 비트 단위로 같다).
+ *   speed > 1: 모듈을 frames / speed 길이로 만들고 남는 시간은 마지막 모습을 붙잡는다 · reverse: 그 결과를 시간 거울로 (한 장면 안에서 완성 → 분해)
+ */
+export function buildSequence(kind: SequenceKind, input: SequenceInput): AssemblySequence {
+  const mod = SEQUENCE_MODULES[kind]; if (!mod) throw new Error(`unknown assembly sequence: ${String(kind)}`);
+  const S: SequenceSettings = sanitizeSettings(input.settings, mod.spec);
+  const targetIds = S.targets ? resolveTargets(input.model, S.targets).map((i) => i.id) : undefined;
+  const inner = S.speed !== undefined && S.speed !== 1 ? Math.max(6, Math.round(input.frames / S.speed)) : input.frames;
+  const { settings: _in, ...rest } = input; void _in;
+  const seq = mod.build({ ...rest, frames: Math.min(inner, input.frames), ...(Object.keys(S).length ? { settings: S } : {}), ...(targetIds ? { targetIds } : {}) });
+  const out: AssemblySequence = S.reverse ? reverseSequence(seq, input.frames) : seq;
+  return { ...out, kind, settings: S };
+}
