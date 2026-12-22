@@ -64,17 +64,18 @@ describe.each(KINDS)('seq-dir %s: engine invariants (every model)', (kind) => {
 describe('seq-dir directional: the direction is what the parts do', () => {
   const m = cube();
   const SIDES: [NonNullable<SequenceSettings['direction']>, number, number][] = [['left', 0, -1], ['right', 0, 1], ['above', 1, 1], ['below', 1, -1], ['front', 2, 1], ['back', 2, -1]];
-  it.each(SIDES)('%s: parts start outside the model on that side and the track says so', (dir, axis, sign) => {
+  it.each(SIDES)('%s: parts start on that side, close to their seat (2026-12-22: short flights, not from outside the model), and the track says so', (dir, axis, sign) => {
     const seq = buildSequence('directional', input(m, 360, { settings: { direction: dir } })); const s = snapOf(sceneOf(seq, 360));
     for (const t of seq.tracks) { expect(t.direction).toBe(dir); expect(t.directionVec).toBeUndefined(); }
     // 첫 순간(트랙 시작 프레임, 진행 0)의 부품 시작 위치 = 가운데 + 오프셋 — 그 방향 쪽 모델 상자 바깥이어야 한다 (통과 방지가 길을 바꾼 부품 · 제자리 페이드 부품은 뺀다)
-    const b = m.bounds; const edge = sign > 0 ? b.max[axis]! : b.min[axis]!; let checked = 0, outside = 0;
+    const b = m.bounds; const diag = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]); let checked = 0, onSide = 0;
     for (const t of seq.tracks) {
       const st = at(s, m, t.startFrame);
-      for (const id of t.targetIds) { const v = st.instances[id]; if (!v || !v.visible || v.opacity !== undefined || v.offset[axis]! * sign < 1) continue; checked++; if ((center(m, id)[axis]! + v.offset[axis]! - edge) * sign >= -1) outside++; }
+      // 그 쪽에서 오는 부품(통과 방지가 막혀 다른 쪽으로 돌린 부품은 뺀다)은 그 축으로 오고, 모두 짧게 (모델 대각선의 1/4 안)
+      for (const id of t.targetIds) { const v = st.instances[id]; if (!v || !v.visible) continue; expect(v.opacity).toBeUndefined(); const len = Math.hypot(...v.offset); expect(len).toBeLessThanOrEqual(0.25 * diag + 1e-6); if (v.offset[axis]! * sign < 1) continue; checked++; if (v.offset[axis]! * sign >= 0.7 * len) onSide++; }
     }
-    if (dir === 'below') return; // 아래에서 오는 길은 바닥에 막혀 부품이 제자리에서 나타난다 (날아오는 부품이 없다)
-    expect(checked).toBeGreaterThan(0); expect(outside / checked).toBeGreaterThanOrEqual(0.7); expect(outside).toBeGreaterThan(0);
+    if (dir === 'below') return; // 아래에서 오는 길은 바닥에 막혀 옆에서 짧게 오거나 제자리에 나타난다
+    expect(checked).toBeGreaterThan(0); expect(onSide / checked).toBeGreaterThanOrEqual(0.7);
   });
   it('sweep: the side the parts come from is built first (left-to-right: left parts first)', () => {
     for (const [dir, axis, sign] of SIDES) {

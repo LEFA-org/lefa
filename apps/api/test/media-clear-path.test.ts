@@ -70,13 +70,15 @@ describe('clear path: a part that is placed last inside a closed box appears in 
   const model = synth([BASE, WALL_X, WALL_Z, BRICK, LID], CLOSED);
   const t = track({ distanceStuds: 10 });
   const at = (s: ProjectSnapshot, f: number) => evaluate(s, f, { models: { m: model } })!.model!.instances.inside;
-  it('before: the part flew through the lid; now: no overlap, it stays at its seat and fades in', () => {
+  it('before: the part flew through the lid; now: no overlap — it slides in only as far as the inside is free, never see-through (2026-12-22: no fade)', () => {
     expect(findPenetrations(model, { ...t, approach: 'free' }, FPS).pairs).toBeGreaterThan(0);
     expect(findPenetrations(model, t, FPS).pairs).toBe(0);
     const s = snapOf([t]);
-    let sawFade = false;
-    for (let f = 0; f < 89; f++) { const x = at(s, f); if (!x) continue; expect(Math.hypot(...x.offset)).toBe(0); if (x.visible && x.opacity !== undefined && x.opacity > 0 && x.opacity < 1) sawFade = true; }
-    expect(sawFade).toBe(true);
+    for (let f = 0; f < 89; f++) {
+      const x = at(s, f); if (!x) continue; expect(x.opacity).toBeUndefined();
+      // 닫힌 상자 안에서만 움직인다: 벽 안쪽 면 ±56 − 부품 반 폭 4 (+ 상자를 줄이는 여유 1mm씩) · 뚜껑 아래 (부품 윗면 4.8 + 11.2)
+      if (x.visible) { expect(Math.abs(x.offset[0]!)).toBeLessThanOrEqual(54 + 1e-6); expect(Math.abs(x.offset[2]!)).toBeLessThanOrEqual(54 + 1e-6); expect(16 + x.offset[1]!).toBeLessThanOrEqual(20 + 2); }
+    }
   });
   it('the other parts still fly as before, and the last frame is the finished model', () => {
     const s = snapOf([t]);
@@ -275,8 +277,11 @@ describe('clear path: the Gingerbread House sample (1461 parts) — before / aft
       expect(arrivalFrames(sNo, { models: { m: GINGER_NO_BOX } })).toEqual(arrivalFrames(sBox, { models: { m: GINGER } }));
       // 장면 안 한 프레임을 골라 비교
       const sc = assembling(sBox)[0]!; const f = sc.startFrame + Math.floor(sc.durationFrames * 0.45);
-      const freed = { ...sBox, scenes: sBox.scenes.map((x) => (x.id === sc.id ? free(x) : x)) };
-      expect(evaluate(sNo, f, { models: { m: GINGER_NO_BOX } })!.model).toEqual(evaluate(freed, f, { models: { m: GINGER } })!.model);
+      // 부품별 짧은 거리(reach — 2026-12-22)도 부품 상자로 정해지니 견줄 때는 둘 다 뺀다: 상자가 바꾸는 것은 길 · 거리뿐이다
+      const noReach = (x: Scene): Scene => ({ ...x, animationTracks: x.animationTracks.map((a) => { const { reach: _r, ...rest } = a; void _r; return rest; }) });
+      const freed = { ...sBox, scenes: sBox.scenes.map((x) => (x.id === sc.id ? noReach(free(x)) : x)) };
+      const sNo2 = { ...sNo, scenes: sNo.scenes.map((x) => (x.id === sc.id ? noReach(x) : x)) };
+      expect(evaluate(sNo2, f, { models: { m: GINGER_NO_BOX } })!.model).toEqual(evaluate(freed, f, { models: { m: GINGER } })!.model);
     }
   });
 });

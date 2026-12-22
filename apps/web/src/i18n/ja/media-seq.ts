@@ -35,7 +35,7 @@ export const mediaSeq: Catalog = {
   Directional: '一方向から組み立て',
   Layer: '層ごと',
   Wave: '波',
-  'Parts arrive from one direction, from outside the model, and join in place.': 'パーツがモデルの外の一方向から飛んできて、所定の位置にはまります。',
+  'Parts arrive from one direction and join in place.': 'パーツが一方向から飛んできて、所定の位置にはまります。',
   'The model is built layer by layer, each layer a quick burst with a short pause between.': 'モデルが一層ずつ積み上がります。層の中は素早く集まり、層の間で少し間を置きます。',
   'Parts assemble in a ripple that spreads outward from one point.': '一点から波が広がるように、近いパーツから順に組み立てられます。',
   'Sweep along the direction': '方向に沿って順に組み立て',

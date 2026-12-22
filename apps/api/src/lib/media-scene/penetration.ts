@@ -2,7 +2,7 @@
 // 접근 경로 계산(./approach — 스윕 검사)과 따로 짠 것이다: 이쪽은 evaluate가 실제로 돌려준 프레임(호 · 속도 편차 · 오버슈트 포함)에서 상자끼리 겹침을 본다.
 // 상자 · shrink · seat는 같은 설정(media-approach-config)과 같은 상자(worldBoxesOf)를 쓴다. 테스트와 보고 수치에 쓴다
 import { APPROACH_CONFIG as C } from '../media-approach-config';
-import { overlapsAtRest, worldBoxesOf } from './approach';
+import { overlapsAtRest, restExcess, worldBoxesOf } from './approach';
 import { modelStateAt, type ModelInfo } from './evaluate';
 import { createScene } from './ops';
 import type { AnimationTrack, Scene } from './schema';
@@ -26,17 +26,7 @@ export type PenetrationReport = {
   partsHit: number;
 };
 
-/** 줄인 상자 a(offset da)와 b(offset db)의 겹친 부피 */
-function overlapVol(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[]): number {
-  let v = 1; for (let k = 0; k < 3; k++) { const l = Math.min(w.shr[a * 6 + 3 + k]! + da[k]!, w.shr[b * 6 + 3 + k]! + db[k]!) - Math.max(w.shr[a * 6 + k]! + da[k]!, w.shr[b * 6 + k]! + db[k]!); if (l <= 0) return 0; v *= l; }
-  return v;
-}
 const ZERO = [0, 0, 0] as const;
-/** 최종 자리에서 겹친 쌍이 지금 그 겹침보다 더 겹친 부피 ÷ 작은 쪽 상자 부피 (0 이하 = 더 파고들지 않았다) */
-export function restExcess(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[] = ZERO): number {
-  const vol = (i: number) => (w.shr[i * 6 + 3]! - w.shr[i * 6]!) * (w.shr[i * 6 + 4]! - w.shr[i * 6 + 1]!) * (w.shr[i * 6 + 5]! - w.shr[i * 6 + 2]!);
-  return (overlapVol(w, a, b, da, db) - overlapVol(w, a, b, ZERO, ZERO)) / Math.max(1e-9, Math.min(vol(a), vol(b)));
-}
 
 const EMPTY: PenetrationReport = { checked: false, frames: 0, flightSamples: 0, pairs: 0, events: 0, floorParts: 0, floorEvents: 0, partsHit: 0, restPairs: 0, examples: [] };
 

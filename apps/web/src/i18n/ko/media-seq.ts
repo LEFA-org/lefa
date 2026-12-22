@@ -37,7 +37,7 @@ export const mediaSeq: Catalog = {
   Directional: '한 방향에서 조립',
   Layer: '층별',
   Wave: '파도',
-  'Parts arrive from one direction, from outside the model, and join in place.': '부품이 모델 바깥의 한 방향에서 날아와 제자리에 맞물려요.',
+  'Parts arrive from one direction and join in place.': '부품이 한 방향에서 날아와 제자리에 맞물려요.',
   'The model is built layer by layer, each layer a quick burst with a short pause between.': '모델이 한 층씩 쌓여요. 층 안에서는 빠르게 모이고, 층 사이에는 잠깐 쉬어요.',
   'Parts assemble in a ripple that spreads outward from one point.': '한 점에서 물결이 퍼지듯 가까운 부품부터 차례로 조립돼요.',
   'Sweep along the direction': '방향을 따라 쓸고 지나가기',

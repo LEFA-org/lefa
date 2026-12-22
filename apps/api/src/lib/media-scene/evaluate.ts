@@ -528,6 +528,8 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
     if (st) {
       // 시작 자리가 있는 부품: 분해 자리 → 제자리 직선 하나만 본다 (다른 길로 돌면 분해 자리에서 보이던 부품이 튄다). 막히면 제자리에서 나타난다
       const len = vec ? Math.hypot(vec[0], vec[1], vec[2]) : 0;
+      // 제자리에 붙들린 부품(heldInPlace)은 장면 처음부터 제자리에 보인다 — 먼저 놓인 부품처럼 모든 길을 막는다 (도착 순서로 세면 그보다 먼저 오는 부품이 그 부품을 뚫었다)
+      if (st.held(r.ids[0]!)) for (const id of r.ids) { const k = slotAt.get(id); if (k !== undefined) ord[k] = -1; }
       if (vec && !st.held(r.ids[0]!) && len > 0) { waitOff[x * 3] = vec[0]; waitOff[x * 3 + 1] = vec[1]; waitOff[x * 3 + 2] = vec[2]; waitDep[x] = r.dep; anyWait = true; }
       reqs.push({ idx: x, ord: rank, dep: r.dep, dir: vec && len > 0 ? [vec[0] / len, vec[1] / len, vec[2] / len] : DIRS.above, dist: len, bulge: 0, radial: null, fixed: true, ...(st.held(r.ids[0]!) ? { held: true } : {}), ...(vec ? { via: defaultVia(st!.layout, vec), reach: st!.layout.clearMm } : {}) });
     } else {

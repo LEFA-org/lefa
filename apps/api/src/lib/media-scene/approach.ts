@@ -120,6 +120,18 @@ export function overlapsAtRest(w: WorldBoxes, a: number, b: number): boolean {
   const s = w.shr; const p = a * 6, q = b * 6;
   return s[p]! < s[q + 3]! && s[p + 3]! > s[q]! && s[p + 1]! < s[q + 4]! && s[p + 4]! > s[q + 1]! && s[p + 2]! < s[q + 5]! && s[p + 5]! > s[q + 2]!;
 }
+/** 줄인 상자 a(offset da)와 b(offset db)의 겹친 부피 */
+function overlapVol(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[]): number {
+  let v = 1; for (let k = 0; k < 3; k++) { const l = Math.min(w.shr[a * 6 + 3 + k]! + da[k]!, w.shr[b * 6 + 3 + k]! + db[k]!) - Math.max(w.shr[a * 6 + k]! + da[k]!, w.shr[b * 6 + k]! + db[k]!); if (l <= 0) return 0; v *= l; }
+  return v;
+}
+const ZERO = [0, 0, 0] as const;
+/** 최종 자리에서 겹친 쌍이 지금 그 겹침보다 더 겹친 부피 ÷ 작은 쪽 상자 부피 (0 이하 = 더 파고들지 않았다) */
+export function restExcess(w: { shr: Float64Array }, a: number, b: number, da: readonly number[], db: readonly number[] = ZERO): number {
+  const vol = (i: number) => (w.shr[i * 6 + 3]! - w.shr[i * 6]!) * (w.shr[i * 6 + 4]! - w.shr[i * 6 + 1]!) * (w.shr[i * 6 + 5]! - w.shr[i * 6 + 2]!);
+  return (overlapVol(w, a, b, da, db) - overlapVol(w, a, b, ZERO, ZERO)) / Math.max(1e-9, Math.min(vol(a), vol(b)));
+}
+
 const EPS = 1e-9;
 /**
  * 최종 자리에서 겹친 쌍: 부품 a가 제자리에서 방향 (vx, vy, vz)로 떠날 때 b와 겹친 길이가 느는 축이 있는가 (있으면 그 방향 길은 b를 더 파고든다).
@@ -281,7 +293,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
         if (sc < bestScore - 1e-9) { best = d; bestScore = sc; }
         if (sc === 0 || ctx.left <= 0) break;
       }
-      if (bestScore <= C.inplace.blockedMm) return { dir: best, arc: 0, dist: Lz, loose: true as const };
+      if (bestScore <= ASEQ_CONFIG.explode.acceptOverlapMm) return { dir: best, arc: 0, dist: Lz, loose: true as const }; // 분해 자리 조립과 같은 엄격한 허용 (스치는 정도만)
       let lo: number = C.seatMm, hi: number = Lz;
       for (let i = 0; i < 12 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (!under(best, mid) && sweepOverlap(ctx, rq.ord, h, at2(best, C.seatMm), at2(best, mid)) === 0) lo = mid; else hi = mid; }
       return lo >= C.inplace.minSlideMm && lo > C.seatMm ? { dir: best, arc: 0, dist: lo, loose: true as const } : { dir: rq.dir, arc: 0, inplace: true as const };
