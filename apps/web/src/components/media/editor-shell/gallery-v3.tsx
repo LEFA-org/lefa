@@ -223,6 +223,19 @@ function Details({ sh, slug, anchor, onClose }: { sh: Shell; slug: MediaTemplate
   );
 }
 
+/**
+ * 고른 카드가 가려져 있으면 그 카드가 보이는 데까지만 스크롤한다 (카드가 늘어 고른 카드가 시트 · 칸 아래로 밀려도 열면 바로 보이게).
+ * `scrollIntoView({ block: 'nearest' })`라 이미 보이면 아무것도 움직이지 않는다. 시트가 올라오는 동안의 애니메이션이 끝난 뒤 한 번 더 맞춘다 (끝나지 않는 반복 애니메이션은 기다리지 않는다)
+ */
+export function revealSelectedCard(root: HTMLElement | null) {
+  const el = root?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]'); if (!el) return;
+  // 브라우저가 스크롤되는 모든 조상(시트 몸통 · 화면)을 알아서 움직인다. 시트가 아래에서 올라오는 동안(애니메이션)은 자리가 아직 끝이 아니라, 끝난 뒤에 한 번 더 맞춘다
+  const go = () => el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  go();
+  const running = (document.getAnimations?.() ?? []).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity); // 반복이 끝나지 않는 것(스피너 · 미리보기)은 기다리면 영영 안 끝난다
+  if (running.length) void Promise.all(running.map((a) => a.finished.catch(() => undefined))).then(() => { if (el.isConnected) go(); });
+}
+
 /** 갤러리의 내용 (플래그가 켜진 영상 프로젝트): 목적 칩 · 3D 구역 · 사진 구역 · Blank. 데스크톱 왼쪽 칸과 폰의 Template 시트가 같이 쓴다 */
 export function GalleryV3({ sh }: { sh: Shell }) {
   const { t, s, p, pick } = sh;
@@ -256,9 +269,11 @@ export function GalleryV3({ sh }: { sh: Shell }) {
     </section>
   );
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => { revealSelectedCard(root.current); }, []); // 열 때 고른 카드를 보이게 (폰 시트는 카드가 많아 고른 카드가 아래로 밀릴 수 있다)
   return (
     <LoopGroupProvider surface="editor">
-    <div className="lf-c6-gal" data-testid="tpl-gallery-v3">
+    <div className="lf-c6-gal" data-testid="tpl-gallery-v3" ref={root}>
       {chips.length > 0 && (
         <div className="lf-c6-chipsbar" role="group" aria-label={t('Filter templates by purpose')}>
           {chips.map((c) => <button key={c} type="button" className="lf-c6-purpose" aria-pressed={purpose === c} data-testid={`tpl-chip-${c}`} onClick={() => setPurpose(purpose === c ? null : c)}>{t(CHIP_NAME[c])}</button>)}

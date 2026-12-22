@@ -167,7 +167,7 @@ export default {
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(edit, { waitUntil: 'networkidle' }); await h1(m).first().waitFor(); // 편집기 한 화면: 휴대폰 h1도 프로젝트 이름
-    await m.getByRole('button', { name: 'More settings' }).click();
+    await m.getByRole('button', { name: 'More settings' }).and(m.locator(':not([data-testid="seq-more"])')).click(); // 조립 장면의 "조립 방식"에도 같은 이름의 접기 단추(seq-more)가 있다
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();
     for (const tab of ['Camera', 'Model']) {
       await sheet.getByRole('tab', { name: tab }).click();

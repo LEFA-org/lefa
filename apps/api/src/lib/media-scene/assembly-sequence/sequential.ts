@@ -12,33 +12,8 @@ import type { ModelInfo, ModelInstanceInfo } from '../evaluate';
 import { createAnimationTrack } from '../ops';
 import type { AnimationTrack, Bounds, CameraShot, Vec3 } from '../schema';
 
-/** 순서의 출처: build-step = 실제 조립 단계 · submodel · spatial = 추정 (검증된 순서가 아니다) */
-export type SequenceSource = 'build-step' | 'submodel' | 'spatial';
-export type SequenceInput = {
-  model: ModelInfo; fps: number;
-  /** 조립 시퀀스가 쓸 장면 안 프레임 수 (장면 길이 — 마지막 부품은 tail 프레임 전에 놓인다) */
-  frames: number;
-  seed: number; idPrefix: string;
-  /** 모든 부품을 개별로 (그룹 상한 없음 — 시간이 모자라면 뒤쪽을 더 묶는다) */
-  fullBuild?: boolean;
-  /** 하이라이트 세기 · 카메라 거리 (사람이 고른 값 — 없으면 기본) */
-  spotlight?: CasSpotlightLevel; closeCamera?: boolean;
-  /** 마지막 구도(완성 모델 와이드)가 보는 방위 · 높이 · 채움 — Reveal 장면의 처음과 같게 (모델 정보가 같으면 이어진다) */
-  endView: { yawDeg: number; elevationDeg: number; fill: number };
-  /** 이 시간(초)에 맞춰 줄이는 중인가 (목표 길이 — 그룹 수 · 개별 부품 수 · 구도 수를 줄인다). 그냥 자동이면 false */
-  compact?: boolean;
-};
-export type SeqBeat = { kind: 'feature' | 'burst' | 'run'; ids: string[]; group: number; startFrame: number; durationFrames: number };
-export type SeqGroup = { index: number; parts: number; startFrame: number; endFrame: number; composition: number };
-export type AssemblySequence = {
-  tracks: AnimationTrack[]; shots: CameraShot[]; groups: SeqGroup[]; beats: SeqBeat[]; source: SequenceSource;
-  /** 구도(composition) 수 · 따로 나오는 부품(개별 하이라이트) 수 · 개별로 나오는 부품 수 (fullBuild) */
-  compositions: number; featureCount: number; individualParts: number;
-  /** 마지막 부품이 놓이는 프레임 (장면 로컬) */
-  lastArrival: number;
-  /** 조립할 부품 수 (단계 없는 부품은 처음부터 놓여 있어 세지 않는다) */
-  parts: number;
-};
+import type { AssemblySequence, SequenceInput, SequenceSource, SeqBeat, SeqGroup } from './types';
+export type { AssemblySequence, SequenceInput, SequenceSource, SeqBeat, SeqGroup } from './types';
 
 export type Part = { inst: ModelInstanceInfo; idx: number; pos: Vec3 | null; area: number; score: number };
 export const posOf = (i: ModelInstanceInfo): Vec3 | null => (i.transform && i.transform.length >= 15 ? [i.transform[12]!, i.transform[13]!, i.transform[14]!] : null);
@@ -49,9 +24,11 @@ const areaOf = (model: ModelInfo, i: ModelInstanceInfo): number => {
 };
 const byPos = (a: Part, b: Part) => (a.pos?.[1] ?? Infinity) - (b.pos?.[1] ?? Infinity) || (a.pos?.[0] ?? 0) - (b.pos?.[0] ?? 0) || (a.pos?.[2] ?? 0) - (b.pos?.[2] ?? 0) || a.idx - b.idx;
 
+/** 모델의 부품 목록 (순서 없음 — model.instances 그대로) */
+export const makePartList = (model: ModelInfo): Part[] => model.instances.map((inst, idx) => ({ inst, idx, pos: posOf(inst), area: areaOf(model, inst), score: 0 }));
 /** 순서를 정한 부품과 단위(unit — 나눌 수 없는 이웃 부품 묶음: 단계 · 서브모델 · 부품 하나) */
 export function orderParts(model: ModelInfo): { units: Part[][]; source: SequenceSource } {
-  const parts: Part[] = model.instances.map((inst, idx) => ({ inst, idx, pos: posOf(inst), area: areaOf(model, inst), score: 0 }));
+  const parts = makePartList(model);
   const steps = [...new Set(parts.map((p) => p.inst.step).filter((s): s is number => typeof s === 'number'))].sort((a, b) => a - b);
   if (steps.length >= 2) {
     const by = new Map<number, Part[]>(); for (const p of parts) if (typeof p.inst.step === 'number') (by.get(p.inst.step) ?? by.set(p.inst.step, []).get(p.inst.step)!).push(p);
@@ -66,7 +43,7 @@ export function orderParts(model: ModelInfo): { units: Part[][]; source: Sequenc
 }
 
 /** 이웃한 단위를 n개 그룹으로 (부품 수가 비슷하게, 단위는 쪼개지 않는다) */
-function partition(units: Part[][], n: number): Part[][] {
+export function partition(units: Part[][], n: number): Part[][] {
   const total = units.reduce((s, u) => s + u.length, 0); const out: Part[][] = []; let acc = 0; let cur: Part[] = [];
   units.forEach((u, i) => {
     cur.push(...u); acc += u.length;
@@ -93,7 +70,7 @@ function scoreParts(groups: Part[][]): void {
 }
 
 /** 합이 정확히 total인 프레임 배분 (가중치 비례, 각 min 이상) */
-function split(total: number, weights: readonly number[], min: number): number[] {
+export function split(total: number, weights: readonly number[], min: number): number[] {
   const n = weights.length; if (!n) return [];
   const m = Math.min(min, Math.floor(total / n)); const sum = weights.reduce((a, b) => a + b, 0) || n; const rest = total - m * n; let acc = 0; let given = 0;
   return weights.map((w, i) => { acc += w || 1; const end = i === n - 1 ? rest : Math.round((acc / sum) * rest); const f = m + end - given; given = end; return f; });

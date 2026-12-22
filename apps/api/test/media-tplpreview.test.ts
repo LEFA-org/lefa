@@ -168,10 +168,10 @@ describe('chooseActive · LoopGroup', () => {
 });
 
 describe('template order in the lists', () => {
-  it('Cinematic Showcase comes first, then Model Tour (Cinematic Assembly was removed 2026-12-22 — P1 assembly templates take their own place when they exist)', () => {
+  it('Cinematic Showcase comes first, then Exploded and Dynamic Assembly, then Model Tour (Cinematic Assembly was removed 2026-12-22)', () => {
     const slugs = listedTemplates({ v3: true }).filter((t) => !t.photoFirst).map((t) => t.slug as string);
     expect(slugs[0]).toBe('cinematic-reveal');
     expect(slugs).not.toContain('cinematic-assembly');
-    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 2)).toEqual(['cinematic-reveal', 'hero-reveal']);
+    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 3)).toEqual(['cinematic-reveal', 'exploded-assembly', 'dynamic-assembly']);
   });
 });

@@ -166,7 +166,7 @@ export default {
     expect(await over() <= 1, `the phone editor is ${await over()}px wider than the phone`);
     await m.getByTestId('phone-scene').filter({ hasText: 'Big build' }).click();
     expect(await m.getByTestId('panel-scene').getByLabel('Length').inputValue() === '5', 'the phone scene card does not show the scene length');
-    await m.getByRole('button', { name: 'More settings' }).click();
+    await m.getByRole('button', { name: 'More settings' }).and(m.locator(':not([data-testid="seq-more"])')).click(); // 조립 장면의 "조립 방식" 안에도 같은 이름의 접기 단추(seq-more)가 있다
     const sheet = m.getByRole('dialog', { name: 'Settings' }); await sheet.waitFor();
     expect(JSON.stringify(await sheet.getByRole('tab').allInnerTexts()) === JSON.stringify(['Text', 'Audio', 'Camera', 'Model', 'Templates', 'Media', 'Elements']), `sheet tabs: ${await sheet.getByRole('tab').allInnerTexts()}`);
     await sheet.getByRole('tab', { name: 'Templates' }).click();

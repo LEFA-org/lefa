@@ -221,4 +221,6 @@ import { mediaBgphoto } from './ko/media-bgphoto'; Object.assign(ko, mediaBgphot
 import { mediaLength } from './ko/media-length'; Object.assign(ko, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내
 import { mediaTplPreview } from './ko/media-tplpreview'; Object.assign(ko, mediaTplPreview); // 템플릿 미리보기(고르기 전에 보는 짧은 반복 재생)의 멈춤 단추 · 모델 출처
 import { studioFeed } from './ko/studio-feed'; Object.assign(ko, studioFeed); // 작품 편집기 "기록·게시물" 탭 (work-feed)
+import { mediaSeq } from './ko/media-seq'; Object.assign(ko, mediaSeq); // Media Lab 조립 시퀀스 모듈 (종류 이름 · 설정 이름표 · 선택지)
+import { mediaTplseq } from './ko/media-tplseq'; Object.assign(ko, mediaTplseq); // Media Lab Exploded Assembly · Dynamic Assembly (이름 · 구간 · 장면 이름) · 장면 속성 조립 방식 · 분해 거리
 import { studioPostPhotos } from './ko/studio-post-photos'; Object.assign(ko, studioPostPhotos); // 작품 편집기 사진 탭: 기록·게시물에 붙은 사진

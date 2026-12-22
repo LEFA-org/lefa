@@ -97,7 +97,9 @@ export default {
     // 3. 라디오 키: ←/→로 카드를 옮기고 Enter로 적용 (확인창은 없다 — 결정 1), 토스트의 Undo가 정확히 되돌린다
     await card(p, 'cinematic-reveal').focus();
     await p.keyboard.press('ArrowRight');
-    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-slug')) === 'hero-reveal', 'the arrow key did not move to the next card');
+    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-slug')) === 'exploded-assembly', 'the arrow key did not move to the next card');
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); // Exploded · Dynamic Assembly 다음이 Model Tour
+    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-slug')) === 'hero-reveal', 'the arrow keys did not reach Model Tour');
     await p.keyboard.press('Enter');
     const toast = p.locator('.ult-toast').filter({ hasText: 'Template changed to Model Tour' });
     await toast.waitFor();
