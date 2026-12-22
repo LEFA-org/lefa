@@ -100,26 +100,6 @@ export default {
       expect(await p.getByTestId('mi-length-fullbuild').count() === 0, 'Full Build shows for a template that does not read it');
       expect(await pressed(p, '15 s') === false && /0:45/.test(await time(p)), 'the chosen length changed');
 
-      // 4b. Cinematic Assembly는 자기 Auto 산식이 있다: 템플릿을 바꿔도 고른 길이(45 s)는 이어지고, Full Build 토글이 보이며, 켜면 모든 부품이 따로 나와 Auto의 길이가 늘어난다
-      await p.getByTestId('tpl-card-cinematic-assembly').click();
-      r = await until(p, id, (x) => x.d === 45 && x.len?.mode === 'target' && x.len.seconds === 45, 'the 45 s target carried into Cinematic Assembly');
-      await openFormat(p);
-      await p.getByTestId('mi-length-fullbuild').waitFor({ timeout: 10000 });
-      await lengthGroup(p).getByRole('button', { name: 'Auto', exact: true }).click();
-      const autoRow = await until(p, id, (x) => x.len?.mode === 'auto' && !x.len.fullBuild && x.d !== 45, 'Auto saved for Cinematic Assembly');
-      // 개별로 나오는 부품 수 (조립 트랙 중 한 번에 하나씩 움직이는 것: maxMovingParts 3 = 하이라이트 + 날아오기). 길이는 모델이 작으면 그대로일 수 있다 (부품 수 × 0.14초가 Auto 길이보다 짧을 때) — 늘어나는 것은 개별 부품 수다
-      const individual = () => Number(sqlRun(`select coalesce(sum(jsonb_array_length(t->'targetIds')), 0) from media_projects m, jsonb_array_elements(m.snapshot->'scenes') sc, jsonb_array_elements(sc->'animationTracks') t where m.id = '${id}' and t->>'kind' = 'assemble' and (t->>'maxMovingParts')::int = 3`));
-      const autoIndividual = individual();
-      await p.getByTestId('mi-length-fullbuild').click({ force: true });
-      const full = await until(p, id, (x) => x.len?.mode === 'auto' && x.len.fullBuild === true, 'Full Build saved');
-      const fullIndividual = individual();
-      expect(full.d >= autoRow.d && fullIndividual > autoIndividual, `Full Build did not show more parts one by one (${autoIndividual} -> ${fullIndividual} parts, ${autoRow.d} s -> ${full.d} s)`);
-      await p.getByTestId('mi-length-fullbuild').click({ force: true });
-      const off = await until(p, id, (x) => x.len?.mode === 'auto' && !x.len.fullBuild, 'Full Build off saved');
-      expect(off.d === autoRow.d && individual() === autoIndividual, `turning Full Build off did not bring back the Auto result (${autoRow.d} s / ${autoIndividual} vs ${off.d} s / ${individual()})`);
-      await p.getByTestId('mi-length-custom').fill('45'); await p.getByTestId('mi-length-custom-set').click();
-      await until(p, id, (x) => x.d === 45 && x.len?.mode === 'target', 'the 45 s target again');
-
       // 5. Manual: Fine-tune에서 장면 길이를 직접 바꾸면 Manual — Auto 칩으로 돌아온다
       await p.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`); await h1(p).waitFor({ timeout: 20000 }); await skipTour(p);
       const rail = p.getByRole('navigation', { name: 'Tools' });

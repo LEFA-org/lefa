@@ -1,17 +1,17 @@
 // Media Lab 템플릿 통합 C (설계 D11 TPL01 · TPL04 · TPL04b · TPLM03, MEDIA_LAB_V2): 끝 글(Closing line) = 설명서 링크.
-// 예전에는 Instructions Promo(지웠다 — Cinematic Assembly로 대체)의 끝 장면 "Get the instructions"가 이 줄이었다. 끝 글 · "Add my instructions link"는 엔딩이 있는 모든 템플릿의 기능이라
-// 그대로 Cinematic Assembly(3D 모델 프로젝트의 기본 · 마지막 장면 Reveal)에서 본다. Words가 펼쳐진 채 열리는 것은 Instructions Promo만이었으니 이제는 접힌 채 열리고 사람이 펼친다.
-// 내 작품(E2E Car — 10번에서 공개)으로 Cinematic Assembly 9:16 새 프로젝트 → 갤러리 카드 "Cinematic Assembly · Parts appear, light up and snap together." → Words를 펼치면 Closing line은
+// 예전에는 Instructions Promo(지웠다 — 옛 주소는 쇼케이스로 열린다)의 끝 장면 "Get the instructions"가 이 줄이었다. 끝 글 · "Add my instructions link"는 엔딩이 있는 모든 템플릿의 기능이라
+// 그대로 Cinematic Showcase(3D 모델 프로젝트의 기본 · 마지막 장면 Reveal)에서 본다. Words가 펼쳐진 채 열리는 것은 Instructions Promo만이었으니 이제는 접힌 채 열리고 사람이 펼친다.
+// 내 작품(E2E Car — 10번에서 공개)으로 Cinematic Showcase 9:16 새 프로젝트 → 갤러리 카드 "Cinematic Showcase · Open, build, reveal." → Words를 펼치면 Closing line은
 // 보통 글 항목(스위치 켬 · "0 / 80" · 자리 표시 "View on Lefa · <주소>") → "Add my instructions link"가 칸을 "Instructions: <이 사이트 호스트>/r/<slug>"로 채우고 "Link added" ·
 // 마지막 장면(Reveal)의 마지막 글 → Remove the link → 쓴 글 뒤에 붙이기 → 미리보기에서 그 글을 눌러 도구 줄(이름 · 고치기 · 위로 · 아래로 · 원래 자리로 · 지우기):
 // 위로 · 아래로 한 줄씩, 고치기는 Words 칸으로 포커스, Delete로 지우면 스위치가 꺼지고 Undo로 돌아온다 → 스위치 끔/켬 → 다시 열어도 그대로 →
-// 샘플(Sample Car) Cinematic Assembly: 단추가 꺼지고 까닭, 쓴 끝 글은 원작자(CC BY) 줄 위 → axe(다크 · 라이트) · 폰 390px(가로 넘침 없음 · 44px · 시트의 위로 · 아래로 · 지우기 · 미리보기 고치기 → Words 시트). 끝나면 지운다
+// 샘플(Sample Car) Cinematic Showcase: 단추가 꺼지고 까닭, 쓴 끝 글은 원작자(CC BY) 줄 위 → axe(다크 · 라이트) · 폰 390px(가로 넘침 없음 · 44px · 시트의 위로 · 아래로 · 지우기 · 미리보기 고치기 → Words 시트). 끝나면 지운다
 import { AxeBuilder } from '@axe-core/playwright';
 import { toSource, sourceContinue, phoneTab } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
-  name: 'Media Lab instructions link (Cinematic Assembly ending): the closing line is an ordinary text item, Add my instructions link fills or appends the work address as the last line, click it in the preview to edit, move or delete',
+  name: 'Media Lab instructions link (Cinematic Showcase ending): the closing line is an ordinary text item, Add my instructions link fills or appends the work address as the last line, click it in the preview to edit, move or delete',
   tags: ['media', 'studio', 'a11y', 'mobile', 'tplmerge', 'text'],
   async run({ p, b, base, expect, ready, artifacts }) {
     if (process.env.E2E_MEDIA_V2 === '0') return;
@@ -44,7 +44,7 @@ export default {
     const linkText = (page) => page.locator('[data-testid="quick-text"][data-clip^="text-cta"]');
     const centreY = async (page) => { const pb = await preview(page).boundingBox(); const hb = await linkText(page).boundingBox(); return (hb.y + hb.height / 2 - pb.y) / pb.height; };
     const newProject = async (source, pick, title) => {
-      await p.goto(`${base}/studio/media/new?template=cinematic-assembly${source ? `&source=${source}` : ''}`);
+      await p.goto(`${base}/studio/media/new?template=cinematic-reveal${source ? `&source=${source}` : ''}`);
       await toSource(h1(p));
       await p.getByRole('radio', { name: pick }).first().check({ force: true });
       await sourceContinue(p);
@@ -58,26 +58,26 @@ export default {
     };
     const open = async (page, id, title) => {
       await page.goto(`${base}/studio/media/projects/${id}/edit`); await h1(page).filter({ hasText: title }).waitFor({ timeout: 15000 });
-      await preview(page).and(page.locator('[data-template="cinematic-assembly"]')).waitFor(); await loaded(page);
+      await preview(page).and(page.locator('[data-template="cinematic-reveal"]')).waitFor(); await loaded(page);
     };
 
-    // 1. 내 작품 · Cinematic Assembly · 9:16 → 편집기 Template 모드
+    // 1. 내 작품 · Cinematic Showcase · 9:16 → 편집기 Template 모드
     const title = `E2E Car · Instructions ${RUN}`;
     const id = await newProject('', /E2E Car/, title);
     // 펼친 묶음은 템플릿마다 localStorage에 기억된다(앞 시나리오가 펼쳐 둔 값이 남는다) — 처음 열 때의 기본(Words는 접힘)을 보려면 기억을 비운다
     await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lefa-makeit')) localStorage.removeItem(k); });
     await open(p, id, title);
     // 갤러리 카드 (TPL01): 이름 · 한 줄 설명. 골라져 있다
-    const card = p.getByTestId('tpl-card-cinematic-assembly');
+    const card = p.getByTestId('tpl-card-cinematic-reveal');
     // 좁은 칸에서는 한 줄 설명을 CSS가 숨긴다 — 글은 DOM에서 본다
     const cardName = await card.locator('.lf-c5-card__name').textContent(); const cardDesc = await card.locator('.lf-c5-card__desc').textContent();
-    expect(cardName === 'Cinematic Assembly' && cardDesc === 'Parts appear, light up and snap together.', `the template card reads ${cardName} · ${cardDesc}`);
-    expect(await card.getAttribute('aria-checked') === 'true', 'Cinematic Assembly is not the picked card (the default for a 3D model project)');
-    // 지운 설명서 홍보 카드는 없다 (112 · 143이 목록 전체를 본다)
-    expect(await p.getByTestId('tpl-card-instructions-promo-light').count() === 0, 'the retired Instructions Promo card is still in the gallery');
+    expect(cardName === 'Cinematic Showcase' && cardDesc === 'Open, build, reveal.', `the template card reads ${cardName} · ${cardDesc}`);
+    expect(await card.getAttribute('aria-checked') === 'true', 'Cinematic Showcase is not the picked card (the default for a 3D model project)');
+    // 지운 설명서 홍보 · 시네마틱 조립 카드는 없다 (112 · 143이 목록 전체를 본다)
+    expect(await p.getByTestId('tpl-card-instructions-promo-light').count() === 0 && await p.getByTestId('tpl-card-cinematic-assembly').count() === 0, 'a retired template card is still in the gallery');
 
     // 2. Words는 접힌 채 열린다 (Instructions Promo만 펼쳤다) → 펼치면 Closing line은 보통 글 항목: 스위치 켬 · 0 / 80 · 엔딩이 보일 것 "View on Lefa · <주소>" · 단추가 넣을 글
-    expect(await words(p).getByTestId('mi-words-toggle').getAttribute('aria-expanded') !== 'true', 'Words is open by default in Cinematic Assembly');
+    expect(await words(p).getByTestId('mi-words-toggle').getAttribute('aria-expanded') !== 'true', 'Words is open by default in Cinematic Showcase');
     await unfoldWords();
     await closing().waitFor();
     expect(await p.getByTestId('mi-closing-switch').isChecked() && await p.getByTestId('mi-closing-count').innerText() === '0 / 80', `empty public: switch ${await p.getByTestId('mi-closing-switch').isChecked()}, counter ${await p.getByTestId('mi-closing-count').innerText()}`);
@@ -215,7 +215,7 @@ export default {
     await m.locator('[data-testid="save-state"][data-state="saved"]').waitFor({ timeout: 15000 });
     await phone.close();
 
-    // 11. 샘플(Sample Car) · Cinematic Assembly: 단추는 꺼지고 까닭, 쓴 끝 글은 원작자 줄 위 (안전영역 안 맨 아래 띠 — 겹치지 않는다)
+    // 11. 샘플(Sample Car) · Cinematic Showcase: 단추는 꺼지고 까닭, 쓴 끝 글은 원작자 줄 위 (안전영역 안 맨 아래 띠 — 겹치지 않는다)
     const sTitle = `Sample Car · Instructions ${RUN}`;
     const sid = await newProject('sample', /Sample Car/, sTitle);
     await open(p, sid, sTitle); await unfoldWords();

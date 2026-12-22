@@ -141,14 +141,14 @@ export default {
       try {
         await p.goto(list); await p.getByTestId('media-templates').waitFor(); await waitPlaying(p, 1); await p.waitForTimeout(1200);
         await keep(p, '03-list-desktop-light'); await axe(p, 'list light');
-        await p.goto(`${base}/tools/media/templates/cinematic-assembly`);
-        await p.getByRole('heading', { level: 1, name: 'Cinematic Assembly' }).waitFor();
+        await p.goto(`${base}/tools/media/templates/cinematic-reveal`);
+        await p.getByRole('heading', { level: 1, name: 'Cinematic Showcase' }).waitFor();
         await waitPlaying(p, 1);
-        const m = await moves(p, 'cinematic-assembly', 12);
+        const m = await moves(p, 'cinematic-reveal', 12);
         expect(m.best > 60 && m.distinct >= 3, `the detail preview does not move (max diff ${m.best}, ${m.distinct})`);
         const sz = await p.evaluate(() => { const c = document.querySelector('canvas[data-tpl-loop]'); return { w: c.width, h: c.height }; });
         expect(Math.abs(sz.w / sz.h - 9 / 16) < 0.02, `the detail canvas is ${sz.w}x${sz.h}, not 9:16`);
-        await keep(p, '04-detail-desktop-light'); await keepCanvas(p, 'cinematic-assembly', '05-detail-canvas');
+        await keep(p, '04-detail-desktop-light'); await keepCanvas(p, 'cinematic-reveal', '05-detail-canvas');
         await axe(p, 'detail light');
         const gl = await p.evaluate(() => window.__gl.created); expect(gl <= MAX, `${gl} contexts on the detail page`);
         // 화면을 떠나면(앱 안 이동) 잠시 뒤 모델 뷰어(WebGL)를 닫는다
@@ -238,30 +238,30 @@ export default {
         const card = (slug) => p.getByTestId(`tpl-card-${slug}`);
         const bar = (slug) => p.getByTestId(`tpl-card-bar-${slug}`);
         await p.getByTestId('tpl-gallery-v3').waitFor({ timeout: 60000 });
-        await bar('cinematic-assembly').waitFor({ timeout: 90000 }); // 고른 카드(기본 Cinematic Assembly)가 먼저 움직인다
+        await bar('cinematic-reveal').waitFor({ timeout: 90000 }); // 고른 카드(기본 Cinematic Showcase)가 먼저 움직인다
         expect(await p.locator('canvas[data-tpl-loop][data-state="playing"]').count() === 1, 'the editor gallery moves more than one card');
         const grabIn = (slug) => card(slug).locator('canvas[data-tpl-loop]').evaluate((c) => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; const o = []; for (let k = 0; k < d.length; k += 44) o.push(d[k], d[k + 1], d[k + 2], d[k + 3]); return o; });
         const looks = async (slug) => { const shots = []; for (let i = 0; i < 20 && shots.length < 3; i++) { const px = await grabIn(slug); if (shots.every((x) => diff(x, px) > 20)) shots.push(px); await p.waitForTimeout(400); } return shots.length; };
-        expect(await looks('cinematic-assembly') >= 3, 'the selected editor card does not move');
+        expect(await looks('cinematic-reveal') >= 3, 'the selected editor card does not move');
         await keep(p, '10-editor-gallery-desktop');
-        await card('cinematic-reveal').hover();
-        await bar('cinematic-reveal').waitFor({ timeout: 60000 });
-        expect(await p.locator('canvas[data-tpl-loop][data-state="playing"]').count() === 1 && await bar('cinematic-assembly').count() === 0, 'two editor cards move at once');
-        expect(await looks('cinematic-reveal') >= 3, 'the hovered editor card does not move');
+        await card('hero-reveal').hover();
+        await bar('hero-reveal').waitFor({ timeout: 60000 });
+        expect(await p.locator('canvas[data-tpl-loop][data-state="playing"]').count() === 1 && await bar('cinematic-reveal').count() === 0, 'two editor cards move at once');
+        expect(await looks('hero-reveal') >= 3, 'the hovered editor card does not move');
         await p.mouse.move(900, 600);
-        await bar('cinematic-assembly').waitFor({ timeout: 20000 });
+        await bar('cinematic-reveal').waitFor({ timeout: 20000 });
         // 카드 자세히 (정보 단추): 큰 미리보기가 움직이고 멈춤 단추가 있다. 열려 있는 동안 카드는 멈춘다
-        await p.getByTestId('tpl-info-cinematic-reveal').click();
+        await p.getByTestId('tpl-info-hero-reveal').click();
         const det = p.getByTestId('tpl-details'); await det.waitFor();
-        await p.waitForFunction(() => document.querySelector('canvas[data-tpl-loop="details-cinematic-reveal"]')?.dataset.state === 'playing', null, { timeout: 90000 });
+        await p.waitForFunction(() => document.querySelector('canvas[data-tpl-loop="details-hero-reveal"]')?.dataset.state === 'playing', null, { timeout: 90000 });
         expect(await p.locator('canvas[data-tpl-loop][data-state="playing"]').count() === 1, 'a card kept moving behind the open details');
         const dbtn = p.getByTestId('tpl-details-play'); expect(/^Pause the preview of /.test(await dbtn.getAttribute('aria-label')), 'the details have no pause button');
         await keep(p, '11-editor-details-desktop');
-        await dbtn.click(); await p.waitForFunction(() => document.querySelector('canvas[data-tpl-loop="details-cinematic-reveal"]').dataset.state !== 'playing', null, { timeout: 5000 });
+        await dbtn.click(); await p.waitForFunction(() => document.querySelector('canvas[data-tpl-loop="details-hero-reveal"]').dataset.state !== 'playing', null, { timeout: 5000 });
         await p.keyboard.press('Escape'); await det.waitFor({ state: 'detached' });
         // 고른 뒤에도 연출은 모두 바꿀 수 있다: 템플릿을 고르면 Make it yours의 묶음이 그대로 열린다
-        await card('cinematic-reveal').click();
-        await p.locator('[data-testid=quick-preview][data-template="cinematic-reveal"]').waitFor({ timeout: 60000 });
+        await card('hero-reveal').click();
+        await p.locator('[data-testid=quick-preview][data-template="hero-reveal"]').waitFor({ timeout: 60000 });
         for (const g of ['look', 'motion', 'highlights', 'sound', 'branding']) expect(await p.getByTestId(`mi-${g}-toggle`).isVisible(), `after picking a template the ${g} group is not there to change`);
         await axe(p, 'editor gallery dark');
         await p.waitForFunction(() => document.querySelector('[data-testid="save-state"]')?.getAttribute('data-state') === 'saved', null, { timeout: 20000 });
@@ -278,7 +278,7 @@ export default {
           expect(await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('aria-checked') === 'true', 'the card that moves on the phone is not the selected one');
           for (let i = 0; i < 6; i++) { expect(await m.locator('canvas[data-tpl-loop][data-state="playing"]').count() <= 1, 'more than one editor card moves on the phone'); await m.waitForTimeout(500); }
           // 터치에는 호버가 없다: 고르지 않은 카드의 재생을 누르면 그 카드가 움직이고 고른 카드는 멈춘다 (자리는 하나)
-          const other = 'cinematic-assembly'; const sel = await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('data-slug');
+          const other = 'cinematic-reveal'; const sel = await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('data-slug');
           expect(sel !== other, 'the selected card is the one the test wants to tap');
           await m.getByTestId(`tpl-play-${other}`).tap();
           await m.waitForFunction((s) => document.querySelector(`canvas[data-tpl-loop="${s}"]`)?.dataset.state === 'playing', other, { timeout: 90000 });
