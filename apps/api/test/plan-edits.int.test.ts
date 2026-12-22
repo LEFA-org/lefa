@@ -114,10 +114,10 @@ describe.skipIf(!url)('plan preparation', () => {
       expect(plan.input).toMatchObject({ lines: 2 + 0, left: 1 }); // 3001 · 3004 (3069b는 뺐다)
       // 어림값: 캐시에 있는 것만. 캐시가 비어 있으면 값이 없다 (0이 아니라 null)
       await db.delete(t.marketQuotes).where(o.eq(t.marketQuotes.source, 'fake'));
-      const none = await est.quickEstimate([{ part: '3001', color: 4, qty: 7 }, { part: '3004', color: 4, qty: 2 }], 'KRW');
+      const none = await est.quickEstimate([{ part: '3001', color: 4, qty: 7 }, { part: '3004', color: 4, qty: 2 }], 'KRW', 'average');
       expect(none).toMatchObject({ total: null, priced: 0, unknown: 2, unknownPieces: 9, noStock: 0 });
       await market.fetchMarket('fake', { colors: [], quotes: [{ itemId: '3001', blColor: 5, cond: 'N' }] });
-      const some = await est.quickEstimate([{ part: '3001', color: 4, qty: 7 }, { part: '3004', color: 4, qty: 2 }], 'KRW');
+      const some = await est.quickEstimate([{ part: '3001', color: 4, qty: 7 }, { part: '3004', color: 4, qty: 2 }], 'KRW', 'average');
       const unit = market.fakeMarket.quote('3001', 5, 'N', 'USD')!.unit * 1380; // 가짜 시세는 USD로 받아 환율(대략값)로 바꾼다
       expect(some).toMatchObject({ priced: 1, unknown: 1, unknownPieces: 2, pricedPieces: 7, fx: { from: 'builtin', rate: 1380 } });
       expect(some.total).toBeGreaterThan(0); expect(Math.abs(some.total! - Math.round(unit * 7))).toBeLessThan(50);
@@ -133,7 +133,7 @@ describe.skipIf(!url)('plan preparation', () => {
     const q = (itemId: string, quote: { unit: number; min: number | null; qty: number; lots: number } | null) => ({ source: 'fake' as const, itemId, color: 5, condition: 'N' as const, currency: 'USD', quote, fetchedAt: at });
     // 3001 · 7 필요: 5개뿐 → rare. 3004 · 2 필요: 100개지만 판매자 둘 → scarce. 3023: 파는 곳 없음. 3069b: 넉넉. 99999: 시세를 본 적 없음
     await db.insert(t.marketQuotes).values([q('3001', { unit: 0.1, min: null, qty: 5, lots: 2 }), q('3004', { unit: 0.1, min: null, qty: 100, lots: 2 }), q('3023', null), q('3069b', { unit: 0.1, min: null, qty: 5000, lots: 50 })]);
-    const e = await est.quickEstimate([{ part: '3001', color: 4, qty: 7 }, { part: '3004', color: 4, qty: 2 }, { part: '3023', color: 4, qty: 1 }, { part: '3069b', color: 4, qty: 4 }, { part: '99999', color: 4, qty: 3 }], 'KRW');
+    const e = await est.quickEstimate([{ part: '3001', color: 4, qty: 7 }, { part: '3004', color: 4, qty: 2 }, { part: '3023', color: 4, qty: 1 }, { part: '3069b', color: 4, qty: 4 }, { part: '99999', color: 4, qty: 3 }], 'KRW', 'average');
     expect(e.hard.map((h) => [h.part, h.rarity])).toEqual([['3023', 'unavailable'], ['3001', 'rare'], ['3004', 'scarce']]);
     expect(e.hard[0]).toMatchObject({ name: 'Plate 1 x 2', colorName: 'Red', supply: null, lots: null, checkedAt: at.toISOString() });
     expect(e.hard[1]).toMatchObject({ supply: 5, lots: 2, qty: 7 });
@@ -205,7 +205,7 @@ describe.skipIf(!url)('plan preparation', () => {
       // 화면을 여는 것은 BrickLink에 묻지 않는다 (Build Ready · 어림값)
       let asked = 0; bl.setBricklinkFetch(async () => { asked++; throw new Error('must not call BrickLink'); });
       await db.update(t.marketFx).set({ fetchedAt: new Date(Date.now() - 3 * 86_400_000) }); market.setFxFetch(async () => { asked++; throw new Error('must not fetch rates'); });
-      const e = await est.quickEstimate([{ part: '3001', color: 4, qty: 3 }], 'KRW');
+      const e = await est.quickEstimate([{ part: '3001', color: 4, qty: 3 }], 'KRW', 'average');
       expect([asked, e.priced, e.fx]).toEqual([0, 1, { rate: 1300, date: '2026-11-30', from: 'ecb' }]);
       await wantedPlan.load(args(listId)); await wanted.load(args(listId));
       expect(asked).toBe(0);

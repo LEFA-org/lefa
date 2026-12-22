@@ -4,14 +4,16 @@ import { notFound, revalidatePath } from '@api/request';
 import { partConditions, partOverrideEvents, partOverrides, projects, workPricePlans, type PartCondition } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
-import { rateLimited } from '@api/lib/limits';
+import { rateLimited, refundHit } from '@api/lib/limits';
+import { refreshCooldownMs, refreshEndsAt, refreshKey } from '@api/lib/parts/estimate-refresh';
 import { catalog } from '@api/lib/parts/catalog';
 import { BL_COLOURS, BL_ITEM, catalogMatch } from '@api/lib/parts/check';
 import { parseBasis } from '@api/lib/parts/estimate-basis-config';
 import { quickEstimateRows } from '@api/lib/parts/estimate';
 import { nextUtcMidnight } from '@api/lib/parts/quote-detail';
 import { ESTIMATE_LOOKUP, PRICE_PLAN } from '@api/lib/parts/estimate-lookup-config';
-import { lookupWorkPrices } from '@api/lib/parts/estimate-lookup';
+import { lookupWorkPrices, type LookupResult } from '@api/lib/parts/estimate-lookup';
+import type { EstimateLine } from '@api/lib/parts/estimate';
 import { checkedLines, estimateLines, pricePlanOf } from '@api/lib/queries/part-checks';
 import { bom } from '@api/lib/queries/project';
 import { setWorkBasis } from '@api/lib/parts/work-basis';
@@ -86,7 +88,7 @@ export type EstimateCounts = {
   confirmed: number; total: number; remaining: number;
   /** 단가별 수량을 못 봤지만 다시 조회해도 채워지지 않는 줄 수 (빈 응답 · 조회 상한 너머) */ unfillable: number;
 };
-export type EstimateState = { ok?: boolean; error?: string; message?: string; reason?: 'budget' | 'rate' | 'unavailable' | 'failed'; /** 오늘 한도가 도중에 끝나 일부만 물었다 */ partial?: true; counts?: EstimateCounts; /** 다시 조회할 수 있는 가장 이른 시각 (ISO) — 하루 한도 · 상세 조회 실패. 이 전에는 같은 칸을 다시 묻지 않는다 */ retryAt?: string; /** 이 계산의 입력 해시 — 화면이 오래된 응답을 가려낸다 */ inputHash?: string } | undefined;
+export type EstimateState = { ok?: boolean; error?: string; message?: string; reason?: 'budget' | 'rate' | 'unavailable' | 'failed' | 'cooldown'; /** 시세 새로고침을 다시 할 수 있는 가장 이른 시각 (ISO) — 새로고침을 했거나 간격 안에서 눌렀을 때 */ refreshAt?: string; /** 오늘 한도가 도중에 끝나 일부만 물었다 */ partial?: true; counts?: EstimateCounts; /** 다시 조회할 수 있는 가장 이른 시각 (ISO) — 하루 한도 · 상세 조회 실패. 이 전에는 같은 칸을 다시 묻지 않는다 */ retryAt?: string; /** 이 계산의 입력 해시 — 화면이 오래된 응답을 가려낸다 */ inputHash?: string } | undefined;
 
 /**
  * 예상 비용 계산하기 (D32): 이 작품의 지금 버전 줄마다 BrickLink 시세를 물어 캐시에 넣는다 — 값은 Parts 탭 · 작품 페이지가 캐시에서 읽는다.
@@ -103,13 +105,18 @@ export async function estimateWorkCost(projectId: string, revisionId: string, ba
   const est = estimateLines(lines, await pricePlanOf(projectId)); // 중고로 정한 줄은 중고 시세도 묻는다
   const { perProject } = ESTIMATE_LOOKUP;
   const r = await lookupWorkPrices(projectId, est, async () => !(await rateLimited(`estimate:${projectId}`, perProject.limit, perProject.windowMs))).result;
-  const { estimate: e, rows } = await quickEstimateRows(est, 'USD', parseBasis(basis), { scope: 'work', revisionId: w.rev });
+  return estimateReply(projectId, w.rev, est, r, basis);
+}
+
+/** 시세를 물은 뒤의 응답: 줄마다 다시 계산하고 안내 문구와 이유를 정한다 ("가격 계산"과 새로고침이 같이 쓴다) */
+async function estimateReply(projectId: string, rev: string, est: EstimateLine[], r: LookupResult, basis: string | undefined, extra: { refreshAt?: string } = {}): Promise<EstimateState> {
+  const { estimate: e, rows } = await quickEstimateRows(est, 'USD', parseBasis(basis), { scope: 'work', revisionId: rev });
   // 다시 조회하면 채워질 수 있는 줄(미조회 · 옛 캐시 · 실패/한도로 못 받은 목록)과, 다시 물어도 같은 줄(빈 응답 · 조회 상한 25개 너머)을 가른다
   const remaining = rows.filter((x) => x.missing.not_looked_up > 0 || (x.missing.detail_unconfirmed > 0 && x.detailRetryable)).length;
   const unfillable = rows.filter((x) => x.missing.detail_unconfirmed > 0 && !x.detailRetryable && x.missing.not_looked_up === 0).length;
   const counts: EstimateCounts = { priced: e.priced, unpriced: e.noStock + e.unknown, hard: e.hard.length, asked: r.asked, left: r.left, confirmed: e.calc.kinds.priced, total: e.calc.kinds.total, remaining, unfillable };
   const budgetStop = r.skipped > 0; const retryAt = r.retryAt ?? (budgetStop ? nextUtcMidnight() : e.calc.detailRetryAt ?? undefined);
-  const base = { counts, inputHash: e.calc.inputHash, ...(retryAt ? { retryAt } : {}) };
+  const base = { counts, inputHash: e.calc.inputHash, ...(retryAt ? { retryAt } : {}), ...extra };
   if (!r.source) return { error: 'Prices aren’t available right now.', reason: 'unavailable', ...base };
   if (r.limited) return { error: 'You calculated this a moment ago. Try again in a while.', reason: 'rate', ...base };
   if (r.asked === 0 && r.skipped > 0) return { error: 'Today’s BrickLink price lookups are used up. The estimate keeps the prices saved earlier.', reason: 'budget', ...base };
@@ -119,6 +126,29 @@ export async function estimateWorkCost(projectId: string, revisionId: string, ba
   return { ok: true, ...(partial ? { partial: true as const } : {}), message: r.asked === 0 ? 'Prices are already up to date.' : partial ? 'Part of the prices were updated. Today’s BrickLink limit ran out.' : r.detailFailed > 0 || r.detailLimited > 0 ? 'Prices updated, but some listings couldn’t be loaded.' : 'Prices updated.', ...(r.detailFailed > 0 || r.detailLimited > 0 ? { partial: true as const } : {}), ...base };
 }
 
+/**
+ * 시세 새로고침: 이미 받아 둔(24시간 안의) 시세도 다시 물어 값을 새로 계산한다. 주인만(남은 404), 지금 버전만.
+ * 작품마다 간격에 한 번 (ESTIMATE_REFRESH.refreshCooldownSeconds) — 서버가 센다. 간격 안이면 묻지 않고 풀리는 시각(refreshAt)을 돌려준다.
+ * BrickLink에 실제로 물을 때만 센다 (물을 줄이 없거나 하루 한도가 끝났거나 키가 없으면 간격을 쓰지 않는다)
+ */
+export async function refreshWorkCost(projectId: string, revisionId: string, basis?: string): Promise<EstimateState> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  const w = await ownWork(v.id, projectId); if (!w) notFound();
+  if (!w.rev || w.rev !== revisionId) return { error: 'This version isn’t the current one. Reload the page.' };
+  const parts = await bom(w.rev).catch(() => null);
+  if (!parts) return { error: 'The parts list isn’t ready.' };
+  const wait = await refreshEndsAt(projectId);
+  if (wait) return { error: 'You refreshed the prices a moment ago.', reason: 'cooldown', refreshAt: wait.toISOString() };
+  const { lines } = await checkedLines(projectId, parts.lines);
+  const est = estimateLines(lines, await pricePlanOf(projectId));
+  let raced = false; let taken = false;
+  const r = await lookupWorkPrices(projectId, est, async () => { const hit = await rateLimited(refreshKey(projectId), 1, refreshCooldownMs()); raced = hit; taken = !hit; return !hit; }, undefined, true).result;
+  if (raced || r.limited) { const again = await refreshEndsAt(projectId); return { error: 'You refreshed the prices a moment ago.', reason: 'cooldown', ...(again ? { refreshAt: again.toISOString() } : {}) }; }
+  // 센 뒤에 BrickLink에 아무것도 묻지 못했거나(하루 한도) 전부 실패했으면 간격을 쓰지 않은 것으로 거둔다
+  if (taken && (r.asked === 0 || r.failed === r.asked)) await refundHit(refreshKey(projectId));
+  const end = await refreshEndsAt(projectId);
+  return estimateReply(projectId, w.rev, est, r, basis, end ? { refreshAt: end.toISOString() } : {});
+}
 
 // ── 가격 계산 설정 (D37): 작품 전체 상태(새것/중고)와 줄마다 따로 고른 것. 작품의 주인만(남은 404). 중고로 바꾸면 그 줄들의 중고 시세만 묻는다(새것을 미리 둘 다 받지 않는다 — 호출 2배 방지)
 
@@ -147,7 +177,7 @@ async function currentLines(projectId: string, rev: string | null) {
 /** 중고로 칠 줄들의 중고 시세만 묻는다 — 새것 "다시 계산"의 한도와 따로 센다. 한도 · 실패는 설정을 막지 않는다 */
 async function askUsed(projectId: string, lines: Awaited<ReturnType<typeof currentLines>>): Promise<NonNullable<PlanChoiceState>['lookup']> {
   if (!lines) return undefined;
-  const used = estimateLines(lines, await pricePlanOf(projectId)).filter((l) => l.cond === 'used');
+  const used = estimateLines(lines, await pricePlanOf(projectId)).filter((l) => l.cond === 'any');
   if (!used.length) return undefined;
   const { usedLookups } = PRICE_PLAN;
   try {

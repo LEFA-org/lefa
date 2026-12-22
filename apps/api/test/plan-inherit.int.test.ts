@@ -69,7 +69,7 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     const lines = await db.select().from(t.wantedLines).where(o.eq(t.wantedLines.listId, listId));
     const by = (part: string) => lines.find((x) => x.part === part)!;
     // 3001: 10개 중 내 4개를 뺀 6개가 목록 · 원래 수량 10 · 줄별 중고. 3023: 창작자가 고친 번호 · 색
-    expect(by('3001')).toMatchObject({ qty: 6, required: 10, cond: 'used', blItem: null });
+    expect(by('3001')).toMatchObject({ qty: 6, required: 10, cond: 'any', blItem: null }); // 작품에 저장된 'used'는 "새것과 중고 포함" — 중고만이 아니라 'any'로 복사한다
     expect(by('3023')).toMatchObject({ qty: 6, required: 6, cond: null, blItem: '3024', blColor: 11 });
   });
 
@@ -120,7 +120,7 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     const list = data.wantedLists.find((l: { name: string }) => l.name.startsWith('Inherit me'));
     expect(list.price_basis).toBe('lowest');
-    expect(list.lines).toEqual(expect.arrayContaining([expect.objectContaining({ part: '3001', requiredQty: 10, condition: 'used' }), expect.objectContaining({ part: '3023', blItem: '3024', blColor: 11 })]));
+    expect(list.lines).toEqual(expect.arrayContaining([expect.objectContaining({ part: '3001', requiredQty: 10, condition: 'any' }), expect.objectContaining({ part: '3023', blItem: '3024', blColor: 11 })]));
   });
 
   it('only the creator saves the work’s price basis; a bad value is refused; the public estimate follows the saved basis and a made plan stays', async () => {
@@ -208,7 +208,7 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
     const whole = await parse(q('all')); const need = await parse(q('need'));
     // 작품 전체: 원본 수량 그대로 (내 부품 · 중고 선택을 섞지 않는다)
     expect(byKey(whole)).toEqual([['3001:5:any', 10], ['3024:11:any', 6]]);
-    expect(byKey(need)).toEqual([['3001:5:used', 6], ['3024:11:new', 6]]);
+    expect(byKey(need)).toEqual([['3001:5:any', 6], ['3024:11:new', 6]]); // 줄 상태 'used'(새것과 중고 포함)는 BrickLink 목록에서도 어느 상태든
     const rare = await parse(q('needrare')); const common = await parse(q('needcommon'));
     // 작품 전체를 가르는 예전 경로(내보내기 창)는 그대로 — 내 부품을 빼지 않는다
     expect(byKey([...await parse(q('rare')), ...await parse(q('common'))])).toEqual(byKey(whole));

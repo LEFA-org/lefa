@@ -42,14 +42,15 @@ export type LookupResult = {
 };
 
 /**
- * lines: cond가 'used'인 줄은 중고 시세도 묻는다 (새것은 모든 줄 — 줄을 펼치면 새것 값과 중고 값이 나란히 나온다).
- * only: 'used'면 중고 시세만 (줄을 중고로 바꿨을 때 그 줄들만 — 새것과 중고를 미리 둘 다 받지 않는다, 호출 2배 방지)
+ * lines: cond가 'any'("새것과 중고 포함") · 'used'인 줄은 중고 시세도 묻는다 (새것은 모든 줄 — 줄을 펼치면 새것 값과 중고 값이 나란히 나온다).
+ * only: 'used'면 중고 시세만 (줄을 "새것과 중고 포함"으로 바꿨을 때 그 줄들만 — 새것과 중고를 미리 둘 다 받지 않는다, 호출 2배 방지)
+ * force: 시세 새로고침 — 24시간 안에 받은 시세도 다시 묻는다 (싼 매물 목록을 못 받아 재시도를 기다리는 칸은 그 시각까지 그대로 둔다)
  */
-export function lookupWorkPrices(projectId: string, lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used'): { joined: boolean; result: Promise<LookupResult> } {
-  const key = `${projectId}:${only ?? 'all'}`;
+export function lookupWorkPrices(projectId: string, lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used', force = false): { joined: boolean; result: Promise<LookupResult> } {
+  const key = `${projectId}:${only ?? 'all'}${force ? ':force' : ''}`;
   const running = inFlight.get(key);
   if (running) return { joined: true, result: running };
-  const p = run(lines, beforeAsk, only).finally(() => inFlight.delete(key));
+  const p = run(lines, beforeAsk, only, force).finally(() => inFlight.delete(key));
   inFlight.set(key, p);
   return { joined: false, result: p };
 }
@@ -57,7 +58,7 @@ export function lookupWorkPrices(projectId: string, lines: EstimateLine[], befor
 const NOTHING = { asked: 0, skipped: 0, failed: 0, detailFailed: 0, detailLimited: 0, retryAt: null as string | null };
 
 /** beforeAsk(물을 줄 수): false를 돌려주면 묻지 않는다 (속도 제한 — 실제로 물을 때만 센다) */
-async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used'): Promise<LookupResult> {
+async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used', force = false): Promise<LookupResult> {
   const source = marketSource();
   if (!source) return { source: null, ...NOTHING, left: 0, fresh: 0, limited: false };
   const cat = await catalog();
@@ -65,12 +66,12 @@ async function run(lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boo
   const m = await cachedMarket(source, 'USD', keyed.map((x) => x.bl.itemId), true);
   // LDraw 라이브러리에 없는 부품(창작자가 아직 번호를 안 정한 줄)은 BrickLink에서 찾을 수 없으니 묻지 않는다 — 호출을 아낀다
   const askable = (x: (typeof keyed)[number]) => x.bl.color !== null && !x.bl.check?.includes('isn’t in the LDraw library');
-  const asks = keyed.flatMap((x) => [...(only ? [] : ['N' as const]), ...(x.cond === 'used' ? ['U' as const] : [])].map((cond) => ({ itemId: x.bl.itemId, blColor: askable(x) ? x.bl.color : null, qty: x.qty, cond })));
+  const asks = keyed.flatMap((x) => [...(only ? [] : ['N' as const]), ...(x.cond === 'used' || x.cond === 'any' ? ['U' as const] : [])].map((cond) => ({ itemId: x.bl.itemId, blColor: askable(x) ? x.bl.color : null, qty: x.qty, cond })));
   // 시세가 있어도 싼 lot 목록이 없는 옛 캐시는 다시 묻는다 (물어봤는데 파는 곳이 없는 칸 — null — 은 목록이 필요 없다).
   // 목록이 빈 배열이면 받은 것이 아니다: 실패 · 한도로 못 받았고 재시도 시각이 지났을 때만 다시 묻는다 (즉시 반복 호출 금지)
   const laddered = (i: string, c: number, cond: 'N' | 'U') => { const q = m.quote(i, c, cond); return q === null || (q !== undefined && !detailRetryable(q)); };
   const hold = (i: string, c: number, cond: 'N' | 'U') => { const at = m.quote(i, c, cond)?.detail?.retryAt; return !!at && Date.parse(at) > Date.now(); };
-  const plan = planLookups(asks, (i, c, cond) => m.at?.(i, c, cond), Date.now(), { refreshAfterMs: ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered, hold });
+  const plan = planLookups(asks, (i, c, cond) => m.at?.(i, c, cond), Date.now(), { refreshAfterMs: force ? 0 : ESTIMATE_LOOKUP.refreshAfterMs, max: ESTIMATE_LOOKUP.maxLinesPerLookup, laddered, hold });
   if (!plan.need.length) return { source, ...NOTHING, left: plan.left, fresh: plan.fresh, limited: false };
   if (beforeAsk && !(await beforeAsk(plan.need.length))) return { source, ...NOTHING, skipped: plan.need.length, left: plan.left, fresh: plan.fresh, limited: true };
   const r = await fetchMarket(source, { colors: [], quotes: plan.need.map((n) => ({ itemId: n.itemId, blColor: n.blColor, cond: n.cond })), ladder: true });

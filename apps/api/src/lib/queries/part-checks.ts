@@ -10,6 +10,8 @@ import { BRICKLINK_TO_LDRAW } from '../parts/colors';
 import { lineKey } from '../parts/colour-choice';
 import { quickEstimateRows, type CalcContext, type Estimate, type LinePrice } from '../parts/estimate';
 import { PRICE_BASIS, type PriceBasis } from '../parts/estimate-basis-config';
+import { priceCondOf } from '../parts/price-cond';
+import { refreshEndsAt } from '../parts/estimate-refresh';
 import { fxRates } from '../parts/market';
 import { buildThis } from './parts';
 import { bom, type BomLine } from './project';
@@ -23,7 +25,7 @@ export async function overridesOf(projectId: string): Promise<Map<string, Overri
   return new Map(rows.map((r) => [lineKey(r.part, r.color), { item: r.item, blColor: r.blColor, originalItem: r.originalItem, originalColor: r.originalColor, decidedAt: r.decidedAt.toISOString() }]));
 }
 
-/** 가격 계산 설정 (D37): 작품 전체의 상태(새것/중고) + 줄마다 창작자가 직접 고른 것(줄 키 → 상태). 행이 없으면 새것 · 직접 고른 것 없음 */
+/** 가격 계산 설정 (D37): 작품 전체의 상태(새것 / 새것과 중고 포함 — 저장값 'used') + 줄마다 창작자가 직접 고른 것(줄 키 → 상태). 행이 없으면 새것 · 직접 고른 것 없음 */
 export type PricePlan = { cond: PartCondition; own: Map<string, PartCondition>; /** 작품에 저장한 가격 기준. 저장하지 않은 새 작품은 기본 기준 (0069가 기존 작품은 average로 채웠다) */ basis: PriceBasis };
 export const DEFAULT_PLAN: PricePlan = { cond: 'new', own: new Map(), basis: PRICE_BASIS.default };
 export async function pricePlanOf(projectId: string): Promise<PricePlan> {
@@ -60,8 +62,8 @@ export async function checkedLines(projectId: string, lines: BomLine[]): Promise
   return { cat, overrides, lines: [...out.values()] };
 }
 
-/** 값을 볼 줄 (창작자가 고른 번호 · 색으로) */
-export const estimateLines = (lines: ExportLine[], plan: PricePlan = DEFAULT_PLAN) => lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, ...(condOf(plan, l.key) === 'used' ? { cond: 'used' as const } : {}), ...(l.status === 'checked' && l.item ? { bl: { itemId: l.item, color: l.blColor } } : {}) }));
+/** 값을 볼 줄 (창작자가 고른 번호 · 색으로). 저장된 상태 'used'는 "새것과 중고 포함"이라 'any'로 넘긴다 (lib/parts/price-cond) */
+export const estimateLines = (lines: ExportLine[], plan: PricePlan = DEFAULT_PLAN) => lines.map((l) => ({ part: l.part, color: l.color, qty: l.qty, ...(priceCondOf(condOf(plan, l.key)) === 'any' ? { cond: 'any' as const } : {}), ...(l.status === 'checked' && l.item ? { bl: { itemId: l.item, color: l.blColor } } : {}) }));
 
 export type CostEstimate = Estimate & { krw: { rate: number; date: string | null; from: 'ecb' | 'builtin' } | null };
 /** 어림값 (PT04): USD 그대로, 한국어 화면이 쓸 원화 환율(구매 계획과 같은 ECB 환율)을 곁들인다. 캐시된 시세만 — 화면을 여는 것이 BrickLink를 부르지 않는다 */
@@ -107,8 +109,10 @@ export type PartsEditor = {
   counts: Record<CheckStatus, number>;
   lines: EditorLine[]; gone: GoneLine[]; history: HistoryItem[]; colours: BlColour[];
   estimate: CostEstimate;
-  /** 가격 계산 설정 (D37): 작품 전체 상태와 줄마다 직접 고른 수 */
+  /** 가격 계산 설정 (D37): 작품 전체 상태('used' = 새것과 중고 포함)와 줄마다 직접 고른 수 */
   plan: { cond: PartCondition; picked: number };
+  /** 시세 새로고침을 다시 할 수 있는 가장 이른 시각 (ISO). 지금 해도 되면 null */
+  refreshAt: string | null;
   /** 방문자가 지난 30일(UTC 날짜 — Analytics와 같은 기준)에 이 목록을 내려받은 수 (parts_exported) */
   exports30d: number;
 };
@@ -149,7 +153,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
     db.select({ n: sql<number>`count(*)::int` }).from(analyticsEvents).where(and(eq(analyticsEvents.kind, 'parts_exported'), eq(analyticsEvents.targetKind, 'project'), eq(analyticsEvents.targetId, projectId), sql`${analyticsEvents.day} > to_char((now() at time zone 'utc') - interval '30 days', 'YYYY-MM-DD')`)),
   ]);
   const rgb = new Map(b.lines.map((l) => [lineKey(l.designation, l.color.code), l.color.rgb]));
-  const plan = await pricePlanOf(projectId);
+  const [plan, refreshEnd] = await Promise.all([pricePlanOf(projectId), refreshEndsAt(projectId)]);
   const { estimate, rows: prices } = await costEstimateRows(lines, basis, plan, { revisionId });
   const priceOf = new Map(lines.map((l, i) => [l.key, prices[i]!]));
   const out: EditorLine[] = lines.map((l) => {
@@ -171,7 +175,7 @@ export async function partsEditor(ownerId: string, projectId: string, revisionId
   ].sort((a, c) => c.at.localeCompare(a.at)).slice(0, 12);
   const counts = { matched: 0, check: 0, missing: 0, checked: 0 } as Record<CheckStatus, number>;
   for (const l of out) counts[l.status]++;
-  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate, plan: { cond: plan.cond, picked: [...plan.own.keys()].filter((k) => keys.has(k)).length }, exports30d: ex?.n ?? 0 };
+  return { number: rv.number as number, readAt: iso(rv.created_at), pieces: b.total, unique: out.length, counts, lines: out, gone, history, colours: blColours(cat), estimate, plan: { cond: plan.cond, picked: [...plan.own.keys()].filter((k) => keys.has(k)).length }, refreshAt: refreshEnd ? refreshEnd.toISOString() : null, exports30d: ex?.n ?? 0 };
 }
 
 // ── 공개 작품 페이지 › Parts (PT07): 방문자에게는 고친 방법이 아니라 결과만 — 확인 안 됨 · 못 찾음 · 창작자가 확인함
