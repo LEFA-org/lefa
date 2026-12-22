@@ -33,7 +33,8 @@ export async function load({ params, sp }: LoadArgs) {
     // 검색엔진: 누구에게나 공개된 글만 색인 (팔로워 · 비공개 · 초안 · 숨김은 noindex)
     db.execute(sql`select ${postPublic()} as ok from posts po where po.id = ${p.id}`).then((r) => !!(r as unknown as { ok: boolean }[])[0]?.ok),
   ]);
-  const mode = (sp.mode === '3d' || p.media.length === 0) && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
+  // 3D 화면은 ?mode=3d로 열 때만. 사진이 없는 제작 기록도 글 화면으로 열고 (3D 모델 단추는 글 안에 있다), 3D 댓글은 3D 화면에서만 보인다
+  const mode = sp.mode === '3d' && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
   // 태그: 본문의 #태그, 없으면 연결된 프로젝트의 태그
   const bodyTags = [...new Set([...p.body.matchAll(/(?:^|\s)#([a-z0-9][a-z0-9-]{1,30})/gi)].map((m) => m[1]!.toLowerCase()))];
   const tags = bodyTags.length ? bodyTags : project?.tags ?? [];

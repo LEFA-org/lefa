@@ -254,7 +254,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
               <div className="lf-caption">{[(KIND[x.kind] && t.ctx(KIND[x.kind]!, 'noun')), x.origin ? t('Imported {date}', { date: shortDay(t, x.createdAt) }) : shortDay(t, x.createdAt), x.pins ? t('{comments} on model', { comments: t.plural(x.pins, 'comment') }) : null].filter(Boolean).join(' · ')}</div>
               <OriginLine origin={x.origin} />
             </div>
-            {x.revision && x.has3d ? <Link href={`/posts/${x.id}?mode=3d`} className="lf-proj-more">{t('See 3D comments')} <ArrowRight size={14} /></Link> : <Link href={`/posts/${x.id}`} className="lf-proj-more">{t('Read post')} <ArrowRight size={14} /></Link>}
+            <Link href={`/posts/${x.id}`} className="lf-proj-more">{t('Read post')} <ArrowRight size={14} /></Link>
           </article>
         ))}
         {counts.log > posts.length && <Link href={href('log')} className="lf-proj-more">{t('See all {posts}', { posts: t.plural(counts.log, 'post') })} <ArrowRight size={14} /></Link>}
