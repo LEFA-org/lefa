@@ -59,16 +59,16 @@ export default {
 
       // 1. 여덟 장: Hook · 조립 여섯 곳 · Reveal 끝 — 외곽선(노란 선)이 없다
       const marks = [0.02, 0.12, 0.25, 0.4, 0.55, 0.7, 0.82, 0.97];
-      let yellow = 0; let lit = 0;
+      let yellowAsm = 0; let yellowBase = 0; let lit = 0; // 반투명 앰버 부품도 노랗게 읽히므로 조립 장면의 노란 화소는 하이라이트 없는 장면(Hook · Reveal)의 값에 300을 더한 선과 견준다 (옛 외곽선은 부품 둘레를 따라 그보다 훨씬 많다)
       for (const [k, m] of marks.entries()) {
         const f = Math.min(total - 1, Math.round(total * m)); await at(f);
-        const y = await yellowLines(); yellow = Math.max(yellow, y);
+        const y = await yellowLines();
         const hl = (snap.scenes.find((x) => f >= x.startFrame && f < x.startFrame + x.durationFrames)?.name) === 'Assembly';
-        if (hl) lit++;
+        if (hl) { lit++; yellowAsm = Math.max(yellowAsm, y); } else yellowBase = Math.max(yellowBase, y);
         await keep(`cas-0${k + 1}-f${f}-${hl ? 'assembly' : 'other'}`);
       }
       expect(lit >= 5, `only ${lit} of 8 frames are in the Assembly`);
-      expect(yellow < 40, `a yellow outline is drawn on the highlighted part (${yellow} yellow pixels): the look is not cinematic`);
+      expect(yellowAsm < yellowBase + 300, `a yellow outline is drawn on the highlighted part (${yellowAsm} yellow pixels in the Assembly, ${yellowBase} without a highlight): the look is not cinematic`);
 
       expect(!errors.length, `page errors: ${errors.slice(0, 3).join(' | ')}`);
       sqlRun(`delete from media_projects where id = '${id}'`);

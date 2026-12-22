@@ -161,6 +161,7 @@ export type ApproachReq = {
   /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
   /** 덩어리 묶음 번호 (LumpGroups.of와 같은 번호 — 있으면 ord는 묶음 안의 도착 순서) */ group?: number;
   /** true = 방향을 바꾸지 않는다 (분해 자리에서 시작하는 조립 — dir · dist가 곧 분해 자리 → 제자리 직선): 후보 · 호 · 바닥 검사 없이 그 직선이 막혔는지만 본다 */ fixed?: boolean;
+  /** true = 분해 자리가 제자리라 움직이지 않는 부품과 겹치는 부품(heldInPlace) — 날아오지 않고 제자리에서 나타난다 */ held?: boolean;
   /** fixed일 때: 분해 자리 → via → 제자리 (via = 제자리에서 본 중간 지점의 오프셋 — 없으면 분해 자리까지 직선) · reach = 다른 길을 찾을 때 마지막 구간 길이의 기본 (mm) */ via?: Vec3; reach?: number;
 };
 /** dir = 쓸 방향, arc = 호의 부푸는 정도에 곱할 비율 (1 = 그대로, 0 = 직선) */
@@ -173,11 +174,12 @@ export type Approach = { dir: Vec3; arc: number; /** 어느 방향도 막혀 날
  */
 /** 분해 자리에서 시작하는 부품: 정한 길(분해 자리 → via → 제자리) 하나를 보고, 막히면 마지막 구간의 방향을 위 → 기울인 위 → 옆으로 바꿔(길이는 reach의 1 · 2 · 4배) 막히지 않는 첫 길을 쓴다. 분해 자리는 그대로다 */
 function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | null {
+  if (r.held) return { dir: r.dir, arc: 0, inplace: true as const };
   const L = r.dist; const seat = C.seatMm; const e: Vec3 = [r.dir[0] * L, r.dir[1] * L, r.dir[2] * L];
   const abs = (v: Vec3): Vec3 => [c0[0] + v[0], c0[1] + v[1], c0[2] + v[2]];
   const unit = (v: Vec3): Vec3 => { const l = Math.hypot(v[0], v[1], v[2]); return l > 0 ? [v[0] / l, v[1] / l, v[2] / l] : r.dir; };
   // 긴 직선 길이에서도 상자가 빈틈없이 훑도록 표본 간격을 상자 너비 이하로 (일반 조립의 격자 반 칸보다 촘촘)
-  const step = Math.max(2, Math.min(C.grid.cellMm / 2, 2 * Math.min(h[0], h[1], h[2])));
+  const step = Math.max(1, Math.min(C.grid.cellMm / 2, 1.5 * ASEQ_CONFIG.explode.acceptOverlapMm)); // 허용 겹침 길이보다 성긴 표본은 모서리를 스치는 겹침을 놓친다
   const score = (via: Vec3): number => {
     const u = unit(via); const end: Vec3 = [c0[0] + u[0] * seat, c0[1] + u[1] * seat, c0[2] + u[2] * seat];
     const last = sweepOverlap(ctx, r.ord, h, abs(via), end, step);

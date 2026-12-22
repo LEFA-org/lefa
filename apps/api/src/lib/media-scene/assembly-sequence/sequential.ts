@@ -24,9 +24,11 @@ const areaOf = (model: ModelInfo, i: ModelInstanceInfo): number => {
 };
 const byPos = (a: Part, b: Part) => (a.pos?.[1] ?? Infinity) - (b.pos?.[1] ?? Infinity) || (a.pos?.[0] ?? 0) - (b.pos?.[0] ?? 0) || (a.pos?.[2] ?? 0) - (b.pos?.[2] ?? 0) || a.idx - b.idx;
 
+/** 모델의 부품 목록 (순서 없음 — model.instances 그대로) */
+export const makePartList = (model: ModelInfo): Part[] => model.instances.map((inst, idx) => ({ inst, idx, pos: posOf(inst), area: areaOf(model, inst), score: 0 }));
 /** 순서를 정한 부품과 단위(unit — 나눌 수 없는 이웃 부품 묶음: 단계 · 서브모델 · 부품 하나) */
 export function orderParts(model: ModelInfo): { units: Part[][]; source: SequenceSource } {
-  const parts: Part[] = model.instances.map((inst, idx) => ({ inst, idx, pos: posOf(inst), area: areaOf(model, inst), score: 0 }));
+  const parts = makePartList(model);
   const steps = [...new Set(parts.map((p) => p.inst.step).filter((s): s is number => typeof s === 'number'))].sort((a, b) => a - b);
   if (steps.length >= 2) {
     const by = new Map<number, Part[]>(); for (const p of parts) if (typeof p.inst.step === 'number') (by.get(p.inst.step) ?? by.set(p.inst.step, []).get(p.inst.step)!).push(p);
@@ -74,9 +76,9 @@ export function split(total: number, weights: readonly number[], min: number): n
   return weights.map((w, i) => { acc += w || 1; const end = i === n - 1 ? rest : Math.round((acc / sum) * rest); const f = m + end - given; given = end; return f; });
 }
 
-type View = { yawDeg: number; elevationDeg: number };
+export type View = { yawDeg: number; elevationDeg: number };
 /** 이 구도에서 가려지지 않는 방위: 놓인 부품 상자가 부품 중심 → 카메라 선을 막는 정도 + 앞 구도에서 크게 돌아간 것 · 영웅 방위에서 먼 것에 작은 감점. 카메라가 모델 상자 안이 되는 후보는 버린다 */
-function chooseView(model: ModelInfo, focus: Part[], placed: Part[], box: Bounds, kind: 'wide' | 'follow' | 'macro', prev: View | null, heroYaw: number, fill: number, targetYaw: number): View {
+export function chooseView(model: ModelInfo, focus: Part[], placed: Part[], box: Bounds, kind: 'wide' | 'follow' | 'macro', prev: View | null, heroYaw: number, fill: number, targetYaw: number): View {
   const prevYaw = prev ? prev.yawDeg : null;
   const K = C.camera; const sphere = boundsSphere(box);
   const wb = worldBoxesOf(model);
@@ -117,7 +119,7 @@ function segmentHitsBox(a: Vec3, b: Vec3, box: Float64Array, o: number): boolean
 }
 
 /** 부품들의 상자 (아는 상자가 있으면 그 합, 없으면 위치 ± 여유) — 여유 · 최소 크기는 모델 대각선의 비율 */
-function boxOf(model: ModelInfo, list: readonly Part[], diag: number, flightUp: number): Bounds {
+export function boxOf(model: ModelInfo, list: readonly Part[], diag: number, flightUp: number): Bounds {
   const wb = worldBoxesOf(model); const pad = C.camera.pad * diag; const lo: Vec3 = [Infinity, Infinity, Infinity]; const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (const p of list) {
     const o = p.idx * 6;
@@ -129,7 +131,7 @@ function boxOf(model: ModelInfo, list: readonly Part[], diag: number, flightUp: 
   for (let k = 0; k < 3; k++) { lo[k] = lo[k]! - pad; hi[k] = hi[k]! + pad + (k === 1 ? flightUp : 0); const w = hi[k]! - lo[k]!; if (w < min) { const c = (hi[k]! + lo[k]!) / 2; lo[k] = c - min / 2; hi[k] = c + min / 2; } }
   return { min: lo, max: hi };
 }
-const unionBox = (a: Bounds, b: Bounds): Bounds => ({ min: a.min.map((v, k) => Math.min(v, b.min[k]!)) as Vec3, max: a.max.map((v, k) => Math.max(v, b.max[k]!)) as Vec3 });
+export const unionBox = (a: Bounds, b: Bounds): Bounds => ({ min: a.min.map((v, k) => Math.min(v, b.min[k]!)) as Vec3, max: a.max.map((v, k) => Math.max(v, b.max[k]!)) as Vec3 });
 
 /** 조립 시퀀스 (Sequential) — 모델이 없거나 조립할 부품이 없으면 트랙 없는 빈 결과 */
 export function sequentialPlan(o: SequenceInput): AssemblySequence {

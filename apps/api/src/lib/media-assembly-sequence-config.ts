@@ -13,6 +13,11 @@ export const ASEQ_RANGES = {
   rotation: { min: 0, max: 180 },
   /** 동시에 조립되는 부품 수 상한 (maxMovingParts) */
   concurrency: { min: 1, max: 2000 },
+  /** 맞춤 방향의 각도 (도): 방위각 · 높이각 */
+  angle: { min: 0, max: 359, default: 0 },
+  elevation: { min: -90, max: 90, default: 45 },
+  /** Layer: 층 수 (없으면 자동) */
+  layers: { min: 1, max: 60 },
   /** 결합 효과 0..1: 0 = 부드러운 감속, 1 = 마지막에 짧고 정밀하게 붙는다 (오버슈트 없이 감속 곡선만 바뀐다) */
   snap: { min: 0, max: 1, default: 0.5 },
 } as const;
@@ -76,4 +81,17 @@ export const ASEQ_CONFIG = {
     timing: { baseShare: 0.4, travelShare: 0.3, overlap: 0.25, tailSeconds: 1.2, lumpMinSeconds: 2.2, partStagger: 0.6 },
     camera: { fill: 0.7, travelSeconds: 1.1, driftDeg: 14, elevationDeg: 22, yawStepDeg: 48, pad: 0.06 },
   },
+  /**
+   * 띠(band) 모듈 공통 (Directional · Layer · Wave): 모델을 부품 묶음(띠)으로 나누고 띠마다 트랙 하나를 차례로 겹쳐 시작한다. 숫자는 모두 TBD (눈으로 맞출 것).
+   *  - tailSeconds: 마지막 부품이 놓인 뒤 완성 모델을 보이는 시간 · groupMinSeconds: 띠 하나의 가장 짧은 시간 · overlap: 다음 띠가 앞 띠가 끝나기 전에 시작하는 비율
+   *  - marginFrac: 시작 자리가 모델 바깥으로 더 나가는 거리 (모델 대각선의 비율 · settings.distance가 정한다) · maxFit: 이동 거리의 위쪽 한도 (대각선의 비율 — 트랙 distanceFit)
+  
+   *  - flightBoxFrac: 구도 상자에 더하는 날아오는 길의 비율 (이동 거리 × 이 값만큼 오는 쪽으로 늘린다)
+   *  - mergeDiag: 이웃한 띠를 한 카메라 구도로 묶는 한도 (모델 대각선의 비율) · yawSweepDeg: 구도마다 도는 각 (도) · elevationDeg / pad / fill: 구도의 높이각 · 여유 · 채움
+   */
+  band: { tailSeconds: 1.0, groupMinSeconds: 0.7, overlap: 0.3, marginFrac: 0.12, maxFit: 2.2, partStagger: 0.45, maxMovingParts: 120, groupMax: 24, unitMax: 12, spatialMax: 12, weightPower: 0.55, mergeDiag: 0.5, minHoldSeconds: 1.1, yawSweepDeg: 24, elevationDeg: 24, pad: 0.06, fill: 0.78, travelSeconds: 1.0, driftDeg: 12, flightBoxFrac: 0.4, curve: 'quint-out' as const },
+  /** Layer: 층 수 자동 = 부품 수 ^ countPower × countScale (자르는 값 min · max) · 층 사이 쉼(초) · 층 안 부품 시간차 · 한 층의 가장 짧은 시간(초) · flightFit = 날아오는 거리 (모델 대각선의 비율, settings.distance가 없을 때) */
+  layer: { countPower: 0.5, countScale: 0.6, min: 3, max: 24, pauseSeconds: 0.12, partStagger: 0.3, layerMinSeconds: 0.8, flightFit: 0.2 },
+  /** Wave: 고리 수 자동 = 부품 수 ^ countPower × countScale (min · max) · 고리가 겹치는 비율(settings.stagger가 없을 때) · 가장 짧은 고리 시간(초) */
+  wave: { countPower: 0.5, countScale: 0.9, min: 4, max: 24, overlap: 0.5, ringMinSeconds: 0.6, partStagger: 0.35, flightFit: 0.2 },
 } as const;

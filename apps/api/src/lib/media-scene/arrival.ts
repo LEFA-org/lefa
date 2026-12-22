@@ -14,7 +14,7 @@ function placedAt(a: AnimationTrack, start: number, fall: number, localFrame: nu
 }
 
 /**
- * 모든 조립 트랙의 도착 시각 (프레임 오름차순, 같은 프레임은 모아서 하나). 모델 정보(ctx.models)가 없으면 부품을 모르니 빈 목록.
+ * 모든 조립 트랙의 도착 시각 (reverse 트랙은 빼고, 프레임 오름차순, 같은 프레임은 모아서 하나). 모델 정보(ctx.models)가 없으면 부품을 모르니 빈 목록.
  * 길이 = 도착한 프레임 수 — 한 프레임에 여러 부품이 놓이면 이벤트 하나에 count로 센다 (소리를 프레임마다 한 번 내기 위해)
  */
 export function arrivalFrames(snapshot: ProjectSnapshot, ctx: EvalContext = {}): ArrivalEvent[] {
@@ -25,6 +25,7 @@ export function arrivalFrames(snapshot: ProjectSnapshot, ctx: EvalContext = {}):
     if (!model) continue;
     for (const a of scene.animationTracks) {
       if (a.kind !== 'assemble') continue;
+      if (a.reverse) continue; // 거꾸로(분해) 트랙: 시간이 거울이라 "붙는 순간"이 없다 — 앞으로 갈 때의 도착 시각에 소리가 울리지 않게 효과음 대상에서 뺀다
       const plan = planFor(model, a);
       const byFrame = new Map<number, string[]>();
       for (const sl of assemblySlots(plan, a)) {
