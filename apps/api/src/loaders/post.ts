@@ -12,6 +12,7 @@ import { postById } from '@api/lib/queries/posts';
 import { galleryProjects } from '@api/lib/queries/projects';
 import { postPublic } from '@api/lib/visibility';
 import { revisionAccess } from '@api/lib/queries/revisions';
+import { MIN_STEPS } from '@api/loaders/project';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -48,7 +49,7 @@ export async function load({ params, sp }: LoadArgs) {
     resolverId: access?.ownerId ?? p.author.id,
     author: author && { bio: author.bio, followers: author.followers, projects: author.projects, topCategory: author.topCategory },
     more: more.items.filter((x) => x.id !== p.project?.id).slice(0, 3),
-    steps: stepsRev ? await stepCount(stepsRev) : 0,
+    steps: stepsRev ? ((n) => (n >= MIN_STEPS ? n : 0))(await stepCount(stepsRev)) : 0, // 단계가 1개뿐이면 "1 step"을 보이지 않는다 (Instructions와 같은 기준)
     pin: sp.pin, pose: sp.pose,
     // 운영자가 숨긴 내 게시물: 주인에게만 사유 · 이의 제기 (13-04)
     hidden,
