@@ -59,7 +59,7 @@ function FeedMedia({ p, first, href }: { p: FeedPostData; first: NonNullable<Fee
   const step = (d: number) => (e: React.MouseEvent) => { e.preventDefault(); setI((x) => (x + d + n) % n); };
   return (
     <div className="lf-thumb lf-post__media">
-      <Link href={n ? href : `${href}?mode=3d`} aria-label={t('Open post')}><img src={cur.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></Link>
+      <Link href={href} aria-label={t('Open post')}><img src={cur.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></Link>
       {n > 1 && <>
         <span className="lf-pill" style={{ top: 12, right: 12 }}>{i + 1} / {n}</span>
         {i > 0 && <button type="button" className="lf-carousel__arrow" data-side="prev" aria-label={t('Previous photo')} onClick={step(-1)}><ChevronLeft size={16} /></button>}

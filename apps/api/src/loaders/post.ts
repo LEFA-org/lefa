@@ -12,6 +12,7 @@ import { postById } from '@api/lib/queries/posts';
 import { galleryProjects } from '@api/lib/queries/projects';
 import { postPublic } from '@api/lib/visibility';
 import { revisionAccess } from '@api/lib/queries/revisions';
+import { MIN_STEPS } from '@api/loaders/project';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -33,7 +34,8 @@ export async function load({ params, sp }: LoadArgs) {
     // 검색엔진: 누구에게나 공개된 글만 색인 (팔로워 · 비공개 · 초안 · 숨김은 noindex)
     db.execute(sql`select ${postPublic()} as ok from posts po where po.id = ${p.id}`).then((r) => !!(r as unknown as { ok: boolean }[])[0]?.ok),
   ]);
-  const mode = (sp.mode === '3d' || p.media.length === 0) && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
+  // 3D 화면은 ?mode=3d로 열 때만. 사진이 없는 제작 기록도 글 화면으로 열고 (3D 모델 단추는 글 안에 있다), 3D 댓글은 3D 화면에서만 보인다
+  const mode = sp.mode === '3d' && p.has3d && access?.canView ? '3d' as const : 'photos' as const;
   // 태그: 본문의 #태그, 없으면 연결된 프로젝트의 태그
   const bodyTags = [...new Set([...p.body.matchAll(/(?:^|\s)#([a-z0-9][a-z0-9-]{1,30})/gi)].map((m) => m[1]!.toLowerCase()))];
   const tags = bodyTags.length ? bodyTags : project?.tags ?? [];
@@ -47,7 +49,7 @@ export async function load({ params, sp }: LoadArgs) {
     resolverId: access?.ownerId ?? p.author.id,
     author: author && { bio: author.bio, followers: author.followers, projects: author.projects, topCategory: author.topCategory },
     more: more.items.filter((x) => x.id !== p.project?.id).slice(0, 3),
-    steps: stepsRev ? await stepCount(stepsRev) : 0,
+    steps: stepsRev ? ((n) => (n >= MIN_STEPS ? n : 0))(await stepCount(stepsRev)) : 0, // 단계가 1개뿐이면 "1 step"을 보이지 않는다 (Instructions와 같은 기준)
     pin: sp.pin, pose: sp.pose,
     // 운영자가 숨긴 내 게시물: 주인에게만 사유 · 이의 제기 (13-04)
     hidden,

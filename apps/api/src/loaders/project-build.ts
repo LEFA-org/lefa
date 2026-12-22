@@ -4,6 +4,7 @@ import { buildFor } from '@api/lib/queries/build';
 import { instructionGuide, pdfUrl } from '@api/lib/guide/pdfs';
 import { bom, projectById } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
+import { MIN_STEPS } from '@api/loaders/project';
 import { notFound, redirect } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -17,7 +18,7 @@ export async function load({ params, sp }: LoadArgs) {
   const parts = sel && access?.canParts ? await bom(sel.id) : null;
   const steps = parts?.steps ?? [];
   // 단계가 없으면 조립 모드로 할 것이 없다 → Instructions 탭 (PDF만 있는 프로젝트도)
-  if (!sel || !steps.length) redirect(`/projects/${p.id}?tab=instructions`);
+  if (!sel || steps.length < MIN_STEPS) redirect(`/projects/${p.id}?tab=instructions`);
   const [build, instructions] = await Promise.all([buildFor(viewerId, p.id, sel.id), instructionGuide(viewerId, p, sel, p.current?.number ?? null)]); // 이 버전의 PDF만 (10-06) — 쪽 보기는 내려받기 없이 연다
   const has3d = !!(sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);
   const saved = build.progress.find((x) => x.revisionId === sel.id)?.step ?? null;
