@@ -40,7 +40,6 @@ export const planSavings: Catalog = {
   'Closing this brings back the earlier camera and scroll position.': '닫으면 이전 카메라와 스크롤 위치로 돌아가요.',
   'What changes|savings': '바뀌는 내용',
   'Quantity|savings': '수량',
-  'Available after you apply it.': '적용한 뒤에 쓸 수 있어요.',
   'If 3D can’t be shown, only the list of parts to change is shown and bulk colour or mould changes are blocked.': '3D를 보여 줄 수 없을 땐 바뀔 부품 목록만 보여 주고, 색과 금형 일괄 적용은 막아요.',
   'This list isn’t linked to a 3D model, so there is nothing to show here.': '이 목록은 3D 모델과 이어져 있지 않아서 보여 드릴 것이 없어요.',
 };

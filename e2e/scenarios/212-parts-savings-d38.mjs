@@ -43,7 +43,9 @@ export default {
     expect(/^https:\/\/www\.bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/.test(rowHref ?? '') && await blRow.getAttribute('target') === '_blank' && /noopener/.test(await blRow.getAttribute('rel') ?? ''), `the part name in the table is not a BrickLink link: ${rowHref}`);
     // 부품 카드(줄)를 어디 눌러도 BrickLink의 그 부품(색) 판매 목록이 새 탭으로 열린다. 줄 안의 펼치기 단추는 이동하지 않고 줄을 편다
     await p.context().route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
-    const row0 = p.getByTestId('plan-table').locator('tr[data-testid=plan-row]').first();
+    const rowsAll = p.getByTestId('plan-table').locator('tr[data-testid=plan-row]');
+    const row0 = rowsAll.filter({ has: p.getByTestId('plan-bl') }).first(); // 번호 확인이 필요한 줄은 링크가 없다
+    expect(await rowsAll.filter({ hasNot: p.getByTestId('plan-bl') }).count() >= 1 && await rowsAll.filter({ hasText: 'Check part number' }).first().getByTestId('plan-bl').count() === 0, 'a line whose part number is unconfirmed is linked to BrickLink')
     const [pop] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), row0.locator('.lf-pl__sub').click({ force: true })]); // 가운데 칸은 이름 링크의 ::after가 덮고 있어 force로 실제 마우스 클릭만 보낸다
     await pop.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
     expect(pop.url() === rowHref || pop.url().startsWith(rowHref.split('#')[0]), `the card opened ${pop.url()}, not ${rowHref}`);
@@ -81,8 +83,15 @@ export default {
     expect(await cards.count() === nCards - 1, `the list has ${await cards.count()} cards after applying, expected ${nCards - 1}`);
     expect(await sec.getByTestId('sv-reset').count() === 1, 'there is no back to the original conditions after applying');
 
-    // 4. 알림의 실행 취소 → 처음 금액으로 돌아오고 제안이 목록에 다시 나온다
-    await p.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    // 4. 적용 직후 초점은 "적용한 변경" 줄로 간다. 새로고침해도(알림이 사라져도) 줄과 원본으로 돌아가기가 남고, 줄의 실행 취소로 하나만 거둔다
+    expect(await p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'sv-applied-sum'), 'focus was lost after applying (it should move to the "Applied changes" line)');
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForSelector('html[data-hydrated]', { state: 'attached' });
+    await p.getByTestId('sv-applied').waitFor({ timeout: 15000 }); await settle(p);
+    expect(await total() === t1 && await sec.getByTestId('sv-reset').count() === 1, 'the applied change did not survive a reload');
+    expect(/Applied changes · 1/.test(await p.getByTestId('sv-applied-sum').innerText()), 'the applied line does not say how many changes are applied');
+    await p.getByTestId('sv-applied-sum').click();
+    const arow = p.getByTestId('sv-applied-row'); expect(await arow.count() === 1 && (await arow.innerText()).includes(firstTitle0), 'the applied change is not listed with its title in the applied line');
+    await arow.getByTestId('sv-undo').click();
     await p.getByTestId('sv-applied').waitFor({ state: 'detached', timeout: 20000 });
     await settle(p);
     expect(await total() === t0, `undo did not restore the price: ${await total()} (was ${t0})`);
@@ -156,7 +165,7 @@ export default {
     expect(!tiny.length, `targets under 44px in the suggestions on the phone: ${[...new Set(tiny)].join(' | ')}`);
     // 폰의 부품 카드도 아무 데나 누르면 BrickLink가 새 탭으로 열리고, 펼치기 단추는 줄을 편다
     await phone.route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
-    const card = m.getByTestId('plan-table').locator('tr[data-testid=plan-row]').first();
+    const card = m.getByTestId('plan-table').locator('tr[data-testid=plan-row]').filter({ has: m.getByTestId('plan-bl') }).first();
     const [mp] = await Promise.all([phone.waitForEvent('page', { timeout: 8000 }), card.locator('.lf-pl__sub').tap({ force: true })]);
     await mp.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
     await mp.close();

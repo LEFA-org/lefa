@@ -38,6 +38,8 @@ export type PlanRow = {
   check: boolean; short: number; unconfirmed: number; noPrice: boolean; unavailable: boolean;
   /** 해결할 것이 있다 (표에서 먼저 보인다) */
   unresolved: boolean;
+  /** BrickLink 번호와 색이 확정된 줄 — 줄을 눌러 BrickLink로 갈 수 있다. 번호가 LDraw 것이거나 확인이 필요한 줄은 아니다 */
+  linkable: boolean;
 };
 const condName = (c: Cond | 'X') => (c === 'N' ? 'new' : c === 'U' ? 'used' : 'any');
 export const rowKey = (b: Pick<Buy, 'itemId' | 'blColor' | 'condition'>) => `${b.itemId.toLowerCase()}:${b.blColor}:${condName(b.condition)}`;
@@ -59,7 +61,7 @@ export function rowsOf(plan: Plan): PlanRow[] {
     map.set(k, {
       key: k, lineIndex: li, buyIndexes: [bi], part: l.part, color: l.color, itemId: b.itemId, name: l.name, colourName: b.colorName, blColor: b.blColor, qty: b.qty, unit: null, subtotal: c, cond: b.condition, ownChoice: own,
       need: l.need, owned: l.ownSame + l.ownOther.reduce((n, x) => n + x.qty, 0), buy: l.buys.reduce((n, x) => n + x.qty, 0),
-      check: l.confidence === 'check', short: b.short ?? 0, unconfirmed: b.unconfirmed ?? 0, noPrice: b.unit === null, unavailable: b.rarity === 'unavailable', unresolved: false,
+      check: l.confidence === 'check', short: b.short ?? 0, unconfirmed: b.unconfirmed ?? 0, noPrice: b.unit === null, unavailable: b.rarity === 'unavailable', unresolved: false, linkable: l.confidence !== 'check' && b.blColor !== null,
     });
   }));
   const rows = [...map.values()].map((x) => {
@@ -80,6 +82,7 @@ export function wholeRowsOf(plan: Plan): PlanRow[] {
       key: `${l.part}:${l.color}`, lineIndex: li, buyIndexes: l.buys.map((_, i) => i), part: l.part, color: l.color, itemId: b?.itemId ?? l.part, name: l.name, colourName: l.colorName, blColor: b?.blColor ?? null,
       qty: l.need, unit: l.naive !== null && l.need > 0 ? l.naive / l.need : null, subtotal: l.naive, cond: 'N', ownChoice: false, need: l.need, owned: 0, buy: l.need,
       check: l.confidence === 'check', short: 0, unconfirmed: 0, noPrice: l.naive === null, unavailable: false, unresolved: l.confidence === 'check' || l.naive === null,
+      linkable: !!b && l.confidence !== 'check' && b.blColor !== null,
     };
   });
   return rows.sort((a, b) => Number(b.unresolved) - Number(a.unresolved) || (b.subtotal ?? -1) - (a.subtotal ?? -1) || a.name.localeCompare(b.name));

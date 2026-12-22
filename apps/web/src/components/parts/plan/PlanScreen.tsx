@@ -164,7 +164,9 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }:
               return (
                 <Fragment key={r.key}>
                   <tr ref={(el) => { if (el) rowRefs.current.set(r.key, el); else rowRefs.current.delete(r.key); }} data-open={isOpen || undefined} data-unresolved={r.unresolved || undefined} data-testid="plan-row">
-                    <td className="lf-pl__partc"><div className="lf-pl__part"><span className="lf-swatch lf-swatch--sm" style={{ background: r.color !== null ? rgb[r.color] ?? 'transparent' : 'transparent' }} aria-hidden /><span className="lf-pl__pn"><a className="lf-pl__name lf-pl__ext" href={blPartHref(r.itemId, r.blColor)} target="_blank" rel="noopener noreferrer" aria-label={t('{name} on BrickLink (opens in a new tab)', { name: r.name })} data-testid="plan-bl">{r.name}<ExternalLink size={12} aria-hidden /></a><span><span className="lf-pl__id">{r.itemId}</span><span className="lf-pl__colm"> · {r.colourName}</span></span></span></div></td>
+                    <td className="lf-pl__partc"><div className="lf-pl__part"><span className="lf-swatch lf-swatch--sm" style={{ background: r.color !== null ? rgb[r.color] ?? 'transparent' : 'transparent' }} aria-hidden /><span className="lf-pl__pn">{r.linkable
+                      ? <a className="lf-pl__name lf-pl__ext" href={blPartHref(r.itemId, r.blColor)} target="_blank" rel="noopener noreferrer" aria-label={t('{name} on BrickLink (opens in a new tab)', { name: r.name })} data-testid="plan-bl">{r.name}<ExternalLink size={12} aria-hidden /></a>
+                      : <span className="lf-pl__name">{r.name}</span>}<span><span className="lf-pl__id">{r.itemId}</span><span className="lf-pl__colm"> · {r.colourName}</span></span></span></div></td>
                     <td className="lf-pl__col" data-label={t.ctx('Colour', 'parts table')}>{r.colourName}</td>
                     <td className="lf-pl__num lf-pl__qty" data-label={qtyHead}>×{t.num(r.qty)}</td>
                     <td className="lf-pl__num lf-pl__each" data-label={t('Unit price')}>{r.unit !== null ? fmt(r.unit) : '—'}</td>

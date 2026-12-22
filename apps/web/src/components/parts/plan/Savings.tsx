@@ -1,9 +1,11 @@
-import { Check, EyeOff, PaintBucket, RefreshCw, ScanEye, Tag as TagIcon, TrendingDown, TrendingUp } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronDown, EyeOff, PaintBucket, RefreshCw, ScanEye, Tag as TagIcon, TrendingDown, TrendingUp } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { applyProposal, keepOriginal, resetChanges, undoProposal } from '@/actions/plan-edits';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { Button, useToast } from '@/ui';
+import { SAVINGS } from '@api/lib/parts/savings-config';
+import { splitProposals } from '@api/lib/parts/savings-view.logic';
 import type { Proposal } from '@api/lib/parts/savings';
 import '@/styles/plan-savings.css';
 
@@ -44,7 +46,7 @@ export function useSavingsActions(listId: string, stale = false) {
     // 적용한 제안은 목록에서 사라지므로, 바로 거둘 수 있게 알림에 "실행 취소"를 건다
     apply: async (id: string) => {
       const ok = await run(`apply:${id}`, () => applyProposal(listId, id));
-      if (ok) toast({ title: t('Applied to my purchase list'), tone: 'success', action: { label: t.ctx('Undo', 'savings'), onClick: () => void undo(id) } });
+      if (ok) toast({ title: t('Applied to my purchase list'), tone: 'success', duration: SAVINGS.undoToastMs, action: { label: t.ctx('Undo', 'savings'), onClick: () => void undo(id) } });
       return ok;
     },
     undo,
@@ -110,12 +112,29 @@ function Card({ p, fmt, a, onCheck, canCheck }: { p: Proposal; fmt: (n: number) 
   );
 }
 
-/** 구매 계획 맨 위 "아낄 수 있는 방법": 아직 적용하지 않은 제안을 절감액이 큰 순서로 전부 이어서 보인다. 적용한 것은 목록에서 빠진다 */
+/** 적용한 변경 한 줄: 제목 · 금액(시세가 바뀌어 늘었으면 "추가 비용") · 실행 취소 */
+function AppliedRow({ p, fmt, a }: { p: Proposal; fmt: (n: number) => string; a: SavingsActions }) {
+  const t = useT();
+  return (
+    <li className="lf-sv__arow" data-testid="sv-applied-row">
+      <span className="lf-sv__atxt"><span className="lf-sv__atitle">{titleOf(t, p)}</span><SavingText p={p} fmt={fmt} /></span>
+      <Button variant="ghost" size="sm" loading={a.busy === `undo:${p.id}`} disabled={a.busy !== null} onClick={() => void a.undo(p.id)} data-testid="sv-undo">{t.ctx('Undo', 'savings')}</Button>
+    </li>
+  );
+}
+
+/** 구매 계획 맨 위 "아낄 수 있는 방법": 아직 적용하지 않은 제안을 절감액이 큰 순서로 전부 이어서 보인다. 적용한 것은 "적용한 변경" 줄로 옮겨 간다 */
 export function SavingsSection({ s, fmt, a, onCheck, canCheck }: { s: SavingsData; fmt: (n: number) => string; a: SavingsActions; onCheck: (p: Proposal, btn: HTMLButtonElement) => void; canCheck: boolean }) {
   const t = useT();
+  const { listed, applied } = splitProposals(s.proposals);
+  const appliedN = Math.max(s.approved, applied.length);
+  // 적용하거나 실행 취소하면 누른 단추가 사라진다 — 초점이 body로 떨어졌으면 "적용한 변경" 줄로 옮긴다
+  const sum = useRef<HTMLElement>(null); const prevN = useRef(appliedN);
+  useEffect(() => {
+    if (prevN.current !== appliedN && appliedN > 0 && (!document.activeElement || document.activeElement === document.body)) sum.current?.focus({ preventScroll: true });
+    prevN.current = appliedN;
+  }, [appliedN]);
   if (!s.proposals.length && !s.approved) return null;
-  const list = s.proposals.filter((p) => p.status !== 'applied');
-  const appliedN = Math.max(s.approved, s.proposals.filter((p) => p.status === 'applied').length);
   return (
     <section className="lf-sv" aria-labelledby="sv-h" data-testid="savings">
       <div className="lf-sv__head">
@@ -124,17 +143,19 @@ export function SavingsSection({ s, fmt, a, onCheck, canCheck }: { s: SavingsDat
           <p className="lf-sv__cap">{t('The biggest savings come first. Check each in 3D, then apply it yourself.')}</p>
           {s.combined && <p className="lf-sv__combo" data-testid="sv-combined">{t('Applying all {n} saves about {amount} more.', { n: t.num(s.combined.count), amount: fmt(s.combined.saving) })}</p>}
         </div>
-        {appliedN > 0 && (
-          <div className="lf-sv__done" data-testid="sv-applied">
-            <span className="lf-sv__state" role="status"><Check size={14} aria-hidden />{t('{changes} applied to my purchase list', { changes: t.plural(appliedN, 'change') })}</span>
-            <Button variant="ghost" size="sm" loading={a.busy === 'reset'} disabled={a.busy !== null} onClick={() => void a.reset()} data-testid="sv-reset">{t('Back to the original conditions')}</Button>
-          </div>
-        )}
+        {appliedN > 0 && <Button variant="ghost" size="sm" loading={a.busy === 'reset'} disabled={a.busy !== null} onClick={() => void a.reset()} data-testid="sv-reset">{t('Back to the original conditions')}</Button>}
       </div>
+      {appliedN > 0 && (
+        <details className="lf-sv__applied" data-testid="sv-applied">
+          <summary ref={sum} data-testid="sv-applied-sum"><Check size={14} aria-hidden />{t('Applied changes · {n}', { n: t.num(appliedN) })}<ChevronDown size={16} aria-hidden /></summary>
+          {applied.length > 0 && <ul className="lf-sv__alist">{applied.map((p) => <AppliedRow key={p.id} p={p} fmt={fmt} a={a} />)}</ul>}
+          {appliedN > applied.length && <p className="lf-sv__cap">{t('Some changes you approved no longer match this plan. You can go back to the original conditions.')}</p>}
+        </details>
+      )}
       {a.stale && <p className="lf-sv__cap" role="status" data-testid="sv-stale">{t('Based on an earlier plan. Plan again, then apply.')}</p>}
       {!s.proposals.length && <p className="lf-sv__cap" data-testid="sv-none">{t('The changes you approved no longer match this plan. You can go back to the original conditions.')}</p>}
-      {s.proposals.length > 0 && !list.length && <p className="lf-sv__cap" data-testid="sv-empty">{t('No more ways to save right now.')}</p>}
-      {list.length > 0 && <div className="lf-sv__list">{list.map((p) => <Card key={p.id} p={p} fmt={fmt} a={a} onCheck={onCheck} canCheck={canCheck} />)}</div>}
+      {s.proposals.length > 0 && !listed.length && <p className="lf-sv__cap" data-testid="sv-empty">{t('No more ways to save right now.')}</p>}
+      {listed.length > 0 && <div className="lf-sv__list">{listed.map((p) => <Card key={p.id} p={p} fmt={fmt} a={a} onCheck={onCheck} canCheck={canCheck} />)}</div>}
       <p className="lf-sv__cap">{t('Changes only affect your purchase list. The 3D file and the public work stay as they are.')} {t('Shipping, fees and tax are not included.')}</p>
     </section>
   );

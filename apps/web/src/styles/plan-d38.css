@@ -133,8 +133,9 @@
 
 /* 부품 카드(표의 줄 · 폰의 카드)는 통째로 BrickLink의 그 부품(색) 판매 목록으로 가는 링크다 (새 탭).
    부품 이름 <a>의 ::after가 줄 전체를 덮는다(stretched link). 줄 안의 다른 단추(펼치기)는 위에 둔다 — 링크 안에 단추를 넣지 않는다 */
-.lf-pl__table tr[data-testid="plan-row"] { position: relative; cursor: pointer; }
-.lf-pl__table tr[data-testid="plan-row"]:hover td { background: var(--color-bg-surface-2); }
+.lf-pl__table tr[data-testid="plan-row"] { position: relative; }
+.lf-pl__table tr[data-testid="plan-row"]:has(.lf-pl__ext) { cursor: pointer; }
+.lf-pl__table tr[data-testid="plan-row"]:has(.lf-pl__ext):hover td { background: var(--color-bg-surface-2); }
 .lf-pl__table tr[data-testid="plan-row"]:has(.lf-pl__ext:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
 .lf-pl__ext { color: inherit; text-decoration: none; }
 .lf-pl__ext:focus-visible { outline: none; }
@@ -144,5 +145,5 @@
 .lf-pl__t { position: relative; z-index: 1; }
 @media (max-width: 760px) {
   .lf-pl__ext { display: block; padding: 12px 0; margin: -12px 0; } /* 누르는 칸 44px */
-  .lf-pl__table tr[data-testid="plan-row"]:hover td { background: none; }
+  .lf-pl__table tr[data-testid="plan-row"]:has(.lf-pl__ext):hover td { background: none; }
 }

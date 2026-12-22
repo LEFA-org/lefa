@@ -32,13 +32,19 @@ export type SavingsView = {
   /** 승인한 변경을 반영한 지금의 계획 (steps는 저장된 계획에서) */
   plan: Plan;
   proposals: Proposal[];
-  /** 아직 적용하지 않은 제안을 모두 적용하면 더 줄어드는 금액 — 두 개 이상이고 같은 자리를 겹쳐 바꾸지 않고 양쪽 전량을 확인한 때만 */
+  /** 아직 적용하지 않은 제안을 모두 적용하면 더 줄어드는 금액 (같은 자리를 겹치는 제안은 절감액이 큰 하나만) — 두 자리 이상이고 양쪽 전량을 확인한 때만. count = 합산에 든 제안 수 */
   combined: { saving: number; count: number } | null;
   /** 지금 계획에 걸려 있는 승인의 수 (카드가 없어도 — 시세가 바뀌어 제안이 사라졌어도 — 되돌릴 수 있어야 한다) */
   approved: number;
 };
 
 type Cand = { id: string; kind: ProposalKind; part: string; color: number; hidden: boolean; change: Change; target: string; est: number };
+/** 같은 자리(부품 · 색 · 보이는 여부)를 겹쳐 바꾸는 제안은 절감액이 큰 하나만 남긴다 (한꺼번에 적용해도 한 자리는 한 번만 바뀐다) */
+export function bestPerSlot(list: readonly Proposal[]): Proposal[] {
+  const bySlot = new Map<string, Proposal>();
+  for (const p of list) { const k = changeKey(p); const had = bySlot.get(k); if (!had || (p.saving ?? -Infinity) > (had.saving ?? -Infinity)) bySlot.set(k, p); }
+  return [...bySlot.values()];
+}
 export const proposalId = (kind: ProposalKind, part: string, color: number, hidden: boolean, target: string) => `${kind}:${changeKey({ part, color, hidden })}:${target}`;
 const whole = (l: PlanLine) => l.cost !== null && !l.short && !l.unconfirmed;
 
@@ -147,11 +153,13 @@ export function savingsOf(input: PlanInput, market: Market, approved: Change[], 
   const rank = (p: Proposal) => (p.status === 'applied' ? 0 : p.status === 'offered' ? 1 : 2);
   props.sort((x, y) => rank(x) - rank(y) || (y.saving ?? -Infinity) - (x.saving ?? -Infinity) || x.id.localeCompare(y.id));
   const offered = props.filter((p) => p.status === 'offered');
-  // 보이는 제안을 한꺼번에 승인하면: 겹치는 절약은 한 번만 세려고 함께 적용한 계획을 다시 계산한다 (독립 절감액의 합이 아니다)
+  // 아직 적용하지 않은 제안을 한꺼번에 승인하면: 같은 자리(부품 · 색 · 보이는 여부)를 겹쳐 바꾸는 제안은 절감액이 큰 하나만 센다.
+  // 겹치는 절약은 한 번만 세려고 함께 적용한 계획을 다시 계산한다 (독립 절감액의 합이 아니다). count는 실제로 합산에 든 제안 수다.
   let combined: SavingsView['combined'] = null;
-  if (offered.length >= 2 && new Set(offered.map((p) => changeKey(p))).size === offered.length) {
-    const all = compare(cur, eval1([...approved, ...offered.map((p) => changeById.get(p.id)!)]), digits);
-    if (all && all.scope === 'full' && all.saving > 0) combined = { saving: all.saving, count: offered.length };
+  const picked = bestPerSlot(offered);
+  if (picked.length >= 2) {
+    const all = compare(cur, eval1([...approved, ...picked.map((p) => changeById.get(p.id)!)]), digits);
+    if (all && all.scope === 'full' && all.saving > 0) combined = { saving: all.saving, count: picked.length };
   }
   return { plan: cur, proposals: props, combined, approved: approved.length };
 }
