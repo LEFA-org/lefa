@@ -142,7 +142,7 @@ describe('templates and the starting look use videos', () => {
     }
     // 사진만 있는 프로젝트에서도 로고는 장면이 되지 않는다
     const photos = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: false, photos: ['p1'], logoAssetId: 'logo' }).snapshot;
-    expect(applyTemplate(photos, 'cinematic-assembly', 'keep-content').snapshot.scenes.flatMap((sc) => sc.assetRefs)).not.toContain('logo');
+    expect(applyTemplate(photos, 'hero-reveal', 'keep-content').snapshot.scenes.flatMap((sc) => sc.assetRefs)).not.toContain('logo');
   });
 });
 

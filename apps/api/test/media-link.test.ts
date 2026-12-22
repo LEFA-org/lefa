@@ -25,11 +25,11 @@ const published = (s = build()) => fitEndingLink({ ...s, work: { ...s.work, link
 const ctaClips = (s: ProjectSnapshot) => s.tracks.filter((t) => t.id === CTA_TRACK).flatMap((t) => t.clips);
 const lastTexts = (s: ProjectSnapshot) => evaluate(s, s.durationFrames - 1)!.overlays.filter((o) => o.kind === 'text');
 
-describe('Instructions Promo is retired: it is no longer listed, opens as Cinematic Assembly, and still rebuilds as it was', () => {
-  it('is not in the list, aliases to Cinematic Assembly, and its old “Get the instructions” ending is rebuilt the same', () => {
+describe('Instructions Promo is retired: it is no longer listed, opens as Cinematic Showcase, and still rebuilds as it was', () => {
+  it('is not in the list, aliases to Cinematic Showcase, and its old “Get the instructions” ending is rebuilt the same', () => {
     expect(MEDIA_TEMPLATES.some((x) => (x.slug as string) === 'instructions-promo-light')).toBe(false);
-    expect(resolveTemplateSlug('instructions-promo-light')).toBe('cinematic-assembly');
-    expect(retiredTemplateOf('instructions-promo-light')).toMatchObject({ slug: 'instructions-promo-light', name: 'Instructions Promo', to: 'cinematic-assembly' });
+    expect(resolveTemplateSlug('instructions-promo-light')).toBe('cinematic-reveal');
+    expect(retiredTemplateOf('instructions-promo-light')).toMatchObject({ slug: 'instructions-promo-light', name: 'Instructions Promo', to: 'cinematic-reveal' });
     const t = sourceTemplate('instructions-promo-light')!;
     expect(t.name).toBe('Instructions Promo');
     expect(t.scenes.at(-1)!.name).toBe('Get the instructions');

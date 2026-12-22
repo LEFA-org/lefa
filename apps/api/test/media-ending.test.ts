@@ -289,12 +289,12 @@ describe('honest assembly', () => {
     const turned = take(setBuildFirst(build('cinematic-reveal').snapshot, true));
     expect(turned.scenes).toEqual(built.snapshot.scenes);
     // 다른 템플릿을 거쳐 돌아와도 켠 채로, 고르지 않은 것은 기본(단계가 없으니 짧은 컷)
-    const away = applyTemplate(built.snapshot, 'cinematic-assembly', 'keep-content').snapshot;
+    const away = applyTemplate(built.snapshot, 'hero-reveal', 'keep-content').snapshot;
     expect(away.direction?.buildFirst).toBe(true);
     const back = applyTemplate(away, 'cinematic-reveal', 'keep-content').snapshot;
     expect(buildFirstOf(back)).toBe(true);
     expect(regionOrder(back)).toBe('bottom-up');
-    const plain = applyTemplate(applyTemplate(build('cinematic-reveal').snapshot, 'cinematic-assembly', 'keep-content').snapshot, 'cinematic-reveal', 'keep-content').snapshot;
+    const plain = applyTemplate(applyTemplate(build('cinematic-reveal').snapshot, 'hero-reveal', 'keep-content').snapshot, 'cinematic-reveal', 'keep-content').snapshot;
     expect(buildFirstOf(plain)).toBe(false);
     expect(assemblyRegion(plain)!.scenes.every((sc) => sc.name === 'Exterior')).toBe(true);
     // 변환 중에 만든 것(단계를 몰라 짧은 컷)을 다시 적용하면 지금 단계대로 조립한다 — 짧은 컷은 고른 것이 아니다

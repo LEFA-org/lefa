@@ -190,7 +190,7 @@ describe('바닥 그림자 (floor)', () => {
   });
   it('evaluate(): 3D 장면의 빛에 그 장면 배경의 바닥 그림자가 실린다 (미리보기 · 내보내기가 같은 값을 뷰어에 넘긴다)', () => {
     const [, model] = MODELS[0]!;
-    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['cinematic-assembly', 'studio_light'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
+    for (const [slug, bg] of [['cinematic-reveal', 'studio_dark'], ['instructions-promo-light', 'warm_paper'], ['assembly-preview', 'studio_light']] as const) {
       const s = build(slug, model);
       for (const f of [0, 200, 400]) { const fs = evaluate(s, f, ctx(model))!; if (fs.kind !== 'model') continue; expect(fs.lights!.floor, `${slug} ${bg}`).toEqual(floorShadowOf(fs.environment.background)); }
       expect(s.scenes[0]!.environment.background).toBe(bg);
@@ -224,7 +224,7 @@ describe('세로 구도 (fitToBox lowerBias)', () => {
   });
   it('글자가 있는 컷: 모델이 글자를 피한 자리 안에서 아래로 앉아도 안전영역을 벗어나지 않는다 (템플릿 4개 × 비율 × 모델 — 글자와의 겹침은 템플릿 매트릭스 테스트가 본다)', () => {
     // 키 큰 모델은 모델 자리를 위 · 아래로 넓혀 맞춘다 (CAM06b tallZone — 예전부터 안전영역 밖으로 나간다)라 뺀다
-    for (const [name, model] of MODELS.filter(([n]) => n !== 'tall')) for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'cinematic-assembly', 'assembly-preview', 'hero-reveal'] as const) {
+    for (const [name, model] of MODELS.filter(([n]) => n !== 'tall')) for (const aspect of ['9:16', '4:5', '1:1', '16:9'] as const) for (const slug of ['cinematic-reveal', 'instructions-promo-light', 'assembly-preview', 'hero-reveal'] as const) {
       const s = build(slug, model, aspect, slug === 'assembly-preview' ? 22 : 20); const Z = safeZoneRect(aspect);
       for (const sc of sortedScenes(s.scenes).filter((x) => x.kind === 'model' && x.cameraTrack.preset !== 'focus' && !x.animationTracks.length)) {
         for (const u of [0, 0.5, 1]) {

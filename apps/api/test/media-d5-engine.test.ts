@@ -255,7 +255,7 @@ describe('template switch summary (decisions 1 and 9)', () => {
     expect(m.kept).toContain('background'); expect(m.changed).not.toContain('background');
     // 모델만 있는 프로젝트는 사진을 말하지 않는다
     const bare = build('cinematic-reveal', '9:16').snapshot;
-    const b = previewTemplateSwitch(bare, 'cinematic-assembly', { hasBuildSteps: true, model });
+    const b = previewTemplateSwitch(bare, 'hero-reveal', { hasBuildSteps: true, model });
     expect(describeTemplateSwitch(b).kept).toEqual(['your text']);
     expect(describeTemplateSwitch({ kept: b.kept, reset: b.reset }).kept).toEqual(['your text', 'photos']); // 스냅샷 없이 넘기면 자산 목록만 본다
     const both = { ...bare, assets: [...bare.assets, { id: 'p', kind: 'image' as const }, { id: 'v', kind: 'video' as const }] };
@@ -381,7 +381,7 @@ describe('background scope (ED05 / ED08)', () => {
     const st = applyStyle(mine, 'premium-product'); if (!st.ok) throw new Error(st.reason);
     expect(st.snapshot.scenes.find((x) => x.id === id)!.environment.background).toBe('sunny');
     expect(backgroundScope(st.snapshot).overrides).toEqual([id]);
-    const r = previewTemplateSwitch(mine, 'cinematic-assembly', { hasBuildSteps: true, model });
+    const r = previewTemplateSwitch(mine, 'hero-reveal', { hasBuildSteps: true, model });
     expect(r.kept).toContain('background');
     expect(sortedScenes(r.snapshot.scenes)[1]!.environment.background).toBe('sunny');
     // 프로젝트 전체로 고른 배경 = 사람 것: 새 템플릿도 그 배경

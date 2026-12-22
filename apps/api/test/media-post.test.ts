@@ -6,7 +6,6 @@ import {
 } from '../src/lib/media-scene';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
 import { POST_CONFIG } from '../src/lib/media-post-config';
-import { CAS_CONFIG } from '../src/lib/media-cinematic-assembly-config';
 
 const video = (): ProjectSnapshot => buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'model', title: 'Cabin', hasBuildSteps: true }).snapshot;
 const starts = (s: ProjectSnapshot) => [...s.scenes].sort((a, b) => a.order - b.order).map((x) => x.startFrame);
@@ -132,11 +131,10 @@ describe('evaluate · 검증 · 이어받기', () => {
   });
   it('템플릿을 바꿔도 사람이 켠 post는 남는다', () => {
     const s = withPost(video(), { vignette: 0.5, grain: 0.4 });
-    expect(applyTemplate(s, 'cinematic-assembly', 'keep-content').snapshot.post).toEqual({ vignette: 0.5, grain: 0.4 });
-    expect(previewTemplateSwitchStyled(s, 'cinematic-assembly').snapshot.post).toEqual({ vignette: 0.5, grain: 0.4 });
+    expect(applyTemplate(s, 'assembly-preview', 'keep-content').snapshot.post).toEqual({ vignette: 0.5, grain: 0.4 });
+    expect(previewTemplateSwitchStyled(s, 'assembly-preview').snapshot.post).toEqual({ vignette: 0.5, grain: 0.4 });
     expect(previewTemplateSwitchStyled(s, 'blank').snapshot.post).toEqual({ vignette: 0.5, grain: 0.4 });
     expect('post' in applyTemplate(video(), 'hero-reveal', 'keep-content').snapshot).toBe(false);
-    expect(applyTemplate(video(), 'cinematic-assembly', 'keep-content').snapshot.post).toEqual(CAS_CONFIG.post); // 이 템플릿이 스스로 구워 둔 가장자리 어둡힘뿐 — 사람이 켠 것이 없으면 그것만
   });
 });
 

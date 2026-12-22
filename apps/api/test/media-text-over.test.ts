@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest';
 import { addTextPreset, placeBox, resizeTextBox } from '../src/lib/media-scene/text-edit';
 import { cameraAt, cameraFraming, projectBox, projectedAspect, regionAvoiding, tallZone, turntableRange, viewDir, sceneCameraKeys, sceneTextBoxes, sortedScenes, safeZoneRect, evaluate, buildProjectFromTemplate, type Bounds, type Box, type OpResult, type ProjectSnapshot } from '../src/lib/media-scene';
-import { casRegion } from '../src/lib/media-scene/evaluate';
 import { framingBox, slotOf } from '../src/lib/media-scene/text-home';
 import { homeBox, moveTextLine, moveTextTo, placeText, resetTextPosition, textClipAt } from '../src/lib/media-scene/text-move';
 import { reflowSnapshot } from '../src/lib/media-scene/reflow';
@@ -17,7 +16,7 @@ const MODELS: Record<string, Bounds> = {
   house: { min: [-75, 0, -75], max: [75, 160, 75] },
   tall: { min: [-30, 0, -30], max: [30, 300, 30] },
 };
-const SLUGS = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview', 'cinematic-assembly'] as const; // 지운 Instructions Promo는 옛 프로젝트가 열릴 때의 모습으로 계속 본다 (Cinematic Assembly로 옮겨 감)
+const SLUGS = ['cinematic-reveal', 'hero-reveal', 'instructions-promo-light', 'assembly-preview'] as const; // 지운 Instructions Promo는 옛 프로젝트가 열릴 때의 모습으로 계속 본다
 const ASPECTS = ['9:16', '16:9', '1:1'] as const;
 const take = (r: OpResult): ProjectSnapshot => { if (!r.ok) throw new Error(`op failed: ${r.reason}`); return r.snapshot; };
 const build = (slug: (typeof SLUGS)[number], aspect: (typeof ASPECTS)[number]) =>
@@ -307,8 +306,6 @@ describe('text nobody touched frames exactly as before', () => {
       const cases: ProjectSnapshot[] = [src, ...SHAPES.filter((to) => to !== from).flatMap((to) => [reflowSnapshot(src, to), take(setAspect(src, to))])];
       for (const v of cases) for (const b of Object.values(MODELS)) for (const sc of modelScenes(v)) {
         const now = cameraFraming(v, sc, b).region!; const was = old(v, sc, b); n++;
-        const cas = casRegion(v, sc, sceneTextBoxes(v, sc, b, true).length); // Cinematic Assembly의 글자 없는 9:16 장면만 일부러 다른 모델 자리 (CAS_CONFIG.region916)
-        if (cas) { for (const k of ['x', 'y', 'w', 'h'] as const) expect(now[k], `${slug} ${from}→${v.aspect} ${sc.id} ${k}`).toBeCloseTo(cas[k], 9); continue; }
         for (const k of ['x', 'y', 'w', 'h'] as const) expect(now[k], `${slug} ${from}→${v.aspect} ${sc.id} ${k}`).toBeCloseTo(was[k], 9);
       }
     }

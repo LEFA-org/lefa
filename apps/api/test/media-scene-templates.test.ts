@@ -5,13 +5,11 @@ import {
   MEDIA_ASPECTS, MEDIA_TEMPLATES, applyTemplate, availableBindings, buildProjectFromTemplate, canRedo, canUndo, checkSnapshot, commit, createHistory, isDirty,
   markSaved, mergeConflict, redo, resolveText, safeZoneEdges, safeZoneRect, textOutsideSafeZone, undo, updateClip, validateSnapshot, type ProjectSnapshot, type WorkInfo,
 } from '../src/lib/media-scene';
-import { casLengths } from '../src/lib/media-scene/cinematic-assembly';
 import { sourceTemplate } from '../src/lib/media-scene/templates';
 
 describe('media-scene templates', () => {
   it('lists the templates in the gallery order (template merge A · B — TPL01) and the two director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => [t.slug, t.name])).toEqual([
-      ['cinematic-assembly', 'Cinematic Assembly'], // 맨 앞 · 3D 모델 프로젝트의 기본 (옛 Instructions Promo 둘을 대신한다 — 옛 slug는 별칭)
       ['cinematic-reveal', 'Cinematic Showcase'], ['hero-reveal', 'Model Tour'], ['assembly-preview', 'Assembly Preview'],
       ['exploded-view', 'Exploded View'], // 템플릿 개편 S3 (플래그 뒤 — listed: 'v3')
       ['infinite-loop', 'Infinite Loop'], // S4
@@ -24,19 +22,17 @@ describe('media-scene templates', () => {
     expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After'], ['detail-reveal', 'Detail Reveal'], ['final-brick', 'Final Brick'], ['technique-tutorial', 'Technique Tutorial'], ['photo-carousel', 'Photo carousel']]);
     expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
-    expect(MEDIA_TEMPLATES.find((t) => t.slug === 'cinematic-reveal')!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);
-    expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => s.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
-    for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) {
+    expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);
+        for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) {
       expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);
       expect([...t.aspects].sort()).toEqual([...MEDIA_ASPECTS].sort());
       expect(t.needs.some((n) => n.kind === 'music' && n.optional)).toBe(true);
     }
   });
 
-  // 카드에 보이는 기본 비율 = aspects[0]: Cinematic Assembly는 세로(9:16)부터. 옛 설명서 홍보(지운 템플릿)는 그때처럼 인스타그램 피드(1:1)
-  it('shows 9:16 as the default shape of Cinematic Assembly, the retired Instructions Promo keeps its 1:1, and the other templates’ defaults are unchanged', () => {
+  // 카드에 보이는 기본 비율 = aspects[0]: 옛 설명서 홍보(지운 템플릿)는 그때처럼 인스타그램 피드(1:1)
+  it('the retired Instructions Promo keeps its 1:1 and the other templates’ defaults are unchanged', () => {
     const first = (slug: string) => MEDIA_TEMPLATES.find((t) => t.slug === slug)!.aspects[0];
-    expect(first('cinematic-assembly')).toBe('9:16');
     expect(sourceTemplate('instructions-promo-light')!.aspects[0]).toBe('1:1');
     expect(first('cinematic-reveal')).toBe('9:16');
     expect(first('hero-reveal')).toBe('9:16');
@@ -50,15 +46,12 @@ describe('media-scene templates', () => {
       const r = validateSnapshot(snapshot);
       expect(r.ok, `${t.slug} ${aspect} ${hasModel}: ${JSON.stringify(r.ok ? [] : r.issues)}`).toBe(true);
       expect(checkSnapshot(snapshot).filter((i) => i.code === 'safe-zone'), `${t.slug} ${aspect}`).toEqual([]);
-      // Cinematic Assembly는 길이를 모델이 정한다 (카드의 24초는 요약 — 이 모델 정보 없는 프로젝트는 casLengths의 기본 길이)
-      expect(snapshot.durationFrames).toBe(t.slug === 'cinematic-assembly' && hasModel ? casLengths({ fps: 30, model: null }).totalFrames : t.durationS * 30);
+      expect(snapshot.durationFrames).toBe(t.durationS * 30);
       if (hasModel) {
         // Exploded View는 카드 · 공개 화면에 다섯 구간을 요약하지만 실제 장면은 셋이다 (분해 · 검사 · 재결합이 한 장면 안에서 이어진다 — test/media-tpl-exploded가 따로 본다)
         // Cinematic도 카드에는 일곱 구간(디테일은 한 줄)이지만 실제 장면은 디테일 후보 수만큼 (test/media-tpl-cinematic)
         if (t.slug === 'cinematic') { expect(snapshot.scenes.length).toBeGreaterThanOrEqual(6); expect(snapshot.scenes[0]!.name).toBe('First glimpse'); continue; }
         if (t.slug === 'detail-edit') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Detail 1', 'Detail 2', 'Detail 3', 'Side pass', 'Descent', 'Reveal', 'Loop back']); continue; } // S12 — 카드는 여섯 구간, 실제 장면은 여덟 (test/media-tpl-detail)
-        // Cinematic Assembly: 카드는 세 구간, 실제 장면도 셋 (Hook · Assembly · Reveal) — 길이는 모델이 정한다 (test/media-cinematic-assembly)
-        if (t.slug === 'cinematic-assembly') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Assembly', 'Reveal']); continue; }
         if (t.slug === 'exploded-view') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Whole', 'Pull apart', 'Ending']); continue; }
         // Satisfying Build (S10)도 카드에는 여섯 구간, 실제 장면은 셋 (Burst · Build · Complete — test/media-tpl-build가 따로 본다)
         if (t.slug === 'satisfying-build-v2') { expect(snapshot.scenes.map((s) => s.name)).toEqual(['Burst', 'Build', 'Complete']); continue; }
@@ -118,27 +111,27 @@ describe('media-scene templates', () => {
     const edited = updateClip(start, 'text-title-1', { text: { binding: 'custom', content: 'My own words' } });
     expect(edited.ok).toBe(true);
     const mine = edited.ok ? edited.snapshot : start;
-    const r = applyTemplate(mine, 'cinematic-assembly', 'keep-content');
+    const r = applyTemplate(mine, 'build-story', 'keep-content');
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     // 고친 글자 · 음원은 그대로, 고치지 않은 템플릿 글자는 새 템플릿의 자리 · 때로
     const mineEdited = mine.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!;
-    // 글 · 자리 · 때는 그대로. 배경이 어두운 쇼케이스에서 밝은 Cinematic Assembly로 가니 글자색만 배경에 맞춰 바뀐다 (흰색 → 어두운 색)
+    // 글 · 자리 · 때는 그대로. 배경이 어두운 쇼케이스에서 밝은 Build Story로 가니 글자색만 배경에 맞춰 바뀐다 (흰색 → 어두운 색)
     const kept = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'text-title-1')!;
     const bare = (c: typeof kept) => JSON.parse(JSON.stringify({ ...c, textStyle: { ...c.textStyle, color: undefined } }));
     expect(bare(kept)).toEqual(bare(mineEdited)); expect(kept.text?.content).toBe('My own words');
-    // 음원은 그대로 — 길이만 새 영상 길이에 맞춰 잘린다 (Cinematic Assembly의 길이는 모델이 정한다)
+    // 음원은 그대로 — 길이만 새 영상 길이에 맞춰 잘린다 
     const song = mine.tracks.find((t) => t.type === 'audio')!; const newLen = r.snapshot.durationFrames;
-    expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual({ ...song, clips: song.clips.map((c) => ({ ...c, durationFrames: newLen, outFrame: newLen })) });
-    const fresh = buildProjectFromTemplate('cinematic-assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', photos: ['p'], title: 'Moon base', musicAssetId: 'song' }).snapshot;
+    expect(r.snapshot.tracks.find((t) => t.type === 'audio')).toEqual({ ...song, clips: song.clips.map((c) => { const d = Math.min(c.durationFrames, newLen); return { ...c, durationFrames: d, outFrame: c.inFrame + d }; }) });
+    const fresh = buildProjectFromTemplate('build-story', { aspect: '9:16', hasModel: true, modelAssetId: 'm', photos: ['p'], title: 'Moon base', musicAssetId: 'song' }).snapshot;
     const others = (x: ProjectSnapshot) => x.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips).filter((c) => c !== mineEdited).map((c) => [c.text?.binding, c.startFrame, c.durationFrames]).sort();
     expect(others({ ...r.snapshot, tracks: r.snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== 'text-title-1') })) })).toEqual(others(fresh));
     expect(r.snapshot.work).toBe(mine.work);
     expect(r.snapshot.assets).toEqual(mine.assets);
-    // 길이는 모델이 정한다 (Cinematic Assembly) — 옛 20초가 아니라 새 템플릿의 길이, 그래서 length는 바뀐 것
+    // 새 템플릿의 길이 (옛 20초가 아니다), 그래서 length는 바뀐 것
     expect(r.snapshot.durationFrames).toBe(fresh.durationFrames);
-    expect(r.snapshot.scenes.map((s) => s.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
+    expect(r.snapshot.scenes.map((s) => s.name)).toEqual(fresh.scenes.map((s) => s.name));
     expect(r.snapshot.scenes[1]!.assetRefs).toEqual(['m']);
-    expect(r.snapshot.templateSlug).toBe('cinematic-assembly');
+    expect(r.snapshot.templateSlug).toBe('build-story');
     expect(r.kept).toEqual(['text', 'music', 'assets', 'work-info', 'aspect']);
     expect(r.reset).toEqual(['length', 'scenes', 'camera', 'model-animation', 'transitions', 'background']);
     expect(r.notes).not.toContain('music-not-included');

@@ -1,4 +1,4 @@
-// Media Lab 템플릿 개편 S13 (순수): Instructions Promo 개편(slug instructions-promo, 화면 이름 Instructions Teaser) — 지금은 지운 템플릿이다 (Cinematic Assembly가 대체, 옛 slug는 그쪽으로 열린다). 옛 프로젝트를 위해 그때 그대로 다시 만드는지를 본다: — 15초 구성, 있는 정보만 보이는 규칙(조립 단계 · 표지 · 부품 수 · 크기의 있음/없음 조합),
+// Media Lab 템플릿 개편 S13 (순수): Instructions Promo 개편(slug instructions-promo, 화면 이름 Instructions Teaser) — 지금은 지운 템플릿이다 (쇼케이스로 열린다). 옛 프로젝트를 위해 그때 그대로 다시 만드는지를 본다: — 15초 구성, 있는 정보만 보이는 규칙(조립 단계 · 표지 · 부품 수 · 크기의 있음/없음 조합),
 // 실제 단계의 마지막 부분만 조립(앞 단계는 놓여 있고 끝에서 모두 제자리), 끝맺는 문구(기본 · 사람이 쓴 글 · 길이 한도 · 주소 줄과 겹치지 않음), 글자 안전영역, 옛 Instructions Promo는 그대로
 import { describe, expect, it } from 'vitest';
 import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_CTA_PRESETS, INSTRUCTIONS_DEFAULT_CTA } from '../src/lib/media-instructions-config';
@@ -52,15 +52,15 @@ describe('Instructions Teaser (retired): the template as old projects rebuild it
     expect(t.name).not.toContain('Instructions Promo');
   });
 
-  it('is retired: listed neither with the V3 switch nor without it, opens as Cinematic Assembly — and the old Instructions Promo (slug, 20 s, three scenes) rebuilds as it was', () => {
+  it('is retired: listed neither with the V3 switch nor without it, opens as Cinematic Showcase — and the old Instructions Promo (slug, 20 s, three scenes) rebuilds as it was', () => {
     expect(listedTemplates({ v3: true }).map((x) => x.slug)).not.toContain(SLUG);
     const off = listedTemplates({ v3: false }).map((x) => x.slug);
     expect(off).not.toContain(SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3').map((x) => x.slug));
     expect(MEDIA_TEMPLATES.some((x) => (x.slug as string) === SLUG || (x.slug as string) === 'instructions-promo-light')).toBe(false);
     for (const gone of [SLUG, 'instructions-promo-light']) {
-      expect(resolveTemplateSlug(gone), gone).toBe('cinematic-assembly');
-      expect(findTemplate(gone)?.name, gone).toBe('Cinematic Assembly');
-      expect(retiredTemplateOf(gone), gone).toMatchObject({ slug: gone, to: 'cinematic-assembly' });
+      expect(resolveTemplateSlug(gone), gone).toBe('cinematic-reveal');
+      expect(findTemplate(gone)?.name, gone).toBe('Cinematic Showcase');
+      expect(retiredTemplateOf(gone), gone).toMatchObject({ slug: gone, to: 'cinematic-reveal' });
     }
     expect(retiredTemplateOf(SLUG)).toMatchObject({ name: 'Instructions Teaser' });
     const old = sourceTemplate('instructions-promo-light')!;
@@ -272,12 +272,12 @@ describe('Instructions Promo: Mood, Feel and switching', () => {
     expect(textClips(r.snapshot).filter((c) => c.textStyle?.color === '#ff8800')).toHaveLength(1);
   });
 
-  it('switching from Cinematic Showcase to the template that replaces it keeps your own text and the work info, takes its own length; switching back works', () => {
+  it('switching from Cinematic Showcase to another model template keeps your own text and the work info, takes its own length; switching back works', () => {
     const from = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 120, model: STEPS, hasBuildSteps: true }).snapshot;
-    const TO = 'cinematic-assembly' as const;
+    const TO = 'build-story' as const;
     const fresh = buildProjectFromTemplate(TO, { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Gingerbread House', creator: 'Orion', partCount: 120, model: STEPS, hasBuildSteps: true }).snapshot;
     const r = previewTemplateSwitchStyled(from, TO, { hasBuildSteps: true, model: STEPS });
-    expect(r.snapshot.templateSlug).toBe(TO); expect(r.snapshot.durationFrames).toBe(fresh.durationFrames); expect(r.snapshot.work.title).toBe('Gingerbread House'); // 길이는 모델이 정한다 (15초 같은 고정 길이가 아니다)
+    expect(r.snapshot.templateSlug).toBe(TO); expect(r.snapshot.durationFrames).toBe(fresh.durationFrames); expect(r.snapshot.work.title).toBe('Gingerbread House');
     expect(validateSnapshot(r.snapshot).ok).toBe(true);
     const back = previewTemplateSwitchStyled(r.snapshot, 'cinematic-reveal', { hasBuildSteps: true, model: STEPS });
     expect(back.snapshot.templateSlug).toBe('cinematic-reveal'); expect(validateSnapshot(back.snapshot).ok).toBe(true);

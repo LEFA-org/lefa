@@ -168,15 +168,10 @@ describe('chooseActive · LoopGroup', () => {
 });
 
 describe('template order in the lists', () => {
-  it('Cinematic Assembly comes first and Cinematic Showcase after it; Exploded and Dynamic Assembly (once they exist) sit between them', () => {
+  it('Cinematic Showcase comes first, then Model Tour (Cinematic Assembly was removed 2026-12-22 — P1 assembly templates take their own place when they exist)', () => {
     const slugs = listedTemplates({ v3: true }).filter((t) => !t.photoFirst).map((t) => t.slug as string);
-    const want = ['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly', 'cinematic-reveal'].filter((s) => slugs.includes(s));
-    expect(want.length).toBeGreaterThanOrEqual(2);
-    expect(want.map((s) => slugs.indexOf(s))).toEqual([...want.map((s) => slugs.indexOf(s))].sort((a, b) => a - b));
-    expect(slugs[0]).toBe('cinematic-assembly');
-    // 그 앞의 둘 말고는 "기타" — 쇼케이스 앞에 끼는 것은 위 목록의 Exploded · Dynamic뿐이다
-    const before = slugs.slice(0, slugs.indexOf('cinematic-reveal'));
-    expect(before.every((s) => ['cinematic-assembly', 'exploded-assembly', 'dynamic-assembly'].includes(s))).toBe(true);
-    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 2)).toEqual(['cinematic-assembly', 'cinematic-reveal']);
+    expect(slugs[0]).toBe('cinematic-reveal');
+    expect(slugs).not.toContain('cinematic-assembly');
+    expect(listedTemplates({ v3: false }).map((t) => t.slug).slice(0, 2)).toEqual(['cinematic-reveal', 'hero-reveal']);
   });
 });

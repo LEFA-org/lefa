@@ -6,8 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_SLUGS } from '../src/lib/media-direction-config';
 import { BUILD_CONFIG, BUILD_SLUG } from '../src/lib/media-build-config';
 import { STORY_CONFIG, STORY_SLUG } from '../src/lib/media-story-config';
-import { CAS_SLUG } from '../src/lib/media-cinematic-assembly-config';
-import { casLengths } from '../src/lib/media-scene/cinematic-assembly';
 import { DETAIL_CONFIG, DETAIL_SLUG } from '../src/lib/media-detail-config';
 import { templateOwnLengthS } from '../src/lib/media-cinematic-config';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
@@ -72,7 +70,7 @@ const finite = (x: unknown): boolean => (typeof x === 'number' ? Number.isFinite
 /** 길이를 프로젝트 길이가 아니라 템플릿(또는 모델)이 정하는 템플릿의 길이(초) — 아니면 null. 사진만 프로젝트는 사진 장면 계획이라 해당 없다 */
 const fixedSeconds = (slug: string | null | undefined, k: Kind): number | null => !k.hasModel ? null
   : slug === BUILD_SLUG ? BUILD_CONFIG.seconds.total : slug === STORY_SLUG ? STORY_CONFIG.seconds.total : slug === DETAIL_SLUG ? DETAIL_CONFIG.seconds.total
-  : slug === CAS_SLUG ? casLengths({ fps: FPS, model: k.model }).totalFrames / FPS : null;
+  : null;
 /** 엔진의 불변식 — 하나라도 어기면 무엇이 어디서인지 돌려준다 */
 function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[] {
   const out: string[] = [];
@@ -83,7 +81,6 @@ function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[]
   if (scenes.reduce((n, sc) => n + sc.durationFrames, 0) !== s.durationFrames) out.push('scene lengths do not add up');
   // Satisfying Build는 길이가 12초로 정해져 있다 (Infinite Loop처럼 — 프로젝트의 길이를 따르지 않는다)
   // Build Story (S14)는 25초, Detail Edit(S12)는 9초로 정해져 있다 (같은 이유)
-  // Cinematic Assembly(길이는 모델이 정한다)도 같다 — 자동 길이는 casLengths(같은 함수가 만든 값과 프레임까지 같아야 한다)
   const want = fixedSeconds(s.templateSlug, k) ?? seconds; // 사진만 있는 프로젝트는 사진 장면 계획이라 길이를 따른다
   if (want !== null && s.durationFrames !== secondsToFrames(want, s.fps)) out.push(`length ${s.durationFrames} instead of ${secondsToFrames(want, s.fps)}`);
   const b = k.model?.bounds ?? { min: [-128, 0, -128], max: [128, 320, 128] } as Bounds;
@@ -136,7 +133,7 @@ describe('template matrix', () => {
       const sc = snap.scenes.map((x) => x.name);
       if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * (8 + 5) * 4 * 3); // 템플릿 8개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic + Detail Edit + Cinematic Assembly — 옛 Instructions Promo 둘을 대신) + Build Story (S14) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
+    expect(n).toBe(KINDS.length * (7 + 5) * 4 * 3); // 템플릿 7개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic + Detail Edit) + Build Story (S14) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 
@@ -166,7 +163,7 @@ describe('template matrix', () => {
         // Cinematic은 길이를 사람이 정하지 않았으면(20초 · 옛 템플릿의 기본 길이) 자기 길이 18초를 따른다 (S9 후속)
         // Instructions Promo도 같다 — 자기 길이 15초 (S13)
         const ownS = from !== to ? templateOwnLengthS(to) : null; const ownLen = ownS !== null;
-        for (const p of problems(r.snapshot, k, ownLen ? ownS : to === BUILD_SLUG || to === CAS_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
+        for (const p of problems(r.snapshot, k, ownLen ? ownS : to === BUILD_SLUG ? 20 : was)) if (!p.includes('my-note') && !(from === BUILD_SLUG && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
         const mine = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'my-note');
         if (JSON.stringify(mine) !== JSON.stringify(own)) bad.push(`${tag}: own text changed`);
         if (!r.kept.includes('text') || !r.kept.includes('music')) bad.push(`${tag}: kept ${r.kept.join(',')}`);
