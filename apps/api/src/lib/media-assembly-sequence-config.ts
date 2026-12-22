@@ -25,6 +25,10 @@ export const ASEQ_RANGES = {
 /** snap 0..1 → 감속 곡선 (오버슈트 곡선은 쓰지 않는다): 구간 [0, a) = ease-out · [a, b) = quint-out · [b, 1] = expo-out */
 export const ASEQ_SNAP_CURVES = { easeOutBelow: 0.25, quintBelow: 0.75 } as const;
 
+/** AnimationTrack.float (Floating의 부유 · 기울임) · AnimationTrack.lump (Submodel의 덩어리 이동) 값의 범위 — 스키마 검증과 모듈이 같이 읽는다 (TBD) */
+export const ASEQ_FLOAT_RANGES = { ampMm: { min: 0, max: 20 }, hz: { min: 0, max: 2 }, tiltDeg: { min: 0, max: 45 } } as const;
+export const ASEQ_LUMP_RANGES = { from: { min: 0.05, max: 0.95 }, offsetMm: 100000 } as const;
+
 export const ASEQ_CONFIG = {
   /**
    * Exploded 배치 (부품을 제자리에서 정돈된 분해 위치로): 부품의 중심을 층(아래 면 높이)마다 위로, 모델 가운데에서 바깥으로 민다. 중심만 옮기고 크기는 그대로라 원래 겹치지 않던 부품은 분해 상태에서도 겹치지 않는다 (축마다 단조 증가).
@@ -53,6 +57,30 @@ export const ASEQ_CONFIG = {
   camera: { explodedFill: 0.78, travelSeconds: 1.1, driftDeg: 16, yawOffsetDeg: 28, elevationDeg: 24, pad: 0.04 },
   /** 하이라이트(settings.spotlight) 값: CAS와 같은 모양 — dim = 나머지가 어두워지는 정도 · strength = 세기별 · lead / hold = 비행 앞 · 도착 뒤(초) */
   spotlight: { dim: 0.3, strength: { soft: 0.55, normal: 0.8, strong: 1 }, leadSeconds: 0.1, holdSeconds: 0.25 },
+  /**
+   * Floating (공중에 정돈된 채 느리게 떠 있다가 부드럽게 모여 결합): 배치는 Exploded와 같은 정돈된 분해 자리(겹치지 않는 층 · 바깥)를 쓰고 거기에 아주 작은 결정적 부유와 기울임을 더한다.
+   *  - ampFrac: 부유 폭(위 아래) = 부품 높이 중앙값 × 이 값 (층 사이 틈보다 훨씬 작게 — 분해 상태에서 겹치지 않게) · hz: 부유 빈도(초당 오르내림 수, 느리게) · phase는 부품 id에서 정해진다
+   *  - tiltDeg: 기본 기울임(도, 부품마다 −tilt…+tilt 사이의 id에서 정해지는 각 — 약하게) · swingMm: 큰 부품이 돌며 귀퉁이가 움직이는 폭의 위 끝 (부품 크기로 각을 줄인다)
+   *  - distance: 분해 간격 배수의 기본 · timing · camera: Exploded보다 느리고 겹치는 시간표 (묶음이 서로 겹치며 차례로 모인다)
+   */
+  float: {
+    ampFrac: 0.12, hz: 0.33, tiltDeg: 8, swingMm: 1.2, distance: 1,
+    timing: { holdSeconds: 1.6, tailSeconds: 1.2, groupMinSeconds: 1.2, groupOverlap: 0.4, partStagger: 0.72 },
+    camera: { explodedFill: 0.74, driftDeg: 22, yawOffsetDeg: 38, elevationDeg: 20 },
+  },
+  /**
+   * Submodel (서브모델마다 따로 조립한 뒤 완성된 덩어리끼리 결합): 가장 큰 서브모델(몸체)은 제자리에서 조립하고, 나머지 덩어리는 모델 밖(막히지 않는 쪽)에서 조립한 뒤 한 덩어리로 날아와 붙는다.
+   *  - minParts: 따로 조립하는 서브모델의 가장 작은 부품 수 (그보다 작은 서브모델의 부품은 몸체와 같이 조립한다) · maxLumps: 덩어리 수 상한 (넘치면 작은 것부터 몸체로)
+   *  - stage: 조립하는 자리 = 제자리에서 막히지 않는 방향으로 모델 상자 밖까지 (marginFrac × 대각선의 여유 · minFrac ~ maxFrac × 대각선의 거리 범위) · 덩어리 둘의 조립 자리가 겹치지 않게 늘리는 간격 gapFrac
+   *  - timing: 몸체가 차지하는 시간 비율 · 덩어리 하나가 날아와 붙는 시간 비율(그 덩어리 조립 시간 대비) · 덩어리가 서로 겹치는 비율 · 마지막 완성 머묾(초)
+   *  - 덩어리로 나를 수 있는지는 부품 하나라도 막히면(겹침이 explode.acceptOverlapMm 넘게) 안 되는 것으로 본다 · 부품 상자를 모르거나 검사 예산이 떨어져도 안 되는 것으로 본다 (보수적 — 몸체와 같이 부품별로 조립)
+   */
+  submodel: {
+    minParts: 3, maxLumps: 6,
+    stage: { marginFrac: 0.05, minFrac: 0.2, maxFrac: 1.3, gapFrac: 0.05 },
+    timing: { baseShare: 0.4, travelShare: 0.3, overlap: 0.25, tailSeconds: 1.2, lumpMinSeconds: 2.2, partStagger: 0.6 },
+    camera: { fill: 0.7, travelSeconds: 1.1, driftDeg: 14, elevationDeg: 22, yawStepDeg: 48, pad: 0.06 },
+  },
   /**
    * 띠(band) 모듈 공통 (Directional · Layer · Wave): 모델을 부품 묶음(띠)으로 나누고 띠마다 트랙 하나를 차례로 겹쳐 시작한다. 숫자는 모두 TBD (눈으로 맞출 것).
    *  - tailSeconds: 마지막 부품이 놓인 뒤 완성 모델을 보이는 시간 · groupMinSeconds: 띠 하나의 가장 짧은 시간 · overlap: 다음 띠가 앞 띠가 끝나기 전에 시작하는 비율

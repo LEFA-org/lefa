@@ -46,7 +46,7 @@ describe('seq-core: existing scenes are bit-identical (every 3D template × repr
 
 describe('seq-core: registry', () => {
   it('lists the kinds with a label, the settings each reads and their ranges', () => {
-    expect(SEQUENCE_KINDS.slice(0, 2)).toEqual(['sequential', 'exploded']); expect(SEQUENCE_KINDS).toEqual(expect.arrayContaining(['directional', 'layer', 'wave']));
+    expect(SEQUENCE_KINDS.slice(0, 2)).toEqual(['sequential', 'exploded']); expect(SEQUENCE_KINDS).toEqual(expect.arrayContaining(['directional', 'layer', 'wave', 'floating', 'submodel']));
     const specs = listSequences();
     expect(specs.map((s) => s.kind).slice(0, 2)).toEqual(['sequential', 'exploded']);
     for (const s of specs) { expect(s.label.length).toBeGreaterThan(2); expect(s.description.length).toBeGreaterThan(10); expect(s.supports).toContain('speed'); expect(s.supports).toContain('reverse'); expect(s.ranges.speed).toEqual({ min: ASEQ_RANGES.speed.min, max: ASEQ_RANGES.speed.max, default: 1 }); }

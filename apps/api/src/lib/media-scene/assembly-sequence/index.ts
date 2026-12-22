@@ -3,14 +3,16 @@
 // 새 모듈 추가: (1) <이름>.ts에 (input: SequenceInput) => AssemblySequence 순수 함수를 쓴다 (2) 아래 SEQUENCE_MODULES에 { spec, build } 한 줄 (3) spec.supports에 읽는 설정만 적는다 (4) i18n media-seq에 label · description.
 // 모듈은 설정(SequenceSettings)을 읽되 설정이 없으면 기본 동작이다. 공통으로 buildSequence가 하는 일: 설정 거르기(sanitizeSettings) · 적용 대상(targets) 풀기 · 속도(speed)로 시간 줄이기 · 거꾸로(reverse). 그 밖은 모듈이 한다.
 // 화면은 listSequences()로 종류 · 라벨 · 설정 범위를 읽는다.
-import { ASEQ_RANGES as R } from '../../media-assembly-sequence-config';
+import { ASEQ_CONFIG as C, ASEQ_FLOAT_RANGES as FR, ASEQ_RANGES as R } from '../../media-assembly-sequence-config';
 import { resolveTargets, type ModelInfo } from '../evaluate';
 import { directionalPlan } from './directional';
 import { explodedPlan } from './exploded';
+import { floatingPlan } from './floating';
 import { layerPlan } from './layer';
 import { reverseSequence } from './reverse';
 import { sanitizeSettings, withTrackSettings } from './settings';
 import { sequentialPlan } from './sequential';
+import { submodelPlan } from './submodel';
 import { wavePlan } from './wave';
 import type { AssemblySequence, SequenceInput, SequenceModule, SequenceSettings, SequenceSpec } from './types';
 
@@ -20,6 +22,8 @@ export { explodeLayout, explodeOffsetAt, type ExplodeLayout } from './explode-la
 export { reverseSequence, reverseShots } from './reverse';
 export { sanitizeSettings, snapCurve } from './settings';
 export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
+export { floatingPlan } from './floating';
+export { submodelPlan } from './submodel';
 export { sequentialPlan, orderParts } from './sequential';
 export { directionalPlan, directionalDir } from './directional';
 export { layerPlan, layerCount } from './layer';
@@ -43,6 +47,18 @@ const SEQUENTIAL_SPEC: SequenceSpec = {
   kind: 'sequential', label: 'Sequential', description: 'Parts appear one by one, or in small bursts, and snap into place.',
   supports: ['speed', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets'],
   ranges: { ...COMMON, distance: { min: 0.02, max: 1, default: 0.16 } },
+  startChoices: ['in-place-offset'], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back', 'outward'],
+};
+const FLOATING_SPEC: SequenceSpec = {
+  kind: 'floating', label: 'Floating', description: 'Parts drift calmly in the air above the model, then glide together and settle into place.',
+  supports: ['speed', 'stagger', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets'],
+  ranges: { ...COMMON, rotation: { min: R.rotation.min, max: FR.tiltDeg.max, default: C.float.tiltDeg }, stagger: { min: R.stagger.min, max: R.stagger.max, default: C.float.timing.partStagger }, distance: { min: R.distance.min, max: R.distance.max, default: 1 } },
+  startChoices: ['explode'], directionChoices: ['above', 'outward'],
+};
+const SUBMODEL_SPEC: SequenceSpec = {
+  kind: 'submodel', label: 'Submodel', description: 'Each submodel is built on its own, then the finished pieces join the main body.',
+  supports: ['speed', 'stagger', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets'],
+  ranges: { ...COMMON, stagger: { min: R.stagger.min, max: R.stagger.max, default: C.submodel.timing.partStagger }, distance: { min: 0.02, max: 1, default: 0.16 } },
   startChoices: ['in-place-offset'], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back', 'outward'],
 };
 const EXPLODED_SPEC: SequenceSpec = {
@@ -91,8 +107,10 @@ export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   directional: { spec: DIRECTIONAL_SPEC, build: directionalPlan },
   layer: { spec: LAYER_SPEC, build: layerPlan },
   wave: { spec: WAVE_SPEC, build: wavePlan },
+  floating: { spec: FLOATING_SPEC, build: floatingPlan },
+  submodel: { spec: SUBMODEL_SPEC, build: (o) => submodelPlan(o, buildSequential) },
 };
-export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave';
+export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave' | 'floating' | 'submodel';
 export const SEQUENCE_KINDS = Object.keys(SEQUENCE_MODULES) as SequenceKind[];
 export const isSequenceKind = (k: unknown): k is SequenceKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SEQUENCE_MODULES, k);
 /** 화면용: 등록된 모듈의 종류 · 라벨 · 읽는 설정 · 범위 (등록 순서) */

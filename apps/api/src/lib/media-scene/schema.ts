@@ -8,7 +8,7 @@ import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
-import { ASEQ_RANGES } from '../media-assembly-sequence-config';
+import { ASEQ_FLOAT_RANGES, ASEQ_LUMP_RANGES, ASEQ_RANGES } from '../media-assembly-sequence-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { BACKGROUND_PHOTO_CONFIG, BACKGROUND_PHOTO_FITS, type BackgroundPhotoFit } from '../media-bgphoto-config';
@@ -249,6 +249,16 @@ export type AnimationTrack = {
   reverse?: true;
   /** 부품 사이 시간차 0..0.95 (조립만, 선택 필드): 0 = 트랙 안의 부품이 모두 동시에, 클수록 차례로 (부품 하나가 나는 시간 = 트랙의 1 − stagger). 없으면 예전 시간표 그대로 */
   stagger?: number;
+  /**
+   * 부유 (선택 필드 — 조립만, start와 함께 · Floating): 분해 자리에서 기다리는 부품이 아주 작게 위아래로 떠 있고(ampMm = 위아래 폭, hz = 초당 오르내림, 위상은 부품 id에서) 부품 id에서 정해지는 작은 각(최대 tiltDeg)으로 기울어 있다.
+   * 부품이 날아오는 동안 둘 다 같은 비율로 줄어 도착(트랙 끝 · 부품이 놓이는 때)에서 정확히 0 — 끝 transform은 원래와 같다. 값은 프레임 번호만으로 정해진다 (순서 · 역재생에 같은 값)
+   */
+  float?: { ampMm: number; hz: number; tiltDeg: number };
+  /**
+   * 덩어리 (선택 필드 — 조립만 · Submodel): 이 트랙의 부품은 한 덩어리로 offset(mm, 제자리에서 본 조립 자리)만큼 떨어진 곳에서 조립되고(트랙 진행의 앞 from까지 — 부품 시간표가 그 안에 들어간다),
+   * 그 뒤 from → 1 동안 덩어리 전체가 같은 offset으로 제자리까지 날아와 붙는다 (트랙의 곡선 — 결합 직전 감속). 트랙 끝(진행 1)에서 offset 0
+   */
+  lump?: { offset: Vec3; from: number };
   /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
   speedVar?: number;
   /** 스톱모션식 프레임 단위 이동: 초당 이만큼만 움직임이 바뀐다 (끝 프레임은 늘 제자리) */
@@ -740,6 +750,18 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     }
     if (a.reverse !== undefined) { if (a.reverse !== true) c.err(`${q}.reverse`, 'type', 'expected true'); if (a.kind !== 'assemble') c.err(`${q}.reverse`, 'type', 'only an assemble animation can play backwards'); }
     if (a.stagger !== undefined) { c.num(`${q}.stagger`, a.stagger, { min: ASEQ_RANGES.stagger.min, max: ASEQ_RANGES.stagger.max }); if (a.kind !== 'assemble') c.err(`${q}.stagger`, 'type', 'only an assemble animation has a part stagger'); }
+    if (a.float !== undefined) {
+      if (a.kind !== 'assemble' || !a.start) c.err(`${q}.float`, 'type', 'only an assemble animation with a start position can float');
+      if (c.obj(`${q}.float`, a.float)) { c.num(`${q}.float.ampMm`, a.float.ampMm, ASEQ_FLOAT_RANGES.ampMm); c.num(`${q}.float.hz`, a.float.hz, ASEQ_FLOAT_RANGES.hz); c.num(`${q}.float.tiltDeg`, a.float.tiltDeg, ASEQ_FLOAT_RANGES.tiltDeg); }
+    }
+    if (a.lump !== undefined) {
+      if (a.kind !== 'assemble' || a.start) c.err(`${q}.lump`, 'type', 'only an assemble animation without a start position can move as a lump');
+      if (c.obj(`${q}.lump`, a.lump)) {
+        c.num(`${q}.lump.from`, a.lump.from, ASEQ_LUMP_RANGES.from);
+        if (!Array.isArray(a.lump.offset) || a.lump.offset.length !== 3) c.err(`${q}.lump.offset`, 'type', 'expected [x, y, z]');
+        else a.lump.offset.forEach((v, k) => c.num(`${q}.lump.offset[${k}]`, v, { min: -ASEQ_LUMP_RANGES.offsetMm, max: ASEQ_LUMP_RANGES.offsetMm }));
+      }
+    }
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
     if (a.stepHz !== undefined) c.num(`${q}.stepHz`, a.stepHz, MOTION_CONFIG.stepHz);
     if (a.maxMovingParts !== undefined) c.num(`${q}.maxMovingParts`, a.maxMovingParts, { int: true, min: MOTION_CONFIG.maxMovingParts.min, max: MOTION_CONFIG.maxMovingParts.max });

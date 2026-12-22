@@ -95,7 +95,9 @@ function gridOf(w: WorldBoxes): Grid {
 }
 
 // ── 스윕 겹침 ──
-type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 */ self: number };
+type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 */ self: number; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number };
+/** 덩어리 묶음 (한 덩어리의 부품은 그 덩어리 안의 놓인 부품만 막는 것으로 본다 — 덩어리는 다른 곳에서 조립된다) */
+export type LumpGroups = { of: Int32Array; ordIn: Float64Array };
 /** 두 인스턴스의 (줄인) 상자가 최종 자리에서 겹치는가 — 축 정렬 상자는 곡면 · 경사 · 맞물린 부품의 빈 귀퉁이까지 감싸 원래부터 겹친 쌍이 있다. 그런 쌍은 막는 것으로 세지 않는다 (길이 어디로 나 있어도 상자로는 못 피한다) */
 export function overlapsAtRest(w: WorldBoxes, a: number, b: number): boolean {
   const s = w.shr; const p = a * 6, q = b * 6;
@@ -112,7 +114,8 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
   const sid = ++c.sid; let total = 0; const shr = c.w.shr;
   const test = (q: number) => {
     if (c.stamp[q] === sid) return; c.stamp[q] = sid;
-    if (!(c.ord[q]! < ordP) || overlapsAtRest(c.w, c.self, q)) return;
+    if (c.selfGrp !== 0 ? c.grp!.of[q] !== c.selfGrp || !(c.grp!.ordIn[q]! < ordP) : !(c.ord[q]! < ordP)) return;
+    if (overlapsAtRest(c.w, c.self, q)) return;
     c.left--;
     const o = q * 6; let lo = 0, hi = 1;
     for (let k = 0; k < 3; k++) {
@@ -156,6 +159,7 @@ export type ApproachReq = {
   /** 이 부품의 도착 순서 (obstacle은 이보다 작은 ord만) */ ord: number;
   /** 정한 방향 (단위 벡터 — evaluate unitDir) */ dir: Vec3; /** 이동 거리 (mm) */ dist: number;
   /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
+  /** 덩어리 묶음 번호 (LumpGroups.of와 같은 번호 — 있으면 ord는 묶음 안의 도착 순서) */ group?: number;
   /** true = 방향을 바꾸지 않는다 (분해 자리에서 시작하는 조립 — dir · dist가 곧 분해 자리 → 제자리 직선): 후보 · 호 · 바닥 검사 없이 그 직선이 막혔는지만 본다 */ fixed?: boolean;
   /** true = 분해 자리가 제자리라 움직이지 않는 부품과 겹치는 부품(heldInPlace) — 날아오지 않고 제자리에서 나타난다 */ held?: boolean;
   /** fixed일 때: 분해 자리 → via → 제자리 (via = 제자리에서 본 중간 지점의 오프셋 — 없으면 분해 자리까지 직선) · reach = 다른 길을 찾을 때 마지막 구간 길이의 기본 (mm) */ via?: Vec3; reach?: number;
@@ -194,12 +198,12 @@ function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | nul
   return best === first ? null : { dir: unit(best), arc: 0, via: best };
 }
 export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number };
-export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats): (Approach | null)[] {
-  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1 };
+export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats, grp: LumpGroups | null = null): (Approach | null)[] {
+  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, grp, selfGrp: 0 };
   const res = reqs.map((r) => {
     if (stats) stats.parts++;
     if (ctx.left <= 0 || Number.isNaN(w.shr[r.idx * 6]!) || !(r.dist > C.seatMm)) { if (stats) stats.skipped++; return null; }
-    ctx.self = r.idx; const o = r.idx * 6; const s = w.shr;
+    ctx.self = r.idx; ctx.selfGrp = r.group ?? 0; const o = r.idx * 6; const s = w.shr;
     const h: Vec3 = [(s[o + 3]! - s[o]!) / 2, (s[o + 4]! - s[o + 1]!) / 2, (s[o + 5]! - s[o + 2]!) / 2];
     const c0: Vec3 = [(s[o]! + s[o + 3]!) / 2, (s[o + 1]! + s[o + 4]!) / 2, (s[o + 2]! + s[o + 5]!) / 2];
     const bottomRel = w.box[o + 1]! - c0[1]; // 원래 상자 아래면 − 가운데 높이
