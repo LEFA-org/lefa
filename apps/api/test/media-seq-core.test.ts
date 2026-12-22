@@ -186,8 +186,8 @@ describe('seq-core: exploded layout is tidy (no overlaps, deterministic, proport
     expect(Array.from(explodeLayout(m, {}).off)).toEqual(Array.from(base.off));
   });
   it('distance scales the gaps (until the cap); a model with unknown boxes still gets a finite layout', () => {
-    // 상한(maxDiagFrac × 대각선) 아래에서는 거리에 비례 (cube는 거리 1이면 상한에 닿는다 — 0.5와 0.25로 견준다)
-    const m = cube(); const one = explodeLayout(m, { distance: 0.5 }); const half = explodeLayout(m, { distance: 0.25 });
+    // 상한(maxDiagFrac × 대각선) 아래에서는 거리에 비례 (cube는 거리 1이면 상한에 닿는다 — 0.25와 0.125로 견준다)
+    const m = cube(); const one = explodeLayout(m, { distance: 0.25 }); const half = explodeLayout(m, { distance: 0.125 });
     for (let i = 0; i < m.instances.length * 3; i++) expect(half.off[i]!).toBeCloseTo(one.off[i]! * 0.5, 6);
     const nb = ginger({ boxes: false }); const L = explodeLayout(nb, {}); expect(L.maxMm).toBeGreaterThan(0); expect(L.layers).toBeGreaterThan(5);
   });
