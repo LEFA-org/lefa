@@ -5,6 +5,7 @@ import { Alert, Breadcrumb, Button, Dialog, DropdownMenu, IconButton, MenuItem, 
 import { dismissHint } from '@/actions/settings';
 import { saveExternalLinks } from '@/actions/external-links';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
+import { PostPhotos } from '@/components/studio/PostPhotos';
 import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { VisibilityChoice } from '@/components/studio/VisibilityChoice';
 import { ShareButton } from '@/components/ShareButton';
@@ -482,6 +483,7 @@ export default function EditProject() {
       <div {...panel('showcase')}>
         <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`} pick={pick} onMediaLab={mediaV2 ? editInMedia : undefined}
           section={section} onSection={goSection}
+          afterPhotos={<PostPhotos workId={p.id} active={tab === 'showcase' && section === 'photos'} />}
           modelNote={photoOn && photoStats.count > 0 ? t('Shots from the model: {n} · in the gallery: {m}', { n: photoStats.count, m: (photoStats.list?.results ?? []).filter((r) => r.usedIn.gallery || r.usedIn.cover).length }) : null}
           shelf={photoOn && sel?.capabilities?.view3d ? (
             <section className="lf-panel lf-sc__shelf" aria-labelledby="sc-shots" data-testid="photo-shelf">

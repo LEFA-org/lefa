@@ -3,7 +3,6 @@ import type { Catalog } from '..';
 
 export const studioShowcaseSections: Catalog = {
   Photos: '사진',
-  'Cover: {name}': '표지: {name}',
   'Cover and gallery · {n}': '표지와 갤러리 · {n}개',
   'More actions for {name}': '{name} 더 보기',
   'To 3D model': '3D 모델로',

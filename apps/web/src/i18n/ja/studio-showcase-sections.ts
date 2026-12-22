@@ -2,7 +2,6 @@
 import type { Catalog } from '..';
 
 export const studioShowcaseSections: Catalog = {
-  'Cover: {name}': '表紙: {name}',
   'Cover and gallery · {n}': '表紙とギャラリー · {n} 件',
   'More actions for {name}': '{name} のその他の操作',
   'To 3D model': '3D モデルへ',

@@ -40,15 +40,15 @@ export default {
     await panel.locator('.lf-sc__row').first().waitFor({ timeout: 15000 });
     const tabOf = (name) => p.getByRole('tab', { name, exact: true });
     expect(await tabOf('Photos').getAttribute('aria-selected') === 'true' && !sectionParam(p), 'the Photos tab is not the default for a work with photos');
-    expect(await panel.getByTestId('sc-cover-pill').getAttribute('aria-label') === 'Cover: Photo 1', 'the cover pill does not name the cover');
+    expect(await panel.getByTestId('sc-cover-pill').count() === 0, 'the cover pill is gone (the cover is marked on its photo row)');
     await tabOf('3D model').click();
     await p.waitForURL((u) => u.searchParams.get('section') === 'model');
     await panel.getByText('No 3D model yet').waitFor({ timeout: 5000 });
     expect(await panel.getByTestId('photo-open').count() === 0 && !(await panel.getByTestId('dr-view').isVisible()), 'the 3D model section shows model tools without a model');
     await p.reload(); await panel.getByText('No 3D model yet').waitFor({ timeout: 10000 });
     expect(sectionParam(p) === 'model', 'the section was lost on reload');
-    await panel.getByTestId('sc-cover-pill').click(); // 표지 알약 → 사진 구역
-    await p.waitForURL((u) => u.searchParams.get('section') === 'photos');
+    await tabOf('Photos').click(); // 위쪽 탭으로 사진 구역
+    await p.waitForURL((u) => u.searchParams.get('section') !== 'model');
 
     // 2. 모델 올리기 (변환 중에는 3D 모델 구역이 열려 진행을 보여 준다) → 준비
     await tabOf('3D model').click();
