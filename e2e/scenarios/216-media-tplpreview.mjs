@@ -273,12 +273,13 @@ export default {
           await m.goto(`${base}/studio/media/projects/${pid}/edit`); await skipTour(m);
           await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: 'Template' }).click();
           await m.getByTestId('tpl-gallery-v3').waitFor({ timeout: 60000 });
-          await m.mouse.move(150, 120); // 탭을 누른 자리의 마우스가 카드 위에 남아 호버로 읽히지 않게 (진짜 터치에는 호버가 없다)
-          await m.locator('[data-testid^="tpl-card-bar-"]').first().waitFor({ timeout: 90000 }); // 고른 카드(Showcase)가 움직인다
+          await m.mouse.move(2, 2); // 카드가 늘어 (150, 120)도 카드 위일 수 있다 — 탭을 누른 자리의 마우스가 카드 위에 남아 호버로 읽히지 않게 (진짜 터치에는 호버가 없다)
+          await m.locator('.lf-c6-item [role="radio"][aria-checked="true"]').first().scrollIntoViewIfNeeded(); // 앞에 카드가 늘어(Exploded · Dynamic Assembly) 고른 카드가 시트 아래로 밀려도 화면에 들어오게
+          await m.locator('.lf-c6-item[data-moving] [role="radio"][aria-checked="true"]').waitFor({ timeout: 90000 }); // 고른 카드(Showcase)가 움직인다
           expect(await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('aria-checked') === 'true', 'the card that moves on the phone is not the selected one');
           for (let i = 0; i < 6; i++) { expect(await m.locator('canvas[data-tpl-loop][data-state="playing"]').count() <= 1, 'more than one editor card moves on the phone'); await m.waitForTimeout(500); }
           // 터치에는 호버가 없다: 고르지 않은 카드의 재생을 누르면 그 카드가 움직이고 고른 카드는 멈춘다 (자리는 하나)
-          const other = 'cinematic-reveal'; const sel = await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('data-slug');
+          const other = 'dynamic-assembly'; const sel = await m.locator('.lf-c6-item[data-moving] [role="radio"]').getAttribute('data-slug');
           expect(sel !== other, 'the selected card is the one the test wants to tap');
           await m.getByTestId(`tpl-play-${other}`).tap();
           await m.waitForFunction((s) => document.querySelector(`canvas[data-tpl-loop="${s}"]`)?.dataset.state === 'playing', other, { timeout: 90000 });

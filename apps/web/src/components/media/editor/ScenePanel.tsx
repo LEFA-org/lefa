@@ -16,6 +16,7 @@ import { MediaClipFields } from './MediaClipFields';
 import { TRANSITION_NAME, TransitionPicker } from './TransitionPicker';
 import { TransitionSheet } from './TransitionSheet';
 import { LightingRows, LightingSelect } from './LightingControls';
+import { SequenceSection, hasSequenceSection } from './SequencePanel';
 import type { EditorOp, EditorPanelProps, EditorSelection } from './panels';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import Link from '@/components/Link';
@@ -41,7 +42,7 @@ export const choiceName = (t: T, c: AssetChoice, all: AssetChoice[]) => c.kind =
   ? (c.version ? t('{name} v{n}', { name: c.name, n: c.version }) : c.name)
   : c.name || (c.kind === 'video' ? t('Video {n}', { n: all.filter((x) => x.kind === 'video').indexOf(c) + 1 }) : t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 }));
 
-export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undoIf, project, compact }: EditorPanelProps) {
+export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undoIf, project, compact, modelInfo, modelFailed }: EditorPanelProps) {
   const t = useT(); const uid = useId(); const view = useContext(SceneViewContext); const brands = useContext(BrandContext);
   const [look, setLook] = useState<MediaTemplateSlug | ''>('');
   const [trOpen, setTrOpen] = useState(false);
@@ -64,6 +65,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
   );
   const first = sortedScenes(s.scenes)[0]?.id === sc.id;
   const trLabel = first || sc.transition.type === 'cut' ? t(first ? 'None' : 'Cut') : `${t(TRANSITION_NAME[transitionChoiceOf(sc.transition)])} · ${t('{n} s', { n: Number((sc.transition.durationFrames / s.fps).toFixed(2)) })}`;
+  const seqSection = hasSequenceSection(sc) ? <SequenceSection snapshot={s} scene={sc} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} modelInfo={modelInfo ?? null} {...(modelFailed ? { modelFailed } : {})} compact={compact} /> : null;
   if (compact) return (
     <>
     <dl className="lf-mle-basics lf-mle-scn-basics" data-testid="panel-scene">
@@ -76,6 +78,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
       <dt id={id('tr-l')}>{t('Transition in')}</dt>
       <dd><Button id={id('tr')} size="lg" variant="secondary" aria-haspopup="dialog" aria-labelledby={`${id('tr-l')} ${id('tr')}`} onClick={() => setTrOpen(true)} data-testid="phone-transition">{trLabel}</Button></dd>
     </dl>
+    {seqSection}
     {trOpen && <TransitionSheet snapshot={s} sceneId={sc.id} sceneLabel={`${sortedScenes(s.scenes).indexOf(sc) + 1}. ${sceneName(t, sc)}`} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} onClose={() => setTrOpen(false)} />}
     </>
   );
@@ -116,6 +119,8 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
           {sc.kind === 'media' && sourceItem && sourceItem.kind !== 'model' && <MediaClipFields snapshot={s} scene={sc} video={sourceItem.kind === 'video'} durationS={sourceItem.durationS ?? null} dispatch={dispatch} />}
         </> : <p className="lf-caption lf-mle-scn-note">{t('This project has no 3D model or photos ready yet.')}</p>}
       </section>
+
+      {seqSection}
 
       <section className="lf-mle-scn-sec" aria-labelledby={id('h-look')}>
         <h3 id={id('h-look')} className="lf-mle-scn-h">{t('Look')}</h3>

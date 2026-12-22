@@ -41,8 +41,8 @@ describe.skipIf(!url)('media lab v2 public pages', () => {
   });
 
   it('the templates (after template merge A · B) and the two director recipes have the agreed slugs, purposes and scene lengths', () => {
-    expect(tpl.MEDIA_TEMPLATES.map((x) => x.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'assembly-preview']);
-    expect(tpl.MEDIA_TEMPLATES.map((x) => x.purpose)).toEqual(['showcase', 'showcase', 'build']);
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.slug)).toEqual(['cinematic-reveal', 'exploded-assembly', 'dynamic-assembly', 'hero-reveal', 'assembly-preview']); // 쇼케이스가 첫 자리 · 이어서 Exploded · Dynamic Assembly
+    expect(tpl.MEDIA_TEMPLATES.map((x) => x.purpose)).toEqual(['showcase', 'build', 'build', 'showcase', 'build']);
     expect(tpl.MEDIA_TEMPLATE_PURPOSES).toEqual(['showcase', 'build']); // 'technical' · 'instructions' 템플릿이 없어 거르는 칩에서 뺐다
     for (const x of tpl.MEDIA_TEMPLATES) {
       expect(x.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(x.durationS);

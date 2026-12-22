@@ -223,6 +223,20 @@ function Details({ sh, slug, anchor, onClose }: { sh: Shell; slug: MediaTemplate
   );
 }
 
+/**
+ * 고른 카드가 가려져 있으면 가장 가까운 스크롤 칸 안에서 그 카드가 보이는 데까지만 스크롤한다 (카드가 늘어 고른 카드가 시트 · 칸 아래로 밀려도 열면 바로 보이게).
+ * 맨 위 칸을 건드리지 않는다 — 가까운 스크롤 칸의 scrollTop만 바꾼다. 시트가 올라오는 동안의 변환에 흔들리지 않게 둘 다 화면 좌표의 차이로 잰다
+ */
+export function revealSelectedCard(root: HTMLElement | null) {
+  const el = root?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]'); if (!el) return;
+  let sc: HTMLElement | null = el.parentElement;
+  while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  if (!sc) return;
+  const a = el.getBoundingClientRect(); const b = sc.getBoundingClientRect(); const pad = 8;
+  if (a.bottom > b.bottom - pad) sc.scrollTop += a.bottom - b.bottom + pad;
+  else if (a.top < b.top + pad) sc.scrollTop -= b.top - a.top + pad;
+}
+
 /** 갤러리의 내용 (플래그가 켜진 영상 프로젝트): 목적 칩 · 3D 구역 · 사진 구역 · Blank. 데스크톱 왼쪽 칸과 폰의 Template 시트가 같이 쓴다 */
 export function GalleryV3({ sh }: { sh: Shell }) {
   const { t, s, p, pick } = sh;
@@ -256,9 +270,11 @@ export function GalleryV3({ sh }: { sh: Shell }) {
     </section>
   );
   const uid = useId().replace(/[^A-Za-z0-9-]/g, '');
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => { revealSelectedCard(root.current); }, []); // 열 때 고른 카드를 보이게 (폰 시트는 카드가 많아 고른 카드가 아래로 밀릴 수 있다)
   return (
     <LoopGroupProvider surface="editor">
-    <div className="lf-c6-gal" data-testid="tpl-gallery-v3">
+    <div className="lf-c6-gal" data-testid="tpl-gallery-v3" ref={root}>
       {chips.length > 0 && (
         <div className="lf-c6-chipsbar" role="group" aria-label={t('Filter templates by purpose')}>
           {chips.map((c) => <button key={c} type="button" className="lf-c6-purpose" aria-pressed={purpose === c} data-testid={`tpl-chip-${c}`} onClick={() => setPurpose(purpose === c ? null : c)}>{t(CHIP_NAME[c])}</button>)}

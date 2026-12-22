@@ -18,7 +18,7 @@ export const PURPOSE_NAME: Record<MediaTemplatePurpose, string> = { showcase: 'S
 
 /** 템플릿마다 한 가지 모습 (배경) — 카드는 4:5, 상세 · 소개 머리는 9:16 */
 const LOOK: Record<string, string> = {
-  'cinematic-reveal': 'studio-dark',
+  'cinematic-reveal': 'studio-dark', 'exploded-assembly': 'studio-dark', 'dynamic-assembly': 'studio-dark',
   // 디렉터 레시피: 같은 배경의 그림을 쓴다 (영상 연출 3.2 — 새 그림은 만들지 않았다)
   'hero-reveal': 'studio-dark', 'assembly-preview': 'studio-light',
 };

@@ -18,6 +18,8 @@ export type PenetrationReport = {
   floorParts: number; floorEvents: number;
   /** 최종 자리에서 이미 겹쳐 있던 쌍(곡면 · 경사 · 맞물린 부품의 상자 귀퉁이)은 pairs · events에서 뺀다 — 몇 쌍이었나 (상자로는 가를 수 없는 것) */
   restPairs: number;
+  /** 분해 자리에서 "기다리는" 부품(heldAt이 준 오프셋 그대로)이 이미 놓인 부품과 겹친 쌍 수 · 부품 수 (opts.heldAt이 있을 때만 — pairs · partsHit은 움직이는 부품만 센다). 조립 순서가 층의 아래 → 위와 어긋나면 생긴다 */
+  heldPairs?: number; heldParts?: number;
   /** 겹친 쌍의 예 (model.instances의 칸 — 처음 몇 개만, 진단용) */
   examples: { part: number; other: number; frame: number; offset: [number, number, number] }[];
   /** 겹친 쌍이 하나라도 있는 부품 수 (날아오는 부품 기준) */
@@ -27,9 +29,9 @@ export type PenetrationReport = {
 const EMPTY: PenetrationReport = { checked: false, frames: 0, flightSamples: 0, pairs: 0, events: 0, floorParts: 0, floorEvents: 0, partsHit: 0, restPairs: 0, examples: [] };
 
 /** 장면의 조립을 모든 프레임(everyFrames 간격)에서 본다. scene = 모델 장면 하나 (조립 트랙들이 든 것) */
-export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: number, opts: { everyFrames?: number } = {}): PenetrationReport {
+export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: number, opts: { everyFrames?: number; /** 분해 자리에서 시작하는 조립: 부품의 기다리는 자리(오프셋) — 그 자리에 그대로 있으면 날아오는 부품이 아니라 기다리는 부품으로 따로 센다 */ heldAt?: (id: string) => readonly number[] | null; /** true = 투명해지는 중인 부품(제자리에서 나타나는 중)은 놓인 부품으로 세지 않는다 (아직 단단하지 않다) */ solidOnly?: boolean } = {}): PenetrationReport {
   const w = worldBoxesOf(model); if (!w) return EMPTY;
-  const assembles = scene.animationTracks.filter((a) => a.kind === 'assemble'); if (!assembles.length) return { ...EMPTY, checked: true };
+  const assembles = scene.animationTracks.filter((a) => a.kind === 'assemble' && !a.unplaced); if (!assembles.length) return { ...EMPTY, checked: true };
   const first = Math.min(...assembles.map((a) => a.startFrame)); const last = Math.min(scene.durationFrames - 1, Math.max(...assembles.map((a) => a.startFrame + a.durationFrames - 1)));
   const step = Math.max(1, opts.everyFrames ?? C.verify.everyFrames);
   // 놓인 부품을 찾는 격자 (접근 계산의 격자와 따로 — 같은 칸 크기만 쓴다)
@@ -45,13 +47,14 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
   const floorY = model.bounds.min[1];
   const pairs = new Set<string>(); const restPairs = new Set<string>(); const hitParts = new Set<number>(); const floorParts = new Set<number>();
   const examples: PenetrationReport['examples'] = [];
+  const heldPairs = new Set<string>(); const heldParts = new Set<number>();
   let events = 0, floorEvents = 0, flightSamples = 0, frames = 0;
   for (let f = first; f <= last; f += step) {
     frames++;
     const st = modelStateAt(scene, model, f, fps).instances;
     const flying = (id: string) => { const s = st[id]; return !!s && s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) > C.seatMm; };
     // 놓인 것 = 상태가 없는(제자리) 부품 + 제자리에 보이는 부품 (흐리기 · 이미 도착한 것)
-    const placed = (k: number) => { const s = st[model.instances[k]!.id]; return !s || (s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) <= 1e-6); };
+    const placed = (k: number) => { const s = st[model.instances[k]!.id]; return !s || (s.visible && Math.hypot(s.offset[0], s.offset[1], s.offset[2]) <= 1e-6 && !(opts.solidOnly && s.opacity !== undefined && s.opacity < 1)); };
     for (const id of Object.keys(st)) {
       if (!flying(id)) continue;
       const k = at.get(id); if (k === undefined || Number.isNaN(w.shr[k * 6]!)) continue;
@@ -59,6 +62,8 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
       const s = st[id]!; const o = k * 6; const [dx, dy, dz] = s.offset;
       const mn = [w.shr[o]! + dx, w.shr[o + 1]! + dy, w.shr[o + 2]! + dz]; const mx = [w.shr[o + 3]! + dx, w.shr[o + 4]! + dy, w.shr[o + 5]! + dz];
       if (w.box[o + 1]! + dy < floorY - C.shrinkMm) { floorEvents++; floorParts.add(k); }
+      const held = opts.heldAt?.(id); const isHeld = !!held && held[0] === dx && held[1] === dy && held[2] === dz;
+      if (isHeld) flightSamples--;
       const seen = new Set<number>(); let hit = false;
       for (let x = Math.floor(mn[0]! / cell); x <= Math.floor(mx[0]! / cell); x++) for (let y = Math.floor(mn[1]! / cell); y <= Math.floor(mx[1]! / cell); y++) for (let z = Math.floor(mn[2]! / cell); z <= Math.floor(mx[2]! / cell); z++) {
         const l = keyN.get(key(x, y, z)); if (!l) continue;
@@ -67,6 +72,7 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
           const p = q * 6;
           if (mn[0]! < w.shr[p + 3]! && mx[0]! > w.shr[p]! && mn[1]! < w.shr[p + 4]! && mx[1]! > w.shr[p + 1]! && mn[2]! < w.shr[p + 5]! && mx[2]! > w.shr[p + 2]! && placed(q)) {
             if (overlapsAtRest(w, k, q)) { restPairs.add(`${k}:${q}`); continue; }
+            if (isHeld) { heldPairs.add(`${k}:${q}`); heldParts.add(k); continue; }
             events++; hit = true; if (!pairs.has(`${k}:${q}`) && examples.length < 40) examples.push({ part: k, other: q, frame: f, offset: [dx, dy, dz] });
             pairs.add(`${k}:${q}`);
           }
@@ -75,7 +81,7 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
       if (hit) hitParts.add(k);
     }
   }
-  return { checked: true, frames, flightSamples, pairs: pairs.size, events, floorParts: floorParts.size, floorEvents, partsHit: hitParts.size, restPairs: restPairs.size, examples };
+  return { checked: true, frames, flightSamples, ...(opts.heldAt ? { heldPairs: heldPairs.size, heldParts: heldParts.size } : {}), pairs: pairs.size, events, floorParts: floorParts.size, floorEvents, partsHit: hitParts.size, restPairs: restPairs.size, examples };
 }
 
 /** 조립 트랙 하나만 (장면 = 트랙 길이) — 단위 테스트 · 간단한 점검용. 여러 트랙이 얽힌 장면은 findPenetrationsInScene */

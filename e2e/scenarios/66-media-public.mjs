@@ -3,9 +3,9 @@
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 66-media-public (옛 소개 그대로, 템플릿 화면은 404, sitemap에 없음)
 import { AxeBuilder } from '@axe-core/playwright';
 import { TPL_V3 } from '../lib.mjs';
-// 공개 템플릿 목록의 모습: 템플릿 개편(V3) 꺼짐 = 쇼케이스 + 레시피 2종, 켬 = 거기에 6종(분해 · 반복 · 조립 · 스토리 · 시네마틱 · 디테일)이 더해진다
-// (설명서 홍보 둘 — Instructions Promo · Instructions Teaser — 은 지웠고 옛 주소는 쇼케이스로 열린다: 예전 11종 → 9종). 목록 맨 앞은 Cinematic Showcase
-const CARDS = TPL_V3 ? 9 : 3, BUILD = TPL_V3 ? ['Assembly Preview', 'Satisfying Build', 'Build Story'] : ['Assembly Preview'];
+// 공개 템플릿 목록의 모습: 템플릿 개편(V3) 꺼짐 = 쇼케이스 + Exploded · Dynamic Assembly + 레시피 2종, 켬 = 거기에 6종(분해 · 반복 · 조립 · 스토리 · 시네마틱 · 디테일)이 더해진다
+// (설명서 홍보 둘 — Instructions Promo · Instructions Teaser — 과 Cinematic Assembly는 지웠고 옛 주소는 쇼케이스로 열린다). 목록 맨 앞은 Cinematic Showcase
+const CARDS = TPL_V3 ? 11 : 5, BUILD = TPL_V3 ? ['Exploded Assembly', 'Dynamic Assembly', 'Assembly Preview', 'Satisfying Build', 'Build Story'] : ['Exploded Assembly', 'Dynamic Assembly', 'Assembly Preview'];
 
 // 템플릿 통합 A: 기본 템플릿은 쇼케이스 (Satisfying Build · Technical Showcase Light · 설명서 홍보 둘은 지웠다 — 옛 주소는 쇼케이스로)
 const SLUGS = ['cinematic-reveal'];
@@ -14,10 +14,10 @@ const PAGES = ['/tools/media', '/tools/media/templates', '/tools/media/templates
 // 템플릿 셋의 한국어 · 일본어 이름 (목록 순서 — 쇼케이스, 모델 투어, 조립 미리보기)
 const LOCAL_NAMES = {
   // 템플릿 통합 B: Hero Reveal · Detail Shorts · Gallery Walk = 모델 투어. 설명서 홍보는 지웠다
-  ko: ['시네마틱 쇼케이스', '모델 투어', '조립 미리보기'],
-  ja: ['シネマティックショーケース', 'モデルツアー', '組み立てプレビュー'],
+  ko: ['시네마틱 쇼케이스', '퍼져서 조립', '다이내믹 조립', '모델 투어', '조립 미리보기'],
+  ja: ['シネマティックショーケース', '広がって組み立て', 'ダイナミック組み立て', 'モデルツアー', '組み立てプレビュー'],
 };
-const TOUR = 1; // LOCAL_NAMES에서 모델 투어의 자리
+const TOUR = 3; // LOCAL_NAMES에서 모델 투어의 자리
 // 템플릿 개편(V3)이 켜지면 6종이 더해진다 (목록 순서: 분해 · 반복 · 조립 · 스토리 · 시네마틱 · 디테일)
 if (TPL_V3) {
   LOCAL_NAMES.ko.push('분해 뷰', '무한 루프', '차곡차곡 조립', '빌드 스토리', '시네마틱', '디테일 에디트');

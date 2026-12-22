@@ -33,8 +33,8 @@ const titles = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text')
 const ctx = (k: keyof typeof M) => ({ model: M[k], hasBuildSteps: true });
 
 describe('Model Tour: one template, two layouts (template merge B)', () => {
-  it('is the second card (after Cinematic Showcase), named Model Tour, still the hero-reveal slug; Detail Shorts and Gallery Walk are gone from the list', () => {
-    expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug)).toEqual(['cinematic-reveal', 'hero-reveal', 'assembly-preview', 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']); // exploded-view부터는 템플릿 개편의 새 3D (S3 · S4) 템플릿 (플래그 뒤)
+  it('is the fourth card (after Cinematic Showcase and the two assembly templates), named Model Tour, still the hero-reveal slug; Detail Shorts and Gallery Walk are gone from the list', () => {
+    expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => t.slug)).toEqual(['cinematic-reveal', 'exploded-assembly', 'dynamic-assembly', 'hero-reveal', 'assembly-preview', 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']); // exploded-view부터는 템플릿 개편의 새 3D (S3 · S4) 템플릿 (플래그 뒤)
     const t = findTemplate('hero-reveal')!;
     expect([t.name, t.durationS, t.scenes.length, t.director]).toEqual(['Model Tour', 18, 6, true]);
     expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);
