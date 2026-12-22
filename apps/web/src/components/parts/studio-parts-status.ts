@@ -59,12 +59,10 @@ export type LineFacts = {
   state: 'priced' | 'partial' | 'nostock' | 'unknown'; cond: 'new' | 'used'; short: { have: number; need: number } | null;
   missing: Missing; referenceMin: number | null; detailRetryable?: boolean;
 };
-/** 줄 하나: 지정 중고 없음 · 재고 부족 · 매물 상세 없음 (지정 중고 없음이면 재고 부족은 따로 세우지 않는다). wantedCond는 이 줄에 정해 둔 상태 */
-export function lineStatuses(p: LineFacts, wantedCond: 'new' | 'used'): StatusKind[] {
+/** 줄 하나: 재고 부족 · 매물 상세 없음. 줄의 상태는 새것 · 새것과 중고 포함 두 가지뿐이라(중고만 고르는 선택지가 없다) "지정 중고 없음"(noused)은 이 줄에서 만들어지지 않는다 */
+export function lineStatuses(p: LineFacts): StatusKind[] {
   const out: StatusKind[] = [];
-  const noused = wantedCond === 'used' && p.state === 'nostock';
-  if (noused) out.push('noused'); // 새것 값으로 대신 치지 않는다 — 비교는 승인한 뒤에. 이때는 out_of_stock · short도 같이 채워지지만 이유는 "지정 중고 없음" 하나다
-  else if (p.short || p.missing.out_of_stock > 0) out.push('short');
+  if (p.short || p.missing.out_of_stock > 0) out.push('short');
   if (p.missing.detail_unconfirmed > 0) out.push('nodetail');
   return sortStatuses(out);
 }
