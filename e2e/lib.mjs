@@ -96,10 +96,19 @@ export const uniqueHandle = () => `e2e${Date.now().toString(36)}${Math.random().
 
 /** Studio 프로젝트 편집기의 탭 (S1): Overview · Photos · 3D model(옛 이름 Showcase = Photos) · Parts · Links · Publish. 이름 뒤에 표시(· Needs attention)가 붙을 수 있다 */
 export async function editorTab(p, name) {
-  // 사진과 3D 모델은 위쪽 탭이 따로다 (같은 ?tab=showcase 패널). 옛 이름 'Showcase'는 사진 탭으로 읽는다
-  const tab = name === 'Showcase' ? 'Photos' : name;
-  await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: new RegExp(`^${tab}\\b`) }).click();
-  await p.locator(`#se-panel-${tab === 'Photos' || tab === '3D model' ? 'showcase' : name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
+  // 'Showcase' = 사진·3D 패널을 그대로 (구역은 작품이 정한 기본값: 사진이 없고 모델만 있으면 3D 모델, 아니면 사진). 탭을 눌러 section을 박지 않도록 주소만 ?tab=showcase로 옮긴다
+  if (name === 'Showcase') {
+    const panel = p.locator('#se-panel-showcase');
+    if (!(await panel.isVisible())) {
+      // 새로 읽지 않고(고치던 칸이 남는다) 주소만 ?tab=showcase로 — 앱 안 이동과 같게 popstate로 알린다
+      await p.evaluate(() => { const u = new URL(location.href); u.searchParams.set('tab', 'showcase'); u.searchParams.delete('section'); history.pushState(null, '', u); dispatchEvent(new PopStateEvent('popstate')); });
+    }
+    await panel.waitFor({ state: 'visible', timeout: 8000 });
+    return;
+  }
+  // 사진과 3D 모델은 위쪽 탭이 따로다 (같은 ?tab=showcase 패널). 옛 이름 'Showcase'는 위에서 따로 다룬다
+  await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: new RegExp(`^${name}\\b`) }).click();
+  await p.locator(`#se-panel-${name === 'Photos' || name === '3D model' ? 'showcase' : name === 'Log & posts' ? 'feed' : name.toLowerCase()}`).waitFor({ state: 'visible', timeout: 8000 });
 }
 
 /** 새 작품 (Studio IA v2 · S3): New work 폼을 채워 Create work. 저장하면 늘 사진·3D(Showcase) 탭에 내린다(?created=1&tab=showcase).

@@ -7,28 +7,37 @@ import { loadUrl } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { Button, EmptyState, Tag } from '@/ui';
 import { decode, type Envelope } from '@api/wire';
-import type { FeedFilter, FeedItem, WorkFeed as Feed } from '@api/lib/studio-feed';
+import type { FeedFilter, FeedItem, WorkFeed as Feed, WorkState } from '@api/lib/studio-feed';
 import '@/styles/studio-feed.css';
 
-// 작품 편집기의 "Log & posts" 탭 (work-feed): 이 작품의 사진 · 제작 기록 · 게시물을 한 목록에 최신순으로. 읽기 전용 — 줄을 열면 기존 편집 화면으로 간다 (글) / 사진 탭의 그 사진으로 (사진).
+// 작품 편집기의 "Log & posts"(기록·게시물) 탭 (work-feed): 이 작품의 사진 · 제작 기록 · 게시물을 한 목록에 최신순으로. 읽기 전용 — 줄을 열면 기존 편집 화면으로 간다 (글) / 사진 탭의 그 사진으로 (사진).
 // 목록은 서버(로더 studio-project-feed)가 만들고, 이 탭을 열 때 읽는다 (더 보기 = 이어 읽기). 상태 칩은 서버가 준 값을 그대로 옮긴다.
 export const FEED_FILTER_ORDER: readonly FeedFilter[] = ['all', 'photo', 'log', 'post', 'draft'];
 const FILTER_LABEL: Record<FeedFilter, string> = { all: 'All', photo: 'Photos', log: 'Build Log', post: 'Posts', draft: 'Drafts' };
-const KIND_LABEL = { photo: 'Photo', log: 'Build Log', post: 'Post' } as const;
-const VIS: Record<string, ['success' | 'neutral' | 'info', string]> = { public: ['success', 'Published'], followers: ['success', 'Followers'], private: ['info', 'Only me'], draft: ['neutral', 'Draft'] };
+const KIND_LABEL = { photo: 'Photo', file: 'File', log: 'Build Log', post: 'Post' } as const;
+const VIS: Record<string, ['success' | 'neutral' | 'info', string]> = { public: ['success', 'Published'], followers: ['info', 'Followers'], private: ['info', 'Only me'], draft: ['neutral', 'Draft'] };
 
-/** 줄의 상태 칩 (글: 운영팀이 숨긴 것 > 공개 범위 · 사진: 공개본에 있는가) */
+/**
+ * 줄의 상태 칩. 초록 'Published'는 지금 방문자에게 실제로 보이는 것만 (공개 글이어도 작품이 아직 열려 있지 않으면 'Not published yet', 사진도 공개본에 없으면 같은 말).
+ * 팔로워에게만 보이는 글은 초록이 아니다. 운영팀이 숨긴 글이 가장 먼저.
+ */
 export function chipOf(i: FeedItem): ['success' | 'neutral' | 'info' | 'warning', string] {
   if (i.kind === 'photo') return i.waiting ? ['neutral', 'Not published yet'] : ['success', 'Published'];
   if (i.hidden) return ['warning', 'Hidden'];
+  if (i.visibility === 'public' && i.waiting) return ['neutral', 'Not published yet'];
   return VIS[i.visibility ?? 'draft'] ?? ['neutral', 'Draft'];
+}
+
+/** 아직 안 보이는 줄에 붙는 한 줄: 작품이 어떤 상태인지에 따라 무엇을 하면 보이는지가 다르다 */
+function waitingNote(state: WorkState): string {
+  return state === 'live' ? 'Shows on the work page after you publish changes' : state === 'private' ? 'Shows on the work page once this work is public or link-only' : 'Shows on the work page after you publish this work';
 }
 
 type State = { feed: Feed; items: FeedItem[] } | null;
 
 function useFeed(workId: string, filter: FeedFilter, active: boolean) {
   const [state, setState] = useState<State>(null); const [status, setStatus] = useState<'idle' | 'loading' | 'more' | 'error'>('idle');
-  const stale = useRef(0);
+  const stale = useRef(0); const focusAt = useRef<number | null>(null); // 더 보기 뒤 포커스를 옮길 첫 새 줄의 자리
   const read = useCallback(async (offset: number, signal?: AbortSignal): Promise<Feed> => {
     const u = new URL(window.location.href); u.search = new URLSearchParams({ filter, ...(offset ? { offset: String(offset) } : {}) }).toString();
     const res = await fetch(loadUrl('studio-project-feed', u, { id: workId }), { credentials: 'same-origin', ...(signal ? { signal } : {}) });
@@ -44,27 +53,40 @@ function useFeed(workId: string, filter: FeedFilter, active: boolean) {
     return () => ctl.abort();
   }, [active, read]);
   const more = () => {
-    if (!state || state.feed.nextOffset === null || status === 'more') return;
-    const mine = ++stale.current; setStatus('more');
+    if (!state || state.feed.nextOffset === null || status === 'more' || status === 'loading') return; // 거르기를 바꿔 읽는 중에는 이어 읽지 않는다
+    const mine = ++stale.current; setStatus('more'); focusAt.current = state.items.length;
     read(state.feed.nextOffset).then((feed) => {
       if (mine !== stale.current) return;
       setState((s) => s && { feed, items: [...s.items, ...feed.items.filter((n) => !s.items.some((o) => o.key === n.key))] }); setStatus('idle');
     }).catch(() => { if (mine === stale.current) setStatus('error'); });
   };
   const retry = () => { const mine = ++stale.current; setStatus('loading'); read(0).then((feed) => { if (mine === stale.current) { setState({ feed, items: feed.items }); setStatus('idle'); } }).catch(() => { if (mine === stale.current) setStatus('error'); }); };
-  return { state, status, more, retry };
+  return { state, status, more, retry, focusAt };
 }
 
 const summary = (t: T, c: Feed['counts']) => t('Photos {photos} · Build Log {logs} · Posts {posts} · Drafts {drafts}', { photos: c.photos, logs: c.logs, posts: c.posts, drafts: c.drafts });
+/** 방문자에게 어떻게 보이는지 (겹치지 않는 넷, 0인 것은 뺀다): 지금 보임 · 공개하면 보임 · 팔로워에게만 · 안 보임 */
+const visitors = (t: T, c: Feed['counts'], state: WorkState) => [
+  c.shown ? t('Visitors see {n}', { n: c.shown }) : '',
+  c.waiting ? t(state === 'live' ? '{n} after you publish changes' : state === 'private' ? '{n} once this work is public or link-only' : '{n} after you publish this work', { n: c.waiting }) : '',
+  c.followersOnly ? t('{n} for followers only', { n: c.followersOnly }) : '',
+  c.notShown ? t('{n} not shown (drafts, Only me, hidden)', { n: c.notShown }) : '',
+].filter(Boolean).join(' · ');
 
 export function WorkFeed({ workId, active, filter, onFilter, onOpenPhoto, onAddPhotos }: {
   workId: string; active: boolean; filter: FeedFilter; onFilter: (f: FeedFilter) => void; onOpenPhoto: (mediaId: string) => void; onAddPhotos: () => void;
 }) {
   const t = useT();
-  const { state, status, more, retry } = useFeed(workId, filter, active);
+  const { state, status, more, retry, focusAt } = useFeed(workId, filter, active);
+  const list = useRef<HTMLUListElement>(null);
+  // 더 보기를 누르면 버튼이 잠겼다가 (마지막 쪽이면) 사라진다 — 포커스를 첫 새 줄로 옮겨 잃지 않게 한다
+  useEffect(() => {
+    if (focusAt.current === null || !state || status !== 'idle' || state.items.length <= focusAt.current) return;
+    list.current?.querySelectorAll<HTMLElement>('a.lf-wf__row')[focusAt.current]?.focus(); focusAt.current = null;
+  }, [state, status, focusAt]);
   const write = `/studio/posts/new?project=${workId}`;
   const c = state?.feed.counts; const total = c ? c.photos + c.logs + c.posts : 0;
-  const reachable = state?.feed.work.reachable ?? false;
+  const work = state?.feed.work.state ?? 'unpublished';
   const first = !state && status !== 'error'; // 처음 읽는 중
 
   return (
@@ -73,7 +95,7 @@ export function WorkFeed({ workId, active, filter, onFilter, onOpenPhoto, onAddP
         <h2 id="wf-title" className="lf-h2">{t('Log & posts')}</h2>
         <p className="lf-caption">{t('Photos, build log entries and posts linked to this work, newest first. Open one to edit it.')}</p>
         {c && total > 0 && <p className="lf-wf__summary" data-testid="work-feed-summary">{summary(t, c)}</p>}
-        {c && total > 0 && <p className="lf-wf__visit lf-caption" data-testid="work-feed-visitors">{t('On the work page: {shown} · Not shown: {kept} (drafts, Only me and hidden posts)', { shown: c.shown, kept: c.notShown })}</p>}
+        {c && total > 0 && <p className="lf-wf__visit lf-caption" data-testid="work-feed-visitors">{visitors(t, c, work)}</p>}
       </div>
 
       {total > 0 && (
@@ -109,41 +131,42 @@ export function WorkFeed({ workId, active, filter, onFilter, onOpenPhoto, onAddP
       )}
 
       {state && state.items.length > 0 && (
-        <ul className="lf-wf__rows" aria-label={t('Photos, build log entries and posts')} data-loading={status === 'loading' || undefined}>
-          {state.items.map((i) => <Row key={i.key} i={i} workId={workId} reachable={reachable} onOpenPhoto={onOpenPhoto} />)}
+        <ul ref={list} className="lf-wf__rows" aria-label={t('Photos, build log entries and posts')} data-loading={status === 'loading' || undefined}>
+          {state.items.map((i) => <Row key={i.key} i={i} workId={workId} work={work} onOpenPhoto={onOpenPhoto} />)}
         </ul>
       )}
 
-      {state && state.feed.nextOffset !== null && (
+      {state && state.items.length > 0 && (
         <div className="lf-wf__more">
-          <span className="lf-caption" role="status">{t('{n}/{total}', { n: state.items.length, total: state.feed.total })}</span>
-          <Button variant="secondary" loading={status === 'more'} onClick={more}>{t('Show more')}</Button>
+          {/* 마지막 쪽에서도 남는 안내 (버튼은 사라져도 '55/55'가 읽힌다) */}
+          <span className="lf-caption" role="status" data-testid="work-feed-count">{t('{n}/{total}', { n: state.items.length, total: state.feed.total })}</span>
+          {state.feed.nextOffset !== null && <Button variant="secondary" loading={status === 'more'} disabled={status === 'loading'} onClick={more}>{t('Show more')}</Button>}
         </div>
       )}
     </section>
   );
 }
 
-function Row({ i, workId, reachable, onOpenPhoto }: { i: FeedItem; workId: string; reachable: boolean; onOpenPhoto: (id: string) => void }) {
+function Row({ i, workId, work, onOpenPhoto }: { i: FeedItem; workId: string; work: WorkState; onOpenPhoto: (id: string) => void }) {
   const t = useT();
   const [color, label] = chipOf(i);
-  const title = i.kind === 'photo' ? (i.cover ? t('Cover photo') : t('Photo {n}', { n: i.position ?? 0 })) : i.title || <i className="lf-muted">{t('No text')}</i>;
+  const title = i.kind === 'photo' ? (i.file ? t('File {n}', { n: i.position ?? 0 }) : i.cover ? t('Cover photo') : t('Photo {n}', { n: i.position ?? 0 })) : i.title || <i className="lf-muted">{t('No text')}</i>;
   const body = (
     <>
       <span className="lf-wf__thumb">{i.thumb ? <img src={i.thumb} alt="" loading="lazy" /> : <ImageIcon size={16} aria-hidden />}</span>
       <span className="lf-wf__name">
         <b className="lf-clamp1">{title}</b>
-        <span className="lf-wf__sub"><Tag color="neutral" dot={false}>{t(KIND_LABEL[i.kind])}</Tag><span className="lf-caption">{agoText(t, i.at)}</span></span>
+        <span className="lf-wf__sub"><Tag color="neutral" dot={false}>{t(KIND_LABEL[i.kind === 'photo' && i.file ? 'file' : i.kind])}</Tag><span className="lf-caption">{agoText(t, i.at)}</span></span>
       </span>
       <span className="lf-wf__meta">
         <Tag color={color} dot>{t(label)}</Tag>
-        {i.waiting && <span className="lf-caption lf-wf__waiting">{t(reachable ? 'Shows on the work page after you publish changes' : 'Shows on the work page after you publish this work')}</span>}
+        {i.waiting && <span className="lf-caption lf-wf__waiting">{t(waitingNote(work))}</span>}
       </span>
       <ChevronRight size={16} aria-hidden className="lf-wf__go" />
     </>
   );
   return (
-    <li data-kind={i.kind} data-state={i.hidden ? 'hidden' : i.visibility ?? (i.waiting ? 'waiting' : 'live')}>
+    <li data-kind={i.kind} data-state={i.hidden ? 'hidden' : i.waiting && i.visibility !== 'followers' ? 'waiting' : i.visibility ?? 'live'}>
       {i.kind === 'photo'
         // 사진: 같은 화면의 사진 탭에서 그 사진을 고른 채로 (주소를 새 창에서 열어도 ?item=이 같은 일을 한다)
         ? <Link href={`/studio/projects/${workId}?tab=showcase&section=photos&item=${i.id}`} className="lf-wf__row" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); onOpenPhoto(i.id); }}>{body}</Link>

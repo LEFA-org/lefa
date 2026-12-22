@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowRight, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
-import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, SegmentedControl, Tag, useToast } from 'ultima-ds';
+import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
 import AppLink from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { addProjectLink, addProjectPhotos, discardProjectChanges, removeProjectLink, publishProjectChanges, removeProjectPhoto, reorderProjectPhotos, setCover, uploadModel, type ActionState } from '@/actions/studio';
@@ -96,7 +96,7 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
 /** 사진·3D 탭의 구역 (D31): 사진 = 표지 · 갤러리 · 사진 동작 / 3D 모델 = 뷰어 · 촬영 · 방문자용 3D 표시 · 모델 파일. 한 구역 = 한 대상 */
 export type ShowcaseSection = 'photos' | 'model';
 
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, shelf = null, section, onSection, sectionTabs = false }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, shelf = null, section, onSection }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
   /** 사진 구역 아래 3D 모델 안내 카드의 한 줄 (예: '모델에서 찍은 사진 3장 · …'). 없으면 모델 상태만 */
@@ -106,7 +106,6 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   /** 보고 있는 구역과 바꾸는 함수 (주소 ?section=) */
   section: ShowcaseSection; onSection: (s: ShowcaseSection) => void;
   /** 구역을 위쪽 탭(사진 · 3D 모델)이 고르면 안의 전환 막대는 숨긴다 (표지 알약은 그대로) */
-  sectionTabs?: boolean;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
 }) {
@@ -273,8 +272,6 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const goCover = () => { if (cover) setChosen(cover.id); onSection('photos'); };
   const nav = (
     <div className="lf-sc__nav">
-      {!sectionTabs && <SegmentedControl aria-label={t('Showcase sections')} size="md" value={section} onValueChange={(v) => onSection(v as ShowcaseSection)} className="lf-sc__seg"
-        options={[{ value: 'photos', label: t('Photos · {n}', { n: shown.length }) }, { value: 'model', label: t('3D model') }]} />}
       <button type="button" className="lf-sc__coverpill" onClick={goCover} data-testid="sc-cover-pill" aria-label={cover ? t('Cover: {name}', { name: name(cover, coverAt) }) : t('No cover yet')}>
         <span className="lf-thumb lf-sc__coverthumb">{cover ? (kindOf(cover) === 'video' && cover.poster ? <img src={cover.poster} alt="" /> : <img src={cover.url} alt="" />) : <Star size={14} aria-hidden />}</span>
         <span className="lf-caption">{t('Cover')}</span><b>{cover ? name(cover, coverAt) : t('None yet')}</b>

@@ -6,9 +6,11 @@ import { WORK_FEED } from './studio-feed-config';
 
 // 작품 편집기 "Posts & log" 탭 (work-feed): 이 작품의 사진 · 제작 기록(progress 글) · 게시물(그 밖의 글)을 한 목록에 최신순으로 모은다. 읽기 전용.
 // - 주인의 작품만 (남의 작품 · 없는 작품 = null → 404). 글은 글쓴이 = 나 · project_id = 이 작품인 것만 (남이 이 작품에 묶은 글은 나오지 않는다).
-// - "남에게 보이는가"는 lib/visibility의 규칙을 그대로 따른다: 글은 공개(public)이고 운영팀이 숨기지 않은 것만 방문자에게 (followers = 팔로워에게만, private · draft = 아무에게도).
-//   작품 페이지의 Build Log(postsForProject)는 작품을 주소로 열 수 있을 때(projectReachable)만 보이므로, 공개 글이어도 작품이 아직 공개 전이면 `waiting`이다.
+// - "남에게 보이는가"는 lib/visibility의 규칙을 그대로 따른다 (postVisible · postPublic · projectReachable · 공개본 갤러리 project_media_published):
+//   글은 public이고 운영팀이 숨기지 않은 것만 방문자에게 (followers = 팔로워에게만, private · draft = 아무에게도).
+//   작품 페이지의 Build Log(postsForProject)는 작품을 주소로 열 수 있을 때(projectReachable)만 보이므로, 공개 글이어도 작품이 아직 열려 있지 않으면 `waiting`이다.
 //   사진은 project_media_published(공개본)에 있고 작품이 열려 있어야 방문자에게 보인다. 아직 아니면 `waiting`.
+// - 요약(counts)은 겹치지 않게 나눈다: shown(지금 방문자에게 보임) · waiting(작품을 공개하면 보임) · followersOnly(팔로워에게만) · notShown(초안 · 나만 보기 · 숨김). 넷을 더하면 전체다.
 export const FEED_FILTERS = ['all', 'photo', 'log', 'post', 'draft'] as const;
 export type FeedFilter = (typeof FEED_FILTERS)[number];
 export const feedFilterOf = (v: string | undefined): FeedFilter => (FEED_FILTERS as readonly string[]).includes(v ?? '') ? (v as FeedFilter) : 'all';
@@ -22,12 +24,16 @@ export type FeedItem = {
   hidden: boolean;
   /** 사진: 이 작품의 사진 순서 (1부터) · 표지 여부. 글: null / false */
   position: number | null; cover: boolean;
+  /** 사진 줄인데 이미지가 아닌 파일 (영상 · PDF 등 — 사진 탭의 갤러리에 같이 있다). 이름만 'File'로 부른다 */
+  file: boolean;
   /** 작품이 공개되면(또는 고친 것을 공개하면) 방문자에게 보이게 될 것 — 지금은 아직 안 보인다 */
   waiting: boolean;
   href: string | null;
 };
-export type FeedCounts = { photos: number; logs: number; posts: number; drafts: number; shown: number; notShown: number };
-export type WorkFeed = { work: { id: string; reachable: boolean }; filter: FeedFilter; counts: FeedCounts; items: FeedItem[]; total: number; nextOffset: number | null };
+export type FeedCounts = { photos: number; logs: number; posts: number; drafts: number; shown: number; waiting: number; followersOnly: number; notShown: number };
+/** unpublished = 아직 공개 전(초안 · 보관) · private = 공개했지만 나만 보기 · live = 주소로 열 수 있다 */
+export type WorkState = 'unpublished' | 'private' | 'live';
+export type WorkFeed = { work: { id: string; reachable: boolean; state: WorkState }; filter: FeedFilter; counts: FeedCounts; items: FeedItem[]; total: number; nextOffset: number | null };
 
 type Row = Record<string, unknown>;
 const iso = (v: unknown) => new Date(v as string).toISOString();
@@ -55,7 +61,7 @@ const filterSql = (f: FeedFilter): SQL => f === 'photo' ? sql`kind = 'photo'` : 
 
 export async function workFeed(ownerId: string, projectId: string, o: { filter?: string; offset?: string } = {}): Promise<WorkFeed | null> {
   if (!/^[0-9a-f-]{36}$/.test(projectId)) return null;
-  const [work] = await db.execute(sql`select pr.id, ${projectReachable('pr')} as reachable from projects pr where pr.id = ${projectId} and pr.owner_id = ${ownerId} and ${studioWork('pr')}`) as unknown as Row[];
+  const [work] = await db.execute(sql`select pr.id, pr.status::text as status, pr.visibility::text as visibility, ${projectReachable('pr')} as reachable from projects pr where pr.id = ${projectId} and pr.owner_id = ${ownerId} and ${studioWork('pr')}`) as unknown as Row[];
   if (!work) return null;
   const filter = feedFilterOf(o.filter);
   const asked = Math.floor(Number(o.offset ?? 0));
@@ -65,10 +71,12 @@ export async function workFeed(ownerId: string, projectId: string, o: { filter?:
     db.execute(sql`with ${itemsCte(ownerId, projectId)} select
         count(*) filter (where kind = 'photo')::int as photos, count(*) filter (where kind = 'log')::int as logs, count(*) filter (where kind = 'post')::int as posts,
         count(*) filter (where visibility = 'draft')::int as drafts,
-        count(*) filter (where kind = 'photo' or (visibility in ('public', 'followers') and not hidden))::int as shown from items`) as unknown as Promise<Row[]>,
+        count(*) filter (where (kind = 'photo' or visibility = 'public') and not hidden and not waiting)::int as shown,
+        count(*) filter (where (kind = 'photo' or visibility = 'public') and not hidden and waiting)::int as waiting,
+        count(*) filter (where visibility = 'followers' and not hidden)::int as followers_only,
+        count(*) filter (where hidden or visibility in ('draft', 'private'))::int as not_shown from items`) as unknown as Promise<Row[]>,
   ]);
-  const counts: FeedCounts = { photos: c!.photos as number, logs: c!.logs as number, posts: c!.posts as number, drafts: c!.drafts as number, shown: c!.shown as number, notShown: 0 };
-  counts.notShown = counts.photos + counts.logs + counts.posts - counts.shown;
+  const counts: FeedCounts = { photos: c!.photos as number, logs: c!.logs as number, posts: c!.posts as number, drafts: c!.drafts as number, shown: c!.shown as number, waiting: c!.waiting as number, followersOnly: c!.followers_only as number, notShown: c!.not_shown as number };
   const items: FeedItem[] = rows.map((r) => {
     const kind = r.kind as FeedItem['kind'];
     const position = r.position === null ? null : (r.position as number) + 1;
@@ -76,10 +84,10 @@ export async function workFeed(ownerId: string, projectId: string, o: { filter?:
       key: `${kind}:${r.id as string}`, kind, id: r.id as string, at: iso(r.at),
       title: kind === 'photo' ? '' : (r.body as string).split('\n')[0]!.trim(),
       thumb: r.thumb_key && (kind !== 'photo' || isPhotoMime(r.mime)) ? mediaUrl(r.thumb_key as string) : null,
-      visibility: r.visibility as FeedItem['visibility'], hidden: !!r.hidden, position, cover: !!r.cover, waiting: !!r.waiting,
+      visibility: r.visibility as FeedItem['visibility'], hidden: !!r.hidden, position, cover: !!r.cover, file: kind === 'photo' && !isPhotoMime(r.mime), waiting: !!r.waiting,
       href: kind === 'photo' ? null : `/studio/posts/${r.id as string}`,
     };
   });
   const total = rows[0] ? (rows[0].total as number) : 0;
-  return { work: { id: projectId, reachable: !!work.reachable }, filter, counts, items, total, nextOffset: offset + items.length < total ? offset + items.length : null };
+  return { work: { id: projectId, reachable: !!work.reachable, state: work.reachable ? 'live' : work.status === 'published' && work.visibility === 'private' ? 'private' : 'unpublished' }, filter, counts, items, total, nextOffset: offset + items.length < total ? offset + items.length : null };
 }

@@ -28,7 +28,7 @@ export default {
     await p.setInputFiles('input[name=model]', model);
     await p.getByRole('button', { name: 'Upload' }).click();
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 60000 });
-    await editorTab(p, 'Parts');
+    await editorTab(p, 'Overview'); // 작품 종류(Buildable)는 개요 탭의 기본 정보에 있다
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });

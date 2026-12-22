@@ -23,7 +23,11 @@ export default {
     const work = (title, status) => sqlRun(`insert into projects (owner_id, slug, title, status, kind, permissions) values ('${userId}', 'e2e-wf-${RUN}-${title.toLowerCase().replace(/\W+/g, '-')}', '${title}', '${status}', 'showcase', '${perms}') returning id`).split('\n')[0];
     const post = (projectId, kind, body, visibility, minutesAgo) => sqlRun(`insert into posts (author_id, project_id, kind, body, visibility, created_at) values ('${userId}', '${projectId}', '${kind}', '${body}', '${visibility}', now() - interval '${minutesAgo} minutes') returning id`).split('\n')[0];
     // A(초안 작품): 제작 기록 1 · 게시물 1 · 초안 1 + 사진 2(아래에서 올린다). 다른 작품의 글 · 연결 안 된 글은 섞이지 않는다. B(빈 작품). C(많은 글 55). L(공개한 작품 — 둘러보기가 저절로 열리지 않게)
-    const A = work(`Feed Elephant ${RUN}`, 'draft'); const B = work(`Feed Empty ${RUN}`, 'draft'); const C = work(`Feed Many ${RUN}`, 'draft'); work(`Feed Live ${RUN}`, 'published');
+    const A = work(`Feed Elephant ${RUN}`, 'draft'); const B = work(`Feed Empty ${RUN}`, 'draft'); const C = work(`Feed Many ${RUN}`, 'draft'); const L = work(`Feed Live ${RUN}`, 'published'); // 공개한 작품 (둘러보기가 저절로 열리지 않게도 한다)
+    const PV = work(`Feed Private ${RUN}`, 'published'); sqlRun(`update projects set visibility = 'private' where id = '${PV}'`); // 공개했지만 나만 보기
+    post(L, 'progress', 'Live public log', 'public', 3); post(L, 'general', 'Live followers note', 'followers', 4);
+    sqlRun(`insert into posts (author_id, project_id, kind, body, visibility, created_at, hidden_at) values ('${userId}', '${L}', 'general', 'Live hidden note', 'public', now() - interval '5 minutes', now())`);
+    post(PV, 'progress', 'Private work log', 'public', 3);
     const log = post(A, 'progress', 'Trunk gears finally move', 'public', 10);
     const showcase = post(A, 'showcase', 'Finished elephant', 'public', 30);
     const draft = post(A, 'general', 'Rough idea for the tusks', 'draft', 5);
@@ -85,15 +89,33 @@ export default {
       // 처음 올린 사진은 저절로 표지가 된다 — 표지 줄은 'Cover photo'로 보인다
       expect(t1.join(' | ') === 'Photo 2 | Cover photo | Rough idea for the tusks | Trunk gears finally move | Finished elephant' || t1.join(' | ') === 'Cover photo | Photo 2 | Rough idea for the tusks | Trunk gears finally move | Finished elephant', `rows are not newest first: ${t1.join(' | ')}`);
       expect((await feed.getByTestId('work-feed-summary').innerText()).trim() === 'Photos 2 · Build Log 1 · Posts 2 · Drafts 1', `summary: ${await feed.getByTestId('work-feed-summary').innerText()}`);
-      expect((await feed.getByTestId('work-feed-visitors').innerText()).includes('On the work page: 4 · Not shown: 1'), `visitors line: ${await feed.getByTestId('work-feed-visitors').innerText()}`);
+      // 초안 작품은 방문자에게 지금 보이는 것이 0개다: 공개하면 보일 것(사진 2 · 공개 글 2)과 안 보일 것(초안 1)으로 나뉜다
+      expect((await feed.getByTestId('work-feed-visitors').innerText()).trim() === '4 after you publish this work · 1 not shown (drafts, Only me, hidden)', `visitors line: ${await feed.getByTestId('work-feed-visitors').innerText()}`);
       const row = (title) => rowsOf(p).filter({ hasText: title });
       const draftRow = await row('Rough idea for the tusks').innerText(); const logRow = await row('Trunk gears finally move').innerText(); const postRow = await row('Finished elephant').innerText();
       expect(draftRow.includes('Draft') && draftRow.includes('Post'), `draft row: ${draftRow}`);
       expect(!draftRow.includes('Shows on the work page'), 'a draft row says it will show on the work page');
-      expect(logRow.includes('Build Log') && logRow.includes('Published') && logRow.includes('Shows on the work page after you publish this work'), `build log row on a draft work: ${logRow}`);
-      expect(postRow.includes('Post') && postRow.includes('Published'), `post row: ${postRow}`);
+      expect(logRow.includes('Build Log') && logRow.includes('Not published yet') && !logRow.includes('Published') && logRow.includes('Shows on the work page after you publish this work'), `build log row on a draft work is not “Not published yet”: ${logRow}`);
+      expect(postRow.includes('Post') && postRow.includes('Not published yet') && !postRow.includes('Published'), `post row on a draft work: ${postRow}`);
       expect((await rowsOf(p).first().innerText()).includes('Not published yet'), `a photo on a draft work is not marked: ${await rowsOf(p).first().innerText()}`);
       await shot(p, 'desktop-dark'); await axe(p, 'Log & posts (dark)'); await targets(p, 'desktop list', 44); await noSideways(p, 'desktop list');
+
+      // ── 공개한 작품: 초록 'Published'는 지금 보이는 글만, 팔로워 전용은 초록이 아니고, 숨긴 글은 Hidden. 나만 보기로 공개한 작품은 따로 안내한다
+      await feedTab(p, L);
+      await rowsOf(p).first().waitFor();
+      const lrow = (title) => rowsOf(p).filter({ hasText: title });
+      const lpub = await lrow('Live public log').innerText(); const lfol = await lrow('Live followers note').innerText(); const lhid = await lrow('Live hidden note').innerText();
+      expect(lpub.includes('Published') && !lpub.includes('Shows on the work page'), `public log on a live work: ${lpub}`);
+      expect(lfol.includes('Followers') && !lfol.includes('Published'), `followers-only note: ${lfol}`);
+      expect(await lrow('Live followers note').locator('.ult-tag').filter({ hasText: 'Followers' }).first().getAttribute('data-color') === 'info', 'the Followers chip is not the info color (green means visible to everyone)');
+      expect(await lrow('Live public log').locator('.ult-tag').filter({ hasText: 'Published' }).first().getAttribute('data-color') === 'success', 'the Published chip is not green');
+      expect(lhid.includes('Hidden') && !lhid.includes('Published'), `hidden note: ${lhid}`);
+      expect((await feed.getByTestId('work-feed-visitors').innerText()).trim() === 'Visitors see 1 · 1 for followers only · 1 not shown (drafts, Only me, hidden)', `live visitors line: ${await feed.getByTestId('work-feed-visitors').innerText()}`);
+      await feedTab(p, PV);
+      await rowsOf(p).first().waitFor();
+      const prow = await rowsOf(p).first().innerText();
+      expect(prow.includes('Not published yet') && prow.includes('Shows on the work page once this work is public or link-only') && !prow.includes('publish this work'), `public log on a work that is only me: ${prow}`);
+      await feedTab(p, A);
 
       // ── 필터: 주소의 ?filter= · 새로 고쳐도 그대로 · All이면 주소에서 빠진다
       const chip = (name) => feed.getByRole('group', { name: 'Filter the list' }).getByRole('button', { name, exact: true });
@@ -154,9 +176,21 @@ export default {
       await p.waitForFunction((n) => document.querySelectorAll('[data-testid=work-feed] li[data-kind]').length === n, PAGE, { timeout: 10000 });
       expect((await feed.getByText(`${PAGE}/${PAGE + 5}`).count()) === 1, 'the “50/55” note is missing');
       const more = feed.getByRole('button', { name: 'Show more' });
+      // 거르기를 바꿔 읽는 동안에는 더 보기가 눌리지 않는다 (느린 응답으로 만든다)
+      let hold; const gate = new Promise((r) => { hold = r; });
+      await p.route('**/api/load/studio-project-feed*', async (route) => { if (new URL(route.request().url()).searchParams.get('filter') === 'draft') await gate; await route.continue().catch(() => undefined); });
+      await chip('Drafts').click(); await p.waitForURL((u) => u.searchParams.get('filter') === 'draft');
+      await p.waitForFunction(() => document.querySelector('[data-testid=work-feed]')?.getAttribute('aria-busy') === 'true'); // 읽는 중
+      expect(await more.isDisabled(), 'Show more can be pressed while the list is reloading');
+      hold(); await p.getByTestId('work-feed-nomatch').waitFor({ timeout: 10000 }); await p.unroute('**/api/load/studio-project-feed*', undefined);
+      await chip('All').click(); await p.waitForURL((u) => !u.searchParams.has('filter'));
+      await p.waitForFunction((n) => document.querySelectorAll('[data-testid=work-feed] li[data-kind]').length === n, PAGE, { timeout: 10000 });
       await more.click();
       await p.waitForFunction((n) => document.querySelectorAll('[data-testid=work-feed] li[data-kind]').length === n, PAGE + 5, { timeout: 10000 });
       expect(await more.count() === 0, 'Show more is still there after the last page');
+      // 버튼이 사라져도 포커스는 첫 새 줄에 있고, 안내('55/55')는 남는다
+      expect((await p.evaluate(() => document.activeElement?.textContent ?? '')).includes(`Many steps ${String(PAGE + 1).padStart(3, '0')}`), `the focus did not move to the first new row: ${await p.evaluate(() => document.activeElement?.tagName + ' ' + (document.activeElement?.textContent ?? '').slice(0, 30))}`);
+      expect((await feed.getByTestId('work-feed-count').innerText()).trim() === `${PAGE + 5}/${PAGE + 5}`, 'the count note is gone on the last page');
       const all = await titlesOf(p);
       expect(all[0] === 'Many steps 001' && all[PAGE + 4] === `Many steps ${String(PAGE + 5).padStart(3, '0')}` && new Set(all).size === PAGE + 5, 'the pages repeat or skip rows');
       await chip('Photos').click(); await p.waitForURL((u) => u.searchParams.get('filter') === 'photo');
@@ -194,7 +228,7 @@ export default {
         await k.getByTestId('work-feed-summary').waitFor();
         expect((await k.getByTestId('work-feed-summary').innerText()).trim() === expectSummary, `${lang} summary: ${await k.getByTestId('work-feed-summary').innerText()}`);
         const text = await k.getByTestId('work-feed').innerText();
-        for (const en of ['Not published yet', 'Shows on the work page', 'Filter the list', 'Newest', 'On the work page', 'Build Log', 'Drafts']) expect(!text.includes(en), `${lang}: “${en}” stays in English`);
+        for (const en of ['Not published yet', 'Shows on the work page', 'Filter the list', 'after you publish', 'not shown', 'Build Log', 'Drafts']) expect(!text.includes(en), `${lang}: “${en}” stays in English`);
         if (expectChips) for (const c of expectChips) expect(await k.getByTestId('work-feed').getByRole('button', { name: c, exact: true }).count() === 1, `${lang}: filter “${c}” is missing`);
         await shot(k, `${lang}`); await axe(k, `Log & posts (${lang})`);
         if (expectEmpty) { await k.goto(`${base}/studio/projects/${B}?tab=feed`, { waitUntil: 'networkidle' }); await k.getByTestId('work-feed-empty').waitFor(); expect(!(await k.getByTestId('work-feed-empty').innerText()).includes('Nothing here yet'), `${lang}: the empty state stays in English`); }

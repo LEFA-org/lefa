@@ -1,4 +1,4 @@
-// 작품 편집기 "Posts & log" 탭 (work-feed) 통합 테스트 (임시 DB, 실제 웹 경로 /api/load/studio-project-feed):
+// 작품 편집기 "Log & posts" 탭 (work-feed) 통합 테스트 (임시 DB, 실제 웹 경로 /api/load/studio-project-feed):
 // 사진 · 제작 기록(progress) · 게시물(그 밖의 종류)을 한 목록에 최신순으로 · 필터 · 이어 읽기 · 초안/공개 상태 · 남의 글 · 연결 안 된 글 제외 · 주인만(남의 작품은 404).
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const url = process.env.DATABASE_URL_TEST;
-describe.skipIf(!url)('studio work editor: the Posts & log tab', () => {
+describe.skipIf(!url)('studio work editor: the Log & posts tab', () => {
   let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
   let wire: typeof import('../src/wire'); let cfg: typeof import('../src/lib/studio-feed-config');
   type Who = { id: string; cookie: string };
@@ -17,8 +17,8 @@ describe.skipIf(!url)('studio work editor: the Posts & log tab', () => {
     const headers = new Headers(); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
     return app.request(`http://lefa.local${path}`, { headers });
   };
-  type Item = { key: string; kind: 'photo' | 'log' | 'post'; id: string; at: string; title: string; thumb: string | null; visibility: string | null; hidden: boolean; position: number | null; cover: boolean; waiting: boolean; href: string | null };
-  type Feed = { work: { id: string; reachable: boolean }; filter: string; counts: { photos: number; logs: number; posts: number; drafts: number; shown: number; notShown: number }; items: Item[]; total: number; nextOffset: number | null };
+  type Item = { key: string; kind: 'photo' | 'log' | 'post'; id: string; at: string; title: string; thumb: string | null; visibility: string | null; hidden: boolean; position: number | null; cover: boolean; file: boolean; waiting: boolean; href: string | null };
+  type Feed = { work: { id: string; reachable: boolean; state: 'unpublished' | 'private' | 'live' }; filter: string; counts: { photos: number; logs: number; posts: number; drafts: number; shown: number; waiting: number; followersOnly: number; notShown: number }; items: Item[]; total: number; nextOffset: number | null };
   const load = async (project: string, as: Who | null, sp: Record<string, string> = {}) =>
     wire.decode<{ data?: Feed; notFound?: boolean }>(await (await web(`/api/load/studio-project-feed?${new URLSearchParams({ __p: JSON.stringify({ id: project }), __path: `/studio/projects/${project}`, ...sp })}`, as)).text());
   const feed = async (project: string, sp: Record<string, string> = {}, as: Who | null = who.owner) => (await load(project, as, sp)).data!;
@@ -48,7 +48,7 @@ describe.skipIf(!url)('studio work editor: the Posts & log tab', () => {
   });
 
   it('a work with nothing linked has an empty list and zero counts', async () => {
-    expect(await feed(empty)).toMatchObject({ items: [], total: 0, nextOffset: null, counts: { photos: 0, logs: 0, posts: 0, drafts: 0, shown: 0, notShown: 0 } });
+    expect(await feed(empty)).toMatchObject({ items: [], total: 0, nextOffset: null, counts: { photos: 0, logs: 0, posts: 0, drafts: 0, shown: 0, waiting: 0, followersOnly: 0, notShown: 0 } });
   });
 
   it('collects photos, progress posts (log) and the other kinds (post), newest first, only mine and only linked to this work', async () => {
@@ -70,7 +70,9 @@ describe.skipIf(!url)('studio work editor: the Posts & log tab', () => {
     expect(f.total).toBe(8);
     const times = f.items.map((i) => new Date(i.at).getTime());
     expect(times).toEqual([...times].sort((a, b) => b - a));
-    expect(f.counts).toEqual({ photos: 2, logs: 2, posts: 4, drafts: 1, shown: 6, notShown: 2 });
+    // 작품이 아직 공개 전이라 방문자에게 지금 보이는 것은 0개다. 공개하면 보일 것 = 사진 2 + 공개 글 3(로그 2 · 전시 1), 팔로워 전용 1, 초안 · 나만 보기 2는 안 보인다
+    expect(f.counts).toEqual({ photos: 2, logs: 2, posts: 4, drafts: 1, shown: 0, waiting: 5, followersOnly: 1, notShown: 2 });
+    expect(f.work).toMatchObject({ reachable: false, state: 'unpublished' });
   });
 
   it('gives each row what the screen needs: post links, photo order and the cover mark, status fields', async () => {
@@ -89,7 +91,7 @@ describe.skipIf(!url)('studio work editor: the Posts & log tab', () => {
     const h = await post(who.owner.id, work, 'general', 'Hidden by a moderator', 700, 'public', { hiddenAt: new Date() });
     const f = await feed(work);
     expect(f.items.find((i) => i.id === h.id)).toMatchObject({ visibility: 'public', hidden: true });
-    expect(f.counts).toMatchObject({ posts: 5, shown: 6, notShown: 3 });
+    expect(f.counts).toEqual({ photos: 2, logs: 2, posts: 5, drafts: 1, shown: 0, waiting: 5, followersOnly: 1, notShown: 3 }); // 숨긴 글은 공개로 저장돼 있어도 안 보이는 쪽
   });
 
   it('filters: photo · log · post · draft (default = all, unknown = all)', async () => {
@@ -135,22 +137,33 @@ describe.skipIf(!url)('studio work editor: the Posts & log tab', () => {
     const p1 = await photo(who.owner.id, live, 0, 30); const p2 = await photo(who.owner.id, live, 1, 20);
     await db.insert(t.projectMediaPublished).values({ projectId: live, mediaId: p1, position: 0 });
     await post(who.owner.id, live, 'progress', 'Live log', 10);
+    // 공개 작품 + public 글 + 팔로워 전용 글 + 숨긴 글 + 초안: 방문자에게 지금 보이는 것은 공개본 사진 · public 글뿐
+    await post(who.owner.id, live, 'general', 'Live followers only', 11, 'followers');
+    await post(who.owner.id, live, 'general', 'Live hidden', 12, 'public', { hiddenAt: new Date() });
+    await post(who.owner.id, live, 'general', 'Live draft', 13, 'draft');
     const g = await feed(live);
-    expect(g.work.reachable).toBe(true);
+    expect(g.work).toMatchObject({ reachable: true, state: 'live' });
+    expect(g.counts).toMatchObject({ photos: 2, shown: 2, waiting: 1, followersOnly: 1, notShown: 2 });
+    expect(g.counts.shown + g.counts.waiting + g.counts.followersOnly + g.counts.notShown).toBe(g.counts.photos + g.counts.logs + g.counts.posts); // 넷은 겹치지 않고 전체가 된다
+    expect(g.items.find((i) => i.title === 'Live followers only')!.waiting).toBe(false);
     expect(g.items.find((i) => i.id === p1)!.waiting).toBe(false);
     expect(g.items.find((i) => i.id === p2)!.waiting).toBe(true);
     expect(g.items.find((i) => i.title === 'Live log')!.waiting).toBe(false);
     // 링크 공개는 주소로 열리므로 보인다, 나만 보기(private)는 아니다
     await db.update(t.projects).set({ visibility: 'private' }).where(o.eq(t.projects.id, live));
     const h = await feed(live);
-    expect(h.work.reachable).toBe(false);
+    expect(h.work).toMatchObject({ reachable: false, state: 'private' });
+    expect(h.counts).toMatchObject({ shown: 0, waiting: 3, followersOnly: 1, notShown: 2 });
     expect(h.items.find((i) => i.title === 'Live log')!.waiting).toBe(true);
     expect(h.items.find((i) => i.id === p1)!.waiting).toBe(true);
   });
 
   it('a non-image attachment gets no thumbnail', async () => {
     const id = await photo(who.owner.id, empty, 0, 1, 'application/pdf');
-    expect((await feed(empty)).items.find((i) => i.id === id)!.thumb).toBeNull();
+    const it = (await feed(empty)).items.find((i) => i.id === id)!;
+    expect(it.thumb).toBeNull();
+    expect(it.file).toBe(true); // 사진이 아닌 파일은 'file'로 불러 'Photo n'이라 하지 않는다
+    expect(it.kind).toBe('photo'); // 필터 · 사진 탭의 갤러리에서는 같은 줄
   });
 
   it('someone else gets 404 for the work, a missing or malformed id is 404, and a signed-out visitor is sent to sign in', async () => {

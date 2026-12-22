@@ -2,9 +2,7 @@
 import type { Catalog } from '..';
 
 export const studioShowcaseSections: Catalog = {
-  'Showcase sections': '사진·3D 구역',
   Photos: '사진',
-  'Photos · {n}': '사진 · {n}',
   'Cover: {name}': '표지: {name}',
   'Cover and gallery · {n}': '표지와 갤러리 · {n}개',
   'More actions for {name}': '{name} 더 보기',

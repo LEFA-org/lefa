@@ -34,7 +34,8 @@ export default {
     // 1. 사진 한 장 → 사진 구역이 기본 (주소에 section 없음). 모델이 없으면 3D 모델 구역은 올리는 카드 하나
     const { url: editor } = await createWork(p, { base, title: `E2E Sections ${Date.now().toString(36)}` });
     const panel = p.locator('#se-panel-showcase');
-    expect(await panel.getByRole('radiogroup', { name: 'Showcase sections' }).count() === 0, 'the in-panel section switch is back (the top tabs choose the section now)');
+    // 위쪽 탭이 구역을 고른다 — 사진도 모델도 없는 새 작품에서도 두 탭이 다 보인다 (안쪽 전환 막대는 없다)
+    for (const name of ['Photos', '3D model']) expect(await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name, exact: true }).isVisible(), `the ${name} tab is missing on an empty work`);
     await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', photo(1));
     await panel.locator('.lf-sc__row').first().waitFor({ timeout: 15000 });
     const tabOf = (name) => p.getByRole('tab', { name, exact: true });
