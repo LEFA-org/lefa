@@ -31,7 +31,7 @@ export const TPLV3_SHELL_CONFIG = {
   recommendedSlug: 'cinematic-assembly',
   /** 카드의 태그 칩 (영어 키 — 화면이 t()로). 없는 템플릿은 목적(Showcase · Build …) 이름 — TBD */
   cardTag: {
-    'cinematic-assembly': 'Assembly',
+    'cinematic-assembly': 'Assembly', 'exploded-assembly': 'Assembly', 'dynamic-assembly': 'Assembly',
     'cinematic-reveal': 'Premium', 'assembly-preview': 'Assembly', 'satisfying-build-v2': 'Assembly', 'build-story': 'Assembly', 'exploded-view': 'Engineering', 'detail-edit': 'Fast-paced', 'infinite-loop': 'Seamless',
   } as Record<string, string>,
   /** Make it yours 묶음: 펼친 것을 템플릿마다 기억하는 키 (localStorage) */

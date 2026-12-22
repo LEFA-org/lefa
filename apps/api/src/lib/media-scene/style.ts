@@ -70,6 +70,8 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   'build-story': [1],
   // Cinematic Assembly: 조립이 이어지는 Assembly 장면이 분위기 장면 (장면 길이는 엔진이 정한다)
   'cinematic-assembly': [1],
+  // Exploded Assembly · Dynamic Assembly: 조립이 이어지는 Assembly 장면이 분위기 장면 (Dynamic은 조립 구간이 여럿이라 첫 구간)
+  'exploded-assembly': [1], 'dynamic-assembly': [1],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
   // Detail Edit (S12): 컷 길이는 엔진이 정한다 (박자 격자 — 리듬 가중치 없음)
@@ -347,7 +349,7 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     if (tourLayout) dir.tourLayout = tourLayout;
     if (r.snapshot.direction?.story) dir.story = r.snapshot.direction.story; // Build Story의 선택은 새로 만든 쪽 (다른 템플릿으로 바꾸면 없다)
     // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
-    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story' || slug === 'cinematic-assembly') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
+    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story' || slug === 'cinematic-assembly' || slug === 'exploded-assembly' || slug === 'dynamic-assembly') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
     // Build Story: Diorama에서 Classic으로 돌아오면 남는 게 없다 — 정면도 고르지 않았으면 direction을 지운다 (Classic은 처음부터 direction이 없었다)
     if (slug === 'build-story') { if (!r.snapshot.direction) delete dir.motion; if (dir.frontYawDeg == null && Object.keys(dir).every((k) => k === 'frontYawDeg')) delete snapshot.direction; }

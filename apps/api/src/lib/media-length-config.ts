@@ -3,6 +3,8 @@
 // 값은 사람이 정하지 않은 임시값이다 (TBD). 렌더는 사용자의 브라우저가 한다 — 한도는 서버 비용이 아니라 기기 · 파일 크기 문제라서, 길어질 때의 안내는 내보내기 화면이 한다.
 
 import { CAS_SLUG } from './media-cinematic-assembly-config';
+import { DYA_SLUG } from './media-dynamic-assembly-config';
+import { EXA_SLUG } from './media-exploded-assembly-config';
 
 export const LENGTH_CONFIG = {
   placeholder: true,
@@ -27,7 +29,7 @@ export const LENGTH_CUSTOM_MAX_SECONDS: number = LENGTH_CONFIG.maxTotalSeconds -
  * 산식을 만든 템플릿(조립 템플릿)이 자기 slug를 여기에 더한다
  */
 // 산식이 있는 템플릿은 목표 길이를 배속이 아니라 구성(그룹화 · 동시 조립 · 컷 수)으로 맞춘다. 산식이 없는 기존 템플릿은 장면을 균일하게 늘이고 줄인다 (임시).
-export const AUTO_FORMULA_TEMPLATES: readonly string[] = [CAS_SLUG]; // Cinematic Assembly: 모델의 조립 단위 수 · 중요도로 길이를 정한다 (media-scene/cinematic-assembly casLengths)
+export const AUTO_FORMULA_TEMPLATES: readonly string[] = [CAS_SLUG, EXA_SLUG, DYA_SLUG]; // Cinematic Assembly: 모델의 조립 단위 수 · 중요도로 길이를 정한다 (media-scene/cinematic-assembly casLengths) · Exploded Assembly · Dynamic Assembly도 같은 규칙으로 정한다 (exploded-assembly · dynamic-assembly)
 
 /** 영상 길이 설정 — ProjectSnapshot.length. 없으면 Auto와 같이 읽되 옛 프로젝트의 장면 길이는 건드리지 않는다 */
 export const LENGTH_MODES = ['auto', 'target', 'manual'] as const;

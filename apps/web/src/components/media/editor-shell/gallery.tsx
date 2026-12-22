@@ -18,6 +18,7 @@ import '@/styles/media-d5-gallery.css';
 export const DESCS: Partial<Record<MediaTemplateSlug, string>> = {
   'cinematic-reveal': 'Open, build, reveal.',
   'cinematic-assembly': 'Parts appear, light up and snap together.', // Cinematic Assembly (목록 맨 앞 · 3D 모델 프로젝트의 기본)
+  'exploded-assembly': 'Parts spread out, then gather into place.', 'dynamic-assembly': 'Each scene builds a different way.', // Exploded Assembly · Dynamic Assembly (목록 2 · 3번째 · 3D 모델만)
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
   'infinite-loop': 'A short clip that repeats forever.', // 루프 (템플릿 개편 S4)
@@ -98,7 +99,7 @@ export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   // 템플릿 개편(MEDIA_TEMPLATES_V3)이 꺼져 있으면 개편 전의 카드뿐이다 (열린 프로젝트의 현재 템플릿은 목록에 없어도 열려 있다)
   const listed = listedTemplates({ v3: !!sh.d.templatesV3 });
   if (p.model) return listed.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
-  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'detail-edit' && tpl.slug !== 'cinematic-assembly' && tpl.slug !== 'build-story');
+  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'detail-edit' && tpl.slug !== 'cinematic-assembly' && tpl.slug !== 'exploded-assembly' && tpl.slug !== 'dynamic-assembly' && tpl.slug !== 'build-story');
   return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
 }
 
