@@ -3,7 +3,8 @@
 // 라벨(부품을 가리키는 글자, targetIds가 있는 것)은 모델 옆에 두는 것이 목적이라 보지 않는다. 투영한 상자는 실제 실루엣보다 크다 — 넉넉한 쪽으로 본다
 import { DIRECTION_CONFIG } from '../media-direction-config';
 import { projectBox } from './camera';
-import { evaluate, modelInfoOf, type EvalContext } from './evaluate';
+import { evaluate, modelInfoOf, showcaseShotsOf, type EvalContext } from './evaluate';
+import { followsAssembly } from './showcase-follow';
 import type { TextFormatter } from './text';
 import { sortedScenes, type Bounds, type Box, type ProjectSnapshot } from './schema';
 
@@ -43,6 +44,8 @@ export function textModelOverlaps(snapshot: ProjectSnapshot, bounds: Bounds, o: 
   const worst = new Map<string, TextModelOverlap>();
   for (const sc of sortedScenes(snapshot.scenes)) {
     if (sc.kind !== 'model' || !sc.assetRefs[0]) continue;
+    // 쇼케이스의 Build 컷은 지금 놓이는 부품에 다가가는 컷이라 모델 전체의 윤곽이 글자를 덮을 수 있다. 대신 "놓이는 부품이 글자 상자와 겹치지 않는다"를 test/media-showcase-follow가 네 화면 비율에서 잰다 (구도가 쓰는 모델 자리는 글자를 피한 자리다). 이미 놓인 부품은 카메라가 마지막 와이드로 물러나는 동안 잠깐 글자 띠에 걸칠 수 있다
+    if (followsAssembly(snapshot.templateSlug, sc) && showcaseShotsOf(snapshot, sc, bounds)) continue;
     const ctx: EvalContext = { models: { [sc.assetRefs[0]]: info }, ...(o.format ? { format: o.format } : {}) };
     for (const lf of sampleFrames(sc.durationFrames, o.samplesPerScene)) {
       const fs = evaluate(snapshot, sc.startFrame + lf, ctx);

@@ -2,7 +2,7 @@
 // 방향은 quaternion slerp와 같은 구면 보간, 바라보는 점(target)과 거리 · FOV는 선형 — easing은 구간마다. 좌표는 모델 상자와 같은 공간, y가 위
 import { DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
 import { MEDIA_CONFIG } from '../media-config';
-import { CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, aspectRatio, type Bounds, type Box, type CameraPose, type CameraPreset, type CameraPresetOptions, type Easing, type Keyframe, type MediaAspect, type Quat, type Vec3 } from './schema';
+import { CAMERA_TARGET, DEFAULT_CAMERA_OPTIONS, aspectRatio, type Bounds, type Box, type CameraPose, type CameraPreset, type CameraShot, type CameraPresetOptions, type Easing, type Keyframe, type MediaAspect, type Quat, type Vec3 } from './schema';
 import { safeZoneRect } from './text';
 import { NO_ARC, sceneArc, turntableArcAt } from './camera-arc';
 import { cameraAzimuth, lightShiftDeg } from './light-follow';
@@ -245,6 +245,8 @@ export type CameraFraming = {
   build?: BuildFollow | null;
   /** 'scene' = 장면 안에서 고도 · 거리가 완만하게 변한다 (camera-arc sceneArc — 쇼케이스처럼 장면마다 따로 도는 orbit, evaluate modelFraming이 정한다). 턴테이블은 options.turntable + turntable 범위가 정한다 */
   arc?: 'scene';
+  /** 구도 계획 (showcase-follow.ts): 쇼케이스 Build 장면이 지금 조립되는 부품을 따라간다 — evaluate cameraFraming이 계산해 둔 객체를 그대로 돌려준다 (장면의 options.shots가 없을 때만 쓴다) */
+  shots?: CameraShot[] | null;
 };
 /** floor: (Build Story) 그 키프레임의 방위에서 완성 모델이 자리 안에 드는 거리 — 턴테이블 거리가 이보다 가까우면(긴 모델이 옆으로 설 때) 이 거리에서 비율을 곱한다 */
 /** exact: (Build Story · Diorama) 턴테이블 거리 대신 floor × zoom을 그대로 거리로 쓴다 — 지금 만드는 부분에 바짝 다가갈 수 있게 */
