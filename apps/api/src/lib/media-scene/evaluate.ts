@@ -651,7 +651,7 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
         if (st && !appr?.get(sl.ids[0]!)?.inplace) { for (const id of sl.ids) move(acc, [id], a.float ? add(st.at(id) ?? [0, 0, 0], floatHover(a, id, localFrame, fps, 1)) : st.at(id) ?? [0, 0, 0], a.float ? floatTilt(model, a, st.layout, id, 1) : null, true); } else move(acc, sl.ids, [0, 0, 0], null, false);
         continue;
       }
-      if (q >= 1) { placed += sl.ids.length; continue; }
+      if (q >= 1) { if (!a.lump) placed += sl.ids.length; continue; } // 덩어리의 부품은 덩어리가 제자리에 붙을 때(트랙 끝)에야 놓인 것이다
       if (appr === undefined) appr = apprOf ? apprOf() : null;
       const left = overshootFloor(a, 1 - trackEase(a, q), dist);
       const ap = appr?.get(sl.ids[0]!);

@@ -68,10 +68,10 @@ export const ASEQ_CONFIG = {
    *  - minParts: 따로 조립하는 서브모델의 가장 작은 부품 수 (그보다 작은 서브모델의 부품은 몸체와 같이 조립한다) · maxLumps: 덩어리 수 상한 (넘치면 작은 것부터 몸체로)
    *  - stage: 조립하는 자리 = 제자리에서 막히지 않는 방향으로 모델 상자 밖까지 (marginFrac × 대각선의 여유 · minFrac ~ maxFrac × 대각선의 거리 범위) · 덩어리 둘의 조립 자리가 겹치지 않게 늘리는 간격 gapFrac
    *  - timing: 몸체가 차지하는 시간 비율 · 덩어리 하나가 날아와 붙는 시간 비율(그 덩어리 조립 시간 대비) · 덩어리가 서로 겹치는 비율 · 마지막 완성 머묾(초)
-   *  - blockedMm: 덩어리 상자가 어느 방향으로도 이만큼 넘게 겹치면 덩어리 이동은 포기하고 그 서브모델은 부품별로 제자리에서 조립한다 (approach.ts와 같은 방식)
+   *  - 덩어리로 나를 수 있는지는 부품 하나라도 막히면(겹침이 explode.acceptOverlapMm 넘게) 안 되는 것으로 본다 · 부품 상자를 모르거나 검사 예산이 떨어져도 안 되는 것으로 본다 (보수적 — 몸체와 같이 부품별로 조립)
    */
   submodel: {
-    minParts: 3, maxLumps: 6, blockedMm: 6,
+    minParts: 3, maxLumps: 6,
     stage: { marginFrac: 0.05, minFrac: 0.2, maxFrac: 1.3, gapFrac: 0.05 },
     timing: { baseShare: 0.4, travelShare: 0.3, overlap: 0.25, tailSeconds: 1.2, lumpMinSeconds: 2.2, partStagger: 0.6 },
     camera: { fill: 0.7, travelSeconds: 1.1, driftDeg: 14, elevationDeg: 22, yawStepDeg: 48, pad: 0.06 },

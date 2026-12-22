@@ -7,7 +7,7 @@
 // 순수 · 결정적. 숫자는 ../../media-assembly-sequence-config (ASEQ_CONFIG.submodel — TBD).
 import { ASEQ_CONFIG as C } from '../../media-assembly-sequence-config';
 import { CAS_CONFIG } from '../../media-cinematic-assembly-config';
-import { approachCandidates, solveApproaches, worldBoxesOf, type ApproachReq } from '../approach';
+import { approachCandidates, solveApproaches, worldBoxesOf, type ApproachReq, type ApproachStats } from '../approach';
 import type { ModelInfo, ModelInstanceInfo } from '../evaluate';
 import { createAnimationTrack } from '../ops';
 import type { AnimationTrack, Bounds, CameraShot, Vec3 } from '../schema';
@@ -45,16 +45,18 @@ function clearDistance(box: Bounds, d: Vec3, bounds: Bounds, margin: number): nu
 }
 
 /** 덩어리를 한 방향으로 나르는 길이 막히지 않는가: 모든 부품이 같은 직선으로 제자리까지 오는 동안 이미 놓인 부품(ord −1)에 겹친 부품 수 */
-function blockedParts(model: ModelInfo, members: readonly ModelInstanceInfo[], placedIdx: Uint8Array, at: ReadonlyMap<string, number>, d: Vec3, dist: number): number {
-  const w = worldBoxesOf(model); if (!w) return 0;
+export function blockedParts(model: ModelInfo, members: readonly ModelInstanceInfo[], placedIdx: Uint8Array, at: ReadonlyMap<string, number>, d: Vec3, dist: number): number {
+  const w = worldBoxesOf(model); if (!w) return Infinity; // 부품 상자를 모르면 길을 확인할 수 없다 — 막힌 것으로
   const ord = new Float64Array(model.instances.length).fill(Infinity); for (let k = 0; k < ord.length; k++) if (placedIdx[k]) ord[k] = -1;
   const reqs: ApproachReq[] = members.map((m) => ({ idx: at.get(m.id)!, ord: 0, dir: d, dist, bulge: 0, radial: null, fixed: true }));
-  return solveApproaches(w, ord, model.bounds.min[1], reqs).filter((r) => r !== null).length;
+  const stats: ApproachStats = { parts: 0, keptUserDir: 0, rerouted: 0, blocked: 0, skipped: 0, boxTests: 0 };
+  // 결과가 있다 = 막혔거나 다른 길이 필요 · skipped = 상자를 모르는 부품 · 검사 예산이 떨어진 부품 (확인하지 못했으니 막힌 것으로)
+  return solveApproaches(w, ord, model.bounds.min[1], reqs, stats).filter((r) => r !== null).length + stats.skipped;
 }
 
-export function submodelPlan(o: SequenceInput): AssemblySequence {
+export function submodelPlan(o: SequenceInput, sequential: (o: SequenceInput) => AssemblySequence = sequentialPlan): AssemblySequence {
   const K = C.submodel; const T = K.timing; const S = o.settings ?? {}; const { model, fps } = o;
-  const fallback = (): AssemblySequence => ({ ...sequentialPlan(o), fallback: 'sequential' });
+  const fallback = (): AssemblySequence => ({ ...sequential(o), fallback: 'sequential' }); // 설정 · 적용 대상이 걸린 Sequential 그대로 (index.ts buildSequential)
   const tset = o.targetIds ? new Set(o.targetIds) : null;
   const scope = tset ? model.instances.filter((i) => tset.has(i.id)) : model.instances;
   const at = new Map<string, number>(); model.instances.forEach((i, k) => at.set(i.id, k));

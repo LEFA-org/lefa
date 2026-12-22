@@ -1,7 +1,8 @@
 // 조립 시퀀스 Floating · Submodel (+ 트랙 필드 float · lump): 끝에서 원래 transform, 프레임 순서 독립, 거꾸로 양끝, 부유 · 기울임이 도착에서 0, 분해 상태 겹침 없음, 덩어리의 시간 구간 · 결합 순서 · 한 덩어리 이동,
 // 서브모델 0 · 1개 폴백, 단계 없는 모델, 5000부품 시간. DB 없음
 import { describe, expect, it } from 'vitest';
-import { createScene, emptySnapshot, evaluate, findPenetrationsInScene, modelInfoOf, modelStateAt, validateSnapshot, type AnimationTrack, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
+import { arrivalFrames, createScene, emptySnapshot, evaluate, findPenetrationsInScene, modelInfoOf, modelStateAt, validateSnapshot, type AnimationTrack, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
+import { blockedParts } from '../src/lib/media-scene/assembly-sequence/submodel';
 import { buildSequence, listSequences, sanitizeSettings, sequenceSpec, sequentialPlan, type AssemblySequence, type SequenceInput, type SequenceSettings } from '../src/lib/media-scene/assembly-sequence';
 import { ASEQ_CONFIG, ASEQ_FLOAT_RANGES } from '../src/lib/media-assembly-sequence-config';
 import { big, car, cube, ginger } from './media-seq-fixtures';
@@ -103,6 +104,29 @@ describe('seq-float: Submodel', () => {
     const none = buildSequence('submodel', input(ginger({ steps: 'none' }))); expect(none.fallback).toBe('sequential');
     const empty = buildSequence('submodel', { ...input(cube()), model: modelInfoOf(cube().bounds, []) }); expect(empty.tracks).toHaveLength(0);
   });
+  it('the fallback keeps the settings and targets (same result as Sequential with them), and no settings = bit-identical', () => {
+    const m = cube(); const targets = m.instances.slice(10, 13).map((i) => i.id); const settings: SequenceSettings = { targets, direction: 'left', rotation: 90 };
+    const sm = buildSequence('submodel', input(m, { settings })); const sq = buildSequence('sequential', input(m, { settings }));
+    expect(sm.fallback).toBe('sequential'); expect(sm.tracks).toEqual(sq.tracks); expect(sm.tracks.length).toBeGreaterThan(0);
+    expect(sm.tracks.every((t) => t.direction === 'left' && t.spinDeg === 90 && t.targetIds.every((id) => targets.includes(id)))).toBe(true);
+    expect(buildSequence('submodel', input(m)).tracks).toEqual(buildSequence('sequential', input(m)).tracks);
+  });
+  it('blockedParts: a clear sideways line is free, a path through the body is blocked, unknown boxes count as blocked', () => {
+    const m = ginger(); const at = new Map(m.instances.map((i, k) => [i.id, k] as const)); const lump = m.instances.filter((i) => i.submodel === 11);
+    const placed = new Uint8Array(m.instances.length); m.instances.forEach((i, k) => { if (i.submodel !== 11) placed[k] = 1; });
+    const free = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].map((d) => blockedParts(m, lump, placed, at, d as [number, number, number], 800));
+    expect(Math.min(...free)).toBe(0); // 모델 밖까지 멀리 가는 길 가운데 막히지 않은 것이 있다
+    expect(blockedParts(m, lump, placed, at, [0, 0, 0.001], 1)).toBeGreaterThanOrEqual(0);
+    const noBoxes = ginger({ boxes: false }); const at2 = new Map(noBoxes.instances.map((i, k) => [i.id, k] as const));
+    expect(blockedParts(noBoxes, noBoxes.instances.filter((i) => i.submodel === 11), placed, at2, [0, 1, 0], 800)).toBe(Infinity);
+  });
+  it('lump parts count as arrived only when the lump joins (assembled progress and arrival events)', () => {
+    const m = ginger(); const seq = buildSequence('submodel', input(m)); const t = lumpTracks(seq)[0]!; const scene = sceneOf(seq);
+    const mid = t.startFrame + Math.round((t.durationFrames - 1) * t.lump!.from * 0.98);
+    const withLump = (f: number) => stateAt(scene, m, f).assembled!; const onlyLump = sceneOf({ ...seq, tracks: [t] }); const a = stateAt(onlyLump, m, mid).assembled!;
+    expect(a).toBe(0); expect(withLump(mid)).toBeLessThan(1); expect(stateAt(onlyLump, m, t.startFrame + t.durationFrames - 1).assembled).toBe(1);
+    const ev = arrivalFrames(snapOf(onlyLump), { models: { m } }); expect(ev).toHaveLength(1); expect(ev[0]!.frame).toBe(t.startFrame + t.durationFrames - 1); expect(ev[0]!.count).toBe(t.targetIds.length);
+  });
   it('ginger: the body builds first in place, each lump builds apart then joins as one piece; times are ordered', () => {
     const m = ginger(); const seq = buildSequence('submodel', input(m)); const scene = sceneOf(seq); const lumps = lumpTracks(seq); const body = seq.tracks.filter((t) => !t.lump);
     expect(seq.fallback).toBeUndefined(); expect(seq.source).toBe('submodel'); expect(lumps.length).toBeGreaterThanOrEqual(1); expect(lumps.length).toBeLessThanOrEqual(ASEQ_CONFIG.submodel.maxLumps); expect(body.length).toBeGreaterThan(0);
@@ -139,7 +163,7 @@ describe('seq-float: Submodel', () => {
     for (const t of seq.tracks) for (const id of t.targetIds) expect(mine.has(id)).toBe(true);
     const st = stateAt(sceneOf(seq), m, 100).instances; for (const id of Object.keys(st)) expect(mine.has(id)).toBe(true);
   });
-  it('synthetic 5000 parts with 7 submodels (no part boxes): lumps are built without a path check, fast', () => {
+  it('synthetic 5000 parts with 7 submodels (part boxes known): lumps are built with the path check, fast', () => {
     const m = withSubmodels(big(), 7); const t0 = performance.now(); const seq = buildSequence('submodel', input(m)); const build = performance.now() - t0;
     const scene = sceneOf(seq); const t1 = performance.now(); for (const f of [20, 140, 260]) stateAt(scene, m, f); const frame = (performance.now() - t1) / 3;
     console.log(`submodel 5000 (7 subs): lumps ${lumpTracks(seq).length}, build ${build.toFixed(0)} ms, frame ${frame.toFixed(0)} ms`);
@@ -150,6 +174,6 @@ describe('seq-float: Submodel', () => {
     const bad = (t: Partial<AnimationTrack>) => validateSnapshot(snapOf(sceneOf({ ...seq, tracks: [{ ...lumpTracks(seq)[0]!, ...t }] }))).ok;
     expect(bad({ lump: { offset: [1, 2], from: 0.7 } as never })).toBe(false); expect(bad({ lump: { offset: [1, 2, 3], from: 1.5 } })).toBe(false);
     const pen = findPenetrationsInScene(m, scene, FPS, { everyFrames: 1, solidOnly: true }); const ref = findPenetrationsInScene(m, sceneOf(sequentialPlan(input(m))), FPS, { everyFrames: 1, solidOnly: true });
-    console.log(`submodel ginger penetration pairs ${pen.pairs} (floor ${pen.floorParts}) vs sequential ${ref.pairs}`); expect(pen.floorParts).toBe(0); expect(pen.pairs).toBeLessThanOrEqual(ref.pairs + 3);
+    console.log(`submodel ginger penetration pairs ${pen.pairs} (floor ${pen.floorParts}) vs sequential ${ref.pairs}`); expect(pen.floorParts).toBe(0); expect(pen.pairs).toBeLessThanOrEqual(ref.pairs);
   });
 });

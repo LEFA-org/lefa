@@ -77,7 +77,7 @@ export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   sequential: { spec: SEQUENTIAL_SPEC, build: buildSequential },
   exploded: { spec: EXPLODED_SPEC, build: explodedPlan },
   floating: { spec: FLOATING_SPEC, build: floatingPlan },
-  submodel: { spec: SUBMODEL_SPEC, build: submodelPlan },
+  submodel: { spec: SUBMODEL_SPEC, build: (o) => submodelPlan(o, buildSequential) },
 };
 export type SequenceKind = 'sequential' | 'exploded' | 'floating' | 'submodel';
 export const SEQUENCE_KINDS = Object.keys(SEQUENCE_MODULES) as SequenceKind[];
