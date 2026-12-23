@@ -4,6 +4,6 @@ export const STORE_LINK = {
   askLimit: [60, 3_600_000] as const,
   /** 매장 이름 최대 길이 (TBD) */
   storeNameMax: 64,
-  /** 화면이 응답을 기다리는 시간 (TBD). 넘으면 그 부품 · 색 판매 목록으로 간다 */
-  waitMs: 4000,
+  /** 화면이 응답을 기다리는 시간 (TBD, 첫 조회는 모사 서버가 3~9초 걸린다). 넘으면 그 부품 · 색 판매 목록으로 간다 */
+  waitMs: 10_000,
 } as const;

@@ -18,10 +18,10 @@ export const blStoreHref = (store: unknown): string | null => (isStoreName(store
 
 /** 가장 싼 lot의 매장. 값이 같으면 평점이 높은 쪽, 그다음 수량이 많은 쪽. 쓸 수 있는 매장 이름이 없으면 null */
 export function cheapestStore(lots: SellerLot[]): { store: string; unit: number } | null {
-  const ok = lots.filter((l) => isStoreName(l.store) && Number.isFinite(l.unit) && l.unit > 0);
+  const ok = lots.filter((l) => isStoreName(l.seller) && Number.isFinite(l.unit) && l.unit > 0);
   if (!ok.length) return null;
   const best = [...ok].sort((a, b) => a.unit - b.unit || (b.feedback ?? -1) - (a.feedback ?? -1) || b.qty - a.qty)[0]!;
-  return { store: best.store, unit: best.unit };
+  return { store: best.seller!, unit: best.unit };
 }
 
 /** 한 번의 조회 결과. store가 없으면 이유와 함께 폴백(그 부품 · 색 판매 목록)으로 간다 */

@@ -4,7 +4,7 @@ import type { SellerLot } from '../src/lib/bricklink';
 import { blStoreHref, cheapestStore, condsToAsk, isStoreName, STORE_ORIGIN } from '../src/lib/parts/store-link.logic';
 import { STORE_LINK } from '../src/lib/parts/store-link-config';
 
-const lot = (store: string, unit: number, o: Partial<SellerLot> = {}): SellerLot => ({ qty: 10, unit, store, countryCode: 'JP', country: 'Japan', feedback: 100, ...o });
+const lot = (store: string, unit: number, o: Partial<SellerLot> = {}): SellerLot => ({ qty: 10, unit, store, seller: store, countryCode: 'JP', country: 'Japan', feedback: 100, ...o });
 
 describe('condsToAsk', () => {
   it('asks the condition the row is priced by: new → N, used → U, both → N and U', () => {
@@ -36,6 +36,10 @@ describe('cheapestStore', () => {
   it('breaks ties by feedback, then by quantity', () => {
     expect(cheapestStore([lot('low', 0.1, { feedback: 5 }), lot('high', 0.1, { feedback: 900 })])?.store).toBe('high');
     expect(cheapestStore([lot('few', 0.1, { feedback: null, qty: 1 }), lot('many', 0.1, { feedback: null, qty: 50 })])?.store).toBe('many');
+  });
+  it('uses the BrickLink user name (seller), not the display name, for the address', () => {
+    expect(cheapestStore([lot('House of Wonders', 0.1, { seller: 'Dwayne_Dibley' }), lot('Other Shop', 0.2, { seller: 'other_shop' })])).toEqual({ store: 'Dwayne_Dibley', unit: 0.1 });
+    expect(cheapestStore([lot('House of Wonders', 0.1, { seller: undefined })])).toBeNull(); // 사용자명을 모르면 매장 주소를 만들지 않는다 → 판매 목록
   });
   it('skips lots whose store name is not usable, and says null when none is left', () => {
     expect(cheapestStore([lot('bad/name', 0.01), lot('good', 0.5)])?.store).toBe('good');

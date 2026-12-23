@@ -55,7 +55,7 @@ describe.skipIf(!url)('store link', () => {
 
   // 실제 조회 경로 (BrickLink 모사 응답): 이유와 함께 { store: null }로 폴백
   const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
-  const lots = (rows: [string, number][]) => ({ meta: { code: 200, message: 'ok', description: '' }, data: { total_count: rows.length, lots: rows.map(([store, unit]) => ({ qty: 5, unit_price: String(unit), store, seller_country_code: 'JP', seller_country: 'Japan', feedback: 10 })) } });
+  const lots = (rows: [string, number][]) => ({ meta: { code: 200, message: 'ok', description: '' }, data: { total_count: rows.length, lots: rows.map(([store, unit]) => ({ qty: 5, unit_price: String(unit), store, seller: store, seller_country_code: 'JP', seller_country: 'Japan', feedback: 10 })) } });
   it('both N and U are asked for an “any” row and the cheaper store wins', async () => {
     bl.setBricklinkFetch(((u: string) => reply(200, new URL(u).searchParams.get('new_or_used') === 'U' ? lots([['used_cheap', 0.05]]) : lots([['new_shop', 0.2]]))(u as never)) as unknown as typeof fetch);
     expect(await lib.lookupStore('bricklink', 'USD', 'T1', 1, 'X', null)).toEqual({ store: 'used_cheap' });
