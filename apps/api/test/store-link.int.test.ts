@@ -38,7 +38,7 @@ describe.skipIf(!url)('store link', () => {
   afterAll(() => { delete process.env.MARKET_PROVIDER; });
 
   it('gives the owner the cheapest seller’s store for a part in the plan (fake source, ship to KR skips far stores)', async () => {
-    for (const cond of ['N', 'U', 'X']) expect(await action.cheapestStore(listId, item.itemId, item.blColor, cond), cond).toEqual({ store: 'japan_shop' });
+    for (const cond of ['N', 'U', 'X']) expect(await action.cheapestStore(listId, item.itemId, item.blColor, cond), cond).toEqual({ store: 'japan_shop', lot: 700_000_000 });
   });
   it('is a 404 for someone else’s list, for a logged-out visitor, and for a part that is not in the plan', async () => {
     viewer.id = other; await expect(action.cheapestStore(listId, item.itemId, item.blColor, 'N')).rejects.toBeTruthy();
@@ -55,11 +55,17 @@ describe.skipIf(!url)('store link', () => {
 
   // 실제 조회 경로 (BrickLink 모사 응답): 이유와 함께 { store: null }로 폴백
   const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
-  const lots = (rows: [string, number][]) => ({ meta: { code: 200, message: 'ok', description: '' }, data: { total_count: rows.length, lots: rows.map(([store, unit]) => ({ qty: 5, unit_price: String(unit), store, seller: store, seller_country_code: 'JP', seller_country: 'Japan', feedback: 10 })) } });
+  const lots = (rows: [string, number, number?][]) => ({ meta: { code: 200, message: 'ok', description: '' }, data: { total_count: rows.length, lots: rows.map(([store, unit, lot]) => ({ qty: 5, unit_price: String(unit), store, seller: store, ...(lot ? { lot_id: lot } : {}), seller_country_code: 'JP', seller_country: 'Japan', feedback: 10 })) } });
   it('both N and U are asked for an “any” row and the cheaper store wins', async () => {
     bl.setBricklinkFetch(((u: string) => reply(200, new URL(u).searchParams.get('new_or_used') === 'U' ? lots([['used_cheap', 0.05]]) : lots([['new_shop', 0.2]]))(u as never)) as unknown as typeof fetch);
     expect(await lib.lookupStore('bricklink', 'USD', 'T1', 1, 'X', null)).toEqual({ store: 'used_cheap' });
     expect(await lib.lookupStore('bricklink', 'USD', 'T1', 1, 'N', null)).toEqual({ store: 'new_shop' });
+  });
+  it('carries the cheapest lot’s number from the mimic server so the page can open that seller’s lot', async () => {
+    bl.setBricklinkFetch(reply(200, lots([['dear_shop', 0.9, 111], ['cheap_shop', 0.1, 222]])));
+    expect(await lib.lookupStore('bricklink', 'USD', 'T7', 1, 'N', null)).toEqual({ store: 'cheap_shop', lot: 222 });
+    bl.setBricklinkFetch(reply(200, lots([['cheap_shop', 0.1, -5]]))); // 이상한 번호는 버리고 매장 첫 화면까지만
+    expect(await lib.lookupStore('bricklink', 'USD', 'T8', 1, 'N', null)).toEqual({ store: 'cheap_shop' });
   });
   it('falls back with a reason: nobody selling, budget used up, and lookup failure (the real API has no seller route)', async () => {
     bl.setBricklinkFetch(reply(404, { meta: { code: 404, message: 'Not Found', description: '' } }));
