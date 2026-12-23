@@ -45,7 +45,7 @@ const FAKE_SELLERS: [string, string][] = [['JP', 'Japan'], ['KR', 'South Korea']
 function fakeLots(itemId: string, blColor: number, cond: Cond, currency: Currency, shipTo: string | null): { total: number; lots: SellerLot[] } | null {
   const base = fakeMarket.quote(itemId, blColor, cond, currency); if (!base || base.min === null) return null;
   const lots = FAKE_SELLERS.filter(([c]) => !(shipTo === 'KR' && (c === 'US' || c === 'AU')))
-    .map(([c, name], i) => ({ qty: 400 >> i || 5, unit: Math.round(base.min! * (1 + i * 0.12) * 100) / 100, store: `${name.toLowerCase().replace(/\W+/g, '_')}_shop`, countryCode: c, country: name, feedback: 1000 - i * 90 }));
+    .map(([c, name], i) => ({ qty: 400 >> i || 5, unit: Math.round(base.min! * (1 + i * 0.12) * 100) / 100, store: `${name.toLowerCase().replace(/\W+/g, '_')}_shop`, seller: `${name.toLowerCase().replace(/\W+/g, '_')}_shop`, countryCode: c, country: name, feedback: 1000 - i * 90 }));
   return { total: lots.length * 40, lots };
 }
 
