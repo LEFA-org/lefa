@@ -137,18 +137,18 @@ export function partImageUrl(itemId: string, blColor: number | null): string | n
 }
 
 /** 판매 중인 lot 하나 (판매자 국가 · 가게 · 수량 · 값) — 값은 요청한 통화로 */
-export type SellerLot = { qty: number; unit: number; store: string; /** BrickLink 사용자명 (매장 주소에 쓴다). 모사 서버가 안 주면 없다 */ seller?: string; countryCode: string; country: string; feedback: number | null };
+export type SellerLot = { qty: number; unit: number; store: string; /** BrickLink 사용자명 (매장 주소에 쓴다). 모사 서버가 안 주면 없다 */ seller?: string; /** 그 판매자의 그 lot 번호 (매장 주소 ?itemID=). 모사 서버가 안 주면 없다 */ lot?: number; countryCode: string; country: string; feedback: number | null };
 /**
  * 가장 싼 판매 중 lot들. 시세(price guide)에는 판매자가 없어서, 모사 서버(bricklink_turn_api)의 확장 경로 /items/PART/{no}/lots를 쓴다 (BrickLink 카탈로그의 "판매 중" 목록).
  * 실제 API에는 이 경로가 없다 — 없으면 오류로 던지고 부르는 쪽이 "판매자 정보 없음"으로 보여 준다. 파는 곳이 없으면 null
  */
 export async function stockLots(itemNo: string, colorId: number, condition: 'N' | 'U', currency: string, shipTo: string | null, limit = 5): Promise<{ total: number; lots: SellerLot[] } | null> {
-  type D = { total_count?: number; lots?: { qty?: number; unit_price?: string; store?: string; seller?: string; seller_country_code?: string; seller_country?: string; feedback?: number | null }[] };
+  type D = { total_count?: number; lots?: { qty?: number; unit_price?: string; store?: string; seller?: string; lot_id?: number; seller_country_code?: string; seller_country?: string; feedback?: number | null }[] };
   const query: Record<string, string> = { color_id: String(colorId), new_or_used: condition, currency_code: currency, limit: String(limit), ...(shipTo ? { ship_to: shipTo } : {}) };
   let d: D;
   try { d = await blGet<D>(`/items/PART/${encodeURIComponent(itemNo)}/lots`, query, BASE); }
   catch (e) { if (/BrickLink 404/.test((e as Error).message)) return null; throw e; }
-  const lots = (d.lots ?? []).map((l) => ({ qty: Number(l.qty) || 0, unit: Number(l.unit_price), store: String(l.store ?? ''), ...(l.seller ? { seller: String(l.seller) } : {}), countryCode: String(l.seller_country_code ?? '').toUpperCase(), country: String(l.seller_country ?? ''), feedback: typeof l.feedback === 'number' ? l.feedback : null }))
+  const lots = (d.lots ?? []).map((l) => ({ qty: Number(l.qty) || 0, unit: Number(l.unit_price), store: String(l.store ?? ''), ...(l.seller ? { seller: String(l.seller) } : {}), ...(Number.isSafeInteger(l.lot_id) && l.lot_id! > 0 ? { lot: l.lot_id } : {}), countryCode: String(l.seller_country_code ?? '').toUpperCase(), country: String(l.seller_country ?? ''), feedback: typeof l.feedback === 'number' ? l.feedback : null }))
     .filter((l) => Number.isFinite(l.unit) && l.unit > 0 && l.qty > 0);
   return lots.length ? { total: Number(d.total_count) || lots.length, lots } : null;
 }

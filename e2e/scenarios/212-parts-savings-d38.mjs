@@ -47,7 +47,7 @@ export default {
     const rowsAll = p.getByTestId('plan-table').locator('tr[data-testid=plan-row]');
     expect(await rowsAll.filter({ hasNot: p.getByTestId('plan-bl') }).count() >= 1 && await rowsAll.filter({ hasText: 'Check part number' }).first().getByTestId('plan-bl').count() === 0, 'a line whose part number is unconfirmed is linked to BrickLink');
     const row0 = rowsAll.filter({ has: p.getByTestId('plan-bl') }).filter({ hasNot: p.locator('.lf-pl__each', { hasText: '—' }) }).first(); // 단가가 있는 줄(번호 확인이 필요한 줄은 링크가 없다)
-    const STORE = 'https://store.bricklink.com/japan_shop';
+    const STORE = 'https://store.bricklink.com/japan_shop?itemID=700000000';
     let slow = true; await p.route(/\/api\/rpc\/store-link\/cheapestStore/, async (r) => { if (slow) await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
     const live = p.getByTestId('plan-finding');
     expect(await live.getAttribute('role') === 'status' && await live.getAttribute('aria-live') === 'polite' && (await live.textContent())?.trim() === '', 'the "finding the store" live region is missing or not empty at rest');
@@ -248,7 +248,7 @@ export default {
     await phone.route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
     const card = m.getByTestId('plan-table').locator('tr[data-testid=plan-row]').filter({ has: m.getByTestId('plan-bl') }).filter({ hasNot: m.locator('.lf-pl__each', { hasText: '—' }) }).first();
     const [mp] = await Promise.all([phone.waitForEvent('page', { timeout: 8000 }), card.locator('.lf-pl__sub').tap({ force: true })]);
-    await mp.waitForURL('https://store.bricklink.com/japan_shop', { waitUntil: 'commit', timeout: 8000 });
+    await mp.waitForURL('https://store.bricklink.com/japan_shop?itemID=700000000', { waitUntil: 'commit', timeout: 8000 });
     await mp.close();
     await card.locator('.lf-pl__tog').tap(); await m.waitForTimeout(400);
     expect(await card.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true' && phone.pages().length === 1, 'on the phone, the details button in the card did not just open the details');

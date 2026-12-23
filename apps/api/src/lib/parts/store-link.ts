@@ -11,7 +11,7 @@ export async function lookupStore(source: Source | null, currency: Currency, ite
   const got = await Promise.all(condsToAsk(cond).map((c) => partSellers(source, currency, itemId, blColor, c, shipTo).then((r) => ({ r }), (e: unknown) => ({ e }))));
   const lots = got.flatMap((g) => ('r' in g && g.r ? g.r.lots : []));
   const best = cheapestStore(lots);
-  if (best) return { store: best.store }; // 한쪽이 실패해도 읽은 쪽으로 답한다
+  if (best) return { store: best.store, ...(best.lot ? { lot: best.lot } : {}) }; // 한쪽이 실패해도 읽은 쪽으로 답한다
   if (got.some((g) => 'e' in g && g.e instanceof BudgetUsedUp)) return { store: null, why: 'limit' };
   if (got.some((g) => 'e' in g)) return { store: null, why: 'off' };
   return { store: null, why: 'none' };

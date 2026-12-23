@@ -21,6 +21,11 @@ describe('blStoreHref', () => {
     expect(blStoreHref('Brick Fan.7')).toBe('https://store.bricklink.com/Brick%20Fan.7');
     expect(blStoreHref('상점')).toBe(`https://store.bricklink.com/${encodeURIComponent('상점')}`);
   });
+  it('opens that seller’s own lot with ?itemID=<lot> when the lot number is a positive integer', () => {
+    expect(blStoreHref('CodyB2018', 569154677)).toBe('https://store.bricklink.com/CodyB2018?itemID=569154677');
+    for (const bad of [0, -1, 1.5, NaN, Infinity, 2 ** 60, '569154677', '1&x=2', null, undefined, {}]) expect(blStoreHref('CodyB2018', bad), String(bad)).toBe('https://store.bricklink.com/CodyB2018');
+    expect(blStoreHref('a/b', 5)).toBeNull(); // 이름이 틀리면 번호가 있어도 만들지 않는다
+  });
   it('refuses anything that could change the host or path (no open redirect)', () => {
     for (const bad of ['.', '..', '...', '-', ' . ', '._-', '', ' ', ' a', 'a ', '//evil.example', 'evil.example/x', 'a/b', 'a?x=1', 'a#b', 'a\\b', 'https://evil.example', '@evil', 'a%2Fb', 'x'.repeat(STORE_LINK.storeNameMax + 1), null, undefined, 3, {}]) {
       expect(blStoreHref(bad), String(bad)).toBeNull();
@@ -32,6 +37,10 @@ describe('blStoreHref', () => {
 describe('cheapestStore', () => {
   it('picks the lowest unit price', () => {
     expect(cheapestStore([lot('b_shop', 0.2), lot('a_shop', 0.1), lot('c_shop', 0.3)])).toEqual({ store: 'a_shop', unit: 0.1 });
+  });
+  it('carries the cheapest lot’s own number so the link opens that lot (and none when the lot has no number)', () => {
+    expect(cheapestStore([lot('b_shop', 0.2, { lot: 22 }), lot('a_shop', 0.1, { lot: 11 })])).toEqual({ store: 'a_shop', unit: 0.1, lot: 11 });
+    expect(cheapestStore([lot('a_shop', 0.1)])).toEqual({ store: 'a_shop', unit: 0.1 });
   });
   it('breaks ties by feedback, then by quantity', () => {
     expect(cheapestStore([lot('low', 0.1, { feedback: 5 }), lot('high', 0.1, { feedback: 900 })])?.store).toBe('high');

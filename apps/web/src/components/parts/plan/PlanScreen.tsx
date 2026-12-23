@@ -163,7 +163,7 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey, s
     mark(r.key, true);
     const wait = new Promise<null>((ok) => setTimeout(() => ok(null), STORE_LINK.waitMs));
     Promise.race([cheapestStore(listId, r.itemId, r.blColor!, r.cond as RowCond), wait])
-      .then((res) => (res && res.store ? blStoreHref(res.store) : null), () => null)
+      .then((res) => (res && res.store ? blStoreHref(res.store, res.lot) : null), () => null)
       .then((href) => { try { if (!w.closed) w.location.href = href ?? fallback; } catch { /* 닫힘 */ } })
       .finally(() => mark(r.key, false));
   };
