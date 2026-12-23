@@ -1,11 +1,13 @@
 // 사진·3D 탭의 두 구역 (D31 · 사진 / 3D 모델): 구역은 주소(?section=)에 남고 새로 고쳐도 그대로, 사진 구역에는 모델 줄이 없고 3D 모델 구역으로 이어 주는 카드만 있다.
 // 3D 모델 구역: 촬영(주) · 기본 시점 · ⋯(표지로 바로) · 촬영한 사진 선반 · 모델 파일 | 방문자용 3D 표시는 한 카드의 줄 네 개 (누른 줄만 펼치고, 접힌 줄의 값도 저장 막대로 저장된다).
 // axe 라이트 · 다크, 휴대폰 390px에서 가로 넘침 없음 · 누르는 칸 44px (두 구역 모두)
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { createWork, editorTab, ready } from '../lib.mjs';
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 const MODEL = fileURLToPath(new URL('../../apps/worker/seed/samples/gingerbread-house-10267.mpd', import.meta.url));
+const fixture = (n) => fileURLToPath(new URL(`../fixtures/${n}`, import.meta.url));
 const PHOTO_ON = process.env.E2E_PHOTO_MODE !== '0';
 
 export default {
@@ -32,7 +34,7 @@ export default {
     const sectionParam = (page) => new URL(page.url()).searchParams.get('section');
 
     // 1. 사진 한 장 → 사진 구역이 기본 (주소에 section 없음). 모델이 없으면 3D 모델 구역은 올리는 카드 하나
-    const { url: editor } = await createWork(p, { base, title: `E2E Sections ${Date.now().toString(36)}` });
+    const { id: workId, url: editor } = await createWork(p, { base, title: `E2E Sections ${Date.now().toString(36)}` });
     const panel = p.locator('#se-panel-showcase');
     // 위쪽 탭이 구역을 고른다 — 사진도 모델도 없는 새 작품에서도 두 탭이 다 보인다 (안쪽 전환 막대는 없다)
     for (const name of ['Photos', '3D model']) expect(await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name, exact: true }).isVisible(), `the ${name} tab is missing on an empty work`);
@@ -41,6 +43,29 @@ export default {
     const tabOf = (name) => p.getByRole('tab', { name, exact: true });
     expect(await tabOf('Photos').getAttribute('aria-selected') === 'true' && !sectionParam(p), 'the Photos tab is not the default for a work with photos');
     expect(await panel.getByTestId('sc-cover-pill').count() === 0, 'the cover pill is gone (the cover is marked on its photo row)');
+    // 0b. 3D 렌더 사진(세로로 긴 것 · 정사각)도 큰 미리보기에서 원본 비율 그대로 — 4:3 상자에 잘리지 않고 안에 들어온다 (격자 칸이 그림에 밀려 늘어나면 잘렸다)
+    await p.setInputFiles('input[type=file][accept^="image/jpeg"][multiple]', [fixture('render-tall.png'), fixture('render-square.png')]);
+    await panel.locator('.lf-sc__row').nth(2).waitFor({ timeout: 15000 });
+    execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', `update media set kind = 'render' where mime = 'image/png' and id in (select media_id from project_media where project_id = '${workId}')`]);
+    await p.reload(); await panel.locator('.lf-sc__row').nth(2).waitFor({ timeout: 15000 });
+    for (const [n, w, h] of [[2, 300, 900], [3, 600, 600]]) {
+      await panel.locator('.lf-sc__pick').nth(n - 1).click();
+      const img = panel.locator('.lf-sc__view img');
+      await img.evaluate((i) => (i.complete ? true : new Promise((r) => i.addEventListener('load', r, { once: true }))));
+      const box = await panel.locator('.lf-sc__view').boundingBox(); const r = await img.boundingBox();
+      expect(await panel.locator('.lf-sc__view').getAttribute('data-kind') === 'render', `row ${n} is not a render`);
+      expect(r.height <= box.height + 1 && r.width <= box.width + 1, `${w}×${h} render: the preview image ${Math.round(r.width)}×${Math.round(r.height)} is bigger than its box ${Math.round(box.width)}×${Math.round(box.height)} (cropped)`);
+      const shown = await img.evaluate((i) => { const s = Math.min(i.clientWidth / i.naturalWidth, i.clientHeight / i.naturalHeight); return { w: i.naturalWidth * s, h: i.naturalHeight * s }; });
+      expect(Math.abs(shown.w / shown.h - w / h) < 0.02, `${w}×${h} render: shown at ${shown.w.toFixed(0)}×${shown.h.toFixed(0)}, the ratio changed`);
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+    for (const n of [2, 3]) {
+      await panel.locator('.lf-sc__pick').nth(n - 1).click();
+      const box = await panel.locator('.lf-sc__view').boundingBox(); const r = await panel.locator('.lf-sc__view img').boundingBox();
+      expect(r.height <= box.height + 1 && r.width <= box.width + 1, `phone: render ${n} preview ${Math.round(r.width)}×${Math.round(r.height)} is bigger than its box ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
+
     await tabOf('3D model').click();
     await p.waitForURL((u) => u.searchParams.get('section') === 'model');
     await panel.getByText('No 3D model yet').waitFor({ timeout: 5000 });
