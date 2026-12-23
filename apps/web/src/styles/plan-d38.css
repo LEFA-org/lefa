@@ -147,3 +147,6 @@
   .lf-pl__ext { display: block; padding: 12px 0; margin: -12px 0; } /* 누르는 칸 44px */
   .lf-pl__table tr[data-testid="plan-row"]:has(.lf-pl__ext):hover td { background: none; }
 }
+/* 매장을 찾는 동안(줄을 누른 직후): 커서만 바꾼다 — 자리를 바꾸지 않는다 */
+.lf-pl__table tr[data-finding] { cursor: progress; }
+.lf-pl__table tr[data-finding] .lf-pl__ext { text-decoration: underline; }

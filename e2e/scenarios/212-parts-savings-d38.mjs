@@ -41,15 +41,36 @@ export default {
     expect(await sec.getByTestId('sv-bl').count() === 0, 'the suggestion card title became a BrickLink link, which was not asked for');
     const blRow = p.getByTestId('plan-bl').first(); const rowHref = await blRow.getAttribute('href');
     expect(/^https:\/\/www\.bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/.test(rowHref ?? '') && await blRow.getAttribute('target') === '_blank' && /noopener/.test(await blRow.getAttribute('rel') ?? ''), `the part name in the table is not a BrickLink link: ${rowHref}`);
-    // 부품 카드(줄)를 어디 눌러도 BrickLink의 그 부품(색) 판매 목록이 새 탭으로 열린다. 줄 안의 펼치기 단추는 이동하지 않고 줄을 편다
+    // 부품 카드(줄)를 어디 눌러도 "그 줄 단가 기준에서 가장 싼 판매자의 매장"이 새 탭으로 열린다 (E2E는 가짜 판매자: 가장 싼 곳은 japan_shop).
+    // 응답이 늦으면 탭이 먼저 열리고 "찾는 중"이 live 영역에 보이며, 실패하면 그 부품 · 색 판매 목록으로 간다. 줄 안의 펼치기 단추는 이동하지 않고 줄을 편다
     await p.context().route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
     const rowsAll = p.getByTestId('plan-table').locator('tr[data-testid=plan-row]');
-    const row0 = rowsAll.filter({ has: p.getByTestId('plan-bl') }).first(); // 번호 확인이 필요한 줄은 링크가 없다
-    expect(await rowsAll.filter({ hasNot: p.getByTestId('plan-bl') }).count() >= 1 && await rowsAll.filter({ hasText: 'Check part number' }).first().getByTestId('plan-bl').count() === 0, 'a line whose part number is unconfirmed is linked to BrickLink')
+    expect(await rowsAll.filter({ hasNot: p.getByTestId('plan-bl') }).count() >= 1 && await rowsAll.filter({ hasText: 'Check part number' }).first().getByTestId('plan-bl').count() === 0, 'a line whose part number is unconfirmed is linked to BrickLink');
+    const row0 = rowsAll.filter({ has: p.getByTestId('plan-bl') }).filter({ hasNot: p.locator('.lf-pl__each', { hasText: '—' }) }).first(); // 단가가 있는 줄(번호 확인이 필요한 줄은 링크가 없다)
+    const STORE = 'https://store.bricklink.com/japan_shop';
+    let slow = true; await p.route(/\/api\/rpc\/store-link\/cheapestStore/, async (r) => { if (slow) await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
+    const live = p.getByTestId('plan-finding');
+    expect(await live.getAttribute('role') === 'status' && await live.getAttribute('aria-live') === 'polite' && (await live.textContent())?.trim() === '', 'the "finding the store" live region is missing or not empty at rest');
     const [pop] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), row0.locator('.lf-pl__sub').click({ force: true })]); // 가운데 칸은 이름 링크의 ::after가 덮고 있어 force로 실제 마우스 클릭만 보낸다
-    await pop.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
-    expect(pop.url() === rowHref || pop.url().startsWith(rowHref.split('#')[0]), `the card opened ${pop.url()}, not ${rowHref}`);
+    await live.filter({ hasText: 'Finding the cheapest store' }).waitFor({ timeout: 3000 }); // 탭은 먼저 열렸고, 응답을 기다리는 동안 상태가 읽힌다
+    expect(await row0.getAttribute('data-finding') === 'true' && await row0.getByTestId('plan-bl').getAttribute('aria-busy') === 'true', 'the row does not show it is finding the store');
+    await pop.waitForURL(STORE, { waitUntil: 'commit', timeout: 8000 });
+    expect(pop.url() === STORE, `the card opened ${pop.url()}, not the cheapest seller's store ${STORE}`);
+    expect(await pop.evaluate(() => window.opener === null), 'the store tab can reach back to the plan (noopener lost)');
     await pop.close(); expect(p.url() === planUrl || /\/plan/.test(p.url()), 'clicking the card moved the plan page itself');
+    await live.filter({ hasText: /^$/ }).waitFor({ timeout: 3000 });
+    // 키보드: 이름 링크에서 Enter도 같은 동작
+    slow = false;
+    await row0.getByTestId('plan-bl').focus();
+    const [kpop] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), p.keyboard.press('Enter')]);
+    await kpop.waitForURL(STORE, { waitUntil: 'commit', timeout: 8000 }); await kpop.close();
+    // 조회가 실패하면(서버가 오류로 답함) 기존 링크: 그 부품 · 색 판매 목록
+    await p.unroute(/\/api\/rpc\/store-link\/cheapestStore/); await p.route(/\/api\/rpc\/store-link\/cheapestStore/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: 'lookup failed' }) }));
+    const [fpop] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), row0.locator('.lf-pl__sub').click({ force: true })]);
+    await fpop.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 10000 });
+    const href0 = await row0.getByTestId('plan-bl').getAttribute('href');
+    expect(fpop.url().split('#')[0] === href0.split('#')[0], `the fallback opened ${fpop.url()}, not the part's listing ${href0}`);
+    await fpop.close(); await p.unroute(/\/api\/rpc\/store-link\/cheapestStore/);
     let extra = 0; const onPage = () => { extra++; }; p.context().on('page', onPage);
     await row0.locator('.lf-pl__tog').click(); await p.waitForTimeout(500); p.context().off('page', onPage);
     expect(extra === 0 && await row0.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true', 'the details button inside the card opened BrickLink instead of the details');
@@ -163,11 +184,11 @@ export default {
     const small = (scope) => m.evaluate((s) => [...document.querySelectorAll(`${s} button, ${s} a`)].filter((x) => x.offsetParent).map((x) => ({ x, r: x.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 44 || r.width < 44)).map(({ x, r }) => `${x.tagName}.${x.className} ${(x.getAttribute('aria-label') ?? x.textContent ?? '').trim().slice(0, 24)} ${Math.round(r.width)}x${Math.round(r.height)}`), scope);
     const tiny = await small('[data-testid=savings]');
     expect(!tiny.length, `targets under 44px in the suggestions on the phone: ${[...new Set(tiny)].join(' | ')}`);
-    // 폰의 부품 카드도 아무 데나 누르면 BrickLink가 새 탭으로 열리고, 펼치기 단추는 줄을 편다
+    // 폰의 부품 카드도 아무 데나 누르면 가장 싼 매장이 새 탭으로 열리고, 펼치기 단추는 줄을 편다
     await phone.route(/bricklink\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
-    const card = m.getByTestId('plan-table').locator('tr[data-testid=plan-row]').filter({ has: m.getByTestId('plan-bl') }).first();
+    const card = m.getByTestId('plan-table').locator('tr[data-testid=plan-row]').filter({ has: m.getByTestId('plan-bl') }).filter({ hasNot: m.locator('.lf-pl__each', { hasText: '—' }) }).first();
     const [mp] = await Promise.all([phone.waitForEvent('page', { timeout: 8000 }), card.locator('.lf-pl__sub').tap({ force: true })]);
-    await mp.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 });
+    await mp.waitForURL('https://store.bricklink.com/japan_shop', { waitUntil: 'commit', timeout: 8000 });
     await mp.close();
     await card.locator('.lf-pl__tog').tap(); await m.waitForTimeout(400);
     expect(await card.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true' && phone.pages().length === 1, 'on the phone, the details button in the card did not just open the details');

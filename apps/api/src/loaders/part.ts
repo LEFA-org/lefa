@@ -8,21 +8,9 @@ import { BudgetUsedUp, partPrice, partSellers, type PriceView, type SellersView 
 import { myParts, wantedListsOf } from '@api/lib/queries/parts';
 import { bom, projectById } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
-import { cookies, headers, notFound } from '@api/request';
-import { pickLocale } from '@api/lib/locale';
-import { eq } from 'drizzle-orm';
-import { profiles } from '@lefa/db';
-import { db } from '@api/lib/db';
+import { notFound } from '@api/request';
+import { defaultShipTo } from '@api/lib/parts/ship-to';
 import type { LoadArgs } from '@api/wire';
-
-/** 배송 가능 장소의 기본값: 프로필의 나라 → 지금 화면 언어의 나라(한국어 KR · 일본어 JP: 쿠키가 없으면 브라우저 언어 · 접속한 나라로 같은 규칙) → 없음(어디든). ?ship=XX로 바꾸고, ?ship=ANY가 "어디든"이다 */
-async function defaultShipTo(userId: string): Promise<string | null> {
-  const [p] = await db.select({ c: profiles.country }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
-  if (p?.c && /^[A-Za-z]{2}$/.test(p.c)) return p.c.toUpperCase();
-  const h = await headers();
-  const lang = pickLocale((await cookies()).get('lefa_lang')?.value, h.get('accept-language'), h.get('cf-ipcountry'));
-  return lang === 'ko' ? 'KR' : lang === 'ja' ? 'JP' : null;
-}
 
 // 부품 자세히 보기. ?color=<LDraw 색 번호>로 색을, ?work=<작품>&v=<버전>으로 "이 작품에서"를 붙인다 (작품의 부품 목록에서 줄을 누르면 이 주소로 온다).
 // 가격 · 판매자는 로그인한 사람에게만 (BrickLink 호출 한도를 방문자가 쓰지 못하게) — 상태: login · ok · none · off
