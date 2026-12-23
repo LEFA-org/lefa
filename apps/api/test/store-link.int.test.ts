@@ -64,11 +64,27 @@ describe.skipIf(!url)('store link', () => {
   it('falls back with a reason: nobody selling, budget used up, and lookup failure (the real API has no seller route)', async () => {
     bl.setBricklinkFetch(reply(404, { meta: { code: 404, message: 'Not Found', description: '' } }));
     expect(await lib.lookupStore('bricklink', 'USD', 'T2', 1, 'N', null)).toEqual({ store: null, why: 'none' });
+    const used = async () => (await db.select().from(t.marketCalls).where(o.and(o.eq(t.marketCalls.source, 'bricklink'), o.eq(t.marketCalls.day, new Date().toISOString().slice(0, 10)))))[0]?.calls ?? 0;
     bl.setBricklinkFetch(reply(503, { meta: { code: 503, message: 'Service Unavailable', description: '' } }));
+    const before = await used();
     expect(await lib.lookupStore('bricklink', 'USD', 'T3', 1, 'N', null)).toEqual({ store: null, why: 'off' });
+    expect(await used(), 'a failed lookup used up today’s BrickLink call budget').toBe(before); // 못 읽었으면 호출 셈에서 거둔다
     process.env.MARKET_DAILY_BUDGET = '0';
     expect(await lib.lookupStore('bricklink', 'USD', 'T4', 1, 'N', null)).toEqual({ store: null, why: 'limit' });
     expect(await lib.lookupStore(null, 'USD', 'T5', 1, 'N', null)).toEqual({ store: null, why: 'off' });
+  });
+  it('does not ask or count anything where the seller route does not exist (production): off right away', async () => {
+    process.env.MARKET_PROVIDER = 'bricklink'; Object.assign(process.env, { BRICKLINK_CONSUMER_KEY: 'k', BRICKLINK_CONSUMER_SECRET: 's', BRICKLINK_TOKEN: 't', BRICKLINK_TOKEN_SECRET: 'ts' });
+    bl.setBricklinkFetch((() => { throw new Error('asked BrickLink'); }) as unknown as typeof fetch);
+    try { expect(await action.cheapestStore(listId, item.itemId, item.blColor, 'N')).toEqual({ store: null, why: 'off' }); }
+    finally { process.env.MARKET_PROVIDER = 'fake'; for (const k of ['BRICKLINK_CONSUMER_KEY', 'BRICKLINK_CONSUMER_SECRET', 'BRICKLINK_TOKEN', 'BRICKLINK_TOKEN_SECRET']) delete process.env[k]; }
+  });
+  it('stops after the hourly limit with why “limit” (the page then opens the listing)', async () => {
+    const seen: unknown[] = [];
+    for (let i = 0; i < 70; i++) { const r = await action.cheapestStore(listId, item.itemId, item.blColor, 'N'); seen.push(r); if ('why' in r) break; }
+    const last = seen[seen.length - 1];
+    expect(last).toEqual({ store: null, why: 'limit' });
+    expect(seen.length).toBeGreaterThan(30); expect(seen.slice(0, -1).every((r) => (r as { store: string }).store === 'japan_shop')).toBe(true);
   });
   it('still answers from the side that worked when only one of N and U fails', async () => {
     bl.setBricklinkFetch(((u: string) => (new URL(u).searchParams.get('new_or_used') === 'U' ? reply(503, { meta: { code: 503, message: 'x', description: '' } }) : reply(200, lots([['new_only', 0.3]])))(u as never)) as unknown as typeof fetch);

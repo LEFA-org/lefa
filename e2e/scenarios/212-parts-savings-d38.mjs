@@ -58,7 +58,7 @@ export default {
     expect(pop.url() === STORE, `the card opened ${pop.url()}, not the cheapest seller's store ${STORE}`);
     expect(await pop.evaluate(() => window.opener === null), 'the store tab can reach back to the plan (noopener lost)');
     await pop.close(); expect(p.url() === planUrl || /\/plan/.test(p.url()), 'clicking the card moved the plan page itself');
-    await live.filter({ hasText: /^$/ }).waitFor({ timeout: 3000 });
+    await p.waitForFunction(() => document.querySelector('[data-testid=plan-finding]')?.textContent?.trim() === '', null, { timeout: 3000 }); // 끝나면 "찾는 중"이 지워진다
     // 키보드: 이름 링크에서 Enter도 같은 동작
     slow = false;
     await row0.getByTestId('plan-bl').focus();
@@ -71,6 +71,33 @@ export default {
     const href0 = await row0.getByTestId('plan-bl').getAttribute('href');
     expect(fpop.url().split('#')[0] === href0.split('#')[0], `the fallback opened ${fpop.url()}, not the part's listing ${href0}`);
     await fpop.close(); await p.unroute(/\/api\/rpc\/store-link\/cheapestStore/);
+    // 응답이 4초(설정값)보다 늦으면: 탭은 열려 있고, 기다리다 그 부품 · 색 판매 목록으로 간다. 그 사이 다른 줄을 눌러도 그 줄이 같이 처리된다
+    await p.route(/\/api\/rpc\/store-link\/cheapestStore/, async (r) => { await new Promise((x) => setTimeout(x, 6500)); await r.continue().catch(() => {}); });
+    const rowB = rowsAll.filter({ has: p.getByTestId('plan-bl') }).filter({ hasNot: p.locator('.lf-pl__each', { hasText: '—' }) }).nth(1);
+    const hasB = await rowB.count() > 0;
+    const tSlow = Date.now();
+    const [spop] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), row0.locator('.lf-pl__sub').click({ force: true })]);
+    const [bpop] = hasB ? await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }), rowB.locator('.lf-pl__sub').click({ force: true })]) : [null]; // 첫 줄을 찾는 중에 다른 줄을 누른다
+    await spop.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 9000 });
+    expect(Date.now() - tSlow >= 3500 && Date.now() - tSlow < 6400, `the slow lookup was not cut off by the wait limit (${Date.now() - tSlow}ms)`);
+    if (bpop) { await bpop.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 9000 }); await bpop.close(); }
+    await spop.close(); await p.unroute(/\/api\/rpc\/store-link\/cheapestStore/);
+    // 팝업이 막혀 window.open이 null이면 이 탭에서 그 부품 · 색 판매 목록으로 간다. 판매자 조회가 꺼진 환경(운영)에서는 순수 링크: 빈 탭 · 서버 호출 없이 바로 판매 목록 탭
+    const ctxx = p.context(); const q = await ctxx.newPage(); let asked = 0;
+    await q.route(/\/api\/rpc\/store-link\//, (r) => { asked++; r.continue(); });
+    await q.route(/\/api\/load\/wanted-plan/, async (r) => { const res = await r.fetch(); const body = (await res.text()).replace('"storeLink":true', '"storeLink":false'); await r.fulfill({ response: res, body }); });
+    await q.goto(planUrl); const qrow = q.getByTestId('plan-table').locator('tr[data-testid=plan-row]').filter({ has: q.getByTestId('plan-bl') }).first(); await qrow.waitFor({ timeout: 15000 });
+    const lbl = await qrow.getByTestId('plan-bl').getAttribute('aria-label');
+    expect(/ on BrickLink \(opens in a new tab\)$/.test(lbl ?? '') && !/cheapest/.test(lbl ?? ''), `with the seller lookup off the link label is "${lbl}"`);
+    const [opq] = await Promise.all([ctxx.waitForEvent('page', { timeout: 8000 }), qrow.locator('.lf-pl__sub').click({ force: true })]);
+    await opq.waitForURL(/bricklink\.com\/v2\/catalog\/catalogitem\.page\?P=/, { waitUntil: 'commit', timeout: 8000 }); await opq.close();
+    expect(asked === 0, `the plan asked the server for a store ${asked} time(s) with the seller lookup off`);
+    await q.close();
+    const r2 = await ctxx.newPage(); await r2.addInitScript(() => { window.open = () => null; });
+    await r2.goto(planUrl); const rrow = r2.getByTestId('plan-table').locator('tr[data-testid=plan-row]').filter({ has: r2.getByTestId('plan-bl') }).first(); await rrow.waitFor({ timeout: 15000 });
+    const hrefR = await rrow.getByTestId('plan-bl').getAttribute('href');
+    await Promise.all([r2.waitForURL((u) => u.href.split('#')[0] === hrefR.split('#')[0], { waitUntil: 'commit', timeout: 8000 }), rrow.locator('.lf-pl__sub').click({ force: true })]);
+    await r2.close();
     let extra = 0; const onPage = () => { extra++; }; p.context().on('page', onPage);
     await row0.locator('.lf-pl__tog').click(); await p.waitForTimeout(500); p.context().off('page', onPage);
     expect(extra === 0 && await row0.locator('.lf-pl__tog').getAttribute('aria-expanded') === 'true', 'the details button inside the card opened BrickLink instead of the details');

@@ -138,28 +138,34 @@ export type TableProps = {
   plan: Plan; rows: PlanRow[]; mode: PlanMode; currency: string; listId: string; rgb: Record<number, string>; listName: string;
   /** 처음부터 펴 둘 줄 (폰의 "확인할 N종 보기") */
   focusKey: string | null;
+  /** 줄을 누르면 가장 싼 매장으로 (판매자 조회가 되는 환경만). 꺼지면 그 부품 · 색 판매 목록 링크 */
+  storeLink: boolean;
 };
 
-export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }: TableProps) {
+export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey, storeLink }: TableProps) {
   const t = useT(); const fmt = (n: number) => money(n, currency, t.locale);
   const [open, setOpen] = useState<string | null>(null);
   const whole = mode === 'whole';
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
   // 줄을 누르면 그 줄 단가 기준에서 가장 싼 판매자의 매장으로 (누르는 순간에만 서버에 묻는다). 탭은 누른 순간 먼저 열어 팝업 차단을 피하고, 응답이 오면 주소를 바꾼다.
-  // 못 찾았거나 늦거나 실패하면 그 부품 · 색의 판매 목록(blPartHref)으로 간다. 운영(실제 BrickLink)에는 판매자 목록 API가 없어 항상 이쪽이다
-  const [finding, setFinding] = useState<string | null>(null);
+  // 못 찾았거나 늦거나 실패하면 그 부품 · 색의 판매 목록(blPartHref)으로 간다. storeLink가 꺼져 있으면(운영: 실제 BrickLink에는 판매자 목록 API가 없다) 이 동작 없이 순수 링크다.
+  // 찾는 중인 줄은 줄마다 따로 센다 (다른 줄을 누르면 그 줄도 같이 처리한다)
+  const [finding, setFinding] = useState<ReadonlySet<string>>(new Set());
+  const mark = (key: string, on: boolean) => setFinding((cur) => { if (cur.has(key) === on) return cur; const n = new Set(cur); if (on) n.add(key); else n.delete(key); return n; });
   const openStore = (e: MouseEvent<HTMLAnchorElement>, r: PlanRow) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // 새 탭 · 창으로 열기 등은 기본 동작(판매 목록)
+    if (!storeLink || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // 새 탭 · 창으로 열기 등은 기본 동작(판매 목록)
     e.preventDefault();
-    if (finding) return;
+    if (finding.has(r.key)) return; // 같은 줄을 또 누르면 이미 찾는 중
     const fallback = blPartHref(r.itemId, r.blColor);
     const w = window.open('about:blank', '_blank');
     if (!w) { window.location.assign(fallback); return; } // 막혔으면 이 탭에서
     try { w.opener = null; } catch { /* 이미 끊김 */ }
-    setFinding(r.key);
-    const go = (href: string) => { if (!w.closed) w.location.href = href; setFinding((k) => (k === r.key ? null : k)); };
+    mark(r.key, true);
     const wait = new Promise<null>((ok) => setTimeout(() => ok(null), STORE_LINK.waitMs));
-    Promise.race([cheapestStore(listId, r.itemId, r.blColor!, r.cond as RowCond).catch(() => null), wait]).then((res) => go((res && res.store ? blStoreHref(res.store) : null) ?? fallback));
+    Promise.race([cheapestStore(listId, r.itemId, r.blColor!, r.cond as RowCond), wait])
+      .then((res) => (res && res.store ? blStoreHref(res.store) : null), () => null)
+      .then((href) => { try { if (!w.closed) w.location.href = href ?? fallback; } catch { /* 닫힘 */ } })
+      .finally(() => mark(r.key, false));
   };
   // "확인할 N종 보기": 해결할 첫 줄로 가서 펴고 초점을 둔다
   useEffect(() => {
@@ -172,7 +178,7 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }:
   const qtyHead = whole ? t.ctx('Qty', 'parts table') : t('To buy');
   return (
     <>
-      <p className="lf-sr" role="status" aria-live="polite" data-testid="plan-finding">{finding ? t('Finding the cheapest store…') : ''}</p>
+      <p className="lf-sr" role="status" aria-live="polite" data-testid="plan-finding">{finding.size ? t('Finding the cheapest store…') : ''}</p>
       <div className="lf-pl__scroll">
         <table className="lf-pl__table" aria-label={t('Parts to buy')} data-testid="plan-table">
           <thead><tr>
@@ -183,9 +189,9 @@ export function PlanTable({ plan, rows, mode, currency, listId, rgb, focusKey }:
               const isOpen = open === r.key; const line = plan.lines[r.lineIndex]!; const buys = r.buyIndexes.map((i) => line.buys[i]!);
               return (
                 <Fragment key={r.key}>
-                  <tr ref={(el) => { if (el) rowRefs.current.set(r.key, el); else rowRefs.current.delete(r.key); }} data-open={isOpen || undefined} data-unresolved={r.unresolved || undefined} data-finding={finding === r.key || undefined} data-testid="plan-row">
+                  <tr ref={(el) => { if (el) rowRefs.current.set(r.key, el); else rowRefs.current.delete(r.key); }} data-open={isOpen || undefined} data-unresolved={r.unresolved || undefined} data-finding={finding.has(r.key) || undefined} data-testid="plan-row">
                     <td className="lf-pl__partc"><div className="lf-pl__part"><span className="lf-swatch lf-swatch--sm" style={{ background: r.color !== null ? rgb[r.color] ?? 'transparent' : 'transparent' }} aria-hidden /><span className="lf-pl__pn">{r.linkable
-                      ? <a className="lf-pl__name lf-pl__ext" href={blPartHref(r.itemId, r.blColor)} target="_blank" rel="noopener noreferrer" onClick={(e) => openStore(e, r)} aria-busy={finding === r.key || undefined} aria-label={t('{name}: cheapest store on BrickLink (opens in a new tab)', { name: r.name })} data-testid="plan-bl">{r.name}<ExternalLink size={12} aria-hidden /></a>
+                      ? <a className="lf-pl__name lf-pl__ext" href={blPartHref(r.itemId, r.blColor)} target="_blank" rel="noopener noreferrer" onClick={storeLink ? (e) => openStore(e, r) : undefined} aria-busy={finding.has(r.key) || undefined} aria-label={storeLink ? t('{name}: cheapest store on BrickLink (opens in a new tab)', { name: r.name }) : t('{name} on BrickLink (opens in a new tab)', { name: r.name })} data-testid="plan-bl">{r.name}<ExternalLink size={12} aria-hidden /></a>
                       : <span className="lf-pl__name">{r.name}</span>}<span><span className="lf-pl__id">{r.itemId}</span><span className="lf-pl__colm"> · {r.colourName}</span></span></span></div></td>
                     <td className="lf-pl__col" data-label={t.ctx('Colour', 'parts table')}>{r.colourName}</td>
                     <td className="lf-pl__num lf-pl__qty" data-label={qtyHead}>×{t.num(r.qty)}</td>

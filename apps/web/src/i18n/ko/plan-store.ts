@@ -2,6 +2,7 @@
 import type { Catalog } from '..';
 
 export const planStore: Catalog = {
+  '{name} on BrickLink (opens in a new tab)': 'BrickLink의 {name} (새 탭에서 열려요)',
   '{name}: cheapest store on BrickLink (opens in a new tab)': '{name}: BrickLink에서 가장 싼 매장 (새 탭에서 열려요)',
   'Finding the cheapest store…': '가장 싼 매장을 찾고 있어요…',
 };

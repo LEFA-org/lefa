@@ -8,8 +8,8 @@ export const condsToAsk = (c: RowCond): ('N' | 'U')[] => (c === 'N' ? ['N'] : c 
 
 /** 매장 주소의 호스트는 상수다 — 서버가 준 값은 이름 한 조각으로만 쓴다 (오픈 리다이렉트 방지) */
 export const STORE_ORIGIN = 'https://store.bricklink.com';
-/** BrickLink 매장 이름으로 받아들이는 모양: 글자 · 숫자 · . _ - 공백. 경로 · 쿼리 문자는 거른다 */
-export const isStoreName = (s: unknown): s is string => typeof s === 'string' && s === s.trim() && s.length > 0 && s.length <= STORE_LINK.storeNameMax && /^[\p{L}\p{N}._ -]+$/u.test(s);
+/** BrickLink 매장 이름으로 받아들이는 모양: 글자 · 숫자 · . _ - 공백(글자나 숫자가 하나는 있어야 한다 — '.' · '..' 같은 경로 조각은 거른다). 경로 · 쿼리 문자는 거른다 */
+export const isStoreName = (s: unknown): s is string => typeof s === 'string' && s === s.trim() && s.length > 0 && s.length <= STORE_LINK.storeNameMax && /^[\p{L}\p{N}._ -]+$/u.test(s) && /[\p{L}\p{N}]/u.test(s);
 /**
  * 매장 주소. 실제 BrickLink 매장 주소는 store.bricklink.com/<매장 이름> 이다 (그 부품 검색 쿼리를 붙이는 방식은 확인하지 못해 매장 첫 화면까지만 간다).
  * 이름이 모양에 안 맞으면 null — 부르는 쪽이 그 부품 · 색 판매 목록으로 간다

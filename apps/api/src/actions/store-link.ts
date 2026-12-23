@@ -6,7 +6,7 @@ import type { Plan } from '@api/lib/parts/optimize';
 import { marketSource } from '@api/lib/parts/market';
 import { latestPlan } from '@api/lib/parts/plan';
 import { defaultShipTo } from '@api/lib/parts/ship-to';
-import { lookupStore } from '@api/lib/parts/store-link';
+import { lookupStore, storeLinkAvailable } from '@api/lib/parts/store-link';
 import { STORE_LINK } from '@api/lib/parts/store-link-config';
 import type { StoreLookup } from '@api/lib/parts/store-link.logic';
 import { ownWanted } from '@api/lib/queries/parts';
@@ -25,7 +25,9 @@ export async function cheapestStore(listId: string, itemId: string, blColor: num
   const p = await latestPlan(listId); const plan = (p?.status === 'ready' ? p.plan : null) as Plan | null;
   const inPlan = plan?.lines.some((l) => l.buys.some((b) => b.itemId.toLowerCase() === itemId.toLowerCase() && b.blColor === blColor));
   if (!inPlan) notFound(); // 계획에 없는 줄은 묻지 않는다 (하루 호출 한도를 아낀다)
+  const source = marketSource();
+  if (!storeLinkAvailable(source)) return { store: null, why: 'off' }; // 운영: 판매자 목록 경로가 없다 — 한도 · 예산을 쓰지 않고 바로 폴백
   if (await rateLimited(`store-link:${v.id}`, ...STORE_LINK.askLimit)) return { store: null, why: 'limit' };
   const cur = await preferredCurrency(v.id);
-  return lookupStore(marketSource(), isCurrency(cur) ? cur : 'KRW', itemId, blColor, cond, await defaultShipTo(v.id));
+  return lookupStore(source, isCurrency(cur) ? cur : 'KRW', itemId, blColor, cond, await defaultShipTo(v.id));
 }

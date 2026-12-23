@@ -8,6 +8,7 @@ import { DEFAULT_PREFS, planFileSummary, planLeftOut, type PlanPrefs } from '@ap
 import { breakdownOf } from '@api/lib/parts/plan-view.logic';
 import { quickEstimate, preferredCurrency, isCurrency } from '@api/lib/parts/estimate';
 import { modelUsage } from '@api/lib/parts/plan';
+import { storeLinkAvailable } from '@api/lib/parts/store-link';
 import { planView } from '@api/lib/parts/plan-view';
 import { PRICE_BASIS } from '@api/lib/parts/estimate-basis-config';
 import { currentSnapshot, planHashExtra } from '@api/lib/parts/snapshot';
@@ -50,6 +51,6 @@ export async function load({ params }: LoadArgs) {
     stale: current === false, breakdown: plan ? breakdownOf(plan, cur === 'KRW' || cur === 'JPY' ? 0 : 2) : null, prep, stock, summary, input, estimate,
     // 절약 제안: 계획이 읽은 시세 그대로 다시 계산한 것. revisionId = 3D에서 보여 줄 버전 (계획을 만들 때의 버전)
     savings: savings ? { proposals: savings.proposals, combined: savings.combined, approved: savings.approved, revisionId: p?.snapshot?.revisionId ?? null } : null,
-    defaults: DEFAULT_PREFS, currencies: CURRENCIES, source: marketSource(), model, rgb,
+    defaults: DEFAULT_PREFS, currencies: CURRENCIES, source: marketSource(), storeLink: storeLinkAvailable(marketSource()), model, rgb,
   };
 }

@@ -12,6 +12,8 @@ const BASE = (process.env.BRICKLINK_BASE_URL ?? 'https://api.bricklink.com/api/s
  * 공식이 401이면(서버 IP가 토큰에 등록되지 않은 등) 그 부탁은 BASE로 되물어서 답을 잃지 않는다. 프록시 단독으로 쓸 때는 이 값을 비운다
  */
 const OFFICIAL = (process.env.BRICKLINK_OFFICIAL_BASE ?? '').replace(/\/+$/, '');
+/** 판매자 목록(/lots)을 물을 수 있는가: 공식 주소에는 그 경로가 없다 — BASE가 모사 서버(공식이 아닌 주소)일 때만 */
+export const sellerLookupAvailable = () => BASE !== OFFICIAL_URL;
 export const bricklinkConfigured = () => !!(process.env.BRICKLINK_CONSUMER_KEY && process.env.BRICKLINK_CONSUMER_SECRET && process.env.BRICKLINK_TOKEN && process.env.BRICKLINK_TOKEN_SECRET);
 
 // 프록시는 BrickLink 페이지를 대신 질러서 익명 할당량(429 잠금)에 걸린다 — 부탁 사이에 숨을 쉰다. 공식 API는 여유 있는 한도라 안 쉰다

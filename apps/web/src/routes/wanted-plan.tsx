@@ -193,7 +193,7 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
           </section>
         ) : (<>
           <div className="lf-pl__tt"><h2 className="lf-h2">{title}</h2><p className="lf-caption">{lead}</p></div>
-          <PlanTable plan={plan} rows={rows} mode={mode} currency={currency} listId={d.list.id} rgb={d.rgb} listName={d.list.name} focusKey={focusKey} />
+          <PlanTable plan={plan} rows={rows} mode={mode} currency={currency} listId={d.list.id} rgb={d.rgb} listName={d.list.name} storeLink={d.storeLink} focusKey={focusKey} />
           <p className="lf-caption">{t('Shipping, fees and tax are not included.')}</p>
         </>)}
         {plan.review.length > 0 && !stockFailed && (
