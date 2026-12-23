@@ -4,7 +4,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { marketQuotes } from '@lefa/db';
 import { stockLots, type SellerLot } from '../bricklink';
 import { db } from '../db';
-import { cachedMarket, convertQuote, fakeMarket, fetchMarket, fxRates, takeCall, type Currency, type Source } from './market';
+import { cachedMarket, convertQuote, fakeMarket, fetchMarket, fxRates, takeCall, unCall, type Currency, type Source } from './market';
 import type { Cond } from './optimize';
 
 export const LOTS_SHOWN = 5;
@@ -54,7 +54,7 @@ export function partSellers(source: Source, currency: Currency, itemId: string, 
   if (source === 'fake') return Promise.resolve(fakeLots(itemId, blColor, cond, currency, shipTo));
   const key = `${itemId}:${blColor}:${cond}:${currency}:${shipTo ?? ''}`; const hit = lotsCache.get(key);
   if (hit && Date.now() - hit.at < LOTS_TTL_MS) return hit.value;
-  const value = (async () => { if (!(await takeCall(source))) throw new BudgetUsedUp(); return stockLots(itemId, blColor, cond, currency, shipTo, LOTS_SHOWN); })();
+  const value = (async () => { if (!(await takeCall(source))) throw new BudgetUsedUp(); try { return await stockLots(itemId, blColor, cond, currency, shipTo, LOTS_SHOWN); } catch (e) { await unCall(source).catch(() => {}); throw e; } })(); // 못 읽었으면 오늘 호출 셈에서 거둔다 (망가진 상대가 예산을 태우지 않게)
   lotsCache.set(key, { at: Date.now(), value });
   if (lotsCache.size > LOTS_MAX) lotsCache.delete(lotsCache.keys().next().value!);
   value.catch(() => { if (lotsCache.get(key)?.value === value) lotsCache.delete(key); }); // 실패는 다음에 다시 묻는다

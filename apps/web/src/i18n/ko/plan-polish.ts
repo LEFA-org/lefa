@@ -3,7 +3,6 @@ import type { Catalog } from '..';
 
 export const planPolish: Catalog = {
   'No more ways to save right now.': '지금은 더 아낄 수 있는 방법이 없어요.',
-  '{name} on BrickLink (opens in a new tab)': 'BrickLink의 {name} (새 탭에서 열려요)',
   'See substitute suggestions': '대체 제안 보기',
   'See substitute suggestions · could save {amount}': '대체 제안 보기 · 약 {amount} 절약 가능',
   'Applied changes · {n}': '적용한 변경 · {n}',

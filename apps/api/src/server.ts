@@ -71,6 +71,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'part-checks': () => import('./actions/part-checks'),
   plans: () => import('./actions/plans'),
   'plan-edits': () => import('./actions/plan-edits'),
+  'store-link': () => import('./actions/store-link'),
   settings: () => import('./actions/settings'),
   social: () => import('./actions/social'),
   studio: () => import('./actions/studio'),
