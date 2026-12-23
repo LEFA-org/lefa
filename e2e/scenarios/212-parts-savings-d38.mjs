@@ -170,6 +170,25 @@ export default {
     await p.reload({ waitUntil: 'networkidle' });
     expect(await total() === t0 && await p.getByTestId('sv-applied').count() === 0, 'the original conditions did not survive a reload');
 
+    // 6a. 모두 적용: 목록은 높이가 정해져 안에서 스크롤된다 · 한 번에 적용하면 "모두 적용하면" 문구의 금액만큼 줄고 · 알림의 실행 취소로 한 번에 처음으로
+    {
+      const list = p.getByTestId('sv-list'); const nList = await sec.getByTestId('sv-card').count();
+      const [ch, sh] = await list.evaluate((e) => [e.clientHeight, e.scrollHeight]);
+      expect(ch <= 520, `the suggestion list is ${ch}px tall (should be capped)`);
+      if (nList >= 4) expect(sh > ch && (await list.evaluate((e) => getComputedStyle(e).overflowY)) === 'auto', `${nList} cards do not scroll inside the list (${ch}/${sh})`);
+      expect(await list.getAttribute('tabindex') === '0' && !!(await list.getAttribute('aria-label')), 'the scrolling list is not keyboard reachable / named');
+      const allSave = num((/about\s+(\S+)\s+more/.exec(await sec.getByTestId('sv-combined').innerText()) ?? [])[1]);
+      expect(allSave > 0, `the combined saving reads ${allSave}`);
+      await sec.getByTestId('sv-apply-all').click();
+      await p.getByTestId('sv-applied').waitFor({ timeout: 20000 }); await settle(p);
+      await p.waitForFunction(() => document.querySelectorAll('[data-testid=savings] [data-status=offered]').length === 0, null, { timeout: 20000 });
+      expect(t0 - await total() === allSave, `apply all changed the price by ${t0 - await total()}, not the shown ${allSave}`);
+      expect(await sec.getByTestId('sv-apply-all').count() === 0, 'the apply-all button is still there after everything was applied');
+      await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); // 알림의 실행 취소: 방금 적용한 것 모두
+      await p.waitForFunction(() => document.querySelectorAll('[data-testid=savings] [data-status=offered]').length > 0, null, { timeout: 20000 }); await settle(p);
+      expect(await total() === t0 && await p.getByTestId('sv-applied').count() === 0, `undo did not restore the original price: ${await total()} (was ${t0})`);
+    }
+
     // 6b. 계획이 오래됐으면(수량을 고쳤다) 적용을 막고 안내한다. 그래도 계획은 읽을 수 있다
     const listUrl = planUrl.replace(/\/plan$/, '');
     await p.goto(listUrl, { waitUntil: 'networkidle' });

@@ -102,7 +102,8 @@ function Card({ p, fmt, a, onCheck, canCheck }: { p: Proposal; fmt: (n: number) 
         {p.saving !== null && p.saving !== 0 && (
           <div className="lf-sv__amt">
             <b className="lf-sv__sav" data-testid="sv-saving" data-more={p.saving < 0 ? '' : undefined}>{p.saving < 0 ? <TrendingUp size={16} aria-hidden /> : <TrendingDown size={16} aria-hidden />}{p.saving < 0 ? `+${fmt(-p.saving)}` : `−${fmt(p.saving)}`}</b>
-            <SavingText p={p} fmt={fmt} />
+            {/* 전량을 견준 절감액은 위 금액과 같은 숫자라 눈에는 한 번만 보인다 (화면 읽기 프로그램에는 글로 남긴다) */}
+            {p.saving > 0 && p.scope !== 'partial' ? <span className="lf-sr">{t('Saves about {amount}', { amount: fmt(p.saving) })}</span> : <SavingText p={p} fmt={fmt} />}
           </div>
         )}
       </div>
