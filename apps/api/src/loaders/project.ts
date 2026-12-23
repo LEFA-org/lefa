@@ -77,8 +77,10 @@ export async function load({ params, sp }: LoadArgs) {
   if (tab === 'parts' && parts && sel) {
     const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, sel.id), inventoryPieces(viewerId)]) : [null, 0];
     const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing, colour: r.colour }])) : undefined;
-    const ready = viewerId && result ? await buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length >= MIN_STEPS ? parts.steps.length : 0 }) : null; // plan: Build Ready 요약 (캐시된 시세만)
-    const savings = viewerId && result ? await savingsTeaser(viewerId, p.id, sel.id) : null; // 내 구매 계획이 낸 절약 제안 요약 (계획이 없으면 null)
+    // Build Ready 요약 (캐시된 시세만)과 내 구매 계획의 절약 제안 요약(계획이 없으면 null)은 서로 기다리지 않는다
+    const [ready, savings] = viewerId && result
+      ? await Promise.all([buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length >= MIN_STEPS ? parts.steps.length : 0 }), savingsTeaser(viewerId, p.id, sel.id)])
+      : [null, null];
     partsTab = { result, pieces, status, ready, savings };
   }
   // 색을 정해야 하는 줄과 내가 고른 색 (09-06) — 로그인했을 때만

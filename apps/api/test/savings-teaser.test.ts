@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { teaserOf } from '../src/lib/parts/savings-teaser.logic';
 import type { Proposal } from '../src/lib/parts/savings';
 
-const pr = (id: string, saving: number | null, status: Proposal['status'] = 'offered'): Proposal => ({ id, status, saving, instances: [{ id: 'x' }] } as unknown as Proposal);
+const pr = (id: string, saving: number | null, status: Proposal['status'] = 'offered'): Proposal => ({ id, status, saving, part: id, color: 0, hidden: false, instances: [{ id: 'x' }] } as unknown as Proposal);
 
 describe('teaserOf (Parts tab "Ways to save" summary)', () => {
   it('is null when nothing is left to apply', () => {

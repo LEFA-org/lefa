@@ -35,7 +35,7 @@ export function useSavingsActions(listId: string, stale = false) {
   const t = useT(); const router = useRouter(); const { toast } = useToast(); const [busy, setBusy] = useState<string | null>(null);
   const run = async (key: string, f: () => Promise<{ error?: string } | undefined>) => {
     setBusy(key); const r = await f().finally(() => setBusy(null));
-    if (r?.error) { toast({ title: r.error, tone: 'danger' }); return false; }
+    if (r?.error) { toast({ title: r.error, tone: 'danger' }); router.refresh(); return false; } // 일부만 처리됐을 수 있어서(모두 실행 취소) 오류여도 화면을 다시 읽는다
     router.refresh(); return true;
   };
   const undo = (id: string) => run(`undo:${id}`, () => undoProposal(listId, id));
