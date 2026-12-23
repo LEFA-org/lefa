@@ -75,8 +75,9 @@ describe.skipIf(!url)('store link', () => {
   });
   it('does not ask or count anything where the seller route does not exist (production): off right away', async () => {
     process.env.MARKET_PROVIDER = 'bricklink'; Object.assign(process.env, { BRICKLINK_CONSUMER_KEY: 'k', BRICKLINK_CONSUMER_SECRET: 's', BRICKLINK_TOKEN: 't', BRICKLINK_TOKEN_SECRET: 'ts' });
-    bl.setBricklinkFetch((() => { throw new Error('asked BrickLink'); }) as unknown as typeof fetch);
-    try { expect(await action.cheapestStore(listId, item.itemId, item.blColor, 'N')).toEqual({ store: null, why: 'off' }); }
+    let asked = 0;
+    bl.setBricklinkFetch((() => { asked++; throw new Error('asked BrickLink'); }) as unknown as typeof fetch);
+    try { expect(await action.cheapestStore(listId, item.itemId, item.blColor, 'N')).toEqual({ store: null, why: 'off' }); expect(asked).toBe(0); } // 게이트가 없으면 모의 fetch가 불리고(asked 1) 오류는 삼켜져 같은 'off'가 나온다 — 그래서 호출 수로 증명한다
     finally { process.env.MARKET_PROVIDER = 'fake'; for (const k of ['BRICKLINK_CONSUMER_KEY', 'BRICKLINK_CONSUMER_SECRET', 'BRICKLINK_TOKEN', 'BRICKLINK_TOKEN_SECRET']) delete process.env[k]; }
   });
   it('stops after the hourly limit with why “limit” (the page then opens the listing)', async () => {
