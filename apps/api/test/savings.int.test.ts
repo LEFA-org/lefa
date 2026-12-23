@@ -111,6 +111,22 @@ describe.skipIf(!url)('savings suggestions', () => {
     viewer.id = other; try { expect(await edits.applyAllProposals(listId)).toEqual({ error: 'That list is gone.' }); } finally { viewer.id = me; }
     expect(await subs()).toEqual([]);
   });
+  it('the Parts tab summary: my own plan\'s open suggestions (count, combined saving, biggest first); nothing for someone else or for an applied-all plan', async () => {
+    const [l] = await db.select().from(t.wantedLists).where(o.eq(t.wantedLists.id, listId));
+    const { savingsTeaser } = await import('../src/lib/parts/savings-teaser');
+    const { savings } = await view.planView(listId, me);
+    const tz = await savingsTeaser(me, l!.projectId!, l!.revisionId!);
+    expect(tz).not.toBeNull();
+    expect(tz!.listId).toBe(listId); expect(tz!.count).toBe(savings!.proposals.filter((x) => x.status === 'offered').length);
+    expect(tz!.saving).toBe(savings!.combined?.saving ?? null);
+    const sv = tz!.top.map((x) => x.saving ?? 0); expect(sv).toEqual([...sv].sort((a, b) => b - a)); expect(tz!.top.length).toBeLessThanOrEqual(3);
+    expect(tz!.top.every((x) => x.instances.length === 0)).toBe(true); // 3D 번호 목록은 싣지 않는다
+    expect(await savingsTeaser(other, l!.projectId!, l!.revisionId!)).toBeNull(); // 남의 계획은 보이지 않는다
+    const r = await edits.applyAllProposals(listId);
+    try { expect(r.ok).toBe(true); expect(await savingsTeaser(me, l!.projectId!, l!.revisionId!)).toBeNull(); } // 다 적용했으면 요약이 없다
+    finally { for (const id of r.ids ?? []) await edits.undoProposal(listId, id); }
+    expect(await subs()).toEqual([]);
+  });
   it('keeps the original (still listed, nothing applied), restores it, and "back to the original conditions" removes every approval', async () => {
     const { savings } = await view.planView(listId, me); const pr = savings!.proposals.find((x) => x.status === 'offered')!;
     const before = await cost();

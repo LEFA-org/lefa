@@ -16,8 +16,6 @@
 .lf-sv__why { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-sv__amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; text-align: right; max-width: 220px; }
 .lf-sv__sav { display: inline-flex; align-items: center; gap: 4px; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-feedback-success); white-space: nowrap; }
-.lf-sv__badges { display: flex; flex-wrap: wrap; gap: 8px; }
-.lf-sv__badge { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 10px; border-radius: 6px; font-size: 12px; line-height: 16px; background: var(--color-feedback-success-bg); color: var(--color-feedback-success); }
 .lf-sv__state { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-feedback-success); }
 .lf-sv__state[data-tone="muted"] { color: var(--color-text-secondary); }
 .lf-sv__acts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -109,9 +107,6 @@
 .lf-sv__title { font-size: 14px; line-height: 20px; }
 .lf-sv__sav { font-size: 16px; line-height: 24px; }
 .lf-sv__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
-.lf-sv__badges { gap: 4px 16px; }
-.lf-sv__badge { min-height: 0; padding: 0; border-radius: 0; background: none; color: var(--color-text-secondary); }
-.lf-sv__badge svg { color: var(--color-feedback-success); }
 .lf-sv__acts { justify-content: flex-end; flex-wrap: nowrap; }
 @media (max-width: 760px) {
   .lf-sv__list { max-height: min(520px, 62vh); padding: 4px; }
@@ -120,3 +115,19 @@
   .lf-sv__hact { width: 100%; }
   .lf-sv__hact .ult-button { flex: 1; min-height: 44px; }
 }
+
+/* 작품 Parts 탭의 "Ways to save" 요약 카드 */
+.lf-svt { display: flex; flex-direction: column; gap: 12px; }
+.lf-svt__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lf-svt__ht { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lf-svt__ht h2 { margin: 0; }
+.lf-svt__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lf-svt__row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-svt__title { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.lf-svt__row .lf-sv__ic { width: 32px; height: 32px; }
+@media (max-width: 760px) { .lf-svt__head .ult-button, .lf-svt__head a { width: 100%; justify-content: center; min-height: 44px; } }
+
+/* 카드 한 장 = 제목 · 금액 / 한 줄 설명 / 영향 한 줄 + 단추 (적용만 채운 단추, 나머지는 글자 단추) */
+.lf-sv__impact { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-sv__impact svg { color: var(--color-feedback-success); flex: none; }
+.lf-sv__acts { gap: 4px; }

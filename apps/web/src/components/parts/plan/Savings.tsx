@@ -63,15 +63,14 @@ export function useSavingsActions(listId: string, stale = false) {
 }
 export type SavingsActions = ReturnType<typeof useSavingsActions>;
 
-/** 외관 · 조립 표시: 색만이 아니라 아이콘 + 글자 */
+/** 외관 · 조립 영향: 한 줄로 (색만이 아니라 아이콘 + 글자). 색을 바꾸면 "밖에서 안 보이는 자리", 아니면 "모양 그대로" */
 export function Impact({ p }: { p: Proposal }) {
   const t = useT();
-  const look = p.look === 'hidden' ? t('Not visible from outside') : t('Same shape');
   return (
-    <div className="lf-sv__badges">
-      <span className="lf-sv__badge" data-testid="sv-look">{p.look === 'hidden' ? <EyeOff size={14} aria-hidden /> : <Check size={14} aria-hidden />}{t.ctx('Look', 'savings')} · {look}</span>
-      <span className="lf-sv__badge" data-testid="sv-build"><Check size={14} aria-hidden />{t.ctx('Build', 'savings')} · {t.ctx('No change', 'savings')}</span>
-    </div>
+    <p className="lf-sv__impact" data-testid="sv-impact">
+      {p.look === 'hidden' ? <EyeOff size={14} aria-hidden /> : <Check size={14} aria-hidden />}
+      <span data-testid="sv-look">{p.look === 'hidden' ? t('Hidden from outside') : t('Same look')}</span><span aria-hidden>·</span><span data-testid="sv-build">{t('Same build')}</span>
+    </p>
   );
 }
 
@@ -109,8 +108,8 @@ function Card({ p, fmt, a, onCheck, canCheck }: { p: Proposal; fmt: (n: number) 
       </div>
       <div className="lf-sv__meta"><Impact p={p} />{p.status === 'kept' && <p className="lf-sv__state" data-tone="muted">{t('Original kept')}</p>}</div>
       <div className="lf-sv__acts">
-        {canCheck && <Button size="sm" variant="secondary" leadingIcon={<ScanEye size={16} />} disabled={lock} onClick={(e) => onCheck(p, e.currentTarget)} data-testid="sv-check">{t('Check in 3D')}</Button>}
-        <Button size="sm" variant="secondary" loading={pending('apply')} disabled={lock || a.stale} onClick={() => void a.apply(p.id)} data-testid="sv-apply">{t('Apply this change')}</Button>
+        {canCheck && <Button size="sm" variant="ghost" leadingIcon={<ScanEye size={16} />} disabled={lock} onClick={(e) => onCheck(p, e.currentTarget)} data-testid="sv-check">{t('Check in 3D')}</Button>}
+        <Button size="sm" variant="primary" loading={pending('apply')} disabled={lock || a.stale} onClick={() => void a.apply(p.id)} data-testid="sv-apply">{t('Apply this change')}</Button>
         {p.status === 'kept'
           ? <Button size="sm" variant="ghost" loading={pending('undo')} disabled={lock} onClick={() => void a.undo(p.id)} data-testid="sv-again">{t('Show again')}</Button>
           : <Button size="sm" variant="ghost" loading={pending('keep')} disabled={lock} onClick={() => void a.keep(p.id)} data-testid="sv-keep">{t('Keep original')}</Button>}

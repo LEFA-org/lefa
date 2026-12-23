@@ -10,7 +10,7 @@ export default {
   tags: ['parts', 'plan', 'savings', 'a11y', 'mobile'],
   async run({ p, b, base, expect, artifacts }) {
     const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/212-${n}.png`, fullPage: true }); };
-    const { planUrl } = await planForWork(p, { base, title: `E2E Savings ${Date.now().toString(36)}` });
+    const { id: workId, listId, planUrl } = await planForWork(p, { base, title: `E2E Savings ${Date.now().toString(36)}` });
     const sum = p.getByTestId('plan-summary'); const sec = p.getByTestId('savings');
     await sec.waitFor({ timeout: 15000 });
     const total = async (page = p) => num(await page.getByTestId('plan-summary').getByTestId('plan-total').innerText());
@@ -21,7 +21,7 @@ export default {
     expect(await cards.count() >= 1, 'there is no suggestion card');
     const c0 = cards.first();
     const text = await sec.innerText();
-    expect(/Look/.test(text) && /Build/.test(text), `a card has no look/build impact: ${text.slice(0, 200)}`);
+    expect(/(Same look|Hidden from outside)/.test(text) && /Same build/.test(text), `a card has no look/build impact: ${text.slice(0, 200)}`);
     expect(text.includes('Shipping, fees and tax are not included.'), 'the section does not say shipping is separate');
     expect(!/\b\d+ (shops?|sellers?|stores?)\b/i.test(text), 'the section claims a number of shops');
     // 같은 화면의 옛 "Substitutes to review"는 독립 절감액을 더한 금액 문구와 일괄 승인을 보이지 않는다 (새 구역의 금액과 어긋나고, 색 변경을 3D 확인 없이 한꺼번에 적용하게 된다)
@@ -187,6 +187,20 @@ export default {
       await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); // 알림의 실행 취소: 방금 적용한 것 모두
       await p.waitForFunction(() => document.querySelectorAll('[data-testid=savings] [data-status=offered]').length > 0, null, { timeout: 20000 }); await settle(p);
       expect(await total() === t0 && await p.getByTestId('sv-applied').count() === 0, `undo did not restore the original price: ${await total()} (was ${t0})`);
+    }
+
+    // 6a-2. 작품 Parts 탭: 내 구매 계획이 낸 제안의 요약 카드 (개수 · 가장 큰 몇 개) + 같은 구매 계획 화면으로 가는 링크. 폰에서도 가로로 넘치지 않는다
+    {
+      await p.goto(`${base}/projects/${workId}?tab=parts`, { waitUntil: 'networkidle' });
+      const tz = p.getByTestId('savings-teaser'); await tz.waitFor({ timeout: 15000 });
+      const rowsN = await tz.getByTestId('savings-teaser-row').count();
+      expect(rowsN >= 1 && rowsN <= 3, `the Parts tab summary lists ${rowsN} suggestions`);
+      expect(/Found \d+ ways? to save/.test(await tz.innerText()), `the summary does not say how many: ${(await tz.innerText()).slice(0, 160)}`);
+      expect(await tz.getByTestId('savings-teaser-open').getAttribute('href') === `/library/wanted/${listId}/plan`, 'the summary does not open the purchase plan');
+      await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
+      expect(await overflowX(p) <= 0, 'the Parts tab scrolls sideways on a phone with the summary');
+      await p.setViewportSize({ width: 1280, height: 900 });
+      await p.goto(planUrl, { waitUntil: 'networkidle' }); await sec.waitFor({ timeout: 15000 });
     }
 
     // 6b. 계획이 오래됐으면(수량을 고쳤다) 적용을 막고 안내한다. 그래도 계획은 읽을 수 있다
