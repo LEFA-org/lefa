@@ -96,6 +96,21 @@ describe.skipIf(!url)('savings suggestions', () => {
     expect(await subs()).toEqual([]);
   });
 
+  it('"apply all" approves the best suggestion of each slot at once, only for the owner, and one undo per id takes them back', async () => {
+    const before = await cost(); expect(await subs()).toEqual([]);
+    const { savings } = await view.planView(listId, me);
+    const offered = savings!.proposals.filter((x) => x.status === 'offered');
+    const r = await edits.applyAllProposals(listId);
+    expect(r.ok).toBe(true); expect(r.ids!.length).toBeGreaterThan(0); expect(r.ids!.length).toBe(savings!.combined?.count ?? r.ids!.length);
+    expect(new Set(r.ids!.map((id) => { const p = offered.find((x) => x.id === id)!; return `${p.part}:${p.color}:${p.hidden}`; })).size).toBe(r.ids!.length); // 같은 자리는 하나만
+    const after = await cost(); expect(after).toBeLessThan(before);
+    if (savings!.combined) expect(Math.round(before - after)).toBe(savings!.combined.saving);
+    expect(await edits.applyAllProposals(listId)).toEqual({ error: 'That suggestion is no longer offered. Plan again.' }); // 더 적용할 것이 없다
+    for (const id of r.ids!) expect(await edits.undoProposal(listId, id)).toEqual({ ok: true });
+    expect(await cost()).toBe(before); expect(await subs()).toEqual([]);
+    viewer.id = other; try { expect(await edits.applyAllProposals(listId)).toEqual({ error: 'That list is gone.' }); } finally { viewer.id = me; }
+    expect(await subs()).toEqual([]);
+  });
   it('keeps the original (still listed, nothing applied), restores it, and "back to the original conditions" removes every approval', async () => {
     const { savings } = await view.planView(listId, me); const pr = savings!.proposals.find((x) => x.status === 'offered')!;
     const before = await cost();

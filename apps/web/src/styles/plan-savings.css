@@ -98,3 +98,25 @@
 .lf-sv__arow .ult-button { min-height: 44px; flex: none; }
 @media (max-width: 760px) {
   }
+
+/* 제안 카드 정리: 줄마다 "무엇을 → 얼마" 한 눈에, 부가 정보는 조용한 한 줄, 단추는 작게 한 줄. 목록은 높이를 정해 안에서 스크롤한다 */
+.lf-sv__hact { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lf-sv__list { gap: 8px; max-height: min(480px, 58vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 8px; margin: 0; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-2); }
+.lf-sv__list:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-sv__card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 12px 16px; border-radius: 8px; }
+.lf-sv__card > .lf-sv__top { grid-column: 1 / -1; align-items: center; }
+.lf-sv__ic { width: 32px; height: 32px; border-radius: 8px; }
+.lf-sv__title { font-size: 14px; line-height: 20px; }
+.lf-sv__sav { font-size: 16px; line-height: 24px; }
+.lf-sv__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
+.lf-sv__badges { gap: 4px 16px; }
+.lf-sv__badge { min-height: 0; padding: 0; border-radius: 0; background: none; color: var(--color-text-secondary); }
+.lf-sv__badge svg { color: var(--color-feedback-success); }
+.lf-sv__acts { justify-content: flex-end; flex-wrap: nowrap; }
+@media (max-width: 760px) {
+  .lf-sv__list { max-height: min(520px, 62vh); padding: 4px; }
+  .lf-sv__card { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .lf-sv__acts { flex-wrap: wrap; justify-content: stretch; }
+  .lf-sv__hact { width: 100%; }
+  .lf-sv__hact .ult-button { flex: 1; min-height: 44px; }
+}

@@ -1,6 +1,6 @@
 import { Check, ChevronDown, EyeOff, PaintBucket, RefreshCw, ScanEye, Tag as TagIcon, TrendingDown, TrendingUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { applyProposal, keepOriginal, resetChanges, undoProposal } from '@/actions/plan-edits';
+import { applyAllProposals, applyProposal, keepOriginal, resetChanges, undoProposal } from '@/actions/plan-edits';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { Button, useToast } from '@/ui';
@@ -47,6 +47,13 @@ export function useSavingsActions(listId: string, stale = false) {
     apply: async (id: string) => {
       const ok = await run(`apply:${id}`, () => applyProposal(listId, id));
       if (ok) toast({ title: t('Applied to my purchase list'), tone: 'success', duration: SAVINGS.undoToastMs, action: { label: t.ctx('Undo', 'savings'), onClick: () => void undo(id) } });
+      return ok;
+    },
+    /** 적용할 수 있는 제안을 한꺼번에 (같은 자리는 절감액이 큰 하나만). 알림의 "실행 취소"는 방금 적용한 것을 모두 거둔다 */
+    applyAll: async () => {
+      let ids: string[] = [];
+      const ok = await run('apply-all', async () => { const r = await applyAllProposals(listId); ids = r.ids ?? []; return r; });
+      if (ok) toast({ title: t('Applied {n} changes to my purchase list', { n: t.num(ids.length) }), tone: 'success', duration: SAVINGS.undoToastMs, action: { label: t.ctx('Undo', 'savings'), onClick: () => void run('undo-all', async () => { for (const id of ids) { const r = await undoProposal(listId, id); if (r?.error) return r; } return undefined; }) } });
       return ok;
     },
     undo,
@@ -99,14 +106,13 @@ function Card({ p, fmt, a, onCheck, canCheck }: { p: Proposal; fmt: (n: number) 
           </div>
         )}
       </div>
-      <Impact p={p} />
-      {p.status === 'kept' && <p className="lf-sv__state" data-tone="muted">{t('Original kept')}</p>}
+      <div className="lf-sv__meta"><Impact p={p} />{p.status === 'kept' && <p className="lf-sv__state" data-tone="muted">{t('Original kept')}</p>}</div>
       <div className="lf-sv__acts">
-        {canCheck && <Button variant="secondary" leadingIcon={<ScanEye size={16} />} disabled={lock} onClick={(e) => onCheck(p, e.currentTarget)} data-testid="sv-check">{t('Check in 3D')}</Button>}
-        <Button variant="secondary" loading={pending('apply')} disabled={lock || a.stale} onClick={() => void a.apply(p.id)} data-testid="sv-apply">{t('Apply this change')}</Button>
+        {canCheck && <Button size="sm" variant="secondary" leadingIcon={<ScanEye size={16} />} disabled={lock} onClick={(e) => onCheck(p, e.currentTarget)} data-testid="sv-check">{t('Check in 3D')}</Button>}
+        <Button size="sm" variant="secondary" loading={pending('apply')} disabled={lock || a.stale} onClick={() => void a.apply(p.id)} data-testid="sv-apply">{t('Apply this change')}</Button>
         {p.status === 'kept'
-          ? <Button variant="ghost" loading={pending('undo')} disabled={lock} onClick={() => void a.undo(p.id)} data-testid="sv-again">{t('Show again')}</Button>
-          : <Button variant="ghost" loading={pending('keep')} disabled={lock} onClick={() => void a.keep(p.id)} data-testid="sv-keep">{t('Keep original')}</Button>}
+          ? <Button size="sm" variant="ghost" loading={pending('undo')} disabled={lock} onClick={() => void a.undo(p.id)} data-testid="sv-again">{t('Show again')}</Button>
+          : <Button size="sm" variant="ghost" loading={pending('keep')} disabled={lock} onClick={() => void a.keep(p.id)} data-testid="sv-keep">{t('Keep original')}</Button>}
       </div>
     </article>
   );
@@ -143,7 +149,10 @@ export function SavingsSection({ s, fmt, a, onCheck, canCheck }: { s: SavingsDat
           <p className="lf-sv__cap">{t('The biggest savings come first. Check each in 3D, then apply it yourself.')}</p>
           {s.combined && <p className="lf-sv__combo" data-testid="sv-combined">{t('Applying all {n} saves about {amount} more.', { n: t.num(s.combined.count), amount: fmt(s.combined.saving) })}</p>}
         </div>
-        {appliedN > 0 && <Button variant="ghost" size="sm" loading={a.busy === 'reset'} disabled={a.busy !== null} onClick={() => void a.reset()} data-testid="sv-reset">{t('Back to the original conditions')}</Button>}
+        <div className="lf-sv__hact">
+          {s.combined && <Button variant="primary" size="sm" loading={a.busy === 'apply-all'} disabled={a.busy !== null || a.stale} onClick={() => void a.applyAll()} data-testid="sv-apply-all">{t('Apply all {n}', { n: t.num(s.combined.count) })}</Button>}
+          {appliedN > 0 && <Button variant="ghost" size="sm" loading={a.busy === 'reset'} disabled={a.busy !== null} onClick={() => void a.reset()} data-testid="sv-reset">{t('Back to the original conditions')}</Button>}
+        </div>
       </div>
       {appliedN > 0 && (
         <details className="lf-sv__applied" data-testid="sv-applied">
@@ -155,7 +164,7 @@ export function SavingsSection({ s, fmt, a, onCheck, canCheck }: { s: SavingsDat
       {a.stale && <p className="lf-sv__cap" role="status" data-testid="sv-stale">{t('Based on an earlier plan. Plan again, then apply.')}</p>}
       {!s.proposals.length && <p className="lf-sv__cap" data-testid="sv-none">{t('The changes you approved no longer match this plan. You can go back to the original conditions.')}</p>}
       {s.proposals.length > 0 && !listed.length && <p className="lf-sv__cap" data-testid="sv-empty">{t('No more ways to save right now.')}</p>}
-      {listed.length > 0 && <div className="lf-sv__list">{listed.map((p) => <Card key={p.id} p={p} fmt={fmt} a={a} onCheck={onCheck} canCheck={canCheck} />)}</div>}
+      {listed.length > 0 && <div className="lf-sv__list" role="region" aria-label={t('Ways to save')} tabIndex={0} data-testid="sv-list">{listed.map((p) => <Card key={p.id} p={p} fmt={fmt} a={a} onCheck={onCheck} canCheck={canCheck} />)}</div>}
       <p className="lf-sv__cap">{t('Changes only affect your purchase list. The 3D file and the public work stay as they are.')} {t('Shipping, fees and tax are not included.')}</p>
     </section>
   );
