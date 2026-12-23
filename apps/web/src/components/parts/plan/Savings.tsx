@@ -109,7 +109,7 @@ function Card({ p, fmt, a, onCheck, canCheck }: { p: Proposal; fmt: (n: number) 
       <div className="lf-sv__meta"><Impact p={p} />{p.status === 'kept' && <p className="lf-sv__state" data-tone="muted">{t('Original kept')}</p>}</div>
       <div className="lf-sv__acts">
         {canCheck && <Button size="sm" variant="ghost" leadingIcon={<ScanEye size={16} />} disabled={lock} onClick={(e) => onCheck(p, e.currentTarget)} data-testid="sv-check">{t('Check in 3D')}</Button>}
-        <Button size="sm" variant="primary" loading={pending('apply')} disabled={lock || a.stale} onClick={() => void a.apply(p.id)} data-testid="sv-apply">{t('Apply this change')}</Button>
+        <Button size="sm" variant="secondary" loading={pending('apply')} disabled={lock || a.stale} onClick={() => void a.apply(p.id)} data-testid="sv-apply">{t('Apply this change')}</Button>
         {p.status === 'kept'
           ? <Button size="sm" variant="ghost" loading={pending('undo')} disabled={lock} onClick={() => void a.undo(p.id)} data-testid="sv-again">{t('Show again')}</Button>
           : <Button size="sm" variant="ghost" loading={pending('keep')} disabled={lock} onClick={() => void a.keep(p.id)} data-testid="sv-keep">{t('Keep original')}</Button>}
