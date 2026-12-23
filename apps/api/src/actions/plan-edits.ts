@@ -7,6 +7,7 @@ import { db } from '@api/lib/db';
 import type { Plan } from '@api/lib/parts/optimize';
 import { latestPlan } from '@api/lib/parts/plan';
 import { planView } from '@api/lib/parts/plan-view';
+import { bestPerSlot } from '@api/lib/parts/savings';
 import { MAX_QTY } from '@api/lib/parts/snapshot';
 import { approvalsForKind } from '@api/lib/parts/substitutes';
 import type { AltKind } from '@api/lib/parts/sub-diff';
@@ -96,6 +97,17 @@ export async function applyProposal(listId: string, proposalId: string): Promise
   if (!p || p.status === 'applied') return p ? { ok: true } : { error: GONE };
   await saveSlot(listId, v.id, p, p.target);
   return { ok: true };
+}
+
+/** 아직 적용하지 않은 제안을 한꺼번에 승인한다. 같은 자리를 겹쳐 바꾸는 제안은 절감액이 큰 하나만 (화면의 "모두 적용하면"과 같은 묶음). 승인한 제안 번호를 돌려줘서 한 번에 실행 취소할 수 있다 */
+export async function applyAllProposals(listId: string): Promise<{ ok?: true; error?: string; ids?: string[] }> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.' };
+  if (!(await ownWanted(v.id, listId))) return { error: 'That list is gone.' };
+  const { savings } = await planView(listId, v.id);
+  const picked = bestPerSlot((savings?.proposals ?? []).filter((p) => p.status === 'offered'));
+  if (!picked.length) return { error: GONE };
+  for (const p of picked) await saveSlot(listId, v.id, p, p.target);
+  return { ok: true, ids: picked.map((p) => p.id) };
 }
 
 /** 승인을 거둔다 (실행 취소) — 승인했던 제안 · "원본 유지"로 내려 둔 제안 모두 */
