@@ -1,5 +1,6 @@
 // 영상 길이 설정 (Auto · Target · Manual — media-length-config): 스냅샷의 length 필드를 읽고 · 바꾸고 · 칩으로 고른 길이를 적용한다. 순수 — 웹이 그대로 쓴다.
 // 길이를 템플릿이 정하는 일(자기 Auto 산식)은 templates.ts, 산식이 없는 템플릿을 목표 길이에 맞추는 일은 media-quick setLength가 한다 (fitToTarget)
+import { ASM_SLUG } from '../media-assembly-config';
 import { AUTO_FORMULA_TEMPLATES, LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS, type ProjectLength } from '../media-length-config';
 import { setLength, lengthSeconds } from '../media-quick';
 import type { OpResult } from './ops';
@@ -14,7 +15,19 @@ export const lengthOf = (s: ProjectSnapshot): ProjectLength => s.length ?? { mod
 /** 장면 길이를 손으로 바꿨다: 영상 길이는 Manual (칩으로 다시 고르면 Auto · Target으로 돌아간다). Full Build 표시는 남긴다 */
 export function markManual(s: ProjectSnapshot): ProjectSnapshot {
   if (s.length?.mode === 'manual') return s;
-  return { ...s, length: { mode: 'manual', ...(s.length?.fullBuild ? { fullBuild: true } : {}) } };
+  return { ...dropAsmSpeed(s), length: { mode: 'manual', ...(s.length?.fullBuild ? { fullBuild: true } : {}) } };
+}
+
+/**
+ * 조립 템플릿의 조립 속도(장면 sequence.settings.speed)는 Manual이 되는 순간 지운다: 지금 장면 길이에 이미 반영돼 있고, Manual에서 속도는 "이 길이보다 먼저 끝내기"라서 1부터 다시 센다.
+ */
+function dropAsmSpeed(s: ProjectSnapshot): ProjectSnapshot {
+  if (s.templateSlug !== ASM_SLUG || !s.scenes.some((sc) => sc.sequence?.settings?.speed !== undefined)) return s;
+  return { ...s, scenes: s.scenes.map((sc) => {
+    if (sc.sequence?.settings?.speed === undefined) return sc;
+    const { settings, ...meta } = sc.sequence; const { speed: _speed, ...rest } = settings; void _speed;
+    return { ...sc, sequence: { ...meta, ...(Object.keys(rest).length ? { settings: rest } : {}) } };
+  }) };
 }
 
 /** 조립 장면이 있는가 */

@@ -1,13 +1,19 @@
 // "조립" 템플릿의 조립 스타일 (Make it yours · Motion 묶음의 맨 위 — 조립 재설계 S2): 설명서처럼(기본) · 퍼져서 모이기. 고른 스타일의 한 줄 설명, 단계 없는 모델이면 편집기에만 한 줄 안내.
 // 편집은 껍데기의 edit 하나 (되돌리기 한 단계 · 자동 저장): 템플릿을 같은 slug로 다시 만들어 조립 장면 · 구도만 바뀌고 글자 · 배경 · 길이는 그대로다 (previewTemplateSwitchStyled).
 // 사람이 고른 스타일(기본이 아닌 것)만 direction.motion.variant에 남는다. 스타일 → 엔진 매핑은 media-scene/assembly의 ASSEMBLY_STYLE_ENGINES 한 곳.
-import { Info, Layers } from 'lucide-react';
+// 그 아래 "Assembly speed" 슬라이더 (설계 4.1): 길이 방식마다 뜻이 다르다 — media-scene/assembly-speed. Target에서는 슬라이더 대신 한 줄. 놓을 때 한 번만 적용한다 (편집 한 번 = 되돌리기 한 단계).
+import { Gauge, Info, Layers } from 'lucide-react';
+import { useId } from 'react';
 import { SegmentedControl, useToast } from '@/ui';
 import { ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, type AsmStyle } from '@api/lib/media-assembly-config';
 import { hasAsmSection, hasNoSteps } from '@api/lib/media-scene/assembly';
 import { previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
+import { asmPaceView, setAsmSpeed } from '@api/lib/media-scene/assembly-speed';
+import { CommitSlider } from '../editor/SequencePanel';
+import { formatSetting } from '../editor/sequence-controls';
 import { templateMemo } from './gallery';
 import { useShellContext, type Shell } from './useShell';
+import '@/styles/media-tplv3-loop.css';
 
 /** 조립 스타일 묶음을 보일지: **저장된** 템플릿이 조립이고 모델 장면이 있을 때만 (옛 slug로 만든 프로젝트는 보이지 않는다 — hasAsmSection) */
 export const hasAsmGroup = (sh: Pick<Shell, 's'>) => hasAsmSection(sh.s);
@@ -35,6 +41,32 @@ export function AsmBody() {
         <p className="lf-lp-cap" data-testid="asm-style-desc">{t(ASM_STYLE_DESCS[now])}</p>
         {hasNoSteps(modelInfo) && !staged && <p className="lf-lp-cap lf-tr-info" data-testid="asm-nosteps"><Info size={16} aria-hidden />{t('This model has no build steps, so it’s built from the bottom up.')}</p>}
       </div>
+      <AsmSpeed />
+    </div>
+  );
+}
+
+function AsmSpeed() {
+  const sh = useShellContext(); const { t, s, p, modelInfo, edit, ed, play } = sh; const { toast } = useToast();
+  const id = useId();
+  const view = asmPaceView(s);
+  if (!view) return null;
+  const set = (speed: number) => {
+    if (!modelInfo || speed === view.value) return;
+    let done = false;
+    edit((x) => { const r = setAsmSpeed(x, speed, { model: modelInfo, hasBuildSteps: !!p.model?.steps }); done = r.ok; return r; });
+    if (done) { play.seek(0); toast({ title: t('Assembly speed: {value}', { value: formatSetting('speed', speed) }), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } }); }
+  };
+  return (
+    <div className="lf-lp-sec lf-asm-speed" data-testid="asm-speed">
+      <span className="lf-lp-label" id={id}><Gauge size={14} aria-hidden /> {t('Assembly speed')}</span>
+      {view.mode === 'target'
+        ? <p className="lf-lp-cap" data-testid="asm-speed-target">{t('The target length sets the assembly speed.')}</p>
+        : <>
+          <CommitSlider c={{ key: 'speed', kind: 'range', label: 'Assembly speed', min: view.min, max: view.max, step: view.step, initial: view.value }} labelId={id} value={view.value} disabled={!modelInfo} onCommit={set}
+            marks={[{ value: view.min, label: t('Slower') }, { value: view.max, label: t('Faster') }]} />
+          <p className="lf-lp-cap" data-testid="asm-speed-about">{t('About {n}s of assembly', { n: view.seconds })}</p>
+        </>}
     </div>
   );
 }

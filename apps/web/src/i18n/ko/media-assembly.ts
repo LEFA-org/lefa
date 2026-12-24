@@ -15,5 +15,11 @@ export const mediaAssembly: Catalog = {
   'One step at a time, the key parts one by one.': '한 단계씩, 중요한 부품은 하나씩 나와요.',
   'Parts float in the air, then gather into place.': '공중에 떠 있다가 모여요.',
   'Assembly style: {name}': '조립 스타일: {name}',
+  // 조립 속도 슬라이더 ('Assembly speed'는 media-seq에 있다)
+  'Slower': '느리게',
+  'Faster': '빠르게',
+  'About {n}s of assembly': '조립 약 {n}초',
+  'The target length sets the assembly speed.': '목표 길이에 맞춰 조립 속도가 정해져요.',
+  'Assembly speed: {value}': '조립 속도: {value}',
   'This model has no build steps, so it’s built from the bottom up.': '이 모델에는 조립 단계가 없어서 아래에서 위로 쌓는 순서로 나와요.',
 };

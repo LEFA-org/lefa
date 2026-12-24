@@ -2,6 +2,7 @@
 // 켜짐(E2E_ASM=1): 갤러리의 3D 카드는 조립 · 모델 투어 둘(조립이 먼저 — 지금 쓰는 템플릿 카드는 고른 채로 남는다), 옛 3D 카드는 숨는다 → 조립을 고르면 장면 셋(Hook · Assembly · Reveal) ·
 // Make it yours · Motion에 "Assembly style"(설명서처럼 · 퍼져서 모이기), 옛 조립 방식 고르기(Directional · Layer · Wave …)는 이 화면에 없다 → 스타일을 바꾸면 미리보기 그림 · 저장된 장면(direction.motion.variant · 조립 종류)이 바뀌고
 // 길이 · 글자는 그대로, 되돌리기로 돌아온다 → 끝까지 내보내기 시작(영상 + 엔딩 카드) → axe(라이트 · 다크) · 휴대폰 390px(가로 스크롤 없음 · 44px).
+// 조립 속도 슬라이더(설계 4.1): Auto에서 바꾸면 영상 길이가 바뀌고 "About {n}s of assembly"가 따라온다 · 되돌리기 · 목표 길이(30 s)에서는 슬라이더 없이 한 줄 · 휴대폰에서 눌러 바꾼다(44px) · 라이트 · 다크 axe.
 // 꺼짐(기본 — E2E_ASM 없이): 갤러리에 조립 카드가 없고 옛 3D 카드가 그대로이며 Motion에 조립 스타일이 없다 (같은 시나리오를 한 번 더 돌린다).
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다)으로 돈다. 3D 샘플 모델이 필요하다(e2e:isolated가 LITOR_PACK_BIN으로 시드한다).
 // 스크린샷: E2E_SHOTS=1 E2E_SHOT_DIR=<폴더>
@@ -240,6 +241,86 @@ export default {
         await small(m, 'gallery cards on the phone', /tpl-card/);
         await shot(m, 'phone-light-gallery');
       } finally { await phone.close(); }
+
+      // 9b. 조립 속도 (설계 4.1): 지금은 설명서처럼 · Auto. 손잡이를 키보드로 한 칸 올리면 영상이 짧아지고 되돌리면 그대로 돌아온다
+      const speedBox = (page) => page.getByTestId('asm-speed');
+      const thumb = (page) => speedBox(page).getByRole('slider', { name: 'Assembly speed' });
+      const aboutSeconds = async (page) => Number(/(\d+)/.exec(await speedBox(page).getByTestId('asm-speed-about').innerText())?.[1]);
+      const sceneSeconds = (s) => Math.max(1, Math.round(s.scenes[1].durationFrames / s.fps));
+      const openSpeed = async (page) => {
+        await page.goto(`${base}/studio/media/projects/${id}/edit`); await preview(page).waitFor({ timeout: 30000 }); await skipTour(page); await motionOpen(page);
+        await speedBox(page).waitFor({ timeout: 15000 }); await page.waitForFunction(() => !document.querySelector('[data-testid="asm-speed"] [role=slider][aria-disabled]'), null, { timeout: 60000 });
+      };
+      await openSpeed(p);
+      const a0 = await savedSnap(p, id, (x) => !x.direction?.motion?.variant && x.scenes[1].sequence?.kind === 'guided', 'guided before the speed slider');
+      expect(await thumb(p).getAttribute('aria-valuetext') === '1×', `the speed starts at ${await thumb(p).getAttribute('aria-valuetext')}`);
+      expect(await aboutSeconds(p) === sceneSeconds(a0), `About ${await aboutSeconds(p)}s, the assembly scene is ${sceneSeconds(a0)}s`);
+      const speedText = await speedBox(p).innerText();
+      expect(speedText.includes('Slower') && speedText.includes('Faster'), `the slider ends are not named: ${speedText}`);
+      await thumb(p).focus(); await p.keyboard.press('ArrowRight');
+      await p.locator('.ult-toast').filter({ hasText: 'Assembly speed: 1.25×' }).waitFor();
+      const a1 = await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 1.25, 'speed 1.25 saved');
+      expect(a1.durationFrames < a0.durationFrames && a1.scenes[1].durationFrames < a0.scenes[1].durationFrames, `faster did not shorten the video (${a0.durationFrames} → ${a1.durationFrames})`);
+      expect(a1.scenes.map((x) => x.name).join('/') === 'Hook/Assembly/Reveal', 'the speed change changed the scenes');
+      expect(await thumb(p).getAttribute('aria-valuetext') === '1.25×', 'the slider does not show 1.25×');
+      expect(await aboutSeconds(p) === sceneSeconds(a1), `About ${await aboutSeconds(p)}s after the change, the scene is ${sceneSeconds(a1)}s`);
+      await p.locator('.ult-toast').filter({ hasText: 'Assembly speed' }).getByRole('button', { name: 'Undo' }).click();
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings === undefined && x.durationFrames === a0.durationFrames, 'the speed change undone');
+      await thumb(p).focus(); await p.keyboard.press('ArrowLeft');
+      const slow = await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 0.75, 'speed 0.75 saved');
+      expect(slow.durationFrames > a0.durationFrames, `slower did not lengthen the video (${a0.durationFrames} → ${slow.durationFrames})`);
+      await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 1.5, 'speed 1.5 saved');
+      // 화면 캡처 · axe: 새로 연 화면(알림 없음)에서 다크 · 라이트
+      const shootSpeed = async (page, name) => { await speedBox(page).scrollIntoViewIfNeeded(); await settle(page); await shot(page, name); };
+      await openSpeed(p);
+      expect(await thumb(p).getAttribute('aria-valuetext') === '1.5×', 'the speed is lost after reopening');
+      await axe(p, 'dark editor, Assembly speed', '[data-testid=asm-body]'); await shootSpeed(p, 'speed-desktop-dark');
+      const lightSpeed = await open('light', { width: 1440, height: 900 });
+      try {
+        const l2 = ready(await lightSpeed.newPage()); await openSpeed(l2);
+        await axe(l2, 'light editor, Assembly speed', '[data-testid=asm-body]'); await shootSpeed(l2, 'speed-desktop-light');
+      } finally { await lightSpeed.close(); }
+
+      // 9c. 휴대폰 390px: Motion 시트의 슬라이더를 눌러 바꾼다 (가로 스크롤 없음 · 44px), 라이트 · 다크
+      for (const theme of ['light', 'dark']) {
+        const phoneSpeed = await open(theme, { width: 390, height: 844 }, { isMobile: true, hasTouch: true, userAgent: IPHONE_UA });
+        try {
+          const m2 = ready(await phoneSpeed.newPage());
+          await m2.goto(`${base}/studio/media/projects/${id}/edit`); await preview(m2).waitFor({ timeout: 30000 }); await skipTour(m2); await settle(m2);
+          await phoneTab(m2, 'Motion'); await speedBox(m2).waitFor({ timeout: 15000 });
+          await m2.waitForFunction(() => !document.querySelector('[data-testid="asm-speed"] [role=slider][aria-disabled]'), null, { timeout: 60000 });
+          await speedBox(m2).scrollIntoViewIfNeeded(); await settle(m2);
+          const control = speedBox(m2).locator('.ult-slider__control');
+          const box = await control.boundingBox();
+          expect(box.height >= 44 && box.x >= 0 && box.x + box.width <= 390, `the slider on the phone is ${Math.round(box.width)}×${Math.round(box.height)} at x=${Math.round(box.x)}`);
+          await noSideways(m2, `Assembly speed sheet at 390px (${theme})`);
+          await small(m2, `Assembly speed on the phone (${theme})`, /ult-slider/);
+          await axe(m2, `${theme} phone editor, Assembly speed`);
+          await shootSpeed(m2, `speed-phone-${theme}`);
+          if (theme === 'light') {
+            await control.tap({ position: { x: box.width - 2, y: box.height / 2 } });
+            const top = await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 2, 'the phone set the fastest speed');
+            expect(top.durationFrames < a0.durationFrames, 'the fastest speed is not shorter');
+          }
+        } finally { await phoneSpeed.close(); }
+      }
+
+      // 9d. 목표 길이: 슬라이더 대신 한 줄. Auto로 돌아오면 고른 속도가 다시 걸린다
+      await openSpeed(p);
+      const openFormat = async (page) => { const t = page.getByTestId('mi-format-toggle'); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); await page.getByRole('group', { name: 'Length' }).waitFor(); };
+      await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: '30 s', exact: true }).click();
+      await savedSnap(p, id, (x) => x.length?.mode === 'target' && x.length.seconds === 30, 'the 30 s target saved');
+      await motionOpen(p); await speedBox(p).getByTestId('asm-speed-target').waitFor({ timeout: 15000 });
+      expect((await speedBox(p).getByTestId('asm-speed-target').innerText()) === 'The target length sets the assembly speed.', 'the target line');
+      expect(await speedBox(p).getByRole('slider').count() === 0, 'the slider shows with a target length');
+      await axe(p, 'dark editor, Assembly speed with a target', '[data-testid=asm-body]'); await shootSpeed(p, 'speed-desktop-dark-target');
+      await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: 'Auto', exact: true }).click();
+      await savedSnap(p, id, (x) => x.length?.mode === 'auto' && x.scenes[1].sequence?.settings?.speed === 2, 'Auto applies the chosen speed again');
+      await motionOpen(p); await thumb(p).focus(); await p.keyboard.press('Home');
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 0.5, 'Home picks the slowest speed');
+      for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowRight');
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings === undefined, '1× stores no speed');
 
       // 10. Fine-tune 장면 속성: 조립 템플릿에는 "Assembly sequence" 섹션이 없다(스타일은 Motion에서 고른다). guided 장면이 선택 상자에 나오는 화면에서는 "By the manual"이 골라져 보인다
       //     (화면에서는 만들 수 없는 상태라, 저장된 templateSlug를 비워 섹션이 나오게 한다)

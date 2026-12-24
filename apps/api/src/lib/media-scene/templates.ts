@@ -26,7 +26,7 @@ import { explodedAssemblyScenes } from './exploded-assembly';
 import { DYA_CONFIG, DYA_SLUG } from '../media-dynamic-assembly-config';
 import { dynamicAssemblyScenes } from './dynamic-assembly';
 import { ASM_CONFIG, ASM_SLUG, ASM_STYLES, ASM_STYLE_NAMES, asmStyleFrom, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_CARD_ORDER } from '../media-assembly-config';
-import { buildAssemblyScenes } from './assembly';
+import { asmSpeedOf, buildAssemblyScenes } from './assembly';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -805,6 +805,8 @@ export type TemplateNote =
   /** 디렉터: 디테일로 고를 부품 묶음이 없어 전체 모델 컷만 · 실제 조립 단계가 없어 조립 소개 대신 작품 공개 */
   | 'no-detail-spots' | 'build-steps-needed';
 export type TemplateBuildOptions = {
+  /** 조립 템플릿의 조립 속도 · Manual 프로젝트를 다시 만들 때 장면 안에 걸기 (media-scene/assembly) */
+  asmSpeed?: number; asmSpeedHold?: boolean;
   aspect: MediaAspect;
   durationS?: number;
   /**
@@ -1077,7 +1079,7 @@ function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: Templat
     // 조립 (조립 재설계 S2): 장면 셋 (Hook · Assembly · Reveal) — 스타일이 조립 엔진을 고른다 (assembly ASSEMBLY_STYLE_ENGINES). 길이는 모델이 정한다 (o.length). 글자는 마지막(엔딩 카드)에만.
     // 사람이 고른 스타일만 direction.motion.variant에 남긴다 (기본 "설명서처럼"은 적지 않는다 — 예전 스냅샷과 같은 모양)
     const style = asmStyleFrom(o.variant);
-    const built = buildAssemblyScenes({ fps, aspect: o.aspect, modelId: modelId!, model: o.model ?? null, frontYawDeg: o.frontYawDeg ?? null, seed, style, ...(o.length ? { length: o.length } : {}) });
+    const built = buildAssemblyScenes({ fps, aspect: o.aspect, modelId: modelId!, model: o.model ?? null, frontYawDeg: o.frontYawDeg ?? null, seed, style, ...(o.length ? { length: o.length } : {}), ...(o.asmSpeed !== undefined ? { speed: o.asmSpeed } : {}), ...(o.asmSpeedHold ? { speedHold: true } : {}) });
     bg = ATPL_CONFIG.background;
     if (o.model && built.sequence.source !== 'build-step') notes.add('visual-only-assembly');
     built.scenes.forEach((scene, i, all) => plans.push({ scene, texts: i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.35, to: 1 }] : [] }));
@@ -1257,7 +1259,7 @@ export type TemplatePart = 'scenes' | 'camera' | 'model-animation' | 'transition
  * 사용자 편집을 덮어쓰지 않는다: 모두 바꾸려면 새 프로젝트(복제)에서 buildProjectFromTemplate을 쓴다
  */
 /** 조립 템플릿의 사람이 고른 값 (분해 거리 · 분해로 끝내기) — 템플릿을 다시 만드는 함수들이 그대로 넘긴다. 길이는 TemplateBuildOptions.length 하나다 */
-export type AssemblyChoice = { explode?: string; endReverse?: boolean };
+export type AssemblyChoice = { explode?: string; endReverse?: boolean; /** 조립 템플릿의 조립 속도 (ASM_PACE) */ asmSpeed?: number };
 /** 조립 엔진 템플릿(모델이 길이를 정한다)의 자동 길이 — 사람이 고른 길이가 아니라 모델이 정한 길이라 다른 템플릿으로 바꿀 때 새 템플릿의 길이를 따른다 */
 const engineLengthOf = (s: ProjectSnapshot): boolean => ASSEMBLY_ENGINES.includes(s.templateSlug ?? '') && (s.length?.mode ?? 'auto') === 'auto' && !s.length?.fullBuild;
 export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug, mode: 'keep-content', o: AssemblyChoice & { hasBuildSteps?: boolean; seed?: number; model?: ModelInfo | null; buildFirst?: boolean; variant?: string; feel?: string; /** Build Story의 선택 (사람이 켠 것 전부 — 이번에 넘기면 옛 선택을 덮는다) */ story?: Partial<StoryOptions>; atmosphere?: string; tour?: TourOptions; spots?: DirectorSpot[]; videoSeconds?: Record<string, number>; /** Technique Tutorial · Photo carousel: 사람이 고른 단계 사진 (P3) */ steps?: { photo: string | null; caption?: string; parts?: string }[]; /** 영상 길이 설정 — 사람이 칩으로 고른 것 (auto = 새 프로젝트를 길이 없이 만들 때의 처음 길이(템플릿이 따로 가진 길이, 없으면 20초)로 다시, target = 그 초로). 없으면 지금 길이를 이어 가고 snapshot.length도 그대로 */ length?: TemplateBuildOptions['length'] } = {}): { snapshot: ProjectSnapshot; kept: TemplatePart[]; reset: TemplatePart[]; notes: TemplateNote[] } {
@@ -1297,6 +1299,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     // 템플릿이 자기 길이 산식을 가졌으면 읽는다 (Manual은 산식이 아니라 지금 장면 길이를 그대로 둔다)
     ...(carriedLen && carriedLen.mode !== 'manual' ? { length: carriedLen as NonNullable<TemplateBuildOptions['length']> } : { length: undefined }),
   };
+  // 조립 템플릿의 조립 속도는 장면에 남아 있다 (SequenceSettings.speed) — 다시 만들 때(스타일 · 길이 칩) 이어 가고, 이번에 넘긴 값이 먼저. Manual은 장면 안에 건다
+  const wasSpeed = asmSpeedOf(existing);
+  if (slug === ASM_SLUG) { if (input.asmSpeed === undefined && wasSpeed !== 1) input.asmSpeed = wasSpeed; if (existing.length?.mode === 'manual') input.asmSpeedHold = true; }
   // 조립 템플릿은 길이를 모델이 정한다. 사람이 장면 길이를 손으로 맞춘(Manual) 프로젝트는 지금 길이를 잃지 않게 목표 길이로 넘긴다 (length가 없는 옛 프로젝트는 다른 템플릿과 같이 새 템플릿의 길이를 따른다)
   if (!input.length && ASSEMBLY_ENGINES.includes(slug) && existing.length?.mode === 'manual') input.length = { mode: 'target', seconds: Math.round(nowS) };
   if (!input.length) delete input.length;
@@ -1323,6 +1328,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     tour: was0 ?? {}, ...(poi ? { spots: poi } : {}) };
   if (!poi) delete wasInput.spots;
   delete wasInput.length; // 옛 템플릿은 지금 길이(nowS)로 만든다 — 이번에 고른 목표 길이에 맞추면 옛 글자를 알아보지 못한다
+  // 조립의 옛 스타일 · 옛 속도도 그때 그대로 (새 값으로 만들면 장면 길이가 달라 옛 엔딩 글자를 템플릿 것으로 알아보지 못한다)
+  delete wasInput.asmSpeed; delete wasInput.asmSpeedHold;
+  if (was === ASM_SLUG) { if (wasSpeed !== 1) wasInput.asmSpeed = wasSpeed; if (existing.direction?.motion?.variant) wasInput.variant = existing.direction.motion.variant; else delete wasInput.variant; }
   // 옛 템플릿은 옛 선택대로 (Build Story의 단계 표시 글자가 옛 것과 같아야 알아본다)
   if (existing.direction?.story) wasInput.story = existing.direction.story; else delete wasInput.story;
   // Build Story의 옛 Variant도 그때 그대로 (Diorama의 Build 글자 줄이 Classic에는 없다 — 새 Variant로 만들면 옛 글자를 템플릿 것으로 알아보지 못한다)

@@ -14,3 +14,14 @@
 .lf-lp .ult-segmented { max-width: 100%; }
 .lf-lp .ult-segmented__item { flex: 1 1 0; min-width: 0; height: auto; min-height: 40px; padding: 6px 8px; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 16px; font-size: 13px; }
 @media (max-width: 480px) { .lf-lp .ult-segmented__item { min-height: 44px; } }
+
+/* 조립 템플릿의 "Assembly speed" (asm-section): 패널 폭을 다 쓰고, 휴대폰에서는 손가락으로 잡는 높이 44px (트랙 · 손잡이는 그 가운데) */
+.lf-asm-speed .ult-slider { width: 100%; }
+.lf-asm-speed .ult-slider__marks span { color: var(--color-text-secondary); }
+@media (max-width: 639px) {
+  .lf-asm-speed .ult-slider__control { height: 44px; }
+  .lf-asm-speed .ult-slider__track { top: 20px; }
+  .lf-asm-speed .ult-slider__thumb { top: 14px; z-index: 1; }
+  .lf-asm-speed .ult-slider__thumb::after { content: ''; position: absolute; inset: -16px; border-radius: 50%; }
+  .lf-asm-speed .ult-slider__value { line-height: 44px; }
+}
