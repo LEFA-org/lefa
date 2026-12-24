@@ -72,11 +72,13 @@ export const GUIDED_CONFIG = {
     /** 구역 구도(조립 구역이 둘 이상): 구도 하나 = 구역 하나. sidePad · topPad = 구역 상자에 날아오는 부품 몫으로 옆·아래 · 위에 더하는 여유(모델 대각선의 비율) · fill = 화면 채움 · holdBeforeSeconds = 구역 구도에서 카메라가 움직이기 전의 틈 (구도가 가까워 같은 회전에도 화면 변화가 커서 조금 길다) · endHoldSeconds = 마지막 부품이 놓인 뒤 완성 모델로 물러나기 전의 틈 (좁은 구도 → 전체라 변화가 가장 커서 다른 회전보다 길다) · contextPad = 이미 놓인 이웃을 구역 상자에 더하는 폭(구역 상자 대각선의 비율). 구역이 바뀌는 회전은 같은 물체면 turnSeconds.min, 다른 물체면 turnSeconds.max (TBD) */
     zone: {
       sidePad: 0.02, topPad: 0.08, contextPad: 0.1, fill: 0.9, holdBeforeSeconds: 0.2, endHoldSeconds: 0.45,
+      /** 다른 물체로 넘어가는 회전과 끝 공개가 가장 크게 돌 수 있는 각 · 가장 긴 시간 · 도는 속도. 크게 도는 만큼 카메라 속도 한도(M8)에 가까워지지 않게 turnDegPerSecond보다 느려요 */
+      farTurn: { maxDeg: 120, maxSeconds: 2, degPerSecond: 60 },
       /**
        * 구역마다의 방위 · 높이는 한꺼번에 고른다(앞 구역을 보면서 다음 구역이 보이는 쪽으로 미리 돈다). 후보 = 방위 yawStepDeg 간격 × elevationsDeg(첫 값이 기본).
-       * 값 = occlusion × (앞 구역 부품에 가린 구역 부품의 비율) + target × (영웅 방위 일정에서 벗어난 반 바퀴 비율) + turn × (앞 구도에서 도는 반 바퀴 비율) + raise(기본 높이가 아니면) + still(방위를 안 돌리면). parts · boxes = 가림을 재는 부품 · 가리는 상자의 표본 수
+       * 값 = occlusion × (앞 구역 부품에 가린 구역 부품의 비율) + target × (영웅 방위 일정에서 벗어난 반 바퀴 비율) + turn × (앞 구도에서 도는 반 바퀴 비율) + raise(기본 높이가 아니면) + still(방위를 안 돌리면) + front × (다른 물체의 완성 부품이 구역 앞에서 덮는 화면 비율). parts · boxes = 가림을 재는 부품 · 가리는 상자의 표본 수 · grid = 앞 덮개를 재는 화면 칸 수(한 변) · fovDeg = 그때 가정하는 세로 시야각
        */
-      view: { yawStepDeg: 15, elevationsDeg: [28, 46, 62] as number[], occlusion: 4, target: 1, turn: 0.3, raise: 0.2, still: 0.05, parts: 32, boxes: 700 },
+      view: { yawStepDeg: 15, elevationsDeg: [28, 46, 62] as number[], occlusion: 4, target: 1, turn: 0.3, raise: 0.2, still: 0.05, front: 4, parts: 32, boxes: 700, grid: 24, fovDeg: 32 },
     } },
   /** 계획 시간의 예산 (M14): 부품 5000개 모델의 계획이 이 시간(ms) 안에 끝난다 — 테스트가 읽는다 (TBD, 이 컴퓨터 기준) */
   budget: { planMs: 4000 },

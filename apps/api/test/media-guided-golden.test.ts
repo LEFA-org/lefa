@@ -4,6 +4,7 @@
 // 2026-12-24 구역 순서(Z4): 구역이 둘 이상인 모델의 칸(cube* · ginger* · grid1000 · big60 · shortAfterTurn)과 그것들을 담은 naturalFrames · registry. 이어서 리뷰 후속(복사본 한 벌씩 · 같은 차례, 본체 합치기 설정)으로 ginger45 · ginger20 · ginger90 · gingerFull · gingerCompact · gingerNoBox45 · naturalFrames · registry. 구역이 하나인 car* · grid10 · grid100 · mirrored20 · linked20 · empty20 · tooShort는 그대로.
 // 2026-12-24 구역 카메라(Z5): 구역이 둘 이상인 모델의 칸만 (위와 같은 목록) — 구도 = 구역 · 구역 최소 시간 · zones 출력. 하나인 모델의 칸은 그대로.
 // 2026-12-24 Z4 리뷰 후속과 Z5를 합친 뒤 다시 생성: 구역이 둘 이상인 모델의 칸만.
+// 2026-12-24 구역 카메라 가림: 다른 물체가 앞을 덮지 않는 방위 · 높이, 다른 물체로 넘어갈 때 더 멀리 도는 회전 — 물체가 둘 이상인 모델의 칸(ginger*)과 naturalFrames · registry.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

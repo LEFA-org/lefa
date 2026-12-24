@@ -61,10 +61,38 @@ function zoneFocusBox(o: SequenceInput, table: AssemblyZones, c: Comp, seq: read
 }
 
 /**
- * 구역 구도들의 방위 · 높이를 한꺼번에 (동적계획): 구도마다 가림이 적은 후보를 고르되, 이웃한 구도 사이는 그 회전 시간에 돌 수 있는 각(reach[i]) 안이고
+ * 화면의 대략: 구역 상자를 방위 · 높이에서 보고 fill만큼 채웠을 때, 그 앞(카메라 쪽)에서 다른 상자들이 덮는 화면 비율. 계획은 화면 비율을 모르니 9:16 · 16:9 둘 다 재서 큰 쪽을 써요.
+ * 실제 맞춤(evaluate의 fitToBox)과 같지는 않고 후보를 서로 비교하는 값이에요
+ */
+function frontCover(box: Bounds, v: View, fill: number, walls: readonly Part[], wb: Float64Array): number {
+  if (!walls.length) return 0;
+  const { fovDeg, grid: n } = G.camera.zone.view; const a = (v.yawDeg * Math.PI) / 180, e = (v.elevationDeg * Math.PI) / 180;
+  const d = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]; // 보는 점 → 카메라
+  const r = [Math.cos(a), 0, -Math.sin(a)]; const u = [-Math.sin(e) * Math.sin(a), Math.cos(e), -Math.sin(e) * Math.cos(a)];
+  const mid = [0, 1, 2].map((k) => (box.min[k]! + box.max[k]!) / 2); const half = [0, 1, 2].map((k) => (box.max[k]! - box.min[k]!) / 2);
+  const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+  const span = (axis: number[], h: number[]) => Math.abs(axis[0]!) * h[0]! + Math.abs(axis[1]!) * h[1]! + Math.abs(axis[2]!) * h[2]!;
+  const bw = span(r, half), bh = span(u, half);
+  let worst = 0; const hit = new Uint8Array(n * n);
+  for (const ratio of [9 / 16, 16 / 9]) {
+    const w = Math.max(bw, bh * ratio, 1) / fill, h = w / ratio; const dist = h / Math.tan((fovDeg * Math.PI) / 360); hit.fill(0); let count = 0;
+    for (const p of walls) {
+      const o = p.idx * 6; const rel = [0, 1, 2].map((k) => (wb[o + k]! + wb[o + 3 + k]!) / 2 - mid[k]!); const ext = [0, 1, 2].map((k) => (wb[o + 3 + k]! - wb[o + k]!) / 2);
+      const toward = dot(rel, d); if (toward <= 0 || toward >= dist) continue; // 구역보다 뒤이거나 카메라 뒤
+      const scale = dist / (dist - toward); const x = dot(rel, r) * scale, y = dot(rel, u) * scale, ex = span(r, ext) * scale, ey = span(u, ext) * scale;
+      const cell = (q: number, size: number) => ((q / size + 1) / 2) * n;
+      for (let j = Math.max(0, Math.floor(cell(y - ey, h))); j < Math.min(n, Math.ceil(cell(y + ey, h))); j++) for (let i = Math.max(0, Math.floor(cell(x - ex, w))); i < Math.min(n, Math.ceil(cell(x + ex, w))); i++) if (!hit[j * n + i]) { hit[j * n + i] = 1; count++; }
+    }
+    worst = Math.max(worst, count / (n * n));
+  }
+  return worst;
+}
+
+/**
+ * 구역 구도들의 방위 · 높이를 한꺼번에 (동적계획): 구도마다 구역 부품이 가리지 않고 다른 물체(이미 다 지은 큰 집 따위)가 앞을 덮지 않는 후보를 고르되, 이웃한 구도 사이는 돌 수 있는 각(reach[i]) 안이고
  * 마지막 구도는 영웅 방위에서 endReach 안 (끝 공개로 돌아올 수 있게). 값은 GUIDED_CONFIG.camera.zone.view
  */
-function zoneViews(o: SequenceInput, comps: readonly Comp[], boxes: readonly Bounds[], seq: readonly Part[], reach: readonly number[], endReach: number): View[] {
+function zoneViews(o: SequenceInput, table: AssemblyZones, zoneAt: ArrayLike<number>, comps: readonly Comp[], boxes: readonly Bounds[], seq: readonly Part[], reach: readonly number[], endReach: number, fill: number): View[] {
   const V = G.camera.zone.view; const wb = worldBoxesOf(o.model); const hero = o.endView.yawDeg;
   const [yawA, yawB] = G.camera.yawSweepDeg; const n = comps.length;
   const views: View[] = [];
@@ -75,12 +103,14 @@ function zoneViews(o: SequenceInput, comps: readonly Comp[], boxes: readonly Bou
     const known = (p: Part) => !!wb && !Number.isNaN(wb.box[p.idx * 6]!);
     const points = every(seq.slice(c.lo, c.hi).filter(known), V.parts).map((p) => [0, 1, 2].map((a) => (wb!.box[p.idx * 6 + a]! + wb!.box[p.idx * 6 + 3 + a]!) / 2) as [number, number, number]);
     const walls = every(seq.slice(0, c.lo).filter(known), V.boxes);
+    const mine = new Set(c.zones!.flatMap((z) => table.zones[z]!.objects)); // 이 구도가 짓는 물체. 같은 물체의 부품은 앞에 있어도 이웃이라 덮개로 치지 않아요
+    const others = every(seq.slice(0, c.lo).filter((p, i) => known(p) && !table.zones[zoneAt[i]!]!.objects.some((x) => mine.has(x))), V.boxes);
     const target = hero + yawA + (yawB - yawA) * (n > 1 ? ci / (n - 1) : 0.5);
     return views.map((v) => {
       const a = (v.yawDeg * Math.PI) / 180, e = (v.elevationDeg * Math.PI) / 180;
       const cam: [number, number, number] = [mid[0]! + Math.cos(e) * Math.sin(a) * far, mid[1]! + Math.sin(e) * far, mid[2]! + Math.cos(e) * Math.cos(a) * far];
       let hidden = 0; for (const p of points) if (walls.some((w) => segmentHitsBox(p, cam, wb!.box, w.idx * 6))) hidden++;
-      return V.occlusion * (points.length ? hidden / points.length : 0) + V.target * (Math.abs(wrap(v.yawDeg - target)) / 180) + (v.elevationDeg === V.elevationsDeg[0] ? 0 : V.raise);
+      return V.occlusion * (points.length ? hidden / points.length : 0) + V.front * frontCover(box, v, fill, others, wb?.box ?? new Float64Array(0)) + V.target * (Math.abs(wrap(v.yawDeg - target)) / 180) + (v.elevationDeg === V.elevationsDeg[0] ? 0 : V.raise);
     });
   });
   // 뒤에서부터: rest[k] = 이 구도가 후보 k일 때 끝까지의 가장 작은 값 · next[i][k] = 그때의 다음 후보
@@ -149,12 +179,15 @@ export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCos
     const v = chooseView(model, focus, seq.slice(0, c.lo), box, 'wide', prev, heroYaw, fill, target, { baseElevationDeg: elev });
     if (prev) { const d = wrap(v.yawDeg - prev.yawDeg); if (Math.abs(d) > K.camera.maxTurnDeg) views.push({ yawDeg: prev.yawDeg + Math.sign(d) * K.camera.maxTurnDeg, elevationDeg: v.elevationDeg }); else views.push(v); } else views.push(v);
   });
-  if (spin) views.push(...zoneViews(o, comps, camBoxes, seq, spin.map(reachDeg), reachDeg(Math.round(K.camera.turnSeconds.max * fps))));
+  // 다른 물체로 넘어가는 회전 · 끝 공개는 필요하면 더 멀리 돌아요(반대편에 선 작은 물체는 큰 집을 등져야 보여요) — 그만큼 오래 돌고, 그동안은 부품이 날지 않아요
+  const far = K.camera.zone.farTurn;
+  if (spin) views.push(...zoneViews(o, table!, order.zone!, comps, camBoxes, seq, spin.map((frames, ci) => (ci && !sameObject(table!, comps[ci - 1]!, comps[ci]!) ? far.maxDeg : reachDeg(frames))), far.maxDeg, fill));
+  const farLen = (least: number, from: number, to: number) => Math.max(least, Math.round(Math.min(far.maxSeconds, Math.abs(wrap(to - from)) / far.degPerSecond) * fps));
   const turnLen = (from: number, to: number) => Math.round(Math.min(K.camera.turnSeconds.max, Math.max(K.camera.turnSeconds.min, Math.abs(wrap(to - from)) / K.camera.turnDegPerSecond)) * fps);
   const pre = Math.round((zoned ? K.camera.zone.holdBeforeSeconds : K.camera.holdBeforeSeconds) * fps), post = Math.round(K.camera.settleAfterSeconds * fps);
-  const turnTo = spin ?? comps.map((_, ci) => (ci === 0 ? 0 : turnLen(views[ci - 1]!.yawDeg, views[ci]!.yawDeg)));  // 구도 ci로 돌아 들어가는 시간 (카메라가 움직이는 프레임 수)
+  const turnTo = spin ? spin.map((least, ci) => (ci === 0 ? 0 : farLen(least, views[ci - 1]!.yawDeg, views[ci]!.yawDeg))) : comps.map((_, ci) => (ci === 0 ? 0 : turnLen(views[ci - 1]!.yawDeg, views[ci]!.yawDeg)));  // 구도 ci로 돌아 들어가는 시간 (카메라가 움직이는 프레임 수)
   const windows = turnTo.map((t, ci) => (ci === 0 ? 0 : pre + t + post)); // 부품이 하나도 날지 않는 구간 (움직이기 전 틈 + 돌기 + 멈춘 뒤 틈)
-  const endTurn = spin ? Math.round(K.camera.turnSeconds.max * fps) : turnLen(views[views.length - 1]!.yawDeg, o.endView.yawDeg); // 구역 구도 → 모델 전체는 가장 크게 바뀌어서 늘 길게
+  const endTurn = spin ? farLen(Math.round(K.camera.turnSeconds.max * fps), views[views.length - 1]!.yawDeg, o.endView.yawDeg) : turnLen(views[views.length - 1]!.yawDeg, o.endView.yawDeg); // 구역 구도 → 모델 전체는 가장 크게 바뀌어서 늘 길게
   const endPre = zoned ? Math.round(K.camera.zone.endHoldSeconds * fps) : pre;
   const tailFrames = Math.max(tail, endPre + endTurn + 8);
   return { groupBounds, groupOfIdx, compOf, views, camBoxes, turnTo, windows, endTurn, pre, endPre, post, fill, tailFrames, ...(zoned ? { zones: table!, turnOf: zoned.turnOf } : {}) };

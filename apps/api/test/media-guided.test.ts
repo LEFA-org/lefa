@@ -155,12 +155,12 @@ describe('guided: 비행 바닥 · 묶음 · 쌍 · 회전 박자 (H6 · H7 · H
     expect(s.guided!.pairs).toBeGreaterThan(0); expect(pairs.length).toBeGreaterThan(0);
     for (const t of pairs) expect(t.targetIds.map((x) => x[0]).sort().join('')).toBe('lr');
   });
-  it('회전 박자: 구도가 바뀌는 곳마다 turns에 0.6~0.9초 + 앞뒤 틈 안에서 어떤 부품도 날지 않는다', () => {
+  it('회전 박자: 구도가 바뀌는 곳마다 turns의 회전(0.6초 이상, 멀리 돌 때도 farTurn 안) + 앞뒤 틈 안에서 어떤 부품도 날지 않는다', () => {
     const s = buildSequence('guided', input(ginger({ steps: 'zero' }), 45));
     expect(s.turns!.length).toBeGreaterThan(0);
     const frames = s.tracks.map((t) => [t.startFrame, t.startFrame + t.durationFrames - 1] as const);
     for (const t of s.turns!.slice(0, -1)) {
-      expect(t.durationFrames).toBeGreaterThanOrEqual(Math.round(G.camera.turnSeconds.min * FPS)); expect(t.durationFrames).toBeLessThanOrEqual(Math.round((G.camera.turnSeconds.max + G.camera.holdBeforeSeconds + G.camera.settleAfterSeconds) * FPS) + 2);
+      expect(t.durationFrames).toBeGreaterThanOrEqual(Math.round(G.camera.turnSeconds.min * FPS)); expect(t.durationFrames).toBeLessThanOrEqual(Math.round((G.camera.zone.farTurn.maxSeconds + G.camera.zone.holdBeforeSeconds + G.camera.settleAfterSeconds) * FPS) + 2); // 다른 물체로 넘어갈 때는 더 멀리 · 오래 돌 수 있다
       for (const [a, b] of frames) expect(b <= t.frame || a >= t.frame + t.durationFrames - 1).toBe(true); // 트랙이 박자 구간을 가로지르지 않는다 (끝 프레임과 닿는 것은 허용)
     }
     expect(s.shots.length).toBeGreaterThanOrEqual(2);
@@ -250,10 +250,12 @@ describe('guided: 구역 카메라 (구역 하나 = 구도 하나)', () => {
       expect(s.compositions).toBe(table.zones.length); expect(s.turns).toHaveLength(table.zones.length); // 구역 사이 + 끝 공개로
       s.turns!.slice(0, -1).forEach((t, i) => {
         const same = table.zones[i]!.objects.some((x) => table.zones[i + 1]!.objects.includes(x));
-        expect(t.durationFrames, `turn ${i}`).toBe(windowOf(same ? G.camera.turnSeconds.min : G.camera.turnSeconds.max));
+        if (same) expect(t.durationFrames, `turn ${i}`).toBe(windowOf(G.camera.turnSeconds.min));
+        else { expect(t.durationFrames, `turn ${i}`).toBeGreaterThanOrEqual(windowOf(G.camera.turnSeconds.max)); expect(t.durationFrames, `turn ${i}`).toBeLessThanOrEqual(windowOf(G.camera.zone.farTurn.maxSeconds)); }
         for (const k of s.tracks) expect(k.startFrame + k.durationFrames - 1 <= t.frame || k.startFrame >= t.frame + t.durationFrames - 1).toBe(true);
       });
-      const last = s.turns![s.turns!.length - 1]!; expect(last.toYawDeg).toBe(END.yawDeg); expect(last.durationFrames).toBe(windowOf(G.camera.turnSeconds.max) + Math.round(G.camera.zone.endHoldSeconds * FPS) - Math.round(G.camera.zone.holdBeforeSeconds * FPS));
+      const last = s.turns![s.turns!.length - 1]!; expect(last.toYawDeg).toBe(END.yawDeg); const extra = Math.round(G.camera.zone.endHoldSeconds * FPS) - Math.round(G.camera.zone.holdBeforeSeconds * FPS);
+      expect(last.durationFrames).toBeGreaterThanOrEqual(windowOf(G.camera.turnSeconds.max) + extra); expect(last.durationFrames).toBeLessThanOrEqual(windowOf(G.camera.zone.farTurn.maxSeconds) + extra);
       const ids = s.tracks.flatMap((t) => t.targetIds); expect(new Set(ids).size).toBe(ids.length); // 부품마다 한 번만 움직인다
     });
   }
