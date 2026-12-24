@@ -5,6 +5,7 @@ import { createScene, emptySnapshot, evaluate, modelInfoOf, solveApproaches, wor
 import { measureSnapshot } from '../src/lib/media-scene/assembly-metrics';
 import { buildSequence, isSequenceKind, listSequences, sequenceSpec, type SequenceInput } from '../src/lib/media-scene/assembly-sequence';
 import { guidedOrder, supportGraph } from '../src/lib/media-scene/assembly-sequence/guided-order';
+import { assemblyZones } from '../src/lib/media-scene/assembly-sequence/zones';
 import { insertAxes, seatRemaining, studAxis } from '../src/lib/media-scene/assembly-sequence/seat';
 import { heroEndView, withSequence } from '../src/lib/media-scene/scene-sequence';
 import { GUIDED_CONFIG as G } from '../src/lib/media-assembly-guided-config';
@@ -196,15 +197,15 @@ describe('guided: 등록 · 결정성 · 시간', () => {
 });
 
 describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
-  const run = (m: ModelInfo) => { const { report } = measureSnapshot(guidedSnapshot(m), m); return Object.fromEntries(report.metrics.map((x) => [x.id, x])); };
+  const run = (m: ModelInfo) => { const { report } = measureSnapshot(guidedSnapshot(m), m, 'm', { zoneOf: assemblyZones(m).zoneOf }); return Object.fromEntries(report.metrics.map((x) => [x.id, x])); };
   it('차(상자 없음) · 큐브: M1~M12가 하나도 실패하지 않는다', () => {
-    // M15(동시 활동 지점)는 구역 순서를 넣기 전의 guided가 아직 못 지키는 새 목표라 여기서 뺀다 (M16 · M17은 구역표가 없어 잴 것이 없다)
+    // M15(동시 활동 지점)는 guided가 아직 다 못 지키는 목표라 여기서 빼고 아래에서 상한으로 지킨다 (M16 · M17은 구역 카메라의 몫)
     for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r).filter((v) => !['M15', 'M16', 'M17'].includes(v.id))) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
   });
-  // M15는 아직 한도(두 곳 이상 30% · 먼 점프 3%)에 한참 못 미친다 — 더 나빠지지 않게 지금 값을 상한으로 고정한다. 구역 순서 작업(Z4) 뒤에 이 상한을 조인다
+  // 구역 순서(Z4) 뒤의 상한. 큐브의 먼 점프는 한도(3%) 안이고 두 곳 이상 창은 아직 한도(30%) 위예요. 차는 상자가 없어 구역 하나라서 순서를 넣기 전 값 그대로예요
   it.each([
     ['차', car, { multiFrac: 1, jumpFrac: 30 / 60, maxSpots: 10 }],
-    ['큐브', cube, { multiFrac: 35 / 49, jumpFrac: 120 / 177, maxSpots: 7 }],
+    ['큐브', cube, { multiFrac: 22 / 49, jumpFrac: 3 / 177, maxSpots: 3 }],
   ] as const)('%s: M15(동시 활동 지점)가 지금 값을 넘지 않는다', (_, m, cap) => {
     const v = run(m()).M15!.values;
     expect(v.multiFrac!).toBeLessThanOrEqual(cap.multiFrac); expect(v.jumpFrac!).toBeLessThanOrEqual(cap.jumpFrac); expect(v.maxSpots!).toBeLessThanOrEqual(cap.maxSpots);
@@ -212,17 +213,20 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
   it('큐브: 관통 0 · 제자리 등장 0 · 받침 없는 부품 0 · 스터드 축 위반 0', () => {
     const r = run(cube()); expect(r.M1!.values.hitParts).toBe(0); expect(r.M2!.pass).toBe(true); expect(r.M4!.pass).toBe(true); expect(r.M5!.values.off).toBe(0);
   });
-  // Gingerbread: 아래 네 지표(M1 · M2 · M4 · M5)는 상자(AABB)만 아는 모델에서 아직 한도에 못 든다 — 기준을 낮추지 않고, 지금 값을 넘지 않도록 상한을 걸어 둔다 (보고서 참고)
+  // Gingerbread: M4 · M5(와 단계 있는 쪽의 M15 창)는 상자(AABB)만 아는 모델에서 아직 한도에 못 든다 — 기준을 낮추지 않고, 지금 값을 넘지 않도록 상한을 걸어 둔다
   for (const [name, m] of [['ginger', () => ginger()], ['ginger (no steps)', () => ginger({ steps: 'zero' })]] as const) {
     it(`${name}: 시간 · 카메라 · 색 · 비행 지표는 통과하고 M6 끝이 제자리 · 누르는 동안 회전 0`, () => {
       const r = run(m());
       for (const id of ['M3', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12']) expect(r[id]!.pass, `${id} ${r[id]!.summary}`).toBe(true);
       expect(r.M5!.values.stillTurning).toBe(0);
     });
-    it(`${name}: 알려진 간극의 상한 (M1 관통 부품 · M2 제자리 등장 · M4 받침 없음 · M5 스터드 축 밖)`, () => {
-      const r = run(m()); const n = m().instances.length;
-      expect(r.M1!.values.hitParts!).toBeLessThanOrEqual(12); expect(r.M2!.values.inPlaceFrac!).toBeLessThanOrEqual(0.08);
-      expect(r.M4!.values.unsupported!).toBeLessThanOrEqual(n * 0.005); expect(r.M5!.values.offFrac!).toBeLessThanOrEqual(0.2);
+    // 상한 = 구역 순서를 넣기 전의 값(S1 — 단계 있음 M2 7.0% · M4 6개 · M5 17.5%, 단계 없음 4.2% · 6개 · 18.8%) 아래로. M15 먼 점프 · M16 구역 밖 배치는 3% 한도
+    it(`${name}: 알려진 간극의 상한과 구역 순서의 목표 (M1 · M2 · M4 · M5 · M15 먼 점프 · M16)`, () => {
+      const r = run(m()); const steps = name === 'ginger';
+      expect(r.M1!.pass, r.M1!.summary).toBe(true); expect(r.M2!.values.inPlaceFrac!).toBeLessThanOrEqual(steps ? 0.07 : 0.042);
+      expect(r.M4!.values.unsupported!).toBeLessThanOrEqual(6); expect(r.M5!.values.offFrac!).toBeLessThanOrEqual(steps ? 0.175 : 0.188);
+      expect(r.M15!.values.jumpFrac!).toBeLessThanOrEqual(0.03); expect(r.M15!.values.multiFrac!).toBeLessThanOrEqual(steps ? 0.43 : 0.3);
+      expect(r.M16!.values.outsideFrac!).toBeLessThanOrEqual(0.03); expect(r.M16!.values.mixedFrac!).toBeLessThanOrEqual(0.01); expect(r.M16!.values.minSwitchGapS!).toBeGreaterThanOrEqual(2.5);
     });
   }
 });

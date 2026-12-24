@@ -1,6 +1,7 @@
 // Guided 계획 출력(트랙 · 구도 · 묶음 · 박자 · 회전 박자)은 파일을 나누는 리팩터링(Z1)에서 한 비트도 달라지면 안 된다.
 // test/fixtures/guided-plan-golden.json은 나누기 전 코드(6b943e6a)가 만든 계획의 sha256이다. 일부러 순서 · 박자 · 카메라를 바꿀 때만 WRITE_GOLDEN=1로 다시 쓴다.
 // 다시 쓴 적: 2026-12-24 Full Build의 개별 부품 후보를 전 부품으로 바꾸며 cubeFullBuild · gingerFull 두 칸.
+// 2026-12-24 구역 순서(Z4): 구역이 둘 이상인 모델의 칸(cube* · ginger* · grid1000 · big60 · shortAfterTurn)과 그것들을 담은 naturalFrames · registry. 구역이 하나인 car* · grid10 · grid100 · mirrored20 · linked20 · empty20 · tooShort는 그대로.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

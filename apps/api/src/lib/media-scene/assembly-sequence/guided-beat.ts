@@ -79,6 +79,11 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   };
   const between = (i: number, j: number, jj: number): boolean => !graph || !graph.adj[jj]!.some((nb) => { const q = pos.get(nb); return q !== undefined && q > i && q < j; });
 
+  // 구역 순서일 때만 생기는 경계 (구역이 하나면 order.zone · block이 없어서 아무것도 달라지지 않는다)
+  const zoneAt = (i: number) => order.zone?.[i] ?? 0;
+  /** 대칭 쌍은 같은 블록 안에서만 — 똑같은 서브 조립의 복사본이 섞이지 않고 구역도 넘지 않게 */
+  const sameBlock = (i: number, j: number) => order.block?.[i] === order.block?.[j];
+
   // ── 박자: 어떤 부품을 개별로 보일까 → 구간(seg) → 시간표 ──
   const cand = Array.from({ length: N }, (_, i) => i).filter((i) => o.fullBuild || N <= K.feature.allIndividualMax || score[i]! > 0).sort((a, b) => score[b]! - score[a]! || a - b);
   const maxInd = Math.min(cand.length, o.fullBuild ? N : K.feature.individualMax);
@@ -98,9 +103,9 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
       if (used[i]) continue;
       if (ind[i]) {
         flush(); used[i] = 1; const idxs = [i];
-        for (let j = i + 1; j < Math.min(N, i + 1 + K.pair.lookahead); j++) if (!used[j] && compOf[j] === compOf[i] && isMirror(i, j) && canJoin(i, j)) { used[j] = 1; idxs.push(j); pairs++; break; }
+        for (let j = i + 1; j < Math.min(N, i + 1 + K.pair.lookahead); j++) if (!used[j] && compOf[j] === compOf[i] && sameBlock(i, j) && isMirror(i, j) && canJoin(i, j)) { used[j] = 1; idxs.push(j); pairs++; break; }
         segs.push({ kind: 'ind', idxs, comp: compOf[i]!, rest: score[i]! >= 1 });
-      } else { if (run.length && compOf[run[run.length - 1]!] !== compOf[i]) flush(); run.push(i); }
+      } else { if (run.length && (compOf[run[run.length - 1]!] !== compOf[i] || zoneAt(run[run.length - 1]!) !== zoneAt(i))) flush(); run.push(i); }
     }
     flush();
     return { segs, pairs };
@@ -108,16 +113,17 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   /** 시간표 (프레임, 소수): 부품마다 놓이는 때. 합이 간격(variable)과 고정(fixed)으로 갈린다 — 간격은 scaleI · scaleB로 늘이고 줄인다 */
   // extra = 구간(개별 부품 · 묶음) 사이에 더 넣는 프레임 (묶음 안 간격 · 비행 · 회전 박자는 그대로)
   const layout = (segs: readonly GuidedSeg[], sI: number, sB: number, extra = 0) => {
-    const at: number[] = new Array(N).fill(0); let t = 0; let fixed = 0, varI = 0, varB = 0; let prevComp = -1; let prevRest = false; let first = true;
+    const at: number[] = new Array(N).fill(0); let t = 0; let fixed = 0, varI = 0, varB = 0; let prevComp = -1; let prevZone = 0; let prevRest = false; let first = true;
     segs.forEach((sg) => {
       const fl = sg.kind === 'ind' ? fI : fB; const gapI = pI * sI; const gapB = pB * sB; let arr: number;
       if (first) { arr = fl; fixed += fl; first = false; }
       else if (sg.comp !== prevComp) { t = Math.round(t); arr = t + windows[sg.comp]! + fl + extra; fixed += windows[sg.comp]! + fl; }
+      else if (zoneAt(sg.idxs[0]!) !== prevZone) { t = Math.round(t); arr = t + fl + extra; fixed += fl; } // 다음 구역은 앞 구역의 마지막 부품이 놓인 뒤에 날기 시작한다
       else if (sg.kind === 'ind') { arr = t + gapI + (prevRest ? rI * sI : 0) + extra; varI += pI + (prevRest ? rI : 0); }
       else { arr = t + gapB + (prevRest ? rI * sI : 0) + extra; varB += pB; varI += prevRest ? rI : 0; }
       if (sg.kind === 'ind') { for (const i of sg.idxs) at[i] = arr; t = arr; }
       else { sg.idxs.forEach((i, m) => { at[i] = arr + m * gapB; }); t = arr + (sg.idxs.length - 1) * gapB; varB += (sg.idxs.length - 1) * pB; }
-      prevComp = sg.comp; prevRest = sg.kind === 'ind' && sg.rest;
+      prevComp = sg.comp; prevZone = zoneAt(sg.idxs[0]!); prevRest = sg.kind === 'ind' && sg.rest;
     });
     return { at, last: t, fixed, varI, varB };
   };

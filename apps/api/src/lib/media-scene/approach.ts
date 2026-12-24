@@ -132,6 +132,25 @@ export function restExcess(w: { shr: Float64Array }, a: number, b: number, da: r
   return (overlapVol(w, a, b, da, db) - overlapVol(w, a, b, ZERO, ZERO)) / Math.max(1e-9, Math.min(vol(a), vol(b)));
 }
 
+/**
+ * 부품 b가 이미 놓여 있으면 부품 a가 제자리에서 (단위) 방향 dir로 dist까지 가는 길이 막히는가 — 아래 sweepOverlap과 같은 규칙(seat 안은 세지 않고, 최종 자리에서 겹친 쌍은 더 파고들 때만)을 부품 둘에만 적용한 것.
+ * 순서를 정하는 쪽(guided-order)이 "이것을 먼저 놓으면 저 부품이 제 축으로 못 들어온다"를 미리 봐요
+ */
+export function blocksPath(w: WorldBoxes, a: number, b: number, dir: Vec3, dist: number): boolean {
+  if (dist <= C.seatMm) return false;
+  const s = w.shr; const p = a * 6, q = b * 6;
+  if (overlapsAtRest(w, a, b) && !approachesRestPair(s, a, b, dir[0], dir[1], dir[2])) return false;
+  let lo: number = C.seatMm, hi = dist;
+  for (let k = 0; k < 3; k++) {
+    const h = (s[p + 3 + k]! - s[p + k]!) / 2; const c = (s[p + k]! + s[p + 3 + k]!) / 2; const min = s[q + k]! - h - c, max = s[q + 3 + k]! + h - c; const d = dir[k]!;
+    if (Math.abs(d) < 1e-9) { if (!(min < 0 && max > 0)) return false; continue; }
+    const t0 = d > 0 ? min / d : max / d, t1 = d > 0 ? max / d : min / d;
+    if (t0 > lo) lo = t0; if (t1 < hi) hi = t1;
+    if (hi - lo <= 1e-4) return false;
+  }
+  return true;
+}
+
 const EPS = 1e-9;
 /**
  * 최종 자리에서 겹친 쌍: 부품 a가 제자리에서 방향 (vx, vy, vz)로 떠날 때 b와 겹친 길이가 느는 축이 있는가 (있으면 그 방향 길은 b를 더 파고든다).

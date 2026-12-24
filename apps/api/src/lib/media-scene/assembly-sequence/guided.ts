@@ -3,6 +3,7 @@
 // 이 파일은 셋을 잇기만 한다: 순서(./guided-order) · 박자(./guided-beat) · 카메라(./guided-camera).
 //
 //  H1 순서   : 단계 → 서브모델 → 구조(아래에서 위 · 안에서 밖). 단계가 없으면(서로 다른 step 값이 둘 미만) 서브모델, 그다음 구조 순서 (sequential의 orderParts).
+//             조립 구역(./zones)이 둘 이상이면 구역 → 블록 → 판 한 장 층 → 방금 놓은 부품과 가까운 것 (guided-order의 zoneOrder) — 한 번에 한 곳만 쌓는다.
 //  H2 받침   : 새로 놓이는 부품은 이미 놓인 부품이나 바닥에 닿아 있다 — connections.json(model.links)이 있으면 그것, 없으면 부품 상자가 맞닿은 것 (guided-order). 받침을 알 수 없는 부품 수는 결과(guided.unsupported)에 남는다.
 //  H3 축     : 부품은 자기 로컬 축 6방향 중 스터드 축(+Y)부터 막히지 않는 첫 방향으로 들어온다 (AnimationTrack.insert = 'axis' — evaluate · approach).
 //  H4 · H5   : 운반(먼 자리 → hover 높이, 이때만 부품이 돈다) → 정렬(거의 멈춘 듯 감속) → 축을 따라 누르기(회전 0 · 오버슈트 없음) → 쉼 (AnimationTrack.seat — assembly-sequence/seat).
@@ -15,9 +16,10 @@ import { compositionCost, guidedBeat, guidedTiming, partScores } from './guided-
 import { guidedShots, guidedStage } from './guided-camera';
 import { guidedOrder } from './guided-order';
 import { emptySequence, type AssemblySequence, type SequenceInput } from './types';
+import { assemblyZones } from './zones';
 
 export function guidedPlan(o: SequenceInput): AssemblySequence {
-  const order = guidedOrder(o.model); const N = order.seq.length;
+  const order = guidedOrder(o.model, assemblyZones(o.model)); const N = order.seq.length;
   const empty = (): AssemblySequence => ({ ...emptySequence(order.source), turns: [] });
   if (!N || o.frames < 4) return empty();
   const { fI, tail } = guidedTiming(o.fps);

@@ -3,11 +3,14 @@
 //
 // 방법: 우선순위가 기본 순서의 번호인 최소 힙. 바닥에 닿은 부품(과 연결로 이어진 이웃)이 "놓을 수 있는 부품"이고, 놓을 때마다 그 이웃이 놓을 수 있게 된다.
 // 기본 순서가 이미 받침을 지키고 있으면 결과가 기본 순서 그대로다 — 받침이 아직 없는 부품(뒤 단계의 부품이 받치는 것)만 받치는 부품 바로 뒤로 미뤄진다. 이웃이 하나도 없는 부품(받침을 알 수 없는 것)은 기본 순서의 자리에서 "받침 없음"으로 센다.
+import { APPROACH_CONFIG } from '../../media-approach-config';
 import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
-import { worldBoxesOf } from '../approach';
+import { blocksPath, worldBoxesOf } from '../approach';
 import type { ModelInfo } from '../evaluate';
-import { orderParts, type Part } from './sequential';
+import { studAxis } from './seat';
+import { makePartList, orderParts, SPATIAL_ORDER, type Part } from './sequential';
 import type { SequenceSource } from './types';
+import type { AssemblyZones } from './zones';
 
 export type SupportGraph = { adj: number[][]; floor: Uint8Array; source: 'links+boxes' | 'boxes' | 'links' };
 
@@ -57,12 +60,18 @@ export type GuidedOrder = {
   /** 놓는 순서 */ seq: Part[]; /** 기본 순서의 단위(단계 · 서브모델 · 부품 하나) 번호 — seq와 같은 칸 */ unit: number[]; source: SequenceSource;
   /** 받침이 없는 채로 놓이는 부품 수 (이웃이 하나도 없어 받침을 알 수 없는 부품 · 바닥이나 놓인 부품과 이어지지 않는 덩어리) — 모르면 0 */ unsupported: number;
   /** 기본 순서에서 미뤄진 부품 수 */ deferred: number; graph: SupportGraph | null;
+  /** 구역이 둘 이상일 때만: seq와 같은 칸의 구역 번호 · 블록 번호 (대칭 쌍 · 묶음이 넘지 않는 경계) */ zone?: number[]; block?: number[];
 };
 
-export function guidedOrder(model: ModelInfo): GuidedOrder {
+/**
+ * 구역이 둘 이상이면 구역 순서(아래 zoneOrder), 아니면 기본 순서에 받침 규칙만 얹은 것.
+ * zones = assemblyZones(model) — 부르는 쪽(guided)이 넘겨요 (zones.ts가 이 파일의 supportGraph를 읽어서 여기서 부르지 않아요)
+ */
+export function guidedOrder(model: ModelInfo, zones?: AssemblyZones): GuidedOrder {
   const base = orderParts(model); const flat: Part[] = []; const unitOfBase: number[] = [];
   base.units.forEach((u, k) => { for (const p of u) { flat.push(p); unitOfBase.push(k); } });
   const n = flat.length; const graph = supportGraph(model);
+  if (zones && zones.zones.length > 1) return zoneOrder(model, zones, flat, base.source, graph);
   if (!graph || !n) return { seq: flat, unit: unitOfBase, source: base.source, unsupported: 0, deferred: 0, graph };
   const rankOf = new Map<number, number>(); flat.forEach((p, r) => rankOf.set(p.idx, r));
   const placed = new Uint8Array(model.instances.length); const queued = new Uint8Array(model.instances.length); const heap = new MinHeap();
@@ -76,4 +85,117 @@ export function guidedOrder(model: ModelInfo): GuidedOrder {
     for (const nb of graph.adj[p.idx]!) if (rankOf.has(nb)) enqueue(nb);
   }
   return { seq, unit, source: base.source, unsupported, deferred, graph };
+}
+
+/**
+ * 구역 → 블록 → 판 한 장 높이의 층 → 방금 놓은 부품과 가까운 것.
+ *  - 한 구역만 이어서 놓고, 구역 안에서는 블록(서브 조립 배치 · 본체의 단계)을 하나씩 끝내요. 똑같은 서브 조립의 복사본은 블록이 서로 달라서 한 벌씩 끝나요.
+ *  - 블록 차례는 구역의 블록 차례를 따르되, 새 블록이 더 낮은 블록의 끼우는 길을 다 닫으면 낮은 블록부터 놓아요.
+ *  - 층이 같으면, 가장 가까운 부품에서 zoneOrder.detourMm 안에 있는 후보 가운데 "아직 안 놓은 부품의 끼우는 길을 마지막으로 닫지 않는 것"을 먼저, 그다음 가까운 것, 기본 순서.
+ *  - 받침이 늘 이겨요: 받침 없는 부품은 놓지 않아요. 구역에 놓을 수 있는 부품이 더 없으면 남은 부품은 두고 다음 구역으로 가고, 받침이 생기면 그 구역이 끝날 때 마무리해요.
+ *  - 받침이 어디에서도 생기지 않는 덩어리(바닥과 이어지지 않는 것)만 제 구역 차례에 가장 낮은 것 하나를 받침 없이 놓고, 그것이 받치는 부품을 이어서 놓아요.
+ */
+function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null): GuidedOrder {
+  const n = model.instances.length; const w = worldBoxesOf(model);
+  const partAt = new Array<Part>(n); const rank = new Int32Array(n).fill(n); flat.forEach((p, r) => { partAt[p.idx] = p; rank[p.idx] = r; });
+  for (const p of makePartList(model)) partAt[p.idx] ??= p; // 단계가 일부에만 있으면 기본 순서에 빠지는 부품
+  const center = new Float64Array(n * 3); const layer = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const o = i * 6; const p = partAt[i]!.pos;
+    if (w && !Number.isNaN(w.box[o]!)) { for (let a = 0; a < 3; a++) center[i * 3 + a] = (w.box[o + a]! + w.box[o + 3 + a]!) / 2; layer[i] = Math.round(w.box[o + 1]! / SPATIAL_ORDER.layerMm); }
+    else { for (let a = 0; a < 3; a++) center[i * 3 + a] = p?.[a] ?? 0; layer[i] = p ? Math.round(p[1] / SPATIAL_ORDER.layerMm) : 0; }
+  }
+  const blocks: { zone: number; parts: number[]; left: number }[] = []; const blockOf = new Int32Array(n);
+  zones.zones.forEach((z, zi) => z.blocks.forEach((b) => { for (const k of b) blockOf[k] = blocks.length; blocks.push({ zone: zi, parts: b, left: b.length }); }));
+  const placed = new Uint8Array(n); const ready = new Uint8Array(n);
+  if (graph) ready.set(graph.floor); else ready.fill(1);
+  const blockers = axisBlockers(model); const closes = blockers?.closes; const shut = blockers?.shut ?? new Uint8Array(n); // 1 = +축 길이 닫혔다 · 2 = −축 길이 닫혔다 (처음에는 바닥에 막힌 쪽만)
+  /** i를 놓으면 두 축 길이 다 닫히는, 아직 안 놓은 부품 수 */
+  const cost = (i: number) => { let c = 0; for (const [j, side] of closes?.[i] ?? []) if (!placed[j] && shut[j] !== 3 && (shut[j]! | side) === 3) c++; return c; };
+  const seq: Part[] = []; const zone: number[] = []; const block: number[] = []; let unsupported = 0; let deferred = 0; let last = -1;
+  const distTo = (i: number) => (last < 0 ? 0 : Math.hypot(center[i * 3]! - center[last * 3]!, center[i * 3 + 1]! - center[last * 3 + 1]!, center[i * 3 + 2]! - center[last * 3 + 2]!));
+  const canPlace = (i: number) => !placed[i] && !!ready[i];
+  /** list에서 지금 놓을 부품 (놓을 수 있는 것이 없으면 -1) */
+  const pick = (list: readonly number[]): number => {
+    let low = Infinity, near = Infinity;
+    for (const i of list) { if (!canPlace(i) || layer[i]! > low) continue; const d = distTo(i); if (layer[i]! < low) { low = layer[i]!; near = d; } else if (d < near) near = d; }
+    let best = -1, bc = 0, bd = 0;
+    for (const i of list) {
+      if (!canPlace(i) || layer[i] !== low) continue;
+      const d = distTo(i); if (d > near + G.zoneOrder.detourMm) continue;
+      const c = cost(i);
+      if (best < 0 || c < bc || (c === bc && (d < bd - 1e-6 || (d < bd + 1e-6 && rank[i]! < rank[best]!)))) { best = i; bc = c; bd = d; }
+    }
+    return best;
+  };
+  const place = (i: number) => {
+    const b = blockOf[i]!; placed[i] = 1; blocks[b]!.left--; last = i;
+    if (rank[i] !== seq.length) deferred++;
+    seq.push(partAt[i]!); zone.push(blocks[b]!.zone); block.push(b);
+    if (graph) for (const nb of graph.adj[i]!) ready[nb] = 1;
+    for (const [j, side] of closes?.[i] ?? []) shut[j] = shut[j]! | side;
+  };
+  // 바닥에서 닿음으로 이어지지 않는 부품 — 받침이 어디에서도 생기지 않아요 (닿음을 모르면 모두 놓을 수 있어요)
+  const floating = new Uint8Array(n);
+  if (graph) {
+    const reach: number[] = []; const seen = Uint8Array.from(graph.floor); seen.forEach((v, i) => { if (v) reach.push(i); });
+    for (let h = 0; h < reach.length; h++) for (const nb of graph.adj[reach[h]!]!) if (!seen[nb]) { seen[nb] = 1; reach.push(nb); }
+    for (let i = 0; i < n; i++) if (!seen[i]) floating[i] = 1;
+  }
+  const lowOf = (b: number) => blocks[b]!.parts.reduce((m, k) => Math.min(m, layer[k]!), Infinity);
+  /** 블록 b를 놓으면 두 축 길이 다 닫히는, 같은 구역의 더 낮은 블록의 부품 (지금 놓을 수 있는 것) */
+  const shutBelow = (b: number, zoneParts: readonly number[]): number | undefined => {
+    const add = new Uint8Array(n);
+    for (const i of blocks[b]!.parts) if (!placed[i]) for (const [j, side] of closes?.[i] ?? []) add[j] = add[j]! | side;
+    const low = lowOf(b);
+    return zoneParts.find((j) => canPlace(j) && shut[j] !== 3 && (shut[j]! | add[j]!) === 3 && lowOf(blockOf[j]!) < low);
+  };
+  let current = -1; // 지금 쌓는 블록 — 놓을 수 있는 부품이 있는 동안 이 블록만 쌓아요
+  zones.zones.forEach((z, zi) => {
+    for (;;) {
+      if (current < 0 || blocks[current]!.zone !== zi || !blocks[current]!.parts.some(canPlace)) {
+        current = blocks.findIndex((b) => b.zone === zi && b.parts.some(canPlace));
+        // 새 블록을 시작하기 전에: 이 블록이 더 낮은 블록의 길을 다 닫으면 그 블록부터 (낮은 곳으로만 옮겨서 반드시 끝나요)
+        while (current >= 0) { const j = shutBelow(current, z.indices); if (j === undefined) break; current = blockOf[j]!; }
+      }
+      if (current >= 0) { place(pick(blocks[current]!.parts)); continue; }
+      // 마무리: 앞 구역에 남았던 부품 가운데 이제 받침이 생긴 것. 이것이 이 구역의 부품을 받칠 수도 있어서 다시 돌아요
+      const rest = blocks.flatMap((b) => (b.zone < zi && b.left ? b.parts.filter(canPlace) : []));
+      if (rest.length) { place(pick(rest)); continue; }
+      // 받침이 어디에서도 생기지 않는 덩어리: 제 구역 차례에 가장 낮은 것 하나를 받침 없이 놓고, 그것이 받치는 부품을 이어서
+      const lost = z.indices.filter((i) => !placed[i] && floating[i]);
+      if (!lost.length) return;
+      ready[lost.reduce((m, k) => (layer[k]! < layer[m]! || (layer[k] === layer[m] && rank[k]! < rank[m]!) ? k : m), lost[0]!)] = 1; unsupported++;
+    }
+  });
+  let run = 0; const unit = block.map((b, i) => (i && b !== block[i - 1] ? ++run : run)); // 조립 단위 = 이어서 쌓은 블록
+  return { seq, unit, source, unsupported, deferred, graph, zone, block };
+}
+
+/**
+ * closes[i] = [j, 1(+축) | 2(−축)] 목록: i를 놓으면 부품 j의 그 스터드 축 길이 닫혀요 (approach.blocksPath). 상자를 모르면 null.
+ * 길이는 개별 부품이 날아오는 거리(GUIDED_CONFIG.reach.individual)와 같게 잡아요
+ */
+function axisBlockers(model: ModelInfo): { closes: [number, 1 | 2][][]; /** 바닥(모델 최저 y)에 막혀 처음부터 닫힌 쪽 */ shut: Uint8Array } | null {
+  const w = worldBoxesOf(model); if (!w) return null;
+  const n = w.n; const box = w.box; const cell = APPROACH_CONFIG.grid.cellMm; const grid = new Map<string, number[]>();
+  const m = model.bounds; const maxDist = APPROACH_CONFIG.reach.maxDiagFrac * Math.hypot(m.max[0] - m.min[0], m.max[1] - m.min[1], m.max[2] - m.min[2]);
+  const each = (lo: readonly number[], hi: readonly number[], fn: (key: string) => void) => {
+    for (let x = Math.floor(lo[0]! / cell); x <= Math.floor(hi[0]! / cell); x++) for (let y = Math.floor(lo[1]! / cell); y <= Math.floor(hi[1]! / cell); y++) for (let z = Math.floor(lo[2]! / cell); z <= Math.floor(hi[2]! / cell); z++) fn(`${x},${y},${z}`);
+  };
+  for (let i = 0; i < n; i++) if (!Number.isNaN(box[i * 6]!)) each([box[i * 6]!, box[i * 6 + 1]!, box[i * 6 + 2]!], [box[i * 6 + 3]!, box[i * 6 + 4]!, box[i * 6 + 5]!], (k) => { const l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); });
+  const closes: [number, 1 | 2][][] = Array.from({ length: n }, () => []); const shut = new Uint8Array(n); const seen = new Int32Array(n).fill(-1); let stamp = 0;
+  for (let j = 0; j < n; j++) {
+    const axis = studAxis(model.instances[j]!.transform); const o = j * 6; if (!axis || Number.isNaN(box[o]!)) continue;
+    const size = Math.hypot(box[o + 3]! - box[o]!, box[o + 4]! - box[o + 1]!, box[o + 5]! - box[o + 2]!);
+    const dist = Math.min(maxDist, Math.max(APPROACH_CONFIG.reach.minMm, G.reach.individual * size));
+    for (const [side, sign] of [[1, 1], [2, -1]] as const) {
+      const dir: [number, number, number] = [axis[0]! * sign, axis[1]! * sign, axis[2]! * sign]; stamp++;
+      if (box[o + 1]! + dir[1] * dist < m.min[1] - APPROACH_CONFIG.shrinkMm) { shut[j] = shut[j]! | side; continue; }
+      each([0, 1, 2].map((k) => box[o + k]! + Math.min(0, dir[k]! * dist)), [0, 1, 2].map((k) => box[o + 3 + k]! + Math.max(0, dir[k]! * dist)), (key) => {
+        for (const i of grid.get(key) ?? []) { if (i === j || seen[i] === stamp) continue; seen[i] = stamp; if (blocksPath(w, j, i, dir, dist)) closes[i]!.push([j, side]); }
+      });
+    }
+  }
+  return { closes, shut };
 }
