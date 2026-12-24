@@ -31,6 +31,11 @@ function series(specs: Spec[], camera: (f: number) => AsmFrame['camera'] = () =>
 }
 const seq = (ks: number[], pitch = 16, from = 10): Spec[] => ks.map((k, i) => ({ k, start: from + i * pitch }));
 const range = (a: number, n: number) => Array.from({ length: n }, (_, i) => a + i);
+/** 같은 조립 장면을 times번 이어 붙인 열 (장면 사이는 컷) */
+const repeated = (s: AsmSeries, times: number): AsmSeries => ({
+  ...s, frames: range(0, times).flatMap((i) => s.frames.map((f) => ({ ...f, scene: i }))),
+  scenes: range(0, times).map((i) => ({ index: i, start: i * s.frames.length, length: s.frames.length, assembly: true, model: true })),
+});
 /** 좋은 열: 섬 0을 다 놓고 섬 1 */
 const good = () => series(seq(range(0, 40)));
 /** 나쁜 열: 두 섬을 번갈아 */
@@ -106,6 +111,12 @@ describe('M17 zone exposure', () => {
     const r = measureZoneExposure(series([...seq(range(0, 20)), ...seq(range(20, 20), 2, 400)]), ZONES);
     expect(r.pass).toBe(false); expect(r.values).toMatchObject({ shortZones: 1, offFrameZones: 0 }); expect(r.values.minSeconds).toBeCloseTo((19 * 2 + 14) / 30);
     // 1.73초: 2초에 못 미친다
+  });
+  it('judges the two seconds in each scene: the same short scene twice still fails', () => {
+    const short = series(seq(range(0, 10), 3)); // 1.37초 — 두 장면을 더하면 2.73초
+    const r = measureZoneExposure(repeated(short, 2), ZONES);
+    expect(r.pass, r.summary).toBe(false); expect(r.values).toMatchObject({ zones: 1, failedZones: 1, shortZones: 1 }); expect(r.values.minSeconds).toBeCloseTo((9 * 3 + 14) / 30);
+    const long = measureZoneExposure(repeated(series(seq(range(0, 10))), 2), ZONES); expect(long.pass, long.summary).toBe(true); expect(long.values.minSeconds).toBeCloseTo((9 * 16 + 14) / 30);
   });
   it('a stray part does not make a short zone look long', () => {
     // 구역 1의 열아홉 개는 잠깐, 남은 하나는 한참 뒤에 다른 구역 다음에 온다

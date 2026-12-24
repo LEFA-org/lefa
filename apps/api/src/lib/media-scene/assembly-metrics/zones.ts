@@ -124,24 +124,24 @@ function zoneBox(series: AsmSeries, zoneOf: ZoneOf, zone: number): Bounds | null
 }
 
 /**
- * 구역마다 ① 제 차례의 첫 부품 출발부터 마지막 부품 도착까지의 시간(장면에 걸치면 더한다) ② 그동안 구역 상자가 화면(가장자리 밖 margin까지) 안에 온전히 있는 프레임의 비율.
+ * 구역마다 ① 제 차례의 첫 부품 출발부터 마지막 부품 도착까지의 시간 — 장면마다 따로 판정하고(장면 사이는 컷이라 더하지 않는다) 가장 짧은 장면의 값을 쓴다 ② 그동안 구역 상자가 화면(가장자리 밖 margin까지) 안에 온전히 있는 프레임의 비율(장면을 모두 합쳐).
  * 구역 밖 배치는 시간에 넣지 않는다 (M16 ②가 센다 — 넣으면 떠돌이 하나가 짧은 구역을 길어 보이게 한다). 제 차례가 없는 구역은 0초다
  */
 export function measureZoneExposure(series: AsmSeries, zoneOf: ZoneOf | null | undefined, lives = partLives(series)): MetricResult {
   const name = 'Zone exposure'; const cfg = C.zoneExposure; const M = C.frame.margin;
   const problem = tableProblem(series, zoneOf, lives); if (problem) return result('M17', name, null, problem, {});
   const zones = zoneOf!; const acc = new Map<number, { seconds: number; frames: number; inside: number }>();
-  for (const l of lives) if (zones[l.k]! >= 0 && !acc.has(zones[l.k]!)) acc.set(zones[l.k]!, { seconds: 0, frames: 0, inside: 0 });
+  for (const l of lives) if (zones[l.k]! >= 0 && !acc.has(zones[l.k]!)) acc.set(zones[l.k]!, { seconds: Infinity, frames: 0, inside: 0 }); // Infinity = 아직 제 차례가 없다
   const boxes = new Map([...acc.keys()].map((z) => [z, zoneBox(series, zones, z)] as const));
   for (const g of sceneLives(series, lives)) for (const turn of zoneTurns(g.lives, zones).turns) {
     const from = turn.own.reduce((m, l) => Math.min(m, startOf(l)), Infinity), to = turn.own.reduce((m, l) => Math.max(m, l.arrive), 0);
-    const a = acc.get(turn.zone)!; a.seconds += (to - from) / series.fps; const box = boxes.get(turn.zone);
+    const a = acc.get(turn.zone)!; a.seconds = Math.min(a.seconds, (to - from) / series.fps); const box = boxes.get(turn.zone);
     for (let f = from; f <= to; f++) {
       const cam = series.frames[f]!.camera; if (!cam || !box) continue; a.frames++;
       const r = projectBox(cam, box, series.aspect, C.nearMm); if (r && r.x >= -M && r.y >= -M && r.x + r.w <= 1 + M && r.y + r.h <= 1 + M) a.inside++;
     }
   }
-  const all = [...acc.values()]; if (!all.some((a) => a.frames)) return result('M17', name, null, 'no camera or position for any zone', {});
+  const all = [...acc.values()].map((a) => (a.seconds === Infinity ? { ...a, seconds: 0 } : a)); if (!all.some((a) => a.frames)) return result('M17', name, null, 'no camera or position for any zone', {});
   const ratio = (a: { frames: number; inside: number }) => (a.frames ? a.inside / a.frames : 0);
   const short = all.filter((a) => a.seconds < cfg.minS).length, off = all.filter((a) => a.frames > 0 && ratio(a) < cfg.minInFrame).length;
   const failed = all.filter((a) => a.seconds < cfg.minS || ratio(a) < cfg.minInFrame).length;

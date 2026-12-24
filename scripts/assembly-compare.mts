@@ -3,7 +3,8 @@
 //   pnpm -s assembly:compare [--aspect 9:16|16:9] [--tag baseline] [--against <이전 tag>] [--out ~/Downloads/LEFA-조립-비교] [--templates a,b,…] [--models car,cube,ginger,ginger-nosteps]
 //        (--templates에 guided를 넣으면 템플릿이 아니라 조립 시퀀스 Guided를 직접 부른다 — Exploded Assembly 장면 틀의 조립 장면만 Guided로 바꾼다)
 //        [--package 이름=<패키지 폴더>]… (litor-pack 출력: manifest.json · parts.json · model.glb — 실제 모델을 더한다) [--frames 8] [--no-render] [--video [--video-step 2]]
-//        [--zones <파일.json>] (모델 이름 → 인스턴스 칸마다 구역 번호 배열, -1 = 없음. 있으면 M16 · M17을 재고 구역 띠를 그린다 — 없으면 "해당 없음")
+//        [--zones <파일.json>] (모델 이름 → 인스턴스 칸마다 구역 번호 배열, -1 = 없음)
+//        M16 · M17과 구역 띠는 guided를 쓰는 열(guided, 스타일이 guided인 "조립" 템플릿)에서 assemblyZones(model)로 자동으로 잰다. --zones에 그 모델이 있으면 그 표를 대신 쓴다. 나머지 템플릿은 "해당 없음"
 // 컨택트 시트 · 영상은 실제 GPU(ANGLE Metal, E2E_GPU=1과 같은 새 헤드리스)로 뷰어를 그린다. 그릴 수 있는 모델 = GLB가 있는 것 (--package, 그리고 litor-pack이 있으면 Gingerbread House 샘플).
 // 기본 모델 넷은 테스트 fixture(apps/api/test/media-seq-fixtures): car 61(상자 없음) · cube 178(합성) · ginger 1461(단계 · 서브모델) · ginger-nosteps 1461(단계 없음)
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -15,6 +16,7 @@ import { extname, join, resolve } from 'node:path';
 import { parsePackageFile } from '../packages/model-package/src';
 import { buildProjectFromTemplate, evaluate, glbJsonEnd, lastApproachStats, modelInfoOf, partBoxesFromGlb, sceneFrameView, type ModelInfo, type ProjectSnapshot } from '../apps/api/src/lib/media-scene';
 import { guidedNaturalFrames } from '../apps/api/src/lib/media-scene/assembly-sequence';
+import { assemblyZones } from '../apps/api/src/lib/media-scene/assembly-sequence/zones';
 import { heroEndView, setSnapshotSceneSequence } from '../apps/api/src/lib/media-scene/scene-sequence';
 import { collectSeries, measureSeries, partLives, zoneSpans, type AssemblyReport, type MetricResult, type ZoneOf } from '../apps/api/src/lib/media-scene/assembly-metrics';
 import { big, car, cube, ginger } from '../apps/api/test/media-seq-fixtures';
@@ -26,7 +28,7 @@ const root = new URL('..', import.meta.url).pathname;
 const aspect = arg('--aspect', '9:16') as '9:16' | '16:9'; const tag = arg('--tag', 'baseline')!; const against = arg('--against');
 const out = resolve((arg('--out', join(homedir(), 'Downloads/LEFA-조립-비교'))!).replace(/^~/, homedir()));
 const SLUGS = (arg('--templates', 'cinematic-reveal,assembly-preview,satisfying-build-v2,build-story,exploded-assembly,dynamic-assembly')!).split(',');
-const NAMES: Record<string, string> = { 'cinematic-reveal': 'Cinematic Showcase (Build)', 'assembly-preview': 'Assembly Preview', 'satisfying-build-v2': 'Satisfying Build', 'build-story': 'Build Story', 'exploded-assembly': 'Exploded Assembly', 'dynamic-assembly': 'Dynamic Assembly', guided: 'Guided (by the manual)' };
+const NAMES: Record<string, string> = { assembly: 'Assembly (guided style)', 'cinematic-reveal': 'Cinematic Showcase (Build)', 'assembly-preview': 'Assembly Preview', 'satisfying-build-v2': 'Satisfying Build', 'build-story': 'Build Story', 'exploded-assembly': 'Exploded Assembly', 'dynamic-assembly': 'Dynamic Assembly', guided: 'Guided (by the manual)' };
 const sheetFrames = Number(arg('--frames', '8')); const render = !args.includes('--no-render'); const video = args.includes('--video'); const videoStep = Number(arg('--video-step', '2'));
 mkdirSync(out, { recursive: true });
 
@@ -65,11 +67,19 @@ for (const [name, label, mk, source] of fixtures) {
 for (const p of all('--package')) { const [name, d] = p.split('='); const { model, ids } = fromPackage(resolve(d!)); entries.push({ name: name!, label: `${name} (${model.instances.length} parts, package)`, model, source: 'package', pack: { dir: resolve(d!), ids } }); }
 if (!entries.length) { console.error('no models'); process.exit(1); }
 
+const notes: string[] = [];
+
 // ── 구역표 ──
-// 구역을 쓰는 것은 guided뿐이라 나머지 템플릿은 null("해당 없음"). 구역 함수(assemblyZones)가 생기면 여기서 부른다 — 지금은 --zones 파일만
+// 구역을 쓰는 것은 guided뿐이라, 장면의 시퀀스가 guided인 열만 잰다 (나머지는 null = "해당 없음"). 표는 assemblyZones(model) — --zones 파일에 그 모델이 있으면 그것
 const zoneFile = arg('--zones');
 const zoneTables = zoneFile ? (JSON.parse(readFileSync(resolve(zoneFile), 'utf8')) as Record<string, number[]>) : {};
-const zonesFor = (e: Entry, slug: string): ZoneOf | null => (slug === 'guided' ? zoneTables[e.name] ?? null : null);
+for (const name of Object.keys(zoneTables)) if (!entries.some((e) => e.name === name)) { const note = `--zones: no model named "${name}" in this run (models: ${entries.map((e) => e.name).join(', ')}) — that table is not used.`; notes.push(note); console.error(`warning: ${note}`); }
+const autoZones = new Map<string, ZoneOf>();
+const zonesFor = (e: Entry, snap: ProjectSnapshot): ZoneOf | null => {
+  if (!snap.scenes.some((s) => s.sequence?.kind === 'guided')) return null;
+  if (Object.hasOwn(zoneTables, e.name)) return zoneTables[e.name]!;
+  return autoZones.get(e.name) ?? autoZones.set(e.name, assemblyZones(e.model).zoneOf).get(e.name)!;
+};
 
 // ── 측정 ──
 type Band = { from: number; to: number; rows: { zone: number; spans: [number, number][] }[] };
@@ -89,7 +99,7 @@ for (const e of entries) for (const slug of SLUGS) {
   const snap = buildFor(slug, e.model); snaps.set(`${e.name}|${slug}`, snap);
   const firstAsm = snap.scenes.filter((s) => s.kind === 'model' && s.animationTracks.some((a) => a.kind === 'assemble' && !a.unplaced)).sort((a, b) => a.startFrame - b.startFrame)[0];
   const t0 = performance.now(); if (firstAsm) evaluate(snap, firstAsm.startFrame + 1, { models: { m: e.model } }); const coldPlanMs = performance.now() - t0; const boxTests = lastApproachStats().boxTests;
-  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const zoneOf = zonesFor(e, slug); const report = measureSeries(series, { zoneOf });
+  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const zoneOf = zonesFor(e, snap); const report = measureSeries(series, { zoneOf });
   const asmScenes = series.scenes.filter((s) => s.assembly); const lives = partLives(series);
   const band = zoneOf && asmScenes.length && zoneOf.length === e.model.instances.length ? { from: Math.min(...asmScenes.map((s) => s.start)), to: Math.max(...asmScenes.map((s) => s.start + s.length)), rows: zoneSpans(series, zoneOf, lives) } : undefined;
   cells.push({ model: e.name, template: slug, durationFrames: snap.durationFrames, report, coldPlanMs, boxTests, seriesMs, assembled: lives.length, ...(band ? { band } : {}) });
@@ -99,7 +109,7 @@ for (const e of entries) for (const slug of SLUGS) {
 // ── 컨택트 시트 (실제 GPU 뷰어) ──
 const sharp = createRequire(new URL('../apps/api/package.json', import.meta.url))('sharp') as (input?: unknown, opts?: unknown) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const dims = aspect === '9:16' ? { w: 540, h: 960 } : { w: 960, h: 540 };
-const notes: string[] = []; const renderable = render ? entries.filter((e) => e.pack) : [];
+const renderable = render ? entries.filter((e) => e.pack) : [];
 mkdirSync(join(out, 'sheets'), { recursive: true });
 if (render && !renderable.length) notes.push('Contact sheets: no model with a GLB package (litor-pack output) was available — metrics only.');
 if (renderable.length) {

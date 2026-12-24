@@ -26,10 +26,11 @@ export function guidedPlan(o: SequenceInput): AssemblySequence {
   const stage = guidedStage(o, order, { estCost: compositionCost(score, o.fps), tail });
   if (o.frames - stage.tailFrames < fI + 2) return empty(); // 회전 박자와 꼬리를 빼면 부품 하나도 날 시간이 없다
   const beat = guidedBeat(o, order, score, stage);
-  const { shots, turns, groups } = guidedShots(o, stage, beat);
+  const { shots, turns, groups, ...extra } = guidedShots(o, stage, beat); // extra = 카메라가 더 내는 필드 — 늘어나도 이 파일은 안 고친다
   return {
     tracks: beat.tracks, shots, groups, beats: beat.beats, source: order.source, compositions: stage.views.length, featureCount: beat.segs.filter((s) => s.kind === 'ind').length, individualParts: beat.individual, lastArrival: beat.lastArrival, parts: N,
     turns, naturalFrames: beat.naturalFrames, guided: { unsupported: order.unsupported, individual: beat.individual, bursts: beat.bursts, pairs: beat.pairs, compressed: beat.compressed, supportSource: order.graph ? order.graph.source : 'none' },
+    ...extra,
   };
 }
 

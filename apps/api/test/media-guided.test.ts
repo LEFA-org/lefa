@@ -201,6 +201,14 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
     // M15(동시 활동 지점)는 구역 순서를 넣기 전의 guided가 아직 못 지키는 새 목표라 여기서 뺀다 (M16 · M17은 구역표가 없어 잴 것이 없다)
     for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r).filter((v) => !['M15', 'M16', 'M17'].includes(v.id))) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
   });
+  // M15는 아직 한도(두 곳 이상 30% · 먼 점프 3%)에 한참 못 미친다 — 더 나빠지지 않게 지금 값을 상한으로 고정한다. 구역 순서 작업(Z4) 뒤에 이 상한을 조인다
+  it.each([
+    ['차', car, { multiFrac: 1, jumpFrac: 30 / 60, maxSpots: 10 }],
+    ['큐브', cube, { multiFrac: 35 / 49, jumpFrac: 120 / 177, maxSpots: 7 }],
+  ] as const)('%s: M15(동시 활동 지점)가 지금 값을 넘지 않는다', (_, m, cap) => {
+    const v = run(m()).M15!.values;
+    expect(v.multiFrac!).toBeLessThanOrEqual(cap.multiFrac); expect(v.jumpFrac!).toBeLessThanOrEqual(cap.jumpFrac); expect(v.maxSpots!).toBeLessThanOrEqual(cap.maxSpots);
+  });
   it('큐브: 관통 0 · 제자리 등장 0 · 받침 없는 부품 0 · 스터드 축 위반 0', () => {
     const r = run(cube()); expect(r.M1!.values.hitParts).toBe(0); expect(r.M2!.pass).toBe(true); expect(r.M4!.pass).toBe(true); expect(r.M5!.values.off).toBe(0);
   });
