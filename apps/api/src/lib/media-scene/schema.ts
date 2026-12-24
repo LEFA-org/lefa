@@ -269,9 +269,12 @@ export type AnimationTrack = {
   float?: { ampMm: number; hz: number; tiltDeg: number };
   /**
    * 덩어리 (선택 필드 — 조립만 · Submodel): 이 트랙의 부품은 한 덩어리로 offset(mm, 제자리에서 본 조립 자리)만큼 떨어진 곳에서 조립되고(트랙 진행의 앞 from까지 — 부품 시간표가 그 안에 들어간다),
-   * 그 뒤 from → 1 동안 덩어리 전체가 같은 offset으로 제자리까지 날아와 붙는다 (트랙의 곡선 — 결합 직전 감속). 트랙 끝(진행 1)에서 offset 0
+   * 그 뒤 from → 1 동안 덩어리 전체가 같은 offset으로 제자리까지 날아와 붙는다 (트랙의 곡선 — 결합 직전 감속). 트랙 끝(진행 1)에서 offset 0.
+   * 덩어리 붙이기(Guided)는 덩어리 하나를 여러 트랙(부품 · 묶음마다)으로 만든다: build = 이 트랙의 부품이 옆자리에 다 놓이는 진행(부품 시간표가 [0, build]에 들어가고, from까지 그 자리에서 기다린다). 같은 offset(+ via)의 트랙이 한 덩어리다 —
+   * 모두 같은 장면 프레임에 옮기기 시작해 끝난다. via = 옮기는 길이 거쳐 가는 점(제자리에서 본 오프셋) — 마지막 점이 누르기를 시작하는 자리고, press = 옮기는 시간 가운데 누르기 몫.
+   * via가 있으면 트랙 곡선 대신 정해진 곡선을 써요 (한 덩어리의 트랙들이 같은 자리에 있어야 해서): 옮기기는 부드럽게 출발 · 멈춤, 누르기는 가속해 정확히 제자리
    */
-  lump?: { offset: Vec3; from: number };
+  lump?: { offset: Vec3; from: number; build?: number; via?: Vec3[]; press?: number };
   /**
    * 끼우는 축으로 들어오기 (선택 필드 — 조립만 · Guided, 2026-12-24 조립 재설계 S1): 'axis'면 부품이 오는 방향 후보가 그 부품 자신의 로컬 축 6방향이다 (스터드 축 +Y 먼저 → 반대 → 옆 네 방향 — 막히지 않는 첫 방향, evaluate computeApproach).
    * 없으면 예전 그대로 (정한 방향 → 위 → 기울인 위 → 옆). 부품의 transform을 모르면 예전 방향. direction은 옛 코드 탭이 읽을 수 있게 그대로 둔다
@@ -795,14 +798,18 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (a.lump !== undefined) {
       if (a.kind !== 'assemble' || a.start) c.err(`${q}.lump`, 'type', 'only an assemble animation without a start position can move as a lump');
       if (c.obj(`${q}.lump`, a.lump)) {
-        c.num(`${q}.lump.from`, a.lump.from, ASEQ_LUMP_RANGES.from);
-        if (!Array.isArray(a.lump.offset) || a.lump.offset.length !== 3) c.err(`${q}.lump.offset`, 'type', 'expected [x, y, z]');
-        else a.lump.offset.forEach((v, k) => c.num(`${q}.lump.offset[${k}]`, v, { min: -ASEQ_LUMP_RANGES.offsetMm, max: ASEQ_LUMP_RANGES.offsetMm }));
+        const l = a.lump; const built = l.build !== undefined;
+        c.num(`${q}.lump.from`, l.from, built ? ASEQ_LUMP_RANGES.built : ASEQ_LUMP_RANGES.from);
+        const xyz = (path: string, v: unknown) => { if (!Array.isArray(v) || v.length !== 3) c.err(path, 'type', 'expected [x, y, z]'); else v.forEach((n, k) => c.num(`${path}[${k}]`, n, { min: -ASEQ_LUMP_RANGES.offsetMm, max: ASEQ_LUMP_RANGES.offsetMm })); };
+        xyz(`${q}.lump.offset`, l.offset);
+        if (built) { c.num(`${q}.lump.build`, l.build, ASEQ_LUMP_RANGES.built); if (typeof l.build === 'number' && typeof l.from === 'number' && l.build > l.from) c.err(`${q}.lump.build`, 'animation-range', 'parts must be built before the lump moves'); }
+        if (l.via !== undefined) { if (!Array.isArray(l.via) || !l.via.length || l.via.length > ASEQ_LUMP_RANGES.viaMax) c.err(`${q}.lump.via`, 'type', 'expected 1 to 3 points'); else l.via.forEach((v, k) => xyz(`${q}.lump.via[${k}]`, v)); }
+        if (l.press !== undefined) { c.num(`${q}.lump.press`, l.press, ASEQ_LUMP_RANGES.press); if (l.via === undefined) c.err(`${q}.lump.press`, 'type', 'press needs a via point'); }
       }
     }
     if (a.insert !== undefined) { c.oneOf(`${q}.insert`, a.insert, ['axis'] as const); if (a.kind !== 'assemble') c.err(`${q}.insert`, 'type', 'only an assemble animation has an insertion axis'); }
     if (a.seat !== undefined) {
-      if (a.kind !== 'assemble' || a.start || a.lump) c.err(`${q}.seat`, 'type', 'only an assemble animation without a start position or a lump can seat parts');
+      if (a.kind !== 'assemble' || a.start) c.err(`${q}.seat`, 'type', 'only an assemble animation without a start position can seat parts');
       if (c.obj(`${q}.seat`, a.seat)) {
         c.num(`${q}.seat.hoverMm`, a.seat.hoverMm, GUIDED_RANGES.hoverMm); c.num(`${q}.seat.alignFrames`, a.seat.alignFrames, GUIDED_RANGES.alignFrames); c.num(`${q}.seat.pressFrames`, a.seat.pressFrames, GUIDED_RANGES.pressFrames);
         if (a.seat.creep !== undefined) c.num(`${q}.seat.creep`, a.seat.creep, GUIDED_RANGES.creep);

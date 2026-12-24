@@ -30,7 +30,7 @@ export function arrivalFrames(snapshot: ProjectSnapshot, ctx: EvalContext = {}):
       const byFrame = new Map<number, string[]>();
       for (const sl of assemblySlots(plan, a)) {
         // 처음 놓이는 프레임: placedAt은 프레임에 대해 한 번 거짓 → 참이 되고 그대로 참이라 이분 탐색 (트랙 마지막 프레임은 늘 참)
-        let lo = a.lump ? a.startFrame + a.durationFrames - 1 : a.startFrame, hi = a.startFrame + a.durationFrames - 1; // 덩어리는 트랙 끝(제자리에 붙는 때)에 모두 도착
+        let lo = a.lump && a.lump.build === undefined ? a.startFrame + a.durationFrames - 1 : a.startFrame, hi = a.startFrame + a.durationFrames - 1; // 덩어리는 트랙 끝(제자리에 붙는 때)에 모두 도착. 덩어리 붙이기(build)는 옆자리에 끼워지는 때를 센다 — 붙는 순간의 소리는 audio-events가 더한다
         while (lo < hi) { const mid = (lo + hi) >> 1; if (placedAt(a, sl.start, sl.fall, mid, snapshot.fps)) hi = mid; else lo = mid + 1; }
         const f = Math.min(lo, scene.durationFrames - 1);
         const l = byFrame.get(f); if (l) l.push(...sl.ids); else byFrame.set(f, [...sl.ids]);

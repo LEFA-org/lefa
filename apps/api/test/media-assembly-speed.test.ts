@@ -289,7 +289,7 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
   };
   it('narrations that cannot all fit a shorter video get shorter in the same row instead of covering each other, and come back', () => {
     const ids = ['a', 'b', 'c'];
-    const s0 = withSounds(base(), [['a', 300, 900], ['b', 1200, 900], ['c', 2100, 900]]);
+    const s0 = withSounds(base(), [['a', 300, 1000], ['b', 1300, 1000], ['c', 2300, 1000]]);
     const fast = set(s0, 2, m); valid(fast); rowOk(fast, ids);
     expect(fast.tracks.length).toBe(s0.tracks.length);
     for (const id of ids) { expect(clipOf(fast, id).durationFrames).toBeGreaterThan(300); expect(Math.abs(at(fast, id) - at(s0, id))).toBeLessThan(0.002); }

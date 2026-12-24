@@ -254,6 +254,7 @@ export type ApproachReq = {
   /** 정한 방향 (단위 벡터 — evaluate unitDir) */ dir: Vec3; /** 이동 거리 (mm) */ dist: number;
   /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
   /** 덩어리 묶음 번호 (LumpGroups.of와 같은 번호 — 있으면 ord는 묶음 안의 도착 순서) */ group?: number;
+  /** 이 부품의 바닥 높이 (제자리 좌표) — 옆자리에서 만드는 덩어리는 낮춰 놓인 만큼 바닥이 올라와 있다. 없으면 solveApproaches의 floorY */ floorY?: number;
   /** true = 방향을 바꾸지 않는다 (분해 자리에서 시작하는 조립 — dir · dist가 곧 분해 자리 → 제자리 직선): 후보 · 호 · 바닥 검사 없이 그 직선이 막혔는지만 본다 */ fixed?: boolean;
   /** 분해 자리를 떠나는 때 (장면 프레임 — WaitingParts.dep와 같은 시계). 있으면 그보다 늦게 떠나는 기다리는 부품도 막는 것으로 본다 */ dep?: number;
   /** true = 분해 자리가 제자리라 움직이지 않는 부품과 겹치는 부품(heldInPlace) — 날아오지 않고 제자리에서 나타난다 */ held?: boolean;
@@ -305,10 +306,11 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
     const h: Vec3 = [(s[o + 3]! - s[o]!) / 2, (s[o + 4]! - s[o + 1]!) / 2, (s[o + 5]! - s[o + 2]!) / 2];
     const c0: Vec3 = [(s[o]! + s[o + 3]!) / 2, (s[o + 1]! + s[o + 4]!) / 2, (s[o + 2]! + s[o + 5]!) / 2];
     ctx.c0 = c0;
+    const floor = r.floorY ?? floorY;
     const bottomRel = w.box[o + 1]! - c0[1]; // 원래 상자 아래면 − 가운데 높이
     const solveLoose = (rq: ApproachReq, Lz: number): Approach => {
       const at2 = (d: Vec3, t: number): Vec3 => [c0[0] + d[0] * t, c0[1] + d[1] * t, c0[2] + d[2] * t];
-      const under = (d: Vec3, t: number) => c0[1] + d[1] * t + bottomRel < floorY - C.shrinkMm;
+      const under = (d: Vec3, t: number) => c0[1] + d[1] * t + bottomRel < floor - C.shrinkMm;
       let best: Vec3 = [0, 1, 0]; let bestScore = Infinity;
       for (const d of approachCandidates([0, 1, 0], rq.dir[1] < 0.99 ? rq.dir : null)) {
         const sc = (under(d, Lz) ? C.score.floorPenalty * Lz : 0) + sweepOverlap(ctx, rq.ord, h, at2(d, C.seatMm), at2(d, Lz));
@@ -323,7 +325,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
     const L = r.dist; const seat = C.seatMm;
     const at = (d: Vec3, t: number): Vec3 => [c0[0] + d[0] * t, c0[1] + d[1] * t, c0[2] + d[2] * t];
     // 바닥: 아래로 오는 방향은 시작 자리의 아래면이 바닥(모델 최저 y) 아래에 있으면 막힌다
-    const floorHit = (d: Vec3) => (c0[1] + d[1] * L + bottomRel < floorY - C.shrinkMm ? C.score.floorPenalty * L : 0);
+    const floorHit = (d: Vec3) => (c0[1] + d[1] * L + bottomRel < floor - C.shrinkMm ? C.score.floorPenalty * L : 0);
     const straight = (d: Vec3) => floorHit(d) + sweepOverlap(ctx, r.ord, h, at(d, seat), at(d, L));
     let best: Vec3 = r.dir; let bestScore = Infinity; let bestStraight = Infinity;
     if (r.fixed) {
@@ -361,7 +363,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       // 어느 방향도 막혔다: 가장 덜 막힌 방향에서 처음 부딪히기 전까지 비어 있는 길이(이분 탐색)만큼 짧게 미끄러져 들어온다 — 그것도 짧으면 제자리에 나타난다
       let lo: number = seat, hi: number = L;
       if (sweepOverlap(ctx, r.ord, h, at(best, seat), at(best, lo + 1e-3)) === 0) {
-        for (let i = 0; i < 12 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (!(c0[1] + best[1] * mid + bottomRel < floorY - C.shrinkMm) && sweepOverlap(ctx, r.ord, h, at(best, seat), at(best, mid)) === 0) lo = mid; else hi = mid; }
+        for (let i = 0; i < 12 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (!(c0[1] + best[1] * mid + bottomRel < floor - C.shrinkMm) && sweepOverlap(ctx, r.ord, h, at(best, seat), at(best, mid)) === 0) lo = mid; else hi = mid; }
       }
       return lo >= C.inplace.minSlideMm && lo > seat ? { dir: best, arc: 0, dist: lo } : { dir: r.dir, arc: 0, inplace: true as const };
     }

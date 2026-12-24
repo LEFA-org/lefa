@@ -4,6 +4,7 @@ import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
 import { CAS_CONFIG as C } from '../../media-cinematic-assembly-config';
 import type { AnimationTrack, Bounds, CameraShot } from '../schema';
 import type { GuidedSeg } from './guided-beat';
+import type { PlannedLump } from './guided-lump';
 import type { GuidedOrder } from './guided-order';
 import { boxOf, chooseView, diagOf, partition, segmentHitsBox, unionBox, type Part, type View } from './sequential';
 import type { SeqGroup, SeqTurn, SeqZone, SequenceInput } from './types';
@@ -149,7 +150,9 @@ function cachedZoneViews(...args: Parameters<typeof zoneViews>): View[] {
 }
 
 /** estCost = 순서의 [lo, hi)를 보이는 데 드는 대략의 프레임 (박자가 정한다) · tail = 박자가 바라는 꼬리 프레임 · table = 조립 구역 (순서에 구역이 있을 때만 읽는다) */
-export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCost: (lo: number, hi: number) => number; tail: number }, table?: AssemblyZones): GuidedStage {
+export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCost: (lo: number, hi: number) => number; tail: number }, table?: AssemblyZones,
+  /** 덩어리 붙이기: 옆에서 만드는 자리(lumps)는 구도 상자에만 더해요. 방위 · 높이는 덩어리 없이 고른 것(keep — 옆자리도 그 방위를 보고 정했어요)을 그대로 써요 */
+  side: { lumps: readonly PlannedLump[]; keep: readonly View[] } | null = null): GuidedStage {
   const { model, fps } = o; const K = G; const seq = order.seq; const N = seq.length; const { estCost, tail } = beat;
   const sec = (s: number) => Math.max(1, Math.round(s * fps));
   const diag = Math.max(1, diagOf(model.bounds));
@@ -184,12 +187,16 @@ export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCos
   const flightPad = 0.12 * diag; const views: View[] = []; const camBoxes: Bounds[] = [];
   const partAt: Part[] = []; for (const p of seq) partAt[p.idx] = p;
   // 구역 구도의 회전: 같은 물체면 짧게, 다른 물체면 길게. 한 번에 도는 각은 그 시간 안에 돌 수 있는 만큼
+  const keep = side && side.keep.length === comps.length ? side.keep : null;
+  /** 옆에서 만드는 덩어리가 있는 구도의 상자는 그 자리와 옮겨 오는 길까지 (lumps의 lo가 구도 안) */
+  const withSide = (box: Bounds, c: Comp): Bounds => (side?.lumps ?? []).reduce((u, l) => (l.lo >= c.lo && l.lo < c.hi ? [l.offset, ...l.via].reduce((v, at) => unionBox(v, { min: l.box.min.map((x, a) => x + at[a]!) as Bounds['min'], max: l.box.max.map((x, a) => x + at[a]!) as Bounds['max'] }), u) : u), box);
   const spin = zoned ? comps.map((c, ci) => (ci === 0 ? 0 : Math.round(K.camera.turnSeconds[sameObject(table!, comps[ci - 1]!, c) ? 'min' : 'max'] * fps))) : null;
   const reachDeg = (frames: number) => Math.min(K.camera.maxTurnDeg, (frames / fps) * K.camera.turnDegPerSecond);
   comps.forEach((c, ci) => {
     if (zoned) { camBoxes.push(zoneFocusBox(o, table!, c, seq, partAt, diag)); return; }
     const focus = seq.slice(c.lo, c.hi); const bx = boxOf(model, focus, diag, 0);
     const box: Bounds = { min: bx.min.map((v) => v - flightPad) as Bounds['min'], max: bx.max.map((v) => v + flightPad) as Bounds['max'] }; camBoxes.push(box);
+    if (keep) return;
     const [a, b] = K.camera.yawSweepDeg; const target = heroYaw + a + (b - a) * (comps.length > 1 ? ci / (comps.length - 1) : 0.5);
     const prev = views[ci - 1] ?? null;
     const v = chooseView(model, focus, seq.slice(0, c.lo), box, 'wide', prev, heroYaw, fill, target, { baseElevationDeg: elev });
@@ -197,7 +204,9 @@ export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCos
   });
   // 다른 물체로 넘어가는 회전 · 끝 공개는 필요하면 더 멀리 돌아요(반대편에 선 작은 물체는 큰 집을 등져야 보여요) — 그만큼 오래 돌고, 그동안은 부품이 날지 않아요
   const far = K.camera.zone.farTurn;
-  if (spin) views.push(...cachedZoneViews(o, table!, order.zone!, comps, camBoxes, seq, spin.map((frames, ci) => (ci && !sameObject(table!, comps[ci - 1]!, comps[ci]!) ? far.maxDeg : reachDeg(frames))), far.maxDeg, fill));
+  if (keep) views.length = 0, views.push(...keep);
+  else if (spin) views.push(...cachedZoneViews(o, table!, order.zone!, comps, camBoxes, seq, spin.map((frames, ci) => (ci && !sameObject(table!, comps[ci - 1]!, comps[ci]!) ? far.maxDeg : reachDeg(frames))), far.maxDeg, fill));
+  if (side) comps.forEach((c, ci) => { camBoxes[ci] = withSide(camBoxes[ci]!, c); });
   const farLen = (least: number, from: number, to: number) => Math.max(least, Math.round(Math.min(far.maxSeconds, Math.abs(wrap(to - from)) / far.degPerSecond) * fps));
   const turnLen = (from: number, to: number) => Math.round(Math.min(K.camera.turnSeconds.max, Math.max(K.camera.turnSeconds.min, Math.abs(wrap(to - from)) / K.camera.turnDegPerSecond)) * fps);
   const pre = Math.round((zoned ? K.camera.zone.holdBeforeSeconds : K.camera.holdBeforeSeconds) * fps), post = Math.round(K.camera.settleAfterSeconds * fps);

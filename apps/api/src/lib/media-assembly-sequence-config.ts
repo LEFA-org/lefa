@@ -27,7 +27,11 @@ export const ASEQ_SNAP_CURVES = { easeOutBelow: 0.25, quintBelow: 0.75 } as cons
 
 /** AnimationTrack.float (Floating의 부유 · 기울임) · AnimationTrack.lump (Submodel의 덩어리 이동) 값의 범위 — 스키마 검증과 모듈이 같이 읽는다 (TBD) */
 export const ASEQ_FLOAT_RANGES = { ampMm: { min: 0, max: 20 }, hz: { min: 0, max: 2 }, tiltDeg: { min: 0, max: 45 } } as const;
-export const ASEQ_LUMP_RANGES = { from: { min: 0.05, max: 0.95 }, offsetMm: 100000 } as const;
+export const ASEQ_LUMP_RANGES = {
+  from: { min: 0.05, max: 0.95 }, offsetMm: 100000,
+  /** 부품 시간표를 따로 두는 덩어리(lump.build — 덩어리 붙이기): from · build는 트랙 안에서 0과 1 사이, 누르기 몫 press, 거쳐 가는 점 via의 수 */
+  built: { min: 0.0001, max: 0.9999 }, press: { min: 0.05, max: 0.95 }, viaMax: 3,
+} as const;
 
 export const ASEQ_CONFIG = {
   /**

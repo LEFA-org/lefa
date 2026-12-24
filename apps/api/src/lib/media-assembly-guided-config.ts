@@ -80,6 +80,21 @@ export const GUIDED_CONFIG = {
        */
       view: { yawStepDeg: 15, elevationsDeg: [28, 46, 62] as number[], occlusion: 4, target: 1, turn: 0.3, raise: 0.2, still: 0.05, front: 4, parts: 32, boxes: 700, grid: 24, fovDeg: 32 },
     } },
+  /**
+   * 덩어리 붙이기 (설계 H9 · 3.6, 주인 결정 2026-12-24 — 값은 모두 TBD): 큰 서브 조립을 옆자리(바닥)에서 부품 단위로 만든 뒤 통째로 옮겨 눌러 끼운다 (AnimationTrack.lump).
+   * enabled = 켜고 끄는 값 (끄면 계획이 이 기능이 없던 때와 같다). 대상 = 부품 minParts개 이상 · 모델의 maxShare 이하인 서브 조립 배치 가운데 이미 놓인 부품에 붙고, 부품의 axisShare 이상이 같은 스터드 축이고,
+   * 옮겨 오는 길이 막히지 않는 것. 그 밖(막힌 것 · 따로 선 소품)은 제자리에서 조립한다. 똑같은 복사본은 하나라도 막히면 모두 제자리.
+   * holdSeconds = 마지막 부품이 놓인 뒤 들기 전 · carrySeconds = 옮기기 · pressSeconds = 눌러 끼우기 · settleSeconds = 붙인 뒤 다음 부품이 날기 전 ·
+   * minTimeScale = 길이를 줄여 맞출 때 옮기는 시간을 줄일 수 있는 아래 끝 · pressMm = 누르기를 시작하는 높이 후보 · riseMm = 모델 위로 넘어갈 때 더 올리는 높이 후보(뒤에 모델 꼭대기 위를 넘는 길도 본다) ·
+   * gapMm = 옆자리와 모델 바깥 상자의 틈 · yawDeg = 옆자리 방향 후보(그 구역을 보는 방위에서, 앞의 것부터 — 정면은 모델을 가려서 뒤로) · sampleMm = 길 검사의 간격
+   */
+  lump: {
+    enabled: true as boolean,
+    minParts: 12, maxShare: 0.25, axisShare: 0.8,
+    holdSeconds: 0.2, carrySeconds: 0.9, pressSeconds: 0.3, settleSeconds: 0.2, minTimeScale: 0.5,
+    pressMm: [12, 8, 24] as readonly number[], riseMm: [0, 40, 90] as readonly number[], gapMm: 24,
+    yawDeg: [60, -60, 90, -90, 30, -30, 120, -120, 150, -150, 180, 0] as readonly number[], sampleMm: 1.5,
+  },
   /** 계획 시간의 예산 (M14): 부품 5000개 모델의 계획이 이 시간(ms) 안에 끝난다 — 테스트가 읽는다 (TBD, 이 컴퓨터 기준) */
   budget: { planMs: 4000 },
 } as const;

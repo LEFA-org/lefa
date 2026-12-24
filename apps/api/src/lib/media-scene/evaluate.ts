@@ -45,7 +45,7 @@ import { MOTION_CONFIG } from '../media-motion-config';
 import { solveApproaches, worldBoxesOf, type Approach, type ApproachReq, type ApproachStats, type LumpGroups } from './approach';
 import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRanks, steppedFrame, trackEase } from './motion-engine';
 import { defaultVia, explodeLayout, explodeOffsetAt, explodePath, floatSwingMm, heldInPlace, type ExplodeLayout } from './assembly-sequence/explode-layout';
-import { insertAxes, seatRemaining } from './assembly-sequence/seat';
+import { insertAxes, lumpPath, seatRemaining } from './assembly-sequence/seat';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -408,7 +408,7 @@ function subSchedule(units: readonly Unit[]): Slot[] {
  */
 export type PartSlot = { ids: string[]; u: Unit; start: number; fall: number; lo: number; end: number };
 export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
-  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}|${a.stagger ?? ''}|${a.lump?.from ?? ''}`;
+  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}|${a.stagger ?? ''}|${a.lump?.from ?? ''}|${a.lump?.build ?? ''}`;
   const hit = plan.slots?.get(key); if (hit) return hit;
   const n = plan.units.length;
   let slots: PartSlot[] = [];
@@ -443,7 +443,7 @@ export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
     if (last > 0 && last < 1) slots = slots.map((x) => ({ ...x, start: x.start / last, fall: x.fall / last }));
   }
   // 덩어리(lump): 부품 시간표는 트랙 진행의 앞 from 안에 들어간다 — 그 뒤는 덩어리 전체가 날아와 붙는 시간
-  if (a.lump) { const f = a.lump.from; slots = slots.map((x) => ({ ...x, start: x.start * f, fall: x.fall * f, lo: x.lo * f, end: x.end * f })); }
+  if (a.lump) { const f = a.lump.build ?? a.lump.from; slots = slots.map((x) => ({ ...x, start: x.start * f, fall: x.fall * f, lo: x.lo * f, end: x.end * f })); }
   (plan.slots ??= new Map()).set(key, slots);
   return slots;
 }
@@ -525,10 +525,16 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
   arrivals.forEach((r, rank) => { for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) ord[x] = rank; } });
   // 덩어리 묶음: 부품마다 묶음 번호(트랙 번호 + 1) · 묶음 안의 도착 순서
   let lumps: LumpGroups | null = null; const inRank = new Map<Arrival, number>();
+  // 덩어리 붙이기(lump.build)는 덩어리 하나가 여러 트랙이라 같은 offset · via로 같은 프레임에 붙는 트랙이 한 묶음이다. 그 밖의 덩어리는 트랙 하나가 묶음 하나
+  const builtGroups = new Map<string, number>();
+  const groupNo = (a: AnimationTrack, ti: number) => {
+    if (a.lump!.build === undefined) return ti + 1;
+    const key = JSON.stringify([a.lump!.offset, a.lump!.via ?? null, a.startFrame + a.durationFrames]); let g = builtGroups.get(key); if (g === undefined) builtGroups.set(key, (g = tracks.length + 1 + builtGroups.size)); return g;
+  };
   if (arrivals.some((r) => r.a.lump)) {
     lumps = { of: new Int32Array(model.instances.length), ordIn: new Float64Array(model.instances.length).fill(-1) };
     [...arrivals].filter((r) => r.a.lump).sort((x, y) => x.tin - y.tin || x.ti - y.ti || x.si - y.si).forEach((r, k) => {
-      inRank.set(r, k); for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) { lumps!.of[x] = r.ti + 1; lumps!.ordIn[x] = k; } }
+      inRank.set(r, k); for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) { lumps!.of[x] = groupNo(r.a, r.ti); lumps!.ordIn[x] = k; } }
     });
   }
   const center = boundsSphere(model.bounds).center;
@@ -550,7 +556,7 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
     } else {
       const dist = partTravelMm(model, r.a, r.ids);
       const axes = r.a.insert === 'axis' ? insertAxes(model.instances[x]!.transform) : null; // 끼우는 축 (Guided): 부품 자신의 로컬 축 6방향이 후보의 전부
-      reqs.push({ idx: x, ord: r.a.lump ? inRank.get(r)! : rank, ...(r.a.lump ? { group: r.ti + 1 } : {}), dir: axes ? axes[0]! : unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null, ...(axes ? { axes } : {}) });
+      reqs.push({ idx: x, ord: r.a.lump ? inRank.get(r)! : rank, ...(r.a.lump ? { group: groupNo(r.a, r.ti) } : {}), ...(r.a.lump?.build !== undefined ? { floorY: model.bounds.min[1]! - r.a.lump.offset[1]! } : {}), dir: axes ? axes[0]! : unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null, ...(axes ? { axes } : {}) });
     }
     owner.push({ ti: r.ti, ids: r.ids });
   }
@@ -732,8 +738,14 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
       move(acc, sl.ids, offsetOf(sl.u, left, ap, d), spin(sl.u, left), true);
     }
     if (a.lump) { // 덩어리: 조립 자리에서 덩어리 전체가 같은 오프셋으로 제자리까지 (앞 from에서는 조립 자리 그대로)
-      const t = Math.max(0, Math.min(1, (p - a.lump.from) / (1 - a.lump.from))); const k = 1 - trackEase(a, t);
-      if (k > 0) move(acc, plan.units.flatMap((u) => u.ids), [a.lump.offset[0] * k, a.lump.offset[1] * k, a.lump.offset[2] * k], null, true);
+      const t = Math.max(0, Math.min(1, (p - a.lump.from) / (1 - a.lump.from)));
+      if (a.lump.via) { // 덩어리 붙이기: 옆자리 → 거쳐 가는 점 → 눌러 끼우기
+        const at = lumpPath(a.lump.offset, a.lump.via, a.lump.press ?? 0.25, t);
+        if (at[0] || at[1] || at[2]) move(acc, plan.units.flatMap((u) => u.ids), at, null, true);
+      } else {
+        const k = 1 - trackEase(a, t);
+        if (k > 0) move(acc, plan.units.flatMap((u) => u.ids), [a.lump.offset[0] * k, a.lump.offset[1] * k, a.lump.offset[2] * k], null, true);
+      }
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
     return;

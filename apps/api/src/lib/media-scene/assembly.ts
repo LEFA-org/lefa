@@ -35,10 +35,10 @@ export type AssemblyEngine = (o: AssemblyBuild) => AssemblyResult;
 
 // ── guided — 구조는 Exploded Assembly와 같다: Hook · 조립 · Reveal
 /** 조립 구간의 자연 길이 (초): guided가 이 모델에 잡는 길이(guidedNaturalFrames — 끝 구도로 돌아오는 시간까지). fullBuild면 모든 부품이 따로 나오는 길이. 모델이 없으면 설정의 대체 길이 */
-export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = false, o: { fps?: number; frontYawDeg?: number | null; seed?: number } = {}): number {
+export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = false, o: { fps?: number; frontYawDeg?: number | null; seed?: number; sideBuild?: boolean } = {}): number {
   if (!model || !model.instances.length) return C.auto.noModelSeconds;
   const fps = o.fps ?? DEFAULT_FPS;
-  return guidedNaturalFrames({ model, fps, seed: o.seed ?? 0, idPrefix: 'scene-2-anim', endView: heroEndView(o.frontYawDeg), ...(fullBuild ? { fullBuild: true } : {}) }) / fps;
+  return guidedNaturalFrames({ model, fps, seed: o.seed ?? 0, idPrefix: 'scene-2-anim', endView: heroEndView(o.frontYawDeg), ...(fullBuild ? { fullBuild: true } : {}), ...(o.sideBuild !== undefined ? { sideBuild: o.sideBuild } : {}) }) / fps;
 }
 /** Auto의 조립 구간 (초): 자연 길이 ÷ 속도. 빠르게 해도 가장 짧은 길이 밑으로는 안 가고, 본편 한도를 넘겨 잘린 모델도 빠르게 하면 짧아진다 */
 const pacedSeconds = (nat: number, cap: number, speed: number): number => (speed === 1 ? Math.min(nat, cap) : speed > 1 ? Math.max(Math.min(nat, cap, C.pace.minAssemblySeconds), Math.min(nat, cap) / speed) : Math.min(nat / speed, cap));
@@ -51,12 +51,13 @@ const naturalMemo = new WeakMap<ModelInfo, Map<string, number>>();
 /**
  * "설명서처럼"의 속도 슬라이더 빠른 쪽 끝: 1× 조립 구간을 asmSafeSeconds까지 줄이는 배속을 슬라이더 칸에 내려 맞춘다. 1× 밑으로는 안 내려가고 ASM_PACE.max를 넘지 않는다.
  * 영웅 방위 · seed는 보지 않는다 (화면과 계획이 같은 값을 읽게)
+ * 덩어리 붙이기의 옮기는 시간은 빼고 재요 — 옮기는 시간은 빨라지면 같이 줄어서 부품이 놓이는 빠르기를 정하지 않아요
  */
 export function asmMaxSpeed(model: ModelInfo | null, o: { fps?: number; fullBuild?: boolean } = {}): number {
   if (!model?.instances.length) return ASM_PACE.max;
   const key = `${o.fps ?? DEFAULT_FPS}|${o.fullBuild === true}`; const memo = naturalMemo.get(model) ?? new Map<string, number>(); naturalMemo.set(model, memo);
   let nat = memo.get(key);
-  if (nat === undefined) { nat = naturalAssemblySeconds(model, o.fullBuild === true, o.fps ? { fps: o.fps } : {}); memo.set(key, nat); }
+  if (nat === undefined) { nat = naturalAssemblySeconds(model, o.fullBuild === true, { ...(o.fps ? { fps: o.fps } : {}), sideBuild: false }); memo.set(key, nat); }
   const steps = Math.floor(Math.min(nat, assemblyCapSeconds()) / asmSafeSeconds(model) / ASM_PACE.step);
   return Math.min(ASM_PACE.max, Math.max(ASM_PACE.default, steps * ASM_PACE.step));
 }

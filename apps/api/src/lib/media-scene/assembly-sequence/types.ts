@@ -64,6 +64,8 @@ export type SequenceInput = {
   compact?: boolean;
   /** 장면 길이를 사람이 정했다 (Target · 손으로 맞춘 길이): 남는 시간을 간격으로 채운다 (Guided만 읽는다) */
   target?: boolean;
+  /** 덩어리 붙이기 (Guided — 큰 서브 조립을 옆에서 만들어 붙인다). 없으면 GUIDED_CONFIG.lump.enabled. 속도 상한을 재는 쪽과 검증이 끈다 */
+  sideBuild?: boolean;
   /** 공통 설정 (buildSequence가 spec에 맞게 걸러 모듈에 넘긴다) */
   settings?: SequenceSettings;
   /** settings.targets를 풀어 낸 인스턴스 id (buildSequence가 채운다 — 모듈은 이 목록의 부품만 움직인다). 없으면 모델 전체 */

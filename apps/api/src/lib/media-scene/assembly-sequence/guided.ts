@@ -11,23 +11,36 @@
 //  H7 반복   : 중요하지 않은 부품은 한 묶음(burst)으로 빠르게 연달아, 같은 부품 · 같은 색이 모델 가운데 면에서 거울 위치인 쌍은 같은 순간에.
 //  H8 · H10  : 구도는 부품이 하나도 날지 않는 회전 박자(turns)에서만 바뀐다. 조립 구역이 둘 이상이면 구역마다 구도 하나 (책상 앞 높이각 · 방위가 천천히 지나간다), 아니면 이웃 부품 묶음마다.
 //  H11 · H12 : 모델은 처음부터 제 높이에 있다 (아직 놓이지 않은 부품만 숨는다) · 강조(spotlight)는 사람이 고를 때만 — 방금 끼운 부품은 색이 바뀌지 않는다.
-// 큰 서브모델을 옆에서 만들어 붙이기(H9)는 S5에서 이 모듈에 얹는다.
+//  H9 덩어리 : 길이 막히지 않는 큰 서브 조립은 옆자리에서 부품 단위로 만든 뒤 통째로 옮겨 붙인다 (./guided-lump · AnimationTrack.lump). 길이에 다 안 들어가면 제자리 조립으로.
+import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
 import { compositionCost, guidedBeat, guidedTiming, partScores } from './guided-beat';
 import { guidedShots, guidedStage } from './guided-camera';
-import { guidedOrder } from './guided-order';
+import type { View } from './sequential';
+import { planLumps, type PlannedLump } from './guided-lump';
+import { guidedOrder, type GuidedOrder } from './guided-order';
 import { emptySequence, type AssemblySequence, type SequenceInput } from './types';
 import { assemblyZones } from './zones';
 
 export function guidedPlan(o: SequenceInput): AssemblySequence {
-  const table = assemblyZones(o.model); const order = guidedOrder(o.model, table); const N = order.seq.length;
-  const empty = (): AssemblySequence => ({ ...emptySequence(order.source), turns: [] });
+  const table = assemblyZones(o.model); const base = guidedOrder(o.model, table); const N = base.seq.length;
+  const empty = (): AssemblySequence => ({ ...emptySequence(base.source), turns: [] });
   if (!N || o.frames < 4) return empty();
   const { fI, tail } = guidedTiming(o.fps);
   if (o.frames < fI + tail + 2) return empty();
-  const score = partScores(order);
-  const stage = guidedStage(o, order, { estCost: compositionCost(score, o.fps), tail }, table);
-  if (o.frames - stage.tailFrames < fI + 2) return empty(); // 회전 박자와 꼬리를 빼면 부품 하나도 날 시간이 없다
-  const beat = guidedBeat(o, order, score, stage);
+  const stageOf = (order: GuidedOrder, side: { lumps: readonly PlannedLump[]; keep: readonly View[] } | null) => {
+    const score = partScores(order);
+    const stage = guidedStage(o, order, { estCost: compositionCost(score, o.fps), tail }, table, side);
+    return o.frames - stage.tailFrames < fI + 2 ? null : { order, score, stage }; // 회전 박자와 꼬리를 빼면 부품 하나도 날 시간이 없다
+  };
+  const draft = (s: ReturnType<typeof stageOf>, lumps: readonly PlannedLump[]) => (s ? { ...s, beat: guidedBeat(o, s.order, s.score, s.stage, lumps) } : null);
+  const plain = stageOf(base, null);
+  if (!plain) return empty();
+  // 덩어리의 옆자리는 그 구역을 보는 방위를 기준으로 정해요 (집 뒤에 가려 만들지 않게)
+  const views = plain.stage.views;
+  const side = o.sideBuild ?? G.lump.enabled ? planLumps(o, base, (i) => views[plain.stage.compOf[i]!]!.yawDeg) : null;
+  let plan = side?.lumps.length ? draft(stageOf(side.order, { lumps: side.lumps, keep: views }), side.lumps) : null;
+  if (!plan || plan.beat.overflow) plan = draft(plain, [])!; // 덩어리가 없거나, 옮기는 시간까지는 들어가지 않는 길이
+  const { order, stage, beat } = plan;
   const { shots, turns, groups, ...extra } = guidedShots(o, stage, order, beat); // extra = 카메라가 더 내는 필드 — 늘어나도 이 파일은 안 고친다
   return {
     tracks: beat.tracks, shots, groups, beats: beat.beats, source: order.source, compositions: stage.views.length, featureCount: beat.segs.filter((s) => s.kind === 'ind').length, individualParts: beat.individual, lastArrival: beat.lastArrival, parts: N,

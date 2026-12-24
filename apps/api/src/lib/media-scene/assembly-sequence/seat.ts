@@ -43,3 +43,21 @@ export function seatRemaining(seat: SeatSpec, flight: number, tf: number, L: num
   const u = Math.min(1, (t - C - A) / Math.max(1e-6, P));
   return { remain: rest * (1 - u * u), turn: 0 };
 }
+
+/**
+ * 거쳐 가는 점이 있는 덩어리(AnimationTrack.lump.via)의 남은 오프셋: t = 옮기기 진행 0..1. 앞 1 − press는 offset → via 점들을 길이에 비례해(부드럽게 출발 · 멈춤), 뒤 press는 마지막 점 → 제자리(가속해 눌러 끼움 — seatRemaining의 누르기와 같은 곡선).
+ * 트랙의 곡선을 읽지 않는다 — 한 덩어리의 트랙들이 같은 프레임에 같은 값을 내야 한다
+ */
+export function lumpPath(offset: Vec3, via: readonly Vec3[], press: number, t: number): Vec3 {
+  const x = Math.max(0, Math.min(1, t)); const last = via[via.length - 1]!; const carry = 1 - press;
+  if (x >= 1) return [0, 0, 0];
+  if (x >= carry) { const u = (x - carry) / press; const k = 1 - u * u; return [last[0] * k, last[1] * k, last[2] * k]; }
+  const u = x / carry; const pts = [offset, ...via]; const len = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i]![0], p[1] - pts[i]![1], p[2] - pts[i]![2]));
+  let left = u * u * (3 - 2 * u) * len.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < len.length; i++) {
+    if (left > len[i]! && i < len.length - 1) { left -= len[i]!; continue; }
+    const f = len[i]! > 0 ? Math.min(1, left / len[i]!) : 1; const a = pts[i]!, b = pts[i + 1]!;
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  }
+  return [...last];
+}
