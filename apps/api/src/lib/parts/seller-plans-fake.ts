@@ -58,3 +58,9 @@ export function fakeShipInfo(seller: string, shipTo: string): SellerShipInfo {
   if (!s || s.lookupFails) throw new Error('BrickLink 500: shipping lookup failed');
   return { seller, shipsTo: s.noShip?.includes(shipTo) ? false : true, closed: false, minBuy: s.ship.minBuy, quote: s.ship.quote, fetchedAt: '2026-01-01T00:00:00.000Z' };
 }
+
+/** 부품 무게(g): 같은 품목이면 늘 같은 값. 일부(약 10%)는 무게를 모른다 (null) */
+export function fakeWeightG(itemId: string): number | null {
+  if (seeded(`w?:${itemId}`) < 0.1) return null;
+  return Math.round((0.3 + seeded(`w:${itemId}`) * 11) * 100) / 100;
+}

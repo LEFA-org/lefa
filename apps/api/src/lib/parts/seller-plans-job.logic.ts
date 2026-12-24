@@ -17,13 +17,13 @@ export type GroupInfo = {
 };
 
 /** 같은 (품목 · 색 · 상태)의 사려는 수량을 합친다 — allocate와 같은 그룹이다. 내 부품으로 채운 것은 이미 빠져 있다 (buys만 본다) */
-export function groupsOfPlan(plan: Pick<Plan, 'lines'>, weightG: number | null = null): GroupInfo[] {
+export function groupsOfPlan(plan: Pick<Plan, 'lines'>): GroupInfo[] {
   const map = new Map<string, GroupInfo>();
   for (const line of plan.lines) {
     for (const b of line.buys) {
       if (!b.itemId || b.blColor === null || !(b.qty > 0)) continue;
       const id = `${b.itemId}:${b.blColor}:${b.condition}`;
-      const g = map.get(id) ?? { group: { id, itemId: b.itemId, blColor: b.blColor, cond: b.condition, qty: 0, lineIds: [], ...(weightG != null ? { weightG } : {}) }, cost: 0, stocked: false, supply: null };
+      const g = map.get(id) ?? { group: { id, itemId: b.itemId, blColor: b.blColor, cond: b.condition, qty: 0, lineIds: [] }, cost: 0, stocked: false, supply: null };
       g.group.qty += b.qty;
       const lineId = `${line.part}:${line.color}`;
       if (!g.group.lineIds.includes(lineId)) g.group.lineIds.push(lineId);
@@ -120,6 +120,8 @@ export type SellersRaw = {
   dests: string[];
   /** 그룹마다 받은 lot (배송지와 무관). 판매 중이 아니라고 본 그룹은 lots가 빈 채로 있다 */
   groups: GroupLots[];
+  /** 부품(품목)마다 무게(g, BrickLink 카탈로그). 모르는 부품은 없다 → 그 부품이 든 주문은 공식 배송 견적을 못 쓰고 추정으로 간다. 배송지와 무관하다 */
+  weights?: Record<string, number>;
   /** lot에 나온 판매자 전부: 국가와 배송지별 배송 조건 (null = 못 읽었다, 비어 있으면 묻지 않았다 — 수요를 많이 덮는 상위 maxShipQuotes곳만 묻는다) */
   sellers: { seller: string; country: string; ships: Record<string, SellerShipInfo | null> }[];
 };
@@ -129,5 +131,6 @@ export function solveFromRaw(raw: SellersRaw, groups: readonly Group[], dest: st
   const lots = new Map(raw.groups.map((g) => [g.group, g] as const));
   const d = dest?.toUpperCase() ?? null;
   const terms = new Map(raw.sellers.map((s) => [s.seller, termsOf(s.seller, s.country, (d ? s.ships[d] : null) ?? null)] as const));
-  return solve({ groups, lots, sellers: terms, cost: makeCostModel({ dest: d, fx: solverFx(raw.currency, raw.usdRates) }) });
+  const withWeight = groups.map((g) => (g.weightG == null && raw.weights?.[g.itemId] != null ? { ...g, weightG: raw.weights[g.itemId] } : g));
+  return solve({ groups: withWeight, lots, sellers: terms, cost: makeCostModel({ dest: d, fx: solverFx(raw.currency, raw.usdRates) }) });
 }

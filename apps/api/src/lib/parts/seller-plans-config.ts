@@ -32,8 +32,10 @@ export type SellerPlansLimits = {
   progressEveryMs: number;
   /** 판매자 배송 조건을 메모리에 남기는 시간(ms) (TBD). lot 목록의 캐시는 part-price(15분)가 한다 */
   shipTtlMs: number;
-  /** 부품 1개의 무게(g) 기본값. null = 무게를 모른다 → 판매자의 공식 견적은 쓰지 못하고 추정표로 간다 (TBD — 무게 출처가 정해지면 채운다) */
-  weightGPerPiece: number | null;
+  /** 부품 무게(BrickLink 카탈로그 weight)를 메모리에 남기는 시간(ms). 부품 무게는 거의 안 바뀐다 (TBD) */
+  weightTtlMs: number;
+  /** 한 사람이 판매자 인지 계획 조회를 시작할 수 있는 횟수: [횟수, 창 ms] (TBD, store-link의 askLimit과 같은 방식). 넘으면 상태 'limit' */
+  askLimit: readonly [number, number];
   /** 소형 전수 검사(테스트)의 상한: 후보 판매자 수 · 그룹 수 (TBD) */
   exactMaxSellers: number;
   exactMaxGroups: number;
@@ -54,7 +56,8 @@ export const SELLER_PLANS_LIMITS: SellerPlansLimits = {
   jobMaxMs: 20 * 60_000,
   progressEveryMs: 1000,
   shipTtlMs: 6 * 3600_000,
-  weightGPerPiece: null,
+  weightTtlMs: 7 * 24 * 3600_000,
+  askLimit: [6, 3_600_000],
   exactMaxSellers: 12,
   exactMaxGroups: 8,
 };

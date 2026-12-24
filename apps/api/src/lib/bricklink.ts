@@ -57,6 +57,8 @@ export async function priceGuide(itemNo: string, colorId: number, condition: 'ne
 /** 모자라면 BASE로 되물어도 되게 — 공식(API 토큰 IP 문제)에서 한 번만 알려 주고 조용히 거든다 */
 let officialBrokenShown = false;
 const priceBase = () => OFFICIAL || BASE;
+/** 부품 무게(카탈로그 아이템)를 물을 수 있는가: 공식 API 경로가 있을 때만 — 모사 서버(bricklink_turn_api)에는 그 경로가 없다 */
+export const partWeightAvailable = () => !!OFFICIAL || BASE === OFFICIAL_URL;
 
 /** GET 한 번 — data를 돌려준다. 오류는 BrickLink의 meta 문장으로. 프록시(BASE) 부탁은 줄을 서서 750ms씩 쉰다 */
 async function blGetAt<T>(base: string, path: string, query: Record<string, string> = {}): Promise<T> {
@@ -151,6 +153,18 @@ export async function stockLots(itemNo: string, colorId: number, condition: 'N' 
   const lots = (d.lots ?? []).map((l) => ({ qty: Number(l.qty) || 0, unit: Number(l.unit_price), store: String(l.store ?? ''), ...(l.seller ? { seller: String(l.seller) } : {}), ...(Number.isSafeInteger(l.lot_id) && l.lot_id! > 0 ? { lot: l.lot_id } : {}), countryCode: String(l.seller_country_code ?? '').toUpperCase(), country: String(l.seller_country ?? ''), feedback: typeof l.feedback === 'number' ? l.feedback : null }))
     .filter((l) => Number.isFinite(l.unit) && l.unit > 0 && l.qty > 0);
   return lots.length ? { total: Number(d.total_count) || lots.length, lots } : null;
+}
+
+/**
+ * 부품 1개의 무게(g). 공식 카탈로그 아이템(GET /items/PART/{no})의 weight — 시세와 같은 공식 API 경로(priceBase)라 운영에서도 읽힌다 (모사 서버만 있는 환경은 이 경로가 없어 null).
+ * 없는 부품 · 무게를 모르는 부품(404 · 0 · 숫자가 아님)은 null. 그 밖의 실패는 던진다
+ */
+export async function partWeight(itemNo: string): Promise<number | null> {
+  try {
+    const d = await blGet<{ weight?: string | number }>(`/items/PART/${encodeURIComponent(itemNo)}`);
+    const w = Number(d.weight);
+    return Number.isFinite(w) && w > 0 ? w : null;
+  } catch (e) { if (/BrickLink 404/.test((e as Error).message)) return null; throw e; }
 }
 
 /** 판매자 한 곳의 배송 조건 (모사 서버 확장 경로 /sellers/{id}/shipping) — 실제 BrickLink API에는 없다 */

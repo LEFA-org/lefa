@@ -4,18 +4,20 @@
 // 모든 호출은 시세와 같은 하루 호출 한도(takeCall/unCall)를 쓴다. 던지지 않는다 — 실패는 variants.state로 남긴다. 켜짐: 환경변수 SELLER_PLANS=1 + 판매자 조회가 되는 출처(fake · 모사 서버)만
 import { eq, sql } from 'drizzle-orm';
 import { profiles, wantedPlans } from '@lefa/db';
-import { sellerShipping, type SellerLot as ApiLot, type SellerShipInfo } from '../bricklink';
+import { partWeight, partWeightAvailable, sellerShipping, type SellerLot as ApiLot, type SellerShipInfo } from '../bricklink';
+import { rateLimited } from '../limits';
 import { db } from '../db';
 import { fxRates, marketSource, takeCall, unCall, type Currency, type Source } from './market';
 import type { Cond, Plan } from './optimize';
 import { BudgetUsedUp, partSellers } from './part-price';
-import { fakeShipInfo } from './seller-plans-fake';
+import { fakeShipInfo, fakeWeightG } from './seller-plans-fake';
 import { SELLER_PLANS_LIMITS, sellerPlansEnabled, type SellerPlansLimits } from './seller-plans-config';
 import { condsOfGroup, destOf, groupLots, groupsOfPlan, pickGroups, rankSellers, solveFromRaw, type SellersRaw } from './seller-plans-job.logic';
 import type { GroupLots, SolveResult } from './seller-plans';
 import { storeLinkAvailable } from './store-link';
 
-export type VariantsState = 'running' | 'ready' | 'partial' | 'off' | 'failed';
+/** limit: 이 사람이 한 시간에 시작할 수 있는 판매자 조회 횟수를 넘었다 (askLimit) */
+export type VariantsState = 'running' | 'ready' | 'partial' | 'off' | 'failed' | 'limit';
 /** plan.variants: 화면(S4)이 읽는다. result는 solve의 결과 그대로 */
 export type Variants = {
   v: 1; state: VariantsState; reason?: string; error?: string;
@@ -25,7 +27,7 @@ export type Variants = {
   /** 판매자를 못 본 그룹(maxGroups 너머)의 수와 그 부품 금액(계획의 통화) — 합계에 "그 외 N줄"로 넣는다 */
   rest?: { groups: number; parts: number };
   /** lots/shipping: 받은 수, failed: 못 받은 lot 조회, shipFailed: 못 받은 배송 조회 (그 판매자는 추정으로 — 계획을 partial로 만들지 않는다) */
-  calls?: { lots: number; shipping: number; failed: number; shipFailed: number; limited: boolean; timedOut: boolean };
+  calls?: { lots: number; shipping: number; failed: number; shipFailed: number; limited: boolean; timedOut: boolean; /** 받은 부품 무게 · 무게를 못 얻은 부품(그 부품이 든 주문은 추정 배송) */ weights?: number; weightsMissing?: number };
   result?: SolveResult;
 };
 
@@ -44,6 +46,24 @@ export async function sellerShipInfo(source: Source, seller: string, shipTo: str
   if (shipCache.size > SHIP_CACHE_MAX) shipCache.delete(shipCache.keys().next().value!);
   try { return await value; }
   catch { await unCall(source).catch(() => {}); if (shipCache.get(key)?.value === value) shipCache.delete(key); return null; } // 못 읽었으면 호출 셈에서 거둔다
+}
+
+// ── 부품 무게 (BrickLink 카탈로그 /items/PART/{no} · 공식 API 경로라 운영에서도 읽힌다). 품목마다 메모리 캐시, 없는 값(null)도 캐시한다 — 실패는 캐시하지 않는다 ──
+const weightCache = new Map<string, { at: number; value: number | null }>();
+const WEIGHT_CACHE_MAX = 5000;
+export const clearWeightCache = () => weightCache.clear();
+/** 부품 하나의 무게(g). null = 카탈로그에 무게가 없다. 호출은 하루 한도(takeCall)를 쓰고, 한도가 다 찼으면 BudgetUsedUp, 그 밖의 실패는 던진다 */
+export async function partWeightG(source: Source, itemId: string): Promise<number | null> {
+  if (source === 'fake') return fakeWeightG(itemId);
+  const hit = weightCache.get(itemId);
+  if (hit && Date.now() - hit.at < SELLER_PLANS_LIMITS.weightTtlMs) return hit.value;
+  if (!(await takeCall(source))) throw new BudgetUsedUp();
+  let value: number | null;
+  try { value = await partWeight(itemId); }
+  catch (e) { await unCall(source).catch(() => {}); throw e; }
+  weightCache.set(itemId, { at: Date.now(), value });
+  if (weightCache.size > WEIGHT_CACHE_MAX) weightCache.delete(weightCache.keys().next().value!);
+  return value;
 }
 
 /** n개씩 동시에 돌린다 (순서는 보장하지 않는다) */
@@ -75,11 +95,14 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
   const source = marketSource();
   if (!source || !storeLinkAvailable(source)) { await save({ v: 1, state: 'off', reason: 'seller lookup is not available here' }); return; }
 
+  // 한 사람이 한 시간에 시작할 수 있는 횟수 — 넘으면 호출 없이 'limit'으로 남긴다 (화면이 잠시 뒤에 다시 하라고 안내)
+  if (await rateLimited(`seller-plans:${p.ownerId}`, ...cfg.askLimit).catch(() => false)) { await save({ v: 1, state: 'limit', reason: 'too many seller lookups this hour' }); return; }
+
   const t0 = Date.now();
   try {
     const [prof] = await db.select({ c: profiles.country }).from(profiles).where(eq(profiles.userId, p.ownerId)).limit(1);
     const dest = destOf(prof?.c, currency);
-    const all = groupsOfPlan(p.plan as Plan, cfg.weightGPerPiece);
+    const all = groupsOfPlan(p.plan as Plan);
     const { picked, rest } = pickGroups(all, cfg.maxGroups);
     const head = { v: 1 as const, dest, currency };
     await save({ ...head, state: 'running', coverage: { groups: 0, of: all.length } });
@@ -88,7 +111,7 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
     type Part = { cond: 'N' | 'U'; rows: ApiLot[]; totalListings: number };
     const parts = new Map<string, Part[]>();
     const tasks = picked.flatMap((g) => condsOfGroup(g.group.cond).map((cond) => ({ g, cond })));
-    const calls = { lots: 0, shipping: 0, failed: 0, shipFailed: 0, limited: false, timedOut: false };
+    const calls = { lots: 0, shipping: 0, failed: 0, shipFailed: 0, limited: false, timedOut: false, weights: 0, weightsMissing: 0 };
     let done = 0;
     await tick('sellers', 0, tasks.length, true);
     await pool(tasks, cfg.fetchParallel, async ({ g, cond }) => {
@@ -113,8 +136,21 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
     const ranked = rankSellers(picked.map((g) => g.group), lots, cfg.maxShipQuotes);
     const ships = new Map<string, Record<string, SellerShipInfo | null>>(ranked.map((s) => [s, Object.fromEntries(dests.map((d) => [d, null]))]));
     const askShip = ranked.flatMap((seller) => dests.map((d) => ({ seller, d })));
+    // 부품 무게: 판매할 lot이 있는 품목만 (같은 품목은 한 번)
+    const weights: Record<string, number> = {};
+    const items = source !== 'fake' && !partWeightAvailable() ? [] : [...new Set(picked.filter((g) => (lots.get(g.group.id)?.lots.length ?? 0) > 0).map((g) => g.group.itemId))].sort(); // 공식 경로가 없는 환경(모사 서버만)은 묻지 않는다 — 그 부품은 추정 배송
+    const askTotal = items.length + askShip.length;
     done = 0;
-    await tick('shipping', 0, askShip.length, true);
+    await tick('shipping', 0, askTotal, true);
+    await pool(items, cfg.fetchParallel, async (itemId) => {
+      if (calls.limited) return;
+      if (Date.now() - t0 > cfg.jobMaxMs) { calls.timedOut = true; return; }
+      try {
+        const w = await partWeightG(source, itemId);
+        if (w !== null) { weights[itemId] = w; calls.weights++; } else calls.weightsMissing++;
+      } catch (e) { if (e instanceof BudgetUsedUp) calls.limited = true; else calls.weightsMissing++; } // 무게를 못 읽은 부품은 추정 배송 — 계획을 partial로 만들지 않는다
+      await tick('shipping', ++done, askTotal);
+    });
     await pool(askShip, cfg.fetchParallel, async ({ seller, d }) => {
       if (calls.limited) return;
       if (Date.now() - t0 > cfg.jobMaxMs) { calls.timedOut = true; return; }
@@ -122,7 +158,7 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
         const info = await sellerShipInfo(source, seller, d, currency);
         if (info) { calls.shipping++; ships.get(seller)![d] = info; } else calls.shipFailed++;
       } catch (e) { if (e instanceof BudgetUsedUp) calls.limited = true; else calls.shipFailed++; }
-      await tick('shipping', ++done, askShip.length);
+      await tick('shipping', ++done, askTotal);
     });
 
     // ── 4) 풀이 (원자료에서 순수 함수로 — 화면이 다른 배송지로 다시 풀 때와 같은 함수) ──
@@ -130,6 +166,7 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
     const checkedAt = new Date().toISOString();
     const raw: SellersRaw = {
       v: 2, at: checkedAt, currency, usdRates: (await fxRates(source, true)).rates, dests,
+      weights: Object.fromEntries(Object.entries(weights).sort(([a], [b]) => (a < b ? -1 : 1))),
       groups: [...lots.values()].sort((a, b) => (a.group < b.group ? -1 : 1)),
       sellers: [...country].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([seller, c]) => ({ seller, country: c, ships: ships.get(seller) ?? {} })),
     };

@@ -1,8 +1,8 @@
 // 판매자 인지 계획 작업(S3)의 순수 규칙 · 가짜 판매자: 수요 그룹 · 그룹 고르기 · 응답 변환 · 환율 · 도착국 · 가짜 소스의 모양
 import { describe, expect, it } from 'vitest';
 import type { SellerLot as ApiLot, SellerShipInfo } from '../src/lib/bricklink';
-import { FAKE_SELLERS, fakeSellerLots, fakeShipInfo } from '../src/lib/parts/seller-plans-fake';
-import { destOf, groupLots, groupsOfPlan, lotsFromApi, pickGroups, rankSellers, solverFx, termsOf } from '../src/lib/parts/seller-plans-job.logic';
+import { FAKE_SELLERS, fakeSellerLots, fakeShipInfo, fakeWeightG } from '../src/lib/parts/seller-plans-fake';
+import { destOf, groupLots, solveFromRaw, type SellersRaw, groupsOfPlan, lotsFromApi, pickGroups, rankSellers, solverFx, termsOf } from '../src/lib/parts/seller-plans-job.logic';
 import { sellerPlansEnabled } from '../src/lib/parts/seller-plans-config';
 import { makeCostModel } from '../src/lib/parts/seller-plans-cost';
 import { solve } from '../src/lib/parts/seller-plans';
@@ -21,10 +21,10 @@ describe('groupsOfPlan', () => {
     const g = groupsOfPlan(plan([line('3001', 4, [buy({ itemId: '3001', blColor: null, qty: 4 }), buy({ itemId: '3002', blColor: 5, qty: 0 }), buy({ itemId: '3003', blColor: 5, qty: 2, unit: null })])]));
     expect(g.map((x) => [x.group.id, x.stocked])).toEqual([['3003:5:N', false]]);
   });
-  it('carries the supply and the optional per-piece weight', () => {
-    const [g] = groupsOfPlan(plan([line('3001', 4, [buy({ itemId: '3001', blColor: 5, qty: 4, supply: 77 })])]), 1.5);
-    expect(g).toMatchObject({ supply: 77, group: { weightG: 1.5 } });
-    expect(groupsOfPlan(plan([line('3001', 4, [buy({ itemId: '3001', blColor: 5, qty: 4 })])]))[0]!.group).not.toHaveProperty('weightG');
+  it('carries the supply; the weight is not on the group (it comes from the raw data per item)', () => {
+    const [g] = groupsOfPlan(plan([line('3001', 4, [buy({ itemId: '3001', blColor: 5, qty: 4, supply: 77 })])]));
+    expect(g).toMatchObject({ supply: 77 });
+    expect(g!.group).not.toHaveProperty('weightG');
   });
   it('is the same regardless of line order', () => {
     const a = line('3001', 4, [buy({ itemId: '3001', blColor: 5, qty: 4 })]), b = line('3023', 4, [buy({ itemId: '3023', blColor: 5, qty: 1 })]);
@@ -124,5 +124,28 @@ describe('fake sellers', () => {
     expect(r.cheapest.landed.parts).toBeLessThanOrEqual(r.fewest.landed.parts);
     expect(r.balanced.landed.total).toBeLessThanOrEqual(r.cheapest.landed.total);
     expect(r.cheapest.assignment.takes.some((t) => t.seller === 'au_outback_bricks')).toBe(false); // 한국으로 안 보낸다
+  });
+});
+
+describe('part weights in the raw data', () => {
+  // 판매자 하나(공식 견적 공식: 기본 4 + 100g당 1) · 부품 하나(100개) — 무게가 있으면 견적이 실제, 없으면 추정
+  const rawOf = (weights?: Record<string, number>): SellersRaw => ({
+    v: 2, at: 'x', currency: 'USD', usdRates: { USD: 1 }, dests: ['US'], ...(weights ? { weights } : {}),
+    groups: [{ group: '3001:5:N', lots: [{ key: 'a:1', seller: 'a', lot: 1, cond: 'N', unit: 100_000, qty: 500, countryCode: 'US', feedback: null }], marketQty: 500 }],
+    sellers: [{ seller: 'a', country: 'US', ships: { US: { seller: 'a', shipsTo: true, closed: false, minBuy: null, quote: { kind: 'formula', base: 4, per100g: 1, maxG: 20000, currency: 'USD', confidence: 1 }, fetchedAt: '' } as unknown as SellerShipInfo } }],
+  });
+  const groups = [{ id: '3001:5:N', itemId: '3001', blColor: 5, cond: 'N' as const, qty: 100, lineIds: ['3001:5'] }];
+  it('a known weight makes the formula quote actual: 100 pieces x 2g = 200g -> 4 + 2 = 6', () => {
+    const r = solveFromRaw(rawOf({ '3001': 2 }), groups, 'US').cheapest;
+    expect(r.perSeller[0]).toMatchObject({ shipBasis: 'actual', ship: 6_000_000 });
+  });
+  it('a part without a weight is an estimate, and so is a different item\'s weight', () => {
+    expect(solveFromRaw(rawOf(), groups, 'US').cheapest.perSeller[0]!.shipBasis).toBe('estimated');
+    expect(solveFromRaw(rawOf({ '3023': 2 }), groups, 'US').cheapest.perSeller[0]!.shipBasis).toBe('estimated');
+  });
+  it('fake weights are stable per item and some are unknown', () => {
+    expect(fakeWeightG('3001')).toBe(fakeWeightG('3001'));
+    const all = Array.from({ length: 200 }, (_, i) => fakeWeightG(`p${i}`));
+    expect(all.some((w) => w === null)).toBe(true); expect(all.filter((w) => w !== null).every((w) => w! > 0)).toBe(true);
   });
 });

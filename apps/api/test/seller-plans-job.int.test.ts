@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // 이 파일은 모사 서버 모드(판매자 조회 가능)로 돈다 — bricklink.ts가 읽기 전에
-vi.hoisted(() => { process.env.BRICKLINK_BASE_URL = 'http://127.0.0.1:4150/api/store/v1'; process.env.BRICKLINK_PACE_MS = '0'; });
+vi.hoisted(() => { process.env.BRICKLINK_BASE_URL = 'http://127.0.0.1:4150/api/store/v1'; process.env.BRICKLINK_PACE_MS = '0'; process.env.BRICKLINK_OFFICIAL_BASE = 'http://127.0.0.1:4151/api/store/v1'; /* 부품 무게는 공식 경로 */ });
 const viewer = vi.hoisted(() => ({ id: '' }));
 vi.mock('@api/lib/auth', () => ({
   getViewer: async () => (viewer.id ? { id: viewer.id, email: 'x', handle: null, displayName: 'x', avatarKey: null, role: 'member' } : null),
@@ -48,7 +48,7 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     for (const k of ['MARKET_PROVIDER', 'MARKET_DAILY_BUDGET', 'SELLER_PLANS', ...Object.keys(KEYS)]) delete process.env[k];
     bl.setBricklinkFetch(null); market.setFxFetch(null);
   });
-  beforeEach(() => { process.env.MARKET_PROVIDER = 'fake'; delete process.env.SELLER_PLANS; delete process.env.MARKET_DAILY_BUDGET; for (const k of Object.keys(KEYS)) delete process.env[k]; bl.setBricklinkFetch(null); price.clearLotsCache(); job.clearShipCache(); });
+  beforeEach(async () => { process.env.MARKET_PROVIDER = 'fake'; delete process.env.SELLER_PLANS; delete process.env.MARKET_DAILY_BUDGET; for (const k of Object.keys(KEYS)) delete process.env[k]; bl.setBricklinkFetch(null); price.clearLotsCache(); job.clearShipCache(); job.clearWeightCache(); return (await import('../src/lib/limits')).resetLimits('seller-plans:'); });
 
   const planOf = async (id: string) => (await db.select().from(t.wantedPlans).where(o.eq(t.wantedPlans.id, id)))[0]!;
   const sellerJobs = async (planId: string) => db.select().from(t.jobs).where(o.and(o.eq(t.jobs.kind, 'wanted_optimize_sellers'), o.sql`${t.jobs.payload}->>'planId' = ${planId}`));
@@ -63,8 +63,8 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
   const runJob = async (id: string, opts?: Parameters<typeof job.runSellerPlans>[1]) => { process.env.SELLER_PLANS = '1'; await job.runSellerPlans(id, opts); return (await variantsOf(id)).variants!; };
 
   /** 모사 서버 응답 흉내: lot은 가짜 판매자에서, 배송은 가짜 배송 조건에서. 호출을 센다 */
-  const mimic = (o2: { lotsFail?: boolean } = {}) => {
-    const seen = { lots: 0, shipping: 0 };
+  const mimic = (o2: { lotsFail?: boolean; weightFail?: boolean; weightNone?: boolean } = {}) => {
+    const seen = { lots: 0, shipping: 0, weights: 0 };
     const ok = (data: unknown) => new Response(JSON.stringify({ meta: { code: 200, message: 'ok', description: '' }, data }), { headers: { 'content-type': 'application/json' } });
     const err = (code: number) => new Response(JSON.stringify({ meta: { code, message: 'x', description: 'x' } }), { status: code, headers: { 'content-type': 'application/json' } });
     bl.setBricklinkFetch((async (u: string) => {
@@ -75,6 +75,12 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
         const r = fake.fakeSellerLots(decodeURIComponent(lots[1]!), Number(x.searchParams.get('color_id')), x.searchParams.get('new_or_used') as 'N' | 'U', x.searchParams.get('currency_code') as 'KRW', Number(x.searchParams.get('limit')));
         if (!r) return err(404);
         return ok({ total_count: r.total, lots: r.lots.map((l) => ({ qty: l.qty, unit_price: String(l.unit), store: l.store, seller: l.seller, lot_id: l.lot, seller_country_code: l.countryCode, seller_country: l.country, feedback: l.feedback })) });
+      }
+      const wt = /\/items\/PART\/([^/]+)$/.exec(x.pathname);
+      if (wt) {
+        seen.weights++; if (o2.weightFail) return err(500);
+        const w = fake.fakeWeightG(decodeURIComponent(wt[1]!));
+        return o2.weightNone ? err(404) : ok({ no: wt[1], weight: w === null ? '0.00' : w.toFixed(2) }); // 공식 API는 모르면 0
       }
       const sh = /\/sellers\/([^/]+)\/shipping$/.exec(x.pathname);
       if (sh) {
@@ -188,19 +194,73 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     finally { await db.update(t.profiles).set({ country: null }).where(o.eq(t.profiles.userId, me)); }
   });
 
-  it('bricklink source (mimic server): lots and shipping come through the real client; per-piece weight turns formula quotes into actual', async () => {
+  it('bricklink source: lots and shipping come through the real client; official catalog weights turn formula quotes into actual', async () => {
     const id = await mk();
     asBricklink(); const seen = mimic();
-    const v = await runJob(id, { limits: { weightGPerPiece: 2 } });
+    const v = await runJob(id);
     expect(v.state).toBe('ready');
     expect(seen.lots).toBe(6); expect(seen.shipping).toBeGreaterThanOrEqual(16); // 판매자 × (KR · US)
+    expect(seen.weights).toBe(6); // 품목마다 한 번
+    expect(v.calls).toMatchObject({ weights: expect.any(Number), weightsMissing: expect.any(Number) });
+    expect(v.calls!.weights! + v.calls!.weightsMissing!).toBe(6);
+    const raw = ((await planOf(id)).market as { sellers: SellersRaw }).sellers;
+    expect(Object.keys(raw.weights ?? {}).length).toBe(v.calls!.weights);
+    for (const [item, w] of Object.entries(raw.weights ?? {})) expect(w).toBe(fake.fakeWeightG(item));
     const bases = Object.values(v.result!).flatMap((p) => p.perSeller.map((s) => s.shipBasis));
     expect(bases).toContain('actual'); expect(bases).toContain('estimated');
-    // 같은 판매자 · 부품을 15분 안에 다시 물으면 밖에 묻지 않는다 (캐시)
+    // 같은 판매자 · 부품 · 무게를 안에서 다시 물으면 밖에 묻지 않는다 (캐시)
     const before = { ...seen };
-    await runJob(id, { limits: { weightGPerPiece: 2 } });
-    expect(seen.lots).toBe(before.lots);
+    await runJob(id);
+    expect(seen.lots).toBe(before.lots); expect(seen.weights).toBe(before.weights);
     expect(seen.shipping - before.shipping).toBeLessThanOrEqual(2); // 못 읽은 판매자(hk, KR · US)만 다시 묻는다 — 실패는 캐시하지 않는다
+  });
+
+  it('weights: absent catalog weights (0 / 404) and failing lookups mean estimated shipping, never a partial plan', async () => {
+    const id = await mk();
+    asBricklink(); const seen = mimic({ weightNone: true });
+    const v = await runJob(id);
+    expect(v.state).toBe('ready'); expect(seen.weights).toBe(6);
+    expect(v.calls).toMatchObject({ weights: 0, weightsMissing: 6 });
+    expect(((await planOf(id)).market as { sellers: SellersRaw }).sellers.weights).toEqual({});
+    expect(Object.values(v.result!).flatMap((p) => p.perSeller.map((s) => s.shipBasis))).not.toContain('actual'); // 무게가 없으면 견적 공식을 못 쓴다
+    job.clearWeightCache(); mimic({ weightFail: true });
+    const f = await runJob(id);
+    expect(f.state).toBe('ready'); expect(f.calls).toMatchObject({ weights: 0, weightsMissing: 6 });
+  });
+
+  it('weights: spend the same daily call budget, and failed calls are given back', async () => {
+    const id = await mk();
+    const calls: number[] = [];
+    for (const fail of [true, false]) {
+      asBricklink(); job.clearWeightCache(); job.clearShipCache(); price.clearLotsCache(); await db.delete(t.marketCalls);
+      const seen = mimic({ weightFail: fail });
+      await runJob(id);
+      expect(seen.weights).toBe(6);
+      calls.push((await db.select().from(t.marketCalls))[0]!.calls);
+    }
+    expect(calls[1]! - calls[0]!).toBe(6); // 성공한 무게 호출 6번만 셈에 남는다 (실패한 6번은 거뒀다)
+  });
+
+  it('fake source: weights come without any call (some items have none)', async () => {
+    const id = await mk();
+    const v = await runJob(id);
+    const raw = ((await planOf(id)).market as { sellers: SellersRaw }).sellers;
+    expect(Object.keys(raw.weights ?? {}).length).toBe(v.calls!.weights); expect(v.calls!.weights! + v.calls!.weightsMissing!).toBe(6);
+  });
+
+  it('per-user hourly limit: past askLimit the job asks nothing and stores the limit state', async () => {
+    const id = await mk();
+    const { resetLimits } = await import('../src/lib/limits');
+    await resetLimits(`seller-plans:${me}`);
+    const [n] = (await import('../src/lib/parts/seller-plans-config')).SELLER_PLANS_LIMITS.askLimit;
+    try {
+      for (let i = 0; i < n; i++) expect((await runJob(id)).state).not.toBe('limit');
+      asBricklink(); const seen = mimic();
+      const v = await runJob(id);
+      expect(v).toMatchObject({ state: 'limit' }); expect(v.result).toBeUndefined();
+      expect(seen).toEqual({ lots: 0, shipping: 0, weights: 0 });
+      expect((await planOf(id)).progress).toBeNull();
+    } finally { await resetLimits(`seller-plans:${me}`); }
   });
 
   it('daily call budget: stops asking when it runs out, counts what it asked, and the plan is partial', async () => {
