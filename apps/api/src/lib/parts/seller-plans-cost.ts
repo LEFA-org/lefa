@@ -29,7 +29,8 @@ export type ShipRef = 'verified' | 'partial' | 'unverified' | 'fallback';
 /** 판매자가 실제 견적(공식)을 줬고 계산할 수 있으면 실제, 아니면 추정표. 추정이면 route = 어느 경로표의 값인가(verified · partial · unverified, 표에 없으면 fallback) */
 export function shipOf(order: SellerOrder, o: Required<Pick<CostOptions, 'fx'>> & { dest: string | null; config: CostConfig }): { amount: Micro; basis: 'actual' | 'estimated'; route?: ShipRef } {
   const q = order.terms?.quote;
-  if (q?.kind === 'formula' && (q.base != null || q.per100g != null) && order.weightG != null && (q.maxG == null || order.weightG <= q.maxG)) {
+  const sane = (v: number | undefined) => v === undefined || (Number.isFinite(v) && v >= 0); // 음수 배송비가 판매자를 유리하게 만들면 안 된다 — 비정상 견적은 추정으로
+  if (q?.kind === 'formula' && sane(q.base) && sane(q.per100g) && sane(q.maxG) && (q.base != null || q.per100g != null) && order.weightG != null && order.weightG >= 0 && (q.maxG == null || order.weightG <= q.maxG)) {
     const amount = toMicro(o.fx, (q.base ?? 0) + ((q.per100g ?? 0) * order.weightG) / 100, q.currency);
     if (amount != null) return { amount, basis: 'actual' };
   }

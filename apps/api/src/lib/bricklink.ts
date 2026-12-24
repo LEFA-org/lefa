@@ -177,8 +177,17 @@ export type SellerShipInfo = {
   fetchedAt: string | null;
 };
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** 배송 견적의 금액 · 무게는 0 이상 유한수만 — 아니면 그 견적 전체를 못 믿는다(unknown). 음수 배송비가 판매자를 유리하게 만들 수 없다 */
+const nonNeg = (v: unknown): number | null | 'bad' => (v === null || v === undefined ? null : typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 'bad');
 const QUOTE_KINDS = ['formula', 'flat', 'free_over', 'rfq', 'unknown'] as const;
 /** 판매자의 배송 조건. 모사 서버(BASE)만 간다. 못 읽으면 던진다 — 부르는 쪽이 null(추정)로 받아 호출 셈에서 거둔다 */
+type RawQuote = { base?: number | null; per_100g?: number | null; max_g?: number | null; free_over?: number | null; currency?: string | null; confidence?: number };
+function quoteOf(kind: (typeof QUOTE_KINDS)[number], q: RawQuote): NonNullable<SellerShipInfo['quote']> {
+  const base = nonNeg(q.base), per100g = nonNeg(q.per_100g), maxG = nonNeg(q.max_g), freeOver = nonNeg(q.free_over);
+  const currency = typeof q.currency === 'string' ? q.currency.toUpperCase() : null;
+  if ([base, per100g, maxG, freeOver].includes('bad')) return { kind: 'unknown', base: null, per100g: null, maxG: null, freeOver: null, currency, confidence: 0 }; // 음수 · 비정상 값 → 견적을 믿지 않는다 (추정으로)
+  return { kind, base: base as number | null, per100g: per100g as number | null, maxG: maxG as number | null, freeOver: freeOver as number | null, currency, confidence: num(q.confidence) ?? 0 };
+}
 export async function sellerShipping(seller: string, shipTo: string, currency: string): Promise<SellerShipInfo> {
   type D = { seller?: string; ships_to?: boolean | null; closed?: boolean; min_buy?: { amount?: number; currency?: string } | null; fetched_at?: string | null;
     quote?: { kind?: string; base?: number | null; per_100g?: number | null; max_g?: number | null; free_over?: number | null; currency?: string | null; confidence?: number } | null };
@@ -188,7 +197,7 @@ export async function sellerShipping(seller: string, shipTo: string, currency: s
   const mb = d.min_buy && num(d.min_buy.amount) !== null && typeof d.min_buy.currency === 'string' ? { amount: num(d.min_buy.amount)!, currency: d.min_buy.currency.toUpperCase() } : null;
   return {
     seller, shipsTo: typeof d.ships_to === 'boolean' ? d.ships_to : null, closed: d.closed === true, minBuy: mb && mb.amount > 0 ? mb : null,
-    quote: q && kind ? { kind, base: num(q.base), per100g: num(q.per_100g), maxG: num(q.max_g), freeOver: num(q.free_over), currency: typeof q.currency === 'string' ? q.currency.toUpperCase() : null, confidence: num(q.confidence) ?? 0 } : null,
+    quote: q && kind ? quoteOf(kind, q) : null,
     fetchedAt: typeof d.fetched_at === 'string' ? d.fetched_at : null,
   };
 }

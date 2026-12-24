@@ -149,3 +149,12 @@ describe('part weights in the raw data', () => {
     expect(all.some((w) => w === null)).toBe(true); expect(all.filter((w) => w !== null).every((w) => w! > 0)).toBe(true);
   });
 });
+
+describe('termsOf — quote numbers are validated', () => {
+  const info = (q: Record<string, unknown>) => ({ seller: 's', shipsTo: true, closed: false, minBuy: null, fetchedAt: null, quote: { kind: 'formula', base: 5, per100g: 2, maxG: 1000, freeOver: null, currency: 'USD', confidence: 1, ...q } }) as unknown as SellerShipInfo;
+  it('a sane quote is kept', () => expect(termsOf('s', 'DE', info({})).quote).toMatchObject({ kind: 'formula', base: 5, per100g: 2, maxG: 1000 }));
+  it.each([['base', -1], ['per100g', -0.5], ['maxG', -10], ['freeOver', -3], ['base', Infinity], ['per100g', NaN]])('%s = %s → the whole quote is dropped (estimate)', (k, v) => {
+    expect(termsOf('s', 'DE', info({ [k as string]: v })).quote).toBeUndefined();
+  });
+  it('zero is allowed (a free-shipping formula)', () => expect(termsOf('s', 'DE', info({ base: 0, per100g: 0 })).quote).toMatchObject({ base: 0, per100g: 0 }));
+});

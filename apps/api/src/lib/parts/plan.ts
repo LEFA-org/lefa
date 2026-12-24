@@ -2,18 +2,19 @@
 // 시세를 물을 수 없어도(키 없음 · 한도) 계획은 나온다 — 값만 빈다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueue } from '@lefa/pipeline';
 import type { Catalog } from '@lefa/pipeline/catalog';
-import { revisions, wantedLists, wantedPlans, type PlanSnapshotJson } from '@lefa/db';
+import { jobs, revisions, wantedLists, wantedPlans, type PlanSnapshotJson } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';
 import { db } from '../db';
+import { rateLimited } from '../limits';
 import { storagePath } from '../storage';
 import { catalog } from './catalog';
 import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
 import { recordMarket } from './market-snap';
 import { costSteps, itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
-import { sellerPlansEnabled } from './seller-plans-config';
+import { SELLER_PLANS_LIMITS, sellerPlansEnabled } from './seller-plans-config';
 import { currentSnapshot } from './snapshot';
 import { storeLinkAvailable } from './store-link';
 
@@ -70,12 +71,33 @@ async function planInput(planId: string): Promise<{ input: PlanInput; currency: 
   return { input: inputOfRow(p, snap, cat, model), currency: p.currency as Currency, ownerId: p.ownerId };
 }
 
+/** 이 계획에 대기 중이거나 도는 판매자 인지 작업이 있는가 */
+export async function sellerJobPending(planId: string): Promise<boolean> {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(jobs)
+    .where(sql`${jobs.kind} = 'wanted_optimize_sellers' and ${jobs.payload}->>'planId' = ${planId} and ${jobs.status} in ('queued','running')`);
+  return (r?.n ?? 0) > 0;
+}
+
+/**
+ * 판매자 인지 2단계를 큐에 넣는다: 이미 대기 · 실행 중이면 건너뛰고(같은 계획에 둘 이상 없다), 한 사람이 한 시간에 시작할 수 있는 횟수(askLimit)는 여기서 센다 —
+ * 작업 시작에서 세면 워커의 재시도가 다시 세어진다. 넘으면 호출 없이 variants.state = 'limit'로 남긴다
+ */
+export async function queueSellerPlans(planId: string, ownerId: string): Promise<'queued' | 'pending' | 'limit'> {
+  if (await sellerJobPending(planId)) return 'pending';
+  if (await rateLimited(`seller-plans:${ownerId}`, ...SELLER_PLANS_LIMITS.askLimit)) {
+    await db.update(wantedPlans).set({ plan: sql`jsonb_set(coalesce(${wantedPlans.plan}, '{}'::jsonb), '{variants}', ${JSON.stringify({ v: 1, state: 'limit', reason: 'too many seller lookups this hour' })}::jsonb)` }).where(eq(wantedPlans.id, planId));
+    return 'limit';
+  }
+  await enqueue(db, 'wanted_optimize_sellers', { planId });
+  return 'queued';
+}
+
 /** 워커: 계획 하나. 실패해도 throw하지 않고 failed로 남긴다 */
 export async function runPlan(planId: string): Promise<void> {
   const set = (v: Partial<typeof wantedPlans.$inferInsert>) => db.update(wantedPlans).set({ ...v, updatedAt: new Date() }).where(eq(wantedPlans.id, planId));
   try {
     await set({ status: 'running', error: null });
-    const { input, currency } = await planInput(planId);
+    const { input, currency, ownerId } = await planInput(planId);
     const source = marketSource();
     let skipped = 0;
     if (source) {
@@ -101,7 +123,7 @@ export async function runPlan(planId: string): Promise<void> {
     const plan: Plan = { ...optimize(input, rec.market), ...(steps ? { steps } : {}) };
     await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, newest: m?.newest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from, rate: m.fx.rates[currency] } } : {}), snap: rec.snap() } });
     // 판매자 인지 2단계 (플래그 SELLER_PLANS + 판매자 조회가 되는 출처일 때만): 계획 A는 이미 ready라 화면이 바로 보인다. 못 넣어도 계획은 그대로
-    if (sellerPlansEnabled() && source && storeLinkAvailable(source)) await enqueue(db, 'wanted_optimize_sellers', { planId }).catch((e) => console.error('[plan] sellers enqueue', (e as Error).message));
+    if (sellerPlansEnabled() && source && storeLinkAvailable(source)) await queueSellerPlans(planId, ownerId).catch((e) => console.error('[plan] sellers enqueue', (e as Error).message));
   } catch (e) {
     console.error('[plan]', (e as Error).message);
     await set({ status: 'failed', error: (e as Error).message.slice(0, 300), progress: null });

@@ -5,7 +5,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { profiles, wantedPlans } from '@lefa/db';
 import { partWeight, partWeightAvailable, sellerShipping, type SellerLot as ApiLot, type SellerShipInfo } from '../bricklink';
-import { rateLimited } from '../limits';
 import { db } from '../db';
 import { fxRates, marketSource, takeCall, unCall, type Currency, type Source } from './market';
 import type { Cond, Plan } from './optimize';
@@ -94,9 +93,6 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
   };
   const source = marketSource();
   if (!source || !storeLinkAvailable(source)) { await save({ v: 1, state: 'off', reason: 'seller lookup is not available here' }); return; }
-
-  // 한 사람이 한 시간에 시작할 수 있는 횟수 — 넘으면 호출 없이 'limit'으로 남긴다 (화면이 잠시 뒤에 다시 하라고 안내)
-  if (await rateLimited(`seller-plans:${p.ownerId}`, ...cfg.askLimit).catch(() => false)) { await save({ v: 1, state: 'limit', reason: 'too many seller lookups this hour' }); return; }
 
   const t0 = Date.now();
   try {

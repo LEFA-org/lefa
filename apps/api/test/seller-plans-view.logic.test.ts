@@ -52,6 +52,18 @@ describe('viewOf', () => {
     expect(viewOf({ ...base, state: 'ready', groups: [gi('3001:5:N', 10)] }).rows.cheapest![0]!.pieces).toBe(10);
   });
 });
+describe('card basis fields', () => {
+  it('a zero tax still says why: KR under the duty-free line is "estimated" 0, not "no tax"; the fee is flagged as an assumption; thresholds come from the config', () => {
+    const v = viewOf({ ...base, state: 'ready' });
+    for (const c of v.plans) { expect(c.tax).toBe(0); expect(c.taxBasis).toBe('estimated'); expect(c.feeEstimated).toBe(c.fee > 0); }
+    expect(v.plans.some((c) => c.feeEstimated)).toBe(true);
+    expect(v.taxThresholds).toEqual({ KR: { usd: 150, usOriginUsd: 200 } });
+    expect(viewOf({ ...base, state: 'limit' }).taxThresholds).toEqual(v.taxThresholds); // 카드가 없는 상태에도 있다
+    // 판매자 국가를 원산지로 어림하는 미국행 · 세금 미포함
+    expect(viewOf({ ...base, state: 'ready', dest: 'US' }).plans.every((c) => c.taxBasis === 'estimated_origin')).toBe(true);
+    expect(viewOf({ ...base, state: 'ready', dest: null }).plans.every((c) => c.taxBasis === 'not_included')).toBe(true);
+  });
+});
 describe('summaryOf', () => {
   it('totals · sellers · parcels per plan, recommended and destination; null without cards', () => {
     const v = viewOf({ ...base, state: 'ready' });

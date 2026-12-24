@@ -1,5 +1,6 @@
 // 판매자 인지 구매 계획의 화면용 계약 (S4) — 순수 규칙. 저장된 원자료(market.sellers) + 지금의 수요 그룹 + 배송지 → 카드 3장 · 판매자 표 · 범위(coverage).
 // 승인한 변경이 있으면 수요 그룹이 저장 당시와 다르다: 원자료에 없는 그룹은 'unreached'로 남고, 있는 그룹은 지금의 수량으로 다시 푼다. 네트워크 · DB 없음
+import { COST_CONFIG } from './seller-plans-cost-config';
 import { blStoreHref } from './store-link.logic';
 import { solveFromRaw, termsOf, type GroupInfo, type SellersRaw } from './seller-plans-job.logic';
 import type { PlanId, PlanResult, SolveResult } from './seller-plans';
@@ -19,6 +20,11 @@ export type SellerPlanCard = {
   /** 배송비가 추정인 판매자 수 (0이면 모두 판매자 견적) */
   shipEstimated: number;
   taxNote: 'not_included' | 'estimated' | 'estimated_origin' | null;
+  /** 세금 표시의 근거 (taxNote와 같은 값, 없으면 'none'): 세금이 0이어도 이 값으로 "추정 0"인지 "세금 없음"인지 가린다.
+   *  not_included = 세금 미포함인 판매자가 있다, estimated = 추정 세금, estimated_origin = 추정이고 판매자 국가를 원산지로 어림(근거가 약하다), none = 계산한 세금이 없다 */
+  taxBasis: 'estimated' | 'estimated_origin' | 'not_included' | 'none';
+  /** 결제 수수료가 가정값(설정의 assumption)으로 계산됐다 — fee > 0일 때. 사실처럼 보이면 안 된다 */
+  feeEstimated: boolean;
   /** 못 산 줄(재고 없음 · 조회 범위 밖 · 조회하지 못함)과 그 개수 */
   short: { lines: number; pieces: number };
 };
@@ -49,6 +55,8 @@ export type SellerPlansView = {
   /** 부품 무게를 아는 품목 수 / 판매할 lot이 있는 품목 수 (모르는 품목이 든 주문은 추정 배송) */
   weights: { known: number; of: number } | null;
   recommended: PlanId;
+  /** 도착국별 면세 문턱 (설정의 값, USD) — 화면이 따로 숫자를 들고 있지 않게. 소포별 · 물품가격 기준, 넘으면 전체 과세 */
+  taxThresholds: { KR: { usd: number; usOriginUsd: number } };
   plans: SellerPlanCard[];
   rows: Partial<Record<PlanId, SellerPlanRow[]>>;
 };
@@ -78,7 +86,7 @@ function cardOf(id: PlanId, r: PlanResult): SellerPlanCard {
   return {
     id, recommended: id === RECOMMENDED, sellers: l.sellers, parcels: r.perSeller.length,
     parts: r6(l.parts), fill: r6(l.fill), ship: r6(l.ship), fee: r6(l.fee), tax: l.tax === null ? null : r6(l.tax), total: r6(l.total),
-    shipEstimated: l.shipEstimated, taxNote: l.taxNote,
+    shipEstimated: l.shipEstimated, taxNote: l.taxNote, taxBasis: l.taxNote ?? 'none', feeEstimated: l.fee > 0 && COST_CONFIG.paymentFee.basis === 'assumption',
     short: { lines: short.length, pieces: short.reduce((n, s) => n + s.qty, 0) },
   };
 }
@@ -128,7 +136,7 @@ export function viewOf(i: ViewInput): SellerPlansView {
       unreached: { groups: missing.length, parts: Math.round(missing.reduce((n, g) => n + g.cost, 0) * 1e4) / 1e4 },
       shipsExcluded: i.raw ? shipsExcluded(i.raw, i.dest) : { sellers: 0, lots: 0 },
     },
-    weights: null, recommended: RECOMMENDED, plans: [], rows: {},
+    weights: null, recommended: RECOMMENDED, taxThresholds: { KR: { usd: COST_CONFIG.tax.KR.dutyFreeUsd, usOriginUsd: COST_CONFIG.tax.KR.dutyFreeUsOriginUsd } }, plans: [], rows: {},
   };
   if (!i.raw || (i.state !== 'ready' && i.state !== 'partial')) return base;
   const solved = i.solved ?? solveView(i.raw, i.groups, i.dest);

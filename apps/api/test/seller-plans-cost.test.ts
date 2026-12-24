@@ -146,6 +146,13 @@ describe('shipping — estimate table, seller formula quote, estimated flag', ()
     expect(shipOf(order({ parts: D(10), weightG: 0, terms: formula() }), ctx)).toEqual({ amount: D(5), basis: 'actual' });
     expect(shipOf(order({ parts: D(10), weightG: 1000, terms: formula() }), ctx).basis).toBe('actual'); // maxG와 같으면 된다
   });
+  it('a formula quote with a negative or broken number is never used: estimated, so a negative shipping cost cannot favour the seller', () => {
+    for (const extra of [{ base: -50 }, { per100g: -5 }, { maxG: -1 }, { base: Infinity }, { per100g: NaN }]) {
+      const r = shipOf(order({ parts: D(10), weightG: 100, terms: formula(extra) }), ctx);
+      expect(r.basis, JSON.stringify(extra)).toBe('estimated'); expect(r.amount).toBeGreaterThan(0);
+    }
+    expect(shipOf(order({ parts: D(10), weightG: -5, terms: formula() }), ctx).basis).toBe('estimated'); // 음수 무게도
+  });
   it('formula quote in another currency is converted', () => {
     expect(shipOf(order({ parts: D(10), weightG: 100, terms: formula({ currency: 'EUR' }) }), ctx).amount).toBe(D((5 + 2) * 1.1));
   });

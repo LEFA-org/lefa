@@ -66,6 +66,7 @@ describe.skipIf(!url)('seller-aware plans (screen contract)', () => {
   beforeEach(async () => {
     view ??= await import('../src/lib/parts/seller-plans-view'); edits ??= await import('../src/actions/plan-edits');
     view.clearSellerPlansViewCache();
+    await (await import('../src/lib/limits')).resetLimits('seller-plans:');
     await db.delete(t.wantedSubstitutions).where(o.eq(t.wantedSubstitutions.listId, listId));
   });
 
@@ -188,6 +189,27 @@ describe.skipIf(!url)('seller-aware plans (screen contract)', () => {
       expect(await edits.setSubstitution(listId, pick!.part, pick!.color, pick!.hidden, null)).toEqual({ ok: true });
       expect((await load()).sellerPlans).toEqual(before);
     } finally { listId = keep; }
+  });
+
+  it('a stored running state with no queued or running job reads as failed (it never spins forever); with a live job it stays running', async () => {
+    const id = await mk();
+    await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${id}`);
+    await db.update(t.wantedPlans).set({ plan: o.sql`jsonb_set(plan, '{variants}', '{"v":1,"state":"running","dest":"KR","currency":"KRW"}'::jsonb)` }).where(o.eq(t.wantedPlans.id, id));
+    process.env.SELLER_PLANS = '1';
+    expect((await load()).sellerPlans).toMatchObject({ state: 'failed', plans: [] });
+    await db.insert(t.jobs).values({ kind: 'wanted_optimize_sellers', payload: { planId: id }, status: 'running' });
+    expect((await load()).sellerPlans).toMatchObject({ state: 'running' });
+    await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${id}`);
+  });
+
+  it('the new card and view fields: taxBasis / feeEstimated on every card, KR thresholds from the config', async () => {
+    const id = await mk(); await runJob(id);
+    const kr = (await load()).sellerPlans!; const us = (await load('&dest=US')).sellerPlans!; const other = (await load('&dest=other')).sellerPlans!;
+    expect(kr.taxThresholds).toEqual({ KR: { usd: 150, usOriginUsd: 200 } });
+    for (const c of kr.plans) { expect(c.taxBasis).toBe(c.taxNote ?? 'none'); expect(c.feeEstimated).toBe(c.fee > 0); }
+    expect(kr.plans.every((c) => c.taxBasis === 'estimated')).toBe(true);
+    expect(us.plans.every((c) => c.taxBasis === 'estimated_origin')).toBe(true);
+    expect(other.plans.every((c) => c.taxBasis === 'not_included')).toBe(true);
   });
 
   it('limit and failed states carry no cards but a state the screen can explain', async () => {

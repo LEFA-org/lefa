@@ -87,7 +87,8 @@ export function termsOf(seller: string, country: string, info: SellerShipInfo | 
   if (!info) return { seller, country, shipsTo: null };
   const q = info.quote;
   // 공식(formula)인데 통화를 모르면 쓰지 않는다 — 추정으로
-  const usable = q && !(q.kind === 'formula' && !q.currency) ? q : null;
+  const ok = (v: number | null | undefined) => v == null || (Number.isFinite(v) && v >= 0); // 음수 · 비정상 값이 하나라도 있으면 견적 전체를 쓰지 않는다 (저장된 원자료가 옛 값이어도)
+  const usable = q && !(q.kind === 'formula' && !q.currency) && ok(q.base) && ok(q.per100g) && ok(q.maxG) && ok(q.freeOver) ? q : null;
   return {
     seller, country,
     shipsTo: info.closed ? false : info.shipsTo,
