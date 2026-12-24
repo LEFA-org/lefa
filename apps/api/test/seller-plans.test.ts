@@ -103,7 +103,7 @@ describe('solve — tiny cases against exhaustive search', () => {
   type TinyEval = { total: number; used: number };
   /** 풀이기와 독립인 구현: 판매자 부분집합 하나를 단가순으로 채워 같은 비용 모델로 평가 */
   function evalSubset(inst: Instance, cost: CostModel, subset: Set<string>): TinyEval | null {
-    const parts = new Map<string, number>(), weight = new Map<string, number | null>();
+    const parts = new Map<string, number>(), weight = new Map<string, number | null>(), known = new Map<string, number>(), unk = new Map<string, number>();
     for (const g of inst.groups) {
       const all = (inst.lots.get(g.id)?.lots ?? []).filter((l) => inst.sellers.get(l.seller)?.shipsTo !== false);
       const avail = all.reduce((a, l) => a + l.qty, 0);
@@ -114,11 +114,12 @@ describe('solve — tiny cases against exhaustive search', () => {
         parts.set(l.seller, (parts.get(l.seller) ?? 0) + t * l.unit);
         const w = weight.has(l.seller) ? weight.get(l.seller)! : 0;
         weight.set(l.seller, w === null || g.weightG == null ? null : w + t * g.weightG);
+        if (g.weightG == null) unk.set(l.seller, (unk.get(l.seller) ?? 0) + t); else known.set(l.seller, (known.get(l.seller) ?? 0) + t * g.weightG);
         rem -= t;
       }
       if (rem > 0) return null;
     }
-    const orders = [...parts.keys()].sort().map((s) => ({ seller: s, countryCode: inst.sellers.get(s)!.country, parts: parts.get(s)!, weightG: weight.get(s) ?? null, terms: inst.sellers.get(s) ?? null }));
+    const orders = [...parts.keys()].sort().map((s) => ({ seller: s, countryCode: inst.sellers.get(s)!.country, parts: parts.get(s)!, weightG: weight.get(s) ?? null, knownG: known.get(s) ?? 0, unknownPieces: unk.get(s) ?? 0, terms: inst.sellers.get(s) ?? null }));
     return { total: cost.evaluate(orders).reduce((a, p) => a + p.total, 0), used: orders.length };
   }
   /** 판매자 무관, 모든 수량 배분을 다 걸어 보는 부품 최소 */
@@ -149,7 +150,7 @@ describe('solve — tiny cases against exhaustive search', () => {
   });
 
   for (const [cname, cost] of [['stub', stubCost], ['KR', krCost]] as [string, CostModel][]) {
-    it(`${cname}: C is the best seller subset in ≥95% of tiny cases and within 1.20× in the rest; B reaches the minimum seller count in ≥95%`, () => {
+    it(`${cname}: C is the best seller subset in ≥95% of tiny cases and within 1.05× in the rest; B reaches the minimum seller count in ≥95%`, () => {
       const max = SELLER_PLANS_LIMITS.exactMaxSellers;
       expect(tiny.sellers).toBeLessThanOrEqual(max); expect(tiny.groups).toBeLessThanOrEqual(SELLER_PLANS_LIMITS.exactMaxGroups);
       let exactC = 0, exactB = 0, n = 0;
@@ -165,14 +166,14 @@ describe('solve — tiny cases against exhaustive search', () => {
         if (bestTotal === Infinity) continue; // 아무 집합도 다 못 채움 (재고 부족) — 아래는 채울 수 있는 것만
         const r = solve(input(inst, cost));
         n++;
-        // 설계 문서는 "나머지도 ≤ 1.05배"(TBD). 실값 설정(S4 뒤) 기준 400건 중 정확하지 않은 것은 3건, 최악 1.164(KR 시드 103: 무게를 모르는 부품이 섞이면 추정 배송이 기본 1 kg로 뛰는 불연속) — 상한을 1.20으로 둔다 (틀린 해가 아님을 확인하는 용도, 정확도는 아래 95% 단언)
-        expect(r.balanced.landed.total, `seed ${seed} C vs best subset`).toBeLessThanOrEqual(bestTotal * 1.2);
+        // 설계 문서의 "나머지도 ≤ 1.05배". 시작점을 여럿 두는 탐색(시작점 다양화) 뒤로 200건이 모두 정확하다 (이전: 3건 부정확, 최악 1.164)
+        expect(r.balanced.landed.total, `seed ${seed} C vs best subset`).toBeLessThanOrEqual(bestTotal * 1.05);
         if (r.balanced.landed.total <= bestTotal) exactC++;
         if (r.fewest.landed.sellers <= minUsed) exactB++;
         expect(r.fewest.landed.sellers, `seed ${seed} B ≥ optimum`).toBeGreaterThanOrEqual(minUsed);
       }
       expect(n).toBeGreaterThan(150);
-      expect(exactC / n, 'C exactly optimal share').toBeGreaterThanOrEqual(0.95);
+      expect(exactC / n, 'C exactly optimal share').toBeGreaterThanOrEqual(0.99);
       expect(exactB / n, 'B exactly minimum share').toBeGreaterThanOrEqual(0.95);
     });
   }

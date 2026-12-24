@@ -57,7 +57,7 @@ export function lotsFromApi(rows: ApiLot[], cond: 'N' | 'U'): SellerLot[] {
     const key = `${seller}:${l.lot ?? `i${i}${cond}`}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ key, seller, ...(l.lot ? { lot: l.lot } : {}), cond, unit: Math.round(l.unit * 1e6), qty: l.qty, countryCode: l.countryCode, feedback: l.feedback });
+    out.push({ key, seller, ...(l.lot ? { lot: l.lot } : {}), cond, unit: Math.round(l.unit * 1e6), qty: l.qty, countryCode: l.countryCode === 'UK' || l.countryCode?.toUpperCase() === 'UK' ? 'GB' : l.countryCode, feedback: l.feedback });
   });
   return out;
 }
@@ -134,4 +134,10 @@ export function solveFromRaw(raw: SellersRaw, groups: readonly Group[], dest: st
   const terms = new Map(raw.sellers.map((s) => [s.seller, termsOf(s.seller, s.country, (d ? s.ships[d] : null) ?? null)] as const));
   const withWeight = groups.map((g) => (g.weightG == null && raw.weights?.[g.itemId] != null ? { ...g, weightG: raw.weights[g.itemId] } : g));
   return solve({ groups: withWeight, lots, sellers: terms, cost: makeCostModel({ dest: d, fx: solverFx(raw.currency, raw.usdRates) }) });
+}
+
+/** 균형(C)이 판매자 최소(B)와 같은 계획인가: 판매자 집합 · 총액이 같다 (화면이 "같은 계획"으로 합쳐 보여 줄 수 있게) */
+export function balancedSameAsFewest(r: Pick<SolveResult, 'fewest' | 'balanced'>): boolean {
+  const ids = (p: SolveResult['balanced']) => p.perSeller.map((s) => s.seller).sort().join('|');
+  return ids(r.balanced) === ids(r.fewest) && r.balanced.landed.total === r.fewest.landed.total;
 }

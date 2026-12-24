@@ -52,6 +52,16 @@ describe('viewOf', () => {
     expect(viewOf({ ...base, state: 'ready', groups: [gi('3001:5:N', 10)] }).rows.cheapest![0]!.pieces).toBe(10);
   });
 });
+describe('verification marks', () => {
+  it('shipsKnown follows the destination\'s stored conditions; unknown / failed / other destination are unchecked', () => {
+    const kr = viewOf({ ...base, state: 'ready' });
+    expect(kr.rows.cheapest!.every((r) => r.shipsKnown)).toBe(true); expect(kr.coverage.shipsUnchecked).toEqual({ sellers: 0 });
+    const failed = { ...raw, sellers: raw.sellers.map((s) => (s.seller === 'ann' ? { ...s, ships: { KR: null, US: info(true) } } : s)) };
+    const v = viewOf({ ...base, raw: failed, state: 'ready' });
+    expect(v.rows.cheapest![0]).toMatchObject({ seller: 'ann', shipsKnown: false }); expect(v.coverage.shipsUnchecked).toEqual({ sellers: 1 });
+    expect(viewOf({ ...base, state: 'ready', dest: null }).coverage.shipsUnchecked.sellers).toBeGreaterThan(0);
+  });
+});
 describe('card basis fields', () => {
   it('a zero tax still says why: KR under the duty-free line is "estimated" 0, not "no tax"; the fee is flagged as an assumption; thresholds come from the config', () => {
     const v = viewOf({ ...base, state: 'ready' });

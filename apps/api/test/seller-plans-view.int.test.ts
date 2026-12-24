@@ -202,6 +202,23 @@ describe.skipIf(!url)('seller-aware plans (screen contract)', () => {
     await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${id}`);
   });
 
+  it('shipsKnown / shipsUnchecked: sellers whose shipping lookup failed are marked unchecked on their rows; destination other has none known; balancedSameAsFewest is in the view and the summary', async () => {
+    const id = await mk(); await runJob(id);
+    const sp = (await load()).sellerPlans!;
+    const rows = Object.values(sp.rows).flat();
+    expect(rows.filter((r) => !r.shipsKnown).every((r) => r.seller === 'hk_harbor_bricks')).toBe(true); // 이 가짜 판매자만 조회가 실패한다
+    const unchecked = new Set(rows.filter((r) => !r.shipsKnown).map((r) => r.seller));
+    expect(sp.coverage.shipsUnchecked.sellers).toBe(unchecked.size); expect(rows.some((r) => r.shipsKnown)).toBe(true);
+    const other = (await load('&dest=other')).sellerPlans!;
+    expect(Object.values(other.rows).flat().every((r) => !r.shipsKnown)).toBe(true);
+    expect(typeof sp.balancedSameAsFewest).toBe('boolean');
+    const same = JSON.stringify(sp.rows.balanced!.map((r) => r.seller).sort()) === JSON.stringify(sp.rows.fewest!.map((r) => r.seller).sort()) && sp.plans[2]!.total === sp.plans[1]!.total;
+    expect(sp.balancedSameAsFewest).toBe(same);
+    const { planView } = await import('../src/lib/parts/plan-view');
+    const { row, plan } = await planView(listId, me);
+    expect((await view.sellerPlansSummary(row, plan, listId))!.balancedSameAsFewest).toBe(same);
+  });
+
   it('the new card and view fields: taxBasis / feeEstimated on every card, KR thresholds from the config', async () => {
     const id = await mk(); await runJob(id);
     const kr = (await load()).sellerPlans!; const us = (await load('&dest=US')).sellerPlans!; const other = (await load('&dest=other')).sellerPlans!;

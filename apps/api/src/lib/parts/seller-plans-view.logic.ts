@@ -2,7 +2,7 @@
 // 승인한 변경이 있으면 수요 그룹이 저장 당시와 다르다: 원자료에 없는 그룹은 'unreached'로 남고, 있는 그룹은 지금의 수량으로 다시 푼다. 네트워크 · DB 없음
 import { COST_CONFIG } from './seller-plans-cost-config';
 import { blStoreHref } from './store-link.logic';
-import { solveFromRaw, termsOf, type GroupInfo, type SellersRaw } from './seller-plans-job.logic';
+import { balancedSameAsFewest, solveFromRaw, termsOf, type GroupInfo, type SellersRaw } from './seller-plans-job.logic';
 import type { PlanId, PlanResult, SolveResult } from './seller-plans';
 import type { VariantsState } from './seller-plans-job';
 
@@ -33,6 +33,8 @@ export type SellerPlanRow = {
   seller: string; country: string;
   parts: number; fill: number; ship: number; shipBasis: 'actual' | 'estimated'; shipRoute: 'verified' | 'partial' | 'unverified' | 'fallback' | null; fee: number; tax: number | null; total: number;
   lines: number; pieces: number;
+  /** 이 배송지로 보내는지 판매자 조건을 읽어 확인했다 (false = 확인 못 함 — 조회 실패 · 한도 · 반복 한도 · 배송지가 other. 배송 · 세금은 추정) */
+  shipsKnown: boolean;
   /** 그 판매자 매장 (모양이 안 맞는 이름이면 null) */
   href: string | null;
   lots: SellerPlanLot[];
@@ -51,7 +53,11 @@ export type SellerPlansView = {
     unreached: { groups: number; parts: number };
     /** 이 배송지로 안 보내서 후보에서 뺀 판매자 · lot 수 (판매자가 알려 준 경우만) */
     shipsExcluded: { sellers: number; lots: number };
+    /** 계획에 쓰였지만 이 배송지로 보내는지 확인하지 못한 판매자 수 (표의 shipsKnown = false) */
+    shipsUnchecked: { sellers: number };
   };
+  /** 균형(C)이 판매자 최소(B)와 판매자 집합 · 총액이 같은 계획이다 — 화면이 두 카드를 같다고 알릴 수 있다 */
+  balancedSameAsFewest: boolean;
   /** 부품 무게를 아는 품목 수 / 판매할 lot이 있는 품목 수 (모르는 품목이 든 주문은 추정 배송) */
   weights: { known: number; of: number } | null;
   recommended: PlanId;
@@ -91,7 +97,7 @@ function cardOf(id: PlanId, r: PlanResult): SellerPlanCard {
   };
 }
 
-function rowsOf(r: PlanResult, byGroup: ReadonlyMap<string, GroupInfo['group']>): SellerPlanRow[] {
+function rowsOf(r: PlanResult, byGroup: ReadonlyMap<string, GroupInfo['group']>, known: ReadonlySet<string>): SellerPlanRow[] {
   const takes = new Map<string, SellerPlanLot[]>();
   for (const t of r.assignment.takes) {
     const g = byGroup.get(t.group);
@@ -102,7 +108,7 @@ function rowsOf(r: PlanResult, byGroup: ReadonlyMap<string, GroupInfo['group']>)
   return r.perSeller.map((s) => ({
     seller: s.seller, country: s.countryCode,
     parts: r6(s.parts), fill: r6(s.fill), ship: r6(s.ship), shipBasis: s.shipBasis, shipRoute: s.shipRoute ?? null, fee: r6(s.fee), tax: s.tax === null ? null : r6(s.tax), total: r6(s.total),
-    lines: s.lines, pieces: s.pieces, href: blStoreHref(s.seller),
+    lines: s.lines, pieces: s.pieces, shipsKnown: known.has(s.seller), href: blStoreHref(s.seller),
     lots: (takes.get(s.seller) ?? []).sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : (a.lot ?? 0) - (b.lot ?? 0))),
   }));
 }
@@ -135,26 +141,34 @@ export function viewOf(i: ViewInput): SellerPlansView {
       groups: i.groups.length - missing.length, of: i.groups.length,
       unreached: { groups: missing.length, parts: Math.round(missing.reduce((n, g) => n + g.cost, 0) * 1e4) / 1e4 },
       shipsExcluded: i.raw ? shipsExcluded(i.raw, i.dest) : { sellers: 0, lots: 0 },
+      shipsUnchecked: { sellers: 0 },
     },
+    balancedSameAsFewest: false,
     weights: null, recommended: RECOMMENDED, taxThresholds: { KR: { usd: COST_CONFIG.tax.KR.dutyFreeUsd, usOriginUsd: COST_CONFIG.tax.KR.dutyFreeUsOriginUsd } }, plans: [], rows: {},
   };
   if (!i.raw || (i.state !== 'ready' && i.state !== 'partial')) return base;
   const solved = i.solved ?? solveView(i.raw, i.groups, i.dest);
   const byGroup = new Map(i.groups.map((g) => [g.group.id, g.group] as const));
   const withLots = new Set(i.raw.groups.filter((g) => g.lots.length > 0).map((g) => i.groups.find((x) => x.group.id === g.group)?.group.itemId).filter((x): x is string => !!x));
+  // 이 배송지의 판매자 조건을 읽은 판매자 (null = 조회 실패, undefined = 묻지 않음, other = 없음)
+  const known = new Set(i.dest ? i.raw.sellers.filter((x) => !!x.ships[i.dest!]).map((x) => x.seller) : []);
+  const used = new Set(PLAN_ORDER.flatMap((id) => solved[id].perSeller.map((x) => x.seller)));
   return {
     ...base,
+    coverage: { ...base.coverage, shipsUnchecked: { sellers: [...used].filter((x) => !known.has(x)).length } },
+    balancedSameAsFewest: balancedSameAsFewest(solved),
     // 승인으로 그룹이 달라져 원자료에 없는 줄이 생기면 "ready"가 아니라 일부만 본 결과다
     state: i.state === 'ready' && missing.length > 0 ? 'partial' : i.state,
     weights: { known: [...withLots].filter((id) => i.raw!.weights?.[id] != null).length, of: withLots.size },
     plans: PLAN_ORDER.map((id) => cardOf(id, solved[id])),
-    rows: Object.fromEntries(PLAN_ORDER.map((id) => [id, rowsOf(solved[id], byGroup)])),
+    rows: Object.fromEntries(PLAN_ORDER.map((id) => [id, rowsOf(solved[id], byGroup, known)])),
   };
 }
 
 /** 작품 Parts 탭 요약 카드용: 세 합계 · 판매자 수 · 소포 수 · 추천 · 배송지 · 구매 계획으로 가는 링크용 id */
 export type SellerPlansSummary = {
   listId: string; currency: string; state: SellerPlansViewState; dest: string | null; recommended: PlanId;
+  balancedSameAsFewest: boolean;
   totals: Record<PlanId, number>; sellers: Record<PlanId, number>; parcels: Record<PlanId, number>;
   shipEstimated: Record<PlanId, number>; taxNote: SellerPlanCard['taxNote'];
 };
@@ -163,7 +177,7 @@ export function summaryOf(listId: string, v: SellerPlansView): SellerPlansSummar
   if (!v.currency || v.plans.length !== PLAN_ORDER.length) return null;
   const by = (f: (c: SellerPlanCard) => number) => Object.fromEntries(v.plans.map((c) => [c.id, f(c)])) as Record<PlanId, number>;
   return {
-    listId, currency: v.currency, state: v.state, dest: v.dest, recommended: v.recommended,
+    listId, currency: v.currency, state: v.state, dest: v.dest, recommended: v.recommended, balancedSameAsFewest: v.balancedSameAsFewest,
     totals: by((c) => c.total), sellers: by((c) => c.sellers), parcels: by((c) => c.parcels), shipEstimated: by((c) => c.shipEstimated),
     taxNote: v.plans.find((c) => c.id === v.recommended)?.taxNote ?? null,
   };

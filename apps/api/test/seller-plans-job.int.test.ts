@@ -168,7 +168,7 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     const id = await mk();
     const v = await runJob(id, { limits: { maxGroups: 2 } });
     expect(v.state).toBe('partial');
-    expect(v.coverage).toEqual({ groups: 2, of: 6 });
+    expect(v.coverage).toMatchObject({ groups: 2, of: 6 });
     expect(v.rest!.groups).toBe(4); expect(v.rest!.parts).toBeGreaterThan(0);
     expect(v.calls!.lots).toBe(2);
     const short = v.result!.balanced.assignment.short;
@@ -294,6 +294,37 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     expect(quotes.length).toBeGreaterThan(0);
     expect(quotes.every((q) => q.kind === 'unknown' && q.base === null && q.per100g === null)).toBe(true); // bricklink.ts에서 걸러진다
     for (const p of Object.values(v.result!)) { expect(p.landed.ship).toBeGreaterThan(0); for (const s of p.perSeller) { expect(s.ship).toBeGreaterThanOrEqual(0); expect(s.shipBasis).toBe('estimated'); } }
+  });
+
+  it('verification: sellers used by the result are asked for the destination and the ones that do not ship are dropped and re-solved (per destination, stored in the ships map)', async () => {
+    const id = await mk();
+    // 확인 단계가 없으면(rounds 0, 후보 2곳만 조회): KR 계획 A가 한국으로 안 보내는 판매자를 쓴다 — 고쳐야 할 문제
+    const before = await runJob(id, { limits: { shipVerifyRounds: 0, maxShipQuotes: 2 } });
+    expect(before.result!.cheapest.perSeller.map((x) => x.seller)).toContain('au_outback_bricks');
+    expect(before.coverage!.shipsUnchecked).toBeGreaterThan(0);
+    // 확인 단계: 쓰인 판매자의 KR 조건을 물어 au_outback_bricks를 빼고 다시 푼다
+    const v = await runJob(id, { limits: { maxShipQuotes: 2 } });
+    for (const p of Object.values(v.result!)) expect(p.perSeller.map((x) => x.seller)).not.toContain('au_outback_bricks'); // KR로 안 보내는 판매자는 KR 계획에 없다
+    const raw = ((await planOf(id)).market as { sellers: SellersRaw }).sellers;
+    const by = new Map(raw.sellers.map((x) => [x.seller, x] as const));
+    expect(by.get('au_outback_bricks')!.ships.KR).toMatchObject({ shipsTo: false });
+    for (const p of Object.values(v.result!)) for (const x of p.perSeller) if (x.seller !== 'hk_harbor_bricks') expect(by.get(x.seller)!.ships.KR, x.seller).toMatchObject({ shipsTo: true });
+    // 조회에 실패한 판매자(hk)는 추정으로 남고 "확인 못 함"으로 센다 (null = 물었는데 못 읽었다)
+    expect(by.get('hk_harbor_bricks')!.ships.KR).toBeNull();
+    expect(v.coverage!.shipsUnchecked).toBe(1);
+    expect(Object.values(v.result!).flatMap((p) => p.perSeller).filter((x) => x.seller === 'hk_harbor_bricks').every((x) => x.shipBasis === 'estimated')).toBe(true);
+    // 원자료는 배송지 독립: US 조건은 US 확인에서 따로 채워진다 (같은 raw 안의 ships.US)
+    const us = logic.solveFromRaw(((await planOf(id)).market as { sellers: SellersRaw }).sellers, logic.groupsOfPlan((await planOf(id)).plan as never).map((g) => g.group), 'US');
+    for (const x of us.cheapest.perSeller) if (x.seller !== 'hk_harbor_bricks') expect(by.get(x.seller)!.ships.US, x.seller).not.toBeUndefined();
+    // B와 C가 같은 계획일 때 표시한다 (여기서는 둘 다 hk 하나)
+    expect(v.balancedSameAsFewest).toBe(true);
+  });
+
+  it('verification respects the call budget and the round limit: what could not be asked stays unchecked, nothing throws', async () => {
+    const id = await mk();
+    const v = await runJob(id, { limits: { maxShipQuotes: 0, shipVerifyRounds: 1, finalShipQuotes: 2 } });
+    expect(v.state).toBeDefined(); expect(v.coverage!.shipsUnchecked).toBeGreaterThan(0); // 한 번에 2곳만 확인, 1회만 반복
+    expect(v.result).toBeDefined();
   });
 
   it('daily call budget: stops asking when it runs out, counts what it asked, and the plan is partial', async () => {

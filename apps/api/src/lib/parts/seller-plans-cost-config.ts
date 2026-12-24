@@ -29,8 +29,14 @@ export type CostConfig = {
   shipEstimate: {
     /** 'FROM>TO' → 경로. 27개: verified 5 · partial 2 · unverified 20 (원문 우체국 요금표를 열지 못한 경로는 다른 경로 값을 빌렸다 — 30~50% 높을 수 있어 "대략"으로만 쓴다) */
     routes: Record<string, ShipRoute>;
-    /** 이 부품 무게를 모를 때 추정에 쓰는 소포 무게(g). 표의 1 kg 지점 (assumption) */
+    /** 주문의 부품 개수를 모르는 옛 입력에서 무게를 모를 때 쓰는 소포 무게(g). 표의 1 kg 지점 (assumption) */
     defaultWeightG: number;
+    /** 무게를 모르는 부품의 개당 기본 무게(g) — 레고 부품은 대부분 1~3 g (TBD · unverified). 무게를 아는 부품은 실제 무게를 쓴다 */
+    defaultPieceG: number;
+    /** 포장 기본 무게(g)를 추정 소포마다 더한다 (TBD · unverified) */
+    packagingG: number;
+    /** 경로표에 없는 판매자 국가의 대표 경로(지역 매핑): 판매자 국가 → 표에 있는 국가. 이 매핑을 쓰면 shipRoute는 'fallback' (unverified — 같은 지역이면 요금이 비슷하다는 가정) */
+    regionRep: Record<string, string>;
     /** 경로가 없거나 무게가 maxG를 넘을 때(문서: 이 경로 값을 쓰지 말고 폴백), USD. 옛 어림값 그대로 — unverified */
     fallbackUsd: number;
   };
@@ -100,6 +106,14 @@ export const COST_CONFIG: CostConfig = {
       'HK>KR': { base: 3.45, per100g: 0.554, maxG: 2000, verified: 'unverified', basis: 'proxy = K-Packet KR>HK reverse' },
     },
     defaultWeightG: 1000,
+    defaultPieceG: 1.5,
+    packagingG: 50,
+    // EU · 유럽 → DE, 동아시아 · 동남아 → HK(JP는 표에 있다), 오세아니아 → AU, 북 · 중남미 → CA / MX (모두 unverified)
+    regionRep: {
+      FR: 'DE', NL: 'DE', PL: 'DE', AT: 'DE', BE: 'DE', ES: 'DE', IT: 'DE', SE: 'DK', NO: 'DK', IE: 'GB', PT: 'DE', GR: 'DE', SK: 'CZ', SI: 'DE', RO: 'HU', BG: 'HU', HR: 'HU', LT: 'DE', LV: 'DE', EE: 'FI', LU: 'DE', CH: 'DE', RS: 'HU', UA: 'DE', TR: 'DE',
+      TW: 'HK', SG: 'HK', TH: 'HK', MY: 'HK', PH: 'HK', ID: 'HK', VN: 'HK', IN: 'HK', MO: 'HK',
+      NZ: 'AU', BR: 'MX', AR: 'MX', CL: 'MX', CO: 'MX', PE: 'MX',
+    },
     fallbackUsd: 30,
   },
   tax: {
