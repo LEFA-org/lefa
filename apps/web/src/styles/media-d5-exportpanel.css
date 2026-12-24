@@ -100,3 +100,8 @@
   .lf-xp__panel, .lf-xp__scrim { animation: none; }
   .lf-xp .lf-spin { animation: none; }
 }
+
+/* ── 완료 화면의 "Write a post with it" (components/media/export/PostStart): 종류별 단추를 세로로, 패널 폭 전체 */
+.lf-mx__poststart .lf-mx__label { margin: 0; }
+.lf-mx__postbtns { display: flex; flex-direction: column; gap: 8px; }
+.lf-mx__poststart .ult-button { justify-content: center; min-height: var(--size-control-xl); }

@@ -10,12 +10,14 @@ import { isUuid } from './analytics-events';
 import { db } from './db';
 import { imageSize } from './image';
 import { rateLimited, SLOW_DOWN } from './limits';
-import { MAX_IMAGE_BYTES, putImage } from './media';
+import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, putImage } from './media';
 import type { MediaKind } from './media-config';
 import { appliedKind } from './media-derive-config';
+import { isPostKind, newPostHref, postRefusalText, type PostRefusal } from './media-post-start';
 import { readMedia } from './media-files';
 import { OUTPUTS_CONFIG, mediaFileName, outputRefusal, remainingBytes, sizeLabel, type OutputLimits, type OutputSpace } from './media-outputs-config';
 import { MAX_GALLERY } from './project-media';
+import { stripVideoMetadata } from './strip-video';
 import { mediaUrl, put, read, remove } from './storage';
 
 type Exec = Pick<typeof db, 'execute'>;
@@ -175,6 +177,83 @@ async function appliedMedia(x: Exec, userId: string, outputId: string, jobId: st
   return m?.id ?? null;
 }
 
+/** 결과를 media로 옮길 수 없는 이유 (작품 · 글이 각자 문구를 붙인다) */
+export type OutputRefusal = 'NOT_FOUND' | 'EXPIRED' | 'NOT_IMAGE' | 'NOT_VIDEO' | 'TOO_LARGE' | 'SAMPLE' | 'UNKNOWN_SOURCE';
+export type PreparedOutputMedia = { key: string; values: typeof media.$inferInsert };
+type OutputMedia = { refused: OutputRefusal; video?: boolean } | { existing: string | null; jobId: string | null; prepared: PreparedOutputMedia | null };
+
+/**
+ * 결과(outputId)를 내 media로 옮길 준비를 한다 (작품에 적용 · 글에 붙이기가 같이 쓴다). 이미 만든 media가 있으면 existing (기한이 지나도 그것을 쓴다),
+ * 없으면 파일을 media/로 복사해 두고(prepared — 줄을 넣는 쪽이 지면 그 파일을 지운다) 줄에 넣을 값을 돌려준다. 줄은 여기서 넣지 않는다.
+ * accept: 'image' = 정지 이미지만(작품 갤러리), 'any' = 이미지 · 영상(글). 샘플(남의 모델)로 만든 것은 SAMPLE, 출처를 알 수 없으면 UNKNOWN_SOURCE
+ */
+export async function outputMedia(userId: string, outputId: string, accept: 'image' | 'any'): Promise<OutputMedia> {
+  let existing = await appliedMedia(db, userId, outputId, null);
+  let prepared: PreparedOutputMedia | null = null; let jobId: string | null = null;
+  if (!existing) {
+    const [out] = await db.execute(sql`
+      select o.id, o.job_id, o.kind, o.format, o.width, o.height, o.duration_ms, o.bytes::float8 as bytes, o.storage_key, coalesce(o.media_project_id, j.media_project_id) as mp_ref, j.snapshot, mp.id as mp_id, mp.source_kind,
+        exists (select 1 from media_project_assets a where a.project_id = mp.id and coalesce((a.meta->>'sample')::boolean, false)) as sample_asset
+      from media_outputs o left join media_jobs j on j.id = o.job_id and j.user_id = o.owner_id
+      left join media_projects mp on mp.id = coalesce(o.media_project_id, j.media_project_id) and mp.owner_id = o.owner_id
+      where o.id = ${outputId} and o.owner_id = ${userId} and o.deleted_at is null and o.expires_at > now()`) as unknown as Row[];
+    if (!out) {
+      // 기한만 지난 사본: 같은 작업으로 이미 만든 media가 있으면 그것을 쓴다 (지운 뒤 다시 저장한 사본이 지난 경우), 없으면 EXPIRED
+      const [old] = await db.execute(sql`select job_id from media_outputs where id = ${outputId} and owner_id = ${userId} and deleted_at is null and expires_at <= now()`) as unknown as { job_id: string | null }[];
+      if (!old) return { refused: 'NOT_FOUND' };
+      jobId = old.job_id; existing = await appliedMedia(db, userId, outputId, jobId);
+      if (!existing) return { refused: 'EXPIRED' };
+    } else {
+      jobId = (out.job_id as string | null) ?? null;
+      existing = await appliedMedia(db, userId, outputId, jobId);
+    }
+    if (out && !existing) {
+      const video = out.kind === 'video';
+      if (accept === 'image' && out.kind !== 'image') return { refused: 'NOT_IMAGE' };
+      if (video ? Number(out.bytes) > MAX_VIDEO_BYTES : Number(out.bytes) > MAX_IMAGE_BYTES) return { refused: 'TOO_LARGE', video };
+      if (out.source_kind === 'sample' || out.sample_asset) return { refused: 'SAMPLE', video };
+      const kind = out.mp_id ? appliedKind(out.snapshot) : null;
+      if (!kind) return { refused: 'UNKNOWN_SOURCE', video };
+      const bytes = await read(out.storage_key as string).catch(() => null);
+      const info = bytes ? (video ? { mime: out.format === 'webm' ? 'video/webm' : 'video/mp4', width: Number(out.width) || null, height: Number(out.height) || null } : imageSize(bytes)) : null;
+      if (!bytes || !info) return { refused: 'NOT_FOUND' };
+      // 장면에 쓴 사진들의 출처 표기 (CC 사진 등) — 결과에도 남긴다
+      const assetIds = ((out.snapshot as { assets?: { id?: unknown }[] } | null)?.assets ?? []).map((a) => a?.id).filter(isUuid);
+      const [c] = assetIds.length ? await db.execute(sql`select string_agg(distinct m.credit, ' · ') as credit from media_project_assets a join media m on m.id = a.media_id
+        where a.project_id = ${out.mp_id as string} and m.credit is not null and a.id in (${sql.join(assetIds.map((v) => sql`${v}`), sql`, `)})`) as unknown as { credit: string | null }[] : [];
+      let key: string; let size: number;
+      if (video) {
+        const ext = out.format === 'webm' ? 'webm' : 'mp4';
+        key = `media/${userId}/${randomUUID()}.${ext}`;
+        // 업로드(saveMedia)처럼 위치 · 기기 · 찍은 때를 저장 전에 지운다 (그 자리에서 고친다 — 크기는 그대로)
+        const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+        stripVideoMetadata(buf, ext); await put(key, buf); size = buf.length;
+      } else {
+        const put_ = await putImage(userId, { name: 'output', bytes, ...(info as NonNullable<ReturnType<typeof imageSize>>) }); key = put_.key; size = put_.bytes;
+      }
+      prepared = { key, values: { ownerId: userId, kind: video ? 'video' : kind, storageKey: key, mime: info.mime, width: info.width, height: info.height, bytes: size, credit: c?.credit ?? null, outputId,
+        durationS: video && Number(out.duration_ms) > 0 ? Number(out.duration_ms) / 1000 : null,
+        derivation: { kind: 'output', outputId, jobId, mediaProjectId: (out.mp_ref as string | null) ?? null } satisfies MediaDerivation } };
+    }
+  }
+  // 글에 붙이려고 이미 옮겨 둔 영상 media는 작품 갤러리에 넣지 않는다 (갤러리는 정지 이미지만)
+  if (accept === 'image' && existing) {
+    const [m] = await db.execute(sql`select kind::text as kind from media where id = ${existing}`) as unknown as { kind: string }[];
+    if (m?.kind === 'video') return { refused: 'NOT_IMAGE' };
+  }
+  return { existing, jobId, prepared };
+}
+const refusalOf = (r: { refused: OutputRefusal }): Extract<ApplyResult, { error: string }> => {
+  switch (r.refused) {
+    case 'EXPIRED': return APPLY_EXPIRED;
+    case 'NOT_IMAGE': case 'NOT_VIDEO': return { error: 'Only an image can be used in a work.', code: 'NOT_IMAGE' };
+    case 'TOO_LARGE': return { error: 'This image is larger than 20 MB.', code: 'TOO_LARGE' };
+    case 'SAMPLE': return { error: 'This image was made from a sample model, so it can’t be used in your work.', code: 'SAMPLE' };
+    case 'UNKNOWN_SOURCE': return { error: 'We can’t tell what this image was made from, so it can’t be used in a work.', code: 'UNKNOWN_SOURCE' };
+    default: return APPLY_NOT_FOUND;
+  }
+};
+
 /**
  * 결과(outputId)를 내 작품(workId)에 적용한다. as = 'cover' | 'gallery'. expectCover: undefined면 표지를 보지 않고, null이면 "표지 없음", 문자열이면 그 표지를 기대한다 — 다르면 COVER_CHANGED (아무것도 쓰지 않는다).
  * 결과: 내 것 · image · 20 MB 이하 · 살아 있음 (이미 만든 media가 있으면 기한이 지나도 그것을 쓴다). 작품: 내 것 · origin null · 갤러리 100장 이하.
@@ -183,43 +262,9 @@ async function appliedMedia(x: Exec, userId: string, outputId: string, jobId: st
  */
 export async function applyOutputToWork(userId: string, outputId: unknown, workId: unknown, as: unknown, expectCover?: string | null): Promise<ApplyResult> {
   if (!isUuid(outputId) || !isUuid(workId) || (as !== 'cover' && as !== 'gallery')) return APPLY_NOT_FOUND;
-  let existing = await appliedMedia(db, userId, outputId, null);
-  let prepared: { key: string; values: typeof media.$inferInsert } | null = null; let jobId: string | null = null;
-  if (!existing) {
-    const [out] = await db.execute(sql`
-      select o.id, o.job_id, o.kind, o.bytes::float8 as bytes, o.storage_key, coalesce(o.media_project_id, j.media_project_id) as mp_ref, j.snapshot, mp.id as mp_id, mp.source_kind,
-        exists (select 1 from media_project_assets a where a.project_id = mp.id and coalesce((a.meta->>'sample')::boolean, false)) as sample_asset
-      from media_outputs o left join media_jobs j on j.id = o.job_id and j.user_id = o.owner_id
-      left join media_projects mp on mp.id = coalesce(o.media_project_id, j.media_project_id) and mp.owner_id = o.owner_id
-      where o.id = ${outputId} and o.owner_id = ${userId} and o.deleted_at is null and o.expires_at > now()`) as unknown as Row[];
-    if (!out) {
-      // 기한만 지난 사본: 같은 작업으로 이미 만든 media가 있으면 그것을 쓴다 (지운 뒤 다시 저장한 사본이 지난 경우), 없으면 EXPIRED
-      const [old] = await db.execute(sql`select job_id from media_outputs where id = ${outputId} and owner_id = ${userId} and deleted_at is null and expires_at <= now()`) as unknown as { job_id: string | null }[];
-      if (!old) return APPLY_NOT_FOUND;
-      jobId = old.job_id; existing = await appliedMedia(db, userId, outputId, jobId);
-      if (!existing) return APPLY_EXPIRED;
-    } else {
-    jobId = (out.job_id as string | null) ?? null;
-    existing = await appliedMedia(db, userId, outputId, jobId);
-    }
-    if (out && !existing) {
-      if (out.kind !== 'image') return { error: 'Only an image can be used in a work.', code: 'NOT_IMAGE' };
-      if (Number(out.bytes) > MAX_IMAGE_BYTES) return { error: 'This image is larger than 20 MB.', code: 'TOO_LARGE' };
-      if (out.source_kind === 'sample' || out.sample_asset) return { error: 'This image was made from a sample model, so it can’t be used in your work.', code: 'SAMPLE' };
-      const kind = out.mp_id ? appliedKind(out.snapshot) : null;
-      if (!kind) return { error: 'We can’t tell what this image was made from, so it can’t be used in a work.', code: 'UNKNOWN_SOURCE' };
-      const bytes = await read(out.storage_key as string).catch(() => null);
-      const info = bytes ? imageSize(bytes) : null;
-      if (!bytes || !info) return APPLY_NOT_FOUND;
-      // 장면에 쓴 사진들의 출처 표기 (CC 사진 등) — 결과에도 남긴다
-      const assetIds = ((out.snapshot as { assets?: { id?: unknown }[] } | null)?.assets ?? []).map((a) => a?.id).filter(isUuid);
-      const [c] = assetIds.length ? await db.execute(sql`select string_agg(distinct m.credit, ' · ') as credit from media_project_assets a join media m on m.id = a.media_id
-        where a.project_id = ${out.mp_id as string} and m.credit is not null and a.id in (${sql.join(assetIds.map((v) => sql`${v}`), sql`, `)})`) as unknown as { credit: string | null }[] : [];
-      const put = await putImage(userId, { name: 'output', bytes, ...info });
-      prepared = { key: put.key, values: { ownerId: userId, kind, storageKey: put.key, mime: info.mime, width: info.width, height: info.height, bytes: put.bytes, credit: c?.credit ?? null, outputId,
-        derivation: { kind: 'output', outputId, jobId, mediaProjectId: (out.mp_ref as string | null) ?? null } satisfies MediaDerivation } };
-    }
-  }
+  const got = await outputMedia(userId, outputId, 'image');
+  if ('refused' in got) return refusalOf(got);
+  const { existing, prepared, jobId } = got;
 
   let keepFile = false; let committed = false;
   let r: ApplyResult;
@@ -264,6 +309,46 @@ export async function applyOutputToWork(userId: string, outputId: unknown, workI
     if (prepared && (!committed || !keepFile)) await remove(prepared.key).catch(() => {});
   }
   return r;
+}
+
+// ── 결과로 글쓰기 (Media Lab 내보내기 패널의 "Write a … post"): 보관한 결과(이미지 · 영상)를 내 media로 옮기고, 그것이 붙은 새 글 화면 주소를 돌려준다.
+// 글은 여기서 만들지 않는다 — 새 글 화면(/studio/posts/new)이 초안 그대로 열고, 사용자가 공개 단추를 누르기 전에는 아무것도 공개되지 않는다.
+// 결과 하나 = media 하나(작품 적용과 같은 줄): 두 번 눌러도, 작품 갤러리에 적용한 뒤에도 같은 media. 작품에 이어진 프로젝트면 그 작품(내 것)을 붙여 연다
+export type PostStartCode = PostRefusal;
+export type PostStartResult = { ok: true; mediaId: string; href: string } | { error: string; code: PostStartCode };
+const POST_NOT_FOUND = { error: postRefusalText('NOT_FOUND'), code: 'NOT_FOUND' as const };
+
+/** 글에 붙일 수 없는 이유의 문구 (영어 문장이 번역 키 — 웹의 PostStart가 같은 문장을 갖는다) */
+const postRefusal = (r: { refused: OutputRefusal; video?: boolean }): Extract<PostStartResult, { error: string }> => {
+  const code: PostRefusal = r.refused === 'EXPIRED' || r.refused === 'TOO_LARGE' || r.refused === 'SAMPLE' || r.refused === 'UNKNOWN_SOURCE' ? r.refused : 'NOT_FOUND';
+  return { error: postRefusalText(code, r.video), code };
+};
+
+export async function startPostFromOutput(userId: string, outputId: unknown, kind: unknown): Promise<PostStartResult> {
+  if (!isUuid(outputId) || !isPostKind(kind)) return POST_NOT_FOUND;
+  const got = await outputMedia(userId, outputId, 'any');
+  if ('refused' in got) return postRefusal(got);
+  let keepFile = false; let committed = false; let mediaId = got.existing;
+  try {
+    if (!mediaId) {
+      const [m] = await db.insert(media).values(got.prepared!.values)
+        .onConflictDoNothing({ target: [media.ownerId, media.outputId], where: sql`${media.outputId} is not null` }).returning({ id: media.id });
+      if (m) keepFile = true;
+      mediaId = m?.id ?? await appliedMedia(db, userId, outputId, null);
+      if (!mediaId) throw new Error('startPostFromOutput: lost the insert race but found no media');
+    }
+    committed = true;
+  } finally {
+    // 내 행이 남은 때만 파일을 둔다 — 지거나 예외면 지운다 (고아 파일 없음)
+    if (got.prepared && (!committed || !keepFile)) await remove(got.prepared.key).catch(() => {});
+  }
+  // 작품: 이 결과의 프로젝트가 이어진 내 작품 (작품 없이 만든 프로젝트 · 지워진 작품이면 없이 새 글로)
+  const [w] = await db.execute(sql`
+    select w.id from media_outputs o left join media_jobs j on j.id = o.job_id and j.user_id = o.owner_id
+    join media_projects mp on mp.id = coalesce(o.media_project_id, j.media_project_id) and mp.owner_id = o.owner_id
+    join projects w on w.id = mp.work_id and w.owner_id = o.owner_id and w.origin is null
+    where o.id = ${outputId} and o.owner_id = ${userId}`) as unknown as { id: string }[];
+  return { ok: true, mediaId, href: newPostHref(kind, mediaId, w?.id ?? null) };
 }
 
 /** 적용 화면 (결과 → 작품): 작품의 지금 표지 · 갤러리(순서대로) · 지금 모델 버전, 이 결과(사본이 없으면 같은 작업)로 이미 넣은 media. 내 작품(origin null)이 아니면 null */

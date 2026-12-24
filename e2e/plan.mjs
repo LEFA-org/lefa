@@ -197,3 +197,5 @@ ORDER.push('220-buildlog-opens-log'); Object.assign(NEEDS, { '220-buildlog-opens
 ORDER.push('231-seller-plans'); Object.assign(NEEDS, { '231-seller-plans': ['03-signup', '04-handle'] });
 // 조립 재설계 S2 · 조립 템플릿 + 조립 스타일 (MEDIA_ASSEMBLY_V1 — E2E_ASM=1로 켠다): 갤러리의 3D 카드는 조립 · 모델 투어뿐 · 스타일(설명서처럼 · 퍼져서 모이기)이 미리보기 · 저장된 장면을 바꿈 · 되돌리기 · 내보내기 시작 · axe 라이트 · 다크 · 휴대폰 390px · 44px · 꺼짐(기본)이면 옛 갤러리 그대로
 ORDER.push('250-media-assembly'); Object.assign(NEEDS, { '250-media-assembly': [] });
+// Media Lab 내보내기 패널 → 글쓰기: 완료 화면의 "Write a post with it" 단추 셋 · 먼저 보관 · 결과가 붙은 새 글 화면(이미지 · 영상) · 작품 없는 프로젝트 · 샘플 거절 · axe 라이트/다크 · 휴대폰 390px · 44px
+ORDER.push('240-media-to-post'); Object.assign(NEEDS, { '240-media-to-post': ['03-signup', '10-upload-publish'] });
