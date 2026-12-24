@@ -221,7 +221,7 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
       const r = run(m());
       for (const id of ['M3', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M16', 'M17']) expect(r[id]!.pass, `${id} ${r[id]!.summary}`).toBe(true);
       expect(r.M5!.values.stillTurning).toBe(0);
-    });
+    }, 30_000); // Gingerbread 지표 계산은 CI에서 5~7초라 기본 5초를 넘어요
     // 상한 = 구역 순서를 넣기 전의 값(S1 — 단계 있음 M2 7.0% · M4 6개 · M5 17.5%, 단계 없음 4.2% · 6개 · 18.8%) 아래로. M15 먼 점프 · M16 구역 밖 배치는 3% 한도
     it(`${name}: 알려진 간극의 상한과 구역 순서의 목표 (M1 · M2 · M4 · M5 · M15 먼 점프 · M16 구역 밖 배치)`, () => {
       const r = run(m()); const steps = name === 'ginger';
@@ -229,7 +229,7 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
       expect(r.M4!.values.unsupported!).toBeLessThanOrEqual(6); expect(r.M5!.values.offFrac!).toBeLessThanOrEqual(steps ? 0.175 : 0.188);
       expect(r.M15!.values.jumpFrac!).toBeLessThanOrEqual(0.03); expect(r.M15!.values.multiFrac!).toBeLessThanOrEqual(0.3);
       expect(r.M16!.values.outsideFrac!).toBeLessThanOrEqual(0.03); expect(r.M16!.values.mixedFrac!).toBeLessThanOrEqual(0.01); expect(r.M16!.values.minSwitchGapS!).toBeGreaterThanOrEqual(2.5);
-    });
+    }, 30_000);
   }
 });
 
