@@ -300,7 +300,7 @@ export default {
           await shootSpeed(m2, `speed-phone-${theme}`);
           if (theme === 'light') {
             await control.tap({ position: { x: box.width - 2, y: box.height / 2 } });
-            const top = await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 2, 'the phone set the fastest speed');
+            const top = await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 1.75, 'the phone set the fastest speed'); // 샘플(1461부품)의 빠른 쪽 끝
             expect(top.durationFrames < a0.durationFrames, 'the fastest speed is not shorter');
           }
         } finally { await phoneSpeed.close(); }
@@ -314,9 +314,10 @@ export default {
       await motionOpen(p); await speedBox(p).getByTestId('asm-speed-target').waitFor({ timeout: 15000 });
       expect((await speedBox(p).getByTestId('asm-speed-target').innerText()) === 'The target length sets the assembly speed.', 'the target line');
       expect(await speedBox(p).getByRole('slider').count() === 0, 'the slider shows with a target length');
+      expect((await speedBox(p).getByTestId('asm-speed-overlap').innerText()).trim() === 'At this length, parts may overlap as they fly in.', 'a 30 s target for 1461 parts has no overlap line');
       await axe(p, 'dark editor, Assembly speed with a target', '[data-testid=asm-body]'); await shootSpeed(p, 'speed-desktop-dark-target');
       await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: 'Auto', exact: true }).click();
-      await savedSnap(p, id, (x) => x.length?.mode === 'auto' && x.scenes[1].sequence?.settings?.speed === 2, 'Auto applies the chosen speed again');
+      await savedSnap(p, id, (x) => x.length?.mode === 'auto' && x.scenes[1].sequence?.settings?.speed === 1.75, 'Auto applies the chosen speed again');
       await motionOpen(p); await thumb(p).focus(); await p.keyboard.press('Home');
       await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 0.5, 'Home picks the slowest speed');
       for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowRight');
