@@ -82,6 +82,14 @@ export default {
       expect(Math.abs(sum - totals[id]) <= 3, `${id}: rows add to ${sum}, card says ${totals[id]}`);
       expect(/Actual|Estimate/.test(await card(id).locator('.lf-ps__r').nth(1).innerText()), `${id}: the shipping row has no actual/estimate label`);
     }
+    // 세금이 0원이어도 근거가 보인다: 근거가 추정이면 세금 줄에 '추정' 칩 + 카드 아래 한 줄(면세 문턱 …), 0원이 사실처럼 보이는 카드가 없다
+    for (const id of IDS) {
+      const taxRow = card(id).locator('.lf-ps__r').nth(3); const basis = card(id).getByTestId('sp-card-taxbasis');
+      const taxTxt = await taxRow.innerText(); const hasChip = await taxRow.locator('.lf-ps__chip').count() === 1; const bt = await basis.innerText().catch(() => '');
+      if (/Not included/.test(taxTxt)) continue;
+      expect(hasChip === /estimate|duty-free|country|rules/i.test(bt) && (hasChip ? bt.length > 0 : true), `${id}: tax row "${taxTxt.replace(/\n/g, ' ')}" and basis "${bt}" disagree`);
+      if (num(taxTxt.split('\n').pop()) === 0 && hasChip) expect(/under the duty-free threshold/.test(bt), `${id}: zero tax has no reason: "${bt}"`);
+    }
     const kr = { ...totals };
     const note0 = await p.getByTestId('sp-tax-note').innerText().catch(() => '');
     expect(/Korea/.test(note0) && /estimate/i.test(note0), `the Korea tax note is not worded as an estimate: ${note0}`);
@@ -161,8 +169,27 @@ export default {
       await p.goto(planUrl, { waitUntil: 'networkidle' });
       const box = p.getByTestId(tid); await box.waitFor();
       expect(text.test(await box.innerText()) && await p.getByTestId('sp-cards').count() === 0 && await p.getByTestId('plan-summary').isVisible(), `${state}: wrong message or the single plan is gone`);
+      if (state === 'limit') { // 결과가 없으면 서랍은 예전 문구 그대로 (판매자 비교를 말하지 않는다)
+        await p.getByTestId('plan-export').click(); const dr = p.getByTestId('fewest-drawer'); await dr.waitFor();
+        expect(!/Lefa compared sellers/.test(await dr.innerText()), 'the drawer talks about the seller comparison although there is no result');
+        await p.keyboard.press('Escape'); await dr.waitFor({ state: 'detached' });
+      }
       await p.unroute('**/api/load/wanted-plan**');
     }
+
+    // 7b. 계약 필드: 수수료 추정 칩 · 균형 = 판매자 최소 안내(카드는 3장 그대로) · 배송 확인 못 함(판매자 머리글 + 카드 아래 한 줄)
+    await patch((x) => { x.balancedSameAsFewest = true; for (const c of x.plans) c.feeEstimated = true; x.coverage.shipsUnchecked = { sellers: 2 }; if (x.rows.balanced?.[0]) x.rows.balanced[0].shipsKnown = false; });
+    await p.goto(planUrl, { waitUntil: 'networkidle' });
+    await p.getByTestId('sp-cards').waitFor();
+    expect(await p.locator('[data-testid^=sp-card-]:is([data-plan])').count() === 3, 'the cards were merged');
+    expect(/Same plan as Fewest sellers\./.test(await card('balanced').innerText()) && /Same plan as Balanced\./.test(await card('fewest').innerText()) && await card('cheapest').getByTestId('sp-same-cheapest').count() === 0, 'the same-plan lines are wrong');
+    for (const id of IDS) expect(await card(id).locator('.lf-ps__r').nth(2).locator('.lf-ps__chip').count() === 1, `${id}: the payment fee row has no Estimate chip`);
+    expect(/Payment fee: Estimate/.test(await p.getByTestId('sp-fee-legend').innerText()), 'no payment fee legend');
+    expect(/Couldn’t confirm that 2 sellers ship to this destination/.test(await p.getByTestId('sp-ships-unchecked').innerText()), `unchecked line: ${await p.getByTestId('sp-ships-unchecked').innerText()}`);
+    expect(await p.getByTestId('sp-ships-unknown').count() === 1 && /Couldn’t confirm this seller ships here/.test(await p.getByTestId('sp-ships-unknown').innerText()), 'the seller header has no unconfirmed-shipping line');
+    expect(await p.getByTestId('seller-plans').locator('[role=alert]').count() === 0, 'a warning alert was used for unconfirmed shipping');
+    { const cp1 = await chipProblems(p); expect(!cp1.length, `chips (fee estimate): ${[...new Set(cp1)].join(' | ')}`); }
+    await shot(p, 'contract-fields'); await p.unroute('**/api/load/wanted-plan**');
 
     // 8. 못 채운 부품: 균형의 첫 판매자를 응답에서 빼면 그 부품들이 "못 채운 부품" 경고 하나 + 표로 나온다 (색이 아니라 글자, 경고 상자는 하나)
     const dropFirst = (s) => { for (const id of IDS) if (s.rows[id]?.length) { const gone = s.rows[id].shift(); const c = s.plans.find((x) => x.id === id); c.short = { lines: gone.lots.length, pieces: gone.lots.reduce((a, l) => a + l.qty, 0) }; } s.state = 'partial'; };

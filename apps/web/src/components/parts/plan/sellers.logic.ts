@@ -34,7 +34,9 @@ export function breakdownOf(c: SellerPlanCard) {
   return {
     parts: Math.round((c.parts + c.fill) * 100) / 100, fill: c.fill,
     ship: c.ship, shipEstimated: c.shipEstimated, shipAll: c.shipEstimated >= c.sellers && c.sellers > 0,
-    fee: c.fee, tax: c.tax, taxEstimated: c.tax !== null && c.tax > 0,
+    fee: c.fee, feeEstimated: c.feeEstimated, tax: c.tax, taxBasis: c.taxBasis,
+    /** 세금이 0원이어도 근거가 추정이면 "추정" (0원이 사실처럼 보이면 안 된다) */
+    taxEstimated: c.tax !== null && (c.taxBasis === 'estimated' || c.taxBasis === 'estimated_origin'),
   };
 }
 

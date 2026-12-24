@@ -42,6 +42,8 @@
 .lf-ps__impact svg { flex: none; }
 .lf-ps__rows { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; }
 .lf-ps__r { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.lf-ps__same { color: var(--color-text-primary); font-weight: 500; }
+.lf-ps__unk { flex: 1 1 100%; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-ps__lab { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .lf-ps__r dt { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
 .lf-ps__r dd { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -129,7 +131,7 @@ a.lf-ps__lot:hover { background: var(--color-state-hover); }
   .lf-ps__why { grid-column: 1 / -1; grid-row: 2; }
   .lf-ps__impact { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
   .lf-ps__rows, .lf-ps__fill { grid-column: 1 / -1; margin-top: 8px; }
-  .lf-ps__plan:not([data-selected]) .lf-ps__rows, .lf-ps__plan:not([data-selected]) .lf-ps__why, .lf-ps__plan:not([data-selected]) .lf-ps__fill { display: none; }
+  .lf-ps__plan:not([data-selected]) .lf-ps__rows, .lf-ps__plan:not([data-selected]) .lf-ps__why, .lf-ps__plan:not([data-selected]) .lf-ps__same, .lf-ps__plan:not([data-selected]) .lf-ps__fill { display: none; }
   .lf-ps__plan--skel .lf-ps__skel { grid-column: 1 / -1; }
   .lf-ps__plan--skel:not([data-plan="balanced"]) .lf-ps__skel, .lf-ps__plan--skel:not([data-plan="balanced"]) .lf-ps__why { display: none; }
   .lf-ps__grid { gap: 16px; }

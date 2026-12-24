@@ -29,13 +29,24 @@ export function countryName(t: T, code: string): string {
 }
 
 /** 배송지 한 줄 세금 안내 (추정이거나 미포함일 때) */
-export function taxNoteText(t: T, dest: string | null, note: SellerPlanCard['taxNote']): string | null {
+export function taxNoteText(t: T, dest: string | null, note: SellerPlanCard['taxNote'], th?: SellerPlansView['taxThresholds']): string | null {
   if (note === 'estimated_origin') return t('Tax is an estimate. It assumes each part was made in the seller’s country, so it can be off. Check it at checkout.');
   if (note === 'estimated') {
-    if (dest === SELLER_PLANS_VIEW.kr) return t('Korea: no duty when one parcel is {amount} or less (estimate)', { amount: `$${SELLER_PLANS_VIEW.krDutyFreeUsd}` });
+    if (dest === SELLER_PLANS_VIEW.kr) return th ? t('Korea: no duty when one parcel is {amount} or less, or {us} if it ships from the US (estimate)', { amount: `$${th.KR.usd}`, us: `$${th.KR.usOriginUsd}` }) : t('Korea: no duty below the duty-free threshold (estimate)');
     if (dest === SELLER_PLANS_VIEW.us) return t('United States: tax is estimated from the destination rules. Check it at checkout.');
     return t('Tax is an estimate. Check it at checkout.');
   }
+  return null;
+}
+
+/** 카드 아래 한 줄: 세금이 0원이어도 왜 0원인지(근거)가 보이게 */
+function taxBasisText(t: T, dest: string | null, c: SellerPlanCard): string | null {
+  if (c.taxBasis === 'estimated_origin') return t('Tax estimated from each seller’s country');
+  if (c.taxBasis === 'estimated') {
+    if (dest === SELLER_PLANS_VIEW.kr) return c.tax === 0 ? t('No tax: under the duty-free threshold (estimate)') : t('Tax added: a parcel is over the duty-free threshold (estimate)');
+    return t('Tax estimated from the destination rules');
+  }
+  if (c.taxBasis === 'not_included' && c.tax !== null) return t('Tax is left out for some sellers');
   return null;
 }
 
@@ -54,16 +65,17 @@ function ShipLabel({ basis }: { basis: 'actual' | 'estimated' }) {
 
 type FmtProps = { fmt: (n: number) => string };
 
-function PlanCardView({ card, cards, rec, selected, onSelect, fmt, ready, name, why, tt }: { card: SellerPlanCard; cards: SellerPlanCard[]; rec: PlanId; selected: boolean; onSelect: () => void; ready: boolean; name: string; why: string; tt: T } & FmtProps) {
+function PlanCardView({ card, cards, rec, selected, onSelect, fmt, ready, name, why, same, dest, tt }: { dest: string | null; same: string | null; card: SellerPlanCard; cards: SellerPlanCard[]; rec: PlanId; selected: boolean; onSelect: () => void; ready: boolean; name: string; why: string; tt: T } & FmtProps) {
   const t = tt; const b = breakdownOf(card); const cmp = compareOf(card, cards, rec);
   const nameId = useId(); const descId = useId();
+  const taxBasis = taxBasisText(t, dest, card);
   const fillNote = b.fill > 0 ? t('Includes {amount} added to reach seller minimum orders', { amount: fmt(b.fill) }) : null;
   return (
     <div className="lf-ps__plan" data-plan={card.id} data-selected={selected || undefined} data-testid={`sp-card-${card.id}`}>
       <input type="radio" name="sp-plan" className="lf-ps__radio" value={card.id} checked={selected} onChange={onSelect} disabled={!ready} aria-labelledby={nameId} aria-describedby={descId} data-testid={`sp-radio-${card.id}`} />
       <span className="lf-ps__ph"><span className="lf-ps__dot" aria-hidden /><span className="lf-ps__name" id={nameId}>{name}</span>{card.recommended && <Tag color="brand" dot={false} data-testid="sp-recommended">{t.ctx('Recommended', 'seller plan')}</Tag>}</span>
       <span className="lf-ps__amt"><b className="lf-ps__total" data-testid="sp-card-total">{fmt(card.total)}</b></span>
-      <span className="lf-ps__why">{why}</span>
+      <span className="lf-ps__why">{why}{same && <> <span className="lf-ps__same" data-testid={`sp-same-${card.id}`}>{same}</span></>}</span>
       <span className="lf-ps__impact" id={descId}>
         {cmp.lowest
           ? <span className="lf-ps__best"><Check size={14} aria-hidden />{t.ctx('Lowest total', 'seller plan')}</span>
@@ -73,9 +85,10 @@ function PlanCardView({ card, cards, rec, selected, onSelect, fmt, ready, name, 
       <dl className="lf-ps__rows">
         <div className="lf-ps__r"><dt>{t.ctx('Parts', 'seller plan')}</dt><dd data-testid="sp-card-parts">{fmt(b.parts)}</dd></div>
         <div className="lf-ps__r"><dt><span className="lf-ps__lab">{t.ctx('Shipping', 'seller plan')}<Chip kind={b.shipEstimated > 0 ? 'noquote' : 'actual'} label={b.shipEstimated > 0 ? t.ctx('Estimate', 'seller plan') : t.ctx('Actual', 'seller plan')} /></span></dt><dd><span data-testid="sp-card-ship">{fmt(b.ship)}</span></dd></div>
-        <div className="lf-ps__r"><dt>{t.ctx('Payment fee', 'seller plan')}</dt><dd>{fmt(b.fee)}</dd></div>
-        <div className="lf-ps__r"><dt><span className="lf-ps__lab">{t.ctx('Tax', 'seller plan')}{b.tax !== null && b.taxEstimated && <Chip kind="estimate" label={t.ctx('Estimate', 'seller plan')} />}</span></dt><dd>{b.tax === null ? <span data-testid="sp-card-tax-none">{t.ctx('Not included', 'seller plan')}</span> : <span>{fmt(b.tax)}</span>}</dd></div>
+        <div className="lf-ps__r"><dt><span className="lf-ps__lab">{t.ctx('Payment fee', 'seller plan')}{b.feeEstimated && <Chip kind="estimate" label={t.ctx('Estimate', 'seller plan')} />}</span></dt><dd data-testid="sp-card-fee">{fmt(b.fee)}</dd></div>
+        <div className="lf-ps__r"><dt><span className="lf-ps__lab">{t.ctx('Tax', 'seller plan')}{b.tax !== null && b.taxEstimated && <Chip kind="estimate" label={t.ctx('Estimate', 'seller plan')} />}</span></dt><dd>{b.tax === null ? <span data-testid="sp-card-tax-none">{t.ctx('Not included', 'seller plan')}</span> : <span data-testid="sp-card-tax">{fmt(b.tax)}</span>}</dd></div>
       </dl>
+      {taxBasis && <span className="lf-ps__fill" data-testid="sp-card-taxbasis">{taxBasis}</span>}
       {fillNote && <span className="lf-ps__fill">{fillNote}</span>}
     </div>
   );
@@ -137,7 +150,7 @@ function SellerSection({ row, index, fmt, unit }: { row: SellerPlanRow; index: R
   return (
     <section className="lf-ps__seller" aria-label={row.seller} data-testid="sp-seller">
       <header className="lf-ps__sh">
-        <div className="lf-ps__sid"><b>{row.seller}</b><span className="lf-caption">{row.country}</span><span className="lf-caption">{t.plural(kindsOf(row), 'part')}</span></div>
+        <div className="lf-ps__sid"><b>{row.seller}</b><span className="lf-caption">{row.country}</span><span className="lf-caption">{t.plural(kindsOf(row), 'part')}</span>{!row.shipsKnown && <span className="lf-ps__unk" data-testid="sp-ships-unknown">{t('Couldn’t confirm this seller ships here')}</span>}</div>
         <dl className="lf-ps__money">
           <div><dt>{t.ctx('Subtotal', 'seller plan')}</dt><dd data-testid="sp-seller-sub">{fmt(subtotalOf(row))}</dd></div>
           <div><dt><ShipLabel basis={row.shipBasis} /></dt><dd><span data-testid="sp-seller-ship">{fmt(row.ship)}</span></dd></div>
@@ -183,7 +196,7 @@ export function SellerPlansBlock({ v, plan, currency, onPrepare, onAgain, againB
   const gap = result ? uncoveredOf(index, v.rows[sel] ?? []) : [];
   const uncoveredRef = useRef<HTMLHeadingElement>(null);
   const { toast } = useToast();
-  const taxNote = result && card ? taxNoteText(t, v.dest, card.taxNote) : null;
+  const taxNote = result && card ? taxNoteText(t, v.dest, card.taxNote, v.taxThresholds) : null;
   const onDest = (value: string) => { if (value !== cur) router.push(`${path}?dest=${encodeURIComponent(value)}`, { scroll: false }); };
   const seeGap = () => { const el = uncoveredRef.current; el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); el?.focus({ preventScroll: true }); };
   const copyAll = async () => {
@@ -229,9 +242,11 @@ export function SellerPlansBlock({ v, plan, currency, onPrepare, onAgain, againB
 
       {result && card && (<>
         <div className="lf-ps__plans" role="radiogroup" aria-label={t('Compare 3 ways to buy')} data-testid="sp-cards">
-          {cards.map((c) => <PlanCardView key={c.id} card={c} cards={cards} rec={v.recommended} selected={sel === c.id} onSelect={() => setSel(c.id)} fmt={fmt} ready name={planName(t, c.id)} why={planWhy(t, c.id)} tt={t} />)}
+          {cards.map((c) => <PlanCardView key={c.id} card={c} cards={cards} rec={v.recommended} selected={sel === c.id} onSelect={() => setSel(c.id)} fmt={fmt} ready name={planName(t, c.id)} why={planWhy(t, c.id)} same={v.balancedSameAsFewest && c.id === 'balanced' ? t('Same plan as Fewest sellers.') : v.balancedSameAsFewest && c.id === 'fewest' ? t('Same plan as Balanced.') : null} dest={v.dest} tt={t} />)}
         </div>
         <p className="lf-ps__note" data-testid="sp-ship-legend"><Info size={16} aria-hidden />{t('Shipping: Actual = quoted by the seller. Estimate = the seller does not publish a rate, so Lefa calculated it from a reference table.')}</p>
+        {cards.some((c) => c.feeEstimated) && <p className="lf-ps__note" data-testid="sp-fee-legend"><Info size={16} aria-hidden />{t('Payment fee: Estimate = worked out with an assumed payment method.')}</p>}
+        {v.coverage.shipsUnchecked.sellers > 0 && <p className="lf-ps__note" data-testid="sp-ships-unchecked"><Info size={16} aria-hidden />{t('Couldn’t confirm that {sellers} ship to this destination. Check at the store before you buy.', { sellers: t.plural(v.coverage.shipsUnchecked.sellers, 'seller') })}</p>}
         {taxNote && <p className="lf-ps__note" data-testid="sp-tax-note"><Info size={16} aria-hidden />{taxNote}</p>}
         {card.taxNote === 'not_included' && <Callout testid="sp-tax-none" title={t('Tax is not included for this country.')}>{t('Shipping and fees are worked out per seller. Check import tax before you pay.')}</Callout>}
         {gap.length > 0 && (

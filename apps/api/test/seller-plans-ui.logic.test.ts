@@ -34,8 +34,12 @@ describe('3종 카드', () => {
   it('최소 주문을 채운 금액은 부품 줄에 들어가고, 세금 null은 미포함 · 0은 표시 없음 · 양수는 추정', () => {
     expect(breakdownOf(card('balanced', { parts: 100, fill: 7 })).parts).toBe(107);
     expect(breakdownOf(card('balanced', { tax: null })).tax).toBeNull();
-    expect(breakdownOf(card('balanced', { tax: 0 })).taxEstimated).toBe(false);
-    expect(breakdownOf(card('balanced', { tax: 5 })).taxEstimated).toBe(true);
+    // 세금이 0원이어도 근거가 추정이면 "추정" (면세 문턱 아래), 근거가 없으면(none) 추정 표시를 붙이지 않는다
+    expect(breakdownOf(card('balanced', { tax: 0, taxBasis: 'estimated' })).taxEstimated).toBe(true);
+    expect(breakdownOf(card('balanced', { tax: 0, taxBasis: 'estimated_origin' })).taxEstimated).toBe(true);
+    expect(breakdownOf(card('balanced', { tax: 0, taxBasis: 'none' })).taxEstimated).toBe(false);
+    expect(breakdownOf(card('balanced', { tax: null, taxBasis: 'not_included' })).taxEstimated).toBe(false);
+    expect(breakdownOf(card('balanced', { feeEstimated: true })).feeEstimated).toBe(true);
     expect(breakdownOf(card('balanced', { sellers: 3, shipEstimated: 3 })).shipAll).toBe(true);
     expect(breakdownOf(card('balanced', { sellers: 3, shipEstimated: 1 })).shipAll).toBe(false);
   });
@@ -91,7 +95,9 @@ describe('번역 카탈로그 (ko · ja)', () => {
     for (const [k, v] of Object.entries(ko)) { const en = k.replace(/\|.*$/, ''); if (!k.startsWith('unit:')) expect(ph(v), `ko ${k}`).toBe(ph(en)); expect(ph(ja[k]!), `ja ${k}`).toBe(ph(v)); }
   });
   it('세금을 단정하지 않는다: 한국 면세 안내는 추정, 세금 값은 추정 · 미포함 말을 쓴다', () => {
-    expect(ko['Korea: no duty when one parcel is {amount} or less (estimate)']).toContain('추정');
+    expect(ko['Korea: no duty when one parcel is {amount} or less, or {us} if it ships from the US (estimate)']).toContain('추정');
+    expect(ko['No tax: under the duty-free threshold (estimate)']).toContain('추정');
+    expect(ko['Tax estimated from each seller’s country']).toContain('추정');
     expect(ko['Tax is not included for this country.']).toContain('포함하지 않았어요');
     expect(ko['Not included|seller plan']).toBe('미포함');
   });
