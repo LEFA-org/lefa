@@ -13,6 +13,7 @@ export default {
     const { id: workId, listId, planUrl } = await planForWork(p, { base, title: `E2E Savings ${Date.now().toString(36)}` });
     const sum = p.getByTestId('plan-summary'); const sec = p.getByTestId('savings');
     await sec.waitFor({ timeout: 15000 });
+    await sec.scrollIntoViewIfNeeded(); await p.waitForTimeout(200); // 3가지 비교가 위에 있으면 카드가 화면 밖이다 — content-visibility로 그리지 않은 카드는 innerText가 비어 있다
     const total = async (page = p) => num(await page.getByTestId('plan-summary').getByTestId('plan-total').innerText());
     const t0 = await total();
 

@@ -25,6 +25,7 @@ import { StepStage } from '@/components/assembly/StepStage';
 import { useBuildProgress } from '@/components/assembly/useBuildProgress';
 import { BuildReady } from '@/components/parts/BuildReady';
 import { SavingsTeaserCard } from '@/components/parts/plan/SavingsTeaser';
+import { SellerPlansCard } from '@/components/parts/plan/SellerPlansCard';
 import { EstimatePanel, usd } from '@/components/parts/PartChecks';
 import { stamp } from '@/components/plan/format';
 import { ReportDialog } from '@/components/ReportDialog';
@@ -534,6 +535,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
         <Alert tone="warning" title={t.plural(checks.unconfirmed, 'part isn’t confirmed yet', 'parts aren’t confirmed yet')}>{t('The creator hasn’t checked their BrickLink ID or colour. They’re marked below and carry a note in the downloads — check them before you buy.')}</Alert>
       )}
       <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
+      <SellerPlansCard summary={data?.sellerPlans ?? null} />
       <SavingsTeaserCard teaser={data?.savings ?? null} />
       <BuildReady projectId={projectId} revisionId={revisionId} ready={data?.ready ?? null} signedIn={!!viewerId} />
       <PartsTable lines={parts.lines} status={status} view={view} images={images} credit={credit} detailHref={(l) => `/parts/${encodeURIComponent(l.designation.toLowerCase())}?color=${l.color.code}&work=${projectId}${vq}`} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} checks={checks && checks.unconfirmed + checks.missing + checks.checked > 0 ? checks.lines : undefined}

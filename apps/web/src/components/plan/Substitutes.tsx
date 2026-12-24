@@ -108,7 +108,7 @@ export function SubstitutesPanel({ listId, summary, fmt, withSavings = false }: 
   const shown = KINDS.filter((k) => summary[k].offered > 0);
   if (!shown.length) return null;
   return (
-    <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('Substitutes to review')}>
+    <section id="plan-substitutes" className="lf-panel lf-stack" style={{ gap: 12 }} aria-label={t('Substitutes to review')}>
       <h2 className="lf-h2">{t('Substitutes to review')}</h2>
       <p className="lf-caption">{withSavings ? t('Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.') : t('Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below — or approve a whole kind at once. Your Wanted List and the model’s parts list stay as they are.')}</p>
       <ul className="lf-subs__kinds">

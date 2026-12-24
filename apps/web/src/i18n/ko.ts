@@ -222,6 +222,7 @@ import { planSavings } from './ko/plan-savings'; Object.assign(ko, planSavings);
 import { planPolish } from './ko/plan-polish'; Object.assign(ko, planPolish); // 구매 계획 다듬기
 import { planSavingsAll } from './ko/plan-savings-all'; Object.assign(ko, planSavingsAll); // 구매 계획 모두 적용
 import { planStore } from './ko/plan-store'; Object.assign(ko, planStore); // 구매 계획 매장 링크
+import { planSellers } from './ko/plan-sellers'; Object.assign(ko, planSellers); // 구매 계획 3종 비교 (S5)
 import { mediaStoryDiorama } from './ko/media-story-diorama'; Object.assign(ko, mediaStoryDiorama); // Media Lab Build Story Diorama Variant (이름 · 안내)
 import { mediaBgphoto } from './ko/media-bgphoto'; Object.assign(ko, mediaBgphoto); // Media Lab 배경 사진: Look의 "배경 사진" (올리기 · 맞춤 · 어둡게 · 확대 · 위치 · 밝기 · 채도 · 대비 · 흐림)
 import { mediaLength } from './ko/media-length'; Object.assign(ko, mediaLength); // 영상 길이 Auto · 목표 · Manual · Full Build, 내보내기 오래 걸림 안내
