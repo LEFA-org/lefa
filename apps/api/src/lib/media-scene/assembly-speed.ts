@@ -1,5 +1,6 @@
 // "조립" 템플릿의 조립 속도 슬라이더 (설계 4.1 — Make it yours · Motion). 값은 장면의 시퀀스 설정 speed에 남는다 (새 필드 없음). 순수 · 결정적 — 편집기가 그대로 쓴다.
 //   Auto   : 조립 구간 = 자연 길이 ÷ 속도 (영상 길이가 바뀐다). 길이와 조립 내용만 템플릿을 그 속도로 만든 것에서 가져오고, 나머지(전환 · 조명 · 카메라 · 글자 · 음악 · 마커)는 지금 것을 새 길이에 맞춰 옮긴다.
+//            효과음 · 내레이션은 길이를 두고 시작만 옮기고, 직접 넣은 자막은 표시 시간이 줄지 않는다 (영상 끝까지 가는 배경 음악은 새 끝까지).
 //   Target : 길이가 속도를 정한다 (바꾸지 않는다).
 //   Manual : 장면 길이는 사람 것 — 조립 장면의 트랙 · 구도만 다시 만든다. 속도를 올리면 조립이 먼저 끝나고 완성 모습이 남는다 (1 미만은 없다).
 import { ASM_PACE, ASM_SLUG, asmSpeedFrom, asmStyleFrom } from '../media-assembly-config';
@@ -67,7 +68,7 @@ function movePoints(prev: ProjectSnapshot, next: ProjectSnapshot): ProjectSnapsh
   };
   const had = new Map(prev.tracks.flatMap((t) => t.clips.flatMap((c) => (c.gainKeys?.length ? [[c.id, c] as const] : []))));
   const keys = (c: Clip): Clip => {
-    const was = had.get(c.id); if (!was) return c;
+    const was = had.get(c.id); if (!was || was.durationFrames === c.durationFrames) return c; // 길이를 둔 음원의 점은 소리를 따라간다
     const moved = was.gainKeys!.map((k) => ({ frame: clamp(at(was.startFrame + k.frame) - c.startFrame, 0, c.durationFrames), gain: k.gain }));
     return withGainKeys(c, moved.filter((k, i) => i === 0 || k.frame > moved[i - 1]!.frame));
   };
@@ -96,7 +97,7 @@ function retimeAssembly(s: ProjectSnapshot, built: ProjectSnapshot, speed: numbe
     const was = s.scenes.find((y) => y.id === sc.id)!;
     return (picked(was) === picked(want) ? null : rebuildPicked(s, sc, speed, model)) ?? takeAssembly(sc, want);
   });
-  return { ok: true, snapshot: movePoints(s, retimeClips(s, { ...x, scenes })) };
+  return { ok: true, snapshot: movePoints(s, retimeClips(s, { ...x, scenes }, { keepLengths: true })) };
 }
 
 /** 조립 속도를 바꾼 새 스냅샷 (한 번의 편집 = 되돌리기 한 단계). Target이거나 조립 템플릿이 아니면 out-of-range · 만들 수 없으면 not-found (아무것도 바꾸지 않는다) */

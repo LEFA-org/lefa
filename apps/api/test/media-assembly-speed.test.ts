@@ -194,6 +194,46 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
     const back = song(set(fast, 1, m));
     expect(back.durationFrames).toBe(total); back.gainKeys!.forEach((k, i) => expect(Math.abs(k.frame - keys[i]!.frame)).toBeLessThanOrEqual(1));
   });
+  /** 조립 장면 안에 사람이 넣은 효과음 · 내레이션 (영상 끝까지 가지 않는다) */
+  const withSounds = (s: ProjectSnapshot, list: [string, number, number][]) => {
+    const t = addTrack({ ...s, assets: [...s.assets, { id: 'snd', kind: 'audio' }] }, 'audio'); if (!t.ok) throw new Error(t.reason);
+    return list.reduce((x, [id, start, len]) => {
+      const r = addClip(x, t.trackId!, { ...byBinding(s, 'title')[0]!, id, type: 'audio', assetId: 'snd', text: null, textStyle: null, box: null, textAnim: undefined, startFrame: start, durationFrames: len, inFrame: 30, outFrame: 30 + len, gainKeys: [{ frame: 0, gain: 0.2 }, { frame: len, gain: 1 }] });
+      if (!r.ok) throw new Error(r.reason); return r.snapshot;
+    }, t.snapshot);
+  };
+  const clipOf = (s: ProjectSnapshot, id: string) => clips(s).find((c) => c.id === id)!;
+  /** 조립 장면 안의 자리 (0..1) */
+  const at = (s: ProjectSnapshot, id: string) => (clipOf(s, id).startFrame - asmScene(s).startFrame) / asmScene(s).durationFrames;
+  it('sound effects and narration keep their length and volume points; only the start moves', () => {
+    const s0 = withSounds(base(), [['pop', 600, 24], ['voice', 1000, 900], ['chime', 3000, 60]]);
+    for (const v of [2, 0.5]) {
+      const s = set(s0, v, m); valid(s);
+      for (const id of ['pop', 'voice', 'chime']) {
+        const c = clipOf(s, id), was = clipOf(s0, id);
+        expect([c.durationFrames, c.inFrame, c.outFrame], `${id} ${v}×`).toEqual([was.durationFrames, was.inFrame, was.outFrame]);
+        expect(c.gainKeys, `${id} ${v}×`).toEqual(was.gainKeys);
+        expect(Math.abs(at(s, id) - at(s0, id)), `${id} ${v}×`).toBeLessThan(0.002);
+      }
+      const back = set(s, 1, m);
+      for (const id of ['pop', 'voice', 'chime']) { expect(Math.abs(clipOf(back, id).startFrame - clipOf(s0, id).startFrame)).toBeLessThanOrEqual(1); expect(clipOf(back, id).durationFrames).toBe(clipOf(s0, id).durationFrames); }
+    }
+  });
+  it('a caption added by hand is not shown for less time when the video gets shorter', () => {
+    const s0 = withCaption(base()); const fast = set(s0, 2, m); valid(fast);
+    expect(mine(fast).durationFrames).toBe(90); expect(mine(fast).outFrame - mine(fast).inFrame).toBe(90);
+    expect(Math.abs(at(fast, 'mine') - at(s0, 'mine'))).toBeLessThan(0.002);
+    expect(mine(set(fast, 1, m)).durationFrames).toBe(90); expect(mine(set(s0, 0.5, m)).durationFrames).toBe(90);
+  });
+  it('captions that sit close together keep their time without covering each other', () => {
+    const one = withCaption(base()); const track = one.tracks.find((t) => t.clips.some((c) => c.id === 'mine'))!;
+    const r = addClip(one, track.id, { ...mine(one), id: 'next', startFrame: 3100 }); if (!r.ok) throw new Error(r.reason);
+    const fast = set(r.snapshot, 2, m); valid(fast);
+    const row = fast.tracks.find((t) => t.id === track.id)!.clips;
+    expect(row.map((c) => [c.id, c.durationFrames])).toEqual([['mine', 90], ['next', 90]]);
+    expect(row[1]!.startFrame).toBeGreaterThanOrEqual(row[0]!.startFrame + row[0]!.durationFrames);
+    expect(fast.tracks.length).toBe(r.snapshot.tracks.length);
+  });
   it('markers move with the picture and come back', () => {
     const s0: ProjectSnapshot = { ...base(), markers: [{ frame: 3000, name: 'here' }] };
     const fast = set(s0, 2, m); valid(fast); expect(fast.markers![0]!.frame).toBeLessThan(1700);

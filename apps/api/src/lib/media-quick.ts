@@ -292,11 +292,27 @@ export function typeSize(s: ProjectSnapshot, d: { length: number; width: number;
 }
 
 // ── 스토리보드 (IA 4.4 · N4.4c): 장면 더하기 · 복제 · 지우기 · 길이 · 장면마다 기본 설정. 글자 · 음원은 장면을 따라 옮긴다 (지우지 않는다)
+/** 사람이 직접 넣은 자막 */
+const handCaption = (c: Clip) => c.text?.binding === 'custom';
+/**
+ * 직접 넣은 자막은 원래 표시 시간을 지킨다. 같은 줄의 앞뒤 클립을 덮지 않게 시작을 밀거나 당기고, 그래도 자리가 모자랄 때만 줄인다.
+ * row = 한 줄의 (옮긴 클립, 원래 길이) — 자막이 아닌 클립은 움직이지 않는다
+ */
+function keepCaptions(row: { clip: Clip; was: number }[], total: number): Clip[] {
+  const x = row.map(({ clip, was }) => ({ clip, fixed: !handCaption(clip), a: clip.startFrame, d: handCaption(clip) ? Math.min(was, total) : clip.durationFrames }));
+  const endOf = (i: number) => (i < 0 ? 0 : x[i]!.a + x[i]!.d);
+  x.forEach((c, i) => { if (!c.fixed) c.a = Math.max(c.a, endOf(i - 1)); }); // 앞에서 밀고
+  for (let i = x.length - 1; i >= 0; i--) if (!x[i]!.fixed) x[i]!.a = Math.max(0, Math.min(x[i]!.a, (x[i + 1]?.a ?? total) - x[i]!.d)); // 뒤에서 당기고
+  x.forEach((c, i) => { if (!c.fixed) { c.a = Math.max(c.a, endOf(i - 1)); c.d = Math.max(1, Math.min(c.d, (x[i + 1]?.a ?? total) - c.a)); } }); // 모자라면 줄인다
+  return x.map(({ clip, fixed, a, d }) => (fixed ? clip : resized(clip, a, d)));
+}
+const resized = (c: Clip, startFrame: number, d: number): Clip => withResizedKeys(c, { ...c, startFrame, durationFrames: d, outFrame: c.inFrame + d, fadeInFrames: Math.min(c.fadeInFrames, d), fadeOutFrames: Math.min(c.fadeOutFrames, d) });
 /**
  * 장면이 바뀐 뒤(더하기 · 지우기 · 길이) 클립을 장면에 붙여 옮긴다: 장면 안의 자리는 같은 비율로, 지운 장면에 있던 클립은 그다음 장면 앞으로
- * (같은 줄에서 겹치면 다른 줄로). 끝까지 가던 음원은 새 끝까지
+ * (같은 줄에서 겹치면 다른 줄로). 끝까지 가던 음원은 새 끝까지.
+ * keepLengths(조립 속도를 바꿀 때): 끝까지 가지 않는 음원(효과음 · 내레이션)은 길이를 두고 시작만 옮기고, 직접 넣은 자막은 표시 시간이 줄지 않는다
  */
-export function retimeClips(prev: ProjectSnapshot, next: ProjectSnapshot): ProjectSnapshot {
+export function retimeClips(prev: ProjectSnapshot, next: ProjectSnapshot, o: { keepLengths?: boolean } = {}): ProjectSnapshot {
   const old = sortedScenes(prev.scenes); const now = new Map(next.scenes.map((x) => [x.id, x]));
   const total = next.durationFrames;
   const gone = (i: number) => { for (let k = i + 1; k < old.length; k++) { const n = now.get(old[k]!.id); if (n) return n.startFrame; } return total; };
@@ -312,10 +328,18 @@ export function retimeClips(prev: ProjectSnapshot, next: ProjectSnapshot): Proje
   for (const t of prev.tracks) for (const c of t.clips) {
     const end = c.startFrame + c.durationFrames;
     let a = map(c.startFrame, false); let b = t.type === 'audio' && end >= prev.durationFrames ? total : map(end, true);
+    if (o.keepLengths && t.type === 'audio' && end < prev.durationFrames) { const d = Math.min(c.durationFrames, total); a = Math.max(0, Math.min(a, total - d)); b = a + d; }
     if (b - a < 1) { const d = Math.min(c.durationFrames, total); a = Math.max(0, Math.min(a, total - d)); b = a + d; }
     a = Math.min(a, total - 1); b = Math.max(a + 1, Math.min(b, total));
-    const d = b - a;
-    moved.push({ trackId: t.id, clip: withResizedKeys(c, { ...c, startFrame: a, durationFrames: d, outFrame: c.inFrame + d, fadeInFrames: Math.min(c.fadeInFrames, d), fadeOutFrames: Math.min(c.fadeOutFrames, d) }) });
+    moved.push({ trackId: t.id, clip: resized(c, a, b - a) });
+  }
+  if (o.keepLengths) {
+    const was = new Map(prev.tracks.flatMap((t) => t.clips.map((c) => [c.id, c.durationFrames] as const)));
+    for (const t of prev.tracks) {
+      const mine = moved.filter((m) => m.trackId === t.id).sort((x, y) => x.clip.startFrame - y.clip.startFrame);
+      if (!mine.some((m) => handCaption(m.clip))) continue;
+      keepCaptions(mine.map((m) => ({ clip: m.clip, was: was.get(m.clip.id)! })), total).forEach((clip, i) => { mine[i]!.clip = clip; });
+    }
   }
   // 같은 줄에서 겹치면: 들어갈 수 있는 같은 종류의 줄, 없으면 새 줄 (먼저 시작한 클립이 제자리)
   let tracks: Track[] = prev.tracks.map((t) => ({ ...t, clips: [] }));
