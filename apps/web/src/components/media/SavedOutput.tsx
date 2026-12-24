@@ -30,22 +30,24 @@ export const spaceLine = (t: T, s: OutputSpace) => t('{left} of {total} left in 
  *  saver: 바깥에서 쓰는 보관 상태 (결과 화면의 "작품에 쓰기"가 보관 단추를 갖는다 — 그때 여기서는 보관 단추 · 오류를 빼고 어디 있는지 · 지우기 · 공간만) */
 type Props = { jobId: string; blob: Blob | null; name: string; saved: SavedOutput | null; space: OutputSpace; onChanged?: () => void; saver?: OutputSaver };
 
-/** "Save to my account" 한 번: 올리는 진행(%) · 실패 문구 · 다시 하기. 결과 화면에서는 보관 칸과 "작품에 쓰기"가 같은 것을 본다 */
-export type OutputSaver = { pct: number | null; error: string | null; save: () => Promise<void> };
+/** "Save to my account" 한 번: 올리는 진행(%) · 실패 문구 · 다시 하기. 결과 화면에서는 보관 칸과 "작품에 쓰기"가 같은 것을 본다.
+ *  save는 올린(또는 이미 있던) 사본을 돌려준다 — 실패하면 null (이유는 error) */
+export type OutputSaver = { pct: number | null; error: string | null; save: () => Promise<SavedOutput | null> };
 export function useSaveOutput(jobId: string, blob: Blob | null, name: string, onChanged?: () => void): OutputSaver {
   const t = useT(); const router = useRouter(); const changed = onChanged ?? router.refresh; const { toast } = useToast();
   const [pct, setPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
-  const save = async () => {
-    if (!blob || busy.current) return;
+  const save = async (): Promise<SavedOutput | null> => {
+    if (!blob || busy.current) return null;
     busy.current = true; setError(null); setPct(0);
     try {
       const form = new FormData(); form.append('file', new File([blob], name, { type: blob.type }));
       const r = await rpcUpload<SaveResult>('media-outputs', 'saveOutput', [jobId, form], (f) => setPct(Math.round(f * 100)));
-      if ('error' in r) { setError(t(r.error, r.params)); return; }
+      if ('error' in r) { setError(t(r.error, r.params)); return null; }
       toast({ title: t('Saved to your account'), tone: 'success' }); changed();
-    } catch (e) { setError(t((e as Error).message)); }
+      return r.output;
+    } catch (e) { setError(t((e as Error).message)); return null; }
     finally { busy.current = false; setPct(null); }
   };
   return { pct, error, save };

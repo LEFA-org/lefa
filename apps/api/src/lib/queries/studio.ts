@@ -6,6 +6,7 @@ import { previewRebase } from '@lefa/pipeline';
 import type { MediaDerivation, RevisionUnmatched } from '@lefa/db';
 import type { SavedCamera } from '../camera';
 import type { CropRect, Rotation } from '../media-derive-config';
+import { isUuid } from '../analytics-events';
 import { db } from '../db';
 import { exists, mediaUrl, storagePath } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
@@ -300,6 +301,13 @@ export async function projectsForPosts(ownerId: string) {
     from projects pr where pr.owner_id = ${ownerId} and ${studioWork()} order by pr.updated_at desc`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: r.cover ? mediaUrl(r.cover as string) : null,
     versions: r.versions as { id: string; number: number; label: string; partCount: number | null; isCurrent: boolean }[], has3d: !!r.current_revision_id }));
+}
+
+/** 새 글에 미리 붙일 내 media (Media Lab 결과로 글쓰기): 내 것 · 이미지 · 영상만, 아니면 null (남의 것 · 없는 것 · 음원 · 문서) */
+export async function ownMediaForPost(ownerId: string, id: unknown) {
+  if (!isUuid(id)) return null; // uuid 모양이 아닌 값은 DB에 넣지 않는다 (uuid 열이라 500이 난다)
+  const [r] = await db.execute(sql`select ${mediaJson(sql`x.id`)} as m from media x where x.id = ${id} and x.owner_id = ${ownerId} and x.kind in ('image', 'render', 'video')`) as unknown as Row[];
+  return toMedia(r?.m as Parameters<typeof toMedia>[0]);
 }
 
 export async function postForEdit(authorId: string, id: string) {
