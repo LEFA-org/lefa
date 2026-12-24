@@ -53,7 +53,7 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   const sec = (s: number) => Math.max(1, Math.round(s * fps));
   const { fI, fB, pI, rI, pB } = guidedTiming(fps);
   const { compOf, windows, groupOfIdx, tailFrames, turnOf } = stage;
-  let hold = turnOf ? sec(B.zoneMinSeconds) : 0; // 구역마다 첫 출발 ~ 마지막 도착의 가장 짧은 프레임 (길이가 안 되면 0)
+  let hold = turnOf ? sec(B.zoneMinSeconds) : 0; // 구역마다 첫 출발 ~ 마지막 도착의 가장 짧은 프레임 (길이가 안 되면 들어가는 만큼)
   const wb = worldBoxesOf(model);
   const pos = new Map<number, number>(); seq.forEach((p, i) => pos.set(p.idx, i)); // 부품 칸 → 순서
   const W = o.frames - tailFrames; // 마지막 부품이 놓이는 프레임 ≤ W − 1
@@ -171,7 +171,13 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   };
   if (lay.last > cap) {
     compressed = true; squeeze();
-    if (lay.last > cap && hold) { hold = 0; sI = sB = 1; lay = layout(built.segs, sI, sB); if (lay.last > cap) squeeze(); } // 구역마다의 가장 짧은 시간까지 지키면 들어가지 않는 길이
+    // 구역마다의 가장 짧은 시간까지 지키면 들어가지 않는 길이: 0으로 만들지 않고 들어가는 가장 큰 값을 찾는다 (이진 탐색)
+    if (lay.last > cap && hold) {
+      const fits = (h: number) => { hold = h; sI = sB = 1; lay = layout(built.segs, sI, sB); if (lay.last > cap) squeeze(); return lay.last <= cap; };
+      let lo = 0, hi = hold - 1;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fits(mid)) lo = mid; else hi = mid - 1; }
+      fits(lo);
+    }
   } else if (!o.compact) { const s = Math.min(B.stretch, lay.varI + lay.varB > 0 ? (cap - lay.fixed) / (lay.varI + lay.varB) : 1); if (s > 1) { sI = s; sB = s; lay = layout(built.segs, sI, sB); } }
   // 길이를 사람이 정했는데(Target) 위의 늘이기(stretch)로도 남으면, 남는 시간을 구간 사이에 고르게 넣는다 — 일찍 끝나 멈춘 그림이 남지 않게
   if (o.target && built.segs.length > 1) {

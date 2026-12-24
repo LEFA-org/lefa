@@ -259,6 +259,14 @@ describe('guided: 구역 카메라 (구역 하나 = 구도 하나)', () => {
       const ids = s.tracks.flatMap((t) => t.targetIds); expect(new Set(ids).size).toBe(ids.length); // 부품마다 한 번만 움직인다
     });
   }
+  // 구역 최소 시간(zoneMinSeconds)을 다 못 주는 길이: 통째로 끄지 않고 들어가는 만큼 지키며, 구도 수는 실제 회전 시간(다른 물체 최대 2초)으로 정한다
+  it('짧은 길이에서도 구역마다의 가장 짧은 시간이 들어가는 만큼 남는다', () => {
+    for (const [seconds, least] of [[20, 1.2], [30, 2]] as const) {
+      const s = buildSequence('guided', { ...input(ginger(), seconds), target: true });
+      expect(Math.min(...s.zones!.map((z) => z.endFrame - z.startFrame)) / FPS, `${seconds}s`).toBeGreaterThanOrEqual(least);
+      expect(s.lastArrival).toBeLessThan(seconds * FPS);
+    }
+  });
   it('구역이 하나인 모델은 zones가 없다', () => {
     for (const m of [car(), grid(10, { footprint: 2 })]) expect(buildSequence('guided', input(m, 30)).zones).toBeUndefined();
   });

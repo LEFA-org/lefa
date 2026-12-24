@@ -32,9 +32,12 @@ function zoneComps(o: SequenceInput, order: GuidedOrder, table: AssemblyZones, e
   const comps: Comp[] = [];
   turnOf.forEach((z, i) => { const last = comps[comps.length - 1]; if (last && last.zones![0] === z) last.hi = i + 1; else comps.push({ lo: i, hi: i + 1, box: o.model.bounds, est: 0, zones: [z] }); });
   for (const c of comps) c.est = estCost(c.lo, c.hi);
-  const window = Math.round((G.camera.zone.holdBeforeSeconds + G.camera.turnSeconds.max + G.camera.settleAfterSeconds) * o.fps);
-  const fit = Math.max(1, Math.floor((W0 + window) / (Math.round(G.beat.zoneMinSeconds * o.fps) + window)));
-  while (comps.length > fit) {
+  const Z = G.camera.zone; const fr = (s: number) => Math.round(s * o.fps);
+  /** 앞 구도에서 넘어가는 회전 박자의 가장 긴 프레임 — 다른 물체면 멀리 돌아서 더 길다 */
+  const windowInto = (a: Comp, b: Comp) => fr(Z.holdBeforeSeconds) + fr(sameObject(table, a, b) ? G.camera.turnSeconds.max : Z.farTurn.maxSeconds) + fr(G.camera.settleAfterSeconds);
+  /** 지금의 구도 수로 구도마다 가장 짧은 시간과 회전 박자를 다 주는 데 드는 프레임 */
+  const need = () => comps.reduce((sum, c, i) => sum + fr(G.beat.zoneMinSeconds) + (i ? windowInto(comps[i - 1]!, c) : 0), 0);
+  while (comps.length > 1 && need() > W0) {
     let at = 0, best = Infinity;
     for (let i = 0; i + 1 < comps.length; i++) { const v = (sameObject(table, comps[i]!, comps[i + 1]!) ? 0 : 1e9) + comps[i]!.est + comps[i + 1]!.est; if (v < best) { best = v; at = i; } }
     const a = comps[at]!, b = comps[at + 1]!;
