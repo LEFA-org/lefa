@@ -1,8 +1,9 @@
-// 조립 비교 페이지 (S0): 모델 × 조립 템플릿 격자의 품질 지표(설계서 6.1 M1~M12)와 컨택트 시트를 ~/Downloads/LEFA-조립-비교/index.html 한 장에 만든다.
+// 조립 비교 페이지 (S0): 모델 × 조립 템플릿 격자의 품질 지표(M1~M12 · M15~M17)와 컨택트 시트를 ~/Downloads/LEFA-조립-비교/index.html 한 장에 만든다.
 // 지표는 evaluate()가 내는 프레임만 읽는 순수 함수(apps/api/src/lib/media-scene/assembly-metrics)가 잰다 — 미리보기 · 내보내기와 같은 값이다. 동작을 바꾸지 않는 개발 도구다.
 //   pnpm -s assembly:compare [--aspect 9:16|16:9] [--tag baseline] [--against <이전 tag>] [--out ~/Downloads/LEFA-조립-비교] [--templates a,b,…] [--models car,cube,ginger,ginger-nosteps]
 //        (--templates에 guided를 넣으면 템플릿이 아니라 조립 시퀀스 Guided를 직접 부른다 — Exploded Assembly 장면 틀의 조립 장면만 Guided로 바꾼다)
 //        [--package 이름=<패키지 폴더>]… (litor-pack 출력: manifest.json · parts.json · model.glb — 실제 모델을 더한다) [--frames 8] [--no-render] [--video [--video-step 2]]
+//        [--zones <파일.json>] (모델 이름 → 인스턴스 칸마다 구역 번호 배열, -1 = 없음. 있으면 M16 · M17을 재고 구역 띠를 그린다 — 없으면 "해당 없음")
 // 컨택트 시트 · 영상은 실제 GPU(ANGLE Metal, E2E_GPU=1과 같은 새 헤드리스)로 뷰어를 그린다. 그릴 수 있는 모델 = GLB가 있는 것 (--package, 그리고 litor-pack이 있으면 Gingerbread House 샘플).
 // 기본 모델 넷은 테스트 fixture(apps/api/test/media-seq-fixtures): car 61(상자 없음) · cube 178(합성) · ginger 1461(단계 · 서브모델) · ginger-nosteps 1461(단계 없음)
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -15,7 +16,7 @@ import { parsePackageFile } from '../packages/model-package/src';
 import { buildProjectFromTemplate, evaluate, glbJsonEnd, lastApproachStats, modelInfoOf, partBoxesFromGlb, sceneFrameView, type ModelInfo, type ProjectSnapshot } from '../apps/api/src/lib/media-scene';
 import { guidedNaturalFrames } from '../apps/api/src/lib/media-scene/assembly-sequence';
 import { heroEndView, setSnapshotSceneSequence } from '../apps/api/src/lib/media-scene/scene-sequence';
-import { collectSeries, measureSeries, partLives, type AssemblyReport, type MetricResult } from '../apps/api/src/lib/media-scene/assembly-metrics';
+import { collectSeries, measureSeries, partLives, zoneSpans, type AssemblyReport, type MetricResult, type ZoneOf } from '../apps/api/src/lib/media-scene/assembly-metrics';
 import { big, car, cube, ginger } from '../apps/api/test/media-seq-fixtures';
 
 const args = process.argv.slice(2);
@@ -64,8 +65,15 @@ for (const [name, label, mk, source] of fixtures) {
 for (const p of all('--package')) { const [name, d] = p.split('='); const { model, ids } = fromPackage(resolve(d!)); entries.push({ name: name!, label: `${name} (${model.instances.length} parts, package)`, model, source: 'package', pack: { dir: resolve(d!), ids } }); }
 if (!entries.length) { console.error('no models'); process.exit(1); }
 
+// ── 구역표 ──
+// 구역을 쓰는 것은 guided뿐이라 나머지 템플릿은 null("해당 없음"). 구역 함수(assemblyZones)가 생기면 여기서 부른다 — 지금은 --zones 파일만
+const zoneFile = arg('--zones');
+const zoneTables = zoneFile ? (JSON.parse(readFileSync(resolve(zoneFile), 'utf8')) as Record<string, number[]>) : {};
+const zonesFor = (e: Entry, slug: string): ZoneOf | null => (slug === 'guided' ? zoneTables[e.name] ?? null : null);
+
 // ── 측정 ──
-type Cell = { model: string; template: string; durationFrames: number; report: AssemblyReport; coldPlanMs: number; boxTests: number; seriesMs: number; assembled: number; sheet?: string; video?: string };
+type Band = { from: number; to: number; rows: { zone: number; spans: [number, number][] }[] };
+type Cell = { model: string; template: string; durationFrames: number; report: AssemblyReport; coldPlanMs: number; boxTests: number; seriesMs: number; assembled: number; sheet?: string; video?: string; band?: Band };
 const hasSteps = (m: ModelInfo) => m.instances.some((i) => (i.step ?? 0) > 0);
 const templateSnap = (slug: string, m: ModelInfo, seconds?: number): ProjectSnapshot => buildProjectFromTemplate(slug as never, { aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}) } as never).snapshot;
 /** Guided: Exploded Assembly의 Hook · Reveal 사이 조립 장면을 Guided의 자연스러운 길이로 맞추고 시퀀스를 Guided로 바꾼다 */
@@ -81,8 +89,10 @@ for (const e of entries) for (const slug of SLUGS) {
   const snap = buildFor(slug, e.model); snaps.set(`${e.name}|${slug}`, snap);
   const firstAsm = snap.scenes.filter((s) => s.kind === 'model' && s.animationTracks.some((a) => a.kind === 'assemble' && !a.unplaced)).sort((a, b) => a.startFrame - b.startFrame)[0];
   const t0 = performance.now(); if (firstAsm) evaluate(snap, firstAsm.startFrame + 1, { models: { m: e.model } }); const coldPlanMs = performance.now() - t0; const boxTests = lastApproachStats().boxTests;
-  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const report = measureSeries(series);
-  cells.push({ model: e.name, template: slug, durationFrames: snap.durationFrames, report, coldPlanMs, boxTests, seriesMs, assembled: partLives(series).length });
+  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const zoneOf = zonesFor(e, slug); const report = measureSeries(series, { zoneOf });
+  const asmScenes = series.scenes.filter((s) => s.assembly); const lives = partLives(series);
+  const band = zoneOf && asmScenes.length && zoneOf.length === e.model.instances.length ? { from: Math.min(...asmScenes.map((s) => s.start)), to: Math.max(...asmScenes.map((s) => s.start + s.length)), rows: zoneSpans(series, zoneOf, lives) } : undefined;
+  cells.push({ model: e.name, template: slug, durationFrames: snap.durationFrames, report, coldPlanMs, boxTests, seriesMs, assembled: lives.length, ...(band ? { band } : {}) });
   process.stderr.write(`measured ${e.name} × ${slug}: pass ${report.passed} fail ${report.failed} n/a ${report.unmeasured}\n`);
 }
 
@@ -153,7 +163,7 @@ const prev = against && existsSync(join(out, `results-${against}-${aspect.replac
 writeFileSync(join(out, `results-${tag}-${aspect.replace(':', 'x')}.json`), JSON.stringify({ ...meta, cells }, null, 1));
 if (against && !prev) notes.push(`--against ${against}: results-${against}-${aspect.replace(':', 'x')}.json not found.`);
 
-const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12'];
+const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17'];
 const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 /** 표 칸에 쓰는 한 줄 수치 */
 function headline(m: MetricResult): string {
@@ -162,14 +172,23 @@ function headline(m: MetricResult): string {
     case 'M1': return `${v.hitParts}/${v.moved}`; case 'M2': return pct(v.inPlaceFrac!); case 'M3': return `${pct(v.tooShortFrac!, 0)} · ${v.medianFrames}f`; case 'M4': return pct(v.unsupportedFrac!);
     case 'M5': return pct(v.offFrac!, 0); case 'M6': return `${v.startLiftKnown ? `${v.startLiftMm!.toFixed(1)}mm` : '–'} · ${v.endResidual}`; case 'M7': return `${v.fadeParts} · ${v.maxHighlight!.toFixed(2)}`;
     case 'M8': return `${v.maxSpeedDegPerS!.toFixed(0)}°/s`; case 'M9': return `${v.maxNew}`; case 'M10': return v.samples ? pct(v.inFrame!, 0) : '–'; case 'M11': return `${v.events}`; case 'M12': return `${v.idleS!.toFixed(2)}s`;
+    case 'M15': return `${pct(v.multiFrac!)} · ${pct(v.jumpFrac!)}`; case 'M16': return `${pct(v.mixedFrac!)} · ${pct(v.outsideFrac!)} · ${v.minSwitchGapS === undefined ? '–' : `${v.minSwitchGapS.toFixed(1)}s`}`; case 'M17': return `${v.minSeconds!.toFixed(1)}s · ${pct(v.minInFrame!, 0)}`;
     default: return '';
   }
 }
-const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle' };
-const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle' };
+const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle', M15: 'Two or more places at once · far jumps', M16: 'Two zones in flight · out of turn · closest switches', M17: 'Shortest zone · worst zone in frame' };
+const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle', M15: 'Spots', M16: 'Zone switch', M17: 'Zone shown' };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cls = (m: MetricResult) => (m.pass === null ? 'na' : m.pass ? 'ok' : 'bad');
 const prevOf = (c: Cell, id: string) => prev?.cells.find((x) => x.model === c.model && x.template === c.template)?.report.metrics.find((m) => m.id === id);
+
+/** 구역 띠: 조립 구간의 시간축에 구역마다 한 줄, 그 구역 부품이 나는 동안 색 막대 */
+function zoneBand(c: Cell): string {
+  const b = c.band; if (!b) return '<p class="meta">Zone band: not applicable (no zone table)</p>';
+  const w = b.to - b.from, h = 8;
+  const bars = b.rows.map((r, i) => r.spans.map(([a, z]) => `<rect x="${a - b.from}" y="${i * h + 1}" width="${z - a + 1}" height="${h - 2}" fill="hsl(${(r.zone * 137) % 360} 60% 50%)"><title>zone ${r.zone + 1}: ${(a / 30).toFixed(1)}s – ${(z / 30).toFixed(1)}s</title></rect>`).join('')).join('');
+  return `<svg class="band" role="img" aria-label="Zone band: ${b.rows.length} zones over ${(w / 30).toFixed(0)} seconds" viewBox="0 0 ${w} ${b.rows.length * h}" height="${b.rows.length * h}" preserveAspectRatio="none">${bars}</svg>`;
+}
 
 let rows = ''; for (const e of entries) for (const slug of SLUGS) {
   const c = cells.find((x) => x.model === e.name && x.template === slug)!;
@@ -182,6 +201,7 @@ let detail = ''; for (const e of entries) {
     detail += `<article id="${esc(e.name)}-${esc(slug)}"><h3>${esc(NAMES[slug] ?? slug)} <small>${(c.durationFrames / 30).toFixed(0)}s · ${c.assembled} parts assembled · plan ${c.coldPlanMs.toFixed(0)}ms · ${c.boxTests.toLocaleString('en-US')} box tests · measured in ${c.seriesMs.toFixed(0)}ms</small></h3>`;
     if (c.video) detail += `<video src="${esc(c.video)}" controls loop muted playsinline preload="none"${c.sheet ? ` poster="${esc(c.sheet)}"` : ''}></video>`;
     if (c.sheet) detail += `<img class="sheet" src="${esc(c.sheet)}" alt="Contact sheet: ${esc(e.name)} ${esc(slug)}" loading="lazy">`;
+    detail += zoneBand(c);
     detail += `<details><summary>${c.report.passed} pass · ${c.report.failed} fail · ${c.report.unmeasured} not measurable</summary><ul>${c.report.metrics.map((m) => `<li class="${cls(m)}"><b>${m.id} ${esc(m.name)}</b> ${esc(m.summary)}</li>`).join('')}</ul></details></article>`;
   }
   detail += '</section>';
@@ -193,7 +213,7 @@ const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
 body{margin:0;padding:24px;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg)}h1{font-size:20px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 4px}h3{font-size:14px;margin:16px 0 6px}h3 small,.meta,small{color:var(--mute);font-weight:400}
 table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right;vertical-align:top}thead th{position:sticky;top:0;background:var(--bg);text-align:right;font-weight:600}
 th[scope=row]{text-align:left;font-weight:500;white-space:nowrap}th[scope=row] span{display:block;color:var(--mute);font-weight:400}td small{display:block}td.bad{background:var(--warn-bg);color:var(--warn);font-weight:600}td.na{color:var(--mute)}a{color:inherit}
-.wrap{overflow-x:auto}img.sheet,video{max-width:100%;border:1px solid var(--line);border-radius:4px;display:block;margin:4px 0}video{max-height:420px}ul{margin:6px 0;padding-left:18px}li.bad{color:var(--warn)}li.na{color:var(--mute)}.note{border-left:3px solid var(--warn);padding:2px 10px;margin:8px 0}
+.wrap{overflow-x:auto}img.sheet,video{max-width:100%;border:1px solid var(--line);border-radius:4px;display:block;margin:4px 0}video{max-height:420px}svg.band{display:block;width:100%;margin:4px 0;border:1px solid var(--line);border-radius:4px}ul{margin:6px 0;padding-left:18px}li.bad{color:var(--warn)}li.na{color:var(--mute)}.note{border-left:3px solid var(--warn);padding:2px 10px;margin:8px 0}
 </style>
 <h1>Assembly quality · ${esc(tag)}</h1>
 <p class="meta">${esc(aspect)} · 30 fps · main ${esc(commit)} · ${esc(meta.generated.slice(0, 16).replace('T', ' '))}Z · limits are TBD placeholders (apps/api/src/lib/media-assembly-metrics-config.ts). Highlighted = over the limit. Hover a cell for details.</p>
