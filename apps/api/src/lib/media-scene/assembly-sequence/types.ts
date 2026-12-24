@@ -2,7 +2,7 @@
 // 새 모듈(Directional · Layer · Wave · Floating · Submodel …)은 이 파일의 타입만 맞추면 되고, 템플릿은 buildSequence(kind, input)만 부른다 (모듈 파일을 직접 가져오지 않는다).
 import type { CasSpotlightLevel } from '../../media-cinematic-assembly-config';
 import type { ModelInfo } from '../evaluate';
-import type { AnimationDirection, AnimationTrack, Bounds, CameraShot, MotionCurve } from '../schema';
+import type { AnimationDirection, AnimationTrack, Bounds, CameraShot, MediaAspect, MotionCurve } from '../schema';
 
 /** 순서의 출처: build-step = 실제 조립 단계 · submodel · spatial = 추정 (검증된 순서가 아니다) */
 export type SequenceSource = 'build-step' | 'submodel' | 'spatial';
@@ -66,6 +66,8 @@ export type SequenceInput = {
   target?: boolean;
   /** 덩어리 붙이기 (Guided — 큰 서브 조립을 옆에서 만들어 붙인다). 없으면 GUIDED_CONFIG.lump.enabled. 속도 상한을 재는 쪽과 검증이 끈다 */
   sideBuild?: boolean;
+  /** 화면 비율 (Spread만 읽는다 — 가로 화면이면 펼친 자리를 모델 옆에, 아니면 앞에 둔다). 없으면 세로로 본다 */
+  aspect?: MediaAspect;
   /** 공통 설정 (buildSequence가 spec에 맞게 걸러 모듈에 넘긴다) */
   settings?: SequenceSettings;
   /** settings.targets를 풀어 낸 인스턴스 id (buildSequence가 채운다 — 모듈은 이 목록의 부품만 움직인다). 없으면 모델 전체 */

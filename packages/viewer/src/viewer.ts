@@ -41,7 +41,7 @@ export type InstanceState = { offset: Vec3; rotation: [number, number, number, n
 export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number; look?: HighlightLookName; strength?: number };
 /** Media Lab v2 한 프레임 (media-scene evaluate의 SceneFrame에서): 카메라 · 빛 · 부품 상태 · 강조. 미리보기와 내보내기가 같은 함수로 그린다 */
 export type SceneFrameView = {
-  camera: CameraState & { near: number; far: number };
+  camera: CameraState & { near: number; far: number; /** true = 이 프레임은 모델보다 훨씬 넓은 자리를 담는다 (조립 "퍼져서 모이기"의 바닥에 펼친 부품): 모델 크기로 정한 거리 한도를 걸지 않는다 */ wide?: boolean };
   lights: LightRig | null;
   instances: Record<string, InstanceState> | null;
   highlight: SceneHighlight | null;
@@ -335,7 +335,7 @@ export class ModelViewer {
     this.autoHome = this.home; this.bounds = new Box3(new Vector3(...b.min), new Vector3(...b.max));
     this.lights.fit(c, size / 2);
     this.placeFloor(b.min[1], c, size);
-    this.controls.maxDistance = size * 6; this.controls.minDistance = size / 60;
+    this.orbitMax = size * 6; this.controls.maxDistance = this.orbitMax; this.controls.minDistance = size / 60;
     this.setCamera(this.home);
   }
 
@@ -441,7 +441,10 @@ export class ModelViewer {
     if (m) { m.opacity = look.opacity; m.color.set(look.color); }
   }
   /** Media Lab v2 한 프레임: 카메라(보이는 거리 포함) · 빛 · 부품 상태 · 강조. 편집기 미리보기와 내보내기가 이것 하나로 그린다 */
+  /** 손으로 돌릴 때의 가장 먼 거리 (모델 크기 기준). 장면 프레임이 wide면 그 프레임 동안만 푼다 */
+  private orbitMax = Infinity;
   showSceneFrame(f: SceneFrameView) {
+    this.controls.maxDistance = f.camera.wide ? Infinity : this.orbitMax;
     this.setCamera({ position: f.camera.position, target: f.camera.target, fov: f.camera.fov });
     this.camera.near = f.camera.near; this.camera.far = f.camera.far; this.camera.updateProjectionMatrix();
     this.rigNow = f.lights; this.lights.apply(f.lights); this.setFloorLook(f.lights?.floor ?? FLOOR_DEFAULT);

@@ -13,6 +13,7 @@ import { layerPlan } from './layer';
 import { reverseSequence } from './reverse';
 import { sanitizeSettings, withTrackSettings } from './settings';
 import { sequentialPlan } from './sequential';
+import { spreadPlan } from './spread';
 import { submodelPlan } from './submodel';
 import { wavePlan } from './wave';
 import type { AssemblySequence, SequenceInput, SequenceModule, SequenceSettings, SequenceSpec } from './types';
@@ -25,6 +26,8 @@ export { sanitizeSettings, snapCurve } from './settings';
 export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
 export { floatingPlan } from './floating';
 export { guidedPlan, guidedNaturalFrames } from './guided';
+export { spreadPlan, spreadNaturalFrames, spreadBags } from './spread';
+export { tableLayout, tablePath, tableVia, tableSideOf, type TableLayout, type TableSpec } from './table-layout';
 export { guidedOrder, supportGraph } from './guided-order';
 export { insertAxes, studAxis, seatRemaining } from './seat';
 export { submodelPlan } from './submodel';
@@ -112,6 +115,12 @@ const GUIDED_SPEC: SequenceSpec = {
   startChoices: [], directionChoices: [], hidden: true, // 조립 재설계가 켜진 조립 화면에서만 선택 상자에 나온다 (listSequences({ guided: true }) — scene-sequence의 sequenceChoices)
 };
 
+const SPREAD_SPEC: SequenceSpec = {
+  kind: 'spread', label: 'Spread and gather', description: 'Every part is laid out on the floor, then built up beside it.',
+  supports: ['speed'], ranges: { speed: COMMON.speed },
+  startChoices: [], directionChoices: [], hidden: true, // "조립" 템플릿의 스타일(퍼져서 모이기)이 고른다 — 선택 상자에는 나오지 않는다
+};
+
 export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   sequential: { spec: SEQUENTIAL_SPEC, build: buildSequential },
   exploded: { spec: EXPLODED_SPEC, build: explodedPlan },
@@ -121,8 +130,9 @@ export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   floating: { spec: FLOATING_SPEC, build: floatingPlan },
   submodel: { spec: SUBMODEL_SPEC, build: (o) => submodelPlan(o, buildSequential) },
   guided: { spec: GUIDED_SPEC, build: guidedPlan },
+  spread: { spec: SPREAD_SPEC, build: spreadPlan },
 };
-export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave' | 'floating' | 'submodel' | 'guided';
+export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave' | 'floating' | 'submodel' | 'guided' | 'spread';
 export const SEQUENCE_KINDS = Object.keys(SEQUENCE_MODULES) as SequenceKind[];
 export const isSequenceKind = (k: unknown): k is SequenceKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SEQUENCE_MODULES, k);
 /** 화면용: 등록된 모듈의 종류 · 라벨 · 읽는 설정 · 범위 (등록 순서). hidden 모듈은 빠진다 — guided를 켜면 guided만 더 넣는다 */

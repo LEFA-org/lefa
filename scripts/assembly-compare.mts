@@ -85,7 +85,8 @@ const zonesFor = (e: Entry, snap: ProjectSnapshot): ZoneOf | null => {
 type Band = { from: number; to: number; rows: { zone: number; spans: [number, number][] }[] };
 type Cell = { model: string; template: string; durationFrames: number; report: AssemblyReport; coldPlanMs: number; boxTests: number; seriesMs: number; assembled: number; sheet?: string; video?: string; band?: Band };
 const hasSteps = (m: ModelInfo) => m.instances.some((i) => (i.step ?? 0) > 0);
-const templateSnap = (slug: string, m: ModelInfo, seconds?: number): ProjectSnapshot => buildProjectFromTemplate(slug as never, { aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}) } as never).snapshot;
+/** slug 뒤에 ':스타일'을 붙이면 그 조립 스타일로 (assembly:exploded = "조립" 템플릿의 퍼져서 모이기) */
+const templateSnap = (full: string, m: ModelInfo, seconds?: number): ProjectSnapshot => { const [slug, variant] = full.split(':'); return buildProjectFromTemplate(slug as never, { ...(variant ? { variant } : {}), aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}) } as never).snapshot; };
 /** Guided: Exploded Assembly의 Hook · Reveal 사이 조립 장면을 Guided의 자연스러운 길이로 맞추고 시퀀스를 Guided로 바꾼다 */
 function guidedSnap(m: ModelInfo): ProjectSnapshot {
   const base = templateSnap('exploded-assembly', m); const others = base.scenes.filter((x) => x.id !== 'scene-2').reduce((n, x) => n + x.durationFrames, 0);
@@ -146,13 +147,13 @@ if (renderable.length) {
         const picks = Array.from({ length: sheetFrames }, (_, i) => Math.round(a + ((b - a) * i) / Math.max(1, sheetFrames - 1)));
         const tw = aspect === '9:16' ? 180 : 320, th = aspect === '9:16' ? 320 : 180; const tiles: Buffer[] = [];
         for (const f of picks) { const png = await shot(f); tiles.push(png ? await sharp(png).resize(tw, th).png().toBuffer() : await sharp({ create: { width: tw, height: th, channels: 3, background: '#222' } }).png().toBuffer()); }
-        const file = `${e.name}__${slug}__${aspect.replace(':', 'x')}.png`;
+        const file = `${e.name}__${slug.replace(':', '-')}__${aspect.replace(':', 'x')}.png`;
         await sharp({ create: { width: tw * tiles.length, height: th, channels: 3, background: '#16181c' } }).composite(tiles.map((input, i) => ({ input, left: i * tw, top: 0 }))).png().toFile(join(out, 'sheets', file)); cell.sheet = `sheets/${file}`;
         if (video) {
           if (!spawnSync('ffmpeg', ['-version']).status) {
-            const fdir = join(work, `frames-${e.name}-${slug}`); rmSync(fdir, { recursive: true, force: true }); mkdirSync(fdir, { recursive: true }); let n = 0;
+            const fdir = join(work, `frames-${e.name}-${slug.replace(':', '-')}`); rmSync(fdir, { recursive: true, force: true }); mkdirSync(fdir, { recursive: true }); let n = 0;
             for (let f = a; f <= b; f += videoStep) { const png = await shot(f); if (png) writeFileSync(join(fdir, `f${String(n++).padStart(5, '0')}.png`), png); }
-            const mp4 = `${e.name}__${slug}__${aspect.replace(':', 'x')}.mp4`; mkdirSync(join(out, 'videos'), { recursive: true });
+            const mp4 = `${e.name}__${slug.replace(':', '-')}__${aspect.replace(':', 'x')}.mp4`; mkdirSync(join(out, 'videos'), { recursive: true });
             const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(snap.fps / videoStep), '-i', join(fdir, 'f%05d.png'), '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'videos', mp4)]);
             if (r.status === 0) cell.video = `videos/${mp4}`; else notes.push(`ffmpeg failed for ${e.name} × ${slug}`);
             rmSync(fdir, { recursive: true, force: true });

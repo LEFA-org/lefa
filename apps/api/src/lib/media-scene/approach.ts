@@ -262,6 +262,7 @@ export type ApproachReq = {
   /** 분해 자리를 떠나는 때 (장면 프레임 — WaitingParts.dep와 같은 시계). 있으면 그보다 늦게 떠나는 기다리는 부품도 막는 것으로 본다 */ dep?: number;
   /** true = 분해 자리가 제자리라 움직이지 않는 부품과 겹치는 부품(heldInPlace) — 날아오지 않고 제자리에서 나타난다 */ held?: boolean;
   /** 끼우는 축 후보 (AnimationTrack.insert — 부품 자신의 로컬 축, 앞의 것부터): 있으면 방향 후보가 이 목록뿐이다 (위 · 기울인 위 · 옆 후보를 쓰지 않는다). dir은 axes[0]이다 */ axes?: readonly Vec3[];
+  /** fixed일 때만 (바닥에 펼친 자리 — AssembleStart 'table'): 길이 펼친 자리 → 들어 올린 점(liftPoint) → via → 제자리의 세 구간이다. 값 = 들어 올리는 높이 (제자리에서 본 y 오프셋 — 펼쳐 둔 다른 부품 위) */ lift?: number;
   /** fixed일 때: 분해 자리 → via → 제자리 (via = 제자리에서 본 중간 지점의 오프셋 — 없으면 분해 자리까지 직선) · reach = 다른 길을 찾을 때 마지막 구간 길이의 기본 (mm) */ via?: Vec3; reach?: number;
 };
 /** dir = 쓸 방향, arc = 호의 부푸는 정도에 곱할 비율 (1 = 그대로, 0 = 직선) */
@@ -274,6 +275,8 @@ export type Approach = { dir: Vec3; arc: number; /** 어느 방향도 막혀 날
  * 부품마다 방향 · 호 정도를 고른다. ord: 인스턴스마다 도착 순서 (처음부터 놓인 것 −1, 장면에서 늘 가려진 것 Infinity). 반환은 reqs와 같은 순서 —
  * null = 정한 방향 그대로 (막히지 않았거나, 상자를 모르거나, 예산이 떨어졌다)
  */
+/** 바닥에 펼친 자리에서 오는 길의 들어 올린 점 (제자리에서 본 오프셋): 펼친 자리 e 바로 위, 높이는 via와 lift 가운데 높은 쪽 — 거기서 via까지 옆으로 간 뒤 내려앉는다 */
+export const liftPoint = (e: Vec3, via: Vec3, lift: number): Vec3 => [e[0], Math.max(via[1], lift, e[1]), e[2]];
 /** 분해 자리에서 시작하는 부품: 정한 길(분해 자리 → via → 제자리) 하나를 보고, 막히면 마지막 구간의 방향을 위 → 기울인 위 → 옆으로 바꿔(길이는 reach의 1 · 2 · 4배) 막히지 않는 첫 길을 쓴다. 분해 자리는 그대로다 */
 function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | null {
   if (r.held) return { dir: r.dir, arc: 0, inplace: true as const };
@@ -285,6 +288,7 @@ function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | nul
   const score = (via: Vec3): number => {
     const u = unit(via); const end: Vec3 = [c0[0] + u[0] * seat, c0[1] + u[1] * seat, c0[2] + u[2] * seat];
     const last = sweepOverlap(ctx, r.ord, h, abs(via), end, step);
+    if (r.lift !== undefined) { const p1 = liftPoint(e, via, r.lift); const far = C.grid.cellMm / 2; return last + sweepOverlap(ctx, r.ord, h, abs(p1), abs(via), far) + sweepOverlap(ctx, r.ord, h, abs(e), abs(p1), far); } // 긴 구간은 격자 반 칸마다 (겹친 길이는 상자마다 정확히 센다 — 표본은 지나는 칸을 찾을 뿐이다)
     return via === e || (via[0] === e[0] && via[1] === e[1] && via[2] === e[2]) ? last : last + sweepOverlap(ctx, r.ord, h, abs(e), abs(via), step);
   };
   const first = r.via ?? e; let best = first; let bestScore = score(first);

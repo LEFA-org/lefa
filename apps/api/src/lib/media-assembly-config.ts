@@ -5,7 +5,7 @@
 /** 등록부 · 갤러리 · 점검이 같이 읽는 템플릿 이름 (template-registry와 같아야 한다 — media-tplmerge 테스트가 본다) */
 export const ASM_SLUG = 'assembly' as const;
 
-/** 조립 스타일: guided = 설명서처럼(기본) · exploded = 퍼져서 모이기. 빠르게 감기 · 펼쳐 놓고 조립은 뒤의 조각이 더한다 (이 목록에 값을 더하고 아래 ASM_STYLE_NAMES · DESCS와 레지스트리 한 줄) */
+/** 조립 스타일: guided = 설명서처럼(기본) · exploded = 퍼져서 모이기(바닥에 펼쳐 두고 옆에서 조립 — 2026-12-24 재설계). 빠르게 감기 · 펼쳐 놓고 조립은 뒤의 조각이 더한다 (이 목록에 값을 더하고 아래 ASM_STYLE_NAMES · DESCS와 레지스트리 한 줄) */
 export const ASM_STYLES = ['guided', 'exploded'] as const;
 export type AsmStyle = (typeof ASM_STYLES)[number];
 export const ASM_DEFAULT_STYLE: AsmStyle = 'guided';
@@ -17,7 +17,7 @@ export const asmStyleFrom = (v: unknown): AsmStyle => (isAsmStyle(v) ? v : ASM_D
 export const ASM_STYLE_NAMES: Readonly<Record<AsmStyle, string>> = { guided: 'By the manual', exploded: 'Spread and gather' };
 export const ASM_STYLE_DESCS: Readonly<Record<AsmStyle, string>> = {
   guided: 'One step at a time, the key parts one by one.',
-  exploded: 'Parts float in the air, then gather into place.',
+  exploded: 'Every part is laid out on the floor, then built up beside it.',
 };
 
 /**

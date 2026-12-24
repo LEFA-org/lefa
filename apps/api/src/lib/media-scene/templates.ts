@@ -334,7 +334,7 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
   // 장면은 media-scene/assembly (Hook · Assembly · Reveal) — 길이는 모델이 정한다 (자동 · 목표 · Full Build). 스타일은 direction.motion.variant에 남는다 (기본 "설명서처럼"은 저장하지 않는다)
   {
     slug: ASM_SLUG, name: 'Assembly', tagline: 'Pick how your model comes together.', modelInfo: true, listed: 'asm', checks: { skip: ['rhythm'] },
-    description: 'Opens on a close-up of the finished model, builds it up in the style you pick, and ends on the finished model with your name. Pick how it comes together: by the manual, one step at a time, or spread out in the air and gathered.',
+    description: 'Opens on a close-up of the finished model, builds it up in the style you pick, and ends on the finished model with your name. Pick how it comes together: by the manual, one step at a time, or laid out on the floor and built up beside it.',
     purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: ASM_CONFIG.seconds.card, background: ATPL_CONFIG.background,
     defaults: { variant: ASM_DEFAULT_STYLE }, variants: ASM_STYLES.map((v) => ({ slug: v, name: ASM_STYLE_NAMES[v] })),
     scenes: [

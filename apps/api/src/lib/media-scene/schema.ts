@@ -193,8 +193,13 @@ export type HighlightLook = (typeof HIGHLIGHT_LOOKS)[number];
  */
 export const EXPLODE_MODES = ['layered', 'radial', 'vertical'] as const;
 export type ExplodeMode = (typeof EXPLODE_MODES)[number];
-export const ASSEMBLE_START_KINDS = ['explode'] as const;
-export type AssembleStart = { kind: (typeof ASSEMBLE_START_KINDS)[number]; mode?: ExplodeMode; distance?: number };
+/**
+ * 'table' (2026-12-24 — "퍼져서 모이기" 재설계) = 부품이 모델 옆 바닥에 겹치지 않게 펼쳐져 있다가 차례에 집혀 제자리로 옮겨 간다 (assembly-sequence/table-layout — 자리는 장면의 table 트랙들에서 정해진다: 떠나는 순서 · bag · side).
+ * side = 펼친 자리가 모델의 어느 쪽인가 (0 = +z 앞 · 1 = +x · 2 = −z · 3 = −x) · bag = 묶음(구획) 번호 (0부터 — 먼저 조립하는 묶음이 모델에서 가장 멀다). mode · distance는 쓰지 않는다
+ */
+export const ASSEMBLE_START_KINDS = ['explode', 'table'] as const;
+export const TABLE_BAG_MAX = 63;
+export type AssembleStart = { kind: (typeof ASSEMBLE_START_KINDS)[number]; mode?: ExplodeMode; distance?: number; side?: 0 | 1 | 2 | 3; bag?: number };
 export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
 export type AnimationKind = (typeof ANIMATION_KINDS)[number];
 export const ANIMATION_ORDERS = ['build-step', 'seeded', 'bottom-up'] as const;
@@ -788,6 +793,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
         c.oneOf(`${q}.start.kind`, a.start.kind, ASSEMBLE_START_KINDS);
         if (a.start.mode !== undefined) c.oneOf(`${q}.start.mode`, a.start.mode, EXPLODE_MODES);
         if (a.start.distance !== undefined) c.num(`${q}.start.distance`, a.start.distance, { min: ASEQ_RANGES.distance.min, max: ASEQ_RANGES.distance.max });
+        if (a.start.side !== undefined) c.num(`${q}.start.side`, a.start.side, { min: 0, max: 3, int: true });
+        if (a.start.bag !== undefined) c.num(`${q}.start.bag`, a.start.bag, { min: 0, max: TABLE_BAG_MAX, int: true });
       }
     }
     if (a.reverse !== undefined) { if (a.reverse !== true) c.err(`${q}.reverse`, 'type', 'expected true'); if (a.kind !== 'assemble') c.err(`${q}.reverse`, 'type', 'only an assemble animation can play backwards'); }

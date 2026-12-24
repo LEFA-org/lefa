@@ -1,7 +1,7 @@
 // "조립" 템플릿 (slug assembly — 조립 재설계 S2, 플래그 MEDIA_ASSEMBLY_V1): 장면은 시작(완성 모델의 한 컷) → 조립 → 완성 공개 셋. 조립 스타일(direction.motion.variant)이 조립 엔진을 고른다.
 // 스타일 → 엔진 매핑은 이 파일의 ASSEMBLY_STYLE_ENGINES 한 곳이다:
 //   guided(설명서처럼, 기본) → 사람 조립 규칙 모듈 guided (./assembly-sequence/guided). Auto 길이도 이 모듈의 자연 길이(guidedNaturalFrames)다.
-//   exploded(퍼져서 모이기)   → 기존 Exploded Assembly 장면 엔진 (./exploded-assembly — 그대로, 출력도 같다)
+//   exploded(퍼져서 모이기)   → 바닥에 펼쳐 두고 옆에서 조립하는 엔진 (./assembly-spread — 시퀀스 모듈 spread · AnimationTrack.start 'table')
 // 순수 · 결정적. 숫자는 ../media-assembly-config (TBD).
 import { ASM_CONFIG as C, ASM_DEFAULT_STYLE, ASM_PACE, ASM_SLUG, asmSpeedFrom, type AsmStyle } from '../media-assembly-config';
 import { ATPL_CONFIG } from '../media-assembly-template-config';
@@ -9,7 +9,7 @@ import { ENDING_CONFIG } from '../media-direction-config';
 import { LENGTH_CUSTOM_MAX_SECONDS } from '../media-length-config';
 import { buildSequence, emptySequence, guidedNaturalFrames, orderParts, type AssemblySequence, type SequenceKind } from './assembly-sequence';
 import { camOf, hookScene, revealScene, sweepOf, threeWay, TPL_SCENE_NAMES, type TemplateLength, type ThreeWay } from './assembly-template';
-import { explodedAssemblyScenes } from './exploded-assembly';
+import { spreadEngine } from './assembly-spread';
 import type { ModelInfo } from './evaluate';
 import { dofClose } from './lens';
 import { createAnimationTrack, createScene } from './ops';
@@ -104,24 +104,18 @@ export const sequenceEngine = (kind: SequenceKind): AssemblyEngine => (o) => {
   return { scenes: [hook, assembly, reveal], lengths, sequence };
 };
 
-/** exploded: 기존 Exploded Assembly 엔진 그대로 (분해 거리 · 분해로 끝내기는 이 템플릿에서 내놓지 않는다 — 기본값) */
-const explodedEngine: AssemblyEngine = (o) => {
-  const r = explodedAssemblyScenes({ fps: o.fps, aspect: o.aspect, modelId: o.modelId, model: o.model, frontYawDeg: o.frontYawDeg ?? null, seed: o.seed, ...(o.length ? { length: o.length } : {}), ...(o.speed !== undefined ? { speed: asmSpeedFrom(o.speed) } : {}), ...(o.speedHold ? { speedHold: true } : {}) });
-  return { scenes: r.scenes, lengths: r.lengths, sequence: r.sequence };
-};
-
 /**
  * 스타일 → 조립 엔진 (한 곳). 새 스타일은 ASM_STYLES(../media-assembly-config)에 값을 더하고 여기에 한 줄.
  */
 export const ASSEMBLY_STYLE_ENGINES: Readonly<Record<AsmStyle, AssemblyEngine>> = {
   guided: sequenceEngine('guided'),
-  exploded: explodedEngine,
+  exploded: spreadEngine, // 퍼져서 모이기 (2026-12-24 재설계): 바닥에 펼쳐 두고 옆에서 조립 (./assembly-spread). 옛 Exploded Assembly 템플릿 · 저장된 장면은 그대로
 };
 
 /** 조립 템플릿의 장면들 (모르는 스타일은 기본). 글자는 templates.ts가 마지막 장면(엔딩 카드)에만 얹는다 */
 export function buildAssemblyScenes(o: AssemblyBuild): AssemblyResult & { style: AsmStyle } {
   const style = o.style && Object.hasOwn(ASSEMBLY_STYLE_ENGINES, o.style) ? o.style : ASM_DEFAULT_STYLE;
-  // 저장해 둔 속도가 이 모델의 빠른 쪽 끝을 넘으면 끝값으로 만든다 (화면의 슬라이더와 같은 값 — asmPaceView). 퍼져서 모이기는 2×에서도 관통이 늘지 않아 한도가 없다
+  // 저장해 둔 속도가 이 모델의 빠른 쪽 끝을 넘으면 끝값으로 만든다 (화면의 슬라이더와 같은 값 — asmPaceView). 퍼져서 모이기는 길을 부품마다 따로 확인해 한도가 없다
   const speed = o.speed;
   const paced = style === 'guided' && !o.speedHold && speed !== undefined && speed > 1 ? { ...o, speed: Math.min(speed, asmMaxSpeed(o.model, { fps: o.fps, ...(o.length?.fullBuild ? { fullBuild: true } : {}) })) } : o;
   return { ...ASSEMBLY_STYLE_ENGINES[style](paced), style };

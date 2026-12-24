@@ -115,7 +115,7 @@ describe.skipIf(!url)('assembly template: the flag, creation, save and open', ()
     const info = modelInfoOf(pkg.bounds as never, pkg.instances, { colors: pkg.parts.colors, parts: pkg.parts.parts, submodels: pkg.parts.submodels, visibility: pkg.vis });
     const e = previewTemplateSwitchStyled(g, 'assembly', { model: info, hasBuildSteps: true, variant: 'exploded' }).snapshot;
     expect(await save(id!, e, 1)).toEqual({ ok: true, revision: 2 });
-    const back = await snap(id!); expect(back.direction?.motion?.variant).toBe('exploded'); expect(sceneSequenceOf(back.scenes[1]!)?.kind).toBe('exploded');
+    const back = await snap(id!); expect(back.direction?.motion?.variant).toBe('exploded'); expect(sceneSequenceOf(back.scenes[1]!)?.kind).toBe('spread');
     expect(await save(id!, e, 2, who.b)).toMatchObject({ ok: false, code: 'not_found' });
     expect((await load('studio-media-project-edit', id!, who.b)).notFound).toBe(true);
     expect(await save(id!, { ...e, direction: { frontYawDeg: null, motion: { variant: 'Not A Name!' } } }, 2)).toMatchObject({ ok: false, code: 'invalid' });

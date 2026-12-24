@@ -74,10 +74,10 @@ describe('assembly: style → engine mapping (one place) and sanitizing', () => 
     const run = (style: string | undefined) => buildAssemblyScenes({ fps: FPS, aspect: '9:16', modelId: 'm', model: m, seed: 42, ...(style ? { style: style as never } : {}) });
     expect(run('constructor').style).toBe('guided'); expect(run('__proto__').style).toBe('guided'); expect(run(undefined).style).toBe('guided');
   });
-  it('guided is wired to the guided (by the manual) module, exploded to the existing Exploded Assembly engine; the style name and description are English keys with ko · ja', () => {
+  it('guided is wired to the guided (by the manual) module, exploded to the spread (laid out on the floor) module; the style name and description are English keys with ko · ja', () => {
     const m = cube();
     const kindOf = (style: 'guided' | 'exploded') => sceneSequenceOf(scenesOf(build(ASM_SLUG, m, style === 'guided' ? {} : { variant: style }))[1]!)?.kind;
-    expect(kindOf('guided')).toBe('guided'); expect(kindOf('exploded')).toBe('exploded');
+    expect(kindOf('guided')).toBe('guided'); expect(kindOf('exploded')).toBe('spread');
     // guided 스타일 = sequenceEngine('guided') (같은 입력 → 같은 장면)
     const input = { fps: FPS, aspect: '9:16' as const, modelId: 'm', model: m, seed: 42 };
     expect(JSON.stringify(ASSEMBLY_STYLE_ENGINES.guided(input))).toBe(JSON.stringify(sequenceEngine('guided')(input)));
@@ -85,12 +85,15 @@ describe('assembly: style → engine mapping (one place) and sanitizing', () => 
     for (const style of ASM_STYLES) for (const key of [ASM_STYLE_NAMES[style], ASM_STYLE_DESCS[style]]) for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]?.[key], `${lang}: ${key}`, ).toBeTruthy();
     for (const key of ['Assembly', 'Assembly style', 'Spread and gather', 'By the manual']) for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]?.[key], `${lang}: ${key}`).toBeTruthy();
   });
-  it('Spread and gather draws the same scenes as the Exploded Assembly template', () => {
-    for (const mk of Object.values(MODELS)) {
-      const m = mk(); const a = build(ASM_SLUG, m, { variant: 'exploded' }); const e = build('exploded-assembly', m);
-      expect(JSON.stringify(a.scenes)).toBe(JSON.stringify(e.scenes)); expect(a.durationFrames).toBe(e.durationFrames);
-      for (const f of [0, Math.floor(a.durationFrames / 3), Math.floor(a.durationFrames / 2), a.durationFrames - 1]) expect(JSON.stringify(evaluate(a, f, { models: { m } }))).toBe(JSON.stringify(evaluate(e, f, { models: { m } })));
-    }
+  it('Spread and gather is its own engine now: the Exploded Assembly template and scenes saved with the old exploded start are untouched', () => {
+    const m = cube(); const a = build(ASM_SLUG, m, { variant: 'exploded' }); const e = build('exploded-assembly', m);
+    // 새 스타일: 조립 장면의 트랙은 모두 바닥에 펼친 자리(table)에서 시작한다 · 옛 템플릿은 분해 자리(explode) 그대로
+    const starts = (x: ProjectSnapshot) => [...new Set(scenesOf(x)[1]!.animationTracks.filter((t) => t.kind === 'assemble').map((t) => t.start?.kind))];
+    expect(starts(a)).toEqual(['table']); expect(starts(e)).toEqual(['explode']); expect(sceneSequenceOf(scenesOf(e)[1]!)?.kind).toBe('exploded');
+    // 옛 "퍼져서 모이기"로 저장된 조립 프로젝트(장면 = Exploded Assembly 엔진의 것)는 그대로 열리고 같은 프레임을 낸다
+    const saved = { ...e, templateSlug: ASM_SLUG, direction: { frontYawDeg: null, motion: { variant: 'exploded' } } } as ProjectSnapshot;
+    expectValid(saved); expect(sceneSequenceOf(scenesOf(saved)[1]!)?.kind).toBe('exploded');
+    for (const f of [0, Math.floor(e.durationFrames / 3), Math.floor(e.durationFrames / 2), e.durationFrames - 1]) expect(JSON.stringify(evaluate(saved, f, { models: { m } })?.model)).toBe(JSON.stringify(evaluate(e, f, { models: { m } })?.model));
   });
 });
 
@@ -146,7 +149,7 @@ describe('assembly: styles in the saved snapshot (old snapshots and switching)',
   it('switching the style rebuilds the assembly scene only: text, background and length stay; switching back drops the saved value', () => {
     const m = cube(); const g = build(ASM_SLUG, m);
     const e = sw(g, 'exploded', m); expectValid(e);
-    expect(e.direction?.motion).toEqual({ variant: 'exploded' }); expect(sceneSequenceOf(scenesOf(e)[1]!)?.kind).toBe('exploded');
+    expect(e.direction?.motion).toEqual({ variant: 'exploded' }); expect(sceneSequenceOf(scenesOf(e)[1]!)?.kind).toBe('spread');
     expect(e.durationFrames).toBeGreaterThan(0); expect(e.work).toEqual(g.work);
     expect(JSON.stringify(e.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text)))).toBe(JSON.stringify(g.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text))));
     const back = sw(e, 'guided', m); expect(back.direction?.motion?.variant).toBeUndefined(); expect(sceneSequenceOf(scenesOf(back)[1]!)?.kind).toBe('guided');
@@ -160,7 +163,7 @@ describe('assembly: styles in the saved snapshot (old snapshots and switching)',
   it('the style survives an auto / target length change and Full Build; leaving the template drops it, other templates are not touched', () => {
     const m = cube(); const e = sw(build(ASM_SLUG, m), 'exploded', m);
     const t30 = applyLengthChoice(e, { mode: 'target', seconds: 30 }, { model: m, hasBuildSteps: true }); expect(t30.ok).toBe(true);
-    if (t30.ok) { expect(t30.snapshot.direction?.motion?.variant).toBe('exploded'); expect(Math.abs(t30.snapshot.durationFrames - 30 * FPS)).toBeLessThanOrEqual(1); expect(sceneSequenceOf(scenesOf(t30.snapshot)[1]!)?.kind).toBe('exploded'); }
+    if (t30.ok) { expect(t30.snapshot.direction?.motion?.variant).toBe('exploded'); expect(Math.abs(t30.snapshot.durationFrames - 30 * FPS)).toBeLessThanOrEqual(1); expect(sceneSequenceOf(scenesOf(t30.snapshot)[1]!)?.kind).toBe('spread'); }
     const full = setFullBuild(e, true, { model: m, hasBuildSteps: true }); expect(full.ok && full.snapshot.direction?.motion?.variant).toBe('exploded');
     const away = previewTemplateSwitchStyled(e, 'exploded-assembly', { model: m, hasBuildSteps: true }).snapshot; expect(away.direction?.motion?.variant).toBeUndefined(); expect(away.templateSlug).toBe('exploded-assembly');
     const tour = previewTemplateSwitchStyled(e, 'hero-reveal', { model: m, hasBuildSteps: true }).snapshot; expect(tour.direction?.motion?.variant).toBeUndefined();

@@ -21,7 +21,7 @@ export const VIEWPORT_CONFIG = {
  * 편집기 미리보기 · 내보내기가 모두 이것을 거친다 — 둘이 다른 값을 넘길 길이 없다. 3D가 아닌 장면은 null
  */
 export type ViewerFrame = {
-  camera: CameraPose & { near: number; far: number };
+  camera: CameraPose & { near: number; far: number; /** 바닥에 펼친 자리가 있는 장면에서만: 뷰어의 거리 한도(모델 크기 기준)를 이 프레임에는 걸지 않는다 */ wide?: true };
   lights: LightRig | null;
   instances: ModelState['instances'] | null;
   highlight: ModelState['highlight'];
@@ -46,7 +46,7 @@ export function sceneFrameView(f: SceneFrame): ViewerFrame | null {
   if (f.kind !== 'model' || !f.camera) return null;
   const c = f.camera; const lens = viewerLensOf(c.lens);
   return {
-    camera: { position: [...c.position], target: [...c.target], fov: c.fov, near: c.near, far: c.far },
+    camera: { position: [...c.position], target: [...c.target], fov: c.fov, near: c.near, far: c.far, ...(c.wide ? { wide: true as const } : {}) },
     lights: f.lights, instances: f.model?.instances ?? null, highlight: f.model?.highlight ?? null,
     ...(lens ? { lens } : {}),
   };
