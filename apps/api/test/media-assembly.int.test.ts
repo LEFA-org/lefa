@@ -125,6 +125,21 @@ describe.skipIf(!url)('assembly template: the flag, creation, save and open', ()
     expect(await save(id!, again, 2)).toEqual({ ok: true, revision: 3 });
   });
 
+  it('the assembly speed is saved in the scene sequence settings, comes back after reopening and changes the saved video length', async () => {
+    flag(true);
+    const { id } = await create('assembly');
+    const g = await snap(id!);
+    const { setAsmSpeed, asmPaceView } = await import('../src/lib/media-scene/assembly-speed');
+    const { modelInfoOf } = await import('../src/lib/media-scene');
+    const info = modelInfoOf(pkg.bounds as never, pkg.instances, { colors: pkg.parts.colors, parts: pkg.parts.parts, submodels: pkg.parts.submodels, visibility: pkg.vis });
+    const fast = must(setAsmSpeed(g, 2, { model: info, hasBuildSteps: true }));
+    expect(fast.durationFrames).toBeLessThan(g.durationFrames);
+    expect(await save(id!, fast, 1)).toEqual({ ok: true, revision: 2 });
+    const back = await snap(id!);
+    expect(back.scenes[1]!.sequence?.settings).toEqual({ speed: 2 }); expect(back.durationFrames).toBe(fast.durationFrames); expect(asmPaceView(back)).toMatchObject({ mode: 'auto', value: 2 });
+    expect(await save(id!, fast, 2, who.b)).toMatchObject({ ok: false, code: 'not_found' });
+  });
+
   it('projects made from the old 3D templates keep opening and saving whatever the flag says', async () => {
     flag(false);
     const ids: string[] = []; const revOf = new Map<string, number>();

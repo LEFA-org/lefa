@@ -30,9 +30,10 @@ export function naturalExplodedSeconds(model: ModelInfo | null, fullBuild = fals
   return Math.max(auto, (parts * C.fullBuild.minPartSeconds) / 0.85);
 }
 export type ExplodedLengths = ReturnType<typeof threeWay> & { naturalAssemblyS: number };
-export function explodedLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength; endReverse?: boolean }): ExplodedLengths {
+/** speed = 조립 템플릿의 조립 속도: Auto에서 조립 구간 = 자연 길이 ÷ speed (Target은 그대로). Exploded Assembly 템플릿은 넘기지 않는다 */
+export function explodedLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength; endReverse?: boolean; speed?: number }): ExplodedLengths {
   const nat = naturalExplodedSeconds(o.model, o.length?.fullBuild === true);
-  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: o.endReverse ? C.seconds.reverseReveal : C.seconds.reveal, targetFloor: C.targetFloor }, naturalAssemblyS: nat, ...(o.length ? { length: o.length } : {}) });
+  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: o.endReverse ? C.seconds.reverseReveal : C.seconds.reveal, targetFloor: C.targetFloor }, naturalAssemblyS: o.speed && o.length?.mode !== 'target' ? nat / o.speed : nat, ...(o.length ? { length: o.length } : {}) });
   return { ...w, naturalAssemblyS: nat };
 }
 
@@ -41,6 +42,8 @@ export type ExplodedAssemblyBuild = {
   length?: TemplateLength;
   /** 사람이 고른 값 (없으면 기본) */
   explode?: ExplodeLevel; endReverse?: boolean;
+  /** 조립 템플릿의 조립 속도 · Manual에서 장면 안에 걸기 (media-scene/assembly AssemblyBuild) */
+  speed?: number; speedHold?: boolean;
 };
 export type ExplodedAssemblyResult = { scenes: Scene[]; sequence: AssemblySequence; lengths: ExplodedLengths; reveal: AssemblySequence | null };
 
@@ -53,18 +56,20 @@ export function explodedSettings(o: { explode?: ExplodeLevel; fullBuild?: boolea
 /** 장면들 (첫 장면 시작 0, 마지막 장면 끝 = totalFrames). 글자는 templates.ts가 마지막 장면(엔딩 카드)에만 얹는다 */
 export function explodedAssemblyScenes(o: ExplodedAssemblyBuild): ExplodedAssemblyResult {
   const { fps } = o; const full = o.length?.fullBuild === true; const endReverse = o.endReverse === true && !!o.model;
-  const lengths = explodedLengths({ fps, model: o.model, ...(o.length ? { length: o.length } : {}), endReverse });
+  const speed = o.speed ?? 1;
+  const lengths = explodedLengths({ fps, model: o.model, ...(o.length ? { length: o.length } : {}), endReverse, speed });
   const end = heroEndView(o.frontYawDeg);
   const env = { environment: { background: ATPL_CONFIG.background, lighting: { ...ATPL_CONFIG.lighting } }, fov: ATPL_CONFIG.fov };
   const settings = explodedSettings({ ...(o.explode ? { explode: o.explode } : {}), fullBuild: full });
   const hook = hookScene({ id: 'scene-1', order: 0, startFrame: 0, frames: lengths.hookFrames, modelId: o.modelId, model: o.model, aspect: o.aspect, frontYawDeg: o.frontYawDeg ?? null, env, hook: C.hook, sweep: C.lightSweep.assembly, warmth: C.lightSweep.warmth, aperture: ATPL_CONFIG.lens.aperture });
   // ── Assembly
   const startA = lengths.hookFrames;
-  const seq = o.model ? buildSequence('exploded', { model: o.model, fps, frames: lengths.assemblyFrames, seed: o.seed, idPrefix: 'scene-2-anim', endView: end, ...(full ? { fullBuild: true } : {}), ...(lengths.compact ? { compact: true } : {}), ...(Object.keys(settings).length ? { settings } : {}) }) : null;
+  const seq = o.model ? buildSequence('exploded', { model: o.model, fps, frames: lengths.assemblyFrames, seed: o.seed, idPrefix: 'scene-2-anim', endView: end, ...(full ? { fullBuild: true } : {}), ...(lengths.compact ? { compact: true } : {}), ...(Object.keys(settings).length || (o.speedHold && speed > 1) ? { settings: { ...settings, ...(o.speedHold && speed > 1 ? { speed } : {}) } } : {}) }) : null;
   const sequence = seq ?? emptySequence();
   let assembly = createScene({ id: 'scene-2', name: TPL_SCENE_NAMES.assembly, order: 1, startFrame: startA, durationFrames: lengths.assemblyFrames, kind: 'model', assetRefs: [o.modelId], mediaMotion: null, environment: env.environment,
     cameraTrack: camOf(env.fov, 'orbit', { fill: ASEQ_CONFIG.camera.explodedFill, elevationDeg: ASEQ_CONFIG.camera.elevationDeg, turnDeg: 40 }), lightKeys: sweepOf(lengths.assemblyFrames, C.lightSweep.assembly, C.lightSweep.warmth), lens: dofClose('target', { aperture: ATPL_CONFIG.lens.aperture }) });
-  if (sequence.tracks.length) assembly = withSequence(assembly, sequence, { kind: 'exploded', ...(Object.keys(settings).length ? { settings } : {}), endView: end });
+  const saved: SequenceSettings = { ...settings, ...(speed !== 1 ? { speed } : {}) };
+  if (sequence.tracks.length) assembly = withSequence(assembly, sequence, { kind: 'exploded', ...(Object.keys(saved).length ? { settings: saved } : {}), endView: end });
   else assembly = { ...assembly, animationTracks: [createAnimationTrack({ id: 'scene-2-anim-1', kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceFit: 0.16, easing: 'ease-out', seed: o.seed, targetIds: [], startFrame: 0, durationFrames: Math.max(1, Math.round(lengths.assemblyFrames * 0.85)) })] };
   // ── Reveal: 물러나며 영웅 3/4 · "분해로 끝내기"면 완성 모델을 잠깐 보여 준 뒤 다시 흩어진다 (Exploded를 거꾸로 — 마지막 구도는 분해 상태 전체)
   const startR = startA + lengths.assemblyFrames;

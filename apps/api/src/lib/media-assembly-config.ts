@@ -20,7 +20,18 @@ export const ASM_STYLE_DESCS: Readonly<Record<AsmStyle, string>> = {
   exploded: 'Parts float in the air, then gather into place.',
 };
 
+/**
+ * 조립 속도 슬라이더 (설계 4.1 — SequenceSettings.speed에 저장하는 배율, 1 = 저장하지 않는다). Auto = 조립 구간 = 자연 길이 ÷ 속도 · Manual = 장면 안에서 조립이 먼저 끝난다(1 미만은 효과가 없어 못 고른다) · Target = 길이가 속도를 정한다.
+ * min · max · step은 시퀀스 모듈의 speed 범위(ASEQ_RANGES) 안이어야 한다. 모두 TBD
+ */
+export const ASM_PACE = { min: 0.5, max: 2, step: 0.25, default: 1 } as const;
+
 export const ASM_CONFIG = {
+  pace: {
+    ...ASM_PACE,
+    /** 빠르게 해도 조립 구간은 이보다 짧아지지 않는다 (초 — 자연 길이가 이보다 짧으면 자연 길이). 작은 모델에서 부품이 날 시간이 모자라 조립이 사라지지 않게 */
+    minAssemblySeconds: 4,
+  },
   /**
    * 길이 (초). card = 갤러리 카드에 적는 길이(실제는 모델이 정한다). hook = 완성 모델의 특징 부분 매크로 · reveal = 물러나며 완성 모델을 공개하고 엔딩 카드가 얹히는 곳.
    * "퍼져서 모이기"는 Exploded Assembly의 값(media-exploded-assembly-config)을 그대로 쓴다 — 이 값은 "설명서처럼"의 것
@@ -50,3 +61,6 @@ export const ASM_HIDDEN_3D: readonly string[] = [
 ];
 /** 플래그가 켜졌을 때 3D 구역의 카드 순서: 조립이 첫 번째, 모델 투어가 둘째 */
 export const ASM_CARD_ORDER: readonly string[] = [ASM_SLUG, 'hero-reveal'];
+
+/** 저장 · 입력값 → 쓸 수 있는 속도 (모르는 값은 1, 범위 밖은 끝값) */
+export const asmSpeedFrom = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(ASM_PACE.max, Math.max(ASM_PACE.min, v)) : ASM_PACE.default);

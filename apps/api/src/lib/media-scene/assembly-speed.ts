@@ -1,0 +1,110 @@
+// "조립" 템플릿의 조립 속도 슬라이더 (설계 4.1 — Make it yours · Motion). 값은 장면의 시퀀스 설정 speed에 남는다 (새 필드 없음). 순수 · 결정적 — 편집기가 그대로 쓴다.
+//   Auto   : 조립 구간 = 자연 길이 ÷ 속도 (영상 길이가 바뀐다). 길이와 조립 내용만 템플릿을 그 속도로 만든 것에서 가져오고, 나머지(전환 · 조명 · 카메라 · 글자 · 음악 · 마커)는 지금 것을 새 길이에 맞춰 옮긴다.
+//   Target : 길이가 속도를 정한다 (바꾸지 않는다).
+//   Manual : 장면 길이는 사람 것 — 조립 장면의 트랙 · 구도만 다시 만든다. 속도를 올리면 조립이 먼저 끝나고 완성 모습이 남는다 (1 미만은 없다).
+import { ASM_PACE, ASM_SLUG, asmSpeedFrom, asmStyleFrom } from '../media-assembly-config';
+import { retimeClips } from '../media-quick';
+import { asmSpeedOf } from './assembly';
+import type { ModelInfo } from './evaluate';
+import { lengthOf } from './length-mode';
+import { withGainKeys } from './gain-keys';
+import { setSceneDuration, type OpResult } from './ops';
+import { assemblyTracksOf, hasSequence, sequenceContextOf, setSceneSequence, setSnapshotSceneSequence } from './scene-sequence';
+import { sortedScenes, type Clip, type ProjectSnapshot, type Scene } from './schema';
+import { previewTemplateSwitchStyled } from './style';
+
+export type AsmPaceView = {
+  mode: 'auto' | 'target' | 'manual';
+  value: number; min: number; max: number; step: number;
+  /** 조립이 걸리는 시간 (초): Auto = 조립 장면 길이 · Manual = 마지막 부품이 놓일 때까지 */
+  seconds: number;
+};
+const assemblySceneOf = (s: ProjectSnapshot): Scene | undefined => s.scenes.find((x) => x.sequence && hasSequence(x));
+
+/** 슬라이더에 보일 값. 조립 템플릿이 아니거나 조립 장면이 없으면 null */
+export function asmPaceView(s: ProjectSnapshot): AsmPaceView | null {
+  const sc = s.templateSlug === ASM_SLUG ? assemblySceneOf(s) : undefined;
+  if (!sc) return null;
+  const mode = lengthOf(s).mode; const min = mode === 'manual' ? ASM_PACE.default : ASM_PACE.min;
+  const frames = mode === 'manual' ? Math.max(0, ...assemblyTracksOf(sc).map((t) => t.startFrame + t.durationFrames)) : sc.durationFrames;
+  return { mode, value: Math.max(min, asmSpeedOf(s)), min, max: ASM_PACE.max, step: ASM_PACE.step, seconds: Math.max(1, Math.round(frames / s.fps)) };
+}
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+/** 편집기의 시퀀스 칸에서 고른 것 (종류 · 속도 아닌 설정 · 섞기). 템플릿이 만든 것과 같은지 볼 때 쓴다 */
+const picked = (sc: Scene): string => {
+  const { speed: _speed, ...rest } = sc.sequence!.settings ?? {}; void _speed;
+  return JSON.stringify([sc.sequence!.kind, !!sc.sequence!.scoped, Object.entries(rest).sort(([a], [b]) => a.localeCompare(b)), assemblyTracksOf(sc)[0]?.seed]);
+};
+
+/** 템플릿이 만든 조립 내용(조립 트랙 · 구도 · 초점)을 지금 장면에 얹는다. 카메라 · 렌즈의 나머지 설정은 그대로 (사람이 끈 구도 · 초점은 다시 켜지 않는다) */
+function takeAssembly(sc: Scene, want: Scene): Scene {
+  const options = { ...sc.cameraTrack.options };
+  if (options.shots) { if (want.cameraTrack.options.shots) options.shots = want.cameraTrack.options.shots; else delete options.shots; }
+  const focus = want.lens?.dof?.focus;
+  return {
+    ...sc, sequence: want.sequence!, cameraTrack: { ...sc.cameraTrack, options },
+    animationTracks: [...assemblyTracksOf(want), ...sc.animationTracks.filter((a) => a.kind !== 'assemble')],
+    ...(sc.lens?.dof && focus ? { lens: { ...sc.lens, dof: { ...sc.lens.dof, focus } } } : {}),
+  };
+}
+
+/** 시퀀스 칸에서 고른 장면: 고른 종류 · 설정 그대로 새 길이에 다시 만든다 (템플릿처럼 속도가 1이 아니면 길이를 채운다). 만들 수 없으면 null */
+function rebuildPicked(s: ProjectSnapshot, sc: Scene, speed: number, model: ModelInfo): Scene | null {
+  const next = setSceneSequence(sc, { settings: { speed: undefined } }, { ...sequenceContextOf(s, model), ...(speed !== ASM_PACE.default ? { target: true } : {}) });
+  if (!next?.sequence || speed === ASM_PACE.default) return next;
+  return { ...next, sequence: { ...next.sequence, settings: { ...next.sequence.settings, speed } } };
+}
+
+/** 마커와 음악의 볼륨 점도 화면을 따라간다: 있던 장면 안의 같은 비율 자리로 (retimeClips의 클립과 같은 규칙 — 볼륨 점을 잘라 내지 않아 되돌리면 돌아온다) */
+function movePoints(prev: ProjectSnapshot, next: ProjectSnapshot): ProjectSnapshot {
+  const old = sortedScenes(prev.scenes);
+  const at = (frame: number): number => {
+    const o = old.find((x) => frame < x.startFrame + x.durationFrames) ?? old.at(-1)!;
+    const n = next.scenes.find((x) => x.id === o.id)!;
+    return n.startFrame + Math.round((frame - o.startFrame) * (n.durationFrames / o.durationFrames));
+  };
+  const had = new Map(prev.tracks.flatMap((t) => t.clips.flatMap((c) => (c.gainKeys?.length ? [[c.id, c] as const] : []))));
+  const keys = (c: Clip): Clip => {
+    const was = had.get(c.id); if (!was) return c;
+    const moved = was.gainKeys!.map((k) => ({ frame: clamp(at(was.startFrame + k.frame) - c.startFrame, 0, c.durationFrames), gain: k.gain }));
+    return withGainKeys(c, moved.filter((k, i) => i === 0 || k.frame > moved[i - 1]!.frame));
+  };
+  return {
+    ...next, tracks: had.size ? next.tracks.map((t) => ({ ...t, clips: t.clips.map(keys) })) : next.tracks,
+    ...(prev.markers?.length ? { markers: prev.markers.map((m) => ({ ...m, frame: Math.min(next.durationFrames - 1, at(m.frame)) })) } : {}),
+  };
+}
+
+/**
+ * Auto에서 속도만 바꾼다: built(템플릿을 그 속도로 만든 것)에서 장면 길이와 조립 내용만 가져온다.
+ * 장면별 설정(전환 · 조명 · 배경 · 카메라 · 렌즈)은 지금 것, 글자 · 음악 · 마커는 장면에 붙여 옮긴다 (글자를 새로 넣지 않는다 — 되돌리면 제자리)
+ */
+function retimeAssembly(s: ProjectSnapshot, built: ProjectSnapshot, speed: number, model: ModelInfo): OpResult {
+  const wanted = new Map(built.scenes.map((x) => [x.id, x]));
+  let x: ProjectSnapshot = { ...s, tracks: [] }; // 클립은 장면 길이를 다 바꾼 뒤에 한 번에 옮긴다
+  for (const sc of s.scenes) {
+    const to = wanted.get(sc.id)?.durationFrames;
+    if (to === undefined || to === sc.durationFrames) continue;
+    const r = setSceneDuration(x, sc.id, to); if (!r.ok) return r;
+    x = r.snapshot;
+  }
+  const scenes = x.scenes.map((sc) => {
+    const want = wanted.get(sc.id);
+    if (!sc.sequence || !hasSequence(sc) || !want?.sequence) return sc;
+    const was = s.scenes.find((y) => y.id === sc.id)!;
+    return (picked(was) === picked(want) ? null : rebuildPicked(s, sc, speed, model)) ?? takeAssembly(sc, want);
+  });
+  return { ok: true, snapshot: movePoints(s, retimeClips(s, { ...x, scenes })) };
+}
+
+/** 조립 속도를 바꾼 새 스냅샷 (한 번의 편집 = 되돌리기 한 단계). Target이거나 조립 템플릿이 아니면 out-of-range · 만들 수 없으면 not-found (아무것도 바꾸지 않는다) */
+export function setAsmSpeed(s: ProjectSnapshot, speed: number, c: { model: ModelInfo; hasBuildSteps?: boolean }): OpResult {
+  const view = asmPaceView(s);
+  if (!view || view.mode === 'target') return { ok: false, reason: 'out-of-range' };
+  const v = Math.max(view.min, asmSpeedFrom(speed));
+  if (view.mode === 'manual') return setSnapshotSceneSequence(s, assemblySceneOf(s)!.id, { settings: { speed: v === ASM_PACE.default ? undefined : v } }, c.model);
+  const r = previewTemplateSwitchStyled(s, ASM_SLUG, { model: c.model, ...(c.hasBuildSteps !== undefined ? { hasBuildSteps: c.hasBuildSteps } : {}), variant: asmStyleFrom(s.direction?.motion?.variant), asmSpeed: v });
+  return r.snapshot.templateSlug === ASM_SLUG ? retimeAssembly(s, r.snapshot, v, c.model) : { ok: false, reason: 'not-found' };
+}

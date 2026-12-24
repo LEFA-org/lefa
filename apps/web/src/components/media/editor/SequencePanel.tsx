@@ -3,7 +3,7 @@
 // 바꾸는 것은 setSnapshotSceneSequence 한 번 = dispatch(replace) 한 번 = 되돌리기 한 단계. 그 장면의 조립 트랙 · 구도만 다시 만들고 글자 · 배경 · 길이 · 다른 장면은 그대로다. 슬라이더 · 숫자 칸은 놓을 때(칸을 떠날 때) 한 번만 적용한다
 import { ChevronRight } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { Button, Checkbox, Collapsible, Input, NativeSelect, SegmentedControl, Slider, Switch, useToast } from '@/ui';
+import { Button, Checkbox, Collapsible, Input, NativeSelect, SegmentedControl, Slider, Switch, useToast, type SliderProps } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
 import { submodelsInUse, type ModelInfo, type ProjectSnapshot, type Scene } from '@api/lib/media-scene';
 import { sequenceSpec, type SequenceSettings } from '@api/lib/media-scene/assembly-sequence';
@@ -102,13 +102,13 @@ function ControlRow({ c, sid, t, settings, disabled, set, modelInfo }: RowProps)
 }
 
 /** 놓을 때(포인터를 뗄 때 · 키를 뗄 때 · 칸을 떠날 때) 한 번만 적용하는 슬라이더 — 끄는 동안은 값만 보인다 */
-function CommitSlider({ c, labelId, value, disabled, onCommit }: { c: NumControl; labelId: string; value: number | undefined; disabled: boolean; onCommit: (v: number) => void }) {
+export function CommitSlider({ c, labelId, value, disabled, onCommit, marks }: { c: NumControl; labelId: string; value: number | undefined; disabled: boolean; onCommit: (v: number) => void; marks?: SliderProps['marks'] }) {
   const [draft, setDraft] = useState<number | null>(null); const ref = useRef<number | null>(null);
   const move = (x: number) => { ref.current = x; setDraft(x); };
   const commit = () => { const x = ref.current; ref.current = null; setDraft(null); if (x !== null && x !== value) onCommit(x); };
   return (
     <div className="lf-seq-slider" onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}>
-      <Slider aria-labelledby={labelId} min={c.min} max={c.max} step={c.step} value={draft ?? value ?? c.initial} disabled={disabled} format={(x) => formatSetting(c.key, x)} onChange={move} />
+      <Slider aria-labelledby={labelId} min={c.min} max={c.max} step={c.step} value={draft ?? value ?? c.initial} disabled={disabled} format={(x) => formatSetting(c.key, x)} onChange={move} {...(marks ? { marks, showValue: true } : {})} />
     </div>
   );
 }
