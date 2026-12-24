@@ -43,8 +43,16 @@ function result(model: ModelInfo, groups: Group[]): AssemblyZones {
   });
   return { zones, zoneOf };
 }
-/** 구역 하나: 순서는 지금 guided의 기본 순서 그대로 */
-const single = (model: ModelInfo): AssemblyZones => result(model, [{ objects: [0], blocks: orderParts(model).units.map((u) => u.map((p) => p.idx)) }]);
+/**
+ * 나눌 것이 없는 모델(부품이 적거나 근거가 없음)의 구역 하나: 순서는 지금 guided의 기본 순서 그대로.
+ * 단계가 일부 부품에만 있으면 orderParts가 나머지를 빼므로, 빠진 부품을 마지막 블록으로 붙여요
+ */
+function single(model: ModelInfo): AssemblyZones {
+  const blocks = orderParts(model).units.map((u) => u.map((p) => p.idx));
+  const seen = new Set(blocks.flat()); const rest = makePartList(model).filter((p) => !seen.has(p.idx));
+  if (rest.length) blocks.push(structuralOrder(model, rest).map((p) => p.idx));
+  return result(model, [{ objects: [0], blocks }]);
+}
 
 /** 부품마다 세계 상자 [minX..maxZ]. 상자를 모르는 부품은 원점 한 점, 위치도 모르면 NaN */
 function boxesOf(model: ModelInfo): Float64Array {
@@ -135,8 +143,10 @@ function chapters(blocks: number[][], K: number, box: Float64Array, diag: number
 export function assemblyZones(model: ModelInfo, options: AssemblyZonesOptions = {}): AssemblyZones {
   const n = model.instances.length;
   if (!n) return { zones: [], zoneOf: [] };
-  const maxZones = Math.min(C.maxZones, Math.floor(options.maxZones ?? C.maxZones));
-  if (n < C.minParts || maxZones < C.minZones) return single(model);
+  if (n < C.minParts) return single(model);
+  const asked = options.maxZones;
+  const maxZones = asked !== undefined && Number.isFinite(asked) ? Math.min(C.maxZones, Math.floor(asked)) : C.maxZones;
+  const limit = maxZones < C.minZones ? 1 : maxZones; // 구역 수는 1이거나 3 이상
 
   const subSize = new Map<number, number>();
   for (const i of model.instances) if (i.submodel != null) subSize.set(i.submodel, (subSize.get(i.submodel) ?? 0) + 1);
@@ -196,10 +206,12 @@ export function assemblyZones(model: ModelInfo, options: AssemblyZonesOptions = 
     else groups.push(z);
   }
   // 넘치면 가장 작은 이웃 쌍부터 합쳐요 (경계를 새로 긋지 않아요)
-  while (groups.length > maxZones) {
+  while (groups.length > limit) {
     let at = 0; let best = Infinity;
     for (let i = 0; i + 1 < groups.length; i++) { const s = sizeOf(groups[i]!) + sizeOf(groups[i + 1]!); if (s < best) { best = s; at = i; } }
     groups.splice(at, 2, join(groups[at]!, groups[at + 1]!));
   }
-  return groups.length < C.minZones ? single(model) : result(model, groups);
+  // 셋이 안 되면 하나로. 만든 블록은 그대로 둬요 (서브 조립 복사본이 섞이지 않게)
+  if (groups.length > 1 && groups.length < C.minZones) return result(model, [groups.reduce(join)]);
+  return result(model, groups);
 }

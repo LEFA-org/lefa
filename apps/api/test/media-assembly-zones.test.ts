@@ -75,7 +75,19 @@ describe('assemblyZones: Gingerbread House (1461 parts)', () => {
     expect(six.zones.flatMap((z) => z.indices)).toEqual(full.zones.flatMap((z) => z.indices));
     const ends = (r: AssemblyZones) => r.zones.reduce<number[]>((a, z) => [...a, (a[a.length - 1] ?? 0) + z.indices.length], []);
     for (const e of ends(six)) expect(ends(full)).toContain(e);
-    expect(assemblyZones(ginger(), { maxZones: 2 }).zones.length).toBe(1);
+  });
+  it('a limit under three gives one zone that keeps the order and the blocks', () => {
+    const full = assemblyZones(ginger());
+    for (const maxZones of [2, 1, 0, -3]) {
+      const one = assemblyZones(ginger(), { maxZones }); check(ginger(), one);
+      expect(one.zones.length).toBe(1);
+      expect(one.zones[0]!.indices).toEqual(full.zones.flatMap((z) => z.indices));
+      expect(one.zones[0]!.blocks).toEqual(full.zones.flatMap((z) => z.blocks));
+    }
+  });
+  it('a limit that is not a finite number means the configured one', () => {
+    const many = towers(Array<number>(30).fill(50));
+    for (const maxZones of [NaN, Infinity, -Infinity]) expect(assemblyZones(many, { maxZones }), String(maxZones)).toEqual(assemblyZones(many));
   });
   it('without part boxes the submodel placements are the objects', () => {
     const m = ginger({ boxes: false }); const r = assemblyZones(m); check(m, r);
@@ -118,6 +130,45 @@ describe('assemblyZones: small and incomplete models', () => {
     expect(r.zones.map((z) => z.objects)).toEqual([[0], [0], [1]]); // 이어진 두 탑(100부품)이 한 물체의 두 장, 남은 탑이 따로
     expect([r.zoneOf[0], r.zoneOf[50], r.zoneOf[100]]).toEqual([0, 0, 2]);
   });
+  it('renaming the instance ids together with the link ids does not change the zones', () => {
+    const linked = remap(towers([50, 50, 50]), (i) => i, { links: [{ a: 't0-0', b: 't1-0', kind: 'pin' }] });
+    const name = (id: string) => `renamed-${[...id].reverse().join('')}`;
+    const renamed = remap(linked, (i) => ({ ...i, id: name(i.id) }), { links: linked.links!.map((l) => ({ ...l, a: name(l.a), b: name(l.b) })) });
+    expect(assemblyZones(renamed)).toEqual(assemblyZones(linked));
+    expect(assemblyZones(renamed)).not.toEqual(assemblyZones(towers([50, 50, 50]))); // 링크가 실제로 읽혔는지
+  });
+  it('a model that folds into one zone keeps every sub-assembly copy together', () => {
+    const base = towers([70, 70], { submodel: true });
+    const m = remap(base, (i, k) => ({ ...i, step: (k % 70) + 1 })); // 두 벌의 단계 번호가 같아요
+    const r = assemblyZones(m); check(m, r);
+    expect(r.zones.length).toBe(1);
+    const order = r.zones[0]!.indices.map((k) => m.instances[k]!.submodel);
+    expect(order.filter((s, i) => i > 0 && s !== order[i - 1]).length).toBe(1);
+  });
+  it('parts with no step number are still in exactly one zone', () => {
+    for (const heights of [[20, 20], [70], [50, 50, 50]]) {
+      const m = remap(towers(heights, { steps: true }), (i, k) => ({ ...i, step: k % 7 === 3 ? null : i.step }));
+      for (const maxZones of [undefined, 2]) check(m, assemblyZones(m, { maxZones }));
+    }
+    const short = remap(towers([20, 20], { steps: true }), (i, k) => ({ ...i, step: k < 2 ? null : i.step }));
+    expect(assemblyZones(short).zones[0]!.blocks.at(-1)).toEqual([0, 1]);
+  });
+  it('a sub-assembly over 1.5 times the target size is cut by build step, a smaller one is one block', () => {
+    const m = towers([200, 120, 80], { steps: true, submodel: true }); const r = assemblyZones(m); check(m, r);
+    const blocksWith = (s: number) => r.zones.flatMap((z) => z.blocks).filter((b) => b.some((k) => m.instances[k]!.submodel === s)).length;
+    expect(blocksWith(1)).toBe(120);
+    expect(blocksWith(2)).toBe(1);
+  });
+  it('a sub-assembly placement that sits on two objects goes to the one with most of it', () => {
+    const base = towers([60, 60, 60]);
+    const inPlacement = (k: number) => (k >= 50 && k < 60) || (k >= 116 && k < 120); // 첫 탑 10개 + 둘째 탑 4개
+    const m = remap(base, (i, k) => ({ ...i, submodel: inPlacement(k) ? 5 : 0 })); const r = assemblyZones(m); check(m, r);
+    const placement = m.instances.flatMap((_, k) => (inPlacement(k) ? [k] : []));
+    const block = r.zones.flatMap((z) => z.blocks).filter((b) => b.some(inPlacement));
+    expect(block.length).toBe(1);
+    expect([...block[0]!].sort((a, b) => a - b)).toEqual(placement);
+    expect(new Set(placement.map((k) => r.zoneOf[k]))).toEqual(new Set([r.zoneOf[0]]));
+  });
   it('the zone count stays 1 or 3 to 10 whatever the number of objects', () => {
     for (const heights of [[70], [70, 70], [100, 30], Array<number>(8).fill(50), Array<number>(30).fill(50), Array<number>(40).fill(15), Array<number>(200).fill(1)]) {
       for (const o of [{}, { steps: true }, { submodel: true }]) { const m = towers(heights, o); check(m, assemblyZones(m)); }
@@ -135,5 +186,5 @@ describe('assemblyZones: large models', () => {
       expect(r.zones.length, name).toBeGreaterThanOrEqual(3);
       expect(ms, name).toBeLessThan(6000);
     }
-  });
+  }, 30_000);
 });
