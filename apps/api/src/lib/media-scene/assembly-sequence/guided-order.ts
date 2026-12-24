@@ -8,7 +8,7 @@ import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
 import { blocksPath, worldBoxesOf } from '../approach';
 import type { ModelInfo } from '../evaluate';
 import { studAxis } from './seat';
-import { makePartList, orderParts, SPATIAL_ORDER, type Part } from './sequential';
+import { copyPlacements, makePartList, orderParts, partKind, SPATIAL_ORDER, type Part } from './sequential';
 import type { SequenceSource } from './types';
 import type { AssemblyZones } from './zones';
 
@@ -60,18 +60,18 @@ export type GuidedOrder = {
   /** 놓는 순서 */ seq: Part[]; /** 기본 순서의 단위(단계 · 서브모델 · 부품 하나) 번호 — seq와 같은 칸 */ unit: number[]; source: SequenceSource;
   /** 받침이 없는 채로 놓이는 부품 수 (이웃이 하나도 없어 받침을 알 수 없는 부품 · 바닥이나 놓인 부품과 이어지지 않는 덩어리) — 모르면 0 */ unsupported: number;
   /** 기본 순서에서 미뤄진 부품 수 */ deferred: number; graph: SupportGraph | null;
-  /** 구역이 둘 이상일 때만: seq와 같은 칸의 구역 번호 · 블록 번호 (대칭 쌍 · 묶음이 넘지 않는 경계) */ zone?: number[]; block?: number[];
+  /** 구역 순서를 쓸 때(구역이 둘 이상이거나 똑같은 서브 조립이 있을 때)만: seq와 같은 칸의 구역 번호 · 블록 번호 (대칭 쌍 · 묶음이 넘지 않는 경계) */ zone?: number[]; block?: number[];
 };
 
 /**
- * 구역이 둘 이상이면 구역 순서(아래 zoneOrder), 아니면 기본 순서에 받침 규칙만 얹은 것.
+ * 구역이 둘 이상이거나 똑같은 서브 조립이 있으면(한 벌씩 끝내야 해서) 구역 순서(아래 zoneOrder), 아니면 기본 순서에 받침 규칙만 얹은 것.
  * zones = assemblyZones(model) — 부르는 쪽(guided)이 넘겨요 (zones.ts가 이 파일의 supportGraph를 읽어서 여기서 부르지 않아요)
  */
-export function guidedOrder(model: ModelInfo, zones?: AssemblyZones): GuidedOrder {
+export function guidedOrder(model: ModelInfo, zones?: AssemblyZones, options: { mergeBodyBlocks: boolean } = G.zoneOrder): GuidedOrder {
   const base = orderParts(model); const flat: Part[] = []; const unitOfBase: number[] = [];
   base.units.forEach((u, k) => { for (const p of u) { flat.push(p); unitOfBase.push(k); } });
   const n = flat.length; const graph = supportGraph(model);
-  if (zones && zones.zones.length > 1) return zoneOrder(model, zones, flat, base.source, graph);
+  if (zones && (zones.zones.length > 1 || (zones.zones.length === 1 && copyPlacements(model).size))) return zoneOrder(model, zones, flat, base.source, graph, options.mergeBodyBlocks);
   if (!graph || !n) return { seq: flat, unit: unitOfBase, source: base.source, unsupported: 0, deferred: 0, graph };
   const rankOf = new Map<number, number>(); flat.forEach((p, r) => rankOf.set(p.idx, r));
   const placed = new Uint8Array(model.instances.length); const queued = new Uint8Array(model.instances.length); const heap = new MinHeap();
@@ -90,12 +90,15 @@ export function guidedOrder(model: ModelInfo, zones?: AssemblyZones): GuidedOrde
 /**
  * 구역 → 블록 → 판 한 장 높이의 층 → 방금 놓은 부품과 가까운 것.
  *  - 한 구역만 이어서 놓고, 구역 안에서는 블록(서브 조립 배치 · 본체의 단계)을 하나씩 끝내요. 똑같은 서브 조립의 복사본은 블록이 서로 달라서 한 벌씩 끝나요.
+ *  - 둘째 벌부터는 첫 벌을 놓은 차례를 되풀이해요 (받침이 아직 없는 자리는 건너뛰었다가). 부품은 배치 안의 (부품 · 색 · 모델 순서) 자리로 맞대요.
+ *    첫 벌은 모든 벌이 따라 할 수 있는 자리에서 시작하고, 차례를 아직 못 따라갈 벌은 다른 블록 뒤로 미뤄요.
+ *  - mergeBody(설정 zoneOrder.mergeBodyBlocks, 단계와 서브 조립이 둘 다 있는 모델만): 구역의 본체 블록을 하나로 합치고 서브 조립을 먼저 고르며, 거리의 높이 차를 heightWeight배로 세요.
  *  - 블록 차례는 구역의 블록 차례를 따르되, 새 블록이 더 낮은 블록의 끼우는 길을 다 닫으면 낮은 블록부터 놓아요.
  *  - 층이 같으면, 가장 가까운 부품에서 zoneOrder.detourMm 안에 있는 후보 가운데 "아직 안 놓은 부품의 끼우는 길을 마지막으로 닫지 않는 것"을 먼저, 그다음 가까운 것, 기본 순서.
  *  - 받침이 늘 이겨요: 받침 없는 부품은 놓지 않아요. 구역에 놓을 수 있는 부품이 더 없으면 남은 부품은 두고 다음 구역으로 가고, 받침이 생기면 그 구역이 끝날 때 마무리해요.
  *  - 받침이 어디에서도 생기지 않는 덩어리(바닥과 이어지지 않는 것)만 제 구역 차례에 가장 낮은 것 하나를 받침 없이 놓고, 그것이 받치는 부품을 이어서 놓아요.
  */
-function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null): GuidedOrder {
+function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null, mergeBody: boolean): GuidedOrder {
   const n = model.instances.length; const w = worldBoxesOf(model);
   const partAt = new Array<Part>(n); const rank = new Int32Array(n).fill(n); flat.forEach((p, r) => { partAt[p.idx] = p; rank[p.idx] = r; });
   for (const p of makePartList(model)) partAt[p.idx] ??= p; // 단계가 일부에만 있으면 기본 순서에 빠지는 부품
@@ -106,14 +109,23 @@ function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[]
     else { for (let a = 0; a < 3; a++) center[i * 3 + a] = p?.[a] ?? 0; layer[i] = p ? Math.round(p[1] / SPATIAL_ORDER.layerMm) : 0; }
   }
   const blocks: { zone: number; parts: number[]; left: number }[] = []; const blockOf = new Int32Array(n);
-  zones.zones.forEach((z, zi) => z.blocks.forEach((b) => { for (const k of b) blockOf[k] = blocks.length; blocks.push({ zone: zi, parts: b, left: b.length }); }));
+  // 서브 조립 블록 = 한 배치의 부품이 빠짐없이 든 블록. 나머지(본체의 단계 · 높이 띠)는 본체 블록
+  const subSize = new Map<number, number>(); for (const i of model.instances) if (i.submodel != null) subSize.set(i.submodel, (subSize.get(i.submodel) ?? 0) + 1);
+  const isSub = (b: readonly number[]) => { const s = model.instances[b[0]!]!.submodel; return s != null && subSize.get(s) === b.length && b.every((k) => model.instances[k]!.submodel === s); };
+  // 본체 합치기는 단계와 서브 조립이 둘 다 있는 모델만. 합친 본체는 목록의 끝에 둬서 서브 조립을 먼저 골라요
+  const calm = mergeBody && new Set(model.instances.map((i) => i.step).filter((s) => typeof s === 'number')).size >= 2 && zones.zones.some((z) => z.blocks.some(isSub));
+  zones.zones.forEach((z, zi) => {
+    const body = calm ? z.blocks.filter((b) => !isSub(b)).flat() : [];
+    for (const b of calm ? [...z.blocks.filter(isSub), ...(body.length ? [body] : [])] : z.blocks) { for (const k of b) blockOf[k] = blocks.length; blocks.push({ zone: zi, parts: b, left: b.length }); }
+  });
   const placed = new Uint8Array(n); const ready = new Uint8Array(n);
   if (graph) ready.set(graph.floor); else ready.fill(1);
   const blockers = axisBlockers(model); const closes = blockers?.closes; const shut = blockers?.shut ?? new Uint8Array(n); // 1 = +축 길이 닫혔다 · 2 = −축 길이 닫혔다 (처음에는 바닥에 막힌 쪽만)
   /** i를 놓으면 두 축 길이 다 닫히는, 아직 안 놓은 부품 수 */
   const cost = (i: number) => { let c = 0; for (const [j, side] of closes?.[i] ?? []) if (!placed[j] && shut[j] !== 3 && (shut[j]! | side) === 3) c++; return c; };
   const seq: Part[] = []; const zone: number[] = []; const block: number[] = []; let unsupported = 0; let deferred = 0; let last = -1;
-  const distTo = (i: number) => (last < 0 ? 0 : Math.hypot(center[i * 3]! - center[last * 3]!, center[i * 3 + 1]! - center[last * 3 + 1]!, center[i * 3 + 2]! - center[last * 3 + 2]!));
+  const up = calm ? G.zoneOrder.heightWeight : 1; // 높이 차의 무게 — 한 층을 옆으로 먼저 채우게
+  const distTo = (i: number) => (last < 0 ? 0 : Math.hypot(center[i * 3]! - center[last * 3]!, up * (center[i * 3 + 1]! - center[last * 3 + 1]!), center[i * 3 + 2]! - center[last * 3 + 2]!));
   const canPlace = (i: number) => !placed[i] && !!ready[i];
   /** list에서 지금 놓을 부품 (놓을 수 있는 것이 없으면 -1) */
   const pick = (list: readonly number[]): number => {
@@ -128,8 +140,34 @@ function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[]
     }
     return best;
   };
+  // 똑같은 서브 조립: 블록마다 묶음 번호와 자리 번호 → 부품. 묶음에서 처음 놓기 시작한 블록의 차례(template)를 나머지가 따라요
+  const copies = copyPlacements(model);
+  const groupOf = blocks.map((b) => { const s = model.instances[b.parts[0]!]!.submodel; return (s != null ? copies.get(s) : undefined) ?? -1; });
+  const slot = new Int32Array(n); const bySlot = blocks.map((b, i) => {
+    if (groupOf[i]! < 0) return b.parts;
+    const list = [...b.parts].sort((x, y) => { const a = partKind(model.instances[x]!), c = partKind(model.instances[y]!); return a < c ? -1 : a > c ? 1 : x - y; });
+    list.forEach((k, at) => { slot[k] = at; }); return list;
+  });
+  const template = new Map<number, { lead: number; slots: number[] }>();
+  /** 블록 b에서 지금 놓을 부품 */
+  const next = (b: number): number => {
+    const g = groupOf[b]!; if (g < 0) return pick(blocks[b]!.parts);
+    const t = template.get(g);
+    if (t && t.lead !== b) { for (const q of t.slots) { const k = bySlot[b]![q]!; if (canPlace(k)) return k; } return pick(blocks[b]!.parts); }
+    // 첫 벌은 다른 벌도 따라 할 수 있는 차례로: 모든 벌에서 바깥(바닥 · 다른 블록)에 닿는 자리이거나, 이미 놓은 제 부품에 닿는 부품부터
+    const common = blocks[b]!.parts.filter((k) => canPlace(k) && (anchored(g, slot[k]!) || graph?.adj[k]!.some((nb) => blockOf[nb] === b && placed[nb])));
+    return pick(common.length ? common : blocks[b]!.parts);
+  };
+  /** 묶음 g의 모든 벌에서 자리 q의 부품이 바닥이나, 그 벌 차례까지(같은 구역이나 앞 구역에) 놓일 바깥 부품에 닿는가 */
+  const anchors = new Map<number, boolean>();
+  const anchored = (g: number, q: number): boolean => {
+    const key = g * n + q; let v = anchors.get(key);
+    if (v === undefined) anchors.set(key, (v = blocks.every((_, b) => { if (groupOf[b] !== g) return true; const k = bySlot[b]![q]!; return !graph || !!graph.floor[k] || graph.adj[k]!.some((nb) => blockOf[nb] !== b && blocks[blockOf[nb]!]!.zone <= blocks[b]!.zone); })));
+    return v;
+  };
   const place = (i: number) => {
     const b = blockOf[i]!; placed[i] = 1; blocks[b]!.left--; last = i;
+    if (groupOf[b]! >= 0) { const t = template.get(groupOf[b]!) ?? template.set(groupOf[b]!, { lead: b, slots: [] }).get(groupOf[b]!)!; if (t.lead === b) t.slots.push(slot[i]!); }
     if (rank[i] !== seq.length) deferred++;
     seq.push(partAt[i]!); zone.push(blocks[b]!.zone); block.push(b);
     if (graph) for (const nb of graph.adj[i]!) ready[nb] = 1;
@@ -150,15 +188,24 @@ function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[]
     const low = lowOf(b);
     return zoneParts.find((j) => canPlace(j) && shut[j] !== 3 && (shut[j]! | add[j]!) === 3 && lowOf(blockOf[j]!) < low);
   };
+  /** 블록 b가 지금부터 첫 벌의 차례를 끊김 없이 따라갈 수 있는가 (받침). 복사본이 아니거나 첫 벌이면 참 */
+  const follows = (b: number): boolean => {
+    const t = template.get(groupOf[b]!); if (!t || t.lead === b || !graph) return true;
+    const sim = new Set<number>();
+    for (const q of t.slots) { const k = bySlot[b]![q]!; if (placed[k]) continue; if (!ready[k] && !graph.adj[k]!.some((nb) => sim.has(nb))) return false; sim.add(k); }
+    return true;
+  };
   let current = -1; // 지금 쌓는 블록 — 놓을 수 있는 부품이 있는 동안 이 블록만 쌓아요
   zones.zones.forEach((z, zi) => {
     for (;;) {
       if (current < 0 || blocks[current]!.zone !== zi || !blocks[current]!.parts.some(canPlace)) {
-        current = blocks.findIndex((b) => b.zone === zi && b.parts.some(canPlace));
+        // 첫 벌과 같은 차례로 놓을 수 있을 때까지 그 복사본은 뒤로 (다른 블록이 없으면 그냥 시작)
+        current = blocks.findIndex((b, i) => b.zone === zi && b.parts.some(canPlace) && follows(i));
+        if (current < 0) current = blocks.findIndex((b) => b.zone === zi && b.parts.some(canPlace));
         // 새 블록을 시작하기 전에: 이 블록이 더 낮은 블록의 길을 다 닫으면 그 블록부터 (낮은 곳으로만 옮겨서 반드시 끝나요)
         while (current >= 0) { const j = shutBelow(current, z.indices); if (j === undefined) break; current = blockOf[j]!; }
       }
-      if (current >= 0) { place(pick(blocks[current]!.parts)); continue; }
+      if (current >= 0) { place(next(current)); continue; }
       // 마무리: 앞 구역에 남았던 부품 가운데 이제 받침이 생긴 것. 이것이 이 구역의 부품을 받칠 수도 있어서 다시 돌아요
       const rest = blocks.flatMap((b) => (b.zone < zi && b.left ? b.parts.filter(canPlace) : []));
       if (rest.length) { place(pick(rest)); continue; }

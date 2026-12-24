@@ -3,13 +3,13 @@
 //
 //  1) 물체 = 닿음 그래프(supportGraph: 연결 ∪ 상자 닿음)의 연결 성분. 작은 성분은 같은 서브모델이 가장 많이 든 물체, 없으면 가장 가까운 물체에 붙여요.
 //     부품 상자를 모르면 서브모델 배치가 물체예요 (연결만으로는 성분이 잘게 부서져서 쓰지 않아요).
-//  2) 블록(쪼개지 않는 단위) = 서브 조립 배치 하나. 본체는 단계 하나, 단계가 없으면 브릭 한 장 높이의 띠 하나.
+//  2) 블록(쪼개지 않는 단위) = 서브 조립 배치 하나. 본체는 단계 하나, 단계가 없으면 브릭 한 장 높이의 띠 하나. 똑같은 배치(부품 · 색 구성이 같은 것)는 아무리 커도 본체로 보지 않아요 — 한 벌씩 끝나야 해요.
 //  3) 큰 물체는 블록 차례를 이어진 구간(장)으로 잘라요. 4) 작은 물체는 이웃한 것끼리 묶어요. 5) 넘치면 이웃을 합치기만 해요.
 import { ASSEMBLY_ZONES_CONFIG as C } from '../../media-assembly-zones-config';
 import { worldBoxesOf } from '../approach';
 import type { ModelInfo } from '../evaluate';
 import { supportGraph } from './guided-order';
-import { makePartList, orderParts, posOf, structuralOrder } from './sequential';
+import { copyPlacements, makePartList, orderParts, posOf, structuralOrder } from './sequential';
 
 export type AssemblyZone = {
   /** 조립 차례 (0부터) */
@@ -45,13 +45,15 @@ function result(model: ModelInfo, groups: Group[]): AssemblyZones {
 }
 /**
  * 나눌 것이 없는 모델(부품이 적거나 근거가 없음)의 구역 하나: 순서는 지금 guided의 기본 순서 그대로.
- * 단계가 일부 부품에만 있으면 orderParts가 나머지를 빼므로, 빠진 부품을 마지막 블록으로 붙여요
+ * 단계가 일부 부품에만 있으면 orderParts가 나머지를 빼므로, 빠진 부품을 마지막 블록으로 붙여요. 똑같은 배치는 단계를 건너 한 블록으로 모아요
  */
 function single(model: ModelInfo): AssemblyZones {
   const blocks = orderParts(model).units.map((u) => u.map((p) => p.idx));
   const seen = new Set(blocks.flat()); const rest = makePartList(model).filter((p) => !seen.has(p.idx));
   if (rest.length) blocks.push(structuralOrder(model, rest).map((p) => p.idx));
-  return result(model, [{ objects: [0], blocks }]);
+  const copies = copyPlacements(model); const whole = new Map<string, number[]>();
+  blocks.forEach((u, n) => { for (const k of u) { const s = model.instances[k]!.submodel; const key = s != null && copies.has(s) ? `s${s}` : `u${n}`; (whole.get(key) ?? whole.set(key, []).get(key)!).push(k); } });
+  return result(model, [{ objects: [0], blocks: [...whole.values()] }]);
 }
 
 /** 부품마다 세계 상자 [minX..maxZ]. 상자를 모르는 부품은 원점 한 점, 위치도 모르면 NaN */
@@ -157,7 +159,8 @@ export function assemblyZones(model: ModelInfo, options: AssemblyZonesOptions = 
   const objOf = objectsOf(model, components(model, subSize.size), box);
   const target = Math.max(C.targetMinParts, Math.round(n / C.targetDivisor));
   const mainSub = [...subSize].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null;
-  const isBody = (s: number | null | undefined) => s == null || s === mainSub || subSize.get(s)! > target * C.bodyTargetFactor;
+  const copies = copyPlacements(model);
+  const isBody = (s: number | null | undefined) => s == null || (!copies.has(s) && (s === mainSub || subSize.get(s)! > target * C.bodyTargetFactor));
 
   // 서브 조립 배치는 통째로 한 물체에 (가장 많이 든 물체)
   const bySub = new Map<number, number[]>();

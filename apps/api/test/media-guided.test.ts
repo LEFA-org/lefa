@@ -225,7 +225,9 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
       const r = run(m()); const steps = name === 'ginger';
       expect(r.M1!.pass, r.M1!.summary).toBe(true); expect(r.M2!.values.inPlaceFrac!).toBeLessThanOrEqual(steps ? 0.07 : 0.042);
       expect(r.M4!.values.unsupported!).toBeLessThanOrEqual(6); expect(r.M5!.values.offFrac!).toBeLessThanOrEqual(steps ? 0.175 : 0.188);
-      expect(r.M15!.values.jumpFrac!).toBeLessThanOrEqual(0.03); expect(r.M15!.values.multiFrac!).toBeLessThanOrEqual(steps ? 0.43 : 0.3);
+      expect(r.M15!.values.jumpFrac!).toBeLessThanOrEqual(0.03); expect(r.M15!.values.multiFrac!).toBeLessThanOrEqual(0.3);
+      // M17(구역마다 2초 이상): 단계 없는 모델의 마지막 작은 구역은 1.27초 — 구역 최소 시간이 생기기 전까지 더 짧아지지 않게만 지킨다
+      expect(r.M17!.values.failedZones!).toBeLessThanOrEqual(steps ? 0 : 1); expect(r.M17!.values.minSeconds!).toBeGreaterThanOrEqual(steps ? 2 : 1.26);
       expect(r.M16!.values.outsideFrac!).toBeLessThanOrEqual(0.03); expect(r.M16!.values.mixedFrac!).toBeLessThanOrEqual(0.01); expect(r.M16!.values.minSwitchGapS!).toBeGreaterThanOrEqual(2.5);
     });
   }

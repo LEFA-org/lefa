@@ -14,6 +14,8 @@ export const ASSEMBLY_ZONES_CONFIG = {
   targetDivisor: 8,
   /** 서브 조립 배치가 목표 크기의 이 배를 넘으면 본체로 보고 단계(높이 띠)로 나눠요 (TBD) */
   bodyTargetFactor: 1.5,
+  /** 부품 · 색 구성이 같은 배치가 둘 이상이고 부품이 이 수 이상이면 똑같은 덩어리: 크기와 관계없이 배치 하나가 블록 하나 (TBD) */
+  copyMinParts: 3,
   /** 물체가 전체의 splitShare 또는 목표 크기의 splitTargetFactor배를 넘으면 장으로 잘라요 (TBD) */
   splitShare: 0.3,
   splitTargetFactor: 1.6,
