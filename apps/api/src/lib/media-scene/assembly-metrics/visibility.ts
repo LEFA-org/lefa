@@ -5,6 +5,7 @@
 // 옆자리에서 만들어 붙이는 덩어리의 부품은 옆자리에 놓이는 순간으로 잰다 (거기서 쌓이는 모습이 보이는지) — 덩어리째 옮겨 붙는 순간은 재지 않는다. 회전은 보지 않고 오프셋만 본다.
 // 뒤쪽 면에 붙는 부품은 카메라가 돌지 않는 한 M18에서 가려진 것으로 센다 — 0이 목표가 아니라 "닫힌 상자 안을 채우는" 조립과 구별하는 값이다
 import { ASM_METRICS_CONFIG as C } from '../../media-assembly-metrics-config';
+import { projectBox } from '../camera';
 import { occlusionOf } from '../occlusion';
 import type { Vec3 } from '../schema';
 import type { MetricResult } from './parts';
@@ -119,4 +120,44 @@ export function measureInsideFirst(series: AsmSeries, lives: PartLife[] = partLi
   if (!pairs) return result('M21', name, true, 'no part is covered by a more exposed part', { pairs: 0, early: 0, earlyFrac: 0, lateParts: 0 });
   const frac = early / pairs;
   return result('M21', name, frac <= cfg.maxFrac, `${early}/${pairs} cover pairs have the outer part placed before the inner part it covers (${pct(frac)}), ${late.size} inner parts placed late`, { pairs, early, earlyFrac: frac, lateParts: late.size });
+}
+
+// ── M22 꽂히는 자리가 보이는 부품 ──
+/**
+ * 부품이 내려앉은 프레임(seatOf)에: 들어온 쪽 면(상자의 그 방향 면 — 가운데와 네 귀퉁이)이 화면 안에 있고, 카메라가 그 면 쪽에 있고(뒷면이 아니다), 이미 놓인 부품에 가리지 않았는가.
+ * 셋을 다 지킨 부품 ÷ 잰 부품 ≥ minFrac. 못 보여 준 부품은 까닭별로 센다 (화면 밖 · 뒷면 · 가림 — 앞의 것부터)
+ */
+export function measureSeatView(series: AsmSeries, lives: PartLife[] = partLives(series)): MetricResult {
+  const name = 'Seat in view'; const w = worldBoxes(series.model); const cfg = C.seatView;
+  if (!w) return result('M22', name, null, 'no part boxes', {});
+  const ids = series.model.instances.map((i) => i.id); const known = (k: number) => !Number.isNaN(w.box[k * 6]!);
+  let measured = 0, seen = 0, off = 0, back = 0, hid = 0;
+  for (const l of lives) {
+    const seat = seatOf(series, l); const cam = series.frames[seat.f]?.camera; if (!cam || !known(l.k)) continue;
+    // 들어온 방향: 내려앉기 lookBack 프레임 앞의 자리 − 내려앉은 자리 (움직이지 않았으면 위)
+    let d: Vec3 = [0, 1, 0];
+    for (let g = cfg.lookBack; g >= 1; g--) { const st = series.frames[seat.f - g]?.inst[l.id]; if (!isShown(st)) continue; const o = offsetOf(st); const v: Vec3 = [o[0] - seat.off[0], o[1] - seat.off[1], o[2] - seat.off[2]]; const len = Math.hypot(v[0], v[1], v[2]); if (len > C.state.movingEpsMm) { d = [v[0] / len, v[1] / len, v[2] / len]; break; } }
+    const o = l.k * 6; const b = w.box; const c: Vec3 = [(b[o]! + b[o + 3]!) / 2 + seat.off[0], (b[o + 1]! + b[o + 4]!) / 2 + seat.off[1], (b[o + 2]! + b[o + 5]!) / 2 + seat.off[2]];
+    const h: Vec3 = [(b[o + 3]! - b[o]!) / 2, (b[o + 4]! - b[o + 1]!) / 2, (b[o + 5]! - b[o + 2]!) / 2];
+    // 들어온 쪽 면: 방향의 가장 큰 축
+    const ax = Math.abs(d[0]) >= Math.abs(d[1]) && Math.abs(d[0]) >= Math.abs(d[2]) ? 0 : Math.abs(d[1]) >= Math.abs(d[2]) ? 1 : 2; const sg = d[ax]! >= 0 ? 1 : -1; const u = (ax + 1) % 3, v = (ax + 2) % 3;
+    const fc: Vec3 = [...c]; fc[ax] = c[ax]! + sg * h[ax]!; const pts: Vec3[] = [fc];
+    for (const su of [-1, 1]) for (const sv of [-1, 1]) { const p: Vec3 = [...fc]; p[u] = fc[u]! + su * h[u]! * (1 - C.hidden.inset); p[v] = fc[v]! + sv * h[v]! * (1 - C.hidden.inset); pts.push(p); }
+    measured++;
+    const bx = projectBox(cam, { min: [c[0] - h[0], c[1] - h[1], c[2] - h[2]], max: [c[0] + h[0], c[1] + h[1], c[2] + h[2]] }, series.aspect, C.nearMm); const M = cfg.margin;
+    if (!bx || bx.x < -M || bx.y < -M || bx.x + bx.w > 1 + M || bx.y + bx.h > 1 + M) { off++; continue; }
+    const toCam: Vec3 = [cam.position[0] - fc[0], cam.position[1] - fc[1], cam.position[2] - fc[2]]; const tl = Math.hypot(toCam[0], toCam[1], toCam[2]) || 1; const n: Vec3 = [0, 0, 0]; n[ax] = sg;
+    if ((n[0] * toCam[0] + n[1] * toCam[1] + n[2] * toCam[2]) / tl <= cfg.backCos) { back++; continue; }
+    const blockers = settledBefore(series, l, seat, ids, known); let open = 0;
+    for (const p of pts) {
+      const ray = [p[0] - cam.position[0], p[1] - cam.position[1], p[2] - cam.position[2]]; let blocked = false;
+      for (const { q, off: qo } of blockers) if (hitsBox(w.shr, q * 6, [cam.position[0] - qo[0], cam.position[1] - qo[1], cam.position[2] - qo[2]], ray, 0.999)) { blocked = true; break; }
+      if (!blocked) open++;
+    }
+    if (open / pts.length < cfg.minVisible) { hid++; continue; }
+    seen++;
+  }
+  if (!measured) return result('M22', name, null, 'no assembly with a camera', {});
+  const frac = seen / measured;
+  return result('M22', name, frac >= cfg.minFrac, `${seen}/${measured} parts show where they plug in as they seat (${pct(frac)}); not shown: ${off} off screen, ${back} seen from behind, ${hid} hidden behind placed parts`, { measured, seen, seenFrac: frac, offScreen: off, backFace: back, hidden: hid });
 }

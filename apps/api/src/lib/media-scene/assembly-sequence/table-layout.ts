@@ -57,7 +57,8 @@ export function tableLayout(model: ModelInfo, spec: TableSpec): TableLayout {
       const f = l[0]!; const cap = known(f.i) ? Math.max(1, Math.min(T.stack.maxCount, Math.floor(Math.max(T.stack.minMm, Math.min(f.sv, f.su) * T.stack.sideFrac) / f.sy))) : 1;
       // 더미 수를 먼저 정하고 고르게 나눈다 (7개를 4 + 3으로 — 5 + 2보다 가지런하다). 먼저 떠나는 부품이 앞 더미
       const m = Math.ceil(l.length / cap); const per = Math.ceil(l.length / m);
-      for (let k = 0; k < l.length; k += per) out.push({ items: l.slice(k, k + per), sv: f.sv, su: f.su, kind });
+      // 더미의 자리는 그 안에서 가장 큰 부품으로 잡는다 (같은 종류라도 비스듬히 놓인 부품은 상자가 0.1mm 안에서 다르다 — 첫 부품으로 잡으면 이웃 더미와 겹친다)
+      for (let k = 0; k < l.length; k += per) { const items = l.slice(k, k + per); out.push({ items, sv: Math.max(...items.map((it) => it.sv)), su: Math.max(...items.map((it) => it.su)), kind }); }
     }
     // 큰 부품부터 (깊이 → 너비), 같은 크기는 같은 부품끼리 이웃하게
     return out.sort((p, q) => q.su - p.su || q.sv - p.sv || (p.kind < q.kind ? -1 : p.kind > q.kind ? 1 : p.items[0]!.i - q.items[0]!.i));
@@ -80,9 +81,10 @@ export function tableLayout(model: ModelInfo, spec: TableSpec): TableLayout {
     for (const r of rows) {
       const depth = Math.max(...r.map((s) => s.su)); const width = r.reduce((x, s) => x + s.sv, 0) + gap * (r.length - 1); let v = vMid - width / 2;
       for (const s of r) {
+        // 먼저 떠나는 것이 위 — 아래 것들의 높이를 더해 올린다 (높이가 조금씩 다른 부품이 서로 파고들지 않게)
+        const base: number[] = new Array(s.items.length); let h = 0; for (let k = s.items.length - 1; k >= 0; k--) { base[k] = h; h += s.items[k]!.sy; }
         s.items.forEach((it, k) => {
-          const level = s.items.length - 1 - k; // 먼저 떠나는 것이 위
-          const y0 = floorY + level * it.sy; const uLo = u + (depth - it.su) / 2; // 줄 안에서 깊이 가운데
+          const y0 = floorY + base[k]!; const uLo = u + (depth - it.su) / 2; // 줄 안에서 깊이 가운데
           const target: Vec3 = [0, 0, 0]; target[va] = v; target[1] = y0; target[ua] = us > 0 ? edge + uLo : edge - uLo - it.su;
           const o = it.i * 3; for (let a = 0; a < 3; a++) off[o + a] = target[a]! - lo(it.i, a) + 0;
           const mn: Vec3 = [target[0], target[1], target[2]]; const mx: Vec3 = [0, 0, 0]; mx[va] = target[va]! + it.sv; mx[1] = y0 + it.sy; mx[ua] = target[ua]! + it.su;
@@ -113,4 +115,21 @@ export function tablePath(e: Vec3, via: Vec3, lift: number, left: number): Vec3 
   const p1 = liftPoint(e, via, lift); const u = 1 - Math.min(1, left); const a = C.path.lift, b = C.path.lift + C.path.carry;
   const mix = (p: Vec3, q: Vec3, t: number): Vec3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
   return u < a ? mix(e, p1, u / a) : u < b ? mix(p1, via, (u - a) / (b - a)) : mix(via, [0, 0, 0], (u - b) / (1 - b));
+}
+
+/**
+ * 눌러 끼우기(AnimationTrack.seat)가 있는 펼친 자리 부품의 길: 같은 길(펼친 자리 → 들어 올린 점 → via → 제자리)을 남은 길이(mm)로 읽는다 — evaluate가 seat의 시간표(운반 → 정렬 → 누르기 — assembly-sequence/seat)로 남은 길이를 정한다.
+ * 마지막 구간(via → 제자리)이 끼우는 쪽이라, 정렬 · 누르기는 그 구간 안에서 일어난다 (hover는 그 구간 길이의 절반을 넘지 않는다 — tableSeatLength의 hoverMax)
+ */
+export function tableSeatLength(e: Vec3, via: Vec3, lift: number): { total: number; hoverMax: number } {
+  const p1 = liftPoint(e, via, lift); const d = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); const lv = Math.hypot(via[0], via[1], via[2]);
+  return { total: d(e, p1) + d(p1, via) + lv, hoverMax: lv / 2 };
+}
+export function tableSeatPath(e: Vec3, via: Vec3, lift: number, remain: number): Vec3 {
+  if (remain <= 0) return [0, 0, 0];
+  const p1 = liftPoint(e, via, lift); const d = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); const lv = Math.hypot(via[0], via[1], via[2]);
+  const mix = (p: Vec3, q: Vec3, t: number): Vec3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  if (remain <= lv) return lv > 0 ? mix([0, 0, 0], via, remain / lv) : [0, 0, 0];
+  const s2 = d(p1, via); if (remain <= lv + s2) return s2 > 0 ? mix(via, p1, (remain - lv) / s2) : via;
+  const s1 = d(e, p1); return s1 > 0 ? mix(p1, e, Math.min(1, (remain - lv - s2) / s1)) : e;
 }

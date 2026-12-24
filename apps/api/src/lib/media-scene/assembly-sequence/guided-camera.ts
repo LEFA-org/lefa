@@ -10,6 +10,7 @@ import { boxOf, chooseView, diagOf, partition, segmentHitsBox, unionBox, type Pa
 import type { SeqGroup, SeqTurn, SeqZone, SequenceInput } from './types';
 import type { AssemblyZones } from './zones';
 import { worldBoxesOf } from '../approach';
+import { followShots } from './guided-follow';
 
 type Comp = { lo: number; hi: number; box: Bounds; est: number; /** 구역 구도일 때: 이 구도가 맡은 구역 번호 (차례대로) */ zones?: number[] };
 
@@ -212,9 +213,12 @@ export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCos
   const pre = Math.round((zoned ? K.camera.zone.holdBeforeSeconds : K.camera.holdBeforeSeconds) * fps), post = Math.round(K.camera.settleAfterSeconds * fps);
   const turnTo = spin ? spin.map((least, ci) => (ci === 0 ? 0 : farLen(least, views[ci - 1]!.yawDeg, views[ci]!.yawDeg))) : comps.map((_, ci) => (ci === 0 ? 0 : turnLen(views[ci - 1]!.yawDeg, views[ci]!.yawDeg)));  // 구도 ci로 돌아 들어가는 시간 (카메라가 움직이는 프레임 수)
   const windows = turnTo.map((t, ci) => (ci === 0 ? 0 : pre + t + post)); // 부품이 하나도 날지 않는 구간 (움직이기 전 틈 + 돌기 + 멈춘 뒤 틈)
-  const endTurn = spin ? farLen(Math.round(K.camera.turnSeconds.max * fps), views[views.length - 1]!.yawDeg, o.endView.yawDeg) : turnLen(views[views.length - 1]!.yawDeg, o.endView.yawDeg); // 구역 구도 → 모델 전체는 가장 크게 바뀌어서 늘 길게
+  const endTurn0 = spin ? farLen(Math.round(K.camera.turnSeconds.max * fps), views[views.length - 1]!.yawDeg, o.endView.yawDeg) : turnLen(views[views.length - 1]!.yawDeg, o.endView.yawDeg); // 구역 구도 → 모델 전체는 가장 크게 바뀌어서 늘 길게
+  // 따라가는 카메라는 가까운 구도에서 끝난다: 완성 모델 전체로 천천히 물러나고, 물러난 뒤 한동안 전체를 보여 준다
+  const FW = K.camera.follow; const endTurn = FW.enabled ? Math.max(endTurn0, Math.round(FW.endTurnSeconds * fps)) : endTurn0;
   const endPre = zoned ? Math.round(K.camera.zone.endHoldSeconds * fps) : pre;
-  const tailFrames = Math.max(tail, endPre + endTurn + 8);
+  // 꼬리(마지막 부품 뒤)는 tailMaxSeconds를 넘지 않는다 — 물러난 뒤 머무는 시간을 그 안에서 준다
+  const tailFrames = Math.max(tail, endPre + endTurn + (FW.enabled ? Math.max(8, Math.min(Math.round(FW.endHoldSeconds * fps), Math.floor(FW.tailMaxSeconds * fps) - endPre - endTurn)) : 8));
   return { groupBounds, groupOfIdx, compOf, views, camBoxes, turnTo, windows, endTurn, pre, endPre, post, fill, tailFrames, ...(zoned ? { zones: table!, turnOf: zoned.turnOf } : {}) };
 }
 
@@ -235,7 +239,7 @@ function seqZones(o: SequenceInput, stage: GuidedStage, order: GuidedOrder, beat
 }
 
 /** tracks는 segs와 같은 칸 · lastArrival = 마지막 부품이 놓이는 프레임 */
-export function guidedShots(o: SequenceInput, stage: GuidedStage, order: GuidedOrder, beat: { segs: readonly GuidedSeg[]; tracks: readonly AnimationTrack[]; lastArrival: number }): { shots: CameraShot[]; turns: SeqTurn[]; groups: SeqGroup[]; zones?: SeqZone[] } {
+export function guidedShots(o: SequenceInput, stage: GuidedStage, order: GuidedOrder, beat: { segs: readonly GuidedSeg[]; tracks: readonly AnimationTrack[]; lastArrival: number; faced?: boolean }, lumps: readonly PlannedLump[] = [], extra: { lead?: { view: View; frames: number }; maxShots?: number } = {}): { shots: CameraShot[]; turns: SeqTurn[]; groups: SeqGroup[]; zones?: SeqZone[] } {
   const { model } = o; const K = G; const { segs, tracks, lastArrival } = beat;
   const { groupBounds, groupOfIdx, compOf, views, camBoxes, turnTo, windows, endTurn, pre, endPre, post, fill } = stage;
 
@@ -260,5 +264,7 @@ export function guidedShots(o: SequenceInput, stage: GuidedStage, order: GuidedO
     const rows = segs.flatMap((sg, si) => (sg.idxs.some((i) => groupOfIdx[i] === gi) ? [tracks[si]!] : []));
     return { index: gi, parts: g.hi - g.lo, startFrame: rows.length ? Math.min(...rows.map((t) => t.startFrame)) : 0, endFrame: rows.length ? Math.max(...rows.map((t) => t.startFrame + t.durationFrames)) : 0, composition: compOf[g.lo]! };
   });
-  return { shots: clean, turns, groups, ...(stage.zones ? { zones: seqZones(o, stage, order, beat) } : {}) };
+  // 따라가는 카메라 (2026-12-25): 구도는 부품이 조립되는 자리를 따라간다 — 위의 구역 구도(clean)는 상자를 모르는 모델의 대비책으로만 남는다. 회전 박자(turns — 부품이 날지 않는 틈)와 묶음은 그대로
+  const follow = K.camera.follow.enabled ? followShots(o, order, beat, lumps, { first: views[0] ?? null, fill: Math.min(0.95, K.camera.follow.fill * (o.closeCamera ? C.camera.closeFillBoost : 1)), endTurn, endPre, ...extra }) : null;
+  return { shots: follow ?? clean, turns, groups, ...(stage.zones ? { zones: seqZones(o, stage, order, beat) } : {}) };
 }

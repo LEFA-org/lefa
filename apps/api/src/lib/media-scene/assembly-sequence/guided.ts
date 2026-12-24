@@ -21,7 +21,10 @@ import { guidedOrder, type GuidedOrder } from './guided-order';
 import { emptySequence, type AssemblySequence, type SequenceInput } from './types';
 import { assemblyZones } from './zones';
 
-export function guidedPlan(o: SequenceInput): AssemblySequence {
+/** lead = 이 계획의 앞에 다른 구도가 있다 (Spread의 펼친 모습 — 첫 구도는 거기서 frames 안에 돌아올 수 있는 방위에서 고른다) */
+export type GuidedExtra = { lead?: { view: View; frames: number }; /** 따라가는 구도 수의 위쪽 */ maxShots?: number };
+
+export function guidedPlan(o: SequenceInput, x: GuidedExtra = {}): AssemblySequence {
   const table = assemblyZones(o.model); const base = guidedOrder(o.model, table); const N = base.seq.length;
   const empty = (): AssemblySequence => ({ ...emptySequence(base.source), turns: [] });
   if (!N || o.frames < 4) return empty();
@@ -38,10 +41,10 @@ export function guidedPlan(o: SequenceInput): AssemblySequence {
   // 덩어리의 옆자리는 그 구역을 보는 방위를 기준으로 정해요 (집 뒤에 가려 만들지 않게)
   const views = plain.stage.views;
   const side = o.sideBuild ?? G.lump.enabled ? planLumps(o, base, (i) => views[plain.stage.compOf[i]!]!.yawDeg) : null;
-  let plan = side?.lumps.length ? draft(stageOf(side.order, { lumps: side.lumps, keep: views }), side.lumps) : null;
-  if (!plan || plan.beat.overflow) plan = draft(plain, [])!; // 덩어리가 없거나, 옮기는 시간까지는 들어가지 않는 길이
+  let plan = side?.lumps.length ? draft(stageOf(side.order, { lumps: side.lumps, keep: views }), side.lumps) : null; let lumps: readonly PlannedLump[] = side?.lumps ?? [];
+  if (!plan || plan.beat.overflow) { plan = draft(plain, [])!; lumps = []; } // 덩어리가 없거나, 옮기는 시간까지는 들어가지 않는 길이
   const { order, stage, beat } = plan;
-  const { shots, turns, groups, ...extra } = guidedShots(o, stage, order, beat); // extra = 카메라가 더 내는 필드 — 늘어나도 이 파일은 안 고친다
+  const { shots, turns, groups, ...extra } = guidedShots(o, stage, order, beat, lumps, x); // extra = 카메라가 더 내는 필드 — 늘어나도 이 파일은 안 고친다
   return {
     tracks: beat.tracks, shots, groups, beats: beat.beats, source: order.source, compositions: stage.views.length, featureCount: beat.segs.filter((s) => s.kind === 'ind').length, individualParts: beat.individual, lastArrival: beat.lastArrival, parts: N,
     turns, naturalFrames: beat.naturalFrames, guided: { unsupported: order.unsupported, individual: beat.individual, bursts: beat.bursts, pairs: beat.pairs, compressed: beat.compressed, supportSource: order.graph ? order.graph.source : 'none' },

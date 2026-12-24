@@ -193,6 +193,34 @@ export function plugOrder(model: ModelInfo): PlugOrder | null {
   }
   plugOrderCache.set(model, out); return out;
 }
+/**
+ * 면 (GUIDED_CONFIG.face): 판 하나(base)에 같은 쪽으로 minOn개 이상 꽂힌 끝 부품들. of[부품 칸] = 면 번호 (-1 = 면이 아니다 — 판도 제 면에 든다. 두 쪽에 면이 있으면 큰 쪽),
+ * normal[면] = 판에서 그 부품들 쪽을 보는 방향 (세계 축) · base[면] = 판의 칸. 상자를 모르거나 면이 없으면 null
+ */
+/** 꽂힘 순서를 모순 없이 지킨 순서가 나온 모델 (zoneOrder가 적는다) — 면 규칙은 이 모델에서만 켠다 (상자만으로 꽂힌 쌍을 잘못 짚는 모델에서는 면도 잘못 짚는다) */
+const ruled = new WeakSet<ModelInfo>();
+/** 박자 · 카메라 · 덩어리가 읽는 면: 꽂힘 순서를 지킨 모델에서만 (그 밖은 null — 예전과 같다). 순서(guidedOrder)를 먼저 만든 뒤에 불러요 */
+export const activeFaces = (model: ModelInfo): Faces | null => (ruled.has(model) ? facesOf(model) : null);
+export type Faces = { of: Int32Array; normal: [number, number, number][]; base: number[] };
+const faceCache = new WeakMap<ModelInfo, Faces | null>();
+export function facesOf(model: ModelInfo): Faces | null {
+  if (faceCache.has(model)) return faceCache.get(model)!;
+  const w = worldBoxesOf(model); let out: Faces | null = null;
+  if (w && G.face.enabled) {
+    const plugs = plugsOf(w); const n = w.n; const of = new Int32Array(n).fill(-1); const normal: [number, number, number][] = []; const base: number[] = [];
+    // 끝 부품 = 꽂힌 이웃이 하나뿐인 부품. 판마다 쪽(꽂힘 코드)별로 모은다
+    const on = new Map<number, number[]>();
+    for (let a = 0; a < n; a++) { const m = plugs.of[a]; if (!m || m.size !== 1) continue; const [b, code] = [...m][0]!; const key = b * 8 + code; const l = on.get(key); if (l) l.push(a); else on.set(key, [a]); }
+    const groups = [...on].filter(([, l]) => l.length >= G.face.minOn).sort((x, y) => y[1].length - x[1].length || x[0] - y[0]);
+    for (const [key, kids] of groups) {
+      const b = Math.floor(key / 8); const code = key % 8; if ((plugs.of[b]?.size ?? 0) === 1 && of[b]! >= 0) continue;
+      const id = base.length; base.push(b); const d: [number, number, number] = [0, 0, 0]; d[code >> 1] = code & 1 ? 1 : -1; normal.push(d);
+      for (const a of kids) of[a] = id; if (of[b]! < 0) of[b] = id;
+    }
+    if (base.length) out = { of, normal, base };
+  }
+  faceCache.set(model, out); return out;
+}
 /** 순서대로 놓을 때, 놓이는 순간 이미 놓인 꽂힌 이웃이 서로 다른 축(이나 쪽)에 있는 부품의 수 — 어느 길로도 뚫지 않고는 못 들어오는 부품. 상자를 모르면 0 */
 export function plugViolations(model: ModelInfo, order: readonly number[]): number {
   const w = worldBoxesOf(model); if (!w) return 0; const plugs = plugsOf(w); const placed = new Uint8Array(w.n); let bad = 0;
@@ -227,10 +255,12 @@ export function pitEvents(model: ModelInfo, order: readonly number[]): number {
  */
 function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null, mergeBody: boolean): GuidedOrder {
   const plug = plugOrder(model);
-  if (plug && plug.jams === 0) { const a = zoneOrderRun(model, zones, flat, source, graph, mergeBody, true); if (!a.jammed && plugViolations(model, a.seq.map((p) => p.idx)) === 0) return a; }
-  return zoneOrderRun(model, zones, flat, source, graph, mergeBody, false);
+  // 겉 타일 떼기(detach)까지 넣은 순서 → 안 되면 꽂힘 · 안쪽 먼저만 → 그것도 안 되면 예전 순서
+  if (plug && plug.jams === 0) for (const detach of [true, false]) { const a = zoneOrderRun(model, zones, flat, source, graph, mergeBody, true, detach); if (!a.jammed && plugViolations(model, a.seq.map((p) => p.idx)) === 0) { ruled.add(model); return a; } }
+  ruled.delete(model);
+  return zoneOrderRun(model, zones, flat, source, graph, mergeBody, false, false);
 }
-function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null, mergeBody: boolean, rules: boolean): GuidedOrder {
+function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null, mergeBody: boolean, rules: boolean, detach: boolean): GuidedOrder {
   const n = model.instances.length; const w = worldBoxesOf(model);
   const partAt = new Array<Part>(n); const rank = new Int32Array(n).fill(n); flat.forEach((p, r) => { partAt[p.idx] = p; rank[p.idx] = r; });
   for (const p of makePartList(model)) partAt[p.idx] ??= p; // 단계가 일부에만 있으면 기본 순서에 빠지는 부품
@@ -272,19 +302,38 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
   let jammed = 0;
   // 안쪽부터: 가림 비율의 띠가 높은 것을 먼저
   const inside = rules ? occlusionOf(model) : null; const band = new Int8Array(n); if (inside) for (let i = 0; i < n; i++) band[i] = insideBand(inside.occ[i]!);
-  const canPlace = (i: number) => !placed[i] && !!ready[i] && !waits[i];
+  // 겉 타일 떼기 (2026-12-25 주인 결정 — 큐브의 빨간 윗면 타일): 서브 조립(뚜껑)에 딸린 겉 부품이 블록 밖의 더 안쪽 부품을 가리면 그 블록과 같이 놓지 않고 맨 마지막에 놓아요 (옆면이 다 선 뒤).
+  // 뗄 수 있는 부품 = 제 블록의 다른 부품을 받치지 않고(위에 닿은 블록 부품이 없다), 그 부품을 기다리는 부품(꽂힘 순서)이 떼는 부품뿐인 것. held = 아직 붙잡아 둔 부품
+  const held = new Uint8Array(n); let holding = 0;
+  const cover = detach && plug && inside && graph ? occlusionOf(model, true) : null;
+  if (cover?.by && plug && graph) {
+    const covers = new Uint8Array(n); const margin = G.inside.detachMargin;
+    for (let j = 0; j < n; j++) for (const i of cover.by[j]!) if (blockOf[i] !== blockOf[j] && cover.occ[j]! >= cover.occ[i]! + margin) covers[i] = 1;
+    for (const b of blocks) if (b.unit && !b.sub) for (const i of b.parts) if (covers[i] && !graph.adj[i]!.some((nb) => blockOf[nb] === blockOf[i] && layer[nb]! > layer[i]!)) held[i] = 1;
+    for (let again = true; again; ) { again = false; for (let i = 0; i < n; i++) if (held[i] && plug.after[i]!.some((j) => !held[j])) { held[i] = 0; again = true; } }
+    // 블록이 통째로 떼어지면 떼는 것이 아니다 (그 블록이 그냥 뒤로 밀릴 뿐)
+    for (const b of blocks) if (b.parts.every((i) => held[i])) for (const i of b.parts) held[i] = 0;
+    for (let i = 0; i < n; i++) holding += held[i]!;
+  }
+  const canPlace = (i: number) => !placed[i] && !!ready[i] && !waits[i] && !held[i];
+  const faces = rules ? facesOf(model) : null;
   /** list에서 지금 놓을 부품 (놓을 수 있는 것이 없으면 -1) */
-  const pick = (all: readonly number[]): number => {
+  const pick = (from: readonly number[]): number => {
+    // 면 단위 (GUIDED_CONFIG.face): 방금 놓은 부품이 면에 들면 그 면의 남은 부품부터 — 면 하나를 끝내고 다음 면으로 (두 면을 번갈아 채우지 않는다)
+    let all = from; if (faces && last >= 0 && faces.of[last]! >= 0) { const same = from.filter((i) => faces.of[i] === faces.of[last] && canPlace(i)); if (same.length) all = same; }
     let top = -1; for (const i of all) if (canPlace(i) && band[i]! > top) top = band[i]!;
     const list = inside ? all.filter((i) => band[i] === top) : all; // 가장 안쪽 띠의 후보만
     let low = Infinity, near = Infinity;
     for (const i of list) { if (!canPlace(i) || layer[i]! > low) continue; const d = distTo(i); if (layer[i]! < low) { low = layer[i]!; near = d; } else if (d < near) near = d; }
-    let best = -1, bc = 0, bd = 0;
+    let best = -1, bc = 0, bd = 0, bt = 0;
+    // 새 면을 시작할 때는 방금 끝낸 면의 옆 면부터 (면의 방향이 덜 바뀌는 쪽 — 맞은편 면으로 건너뛰어 카메라가 왔다 갔다 하지 않게)
+    const lf = faces && last >= 0 ? faces.of[last]! : -1;
+    const turn = (i: number) => { const f = lf >= 0 ? faces!.of[i]! : -1; if (f < 0 || f === lf) return 0; const a = faces!.normal[f]!, q = faces!.normal[lf]!; return 1 - (a[0] * q[0] + a[1] * q[1] + a[2] * q[2]); };
     for (const i of list) {
       if (!canPlace(i) || layer[i] !== low) continue;
       const d = distTo(i); if (d > near + G.zoneOrder.detourMm) continue;
-      const c = cost(i);
-      if (best < 0 || c < bc || (c === bc && (d < bd - 1e-6 || (d < bd + 1e-6 && rank[i]! < rank[best]!)))) { best = i; bc = c; bd = d; }
+      const c = cost(i); const tn = turn(i);
+      if (best < 0 || tn < bt - 1e-9 || (tn < bt + 1e-9 && (c < bc || (c === bc && (d < bd - 1e-6 || (d < bd + 1e-6 && rank[i]! < rank[best]!)))))) { best = i; bc = c; bd = d; bt = tn; }
     }
     return best;
   };
@@ -395,6 +444,7 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
       if (lost.length && !blocks.some((x) => x.zone <= home && x.left && x.parts.some(canPlace))) { ready[lost.reduce((m, k) => (layer[k]! < layer[m]! || (layer[k] === layer[m] && rank[k]! < rank[m]!) ? k : m), lost[0]!)] = 1; unsupported++; continue; }
     }
     if (best < 0) {
+      if (holding) { held.fill(0); holding = 0; continue; } // 나머지가 다 섰다: 떼어 둔 겉 부품을 놓아요
       // 놓을 수 있는 블록이 없는데 꽂힘 순서를 기다리는 부품이 남았다 (서로 물린 순서 · 먼저 올 부품에 받침이 없다): 가장 낮은 것 하나를 풀어 준다 — 그 부품은 제 축으로 못 들어와 제자리에 나타나요
       let jam = -1; for (let i = 0; i < n; i++) if (!placed[i] && ready[i] && waits[i] && (jam < 0 || layer[i]! < layer[jam]! || (layer[i] === layer[jam] && rank[i]! < rank[jam]!))) jam = i;
       if (jam >= 0) { waits[jam] = 0; jammed++; continue; }

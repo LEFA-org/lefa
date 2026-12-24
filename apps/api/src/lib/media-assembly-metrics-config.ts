@@ -85,6 +85,12 @@ export const ASM_METRICS_CONFIG = {
    */
   inside: { marginFrac: 0.15, maxFrac: 0.05 },
   /**
+   * M22 꽂히는 자리가 보인다 (2026-12-25 주인 결정 — 촬영 규칙 "놓는 부품은 모두 놓이는 순간 화면에 보여야 해요"): 부품이 내려앉은 프레임의 카메라에서, 그 부품이 들어온 쪽의 면(꽂히는 자리의 겉)이
+   * 화면 안(margin)에 있고 · 카메라 쪽을 향하고(들어온 방향과 카메라 방향의 코사인 > backCos — 뒷면이 아니다) · 이미 놓인 부품에 가리지 않은 표본이 minVisible 이상인 부품의 비율 ≥ minFrac.
+   * lookBack = 들어온 방향을 재는 앞 프레임 수 (제자리에 나타난 부품은 위에서 온 것으로 본다). minFrac은 사람이 정한 값이 아니다 (TBD)
+   */
+  seatView: { minVisible: 0.5, backCos: 0.09, margin: 0.02, lookBack: 3, minFrac: 0.9 },
+  /**
    * M20 실제 형상 관통 (assembly-metrics/mesh): 부품 메시를 resMm 복셀로 채우고 erode칸 깎은 "속"끼리 겹친 부피(최종 자리의 겹침은 뺀 것)가 minMm3를 넘은 적이 있는 움직이는 부품 수 ≤ maxParts.
    * M1(상자 · 부피 비율)이 못 보는 "얇은 판을 지나가는 스터드 · 최종 자리에서 상자가 겹치는 이웃을 뚫는 길 · 돌면서 지나가는 것"을 잡는다. maxVoxels = 부품 종류 하나의 격자 칸 수 위 끝 (넘으면 그 종류는 재지 않는다)
    */

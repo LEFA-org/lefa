@@ -45,7 +45,8 @@ import { MOTION_CONFIG } from '../media-motion-config';
 import { solveApproaches, worldBoxesOf, type Approach, type ApproachReq, type ApproachStats, type LumpGroups } from './approach';
 import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRanks, steppedFrame, trackEase } from './motion-engine';
 import { defaultVia, explodeLayout, explodeOffsetAt, explodePath, floatSwingMm, heldInPlace, type ExplodeLayout } from './assembly-sequence/explode-layout';
-import { tableLayout, tablePath, tableVia, type TableLayout } from './assembly-sequence/table-layout';
+import { SPREAD_CONFIG } from '../media-assembly-spread-config';
+import { tableLayout, tablePath, tableSeatLength, tableSeatPath, tableVia, type TableLayout } from './assembly-sequence/table-layout';
 import { insertAxes, lumpPath, seatRemaining } from './assembly-sequence/seat';
 
 /**
@@ -256,7 +257,7 @@ function sizeOf(model: ModelInfo, i: ModelInstanceInfo): number {
 /** 움직이는 단위와 순서. 같은 입력이면 늘 같은 결과 (모델 객체마다 기억) */
 export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
   // reach · start는 안쪽 먼저 · 층 묶음(inner)을 바꾼다 — 키에 넣어야 reach를 지운 트랙이 옛 순서를 캐시에서 받지 않는다
-  const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.reach !== undefined}|${!!a.start}|${a.targetIds.join(',')}${a.seat?.listed ? '|listed' : ''}`;
+  const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.reach !== undefined}|${!!a.start}|${a.targetIds.join(',')}${a.seat?.listed || a.start?.kind === 'table' ? '|listed' : ''}`;
   let byModel = plans.get(model); if (!byModel) { byModel = new Map(); plans.set(model, byModel); }
   const hit = byModel.get(key); if (hit) return hit;
   const targets = resolveTargets(model, a.targetIds);
@@ -294,7 +295,8 @@ export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
     || (inner && source !== 'seeded' ? (idxOf!.get(x.key) ?? Infinity) - (idxOf!.get(y.key) ?? Infinity) || 0 : 0) // 속을 쌓는 순서는 structuralOrder처럼 모델 순서로 끝낸다 (seed와 상관없이 같은 조립)
     || seededUnit(a.seed, x.key) - seededUnit(a.seed, y.key) || (x.key < y.key ? -1 : 1);
   // listed(Guided의 눌러 끼우기 트랙): 부품 순서는 targetIds 순서 그대로 — 모듈이 받침 · 박자를 보고 정한 순서를 단계 · 높이로 다시 정렬하지 않는다
-  if (a.seat?.listed) { const li = new Map(a.targetIds.map((id, i) => [id, i] as const)); units.sort((x, y) => (li.get(x.key) ?? Infinity) - (li.get(y.key) ?? Infinity) || (x.key < y.key ? -1 : 1)); } else units.sort(byOrder);
+  // 펼친 자리에서 오는 트랙(Spread)도 같다 — seat 필드가 없어도 모듈이 정한 순서 그대로 (꽂힘 순서 · 안쪽부터가 묶음 안에서 뒤집히지 않게)
+  if (a.seat?.listed || a.start?.kind === 'table') { const li = new Map(a.targetIds.map((id, i) => [id, i] as const)); units.sort((x, y) => (li.get(x.key) ?? Infinity) - (li.get(y.key) ?? Infinity) || (x.key < y.key ? -1 : 1)); } else units.sort(byOrder);
   if (grouped) for (const u of units) {
     if (u.ids.length < 2) continue;
     const list = groups.get(u.key)!.map((i) => ({ key: i.id, step: i.step ?? Infinity, low: bottomOf(i.id, position(i)?.[1] ?? 0), center: position(i) }));
@@ -764,6 +766,18 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
       const left = overshootFloor(a, 1 - trackEase(a, q), ap?.dist ?? d);
       // 막힌 부품(approach inplace): 날아오지 않고 popAt에 제자리에 불투명하게 나타난다 — 뚫고 들어가지도, 비치지도(투명 → 불투명은 흰 배경과 섞여 밝아 보였다) 않는다
       if (ap?.inplace) { move(acc, sl.ids, [0, 0, 0], null, q >= APPROACH_CONFIG.inplace.popAt); continue; }
+      // 바닥에 펼친 자리의 부품 (퍼져서 모이기 — 2026-12-25 주인 결정: 가져와서 "설명서처럼" 천천히 끼운다): 같은 길을 운반 → 정렬 → 누르기의 시간표로 지난다. 끼우는 구간(via → 제자리)에서 천천히 눌려 앉는다.
+      // 시간표는 SPREAD_CONFIG.seat (트랙에 seat 필드를 두지 않는다 — 저장 스키마 그대로)
+      if (st && st.liftOf(sl.ids[0]!) !== undefined) {
+        const cfg = SPREAD_CONFIG.seat[a.stagger ? 'burst' : 'individual']; const frames = sl.fall * Math.max(1, a.durationFrames - 1);
+        const seat = (hoverMax: number) => ({ hoverMm: Math.min(cfg.hoverMm, hoverMax), alignFrames: Math.round(cfg.alignSeconds * fps), pressFrames: Math.max(1, Math.round(cfg.pressSeconds * fps)), creep: cfg.creep });
+        if (ap?.loose) { const L = ap.dist ?? d; move(acc, sl.ids, scale(ap.dir, seatRemaining(seat(L / 2), frames, q * frames, L, (x) => trackEase(a, x)).remain), null, true); continue; }
+        for (const id of sl.ids) {
+          const e = st.at(id) ?? [0, 0, 0]; const via = ap?.via ?? st.viaOf(id, e); const lift = st.liftOf(id) ?? 0; const len = tableSeatLength(e, via, lift);
+          move(acc, [id], tableSeatPath(e, via, lift, seatRemaining(seat(len.hoverMax), frames, q * frames, len.total, (x) => trackEase(a, x)).remain), null, true);
+        }
+        continue;
+      }
       if (st && ap?.loose) { move(acc, sl.ids, scale(ap.dir, (ap.dist ?? d) * left), null, true); continue; } // 분해 자리에서 오는 길이 막힌 부품: 막히지 않는 쪽에서 짧게
       if (st) { for (const id of sl.ids) { const e = st.at(id) ?? [0, 0, 0]; const l = overshootFloor(a, 1 - trackEase(a, q), Math.hypot(e[0], e[1], e[2])); const pos = st.pathOf(id, e, ap?.via ?? st.viaOf(id, e), l); move(acc, [id], a.float ? add(pos, floatHover(a, id, localFrame, fps, l)) : pos, a.float ? floatTilt(model, a, st.layout, id, l) : spin(sl.u, l), true); } continue; }
       if (a.seat) { // 눌러 끼우기 (Guided): 끼우는 축으로 운반 → 정렬 → 누르기. 회전은 운반 구간에서만 (끼울 자세로 돌려서 맞춘다) — evaluate의 다른 경로와 달리 부품 하나의 비행 프레임으로 센다

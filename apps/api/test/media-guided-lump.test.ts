@@ -1,5 +1,6 @@
 // 덩어리 붙이기 (설계 H9 · 조각 Z9): 큰 서브 조립을 옆에서 만든 뒤 통째로 붙인다. 끈 상태의 계획은 media-guided-golden.test.ts가 지킨다.
 import { describe, expect, it } from 'vitest';
+import { GUIDED_CONFIG } from '../src/lib/media-assembly-guided-config';
 import { buildProjectFromTemplate, evaluate, modelStateAt, overlapsAtRest, remapFps, resolveTargets, setSceneDuration, validateSnapshot, worldBoxesOf, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { collectSeries, measureSeries } from '../src/lib/media-scene/assembly-metrics';
 import { arrivalFrames } from '../src/lib/media-scene/arrival';
@@ -12,6 +13,9 @@ import { asmMaxSpeed, naturalAssemblySeconds } from '../src/lib/media-scene/asse
 import { heroEndView } from '../src/lib/media-scene/scene-sequence';
 import { guidedSnapshot } from './media-guided-helpers';
 import { car, cube, ginger } from './media-seq-fixtures';
+
+// 2026-12-25: 덩어리 붙이기는 기본이 꺼졌다 (주인 결정 — 놓는 부품은 모두 놓이는 순간 그 자리에서 보여야 한다). 이 파일은 켰을 때의 동작을 지킨다
+(GUIDED_CONFIG.lump as { enabled: boolean }).enabled = true;
 
 const FPS = 30;
 const model = ginger();
