@@ -1,0 +1,58 @@
+// 조립 품질 지표(media-scene/assembly-metrics)의 한도 (2026-12-24 조립 재설계 S0 — 설계서 6.1의 M1~M12). 숫자는 모두 TBD(사람이 눈으로 정한 값이 아니다):
+// 주인이 반복해서 말한 증상(뚫고 들어감 · 되다 마는 느낌 · 공중 부품 · 카메라가 모델을 놓침 · 급변 · 떠 있음 · 멈춘 듯함)을 숫자로 바꾼 첫 값이고, 지금 조립의 측정값이 아니라 "이 정도면 사람 눈에 괜찮다"는 목표다.
+// 한도를 넘은 템플릿이 있다고 이 값을 느슨하게 하지 않는다 — 넘으면 원인을 고친다. 장면 엔진(media-scene)이 읽으니 의존성이 없는 파일로 둔다.
+// 관통의 한도(overlapFrac · partsFrac · volMax)와 화면 밖 여유는 이미 있는 조립 불변식(media-assembly-invariants-config)을 그대로 쓴다 — 같은 기준을 두 곳에 두지 않는다
+
+export const ASM_METRICS_CONFIG = {
+  /** 도착 · 비행 판정: offsetMm 이하면 제자리, movingEpsMm 넘게 앞 프레임과 오프셋이 다르면 "움직이는 중", opacityEps 이하의 불투명도는 안 보이는 것으로 본다 */
+  state: { settleMm: 0.5, movingEpsMm: 0.01, opacityEps: 0.02 },
+
+  /** M2 제자리 등장: 날아오지 못하고 나타나는 부품(보이는 프레임에서 한 번도 움직이지 않은 채 도착) ÷ 이번 장면에서 조립된 부품 ≤ maxFrac */
+  inPlace: { maxFrac: 0.05, maxMoveFrames: 0 },
+
+  /**
+   * M3 부품당 보이는 비행: 한 부품이 움직이는 프레임 수와 화면에서 움직인 길이(화면 짧은 변의 비율, 카메라 움직임은 빼고 부품의 움직임만 합한 것).
+   * 같은 때(출발 프레임 간격 ≤ burstGapFrames)에 burstMinRun개 이상이 이어 출발하면 "묶음", 그 밖은 "개별".
+   * 개별은 minFramesIndividual 프레임 이상 · minTravelFrac 이상 움직여야 하고, 묶음은 minFramesBurst 프레임 이상. 못 미친 부품의 비율 ≤ maxFailFrac
+   */
+  flight: { minFramesIndividual: 12, minFramesBurst: 6, minTravelFrac: 0.06, burstGapFrames: 3, burstMinRun: 3, maxFailFrac: 0.05 },
+
+  /** M4 받침: 도착한 프레임의 앞 프레임에서 이미 놓여 있던 부품 또는 바닥과 (바깥 상자 기준) toleranceMm 안에 닿아 있어야 한다. 받침 없는 부품 수의 비율 ≤ maxFrac */
+  support: { toleranceMm: 0.5, maxFrac: 0 },
+
+  /**
+   * M5 누르기 구간: 도착 직전 frames 프레임 동안 움직임의 방향이 끼우는 축(인스턴스 transform의 로컬 Y 열 — LDraw 스터드 방향 추정. 부호는 보지 않는다)과 maxAngleDeg 이내이고
+   * 부품 회전은 maxRotDeg 이내여야 한다. 못 미친 부품의 비율 ≤ maxFailFrac. axisColumn = transform 배열에서 축 열의 시작 칸 (4 = 로컬 Y)
+   */
+  press: { frames: 4, maxAngleDeg: 5, maxRotDeg: 0.5, minTravelMm: 0.5, maxFailFrac: 0.05, axisColumn: 4 },
+
+  /** M6 처음과 끝: 처음 프레임에 보이는 가장 낮은 부품이 모델 바닥에서 떠 있는 길이 ≤ maxStartLiftMm · 마지막 모델 프레임에 제자리가 아닌 부품 수 ≤ maxEndResidual */
+  rest: { maxStartLiftMm: 0.5, maxEndResidual: 0 },
+
+  /** M7 색과 불투명도: 반투명(0 < opacity < 1)인 적이 있는 부품 수 ≤ maxFadeParts · 강조 세기(highlight.amount)의 가장 큰 값 ≤ maxHighlight · 프레임 사이 변화 ≤ maxHighlightStep · 다른 부품을 어둡게 하는 정도 ≤ maxDim */
+  color: { maxFadeParts: 0, maxHighlight: 0.35, maxHighlightStep: 0.2, maxDim: 0 },
+
+  /** M8 카메라: 프레임 사이 (방위 · 고도) 각속도의 가장 큰 값(도/초) ≤ maxSpeedDegPerS · 각가속도(도/초²) ≤ maxAccelDegPerS2 · 컷은 따로 재서 알려 줄 뿐 한도가 없다 */
+  camera: { maxSpeedDegPerS: 120, maxAccelDegPerS2: 1500 },
+
+  /** M9 한 프레임에 새로 보이는 부품 수의 가장 큰 값 ≤ maxNewPerFrame (묶음의 상한 — 장면 끝에서 부품이 한꺼번에 나타나는 깜빡임을 잡는다) */
+  newParts: { maxPerFrame: 10 },
+
+  /** M10 화면 안: 날아오는 부품의 상자(모르면 중심)가 화면(0..1, 가장자리 밖으로 margin까지는 봐준다 — 조립 불변식 2번과 같은 값) 안에 있는 표본 비율 ≥ minInFrame · 카메라가 모델 상자 안에 들어간 프레임 수 ≤ maxCameraInside */
+  frame: { minInFrame: 0.95, margin: 0.02, maxCameraInside: 0 },
+
+  /**
+   * M11 비행 중 구도 전환: windowFrames 프레임 안에 카메라 방위가 yawDeg 넘게 · 대상까지 거리가 distRatio(비율) 넘게 · 보는 점이 모델 대각선의 targetFrac 넘게 바뀌면 "구도 전환"이고,
+   * 전환이 이어진 동안 날아오는 부품이 있으면 센다. 컷(장면이 바뀜)도 한 번. 센 횟수 ≤ maxEvents
+   */
+  recompose: { windowFrames: 15, yawDeg: 25, distRatio: 0.3, targetFrac: 0.25, maxEvents: 0 },
+
+  /**
+   * M12 무동작 구간: 첫 움직임부터 마지막 도착 사이에 부품이 하나도 움직이지 않고 카메라도 cameraMinDegPerS(도/초) · cameraMinDistPerS(거리의 비율/초) 미만인 (그보다 빠른 카메라는 회전 · 다가가기 박자로 본다) 가장 긴 구간(초) ≤ maxIdleS.
+   * 카메라가 그보다 빠르게 움직이는 구간은 박자라서 무동작이 아니다. 앞의 준비 구간과 끝 정지는 보지 않는다
+   */
+  idle: { maxIdleS: 0.5, cameraMinDegPerS: 6, cameraMinDistPerS: 0.1 },
+
+  /** 부품이 하나도 없거나 상자를 모를 때 쓰는 값: 화면 투영의 가까운 면 (mm) */
+  nearMm: 1,
+} as const;
