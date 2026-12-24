@@ -53,6 +53,19 @@ export const ASM_METRICS_CONFIG = {
    */
   idle: { maxIdleS: 0.5, cameraMinDegPerS: 6, cameraMinDistPerS: 0.1 },
 
+  // ── M15~M17 (2026-12-24 구역 설계 5장 — 값은 모두 TBD) ──
+  /**
+   * M15 동시 활동 지점: windowS 창(stepS씩 옮김)에서 날고 있는 부품의 가운데를 모델 대각선 × radiusFrac 안에서 이어 묶은 덩어리 수.
+   * 두 곳 이상인 창의 비율 ≤ maxMultiFrac · 잇따른 배치의 거리가 대각선 × jumpFrac를 넘는 비율 ≤ maxJumpFrac
+   */
+  spots: { windowS: 1, stepS: 0.5, radiusFrac: 0.12, jumpFrac: 0.25, maxMultiFrac: 0.3, maxJumpFrac: 0.03 },
+
+  /** M16 구역 전환: 두 구역이 함께 나는 프레임 비율 ≤ maxMixedFrac · 구역 밖 배치 비율 ≤ maxOutsideFrac · 잇따른 구역 전환 사이 ≥ minSwitchGapS초 */
+  zoneSwitch: { maxMixedFrac: 0.01, maxOutsideFrac: 0.03, minSwitchGapS: 2.5 },
+
+  /** M17 구역별 최소 노출: 구역 차례의 길이 ≥ minS초 · 그동안 구역 상자가 화면 안(frame.margin)인 프레임 비율 ≥ minInFrame */
+  zoneExposure: { minS: 2, minInFrame: 0.95 },
+
   /** 부품이 하나도 없거나 상자를 모를 때 쓰는 값: 화면 투영의 가까운 면 (mm) */
   nearMm: 1,
 } as const;

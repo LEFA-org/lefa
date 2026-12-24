@@ -202,11 +202,12 @@ describe('M12 idle stretch', () => {
 describe('collectSeries on real templates (same evaluate as the preview and the export)', () => {
   const model = cube(); const slugs = ['cinematic-reveal', 'assembly-preview', 'satisfying-build-v2', 'build-story', 'exploded-assembly', 'dynamic-assembly'] as const;
   const build = (slug: string) => buildProjectFromTemplate(slug as never, { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'T', creator: 'C', partCount: model.instances.length, model, hasBuildSteps: true } as never).snapshot;
-  for (const slug of slugs) it(`${slug}: twelve metrics, an assembly scene, deterministic`, () => {
+  for (const slug of slugs) it(`${slug}: fifteen metrics, an assembly scene, deterministic`, () => {
     const snap = build(slug); const a = measureSeries(collectSeries(snap, model)); const b = measureSeries(collectSeries(snap, model));
-    expect(a.metrics.map((m) => m.id)).toEqual(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12']);
+    expect(a.metrics.map((m) => m.id)).toEqual(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17']);
+    expect(a.metrics.filter((m) => m.id === 'M16' || m.id === 'M17').map((m) => m.pass), 'no zone table').toEqual([null, null]);
     expect(a.assemblyScenes).toBeGreaterThan(0); expect(a.frames).toBe(snap.durationFrames); expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    expect(a.passed + a.failed + a.unmeasured).toBe(12);
+    expect(a.passed + a.failed + a.unmeasured).toBe(15);
     expect(a.metrics.find((m) => m.id === 'M6')!.pass, 'every template ends with all parts seated').toBe(true);
     expect(partLives(collectSeries(snap, model)).length).toBeGreaterThan(model.instances.length * 0.5);
   }, 60_000);

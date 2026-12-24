@@ -197,8 +197,9 @@ describe('guided: 등록 · 결정성 · 시간', () => {
 
 describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
   const run = (m: ModelInfo) => { const { report } = measureSnapshot(guidedSnapshot(m), m); return Object.fromEntries(report.metrics.map((x) => [x.id, x])); };
-  it('차(상자 없음) · 큐브: 지표가 하나도 실패하지 않는다', () => {
-    for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r)) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
+  it('차(상자 없음) · 큐브: M1~M12가 하나도 실패하지 않는다', () => {
+    // M15(동시 활동 지점)는 구역 순서를 넣기 전의 guided가 아직 못 지키는 새 목표라 여기서 뺀다 (M16 · M17은 구역표가 없어 잴 것이 없다)
+    for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r).filter((v) => !['M15', 'M16', 'M17'].includes(v.id))) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
   });
   it('큐브: 관통 0 · 제자리 등장 0 · 받침 없는 부품 0 · 스터드 축 위반 0', () => {
     const r = run(cube()); expect(r.M1!.values.hitParts).toBe(0); expect(r.M2!.pass).toBe(true); expect(r.M4!.pass).toBe(true); expect(r.M5!.values.off).toBe(0);
