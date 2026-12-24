@@ -146,7 +146,7 @@ export default {
       const s0 = await savedSnap(p, id, (x) => x.templateSlug === SLUG, 'Assembly saved');
       expect(s0.scenes.map((x) => x.name).join('/') === 'Hook/Assembly/Reveal', `scenes: ${s0.scenes.map((x) => x.name).join(' / ')}`);
       expect(!s0.direction?.motion?.variant, `a style is saved by default: ${JSON.stringify(s0.direction)}`);
-      expect(s0.scenes[1].sequence?.kind === 'sequential', `the default Assembly scene is ${s0.scenes[1].sequence?.kind}`);
+      expect(s0.scenes[1].sequence?.kind === 'guided', `the default Assembly scene is ${s0.scenes[1].sequence?.kind}`);
       const two = (await cardIds(p)).filter((x) => x !== 'blank'); // 빈 프로젝트 카드는 3D 템플릿이 아니다
       expect(two.length === 2 && two[0] === SLUG && two[1] === 'hero-reveal', `with Assembly picked the 3D cards are: ${two.join(', ')}`);
 
@@ -179,7 +179,7 @@ export default {
 
       // 5. 되돌리기: 설명서처럼으로 돌아오고 저장된 스타일이 사라진다
       await p.locator('.ult-toast').filter({ hasText: 'Assembly style' }).getByRole('button', { name: 'Undo' }).click();
-      const s2 = await savedSnap(p, id, (x) => !x.direction?.motion?.variant && x.scenes[1].sequence?.kind === 'sequential', 'undo saved');
+      const s2 = await savedSnap(p, id, (x) => !x.direction?.motion?.variant && x.scenes[1].sequence?.kind === 'guided', 'undo saved');
       expect(JSON.stringify(s2.scenes) === JSON.stringify(s0.scenes), 'after Undo the scenes are not the same as before');
       expect(await styleSeg(p).getByRole('radio', { name: 'By the manual' }).isChecked(), 'By the manual is not marked after Undo');
       // 다시 퍼져서 모이기로 두고 내보낸다

@@ -2,13 +2,15 @@
 // 플래그 꺼짐 가드(목록 · 만들기) · 스타일 → 엔진 매핑 · 스타일 정리(sanitize) · 옛 스냅샷 호환 · 스타일 바꾸기 · 단계 없는 모델 · 길이 · 장면 구성 · 이름 카탈로그
 import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../web/src/i18n';
-import { ASM_CARD_ORDER, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, isAsmStyle } from '../src/lib/media-assembly-config';
+import { ASM_CARD_ORDER, ASM_CONFIG, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, isAsmStyle } from '../src/lib/media-assembly-config';
+import { ENDING_CONFIG } from '../src/lib/media-direction-config';
 import { ASM_INVARIANTS } from '../src/lib/media-assembly-invariants-config';
 import { AUTO_FORMULA_TEMPLATES } from '../src/lib/media-length-config';
 import { ENGINE_TEMPLATES, isTemplateSlug } from '../src/lib/media-project-config';
-import { SCENE_LIMITS, buildProjectFromTemplate, evaluate, findPenetrationsInScene, findTemplate, listedTemplates, modelStateAt, resolveTemplateSlug, sortedScenes, templateUsable, validateSnapshot, type ModelInfo, type ProjectSnapshot } from '../src/lib/media-scene';
+import { SCENE_LIMITS, buildProjectFromTemplate, evaluate, findPenetrationsInScene, findTemplate, listedTemplates, modelStateAt, resolveTemplateSlug, sortedScenes, templateUsable, validateSnapshot, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { ASSEMBLY_STYLE_ENGINES, assemblyLengths, buildAssemblyScenes, hasAsmSection, hasNoSteps, naturalAssemblySeconds, sequenceEngine } from '../src/lib/media-scene/assembly';
-import { assemblyTracksOf, sceneSequenceOf } from '../src/lib/media-scene/scene-sequence';
+import { guidedNaturalFrames } from '../src/lib/media-scene/assembly-sequence';
+import { assemblyTracksOf, heroEndView, sceneSequenceOf } from '../src/lib/media-scene/scene-sequence';
 import { applyLengthChoice, setFullBuild } from '../src/lib/media-scene/length-mode';
 import { setVariant, variantOf, variantsOf } from '../src/lib/media-scene/look-motion';
 import { hiddenByAssembly, ASSEMBLY_ENGINES } from '../src/lib/media-scene/templates';
@@ -70,12 +72,14 @@ describe('assembly: style → engine mapping (one place) and sanitizing', () => 
     const run = (style: string | undefined) => buildAssemblyScenes({ fps: FPS, aspect: '9:16', modelId: 'm', model: m, seed: 42, ...(style ? { style: style as never } : {}) });
     expect(run('constructor').style).toBe('guided'); expect(run('__proto__').style).toBe('guided'); expect(run(undefined).style).toBe('guided');
   });
-  it('guided is wired to the existing sequential module, exploded to the existing Exploded Assembly engine; the style name and description are English keys with ko · ja', () => {
+  it('guided is wired to the guided (by the manual) module, exploded to the existing Exploded Assembly engine; the style name and description are English keys with ko · ja', () => {
     const m = cube();
     const kindOf = (style: 'guided' | 'exploded') => sceneSequenceOf(scenesOf(build(ASM_SLUG, m, style === 'guided' ? {} : { variant: style }))[1]!)?.kind;
-    expect(kindOf('guided')).toBe('sequential'); expect(kindOf('exploded')).toBe('exploded');
-    // S1이 끼울 자리: 시퀀스 모듈 하나를 조립 구간에 쓰는 엔진 (sequential 대신 'guided'를 넘기면 된다)
-    expect(sequenceEngine('sequential')({ fps: FPS, aspect: '9:16', modelId: 'm', model: m, seed: 42 }).scenes.map((x) => x.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
+    expect(kindOf('guided')).toBe('guided'); expect(kindOf('exploded')).toBe('exploded');
+    // guided 스타일 = sequenceEngine('guided') (같은 입력 → 같은 장면)
+    const input = { fps: FPS, aspect: '9:16' as const, modelId: 'm', model: m, seed: 42 };
+    expect(JSON.stringify(ASSEMBLY_STYLE_ENGINES.guided(input))).toBe(JSON.stringify(sequenceEngine('guided')(input)));
+    expect(sequenceEngine('guided')(input).scenes.map((x) => x.name)).toEqual(['Hook', 'Assembly', 'Reveal']);
     for (const style of ASM_STYLES) for (const key of [ASM_STYLE_NAMES[style], ASM_STYLE_DESCS[style]]) for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]?.[key], `${lang}: ${key}`, ).toBeTruthy();
     for (const key of ['Assembly', 'Assembly style', 'Spread and gather', 'By the manual']) for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]?.[key], `${lang}: ${key}`).toBeTruthy();
   });
@@ -142,7 +146,7 @@ describe('assembly: styles in the saved snapshot (old snapshots and switching)',
     expect(e.direction?.motion).toEqual({ variant: 'exploded' }); expect(sceneSequenceOf(scenesOf(e)[1]!)?.kind).toBe('exploded');
     expect(e.durationFrames).toBeGreaterThan(0); expect(e.work).toEqual(g.work);
     expect(JSON.stringify(e.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text)))).toBe(JSON.stringify(g.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text))));
-    const back = sw(e, 'guided', m); expect(back.direction?.motion?.variant).toBeUndefined(); expect(sceneSequenceOf(scenesOf(back)[1]!)?.kind).toBe('sequential');
+    const back = sw(e, 'guided', m); expect(back.direction?.motion?.variant).toBeUndefined(); expect(sceneSequenceOf(scenesOf(back)[1]!)?.kind).toBe('guided');
     expect(JSON.stringify(back.scenes)).toBe(JSON.stringify(g.scenes));
     // 값을 바꾸지 않고 다시 적용해도 같은 모습 (결정적)
     expect(JSON.stringify(sw(e, 'exploded', m).scenes)).toBe(JSON.stringify(e.scenes));
@@ -188,5 +192,23 @@ describe('assembly: length formula', () => {
       const l = assemblyLengths({ fps: FPS, model: m }); expect(l.hookFrames + l.assemblyFrames + l.revealFrames).toBe(l.totalFrames);
     }
     expect(naturalAssemblySeconds(null)).toBeGreaterThan(0);
+  });
+  it('the auto length of By the manual is the natural length of the guided module (also with Full Build)', () => {
+    const endView = heroEndView(null);
+    for (const [name, mk] of Object.entries(MODELS)) {
+      const m = mk();
+      for (const fullBuild of [false, true]) {
+        const nat = guidedNaturalFrames({ model: m, fps: FPS, seed: 42, idPrefix: 'scene-2-anim', endView, ...(fullBuild ? { fullBuild: true } : {}) });
+        expect(nat, name).toBeGreaterThan(0);
+        expect(naturalAssemblySeconds(m, fullBuild, { fps: FPS }), name).toBeCloseTo(nat / FPS, 9);
+        const s = build(ASM_SLUG, m, fullBuild ? { length: { mode: 'auto', fullBuild: true } } : {}); const [hook, asm, reveal] = scenesOf(s) as [Scene, Scene, Scene];
+        // Hook · Reveal은 모델이 커도 설정 초 그대로
+        expect(hook.durationFrames, name).toBe(Math.round(ASM_CONFIG.seconds.hook * FPS));
+        expect(reveal.durationFrames, name).toBe(Math.round(Math.max(ASM_CONFIG.seconds.reveal, ENDING_CONFIG.targetSeconds) * FPS));
+        // 전체 한도(maxTotalSeconds)를 넘는 길이만 잘린다
+        if (s.durationFrames < SCENE_LIMITS.maxTotalSeconds * FPS) expect(Math.abs(asm.durationFrames - nat), `${name} fullBuild=${fullBuild}`).toBeLessThanOrEqual(1);
+        else { expect(asm.durationFrames, name).toBeLessThan(nat); expect(s.durationFrames, name).toBe(SCENE_LIMITS.maxTotalSeconds * FPS); }
+      }
+    }
   });
 });

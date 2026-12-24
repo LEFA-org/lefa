@@ -1,18 +1,19 @@
 // "조립" 템플릿 (slug assembly — 조립 재설계 S2, 플래그 MEDIA_ASSEMBLY_V1): 장면은 시작(완성 모델의 한 컷) → 조립 → 완성 공개 셋. 조립 스타일(direction.motion.variant)이 조립 엔진을 고른다.
 // 스타일 → 엔진 매핑은 이 파일의 ASSEMBLY_STYLE_ENGINES 한 곳이다:
-//   guided(설명서처럼, 기본) → 지금은 기존 순차(sequential) 시퀀스 모듈. S1이 사람 조립 규칙 모듈(guided)을 만들면 아래 한 줄(sequenceEngine('sequential') → sequenceEngine('guided'))만 바꾼다.
+//   guided(설명서처럼, 기본) → 사람 조립 규칙 모듈 guided (./assembly-sequence/guided). Auto 길이도 이 모듈의 자연 길이(guidedNaturalFrames)다.
 //   exploded(퍼져서 모이기)   → 기존 Exploded Assembly 장면 엔진 (./exploded-assembly — 그대로, 출력도 같다)
 // 순수 · 결정적. 숫자는 ../media-assembly-config (TBD).
 import { ASM_CONFIG as C, ASM_DEFAULT_STYLE, ASM_SLUG, type AsmStyle } from '../media-assembly-config';
 import { ATPL_CONFIG } from '../media-assembly-template-config';
-import { buildSequence, emptySequence, orderParts, type AssemblySequence, type SequenceKind } from './assembly-sequence';
-import { camOf, clampSeconds, hookScene, revealScene, sweepOf, threeWay, TPL_SCENE_NAMES, type TemplateLength, type ThreeWay } from './assembly-template';
+import { ENDING_CONFIG } from '../media-direction-config';
+import { buildSequence, emptySequence, guidedNaturalFrames, orderParts, type AssemblySequence, type SequenceKind } from './assembly-sequence';
+import { camOf, hookScene, revealScene, sweepOf, threeWay, TPL_SCENE_NAMES, type TemplateLength, type ThreeWay } from './assembly-template';
 import { explodedAssemblyScenes } from './exploded-assembly';
 import type { ModelInfo } from './evaluate';
 import { dofClose } from './lens';
 import { createAnimationTrack, createScene } from './ops';
 import { heroEndView, withSequence } from './scene-sequence';
-import { type MediaAspect, type ProjectSnapshot, type Scene } from './schema';
+import { DEFAULT_FPS, SCENE_LIMITS, type MediaAspect, type ProjectSnapshot, type Scene } from './schema';
 
 export const ASM_SCENE_NAMES = TPL_SCENE_NAMES;
 export type AssemblyBuild = { fps: number; aspect: MediaAspect; modelId: string; model: ModelInfo | null; frontYawDeg?: number | null; seed: number; length?: TemplateLength; style?: AsmStyle };
@@ -25,28 +26,27 @@ export type AssemblyResult = {
 /** 스타일 하나의 조립 엔진: 같은 입력 → 같은 장면들 (순수 · 결정적) */
 export type AssemblyEngine = (o: AssemblyBuild) => AssemblyResult;
 
-// ── guided (지금: 기존 순차 모듈 연결 — 구조는 Exploded Assembly와 같다: Hook · 조립 · Reveal)
-/** 조립 구간의 자연 길이 (초): base + 묶음 수 × perGroup, [min, max]. fullBuild면 모든 부품이 따로 나올 만큼 늘린다 */
-export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = false): number {
-  const A = C.auto;
-  if (!model || !model.instances.length) return A.assemblyBase + A.perGroup * 3;
-  const o = orderParts(model);
-  const groups = Math.min(o.units.length, A.groupMax);
-  const auto = clampSeconds(A.assemblyBase + A.perGroup * groups, A.assemblyMin, A.assemblyMax);
-  if (!fullBuild) return auto;
-  const parts = o.units.reduce((n, u) => n + u.length, 0);
-  return Math.max(auto, (parts * C.fullBuild.minPartSeconds) / C.fullBuild.usableFrac);
+// ── guided — 구조는 Exploded Assembly와 같다: Hook · 조립 · Reveal
+/** 조립 구간의 자연 길이 (초): guided가 이 모델에 잡는 길이(guidedNaturalFrames — 끝 구도로 돌아오는 시간까지). fullBuild면 모든 부품이 따로 나오는 길이. 모델이 없으면 설정의 대체 길이 */
+export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = false, o: { fps?: number; frontYawDeg?: number | null; seed?: number } = {}): number {
+  if (!model || !model.instances.length) return C.auto.noModelSeconds;
+  const fps = o.fps ?? DEFAULT_FPS;
+  return guidedNaturalFrames({ model, fps, seed: o.seed ?? 0, idPrefix: 'scene-2-anim', endView: heroEndView(o.frontYawDeg), ...(fullBuild ? { fullBuild: true } : {}) }) / fps;
 }
-export function assemblyLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength }): AssemblyLengths {
-  const nat = naturalAssemblySeconds(o.model, o.length?.fullBuild === true);
-  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: C.targetFloor }, naturalAssemblyS: nat, ...(o.length ? { length: o.length } : {}) });
+export function assemblyLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength; frontYawDeg?: number | null; seed?: number }): AssemblyLengths {
+  const nat = naturalAssemblySeconds(o.model, o.length?.fullBuild === true, o);
+  // Auto: Hook · Reveal은 설정 초 그대로, 조립이 자연 길이를 가져간다. 구간의 가장 작은 비율(targetFloor)은 목표 길이에 맞출 때만 — Auto에 걸면 자연 길이가 긴 모델에서 Reveal이 수십 초가 된다.
+  // 전체 한도를 넘는 자연 길이는 조립 쪽만 줄인다
+  const target = o.length?.mode === 'target';
+  const fit = target ? nat : Math.min(nat, SCENE_LIMITS.maxTotalSeconds - C.seconds.hook - Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds));
+  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: target ? C.targetFloor : { hookShare: 0, revealShare: 0 } }, naturalAssemblyS: fit, ...(o.length ? { length: o.length } : {}) });
   return { ...w, naturalAssemblyS: nat };
 }
 
-/** 시퀀스 모듈 하나를 조립 구간에 쓰는 엔진. S1: sequenceEngine('guided') */
+/** 시퀀스 모듈 하나를 조립 구간에 쓰는 엔진. 조립 구간의 길이는 위의 자연 길이(guided) */
 export const sequenceEngine = (kind: SequenceKind): AssemblyEngine => (o) => {
   const { fps } = o; const full = o.length?.fullBuild === true;
-  const lengths = assemblyLengths({ fps, model: o.model, ...(o.length ? { length: o.length } : {}) });
+  const lengths = assemblyLengths({ fps, model: o.model, seed: o.seed, frontYawDeg: o.frontYawDeg ?? null, ...(o.length ? { length: o.length } : {}) });
   const end = heroEndView(o.frontYawDeg);
   const env = { environment: { background: ATPL_CONFIG.background, lighting: { ...ATPL_CONFIG.lighting } }, fov: ATPL_CONFIG.fov };
   const hook = hookScene({ id: 'scene-1', order: 0, startFrame: 0, frames: lengths.hookFrames, modelId: o.modelId, model: o.model, aspect: o.aspect, frontYawDeg: o.frontYawDeg ?? null, env, hook: C.hook, sweep: C.lightSweep.assembly, warmth: C.lightSweep.warmth, aperture: ATPL_CONFIG.lens.aperture });
@@ -70,10 +70,9 @@ const explodedEngine: AssemblyEngine = (o) => {
 
 /**
  * 스타일 → 조립 엔진 (한 곳). 새 스타일은 ASM_STYLES(../media-assembly-config)에 값을 더하고 여기에 한 줄.
- * S1(사람 조립 규칙): guided의 엔진을 sequenceEngine('guided')로 바꾼다 (SEQUENCE_MODULES에 guided 모듈을 등록한 뒤)
  */
 export const ASSEMBLY_STYLE_ENGINES: Readonly<Record<AsmStyle, AssemblyEngine>> = {
-  guided: sequenceEngine('sequential'),
+  guided: sequenceEngine('guided'),
   exploded: explodedEngine,
 };
 

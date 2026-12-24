@@ -26,12 +26,10 @@ export const ASM_CONFIG = {
    * "퍼져서 모이기"는 Exploded Assembly의 값(media-exploded-assembly-config)을 그대로 쓴다 — 이 값은 "설명서처럼"의 것
    */
   seconds: { card: 20, hook: 1.6, reveal: 4.2 },
-  /** "설명서처럼"의 자동(auto) 길이: 조립 구간 = base + 묶음 수 × perGroup, [min, max]로 자른다 (묶음 수는 조립 단위 수 — 위쪽 끝 groupMax) */
-  auto: { assemblyBase: 4, perGroup: 1.4, groupMax: 12, assemblyMin: 6, assemblyMax: 30 },
+  /** "설명서처럼"의 자동(auto) 길이는 guided 모듈의 자연 길이(media-assembly-guided-config). 여기 값은 모델 정보가 없을 때의 조립 구간 (초) */
+  auto: { noModelSeconds: 8.2 },
   /** 목표 길이를 줄여 맞출 때 장면 구간(hook · reveal)이 가져갈 수 있는 가장 작은 비율 */
   targetFloor: { hookShare: 0.05, revealShare: 0.14 },
-  /** Full Build(모든 부품을 개별로): 부품 하나에 필요한 가장 짧은 시간(초) */
-  fullBuild: { minPartSeconds: 0.14, /** 조립 구간 시간 중 부품이 실제로 나오는 데 쓰는 몫 (TBD) */ usableFrac: 0.85 },
   /** 단계 없는 모델의 대체 조립 트랙: 부품이 떨어지는 거리를 모델 크기의 몇 배로 (TBD) */
   fallbackFlight: { distanceFit: 0.16 },
   /** 장면 안 구도 (Dynamic Assembly의 한 구간과 같은 톤): 조립 장면의 시작 채움 · 높이 · 도는 각 / Hook · Reveal */
