@@ -1,5 +1,6 @@
 // Guided의 박자 (설계서 H4 ~ H7 · H11 · H12): 중요도 점수 → 개별 · 묶음 구간(대칭 쌍 포함) → 시간표(길이에 맞춰 늘이고 줄인다) → assemble 트랙 · beats. 순수 · 결정적.
 // 어느 부품이 어느 구도인지와 회전 박자에 드는 시간은 guided-camera의 guidedStage가 먼저 정해서 준다. 놓는 순서는 guided-order.
+import { ASM_CONFIG } from '../../media-assembly-config';
 import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
 import { CAS_CONFIG as C } from '../../media-cinematic-assembly-config';
 import { worldBoxesOf } from '../approach';
@@ -245,5 +246,8 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
     if (ind) individual += m; else bursts++;
   });
 
-  return { segs: built.segs, pairs: built.pairs, tracks, beats, individual, bursts, lastArrival, naturalFrames, compressed, /** 덩어리를 넣으면 길이에 들어가지 않거나 구역의 가장 짧은 시간을 지킬 수 없다 — 부르는 쪽이 덩어리 없이 다시 짠다 */ overflow: lumps.length > 0 && (lay.last > cap || hold < zoneMin) };
+  // 옮기는 시간을 빼고 부품을 놓는 데 남는 시간이, 부품이 서로 뚫지 않는 가장 짧은 길이(조립 속도 상한과 같은 값)보다 짧은가
+  const carried = lay.docks.reduce((n, d) => n + d.end - d.start + dockFrames().hold + dockFrames().settle, 0);
+  const crowded = lay.last - carried < (N / ASM_CONFIG.pace.maxPartsPerSecond) * fps;
+  return { segs: built.segs, pairs: built.pairs, tracks, beats, individual, bursts, lastArrival, naturalFrames, compressed, /** 덩어리를 넣으면 길이에 들어가지 않거나, 구역의 가장 짧은 시간을 지킬 수 없거나, 부품이 너무 빽빽해진다 — 부르는 쪽이 덩어리 없이 다시 짠다 */ overflow: lumps.length > 0 && (lay.last > cap || hold < zoneMin || crowded) };
 }

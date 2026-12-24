@@ -58,6 +58,9 @@ describe('guided lumps (side build)', () => {
     const short = buildSequence('guided', input(8)), off = buildSequence('guided', input(8, { sideBuild: false }));
     expect(short.tracks.some((t) => t.lump)).toBe(false);
     expect(short).toEqual(off);
+    // 옮기는 시간을 빼면 부품이 서로 뚫지 않는 길이(1461부품 ÷ 초당 21개)보다 빽빽해지는 길이도
+    expect(buildSequence('guided', input(75, { target: true }))).toEqual(buildSequence('guided', input(75, { target: true, sideBuild: false })));
+    expect(buildSequence('guided', input(100, { target: true })).tracks.some((t) => t.lump)).toBe(true);
   });
 
   it('does not lower the fastest speed of the slider', () => {
