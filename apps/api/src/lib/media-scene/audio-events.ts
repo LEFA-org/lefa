@@ -40,6 +40,8 @@ type Arrival = { frame: number; parts: number; last: boolean };
 function arrivals(snapshot: ProjectSnapshot, scene: Scene, ctx: EvalContext): Arrival[] {
   const byFrame = new Map<number, number>();
   for (const e of arrivalFrames(snapshot, ctx)) if (e.sceneId === scene.id) byFrame.set(e.frame, (byFrame.get(e.frame) ?? 0) + e.count);
+  // 덩어리 붙이기: 덩어리가 제자리에 눌려 붙는 때(트랙 끝)에도 결합음 하나. 부품 수는 옆자리에서 이미 셌으니 더하지 않는다
+  if (byFrame.size) for (const a of scene.animationTracks) if (a.kind === 'assemble' && a.lump?.build !== undefined) { const f = scene.startFrame + Math.min(a.startFrame + a.durationFrames - 1, scene.durationFrames - 1); byFrame.set(f, byFrame.get(f) ?? 0); }
   const frames = [...byFrame.keys()].sort((x, y) => x - y);
   return frames.map((frame, i) => ({ frame, parts: Math.max(1, byFrame.get(frame)!), last: i === frames.length - 1 }));
 }

@@ -8,6 +8,7 @@ import { resolveTargets, type ModelInfo } from '../evaluate';
 import { directionalPlan } from './directional';
 import { explodedPlan } from './exploded';
 import { floatingPlan } from './floating';
+import { guidedPlan } from './guided';
 import { layerPlan } from './layer';
 import { reverseSequence } from './reverse';
 import { sanitizeSettings, withTrackSettings } from './settings';
@@ -16,13 +17,16 @@ import { submodelPlan } from './submodel';
 import { wavePlan } from './wave';
 import type { AssemblySequence, SequenceInput, SequenceModule, SequenceSettings, SequenceSpec } from './types';
 
-export type { AssemblySequence, SeqBeat, SeqGroup, SequenceInput, SequenceModule, SequenceSettings, SequenceSettingKey, SequenceSource, SequenceSpec, SettingRange } from './types';
+export type { AssemblySequence, SeqBeat, SeqGroup, SeqTurn, SequenceInput, SequenceModule, SequenceSettings, SequenceSettingKey, SequenceSource, SequenceSpec, SettingRange } from './types';
 export { SEQUENCE_SETTING_KEYS, emptySequence } from './types';
 export { explodeLayout, explodeOffsetAt, type ExplodeLayout } from './explode-layout';
 export { reverseSequence, reverseShots } from './reverse';
 export { sanitizeSettings, snapCurve } from './settings';
 export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
 export { floatingPlan } from './floating';
+export { guidedPlan, guidedNaturalFrames } from './guided';
+export { guidedOrder, supportGraph } from './guided-order';
+export { insertAxes, studAxis, seatRemaining } from './seat';
 export { submodelPlan } from './submodel';
 export { sequentialPlan, orderParts } from './sequential';
 export { directionalPlan, directionalDir } from './directional';
@@ -101,6 +105,13 @@ const WAVE_SPEC: SequenceSpec = {
   startChoices: [], directionChoices: ['above', 'below', 'left', 'right', 'front', 'back'], originChoices: ['base-center', 'top-center', 'center', 'front-corner', 'back-corner'],
 };
 
+const GUIDED_SPEC: SequenceSpec = {
+  kind: 'guided', label: 'By the manual', description: 'Parts go in the way a person builds from the instructions: one at a time along their own axis, then pressed in.',
+  supports: ['speed', 'rotation', 'spotlight'],
+  ranges: { speed: COMMON.speed, rotation: { min: R.rotation.min, max: 45, default: 18 } },
+  startChoices: [], directionChoices: [], hidden: true, // 조립 재설계가 켜진 조립 화면에서만 선택 상자에 나온다 (listSequences({ guided: true }) — scene-sequence의 sequenceChoices)
+};
+
 export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   sequential: { spec: SEQUENTIAL_SPEC, build: buildSequential },
   exploded: { spec: EXPLODED_SPEC, build: explodedPlan },
@@ -109,12 +120,13 @@ export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   wave: { spec: WAVE_SPEC, build: wavePlan },
   floating: { spec: FLOATING_SPEC, build: floatingPlan },
   submodel: { spec: SUBMODEL_SPEC, build: (o) => submodelPlan(o, buildSequential) },
+  guided: { spec: GUIDED_SPEC, build: guidedPlan },
 };
-export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave' | 'floating' | 'submodel';
+export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave' | 'floating' | 'submodel' | 'guided';
 export const SEQUENCE_KINDS = Object.keys(SEQUENCE_MODULES) as SequenceKind[];
 export const isSequenceKind = (k: unknown): k is SequenceKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SEQUENCE_MODULES, k);
-/** 화면용: 등록된 모듈의 종류 · 라벨 · 읽는 설정 · 범위 (등록 순서) */
-export const listSequences = (): SequenceSpec[] => SEQUENCE_KINDS.map((k) => SEQUENCE_MODULES[k]!.spec);
+/** 화면용: 등록된 모듈의 종류 · 라벨 · 읽는 설정 · 범위 (등록 순서). hidden 모듈은 빠진다 — guided를 켜면 guided만 더 넣는다 */
+export const listSequences = (o: { guided?: boolean } = {}): SequenceSpec[] => SEQUENCE_KINDS.map((k) => SEQUENCE_MODULES[k]!.spec).filter((x) => !x.hidden || (o.guided === true && x.kind === 'guided'));
 export const sequenceSpec = (kind: string): SequenceSpec | null => (isSequenceKind(kind) ? SEQUENCE_MODULES[kind]!.spec : null);
 
 /**

@@ -4,13 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import { ASM_INVARIANTS as L } from '../src/lib/media-assembly-invariants-config';
 import { DYA_CONFIG } from '../src/lib/media-dynamic-assembly-config';
-import { buildProjectFromTemplate, evaluate, modelStateAt, overlapsAtRest, projectBox, sortedScenes, worldBoxesOf, type AnimationTrack, type ModelInfo } from '../src/lib/media-scene';
+import { buildProjectFromTemplate, evaluate, modelStateAt, overlapsAtRest, projectBox, resolveTargets, sortedScenes, worldBoxesOf, type AnimationTrack, type ModelInfo } from '../src/lib/media-scene';
 import { planFor } from '../src/lib/media-scene/evaluate';
 import { createAnimationTrack } from '../src/lib/media-scene/ops';
 import { cube, ginger } from './media-seq-fixtures';
 
 const MODELS: Record<string, () => ModelInfo> = { ginger: () => ginger(), 'ginger-nosteps': () => ginger({ steps: 'zero' }), cube };
-const SLUGS = ['exploded-assembly', 'dynamic-assembly', 'cinematic-reveal'] as const;
+const SLUGS = ['exploded-assembly', 'dynamic-assembly', 'cinematic-reveal', 'assembly'] as const; // assembly = 조립 템플릿 (S2 — 기본 스타일 "설명서처럼"(지금 순차 모듈))
 type Slug = (typeof SLUGS)[number];
 
 const rank = (v: number[]) => { const o = v.map((x, i) => [x, i] as const).sort((p, q) => p[0] - q[0] || p[1] - q[1]); const r = new Array<number>(v.length); let i = 0; while (i < o.length) { let j = i; while (j + 1 < o.length && o[j + 1]![0] === o[i]![0]) j++; for (let k = i; k <= j; k++) r[o[k]![1]] = (i + j) / 2; i = j + 1; } return r; };
@@ -21,7 +21,10 @@ export function spearman(a: number[], b: number[]): number {
 }
 
 type Scan = { parts: number; moved: number; penParts: number; penVolMax: number; maxOffDiag: number; movingSamples: number; offscreen: number; highlightFrames: number; opacitySamples: number;
-  arrival: Map<number, number>; sceneKinds: string[] };
+  arrival: Map<number, number>; sceneKinds: string[];
+  /** 덩어리 붙이기 (트랙의 lump): 덩어리 · 부품 수 · 덩어리와 덩어리 아닌 트랙에 같이 든 부품 수 · 옮기는 동안(dock ~ 끝) 덩어리 부품끼리 오프셋이 벌어진 값(mm) · 들기 직전 옆자리 오프셋과의 차(mm) · 붙은 뒤 남은 오프셋(mm) · 안 보인 표본 · 덩어리 밖의 보이는 부품을 가장 깊이 파고든 비율 */
+  lumps: number; lumpParts: number; lumpLeaks: number; carryFrames: number; carrySpreadMm: number; dockGapMm: number; endResidualMm: number; carryHidden: number; carryPenMax: number };
+type Lumped = { key: string; offset: readonly number[]; /** 옮기기 시작 · 붙는 프레임 (장면 안) */ dock: number; end: number };
 const cache = new Map<string, Scan>();
 /** 조립 장면의 모든 프레임: 움직이는 부품(앞 프레임과 오프셋이 다른 부품) × 다른 보이는 부품의 상자 겹침 · 오프셋 길이 · 화면 안 · 하이라이트 · 투명도 · 도착 프레임 */
 function scan(name: string, slug: Slug, aspect: '16:9' | '9:16' = '16:9'): Scan {
@@ -32,11 +35,25 @@ function scan(name: string, slug: Slug, aspect: '16:9' | '9:16' = '16:9'): Scan 
   const ctx = { models: { m: model } };
   const s = w.shr; const ZERO = [0, 0, 0] as const;
   const ov = (k: number, q: number, dk: readonly number[], dq: readonly number[]) => { let v = 1; for (let a = 0; a < 3; a++) { const l = Math.min(s[k * 6 + 3 + a]! + dk[a]!, s[q * 6 + 3 + a]! + dq[a]!) - Math.max(s[k * 6 + a]! + dk[a]!, s[q * 6 + a]! + dq[a]!); if (l <= 0) return 0; v *= l; } return v; };
-  const out: Scan = { parts: n, moved: 0, penParts: 0, penVolMax: 0, maxOffDiag: 0, movingSamples: 0, offscreen: 0, highlightFrames: 0, opacitySamples: 0, arrival: new Map(), sceneKinds: [] };
+  const out: Scan = { parts: n, moved: 0, penParts: 0, penVolMax: 0, maxOffDiag: 0, movingSamples: 0, offscreen: 0, highlightFrames: 0, opacitySamples: 0, arrival: new Map(), sceneKinds: [],
+    lumps: 0, lumpParts: 0, lumpLeaks: 0, carryFrames: 0, carrySpreadMm: 0, dockGapMm: 0, endResidualMm: 0, carryHidden: 0, carryPenMax: 0 };
+  const index = new Map(model.instances.map((i, k) => [i.id, k] as const));
   const pen = new Set<number>(); const M = L.spread.offscreenMargin;
   for (const sc of sortedScenes(snapshot.scenes)) {
     if (sc.kind !== 'model' || !sc.animationTracks.some((a) => a.kind === 'assemble' && !a.unplaced)) continue;
     out.sceneKinds.push(sc.sequence?.kind ?? sc.name);
+    // 덩어리인지는 데이터(트랙의 lump)로만 — 여기에 든 부품만 옆자리를 기준으로 거리를 잰다
+    const lumped = new Map<number, Lumped>(); const plain = new Set<number>(); const members = new Map<string, number[]>();
+    for (const a of sc.animationTracks) {
+      if (a.kind !== 'assemble' || a.unplaced) continue;
+      for (const i of resolveTargets(model, a.targetIds)) {
+        const k = index.get(i.id)!; if (!a.lump) { plain.add(k); continue; }
+        const end = a.startFrame + a.durationFrames - 1; const key = JSON.stringify([a.lump.offset, a.lump.via ?? null, end]);
+        lumped.set(k, { key, offset: a.lump.offset, dock: a.startFrame + Math.round(a.lump.from * (a.durationFrames - 1)), end });
+        (members.get(key) ?? members.set(key, []).get(key)!).push(k);
+      }
+    }
+    out.lumps += members.size; out.lumpParts += lumped.size; out.lumpLeaks += [...lumped.keys()].filter((k) => plain.has(k)).length;
     let prev: Record<string, readonly number[]> | null = null;
     for (let f = 0; f < sc.durationFrames; f++) {
       const ms = modelStateAt(sc, model, f, snapshot.fps); const st = ms.instances;
@@ -47,7 +64,11 @@ function scan(name: string, slug: Slug, aspect: '16:9' | '9:16' = '16:9'): Scan 
       for (let k = 0; k < n; k++) {
         const x = st[model.instances[k]!.id]; if (x && !x.visible) continue;
         if (x?.opacity !== undefined && x.opacity < 1) out.opacitySamples++;
-        const o = off(k); const len = Math.hypot(o[0]!, o[1]!, o[2]!); out.maxOffDiag = Math.max(out.maxOffDiag, len / diag);
+        const o = off(k); const len = Math.hypot(o[0]!, o[1]!, o[2]!);
+        // 출발 거리: 덩어리 부품은 옆자리에서 만드는 동안 "옆자리에서의 자기 자리"(제자리 + 덩어리 오프셋)부터 잰다. 옮기는 구간은 아래의 덩어리 검사가 본다. 붙은 뒤와 그 밖의 부품은 제자리부터
+        const l = lumped.get(k);
+        if (!l || f >= l.end) out.maxOffDiag = Math.max(out.maxOffDiag, len / diag);
+        else if (f < l.dock) out.maxOffDiag = Math.max(out.maxOffDiag, Math.hypot(o[0]! - l.offset[0]!, o[1]! - l.offset[1]!, o[2]! - l.offset[2]!) / diag);
         if (len > 0.5) out.arrival.set(k, sc.startFrame + f + 1);
         const p = prev?.[model.instances[k]!.id] ?? ZERO;
         if (prev && Math.hypot(o[0]! - p[0]!, o[1]! - p[1]!, o[2]! - p[2]!) > 0.01) moving.push(k); else still.push(k);
@@ -61,6 +82,24 @@ function scan(name: string, slug: Slug, aspect: '16:9' | '9:16' = '16:9'): Scan 
         if (cam) {
           const bx = projectBox(cam, { min: [0, 1, 2].map((a) => w.box[k * 6 + a]! + o[a]!) as never, max: [0, 1, 2].map((a) => w.box[k * 6 + 3 + a]! + o[a]!) as never }, snapshot.aspect);
           if (!bx || bx.x < -M || bx.y < -M || bx.x + bx.w > 1 + M || bx.y + bx.h > 1 + M) out.offscreen++;
+        }
+      }
+      // 덩어리를 옮기는 움직임: 함께 같은 오프셋 · 옆자리에서 출발 · 정확히 제자리에 도착 · 덩어리 밖의 부품(놓인 부품)을 뚫지 않는다
+      for (const [key, ks] of members) {
+        const l = lumped.get(ks[0]!)!; if (f < l.dock) continue;
+        if (f >= l.end) for (const k of ks) out.endResidualMm = Math.max(out.endResidualMm, Math.hypot(...off(k)));
+        if (f > l.end) continue;
+        out.carryFrames++; const first = off(ks[0]!);
+        if (f === l.dock) out.dockGapMm = Math.max(out.dockGapMm, Math.hypot(first[0]! - l.offset[0]!, first[1]! - l.offset[1]!, first[2]! - l.offset[2]!));
+        for (const k of ks) {
+          const o = off(k); out.carrySpreadMm = Math.max(out.carrySpreadMm, Math.hypot(o[0]! - first[0]!, o[1]! - first[1]!, o[2]! - first[2]!));
+          if (st[model.instances[k]!.id]?.visible === false) out.carryHidden++;
+          const vol = (s[k * 6 + 3]! - s[k * 6]!) * (s[k * 6 + 4]! - s[k * 6 + 1]!) * (s[k * 6 + 5]! - s[k * 6 + 2]!);
+          for (let q = 0; q < n; q++) {
+            if (lumped.get(q)?.key === key || st[model.instances[q]!.id]?.visible === false) continue;
+            const v = ov(k, q, o, off(q)); if (v <= 0) continue;
+            out.carryPenMax = Math.max(out.carryPenMax, (v - (overlapsAtRest(w, k, q) ? ov(k, q, ZERO, ZERO) : 0)) / vol);
+          }
         }
       }
       prev = Object.fromEntries(Object.entries(st).map(([id, x]) => [id, x.visible ? [...x.offset] : ZERO]));
@@ -87,6 +126,7 @@ describe('assembly invariant 2: parts start close to their seat and stay in the 
   for (const name of Object.keys(MODELS)) for (const slug of SLUGS) it(`${slug} · ${name}`, () => {
     const r = scan(name, slug);
     console.log(`[asm-inv] ${slug} ${name}: farthest offset ${r.maxOffDiag.toFixed(3)} × diagonal, off-screen ${(100 * r.offscreen / r.movingSamples).toFixed(2)}%`);
+    expect(r.lumpLeaks).toBe(0); // 덩어리가 아닌 트랙의 부품이 옆자리 기준으로 재어지지 않는다
     expect(r.maxOffDiag).toBeLessThanOrEqual(slug === 'exploded-assembly' ? L.spread.explodeDiag : L.spread.flightDiag);
     expect(r.offscreen / r.movingSamples).toBeLessThanOrEqual(L.spread.offscreenFrac);
   }, T);
@@ -145,4 +185,16 @@ describe('assembly order cache: the plan follows reach · start, so preview and 
     expect(b).not.toBe(a);
     expect(b).toBe(order(ginger({ steps: 'zero' }), plain)); expect(a).toBe(order(ginger({ steps: 'zero' }), started));
   });
+});
+
+describe('assembly invariant 5: a lump built aside is carried as one piece onto its place', () => {
+  for (const name of Object.keys(MODELS)) for (const slug of SLUGS) it(`${slug} · ${name}`, () => {
+    const r = scan(name, slug);
+    console.log(`[asm-inv] ${slug} ${name}: lumps ${r.lumps} (${r.lumpParts} parts), carry frames ${r.carryFrames}, spread ${r.carrySpreadMm.toFixed(6)}mm, end ${r.endResidualMm.toFixed(6)}mm, deepest ${r.carryPenMax.toFixed(3)}`);
+    // 덩어리는 서브 조립이 있는 Gingerbread의 "설명서처럼"에서만 — 다른 조립에는 예외를 받는 부품이 없다
+    if (slug !== 'assembly' || name !== 'ginger') { expect(r.lumps).toBe(0); expect(r.lumpParts).toBe(0); return; }
+    expect(r.lumps).toBeGreaterThanOrEqual(2); expect(r.carryFrames).toBeGreaterThan(r.lumps); expect(r.lumpLeaks).toBe(0); expect(r.carryHidden).toBe(0);
+    expect(r.carrySpreadMm).toBeLessThan(1e-6); expect(r.dockGapMm).toBeLessThan(1e-6); expect(r.endResidualMm).toBeLessThan(1e-6);
+    expect(r.carryPenMax).toBeLessThanOrEqual(L.penetration.overlapFrac);
+  }, T);
 });

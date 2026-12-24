@@ -1,0 +1,100 @@
+// 조립 시퀀스 "guided"(설명서처럼 — 사람 조립 규칙 한 벌, 2026-12-24 조립 재설계 S1)의 고정값. 숫자는 모두 TBD(사람이 눈으로 정한 값이 아니다) — 로직 · 컴포넌트에 박지 않고 여기에만 둔다.
+// 장면 엔진(media-scene)과 스키마 검증이 같이 읽으니 의존성이 없는 파일로 둔다 (media-scene 값 import 금지).
+// 값은 설계서(~/Downloads/LEFA-조립-재설계.md) 3.2의 H1~H7 · H11 · H12와 6.1의 지표 기준(media-assembly-metrics-config)에서 왔다. 지표를 통과시키려고 지표 쪽 값을 느슨하게 하지 않는다 — 이 값을 고친다.
+
+/** AnimationTrack.seat · insert의 범위 (스키마 검증 · 모듈이 같이 읽는다) */
+export const GUIDED_RANGES = {
+  /** seat.hoverMm: 눌러 끼우기 전에 자리 위에서 멈추는 높이 (mm) */
+  hoverMm: { min: 0.5, max: 200 },
+  /** seat.alignFrames · pressFrames: 정렬(감속) · 누르기 프레임 수 */
+  alignFrames: { min: 0, max: 60 }, pressFrames: { min: 1, max: 60 },
+  /** seat.creep: 정렬 구간에서 hover 높이에서 더 내려가는 비율 0..1 (딸깍 전에 살짝 내려앉는 느낌) */
+  creep: { min: 0, max: 0.9 },
+} as const;
+
+export const GUIDED_CONFIG = {
+  /**
+   * 눌러 끼우기 (AnimationTrack.seat — 운반 → 정렬 → 눌러 끼우기 → 쉼, 오버슈트 없음). 개별 부품(individual) · 묶음 부품(burst)마다 값이 다르다.
+   * hoverMm = 정렬하는 높이 (스터드 높이 1.7mm를 넘어서 · 부품 거리의 절반 이하) · alignSeconds = 정렬 · pressSeconds = 누르기 (누를 때 회전 0 — 운반 구간 안에서만 돈다) · creep = 정렬 중 더 내려앉는 비율
+   * spinDeg = 운반 중 부품이 도는 각도 (끼울 자세로 돌려서 맞춘다 — 묶음 부품은 돌지 않는다)
+   */
+  seat: {
+    individual: { hoverMm: 6, alignSeconds: 0.1, pressSeconds: 0.17, creep: 0.2, spinDeg: 18 },
+    burst: { hoverMm: 4, alignSeconds: 0, pressSeconds: 0.13, creep: 0, spinDeg: 0 },
+  },
+  /**
+   * 박자 (초). 개별 부품 하나 = 비행 flightSeconds(운반 + 정렬 + 누르기) · 다음 개별 부품이 놓이기까지 pitchSeconds · 중요한 부품 뒤 restSeconds의 쉼.
+   * 묶음 = 부품마다 비행 flightSeconds · 이웃 부품이 놓이는 간격 pitchSeconds (묶음 안에서는 3프레임 이하 — 지표 M3의 "묶음" 기준과 같다) · 묶음 하나의 부품 수 상한 maxParts · 가장 작은 묶음 minParts (그보다 적으면 개별로).
+   * 시간이 모자라면 비행을 줄이지 않고 간격만 줄여 묶음을 키운다: 간격은 minPitchFrames까지 (그보다 짧으면 한 프레임에 여러 부품이 놓인다 — 한 프레임에 놓이는 부품 수 maxPerFrame 이하)
+   * stretch = 시간이 남을 때 박자를 늘리는 위쪽 끝 (그 이상 남는 시간은 끝의 멈춤으로) · tailSeconds = 마지막 부품이 놓인 뒤 완성 모델을 보이는 시간
+   */
+  beat: {
+    individual: { flightSeconds: 0.6, pitchSeconds: 0.4, restSeconds: 0.13 },
+    burst: { flightSeconds: 0.27, pitchSeconds: 0.08, maxParts: 40, minParts: 3, comfortPitchFrames: 2.4, minPitchFrames: 0.1, maxPerFrame: 8 },
+    stretch: 1.5, tailSeconds: 1.2,
+    /** 조립 구역이 둘 이상일 때: 구역마다 첫 부품이 날기 시작해서 마지막 부품이 놓일 때까지의 가장 짧은 시간 (모자라면 구역 안 간격을 늘린다 — 길이가 도저히 안 되면 지키지 않는다). 지표 M17은 2초라 여유를 둔 값 (TBD) */
+    zoneMinSeconds: 2.2,
+  },
+  /**
+   * 자동 길이의 위쪽 (TBD — 설계서 7.4): [부품 수 상한, 초]. 첫 번째로 들어맞는 줄의 시간 안에 들어가게 개별 부품 수를 정한다. 길이를 줄여 맞추는 중(compact)이거나 Full Build면 쓰지 않는다
+   */
+  natural: { maxSecondsByParts: [[30, 15], [300, 30], [1500, 45], [Infinity, 60]] as readonly (readonly [number, number])[] },
+  /**
+   * 개별로 보여 주는 부품: 점수 = 처음 나오는 종류 · 큰 부품(넓이 상위 bigQuantile) · 서브모델의 마지막 부품 · 조립 단위(단계 · 서브모델)의 마지막. 점수가 0 이하인 부품은 개별로 뽑지 않는다
+   * (부품이 allIndividualMax개 이하이거나 Full Build면 점수와 상관없이 모두 후보), 개별 부품 수 상한 individualMax · 시간이 모자라도 남기는 개별 부품 수 minIndividual.
+   */
+  feature: { importance: { firstKind: 1, size: 0.8, submodelEnd: 0.9, unitEnd: 0.5 }, bigQuantile: 0.85, allIndividualMax: 40, individualMax: 160, minIndividual: 8 },
+  /** 대칭 쌍 (같은 부품 · 같은 색 · 모델 가운데 면에서 거울 위치)은 같은 순간에 놓인다: 앞으로 찾아볼 부품 수 · 거울 위치의 허용 오차(mm) */
+  pair: { lookahead: 10, toleranceMm: 1.2 },
+  /**
+   * 부품이 오는 거리 (AnimationTrack.reach — 부품 상자 대각선의 배수): 개별 부품은 멀리서, 묶음 부품은 가까이서 (APPROACH_CONFIG.reach가 위쪽 한도). distanceFit = 트랙 거리의 위쪽 (모델 대각선의 비율)
+   */
+  reach: { individual: 3.2, burst: 2, distanceFit: 0.3 },
+  /** 받침: 놓이는 부품은 이미 놓인 부품이나 바닥과 이 틈(mm) 안에서 닿아야 한다 (지표 M4의 허용 오차 0.5mm보다 조금 작게 — 지표가 닿았다고 보는 쌍만 쓴다) */
+  support: { toleranceMm: 0.4 },
+  /** 구역 순서(조립 구역이 둘 이상일 때): 같은 층에서 가장 가까운 부품보다 이만큼(mm, 두 스터드)까지 먼 후보 가운데서는, 다른 부품의 끼우는 길을 닫지 않는 것을 먼저 놓는다 (TBD) */
+  zoneOrder: {
+    detourMm: 16,
+    /**
+     * 단계와 서브 조립이 둘 다 있는 모델에서만 (TBD): true면 본체의 단계 블록을 구역당 하나로 합치고, 서브 조립 블록을 먼저 고르고, 부품 사이 거리에서 높이 차를 heightWeight배로 센다.
+     * 두 곳 이상에서 동시에 조립되는 시간은 줄고(Gingerbread M15 창 42% → 30% 언저리), 설명서의 단계 차례는 많이 뒤집힌다. false면 단계 차례를 지킨다
+     */
+    mergeBodyBlocks: true,
+    heightWeight: 2,
+  },
+  /**
+   * 카메라 (S1은 기본 구도만 — 실제 연출은 S3): 구도는 부품이 하나도 날지 않는 "회전 박자"에서만 바뀐다 (지표 M11 · 설계서 H8 · H10).
+   * elevationDeg = 책상 앞에 앉은 사람의 높이각 · yawSweepDeg = 구도의 방위가 영웅 방위에서 영상 처음 → 끝으로 지나가는 범위(도) · maxTurnDeg = 구도 사이 방위 변화 위쪽 · turnSeconds = 회전 박자의 길이 범위(0.6 ~ 0.9초 — 방위 변화에 비례) ·
+   * holdBeforeSeconds · settleAfterSeconds = 마지막 부품이 놓인 뒤 카메라가 움직이기 시작하기 전 · 카메라가 멈춘 뒤 다음 부품이 날기 시작하기 전의 틈 (지표 M11이 15프레임 창으로 변화를 보니 움직임의 앞뒤에 부품이 날지 않는 틈이 필요하다) ·
+   * turnDegPerSecond = 이 속도로 돌 때의 시간 · minHoldSeconds = 구도 하나의 가장 짧은 시간 · maxCompositions = 구도 수 상한 · mergeDiag = 이웃한 부품 묶음을 한 구도로 묶는 상자 대각선의 한도 (모델 대각선의 비율) · fill = 채움 · driftDeg = 구도를 지키는 동안 천천히 도는 각
+   */
+  camera: { holdBeforeSeconds: 0.13, settleAfterSeconds: 0.2, elevationDeg: 28, yawSweepDeg: [-30, 40] as [number, number], maxTurnDeg: 55, turnSeconds: { min: 0.6, max: 0.9 }, turnDegPerSecond: 70, minHoldSeconds: 3, maxCompositions: 6, mergeDiag: 0.6, fill: 0.72, driftDeg: 6,
+    /** 구역 구도(조립 구역이 둘 이상): 구도 하나 = 구역 하나. sidePad · topPad = 구역 상자에 날아오는 부품 몫으로 옆·아래 · 위에 더하는 여유(모델 대각선의 비율) · fill = 화면 채움 · holdBeforeSeconds = 구역 구도에서 카메라가 움직이기 전의 틈 (구도가 가까워 같은 회전에도 화면 변화가 커서 조금 길다) · endHoldSeconds = 마지막 부품이 놓인 뒤 완성 모델로 물러나기 전의 틈 (좁은 구도 → 전체라 변화가 가장 커서 다른 회전보다 길다) · contextPad = 이미 놓인 이웃을 구역 상자에 더하는 폭(구역 상자 대각선의 비율). 구역이 바뀌는 회전은 같은 물체면 turnSeconds.min, 다른 물체면 turnSeconds.max (TBD) */
+    zone: {
+      sidePad: 0.02, topPad: 0.08, contextPad: 0.1, fill: 0.9, holdBeforeSeconds: 0.2, endHoldSeconds: 0.45,
+      /** 다른 물체로 넘어가는 회전과 끝 공개가 가장 크게 돌 수 있는 각 · 가장 긴 시간 · 도는 속도. 크게 도는 만큼 카메라 속도 한도(M8)에 가까워지지 않게 turnDegPerSecond보다 느려요 */
+      farTurn: { maxDeg: 120, maxSeconds: 2, degPerSecond: 60 },
+      /**
+       * 구역마다의 방위 · 높이는 한꺼번에 고른다(앞 구역을 보면서 다음 구역이 보이는 쪽으로 미리 돈다). 후보 = 방위 yawStepDeg 간격 × elevationsDeg(첫 값이 기본).
+       * 값 = occlusion × (앞 구역 부품에 가린 구역 부품의 비율) + target × (영웅 방위 일정에서 벗어난 반 바퀴 비율) + turn × (앞 구도에서 도는 반 바퀴 비율) + raise(기본 높이가 아니면) + still(방위를 안 돌리면) + front × (다른 물체의 완성 부품이 구역 앞에서 덮는 화면 비율). parts · boxes = 가림을 재는 부품 · 가리는 상자의 표본 수 · grid = 앞 덮개를 재는 화면 칸 수(한 변) · fovDeg = 그때 가정하는 세로 시야각
+       */
+      view: { yawStepDeg: 15, elevationsDeg: [28, 46, 62] as number[], occlusion: 4, target: 1, turn: 0.3, raise: 0.2, still: 0.05, front: 4, parts: 32, boxes: 700, grid: 24, fovDeg: 32 },
+    } },
+  /**
+   * 덩어리 붙이기 (설계 H9 · 3.6, 주인 결정 2026-12-24 — 값은 모두 TBD): 큰 서브 조립을 옆자리(바닥)에서 부품 단위로 만든 뒤 통째로 옮겨 눌러 끼운다 (AnimationTrack.lump).
+   * enabled = 켜고 끄는 값 (끄면 계획이 이 기능이 없던 때와 같다). 대상 = 부품 minParts개 이상 · 모델의 maxShare 이하인 서브 조립 배치 가운데 이미 놓인 부품에 붙고, 부품의 axisShare 이상이 같은 스터드 축이고,
+   * 옮겨 오는 길이 막히지 않는 것. 그 밖(막힌 것 · 따로 선 소품)은 제자리에서 조립한다. 똑같은 복사본은 하나라도 막히면 모두 제자리.
+   * holdSeconds = 마지막 부품이 놓인 뒤 들기 전 · carrySeconds = 옮기기 · pressSeconds = 눌러 끼우기 · settleSeconds = 붙인 뒤 다음 부품이 날기 전 ·
+   * minTimeScale = 길이를 줄여 맞출 때 옮기는 시간을 줄일 수 있는 아래 끝 · pressMm = 누르기를 시작하는 높이 후보 · riseMm = 모델 위로 넘어갈 때 더 올리는 높이 후보(뒤에 모델 꼭대기 위를 넘는 길도 본다) ·
+   * gapMm = 옆자리와 모델 바깥 상자의 틈 · yawDeg = 옆자리 방향 후보(그 구역을 보는 방위에서, 앞의 것부터 — 정면은 모델을 가려서 뒤로) · sampleMm = 길 검사의 간격
+   */
+  lump: {
+    enabled: true as boolean,
+    minParts: 12, maxShare: 0.25, axisShare: 0.8,
+    holdSeconds: 0.2, carrySeconds: 0.9, pressSeconds: 0.3, settleSeconds: 0.2, minTimeScale: 0.5,
+    pressMm: [12, 8, 24] as readonly number[], riseMm: [0, 40, 90] as readonly number[], gapMm: 24,
+    yawDeg: [60, -60, 90, -90, 30, -30, 120, -120, 150, -150, 180, 0] as readonly number[], sampleMm: 1.5,
+  },
+  /** 계획 시간의 예산 (M14): 부품 5000개 모델의 계획이 이 시간(ms) 안에 끝난다 — 테스트가 읽는다 (TBD, 이 컴퓨터 기준) */
+  budget: { planMs: 4000 },
+} as const;

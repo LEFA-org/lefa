@@ -7,6 +7,7 @@
 // 카메라: 이웃한 그룹은 한 구도로 묶고 구도는 가려지지 않는 방위에서 모델 밖에 선다. 중요한 순간(feature)에만 가까운 구도(macro)로 바꾼다 — 구도 수 ≪ 부품 수.
 import { CAS_CONFIG as C, type CasSpotlightLevel } from '../../media-cinematic-assembly-config';
 import { APPROACH_CONFIG } from '../../media-approach-config';
+import { ASSEMBLY_ZONES_CONFIG } from '../../media-assembly-zones-config';
 import { worldBoxesOf } from '../approach';
 import { boundsSphere } from '../camera';
 import type { ModelInfo, ModelInstanceInfo } from '../evaluate';
@@ -27,6 +28,19 @@ const byPos = (a: Part, b: Part) => (a.pos?.[1] ?? Infinity) - (b.pos?.[1] ?? In
 
 /** 모델의 부품 목록 (순서 없음 — model.instances 그대로) */
 export const makePartList = (model: ModelInfo): Part[] => model.instances.map((inst, idx) => ({ inst, idx, pos: posOf(inst), area: areaOf(model, inst), score: 0 }));
+/**
+ * 똑같은 서브 조립: 부품 · 색 구성이 같은 배치가 둘 이상. 배치(submodel 번호) → 묶음 번호. minParts보다 작은 배치와, 부품을 모르는 인스턴스가 있는 배치(같은지 알 수 없어요)는 넣지 않아요
+ */
+export function copyPlacements(model: ModelInfo, minParts: number = ASSEMBLY_ZONES_CONFIG.copyMinParts): Map<number, number> {
+  const kinds = new Map<number, (string | null)[]>();
+  for (const i of model.instances) if (i.submodel != null) (kinds.get(i.submodel) ?? kinds.set(i.submodel, []).get(i.submodel)!).push(i.part == null ? null : partKind(i));
+  const same = new Map<string, number[]>();
+  for (const [s, list] of kinds) if (list.length >= minParts && !list.includes(null)) { const key = list.sort().join(' '); (same.get(key) ?? same.set(key, []).get(key)!).push(s); }
+  return new Map([...same.values()].filter((g) => g.length >= 2).flatMap((g, n) => g.map((s) => [s, n] as const)));
+}
+/** 부품 종류와 색 — 복사본을 맞대는 열쇠 */
+export const partKind = (i: ModelInstanceInfo) => `${i.part}/${i.color ?? ''}`;
+
 /** 순서를 정한 부품과 단위(unit — 나눌 수 없는 이웃 부품 묶음: 단계 · 서브모델 · 부품 하나) */
 export function orderParts(model: ModelInfo): { units: Part[][]; source: SequenceSource } {
   const parts = makePartList(model);
@@ -126,7 +140,7 @@ export function chooseView(model: ModelInfo, focus: Part[], placed: Part[], box:
   return best!.v;
 }
 /** 선분 a → b가 (줄이지 않은) 상자 box[o..o+5]를 지나는가 — 시작점이 상자 안이면 그 상자는 막는 것으로 세지 않는다 (놓인 이웃 · 아래의 부품) */
-function segmentHitsBox(a: Vec3, b: Vec3, box: Float64Array, o: number): boolean {
+export function segmentHitsBox(a: Vec3, b: Vec3, box: Float64Array, o: number): boolean {
   let t0 = 0, t1 = 1; let startInside = true;
   for (let k = 0; k < 3; k++) {
     const lo = box[o + k]!, hi = box[o + 3 + k]!; const d = b[k]! - a[k]!;

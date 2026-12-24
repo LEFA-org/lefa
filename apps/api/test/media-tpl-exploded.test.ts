@@ -42,7 +42,7 @@ describe('Exploded View: the template', () => {
     expect(listedTemplates({ v3: true }).map((x) => x.slug)).toContain('exploded-view');
     const off = listedTemplates({ v3: false }).map((x) => x.slug);
     expect(off).not.toContain('exploded-view');
-    expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.slug !== 'exploded-view' && x.listed !== 'v3').map((x) => x.slug));
+    expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.slug !== 'exploded-view' && x.listed !== 'v3' && x.listed !== 'asm').map((x) => x.slug));
   });
 
   it('builds a 10 s project of three scenes (Whole, Pull apart, Ending) that validates, in every aspect', () => {

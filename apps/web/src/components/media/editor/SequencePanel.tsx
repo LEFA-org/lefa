@@ -1,13 +1,13 @@
 // 장면 속성 "Assembly sequence" (Scene 탭): 조립 트랙이 있는 모델 장면에서 그 장면의 조립 시퀀스 종류 · 설정을 바꾼다.
-// 종류 · 보일 설정 · 범위 · 선택지는 전부 레지스트리(listSequences · SequenceSpec)에서 읽는다 — 새 모듈이 등록되면 그대로 따라온다 (sequence-controls).
+// 종류 · 보일 설정 · 범위 · 선택지는 전부 레지스트리(sequenceChoices → listSequences · SequenceSpec)에서 읽는다 — 새 모듈이 등록되면 그대로 따라온다 (sequence-controls).
 // 바꾸는 것은 setSnapshotSceneSequence 한 번 = dispatch(replace) 한 번 = 되돌리기 한 단계. 그 장면의 조립 트랙 · 구도만 다시 만들고 글자 · 배경 · 길이 · 다른 장면은 그대로다. 슬라이더 · 숫자 칸은 놓을 때(칸을 떠날 때) 한 번만 적용한다
 import { ChevronRight } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { Button, Checkbox, Collapsible, Input, NativeSelect, SegmentedControl, Slider, Switch, useToast } from '@/ui';
+import { Button, Checkbox, Collapsible, Input, NativeSelect, SegmentedControl, Slider, Switch, useToast, type SliderProps } from '@/ui';
 import { useT, type T } from '@/lib/i18n';
 import { submodelsInUse, type ModelInfo, type ProjectSnapshot, type Scene } from '@api/lib/media-scene';
-import { listSequences, sequenceSpec, type SequenceSettings } from '@api/lib/media-scene/assembly-sequence';
-import { hasSequence, sceneSequenceOf, setSnapshotSceneSequence } from '@api/lib/media-scene/scene-sequence';
+import { sequenceSpec, type SequenceSettings } from '@api/lib/media-scene/assembly-sequence';
+import { hasSequence, sceneSequenceOf, sequenceChoices, setSnapshotSceneSequence } from '@api/lib/media-scene/scene-sequence';
 import type { EditorOp, EditorPanelProps } from './panels';
 import { formatSetting, resetAllChange, sequenceControls, settingChange, targetKey, targetNumbers, type NumControl, type SeqControl } from './sequence-controls';
 import '@/styles/media-tplseq.css';
@@ -15,9 +15,9 @@ import '@/styles/media-tplseq.css';
 /** 이 장면이 조립 시퀀스를 가졌을 때만 섹션을 그린다 (ScenePanel이 부른다) */
 export const hasSequenceSection = (sc: Pick<Scene, 'kind' | 'animationTracks'>) => hasSequence(sc);
 
-type Props = { snapshot: ProjectSnapshot; scene: Scene; dispatch: EditorPanelProps['dispatch']; seek: (f: number) => void; undoIf?: EditorPanelProps['undoIf']; modelInfo?: ModelInfo | null; modelFailed?: boolean; compact: boolean };
+type Props = { snapshot: ProjectSnapshot; scene: Scene; dispatch: EditorPanelProps['dispatch']; seek: (f: number) => void; undoIf?: EditorPanelProps['undoIf']; modelInfo?: ModelInfo | null; modelFailed?: boolean; compact: boolean; assemblyV1?: boolean };
 
-export function SequenceSection({ snapshot: s, scene: sc, dispatch, seek, undoIf, modelInfo, modelFailed, compact }: Props) {
+export function SequenceSection({ snapshot: s, scene: sc, dispatch, seek, undoIf, modelInfo, modelFailed, compact, assemblyV1 }: Props) {
   const t = useT(); const uid = useId(); const { toast } = useToast();
   const cur = sceneSequenceOf(sc);
   if (!cur) return null;
@@ -33,7 +33,7 @@ export function SequenceSection({ snapshot: s, scene: sc, dispatch, seek, undoIf
     seek(sc.startFrame);
     toast({ title: t('Assembly sequence updated'), tone: 'success', action: { label: t('Undo'), onClick: () => { if (undoIf && !undoIf(r.snapshot)) toast({ title: t('Something else changed after this, so Undo here would undo the wrong thing. Use Undo at the top to step back.'), tone: 'info' }); } } });
   };
-  const kinds = listSequences();
+  const kinds = sequenceChoices(s, sc, !!assemblyV1);
   const set = (k: keyof SequenceSettings, v: unknown) => apply(settingChange(k, v));
   const touched = Object.keys(cur.settings).length > 0;
   return (
@@ -102,13 +102,14 @@ function ControlRow({ c, sid, t, settings, disabled, set, modelInfo }: RowProps)
 }
 
 /** 놓을 때(포인터를 뗄 때 · 키를 뗄 때 · 칸을 떠날 때) 한 번만 적용하는 슬라이더 — 끄는 동안은 값만 보인다 */
-function CommitSlider({ c, labelId, value, disabled, onCommit }: { c: NumControl; labelId: string; value: number | undefined; disabled: boolean; onCommit: (v: number) => void }) {
+export function CommitSlider({ c, labelId, value, disabled, onCommit, marks }: { c: NumControl; labelId: string; value: number | undefined; disabled: boolean; onCommit: (v: number) => void; marks?: SliderProps['marks'] }) {
   const [draft, setDraft] = useState<number | null>(null); const ref = useRef<number | null>(null);
   const move = (x: number) => { ref.current = x; setDraft(x); };
   const commit = () => { const x = ref.current; ref.current = null; setDraft(null); if (x !== null && x !== value) onCommit(x); };
   return (
-    <div className="lf-seq-slider" onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}>
-      <Slider aria-labelledby={labelId} min={c.min} max={c.max} step={c.step} value={draft ?? value ?? c.initial} disabled={disabled} format={(x) => formatSetting(c.key, x)} onChange={move} />
+    // 못 움직이는 슬라이더의 눈금 글자도 비활성 컨트롤의 일부다 (흐린 색이 대비 검사에 걸리지 않게 묶음에 알린다)
+    <div className="lf-seq-slider" aria-disabled={disabled || undefined} onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}>
+      <Slider aria-labelledby={labelId} min={c.min} max={c.max} step={c.step} value={draft ?? value ?? c.initial} disabled={disabled} format={(x) => formatSetting(c.key, x)} onChange={move} {...(marks ? { marks, showValue: true } : {})} />
     </div>
   );
 }

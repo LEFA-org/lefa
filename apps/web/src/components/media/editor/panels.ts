@@ -122,6 +122,8 @@ export type EditorPanelProps = {
   modelInfo?: ModelInfo | null;
   /** 모델을 읽지 못했다 (읽는 중 표시를 풀고 안내) */
   modelFailed?: boolean;
+  /** 조립 재설계(MEDIA_ASSEMBLY_V1)가 켜졌는지 — 꺼져 있으면 조립 템플릿은 Template look 목록에 나오지 않는다 (지금 템플릿이 조립이면 남는다) */
+  assemblyV1?: boolean;
   /** 휴대폰 시트 안이면 true (44px 목표 · 한 줄 배치) */
   compact: boolean;
   /** 토스트의 Undo: 지금 스냅샷이 expected(그 편집이 만든 것) 그대로일 때만 한 단계 되돌린다. 그사이 다른 편집이 있었으면 아무것도 하지 않고 false */

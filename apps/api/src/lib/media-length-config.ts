@@ -4,6 +4,7 @@
 
 import { DYA_SLUG } from './media-dynamic-assembly-config';
 import { EXA_SLUG } from './media-exploded-assembly-config';
+import { ASM_SLUG } from './media-assembly-config';
 
 export const LENGTH_CONFIG = {
   placeholder: true,
@@ -28,7 +29,7 @@ export const LENGTH_CUSTOM_MAX_SECONDS: number = LENGTH_CONFIG.maxTotalSeconds -
  * 산식을 만든 템플릿(조립 템플릿)이 자기 slug를 여기에 더한다
  */
 // 산식이 있는 템플릿은 목표 길이를 배속이 아니라 구성(그룹화 · 동시 조립 · 컷 수)으로 맞춘다. 산식이 없는 기존 템플릿은 장면을 균일하게 늘이고 줄인다 (임시).
-export const AUTO_FORMULA_TEMPLATES: readonly string[] = [EXA_SLUG, DYA_SLUG]; // Exploded Assembly · Dynamic Assembly: 모델의 조립 단위 수 · 중요도로 길이를 정한다 (media-scene/assembly-template의 assemblyLengths). 조립 템플릿이 자기 slug를 여기에 더한다 (Cinematic Assembly는 2026-12-22에 지웠다)
+export const AUTO_FORMULA_TEMPLATES: readonly string[] = [EXA_SLUG, DYA_SLUG, ASM_SLUG]; // Exploded Assembly · Dynamic Assembly · 조립(assembly): 모델의 조립 단위 수 · 중요도로 길이를 정한다 (media-scene/assembly-template의 assemblyLengths). 조립 템플릿이 자기 slug를 여기에 더한다 (Cinematic Assembly는 2026-12-22에 지웠다)
 
 /** 영상 길이 설정 — ProjectSnapshot.length. 없으면 Auto와 같이 읽되 옛 프로젝트의 장면 길이는 건드리지 않는다 */
 export const LENGTH_MODES = ['auto', 'target', 'manual'] as const;

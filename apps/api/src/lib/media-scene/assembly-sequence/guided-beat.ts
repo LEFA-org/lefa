@@ -1,0 +1,260 @@
+// Guided의 박자 (설계서 H4 ~ H7 · H11 · H12): 중요도 점수 → 개별 · 묶음 구간(대칭 쌍 포함) → 시간표(길이에 맞춰 늘이고 줄인다) → assemble 트랙 · beats. 순수 · 결정적.
+// 어느 부품이 어느 구도인지와 회전 박자에 드는 시간은 guided-camera의 guidedStage가 먼저 정해서 준다. 놓는 순서는 guided-order.
+import { ASM_CONFIG } from '../../media-assembly-config';
+import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
+import { CAS_CONFIG as C } from '../../media-cinematic-assembly-config';
+import { worldBoxesOf } from '../approach';
+import { createAnimationTrack } from '../ops';
+import type { AnimationTrack } from '../schema';
+import type { GuidedStage } from './guided-camera';
+import type { PlannedLump } from './guided-lump';
+import type { GuidedOrder } from './guided-order';
+import type { SeqBeat, SequenceInput } from './types';
+
+/** 부품 수에 따라 자연스러운 총 길이의 위쪽 (프레임 — GUIDED_CONFIG.natural) */
+const naturalMaxFrames = (n: number, fps: number) => Math.round(G.natural.maxSecondsByParts.find(([max]) => n <= max)![1] * fps);
+
+export type GuidedSeg = { kind: 'ind' | 'burst'; idxs: number[]; comp: number; rest: boolean };
+
+/** 프레임으로 바꾼 박자: 비행(개별 fI · 묶음 fB) · 간격(pI · pB) · 쉼(rI) · 꼬리(tail) */
+export function guidedTiming(fps: number) {
+  const B = G.beat; const sec = (s: number) => Math.max(1, Math.round(s * fps));
+  return {
+    fI: sec(B.individual.flightSeconds), fB: sec(B.burst.flightSeconds),
+    pI: B.individual.pitchSeconds * fps, rI: B.individual.restSeconds * fps, pB: B.burst.pitchSeconds * fps,
+    tail: Math.max(sec(B.tailSeconds), 8),
+  };
+}
+
+/** 점수: 처음 나오는 종류 · 큰 부품 · 서브모델의 끝 · 조립 단위의 끝 */
+export function partScores(order: GuidedOrder): Float64Array {
+  const K = G; const seq = order.seq; const N = seq.length;
+  const I = K.feature.importance; const score = new Float64Array(N);
+  const seen = new Set<number>(); const areas = seq.map((p) => p.area).sort((a, b) => a - b); const big = areas[Math.floor(areas.length * K.feature.bigQuantile)] ?? Infinity;
+  const lastSub = new Map<number, number>(); seq.forEach((p, i) => { if (typeof p.inst.submodel === 'number') lastSub.set(p.inst.submodel, i); });
+  seq.forEach((p, i) => {
+    let s = 0;
+    if (p.inst.part != null && !seen.has(p.inst.part)) { s += I.firstKind; seen.add(p.inst.part); }
+    if (p.area >= big && big > 1) s += I.size;
+    if (typeof p.inst.submodel === 'number' && lastSub.get(p.inst.submodel) === i) s += I.submodelEnd;
+    if (order.source !== 'spatial' && (i === N - 1 || order.unit[i + 1] !== order.unit[i])) s += I.unitEnd;
+    score[i] = s;
+  });
+  return score;
+}
+
+/** 순서의 [lo, hi)를 보이는 데 드는 대략의 프레임 (점수가 있으면 개별 간격, 없으면 묶음 간격) — 구도를 나눌 때 읽는다 */
+export function compositionCost(score: Float64Array, fps: number): (lo: number, hi: number) => number {
+  const { pI, pB } = guidedTiming(fps);
+  return (lo, hi) => { let t = 0; for (let i = lo; i < hi; i++) t += score[i]! > 0 ? pI : pB; return t; };
+}
+
+/** 덩어리를 옮겨 붙이는 때 (장면 프레임): start = 들기 시작 · end = 제자리에 눌려 붙는 프레임 */
+export type GuidedDock = { lump: number; start: number; end: number };
+
+/** lumps = 옆에서 만들어 붙일 서브 조립 (guided-lump — 순서의 이어진 구간). 비어 있으면 덩어리가 없던 때와 같다 */
+export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64Array, stage: GuidedStage, lumps: readonly PlannedLump[] = []) {
+  const { model, fps } = o; const S = o.settings ?? {}; const K = G; const B = K.beat;
+  const seq = order.seq; const N = seq.length; const graph = order.graph;
+  const sec = (s: number) => Math.max(1, Math.round(s * fps));
+  const { fI, fB, pI, rI, pB } = guidedTiming(fps);
+  const { compOf, windows, groupOfIdx, tailFrames, turnOf } = stage;
+  const zoneMin = turnOf ? sec(B.zoneMinSeconds) : 0; let hold = zoneMin; // 구역마다 첫 출발 ~ 마지막 도착의 가장 짧은 프레임 (길이가 안 되면 들어가는 만큼)
+  const wb = worldBoxesOf(model);
+  const pos = new Map<number, number>(); seq.forEach((p, i) => pos.set(p.idx, i)); // 부품 칸 → 순서
+  const W = o.frames - tailFrames; // 마지막 부품이 놓이는 프레임 ≤ W − 1
+
+  // ── 덩어리: 순서의 칸 → 덩어리 번호 (없으면 -1) · 옮겨 붙이는 프레임 (길이를 줄여 맞출 때는 dockScale만큼 짧게) ──
+  const lumpOf = new Int32Array(N).fill(-1); lumps.forEach((l, k) => lumpOf.fill(k, l.lo, l.hi));
+  const L = K.lump; let dockScale = 1;
+  const dockFrames = () => {
+    const f = (s: number) => Math.max(1, Math.round(s * dockScale * fps));
+    return { hold: f(L.holdSeconds), carry: f(L.carrySeconds), press: f(L.pressSeconds), settle: f(L.settleSeconds) };
+  };
+
+  // ── 대칭 쌍 (같은 부품 · 같은 색, 모델 가운데 면에서 거울 위치) ──
+  const cx = (model.bounds.min[0] + model.bounds.max[0]) / 2, cz = (model.bounds.min[2] + model.bounds.max[2]) / 2; const tolP = K.pair.toleranceMm;
+  const centerOf = (i: number): [number, number, number] | null => {
+    const p = seq[i]!; const o6 = p.idx * 6;
+    if (wb && !Number.isNaN(wb.box[o6]!)) return [(wb.box[o6]! + wb.box[o6 + 3]!) / 2, (wb.box[o6 + 1]! + wb.box[o6 + 4]!) / 2, (wb.box[o6 + 2]! + wb.box[o6 + 5]!) / 2];
+    return p.pos ? [p.pos[0], p.pos[1], p.pos[2]] : null;
+  };
+  const centers = seq.map((_, i) => centerOf(i));
+  const isMirror = (i: number, j: number): boolean => {
+    const a = centers[i], b = centers[j]; const pi = seq[i]!.inst, pj = seq[j]!.inst; if (!a || !b || pi.part == null || pi.part !== pj.part || (pi.color ?? null) !== (pj.color ?? null)) return false;
+    if (Math.abs(a[1] - b[1]) > tolP) return false;
+    const mx = Math.abs(a[0] + b[0] - 2 * cx) <= tolP && Math.abs(a[2] - b[2]) <= tolP && Math.abs(a[0] - b[0]) > 2 * tolP;
+    const mz = Math.abs(a[2] + b[2] - 2 * cz) <= tolP && Math.abs(a[0] - b[0]) <= tolP && Math.abs(a[2] - b[2]) > 2 * tolP;
+    return mx || mz;
+  };
+  /** j가 i보다 먼저(i의 순서 앞의 부품 · 바닥에) 받쳐지는가, 그리고 사이의 부품 가운데 j에 기대는 부품이 없는가 */
+  const canJoin = (i: number, j: number): boolean => {
+    if (!graph) return true; const jj = seq[j]!.idx; if (graph.floor[jj]) return between(i, j, jj);
+    return graph.adj[jj]!.some((nb) => { const q = pos.get(nb); return q !== undefined && q < i; }) && between(i, j, jj);
+  };
+  const between = (i: number, j: number, jj: number): boolean => !graph || !graph.adj[jj]!.some((nb) => { const q = pos.get(nb); return q !== undefined && q > i && q < j; });
+
+  // 구역 순서일 때만 생기는 경계 (구역이 하나면 order.zone · block이 없어서 아무것도 달라지지 않는다)
+  const zoneAt = (i: number) => order.zone?.[i] ?? 0;
+  /** 대칭 쌍은 같은 블록 안에서만 — 똑같은 서브 조립의 복사본이 섞이지 않고 구역도 넘지 않게 */
+  const sameBlock = (i: number, j: number) => order.block?.[i] === order.block?.[j];
+
+  // ── 박자: 어떤 부품을 개별로 보일까 → 구간(seg) → 시간표 ──
+  const cand = Array.from({ length: N }, (_, i) => i).filter((i) => o.fullBuild || N <= K.feature.allIndividualMax || score[i]! > 0).sort((a, b) => score[b]! - score[a]! || a - b);
+  const maxInd = Math.min(cand.length, o.fullBuild ? N : K.feature.individualMax);
+  const build = (k: number): { segs: GuidedSeg[]; pairs: number } => {
+    const ind = new Uint8Array(N); for (let t = 0; t < k; t++) ind[cand[t]!] = 1;
+    const used = new Uint8Array(N); const segs: GuidedSeg[] = []; let pairs = 0; let run: number[] = [];
+    const flush = () => {
+      if (!run.length) return;
+      if (run.length < B.burst.minParts) for (const i of run) segs.push({ kind: 'ind', idxs: [i], comp: compOf[i]!, rest: false });
+      else {
+        const per = Math.max(1, Math.min(B.burst.maxParts, Math.floor(19 * fB / Math.max(0.1, pB)) + 1)); const chunks = Math.ceil(run.length / per); let at = 0;
+        for (let c = 0; c < chunks; c++) { const size = Math.round(((c + 1) * run.length) / chunks) - at; segs.push({ kind: 'burst', idxs: run.slice(at, at + size), comp: compOf[run[at]!]!, rest: false }); at += size; }
+      }
+      run = [];
+    };
+    for (let i = 0; i < N; i++) {
+      if (used[i]) continue;
+      if (ind[i]) {
+        flush(); used[i] = 1; const idxs = [i];
+        for (let j = i + 1; j < Math.min(N, i + 1 + K.pair.lookahead); j++) if (!used[j] && compOf[j] === compOf[i] && lumpOf[j] === lumpOf[i] && sameBlock(i, j) && isMirror(i, j) && canJoin(i, j)) { used[j] = 1; idxs.push(j); pairs++; break; }
+        segs.push({ kind: 'ind', idxs, comp: compOf[i]!, rest: score[i]! >= 1 });
+      } else { if (run.length && (compOf[run[run.length - 1]!] !== compOf[i] || zoneAt(run[run.length - 1]!) !== zoneAt(i) || lumpOf[run[run.length - 1]!] !== lumpOf[i])) flush(); run.push(i); }
+    }
+    flush();
+    return { segs, pairs };
+  };
+  /** 시간표 (프레임, 소수): 부품마다 놓이는 때. 합이 간격(variable)과 고정(fixed)으로 갈린다 — 간격은 scaleI · scaleB로 늘이고 줄인다 */
+  // extra = 구간(개별 부품 · 묶음) 사이에 더 넣는 프레임 (묶음 안 간격 · 비행 · 회전 박자는 그대로)
+  const layout = (segs: readonly GuidedSeg[], sI: number, sB: number, extra = 0) => {
+    const at: number[] = new Array(N).fill(0); let t = 0; let fixed = 0, varI = 0, varB = 0; let prevComp = -1; let prevZone = 0; let prevRest = false; let first = true;
+    let prevLump = -1; const docks: GuidedDock[] = []; const turnDocks: GuidedDock[] = [];
+    // 지금 차례인 구역: 첫 도착(head) · 그 비행(headFl) · 제 부품의 마지막 도착(own) · 이 차례에 놓은 칸
+    let turn = -1, head = 0, headFl = 0, own = 0, pad = 0; const inTurn: number[] = [];
+    /** 구역 차례가 hold보다 짧으면 그 안의 간격을 고르게 늘려요 (날 부품이 한 순간뿐이면 뒤에 쉬어요) */
+    const closeTurn = () => {
+      const span = own - head + headFl; if (turn < 0 || span >= hold) return;
+      const was = t;
+      if (own > head) { const f = (hold - headFl) / (own - head); for (const i of inTurn) at[i] = head + (at[i]! - head) * f; for (const d of turnDocks) { d.start = Math.round(head + (d.start - head) * f); d.end = Math.round(head + (d.end - head) * f); } t = head + (t - head) * f; } else t += hold - span;
+      pad += t - was;
+    };
+    /** 지금까지 옆에서 만든 덩어리(prevLump)를 옮겨 붙인다: 마지막 부품이 놓이고 → 쉼 → 옮기기 → 누르기. settle = 뒤에 부품이 더 있을 때의 틈 */
+    const dock = (settle: boolean) => {
+      const d = dockFrames(); const start = Math.round(t) + d.hold; const end = start + d.carry + d.press; const next = end + (settle ? d.settle : 0);
+      const rec = { lump: prevLump, start, end }; docks.push(rec); turnDocks.push(rec); fixed += next - Math.round(t); t = next;
+      if (turn >= 0 && zoneAt(lumps[prevLump]!.lo) === turn) own = end;
+    };
+    segs.forEach((sg) => {
+      const lump = lumpOf[sg.idxs[0]!]!; const moved = lump !== prevLump; if (moved && prevLump >= 0) dock(true);
+      const nextTurn = turnOf?.[sg.idxs[0]!] ?? -1; const opens = nextTurn !== turn;
+      if (opens && hold) closeTurn();
+      const fl = sg.kind === 'ind' ? fI : fB; const gapI = pI * sI; const gapB = pB * sB; let arr: number;
+      if (first) { arr = fl; fixed += fl; first = false; }
+      else if (sg.comp !== prevComp) { t = Math.round(t); arr = t + windows[sg.comp]! + fl + extra; fixed += windows[sg.comp]! + fl; }
+      else if (zoneAt(sg.idxs[0]!) !== prevZone || moved) { t = Math.round(t); arr = t + fl + extra; fixed += fl; } // 덩어리를 만들기 시작할 때 · 붙인 뒤도 같다. 다음 구역은 앞 구역의 마지막 부품이 놓인 뒤에 날기 시작한다
+      else if (sg.kind === 'ind') { arr = t + gapI + (prevRest ? rI * sI : 0) + extra; varI += pI + (prevRest ? rI : 0); }
+      else { arr = t + gapB + (prevRest ? rI * sI : 0) + extra; varB += pB; varI += prevRest ? rI : 0; }
+      if (sg.kind === 'ind') { for (const i of sg.idxs) at[i] = arr; t = arr; }
+      else { sg.idxs.forEach((i, m) => { at[i] = arr + m * gapB; }); t = arr + (sg.idxs.length - 1) * gapB; varB += (sg.idxs.length - 1) * pB; }
+      if (opens) { turn = nextTurn; inTurn.length = 0; turnDocks.length = 0; head = arr; headFl = fl; own = t; } else if (zoneAt(sg.idxs[0]!) === turn) own = t;
+      inTurn.push(...sg.idxs);
+      prevComp = sg.comp; prevZone = zoneAt(sg.idxs[0]!); prevRest = sg.kind === 'ind' && sg.rest; prevLump = lump;
+    });
+    if (prevLump >= 0) dock(false);
+    if (hold) closeTurn();
+    return { at, last: t, fixed: fixed + pad, varI, varB, docks };
+  };
+  const limit = (cap: number, sBv = 1) => { // cap 프레임 안에 마지막 부품이 놓이는 가장 큰 개별 부품 수 (이진 탐색 — 같은 크기에서 시간이 크게 줄지 않는 곳은 선형으로 마무리)
+    let lo = 0, hi = maxInd; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (layout(build(mid).segs, 1, sBv).last <= cap) lo = mid; else hi = mid - 1; }
+    while (lo > 0 && layout(build(lo).segs, 1, sBv).last > cap) lo--;
+    return lo;
+  };
+  const natCap = o.fullBuild || o.compact ? Infinity : naturalMaxFrames(N, fps);
+  // 개별 부품 수 (이진 탐색): 보통 속도(묶음 간격 pB)로 minIndividual개 이상 들어가면 그만큼, 안 들어가면(부품이 많고 시간이 짧다) 묶음 간격을 편안한 값(comfortPitchFrames)까지 줄여서 더 들인다.
+  // 비행은 어느 쪽에서도 줄이지 않는다 (H6). 묶음 간격이 편안한 값에서도 못 들어가면 마지막 수단으로 minIndividual개만 남기고 더 줄인다 (compress)
+  const comfort = Math.min(1, B.burst.comfortPitchFrames / Math.max(1e-6, pB)); const minPitch = B.burst.minPitchFrames / Math.max(1e-6, pB);
+  const pick = (cap: number): { k: number; sb: number } => {
+    const normal = limit(cap, 1); if (normal >= Math.min(K.feature.minIndividual, maxInd)) return { k: normal, sb: 1 };
+    const eased = limit(cap, comfort); return { k: Math.max(eased, Math.min(limit(cap, minPitch), K.feature.minIndividual)), sb: comfort };
+  };
+  const nat = pick(Math.min(natCap, 1e9)); const natural = layout(build(nat.k).segs, 1, nat.sb);
+  const naturalFrames = Math.round(natural.last) + 1 + tailFrames;
+  // 길이를 줄여 맞추면 옮기는 시간도 같은 비율로 (minTimeScale까지) — 속도를 올린 영상에서 붙이는 동작만 느리지 않게
+  if (lumps.length) dockScale = Math.max(L.minTimeScale, Math.min(1, (W - 1) / Math.max(1, natural.last)));
+  const k = pick(Math.min(natCap, W - 1)).k; const built = build(k); let lay = layout(built.segs, 1, 1);
+  // 늘이거나 줄인다: 남으면 간격만 stretch까지(Target이면 아래에서 마저 채운다), 모자라면 묶음 간격 → 개별 간격 순으로 (비행 · 회전 박자는 그대로)
+  let compressed = false; let sI = 1, sB = 1; const cap = W - 1;
+  /** 묶음 간격 → 개별 간격 → 둘 다의 차례로 줄여서 cap에 맞춘다 */
+  const squeeze = () => {
+    const minB = B.burst.minPitchFrames / Math.max(1e-6, pB);
+    const roomB = cap - lay.fixed - lay.varI; sB = lay.varB > 0 ? Math.max(minB, Math.min(1, roomB / lay.varB)) : 1;
+    if (lay.fixed + lay.varI + lay.varB * sB > cap) sI = Math.max(0.35, Math.min(1, (cap - lay.fixed - lay.varB * sB) / Math.max(1e-6, lay.varI)));
+    lay = layout(built.segs, sI, sB);
+    // 구역의 가장 짧은 시간 몫은 간격을 줄이면 늘어나서, 그것이 있으면 몇 번 더 줄인다
+    for (let n = 0; n < (hold ? 6 : 1) && lay.last > cap; n++) { const f = Math.max(0.01, (cap - lay.fixed) / Math.max(1e-6, lay.last - lay.fixed)); sI *= f; sB *= f; lay = layout(built.segs, sI, sB); }
+  };
+  if (lay.last > cap) {
+    compressed = true; squeeze();
+    // 구역마다의 가장 짧은 시간까지 지키면 들어가지 않는 길이: 0으로 만들지 않고 들어가는 가장 큰 값을 찾는다 (이진 탐색)
+    if (lay.last > cap && hold) {
+      const fits = (h: number) => { hold = h; sI = sB = 1; lay = layout(built.segs, sI, sB); if (lay.last > cap) squeeze(); return lay.last <= cap; };
+      let lo = 0, hi = hold - 1;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fits(mid)) lo = mid; else hi = mid - 1; }
+      fits(lo);
+    }
+  } else if (!o.compact) { const s = Math.min(B.stretch, lay.varI + lay.varB > 0 ? (cap - lay.fixed) / (lay.varI + lay.varB) : 1); if (s > 1) { sI = s; sB = s; lay = layout(built.segs, sI, sB); } }
+  // 길이를 사람이 정했는데(Target) 위의 늘이기(stretch)로도 남으면, 남는 시간을 구간 사이에 고르게 넣는다 — 일찍 끝나 멈춘 그림이 남지 않게
+  let extra = 0;
+  if (o.target && built.segs.length > 1) {
+    // 구역의 가장 짧은 시간 몫은 간격을 넣으면 줄어들어서, 구역이 있으면 남는 시간을 몇 번에 나눠 마저 채운다
+    for (let n = 0; n < (hold ? 4 : 1); n++) {
+      const room = cap - lay.last - stage.views.length; // 구도가 바뀌는 곳의 반올림 몫을 남긴다
+      if (room <= 0) break;
+      extra += room / (built.segs.length - 1); lay = layout(built.segs, sI, sB, extra);
+    }
+  }
+  // 늘이기 · 사이 넣기 뒤의 프레임 반올림(회전 마감 · 구역 · 붙이기)으로 몇 프레임 넘칠 수 있다. 덩어리가 있으면 넘친 만큼 되돌려 다시 놓은 뒤에 판정한다 — 그러지 않으면 긴 길이에서 덩어리가 1초 차이로 켜졌다 꺼진다
+  for (let n = 0; lumps.length && !compressed && n < 8 && lay.last > cap; n++) {
+    const over = lay.last - cap + 1;
+    if (extra > 0) extra = Math.max(0, extra - over / Math.max(1, built.segs.length - 1));
+    else { const f = Math.max(0, 1 - over / Math.max(1, lay.last - lay.fixed)); sI *= f; sB *= f; }
+    lay = layout(built.segs, sI, sB, extra);
+  }
+
+  // ── 트랙 ──
+  const spot = o.settings?.spotlight === 'off' ? undefined : o.settings?.spotlight ?? o.spotlight; // H12: 강조는 사람이 고를 때만 (기본 꺼짐)
+  const sp = (): NonNullable<AnimationTrack['spotlight']> => ({ dim: C.spotlight.dim, strength: C.spotlight.strength[spot ?? 'normal'], lead: Math.round(C.spotlight.leadSeconds * fps), hold: Math.max(0, Math.min(Math.round(C.spotlight.holdSeconds * fps), tailFrames - 2)) });
+  const tracks: AnimationTrack[] = []; const beats: SeqBeat[] = []; let individual = 0; let bursts = 0; let lastArrival = 0;
+  const idsOf = (idxs: readonly number[]) => idxs.map((i) => seq[i]!.inst.id);
+  const sourceOrder: AnimationTrack['order'] = order.source === 'build-step' ? 'build-step' : 'bottom-up';
+  built.segs.forEach((sg) => {
+    const ind = sg.kind === 'ind'; const F = ind ? fI : fB; const cfg = ind ? K.seat.individual : K.seat.burst; const m = sg.idxs.length;
+    const arr0 = Math.round(lay.at[sg.idxs[0]!]!); const arrLast = Math.round(Math.max(...sg.idxs.map((i) => lay.at[i]!)));
+    const startFrame = Math.max(0, arr0 - F); const span = Math.max(F, arrLast - startFrame); const duration = Math.min(span + 1, o.frames - startFrame);
+    const k = lumpOf[sg.idxs[0]!]!; const dock = k >= 0 ? lay.docks.find((d) => d.lump === k)! : null;
+    // 덩어리 트랙은 덩어리가 붙는 프레임까지 이어진다 — 부품 비행은 앞 build, 옮기기는 from 뒤
+    const total = dock ? Math.max(duration + 2, Math.min(dock.end - startFrame + 1, o.frames - startFrame)) : duration;
+    const lumpField = (): NonNullable<AnimationTrack['lump']> => {
+      const l = lumps[k]!; const d = dockFrames(); const whole = Math.max(1, total - 1);
+      const from = Math.max(0.0001, Math.min(0.9999, (dock!.start - startFrame) / whole));
+      return { offset: l.offset, via: l.via, press: Math.max(0.05, Math.min(0.95, d.press / (d.carry + d.press))), build: Math.min(from, (duration - 1) / whole), from };
+    };
+    const realSpan = duration - 1; const stagger = !ind && m > 1 ? Math.min(0.95, Math.max(0, 1 - F / Math.max(F, realSpan))) : 0;
+    const spin = ind ? S.rotation ?? cfg.spinDeg : 0;
+    tracks.push(createAnimationTrack({
+      id: `${o.idPrefix}-p${tracks.length + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, distanceFit: K.reach.distanceFit, order: sourceOrder,
+      easing: ind ? 'ease-in-out' : 'ease-out', curve: ind ? 'ease-in-out' : 'ease-out', spinDeg: spin, seed: o.seed, targetIds: idsOf(sg.idxs), startFrame, durationFrames: total,
+      reach: ind ? K.reach.individual : K.reach.burst, insert: 'axis', seat: { hoverMm: cfg.hoverMm, alignFrames: Math.round(cfg.alignSeconds * fps), pressFrames: sec(cfg.pressSeconds), creep: cfg.creep, listed: true },
+      ...(dock ? { lump: lumpField() } : {}), ...(ind && m > 1 ? { stagger: 0 } : !ind && m > 1 ? { stagger } : {}), ...(ind && spot ? { spotlight: sp() } : {}),
+    }));
+    lastArrival = Math.max(lastArrival, startFrame + total - 1);
+    beats.push({ kind: ind ? 'feature' : 'burst', ids: idsOf(sg.idxs), group: groupOfIdx[sg.idxs[0]!]!, startFrame, durationFrames: duration });
+    if (ind) individual += m; else bursts++;
+  });
+
+  // 옮기는 시간을 빼고 부품을 놓는 데 남는 시간이, 부품이 서로 뚫지 않는 가장 짧은 길이(조립 속도 상한과 같은 값)보다 짧은가
+  const carried = lay.docks.reduce((n, d) => n + d.end - d.start + dockFrames().hold + dockFrames().settle, 0);
+  const crowded = lay.last - carried < (N / ASM_CONFIG.pace.maxPartsPerSecond) * fps;
+  return { segs: built.segs, pairs: built.pairs, tracks, beats, individual, bursts, lastArrival, naturalFrames, compressed, /** 덩어리를 넣으면 길이에 들어가지 않거나, 구역의 가장 짧은 시간을 지킬 수 없거나, 부품이 너무 빽빽해진다 — 부르는 쪽이 덩어리 없이 다시 짠다 */ overflow: lumps.length > 0 && (lay.last > cap || hold < zoneMin || crowded) };
+}

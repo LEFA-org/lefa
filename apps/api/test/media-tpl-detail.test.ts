@@ -50,7 +50,7 @@ describe('Detail Edit: the template', () => {
   it('is on the list only when the V3 switch is on; with it off the list is exactly the old one', () => {
     expect(listedTemplates({ v3: true }).map((x) => x.slug)).toContain(DETAIL_SLUG);
     const off = listedTemplates({ v3: false }).map((x) => x.slug);
-    expect(off).not.toContain(DETAIL_SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3').map((x) => x.slug));
+    expect(off).not.toContain(DETAIL_SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3' && x.listed !== 'asm').map((x) => x.slug));
   });
 
   it('builds without model info (the gallery card) and with photos only it makes photo scenes like the other 3D templates', () => {

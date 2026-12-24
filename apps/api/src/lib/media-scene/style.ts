@@ -11,6 +11,7 @@ import { storyVariantOf, type StoryOptions } from './build-story';
 import type { DirectorSpot } from './director-data';
 import { DEFAULT_LIGHTING, type Lighting } from './lighting';
 import { ATPL_CONFIG } from '../media-assembly-template-config';
+import { ASM_DEFAULT_STYLE, ASM_SLUG, asmStyleFrom } from '../media-assembly-config';
 import { setSceneDuration, type OpResult } from './ops';
 import {
   maxTransitionFrames, minSceneFrames, secondsToFrames, sortedScenes,
@@ -69,7 +70,7 @@ const MOOD_SCENES: Record<MediaTemplateSlug | RetiredTemplateSlug, number[]> = {
   // Build Story (S14): 조립이 이어지는 Build 장면이 분위기 장면
   'build-story': [1],
   // Exploded Assembly · Dynamic Assembly: 조립이 이어지는 Assembly 장면이 분위기 장면 (Dynamic은 조립 구간이 여럿이라 첫 구간)
-  'exploded-assembly': [1], 'dynamic-assembly': [1],
+  'exploded-assembly': [1], 'dynamic-assembly': [1], [ASM_SLUG]: [1],
   // Cinematic (S9): 컷 길이는 엔진이 정한다 (조립 · 분해가 없다 — 리듬 가중치 없음)
   cinematic: [],
   // Detail Edit (S12): 컷 길이는 엔진이 정한다 (박자 격자 — 리듬 가중치 없음)
@@ -349,7 +350,7 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
     if (tourLayout) dir.tourLayout = tourLayout;
     if (r.snapshot.direction?.story) dir.story = r.snapshot.direction.story; // Build Story의 선택은 새로 만든 쪽 (다른 템플릿으로 바꾸면 없다)
     // 루프: Variant는 새로 만든 스냅샷이 말한다 (applyTemplate keptDirection이 옛 Feel을 이어 붙여 둔다)
-    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story' || slug === 'exploded-assembly' || slug === 'dynamic-assembly') && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
+    if ((slug === 'infinite-loop' || slug === 'satisfying-build-v2' || slug === 'build-story' || slug === 'exploded-assembly' || slug === 'dynamic-assembly' || slug === ASM_SLUG) && r.snapshot.direction) { if (r.snapshot.direction.motion) dir.motion = r.snapshot.direction.motion; else delete dir.motion; }
     snapshot.direction = dir;
     // Build Story: Diorama에서 Classic으로 돌아오면 남는 게 없다 — 정면도 고르지 않았으면 direction을 지운다 (Classic은 처음부터 direction이 없었다)
     if (slug === 'build-story') { if (!r.snapshot.direction) delete dir.motion; if (dir.frontYawDeg == null && Object.keys(dir).every((k) => k === 'frontYawDeg')) delete snapshot.direction; }
@@ -368,6 +369,8 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
  * Build Story의 Diorama는 길이 · 배경 · 비네트 · 카메라까지 장면에 구워져 있어서, Classic 템플릿으로 장면을 다시 짠다 (Variant 칩과 같은 경로 — 사람이 고른 단계 표시 · Style은 그대로)
  */
 export function resetVariant(s: ProjectSnapshot, o: { hasBuildSteps?: boolean; model?: ModelInfo | null }): OpResult {
+  // 조립: 고른 스타일은 장면에 구워져 있다 — 기본(설명서처럼)으로 장면을 다시 짠다 (글자 · 배경 · 길이는 그대로)
+  if (s.templateSlug === ASM_SLUG && asmStyleFrom(s.direction?.motion?.variant) !== ASM_DEFAULT_STYLE) return { ok: true, snapshot: previewTemplateSwitchStyled(s, ASM_SLUG, { ...o, variant: ASM_DEFAULT_STYLE }).snapshot };
   if (s.templateSlug === 'build-story' && storyVariantOf(s) === 'diorama') return { ok: true, snapshot: previewTemplateSwitchStyled(s, 'build-story', { ...o, variant: 'classic' }).snapshot };
   return setVariant(s, null);
 }

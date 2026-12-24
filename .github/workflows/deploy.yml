@@ -74,6 +74,8 @@ jobs:
           DEPLOY_FLAG_MEDIA_LAB_V2: ${{ vars.MEDIA_LAB_V2 }}
           # 템플릿 개편(새 3D 템플릿 · Make it yours 5묶음): MEDIA_TEMPLATES_V3 = 1 켜기 · 0 끄기 · 없음 = 서버 값 그대로(서버에 값이 없으면 꺼짐). MEDIA_LAB_V2가 켜져 있어야 의미가 있다. 운영은 켜기 전까지 끈다. gh variable set MEDIA_TEMPLATES_V3 --body 1 후 Deploy 실행
           DEPLOY_FLAG_MEDIA_TEMPLATES_V3: ${{ vars.MEDIA_TEMPLATES_V3 }}
+          # 조립 재설계(새 "조립" 템플릿 · 조립 스타일 고르기 · 3D 새 선택은 조립 · 모델 투어뿐): MEDIA_ASSEMBLY_V1 = 1 켜기 · 0 끄기 · 없음 = 서버 값 그대로(서버에 값이 없으면 꺼짐). MEDIA_LAB_V2가 켜져 있어야 의미가 있다. 운영은 켜기 전까지 끈다. gh variable set MEDIA_ASSEMBLY_V1 --body 1 후 Deploy 실행
+          DEPLOY_FLAG_MEDIA_ASSEMBLY_V1: ${{ vars.MEDIA_ASSEMBLY_V1 }}
           # Photo Mode(3D 사진 촬영): PHOTO_MODE = 1 켜기 · 0 끄기 · 없음 = 서버 값 그대로(서버에 값이 없으면 꺼짐). MEDIA_LAB_V2와 독립. 켜기 전에는 새 경로가 404. gh variable set PHOTO_MODE --body 1 후 Deploy 실행
           DEPLOY_FLAG_PHOTO_MODE: ${{ vars.PHOTO_MODE }}
           # MEDIA_LAB = 0이면 Media Lab 전체(예전 화면 포함)를 끈다. 없음 · 1 = 켜짐

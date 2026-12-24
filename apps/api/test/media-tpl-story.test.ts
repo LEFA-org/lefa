@@ -53,7 +53,7 @@ describe('Build Story: the template', () => {
   it('is on the list only when the V3 switch is on; with it off the list is exactly the old one', () => {
     expect(listedTemplates({ v3: true }).map((x) => x.slug)).toContain(SLUG);
     const off = listedTemplates({ v3: false }).map((x) => x.slug);
-    expect(off).not.toContain(SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3').map((x) => x.slug));
+    expect(off).not.toContain(SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3' && x.listed !== 'asm').map((x) => x.slug));
   });
   it('is locked without real build steps (the order is never made up) and open with them', () => {
     expect(templateAvailability(SLUG, { hasSteps: true, modelState: 'ready', hasModel: true })).toEqual({ ok: true });

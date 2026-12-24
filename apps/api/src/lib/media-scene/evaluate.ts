@@ -39,11 +39,13 @@ import { MEDIA_CONFIG } from '../media-config';
 import { SHOWCASE_FOLLOW_CONFIG } from '../media-showcase-follow-config';
 import { ATPL_CONFIG } from '../media-assembly-template-config';
 import { DYA_SLUG } from '../media-dynamic-assembly-config';
+import { ASM_SLUG } from '../media-assembly-config';
 import { EXA_SLUG } from '../media-exploded-assembly-config';
 import { MOTION_CONFIG } from '../media-motion-config';
 import { solveApproaches, worldBoxesOf, type Approach, type ApproachReq, type ApproachStats, type LumpGroups } from './approach';
 import { arcOffset, arcSide, flightFactor, overshootFloor, shrinkToCap, sizeRanks, steppedFrame, trackEase } from './motion-engine';
 import { defaultVia, explodeLayout, explodeOffsetAt, explodePath, floatSwingMm, heldInPlace, type ExplodeLayout } from './assembly-sequence/explode-layout';
+import { insertAxes, lumpPath, seatRemaining } from './assembly-sequence/seat';
 
 /**
  * 모델 인스턴스 (model-package parts.json의 Instance를 그대로 넘겨도 된다). transform은 column-major 4x4.
@@ -55,7 +57,9 @@ export type ModelColorInfo = { code: number; name: string; rgb: string; alpha?: 
 export type ModelPartInfo = { designation: string; name: string; category?: string; /** 부품 무게 (g — parts.json PartDef.weight_g, 부피에 비례). 있으면 Satisfying Build가 큰 부품 · 작은 부품의 움직임을 다르게 한다 */ weight_g?: number | null;
   /** 부품 종류의 로컬 상자 [minX, minY, minZ, maxX, maxY, maxZ] (mm, 부품 원점 기준 — model.glb 메시 POSITION accessor의 min / max). 있으면 조립에서 부품이 놓인 부품 · 바닥을 뚫지 않는 길로 온다 (./approach). 없으면 예전 방향 그대로 */
   box?: readonly number[] | null };
-export type ModelExtras = { colors?: readonly ModelColorInfo[]; parts?: readonly ModelPartInfo[]; submodels?: readonly { id: number; name: string }[]; visibility?: Readonly<Record<string, number>> | null };
+/** connections.json의 연결 하나 (부품 인스턴스 id 둘 + 종류 — stud · pin · axle · hinge · ball · clip · other). Guided가 "받침 없는 부품 금지"를 볼 때 쓴다 (없으면 부품 상자가 맞닿은 것으로 대신한다) */
+export type ModelLink = { a: string; b: string; kind: string };
+export type ModelExtras = { colors?: readonly ModelColorInfo[]; parts?: readonly ModelPartInfo[]; submodels?: readonly { id: number; name: string }[]; visibility?: Readonly<Record<string, number>> | null; links?: readonly ModelLink[] | null };
 export type ModelInfo = { bounds: Bounds; instances: ModelInstanceInfo[] } & ModelExtras;
 export type EvalContext = {
   /** 모델 자산 id → 모델 정보. 없으면 카메라는 기본 상자로, 부품 애니메이션은 없음 */
@@ -82,6 +86,7 @@ export function modelInfoOf(bounds: Bounds, instances: readonly ModelInstanceInf
     bounds, instances: instances.map((i) => ({ id: i.id, step: i.step ?? null, submodel: i.submodel ?? null, transform: i.transform ?? null, color: i.color ?? null, part: i.part ?? null })),
     ...(extras.colors ? { colors: extras.colors } : {}), ...(extras.parts ? { parts: extras.parts } : {}), ...(extras.submodels ? { submodels: extras.submodels } : {}),
     ...(extras.visibility ? { visibility: extras.visibility } : {}),
+    ...(extras.links?.length ? { links: extras.links } : {}),
   };
   if (instances.length) modelOfBounds.set(bounds, info);
   return info;
@@ -248,7 +253,7 @@ function sizeOf(model: ModelInfo, i: ModelInstanceInfo): number {
 /** 움직이는 단위와 순서. 같은 입력이면 늘 같은 결과 (모델 객체마다 기억) */
 export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
   // reach · start는 안쪽 먼저 · 층 묶음(inner)을 바꾼다 — 키에 넣어야 reach를 지운 트랙이 옛 순서를 캐시에서 받지 않는다
-  const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.reach !== undefined}|${!!a.start}|${a.targetIds.join(',')}`;
+  const key = `${a.id}|${a.order}|${a.unit}|${a.seed}|${a.reach !== undefined}|${!!a.start}|${a.targetIds.join(',')}${a.seat?.listed ? '|listed' : ''}`;
   let byModel = plans.get(model); if (!byModel) { byModel = new Map(); plans.set(model, byModel); }
   const hit = byModel.get(key); if (hit) return hit;
   const targets = resolveTargets(model, a.targetIds);
@@ -285,7 +290,8 @@ export function planFor(model: ModelInfo, a: AnimationTrack): Plan {
     || (inner && source !== 'seeded' ? rad(x) - rad(y) : 0)
     || (inner && source !== 'seeded' ? (idxOf!.get(x.key) ?? Infinity) - (idxOf!.get(y.key) ?? Infinity) || 0 : 0) // 속을 쌓는 순서는 structuralOrder처럼 모델 순서로 끝낸다 (seed와 상관없이 같은 조립)
     || seededUnit(a.seed, x.key) - seededUnit(a.seed, y.key) || (x.key < y.key ? -1 : 1);
-  units.sort(byOrder);
+  // listed(Guided의 눌러 끼우기 트랙): 부품 순서는 targetIds 순서 그대로 — 모듈이 받침 · 박자를 보고 정한 순서를 단계 · 높이로 다시 정렬하지 않는다
+  if (a.seat?.listed) { const li = new Map(a.targetIds.map((id, i) => [id, i] as const)); units.sort((x, y) => (li.get(x.key) ?? Infinity) - (li.get(y.key) ?? Infinity) || (x.key < y.key ? -1 : 1)); } else units.sort(byOrder);
   if (grouped) for (const u of units) {
     if (u.ids.length < 2) continue;
     const list = groups.get(u.key)!.map((i) => ({ key: i.id, step: i.step ?? Infinity, low: bottomOf(i.id, position(i)?.[1] ?? 0), center: position(i) }));
@@ -402,7 +408,7 @@ function subSchedule(units: readonly Unit[]): Slot[] {
  */
 export type PartSlot = { ids: string[]; u: Unit; start: number; fall: number; lo: number; end: number };
 export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
-  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}|${a.stagger ?? ''}|${a.lump?.from ?? ''}`;
+  const key = `${a.speedVar ?? ''}|${a.maxMovingParts ?? ''}|${a.durationFrames}|${a.seed}|${a.stagger ?? ''}|${a.lump?.from ?? ''}|${a.lump?.build ?? ''}`;
   const hit = plan.slots?.get(key); if (hit) return hit;
   const n = plan.units.length;
   let slots: PartSlot[] = [];
@@ -437,7 +443,7 @@ export function assemblySlots(plan: Plan, a: AnimationTrack): PartSlot[] {
     if (last > 0 && last < 1) slots = slots.map((x) => ({ ...x, start: x.start / last, fall: x.fall / last }));
   }
   // 덩어리(lump): 부품 시간표는 트랙 진행의 앞 from 안에 들어간다 — 그 뒤는 덩어리 전체가 날아와 붙는 시간
-  if (a.lump) { const f = a.lump.from; slots = slots.map((x) => ({ ...x, start: x.start * f, fall: x.fall * f, lo: x.lo * f, end: x.end * f })); }
+  if (a.lump) { const f = a.lump.build ?? a.lump.from; slots = slots.map((x) => ({ ...x, start: x.start * f, fall: x.fall * f, lo: x.lo * f, end: x.end * f })); }
   (plan.slots ??= new Map()).set(key, slots);
   return slots;
 }
@@ -519,12 +525,20 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
   arrivals.forEach((r, rank) => { for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) ord[x] = rank; } });
   // 덩어리 묶음: 부품마다 묶음 번호(트랙 번호 + 1) · 묶음 안의 도착 순서
   let lumps: LumpGroups | null = null; const inRank = new Map<Arrival, number>();
+  // 덩어리 붙이기(lump.build)는 덩어리 하나가 여러 트랙이라 같은 offset · via로 같은 프레임에 붙는 트랙이 한 묶음이다. 그 밖의 덩어리는 트랙 하나가 묶음 하나
+  const builtGroups = new Map<string, number>();
+  const groupNo = (a: AnimationTrack, ti: number) => {
+    if (a.lump!.build === undefined) return ti + 1;
+    const key = JSON.stringify([a.lump!.offset, a.lump!.via ?? null, a.startFrame + a.durationFrames]); let g = builtGroups.get(key); if (g === undefined) builtGroups.set(key, (g = tracks.length + 1 + builtGroups.size)); return g;
+  };
   if (arrivals.some((r) => r.a.lump)) {
     lumps = { of: new Int32Array(model.instances.length), ordIn: new Float64Array(model.instances.length).fill(-1) };
     [...arrivals].filter((r) => r.a.lump).sort((x, y) => x.tin - y.tin || x.ti - y.ti || x.si - y.si).forEach((r, k) => {
-      inRank.set(r, k); for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) { lumps!.of[x] = r.ti + 1; lumps!.ordIn[x] = k; } }
+      inRank.set(r, k); for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) { lumps!.of[x] = groupNo(r.a, r.ti); lumps!.ordIn[x] = k; } }
     });
   }
+  /** t 프레임까지 놓인 도착의 수 (arrivals는 t 순서 — 도착 순서 ord가 이보다 작으면 그때 이미 놓였다) */
+  const landedBy = (t: number) => { let lo = 0, hi = arrivals.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arrivals[mid]!.t <= t) lo = mid + 1; else hi = mid; } return lo; };
   const center = boundsSphere(model.bounds).center;
   const reqs: ApproachReq[] = []; const owner: { ti: number; ids: string[] }[] = [];
   // 분해 자리에서 기다리는 부품 (시작 자리가 있는 트랙): 자리 · 떠나는 때 — 날아오는 부품이 떠 있는 부품을 뚫지 않게 (approach WaitingParts)
@@ -543,7 +557,8 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
       reqs.push({ idx: x, ord: rank, dep: r.dep, dir: vec && len > 0 ? [vec[0] / len, vec[1] / len, vec[2] / len] : DIRS.above, dist: len, bulge: 0, radial: null, fixed: true, ...(st.held(r.ids[0]!) ? { held: true } : {}), ...(vec ? { via: defaultVia(st!.layout, vec), reach: st!.layout.clearMm } : {}) });
     } else {
       const dist = partTravelMm(model, r.a, r.ids);
-      reqs.push({ idx: x, ord: r.a.lump ? inRank.get(r)! : rank, ...(r.a.lump ? { group: r.ti + 1 } : {}), dir: unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null });
+      const axes = r.a.insert === 'axis' ? insertAxes(model.instances[x]!.transform) : null; // 끼우는 축 (Guided): 부품 자신의 로컬 축 6방향이 후보의 전부
+      reqs.push({ idx: x, ord: r.a.lump ? inRank.get(r)! : rank, ...(r.a.lump ? { group: groupNo(r.a, r.ti) } : {}), ...(r.a.lump?.build !== undefined ? { floorY: model.bounds.min[1]! - r.a.lump.offset[1]!, shift: r.a.lump.offset, done: landedBy(r.tin) } : {}), dir: axes ? axes[0]! : unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null, ...(axes ? { axes } : {}) });
     }
     owner.push({ ti: r.ti, ids: r.ids });
   }
@@ -715,11 +730,24 @@ function applyTrack(model: ModelInfo, a: AnimationTrack, localFrame: number, sce
       if (ap?.inplace) { move(acc, sl.ids, [0, 0, 0], null, q >= APPROACH_CONFIG.inplace.popAt); continue; }
       if (st && ap?.loose) { move(acc, sl.ids, scale(ap.dir, (ap.dist ?? d) * left), null, true); continue; } // 분해 자리에서 오는 길이 막힌 부품: 막히지 않는 쪽에서 짧게
       if (st) { for (const id of sl.ids) { const e = st.at(id) ?? [0, 0, 0]; const l = overshootFloor(a, 1 - trackEase(a, q), Math.hypot(e[0], e[1], e[2])); const pos = explodePath(e, ap?.via ?? defaultVia(st.layout, e), l); move(acc, [id], a.float ? add(pos, floatHover(a, id, localFrame, fps, l)) : pos, a.float ? floatTilt(model, a, st.layout, id, l) : spin(sl.u, l), true); } continue; }
+      if (a.seat) { // 눌러 끼우기 (Guided): 끼우는 축으로 운반 → 정렬 → 누르기. 회전은 운반 구간에서만 (끼울 자세로 돌려서 맞춘다) — evaluate의 다른 경로와 달리 부품 하나의 비행 프레임으로 센다
+        const axis = ap?.dir ?? insertAxes(model.instances[instanceIndex(model).get(sl.ids[0]!) ?? -1]?.transform)?.[0] ?? unitDir(a, sl.u, center);
+        const s = seatRemaining(a.seat, sl.fall * Math.max(1, a.durationFrames - 1), q * sl.fall * Math.max(1, a.durationFrames - 1), ap?.dist ?? d, (x) => trackEase(a, x));
+        const turn = a.spinDeg && s.turn > 0 ? quatFromAxisAngle(axis, ((seededUnit(a.seed + 1, sl.u.key) < 0.5 ? -1 : 1) * a.spinDeg * s.turn * Math.PI) / 180) : null;
+        move(acc, sl.ids, scale(axis, s.remain), turn, true);
+        continue;
+      }
       move(acc, sl.ids, offsetOf(sl.u, left, ap, d), spin(sl.u, left), true);
     }
     if (a.lump) { // 덩어리: 조립 자리에서 덩어리 전체가 같은 오프셋으로 제자리까지 (앞 from에서는 조립 자리 그대로)
-      const t = Math.max(0, Math.min(1, (p - a.lump.from) / (1 - a.lump.from))); const k = 1 - trackEase(a, t);
-      if (k > 0) move(acc, plan.units.flatMap((u) => u.ids), [a.lump.offset[0] * k, a.lump.offset[1] * k, a.lump.offset[2] * k], null, true);
+      const t = Math.max(0, Math.min(1, (p - a.lump.from) / (1 - a.lump.from)));
+      if (a.lump.via) { // 덩어리 붙이기: 옆자리 → 거쳐 가는 점 → 눌러 끼우기
+        const at = lumpPath(a.lump.offset, a.lump.via, a.lump.press ?? 0.25, t);
+        if (at[0] || at[1] || at[2]) move(acc, plan.units.flatMap((u) => u.ids), at, null, true);
+      } else {
+        const k = 1 - trackEase(a, t);
+        if (k > 0) move(acc, plan.units.flatMap((u) => u.ids), [a.lump.offset[0] * k, a.lump.offset[1] * k, a.lump.offset[2] * k], null, true);
+      }
     }
     out.assembled = plan.targetCount ? placed / plan.targetCount : 1;
     return;
@@ -865,7 +893,7 @@ function placedParts(model: ModelInfo, scene: Scene, localFrame: number, fps: nu
  * 글자가 있는 장면(Reveal · 엔딩 카드)과 다른 비율은 null (글자를 피한 자리 그대로)
  */
 export function assemblyRegion(snapshot: Pick<ProjectSnapshot, 'aspect' | 'templateSlug'>, scene: Pick<Scene, 'kind'>, textBoxes: number): Box | null {
-  return snapshot.aspect === '9:16' && (snapshot.templateSlug === EXA_SLUG || snapshot.templateSlug === DYA_SLUG) && scene.kind === 'model' && textBoxes === 0 ? { ...ATPL_CONFIG.region916 } : null;
+  return snapshot.aspect === '9:16' && (snapshot.templateSlug === EXA_SLUG || snapshot.templateSlug === DYA_SLUG || snapshot.templateSlug === ASM_SLUG) && scene.kind === 'model' && textBoxes === 0 ? { ...ATPL_CONFIG.region916 } : null;
 }
 
 /** 모델 구도 (조립 컷 따라가기를 더하기 전) */
@@ -886,7 +914,7 @@ function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): 
   const region = regionAvoiding(snapshot.aspect, sceneTextBoxes(snapshot, scene, bounds, true).map((x) => x.box), modelAspect, zone ?? undefined);
   // 카메라 호: 쇼케이스(cinematic-reveal)의 orbit 장면은 장면 안에서 고도 · 거리가 완만하게 변한다 (모델 투어 · 사람이 만든 orbit은 그대로)
   const arc = !focus && !o.turntable && scene.cameraTrack.preset === 'orbit' && snapshot.templateSlug === 'cinematic-reveal' ? { arc: 'scene' as const } : {};
-  const dio = dioramaRegion(snapshot.aspect, scene) ?? (snapshot.templateSlug === EXA_SLUG || snapshot.templateSlug === DYA_SLUG ? assemblyRegion(snapshot, scene, sceneTextBoxes(snapshot, scene, bounds, true).length) : null); // Diorama의 Build 장면: 안전영역 아래 UI 띠까지 쓰는 모델 자리 (그 자리가 채움의 기준이기도 하다)
+  const dio = dioramaRegion(snapshot.aspect, scene) ?? (snapshot.templateSlug === EXA_SLUG || snapshot.templateSlug === DYA_SLUG || snapshot.templateSlug === ASM_SLUG ? assemblyRegion(snapshot, scene, sceneTextBoxes(snapshot, scene, bounds, true).length) : null); // Diorama의 Build 장면: 안전영역 아래 UI 띠까지 쓰는 모델 자리 (그 자리가 채움의 기준이기도 하다)
   return { azimuthDeg, region: dio ?? region, fitBounds, shadow: { ...keyLight(scene.environment.lighting), heroDeg: heroAzimuth(snapshot) }, ...(dio ? { reference: dio } : zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
 }
 

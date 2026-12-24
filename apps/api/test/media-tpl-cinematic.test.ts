@@ -45,7 +45,7 @@ describe('Cinematic: the template', () => {
     expect(listedTemplates({ v3: true }).map((x) => x.slug)).toContain('cinematic');
     const off = listedTemplates({ v3: false }).map((x) => x.slug);
     expect(off).not.toContain('cinematic'); expect(off).toContain('cinematic-reveal');
-    expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3').map((x) => x.slug));
+    expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3' && x.listed !== 'asm').map((x) => x.slug));
   });
 
   it('builds without model info (the gallery card) and with photos only it makes photo scenes like the other 3D templates (the gallery does not offer it there)', () => {

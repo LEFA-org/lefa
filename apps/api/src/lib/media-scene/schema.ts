@@ -9,6 +9,7 @@ import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
 import { ASEQ_FLOAT_RANGES, ASEQ_LUMP_RANGES, ASEQ_RANGES } from '../media-assembly-sequence-config';
+import { GUIDED_RANGES } from '../media-assembly-guided-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { BACKGROUND_PHOTO_CONFIG, BACKGROUND_PHOTO_FITS, type BackgroundPhotoFit } from '../media-bgphoto-config';
@@ -268,9 +269,23 @@ export type AnimationTrack = {
   float?: { ampMm: number; hz: number; tiltDeg: number };
   /**
    * 덩어리 (선택 필드 — 조립만 · Submodel): 이 트랙의 부품은 한 덩어리로 offset(mm, 제자리에서 본 조립 자리)만큼 떨어진 곳에서 조립되고(트랙 진행의 앞 from까지 — 부품 시간표가 그 안에 들어간다),
-   * 그 뒤 from → 1 동안 덩어리 전체가 같은 offset으로 제자리까지 날아와 붙는다 (트랙의 곡선 — 결합 직전 감속). 트랙 끝(진행 1)에서 offset 0
+   * 그 뒤 from → 1 동안 덩어리 전체가 같은 offset으로 제자리까지 날아와 붙는다 (트랙의 곡선 — 결합 직전 감속). 트랙 끝(진행 1)에서 offset 0.
+   * 덩어리 붙이기(Guided)는 덩어리 하나를 여러 트랙(부품 · 묶음마다)으로 만든다: build = 이 트랙의 부품이 옆자리에 다 놓이는 진행(부품 시간표가 [0, build]에 들어가고, from까지 그 자리에서 기다린다). 같은 offset(+ via)의 트랙이 한 덩어리다 —
+   * 모두 같은 장면 프레임에 옮기기 시작해 끝난다. via = 옮기는 길이 거쳐 가는 점(제자리에서 본 오프셋) — 마지막 점이 누르기를 시작하는 자리고, press = 옮기는 시간 가운데 누르기 몫.
+   * via가 있으면 트랙 곡선 대신 정해진 곡선을 써요 (한 덩어리의 트랙들이 같은 자리에 있어야 해서): 옮기기는 부드럽게 출발 · 멈춤, 누르기는 가속해 정확히 제자리
    */
-  lump?: { offset: Vec3; from: number };
+  lump?: { offset: Vec3; from: number; build?: number; via?: Vec3[]; press?: number };
+  /**
+   * 끼우는 축으로 들어오기 (선택 필드 — 조립만 · Guided, 2026-12-24 조립 재설계 S1): 'axis'면 부품이 오는 방향 후보가 그 부품 자신의 로컬 축 6방향이다 (스터드 축 +Y 먼저 → 반대 → 옆 네 방향 — 막히지 않는 첫 방향, evaluate computeApproach).
+   * 없으면 예전 그대로 (정한 방향 → 위 → 기울인 위 → 옆). 부품의 transform을 모르면 예전 방향. direction은 옛 코드 탭이 읽을 수 있게 그대로 둔다
+   */
+  insert?: 'axis';
+  /**
+   * 눌러 끼우기 (선택 필드 — 조립만 · Guided): 부품 하나의 비행을 운반 → 정렬 → 누르기 세 구간으로 나눈다. 운반 = 먼 자리에서 hoverMm 높이까지 감속하며 오고(이때만 부품이 돈다 — spinDeg), 정렬 = alignFrames 동안 거의 멈춘 듯 creep만큼 내려앉고,
+   * 누르기 = pressFrames 동안 끼우는 축을 따라 가속해 정확히 제자리에 닿는다 (회전 0 · 오버슈트 없음). 구간이 비행보다 길면 같은 비율로 줄인다. listed = true면 트랙 안의 부품 순서가 targetIds 순서 그대로다
+   * (planFor가 단계 · 높이로 다시 정렬하지 않는다). 없으면 예전 움직임 그대로
+   */
+  seat?: { hoverMm: number; alignFrames: number; pressFrames: number; creep?: number; listed?: true };
   /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
   speedVar?: number;
   /** 스톱모션식 프레임 단위 이동: 초당 이만큼만 움직임이 바뀐다 (끝 프레임은 늘 제자리) */
@@ -427,6 +442,13 @@ export type Clip = {
   loop?: boolean;
   /** 사람이 미리보기에서 끌어 옮긴 글자 (Quick · Fine-tune). 있으면 템플릿 · 스타일 · 비율 · 불러오기가 자리를 다시 정하지 않는다 — 안전영역은 안내일 뿐. 없으면 false */
   moved?: boolean;
+  /**
+   * 조립 속도를 바꿔 직접 넣은 자막 · 효과음 · 내레이션이 줄에 다 안 들어갈 때 기억하는 원래 길이 (선택 필드 · 판 그대로, ../media-quick retimeClips).
+   * durationFrames === shown인 동안만 읽는다 — 사람이 길이를 바꾸면 버린다
+   */
+  fullLength?: { frames: number; shown: number };
+  /** 같은 경우에 밀거나 당긴 클립의 원래 자리(프레임, 정수가 아닐 수 있다). startFrame === shown인 동안만 읽는다 — 사람이 옮기면 버린다 */
+  fullStart?: { at: number; shown: number };
   /** boxes 중 Quick 비율 바꾸기(setAspect)가 옮긴 글자의 옛 자리를 저절로 남긴 비율 — 사람이 그 비율에서 직접 둔 자리와 구분한다 (다시 옮기면 이것만 버린다). 없으면 [] */
   autoBoxes?: MediaAspect[];
   locked: boolean;
@@ -778,9 +800,22 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
     if (a.lump !== undefined) {
       if (a.kind !== 'assemble' || a.start) c.err(`${q}.lump`, 'type', 'only an assemble animation without a start position can move as a lump');
       if (c.obj(`${q}.lump`, a.lump)) {
-        c.num(`${q}.lump.from`, a.lump.from, ASEQ_LUMP_RANGES.from);
-        if (!Array.isArray(a.lump.offset) || a.lump.offset.length !== 3) c.err(`${q}.lump.offset`, 'type', 'expected [x, y, z]');
-        else a.lump.offset.forEach((v, k) => c.num(`${q}.lump.offset[${k}]`, v, { min: -ASEQ_LUMP_RANGES.offsetMm, max: ASEQ_LUMP_RANGES.offsetMm }));
+        const l = a.lump; const built = l.build !== undefined;
+        c.num(`${q}.lump.from`, l.from, built ? ASEQ_LUMP_RANGES.built : ASEQ_LUMP_RANGES.from);
+        const xyz = (path: string, v: unknown) => { if (!Array.isArray(v) || v.length !== 3) c.err(path, 'type', 'expected [x, y, z]'); else v.forEach((n, k) => c.num(`${path}[${k}]`, n, { min: -ASEQ_LUMP_RANGES.offsetMm, max: ASEQ_LUMP_RANGES.offsetMm })); };
+        xyz(`${q}.lump.offset`, l.offset);
+        if (built) { c.num(`${q}.lump.build`, l.build, ASEQ_LUMP_RANGES.built); if (typeof l.build === 'number' && typeof l.from === 'number' && l.build > l.from) c.err(`${q}.lump.build`, 'animation-range', 'parts must be built before the lump moves'); }
+        if (l.via !== undefined) { if (!Array.isArray(l.via) || !l.via.length || l.via.length > ASEQ_LUMP_RANGES.viaMax) c.err(`${q}.lump.via`, 'type', 'expected 1 to 3 points'); else l.via.forEach((v, k) => xyz(`${q}.lump.via[${k}]`, v)); }
+        if (l.press !== undefined) { c.num(`${q}.lump.press`, l.press, ASEQ_LUMP_RANGES.press); if (l.via === undefined) c.err(`${q}.lump.press`, 'type', 'press needs a via point'); }
+      }
+    }
+    if (a.insert !== undefined) { c.oneOf(`${q}.insert`, a.insert, ['axis'] as const); if (a.kind !== 'assemble') c.err(`${q}.insert`, 'type', 'only an assemble animation has an insertion axis'); }
+    if (a.seat !== undefined) {
+      if (a.kind !== 'assemble' || a.start) c.err(`${q}.seat`, 'type', 'only an assemble animation without a start position can seat parts');
+      if (c.obj(`${q}.seat`, a.seat)) {
+        c.num(`${q}.seat.hoverMm`, a.seat.hoverMm, GUIDED_RANGES.hoverMm); c.num(`${q}.seat.alignFrames`, a.seat.alignFrames, GUIDED_RANGES.alignFrames); c.num(`${q}.seat.pressFrames`, a.seat.pressFrames, GUIDED_RANGES.pressFrames);
+        if (a.seat.creep !== undefined) c.num(`${q}.seat.creep`, a.seat.creep, GUIDED_RANGES.creep);
+        if (a.seat.listed !== undefined && a.seat.listed !== true) c.err(`${q}.seat.listed`, 'type', 'expected true');
       }
     }
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);
@@ -882,6 +917,8 @@ function checkClip(c: Checker, p: string, x: unknown) {
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
   if (x.gainKeys !== undefined) checkGainKeys(c, `${p}.gainKeys`, x.gainKeys, typeof x.durationFrames === 'number' ? x.durationFrames : 0);
   if (x.moved !== undefined) c.bool(`${p}.moved`, x.moved);
+  if (x.fullLength !== undefined && c.obj(`${p}.fullLength`, x.fullLength)) { c.frame(`${p}.fullLength.frames`, x.fullLength.frames, 1); c.frame(`${p}.fullLength.shown`, x.fullLength.shown, 1); }
+  if (x.fullStart !== undefined && c.obj(`${p}.fullStart`, x.fullStart)) { c.num(`${p}.fullStart.at`, x.fullStart.at, { min: 0 }); c.frame(`${p}.fullStart.shown`, x.fullStart.shown); }
   if (x.rotationDeg !== undefined) c.num(`${p}.rotationDeg`, x.rotationDeg, { min: -180, max: 180 });
   if (x.autoBoxes !== undefined && c.arr(`${p}.autoBoxes`, x.autoBoxes)) x.autoBoxes.forEach((a, i) => c.oneOf(`${p}.autoBoxes[${i}]`, a, MEDIA_ASPECTS));
 }
@@ -1130,6 +1167,32 @@ export function remapLightKeys(keys: LightKey[] | undefined, map: (f: number) =>
   return out;
 }
 
+/**
+ * 구도 계획(options.shots)을 같이 옮긴다: 프레임은 엄격히 늘어나고 장면 안 — 같은 프레임에 모이면 나중 구도를 남긴다 (마지막 와이드가 살아남는다). 옮겨 가는 시간도 같은 비율로
+ */
+export function remapCameraShots(track: CameraTrack, map: (f: number) => number, maxFrame: number): CameraTrack {
+  const shots = track.options.shots; if (!shots?.length) return track;
+  const out: CameraShot[] = [];
+  for (const shot of shots) {
+    const frame = Math.max(0, Math.min(maxFrame, map(shot.frame)));
+    const next = { ...shot, frame, ...(shot.travelFrames === undefined ? {} : { travelFrames: Math.max(0, map(shot.travelFrames)) }) };
+    if (out.length && out[out.length - 1]!.frame >= frame) out[out.length - 1] = { ...next, frame: out[out.length - 1]!.frame }; else out.push(next);
+  }
+  return { ...track, options: { ...track.options, shots: out } };
+}
+
+/**
+ * 덩어리 붙이기(lump.build) 트랙의 때를 같이 옮긴다. from · build는 트랙 구간 안의 비율인데 구간의 시작은 트랙마다 달라, 그대로 두면 반올림에 덩어리 부품이 서로 다른 때에 움직인다.
+ * 장면 프레임으로 되돌려 k배(반올림하지 않는다 — 같은 덩어리는 같은 값)한 뒤 새 구간의 비율로 다시 센다. 끝 프레임은 트랙을 옮기는 쪽이 같게 맞춘다
+ */
+export function remapLump(a: AnimationTrack, start: number, dur: number, k: number): Pick<AnimationTrack, 'lump'> {
+  if (a.lump?.build === undefined) return {};
+  const { min, max } = ASEQ_LUMP_RANGES.built;
+  const at = (ratio: number) => Math.max(min, Math.min(max, ((a.startFrame + ratio * (a.durationFrames - 1)) * k - start) / Math.max(1, dur - 1)));
+  const from = at(a.lump.from);
+  return { lump: { ...a.lump, from, build: Math.min(from, at(a.lump.build)) } };
+}
+
 export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSnapshot; conflicts: FpsConflict[] } {
   if (!(SCENE_FPS as readonly number[]).includes(fps)) throw new Error(`fps must be one of ${SCENE_FPS.join(', ')}`);
   if (fps === s.fps) return { snapshot: s, conflicts: [] };
@@ -1144,10 +1207,10 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
       ...sc, startFrame: span.start, durationFrames: dur,
       ...(sc.lightKeys ? { lightKeys: remapLightKeys(sc.lightKeys, f, dur - 1) } : {}),
       ...(sc.lens ? { lens: remapLens(sc.lens, f, dur - 1)! } : {}),
-      cameraTrack: { ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, dur - 1, `${p}.cameraTrack.keyframes`, conflicts) },
+      cameraTrack: remapCameraShots({ ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, dur - 1, `${p}.cameraTrack.keyframes`, conflicts) }, f, dur - 1),
       animationTracks: sc.animationTracks.map((a, j) => {
         const as = remapSpan(a.startFrame, a.durationFrames, k); const ad = Math.max(1, Math.min(as.dur, dur - as.start));
-        return { ...a, startFrame: as.start, durationFrames: ad, keyframes: remapKeyframes(a.keyframes, f, ad - 1, `${p}.animationTracks[${j}].keyframes`, conflicts) };
+        return { ...a, ...remapLump(a, as.start, ad, k), startFrame: as.start, durationFrames: ad, keyframes: remapKeyframes(a.keyframes, f, ad - 1, `${p}.animationTracks[${j}].keyframes`, conflicts) };
       }),
       transition: { ...sc.transition, durationFrames: Math.round(sc.transition.durationFrames * k) },
       ...(sc.mediaClip ? { mediaClip: { ...sc.mediaClip, inFrame: f(sc.mediaClip.inFrame), outFrame: sc.mediaClip.outFrame === null ? null : Math.max(f(sc.mediaClip.inFrame) + 1, f(sc.mediaClip.outFrame)) } } : {}),

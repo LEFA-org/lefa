@@ -25,6 +25,7 @@
     "e2e:parallel": "node scripts/e2e-parallel.mjs",
     "litor:roundtrip": "E2E_RUN=e2e/litor-roundtrip.mjs node scripts/e2e-isolated.mjs",
     "perf:viewer": "node scripts/perf-viewer.mjs",
+    "assembly:compare": "pnpm --filter @lefa/api exec tsx ../../scripts/assembly-compare.mts",
     "parts:catalog": "pnpm --filter @lefa/worker catalog"
   },
   "devDependencies": {
