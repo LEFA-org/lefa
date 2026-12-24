@@ -8,8 +8,8 @@ import { ASM_SLUG } from './media-assembly-config';
 
 export const LENGTH_CONFIG = {
   placeholder: true,
-  /** 영상 전체의 최대 길이 (초). 장면 그래프 · 내보내기가 같이 읽는다. TBD (60 → 180) */
-  maxTotalSeconds: 180,
+  /** 영상 전체의 최대 길이 (초). 장면 그래프 · 내보내기가 같이 읽는다. TBD (60 → 180 → 360, 2026-12-25: 면마다 하나씩 조립하는 큰 모델(1461부품 = 조립 248초)이 눌리지 않고, 느리게(0.75×) 해도 들어가게) */
+  maxTotalSeconds: 360,
   /** 엔딩 카드(OUTRO_CONFIG.seconds)와 같은 3초 — 본편이 이 길이를 넘으면 엔딩 카드를 붙일 수 없다 (media-scene/outro) */
   outroSeconds: 3,
   /** 목표 길이(Target)의 빠른 선택 (초). TBD */

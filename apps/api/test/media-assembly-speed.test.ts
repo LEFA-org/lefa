@@ -13,7 +13,7 @@ import { applyLengthChoice, markManual } from '../src/lib/media-scene/length-mod
 import { addClip, addTrack } from '../src/lib/media-scene/ops';
 import { assemblyTracksOf, heroEndView, setSnapshotSceneSequence } from '../src/lib/media-scene/scene-sequence';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
-import { big, car, cube, ginger } from './media-seq-fixtures';
+import { big, car, cube, ginger, grid } from './media-seq-fixtures';
 
 const build = (m: ModelInfo, extra: Record<string, unknown> = {}): ProjectSnapshot =>
   buildProjectFromTemplate('assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, title: 'Test', creator: 'Me', partCount: m.instances.length, model: m, ...extra } as never).snapshot;
@@ -90,9 +90,10 @@ describe('assembly speed: the fast end is where parts would start to overlap', (
   it('the slider stops lower for a big model and never under 1×', () => {
     expect(asmMaxSpeed(car())).toBe(ASM_PACE.max); expect(asmMaxSpeed(cube())).toBe(ASM_PACE.max);
     expect(asmMaxSpeed(ginger())).toBe(TOP); expect(asmMaxSpeed(ginger({ steps: 'none' }))).toBe(TOP);
-    expect(asmMaxSpeed(big())).toBe(1); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
-    const m = big(); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
-  });
+    // 2026-12-25: 본편 한도가 180 → 360초가 돼서 5000부품은 1.25×까지 안전하다 (한도 351초 ÷ 안전 길이 238초). 1× 밑으로 안 내려가는 것은 더 큰 모델(8000부품 — 안전 길이 381초 > 한도)로 본다
+    expect(asmMaxSpeed(big())).toBe(1.25); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
+    const m = grid(8000); expect(asmMaxSpeed(m)).toBe(1); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
+  }, 120000);
   it('the view and the plan read the same value when a faster speed was stored', () => {
     const m = ginger(); const top = set(build(m), TOP, m);
     const stored = { ...build(m), scenes: build(m).scenes.map((sc) => (sc.sequence ? { ...sc, sequence: { ...sc.sequence, settings: { speed: 2 } } } : sc)) };
@@ -317,8 +318,9 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
   };
   it('narrations that cannot all fit a shorter video get shorter in the same row instead of covering each other, and come back', () => {
     const ids = ['a', 'b', 'c'];
-    // 2026-12-25: 면마다 하나씩 놓느라 1× 영상이 길어져(조립 4980프레임) 1000프레임짜리 셋은 빠른 영상(3020프레임)에 그대로 들어간다 — 들어가지 않는 길이(1200 × 3)로 넣는다. 보는 것은 그대로
-    const s0 = withSounds(base(), [['a', 300, 1200], ['b', 1500, 1200], ['c', 2700, 1200]]);
+    // 2026-12-25: 면마다 하나씩 놓느라 1× 영상이 길어져서, 빠른 영상에 들어가지 않는 길이를 영상 길이에서 잡는다 (셋이 영상의 90%). 보는 것은 그대로
+    const L = Math.round(base().durationFrames * 0.3);
+    const s0 = withSounds(base(), [['a', 300, L], ['b', 300 + L, L], ['c', 300 + 2 * L, L]]);
     const fast = set(s0, 2, m); valid(fast); rowOk(fast, ids);
     expect(fast.tracks.length).toBe(s0.tracks.length);
     for (const id of ids) { expect(clipOf(fast, id).durationFrames).toBeGreaterThan(300); expect(Math.abs(at(fast, id) - at(s0, id))).toBeLessThan(0.002); }

@@ -30,21 +30,26 @@ const lumpsOf = (tracks: ReturnType<typeof buildSequence>['tracks']) => {
   return [...by.values()].map((list) => ({ tracks: list, ids: list.flatMap((t) => t.targetIds), sub: subOf(model, list[0]!.targetIds[0]!) }));
 };
 
+/** 덩어리 붙이기를 끈(기본) 장면 */
+const offSnapshot = (): ProjectSnapshot => { const L = GUIDED_CONFIG.lump as { enabled: boolean }; L.enabled = false; try { return guidedSnapshot(model); } finally { L.enabled = true; } };
+
 describe('guided lumps (side build)', () => {
   const seq = buildSequence('guided', input(200));
   const lumps = lumpsOf(seq.tracks);
 
-  it('builds whole sub-assemblies aside, within the size limits', () => {
-    expect(lumps.length).toBeGreaterThanOrEqual(2);
-    for (const l of lumps) {
-      const all = model.instances.filter((i) => i.submodel === l.sub).map((i) => i.id);
-      expect([...l.ids].sort(), nameOf(l.sub)).toEqual(all.sort());
-      expect(l.ids.length).toBeGreaterThanOrEqual(12);
-      expect(l.ids.length).toBeLessThanOrEqual(model.instances.length * 0.25);
-      // 한 덩어리의 트랙은 같은 프레임에 옮기기 시작한다 (붙는 프레임은 묶는 열쇠)
-      const dock = l.tracks.map((t) => t.startFrame + t.lump!.from * (t.durationFrames - 1));
-      expect(Math.max(...dock) - Math.min(...dock)).toBeLessThan(0.01);
-    }
+  // 2026-12-25 (5차): 덩어리 붙이기는 끈 채로 둔다 (주인 결정). 아래 넷은 끈 기준으로 다시 썼다 — 켰을 때의 "서브 조립 전체가 한 덩어리"는 겉 타일을 마지막에 놓는 규칙과 맞지 않는다 (겉 타일이 덩어리에서 빠진다)
+  it('side build off: every part is placed once in place, and each sub-assembly of lump size still arrives', () => {
+    const plain = buildSequence('guided', input(200, { sideBuild: false }));
+    expect(plain.tracks.some((t) => t.lump)).toBe(false);
+    const ids = plain.tracks.flatMap((t) => t.targetIds);
+    expect(new Set(ids).size).toBe(ids.length); expect(ids.length).toBe(model.instances.length);
+    // 켰을 때 덩어리가 되는 크기(12개 이상 · 모델의 25% 이하)의 서브 조립도 빠짐없이 놓인다
+    const placed = new Set(ids); const bySub = new Map<number, string[]>();
+    for (const i of model.instances) if (i.submodel != null) bySub.set(i.submodel, [...(bySub.get(i.submodel) ?? []), i.id]);
+    const sized = [...bySub.values()].filter((l) => l.length >= 12 && l.length <= model.instances.length * 0.25);
+    expect(sized.length).toBeGreaterThanOrEqual(2);
+    for (const l of sized) expect(l.every((id) => placed.has(id))).toBe(true);
+    expect(plain.lastArrival).toBeLessThan(200 * FPS);
   });
 
   it('treats every copy the same way and leaves freestanding props in place', () => {
@@ -61,13 +66,15 @@ describe('guided lumps (side build)', () => {
     expect(buildSequence('guided', small)).toEqual(buildSequence('guided', { ...small, sideBuild: false }));
   });
 
-  it('falls back to building in place when the docks do not fit the length', () => {
-    const short = buildSequence('guided', input(8)), off = buildSequence('guided', input(8, { sideBuild: false }));
-    expect(short.tracks.some((t) => t.lump)).toBe(false);
-    expect(short).toEqual(off);
-    // 옮기는 시간을 빼면 부품이 서로 뚫지 않는 길이(1461부품 ÷ 초당 21개)보다 빽빽해지는 길이도
-    expect(buildSequence('guided', input(75, { target: true }))).toEqual(buildSequence('guided', input(75, { target: true, sideBuild: false })));
-    expect(buildSequence('guided', input(100, { target: true })).tracks.some((t) => t.lump)).toBe(true);
+  it('side build off: short and target lengths are planned in place and end inside the length', () => {
+    for (const [seconds, extra] of [[8, {}], [75, { target: true }], [100, { target: true }]] as const) {
+      const plan = buildSequence('guided', input(seconds, { ...extra, sideBuild: false }));
+      expect(plan.tracks.some((t) => t.lump), `${seconds}s`).toBe(false);
+      const ids = plan.tracks.flatMap((t) => t.targetIds);
+      expect(new Set(ids).size, `${seconds}s`).toBe(model.instances.length);
+      expect(plan.lastArrival, `${seconds}s`).toBeLessThan(seconds * FPS);
+      for (const t of plan.tracks) expect(t.startFrame + t.durationFrames, `${seconds}s ${t.id}`).toBeLessThanOrEqual(seconds * FPS);
+    }
   });
 
   it('does not lower the fastest speed of the slider', () => {
@@ -106,8 +113,10 @@ describe('guided lumps (side build)', () => {
       expect(clicks.length).toBeGreaterThan(0);
     });
 
-    it('keeps the penetration, camera and zone limits', () => {
-      const r = measureSeries(collectSeries(snap, model));
+    it('side build off: keeps the penetration, camera and zone limits', () => {
+      const plain = offSnapshot();
+      expect(plain.scenes.find((s) => s.id === 'scene-2')!.animationTracks.some((t) => t.lump)).toBe(false);
+      const r = measureSeries(collectSeries(plain, model));
       const passed = Object.fromEntries(r.metrics.map((m) => [m.id, m.pass]));
       for (const id of ['M1', 'M2', 'M8', 'M10', 'M11']) expect(passed[id], `${id} ${r.metrics.find((m) => m.id === id)!.summary}`).toBe(true);
     }, 120000);
@@ -137,14 +146,17 @@ describe('guided lumps: review findings', () => {
     expect(off).toEqual([]);
   }, 120000);
 
-  it('keeps each lump in one piece after the scene length or the frame rate changes', () => {
-    const snap = guidedSnapshot(model); const d = assemblyScene(snap).durationFrames;
+  it('side build off: the scene still validates after the scene length or the frame rate changes, and every part stays placed', () => {
+    const snap = offSnapshot(); const d = assemblyScene(snap).durationFrames; const all = model.instances.length;
+    const placedIn = (x: ProjectSnapshot) => new Set(assemblyScene(x).animationTracks.filter((t) => t.kind === 'assemble').flatMap((t) => t.targetIds)).size;
+    expect(assemblyScene(snap).animationTracks.some((t) => t.lump)).toBe(false); expect(placedIn(snap)).toBe(all);
     for (const k of [1.1, 0.75]) {
       const r = setSceneDuration(snap, 'scene-2', Math.round(d * k)); if (!r.ok) throw new Error(r.reason);
-      expect(issues(r.snapshot), `×${k}`).toEqual([]); expect(carrySpread(r.snapshot), `×${k}`).toBeLessThan(1e-6);
+      expect(issues(r.snapshot), `×${k}`).toEqual([]); expect(placedIn(r.snapshot), `×${k}`).toBe(all);
+      for (const t of assemblyScene(r.snapshot).animationTracks) expect(t.startFrame + t.durationFrames, `×${k} ${t.id}`).toBeLessThanOrEqual(assemblyScene(r.snapshot).durationFrames);
     }
     const slow = remapFps(snap, 24).snapshot;
-    expect(issues(slow)).toEqual([]); expect(carrySpread(slow)).toBeLessThan(1e-6);
+    expect(issues(slow)).toEqual([]); expect(placedIn(slow)).toBe(all);
   }, 120000);
 
   it('parts flying to a lump built aside do not pass through finished parts', () => {

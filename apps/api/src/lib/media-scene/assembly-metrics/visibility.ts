@@ -131,7 +131,7 @@ export function measureSeatView(series: AsmSeries, lives: PartLife[] = partLives
   const name = 'Seat in view'; const w = worldBoxes(series.model); const cfg = C.seatView;
   if (!w) return result('M22', name, null, 'no part boxes', {});
   const ids = series.model.instances.map((i) => i.id); const known = (k: number) => !Number.isNaN(w.box[k * 6]!);
-  let measured = 0, seen = 0, off = 0, back = 0, hid = 0;
+  let measured = 0, seen = 0, off = 0, back = 0, hid = 0; /** 못 보여 준 부품을 들어온 쪽으로 나눠 센다 (위 · 옆 · 아래) */ const by = { backUp: 0, backSide: 0, backDown: 0, hiddenUp: 0, hiddenSide: 0, hiddenDown: 0 };
   for (const l of lives) {
     const seat = seatOf(series, l); const cam = series.frames[seat.f]?.camera; if (!cam || !known(l.k)) continue;
     // 들어온 방향: 내려앉기 lookBack 프레임 앞의 자리 − 내려앉은 자리 (움직이지 않았으면 위)
@@ -147,17 +147,17 @@ export function measureSeatView(series: AsmSeries, lives: PartLife[] = partLives
     const bx = projectBox(cam, { min: [c[0] - h[0], c[1] - h[1], c[2] - h[2]], max: [c[0] + h[0], c[1] + h[1], c[2] + h[2]] }, series.aspect, C.nearMm); const M = cfg.margin;
     if (!bx || bx.x < -M || bx.y < -M || bx.x + bx.w > 1 + M || bx.y + bx.h > 1 + M) { off++; continue; }
     const toCam: Vec3 = [cam.position[0] - fc[0], cam.position[1] - fc[1], cam.position[2] - fc[2]]; const tl = Math.hypot(toCam[0], toCam[1], toCam[2]) || 1; const n: Vec3 = [0, 0, 0]; n[ax] = sg;
-    if ((n[0] * toCam[0] + n[1] * toCam[1] + n[2] * toCam[2]) / tl <= cfg.backCos) { back++; continue; }
+    if ((n[0] * toCam[0] + n[1] * toCam[1] + n[2] * toCam[2]) / tl <= cfg.backCos) { back++; by[ax !== 1 ? 'backSide' : sg > 0 ? 'backUp' : 'backDown']++; continue; }
     const blockers = settledBefore(series, l, seat, ids, known); let open = 0;
     for (const p of pts) {
       const ray = [p[0] - cam.position[0], p[1] - cam.position[1], p[2] - cam.position[2]]; let blocked = false;
       for (const { q, off: qo } of blockers) if (hitsBox(w.shr, q * 6, [cam.position[0] - qo[0], cam.position[1] - qo[1], cam.position[2] - qo[2]], ray, 0.999)) { blocked = true; break; }
       if (!blocked) open++;
     }
-    if (open / pts.length < cfg.minVisible) { hid++; continue; }
+    if (open / pts.length < cfg.minVisible) { hid++; by[ax !== 1 ? 'hiddenSide' : sg > 0 ? 'hiddenUp' : 'hiddenDown']++; continue; }
     seen++;
   }
   if (!measured) return result('M22', name, null, 'no assembly with a camera', {});
   const frac = seen / measured;
-  return result('M22', name, frac >= cfg.minFrac, `${seen}/${measured} parts show where they plug in as they seat (${pct(frac)}); not shown: ${off} off screen, ${back} seen from behind, ${hid} hidden behind placed parts`, { measured, seen, seenFrac: frac, offScreen: off, backFace: back, hidden: hid });
+  return result('M22', name, frac >= cfg.minFrac, `${seen}/${measured} parts show where they plug in as they seat (${pct(frac)}); not shown: ${off} off screen, ${back} seen from behind, ${hid} hidden behind placed parts`, { measured, seen, seenFrac: frac, offScreen: off, backFace: back, hidden: hid, ...by });
 }

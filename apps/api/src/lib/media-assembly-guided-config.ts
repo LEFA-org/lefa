@@ -45,7 +45,7 @@ export const GUIDED_CONFIG = {
    * 면은 옆에서 덩어리로 만들어 붙이지 않고 제자리에서: 판 먼저, 위의 것은 하나씩 (개별 부품 후보의 맨 앞 · 대칭 쌍으로 묶지 않는다). 면이 바뀔 때마다 turnSeconds(면에서 면으로 갈 때는 두 면의 방향이 벌어진 만큼 길게, maxTurnSeconds까지) 동안 부품이 날지 않는다 (카메라가 그 면 앞으로 돈다 — 돌 것이 없는 틈은 지표 M12의 무동작 한도 0.5초보다 짧게).
    * maxExtraSeconds = 면의 부품을 하나씩 놓느라 자연 길이의 위쪽(natural)에 더 줄 수 있는 시간 — 그보다 많으면 뒤쪽 면의 부품은 묶음으로
    */
-  face: { enabled: true as boolean, minOn: 4, turnSeconds: 0.45, maxTurnSeconds: 3.1, minPitchScale: 0.5, maxExtraSeconds: 30 /* 면을 하나씩 놓느라 더 쓰는 시간의 예산 (TBD 2026-12-25: 40 → 30). 넘는 모델은 타일이 많은 면부터 예산만큼만 하나씩 놓는다 — 놓는 차례(판 먼저 · 겉 타일 마지막)는 모든 면이 지킨다 */ },
+  face: { enabled: true as boolean, minOn: 4, turnSeconds: 0.45, maxTurnSeconds: 3.1, minPitchScale: 0.5, maxExtraSeconds: 240 /* 면을 하나씩 놓느라 더 쓰는 시간의 위쪽 (TBD 2026-12-25: 30 → 240 — 주인 결정 "길이 때문에 규칙을 덜어내지 않는다". 1461부품 · 23면이 114초를 쓴다. 넘는 모델만 타일 간격을 줄이고 큰 면부터 놓는다) */ },
   natural: { maxSecondsByParts: [[30, 15], [300, 30], [1500, 45], [Infinity, 60]] as readonly (readonly [number, number])[] },
   /**
    * 개별로 보여 주는 부품: 점수 = 처음 나오는 종류 · 큰 부품(넓이 상위 bigQuantile) · 서브모델의 마지막 부품 · 조립 단위(단계 · 서브모델)의 마지막. 점수가 0 이하인 부품은 개별로 뽑지 않는다
@@ -74,6 +74,8 @@ export const GUIDED_CONFIG = {
   /** 구역 순서(조립 구역이 둘 이상일 때): 같은 층에서 가장 가까운 부품보다 이만큼(mm, 두 스터드)까지 먼 후보 가운데서는, 다른 부품의 끼우는 길을 닫지 않는 것을 먼저 놓는다 (TBD) */
   zoneOrder: {
     detourMm: 16,
+    /** 칸의 반지름 (모델 바닥 대각선의 비율, TBD 2026-12-25): 방금 쌓던 자리에서 이 안에 놓을 부품이 남아 있으면 그것부터 — 한 층 전체를 돌지 않는다 (0이면 끈다) */
+    cellFrac: 0.12,
     /**
      * 단계와 서브 조립이 둘 다 있는 모델에서만 (TBD): true면 본체의 단계 블록을 구역당 하나로 합치고, 서브 조립 블록을 먼저 고르고, 부품 사이 거리에서 높이 차를 heightWeight배로 센다.
      * 두 곳 이상에서 동시에 조립되는 시간은 줄고(Gingerbread M15 창 42% → 30% 언저리), 설명서의 단계 차례는 많이 뒤집힌다. false면 단계 차례를 지킨다
@@ -100,7 +102,7 @@ export const GUIDED_CONFIG = {
      *  - outwardAt = 모델 가운데에서 이만큼(가로 반지름의 비율) 떨어진 자리부터 바깥쪽 방위를 온전히 따른다 · samples = 가림을 재는 점 · 상자의 표본 수
      */
     follow: {
-      enabled: true as boolean, minSeconds: 1.2, travelShare: 0.7, arriveShare: 0.6, contextFrac: 0.1, contextMm: [10, 40] as readonly [number, number], fill: 0.92,
+      enabled: true as boolean, minSeconds: 1.2, travelShare: 0.7, arriveShare: 0.6, contextFrac: 0.1, contextMm: [10, 30] as readonly [number, number], fill: 0.92,
       yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 34, tiltDegPerSecond: 16, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
       weights: { occlusion: 3, facing: 1.5, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, facingCos: 0.1, maxLagSeconds: 1.5, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
       /** 면(GUIDED_CONFIG.face)을 놓는 동안: 그 면의 정면에서 yawOffsetDeg만 비껴 선 채로 머문다 (옆면 sideElevationDeg · 윗면 topElevationDeg). 면이 바뀌는 틈(face.turnSeconds)에 degPerSecond · tiltDegPerSecond 안에서 돈다 (한 번에 maxTurnDeg까지) */

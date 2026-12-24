@@ -202,18 +202,25 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   const nat = pick(Math.min(natCap0, 1e9)); let natural = layout(build(nat.k).segs, 1, nat.sb); let natCap = natCap0;
   const plainLast = natural.last; // 면에 더 쓰는 시간을 뺀 자연 길이 — 속도 슬라이더의 빠른 쪽 끝은 이 길이로 잰다 (면 시간은 빨라지면 같이 줄어든다)
   if (faces) {
-    forced = true; const budget = sec(K.face.maxExtraSeconds); const lay = () => layout(build(nat.k).segs, 1, nat.sb); let withFaces = lay();
-    // 면에 쓰는 시간이 예산을 넘는 모델: 먼저 면 안의 타일 간격을 줄이고(face.minPitchScale까지), 그래도 넘으면 타일이 많은 면부터 하나씩 놓는다(카메라도 그 면 앞으로 간다).
-    // 남는 작은 면은 놓는 차례(판 먼저 · 면을 끝까지 · 겉 타일 마지막)만 지킨 채 점수대로 온다. 면 사이 틈은 줄이지 않는다 (줄이면 카메라가 못 따라간다)
-    if (withFaces.last - natural.last > budget) { facePitch = K.face.minPitchScale; withFaces = lay(); if (withFaces.last - natural.last <= budget) { let lo: number = K.face.minPitchScale, hi = 1; for (let n = 0; n < 8; n++) { facePitch = (lo + hi) / 2; if (lay().last - natural.last > budget) hi = facePitch; else lo = facePitch; } facePitch = lo; withFaces = lay(); } }
-    if (withFaces.last - natural.last > budget) {
-      const size = new Int32Array(faces.normal.length); for (let i = 0; i < N; i++) { const f = faces.of[seq[i]!.idx]!; if (f >= 0) size[f]!++; }
-      const byMost = [...size.keys()].sort((a, b) => size[b]! - size[a]! || a - b); const skip = new Uint8Array(size.length); faceSkip = skip;
-      const keep = (k: number) => { skip.fill(1); for (let n = 0; n < k; n++) skip[byMost[n]!] = 0; return lay(); };
-      let lo = 0, hi = byMost.length; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (keep(mid).last - natural.last > budget) hi = mid; else lo = mid; }
-      withFaces = keep(lo); if (lo === 0) { forced = false; faceSkip = null; }
-    }
-    if (forced) { natCap = natCap0 === Infinity ? Infinity : Math.max(natCap0, Math.ceil(withFaces.last) + 1); natural = withFaces; }
+    const plain = natural.last; const lay = () => layout(build(nat.k).segs, 1, nat.sb);
+    /** 면에 더 쓰는 시간을 budget 프레임 안에 맞춘다: 먼저 면 안의 타일 간격을 줄이고(face.minPitchScale까지), 그래도 넘으면 타일이 많은 면부터 하나씩 놓는다(카메라도 그 면 앞으로 간다).
+     *  남는 작은 면은 놓는 차례(판 먼저 · 면을 끝까지 · 겉 타일 마지막)만 지킨 채 점수대로 온다. 면 사이 틈은 줄이지 않는다 (줄이면 카메라가 못 따라간다) */
+    const fitFaces = (budget: number) => {
+      forced = true; facePitch = 1; faceSkip = null; let withFaces = lay();
+      if (withFaces.last - plain > budget) { facePitch = K.face.minPitchScale; withFaces = lay(); if (withFaces.last - plain <= budget) { let lo: number = K.face.minPitchScale, hi = 1; for (let n = 0; n < 8; n++) { facePitch = (lo + hi) / 2; if (lay().last - plain > budget) hi = facePitch; else lo = facePitch; } facePitch = lo; withFaces = lay(); } }
+      if (withFaces.last - plain > budget) {
+        const size = new Int32Array(faces.normal.length); for (let i = 0; i < N; i++) { const f = faces.of[seq[i]!.idx]!; if (f >= 0) size[f]!++; }
+        const byMost = [...size.keys()].sort((a, b) => size[b]! - size[a]! || a - b); const skip = new Uint8Array(size.length); faceSkip = skip;
+        const keep = (k: number) => { skip.fill(1); for (let n = 0; n < k; n++) skip[byMost[n]!] = 0; return lay(); };
+        let lo = 0, hi = byMost.length; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (keep(mid).last - plain > budget) hi = mid; else lo = mid; }
+        withFaces = keep(lo); if (lo === 0) { forced = false; faceSkip = null; }
+      }
+      return withFaces;
+    };
+    const full = fitFaces(sec(K.face.maxExtraSeconds));
+    if (forced) { natCap = natCap0 === Infinity ? Infinity : Math.max(natCap0, Math.ceil(full.last) + 1); natural = full; }
+    // 장면이 자연 길이보다 짧으면(목표 길이 · 빠르게): 면에 쓰는 시간부터 그 길이에 맞춘다 — 묶음을 눌러 담으면 부품이 몰려 서로 뚫는다 (2026-12-25. 자연 길이(Auto 1×)에서는 모든 면을 하나씩 놓는다)
+    if (forced && W - 1 < natural.last) fitFaces(Math.max(0, W - 1 - plain));
   }
   // 장면이 면을 하나씩 놓기에도 모자라면 면도 점수대로
   if (forced && layout(build(0).segs, 0.35, B.burst.minPitchFrames / Math.max(1e-6, pB)).last > W - 1) forced = false; // 간격을 다 줄여도 안 들어갈 때만 (2026-12-25 — 예전에는 보통 간격으로 안 들어가면 껐다)

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASM_SLUG } from '../src/lib/media-assembly-config';
 import { SPREAD_CONFIG } from '../src/lib/media-assembly-spread-config';
+import { LENGTH_CONFIG } from '../src/lib/media-length-config';
 import { buildProjectFromTemplate, findPenetrationsInScene, modelStateAt, sortedScenes, validateSnapshot, worldBoxesOf, type ModelInfo, type ProjectSnapshot } from '../src/lib/media-scene';
 import { guidedOrder, spreadBags, spreadNaturalFrames, tablePath, tableSideOf } from '../src/lib/media-scene/assembly-sequence';
 import { assemblyZones } from '../src/lib/media-scene/assembly-sequence/zones';
@@ -83,7 +84,7 @@ describe('spread: order, pace and safety', () => {
   });
   it('large model: bags follow the zones, at most the configured number, and the plan stays inside the length cap', () => {
     const m = ginger(); const s = build(m); const sc = asm(s); const bags = new Set(sc.animationTracks.map((a) => a.start?.bag));
-    expect(bags.size).toBeGreaterThan(2); expect(bags.size).toBeLessThanOrEqual(SPREAD_CONFIG.bags.maxBags); expect(s.durationFrames / FPS).toBeLessThanOrEqual(180);
+    expect(bags.size).toBeGreaterThan(2); expect(bags.size).toBeLessThanOrEqual(SPREAD_CONFIG.bags.maxBags); expect(s.durationFrames / FPS).toBeLessThanOrEqual(LENGTH_CONFIG.maxTotalSeconds); // 본편 한도 (2026-12-25: 180 → 360, 설정에서 읽는다)
     expect(validateSnapshot(s).ok).toBe(true); expect(Object.keys(modelStateAt(sc, m, sc.durationFrames - 1, FPS).instances)).toEqual([]);
     const b = spreadBags(100, Array.from({ length: 100 }, (_, i) => (i < 60 ? 0 : 1))); expect(b[59]).not.toBe(b[60]); expect([...b].sort((x, y) => x - y)).toEqual(b);
   });

@@ -4,7 +4,7 @@
 
 export const OUTRO_CONFIG = {
   placeholder: true, // 아직 TBD가 남은 값이 있다 (카드 글자 크기 · 시간 · 계정)
-  /** 엔딩 카드의 길이 (초). 본편 뒤에 덧붙인다 — 영상 한도(EXPORT_LIMITS.maxSeconds)에서 이만큼 뺀 길이(지금 177초)까지만 붙일 수 있다. 확정 */
+  /** 엔딩 카드의 길이 (초). 본편 뒤에 덧붙인다 — 영상 한도(EXPORT_LIMITS.maxSeconds)에서 이만큼 뺀 길이(지금 357초)까지만 붙일 수 있다. 확정 */
   seconds: 3,
   /** 본편 마지막 장면에서 카드로 넘어가는 fade 전환의 길이 (초 — 앞 절반은 본편이 어두워지고 뒤 절반은 카드가 나타난다). 확정 */
   fadeSeconds: 0.5,

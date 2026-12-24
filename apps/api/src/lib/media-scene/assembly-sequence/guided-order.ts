@@ -335,18 +335,23 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
   const canPlace = (i: number) => !placed[i] && !!ready[i] && !waits[i] && !held[i];
   const faces = rules ? facesOf(model) : null;
   /** list에서 지금 놓을 부품 (놓을 수 있는 것이 없으면 -1) */
+  let anchor = -1; const cellR = rules && w ? G.zoneOrder.cellFrac * Math.hypot(model.bounds.max[0] - model.bounds.min[0], model.bounds.max[2] - model.bounds.min[2]) : 0;
+  const inCell = (i: number) => Math.hypot(center[i * 3]! - center[anchor * 3]!, center[i * 3 + 2]! - center[anchor * 3 + 2]!) <= cellR;
   const pick = (from: readonly number[], plain = false): number => {
     // 면 단위 (GUIDED_CONFIG.face): 방금 놓은 부품이 면에 들면 그 면의 남은 부품부터 — 면 하나를 끝내고 다음 면으로 (두 면을 번갈아 채우지 않는다)
     let all = from; if (!plain && faces && last >= 0 && faces.of[last]! >= 0) { const same = from.filter((i) => faces.of[i] === faces.of[last] && canPlace(i)); if (same.length) all = same; }
+    // 칸(cell): 방금 쌓던 자리 둘레(cellR)에 놓을 것이 남아 있으면 그 안에서 먼저 — 한 층 · 한 띠 전체를 돌지 않고 한 자리를 올린 뒤 옆으로 간다 (카메라가 가까이 머문다. 2026-12-25). 안쪽 띠는 그 칸 안에서 따진다
+    const local = !plain && cellR > 0 && anchor >= 0 ? all.filter((i) => canPlace(i) && inCell(i)) : []; if (local.length) all = local;
     let top = -1; for (const i of all) if (canPlace(i) && band[i]! > top) top = band[i]!;
     const list = inside && !plain ? all.filter((i) => band[i] === top) : all; // 가장 안쪽 띠의 후보만
+    const pool = list;
     let low = Infinity, near = Infinity;
-    for (const i of list) { if (!canPlace(i) || layer[i]! > low) continue; const d = distTo(i); if (layer[i]! < low) { low = layer[i]!; near = d; } else if (d < near) near = d; }
+    for (const i of pool) { if (!canPlace(i) || layer[i]! > low) continue; const d = distTo(i); if (layer[i]! < low) { low = layer[i]!; near = d; } else if (d < near) near = d; }
     let best = -1, bc = 0, bd = 0, bt = 0;
     // 새 면을 시작할 때는 방금 끝낸 면의 옆 면부터 (면의 방향이 덜 바뀌는 쪽 — 맞은편 면으로 건너뛰어 카메라가 왔다 갔다 하지 않게)
     const lf = faces && !plain && last >= 0 ? faces.of[last]! : -1;
     const turn = (i: number) => { const f = lf >= 0 ? faces!.of[i]! : -1; if (f < 0 || f === lf) return 0; const a = faces!.normal[f]!, q = faces!.normal[lf]!; return 1 - (a[0] * q[0] + a[1] * q[1] + a[2] * q[2]); };
-    for (const i of list) {
+    for (const i of pool) {
       if (!canPlace(i) || layer[i] !== low) continue;
       const d = distTo(i); if (d > near + G.zoneOrder.detourMm) continue;
       const c = cost(i); const tn = turn(i);
@@ -381,7 +386,7 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     return v;
   };
   const place = (i: number) => {
-    const b = blockOf[i]!; placed[i] = 1; blocks[b]!.left--; last = i;
+    const b = blockOf[i]!; placed[i] = 1; blocks[b]!.left--; last = i; if (anchor < 0 || !inCell(i)) anchor = i;
     if (groupOf[b]! >= 0) { const t = template.get(groupOf[b]!) ?? template.set(groupOf[b]!, { lead: b, slots: [] }).get(groupOf[b]!)!; if (t.lead === b) t.slots.push(slot[i]!); }
     if (rank[i] !== seq.length) deferred++;
     seq.push(partAt[i]!); zone.push(blocks[b]!.zone); block.push(b);
