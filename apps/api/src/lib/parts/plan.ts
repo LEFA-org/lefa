@@ -3,6 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, desc, eq } from 'drizzle-orm';
+import { enqueue } from '@lefa/pipeline';
 import type { Catalog } from '@lefa/pipeline/catalog';
 import { revisions, wantedLists, wantedPlans, type PlanSnapshotJson } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';
@@ -12,7 +13,9 @@ import { catalog } from './catalog';
 import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
 import { recordMarket } from './market-snap';
 import { costSteps, itemCandidates, marketNeeds, optimize, type Plan, type PlanInput, type PlanPrefs, type Usage } from './optimize';
+import { sellerPlansEnabled } from './seller-plans-config';
 import { currentSnapshot } from './snapshot';
+import { storeLinkAvailable } from './store-link';
 
 /** 시세를 묻는 차례의 최대 수 (안 보이는 자리는 색 후보 × 중고 · 새것을 하나씩 본다) */
 const MAX_ROUNDS = 10;
@@ -97,6 +100,8 @@ export async function runPlan(planId: string): Promise<void> {
     const rec = recordMarket(market);
     const plan: Plan = { ...optimize(input, rec.market), ...(steps ? { steps } : {}) };
     await set({ status: 'ready', plan, progress: null, market: { source: source ?? 'none', oldest: m?.oldest?.toISOString() ?? null, newest: m?.newest?.toISOString() ?? null, skipped, ...(m ? { fx: { date: m.fx.date, from: m.fx.from, rate: m.fx.rates[currency] } } : {}), snap: rec.snap() } });
+    // 판매자 인지 2단계 (플래그 SELLER_PLANS + 판매자 조회가 되는 출처일 때만): 계획 A는 이미 ready라 화면이 바로 보인다. 못 넣어도 계획은 그대로
+    if (sellerPlansEnabled() && source && storeLinkAvailable(source)) await enqueue(db, 'wanted_optimize_sellers', { planId }).catch((e) => console.error('[plan] sellers enqueue', (e as Error).message));
   } catch (e) {
     console.error('[plan]', (e as Error).message);
     await set({ status: 'failed', error: (e as Error).message.slice(0, 300), progress: null });

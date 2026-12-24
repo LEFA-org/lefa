@@ -152,3 +152,29 @@ export async function stockLots(itemNo: string, colorId: number, condition: 'N' 
     .filter((l) => Number.isFinite(l.unit) && l.unit > 0 && l.qty > 0);
   return lots.length ? { total: Number(d.total_count) || lots.length, lots } : null;
 }
+
+/** 판매자 한 곳의 배송 조건 (모사 서버 확장 경로 /sellers/{id}/shipping) — 실제 BrickLink API에는 없다 */
+export type SellerShipInfo = {
+  seller: string;
+  /** false = 그 나라로 안 보낸다, null = 모른다 */
+  shipsTo: boolean | null; closed: boolean;
+  minBuy: { amount: number; currency: string } | null;
+  quote: { kind: 'formula' | 'flat' | 'free_over' | 'rfq' | 'unknown'; base: number | null; per100g: number | null; maxG: number | null; freeOver: number | null; currency: string | null; confidence: number } | null;
+  fetchedAt: string | null;
+};
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const QUOTE_KINDS = ['formula', 'flat', 'free_over', 'rfq', 'unknown'] as const;
+/** 판매자의 배송 조건. 모사 서버(BASE)만 간다. 못 읽으면 던진다 — 부르는 쪽이 null(추정)로 받아 호출 셈에서 거둔다 */
+export async function sellerShipping(seller: string, shipTo: string, currency: string): Promise<SellerShipInfo> {
+  type D = { seller?: string; ships_to?: boolean | null; closed?: boolean; min_buy?: { amount?: number; currency?: string } | null; fetched_at?: string | null;
+    quote?: { kind?: string; base?: number | null; per_100g?: number | null; max_g?: number | null; free_over?: number | null; currency?: string | null; confidence?: number } | null };
+  const d = await blGet<D>(`/sellers/${encodeURIComponent(seller)}/shipping`, { ship_to: shipTo, currency_code: currency }, BASE);
+  const q = d.quote;
+  const kind = QUOTE_KINDS.find((k) => k === q?.kind);
+  const mb = d.min_buy && num(d.min_buy.amount) !== null && typeof d.min_buy.currency === 'string' ? { amount: num(d.min_buy.amount)!, currency: d.min_buy.currency.toUpperCase() } : null;
+  return {
+    seller, shipsTo: typeof d.ships_to === 'boolean' ? d.ships_to : null, closed: d.closed === true, minBuy: mb && mb.amount > 0 ? mb : null,
+    quote: q && kind ? { kind, base: num(q.base), per100g: num(q.per_100g), maxG: num(q.max_g), freeOver: num(q.free_over), currency: typeof q.currency === 'string' ? q.currency.toUpperCase() : null, confidence: num(q.confidence) ?? 0 } : null,
+    fetchedAt: typeof d.fetched_at === 'string' ? d.fetched_at : null,
+  };
+}

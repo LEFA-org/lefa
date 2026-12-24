@@ -22,6 +22,18 @@ export type SellerPlansLimits = {
   cliffMoves: number;
   /** 문턱을 이 비율 넘게 넘은 판매자는 옮겨 보지 않는다: (부품 − 문턱) ≤ 문턱 × 이 값 (TBD) */
   cliffWindowRatio: number;
+  /** 판매자의 배송 조건을 물어 두는 배송지 (TBD). 방문자가 배송지를 바꿔도 저장한 원자료로 다시 풀 수 있게 — 그 사람의 나라도 더해 묻는다 */
+  shipDests: readonly string[];
+  /** 판매자 인지 2단계 작업(S3): 동시에 묻는 호출 수 (TBD, 모사 서버는 어차피 750ms 간격으로 줄을 선다) */
+  fetchParallel: number;
+  /** 작업 하나가 판매자 조회에 쓸 수 있는 시간(ms). 넘으면 받은 만큼으로 푼다 (TBD) */
+  jobMaxMs: number;
+  /** 진행(progress)을 DB에 적는 최소 간격(ms) */
+  progressEveryMs: number;
+  /** 판매자 배송 조건을 메모리에 남기는 시간(ms) (TBD). lot 목록의 캐시는 part-price(15분)가 한다 */
+  shipTtlMs: number;
+  /** 부품 1개의 무게(g) 기본값. null = 무게를 모른다 → 판매자의 공식 견적은 쓰지 못하고 추정표로 간다 (TBD — 무게 출처가 정해지면 채운다) */
+  weightGPerPiece: number | null;
   /** 소형 전수 검사(테스트)의 상한: 후보 판매자 수 · 그룹 수 (TBD) */
   exactMaxSellers: number;
   exactMaxGroups: number;
@@ -37,6 +49,15 @@ export const SELLER_PLANS_LIMITS: SellerPlansLimits = {
   maxPasses: 20,
   cliffMoves: 6,
   cliffWindowRatio: 0.3,
+  shipDests: ['KR', 'US'],
+  fetchParallel: 4,
+  jobMaxMs: 20 * 60_000,
+  progressEveryMs: 1000,
+  shipTtlMs: 6 * 3600_000,
+  weightGPerPiece: null,
   exactMaxSellers: 12,
   exactMaxGroups: 8,
 };
+
+/** 판매자 인지 계획 켜짐 여부: 환경변수 SELLER_PLANS=1 (기본 꺼짐). 꺼지면 구매 계획은 지금과 100% 같다 */
+export const sellerPlansEnabled = (env: Record<string, string | undefined> = process.env): boolean => env[SELLER_PLANS_FLAG] === '1' || env[SELLER_PLANS_FLAG] === 'true';

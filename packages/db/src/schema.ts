@@ -642,10 +642,10 @@ export const wantedPlans = pgTable('wanted_plans', {
   currency: text('currency').notNull(),
   status: text('status').$type<'queued' | 'running' | 'ready' | 'failed'>().notNull().default('queued'),
   // 시세를 묻는 중: 물은 수 · 물을 수
-  progress: jsonb('progress').$type<{ asked: number; total: number }>(),
+  progress: jsonb('progress').$type<{ asked: number; total: number; /** 판매자 인지 2단계(wanted_optimize_sellers)가 도는 동안: 어느 단계인가 */ phase?: 'sellers' | 'shipping' | 'solve' }>(),
   plan: jsonb('plan'),
   // 시세 출처와 가장 오래된 시세의 시각 (화면에 "n시간 전 시세"로)
-  market: jsonb('market').$type<{ source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number }; /** D38 S3: 계획이 읽은 시세 그대로 (lib/parts/market-snap) — 절약 제안을 같은 시세 · 환율로 다시 계산한다. 화면으로는 내보내지 않는다 */ snap?: unknown }>(), // plan: newest · fx.rate
+  market: jsonb('market').$type<{ source: string; oldest: string | null; newest?: string | null; skipped: number; fx?: { date: string | null; from: 'ecb' | 'builtin'; rate?: number }; /** D38 S3: 계획이 읽은 시세 그대로 (lib/parts/market-snap) — 절약 제안을 같은 시세 · 환율로 다시 계산한다. 화면으로는 내보내지 않는다 */ snap?: unknown; /** 판매자 인지 계획(S3): 받은 판매자 lot · 배송 조건 원자료 (lib/parts/seller-plans-job). 풀이는 이것으로 다시 돌린다 */ sellers?: unknown }>(), // plan: newest · fx.rate
   // plan: 계획을 누른 순간의 입력(편집 반영한 줄 · 내 부품 · 해시) — 결과와 내보내기가 항상 이 입력과 맞는다. 옛 계획은 null
   snapshot: jsonb('snapshot').$type<PlanSnapshotJson>(),
   error: text('error'),
