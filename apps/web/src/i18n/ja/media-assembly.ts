@@ -17,6 +17,7 @@ export const mediaAssembly: Catalog = {
   'Faster': '速く',
   'About {n}s of assembly': '組み立ては約{n}秒',
   'The target length sets the assembly speed.': '目標の長さに合わせて組み立ての速さが決まります。',
+  'At this length, parts may overlap as they fly in.': 'この長さでは、パーツが飛んでくるときに重なって見えることがあります。',
   'Assembly speed: {value}': '組み立ての速さ: {value}',
   'This model has no build steps, so it’s built from the bottom up.': 'このモデルには組み立てステップがないため、下から上へ積み上げる順で表示します。',
 };

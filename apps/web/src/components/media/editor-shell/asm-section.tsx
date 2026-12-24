@@ -49,8 +49,10 @@ export function AsmBody() {
 function AsmSpeed() {
   const sh = useShellContext(); const { t, s, p, modelInfo, edit, ed, play } = sh; const { toast } = useToast();
   const id = useId();
-  const view = asmPaceView(s);
+  const view = asmPaceView(s, modelInfo);
   if (!view) return null;
+  // 큰 모델은 빠르게 할 여지가 없어 Manual(1×부터)에서 양 끝이 같아진다 — 모양은 그대로 두고 움직이지 않게
+  const flat = view.max <= view.min; const max = flat ? view.min + view.step : view.max;
   const set = (speed: number) => {
     if (!modelInfo || speed === view.value) return;
     let done = false;
@@ -61,10 +63,13 @@ function AsmSpeed() {
     <div className="lf-lp-sec lf-asm-speed" data-testid="asm-speed">
       <span className="lf-lp-label" id={id}><Gauge size={14} aria-hidden /> {t('Assembly speed')}</span>
       {view.mode === 'target'
-        ? <p className="lf-lp-cap" data-testid="asm-speed-target">{t('The target length sets the assembly speed.')}</p>
+        ? <>
+          <p className="lf-lp-cap" data-testid="asm-speed-target">{t('The target length sets the assembly speed.')}</p>
+          {view.overlap && <p className="lf-lp-cap lf-tr-info" data-testid="asm-speed-overlap"><Info size={16} aria-hidden />{t('At this length, parts may overlap as they fly in.')}</p>}
+        </>
         : <>
-          <CommitSlider c={{ key: 'speed', kind: 'range', label: 'Assembly speed', min: view.min, max: view.max, step: view.step, initial: view.value }} labelId={id} value={view.value} disabled={!modelInfo} onCommit={set}
-            marks={[{ value: view.min, label: t('Slower') }, { value: view.max, label: t('Faster') }]} />
+          <CommitSlider c={{ key: 'speed', kind: 'range', label: 'Assembly speed', min: view.min, max, step: view.step, initial: view.value }} labelId={id} value={view.value} disabled={!modelInfo || flat} onCommit={set}
+            marks={[{ value: view.min, label: t('Slower') }, { value: max, label: t('Faster') }]} />
           <p className="lf-lp-cap" data-testid="asm-speed-about">{t('About {n}s of assembly', { n: view.seconds })}</p>
         </>}
     </div>

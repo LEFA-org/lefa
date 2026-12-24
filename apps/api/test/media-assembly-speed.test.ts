@@ -5,14 +5,14 @@ import { ASM_CONFIG, ASM_PACE, asmSpeedFrom } from '../src/lib/media-assembly-co
 import { ASEQ_RANGES } from '../src/lib/media-assembly-sequence-config';
 import { buildProjectFromTemplate, sortedScenes, validateSnapshot, type ModelInfo, type ProjectSnapshot } from '../src/lib/media-scene';
 import { LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
-import { asmSpeedOf } from '../src/lib/media-scene/assembly';
+import { asmMaxSpeed, asmSpeedOf } from '../src/lib/media-scene/assembly';
 import { asmPaceView, setAsmSpeed } from '../src/lib/media-scene/assembly-speed';
 import { buildSequence } from '../src/lib/media-scene/assembly-sequence';
 import { applyLengthChoice, markManual } from '../src/lib/media-scene/length-mode';
 import { addClip, addTrack } from '../src/lib/media-scene/ops';
 import { assemblyTracksOf, heroEndView, setSnapshotSceneSequence } from '../src/lib/media-scene/scene-sequence';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
-import { car, cube, ginger } from './media-seq-fixtures';
+import { big, car, cube, ginger } from './media-seq-fixtures';
 
 const build = (m: ModelInfo, extra: Record<string, unknown> = {}): ProjectSnapshot =>
   buildProjectFromTemplate('assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, title: 'Test', creator: 'Me', partCount: m.instances.length, model: m, ...extra } as never).snapshot;
@@ -22,6 +22,8 @@ const placed = (s: ProjectSnapshot) => new Set(assemblyTracksOf(asmScene(s)).fla
 const set = (s: ProjectSnapshot, v: number, m: ModelInfo) => { const r = setAsmSpeed(s, v, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason); return r.snapshot; };
 const style = (s: ProjectSnapshot, variant: string, m: ModelInfo) => previewTemplateSwitchStyled(s, 'assembly', { model: m, hasBuildSteps: true, variant }).snapshot;
 const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); expect(v.ok, JSON.stringify(v).slice(0, 600)).toBe(true); };
+/** Gingerbread(1461부품)의 빠른 쪽 끝 — 2×는 여기로 줄어든다 */
+const TOP = 1.75;
 /** 템플릿 글자의 때가 마지막(엔딩) 장면 안에 있다 */
 const textsOnEnding = (s: ProjectSnapshot) => {
   const last = sortedScenes(s.scenes).at(-1)!;
@@ -69,10 +71,10 @@ describe('assembly speed: Auto changes the video length (assembly = natural ÷ s
     });
   }
   it('a long model stops at the video length limit when slowed down, and still gets shorter when sped up', () => {
-    const m = ginger(); const s0 = build(m); const slow = set(s0, 0.5, m); const fast = set(s0, 2, m);
+    const m = ginger(); const s0 = build(m); const slow = set(s0, 0.5, m); const fast = set(s0, TOP, m);
     valid(slow); textsOnEnding(slow);
     expect(slow.durationFrames).toBeLessThanOrEqual(LENGTH_CUSTOM_MAX_SECONDS * slow.fps);
-    expect(Math.abs(asmScene(fast).durationFrames - asmScene(s0).durationFrames / 2)).toBeLessThanOrEqual(1); expect(placed(fast)).toBe(placed(s0));
+    expect(Math.abs(asmScene(fast).durationFrames - asmScene(s0).durationFrames / TOP)).toBeLessThanOrEqual(1); expect(placed(fast)).toBe(placed(s0));
   });
   it('small models keep every part at the fastest speed and never go under the minimum assembly time', () => {
     for (const m of [car(), cube()]) {
@@ -83,9 +85,40 @@ describe('assembly speed: Auto changes the video length (assembly = natural ÷ s
   });
 });
 
+describe('assembly speed: the fast end is where parts would start to overlap', () => {
+  it('the slider stops lower for a big model and never under 1×', () => {
+    expect(asmMaxSpeed(car())).toBe(ASM_PACE.max); expect(asmMaxSpeed(cube())).toBe(ASM_PACE.max);
+    expect(asmMaxSpeed(ginger())).toBe(TOP); expect(asmMaxSpeed(ginger({ steps: 'none' }))).toBe(TOP);
+    expect(asmMaxSpeed(big())).toBe(1); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
+    const m = big(); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
+  });
+  it('the view and the plan read the same value when a faster speed was stored', () => {
+    const m = ginger(); const top = set(build(m), TOP, m);
+    const stored = { ...build(m), scenes: build(m).scenes.map((sc) => (sc.sequence ? { ...sc, sequence: { ...sc.sequence, settings: { speed: 2 } } } : sc)) };
+    expect(asmPaceView(stored, m)!.value).toBe(TOP);
+    expect(set(build(m), 2, m).scenes).toEqual(top.scenes);
+    const rebuilt = style(stored, 'guided', m);
+    expect(asmSpeedOf(rebuilt)).toBe(TOP); expect(asmScene(rebuilt).durationFrames).toBe(asmScene(top).durationFrames);
+  });
+  it('the exploded style keeps the whole range', () => {
+    const m = ginger(); const ex = style(build(m), 'exploded', m);
+    expect(asmPaceView(ex, m)!.max).toBe(ASM_PACE.max); expect(asmSpeedOf(set(ex, 2, m))).toBe(2);
+  });
+  it('a Target length shorter than the safe one is kept and only flagged in the editor', () => {
+    const m = ginger();
+    const at = (seconds: number) => { const r = applyLengthChoice(build(m), { mode: 'target', seconds }, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason); return r.snapshot; };
+    const short = at(45); const long = at(120);
+    expect(asmPaceView(short, m)!.overlap).toBe(true); expect(asmPaceView(long, m)!.overlap).toBe(false);
+    expect(Math.abs(short.durationFrames - 45 * short.fps)).toBeLessThan(5 * short.fps);
+    expect(asmPaceView(build(m), m)!.overlap).toBe(false); expect(asmPaceView(short)!.overlap).toBe(false);
+    const c = cube(); const tiny = applyLengthChoice(build(c), { mode: 'target', seconds: 20 }, { model: c, hasBuildSteps: true });
+    if (!tiny.ok) throw new Error(tiny.reason); expect(asmPaceView(tiny.snapshot, c)!.overlap).toBe(false);
+  });
+});
+
 describe('assembly speed: Target sets the speed by itself', () => {
   it('the view is read only and the stored speed does not change the frames', () => {
-    const m = ginger(); const fast = set(build(m), 2, m);
+    const m = ginger(); const fast = set(build(m), TOP, m);
     const t = applyLengthChoice(fast, { mode: 'target', seconds: 40 }, { model: m, hasBuildSteps: true }); if (!t.ok) throw new Error(t.reason);
     expect(asmPaceView(t.snapshot)?.mode).toBe('target'); expect(setAsmSpeed(t.snapshot, 1.5, { model: m }).ok).toBe(false);
     const plain = applyLengthChoice(build(m), { mode: 'target', seconds: 40 }, { model: m, hasBuildSteps: true }); if (!plain.ok) throw new Error(plain.reason);
@@ -93,7 +126,7 @@ describe('assembly speed: Target sets the speed by itself', () => {
     expect(asmScene(t.snapshot).animationTracks).toEqual(asmScene(plain.snapshot).animationTracks);
     // Auto로 돌아오면 골라 둔 속도가 다시 걸린다
     const auto = applyLengthChoice(t.snapshot, { mode: 'auto' }, { model: m, hasBuildSteps: true }); if (!auto.ok) throw new Error(auto.reason);
-    expect(asmSpeedOf(auto.snapshot)).toBe(2); expect(asmScene(auto.snapshot).durationFrames).toBe(asmScene(fast).durationFrames);
+    expect(asmSpeedOf(auto.snapshot)).toBe(TOP); expect(asmScene(auto.snapshot).durationFrames).toBe(asmScene(fast).durationFrames);
   });
 });
 
@@ -101,7 +134,7 @@ describe('assembly speed: Manual keeps the scene length and finishes early', () 
   const m = ginger(); const manual = () => markManual(build(m));
   it('the lowest value is 1× because slower would have no effect', () => {
     const s = manual();
-    expect(asmPaceView(s)).toMatchObject({ mode: 'manual', value: 1, min: 1, max: ASM_PACE.max });
+    expect(asmPaceView(s, m)).toMatchObject({ mode: 'manual', value: 1, min: 1, max: TOP });
     expect(set(s, 0.5, m)).toEqual(set(s, 1, m));
     // 그 이유: 시퀀스의 speed는 1 미만이면 장면보다 길게 만들 수 없어 1×와 같다 (assembly-sequence buildSequence)
     const input = { model: m, fps: 30, frames: asmScene(s).durationFrames, seed: 42, idPrefix: 'x', endView: heroEndView(null), target: true };
@@ -109,18 +142,18 @@ describe('assembly speed: Manual keeps the scene length and finishes early', () 
   });
   it('faster: the assembly ends sooner, the finished model stays, the lengths stay', () => {
     const s = set(manual(), 1, m);
-    const fast = set(s, 2, m);
+    const fast = set(s, TOP, m);
     valid(fast); expect(fast.length).toEqual(s.length); expect(fast.durationFrames).toBe(s.durationFrames);
     expect(fast.scenes.map((x) => x.durationFrames)).toEqual(s.scenes.map((x) => x.durationFrames));
-    expect(asmScene(fast).sequence?.settings).toEqual({ speed: 2 }); expect(placed(fast)).toBe(placed(s));
+    expect(asmScene(fast).sequence?.settings).toEqual({ speed: TOP }); expect(placed(fast)).toBe(placed(s));
     expect(lastArrival(fast)).toBeLessThan(lastArrival(s) * 0.7);
     expect(asmPaceView(fast)!.seconds).toBeLessThan(asmPaceView(s)!.seconds);
     expect(set(fast, 1, m).scenes).toEqual(s.scenes);
   });
   it('rebuilding a manual project (style change) keeps the speed inside the scene', () => {
-    const fast = set(manual(), 2, m);
+    const fast = set(manual(), TOP, m);
     const other = style(fast, 'exploded', m);
-    expect(asmSpeedOf(other)).toBe(2); expect(other.length?.mode).toBe('manual');
+    expect(asmSpeedOf(other)).toBe(TOP); expect(other.length?.mode).toBe('manual');
     const slowest = style(set(manual(), 1, m), 'exploded', m);
     expect(lastArrival(other)).toBeLessThan(lastArrival(slowest));
     expect(asmScene(other).durationFrames).toBe(asmScene(slowest).durationFrames);
@@ -133,17 +166,17 @@ describe('assembly speed: Manual keeps the scene length and finishes early', () 
 });
 
 describe('assembly speed: picking a length chip on a Manual project applies the speed once', () => {
-  const m = ginger(); const manual = () => set(markManual(build(m)), 2, m);
+  const m = ginger(); const manual = () => set(markManual(build(m)), TOP, m);
   const pick = (s: ProjectSnapshot, choice: Parameters<typeof applyLengthChoice>[1]) => { const r = applyLengthChoice(s, choice, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason); return r.snapshot; };
   const texts = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => [c.text?.binding, c.startFrame, c.durationFrames]));
   it('Manual → Auto', () => {
-    const got = pick(manual(), { mode: 'auto' }); const want = set(build(m), 2, m);
+    const got = pick(manual(), { mode: 'auto' }); const want = set(build(m), TOP, m);
     expect(asmScene(got).durationFrames).toBe(asmScene(want).durationFrames);
     expect(asmScene(got).animationTracks).toEqual(asmScene(want).animationTracks);
     expect(texts(got)).toEqual(texts(want));
   });
   it('Manual → Target', () => {
-    const got = pick(manual(), { mode: 'target', seconds: 45 }); const want = pick(set(build(m), 2, m), { mode: 'target', seconds: 45 });
+    const got = pick(manual(), { mode: 'target', seconds: 45 }); const want = pick(set(build(m), TOP, m), { mode: 'target', seconds: 45 });
     expect(asmScene(got).durationFrames).toBe(asmScene(want).durationFrames);
     expect(asmScene(got).animationTracks).toEqual(asmScene(want).animationTracks);
     expect(texts(got)).toEqual(texts(want));
@@ -290,7 +323,7 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
   });
   it('markers move with the picture and come back', () => {
     const s0: ProjectSnapshot = { ...base(), markers: [{ frame: 3000, name: 'here' }] };
-    const fast = set(s0, 2, m); valid(fast); expect(fast.markers![0]!.frame).toBeLessThan(1700);
+    const fast = set(s0, 2, m); valid(fast); expect(fast.markers![0]!.frame).toBeLessThan(1800);
     expect(Math.abs(set(fast, 1, m).markers![0]!.frame - 3000)).toBeLessThanOrEqual(1);
   });
   it('transitions, light strength and lens strength of each scene stay', () => {
@@ -318,7 +351,7 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
   it('sequence settings picked in the editor stay', () => {
     const r = setSnapshotSceneSequence(base(), asmScene(base()).id, { kind: 'layer' }, m); if (!r.ok) throw new Error(r.reason);
     const s0 = r.snapshot; const fast = set(s0, 2, m); valid(fast);
-    expect(asmScene(fast).sequence?.kind).toBe('layer'); expect(asmScene(fast).sequence?.settings).toEqual({ speed: 2 });
+    expect(asmScene(fast).sequence?.kind).toBe('layer'); expect(asmScene(fast).sequence?.settings).toEqual({ speed: TOP });
     expect(asmScene(fast).durationFrames).toBeLessThan(asmScene(s0).durationFrames);
     expect(set(fast, 1, m).scenes).toEqual(s0.scenes);
   });
@@ -339,7 +372,7 @@ describe('assembly speed: kept across rebuilds, strings', () => {
     }
   });
   it('every new string has Korean and Japanese', () => {
-    for (const k of ['Assembly speed', 'Slower', 'Faster', 'About {n}s of assembly', 'The target length sets the assembly speed.', 'Assembly speed: {value}']) {
+    for (const k of ['Assembly speed', 'Slower', 'Faster', 'About {n}s of assembly', 'The target length sets the assembly speed.', 'At this length, parts may overlap as they fly in.', 'Assembly speed: {value}']) {
       expect(CATALOGS.ko[k], `ko ${k}`).toBeTruthy(); expect(CATALOGS.ja[k], `ja ${k}`).toBeTruthy();
     }
   });

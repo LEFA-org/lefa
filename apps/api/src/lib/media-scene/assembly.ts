@@ -42,6 +42,24 @@ export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = fals
 }
 /** Auto의 조립 구간 (초): 자연 길이 ÷ 속도. 빠르게 해도 가장 짧은 길이 밑으로는 안 가고, 본편 한도를 넘겨 잘린 모델도 빠르게 하면 짧아진다 */
 const pacedSeconds = (nat: number, cap: number, speed: number): number => (speed === 1 ? Math.min(nat, cap) : speed > 1 ? Math.max(Math.min(nat, cap, C.pace.minAssemblySeconds), Math.min(nat, cap) / speed) : Math.min(nat / speed, cap));
+/** 본편 한도에서 Hook · Reveal을 뺀 조립 구간의 위쪽 (초) */
+const assemblyCapSeconds = () => LENGTH_CUSTOM_MAX_SECONDS - C.seconds.hook - Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
+/** "설명서처럼"에서 부품이 서로 뚫지 않는 가장 짧은 조립 구간 (초) — 계획이 이미 아는 값(부품 수)으로만 낸다 */
+export const asmSafeSeconds = (model: ModelInfo): number => model.instances.length / C.pace.maxPartsPerSecond;
+/** 모델 객체마다 한 번만 (편집기가 그릴 때마다 읽는다) */
+const naturalMemo = new WeakMap<ModelInfo, Map<string, number>>();
+/**
+ * "설명서처럼"의 속도 슬라이더 빠른 쪽 끝: 1× 조립 구간을 asmSafeSeconds까지 줄이는 배속을 슬라이더 칸에 내려 맞춘다. 1× 밑으로는 안 내려가고 ASM_PACE.max를 넘지 않는다.
+ * 영웅 방위 · seed는 보지 않는다 (화면과 계획이 같은 값을 읽게)
+ */
+export function asmMaxSpeed(model: ModelInfo | null, o: { fps?: number; fullBuild?: boolean } = {}): number {
+  if (!model?.instances.length) return ASM_PACE.max;
+  const key = `${o.fps ?? DEFAULT_FPS}|${o.fullBuild === true}`; const memo = naturalMemo.get(model) ?? new Map<string, number>(); naturalMemo.set(model, memo);
+  let nat = memo.get(key);
+  if (nat === undefined) { nat = naturalAssemblySeconds(model, o.fullBuild === true, o.fps ? { fps: o.fps } : {}); memo.set(key, nat); }
+  const steps = Math.floor(Math.min(nat, assemblyCapSeconds()) / asmSafeSeconds(model) / ASM_PACE.step);
+  return Math.min(ASM_PACE.max, Math.max(ASM_PACE.default, steps * ASM_PACE.step));
+}
 /** speed는 Auto에만 건다 (Target은 사람이 정한 길이가 속도를 정한다) */
 export function assemblyLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength; frontYawDeg?: number | null; seed?: number; speed?: number }): AssemblyLengths {
   const nat = naturalAssemblySeconds(o.model, o.length?.fullBuild === true, o);
@@ -51,7 +69,7 @@ export function assemblyLengths(o: { fps: number; model: ModelInfo | null; lengt
   const target = o.length?.mode === 'target'; const asked = o.length?.seconds;
   const revealS = Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
   const floor = (share: number, seconds: number) => (target && asked ? Math.min(share, seconds / asked) : 0);
-  const fit = target ? nat : pacedSeconds(nat, LENGTH_CUSTOM_MAX_SECONDS - C.seconds.hook - revealS, asmSpeedFrom(o.speed));
+  const fit = target ? nat : pacedSeconds(nat, assemblyCapSeconds(), asmSpeedFrom(o.speed));
   const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: { hookShare: floor(C.targetFloor.hookShare, C.seconds.hook), revealShare: floor(C.targetFloor.revealShare, revealS) } }, naturalAssemblyS: fit, ...(o.length ? { length: o.length } : {}) });
   return { ...w, naturalAssemblyS: nat };
 }
@@ -97,7 +115,10 @@ export const ASSEMBLY_STYLE_ENGINES: Readonly<Record<AsmStyle, AssemblyEngine>> 
 /** 조립 템플릿의 장면들 (모르는 스타일은 기본). 글자는 templates.ts가 마지막 장면(엔딩 카드)에만 얹는다 */
 export function buildAssemblyScenes(o: AssemblyBuild): AssemblyResult & { style: AsmStyle } {
   const style = o.style && Object.hasOwn(ASSEMBLY_STYLE_ENGINES, o.style) ? o.style : ASM_DEFAULT_STYLE;
-  return { ...ASSEMBLY_STYLE_ENGINES[style](o), style };
+  // 저장해 둔 속도가 이 모델의 빠른 쪽 끝을 넘으면 끝값으로 만든다 (화면의 슬라이더와 같은 값 — asmPaceView). 퍼져서 모이기는 2×에서도 관통이 늘지 않아 한도가 없다
+  const speed = o.speed;
+  const paced = style === 'guided' && speed !== undefined && speed > 1 ? { ...o, speed: Math.min(speed, asmMaxSpeed(o.model, { fps: o.fps, ...(o.length?.fullBuild ? { fullBuild: true } : {}) })) } : o;
+  return { ...ASSEMBLY_STYLE_ENGINES[style](paced), style };
 }
 
 /** Make it yours에 조립 스타일 묶음을 보일지: **저장된** 템플릿이 이 템플릿이고 모델 장면이 있을 때만 (hasExaSection과 같은 규칙) */
