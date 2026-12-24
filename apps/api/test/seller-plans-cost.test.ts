@@ -60,30 +60,58 @@ describe('tax — destinations without a table are "not included" (null)', () =>
   const o = [{ countryCode: 'JP', parts: D(500), ship: D(10) }];
   it.each(['JP', 'DE', 'GB', '', 'ZZ'])('dest %j → null', (d) => expect(taxOf(o, d, usd)).toEqual([null]));
   it('dest null → null', () => expect(taxOf(o, null, usd)).toEqual([null]));
-  it('US: de minimis is suspended — no free line, but the rate table is empty so it is null (not 0)', () => {
-    expect(taxOf([{ countryCode: 'JP', parts: D(10), ship: 0 }], 'US', usd)).toEqual([null]);
+  it('US: de minimis is suspended — no free line: even 1 USD is taxed; a country missing from the origin table is null (not 0)', () => {
+    expect(taxOf([{ countryCode: 'DE', parts: D(1), ship: 0 }], 'US', usd)).toEqual([Math.round(D(1) * 0.1)]);
+    expect(taxOf([{ countryCode: 'ZZ', parts: D(10), ship: 0 }], 'US', usd)).toEqual([null]);
+  });
+  it('US default origin table: EU / GB / CA / MX 10%, JP / KR / CN / HK / AU 12.5%, US 0%', () => {
+    const one = (c: string) => taxOf([{ countryCode: c, parts: D(100), ship: 0 }], 'US', usd)[0];
+    for (const c of ['DE', 'HU', 'CZ', 'DK', 'FI', 'GB', 'CA', 'MX']) expect(one(c)).toBe(D(10));
+    for (const c of ['JP', 'KR', 'CN', 'HK', 'AU']) expect(one(c)).toBe(D(12.5));
+    expect(one('US')).toBe(0);
   });
   it('US with a rate table: tax = (goods + ship) × (origin rate + mfn) + brokerage, at any value', () => {
     const cfg: CostConfig = { ...COST_CONFIG, tax: { ...COST_CONFIG.tax, US: { originRate: { JP: 0.1 }, mfnRate: 0.02, brokerageFlatUsd: 5 } } };
     expect(taxOf([{ countryCode: 'JP', parts: D(10), ship: D(10) }], 'US', usd, cfg)).toEqual([Math.round(D(20) * 0.12) + D(5)]);
     expect(taxOf([{ countryCode: 'JP', parts: D(1000), ship: D(10) }], 'US', usd, cfg)).toEqual([Math.round(D(1010) * 0.12) + D(5)]);
     expect(taxOf([{ countryCode: 'DE', parts: D(10), ship: 0 }], 'US', usd, cfg)).toEqual([null]); // 표에 없는 나라
-    expect(taxOf([{ countryCode: 'US', parts: D(10), ship: 0 }], 'US', usd, cfg)).toEqual([null]); // 주 판매세는 계산하지 않는다
+    expect(taxOf([{ countryCode: 'US', parts: D(10), ship: 0 }], 'US', { base: 'USD', rates: {} }, { ...cfg, tax: { ...cfg.tax, US: { ...cfg.tax.US, originRate: { JP: 0.1 } } } })).toEqual([null]); // 표에 없다 (주 판매세는 계산하지 않는다)
   });
   it('the destination list in the config is KR and US only', async () => {
     const { TAX_DESTINATIONS } = await import('../src/lib/parts/seller-plans-cost-config');
     expect([...TAX_DESTINATIONS]).toEqual(['KR', 'US']);
+  });
+  it('hand-computed KR example: JP seller, 200 USD of parts, no quote → ship 8.81 + 0.406 x 10 = 12.87; duty 8% of 212.87 = 17.0296; VAT 10% of (212.87 + 17.0296) = 22.98996', () => {
+    const [c] = makeCostModel({ dest: 'KR', fx: usd }).evaluate([order({ parts: D(200) })]);
+    expect(c).toMatchObject({ ship: 12_870_000, shipBasis: 'estimated', shipRoute: 'partial', tax: 40_019_560 });
+  });
+  it('hand-computed KR example: US seller (200 USD line), 250 USD, 500 g, no quote → ship 26.28 + 2.317 x 5 = 37.865; duty 23.0292; VAT 31.08942', () => {
+    const [c] = makeCostModel({ dest: 'KR', fx: usd }).evaluate([order({ countryCode: 'US', parts: D(250), weightG: 500 })]);
+    expect(c).toMatchObject({ ship: 37_865_000, shipRoute: 'verified', tax: 54_118_620 });
+  });
+  it('hand-computed US example: DE seller 100 USD, ship DE>US flat 24.55 → 10% of 124.55 = 12.455 and the note says the origin is a guess; US seller → 0 and no note', () => {
+    const m = makeCostModel({ dest: 'US', fx: usd });
+    const [de] = m.evaluate([order({ countryCode: 'DE', parts: D(100) })]);
+    expect(de).toMatchObject({ ship: 24_550_000, tax: 12_455_000, taxBasis: 'origin_guess' });
+    expect(landedOf(m.evaluate([order({ countryCode: 'DE', parts: D(100) })])).taxNote).toBe('estimated_origin');
+    const [jp] = m.evaluate([order({ countryCode: 'JP', parts: D(80) })]); // 28.25 + 2.49 x 10 = 53.15 → 12.5% of 133.15
+    expect(jp).toMatchObject({ ship: 53_150_000, tax: 16_643_750 });
+    const [us] = m.evaluate([order({ countryCode: 'US', parts: D(100) })]);
+    expect(us!.tax).toBe(0); expect(us).not.toHaveProperty('taxBasis');
+    expect(landedOf([us!]).taxNote).toBe('estimated');
+    // 표에 없는 판매자가 하나라도 있으면 세금 미포함이 먼저
+    expect(landedOf(m.evaluate([order({ countryCode: 'DE', parts: D(100) }), order({ seller: 'z', countryCode: 'ZZ', parts: D(10) })])).taxNote).toBe('not_included');
   });
   it('landedOf: tax null when no seller has a number, "not_included" when some are null, "estimated" when all have numbers', () => {
     const m = makeCostModel({ dest: 'JP', fx: usd });
     expect(landedOf(m.evaluate([order({ parts: D(10) })]))).toMatchObject({ tax: null, taxNote: 'not_included' });
     const kr = makeCostModel({ dest: 'KR', fx: usd });
     expect(landedOf(kr.evaluate([order({ parts: D(10) })]))).toMatchObject({ tax: 0, taxNote: 'estimated' });
-    const cfg: CostConfig = { ...COST_CONFIG, tax: { ...COST_CONFIG.tax, US: { originRate: { JP: 0.1 }, mfnRate: 0, brokerageFlatUsd: 0 } } };
+    const cfg: CostConfig = { ...COST_CONFIG, tax: { ...COST_CONFIG.tax, US: { originRate: { JP: 0.1, US: 0 }, mfnRate: 0, brokerageFlatUsd: 0 } } };
     const us = makeCostModel({ dest: 'US', fx: usd, config: cfg });
     const l = landedOf(us.evaluate([order({ seller: 'a', parts: D(10) }), order({ seller: 'b', countryCode: 'US', parts: D(10) })]));
-    expect(l.taxNote).toBe('not_included');
-    expect(l.tax).toBeGreaterThan(0); // 아는 쪽 합
+    expect(l.taxNote).toBe('estimated_origin'); // 둘 다 표에 있고 하나는 판매자 국가를 원산지로 어림
+    expect(l.tax).toBeGreaterThan(0);
     expect(landedOf([])).toMatchObject({ tax: null, taxNote: null, total: 0 });
   });
 });
@@ -92,8 +120,21 @@ describe('shipping — estimate table, seller formula quote, estimated flag', ()
   const ctx = { fx: usd, dest: 'KR', config: COST_CONFIG };
   const formula = (extra: Partial<NonNullable<SellerTerms['quote']>> = {}): SellerTerms => ({ seller: 'S', country: 'JP', shipsTo: true, quote: { kind: 'formula', base: 5, per100g: 2, maxG: 1000, currency: 'USD', ...extra } });
   it('no quote → estimated, from the country-pair table', () => {
-    expect(shipOf(order({ parts: D(10) }), ctx)).toEqual({ amount: D(COST_CONFIG.shipEstimate.byDest.KR!.JP!), basis: 'estimated' });
-    expect(shipOf(order({ parts: D(10), countryCode: 'US' }), ctx).amount).toBe(D(COST_CONFIG.shipEstimate.byDest.KR!.US!));
+    // JP>KR (partial): 8.81 + 0.406 x (기본 1000 g / 100) = 12.87, US>KR (verified): 26.28 + 2.317 x 10 = 49.45
+    expect(shipOf(order({ parts: D(10) }), ctx)).toEqual({ amount: D(12.87), basis: 'estimated', route: 'partial' });
+    expect(shipOf(order({ parts: D(10), countryCode: 'US' }), ctx)).toEqual({ amount: D(49.45), basis: 'estimated', route: 'verified' });
+    expect(shipOf(order({ parts: D(10), countryCode: 'DE', weightG: 300 }), ctx)).toEqual({ amount: D(21.35), basis: 'estimated', route: 'verified' }); // 정액
+    expect(shipOf(order({ parts: D(10), countryCode: 'CN', weightG: 300 }), ctx)).toEqual({ amount: D(3.89 + 0.624 * 3), basis: 'estimated', route: 'unverified' }); // 빌린 값
+  });
+  it('the table has 27 routes: 5 verified · 2 partial · 20 unverified, each with a source line', () => {
+    const rs = Object.values(COST_CONFIG.shipEstimate.routes);
+    expect(rs).toHaveLength(27);
+    expect(['verified', 'partial', 'unverified'].map((v) => rs.filter((r) => r.verified === v).length)).toEqual([5, 2, 20]);
+    expect(rs.every((r) => r.basis.length > 0 && r.base > 0 && r.per100g >= 0 && r.maxG >= 1814)).toBe(true);
+  });
+  it('over a route\'s max weight the route value is not used: fallback', () => {
+    expect(shipOf(order({ parts: D(10), countryCode: 'US', weightG: 1815 }), ctx)).toEqual({ amount: D(COST_CONFIG.shipEstimate.fallbackUsd), basis: 'estimated', route: 'fallback' });
+    expect(shipOf(order({ parts: D(10), countryCode: 'US', weightG: 1814 }), ctx).route).toBe('verified');
   });
   it('unknown origin or destination falls back to the config fallback', () => {
     expect(estimateShip('ZZ', 'KR', usd)).toBe(D(COST_CONFIG.shipEstimate.fallbackUsd));
@@ -115,7 +156,7 @@ describe('shipping — estimate table, seller formula quote, estimated flag', ()
   });
   it.each(['flat', 'free_over', 'rfq', 'unknown'] as const)('quote kind %s → estimated fallback', (kind) => {
     const terms: SellerTerms = { seller: 'S', country: 'JP', shipsTo: true, quote: { kind, base: 1, freeOver: 5, currency: 'USD' } };
-    expect(shipOf(order({ parts: D(10), weightG: 100, terms }), ctx)).toEqual({ amount: D(COST_CONFIG.shipEstimate.byDest.KR!.JP!), basis: 'estimated' });
+    expect(shipOf(order({ parts: D(10), weightG: 100, terms }), ctx)).toEqual({ amount: D(8.81 + 0.406), basis: 'estimated', route: 'partial' }); // 무게를 알면 그 무게로
   });
   it('the estimated flag reaches the plan totals', () => {
     const m = makeCostModel({ dest: 'KR', fx: usd });
@@ -127,8 +168,18 @@ describe('shipping — estimate table, seller formula quote, estimated flag', ()
 describe('payment fee, minimum purchase fill, fx', () => {
   it('fee = rate × (parts + ship) + fixed', () => {
     expect(paymentFee(D(100), D(20), usd)).toBe(Math.round(0.03 * D(120)));
-    const cfg: CostConfig = { ...COST_CONFIG, paymentFee: { rate: 0.05, fixedPerOrderUsd: 0.3 } };
+    const cfg: CostConfig = { ...COST_CONFIG, paymentFee: { ...COST_CONFIG.paymentFee, rate: 0.05, fixedPerOrderUsd: 0.3 } };
     expect(paymentFee(D(100), D(20), usd, cfg)).toBe(Math.round(0.05 * D(120)) + D(0.3));
+  });
+  it('fee only when the seller currency differs from the payment currency (seller country → home currency); unknown country → charged', () => {
+    expect(paymentFee(D(100), D(20), usd, COST_CONFIG, 'US')).toBe(0); // USD 판매자 · USD 결제
+    expect(paymentFee(D(100), D(20), usd, COST_CONFIG, 'us')).toBe(0);
+    expect(paymentFee(D(100), D(20), usd, COST_CONFIG, 'JP')).toBe(Math.round(0.03 * D(120)));
+    expect(paymentFee(D(100), D(20), usd, COST_CONFIG, 'ZZ')).toBe(Math.round(0.03 * D(120)));
+    const krw = { base: 'KRW', rates: { USD: 1300 } };
+    expect(paymentFee(100_000, 0, krw, COST_CONFIG, 'KR')).toBe(0);
+    expect(paymentFee(100_000, 0, krw, COST_CONFIG, 'US')).toBe(3000);
+    expect(paymentFee(D(100), D(20), usd, { ...COST_CONFIG, paymentFee: { ...COST_CONFIG.paymentFee, onlyWhenCurrencyDiffers: false } }, 'US')).toBe(Math.round(0.03 * D(120)));
   });
   it('minBuy: a smaller order is filled up to the minimum, and the fee and total include the fill', () => {
     const m = makeCostModel({ dest: 'US', fx: usd });
@@ -136,7 +187,7 @@ describe('payment fee, minimum purchase fill, fx', () => {
     const [c] = m.evaluate([order({ parts: D(10), terms })]);
     expect(c).toMatchObject({ parts: D(10), fill: D(15) });
     expect(c!.fee).toBe(Math.round(0.03 * (D(25) + c!.ship)));
-    expect(c!.total).toBe(D(25) + c!.ship + c!.fee);
+    expect(c!.total).toBe(D(25) + c!.ship + c!.fee + (c!.tax ?? 0));
     expect(m.evaluate([order({ parts: D(30), terms })])[0]!.fill).toBe(0); // 이미 넘음
     expect(m.evaluate([order({ parts: D(10), terms: { ...terms, minBuy: undefined } })])[0]!.fill).toBe(0); // 모르면 제약 없음
     expect(m.evaluate([order({ parts: D(10), terms: { ...terms, minBuy: { amount: 25, currency: 'XYZ' } } })])[0]!.fill).toBe(0);

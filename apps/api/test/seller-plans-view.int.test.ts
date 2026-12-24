@@ -110,6 +110,7 @@ describe.skipIf(!url)('seller-aware plans (screen contract)', () => {
       expect(rows.reduce((n, r) => n + r.parts, 0)).toBeCloseTo(card.parts, 2);
       expect(rows.filter((r) => r.shipBasis === 'estimated').length).toBe(card.shipEstimated);
       for (const r of rows) {
+        expect(r.shipRoute !== null).toBe(r.shipBasis === 'estimated'); // 추정 배송은 어느 경로표의 값인지 알려 준다
         expect(r.href).toBe(`https://store.bricklink.com/${encodeURIComponent(r.seller)}`);
         expect(r.lots.length).toBeGreaterThan(0);
         for (const l of r.lots) expect(l.href).toBe(l.lot ? `https://store.bricklink.com/${encodeURIComponent(r.seller)}?itemID=${l.lot}` : r.href);
@@ -135,7 +136,7 @@ describe.skipIf(!url)('seller-aware plans (screen contract)', () => {
     const kr = (await load()).sellerPlans!;
     const us = (await load('&dest=US')).sellerPlans!;
     expect(us.dest).toBe('US'); expect(us.destDefault).toBe('KR');
-    expect(us.plans.find((c) => c.id === 'balanced')!.taxNote).toBe('not_included'); expect(kr.plans.find((c) => c.id === 'balanced')!.taxNote).toBe('estimated');
+    expect(['not_included', 'estimated_origin']).toContain(us.plans.find((c) => c.id === 'balanced')!.taxNote); expect(kr.plans.find((c) => c.id === 'balanced')!.taxNote).toBe('estimated');
     expect(us.plans.find((c) => c.id === 'balanced')!.total).not.toBe(kr.plans.find((c) => c.id === 'balanced')!.total);
     const other = (await load('&dest=other')).sellerPlans!;
     expect(other.dest).toBeNull(); expect(other.plans.find((c) => c.id === 'balanced')!.shipEstimated).toBe(other.plans.find((c) => c.id === 'balanced')!.sellers); // 조건을 모르는 나라: 전부 추정
