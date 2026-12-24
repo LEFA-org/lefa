@@ -138,8 +138,9 @@ describe('guided: 비행 바닥 · 묶음 · 쌍 · 회전 박자 (H6 · H7 · H
     const minInd = (s: typeof long) => Math.min(...s.tracks.filter((t) => !t.stagger && t.targetIds.length <= 2).map((t) => t.durationFrames));
     expect(minInd(short)).toBeGreaterThanOrEqual(minInd(long)); // 비행을 줄이지 않는다
     expect(short.guided!.bursts).toBeGreaterThan(0);
-    const per = (s: typeof long) => Math.max(...s.tracks.filter((t) => t.stagger).map((t) => t.targetIds.length));
-    expect(per(short)).toBeGreaterThanOrEqual(per(long));
+    // 묶음은 구역 경계를 넘지 않아 가장 큰 묶음은 구역 크기에 걸린다 — 평균 크기로 본다
+    const per = (s: typeof long) => { const b = s.tracks.filter((t) => t.stagger); return b.reduce((n, t) => n + t.targetIds.length, 0) / b.length; };
+    expect(per(short)).toBeGreaterThan(per(long));
   });
   it('모든 부품이 마지막 프레임 전에 놓이고 꼬리가 남는다', () => {
     expect(seq.lastArrival).toBeLessThan(25 * FPS - Math.round(0.5 * FPS)); expect(seq.parts).toBe(cube().instances.length);
@@ -199,13 +200,14 @@ describe('guided: 등록 · 결정성 · 시간', () => {
 describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
   const run = (m: ModelInfo) => { const { report } = measureSnapshot(guidedSnapshot(m), m, 'm', { zoneOf: assemblyZones(m).zoneOf }); return Object.fromEntries(report.metrics.map((x) => [x.id, x])); };
   it('차(상자 없음) · 큐브: M1~M12가 하나도 실패하지 않는다', () => {
-    // M15(동시 활동 지점)는 guided가 아직 다 못 지키는 목표라 여기서 빼고 아래에서 상한으로 지킨다 (M16 · M17은 구역 카메라의 몫)
-    for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r).filter((v) => !['M15', 'M16', 'M17'].includes(v.id))) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
+    // M15(동시 활동 지점)는 guided가 아직 다 못 지키는 목표라 여기서 빼고 아래에서 상한으로 지킨다
+    for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r).filter((v) => v.id !== 'M15')) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
   });
   // 구역 순서(Z4) 뒤의 상한. 큐브의 먼 점프는 한도(3%) 안이고 두 곳 이상 창은 아직 한도(30%) 위예요. 차는 상자가 없어 구역 하나라서 순서를 넣기 전 값 그대로예요
   it.each([
     ['차', car, { multiFrac: 1, jumpFrac: 30 / 60, maxSpots: 10 }],
-    ['큐브', cube, { multiFrac: 22 / 49, jumpFrac: 3 / 177, maxSpots: 3 }],
+    // 구역 카메라(Z5)로 회전 시간이 바뀌어 창이 놓이는 자리가 달라졌어요(22 → 23창). 창을 프레임마다 옮겨 재면 순서를 넣은 직후 50.5% · 지금 50.2%라 나빠진 것이 아니에요
+    ['큐브', cube, { multiFrac: 23 / 49, jumpFrac: 3 / 177, maxSpots: 3 }],
   ] as const)('%s: M15(동시 활동 지점)가 지금 값을 넘지 않는다', (_, m, cap) => {
     const v = run(m()).M15!.values;
     expect(v.multiFrac!).toBeLessThanOrEqual(cap.multiFrac); expect(v.jumpFrac!).toBeLessThanOrEqual(cap.jumpFrac); expect(v.maxSpots!).toBeLessThanOrEqual(cap.maxSpots);
@@ -217,18 +219,47 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
   for (const [name, m] of [['ginger', () => ginger()], ['ginger (no steps)', () => ginger({ steps: 'zero' })]] as const) {
     it(`${name}: 시간 · 카메라 · 색 · 비행 지표는 통과하고 M6 끝이 제자리 · 누르는 동안 회전 0`, () => {
       const r = run(m());
-      for (const id of ['M3', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12']) expect(r[id]!.pass, `${id} ${r[id]!.summary}`).toBe(true);
+      for (const id of ['M3', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M16', 'M17']) expect(r[id]!.pass, `${id} ${r[id]!.summary}`).toBe(true);
       expect(r.M5!.values.stillTurning).toBe(0);
     });
     // 상한 = 구역 순서를 넣기 전의 값(S1 — 단계 있음 M2 7.0% · M4 6개 · M5 17.5%, 단계 없음 4.2% · 6개 · 18.8%) 아래로. M15 먼 점프 · M16 구역 밖 배치는 3% 한도
-    it(`${name}: 알려진 간극의 상한과 구역 순서의 목표 (M1 · M2 · M4 · M5 · M15 먼 점프 · M16)`, () => {
+    it(`${name}: 알려진 간극의 상한과 구역 순서의 목표 (M1 · M2 · M4 · M5 · M15 먼 점프 · M16 구역 밖 배치)`, () => {
       const r = run(m()); const steps = name === 'ginger';
       expect(r.M1!.pass, r.M1!.summary).toBe(true); expect(r.M2!.values.inPlaceFrac!).toBeLessThanOrEqual(steps ? 0.07 : 0.042);
       expect(r.M4!.values.unsupported!).toBeLessThanOrEqual(6); expect(r.M5!.values.offFrac!).toBeLessThanOrEqual(steps ? 0.175 : 0.188);
       expect(r.M15!.values.jumpFrac!).toBeLessThanOrEqual(0.03); expect(r.M15!.values.multiFrac!).toBeLessThanOrEqual(steps ? 0.43 : 0.3);
-      expect(r.M16!.values.outsideFrac!).toBeLessThanOrEqual(0.03); expect(r.M16!.values.mixedFrac!).toBeLessThanOrEqual(0.01); expect(r.M16!.values.minSwitchGapS!).toBeGreaterThanOrEqual(2.5);
+      expect(r.M16!.values.outsideFrac!).toBeLessThanOrEqual(0.03);
     });
   }
+});
+
+describe('guided: 구역 카메라 (구역 하나 = 구도 하나)', () => {
+  const windowOf = (s: number) => Math.round(G.camera.zone.holdBeforeSeconds * FPS) + Math.round(s * FPS) + Math.round(G.camera.settleAfterSeconds * FPS);
+  for (const [name, m] of [['cube', cube], ['ginger', () => ginger()], ['ginger (no steps)', () => ginger({ steps: 'zero' })]] as const) {
+    const model = m(); const table = assemblyZones(model); const s = buildSequence('guided', input(model, 200));
+    it(`${name}: zones는 구역표 그대로이고 시간이 겹치지 않으며 구역마다 2초 이상`, () => {
+      expect(s.zones!.map((z) => [z.index, z.parts, z.objects])).toEqual(table.zones.map((z) => [z.index, z.indices.length, z.objects]));
+      expect(new Set(s.zones!.flatMap((z) => z.ids)).size).toBe(model.instances.length);
+      s.zones!.forEach((z, i) => {
+        expect(z.endFrame - z.startFrame, `zone ${i}`).toBeGreaterThanOrEqual(2 * FPS);
+        if (i) expect(z.startFrame).toBeGreaterThanOrEqual(s.zones![i - 1]!.endFrame);
+        for (let a = 0; a < 3; a++) expect(z.box.max[a]!).toBeGreaterThanOrEqual(z.box.min[a]!);
+      });
+    });
+    it(`${name}: 구도 = 구역 수, 같은 물체면 짧게 · 다른 물체면 길게 돌고 그동안 아무 부품도 날지 않으며, 끝난 구역의 부품은 다시 움직이지 않는다`, () => {
+      expect(s.compositions).toBe(table.zones.length); expect(s.turns).toHaveLength(table.zones.length); // 구역 사이 + 끝 공개로
+      s.turns!.slice(0, -1).forEach((t, i) => {
+        const same = table.zones[i]!.objects.some((x) => table.zones[i + 1]!.objects.includes(x));
+        expect(t.durationFrames, `turn ${i}`).toBe(windowOf(same ? G.camera.turnSeconds.min : G.camera.turnSeconds.max));
+        for (const k of s.tracks) expect(k.startFrame + k.durationFrames - 1 <= t.frame || k.startFrame >= t.frame + t.durationFrames - 1).toBe(true);
+      });
+      const last = s.turns![s.turns!.length - 1]!; expect(last.toYawDeg).toBe(END.yawDeg); expect(last.durationFrames).toBe(windowOf(G.camera.turnSeconds.max) + Math.round(G.camera.zone.endHoldSeconds * FPS) - Math.round(G.camera.zone.holdBeforeSeconds * FPS));
+      const ids = s.tracks.flatMap((t) => t.targetIds); expect(new Set(ids).size).toBe(ids.length); // 부품마다 한 번만 움직인다
+    });
+  }
+  it('구역이 하나인 모델은 zones가 없다', () => {
+    for (const m of [car(), grid(10, { footprint: 2 })]) expect(buildSequence('guided', input(m, 30)).zones).toBeUndefined();
+  });
 });
 
 // 결과 확인용: withSequence · createScene · emptySnapshot을 함께 쓰는 직접 호출 경로 (S2가 장면에 연결하는 방식과 같다)
