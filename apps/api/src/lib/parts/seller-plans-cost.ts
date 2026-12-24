@@ -29,20 +29,34 @@ export type ShipRef = 'verified' | 'partial' | 'unverified' | 'fallback';
 /** 판매자가 실제 견적(공식)을 줬고 계산할 수 있으면 실제, 아니면 추정표. 추정이면 route = 어느 경로표의 값인가(verified · partial · unverified, 표에 없으면 fallback) */
 export function shipOf(order: SellerOrder, o: Required<Pick<CostOptions, 'fx'>> & { dest: string | null; config: CostConfig }): { amount: Micro; basis: 'actual' | 'estimated'; route?: ShipRef } {
   const q = order.terms?.quote;
-  if (q?.kind === 'formula' && (q.base != null || q.per100g != null) && order.weightG != null && (q.maxG == null || order.weightG <= q.maxG)) {
+  const sane = (v: number | undefined) => v === undefined || (Number.isFinite(v) && v >= 0); // 음수 배송비가 판매자를 유리하게 만들면 안 된다 — 비정상 견적은 추정으로
+  if (q?.kind === 'formula' && sane(q.base) && sane(q.per100g) && sane(q.maxG) && (q.base != null || q.per100g != null) && order.weightG != null && order.weightG >= 0 && (q.maxG == null || order.weightG <= q.maxG)) {
     const amount = toMicro(o.fx, (q.base ?? 0) + ((q.per100g ?? 0) * order.weightG) / 100, q.currency);
     if (amount != null) return { amount, basis: 'actual' };
   }
   // flat / free_over / rfq / unknown, 무게를 모르거나 최대 무게를 넘을 때, 환율이 없을 때 → 추정
-  return { ...estimateShipRoute(order.countryCode, o.dest, o.fx, o.config, order.weightG), basis: 'estimated' };
+  return { ...estimateShipRoute(order.countryCode, o.dest, o.fx, o.config, estimateWeightG(order, o.config)), basis: 'estimated' };
 }
 
-/** 판매자 국가 > 도착국 경로표로 어림한 배송비 (소포 1개). 무게를 모르면 defaultWeightG, 경로가 없거나 무게가 그 경로의 maxG를 넘으면 fallbackUsd */
+/** 나라 코드 정규화: 대문자, 모사 서버의 UK는 ISO의 GB로 */
+export const normCountry = (c: string): string => { const u = c.trim().toUpperCase(); return u === 'UK' ? 'GB' : u; };
+
+/** 추정 소포 무게(g): 개수 정보가 있으면 (아는 부품 무게 + 모르는 부품 개수 × 개당 기본 무게) + 포장, 없으면(옛 입력) 아는 무게 또는 기본 소포 무게 */
+export function estimateWeightG(o: Pick<SellerOrder, 'weightG' | 'knownG' | 'unknownPieces'>, config: CostConfig = COST_CONFIG): number {
+  const e = config.shipEstimate;
+  if (o.unknownPieces === undefined) return o.weightG ?? e.defaultWeightG;
+  return (o.weightG ?? (o.knownG ?? 0) + o.unknownPieces * e.defaultPieceG) + e.packagingG;
+}
+
+/** 판매자 국가 > 도착국 경로표로 어림한 배송비 (소포 1개). 경로가 없으면 지역 대표 경로(regionRep, 'fallback'), 그것도 없거나 무게가 maxG를 넘으면 fallbackUsd */
 export function estimateShipRoute(origin: string, dest: string | null, fx: Fx, config: CostConfig = COST_CONFIG, weightG: number | null = null): { amount: Micro; route: ShipRef } {
   const e = config.shipEstimate;
-  const r = dest ? e.routes[`${origin.toUpperCase()}>${dest.toUpperCase()}`] : undefined;
   const g = weightG ?? e.defaultWeightG;
-  if (r && g <= r.maxG) return { amount: toMicro(fx, r.base + (r.per100g * g) / 100, 'USD')!, route: r.verified };
+  const o = normCountry(origin), d = dest ? normCountry(dest) : null;
+  const direct = d ? e.routes[`${o}>${d}`] : undefined;
+  if (direct && g <= direct.maxG) return { amount: toMicro(fx, direct.base + (direct.per100g * g) / 100, 'USD')!, route: direct.verified };
+  const rep = d && !direct ? e.routes[`${e.regionRep[o] ?? ''}>${d}`] : undefined;
+  if (rep && g <= rep.maxG) return { amount: toMicro(fx, rep.base + (rep.per100g * g) / 100, 'USD')!, route: 'fallback' };
   return { amount: toMicro(fx, e.fallbackUsd, 'USD')!, route: 'fallback' };
 }
 export const estimateShip = (origin: string, dest: string | null, fx: Fx, config: CostConfig = COST_CONFIG, weightG: number | null = null): Micro => estimateShipRoute(origin, dest, fx, config, weightG).amount;
@@ -50,7 +64,7 @@ export const estimateShip = (origin: string, dest: string | null, fx: Fx, config
 /** 결제 수수료 = 비율 × (채운 부품 + 배송) + 고정액. sellerCountry를 주면 판매자 국가의 통용 통화가 결제(기준) 통화와 같을 때 0 (onlyWhenCurrencyDiffers) — 모르는 나라는 붙인다 */
 export function paymentFee(chargedParts: Micro, ship: Micro, fx: Fx, config: CostConfig = COST_CONFIG, sellerCountry?: string): Micro {
   const f = config.paymentFee;
-  if (f.onlyWhenCurrencyDiffers && sellerCountry && f.homeCurrency[sellerCountry.toUpperCase()] === fx.base) return 0;
+  if (f.onlyWhenCurrencyDiffers && sellerCountry && f.homeCurrency[normCountry(sellerCountry)] === fx.base) return 0;
   return Math.round(f.rate * (chargedParts + ship)) + toMicro(fx, f.fixedPerOrderUsd, 'USD')!;
 }
 
@@ -66,14 +80,14 @@ export function taxOf(orders: readonly TaxIn[], dest: string | null, fx: Fx, con
     const k = config.tax.KR;
     const thrUs = toMicro(fx, k.dutyFreeUsOriginUsd, 'USD'), thr = toMicro(fx, k.dutyFreeUsd, 'USD');
     if (thrUs == null || thr == null) return orders.map(() => null);
-    const foreign = orders.filter((o) => o.countryCode.toUpperCase() !== 'KR');
+    const foreign = orders.filter((o) => normCountry(o.countryCode) !== 'KR');
     // 합배송이면 문턱을 모든 해외 판매자 부품 합에 한 번 (모두 미국발일 때만 미국발 문턱)
     const pooled = parcelModel === 'consolidated'
-      ? foreign.reduce((n, o) => n + o.parts, 0) <= (foreign.length > 0 && foreign.every((o) => o.countryCode.toUpperCase() === 'US') ? thrUs : thr)
+      ? foreign.reduce((n, o) => n + o.parts, 0) <= (foreign.length > 0 && foreign.every((o) => normCountry(o.countryCode) === 'US') ? thrUs : thr)
       : null;
     return orders.map((o) => {
-      if (o.countryCode.toUpperCase() === 'KR') return 0;
-      const exempt = pooled ?? o.parts <= (o.countryCode.toUpperCase() === 'US' ? thrUs : thr);
+      if (normCountry(o.countryCode) === 'KR') return 0;
+      const exempt = pooled ?? o.parts <= (normCountry(o.countryCode) === 'US' ? thrUs : thr);
       if (exempt) return 0;
       const base = o.parts + o.ship;
       const duty = Math.round(base * k.dutyRate);
@@ -83,7 +97,7 @@ export function taxOf(orders: readonly TaxIn[], dest: string | null, fx: Fx, con
   const u = config.tax.US;
   const brokerage = toMicro(fx, u.brokerageFlatUsd, 'USD');
   return orders.map((o) => {
-    const c = o.countryCode.toUpperCase();
+    const c = normCountry(o.countryCode);
     if (u.originRate[c] == null || brokerage == null) return null;
     if (c === 'US') return 0;
     return Math.round((o.parts + o.ship) * (u.originRate[c] + u.mfnRate)) + brokerage;
@@ -109,13 +123,13 @@ export function makeCostModel(opts: CostOptions): CostModel {
       const tax = taxOf(base.map((b) => ({ countryCode: b.o.countryCode, parts: b.o.parts, ship: b.ship })), dest, fx, config, parcelModel);
       return base.map((b, i): SellerCost => ({
         seller: b.o.seller, countryCode: b.o.countryCode, parts: b.o.parts, fill: b.fill, ship: b.ship, shipBasis: b.basis, ...(b.route ? { shipRoute: b.route } : {}), fee: b.fee, tax: tax[i] ?? null,
-        ...(dest === 'US' && tax[i] != null && b.o.countryCode.toUpperCase() !== 'US' ? { taxBasis: 'origin_guess' as const } : {}),
+        ...(dest === 'US' && tax[i] != null && normCountry(b.o.countryCode) !== 'US' ? { taxBasis: 'origin_guess' as const } : {}),
         total: b.o.parts + b.fill + b.ship + b.fee + (tax[i] ?? 0),
       }));
     },
     breakpoints(countryCode) {
       if (dest !== 'KR' || parcelModel !== 'perSeller') return [];
-      const c = countryCode.toUpperCase();
+      const c = normCountry(countryCode);
       if (c === 'KR') return [];
       const t = toMicro(fx, c === 'US' ? config.tax.KR.dutyFreeUsOriginUsd : config.tax.KR.dutyFreeUsd, 'USD');
       return t == null ? [] : [t];

@@ -5,14 +5,13 @@
 import { eq, sql } from 'drizzle-orm';
 import { profiles, wantedPlans } from '@lefa/db';
 import { partWeight, partWeightAvailable, sellerShipping, type SellerLot as ApiLot, type SellerShipInfo } from '../bricklink';
-import { rateLimited } from '../limits';
 import { db } from '../db';
 import { fxRates, marketSource, takeCall, unCall, type Currency, type Source } from './market';
 import type { Cond, Plan } from './optimize';
 import { BudgetUsedUp, partSellers } from './part-price';
 import { fakeShipInfo, fakeWeightG } from './seller-plans-fake';
 import { SELLER_PLANS_LIMITS, sellerPlansEnabled, type SellerPlansLimits } from './seller-plans-config';
-import { condsOfGroup, destOf, groupLots, groupsOfPlan, pickGroups, rankSellers, solveFromRaw, type SellersRaw } from './seller-plans-job.logic';
+import { balancedSameAsFewest, condsOfGroup, destOf, groupLots, groupsOfPlan, pickGroups, rankSellers, solveFromRaw, type SellersRaw } from './seller-plans-job.logic';
 import type { GroupLots, SolveResult } from './seller-plans';
 import { storeLinkAvailable } from './store-link';
 
@@ -23,7 +22,9 @@ export type Variants = {
   v: 1; state: VariantsState; reason?: string; error?: string;
   dest?: string | null; currency?: string; checkedAt?: string;
   /** groups: 판매자를 본(또는 아무도 안 판다고 안) 그룹 수 / of: 계획의 전체 그룹 수 */
-  coverage?: { groups: number; of: number };
+  coverage?: { groups: number; of: number; /** 이 배송지로 보내는지 확인하지 못한 채 계획에 쓰인 판매자 수 (조회 실패 · 한도 · 반복 한도) */ shipsUnchecked?: number };
+  /** 균형(C)이 판매자 최소(B)와 판매자 집합 · 총액이 같다 */
+  balancedSameAsFewest?: boolean;
   /** 판매자를 못 본 그룹(maxGroups 너머)의 수와 그 부품 금액(계획의 통화) — 합계에 "그 외 N줄"로 넣는다 */
   rest?: { groups: number; parts: number };
   /** lots/shipping: 받은 수, failed: 못 받은 lot 조회, shipFailed: 못 받은 배송 조회 (그 판매자는 추정으로 — 계획을 partial로 만들지 않는다) */
@@ -95,9 +96,6 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
   const source = marketSource();
   if (!source || !storeLinkAvailable(source)) { await save({ v: 1, state: 'off', reason: 'seller lookup is not available here' }); return; }
 
-  // 한 사람이 한 시간에 시작할 수 있는 횟수 — 넘으면 호출 없이 'limit'으로 남긴다 (화면이 잠시 뒤에 다시 하라고 안내)
-  if (await rateLimited(`seller-plans:${p.ownerId}`, ...cfg.askLimit).catch(() => false)) { await save({ v: 1, state: 'limit', reason: 'too many seller lookups this hour' }); return; }
-
   const t0 = Date.now();
   try {
     const [prof] = await db.select({ c: profiles.country }).from(profiles).where(eq(profiles.userId, p.ownerId)).limit(1);
@@ -139,7 +137,7 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
     // 부품 무게: 판매할 lot이 있는 품목만 (같은 품목은 한 번)
     const weights: Record<string, number> = {};
     const items = source !== 'fake' && !partWeightAvailable() ? [] : [...new Set(picked.filter((g) => (lots.get(g.group.id)?.lots.length ?? 0) > 0).map((g) => g.group.itemId))].sort(); // 공식 경로가 없는 환경(모사 서버만)은 묻지 않는다 — 그 부품은 추정 배송
-    const askTotal = items.length + askShip.length;
+    let askTotal = items.length + askShip.length;
     done = 0;
     await tick('shipping', 0, askTotal, true);
     await pool(items, cfg.fetchParallel, async (itemId) => {
@@ -170,12 +168,34 @@ export async function runSellerPlans(planId: string, opts: { limits?: Partial<Se
       groups: [...lots.values()].sort((a, b) => (a.group < b.group ? -1 : 1)),
       sellers: [...country].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([seller, c]) => ({ seller, country: c, ships: ships.get(seller) ?? {} })),
     };
-    await save({ ...head, state: 'running', checkedAt, coverage: { groups: lots.size, of: all.length } }, raw);
-    const result: SolveResult = solveFromRaw(raw, all.map((g) => g.group), dest);
+    // ── 4b) 결과에 쓰인 판매자 중 이 배송지의 조건을 아직 안 물은 곳을 물어 확인하고, 못 보내는 곳을 빼고 다시 푼다 — 배송지마다 따로, 수렴하거나 shipVerifyRounds번까지.
+    //        조회에 실패한 판매자는 null(추정 + 화면에 "확인 못 함"), 한도가 다 찬 판매자는 묻지 않은 채로 남는다. 원자료는 배송지별 ships 맵이라 배송지 독립 원칙은 그대로다 ──
+    const groupsAll = all.map((g) => g.group);
+    const rawBy = new Map(raw.sellers.map((s) => [s.seller, s] as const));
+    const usedBy = (r: SolveResult) => [...new Set((['cheapest', 'fewest', 'balanced'] as const).flatMap((id) => r[id].perSeller.map((s) => s.seller)))].sort();
+    for (const d of dests) {
+      for (let round = 0; round < cfg.shipVerifyRounds && !calls.limited && !calls.timedOut; round++) {
+        const todo = usedBy(solveFromRaw(raw, groupsAll, d)).filter((s) => rawBy.get(s)?.ships[d] === undefined).slice(0, cfg.finalShipQuotes);
+        if (!todo.length) break;
+        askTotal += todo.length;
+        await pool(todo, cfg.fetchParallel, async (seller) => {
+          if (calls.limited) return;
+          if (Date.now() - t0 > cfg.jobMaxMs) { calls.timedOut = true; return; }
+          try {
+            const info = await sellerShipInfo(source, seller, d, currency);
+            if (info) { calls.shipping++; rawBy.get(seller)!.ships[d] = info; } else { calls.shipFailed++; rawBy.get(seller)!.ships[d] = null; }
+          } catch (e) { if (e instanceof BudgetUsedUp) calls.limited = true; else { calls.shipFailed++; rawBy.get(seller)!.ships[d] = null; } }
+          await tick('shipping', ++done, askTotal);
+        });
+      }
+    }
+    const result: SolveResult = solveFromRaw(raw, groupsAll, dest);
+    const shipsUnchecked = dest ? usedBy(result).filter((s) => !rawBy.get(s)?.ships[dest]).length : usedBy(result).length;
 
+    await save({ ...head, state: 'running', checkedAt, coverage: { groups: lots.size, of: all.length } }, raw);
     const incomplete = calls.limited || calls.timedOut || calls.failed > 0 || rest.length > 0 || lots.size < all.length;
     await save({
-      ...head, state: incomplete ? 'partial' : 'ready', checkedAt, coverage: { groups: lots.size, of: all.length },
+      ...head, state: incomplete ? 'partial' : 'ready', checkedAt, coverage: { groups: lots.size, of: all.length, shipsUnchecked }, balancedSameAsFewest: balancedSameAsFewest(result),
       rest: { groups: rest.length, parts: Math.round(rest.reduce((n, g) => n + g.cost, 0) * 1e4) / 1e4 }, calls, result,
     });
     await db.update(wantedPlans).set({ progress: null }).where(eq(wantedPlans.id, planId));

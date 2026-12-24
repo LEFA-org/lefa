@@ -37,6 +37,8 @@ export type SellerPlansLimits = {
   /** 한 사람이 판매자 인지 계획 조회를 시작할 수 있는 횟수: [횟수, 창 ms] (TBD, store-link의 askLimit과 같은 방식). 넘으면 상태 'limit' */
   askLimit: readonly [number, number];
   /** 소형 전수 검사(테스트)의 상한: 후보 판매자 수 · 그룹 수 (TBD) */
+  /** 결과에 쓰인 판매자의 배송지 확인 → 못 보내는 곳을 빼고 다시 풀기를 최대 몇 번 되풀이하나 (finalShipQuotes는 한 번에 확인하는 판매자 수) (TBD) */
+  shipVerifyRounds: number;
   exactMaxSellers: number;
   exactMaxGroups: number;
 };
@@ -58,6 +60,7 @@ export const SELLER_PLANS_LIMITS: SellerPlansLimits = {
   shipTtlMs: 6 * 3600_000,
   weightTtlMs: 7 * 24 * 3600_000,
   askLimit: [6, 3_600_000],
+  shipVerifyRounds: 3,
   exactMaxSellers: 12,
   exactMaxGroups: 8,
 };

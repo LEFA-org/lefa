@@ -63,7 +63,7 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
   const runJob = async (id: string, opts?: Parameters<typeof job.runSellerPlans>[1]) => { process.env.SELLER_PLANS = '1'; await job.runSellerPlans(id, opts); return (await variantsOf(id)).variants!; };
 
   /** 모사 서버 응답 흉내: lot은 가짜 판매자에서, 배송은 가짜 배송 조건에서. 호출을 센다 */
-  const mimic = (o2: { lotsFail?: boolean; weightFail?: boolean; weightNone?: boolean } = {}) => {
+  const mimic = (o2: { lotsFail?: boolean; weightFail?: boolean; weightNone?: boolean; negQuote?: boolean } = {}) => {
     const seen = { lots: 0, shipping: 0, weights: 0 };
     const ok = (data: unknown) => new Response(JSON.stringify({ meta: { code: 200, message: 'ok', description: '' }, data }), { headers: { 'content-type': 'application/json' } });
     const err = (code: number) => new Response(JSON.stringify({ meta: { code, message: 'x', description: 'x' } }), { status: code, headers: { 'content-type': 'application/json' } });
@@ -86,7 +86,8 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
       if (sh) {
         seen.shipping++;
         try {
-          const i = fake.fakeShipInfo(decodeURIComponent(sh[1]!), x.searchParams.get('ship_to')!);
+          let i = fake.fakeShipInfo(decodeURIComponent(sh[1]!), x.searchParams.get('ship_to')!);
+          if (o2.negQuote && i.quote) i = { ...i, quote: { ...i.quote, kind: 'formula', base: -50, per100g: -5, maxG: 100000, currency: 'USD' } } as typeof i;
           return ok({ seller: i.seller, ships_to: i.shipsTo, closed: i.closed, min_buy: i.minBuy, quote: i.quote && { kind: i.quote.kind, base: i.quote.base, per_100g: i.quote.per100g, max_g: i.quote.maxG, free_over: i.quote.freeOver, currency: i.quote.currency, confidence: i.quote.confidence }, fetched_at: i.fetchedAt });
         } catch { return err(500); }
       }
@@ -94,7 +95,7 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     }) as never);
     return seen;
   };
-  const asBricklink = () => { delete process.env.MARKET_PROVIDER; Object.assign(process.env, KEYS); };
+  const asBricklink = () => { process.env.MARKET_PROVIDER = 'bricklink'; Object.assign(process.env, KEYS); };
 
   it('flag off: the plan is exactly as before — no second-stage job, nothing stored', async () => {
     const id = await mk();
@@ -167,7 +168,7 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     const id = await mk();
     const v = await runJob(id, { limits: { maxGroups: 2 } });
     expect(v.state).toBe('partial');
-    expect(v.coverage).toEqual({ groups: 2, of: 6 });
+    expect(v.coverage).toMatchObject({ groups: 2, of: 6 });
     expect(v.rest!.groups).toBe(4); expect(v.rest!.parts).toBeGreaterThan(0);
     expect(v.calls!.lots).toBe(2);
     const short = v.result!.balanced.assignment.short;
@@ -248,19 +249,82 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     expect(Object.keys(raw.weights ?? {}).length).toBe(v.calls!.weights); expect(v.calls!.weights! + v.calls!.weightsMissing!).toBe(6);
   });
 
-  it('per-user hourly limit: past askLimit the job asks nothing and stores the limit state', async () => {
-    const id = await mk();
+  it('per-user hourly limit is counted when the job is first queued, not when it runs: retries do not count again; past the limit nothing is queued and the state is limit', async () => {
     const { resetLimits } = await import('../src/lib/limits');
-    await resetLimits(`seller-plans:${me}`);
     const [n] = (await import('../src/lib/parts/seller-plans-config')).SELLER_PLANS_LIMITS.askLimit;
+    await resetLimits(`seller-plans:${me}`);
     try {
-      for (let i = 0; i < n; i++) expect((await runJob(id)).state).not.toBe('limit');
+      // 작업을 몇 번 다시 돌려도(재시도) 한도에 걸리지 않는다
+      const id = await mk();
+      for (let i = 0; i < n + 3; i++) expect((await runJob(id)).state).not.toBe('limit');
+      await resetLimits(`seller-plans:${me}`);
+      process.env.SELLER_PLANS = '1';
+      const done = async (planId: string) => db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${planId}`);
+      for (let i = 0; i < n; i++) { const r = await plans.startPlan(listId, undefined, 'KRW'); await done(r!.planId!); await run.runPlan(r!.planId!); await done(r!.planId!); expect((await planOf(r!.planId!)).plan).not.toHaveProperty('variants.state', 'limit'); }
+      const r = await plans.startPlan(listId, undefined, 'KRW'); await done(r!.planId!); await run.runPlan(r!.planId!);
+      expect(await sellerJobs(r!.planId!)).toEqual([]); // 큐에 넣지 않았다
+      expect(((await planOf(r!.planId!)).plan as { variants: Variants }).variants).toMatchObject({ state: 'limit' });
+      expect((await planOf(r!.planId!)).status).toBe('ready'); // 계획 A는 멀쩡하다
       asBricklink(); const seen = mimic();
-      const v = await runJob(id);
-      expect(v).toMatchObject({ state: 'limit' }); expect(v.result).toBeUndefined();
-      expect(seen).toEqual({ lots: 0, shipping: 0, weights: 0 });
-      expect((await planOf(id)).progress).toBeNull();
+      await job.runSellerPlans(r!.planId!); // 어쩌다 작업이 와도 이 파일은 한도를 다시 세지 않는다 (풀이는 정상)
+      expect(seen.lots).toBeGreaterThan(0);
     } finally { await resetLimits(`seller-plans:${me}`); }
+  });
+
+  it('the same plan never has two seller jobs queued (a queued or running one makes the second enqueue a no-op)', async () => {
+    process.env.SELLER_PLANS = '1';
+    const id = await mk();
+    expect((await sellerJobs(id)).filter((j) => j.status === 'queued')).toHaveLength(1);
+    expect(await run.queueSellerPlans(id, me)).toBe('pending');
+    await run.runPlan(id); // 같은 계획을 다시 만들어도 (워커 재시도) 두 번째가 들어가지 않는다
+    expect((await sellerJobs(id)).filter((j) => ['queued', 'running'].includes(j.status))).toHaveLength(1);
+    await db.update(t.jobs).set({ status: 'running' }).where(o.sql`${t.jobs.payload}->>'planId' = ${id}`);
+    expect(await run.queueSellerPlans(id, me)).toBe('pending');
+    await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${id}`);
+    expect(await run.queueSellerPlans(id, me)).toBe('queued'); // 끝난 뒤에는 다시 넣을 수 있다
+  });
+
+  it('a seller quote with negative or broken numbers is never trusted: quote becomes unknown → estimated shipping, never a negative cost', async () => {
+    const id = await mk();
+    asBricklink(); mimic({ negQuote: true });
+    const v = await runJob(id);
+    expect(v.state).toBe('ready');
+    const raw = ((await planOf(id)).market as { sellers: SellersRaw }).sellers;
+    const quotes = raw.sellers.flatMap((s) => Object.values(s.ships)).flatMap((x) => (x?.quote ? [x.quote] : []));
+    expect(quotes.length).toBeGreaterThan(0);
+    expect(quotes.every((q) => q.kind === 'unknown' && q.base === null && q.per100g === null)).toBe(true); // bricklink.ts에서 걸러진다
+    for (const p of Object.values(v.result!)) { expect(p.landed.ship).toBeGreaterThan(0); for (const s of p.perSeller) { expect(s.ship).toBeGreaterThanOrEqual(0); expect(s.shipBasis).toBe('estimated'); } }
+  });
+
+  it('verification: sellers used by the result are asked for the destination and the ones that do not ship are dropped and re-solved (per destination, stored in the ships map)', async () => {
+    const id = await mk();
+    // 확인 단계가 없으면(rounds 0, 후보 2곳만 조회): KR 계획 A가 한국으로 안 보내는 판매자를 쓴다 — 고쳐야 할 문제
+    const before = await runJob(id, { limits: { shipVerifyRounds: 0, maxShipQuotes: 2 } });
+    expect(before.result!.cheapest.perSeller.map((x) => x.seller)).toContain('au_outback_bricks');
+    expect(before.coverage!.shipsUnchecked).toBeGreaterThan(0);
+    // 확인 단계: 쓰인 판매자의 KR 조건을 물어 au_outback_bricks를 빼고 다시 푼다
+    const v = await runJob(id, { limits: { maxShipQuotes: 2 } });
+    for (const p of Object.values(v.result!)) expect(p.perSeller.map((x) => x.seller)).not.toContain('au_outback_bricks'); // KR로 안 보내는 판매자는 KR 계획에 없다
+    const raw = ((await planOf(id)).market as { sellers: SellersRaw }).sellers;
+    const by = new Map(raw.sellers.map((x) => [x.seller, x] as const));
+    expect(by.get('au_outback_bricks')!.ships.KR).toMatchObject({ shipsTo: false });
+    for (const p of Object.values(v.result!)) for (const x of p.perSeller) if (x.seller !== 'hk_harbor_bricks') expect(by.get(x.seller)!.ships.KR, x.seller).toMatchObject({ shipsTo: true });
+    // 조회에 실패한 판매자(hk)는 추정으로 남고 "확인 못 함"으로 센다 (null = 물었는데 못 읽었다)
+    expect(by.get('hk_harbor_bricks')!.ships.KR).toBeNull();
+    expect(v.coverage!.shipsUnchecked).toBe(1);
+    expect(Object.values(v.result!).flatMap((p) => p.perSeller).filter((x) => x.seller === 'hk_harbor_bricks').every((x) => x.shipBasis === 'estimated')).toBe(true);
+    // 원자료는 배송지 독립: US 조건은 US 확인에서 따로 채워진다 (같은 raw 안의 ships.US)
+    const us = logic.solveFromRaw(((await planOf(id)).market as { sellers: SellersRaw }).sellers, logic.groupsOfPlan((await planOf(id)).plan as never).map((g) => g.group), 'US');
+    for (const x of us.cheapest.perSeller) if (x.seller !== 'hk_harbor_bricks') expect(by.get(x.seller)!.ships.US, x.seller).not.toBeUndefined();
+    // B와 C가 같은 계획일 때 표시한다 (여기서는 둘 다 hk 하나)
+    expect(v.balancedSameAsFewest).toBe(true);
+  });
+
+  it('verification respects the call budget and the round limit: what could not be asked stays unchecked, nothing throws', async () => {
+    const id = await mk();
+    const v = await runJob(id, { limits: { maxShipQuotes: 0, shipVerifyRounds: 1, finalShipQuotes: 2 } });
+    expect(v.state).toBeDefined(); expect(v.coverage!.shipsUnchecked).toBeGreaterThan(0); // 한 번에 2곳만 확인, 1회만 반복
+    expect(v.result).toBeDefined();
   });
 
   it('daily call budget: stops asking when it runs out, counts what it asked, and the plan is partial', async () => {

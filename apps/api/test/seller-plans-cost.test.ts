@@ -146,6 +146,37 @@ describe('shipping — estimate table, seller formula quote, estimated flag', ()
     expect(shipOf(order({ parts: D(10), weightG: 0, terms: formula() }), ctx)).toEqual({ amount: D(5), basis: 'actual' });
     expect(shipOf(order({ parts: D(10), weightG: 1000, terms: formula() }), ctx).basis).toBe('actual'); // maxG와 같으면 된다
   });
+  it('a formula quote with a negative or broken number is never used: estimated, so a negative shipping cost cannot favour the seller', () => {
+    for (const extra of [{ base: -50 }, { per100g: -5 }, { maxG: -1 }, { base: Infinity }, { per100g: NaN }]) {
+      const r = shipOf(order({ parts: D(10), weightG: 100, terms: formula(extra) }), ctx);
+      expect(r.basis, JSON.stringify(extra)).toBe('estimated'); expect(r.amount).toBeGreaterThan(0);
+    }
+    expect(shipOf(order({ parts: D(10), weightG: -5, terms: formula() }), ctx).basis).toBe('estimated'); // 음수 무게도
+  });
+  it('UK is GB: the mimic server\'s code is normalised everywhere the country matters (route table, tax, fee currency)', () => {
+    expect(estimateShip('UK', 'US', usd, COST_CONFIG, 300)).toBe(estimateShip('GB', 'US', usd, COST_CONFIG, 300));
+    expect(taxOf([{ countryCode: 'UK', parts: D(100), ship: 0 }], 'US', usd)[0]).toBe(D(10));
+    expect(paymentFee(D(100), 0, { base: 'GBP', rates: { USD: 0.8 } }, COST_CONFIG, 'UK')).toBe(0);
+  });
+  it('a country without a route uses its region\'s representative route (FR → DE, TW → HK) and says fallback; unknown regions use the fixed fallback', () => {
+    const fr = shipOf(order({ parts: D(10), countryCode: 'FR', weightG: 300 }), { ...ctx, dest: 'US' });
+    expect(fr).toEqual({ amount: D(24.55), basis: 'estimated', route: 'fallback' }); // DE>US 정액
+    const tw = shipOf(order({ parts: D(10), countryCode: 'TW', weightG: 300 }), ctx); // HK>KR
+    expect(tw).toEqual({ amount: D(3.45 + 0.554 * 3), basis: 'estimated', route: 'fallback' });
+    expect(shipOf(order({ parts: D(10), countryCode: 'ZZ', weightG: 300 }), ctx)).toEqual({ amount: D(COST_CONFIG.shipEstimate.fallbackUsd), basis: 'estimated', route: 'fallback' });
+    expect(Object.values(COST_CONFIG.shipEstimate.regionRep).every((rep) => ['DE', 'DK', 'GB', 'CZ', 'HU', 'FI', 'HK', 'AU', 'MX'].includes(rep))).toBe(true);
+  });
+  it('unknown part weights: known weights + unknown pieces x default piece weight + packaging (not a flat 1 kg)', () => {
+    const e = COST_CONFIG.shipEstimate;
+    // JP>KR: 8.81 + 0.406 x g/100. 100 unknown pieces x 1.5 g + 50 g packaging = 200 g
+    expect(shipOf(order({ parts: D(10), weightG: null, knownG: 0, unknownPieces: 100 }), ctx).amount).toBe(D(8.81 + 0.406 * ((100 * e.defaultPieceG + e.packagingG) / 100)));
+    // 아는 무게 70 g + 모르는 20개 x 1.5 = 100 g + 포장 50 g
+    expect(shipOf(order({ parts: D(10), weightG: null, knownG: 70, unknownPieces: 20 }), ctx).amount).toBe(D(8.81 + 0.406 * 1.5));
+    // 모두 아는 부품: 실제 무게 + 포장
+    expect(shipOf(order({ parts: D(10), weightG: 100, knownG: 100, unknownPieces: 0 }), ctx).amount).toBe(D(8.81 + 0.406 * 1.5));
+    // 개수 정보가 없는 옛 입력은 기본 소포 무게
+    expect(shipOf(order({ parts: D(10), weightG: null }), ctx).amount).toBe(D(8.81 + 0.406 * 10));
+  });
   it('formula quote in another currency is converted', () => {
     expect(shipOf(order({ parts: D(10), weightG: 100, terms: formula({ currency: 'EUR' }) }), ctx).amount).toBe(D((5 + 2) * 1.1));
   });

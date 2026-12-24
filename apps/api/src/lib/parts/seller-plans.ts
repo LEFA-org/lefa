@@ -55,6 +55,8 @@ export type SellerOrder = {
   seller: string; countryCode: string; parts: Micro;
   /** 이 주문의 총 무게(g). 무게를 모르는 부품이 섞이면 null */
   weightG: number | null;
+  /** 무게를 아는 부품들의 무게 합(g)과 무게를 모르는 부품의 개수 — 추정 배송이 "개당 기본 무게 × 개수"로 무게를 어림한다. 없으면(옛 입력) weightG만 본다 */
+  knownG?: number; unknownPieces?: number;
   terms: SellerTerms | null;
 };
 export type SellerCost = {
@@ -163,11 +165,11 @@ export function solve(input: SolveInput): SolveResult {
 
   // ── 한 판매자 집합 S의 채우기 + 판매자별 집계 (재사용 버퍼) ──
   const parts = new Float64Array(NS), usage = new Float64Array(NS), wt = new Float64Array(NS);
-  const wUnk = new Uint8Array(NS), lines = new Int32Array(NS), lastG = new Int32Array(NS);
-  const reset = () => { parts.fill(0); usage.fill(0); wt.fill(0); wUnk.fill(0); lines.fill(0); lastG.fill(-1); };
+  const wUnk = new Uint8Array(NS), unkP = new Float64Array(NS), lines = new Int32Array(NS), lastG = new Int32Array(NS);
+  const reset = () => { parts.fill(0); usage.fill(0); wt.fill(0); wUnk.fill(0); unkP.fill(0); lines.fill(0); lastG.fill(-1); };
   const acc = (g: number, l: number, s: number, t: number) => {
     parts[s]! += t * lUnit[l]!; usage[s]! += t;
-    if (gW[g]! < 0) wUnk[s] = 1; else wt[s]! += t * gW[g]!;
+    if (gW[g]! < 0) { wUnk[s] = 1; unkP[s]! += t; } else wt[s]! += t * gW[g]!;
     if (lastG[s]! !== g) { lastG[s] = g; lines[s]!++; }
   };
   /** S의 lot을 단가순으로 채운다. 못 채우면 false. out이 있으면 lot별 수량을 적는다 */
@@ -204,7 +206,7 @@ export function solve(input: SolveInput): SolveResult {
     for (let s = 0; s < NS; s++) {
       if (usage[s]! > 0) orders.push({
         seller: sellerIds[s]!, countryCode: country[s]!, parts: Math.round(parts[s]!),
-        weightG: wUnk[s]! ? null : wt[s]!, terms: input.sellers.get(sellerIds[s]!) ?? null,
+        weightG: wUnk[s]! ? null : wt[s]!, knownG: wt[s]!, unknownPieces: unkP[s]!, terms: input.sellers.get(sellerIds[s]!) ?? null,
       });
     }
     const per = cost.evaluate(orders);
@@ -428,7 +430,23 @@ export function solve(input: SolveInput): SolveResult {
     return left <= 0;
   };
 
-  const sC = localSearch(startOf());
+  // 시작점을 여럿 두고(가장 싼 쪽 · A의 판매자 전부 · B · A를 역삭제한 것) 각각 지역 탐색해 가장 싼 결과를 쓴다. 한 곳에서만 시작하면 "판매자를 늘려 부품값을 아끼는" 쪽을 놓친다 (부품값이 큰 장바구니)
+  const sC = (() => {
+    const starts: Uint8Array[] = [];
+    const seen = new Set<string>();
+    for (const m of [startOf(), Uint8Array.from(usedA), Uint8Array.from(setB0), prune(Uint8Array.from(usedA))]) {
+      const k = m.join('');
+      if (seen.has(k) || count(m) === 0) continue;
+      seen.add(k); starts.push(m);
+    }
+    if (!starts.length) return new Uint8Array(NS);
+    let best: Uint8Array | null = null, bestT = Infinity;
+    for (const st of starts) {
+      const r = localSearch(st); const t = totalOf(r);
+      if (t < bestT) { bestT = t; best = r; }
+    }
+    return best ?? starts[0]!;
+  })();
   const takenC = new Float64Array(L);
   fill(sC, takenC);
   cliffRepair(takenC);

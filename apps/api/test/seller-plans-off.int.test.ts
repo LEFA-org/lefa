@@ -21,7 +21,7 @@ describe.skipIf(!url)('seller-aware plans — production (official BrickLink add
     mkdirSync(join(process.env.STORAGE_DIR, 'catalog'), { recursive: true });
     writeFileSync(join(process.env.STORAGE_DIR, 'catalog/ldraw.json'), JSON.stringify({ builtAt: '', colors: { 4: ['Red', '#FF0000'] }, parts: { '3001': ['Brick 2 x 4', '3001', null] } }));
     Object.assign(process.env, { BRICKLINK_CONSUMER_KEY: 'k', BRICKLINK_CONSUMER_SECRET: 's', BRICKLINK_TOKEN: 't', BRICKLINK_TOKEN_SECRET: 'ts', SELLER_PLANS: '1' });
-    delete process.env.MARKET_PROVIDER;
+    process.env.MARKET_PROVIDER = 'bricklink'; // 운영 경로 흉내: 키가 있으면 bricklink (.env의 값과 무관하게 명시)
     o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db'));
     plans = await import('../src/actions/plans'); run = await import('../src/lib/parts/plan'); job = await import('../src/lib/parts/seller-plans-job'); bl = await import('../src/lib/bricklink'); storeLink = await import('../src/lib/parts/store-link');
     // 모든 BrickLink 호출은 "없다"고 답한다 (계획은 값만 빈 채로 만들어진다)
@@ -49,5 +49,18 @@ describe.skipIf(!url)('seller-aware plans — production (official BrickLink add
     expect((after!.plan as { variants?: { state: string } }).variants).toMatchObject({ v: 1, state: 'off' });
     expect(asked).toBe(0);
     expect(after!.status).toBe('ready');
+  });
+
+  it('flag on in production: the screen response has no sellerPlans key at all (not even an "off" view), and the summary is null', async () => {
+    const r = await plans.startPlan(listId, undefined, 'KRW'); await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${r!.planId!}`);
+    await run.runPlan(r!.planId!);
+    // 저장본에 off 상태가 남아 있어도
+    await job.runSellerPlans(r!.planId!);
+    const { load } = await import('../src/loaders/wanted-plan');
+    const d = await load({ params: { id: listId }, sp: {}, url: new URL('http://lefa.local/') }) as Record<string, unknown>;
+    expect(Object.keys(d)).not.toContain('sellerPlans');
+    const { planView } = await import('../src/lib/parts/plan-view'); const { sellerPlansView, sellerPlansSummary } = await import('../src/lib/parts/seller-plans-view');
+    const { row, plan } = await planView(listId, viewer.id);
+    expect(await sellerPlansView(row, plan)).toBeNull(); expect(await sellerPlansSummary(row, plan, listId)).toBeNull();
   });
 });

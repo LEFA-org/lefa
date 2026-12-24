@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SellerLot as ApiLot, SellerShipInfo } from '../src/lib/bricklink';
 import { FAKE_SELLERS, fakeSellerLots, fakeShipInfo, fakeWeightG } from '../src/lib/parts/seller-plans-fake';
-import { destOf, groupLots, solveFromRaw, type SellersRaw, groupsOfPlan, lotsFromApi, pickGroups, rankSellers, solverFx, termsOf } from '../src/lib/parts/seller-plans-job.logic';
+import { balancedSameAsFewest, destOf, groupLots, solveFromRaw, type SellersRaw, groupsOfPlan, lotsFromApi, pickGroups, rankSellers, solverFx, termsOf } from '../src/lib/parts/seller-plans-job.logic';
 import { sellerPlansEnabled } from '../src/lib/parts/seller-plans-config';
 import { makeCostModel } from '../src/lib/parts/seller-plans-cost';
 import { solve } from '../src/lib/parts/seller-plans';
@@ -147,5 +147,27 @@ describe('part weights in the raw data', () => {
     expect(fakeWeightG('3001')).toBe(fakeWeightG('3001'));
     const all = Array.from({ length: 200 }, (_, i) => fakeWeightG(`p${i}`));
     expect(all.some((w) => w === null)).toBe(true); expect(all.filter((w) => w !== null).every((w) => w! > 0)).toBe(true);
+  });
+});
+
+describe('termsOf — quote numbers are validated', () => {
+  const info = (q: Record<string, unknown>) => ({ seller: 's', shipsTo: true, closed: false, minBuy: null, fetchedAt: null, quote: { kind: 'formula', base: 5, per100g: 2, maxG: 1000, freeOver: null, currency: 'USD', confidence: 1, ...q } }) as unknown as SellerShipInfo;
+  it('a sane quote is kept', () => expect(termsOf('s', 'DE', info({})).quote).toMatchObject({ kind: 'formula', base: 5, per100g: 2, maxG: 1000 }));
+  it.each([['base', -1], ['per100g', -0.5], ['maxG', -10], ['freeOver', -3], ['base', Infinity], ['per100g', NaN]])('%s = %s → the whole quote is dropped (estimate)', (k, v) => {
+    expect(termsOf('s', 'DE', info({ [k as string]: v })).quote).toBeUndefined();
+  });
+  it('zero is allowed (a free-shipping formula)', () => expect(termsOf('s', 'DE', info({ base: 0, per100g: 0 })).quote).toMatchObject({ base: 0, per100g: 0 }));
+});
+
+describe('country codes and same-plan flag', () => {
+  it('lotsFromApi maps the mimic server\'s UK to GB (and leaves other codes alone)', () => {
+    const rows = [{ seller: 'a1', store: 'a1', countryCode: 'UK', country: 'United Kingdom', unit: 1, qty: 1, lot: 1, feedback: null }, { seller: 'b1', store: 'b1', countryCode: 'DE', country: 'Germany', unit: 1, qty: 1, lot: 2, feedback: null }] as unknown as ApiLot[];
+    expect(lotsFromApi(rows, 'N').map((l) => l.countryCode)).toEqual(['GB', 'DE']);
+  });
+  const res = (b: [string[], number], f: [string[], number]) => ({ balanced: { perSeller: b[0].map((seller) => ({ seller })), landed: { total: b[1] } }, fewest: { perSeller: f[0].map((seller) => ({ seller })), landed: { total: f[1] } } }) as never;
+  it('balancedSameAsFewest: same sellers and total only', () => {
+    expect(balancedSameAsFewest(res([['b', 'a'], 10], [['a', 'b'], 10]))).toBe(true);
+    expect(balancedSameAsFewest(res([['a'], 10], [['a'], 11]))).toBe(false);
+    expect(balancedSameAsFewest(res([['a', 'c'], 10], [['a', 'b'], 10]))).toBe(false);
   });
 });

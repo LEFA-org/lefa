@@ -16,6 +16,8 @@ export type CostConfig = {
     /** 결제액 × 이 비율(부품 + 채움 + 배송). 판매자 통화와 구매자 결제 통화가 다를 때만. BrickLink가 구매자에게 받는 수수료는 없다(verified, https://www.bricklink.com/help.asp?helpID=38).
      *  3%는 카드 해외결제 약 1.2~1.3%(partial)와 PayPal 환전 3~4%(partial)의 중간 가정(assumption) */
     rate: number;
+    /** rate가 어떤 값인가: 'assumption' = 가정(위 설명), 'verified' = 확인된 값. 화면은 assumption이면 "가정"으로 표시한다 */
+    basis: 'assumption' | 'verified';
     /** 주문(판매자)마다 붙는 고정액, USD. 구매자 쪽 고정 수수료는 찾지 못했다(0) */
     fixedPerOrderUsd: number;
     /** true면 판매자 통화 = 결제(계획) 통화인 주문은 수수료 0. 판매자의 통화는 알 수 없어 판매자 국가의 통용 통화로 어림한다(assumption) */
@@ -27,8 +29,14 @@ export type CostConfig = {
   shipEstimate: {
     /** 'FROM>TO' → 경로. 27개: verified 5 · partial 2 · unverified 20 (원문 우체국 요금표를 열지 못한 경로는 다른 경로 값을 빌렸다 — 30~50% 높을 수 있어 "대략"으로만 쓴다) */
     routes: Record<string, ShipRoute>;
-    /** 이 부품 무게를 모를 때 추정에 쓰는 소포 무게(g). 표의 1 kg 지점 (assumption) */
+    /** 주문의 부품 개수를 모르는 옛 입력에서 무게를 모를 때 쓰는 소포 무게(g). 표의 1 kg 지점 (assumption) */
     defaultWeightG: number;
+    /** 무게를 모르는 부품의 개당 기본 무게(g) — 레고 부품은 대부분 1~3 g (TBD · unverified). 무게를 아는 부품은 실제 무게를 쓴다 */
+    defaultPieceG: number;
+    /** 포장 기본 무게(g)를 추정 소포마다 더한다 (TBD · unverified) */
+    packagingG: number;
+    /** 경로표에 없는 판매자 국가의 대표 경로(지역 매핑): 판매자 국가 → 표에 있는 국가. 이 매핑을 쓰면 shipRoute는 'fallback' (unverified — 같은 지역이면 요금이 비슷하다는 가정) */
+    regionRep: Record<string, string>;
     /** 경로가 없거나 무게가 maxG를 넘을 때(문서: 이 경로 값을 쓰지 말고 폴백), USD. 옛 어림값 그대로 — unverified */
     fallbackUsd: number;
   };
@@ -50,6 +58,7 @@ export type CostConfig = {
       /** 소액 면세(de minimis) 중단이라 문턱이 없다: 우편 2026-07-24 · 그 밖 2026-06-24 시행(Federal Register 2026-12669 · 12670, verified). 쪼개도 세금이 줄지 않는다.
        *  판매자 국가 → 추가 관세율(Section 301 강제노동 수입금지 조치, 2026-07-24~, USTR · EY · Global Trade Alert, verified — 12월 현재 변경은 "찾지 못함").
        *  판매자 국가를 원산지 대용으로 쓰는 것은 근거가 약하다(독일 판매자가 중국산을 팔면 12.5%) — 그래서 결과의 taxNote는 'estimated_origin'(추정 · 판매자 국가 기준). 목록에 없는 나라는 tax = null("세금 미포함").
+       *  과세표준에 배송비(운임)를 넣는 것은 (unverified: 운임 포함 여부) — 코드는 (물품 + 운임)에 곱한다.
        *  CA · MX는 USMCA 요건 물품 면제가 있으나 개인 중고 부품은 증빙이 어려워 적용 안 한다(unverified). CN은 기존 Section 301 완구 +0~7.5%가 겹칠 수 있으나 원문 미확인이라 더하지 않는다(unverified) */
       originRate: Record<string, number>;
       /** 품목 기본세율(HTS 9503.00 MFN Free 0%). USITC 원문 확인 실패 — unverified. 완구 면제(Annex II)도 확인 못 해 적용된다고 가정(unverified) */
@@ -63,7 +72,7 @@ export type CostConfig = {
 export const COST_CONFIG: CostConfig = {
   parcelModel: 'perSeller',
   paymentFee: {
-    rate: 0.03, fixedPerOrderUsd: 0, onlyWhenCurrencyDiffers: true,
+    rate: 0.03, basis: 'assumption', fixedPerOrderUsd: 0, onlyWhenCurrencyDiffers: true,
     homeCurrency: { US: 'USD', DE: 'EUR', FR: 'EUR', NL: 'EUR', FI: 'EUR', GB: 'GBP', JP: 'JPY', KR: 'KRW', CA: 'CAD', AU: 'AUD', MX: 'MXN', CN: 'CNY', HK: 'HKD', TW: 'TWD', PL: 'PLN', CZ: 'CZK', HU: 'HUF', DK: 'DKK' },
   },
   shipEstimate: {
@@ -97,6 +106,14 @@ export const COST_CONFIG: CostConfig = {
       'HK>KR': { base: 3.45, per100g: 0.554, maxG: 2000, verified: 'unverified', basis: 'proxy = K-Packet KR>HK reverse' },
     },
     defaultWeightG: 1000,
+    defaultPieceG: 1.5,
+    packagingG: 50,
+    // EU · 유럽 → DE, 동아시아 · 동남아 → HK(JP는 표에 있다), 오세아니아 → AU, 북 · 중남미 → CA / MX (모두 unverified)
+    regionRep: {
+      FR: 'DE', NL: 'DE', PL: 'DE', AT: 'DE', BE: 'DE', ES: 'DE', IT: 'DE', SE: 'DK', NO: 'DK', IE: 'GB', PT: 'DE', GR: 'DE', SK: 'CZ', SI: 'DE', RO: 'HU', BG: 'HU', HR: 'HU', LT: 'DE', LV: 'DE', EE: 'FI', LU: 'DE', CH: 'DE', RS: 'HU', UA: 'DE', TR: 'DE',
+      TW: 'HK', SG: 'HK', TH: 'HK', MY: 'HK', PH: 'HK', ID: 'HK', VN: 'HK', IN: 'HK', MO: 'HK',
+      NZ: 'AU', BR: 'MX', AR: 'MX', CL: 'MX', CO: 'MX', PE: 'MX',
+    },
     fallbackUsd: 30,
   },
   tax: {

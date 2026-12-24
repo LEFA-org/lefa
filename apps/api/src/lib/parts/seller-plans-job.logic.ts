@@ -57,7 +57,7 @@ export function lotsFromApi(rows: ApiLot[], cond: 'N' | 'U'): SellerLot[] {
     const key = `${seller}:${l.lot ?? `i${i}${cond}`}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ key, seller, ...(l.lot ? { lot: l.lot } : {}), cond, unit: Math.round(l.unit * 1e6), qty: l.qty, countryCode: l.countryCode, feedback: l.feedback });
+    out.push({ key, seller, ...(l.lot ? { lot: l.lot } : {}), cond, unit: Math.round(l.unit * 1e6), qty: l.qty, countryCode: l.countryCode === 'UK' || l.countryCode?.toUpperCase() === 'UK' ? 'GB' : l.countryCode, feedback: l.feedback });
   });
   return out;
 }
@@ -87,7 +87,8 @@ export function termsOf(seller: string, country: string, info: SellerShipInfo | 
   if (!info) return { seller, country, shipsTo: null };
   const q = info.quote;
   // 공식(formula)인데 통화를 모르면 쓰지 않는다 — 추정으로
-  const usable = q && !(q.kind === 'formula' && !q.currency) ? q : null;
+  const ok = (v: number | null | undefined) => v == null || (Number.isFinite(v) && v >= 0); // 음수 · 비정상 값이 하나라도 있으면 견적 전체를 쓰지 않는다 (저장된 원자료가 옛 값이어도)
+  const usable = q && !(q.kind === 'formula' && !q.currency) && ok(q.base) && ok(q.per100g) && ok(q.maxG) && ok(q.freeOver) ? q : null;
   return {
     seller, country,
     shipsTo: info.closed ? false : info.shipsTo,
@@ -133,4 +134,10 @@ export function solveFromRaw(raw: SellersRaw, groups: readonly Group[], dest: st
   const terms = new Map(raw.sellers.map((s) => [s.seller, termsOf(s.seller, s.country, (d ? s.ships[d] : null) ?? null)] as const));
   const withWeight = groups.map((g) => (g.weightG == null && raw.weights?.[g.itemId] != null ? { ...g, weightG: raw.weights[g.itemId] } : g));
   return solve({ groups: withWeight, lots, sellers: terms, cost: makeCostModel({ dest: d, fx: solverFx(raw.currency, raw.usdRates) }) });
+}
+
+/** 균형(C)이 판매자 최소(B)와 같은 계획인가: 판매자 집합 · 총액이 같다 (화면이 "같은 계획"으로 합쳐 보여 줄 수 있게) */
+export function balancedSameAsFewest(r: Pick<SolveResult, 'fewest' | 'balanced'>): boolean {
+  const ids = (p: SolveResult['balanced']) => p.perSeller.map((s) => s.seller).sort().join('|');
+  return ids(r.balanced) === ids(r.fewest) && r.balanced.landed.total === r.fewest.landed.total;
 }

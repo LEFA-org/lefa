@@ -66,6 +66,7 @@ describe.skipIf(!url)('seller-aware plans (screen contract)', () => {
   beforeEach(async () => {
     view ??= await import('../src/lib/parts/seller-plans-view'); edits ??= await import('../src/actions/plan-edits');
     view.clearSellerPlansViewCache();
+    await (await import('../src/lib/limits')).resetLimits('seller-plans:');
     await db.delete(t.wantedSubstitutions).where(o.eq(t.wantedSubstitutions.listId, listId));
   });
 
@@ -188,6 +189,44 @@ describe.skipIf(!url)('seller-aware plans (screen contract)', () => {
       expect(await edits.setSubstitution(listId, pick!.part, pick!.color, pick!.hidden, null)).toEqual({ ok: true });
       expect((await load()).sellerPlans).toEqual(before);
     } finally { listId = keep; }
+  });
+
+  it('a stored running state with no queued or running job reads as failed (it never spins forever); with a live job it stays running', async () => {
+    const id = await mk();
+    await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${id}`);
+    await db.update(t.wantedPlans).set({ plan: o.sql`jsonb_set(plan, '{variants}', '{"v":1,"state":"running","dest":"KR","currency":"KRW"}'::jsonb)` }).where(o.eq(t.wantedPlans.id, id));
+    process.env.SELLER_PLANS = '1';
+    expect((await load()).sellerPlans).toMatchObject({ state: 'failed', plans: [] });
+    await db.insert(t.jobs).values({ kind: 'wanted_optimize_sellers', payload: { planId: id }, status: 'running' });
+    expect((await load()).sellerPlans).toMatchObject({ state: 'running' });
+    await db.update(t.jobs).set({ status: 'done' }).where(o.sql`${t.jobs.payload}->>'planId' = ${id}`);
+  });
+
+  it('shipsKnown / shipsUnchecked: sellers whose shipping lookup failed are marked unchecked on their rows; destination other has none known; balancedSameAsFewest is in the view and the summary', async () => {
+    const id = await mk(); await runJob(id);
+    const sp = (await load()).sellerPlans!;
+    const rows = Object.values(sp.rows).flat();
+    expect(rows.filter((r) => !r.shipsKnown).every((r) => r.seller === 'hk_harbor_bricks')).toBe(true); // 이 가짜 판매자만 조회가 실패한다
+    const unchecked = new Set(rows.filter((r) => !r.shipsKnown).map((r) => r.seller));
+    expect(sp.coverage.shipsUnchecked.sellers).toBe(unchecked.size); expect(rows.some((r) => r.shipsKnown)).toBe(true);
+    const other = (await load('&dest=other')).sellerPlans!;
+    expect(Object.values(other.rows).flat().every((r) => !r.shipsKnown)).toBe(true);
+    expect(typeof sp.balancedSameAsFewest).toBe('boolean');
+    const same = JSON.stringify(sp.rows.balanced!.map((r) => r.seller).sort()) === JSON.stringify(sp.rows.fewest!.map((r) => r.seller).sort()) && sp.plans[2]!.total === sp.plans[1]!.total;
+    expect(sp.balancedSameAsFewest).toBe(same);
+    const { planView } = await import('../src/lib/parts/plan-view');
+    const { row, plan } = await planView(listId, me);
+    expect((await view.sellerPlansSummary(row, plan, listId))!.balancedSameAsFewest).toBe(same);
+  });
+
+  it('the new card and view fields: taxBasis / feeEstimated on every card, KR thresholds from the config', async () => {
+    const id = await mk(); await runJob(id);
+    const kr = (await load()).sellerPlans!; const us = (await load('&dest=US')).sellerPlans!; const other = (await load('&dest=other')).sellerPlans!;
+    expect(kr.taxThresholds).toEqual({ KR: { usd: 150, usOriginUsd: 200 } });
+    for (const c of kr.plans) { expect(c.taxBasis).toBe(c.taxNote ?? 'none'); expect(c.feeEstimated).toBe(c.fee > 0); }
+    expect(kr.plans.every((c) => c.taxBasis === 'estimated')).toBe(true);
+    expect(us.plans.every((c) => c.taxBasis === 'estimated_origin')).toBe(true);
+    expect(other.plans.every((c) => c.taxBasis === 'not_included')).toBe(true);
   });
 
   it('limit and failed states carry no cards but a state the screen can explain', async () => {

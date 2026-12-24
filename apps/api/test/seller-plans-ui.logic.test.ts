@@ -8,12 +8,12 @@ import { breakdownOf, cardsOf, compareOf, destParam, hasGap, hasResult, isBusy, 
 import { planSellers as ko } from '../../web/src/i18n/ko/plan-sellers';
 import { planSellers as ja } from '../../web/src/i18n/ja/plan-sellers';
 
-const card = (id: SellerPlanCard['id'], o: Partial<SellerPlanCard> = {}): SellerPlanCard => ({ id, recommended: id === 'balanced', sellers: 3, parcels: 3, parts: 100, fill: 0, ship: 10, fee: 3, tax: 0, total: 113, shipEstimated: 0, taxNote: null, short: { lines: 0, pieces: 0 }, ...o });
+const card = (id: SellerPlanCard['id'], o: Partial<SellerPlanCard> = {}): SellerPlanCard => ({ id, recommended: id === 'balanced', sellers: 3, parcels: 3, parts: 100, fill: 0, ship: 10, fee: 3, tax: 0, total: 113, shipEstimated: 0, taxNote: null, taxBasis: 'none', feeEstimated: false, short: { lines: 0, pieces: 0 }, ...o });
 const lot = (o: Partial<SellerPlanLot> = {}): SellerPlanLot => ({ group: '3001:5:N', itemId: '3001', blColor: 5, cond: 'N', qty: 4, unit: 2, lot: 123, href: 'https://store.bricklink.com/s?itemID=123', ...o });
-const row = (seller: string, lots: SellerPlanLot[], o: Partial<SellerPlanRow> = {}): SellerPlanRow => ({ seller, country: 'DE', parts: 10, fill: 0, ship: 5, shipBasis: 'actual', shipRoute: null, fee: 1, tax: 0, total: 16, lines: lots.length, pieces: 0, href: `https://store.bricklink.com/${seller}`, lots, ...o });
+const row = (seller: string, lots: SellerPlanLot[], o: Partial<SellerPlanRow> = {}): SellerPlanRow => ({ seller, country: 'DE', parts: 10, fill: 0, ship: 5, shipBasis: 'actual', shipRoute: null, fee: 1, tax: 0, total: 16, lines: lots.length, pieces: 0, shipsKnown: true, href: `https://store.bricklink.com/${seller}`, lots, ...o });
 const view = (o: Partial<SellerPlansView> = {}): SellerPlansView => ({
   state: 'ready', dest: 'KR', destDefault: 'KR', destinations: ['KR', 'US', 'other'], currency: 'KRW', checkedAt: null, progress: null,
-  coverage: { groups: 2, of: 2, unreached: { groups: 0, parts: 0 }, shipsExcluded: { sellers: 0, lots: 0 } }, weights: null, recommended: 'balanced',
+  coverage: { groups: 2, of: 2, unreached: { groups: 0, parts: 0 }, shipsExcluded: { sellers: 0, lots: 0 }, shipsUnchecked: { sellers: 0 } }, balancedSameAsFewest: false, weights: null, recommended: 'balanced', taxThresholds: { KR: { usd: 150, usOriginUsd: 200 } },
   plans: [card('cheapest', { total: 130 }), card('fewest', { total: 150 }), card('balanced', { total: 113 })], rows: {}, ...o,
 });
 const plan = { lines: [
