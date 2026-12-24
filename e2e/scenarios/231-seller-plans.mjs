@@ -8,6 +8,9 @@ import { num, overflowX, planForWork, settle, xmlItems, xmlQty } from '../lib-pl
 
 const IDS = ['cheapest', 'balanced', 'fewest'];
 
+// 계산 근거 상자(접힘이 기본): 펼쳐 설명 문구를 본다
+const openBasis = async (page) => { const tr = page.getByTestId('sp-basis-box').locator('.ult-accordion__trigger'); if (await tr.getAttribute('aria-expanded') !== 'true') await tr.click(); await page.getByTestId('sp-ship-legend').evaluate((el) => new Promise((r) => { const t0 = Date.now(); const f = () => (!el.closest('[inert]') || Date.now() - t0 > 3000 ? r() : requestAnimationFrame(f)); f(); })); await page.waitForTimeout(250); };
+
 // 실제/추정 칩이 깨지지 않았는지: 아이콘 14px · 아이콘과 글자가 한 줄(세로 가운데) · 둘 사이 간격 · 칩 높이 고정 · 금액 숫자와 겹치지 않음
 const chipProblems = (page) => page.evaluate(() => {
   const out = []; const chips = [...document.querySelectorAll('.lf-ps__chip')].filter((c) => c.getClientRects().length);
@@ -68,7 +71,12 @@ export default {
     expect(JSON.stringify(order) === JSON.stringify(IDS), `the card order is ${order}`);
     const totals = {}; for (const id of IDS) { totals[id] = await totalOf(id); expect(totals[id] > 0, `${id} total is ${totals[id]}`); }
     expect(/Lowest parts price/.test(await card('cheapest').innerText()) && /Cheapest on parts alone\. Shipping may cost more\./.test(await card('cheapest').innerText()) && !/Lowest price/.test(await p.getByTestId('sp-cards').innerText()), `the cheapest card is named: ${(await card('cheapest').innerText()).slice(0, 120)}`);
-    expect(/Actual = .*Estimate = /.test(await p.getByTestId('sp-ship-legend').innerText()), 'the shipping legend does not explain Actual/Estimate');
+    // 안내 줄은 하나로 묶여 접혀 있다(기본 접힘, 한 줄 요약 + 44px 펼침 단추). 펼치면 항목별 설명이 나온다
+    { const tr = p.getByTestId('sp-basis-box').locator('.ult-accordion__trigger'); const tb = await tr.boundingBox();
+      expect(await tr.getAttribute('aria-expanded') === 'false' && tb && tb.height >= 43.5, `the basis box trigger: ${JSON.stringify(tb)} ${await tr.getAttribute('aria-expanded')}`);
+      expect(/Includes estimates/.test(await p.getByTestId('sp-basis-sum').innerText()) && await p.getByTestId('sp-ship-legend').evaluate((el) => !!el.closest('[inert]')), 'the collapsed box has no summary or already shows the details');
+      expect(await p.locator('.lf-ps__note').count() <= 2, 'too many grey note lines are always visible');
+      await openBasis(p); expect(await tr.getAttribute('aria-expanded') === 'true' && /Actual = .*Estimate = /.test(await p.getByTestId('sp-ship-legend').innerText()), 'the shipping legend does not explain Actual/Estimate'); }
     { const cp0 = await chipProblems(p); expect(!cp0.length, `chips: ${[...new Set(cp0)].join(' | ')}`); }
     expect(await p.getByTestId('sp-radio-balanced').isChecked(), 'the balanced plan is not selected first');
     expect(await p.getByTestId('sp-recommended').count() === 1 && await card('balanced').getByTestId('sp-recommended').count() === 1, 'the recommended tag is not only on the balanced card');
@@ -91,7 +99,7 @@ export default {
       if (num(taxTxt.split('\n').pop()) === 0 && hasChip) expect(/under the duty-free threshold/.test(bt), `${id}: zero tax has no reason: "${bt}"`);
     }
     const kr = { ...totals };
-    const note0 = await p.getByTestId('sp-tax-note').innerText().catch(() => '');
+    const note0 = await p.getByTestId('sp-tax-note').textContent().catch(() => '');
     expect(/Korea/.test(note0) && /estimate/i.test(note0), `the Korea tax note is not worded as an estimate: ${note0}`);
     await shot(p, 'cards');
 
@@ -138,11 +146,12 @@ export default {
     await dest.selectOption('US'); await p.waitForURL(/[?&]dest=US/);
     // 미국: 합계가 한국과 달라질 때까지(다시 계산) 기다린다. 세금 안내는 추정(원산지 어림 포함)이거나 미포함 상자 — 어느 쪽이든 세금을 단정하지 않는다
     await p.waitForFunction((k) => document.querySelector('[data-testid=sp-card-balanced] [data-testid=sp-card-total]')?.textContent !== k, await card('balanced').getByTestId('sp-card-total').textContent(), { timeout: 15000 });
-    expect(await p.getByTestId('sp-tax-note').count() + await p.getByTestId('sp-tax-none').count() >= 1 && !/no duty/.test(await p.getByTestId('sp-tax-note').innerText().catch(() => '')), 'the US view has no tax note (or still shows the Korea one)');
+    expect(await p.getByTestId('sp-tax-note').count() + await p.getByTestId('sp-tax-none').count() >= 1 && !/no duty/.test(await p.getByTestId('sp-tax-note').textContent().catch(() => '')), 'the US view has no tax note (or still shows the Korea one)');
     const us = {}; for (const id of IDS) us[id] = await totalOf(id);
     expect(IDS.some((id) => us[id] !== kr[id]), `US totals equal the Korea totals: ${JSON.stringify(us)}`);
     await dest.selectOption('other'); await p.waitForURL(/[?&]dest=other/);
     await p.getByTestId('sp-tax-none').waitFor({ timeout: 15000 });
+    expect(await p.getByTestId('sp-tax-none').isVisible(), 'the tax-not-included line is hidden (it must stay visible)');
     expect(await p.getByTestId('sp-card-tax-none').count() === 3, 'not all three cards say the tax is not included for another country');
     expect(await p.getByTestId('sp-tax-note').count() === 0, 'another country still shows a tax estimate note');
     await shot(p, 'other-country');
@@ -152,6 +161,12 @@ export default {
 
     // 6. 서랍: 아래 합계 옆 주 버튼이 BrickLink 구매 준비 서랍을 열고, 닫으면 초점이 돌아온다
     await p.getByTestId('sp-prepare').click(); const drawer = p.getByTestId('fewest-drawer'); await drawer.waitFor();
+    // 확인할 줄이 있으면 서랍 맨 위에 한 줄 + 버튼: 누르면 서랍이 닫히고 확인할 부품 줄로 간다 (옛 하단 바의 "확인할 N종 보기" 자리)
+    if (await drawer.getByTestId('fewest-review').count()) {
+      const go = drawer.getByTestId('fewest-review-go'); const gb = await go.boundingBox(); expect(gb && gb.height >= 43.5, `the review button is ${gb?.height}px tall`);
+      await go.click(); await drawer.waitFor({ state: 'detached' }); await p.getByTestId('plan-table').waitFor();
+      await p.getByTestId('sp-prepare').click(); await drawer.waitFor();
+    }
     await p.keyboard.press('Escape'); await drawer.waitFor({ state: 'detached' });
     expect(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')) === 'sp-prepare', 'focus did not return to the prepare button');
 
@@ -184,9 +199,10 @@ export default {
     expect(await p.locator('[data-testid^=sp-card-]:is([data-plan])').count() === 3, 'the cards were merged');
     expect(/Same plan as Fewest sellers\./.test(await card('balanced').innerText()) && /Same plan as Balanced\./.test(await card('fewest').innerText()) && await card('cheapest').getByTestId('sp-same-cheapest').count() === 0, 'the same-plan lines are wrong');
     for (const id of IDS) expect(await card(id).locator('.lf-ps__r').nth(2).locator('.lf-ps__chip').count() === 1, `${id}: the payment fee row has no Estimate chip`);
-    expect(/Payment fee: Estimate/.test(await p.getByTestId('sp-fee-legend').innerText()), 'no payment fee legend');
+    expect(/Payment fee: Estimate/.test(await p.getByTestId('sp-fee-legend').textContent()), 'no payment fee legend');
     expect(/Couldn’t confirm that 2 sellers ship to this destination/.test(await p.getByTestId('sp-ships-unchecked').innerText()), `unchecked line: ${await p.getByTestId('sp-ships-unchecked').innerText()}`);
     expect(await p.getByTestId('sp-ships-unknown').count() === 1 && /Couldn’t confirm this seller ships here/.test(await p.getByTestId('sp-ships-unknown').innerText()), 'the seller header has no unconfirmed-shipping line');
+    expect(await p.getByTestId('sp-ships-unchecked').isVisible(), 'the unconfirmed-shipping line is hidden'); // 접지 않고 항상 보인다
     expect(await p.getByTestId('seller-plans').locator('[role=alert]').count() === 0, 'a warning alert was used for unconfirmed shipping');
     { const cp1 = await chipProblems(p); expect(!cp1.length, `chips (fee estimate): ${[...new Set(cp1)].join(' | ')}`); }
     await shot(p, 'contract-fields'); await p.unroute('**/api/load/wanted-plan**');
@@ -212,7 +228,7 @@ export default {
       const q = await c.newPage();
       await q.route('**/api/load/wanted-plan**', async (route) => { const r = await route.fetch(); const j = JSON.parse(await r.text()); if (j.json?.data?.sellerPlans) dropFirst(j.json.data.sellerPlans); await route.fulfill({ response: r, body: JSON.stringify(j) }); });
       await q.goto(planUrl, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
-      await q.getByTestId('sp-ship-legend').waitFor(); await settle(q);
+      await openBasis(q); await settle(q);
       const cp = await chipProblems(q); if (cp.length) problems.push(`${theme}: chips: ${[...new Set(cp)].join(' | ')}`);
       const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze();
       for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
@@ -258,7 +274,7 @@ export default {
     expect(await m.getByTestId('sp-card-cheapest').locator('.lf-ps__rows').isVisible() && !(await m.getByTestId('sp-card-balanced').locator('.lf-ps__rows').isVisible()), 'the selected card did not expand on the phone');
     expect(num(await m.getByTestId('sp-bar-total').innerText()) === kr.cheapest, 'the phone bar total does not follow the selection');
     expect(await overflowX(m) <= 1, 'an expanded card scrolls the phone sideways');
-    expect(await m.getByTestId('sp-ship-legend').isVisible() && await overflowX(m) <= 1, 'the shipping legend is missing or scrolls the phone sideways');
+    expect(await m.getByTestId('sp-ship-legend').evaluate((el) => !!el.closest('[inert]')), 'the legend is open by default on the phone'); await openBasis(m); expect(await m.getByTestId('sp-ship-legend').isVisible() && await overflowX(m) <= 1, 'the shipping legend is missing or scrolls the phone sideways');
     const cpm = await chipProblems(m); expect(!cpm.length, `chips on the phone: ${[...new Set(cpm)].join(' | ')}`);
     const tiny = await m.evaluate(() => [...document.querySelectorAll('.lf-ps button, .lf-ps a, .lf-ps select, .lf-ps input[type=radio], .lf-ps summary')].filter((x) => x.getClientRects().length).map((x) => ({ x, r: x.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 43.5 || r.width < 43.5)).map(({ x, r }) => `${x.tagName}.${String(x.className).slice(0, 30)} ${Math.round(r.width)}×${Math.round(r.height)}`));
     expect(!tiny.length, `targets under 44px on the phone plan: ${[...new Set(tiny)].join(' | ')}`);

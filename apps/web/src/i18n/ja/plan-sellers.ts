@@ -91,4 +91,8 @@ export const planSellers: Catalog = {
   'Payment fee: Estimate = worked out with an assumed payment method.': '決済手数料の推定は、決済方法を仮定して計算した値です。',
   'Couldn’t confirm that {sellers} ship to this destination. Check at the store before you buy.': '{sellers}はこの配送先に送れるか確認できませんでした。購入前に店舗で確認してください。',
   'Couldn’t confirm this seller ships here': '配送可否を確認できませんでした',
+  'How these amounts are worked out': '計算の根拠',
+  'Includes estimates': '推定を含む',
+  '{kinds} need a check before you buy.': '購入前に確認が必要なパーツがあります({kinds})。',
+  'See the lines to check': '確認が必要なパーツを見る',
 };

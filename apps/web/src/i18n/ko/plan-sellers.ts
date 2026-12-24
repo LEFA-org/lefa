@@ -91,4 +91,8 @@ export const planSellers: Catalog = {
   'Payment fee: Estimate = worked out with an assumed payment method.': '결제 수수료의 추정은 결제 수단을 가정해서 계산한 값이에요.',
   'Couldn’t confirm that {sellers} ship to this destination. Check at the store before you buy.': '이 배송지로 보내는지 확인하지 못한 곳이 있어요 ({sellers}). 구매 전에 매장에서 확인해 주세요.',
   'Couldn’t confirm this seller ships here': '배송 가능 여부를 확인하지 못했어요',
+  'How these amounts are worked out': '계산 근거',
+  'Includes estimates': '추정 포함',
+  '{kinds} need a check before you buy.': '구매 전에 확인할 부품이 있어요 ({kinds}).',
+  'See the lines to check': '확인할 부품 보기',
 };

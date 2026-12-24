@@ -4,7 +4,7 @@ import { useNavigation } from 'react-router';
 import { planMoney, unitMoney } from '@/components/plan/format';
 import { useT, type T } from '@/lib/i18n';
 import { usePathname, useRouter } from '@/lib/navigation';
-import { Alert, Button, NativeSelect, Progress, Tag, useToast } from '@/ui';
+import { Accordion, AccordionItem, Alert, Button, NativeSelect, Progress, Tag, useToast } from '@/ui';
 import type { Plan } from '@api/lib/parts/optimize';
 import type { PlanId } from '@api/lib/parts/seller-plans';
 import type { SellerPlanCard, SellerPlanLot, SellerPlanRow, SellerPlansView } from '@api/lib/parts/seller-plans-view.logic';
@@ -196,6 +196,7 @@ export function SellerPlansBlock({ v, plan, currency, onPrepare, onAgain, againB
   const gap = result ? uncoveredOf(index, v.rows[sel] ?? []) : [];
   const uncoveredRef = useRef<HTMLHeadingElement>(null);
   const { toast } = useToast();
+  const estimates = cards.some((c) => c.shipEstimated > 0 || c.feeEstimated || c.taxBasis === 'estimated' || c.taxBasis === 'estimated_origin');
   const taxNote = result && card ? taxNoteText(t, v.dest, card.taxNote, v.taxThresholds) : null;
   const onDest = (value: string) => { if (value !== cur) router.push(`${path}?dest=${encodeURIComponent(value)}`, { scroll: false }); };
   const seeGap = () => { const el = uncoveredRef.current; el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); el?.focus({ preventScroll: true }); };
@@ -244,11 +245,15 @@ export function SellerPlansBlock({ v, plan, currency, onPrepare, onAgain, againB
         <div className="lf-ps__plans" role="radiogroup" aria-label={t('Compare 3 ways to buy')} data-testid="sp-cards">
           {cards.map((c) => <PlanCardView key={c.id} card={c} cards={cards} rec={v.recommended} selected={sel === c.id} onSelect={() => setSel(c.id)} fmt={fmt} ready name={planName(t, c.id)} why={planWhy(t, c.id)} same={v.balancedSameAsFewest && c.id === 'balanced' ? t('Same plan as Fewest sellers.') : v.balancedSameAsFewest && c.id === 'fewest' ? t('Same plan as Balanced.') : null} dest={v.dest} tt={t} />)}
         </div>
-        <p className="lf-ps__note" data-testid="sp-ship-legend"><Info size={16} aria-hidden />{t('Shipping: Actual = quoted by the seller. Estimate = the seller does not publish a rate, so Lefa calculated it from a reference table.')}</p>
-        {cards.some((c) => c.feeEstimated) && <p className="lf-ps__note" data-testid="sp-fee-legend"><Info size={16} aria-hidden />{t('Payment fee: Estimate = worked out with an assumed payment method.')}</p>}
         {v.coverage.shipsUnchecked.sellers > 0 && <p className="lf-ps__note" data-testid="sp-ships-unchecked"><Info size={16} aria-hidden />{t('Couldn’t confirm that {sellers} ship to this destination. Check at the store before you buy.', { sellers: t.plural(v.coverage.shipsUnchecked.sellers, 'seller') })}</p>}
-        {taxNote && <p className="lf-ps__note" data-testid="sp-tax-note"><Info size={16} aria-hidden />{taxNote}</p>}
-        {card.taxNote === 'not_included' && <Callout testid="sp-tax-none" title={t('Tax is not included for this country.')}>{t('Shipping and fees are worked out per seller. Check import tax before you pay.')}</Callout>}
+        {card.taxNote === 'not_included' && <p className="lf-ps__note" data-testid="sp-tax-none"><Info size={16} aria-hidden /><span><b>{t('Tax is not included for this country.')}</b> {t('Shipping and fees are worked out per seller. Check import tax before you pay.')}</span></p>}
+        <Accordion className="lf-ps__basis" data-testid="sp-basis-box">
+          <AccordionItem value="basis" headingLevel={3} title={<><span>{t('How these amounts are worked out')}</span>{estimates && <span className="lf-ps__bsum" data-testid="sp-basis-sum">{t('Includes estimates')}</span>}</>}>
+            <p className="lf-ps__bn" data-testid="sp-ship-legend">{t('Shipping: Actual = quoted by the seller. Estimate = the seller does not publish a rate, so Lefa calculated it from a reference table.')}</p>
+            {cards.some((c) => c.feeEstimated) && <p className="lf-ps__bn" data-testid="sp-fee-legend">{t('Payment fee: Estimate = worked out with an assumed payment method.')}</p>}
+            {taxNote && <p className="lf-ps__bn" data-testid="sp-tax-note">{taxNote}</p>}
+          </AccordionItem>
+        </Accordion>
         {gap.length > 0 && (
           <Alert tone="warning" title={t('Parts not covered: {kinds}', { kinds: t.plural(gap.length, 'kind') })} data-testid="sp-uncovered"
             actions={<><Button size="sm" variant="secondary" onClick={seeGap}>{t('See these parts')}</Button>{hasSubstitutes && <a className="ult-button" data-variant="ghost" data-size="sm" href="#plan-substitutes"><span className="ult-button__label">{t('Find substitutes')}</span></a>}</>}>
