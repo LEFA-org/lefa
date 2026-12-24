@@ -34,8 +34,12 @@ export const GUIDED_CONFIG = {
     stretch: 1.5, tailSeconds: 1.2,
   },
   /**
+   * 자동 길이의 위쪽 (TBD — 설계서 7.4): [부품 수 상한, 초]. 첫 번째로 들어맞는 줄의 시간 안에 들어가게 개별 부품 수를 정한다. 길이를 줄여 맞추는 중(compact)이거나 Full Build면 쓰지 않는다
+   */
+  natural: { maxSecondsByParts: [[30, 15], [300, 30], [1500, 45], [Infinity, 60]] as readonly (readonly [number, number])[] },
+  /**
    * 개별로 보여 주는 부품: 점수 = 처음 나오는 종류 · 큰 부품(넓이 상위 bigQuantile) · 서브모델의 마지막 부품 · 조립 단위(단계 · 서브모델)의 마지막. 점수가 0 이하인 부품은 개별로 뽑지 않는다
-   * (부품이 allIndividualMax개 이하이고 시간이 허락하면 모두 개별), 개별 부품 수 상한 individualMax · 시간이 모자라도 남기는 개별 부품 수 minIndividual.
+   * (부품이 allIndividualMax개 이하이거나 Full Build면 점수와 상관없이 모두 후보), 개별 부품 수 상한 individualMax · 시간이 모자라도 남기는 개별 부품 수 minIndividual.
    */
   feature: { importance: { firstKind: 1, size: 0.8, submodelEnd: 0.9, unitEnd: 0.5 }, bigQuantile: 0.85, allIndividualMax: 40, individualMax: 160, minIndividual: 8 },
   /** 대칭 쌍 (같은 부품 · 같은 색 · 모델 가운데 면에서 거울 위치)은 같은 순간에 놓인다: 앞으로 찾아볼 부품 수 · 거울 위치의 허용 오차(mm) */

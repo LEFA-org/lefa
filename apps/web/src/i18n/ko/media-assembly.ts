@@ -10,6 +10,7 @@ export const mediaAssembly: Catalog = {
   // 조립 스타일 (Make it yours › Motion)
   'Assembly style': '조립 스타일',
   'By the manual': '설명서처럼',
+  'Parts go in the way a person builds from the instructions: one at a time along their own axis, then pressed in.': '설명서를 보고 조립하듯 부품을 하나씩 제 축을 따라 넣고 눌러 끼워요.',
   'Spread and gather': '퍼져서 모이기',
   'One step at a time, the key parts one by one.': '한 단계씩, 중요한 부품은 하나씩 나와요.',
   'Parts float in the air, then gather into place.': '공중에 떠 있다가 모여요.',

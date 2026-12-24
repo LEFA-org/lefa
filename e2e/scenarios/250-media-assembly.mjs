@@ -241,6 +241,26 @@ export default {
         await shot(m, 'phone-light-gallery');
       } finally { await phone.close(); }
 
+      // 10. Fine-tune 장면 속성: 조립 템플릿에는 "Assembly sequence" 섹션이 없다(스타일은 Motion에서 고른다). guided 장면이 선택 상자에 나오는 화면에서는 "By the manual"이 골라져 보인다
+      //     (화면에서는 만들 수 없는 상태라, 저장된 templateSlug를 비워 섹션이 나오게 한다)
+      const sceneSection = async () => {
+        await p.goto(`${base}/studio/media/projects/${id}/edit?mode=fine`); await h1(p).waitFor({ timeout: 20000 }); await skipTour(p);
+        if (!(await p.getByTestId('side-scene').count())) await p.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Scenes' }).click();
+        await p.getByTestId('side-scene').nth(1).click();
+        const panelScene = p.locator('.lf-mle-inspector').getByTestId('panel-scene'); await panelScene.waitFor({ timeout: 15000 });
+        return panelScene.getByTestId('seq-section');
+      };
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.kind === 'guided', 'guided before the scene panel check');
+      expect(await (await sceneSection()).count() === 0, 'the Assembly template shows the Assembly sequence section');
+      sqlRun(`update media_projects set snapshot = jsonb_set(snapshot, '{templateSlug}', 'null') where id = '${id}'`);
+      const seq = await sceneSection(); await seq.waitFor({ timeout: 15000 });
+      await p.waitForFunction(() => !document.querySelector('[data-testid="seq-wait"]'), null, { timeout: 60000 });
+      const select = seq.getByTestId('seq-kind-select');
+      expect(await select.inputValue() === 'guided', `the select shows ${await select.inputValue()} for a guided scene`);
+      expect((await select.locator('option:checked').innerText()) === 'By the manual', 'the selected option is not By the manual');
+      await axe(p, 'dark scene panel, guided', '[data-testid=seq-section]');
+      await shot(p, 'desktop-dark-scene-panel');
+
       expect(!errors.length, `page errors: ${errors.slice(0, 3).join(' | ')}`);
       expect(!a11y.length, `a11y: ${a11y.join(' ; ')}`);
     } finally {

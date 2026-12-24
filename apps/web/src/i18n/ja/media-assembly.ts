@@ -8,6 +8,7 @@ export const mediaAssembly: Catalog = {
   'The model comes together in the style you pick.': '選んだスタイルでモデルが組み上がります。',
   'Assembly style': '組み立てスタイル',
   'By the manual': '説明書どおり',
+  'Parts go in the way a person builds from the instructions: one at a time along their own axis, then pressed in.': '説明書を見て組むように、パーツを1つずつそれぞれの軸に沿って入れて、押し込みます。',
   'Spread and gather': '広がって集まる',
   'One step at a time, the key parts one by one.': 'ステップごとに、大事なパーツは1つずつ見せます。',
   'Parts float in the air, then gather into place.': '空中に浮いたパーツが集まって組み上がります。',

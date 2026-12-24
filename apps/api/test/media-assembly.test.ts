@@ -5,18 +5,20 @@ import { CATALOGS } from '../../web/src/i18n';
 import { ASM_CARD_ORDER, ASM_CONFIG, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, isAsmStyle } from '../src/lib/media-assembly-config';
 import { ENDING_CONFIG } from '../src/lib/media-direction-config';
 import { ASM_INVARIANTS } from '../src/lib/media-assembly-invariants-config';
-import { AUTO_FORMULA_TEMPLATES } from '../src/lib/media-length-config';
+import { AUTO_FORMULA_TEMPLATES, LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
 import { ENGINE_TEMPLATES, isTemplateSlug } from '../src/lib/media-project-config';
 import { SCENE_LIMITS, buildProjectFromTemplate, evaluate, findPenetrationsInScene, findTemplate, listedTemplates, modelStateAt, resolveTemplateSlug, sortedScenes, templateUsable, validateSnapshot, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { ASSEMBLY_STYLE_ENGINES, assemblyLengths, buildAssemblyScenes, hasAsmSection, hasNoSteps, naturalAssemblySeconds, sequenceEngine } from '../src/lib/media-scene/assembly';
-import { guidedNaturalFrames } from '../src/lib/media-scene/assembly-sequence';
-import { assemblyTracksOf, heroEndView, sceneSequenceOf } from '../src/lib/media-scene/scene-sequence';
-import { applyLengthChoice, setFullBuild } from '../src/lib/media-scene/length-mode';
+import { buildSequence, guidedNaturalFrames, listSequences, sequenceSpec } from '../src/lib/media-scene/assembly-sequence';
+import { assemblyTracksOf, heroEndView, sceneSequenceOf, sequenceChoices, setSnapshotSceneSequence } from '../src/lib/media-scene/scene-sequence';
+import { applyLengthChoice, markManual, setFullBuild } from '../src/lib/media-scene/length-mode';
+import { GUIDED_CONFIG } from '../src/lib/media-assembly-guided-config';
+import { outroFit } from '../src/lib/media-scene/outro';
 import { setVariant, variantOf, variantsOf } from '../src/lib/media-scene/look-motion';
 import { hiddenByAssembly, ASSEMBLY_ENGINES } from '../src/lib/media-scene/templates';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
 import { REGISTRY_SLUGS } from '../src/lib/media-scene/template-registry';
-import { car, cube, ginger } from './media-seq-fixtures';
+import { big, car, cube, ginger } from './media-seq-fixtures';
 
 const FPS = 30;
 const build = (slug: string, m: ModelInfo, extra: Record<string, unknown> = {}): ProjectSnapshot =>
@@ -110,7 +112,8 @@ describe.each(Object.entries(MODELS))('assembly (%s)', (_name, mk) => {
       const m = mk(); const auto = build(ASM_SLUG, m, o);
       for (const sec of [15, 30, 60]) { const s = build(ASM_SLUG, m, { ...o, length: { mode: 'target', seconds: sec } }); expect(Math.abs(s.durationFrames - sec * FPS), `${sec}s`).toBeLessThanOrEqual(1); expectValid(s); }
       const full = build(ASM_SLUG, m, { ...o, length: { mode: 'auto', fullBuild: true } });
-      expect(full.durationFrames).toBeGreaterThanOrEqual(auto.durationFrames); expect(full.durationFrames).toBeLessThanOrEqual(SCENE_LIMITS.maxTotalSeconds * FPS); expectValid(full);
+      if (style === 'exploded') expect(full.durationFrames).toBeGreaterThanOrEqual(auto.durationFrames); // 설명서처럼은 아래 Full Build 검사가 개별 부품 수로 본다
+      expect(full.durationFrames).toBeLessThanOrEqual(SCENE_LIMITS.maxTotalSeconds * FPS); expectValid(full);
     });
   }
   it('guided: after the assembly scene every moving part is back in place, and (with part boxes) almost nothing touches another part on the way (same limit as the assembly invariants)', () => {
@@ -188,7 +191,7 @@ describe('assembly: models without build steps', () => {
 describe('assembly: length formula', () => {
   it('the natural length is inside the configured range and grows with Full Build; the scenes always add up', () => {
     for (const mk of Object.values(MODELS)) {
-      const m = mk(); const a = naturalAssemblySeconds(m); expect(a).toBeGreaterThan(0); expect(naturalAssemblySeconds(m, true)).toBeGreaterThanOrEqual(a);
+      const m = mk(); expect(naturalAssemblySeconds(m)).toBeGreaterThan(0);
       const l = assemblyLengths({ fps: FPS, model: m }); expect(l.hookFrames + l.assemblyFrames + l.revealFrames).toBe(l.totalFrames);
     }
     expect(naturalAssemblySeconds(null)).toBeGreaterThan(0);
@@ -205,10 +208,89 @@ describe('assembly: length formula', () => {
         // Hook · Reveal은 모델이 커도 설정 초 그대로
         expect(hook.durationFrames, name).toBe(Math.round(ASM_CONFIG.seconds.hook * FPS));
         expect(reveal.durationFrames, name).toBe(Math.round(Math.max(ASM_CONFIG.seconds.reveal, ENDING_CONFIG.targetSeconds) * FPS));
-        // 전체 한도(maxTotalSeconds)를 넘는 길이만 잘린다
-        if (s.durationFrames < SCENE_LIMITS.maxTotalSeconds * FPS) expect(Math.abs(asm.durationFrames - nat), `${name} fullBuild=${fullBuild}`).toBeLessThanOrEqual(1);
-        else { expect(asm.durationFrames, name).toBeLessThan(nat); expect(s.durationFrames, name).toBe(SCENE_LIMITS.maxTotalSeconds * FPS); }
+        // 엔딩 카드가 붙는 본편 한도(LENGTH_CUSTOM_MAX_SECONDS)를 넘는 길이만 잘린다
+        if (s.durationFrames < LENGTH_CUSTOM_MAX_SECONDS * FPS) expect(Math.abs(asm.durationFrames - nat), `${name} fullBuild=${fullBuild}`).toBeLessThanOrEqual(1);
+        else { expect(asm.durationFrames, name).toBeLessThan(nat); expect(s.durationFrames, name).toBe(LENGTH_CUSTOM_MAX_SECONDS * FPS); }
       }
     }
+  });
+});
+
+const asmScene = (s: ProjectSnapshot) => scenesOf(s)[1]!;
+const lastLanding = (sc: Scene) => Math.max(...assemblyTracksOf(sc).map((t) => t.startFrame + t.durationFrames - 1));
+/** 트랙 하나에서 부품 하나가 나는 프레임 수 */
+const flightsOf = (sc: Scene) => assemblyTracksOf(sc).map((t) => Math.round(t.durationFrames * (1 - (t.stagger ?? 0))));
+
+describe('assembly: a target length longer than natural is filled by wider gaps, not by a still picture', () => {
+  const B = GUIDED_CONFIG.beat;
+  const maxFlight = Math.round(B.individual.flightSeconds * FPS) + 1;
+  for (const [name, mk, seconds] of [['car', car, 60], ['cube', cube, 90]] as const) {
+    it(`${name} at ${seconds}s: parts keep landing until the end of the assembly scene and fly as fast as before`, () => {
+      const m = mk(); const auto = asmScene(build(ASM_SLUG, m)); const long = asmScene(build(ASM_SLUG, m, { length: { mode: 'target', seconds } }));
+      expect(long.durationFrames).toBeGreaterThan(auto.durationFrames * 1.6); // 늘이기 상한(1.5배)보다 긴 목표
+      expect(long.durationFrames - lastLanding(long), 'frames left after the last part').toBeLessThanOrEqual(2.5 * FPS);
+      // 시간을 아끼지 않은 계획과 같은 구간 · 같은 비행 (간격만 넓어진다)
+      const free = buildSequence('guided', { model: m, fps: FPS, frames: FPS * 60 * 30, seed: 42, idPrefix: 'g', endView: heroEndView(null) }).tracks;
+      expect(flightsOf(long)).toEqual(free.map((t) => Math.round(t.durationFrames * (1 - (t.stagger ?? 0)))));
+      expect(Math.max(...flightsOf(long))).toBeLessThanOrEqual(maxFlight);
+    });
+  }
+  it('rebuilding the scene from the editor keeps filling a target (or hand-set) length', () => {
+    const m = car(); const target = build(ASM_SLUG, m, { length: { mode: 'target', seconds: 60 } });
+    for (const s of [target, markManual(target)]) {
+      const r = setSnapshotSceneSequence(s, 'scene-2', { settings: { rotation: 0 } }, m); expect(r.ok).toBe(true);
+      if (r.ok) expect(asmScene(r.snapshot).durationFrames - lastLanding(asmScene(r.snapshot)), s.length?.mode).toBeLessThanOrEqual(2.5 * FPS);
+    }
+  });
+});
+
+describe('assembly: Full Build shows every part on its own', () => {
+  it('every part is a candidate (not only the ones with an importance score)', () => {
+    for (const [name, mk] of Object.entries(MODELS)) {
+      const m = mk(); const plan = (fullBuild: boolean) => buildSequence('guided', { model: m, fps: FPS, frames: FPS * 60 * 30, seed: 42, idPrefix: 'g', endView: heroEndView(null), ...(fullBuild ? { fullBuild } : {}) }).guided!.individual;
+      expect(plan(true), name).toBe(m.instances.length); expect(plan(false), name).toBeLessThan(m.instances.length);
+    }
+    const r = buildAssemblyScenes({ fps: FPS, aspect: '9:16', modelId: 'm', model: car(), seed: 42, length: { mode: 'auto', fullBuild: true } });
+    expect(r.sequence.guided!.individual).toBe(car().instances.length);
+  });
+});
+
+describe('assembly: Reveal and the ending card', () => {
+  const revealS = Math.max(ASM_CONFIG.seconds.reveal, ENDING_CONFIG.targetSeconds);
+  it('picking the style again on a hand-set length, or a target length, never stretches Hook · Reveal past their configured seconds', () => {
+    const m = ginger(); const auto = build(ASM_SLUG, m);
+    const manual = previewTemplateSwitchStyled(markManual(auto), ASM_SLUG, { model: m, hasBuildSteps: true, variant: 'guided' }).snapshot;
+    for (const [name, s] of [['manual', manual], ['target 100s', build(ASM_SLUG, m, { length: { mode: 'target', seconds: 100 } })]] as const) {
+      const [hook, , reveal] = scenesOf(s) as [Scene, Scene, Scene];
+      // Manual은 지금 길이를 정수 초로 넘겨서, 넘는 몇 프레임의 15%(Hook은 10%)가 더 붙는다
+      expect(reveal.durationFrames, name).toBeLessThanOrEqual(Math.round(revealS * FPS) + 5);
+      expect(hook.durationFrames, name).toBeLessThanOrEqual(Math.round(ASM_CONFIG.seconds.hook * FPS) + 3);
+    }
+  });
+  it('the auto length of a very large model leaves room for the ending card', () => {
+    const s = build(ASM_SLUG, big());
+    expect(s.durationFrames).toBeLessThanOrEqual(LENGTH_CUSTOM_MAX_SECONDS * FPS); expect(outroFit(s)).toEqual({ ok: true });
+  });
+});
+
+describe('assembly: the editor "Assembly sequence" list', () => {
+  const OLD = ['sequential', 'exploded', 'directional', 'layer', 'wave', 'floating', 'submodel'];
+  const guidedScene = () => asmScene(build(ASM_SLUG, cube()));
+  const otherScene = () => asmScene(build('exploded-assembly', cube()));
+  const kinds = (slug: string | null, sc: Scene, on: boolean) => sequenceChoices({ templateSlug: slug }, sc, on).map((x) => x.kind);
+  it('with the switch off the list is exactly what it was, even for a guided scene', () => {
+    expect(listSequences().map((x) => x.kind)).toEqual(OLD);
+    for (const slug of [ASM_SLUG, 'exploded-assembly', null]) for (const sc of [guidedScene(), otherScene()]) expect(kinds(slug, sc, false)).toEqual(OLD);
+  });
+  it('with the switch on, By the manual is listed only on an assembly screen (the Assembly template or a guided scene)', () => {
+    expect(kinds(ASM_SLUG, guidedScene(), true)).toEqual([...OLD, 'guided']);
+    expect(kinds(null, guidedScene(), true)).toEqual([...OLD, 'guided']);
+    expect(kinds(ASM_SLUG, otherScene(), true)).toEqual([...OLD, 'guided']); // 다른 방식으로 바꾼 뒤에도 되돌아올 수 있다
+    expect(kinds('exploded-assembly', otherScene(), true)).toEqual(OLD);
+  });
+  it('its label and description have ko · ja, and it does not offer "Parts to include" (guided does not read it)', () => {
+    const spec = sequenceSpec('guided')!;
+    for (const key of [spec.label, spec.description]) for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]?.[key], `${lang}: ${key}`).toBeTruthy();
+    expect(spec.supports).not.toContain('targets');
   });
 });

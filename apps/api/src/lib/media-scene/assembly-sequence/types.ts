@@ -62,6 +62,8 @@ export type SequenceInput = {
   endView: { yawDeg: number; elevationDeg: number; fill: number };
   /** 이 시간(초)에 맞춰 줄이는 중인가 (목표 길이 — 그룹 수 · 개별 부품 수 · 구도 수를 줄인다). 그냥 자동이면 false */
   compact?: boolean;
+  /** 장면 길이를 사람이 정했다 (Target · 손으로 맞춘 길이): 남는 시간을 간격으로 채운다 (Guided만 읽는다) */
+  target?: boolean;
   /** 공통 설정 (buildSequence가 spec에 맞게 걸러 모듈에 넘긴다) */
   settings?: SequenceSettings;
   /** settings.targets를 풀어 낸 인스턴스 id (buildSequence가 채운다 — 모듈은 이 목록의 부품만 움직인다). 없으면 모델 전체 */

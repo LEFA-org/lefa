@@ -6,6 +6,7 @@
 import { ASM_CONFIG as C, ASM_DEFAULT_STYLE, ASM_SLUG, type AsmStyle } from '../media-assembly-config';
 import { ATPL_CONFIG } from '../media-assembly-template-config';
 import { ENDING_CONFIG } from '../media-direction-config';
+import { LENGTH_CUSTOM_MAX_SECONDS } from '../media-length-config';
 import { buildSequence, emptySequence, guidedNaturalFrames, orderParts, type AssemblySequence, type SequenceKind } from './assembly-sequence';
 import { camOf, hookScene, revealScene, sweepOf, threeWay, TPL_SCENE_NAMES, type TemplateLength, type ThreeWay } from './assembly-template';
 import { explodedAssemblyScenes } from './exploded-assembly';
@@ -13,7 +14,7 @@ import type { ModelInfo } from './evaluate';
 import { dofClose } from './lens';
 import { createAnimationTrack, createScene } from './ops';
 import { heroEndView, withSequence } from './scene-sequence';
-import { DEFAULT_FPS, SCENE_LIMITS, type MediaAspect, type ProjectSnapshot, type Scene } from './schema';
+import { DEFAULT_FPS, type MediaAspect, type ProjectSnapshot, type Scene } from './schema';
 
 export const ASM_SCENE_NAMES = TPL_SCENE_NAMES;
 export type AssemblyBuild = { fps: number; aspect: MediaAspect; modelId: string; model: ModelInfo | null; frontYawDeg?: number | null; seed: number; length?: TemplateLength; style?: AsmStyle };
@@ -36,10 +37,13 @@ export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = fals
 export function assemblyLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength; frontYawDeg?: number | null; seed?: number }): AssemblyLengths {
   const nat = naturalAssemblySeconds(o.model, o.length?.fullBuild === true, o);
   // Auto: Hook · Reveal은 설정 초 그대로, 조립이 자연 길이를 가져간다. 구간의 가장 작은 비율(targetFloor)은 목표 길이에 맞출 때만 — Auto에 걸면 자연 길이가 긴 모델에서 Reveal이 수십 초가 된다.
-  // 전체 한도를 넘는 자연 길이는 조립 쪽만 줄인다
-  const target = o.length?.mode === 'target';
-  const fit = target ? nat : Math.min(nat, SCENE_LIMITS.maxTotalSeconds - C.seconds.hook - Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds));
-  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: target ? C.targetFloor : { hookShare: 0, revealShare: 0 } }, naturalAssemblyS: fit, ...(o.length ? { length: o.length } : {}) });
+  // 그 하한은 설정 초를 넘지 않는다 (긴 영상에서 14%가 Reveal을 수십 초로 늘리던 것).
+  // 엔딩 카드가 붙는 본편 한도(LENGTH_CUSTOM_MAX_SECONDS)를 넘는 자연 길이는 조립 쪽만 줄인다
+  const target = o.length?.mode === 'target'; const asked = o.length?.seconds;
+  const revealS = Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
+  const floor = (share: number, seconds: number) => (target && asked ? Math.min(share, seconds / asked) : 0);
+  const fit = target ? nat : Math.min(nat, LENGTH_CUSTOM_MAX_SECONDS - C.seconds.hook - revealS);
+  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: { hookShare: floor(C.targetFloor.hookShare, C.seconds.hook), revealShare: floor(C.targetFloor.revealShare, revealS) } }, naturalAssemblyS: fit, ...(o.length ? { length: o.length } : {}) });
   return { ...w, naturalAssemblyS: nat };
 }
 
@@ -51,7 +55,7 @@ export const sequenceEngine = (kind: SequenceKind): AssemblyEngine => (o) => {
   const env = { environment: { background: ATPL_CONFIG.background, lighting: { ...ATPL_CONFIG.lighting } }, fov: ATPL_CONFIG.fov };
   const hook = hookScene({ id: 'scene-1', order: 0, startFrame: 0, frames: lengths.hookFrames, modelId: o.modelId, model: o.model, aspect: o.aspect, frontYawDeg: o.frontYawDeg ?? null, env, hook: C.hook, sweep: C.lightSweep.assembly, warmth: C.lightSweep.warmth, aperture: ATPL_CONFIG.lens.aperture });
   const startA = lengths.hookFrames;
-  const seq = o.model ? buildSequence(kind, { model: o.model, fps, frames: lengths.assemblyFrames, seed: o.seed, idPrefix: 'scene-2-anim', endView: end, ...(full ? { fullBuild: true } : {}), ...(lengths.compact ? { compact: true } : {}) }) : null;
+  const seq = o.model ? buildSequence(kind, { model: o.model, fps, frames: lengths.assemblyFrames, seed: o.seed, idPrefix: 'scene-2-anim', endView: end, ...(full ? { fullBuild: true } : {}), ...(lengths.compact ? { compact: true } : {}), ...(o.length?.mode === 'target' ? { target: true } : {}) }) : null;
   const sequence = seq ?? emptySequence();
   let assembly = createScene({ id: 'scene-2', name: TPL_SCENE_NAMES.assembly, order: 1, startFrame: startA, durationFrames: lengths.assemblyFrames, kind: 'model', assetRefs: [o.modelId], mediaMotion: null, environment: env.environment,
     cameraTrack: camOf(env.fov, 'orbit', { fill: C.camera.fill, elevationDeg: C.camera.elevationDeg, turnDeg: C.camera.turnDeg }), lightKeys: sweepOf(lengths.assemblyFrames, C.lightSweep.assembly, C.lightSweep.warmth), lens: dofClose('target', { aperture: ATPL_CONFIG.lens.aperture }) });

@@ -9,9 +9,8 @@ import type { GuidedStage } from './guided-camera';
 import type { GuidedOrder } from './guided-order';
 import type { SeqBeat, SequenceInput } from './types';
 
-/** 부품 수에 따라 자연스러운 총 길이의 위쪽 (초 — 설계서 7.4): 이 시간 안에 들어가게 개별 부품 수를 정한다. 길이를 직접 정했거나(compact) Full Build면 쓰지 않는다 */
-const NATURAL_MAX_SECONDS: readonly (readonly [number, number])[] = [[30, 15], [300, 30], [1500, 45], [Infinity, 60]];
-const naturalMaxFrames = (n: number, fps: number) => Math.round(NATURAL_MAX_SECONDS.find(([max]) => n <= max)![1] * fps);
+/** 부품 수에 따라 자연스러운 총 길이의 위쪽 (프레임 — GUIDED_CONFIG.natural) */
+const naturalMaxFrames = (n: number, fps: number) => Math.round(G.natural.maxSecondsByParts.find(([max]) => n <= max)![1] * fps);
 
 export type GuidedSeg = { kind: 'ind' | 'burst'; idxs: number[]; comp: number; rest: boolean };
 
@@ -81,7 +80,7 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   const between = (i: number, j: number, jj: number): boolean => !graph || !graph.adj[jj]!.some((nb) => { const q = pos.get(nb); return q !== undefined && q > i && q < j; });
 
   // ── 박자: 어떤 부품을 개별로 보일까 → 구간(seg) → 시간표 ──
-  const cand = Array.from({ length: N }, (_, i) => i).filter((i) => N <= K.feature.allIndividualMax || score[i]! > 0).sort((a, b) => score[b]! - score[a]! || a - b);
+  const cand = Array.from({ length: N }, (_, i) => i).filter((i) => o.fullBuild || N <= K.feature.allIndividualMax || score[i]! > 0).sort((a, b) => score[b]! - score[a]! || a - b);
   const maxInd = Math.min(cand.length, o.fullBuild ? N : K.feature.individualMax);
   const build = (k: number): { segs: GuidedSeg[]; pairs: number } => {
     const ind = new Uint8Array(N); for (let t = 0; t < k; t++) ind[cand[t]!] = 1;
@@ -107,14 +106,15 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
     return { segs, pairs };
   };
   /** 시간표 (프레임, 소수): 부품마다 놓이는 때. 합이 간격(variable)과 고정(fixed)으로 갈린다 — 간격은 scaleI · scaleB로 늘이고 줄인다 */
-  const layout = (segs: readonly GuidedSeg[], sI: number, sB: number) => {
+  // extra = 구간(개별 부품 · 묶음) 사이에 더 넣는 프레임 (묶음 안 간격 · 비행 · 회전 박자는 그대로)
+  const layout = (segs: readonly GuidedSeg[], sI: number, sB: number, extra = 0) => {
     const at: number[] = new Array(N).fill(0); let t = 0; let fixed = 0, varI = 0, varB = 0; let prevComp = -1; let prevRest = false; let first = true;
     segs.forEach((sg) => {
       const fl = sg.kind === 'ind' ? fI : fB; const gapI = pI * sI; const gapB = pB * sB; let arr: number;
       if (first) { arr = fl; fixed += fl; first = false; }
-      else if (sg.comp !== prevComp) { t = Math.round(t); arr = t + windows[sg.comp]! + fl; fixed += windows[sg.comp]! + fl; }
-      else if (sg.kind === 'ind') { arr = t + gapI + (prevRest ? rI * sI : 0); varI += pI + (prevRest ? rI : 0); }
-      else { arr = t + gapB + (prevRest ? rI * sI : 0); varB += pB; varI += prevRest ? rI : 0; }
+      else if (sg.comp !== prevComp) { t = Math.round(t); arr = t + windows[sg.comp]! + fl + extra; fixed += windows[sg.comp]! + fl; }
+      else if (sg.kind === 'ind') { arr = t + gapI + (prevRest ? rI * sI : 0) + extra; varI += pI + (prevRest ? rI : 0); }
+      else { arr = t + gapB + (prevRest ? rI * sI : 0) + extra; varB += pB; varI += prevRest ? rI : 0; }
       if (sg.kind === 'ind') { for (const i of sg.idxs) at[i] = arr; t = arr; }
       else { sg.idxs.forEach((i, m) => { at[i] = arr + m * gapB; }); t = arr + (sg.idxs.length - 1) * gapB; varB += (sg.idxs.length - 1) * pB; }
       prevComp = sg.comp; prevRest = sg.kind === 'ind' && sg.rest;
@@ -137,7 +137,7 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   const nat = pick(Math.min(natCap, 1e9)); const natural = layout(build(nat.k).segs, 1, nat.sb);
   const naturalFrames = Math.round(natural.last) + 1 + tailFrames;
   const k = pick(Math.min(natCap, W - 1)).k; const built = build(k); let lay = layout(built.segs, 1, 1);
-  // 늘이거나 줄인다: 남으면 간격만 stretch까지, 모자라면 묶음 간격 → 개별 간격 순으로 (비행 · 회전 박자는 그대로)
+  // 늘이거나 줄인다: 남으면 간격만 stretch까지(Target이면 아래에서 마저 채운다), 모자라면 묶음 간격 → 개별 간격 순으로 (비행 · 회전 박자는 그대로)
   let compressed = false; let sI = 1, sB = 1; const cap = W - 1;
   if (lay.last > cap) {
     compressed = true; const minB = B.burst.minPitchFrames / Math.max(1e-6, pB);
@@ -146,6 +146,11 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
     lay = layout(built.segs, sI, sB);
     if (lay.last > cap) { const f = Math.max(0.01, (cap - lay.fixed) / Math.max(1e-6, lay.last - lay.fixed)); sI *= f; sB *= f; lay = layout(built.segs, sI, sB); }
   } else if (!o.compact) { const s = Math.min(B.stretch, lay.varI + lay.varB > 0 ? (cap - lay.fixed) / (lay.varI + lay.varB) : 1); if (s > 1) { sI = s; sB = s; lay = layout(built.segs, sI, sB); } }
+  // 길이를 사람이 정했는데(Target) 위의 늘이기(stretch)로도 남으면, 남는 시간을 구간 사이에 고르게 넣는다 — 일찍 끝나 멈춘 그림이 남지 않게
+  if (o.target && built.segs.length > 1) {
+    const room = cap - lay.last - stage.views.length; // 구도가 바뀌는 곳의 반올림 몫을 남긴다
+    if (room > 0) lay = layout(built.segs, sI, sB, room / (built.segs.length - 1));
+  }
 
   // ── 트랙 ──
   const spot = o.settings?.spotlight === 'off' ? undefined : o.settings?.spotlight ?? o.spotlight; // H12: 강조는 사람이 고를 때만 (기본 꺼짐)

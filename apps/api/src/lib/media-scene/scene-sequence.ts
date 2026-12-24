@@ -2,7 +2,8 @@
 // 글자 · 배경 · 길이 · 사람이 만든 카메라 키프레임 · 다른 종류의 트랙(키프레임 · 하이라이트)은 건드리지 않는다. 종류 목록 · 라벨 · 설정 범위는 레지스트리(listSequences)에서 읽는다 — 새 모듈이 등록되면 편집기가 그대로 따라온다.
 import { ATPL_CONFIG } from '../media-assembly-template-config';
 import { DIRECTION_CONFIG } from '../media-direction-config';
-import { buildSequence, isSequenceKind, sanitizeSettings, sequenceSpec, type AssemblySequence, type SequenceKind, type SequenceSettings } from './assembly-sequence';
+import { ASM_SLUG } from '../media-assembly-config';
+import { buildSequence, isSequenceKind, listSequences, sanitizeSettings, sequenceSpec, type AssemblySequence, type SequenceKind, type SequenceSettings, type SequenceSpec } from './assembly-sequence';
 import type { ModelInfo } from './evaluate';
 import type { OpResult } from './ops';
 import type { AnimationTrack, CameraShot, FocusKey, ProjectSnapshot, Scene, SceneSequenceMeta } from './schema';
@@ -26,6 +27,9 @@ export function sceneSequenceOf(scene: Scene): { kind: SequenceKind; settings: S
   const inferred: SequenceKind = tracks.some((a) => a.start?.kind === 'explode') && isSequenceKind('exploded') ? 'exploded' : FALLBACK_SEQUENCE_KIND;
   return { kind: inferred, settings: {}, scoped: m?.scoped === true, stored: false };
 }
+/** 편집기 "Assembly sequence" 선택 상자의 종류. guided(설명서처럼)는 조립 재설계(MEDIA_ASSEMBLY_V1)가 켜진 조립 화면(조립 템플릿이거나 지금 장면이 guided)에서만 — 그 밖에는 listSequences() 그대로 */
+export const sequenceChoices = (s: Pick<ProjectSnapshot, 'templateSlug'>, scene: Scene, assemblyV1: boolean): SequenceSpec[] =>
+  listSequences({ guided: assemblyV1 && (s.templateSlug === ASM_SLUG || sceneSequenceOf(scene)?.kind === 'guided') });
 /** 이 장면에서 움직이는 부품 id (조립 트랙의 대상 — 인스턴스 id · submodel:<n> · step:<n> 그대로) */
 export const sceneScopeIds = (scene: Scene): string[] => [...new Set(assemblyTracksOf(scene).flatMap((a) => a.targetIds))];
 
@@ -67,7 +71,7 @@ export function withSequence(scene: Scene, seq: AssemblySequence, meta: SceneSeq
 export type SequenceContext = {
   model: ModelInfo; fps: number; frontYawDeg?: number | null;
   /** 길이 설정의 Full Build · 목표에 맞춰 줄이는 중 · 하이라이트 세기 · 가까운 카메라 (템플릿이 쓰던 값 — 없으면 기본) */
-  fullBuild?: boolean; compact?: boolean; spotlight?: SequenceInput['spotlight']; closeCamera?: boolean;
+  fullBuild?: boolean; compact?: boolean; /** 사람이 정한 길이 (Target · Manual) */ target?: boolean; spotlight?: SequenceInput['spotlight']; closeCamera?: boolean;
 };
 type SequenceInput = Parameters<typeof buildSequence>[1];
 
@@ -86,7 +90,7 @@ export function setSceneSequence(scene: Scene, change: { kind?: string; settings
   const scope = cur.scoped ? sceneScopeIds(scene) : null;
   const seq = buildSequence(kind, {
     model: ctx.model, fps: ctx.fps, frames: scene.durationFrames, seed, idPrefix: `${scene.id}-anim`, endView,
-    ...(ctx.fullBuild ? { fullBuild: true } : {}), ...(ctx.compact ? { compact: true } : {}), ...(ctx.spotlight ? { spotlight: ctx.spotlight } : {}), ...(ctx.closeCamera ? { closeCamera: true } : {}),
+    ...(ctx.fullBuild ? { fullBuild: true } : {}), ...(ctx.compact ? { compact: true } : {}), ...(ctx.target ? { target: true } : {}), ...(ctx.spotlight ? { spotlight: ctx.spotlight } : {}), ...(ctx.closeCamera ? { closeCamera: true } : {}),
     ...(Object.keys(settings).length ? { settings } : {}), ...(scope ? { targetIds: scope } : {}),
   });
   // 만들 부품이 없으면(모델이 바뀌어 대상이 사라진 장면 등) 그대로 둔다 — 조립이 통째로 사라지지 않게
@@ -94,9 +98,9 @@ export function setSceneSequence(scene: Scene, change: { kind?: string; settings
   return withSequence(scene, seq, { kind, ...(Object.keys(settings).length ? { settings } : {}), ...(cur.scoped ? { scoped: true as const } : {}), endView });
 }
 
-/** 스냅샷으로 만든 시퀀스 만들기 입력: 모델 · fps · 정면 · Full Build · (템플릿이 처음 만들 때 쓴 값 그대로) */
+/** 스냅샷으로 만든 시퀀스 만들기 입력: 모델 · fps · 정면 · Full Build · 사람이 정한 길이(Target · Manual) · (템플릿이 처음 만들 때 쓴 값 그대로) */
 export function sequenceContextOf(s: Pick<ProjectSnapshot, 'fps' | 'direction' | 'length'>, model: ModelInfo): SequenceContext {
-  return { model, fps: s.fps, frontYawDeg: s.direction?.frontYawDeg ?? null, ...(s.length?.fullBuild ? { fullBuild: true } : {}) };
+  return { model, fps: s.fps, frontYawDeg: s.direction?.frontYawDeg ?? null, ...(s.length?.fullBuild ? { fullBuild: true } : {}), ...(s.length?.mode === 'target' || s.length?.mode === 'manual' ? { target: true } : {}) };
 }
 /**
  * 장면 하나의 시퀀스 종류 · 설정을 바꾼 새 스냅샷 (편집기 — 한 번의 편집 = 되돌리기 한 단계). 그 장면의 조립 트랙 · 구도만 다시 만들고 글자 · 배경 · 길이 · 다른 장면은 그대로다.

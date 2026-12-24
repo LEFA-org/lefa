@@ -67,7 +67,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
   const first = sortedScenes(s.scenes)[0]?.id === sc.id;
   const trLabel = first || sc.transition.type === 'cut' ? t(first ? 'None' : 'Cut') : `${t(TRANSITION_NAME[transitionChoiceOf(sc.transition)])} · ${t('{n} s', { n: Number((sc.transition.durationFrames / s.fps).toFixed(2)) })}`;
   // 조립 템플릿(조립 재설계 S2): 방식은 Make it yours · Motion의 조립 스타일로 고르니 옛 조립 방식(Directional · Layer · Wave …) 고르기는 이 템플릿에서 숨긴다 (옛 프로젝트의 패널은 그대로)
-  const seqSection = hasSequenceSection(sc) && s.templateSlug !== ASM_SLUG ? <SequenceSection snapshot={s} scene={sc} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} modelInfo={modelInfo ?? null} {...(modelFailed ? { modelFailed } : {})} compact={compact} /> : null;
+  const seqSection = hasSequenceSection(sc) && s.templateSlug !== ASM_SLUG ? <SequenceSection snapshot={s} scene={sc} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} modelInfo={modelInfo ?? null} {...(modelFailed ? { modelFailed } : {})} compact={compact} assemblyV1={!!assemblyV1} /> : null;
   if (compact) return (
     <>
     <dl className="lf-mle-basics lf-mle-scn-basics" data-testid="panel-scene">
