@@ -30,13 +30,14 @@ export async function directorModelOf(revisionId: string | null, x: Exec = db): 
   if (!r) return null;
   try {
     const dir = storagePath(r.package_key);
-    const [parts, manifest, analysis, boxes] = await Promise.all([
+    const [parts, manifest, analysis, boxes, connections] = await Promise.all([
       readFile(join(dir, 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))),
       readFile(join(dir, 'manifest.json'), 'utf8').then((t) => JSON.parse(t) as { model?: { bounds?: Bounds } }),
       readFile(join(dir, 'analysis.json'), 'utf8').then((t) => parsePackageFile('analysis', JSON.parse(t))).catch(() => null),
       readFile(join(dir, 'manifest.json'), 'utf8').then((t) => (JSON.parse(t) as { counts?: { unique_parts?: number } }).counts?.unique_parts ?? 0).then((n) => readGlbPartBoxes(join(dir, 'model.glb'), n)).catch(() => null),
+      readFile(join(dir, 'connections.json'), 'utf8').then((t) => parsePackageFile('connections', JSON.parse(t))).catch(() => null),
     ]);
     const bounds = manifest.model?.bounds; if (!bounds) return null;
-    return modelInfoOf(bounds, parts.instances, { colors: parts.colors, parts: boxes ? parts.parts.map((p, i) => (boxes[i] ? { ...p, box: boxes[i] } : p)) : parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null });
+    return modelInfoOf(bounds, parts.instances, { colors: parts.colors, parts: boxes ? parts.parts.map((p, i) => (boxes[i] ? { ...p, box: boxes[i] } : p)) : parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null, links: connections?.edges.map((e) => ({ a: e.a, b: e.b, kind: e.kind })) ?? null });
   } catch { return null; }
 }

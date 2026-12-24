@@ -1,5 +1,5 @@
 // Media Lab: 작품의 3D 모델을 뷰어에 불러온다 (편집 화면의 미리보기와 만드는 탭이 같은 길로). 권한은 서버의 /api/revisions/:id/* 가 본다
-import type { Manifest, PartsFile } from '@lefa/model-package';
+import type { ConnectionsFile, Manifest, PartsFile } from '@lefa/model-package';
 import type { CameraState, ModelViewer } from '@lefa/viewer';
 import type { ModelExtras } from '@api/lib/media-scene';
 import { withSilhouette } from '@api/lib/media-scene/camera';
@@ -13,7 +13,7 @@ import type { Bounds } from './render';
 export type LoadedModel = { viewer: ModelViewer; bounds: Bounds; parts: number; home: CameraState; instances: PartsFile['instances']; extras: ModelExtras };
 
 /** boxes: 부품 종류마다 로컬 상자 (model.glb JSON 청크 — 조립이 놓인 부품 · 바닥을 뚫지 않는 길로 오게). 못 읽으면 null → 예전 방향 그대로 */
-type ModelFiles = { manifest: Manifest; parts: PartsFile; analysis: { visibility?: { instances?: Record<string, number> } } | null; boxes: (Box6 | null)[] | null };
+type ModelFiles = { manifest: Manifest; parts: PartsFile; analysis: { visibility?: { instances?: Record<string, number> } } | null; boxes: (Box6 | null)[] | null; /** connections.json (없으면 · 못 읽으면 null — 받침은 부품 상자가 맞닿은 것으로 대신한다) */ links: ModelExtras['links'] };
 
 /**
  * model.glb의 앞부분(머리 + JSON 청크, 보통 수백 KB)만 읽어 부품 종류별 상자를 얻는다 — 본문(지오메트리)은 받지 않고 스트림을 끊는다.
@@ -47,14 +47,14 @@ async function modelFiles(revisionId: string, signal?: AbortSignal): Promise<Mod
   const manifest = (await get('manifest.json')) as Manifest;
   const has = (p: string) => manifest.files.some((f) => f.path === p);
   // 상자는 parts.json · analysis.json과 같이 받는다 (부품 종류 수는 manifest에 있다)
-  const [parts, analysis, boxes] = await Promise.all([get('parts.json') as Promise<PartsFile>, has('analysis.json') ? get('analysis.json').catch(() => null) : null,
-    has('model.glb') ? readPartBoxes(`${base}/model.glb`, manifest.counts.unique_parts, signal) : null]) as [PartsFile, ModelFiles['analysis'], ModelFiles['boxes']];
+  const [parts, analysis, boxes, connections] = await Promise.all([get('parts.json') as Promise<PartsFile>, has('analysis.json') ? get('analysis.json').catch(() => null) : null,
+    has('model.glb') ? readPartBoxes(`${base}/model.glb`, manifest.counts.unique_parts, signal) : null, has('connections.json') ? get('connections.json').catch(() => null) : null]) as [PartsFile, ModelFiles['analysis'], ModelFiles['boxes'], ConnectionsFile | null];
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  return { manifest, parts, analysis, boxes };
+  return { manifest, parts, analysis, boxes, links: Array.isArray(connections?.edges) ? connections.edges.map((e) => ({ a: e.a, b: e.b, kind: e.kind })) : null };
 }
 /** 모델 상자 + 윤곽(bounds.hull — 구도 · 점검이 쓴다). 뷰어로 불러온 것(loadModel)과 정보만 읽은 것(loadModelData)이 같은 값 · 같은 모양이다 */
 const boundsOf = ({ manifest, parts }: ModelFiles): Bounds => withSilhouette(manifest.model.bounds as Bounds, parts.instances);
-const extrasOf = ({ parts, analysis, boxes }: ModelFiles): ModelExtras => ({ colors: parts.colors, parts: boxes ? parts.parts.map((p, i) => (boxes[i] ? { ...p, box: boxes[i] } : p)) : parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null });
+const extrasOf = ({ parts, analysis, boxes, links }: ModelFiles): ModelExtras => ({ colors: parts.colors, parts: boxes ? parts.parts.map((p, i) => (boxes[i] ? { ...p, box: boxes[i] } : p)) : parts.parts, submodels: parts.submodels ?? [], visibility: analysis?.visibility?.instances ?? null, links });
 
 /**
  * 모델 정보만 (3D 뷰어 · GLB 없이): 미리보기가 모델을 불러오지 않을 때(모델 장면이 없는 프로젝트) 템플릿을 만들 부품 · 단계 · 서브모델.

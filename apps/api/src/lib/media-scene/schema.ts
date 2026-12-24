@@ -9,6 +9,7 @@ import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
 import { ASEQ_FLOAT_RANGES, ASEQ_LUMP_RANGES, ASEQ_RANGES } from '../media-assembly-sequence-config';
+import { GUIDED_RANGES } from '../media-assembly-guided-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
 import { TEXT_ANIM_CONFIG, TEXT_ANIM_DIRS, TEXT_ANIM_IN_OUT, TEXT_ANIM_LOOP, TEXT_STYLE_CONFIG, type TextAnim, type TextCorners } from '../media-text-style-config';
 import { BACKGROUND_PHOTO_CONFIG, BACKGROUND_PHOTO_FITS, type BackgroundPhotoFit } from '../media-bgphoto-config';
@@ -271,6 +272,17 @@ export type AnimationTrack = {
    * 그 뒤 from → 1 동안 덩어리 전체가 같은 offset으로 제자리까지 날아와 붙는다 (트랙의 곡선 — 결합 직전 감속). 트랙 끝(진행 1)에서 offset 0
    */
   lump?: { offset: Vec3; from: number };
+  /**
+   * 끼우는 축으로 들어오기 (선택 필드 — 조립만 · Guided, 2026-12-24 조립 재설계 S1): 'axis'면 부품이 오는 방향 후보가 그 부품 자신의 로컬 축 6방향이다 (스터드 축 +Y 먼저 → 반대 → 옆 네 방향 — 막히지 않는 첫 방향, evaluate computeApproach).
+   * 없으면 예전 그대로 (정한 방향 → 위 → 기울인 위 → 옆). 부품의 transform을 모르면 예전 방향. direction은 옛 코드 탭이 읽을 수 있게 그대로 둔다
+   */
+  insert?: 'axis';
+  /**
+   * 눌러 끼우기 (선택 필드 — 조립만 · Guided): 부품 하나의 비행을 운반 → 정렬 → 누르기 세 구간으로 나눈다. 운반 = 먼 자리에서 hoverMm 높이까지 감속하며 오고(이때만 부품이 돈다 — spinDeg), 정렬 = alignFrames 동안 거의 멈춘 듯 creep만큼 내려앉고,
+   * 누르기 = pressFrames 동안 끼우는 축을 따라 가속해 정확히 제자리에 닿는다 (회전 0 · 오버슈트 없음). 구간이 비행보다 길면 같은 비율로 줄인다. listed = true면 트랙 안의 부품 순서가 targetIds 순서 그대로다
+   * (planFor가 단계 · 높이로 다시 정렬하지 않는다). 없으면 예전 움직임 그대로
+   */
+  seat?: { hoverMm: number; alignFrames: number; pressFrames: number; creep?: number; listed?: true };
   /** 부품별 속도 편차 0..1 (조립만): 큰 부품은 느리게 · 작은 부품은 빠르게 난다 (같은 모델 · seed면 늘 같다). 없음 = 모두 같은 속도 */
   speedVar?: number;
   /** 스톱모션식 프레임 단위 이동: 초당 이만큼만 움직임이 바뀐다 (끝 프레임은 늘 제자리) */
@@ -781,6 +793,15 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
         c.num(`${q}.lump.from`, a.lump.from, ASEQ_LUMP_RANGES.from);
         if (!Array.isArray(a.lump.offset) || a.lump.offset.length !== 3) c.err(`${q}.lump.offset`, 'type', 'expected [x, y, z]');
         else a.lump.offset.forEach((v, k) => c.num(`${q}.lump.offset[${k}]`, v, { min: -ASEQ_LUMP_RANGES.offsetMm, max: ASEQ_LUMP_RANGES.offsetMm }));
+      }
+    }
+    if (a.insert !== undefined) { c.oneOf(`${q}.insert`, a.insert, ['axis'] as const); if (a.kind !== 'assemble') c.err(`${q}.insert`, 'type', 'only an assemble animation has an insertion axis'); }
+    if (a.seat !== undefined) {
+      if (a.kind !== 'assemble' || a.start || a.lump) c.err(`${q}.seat`, 'type', 'only an assemble animation without a start position or a lump can seat parts');
+      if (c.obj(`${q}.seat`, a.seat)) {
+        c.num(`${q}.seat.hoverMm`, a.seat.hoverMm, GUIDED_RANGES.hoverMm); c.num(`${q}.seat.alignFrames`, a.seat.alignFrames, GUIDED_RANGES.alignFrames); c.num(`${q}.seat.pressFrames`, a.seat.pressFrames, GUIDED_RANGES.pressFrames);
+        if (a.seat.creep !== undefined) c.num(`${q}.seat.creep`, a.seat.creep, GUIDED_RANGES.creep);
+        if (a.seat.listed !== undefined && a.seat.listed !== true) c.err(`${q}.seat.listed`, 'type', 'expected true');
       }
     }
     if (a.speedVar !== undefined) c.num(`${q}.speedVar`, a.speedVar, MOTION_CONFIG.speedVar);

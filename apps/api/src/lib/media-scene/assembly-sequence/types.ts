@@ -69,6 +69,8 @@ export type SequenceInput = {
 };
 export type SeqBeat = { kind: 'feature' | 'burst' | 'run'; ids: string[]; group: number; startFrame: number; durationFrames: number };
 export type SeqGroup = { index: number; parts: number; startFrame: number; endFrame: number; composition: number };
+/** 회전 박자 (Guided): 부품이 하나도 날지 않는 구간 [frame, frame + durationFrames) — 카메라는 이 안에서만 구도를 바꾼다 (화면으로는 모델을 돌린 것과 같다). 쇼케이스 Build 카메라(S3)가 읽는다 */
+export type SeqTurn = { frame: number; durationFrames: number; fromYawDeg: number; toYawDeg: number };
 export type AssemblySequence = {
   tracks: AnimationTrack[]; shots: CameraShot[]; groups: SeqGroup[]; beats: SeqBeat[]; source: SequenceSource;
   /** 구도(composition) 수 · 따로 나오는 부품(개별 하이라이트) 수 · 개별로 나오는 부품 수 (fullBuild) */
@@ -78,6 +80,8 @@ export type AssemblySequence = {
   /** 조립할 부품 수 (단계 없는 부품은 처음부터 놓여 있어 세지 않는다) */
   parts: number;
   /** buildSequence가 채운다: 모듈 이름 · 거꾸로 여부 · 걸러 낸 설정 (화면이 "지금 무슨 시퀀스인지" 읽는 곳) · 분해 상태 전체 상자 (Exploded) */
+  /** Guided: 회전 박자 구간들 (없으면 빈 목록) · 시간을 아끼지 않은 자연스러운 총 프레임 수 (마지막 부품이 놓이는 프레임 + 끝 멈춤 — 길이 Auto가 읽는다) · 계획이 쓴 숫자 (받침 없이 놓인 부품 수 · 개별 부품 수 · 시간이 모자라 간격을 줄였는가) */
+  turns?: SeqTurn[]; naturalFrames?: number; guided?: { unsupported: number; individual: number; bursts: number; pairs: number; compressed: boolean; supportSource: 'links+boxes' | 'boxes' | 'links' | 'none' };
   /** 이 모델로는 못 만들어 다른 모듈로 대신 만들었다면 그 모듈 이름 (Submodel: 서브모델이 없거나 하나뿐 · 덩어리로 못 나르면 'sequential') */
   fallback?: string;
   kind?: string; reversed?: boolean; settings?: SequenceSettings; explodedBounds?: { min: [number, number, number]; max: [number, number, number] };
@@ -99,6 +103,8 @@ export type SequenceSpec = {
   /** 고를 수 있는 시작 위치 · 이동 방향 (없으면 그 설정은 고를 값이 하나뿐) */
   startChoices: readonly NonNullable<SequenceSettings['start']>[];
   directionChoices: readonly AnimationDirection[];
+  /** true면 화면의 시퀀스 목록(listSequences)에 나오지 않는다 — 모듈 · 저장된 장면(Scene.sequence.kind)은 그대로 쓸 수 있다 (조립 스타일 UI가 연결되기 전의 새 모듈) */
+  hidden?: true;
 };
 export type SequenceModule = { spec: SequenceSpec; build: (input: SequenceInput) => AssemblySequence };
 /** 트랙 없는 빈 결과 (모델이 없거나 조립할 부품이 없을 때) */
