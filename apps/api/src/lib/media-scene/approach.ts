@@ -112,7 +112,7 @@ function waitCtxOf(w: WorldBoxes, wt: WaitingParts): WaitCtx {
 }
 
 // ── 스윕 겹침 ──
-type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null };
+type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null; /** 지금 부품이 옆자리에서 만드는 덩어리의 것일 때 (ApproachReq.shift · done) */ shift: Vec3 | null; done: number };
 /** 덩어리 묶음 (한 덩어리의 부품은 그 덩어리 안의 놓인 부품만 막는 것으로 본다 — 덩어리는 다른 곳에서 조립된다) */
 export type LumpGroups = { of: Int32Array; ordIn: Float64Array };
 /** 두 인스턴스의 (줄인) 상자가 최종 자리에서 겹치는가 — 축 정렬 상자는 곡면 · 경사 · 맞물린 부품의 빈 귀퉁이까지 감싸 원래부터 겹친 쌍이 있다. 그런 쌍은 막는 것으로 세지 않는다 (길이 어디로 나 있어도 상자로는 못 피한다) */
@@ -165,6 +165,18 @@ export function approachesRestPair(s: Float64Array, a: number, b: number, vx: nu
   }
   return false;
 }
+/** 반 크기 h인 상자의 가운데가 p0에서 (vx, vy, vz)만큼 직선으로 갈 때 s의 q번 상자를 h만큼 부풀린 열린 상자 안에 있는 몫 (0 = 지나지 않는다) */
+function insideShare(s: Float64Array, q: number, h: Vec3, p0: Vec3, vx: number, vy: number, vz: number): number {
+  const o = q * 6; let lo = 0, hi = 1;
+  for (let k = 0; k < 3; k++) {
+    const a = s[o + k]! - h[k]!, b = s[o + 3 + k]! + h[k]!; const d = k === 0 ? vx : k === 1 ? vy : vz; const at = p0[k]!;
+    if (Math.abs(d) < EPS) { if (at <= a || at >= b) return 0; continue; }
+    let ta = (a - at) / d, tb = (b - at) / d; if (ta > tb) { const x = ta; ta = tb; tb = x; }
+    if (ta > lo) lo = ta; if (tb < hi) hi = tb;
+    if (hi - lo <= EPS) return 0;
+  }
+  return hi - lo;
+}
 /**
  * 상자(반 크기 h, 가운데가 p0 → p1로 직선으로 옮겨 간 자국)가 ord가 ordP보다 작은 부품의 상자와 겹친 길이의 합 (mm). 0이면 막히지 않았다.
  * 겹침 = 가운데가 "그 상자를 h만큼 부풀린 열린 상자" 안을 지나는 길이 (슬랩 방법) — 면이 닿기만 하는 것은 겹침이 아니다
@@ -186,50 +198,39 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
     // 그 구간이 겹친 이웃을 정말 파고드는지는 검증기(penetration.ts restExcess)와 불변식 테스트가 센다
     if (overlapsAtRest(c.w, c.self, q)) { if (restDir === null) return; if (!approachesRestPair(shr, c.self, q, restDir[0], restDir[1], restDir[2])) return; }
     c.left--;
-    const o = q * 6; let lo = 0, hi = 1;
-    for (let k = 0; k < 3; k++) {
-      const a = shr[o + k]! - h[k]!, b = shr[o + 3 + k]! + h[k]!; const d = k === 0 ? vx : k === 1 ? vy : vz; const s = p0[k]!;
-      if (Math.abs(d) < EPS) { if (s <= a || s >= b) return; continue; }
-      let ta = (a - s) / d, tb = (b - s) / d; if (ta > tb) { const x = ta; ta = tb; tb = x; }
-      if (ta > lo) lo = ta; if (tb < hi) hi = tb;
-      if (hi - lo <= EPS) return;
-    }
-    const l = (hi - lo) * len; if (l > 1e-4) total += l;
+    const l = insideShare(shr, q, h, p0, vx, vy, vz) * len; if (l > 1e-4) total += l;
   };
-  for (const q of c.g.big) test(q);
-  for (let i = 0; i <= m; i++) {
-    if (c.left <= 0) break;
-    const f = i / m; const x = p0[0] + vx * f, y = p0[1] + vy * f, z = p0[2] + vz * f;
-    const x0 = cellOf(x - h[0], cell), x1 = cellOf(x + h[0], cell), y0 = cellOf(y - h[1], cell), y1 = cellOf(y + h[1], cell), z0 = cellOf(z - h[2], cell), z1 = cellOf(z + h[2], cell);
-    for (let ix = x0; ix <= x1; ix++) for (let iy = y0; iy <= y1; iy++) for (let iz = z0; iz <= z1; iz++) {
-      const l = c.g.cells.get(cellKey(ix, iy, iz)); if (l) for (const q of l) test(q);
-    }
-    c.left--;
-  }
-  const W = c.wait;
-  if (W && c.selfDep !== null) {
-    const wsid = sid; const ws = W.shr;
-    const testW = (q: number) => {
-      if (W.stamp[q] === wsid) return; W.stamp[q] = wsid;
-      if (q === c.self || !(W.dep[q]! > c.selfDep!) || overlapsAtRest(c.w, c.self, q)) return;
-      c.left--;
-      const o = q * 6; let lo = 0, hi = 1;
-      for (let k = 0; k < 3; k++) {
-        const a = ws[o + k]! - h[k]!, b = ws[o + 3 + k]! + h[k]!; const d = k === 0 ? vx : k === 1 ? vy : vz; const s0 = p0[k]!;
-        if (Math.abs(d) < EPS) { if (s0 <= a || s0 >= b) return; continue; }
-        let ta = (a - s0) / d, tb = (b - s0) / d; if (ta > tb) { const x = ta; ta = tb; tb = x; }
-        if (ta > lo) lo = ta; if (tb < hi) hi = tb;
-        if (hi - lo <= EPS) return;
-      }
-      const l = (hi - lo) * len; if (l > 1e-4) total += l;
-    };
-    for (const q of W.g.big) testW(q);
+  /** p에서 출발해 같은 길을 훑으며 g의 상자마다 fn. charge = 표본마다 예산을 깎는다 (기다리는 부품은 깎지 않는다) */
+  const walk = (g: Grid, p: Vec3, fn: (q: number) => void, charge = true) => {
+    for (const q of g.big) fn(q);
     for (let i = 0; i <= m; i++) {
       if (c.left <= 0) break;
-      const f = i / m; const x = p0[0] + vx * f, y = p0[1] + vy * f, z = p0[2] + vz * f;
+      const f = i / m; const x = p[0] + vx * f, y = p[1] + vy * f, z = p[2] + vz * f;
       const x0 = cellOf(x - h[0], cell), x1 = cellOf(x + h[0], cell), y0 = cellOf(y - h[1], cell), y1 = cellOf(y + h[1], cell), z0 = cellOf(z - h[2], cell), z1 = cellOf(z + h[2], cell);
-      for (let ix = x0; ix <= x1; ix++) for (let iy = y0; iy <= y1; iy++) for (let iz = z0; iz <= z1; iz++) { const l = W.g.cells.get(cellKey(ix, iy, iz)); if (l) for (const q of l) testW(q); }
+      for (let ix = x0; ix <= x1; ix++) for (let iy = y0; iy <= y1; iy++) for (let iz = z0; iz <= z1; iz++) { const l = g.cells.get(cellKey(ix, iy, iz)); if (l) for (const q of l) fn(q); }
+      if (charge) c.left--;
     }
+  };
+  walk(c.g, p0, test);
+  const W = c.wait;
+  if (W && c.selfDep !== null) {
+    const ws = W.shr;
+    walk(W.g, p0, (q) => {
+      if (W.stamp[q] === sid) return; W.stamp[q] = sid;
+      if (q === c.self || !(W.dep[q]! > c.selfDep!) || overlapsAtRest(c.w, c.self, q)) return;
+      c.left--;
+      const l = insideShare(ws, q, h, p0, vx, vy, vz) * len; if (l > 1e-4) total += l;
+    }, false);
+  }
+  // 옆자리에서 만드는 덩어리의 부품: 화면의 실제 길은 shift만큼 옮긴 곳이다 — 거기에서는 덩어리 밖의 이미 완성된 부품도 뚫지 않는다 (제자리 겹침 허용은 없다: 서로 떨어진 자리다)
+  if (c.shift) {
+    const at: Vec3 = [p0[0] + c.shift[0], p0[1] + c.shift[1], p0[2] + c.shift[2]]; const own = ++c.sid;
+    walk(c.g, at, (q) => {
+      if (c.stamp[q] === own) return; c.stamp[q] = own;
+      if (c.grp!.of[q] === c.selfGrp || !(c.ord[q]! < c.done)) return;
+      c.left--;
+      const l = insideShare(shr, q, h, at, vx, vy, vz) * len; if (l > 1e-4) total += l;
+    });
   }
   return total;
 }
@@ -254,6 +255,8 @@ export type ApproachReq = {
   /** 정한 방향 (단위 벡터 — evaluate unitDir) */ dir: Vec3; /** 이동 거리 (mm) */ dist: number;
   /** 호의 부푸는 비율 (path.bulge, 없으면 0) */ bulge: number; /** 모델 가운데 → 단위 가운데 (호의 쪽을 정한다) */ radial: Vec3 | null;
   /** 덩어리 묶음 번호 (LumpGroups.of와 같은 번호 — 있으면 ord는 묶음 안의 도착 순서) */ group?: number;
+  /** 옆자리에서 만드는 덩어리: 제자리에서 본 옆자리 오프셋 — 그 자리로 옮긴 길이 이미 완성된 부품도 지나지 않아야 한다 */ shift?: Vec3;
+  /** shift가 있을 때: 덩어리 밖에서 도착 순서(ord)가 이보다 작은 부품이 그때 이미 완성돼 있다 */ done?: number;
   /** 이 부품의 바닥 높이 (제자리 좌표) — 옆자리에서 만드는 덩어리는 낮춰 놓인 만큼 바닥이 올라와 있다. 없으면 solveApproaches의 floorY */ floorY?: number;
   /** true = 방향을 바꾸지 않는다 (분해 자리에서 시작하는 조립 — dir · dist가 곧 분해 자리 → 제자리 직선): 후보 · 호 · 바닥 검사 없이 그 직선이 막혔는지만 본다 */ fixed?: boolean;
   /** 분해 자리를 떠나는 때 (장면 프레임 — WaitingParts.dep와 같은 시계). 있으면 그보다 늦게 떠나는 기다리는 부품도 막는 것으로 본다 */ dep?: number;
@@ -298,11 +301,11 @@ function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | nul
 }
 export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number };
 export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats, grp: LumpGroups | null = null, waiting: WaitingParts | null = null): (Approach | null)[] {
-  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null };
+  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null, shift: null, done: 0 };
   const res = reqs.map((r) => {
     if (stats) stats.parts++;
     if (ctx.left <= 0 || Number.isNaN(w.shr[r.idx * 6]!) || !(r.dist > C.seatMm)) { if (stats) stats.skipped++; return null; }
-    ctx.self = r.idx; ctx.selfGrp = r.group ?? 0; ctx.selfDep = r.dep ?? null; const o = r.idx * 6; const s = w.shr;
+    ctx.self = r.idx; ctx.selfGrp = r.group ?? 0; ctx.selfDep = r.dep ?? null; ctx.shift = grp && r.group ? r.shift ?? null : null; ctx.done = r.done ?? 0; const o = r.idx * 6; const s = w.shr;
     const h: Vec3 = [(s[o + 3]! - s[o]!) / 2, (s[o + 4]! - s[o + 1]!) / 2, (s[o + 5]! - s[o + 2]!) / 2];
     const c0: Vec3 = [(s[o]! + s[o + 3]!) / 2, (s[o + 1]! + s[o + 4]!) / 2, (s[o + 2]! + s[o + 5]!) / 2];
     ctx.c0 = c0;

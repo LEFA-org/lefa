@@ -1167,6 +1167,32 @@ export function remapLightKeys(keys: LightKey[] | undefined, map: (f: number) =>
   return out;
 }
 
+/**
+ * 구도 계획(options.shots)을 같이 옮긴다: 프레임은 엄격히 늘어나고 장면 안 — 같은 프레임에 모이면 나중 구도를 남긴다 (마지막 와이드가 살아남는다). 옮겨 가는 시간도 같은 비율로
+ */
+export function remapCameraShots(track: CameraTrack, map: (f: number) => number, maxFrame: number): CameraTrack {
+  const shots = track.options.shots; if (!shots?.length) return track;
+  const out: CameraShot[] = [];
+  for (const shot of shots) {
+    const frame = Math.max(0, Math.min(maxFrame, map(shot.frame)));
+    const next = { ...shot, frame, ...(shot.travelFrames === undefined ? {} : { travelFrames: Math.max(0, map(shot.travelFrames)) }) };
+    if (out.length && out[out.length - 1]!.frame >= frame) out[out.length - 1] = { ...next, frame: out[out.length - 1]!.frame }; else out.push(next);
+  }
+  return { ...track, options: { ...track.options, shots: out } };
+}
+
+/**
+ * 덩어리 붙이기(lump.build) 트랙의 때를 같이 옮긴다. from · build는 트랙 구간 안의 비율인데 구간의 시작은 트랙마다 달라, 그대로 두면 반올림에 덩어리 부품이 서로 다른 때에 움직인다.
+ * 장면 프레임으로 되돌려 k배(반올림하지 않는다 — 같은 덩어리는 같은 값)한 뒤 새 구간의 비율로 다시 센다. 끝 프레임은 트랙을 옮기는 쪽이 같게 맞춘다
+ */
+export function remapLump(a: AnimationTrack, start: number, dur: number, k: number): Pick<AnimationTrack, 'lump'> {
+  if (a.lump?.build === undefined) return {};
+  const { min, max } = ASEQ_LUMP_RANGES.built;
+  const at = (ratio: number) => Math.max(min, Math.min(max, ((a.startFrame + ratio * (a.durationFrames - 1)) * k - start) / Math.max(1, dur - 1)));
+  const from = at(a.lump.from);
+  return { lump: { ...a.lump, from, build: Math.min(from, at(a.lump.build)) } };
+}
+
 export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSnapshot; conflicts: FpsConflict[] } {
   if (!(SCENE_FPS as readonly number[]).includes(fps)) throw new Error(`fps must be one of ${SCENE_FPS.join(', ')}`);
   if (fps === s.fps) return { snapshot: s, conflicts: [] };
@@ -1181,10 +1207,10 @@ export function remapFps(s: ProjectSnapshot, fps: number): { snapshot: ProjectSn
       ...sc, startFrame: span.start, durationFrames: dur,
       ...(sc.lightKeys ? { lightKeys: remapLightKeys(sc.lightKeys, f, dur - 1) } : {}),
       ...(sc.lens ? { lens: remapLens(sc.lens, f, dur - 1)! } : {}),
-      cameraTrack: { ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, dur - 1, `${p}.cameraTrack.keyframes`, conflicts) },
+      cameraTrack: remapCameraShots({ ...sc.cameraTrack, keyframes: remapKeyframes(sc.cameraTrack.keyframes, f, dur - 1, `${p}.cameraTrack.keyframes`, conflicts) }, f, dur - 1),
       animationTracks: sc.animationTracks.map((a, j) => {
         const as = remapSpan(a.startFrame, a.durationFrames, k); const ad = Math.max(1, Math.min(as.dur, dur - as.start));
-        return { ...a, startFrame: as.start, durationFrames: ad, keyframes: remapKeyframes(a.keyframes, f, ad - 1, `${p}.animationTracks[${j}].keyframes`, conflicts) };
+        return { ...a, ...remapLump(a, as.start, ad, k), startFrame: as.start, durationFrames: ad, keyframes: remapKeyframes(a.keyframes, f, ad - 1, `${p}.animationTracks[${j}].keyframes`, conflicts) };
       }),
       transition: { ...sc.transition, durationFrames: Math.round(sc.transition.durationFrames * k) },
       ...(sc.mediaClip ? { mediaClip: { ...sc.mediaClip, inFrame: f(sc.mediaClip.inFrame), outFrame: sc.mediaClip.outFrame === null ? null : Math.max(f(sc.mediaClip.inFrame) + 1, f(sc.mediaClip.outFrame)) } } : {}),

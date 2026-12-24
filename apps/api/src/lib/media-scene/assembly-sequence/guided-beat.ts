@@ -205,14 +205,21 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
     }
   } else if (!o.compact) { const s = Math.min(B.stretch, lay.varI + lay.varB > 0 ? (cap - lay.fixed) / (lay.varI + lay.varB) : 1); if (s > 1) { sI = s; sB = s; lay = layout(built.segs, sI, sB); } }
   // 길이를 사람이 정했는데(Target) 위의 늘이기(stretch)로도 남으면, 남는 시간을 구간 사이에 고르게 넣는다 — 일찍 끝나 멈춘 그림이 남지 않게
+  let extra = 0;
   if (o.target && built.segs.length > 1) {
-    let extra = 0;
     // 구역의 가장 짧은 시간 몫은 간격을 넣으면 줄어들어서, 구역이 있으면 남는 시간을 몇 번에 나눠 마저 채운다
     for (let n = 0; n < (hold ? 4 : 1); n++) {
       const room = cap - lay.last - stage.views.length; // 구도가 바뀌는 곳의 반올림 몫을 남긴다
       if (room <= 0) break;
       extra += room / (built.segs.length - 1); lay = layout(built.segs, sI, sB, extra);
     }
+  }
+  // 늘이기 · 사이 넣기 뒤의 프레임 반올림(회전 마감 · 구역 · 붙이기)으로 몇 프레임 넘칠 수 있다. 덩어리가 있으면 넘친 만큼 되돌려 다시 놓은 뒤에 판정한다 — 그러지 않으면 긴 길이에서 덩어리가 1초 차이로 켜졌다 꺼진다
+  for (let n = 0; lumps.length && !compressed && n < 8 && lay.last > cap; n++) {
+    const over = lay.last - cap + 1;
+    if (extra > 0) extra = Math.max(0, extra - over / Math.max(1, built.segs.length - 1));
+    else { const f = Math.max(0, 1 - over / Math.max(1, lay.last - lay.fixed)); sI *= f; sB *= f; }
+    lay = layout(built.segs, sI, sB, extra);
   }
 
   // ── 트랙 ──

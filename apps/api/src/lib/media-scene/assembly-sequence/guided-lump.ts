@@ -27,7 +27,10 @@ const cache = new WeakMap<ModelInfo, Map<string, { order: GuidedOrder; lumps: Pl
 
 /** 덩어리로 만들 서브 조립을 고르고, 덩어리 안의 순서를 책상 위에서 쌓을 수 있게 다시 고른 order를 낸다. 덩어리가 없으면 order 그대로 */
 export function planLumps(o: SequenceInput, order: GuidedOrder, viewYawAt: (seqIndex: number) => number): { order: GuidedOrder; lumps: PlannedLump[] } {
-  const key = JSON.stringify([order.seq.map((p) => p.idx), order.seq.map((_, i) => viewYawAt(i)).filter((y, i, all) => y !== all[i - 1])]);
+  // 계획이 읽는 방위(서브 조립마다 첫 부품 자리의 것)를 그대로 키에 넣는다 — 이어진 중복을 지우면 경계만 다른 두 방위가 같은 키가 된다
+  const seen = new Set<number>(); const yaws: number[] = [];
+  order.seq.forEach((p, i) => { const s = p.inst.submodel; if (s != null && !seen.has(s)) { seen.add(s); yaws.push(viewYawAt(i)); } });
+  const key = JSON.stringify([order.seq.map((p) => p.idx), yaws]);
   let byKey = cache.get(o.model); if (!byKey) cache.set(o.model, (byKey = new Map()));
   let hit = byKey.get(key); if (!hit) byKey.set(key, (hit = plan(o.model, order, viewYawAt)));
   return hit;

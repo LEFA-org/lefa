@@ -537,6 +537,8 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
       inRank.set(r, k); for (const id of r.ids) { const x = slotAt.get(id); if (x !== undefined) { lumps!.of[x] = groupNo(r.a, r.ti); lumps!.ordIn[x] = k; } }
     });
   }
+  /** t 프레임까지 놓인 도착의 수 (arrivals는 t 순서 — 도착 순서 ord가 이보다 작으면 그때 이미 놓였다) */
+  const landedBy = (t: number) => { let lo = 0, hi = arrivals.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arrivals[mid]!.t <= t) lo = mid + 1; else hi = mid; } return lo; };
   const center = boundsSphere(model.bounds).center;
   const reqs: ApproachReq[] = []; const owner: { ti: number; ids: string[] }[] = [];
   // 분해 자리에서 기다리는 부품 (시작 자리가 있는 트랙): 자리 · 떠나는 때 — 날아오는 부품이 떠 있는 부품을 뚫지 않게 (approach WaitingParts)
@@ -556,7 +558,7 @@ function computeApproach(model: ModelInfo, tracks: readonly AnimationTrack[], sc
     } else {
       const dist = partTravelMm(model, r.a, r.ids);
       const axes = r.a.insert === 'axis' ? insertAxes(model.instances[x]!.transform) : null; // 끼우는 축 (Guided): 부품 자신의 로컬 축 6방향이 후보의 전부
-      reqs.push({ idx: x, ord: r.a.lump ? inRank.get(r)! : rank, ...(r.a.lump ? { group: groupNo(r.a, r.ti) } : {}), ...(r.a.lump?.build !== undefined ? { floorY: model.bounds.min[1]! - r.a.lump.offset[1]! } : {}), dir: axes ? axes[0]! : unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null, ...(axes ? { axes } : {}) });
+      reqs.push({ idx: x, ord: r.a.lump ? inRank.get(r)! : rank, ...(r.a.lump ? { group: groupNo(r.a, r.ti) } : {}), ...(r.a.lump?.build !== undefined ? { floorY: model.bounds.min[1]! - r.a.lump.offset[1]!, shift: r.a.lump.offset, done: landedBy(r.tin) } : {}), dir: axes ? axes[0]! : unitDir(r.a, r.sl.u, center), dist, bulge: r.a.path?.bulge ?? 0, radial: r.sl.u.center ? sub(r.sl.u.center, center) : null, ...(axes ? { axes } : {}) });
     }
     owner.push({ ti: r.ti, ids: r.ids });
   }
