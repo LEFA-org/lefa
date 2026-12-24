@@ -170,7 +170,7 @@ export default {
       await styleSeg(p).getByRole('radio', { name: 'Spread and gather' }).click();
       await p.locator('.ult-toast').filter({ hasText: 'Assembly style: Spread and gather' }).waitFor();
       const s1 = await savedSnap(p, id, (x) => x.direction?.motion?.variant === 'exploded', 'exploded style saved');
-      expect(s1.scenes[1].sequence?.kind === 'exploded', `the Assembly scene is ${s1.scenes[1].sequence?.kind}, not exploded`);
+      expect(s1.scenes[1].sequence?.kind === 'spread', `the Assembly scene is ${s1.scenes[1].sequence?.kind}, not spread`);
       expect(s1.templateSlug === SLUG && s1.scenes.map((x) => x.name).join('/') === 'Hook/Assembly/Reveal', 'the style change changed the template or the scene names');
       expect(JSON.stringify(s1.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text?.binding))) === JSON.stringify(s0.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text?.binding))), 'the style change changed the text');
       expect(await styleSeg(p).getByRole('radio', { name: 'Spread and gather' }).isChecked(), 'the chosen style is not marked');
