@@ -1,5 +1,6 @@
 // 조립 구역 나누기(assemblyZones): Gingerbread 9구역 · 정보가 모자란 파일 · 결정성 · 쪼개지 않는 블록 · 구역 수 · 큰 모델 속도. DB 없음
 import { describe, expect, it } from 'vitest';
+import { copyPlacements } from '../src/lib/media-scene/assembly-sequence/sequential';
 import { ASSEMBLY_ZONES_CONFIG as C } from '../src/lib/media-assembly-zones-config';
 import { modelInfoOf, type ModelInfo } from '../src/lib/media-scene';
 import { assemblyZones, type AssemblyZones } from '../src/lib/media-scene/assembly-sequence/zones';
@@ -37,32 +38,31 @@ function check(m: ModelInfo, r: AssemblyZones) {
 describe('assemblyZones: Gingerbread House (1461 parts)', () => {
   it('with build steps and submodels it makes the nine zones of the design', () => {
     const r = assemblyZones(ginger()); check(ginger(), r);
-    expect(sizes(r)).toEqual([216, 203, 200, 223, 265, 170, 97, 51, 36]);
+    expect(sizes(r)).toEqual([209, 197, 215, 215, 157, 284, 97, 51, 36]); // 2026-12-24 조립 순서 재설계: 구역 = 놓는 순서를 자른 것
     expect(r.zones.map((z) => z.objects)).toEqual([[0], [0], [0], [0], [0], [0], [1], [2, 3], [4]]); // 집 6장 · 트리 · 소품 묶음 · 제설기
   });
   it('without steps, and without steps and submodels, it still makes nine zones, biggest object first', () => {
     const sub = assemblyZones(noSteps()); check(noSteps(), sub);
-    expect(sizes(sub)).toEqual([203, 225, 224, 217, 206, 202, 97, 64, 23]);
+    expect(sizes(sub)).toEqual([246, 232, 230, 254, 138, 177, 97, 64, 23]);
     const bare = ginger({ steps: 'none' }); const r = assemblyZones(bare); check(bare, r);
-    expect(sizes(r)).toEqual([270, 160, 202, 199, 235, 211, 97, 64, 23]);
+    expect(sizes(r)).toEqual([257, 239, 225, 187, 202, 167, 97, 64, 23]);
     expect(sizes(assemblyZones(ginger({ steps: 'zero' })))).toEqual(sizes(r));
   });
-  it('a sub-assembly placement is never split, and neither is one build step of the main body inside an object', () => {
-    const m = ginger(); const r = assemblyZones(m);
-    const count = new Map<number, number>(); for (const i of m.instances) count.set(i.submodel!, (count.get(i.submodel!) ?? 0) + 1);
-    const main = [...count].sort((a, b) => b[1] - a[1])[0]![0];
+  // 2026-12-24 조립 순서 재설계: 파일 서브 조립 · 본체의 단계는 구덩이를 만들면 끊겨요 (겉보다 안을 먼저). 끊기지 않는 것은 똑같은 덩어리(복사본)의 한 벌뿐이에요
+  it('a placement of an identical sub-assembly is never split across blocks', () => {
+    const m = ginger(); const r = assemblyZones(m); const copies = copyPlacements(m);
     const blockOf = new Map<number, string>(); r.zones.forEach((z) => z.blocks.forEach((b, j) => { for (const k of b) blockOf.set(k, `${z.index}:${j}`); }));
-    const where = new Map<string, Set<string>>();
-    m.instances.forEach((i, k) => {
-      const key = i.submodel === main ? `step ${i.step} of object ${r.zones[r.zoneOf[k]!]!.objects.join('+')}` : `placement ${i.submodel}`;
-      (where.get(key) ?? where.set(key, new Set()).get(key)!).add(blockOf.get(k)!);
-    });
+    const where = new Map<number, Set<string>>();
+    m.instances.forEach((i, k) => { if (copies.has(i.submodel!)) (where.get(i.submodel!) ?? where.set(i.submodel!, new Set()).get(i.submodel!)!).add(blockOf.get(k)!); });
+    expect(where.size).toBeGreaterThan(0);
     expect([...where].filter(([, blocks]) => blocks.size > 1)).toEqual([]);
   });
-  it('with build steps the zones follow the instructions: the chapters of one object never go back to an earlier step', () => {
-    const m = ginger(); const r = assemblyZones(m);
-    const firstSteps = r.zones.slice(0, 6).map((z) => Math.min(...z.indices.map((k) => m.instances[k]!.step!)));
-    expect(firstSteps).toEqual([...firstSteps].sort((a, b) => a - b));
+  it('the zones are consecutive slices of the placing order, so no part is placed outside its zone turn', () => {
+    for (const m of [ginger(), noSteps(), cube()]) {
+      const r = assemblyZones(m); const plan = r.plan!;
+      expect(plan.seq.map((p) => p.idx)).toEqual(r.zones.flatMap((z) => z.indices));
+      expect(plan.zone).toEqual([...plan.zone!].sort((a, b) => a - b));
+    }
   });
   it('the same input gives the same output, and other instance ids give the same zones', () => {
     expect(assemblyZones(ginger())).toEqual(assemblyZones(ginger()));
@@ -156,7 +156,7 @@ describe('assemblyZones: small and incomplete models', () => {
   it('a sub-assembly over 1.5 times the target size is cut by build step, a smaller one is one block', () => {
     const m = towers([200, 120, 80], { steps: true, submodel: true }); const r = assemblyZones(m); check(m, r);
     const blocksWith = (s: number) => r.zones.flatMap((z) => z.blocks).filter((b) => b.some((k) => m.instances[k]!.submodel === s)).length;
-    expect(blocksWith(1)).toBe(120);
+    expect(blocksWith(1)).toBe(1); // 2026-12-24: 블록 = 놓는 순서에서 이어진 구간. 탑 하나는 아무것도 묻지 않아서 통째로 한 블록이에요
     expect(blocksWith(2)).toBe(1);
   });
   it('a sub-assembly placement that sits on two objects goes to the one with most of it', () => {
@@ -167,7 +167,7 @@ describe('assemblyZones: small and incomplete models', () => {
     const block = r.zones.flatMap((z) => z.blocks).filter((b) => b.some(inPlacement));
     expect(block.length).toBe(1);
     expect([...block[0]!].sort((a, b) => a - b)).toEqual(placement);
-    expect(new Set(placement.map((k) => r.zoneOf[k]))).toEqual(new Set([r.zoneOf[0]]));
+    expect(new Set(placement.map((k) => r.zoneOf[k])).size).toBe(1); // 2026-12-24: 구역 = 놓는 순서를 자른 것 — 배치는 통째로 한 구역 안에 있어요
   });
   it('the zone count stays 1 or 3 to 10 whatever the number of objects', () => {
     for (const heights of [[70], [70, 70], [100, 30], Array<number>(8).fill(50), Array<number>(30).fill(50), Array<number>(40).fill(15), Array<number>(200).fill(1)]) {

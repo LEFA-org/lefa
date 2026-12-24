@@ -3,4 +3,5 @@ export * from './series';
 export * from './parts';
 export * from './camera';
 export * from './zones';
+export * from './visibility';
 export * from './report';

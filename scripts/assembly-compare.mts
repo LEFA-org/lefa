@@ -1,4 +1,4 @@
-// 조립 비교 페이지 (S0): 모델 × 조립 템플릿 격자의 품질 지표(M1~M12 · M15~M17)와 컨택트 시트를 ~/Downloads/LEFA-조립-비교/index.html 한 장에 만든다.
+// 조립 비교 페이지 (S0): 모델 × 조립 템플릿 격자의 품질 지표(M1~M12 · M15~M19)와 컨택트 시트를 ~/Downloads/LEFA-조립-비교/index.html 한 장에 만든다.
 // 지표는 evaluate()가 내는 프레임만 읽는 순수 함수(apps/api/src/lib/media-scene/assembly-metrics)가 잰다 — 미리보기 · 내보내기와 같은 값이다. 동작을 바꾸지 않는 개발 도구다.
 //   pnpm -s assembly:compare [--aspect 9:16|16:9] [--tag baseline] [--against <이전 tag>] [--out ~/Downloads/LEFA-조립-비교] [--templates a,b,…] [--models car,cube,ginger,ginger-nosteps]
 //        (--templates에 guided를 넣으면 템플릿이 아니라 조립 시퀀스 Guided를 직접 부른다 — Exploded Assembly 장면 틀의 조립 장면만 Guided로 바꾼다)
@@ -173,7 +173,7 @@ const prev = against && existsSync(join(out, `results-${against}-${aspect.replac
 writeFileSync(join(out, `results-${tag}-${aspect.replace(':', 'x')}.json`), JSON.stringify({ ...meta, cells }, null, 1));
 if (against && !prev) notes.push(`--against ${against}: results-${against}-${aspect.replace(':', 'x')}.json not found.`);
 
-const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17'];
+const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17', 'M18', 'M19'];
 const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 /** 표 칸에 쓰는 한 줄 수치 */
 function headline(m: MetricResult): string {
@@ -183,11 +183,12 @@ function headline(m: MetricResult): string {
     case 'M5': return pct(v.offFrac!, 0); case 'M6': return `${v.startLiftKnown ? `${v.startLiftMm!.toFixed(1)}mm` : '–'} · ${v.endResidual}`; case 'M7': return `${v.fadeParts} · ${v.maxHighlight!.toFixed(2)}`;
     case 'M8': return `${v.maxSpeedDegPerS!.toFixed(0)}°/s`; case 'M9': return `${v.maxNew}`; case 'M10': return v.samples ? pct(v.inFrame!, 0) : '–'; case 'M11': return `${v.events}`; case 'M12': return `${v.idleS!.toFixed(2)}s`;
     case 'M15': return `${pct(v.multiFrac!)} · ${pct(v.jumpFrac!)}`; case 'M16': return `${pct(v.mixedFrac!)} · ${pct(v.outsideFrac!)} · ${v.minSwitchGapS === undefined ? '–' : `${v.minSwitchGapS.toFixed(1)}s`}`; case 'M17': return `${v.minSeconds!.toFixed(1)}s · ${pct(v.minInFrame!, 0)}`;
+    case 'M18': return v.measured ? `${pct(v.hiddenFrac!)} · ${pct(v.meanVisible!, 0)}` : '–'; case 'M19': return v.measured ? `${pct(v.enclosedFrac!)} · ${v.meanOpen!.toFixed(1)}` : '–';
     default: return '';
   }
 }
-const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle', M15: 'Two or more places at once · far jumps', M16: 'Two zones in flight · out of turn · closest switches', M17: 'Shortest zone · worst zone in frame' };
-const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle', M15: 'Spots', M16: 'Zone switch', M17: 'Zone shown' };
+const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle', M15: 'Two or more places at once · far jumps', M16: 'Two zones in flight · out of turn · closest switches', M17: 'Shortest zone · worst zone in frame', M18: 'Arrive hidden behind placed parts · mean visible share', M19: 'Go into a walled-in space · mean open directions (of 8)' };
+const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle', M15: 'Spots', M16: 'Zone switch', M17: 'Zone shown', M18: 'Hidden arrival', M19: 'Enclosed' };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cls = (m: MetricResult) => (m.pass === null ? 'na' : m.pass ? 'ok' : 'bad');
 const prevOf = (c: Cell, id: string) => prev?.cells.find((x) => x.model === c.model && x.template === c.template)?.report.metrics.find((m) => m.id === id);

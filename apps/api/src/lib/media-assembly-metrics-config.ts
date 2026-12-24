@@ -66,6 +66,19 @@ export const ASM_METRICS_CONFIG = {
   /** M17 구역별 최소 노출: 구역 차례의 길이 ≥ minS초 · 그동안 구역 상자가 화면 안(frame.margin)인 프레임 비율 ≥ minInFrame */
   zoneExposure: { minS: 2, minInFrame: 0.95 },
 
+  // ── M18 · M19 (2026-12-24 조립 순서 재설계 — 값은 모두 TBD) ──
+  /**
+   * M18 도착 순간 화면에서 가려진 부품: 도착 프레임의 카메라에서 부품 상자의 표본점 15개(안쪽으로 inset 비율만큼) 가운데 이미 놓인 부품에 막히지 않은 비율 < minVisible이면 "가려진 채 도착".
+   * 그런 부품의 비율 ≤ maxFrac (뒤쪽 면에 붙는 부품은 카메라가 돌지 않으면 가려지므로 0이 목표는 아니다)
+   */
+  hidden: { inset: 0.1, minVisible: 0.1, maxFrac: 0.15, /** 이 프레임 수만큼 보이는 채 멈춰 있으면 내려앉은 것 (옆자리에서 쌓이는 덩어리 부품을 옆자리에서 재려고 — M19도 같이 쓴다) */ stillFrames: 3 },
+
+  /**
+   * M19 이미 둘러싸인 공간으로 들어가는 부품: 부품 윗면 가운데(liftMm 위)에서 azimuths개 방위 · 높이각 elevationDeg로 그은 선 가운데 이미 놓인 부품에 막히지 않은 것이 maxOpen개 이하면 "둘러싸인 공간".
+   * 그런 부품의 비율 ≤ maxFrac
+   */
+  enclosed: { azimuths: 8, elevationDeg: 30, liftMm: 0.4, maxOpen: 3, maxFrac: 0.05 },
+
   /** 부품이 하나도 없거나 상자를 모를 때 쓰는 값: 화면 투영의 가까운 면 (mm) */
   nearMm: 1,
 } as const;

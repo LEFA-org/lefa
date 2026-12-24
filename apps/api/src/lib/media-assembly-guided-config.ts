@@ -52,6 +52,12 @@ export const GUIDED_CONFIG = {
   reach: { individual: 3.2, burst: 2, distanceFit: 0.3 },
   /** 받침: 놓이는 부품은 이미 놓인 부품이나 바닥과 이 틈(mm) 안에서 닿아야 한다 (지표 M4의 허용 오차 0.5mm보다 조금 작게 — 지표가 닿았다고 보는 쌍만 쓴다) */
   support: { toleranceMm: 0.4 },
+  /**
+   * 보이는 조립 (2026-12-24 조립 순서 재설계 — 값은 모두 TBD): 겉이 먼저 서고 안이 나중에 채워지지 않게 하는 규칙의 숫자.
+   * 부품마다 윗면 가운데(liftMm 위)에서 azimuths개 방위로 elevationDeg 높이각의 선을 그어요. 이미 놓인 부품(상자를 shrinkMm 줄인 것)에 막히지 않은 선의 수가 "열린 방위"예요.
+   * 아직 안 놓인 부품의 열린 방위를 minOpen 아래로 떨어뜨리는 부품은 놓지 않고(구덩이를 만들지 않아요), 그런 부품밖에 없을 때만 놓아요. cellMm = 선을 찾는 격자 칸
+   */
+  visible: { azimuths: 8, elevationDeg: 30, minOpen: 6, liftMm: 0.4, shrinkMm: 0.5, cellMm: 32 },
   /** 구역 순서(조립 구역이 둘 이상일 때): 같은 층에서 가장 가까운 부품보다 이만큼(mm, 두 스터드)까지 먼 후보 가운데서는, 다른 부품의 끼우는 길을 닫지 않는 것을 먼저 놓는다 (TBD) */
   zoneOrder: {
     detourMm: 16,

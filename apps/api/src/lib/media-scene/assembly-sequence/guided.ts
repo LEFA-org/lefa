@@ -2,7 +2,7 @@
 // 순수 · 결정적 (같은 입력 → 같은 출력). 숫자는 모두 ../../media-assembly-guided-config의 GUIDED_CONFIG (TBD). 손은 그리지 않는다 — 손이 있는 느낌은 궤적(운반 → 정렬 → 누르기 → 쉼)과 박자로 낸다.
 // 이 파일은 셋을 잇기만 한다: 순서(./guided-order) · 박자(./guided-beat) · 카메라(./guided-camera).
 //
-//  H1 순서   : 단계 → 서브모델 → 구조(아래에서 위 · 안에서 밖). 단계가 없으면(서로 다른 step 값이 둘 미만) 서브모델, 그다음 구조 순서 (sequential의 orderParts).
+//  H1 순서   : (asm-r1부터 먼저) 보이는 조립 — 겉이 먼저 서고 안이 나중에 채워지지 않게, 아직 안 놓인 부품을 가리거나 덮는 부품을 미뤄요 (./guided-order 맨 위). 그 안에서 단계 → 서브모델 → 구조(아래에서 위 · 안에서 밖). 단계가 없으면(서로 다른 step 값이 둘 미만) 서브모델, 그다음 구조 순서 (sequential의 orderParts).
 //             조립 구역(./zones)이 둘 이상이거나 똑같은 서브 조립이 있으면 구역 → 블록 → 판 한 장 층 → 방금 놓은 부품과 가까운 것 (guided-order의 zoneOrder) — 한 번에 한 곳만 쌓는다.
 //  H2 받침   : 새로 놓이는 부품은 이미 놓인 부품이나 바닥에 닿아 있다 — connections.json(model.links)이 있으면 그것, 없으면 부품 상자가 맞닿은 것 (guided-order). 받침을 알 수 없는 부품 수는 결과(guided.unsupported)에 남는다.
 //  H3 축     : 부품은 자기 로컬 축 6방향 중 스터드 축(+Y)부터 막히지 않는 첫 방향으로 들어온다 (AnimationTrack.insert = 'axis' — evaluate · approach).
