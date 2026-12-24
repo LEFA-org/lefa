@@ -132,6 +132,19 @@ function zoneViews(o: SequenceInput, table: AssemblyZones, zoneAt: ArrayLike<num
   return comps.map((_, i) => { const v = views[k]!; if (i < n - 1) k = next[i]![k]!; return v; });
 }
 
+/**
+ * 구역 방위 · 높이는 계획에서 가장 비싼 계산이고 장면 길이 · 속도와는 상관이 없어요 (모델 · 구도 묶음 · 상자 · 돌 수 있는 각 · 영웅 방위에만 달려요).
+ * 편집기는 한 번 바꿀 때 계획을 여러 번 세우니 모델마다 기억해 둬요 (같은 입력 → 같은 값)
+ */
+const viewCache = new WeakMap<SequenceInput['model'], Map<string, View[]>>();
+function cachedZoneViews(...args: Parameters<typeof zoneViews>): View[] {
+  const [o, , , comps, boxes, seq, reach, endReach, fill] = args;
+  const key = JSON.stringify([o.endView.yawDeg, fill, reach, endReach, comps.map((c) => [c.lo, c.hi, c.zones]), boxes, seq.map((p) => p.idx)]);
+  let byKey = viewCache.get(o.model); if (!byKey) { byKey = new Map(); viewCache.set(o.model, byKey); }
+  let hit = byKey.get(key); if (!hit) { hit = zoneViews(...args); byKey.set(key, hit); }
+  return hit;
+}
+
 /** estCost = 순서의 [lo, hi)를 보이는 데 드는 대략의 프레임 (박자가 정한다) · tail = 박자가 바라는 꼬리 프레임 · table = 조립 구역 (순서에 구역이 있을 때만 읽는다) */
 export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCost: (lo: number, hi: number) => number; tail: number }, table?: AssemblyZones): GuidedStage {
   const { model, fps } = o; const K = G; const seq = order.seq; const N = seq.length; const { estCost, tail } = beat;
@@ -181,7 +194,7 @@ export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCos
   });
   // 다른 물체로 넘어가는 회전 · 끝 공개는 필요하면 더 멀리 돌아요(반대편에 선 작은 물체는 큰 집을 등져야 보여요) — 그만큼 오래 돌고, 그동안은 부품이 날지 않아요
   const far = K.camera.zone.farTurn;
-  if (spin) views.push(...zoneViews(o, table!, order.zone!, comps, camBoxes, seq, spin.map((frames, ci) => (ci && !sameObject(table!, comps[ci - 1]!, comps[ci]!) ? far.maxDeg : reachDeg(frames))), far.maxDeg, fill));
+  if (spin) views.push(...cachedZoneViews(o, table!, order.zone!, comps, camBoxes, seq, spin.map((frames, ci) => (ci && !sameObject(table!, comps[ci - 1]!, comps[ci]!) ? far.maxDeg : reachDeg(frames))), far.maxDeg, fill));
   const farLen = (least: number, from: number, to: number) => Math.max(least, Math.round(Math.min(far.maxSeconds, Math.abs(wrap(to - from)) / far.degPerSecond) * fps));
   const turnLen = (from: number, to: number) => Math.round(Math.min(K.camera.turnSeconds.max, Math.max(K.camera.turnSeconds.min, Math.abs(wrap(to - from)) / K.camera.turnDegPerSecond)) * fps);
   const pre = Math.round((zoned ? K.camera.zone.holdBeforeSeconds : K.camera.holdBeforeSeconds) * fps), post = Math.round(K.camera.settleAfterSeconds * fps);
