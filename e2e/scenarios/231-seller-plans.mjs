@@ -13,7 +13,7 @@ export default {
   tags: ['parts', 'plan', 'sellers', 'a11y', 'mobile'],
   async run({ p, b, base, expect, artifacts }) {
     const OFF = process.env.E2E_SELLER_PLANS === '0';
-    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/230-${n}.png`, fullPage: true }); };
+    const shot = async (page, n) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/231-${n}.png`, fullPage: true }); };
     // 공용 계정은 앞 시나리오들이 판매자 조회 횟수(한 시간에 6번)를 이미 썼다 — 이 시나리오의 시작 조건으로 그 횟수를 비운다
     execFileSync('psql', [process.env.DATABASE_URL, '-c', "delete from rate_hits where key like 'seller-plans:%'"], { stdio: 'ignore' });
     const { id: workId, listId, planUrl } = await planForWork(p, { base, title: `E2E Sellers ${Date.now().toString(36)}` });

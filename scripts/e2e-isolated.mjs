@@ -33,7 +33,7 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? 
   MEDIA_LAB_V2: env.E2E_MEDIA_V2 === '0' ? '' : '1',
   // Photo Mode(PHOTO_MODE)도 기본으로 꺼 두지만 E2E는 켜고 돈다 (200). 꺼진 모습은 E2E_PHOTO_MODE=0으로 200 시나리오만 돌려 본다
   PHOTO_MODE: env.E2E_PHOTO_MODE === '0' ? '' : '1',
-  // 구매 계획 3종(SELLER_PLANS)은 기본으로 꺼 두지만 E2E는 켜고 돈다 (판매자는 가짜 출처 MARKET_PROVIDER=fake의 판매자 11곳). 꺼진 모습은 E2E_SELLER_PLANS=0으로 230 시나리오만 돌려 본다
+  // 구매 계획 3종(SELLER_PLANS)은 기본으로 꺼 두지만 E2E는 켜고 돈다 (판매자는 가짜 출처 MARKET_PROVIDER=fake의 판매자 11곳). 꺼진 모습은 E2E_SELLER_PLANS=0으로 231 시나리오만 돌려 본다
   SELLER_PLANS: env.E2E_SELLER_PLANS === '0' ? '' : '1',
   // 공개 템플릿 화면의 샘플 모델 메모리 캐시는 E2E에서 끈다 (샘플을 숨기는 시나리오가 바로 보이게)
   TPLPREVIEW_CACHE_MS: '0',
