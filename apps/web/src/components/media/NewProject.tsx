@@ -21,7 +21,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, UPLOAD_ACCEPT, PHOTOS_MAX, PROJECTS_MAX, isAudioFile, PROJECT_ASPECTS, IMAGE_ASPECT, TITLE_MAX, currentTemplate, isProjectKind, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect, type MediaProjectKind } from '@api/lib/media-project-config';
+import { AUDIO_ACCEPT, AUDIO_MAX_MB, AUDIO_NOTE, AUDIO_PER_PROJECT, MODEL_EXTENSIONS, UPLOAD_ACCEPT, PHOTOS_MAX, PROJECTS_MAX, PHOTO_TEMPLATES, isAudioFile, PROJECT_ASPECTS, IMAGE_ASPECT, TITLE_MAX, currentTemplate, isProjectKind, isTemplateSlug, newProjectLanding, modelContentError, modelFileError, modelTitle, uploadKindOf, type MediaProjectAspect, type MediaProjectKind } from '@api/lib/media-project-config';
 import { outputSize } from '@api/lib/media-layout';
 import { HEVC_NOTICE, groupRefusals, phoneFormatRefusal } from '@api/lib/media-physical-config';
 import type { WizardWork } from '@api/lib/media-projects';
@@ -101,8 +101,10 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const [log, setLog] = useState<BuildLog>({ state: 'idle' }); const [picked, setPicked] = useState<string[]>([]); const [logTry, setLogTry] = useState(0);
   // ?log=1 (작품 페이지의 "Make a progress video"): Source 단계를 건너뛰고 Setup부터. 이 작품에 Build Log 사진이 없으면 Source 단계로 돌아온다
   const deepLog = useRef(sp.get('log') === '1' && sp.get('source') === 'work' && !!sp.get('work') && !!usable.find((w) => w.id === sp.get('work')));
+  // 3D 모델이 있는 작품으로 영상을 만들 땐 사진을 고르게 하지 않는다 (주인 2026-12-24) — 사진을 달라고 온 길(?log=1 · 사진 템플릿 주소)만 Build Log를 읽는다
+  const modelOnly = sp.get('log') !== '1' && !Object.hasOwn(PHOTO_TEMPLATES, currentTemplate(sp.get('template') ?? '')) && ['ready', 'converting'].includes(works.find((w) => w.id === workId)?.model ?? 'none');
   useEffect(() => {
-    if (source !== 'work' || !workId || viaEntry || image) { setLog({ state: 'idle' }); return; }
+    if (source !== 'work' || !workId || viaEntry || image || modelOnly) { setLog({ state: 'idle' }); return; }
     let live = true; setLog({ state: 'loading' });
     void listBuildLogPhotos(workId).then((r) => {
       if (!live) return;
@@ -112,7 +114,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       if (deepLog.current) { deepLog.current = false; if (!r.photos.length) setStep(1); }
     }).catch(() => { if (live) { setLog({ state: 'error' }); if (deepLog.current) { deepLog.current = false; setStep(1); } } });
     return () => { live = false; };
-  }, [source, workId, logTry, image]);
+  }, [source, workId, logTry, image, modelOnly]);
   const [files, setFiles] = useState<File[]>([]);
   // 종류를 바꾸면: 화면비를 고르지 않았다면 그 종류의 처음 값으로, 이미지가 된 뒤에는 사진 한 장만 남긴다 (영상 · 음원 · 여러 장은 이미지에 쓰지 않는다)
   const setKind = (k: MediaProjectKind) => {

@@ -91,7 +91,7 @@ function CardThumb({ sh, slug, on }: { sh: Shell; slug: MediaTemplateSlug; on: b
 
 /**
  * 갤러리에 보일 템플릿 (실물 창작자 P1): 3D 모델이 없는 프로젝트는 사진 템플릿이 맨 앞이고 3D만 되는 카드(Model Tour · Assembly Preview)는 뺀다.
- * 모델이 있는 프로젝트는 그대로 (사진이 하나라도 있으면 사진 템플릿이 끝에 — 모자라면 "Needs {n} photos"로 잠긴다)
+ * 모델이 있는 프로젝트는 사진 템플릿을 띄우지 않는다 (주인 2026-12-24: 3D로 영상을 만들 땐 사진을 고르게 하지 않는다). 지금 쓰고 있는 사진 템플릿만 남긴다
  */
 export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   const { s, p } = sh;
@@ -99,7 +99,7 @@ export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   // 조립 재설계(MEDIA_ASSEMBLY_V1)가 켜지면 3D 프로젝트의 새 선택은 조립 · 모델 투어뿐 (옛 3D 카드는 숨기기만 — 지금 쓰고 있는 템플릿의 카드는 남아 고른 채로 보인다). 사진만인 프로젝트는 그대로 (쇼케이스가 기본 템플릿)
   const asm = !!sh.d.assemblyV1;
   const listed = listedTemplates({ v3: !!sh.d.templatesV3, asm });
-  if (p.model) { const cur = resolveTemplateSlug(s.templateSlug); return listed.filter((tpl) => (!tpl.photoFirst || projectPhotoIds(s).length > 0) && !(asm && hiddenByAssembly(tpl.slug) && tpl.slug !== cur)); }
+  if (p.model) { const cur = resolveTemplateSlug(s.templateSlug); return listed.filter((tpl) => (!tpl.photoFirst || tpl.slug === cur) && !(asm && hiddenByAssembly(tpl.slug) && tpl.slug !== cur)); }
   const flat = listed.filter((tpl) => tpl.slug !== 'assembly' && tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'detail-edit' && tpl.slug !== 'exploded-assembly' && tpl.slug !== 'dynamic-assembly' && tpl.slug !== 'build-story');
   return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
 }
