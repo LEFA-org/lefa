@@ -1,6 +1,7 @@
 // 조립 비교 페이지 (S0): 모델 × 조립 템플릿 격자의 품질 지표(설계서 6.1 M1~M12)와 컨택트 시트를 ~/Downloads/LEFA-조립-비교/index.html 한 장에 만든다.
 // 지표는 evaluate()가 내는 프레임만 읽는 순수 함수(apps/api/src/lib/media-scene/assembly-metrics)가 잰다 — 미리보기 · 내보내기와 같은 값이다. 동작을 바꾸지 않는 개발 도구다.
 //   pnpm -s assembly:compare [--aspect 9:16|16:9] [--tag baseline] [--against <이전 tag>] [--out ~/Downloads/LEFA-조립-비교] [--templates a,b,…] [--models car,cube,ginger,ginger-nosteps]
+//        (--templates에 guided를 넣으면 템플릿이 아니라 조립 시퀀스 Guided를 직접 부른다 — Exploded Assembly 장면 틀의 조립 장면만 Guided로 바꾼다)
 //        [--package 이름=<패키지 폴더>]… (litor-pack 출력: manifest.json · parts.json · model.glb — 실제 모델을 더한다) [--frames 8] [--no-render] [--video [--video-step 2]]
 // 컨택트 시트 · 영상은 실제 GPU(ANGLE Metal, E2E_GPU=1과 같은 새 헤드리스)로 뷰어를 그린다. 그릴 수 있는 모델 = GLB가 있는 것 (--package, 그리고 litor-pack이 있으면 Gingerbread House 샘플).
 // 기본 모델 넷은 테스트 fixture(apps/api/test/media-seq-fixtures): car 61(상자 없음) · cube 178(합성) · ginger 1461(단계 · 서브모델) · ginger-nosteps 1461(단계 없음)
@@ -12,6 +13,8 @@ import { homedir, tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { parsePackageFile } from '../packages/model-package/src';
 import { buildProjectFromTemplate, evaluate, glbJsonEnd, lastApproachStats, modelInfoOf, partBoxesFromGlb, sceneFrameView, type ModelInfo, type ProjectSnapshot } from '../apps/api/src/lib/media-scene';
+import { guidedNaturalFrames } from '../apps/api/src/lib/media-scene/assembly-sequence';
+import { heroEndView, setSnapshotSceneSequence } from '../apps/api/src/lib/media-scene/scene-sequence';
 import { collectSeries, measureSeries, partLives, type AssemblyReport, type MetricResult } from '../apps/api/src/lib/media-scene/assembly-metrics';
 import { big, car, cube, ginger } from '../apps/api/test/media-seq-fixtures';
 
@@ -22,7 +25,7 @@ const root = new URL('..', import.meta.url).pathname;
 const aspect = arg('--aspect', '9:16') as '9:16' | '16:9'; const tag = arg('--tag', 'baseline')!; const against = arg('--against');
 const out = resolve((arg('--out', join(homedir(), 'Downloads/LEFA-조립-비교'))!).replace(/^~/, homedir()));
 const SLUGS = (arg('--templates', 'cinematic-reveal,assembly-preview,satisfying-build-v2,build-story,exploded-assembly,dynamic-assembly')!).split(',');
-const NAMES: Record<string, string> = { 'cinematic-reveal': 'Cinematic Showcase (Build)', 'assembly-preview': 'Assembly Preview', 'satisfying-build-v2': 'Satisfying Build', 'build-story': 'Build Story', 'exploded-assembly': 'Exploded Assembly', 'dynamic-assembly': 'Dynamic Assembly' };
+const NAMES: Record<string, string> = { 'cinematic-reveal': 'Cinematic Showcase (Build)', 'assembly-preview': 'Assembly Preview', 'satisfying-build-v2': 'Satisfying Build', 'build-story': 'Build Story', 'exploded-assembly': 'Exploded Assembly', 'dynamic-assembly': 'Dynamic Assembly', guided: 'Guided (by the manual)' };
 const sheetFrames = Number(arg('--frames', '8')); const render = !args.includes('--no-render'); const video = args.includes('--video'); const videoStep = Number(arg('--video-step', '2'));
 mkdirSync(out, { recursive: true });
 
@@ -31,9 +34,10 @@ type Entry = { name: string; label: string; model: ModelInfo; source: string; /*
 const entries: Entry[] = [];
 function fromPackage(dir: string): { model: ModelInfo; ids: string[] } {
   const parts = parsePackageFile('parts', JSON.parse(readFileSync(join(dir, 'parts.json'), 'utf8')));
+  const conn = existsSync(join(dir, 'connections.json')) ? parsePackageFile('connections', JSON.parse(readFileSync(join(dir, 'connections.json'), 'utf8'))) : null;
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { model: { bounds: never }; counts: { unique_parts: number } };
   const glb = readFileSync(join(dir, 'model.glb')); const end = glbJsonEnd(glb.subarray(0, 20)); const boxes = end ? partBoxesFromGlb(glb.subarray(0, end), manifest.counts.unique_parts) : null;
-  const model = modelInfoOf(manifest.model.bounds, parts.instances, { colors: parts.colors, parts: boxes ? parts.parts.map((p, i) => (boxes[i] ? { ...p, box: boxes[i] } : p)) : parts.parts, submodels: parts.submodels ?? [] });
+  const model = modelInfoOf(manifest.model.bounds, parts.instances, { colors: parts.colors, parts: boxes ? parts.parts.map((p, i) => (boxes[i] ? { ...p, box: boxes[i] } : p)) : parts.parts, submodels: parts.submodels ?? [], ...(conn?.edges.length ? { links: conn.edges.map((e) => ({ a: e.a, b: e.b, kind: e.kind })) } : {}) });
   return { model, ids: parts.instances.map((i) => i.id) };
 }
 /** litor-pack으로 Gingerbread House 샘플을 패키지로 (있을 때만) — fixture ginger와 인스턴스 순서 · 위치가 같은지 확인한다 */
@@ -63,7 +67,15 @@ if (!entries.length) { console.error('no models'); process.exit(1); }
 // ── 측정 ──
 type Cell = { model: string; template: string; durationFrames: number; report: AssemblyReport; coldPlanMs: number; boxTests: number; seriesMs: number; assembled: number; sheet?: string; video?: string };
 const hasSteps = (m: ModelInfo) => m.instances.some((i) => (i.step ?? 0) > 0);
-const buildFor = (slug: string, m: ModelInfo): ProjectSnapshot => buildProjectFromTemplate(slug as never, { aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true } as never).snapshot;
+const templateSnap = (slug: string, m: ModelInfo, seconds?: number): ProjectSnapshot => buildProjectFromTemplate(slug as never, { aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}) } as never).snapshot;
+/** Guided: Exploded Assembly의 Hook · Reveal 사이 조립 장면을 Guided의 자연스러운 길이로 맞추고 시퀀스를 Guided로 바꾼다 */
+function guidedSnap(m: ModelInfo): ProjectSnapshot {
+  const base = templateSnap('exploded-assembly', m); const others = base.scenes.filter((x) => x.id !== 'scene-2').reduce((n, x) => n + x.durationFrames, 0);
+  const nat = guidedNaturalFrames({ model: m, fps: base.fps, seed: 42, idPrefix: 'scene-2-anim', endView: heroEndView(null) });
+  const snap = templateSnap('exploded-assembly', m, Math.ceil((others + nat) / base.fps));
+  const r = setSnapshotSceneSequence(snap, 'scene-2', { kind: 'guided' }, m); if (!r.ok) throw new Error(`guided: ${r.reason}`); return r.snapshot;
+}
+const buildFor = (slug: string, m: ModelInfo): ProjectSnapshot => (slug === 'guided' ? guidedSnap(m) : templateSnap(slug, m));
 const cells: Cell[] = []; const snaps = new Map<string, ProjectSnapshot>();
 for (const e of entries) for (const slug of SLUGS) {
   const snap = buildFor(slug, e.model); snaps.set(`${e.name}|${slug}`, snap);

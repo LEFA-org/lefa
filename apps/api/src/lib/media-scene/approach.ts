@@ -238,6 +238,7 @@ export type ApproachReq = {
   /** true = 방향을 바꾸지 않는다 (분해 자리에서 시작하는 조립 — dir · dist가 곧 분해 자리 → 제자리 직선): 후보 · 호 · 바닥 검사 없이 그 직선이 막혔는지만 본다 */ fixed?: boolean;
   /** 분해 자리를 떠나는 때 (장면 프레임 — WaitingParts.dep와 같은 시계). 있으면 그보다 늦게 떠나는 기다리는 부품도 막는 것으로 본다 */ dep?: number;
   /** true = 분해 자리가 제자리라 움직이지 않는 부품과 겹치는 부품(heldInPlace) — 날아오지 않고 제자리에서 나타난다 */ held?: boolean;
+  /** 끼우는 축 후보 (AnimationTrack.insert — 부품 자신의 로컬 축, 앞의 것부터): 있으면 방향 후보가 이 목록뿐이다 (위 · 기울인 위 · 옆 후보를 쓰지 않는다). dir은 axes[0]이다 */ axes?: readonly Vec3[];
   /** fixed일 때: 분해 자리 → via → 제자리 (via = 제자리에서 본 중간 지점의 오프셋 — 없으면 분해 자리까지 직선) · reach = 다른 길을 찾을 때 마지막 구간 길이의 기본 (mm) */ via?: Vec3; reach?: number;
 };
 /** dir = 쓸 방향, arc = 호의 부푸는 정도에 곱할 비율 (1 = 그대로, 0 = 직선) */
@@ -314,7 +315,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       const lz = solveLoose(r, Lz);
       return lz;
     }
-    for (const d of approachCandidates(r.dir, r.radial)) {
+    for (const d of r.axes ?? approachCandidates(r.dir, r.radial)) {
       const sc = straight(d);
       if (sc < bestScore - 1e-9) { best = d; bestScore = sc; bestStraight = sc; }
       if (sc === 0 || ctx.left <= 0) break;
