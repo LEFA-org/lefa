@@ -1,14 +1,16 @@
-// Guided의 카메라 (설계서 H8 · H10): 구도 묶음(이웃 부품 → 구도) · 구도마다 방위와 상자 · 회전 박자(부품이 하나도 날지 않는 구간)의 길이 → 구도(shots) · 회전 박자(turns) · 묶음(groups). 순수 · 결정적.
+// Guided의 카메라 (설계서 H8 · H10, 구역 설계 3.4): 구도 묶음(조립 구역이 둘 이상이면 구역 하나 = 구도 하나, 아니면 이웃 부품 → 구도) · 구도마다 방위와 상자 · 회전 박자(부품이 하나도 날지 않는 구간)의 길이 → 구도(shots) · 회전 박자(turns) · 묶음(groups). 순수 · 결정적.
 // 부르는 순서는 ./guided: guidedStage(박자보다 먼저 — 어떤 부품이 어느 구도인지, 회전에 드는 시간) → guided-beat의 guidedBeat → guidedShots(놓인 때를 보고 구도의 프레임을 정한다).
 import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
 import { CAS_CONFIG as C } from '../../media-cinematic-assembly-config';
 import type { AnimationTrack, Bounds, CameraShot } from '../schema';
 import type { GuidedSeg } from './guided-beat';
 import type { GuidedOrder } from './guided-order';
-import { boxOf, chooseView, diagOf, partition, unionBox, type Part, type View } from './sequential';
-import type { SeqGroup, SeqTurn, SequenceInput } from './types';
+import { boxOf, chooseView, diagOf, partition, segmentHitsBox, unionBox, type Part, type View } from './sequential';
+import type { SeqGroup, SeqTurn, SeqZone, SequenceInput } from './types';
+import type { AssemblyZones } from './zones';
+import { worldBoxesOf } from '../approach';
 
-type Comp = { lo: number; hi: number; box: Bounds; est: number };
+type Comp = { lo: number; hi: number; box: Bounds; est: number; /** 구역 구도일 때: 이 구도가 맡은 구역 번호 (차례대로) */ zones?: number[] };
 
 const wrap = (d: number) => ((d % 360) + 540) % 360 - 180;
 
@@ -17,12 +19,91 @@ export type GuidedStage = {
   /** 순서의 칸 → 묶음 · 구도 */ groupOfIdx: Int32Array; compOf: Int32Array;
   /** 구도마다: 방위 · 카메라 상자 · 돌아 들어가는 프레임 수 · 그 앞에서 부품이 하나도 날지 않는 프레임 수 */
   views: View[]; camBoxes: Bounds[]; turnTo: number[]; windows: number[];
-  /** 끝 구도로 도는 프레임 수 · 카메라가 움직이기 전 · 멈춘 뒤의 틈 · 채움 · 마지막 부품 뒤에 남기는 꼬리 */
-  endTurn: number; pre: number; post: number; fill: number; tailFrames: number;
+  /** 끝 구도로 도는 프레임 수 · 카메라가 움직이기 전(endPre = 끝 구도로 가기 전) · 멈춘 뒤의 틈 · 채움 · 마지막 부품 뒤에 남기는 꼬리 */
+  endTurn: number; pre: number; endPre: number; post: number; fill: number; tailFrames: number;
+  /** 구역이 둘 이상일 때만: 구역표 · 순서의 칸마다 "지금 차례인 구역"(뒤 구역을 쌓는 중에 마무리하는 앞 구역의 부품은 뒤 구역 차례로 친다) */
+  zones?: AssemblyZones; turnOf?: Int32Array;
 };
 
-/** estCost = 순서의 [lo, hi)를 보이는 데 드는 대략의 프레임 (박자가 정한다) · tail = 박자가 바라는 꼬리 프레임 */
-export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCost: (lo: number, hi: number) => number; tail: number }): GuidedStage {
+/** 순서를 구역 차례대로 끊은 구도 (구역 하나 = 구도 하나). 길이가 모자라 구도마다 가장 짧은 시간을 줄 수 없으면 같은 물체의 이웃부터(그다음 짧은 것부터) 한 구도로 묶어요 */
+function zoneComps(o: SequenceInput, order: GuidedOrder, table: AssemblyZones, estCost: (lo: number, hi: number) => number, W0: number): { comps: Comp[]; turnOf: Int32Array } {
+  const zone = order.zone!; const turnOf = new Int32Array(zone.length); let top = 0;
+  zone.forEach((z, i) => { if (z > top) top = z; turnOf[i] = top; });
+  const comps: Comp[] = [];
+  turnOf.forEach((z, i) => { const last = comps[comps.length - 1]; if (last && last.zones![0] === z) last.hi = i + 1; else comps.push({ lo: i, hi: i + 1, box: o.model.bounds, est: 0, zones: [z] }); });
+  for (const c of comps) c.est = estCost(c.lo, c.hi);
+  const window = Math.round((G.camera.zone.holdBeforeSeconds + G.camera.turnSeconds.max + G.camera.settleAfterSeconds) * o.fps);
+  const fit = Math.max(1, Math.floor((W0 + window) / (Math.round(G.beat.zoneMinSeconds * o.fps) + window)));
+  while (comps.length > fit) {
+    let at = 0, best = Infinity;
+    for (let i = 0; i + 1 < comps.length; i++) { const v = (sameObject(table, comps[i]!, comps[i + 1]!) ? 0 : 1e9) + comps[i]!.est + comps[i + 1]!.est; if (v < best) { best = v; at = i; } }
+    const a = comps[at]!, b = comps[at + 1]!;
+    comps.splice(at, 2, { lo: a.lo, hi: b.hi, box: a.box, est: a.est + b.est, zones: [...a.zones!, ...b.zones!] });
+  }
+  return { comps, turnOf };
+}
+/** 앞 구도의 마지막 구역과 뒤 구도의 첫 구역이 같은 물체인가 */
+const sameObject = (table: AssemblyZones, a: Comp, b: Comp) => table.zones[a.zones![a.zones!.length - 1]!]!.objects.some((x) => table.zones[b.zones![0]!]!.objects.includes(x));
+
+/** 구역 구도의 상자: 구역 부품(이 구도에서 마무리하는 앞 구역 부품까지)에, 이미 놓인 이웃을 contextPad 안쪽만큼 더해요 */
+function zoneFocusBox(o: SequenceInput, table: AssemblyZones, c: Comp, seq: readonly Part[], partAt: readonly Part[], diag: number): Bounds {
+  const list = [...seq.slice(c.lo, c.hi), ...c.zones!.flatMap((z) => table.zones[z]!.indices.map((k) => partAt[k]!))];
+  const base = boxOf(o.model, list, 0, 0); const wb = worldBoxesOf(o.model);
+  const pad = G.camera.zone.contextPad * diagOf(base); const min = [...base.min] as Bounds['min'], max = [...base.max] as Bounds['max'];
+  for (let i = 0; wb && i < c.lo; i++) {
+    const at = seq[i]!.idx * 6; if (Number.isNaN(wb.box[at]!)) continue;
+    let near = true; for (let a = 0; a < 3; a++) if (wb.box[at + 3 + a]! < base.min[a]! - pad || wb.box[at + a]! > base.max[a]! + pad) { near = false; break; }
+    if (near) for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a]!, Math.max(wb.box[at + a]!, base.min[a]! - pad)); max[a] = Math.max(max[a]!, Math.min(wb.box[at + 3 + a]!, base.max[a]! + pad)); }
+  }
+  // 날아오는 부품 몫: 옆 · 아래는 조금, 위(부품이 주로 오는 쪽)는 더
+  const side = G.camera.zone.sidePad * diag; const top = G.camera.zone.topPad * diag;
+  return { min: [min[0] - side, min[1] - side, min[2] - side], max: [max[0] + side, max[1] + top, max[2] + side] };
+}
+
+/**
+ * 구역 구도들의 방위 · 높이를 한꺼번에 (동적계획): 구도마다 가림이 적은 후보를 고르되, 이웃한 구도 사이는 그 회전 시간에 돌 수 있는 각(reach[i]) 안이고
+ * 마지막 구도는 영웅 방위에서 endReach 안 (끝 공개로 돌아올 수 있게). 값은 GUIDED_CONFIG.camera.zone.view
+ */
+function zoneViews(o: SequenceInput, comps: readonly Comp[], boxes: readonly Bounds[], seq: readonly Part[], reach: readonly number[], endReach: number): View[] {
+  const V = G.camera.zone.view; const wb = worldBoxesOf(o.model); const hero = o.endView.yawDeg;
+  const [yawA, yawB] = G.camera.yawSweepDeg; const n = comps.length;
+  const views: View[] = [];
+  for (let yaw = 0; yaw < 360; yaw += V.yawStepDeg) for (const elevationDeg of V.elevationsDeg) views.push({ yawDeg: wrap(hero + yaw), elevationDeg });
+  const every = <T>(list: T[], max: number) => (list.length > max ? list.filter((_, i) => i % Math.ceil(list.length / max) === 0) : list);
+  const costs = comps.map((c, ci) => {
+    const box = boxes[ci]!; const mid = box.min.map((v, a) => (v + box.max[a]!) / 2); const far = 2 * diagOf(box) + diagOf(o.model.bounds);
+    const known = (p: Part) => !!wb && !Number.isNaN(wb.box[p.idx * 6]!);
+    const points = every(seq.slice(c.lo, c.hi).filter(known), V.parts).map((p) => [0, 1, 2].map((a) => (wb!.box[p.idx * 6 + a]! + wb!.box[p.idx * 6 + 3 + a]!) / 2) as [number, number, number]);
+    const walls = every(seq.slice(0, c.lo).filter(known), V.boxes);
+    const target = hero + yawA + (yawB - yawA) * (n > 1 ? ci / (n - 1) : 0.5);
+    return views.map((v) => {
+      const a = (v.yawDeg * Math.PI) / 180, e = (v.elevationDeg * Math.PI) / 180;
+      const cam: [number, number, number] = [mid[0]! + Math.cos(e) * Math.sin(a) * far, mid[1]! + Math.sin(e) * far, mid[2]! + Math.cos(e) * Math.cos(a) * far];
+      let hidden = 0; for (const p of points) if (walls.some((w) => segmentHitsBox(p, cam, wb!.box, w.idx * 6))) hidden++;
+      return V.occlusion * (points.length ? hidden / points.length : 0) + V.target * (Math.abs(wrap(v.yawDeg - target)) / 180) + (v.elevationDeg === V.elevationsDeg[0] ? 0 : V.raise);
+    });
+  });
+  // 뒤에서부터: rest[k] = 이 구도가 후보 k일 때 끝까지의 가장 작은 값 · next[i][k] = 그때의 다음 후보
+  let rest = views.map((v, k) => (Math.abs(wrap(v.yawDeg - hero)) <= endReach + 1e-9 ? costs[n - 1]![k]! : Infinity));
+  const next: number[][] = [];
+  for (let i = n - 2; i >= 0; i--) {
+    const pick: number[] = [];
+    rest = views.map((v, k) => {
+      let best = Infinity, at = k;
+      views.forEach((w, j) => {
+        const d = Math.abs(wrap(w.yawDeg - v.yawDeg)); if (d > reach[i + 1]! + 1e-9) return;
+        const s = rest[j]! + V.turn * (d / 180) + (d < 1e-9 ? V.still : 0); if (s < best - 1e-9) { best = s; at = j; }
+      });
+      pick[k] = at; return costs[i]![k]! + best;
+    });
+    next[i] = pick;
+  }
+  let k = rest.indexOf(Math.min(...rest));
+  return comps.map((_, i) => { const v = views[k]!; if (i < n - 1) k = next[i]![k]!; return v; });
+}
+
+/** estCost = 순서의 [lo, hi)를 보이는 데 드는 대략의 프레임 (박자가 정한다) · tail = 박자가 바라는 꼬리 프레임 · table = 조립 구역 (순서에 구역이 있을 때만 읽는다) */
+export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCost: (lo: number, hi: number) => number; tail: number }, table?: AssemblyZones): GuidedStage {
   const { model, fps } = o; const K = G; const seq = order.seq; const N = seq.length; const { estCost, tail } = beat;
   const sec = (s: number) => Math.max(1, Math.round(s * fps));
   const diag = Math.max(1, diagOf(model.bounds));
@@ -30,30 +111,37 @@ export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCos
   // ── 구도 묶음: 이웃 부품을 그룹으로 → 구도(comp)로 (부품 상자가 합쳐도 작은 이웃끼리) ──
   const units: Part[][] = []; { let last = -1; seq.forEach((p, i) => { if (order.unit[i] !== last || order.source === 'spatial') { units.push([]); last = order.unit[i]!; } units[units.length - 1]!.push(p); }); }
   const groupCount = Math.max(1, Math.min(units.length, 16, Math.round(Math.sqrt(N) / 1.5)));
-  const groupParts = partition(units, groupCount); const groupBounds: { lo: number; hi: number }[] = []; { let at = 0; for (const g of groupParts) { groupBounds.push({ lo: at, hi: at + g.length }); at += g.length; } }
+  const groupParts = partition(units, groupCount); let groupBounds: { lo: number; hi: number }[] = []; { let at = 0; for (const g of groupParts) { groupBounds.push({ lo: at, hi: at + g.length }); at += g.length; } }
   const boxRange = (lo: number, hi: number) => boxOf(model, seq.slice(lo, hi), diag, 0);
-  let comps: Comp[] = [];
-  for (const g of groupBounds) {
+  const W0 = o.frames - tail; // 마지막 부품이 놓일 수 있는 가장 늦은 프레임 + 1
+  const zoned = table && order.zone ? zoneComps(o, order, table, estCost, W0) : null;
+  let comps: Comp[] = zoned ? zoned.comps : [];
+  if (!zoned) for (const g of groupBounds) {
     const b = boxRange(g.lo, g.hi); const last = comps[comps.length - 1]; const u = last ? unionBox(last.box, b) : b;
     if (last && diagOf(u) <= K.camera.mergeDiag * diag) { last.hi = g.hi; last.box = u; last.est = estCost(last.lo, g.hi); } else comps.push({ lo: g.lo, hi: g.hi, box: b, est: estCost(g.lo, g.hi) });
   }
-  const W0 = o.frames - tail; // 마지막 부품이 놓일 수 있는 가장 늦은 프레임 + 1
   const turnFrames = sec((K.camera.turnSeconds.min + K.camera.turnSeconds.max) / 2);
   const maxComps = Math.max(1, Math.min(K.camera.maxCompositions, Math.floor((0.2 * W0) / turnFrames) + 1, Math.floor(W0 / sec(K.camera.minHoldSeconds))));
   const minHold = sec(K.camera.minHoldSeconds);
-  while (comps.length > 1 && (comps.length > maxComps || comps.some((c) => c.est < minHold))) {
+  while (!zoned && comps.length > 1 && (comps.length > maxComps || comps.some((c) => c.est < minHold))) {
     let k = 0; comps.forEach((c, i) => { if (c.est < comps[k]!.est) k = i; });
     const left = k > 0 ? diagOf(unionBox(comps[k - 1]!.box, comps[k]!.box)) : Infinity; const right = k < comps.length - 1 ? diagOf(unionBox(comps[k]!.box, comps[k + 1]!.box)) : Infinity;
     const a = left <= right ? k - 1 : k; const m: Comp = { lo: comps[a]!.lo, hi: comps[a + 1]!.hi, box: unionBox(comps[a]!.box, comps[a + 1]!.box), est: comps[a]!.est + comps[a + 1]!.est };
     comps.splice(a, 2, m);
   }
+  if (zoned) groupBounds = comps.map((c) => ({ lo: c.lo, hi: c.hi })); // 묶음 = 구도 (묶음이 구역 경계를 넘지 않게)
   const compOf = new Int32Array(N); comps.forEach((c, ci) => { for (let i = c.lo; i < c.hi; i++) compOf[i] = ci; });
   const groupOfIdx = new Int32Array(N); groupBounds.forEach((g, gi) => { for (let i = g.lo; i < g.hi; i++) groupOfIdx[i] = gi; });
 
   // ── 카메라 방위 (회전 박자의 길이를 정한다) ──
-  const heroYaw = o.endView.yawDeg; const elev = K.camera.elevationDeg; const fill = Math.min(0.95, K.camera.fill * (o.closeCamera ? C.camera.closeFillBoost : 1));
+  const heroYaw = o.endView.yawDeg; const elev = K.camera.elevationDeg; const fill = Math.min(0.95, (zoned ? K.camera.zone.fill : K.camera.fill) * (o.closeCamera ? C.camera.closeFillBoost : 1));
   const flightPad = 0.12 * diag; const views: View[] = []; const camBoxes: Bounds[] = [];
+  const partAt: Part[] = []; for (const p of seq) partAt[p.idx] = p;
+  // 구역 구도의 회전: 같은 물체면 짧게, 다른 물체면 길게. 한 번에 도는 각은 그 시간 안에 돌 수 있는 만큼
+  const spin = zoned ? comps.map((c, ci) => (ci === 0 ? 0 : Math.round(K.camera.turnSeconds[sameObject(table!, comps[ci - 1]!, c) ? 'min' : 'max'] * fps))) : null;
+  const reachDeg = (frames: number) => Math.min(K.camera.maxTurnDeg, (frames / fps) * K.camera.turnDegPerSecond);
   comps.forEach((c, ci) => {
+    if (zoned) { camBoxes.push(zoneFocusBox(o, table!, c, seq, partAt, diag)); return; }
     const focus = seq.slice(c.lo, c.hi); const bx = boxOf(model, focus, diag, 0);
     const box: Bounds = { min: bx.min.map((v) => v - flightPad) as Bounds['min'], max: bx.max.map((v) => v + flightPad) as Bounds['max'] }; camBoxes.push(box);
     const [a, b] = K.camera.yawSweepDeg; const target = heroYaw + a + (b - a) * (comps.length > 1 ? ci / (comps.length - 1) : 0.5);
@@ -61,19 +149,37 @@ export function guidedStage(o: SequenceInput, order: GuidedOrder, beat: { estCos
     const v = chooseView(model, focus, seq.slice(0, c.lo), box, 'wide', prev, heroYaw, fill, target, { baseElevationDeg: elev });
     if (prev) { const d = wrap(v.yawDeg - prev.yawDeg); if (Math.abs(d) > K.camera.maxTurnDeg) views.push({ yawDeg: prev.yawDeg + Math.sign(d) * K.camera.maxTurnDeg, elevationDeg: v.elevationDeg }); else views.push(v); } else views.push(v);
   });
+  if (spin) views.push(...zoneViews(o, comps, camBoxes, seq, spin.map(reachDeg), reachDeg(Math.round(K.camera.turnSeconds.max * fps))));
   const turnLen = (from: number, to: number) => Math.round(Math.min(K.camera.turnSeconds.max, Math.max(K.camera.turnSeconds.min, Math.abs(wrap(to - from)) / K.camera.turnDegPerSecond)) * fps);
-  const pre = Math.round(K.camera.holdBeforeSeconds * fps), post = Math.round(K.camera.settleAfterSeconds * fps);
-  const turnTo = comps.map((_, ci) => (ci === 0 ? 0 : turnLen(views[ci - 1]!.yawDeg, views[ci]!.yawDeg)));  // 구도 ci로 돌아 들어가는 시간 (카메라가 움직이는 프레임 수)
+  const pre = Math.round((zoned ? K.camera.zone.holdBeforeSeconds : K.camera.holdBeforeSeconds) * fps), post = Math.round(K.camera.settleAfterSeconds * fps);
+  const turnTo = spin ?? comps.map((_, ci) => (ci === 0 ? 0 : turnLen(views[ci - 1]!.yawDeg, views[ci]!.yawDeg)));  // 구도 ci로 돌아 들어가는 시간 (카메라가 움직이는 프레임 수)
   const windows = turnTo.map((t, ci) => (ci === 0 ? 0 : pre + t + post)); // 부품이 하나도 날지 않는 구간 (움직이기 전 틈 + 돌기 + 멈춘 뒤 틈)
-  const endTurn = turnLen(views[views.length - 1]!.yawDeg, o.endView.yawDeg);
-  const tailFrames = Math.max(tail, pre + endTurn + 8);
-  return { groupBounds, groupOfIdx, compOf, views, camBoxes, turnTo, windows, endTurn, pre, post, fill, tailFrames };
+  const endTurn = spin ? Math.round(K.camera.turnSeconds.max * fps) : turnLen(views[views.length - 1]!.yawDeg, o.endView.yawDeg); // 구역 구도 → 모델 전체는 가장 크게 바뀌어서 늘 길게
+  const endPre = zoned ? Math.round(K.camera.zone.endHoldSeconds * fps) : pre;
+  const tailFrames = Math.max(tail, endPre + endTurn + 8);
+  return { groupBounds, groupOfIdx, compOf, views, camBoxes, turnTo, windows, endTurn, pre, endPre, post, fill, tailFrames, ...(zoned ? { zones: table!, turnOf: zoned.turnOf } : {}) };
+}
+
+/** 구역표 → SeqZone (시간은 제 차례의 구간만 — 제 차례에 놓은 부품이 없으면 마무리 구간) */
+function seqZones(o: SequenceInput, stage: GuidedStage, order: GuidedOrder, beat: { segs: readonly GuidedSeg[]; tracks: readonly AnimationTrack[] }): SeqZone[] {
+  const { zones: table, turnOf } = stage; const zone = order.zone!;
+  const own = new Map<number, [number, number]>(), late = new Map<number, [number, number]>();
+  beat.segs.forEach((sg, si) => {
+    const i = sg.idxs[0]!; const t = beat.tracks[si]!; const into = turnOf![i] === zone[i] ? own : late;
+    const span = into.get(zone[i]!); const a = t.startFrame, b = t.startFrame + t.durationFrames;
+    into.set(zone[i]!, span ? [Math.min(span[0], a), Math.max(span[1], b)] : [a, b]);
+  });
+  const partAt: Part[] = []; for (const p of order.seq) partAt[p.idx] = p;
+  return table!.zones.map((z) => {
+    const [startFrame, endFrame] = own.get(z.index) ?? late.get(z.index) ?? [0, 0];
+    return { index: z.index, objects: [...z.objects], parts: z.indices.length, ids: z.indices.map((k) => o.model.instances[k]!.id), box: boxOf(o.model, z.indices.map((k) => partAt[k]!), 0, 0), startFrame, endFrame };
+  });
 }
 
 /** tracks는 segs와 같은 칸 · lastArrival = 마지막 부품이 놓이는 프레임 */
-export function guidedShots(o: SequenceInput, stage: GuidedStage, beat: { segs: readonly GuidedSeg[]; tracks: readonly AnimationTrack[]; lastArrival: number }): { shots: CameraShot[]; turns: SeqTurn[]; groups: SeqGroup[] } {
+export function guidedShots(o: SequenceInput, stage: GuidedStage, order: GuidedOrder, beat: { segs: readonly GuidedSeg[]; tracks: readonly AnimationTrack[]; lastArrival: number }): { shots: CameraShot[]; turns: SeqTurn[]; groups: SeqGroup[]; zones?: SeqZone[] } {
   const { model } = o; const K = G; const { segs, tracks, lastArrival } = beat;
-  const { groupBounds, groupOfIdx, compOf, views, camBoxes, turnTo, windows, endTurn, pre, post, fill } = stage;
+  const { groupBounds, groupOfIdx, compOf, views, camBoxes, turnTo, windows, endTurn, pre, endPre, post, fill } = stage;
 
   // ── 구도 · 회전 박자: 구도가 바뀌는 곳은 앞 구도의 마지막 부품이 놓인 뒤 ~ 다음 구도의 첫 부품이 날기 전 ──
   const compEnd = views.map(() => 0);
@@ -84,8 +190,8 @@ export function guidedShots(o: SequenceInput, stage: GuidedStage, beat: { segs: 
     if (ci > 0) turns.push({ frame: compEnd[ci - 1]!, durationFrames: windows[ci]!, fromYawDeg: views[ci - 1]!.yawDeg, toYawDeg: views[ci]!.yawDeg });
     shots.push({ frame, box: camBoxes[ci]!, yawDeg: views[ci]!.yawDeg, elevationDeg: views[ci]!.elevationDeg, fill, driftDeg: driftSign(ci) * K.camera.driftDeg, travelFrames: Math.max(1, nextTurn) });
   });
-  turns.push({ frame: lastArrival, durationFrames: pre + endTurn + post, fromYawDeg: views[views.length - 1]!.yawDeg, toYawDeg: o.endView.yawDeg });
-  const wideFrame = Math.min(o.frames - 1, lastArrival + pre + endTurn);
+  turns.push({ frame: lastArrival, durationFrames: endPre + endTurn + post, fromYawDeg: views[views.length - 1]!.yawDeg, toYawDeg: o.endView.yawDeg });
+  const wideFrame = Math.min(o.frames - 1, lastArrival + endPre + endTurn);
   shots.push({ frame: wideFrame, box: { min: [...model.bounds.min] as Bounds['min'], max: [...model.bounds.max] as Bounds['max'] }, yawDeg: o.endView.yawDeg, elevationDeg: o.endView.elevationDeg, fill: o.endView.fill, driftDeg: 0, travelFrames: 1 });
   // 구도의 전환 시간이 앞 구도와 겹치지 않게 (프레임이 엄격히 늘어난다)
   const clean: CameraShot[] = [];
@@ -96,5 +202,5 @@ export function guidedShots(o: SequenceInput, stage: GuidedStage, beat: { segs: 
     const rows = segs.flatMap((sg, si) => (sg.idxs.some((i) => groupOfIdx[i] === gi) ? [tracks[si]!] : []));
     return { index: gi, parts: g.hi - g.lo, startFrame: rows.length ? Math.min(...rows.map((t) => t.startFrame)) : 0, endFrame: rows.length ? Math.max(...rows.map((t) => t.startFrame + t.durationFrames)) : 0, composition: compOf[g.lo]! };
   });
-  return { shots: clean, turns, groups };
+  return { shots: clean, turns, groups, ...(stage.zones ? { zones: seqZones(o, stage, order, beat) } : {}) };
 }

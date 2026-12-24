@@ -9,7 +9,7 @@
 //  H4 · H5   : 운반(먼 자리 → hover 높이, 이때만 부품이 돈다) → 정렬(거의 멈춘 듯 감속) → 축을 따라 누르기(회전 0 · 오버슈트 없음) → 쉼 (AnimationTrack.seat — assembly-sequence/seat).
 //  H6 시간   : 개별 부품은 비행 flightSeconds 이상 (묶음 부품은 그보다 짧게). 시간이 모자라면 비행을 줄이지 않고 간격을 줄여 묶음을 키운다 (한 프레임에 여러 부품이 놓이는 데까지).
 //  H7 반복   : 중요하지 않은 부품은 한 묶음(burst)으로 빠르게 연달아, 같은 부품 · 같은 색이 모델 가운데 면에서 거울 위치인 쌍은 같은 순간에.
-//  H8 · H10  : 구도는 부품이 하나도 날지 않는 회전 박자(turns)에서만 바뀐다 — 지금은 기본 구도 (책상 앞 높이각 · 방위가 천천히 지나간다). 실제 카메라 연출은 S3.
+//  H8 · H10  : 구도는 부품이 하나도 날지 않는 회전 박자(turns)에서만 바뀐다. 조립 구역이 둘 이상이면 구역마다 구도 하나 (책상 앞 높이각 · 방위가 천천히 지나간다), 아니면 이웃 부품 묶음마다.
 //  H11 · H12 : 모델은 처음부터 제 높이에 있다 (아직 놓이지 않은 부품만 숨는다) · 강조(spotlight)는 사람이 고를 때만 — 방금 끼운 부품은 색이 바뀌지 않는다.
 // 큰 서브모델을 옆에서 만들어 붙이기(H9)는 S5에서 이 모듈에 얹는다.
 import { compositionCost, guidedBeat, guidedTiming, partScores } from './guided-beat';
@@ -19,16 +19,16 @@ import { emptySequence, type AssemblySequence, type SequenceInput } from './type
 import { assemblyZones } from './zones';
 
 export function guidedPlan(o: SequenceInput): AssemblySequence {
-  const order = guidedOrder(o.model, assemblyZones(o.model)); const N = order.seq.length;
+  const table = assemblyZones(o.model); const order = guidedOrder(o.model, table); const N = order.seq.length;
   const empty = (): AssemblySequence => ({ ...emptySequence(order.source), turns: [] });
   if (!N || o.frames < 4) return empty();
   const { fI, tail } = guidedTiming(o.fps);
   if (o.frames < fI + tail + 2) return empty();
   const score = partScores(order);
-  const stage = guidedStage(o, order, { estCost: compositionCost(score, o.fps), tail });
+  const stage = guidedStage(o, order, { estCost: compositionCost(score, o.fps), tail }, table);
   if (o.frames - stage.tailFrames < fI + 2) return empty(); // 회전 박자와 꼬리를 빼면 부품 하나도 날 시간이 없다
   const beat = guidedBeat(o, order, score, stage);
-  const { shots, turns, groups, ...extra } = guidedShots(o, stage, beat); // extra = 카메라가 더 내는 필드 — 늘어나도 이 파일은 안 고친다
+  const { shots, turns, groups, ...extra } = guidedShots(o, stage, order, beat); // extra = 카메라가 더 내는 필드 — 늘어나도 이 파일은 안 고친다
   return {
     tracks: beat.tracks, shots, groups, beats: beat.beats, source: order.source, compositions: stage.views.length, featureCount: beat.segs.filter((s) => s.kind === 'ind').length, individualParts: beat.individual, lastArrival: beat.lastArrival, parts: N,
     turns, naturalFrames: beat.naturalFrames, guided: { unsupported: order.unsupported, individual: beat.individual, bursts: beat.bursts, pairs: beat.pairs, compressed: beat.compressed, supportSource: order.graph ? order.graph.source : 'none' },

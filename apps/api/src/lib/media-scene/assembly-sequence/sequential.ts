@@ -140,7 +140,7 @@ export function chooseView(model: ModelInfo, focus: Part[], placed: Part[], box:
   return best!.v;
 }
 /** 선분 a → b가 (줄이지 않은) 상자 box[o..o+5]를 지나는가 — 시작점이 상자 안이면 그 상자는 막는 것으로 세지 않는다 (놓인 이웃 · 아래의 부품) */
-function segmentHitsBox(a: Vec3, b: Vec3, box: Float64Array, o: number): boolean {
+export function segmentHitsBox(a: Vec3, b: Vec3, box: Float64Array, o: number): boolean {
   let t0 = 0, t1 = 1; let startInside = true;
   for (let k = 0; k < 3; k++) {
     const lo = box[o + k]!, hi = box[o + 3 + k]!; const d = b[k]! - a[k]!;

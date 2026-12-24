@@ -52,7 +52,8 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   const seq = order.seq; const N = seq.length; const graph = order.graph;
   const sec = (s: number) => Math.max(1, Math.round(s * fps));
   const { fI, fB, pI, rI, pB } = guidedTiming(fps);
-  const { compOf, windows, groupOfIdx, tailFrames } = stage;
+  const { compOf, windows, groupOfIdx, tailFrames, turnOf } = stage;
+  let hold = turnOf ? sec(B.zoneMinSeconds) : 0; // 구역마다 첫 출발 ~ 마지막 도착의 가장 짧은 프레임 (길이가 안 되면 0)
   const wb = worldBoxesOf(model);
   const pos = new Map<number, number>(); seq.forEach((p, i) => pos.set(p.idx, i)); // 부품 칸 → 순서
   const W = o.frames - tailFrames; // 마지막 부품이 놓이는 프레임 ≤ W − 1
@@ -114,7 +115,18 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   // extra = 구간(개별 부품 · 묶음) 사이에 더 넣는 프레임 (묶음 안 간격 · 비행 · 회전 박자는 그대로)
   const layout = (segs: readonly GuidedSeg[], sI: number, sB: number, extra = 0) => {
     const at: number[] = new Array(N).fill(0); let t = 0; let fixed = 0, varI = 0, varB = 0; let prevComp = -1; let prevZone = 0; let prevRest = false; let first = true;
+    // 지금 차례인 구역: 첫 도착(head) · 그 비행(headFl) · 제 부품의 마지막 도착(own) · 이 차례에 놓은 칸
+    let turn = -1, head = 0, headFl = 0, own = 0, pad = 0; const inTurn: number[] = [];
+    /** 구역 차례가 hold보다 짧으면 그 안의 간격을 고르게 늘려요 (날 부품이 한 순간뿐이면 뒤에 쉬어요) */
+    const closeTurn = () => {
+      const span = own - head + headFl; if (turn < 0 || span >= hold) return;
+      const was = t;
+      if (own > head) { const f = (hold - headFl) / (own - head); for (const i of inTurn) at[i] = head + (at[i]! - head) * f; t = head + (t - head) * f; } else t += hold - span;
+      pad += t - was;
+    };
     segs.forEach((sg) => {
+      const nextTurn = turnOf?.[sg.idxs[0]!] ?? -1; const opens = nextTurn !== turn;
+      if (opens && hold) closeTurn();
       const fl = sg.kind === 'ind' ? fI : fB; const gapI = pI * sI; const gapB = pB * sB; let arr: number;
       if (first) { arr = fl; fixed += fl; first = false; }
       else if (sg.comp !== prevComp) { t = Math.round(t); arr = t + windows[sg.comp]! + fl + extra; fixed += windows[sg.comp]! + fl; }
@@ -123,9 +135,12 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
       else { arr = t + gapB + (prevRest ? rI * sI : 0) + extra; varB += pB; varI += prevRest ? rI : 0; }
       if (sg.kind === 'ind') { for (const i of sg.idxs) at[i] = arr; t = arr; }
       else { sg.idxs.forEach((i, m) => { at[i] = arr + m * gapB; }); t = arr + (sg.idxs.length - 1) * gapB; varB += (sg.idxs.length - 1) * pB; }
+      if (opens) { turn = nextTurn; inTurn.length = 0; head = arr; headFl = fl; own = t; } else if (zoneAt(sg.idxs[0]!) === turn) own = t;
+      inTurn.push(...sg.idxs);
       prevComp = sg.comp; prevZone = zoneAt(sg.idxs[0]!); prevRest = sg.kind === 'ind' && sg.rest;
     });
-    return { at, last: t, fixed, varI, varB };
+    if (hold) closeTurn();
+    return { at, last: t, fixed: fixed + pad, varI, varB };
   };
   const limit = (cap: number, sBv = 1) => { // cap 프레임 안에 마지막 부품이 놓이는 가장 큰 개별 부품 수 (이진 탐색 — 같은 크기에서 시간이 크게 줄지 않는 곳은 선형으로 마무리)
     let lo = 0, hi = maxInd; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (layout(build(mid).segs, 1, sBv).last <= cap) lo = mid; else hi = mid - 1; }
@@ -145,17 +160,28 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
   const k = pick(Math.min(natCap, W - 1)).k; const built = build(k); let lay = layout(built.segs, 1, 1);
   // 늘이거나 줄인다: 남으면 간격만 stretch까지(Target이면 아래에서 마저 채운다), 모자라면 묶음 간격 → 개별 간격 순으로 (비행 · 회전 박자는 그대로)
   let compressed = false; let sI = 1, sB = 1; const cap = W - 1;
-  if (lay.last > cap) {
-    compressed = true; const minB = B.burst.minPitchFrames / Math.max(1e-6, pB);
+  /** 묶음 간격 → 개별 간격 → 둘 다의 차례로 줄여서 cap에 맞춘다 */
+  const squeeze = () => {
+    const minB = B.burst.minPitchFrames / Math.max(1e-6, pB);
     const roomB = cap - lay.fixed - lay.varI; sB = lay.varB > 0 ? Math.max(minB, Math.min(1, roomB / lay.varB)) : 1;
     if (lay.fixed + lay.varI + lay.varB * sB > cap) sI = Math.max(0.35, Math.min(1, (cap - lay.fixed - lay.varB * sB) / Math.max(1e-6, lay.varI)));
     lay = layout(built.segs, sI, sB);
-    if (lay.last > cap) { const f = Math.max(0.01, (cap - lay.fixed) / Math.max(1e-6, lay.last - lay.fixed)); sI *= f; sB *= f; lay = layout(built.segs, sI, sB); }
+    // 구역의 가장 짧은 시간 몫은 간격을 줄이면 늘어나서, 그것이 있으면 몇 번 더 줄인다
+    for (let n = 0; n < (hold ? 6 : 1) && lay.last > cap; n++) { const f = Math.max(0.01, (cap - lay.fixed) / Math.max(1e-6, lay.last - lay.fixed)); sI *= f; sB *= f; lay = layout(built.segs, sI, sB); }
+  };
+  if (lay.last > cap) {
+    compressed = true; squeeze();
+    if (lay.last > cap && hold) { hold = 0; sI = sB = 1; lay = layout(built.segs, sI, sB); if (lay.last > cap) squeeze(); } // 구역마다의 가장 짧은 시간까지 지키면 들어가지 않는 길이
   } else if (!o.compact) { const s = Math.min(B.stretch, lay.varI + lay.varB > 0 ? (cap - lay.fixed) / (lay.varI + lay.varB) : 1); if (s > 1) { sI = s; sB = s; lay = layout(built.segs, sI, sB); } }
   // 길이를 사람이 정했는데(Target) 위의 늘이기(stretch)로도 남으면, 남는 시간을 구간 사이에 고르게 넣는다 — 일찍 끝나 멈춘 그림이 남지 않게
   if (o.target && built.segs.length > 1) {
-    const room = cap - lay.last - stage.views.length; // 구도가 바뀌는 곳의 반올림 몫을 남긴다
-    if (room > 0) lay = layout(built.segs, sI, sB, room / (built.segs.length - 1));
+    let extra = 0;
+    // 구역의 가장 짧은 시간 몫은 간격을 넣으면 줄어들어서, 구역이 있으면 남는 시간을 몇 번에 나눠 마저 채운다
+    for (let n = 0; n < (hold ? 4 : 1); n++) {
+      const room = cap - lay.last - stage.views.length; // 구도가 바뀌는 곳의 반올림 몫을 남긴다
+      if (room <= 0) break;
+      extra += room / (built.segs.length - 1); lay = layout(built.segs, sI, sB, extra);
+    }
   }
 
   // ── 트랙 ──
