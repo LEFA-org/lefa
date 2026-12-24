@@ -79,6 +79,17 @@ export const ASM_METRICS_CONFIG = {
    */
   enclosed: { azimuths: 8, elevationDeg: 30, liftMm: 0.4, maxOpen: 3, maxFrac: 0.05 },
 
+  /**
+   * M21 안쪽부터 (2026-12-25 주인 결정): 완성 모델에서 j가 i를 가리고(가림 비율의 선 — media-scene/occlusion) j가 더 겉(가림 비율이 marginFrac 이상 낮다)인 쌍 가운데, 겉인 j가 안쪽인 i보다 먼저 도착한 쌍의 비율 ≤ maxFrac.
+   * 받침 때문에 어쩔 수 없는 쌍(겉 부품이 안쪽 부품을 받친다)도 세므로 0이 목표는 아니다
+   */
+  inside: { marginFrac: 0.15, maxFrac: 0.05 },
+  /**
+   * M20 실제 형상 관통 (assembly-metrics/mesh): 부품 메시를 resMm 복셀로 채우고 erode칸 깎은 "속"끼리 겹친 부피(최종 자리의 겹침은 뺀 것)가 minMm3를 넘은 적이 있는 움직이는 부품 수 ≤ maxParts.
+   * M1(상자 · 부피 비율)이 못 보는 "얇은 판을 지나가는 스터드 · 최종 자리에서 상자가 겹치는 이웃을 뚫는 길 · 돌면서 지나가는 것"을 잡는다. maxVoxels = 부품 종류 하나의 격자 칸 수 위 끝 (넘으면 그 종류는 재지 않는다)
+   */
+  mesh: { resMm: 0.4, erode: 1, minMm3: 1, maxParts: 0, maxVoxels: 6_000_000 },
+
   /** 부품이 하나도 없거나 상자를 모를 때 쓰는 값: 화면 투영의 가까운 면 (mm) */
   nearMm: 1,
 } as const;

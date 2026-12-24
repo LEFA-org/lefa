@@ -58,6 +58,11 @@ export const GUIDED_CONFIG = {
    * 아직 안 놓인 부품의 열린 방위를 minOpen 아래로 떨어뜨리는 부품은 놓지 않고(구덩이를 만들지 않아요), 그런 부품밖에 없을 때만 놓아요. cellMm = 선을 찾는 격자 칸
    */
   visible: { azimuths: 8, elevationDeg: 30, minOpen: 6, liftMm: 0.4, shrinkMm: 0.5, cellMm: 32 },
+  /**
+   * 안쪽부터 (2026-12-25 주인 결정 — 값은 모두 TBD): 완성 모델에서 부품 상자 가운데에서 방위 azimuths개 × 높이각 elevationsDeg + 곧게 위로 그은 선 가운데 다른 부품(상자를 shrinkMm 줄인 것)에 막히는 비율 = 가림 비율.
+   * 받침 · 꽂힘 순서 · 구덩이 금지를 지키는 후보 가운데 가림 비율의 띠(0..1을 bands개로 나눈 것)가 높은 부품 · 블록을 먼저 놓아요 (설명서 차례 · 구역보다 앞서요). cellMm = 선을 찾는 격자 칸
+   */
+  inside: { azimuths: 8, elevationsDeg: [0, 30, 60] as readonly number[], bands: 5, shrinkMm: 0.5, cellMm: 32 },
   /** 구역 순서(조립 구역이 둘 이상일 때): 같은 층에서 가장 가까운 부품보다 이만큼(mm, 두 스터드)까지 먼 후보 가운데서는, 다른 부품의 끼우는 길을 닫지 않는 것을 먼저 놓는다 (TBD) */
   zoneOrder: {
     detourMm: 16,

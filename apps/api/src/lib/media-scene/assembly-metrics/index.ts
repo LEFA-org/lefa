@@ -5,3 +5,4 @@ export * from './camera';
 export * from './zones';
 export * from './visibility';
 export * from './report';
+export * from './mesh';

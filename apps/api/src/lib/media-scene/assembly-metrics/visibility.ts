@@ -5,6 +5,7 @@
 // 옆자리에서 만들어 붙이는 덩어리의 부품은 옆자리에 놓이는 순간으로 잰다 (거기서 쌓이는 모습이 보이는지) — 덩어리째 옮겨 붙는 순간은 재지 않는다. 회전은 보지 않고 오프셋만 본다.
 // 뒤쪽 면에 붙는 부품은 카메라가 돌지 않는 한 M18에서 가려진 것으로 센다 — 0이 목표가 아니라 "닫힌 상자 안을 채우는" 조립과 구별하는 값이다
 import { ASM_METRICS_CONFIG as C } from '../../media-assembly-metrics-config';
+import { occlusionOf } from '../occlusion';
 import type { Vec3 } from '../schema';
 import type { MetricResult } from './parts';
 import { isShown, offsetOf, partLives, worldBoxes, type AsmSeries, type PartLife } from './series';
@@ -98,4 +99,24 @@ export function measureEnclosedEntry(series: AsmSeries, lives = partLives(series
   if (!measured) return result('M19', name, null, 'no part boxes', {});
   const frac = enclosed / measured;
   return result('M19', name, frac <= cfg.maxFrac, `${enclosed}/${measured} parts go into a space already walled in on more than half of its sides (${pct(frac)}), mean open directions ${(sum / measured).toFixed(1)}/${cfg.azimuths}`, { measured, enclosed, enclosedFrac: frac, meanOpen: sum / measured });
+}
+
+// ── M21 안쪽부터 ──
+/**
+ * 완성 모델에서 j가 i를 가리고 j가 더 겉(가림 비율이 marginFrac 이상 낮다)인 쌍 가운데, j가 i보다 먼저 도착한 쌍의 비율.
+ * 도착 = 제자리에 놓인 프레임 (덩어리의 부품은 덩어리가 붙는 프레임 — 같은 덩어리끼리는 같은 프레임이라 세지 않는다)
+ */
+export function measureInsideFirst(series: AsmSeries, lives: PartLife[] = partLives(series)): MetricResult {
+  const name = 'Inside first'; const cfg = C.inside; const o = occlusionOf(series.model, true);
+  if (!o?.by) return result('M21', name, null, 'no part boxes', {});
+  const arrive = new Map<number, number>(); for (const l of lives) arrive.set(l.k, l.arrive);
+  if (!arrive.size) return result('M21', name, null, 'no assembly', {});
+  let pairs = 0, early = 0; const late = new Set<number>();
+  for (const [i, at] of arrive) for (const j of o.by[i]!) {
+    const aj = arrive.get(j); if (aj === undefined || o.occ[j]! > o.occ[i]! - cfg.marginFrac) continue;
+    pairs++; if (aj < at) { early++; late.add(i); }
+  }
+  if (!pairs) return result('M21', name, true, 'no part is covered by a more exposed part', { pairs: 0, early: 0, earlyFrac: 0, lateParts: 0 });
+  const frac = early / pairs;
+  return result('M21', name, frac <= cfg.maxFrac, `${early}/${pairs} cover pairs have the outer part placed before the inner part it covers (${pct(frac)}), ${late.size} inner parts placed late`, { pairs, early, earlyFrac: frac, lateParts: late.size });
 }

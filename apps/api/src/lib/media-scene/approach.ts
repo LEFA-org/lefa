@@ -111,8 +111,45 @@ function waitCtxOf(w: WorldBoxes, wt: WaitingParts): WaitCtx {
   return { dep: wt.dep, shr, g: gridOfBoxes(shr, w.n), stamp: new Int32Array(w.n) };
 }
 
+// ── 꽂힘 쌍 (스터드가 꽂힌 이웃 — APPROACH_CONFIG.plug) ──
+/** of[a].get(b) = 축(0 x · 1 y · 2 z) × 2 + (a가 b의 + 쪽에 있으면 1): a는 그 축의 그 쪽에서만 b에 꽂힐 수 있다 */
+export type Plugs = { of: (Map<number, number> | null)[]; pairs: number };
+const plugCache = new WeakMap<WorldBoxes, Plugs>();
+export function plugsOf(w: WorldBoxes): Plugs {
+  const hit = plugCache.get(w); if (hit) return hit;
+  const P = C.plug; const b = w.box; const g = gridOfBoxes(b, w.n); const of: (Map<number, number> | null)[] = new Array(w.n).fill(null); let pairs = 0;
+  const stamp = new Int32Array(w.n).fill(-1);
+  const test = (i: number, q: number) => {
+    if (q === i || stamp[q] === i || of[i]?.has(q)) return; stamp[q] = i; const p = i * 6, r = q * 6; let axis = -1;
+    for (let k = 0; k < 3; k++) {
+      const l = Math.min(b[p + 3 + k]!, b[r + 3 + k]!) - Math.max(b[p + k]!, b[r + k]!);
+      if (l <= P.minMm) return; // 닿기만 하거나 떨어져 있다
+      if (l <= P.maxMm) { if (axis >= 0) return; axis = k; } // 두 축으로 얇으면 귀퉁이가 스친 것 — 꽂힌 것이 아니다
+    }
+    if (axis < 0) return; // 깊이 겹친 상자 (곡면 · 경사 — 예전 규칙 overlapsAtRest가 본다)
+    const up = b[p + axis]! + b[p + 3 + axis]! > b[r + axis]! + b[r + 3 + axis]! ? 1 : 0;
+    (of[i] ??= new Map()).set(q, axis * 2 + up); (of[q] ??= new Map()).set(i, axis * 2 + (1 - up)); pairs++;
+  };
+  for (let i = 0; i < w.n; i++) {
+    const o = i * 6; if (Number.isNaN(b[o]!)) continue;
+    for (const q of g.big) if (!Number.isNaN(b[q * 6]!)) test(i, q);
+    const x0 = cellOf(b[o]!, g.cell), y0 = cellOf(b[o + 1]!, g.cell), z0 = cellOf(b[o + 2]!, g.cell), x1 = cellOf(b[o + 3]!, g.cell), y1 = cellOf(b[o + 4]!, g.cell), z1 = cellOf(b[o + 5]!, g.cell);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > C.grid.maxCellsPerBox) continue; // 큰 상자는 상대 쪽 고리(g.big)에서 만난다
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (const q of g.cells.get(cellKey(x, y, z)) ?? []) test(i, q);
+  }
+  const out = { of, pairs }; plugCache.set(w, out); return out;
+}
+/** 꽂힘 코드의 축 방향 (a가 b에서 멀어지는 쪽 — a는 이 방향에서 들어온다) */
+export const plugDir = (code: number): Vec3 => { const v: [number, number, number] = [0, 0, 0]; v[code >> 1] = code & 1 ? 1 : -1; return v; };
+/** 제자리에서 (vx, vy, vz) 쪽으로 떠나는(= 그쪽에서 들어오는) 길이 꽂힘 코드와 맞는가 */
+export function plugAllows(code: number, vx: number, vy: number, vz: number): boolean {
+  const len = Math.hypot(vx, vy, vz); if (len < 1e-9) return true;
+  const d = (code >> 1) === 0 ? vx : (code >> 1) === 1 ? vy : vz;
+  return (code & 1 ? d : -d) / len >= C.plug.cos;
+}
+
 // ── 스윕 겹침 ──
-type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null; /** 지금 부품이 옆자리에서 만드는 덩어리의 것일 때 (ApproachReq.shift · done) */ shift: Vec3 | null; done: number };
+type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null; /** 지금 부품이 옆자리에서 만드는 덩어리의 것일 때 (ApproachReq.shift · done) */ shift: Vec3 | null; done: number; /** 지금 부품의 꽂힘 쌍 (없으면 null) */ plug: Map<number, number> | null };
 /** 덩어리 묶음 (한 덩어리의 부품은 그 덩어리 안의 놓인 부품만 막는 것으로 본다 — 덩어리는 다른 곳에서 조립된다) */
 export type LumpGroups = { of: Int32Array; ordIn: Float64Array };
 /** 두 인스턴스의 (줄인) 상자가 최종 자리에서 겹치는가 — 축 정렬 상자는 곡면 · 경사 · 맞물린 부품의 빈 귀퉁이까지 감싸 원래부터 겹친 쌍이 있다. 그런 쌍은 막는 것으로 세지 않는다 (길이 어디로 나 있어도 상자로는 못 피한다) */
@@ -191,6 +228,8 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
   const test = (q: number) => {
     if (c.stamp[q] === sid) return; c.stamp[q] = sid;
     if (c.selfGrp !== 0 ? c.grp!.of[q] !== c.selfGrp || !(c.grp!.ordIn[q]! < ordP) : !(c.ord[q]! < ordP)) return;
+    // 꽂힌 상대가 이미 놓여 있다: 제자리 곁의 구간은 그 축을 따라 상대에서 멀어지는 쪽으로만 — 아니면 스터드가 상대의 몸을 가로질러 지나간다 (줄인 상자는 못 보는 겹침). 구간 전체가 막힌 것으로 센다
+    if (c.plug && restDir !== null) { const pc = c.plug.get(q); if (pc !== undefined && !plugAllows(pc, restDir[0], restDir[1], restDir[2])) { c.left--; total += len; return; } }
     // 최종 자리에서 이미 겹친 쌍(곡면 · 경사 · 맞물림의 상자 귀퉁이): 가운데끼리 멀어지는 쪽으로만 가면 겹침이 줄기만 한다 (축 정렬 상자의 겹친 길이는 가운데가 멀어질수록 늘지 않는다) — 그러면 막지 않는다.
     // 한 축이라도 상대 쪽으로 다가가면 상자가 더 파고든다: 그 쌍도 막는 것으로 센다 (2026-12-22 — 예전에는 겹친 쌍을 통째로 건너뛰어 그 이웃을 뚫고 들어왔다)
     // 한쪽 끝이 제자리 곁(seat 안)인 구간만 이 규칙으로 판정한다. 제자리에서 떨어진 구간(분해 자리 → 중간 지점 · 호의 앞쪽, restDir === null)에서는 겹친 쌍을 막지 않는 것으로 본다 —
@@ -294,22 +333,35 @@ function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | nul
   const first = r.via ?? e; let best = first; let bestScore = score(first);
   if (bestScore > 0 && r.reach) {
     const hr = Math.hypot(e[0], e[2]);
-    search: for (const d of approachCandidates([0, 1, 0], hr > 1e-6 ? e : null).slice(1)) for (const k of [1, 2, 3, 4, 6]) {
+    // 꽂힌 상대가 있으면 그 축 방향을 먼저 본다 (그 밖의 방향은 상대가 놓여 있는 한 막힌 것으로 센다)
+    const plugFirst: Vec3[] = []; for (const code of ctx.plug?.values() ?? []) { const d = plugDir(code); if (!plugFirst.some((x) => x[0] === d[0] && x[1] === d[1] && x[2] === d[2])) plugFirst.push(d); }
+    search: for (const d of [...plugFirst, ...approachCandidates([0, 1, 0], hr > 1e-6 ? e : null).slice(1)]) for (const k of [1, 2, 3, 4, 6]) {
       if (ctx.left <= 0) break search;
       const via: Vec3 = [d[0] * r.reach * k, d[1] * r.reach * k, d[2] * r.reach * k]; const sc = score(via);
       if (sc < bestScore - 1e-9) { best = via; bestScore = sc; if (sc === 0) break search; }
     }
   }
-  if (bestScore > ASEQ_CONFIG.explode.acceptOverlapMm) return { dir: r.dir, arc: 0, inplace: true as const };
+  if (bestScore > (ctx.plug ? 0 : ASEQ_CONFIG.explode.acceptOverlapMm)) return { dir: r.dir, arc: 0, inplace: true as const }; // 꽂힘 규칙을 볼 때는 조금도 겹치지 않는 길만 (solveApproaches의 두 번 풀기)
   return best === first ? null : { dir: unit(best), arc: 0, via: best };
 }
-export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number };
+/** unplugged = 꽂힘 규칙(plugsOf)을 지키는 길이 없어 그 규칙 없이 푼 부품의 수 — 스터드가 이웃을 스칠 수 있는 부품 (지표 M20이 잰다) */
+export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number; unplugged?: number };
 export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats, grp: LumpGroups | null = null, waiting: WaitingParts | null = null): (Approach | null)[] {
-  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null, shift: null, done: 0 };
-  const res = reqs.map((r) => {
+  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null, shift: null, done: 0, plug: null };
+  // 꽂힘 규칙은 "조립" 템플릿의 두 스타일(끼우는 축이 있는 Guided · 바닥에 펼친 Spread)에서, 놓는 차례가 꽂힘을 하나도 어기지 않을 때만 봐요 (먼저 놓인 꽂힌 이웃이 서로 다른 축 · 쪽에 있는 부품이 없을 때).
+  // 어기는 부품이 있는 모델(순서로 못 푼 모델 — 상자만으로는 꽂힌 쌍을 잘못 짚는 곡면 · 경사 부품이 많다)은 예전 풀이 그대로예요 — 다른 템플릿의 결과도 그대로
+  const asm = reqs.some((r) => r.axes || r.lift !== undefined); const plugs = asm ? plugsOf(w) : null; let plugOn = false;
+  if (plugs) {
+    let bad = 0;
+    for (const r of reqs) { const m = r.axes || r.lift !== undefined ? plugs.of[r.idx] : null; if (!m) continue; plugOn = true; let code = -1; for (const [q, c] of m) { if (!(ord[q]! < r.ord)) continue; if (code < 0) code = c; else if (code !== c) { bad++; break; } } }
+    if (bad) plugOn = false;
+  }
+  let usePlug = true;
+  const one = (r: ApproachReq): Approach | null => {
     if (stats) stats.parts++;
     if (ctx.left <= 0 || Number.isNaN(w.shr[r.idx * 6]!) || !(r.dist > C.seatMm)) { if (stats) stats.skipped++; return null; }
     ctx.self = r.idx; ctx.selfGrp = r.group ?? 0; ctx.selfDep = r.dep ?? null; ctx.shift = grp && r.group ? r.shift ?? null : null; ctx.done = r.done ?? 0; const o = r.idx * 6; const s = w.shr;
+    ctx.plug = usePlug && plugOn && plugs && (r.axes || r.lift !== undefined) ? plugs.of[r.idx] ?? null : null;
     const h: Vec3 = [(s[o + 3]! - s[o]!) / 2, (s[o + 4]! - s[o + 1]!) / 2, (s[o + 5]! - s[o + 2]!) / 2];
     const c0: Vec3 = [(s[o]! + s[o + 3]!) / 2, (s[o + 1]! + s[o + 4]!) / 2, (s[o + 2]! + s[o + 5]!) / 2];
     ctx.c0 = c0;
@@ -319,12 +371,13 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       const at2 = (d: Vec3, t: number): Vec3 => [c0[0] + d[0] * t, c0[1] + d[1] * t, c0[2] + d[2] * t];
       const under = (d: Vec3, t: number) => c0[1] + d[1] * t + bottomRel < floor - C.shrinkMm;
       let best: Vec3 = [0, 1, 0]; let bestScore = Infinity;
-      for (const d of approachCandidates([0, 1, 0], rq.dir[1] < 0.99 ? rq.dir : null)) {
+      const plugFirst: Vec3[] = []; for (const code of ctx.plug?.values() ?? []) { const d = plugDir(code); if (!plugFirst.some((x) => x[0] === d[0] && x[1] === d[1] && x[2] === d[2])) plugFirst.push(d); }
+      for (const d of [...plugFirst, ...approachCandidates([0, 1, 0], rq.dir[1] < 0.99 ? rq.dir : null)]) {
         const sc = (under(d, Lz) ? C.score.floorPenalty * Lz : 0) + sweepOverlap(ctx, rq.ord, h, at2(d, C.seatMm), at2(d, Lz));
         if (sc < bestScore - 1e-9) { best = d; bestScore = sc; }
         if (sc === 0 || ctx.left <= 0) break;
       }
-      if (bestScore <= ASEQ_CONFIG.explode.acceptOverlapMm) return { dir: best, arc: 0, dist: Lz, loose: true as const }; // 분해 자리 조립과 같은 엄격한 허용 (스치는 정도만)
+      if (bestScore <= (ctx.plug ? 0 : ASEQ_CONFIG.explode.acceptOverlapMm)) return { dir: best, arc: 0, dist: Lz, loose: true as const }; // 분해 자리 조립과 같은 엄격한 허용 (스치는 정도만)
       let lo: number = C.seatMm, hi: number = Lz;
       for (let i = 0; i < 12 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (!under(best, mid) && sweepOverlap(ctx, rq.ord, h, at2(best, C.seatMm), at2(best, mid)) === 0) lo = mid; else hi = mid; }
       return lo >= C.inplace.minSlideMm && lo > C.seatMm ? { dir: best, arc: 0, dist: lo, loose: true as const } : { dir: rq.dir, arc: 0, inplace: true as const };
@@ -366,7 +419,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       }
     }
     if (stats) { if (bestScore > 0) stats.blocked++; else if (best === r.dir) stats.keptUserDir++; else stats.rerouted++; }
-    if (bestScore > C.inplace.blockedMm) {
+    if (bestScore > (ctx.plug ? 0 : C.inplace.blockedMm)) {
       // 어느 방향도 막혔다: 가장 덜 막힌 방향에서 처음 부딪히기 전까지 비어 있는 길이(이분 탐색)만큼 짧게 미끄러져 들어온다 — 그것도 짧으면 제자리에 나타난다
       let lo: number = seat, hi: number = L;
       if (sweepOverlap(ctx, r.ord, h, at(best, seat), at(best, lo + 1e-3)) === 0) {
@@ -375,6 +428,17 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       return lo >= C.inplace.minSlideMm && lo > seat ? { dir: best, arc: 0, dist: lo } : { dir: r.dir, arc: 0, inplace: true as const };
     }
     return best === r.dir && arc === 1 ? null : { dir: best, arc };
+  };
+  // 두 번 풀기: 먼저 꽂힘 규칙을 지키면서 조금도 겹치지 않는 길을 찾고, 없으면(제자리 등장이나 짧게 미끄러지기로 떨어지면) 그 규칙 없이 예전처럼 풀어요.
+  // 꽂힘 규칙 때문에 다른 부품을 더 깊이 뚫는 길을 고르는 일이 없고, 순서로도 못 푼 부품은 갑자기 나타나는 대신 스터드 높이만큼 스치며 들어와요 (그 수는 stats.unplugged — 지표 M20이 잰다)
+  const res = reqs.map((r) => {
+    usePlug = true; const keep = stats ? { ...stats } : null; const a = one(r);
+    if (!ctx.plug || r.held || a === null || !(a.inplace || (a.dist !== undefined && !a.loose))) return a;
+    const after = stats ? { ...stats } : null; if (stats && keep) Object.assign(stats, keep);
+    usePlug = false; const b = one(r); usePlug = true;
+    if (!b?.inplace) { if (stats) stats.unplugged = (stats.unplugged ?? 0) + 1; return b; }
+    if (stats && after) Object.assign(stats, after);
+    return a;
   });
   if (stats) stats.boxTests = C.budget.boxTests - ctx.left;
   return res;

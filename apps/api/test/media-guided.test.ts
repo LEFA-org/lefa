@@ -200,8 +200,11 @@ describe('guided: 등록 · 결정성 · 시간', () => {
 describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
   const run = (m: ModelInfo) => { const { report } = measureSnapshot(guidedSnapshot(m), m, 'm', { zoneOf: assemblyZones(m).zoneOf }); return Object.fromEntries(report.metrics.map((x) => [x.id, x])); };
   it('차(상자 없음) · 큐브: M1~M12가 하나도 실패하지 않는다', () => {
-    // M15(동시 활동 지점)는 guided가 아직 다 못 지키는 목표라 여기서 빼고 아래에서 상한으로 지킨다
-    for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r).filter((v) => v.id !== 'M15')) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
+    // M15(동시 활동 지점)는 guided가 아직 다 못 지키는 목표라 여기서 빼고 아래에서 상한으로 지킨다. M21(안쪽부터, 2026-12-25에 생긴 지표)도 아직 한도(5%) 위라 빼고 아래에서 지킨다
+    for (const m of [car(), cube()]) { const r = run(m); for (const x of Object.values(r).filter((v) => v.id !== 'M15' && v.id !== 'M21')) expect(x.pass, `${x.id} ${x.summary}`).not.toBe(false); }
+  });
+  it('큐브: M21(안쪽부터)이 안쪽 띠를 넣기 전 값(10.4%)보다 낮다', () => {
+    const v = run(cube()).M21!.values; expect(v.pairs!).toBeGreaterThan(0); expect(v.earlyFrac!).toBeLessThan(0.104);
   });
   // 구역 순서(Z4) 뒤의 상한. 큐브의 먼 점프는 한도(3%) 안이고 두 곳 이상 창은 아직 한도(30%) 위예요. 차는 상자가 없어 구역 하나라서 순서를 넣기 전 값 그대로예요
   it.each([

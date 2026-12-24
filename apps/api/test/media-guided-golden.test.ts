@@ -7,6 +7,7 @@
 // 덩어리 붙이기(Z9)는 끄고 잰다(sideBuild: false) — 골든을 다시 쓰지 않아 "끄면 그전과 같다"가 여기서 지켜진다. 켠 쪽은 media-guided-lump.test.ts.
 // 2026-12-24 구역 카메라 가림: 다른 물체가 앞을 덮지 않는 방위 · 높이, 다른 물체로 넘어갈 때 더 멀리 도는 회전 — 물체가 둘 이상인 모델의 칸(ginger*)과 naturalFrames · registry.
 // 2026-12-25 보이는 조립 순서(asm-r1): 구덩이 금지 · 블록을 끊는 규칙 · 놓는 차례로 다시 자른 구역 — 구역이 둘 이상이거나 복사본이 있는 모델의 칸과 naturalFrames · registry (31칸). 구역이 하나이고 구덩이가 없는 모델의 칸은 그대로.
+// 2026-12-25 뚫지 않기 · 안쪽부터(asm-r3): 꽂힘 순서 · 안쪽 띠를 모순 없이 지킬 수 있는 모델의 칸(cube* · grid100 · grid1000 · big60)과 naturalFrames · registry (23칸). 못 지키는 모델(ginger*)과 구역이 하나인 모델의 칸은 그대로.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

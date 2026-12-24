@@ -18,7 +18,7 @@ import { buildProjectFromTemplate, evaluate, glbJsonEnd, lastApproachStats, mode
 import { guidedNaturalFrames } from '../apps/api/src/lib/media-scene/assembly-sequence';
 import { assemblyZones } from '../apps/api/src/lib/media-scene/assembly-sequence/zones';
 import { heroEndView, setSnapshotSceneSequence } from '../apps/api/src/lib/media-scene/scene-sequence';
-import { collectSeries, measureSeries, partLives, zoneSpans, type AssemblyReport, type MetricResult, type ZoneOf } from '../apps/api/src/lib/media-scene/assembly-metrics';
+import { collectSeries, measureSeries, partLives, partSolidsFromGlb, zoneSpans, type AssemblyReport, type MeshHit, type MetricResult, type PartSolid, type ZoneOf } from '../apps/api/src/lib/media-scene/assembly-metrics';
 import { big, car, cube, ginger } from '../apps/api/test/media-seq-fixtures';
 
 const args = process.argv.slice(2);
@@ -53,7 +53,7 @@ function gingerPack(): string | null {
 }
 const sameLayout = (model: ModelInfo, ids: string[], pk: ModelInfo) => model.instances.length === pk.instances.length && model.instances.every((i, k) => i.transform && pk.instances[k]!.transform && [12, 13, 14].every((c) => Math.abs(i.transform![c]! - pk.instances[k]!.transform![c]!) < 1e-3)) && ids.length === pk.instances.length;
 const want = new Set((arg('--models', 'car,cube,ginger,ginger-nosteps')!).split(','));
-const gp = render ? gingerPack() : null;
+const gp = render || args.includes('--mesh') ? gingerPack() : null; // --mesh: 그리지 않아도 GLB를 읽어 M20(실제 형상 관통)을 잰다
 const gm = gp ? fromPackage(gp) : null;
 const fixtures: [string, string, () => ModelInfo, string][] = [
   ['car', 'Sample Car (61 parts, steps, no part boxes)', car, 'fixture'], ['cube', 'Cube (178 parts, synthetic, steps)', cube, 'fixture'],
@@ -94,13 +94,28 @@ function guidedSnap(m: ModelInfo): ProjectSnapshot {
   const snap = templateSnap('exploded-assembly', m, Math.ceil((others + nat) / base.fps));
   const r = setSnapshotSceneSequence(snap, 'scene-2', { kind: 'guided' }, m); if (!r.ok) throw new Error(`guided: ${r.reason}`); return r.snapshot;
 }
+/** M20의 부품 속: 패키지의 model.glb에서 (부품 종류의 상자가 모델과 맞을 때만 — fixture와 패키지의 부품 번호가 다르면 재지 않는다) */
+const solidCache = new Map<string, (PartSolid | null)[] | null>();
+function solidsFor(e: Entry): (PartSolid | null)[] | null {
+  if (!e.pack || args.includes('--no-mesh')) return null;
+  let all = solidCache.get(e.pack.dir);
+  if (all === undefined) { const glb = join(e.pack.dir, 'model.glb'); all = existsSync(glb) ? partSolidsFromGlb(readFileSync(glb), 100000) : null; solidCache.set(e.pack.dir, all); }
+  if (!all) return null;
+  const parts = e.model.parts ?? []; let bad = 0;
+  const out = parts.map((p, i) => { const s = all![i] ?? null; if (!s || !p.box) return null; const ok = [0, 1, 2].every((a) => Math.abs(s.lo[a]! - p.box![a]!) < 1.5 && Math.abs(s.hi[a]! - p.box![3 + a]!) < 1.5); if (!ok) bad++; return ok ? s : null; });
+  if (bad) notes.push(`${e.name}: ${bad} part kinds have a shape that does not match the model's box — M20 skips them`);
+  return out.some(Boolean) ? out : null;
+}
 const buildFor = (slug: string, m: ModelInfo): ProjectSnapshot => (slug === 'guided' ? guidedSnap(m) : templateSnap(slug, m));
 const cells: Cell[] = []; const snaps = new Map<string, ProjectSnapshot>();
 for (const e of entries) for (const slug of SLUGS) {
   const snap = buildFor(slug, e.model); snaps.set(`${e.name}|${slug}`, snap);
   const firstAsm = snap.scenes.filter((s) => s.kind === 'model' && s.animationTracks.some((a) => a.kind === 'assemble' && !a.unplaced)).sort((a, b) => a.startFrame - b.startFrame)[0];
   const t0 = performance.now(); if (firstAsm) evaluate(snap, firstAsm.startFrame + 1, { models: { m: e.model } }); const coldPlanMs = performance.now() - t0; const boxTests = lastApproachStats().boxTests;
-  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const zoneOf = zonesFor(e, snap); const report = measureSeries(series, { zoneOf });
+  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const zoneOf = zonesFor(e, snap); const report = measureSeries(series, { zoneOf, solids: solidsFor(e) });
+  if (!report.metrics.some((x) => x.id === 'M20')) { report.metrics.push({ id: 'M20', name: 'Shape penetration', pass: null, summary: 'no part shapes (needs a package with model.glb)', values: {} }); report.unmeasured++; }
+  const m20 = report.metrics.find((x) => x.id === 'M20') as (MetricResult & { hits?: MeshHit[] }) | undefined;
+  if (m20?.hits?.length) { const nm = (k: number) => `#${k} ${e.model.parts?.[e.model.instances[k]!.part ?? -1]?.name ?? '?'}`; process.stderr.write(`  M20 ${e.name} × ${slug}: ${m20.summary}\n${m20.hits.slice(0, Number(arg('--hits', '12'))).map((h) => `    ${nm(h.k)} through ${nm(h.q)} [${h.other}] at frame ${h.frame} (${h.mm3.toFixed(1)} mm³, ${h.frames} frames)`).join('\n')}\n`); }
   const asmScenes = series.scenes.filter((s) => s.assembly); const lives = partLives(series);
   const band = zoneOf && asmScenes.length && zoneOf.length === e.model.instances.length ? { from: Math.min(...asmScenes.map((s) => s.start)), to: Math.max(...asmScenes.map((s) => s.start + s.length)), rows: zoneSpans(series, zoneOf, lives) } : undefined;
   cells.push({ model: e.name, template: slug, durationFrames: snap.durationFrames, report, coldPlanMs, boxTests, seriesMs, assembled: lives.length, ...(band ? { band } : {}) });
@@ -174,7 +189,7 @@ const prev = against && existsSync(join(out, `results-${against}-${aspect.replac
 writeFileSync(join(out, `results-${tag}-${aspect.replace(':', 'x')}.json`), JSON.stringify({ ...meta, cells }, null, 1));
 if (against && !prev) notes.push(`--against ${against}: results-${against}-${aspect.replace(':', 'x')}.json not found.`);
 
-const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17', 'M18', 'M19'];
+const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17', 'M18', 'M19', 'M21', 'M20'];
 const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 /** 표 칸에 쓰는 한 줄 수치 */
 function headline(m: MetricResult): string {
@@ -184,12 +199,12 @@ function headline(m: MetricResult): string {
     case 'M5': return pct(v.offFrac!, 0); case 'M6': return `${v.startLiftKnown ? `${v.startLiftMm!.toFixed(1)}mm` : '–'} · ${v.endResidual}`; case 'M7': return `${v.fadeParts} · ${v.maxHighlight!.toFixed(2)}`;
     case 'M8': return `${v.maxSpeedDegPerS!.toFixed(0)}°/s`; case 'M9': return `${v.maxNew}`; case 'M10': return v.samples ? pct(v.inFrame!, 0) : '–'; case 'M11': return `${v.events}`; case 'M12': return `${v.idleS!.toFixed(2)}s`;
     case 'M15': return `${pct(v.multiFrac!)} · ${pct(v.jumpFrac!)}`; case 'M16': return `${pct(v.mixedFrac!)} · ${pct(v.outsideFrac!)} · ${v.minSwitchGapS === undefined ? '–' : `${v.minSwitchGapS.toFixed(1)}s`}`; case 'M17': return `${v.minSeconds!.toFixed(1)}s · ${pct(v.minInFrame!, 0)}`;
-    case 'M18': return v.measured ? `${pct(v.hiddenFrac!)} · ${pct(v.meanVisible!, 0)}` : '–'; case 'M19': return v.measured ? `${pct(v.enclosedFrac!)} · ${v.meanOpen!.toFixed(1)}` : '–';
+    case 'M18': return v.measured ? `${pct(v.hiddenFrac!)} · ${pct(v.meanVisible!, 0)}` : '–'; case 'M19': return v.measured ? `${pct(v.enclosedFrac!)} · ${v.meanOpen!.toFixed(1)}` : '–'; case 'M21': return v.pairs ? `${pct(v.earlyFrac!)} · ${v.lateParts}` : '–'; case 'M20': return v.moved ? `${v.hitParts}/${v.moved} · ${v.deepestMm3!.toFixed(0)}mm³` : '–';
     default: return '';
   }
 }
-const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle', M15: 'Two or more places at once · far jumps', M16: 'Two zones in flight · out of turn · closest switches', M17: 'Shortest zone · worst zone in frame', M18: 'Arrive hidden behind placed parts · mean visible share', M19: 'Go into a walled-in space · mean open directions (of 8)' };
-const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle', M15: 'Spots', M16: 'Zone switch', M17: 'Zone shown', M18: 'Hidden arrival', M19: 'Enclosed' };
+const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle', M15: 'Two or more places at once · far jumps', M16: 'Two zones in flight · out of turn · closest switches', M17: 'Shortest zone · worst zone in frame', M18: 'Arrive hidden behind placed parts · mean visible share', M19: 'Go into a walled-in space · mean open directions (of 8)', M21: 'Outer part placed before the inner part it covers (share of cover pairs · inner parts placed late)', M20: 'Real-shape penetration (parts hit / moved · deepest volume)' };
+const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle', M15: 'Spots', M16: 'Zone switch', M17: 'Zone shown', M18: 'Hidden arrival', M19: 'Enclosed', M21: 'Inside first', M20: 'Shape hit' };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cls = (m: MetricResult) => (m.pass === null ? 'na' : m.pass ? 'ok' : 'bad');
 const prevOf = (c: Cell, id: string) => prev?.cells.find((x) => x.model === c.model && x.template === c.template)?.report.metrics.find((m) => m.id === id);
