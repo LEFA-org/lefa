@@ -27,13 +27,16 @@ function readDuration(url: string): Promise<number | null> {
   return new Promise((done) => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? v.duration : null); v.onerror = () => done(null); v.src = url; });
 }
 
-export function PostEditor({ initial, projects, presetProject, viewer }: { initial: Initial; projects: ProjectOpt[]; presetProject?: string; viewer: Viewer }) {
+const KINDS = ['progress', 'showcase', 'general'];
+
+/** presetKind · presetMedia: 새 글을 미리 채워 연다 (Media Lab 내보내기 패널의 "Write a … post" — 결과가 이미 붙은 초안. 공개는 사용자가 누를 때까지 하지 않는다) */
+export function PostEditor({ initial, projects, presetProject, presetKind, presetMedia, viewer }: { initial: Initial; projects: ProjectOpt[]; presetProject?: string; presetKind?: string | null; presetMedia?: MediaRef | null; viewer: Viewer }) {
   const t = useT();
   const [state, action, pending] = useActionState((s: ActionState, f: FormData) => savePost(initial?.id ?? null, s, f), undefined);
-  const [kind, setKind] = useState(initial?.kind ?? 'progress');
+  const [kind, setKind] = useState(initial?.kind ?? (presetKind && KINDS.includes(presetKind) ? presetKind : 'progress'));
   const [body, setBody] = useState(initial?.body ?? '');
   const [visibility, setVisibility] = useState(initial?.visibility && initial.visibility !== 'draft' ? initial.visibility : 'public');
-  const [items, setItems] = useState<Item[]>(() => (initial?.media ?? []).map((m) => ({ key: m.id, keep: m })));
+  const [items, setItems] = useState<Item[]>(() => (initial?.media ?? (presetMedia ? [presetMedia] : [])).map((m) => ({ key: m.id, keep: m })));
   const [projectId, setProjectId] = useState(initial?.projectId ?? presetProject ?? '');
   const project = projects.find((p) => p.id === projectId) ?? null;
   const defaultVersion = (p: ProjectOpt | null) => p?.versions.find((v) => v.isCurrent)?.id ?? p?.versions[0]?.id ?? '';

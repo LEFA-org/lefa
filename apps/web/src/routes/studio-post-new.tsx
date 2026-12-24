@@ -9,6 +9,6 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('New post');
 
 export default function NewPost() {
-  const { presetProject, projects, viewer } = useLoaderData<typeof clientLoader>();
-  return <PostEditor initial={null} presetProject={presetProject} projects={projects} viewer={viewer} />;
+  const { presetProject, presetKind, presetMedia, projects, viewer } = useLoaderData<typeof clientLoader>();
+  return <PostEditor initial={null} presetProject={presetProject} presetKind={presetKind} presetMedia={presetMedia} projects={projects} viewer={viewer} />;
 }

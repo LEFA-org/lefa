@@ -3,9 +3,11 @@
 // Studio IA v2 S7: 보관한 결과를 내 작품에 적용 ("Use as cover" · "Add to gallery") — 고치는 쪽에만 쓴다 (공개본은 작품의 Publish changes)
 import { getViewer } from '@api/lib/auth';
 import * as x from '@api/lib/media-outputs';
+import type { PostKind } from '@api/lib/media-post-start';
 import { revalidatePath } from '@api/request';
 
-export type { ApplyResult, SaveResult, SavedOutput } from '@api/lib/media-outputs';
+export type { ApplyResult, PostStartResult, SaveResult, SavedOutput } from '@api/lib/media-outputs';
+export type { PostKind } from '@api/lib/media-post-start';
 
 /** 다 된 내보내기의 파일을 올린다 (form 'file') */
 export async function saveOutput(jobId: string, form: FormData): Promise<x.SaveResult> {
@@ -28,4 +30,10 @@ export async function applyOutput(outputId: string, workId: string, as: 'cover' 
   const r = await x.applyOutputToWork(v.id, outputId, workId, as, expectCover === undefined ? undefined : typeof expectCover === 'string' ? expectCover : null);
   if ('ok' in r) { revalidatePath(`/studio/projects/${workId}`); revalidatePath('/studio/media'); }
   return r;
+}
+
+/** 결과로 글쓰기: 보관한 결과를 내 media로 옮기고 그것이 붙은 새 글 화면 주소를 돌려준다 (kind: 'progress' | 'showcase' | 'general'). 글은 만들지 않는다 — 공개는 글 화면에서 사용자가 한다 */
+export async function startPost(outputId: string, kind: PostKind): Promise<x.PostStartResult> {
+  const v = await getViewer(); if (!v) return { error: 'Log in first.', code: 'NOT_FOUND' };
+  return x.startPostFromOutput(v.id, outputId, kind);
 }

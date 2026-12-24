@@ -195,3 +195,5 @@ ORDER.push('219-work-feed'); Object.assign(NEEDS, { '219-work-feed': [] });
 ORDER.push('220-buildlog-opens-log'); Object.assign(NEEDS, { '220-buildlog-opens-log': [] });
 // 구매 계획 3가지 비교 (SELLER_PLANS · 판매자 인지 S5): 카드 3장 · 판매자별 표 · 배송지 · 진행 줄 · 못 채운 부품 · 매장 링크 · 목록 복사 · 작품 Parts 탭 요약 · axe 라이트 · 다크 · 휴대폰 390px · 44px · 꺼짐이면 예전 화면
 ORDER.push('231-seller-plans'); Object.assign(NEEDS, { '231-seller-plans': ['03-signup', '04-handle'] });
+// Media Lab 내보내기 패널 → 글쓰기: 완료 화면의 "Write a post with it" 단추 셋 · 먼저 보관 · 결과가 붙은 새 글 화면(이미지 · 영상) · 작품 없는 프로젝트 · 샘플 거절 · axe 라이트/다크 · 휴대폰 390px · 44px
+ORDER.push('240-media-to-post'); Object.assign(NEEDS, { '240-media-to-post': ['03-signup', '10-upload-publish'] });

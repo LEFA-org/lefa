@@ -540,9 +540,13 @@ export async function savePost(postId: string | null, _: ActionState, form: Form
   const seq = order.length ? order.map((o) => (o.startsWith('keep:') ? o.slice(5) : saved.get(Number(o.slice(4))))).filter((x): x is string => !!x)
     : [...keep, ...saved.values()];
   const existing = new Set((await db.select({ m: postMedia.mediaId }).from(postMedia).where(eq(postMedia.postId, id))).map((r) => r.m));
-  for (const [pos, mediaId] of seq.entries()) {
-    if (existing.has(mediaId)) await db.update(postMedia).set({ position: pos }).where(and(eq(postMedia.postId, id), eq(postMedia.mediaId, mediaId)));
-    else await db.insert(postMedia).values({ postId: id, mediaId, position: pos });
+  // 새로 붙이는 media는 내 것만 (keep은 화면이 보낸 값 — 남의 media id를 붙이지 못하게). 이미 붙어 있던 것은 그대로
+  const adding = seq.filter((m) => !existing.has(m));
+  const mine = new Set(adding.length ? (await db.select({ id: media.id }).from(media).where(and(inArray(media.id, adding), eq(media.ownerId, v.id)))).map((r) => r.id) : []);
+  let pos = 0;
+  for (const mediaId of seq) {
+    if (existing.has(mediaId)) await db.update(postMedia).set({ position: pos++ }).where(and(eq(postMedia.postId, id), eq(postMedia.mediaId, mediaId)));
+    else if (mine.has(mediaId)) await db.insert(postMedia).values({ postId: id, mediaId, position: pos++ });
   }
   revalidatePath('/explore'); revalidatePath(`/posts/${id}`); revalidatePath('/studio/posts');
   if (errors.length) return { error: errors.join(' ') };

@@ -11,6 +11,7 @@ import { cancelMedia, mediaDownloaded } from '@/actions/media';
 import { retryExport } from '@/actions/media-export';
 import { useConfirm } from '@/components/Confirm';
 import { SaveToAccount, downloadSaved, previewUrl, useSaveOutput } from '@/components/media/SavedOutput';
+import { PostStart } from './PostStart';
 import { LinkButton } from '@/components/LinkButton';
 import type { Loaded } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -255,6 +256,8 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
         intent={p.entry?.intent ?? null} origin={p.entry?.origin ?? null} sample={p.source === 'sample' || !!p.model?.sample} madeFrom={p.hasModel ? p.model?.version ?? null : null} refresh={refresh} />);
   // 영상 결과는 아직 갤러리에 넣지 않는다 (스펙 §4.3 — 이미지 결과만) — 작품에 이어진 작업이면 그렇다고 알린다
   const videoNote = !panel && !still && !carousel && p.work && <p className="lf-caption" data-testid="apply-video-note">{t('Videos can’t go in the gallery yet. Download it to post it yourself.')}</p>;
+  // 글쓰기로 이어가기 (패널의 완료 화면): 이 기기의 파일이나 계정 사본이 있을 때만. 캐러셀은 이 기기 안에서만이라 쓰지 않는다
+  const postBox = panel && !carousel && (file || saved) && <PostStart still={still} saved={saved} saver={saver} blob={file?.blob ?? null} sample={p.source === 'sample' || !!p.model?.sample} panel />;
   const failedBox = failed && <>
     {phase === 'failed' && !state.failure?.interrupted ? (
       <section className="lf-mxj__failed" role="alert">
@@ -317,7 +320,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
         </div>
         {rendering && <>{stepList}{keepOpen}<p className="lf-caption">{t('Cancelled and failed exports don’t count toward your monthly limit.')}</p></>}
         {elsewhereBox}
-        {phase === 'succeeded' && <>{fontNote}{downloadRow}{captionBox}{storage}{applyBox}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
+        {phase === 'succeeded' && <>{fontNote}{downloadRow}{postBox}{captionBox}{storage}{applyBox}<p className="lf-caption">{t('Kept on this device for {n} days.', { n: MEDIA_CONFIG.keepDays })}</p></>}
         {failedBox}
         {version}
       </div>

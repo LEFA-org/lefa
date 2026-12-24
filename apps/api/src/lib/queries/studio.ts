@@ -302,6 +302,13 @@ export async function projectsForPosts(ownerId: string) {
     versions: r.versions as { id: string; number: number; label: string; partCount: number | null; isCurrent: boolean }[], has3d: !!r.current_revision_id }));
 }
 
+/** 새 글에 미리 붙일 내 media (Media Lab 결과로 글쓰기): 내 것 · 이미지 · 영상만, 아니면 null (남의 것 · 없는 것 · 음원 · 문서) */
+export async function ownMediaForPost(ownerId: string, id: unknown) {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  const [r] = await db.execute(sql`select ${mediaJson(sql`x.id`)} as m from media x where x.id = ${id} and x.owner_id = ${ownerId} and x.kind in ('image', 'render', 'video')`) as unknown as Row[];
+  return toMedia(r?.m as Parameters<typeof toMedia>[0]);
+}
+
 export async function postForEdit(authorId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const [r] = await db.execute(sql`select po.id, po.kind, po.body, po.visibility, po.project_id, po.revision_id, po.preset,
