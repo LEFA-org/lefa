@@ -8,6 +8,7 @@ import { LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
 import { asmMaxSpeed, asmSpeedOf } from '../src/lib/media-scene/assembly';
 import { asmPaceView, setAsmSpeed } from '../src/lib/media-scene/assembly-speed';
 import { buildSequence } from '../src/lib/media-scene/assembly-sequence';
+import { setQuickSceneLength } from '../src/lib/media-quick';
 import { applyLengthChoice, markManual } from '../src/lib/media-scene/length-mode';
 import { addClip, addTrack } from '../src/lib/media-scene/ops';
 import { assemblyTracksOf, heroEndView, setSnapshotSceneSequence } from '../src/lib/media-scene/scene-sequence';
@@ -165,6 +166,30 @@ describe('assembly speed: Manual keeps the scene length and finishes early', () 
   });
 });
 
+describe('assembly speed: in Manual the fast end follows the scene length', () => {
+  const m = ginger();
+  const target = (seconds: number) => { const r = applyLengthChoice(build(m), { mode: 'target', seconds }, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason); return r.snapshot; };
+  it('a scene shorter than the safe length has no room to speed up and is flagged', () => {
+    const s = markManual(target(30));
+    expect(asmPaceView(s, m)).toMatchObject({ mode: 'manual', value: 1, max: 1, overlap: true });
+    expect(asmSpeedOf(set(s, 2, m))).toBe(1);
+  });
+  it('the fast end is the scene length over the safe length', () => {
+    expect(asmPaceView(markManual(build(m)), m)).toMatchObject({ max: TOP, overlap: false });
+    const mid = markManual(target(100)); // 조립 장면이 안전 길이(약 70초)의 1.25배를 넘고 1.5배에 못 미친다
+    expect(asmPaceView(mid, m)).toMatchObject({ max: 1.25, overlap: false });
+    expect(asmSpeedOf(set(mid, 2, m))).toBe(1.25);
+    expect(asmPaceView(markManual(target(170)), m)!.max).toBe(ASM_PACE.max);
+  });
+  it('a rebuild of a shortened scene does not keep a speed that no longer fits', () => {
+    const fast = set(markManual(build(m)), TOP, m);
+    const r = setQuickSceneLength(fast, asmScene(fast).id, 60); if (!r.ok) throw new Error(r.reason);
+    expect(asmPaceView(r.snapshot, m)).toMatchObject({ value: 1, max: 1, overlap: true });
+    const rebuilt = style(style(r.snapshot, 'exploded', m), 'guided', m);
+    expect(asmSpeedOf(style(r.snapshot, 'guided', m))).toBe(1); expect(asmPaceView(rebuilt, m)!.value).toBeLessThanOrEqual(asmPaceView(rebuilt, m)!.max);
+  });
+});
+
 describe('assembly speed: picking a length chip on a Manual project applies the speed once', () => {
   const m = ginger(); const manual = () => set(markManual(build(m)), TOP, m);
   const pick = (s: ProjectSnapshot, choice: Parameters<typeof applyLengthChoice>[1]) => { const r = applyLengthChoice(s, choice, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason); return r.snapshot; };
@@ -274,7 +299,7 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
     const row = [...rows[0]!.clips].sort((x, y) => x.startFrame - y.startFrame);
     row.forEach((c, i) => { if (i) expect(c.startFrame, `${c.id} covers ${row[i - 1]!.id}`).toBeGreaterThanOrEqual(row[i - 1]!.startFrame + row[i - 1]!.durationFrames); });
   };
-  /** 빠르게 한 뒤 1×로 (바로, 또는 여러 칸을 지나) 돌아오면 길이 · 볼륨 점이 그대로. 바로 돌아오면 자리도 그대로 (여러 칸을 지나며 밀고 당긴 자리는 남을 수 있다) */
+  /** 빠르게 한 뒤 1×로 (바로, 또는 여러 칸을 지나) 돌아오면 길이 · 자리 · 볼륨 점이 그대로 */
   const comesBack = (s0: ProjectSnapshot, ids: string[]) => {
     for (const path of [[2, 1], [2, 1.75, 1.5, 1.25, 1], [2, 0.5, 1]]) {
       let x = s0;
@@ -282,7 +307,7 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
       for (const id of ids) {
         const c = clipOf(x, id), was = clipOf(s0, id), label = `${id} ${path.join('→')}`;
         expect(c.durationFrames, label).toBe(was.durationFrames);
-        if (path.length === 2) expect(Math.abs(c.startFrame - was.startFrame), label).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.startFrame - was.startFrame), label).toBeLessThanOrEqual(1);
         c.gainKeys?.forEach((k, i) => expect(Math.abs(k.frame - was.gainKeys![i]!.frame), label).toBeLessThanOrEqual(2));
       }
     }
@@ -306,6 +331,15 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
     const fast = set(s0, 2, m); valid(fast); rowOk(fast, ['c1', 'c2', 'c3']);
     for (const id of ['c1', 'c2', 'c3']) expect(clipOf(fast, id).durationFrames, id).toBeGreaterThan(300);
     comesBack(s0, ['c1', 'c2', 'c3']);
+  });
+  it('a place moved by hand after a speed change is the one that stays', () => {
+    const s0 = withSounds(base(), [['a', 300, 900], ['b', 1200, 900], ['c', 2100, 900]]);
+    let fast = s0; for (const v of [2, 1.5]) fast = set(fast, v, m);
+    const to = clipOf(fast, 'c').startFrame + 200;
+    const moved = { ...fast, tracks: fast.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === 'c' ? { ...c, startFrame: to } : c)) })) };
+    const back = set(moved, 1, m); valid(back);
+    expect(Math.abs((clipOf(back, 'c').startFrame - asmScene(back).startFrame) / asmScene(back).durationFrames - (to - asmScene(moved).startFrame) / asmScene(moved).durationFrames)).toBeLessThan(0.002);
+    expect(Math.abs(clipOf(back, 'a').startFrame - 300)).toBeLessThanOrEqual(1);
   });
   it('a length trimmed by hand after a speed change is the one that stays', () => {
     const s0 = withSounds(base(), [['a', 300, 900], ['b', 1200, 900], ['c', 2100, 900]]);

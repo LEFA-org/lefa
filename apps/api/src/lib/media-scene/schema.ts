@@ -444,6 +444,8 @@ export type Clip = {
    * durationFrames === shown인 동안만 읽는다 — 사람이 길이를 바꾸면 버린다
    */
   fullLength?: { frames: number; shown: number };
+  /** 같은 경우에 밀거나 당긴 클립의 원래 자리(프레임, 정수가 아닐 수 있다). startFrame === shown인 동안만 읽는다 — 사람이 옮기면 버린다 */
+  fullStart?: { at: number; shown: number };
   /** boxes 중 Quick 비율 바꾸기(setAspect)가 옮긴 글자의 옛 자리를 저절로 남긴 비율 — 사람이 그 비율에서 직접 둔 자리와 구분한다 (다시 옮기면 이것만 버린다). 없으면 [] */
   autoBoxes?: MediaAspect[];
   locked: boolean;
@@ -909,6 +911,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   if (x.gainKeys !== undefined) checkGainKeys(c, `${p}.gainKeys`, x.gainKeys, typeof x.durationFrames === 'number' ? x.durationFrames : 0);
   if (x.moved !== undefined) c.bool(`${p}.moved`, x.moved);
   if (x.fullLength !== undefined && c.obj(`${p}.fullLength`, x.fullLength)) { c.frame(`${p}.fullLength.frames`, x.fullLength.frames, 1); c.frame(`${p}.fullLength.shown`, x.fullLength.shown, 1); }
+  if (x.fullStart !== undefined && c.obj(`${p}.fullStart`, x.fullStart)) { c.num(`${p}.fullStart.at`, x.fullStart.at, { min: 0 }); c.frame(`${p}.fullStart.shown`, x.fullStart.shown); }
   if (x.rotationDeg !== undefined) c.num(`${p}.rotationDeg`, x.rotationDeg, { min: -180, max: 180 });
   if (x.autoBoxes !== undefined && c.arr(`${p}.autoBoxes`, x.autoBoxes)) x.autoBoxes.forEach((a, i) => c.oneOf(`${p}.autoBoxes[${i}]`, a, MEDIA_ASPECTS));
 }

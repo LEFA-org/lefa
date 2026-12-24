@@ -323,6 +323,24 @@ export default {
       for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowRight');
       await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings === undefined, '1× stores no speed');
 
+      // 9e. 저장값(2×)이 이 모델의 빠른 쪽 끝을 넘으면 화면은 끝값이고, 끝을 누르면 그 속도로 다시 만든다
+      sqlRun(`update media_projects set snapshot = jsonb_set(snapshot, '{scenes,1,sequence,settings}', '{"speed":2}') where id = '${id}'`);
+      await openSpeed(p);
+      expect(await thumb(p).getAttribute('aria-valuetext') === '1.75×', `a stored 2× shows ${await thumb(p).getAttribute('aria-valuetext')}`);
+      await thumb(p).focus(); await p.keyboard.press('End');
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 1.75, 'End applies the fastest speed over a stored 2×');
+
+      // 9f. Manual 조립 장면이 안전 길이보다 짧으면 겹침 줄이 뜨고 빠르게 할 수 없다
+      await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: '30 s', exact: true }).click();
+      await savedSnap(p, id, (x) => x.length?.mode === 'target' && x.length.seconds === 30, 'the 30 s target saved again');
+      sqlRun(`update media_projects set snapshot = jsonb_set(snapshot #- '{scenes,1,sequence,settings}', '{length}', '{"mode":"manual"}') where id = '${id}'`);
+      await p.goto(`${base}/studio/media/projects/${id}/edit`); await preview(p).waitFor({ timeout: 30000 }); await skipTour(p); await motionOpen(p);
+      await speedBox(p).getByTestId('asm-speed-overlap').waitFor({ timeout: 60000 });
+      expect(await thumb(p).getAttribute('aria-disabled') === 'true', 'a short Manual scene can still be sped up');
+      await axe(p, 'dark editor, Assembly speed with a short Manual scene', '[data-testid=asm-body]'); await shootSpeed(p, 'speed-desktop-dark-manual');
+      await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: 'Auto', exact: true }).click();
+      await savedSnap(p, id, (x) => x.length?.mode === 'auto', 'back to Auto');
+
       // 10. Fine-tune 장면 속성: 조립 템플릿에는 "Assembly sequence" 섹션이 없다(스타일은 Motion에서 고른다). guided 장면이 선택 상자에 나오는 화면에서는 "By the manual"이 골라져 보인다
       //     (화면에서는 만들 수 없는 상태라, 저장된 templateSlug를 비워 섹션이 나오게 한다)
       const sceneSection = async () => {
