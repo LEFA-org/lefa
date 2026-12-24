@@ -9,7 +9,8 @@ import { asmSpeedOf } from '../src/lib/media-scene/assembly';
 import { asmPaceView, setAsmSpeed } from '../src/lib/media-scene/assembly-speed';
 import { buildSequence } from '../src/lib/media-scene/assembly-sequence';
 import { applyLengthChoice, markManual } from '../src/lib/media-scene/length-mode';
-import { assemblyTracksOf, heroEndView } from '../src/lib/media-scene/scene-sequence';
+import { addClip, addTrack } from '../src/lib/media-scene/ops';
+import { assemblyTracksOf, heroEndView, setSnapshotSceneSequence } from '../src/lib/media-scene/scene-sequence';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
 import { car, cube, ginger } from './media-seq-fixtures';
 
@@ -131,12 +132,117 @@ describe('assembly speed: Manual keeps the scene length and finishes early', () 
   });
 });
 
+describe('assembly speed: picking a length chip on a Manual project applies the speed once', () => {
+  const m = ginger(); const manual = () => set(markManual(build(m)), 2, m);
+  const pick = (s: ProjectSnapshot, choice: Parameters<typeof applyLengthChoice>[1]) => { const r = applyLengthChoice(s, choice, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason); return r.snapshot; };
+  const texts = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => [c.text?.binding, c.startFrame, c.durationFrames]));
+  it('Manual → Auto', () => {
+    const got = pick(manual(), { mode: 'auto' }); const want = set(build(m), 2, m);
+    expect(asmScene(got).durationFrames).toBe(asmScene(want).durationFrames);
+    expect(asmScene(got).animationTracks).toEqual(asmScene(want).animationTracks);
+    expect(texts(got)).toEqual(texts(want));
+  });
+  it('Manual → Target', () => {
+    const got = pick(manual(), { mode: 'target', seconds: 45 }); const want = pick(set(build(m), 2, m), { mode: 'target', seconds: 45 });
+    expect(asmScene(got).durationFrames).toBe(asmScene(want).durationFrames);
+    expect(asmScene(got).animationTracks).toEqual(asmScene(want).animationTracks);
+    expect(texts(got)).toEqual(texts(want));
+  });
+});
+
+describe('assembly speed: a speed-only change in Auto keeps the hand edits', () => {
+  const m = ginger(); const base = () => build(m);
+  const clips = (s: ProjectSnapshot) => s.tracks.flatMap((t) => t.clips);
+  const byBinding = (s: ProjectSnapshot, b: string) => clips(s).filter((c) => c.text?.binding === b);
+  /** 조립 장면 안(100초)에 사람이 넣은 자막 */
+  const withCaption = (s: ProjectSnapshot, start = 3000) => {
+    const t = addTrack(s, 'text'); if (!t.ok) throw new Error(t.reason);
+    const like = byBinding(s, 'title')[0]!;
+    const r = addClip(t.snapshot, t.trackId!, { ...like, id: 'mine', startFrame: start, durationFrames: 90, outFrame: like.inFrame + 90, fadeInFrames: 6, fadeOutFrames: 6, text: { binding: 'custom', content: 'My note' } });
+    if (!r.ok) throw new Error(r.reason); return r.snapshot;
+  };
+  const mine = (s: ProjectSnapshot) => clips(s).find((c) => c.id === 'mine')!;
+  it('an edited template title stays the only title', () => {
+    const s0 = base();
+    const edited = { ...s0, tracks: s0.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.text?.binding === 'title' ? { ...c, text: { ...c.text, content: 'My own title' } } : c)) })) };
+    for (const v of [2, 0.5]) {
+      const s = set(edited, v, m); valid(s); textsOnEnding(s);
+      expect(byBinding(s, 'title').map((c) => c.text!.content)).toEqual(['My own title']);
+      expect(clips(s).length).toBe(clips(edited).length);
+    }
+  });
+  it('a caption added by hand moves with the assembly and comes back', () => {
+    const s0 = withCaption(base()); const fast = set(s0, 2, m); valid(fast);
+    const a0 = asmScene(s0); const a1 = asmScene(fast);
+    expect(Math.abs((mine(fast).startFrame - a1.startFrame) / a1.durationFrames - (3000 - a0.startFrame) / a0.durationFrames)).toBeLessThan(0.002);
+    const back = set(fast, 1, m); valid(back);
+    expect(Math.abs(mine(back).startFrame - 3000)).toBeLessThanOrEqual(1);
+    expect(Math.abs(mine(back).durationFrames - 90)).toBeLessThanOrEqual(1);
+    // 슬라이더를 여러 칸 지나 돌아와도 0.1초 안
+    let x = s0; for (const v of [1.25, 1.5, 1.75, 2, 1.5, 0.75, 0.5, 1.25, 1]) x = set(x, v, m);
+    valid(x); expect(Math.abs(mine(x).startFrame - 3000)).toBeLessThanOrEqual(3); expect(Math.abs(mine(x).durationFrames - 90)).toBeLessThanOrEqual(3);
+  });
+  it('the volume points of music added by hand stay', () => {
+    const s0 = base(); const total = s0.durationFrames;
+    const t = addTrack({ ...s0, assets: [...s0.assets, { id: 'song', kind: 'audio' }] }, 'audio'); if (!t.ok) throw new Error(t.reason);
+    const keys = [{ frame: 0, gain: 0.2 }, { frame: 1000, gain: 1 }, { frame: total - 100, gain: 0.5 }];
+    const r = addClip(t.snapshot, t.trackId!, { ...byBinding(s0, 'title')[0]!, id: 'music', type: 'audio', assetId: 'song', text: null, textStyle: null, box: null, textAnim: undefined, startFrame: 0, durationFrames: total, inFrame: 0, outFrame: total, gainKeys: keys });
+    if (!r.ok) throw new Error(r.reason);
+    const song = (s: ProjectSnapshot) => clips(s).find((c) => c.id === 'music')!;
+    const fast = set(r.snapshot, 2, m);
+    expect(song(fast).durationFrames).toBe(fast.durationFrames); expect(song(fast).gainKeys!.map((k) => k.gain)).toEqual([0.2, 1, 0.5]);
+    const back = song(set(fast, 1, m));
+    expect(back.durationFrames).toBe(total); back.gainKeys!.forEach((k, i) => expect(Math.abs(k.frame - keys[i]!.frame)).toBeLessThanOrEqual(1));
+  });
+  it('markers move with the picture and come back', () => {
+    const s0: ProjectSnapshot = { ...base(), markers: [{ frame: 3000, name: 'here' }] };
+    const fast = set(s0, 2, m); valid(fast); expect(fast.markers![0]!.frame).toBeLessThan(1700);
+    expect(Math.abs(set(fast, 1, m).markers![0]!.frame - 3000)).toBeLessThanOrEqual(1);
+  });
+  it('transitions, light strength and lens strength of each scene stay', () => {
+    const s0 = base();
+    const edited: ProjectSnapshot = { ...s0, scenes: s0.scenes.map((sc) => ({ ...sc,
+      ...(sc.order ? { transition: { type: 'fade' as const, durationFrames: 12 } } : {}),
+      environment: { ...sc.environment, lighting: { ...sc.environment.lighting, intensity: 0.4 } },
+      lightKeys: sc.lightKeys!.map((k) => ({ ...k, intensity: 0.4 })),
+      ...(sc.lens?.dof ? { lens: { ...sc.lens, dof: { ...sc.lens.dof, aperture: 0.9 } } } : {}) })) };
+    valid(edited);
+    const fast = set(edited, 2, m); valid(fast);
+    const plain = set(s0, 2, m);
+    sortedScenes(fast.scenes).forEach((sc, i) => {
+      const was = sortedScenes(edited.scenes)[i]!;
+      expect(sc.transition).toEqual(was.transition); expect(sc.environment).toEqual(was.environment);
+      expect(sc.lightKeys!.map((k) => k.intensity)).toEqual(was.lightKeys!.map((k) => k.intensity));
+      expect(sc.lightKeys!.at(-1)!.frame).toBe(sc.durationFrames - 1);
+      expect(sc.lens?.dof?.aperture).toBe(was.lens?.dof?.aperture);
+    });
+    // 조립 내용 · 길이는 템플릿을 그 속도로 만든 것과 같다
+    expect(asmScene(fast).animationTracks).toEqual(asmScene(plain).animationTracks);
+    expect(fast.scenes.map((x) => x.durationFrames)).toEqual(plain.scenes.map((x) => x.durationFrames));
+    expect(set(fast, 1, m).scenes).toEqual(edited.scenes);
+  });
+  it('sequence settings picked in the editor stay', () => {
+    const r = setSnapshotSceneSequence(base(), asmScene(base()).id, { kind: 'layer' }, m); if (!r.ok) throw new Error(r.reason);
+    const s0 = r.snapshot; const fast = set(s0, 2, m); valid(fast);
+    expect(asmScene(fast).sequence?.kind).toBe('layer'); expect(asmScene(fast).sequence?.settings).toEqual({ speed: 2 });
+    expect(asmScene(fast).durationFrames).toBeLessThan(asmScene(s0).durationFrames);
+    expect(set(fast, 1, m).scenes).toEqual(s0.scenes);
+  });
+});
+
 describe('assembly speed: kept across rebuilds, strings', () => {
   it('a style change keeps the speed and the template texts move to the new end card', () => {
     const m = ginger(); const fast = set(build(m), 1.5, m);
     const ex = style(fast, 'exploded', m); expect(asmSpeedOf(ex)).toBe(1.5); textsOnEnding(ex);
     const back = style(ex, 'guided', m); expect(asmSpeedOf(back)).toBe(1.5); textsOnEnding(back);
     expect(back.scenes).toEqual(fast.scenes);
+  });
+  it('after a speed-only change the template texts are still known as template texts', () => {
+    const m = ginger(); const texts = (s: ProjectSnapshot) => s.tracks.filter((t) => t.type === 'text').flatMap((t) => t.clips.map((c) => c.text!.binding)).sort();
+    for (const [from, to] of [['guided', 'exploded'], ['exploded', 'guided']] as const) {
+      const s0 = style(build(m), from, m);
+      for (const v of [0.5, 2]) { const next = style(set(s0, v, m), to, m); expect(texts(next), `${from} ${v}×`).toEqual(texts(s0)); textsOnEnding(next); }
+    }
   });
   it('every new string has Korean and Japanese', () => {
     for (const k of ['Assembly speed', 'Slower', 'Faster', 'About {n}s of assembly', 'The target length sets the assembly speed.', 'Assembly speed: {value}']) {

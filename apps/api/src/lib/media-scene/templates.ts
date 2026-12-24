@@ -1299,9 +1299,10 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     // 템플릿이 자기 길이 산식을 가졌으면 읽는다 (Manual은 산식이 아니라 지금 장면 길이를 그대로 둔다)
     ...(carriedLen && carriedLen.mode !== 'manual' ? { length: carriedLen as NonNullable<TemplateBuildOptions['length']> } : { length: undefined }),
   };
-  // 조립 템플릿의 조립 속도는 장면에 남아 있다 (SequenceSettings.speed) — 다시 만들 때(스타일 · 길이 칩) 이어 가고, 이번에 넘긴 값이 먼저. Manual은 장면 안에 건다
+  // 조립 템플릿의 조립 속도는 장면에 남아 있다 (SequenceSettings.speed) — 다시 만들 때(스타일 · 길이 칩) 이어 가고, 이번에 넘긴 값이 먼저.
+  // 새로 고른 길이가 Manual일 때만 장면 안에 건다 (Manual에서 Auto · 목표 칩을 고르면 속도는 장면 길이에 한 번만 걸린다)
   const wasSpeed = asmSpeedOf(existing);
-  if (slug === ASM_SLUG) { if (input.asmSpeed === undefined && wasSpeed !== 1) input.asmSpeed = wasSpeed; if (existing.length?.mode === 'manual') input.asmSpeedHold = true; }
+  if (slug === ASM_SLUG) { if (input.asmSpeed === undefined && wasSpeed !== 1) input.asmSpeed = wasSpeed; if (carriedLen?.mode === 'manual') input.asmSpeedHold = true; }
   // 조립 템플릿은 길이를 모델이 정한다. 사람이 장면 길이를 손으로 맞춘(Manual) 프로젝트는 지금 길이를 잃지 않게 목표 길이로 넘긴다 (length가 없는 옛 프로젝트는 다른 템플릿과 같이 새 템플릿의 길이를 따른다)
   if (!input.length && ASSEMBLY_ENGINES.includes(slug) && existing.length?.mode === 'manual') input.length = { mode: 'target', seconds: Math.round(nowS) };
   if (!input.length) delete input.length;
@@ -1330,7 +1331,8 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   delete wasInput.length; // 옛 템플릿은 지금 길이(nowS)로 만든다 — 이번에 고른 목표 길이에 맞추면 옛 글자를 알아보지 못한다
   // 조립의 옛 스타일 · 옛 속도도 그때 그대로 (새 값으로 만들면 장면 길이가 달라 옛 엔딩 글자를 템플릿 것으로 알아보지 못한다)
   delete wasInput.asmSpeed; delete wasInput.asmSpeedHold;
-  if (was === ASM_SLUG) { if (wasSpeed !== 1) wasInput.asmSpeed = wasSpeed; if (existing.direction?.motion?.variant) wasInput.variant = existing.direction.motion.variant; else delete wasInput.variant; }
+  // Manual의 속도는 장면 안에만 걸려 장면 길이 · 글자의 때는 1×의 것이다
+  if (was === ASM_SLUG) { if (wasSpeed !== 1 && existing.length?.mode !== 'manual') wasInput.asmSpeed = wasSpeed; if (existing.direction?.motion?.variant) wasInput.variant = existing.direction.motion.variant; else delete wasInput.variant; }
   // 옛 템플릿은 옛 선택대로 (Build Story의 단계 표시 글자가 옛 것과 같아야 알아본다)
   if (existing.direction?.story) wasInput.story = existing.direction.story; else delete wasInput.story;
   // Build Story의 옛 Variant도 그때 그대로 (Diorama의 Build 글자 줄이 Classic에는 없다 — 새 Variant로 만들면 옛 글자를 템플릿 것으로 알아보지 못한다)
