@@ -63,9 +63,13 @@ export type SellerCost = {
   /** 최소 주문에 못 미쳐 채워 사는 금액 (parts' = parts + fill) */
   fill: Micro;
   ship: Micro; shipBasis: 'actual' | 'estimated';
+  /** 추정 배송일 때 어느 경로표의 값인가 (verified · partial · unverified = 표의 상태, fallback = 표에 없어 기본값) */
+  shipRoute?: 'verified' | 'partial' | 'unverified' | 'fallback';
   fee: Micro;
   /** null = 세금 미포함 (도착국 미지원 · 세율표 없음) */
   tax: Micro | null;
+  /** origin_guess = 세금을 판매자 국가를 원산지로 어림해 계산했다 (근거가 약하다) */
+  taxBasis?: 'origin_guess';
   total: Micro;
 };
 export interface CostModel {
@@ -89,8 +93,8 @@ export type Landed = {
   sellers: number;
   /** 배송비가 추정인 판매자 수 */
   shipEstimated: number;
-  /** not_included = 세금 미포함인 판매자가 있다, estimated = 세금이 추정값 */
-  taxNote: 'not_included' | 'estimated' | null;
+  /** not_included = 세금 미포함인 판매자가 있다, estimated = 세금이 추정값, estimated_origin = 추정값이고 판매자 국가를 원산지로 어림했다(근거가 약하다) */
+  taxNote: 'not_included' | 'estimated' | 'estimated_origin' | null;
 };
 export type SellerPlanCost = SellerCost & { lines: number; pieces: number };
 export type PlanResult = { assignment: Assignment; landed: Landed; perSeller: SellerPlanCost[] };
@@ -467,14 +471,14 @@ export function solve(input: SolveInput): SolveResult {
 /** 판매자별 비용을 계획 하나의 합계로 모은다 */
 export function landedOf(per: readonly SellerCost[]): Landed {
   let parts = 0, fill = 0, ship = 0, fee = 0, total = 0, shipEstimated = 0;
-  let tax = 0, taxKnown = 0, taxNull = 0;
+  let tax = 0, taxKnown = 0, taxNull = 0, originGuess = 0;
   for (const p of per) {
     parts += p.parts; fill += p.fill; ship += p.ship; fee += p.fee; total += p.total;
     if (p.shipBasis === 'estimated') shipEstimated++;
-    if (p.tax == null) taxNull++; else { tax += p.tax; taxKnown++; }
+    if (p.tax == null) taxNull++; else { tax += p.tax; taxKnown++; if (p.taxBasis === 'origin_guess') originGuess++; }
   }
   return {
     parts, fill, ship, fee, tax: taxKnown ? tax : null, total, sellers: per.length, shipEstimated,
-    taxNote: taxNull ? 'not_included' : taxKnown ? 'estimated' : null,
+    taxNote: taxNull ? 'not_included' : originGuess ? 'estimated_origin' : taxKnown ? 'estimated' : null,
   };
 }

@@ -145,7 +145,7 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     const groups = logic.groupsOfPlan(after.plan as never).map((g) => g.group);
     expect(logic.solveFromRaw(raw, groups, 'KR')).toEqual(r);
     const us = logic.solveFromRaw(raw, groups, 'US');
-    expect(us.balanced.landed.taxNote).toBe('not_included'); expect(us.cheapest.assignment.takes.length).toBeGreaterThan(0);
+    expect(us.balanced.landed.taxNote).toBe('estimated_origin'); expect(us.cheapest.assignment.takes.length).toBeGreaterThan(0);
     expect(logic.solveFromRaw(raw, groups, 'JP').balanced.landed.shipEstimated).toBe(logic.solveFromRaw(raw, groups, 'JP').balanced.landed.sellers); // 조건을 모르는 나라: 전부 추정
     expect(logic.solveFromRaw(raw, groups, 'US')).toEqual(logic.solveFromRaw(raw, groups, 'us'));
     // 같은 입력이면 같은 결과 (결정적)
@@ -188,9 +188,9 @@ describe.skipIf(!url)('seller-aware plans (job)', () => {
     const v = await runJob(id);
     expect(v).toMatchObject({ dest: null, state: 'ready' }); expect(v.calls!.shipping).toBeGreaterThan(0);
     expect(v.result!.balanced.landed).toMatchObject({ tax: null, taxNote: 'not_included' });
-    // 프로필의 나라가 있으면 그 나라 (미국: 세율표가 비어 있어 세금은 여전히 미포함)
+    // 프로필의 나라가 있으면 그 나라 (미국: 판매자 국가별 추가 관세율로 추정 — 원산지는 판매자 국가로 어림)
     await db.update(t.profiles).set({ country: 'us' }).where(o.eq(t.profiles.userId, me));
-    try { expect(await runJob(id)).toMatchObject({ dest: 'US', result: { balanced: { landed: { taxNote: 'not_included' } } } }); }
+    try { expect(await runJob(id)).toMatchObject({ dest: 'US', result: { balanced: { landed: { taxNote: 'estimated_origin' } } } }); }
     finally { await db.update(t.profiles).set({ country: null }).where(o.eq(t.profiles.userId, me)); }
   });
 

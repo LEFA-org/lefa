@@ -18,14 +18,14 @@ export type SellerPlanCard = {
   parts: number; fill: number; ship: number; fee: number; tax: number | null; total: number;
   /** 배송비가 추정인 판매자 수 (0이면 모두 판매자 견적) */
   shipEstimated: number;
-  taxNote: 'not_included' | 'estimated' | null;
+  taxNote: 'not_included' | 'estimated' | 'estimated_origin' | null;
   /** 못 산 줄(재고 없음 · 조회 범위 밖 · 조회하지 못함)과 그 개수 */
   short: { lines: number; pieces: number };
 };
 export type SellerPlanLot = { group: string; itemId: string; blColor: number; cond: 'N' | 'U' | 'X'; qty: number; unit: number; lot: number | null; href: string | null };
 export type SellerPlanRow = {
   seller: string; country: string;
-  parts: number; fill: number; ship: number; shipBasis: 'actual' | 'estimated'; fee: number; tax: number | null; total: number;
+  parts: number; fill: number; ship: number; shipBasis: 'actual' | 'estimated'; shipRoute: 'verified' | 'partial' | 'unverified' | 'fallback' | null; fee: number; tax: number | null; total: number;
   lines: number; pieces: number;
   /** 그 판매자 매장 (모양이 안 맞는 이름이면 null) */
   href: string | null;
@@ -93,7 +93,7 @@ function rowsOf(r: PlanResult, byGroup: ReadonlyMap<string, GroupInfo['group']>)
   }
   return r.perSeller.map((s) => ({
     seller: s.seller, country: s.countryCode,
-    parts: r6(s.parts), fill: r6(s.fill), ship: r6(s.ship), shipBasis: s.shipBasis, fee: r6(s.fee), tax: s.tax === null ? null : r6(s.tax), total: r6(s.total),
+    parts: r6(s.parts), fill: r6(s.fill), ship: r6(s.ship), shipBasis: s.shipBasis, shipRoute: s.shipRoute ?? null, fee: r6(s.fee), tax: s.tax === null ? null : r6(s.tax), total: r6(s.total),
     lines: s.lines, pieces: s.pieces, href: blStoreHref(s.seller),
     lots: (takes.get(s.seller) ?? []).sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : (a.lot ?? 0) - (b.lot ?? 0))),
   }));
