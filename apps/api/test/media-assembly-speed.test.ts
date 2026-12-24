@@ -135,7 +135,8 @@ describe('assembly speed: Manual keeps the scene length and finishes early', () 
   const m = ginger(); const manual = () => markManual(build(m));
   it('the lowest value is 1× because slower would have no effect', () => {
     const s = manual();
-    expect(asmPaceView(s, m)).toMatchObject({ mode: 'manual', value: 1, min: 1, max: TOP });
+    // 빠른 쪽 끝은 장면 길이 ÷ 안전 길이 — 덩어리를 옮기는 시간만큼 장면이 길어 2×까지 간다 (Auto는 옮기는 시간을 빼고 재서 TOP)
+    expect(asmPaceView(s, m)).toMatchObject({ mode: 'manual', value: 1, min: 1, max: ASM_PACE.max });
     expect(set(s, 0.5, m)).toEqual(set(s, 1, m));
     // 그 이유: 시퀀스의 speed는 1 미만이면 장면보다 길게 만들 수 없어 1×와 같다 (assembly-sequence buildSequence)
     const input = { model: m, fps: 30, frames: asmScene(s).durationFrames, seed: 42, idPrefix: 'x', endView: heroEndView(null), target: true };
@@ -175,7 +176,10 @@ describe('assembly speed: in Manual the fast end follows the scene length', () =
     expect(asmSpeedOf(set(s, 2, m))).toBe(1);
   });
   it('the fast end is the scene length over the safe length', () => {
-    expect(asmPaceView(markManual(build(m)), m)).toMatchObject({ max: TOP, overlap: false });
+    expect(asmPaceView(markManual(build(m)), m)).toMatchObject({ max: ASM_PACE.max, overlap: false });
+    // 2×는 옮길 시간까지 넣으면 빽빽해서 덩어리 없이 조립한다
+    expect(asmScene(set(markManual(build(m)), ASM_PACE.max, m)).animationTracks.some((t) => t.lump)).toBe(false);
+    expect(asmScene(set(markManual(build(m)), TOP, m)).animationTracks.some((t) => t.lump)).toBe(true);
     const mid = markManual(target(100)); // 조립 장면이 안전 길이(약 70초)의 1.25배를 넘고 1.5배에 못 미친다
     expect(asmPaceView(mid, m)).toMatchObject({ max: 1.25, overlap: false });
     expect(asmSpeedOf(set(mid, 2, m))).toBe(1.25);
