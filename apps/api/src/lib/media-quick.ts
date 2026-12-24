@@ -296,26 +296,28 @@ export function typeSize(s: ProjectSnapshot, d: { length: number; width: number;
 const keepsLength = (type: Track['type'], c: Clip, prevTotal: number) => (type === 'audio' ? c.startFrame + c.durationFrames < prevTotal : c.text?.binding === 'custom');
 /** 그 클립의 원래 길이: 줄에 다 안 들어가 줄여 놓은 동안에는 기억해 둔 값 (그 뒤 사람이 길이를 바꿨으면 지금 길이) */
 const fullFrames = (c: Clip) => (c.fullLength?.shown === c.durationFrames ? c.fullLength.frames : c.durationFrames);
-/** 원래 길이를 기억해 둔다 — 지금 길이가 원래 길이면 지운다 */
-const remember = (clip: Clip, frames: number): Clip => {
-  const { fullLength: _old, ...c } = clip; void _old;
-  return frames === c.durationFrames ? c : { ...c, fullLength: { frames, shown: c.durationFrames } };
+/** 그 클립의 원래 자리: 밀거나 당겨 놓은 동안에는 기억해 둔 값 (그 뒤 사람이 옮겼으면 지금 자리). 장면을 따라 비율로 옮긴 값이라 정수가 아닐 수 있다 */
+const fullPlace = (c: Clip) => (c.fullStart?.shown === c.startFrame ? c.fullStart.at : c.startFrame);
+/** 원래 길이 · 자리를 기억해 둔다 — 지금 값이 원래 값이면 지운다 */
+const remember = (clip: Clip, frames: number, at: number): Clip => {
+  const { fullLength: _length, fullStart: _start, ...c } = clip; void _length; void _start;
+  return { ...c, ...(frames === c.durationFrames ? {} : { fullLength: { frames, shown: c.durationFrames } }), ...(Math.abs(at - c.startFrame) < 1e-6 ? {} : { fullStart: { at, shown: c.startFrame } }) };
 };
 /**
- * 한 줄에서 길이를 지켜야 하는 클립(keep = 원래 길이)을 원래 길이로 둔다: 나머지 클립은 그대로 두고, 덮지 않게 시작만 밀거나 당긴다.
+ * 한 줄에서 길이를 지켜야 하는 클립(keep = 원래 길이 · 원래 자리)을 원래 길이로 두고 원래 자리에 놓는다: 나머지 클립은 그대로 두고, 덮지 않게 시작만 밀거나 당긴다.
  * row는 옮긴(비율 매핑) 결과를 시작 순으로 (was = 옮기기 전 클립 — 페이드 · 볼륨 점은 여기서 가져온다). 다 안 들어가는 자리가 하나라도 있으면 null — 그 줄은 비율 매핑 그대로 쓴다
  */
-function fitRow(row: { clip: Clip; was: Clip; keep: number | null }[], limit: number): Clip[] | null {
+function fitRow(row: { clip: Clip; was: Clip; keep: { frames: number; at: number } | null }[], limit: number): Clip[] | null {
   const out = row.map((x) => x.clip);
   let lo = 0;
   for (let i = 0; i < row.length; i++) {
     if (row[i]!.keep === null) { lo = Math.max(lo, out[i]!.startFrame + out[i]!.durationFrames); continue; }
     let j = i; while (j < row.length && row[j]!.keep !== null) j++;
     const hi = row[j]?.clip.startFrame ?? limit;
-    const want = row.slice(i, j).map((x) => x.keep!);
+    const run = row.slice(i, j).map((x) => x.keep!); const want = run.map((x) => x.frames);
     if (want.reduce((a, d) => a + d, 0) > hi - lo) return null;
     let end = lo;
-    const at = want.map((d, k) => { const a = Math.max(out[i + k]!.startFrame, end); end = a + d; return a; }); // 앞에서 밀고
+    const at = run.map((x, k) => { const a = Math.max(Math.round(x.at), end); end = a + x.frames; return a; }); // 앞에서 밀고
     let next = hi;
     for (let k = want.length - 1; k >= 0; k--) { next = at[k] = Math.min(at[k]!, next - want[k]!); } // 뒤에서 당긴다
     want.forEach((d, k) => { out[i + k] = resized(row[i + k]!.was, at[k]!, d); });
@@ -328,20 +330,21 @@ const resized = (c: Clip, startFrame: number, d: number): Clip => withResizedKey
  * 장면이 바뀐 뒤(더하기 · 지우기 · 길이) 클립을 장면에 붙여 옮긴다: 장면 안의 자리는 같은 비율로, 지운 장면에 있던 클립은 그다음 장면 앞으로
  * (같은 줄에서 겹치면 다른 줄로). 끝까지 가던 음원은 새 끝까지.
  * keepLengths(조립 속도를 바꿀 때): 직접 넣은 자막과 끝까지 가지 않는 음원(효과음 · 내레이션)은 길이를 두고 같은 줄에서 밀고 당긴다.
- * 원래 길이가 다 안 들어가는 줄은 비율 매핑 그대로 — 원래 길이를 클립에 기억해 두고(fullLength) 들어갈 자리가 생기면 되돌린다
+ * 원래 길이가 다 안 들어가는 줄은 비율 매핑 그대로. 바뀐 길이 · 자리의 원래 값은 클립에 기억해 두고(fullLength · fullStart) 들어갈 자리가 생기면 되돌린다
  */
 export function retimeClips(prev: ProjectSnapshot, next: ProjectSnapshot, o: { keepLengths?: boolean } = {}): ProjectSnapshot {
   const old = sortedScenes(prev.scenes); const now = new Map(next.scenes.map((x) => [x.id, x]));
   const total = next.durationFrames;
   const gone = (i: number) => { for (let k = i + 1; k < old.length; k++) { const n = now.get(old[k]!.id); if (n) return n.startFrame; } return total; };
-  /** 옛 프레임 경계 → 새 경계. end면 그 앞 프레임이 있는 장면 기준 (장면 끝이 다음 장면으로 넘어가지 않게) */
-  const map = (f: number, end: boolean): number => {
+  /** 옛 프레임 경계 → 새 경계 (정수가 아닐 수 있다). end면 그 앞 프레임이 있는 장면 기준 (장면 끝이 다음 장면으로 넘어가지 않게) */
+  const place = (f: number, end: boolean): number => {
     const g = end ? f - 1 : f;
     let i = old.findIndex((x) => g < x.startFrame + x.durationFrames); if (i < 0) i = old.length - 1;
     const o = old[i]!; const n = now.get(o.id);
     if (!n) return gone(i);
-    return n.startFrame + Math.round((f - o.startFrame) * (n.durationFrames / o.durationFrames));
+    return n.startFrame + (f - o.startFrame) * (n.durationFrames / o.durationFrames);
   };
+  const map = (f: number, end: boolean): number => Math.round(place(f, end));
   const moved: { trackId: string; clip: Clip }[] = [];
   for (const t of prev.tracks) for (const c of t.clips) {
     const end = c.startFrame + c.durationFrames;
@@ -357,13 +360,14 @@ export function retimeClips(prev: ProjectSnapshot, next: ProjectSnapshot, o: { k
       const limit = t.type === 'audio' ? total - 1 : total;
       const mine = moved.filter((m) => m.trackId === t.id).sort((x, y) => x.clip.startFrame - y.clip.startFrame);
       const row = mine.map(({ clip }) => {
-        const c = was.get(clip.id)!; const keep = keepsLength(t.type, c, prev.durationFrames) ? Math.min(fullFrames(c), limit) : null;
-        const inside = keep === null || clip.startFrame + clip.durationFrames <= limit;
-        return { clip: inside ? clip : resized(clip, Math.min(clip.startFrame, limit - 1), Math.max(1, limit - clip.startFrame)), was: c, keep, full: keep === null ? null : fullFrames(c) };
+        const c = was.get(clip.id)!;
+        const full = keepsLength(t.type, c, prev.durationFrames) ? { frames: fullFrames(c), at: Math.max(0, Math.min(place(fullPlace(c), false), limit - 1)) } : null;
+        const inside = full === null || clip.startFrame + clip.durationFrames <= limit;
+        return { clip: inside ? clip : resized(clip, Math.min(clip.startFrame, limit - 1), Math.max(1, limit - clip.startFrame)), was: c, keep: full && { frames: Math.min(full.frames, limit), at: full.at }, full };
       });
       if (row.every((x) => x.keep === null)) continue;
       const fit = fitRow(row, limit);
-      row.forEach((x, i) => { const clip = fit?.[i] ?? x.clip; mine[i]!.clip = x.full === null ? clip : remember(clip, x.full); });
+      row.forEach((x, i) => { const clip = fit?.[i] ?? x.clip; mine[i]!.clip = x.full === null ? clip : remember(clip, x.full.frames, x.full.at); });
     }
   }
   // 같은 줄에서 겹치면: 들어갈 수 있는 같은 종류의 줄, 없으면 새 줄 (먼저 시작한 클립이 제자리)

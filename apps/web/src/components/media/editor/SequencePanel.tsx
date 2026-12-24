@@ -107,7 +107,8 @@ export function CommitSlider({ c, labelId, value, disabled, onCommit, marks }: {
   const move = (x: number) => { ref.current = x; setDraft(x); };
   const commit = () => { const x = ref.current; ref.current = null; setDraft(null); if (x !== null && x !== value) onCommit(x); };
   return (
-    <div className="lf-seq-slider" onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}>
+    // 못 움직이는 슬라이더의 눈금 글자도 비활성 컨트롤의 일부다 (흐린 색이 대비 검사에 걸리지 않게 묶음에 알린다)
+    <div className="lf-seq-slider" aria-disabled={disabled || undefined} onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}>
       <Slider aria-labelledby={labelId} min={c.min} max={c.max} step={c.step} value={draft ?? value ?? c.initial} disabled={disabled} format={(x) => formatSetting(c.key, x)} onChange={move} {...(marks ? { marks, showValue: true } : {})} />
     </div>
   );

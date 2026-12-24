@@ -5,7 +5,7 @@
 //   Manual : 장면 길이는 사람 것 — 조립 장면의 트랙 · 구도만 다시 만든다. 속도를 올리면 조립이 먼저 끝나고 완성 모습이 남는다 (1 미만은 없다).
 import { ASM_PACE, ASM_SLUG, asmSpeedFrom, asmStyleFrom } from '../media-assembly-config';
 import { retimeClips } from '../media-quick';
-import { asmMaxSpeed, asmSafeSeconds, asmSpeedOf } from './assembly';
+import { asmHoldMaxSpeed, asmMaxSpeed, asmSafeSeconds, asmSpeedOf } from './assembly';
 import type { ModelInfo } from './evaluate';
 import { lengthOf } from './length-mode';
 import { withGainKeys } from './gain-keys';
@@ -19,7 +19,7 @@ export type AsmPaceView = {
   value: number; min: number; max: number; step: number;
   /** 조립이 걸리는 시간 (초): Auto = 조립 장면 길이 · Manual = 마지막 부품이 놓일 때까지 */
   seconds: number;
-  /** Target 길이가 이 모델에서 부품이 서로 뚫지 않는 길이보다 짧다 — 길이는 맞추고 편집기에만 한 줄 알린다 */
+  /** 사람이 정한 길이(Target · Manual 장면)가 이 모델에서 부품이 서로 뚫지 않는 길이보다 짧다 — 길이는 맞추고 편집기에만 한 줄 알린다 */
   overlap: boolean;
 };
 const assemblySceneOf = (s: ProjectSnapshot): Scene | undefined => s.scenes.find((x) => x.sequence && hasSequence(x));
@@ -31,8 +31,9 @@ export function asmPaceView(s: ProjectSnapshot, model: ModelInfo | null = null):
   const { mode, fullBuild } = lengthOf(s); const min = mode === 'manual' ? ASM_PACE.default : ASM_PACE.min;
   const frames = mode === 'manual' ? Math.max(0, ...assemblyTracksOf(sc).map((t) => t.startFrame + t.durationFrames)) : sc.durationFrames;
   const guided = asmStyleFrom(s.direction?.motion?.variant) === 'guided';
-  const max = guided && mode !== 'target' ? asmMaxSpeed(model, { fps: s.fps, ...(fullBuild ? { fullBuild } : {}) }) : ASM_PACE.max;
-  const overlap = guided && mode === 'target' && !!model && sc.durationFrames / s.fps < asmSafeSeconds(model);
+  const sceneSeconds = sc.durationFrames / s.fps;
+  const max = !guided || mode === 'target' ? ASM_PACE.max : mode === 'manual' ? asmHoldMaxSpeed(model, sceneSeconds) : asmMaxSpeed(model, { fps: s.fps, ...(fullBuild ? { fullBuild } : {}) });
+  const overlap = guided && mode !== 'auto' && !!model && sceneSeconds < asmSafeSeconds(model);
   return { mode, value: Math.min(max, Math.max(min, asmSpeedOf(s))), min, max, step: ASM_PACE.step, seconds: Math.max(1, Math.round(frames / s.fps)), overlap };
 }
 

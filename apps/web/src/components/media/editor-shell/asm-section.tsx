@@ -6,7 +6,7 @@ import { Gauge, Info, Layers } from 'lucide-react';
 import { useId } from 'react';
 import { SegmentedControl, useToast } from '@/ui';
 import { ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, type AsmStyle } from '@api/lib/media-assembly-config';
-import { hasAsmSection, hasNoSteps } from '@api/lib/media-scene/assembly';
+import { asmSpeedOf, hasAsmSection, hasNoSteps } from '@api/lib/media-scene/assembly';
 import { previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
 import { asmPaceView, setAsmSpeed } from '@api/lib/media-scene/assembly-speed';
 import { CommitSlider } from '../editor/SequencePanel';
@@ -51,10 +51,14 @@ function AsmSpeed() {
   const id = useId();
   const view = asmPaceView(s, modelInfo);
   if (!view) return null;
-  // 큰 모델은 빠르게 할 여지가 없어 Manual(1×부터)에서 양 끝이 같아진다 — 모양은 그대로 두고 움직이지 않게
+  const stored = asmSpeedOf(s);
+  // 저장값이 빠른 쪽 끝을 넘으면(예전 저장본 · 짧아진 Manual 장면) 화면은 끝값이지만 장면은 옛 속도 그대로다. Slider는 값이 같으면 알리지 않아서, 보이지 않을 만큼 낮춰 넘겨 끝을 눌러도 적용되게 한다
+  const stale = stored > view.max; const shown = stale ? view.max - 1e-6 : view.value;
+  // 빠르게 할 여지가 없으면 Manual(1×부터)에서 양 끝이 같아진다 — 모양은 그대로 두고 움직이지 않게
   const flat = view.max <= view.min; const max = flat ? view.min + view.step : view.max;
-  const set = (speed: number) => {
-    if (!modelInfo || speed === view.value) return;
+  const set = (picked: number) => {
+    const speed = Math.min(picked, view.max);
+    if (!modelInfo || speed === stored) return;
     let done = false;
     edit((x) => { const r = setAsmSpeed(x, speed, { model: modelInfo, hasBuildSteps: !!p.model?.steps }); done = r.ok; return r; });
     if (done) { play.seek(0); toast({ title: t('Assembly speed: {value}', { value: formatSetting('speed', speed) }), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } }); }
@@ -63,15 +67,13 @@ function AsmSpeed() {
     <div className="lf-lp-sec lf-asm-speed" data-testid="asm-speed">
       <span className="lf-lp-label" id={id}><Gauge size={14} aria-hidden /> {t('Assembly speed')}</span>
       {view.mode === 'target'
-        ? <>
-          <p className="lf-lp-cap" data-testid="asm-speed-target">{t('The target length sets the assembly speed.')}</p>
-          {view.overlap && <p className="lf-lp-cap lf-tr-info" data-testid="asm-speed-overlap"><Info size={16} aria-hidden />{t('At this length, parts may overlap as they fly in.')}</p>}
-        </>
+        ? <p className="lf-lp-cap" data-testid="asm-speed-target">{t('The target length sets the assembly speed.')}</p>
         : <>
-          <CommitSlider c={{ key: 'speed', kind: 'range', label: 'Assembly speed', min: view.min, max, step: view.step, initial: view.value }} labelId={id} value={view.value} disabled={!modelInfo || flat} onCommit={set}
+          <CommitSlider c={{ key: 'speed', kind: 'range', label: 'Assembly speed', min: view.min, max, step: view.step, initial: shown }} labelId={id} value={shown} disabled={!modelInfo || (flat && !stale)} onCommit={set}
             marks={[{ value: view.min, label: t('Slower') }, { value: max, label: t('Faster') }]} />
           <p className="lf-lp-cap" data-testid="asm-speed-about">{t('About {n}s of assembly', { n: view.seconds })}</p>
         </>}
+      {view.overlap && <p className="lf-lp-cap lf-tr-info" data-testid="asm-speed-overlap"><Info size={16} aria-hidden />{t('At this length, parts may overlap as they fly in.')}</p>}
     </div>
   );
 }

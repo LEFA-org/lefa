@@ -48,8 +48,12 @@ const assemblyCapSeconds = () => LENGTH_CUSTOM_MAX_SECONDS - C.seconds.hook - Ma
 export const asmSafeSeconds = (model: ModelInfo): number => model.instances.length / C.pace.maxPartsPerSecond;
 /** 모델 객체마다 한 번만 (편집기가 그릴 때마다 읽는다) */
 const naturalMemo = new WeakMap<ModelInfo, Map<string, number>>();
+/** 조립 구간 seconds를 asmSafeSeconds까지 줄이는 배속을 슬라이더 칸에 내려 맞춘다. 1× 밑으로는 안 내려가고 ASM_PACE.max를 넘지 않는다 */
+const paceLimit = (seconds: number, model: ModelInfo): number => Math.min(ASM_PACE.max, Math.max(ASM_PACE.default, Math.floor(seconds / asmSafeSeconds(model) / ASM_PACE.step) * ASM_PACE.step));
+/** Manual의 빠른 쪽 끝: 사람이 정한 조립 장면 길이 안에서 (속도를 올리면 그 1/배속 동안 조립한다) */
+export const asmHoldMaxSpeed = (model: ModelInfo | null, sceneSeconds: number): number => (model?.instances.length ? paceLimit(sceneSeconds, model) : ASM_PACE.max);
 /**
- * "설명서처럼"의 속도 슬라이더 빠른 쪽 끝: 1× 조립 구간을 asmSafeSeconds까지 줄이는 배속을 슬라이더 칸에 내려 맞춘다. 1× 밑으로는 안 내려가고 ASM_PACE.max를 넘지 않는다.
+ * Auto의 빠른 쪽 끝 ("설명서처럼"): 1× 조립 구간(자연 길이, 본편 한도까지) 기준.
  * 영웅 방위 · seed는 보지 않는다 (화면과 계획이 같은 값을 읽게)
  * 덩어리 붙이기의 옮기는 시간은 빼고 재요 — 옮기는 시간은 빨라지면 같이 줄어서 부품이 놓이는 빠르기를 정하지 않아요
  */
@@ -58,8 +62,7 @@ export function asmMaxSpeed(model: ModelInfo | null, o: { fps?: number; fullBuil
   const key = `${o.fps ?? DEFAULT_FPS}|${o.fullBuild === true}`; const memo = naturalMemo.get(model) ?? new Map<string, number>(); naturalMemo.set(model, memo);
   let nat = memo.get(key);
   if (nat === undefined) { nat = naturalAssemblySeconds(model, o.fullBuild === true, { ...(o.fps ? { fps: o.fps } : {}), sideBuild: false }); memo.set(key, nat); }
-  const steps = Math.floor(Math.min(nat, assemblyCapSeconds()) / asmSafeSeconds(model) / ASM_PACE.step);
-  return Math.min(ASM_PACE.max, Math.max(ASM_PACE.default, steps * ASM_PACE.step));
+  return paceLimit(Math.min(nat, assemblyCapSeconds()), model);
 }
 /** speed는 Auto에만 건다 (Target은 사람이 정한 길이가 속도를 정한다) */
 export function assemblyLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength; frontYawDeg?: number | null; seed?: number; speed?: number }): AssemblyLengths {
@@ -78,8 +81,10 @@ export function assemblyLengths(o: { fps: number; model: ModelInfo | null; lengt
 /** 시퀀스 모듈 하나를 조립 구간에 쓰는 엔진. 조립 구간의 길이는 위의 자연 길이(guided) */
 export const sequenceEngine = (kind: SequenceKind): AssemblyEngine => (o) => {
   const { fps } = o; const full = o.length?.fullBuild === true;
-  const speed = asmSpeedFrom(o.speed); const fixed = o.length?.mode === 'target';
-  const lengths = assemblyLengths({ fps, model: o.model, seed: o.seed, frontYawDeg: o.frontYawDeg ?? null, speed, ...(o.length ? { length: o.length } : {}) });
+  const asked = asmSpeedFrom(o.speed); const fixed = o.length?.mode === 'target';
+  const lengths = assemblyLengths({ fps, model: o.model, seed: o.seed, frontYawDeg: o.frontYawDeg ?? null, speed: asked, ...(o.length ? { length: o.length } : {}) });
+  // Manual(speedHold)의 빠른 쪽 끝은 장면 길이가 정한다
+  const speed = kind === 'guided' && o.speedHold === true && asked > 1 ? Math.min(asked, asmHoldMaxSpeed(o.model, lengths.assemblyFrames / fps)) : asked;
   const end = heroEndView(o.frontYawDeg);
   const env = { environment: { background: ATPL_CONFIG.background, lighting: { ...ATPL_CONFIG.lighting } }, fov: ATPL_CONFIG.fov };
   const hook = hookScene({ id: 'scene-1', order: 0, startFrame: 0, frames: lengths.hookFrames, modelId: o.modelId, model: o.model, aspect: o.aspect, frontYawDeg: o.frontYawDeg ?? null, env, hook: C.hook, sweep: C.lightSweep.assembly, warmth: C.lightSweep.warmth, aperture: ATPL_CONFIG.lens.aperture });
@@ -118,7 +123,7 @@ export function buildAssemblyScenes(o: AssemblyBuild): AssemblyResult & { style:
   const style = o.style && Object.hasOwn(ASSEMBLY_STYLE_ENGINES, o.style) ? o.style : ASM_DEFAULT_STYLE;
   // 저장해 둔 속도가 이 모델의 빠른 쪽 끝을 넘으면 끝값으로 만든다 (화면의 슬라이더와 같은 값 — asmPaceView). 퍼져서 모이기는 2×에서도 관통이 늘지 않아 한도가 없다
   const speed = o.speed;
-  const paced = style === 'guided' && speed !== undefined && speed > 1 ? { ...o, speed: Math.min(speed, asmMaxSpeed(o.model, { fps: o.fps, ...(o.length?.fullBuild ? { fullBuild: true } : {}) })) } : o;
+  const paced = style === 'guided' && !o.speedHold && speed !== undefined && speed > 1 ? { ...o, speed: Math.min(speed, asmMaxSpeed(o.model, { fps: o.fps, ...(o.length?.fullBuild ? { fullBuild: true } : {}) })) } : o;
   return { ...ASSEMBLY_STYLE_ENGINES[style](paced), style };
 }
 
