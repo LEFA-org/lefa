@@ -35,7 +35,7 @@ export function naturalAssemblySeconds(model: ModelInfo | null, fullBuild = fals
   const auto = clampSeconds(A.assemblyBase + A.perGroup * groups, A.assemblyMin, A.assemblyMax);
   if (!fullBuild) return auto;
   const parts = o.units.reduce((n, u) => n + u.length, 0);
-  return Math.max(auto, (parts * C.fullBuild.minPartSeconds) / 0.85);
+  return Math.max(auto, (parts * C.fullBuild.minPartSeconds) / C.fullBuild.usableFrac);
 }
 export function assemblyLengths(o: { fps: number; model: ModelInfo | null; length?: TemplateLength }): AssemblyLengths {
   const nat = naturalAssemblySeconds(o.model, o.length?.fullBuild === true);
@@ -57,7 +57,7 @@ export const sequenceEngine = (kind: SequenceKind): AssemblyEngine => (o) => {
     cameraTrack: camOf(env.fov, 'orbit', { fill: C.camera.fill, elevationDeg: C.camera.elevationDeg, turnDeg: C.camera.turnDeg }), lightKeys: sweepOf(lengths.assemblyFrames, C.lightSweep.assembly, C.lightSweep.warmth), lens: dofClose('target', { aperture: ATPL_CONFIG.lens.aperture }) });
   if (sequence.tracks.length) assembly = withSequence(assembly, sequence, { kind, endView: end });
   // 모델 정보가 없으면 부품 전체를 한 트랙으로 (Exploded Assembly · Dynamic Assembly와 같다)
-  else assembly = { ...assembly, animationTracks: [createAnimationTrack({ id: 'scene-2-anim-1', kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceFit: 0.16, easing: 'ease-out', seed: o.seed, targetIds: [], startFrame: 0, durationFrames: Math.max(1, Math.round(lengths.assemblyFrames * 0.85)) })] };
+  else assembly = { ...assembly, animationTracks: [createAnimationTrack({ id: 'scene-2-anim-1', kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceFit: C.fallbackFlight.distanceFit, easing: 'ease-out', seed: o.seed, targetIds: [], startFrame: 0, durationFrames: Math.max(1, Math.round(lengths.assemblyFrames * 0.85)) })] };
   const reveal = revealScene({ id: 'scene-3', order: 2, startFrame: startA + lengths.assemblyFrames, frames: lengths.revealFrames, modelId: o.modelId, env, reveal: { ...C.reveal }, sweep: C.lightSweep.reveal, warmth: C.lightSweep.warmth, aperture: ATPL_CONFIG.lens.aperture });
   return { scenes: [hook, assembly, reveal], lengths, sequence };
 };

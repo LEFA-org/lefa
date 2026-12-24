@@ -31,7 +31,9 @@ export const ASM_CONFIG = {
   /** 목표 길이를 줄여 맞출 때 장면 구간(hook · reveal)이 가져갈 수 있는 가장 작은 비율 */
   targetFloor: { hookShare: 0.05, revealShare: 0.14 },
   /** Full Build(모든 부품을 개별로): 부품 하나에 필요한 가장 짧은 시간(초) */
-  fullBuild: { minPartSeconds: 0.14 },
+  fullBuild: { minPartSeconds: 0.14, /** 조립 구간 시간 중 부품이 실제로 나오는 데 쓰는 몫 (TBD) */ usableFrac: 0.85 },
+  /** 단계 없는 모델의 대체 조립 트랙: 부품이 떨어지는 거리를 모델 크기의 몇 배로 (TBD) */
+  fallbackFlight: { distanceFit: 0.16 },
   /** 장면 안 구도 (Dynamic Assembly의 한 구간과 같은 톤): 조립 장면의 시작 채움 · 높이 · 도는 각 / Hook · Reveal */
   camera: { fill: 0.74, elevationDeg: 20, turnDeg: 40 },
   hook: { fill: 0.55, push: 0.14, turnDeg: 18, elevationDeg: 14 },

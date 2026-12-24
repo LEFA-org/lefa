@@ -13,7 +13,6 @@ export const mediaAssembly: Catalog = {
   'Spread and gather': '퍼져서 모이기',
   'One step at a time, the key parts one by one.': '한 단계씩, 중요한 부품은 하나씩 나와요.',
   'Parts float in the air, then gather into place.': '공중에 떠 있다가 모여요.',
-  'How the parts come together in your video.': '영상에서 부품이 모이는 방식을 골라요.',
   'Assembly style: {name}': '조립 스타일: {name}',
   'This model has no build steps, so it’s built from the bottom up.': '이 모델에는 조립 단계가 없어서 아래에서 위로 쌓는 순서로 나와요.',
 };

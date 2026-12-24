@@ -5,7 +5,7 @@ import { ATMOSPHERES_FIRST_PUBLIC, FEEL_SLUGS, type AtmosphereSlug, type FeelSlu
 import { TPLV3_SHELL_CONFIG } from '../media-tplv3-shell-config';
 import type { MediaBackground } from '../media-config';
 import { STORY_DEFAULT_VARIANT } from '../media-story-config';
-import { ASM_DEFAULT_STYLE } from '../media-assembly-config';
+import { ASM_DEFAULT_STYLE, ASM_SLUG } from '../media-assembly-config';
 import type { OpResult } from './ops';
 import type { ProjectDirection, ProjectSnapshot, Scene } from './schema';
 import { lookWithMood, repaintLook, withoutEmptyDirection } from './style';
@@ -141,7 +141,7 @@ export const variantOf = (s: Pick<ProjectSnapshot, 'direction' | 'templateSlug'>
 export function setVariant(s: ProjectSnapshot, variant: string | null, force = false): OpResult {
   if (!force && variant !== null && !variantsOf(s).some((x) => x.slug === variant)) return { ok: false, reason: 'out-of-range' };
   // Build Story의 classic은 기본 모습이라 저장하지 않는다 (값 없음 = classic — 예전 스냅샷과 같게)
-  const saved = (s.templateSlug === 'build-story' && variant === STORY_DEFAULT_VARIANT) || (s.templateSlug === 'assembly' && variant === ASM_DEFAULT_STYLE) ? null : variant;
+  const saved = (s.templateSlug === 'build-story' && variant === STORY_DEFAULT_VARIANT) || (s.templateSlug === ASM_SLUG && variant === ASM_DEFAULT_STYLE) ? null : variant;
   const d = withMotion(s.direction, { variant: saved });
   const out: ProjectSnapshot = { ...s }; if (d) out.direction = d; else delete out.direction;
   return { ok: true, snapshot: out };

@@ -11,7 +11,6 @@ export const mediaAssembly: Catalog = {
   'Spread and gather': '広がって集まる',
   'One step at a time, the key parts one by one.': 'ステップごとに、大事なパーツは1つずつ見せます。',
   'Parts float in the air, then gather into place.': '空中に浮いたパーツが集まって組み上がります。',
-  'How the parts come together in your video.': '動画でパーツが組み上がる見せ方です。',
   'Assembly style: {name}': '組み立てスタイル: {name}',
   'This model has no build steps, so it’s built from the bottom up.': 'このモデルには組み立てステップがないため、下から上へ積み上げる順で表示します。',
 };

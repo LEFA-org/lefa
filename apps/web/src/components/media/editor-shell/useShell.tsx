@@ -349,7 +349,7 @@ export function useShell(d: ShellData) {
   const panelDispatch = useCallback((op: EditorOp) => { const r = dispatch(op); report(r); return r; }, [dispatch, report]);
   const panelProps: Omit<EditorPanelProps, 'compact'> = {
     snapshot: s, dispatch: panelDispatch, selection, select: ed.select, frame: play.frame, seek: play.seek,
-    project: { id: p.id, title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds, modelInfo, modelFailed, aspect: view, undoIf: (expected) => { if (ed.present() !== expected) return false; ed.undo(); return true; },
+    project: { id: p.id, title, aspect: p.aspect, model: p.model, assets: p.assets }, modelBounds: bounds, modelInfo, modelFailed, assemblyV1: !!d.assemblyV1, aspect: view, undoIf: (expected) => { if (ed.present() !== expected) return false; ed.undo(); return true; },
   };
 
   return {

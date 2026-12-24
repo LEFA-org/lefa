@@ -21,6 +21,7 @@ import type { EditorOp, EditorPanelProps, EditorSelection } from './panels';
 import { BrandApply, BrandContext } from '@/components/media/BrandApply';
 import Link from '@/components/Link';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
+import { ASM_SLUG } from '@api/lib/media-assembly-config';
 import '@/styles/media-style.css';
 import { sceneName } from '@/lib/media/scene-name';
 
@@ -42,7 +43,7 @@ export const choiceName = (t: T, c: AssetChoice, all: AssetChoice[]) => c.kind =
   ? (c.version ? t('{name} v{n}', { name: c.name, n: c.version }) : c.name)
   : c.name || (c.kind === 'video' ? t('Video {n}', { n: all.filter((x) => x.kind === 'video').indexOf(c) + 1 }) : t('Photo {n}', { n: all.filter((x) => x.kind === 'image').indexOf(c) + 1 }));
 
-export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undoIf, project, compact, modelInfo, modelFailed }: EditorPanelProps) {
+export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undoIf, project, compact, modelInfo, modelFailed, assemblyV1 }: EditorPanelProps) {
   const t = useT(); const uid = useId(); const view = useContext(SceneViewContext); const brands = useContext(BrandContext);
   const [look, setLook] = useState<MediaTemplateSlug | ''>('');
   const [trOpen, setTrOpen] = useState(false);
@@ -66,7 +67,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
   const first = sortedScenes(s.scenes)[0]?.id === sc.id;
   const trLabel = first || sc.transition.type === 'cut' ? t(first ? 'None' : 'Cut') : `${t(TRANSITION_NAME[transitionChoiceOf(sc.transition)])} · ${t('{n} s', { n: Number((sc.transition.durationFrames / s.fps).toFixed(2)) })}`;
   // 조립 템플릿(조립 재설계 S2): 방식은 Make it yours · Motion의 조립 스타일로 고르니 옛 조립 방식(Directional · Layer · Wave …) 고르기는 이 템플릿에서 숨긴다 (옛 프로젝트의 패널은 그대로)
-  const seqSection = hasSequenceSection(sc) && s.templateSlug !== 'assembly' ? <SequenceSection snapshot={s} scene={sc} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} modelInfo={modelInfo ?? null} {...(modelFailed ? { modelFailed } : {})} compact={compact} /> : null;
+  const seqSection = hasSequenceSection(sc) && s.templateSlug !== ASM_SLUG ? <SequenceSection snapshot={s} scene={sc} dispatch={dispatch} seek={seek} {...(undoIf ? { undoIf } : {})} modelInfo={modelInfo ?? null} {...(modelFailed ? { modelFailed } : {})} compact={compact} /> : null;
   if (compact) return (
     <>
     <dl className="lf-mle-basics lf-mle-scn-basics" data-testid="panel-scene">
@@ -143,7 +144,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
           <span className="lf-mle-scn-pair">
             <NativeSelect id={id('look')} value={look || current || ''} onChange={(e) => setLook(e.currentTarget.value as MediaTemplateSlug)}>
               {!current && <option value="">{t('Your own')}</option>}
-              {MEDIA_TEMPLATES.map((x) => <option key={x.slug} value={x.slug}>{t(x.name)}</option>)}
+              {MEDIA_TEMPLATES.filter((x) => x.listed !== 'asm' || assemblyV1 || x.slug === current).map((x) => <option key={x.slug} value={x.slug}>{t(x.name)}</option>)}
             </NativeSelect>
             <Button size="sm" variant="secondary" disabled={!look || look === current}
               onClick={() => { if (look) { replace(applyTemplateLook(s, sc.id, look)); setLook(''); } }}>{t.ctx('Apply', 'look')}</Button>
