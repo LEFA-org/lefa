@@ -17,6 +17,7 @@ import { isPostKind, newPostHref, postRefusalText, type PostRefusal } from './me
 import { readMedia } from './media-files';
 import { OUTPUTS_CONFIG, mediaFileName, outputRefusal, remainingBytes, sizeLabel, type OutputLimits, type OutputSpace } from './media-outputs-config';
 import { MAX_GALLERY } from './project-media';
+import { stripVideoMetadata } from './strip-video';
 import { mediaUrl, put, read, remove } from './storage';
 
 type Exec = Pick<typeof db, 'execute'>;
@@ -222,7 +223,11 @@ export async function outputMedia(userId: string, outputId: string, accept: 'ima
         where a.project_id = ${out.mp_id as string} and m.credit is not null and a.id in (${sql.join(assetIds.map((v) => sql`${v}`), sql`, `)})`) as unknown as { credit: string | null }[] : [];
       let key: string; let size: number;
       if (video) {
-        key = `media/${userId}/${randomUUID()}.${out.format === 'webm' ? 'webm' : 'mp4'}`; await put(key, bytes); size = bytes.length;
+        const ext = out.format === 'webm' ? 'webm' : 'mp4';
+        key = `media/${userId}/${randomUUID()}.${ext}`;
+        // 업로드(saveMedia)처럼 위치 · 기기 · 찍은 때를 저장 전에 지운다 (그 자리에서 고친다 — 크기는 그대로)
+        const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+        stripVideoMetadata(buf, ext); await put(key, buf); size = buf.length;
       } else {
         const put_ = await putImage(userId, { name: 'output', bytes, ...(info as NonNullable<ReturnType<typeof imageSize>>) }); key = put_.key; size = put_.bytes;
       }

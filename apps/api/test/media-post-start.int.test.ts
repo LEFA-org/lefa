@@ -10,6 +10,7 @@ import { deflateSync } from 'node:zlib';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 const url = process.env.DATABASE_URL_TEST;
+const UUIDISH = '11111111-1111-1111-1111-11111111111';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
 
 function png(w: number, h: number, seed = 0): Buffer {
@@ -22,6 +23,9 @@ function png(w: number, h: number, seed = 0): Buffer {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 /** 영상 파일처럼 보이는 바이트 (이 경로는 파일을 그대로 옮긴다 — 형식은 보관할 때 이미 확인했다) */
+/** moov 안에 위치 같은 메모(udta)가 든 영상 — 복사본에서는 지워져야 한다 */
+const box = (type: string, body: Buffer) => { const h = Buffer.alloc(8); h.writeUInt32BE(8 + body.length); h.write(type, 4, 'latin1'); return Buffer.concat([h, body]); };
+const TAGGED = Buffer.concat([box('ftyp', Buffer.from('isom\0\0\0\0isom')), box('moov', box('udta', Buffer.from('GPS+37.5665+126.9780')))]);
 const fakeMp4 = (seed: number) => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(12, seed)]);
 
 describe.skipIf(!url)('writing a post from a Media Lab result', () => {
@@ -53,14 +57,14 @@ describe.skipIf(!url)('writing a post from a Media Lab result', () => {
     return p!.id;
   };
   /** 다 된 내보내기 + 계정에 보관한 사본. 영상이면 mp4 (video: bytes로 크기를 속일 수 있다 — 파일은 작다) */
-  const result = async (owner: string, workId: string | null, v: { video?: boolean; source?: 'work' | 'sample'; expired?: boolean; noSnapshot?: boolean; bytes?: number } = {}) => {
+  const result = async (owner: string, workId: string | null, v: { video?: boolean; tagged?: boolean; source?: 'work' | 'sample'; expired?: boolean; noSnapshot?: boolean; bytes?: number } = {}) => {
     const [mp] = await db.insert(t.mediaProjects).values({ ownerId: owner, title: `Post source ${++n}`, aspect: '9:16', durationS: 10, template: 'detail_reveal', sourceKind: v.source ?? 'work',
       workId, entry: workId ? { intent: 'promo', origin: 'showcase' } : null, status: 'draft' }).returning();
     const format = v.video ? 'mp4' : 'png';
     const [job] = await db.insert(t.mediaJobs).values({ userId: owner, kind: v.video ? 'video' : 'image', format, aspect: '9:16', status: 'ready', tokenHash: randomBytes(16).toString('hex'), width: 8, height: 8, bytes: 200,
       mediaProjectId: mp!.id, snapshot: (v.noSnapshot ? null : { scenes: [{ id: 's0', kind: 'media' }], assets: [] }) as never,
       settings: { v2: { quality: '1080p', fps: 30, frames: v.video ? 300 : 1, seconds: v.video ? 10 : 0, projectRevision: 0, frame: null } } as never }).returning();
-    const id = randomUUID(); const key = `outputs/${owner}/${id}.${format}`; const bytes = v.video ? fakeMp4(++n) : png(8, 8, ++n); await storage.put(key, bytes);
+    const id = randomUUID(); const key = `outputs/${owner}/${id}.${format}`; const bytes = v.video ? (v.tagged ? Buffer.from(TAGGED) : fakeMp4(++n)) : png(8, 8, ++n); await storage.put(key, bytes);
     await db.insert(t.mediaOutputs).values({ id, ownerId: owner, mediaProjectId: mp!.id, jobId: job!.id, kind: v.video ? 'video' : 'image', format, aspect: '9:16', width: 8, height: 8, durationMs: v.video ? 10_000 : null,
       bytes: v.bytes ?? bytes.length, fileName: `clip.${format}`, storageKey: key, sha256: 'x', expiresAt: new Date(Date.now() + (v.expired ? -1 : 1) * 86_400_000) });
     return { id, jobId: job!.id, mpId: mp!.id };
@@ -122,6 +126,18 @@ describe.skipIf(!url)('writing a post from a Media Lab result', () => {
     expect((await apply(who.a, out.id, w, 'gallery')).data).toMatchObject({ code: 'NOT_IMAGE' }); // 갤러리는 여전히 이미지만
   });
 
+  it('the copied video has its location and device notes wiped, like an uploaded one (the saved copy is left as it was)', async () => {
+    const out = await result(who.a.id, null, { video: true, tagged: true });
+    const r = (await start(who.a, out.id, 'general')).data;
+    const [m] = await fromOutput(out.id);
+    const copy = await storage.read(m!.storageKey); const original = await storage.read(`outputs/${who.a.id}/${out.id}.mp4`);
+    expect(r.ok).toBe(true);
+    expect(original.includes('GPS+37.5665')).toBe(true);
+    expect(copy.length).toBe(original.length);
+    expect(copy.includes('GPS+37.5665')).toBe(false);
+    expect(copy.includes(Buffer.from('udta'))).toBe(false);
+  });
+
   it('a project without a work, or whose work was deleted, opens a post without a work', async () => {
     const out = await result(who.a.id, null); const r = (await start(who.a, out.id, 'general')).data;
     expect(r.href).toBe(`/studio/posts/new?kind=general&media=${r.mediaId}`);
@@ -162,6 +178,13 @@ describe.skipIf(!url)('writing a post from a Media Lab result', () => {
     const [doc] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'document', storageKey: key, mime: 'application/pdf', bytes: 8 }).returning();
     expect((await load('studio-post-new', '/studio/posts/new', who.a, { media: doc!.id })).data.presetMedia).toBeNull();
     expect((await load('studio-post-new', '/studio/posts/new', null, { media: r.mediaId })).data ?? null).not.toMatchObject({ presetMedia: expect.anything() });
+  });
+
+  it('a media value that only looks like a uuid is ignored and the new post screen still opens', async () => {
+    for (const bad of ['abcdefabcdefabcdefabcdefabcdefabcdef', '-'.repeat(36), '1'.repeat(36), 'not-a-uuid', `${UUIDISH}'`]) {
+      const r = await load('studio-post-new', '/studio/posts/new', who.a, { media: bad, kind: 'progress' });
+      expect(r.data, bad).toMatchObject({ presetKind: 'progress', presetMedia: null });
+    }
   });
 
   it('saving the prefilled post attaches the result; someone else’s media id is not attached', async () => {
