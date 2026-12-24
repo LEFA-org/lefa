@@ -25,6 +25,7 @@ import { MovedNote } from './moved-note';
 import { LoopBody, hasLoopGroup } from './loop-section';
 import { StoryBody, hasStoryGroup, storySummary } from './story-section';
 import { ExaBody, exaSummary, hasExaGroup } from './exa-section';
+import { AsmBody, asmSummary, hasAsmGroup } from './asm-section';
 import { AspectPicker, FrontRow, StoryboardPart } from './template-parts';
 import { sceneName } from '@/lib/media/scene-name';
 import { TourBody, TourPicker, hasTourGroup } from './tour-section';
@@ -43,7 +44,7 @@ function rememberedOpen(slug: string | null): V3Id | null | undefined {
 }
 function rememberOpen(slug: string | null, id: V3Id | null) { try { localStorage.setItem(openKey(slug), id ?? ''); } catch { /* 기억만 안 하는 것 */ } }
 /** 처음 열 때 펼쳐 두는 묶음 (기억이 먼저): 설명서 홍보는 엔딩 문구(Text), 조립이 있는 쇼케이스는 "Build the model first"가 있는 Motion, 모델 투어는 Highlights */
-const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'hero-reveal': 'highlights', 'infinite-loop': 'motion', 'build-story': 'motion' };
+const DEFAULT_OPEN: Partial<Record<string, V3Id>> = { 'hero-reveal': 'highlights', 'infinite-loop': 'motion', 'build-story': 'motion', assembly: 'motion' };
 
 const MOOD_NAME: Record<AtmosphereSlug, string> = { midnight: 'Midnight', pure: 'Pure', motorsport: 'Motorsport', 'golden-hour': 'Golden Hour', industrial: 'Industrial' };
 const MOOD_DESC: Record<AtmosphereSlug, string> = {
@@ -75,7 +76,7 @@ const SUM: Record<V3Id, (sh: Shell) => string | null> = {
     const scope = backgroundScope(s); const bg = scope.project ?? scope.base ?? 'studio_dark'; const mood = moodNow(s);
     return `${t(findStyle(styleOf(s))?.name ?? 'None')} · ${mood ? t(MOOD_NAME[mood]) : t(BG_NAME[bg])}`;
   },
-  motion: ({ t, s }) => { const v = variantOf(s); const name = v ? variantsOf(s).find((x) => x.slug === v)?.name : null; return [t(FEEL_NAME[feelNow(s)]), name ? t(name) : null, ...(hasStoryGroup({ s }) ? storySummary({ t, s }) : []), ...(hasExaGroup({ s }) ? exaSummary({ t, s }) : [])].filter(Boolean).join(' · '); },
+  motion: ({ t, s }) => { const v = hasAsmGroup({ s }) ? null : variantOf(s); const name = v ? variantsOf(s).find((x) => x.slug === v)?.name : null; return [t(FEEL_NAME[feelNow(s)]), name ? t(name) : null, ...(hasStoryGroup({ s }) ? storySummary({ t, s }) : []), ...(hasExaGroup({ s }) ? exaSummary({ t, s }) : []), ...(hasAsmGroup({ s }) ? asmSummary({ t, s }) : [])].filter(Boolean).join(' · '); },
   highlights: highlightsSummary,
   sound: ({ t, s, files }) => {
     const m = musicOf(s); const sfx = sfxOf(s);
@@ -177,13 +178,14 @@ function MotionBody({ sh }: { sh: Shell }) {
   const done = (title: string) => { play.seek(0); toast({ title, tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } }); };
   return (
     <div className="lf-v3-motion" data-testid="mi-motion-body">
+      {hasAsmGroup(sh) && <><AsmBody /><hr className="lf-tr-hr" /></>} {/* 조립: 조립 스타일 (설명서처럼 · 퍼져서 모이기) — 이 템플릿의 Variant는 여기서 고른다 */}
       {staged && <div className="lf-v3-staged" data-testid="mi-staged"><b><Hammer size={14} aria-hidden />{t('Staged build')}</b><span>{t('Your file has no build steps, so this shows the look, not the real order. The video does not say so.')}</span></div>}
       <span className="lf-mi-rowhead" id={`${uid}-feel`}><span className="lf-mi-label">{t('Feel')}</span><span className="lf-mi-scope" aria-hidden><Layers size={14} />{t('All scenes')}</span></span>
       <div data-testid="feel-seg"><SegmentedControl<FeelSlug> aria-label={t('Feel')} size="md" fullWidth value={feel}
         options={FEEL_SLUGS.map((f) => ({ value: f, label: t(FEEL_NAME[f]) }))}
         onValueChange={(v) => { if (v === feelOf(s)) return; const r = ed.apply((x) => applyFeel(x, v)); if (r.ok) done(t('Feel: {name}', { name: t(FEEL_NAME[v]) })); else edit((x) => applyFeel(x, v)); }} /></div>
       <p className="lf-caption" data-testid="feel-desc">{t(FEEL_DESC[feel])}</p>
-      {variants.length > 0 && !hasLoopGroup(sh) && <>
+      {variants.length > 0 && !hasLoopGroup(sh) && !hasAsmGroup(sh) && <>
         <span className="lf-mi-rowhead" id={`${uid}-var`}><span className="lf-mi-label">{t('Variant')}</span><span className="lf-v3-tplbadge"><Clapperboard size={14} aria-hidden />{t('This template')}</span></span>
         <div className="lf-style__chips" role="group" aria-labelledby={`${uid}-var`} data-testid="variant-chips">
           {variants.map((v) => (

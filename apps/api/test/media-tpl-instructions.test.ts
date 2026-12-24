@@ -55,7 +55,7 @@ describe('Instructions Teaser (retired): the template as old projects rebuild it
   it('is retired: listed neither with the V3 switch nor without it, opens as Cinematic Showcase — and the old Instructions Promo (slug, 20 s, three scenes) rebuilds as it was', () => {
     expect(listedTemplates({ v3: true }).map((x) => x.slug)).not.toContain(SLUG);
     const off = listedTemplates({ v3: false }).map((x) => x.slug);
-    expect(off).not.toContain(SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3').map((x) => x.slug));
+    expect(off).not.toContain(SLUG); expect(off).toEqual(MEDIA_TEMPLATES.filter((x) => x.listed !== 'v3' && x.listed !== 'asm').map((x) => x.slug));
     expect(MEDIA_TEMPLATES.some((x) => (x.slug as string) === SLUG || (x.slug as string) === 'instructions-promo-light')).toBe(false);
     for (const gone of [SLUG, 'instructions-promo-light']) {
       expect(resolveTemplateSlug(gone), gone).toBe('cinematic-reveal');

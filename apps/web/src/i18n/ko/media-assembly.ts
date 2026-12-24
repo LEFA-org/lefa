@@ -1,0 +1,19 @@
+// Media Lab 조립 템플릿 · 조립 스타일 (ko) — 조립 재설계 S2 (플래그 MEDIA_ASSEMBLY_V1). 이름 · 한 줄 · 설명 · 구간 요약 · 스타일 이름과 설명 · 안내
+import type { Catalog } from '..';
+
+export const mediaAssembly: Catalog = {
+  // 템플릿 카드 · 상세 ('Assembly'는 장면 이름으로 이미 있다 — media.ts)
+  'Pick how your model comes together.': '모델이 조립되는 방식을 골라요.',
+  'Opens on a close-up of the finished model, builds it up in the style you pick, and ends on the finished model with your name. Pick how it comes together: by the manual, one step at a time, or spread out in the air and gathered.':
+    '완성한 모델의 한 부분을 가까이서 담으며 시작해요. 이어서 고른 스타일로 모델을 조립하고, 마지막은 완성한 모델과 내 이름으로 끝나요. 설명서처럼 한 단계씩 쌓거나, 부품이 공중에 퍼져 있다가 모이게 할 수 있어요.',
+  'The model comes together in the style you pick.': '고른 스타일로 모델이 조립돼요.',
+  // 조립 스타일 (Make it yours › Motion)
+  'Assembly style': '조립 스타일',
+  'By the manual': '설명서처럼',
+  'Spread and gather': '퍼져서 모이기',
+  'One step at a time, the key parts one by one.': '한 단계씩, 중요한 부품은 하나씩 나와요.',
+  'Parts float in the air, then gather into place.': '공중에 떠 있다가 모여요.',
+  'How the parts come together in your video.': '영상에서 부품이 모이는 방식을 골라요.',
+  'Assembly style: {name}': '조립 스타일: {name}',
+  'This model has no build steps, so it’s built from the bottom up.': '이 모델에는 조립 단계가 없어서 아래에서 위로 쌓는 순서로 나와요.',
+};

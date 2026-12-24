@@ -7,6 +7,8 @@ import { CHECK_CONFIG, DIRECTION_CONFIG, STYLE_SLUGS } from '../src/lib/media-di
 import { BUILD_CONFIG, BUILD_SLUG } from '../src/lib/media-build-config';
 import { STORY_CONFIG, STORY_SLUG } from '../src/lib/media-story-config';
 import { EXA_SLUG } from '../src/lib/media-exploded-assembly-config';
+import { ASM_SLUG } from '../src/lib/media-assembly-config';
+import { assemblyLengths } from '../src/lib/media-scene/assembly';
 import { DYA_SLUG } from '../src/lib/media-dynamic-assembly-config';
 import { explodedLengths } from '../src/lib/media-scene/exploded-assembly';
 import { dynamicLengths } from '../src/lib/media-scene/dynamic-assembly';
@@ -76,7 +78,7 @@ const finite = (x: unknown): boolean => (typeof x === 'number' ? Number.isFinite
 /** 길이를 프로젝트 길이가 아니라 템플릿(또는 모델)이 정하는 템플릿의 길이(초) — 아니면 null. 사진만 프로젝트는 사진 장면 계획이라 해당 없다 */
 const fixedSeconds = (slug: string | null | undefined, k: Kind): number | null => !k.hasModel ? null
   : slug === BUILD_SLUG ? BUILD_CONFIG.seconds.total : slug === STORY_SLUG ? STORY_CONFIG.seconds.total : slug === DETAIL_SLUG ? DETAIL_CONFIG.seconds.total
-  : slug === EXA_SLUG ? explodedLengths({ fps: FPS, model: k.model }).totalFrames / FPS : slug === DYA_SLUG ? dynamicLengths({ fps: FPS, model: k.model }).totalFrames / FPS : null;
+  : slug === EXA_SLUG ? explodedLengths({ fps: FPS, model: k.model }).totalFrames / FPS : slug === DYA_SLUG ? dynamicLengths({ fps: FPS, model: k.model }).totalFrames / FPS : slug === ASM_SLUG ? assemblyLengths({ fps: FPS, model: k.model }).totalFrames / FPS : null;
 /** 엔진의 불변식 — 하나라도 어기면 무엇이 어디서인지 돌려준다 */
 function problems(s: ProjectSnapshot, k: Kind, seconds: number | null): string[] {
   const out: string[] = [];
@@ -141,7 +143,7 @@ describe('template matrix', () => {
       const sc = snap.scenes.map((x) => x.name);
       if (k.model && tour?.layout === 'walk' && !(sc.includes('Front and size') && sc.includes('Wide view'))) bad.push(`${k.id} walk ${aspect} ${seconds}s: scenes ${sc.join(', ')}`);
     }
-    expect(n).toBe(KINDS.length * (9 + 5) * 4 * 3); // 템플릿 9개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic + Detail Edit + Exploded Assembly + Dynamic Assembly) + Build Story (S14) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
+    expect(n).toBe(KINDS.length * (10 + 5) * 4 * 3); // 템플릿 10개 (템플릿 통합 B + Exploded View + Satisfying Build + Cinematic + Detail Edit + Exploded Assembly + Dynamic Assembly + 조립) + Build Story (S14) + 모델 투어의 다른 배치 · 클로즈업 수 · 첫 컷 4가지
     expect(bad.slice(0, 20)).toEqual([]);
   }, 30_000); // 4 모델 × 3 길이 × 템플릿 × 비율 — 바쁜 기계에서 5초를 넘는다
 
@@ -171,7 +173,7 @@ describe('template matrix', () => {
         // Cinematic은 길이를 사람이 정하지 않았으면(20초 · 옛 템플릿의 기본 길이) 자기 길이 18초를 따른다 (S9 후속)
         // Instructions Promo도 같다 — 자기 길이 15초 (S13)
         const ownS = from !== to ? templateOwnLengthS(to) : null; const ownLen = ownS !== null;
-        for (const p of problems(r.snapshot, k, ownLen ? ownS : to === BUILD_SLUG || to === EXA_SLUG || to === DYA_SLUG ? 20 : was)) if (!p.includes('my-note') && !((from === BUILD_SLUG || from === EXA_SLUG) && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상(Exploded Assembly는 16.2초)의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
+        for (const p of problems(r.snapshot, k, ownLen ? ownS : to === BUILD_SLUG || to === EXA_SLUG || to === DYA_SLUG || to === ASM_SLUG ? 20 : was)) if (!p.includes('my-note') && !((from === BUILD_SLUG || from === EXA_SLUG || from === ASM_SLUG) && p.includes('frames with text'))) bad.push(`${tag}: ${p}`); // 12초 영상(Exploded Assembly는 16.2초)의 짧은 장면에 사람이 놓은 글자(첫 1~2초)는 이 시험이 20초 기준으로 놓은 것
         const mine = r.snapshot.tracks.flatMap((t) => t.clips).find((c) => c.id === 'my-note');
         if (JSON.stringify(mine) !== JSON.stringify(own)) bad.push(`${tag}: own text changed`);
         if (!r.kept.includes('text') || !r.kept.includes('music')) bad.push(`${tag}: kept ${r.kept.join(',')}`);

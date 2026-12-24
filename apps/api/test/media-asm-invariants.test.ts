@@ -10,7 +10,7 @@ import { createAnimationTrack } from '../src/lib/media-scene/ops';
 import { cube, ginger } from './media-seq-fixtures';
 
 const MODELS: Record<string, () => ModelInfo> = { ginger: () => ginger(), 'ginger-nosteps': () => ginger({ steps: 'zero' }), cube };
-const SLUGS = ['exploded-assembly', 'dynamic-assembly', 'cinematic-reveal'] as const;
+const SLUGS = ['exploded-assembly', 'dynamic-assembly', 'cinematic-reveal', 'assembly'] as const; // assembly = 조립 템플릿 (S2 — 기본 스타일 "설명서처럼"(지금 순차 모듈))
 type Slug = (typeof SLUGS)[number];
 
 const rank = (v: number[]) => { const o = v.map((x, i) => [x, i] as const).sort((p, q) => p[0] - q[0] || p[1] - q[1]); const r = new Array<number>(v.length); let i = 0; while (i < o.length) { let j = i; while (j + 1 < o.length && o[j + 1]![0] === o[i]![0]) j++; for (let k = i; k <= j; k++) r[o[k]![1]] = (i + j) / 2; i = j + 1; } return r; };

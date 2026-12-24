@@ -39,6 +39,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? 
   TPLPREVIEW_CACHE_MS: '0',
   // 템플릿 개편(MEDIA_TEMPLATES_V3)은 운영 기본이 꺼짐이지만 E2E는 켜고 돈다. 꺼진 모습(지금 화면)은 E2E_TPL_V3=0
   MEDIA_TEMPLATES_V3: env.E2E_TPL_V3 === '0' ? '' : '1',
+  // 조립 재설계(MEDIA_ASSEMBLY_V1)는 기본 꺼짐 — 켜면 3D 프로젝트의 갤러리가 조립 · 모델 투어 둘뿐이라 옛 시나리오가 깨진다. 켠 모습은 E2E_ASM=1로 250 시나리오만 돌려 본다 (꺼진 모습은 같은 시나리오를 E2E_ASM 없이)
+  MEDIA_ASSEMBLY_V1: env.E2E_ASM === '1' ? '1' : '',
   // Media Lab 통째(MEDIA_LAB)는 개발 .env에 =0이 있어도 E2E는 켜고 돈다 (Media 시나리오들). 꺼진 모습은 E2E_MEDIA_LAB=0으로 131 시나리오만 돌려 본다
   MEDIA_LAB: env.E2E_MEDIA_LAB === '0' ? '0' : '',
   // 계정에 보관하는 Media Lab 결과의 한 사람 전체 크기 (기본 1 GB → E2E는 낮춰서 "공간이 모자라요"를 보인다 — 91 시나리오)

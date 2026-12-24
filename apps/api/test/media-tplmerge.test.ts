@@ -206,7 +206,7 @@ describe('template registry: the three places agree (template overhaul S1)', () 
     expect(Object.keys(TEMPLATES)).toEqual(['showcase', 'blank']); // 설명서 홍보(instructions)는 없다
     expect(Object.keys(DIRECTOR_TEMPLATES)).toEqual(['hero_reveal', 'assembly_preview', 'infinite_loop']);
     expect(Object.keys(PHOTO_TEMPLATES)).toEqual(['build_timelapse', 'before_after', 'detail_reveal', 'final_brick', 'technique_tutorial', 'photo_carousel']);
-    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['exploded_assembly', 'dynamic_assembly', 'exploded_view', 'satisfying_build_v2', 'build_story', 'cinematic', 'detail_edit']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
+    expect(Object.keys(ENGINE_TEMPLATES)).toEqual(['exploded_assembly', 'dynamic_assembly', 'exploded_view', 'satisfying_build_v2', 'build_story', 'cinematic', 'detail_edit', 'assembly']); // 전용 장면 엔진 3D 템플릿 (템플릿 개편 S3~)
   });
 
   it('an unknown slug still opens as a blank project (saved projects and old tests are untouched)', () => {
@@ -221,7 +221,7 @@ describe('template meta defaults and the V3 flag (template overhaul S1)', () => 
   it('with the flag off, the listed templates are exactly today’s eleven, in order — with it on the new templates come after them', () => {
     expect(listedTemplates({ v3: false }).map((t) => t.slug)).toEqual(ELEVEN);
     expect(listedTemplates({ v3: true }).map((t) => t.slug)).toEqual([...ELEVEN.slice(0, 5), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit', ...ELEVEN.slice(5)]); // 템플릿 개편 S3: 새 3D 템플릿은 3D 묶음 끝, 사진 템플릿 앞
-    expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES.filter((t) => t.listed !== 'v3'));
+    expect(listedTemplates({ v3: false })).toEqual(MEDIA_TEMPLATES.filter((t) => t.listed !== 'v3' && t.listed !== 'asm'));
     expect(PUBLIC_TEMPLATES.map((t) => t.slug)).toEqual(['cinematic-reveal', 'exploded-assembly', 'dynamic-assembly', 'hero-reveal', 'assembly-preview']);
     expect(publicTemplates({ v3: true }).map((t) => t.slug)).toEqual([...PUBLIC_TEMPLATES.map((t) => t.slug), 'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit']);
   });
@@ -248,8 +248,8 @@ describe('template meta defaults and the V3 flag (template overhaul S1)', () => 
     try {
       MEDIA_TEMPLATES.splice(0, MEDIA_TEMPLATES.length, ...was.slice(0, at), loop, hidden, ...was.slice(at + 1));
       const rest = was.filter((t) => t !== base);
-      expect(listedTemplates({ v3: false }).map((t) => t.name)).toEqual(rest.filter((t) => t.listed !== 'v3').map((t) => t.name));
-      expect(listedTemplates({ v3: true }).map((t) => t.name)).toEqual(was.map((t) => (t === base ? 'Probe' : t.name)));
+      expect(listedTemplates({ v3: false }).map((t) => t.name)).toEqual(rest.filter((t) => t.listed !== 'v3' && t.listed !== 'asm').map((t) => t.name));
+      expect(listedTemplates({ v3: true }).map((t) => t.name)).toEqual(was.filter((t) => t.listed !== 'asm').map((t) => (t === base ? 'Probe' : t.name)));
       expect(templateUsable('cinematic-reveal', { v3: false })).toBe(false); expect(templateUsable('cinematic_reveal', { v3: true })).toBe(true);
       expect(templateMetaOf(loop)).toMatchObject({ outroDefault: 'off', skipChecks: ['ending', 'rhythm'], loop: true, listed: 'v3' });
     } finally { MEDIA_TEMPLATES.splice(0, MEDIA_TEMPLATES.length, ...was); }

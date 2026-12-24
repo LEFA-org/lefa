@@ -25,6 +25,8 @@ import { EXA_CONFIG, EXA_SLUG, isExplodeLevel } from '../media-exploded-assembly
 import { explodedAssemblyScenes } from './exploded-assembly';
 import { DYA_CONFIG, DYA_SLUG } from '../media-dynamic-assembly-config';
 import { dynamicAssemblyScenes } from './dynamic-assembly';
+import { ASM_CONFIG, ASM_SLUG, ASM_STYLES, ASM_STYLE_NAMES, asmStyleFrom, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_CARD_ORDER } from '../media-assembly-config';
+import { buildAssemblyScenes } from './assembly';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -99,8 +101,8 @@ export type MediaTemplate = {
   outroDefault?: 'on' | 'off';
   /** 품질 점검 예외: 이 템플릿에서는 끄는 규칙 (예: 글자 · 엔딩이 없는 루프의 ending · rhythm) */
   checks?: { skip?: QualityRule[] };
-  /** 갤러리 · 공개 화면에 보이는지. 없으면 true. 'v3' = MEDIA_TEMPLATES_V3가 켜졌을 때만, false = 목록에 안 나오고 열기만 된다 */
-  listed?: boolean | 'v3';
+  /** 갤러리 · 공개 화면에 보이는지. 없으면 true. 'v3' = MEDIA_TEMPLATES_V3가 켜졌을 때만, 'asm' = MEDIA_ASSEMBLY_V1이 켜졌을 때만 (조립 재설계 S2), false = 목록에 안 나오고 열기만 된다 */
+  listed?: boolean | 'v3' | 'asm';
   /** 루프 영상 (첫 프레임과 끝이 이어진다 — 이음새 검사 · 엔딩 끔 안내) */
   loop?: true;
   /** 장면을 만들 때 모델 정보(부품 위치 · 서브모델)를 읽는 템플릿 (디렉터 레시피처럼 — 서버가 모델 패키지를 읽어 넘긴다). 디렉터 레시피가 아닌 것만 적는다 */
@@ -109,7 +111,7 @@ export type MediaTemplate = {
 export type TemplateVariant = { slug: string; name: string };
 export type TemplateDefaults = { atmosphere?: AtmosphereSlug; feel?: FeelSlug; variant?: string; /** 이벤트 효과음 기본 켬 · 끔 (S8 — 사람이 direction.sfx를 고르기 전) */ sfx?: boolean };
 /** 템플릿 메타를 기본값으로 채운 것 (안 채운 템플릿 = 지금 동작: 추천 없음 · Variant 없음 · 엔딩 켬 · 점검 예외 없음 · 보임 · 루프 아님) */
-export type TemplateMeta = { defaults: TemplateDefaults; variants: readonly TemplateVariant[]; outroDefault: 'on' | 'off'; skipChecks: readonly QualityRule[]; listed: boolean | 'v3'; loop: boolean };
+export type TemplateMeta = { defaults: TemplateDefaults; variants: readonly TemplateVariant[]; outroDefault: 'on' | 'off'; skipChecks: readonly QualityRule[]; listed: boolean | 'v3' | 'asm'; loop: boolean };
 export function templateMetaOf(t: Pick<MediaTemplate, 'defaults' | 'variants' | 'outroDefault' | 'checks' | 'listed' | 'loop'> | null | undefined): TemplateMeta {
   return { defaults: t?.defaults ?? {}, variants: t?.variants ?? [], outroDefault: t?.outroDefault ?? 'on', skipChecks: t?.checks?.skip ?? [], listed: t?.listed ?? true, loop: t?.loop === true };
 }
@@ -328,6 +330,24 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
       WORK_NEED, MUSIC_NEED,
     ],
   },
+  // ── 조립 재설계 S2 (MEDIA_ASSEMBLY_V1 뒤 — listed: 'asm'): "조립" 한 장. 조립 스타일(variants)이 조립 엔진을 고른다 (media-scene/assembly ASSEMBLY_STYLE_ENGINES).
+  // 장면은 media-scene/assembly (Hook · Assembly · Reveal) — 길이는 모델이 정한다 (자동 · 목표 · Full Build). 스타일은 direction.motion.variant에 남는다 (기본 "설명서처럼"은 저장하지 않는다)
+  {
+    slug: ASM_SLUG, name: 'Assembly', tagline: 'Pick how your model comes together.', modelInfo: true, listed: 'asm', checks: { skip: ['rhythm'] },
+    description: 'Opens on a close-up of the finished model, builds it up in the style you pick, and ends on the finished model with your name. Pick how it comes together: by the manual, one step at a time, or spread out in the air and gathered.',
+    purpose: 'build', aspects: ['9:16', '4:5', '1:1', '16:9'], durationS: ASM_CONFIG.seconds.card, background: ATPL_CONFIG.background,
+    defaults: { variant: ASM_DEFAULT_STYLE }, variants: ASM_STYLES.map((v) => ({ slug: v, name: ASM_STYLE_NAMES[v] })),
+    scenes: [
+      { name: 'Hook', seconds: ASM_CONFIG.seconds.hook, summary: 'A close-up of one detail of the finished model.' },
+      { name: 'Assembly', seconds: Math.round((ASM_CONFIG.seconds.card - ASM_CONFIG.seconds.hook - ASM_CONFIG.seconds.reveal) * 10) / 10, summary: 'The model comes together in the style you pick.' },
+      { name: 'Reveal', seconds: ASM_CONFIG.seconds.reveal, summary: 'The finished model appears with your name.' },
+    ],
+    needs: [
+      { kind: 'model', label: 'A 3D model', optional: false, note: 'Photos alone can’t make this video.' },
+      { kind: 'build-steps', label: 'Build steps in the file', optional: true, note: 'With steps, parts follow the real build order. Without them, parts are shown from the bottom up, which is a guess and not the real order.' },
+      WORK_NEED, MUSIC_NEED,
+    ],
+  },
   // ── 사진 템플릿 (실물 창작자 P1 · D16): 작품의 Build Log 사진으로. 장면 길이는 사진 수 × Speed라 여기 seconds는 카드용 요약 (18장 · Medium 기준)
   {
     slug: 'build-timelapse', name: 'Build Timelapse', tagline: 'Your photos, fast-forwarded', photoFirst: true, durationMaxS: 30,
@@ -543,10 +563,20 @@ export const findTemplate = (slug: string): MediaTemplate | null => { const to =
  * 갤러리 · 공개 화면에 보이는 템플릿 (MEDIA_TEMPLATES 순서 그대로). 플래그(MEDIA_TEMPLATES_V3)가 꺼져 있으면 개편 전의 10개와 정확히 같다.
  * 열기 · 이름표 · 템플릿 바꾸기는 이것이 아니라 findTemplate · resolveTemplateSlug를 쓴다 (저장된 프로젝트는 목록에 없어도 열린다)
  */
-export const listedTemplates = (o: { v3: boolean }): MediaTemplate[] =>
-  MEDIA_TEMPLATES.filter((t) => { const l = templateMetaOf(t).listed; return l === true || (l === 'v3' && o.v3); });
-/** 새 프로젝트를 이 템플릿으로 만들 수 있는지: 개편 플래그 뒤의 템플릿(listed 'v3')은 플래그가 켜졌을 때만. 열기 · 저장은 이것을 보지 않는다. slug는 하이픈형 · 밑줄형 모두 */
-export const templateUsable = (slug: string, o: { v3: boolean }): boolean => { const t = findTemplate(slug.replace(/_/g, '-')); return !t || templateMetaOf(t).listed !== 'v3' || o.v3; };
+export const listedTemplates = (o: { v3: boolean; asm?: boolean }): MediaTemplate[] => {
+  const list = MEDIA_TEMPLATES.filter((t) => { const l = templateMetaOf(t).listed; return l === true || (l === 'v3' && o.v3) || (l === 'asm' && o.asm === true); });
+  // 조립 재설계(MEDIA_ASSEMBLY_V1)가 켜지면 3D 묶음의 앞에 조립 · 모델 투어 순서 (조립이 첫 번째). 숨기는 것은 갤러리가 한다 (hiddenByAssembly — 사진만인 프로젝트는 쇼케이스가 기본 템플릿이라 목록에서 빼지 않는다)
+  if (!o.asm) return list;
+  const first = ASM_CARD_ORDER.flatMap((slug) => list.filter((t) => t.slug === slug));
+  return [...first, ...list.filter((t) => !ASM_CARD_ORDER.includes(t.slug))];
+};
+/** MEDIA_ASSEMBLY_V1이 켜졌을 때 3D 프로젝트의 새 선택에서 숨기는 옛 3D 템플릿인지 (저장된 프로젝트는 그대로 열리고 저장되고 내보내진다) */
+export const hiddenByAssembly = (slug: string): boolean => ASM_HIDDEN_3D.includes(slug);
+/** 새 프로젝트를 이 템플릿으로 만들 수 있는지: 개편 플래그 뒤의 템플릿(listed 'v3' · 'asm')은 그 플래그가 켜졌을 때만. 열기 · 저장은 이것을 보지 않는다. slug는 하이픈형 · 밑줄형 모두 */
+export const templateUsable = (slug: string, o: { v3: boolean; asm?: boolean }): boolean => {
+  const t = findTemplate(slug.replace(/_/g, '-')); const l = t ? templateMetaOf(t).listed : true;
+  return !t || (l !== 'v3' && l !== 'asm') || (l === 'v3' && o.v3) || (l === 'asm' && o.asm === true);
+};
 /** 이 템플릿으로 내보낼 때 엔딩 크레딧의 기본 체크 (템플릿 메타 — 모르는 slug · 옛 slug는 켬) */
 export const outroDefaultOn = (slug: string | null | undefined): boolean => templateMetaOf(findTemplate(slug ?? '')).outroDefault === 'on';
 /** 이 템플릿에서 품질 점검이 끄는 규칙 */
@@ -617,6 +647,11 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   ],
   // Exploded Assembly · Dynamic Assembly: 장면은 모델이 있을 때 각자의 엔진이 만든다. 이 줄은 모델 없이(사진만) 열었을 때 이어 가는 자리 (갤러리가 사진 프로젝트에는 이 템플릿을 뺀다)
   'exploded-assembly': [
+    { preset: 'orbit', camera: { elevationDeg: 14 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
+    { preset: 'orbit', camera: { elevationDeg: 20 }, transition: CUT, texts: [] },
+    { preset: 'orbit', final: true, camera: { elevationDeg: 14 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
+  ],
+  assembly: [
     { preset: 'orbit', camera: { elevationDeg: 14 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] },
     { preset: 'orbit', camera: { elevationDeg: 20 }, transition: CUT, texts: [] },
     { preset: 'orbit', final: true, camera: { elevationDeg: 14 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }] },
@@ -1038,6 +1073,15 @@ function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: Templat
     built.scenes.forEach((scene, i, all) => plans.push({ scene, texts: i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.35, to: 1 }] : [] }));
     const motion = { ...(isExplodeLevel(o.explode) && o.explode !== 'normal' ? { explode: o.explode } : {}), ...(o.endReverse === true && o.model ? { endReverse: true as const } : {}) };
     if (Object.keys(motion).length) direction = { frontYawDeg: o.frontYawDeg ?? null, motion };
+  } else if (slug === ASM_SLUG && modelId) {
+    // 조립 (조립 재설계 S2): 장면 셋 (Hook · Assembly · Reveal) — 스타일이 조립 엔진을 고른다 (assembly ASSEMBLY_STYLE_ENGINES). 길이는 모델이 정한다 (o.length). 글자는 마지막(엔딩 카드)에만.
+    // 사람이 고른 스타일만 direction.motion.variant에 남긴다 (기본 "설명서처럼"은 적지 않는다 — 예전 스냅샷과 같은 모양)
+    const style = asmStyleFrom(o.variant);
+    const built = buildAssemblyScenes({ fps, aspect: o.aspect, modelId: modelId!, model: o.model ?? null, frontYawDeg: o.frontYawDeg ?? null, seed, style, ...(o.length ? { length: o.length } : {}) });
+    bg = ATPL_CONFIG.background;
+    if (o.model && built.sequence.source !== 'build-step') notes.add('visual-only-assembly');
+    built.scenes.forEach((scene, i, all) => plans.push({ scene, texts: i === all.length - 1 ? [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.35, to: 1 }] : [] }));
+    if (style !== ASM_DEFAULT_STYLE) direction = { frontYawDeg: o.frontYawDeg ?? null, motion: { variant: style } };
   } else if (slug === DYA_SLUG && modelId) {
     // Dynamic Assembly: 장면 Hook · 조립 구간 1~3 · Reveal — 모델의 모습이 구간 수 · 시퀀스를 정한다 (dynamic-assembly). 글자는 마지막(엔딩 카드)에만
     const built = dynamicAssemblyScenes({ fps, aspect: o.aspect, modelId: modelId!, model: o.model ?? null, frontYawDeg: o.frontYawDeg ?? null, seed, ...(o.length ? { length: o.length } : {}) });
@@ -1193,7 +1237,7 @@ function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: Templat
   // 기본(단계가 있으면 켬)과 다르게 고른 것만 남긴다 (기본은 적지 않는다 — 예전 스냅샷과 같은 모양. 그 밖은 장면이 말한다: buildFirstOf)
   if (!t.director && o.buildFirst !== undefined && o.buildFirst !== !!o.hasBuildSteps && modelId && assemblySceneOf(slug) !== undefined) direction = { frontYawDeg: o.frontYawDeg ?? null, buildFirst: o.buildFirst };
   // Cinematic: Mood의 후처리 기본값(비네트 · 그레인)을 구워 둔다 — 사람이 켠 값과 구별하려고 Mood의 기본값 그대로면 템플릿을 바꿀 때 따라가지 않는다 (applyTemplate)
-  const post = slug === 'cinematic' && modelId ? cinematicPost(o.atmosphere) : slug === STORY_SLUG && modelId && storyVariantFrom(o.variant) === 'diorama' ? dioramaPost() : (slug === EXA_SLUG || slug === DYA_SLUG) && modelId ? { ...ATPL_CONFIG.post } : null; // Diorama도 가장자리 비네트를 구워 둔다
+  const post = slug === 'cinematic' && modelId ? cinematicPost(o.atmosphere) : slug === STORY_SLUG && modelId && storyVariantFrom(o.variant) === 'diorama' ? dioramaPost() : (slug === EXA_SLUG || slug === DYA_SLUG || slug === ASM_SLUG) && modelId ? { ...ATPL_CONFIG.post } : null; // Diorama도 가장자리 비네트를 구워 둔다
   let built: ProjectSnapshot = { schemaVersion: SCENE_SCHEMA_VERSION, aspect: o.aspect, fps, durationFrames: at, work, assets, scenes, tracks, templateSlug: used, ...(direction ? { direction } : {}), ...(post ? { post } : {}) };
   // Exploded View: 글자까지 놓인 스냅샷에서 카메라를 굳힌다 (Whole의 끝 · Ending의 처음 자세에 이어지고, 검사 구간에서 부품 사이로 다가간다)
   if (slug === 'exploded-view' && o.model) built = withExplodedCamera(built, o.model, modelId!);
@@ -1470,7 +1514,7 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
 const OWNED_MOTION = ['explode', 'endReverse'] as const;
 const ownedOf = (m: ProjectDirection['motion'] | undefined): NonNullable<ProjectDirection['motion']> => Object.fromEntries(OWNED_MOTION.filter((k) => m?.[k] !== undefined).map((k) => [k, m![k]]));
 /** 길이를 모델이 정하는 조립 엔진 템플릿 (AUTO_FORMULA_TEMPLATES와 같은 목록 — 테스트가 맞춰 본다) */
-export const ASSEMBLY_ENGINES: readonly string[] = [EXA_SLUG, DYA_SLUG];
+export const ASSEMBLY_ENGINES: readonly string[] = [EXA_SLUG, DYA_SLUG, ASM_SLUG];
 function keptDirection(existing: ProjectSnapshot, built: ProjectSnapshot): Pick<ProjectSnapshot, 'direction'> | Record<string, never> {
   if (!existing.direction && !built.direction) return {};
   // 변환 중에 만든 표시는 다시 적용하면 지운다 (결정 9 — 새 템플릿은 지금 모델로 만든다)

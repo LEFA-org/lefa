@@ -1,0 +1,40 @@
+// "조립" 템플릿의 조립 스타일 (Make it yours · Motion 묶음의 맨 위 — 조립 재설계 S2): 설명서처럼(기본) · 퍼져서 모이기. 고른 스타일의 한 줄 설명, 단계 없는 모델이면 편집기에만 한 줄 안내.
+// 편집은 껍데기의 edit 하나 (되돌리기 한 단계 · 자동 저장): 템플릿을 같은 slug로 다시 만들어 조립 장면 · 구도만 바뀌고 글자 · 배경 · 길이는 그대로다 (previewTemplateSwitchStyled).
+// 사람이 고른 스타일(기본이 아닌 것)만 direction.motion.variant에 남는다. 스타일 → 엔진 매핑은 media-scene/assembly의 ASSEMBLY_STYLE_ENGINES 한 곳.
+import { Info, Layers } from 'lucide-react';
+import { SegmentedControl, useToast } from '@/ui';
+import { ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, type AsmStyle } from '@api/lib/media-assembly-config';
+import { hasAsmSection, hasNoSteps } from '@api/lib/media-scene/assembly';
+import { previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
+import { templateMemo } from './gallery';
+import { useShellContext, type Shell } from './useShell';
+
+/** 조립 스타일 묶음을 보일지: **저장된** 템플릿이 조립이고 모델 장면이 있을 때만 (옛 slug로 만든 프로젝트는 보이지 않는다 — hasAsmSection) */
+export const hasAsmGroup = (sh: Pick<Shell, 's'>) => hasAsmSection(sh.s);
+export const asmChoice = (s: Shell['s']): AsmStyle => asmStyleFrom(s.direction?.motion?.variant);
+/** 닫힌 머리글 한 줄에 붙는 말: 지금 스타일의 이름 */
+export const asmSummary = ({ t, s }: Pick<Shell, 't' | 's'>): string[] => [t(ASM_STYLE_NAMES[asmChoice(s)])];
+
+export function AsmBody() {
+  const sh = useShellContext(); const { t, s, p, modelInfo, edit, ed, play } = sh; const { toast } = useToast();
+  const now = asmChoice(s);
+  // 단계 없는 파일의 안내는 Motion에 이미 "Staged build" 상자가 있다 (같은 말을 두 번 하지 않는다) — 그 상자가 없을 때만 한 줄을 붙인다
+  const staged = templateMemo(s) === 'Your file has no build steps, so this shows the look, not the real order.';
+  const set = (style: AsmStyle) => {
+    if (!modelInfo || style === now) return; // 모델을 아직 못 읽었으면 장면을 다시 만들 수 없다 (빈 모델로 만들면 조립이 사라진다)
+    let done = false;
+    edit((x) => { const r = previewTemplateSwitchStyled(x, ASM_SLUG, { model: modelInfo, hasBuildSteps: !!p.model?.steps, variant: style }); done = true; return { ok: true as const, snapshot: r.snapshot }; });
+    if (done) { play.seek(0); toast({ title: t('Assembly style: {name}', { name: t(ASM_STYLE_NAMES[style]) }), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } }); }
+  };
+  return (
+    <div className="lf-lp" data-testid="asm-body">
+      <div className="lf-lp-sec" data-testid="asm-style">
+        <span className="lf-lp-label"><Layers size={14} aria-hidden /> {t('Assembly style')}</span>
+        <SegmentedControl<AsmStyle> aria-label={t('Assembly style')} size="md" fullWidth value={now} data-testid="asm-style-seg"
+          options={ASM_STYLES.map((v) => ({ value: v, label: t(ASM_STYLE_NAMES[v]) }))} onValueChange={(v) => set(v)} />
+        <p className="lf-lp-cap" data-testid="asm-style-desc">{t(ASM_STYLE_DESCS[now])}</p>
+        {hasNoSteps(modelInfo) && !staged && <p className="lf-lp-cap lf-tr-info" data-testid="asm-nosteps"><Info size={16} aria-hidden />{t('This model has no build steps, so it’s built from the bottom up.')}</p>}
+      </div>
+    </div>
+  );
+}

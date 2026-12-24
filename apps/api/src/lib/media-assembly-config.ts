@@ -1,0 +1,52 @@
+// "조립" 템플릿(slug assembly, 조립 재설계 S2 — 플래그 MEDIA_ASSEMBLY_V1)의 고정값. 숫자는 모두 TBD(사람이 정하지 않은 임시값, 눈으로 맞출 것) — 로직 · 컴포넌트에 박지 않고 여기에만 둔다.
+// 장면 엔진(media-scene/assembly)과 화면이 같이 읽으니 의존성이 없는 파일로 둔다 (media-scene 값 import 금지 — 타입만).
+// 스타일(조립 스타일)은 direction.motion.variant에 저장한다: 기본(guided)은 저장하지 않는다 (Build Story의 classic과 같은 관례 — 예전 스냅샷과 같은 모양).
+
+/** 등록부 · 갤러리 · 점검이 같이 읽는 템플릿 이름 (template-registry와 같아야 한다 — media-tplmerge 테스트가 본다) */
+export const ASM_SLUG = 'assembly' as const;
+
+/** 조립 스타일: guided = 설명서처럼(기본) · exploded = 퍼져서 모이기. 빠르게 감기 · 펼쳐 놓고 조립은 뒤의 조각이 더한다 (이 목록에 값을 더하고 아래 ASM_STYLE_NAMES · DESCS와 레지스트리 한 줄) */
+export const ASM_STYLES = ['guided', 'exploded'] as const;
+export type AsmStyle = (typeof ASM_STYLES)[number];
+export const ASM_DEFAULT_STYLE: AsmStyle = 'guided';
+export const isAsmStyle = (v: unknown): v is AsmStyle => (ASM_STYLES as readonly unknown[]).includes(v);
+/** 저장된 값 → 스타일 (없거나 모르는 값 — 다른 템플릿의 Variant 이름 포함 — 은 기본) */
+export const asmStyleFrom = (v: unknown): AsmStyle => (isAsmStyle(v) ? v : ASM_DEFAULT_STYLE);
+
+/** 화면 이름 · 한 줄 설명 (영어 문장이 번역 키 — apps/web/src/i18n/{ko,ja}/media-assembly.ts) */
+export const ASM_STYLE_NAMES: Readonly<Record<AsmStyle, string>> = { guided: 'By the manual', exploded: 'Spread and gather' };
+export const ASM_STYLE_DESCS: Readonly<Record<AsmStyle, string>> = {
+  guided: 'One step at a time, the key parts one by one.',
+  exploded: 'Parts float in the air, then gather into place.',
+};
+
+export const ASM_CONFIG = {
+  /**
+   * 길이 (초). card = 갤러리 카드에 적는 길이(실제는 모델이 정한다). hook = 완성 모델의 특징 부분 매크로 · reveal = 물러나며 완성 모델을 공개하고 엔딩 카드가 얹히는 곳.
+   * "퍼져서 모이기"는 Exploded Assembly의 값(media-exploded-assembly-config)을 그대로 쓴다 — 이 값은 "설명서처럼"의 것
+   */
+  seconds: { card: 20, hook: 1.6, reveal: 4.2 },
+  /** "설명서처럼"의 자동(auto) 길이: 조립 구간 = base + 묶음 수 × perGroup, [min, max]로 자른다 (묶음 수는 조립 단위 수 — 위쪽 끝 groupMax) */
+  auto: { assemblyBase: 4, perGroup: 1.4, groupMax: 12, assemblyMin: 6, assemblyMax: 30 },
+  /** 목표 길이를 줄여 맞출 때 장면 구간(hook · reveal)이 가져갈 수 있는 가장 작은 비율 */
+  targetFloor: { hookShare: 0.05, revealShare: 0.14 },
+  /** Full Build(모든 부품을 개별로): 부품 하나에 필요한 가장 짧은 시간(초) */
+  fullBuild: { minPartSeconds: 0.14 },
+  /** 장면 안 구도 (Dynamic Assembly의 한 구간과 같은 톤): 조립 장면의 시작 채움 · 높이 · 도는 각 / Hook · Reveal */
+  camera: { fill: 0.74, elevationDeg: 20, turnDeg: 40 },
+  hook: { fill: 0.55, push: 0.14, turnDeg: 18, elevationDeg: 14 },
+  reveal: { fill: 0.80, elevationFrom: 12, turnDeg: -30 },
+  /** 조명이 천천히 쓸고 간다 (방위 도): 조립 구간 · 공개 구간 */
+  lightSweep: { assembly: [28, 56] as [number, number], reveal: [56, 22] as [number, number], warmth: 0.12 },
+} as const;
+
+/**
+ * 플래그(MEDIA_ASSEMBLY_V1)가 켜졌을 때 새 프로젝트 선택에서 숨기는 옛 3D 템플릿 (저장된 프로젝트는 열리고 저장되고 내보내진다 — 숨기기만, 별칭 이전은 마지막 조각).
+ * 사진 · 이미지 템플릿과 모델 투어(hero-reveal)는 건드리지 않는다. cinematic-reveal(쇼케이스)은 사진만인 프로젝트의 기본 템플릿이라 3D 프로젝트의 목록에서만 숨긴다
+ */
+export const ASM_HIDDEN_3D: readonly string[] = [
+  'cinematic-reveal', 'exploded-assembly', 'dynamic-assembly', 'assembly-preview',
+  'exploded-view', 'infinite-loop', 'satisfying-build-v2', 'build-story', 'cinematic', 'detail-edit',
+];
+/** 플래그가 켜졌을 때 3D 구역의 카드 순서: 조립이 첫 번째, 모델 투어가 둘째 */
+export const ASM_CARD_ORDER: readonly string[] = [ASM_SLUG, 'hero-reveal'];

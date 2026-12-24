@@ -19,6 +19,7 @@ describe('media-scene templates', () => {
       ['build-story', 'Build Story'], // S14
       ['cinematic', 'Cinematic'], // S9
       ['detail-edit', 'Detail Edit'], // S12
+      ['assembly', 'Assembly'], // 조립 재설계 S2 (플래그 MEDIA_ASSEMBLY_V1 뒤 — listed: 'asm')
     ]);
     // 사진 템플릿(실물 창작자 P1)은 목록 끝에 — 3D 템플릿 순서는 그대로 (test/media-physical-p1)
     expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After'], ['detail-reveal', 'Detail Reveal'], ['final-brick', 'Final Brick'], ['technique-tutorial', 'Technique Tutorial'], ['photo-carousel', 'Photo carousel']]);

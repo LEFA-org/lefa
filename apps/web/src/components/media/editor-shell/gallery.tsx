@@ -6,7 +6,7 @@ import { Box, Lock } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
 import { pinThumb, renderTemplateThumb, subscribeThumbs, templateThumbKey, thumbState, thumbUrlAlive, type ThumbState, type TemplateThumbInput } from '@/lib/media/thumbs';
 import { styleOf } from '@api/lib/media-scene/style';
-import { buildStepsOf, listedTemplates, findTemplate, isPhotoTemplate, projectPhotoIds, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
+import { buildStepsOf, hiddenByAssembly, listedTemplates, findTemplate, isPhotoTemplate, projectPhotoIds, resolveTemplateSlug, templateAvailability, type MediaTemplateSlug, type ProjectSnapshot } from '@api/lib/media-scene';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { ChoosePhotosDialog, PhotoCardShot } from './photo-parts';
 import type { Shell } from './useShell';
@@ -17,7 +17,7 @@ import '@/styles/media-d5-gallery.css';
 /** 카드의 새 한 줄 (옛 tagline과 달라요 — 갤러리용. ko · ja는 media-d5-gallery 카탈로그) */
 export const DESCS: Partial<Record<MediaTemplateSlug, string>> = {
   'cinematic-reveal': 'Open, build, reveal.',
-  'exploded-assembly': 'Parts spread out, then gather into place.', 'dynamic-assembly': 'Each scene builds a different way.', // Exploded Assembly · Dynamic Assembly (3D 모델만)
+  'exploded-assembly': 'Parts spread out, then gather into place.', 'dynamic-assembly': 'Each scene builds a different way.', assembly: 'Pick how your model comes together.', // Exploded Assembly · Dynamic Assembly (3D 모델만)
   'hero-reveal': 'Whole model, close-ups, other side.', // 모델 투어 (템플릿 통합 B · TPL01)
   'assembly-preview': 'Builds the way you actually built it.',
   'infinite-loop': 'A short clip that repeats forever.', // 루프 (템플릿 개편 S4)
@@ -96,9 +96,11 @@ function CardThumb({ sh, slug, on }: { sh: Shell; slug: MediaTemplateSlug; on: b
 export function galleryTemplates(sh: Pick<Shell, 's' | 'p' | 'd'>) {
   const { s, p } = sh;
   // 템플릿 개편(MEDIA_TEMPLATES_V3)이 꺼져 있으면 개편 전의 카드뿐이다 (열린 프로젝트의 현재 템플릿은 목록에 없어도 열려 있다)
-  const listed = listedTemplates({ v3: !!sh.d.templatesV3 });
-  if (p.model) return listed.filter((tpl) => !tpl.photoFirst || projectPhotoIds(s).length > 0);
-  const flat = listed.filter((tpl) => tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'detail-edit' && tpl.slug !== 'exploded-assembly' && tpl.slug !== 'dynamic-assembly' && tpl.slug !== 'build-story');
+  // 조립 재설계(MEDIA_ASSEMBLY_V1)가 켜지면 3D 프로젝트의 새 선택은 조립 · 모델 투어뿐 (옛 3D 카드는 숨기기만 — 지금 쓰고 있는 템플릿의 카드는 남아 고른 채로 보인다). 사진만인 프로젝트는 그대로 (쇼케이스가 기본 템플릿)
+  const asm = !!sh.d.assemblyV1;
+  const listed = listedTemplates({ v3: !!sh.d.templatesV3, asm });
+  if (p.model) { const cur = resolveTemplateSlug(s.templateSlug); return listed.filter((tpl) => (!tpl.photoFirst || projectPhotoIds(s).length > 0) && !(asm && hiddenByAssembly(tpl.slug) && tpl.slug !== cur)); }
+  const flat = listed.filter((tpl) => tpl.slug !== 'assembly' && tpl.slug !== 'hero-reveal' && tpl.slug !== 'assembly-preview' && tpl.slug !== 'exploded-view' && tpl.slug !== 'cinematic' && tpl.slug !== 'satisfying-build-v2' && tpl.slug !== 'detail-edit' && tpl.slug !== 'exploded-assembly' && tpl.slug !== 'dynamic-assembly' && tpl.slug !== 'build-story');
   return [...flat.filter((tpl) => tpl.photoFirst), ...flat.filter((tpl) => !tpl.photoFirst)];
 }
 

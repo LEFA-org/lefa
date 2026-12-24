@@ -9,7 +9,7 @@
 //   1 Cinematic Showcase · 2 Exploded Assembly · 3 Dynamic Assembly · 4 그 밖의 템플릿 (Cinematic Assembly는 지웠다 — 2026-12-22, template-aliases RETIRED)
 // 설명서 홍보 둘(instructions-promo-light · instructions-promo)도 지웠다 (template-aliases RETIRED).
 export type TemplateFamily = 'showcase' | 'director' | 'photo' | 'engine';
-export type TemplateEntry = { readonly slug: string; readonly name: string; readonly purpose: 'showcase' | 'build' | 'instructions' | 'technical'; readonly family: TemplateFamily; readonly v3?: true };
+export type TemplateEntry = { readonly slug: string; readonly name: string; readonly purpose: 'showcase' | 'build' | 'instructions' | 'technical'; readonly family: TemplateFamily; readonly v3?: true; readonly asm?: true };
 
 export const TEMPLATE_REGISTRY = [
   { slug: 'cinematic-reveal', name: 'Cinematic Showcase', purpose: 'showcase', family: 'showcase' },
@@ -24,6 +24,8 @@ export const TEMPLATE_REGISTRY = [
   { slug: 'build-story', name: 'Build Story', purpose: 'build', family: 'engine', v3: true },
   { slug: 'cinematic', name: 'Cinematic', purpose: 'showcase', family: 'engine', v3: true },
   { slug: 'detail-edit', name: 'Detail Edit', purpose: 'showcase', family: 'engine', v3: true },
+  // 조립 재설계 S2 (MEDIA_ASSEMBLY_V1 뒤 — 정의의 listed: 'asm'): "조립" 한 장. 플래그가 켜지면 갤러리가 3D 묶음의 맨 앞(조립 · 모델 투어)으로 올린다 (templates.ts listedTemplates)
+  { slug: 'assembly', name: 'Assembly', purpose: 'build', family: 'engine', asm: true },
   { slug: 'build-timelapse', name: 'Build Timelapse', purpose: 'build', family: 'photo' },
   { slug: 'before-after', name: 'Before & After', purpose: 'build', family: 'photo' },
   { slug: 'detail-reveal', name: 'Detail Reveal', purpose: 'showcase', family: 'photo' },

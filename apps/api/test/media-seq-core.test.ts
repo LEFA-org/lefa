@@ -36,7 +36,7 @@ describe('seq-core: existing scenes are bit-identical (every 3D template × repr
     return;
   }
   const GOLDEN = JSON.parse(readFileSync(FIX, 'utf8')) as Record<string, string>;
-  const AFTER_GOLDEN = ['exploded-assembly', 'dynamic-assembly']; // 골든 이후에 더한 템플릿 — 옛 장면이 그대로인지 보는 시험이라 이 둘은 건너뛴다 (test/media-tpl-seq)
+  const AFTER_GOLDEN = ['exploded-assembly', 'dynamic-assembly', 'assembly']; // 골든 이후에 더한 템플릿 — 옛 장면이 그대로인지 보는 시험이라 이 셋은 건너뛴다 (test/media-tpl-seq)
   for (const [name, mk] of Object.entries(GOLDEN_MODELS)) {
     it(`${name}: all templates give the same frames as before (golden digests: origin/main 24088aac, numbers rounded to 1e-4)`, () => {
       const m = mk(); const every = m.instances.length > 3000 ? 29 : 7;
