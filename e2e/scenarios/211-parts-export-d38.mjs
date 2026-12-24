@@ -106,8 +106,9 @@ export default {
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await phone.addInitScript(() => { try { localStorage.setItem('lefa.studioPhoneNotice.v1', String(Date.now())); } catch { /* 저장소를 못 쓰면 그대로 */ } });
     const m = await phone.newPage(); await m.goto(planUrl, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
-    if (await m.getByTestId('plan-review').count()) await m.getByTestId('plan-review').tap();
-    const bar = m.getByTestId('plan-export-bar'); await bar.tap();
+    if (await m.getByTestId('plan-review').isVisible()) await m.getByTestId('plan-review').tap();
+    // 판매자 비교 결과가 있으면 아래 고정 바는 "BrickLink에서 구매 준비"(같은 서랍을 연다)가 맡는다
+    const bar = m.getByTestId(await m.getByTestId('sp-prepare-bar').count() ? 'sp-prepare-bar' : 'plan-export-bar'); await bar.tap();
     const sheet = m.getByTestId('fewest-drawer'); await sheet.waitFor(); await sheet.getByTestId('fewest-count').getByText(/^Matches/).waitFor({ timeout: 8000 }); await settle(m);
     await sheet.getByTestId('fewest-checked-only').check(); await sheet.getByTestId('fewest-left-out').waitFor({ timeout: 8000 });
     expect(await overflowX(m) <= 1, 'the sheet with a left-out warning scrolls sideways');

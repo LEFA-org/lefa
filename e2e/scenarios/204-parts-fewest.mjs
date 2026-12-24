@@ -104,8 +104,9 @@ export default {
     const m = await phone.newPage(); await m.goto(planUrl, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
     expect(await overflowX(m) <= 1, 'the plan scrolls sideways on a phone');
     const review = m.getByTestId('plan-review');
-    if (await review.count()) { await review.tap(); await m.getByTestId('plan-export-bar').waitFor({ timeout: 5000 }); } // 한 번 살펴보면 바의 동작이 내보내기로 바뀐다
-    const bar = m.getByTestId('plan-export-bar');
+    if (await review.isVisible()) { await review.tap(); await m.getByTestId('plan-export-bar').waitFor({ timeout: 5000 }); } // 한 번 살펴보면 바의 동작이 내보내기로 바뀐다
+    // 판매자 비교 결과가 있으면 아래 고정 바는 3가지 비교의 "BrickLink에서 구매 준비"(같은 서랍을 연다)가 맡는다
+    const bar = m.getByTestId(await m.getByTestId('sp-prepare-bar').count() ? 'sp-prepare-bar' : 'plan-export-bar');
     const bb = await bar.boundingBox(); expect(bb && bb.height >= 44, `the bar button is ${bb?.height}px tall`);
     await shot(m, 'phone-closed');
     await bar.tap();

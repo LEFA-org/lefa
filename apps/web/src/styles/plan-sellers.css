@@ -1,0 +1,186 @@
+/* 구매 계획 3종 (S5): 구매 계획 맨 위 비교 + 판매자별 표, 작품 Parts 탭 요약 카드. 시안 v2 그대로 — 중립색 + 브랜드색 하나(선택한 카드 · 추천),
+ * 의미색은 못 채운 부품 경고 하나. 실제/추정은 색 없이 윤곽선(실선 · 점선) + 아이콘 + 글자. 값은 Ultima 토큰만 쓴다 */
+.lf-ps { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-bottom: 40px; }
+:lang(ko) .lf-ps, :lang(ko) .lf-spc { word-break: keep-all; }
+.lf-ps, .lf-ps * { min-width: 0; }
+.lf-ps[data-loading] .lf-ps__plans, .lf-ps[data-loading] .lf-ps__grid { opacity: .6; }
+.lf-ps__head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.lf-ps__ht { display: flex; flex-direction: column; gap: 4px; }
+.lf-ps__ht h2, .lf-ps__t h2, .lf-spc__ht h2 { font-size: 20px; line-height: 28px; margin: 0; }
+.lf-ps__cap { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__dest { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-ps__dest svg { flex: none; }
+.lf-ps__dest select { min-height: 44px; }
+
+/* 진행 줄 */
+.lf-ps__prog { display: flex; flex-direction: column; gap: 8px; }
+.lf-ps__prog .ult-progress__track { height: 4px; }
+.lf-ps__prog-t { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 14px; line-height: 20px; }
+.lf-ps__prog-t b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* 카드 3장 */
+.lf-ps__plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lf-ps__plan { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); cursor: pointer; }
+.lf-ps__plan:hover:not([data-selected]):not(.lf-ps__plan--skel) { background: var(--color-bg-surface-2); }
+.lf-ps__plan[data-selected] { border-color: var(--color-brand-fg); box-shadow: 0 0 0 1px var(--color-brand-fg); }
+.lf-ps__plan:has(.lf-ps__radio:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-ps__plan--skel { cursor: progress; }
+.lf-ps__radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.lf-ps__radio:disabled { cursor: progress; }
+.lf-ps__ph { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.lf-ps__ph .ult-tag { margin-left: auto; }
+.lf-ps__name { font-size: 16px; line-height: 24px; font-weight: 600; }
+.lf-ps__dot { position: relative; flex: none; width: 16px; height: 16px; border-radius: 9999px; border: 1px solid var(--color-border-strong); background: var(--color-bg-field); }
+.lf-ps__plan[data-selected] .lf-ps__dot { border-color: var(--color-brand-fg); background: var(--color-brand-fg); }
+.lf-ps__plan[data-selected] .lf-ps__dot::after { content: ""; position: absolute; inset: 4px; border-radius: inherit; background: var(--color-bg-surface-1); }
+.lf-ps__why { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__amt { display: flex; align-items: baseline; min-height: 34px; margin-top: 4px; }
+.lf-ps__total { font-size: 28px; line-height: 34px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.lf-ps__impact { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-height: 16px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__best, .lf-ps__delta, .lf-ps__pk { display: inline-flex; align-items: center; gap: 4px; }
+.lf-ps__best { color: var(--color-text-primary); font-weight: 600; }
+.lf-ps__impact svg { flex: none; }
+.lf-ps__rows { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; }
+.lf-ps__r { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.lf-ps__basis { margin: 4px 0 0; border-top: 1px solid var(--color-border-subtle); }
+.lf-ps__basis .ult-accordion__trigger { min-height: 44px; }
+.lf-ps__basis .ult-accordion__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.lf-ps__bsum { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); }
+.lf-ps__bn { margin: 0 0 8px; }
+.lf-ps__bn:last-child { margin-bottom: 0; }
+.lf-ps__same { color: var(--color-text-primary); font-weight: 500; }
+.lf-ps__unk { flex: 1 1 100%; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__lab { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.lf-ps__r dt { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-ps__r dd { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lf-ps__fill { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__skel { display: block; max-width: 100%; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-ps__note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__note svg { flex: none; }
+
+/* 실제 / 추정 — 색 없이 윤곽선 · 아이콘 · 글자 */
+/* 실제 · 추정 칩: Tag는 안쪽을 <span.ult-tag__label>로 한 겹 감싸서 그 안의 아이콘과 글자는 flex가 아니었다 — 그래서 gap이 안 먹고 아이콘이 글자 기준선에 붙었다. 안쪽 span을 flex로 */
+.ult-tag.lf-ps__chip { --_bg: transparent; --_fg: var(--color-text-secondary); box-sizing: border-box; height: 22px; padding: 0 8px; border: 1px solid var(--color-border-default); white-space: nowrap; flex: none; vertical-align: middle; }
+.ult-tag.lf-ps__chip .ult-tag__label { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
+.ult-tag.lf-ps__chip svg { flex: none; width: 14px; height: 14px; }
+.ult-tag.lf-ps__chip[data-k="actual"] { --_fg: var(--color-text-primary); border-color: var(--color-border-strong); }
+.ult-tag.lf-ps__chip[data-k="noquote"] { border-style: dashed; border-color: var(--color-border-strong); }
+
+/* 중립 안내 상자 (세금 미포함 · 꺼짐 · 한도 · 실패) */
+.lf-ps__callout { display: flex; align-items: flex-start; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--color-bg-surface-3); }
+.lf-ps__callout > svg { flex: none; margin-top: 2px; color: var(--color-icon-secondary); }
+.lf-ps__callout > div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 20px; }
+.lf-ps__callout b { font-weight: 600; }
+.lf-ps__callout span { color: var(--color-text-secondary); }
+.lf-ps__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.lf-ps .ult-alert__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.lf-ps .ult-button, .lf-spc .ult-button { min-height: 44px; }
+
+/* 아래: 판매자별 표 + 요약 */
+.lf-ps__grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
+.lf-ps__main { display: flex; flex-direction: column; gap: 16px; }
+.lf-ps__t { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+.lf-ps__sellers { display: flex; flex-direction: column; gap: 16px; }
+.lf-ps__sum { position: sticky; top: 88px; display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
+.lf-ps__big { font-size: 32px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.lf-ps__sum .ult-button { width: 100%; justify-content: center; }
+.lf-ps__seller { border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-ps__sh { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px 16px; border-radius: 12px 12px 0 0; background: var(--color-bg-surface-3); }
+.lf-ps__sid { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; }
+.lf-ps__sid b, .lf-ps__sid h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.lf-ps__sid h3:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: 4px; }
+.lf-ps__money { display: flex; gap: 24px; margin: 0; }
+.lf-ps__money > div { display: flex; flex-direction: column; gap: 2px; position: relative; }
+.lf-ps__money dt { min-height: 22px; display: flex; align-items: center; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__money dd { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lf-ps__sact { display: flex; gap: 4px; }
+.lf-ps__rows-list { list-style: none; margin: 0; padding: 0; }
+.lf-ps__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px 96px 112px 44px; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 56px; border-top: 1px solid var(--color-border-subtle); }
+.lf-ps__rows-list > .lf-ps__row:first-child { border-top: 0; }
+.lf-ps__thumb { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
+.lf-ps__pn { display: flex; flex-direction: column; }
+.lf-ps__pn b { font-weight: 500; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.lf-ps__q, .lf-ps__e, .lf-ps__s { text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; line-height: 20px; }
+.lf-ps__s { font-weight: 600; }
+.lf-ps__lot { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: var(--color-icon-secondary); }
+a.lf-ps__lot:hover { background: var(--color-state-hover); }
+.lf-ps__showmore { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 0 0 12px 12px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.lf-ps__showmore:hover { background: var(--color-state-hover); }
+.lf-ps__showmore:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.lf-ps__showmore[aria-expanded="true"] svg { transform: rotate(180deg); }
+.lf-ps__seller--none .lf-ps__sh { background: var(--color-feedback-warning-bg); }
+.lf-ps__row--none { grid-template-columns: 40px minmax(0, 1fr) auto; padding-right: 16px; }
+.lf-ps__short { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.lf-ps__bar { display: none; }
+.lf-ps__old { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 16px; }
+.lf-ps__old h2 { margin: 0; font-size: 20px; line-height: 28px; }
+.lf-pl[data-sellers] .lf-pl__bar { display: none; }
+
+@media (max-width: 1100px) {
+  .lf-ps__grid { grid-template-columns: minmax(0, 1fr); }
+  .lf-ps__sum { position: static; }
+}
+
+/* 폰: 선택한 카드만 펼치고, 합계와 주 버튼은 아래 고정 바 */
+@media (max-width: 760px) {
+  .lf-ps { gap: 12px; }
+  .lf-ps__head { flex-direction: column; gap: 8px; }
+  .lf-ps__dest { width: 100%; }
+  .lf-ps__dest > :last-child { flex: 1; }
+  .lf-ps__plans { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lf-ps__plan[data-plan="balanced"] { order: -1; }
+  .lf-ps__plan { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; gap: 4px 12px; padding: 12px 16px; }
+  .lf-ps__ph { grid-column: 1; grid-row: 1; }
+  .lf-ps__ph .ult-tag { margin-left: 4px; }
+  .lf-ps__amt { grid-column: 2; grid-row: 1; margin: 0; min-height: 0; justify-content: flex-end; }
+  .lf-ps__total { font-size: 20px; line-height: 28px; }
+  .lf-ps__why { grid-column: 1 / -1; grid-row: 2; }
+  .lf-ps__impact { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
+  .lf-ps__rows, .lf-ps__fill { grid-column: 1 / -1; margin-top: 8px; }
+  .lf-ps__plan:not([data-selected]) .lf-ps__rows, .lf-ps__plan:not([data-selected]) .lf-ps__why, .lf-ps__plan:not([data-selected]) .lf-ps__same, .lf-ps__plan:not([data-selected]) .lf-ps__fill { display: none; }
+  .lf-ps__plan--skel .lf-ps__skel { grid-column: 1 / -1; }
+  .lf-ps__plan--skel:not([data-plan="balanced"]) .lf-ps__skel, .lf-ps__plan--skel:not([data-plan="balanced"]) .lf-ps__why { display: none; }
+  .lf-ps__grid { gap: 16px; }
+  .lf-ps__sum { display: none; }
+  .lf-ps__sh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lf-ps__sact { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lf-ps__sact .ult-button { min-height: 48px; justify-content: center; width: 100%; }
+    .lf-ps__row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "th pn s" "th qe lot"; row-gap: 2px; padding: 12px 8px 12px 12px; }
+  .lf-ps__thumb { grid-area: th; align-self: start; }
+  .lf-ps__pn { grid-area: pn; }
+  .lf-ps__s { grid-area: s; }
+  .lf-ps__q { grid-area: qe; text-align: left; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+  .lf-ps__e { display: none; }
+  .lf-ps__lot { grid-area: lot; justify-self: end; margin: -8px 0; }
+  .lf-ps__row--none { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: none; }
+  .lf-ps__row--none .lf-ps__short { grid-column: 2; }
+  /* 아래 고정 바에 가리지 않게: 키보드 · 링크로 스크롤해 오는 칸은 바 위에 선다 */
+  html:has(.lf-ps__bar) { scroll-padding-bottom: 96px; }
+  .lf-ps__bar { position: fixed; z-index: 700; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
+  .lf-ps__barn { display: flex; flex-direction: column; min-width: 0; }
+  .lf-ps__barn b { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lf-ps__bar .ult-button { min-height: 48px; flex: none; }
+}
+
+/* 작품 Parts 탭 요약 카드 */
+.lf-spc { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+.lf-spc__head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.lf-spc__ht { display: flex; flex-direction: column; gap: 4px; }
+.lf-spc__tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.lf-spc__tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 20px; border-left: 1px solid var(--color-border-subtle); }
+.lf-spc__tile:first-child { padding-left: 0; border-left: 0; }
+.lf-spc__th { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 24px; }
+.lf-spc__th b { font-size: 16px; line-height: 24px; font-weight: 600; }
+.lf-spc__tt { font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; margin: 2px 0; }
+.lf-spc__ts { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-spc__ts svg { flex: none; }
+.lf-spc .lf-ps__note { align-items: flex-start; }
+.lf-spc .lf-ps__note svg { margin-top: 1px; }
+@media (max-width: 760px) {
+  .lf-spc { padding: 16px; }
+  .lf-spc__tiles { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .lf-spc__tile { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--color-border-subtle); }
+  .lf-spc__tile:first-child { padding-top: 0; border-top: 0; }
+  .lf-spc__head .ult-button, .lf-spc__head > a { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .lf-ps *, .lf-spc * { transition-duration: 0ms !important; } }

@@ -6,7 +6,8 @@ import { fewestFileHref, planFileHref, showRareFile, type FewestChoice } from '@
 import '@/styles/parts-fewest.css';
 
 // "BrickLink에서 구매 준비" (D38 S4 · PRD S4): 구매 계획의 주 버튼 "구매 목록 내보내기"가 여는 오른쪽 서랍(폰은 아래에서 올라오는 시트).
-// 레파는 판매자 수와 합계를 계산하지 않는다. BrickLink Wanted List(XML)를 넘기고, 상점 선택과 배송비 확인은 BrickLink에서 한다.
+// 이 서랍은 판매자 수와 합계를 계산하지 않는다. BrickLink Wanted List(XML)를 넘기고, 상점 선택과 배송비 확인은 BrickLink에서 한다.
+// (구매 계획 화면의 3가지 비교(플래그 SELLER_PLANS)는 판매자 조회로 합계를 계산해 따로 보여 준다 — 서랍의 파일은 그대로이고, LEFA는 사거나 팔지 않는다.)
 // 파일은 내보내기 경로가 만든다 — 구매 계획이 원본(/api/wanted/:id/plan.xml?which=all|rare|rest), "작품 전체"만 작품 부품 목록(/api/projects/:id/missing?what=all).
 // 부품 번호 · 색 · 수량(· 새것/중고)만 들어가고 가격 칸은 없다.
 // 고르는 것: 내 구매 목록(기본, 내 부품을 뺀 수량) · 작품 전체 · 구하기 어려운 부품 먼저(내 구매 목록을 두 파일로).
@@ -33,7 +34,7 @@ type Summary = { file: Count; excluded: { part: string; colour: string; qty: num
 export type PrepSource =
   | { kind: 'plan'; listId: string; /** 작품 전체 파일은 이어진 작품의 부품 목록에서 받는다 (없으면 그 선택은 숨긴다) */ projectId: string | null; revisionId: string | null; expect: { kinds: number; pieces: number } }
   | { kind: 'project'; projectId: string; revisionId: string };
-type Props = { source: PrepSource; /** 계획이 내 부품을 뺀 것인가 (내 부품 사용을 끄거나 재고를 못 읽었으면 아니다 — 그때 "내 구매 목록"은 작품 전체 수량이다) */ ownApplied?: boolean; /** 내 재고를 못 읽었다: 계획이 이미 내 부품을 뺐을 수 있어 작품 전체 파일만 받을 수 있다 */ wholeOnly?: boolean; rare: number; unconfirmed: number; unconfirmedPieces?: number; initialChoice?: FewestChoice; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> };
+type Props = { source: PrepSource; /** 계획이 내 부품을 뺀 것인가 (내 부품 사용을 끄거나 재고를 못 읽었으면 아니다 — 그때 "내 구매 목록"은 작품 전체 수량이다) */ ownApplied?: boolean; /** 내 재고를 못 읽었다: 계획이 이미 내 부품을 뺐을 수 있어 작품 전체 파일만 받을 수 있다 */ wholeOnly?: boolean; rare: number; unconfirmed: number; unconfirmedPieces?: number; /** 구매 계획에 판매자 3가지 비교가 있다 (안내 문구가 "계산하지 못한다" 대신 "위에서 비교했다"로 바뀐다) */ sellerCompare?: boolean; /** 확인할 줄을 보러 가기 (서랍을 닫고 구매 계획의 "확인할 부품" 줄로). 판매자 비교가 있을 때 옛 하단 바의 "확인할 N종 보기" 자리를 잇는다 */ onReview?: () => void; initialChoice?: FewestChoice; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> };
 
 const whichOf = (c: FewestChoice, part?: 'rare' | 'rest') => (c === 'rare' ? (part === 'rest' ? 'rest' : 'rare') : 'all');
 function hrefFor(src: PrepSource, c: FewestChoice, part: 'rare' | 'rest' | undefined, o: { checkedOnly?: boolean; summary?: boolean }) {
@@ -43,7 +44,7 @@ function hrefFor(src: PrepSource, c: FewestChoice, part: 'rare' | 'rest' | undef
   return fewestFileHref(src.projectId, src.revisionId, c === 'rare' ? (part === 'rest' ? 'needcommon' : 'needrare') : 'need', o);
 }
 
-export function BuyPrepDrawer({ source, ownApplied = true, wholeOnly = false, rare, unconfirmed, unconfirmedPieces, initialChoice, onClose, returnTo }: Props) {
+export function BuyPrepDrawer({ source, ownApplied = true, wholeOnly = false, rare, unconfirmed, unconfirmedPieces, sellerCompare = false, onReview, initialChoice, onClose, returnTo }: Props) {
   const t = useT(); const sheet = useSheet();
   // 내 부품을 빼지 않은 계획이면 "내 구매 목록"은 작품 전체와 같은 수량이다: 작품 전체가 있으면 그쪽만 보이고 기본이 된다
   const hideNeed = (!ownApplied || wholeOnly) && !!source.projectId;
@@ -125,6 +126,12 @@ export function BuyPrepDrawer({ source, ownApplied = true, wholeOnly = false, ra
           <IconButton ref={closeBtn} variant="ghost" size="md" aria-label={t('Close')} icon={<X size={20} />} onClick={onClose} data-testid="fewest-close" />
         </header>
         <div className="lf-fs__body">
+          {sellerCompare && unconfirmed > 0 && onReview && (
+            <p className="lf-fs__review" data-testid="fewest-review">
+              <span>{t('{kinds} need a check before you buy.', { kinds: t.plural(unconfirmed, 'kind') })}</span>
+              <button type="button" className="ult-button" data-variant="secondary" data-size="md" onClick={() => { onClose(); setTimeout(onReview, 0); }} data-testid="fewest-review-go"><span className="ult-button__label">{t('See the lines to check')}</span></button>
+            </p>
+          )}
           <fieldset className="lf-fs__choices">
             <legend>{t('What to put in the file')}</legend>
             {cards.map(({ v, label, sub, count, off, def }) => (
@@ -183,7 +190,7 @@ export function BuyPrepDrawer({ source, ownApplied = true, wholeOnly = false, ra
           </div>
           <details className="lf-fs__how">
             <summary>{t('How to use the file on BrickLink')}<ChevronDown size={16} aria-hidden /></summary>
-            <p className="lf-fs__intro">{t('Lefa can’t get sellers’ details from BrickLink, so it can’t work out the number of shops for you. BrickLink’s Wanted List can gather an order into a few shops, though.')}</p>
+            <p className="lf-fs__intro">{sellerCompare ? t('Lefa compared sellers for you in the purchase plan. The file only lists parts, colours and quantities, so you choose shops and check shipping on BrickLink.') : t('Lefa can’t get sellers’ details from BrickLink, so it can’t work out the number of shops for you. BrickLink’s Wanted List can gather an order into a few shops, though.')}</p>
             <ol className="lf-fs__steps">{steps.map((s, i) => <li key={i}><span className="lf-fs__n" aria-hidden>{i + 1}</span><span>{s}</span></li>)}</ol>
             <p className="lf-fs__note">{t('The file has part numbers, colours and quantities only.')}</p>
           </details>

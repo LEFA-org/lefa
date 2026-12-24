@@ -12,6 +12,8 @@ import { buildThis, inventoryPieces } from '@api/lib/queries/parts';
 import { partImageMap } from '@api/lib/parts/part-images';
 import { buildReady, type BuildReady } from '@api/lib/parts/ready';
 import { savingsTeaser } from '@api/lib/parts/savings-teaser';
+import { sellerPlansTeaser } from '@api/lib/parts/seller-plans-teaser';
+import type { SellerPlansSummary } from '@api/lib/parts/seller-plans-view.logic';
 import type { SavingsTeaser } from '@api/lib/parts/savings-teaser.logic';
 import { postsForProject } from '@api/lib/queries/posts';
 import { bom, modelSize, postPinCounts, projectById, projectDiscussion, projectPinCount } from '@api/lib/queries/project';
@@ -73,15 +75,15 @@ export async function load({ params, sp }: LoadArgs) {
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
   // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다
   const comments = tab === 'overview' && !has3d ? await threads(viewerId, 'project', p.id) : null;
-  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number; colour: ColourIssue | null }>; ready: BuildReady | null; savings: SavingsTeaser | null } | null = null;
+  let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number; colour: ColourIssue | null }>; ready: BuildReady | null; savings: SavingsTeaser | null; sellerPlans?: SellerPlansSummary | null } | null = null;
   if (tab === 'parts' && parts && sel) {
     const [result, pieces] = viewerId ? await Promise.all([buildThis(viewerId, sel.id), inventoryPieces(viewerId)]) : [null, 0];
     const status = result && pieces > 0 ? Object.fromEntries([...result.rows].map(([k, r]) => [k, { status: r.status, have: r.have, missing: r.missing, colour: r.colour }])) : undefined;
     // Build Ready 요약 (캐시된 시세만)과 내 구매 계획의 절약 제안 요약(계획이 없으면 null)은 서로 기다리지 않는다
-    const [ready, savings] = viewerId && result
-      ? await Promise.all([buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length >= MIN_STEPS ? parts.steps.length : 0 }), savingsTeaser(viewerId, p.id, sel.id)])
-      : [null, null];
-    partsTab = { result, pieces, status, ready, savings };
+    const [ready, savings, sellerPlans] = viewerId && result
+      ? await Promise.all([buildReady(viewerId, result, { pdf: !!instructions, steps: parts.steps.length >= MIN_STEPS ? parts.steps.length : 0 }), savingsTeaser(viewerId, p.id, sel.id), sellerPlansTeaser(viewerId, p.id, sel.id)])
+      : [null, null, null];
+    partsTab = { result, pieces, status, ready, savings, ...(sellerPlans ? { sellerPlans } : {}) }; // 판매자 인지 계획 요약은 플래그가 켜져 있고 결과가 있을 때만 키가 생긴다 (꺼짐 = 예전 응답 그대로)
   }
   // 색을 정해야 하는 줄과 내가 고른 색 (09-06) — 로그인했을 때만
   const colour = tab === 'parts' && parts && sel ? await colourPanel(viewerId, sel.id, parts.lines) : null;

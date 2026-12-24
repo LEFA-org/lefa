@@ -1,5 +1,5 @@
 import { PackageCheck, RefreshCw } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { startPlan } from '@/actions/plans';
 import { Crumbs } from '@/components/commerce/Bits';
@@ -16,6 +16,9 @@ import { BuyPrepDrawer } from '@/components/parts/FewestSellers';
 import { PlanBar, PlanSummary, PlanTable } from '@/components/parts/plan/PlanScreen';
 import { SavingsSection, useSavingsActions } from '@/components/parts/plan/Savings';
 import { SavingsCheck } from '@/components/parts/plan/SavingsCheck';
+import { SellerPlansBlock } from '@/components/parts/plan/SellerPlans';
+import { hasResult, isBusy } from '@/components/parts/plan/sellers.logic';
+import { SELLER_PLANS_VIEW } from '@/components/parts/plan/sellers-config';
 import type { Proposal } from '@api/lib/parts/savings';
 import { planMoney, stamp } from '@/components/plan/format';
 import { useT } from '@/lib/i18n';
@@ -47,11 +50,20 @@ export default function WantedPlan() {
     const r = await startPlan(d.list.id, next, currency).finally(() => setStarting(false));
     if (r?.error) toast({ title: r.error, tone: 'danger' }); else router.refresh();
   };
+  // 계획이 막 끝난 순간에는 판매자 작업이 아직 줄에 서기 전일 수 있다(상태 off) — 잠깐만 다시 읽어 진행 줄로 이어 준다
+  const sellerState = d.sellerPlans?.state; const [offTries, setOffTries] = useState(0);
+  useEffect(() => { setOffTries(0); }, [p?.id]);
+  useEffect(() => {
+    if (sellerState !== 'off' || offTries >= SELLER_PLANS_VIEW.offRetries) return;
+    const timer = setTimeout(() => { setOffTries((n) => n + 1); router.refresh(); }, SELLER_PLANS_VIEW.pollMs);
+    return () => clearTimeout(timer);
+  }, [sellerState, offTries, router]);
   const crumbs: [string, string?][] = [[t('Library'), '/library'], [t('Wanted lists'), '/library?tab=wanted'], [d.list.name, `/library/wanted/${d.list.id}`], [t('Plan purchase')]];
   const ready = p?.status === 'ready' && p.plan;
   return (
     <main className="lf-page lf-bp">
       <RefreshWhile active={busy} ms={1500} />
+      <RefreshWhile active={!busy && !!d.sellerPlans && isBusy(d.sellerPlans.state)} ms={SELLER_PLANS_VIEW.pollMs} />
       <Crumbs items={crumbs} />
       <div className="lf-pl__head">
         <div className="lf-stack" style={{ gap: 6 }}>
@@ -176,8 +188,14 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
   const title = mode === 'whole' ? t('Whole-work parts · {kinds}', { kinds: t.plural(rows.length, 'kind') }) : t('Parts to buy · {kinds}', { kinds: t.plural(rows.length, 'kind') });
   const lead = mode === 'whole' ? t('Quantities are for the whole work.') : t('Quantities are what you still need after your own parts.');
   const needKinds = useMemo(() => rowsOf(plan).length, [plan]); // 내 구매 목록 파일의 품목 수와 견줄 값 (표와 같은 키)
+  const sp = d.sellerPlans ?? null; const spReady = !!sp && hasResult(sp);
   return (
-    <div className="lf-pl" data-mode={mode}>
+    <>
+    {sp && <>
+      <SellerPlansBlock v={sp} plan={plan} currency={currency} onPrepare={(b) => { ret.current = b; setPrep(true); }} onAgain={onAgain} againBusy={busy} hasSubstitutes={!!d.summary && !stockFailed} />
+      <div className="lf-ps__old"><h2 className="lf-h2">{t('Parts price list')}</h2><p className="lf-caption">{t('The whole list at the lowest listed prices, without choosing sellers.')}</p></div>
+    </>}
+    <div className="lf-pl" data-mode={mode} data-sellers={spReady || undefined}>
       <div className="lf-pl__main">
         {mode === 'own' && tot.complete === false && tot.cost !== null && (() => {
           const have = rows.reduce((n, r) => n + (r.unit !== null ? r.qty - r.short - r.unconfirmed : 0), 0);
@@ -229,8 +247,9 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
       <PlanSummary plan={plan} mode={mode} stockFailed={stockFailed} currency={currency} breakdown={d.breakdown} useMyParts={prefs.useMyParts} busy={busy}
         combined={showSavings && sv?.combined ? { n: sv.combined.count, saving: sv.combined.saving } : null} onToggle={onOwn} onExport={(b) => { ret.current = b; setPrep(true); }} onRetry={() => router.refresh()} unresolved={unresolved.length} onReview={review} canWhole={!!d.list.projectId} />
       <PlanBar amount={amount} currency={currency} unresolved={unresolved.length} reviewed={reviewed} onReview={review} onExport={(b) => { ret.current = b; setPrep(true); }} mode={mode} failed={stockFailed} onRetry={() => router.refresh()} />
-      {prep && d.prep && <BuyPrepDrawer ownApplied={mode !== 'whole'} wholeOnly={stockFailed} source={{ kind: 'plan', listId: d.list.id, projectId: d.list.projectId, revisionId: d.list.revisionId, expect: { kinds: needKinds, pieces: tot.buyPieces } }} rare={d.prep.rare} unconfirmed={d.prep.unconfirmed} unconfirmedPieces={d.prep.unconfirmedPieces} initialChoice={stockFailed ? 'all' : 'need'} onClose={() => setPrep(false)} returnTo={ret} />}
+      {prep && d.prep && <BuyPrepDrawer sellerCompare={!!d.sellerPlans && hasResult(d.sellerPlans)} ownApplied={mode !== 'whole'} wholeOnly={stockFailed} source={{ kind: 'plan', listId: d.list.id, projectId: d.list.projectId, revisionId: d.list.revisionId, expect: { kinds: needKinds, pieces: tot.buyPieces } }} rare={d.prep.rare} unconfirmed={d.prep.unconfirmed} unconfirmedPieces={d.prep.unconfirmedPieces} onReview={unresolved.length ? review : undefined} initialChoice={stockFailed ? 'all' : 'need'} onClose={() => setPrep(false)} returnTo={ret} />}
     </div>
+    </>
   );
 }
 

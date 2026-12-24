@@ -3,6 +3,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { marketQuotes } from '@lefa/db';
 import { stockLots, type SellerLot } from '../bricklink';
+import { fakeSellerLots } from './seller-plans-fake';
 import { db } from '../db';
 import { cachedMarket, convertQuote, fakeMarket, fetchMarket, fxRates, takeCall, unCall, type Currency, type Source } from './market';
 import type { Cond } from './optimize';
@@ -50,11 +51,12 @@ function fakeLots(itemId: string, blColor: number, cond: Cond, currency: Currenc
 }
 
 /** 가장 싼 판매자 몇 곳. null = 파는 곳 없음, 던지면 판매자 정보를 못 읽은 것 (실제 API에는 이 경로가 없다) */
-export function partSellers(source: Source, currency: Currency, itemId: string, blColor: number, cond: Cond, shipTo: string | null): Promise<{ total: number; lots: SellerLot[] } | null> {
-  if (source === 'fake') return Promise.resolve(fakeLots(itemId, blColor, cond, currency, shipTo));
-  const key = `${itemId}:${blColor}:${cond}:${currency}:${shipTo ?? ''}`; const hit = lotsCache.get(key);
+export function partSellers(source: Source, currency: Currency, itemId: string, blColor: number, cond: Cond, shipTo: string | null, limit = LOTS_SHOWN): Promise<{ total: number; lots: SellerLot[] } | null> {
+  // limit이 기본(5)보다 크면 판매자 인지 구매 계획이 K개를 묻는 것 — 가짜 소스도 판매자 11곳으로 답한다 (기본 호출자는 그대로)
+  if (source === 'fake') return Promise.resolve(limit > LOTS_SHOWN ? fakeSellerLots(itemId, blColor, cond, currency, limit) : fakeLots(itemId, blColor, cond, currency, shipTo));
+  const key = `${itemId}:${blColor}:${cond}:${currency}:${shipTo ?? ''}${limit === LOTS_SHOWN ? '' : `:${limit}`}`; const hit = lotsCache.get(key);
   if (hit && Date.now() - hit.at < LOTS_TTL_MS) return hit.value;
-  const value = (async () => { if (!(await takeCall(source))) throw new BudgetUsedUp(); try { return await stockLots(itemId, blColor, cond, currency, shipTo, LOTS_SHOWN); } catch (e) { await unCall(source).catch(() => {}); throw e; } })(); // 못 읽었으면 오늘 호출 셈에서 거둔다 (망가진 상대가 예산을 태우지 않게)
+  const value = (async () => { if (!(await takeCall(source))) throw new BudgetUsedUp(); try { return await stockLots(itemId, blColor, cond, currency, shipTo, limit); } catch (e) { await unCall(source).catch(() => {}); throw e; } })(); // 못 읽었으면 오늘 호출 셈에서 거둔다 (망가진 상대가 예산을 태우지 않게)
   lotsCache.set(key, { at: Date.now(), value });
   if (lotsCache.size > LOTS_MAX) lotsCache.delete(lotsCache.keys().next().value!);
   value.catch(() => { if (lotsCache.get(key)?.value === value) lotsCache.delete(key); }); // 실패는 다음에 다시 묻는다
