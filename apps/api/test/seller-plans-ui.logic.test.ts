@@ -22,7 +22,7 @@ const plan = { lines: [
 ] } as never;
 
 describe('3종 카드', () => {
-  it('화면 순서는 최저가 · 균형 · 판매자 최소 (계약 순서와 다르다)', () => {
+  it('화면 순서는 부품값 최저 · 균형 · 판매자 최소 (계약 순서와 다르다)', () => {
     expect(cardsOf(view()).map((c) => c.id)).toEqual(['cheapest', 'balanced', 'fewest']);
   });
   it('비교 문구: 가장 싼 카드는 "가장 낮다", 나머지는 추천과의 차이', () => {

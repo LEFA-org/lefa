@@ -16,9 +16,9 @@ import '@/styles/plan-sellers.css';
 // 금액은 API가 계산한 카드 값 그대로 보인다 (여기서 다시 계산하지 않는다). 실제 · 추정 표시는 색이 아니라 윤곽선(실선 · 점선) + 아이콘 + 글자다.
 // LEFA는 사지 않는다 — 여기서도 BrickLink로 넘기는 일(Wanted List 파일 · 매장 링크 · 목록 복사)만 한다.
 
-const NAMES: Record<PlanId, string> = { cheapest: 'Lowest price', balanced: 'Balanced', fewest: 'Fewest sellers' };
+const NAMES: Record<PlanId, string> = { cheapest: 'Lowest parts price', balanced: 'Balanced', fewest: 'Fewest sellers' };
 export const planName = (t: T, id: PlanId) => t.ctx(NAMES[id], 'seller plan');
-const planWhy = (t: T, id: PlanId) => (id === 'cheapest' ? t('Lowest parts price. Uses many sellers.') : id === 'balanced' ? t('Aims for the lowest total with shipping and fees.') : t('Fewest parcels. Larger parcels may add tax.'));
+const planWhy = (t: T, id: PlanId) => (id === 'cheapest' ? t('Cheapest on parts alone. Shipping may cost more.') : id === 'balanced' ? t('Aims for the lowest total with shipping and fees.') : t('Fewest parcels. Larger parcels may add tax.'));
 
 /** 나라 이름: 한국 · 미국은 화면 언어의 짧은 이름, 그 밖은 브라우저가 아는 나라 이름 */
 export function countryName(t: T, code: string): string {
@@ -30,6 +30,7 @@ export function countryName(t: T, code: string): string {
 
 /** 배송지 한 줄 세금 안내 (추정이거나 미포함일 때) */
 export function taxNoteText(t: T, dest: string | null, note: SellerPlanCard['taxNote']): string | null {
+  if (note === 'estimated_origin') return t('Tax is an estimate. It assumes each part was made in the seller’s country, so it can be off. Check it at checkout.');
   if (note === 'estimated') {
     if (dest === SELLER_PLANS_VIEW.kr) return t('Korea: no duty when one parcel is {amount} or less (estimate)', { amount: `$${SELLER_PLANS_VIEW.krDutyFreeUsd}` });
     if (dest === SELLER_PLANS_VIEW.us) return t('United States: tax is estimated from the destination rules. Check it at checkout.');
@@ -42,22 +43,13 @@ type ChipKind = 'actual' | 'estimate' | 'noquote';
 /** 실제 / 추정 표시: 실선 + 체크 = 실제 · 실선 + 계산기 = 추정 · 점선 + 물음표 = 견적이 없어 추정. 색은 쓰지 않는다 */
 function Chip({ kind, label }: { kind: ChipKind; label: string }) {
   const Icon = kind === 'actual' ? Check : kind === 'estimate' ? Calculator : CircleHelp;
-  return <Tag dot={false} className="lf-ps__chip" data-k={kind} data-testid={`sp-chip-${kind}`}><Icon size={12} aria-hidden />{label}</Tag>;
+  return <Tag dot={false} className="lf-ps__chip" data-k={kind} data-testid={`sp-chip-${kind}`}><Icon size={14} strokeWidth={2} aria-hidden />{label}</Tag>;
 }
 
-/** 판매자 칸의 배송비 표시: 누르면 어떤 값인지 한 줄로 설명한다 (누를 수 있는 칸은 44px) */
-function ShipChip({ basis }: { basis: 'actual' | 'estimated' }) {
-  const t = useT(); const [open, setOpen] = useState(false); const id = useId();
-  const actual = basis === 'actual';
-  const label = actual ? t.ctx('Actual', 'seller plan') : t.ctx('Estimate', 'seller plan');
-  return (
-    <span className="lf-ps__tipwrap">
-      <button type="button" className="lf-ps__info" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`${t.ctx('Shipping', 'seller plan')}: ${label}`} onClick={() => setOpen(!open)} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }} data-testid="sp-ship-chip">
-        <Chip kind={actual ? 'actual' : 'noquote'} label={label} />
-      </button>
-      {open && <span id={id} role="note" className="lf-ps__tip" data-testid="sp-ship-tip">{actual ? t('Shipping quoted by the seller.') : t('The seller gave no quote, so LEFA estimated the shipping.')}</span>}
-    </span>
-  );
+/** 배송비 이름 옆 표시: 이름 칸(dt)에 두어 금액 숫자와 겹치지 않는다. 뜻은 카드 아래 한 줄 설명(sp-ship-legend)에 항상 보인다 */
+function ShipLabel({ basis }: { basis: 'actual' | 'estimated' }) {
+  const t = useT(); const actual = basis === 'actual';
+  return <span className="lf-ps__lab">{t.ctx('Shipping', 'seller plan')}<Chip kind={actual ? 'actual' : 'noquote'} label={actual ? t.ctx('Actual', 'seller plan') : t.ctx('Estimate', 'seller plan')} /></span>;
 }
 
 type FmtProps = { fmt: (n: number) => string };
@@ -80,9 +72,9 @@ function PlanCardView({ card, cards, rec, selected, onSelect, fmt, ready, name, 
       </span>
       <dl className="lf-ps__rows">
         <div className="lf-ps__r"><dt>{t.ctx('Parts', 'seller plan')}</dt><dd data-testid="sp-card-parts">{fmt(b.parts)}</dd></div>
-        <div className="lf-ps__r"><dt>{t.ctx('Shipping', 'seller plan')}</dt><dd>{b.shipEstimated > 0 && <Chip kind="noquote" label={t.ctx('Estimate', 'seller plan')} />}{b.shipEstimated === 0 && <Chip kind="actual" label={t.ctx('Actual', 'seller plan')} />}<span data-testid="sp-card-ship">{fmt(b.ship)}</span></dd></div>
+        <div className="lf-ps__r"><dt><span className="lf-ps__lab">{t.ctx('Shipping', 'seller plan')}<Chip kind={b.shipEstimated > 0 ? 'noquote' : 'actual'} label={b.shipEstimated > 0 ? t.ctx('Estimate', 'seller plan') : t.ctx('Actual', 'seller plan')} /></span></dt><dd><span data-testid="sp-card-ship">{fmt(b.ship)}</span></dd></div>
         <div className="lf-ps__r"><dt>{t.ctx('Payment fee', 'seller plan')}</dt><dd>{fmt(b.fee)}</dd></div>
-        <div className="lf-ps__r"><dt>{t.ctx('Tax', 'seller plan')}</dt><dd>{b.tax === null ? <span data-testid="sp-card-tax-none">{t.ctx('Not included', 'seller plan')}</span> : <>{b.taxEstimated && <Chip kind="estimate" label={t.ctx('Estimate', 'seller plan')} />}<span>{fmt(b.tax)}</span></>}</dd></div>
+        <div className="lf-ps__r"><dt><span className="lf-ps__lab">{t.ctx('Tax', 'seller plan')}{b.tax !== null && b.taxEstimated && <Chip kind="estimate" label={t.ctx('Estimate', 'seller plan')} />}</span></dt><dd>{b.tax === null ? <span data-testid="sp-card-tax-none">{t.ctx('Not included', 'seller plan')}</span> : <span>{fmt(b.tax)}</span>}</dd></div>
       </dl>
       {fillNote && <span className="lf-ps__fill">{fillNote}</span>}
     </div>
@@ -148,7 +140,7 @@ function SellerSection({ row, index, fmt, unit }: { row: SellerPlanRow; index: R
         <div className="lf-ps__sid"><b>{row.seller}</b><span className="lf-caption">{row.country}</span><span className="lf-caption">{t.plural(kindsOf(row), 'part')}</span></div>
         <dl className="lf-ps__money">
           <div><dt>{t.ctx('Subtotal', 'seller plan')}</dt><dd data-testid="sp-seller-sub">{fmt(subtotalOf(row))}</dd></div>
-          <div><dt>{t.ctx('Shipping', 'seller plan')}</dt><dd><span data-testid="sp-seller-ship">{fmt(row.ship)}</span><ShipChip basis={row.shipBasis} /></dd></div>
+          <div><dt><ShipLabel basis={row.shipBasis} /></dt><dd><span data-testid="sp-seller-ship">{fmt(row.ship)}</span></dd></div>
         </dl>
         <div className="lf-ps__sact">
           {row.href
@@ -239,6 +231,7 @@ export function SellerPlansBlock({ v, plan, currency, onPrepare, onAgain, againB
         <div className="lf-ps__plans" role="radiogroup" aria-label={t('Compare 3 ways to buy')} data-testid="sp-cards">
           {cards.map((c) => <PlanCardView key={c.id} card={c} cards={cards} rec={v.recommended} selected={sel === c.id} onSelect={() => setSel(c.id)} fmt={fmt} ready name={planName(t, c.id)} why={planWhy(t, c.id)} tt={t} />)}
         </div>
+        <p className="lf-ps__note" data-testid="sp-ship-legend"><Info size={16} aria-hidden />{t('Shipping: Actual = quoted by the seller. Estimate = the seller does not publish a rate, so Lefa calculated it from a reference table.')}</p>
         {taxNote && <p className="lf-ps__note" data-testid="sp-tax-note"><Info size={16} aria-hidden />{taxNote}</p>}
         {card.taxNote === 'not_included' && <Callout testid="sp-tax-none" title={t('Tax is not included for this country.')}>{t('Shipping and fees are worked out per seller. Check import tax before you pay.')}</Callout>}
         {gap.length > 0 && (

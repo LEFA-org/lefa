@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const planSellers: Catalog = {
-  'Lowest price|seller plan': '最安値',
+  'Lowest parts price|seller plan': 'パーツ代が最安',
   'Balanced|seller plan': 'バランス',
   'Fewest sellers|seller plan': '販売者最少',
   'Another country|seller plan': 'ほかの国',
@@ -27,15 +27,15 @@ export const planSellers: Catalog = {
   'Amounts add shipping and payment fees, and tax where we can estimate it.': '送料と決済手数料を足した金額です。税金は推定できる国だけ足しています。',
   'Shipping destination': '配送先の国',
   'Recalculating for {country}…': '{country}向けに再計算しています…',
-  'Lowest parts price. Uses many sellers.': 'パーツ代がいちばん安い方法です。販売者は多くなります。',
+  'Cheapest on parts alone. Shipping may cost more.': 'パーツ代だけなら最安です。送料が高くなることがあります。',
   'Aims for the lowest total with shipping and fees.': '送料と手数料まで足した合計が低くなるように選びました。',
   'Fewest parcels. Larger parcels may add tax.': '荷物がいちばん少ない方法です。荷物が大きいと税金がかかることがあります。',
   'Includes {amount} added to reach seller minimum orders': '販売者の最低注文額に届くよう追加で買った金額({amount})を含みます',
   '{amount} more than Balanced': 'バランスより{amount}高い',
-  'Shipping quoted by the seller.': '販売者が示した送料です。',
-  'The seller gave no quote, so LEFA estimated the shipping.': '販売者から送料の見積もりがないため、LEFAが推定した値です。',
+  'Shipping: Actual = quoted by the seller. Estimate = the seller does not publish a rate, so Lefa calculated it from a reference table.': '送料の表示：実際は販売者が示した送料です。推定は販売者が料金を公開していないため、基準表から計算した値です。',
   'Korea: no duty when one parcel is {amount} or less (estimate)': '韓国: 荷物1個が{amount}以下なら関税はかかりません(推定)',
   'United States: tax is estimated from the destination rules. Check it at checkout.': 'アメリカ: 配送先の規則から税金を推定しています。支払いの前に必ず確認してください。',
+  'Tax is an estimate. It assumes each part was made in the seller’s country, so it can be off. Check it at checkout.': '税金は推定です。各パーツが販売者の国で作られたものとして計算しているため、実際と異なることがあります。決済時にご確認ください。',
   'Tax is an estimate. Check it at checkout.': '税金は推定値です。支払いの前に確認してください。',
   'Tax is not included for this country.': 'この国の税金は含めていません。',
   'Shipping and fees are worked out per seller. Check import tax before you pay.': '送料と手数料は販売者ごとに計算しています。支払いの前に輸入税を確認してください。',

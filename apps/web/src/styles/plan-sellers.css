@@ -42,6 +42,7 @@
 .lf-ps__impact svg { flex: none; }
 .lf-ps__rows { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; }
 .lf-ps__r { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.lf-ps__lab { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .lf-ps__r dt { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
 .lf-ps__r dd { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .lf-ps__fill { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
@@ -50,8 +51,10 @@
 .lf-ps__note svg { flex: none; }
 
 /* 실제 / 추정 — 색 없이 윤곽선 · 아이콘 · 글자 */
-.ult-tag.lf-ps__chip { --_bg: transparent; --_fg: var(--color-text-secondary); height: 22px; padding: 0 6px; gap: 4px; border: 1px solid var(--color-border-default); white-space: nowrap; }
-.ult-tag.lf-ps__chip svg { flex: none; }
+/* 실제 · 추정 칩: Tag는 안쪽을 <span.ult-tag__label>로 한 겹 감싸서 그 안의 아이콘과 글자는 flex가 아니었다 — 그래서 gap이 안 먹고 아이콘이 글자 기준선에 붙었다. 안쪽 span을 flex로 */
+.ult-tag.lf-ps__chip { --_bg: transparent; --_fg: var(--color-text-secondary); box-sizing: border-box; height: 22px; padding: 0 8px; border: 1px solid var(--color-border-default); white-space: nowrap; flex: none; vertical-align: middle; }
+.ult-tag.lf-ps__chip .ult-tag__label { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
+.ult-tag.lf-ps__chip svg { flex: none; width: 14px; height: 14px; }
 .ult-tag.lf-ps__chip[data-k="actual"] { --_fg: var(--color-text-primary); border-color: var(--color-border-strong); }
 .ult-tag.lf-ps__chip[data-k="noquote"] { border-style: dashed; border-color: var(--color-border-strong); }
 
@@ -80,13 +83,9 @@
 .lf-ps__sid h3:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: 4px; }
 .lf-ps__money { display: flex; gap: 24px; margin: 0; }
 .lf-ps__money > div { display: flex; flex-direction: column; gap: 2px; position: relative; }
-.lf-ps__money dt { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-ps__money dt { min-height: 22px; display: flex; align-items: center; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-ps__money dd { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lf-ps__sact { display: flex; gap: 4px; }
-.lf-ps__tipwrap { position: relative; display: inline-flex; }
-.lf-ps__info { display: inline-flex; align-items: center; min-height: 44px; margin: -12px -4px; padding: 10px 4px; border: 0; border-radius: 8px; background: none; color: var(--color-text-secondary); cursor: pointer; font: inherit; }
-.lf-ps__info:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 0; }
-.lf-ps__tip { position: absolute; z-index: 6; right: 0; top: calc(100% + 8px); width: 260px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); box-shadow: var(--shadow-400); font-size: 12px; line-height: 16px; font-weight: 400; white-space: normal; color: var(--color-text-primary); }
 .lf-ps__rows-list { list-style: none; margin: 0; padding: 0; }
 .lf-ps__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px 96px 112px 44px; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 56px; border-top: 1px solid var(--color-border-subtle); }
 .lf-ps__rows-list > .lf-ps__row:first-child { border-top: 0; }
@@ -138,8 +137,7 @@ a.lf-ps__lot:hover { background: var(--color-state-hover); }
   .lf-ps__sh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .lf-ps__sact { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .lf-ps__sact .ult-button { min-height: 48px; justify-content: center; width: 100%; }
-  .lf-ps__tip { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; width: min(260px, calc(100vw - 64px)); }
-  .lf-ps__row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "th pn s" "th qe lot"; row-gap: 2px; padding: 12px 8px 12px 12px; }
+    .lf-ps__row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "th pn s" "th qe lot"; row-gap: 2px; padding: 12px 8px 12px 12px; }
   .lf-ps__thumb { grid-area: th; align-self: start; }
   .lf-ps__pn { grid-area: pn; }
   .lf-ps__s { grid-area: s; }

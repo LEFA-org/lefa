@@ -1,4 +1,4 @@
-// 구매 계획 3가지 비교 (SELLER_PLANS · S5): 구매 계획 맨 위 카드 3장(최저가 · 균형(추천) · 판매자 최소)과 합계 · 카드를 고르면 판매자별 표와 아래 합계가 바뀐다 · 배송지를 바꾸면 다시 계산(다른 나라는 세금 미포함) ·
+// 구매 계획 3가지 비교 (SELLER_PLANS · S5): 구매 계획 맨 위 카드 3장(부품값 최저 · 균형(추천) · 판매자 최소)과 합계 · 카드를 고르면 판매자별 표와 아래 합계가 바뀐다 · 배송지를 바꾸면 다시 계산(다른 나라는 세금 미포함) ·
 // 진행 줄(한 문장 role=status) · 못 채운 부품 경고 하나 · 매장 링크(?itemID) · 목록 복사(기존 Wanted List XML) · 꺼짐 · 한도 · 실패 안내 ·
 // 작품 Parts 탭 요약 카드(같은 합계 · 구매 계획 링크 · 창작자용 선택기 없음) · axe 라이트 · 다크 · 휴대폰 390px 가로 넘침 없음 · 누르는 칸 44px.
 // E2E_SELLER_PLANS=0 으로 돌리면 꺼진 모습만 본다: 응답에 sellerPlans 키가 없고 화면은 예전 그대로
@@ -7,6 +7,27 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { num, overflowX, planForWork, settle, xmlItems, xmlQty } from '../lib-plan.mjs';
 
 const IDS = ['cheapest', 'balanced', 'fewest'];
+
+// 실제/추정 칩이 깨지지 않았는지: 아이콘 14px · 아이콘과 글자가 한 줄(세로 가운데) · 둘 사이 간격 · 칩 높이 고정 · 금액 숫자와 겹치지 않음
+const chipProblems = (page) => page.evaluate(() => {
+  const out = []; const chips = [...document.querySelectorAll('.lf-ps__chip')].filter((c) => c.getClientRects().length);
+  if (!chips.length) out.push('no chips on the page');
+  const amounts = [...document.querySelectorAll('[data-testid=sp-card-ship], [data-testid=sp-seller-ship], [data-testid=sp-card-total]')].filter((a) => a.getClientRects().length).map((a) => a.getBoundingClientRect());
+  for (const c of chips) {
+    const r = c.getBoundingClientRect(); const svg = c.querySelector('svg').getBoundingClientRect(); const lab = c.querySelector('.ult-tag__label'); const tr = document.createRange(); const tn = [...lab.childNodes].find((n) => n.nodeType === 3); if (!tn) { out.push('chip has no text'); continue; } tr.selectNodeContents(tn); const t = tr.getBoundingClientRect();
+    const name = c.textContent.trim();
+    if (Math.round(r.height) !== 22) out.push(`${name}: height ${r.height}`);
+    if (Math.round(svg.width) !== 14 || Math.round(svg.height) !== 14) out.push(`${name}: icon ${svg.width}x${svg.height}`);
+    if (Math.abs((svg.top + svg.height / 2) - (r.top + r.height / 2)) > 1.5) out.push(`${name}: icon is off the vertical centre`);
+    if (Math.abs((t.top + t.height / 2) - (r.top + r.height / 2)) > 2.5) out.push(`${name}: text is off the vertical centre`);
+    if (t.left - svg.right < 3) out.push(`${name}: icon touches the text (${(t.left - svg.right).toFixed(1)}px)`);
+    if (svg.left - r.left < 6 || r.right - t.right < 6) out.push(`${name}: icon or text touches the outline`);
+    if (c.scrollWidth > c.clientWidth + 1) out.push(`${name}: content overflows the chip`);
+    if (getComputedStyle(c).whiteSpace !== 'nowrap') out.push(`${name}: label can wrap`);
+    for (const a of amounts) if (r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top) out.push(`${name}: overlaps an amount`);
+  }
+  return out;
+});
 
 export default {
   name: 'seller plans: 3 cards with totals and a recommended balanced plan, plan choice changes the seller table and bottom total, destination recompute, progress line, one uncovered alert, store links, copy list, off/limit/failed, studio parts summary, axe, phone',
@@ -46,6 +67,9 @@ export default {
     const order = await p.locator('[data-testid=sp-cards] .lf-ps__plan').evaluateAll((els) => els.map((e) => e.dataset.plan));
     expect(JSON.stringify(order) === JSON.stringify(IDS), `the card order is ${order}`);
     const totals = {}; for (const id of IDS) { totals[id] = await totalOf(id); expect(totals[id] > 0, `${id} total is ${totals[id]}`); }
+    expect(/Lowest parts price/.test(await card('cheapest').innerText()) && /Cheapest on parts alone\. Shipping may cost more\./.test(await card('cheapest').innerText()) && !/Lowest price/.test(await p.getByTestId('sp-cards').innerText()), `the cheapest card is named: ${(await card('cheapest').innerText()).slice(0, 120)}`);
+    expect(/Actual = .*Estimate = /.test(await p.getByTestId('sp-ship-legend').innerText()), 'the shipping legend does not explain Actual/Estimate');
+    { const cp0 = await chipProblems(p); expect(!cp0.length, `chips: ${[...new Set(cp0)].join(' | ')}`); }
     expect(await p.getByTestId('sp-radio-balanced').isChecked(), 'the balanced plan is not selected first');
     expect(await p.getByTestId('sp-recommended').count() === 1 && await card('balanced').getByTestId('sp-recommended').count() === 1, 'the recommended tag is not only on the balanced card');
     expect(totals.balanced <= totals.cheapest + 1 && totals.balanced <= totals.fewest + 1, `balanced is not the lowest total: ${JSON.stringify(totals)}`);
@@ -104,8 +128,9 @@ export default {
     // 5. 배송지: 미국 → 주소 쿼리가 바뀌고 다시 계산한 값 · 다른 나라 → 세금 미포함(세 카드 모두) + 안내 · 한국으로 돌아오면 처음 합계
     const dest = p.getByTestId('sp-dest');
     await dest.selectOption('US'); await p.waitForURL(/[?&]dest=US/);
-    // 미국: 원산지별 추가 관세율이 비어 있으면 세금은 미포함(안내 상자), 있으면 "United States" 추정 안내 — 어느 쪽이든 세금을 단정하지 않는다
-    await p.waitForFunction(() => /United States/.test(document.querySelector('[data-testid=sp-tax-note]')?.textContent ?? '') || !!document.querySelector('[data-testid=sp-tax-none]'), null, { timeout: 15000 });
+    // 미국: 합계가 한국과 달라질 때까지(다시 계산) 기다린다. 세금 안내는 추정(원산지 어림 포함)이거나 미포함 상자 — 어느 쪽이든 세금을 단정하지 않는다
+    await p.waitForFunction((k) => document.querySelector('[data-testid=sp-card-balanced] [data-testid=sp-card-total]')?.textContent !== k, await card('balanced').getByTestId('sp-card-total').textContent(), { timeout: 15000 });
+    expect(await p.getByTestId('sp-tax-note').count() + await p.getByTestId('sp-tax-none').count() >= 1 && !/no duty/.test(await p.getByTestId('sp-tax-note').innerText().catch(() => '')), 'the US view has no tax note (or still shows the Korea one)');
     const us = {}; for (const id of IDS) us[id] = await totalOf(id);
     expect(IDS.some((id) => us[id] !== kr[id]), `US totals equal the Korea totals: ${JSON.stringify(us)}`);
     await dest.selectOption('other'); await p.waitForURL(/[?&]dest=other/);
@@ -160,7 +185,8 @@ export default {
       const q = await c.newPage();
       await q.route('**/api/load/wanted-plan**', async (route) => { const r = await route.fetch(); const j = JSON.parse(await r.text()); if (j.json?.data?.sellerPlans) dropFirst(j.json.data.sellerPlans); await route.fulfill({ response: r, body: JSON.stringify(j) }); });
       await q.goto(planUrl, { waitUntil: 'networkidle' }); await q.waitForSelector('html[data-hydrated]', { state: 'attached' });
-      await q.getByTestId('sp-ship-chip').first().click(); await q.getByTestId('sp-ship-tip').waitFor(); await settle(q);
+      await q.getByTestId('sp-ship-legend').waitFor(); await settle(q);
+      const cp = await chipProblems(q); if (cp.length) problems.push(`${theme}: chips: ${[...new Set(cp)].join(' | ')}`);
       const r = await new AxeBuilder({ page: q }).withTags(['wcag2a', 'wcag2aa']).analyze();
       for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
       await c.close();
@@ -172,6 +198,7 @@ export default {
     await p.goto(`${base}/projects/${workId}?tab=parts`, { waitUntil: 'networkidle' });
     const sc = p.getByTestId('seller-plans-card'); await sc.waitFor();
     for (const id of IDS) expect(num(await sc.getByTestId(`spc-total-${id}`).innerText()) === kr[id], `${id}: the Parts tab total ${await sc.getByTestId(`spc-total-${id}`).innerText()} is not ${kr[id]}`);
+    expect(/Lowest parts price/.test(await sc.getByTestId('spc-cheapest').innerText()) && !/Lowest price/.test(await sc.innerText()), 'the Parts tab card does not name the cheapest plan Lowest parts price');
     expect(await sc.getByText('Recommended').count() === 1 && await sc.getByTestId('spc-balanced').getByText('Recommended').count() === 1, 'the recommended mark is not only on Balanced');
     expect(new RegExp(`/library/wanted/${listId}/plan\\?dest=KR$`).test(await sc.getByTestId('seller-plans-open').getAttribute('href') ?? ''), 'the details link does not go to the plan with the destination');
     expect(/Korea/.test(await sc.getByTestId('spc-dest').innerText()), 'no destination line');
@@ -204,8 +231,8 @@ export default {
     expect(await m.getByTestId('sp-card-cheapest').locator('.lf-ps__rows').isVisible() && !(await m.getByTestId('sp-card-balanced').locator('.lf-ps__rows').isVisible()), 'the selected card did not expand on the phone');
     expect(num(await m.getByTestId('sp-bar-total').innerText()) === kr.cheapest, 'the phone bar total does not follow the selection');
     expect(await overflowX(m) <= 1, 'an expanded card scrolls the phone sideways');
-    await m.getByTestId('sp-ship-chip').first().tap(); await m.getByTestId('sp-ship-tip').waitFor();
-    expect(await overflowX(m) <= 1, 'the shipping tip scrolls the phone sideways');
+    expect(await m.getByTestId('sp-ship-legend').isVisible() && await overflowX(m) <= 1, 'the shipping legend is missing or scrolls the phone sideways');
+    const cpm = await chipProblems(m); expect(!cpm.length, `chips on the phone: ${[...new Set(cpm)].join(' | ')}`);
     const tiny = await m.evaluate(() => [...document.querySelectorAll('.lf-ps button, .lf-ps a, .lf-ps select, .lf-ps input[type=radio], .lf-ps summary')].filter((x) => x.getClientRects().length).map((x) => ({ x, r: x.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 43.5 || r.width < 43.5)).map(({ x, r }) => `${x.tagName}.${String(x.className).slice(0, 30)} ${Math.round(r.width)}×${Math.round(r.height)}`));
     expect(!tiny.length, `targets under 44px on the phone plan: ${[...new Set(tiny)].join(' | ')}`);
     await shot(m, 'phone');

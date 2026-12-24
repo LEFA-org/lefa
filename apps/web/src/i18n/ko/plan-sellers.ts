@@ -2,7 +2,7 @@
 import type { Catalog } from '..';
 
 export const planSellers: Catalog = {
-  'Lowest price|seller plan': '최저가',
+  'Lowest parts price|seller plan': '부품값 최저',
   'Balanced|seller plan': '균형',
   'Fewest sellers|seller plan': '판매자 최소',
   'Another country|seller plan': '다른 나라',
@@ -27,15 +27,15 @@ export const planSellers: Catalog = {
   'Amounts add shipping and payment fees, and tax where we can estimate it.': '배송비와 결제 수수료를 더한 금액이에요. 세금은 추정할 수 있는 나라만 더했어요.',
   'Shipping destination': '배송 받을 나라',
   'Recalculating for {country}…': '{country} 기준으로 다시 계산하는 중…',
-  'Lowest parts price. Uses many sellers.': '부품값이 가장 싸요. 판매자가 많아요.',
+  'Cheapest on parts alone. Shipping may cost more.': '부품값만 가장 싸요. 배송비가 더 들 수 있어요.',
   'Aims for the lowest total with shipping and fees.': '배송비와 수수료까지 더해 합계가 가장 낮도록 골랐어요.',
   'Fewest parcels. Larger parcels may add tax.': '택배가 가장 적어요. 택배가 크면 세금이 붙을 수 있어요.',
   'Includes {amount} added to reach seller minimum orders': '판매자 최소 주문액을 채우려고 더 산 금액({amount})이 들어 있어요',
   '{amount} more than Balanced': '균형보다 {amount} 더 들어요',
-  'Shipping quoted by the seller.': '판매자가 알려 준 배송비예요.',
-  'The seller gave no quote, so LEFA estimated the shipping.': '판매자가 배송비를 알려 주지 않아서 LEFA가 추정한 값이에요.',
+  'Shipping: Actual = quoted by the seller. Estimate = the seller does not publish a rate, so Lefa calculated it from a reference table.': '배송비 표시: 실제는 판매자가 알려 준 요금이에요. 추정은 판매자가 요금을 공개하지 않아 기준표로 계산한 값이에요.',
   'Korea: no duty when one parcel is {amount} or less (estimate)': '한국: 택배 하나가 {amount} 이하면 관세가 없어요 (추정)',
   'United States: tax is estimated from the destination rules. Check it at checkout.': '미국: 도착 나라의 규칙으로 세금을 추정했어요. 결제하기 전에 꼭 확인해 주세요.',
+  'Tax is an estimate. It assumes each part was made in the seller’s country, so it can be off. Check it at checkout.': '세금은 추정이에요. 부품이 판매자의 나라에서 만들어졌다고 보고 계산해서 실제와 다를 수 있어요. 결제할 때 확인해 주세요.',
   'Tax is an estimate. Check it at checkout.': '세금은 추정값이에요. 결제하기 전에 확인해 주세요.',
   'Tax is not included for this country.': '이 나라는 세금을 포함하지 않았어요.',
   'Shipping and fees are worked out per seller. Check import tax before you pay.': '배송비와 수수료는 판매자별로 계산했어요. 결제하기 전에 수입 세금을 확인해 주세요.',
