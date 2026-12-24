@@ -7,7 +7,7 @@ import { ASM_CONFIG as C, ASM_DEFAULT_STYLE, ASM_PACE, ASM_SLUG, asmSpeedFrom, t
 import { ATPL_CONFIG } from '../media-assembly-template-config';
 import { ENDING_CONFIG } from '../media-direction-config';
 import { LENGTH_CUSTOM_MAX_SECONDS } from '../media-length-config';
-import { buildSequence, emptySequence, guidedNaturalFrames, orderParts, type AssemblySequence, type SequenceKind } from './assembly-sequence';
+import { buildSequence, emptySequence, guidedNaturalFrames, guidedPaceFrames, orderParts, type AssemblySequence, type SequenceKind } from './assembly-sequence';
 import { camOf, hookScene, revealScene, sweepOf, threeWay, TPL_SCENE_NAMES, type TemplateLength, type ThreeWay } from './assembly-template';
 import { spreadEngine } from './assembly-spread';
 import type { ModelInfo } from './evaluate';
@@ -56,12 +56,13 @@ export const asmHoldMaxSpeed = (model: ModelInfo | null, sceneSeconds: number): 
  * Auto의 빠른 쪽 끝 ("설명서처럼"): 1× 조립 구간(자연 길이, 본편 한도까지) 기준.
  * 영웅 방위 · seed는 보지 않는다 (화면과 계획이 같은 값을 읽게)
  * 덩어리 붙이기의 옮기는 시간은 빼고 재요 — 옮기는 시간은 빨라지면 같이 줄어서 부품이 놓이는 빠르기를 정하지 않아요
+ * 면마다 하나씩 놓느라 더 쓰는 시간도 빼고 재요 (guidedPaceFrames) — 면이 있는 모델의 빠른 쪽 끝이 면 때문에 더 빨라지지 않아요
  */
 export function asmMaxSpeed(model: ModelInfo | null, o: { fps?: number; fullBuild?: boolean } = {}): number {
   if (!model?.instances.length) return ASM_PACE.max;
   const key = `${o.fps ?? DEFAULT_FPS}|${o.fullBuild === true}`; const memo = naturalMemo.get(model) ?? new Map<string, number>(); naturalMemo.set(model, memo);
   let nat = memo.get(key);
-  if (nat === undefined) { nat = naturalAssemblySeconds(model, o.fullBuild === true, { ...(o.fps ? { fps: o.fps } : {}), sideBuild: false }); memo.set(key, nat); }
+  if (nat === undefined) { const fps = o.fps ?? DEFAULT_FPS; nat = guidedPaceFrames({ model, fps, seed: 0, idPrefix: 'scene-2-anim', endView: heroEndView(undefined), ...(o.fullBuild ? { fullBuild: true } : {}), sideBuild: false }) / fps; memo.set(key, nat); }
   return paceLimit(Math.min(nat, assemblyCapSeconds()), model);
 }
 /** speed는 Auto에만 건다 (Target은 사람이 정한 길이가 속도를 정한다) */

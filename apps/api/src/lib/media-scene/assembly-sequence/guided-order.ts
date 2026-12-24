@@ -13,7 +13,7 @@
 // 구역표(assemblyZones)는 이 순서를 이어진 조각으로 잘라 만들고, 그 순서를 zones.plan에 담아 줘요 — guidedOrder(model, zones)는 기본 설정이면 그것을 그대로 돌려줘요.
 import { APPROACH_CONFIG } from '../../media-approach-config';
 import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
-import { blocksPath, plugsOf, worldBoxesOf } from '../approach';
+import { blocksPath, plugDir, plugsOf, worldBoxesOf } from '../approach';
 import { insideBand, occlusionOf } from '../occlusion';
 import type { ModelInfo } from '../evaluate';
 import { studAxis } from './seat';
@@ -160,7 +160,7 @@ export function guidedOrder(model: ModelInfo, zones?: AssemblyZones, options: { 
  * 여기에 "아래 먼저"를 더해요: 닿은 이웃 가운데 제 바로 아래에 있는 것(위에서 본 상자가 겹치고, 제 아래 면이 그 윗면의 스터드 높이 안)은 저보다 먼저 — 안쪽 먼저 규칙이 위의 부품을 아래 부품보다 앞세우지 못하게.
  * before[i] = i보다 먼저 놓여야 하는 부품들 · after = 그 반대. jams = 두 부품 모두 그 쌍의 축이 제 축이 아닌 쌍의 수 (어느 쪽을 먼저 놓아도 한쪽은 제 축으로 못 들어와요 — 옆 스터드로 서로 물린 채 나란히 앉은 브릭들). 상자를 모르면 null
  */
-export type PlugOrder = { before: number[][]; after: number[][]; jams: number };
+export type PlugOrder = { before: number[][]; after: number[][]; jams: number; /** 서로 물린 쌍에 든 부품 (1) — 그 쌍만 순서를 매기지 않는다 (국소 예외) */ stuck: Uint8Array };
 const plugOrderCache = new WeakMap<ModelInfo, PlugOrder | null>();
 export function plugOrder(model: ModelInfo): PlugOrder | null {
   if (plugOrderCache.has(model)) return plugOrderCache.get(model)!;
@@ -168,16 +168,23 @@ export function plugOrder(model: ModelInfo): PlugOrder | null {
   if (w) {
     const plugs = plugsOf(w); const n = w.n; const own = new Int8Array(n).fill(-1);
     for (let i = 0; i < n; i++) {
-      const m = plugs.of[i]; if (!m) continue; const count = [0, 0, 0]; for (const c of m.values()) count[c >> 1]!++;
+      const m = plugs.of[i]; if (!m) continue; const count: number[] = new Array(3 + plugs.dirs.length).fill(0); for (const c of m.values()) count[c >> 1]!++;
       const a = studAxis(model.instances[i]!.transform); const k = a ? [0, 1, 2].find((x) => Math.abs(a[x]!) > 0.99) : undefined;
       const below = [...m.values()].some((c) => c === 3); // 세로 축 · 제가 위
-      own[i] = below ? 1 : k !== undefined && count[k]! > 0 ? k : count[1]! >= count[0]! && count[1]! >= count[2]! ? 1 : count[0]! >= count[2]! ? 0 : 2;
+      if (below) { own[i] = 1; continue; }
+      // 기울어진 부품 (지붕 판 위의 타일): 제 스터드 축 쪽에서 이웃의 스터드 위에 눌러 앉으면 그 축
+      let tilt = -1; if (a) for (const c of m.values()) { if (c >> 1 < 3) continue; const d = plugDir(c, plugs.dirs); if (d[0] * a[0] + d[1] * a[1] + d[2] * a[2] > 0.99) { tilt = c >> 1; break; } }
+      if (tilt < 0 && a && k === undefined) for (const c of m.values()) { if (c >> 1 < 3) continue; const d = plugDir(c, plugs.dirs); if (Math.abs(d[0] * a[0] + d[1] * a[1] + d[2] * a[2]) > 0.99) { tilt = c >> 1; break; } }
+      if (tilt >= 0) { own[i] = tilt; continue; }
+      if (k !== undefined && count[k]! > 0) { own[i] = k; continue; }
+      let best = 1; for (const x of [0, 2, ...count.keys()].filter((x, j) => j < 2 || x >= 3)) if (count[x]! > count[best]!) best = x; // 꽂힌 이웃이 가장 많은 축 (같으면 세로 → x → z → 기울어진 축)
+      own[i] = best;
     }
-    const before: number[][] = Array.from({ length: n }, () => []); const after: number[][] = Array.from({ length: n }, () => []); let jams = 0;
+    const before: number[][] = Array.from({ length: n }, () => []); const after: number[][] = Array.from({ length: n }, () => []); let jams = 0; const stuck = new Uint8Array(n);
     for (let i = 0; i < n; i++) for (const [q, c] of plugs.of[i] ?? []) {
       if (q < i) continue; const m = c >> 1;
       if (own[i] === m && own[q] === m) continue;
-      if (own[i] !== m && own[q] !== m) { jams++; continue; }
+      if (own[i] !== m && own[q] !== m) { jams++; stuck[i] = stuck[q] = 1; continue; }
       const first = own[i] !== m ? i : q, then = first === i ? q : i; // 그 축이 제 축이 아닌 부품이 먼저
       before[then]!.push(first); after[first]!.push(then);
     }
@@ -189,7 +196,15 @@ export function plugOrder(model: ModelInfo): PlugOrder | null {
       if (Math.min(b[p + 3]!, b[r + 3]!) - Math.max(b[p]!, b[r]!) <= 0.5 || Math.min(b[p + 5]!, b[r + 5]!) - Math.max(b[p + 2]!, b[r + 2]!) <= 0.5) continue;
       before[i]!.push(q); after[q]!.push(i);
     }
-    out = { before, after, jams };
+    // 기울어진 축으로 꽂힌 쌍의 "아래 먼저" (지붕 판과 그 위의 타일): 스터드가 상대를 향한 쪽(받치는 쪽)이 먼저. 다만 받치는 쪽이 그 부품에만 꽂힌 끝 부품이면(판 밑에 매달린 부품) 판이 먼저
+    for (let i = 0; i < n; i++) for (const [q, c] of plugs.of[i] ?? []) {
+      if (q < i || c >> 1 < 3 || before[i]!.includes(q) || before[q]!.includes(i)) continue;
+      const d = plugDir(c, plugs.dirs); const si = studAxis(model.instances[i]!.transform), sq = studAxis(model.instances[q]!.transform); // d = q에서 i 쪽
+      let first = sq && sq[0] * d[0] + sq[1] * d[1] + sq[2] * d[2] > 0.99 ? q : si && si[0] * d[0] + si[1] * d[1] + si[2] * d[2] < -0.99 ? i : -1; if (first < 0) continue;
+      let then = first === i ? q : i; if (plugs.of[first]!.size === 1 && plugs.of[then]!.size > 1) [first, then] = [then, first];
+      before[then]!.push(first); after[first]!.push(then);
+    }
+    out = { before, after, jams, stuck };
   }
   plugOrderCache.set(model, out); return out;
 }
@@ -197,24 +212,22 @@ export function plugOrder(model: ModelInfo): PlugOrder | null {
  * 면 (GUIDED_CONFIG.face): 판 하나(base)에 같은 쪽으로 minOn개 이상 꽂힌 끝 부품들. of[부품 칸] = 면 번호 (-1 = 면이 아니다 — 판도 제 면에 든다. 두 쪽에 면이 있으면 큰 쪽),
  * normal[면] = 판에서 그 부품들 쪽을 보는 방향 (세계 축) · base[면] = 판의 칸. 상자를 모르거나 면이 없으면 null
  */
-/** 꽂힘 순서를 모순 없이 지킨 순서가 나온 모델 (zoneOrder가 적는다) — 면 규칙은 이 모델에서만 켠다 (상자만으로 꽂힌 쌍을 잘못 짚는 모델에서는 면도 잘못 짚는다) */
-const ruled = new WeakSet<ModelInfo>();
-/** 박자 · 카메라 · 덩어리가 읽는 면: 꽂힘 순서를 지킨 모델에서만 (그 밖은 null — 예전과 같다). 순서(guidedOrder)를 먼저 만든 뒤에 불러요 */
-export const activeFaces = (model: ModelInfo): Faces | null => (ruled.has(model) ? facesOf(model) : null);
+/** 박자 · 카메라 · 덩어리가 읽는 면. 모든 모델에 적용해요 (2026-12-25 — 예전에는 꽂힘 순서가 모순 없이 풀리는 모델에서만 켰다. 이제 모순은 그 부품만 예외로 둔다) */
+export const activeFaces = (model: ModelInfo): Faces | null => facesOf(model);
 export type Faces = { of: Int32Array; normal: [number, number, number][]; base: number[] };
 const faceCache = new WeakMap<ModelInfo, Faces | null>();
 export function facesOf(model: ModelInfo): Faces | null {
   if (faceCache.has(model)) return faceCache.get(model)!;
   const w = worldBoxesOf(model); let out: Faces | null = null;
   if (w && G.face.enabled) {
-    const plugs = plugsOf(w); const n = w.n; const of = new Int32Array(n).fill(-1); const normal: [number, number, number][] = []; const base: number[] = [];
+    const plugs = plugsOf(w); const n = w.n; const of = new Int32Array(n).fill(-1); const normal: [number, number, number][] = []; const base: number[] = []; const KEY = 2 * (3 + plugs.dirs.length);
     // 끝 부품 = 꽂힌 이웃이 하나뿐인 부품. 판마다 쪽(꽂힘 코드)별로 모은다
     const on = new Map<number, number[]>();
-    for (let a = 0; a < n; a++) { const m = plugs.of[a]; if (!m || m.size !== 1) continue; const [b, code] = [...m][0]!; const key = b * 8 + code; const l = on.get(key); if (l) l.push(a); else on.set(key, [a]); }
+    for (let a = 0; a < n; a++) { const m = plugs.of[a]; if (!m || m.size !== 1) continue; const [b, code] = [...m][0]!; const key = b * KEY + code; const l = on.get(key); if (l) l.push(a); else on.set(key, [a]); }
     const groups = [...on].filter(([, l]) => l.length >= G.face.minOn).sort((x, y) => y[1].length - x[1].length || x[0] - y[0]);
     for (const [key, kids] of groups) {
-      const b = Math.floor(key / 8); const code = key % 8; if ((plugs.of[b]?.size ?? 0) === 1 && of[b]! >= 0) continue;
-      const id = base.length; base.push(b); const d: [number, number, number] = [0, 0, 0]; d[code >> 1] = code & 1 ? 1 : -1; normal.push(d);
+      const b = Math.floor(key / KEY); const code = key % KEY; if ((plugs.of[b]?.size ?? 0) === 1 && of[b]! >= 0) continue;
+      const id = base.length; base.push(b); const v = plugDir(code, plugs.dirs); normal.push([v[0], v[1], v[2]]);
       for (const a of kids) of[a] = id; if (of[b]! < 0) of[b] = id;
     }
     if (base.length) out = { of, normal, base };
@@ -250,15 +263,15 @@ export function pitEvents(model: ModelInfo, order: readonly number[]): number {
  *  - 받침이 어디에서도 생기지 않는 덩어리(바닥과 이어지지 않는 것)만 제 구역 차례에 가장 낮은 것 하나를 받침 없이 놓고, 그것이 받치는 부품을 이어서 놓아요.
  */
 /**
- * 꽂힘 순서 · 안쪽 먼저(rules)는 모델 전체에서 모순 없이 지킬 수 있을 때만 순서에 넣어요: 서로 물린 쌍(plugOrder.jams)이 없고, 그 규칙으로 고른 순서가 막히지 않으며(jammed 0) 꽂힘을 하나도 어기지 않을 때.
- * 못 지키는 모델(상자만으로는 꽂힌 쌍을 잘못 짚는 곡면 · 경사 부품이 많은 모델)은 예전 순서 그대로 — 그 모델에서는 풀이(approach의 꽂힘 규칙)가 부품마다 따로 지켜요
+ * 꽂힘 순서 · 안쪽 먼저 · 겉 타일 떼기 · 면(rules)은 상자를 아는 모든 모델에 적용해요 (2026-12-25 — 예전에는 모순이 하나라도 있으면 모델 전체에서 껐다).
+ * 모순은 그 부품만 예외: 서로 물린 쌍(plugOrder.stuck)은 그 쌍의 순서만 매기지 않고, 순서가 고리로 막히면 기다리는 부품 가운데 하나만 풀어 줘요 (jammed).
+ * 겉 타일 떼기(detach)가 예외를 늘리면 떼기 없이 고른 순서를 써요
  */
+export const plugTrouble = (model: ModelInfo, a: GuidedOrder): number => (a.jammed ?? 0) + plugViolations(model, a.seq.map((p) => p.idx));
 function zoneOrder(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null, mergeBody: boolean): GuidedOrder {
-  const plug = plugOrder(model);
-  // 겉 타일 떼기(detach)까지 넣은 순서 → 안 되면 꽂힘 · 안쪽 먼저만 → 그것도 안 되면 예전 순서
-  if (plug && plug.jams === 0) for (const detach of [true, false]) { const a = zoneOrderRun(model, zones, flat, source, graph, mergeBody, true, detach); if (!a.jammed && plugViolations(model, a.seq.map((p) => p.idx)) === 0) { ruled.add(model); return a; } }
-  ruled.delete(model);
-  return zoneOrderRun(model, zones, flat, source, graph, mergeBody, false, false);
+  if (!plugOrder(model)) return zoneOrderRun(model, zones, flat, source, graph, mergeBody, false, false);
+  const a = zoneOrderRun(model, zones, flat, source, graph, mergeBody, true, true); const ta = plugTrouble(model, a); if (!ta) return a;
+  const b = zoneOrderRun(model, zones, flat, source, graph, mergeBody, true, false); return plugTrouble(model, b) < ta ? b : a;
 }
 function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Part[], source: SequenceSource, graph: SupportGraph | null, mergeBody: boolean, rules: boolean, detach: boolean): GuidedOrder {
   const n = model.instances.length; const w = worldBoxesOf(model);
@@ -298,7 +311,9 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
   const up = calm ? G.zoneOrder.heightWeight : 1; // 높이 차의 무게 — 한 층을 옆으로 먼저 채우게
   const distTo = (i: number) => (last < 0 ? 0 : Math.hypot(center[i * 3]! - center[last * 3]!, up * (center[i * 3 + 1]! - center[last * 3 + 1]!), center[i * 3 + 2]! - center[last * 3 + 2]!));
   // 꽂힘 순서: 먼저 놓여야 하는 부품이 남은 부품은 놓지 않아요 (waits = 아직 안 놓인 그런 부품의 수)
-  const plug = rules ? plugOrder(model) : null; const waits = new Int32Array(n); if (plug) for (let i = 0; i < n; i++) waits[i] = plug.before[i]!.length;
+  // 똑같은 서브 조립의 한 벌(sub)은 통째로 이어서 쌓는다: 그 벌의 부품은 꽂힘 순서를 기다리지 않고, 벌 안의 차례도 예전 그대로 (첫 벌의 차례를 나머지가 따른다 — "똑같은 덩어리는 한 벌씩 · 같은 차례로"가 꽂힘 순서 · 안쪽부터 · 면보다 먼저. 어긴 부품은 예외로 센다)
+  const plug = rules ? plugOrder(model) : null; const waits = new Int32Array(n); const counts = (i: number, _q: number) => !blocks[blockOf[i]!]!.sub;
+  if (plug) for (let i = 0; i < n; i++) waits[i] = plug.before[i]!.filter((q) => counts(i, q)).length;
   let jammed = 0;
   // 안쪽부터: 가림 비율의 띠가 높은 것을 먼저
   const inside = rules ? occlusionOf(model) : null; const band = new Int8Array(n); if (inside) for (let i = 0; i < n; i++) band[i] = insideBand(inside.occ[i]!);
@@ -313,21 +328,23 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     for (let again = true; again; ) { again = false; for (let i = 0; i < n; i++) if (held[i] && plug.after[i]!.some((j) => !held[j])) { held[i] = 0; again = true; } }
     // 블록이 통째로 떼어지면 떼는 것이 아니다 (그 블록이 그냥 뒤로 밀릴 뿐)
     for (const b of blocks) if (b.parts.every((i) => held[i])) for (const i of b.parts) held[i] = 0;
+    // 면은 통째로: 면의 위 부품 가운데 하나라도 떼어 두면 그 면의 위 부품을 모두 떼어 둔다 (면 하나가 둘로 나뉘어 놓이지 않게)
+    const fs = facesOf(model); if (fs) { const any = new Uint8Array(fs.base.length); for (let i = 0; i < n; i++) if (held[i] && fs.of[i]! >= 0 && fs.base[fs.of[i]!] !== i) any[fs.of[i]!] = 1; for (let i = 0; i < n; i++) if (fs.of[i]! >= 0 && any[fs.of[i]!] && fs.base[fs.of[i]!] !== i && !blocks[blockOf[i]!]!.sub) held[i] = 1; }
     for (let i = 0; i < n; i++) holding += held[i]!;
   }
   const canPlace = (i: number) => !placed[i] && !!ready[i] && !waits[i] && !held[i];
   const faces = rules ? facesOf(model) : null;
   /** list에서 지금 놓을 부품 (놓을 수 있는 것이 없으면 -1) */
-  const pick = (from: readonly number[]): number => {
+  const pick = (from: readonly number[], plain = false): number => {
     // 면 단위 (GUIDED_CONFIG.face): 방금 놓은 부품이 면에 들면 그 면의 남은 부품부터 — 면 하나를 끝내고 다음 면으로 (두 면을 번갈아 채우지 않는다)
-    let all = from; if (faces && last >= 0 && faces.of[last]! >= 0) { const same = from.filter((i) => faces.of[i] === faces.of[last] && canPlace(i)); if (same.length) all = same; }
+    let all = from; if (!plain && faces && last >= 0 && faces.of[last]! >= 0) { const same = from.filter((i) => faces.of[i] === faces.of[last] && canPlace(i)); if (same.length) all = same; }
     let top = -1; for (const i of all) if (canPlace(i) && band[i]! > top) top = band[i]!;
-    const list = inside ? all.filter((i) => band[i] === top) : all; // 가장 안쪽 띠의 후보만
+    const list = inside && !plain ? all.filter((i) => band[i] === top) : all; // 가장 안쪽 띠의 후보만
     let low = Infinity, near = Infinity;
     for (const i of list) { if (!canPlace(i) || layer[i]! > low) continue; const d = distTo(i); if (layer[i]! < low) { low = layer[i]!; near = d; } else if (d < near) near = d; }
     let best = -1, bc = 0, bd = 0, bt = 0;
     // 새 면을 시작할 때는 방금 끝낸 면의 옆 면부터 (면의 방향이 덜 바뀌는 쪽 — 맞은편 면으로 건너뛰어 카메라가 왔다 갔다 하지 않게)
-    const lf = faces && last >= 0 ? faces.of[last]! : -1;
+    const lf = faces && !plain && last >= 0 ? faces.of[last]! : -1;
     const turn = (i: number) => { const f = lf >= 0 ? faces!.of[i]! : -1; if (f < 0 || f === lf) return 0; const a = faces!.normal[f]!, q = faces!.normal[lf]!; return 1 - (a[0] * q[0] + a[1] * q[1] + a[2] * q[2]); };
     for (const i of list) {
       if (!canPlace(i) || layer[i] !== low) continue;
@@ -349,11 +366,12 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
   /** 블록 b에서 지금 놓을 부품 */
   const next = (b: number): number => {
     const g = groupOf[b]!; if (g < 0) return pick(blocks[b]!.parts);
+    const plain = blocks[b]!.sub; // 똑같은 서브 조립의 한 벌: 예전 차례 그대로
     const t = template.get(g);
-    if (t && t.lead !== b) { for (const q of t.slots) { const k = bySlot[b]![q]!; if (canPlace(k)) return k; } return pick(blocks[b]!.parts); }
+    if (t && t.lead !== b) { for (const q of t.slots) { const k = bySlot[b]![q]!; if (canPlace(k)) return k; } return pick(blocks[b]!.parts, plain); }
     // 첫 벌은 다른 벌도 따라 할 수 있는 차례로: 모든 벌에서 바깥(바닥 · 다른 블록)에 닿는 자리이거나, 이미 놓은 제 부품에 닿는 부품부터
     const common = blocks[b]!.parts.filter((k) => canPlace(k) && (anchored(g, slot[k]!) || graph?.adj[k]!.some((nb) => blockOf[nb] === b && placed[nb])));
-    return pick(common.length ? common : blocks[b]!.parts);
+    return pick(common.length ? common : blocks[b]!.parts, plain);
   };
   /** 묶음 g의 모든 벌에서 자리 q의 부품이 바닥이나, 그 벌 차례까지(같은 구역이나 앞 구역에) 놓일 바깥 부품에 닿는가 */
   const anchors = new Map<number, boolean>();
@@ -368,7 +386,7 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     if (rank[i] !== seq.length) deferred++;
     seq.push(partAt[i]!); zone.push(blocks[b]!.zone); block.push(b);
     if (graph) for (const nb of graph.adj[i]!) ready[nb] = 1;
-    if (plug) for (const j of plug.after[i]!) waits[j]!--;
+    if (plug) for (const j of plug.after[i]!) if (counts(j, i)) waits[j]!--;
     for (const [j, side] of closes?.[i] ?? []) shut[j] = shut[j]! | side;
     if (shade) { for (const [q, m] of shade.shades[i]!) dark[q] = dark[q]! | m; for (const q of shade.roofs[i]!) roofed[q] = 1; }
   };
@@ -423,7 +441,29 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
   const Z = zones.zones.length; let home = 0; // 지금 차례인 초안 구역
   let current = -1; // 지금 쌓는 블록. 통째로 쌓는 블록(whole)은 놓을 수 있는 부품이 있는 동안 끝까지, 그 밖은 구덩이를 만들지 않는 부품이 있는 동안
   let whole = false;
+  // 면 단위 (모든 블록에 걸쳐): 면의 위 부품을 놓기 시작했으면 그 면을 끝까지 → 끝났으면 방향이 가장 덜 바뀌는(옆) 면으로 이어 간다 (판이 이미 서 있고, 더 안쪽 부품이 기다리지 않고, 구덩이를 만들지 않는 면만)
+  const faceKids: number[][] = faces ? faces.base.map(() => []) : []; if (faces) for (let i = 0; i < n; i++) { const f = faces.of[i]!; if (f >= 0 && faces.base[f] !== i) faceKids[f]!.push(i); }
+  const nextFace = (): number => {
+    if (!faces || last < 0) return -1; const f = faces.of[last]!; if (f < 0) return -1;
+    let top = -1; const topBand = () => { if (top < 0 && inside) for (let i = 0; i < n; i++) if (canPlace(i) && band[i]! > top) top = band[i]!; return top; };
+    const loose = (i: number) => canPlace(i) && !blocks[blockOf[i]!]!.sub; // 똑같은 서브 조립의 한 벌에 든 부품은 그 벌의 차례에만
+    const open = (i: number) => loose(i) && (!inside || band[i] === topBand()) && !pits(i); // 더 안쪽 부품이 기다리지 않고 구덩이를 만들지 않는 부품
+    if (faces.base[f] === last) { const kids = faceKids[f]!.filter(open); return kids.length ? pick(kids) : -1; } // 판이 방금 섰다: 위의 것을 바로 (판 먼저 → 하나씩)
+    const same = faceKids[f]!.filter(loose); if (same.length) return pick(same);
+    let best: number[] | null = null, bt = Infinity; const q = faces.normal[f]!;
+    const turnTo = (g: number) => { const a = faces.normal[g]!; return 1 - (a[0] * q[0] + a[1] * q[1] + a[2] * q[2]); };
+    faces.base.forEach((b, g) => { if (g === f || !placed[b]) return; const kids = faceKids[g]!.filter(open); if (!kids.length) return; const t = turnTo(g); if (t < bt - 1e-9) { bt = t; best = kids; } });
+    if (best) return pick(best);
+    // 판이 아직 안 선 면: 방향이 가장 덜 바뀌는 면의 판부터 (맞은편 면으로 건너뛰지 않는다 — 카메라가 옆 면으로 돈다)
+    let plate = -1, bp = 0; faces.base.forEach((b, g) => {
+      if (g === f || placed[b] || !loose(b) || (inside && band[b] !== topBand()) || !faceKids[g]!.some((i) => !placed[i])) return;
+      const t = turnTo(g); const c = pits(b);
+      if (plate < 0 || t < bt - 1e-9 || (t < bt + 1e-9 && c < bp)) { bt = t; plate = b; bp = c; }
+    });
+    return plate;
+  };
   for (;;) {
+    if (!(current >= 0 && blocks[current]!.sub && blocks[current]!.parts.some(canPlace))) { const k = nextFace(); if (k >= 0) { place(k); continue; } } // 똑같은 서브 조립의 한 벌은 끊지 않는다
     if (current >= 0 && blocks[current]!.parts.some(canPlace)) {
       if (!shade || blocks[current]!.sub) { place(next(current)); continue; }
       const k = freeIn(current); if (k >= 0) { place(k); continue; }

@@ -89,7 +89,7 @@ export type AssemblySequence = {
   parts: number;
   /** buildSequence가 채운다: 모듈 이름 · 거꾸로 여부 · 걸러 낸 설정 (화면이 "지금 무슨 시퀀스인지" 읽는 곳) · 분해 상태 전체 상자 (Exploded) */
   /** Guided: 회전 박자 구간들 (없으면 빈 목록) · 시간을 아끼지 않은 자연스러운 총 프레임 수 (마지막 부품이 놓이는 프레임 + 끝 멈춤 — 길이 Auto가 읽는다) · 계획이 쓴 숫자 (받침 없이 놓인 부품 수 · 개별 부품 수 · 시간이 모자라 간격을 줄였는가) */
-  turns?: SeqTurn[]; zones?: SeqZone[]; naturalFrames?: number; guided?: { unsupported: number; individual: number; bursts: number; pairs: number; compressed: boolean; supportSource: 'links+boxes' | 'boxes' | 'links' | 'none' };
+  turns?: SeqTurn[]; zones?: SeqZone[]; naturalFrames?: number; /** 자연 길이에서 면에 더 쓰는 시간을 뺀 값 (guided) */ paceFrames?: number; guided?: { unsupported: number; individual: number; bursts: number; pairs: number; compressed: boolean; supportSource: 'links+boxes' | 'boxes' | 'links' | 'none' };
   /** 이 모델로는 못 만들어 다른 모듈로 대신 만들었다면 그 모듈 이름 (Submodel: 서브모델이 없거나 하나뿐 · 덩어리로 못 나르면 'sequential') */
   fallback?: string;
   kind?: string; reversed?: boolean; settings?: SequenceSettings; explodedBounds?: { min: [number, number, number]; max: [number, number, number] };

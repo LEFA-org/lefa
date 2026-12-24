@@ -45,7 +45,7 @@ export const GUIDED_CONFIG = {
    * 면은 옆에서 덩어리로 만들어 붙이지 않고 제자리에서: 판 먼저, 위의 것은 하나씩 (개별 부품 후보의 맨 앞 · 대칭 쌍으로 묶지 않는다). 면이 바뀔 때마다 turnSeconds(면에서 면으로 갈 때는 두 면의 방향이 벌어진 만큼 길게, maxTurnSeconds까지) 동안 부품이 날지 않는다 (카메라가 그 면 앞으로 돈다 — 돌 것이 없는 틈은 지표 M12의 무동작 한도 0.5초보다 짧게).
    * maxExtraSeconds = 면의 부품을 하나씩 놓느라 자연 길이의 위쪽(natural)에 더 줄 수 있는 시간 — 그보다 많으면 뒤쪽 면의 부품은 묶음으로
    */
-  face: { enabled: true as boolean, minOn: 4, turnSeconds: 0.45, maxTurnSeconds: 3.1, maxExtraSeconds: 40 },
+  face: { enabled: true as boolean, minOn: 4, turnSeconds: 0.45, maxTurnSeconds: 3.1, minPitchScale: 0.5, maxExtraSeconds: 30 /* 면을 하나씩 놓느라 더 쓰는 시간의 예산 (TBD 2026-12-25: 40 → 30). 넘는 모델은 타일이 많은 면부터 예산만큼만 하나씩 놓는다 — 놓는 차례(판 먼저 · 겉 타일 마지막)는 모든 면이 지킨다 */ },
   natural: { maxSecondsByParts: [[30, 15], [300, 30], [1500, 45], [Infinity, 60]] as readonly (readonly [number, number])[] },
   /**
    * 개별로 보여 주는 부품: 점수 = 처음 나오는 종류 · 큰 부품(넓이 상위 bigQuantile) · 서브모델의 마지막 부품 · 조립 단위(단계 · 서브모델)의 마지막. 점수가 0 이하인 부품은 개별로 뽑지 않는다
@@ -95,17 +95,17 @@ export const GUIDED_CONFIG = {
      *  - yawStepDeg · elevationsDeg = 후보 (첫 높이가 기본) · degPerSecond · tiltDegPerSecond = 옮겨 가는 동안의 평균 방위 · 높이 속도 (지표 M8의 한도 120도/초보다 한참 아래) · maxTurnDeg = 한 번에 도는 각의 위쪽
      *  - driftDegPerSecond · driftMaxDeg = 머무는 동안 다음 방위 쪽으로 흐르는 속도 · 각
      *  - weights = 값: occlusion × 가린 비율 + outward × (그 자리의 바깥쪽 방위에서 벗어난 반 바퀴 비율 — 옆면에 붙는 부품은 그 면 쪽에서 본다) + target × 영웅 방위 일정에서 벗어난 비율 + turn × 도는 각 + raise × 기본 높이에서 벗어난 각 + tilt × 높이 변화
-     *  - maxShots = 구도 수의 위쪽 (저장 스키마는 구도 64개까지 — Spread가 앞에 붙이는 한 장과 여유를 뺀 값. 넘으면 창을 더 길게 묶는다) · gentle = 큰 변화는 더 오래 걸려 옮긴다 (windowFrames 안에 방위 yawDeg · 보는 점 targetFrac × 대각선 · 거리 distRatio보다 덜 바뀌게, margin 배의 여유 — 지표 M11과 같은 기준)
+     *  - maxShots = 구도 수의 위쪽 (TBD 2026-12-25: 60 → 240. 저장 스키마는 구도 256개까지 — Spread가 앞에 붙이는 한 장과 여유를 뺀 값. 넘으면 창을 더 길게 묶는다) · gentle = 큰 변화는 더 오래 걸려 옮긴다 (windowFrames 안에 방위 yawDeg · 보는 점 targetFrac × 대각선 · 거리 distRatio보다 덜 바뀌게, margin 배의 여유 — 지표 M11과 같은 기준)
      *  - endTurnSeconds = 마지막 부품 뒤 완성 모델 전체로 물러나는 가장 짧은 시간 · endHoldSeconds = 물러난 뒤 모델 전체를 보여 주는 시간 (가까운 구도에서 끝나 완성 모델이 잘려 보이지 않게 — 꼬리 전체가 tailMaxSeconds를 넘지 않는 만큼)
      *  - outwardAt = 모델 가운데에서 이만큼(가로 반지름의 비율) 떨어진 자리부터 바깥쪽 방위를 온전히 따른다 · samples = 가림을 재는 점 · 상자의 표본 수
      */
     follow: {
       enabled: true as boolean, minSeconds: 1.2, travelShare: 0.7, arriveShare: 0.6, contextFrac: 0.1, contextMm: [10, 40] as readonly [number, number], fill: 0.92,
       yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 34, tiltDegPerSecond: 16, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
-      weights: { occlusion: 3, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
+      weights: { occlusion: 3, facing: 1.5, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, facingCos: 0.1, maxLagSeconds: 1.5, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
       /** 면(GUIDED_CONFIG.face)을 놓는 동안: 그 면의 정면에서 yawOffsetDeg만 비껴 선 채로 머문다 (옆면 sideElevationDeg · 윗면 topElevationDeg). 면이 바뀌는 틈(face.turnSeconds)에 degPerSecond · tiltDegPerSecond 안에서 돈다 (한 번에 maxTurnDeg까지) */
       face: { yawOffsetDeg: 20, sideElevationDeg: 16, topElevationDeg: 50, degPerSecond: 62, tiltDegPerSecond: 32, maxTurnDeg: 180, driftDegPerSecond: 22 },
-      maxShots: 60, gentle: { windowFrames: 15, yawDeg: 25, targetFrac: 0.25, distRatio: 0.3, margin: 1.6 }, endTurnSeconds: 1.2, endHoldSeconds: 1, tailMaxSeconds: 2.3,
+      maxShots: 240, gentle: { windowFrames: 15, yawDeg: 25, targetFrac: 0.25, distRatio: 0.3, margin: 1.6 }, endTurnSeconds: 1.2, endHoldSeconds: 1, tailMaxSeconds: 2.3,
     },
     /** 구역 구도(조립 구역이 둘 이상): 구도 하나 = 구역 하나. sidePad · topPad = 구역 상자에 날아오는 부품 몫으로 옆·아래 · 위에 더하는 여유(모델 대각선의 비율) · fill = 화면 채움 · holdBeforeSeconds = 구역 구도에서 카메라가 움직이기 전의 틈 (구도가 가까워 같은 회전에도 화면 변화가 커서 조금 길다) · endHoldSeconds = 마지막 부품이 놓인 뒤 완성 모델로 물러나기 전의 틈 (좁은 구도 → 전체라 변화가 가장 커서 다른 회전보다 길다) · contextPad = 이미 놓인 이웃을 구역 상자에 더하는 폭(구역 상자 대각선의 비율). 구역이 바뀌는 회전은 같은 물체면 turnSeconds.min, 다른 물체면 turnSeconds.max (TBD) */
     zone: {

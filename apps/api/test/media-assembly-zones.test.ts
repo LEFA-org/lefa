@@ -38,14 +38,14 @@ function check(m: ModelInfo, r: AssemblyZones) {
 describe('assemblyZones: Gingerbread House (1461 parts)', () => {
   it('with build steps and submodels it makes the nine zones of the design', () => {
     const r = assemblyZones(ginger()); check(ginger(), r);
-    expect(sizes(r)).toEqual([209, 197, 215, 215, 157, 284, 97, 51, 36]); // 2026-12-24 조립 순서 재설계: 구역 = 놓는 순서를 자른 것
+    expect(sizes(r)).toEqual([209, 228, 217, 248, 223, 152, 97, 51, 36]); // 2026-12-24 조립 순서 재설계: 구역 = 놓는 순서를 자른 것. 2026-12-25: 꽂힘 순서 · 면 규칙이 이 모델에도 적용돼 놓는 순서가 바뀌었다 (구역 수 · 물체 묶음은 그대로)
     expect(r.zones.map((z) => z.objects)).toEqual([[0], [0], [0], [0], [0], [0], [1], [2, 3], [4]]); // 집 6장 · 트리 · 소품 묶음 · 제설기
   });
   it('without steps, and without steps and submodels, it still makes nine zones, biggest object first', () => {
     const sub = assemblyZones(noSteps()); check(noSteps(), sub);
-    expect(sizes(sub)).toEqual([246, 232, 230, 254, 138, 177, 97, 64, 23]);
+    expect(sizes(sub)).toEqual([268, 255, 193, 245, 172, 144, 97, 64, 23]); // 2026-12-25: 꽂힘 순서 · 면 규칙이 이 모델에도 적용돼 놓는 순서가 바뀌었다
     const bare = ginger({ steps: 'none' }); const r = assemblyZones(bare); check(bare, r);
-    expect(sizes(r)).toEqual([257, 239, 225, 187, 202, 167, 97, 64, 23]);
+    expect(sizes(r)).toEqual([215, 231, 180, 201, 250, 200, 97, 64, 23]); // 2026-12-25: 위와 같은 이유
     expect(sizes(assemblyZones(ginger({ steps: 'zero' })))).toEqual(sizes(r));
   });
   // 2026-12-24 조립 순서 재설계: 파일 서브 조립 · 본체의 단계는 구덩이를 만들면 끊겨요 (겉보다 안을 먼저). 끊기지 않는 것은 똑같은 덩어리(복사본)의 한 벌뿐이에요

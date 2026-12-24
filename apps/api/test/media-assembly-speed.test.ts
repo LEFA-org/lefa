@@ -177,9 +177,8 @@ describe('assembly speed: in Manual the fast end follows the scene length', () =
   });
   it('the fast end is the scene length over the safe length', () => {
     expect(asmPaceView(markManual(build(m)), m)).toMatchObject({ max: ASM_PACE.max, overlap: false });
-    // 2×는 옮길 시간까지 넣으면 빽빽해서 덩어리 없이 조립한다
-    expect(asmScene(set(markManual(build(m)), ASM_PACE.max, m)).animationTracks.some((t) => t.lump)).toBe(false);
-    expect(asmScene(set(markManual(build(m)), TOP, m)).animationTracks.some((t) => t.lump)).toBe(true);
+    // 2026-12-25: 덩어리 붙이기는 기본으로 꺼져 있다 — 어느 빠르기에서도 덩어리 트랙이 없다
+    for (const v of [1, 1.5, ASM_PACE.max]) expect(asmScene(set(markManual(build(m)), v, m)).animationTracks.some((t) => t.lump)).toBe(false);
     const mid = markManual(target(100)); // 조립 장면이 안전 길이(약 70초)의 1.25배를 넘고 1.5배에 못 미친다
     expect(asmPaceView(mid, m)).toMatchObject({ max: 1.25, overlap: false });
     expect(asmSpeedOf(set(mid, 2, m))).toBe(1.25);
@@ -318,7 +317,8 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
   };
   it('narrations that cannot all fit a shorter video get shorter in the same row instead of covering each other, and come back', () => {
     const ids = ['a', 'b', 'c'];
-    const s0 = withSounds(base(), [['a', 300, 1000], ['b', 1300, 1000], ['c', 2300, 1000]]);
+    // 2026-12-25: 면마다 하나씩 놓느라 1× 영상이 길어져(조립 4980프레임) 1000프레임짜리 셋은 빠른 영상(3020프레임)에 그대로 들어간다 — 들어가지 않는 길이(1200 × 3)로 넣는다. 보는 것은 그대로
+    const s0 = withSounds(base(), [['a', 300, 1200], ['b', 1500, 1200], ['c', 2700, 1200]]);
     const fast = set(s0, 2, m); valid(fast); rowOk(fast, ids);
     expect(fast.tracks.length).toBe(s0.tracks.length);
     for (const id of ids) { expect(clipOf(fast, id).durationFrames).toBeGreaterThan(300); expect(Math.abs(at(fast, id) - at(s0, id))).toBeLessThan(0.002); }

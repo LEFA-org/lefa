@@ -11,7 +11,7 @@ export const APPROACH_CONFIG = {
    * 꽂힘 쌍 (2026-12-25 — 옆 스터드가 판을 뚫고 내려오던 원인): 두 부품의 "줄이지 않은" 상자가 최종 자리에서 한 축으로만 얇게(minMm 초과 · maxMm 이하 — 스터드 높이 1.6mm) 파고들고 나머지 두 축으로는 그보다 넓게 겹치면
    * 그 축으로 스터드가 꽂힌 쌍이다. 줄인 상자는 이 겹침을 일부러 못 본다(shrinkMm) — 그래서 꽂힌 상대가 이미 놓여 있으면 그 축을 따라(상대에서 멀어지는 쪽에서) 들어오는 길만 막히지 않은 것으로 본다. cos = 그 축과 길의 방향이 이루는 각의 코사인 아래 끝
    */
-  plug: { minMm: 0.2, maxMm: 2.4, cos: 0.985 },
+  plug: { minMm: 0.2, maxMm: 2.4, cos: 0.985, tiltEps: 0.02, parallel: 0.999, perPart: false as boolean },
   /** 도착 직전 이 거리(mm)까지는 겹쳐도 센 것이 아니다 (놓일 때의 맞물림 · 오버슈트 — MOTION_CONFIG.curve.overshootMaxMm와 같은 눈높이) */
   seatMm: 2.0,
   /**

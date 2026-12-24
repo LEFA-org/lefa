@@ -191,10 +191,8 @@ describe('assembly invariant 5: a lump built aside is carried as one piece onto 
   for (const name of Object.keys(MODELS)) for (const slug of SLUGS) it(`${slug} · ${name}`, () => {
     const r = scan(name, slug);
     console.log(`[asm-inv] ${slug} ${name}: lumps ${r.lumps} (${r.lumpParts} parts), carry frames ${r.carryFrames}, spread ${r.carrySpreadMm.toFixed(6)}mm, end ${r.endResidualMm.toFixed(6)}mm, deepest ${r.carryPenMax.toFixed(3)}`);
-    // 덩어리는 서브 조립이 있는 Gingerbread의 "설명서처럼"에서만 — 다른 조립에는 예외를 받는 부품이 없다
-    if (slug !== 'assembly' || name !== 'ginger') { expect(r.lumps).toBe(0); expect(r.lumpParts).toBe(0); return; }
-    expect(r.lumps).toBeGreaterThanOrEqual(2); expect(r.carryFrames).toBeGreaterThan(r.lumps); expect(r.lumpLeaks).toBe(0); expect(r.carryHidden).toBe(0);
-    expect(r.carrySpreadMm).toBeLessThan(1e-6); expect(r.dockGapMm).toBeLessThan(1e-6); expect(r.endResidualMm).toBeLessThan(1e-6);
-    expect(r.carryPenMax).toBeLessThanOrEqual(L.penetration.overlapFrac);
+    // 2026-12-25: 덩어리 붙이기는 기본으로 꺼져 있다 (면 단위 조립 — 통째로 날아와 붙지 않는다). 어느 조립에도 덩어리가 없다.
+    // 켠 계획의 불변식(옮기는 동안 한 덩어리 · 붙은 뒤 남는 오프셋 0 · 뚫지 않기)은 media-guided-lump.test.ts가 지킨다
+    expect(r.lumps).toBe(0); expect(r.lumpParts).toBe(0);
   }, T);
 });

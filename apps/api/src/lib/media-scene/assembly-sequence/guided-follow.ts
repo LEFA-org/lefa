@@ -7,11 +7,12 @@
 //               앞 구도에서 옮겨 갈 시간 × degPerSecond 안에서만 돈다 (급회전 없음 — 지표 M8) · 끝 공개(영웅 방위)까지 남은 시간 안에 돌아올 수 있는 띠 안에 머문다.
 //  옮겨 가기  : 창 사이 시간의 travelShare 동안 부드럽게 옮겨 가고(camera-shots의 단조 곡선), 나머지는 같은 구도에서 다음 방위 쪽으로 천천히 흐른다.
 import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
-import { worldBoxesOf } from '../approach';
+import { plugDir, plugsOf, worldBoxesOf } from '../approach';
 import type { AnimationTrack, Bounds, CameraShot, Vec3 } from '../schema';
 import type { GuidedSeg } from './guided-beat';
 import type { PlannedLump } from './guided-lump';
 import { activeFaces, type GuidedOrder } from './guided-order';
+import { studAxis } from './seat';
 import { diagOf, segmentHitsBox, type View } from './sequential';
 import type { SequenceInput } from './types';
 
@@ -28,15 +29,15 @@ export type FollowInput = {
 };
 
 /** 따라가는 구도들 (마지막 = 완성 모델 와이드 — Reveal 장면의 처음과 같다). 상자를 모르는 모델이나 트랙이 없으면 null */
-export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: readonly GuidedSeg[]; tracks: readonly AnimationTrack[]; lastArrival: number; faced?: boolean }, lumps: readonly PlannedLump[], inp: FollowInput): CameraShot[] | null {
+export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: readonly GuidedSeg[]; tracks: readonly AnimationTrack[]; lastArrival: number; faced?: boolean; faceSkip?: Uint8Array | null }, lumps: readonly PlannedLump[], inp: FollowInput): CameraShot[] | null {
   const F = G.camera.follow; const { model, fps } = o; const wb = worldBoxesOf(model); const seq = order.seq;
   if (!wb || !beat.tracks.length) return null;
   const known = (i: number) => !Number.isNaN(wb.box[seq[i]!.idx * 6]!);
   const diag = Math.max(1, diagOf(model.bounds));
   const lumpAt = (i: number) => lumps.findIndex((l) => i >= l.lo && i < l.hi);
-  const faces = beat.faced ? activeFaces(model) : null; const faceAt = (i: number) => (faces ? faces.of[seq[i]!.idx]! : -1); const FC = F.face; const faceTurn = Math.max(2, Math.round(G.face.turnSeconds * fps));
+  const faces = beat.faced ? activeFaces(model) : null; const faceAt = (i: number) => { const f = faces ? faces.of[seq[i]!.idx]! : -1; return f >= 0 && beat.faceSkip?.[f] ? -1 : f; }; const FC = F.face; const faceTurn = Math.max(2, Math.round(G.face.turnSeconds * fps));
 
-  // ── 창 ── (구도 수는 저장 스키마의 상한(구도 64개) 안 — 넘으면 창을 더 길게 묶는다)
+  // ── 창 ── (구도 수는 저장 스키마의 상한 안 (follow.maxShots) — 넘으면 창을 더 길게 묶는다)
   const cap = Math.max(1, Math.min(F.maxShots, inp.maxShots ?? F.maxShots) - 1);
   const windowsOf = (minFrames: number): Win[] => {
   const wins: Win[] = []; let cur: Win | null = null;
@@ -46,6 +47,18 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
     const span = Math.max(1, tr.durationFrames - 1); const end = tr.startFrame + (built ? Math.round(tr.lump!.build! * span) : span);
     const place = built ? k : -1; const flight = Math.round((sg.kind === 'ind' ? G.beat.individual.flightSeconds : G.beat.burst.flightSeconds) * fps);
     const fc = built ? -1 : faceAt(sg.idxs[0]!);
+    // 묶음(여러 부품이 잇달아 오는 트랙)은 도착 시간으로 잘라 창을 나눈다 — 한 구도가 묶음 전체(수십 개 · 넓은 자리)를 잡으면 끼우는 곳이 작게 보인다 (2026-12-25)
+    if (!built && fc < 0 && sg.kind === 'burst' && sg.idxs.length > 1) {
+      const m = sg.idxs.length; const stag = Math.max(0, span - flight); const parts = Math.max(1, Math.min(m, Math.round(stag / minFrames)));
+      for (let c = 0; c < parts; c++) {
+        const a = Math.round((c * m) / parts), b = Math.round(((c + 1) * m) / parts); if (b <= a) continue;
+        const s0 = tr.startFrame + Math.round((a / (m - 1)) * stag); const e0 = tr.startFrame + flight + Math.round(((b - 1) / (m - 1)) * stag);
+        if (cur && (cur.place !== place || cur.face !== fc || s0 - cur.start >= minFrames)) flush();
+        if (!cur) cur = { face: -1, start: s0, key: s0 + Math.round(F.arriveShare * Math.min(Math.max(1, e0 - s0), flight)), end: e0, idxs: [], offset: null, place };
+        cur.idxs.push(...sg.idxs.slice(a, b)); cur.end = Math.max(cur.end, e0);
+      }
+      return;
+    }
     if (cur && (cur.place !== place || cur.face !== fc || (fc < 0 && tr.startFrame - cur.start >= minFrames))) flush();
     if (!cur) cur = { face: fc, start: tr.startFrame, key: fc >= 0 ? tr.startFrame : tr.startFrame + Math.round(F.arriveShare * Math.min(span, flight)), end, idxs: [], offset: built ? lumps[k]!.offset : null, place };
     cur.idxs.push(...sg.idxs); cur.end = Math.max(cur.end, end);
@@ -85,11 +98,14 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
   // 끝 공개까지 돌아올 수 있는 띠 (뒤에서부터)
   const band: number[] = new Array(list.length); for (let i = list.length - 1; i >= 0; i--) band[i] = Math.min(180, (i === list.length - 1 ? 0 : band[i + 1]!) + reachOf(i));
   const W = F.weights; const placedBefore = (w: Win) => Math.min(...w.idxs);
+  // 끼우는 쪽: 먼저 놓인 꽂힌 이웃에서 멀어지는 방향 (하나로 정해질 때), 아니면 스터드 축 — 카메라가 이 쪽에 서야 끼우는 곳이 보인다 (지표 M22의 뒷면)
+  const plugs = plugsOf(wb); const posOf = new Int32Array(model.instances.length).fill(-1); seq.forEach((p, i) => { posOf[p.idx] = i; });
+  const sideOf = (k: number): Vec3 => { const idx = seq[k]!.idx; let code = -1; for (const [q, c] of plugs.of[idx] ?? []) { if (posOf[q]! < 0 || posOf[q]! >= k) continue; if (code < 0) code = c; else if (code !== c) { code = -2; break; } } return code >= 0 ? plugDir(code, plugs.dirs) : studAxis(model.instances[idx]!.transform) ?? [0, 1, 0]; };
   const shots: CameraShot[] = []; let prev: View | null = inp.lead?.view ?? null;
   list.forEach((w, i) => {
     const box = boxOfWin(w); const c: Vec3 = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
     const far = 2.2 * diagOf(box); const off = w.offset ?? [0, 0, 0];
-    const pts = every(w.idxs.filter(known), F.samples.points).map((k) => { const at = seq[k]!.idx * 6; return [(wb.box[at]! + wb.box[at + 3]!) / 2 + off[0]!, (wb.box[at + 1]! + wb.box[at + 4]!) / 2 + off[1]!, (wb.box[at + 2]! + wb.box[at + 5]!) / 2 + off[2]!] as Vec3; });
+    const picked = every(w.idxs.filter(known), F.samples.points); const sides = picked.map(sideOf); const pts = picked.map((k) => { const at = seq[k]!.idx * 6; return [(wb.box[at]! + wb.box[at + 3]!) / 2 + off[0]!, (wb.box[at + 1]! + wb.box[at + 4]!) / 2 + off[1]!, (wb.box[at + 2]! + wb.box[at + 5]!) / 2 + off[2]!] as Vec3; });
     // 가리는 상자: 이미 놓인 부품 가운데 구도 근처의 것 (카메라까지의 거리 안)
     const cut = placedBefore(w); const near: number[] = [];
     for (let k = 0; k < cut; k++) { if (!known(k) || (w.place >= 0 && lumpAt(k) === w.place)) continue; const at = seq[k]!.idx * 6; let d2 = 0; for (let a = 0; a < 3; a++) { const v = Math.max(wb.box[at + a]! - c[a]!, 0, c[a]! - wb.box[at + 3 + a]!); d2 += v * v; } if (d2 <= far * far) near.push(at); }
@@ -105,7 +121,8 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
       const toHero = wrap(yaw - hero); if (Math.abs(toHero) > band[i]! + 1e-9) continue;
       const a = (yaw * Math.PI) / 180, e = (el * Math.PI) / 180; const dir: Vec3 = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)];
       let hidden = 0; for (const p of pts) { const cam: Vec3 = [p[0] + dir[0] * far, p[1] + dir[1] * far, p[2] + dir[2] * far]; if (walls.some((at) => segmentHitsBox(p, cam, wb.box, at))) hidden++; }
-      const cost = W.occlusion * (pts.length ? hidden / pts.length : 0) + W.outward * outK * (Math.abs(wrap(yaw - outYaw)) / 180) + W.target * (Math.abs(wrap(yaw - target)) / 180)
+      let away = 0; for (const d of sides) if (d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2] < F.facingCos) away++;
+      const cost = W.occlusion * (pts.length ? hidden / pts.length : 0) + W.facing * (sides.length ? away / sides.length : 0) + W.outward * outK * (Math.abs(wrap(yaw - outYaw)) / 180) + W.target * (Math.abs(wrap(yaw - target)) / 180)
         + W.turn * (from ? Math.abs(wrap(yaw - from.yawDeg)) / 180 : 0) + W.raise * (Math.abs(el - F.elevationsDeg[0]!) / 90) + (from ? W.tilt * (Math.abs(el - from.elevationDeg) / 90) : 0);
       if (cost < bestCost - 1e-9) { bestCost = cost; best = { yawDeg: yaw, elevationDeg: el }; }
     }
@@ -117,7 +134,7 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
       const front = (Math.atan2(nrm[0], nrm[2]) * 180) / Math.PI; const ref = from?.yawDeg ?? hero;
       const off = Math.abs(wrap(front + FC.yawOffsetDeg - ref)) <= Math.abs(wrap(front - FC.yawOffsetDeg - ref)) ? FC.yawOffsetDeg : -FC.yawOffsetDeg;
       let yaw = ref + wrap(front + off - ref); if (from) yaw = from.yawDeg + clamp(yaw - from.yawDeg, -reachF, reachF);
-      best = { yawDeg: yaw, elevationDeg: FC.sideElevationDeg };
+      best = { yawDeg: yaw, elevationDeg: clamp((Math.asin(clamp(nrm[1], -1, 1)) * 180) / Math.PI, FC.sideElevationDeg, FC.topElevationDeg) }; // 기울어진 면(지붕)은 면이 올려다보는 만큼 위에서
     }
     // 후보가 하나도 안 남으면(띠가 좁다): 앞 구도에서 영웅 방위 쪽으로 돌 수 있는 만큼
     if (!best) { const base = from ?? inp.first ?? { yawDeg: hero, elevationDeg: F.elevationsDeg[0]! }; const d = wrap(hero - base.yawDeg); best = { yawDeg: base.yawDeg + clamp(d, -reach, reach), elevationDeg: base.elevationDeg }; }
@@ -131,6 +148,11 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
   for (let i = 1; i < shots.length; i++) {
     const a = shots[i - 1]!, b = shots[i]!; const ca = centre(a.box), cb = centre(b.box);
     const need = M.windowFrames * M.margin * Math.max(Math.abs(wrap(b.yawDeg - a.yawDeg)) / M.yawDeg, Math.hypot(cb[0] - ca[0], cb[1] - ca[1], cb[2] - ca[2]) / (M.targetFrac * diag), Math.abs(Math.log(Math.max(1e-6, diagOf(b.box)) / Math.max(1e-6, diagOf(a.box)))) / Math.log(1 + M.distRatio));
+    // 창 사이 시간이 모자라면 구도가 조금 늦게 도착한다 (maxLagSeconds까지) — 부품이 나는 동안 화면이 휙 바뀌는 것보다 낫다 (2026-12-25). 면에서 면으로는 아래의 틈에서 옮긴다
+    if (Math.ceil(need) > gapOf(i - 1) - 1 && list[i] && !(list[i]!.face >= 0 && list[i - 1]!.face >= 0)) {
+      const late = Math.min((i + 1 < list.length ? frames[i + 1]! : beat.lastArrival) - 2, frames[i]! + Math.round(F.maxLagSeconds * fps), a.frame + Math.ceil(need) + 1);
+      if (late > frames[i]!) { frames[i] = late; b.frame = late; }
+    }
     a.travelFrames = Math.max(1, Math.min(Math.max(a.travelFrames ?? 1, Math.ceil(need)), gapOf(i - 1) - 1));
     // 면이 바뀌는 구도는 부품이 날지 않는 틈(face.turnSeconds) 안에서만 옮겨 간다 — 앞 면의 마지막 부품이 놓이는 것을 끝까지 본다
     if (list[i] && list[i]!.face >= 0 && list[i - 1]!.face >= 0) a.travelFrames = turnFrames(i);

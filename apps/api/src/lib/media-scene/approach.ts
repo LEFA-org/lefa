@@ -48,12 +48,15 @@ export function partBoxesFromGlb(bytes: Uint8Array, partCount: number): (Box6 | 
 // ── 모델 상자 (인스턴스마다) ──
 type ModelLike = { instances: readonly { transform?: readonly number[] | null; part?: number | null }[]; parts?: readonly { box?: Box6 | null }[] };
 /** 인스턴스 i의 축 정렬 바깥 상자 = box[6i..6i+5] (모를 때 minX = NaN), shr = 같은 상자를 안쪽으로 shrink만큼 줄인 것 */
-export type WorldBoxes = { n: number; box: Float64Array; shr: Float64Array; known: number };
+export type WorldBoxes = { n: number; box: Float64Array; shr: Float64Array; known: number;
+  /** 부품의 실제 방향 (꽂힘 쌍을 짚을 때 — plugsOf): rot[9i..] = 로컬 세 축의 세계 방향(단위 벡터, 축마다 3칸) · half[3i..] = 로컬 축마다 상자의 반 길이 · ctr[3i..] = 상자 가운데 · tilted[i] = 1이면 세계 축과 나란하지 않게 놓인 부품 (지붕 · 비스듬히 돌린 부품) */
+  rot: Float64Array; half: Float64Array; ctr: Float64Array; tilted: Uint8Array };
 const worlds = new WeakMap<object, WorldBoxes | null>();
 /** 모델의 인스턴스 상자들. 아는 상자가 하나도 없으면 null (이 모델은 예전 방향 그대로) */
 export function worldBoxesOf(model: ModelLike): WorldBoxes | null {
   const hit = worlds.get(model); if (hit !== undefined) return hit;
   const n = model.instances.length; const box = new Float64Array(n * 6).fill(NaN); const shr = new Float64Array(n * 6).fill(NaN); let known = 0;
+  const rot = new Float64Array(n * 9); const half = new Float64Array(n * 3); const ctr = new Float64Array(n * 3); const tilted = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const inst = model.instances[i]!; const t = inst.transform; const b = inst.part != null ? model.parts?.[inst.part]?.box : null;
     if (!t || t.length < 16 || !b || !isBox6(b)) continue;
@@ -64,11 +67,13 @@ export function worldBoxesOf(model: ModelLike): WorldBoxes | null {
       const h = Math.abs(t[k]!) * hx + Math.abs(t[4 + k]!) * hy + Math.abs(t[8 + k]!) * hz;
       box[o + k] = c - h; box[o + 3 + k] = c + h;
       const s = Math.min(C.shrinkMm + 1e-3, h / 2); // 한 축 길이 2h의 1/4 (+ 부동소수점으로 면이 닿는 것을 겹침으로 세지 않는 1μm)
-      shr[o + k] = c - h + s; shr[o + 3 + k] = c + h - s;
+      shr[o + k] = c - h + s; shr[o + 3 + k] = c + h - s; ctr[i * 3 + k] = c;
     }
+    const hs = [hx, hy, hz];
+    for (let a = 0; a < 3; a++) { const len = Math.hypot(t[a * 4]!, t[a * 4 + 1]!, t[a * 4 + 2]!) || 1; half[i * 3 + a] = hs[a]! * len; for (let k = 0; k < 3; k++) { const v = t[a * 4 + k]! / len; rot[i * 9 + a * 3 + k] = v; if (Math.abs(v) > C.plug.tiltEps && Math.abs(v) < 1 - C.plug.tiltEps) tilted[i] = 1; } }
     known++;
   }
-  const out = known ? { n, box, shr, known } : null;
+  const out = known ? { n, box, shr, known, rot, half, ctr, tilted } : null;
   worlds.set(model, out);
   return out;
 }
@@ -113,7 +118,9 @@ function waitCtxOf(w: WorldBoxes, wt: WaitingParts): WaitCtx {
 
 // ── 꽂힘 쌍 (스터드가 꽂힌 이웃 — APPROACH_CONFIG.plug) ──
 /** of[a].get(b) = 축(0 x · 1 y · 2 z) × 2 + (a가 b의 + 쪽에 있으면 1): a는 그 축의 그 쪽에서만 b에 꽂힐 수 있다 */
-export type Plugs = { of: (Map<number, number> | null)[]; pairs: number };
+export type Plugs = { of: (Map<number, number> | null)[]; pairs: number;
+  /** 세계 축이 아닌 꽂힘 축 (기울어진 부품끼리 — 지붕 판 위의 타일): 코드 = (3 + 칸) × 2 + (a가 그 방향의 + 쪽이면 1). 방향은 plugDir(code, dirs) */
+  dirs: Vec3[] };
 const plugCache = new WeakMap<WorldBoxes, Plugs>();
 export function plugsOf(w: WorldBoxes): Plugs {
   const hit = plugCache.get(w); if (hit) return hit;
@@ -130,26 +137,55 @@ export function plugsOf(w: WorldBoxes): Plugs {
     const up = b[p + axis]! + b[p + 3 + axis]! > b[r + axis]! + b[r + 3 + axis]! ? 1 : 0;
     (of[i] ??= new Map()).set(q, axis * 2 + up); (of[q] ??= new Map()).set(i, axis * 2 + (1 - up)); pairs++;
   };
+  // 기울어진 부품이 낀 쌍 (2026-12-25 — 세계 축 상자는 기울어진 부품에서 부풀어, 안 꽂힌 이웃을 꽂혔다고 짚었다): 두 부품이 함께 가진 로컬 축(스터드 축은 그 둘레로 돌려 꽂을 수 있다)에서만 꽂힌다.
+  // 그 축으로 얇게(minMm ~ maxMm) 겹치고, 나머지 두 방향으로는 깊이 겹칠 때. 함께 가진 축이 없으면(경첩 · 클립으로 꺾인 이웃) 꽂힌 것이 아니다
+  const dirs: Vec3[] = [];
+  const axisOf = (x: number, y: number, z: number): number => { // 방향 → 축 번호 × 2 + (축의 + 쪽이면 1)
+    const v = [x, y, z]; for (let k = 0; k < 3; k++) if (Math.abs(v[k]!) > 1 - P.tiltEps) return k * 2 + (v[k]! > 0 ? 1 : 0);
+    for (let j = 0; j < dirs.length; j++) { const d = dirs[j]!; const dot = d[0] * x + d[1] * y + d[2] * z; if (Math.abs(dot) > P.parallel) return (3 + j) * 2 + (dot > 0 ? 1 : 0); }
+    dirs.push([x, y, z]); return (3 + dirs.length - 1) * 2 + 1;
+  };
+  const span = (i: number, x: number, y: number, z: number, own: number): [number, number] => { // 방향 (x, y, z)에 비친 상자의 [가운데, 반 길이] — own = 그 방향이 제 로컬 축이면 그 칸 (정확), 아니면 -1 (바깥 상자)
+    const c = w.ctr[i * 3]! * x + w.ctr[i * 3 + 1]! * y + w.ctr[i * 3 + 2]! * z; if (own >= 0) return [c, w.half[i * 3 + own]!];
+    let h = 0; for (let a = 0; a < 3; a++) h += Math.abs(w.rot[i * 9 + a * 3]! * x + w.rot[i * 9 + a * 3 + 1]! * y + w.rot[i * 9 + a * 3 + 2]! * z) * w.half[i * 3 + a]!; return [c, h];
+  };
+  const lap = (m: [number, number], k: [number, number]) => Math.min(m[0] + m[1], k[0] + k[1]) - Math.max(m[0] - m[1], k[0] - k[1]);
+  const testTilted = (i: number, q: number) => {
+    if (q === i || stamp[q] === i || of[i]?.has(q)) return; stamp[q] = i; let ai = -1, aq = -1, thin = 0;
+    for (let a = 0; a < 3; a++) { const x = w.rot[i * 9 + a * 3]!, y = w.rot[i * 9 + a * 3 + 1]!, z = w.rot[i * 9 + a * 3 + 2]!;
+      for (let c = 0; c < 3; c++) {
+        if (Math.abs(x * w.rot[q * 9 + c * 3]! + y * w.rot[q * 9 + c * 3 + 1]! + z * w.rot[q * 9 + c * 3 + 2]!) <= P.parallel) continue;
+        const l = lap(span(i, x, y, z, a), span(q, x, y, z, c)); if (l <= P.minMm) return; if (l <= P.maxMm) { thin++; ai = a; aq = c; }
+      } }
+    if (thin !== 1) return;
+    for (let a = 0; a < 3; a++) { if (a === ai) continue; const x = w.rot[i * 9 + a * 3]!, y = w.rot[i * 9 + a * 3 + 1]!, z = w.rot[i * 9 + a * 3 + 2]!; if (lap(span(i, x, y, z, a), span(q, x, y, z, -1)) <= P.maxMm) return; }
+    for (let c = 0; c < 3; c++) { if (c === aq) continue; const x = w.rot[q * 9 + c * 3]!, y = w.rot[q * 9 + c * 3 + 1]!, z = w.rot[q * 9 + c * 3 + 2]!; if (lap(span(q, x, y, z, c), span(i, x, y, z, -1)) <= P.maxMm) return; }
+    const x = w.rot[i * 9 + ai * 3]!, y = w.rot[i * 9 + ai * 3 + 1]!, z = w.rot[i * 9 + ai * 3 + 2]!; const s = span(i, x, y, z, ai)[0] > span(q, x, y, z, aq)[0] ? 1 : -1; // i가 q에서 멀어지는 쪽
+    const code = axisOf(x * s, y * s, z * s);
+    (of[i] ??= new Map()).set(q, code); (of[q] ??= new Map()).set(i, code ^ 1); pairs++;
+  };
+  const pair = (i: number, q: number) => (w.tilted[i] || w.tilted[q] ? testTilted(i, q) : test(i, q));
   for (let i = 0; i < w.n; i++) {
     const o = i * 6; if (Number.isNaN(b[o]!)) continue;
-    for (const q of g.big) if (!Number.isNaN(b[q * 6]!)) test(i, q);
+    for (const q of g.big) if (!Number.isNaN(b[q * 6]!)) pair(i, q);
     const x0 = cellOf(b[o]!, g.cell), y0 = cellOf(b[o + 1]!, g.cell), z0 = cellOf(b[o + 2]!, g.cell), x1 = cellOf(b[o + 3]!, g.cell), y1 = cellOf(b[o + 4]!, g.cell), z1 = cellOf(b[o + 5]!, g.cell);
     if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > C.grid.maxCellsPerBox) continue; // 큰 상자는 상대 쪽 고리(g.big)에서 만난다
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (const q of g.cells.get(cellKey(x, y, z)) ?? []) test(i, q);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (const q of g.cells.get(cellKey(x, y, z)) ?? []) pair(i, q);
   }
-  const out = { of, pairs }; plugCache.set(w, out); return out;
+  const out = { of, pairs, dirs }; plugCache.set(w, out); return out;
 }
 /** 꽂힘 코드의 축 방향 (a가 b에서 멀어지는 쪽 — a는 이 방향에서 들어온다) */
-export const plugDir = (code: number): Vec3 => { const v: [number, number, number] = [0, 0, 0]; v[code >> 1] = code & 1 ? 1 : -1; return v; };
+export const plugDir = (code: number, dirs: readonly Vec3[] = []): Vec3 => { const a = code >> 1; const s = code & 1 ? 1 : -1; if (a >= 3) { const d = dirs[a - 3] ?? [0, 1, 0]; return [d[0] * s, d[1] * s, d[2] * s]; } const v: [number, number, number] = [0, 0, 0]; v[a] = s; return v; };
 /** 제자리에서 (vx, vy, vz) 쪽으로 떠나는(= 그쪽에서 들어오는) 길이 꽂힘 코드와 맞는가 */
-export function plugAllows(code: number, vx: number, vy: number, vz: number): boolean {
+export function plugAllows(code: number, vx: number, vy: number, vz: number, dirs: readonly Vec3[] = []): boolean {
   const len = Math.hypot(vx, vy, vz); if (len < 1e-9) return true;
+  if (code >> 1 >= 3) { const p = plugDir(code, dirs); return (p[0] * vx + p[1] * vy + p[2] * vz) / len >= C.plug.cos; }
   const d = (code >> 1) === 0 ? vx : (code >> 1) === 1 ? vy : vz;
   return (code & 1 ? d : -d) / len >= C.plug.cos;
 }
 
 // ── 스윕 겹침 ──
-type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null; /** 지금 부품이 옆자리에서 만드는 덩어리의 것일 때 (ApproachReq.shift · done) */ shift: Vec3 | null; done: number; /** 지금 부품의 꽂힘 쌍 (없으면 null) */ plug: Map<number, number> | null };
+type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null; /** 지금 부품이 옆자리에서 만드는 덩어리의 것일 때 (ApproachReq.shift · done) */ shift: Vec3 | null; done: number; /** 지금 부품의 꽂힘 쌍 (없으면 null) */ plug: Map<number, number> | null; /** 기울어진 꽂힘 축의 방향 (Plugs.dirs) */ dirs: readonly Vec3[] };
 /** 덩어리 묶음 (한 덩어리의 부품은 그 덩어리 안의 놓인 부품만 막는 것으로 본다 — 덩어리는 다른 곳에서 조립된다) */
 export type LumpGroups = { of: Int32Array; ordIn: Float64Array };
 /** 두 인스턴스의 (줄인) 상자가 최종 자리에서 겹치는가 — 축 정렬 상자는 곡면 · 경사 · 맞물린 부품의 빈 귀퉁이까지 감싸 원래부터 겹친 쌍이 있다. 그런 쌍은 막는 것으로 세지 않는다 (길이 어디로 나 있어도 상자로는 못 피한다) */
@@ -229,7 +265,7 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
     if (c.stamp[q] === sid) return; c.stamp[q] = sid;
     if (c.selfGrp !== 0 ? c.grp!.of[q] !== c.selfGrp || !(c.grp!.ordIn[q]! < ordP) : !(c.ord[q]! < ordP)) return;
     // 꽂힌 상대가 이미 놓여 있다: 제자리 곁의 구간은 그 축을 따라 상대에서 멀어지는 쪽으로만 — 아니면 스터드가 상대의 몸을 가로질러 지나간다 (줄인 상자는 못 보는 겹침). 구간 전체가 막힌 것으로 센다
-    if (c.plug && restDir !== null) { const pc = c.plug.get(q); if (pc !== undefined && !plugAllows(pc, restDir[0], restDir[1], restDir[2])) { c.left--; total += len; return; } }
+    if (c.plug && restDir !== null) { const pc = c.plug.get(q); if (pc !== undefined && !plugAllows(pc, restDir[0], restDir[1], restDir[2], c.dirs)) { c.left--; total += len; return; } }
     // 최종 자리에서 이미 겹친 쌍(곡면 · 경사 · 맞물림의 상자 귀퉁이): 가운데끼리 멀어지는 쪽으로만 가면 겹침이 줄기만 한다 (축 정렬 상자의 겹친 길이는 가운데가 멀어질수록 늘지 않는다) — 그러면 막지 않는다.
     // 한 축이라도 상대 쪽으로 다가가면 상자가 더 파고든다: 그 쌍도 막는 것으로 센다 (2026-12-22 — 예전에는 겹친 쌍을 통째로 건너뛰어 그 이웃을 뚫고 들어왔다)
     // 한쪽 끝이 제자리 곁(seat 안)인 구간만 이 규칙으로 판정한다. 제자리에서 떨어진 구간(분해 자리 → 중간 지점 · 호의 앞쪽, restDir === null)에서는 겹친 쌍을 막지 않는 것으로 본다 —
@@ -334,7 +370,7 @@ function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | nul
   if (bestScore > 0 && r.reach) {
     const hr = Math.hypot(e[0], e[2]);
     // 꽂힌 상대가 있으면 그 축 방향을 먼저 본다 (그 밖의 방향은 상대가 놓여 있는 한 막힌 것으로 센다)
-    const plugFirst: Vec3[] = []; for (const code of ctx.plug?.values() ?? []) { const d = plugDir(code); if (!plugFirst.some((x) => x[0] === d[0] && x[1] === d[1] && x[2] === d[2])) plugFirst.push(d); }
+    const plugFirst: Vec3[] = []; for (const code of ctx.plug?.values() ?? []) { const d = plugDir(code, ctx.dirs); if (!plugFirst.some((x) => x[0] === d[0] && x[1] === d[1] && x[2] === d[2])) plugFirst.push(d); }
     search: for (const d of [...plugFirst, ...approachCandidates([0, 1, 0], hr > 1e-6 ? e : null).slice(1)]) for (const k of [1, 2, 3, 4, 6]) {
       if (ctx.left <= 0) break search;
       const via: Vec3 = [d[0] * r.reach * k, d[1] * r.reach * k, d[2] * r.reach * k]; const sc = score(via);
@@ -347,21 +383,21 @@ function solveFixed(ctx: Ctx, r: ApproachReq, h: Vec3, c0: Vec3): Approach | nul
 /** unplugged = 꽂힘 규칙(plugsOf)을 지키는 길이 없어 그 규칙 없이 푼 부품의 수 — 스터드가 이웃을 스칠 수 있는 부품 (지표 M20이 잰다) */
 export type ApproachStats = { parts: number; keptUserDir: number; rerouted: number; blocked: number; skipped: number; boxTests: number; unplugged?: number };
 export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number, reqs: readonly ApproachReq[], stats?: ApproachStats, grp: LumpGroups | null = null, waiting: WaitingParts | null = null): (Approach | null)[] {
-  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null, shift: null, done: 0, plug: null };
-  // 꽂힘 규칙은 "조립" 템플릿의 두 스타일(끼우는 축이 있는 Guided · 바닥에 펼친 Spread)에서, 놓는 차례가 꽂힘을 하나도 어기지 않을 때만 봐요 (먼저 놓인 꽂힌 이웃이 서로 다른 축 · 쪽에 있는 부품이 없을 때).
-  // 어기는 부품이 있는 모델(순서로 못 푼 모델 — 상자만으로는 꽂힌 쌍을 잘못 짚는 곡면 · 경사 부품이 많다)은 예전 풀이 그대로예요 — 다른 템플릿의 결과도 그대로
-  const asm = reqs.some((r) => r.axes || r.lift !== undefined); const plugs = asm ? plugsOf(w) : null; let plugOn = false;
+  const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null, shift: null, done: 0, plug: null, dirs: [] };
+  // 꽂힘 규칙은 "조립" 템플릿의 두 스타일(끼우는 축이 있는 Guided · 바닥에 펼친 Spread)에서 봐요. 놓는 차례가 꽂힘을 어기는 부품(먼저 놓인 꽂힌 이웃이 서로 다른 축 · 쪽에 있어 어느 길로도 못 들어오는 부품)은
+  // 그 부품만 예전 풀이로 풀어요 (2026-12-25 — 예전에는 그런 부품이 하나라도 있으면 모델 전체에서 규칙을 껐다). 다른 템플릿의 결과는 그대로
+  const asm = reqs.some((r) => r.axes || r.lift !== undefined); const plugs = asm ? plugsOf(w) : null; let plugOn = false; const clash = plugs ? new Uint8Array(w.n) : null;
   if (plugs) {
-    let bad = 0;
-    for (const r of reqs) { const m = r.axes || r.lift !== undefined ? plugs.of[r.idx] : null; if (!m) continue; plugOn = true; let code = -1; for (const [q, c] of m) { if (!(ord[q]! < r.ord)) continue; if (code < 0) code = c; else if (code !== c) { bad++; break; } } }
-    if (bad) plugOn = false;
+    ctx.dirs = plugs.dirs;
+    for (const r of reqs) { const m = r.axes || r.lift !== undefined ? plugs.of[r.idx] : null; if (!m) continue; plugOn = true; let code = -1; for (const [q, c] of m) { if (!(ord[q]! < r.ord)) continue; if (code < 0) code = c; else if (code !== c) { clash![r.idx] = 1; break; } } }
+    if (!C.plug.perPart && clash!.some((v) => v === 1)) plugOn = false;
   }
   let usePlug = true;
   const one = (r: ApproachReq): Approach | null => {
     if (stats) stats.parts++;
     if (ctx.left <= 0 || Number.isNaN(w.shr[r.idx * 6]!) || !(r.dist > C.seatMm)) { if (stats) stats.skipped++; return null; }
     ctx.self = r.idx; ctx.selfGrp = r.group ?? 0; ctx.selfDep = r.dep ?? null; ctx.shift = grp && r.group ? r.shift ?? null : null; ctx.done = r.done ?? 0; const o = r.idx * 6; const s = w.shr;
-    ctx.plug = usePlug && plugOn && plugs && (r.axes || r.lift !== undefined) ? plugs.of[r.idx] ?? null : null;
+    ctx.plug = usePlug && plugOn && plugs && !clash![r.idx] && (r.axes || r.lift !== undefined) ? plugs.of[r.idx] ?? null : null;
     const h: Vec3 = [(s[o + 3]! - s[o]!) / 2, (s[o + 4]! - s[o + 1]!) / 2, (s[o + 5]! - s[o + 2]!) / 2];
     const c0: Vec3 = [(s[o]! + s[o + 3]!) / 2, (s[o + 1]! + s[o + 4]!) / 2, (s[o + 2]! + s[o + 5]!) / 2];
     ctx.c0 = c0;
@@ -371,7 +407,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
       const at2 = (d: Vec3, t: number): Vec3 => [c0[0] + d[0] * t, c0[1] + d[1] * t, c0[2] + d[2] * t];
       const under = (d: Vec3, t: number) => c0[1] + d[1] * t + bottomRel < floor - C.shrinkMm;
       let best: Vec3 = [0, 1, 0]; let bestScore = Infinity;
-      const plugFirst: Vec3[] = []; for (const code of ctx.plug?.values() ?? []) { const d = plugDir(code); if (!plugFirst.some((x) => x[0] === d[0] && x[1] === d[1] && x[2] === d[2])) plugFirst.push(d); }
+      const plugFirst: Vec3[] = []; for (const code of ctx.plug?.values() ?? []) { const d = plugDir(code, ctx.dirs); if (!plugFirst.some((x) => x[0] === d[0] && x[1] === d[1] && x[2] === d[2])) plugFirst.push(d); }
       for (const d of [...plugFirst, ...approachCandidates([0, 1, 0], rq.dir[1] < 0.99 ? rq.dir : null)]) {
         const sc = (under(d, Lz) ? C.score.floorPenalty * Lz : 0) + sweepOverlap(ctx, rq.ord, h, at2(d, C.seatMm), at2(d, Lz));
         if (sc < bestScore - 1e-9) { best = d; bestScore = sc; }

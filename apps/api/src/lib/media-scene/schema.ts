@@ -658,7 +658,8 @@ function checkLightKeys(c: Checker, path: string, list: unknown, dur: number) {
 }
 
 /** 구도 계획 (options.shots): 프레임이 엄격히 늘어나는 구도들, 방위 · 높이 · 채움 · 상자가 숫자. 장면 안이어야 한다 (Cinematic Assembly) */
-const SHOTS_MAX = 64;
+/** 구도 수의 위쪽. 2026-12-25: 64 → 256 (TBD — 따라가는 카메라가 부품 묶음마다 구도를 옮겨서, 부품이 1500개쯤인 모델은 64개로는 한 구도가 여러 곳을 넓게 잡는다. GUIDED_CONFIG.camera.follow.maxShots와 같이 정한다) */
+const SHOTS_MAX = 256;
 function checkShots(c: Checker, path: string, shots: unknown, dur: number) {
   if (!c.arr(path, shots)) return;
   if (shots.length > SHOTS_MAX) c.err(path, 'type', `at most ${SHOTS_MAX} camera shots`);

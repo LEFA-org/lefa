@@ -25,7 +25,7 @@ export { reverseSequence, reverseShots } from './reverse';
 export { sanitizeSettings, snapCurve } from './settings';
 export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
 export { floatingPlan } from './floating';
-export { guidedPlan, guidedNaturalFrames } from './guided';
+export { guidedPlan, guidedNaturalFrames, guidedPaceFrames } from './guided';
 export { spreadPlan, spreadNaturalFrames, spreadBags } from './spread';
 export { tableLayout, tablePath, tableVia, tableSideOf, type TableLayout, type TableSpec } from './table-layout';
 export { guidedOrder, supportGraph } from './guided-order';

@@ -47,7 +47,7 @@ export function guidedPlan(o: SequenceInput, x: GuidedExtra = {}): AssemblySeque
   const { shots, turns, groups, ...extra } = guidedShots(o, stage, order, beat, lumps, x); // extra = 카메라가 더 내는 필드 — 늘어나도 이 파일은 안 고친다
   return {
     tracks: beat.tracks, shots, groups, beats: beat.beats, source: order.source, compositions: stage.views.length, featureCount: beat.segs.filter((s) => s.kind === 'ind').length, individualParts: beat.individual, lastArrival: beat.lastArrival, parts: N,
-    turns, naturalFrames: beat.naturalFrames, guided: { unsupported: order.unsupported, individual: beat.individual, bursts: beat.bursts, pairs: beat.pairs, compressed: beat.compressed, supportSource: order.graph ? order.graph.source : 'none' },
+    turns, naturalFrames: beat.naturalFrames, paceFrames: beat.paceFrames, guided: { unsupported: order.unsupported, individual: beat.individual, bursts: beat.bursts, pairs: beat.pairs, compressed: beat.compressed, supportSource: order.graph ? order.graph.source : 'none' },
     ...extra,
   };
 }
@@ -56,4 +56,9 @@ export function guidedPlan(o: SequenceInput, x: GuidedExtra = {}): AssemblySeque
 export function guidedNaturalFrames(input: Omit<SequenceInput, 'frames'> & { frames?: number }): number {
   const seq = guidedPlan({ ...input, frames: input.frames ?? 60 * 30 * 60 });
   return seq.naturalFrames ?? 0;
+}
+/** 속도 슬라이더의 빠른 쪽 끝을 재는 길이(프레임): 자연 길이에서 면마다 하나씩 놓느라 더 쓰는 시간을 뺀 값 (면이 없으면 자연 길이와 같다) */
+export function guidedPaceFrames(input: Omit<SequenceInput, 'frames'> & { frames?: number }): number {
+  const seq = guidedPlan({ ...input, frames: input.frames ?? 60 * 30 * 60 });
+  return seq.paceFrames ?? seq.naturalFrames ?? 0;
 }
