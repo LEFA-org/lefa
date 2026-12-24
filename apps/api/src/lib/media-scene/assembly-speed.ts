@@ -69,7 +69,10 @@ function movePoints(prev: ProjectSnapshot, next: ProjectSnapshot): ProjectSnapsh
   const had = new Map(prev.tracks.flatMap((t) => t.clips.flatMap((c) => (c.gainKeys?.length ? [[c.id, c] as const] : []))));
   const keys = (c: Clip): Clip => {
     const was = had.get(c.id); if (!was || was.durationFrames === c.durationFrames) return c; // 길이를 둔 음원의 점은 소리를 따라간다
-    const moved = was.gainKeys!.map((k) => ({ frame: clamp(at(was.startFrame + k.frame) - c.startFrame, 0, c.durationFrames), gain: k.gain }));
+    // 끝까지 가는 배경음은 화면의 자리를, 줄이거나 되돌린 효과음 · 내레이션은 클립 안의 같은 비율 자리를 따라간다
+    const bed = was.startFrame + was.durationFrames >= prev.durationFrames;
+    const to = (frame: number) => (bed ? at(was.startFrame + frame) - c.startFrame : Math.round(frame * (c.durationFrames / was.durationFrames)));
+    const moved = was.gainKeys!.map((k) => ({ frame: clamp(to(k.frame), 0, c.durationFrames), gain: k.gain }));
     return withGainKeys(c, moved.filter((k, i) => i === 0 || k.frame > moved[i - 1]!.frame));
   };
   return {

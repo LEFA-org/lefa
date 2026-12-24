@@ -234,6 +234,60 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
     expect(row[1]!.startFrame).toBeGreaterThanOrEqual(row[0]!.startFrame + row[0]!.durationFrames);
     expect(fast.tracks.length).toBe(r.snapshot.tracks.length);
   });
+  /** 한 줄의 클립이 서로 덮지 않는다 */
+  const rowOk = (s: ProjectSnapshot, ids: string[]) => {
+    const rows = s.tracks.filter((t) => t.clips.some((c) => ids.includes(c.id)));
+    expect(rows.length, 'one row').toBe(1);
+    const row = [...rows[0]!.clips].sort((x, y) => x.startFrame - y.startFrame);
+    row.forEach((c, i) => { if (i) expect(c.startFrame, `${c.id} covers ${row[i - 1]!.id}`).toBeGreaterThanOrEqual(row[i - 1]!.startFrame + row[i - 1]!.durationFrames); });
+  };
+  /** 빠르게 한 뒤 1×로 (바로, 또는 여러 칸을 지나) 돌아오면 길이 · 볼륨 점이 그대로. 바로 돌아오면 자리도 그대로 (여러 칸을 지나며 밀고 당긴 자리는 남을 수 있다) */
+  const comesBack = (s0: ProjectSnapshot, ids: string[]) => {
+    for (const path of [[2, 1], [2, 1.75, 1.5, 1.25, 1], [2, 0.5, 1]]) {
+      let x = s0;
+      for (const v of path) { x = set(x, v, m); valid(x); rowOk(x, ids); }
+      for (const id of ids) {
+        const c = clipOf(x, id), was = clipOf(s0, id), label = `${id} ${path.join('→')}`;
+        expect(c.durationFrames, label).toBe(was.durationFrames);
+        if (path.length === 2) expect(Math.abs(c.startFrame - was.startFrame), label).toBeLessThanOrEqual(1);
+        c.gainKeys?.forEach((k, i) => expect(Math.abs(k.frame - was.gainKeys![i]!.frame), label).toBeLessThanOrEqual(2));
+      }
+    }
+  };
+  it('narrations that cannot all fit a shorter video get shorter in the same row instead of covering each other, and come back', () => {
+    const ids = ['a', 'b', 'c'];
+    const s0 = withSounds(base(), [['a', 300, 900], ['b', 1200, 900], ['c', 2100, 900]]);
+    const fast = set(s0, 2, m); valid(fast); rowOk(fast, ids);
+    expect(fast.tracks.length).toBe(s0.tracks.length);
+    for (const id of ids) { expect(clipOf(fast, id).durationFrames).toBeGreaterThan(300); expect(Math.abs(at(fast, id) - at(s0, id))).toBeLessThan(0.002); }
+    comesBack(s0, ids);
+  });
+  it('captions that cannot all fit a shorter video are never cut down to nothing, and come back', () => {
+    const one = withCaption(base(), 0); const track = one.tracks.find((t) => t.clips.some((c) => c.id === 'mine'))!;
+    const long = (s: ProjectSnapshot, id: string, start: number, d: number) => {
+      const r = addClip(s, track.id, { ...mine(one), id, startFrame: start, durationFrames: d, outFrame: mine(one).inFrame + d });
+      if (!r.ok) throw new Error(r.reason); return r.snapshot;
+    };
+    const empty = { ...one, tracks: one.tracks.map((t) => (t.id === track.id ? { ...t, clips: [] } : t)) };
+    const s0 = long(long(long(empty, 'c1', 0, 1400), 'c2', 1400, 1400), 'c3', 2800, 1300);
+    const fast = set(s0, 2, m); valid(fast); rowOk(fast, ['c1', 'c2', 'c3']);
+    for (const id of ['c1', 'c2', 'c3']) expect(clipOf(fast, id).durationFrames, id).toBeGreaterThan(300);
+    comesBack(s0, ['c1', 'c2', 'c3']);
+  });
+  it('a length trimmed by hand after a speed change is the one that stays', () => {
+    const s0 = withSounds(base(), [['a', 300, 900], ['b', 1200, 900], ['c', 2100, 900]]);
+    const fast = set(s0, 2, m);
+    const d = clipOf(fast, 'b').durationFrames - 100;
+    const trimmed = { ...fast, tracks: fast.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.id === 'b' ? { ...c, durationFrames: d, outFrame: c.inFrame + d, gainKeys: undefined } : c)) })) };
+    const back = set(trimmed, 1, m); valid(back);
+    expect(clipOf(back, 'b').durationFrames).toBe(d);
+    expect(clipOf(back, 'a').durationFrames).toBe(900);
+  });
+  it('a sound near the very end keeps its length and does not turn into background music', () => {
+    const s = base(); const s0 = withSounds(s, [['end', s.durationFrames - 100, 90]]);
+    const fast = set(s0, 2, m); valid(fast);
+    for (const x of [fast, set(fast, 1, m)]) { expect(clipOf(x, 'end').durationFrames).toBe(90); expect(clipOf(x, 'end').startFrame + 90).toBeLessThan(x.durationFrames); }
+  });
   it('markers move with the picture and come back', () => {
     const s0: ProjectSnapshot = { ...base(), markers: [{ frame: 3000, name: 'here' }] };
     const fast = set(s0, 2, m); valid(fast); expect(fast.markers![0]!.frame).toBeLessThan(1700);

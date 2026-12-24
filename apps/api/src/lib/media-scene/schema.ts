@@ -439,6 +439,11 @@ export type Clip = {
   loop?: boolean;
   /** 사람이 미리보기에서 끌어 옮긴 글자 (Quick · Fine-tune). 있으면 템플릿 · 스타일 · 비율 · 불러오기가 자리를 다시 정하지 않는다 — 안전영역은 안내일 뿐. 없으면 false */
   moved?: boolean;
+  /**
+   * 조립 속도를 바꿔 직접 넣은 자막 · 효과음 · 내레이션이 줄에 다 안 들어갈 때 기억하는 원래 길이 (선택 필드 · 판 그대로, ../media-quick retimeClips).
+   * durationFrames === shown인 동안만 읽는다 — 사람이 길이를 바꾸면 버린다
+   */
+  fullLength?: { frames: number; shown: number };
   /** boxes 중 Quick 비율 바꾸기(setAspect)가 옮긴 글자의 옛 자리를 저절로 남긴 비율 — 사람이 그 비율에서 직접 둔 자리와 구분한다 (다시 옮기면 이것만 버린다). 없으면 [] */
   autoBoxes?: MediaAspect[];
   locked: boolean;
@@ -903,6 +908,7 @@ function checkClip(c: Checker, p: string, x: unknown) {
   if (x.loop !== undefined) c.bool(`${p}.loop`, x.loop);
   if (x.gainKeys !== undefined) checkGainKeys(c, `${p}.gainKeys`, x.gainKeys, typeof x.durationFrames === 'number' ? x.durationFrames : 0);
   if (x.moved !== undefined) c.bool(`${p}.moved`, x.moved);
+  if (x.fullLength !== undefined && c.obj(`${p}.fullLength`, x.fullLength)) { c.frame(`${p}.fullLength.frames`, x.fullLength.frames, 1); c.frame(`${p}.fullLength.shown`, x.fullLength.shown, 1); }
   if (x.rotationDeg !== undefined) c.num(`${p}.rotationDeg`, x.rotationDeg, { min: -180, max: 180 });
   if (x.autoBoxes !== undefined && c.arr(`${p}.autoBoxes`, x.autoBoxes)) x.autoBoxes.forEach((a, i) => c.oneOf(`${p}.autoBoxes[${i}]`, a, MEDIA_ASPECTS));
 }
