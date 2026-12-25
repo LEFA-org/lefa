@@ -1,10 +1,8 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { notifications, users, type FoundingNotice, type GuideNotice } from '@lefa/db';
 import { db } from '../db';
 import { hiddenKinds, resolvePrefs, type ResolvedPrefs } from '../notify-prefs';
-import { storagePath } from '../storage';
+import { readText } from '../storage';
 import type { CreatorRef } from '../view';
 import { liveCover } from '../published-media';
 import { reportKindLabel } from '../guide/kinds';
@@ -76,7 +74,7 @@ async function partName(packageKey: string, instanceId: string): Promise<string 
   let m = partNames.get(packageKey);
   if (!m) {
     try {
-      const f = JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')) as { parts: Record<string, { name: string }>; colors: { code: number; name: string }[]; instances: { id: string; part: string; color: number }[] };
+      const f = JSON.parse(await readText(`${packageKey}/parts.json`)) as { parts: Record<string, { name: string }>; colors: { code: number; name: string }[]; instances: { id: string; part: string; color: number }[] };
       const color = new Map(f.colors.map((c) => [c.code, c.name]));
       m = new Map(f.instances.map((i) => [String(i.id), [f.parts[i.part]?.name, color.get(i.color)].filter(Boolean).join(' · ')]));
     } catch { m = new Map(); }

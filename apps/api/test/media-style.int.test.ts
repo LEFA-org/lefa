@@ -81,7 +81,7 @@ describe.skipIf(!url)('style is saved with the project', () => {
     expect(await save(id, must(applyStyle(snap, 'architectural-gallery')), 1)).toEqual({ ok: true, revision: 2 });
     const ex = await import('../src/lib/data-export');
     const req = await ex.requestExport(who.a.id); await ex.buildExport(req.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.a.id}/${req.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.a.id}/${req.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.mediaProjects.find((x: { id: string }) => x.id === id).snapshot.direction).toEqual({ frontYawDeg: null, style: 'architectural-gallery' });
     const { deleteAccount } = await import('../src/lib/account-delete');

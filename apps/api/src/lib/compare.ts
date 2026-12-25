@@ -1,16 +1,14 @@
 // 버전 비교 (04-08, Studio S05 compare): 두 버전의 parts.json을 안정 부품 ID로 견준다 — 더해진 것 · 빠진 것 · 바뀐 것(움직임 · 색 · 다른 부품).
 // 3D 화면의 "누가 어디서 바뀌었나"(색칠 · 초점)와 같은 ID 목록을 준다. 핀 영향은 지금 버전의 핀이 B로 갈 때 (pinImpact — Publish가 하는 것과 같은 계산)
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';
 import { diffInstances, pinImpact } from '@lefa/pipeline/revisions';
 import { db } from './db';
-import { storagePath } from './storage';
+import { readText } from './storage';
 
 type PartsFile = ReturnType<typeof parsePackageFile<'parts'>>;
-const partsOf = async (key: string) => parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(key), 'parts.json'), 'utf8'))) as PartsFile;
+const partsOf = async (key: string) => parsePackageFile('parts', JSON.parse(await readText(`${key}/parts.json`))) as PartsFile;
 export type ChangeRow = { kind: 'added' | 'removed' | 'changed'; change: 'moved' | 'recolored' | 'replaced' | null; name: string; color: string; rgb: string | null; count: number; idsA: string[]; idsB: string[] };
 
 export async function compareVersions(projectId: string, a: number, b: number) {

@@ -1,9 +1,7 @@
 // 정리 작업 (워커가 5분마다): 작업이 없는 채 멈춘 업로드를 다시 큐에 넣고, 기록 없이 남은 원본 폴더를 지운다
-import { readdir, readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@lefa/db';
-import { enqueue, remove, storagePath } from '@lefa/pipeline';
+import { enqueue, list, readText, remove } from '@lefa/pipeline';
 import { sweepExports } from '../../api/src/lib/data-export';
 import { sweepImports } from '../../api/src/lib/import/run';
 import { sweepIdempotencyKeys } from '../../api/src/lib/idempotency';
@@ -23,17 +21,17 @@ export async function sweep(db: Db, now = Date.now()): Promise<{ requeued: numbe
   for (const r of stuck) await enqueue(db, 'convert_revision', { revisionId: r.id, makeCurrent: false, sync: true });
   // 2. sources/<프로젝트>/<폴더> 중 어느 버전도 가리키지 않고 오래된 것 → 지운다 (기록을 남기기 전에 실패한 업로드)
   let removed = 0;
-  const root = storagePath('sources');
-  const projects = await readdir(root).catch(() => [] as string[]);
-  for (const p of projects) {
-    const dirs = await readdir(`${root}/${p}`).catch(() => [] as string[]);
-    for (const d of dirs) {
-      const st = await stat(`${root}/${p}/${d}`).catch(() => null);
-      if (!st?.isDirectory() || now - st.mtimeMs < QUIET_MS) continue;
-      const prefix = `sources/${p}/${d}/`;
-      const [used] = await db.execute(sql`select 1 from revisions where source_file_key like ${prefix + '%'} limit 1`) as unknown as unknown[];
-      if (!used) { await remove(`sources/${p}/${d}`); removed++; }
-    }
+  // sources/<프로젝트>/<폴더>/<파일>: 폴더마다 가장 늦게 바뀐 파일의 때를 폴더의 때로 본다 (예전 디스크 폴더 mtime과 같은 뜻)
+  const folders = new Map<string, number>();
+  for (const o of await list('sources/')) {
+    const [, p, d] = o.key.split('/'); if (!p || !d || o.key.split('/').length < 4) continue;
+    const dir = `sources/${p}/${d}`; folders.set(dir, Math.max(folders.get(dir) ?? 0, o.modified));
+  }
+  for (const [dir, modified] of folders) {
+    if (now - modified < QUIET_MS) continue;
+    const prefix = `${dir}/`;
+    const [used] = await db.execute(sql`select 1 from revisions where source_file_key like ${prefix + '%'} limit 1`) as unknown as unknown[];
+    if (!used) { await remove(dir); removed++; }
   }
   // 3. 하루 지난 Idempotency-Key, 기한 지난 데이터 내보내기
   await sweepIdempotencyKeys();
@@ -52,7 +50,7 @@ export async function backfillSteps(db: Db, limit = 200): Promise<number> {
   const old = await db.execute(sql`select id, package_key from revisions where status = 'ready' and package_key is not null and capabilities is not null
     and not jsonb_exists(capabilities, 'steps') limit ${limit}`) as unknown as { id: string; package_key: string }[];
   for (const r of old) {
-    const steps = await readFile(join(storagePath(r.package_key), 'manifest.json'), 'utf8').then((t) => !!JSON.parse(t)?.capabilities?.steps, () => false);
+    const steps = await readText(`${r.package_key}/manifest.json`).then((t) => !!JSON.parse(t)?.capabilities?.steps, () => false);
     await db.execute(sql`update revisions set capabilities = capabilities || jsonb_build_object('steps', ${steps}::boolean) where id = ${r.id}`);
   }
   return old.length;

@@ -14,7 +14,7 @@ const url = process.env.DATABASE_URL_TEST;
 describe.skipIf(!url)('external import: Instagram archive → project drafts', () => {
   let run: typeof import('../src/lib/import/run'); let grp: typeof import('../src/lib/import/group');
   let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
-  let storagePath: (k: string) => string;
+  let storage: typeof import('../src/lib/storage');
   let userId = ''; const key = 'imports/test/archive-1.zip';
 
   const newJob = async () => {
@@ -26,7 +26,7 @@ describe.skipIf(!url)('external import: Instagram archive → project drafts', (
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-import-'));
     o = await import('drizzle-orm');
     t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); run = await import('../src/lib/import/run'); grp = await import('../src/lib/import/group');
-    ({ storagePath } = await import('../src/lib/storage'));
+    storage = await import('../src/lib/storage');
     const stamp = Date.now();
     const [u] = await db.insert(t.users).values({ email: `importer-${stamp}@t.local`, passwordHash: 'x' }).returning();
     userId = u!.id;
@@ -41,7 +41,7 @@ describe.skipIf(!url)('external import: Instagram archive → project drafts', (
       'ig/personal_information/personal_information/personal_information.json': strToU8(JSON.stringify({ profile_user: [{ string_map_data: { Username: { value: 'brickfox' } } }] })),
       'ig/media/posts/202611/wip.jpg': png(1), 'ig/media/posts/202611/a.jpg': png(2), 'ig/media/posts/202611/b.jpg': png(3), 'ig/media/posts/202611/street.jpg': png(4),
     });
-    const path = storagePath(key); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, zip);
+    await storage.put(key, zip);
   });
 
   it('collects posts, groups them and creates drafts with sources and a notification', async () => {

@@ -205,10 +205,14 @@ describe('clear path: the server reads the same boxes (media-director-model)', (
     const json = new TextEncoder().encode(JSON.stringify({ meshes: [{ extras: { part: 0 }, primitives: [{ attributes: { POSITION: 0 } }] }], accessors: [{ min: [-8, 0, -4], max: [8, 11.2, 4] }] }));
     const pad = (4 - (json.length % 4)) % 4; const out = new Uint8Array(20 + json.length + pad + 100); const v = new DataView(out.buffer);
     v.setUint32(0, 0x46546c67, true); v.setUint32(4, 2, true); v.setUint32(8, out.length, true); v.setUint32(12, json.length + pad, true); v.setUint32(16, 0x4e4f534a, true); out.set(json, 20); out.fill(0x20, 20 + json.length, 20 + json.length + pad);
-    const dir = mkdtempSync(join(tmpdir(), 'clear-path-')); writeFileSync(join(dir, 'model.glb'), out); writeFileSync(join(dir, 'junk.glb'), 'not a glb');
-    expect(await readGlbPartBoxes(join(dir, 'model.glb'), 1)).toEqual([[-8, 0, -4, 8, 11.2, 4]]);
-    expect(await readGlbPartBoxes(join(dir, 'junk.glb'), 1)).toBeNull();
-    expect(await readGlbPartBoxes(join(dir, 'nope.glb'), 1)).toBeNull();
+    const { configureStorage, put } = await import('../src/lib/storage');
+    const { createLocalStorage } = await import('@lefa/pipeline/storage/local');
+    configureStorage(createLocalStorage(mkdtempSync(join(tmpdir(), 'clear-path-'))));
+    await put('pkg/model.glb', out); await put('pkg/junk.glb', 'not a glb');
+    expect(await readGlbPartBoxes('pkg/model.glb', 1)).toEqual([[-8, 0, -4, 8, 11.2, 4]]);
+    expect(await readGlbPartBoxes('pkg/junk.glb', 1)).toBeNull();
+    expect(await readGlbPartBoxes('pkg/nope.glb', 1)).toBeNull();
+    configureStorage(null);
   });
 });
 

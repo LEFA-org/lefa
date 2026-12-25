@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
 // 카드를 그리는 곳(sharp)은 Node 구현뿐이다 — Workers 번들에서는 package.json imports가 platform/og-image.workers.ts로 바꿔 sharp를 번들에 넣지 않는다 (나중에 컨테이너가 그린다)
 import { cachedCard, defaultCard, OgBusy, OgUnavailable, ogTag, profileCard, workCard } from '#platform/og-image';
-import { exists, read } from '@api/lib/storage';
+import { exists, readBuffer } from '@api/lib/storage';
 import { buildableReady } from '@api/lib/queries/shared';
 import { projectPublic, projectReachable, suspended } from '@api/lib/visibility';
 import { siteHost, workAddress } from '@api/lib/site-host';
@@ -21,7 +21,7 @@ const stem = (file: string) => (file.toLowerCase().endsWith('.png') ? file.slice
 
 async function source(key: string | null): Promise<Buffer | null> {
   if (!key) return null;
-  try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await read(key) : null; } catch { return null; }
+  try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await readBuffer(key) : null; } catch { return null; }
 }
 
 async function send(req: Request, key: string, draw: () => Promise<Buffer>, maxAge: number): Promise<Response> {

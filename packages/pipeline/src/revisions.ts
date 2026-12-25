@@ -1,11 +1,9 @@
 // 핀(주석)을 새 버전으로 옮기는 규칙 · 현재 버전 바꾸기 — API가 쓴다. 변환(convert.ts)과 달리 child_process · os를 쓰지 않아
 // Workers 번들에 들어갈 수 있다 (@lefa/pipeline/revisions). convert.ts가 같은 이름을 다시 내보내 배럴(@lefa/pipeline)은 그대로다
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { annotations, comments, notifications, projects, revisions, type Db, type RebaseReason } from '@lefa/db';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
-import { storagePath } from './storage';
+import { readText } from './storage';
 
 /** 변환을 취소했을 때 revisions.failure에 남는 단계 (Litor API의 cancel) */
 export const CANCELLED_STEP = 'cancelled';
@@ -116,7 +114,7 @@ export async function pinImpact(db: Db, projectId: string, target: { revisionId:
     present = new Set(target.instances.map((i) => i.id));
     const [prev] = await db.select().from(revisions)
       .where(and(eq(revisions.projectId, projectId), eq(revisions.status, 'ready'), sql`${revisions.packageKey} is not null`)).orderBy(desc(revisions.number)).limit(1);
-    if (prev?.packageKey) diff = diffInstances(parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(prev.packageKey), 'parts.json'), 'utf8'))), target.instances);
+    if (prev?.packageKey) diff = diffInstances(parsePackageFile('parts', JSON.parse(await readText(`${prev.packageKey}/parts.json`))), target.instances);
   }
   const pins = open.map((r) => {
     const a = { partId: r.part_id === null ? null : BigInt(r.part_id), otherPartId: r.other_part_id === null ? null : BigInt(r.other_part_id) };
@@ -174,8 +172,8 @@ export async function setCurrentRevision(db: Db, projectId: string, revisionId: 
 
 /** 핀을 옮길 때 쓰는 새 버전의 파일: 바뀐 부품 목록(없으면 빈 것) · 있는 부품 id */
 async function rebaseInputs(packageKey: string): Promise<{ diff: ChangeLists; present: Set<string> }> {
-  const diff = await readFile(join(storagePath(packageKey), 'revision.json'), 'utf8').then((t) => parsePackageFile('revision', JSON.parse(t)))
+  const diff = await readText(`${packageKey}/revision.json`).then((t) => parsePackageFile('revision', JSON.parse(t)))
     .catch(() => NO_CHANGES);
-  const parts = parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')));
+  const parts = parsePackageFile('parts', JSON.parse(await readText(`${packageKey}/parts.json`)));
   return { diff, present: new Set(parts.instances.map((i) => i.id)) };
 }

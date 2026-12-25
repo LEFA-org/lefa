@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { previewRebase } from '@lefa/pipeline/revisions';
@@ -9,7 +7,7 @@ import type { CropRect, Rotation } from '../media-derive-config';
 import { isUuid } from '../analytics-events';
 import { db } from '../db';
 import { singleFlight } from '../shared-state';
-import { exists, mediaUrl, storagePath } from '../storage';
+import { exists, mediaUrl, readText } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
 import { mediaJson, toMedia } from './shared';
 import { liveCover } from '../published-media';
@@ -102,7 +100,7 @@ const partsFlight = singleFlight<PartsFile | null>('studio-parts');
 function partsFor(packageKey: string): Promise<PartsFile | null> {
   if (partsCache.has(packageKey)) return Promise.resolve(partsCache.get(packageKey)!);
   return partsFlight(packageKey, async () => {
-    const value = await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))).catch(() => null);
+    const value = await readText(`${packageKey}/parts.json`).then((t) => parsePackageFile('parts', JSON.parse(t))).catch(() => null);
     partsCache.set(packageKey, value);
     if (partsCache.size > 50) partsCache.delete(partsCache.keys().next().value!);
     return value;

@@ -116,7 +116,7 @@ describe.skipIf(!url)('personal plan inherits the Studio settings', () => {
   it('the data download carries the new list fields and the work’s basis; deleting the account removes them', async () => {
     const ex = await import('../src/lib/data-export'); const storageLib = await import('../src/lib/storage'); const { strFromU8, unzipSync } = await import('fflate'); const { readFileSync } = await import('node:fs');
     const e = await ex.requestExport(guest); await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storageLib.storagePath(`exports/${guest}/${e.id}.zip`))));
+    const files = unzipSync(await storageLib.read(`exports/${guest}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     const list = data.wantedLists.find((l: { name: string }) => l.name.startsWith('Inherit me'));
     expect(list.price_basis).toBe('lowest');

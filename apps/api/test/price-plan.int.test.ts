@@ -197,7 +197,7 @@ describe.skipIf(!url)('price plan (new / used per line)', () => {
     await db.insert(t.workPricePlans).values({ projectId: p2!.id, cond: 'used' }); await db.insert(t.partConditions).values({ projectId: p2!.id, part: '3001', color: 4, cond: 'new' });
     const ex = await import('../src/lib/data-export'); const storageLib = await import('../src/lib/storage'); const del = await import('../src/lib/account-delete'); const { strFromU8, unzipSync } = await import('fflate'); const { readFileSync } = await import('node:fs');
     const e = await ex.requestExport(who.gone.id); await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storageLib.storagePath(`exports/${who.gone.id}/${e.id}.zip`))));
+    const files = unzipSync(await storageLib.read(`exports/${who.gone.id}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.partsPricePlans).toEqual([{ project_id: p2!.id, title: 'Gone work', overall: 'any', price_basis: null, lines: [{ part: '3001', color: 4, condition: 'new' }] }]); // 저장된 used는 "새것과 중고 포함"이라 내려받는 파일에는 any로 적는다
     expect(strFromU8(files['README.txt']!)).toMatch(/price settings: new, or new and used \(any\)/);

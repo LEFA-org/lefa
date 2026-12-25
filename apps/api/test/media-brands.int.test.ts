@@ -79,7 +79,7 @@ describe.skipIf(!url)('media lab v2 · brand presets', () => {
     const key = (await mediaRow(logo))!.storageKey;
     expect(await rpc('media-brands', 'updateMediaBrand', [r.id, { name: 'Blue', data: data({ colors: ['#7CC4F2'], handle: '', outro: null }), logo: 'remove' }], who.a)).toEqual({ ok: true });
     expect(await presetRow(r.id)).toMatchObject({ name: 'Blue', logoMediaId: null, data: { colors: ['#7cc4f2'], handle: null, outro: null } });
-    expect(await mediaRow(logo)).toBeUndefined(); expect(existsSync(storage.storagePath(key))).toBe(false);
+    expect(await mediaRow(logo)).toBeUndefined(); expect(await storage.exists(key)).toBeNull();
     // 화면이 고를 수 없는 값은 받지 않는다
     expect(await rpc('media-brands', 'updateMediaBrand', [r.id, { name: '', data: data() }], who.a)).toMatchObject({ code: 'BAD_INPUT', field: 'name' });
     expect(await rpc('media-brands', 'updateMediaBrand', [r.id, { name: 'X', data: data({ font: 'Papyrus' }) }], who.a)).toMatchObject({ code: 'BAD_INPUT', field: 'font' });
@@ -190,7 +190,7 @@ describe.skipIf(!url)('media lab v2 · brand presets', () => {
     const p = await newProject(who.gone, { brandId: b.id });
     const ex = await import('../src/lib/data-export');
     const req = await ex.requestExport(who.gone.id); await ex.buildExport(req.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${req.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.gone.id}/${req.id}.zip`));
     const out = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(out.brandPresets).toEqual([expect.objectContaining({ id: b.id, name: 'Gone brand', data: data(), logo: expect.stringMatching(/^media-lab-brands\/Gone_brand-[0-9a-f]{8}\/logo\.png$/) })]);
     expect(files[out.brandPresets[0].logo]!.length).toBeGreaterThan(0);
@@ -201,6 +201,6 @@ describe.skipIf(!url)('media lab v2 · brand presets', () => {
     const { deleteAccount } = await import('../src/lib/account-delete');
     expect(await deleteAccount(who.gone.id)).toMatchObject({ ok: true });
     expect(await db.select().from(t.brandPresets).where(o.eq(t.brandPresets.ownerId, who.gone.id))).toHaveLength(0);
-    expect(await mediaRow(logoMedia)).toBeUndefined(); expect(existsSync(storage.storagePath(key))).toBe(false);
+    expect(await mediaRow(logoMedia)).toBeUndefined(); expect(await storage.exists(key)).toBeNull();
   });
 });

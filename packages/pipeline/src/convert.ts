@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { projects, revisions, type Db } from '@lefa/db';
 import { isSupportedVersion, parsePackageFile, type PackageFiles } from '@lefa/model-package';
-import { exists, putDir, remove, repoRoot, storagePath } from './storage';
+import { repoRoot } from './repo-root';
+import { exists, putDir, remove, withLocalDir, withLocalFile } from './storage';
 import { CANCELLED_STEP, setCurrentRevision } from './revisions';
 
 export const PACKAGE_FILES = ['manifest', 'parts', 'connections', 'rig', 'poses', 'shots', 'revision', 'analysis'] as const;
@@ -65,6 +66,9 @@ export async function readPackage(dir: string): Promise<LoadedPackage> {
   return out as LoadedPackage;
 }
 
+/** 저장소에 있는 패키지(키)를 읽는다 — 원격 저장소면 임시 폴더에 내려받아 읽고 지운다 */
+export const readPackageAt = (key: string): Promise<LoadedPackage> => withLocalDir(key, readPackage);
+
 export const packageKey = (projectId: string, revisionId: string) => `packages/${projectId}/${revisionId}`;
 
 export type ProgressStage = 'submit' | 'parse' | 'convert' | 'map' | 'preview' | 'publish';
@@ -119,7 +123,9 @@ export async function convertRevision(db: Db, revisionId: string, opts: { makeCu
     ticker = setInterval(() => {
       void stillConverting(db, rev.id).then((yes) => (yes ? setProgress(db, rev.id, 'convert', 95 * (1 - Math.exp(-(Date.now() - started) / est))) : abort.abort())).catch(() => {});
     }, 1500);
-    const r = await runLitorPack(storagePath(rev.sourceFileKey), out, { previous: prev?.packageKey ? storagePath(prev.packageKey) : undefined, name: project?.title, signal: abort.signal });
+    // 변환기는 로컬 경로를 받는다 — 원격 저장소면 임시 폴더에 내려받아 쓰고 지운다
+    const pack = (source: string, previous?: string) => runLitorPack(source, out, { previous, name: project?.title, signal: abort.signal });
+    const r = await withLocalFile(rev.sourceFileKey, (source) => (prev?.packageKey ? withLocalDir(prev.packageKey, (previous) => pack(source, previous)) : pack(source)));
     clearInterval(ticker);
     if (!r.ok) return await fail(r.failure);
     await setProgress(db, rev.id, 'map', 30);
