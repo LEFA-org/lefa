@@ -1,0 +1,95 @@
+/* Media Lab 조립 덩어리 나누기 화면 (시안 D39 A1 · A2 · AM1 · AM2) — Ultima 토큰만. 라이트 · 다크 모두 토큰이 정한다 (편집기는 늘 어둡지만 화면은 어디서든 같은 토큰을 읽는다). 터치 44px · 390px 가로 스크롤 없음 */
+:lang(ko) .lf-chk { word-break: keep-all; }
+.lf-chk { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--color-bg-canvas); color: var(--color-text-primary); }
+.lf-chk__bar { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 0 16px; border-bottom: 1px solid var(--color-border-subtle); flex: none; position: relative; }
+.lf-chk__back { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-md); background: none; color: inherit; cursor: pointer; flex: none; }
+.lf-chk__back:hover { background: var(--color-state-hover); }
+.lf-chk__back:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-chk__crumb { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-chk__crumb b { color: var(--color-text-primary); font-size: 16px; font-weight: 600; }
+.lf-chk__title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; line-height: 24px; font-weight: 600; position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.lf-chk[data-phone] .lf-chk__title { position: static; transform: none; font-size: 18px; }
+.lf-chk__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; padding: 16px; }
+/* 3D 무대 */
+.lf-chk__stage { position: relative; min-width: 0; min-height: 0; border-radius: var(--radius-xl); overflow: hidden; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
+.lf-chk__canvas { position: absolute; inset: 0; touch-action: none; }
+.lf-chk__badges { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lf-chk__badge { position: absolute; left: 0; top: 0; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-full); border: 2px solid var(--tint); background: var(--color-bg-canvas); color: var(--color-text-primary); font-size: 13px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; will-change: transform; }
+.lf-chk__badge[data-shown='0'] { display: none; }
+.lf-chk__badge[data-behind='1'] { opacity: 0.5; }
+.lf-chk__badge[data-sel] { width: 32px; height: 32px; border-width: 3px; box-shadow: 0 0 0 2px var(--color-text-primary); z-index: 1; }
+.lf-chk__chip, .lf-chk__hint, .lf-chk__banner { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 6px 12px; border-radius: var(--radius-md); font-size: 13px; line-height: 18px; background: color-mix(in srgb, var(--color-bg-surface-1) 88%, transparent); border: 1px solid var(--color-border-subtle); color: var(--color-text-primary); }
+.lf-chk__chip { top: 16px; left: 16px; }
+.lf-chk__zoom { position: absolute; top: 16px; right: 16px; z-index: 2; display: inline-flex; gap: 8px; }
+.lf-chk__zoom .ult-icon-button { min-width: 44px; min-height: 44px; }
+.lf-chk__chip[data-tone='lock'] { color: var(--color-feedback-warning); border-color: var(--color-feedback-warning); }
+.lf-chk__hint { bottom: 16px; left: 50%; transform: translateX(-50%); color: var(--color-text-secondary); margin: 0; white-space: nowrap; }
+.lf-chk__banner { top: 16px; left: 50%; transform: translateX(-50%); margin: 0; background: var(--color-bg-surface-3); }
+.lf-chk__load { position: absolute; left: 24px; right: 24px; top: 50%; z-index: 2; }
+.lf-chk__fail { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--color-text-secondary); }
+/* 오른쪽 칸 */
+.lf-chk__panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 12px; }
+.lf-chk__head { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.lf-chk__h { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
+.lf-chk__sub { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.lf-chk__sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.lf-chk__list { flex: 1; min-height: 0; margin: 0; padding: 3px; list-style: none; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.lf-chk__foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.lf-chk__foot-note { margin: 0; text-align: center; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+/* 덩어리 줄 */
+.lf-chk-card { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-surface-1); flex: none; }
+.lf-chk-card[data-on] { outline: 2px solid var(--color-text-primary); outline-offset: 0; border-color: transparent; }
+.lf-chk-card__head { display: grid; grid-template-columns: 20px 12px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px 8px 12px; border: 0; border-radius: var(--radius-lg); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-chk-card__head:hover { background: var(--color-state-hover); }
+.lf-chk-card__head:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-chk-card__n { font-size: 14px; color: var(--color-text-secondary); text-align: center; font-variant-numeric: tabular-nums; }
+.lf-chk-card__dot { width: 12px; height: 12px; border-radius: var(--radius-full); flex: none; }
+.lf-chk-card__name { display: flex; flex-direction: column; min-width: 0; }
+.lf-chk-card__name b { font-size: 14px; line-height: 20px; font-weight: 600; }
+.lf-chk-card__sub { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-chk-card__count { font-size: 14px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.lf-chk-card__warn { color: var(--color-feedback-warning); }
+.lf-chk-card__ctl { display: flex; flex-direction: column; gap: 12px; padding: 4px 12px 12px; }
+.lf-chk-row { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: 8px; }
+.lf-chk-row__lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-chk-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-chk-note svg { flex: none; margin-top: 1px; }
+.lf-chk-acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.lf-chk-acts .ult-button { white-space: nowrap; padding-inline: 12px; flex: none; }
+.lf-chk-acts__gap { flex: 1; }
+.lf-chk-acts--split { gap: 8px; flex-wrap: wrap; }
+.lf-chk-acts--split .lf-chk-note { flex-basis: 100%; }
+.lf-chk-warn { margin-top: 0; }
+/* 터치 44px */
+.lf-chk .ult-button, .lf-chk .ult-segmented__item { min-height: 44px; }
+.lf-chk .ult-icon-button, .lf-chk .ult-button[data-icon-only] { min-width: 44px; min-height: 44px; }
+.lf-chk .ult-segmented__item { padding: 0 8px; white-space: normal; line-height: 16px; }
+/* 부품 팝업 */
+.lf-chk-pop { position: absolute; z-index: 5; width: 264px; max-height: calc(100% - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius-lg); border: 1px solid var(--color-border-default); background: var(--color-bg-surface-2); box-shadow: var(--shadow-400); }
+.lf-chk-pop__t { font-size: 14px; line-height: 20px; }
+.lf-chk-pop__d { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.lf-chk-pop__l { margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-chk-pop__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.lf-chk-pop__row { display: grid; grid-template-columns: 16px 12px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.lf-chk-pop__row:hover:not(:disabled) { background: var(--color-state-hover-raised); }
+.lf-chk-pop__row:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.lf-chk-pop__row:disabled { cursor: default; color: var(--color-text-secondary); }
+.lf-chk-pop__n, .lf-chk-pop__c { font-size: 12px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+/* 폰 (시안 AM1 · AM2): 위 3D · 아래 목록 · 맨 아래 단추 */
+.lf-chk[data-phone] .lf-chk__body { display: flex; flex-direction: column; gap: 0; padding: 0; }
+.lf-chk[data-phone] .lf-chk__bar { padding: 0 8px; min-height: 56px; }
+.lf-chk[data-phone] .lf-chk__stage { flex: none; height: clamp(190px, 30vh, 300px); border-radius: 0; border-width: 1px 0; }
+.lf-chk[data-phone] .lf-chk__panel { flex: 1; gap: 0; }
+.lf-chk[data-phone] .lf-chk__head { display: none; }
+.lf-chk[data-phone] .lf-chk__list { padding: 12px 12px 4px; }
+.lf-chk[data-phone] .lf-chk__foot { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+.lf-chk[data-phone] .lf-chk-row { grid-template-columns: 44px minmax(0, 1fr); }
+.lf-chk[data-phone] .lf-chk-row__lbl svg { display: none; }
+.lf-chk[data-phone] .lf-chk-pop { position: fixed; left: 12px; right: 12px; top: auto !important; bottom: 120px; width: auto; max-height: 55vh; }
+.lf-chk[data-phone] .lf-chk__chip { top: 12px; left: 12px; }
+.lf-chk[data-phone] .lf-chk__zoom { display: none; }
+.lf-chk__bar-reset { margin-left: auto; }
+@media (max-width: 760px) { .lf-chk:not([data-phone]) .lf-chk__body { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .lf-chk * { transition: none !important; animation: none !important; } }
+/* 조립 패널의 "덩어리 나누기" 단추 (시안 B1) */
+.lf-asm-chunks .ult-button { width: 100%; justify-content: center; min-height: 44px; }
