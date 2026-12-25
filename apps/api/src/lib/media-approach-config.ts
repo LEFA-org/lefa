@@ -7,6 +7,16 @@ export const APPROACH_CONFIG = {
    * 스터드 · 맞물림처럼 상자가 서로 파고드는 정상적인 겹침(스터드 높이 1.6mm — 두 상자가 1.0씩 줄어 2.0mm까지의 겹침은 겹침이 아니다)과 곡면 · 경사 부품의 빈 귀퉁이를 겹침으로 세지 않게. 상자 크기의 1/4을 넘지 않는다 (얇은 부품이 사라지지 않게)
    */
   shrinkMm: 1.0,
+  /**
+   * 꽂힘 쌍 (2026-12-25 — 옆 스터드가 판을 뚫고 내려오던 원인): 두 부품의 "줄이지 않은" 상자가 최종 자리에서 한 축으로만 얇게(minMm 초과 · maxMm 이하 — 스터드 높이 1.6mm) 파고들고 나머지 두 축으로는 그보다 넓게 겹치면
+   * 그 축으로 스터드가 꽂힌 쌍이다. 줄인 상자는 이 겹침을 일부러 못 본다(shrinkMm) — 그래서 꽂힌 상대가 이미 놓여 있으면 그 축을 따라(상대에서 멀어지는 쪽에서) 들어오는 길만 막히지 않은 것으로 본다. cos = 그 축과 길의 방향이 이루는 각의 코사인 아래 끝
+   */
+  plug: { minMm: 0.2, maxMm: 2.4, cos: 0.985, tiltEps: 0.02, parallel: 0.999, perPart: false as boolean },
+  /**
+   * 기울어진 부품이 낀 쌍 ("조립" 템플릿): 세계 축 상자 대신 방향 상자로 겹침을 본다. 최종 자리에서 이미 겹친 쌍(핀과 구멍 · 곡면)은 길을 restStepMm마다(restSteps번까지) 짚어
+   * 겹친 부피의 몫이 제자리보다 restExcess 넘게 늘면 막힌 길이다 (지표 M1의 overlapFrac과 같은 값 — media-assembly-invariants-config)
+   */
+  obb: { restStepMm: 1.5, restSteps: 32, restExcess: 0.02 },
   /** 도착 직전 이 거리(mm)까지는 겹쳐도 센 것이 아니다 (놓일 때의 맞물림 · 오버슈트 — MOTION_CONFIG.curve.overshootMaxMm와 같은 눈높이) */
   seatMm: 2.0,
   /**

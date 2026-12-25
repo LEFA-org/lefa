@@ -2,11 +2,12 @@
 // 편집은 껍데기의 edit 하나 (되돌리기 한 단계 · 자동 저장): 템플릿을 같은 slug로 다시 만들어 조립 장면 · 구도만 바뀌고 글자 · 배경 · 길이는 그대로다 (previewTemplateSwitchStyled).
 // 사람이 고른 스타일(기본이 아닌 것)만 direction.motion.variant에 남는다. 스타일 → 엔진 매핑은 media-scene/assembly의 ASSEMBLY_STYLE_ENGINES 한 곳.
 // 그 아래 "Assembly speed" 슬라이더 (설계 4.1): 길이 방식마다 뜻이 다르다 — media-scene/assembly-speed. Target에서는 슬라이더 대신 한 줄. 놓을 때 한 번만 적용한다 (편집 한 번 = 되돌리기 한 단계).
-import { Gauge, Info, Layers } from 'lucide-react';
-import { useId } from 'react';
-import { SegmentedControl, useToast } from '@/ui';
+import { Blocks, Gauge, Info, Layers } from 'lucide-react';
+import { useId, useMemo } from 'react';
+import { Button, SegmentedControl, useToast } from '@/ui';
 import { ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, type AsmStyle } from '@api/lib/media-assembly-config';
-import { asmSpeedOf, hasAsmSection, hasNoSteps } from '@api/lib/media-scene/assembly';
+import { asmGroupsOf, asmSpeedOf, hasAsmSection, hasNoSteps } from '@api/lib/media-scene/assembly';
+import { recommendGroups } from '@api/lib/media-scene/assembly-sequence';
 import { previewTemplateSwitchStyled } from '@api/lib/media-scene/style';
 import { asmPaceView, setAsmSpeed } from '@api/lib/media-scene/assembly-speed';
 import { CommitSlider } from '../editor/SequencePanel';
@@ -42,6 +43,21 @@ export function AsmBody() {
         {hasNoSteps(modelInfo) && !staged && <p className="lf-lp-cap lf-tr-info" data-testid="asm-nosteps"><Info size={16} aria-hidden />{t('This model has no build steps, so it’s built from the bottom up.')}</p>}
       </div>
       <AsmSpeed />
+      <AsmChunksButton />
+    </div>
+  );
+}
+
+/** 조립 덩어리 (시안 B1): 처음 만들 때 본 "덩어리 나누기" 화면을 다시 연다. 단추에는 지금 덩어리 수 (저장한 것, 없으면 추천) */
+function AsmChunksButton() {
+  const sh = useShellContext(); const { t, s, modelInfo } = sh;
+  const stored = asmGroupsOf(s);
+  const n = useMemo(() => (stored ? stored.length : modelInfo ? recommendGroups(modelInfo).length : null), [stored, modelInfo]);
+  return (
+    <div className="lf-lp-sec lf-asm-chunks" data-testid="asm-chunks">
+      <span className="lf-lp-label"><Blocks size={14} aria-hidden /> {t('Assembly chunks')}</span>
+      <Button variant="secondary" leadingIcon={<Blocks size={18} />} disabled={!modelInfo || n === null} onClick={sh.openChunks} data-testid="asm-chunks-open">{n === null ? t('Assembly chunks') : t('Split into chunks · {n}', { n })}</Button>
+      <p className="lf-lp-cap">{t('Set the build order and camera angle for each chunk. This reopens the screen you saw when you first made it.')}</p>
     </div>
   );
 }
@@ -74,6 +90,7 @@ function AsmSpeed() {
           <p className="lf-lp-cap" data-testid="asm-speed-about">{t('About {n}s of assembly', { n: view.seconds })}</p>
         </>}
       {view.overlap && <p className="lf-lp-cap lf-tr-info" data-testid="asm-speed-overlap"><Info size={16} aria-hidden />{t('At this length, parts may overlap as they fly in.')}</p>}
+      {view.slowLimited && view.mode === 'auto' && <p className="lf-lp-cap lf-tr-info" data-testid="asm-speed-limited"><Info size={16} aria-hidden />{t('This model is long, so it can’t go slower than {value}.', { value: formatSetting('speed', view.min) })}</p>}
     </div>
   );
 }

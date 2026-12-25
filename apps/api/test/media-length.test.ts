@@ -1,7 +1,9 @@
 // 영상 길이 Auto · Target · Manual (DB 없이): 한도 한 곳 · 새 프로젝트 길이 선택 없음 · snapshot.length 검증 · 목표 길이 맞춤(setLength) · 칩 적용 · 내보내기 안내
 import { describe, expect, it } from 'vitest';
 import { EXPORT_LIMITS, fillCopy, runExportChecks, type CheckItem, type ExportCapability, type ExportCheckInput } from '../src/lib/media-export';
-import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
+import { ASM_SLUG } from '../src/lib/media-assembly-config';
+import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS, MAX_TOTAL_SECONDS_ANY, lengthCustomMaxSecondsFor, maxTotalSecondsFor } from '../src/lib/media-length-config';
+import { exportMaxSecondsFor } from '../src/lib/media-export';
 import { STILL_SECONDS, cleanCreate, startLengthS } from '../src/lib/media-project-config';
 import { initialSnapshot } from '../src/lib/media-project-save';
 import { addQuickScene, duplicateQuickScene, removeQuickScene, setQuickSceneLength, lengthSeconds, setLength } from '../src/lib/media-quick';
@@ -35,6 +37,31 @@ describe('length limit lives in one place', () => {
     const input = (sec: number): ExportCheckInput => ({ aspect: '9:16', durationFrames: sec * 30, fps: 30, requested: { format: 'mp4', quality: '1080p', fps: 30 }, assets: [], text: [], model: null, audio: { present: false, rightsConfirmed: false }, capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] } as ExportCapability });
     expect(runExportChecks(input(180)).items.filter((x) => x.check === 'length')).toEqual([]);
     expect(runExportChecks(input(181)).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
+  });
+});
+
+describe('the assembly template has its own, longer body limit (600 s, TBD); every other template stays at 180', () => {
+  it('the limit follows the template slug everywhere it is read', () => {
+    expect(maxTotalSecondsFor(ASM_SLUG)).toBe(600); expect(maxTotalSecondsFor('hero-reveal')).toBe(180); expect(maxTotalSecondsFor(undefined)).toBe(180);
+    expect(lengthCustomMaxSecondsFor(ASM_SLUG)).toBe(597); expect(lengthCustomMaxSecondsFor('cinematic-reveal')).toBe(177);
+    expect(exportMaxSecondsFor(ASM_SLUG)).toBe(600); expect(exportMaxSecondsFor('hero-reveal')).toBe(180); expect(exportMaxSecondsFor(null)).toBe(180);
+    expect(MAX_TOTAL_SECONDS_ANY).toBe(600);
+    expect(clampTargetSeconds(900, ASM_SLUG)).toBe(597); expect(clampTargetSeconds(900)).toBe(177); expect(clampTargetSeconds(900, 'hero-reveal')).toBe(177);
+    expect(outroMaxBodySeconds(30, ASM_SLUG)).toBe(600 - LENGTH_CONFIG.outroSeconds); expect(outroMaxBodySeconds(30)).toBe(180 - LENGTH_CONFIG.outroSeconds);
+  });
+  it('validation: an assembly project may run to 600 s, another template is refused past 180 s', () => {
+    const s = build('cinematic-reveal');
+    const longer = (slug: string, sec: number): ProjectSnapshot => { const last = sortedScenes(s.scenes).at(-1)!; return { ...s, templateSlug: slug as MediaTemplateSlug, durationFrames: Math.round(sec * s.fps), scenes: s.scenes.map((x) => (x.id === last.id ? { ...x, durationFrames: Math.round(sec * s.fps) - last.startFrame } : x)) }; };
+    const tooLong = (x: ProjectSnapshot) => { const v = validateSnapshot(x); return !v.ok && v.issues.some((i) => i.code === 'total-too-long'); };
+    expect(tooLong(longer(ASM_SLUG, 600))).toBe(false); expect(tooLong(longer(ASM_SLUG, 601))).toBe(true);
+    expect(tooLong(longer('cinematic-reveal', 180))).toBe(false); expect(tooLong(longer('cinematic-reveal', 181))).toBe(true);
+    expect(tooLong(longer('cinematic-reveal', 600))).toBe(true);
+  });
+  it('export check: 600 s passes for assembly and fails for the others', () => {
+    const input = (sec: number, templateSlug?: string): ExportCheckInput => ({ aspect: '9:16', durationFrames: sec * 30, fps: 30, requested: { format: 'mp4', quality: '1080p', fps: 30 }, assets: [], text: [], model: null, audio: { present: false, rightsConfirmed: false }, capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] } as ExportCapability, templateSlug });
+    expect(runExportChecks(input(600, ASM_SLUG)).items.filter((x) => x.check === 'length')).toEqual([]);
+    expect(runExportChecks(input(601, ASM_SLUG)).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
+    expect(runExportChecks(input(181, 'hero-reveal')).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
   });
 });
 

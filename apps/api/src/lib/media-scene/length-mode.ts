@@ -1,7 +1,7 @@
 // 영상 길이 설정 (Auto · Target · Manual — media-length-config): 스냅샷의 length 필드를 읽고 · 바꾸고 · 칩으로 고른 길이를 적용한다. 순수 — 웹이 그대로 쓴다.
 // 길이를 템플릿이 정하는 일(자기 Auto 산식)은 templates.ts, 산식이 없는 템플릿을 목표 길이에 맞추는 일은 media-quick setLength가 한다 (fitToTarget)
 import { ASM_SLUG } from '../media-assembly-config';
-import { AUTO_FORMULA_TEMPLATES, LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS, type ProjectLength } from '../media-length-config';
+import { AUTO_FORMULA_TEMPLATES, LENGTH_CONFIG, lengthCustomMaxSecondsFor, type ProjectLength } from '../media-length-config';
 import { setLength, lengthSeconds } from '../media-quick';
 import type { OpResult } from './ops';
 import { SCENE_LIMITS, secondsToFrames, type ProjectSnapshot } from './schema';
@@ -40,7 +40,7 @@ export const hasFullBuild = (s: ProjectSnapshot): boolean => !!s.templateSlug &&
 const isAliased = (s: ProjectSnapshot): boolean => !!s.templateSlug && resolveTemplateSlug(s.templateSlug) !== s.templateSlug;
 
 /** 목표 길이로 고를 수 있는 초 (직접 입력): 장면 한도 · 엔딩 카드가 붙는 본편 한도 안으로 */
-export const clampTargetSeconds = (n: number): number => Math.min(LENGTH_CUSTOM_MAX_SECONDS, Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(n)));
+export const clampTargetSeconds = (n: number, templateSlug?: string | null): number => Math.min(lengthCustomMaxSecondsFor(templateSlug), Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(n)));
 
 export type LengthChoice = { mode: 'auto' } | { mode: 'target'; seconds: number };
 /** 칩으로 고르는 데 필요한 것 (템플릿을 다시 만들 때 읽는 정보 — 템플릿 바꾸기와 같다) */
@@ -52,7 +52,7 @@ export type LengthContext = { model?: ModelInfo | null; hasBuildSteps?: boolean;
  */
 export function applyLengthChoice(s: ProjectSnapshot, choice: LengthChoice, o: LengthContext = {}): OpResult {
   const fullBuild = o.fullBuild ?? s.length?.fullBuild ?? false;
-  const length: ProjectLength = choice.mode === 'target' ? { mode: 'target', seconds: clampTargetSeconds(choice.seconds), ...(fullBuild ? { fullBuild } : {}) } : { mode: 'auto', ...(fullBuild ? { fullBuild } : {}) };
+  const length: ProjectLength = choice.mode === 'target' ? { mode: 'target', seconds: clampTargetSeconds(choice.seconds, s.templateSlug), ...(fullBuild ? { fullBuild } : {}) } : { mode: 'auto', ...(fullBuild ? { fullBuild } : {}) };
   const slug = resolveTemplateSlug(s.templateSlug);
   if (!slug || isAliased(s)) {
     // 템플릿 없음 (옛 slug 포함): Auto는 지금 장면 그대로 (표시만), 목표는 비례해 맞춘다

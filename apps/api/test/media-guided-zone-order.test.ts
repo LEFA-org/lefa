@@ -1,5 +1,6 @@
 // Guided의 구역 순서 (Z4): 구역 → 블록 → 판 한 장 높이의 층 → 방금 놓은 부품에서 가까운 것. 받침이 늘 이기고, 구역이 하나인 모델은 순서가 그대로예요. DB 없음.
 import { describe, expect, it } from 'vitest';
+import { copyPlacements as copyGroups } from '../src/lib/media-scene/assembly-sequence/sequential';
 import { buildSequence, type SequenceInput } from '../src/lib/media-scene/assembly-sequence';
 import { guidedOrder } from '../src/lib/media-scene/assembly-sequence/guided-order';
 import { assemblyZones } from '../src/lib/media-scene/assembly-sequence/zones';
@@ -36,7 +37,7 @@ function copyOrders(m: ModelInfo, seq: readonly { idx: number }[]) {
   return [...groups.values()].filter((g) => g.length >= 2).map((g) => g.map((s) => {
     const ks = subs.get(s)!; const slot = new Map([...ks].sort((a, b) => (kind(a) < kind(b) ? -1 : kind(a) > kind(b) ? 1 : a - b)).map((k, i) => [k, i]));
     const order = [...ks].sort((a, b) => pos.get(a)! - pos.get(b)!);
-    return { s, span: pos.get(order[order.length - 1]!)! - pos.get(order[0]!)! + 1, size: ks.length, slots: order.map((k) => slot.get(k)!).join(',') };
+    return { s, span: pos.get(order[order.length - 1]!)! - pos.get(order[0]!)! + 1, size: ks.length, slots: order.map((k) => slot.get(k)!).join(','), kinds: order.map(kind).join(',') };
   }));
 }
 
@@ -50,7 +51,8 @@ describe('guided: 똑같은 서브 조립', () => {
   });
   it.each([['켬', true], ['끔', false]])('Gingerbread(본체 합치기 %s): 복사본 묶음마다 한 벌씩 끝내고 차례가 같다', (_, mergeBodyBlocks) => {
     const m = ginger(); const groups = copyOrders(m, guidedOrder(m, assemblyZones(m), { mergeBodyBlocks }).seq); expect(groups.length).toBeGreaterThanOrEqual(3);
-    for (const g of groups) { for (const c of g) expect(c.span, `copy ${c.s}`).toBe(c.size); expect(new Set(g.map((c) => c.slots)).size, g.map((c) => c.s).join(' ')).toBe(1); }
+    // 차례는 (부품, 색)의 순서로 견줘요 — 한 벌 안에 좌우로 똑같은 부품 둘은 돌려 놓인 배치에서 모델 순서가 서로 바뀌어도 같은 자리예요 (자리는 모양으로 맞춰요)
+    for (const g of groups) { for (const c of g) expect(c.span, `copy ${c.s}`).toBe(c.size); expect(new Set(g.map((c) => c.kinds)).size, g.map((c) => c.s).join(' ')).toBe(1); }
   });
 });
 
@@ -74,12 +76,12 @@ describe('guided: 구역 순서', () => {
     let top = 0, late = 0; for (const z of o.zone!) { if (z < top) late++; else top = z; }
     expect(late).toBeLessThanOrEqual(m.instances.length * 0.03);
   });
-  it('Gingerbread: 블록(서브 조립 배치 · 본체의 단계)은 끊기지 않는다 — 똑같은 덩어리는 한 벌씩 끝난다', () => {
+  it('Gingerbread: 똑같은 덩어리는 한 벌씩 끝난다 (그 밖의 서브 조립 · 본체의 단계는 구덩이를 만들면 끊긴다)', () => {
     const m = ginger(); const { o } = zoned(m);
-    expect(runs(o.block!)).toBe(new Set(o.block).size);
+    // 2026-12-24 조립 순서 재설계: 파일 서브 조립 · 본체는 구덩이를 만들면 끊겨요 — 끊기지 않는 것은 똑같은 덩어리의 한 벌 (아래)
     // 14부품 덩어리(house-step36)의 세 배치가 번갈아 섞이지 않는다
     const count = new Map<number, number>(); for (const i of m.instances) count.set(i.submodel!, (count.get(i.submodel!) ?? 0) + 1);
-    const copies = [...count].filter(([, n]) => n === 14).map(([s]) => s);
+    const same = copyGroups(m); const copies = [...count].filter(([s, n]) => n === 14 && same.has(s)).map(([s]) => s);
     expect(copies.length).toBeGreaterThanOrEqual(3);
     for (const s of copies) { const at = o.seq.flatMap((p, k) => (p.inst.submodel === s ? [k] : [])); expect(at[at.length - 1]! - at[0]!).toBe(at.length - 1); }
   });

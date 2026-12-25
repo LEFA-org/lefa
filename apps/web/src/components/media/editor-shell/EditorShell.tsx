@@ -33,6 +33,7 @@ import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { ImageLayers } from './image-parts';
 import { ImageTextPanel } from './image-text-panel';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
+import { AsmChunks } from './asm-chunks';
 import { MakeItSheet } from './makeit';
 import { MORE_SHEETS } from './makeit-v3';
 import { MovedNote } from './moved-note';
@@ -150,6 +151,7 @@ export function EditorShell({ d }: { d: ShellData }) {
             </div>
           )}
           <Dialogs sh={sh} />
+          <AsmChunks />
           <MediaTour sh={sh} open={touring !== null} auto={touring === 'auto'} onClose={() => setTouring(null)} />
         </div>
       </SceneViewContext.Provider>
@@ -343,6 +345,12 @@ function PhoneBody({ sh }: { sh: Shell }) {
   // 카메라 시점 편집 (CAMM02 · CAMM03): 시트를 닫고 "Edit camera" 모드 — 위에 미리보기(도구 · 거리 눈금), 아래에 편집 칸. Done이면 연 시트(Format)로 돌아간다
   const camFrom = useRef<TemplateSheet | null>(null);
   useEffect(() => { if (sh.camEdit && sheet) { camFrom.current = sheet; setSheet(null); } }, [sh.camEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 덩어리 나누기 화면(조립 패널의 단추)도 같다: 열린 시트(Motion)를 닫아 두었다가 화면을 닫으면 돌려 놓는다 — 시트의 Dialog가 위에 남아 눌림을 가로채지 않게
+  const chunksFrom = useRef<TemplateSheet | null>(null);
+  useEffect(() => {
+    if (sh.chunks) { if (sheet) { chunksFrom.current = sheet; setSheet(null); } }
+    else if (chunksFrom.current) { setSheet(chunksFrom.current); chunksFrom.current = null; }
+  }, [sh.chunks]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeCamera = () => { sh.openCamera(null); if (camFrom.current) { setSheet(camFrom.current); camFrom.current = null; } };
   // 미리보기에서 끝 글의 "고치기" (템플릿 통합 C): Words 시트를 연다 — 칸이 포커스한다
   useEffect(() => { if (sh.closingAsk) setSheet('text'); }, [sh.closingAsk]);

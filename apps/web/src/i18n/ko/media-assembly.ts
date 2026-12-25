@@ -4,8 +4,8 @@ import type { Catalog } from '..';
 export const mediaAssembly: Catalog = {
   // 템플릿 카드 · 상세 ('Assembly'는 장면 이름으로 이미 있다 — media.ts)
   'Pick how your model comes together.': '모델이 조립되는 방식을 골라요.',
-  'Opens on a close-up of the finished model, builds it up in the style you pick, and ends on the finished model with your name. Pick how it comes together: by the manual, one step at a time, or spread out in the air and gathered.':
-    '완성한 모델의 한 부분을 가까이서 담으며 시작해요. 이어서 고른 스타일로 모델을 조립하고, 마지막은 완성한 모델과 내 이름으로 끝나요. 설명서처럼 한 단계씩 쌓거나, 부품이 공중에 퍼져 있다가 모이게 할 수 있어요.',
+  'Opens on a close-up of the finished model, builds it up in the style you pick, and ends on the finished model with your name. Pick how it comes together: by the manual, one step at a time, or laid out on the floor and built up beside it.':
+    '완성한 모델의 한 부분을 가까이서 담으며 시작해요. 이어서 고른 스타일로 모델을 조립하고, 마지막은 완성한 모델과 내 이름으로 끝나요. 설명서처럼 한 단계씩 쌓거나, 부품을 바닥에 펼쳐 두고 옆에서 조립하게 할 수 있어요.',
   'The model comes together in the style you pick.': '고른 스타일로 모델이 조립돼요.',
   // 조립 스타일 (Make it yours › Motion)
   'Assembly style': '조립 스타일',
@@ -13,7 +13,7 @@ export const mediaAssembly: Catalog = {
   'Parts go in the way a person builds from the instructions: one at a time along their own axis, then pressed in.': '설명서를 보고 조립하듯 부품을 하나씩 제 축을 따라 넣고 눌러 끼워요.',
   'Spread and gather': '퍼져서 모이기',
   'One step at a time, the key parts one by one.': '한 단계씩, 중요한 부품은 하나씩 나와요.',
-  'Parts float in the air, then gather into place.': '공중에 떠 있다가 모여요.',
+  'Every part is laid out on the floor, then built up beside it.': '부품을 바닥에 펼쳐 두고 옆에서 조립해요.',
   'Assembly style: {name}': '조립 스타일: {name}',
   // 조립 속도 슬라이더 ('Assembly speed'는 media-seq에 있다)
   'Slower': '느리게',

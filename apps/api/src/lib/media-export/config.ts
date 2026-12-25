@@ -1,7 +1,7 @@
 // Media Lab v2 내보내기 숫자 (ML-025 · PRD 5). 웹도 이 파일을 그대로 읽는다 — 서버 전용 import 금지 (lib/order.ts처럼).
 // placeholder: true가 붙은 값은 아직 사람이 정하지 않은 임시값이다 (PRD 5 "수치는 제안 목표이며 실측값이 아니다"). 정해지면 이 파일만 바꾼다
 import { MEDIA_CONFIG, type MediaAspect } from '../media-config';
-import { LENGTH_CONFIG } from '../media-length-config';
+import { LENGTH_CONFIG, maxTotalSecondsFor } from '../media-length-config';
 import { outputSize, type Size } from '../media-layout';
 import { SAFE_ZONE_PX } from '../media-scene/text';
 
@@ -21,13 +21,18 @@ export const EXPORT_LIMITS = {
   placeholder: true,
   /** 영상 최대 길이 (초). 넘으면 막는다 — 장면 그래프의 한도(SCENE_LIMITS.maxTotalSeconds)와 같은 값 하나 (media-length-config). TBD */
   maxSeconds: LENGTH_CONFIG.maxTotalSeconds as number,
+  /** 조립 템플릿의 영상 최대 길이 (초) — 조립만 더 길다 (media-length-config의 assemblyMaxTotalSeconds). 템플릿별 값은 exportMaxSecondsFor */
+  maxSecondsAssembly: LENGTH_CONFIG.assemblyMaxTotalSeconds as number,
   /** 영상 최소 길이 (초). 이보다 짧으면 막는다 */
   minSeconds: 1,
-  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓부터 — 20초는 13 MB · 60초는 39 MB · 180초는 117 MB). TBD */
+  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓부터 — 20초는 13 MB · 60초는 39 MB · 180초는 117 MB · 360초는 234 MB · 한도 600초는 390 MB — 내보내기는 파일 전체를 메모리에 만든다(BufferTarget), 휴대폰에서는 무거울 수 있다). TBD */
   warnAboveMB: 30,
   /** 느린 기기까지 본 시간 어림(ESTIMATE_HEURISTIC slow)이 이보다 길면 내보내기 점검이 "오래 걸려요"를 알린다 — 막지 않는다. 제작 단계가 아니라 내보내기 단계의 안내다. TBD */
   warnRenderSeconds: 60,
 } as const;
+
+/** 이 템플릿의 영상 내보내기 최대 길이 (초) — 장면 그래프의 한도와 같다 (조립만 더 길다) */
+export const exportMaxSecondsFor = (templateSlug?: string | null): number => maxTotalSecondsFor(templateSlug);
 
 /**
  * SNS 앱이 버튼 · 캡션으로 가리는 가장자리 (화면 비율, 0 ~ 1). TBD — 앱마다 다르고 자주 바뀐다.

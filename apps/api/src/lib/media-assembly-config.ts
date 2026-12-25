@@ -5,7 +5,7 @@
 /** 등록부 · 갤러리 · 점검이 같이 읽는 템플릿 이름 (template-registry와 같아야 한다 — media-tplmerge 테스트가 본다) */
 export const ASM_SLUG = 'assembly' as const;
 
-/** 조립 스타일: guided = 설명서처럼(기본) · exploded = 퍼져서 모이기. 빠르게 감기 · 펼쳐 놓고 조립은 뒤의 조각이 더한다 (이 목록에 값을 더하고 아래 ASM_STYLE_NAMES · DESCS와 레지스트리 한 줄) */
+/** 조립 스타일: guided = 설명서처럼(기본) · exploded = 퍼져서 모이기(바닥에 펼쳐 두고 옆에서 조립 — 2026-12-24 재설계). 빠르게 감기 · 펼쳐 놓고 조립은 뒤의 조각이 더한다 (이 목록에 값을 더하고 아래 ASM_STYLE_NAMES · DESCS와 레지스트리 한 줄) */
 export const ASM_STYLES = ['guided', 'exploded'] as const;
 export type AsmStyle = (typeof ASM_STYLES)[number];
 export const ASM_DEFAULT_STYLE: AsmStyle = 'guided';
@@ -17,14 +17,14 @@ export const asmStyleFrom = (v: unknown): AsmStyle => (isAsmStyle(v) ? v : ASM_D
 export const ASM_STYLE_NAMES: Readonly<Record<AsmStyle, string>> = { guided: 'By the manual', exploded: 'Spread and gather' };
 export const ASM_STYLE_DESCS: Readonly<Record<AsmStyle, string>> = {
   guided: 'One step at a time, the key parts one by one.',
-  exploded: 'Parts float in the air, then gather into place.',
+  exploded: 'Every part is laid out on the floor, then built up beside it.',
 };
 
 /**
  * 조립 속도 슬라이더 (설계 4.1 — SequenceSettings.speed에 저장하는 배율, 1 = 저장하지 않는다). Auto = 조립 구간 = 자연 길이 ÷ 속도 · Manual = 장면 안에서 조립이 먼저 끝난다(1 미만은 효과가 없어 못 고른다) · Target = 길이가 속도를 정한다.
  * min · max · step은 시퀀스 모듈의 speed 범위(ASEQ_RANGES) 안이어야 한다. 모두 TBD
  */
-export const ASM_PACE = { min: 0.5, max: 2, step: 0.25, default: 1 } as const;
+export const ASM_PACE = { min: 0.25, max: 2, step: 0.25, default: 1 } as const; // min 0.5 → 0.25 (TBD 2026-12-25 주인 결정 — 놓는 속도를 사용자가 정한다. 1 미만은 간격과 비행이 함께 느려진다)
 
 export const ASM_CONFIG = {
   pace: {

@@ -1,10 +1,11 @@
 // 조립 템플릿의 조립 속도 슬라이더 (설계 4.1 · Z7) — 순수 로직: 길이 방식(Auto · Target · Manual)마다의 뜻 · 저장 자리 · 다시 만들 때 이어 가기
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CATALOGS } from '../../web/src/i18n';
 import { ASM_CONFIG, ASM_PACE, asmSpeedFrom } from '../src/lib/media-assembly-config';
 import { ASEQ_RANGES } from '../src/lib/media-assembly-sequence-config';
 import { buildProjectFromTemplate, sortedScenes, validateSnapshot, type ModelInfo, type ProjectSnapshot } from '../src/lib/media-scene';
-import { LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
+import { ASM_SLUG } from '../src/lib/media-assembly-config';
+import { lengthCustomMaxSecondsFor } from '../src/lib/media-length-config';
 import { asmMaxSpeed, asmSpeedOf } from '../src/lib/media-scene/assembly';
 import { asmPaceView, setAsmSpeed } from '../src/lib/media-scene/assembly-speed';
 import { buildSequence } from '../src/lib/media-scene/assembly-sequence';
@@ -13,7 +14,7 @@ import { applyLengthChoice, markManual } from '../src/lib/media-scene/length-mod
 import { addClip, addTrack } from '../src/lib/media-scene/ops';
 import { assemblyTracksOf, heroEndView, setSnapshotSceneSequence } from '../src/lib/media-scene/scene-sequence';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
-import { big, car, cube, ginger } from './media-seq-fixtures';
+import { big, car, cube, ginger, grid } from './media-seq-fixtures';
 
 const build = (m: ModelInfo, extra: Record<string, unknown> = {}): ProjectSnapshot =>
   buildProjectFromTemplate('assembly', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, title: 'Test', creator: 'Me', partCount: m.instances.length, model: m, ...extra } as never).snapshot;
@@ -32,6 +33,9 @@ const textsOnEnding = (s: ProjectSnapshot) => {
   expect(clips.length).toBeGreaterThan(0);
   for (const c of clips) { expect(c.startFrame, c.id).toBeGreaterThanOrEqual(last.startFrame); expect(c.startFrame + c.durationFrames, c.id).toBeLessThanOrEqual(s.durationFrames); }
 };
+
+// 조립 장면을 여러 번 만드는 파일이라 CI에서는 기본 5초를 넘어요 (로컬 1~5초).
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('assembly speed: range and storage', () => {
   it('the slider range is inside the sequence speed range and unknown values are 1×', () => {
@@ -74,7 +78,7 @@ describe('assembly speed: Auto changes the video length (assembly = natural ÷ s
   it('a long model stops at the video length limit when slowed down, and still gets shorter when sped up', () => {
     const m = ginger(); const s0 = build(m); const slow = set(s0, 0.5, m); const fast = set(s0, TOP, m);
     valid(slow); textsOnEnding(slow);
-    expect(slow.durationFrames).toBeLessThanOrEqual(LENGTH_CUSTOM_MAX_SECONDS * slow.fps);
+    expect(slow.durationFrames).toBeLessThanOrEqual(lengthCustomMaxSecondsFor(ASM_SLUG) * slow.fps);
     expect(Math.abs(asmScene(fast).durationFrames - asmScene(s0).durationFrames / TOP)).toBeLessThanOrEqual(1); expect(placed(fast)).toBe(placed(s0));
   });
   it('small models keep every part at the fastest speed and never go under the minimum assembly time', () => {
@@ -90,9 +94,10 @@ describe('assembly speed: the fast end is where parts would start to overlap', (
   it('the slider stops lower for a big model and never under 1×', () => {
     expect(asmMaxSpeed(car())).toBe(ASM_PACE.max); expect(asmMaxSpeed(cube())).toBe(ASM_PACE.max);
     expect(asmMaxSpeed(ginger())).toBe(TOP); expect(asmMaxSpeed(ginger({ steps: 'none' }))).toBe(TOP);
-    expect(asmMaxSpeed(big())).toBe(1); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
-    const m = big(); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
-  });
+    // 2026-12-25: 본편 한도가 180 → 360 → 600초가 돼서 5000부품은 1.5×까지 안전하다 (안전 길이 238초, 자연 길이가 한도 594초보다 먼저 걸린다). 1× 밑으로 안 내려가는 것은 더 큰 모델(13000부품 — 안전 길이 619초 > 한도)로 본다
+    expect(asmMaxSpeed(big())).toBe(1.5); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
+    const m = grid(13000); expect(asmMaxSpeed(m)).toBe(1); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
+  }, 120000);
   it('the view and the plan read the same value when a faster speed was stored', () => {
     const m = ginger(); const top = set(build(m), TOP, m);
     const stored = { ...build(m), scenes: build(m).scenes.map((sc) => (sc.sequence ? { ...sc, sequence: { ...sc.sequence, settings: { speed: 2 } } } : sc)) };
@@ -177,9 +182,8 @@ describe('assembly speed: in Manual the fast end follows the scene length', () =
   });
   it('the fast end is the scene length over the safe length', () => {
     expect(asmPaceView(markManual(build(m)), m)).toMatchObject({ max: ASM_PACE.max, overlap: false });
-    // 2×는 옮길 시간까지 넣으면 빽빽해서 덩어리 없이 조립한다
-    expect(asmScene(set(markManual(build(m)), ASM_PACE.max, m)).animationTracks.some((t) => t.lump)).toBe(false);
-    expect(asmScene(set(markManual(build(m)), TOP, m)).animationTracks.some((t) => t.lump)).toBe(true);
+    // 2026-12-25: 덩어리 붙이기는 기본으로 꺼져 있다 — 어느 빠르기에서도 덩어리 트랙이 없다
+    for (const v of [1, 1.5, ASM_PACE.max]) expect(asmScene(set(markManual(build(m)), v, m)).animationTracks.some((t) => t.lump)).toBe(false);
     const mid = markManual(target(100)); // 조립 장면이 안전 길이(약 70초)의 1.25배를 넘고 1.5배에 못 미친다
     expect(asmPaceView(mid, m)).toMatchObject({ max: 1.25, overlap: false });
     expect(asmSpeedOf(set(mid, 2, m))).toBe(1.25);
@@ -318,7 +322,9 @@ describe('assembly speed: a speed-only change in Auto keeps the hand edits', () 
   };
   it('narrations that cannot all fit a shorter video get shorter in the same row instead of covering each other, and come back', () => {
     const ids = ['a', 'b', 'c'];
-    const s0 = withSounds(base(), [['a', 300, 1000], ['b', 1300, 1000], ['c', 2300, 1000]]);
+    // 2026-12-25: 면마다 하나씩 놓느라 1× 영상이 길어져서, 빠른 영상에 들어가지 않는 길이를 영상 길이에서 잡는다 (셋이 영상의 90%). 보는 것은 그대로
+    const L = Math.round(base().durationFrames * 0.3);
+    const s0 = withSounds(base(), [['a', 300, L], ['b', 300 + L, L], ['c', 300 + 2 * L, L]]);
     const fast = set(s0, 2, m); valid(fast); rowOk(fast, ids);
     expect(fast.tracks.length).toBe(s0.tracks.length);
     for (const id of ids) { expect(clipOf(fast, id).durationFrames).toBeGreaterThan(300); expect(Math.abs(at(fast, id) - at(s0, id))).toBeLessThan(0.002); }

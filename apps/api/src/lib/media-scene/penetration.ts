@@ -2,7 +2,7 @@
 // 접근 경로 계산(./approach — 스윕 검사)과 따로 짠 것이다: 이쪽은 evaluate가 실제로 돌려준 프레임(호 · 속도 편차 · 오버슈트 포함)에서 상자끼리 겹침을 본다.
 // 상자 · shrink · seat는 같은 설정(media-approach-config)과 같은 상자(worldBoxesOf)를 쓴다. 테스트와 보고 수치에 쓴다
 import { APPROACH_CONFIG as C } from '../media-approach-config';
-import { overlapsAtRest, restExcess, worldBoxesOf } from './approach';
+import { obbInsideFrac, overlapsAtRest, restExcess, worldBoxesOf } from './approach';
 import { modelStateAt, type ModelInfo } from './evaluate';
 import { createScene } from './ops';
 import type { AnimationTrack, Scene } from './schema';
@@ -31,11 +31,12 @@ const ZERO = [0, 0, 0] as const;
 const EMPTY: PenetrationReport = { checked: false, frames: 0, flightSamples: 0, pairs: 0, events: 0, floorParts: 0, floorEvents: 0, partsHit: 0, restPairs: 0, examples: [] };
 
 /** 장면의 조립을 모든 프레임(everyFrames 간격)에서 본다. scene = 모델 장면 하나 (조립 트랙들이 든 것) */
-export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: number, opts: { everyFrames?: number; /** 분해 자리에서 시작하는 조립: 부품의 기다리는 자리(오프셋) — 그 자리에 그대로 있으면 날아오는 부품이 아니라 기다리는 부품으로 따로 센다 */ heldAt?: (id: string) => readonly number[] | null; /** true = 투명해지는 중인 부품(제자리에서 나타나는 중)은 놓인 부품으로 세지 않는다 (아직 단단하지 않다) */ solidOnly?: boolean } = {}): PenetrationReport {
+export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: number, opts: { everyFrames?: number; /** 분해 자리에서 시작하는 조립: 부품의 기다리는 자리(오프셋) — 그 자리에 그대로 있으면 날아오는 부품이 아니라 기다리는 부품으로 따로 센다 */ heldAt?: (id: string) => readonly number[] | null; /** 기울어진 부품이 낀 쌍을 방향 상자로 잰다 — 길을 찾는 쪽이 그렇게 본 조립(끼우는 축으로 들어오는 트랙이 있는 장면)이 기본값: 재는 상자와 길을 찾은 상자가 같아야 한다 */ obb?: boolean; /** true = 투명해지는 중인 부품(제자리에서 나타나는 중)은 놓인 부품으로 세지 않는다 (아직 단단하지 않다) */ solidOnly?: boolean } = {}): PenetrationReport {
   const w = worldBoxesOf(model); if (!w) return EMPTY;
   const assembles = scene.animationTracks.filter((a) => a.kind === 'assemble' && !a.unplaced); if (!assembles.length) return { ...EMPTY, checked: true };
   const first = Math.min(...assembles.map((a) => a.startFrame)); const last = Math.min(scene.durationFrames - 1, Math.max(...assembles.map((a) => a.startFrame + a.durationFrames - 1)));
   const step = Math.max(1, opts.everyFrames ?? C.verify.everyFrames);
+  const obb = opts.obb ?? assembles.some((a) => a.insert === 'axis');
   // 놓인 부품을 찾는 격자 (접근 계산의 격자와 따로 — 같은 칸 크기만 쓴다)
   const cell = C.grid.cellMm; const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
   const keyN = new Map<string, number[]>();
@@ -74,6 +75,12 @@ export function findPenetrationsInScene(model: ModelInfo, scene: Scene, fps: num
           if (q === k || seen.has(q)) continue; seen.add(q);
           const p = q * 6;
           if (mn[0]! < w.shr[p + 3]! && mx[0]! > w.shr[p]! && mn[1]! < w.shr[p + 4]! && mx[1]! > w.shr[p + 1]! && mn[2]! < w.shr[p + 5]! && mx[2]! > w.shr[p + 2]! && placed(q)) {
+            if (obb && (w.tilted[k] || w.tilted[q])) {
+              // 세계 축 상자는 기울어진 부품에서 부풀어 빈 귀퉁이의 겹침까지 센다: 방향 상자가 겹친 부피(작은 쪽 상자 대비)로 같은 규칙을 본다
+              const oq = offsetOf(q); const now = Math.max(obbInsideFrac(w, k, q, s.offset, oq), obbInsideFrac(w, q, k, oq, s.offset)); if (now <= 0) continue;
+              const was = Math.max(obbInsideFrac(w, k, q, ZERO, ZERO), obbInsideFrac(w, q, k, ZERO, ZERO));
+              if (was > 0) { restPairs.add(`${k}:${q}`); if (now - was <= C.verify.restExcessFrac) continue; }
+            } else
             // 최종 자리에서 이미 겹친 쌍: 그 겹침보다 더 파고든 만큼(부피, 작은 쪽 상자 대비)이 restExcessFrac을 넘으면 관통이다 (예전에는 통째로 뺐다)
             if (overlapsAtRest(w, k, q)) { restPairs.add(`${k}:${q}`); if (restExcess(w, k, q, s.offset, offsetOf(q)) <= C.verify.restExcessFrac) continue; }
             if (isHeld) { heldPairs.add(`${k}:${q}`); heldParts.add(k); continue; }

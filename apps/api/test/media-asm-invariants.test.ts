@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ASM_INVARIANTS as L } from '../src/lib/media-assembly-invariants-config';
 import { DYA_CONFIG } from '../src/lib/media-dynamic-assembly-config';
 import { buildProjectFromTemplate, evaluate, modelStateAt, overlapsAtRest, projectBox, resolveTargets, sortedScenes, worldBoxesOf, type AnimationTrack, type ModelInfo } from '../src/lib/media-scene';
+import { obbInsideFrac } from '../src/lib/media-scene/approach';
 import { planFor } from '../src/lib/media-scene/evaluate';
 import { createAnimationTrack } from '../src/lib/media-scene/ops';
 import { cube, ginger } from './media-seq-fixtures';
@@ -54,6 +55,7 @@ function scan(name: string, slug: Slug, aspect: '16:9' | '9:16' = '16:9'): Scan 
       }
     }
     out.lumps += members.size; out.lumpParts += lumped.size; out.lumpLeaks += [...lumped.keys()].filter((k) => plain.has(k)).length;
+    const obb = sc.animationTracks.some((a) => a.kind === 'assemble' && a.insert === 'axis');
     let prev: Record<string, readonly number[]> | null = null;
     for (let f = 0; f < sc.durationFrames; f++) {
       const ms = modelStateAt(sc, model, f, snapshot.fps); const st = ms.instances;
@@ -77,7 +79,12 @@ function scan(name: string, slug: Slug, aspect: '16:9' | '9:16' = '16:9'): Scan 
         out.movingSamples++; const o = off(k);
         const vol = (s[k * 6 + 3]! - s[k * 6]!) * (s[k * 6 + 4]! - s[k * 6 + 1]!) * (s[k * 6 + 5]! - s[k * 6 + 2]!);
         let worst = 0;
-        for (const q of still) { const v = ov(k, q, o, off(q)); if (v <= 0) continue; const ex = (v - (overlapsAtRest(w, k, q) ? ov(k, q, ZERO, ZERO) : 0)) / vol; if (ex > worst) worst = ex; }
+        for (const q of still) {
+          const v = ov(k, q, o, off(q)); if (v <= 0) continue;
+          // 기울어진 부품이 낀 쌍 (끼우는 축으로 들어오는 조립 — 길을 찾는 쪽이 방향 상자로 본다, 2026-12-25): 같은 방향 상자로 잰다 (지표 M1과 같은 값 — 세계 축 상자는 기울어진 부품에서 부풀어 빈 귀퉁이의 겹침까지 센다). 한도는 그대로
+          const ex = obb && (w.tilted[k] || w.tilted[q]) ? obbInsideFrac(w, k, q, o, off(q)) - obbInsideFrac(w, k, q, ZERO, ZERO) : (v - (overlapsAtRest(w, k, q) ? ov(k, q, ZERO, ZERO) : 0)) / vol;
+          if (ex > worst) worst = ex;
+        }
         if (worst > L.penetration.overlapFrac) pen.add(k); out.penVolMax = Math.max(out.penVolMax, worst);
         if (cam) {
           const bx = projectBox(cam, { min: [0, 1, 2].map((a) => w.box[k * 6 + a]! + o[a]!) as never, max: [0, 1, 2].map((a) => w.box[k * 6 + 3 + a]! + o[a]!) as never }, snapshot.aspect);
@@ -191,10 +198,8 @@ describe('assembly invariant 5: a lump built aside is carried as one piece onto 
   for (const name of Object.keys(MODELS)) for (const slug of SLUGS) it(`${slug} · ${name}`, () => {
     const r = scan(name, slug);
     console.log(`[asm-inv] ${slug} ${name}: lumps ${r.lumps} (${r.lumpParts} parts), carry frames ${r.carryFrames}, spread ${r.carrySpreadMm.toFixed(6)}mm, end ${r.endResidualMm.toFixed(6)}mm, deepest ${r.carryPenMax.toFixed(3)}`);
-    // 덩어리는 서브 조립이 있는 Gingerbread의 "설명서처럼"에서만 — 다른 조립에는 예외를 받는 부품이 없다
-    if (slug !== 'assembly' || name !== 'ginger') { expect(r.lumps).toBe(0); expect(r.lumpParts).toBe(0); return; }
-    expect(r.lumps).toBeGreaterThanOrEqual(2); expect(r.carryFrames).toBeGreaterThan(r.lumps); expect(r.lumpLeaks).toBe(0); expect(r.carryHidden).toBe(0);
-    expect(r.carrySpreadMm).toBeLessThan(1e-6); expect(r.dockGapMm).toBeLessThan(1e-6); expect(r.endResidualMm).toBeLessThan(1e-6);
-    expect(r.carryPenMax).toBeLessThanOrEqual(L.penetration.overlapFrac);
+    // 2026-12-25: 덩어리 붙이기는 기본으로 꺼져 있다 (면 단위 조립 — 통째로 날아와 붙지 않는다). 어느 조립에도 덩어리가 없다.
+    // 켠 계획의 불변식(옮기는 동안 한 덩어리 · 붙은 뒤 남는 오프셋 0 · 뚫지 않기)은 media-guided-lump.test.ts가 지킨다
+    expect(r.lumps).toBe(0); expect(r.lumpParts).toBe(0);
   }, T);
 });

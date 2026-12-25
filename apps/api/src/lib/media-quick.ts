@@ -20,6 +20,8 @@ export {
 import { endingFrames, fitEndingLink, fitTitleBoxes, titleSlotLines, type TemplateBuildOptions } from './media-scene/templates';
 import type { TourOptions } from './media-scene/director';
 import type { StoryOptions } from './media-scene/build-story';
+import { lengthCustomMaxSecondsFor } from './media-length-config';
+import { fitClipsToTotal } from './media-scene/photo-templates';
 import { markManual } from './media-scene/length-mode';
 import { carriedDirection } from './media-scene/direction-carry';
 import type { DirectorSpot } from './media-scene/director-data';
@@ -72,7 +74,7 @@ function setLengthRaw(s: ProjectSnapshot, seconds: number): OpResult {
   const total = secondsToFrames(seconds, s.fps);
   if (total === s.durationFrames) return ok(s);
   const scenes = sortedScenes(s.scenes); const min = editMinSceneFrames(s.fps);
-  if (total > maxTotalFrames(s.fps)) return { ok: false, reason: 'too-long' };
+  if (total > maxTotalFrames(s.fps, s.templateSlug)) return { ok: false, reason: 'too-long' };
   if (total < min * scenes.length) return { ok: false, reason: 'too-short' };
   const k = total / s.durationFrames;
   // 끝점을 반올림해 합이 정확히 total. 최소보다 짧으면 가장 긴 장면에서 빌린다
@@ -416,7 +418,7 @@ export function setQuickSceneLength(s: ProjectSnapshot, sceneId: string, seconds
 }
 export const sceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.round((sc.durationFrames / s.fps) * 10) / 10;
 /** 이 장면을 늘릴 수 있는 최대 길이 (초) — 전체 한도 안에서 */
-export const maxSceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.floor(((maxTotalFrames(s.fps) - s.durationFrames + sc.durationFrames) / s.fps) * 2) / 2;
+export const maxSceneSeconds = (s: ProjectSnapshot, sc: Pick<Scene, 'durationFrames'>) => Math.floor(((maxTotalFrames(s.fps, s.templateSlug) - s.durationFrames + sc.durationFrames) / s.fps) * 2) / 2;
 export const minSceneSeconds = (s: ProjectSnapshot) => Math.ceil((editMinSceneFrames(s.fps) / s.fps) * 2) / 2;
 
 /** 장면 이름 (비우면 그대로) */
@@ -473,7 +475,7 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
   const pic = photo ?? s.assets.find((a) => a.kind === 'video')?.id;
   const media = !model && !!pic;
   const scene = createScene({
-    id: 'scene-1', name: 'Scene 1', durationFrames: s.durationFrames, kind: media ? 'media' : 'model', assetRefs: model ? [model] : pic ? [pic] : [],
+    id: 'scene-1', name: 'Scene 1', durationFrames: Math.min(s.durationFrames, Math.round(lengthCustomMaxSecondsFor(null) * s.fps)), kind: media ? 'media' : 'model', assetRefs: model ? [model] : pic ? [pic] : [],
     ...(first ? { environment: first.environment } : {}), mediaMotion: media && photo ? { ...SCENE_MOTIONS['zoom-in'] } : null,
     // 모델은 상자 기준 맞춤으로 (템플릿 장면과 같다): 남은 글자를 피하고 긴 · 납작한 모델도 화면을 채운다 — 맞춤 없는 예전 경계구 맞춤은 글자 위에 모델을 둔다
     cameraTrack: media ? { preset: null, options: { ...DEFAULT_CAMERA_OPTIONS }, keyframes: [] } : { preset: 'orbit', options: { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target }, keyframes: [] },
@@ -483,7 +485,11 @@ function blankSwitch(s: ProjectSnapshot): { snapshot: ProjectSnapshot; kept: Tem
   const { visualBuild: _v, buildFirst: _b, ...dir } = carriedDirection(s.direction);
   void _v; void _b;
   const direction = s.direction ? (Object.keys(dir).length === 1 && dir.frontYawDeg === null ? undefined : dir) : undefined;
-  const snapshot = layoutScenes({ ...s, scenes: [scene], templateSlug: null, direction });
+  // 조립(본편 600초)에서 나오면 템플릿 없음의 한도(180초)에 맞춘다 — 목표 길이도 같이
+  const bodyMax = lengthCustomMaxSecondsFor(null);
+  const length = s.length?.mode === 'target' && s.length.seconds !== undefined && s.length.seconds > bodyMax ? { ...s.length, seconds: bodyMax } : s.length;
+  const laid = layoutScenes({ ...s, scenes: [scene], templateSlug: null, direction, ...(length ? { length } : {}) });
+  const snapshot = laid.durationFrames < s.durationFrames ? fitClipsToTotal(laid) : laid; // 줄어든 끝을 넘는 글자 · 음악은 끝 안으로
   if (!direction) delete snapshot.direction;
   const has = (type: Track['type']) => s.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];

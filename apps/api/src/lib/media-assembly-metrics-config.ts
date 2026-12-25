@@ -66,6 +66,36 @@ export const ASM_METRICS_CONFIG = {
   /** M17 구역별 최소 노출: 구역 차례의 길이 ≥ minS초 · 그동안 구역 상자가 화면 안(frame.margin)인 프레임 비율 ≥ minInFrame */
   zoneExposure: { minS: 2, minInFrame: 0.95 },
 
+  // ── M18 · M19 (2026-12-24 조립 순서 재설계 — 값은 모두 TBD) ──
+  /**
+   * M18 도착 순간 화면에서 가려진 부품: 도착 프레임의 카메라에서 부품 상자의 표본점 15개(안쪽으로 inset 비율만큼) 가운데 이미 놓인 부품에 막히지 않은 비율 < minVisible이면 "가려진 채 도착".
+   * 그런 부품의 비율 ≤ maxFrac (뒤쪽 면에 붙는 부품은 카메라가 돌지 않으면 가려지므로 0이 목표는 아니다)
+   */
+  hidden: { inset: 0.1, minVisible: 0.1, maxFrac: 0.15, /** 이 프레임 수만큼 보이는 채 멈춰 있으면 내려앉은 것 (옆자리에서 쌓이는 덩어리 부품을 옆자리에서 재려고 — M19도 같이 쓴다) */ stillFrames: 3 },
+
+  /**
+   * M19 이미 둘러싸인 공간으로 들어가는 부품: 부품 윗면 가운데(liftMm 위)에서 azimuths개 방위 · 높이각 elevationDeg로 그은 선 가운데 이미 놓인 부품에 막히지 않은 것이 maxOpen개 이하면 "둘러싸인 공간".
+   * 그런 부품의 비율 ≤ maxFrac
+   */
+  enclosed: { azimuths: 8, elevationDeg: 30, liftMm: 0.4, maxOpen: 3, maxFrac: 0.05 },
+
+  /**
+   * M21 안쪽부터 (2026-12-25 주인 결정): 완성 모델에서 j가 i를 가리고(가림 비율의 선 — media-scene/occlusion) j가 더 겉(가림 비율이 marginFrac 이상 낮다)인 쌍 가운데, 겉인 j가 안쪽인 i보다 먼저 도착한 쌍의 비율 ≤ maxFrac.
+   * 받침 때문에 어쩔 수 없는 쌍(겉 부품이 안쪽 부품을 받친다)도 세므로 0이 목표는 아니다
+   */
+  inside: { marginFrac: 0.15, maxFrac: 0.05 },
+  /**
+   * M22 꽂히는 자리가 보인다 (2026-12-25 주인 결정 — 촬영 규칙 "놓는 부품은 모두 놓이는 순간 화면에 보여야 해요"): 부품이 내려앉은 프레임의 카메라에서, 그 부품이 들어온 쪽의 면(꽂히는 자리의 겉)이
+   * 화면 안(margin)에 있고 · 카메라 쪽을 향하고(들어온 방향과 카메라 방향의 코사인 > backCos — 뒷면이 아니다) · 이미 놓인 부품에 가리지 않은 표본이 minVisible 이상인 부품의 비율 ≥ minFrac.
+   * lookBack = 들어온 방향을 재는 앞 프레임 수 (제자리에 나타난 부품은 위에서 온 것으로 본다). minFrac은 사람이 정한 값이 아니다 (TBD)
+   */
+  seatView: { minVisible: 0.5, backCos: 0.09, margin: 0.02, lookBack: 3, minFrac: 0.9 },
+  /**
+   * M20 실제 형상 관통 (assembly-metrics/mesh): 부품 메시를 resMm 복셀로 채우고 erode칸 깎은 "속"끼리 겹친 부피(최종 자리의 겹침은 뺀 것)가 minMm3를 넘은 적이 있는 움직이는 부품 수 ≤ maxParts.
+   * M1(상자 · 부피 비율)이 못 보는 "얇은 판을 지나가는 스터드 · 최종 자리에서 상자가 겹치는 이웃을 뚫는 길 · 돌면서 지나가는 것"을 잡는다. maxVoxels = 부품 종류 하나의 격자 칸 수 위 끝 (넘으면 그 종류는 재지 않는다)
+   */
+  mesh: { resMm: 0.4, erode: 1, minMm3: 1, maxParts: 0, maxVoxels: 6_000_000 },
+
   /** 부품이 하나도 없거나 상자를 모를 때 쓰는 값: 화면 투영의 가까운 면 (mm) */
   nearMm: 1,
 } as const;

@@ -5,7 +5,7 @@ import { CATALOGS } from '../../web/src/i18n';
 import { ASM_CARD_ORDER, ASM_CONFIG, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, isAsmStyle } from '../src/lib/media-assembly-config';
 import { ENDING_CONFIG } from '../src/lib/media-direction-config';
 import { ASM_INVARIANTS } from '../src/lib/media-assembly-invariants-config';
-import { AUTO_FORMULA_TEMPLATES, LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
+import { AUTO_FORMULA_TEMPLATES, lengthCustomMaxSecondsFor, maxTotalSecondsFor } from '../src/lib/media-length-config';
 import { ENGINE_TEMPLATES, isTemplateSlug } from '../src/lib/media-project-config';
 import { SCENE_LIMITS, buildProjectFromTemplate, evaluate, findPenetrationsInScene, findTemplate, listedTemplates, modelStateAt, resolveTemplateSlug, sortedScenes, templateUsable, validateSnapshot, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { ASSEMBLY_STYLE_ENGINES, assemblyLengths, buildAssemblyScenes, hasAsmSection, hasNoSteps, naturalAssemblySeconds, sequenceEngine } from '../src/lib/media-scene/assembly';
@@ -74,10 +74,10 @@ describe('assembly: style → engine mapping (one place) and sanitizing', () => 
     const run = (style: string | undefined) => buildAssemblyScenes({ fps: FPS, aspect: '9:16', modelId: 'm', model: m, seed: 42, ...(style ? { style: style as never } : {}) });
     expect(run('constructor').style).toBe('guided'); expect(run('__proto__').style).toBe('guided'); expect(run(undefined).style).toBe('guided');
   });
-  it('guided is wired to the guided (by the manual) module, exploded to the existing Exploded Assembly engine; the style name and description are English keys with ko · ja', () => {
+  it('guided is wired to the guided (by the manual) module, exploded to the spread (laid out on the floor) module; the style name and description are English keys with ko · ja', () => {
     const m = cube();
     const kindOf = (style: 'guided' | 'exploded') => sceneSequenceOf(scenesOf(build(ASM_SLUG, m, style === 'guided' ? {} : { variant: style }))[1]!)?.kind;
-    expect(kindOf('guided')).toBe('guided'); expect(kindOf('exploded')).toBe('exploded');
+    expect(kindOf('guided')).toBe('guided'); expect(kindOf('exploded')).toBe('spread');
     // guided 스타일 = sequenceEngine('guided') (같은 입력 → 같은 장면)
     const input = { fps: FPS, aspect: '9:16' as const, modelId: 'm', model: m, seed: 42 };
     expect(JSON.stringify(ASSEMBLY_STYLE_ENGINES.guided(input))).toBe(JSON.stringify(sequenceEngine('guided')(input)));
@@ -85,12 +85,15 @@ describe('assembly: style → engine mapping (one place) and sanitizing', () => 
     for (const style of ASM_STYLES) for (const key of [ASM_STYLE_NAMES[style], ASM_STYLE_DESCS[style]]) for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]?.[key], `${lang}: ${key}`, ).toBeTruthy();
     for (const key of ['Assembly', 'Assembly style', 'Spread and gather', 'By the manual']) for (const lang of ['ko', 'ja'] as const) expect(CATALOGS[lang]?.[key], `${lang}: ${key}`).toBeTruthy();
   });
-  it('Spread and gather draws the same scenes as the Exploded Assembly template', () => {
-    for (const mk of Object.values(MODELS)) {
-      const m = mk(); const a = build(ASM_SLUG, m, { variant: 'exploded' }); const e = build('exploded-assembly', m);
-      expect(JSON.stringify(a.scenes)).toBe(JSON.stringify(e.scenes)); expect(a.durationFrames).toBe(e.durationFrames);
-      for (const f of [0, Math.floor(a.durationFrames / 3), Math.floor(a.durationFrames / 2), a.durationFrames - 1]) expect(JSON.stringify(evaluate(a, f, { models: { m } }))).toBe(JSON.stringify(evaluate(e, f, { models: { m } })));
-    }
+  it('Spread and gather is its own engine now: the Exploded Assembly template and scenes saved with the old exploded start are untouched', () => {
+    const m = cube(); const a = build(ASM_SLUG, m, { variant: 'exploded' }); const e = build('exploded-assembly', m);
+    // 새 스타일: 조립 장면의 트랙은 모두 바닥에 펼친 자리(table)에서 시작한다 · 옛 템플릿은 분해 자리(explode) 그대로
+    const starts = (x: ProjectSnapshot) => [...new Set(scenesOf(x)[1]!.animationTracks.filter((t) => t.kind === 'assemble').map((t) => t.start?.kind))];
+    expect(starts(a)).toEqual(['table']); expect(starts(e)).toEqual(['explode']); expect(sceneSequenceOf(scenesOf(e)[1]!)?.kind).toBe('exploded');
+    // 옛 "퍼져서 모이기"로 저장된 조립 프로젝트(장면 = Exploded Assembly 엔진의 것)는 그대로 열리고 같은 프레임을 낸다
+    const saved = { ...e, templateSlug: ASM_SLUG, direction: { frontYawDeg: null, motion: { variant: 'exploded' } } } as ProjectSnapshot;
+    expectValid(saved); expect(sceneSequenceOf(scenesOf(saved)[1]!)?.kind).toBe('exploded');
+    for (const f of [0, Math.floor(e.durationFrames / 3), Math.floor(e.durationFrames / 2), e.durationFrames - 1]) expect(JSON.stringify(evaluate(saved, f, { models: { m } })?.model)).toBe(JSON.stringify(evaluate(e, f, { models: { m } })?.model));
   });
 });
 
@@ -113,7 +116,7 @@ describe.each(Object.entries(MODELS))('assembly (%s)', (_name, mk) => {
       for (const sec of [15, 30, 60]) { const s = build(ASM_SLUG, m, { ...o, length: { mode: 'target', seconds: sec } }); expect(Math.abs(s.durationFrames - sec * FPS), `${sec}s`).toBeLessThanOrEqual(1); expectValid(s); }
       const full = build(ASM_SLUG, m, { ...o, length: { mode: 'auto', fullBuild: true } });
       if (style === 'exploded') expect(full.durationFrames).toBeGreaterThanOrEqual(auto.durationFrames); // 설명서처럼은 아래 Full Build 검사가 개별 부품 수로 본다
-      expect(full.durationFrames).toBeLessThanOrEqual(SCENE_LIMITS.maxTotalSeconds * FPS); expectValid(full);
+      expect(full.durationFrames).toBeLessThanOrEqual(maxTotalSecondsFor(ASM_SLUG) * FPS); expectValid(full);
     });
   }
   it('guided: after the assembly scene every moving part is back in place, and (with part boxes) almost nothing touches another part on the way (same limit as the assembly invariants)', () => {
@@ -146,7 +149,7 @@ describe('assembly: styles in the saved snapshot (old snapshots and switching)',
   it('switching the style rebuilds the assembly scene only: text, background and length stay; switching back drops the saved value', () => {
     const m = cube(); const g = build(ASM_SLUG, m);
     const e = sw(g, 'exploded', m); expectValid(e);
-    expect(e.direction?.motion).toEqual({ variant: 'exploded' }); expect(sceneSequenceOf(scenesOf(e)[1]!)?.kind).toBe('exploded');
+    expect(e.direction?.motion).toEqual({ variant: 'exploded' }); expect(sceneSequenceOf(scenesOf(e)[1]!)?.kind).toBe('spread');
     expect(e.durationFrames).toBeGreaterThan(0); expect(e.work).toEqual(g.work);
     expect(JSON.stringify(e.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text)))).toBe(JSON.stringify(g.tracks.filter((t) => t.type === 'text').map((t) => t.clips.map((c) => c.text))));
     const back = sw(e, 'guided', m); expect(back.direction?.motion?.variant).toBeUndefined(); expect(sceneSequenceOf(scenesOf(back)[1]!)?.kind).toBe('guided');
@@ -160,7 +163,7 @@ describe('assembly: styles in the saved snapshot (old snapshots and switching)',
   it('the style survives an auto / target length change and Full Build; leaving the template drops it, other templates are not touched', () => {
     const m = cube(); const e = sw(build(ASM_SLUG, m), 'exploded', m);
     const t30 = applyLengthChoice(e, { mode: 'target', seconds: 30 }, { model: m, hasBuildSteps: true }); expect(t30.ok).toBe(true);
-    if (t30.ok) { expect(t30.snapshot.direction?.motion?.variant).toBe('exploded'); expect(Math.abs(t30.snapshot.durationFrames - 30 * FPS)).toBeLessThanOrEqual(1); expect(sceneSequenceOf(scenesOf(t30.snapshot)[1]!)?.kind).toBe('exploded'); }
+    if (t30.ok) { expect(t30.snapshot.direction?.motion?.variant).toBe('exploded'); expect(Math.abs(t30.snapshot.durationFrames - 30 * FPS)).toBeLessThanOrEqual(1); expect(sceneSequenceOf(scenesOf(t30.snapshot)[1]!)?.kind).toBe('spread'); }
     const full = setFullBuild(e, true, { model: m, hasBuildSteps: true }); expect(full.ok && full.snapshot.direction?.motion?.variant).toBe('exploded');
     const away = previewTemplateSwitchStyled(e, 'exploded-assembly', { model: m, hasBuildSteps: true }).snapshot; expect(away.direction?.motion?.variant).toBeUndefined(); expect(away.templateSlug).toBe('exploded-assembly');
     const tour = previewTemplateSwitchStyled(e, 'hero-reveal', { model: m, hasBuildSteps: true }).snapshot; expect(tour.direction?.motion?.variant).toBeUndefined();
@@ -209,8 +212,8 @@ describe('assembly: length formula', () => {
         expect(hook.durationFrames, name).toBe(Math.round(ASM_CONFIG.seconds.hook * FPS));
         expect(reveal.durationFrames, name).toBe(Math.round(Math.max(ASM_CONFIG.seconds.reveal, ENDING_CONFIG.targetSeconds) * FPS));
         // 엔딩 카드가 붙는 본편 한도(LENGTH_CUSTOM_MAX_SECONDS)를 넘는 길이만 잘린다
-        if (s.durationFrames < LENGTH_CUSTOM_MAX_SECONDS * FPS) expect(Math.abs(asm.durationFrames - nat), `${name} fullBuild=${fullBuild}`).toBeLessThanOrEqual(1);
-        else { expect(asm.durationFrames, name).toBeLessThan(nat); expect(s.durationFrames, name).toBe(LENGTH_CUSTOM_MAX_SECONDS * FPS); }
+        if (s.durationFrames < lengthCustomMaxSecondsFor(ASM_SLUG) * FPS) expect(Math.abs(asm.durationFrames - nat), `${name} fullBuild=${fullBuild}`).toBeLessThanOrEqual(1);
+        else { expect(asm.durationFrames, name).toBeLessThan(nat); expect(s.durationFrames, name).toBe(lengthCustomMaxSecondsFor(ASM_SLUG) * FPS); }
       }
     }
   });
@@ -269,7 +272,7 @@ describe('assembly: Reveal and the ending card', () => {
   });
   it('the auto length of a very large model leaves room for the ending card', () => {
     const s = build(ASM_SLUG, big());
-    expect(s.durationFrames).toBeLessThanOrEqual(LENGTH_CUSTOM_MAX_SECONDS * FPS); expect(outroFit(s)).toEqual({ ok: true });
+    expect(s.durationFrames).toBeLessThanOrEqual(lengthCustomMaxSecondsFor(ASM_SLUG) * FPS); expect(outroFit(s)).toEqual({ ok: true });
   });
 });
 

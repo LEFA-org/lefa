@@ -33,6 +33,11 @@ import {
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
+import { ASM_SLUG } from '@api/lib/media-assembly-config';
+import { maxTotalSecondsFor } from '@api/lib/media-length-config';
+import { asmGroupsOf } from '@api/lib/media-scene/assembly';
+import { setAsmGroups } from '@api/lib/media-scene/assembly-speed';
+import type { AssemblyGroup } from '@api/lib/media-scene/assembly-sequence';
 import type { load } from '@api/loaders/studio-media-project-edit';
 import { SHELL_CONFIG } from './config';
 
@@ -60,7 +65,7 @@ const OP_ERROR: Record<OpError, string> = {
   'clips-past-end': 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.', 'last-scene': 'A video needs at least one scene.',
   'marker-limit': 'That doesn’t fit in this video.', 'no-room': 'That doesn’t fit in this video.', 'asset-gone': 'That file is gone.',
 };
-export const reasonText = (t: T, r: OpError) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: SCENE_LIMITS.maxTotalSeconds, scenes: SCENE_LIMITS.maxScenes, markers: SCENE_LIMITS.maxMarkers });
+export const reasonText = (t: T, r: OpError, slug?: string | null) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: maxTotalSecondsFor(slug ?? null), scenes: SCENE_LIMITS.maxScenes, markers: SCENE_LIMITS.maxMarkers });
 
 /** 재생: 프레임은 정수, 시계로 맞춘다 (느린 기기에서도 길이가 같다). 끝에서 멈춘다 */
 function usePlayback(total: number, fps: number, initial: number) {
@@ -140,7 +145,7 @@ export function useShell(d: ShellData) {
   const seekRef = useRef(play.seek); seekRef.current = play.seek;
   const boundsRef = useRef(bounds); boundsRef.current = bounds;
   /** Fine-tune 패널 · 레일: 거절되면 이유를 알린다 */
-  const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason), tone: 'info' }); }, [t, toast]);
+  const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason, sRef.current.templateSlug), tone: 'info' }); }, [t, toast]);
   /**
    * Template 편집 하나 — 안 되면 이유를 알린다. show = 고친 글자를 가리키는 조건: 재생 헤드가 그 글자의 구간 밖이면 보이는 프레임으로 옮긴다
    * (evaluate는 글자 클립의 시간 안에서만 그려서, 구간 밖에서 고치면 미리보기에 아무 일도 없어 보인다)
@@ -152,7 +157,7 @@ export function useShell(d: ShellData) {
   }, []);
   const edit = useCallback((op: (x: ProjectSnapshot) => OpResult, key?: string, show?: (c: Clip, t: Track) => boolean) => {
     const r = ed.apply(op, key);
-    if (!r.ok) { toast({ title: t(OP_ERROR[r.reason], { max: SCENE_LIMITS.maxTotalSeconds }), tone: 'danger' }); return; }
+    if (!r.ok) { toast({ title: t(OP_ERROR[r.reason], { max: maxTotalSecondsFor(sRef.current.templateSlug) }), tone: 'danger' }); return; }
     if (show) reveal(r.snapshot, show);
   }, [ed, t, toast, reveal]);
 
@@ -208,10 +213,10 @@ export function useShell(d: ShellData) {
   const waitsForModel = !!projectRev && !modelInfo && !modelFailed;
   const cantRead = () => toast({ title: t('Couldn’t read your 3D model, so the template stayed the same.'), description: t('Check your connection and try again.'), tone: 'danger' });
   /** 지금 모델 정보로 그 템플릿을 만들어 적용한다. 고른 것과 다른 템플릿이 나오면 (모델을 읽지 못했거나 읽은 모델에 단계가 없을 때) 바꾸지 않고 이유를 알린다 */
-  const switchNow = (slug: MediaTemplateSlug, chosen?: { base: ProjectSnapshot; steps: { photo: string | null }[] }) => {
+  const switchNow = (slug: MediaTemplateSlug, chosen?: { base: ProjectSnapshot; steps: { photo: string | null }[] }, asmGroups?: AssemblyGroup[]) => {
     const model = infoRef.current; const src = chosen?.base ?? sRef.current;
     const videoSeconds = Object.fromEntries(Object.entries(d.files as Record<string, QuickFile>).flatMap(([id, f]) => (f.kind === 'video' && f.durationS ? [[id, f.durationS] as const] : [])));
-    const r = previewTemplateSwitchStyled(src, slug, { hasBuildSteps: !!p.model?.steps, model, videoSeconds, ...(chosen ? { steps: chosen.steps } : {}) });
+    const r = previewTemplateSwitchStyled(src, slug, { hasBuildSteps: !!p.model?.steps, model, videoSeconds, ...(chosen ? { steps: chosen.steps } : {}), ...(asmGroups?.length ? { asmGroups } : {}) });
     if (r.snapshot.templateSlug !== slug) {
       if (model) toast({ title: t('We couldn’t find build steps in your 3D model, so the template stayed the same.'), tone: 'info' });
       else cantRead();
@@ -223,13 +228,43 @@ export function useShell(d: ShellData) {
     const aspected = want ? setAspect(r.snapshot, want) : null;
     applySwitch(aspected?.ok ? aspected.snapshot : r.snapshot);
   };
+  /**
+   * 조립 덩어리 나누기 화면 (MEDIA_ASSEMBLY_V1): "first" = 3D 모델 작품으로 조립 영상을 처음 만들 때 (조립 템플릿을 고르면 템플릿을 바꾸기 전에 열린다 — 닫으면 템플릿은 그대로),
+   * "reopen" = 이미 조립 템플릿일 때 조립 패널의 단추. 화면의 단추가 chunkApply를 부른다
+   */
+  const [chunks, setChunksRaw] = useState<{ kind: 'first' | 'reopen' | 'adopt' } | null>(null);
+  // "adopt" = 처음부터 조립인 프로젝트(?template=assembly): 덩어리를 아직 고른 적이 없으면 처음 연 때 한 번 뜬다. 넘긴 프로젝트는 이 브라우저에 적어 두고 다시 열지 않는다 (조립 패널의 단추로는 언제든)
+  const seenKey = `lefa.asmChunks.${p.id}`;
+  const setChunks = (v: { kind: 'first' | 'reopen' | 'adopt' } | null) => { if (!v) { try { localStorage.setItem(seenKey, '1'); } catch { /* 저장소를 못 쓰면 다음에 또 열린다 */ } } setChunksRaw(v); };
+  const adoptTried = useRef(false);
+  useEffect(() => {
+    if (adoptTried.current || !d.assemblyV1 || p.model?.state !== 'ready' || !modelInfo?.instances.length) return;
+    adoptTried.current = true;
+    if (resolveTemplateSlug(s.templateSlug) !== ASM_SLUG || asmGroupsOf(s) || d.revision > 1) return;
+    try { if (localStorage.getItem(seenKey)) return; } catch { return; }
+    setChunksRaw({ kind: 'adopt' });
+  }, [modelInfo, p.model?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startTemplate = (slug: MediaTemplateSlug) => {
+    if (slug === ASM_SLUG && d.assemblyV1 && p.model?.state === 'ready' && infoRef.current?.instances.length) { setChunks({ kind: 'first' }); return; }
+    switchNow(slug);
+  };
+  /** 화면의 단추: groups = 고른 덩어리 · null = 추천대로 (아무것도 저장하지 않는다 — 자동 순서). first면 조립 템플릿으로 바꾸고, reopen이면 지금 조립 장면의 덩어리를 바꾼다 (되돌리기 한 단계) */
+  const chunkApply = (groups: AssemblyGroup[] | null) => {
+    const kind = chunks?.kind; setChunks(null); if (!kind) return;
+    if (kind === 'first') { switchNow(ASM_SLUG, undefined, groups ?? undefined); return; }
+    if (kind === 'adopt' && !groups) return; // 이미 조립 · 추천 그대로 — 바꿀 것이 없다
+    const model = infoRef.current; if (!model) return;
+    let done = false;
+    edit((x) => { const r = setAsmGroups(x, groups, { model, hasBuildSteps: !!p.model?.steps }); done = r.ok; return r; });
+    if (done) { play.seek(0); toast({ title: groups ? t('Assembly chunks: {chunks}', { chunks: t.plural(groups.length, 'chunk') }) : t('Assembly chunks: recommended'), tone: 'success', duration: SHELL_CONFIG.switchToastMs, action: { label: t('Undo'), onClick: () => ed.undo() } }); }
+  };
   const pick = (slug: MediaTemplateSlug | 'blank') => {
     if (slug === (resolveTemplateSlug(s.templateSlug) ?? 'blank')) { setPending(null); return; } // 옛 slug(지운 템플릿)는 옮겨 간 템플릿 카드가 지금 것
     if (slug === 'blank') { setPending(null); applySwitch(previewTemplateSwitch(s, 'blank').snapshot); return; }
     // 단계 한도보다 사진이 많으면 단계로 쓸 사진을 고르게 한다 (P3 — 이미 이 템플릿이면 단계를 이어 가니 묻지 않는다)
     if ((slug === 'technique-tutorial' || slug === 'photo-carousel') && !techniqueOf(s) && projectPhotoIds(s).length > P3_CONFIG.steps.max) { setStepChoice(slug); return; }
     if (waitsForModel && !isPhotoTemplate(slug)) { setPending(slug); return; } // 사진 템플릿은 모델 정보가 필요 없다 (실물 창작자 P1)
-    setPending(null); switchNow(slug);
+    setPending(null); startTemplate(slug);
   };
   const setSwitchTo = (slug: MediaTemplateSlug | 'blank' | null) => { if (slug) pick(slug); };
   /** 고른 사진(날짜순)으로 Technique 템플릿을 적용한다: 새로 든 Build Log 사진은 자산에 올린 뒤 */
@@ -241,7 +276,7 @@ export function useShell(d: ShellData) {
   // 기다리던 템플릿: 모델이 준비되면 그대로 적용, 모델을 불러오지 못하면 이유를 알리고 버린다
   useEffect(() => {
     if (!pending) return;
-    if (modelInfo) { setPending(null); switchNow(pending); return; }
+    if (modelInfo) { setPending(null); startTemplate(pending); return; }
     if (modelFailed) { setPending(null); cantRead(); }
   }, [pending, modelInfo, modelFailed]); // eslint-disable-line react-hooks/exhaustive-deps
   // 너무 오래 기다리면 (SHELL_CONFIG.modelWaitMs) 기다림을 풀고 알린다 — 카드가 끝없이 "불러오는 중"에 남지 않게
@@ -364,6 +399,7 @@ export function useShell(d: ShellData) {
     report, edit, reveal, preview, closingAsk, setClosingAsk, photoSource: d.photoSource ?? null,
     title, renaming, setRenaming, rename,
     pick, setSwitchTo, moved, dismissMoved,
+    chunks, openChunks: () => setChunks({ kind: 'reopen' }), closeChunks: () => setChunks(null), chunkApply,
     suggested, style,
     exportOpen, exportHref, openExport, closeExport, sameScreen, exportBlocked,
     tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, selText, pickedText, selectText, rawDispatch, dispatch, panelDispatch, panelProps,

@@ -16,7 +16,7 @@ import {
 } from '@api/lib/media-quick';
 import { MEDIA_TEMPLATES, findTemplate, sortedScenes, type MediaAspect, type ProjectSnapshot } from '@api/lib/media-scene';
 import { findStyle, styleOf } from '@api/lib/media-scene/style';
-import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS } from '@api/lib/media-length-config';
+import { LENGTH_CONFIG, lengthCustomMaxSecondsFor } from '@api/lib/media-length-config';
 import { applyLengthChoice, clampTargetSeconds, hasFullBuild, lengthOf, setFullBuild, type LengthContext } from '@api/lib/media-scene/length-mode';
 import { SCENE_LIMITS } from '@api/lib/media-scene';
 import { assemblyRegion, canSetBuildFirst, setBuildFirst } from '@api/lib/media-scene/visual-build';
@@ -95,9 +95,9 @@ export function LengthPicker() {
   });
   const choose = (c: { mode: 'auto' } | { mode: 'target'; seconds: number }) => edit((x) => applyLengthChoice(x, c, ctx()));
   const busy = modelLoading; // 모델을 읽는 동안은 템플릿을 다시 만들 수 없다
-  const customN = Number(custom);
-  const customOk = custom.trim() !== '' && Number.isFinite(customN) && customN >= SCENE_LIMITS.minTotalSeconds && customN <= LENGTH_CUSTOM_MAX_SECONDS;
-  const setCustomLength = () => { if (!customOk) return; choose({ mode: 'target', seconds: clampTargetSeconds(customN) }); setCustom(''); };
+  const customN = Number(custom); const customMax = lengthCustomMaxSecondsFor(s.templateSlug); // 조립 템플릿만 더 길다
+  const customOk = custom.trim() !== '' && Number.isFinite(customN) && customN >= SCENE_LIMITS.minTotalSeconds && customN <= customMax;
+  const setCustomLength = () => { if (!customOk) return; choose({ mode: 'target', seconds: clampTargetSeconds(customN, s.templateSlug) }); setCustom(''); };
   const inChoices = (LENGTH_CONFIG.targetChoices as readonly number[]).includes(len.seconds ?? -1);
   return (
     <div className="lf-stack" style={{ gap: 8 }}>
@@ -109,7 +109,7 @@ export function LengthPicker() {
       </div>
       <div className="lf-row" style={{ gap: 8, alignItems: 'end' }}>
         <Field label={t('Custom length (seconds)')}>
-          <Input type="number" inputMode="numeric" min={SCENE_LIMITS.minTotalSeconds} max={LENGTH_CUSTOM_MAX_SECONDS} value={custom} placeholder={String(now)} data-testid="mi-length-custom"
+          <Input type="number" inputMode="numeric" min={SCENE_LIMITS.minTotalSeconds} max={customMax} value={custom} placeholder={String(now)} data-testid="mi-length-custom"
             onChange={(e) => setCustom(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') setCustomLength(); }} />
         </Field>
         <Button type="button" variant="secondary" disabled={busy || !customOk} onClick={setCustomLength} data-testid="mi-length-custom-set">{t('Set length')}</Button>

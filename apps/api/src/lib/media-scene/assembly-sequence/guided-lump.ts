@@ -9,7 +9,7 @@ import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
 import { restExcess, worldBoxesOf, type WorldBoxes } from '../approach';
 import type { ModelInfo } from '../evaluate';
 import type { Bounds, Vec3 } from '../schema';
-import type { GuidedOrder } from './guided-order';
+import { activeFaces, type GuidedOrder } from './guided-order';
 import { studAxis } from './seat';
 import { copyPlacements, diagOf } from './sequential';
 import type { SequenceInput } from './types';
@@ -46,8 +46,13 @@ function plan(model: ModelInfo, order: GuidedOrder, viewYawAt: (seqIndex: number
   const placedGrid = gridOf(w);
   const copies = copyPlacements(model);
   const found: { sub: number; lump: PlannedLump; members: number[] }[] = []; const failed = new Set<number>();
+  const faces = activeFaces(model);
   for (const [sub, list] of at) {
-    const n = list.length; if (n < C.minParts || n > C.maxShare * N) continue;
+    // 면이 든 서브 조립은 옆에서 만들어 붙이지 않는다 (2026-12-25 주인 결정 — 판 먼저, 위의 것은 제자리에서 하나씩. 복사본을 옆에서 만드는 규칙보다 이것이 앞선다)
+    if (faces && list.some((i) => faces.of[seq[i]!.idx]! >= 0)) { failed.add(sub); continue; }
+    // 순서에서 처음 이어지는 구간 (겉 타일을 떼어 나중에 놓는 서브 조립은 그 앞부분만 덩어리 — guided-order의 겉 타일 떼기)
+    if (list.length > C.maxShare * N) continue; let n = 1; while (n < list.length && list[n] === list[0]! + n) n++;
+    if (n < C.minParts) { if (list.length >= C.minParts) failed.add(sub); continue; }
     const lump = list[n - 1]! - list[0]! === n - 1 ? place(model, w, graph.adj, placedGrid, rank, seq.slice(list[0]!, list[0]! + n).map((p) => p.idx), list[0]!, viewYawAt(list[0]!)) : null;
     if (lump) found.push({ sub, lump: lump.lump, members: lump.members }); else failed.add(sub);
   }

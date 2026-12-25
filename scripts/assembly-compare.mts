@@ -1,9 +1,10 @@
-// 조립 비교 페이지 (S0): 모델 × 조립 템플릿 격자의 품질 지표(M1~M12 · M15~M17)와 컨택트 시트를 ~/Downloads/LEFA-조립-비교/index.html 한 장에 만든다.
+// 조립 비교 페이지 (S0): 모델 × 조립 템플릿 격자의 품질 지표(M1~M12 · M15~M19)와 컨택트 시트를 ~/Downloads/LEFA-조립-비교/index.html 한 장에 만든다.
 // 지표는 evaluate()가 내는 프레임만 읽는 순수 함수(apps/api/src/lib/media-scene/assembly-metrics)가 잰다 — 미리보기 · 내보내기와 같은 값이다. 동작을 바꾸지 않는 개발 도구다.
 //   pnpm -s assembly:compare [--aspect 9:16|16:9] [--tag baseline] [--against <이전 tag>] [--out ~/Downloads/LEFA-조립-비교] [--templates a,b,…] [--models car,cube,ginger,ginger-nosteps]
 //        (--templates에 guided를 넣으면 템플릿이 아니라 조립 시퀀스 Guided를 직접 부른다 — Exploded Assembly 장면 틀의 조립 장면만 Guided로 바꾼다)
 //        [--package 이름=<패키지 폴더>]… (litor-pack 출력: manifest.json · parts.json · model.glb — 실제 모델을 더한다) [--frames 8] [--no-render] [--video [--video-step 2]]
 //        [--zones <파일.json>] (모델 이름 → 인스턴스 칸마다 구역 번호 배열, -1 = 없음)
+//        [--groups <파일.json>] (모델 이름 → 조립 덩어리 목록(AssemblyGroup[]) — "조립" 템플릿 열을 그 덩어리 · 각도 · 속도로 만든다. 없는 모델은 자동 순서)
 //        M16 · M17과 구역 띠는 guided를 쓰는 열(guided, 스타일이 guided인 "조립" 템플릿)에서 assemblyZones(model)로 자동으로 잰다. --zones에 그 모델이 있으면 그 표를 대신 쓴다. 나머지 템플릿은 "해당 없음"
 // 컨택트 시트 · 영상은 실제 GPU(ANGLE Metal, E2E_GPU=1과 같은 새 헤드리스)로 뷰어를 그린다. 그릴 수 있는 모델 = GLB가 있는 것 (--package, 그리고 litor-pack이 있으면 Gingerbread House 샘플).
 // 기본 모델 넷은 테스트 fixture(apps/api/test/media-seq-fixtures): car 61(상자 없음) · cube 178(합성) · ginger 1461(단계 · 서브모델) · ginger-nosteps 1461(단계 없음)
@@ -18,7 +19,7 @@ import { buildProjectFromTemplate, evaluate, glbJsonEnd, lastApproachStats, mode
 import { guidedNaturalFrames } from '../apps/api/src/lib/media-scene/assembly-sequence';
 import { assemblyZones } from '../apps/api/src/lib/media-scene/assembly-sequence/zones';
 import { heroEndView, setSnapshotSceneSequence } from '../apps/api/src/lib/media-scene/scene-sequence';
-import { collectSeries, measureSeries, partLives, zoneSpans, type AssemblyReport, type MetricResult, type ZoneOf } from '../apps/api/src/lib/media-scene/assembly-metrics';
+import { collectSeries, measureSeries, partLives, partSolidsFromGlb, zoneSpans, type AssemblyReport, type MeshHit, type MetricResult, type PartSolid, type ZoneOf } from '../apps/api/src/lib/media-scene/assembly-metrics';
 import { big, car, cube, ginger } from '../apps/api/test/media-seq-fixtures';
 
 const args = process.argv.slice(2);
@@ -53,7 +54,7 @@ function gingerPack(): string | null {
 }
 const sameLayout = (model: ModelInfo, ids: string[], pk: ModelInfo) => model.instances.length === pk.instances.length && model.instances.every((i, k) => i.transform && pk.instances[k]!.transform && [12, 13, 14].every((c) => Math.abs(i.transform![c]! - pk.instances[k]!.transform![c]!) < 1e-3)) && ids.length === pk.instances.length;
 const want = new Set((arg('--models', 'car,cube,ginger,ginger-nosteps')!).split(','));
-const gp = render ? gingerPack() : null;
+const gp = render || args.includes('--mesh') ? gingerPack() : null; // --mesh: 그리지 않아도 GLB를 읽어 M20(실제 형상 관통)을 잰다
 const gm = gp ? fromPackage(gp) : null;
 const fixtures: [string, string, () => ModelInfo, string][] = [
   ['car', 'Sample Car (61 parts, steps, no part boxes)', car, 'fixture'], ['cube', 'Cube (178 parts, synthetic, steps)', cube, 'fixture'],
@@ -85,7 +86,10 @@ const zonesFor = (e: Entry, snap: ProjectSnapshot): ZoneOf | null => {
 type Band = { from: number; to: number; rows: { zone: number; spans: [number, number][] }[] };
 type Cell = { model: string; template: string; durationFrames: number; report: AssemblyReport; coldPlanMs: number; boxTests: number; seriesMs: number; assembled: number; sheet?: string; video?: string; band?: Band };
 const hasSteps = (m: ModelInfo) => m.instances.some((i) => (i.step ?? 0) > 0);
-const templateSnap = (slug: string, m: ModelInfo, seconds?: number): ProjectSnapshot => buildProjectFromTemplate(slug as never, { aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}) } as never).snapshot;
+/** slug 뒤에 ':스타일'을 붙이면 그 조립 스타일로 (assembly:exploded = "조립" 템플릿의 퍼져서 모이기) */
+const groupsFile = arg('--groups'); const groupsByModel: Record<string, unknown> = groupsFile ? JSON.parse(readFileSync(resolve(groupsFile.replace(/^~/, homedir())), 'utf8')) : {};
+const groupsOf = (m: ModelInfo): unknown => { const e = entries.find((x) => x.model === m); return e ? groupsByModel[e.name] : undefined; };
+const templateSnap = (full: string, m: ModelInfo, seconds?: number): ProjectSnapshot => { const [slug, variant] = full.split(':'); const groups = slug === 'assembly' ? groupsOf(m) : undefined; return buildProjectFromTemplate(slug as never, { ...(variant ? { variant } : {}), aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}), ...(groups ? { asmGroups: groups } : {}) } as never).snapshot; };
 /** Guided: Exploded Assembly의 Hook · Reveal 사이 조립 장면을 Guided의 자연스러운 길이로 맞추고 시퀀스를 Guided로 바꾼다 */
 function guidedSnap(m: ModelInfo): ProjectSnapshot {
   const base = templateSnap('exploded-assembly', m); const others = base.scenes.filter((x) => x.id !== 'scene-2').reduce((n, x) => n + x.durationFrames, 0);
@@ -93,13 +97,28 @@ function guidedSnap(m: ModelInfo): ProjectSnapshot {
   const snap = templateSnap('exploded-assembly', m, Math.ceil((others + nat) / base.fps));
   const r = setSnapshotSceneSequence(snap, 'scene-2', { kind: 'guided' }, m); if (!r.ok) throw new Error(`guided: ${r.reason}`); return r.snapshot;
 }
+/** M20의 부품 속: 패키지의 model.glb에서 (부품 종류의 상자가 모델과 맞을 때만 — fixture와 패키지의 부품 번호가 다르면 재지 않는다) */
+const solidCache = new Map<string, (PartSolid | null)[] | null>();
+function solidsFor(e: Entry): (PartSolid | null)[] | null {
+  if (!e.pack || args.includes('--no-mesh')) return null;
+  let all = solidCache.get(e.pack.dir);
+  if (all === undefined) { const glb = join(e.pack.dir, 'model.glb'); all = existsSync(glb) ? partSolidsFromGlb(readFileSync(glb), 100000) : null; solidCache.set(e.pack.dir, all); }
+  if (!all) return null;
+  const parts = e.model.parts ?? []; let bad = 0;
+  const out = parts.map((p, i) => { const s = all![i] ?? null; if (!s || !p.box) return null; const ok = [0, 1, 2].every((a) => Math.abs(s.lo[a]! - p.box![a]!) < 1.5 && Math.abs(s.hi[a]! - p.box![3 + a]!) < 1.5); if (!ok) bad++; return ok ? s : null; });
+  if (bad) notes.push(`${e.name}: ${bad} part kinds have a shape that does not match the model's box — M20 skips them`);
+  return out.some(Boolean) ? out : null;
+}
 const buildFor = (slug: string, m: ModelInfo): ProjectSnapshot => (slug === 'guided' ? guidedSnap(m) : templateSnap(slug, m));
 const cells: Cell[] = []; const snaps = new Map<string, ProjectSnapshot>();
 for (const e of entries) for (const slug of SLUGS) {
   const snap = buildFor(slug, e.model); snaps.set(`${e.name}|${slug}`, snap);
   const firstAsm = snap.scenes.filter((s) => s.kind === 'model' && s.animationTracks.some((a) => a.kind === 'assemble' && !a.unplaced)).sort((a, b) => a.startFrame - b.startFrame)[0];
   const t0 = performance.now(); if (firstAsm) evaluate(snap, firstAsm.startFrame + 1, { models: { m: e.model } }); const coldPlanMs = performance.now() - t0; const boxTests = lastApproachStats().boxTests;
-  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const zoneOf = zonesFor(e, snap); const report = measureSeries(series, { zoneOf });
+  const t1 = performance.now(); const series = collectSeries(snap, e.model); const seriesMs = performance.now() - t1; const zoneOf = zonesFor(e, snap); const report = measureSeries(series, { zoneOf, solids: solidsFor(e) });
+  if (!report.metrics.some((x) => x.id === 'M20')) { report.metrics.push({ id: 'M20', name: 'Shape penetration', pass: null, summary: 'no part shapes (needs a package with model.glb)', values: {} }); report.unmeasured++; }
+  const m20 = report.metrics.find((x) => x.id === 'M20') as (MetricResult & { hits?: MeshHit[] }) | undefined;
+  if (m20?.hits?.length) { const nm = (k: number) => `#${k} ${e.model.parts?.[e.model.instances[k]!.part ?? -1]?.name ?? '?'}`; process.stderr.write(`  M20 ${e.name} × ${slug}: ${m20.summary}\n${m20.hits.slice(0, Number(arg('--hits', '12'))).map((h) => `    ${nm(h.k)} through ${nm(h.q)} [${h.other}] at frame ${h.frame} (${h.mm3.toFixed(1)} mm³, ${h.frames} frames)`).join('\n')}\n`); }
   const asmScenes = series.scenes.filter((s) => s.assembly); const lives = partLives(series);
   const band = zoneOf && asmScenes.length && zoneOf.length === e.model.instances.length ? { from: Math.min(...asmScenes.map((s) => s.start)), to: Math.max(...asmScenes.map((s) => s.start + s.length)), rows: zoneSpans(series, zoneOf, lives) } : undefined;
   cells.push({ model: e.name, template: slug, durationFrames: snap.durationFrames, report, coldPlanMs, boxTests, seriesMs, assembled: lives.length, ...(band ? { band } : {}) });
@@ -146,13 +165,13 @@ if (renderable.length) {
         const picks = Array.from({ length: sheetFrames }, (_, i) => Math.round(a + ((b - a) * i) / Math.max(1, sheetFrames - 1)));
         const tw = aspect === '9:16' ? 180 : 320, th = aspect === '9:16' ? 320 : 180; const tiles: Buffer[] = [];
         for (const f of picks) { const png = await shot(f); tiles.push(png ? await sharp(png).resize(tw, th).png().toBuffer() : await sharp({ create: { width: tw, height: th, channels: 3, background: '#222' } }).png().toBuffer()); }
-        const file = `${e.name}__${slug}__${aspect.replace(':', 'x')}.png`;
+        const file = `${e.name}__${slug.replace(':', '-')}__${aspect.replace(':', 'x')}.png`;
         await sharp({ create: { width: tw * tiles.length, height: th, channels: 3, background: '#16181c' } }).composite(tiles.map((input, i) => ({ input, left: i * tw, top: 0 }))).png().toFile(join(out, 'sheets', file)); cell.sheet = `sheets/${file}`;
         if (video) {
           if (!spawnSync('ffmpeg', ['-version']).status) {
-            const fdir = join(work, `frames-${e.name}-${slug}`); rmSync(fdir, { recursive: true, force: true }); mkdirSync(fdir, { recursive: true }); let n = 0;
+            const fdir = join(work, `frames-${e.name}-${slug.replace(':', '-')}`); rmSync(fdir, { recursive: true, force: true }); mkdirSync(fdir, { recursive: true }); let n = 0;
             for (let f = a; f <= b; f += videoStep) { const png = await shot(f); if (png) writeFileSync(join(fdir, `f${String(n++).padStart(5, '0')}.png`), png); }
-            const mp4 = `${e.name}__${slug}__${aspect.replace(':', 'x')}.mp4`; mkdirSync(join(out, 'videos'), { recursive: true });
+            const mp4 = `${e.name}__${slug.replace(':', '-')}__${aspect.replace(':', 'x')}.mp4`; mkdirSync(join(out, 'videos'), { recursive: true });
             const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(snap.fps / videoStep), '-i', join(fdir, 'f%05d.png'), '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'videos', mp4)]);
             if (r.status === 0) cell.video = `videos/${mp4}`; else notes.push(`ffmpeg failed for ${e.name} × ${slug}`);
             rmSync(fdir, { recursive: true, force: true });
@@ -173,7 +192,7 @@ const prev = against && existsSync(join(out, `results-${against}-${aspect.replac
 writeFileSync(join(out, `results-${tag}-${aspect.replace(':', 'x')}.json`), JSON.stringify({ ...meta, cells }, null, 1));
 if (against && !prev) notes.push(`--against ${against}: results-${against}-${aspect.replace(':', 'x')}.json not found.`);
 
-const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17'];
+const IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M15', 'M16', 'M17', 'M18', 'M19', 'M21', 'M22', 'M20'];
 const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 /** 표 칸에 쓰는 한 줄 수치 */
 function headline(m: MetricResult): string {
@@ -183,11 +202,12 @@ function headline(m: MetricResult): string {
     case 'M5': return pct(v.offFrac!, 0); case 'M6': return `${v.startLiftKnown ? `${v.startLiftMm!.toFixed(1)}mm` : '–'} · ${v.endResidual}`; case 'M7': return `${v.fadeParts} · ${v.maxHighlight!.toFixed(2)}`;
     case 'M8': return `${v.maxSpeedDegPerS!.toFixed(0)}°/s`; case 'M9': return `${v.maxNew}`; case 'M10': return v.samples ? pct(v.inFrame!, 0) : '–'; case 'M11': return `${v.events}`; case 'M12': return `${v.idleS!.toFixed(2)}s`;
     case 'M15': return `${pct(v.multiFrac!)} · ${pct(v.jumpFrac!)}`; case 'M16': return `${pct(v.mixedFrac!)} · ${pct(v.outsideFrac!)} · ${v.minSwitchGapS === undefined ? '–' : `${v.minSwitchGapS.toFixed(1)}s`}`; case 'M17': return `${v.minSeconds!.toFixed(1)}s · ${pct(v.minInFrame!, 0)}`;
+    case 'M18': return v.measured ? `${pct(v.hiddenFrac!)} · ${pct(v.meanVisible!, 0)}` : '–'; case 'M19': return v.measured ? `${pct(v.enclosedFrac!)} · ${v.meanOpen!.toFixed(1)}` : '–'; case 'M21': return v.pairs ? `${pct(v.earlyFrac!)} · ${v.lateParts}` : '–'; case 'M22': return v.measured ? `${pct(v.seenFrac!)} · ${v.offScreen}/${v.backFace}/${v.hidden}` : '–'; case 'M20': return v.moved ? `${v.hitParts}/${v.moved} · ${v.deepestMm3!.toFixed(0)}mm³` : '–';
     default: return '';
   }
 }
-const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle', M15: 'Two or more places at once · far jumps', M16: 'Two zones in flight · out of turn · closest switches', M17: 'Shortest zone · worst zone in frame' };
-const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle', M15: 'Spots', M16: 'Zone switch', M17: 'Zone shown' };
+const HEAD: Record<string, string> = { M1: 'Penetration (parts hit / moved)', M2: 'In-place appearance', M3: 'Short flights (share · median frames)', M4: 'Unsupported landing', M5: 'Off-axis press-in', M6: 'Start lift · end residual', M7: 'See-through parts · highlight', M8: 'Camera speed max', M9: 'New parts / frame max', M10: 'Flying parts in frame', M11: 'Recompositions in flight', M12: 'Longest idle', M15: 'Two or more places at once · far jumps', M16: 'Two zones in flight · out of turn · closest switches', M17: 'Shortest zone · worst zone in frame', M18: 'Arrive hidden behind placed parts · mean visible share', M19: 'Go into a walled-in space · mean open directions (of 8)', M21: 'Outer part placed before the inner part it covers (share of cover pairs · inner parts placed late)', M22: 'Plug spot in view as the part seats (share · not shown: off screen / from behind / hidden)', M20: 'Real-shape penetration (parts hit / moved · deepest volume)' };
+const SHORT: Record<string, string> = { M1: 'Penetration', M2: 'In place', M3: 'Short flight', M4: 'Unsupported', M5: 'Press axis', M6: 'Rest', M7: 'Colour', M8: 'Camera', M9: 'New / frame', M10: 'In frame', M11: 'Recompose', M12: 'Idle', M15: 'Spots', M16: 'Zone switch', M17: 'Zone shown', M18: 'Hidden arrival', M19: 'Enclosed', M21: 'Inside first', M22: 'Seat in view', M20: 'Shape hit' };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cls = (m: MetricResult) => (m.pass === null ? 'na' : m.pass ? 'ok' : 'bad');
 const prevOf = (c: Cell, id: string) => prev?.cells.find((x) => x.model === c.model && x.template === c.template)?.report.metrics.find((m) => m.id === id);

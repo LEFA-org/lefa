@@ -53,7 +53,7 @@ describe('media quick create edits', () => {
       // 제목은 여전히 마지막 장면에 나온다
       expect(textAt(s, s.durationFrames - 1)).toContain('Steampunk Elephant');
     }
-    expect(setLength(before, 600).ok).toBe(false);
+    expect(setLength(before, 900).ok).toBe(false);
     expect(setLength(before, 1)).toEqual({ ok: false, reason: 'too-short' });
   });
 

@@ -5,10 +5,13 @@
 //     부품 상자를 모르면 서브모델 배치가 물체예요 (연결만으로는 성분이 잘게 부서져서 쓰지 않아요).
 //  2) 블록(쪼개지 않는 단위) = 서브 조립 배치 하나. 본체는 단계 하나, 단계가 없으면 브릭 한 장 높이의 띠 하나. 똑같은 배치(부품 · 색 구성이 같은 것)는 아무리 커도 본체로 보지 않아요 — 한 벌씩 끝나야 해요.
 //  3) 큰 물체는 블록 차례를 이어진 구간(장)으로 잘라요. 4) 작은 물체는 이웃한 것끼리 묶어요. 5) 넘치면 이웃을 합치기만 해요.
+//
+// 보이는 조립 (asm-r1): 위 1)~5)는 초안(draftZones)이에요. 초안으로 순서를 정한 뒤(guidedOrder — 구덩이를 피하느라 초안의 구역 차례를 건너기도 해요), 그 놓는 차례를 물체 · 블록의 경계에서 이어진 조각으로 다시 잘라 구역으로 삼아요.
+// 그래서 구역은 늘 "놓는 차례의 연속 구간"이고(제 차례 밖에 놓이는 부품이 없어요), 그 순서는 plan(열거되지 않는 속성)에 담겨 가요. maxZones를 기본보다 낮게 주면 기본 결과의 이웃 구역을 합치기만 해요.
 import { ASSEMBLY_ZONES_CONFIG as C } from '../../media-assembly-zones-config';
 import { worldBoxesOf } from '../approach';
 import type { ModelInfo } from '../evaluate';
-import { supportGraph } from './guided-order';
+import { guidedOrder, supportGraph, type GuidedOrder } from './guided-order';
 import { copyPlacements, makePartList, orderParts, posOf, structuralOrder } from './sequential';
 
 export type AssemblyZone = {
@@ -26,6 +29,8 @@ export type AssemblyZones = {
   zones: AssemblyZone[];
   /** 부품(model.instances의 칸)마다 구역 번호 */
   zoneOf: number[];
+  /** 이 표를 자를 때 정한 놓는 순서 (assemblyZones가 채워요 — guidedOrder가 그대로 돌려줘요). 구역은 이 순서를 이어진 구간으로 자른 것이라 구역 차례 = 놓는 차례 */
+  plan?: GuidedOrder;
 };
 export type AssemblyZonesOptions = { /** 구역 수 상한 (길이가 짧을 때 이웃을 더 합쳐요. 3보다 작으면 구역 하나) */ maxZones?: number };
 
@@ -142,18 +147,87 @@ function chapters(blocks: number[][], K: number, box: Float64Array, diag: number
   return out;
 }
 
+type Cut = { objOf: Int32Array; box: Float64Array; diag: number; target: number };
+
+/** 작은 물체 묶기 → 넘치면 이웃 합치기 → 셋이 안 되면 하나로 */
+function finish(model: ModelInfo, raw: Zoned[], limit: number): AssemblyZones {
+  // 작은 물체는 차례가 이웃한 작은 물체끼리
+  const groups: Zoned[] = [];
+  for (const z of raw) {
+    const last = groups[groups.length - 1];
+    if (last && last.whole && z.whole && sizeOf(z) < C.minZoneParts && sizeOf(last) < C.minZoneParts) groups[groups.length - 1] = join(last, z);
+    else groups.push(z);
+  }
+  return merged(model, groups, limit);
+}
+function merged(model: ModelInfo, groups: Zoned[], limit: number): AssemblyZones {
+  // 넘치면 가장 작은 이웃 쌍부터 합쳐요 (경계를 새로 긋지 않아요)
+  while (groups.length > limit) {
+    let at = 0; let best = Infinity;
+    for (let i = 0; i + 1 < groups.length; i++) { const s = sizeOf(groups[i]!) + sizeOf(groups[i + 1]!); if (s < best) { best = s; at = i; } }
+    groups.splice(at, 2, join(groups[at]!, groups[at + 1]!));
+  }
+  // 셋이 안 되면 하나로. 만든 블록은 그대로 둬요 (서브 조립 복사본이 섞이지 않게)
+  if (groups.length > 1 && groups.length < C.minZones) return result(model, [groups.reduce(join)]);
+  return result(model, groups);
+}
+/** 물체를 장으로 자를지 · 몇 장으로 */
+function chapterCount(size: number, blocks: number, n: number, target: number): number {
+  return size > Math.max(n * C.splitShare, target * C.splitTargetFactor) ? Math.min(blocks, C.maxChapters, Math.max(2, Math.round(size / target))) : 1;
+}
+
+const cache = new WeakMap<ModelInfo, AssemblyZones>();
+/**
+ * 조립 구역 = 놓는 순서를 이어진 구간으로 자른 것 (2026-12-24 조립 순서 재설계).
+ *  1) 초안: 물체 → 블록 → 장 (아래 draftZones — 설명서 순서).  2) 순서: 초안을 따르되 받침 · 구덩이 금지 규칙으로 고른 놓는 순서 (guidedOrder).
+ *  3) 다시 자르기: 그 순서에서 이어진 같은 블록(런)을 쪼개지 않는 단위로, 물체가 이어진 구간마다 장으로 잘라요. 그래서 구역 밖에서 놓이는 부품이 없어요.
+ * 기본 옵션의 결과는 모델마다 한 번만 계산해요 (ModelInfo는 바뀌지 않는 값으로 다뤄요)
+ */
 export function assemblyZones(model: ModelInfo, options: AssemblyZonesOptions = {}): AssemblyZones {
+  const asked = options.maxZones; const plain = asked === undefined || !Number.isFinite(asked) || asked >= C.maxZones;
+  if (!plain) {
+    // 구역 수 상한을 낮추면 같은 순서 · 같은 경계에서 이웃을 더 합치기만 해요 (순서는 상한과 상관없어요)
+    const full = assemblyZones(model); const limit = Math.floor(asked!) < C.minZones ? 1 : Math.floor(asked!);
+    if (full.zones.length <= limit) return full;
+    return withPlan(merged(model, full.zones.map((z) => ({ objects: z.objects, blocks: z.blocks, whole: false })), limit), full.plan);
+  }
+  const hit = cache.get(model); if (hit) return hit;
+  const { table, cut } = draftZones(model); let out = table;
+  if (table.zones.length) {
+    const order = guidedOrder(model, table);
+    if (cut && order.zone && order.block) {
+      const n = model.instances.length; const runs: { object: number; parts: number[] }[] = [];
+      order.seq.forEach((p, i) => { const ob = cut.objOf[p.idx]!; const prev = runs[runs.length - 1]; if (prev && i && order.block![i] === order.block![i - 1] && prev.object === ob) prev.parts.push(p.idx); else runs.push({ object: ob, parts: [p.idx] }); });
+      const rankOf = new Map<number, number>(); const spans = new Map<number, number>(); const segs: { object: number; blocks: number[][] }[] = [];
+      for (const r of runs) { if (!rankOf.has(r.object)) rankOf.set(r.object, rankOf.size); const prev = segs[segs.length - 1]; if (prev && prev.object === r.object) prev.blocks.push(r.parts); else { segs.push({ object: r.object, blocks: [r.parts] }); spans.set(r.object, (spans.get(r.object) ?? 0) + 1); } }
+      const raw: Zoned[] = [];
+      for (const sg of segs) {
+        const size = sg.blocks.reduce((t, b) => t + b.length, 0); const K = chapterCount(size, sg.blocks.length, n, cut.target);
+        const cuts = K > 1 ? chapters(sg.blocks, K, cut.box, cut.diag) : [sg.blocks];
+        for (const c of cuts) raw.push({ objects: [rankOf.get(sg.object)!], blocks: c, whole: cuts.length === 1 && spans.get(sg.object) === 1 });
+      }
+      out = withPlan(finish(model, raw, C.maxZones), order);
+    } else out = withPlan({ ...table }, order);
+  }
+  cache.set(model, out);
+  return out;
+}
+/** 표에 놓는 순서를 붙여요 (구역 번호는 이 표의 것으로). 열거되지 않는 속성이라 표를 비교 · 직렬화할 때는 zones · zoneOf만 보여요 */
+function withPlan(table: AssemblyZones, order: GuidedOrder | undefined): AssemblyZones {
+  if (order) Object.defineProperty(table, 'plan', { value: order.zone ? { ...order, zone: order.seq.map((p) => table.zoneOf[p.idx]!) } : order, enumerable: false });
+  return table;
+}
+
+/** 초안 구역 (설명서 순서의 물체 → 블록 → 장). cut = 다시 자를 때 쓰는 값 (구역 하나짜리 초안은 null — 다시 자르지 않아요) */
+function draftZones(model: ModelInfo): { table: AssemblyZones; cut: Cut | null } {
   const n = model.instances.length;
-  if (!n) return { zones: [], zoneOf: [] };
-  if (n < C.minParts) return single(model);
-  const asked = options.maxZones;
-  const maxZones = asked !== undefined && Number.isFinite(asked) ? Math.min(C.maxZones, Math.floor(asked)) : C.maxZones;
-  const limit = maxZones < C.minZones ? 1 : maxZones; // 구역 수는 1이거나 3 이상
+  if (!n) return { table: { zones: [], zoneOf: [] }, cut: null };
+  if (n < C.minParts) return { table: single(model), cut: null };
 
   const subSize = new Map<number, number>();
   for (const i of model.instances) if (i.submodel != null) subSize.set(i.submodel, (subSize.get(i.submodel) ?? 0) + 1);
   const hasSteps = new Set(model.instances.map((i) => i.step).filter((s) => typeof s === 'number')).size >= 2;
-  if (!worldBoxesOf(model) && !hasSteps && subSize.size < 2) return single(model); // 나눌 근거가 없어요
+  if (!worldBoxesOf(model) && !hasSteps && subSize.size < 2) return { table: single(model), cut: null }; // 나눌 근거가 없어요
 
   const box = boxesOf(model);
   const objOf = objectsOf(model, components(model, subSize.size), box);
@@ -195,26 +269,10 @@ export function assemblyZones(model: ModelInfo, options: AssemblyZonesOptions = 
       .map((list) => { const y = lowY(list); return { list, first: hasSteps ? list.reduce((s, k) => Math.min(s, stepOf(k)), Infinity) : layerOf(y), y, sub: model.instances[list[0]!]!.submodel ?? -1 }; })
       .sort((p, q) => num(p.first, q.first) || num(p.y, q.y) || p.sub - q.sub || p.list[0]! - q.list[0]!)
       .map((blk) => structuralOrder(model, blk.list.map((k) => parts[k]!)).map((p) => p.idx));
-    const large = ks.length > Math.max(n * C.splitShare, target * C.splitTargetFactor);
-    const K = large ? Math.min(seq.length, C.maxChapters, Math.max(2, Math.round(ks.length / target))) : 1;
+    const K = chapterCount(ks.length, seq.length, n, target);
     const cut = K > 1 ? chapters(seq, K, box, diag) : [seq];
     for (const c of cut) raw.push({ objects: [object], blocks: c, whole: cut.length === 1 });
   });
 
-  // 작은 물체는 차례가 이웃한 작은 물체끼리
-  const groups: Zoned[] = [];
-  for (const z of raw) {
-    const last = groups[groups.length - 1];
-    if (last && last.whole && z.whole && sizeOf(z) < C.minZoneParts && sizeOf(last) < C.minZoneParts) groups[groups.length - 1] = join(last, z);
-    else groups.push(z);
-  }
-  // 넘치면 가장 작은 이웃 쌍부터 합쳐요 (경계를 새로 긋지 않아요)
-  while (groups.length > limit) {
-    let at = 0; let best = Infinity;
-    for (let i = 0; i + 1 < groups.length; i++) { const s = sizeOf(groups[i]!) + sizeOf(groups[i + 1]!); if (s < best) { best = s; at = i; } }
-    groups.splice(at, 2, join(groups[at]!, groups[at + 1]!));
-  }
-  // 셋이 안 되면 하나로. 만든 블록은 그대로 둬요 (서브 조립 복사본이 섞이지 않게)
-  if (groups.length > 1 && groups.length < C.minZones) return result(model, [groups.reduce(join)]);
-  return result(model, groups);
+  return { table: finish(model, raw, C.maxZones), cut: { objOf, box, diag, target } };
 }

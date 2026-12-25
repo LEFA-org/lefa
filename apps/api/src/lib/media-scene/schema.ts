@@ -3,11 +3,12 @@
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
-import { LENGTH_CONFIG, LENGTH_MODES, type ProjectLength } from '../media-length-config';
+import { LENGTH_CONFIG, LENGTH_MODES, maxTotalSecondsFor, type ProjectLength } from '../media-length-config';
 import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
+import { ASSEMBLY_GROUPS_CONFIG } from '../media-assembly-groups-config';
 import { ASEQ_FLOAT_RANGES, ASEQ_LUMP_RANGES, ASEQ_RANGES } from '../media-assembly-sequence-config';
 import { GUIDED_RANGES } from '../media-assembly-guided-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
@@ -61,7 +62,8 @@ export const framesToSeconds = (f: number, fps: number) => f / fps;
 export const minSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.layoutMinSceneSeconds, fps);
 /** 검증 · 편집이 허용하는 장면의 최소 길이 (프레임) — SCENE_LIMITS.minSceneSeconds (0.5초) */
 export const editMinSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.minSceneSeconds, fps);
-export const maxTotalFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTotalSeconds, fps);
+/** 영상 전체의 최대 길이 (프레임): 조립 템플릿만 더 길다 (maxTotalSecondsFor — 다른 템플릿은 SCENE_LIMITS.maxTotalSeconds) */
+export const maxTotalFrames = (fps: number, templateSlug?: string | null) => secondsToFrames(maxTotalSecondsFor(templateSlug), fps);
 export const maxTransitionFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTransitionSeconds, fps);
 /** '9:16' → 0.5625 (가로 / 세로) */
 export const aspectRatio = (a: MediaAspect) => { const [w, h] = a.split(':').map(Number) as [number, number]; return w / h; };
@@ -193,8 +195,13 @@ export type HighlightLook = (typeof HIGHLIGHT_LOOKS)[number];
  */
 export const EXPLODE_MODES = ['layered', 'radial', 'vertical'] as const;
 export type ExplodeMode = (typeof EXPLODE_MODES)[number];
-export const ASSEMBLE_START_KINDS = ['explode'] as const;
-export type AssembleStart = { kind: (typeof ASSEMBLE_START_KINDS)[number]; mode?: ExplodeMode; distance?: number };
+/**
+ * 'table' (2026-12-24 — "퍼져서 모이기" 재설계) = 부품이 모델 옆 바닥에 겹치지 않게 펼쳐져 있다가 차례에 집혀 제자리로 옮겨 간다 (assembly-sequence/table-layout — 자리는 장면의 table 트랙들에서 정해진다: 떠나는 순서 · bag · side).
+ * side = 펼친 자리가 모델의 어느 쪽인가 (0 = +z 앞 · 1 = +x · 2 = −z · 3 = −x) · bag = 묶음(구획) 번호 (0부터 — 먼저 조립하는 묶음이 모델에서 가장 멀다). mode · distance는 쓰지 않는다
+ */
+export const ASSEMBLE_START_KINDS = ['explode', 'table'] as const;
+export const TABLE_BAG_MAX = 63;
+export type AssembleStart = { kind: (typeof ASSEMBLE_START_KINDS)[number]; mode?: ExplodeMode; distance?: number; side?: 0 | 1 | 2 | 3; bag?: number };
 export const ANIMATION_KINDS = ['assemble', 'explode', 'highlight', 'keyframes'] as const;
 export type AnimationKind = (typeof ANIMATION_KINDS)[number];
 export const ANIMATION_ORDERS = ['build-step', 'seeded', 'bottom-up'] as const;
@@ -589,6 +596,23 @@ class Checker {
   nullable(x: unknown, f: () => boolean) { return x === null || f(); }
 }
 
+/** 조립 덩어리 (SequenceSettings.groups — assembly-sequence/groups): 수 · id(겹치지 않게) · 이름 · 부품 id · 각도('auto' 또는 방위 · 높이) · 속도(정해진 선택지). 없으면 통과 */
+function checkGroups(c: Checker, path: string, groups: unknown) {
+  if (groups === undefined || !c.arr(path, groups)) return;
+  const G = ASSEMBLY_GROUPS_CONFIG;
+  if (groups.length < 1 || groups.length > G.maxGroups) c.err(path, 'type', `expected 1 to ${G.maxGroups} groups`);
+  const ids = new Set<string>(); let total = 0;
+  groups.forEach((g, i) => {
+    const q = `${path}.${i}`; if (!c.obj(q, g)) return;
+    if (c.str(`${q}.id`, g.id, true)) { const id = g.id as string; if (id.length > G.idMax) c.err(`${q}.id`, 'type', `expected at most ${G.idMax} characters`); if (ids.has(id)) c.err(`${q}.id`, 'type', 'duplicate group id'); ids.add(id); }
+    if (g.name !== undefined && c.str(`${q}.name`, g.name) && (g.name as string).length > G.nameMax) c.err(`${q}.name`, 'type', `expected at most ${G.nameMax} characters`);
+    if (c.arr(`${q}.parts`, g.parts)) { total += g.parts.length; if (!g.parts.every((x) => typeof x === 'string' && x.length > 0 && x.length <= G.partIdMax && !x.includes('\u0000'))) c.err(`${q}.parts`, 'type', 'expected part ids'); }
+    if (g.view !== 'auto' && c.obj(`${q}.view`, g.view)) { c.num(`${q}.view.yawDeg`, g.view.yawDeg, { min: -180, max: 180 }); c.num(`${q}.view.elevationDeg`, g.view.elevationDeg, G.elevationDeg); }
+    c.oneOf(`${q}.speed`, g.speed, G.speeds);
+  });
+  if (total > G.maxPartIds) c.err(path, 'type', `expected at most ${G.maxPartIds} part ids`);
+}
+
 function checkKeyframeValue(c: Checker, path: string, prop: unknown, v: unknown) {
   switch (prop) {
     case 'pose': if (c.obj(path, v)) { c.vec(`${path}.position`, v.position); c.vec(`${path}.target`, v.target); c.num(`${path}.fov`, v.fov, { min: 5, max: 120 }); } return;
@@ -653,7 +677,8 @@ function checkLightKeys(c: Checker, path: string, list: unknown, dur: number) {
 }
 
 /** 구도 계획 (options.shots): 프레임이 엄격히 늘어나는 구도들, 방위 · 높이 · 채움 · 상자가 숫자. 장면 안이어야 한다 (Cinematic Assembly) */
-const SHOTS_MAX = 64;
+/** 구도 수의 위쪽. 2026-12-25: 64 → 256 (TBD — 따라가는 카메라가 부품 묶음마다 구도를 옮겨서, 부품이 1500개쯤인 모델은 64개로는 한 구도가 여러 곳을 넓게 잡는다. GUIDED_CONFIG.camera.follow.maxShots와 같이 정한다) */
+const SHOTS_MAX = 256;
 function checkShots(c: Checker, path: string, shots: unknown, dur: number) {
   if (!c.arr(path, shots)) return;
   if (shots.length > SHOTS_MAX) c.err(path, 'type', `at most ${SHOTS_MAX} camera shots`);
@@ -788,6 +813,8 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
         c.oneOf(`${q}.start.kind`, a.start.kind, ASSEMBLE_START_KINDS);
         if (a.start.mode !== undefined) c.oneOf(`${q}.start.mode`, a.start.mode, EXPLODE_MODES);
         if (a.start.distance !== undefined) c.num(`${q}.start.distance`, a.start.distance, { min: ASEQ_RANGES.distance.min, max: ASEQ_RANGES.distance.max });
+        if (a.start.side !== undefined) c.num(`${q}.start.side`, a.start.side, { min: 0, max: 3, int: true });
+        if (a.start.bag !== undefined) c.num(`${q}.start.bag`, a.start.bag, { min: 0, max: TABLE_BAG_MAX, int: true });
       }
     }
     if (a.reverse !== undefined) { if (a.reverse !== true) c.err(`${q}.reverse`, 'type', 'expected true'); if (a.kind !== 'assemble') c.err(`${q}.reverse`, 'type', 'only an assemble animation can play backwards'); }
@@ -830,7 +857,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   });
   if (s.sequence !== undefined && c.obj(`${p}.sequence`, s.sequence)) {
     c.str(`${p}.sequence.kind`, s.sequence.kind, true);
-    if (s.sequence.settings !== undefined) c.obj(`${p}.sequence.settings`, s.sequence.settings);
+    if (s.sequence.settings !== undefined && c.obj(`${p}.sequence.settings`, s.sequence.settings)) checkGroups(c, `${p}.sequence.settings.groups`, (s.sequence.settings as { groups?: unknown }).groups);
     if (s.sequence.scoped !== undefined && s.sequence.scoped !== true) c.err(`${p}.sequence.scoped`, 'type', 'expected true');
   }
   if (c.obj(`${p}.transition`, s.transition)) {
@@ -1000,7 +1027,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   if (x.length !== undefined && c.obj('length', x.length)) {
     const l = x.length;
     if (c.oneOf('length.mode', l.mode, LENGTH_MODES)) {
-      if (l.mode === 'target') { if (l.seconds === undefined) c.err('length.seconds', 'type', 'a target length needs seconds'); else c.num('length.seconds', l.seconds, { min: SCENE_LIMITS.minTotalSeconds, max: SCENE_LIMITS.maxTotalSeconds }); }
+      if (l.mode === 'target') { if (l.seconds === undefined) c.err('length.seconds', 'type', 'a target length needs seconds'); else c.num('length.seconds', l.seconds, { min: SCENE_LIMITS.minTotalSeconds, max: maxTotalSecondsFor(typeof x.templateSlug === 'string' ? x.templateSlug : null) }); }
       else if (l.seconds !== undefined) c.err('length.seconds', 'type', 'seconds is only for a target length');
     }
     if (l.fullBuild !== undefined) c.bool('length.fullBuild', l.fullBuild);
@@ -1078,7 +1105,7 @@ export function checkSnapshot(s: ProjectSnapshot): Issue[] {
     at = sc.startFrame + sc.durationFrames;
   });
   if (s.scenes.length && s.durationFrames !== at) err('durationFrames', 'duration-mismatch', `the project is ${at} frames long by its scenes`);
-  if (s.durationFrames > maxTotalFrames(s.fps)) err('durationFrames', 'total-too-long', `videos are at most ${SCENE_LIMITS.maxTotalSeconds} s`);
+  if (s.durationFrames > maxTotalFrames(s.fps, s.templateSlug)) err('durationFrames', 'total-too-long', `videos are at most ${maxTotalSecondsFor(s.templateSlug)} s`);
   if (s.durationFrames < secondsToFrames(SCENE_LIMITS.minTotalSeconds, s.fps)) err('durationFrames', 'total-too-short', `videos are at least ${SCENE_LIMITS.minTotalSeconds} s`);
   s.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`; id(`${p}.id`, t.id);

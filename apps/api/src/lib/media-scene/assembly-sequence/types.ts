@@ -2,7 +2,7 @@
 // 새 모듈(Directional · Layer · Wave · Floating · Submodel …)은 이 파일의 타입만 맞추면 되고, 템플릿은 buildSequence(kind, input)만 부른다 (모듈 파일을 직접 가져오지 않는다).
 import type { CasSpotlightLevel } from '../../media-cinematic-assembly-config';
 import type { ModelInfo } from '../evaluate';
-import type { AnimationDirection, AnimationTrack, Bounds, CameraShot, MotionCurve } from '../schema';
+import type { AnimationDirection, AnimationTrack, Bounds, CameraShot, MediaAspect, MotionCurve } from '../schema';
 
 /** 순서의 출처: build-step = 실제 조립 단계 · submodel · spatial = 추정 (검증된 순서가 아니다) */
 export type SequenceSource = 'build-step' | 'submodel' | 'spatial';
@@ -45,9 +45,22 @@ export type SequenceSettings = {
   axis?: 'x' | 'y' | 'z'; layers?: number;
   /** Wave: 파동이 시작하는 자리 (모델 바닥 가운데 · 위 가운데 · 한가운데 · 앞쪽 모서리 · 뒤쪽 모서리) */
   origin?: 'base-center' | 'top-center' | 'center' | 'front-corner' | 'back-corner';
+  /**
+   * Guided · Spread: 사용자가 정한 조립 덩어리 (2026-12-25 — ./groups). 배열 순서 = 조립 순서 (엔진이 바꾸지 않는다). 없으면 지금의 자동 순서 그대로 (비트 단위로 같다).
+   * 모델에 없는 부품 id는 무시하고, 어느 덩어리에도 없는 부품은 마지막 덩어리에 든다
+   */
+  groups?: AssemblyGroup[];
 };
+/** 덩어리의 촬영 각도: 'auto' = 지금의 따라가는 카메라 · 각도 = 그 방위(도, 0 = 앞 · 90 = 오른쪽) · 높이(도)로 고정 (안 보이는 부품이 있어도 돌리지 않는다) */
+export type AssemblyGroupView = 'auto' | { yawDeg: number; elevationDeg: number };
+/** 조립 덩어리 하나. speed = 이 덩어리의 속도 (ASSEMBLY_GROUPS_CONFIG.speeds: 느리게 0.5 · 보통 1 · 빠르게 2) */
+export type AssemblyGroup = { id: string; name?: string; parts: string[]; view: AssemblyGroupView; speed: number };
+/** 사용자 순서가 받침을 어기는 곳: 이 덩어리의 부품 parts개가 받치는 부품(needs의 덩어리에 있다)보다 먼저 놓인다 — 화면이 보여 준다 (엔진은 순서를 바꾸지 않는다) */
+export type GroupWarning = { groupId: string; kind: 'support'; parts: number; needs: string[] };
+/** 계획에 쓰인 덩어리 (빈 덩어리는 빠진다): 부품 수 · [startFrame, endFrame) = 첫 부품 출발 ~ 마지막 부품 도착 (장면 프레임) */
+export type SeqUserGroup = { id: string; name?: string; parts: number; view: AssemblyGroupView; speed: number; startFrame: number; endFrame: number };
 export type SequenceSettingKey = keyof SequenceSettings;
-export const SEQUENCE_SETTING_KEYS = ['speed', 'stagger', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets', 'sweep', 'angle', 'elevation', 'axis', 'layers', 'origin'] as const satisfies readonly SequenceSettingKey[];
+export const SEQUENCE_SETTING_KEYS = ['speed', 'stagger', 'start', 'distance', 'direction', 'rotation', 'concurrency', 'ease', 'snap', 'spotlight', 'reverse', 'targets', 'sweep', 'angle', 'elevation', 'axis', 'layers', 'origin', 'groups'] as const satisfies readonly SequenceSettingKey[];
 
 export type SequenceInput = {
   model: ModelInfo; fps: number;
@@ -66,6 +79,10 @@ export type SequenceInput = {
   target?: boolean;
   /** 덩어리 붙이기 (Guided — 큰 서브 조립을 옆에서 만들어 붙인다). 없으면 GUIDED_CONFIG.lump.enabled. 속도 상한을 재는 쪽과 검증이 끈다 */
   sideBuild?: boolean;
+  /** 화면 비율 (Spread만 읽는다 — 가로 화면이면 펼친 자리를 모델 옆에, 아니면 앞에 둔다). 없으면 세로로 본다 */
+  aspect?: MediaAspect;
+  /** 시간 배율 (Guided · Spread — 없으면 1): 조립 속도를 느리게(1 미만) 했을 때 템플릿이 1 ÷ 속도를 준다. 간격과 비행이 함께 느려진다 (간격만 벌어져 멈춘 그림이 생기지 않게) */
+  timeScale?: number;
   /** 공통 설정 (buildSequence가 spec에 맞게 걸러 모듈에 넘긴다) */
   settings?: SequenceSettings;
   /** settings.targets를 풀어 낸 인스턴스 id (buildSequence가 채운다 — 모듈은 이 목록의 부품만 움직인다). 없으면 모델 전체 */
@@ -87,7 +104,9 @@ export type AssemblySequence = {
   parts: number;
   /** buildSequence가 채운다: 모듈 이름 · 거꾸로 여부 · 걸러 낸 설정 (화면이 "지금 무슨 시퀀스인지" 읽는 곳) · 분해 상태 전체 상자 (Exploded) */
   /** Guided: 회전 박자 구간들 (없으면 빈 목록) · 시간을 아끼지 않은 자연스러운 총 프레임 수 (마지막 부품이 놓이는 프레임 + 끝 멈춤 — 길이 Auto가 읽는다) · 계획이 쓴 숫자 (받침 없이 놓인 부품 수 · 개별 부품 수 · 시간이 모자라 간격을 줄였는가) */
-  turns?: SeqTurn[]; zones?: SeqZone[]; naturalFrames?: number; guided?: { unsupported: number; individual: number; bursts: number; pairs: number; compressed: boolean; supportSource: 'links+boxes' | 'boxes' | 'links' | 'none' };
+  turns?: SeqTurn[]; zones?: SeqZone[]; naturalFrames?: number; /** 자연 길이에서 면에 더 쓰는 시간을 뺀 값 (guided) */ paceFrames?: number; guided?: { unsupported: number; individual: number; bursts: number; pairs: number; compressed: boolean; supportSource: 'links+boxes' | 'boxes' | 'links' | 'none' };
+  /** 덩어리(settings.groups)로 만든 계획일 때만: 쓰인 덩어리와 그 시간 · 사용자 순서가 받침을 어기는 곳 */
+  userGroups?: SeqUserGroup[]; groupWarnings?: GroupWarning[];
   /** 이 모델로는 못 만들어 다른 모듈로 대신 만들었다면 그 모듈 이름 (Submodel: 서브모델이 없거나 하나뿐 · 덩어리로 못 나르면 'sequential') */
   fallback?: string;
   kind?: string; reversed?: boolean; settings?: SequenceSettings; explodedBounds?: { min: [number, number, number]; max: [number, number, number] };

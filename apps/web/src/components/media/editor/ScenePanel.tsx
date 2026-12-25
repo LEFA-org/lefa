@@ -24,6 +24,7 @@ import { findStyle, styleOf } from '@api/lib/media-scene/style';
 import { ASM_SLUG } from '@api/lib/media-assembly-config';
 import '@/styles/media-style.css';
 import { sceneName } from '@/lib/media/scene-name';
+import { maxTotalSecondsFor } from '@api/lib/media-length-config';
 
 const SCENE_BACKGROUNDS = MEDIA_BACKGROUNDS.filter((b) => b !== 'transparent');
 
@@ -56,7 +57,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
   const replace = (r: ReturnType<typeof setSceneSource>) => { if (r.ok) run({ type: 'replace', snapshot: r.snapshot }); };
 
   const secs = Number((sc.durationFrames / s.fps).toFixed(2)); // 0.75초 같은 짧은 컷(Detail Edit)은 둘째 자리까지
-  const lengths = [...new Set([...EDITOR_CONFIG.lengthChoices.filter((n) => n >= SCENE_LIMITS.minSceneSeconds && n <= SCENE_LIMITS.maxTotalSeconds), secs])].sort((a, b) => a - b);
+  const lengths = [...new Set([...EDITOR_CONFIG.lengthChoices.filter((n) => n >= SCENE_LIMITS.minSceneSeconds && n <= maxTotalSecondsFor(s.templateSlug)), secs])].sort((a, b) => a - b);
   const setBackground = (b: MediaBackground) => update({ environment: { ...sc.environment, background: b } });
 
   const length = (

@@ -21,6 +21,8 @@ export const GUIDED_CONFIG = {
   seat: {
     individual: { hoverMm: 6, alignSeconds: 0.1, pressSeconds: 0.17, creep: 0.2, spinDeg: 18 },
     burst: { hoverMm: 4, alignSeconds: 0, pressSeconds: 0.13, creep: 0, spinDeg: 0 },
+    /** 좁은 자리: 먼저 놓인 부품이 맞은편 두 쪽에서 이 거리(mm) 안에 서 있으면 그 부품은 돌리지 않는다 */
+    tightMm: 6,
   },
   /**
    * 박자 (초). 개별 부품 하나 = 비행 flightSeconds(운반 + 정렬 + 누르기) · 다음 개별 부품이 놓이기까지 pitchSeconds · 중요한 부품 뒤 restSeconds의 쉼.
@@ -38,6 +40,12 @@ export const GUIDED_CONFIG = {
   /**
    * 자동 길이의 위쪽 (TBD — 설계서 7.4): [부품 수 상한, 초]. 첫 번째로 들어맞는 줄의 시간 안에 들어가게 개별 부품 수를 정한다. 길이를 줄여 맞추는 중(compact)이거나 Full Build면 쓰지 않는다
    */
+  /**
+   * 면 (2026-12-25 주인 결정 — "한 판에 붙을 때 같이 붙는 게 아니라, 포커싱되며 면씩 보이게"): 판 하나에 같은 쪽으로 minOn개 이상 꽂힌 끝 부품(타일처럼 그 판에만 꽂힌 것)들이 면 하나.
+   * 면은 옆에서 덩어리로 만들어 붙이지 않고 제자리에서: 판 먼저, 위의 것은 하나씩 (개별 부품 후보의 맨 앞 · 대칭 쌍으로 묶지 않는다). 면이 바뀔 때마다 turnSeconds(면에서 면으로 갈 때는 두 면의 방향이 벌어진 만큼 길게, maxTurnSeconds까지) 동안 부품이 날지 않는다 (카메라가 그 면 앞으로 돈다 — 돌 것이 없는 틈은 지표 M12의 무동작 한도 0.5초보다 짧게).
+   * maxExtraSeconds = 면의 부품을 하나씩 놓느라 자연 길이의 위쪽(natural)에 더 줄 수 있는 시간 — 그보다 많으면 뒤쪽 면의 부품은 묶음으로
+   */
+  face: { enabled: true as boolean, minOn: 4, turnSeconds: 0.45, maxTurnSeconds: 3.1, minPitchScale: 0.5, maxExtraSeconds: 240 /* 면을 하나씩 놓느라 더 쓰는 시간의 위쪽 (TBD 2026-12-25: 30 → 240 — 주인 결정 "길이 때문에 규칙을 덜어내지 않는다". 1461부품 · 23면이 114초를 쓴다. 넘는 모델만 타일 간격을 줄이고 큰 면부터 놓는다) */ },
   natural: { maxSecondsByParts: [[30, 15], [300, 30], [1500, 45], [Infinity, 60]] as readonly (readonly [number, number])[] },
   /**
    * 개별로 보여 주는 부품: 점수 = 처음 나오는 종류 · 큰 부품(넓이 상위 bigQuantile) · 서브모델의 마지막 부품 · 조립 단위(단계 · 서브모델)의 마지막. 점수가 0 이하인 부품은 개별로 뽑지 않는다
@@ -52,9 +60,22 @@ export const GUIDED_CONFIG = {
   reach: { individual: 3.2, burst: 2, distanceFit: 0.3 },
   /** 받침: 놓이는 부품은 이미 놓인 부품이나 바닥과 이 틈(mm) 안에서 닿아야 한다 (지표 M4의 허용 오차 0.5mm보다 조금 작게 — 지표가 닿았다고 보는 쌍만 쓴다) */
   support: { toleranceMm: 0.4 },
+  /**
+   * 보이는 조립 (2026-12-24 조립 순서 재설계 — 값은 모두 TBD): 겉이 먼저 서고 안이 나중에 채워지지 않게 하는 규칙의 숫자.
+   * 부품마다 윗면 가운데(liftMm 위)에서 azimuths개 방위로 elevationDeg 높이각의 선을 그어요. 이미 놓인 부품(상자를 shrinkMm 줄인 것)에 막히지 않은 선의 수가 "열린 방위"예요.
+   * 아직 안 놓인 부품의 열린 방위를 minOpen 아래로 떨어뜨리는 부품은 놓지 않고(구덩이를 만들지 않아요), 그런 부품밖에 없을 때만 놓아요. cellMm = 선을 찾는 격자 칸
+   */
+  visible: { azimuths: 8, elevationDeg: 30, minOpen: 6, liftMm: 0.4, shrinkMm: 0.5, cellMm: 32 },
+  /**
+   * 안쪽부터 (2026-12-25 주인 결정 — 값은 모두 TBD): 완성 모델에서 부품 상자 가운데에서 방위 azimuths개 × 높이각 elevationsDeg + 곧게 위로 그은 선 가운데 다른 부품(상자를 shrinkMm 줄인 것)에 막히는 비율 = 가림 비율.
+   * 받침 · 꽂힘 순서 · 구덩이 금지를 지키는 후보 가운데 가림 비율의 띠(0..1을 bands개로 나눈 것)가 높은 부품 · 블록을 먼저 놓아요 (설명서 차례 · 구역보다 앞서요). cellMm = 선을 찾는 격자 칸
+   */
+  inside: { azimuths: 8, elevationsDeg: [0, 30, 60] as readonly number[], bands: 5, shrinkMm: 0.5, cellMm: 32, detachMargin: 0.15 },
   /** 구역 순서(조립 구역이 둘 이상일 때): 같은 층에서 가장 가까운 부품보다 이만큼(mm, 두 스터드)까지 먼 후보 가운데서는, 다른 부품의 끼우는 길을 닫지 않는 것을 먼저 놓는다 (TBD) */
   zoneOrder: {
     detourMm: 16,
+    /** 칸의 반지름 (모델 바닥 대각선의 비율, TBD 2026-12-25): 방금 쌓던 자리에서 이 안에 놓을 부품이 남아 있으면 그것부터 — 한 층 전체를 돌지 않는다 (0이면 끈다) */
+    cellFrac: 0.12,
     /**
      * 단계와 서브 조립이 둘 다 있는 모델에서만 (TBD): true면 본체의 단계 블록을 구역당 하나로 합치고, 서브 조립 블록을 먼저 고르고, 부품 사이 거리에서 높이 차를 heightWeight배로 센다.
      * 두 곳 이상에서 동시에 조립되는 시간은 줄고(Gingerbread M15 창 42% → 30% 언저리), 설명서의 단계 차례는 많이 뒤집힌다. false면 단계 차례를 지킨다
@@ -69,6 +90,25 @@ export const GUIDED_CONFIG = {
    * turnDegPerSecond = 이 속도로 돌 때의 시간 · minHoldSeconds = 구도 하나의 가장 짧은 시간 · maxCompositions = 구도 수 상한 · mergeDiag = 이웃한 부품 묶음을 한 구도로 묶는 상자 대각선의 한도 (모델 대각선의 비율) · fill = 채움 · driftDeg = 구도를 지키는 동안 천천히 도는 각
    */
   camera: { holdBeforeSeconds: 0.13, settleAfterSeconds: 0.2, elevationDeg: 28, yawSweepDeg: [-30, 40] as [number, number], maxTurnDeg: 55, turnSeconds: { min: 0.6, max: 0.9 }, turnDegPerSecond: 70, minHoldSeconds: 3, maxCompositions: 6, mergeDiag: 0.6, fill: 0.72, driftDeg: 6,
+    /**
+     * 따라가는 카메라 (2026-12-25 주인 결정 — "구역 하나 = 구도 하나"를 대신한다. assembly-sequence/guided-follow): 부품이 조립될 때마다 그 자리를 크게, 가려지지 않게 본다.
+     *  - minSeconds = 구도 하나가 맡는 가장 짧은 시간 (이보다 촘촘한 박자는 한 구도로 묶는다) · travelShare = 구도 사이 시간 가운데 옮겨 가는 몫 (나머지는 머문다) · arriveShare = 그 구도의 첫 부품이 비행의 이만큼을 지났을 때 카메라가 와 있다 (끼우는 순간을 본다)
+     *  - contextFrac · contextMm = 놓이는 부품 상자 둘레에 더하는 여유 (모델 대각선의 비율, [아래, 위] mm로 자른다) · fill = 화면 채움
+     *  - yawStepDeg · elevationsDeg = 후보 (첫 높이가 기본) · degPerSecond · tiltDegPerSecond = 옮겨 가는 동안의 평균 방위 · 높이 속도 (지표 M8의 한도 120도/초보다 한참 아래) · maxTurnDeg = 한 번에 도는 각의 위쪽
+     *  - driftDegPerSecond · driftMaxDeg = 머무는 동안 다음 방위 쪽으로 흐르는 속도 · 각
+     *  - weights = 값: occlusion × 가린 비율 + outward × (그 자리의 바깥쪽 방위에서 벗어난 반 바퀴 비율 — 옆면에 붙는 부품은 그 면 쪽에서 본다) + target × 영웅 방위 일정에서 벗어난 비율 + turn × 도는 각 + raise × 기본 높이에서 벗어난 각 + tilt × 높이 변화
+     *  - maxShots = 구도 수의 위쪽 (TBD 2026-12-25: 60 → 240. 저장 스키마는 구도 256개까지 — Spread가 앞에 붙이는 한 장과 여유를 뺀 값. 넘으면 창을 더 길게 묶는다) · gentle = 큰 변화는 더 오래 걸려 옮긴다 (windowFrames 안에 방위 yawDeg · 보는 점 targetFrac × 대각선 · 거리 distRatio보다 덜 바뀌게, margin 배의 여유 — 지표 M11과 같은 기준. 거리는 실제 곡선으로 따져 distRatio ÷ zoomMargin 안에 들게 하고, 창 사이 시간이 모자라면 작은 쪽 상자를 넓혀 확대 폭을 줄인다)
+     *  - endTurnSeconds = 마지막 부품 뒤 완성 모델 전체로 물러나는 가장 짧은 시간 · endHoldSeconds = 물러난 뒤 모델 전체를 보여 주는 시간 (가까운 구도에서 끝나 완성 모델이 잘려 보이지 않게 — 꼬리 전체가 tailMaxSeconds를 넘지 않는 만큼)
+     *  - outwardAt = 모델 가운데에서 이만큼(가로 반지름의 비율) 떨어진 자리부터 바깥쪽 방위를 온전히 따른다 · samples = 가림을 재는 점 · 상자의 표본 수
+     */
+    follow: {
+      enabled: true as boolean, minSeconds: 1.2, travelShare: 0.7, arriveShare: 0.6, contextFrac: 0.1, contextMm: [10, 30] as readonly [number, number], fill: 0.92,
+      yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 34, tiltDegPerSecond: 16, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
+      weights: { occlusion: 3, facing: 1.5, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, facingCos: 0.1, maxLagSeconds: 1.5, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
+      /** 면(GUIDED_CONFIG.face)을 놓는 동안: 그 면의 정면에서 yawOffsetDeg만 비껴 선 채로 머문다 (옆면 sideElevationDeg · 윗면 topElevationDeg). 면이 바뀌는 틈(face.turnSeconds)에 degPerSecond · tiltDegPerSecond 안에서 돈다 (한 번에 maxTurnDeg까지) */
+      face: { yawOffsetDeg: 20, sideElevationDeg: 16, topElevationDeg: 50, degPerSecond: 62, tiltDegPerSecond: 32, maxTurnDeg: 180, driftDegPerSecond: 22 },
+      maxShots: 240, gentle: { windowFrames: 15, yawDeg: 25, targetFrac: 0.25, distRatio: 0.3, margin: 1.6, zoomMargin: 1.15 }, endTurnSeconds: 1.2, endHoldSeconds: 1, tailMaxSeconds: 2.3,
+    },
     /** 구역 구도(조립 구역이 둘 이상): 구도 하나 = 구역 하나. sidePad · topPad = 구역 상자에 날아오는 부품 몫으로 옆·아래 · 위에 더하는 여유(모델 대각선의 비율) · fill = 화면 채움 · holdBeforeSeconds = 구역 구도에서 카메라가 움직이기 전의 틈 (구도가 가까워 같은 회전에도 화면 변화가 커서 조금 길다) · endHoldSeconds = 마지막 부품이 놓인 뒤 완성 모델로 물러나기 전의 틈 (좁은 구도 → 전체라 변화가 가장 커서 다른 회전보다 길다) · contextPad = 이미 놓인 이웃을 구역 상자에 더하는 폭(구역 상자 대각선의 비율). 구역이 바뀌는 회전은 같은 물체면 turnSeconds.min, 다른 물체면 turnSeconds.max (TBD) */
     zone: {
       sidePad: 0.02, topPad: 0.08, contextPad: 0.1, fill: 0.9, holdBeforeSeconds: 0.2, endHoldSeconds: 0.45,
@@ -89,7 +129,8 @@ export const GUIDED_CONFIG = {
    * gapMm = 옆자리와 모델 바깥 상자의 틈 · yawDeg = 옆자리 방향 후보(그 구역을 보는 방위에서, 앞의 것부터 — 정면은 모델을 가려서 뒤로) · sampleMm = 길 검사의 간격
    */
   lump: {
-    enabled: true as boolean,
+    // 2026-12-25 주인 결정 (촬영 규칙 — 놓는 부품은 모두 놓이는 순간 그 자리에서 보여야 한다): 옆에서 만들어 덩어리째 붙이지 않는다. 기본은 끔 — SequenceInput.sideBuild를 직접 켠 쪽만 쓴다
+    enabled: false as boolean,
     minParts: 12, maxShare: 0.25, axisShare: 0.8,
     holdSeconds: 0.2, carrySeconds: 0.9, pressSeconds: 0.3, settleSeconds: 0.2, minTimeScale: 0.5,
     pressMm: [12, 8, 24] as readonly number[], riseMm: [0, 40, 90] as readonly number[], gapMm: 24,

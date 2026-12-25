@@ -5,7 +5,7 @@ import { outputSize } from '../media-layout';
 import type { MediaAspect } from '../media-config';
 import type { ExportCapability } from './capability';
 import { safeText, type CopyParams } from './copy';
-import { EXPORT_LIMITS, SNS_SAFE_ZONES, type ExportQuality } from './config';
+import { EXPORT_LIMITS, SNS_SAFE_ZONES, exportMaxSecondsFor, type ExportQuality } from './config';
 import { estimateExport, timeRange, type ExportEstimate } from './estimate';
 
 export type ExportAssetKind = 'model' | 'image' | 'video' | 'audio' | 'pdf';
@@ -19,6 +19,8 @@ export type ExportCheckInput = {
   aspect: MediaAspect;
   /** 프로젝트 길이 (프로젝트 fps의 프레임) */
   durationFrames: number;
+  /** 프로젝트의 템플릿 slug (길이 한도가 조립 템플릿만 더 길다 — exportMaxSecondsFor). 없으면 일반 한도 */
+  templateSlug?: string | null;
   /** 프로젝트 fps */
   fps: number;
   requested: { format: ExportFormatChoice; quality: ExportQuality; fps: number };
@@ -243,7 +245,8 @@ function limitChecks(i: ExportCheckInput, e: ExportEstimate | null): CheckItem[]
   const out: CheckItem[] = [];
   if (e) {
     const seconds = Math.round(e.seconds * 10) / 10;
-    if (e.seconds > EXPORT_LIMITS.maxSeconds) out.push({ id: 'length', check: 'length', state: 'error', title: 'This video is too long', detail: 'Videos can be up to {max} seconds. This one is {seconds} seconds. Shorten a scene to export it.', params: { max: EXPORT_LIMITS.maxSeconds, seconds }, action: { kind: 'shorten', label: 'Shorten' }, blocker: 'Shorten the video first.' });
+    const maxSeconds = exportMaxSecondsFor(i.templateSlug);
+    if (e.seconds > maxSeconds) out.push({ id: 'length', check: 'length', state: 'error', title: 'This video is too long', detail: 'Videos can be up to {max} seconds. This one is {seconds} seconds. Shorten a scene to export it.', params: { max: maxSeconds, seconds }, action: { kind: 'shorten', label: 'Shorten' }, blocker: 'Shorten the video first.' });
     else if (e.seconds < EXPORT_LIMITS.minSeconds) out.push({ id: 'length', check: 'length', state: 'error', title: 'This video is too short', detail: 'Videos need to be at least {min} s long. Add a scene or make one longer.', params: { min: EXPORT_LIMITS.minSeconds }, action: { kind: 'lengthen', label: 'Add a scene' }, blocker: 'Make the video longer first.' });
     if (e.sizeMB > EXPORT_LIMITS.warnAboveMB) {
       out.push({ id: 'size', check: 'size', state: 'warn', title: 'This file will be large', detail: i.requested.quality === '1080p' ? 'About {mb} MB. Some apps limit upload size. 720p makes it smaller.' : 'About {mb} MB. Some apps limit upload size. A shorter video makes it smaller.', params: { mb: e.sizeMB },

@@ -59,7 +59,7 @@ export function checkInput(s: ProjectSnapshot, c: CheckContext): ExportCheckInpu
   const hasModel = assets.some((a) => a.kind === 'model');
   const line = closingLineState(s);
   return {
-    aspect: c.aspect, durationFrames: s.durationFrames + (c.extraFrames ?? 0), fps: s.fps, requested: c.requested, assets, text, ...(line.chars ? { closingLine: { chars: line.chars, max: line.max } } : {}), ...(c.loop ? { loop: c.loop } : {}), ...(isStagedBuild(s.templateSlug) && hasModel ? { staged: true } : {}),
+    aspect: c.aspect, durationFrames: s.durationFrames + (c.extraFrames ?? 0), fps: s.fps, ...(s.templateSlug ? { templateSlug: s.templateSlug } : {}), requested: c.requested, assets, text, ...(line.chars ? { closingLine: { chars: line.chars, max: line.max } } : {}), ...(c.loop ? { loop: c.loop } : {}), ...(isStagedBuild(s.templateSlug) && hasModel ? { staged: true } : {}),
     model: hasModel && c.model && c.model.version != null ? { version: c.model.version, lockedVersion: c.model.version, newerVersionExists: c.model.newer } : null,
     audio: { present: audio, rightsConfirmed: c.rightsConfirmed }, capability: c.capability,
     quota: c.usage ? { reached: c.usage.limit !== null && c.usage.used >= c.usage.limit, limit: c.usage.limit } : undefined,

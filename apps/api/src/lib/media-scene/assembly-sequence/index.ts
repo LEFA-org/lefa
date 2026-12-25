@@ -13,18 +13,22 @@ import { layerPlan } from './layer';
 import { reverseSequence } from './reverse';
 import { sanitizeSettings, withTrackSettings } from './settings';
 import { sequentialPlan } from './sequential';
+import { spreadPlan } from './spread';
 import { submodelPlan } from './submodel';
 import { wavePlan } from './wave';
 import type { AssemblySequence, SequenceInput, SequenceModule, SequenceSettings, SequenceSpec } from './types';
 
-export type { AssemblySequence, SeqBeat, SeqGroup, SeqTurn, SequenceInput, SequenceModule, SequenceSettings, SequenceSettingKey, SequenceSource, SequenceSpec, SettingRange } from './types';
+export type { AssemblyGroup, AssemblyGroupView, AssemblySequence, GroupWarning, SeqBeat, SeqGroup, SeqTurn, SeqUserGroup, SequenceInput, SequenceModule, SequenceSettings, SequenceSettingKey, SequenceSource, SequenceSpec, SettingRange } from './types';
+export { groupSpeedFrom, groupViewFrom, groupWarnings, mergeGroups, moveGroup, moveParts, planGroups, recommendGroups, sanitizeGroups, splitGroup, updateGroup, type GroupPlan, type PlannedGroup } from './groups';
 export { SEQUENCE_SETTING_KEYS, emptySequence } from './types';
 export { explodeLayout, explodeOffsetAt, type ExplodeLayout } from './explode-layout';
 export { reverseSequence, reverseShots } from './reverse';
 export { sanitizeSettings, snapCurve } from './settings';
 export { explodedPlan, explodeModeOf, explodeStartOf } from './exploded';
 export { floatingPlan } from './floating';
-export { guidedPlan, guidedNaturalFrames } from './guided';
+export { guidedPlan, guidedNaturalFrames, guidedPaceFrames } from './guided';
+export { spreadPlan, spreadNaturalFrames, spreadBags } from './spread';
+export { tableLayout, tablePath, tableVia, tableSideOf, type TableLayout, type TableSpec } from './table-layout';
 export { guidedOrder, supportGraph } from './guided-order';
 export { insertAxes, studAxis, seatRemaining } from './seat';
 export { submodelPlan } from './submodel';
@@ -37,7 +41,7 @@ export { wavePlan, waveOrigin, ringCount } from './wave';
 export const SEQUENCE_SETTING_LABELS: Readonly<Record<keyof SequenceSettings, string>> = {
   speed: 'Assembly speed', stagger: 'Part-to-part delay', start: 'Starting layout', distance: 'Spread distance', direction: 'Approach direction', rotation: 'Part spin',
   concurrency: 'Parts moving at once', ease: 'Motion curve', snap: 'Snap feel', spotlight: 'Highlight on parts', reverse: 'Play in reverse', targets: 'Parts to include',
-  sweep: 'Sweep along the direction', angle: 'Custom direction angle', elevation: 'Custom direction height', axis: 'Layer axis', layers: 'Number of layers', origin: 'Wave starting point',
+  sweep: 'Sweep along the direction', angle: 'Custom direction angle', elevation: 'Custom direction height', axis: 'Layer axis', layers: 'Number of layers', origin: 'Wave starting point', groups: 'Build groups',
 };
 export const SEQUENCE_CHOICE_LABELS: Readonly<Record<string, string>> = {
   'in-place-offset': 'Appear near the spot', explode: 'Exploded layout',
@@ -107,9 +111,15 @@ const WAVE_SPEC: SequenceSpec = {
 
 const GUIDED_SPEC: SequenceSpec = {
   kind: 'guided', label: 'By the manual', description: 'Parts go in the way a person builds from the instructions: one at a time along their own axis, then pressed in.',
-  supports: ['speed', 'rotation', 'spotlight'],
+  supports: ['speed', 'rotation', 'spotlight', 'groups'],
   ranges: { speed: COMMON.speed, rotation: { min: R.rotation.min, max: 45, default: 18 } },
   startChoices: [], directionChoices: [], hidden: true, // 조립 재설계가 켜진 조립 화면에서만 선택 상자에 나온다 (listSequences({ guided: true }) — scene-sequence의 sequenceChoices)
+};
+
+const SPREAD_SPEC: SequenceSpec = {
+  kind: 'spread', label: 'Spread and gather', description: 'Every part is laid out on the floor, then built up beside it.',
+  supports: ['speed', 'groups'], ranges: { speed: COMMON.speed },
+  startChoices: [], directionChoices: [], hidden: true, // "조립" 템플릿의 스타일(퍼져서 모이기)이 고른다 — 선택 상자에는 나오지 않는다
 };
 
 export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
@@ -121,8 +131,9 @@ export const SEQUENCE_MODULES: Readonly<Record<string, SequenceModule>> = {
   floating: { spec: FLOATING_SPEC, build: floatingPlan },
   submodel: { spec: SUBMODEL_SPEC, build: (o) => submodelPlan(o, buildSequential) },
   guided: { spec: GUIDED_SPEC, build: guidedPlan },
+  spread: { spec: SPREAD_SPEC, build: spreadPlan },
 };
-export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave' | 'floating' | 'submodel' | 'guided';
+export type SequenceKind = 'sequential' | 'exploded' | 'directional' | 'layer' | 'wave' | 'floating' | 'submodel' | 'guided' | 'spread';
 export const SEQUENCE_KINDS = Object.keys(SEQUENCE_MODULES) as SequenceKind[];
 export const isSequenceKind = (k: unknown): k is SequenceKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SEQUENCE_MODULES, k);
 /** 화면용: 등록된 모듈의 종류 · 라벨 · 읽는 설정 · 범위 (등록 순서). hidden 모듈은 빠진다 — guided를 켜면 guided만 더 넣는다 */
