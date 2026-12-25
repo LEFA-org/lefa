@@ -71,6 +71,14 @@ export const GUIDED_CONFIG = {
    * 받침 · 꽂힘 순서 · 구덩이 금지를 지키는 후보 가운데 가림 비율의 띠(0..1을 bands개로 나눈 것)가 높은 부품 · 블록을 먼저 놓아요 (설명서 차례 · 구역보다 앞서요). cellMm = 선을 찾는 격자 칸
    */
   inside: { azimuths: 8, elevationsDeg: [0, 30, 60] as readonly number[], bands: 5, shrinkMm: 0.5, cellMm: 32, detachMargin: 0.15 },
+  /**
+   * 둘러싸임 · 안쪽부터의 규칙 (2026-12-25 주인 결정 "밖에서부터 벽이 세워지고 그 안에 채워지면 안 된다" — 값은 모두 TBD).
+   * 완성 모델에서 부품 상자 가운데에서 수평 azimuths방위(앞 · 뒤 · 좌 · 우와 네 모서리 쪽)로 선을 그어, 그 선이 안 막히는 방위가 하나라도 있으면 겉이에요. 겉을 한 겹씩 벗겨 부품마다 몇 겹 안쪽인지(depth)를 내요.
+   * 부품 i의 선을 막는 부품 가운데 i보다 겉인 것이 벽 · 판 · 패널이에요: 순서는 i를 벽보다 먼저 놓고(받침 · 꽂힘 순서가 막을 때만 어겨요), 지표 M21이 어긴 부품을 세요.
+   * shrinkMm = 상자를 줄이는 양(0에 가깝게 — 벽돌 이음매로 선이 빠지지 않게) · jitterMm = 선의 시작점을 비끼는 양(shrinkMm보다 커야 해요) · sampleMm · maxSamples = 방위마다 옆으로 나란히 긋는 선의 간격 · 최대 수(방위의 선 절반 이상이 트이면 그 방위가 열린 것)
+   * nearest = 선마다 가까운 벽 몇 개를 규칙에 넣을지 (1이면 바로 앞 벽만 — 순서 제약이 적어 Gingerbread는 덜 흔들리지만 큐브 가운데 기둥 · 판을 놓는 차례가 느슨해요; 3이면 큐브와 Gingerbread 둘 다 관통 · 카메라가 좋아져요). cellMm = 선을 찾는 격자 칸
+   */
+  enclosure: { azimuths: 8, shrinkMm: 0.05, cellMm: 32, sampleMm: 8, maxSamples: 6, jitterMm: [0.317, 0.211] as readonly [number, number], nearest: 3 },
   /** 구역 순서(조립 구역이 둘 이상일 때): 같은 층에서 가장 가까운 부품보다 이만큼(mm, 두 스터드)까지 먼 후보 가운데서는, 다른 부품의 끼우는 길을 닫지 않는 것을 먼저 놓는다 (TBD) */
   zoneOrder: {
     detourMm: 16,

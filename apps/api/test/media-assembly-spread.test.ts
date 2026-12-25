@@ -2,6 +2,7 @@
 // 펼친 자리(겹치지 않음 · 모델 밖 · 바닥 위 · 먼저 집을 것이 위) · 처음과 끝 프레임 · 순서(설명서처럼과 같은 순서 함수) · 관통 · 동시에 나는 부품 수 · 속도 · 결정적 · 스키마
 import { describe, expect, it } from 'vitest';
 import { ASM_SLUG } from '../src/lib/media-assembly-config';
+import { GUIDED_CONFIG as G } from '../src/lib/media-assembly-guided-config';
 import { SPREAD_CONFIG } from '../src/lib/media-assembly-spread-config';
 import { maxTotalSecondsFor } from '../src/lib/media-length-config';
 import { buildProjectFromTemplate, findPenetrationsInScene, modelStateAt, sortedScenes, validateSnapshot, worldBoxesOf, type ModelInfo, type ProjectSnapshot } from '../src/lib/media-scene';
@@ -60,7 +61,9 @@ describe('spread: order, pace and safety', () => {
   it('builds in the same order as By the manual (the shared order function), a few parts in the air at a time, and nothing passes through a placed part', () => {
     const m = cube(); const s = build(m); const sc = asm(s); const { dep, arr } = times(m, s);
     const want = guidedOrder(m, assemblyZones(m)).seq.map((p) => p.inst.id);
-    expect(sc.animationTracks.filter((a) => a.kind === 'assemble').flatMap((a) => a.targetIds)).toEqual(want);
+    // 같은 순서 함수를 그대로 쓴다. 단 서로 닿지 않는 좌우 짝(mirror 쌍)은 한꺼번에 날리려고 짝을 앞으로 당겨 와요 — 어긋나는 거리는 짝을 찾는 범위(G.pair.lookahead) 안
+    const got = sc.animationTracks.filter((a) => a.kind === 'assemble').flatMap((a) => a.targetIds);
+    expect([...got].sort()).toEqual([...want].sort()); got.forEach((id, i) => expect(Math.abs(want.indexOf(id) - i), id).toBeLessThanOrEqual(G.pair.lookahead));
     let most = 0; for (let f = 0; f < sc.durationFrames; f++) { let c = 0; for (let k = 0; k < m.instances.length; k++) if (dep[k]! <= f && f < arr[k]!) c++; most = Math.max(most, c); }
     expect(most).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(4);
     const r = findPenetrationsInScene(m, sc, FPS); expect(r.checked).toBe(true); expect({ pairs: r.pairs, floor: r.floorParts }).toEqual({ pairs: 0, floor: 0 });

@@ -45,7 +45,7 @@ const SLACK = 2;
 describe('recommended groups', () => {
   it('cube: three groups that cover every part once, in the automatic order', () => {
     const m = cube(); const rec = recommendGroups(m);
-    expect(rec.map((g) => g.parts.length)).toEqual([36, 72, 70]);
+    expect(rec.map((g) => g.parts.length)).toEqual([60, 56, 62]); // 2026-12-25 안쪽부터(enclosure): 큐브의 구역 크기
     expect(rec.map((g) => g.id)).toEqual(['g1', 'g2', 'g3']);
     expect(new Set(rec.flatMap((g) => g.parts)).size).toBe(m.instances.length);
     for (const g of rec) expect(g).toMatchObject({ view: 'auto', speed: 1 });
@@ -212,11 +212,11 @@ describe('overall speed: the slow end', () => {
   });
   it('a model too long for the limit reports it: the slow end moves up and slowLimited is true', () => {
     const m = ginger(); const s0 = build(m); const nat = asm(s0).durationFrames / FPS; const cap = assemblyCapSeconds();
-    expect(nat / ASM_PACE.min).toBeGreaterThan(cap); expect(nat / 0.5).toBeLessThanOrEqual(cap); // 600초 한도: 0.5×는 들어가고 0.25×는 넘는다
-    expect(asmMinSpeed(m, { fps: FPS, style: 'guided' })).toEqual({ min: 0.5, limited: true });
-    expect(asmPaceView(s0, m)).toMatchObject({ min: 0.5, slowLimited: true });
-    const r = setAsmSpeed(s0, 0.5, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason);
-    expect(Math.abs(asm(r.snapshot).durationFrames - asm(s0).durationFrames * 2)).toBeLessThanOrEqual(1); // 한도에 걸리지 않고 실제로 두 배
+    expect(nat / ASM_PACE.min).toBeGreaterThan(cap); expect(nat / 0.75).toBeLessThanOrEqual(cap); expect(nat / 0.5).toBeGreaterThan(cap); // 600초 한도: 0.75×는 들어가고 0.5×는 넘는다 (안쪽부터 짓는 순서(2026-12-25)로 Gingerbread가 길어져 예전 0.5×에서 한 칸 올라갔어요)
+    expect(asmMinSpeed(m, { fps: FPS, style: 'guided' })).toEqual({ min: 0.75, limited: true });
+    expect(asmPaceView(s0, m)).toMatchObject({ min: 0.75, slowLimited: true });
+    const r = setAsmSpeed(s0, 0.75, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason);
+    expect(Math.abs(asm(r.snapshot).durationFrames - asm(s0).durationFrames / 0.75)).toBeLessThanOrEqual(1); // 한도에 걸리지 않고 실제로 1/0.75배
     expect(r.snapshot.durationFrames).toBeLessThanOrEqual(lengthCustomMaxSecondsFor(ASM_SLUG) * FPS + 4 * FPS);
     expect(asmMinSpeed(cube(), { fps: FPS, style: 'guided' })).toEqual({ min: ASM_PACE.min, limited: false });
   }, 60000);

@@ -14,6 +14,7 @@
 import { APPROACH_CONFIG } from '../../media-approach-config';
 import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
 import { blocksPath, plugDir, plugsOf, worldBoxesOf } from '../approach';
+import { enclosureOf } from '../enclosure';
 import { insideBand, occlusionOf } from '../occlusion';
 import type { ModelInfo } from '../evaluate';
 import { studAxis } from './seat';
@@ -120,6 +121,7 @@ export type GuidedOrder = {
   /** 기본 순서에서 미뤄진 부품 수 */ deferred: number; graph: SupportGraph | null;
   /** 구역 순서를 쓸 때(구역이 둘 이상이거나 똑같은 서브 조립이 있을 때)만: seq와 같은 칸의 구역 번호 · 블록 번호 (대칭 쌍 · 묶음이 넘지 않는 경계) */ zone?: number[]; block?: number[];
   /** 구역 순서를 쓸 때만: 다른 후보가 없어서 구덩이를 만들며 블록을 끝낸 횟수 (보이는 조립 — GUIDED_CONFIG.visible) */ pitted?: number;
+  /** 구역 순서를 쓸 때만: 받침 · 꽂힘 순서 때문에 어쩔 수 없이 제 벽(자기를 둘러싼 부품)보다 늦게 놓인 부품 수 (안쪽부터 — GUIDED_CONFIG.enclosure). 0이면 모든 부품이 둘러싼 벽보다 먼저 놓여요 */ walled?: number;
 };
 
 /**
@@ -146,10 +148,10 @@ export function guidedOrder(model: ModelInfo, zones?: AssemblyZones, options: { 
   }
   // 구역이 하나뿐인 모델: 기본 순서가 구덩이를 만들지 않으면 그대로, 만들면 구덩이 금지 규칙으로 다시 골라요 (구역 · 블록 경계는 내지 않아요 — 구역 하나짜리 박자 · 카메라 그대로)
   // 꽂힘 순서를 어기는 것만으로 다시 고를 때는, 다시 고른 순서가 꽂힘 순서를 다 지킬 때만 바꿔요 (못 지키는 모델은 예전 순서 그대로)
-  const idxs = seq.map((p) => p.idx); const pit = seq.length === model.instances.length && pitEvents(model, idxs) > 0;
-  if (zones?.zones.length === 1 && seq.length === model.instances.length && (pit || plugViolations(model, idxs) > 0)) {
+  const idxs = seq.map((p) => p.idx); const pit = seq.length === model.instances.length && pitEvents(model, idxs) > 0; const wallBad = seq.length === model.instances.length ? wallViolations(model, idxs) : 0;
+  if (zones?.zones.length === 1 && seq.length === model.instances.length && (pit || wallBad > 0 || plugViolations(model, idxs) > 0)) {
     const z = zoneOrder(model, zones, flat, base.source, graph, false);
-    if (z.unsupported <= unsupported && (pit || plugViolations(model, z.seq.map((p) => p.idx)) === 0)) { const at = new Map(seq.map((p, i) => [p.idx, unit[i]!] as const)); return { seq: z.seq, unit: z.seq.map((p) => at.get(p.idx)!), source: z.source, unsupported: z.unsupported, deferred: z.deferred, graph, pitted: z.pitted ?? 0, jammed: z.jammed ?? 0 }; }
+    if (z.unsupported <= unsupported && (pit || (wallBad > 0 && wallViolations(model, z.seq.map((p) => p.idx)) < wallBad) || plugViolations(model, z.seq.map((p) => p.idx)) === 0)) { const at = new Map(seq.map((p, i) => [p.idx, unit[i]!] as const)); return { seq: z.seq, unit: z.seq.map((p) => at.get(p.idx)!), source: z.source, unsupported: z.unsupported, deferred: z.deferred, graph, pitted: z.pitted ?? 0, jammed: z.jammed ?? 0, walled: z.walled ?? 0 }; }
   }
   return { seq, unit, source: base.source, unsupported, deferred, graph };
 }
@@ -250,6 +252,13 @@ export function pitEvents(model: ModelInfo, order: readonly number[]): number {
   return c;
 }
 
+/** 순서(model.instances의 칸)에서 자기를 둘러싼 벽(enclosure.walls)보다 늦게 놓이는 부품 수. 상자를 모르면 0 */
+export function wallViolations(model: ModelInfo, order: readonly number[]): number {
+  const enc = enclosureOf(model); if (!enc) return 0; const at = new Int32Array(model.instances.length).fill(-1); order.forEach((k, r) => { at[k] = r; });
+  let bad = 0; for (const i of order) if (enc.walls[i]!.some((j) => at[j]! >= 0 && at[j]! < at[i]!)) bad++;
+  return bad;
+}
+
 /**
  * 구역 → 블록 → 판 한 장 높이의 층 → 방금 놓은 부품과 가까운 것.
  *  (asm-r1부터) 구역 · 블록은 "끝까지"가 아니라 후보를 고르는 차례예요: 파일 맨 위의 "보이는 조립" 규칙(구덩이 금지 · 묻는 값이 작은 블록부터)이 먼저이고, 아래 규칙은 그 안에서 지켜요.
@@ -315,6 +324,15 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
   const plug = rules ? plugOrder(model) : null; const waits = new Int32Array(n); const counts = (i: number, _q: number) => !blocks[blockOf[i]!]!.sub;
   if (plug) for (let i = 0; i < n; i++) waits[i] = plug.before[i]!.filter((q) => counts(i, q)).length;
   let jammed = 0;
+  // 안쪽부터 (2026-12-25 주인 결정 "밖에서부터 벽이 세워지고 그 안에 채워지면 안 된다", GUIDED_CONFIG.enclosure): 자기를 둘러싼 벽(enclosure.walls)은 그 안쪽 부품이 다 놓이기 전에는 놓지 않아요.
+  // hold[j] = j가 기다리는, 아직 안 놓인 안쪽 부품 수 · blockHeld[b] = 블록 b의 부품이 블록 밖의 안쪽 부품을 기다리는 수 (똑같은 서브 조립의 한 벌 · 서브 조립 블록은 이게 0이 될 때까지 시작하지 않아요).
+  // 꽂힘 순서가 j를 i보다 먼저로 정한 쌍은 규칙에서 빼요. 받침 · 꽂힘 순서에 막혀 아무도 못 놓을 때만 가장 덜 기다리는 부품 · 블록부터 풀어 주고(walled), 그 수를 결과에 남겨요.
+  const enc = rules ? enclosureOf(model) : null; const hold = new Int32Array(n); const blockHeld = new Int32Array(blocks.length); const blockFree = new Uint8Array(blocks.length); let walled = 0;
+  const wallPair = (i: number, j: number) => !(plug && plug.before[i]!.includes(j)) && !(blockOf[i] === blockOf[j] && blocks[blockOf[i]!]!.sub); // 똑같은 서브 조립의 한 벌 안은 첫 벌의 차례를 그대로 되풀이해요
+  if (enc) for (let i = 0; i < n; i++) for (const j of enc.walls[i]!) if (wallPair(i, j)) { hold[j]!++; if (blockOf[i] !== blockOf[j]) blockHeld[blockOf[j]!]!++; }
+  const gated = (b: number) => !!enc && !blockFree[b] && blockHeld[b]! > 0 && (blocks[b]!.sub || blocks[b]!.unit);
+  // 기다리던 블록의 벽이 풀린 순간 지금 쌓던 안쪽 블록(본체 · 큰 서브 조립)을 끊고 그 블록으로 가요: 안쪽 판이 겉 기둥보다 높이 올라가 있으면 기둥이 판 옆으로 스치며 내려와요 (M20)
+  let lifted = -1;
   // 안쪽부터: 가림 비율의 띠가 높은 것을 먼저
   const inside = rules ? occlusionOf(model) : null; const band = new Int8Array(n); if (inside) for (let i = 0; i < n; i++) band[i] = insideBand(inside.occ[i]!);
   // 겉 타일 떼기 (2026-12-25 주인 결정 — 큐브의 빨간 윗면 타일): 서브 조립(뚜껑)에 딸린 겉 부품이 블록 밖의 더 안쪽 부품을 가리면 그 블록과 같이 놓지 않고 맨 마지막에 놓아요 (옆면이 다 선 뒤).
@@ -332,7 +350,7 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     const fs = facesOf(model); if (fs) { const any = new Uint8Array(fs.base.length); for (let i = 0; i < n; i++) if (held[i] && fs.of[i]! >= 0 && fs.base[fs.of[i]!] !== i) any[fs.of[i]!] = 1; for (let i = 0; i < n; i++) if (fs.of[i]! >= 0 && any[fs.of[i]!] && fs.base[fs.of[i]!] !== i && !blocks[blockOf[i]!]!.sub) held[i] = 1; }
     for (let i = 0; i < n; i++) holding += held[i]!;
   }
-  const canPlace = (i: number) => !placed[i] && !!ready[i] && !waits[i] && !held[i];
+  const canPlace = (i: number) => !placed[i] && !!ready[i] && !waits[i] && !held[i] && !hold[i];
   const faces = rules ? facesOf(model) : null;
   /** list에서 지금 놓을 부품 (놓을 수 있는 것이 없으면 -1) */
   let anchor = -1; const cellR = rules && w ? G.zoneOrder.cellFrac * Math.hypot(model.bounds.max[0] - model.bounds.min[0], model.bounds.max[2] - model.bounds.min[2]) : 0;
@@ -392,6 +410,7 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     seq.push(partAt[i]!); zone.push(blocks[b]!.zone); block.push(b);
     if (graph) for (const nb of graph.adj[i]!) ready[nb] = 1;
     if (plug) for (const j of plug.after[i]!) if (counts(j, i)) waits[j]!--;
+    if (enc) for (const j of enc.walls[i]!) if (wallPair(i, j)) { if (hold[j]! > 0) hold[j]!--; if (blockOf[i] !== blockOf[j] && blockHeld[blockOf[j]!]! > 0 && --blockHeld[blockOf[j]!]! === 0 && blocks[blockOf[j]!]!.left) lifted = blockOf[j]!; }
     for (const [j, side] of closes?.[i] ?? []) shut[j] = shut[j]! | side;
     if (shade) { for (const [q, m] of shade.shades[i]!) dark[q] = dark[q]! | m; for (const q of shade.roofs[i]!) roofed[q] = 1; }
   };
@@ -468,6 +487,7 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     return plate;
   };
   for (;;) {
+    if (lifted >= 0 && current >= 0 && lifted !== current && !blocks[current]!.sub && blocks[lifted]!.parts.some(canPlace)) current = -1; // 벽이 풀린 블록으로 (위)
     if (!(current >= 0 && blocks[current]!.sub && blocks[current]!.parts.some(canPlace))) { const k = nextFace(); if (k >= 0) { place(k); continue; } } // 똑같은 서브 조립의 한 벌은 끊지 않는다
     if (current >= 0 && blocks[current]!.parts.some(canPlace)) {
       if (!shade || blocks[current]!.sub) { place(next(current)); continue; }
@@ -476,13 +496,15 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     }
     // 다음 블록: 첫 벌의 차례를 아직 못 따라가거나 받침이 모자라 끝까지 못 쌓을 복사본은 뒤로 → 묻는 것이 가장 적은 것 → 지금 구역 · 앞 구역에 남은 것 · 뒤 구역 → 구역의 블록 차례.
     // 뒤 구역의 블록은 지금 구역까지에 묻지 않고 놓을 블록이 없을 때만 (겉을 쌓기 전에 안을 먼저 채우려고 구역 차례를 건너요)
-    let best = -1, bc = Infinity, bz = 0, bf = 0;
+    let best = -1, bc = Infinity, bz = 0, bf = 0; let waiting = -1; // waiting = 안쪽 부품을 기다리느라 못 시작한 블록 가운데 가장 덜 기다리는 것
     for (let i = 0; i < blocks.length; i++) {
       const blk = blocks[i]!; if (!blk.left || !blk.parts.some(canPlace)) continue;
+      if (gated(i)) { if ((!blocks[i]!.sub || (follows(i) && completable(i))) && (waiting < 0 || blockHeld[i]! < blockHeld[waiting]!)) waiting = i; continue; }
       const zk = blk.zone === home ? 0 : blk.zone < home ? 1 : 2; if (zk === 2 && bz < 2 && bc === 0 && bf === 0) continue;
       const c = costOf(i); const f = !blk.sub || (follows(i) && completable(i)) ? 0 : 1;
-      if (best < 0 || f < bf || (f === bf && (c < bc || (c === bc && zk < bz)))) { best = i; bc = c; bz = zk; bf = f; }
+      if (best < 0 || (i === lifted && best !== lifted) || (best !== lifted && (f < bf || (f === bf && (c < bc || (c === bc && zk < bz)))))) { best = i; bc = c; bz = zk; bf = f; }
     }
+    lifted = -1;
     if (best >= 0 && bz === 2) {
       // 뒤 구역으로 넘어가기 전에: 지금 구역에 받침이 어디에서도 생기지 않는 덩어리가 남았으면 가장 낮은 것 하나를 받침 없이 놓고, 그것이 받치는 부품을 이어서
       const lost = bc > 0 || !blocks.some((x) => x.zone <= home && x.left && x.parts.some(canPlace)) ? zones.zones[home]!.indices.filter((i) => !placed[i] && floating[i] && !ready[i]) : [];
@@ -490,6 +512,10 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     }
     if (best < 0) {
       if (holding) { held.fill(0); holding = 0; continue; } // 나머지가 다 섰다: 떼어 둔 겉 부품을 놓아요
+      // 안쪽 부품을 기다리는 벽밖에 안 남았다 (받침 · 꽂힘 순서가 안쪽 부품을 막고 있다): 가장 덜 기다리는 블록 · 부품 하나를 풀어 줘요 — 그 부품은 제 벽보다 늦게 놓여요
+      if (waiting >= 0) { blockFree[waiting] = 1; for (const k of blocks[waiting]!.parts) if (!placed[k]) { walled += hold[k]! > 0 ? 1 : 0; if (blocks[waiting]!.sub) hold[k] = 0; } continue; } // 풀린 블록은 끊기지 않게 부품의 기다림도 같이 풀어요
+      let wait = -1; for (let i = 0; i < n; i++) if (!placed[i] && ready[i] && !waits[i] && !held[i] && hold[i]! > 0 && (wait < 0 || hold[i]! < hold[wait]! || (hold[i] === hold[wait] && (layer[i]! < layer[wait]! || (layer[i] === layer[wait] && rank[i]! < rank[wait]!))))) wait = i;
+      if (wait >= 0) { hold[wait] = 0; walled++; continue; }
       // 놓을 수 있는 블록이 없는데 꽂힘 순서를 기다리는 부품이 남았다 (서로 물린 순서 · 먼저 올 부품에 받침이 없다): 가장 낮은 것 하나를 풀어 준다 — 그 부품은 제 축으로 못 들어와 제자리에 나타나요
       let jam = -1; for (let i = 0; i < n; i++) if (!placed[i] && ready[i] && waits[i] && (jam < 0 || layer[i]! < layer[jam]! || (layer[i] === layer[jam] && rank[i]! < rank[jam]!))) jam = i;
       if (jam >= 0) { waits[jam] = 0; jammed++; continue; }
@@ -506,7 +532,7 @@ function zoneOrderRun(model: ModelInfo, zones: AssemblyZones, flat: readonly Par
     const k = freeIn(current); if (k < 0 && !whole) pitted++; place(k >= 0 ? k : next(current));
   }
   let run = 0; const unit = block.map((b, i) => (i && b !== block[i - 1] ? ++run : run)); // 조립 단위 = 이어서 쌓은 블록
-  return { seq, unit, source, unsupported, deferred, graph, zone, block, pitted, jammed };
+  return { seq, unit, source, unsupported, deferred, graph, zone, block, pitted, jammed, walled };
 }
 
 /**
