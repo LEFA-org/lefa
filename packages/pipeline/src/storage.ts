@@ -81,13 +81,15 @@ export async function putDir(key: string, from: string): Promise<void> {
 export const mediaUrl = (key: string) => `/files/${key}`;
 
 // ── 로컬 경로가 꼭 필요한 곳 (변환기 · zip)
+// 임시 폴더 자리. node:os는 Workers 번들에 넣지 않는다 (os.tmpdir()와 같은 규칙)
+const tmpRoot = () => process.env.TMPDIR || '/tmp';
 /** 파일 하나를 로컬 경로로 쓴다. 로컬 디스크 저장소면 그 경로 그대로(복사 없음), 원격이면 임시 폴더에 내려받고 끝나면 지운다. 임시 파일은 원래 파일 이름을 지닌다 (확장자로 형식을 가리는 도구가 있다) */
 export async function withLocalFile<T>(key: string, fn: (path: string) => Promise<T>): Promise<T> {
   const s = await getStorage();
   if (s.localPath) { const p = s.localPath(key); if (!(await s.head(key))) throw new StorageNotFoundError(key); return fn(p); }
   checkKey(key);
-  const [{ mkdtemp, rm }, { tmpdir }, { join, basename }] = await Promise.all([import('node:fs/promises'), import('node:os'), import('node:path')]);
-  const tmp = await mkdtemp(join(tmpdir(), 'lefa-file-'));
+  const [{ mkdtemp, rm }, { join, basename }] = await Promise.all([import('node:fs/promises'), import('node:path')]);
+  const tmp = await mkdtemp(join(tmpRoot(), 'lefa-file-'));
   try { const path = join(tmp, basename(key)); await download(s, key, path); return await fn(path); }
   finally { await rm(tmp, { recursive: true, force: true }); }
 }
@@ -96,8 +98,8 @@ export async function withLocalDir<T>(prefix: string, fn: (dir: string) => Promi
   const s = await getStorage();
   if (s.localPath) return fn(s.localPath(prefix));
   const dir = checkKey(prefix.replace(/\/+$/, ''));
-  const [{ mkdtemp, mkdir, rm }, { tmpdir }, { join, dirname }] = await Promise.all([import('node:fs/promises'), import('node:os'), import('node:path')]);
-  const tmp = await mkdtemp(join(tmpdir(), 'lefa-dir-'));
+  const [{ mkdtemp, mkdir, rm }, { join, dirname }] = await Promise.all([import('node:fs/promises'), import('node:path')]);
+  const tmp = await mkdtemp(join(tmpRoot(), 'lefa-dir-'));
   try {
     const root = join(tmp, 'dir'); await mkdir(root);
     const objs = await s.list(`${dir}/`);
