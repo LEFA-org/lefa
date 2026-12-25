@@ -6,7 +6,7 @@
 import { ASM_INVARIANTS as L } from '../../media-assembly-invariants-config';
 import { APPROACH_CONFIG as A } from '../../media-approach-config';
 import { ASM_METRICS_CONFIG as C } from '../../media-assembly-metrics-config';
-import { overlapsAtRest } from '../approach';
+import { obbInsideFrac, overlapsAtRest } from '../approach';
 import type { Vec3 } from '../schema';
 import { centerOf, isShown, magOf, offsetOf, partLives, projectPoint, quantile, screenUnits, worldBoxes, type AsmSeries, type PartLife } from './series';
 
@@ -48,6 +48,13 @@ export function measurePenetration(series: AsmSeries): MetricResult {
           if (q === k || movingSet.has(q) || Number.isNaN(s[q * 6]!)) continue;
           const sq = cur[ids[q]!]; if (sq && (!sq.visible || (sq.opacity !== undefined && sq.opacity < 1))) continue; // 안 보이는 · 아직 단단하지 않은 부품은 막지 않는다
           const dq = sq?.offset ?? ZERO; const v = ov(k, q, o, dq); if (v <= 0) continue;
+          // 기울어진 부품이 낀 쌍은 방향 상자로 잰다 (세계 축 상자는 기울어진 부품에서 부풀어 빈 귀퉁이의 겹침을 관통으로 센다 — 길을 찾는 쪽(approach)과 같은 상자)
+          if (w.tilted[k] || w.tilted[q]) {
+            const now = obbInsideFrac(w, k, q, o, dq); if (now <= 0) continue;
+            const was = obbInsideFrac(w, k, q, ZERO, ZERO); if (was > 0) rest.add(`${k}:${q}`);
+            if (now - was > worst) worst = now - was;
+            continue;
+          }
           const atRest = overlapsAtRest(w, k, q); if (atRest) rest.add(`${k}:${q}`);
           const ex = (v - (atRest ? ov(k, q, ZERO, ZERO) : 0)) / vk; if (ex > worst) worst = ex;
         }

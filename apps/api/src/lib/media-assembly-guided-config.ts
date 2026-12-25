@@ -97,7 +97,7 @@ export const GUIDED_CONFIG = {
      *  - yawStepDeg · elevationsDeg = 후보 (첫 높이가 기본) · degPerSecond · tiltDegPerSecond = 옮겨 가는 동안의 평균 방위 · 높이 속도 (지표 M8의 한도 120도/초보다 한참 아래) · maxTurnDeg = 한 번에 도는 각의 위쪽
      *  - driftDegPerSecond · driftMaxDeg = 머무는 동안 다음 방위 쪽으로 흐르는 속도 · 각
      *  - weights = 값: occlusion × 가린 비율 + outward × (그 자리의 바깥쪽 방위에서 벗어난 반 바퀴 비율 — 옆면에 붙는 부품은 그 면 쪽에서 본다) + target × 영웅 방위 일정에서 벗어난 비율 + turn × 도는 각 + raise × 기본 높이에서 벗어난 각 + tilt × 높이 변화
-     *  - maxShots = 구도 수의 위쪽 (TBD 2026-12-25: 60 → 240. 저장 스키마는 구도 256개까지 — Spread가 앞에 붙이는 한 장과 여유를 뺀 값. 넘으면 창을 더 길게 묶는다) · gentle = 큰 변화는 더 오래 걸려 옮긴다 (windowFrames 안에 방위 yawDeg · 보는 점 targetFrac × 대각선 · 거리 distRatio보다 덜 바뀌게, margin 배의 여유 — 지표 M11과 같은 기준)
+     *  - maxShots = 구도 수의 위쪽 (TBD 2026-12-25: 60 → 240. 저장 스키마는 구도 256개까지 — Spread가 앞에 붙이는 한 장과 여유를 뺀 값. 넘으면 창을 더 길게 묶는다) · gentle = 큰 변화는 더 오래 걸려 옮긴다 (windowFrames 안에 방위 yawDeg · 보는 점 targetFrac × 대각선 · 거리 distRatio보다 덜 바뀌게, margin 배의 여유 — 지표 M11과 같은 기준. 거리는 실제 곡선으로 따져 distRatio ÷ zoomMargin 안에 들게 하고, 창 사이 시간이 모자라면 작은 쪽 상자를 넓혀 확대 폭을 줄인다)
      *  - endTurnSeconds = 마지막 부품 뒤 완성 모델 전체로 물러나는 가장 짧은 시간 · endHoldSeconds = 물러난 뒤 모델 전체를 보여 주는 시간 (가까운 구도에서 끝나 완성 모델이 잘려 보이지 않게 — 꼬리 전체가 tailMaxSeconds를 넘지 않는 만큼)
      *  - outwardAt = 모델 가운데에서 이만큼(가로 반지름의 비율) 떨어진 자리부터 바깥쪽 방위를 온전히 따른다 · samples = 가림을 재는 점 · 상자의 표본 수
      */
@@ -107,7 +107,7 @@ export const GUIDED_CONFIG = {
       weights: { occlusion: 3, facing: 1.5, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, facingCos: 0.1, maxLagSeconds: 1.5, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
       /** 면(GUIDED_CONFIG.face)을 놓는 동안: 그 면의 정면에서 yawOffsetDeg만 비껴 선 채로 머문다 (옆면 sideElevationDeg · 윗면 topElevationDeg). 면이 바뀌는 틈(face.turnSeconds)에 degPerSecond · tiltDegPerSecond 안에서 돈다 (한 번에 maxTurnDeg까지) */
       face: { yawOffsetDeg: 20, sideElevationDeg: 16, topElevationDeg: 50, degPerSecond: 62, tiltDegPerSecond: 32, maxTurnDeg: 180, driftDegPerSecond: 22 },
-      maxShots: 240, gentle: { windowFrames: 15, yawDeg: 25, targetFrac: 0.25, distRatio: 0.3, margin: 1.6 }, endTurnSeconds: 1.2, endHoldSeconds: 1, tailMaxSeconds: 2.3,
+      maxShots: 240, gentle: { windowFrames: 15, yawDeg: 25, targetFrac: 0.25, distRatio: 0.3, margin: 1.6, zoomMargin: 1.15 }, endTurnSeconds: 1.2, endHoldSeconds: 1, tailMaxSeconds: 2.3,
     },
     /** 구역 구도(조립 구역이 둘 이상): 구도 하나 = 구역 하나. sidePad · topPad = 구역 상자에 날아오는 부품 몫으로 옆·아래 · 위에 더하는 여유(모델 대각선의 비율) · fill = 화면 채움 · holdBeforeSeconds = 구역 구도에서 카메라가 움직이기 전의 틈 (구도가 가까워 같은 회전에도 화면 변화가 커서 조금 길다) · endHoldSeconds = 마지막 부품이 놓인 뒤 완성 모델로 물러나기 전의 틈 (좁은 구도 → 전체라 변화가 가장 커서 다른 회전보다 길다) · contextPad = 이미 놓인 이웃을 구역 상자에 더하는 폭(구역 상자 대각선의 비율). 구역이 바뀌는 회전은 같은 물체면 turnSeconds.min, 다른 물체면 turnSeconds.max (TBD) */
     zone: {

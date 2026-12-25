@@ -19,6 +19,36 @@ import type { SequenceInput } from './types';
 const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
+// ── 확대 · 축소의 부드러운 한도 (지표 M11의 거리 기준과 같은 식) ──
+/** 거리가 T 프레임 동안 R배로 바뀔 때(camera-shots의 단조 3차 곡선) W 프레임 사이 변화 |뒤 ÷ 앞 − 1|의 가장 큰 값 */
+function zoomPeak(R: number, T: number, W: number): number {
+  const e = (x: number) => { const t = clamp(x / T, 0, 1); return t * t * (3 - 2 * t); }; let worst = 0;
+  for (let x = -W + 1; x < T; x++) { const v = Math.abs((1 + (R - 1) * e(x + W)) / (1 + (R - 1) * e(x)) - 1); if (v > worst) worst = v; }
+  return worst;
+}
+const zoomCache = new Map<string, number>();
+/** T 프레임에 부드럽게(변화 ≤ limit) 바꿀 수 있는 가장 큰 배율의 로그 — out: 물러난다 (R > 1) · 아니면 다가간다 (R < 1). 물러나는 쪽이 더 좁다 (가까운 거리에 대한 비율이라) */
+function zoomAllow(T: number, out: boolean, W: number, limit: number): number {
+  const key = `${T}:${out ? 1 : 0}:${W}:${limit}`; const hit = zoomCache.get(key); if (hit !== undefined) return hit;
+  let lo = 0, hi = 4; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (zoomPeak(Math.exp(out ? mid : -mid), Math.max(1, T), W) <= limit) lo = mid; else hi = mid; }
+  zoomCache.set(key, lo); return lo;
+}
+/** 배율의 로그 L(> 0 물러난다)을 부드럽게 바꾸는 데 드는 프레임 수 */
+function zoomFrames(L: number, W: number, limit: number): number {
+  if (Math.abs(L) < 1e-6) return 1; let lo = 1, hi = 2; while (hi < 4096 && zoomAllow(hi, L > 0, W, limit) < Math.abs(L)) hi *= 2;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (zoomAllow(mid, L > 0, W, limit) >= Math.abs(L)) hi = mid; else lo = mid; }
+  return hi;
+}
+/** 구도의 상자가 화면에서 차지하는 크기 (거리가 이 값에 비례한다): 보는 방향에 수직인 면에 비친 너비 ÷ 화면 비율 · 높이 가운데 큰 쪽 */
+function shotSize(box: Bounds, yawDeg: number, elevationDeg: number, ratio: number): number {
+  const az = (yawDeg * Math.PI) / 180, el = (elevationDeg * Math.PI) / 180; const X = box.max[0] - box.min[0], Y = box.max[1] - box.min[1], Z = box.max[2] - box.min[2];
+  const w = Math.abs(Math.cos(az)) * X + Math.abs(Math.sin(az)) * Z, h = Math.abs(Math.sin(el)) * (Math.abs(Math.sin(az)) * X + Math.abs(Math.cos(az)) * Z) + Math.abs(Math.cos(el)) * Y;
+  return Math.max(w / ratio, h, 1e-6);
+}
+const SHOT_RATIOS = [9 / 16, 16 / 9] as const; // 구도는 화면 비율과 상관없는 값이라 세로 · 가로 양쪽 끝에서 본다
+/** 구도 a → b의 거리(확대 · 축소)를 부드럽게 바꾸는 데 드는 프레임 수 */
+const zoomNeed = (a: CameraShot, b: CameraShot): number => { const M = G.camera.follow.gentle; return Math.max(...SHOT_RATIOS.map((r) => zoomFrames(Math.log(shotSize(b.box, b.yawDeg, b.elevationDeg, r) / shotSize(a.box, a.yawDeg, a.elevationDeg, r)), M.windowFrames, M.distRatio / M.zoomMargin))); };
+
 type Win = { /** 사용자 덩어리 번호 (없으면 -1) */ grp: number; start: number; /** 카메라가 이 자리에 와 있어야 하는 프레임 (첫 부품이 정렬에 들어갈 즈음) */ key: number; end: number; idxs: number[]; /** 옆자리에서 만드는 덩어리의 오프셋 */ offset: Vec3 | null; place: number; /** 면 번호 (GUIDED_CONFIG.face — 면을 놓는 동안은 구도 하나) */ face: number };
 
 export type FollowInput = {
@@ -164,19 +194,35 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
     shots.push({ frame: frames[i]!, box, yawDeg: best.yawDeg, elevationDeg: best.elevationDeg, fill: inp.fill, driftDeg: 0, travelFrames: travelOf(i) });
   });
   // 큰 변화는 더 오래 걸려 옮겨 간다 (화면이 휙 바뀌지 않게 — 지표 M11이 보는 방위 · 보는 점 · 거리의 변화 속도를 gentle 배의 여유로 지킨다. 창 사이 시간이 모자라면 있는 만큼)
-  const M = F.gentle; const centre = (b: Bounds): Vec3 => [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+  const M = F.gentle; const zoomLimit = M.distRatio / M.zoomMargin; const centre = (b: Bounds): Vec3 => [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
   for (let i = 1; i < shots.length; i++) {
     const a = shots[i - 1]!, b = shots[i]!; const ca = centre(a.box), cb = centre(b.box);
-    const need = M.windowFrames * M.margin * Math.max(Math.abs(wrap(b.yawDeg - a.yawDeg)) / M.yawDeg, Math.hypot(cb[0] - ca[0], cb[1] - ca[1], cb[2] - ca[2]) / (M.targetFrac * diag), Math.abs(Math.log(Math.max(1e-6, diagOf(b.box)) / Math.max(1e-6, diagOf(a.box)))) / Math.log(1 + M.distRatio));
-    // 창 사이 시간이 모자라면 구도가 조금 늦게 도착한다 (maxLagSeconds까지) — 부품이 나는 동안 화면이 휙 바뀌는 것보다 낫다 (2026-12-25). 면에서 면으로는 아래의 틈에서 옮긴다
+    // 방위 · 보는 점: 창 사이 시간이 모자라면 구도가 조금 늦게 도착한다 (maxLagSeconds까지) — 부품이 나는 동안 화면이 휙 바뀌는 것보다 낫다 (2026-12-25). 면에서 면으로는 아래의 틈에서 옮긴다
+    const need = M.windowFrames * M.margin * Math.max(Math.abs(wrap(b.yawDeg - a.yawDeg)) / M.yawDeg, Math.hypot(cb[0] - ca[0], cb[1] - ca[1], cb[2] - ca[2]) / (M.targetFrac * diag));
     if (Math.ceil(need) > gapOf(i - 1) - 1 && list[i] && !hard(i) && !(list[i]!.face >= 0 && list[i - 1]!.face >= 0)) {
       const late = Math.min((i + 1 < list.length ? frames[i + 1]! : beat.lastArrival) - 2, frames[i]! + Math.round(F.maxLagSeconds * fps), a.frame + Math.ceil(need) + 1);
       if (late > frames[i]!) { frames[i] = late; b.frame = late; }
     }
-    a.travelFrames = Math.max(1, Math.min(Math.max(a.travelFrames ?? 1, Math.ceil(need)), gapOf(i - 1) - 1));
+    // 거리(확대 · 축소): 드는 시간만큼 옮겨 가는 시간을 늘리고, 그래도 모자란 만큼은 늦게 도착하는 대신 아래에서 상자를 넓힌다 (끼우는 순간을 놓치지 않게)
+    const zoom = zoomNeed(a, b);
+    a.travelFrames = Math.max(1, Math.min(Math.max(a.travelFrames ?? 1, Math.ceil(need), zoom), gapOf(i - 1) - 1));
     // 면이 바뀌는 구도는 부품이 날지 않는 틈(face.turnSeconds) 안에서만 옮겨 간다 — 앞 면의 마지막 부품이 놓이는 것을 끝까지 본다
     if (list[i] && list[i]!.face >= 0 && list[i - 1]!.face >= 0) a.travelFrames = turnFrames(i);
     if (hard(i)) a.travelFrames = hardTravel(i); // 각도를 고정한 덩어리의 경계: 앞 덩어리의 마지막 부품이 놓인 뒤에만 옮겨 간다
+  }
+  // 확대 폭을 옮겨 갈 시간에 맞춘다: 짧은 창의 작은 상자로 바짝 다가갔다가 곧 물러나면 부품이 나는 동안 화면이 숨 쉬듯 커졌다 작아진다 (지표 M11의 거리 — 2026-12-25 재 본 값: 48프레임에 거리 1.7배 → 15프레임에 31%).
+  // 이웃 구도와의 크기 비가 그 사이 시간에 부드럽게 바꿀 수 있는 배율을 넘으면 작은 쪽 상자를 가운데에서 그만큼 넓힌다 (덜 다가간다 — 놓이는 부품은 그대로 화면 가운데). 부품이 날지 않는 틈에서 옮기는 경계(면에서 면 · 각도 고정 덩어리)는 빼고
+  {
+    const grow = shots.map(() => 0); const size = (i: number, r: number) => shotSize(shots[i]!.box, shots[i]!.yawDeg, shots[i]!.elevationDeg, r);
+    const soft = (i: number) => !hard(i) && !(list[i] && list[i - 1] && list[i]!.face >= 0 && list[i - 1]!.face >= 0); // 구도 i - 1 → i
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      const raise = (i: number, from: number, T: number, out: boolean) => { for (const r of SHOT_RATIOS) { const lim = grow[from]! + Math.log(size(from, r) / size(i, r)) - zoomAllow(T, out, M.windowFrames, zoomLimit); if (lim > grow[i]! + 1e-9) { grow[i] = lim; changed = true; } } };
+      for (let i = 1; i < shots.length; i++) if (soft(i)) raise(i, i - 1, shots[i - 1]!.travelFrames ?? 1, false); // 앞 구도에서 다가오는 길
+      for (let i = shots.length - 2; i >= 0; i--) if (soft(i + 1)) raise(i, i + 1, shots[i]!.travelFrames ?? 1, true); // 다음 구도로 물러나는 길
+      if (!changed) break;
+    }
+    shots.forEach((s, i) => { if (grow[i]! <= 1e-9) return; const k = Math.exp(grow[i]!); const c = centre(s.box); s.box = { min: [c[0] - ((c[0] - s.box.min[0]) * k), c[1] - ((c[1] - s.box.min[1]) * k), c[2] - ((c[2] - s.box.min[2]) * k)], max: [c[0] + ((s.box.max[0] - c[0]) * k), c[1] + ((s.box.max[1] - c[1]) * k), c[2] + ((s.box.max[2] - c[2]) * k)] }; });
   }
   const heldOf = (i: number) => Math.max(0, gapOf(i) - (shots[i]!.travelFrames ?? 1));
   // 같은 구도에 머무는 동안 다음 방위 쪽으로 천천히 흐른다

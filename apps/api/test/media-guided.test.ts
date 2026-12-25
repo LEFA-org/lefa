@@ -222,16 +222,14 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
   for (const [name, m] of [['ginger', () => ginger()], ['ginger (no steps)', () => ginger({ steps: 'zero' })]] as const) {
     it(`${name}: 시간 · 카메라 · 색 · 비행 지표는 통과하고 M6 끝이 제자리 · 누르는 동안 회전 0`, () => {
       const r = run(m());
-      // 보이는 조립 순서(asm-r1) 뒤: 단계 없는 쪽은 구역이 바뀌는 회전 한 번이 M8 한도(120도/초)를 3도/초 넘어요(123). 한도는 그대로 두고 지금 값을 상한으로 걸어요 — 구역 카메라의 먼 회전이 높이까지 같이 바꿀 때 생겨요
-      const m8gap = name !== 'ginger';
-      for (const id of ['M3', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M16', 'M17']) { if (id === 'M8' && m8gap) continue; expect(r[id]!.pass, `${id} ${r[id]!.summary}`).toBe(true); }
-      if (m8gap) expect(r.M8!.values.maxSpeedDegPerS!, r.M8!.summary).toBeLessThanOrEqual(125);
+      // M8: 단계 없는 쪽은 한때 구역 카메라의 먼 회전이 한도(120도/초)를 넘어(123) 상한 125로 따로 봤어요 — 따라가는 카메라 뒤로 55도/초라 한도 그대로 봐요 (2026-12-25)
+      for (const id of ['M3', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M16', 'M17']) expect(r[id]!.pass, `${id} ${r[id]!.summary}`).toBe(true);
       expect(r.M5!.values.stillTurning).toBe(0);
     }, 30_000); // Gingerbread 지표 계산은 CI에서 5~7초라 기본 5초를 넘어요
     // 상한 = 구역 순서를 넣기 전의 값(S1 — 단계 있음 M2 7.0% · M4 6개 · M5 17.5%, 단계 없음 4.2% · 6개 · 18.8%) 아래로. 단, 단계 없는 쪽 M2는 보이는 조립 순서(asm-r1) 뒤 5.5%로 늘어 그 값을 상한으로 둬요(안쪽을 먼저 놓으면서 좁은 자리에 제자리로 나타나는 부품이 늘었어요 — 한도 5%는 그대로). M15 먼 점프 · M16 구역 밖 배치는 3% 한도
     it(`${name}: 알려진 간극의 상한과 구역 순서의 목표 (M1 · M2 · M4 · M5 · M15 먼 점프 · M16 구역 밖 배치)`, () => {
       const r = run(m()); const steps = name === 'ginger';
-      expect(r.M1!.pass, r.M1!.summary).toBe(true); expect(r.M2!.values.inPlaceFrac!).toBeLessThanOrEqual(steps ? 0.07 : 0.056);
+      expect(r.M1!.pass, r.M1!.summary).toBe(true); expect(r.M2!.values.inPlaceFrac!).toBeLessThanOrEqual(steps ? 0.07 : 0.042); expect(r.M2!.pass, r.M2!.summary).toBe(true); // 기울어진 부품을 방향 상자로 보면서 1.1% · 1.3% (2026-12-25) — 단계 없는 쪽 상한을 0.056에서 원래 값으로, 제품 한도(5%)도 같이 봐요
       expect(r.M4!.values.unsupported!).toBeLessThanOrEqual(6); expect(r.M5!.values.offFrac!).toBeLessThanOrEqual(steps ? 0.175 : 0.188);
       expect(r.M15!.values.jumpFrac!).toBeLessThanOrEqual(0.03); expect(r.M15!.values.multiFrac!).toBeLessThanOrEqual(steps ? 0.3 : 0.36); // 단계 없는 쪽은 보이는 조립 순서(asm-r1) 뒤 35.6% — 한도 30%는 그대로, 지금 값을 상한으로
       expect(r.M16!.values.outsideFrac!).toBeLessThanOrEqual(0.03); expect(r.M16!.values.mixedFrac!).toBeLessThanOrEqual(0.01); expect(r.M16!.values.minSwitchGapS!).toBeGreaterThanOrEqual(2.5);
