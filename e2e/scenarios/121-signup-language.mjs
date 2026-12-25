@@ -1,13 +1,13 @@
-// 가입에서 고른 나라가 화면 언어를 정한다: 일본 → 일본어, 한국 → 한국어, 그 밖의 나라(미국) → 영어 — 브라우저 언어가 무엇이든.
+// 가입에서 고른 나라가 화면 언어를 정한다: 한국 → 한국어, 그 밖의 나라(미국 · 일본) → 영어 — 브라우저 언어가 무엇이든. (일본어는 잠시 멈춤 — PAUSED_LOCALES, #275)
 // 한국어 브라우저로 와서 미국을 고르면 영어로 바뀌고, 나라를 보이지 않기로 하면 지금 언어 그대로다
 import { uniqueHandle } from '../lib.mjs';
 
 export default {
-  name: 'the country picked at signup sets the screen language: Korea Korean, Japan Japanese, every other country English',
+  name: 'the country picked at signup sets the screen language: Korea Korean, every other country English (Japanese is paused)',
   tags: ['i18n', 'onboarding'],
   async run({ b, base, expect }) {
     const cases = [
-      { browser: 'en-US', country: 'Japan', q: 'Japan', pick: /Japan|日本/, expect: /ja/, text: /ホーム|探索|作品|スタジオ|エクスプローラー|探す/ },
+      { browser: 'en-US', country: 'Japan', q: 'Japan', pick: /Japan|日本/, expect: /^en$/, text: /Explore|Creators|Studio/ },
       { browser: 'en-US', country: 'South Korea', q: 'Korea', pick: /Korea|한국|대한민국/, expect: /ko/, text: /둘러보기|스튜디오|작품|탐색/ },
       { browser: 'ko-KR', country: 'United States', q: '미국', pick: /United States|미국/, expect: /en/, text: /Explore|Creators|Studio/ },
     ];
