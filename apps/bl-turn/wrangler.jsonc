@@ -1,0 +1,28 @@
+{
+  // lefa 시세 · 판매자 조회의 모사 서버(bricklink_turn_api)를 Cloudflare Workers로 옮긴 것. Chrome 대신 Browser Run 바인딩으로 BrickLink 공개 페이지를 읽는다.
+  // 쓰는 법 · 배포 전 확인 · 비용: docs/cloudflare-bl-turn.md. 비밀값은 `wrangler secret put BL_TURN_SECRET` (필수) · `REBRICKABLE_API_KEY` (선택)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lefa-bl-turn",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // 공개 주소로 열려야 한다 (컨테이너 워커도 HTTP로 부른다). 그래서 문 앞에서 x-bl-turn-key 비밀값을 확인한다 (없으면 401)
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+
+  // Browser Run(구 Browser Rendering) — 유료 플랜은 월 10시간 포함, 넘으면 시간당 $0.09
+  "browser": { "binding": "BROWSER" },
+
+  // 캐시 · 429 회로 차단 · 브라우저 세션 번호 · 사용량: "main" 하나가 맡는다 (SQLite)
+  "durable_objects": { "bindings": [{ "name": "BL_TURN", "class_name": "BlTurn" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BlTurn"] }],
+
+  // 조절값 (모두 선택 — 이름은 모사 서버와 같다). 비밀값은 vars에 쓰지 않는다
+  "vars": {
+    "CONCURRENCY": "2",
+    "UPSTREAM_INTERVAL_MS": "750",
+    "PRICE_TTL_MIN": "30",
+    "BROWSER_KEEP_ALIVE_MS": "30000"
+  }
+}

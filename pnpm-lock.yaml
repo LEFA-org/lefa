@@ -82,6 +82,25 @@ importers:
         specifier: ^4.177.0
         version: 4.177.0(@types/node@24.19.4)(vitest@4.1.12(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)))
 
+  apps/bl-turn:
+    dependencies:
+      '@cloudflare/playwright':
+        specifier: 1.5.0
+        version: 1.5.0(playwright-core@1.64.1)
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: ^5.20261217.1
+        version: 5.20261217.1
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.1
+        version: 4.1.12(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))
+      wrangler:
+        specifier: ^4.177.0
+        version: 4.177.0(@types/node@24.19.4)(vitest@4.1.12(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)))
+
   apps/jobs-runner:
     dependencies:
       '@cloudflare/containers':
@@ -401,6 +420,14 @@ packages:
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
     engines: {node: '>=22.0.0'}
+
+  '@cloudflare/playwright@1.5.0':
+    resolution: {integrity: sha512-K+nl31xMA6NTw8r6lnLGqVLtY7uP+SlaVH78QxguIjyfil+Eb9pmrbYD4wfsOpDgamDOVPdxm20SfXPhwtZdDw==}
+    peerDependencies:
+      playwright-core: '*'
+    peerDependenciesMeta:
+      playwright-core:
+        optional: true
 
   '@cloudflare/unenv-preset@2.16.2':
     resolution: {integrity: sha512-JBP1+Z7ZSNG/d4mRP+y8VC5dka3tZVMLEZRvS+rzQ4DGV1EoxRFQckcJTTkXbHSQiTj0DtNI01Zwb/V2fX0mvQ==}
@@ -2468,6 +2495,10 @@ snapshots:
   '@cloudflare/containers@0.3.7': {}
 
   '@cloudflare/kv-asset-handler@0.5.1': {}
+
+  '@cloudflare/playwright@1.5.0(playwright-core@1.64.1)':
+    optionalDependencies:
+      playwright-core: 1.64.1
 
   '@cloudflare/unenv-preset@2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261217.1)':
     dependencies:

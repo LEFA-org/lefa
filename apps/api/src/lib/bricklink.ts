@@ -72,7 +72,11 @@ async function blGetAt<T>(base: string, path: string, query: Record<string, stri
     p.tail = myTurn.catch(() => {});
     await myTurn;
   }
-  const res = await fetcher(`${url}${qs}`, { headers: { authorization: authHeader('GET', url, query) }, signal: AbortSignal.timeout(10_000) });
+  // Workers판 모사 서버(apps/bl-turn)는 공개 주소라 비밀값 머리를 요구한다 — BL_TURN_SECRET이 있고 부탁이 모사 서버(BASE)로 갈 때만 보낸다 (공식 API에는 안 보낸다)
+  const turnKey = base === BASE && BASE !== OFFICIAL_URL ? process.env.BL_TURN_SECRET : undefined;
+  // 브라우저로 읽는 모사 서버는 처음 조회가 WAF 챌린지 때문에 10초를 넘길 수 있다 — BRICKLINK_TIMEOUT_MS로 늘린다 (기본 10초 그대로)
+  const timeout = Number(process.env.BRICKLINK_TIMEOUT_MS) > 0 ? Number(process.env.BRICKLINK_TIMEOUT_MS) : 10_000;
+  const res = await fetcher(`${url}${qs}`, { headers: { authorization: authHeader('GET', url, query), ...(turnKey ? { 'x-bl-turn-key': turnKey } : {}) }, signal: AbortSignal.timeout(timeout) });
   const body = await res.json().catch(() => null) as { meta?: { code?: number; description?: string; message?: string }; data?: T } | null;
   if (!res.ok || body?.meta?.code !== 200 || body.data === undefined) throw new Error(`BrickLink ${body?.meta?.code ?? res.status}: ${body?.meta?.description ?? body?.meta?.message ?? 'request failed'}`);
   return body.data;

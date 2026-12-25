@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // noUncheckedIndexedAccess를 끈 까닭: shipping-parse.ts는 모사 서버에서 그대로 옮긴(시험이 딸린) 파일이라 배열 인덱스 검사를 새로 달지 않았다
+  "compilerOptions": { "noEmit": true, "lib": ["ES2022"], "types": ["@cloudflare/workers-types"], "noUncheckedIndexedAccess": false },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules"]
+}
