@@ -7,7 +7,8 @@ Node 방식(`pnpm dev`, 테스트, E2E, 지금 운영)은 그대로 돌고, Work
 |---|---|
 | `apps/api/src/app.ts` | Hono 앱 (두 플랫폼 공통). 화면 데이터 읽기는 `loaders-map.ts`의 정적 목록 |
 | `apps/api/src/server.ts` | Node 진입점 (`serve`, 직접 실행 확인). 테스트도 이 파일의 default를 써요 |
-| `apps/api/src/worker.ts` | Workers 진입점. `JOBS_QUEUE` 바인딩이 있으면 작업 깨우기를 Queue로 꽂아요 |
+| `apps/api/src/worker.ts` | Workers 진입점. `BUCKET`(R2)이 있으면 파일 저장소를 R2로, `JOBS_QUEUE`가 있으면 작업 깨우기를 Queue로 꽂아요. `scheduled`(Cron)는 끝나지 않은 업로드를 치워요 |
+| `apps/api/wrangler.jsonc` | **API Worker `lefa-api`의 설정**: Hyperdrive `HYPERDRIVE`(로컬은 `localConnectionString`, id는 6단계에서 TBD) · R2 `BUCKET`(버킷 `lefa-files`) · Queue producer `JOBS_QUEUE`(`lefa-jobs`, 메시지 `{ jobId }`) · `workers_dev=false`, 라우트 없음 · Cron `17 * * * *` |
 | `apps/api/wrangler.check.jsonc` | 번들 확인용 설정이에요(운영 설정이 아니에요). `pnpm --filter @lefa/api size:cloudflare` |
 
 새 loader를 추가하면 `pnpm --filter @lefa/api loaders:map`을 돌려요. 안 돌리면 `test/loaders-map.test.ts`가 실패해요.
@@ -47,3 +48,29 @@ Workers에서는 `cf-connecting-ip`만 믿어요(`lib/client-ip.ts`). Node는 �
 - `pnpm --filter @lefa/api workers:report` — 번들이 아직 `node:fs` · `node:stream`을 가져오는 파일(저장소 이음새가 끝나야 없어지는 것)을 나열해요.
 - `test/workers-bundle.test.ts` — `child_process` · `os` · `net` · `dns` · `http(s)` · sharp · nodemailer · Ajv 컴파일러 · yauzl이 번들에 들어오면 실패해요.
 - 실제 workerd에서 도는 것은 `wrangler dev --config wrangler.check.jsonc --local`(Hyperdrive `localConnectionString`)로 확인해요.
+
+## 로컬에서 웹 + API를 같이 돌려 확인하기 (계정 필요 없음)
+`node scripts/cf-local-check.mjs` — 임시 DB(`lefa_test_cfapi`, 주인 DB 이름은 거절)에 마이그레이션하고, `wrangler dev` 두 개(API 3950 · 웹 3150)를 띄워 가입 · 로그인 · 작품 · 사진 · 큰 업로드 · 내려받기 · 지우기 · 데이터 내려받기 요청(jobs 표 + Queue) · 정리 Cron · 접속자 IP를 HTTP로 확인하고 끝에 내려요.
+웹 Worker의 `API_ORIGIN`을 막힌 포트로 두므로 통과하면 서비스 바인딩으로 돈 거예요. Queue 소비자는 점검 전용 probe(`scripts/cf-local/queue-probe`)가 받아 로그에 남겨요 — 운영 소비자는 워커 컨테이너(5단계)예요.
+직접 띄우려면: API는 `cd apps/api && CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://lefa_owner:local@127.0.0.1:54329/<임시 DB> pnpm exec wrangler dev --local --persist-to <폴더>`, 웹은 `apps/web/README-cloudflare.md`.
+
+## 웹 Worker → API Worker (서비스 바인딩)
+웹 Worker(`apps/web/wrangler.jsonc`)의 `services: [{ binding: "API", service: "lefa-api" }]`. `/api` · `/files` · `/robots.txt` 같은 넘기기와 화면(SSR) 로더가 모두 이 바인딩으로 API를 불러요(바인딩이 없으면 `API_ORIGIN`으로 fetch — Node API). API Worker는 공개 주소가 없어요.
+- **접속자 IP**: 웹 진입점이 `cf-connecting-ip`에서 한 값을 정해 `x-forwarded-for`와 `cf-connecting-ip`에 같이 넣어 넘기고, 요청에 적혀 온 `x-forwarded-for` · `x-real-ip` · `forwarded` · `true-client-ip` · `cf-connecting-ip`는 버려요. API는 Workers에서 `cf-connecting-ip`만 믿으므로(`lib/client-ip.ts`) 그 머리를 쓸 수 있는 것은 웹 Worker뿐이어야 해요 — 그래서 API에 공개 주소를 만들면 안 돼요. (로컬 `wrangler dev`는 엣지가 없어 클라이언트가 보낸 `cf-connecting-ip`가 그대로 통해요 — 로컬만.)
+
+## 큰 업로드 (조각) — 20MB를 넘을 수 있는 웹 업로드
+Workers는 요청 본문(Pro 100MB)과 메모리(128MB) 한도가 있어서 한 요청으로 받지 않아요. 서명 URL은 쓰지 않아요 — 로그인한 API Worker가 R2 **바인딩** multipart로 조각을 받아요. 같은 코드가 Node에서는 로컬 디스크로 돌아요(`Storage.multipart`: local · s3 · r2 모두 구현, 같은 계약 시험).
+
+| 단계 | 요청 (모두 로그인 + `x-lefa-rpc: 1`) | 서버가 하는 일 |
+|---|---|---|
+| 열기 | `POST /api/uploads { name, type, size, purpose?, importId? }` | 확장자로 종류를 정하고 크기 상한을 봐요. **키는 서버가** (`uploads/<사용자>/<id>/file`) 정하고 R2 multipart를 열어요. 상태는 `uploads/<사용자>/<id>/state.json` 한 객체 — **DB 마이그레이션 없음 · 서명 토큰 없음** (사용자 id가 경로에 있어 남의 업로드는 찾을 수도 없어요). 한 사람이 시간당 열 수 있는 횟수 제한 |
+| 조각 | `PUT /api/uploads/:id/parts/:n` (본문 그대로, Content-Length 필수) | 길이가 서버가 정한 값과 정확히 같아야 해요 (마지막 빼고 `partBytes`, 마지막은 남는 만큼 — R2 규칙). 본문 스트림을 그대로 `uploadPart`에 넘겨 메모리를 쓰지 않아요 |
+| 끝내기 | `POST /api/uploads/:id/complete { parts }` | 조각 목록 확인 → 이어 붙이기 → **크기가 처음 말한 값과 같은지, 앞 바이트가 확장자와 맞는지(ZIP·`.io` = `PK\x03\x04`, PDF, MP4/MOV, WebM)** 다시 봐요. 안 맞으면 객체를 남기지 않아요 |
+| 쓰기 | 액션 요청의 FormData 값 `lefa-upload:<id>` | 서버가 **내 끝난 업로드**일 때만 `File`처럼 바꿔 끼워요(`StoredFile` — 읽을 때 저장소에서 가져와요). 액션 코드는 그대로예요. 액션이 끝나면 그 업로드는 지워요 |
+| 가져오기 압축 | `purpose: "import-archive"` | 파일이 곧장 `imports/<작업>/archive-<8자>.zip`으로 가고(복사 없음) 끝낼 때 `import_jobs.stats.archives`에 올라가요 (`routes/import-archive.ts`의 한 요청 방식도 그대로 있어요) |
+
+브라우저(`apps/web/src/lib/big-upload.ts`)는 액션을 부를 때(`lib/api` `call`, `lib/media/upload` `rpcUpload`) 파일 크기의 합이 `inlineTotalBytes`를 넘으면 큰 것부터 조각으로 올리고 요청에는 참조만 실어요. 가져오기 압축은 `Bits.tsx`의 `uploadArchive`가 같은 기준으로 골라요.
+설정은 **`apps/api/src/lib/big-upload-config.ts`**(조각 크기 8MiB · 인라인 합계 20MB · 종류별 상한 · 정리 나이 등, 모두 TBD 표시) 한 곳이에요. 상한은 각 경로의 기존 한도(모델 64MB · 동영상 100MB · PDF 50MB · 음원 25MB · 사진 20MB · 압축 4GB)와 같아요(`test/big-upload.int.test.ts`가 맞춰 봐요).
+- **끝나지 않은 업로드 정리**: `lib/big-upload.ts`의 `sweepUploads` — `staleMs`(24시간, `UPLOADS_STALE_MS`로 줄일 수 있어요)보다 오래된 `state.json`의 폴더(열려 있던 조각 올리기는 먼저 버려요)와 로컬 디스크의 임시 조각 폴더를 지워요. API Worker의 Cron(`scheduled`)과 Node 워커의 5분 정리(`apps/worker/src/sweep.ts`)가 불러요. R2는 끝내지 않은 조각 올리기를 7일 뒤 스스로 지우므로, 6단계에서 버킷 규칙 `uploads/` 1일 만료를 더하면 이중으로 안전해요(`wrangler r2 bucket lifecycle add lefa-files --name uploads-1d --prefix uploads/ --expire-days 1`).
+- **한계 (TBD)**: 받은 파일을 메모리에 올려 검사하는 액션(사진 · 동영상 · 모델 · PDF)은 파일 하나 최대 100MB라 Workers 128MB 안에서 돌지 확인이 필요해요 — 로컬 workerd는 메모리 한도를 강제하지 않아 점검 스크립트로는 못 재요. Media Lab "계정에 보관"(`saveOutput`, 파일 200MB까지)은 100MB 위를 조각으로 열지 않아요.
+- **Litor 업로드 3경로**(`/api/litor/v1`의 revisions · media · instructions)는 이번에 하지 않았어요(Litor 배포 때 따로).

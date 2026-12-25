@@ -235,4 +235,75 @@ describe.skipIf(!url)('big uploads over HTTP (local disk storage)', () => {
     expect(readdirSync(join(root, '.multipart')).filter((d) => d !== '')).not.toContain(open.body.id);
     expect(await storage.list('uploads/')).toEqual([]);
   });
+
+  // 웹 클라이언트(apps/web/src/lib/big-upload.ts)를 진짜 서버(Hono 앱)에 그대로 붙여 본다: fetch만 앱으로 돌려 보낸다 (브라우저가 하는 Content-Length도 붙인다)
+  describe('web client helper against the real server', () => {
+    let client: typeof import('../../web/src/lib/big-upload'); let realFetch: typeof fetch; let as: Who;
+    beforeAll(async () => {
+      client = await import('../../web/src/lib/big-upload'); realFetch = globalThis.fetch; as = who.a;
+    });
+    const stub = () => {
+      globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+        const headers = new Headers(init.headers); headers.set('cookie', `lefa_session=${as.cookie}`); headers.set('user-agent', UA);
+        if (init.body instanceof Blob) headers.set('content-length', String(init.body.size));
+        return app.request(`http://lefa.local${String(input)}`, { ...init, headers });
+      }) as typeof fetch;
+    };
+    const restore = () => { globalThis.fetch = realFetch; };
+
+    it('uploadBig sends the parts in order and reports progress; the action then reads the file', async () => {
+      stub();
+      try {
+        const bytes = ldr(BIG_UPLOAD.partBytes + 5000); const seen: number[] = [];
+        const { id } = await client.uploadBig(new File([new Uint8Array(bytes)], 'client.ldr'), { onBytes: (n) => seen.push(n) });
+        expect(seen).toEqual([BIG_UPLOAD.partBytes, bytes.length]);
+        const p = await newProject(who.a, 'Client');
+        expect(await rpc('studio', 'uploadModel', [p.id, undefined], who.a, { model: uploadRef(id) })).toMatchObject({ ok: true });
+        const [rv] = await db.select().from(t.revisions).where(o.eq(t.revisions.projectId, p.id));
+        expect(sha(readFileSync(join(root, rv!.sourceFileKey)))).toBe(sha(bytes));
+      } finally { restore(); }
+    });
+
+    it('uploadBig throws the server’s words and leaves nothing behind when the server refuses the end', async () => {
+      stub();
+      try {
+        await expect(client.uploadBig(new File([new Uint8Array(Buffer.from('not a zip'))], 'bad.io'))).rejects.toThrow('doesn’t look like');
+        await expect(client.uploadBig(new File([new Uint8Array(10)], 'virus.exe'))).rejects.toThrow('can’t be uploaded');
+        expect(await storage.list('uploads/')).toEqual([]);
+      } finally { restore(); }
+    });
+
+    it('externalizeBigFiles keeps small forms as they are and swaps the biggest files for references until the request is small', async () => {
+      stub();
+      try {
+        const small = new FormData(); small.append('model', new File([new Uint8Array(1000)], 'a.ldr'));
+        const out0 = await client.externalizeBigFiles(['x', small]);
+        expect(out0.args[1]).toBe(small); expect(out0.uploaded).toBe(0); // 그대로
+        // 12MB × 3 = 36MB > 20MB: 큰 것부터 참조로 (둘을 바꾸면 12MB가 남아 한도 안)
+        const mk = (n: string) => new File([new Uint8Array(12 * MiB).fill(7)], n, { type: 'image/jpeg' });
+        const f = new FormData(); f.append('photos', mk('1.jpg')); f.append('photos', mk('2.jpg')); f.append('photos', mk('3.jpg')); f.set('cover', 'on');
+        const sent: number[] = [];
+        const out = await client.externalizeBigFiles([f], (n) => sent.push(n));
+        const next = out.args[0] as FormData;
+        const vals = next.getAll('photos');
+        expect(vals.filter((v) => typeof v === 'string' && /^lefa-upload:[0-9a-f]{32}$/.test(v))).toHaveLength(2);
+        expect(vals.filter((v) => v instanceof File)).toHaveLength(1);
+        expect(next.get('cover')).toBe('on'); expect(out.uploaded).toBe(24 * MiB); expect(sent.at(-1)).toBe(24 * MiB);
+        // 그 폼을 액션에 보내면 서버가 참조를 파일로 바꿔 사진 세 장을 받는다
+        const p = await newProject(who.a, 'Photos');
+        const png = readFileSync(join(FIXTURES, 'still-4x5.png')); void png;
+        const body = new FormData(); body.set('__args', wire.encode([p.id, { __form: 0 }])); for (const [k, v] of next) body.append(`__0:${k}`, v);
+        const res = wire.decode<{ data?: any }>(await (await web('/api/rpc/studio/addProjectPhotos', who.a, { method: 'POST', body, headers: RPC })).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
+        // 12MB의 같은 바이트는 JPEG가 아니라서 사진으로는 받지 않는다 — 요점은 참조가 파일로 바뀌어 액션까지 닿는다는 것 (이미지 검사가 파일 내용을 읽었다)
+        expect(res.data.error).toContain('isn’t a JPEG, PNG, WebP or GIF image');
+        expect(res.data.error.match(/\.jpg/g)).toHaveLength(3);
+        // 쓴 업로드는 지워진다
+        await new Promise((r2) => setTimeout(r2, 50));
+        expect((await storage.list('uploads/')).filter((x) => x.key.includes(who.a.id))).toEqual([]);
+        // 한도를 넘는 파일 · 모르는 종류는 건드리지 않는다 (액션이 자기 말로 거절한다)
+        const odd = new FormData(); odd.append('file', new File([new Uint8Array(30 * MiB)], 'big.exe')); odd.append('doc', new File([new Uint8Array(30 * MiB)], 'big.csv'));
+        const out2 = await client.externalizeBigFiles([odd]); expect(out2.args[0]).toBe(odd);
+      } finally { restore(); }
+    });
+  });
 });

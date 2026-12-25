@@ -8,10 +8,11 @@
 ```sh
 # 1) API를 평소처럼 띄워요 (예: 3120)
 DATABASE_URL=… API_PORT=3120 pnpm --filter @lefa/api exec tsx src/server.ts
+# (API Worker를 쓰려면 docs/cloudflare-api-workers.md — 웹 Worker는 서비스 바인딩 API(lefa-api)가 있으면 그것으로 부르고, 위처럼 Node API로만 돌려 볼 때는 아래 --var API_ORIGIN_ONLY:1을 더해요)
 # 2) Workers 빌드 → build-cf/ (Node 빌드의 build/와 섞이지 않아요)
 cd apps/web && pnpm build:cloudflare
 # 3) 로컬 workerd로 실행 (웹 3940). API 주소는 --var로 넘겨요 (기본값은 wrangler.jsonc의 http://127.0.0.1:3100)
-WRANGLER_SEND_METRICS=false pnpm dev:cloudflare --port 3940 --var API_ORIGIN:http://127.0.0.1:3120
+WRANGLER_SEND_METRICS=false pnpm dev:cloudflare --port 3940 --var API_ORIGIN:http://127.0.0.1:3120 --var API_ORIGIN_ONLY:1
 # 번들 크기 (올리지 않아요)
 pnpm size:cloudflare
 ```
@@ -33,8 +34,9 @@ pnpm size:cloudflare
 
 - **보안 헤더**: 화면(SSR)과 API 넘기기 응답은 Worker가, 정적 파일은 빌드가 만든 `build-cf/client/_headers`가 붙여요. 값은 둘 다 `security-headers.mjs` 하나에서 와요(Workers의 `_headers`는 Worker가 만든 응답에는 적용되지 않아서 둘로 나뉘어요).
 - **오래 캐시**: `/assets/*`는 `public, max-age=31536000, immutable` (`_headers`).
-- **클라이언트 IP**: Node는 "루프백일 때만 `cf-connecting-ip`, 아니면 소켓 주소"예요. Workers에는 소켓과 앞단 프록시가 없고 Cloudflare 엣지가 `cf-connecting-ip`를 항상 덮어써요. 그래서 이 값만 믿고(없거나 IP가 아니면 `unknown`) 요청에 적혀 온 `x-forwarded-for` · `x-real-ip` · `forwarded` · `true-client-ip`는 버려요. 로컬 `wrangler dev`에는 엣지가 없어서 클라이언트가 보낸 `cf-connecting-ip`가 그대로 통해요(로컬에서만).
-- **/api · /files · /robots.txt · /sitemap.xml · /out · /og · /i**: 로컬 `wrangler dev`에서는 Worker가 `API_ORIGIN`으로 fetch해 넘겨요(server.mjs와 같은 메서드 규칙). **운영(6단계)**에서는 이 경로를 Worker가 받지 않고 엣지 라우팅(도메인 경로 규칙 · API Worker)으로 API에 바로 보낼 계획이에요. Worker의 넘기기는 라우팅이 정해지기 전의 대체 경로예요.
+- **클라이언트 IP** (API로 넘길 때): `cf-connecting-ip`에서 정한 값 하나를 `x-forwarded-for`와 `cf-connecting-ip` 두 머리에 넣고 요청에 적혀 온 IP 머리는 모두 버려요 (API Worker는 `cf-connecting-ip`만 믿어요). Node는 "루프백일 때만 `cf-connecting-ip`, 아니면 소켓 주소"예요. Workers에는 소켓과 앞단 프록시가 없고 Cloudflare 엣지가 `cf-connecting-ip`를 항상 덮어써요. 그래서 이 값만 믿고(없거나 IP가 아니면 `unknown`) 요청에 적혀 온 `x-forwarded-for` · `x-real-ip` · `forwarded` · `true-client-ip`는 버려요. 로컬 `wrangler dev`에는 엣지가 없어서 클라이언트가 보낸 `cf-connecting-ip`가 그대로 통해요(로컬에서만).
+- **API 부르기**: `wrangler.jsonc`의 서비스 바인딩 `API`(→ Worker `lefa-api`, `apps/api/wrangler.jsonc`)가 있으면 화면(SSR) 로더와 아래 넘기기가 모두 그 바인딩으로 가요(API Worker는 공개 주소가 없어요). `API_ORIGIN_ONLY=1`이면 바인딩을 쓰지 않고 `API_ORIGIN`으로만 fetch해요 (Node API로 돌려 볼 때). 점검: `node scripts/cf-local-check.mjs`
+- **/api · /files · /robots.txt · /sitemap.xml · /out · /og · /i**: Worker가 API로 넘겨요 (바인딩이 없으면 `API_ORIGIN`으로 fetch)(server.mjs와 같은 메서드 규칙). **운영(6단계)**에서는 이 경로를 Worker가 받지 않고 엣지 라우팅(도메인 경로 규칙 · API Worker)으로 API에 바로 보낼 계획이에요. Worker의 넘기기는 라우팅이 정해지기 전의 대체 경로예요.
 - **정적 파일**: `build-cf/client`를 Workers assets가 Worker보다 먼저 답해요. `public/`의 파일도 거기 들어가요.
 
 ## 알아 둘 것
