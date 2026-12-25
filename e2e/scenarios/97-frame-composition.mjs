@@ -33,7 +33,7 @@ export default {
     const box = (s) => { const [x, y, w, h] = s.split(',').map(Number); return { x, y, w, h }; };
     const overlap = (a, c) => Math.max(0, Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x)) * Math.max(0, Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y));
 
-    /** 새 프로젝트: E2E Car · Showcase(Cinematic Reveal) · 20 s → Quick Create, 모델을 다 불러올 때까지 */
+    /** 새 프로젝트: E2E Car · Showcase(Cinematic Reveal) → Quick Create, 모델을 다 불러올 때까지 */
     const create = async (aspect) => {
       await p.goto(`${base}/studio/media/new`);
       await toSource(h1(p));
@@ -67,7 +67,10 @@ export default {
     const checkProject = async (aspect) => {
       const made = await create(aspect);
       const last = Number(await p.locator('.lf-mq-transport__scrub').getAttribute('max'));
-      for (const [label, f] of [['start', 15], ['middle', Math.round(last / 2)], ['build-end', Math.floor(last * 0.65)], ['end', last]]) {
+      // Build의 마지막 프레임은 장면 경계로 찾는다 (장면 길이가 바뀌어도 그대로다)
+      let buildEnd = 0;
+      for (let hi = last; buildEnd < hi;) { const mid = Math.ceil((buildEnd + hi) / 2); if ((await frameAt(mid)).scene === 'Reveal') hi = mid - 1; else buildEnd = mid; }
+      for (const [label, f] of [['start', 15], ['middle', Math.round(last / 2)], ['build-end', buildEnd], ['end', last]]) {
         const { model, safe, texts, scene } = await frameAt(f);
         const fill = Math.max(model.w / safe.w, model.h / safe.h);
         const card = label === 'end' && texts.some((t) => t.text.startsWith('View on Lefa'));
