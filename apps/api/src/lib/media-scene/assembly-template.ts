@@ -8,7 +8,7 @@ import type { ModelInfo } from './evaluate';
 import { dofClose } from './lens';
 import { lightSweep } from './light-keys';
 import { createScene } from './ops';
-import { DEFAULT_CAMERA_OPTIONS, SCENE_LIMITS, minSceneFrames, secondsToFrames, type CameraPresetOptions, type MediaAspect, type Scene } from './schema';
+import { DEFAULT_CAMERA_OPTIONS, SCENE_LIMITS, type CameraShot, minSceneFrames, secondsToFrames, type CameraPresetOptions, type MediaAspect, type Scene } from './schema';
 
 export type TemplateLength = { mode: 'auto' | 'target'; seconds?: number; fullBuild?: boolean };
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -59,7 +59,7 @@ export function hookScene(o: { id: string; order: number; startFrame: number; fr
 
 export type RevealCfg = { fill: number; elevationFrom: number; turnDeg: number };
 /** Reveal: 물러나며 영웅 3/4로 (앞 조립의 마지막 구도가 같은 방위 · 높이에서 끝난다) */
-export function revealScene(o: { id: string; order: number; startFrame: number; frames: number; modelId: string; env: SceneEnv; reveal: RevealCfg; sweep: [number, number]; warmth: number; aperture: number }): Scene {
+export function revealScene(o: { /** 구도 계획 (카메라가 이 구도들을 잇는다 — 없으면 orbit) */ shots?: CameraShot[]; /** 렌즈 흐림을 쓰지 않는다 */ sharp?: boolean; id: string; order: number; startFrame: number; frames: number; modelId: string; env: SceneEnv; reveal: RevealCfg; sweep: [number, number]; warmth: number; aperture: number }): Scene {
   return createScene({ id: o.id, name: TPL_SCENE_NAMES.reveal, order: o.order, startFrame: o.startFrame, durationFrames: o.frames, kind: 'model', assetRefs: [o.modelId], mediaMotion: null, environment: o.env.environment,
-    cameraTrack: camOf(o.env.fov, 'orbit', { fill: o.reveal.fill, elevationDeg: o.reveal.elevationFrom, turnDeg: o.reveal.turnDeg, yawOffsetDeg: 0, easing: 'ease-out' }), lightKeys: sweepOf(o.frames, o.sweep, o.warmth), lens: dofClose('target', { aperture: o.aperture * 0.5 }) });
+    cameraTrack: camOf(o.env.fov, 'orbit', { fill: o.reveal.fill, elevationDeg: o.reveal.elevationFrom, turnDeg: o.reveal.turnDeg, yawOffsetDeg: 0, easing: 'ease-out', ...(o.shots?.length ? { shots: o.shots } : {}) }), lightKeys: sweepOf(o.frames, o.sweep, o.warmth), ...(o.sharp ? {} : { lens: dofClose('target', { aperture: o.aperture * 0.5 }) }) });
 }

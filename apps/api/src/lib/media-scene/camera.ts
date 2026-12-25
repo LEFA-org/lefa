@@ -247,6 +247,8 @@ export type CameraFraming = {
   arc?: 'scene';
   /** 구도 계획 (showcase-follow.ts): 쇼케이스 Build 장면이 지금 조립되는 부품을 따라간다 — evaluate cameraFraming이 계산해 둔 객체를 그대로 돌려준다 (장면의 options.shots가 없을 때만 쓴다) */
   shots?: CameraShot[] | null;
+  /** 구도 계획의 첫 구도만 이 자리 · 기준으로 맞춘다 (앞 장면의 끝 자세와 이어 붙이려고 — 조립 Reveal. evaluate modelFraming이 앞 장면의 자리를 읽어 준다). 나머지 구도는 region · reference */
+  start?: { region: Box | null; reference?: Box | null } | null;
 };
 /** floor: (Build Story) 그 키프레임의 방위에서 완성 모델이 자리 안에 드는 거리 — 턴테이블 거리가 이보다 가까우면(긴 모델이 옆으로 설 때) 이 거리에서 비율을 곱한다 */
 /** exact: (Build Story · Diorama) 턴테이블 거리 대신 floor × zoom을 그대로 거리로 쓴다 — 지금 만드는 부분에 바짝 다가갈 수 있게 */

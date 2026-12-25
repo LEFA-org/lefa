@@ -1339,6 +1339,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     tour: was0 ?? {}, ...(poi ? { spots: poi } : {}) };
   if (!poi) delete wasInput.spots;
   delete wasInput.length; // 옛 템플릿은 지금 길이(nowS)로 만든다 — 이번에 고른 목표 길이에 맞추면 옛 글자를 알아보지 못한다
+  // 조립 템플릿은 길이를 모델이 정해서 durationS가 아니라 length를 읽는다 — 그때의 목표 길이 · Full Build로 만들어야 그때의 글자(마지막 장면의 제목 · 만든 사람)를 알아본다.
+  // 못 알아보면 글자가 사람 것으로 남아 옛 시간에 붙은 채 새 장면(조립 중간)으로 간다. Manual은 지금 길이를 목표로
+  if (ASSEMBLY_ENGINES.includes(existing.templateSlug as MediaTemplateSlug) && existing.length) wasInput.length = existing.length.mode === 'manual' ? { mode: 'target', seconds: Math.round(nowS) } : { mode: existing.length.mode, ...(existing.length.seconds ? { seconds: existing.length.seconds } : {}), ...(existing.length.fullBuild ? { fullBuild: true } : {}) };
   // 조립의 옛 스타일 · 옛 속도도 그때 그대로 (새 값으로 만들면 장면 길이가 달라 옛 엔딩 글자를 템플릿 것으로 알아보지 못한다)
   delete wasInput.asmSpeed; delete wasInput.asmSpeedHold; delete wasInput.asmGroups; if (was === ASM_SLUG && wasGroups) wasInput.asmGroups = wasGroups;
   // Manual의 속도는 장면 안에만 걸려 장면 길이 · 글자의 때는 1×의 것이다
@@ -1348,7 +1351,10 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // Build Story의 옛 Variant도 그때 그대로 (Diorama의 Build 글자 줄이 Classic에는 없다 — 새 Variant로 만들면 옛 글자를 템플릿 것으로 알아보지 못한다)
   if (was === STORY_SLUG) { if (existing.direction?.motion?.variant) wasInput.variant = existing.direction.motion.variant; else delete wasInput.variant; }
   const versions = sourceTemplate(was) ? [was as MediaTemplateSlug | PastSlug, ...(PAST_VERSIONS[was] ?? [])] : [];
-  const before = versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wasInput, aspect: a }).snapshot, existing.aspect))));
+  // Manual 조립은 장면 길이를 사람이 손봤을 수 있어도 대개는 Auto에서 Manual 표시만 단 것이다 — Auto 길이로 만든 글자도 함께 알아본다
+  const wasInputs: TemplateBuildOptions[] = [wasInput];
+  if (ASSEMBLY_ENGINES.includes(existing.templateSlug as MediaTemplateSlug) && existing.length?.mode === 'manual') wasInputs.push({ ...wasInput, length: { mode: 'auto', ...(existing.length.fullBuild ? { fullBuild: true } : {}) } });
+  const before = wasInputs.flatMap((wi) => versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wi).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wi, aspect: a }).snapshot, existing.aspect)))));
   const texts = swapTemplateTexts(existing, before, built.snapshot);
   texts.tracks = keepEndingLine(texts.tracks, built.snapshot);
   texts.tracks = retimeShownEnding(texts.tracks, existing, built.snapshot);

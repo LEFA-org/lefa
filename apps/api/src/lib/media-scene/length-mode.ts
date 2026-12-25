@@ -75,10 +75,11 @@ export function setFullBuild(s: ProjectSnapshot, on: boolean, o: LengthContext =
   if (!!cur.fullBuild === on) return { ok: true, snapshot: s };
   const next: ProjectLength = { ...cur, fullBuild: on };
   if (!on) delete next.fullBuild;
-  // Manual이거나 자기 Auto 산식이 없는 템플릿이면 장면은 건드리지 않고 표시만, 산식이 있는 템플릿은 같은 길이 설정으로 다시 적용 (템플릿이 읽는다)
+  // Manual이거나 자기 Auto 산식이 없는 템플릿이면 장면은 건드리지 않고 표시만, 산식이 있는 템플릿은 같은 길이 설정으로 다시 적용 (템플릿이 읽는다).
+  // 지금 스냅샷(s)은 그대로 넘긴다 — 장면은 옛 Full Build로 만들어졌고, 옛 글자(마지막 장면의 제목)는 그것으로 알아봐야 새 마지막 장면으로 간다
   const slug = s.templateSlug;
   if (cur.mode === 'manual' || !slug || !AUTO_FORMULA_TEMPLATES.includes(slug)) return { ok: true, snapshot: { ...s, length: next } };
-  return applyLengthChoice({ ...s, length: next }, cur.mode === 'target' && cur.seconds ? { mode: 'target', seconds: cur.seconds } : { mode: 'auto' }, { ...o, fullBuild: on });
+  return applyLengthChoice(s, cur.mode === 'target' && cur.seconds ? { mode: 'target', seconds: cur.seconds } : { mode: 'auto' }, { ...o, fullBuild: on });
 }
 
 export { LENGTH_CONFIG, lengthSeconds, secondsToFrames };
