@@ -1,8 +1,6 @@
-// Lefa API — 웹(React Router)이 화면 데이터를 읽고(/api/load) 액션을 부르는(/api/rpc) 곳 + 파일 · Litor API
+// Lefa API 앱 (Hono) — 웹(React Router)이 화면 데이터를 읽고(/api/load) 액션을 부르는(/api/rpc) 곳 + 파일 · Litor API.
+// 어디서 돌지는 모른다: Node 진입점은 server.ts, Workers 진입점은 worker.ts. 플랫폼마다 다른 것은 lib/db · outbox · links · background · client-ip 같은 경계 파일 안에 있다
 import './lib/env';
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { serve } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
@@ -11,8 +9,9 @@ import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { photoModeOn } from './lib/photo-mode';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
-import { assertEnv, lefaEnv, redact } from './lib/env';
-import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from './wire';
+import { redact } from './lib/env';
+import { LOADERS } from './loaders-map';
+import { decode, encode, RPC_HEADER, type Envelope } from './wire';
 import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
 import * as files from './routes/files';
 import * as importArchive from './routes/import-archive';
@@ -121,10 +120,10 @@ async function settle(c: Context, run: () => Promise<unknown>) {
 }
 
 // ── 화면 데이터: GET /api/load/:name?__p=<경로 변수 JSON>&__path=<주소 경로>&<주소 검색어>
-const LOADERS_DIR = fileURLToPath(new URL('./loaders/', import.meta.url));
 app.get('/api/load/:name', async (c) => {
   const name = c.req.param('name');
-  if (!/^[a-z0-9-]+$/.test(name) || !existsSync(`${LOADERS_DIR}${name}.ts`)) return reply(c, { notFound: true }, 404);
+  const loader = /^[a-z0-9-]+$/.test(name) && Object.hasOwn(LOADERS, name) ? LOADERS[name] : undefined; // 정적 목록 (loaders-map.ts — 번들러가 알 수 있게)
+  if (!loader) return reply(c, { notFound: true }, 404);
   if (/^(tools|studio)-media/.test(name) && !mediaLabOn()) return reply(c, { notFound: true }, 404); // MEDIA_LAB=0: Media 화면은 모두 없는 주소
   const q = new URL(c.req.url).searchParams;
   let params: Record<string, string>;
@@ -137,7 +136,7 @@ app.get('/api/load/:name', async (c) => {
   q.delete('__p'); q.delete('__path');
   url.search = q.toString();
   const sp: Record<string, string | undefined> = Object.fromEntries(q);
-  const mod = (await import(`./loaders/${name}.ts`)) as { load: LoadFn };
+  const mod = await loader();
   return settle(c, () => mod.load({ params, sp, url }));
 });
 
@@ -240,9 +239,3 @@ app.onError((e, c) => {
 });
 
 export default app;
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.API_PORT ?? 3100);
-  assertEnv('api'); // 배포 환경에서 빠진 설정이 있으면 뜨지 않는다 (lib/env)
-  serve({ fetch: app.fetch, port, hostname: process.env.API_HOST ?? '127.0.0.1' }, () => console.log(`[api] ${lefaEnv()} · http://127.0.0.1:${port}`));
-}

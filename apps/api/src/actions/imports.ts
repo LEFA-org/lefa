@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, importGroups, importItems, importJobs, projectMedia, projects } from '@lefa/db';
-import { enqueue } from '@lefa/pipeline';
+import { enqueue } from '@lefa/pipeline/enqueue';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';

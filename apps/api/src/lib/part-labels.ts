@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { parsePackageFile } from '@lefa/model-package';
 import { db } from './db';
+import { singleFlight } from './shared-state';
 import { storagePath } from './storage';
 
 export type PartLabel = { name: string; designation: string; color: string; rgb: string; instance: number; of: number };
 type Index = { byId: Map<string, PartLabel>; steps: number };
 
-const cache = new Map<string, Promise<Index | null>>();
+const cache = new Map<string, Index | null>(); // 값만 둔다 (Promise는 요청 사이에 나누지 않는다 — Workers)
+const flight = singleFlight<Index | null>('part-labels');
 
 async function build(revisionId: string): Promise<Index | null> {
   const [rv] = await db.execute(sql`select package_key from revisions where id = ${revisionId} and status = 'ready'`) as unknown as { package_key: string | null }[];
@@ -30,12 +32,13 @@ async function build(revisionId: string): Promise<Index | null> {
 }
 
 function index(revisionId: string): Promise<Index | null> {
-  if (!cache.has(revisionId)) {
-    const p = build(revisionId).catch(() => null);
-    cache.set(revisionId, p);
+  if (cache.has(revisionId)) return Promise.resolve(cache.get(revisionId)!);
+  return flight(revisionId, async () => {
+    const value = await build(revisionId).catch(() => null);
+    cache.set(revisionId, value);
     if (cache.size > 64) cache.delete(cache.keys().next().value!);
-  }
-  return cache.get(revisionId)!;
+    return value;
+  });
 }
 
 /** 버전별 부품 id → 이름표 */

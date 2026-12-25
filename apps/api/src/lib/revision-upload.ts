@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, max, sql } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
-import { enqueue } from '@lefa/pipeline';
+import { enqueue } from '@lefa/pipeline/enqueue';
 import { sourceStepCount } from './media-scene/source-steps';
 import { db } from './db';
 import { LIMITS, MAX_PENDING_CONVERSIONS, MAX_QUEUED_CONVERSIONS, rateLimited, SLOW_DOWN } from './limits';

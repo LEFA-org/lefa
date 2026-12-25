@@ -2,6 +2,7 @@
 // 쓰는 것은 시세와 색 목록, 판매자 목록 — 판매자를 고르거나 다른 상점에 주문하는 API는 없다. 상점 선택 · 주문은 운영자가 BrickLink에서 한다
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createHmac, randomBytes } from 'node:crypto';
+import { sharedState } from './shared-state';
 import { DETAIL_LOOKUP } from './parts/estimate-lookup-config';
 import { nextUtcMidnight, type QuoteDetail } from './parts/quote-detail';
 
@@ -19,7 +20,8 @@ export const bricklinkConfigured = () => !!(process.env.BRICKLINK_CONSUMER_KEY &
 // 프록시는 BrickLink 페이지를 대신 질러서 익명 할당량(429 잠금)에 걸린다 — 부탁 사이에 숨을 쉰다. 공식 API는 여유 있는 한도라 안 쉰다
 const OFFICIAL_URL = 'https://api.bricklink.com/api/store/v1';
 const PACE_MS = BASE === OFFICIAL_URL ? 0 : Number(process.env.BRICKLINK_PACE_MS ?? 750);
-let pacedTail: Promise<void> = Promise.resolve();
+// 줄 서서 쉬는 사슬은 요청 사이에 나누지 않는다 (Workers: 요청 안에서만 — lib/shared-state). 프록시를 쓸 때만 켜진다
+const pacing = sharedState('bricklink:pace', () => ({ tail: Promise.resolve() as Promise<void> }));
 
 // RFC 3986 인코딩 (encodeURIComponent가 남기는 !'()*도 바꾼다)
 const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -65,8 +67,9 @@ async function blGetAt<T>(base: string, path: string, query: Record<string, stri
   const url = `${base}${path}`;
   const qs = Object.keys(query).length ? `?${new URLSearchParams(query)}` : '';
   if (base === BASE && PACE_MS) {
-    const myTurn = pacedTail.then(() => sleep(PACE_MS));
-    pacedTail = myTurn.catch(() => {});
+    const p = pacing();
+    const myTurn = p.tail.then(() => sleep(PACE_MS));
+    p.tail = myTurn.catch(() => {});
     await myTurn;
   }
   const res = await fetcher(`${url}${qs}`, { headers: { authorization: authHeader('GET', url, query) }, signal: AbortSignal.timeout(10_000) });

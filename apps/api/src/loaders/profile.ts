@@ -10,7 +10,7 @@ import { profileByHandle } from '@api/lib/queries/creators';
 import { postsByAuthor } from '@api/lib/queries/posts';
 import { categories, galleryProjects, latestCover, projectCardsByIds } from '@api/lib/queries/projects';
 import { projectPublic, studioWork } from '@api/lib/visibility';
-import { notFound } from '@api/request';
+import { notFound, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
 // /u/:handle 과 /@handle (:at) 둘 다 여기로. ~id 는 profileByHandle이 받는다
@@ -21,7 +21,7 @@ export async function load({ params, sp }: LoadArgs) {
   const p = await profileByHandle(vid, handle);
   // 나를 차단한 사람의 프로필은 없는 것처럼, 내가 차단한 사람은 머리만 보이고 작품 · 글은 숨긴다 (02-06)
   if (!p || p.blocksMe) notFound();
-  void recordPageView('profile_view', { kind: 'profile', id: p.id }, p.id, vid, sp); // Analytics (S3): 기다리지 않는다
+  runInBackground(recordPageView('profile_view', { kind: 'profile', id: p.id }, p.id, vid, sp)); // Analytics (S3): 기다리지 않는다 (Workers: 응답 뒤 waitUntil)
   if (p.blockedByMe) return { p, tab: 'projects' as const, projects: null, posts: null, featured: [], banner: p.cover, cats: null, viewerId: vid, collections: [], blocked: true, draftCount: null };
   const tab = sp.tab === 'posts' ? 'posts' as const : 'projects' as const;
   const sort = (['recommended', 'popular'] as const).find((s) => s === sp.sort) ?? 'recent';
