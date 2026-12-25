@@ -1,5 +1,5 @@
 // Studio 전체의 남은 영어 점검 (한국어 · 일본어 쿠키로 띄워 본다): 대시보드 · 작품 · 게시물 · 피드백 · 설명서 신고 · 통계 · 포트폴리오 · 새 작품 · 새 게시물 · 가져오기 ·
-// 작품 편집기의 다섯 탭과 둘러보기 · Studio 둘러보기(환영 → 메뉴 단계 → 마무리). 화면에 보이는 글과 aria-label · placeholder · title · alt에서
+// 작품 편집기의 탭과 둘러보기 · Studio 튜토리얼(단계 카드 여섯 장). 화면에 보이는 글과 aria-label · placeholder · title · alt에서
 // 그 언어 글자가 하나도 없는 영어 문구를 뽑는다 (데이터 · 고유명사 · 기술 표기는 뺀다)
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ const KEEP = /E2E|LEFA|Lefa|BrickLink|Rebrickable|LDraw|Litor|Instagram|Flickr|G
 // (태그 제안 · LDraw 색 이름은 데이터라 그대로 둔다 — 번역은 따로 정할 일)
 
 export default {
-  name: 'Studio shows Korean and Japanese everywhere — the pages, the editor, both tours — and no English is left behind',
+  name: 'Studio shows Korean and Japanese everywhere — the pages, the editor, the work tour and the Studio tutorial — and no English is left behind',
   tags: ['studio', 'i18n'],
   async run({ p, base, expect }) {
     const host = new URL(base).hostname; const left = [];
@@ -54,18 +54,17 @@ export default {
       await p.getByRole('button', { name: /Tour this page|이 화면 둘러보기|このページ|画面/ }).click();
       await p.locator('.lf-spot__card').waitFor({ timeout: 8000 });
       for (let i = 0; i < 8; i++) { await dump(p, lang, `work editor tour ${i + 1}`); const next = p.locator('.lf-spot__card [data-tour-next]'); const last = await next.innerText(); await next.click(); if (!(await p.locator('.lf-spot__card').count())) break; if (i === 7 || !last) break; }
-      // 게시물 올리기 · 가져오기 도우미 같은 곳은 위 페이지가 이미 덮는다 — Studio 둘러보기: 환영 → 메뉴 단계 → 마무리
+      // 게시물 올리기 · 가져오기 도우미 같은 곳은 위 페이지가 이미 덮는다 — Studio 튜토리얼(#307): 환영 · 마무리 창 없이 단계 카드 여섯 장.
+      // "Replay tutorial"은 처음부터 열고, 카드의 "Next"(건너뛰기)로 단계를 차례로 넘기며 카드마다 글을 점검한다 (마지막에서 누르면 끝난다)
       await go(p, '/studio');
-      await p.locator('.lf-studio__foot button.lf-studio__footlink').last().click();
-      await p.locator('[role=dialog]').first().waitFor({ timeout: 8000 }); await dump(p, lang, 'studio tour · welcome');
-      await p.locator('[role=dialog] button').last().click(); // 시작
-      await p.locator('.lf-spot__card').waitFor({ timeout: 8000 });
-      for (let i = 0; i < 14; i++) {
-        if (!(await p.locator('.lf-spot__card').count())) break;
-        await dump(p, lang, `studio tour · step ${i + 1}`); await p.locator('.lf-spot__card [data-tour-next]').click(); await p.waitForTimeout(250);
+      await p.locator('.lf-studio__foot').getByRole('button', { name: /Replay tutorial|튜토리얼 다시 보기|チュートリアル/ }).click();
+      const card = p.locator('.lf-spot__card[role=dialog]');
+      await card.waitFor({ timeout: 8000 });
+      for (let i = 0; i < 6; i++) {
+        await dump(p, lang, `studio tutorial · step ${i + 1}`); await card.locator('[data-tour-next]').click(); await p.waitForTimeout(250);
+        if (!(await card.count())) { expect(i === 5, `the Studio tutorial ended after ${i + 1} of 6 steps`); break; }
       }
-      await p.locator('[role=dialog]').first().waitFor({ timeout: 8000 }); await dump(p, lang, 'studio tour · finish');
-      await p.keyboard.press('Escape');
+      expect((await card.count()) === 0, 'the Studio tutorial has more than 6 steps');
       // 작품 만들기 메뉴
       await p.locator('.lf-studio__create').click(); await p.locator('[role=menu]').waitFor({ timeout: 5000 }); await dump(p, lang, 'create menu'); await p.keyboard.press('Escape');
     }
