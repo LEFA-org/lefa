@@ -44,6 +44,7 @@ export const mediaSeq: Catalog = {
   'Layer axis': '層を分ける軸',
   'Number of layers': '層の数',
   'Wave starting point': '波の開始位置',
+  'Build groups': '組み立てグループ',
   'Left to right': '左から右へ',
   'Bottom to top': '下から上へ',
   'Front to back': '手前から奥へ',

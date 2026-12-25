@@ -16,25 +16,25 @@ const sum = (s: ProjectSnapshot) => s.scenes.reduce((n, x) => n + x.durationFram
 const base = { source: 'work', workId: MODEL, aspect: '9:16', title: 'Reel' };
 
 describe('length limit lives in one place', () => {
-  it('scene limit, export limit and the ending-card body limit all come from LENGTH_CONFIG (360 s, TBD)', () => {
-    expect(LENGTH_CONFIG.maxTotalSeconds).toBe(360); // 2026-12-25: 180 → 360 (주인 결정 — 면마다 하나씩 조립하는 큰 모델이 눌리지 않게)
+  it('scene limit, export limit and the ending-card body limit all come from LENGTH_CONFIG (600 s, TBD)', () => {
+    expect(LENGTH_CONFIG.maxTotalSeconds).toBe(600); // 2026-12-25: 180 → 360 (주인 결정 — 면마다 하나씩 조립하는 큰 모델이 눌리지 않게) → 600 (조립 속도를 느리게 했을 때 길이에 걸리지 않게)
     expect(SCENE_LIMITS.maxTotalSeconds).toBe(LENGTH_CONFIG.maxTotalSeconds);
     expect(EXPORT_LIMITS.maxSeconds).toBe(LENGTH_CONFIG.maxTotalSeconds);
     expect(outroMaxBodySeconds(30)).toBe(LENGTH_CONFIG.maxTotalSeconds - LENGTH_CONFIG.outroSeconds);
-    expect(LENGTH_CUSTOM_MAX_SECONDS).toBe(357);
+    expect(LENGTH_CUSTOM_MAX_SECONDS).toBe(597);
     expect(LENGTH_CONFIG.customMinSeconds).toBe(SCENE_LIMITS.minTotalSeconds);
   });
   it('validation, clamp and export check use the same number', () => {
     const s = build('cinematic-reveal');
     const longer = (sec: number): ProjectSnapshot => { const last = sortedScenes(s.scenes).at(-1)!; return { ...s, durationFrames: Math.round(sec * s.fps), scenes: s.scenes.map((x) => (x.id === last.id ? { ...x, durationFrames: Math.round(sec * s.fps) - last.startFrame } : x)) }; };
     const tooLong = (x: ProjectSnapshot) => { const v = validateSnapshot(x); return !v.ok && v.issues.some((i) => i.code === 'total-too-long'); };
-    expect(tooLong(longer(360))).toBe(false);
-    expect(tooLong(longer(361))).toBe(true);
-    expect(setSceneDuration(longer(350), sortedScenes(s.scenes)[0]!.id, 40 * s.fps).ok).toBe(false); // 전체가 한도를 넘는 길이
-    expect(clampTargetSeconds(500)).toBe(357); expect(clampTargetSeconds(1)).toBe(3);
+    expect(tooLong(longer(600))).toBe(false);
+    expect(tooLong(longer(601))).toBe(true);
+    expect(setSceneDuration(longer(590), sortedScenes(s.scenes)[0]!.id, 40 * s.fps).ok).toBe(false); // 전체가 한도를 넘는 길이
+    expect(clampTargetSeconds(900)).toBe(597); expect(clampTargetSeconds(1)).toBe(3);
     const input = (sec: number): ExportCheckInput => ({ aspect: '9:16', durationFrames: sec * 30, fps: 30, requested: { format: 'mp4', quality: '1080p', fps: 30 }, assets: [], text: [], model: null, audio: { present: false, rightsConfirmed: false }, capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] } as ExportCapability });
-    expect(runExportChecks(input(360)).items.filter((x) => x.check === 'length')).toEqual([]);
-    expect(runExportChecks(input(361)).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
+    expect(runExportChecks(input(600)).items.filter((x) => x.check === 'length')).toEqual([]);
+    expect(runExportChecks(input(601)).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
   });
 });
 
@@ -69,10 +69,10 @@ describe('snapshot.length validation', () => {
   const check = (length: unknown) => validateSnapshot({ ...s, length } as ProjectSnapshot);
   it('accepts auto · target (seconds in range) · manual, fullBuild as a boolean; a snapshot without it is fine', () => {
     expect(validateSnapshot(s).ok).toBe(true);
-    for (const l of [{ mode: 'auto' }, { mode: 'auto', fullBuild: true }, { mode: 'manual' }, { mode: 'target', seconds: 60 }, { mode: 'target', seconds: 3 }, { mode: 'target', seconds: 360, fullBuild: false }]) expect(check(l).ok, JSON.stringify(l)).toBe(true);
+    for (const l of [{ mode: 'auto' }, { mode: 'auto', fullBuild: true }, { mode: 'manual' }, { mode: 'target', seconds: 60 }, { mode: 'target', seconds: 3 }, { mode: 'target', seconds: 600, fullBuild: false }]) expect(check(l).ok, JSON.stringify(l)).toBe(true);
   });
   it('refuses unknown modes, a target without seconds, seconds outside the limits or on other modes, and a non-boolean fullBuild', () => {
-    for (const l of [{ mode: 'fast' }, {}, { mode: 'target' }, { mode: 'target', seconds: 2 }, { mode: 'target', seconds: 361 }, { mode: 'target', seconds: '60' }, { mode: 'auto', seconds: 30 }, { mode: 'auto', fullBuild: 'yes' }, 'auto', 5]) expect(check(l).ok, JSON.stringify(l)).toBe(false);
+    for (const l of [{ mode: 'fast' }, {}, { mode: 'target' }, { mode: 'target', seconds: 2 }, { mode: 'target', seconds: 601 }, { mode: 'target', seconds: '60' }, { mode: 'auto', seconds: 30 }, { mode: 'auto', fullBuild: 'yes' }, 'auto', 5]) expect(check(l).ok, JSON.stringify(l)).toBe(false);
   });
 });
 
@@ -94,10 +94,10 @@ describe('target length for templates without their own formula (setLength)', ()
       expect(before.length).toBeUndefined(); expect(auto.length).toEqual({ mode: 'auto' });
     }
   });
-  it('360 s works and the ending card keeps its place at 357', () => {
-    const x = build('hero-reveal', { length: { mode: 'target', seconds: 360 } });
-    expect(secs(x)).toBe(360);
-    expect(build('hero-reveal', { length: { mode: 'target', seconds: 999 } }).length).toEqual({ mode: 'target', seconds: 360 });
+  it('600 s works and the ending card keeps its place at 597', () => {
+    const x = build('hero-reveal', { length: { mode: 'target', seconds: 600 } });
+    expect(secs(x)).toBe(600);
+    expect(build('hero-reveal', { length: { mode: 'target', seconds: 999 } }).length).toEqual({ mode: 'target', seconds: 600 });
   });
 });
 
@@ -167,7 +167,7 @@ describe('length chips on an open project', () => {
     const r = applyLengthChoice(blank, { mode: 'target', seconds: 75 });
     expect(r.ok && secs(r.snapshot)).toBe(75); expect(r.ok && r.snapshot.length).toEqual({ mode: 'target', seconds: 75 });
     const a = applyLengthChoice(blank, { mode: 'auto' }); expect(a.ok && a.snapshot.length).toEqual({ mode: 'auto' });
-    expect(setLength(s0(), 600).ok).toBe(false);
+    expect(setLength(s0(), 900).ok).toBe(false);
   });
   it('adding, duplicating or removing a scene by hand also turns the setting to manual', () => {
     const s = s0(); const first = sortedScenes(s.scenes)[0]!;

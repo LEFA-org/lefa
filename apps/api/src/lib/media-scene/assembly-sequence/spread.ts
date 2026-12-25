@@ -11,6 +11,7 @@ import { SPREAD_CONFIG as C } from '../../media-assembly-spread-config';
 import { tableLayoutOf } from '../evaluate';
 import { createAnimationTrack } from '../ops';
 import { TABLE_BAG_MAX, type AnimationTrack, type Bounds, type CameraShot, type Vec3 } from '../schema';
+import { planGroups } from './groups';
 import { guidedNaturalFrames, guidedPlan } from './guided';
 import { guidedOrder } from './guided-order';
 import { tableSideOf } from './table-layout';
@@ -39,21 +40,21 @@ export function spreadBags(n: number, zone?: readonly number[], maxBags: number 
 /** 펼쳐 둔 모습을 보이는 시간 · 거기서 첫 조립 자리로 다가가는 시간 (프레임) */
 const leadOf = (fps: number) => { const T = C.timing; const hold = Math.max(1, Math.round(T.leadSeconds * fps)), travel = Math.max(2, Math.round(T.focusSeconds * fps)); return { hold, travel, total: hold + travel }; };
 /** 순서의 칸마다 구역 번호 (묶음을 나눌 때 읽는다) */
-function zonesOf(model: SequenceInput['model']) { const ord = guidedOrder(model, assemblyZones(model)); return { source: ord.source, at: new Map(ord.seq.map((p, i) => [p.inst.id, i] as const)), zone: ord.zone, n: ord.seq.length }; }
+function zonesOf(model: SequenceInput['model'], groups?: NonNullable<SequenceInput['settings']>['groups']) { const ord = (groups?.length ? planGroups(model, groups)?.order : undefined) ?? guidedOrder(model, assemblyZones(model)); return { source: ord.source, at: new Map(ord.seq.map((p, i) => [p.inst.id, i] as const)), zone: ord.zone, n: ord.seq.length }; }
 // 자연 길이는 방위와 상관없다 (끝 공개로 도는 시간은 고정) — 길이 Auto는 모델과 fps만 안다
 const NATURAL_VIEW = { yawDeg: 0, elevationDeg: C.camera.elevationDeg, fill: C.camera.fill } as const;
 
 /** 이 모델을 자연스러운 빠르기로 조립하는 데 드는 프레임 수 (길이 Auto가 읽는다) */
-export function spreadNaturalFrames(input: Pick<SequenceInput, 'model' | 'fps' | 'targetIds'>): number {
+export function spreadNaturalFrames(input: Pick<SequenceInput, 'model' | 'fps' | 'targetIds' | 'settings' | 'timeScale'>): number {
   if (!input.model.instances.length) return 0;
-  const nat = guidedNaturalFrames({ model: input.model, fps: input.fps, seed: 0, idPrefix: 'n', endView: NATURAL_VIEW, sideBuild: false });
+  const nat = guidedNaturalFrames({ model: input.model, fps: input.fps, seed: 0, idPrefix: 'n', endView: NATURAL_VIEW, sideBuild: false, ...(input.settings?.groups ? { settings: { groups: input.settings.groups } } : {}), ...(input.timeScale !== undefined ? { timeScale: input.timeScale } : {}) });
   return nat ? nat + leadOf(input.fps).total : 0;
 }
 
 const union = (a: Bounds, b: Bounds | null): Bounds => (b ? { min: a.min.map((v, k) => Math.min(v, b.min[k]!)) as Vec3, max: a.max.map((v, k) => Math.max(v, b.max[k]!)) as Vec3 } : a);
 
 export function spreadPlan(o: SequenceInput): AssemblySequence {
-  const { model, fps } = o; const z = zonesOf(model);
+  const { model, fps } = o; const z = zonesOf(model, o.settings?.groups);
   if (!z.n || o.frames < 8) return emptySequence(z.source);
   // 짧은 장면: 펼쳐 둔 모습과 다가가는 시간을 길이의 leadShare까지만 쓴다
   const full = leadOf(fps); const k = Math.min(1, (C.timing.leadShare * o.frames) / full.total);

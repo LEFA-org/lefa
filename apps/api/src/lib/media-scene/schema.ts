@@ -8,6 +8,7 @@ import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
 import { HIGHLIGHT_LOOK_CONFIG } from '../media-highlight-look-config';
+import { ASSEMBLY_GROUPS_CONFIG } from '../media-assembly-groups-config';
 import { ASEQ_FLOAT_RANGES, ASEQ_LUMP_RANGES, ASEQ_RANGES } from '../media-assembly-sequence-config';
 import { GUIDED_RANGES } from '../media-assembly-guided-config';
 import { ATMOSPHERE_SLUGS, FEEL_SLUGS, TEMPLATE_V3_CONFIG, type AtmosphereSlug, type FeelSlug } from '../media-template-v3-config';
@@ -594,6 +595,23 @@ class Checker {
   nullable(x: unknown, f: () => boolean) { return x === null || f(); }
 }
 
+/** 조립 덩어리 (SequenceSettings.groups — assembly-sequence/groups): 수 · id(겹치지 않게) · 이름 · 부품 id · 각도('auto' 또는 방위 · 높이) · 속도(정해진 선택지). 없으면 통과 */
+function checkGroups(c: Checker, path: string, groups: unknown) {
+  if (groups === undefined || !c.arr(path, groups)) return;
+  const G = ASSEMBLY_GROUPS_CONFIG;
+  if (groups.length < 1 || groups.length > G.maxGroups) c.err(path, 'type', `expected 1 to ${G.maxGroups} groups`);
+  const ids = new Set<string>(); let total = 0;
+  groups.forEach((g, i) => {
+    const q = `${path}.${i}`; if (!c.obj(q, g)) return;
+    if (c.str(`${q}.id`, g.id, true)) { const id = g.id as string; if (id.length > G.idMax) c.err(`${q}.id`, 'type', `expected at most ${G.idMax} characters`); if (ids.has(id)) c.err(`${q}.id`, 'type', 'duplicate group id'); ids.add(id); }
+    if (g.name !== undefined && c.str(`${q}.name`, g.name) && (g.name as string).length > G.nameMax) c.err(`${q}.name`, 'type', `expected at most ${G.nameMax} characters`);
+    if (c.arr(`${q}.parts`, g.parts)) { total += g.parts.length; if (!g.parts.every((x) => typeof x === 'string' && x.length > 0 && x.length <= G.partIdMax && !x.includes('\u0000'))) c.err(`${q}.parts`, 'type', 'expected part ids'); }
+    if (g.view !== 'auto' && c.obj(`${q}.view`, g.view)) { c.num(`${q}.view.yawDeg`, g.view.yawDeg, { min: -180, max: 180 }); c.num(`${q}.view.elevationDeg`, g.view.elevationDeg, G.elevationDeg); }
+    c.oneOf(`${q}.speed`, g.speed, G.speeds);
+  });
+  if (total > G.maxPartIds) c.err(path, 'type', `expected at most ${G.maxPartIds} part ids`);
+}
+
 function checkKeyframeValue(c: Checker, path: string, prop: unknown, v: unknown) {
   switch (prop) {
     case 'pose': if (c.obj(path, v)) { c.vec(`${path}.position`, v.position); c.vec(`${path}.target`, v.target); c.num(`${path}.fov`, v.fov, { min: 5, max: 120 }); } return;
@@ -838,7 +856,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
   });
   if (s.sequence !== undefined && c.obj(`${p}.sequence`, s.sequence)) {
     c.str(`${p}.sequence.kind`, s.sequence.kind, true);
-    if (s.sequence.settings !== undefined) c.obj(`${p}.sequence.settings`, s.sequence.settings);
+    if (s.sequence.settings !== undefined && c.obj(`${p}.sequence.settings`, s.sequence.settings)) checkGroups(c, `${p}.sequence.settings.groups`, (s.sequence.settings as { groups?: unknown }).groups);
     if (s.sequence.scoped !== undefined && s.sequence.scoped !== true) c.err(`${p}.sequence.scoped`, 'type', 'expected true');
   }
   if (c.obj(`${p}.transition`, s.transition)) {

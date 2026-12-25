@@ -23,7 +23,7 @@ export const EXPORT_LIMITS = {
   maxSeconds: LENGTH_CONFIG.maxTotalSeconds as number,
   /** 영상 최소 길이 (초). 이보다 짧으면 막는다 */
   minSeconds: 1,
-  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓부터 — 20초는 13 MB · 60초는 39 MB · 180초는 117 MB · 한도 360초는 234 MB — 내보내기는 파일 전체를 메모리에 만든다(BufferTarget), 휴대폰에서는 무거울 수 있다). TBD */
+  /** 예상 파일 크기 (MB). 넘으면 경고만 — 예상치라 막지 않는다 (지금 어림으로 1080p 9:16 47초 남짓부터 — 20초는 13 MB · 60초는 39 MB · 180초는 117 MB · 360초는 234 MB · 한도 600초는 390 MB — 내보내기는 파일 전체를 메모리에 만든다(BufferTarget), 휴대폰에서는 무거울 수 있다). TBD */
   warnAboveMB: 30,
   /** 느린 기기까지 본 시간 어림(ESTIMATE_HEURISTIC slow)이 이보다 길면 내보내기 점검이 "오래 걸려요"를 알린다 — 막지 않는다. 제작 단계가 아니라 내보내기 단계의 안내다. TBD */
   warnRenderSeconds: 60,

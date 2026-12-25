@@ -90,9 +90,9 @@ describe('assembly speed: the fast end is where parts would start to overlap', (
   it('the slider stops lower for a big model and never under 1×', () => {
     expect(asmMaxSpeed(car())).toBe(ASM_PACE.max); expect(asmMaxSpeed(cube())).toBe(ASM_PACE.max);
     expect(asmMaxSpeed(ginger())).toBe(TOP); expect(asmMaxSpeed(ginger({ steps: 'none' }))).toBe(TOP);
-    // 2026-12-25: 본편 한도가 180 → 360초가 돼서 5000부품은 1.25×까지 안전하다 (한도 351초 ÷ 안전 길이 238초). 1× 밑으로 안 내려가는 것은 더 큰 모델(8000부품 — 안전 길이 381초 > 한도)로 본다
-    expect(asmMaxSpeed(big())).toBe(1.25); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
-    const m = grid(8000); expect(asmMaxSpeed(m)).toBe(1); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
+    // 2026-12-25: 본편 한도가 180 → 360 → 600초가 돼서 5000부품은 1.5×까지 안전하다 (안전 길이 238초, 자연 길이가 한도 594초보다 먼저 걸린다). 1× 밑으로 안 내려가는 것은 더 큰 모델(13000부품 — 안전 길이 619초 > 한도)로 본다
+    expect(asmMaxSpeed(big())).toBe(1.5); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
+    const m = grid(13000); expect(asmMaxSpeed(m)).toBe(1); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
   }, 120000);
   it('the view and the plan read the same value when a faster speed was stored', () => {
     const m = ginger(); const top = set(build(m), TOP, m);

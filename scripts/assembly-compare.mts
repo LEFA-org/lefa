@@ -4,6 +4,7 @@
 //        (--templates에 guided를 넣으면 템플릿이 아니라 조립 시퀀스 Guided를 직접 부른다 — Exploded Assembly 장면 틀의 조립 장면만 Guided로 바꾼다)
 //        [--package 이름=<패키지 폴더>]… (litor-pack 출력: manifest.json · parts.json · model.glb — 실제 모델을 더한다) [--frames 8] [--no-render] [--video [--video-step 2]]
 //        [--zones <파일.json>] (모델 이름 → 인스턴스 칸마다 구역 번호 배열, -1 = 없음)
+//        [--groups <파일.json>] (모델 이름 → 조립 덩어리 목록(AssemblyGroup[]) — "조립" 템플릿 열을 그 덩어리 · 각도 · 속도로 만든다. 없는 모델은 자동 순서)
 //        M16 · M17과 구역 띠는 guided를 쓰는 열(guided, 스타일이 guided인 "조립" 템플릿)에서 assemblyZones(model)로 자동으로 잰다. --zones에 그 모델이 있으면 그 표를 대신 쓴다. 나머지 템플릿은 "해당 없음"
 // 컨택트 시트 · 영상은 실제 GPU(ANGLE Metal, E2E_GPU=1과 같은 새 헤드리스)로 뷰어를 그린다. 그릴 수 있는 모델 = GLB가 있는 것 (--package, 그리고 litor-pack이 있으면 Gingerbread House 샘플).
 // 기본 모델 넷은 테스트 fixture(apps/api/test/media-seq-fixtures): car 61(상자 없음) · cube 178(합성) · ginger 1461(단계 · 서브모델) · ginger-nosteps 1461(단계 없음)
@@ -86,7 +87,9 @@ type Band = { from: number; to: number; rows: { zone: number; spans: [number, nu
 type Cell = { model: string; template: string; durationFrames: number; report: AssemblyReport; coldPlanMs: number; boxTests: number; seriesMs: number; assembled: number; sheet?: string; video?: string; band?: Band };
 const hasSteps = (m: ModelInfo) => m.instances.some((i) => (i.step ?? 0) > 0);
 /** slug 뒤에 ':스타일'을 붙이면 그 조립 스타일로 (assembly:exploded = "조립" 템플릿의 퍼져서 모이기) */
-const templateSnap = (full: string, m: ModelInfo, seconds?: number): ProjectSnapshot => { const [slug, variant] = full.split(':'); return buildProjectFromTemplate(slug as never, { ...(variant ? { variant } : {}), aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}) } as never).snapshot; };
+const groupsFile = arg('--groups'); const groupsByModel: Record<string, unknown> = groupsFile ? JSON.parse(readFileSync(resolve(groupsFile.replace(/^~/, homedir())), 'utf8')) : {};
+const groupsOf = (m: ModelInfo): unknown => { const e = entries.find((x) => x.model === m); return e ? groupsByModel[e.name] : undefined; };
+const templateSnap = (full: string, m: ModelInfo, seconds?: number): ProjectSnapshot => { const [slug, variant] = full.split(':'); const groups = slug === 'assembly' ? groupsOf(m) : undefined; return buildProjectFromTemplate(slug as never, { ...(variant ? { variant } : {}), aspect, hasModel: true, modelAssetId: 'm', title: 'Compare', creator: 'Lefa', partCount: m.instances.length, model: m, hasBuildSteps: hasSteps(m), buildFirst: true, ...(seconds ? { length: { mode: 'target' as const, seconds } } : {}), ...(groups ? { asmGroups: groups } : {}) } as never).snapshot; };
 /** Guided: Exploded Assembly의 Hook · Reveal 사이 조립 장면을 Guided의 자연스러운 길이로 맞추고 시퀀스를 Guided로 바꾼다 */
 function guidedSnap(m: ModelInfo): ProjectSnapshot {
   const base = templateSnap('exploded-assembly', m); const others = base.scenes.filter((x) => x.id !== 'scene-2').reduce((n, x) => n + x.durationFrames, 0);

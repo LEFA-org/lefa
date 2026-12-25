@@ -2,6 +2,7 @@
 import { ASEQ_RANGES as R, ASEQ_SNAP_CURVES as SNAP } from '../../media-assembly-sequence-config';
 import { CAS_SPOTLIGHT_LEVELS } from '../../media-cinematic-assembly-config';
 import { ANIMATION_DIRECTIONS, MOTION_CURVES, type AnimationTrack, type MotionCurve } from '../schema';
+import { sanitizeGroups } from './groups';
 import type { SequenceSettings, SequenceSpec } from './types';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -30,6 +31,7 @@ export function sanitizeSettings(raw: unknown, spec: SequenceSpec): SequenceSett
   if (ok('sweep') && r.sweep === true) out.sweep = true;
   if (ok('axis') && spec.axisChoices?.includes(r.axis as never)) out.axis = r.axis as NonNullable<SequenceSettings['axis']>;
   if (ok('origin') && spec.originChoices?.includes(r.origin as never)) out.origin = r.origin as NonNullable<SequenceSettings['origin']>;
+  if (ok('groups')) { const groups = sanitizeGroups(r.groups); if (groups) out.groups = groups; }
   return out;
 }
 

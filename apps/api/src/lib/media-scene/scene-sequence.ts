@@ -72,6 +72,8 @@ export type SequenceContext = {
   model: ModelInfo; fps: number; frontYawDeg?: number | null;
   /** 길이 설정의 Full Build · 목표에 맞춰 줄이는 중 · 하이라이트 세기 · 가까운 카메라 (템플릿이 쓰던 값 — 없으면 기본) */
   fullBuild?: boolean; compact?: boolean; /** 사람이 정한 길이 (Target · Manual) */ target?: boolean; spotlight?: SequenceInput['spotlight']; closeCamera?: boolean;
+  /** 시간 배율 (조립 속도를 느리게 한 Auto — SequenceInput.timeScale) */
+  timeScale?: number;
 };
 type SequenceInput = Parameters<typeof buildSequence>[1];
 
@@ -90,7 +92,7 @@ export function setSceneSequence(scene: Scene, change: { kind?: string; settings
   const scope = cur.scoped ? sceneScopeIds(scene) : null;
   const seq = buildSequence(kind, {
     model: ctx.model, fps: ctx.fps, frames: scene.durationFrames, seed, idPrefix: `${scene.id}-anim`, endView,
-    ...(ctx.fullBuild ? { fullBuild: true } : {}), ...(ctx.compact ? { compact: true } : {}), ...(ctx.target ? { target: true } : {}), ...(ctx.spotlight ? { spotlight: ctx.spotlight } : {}), ...(ctx.closeCamera ? { closeCamera: true } : {}),
+    ...(ctx.fullBuild ? { fullBuild: true } : {}), ...(ctx.compact ? { compact: true } : {}), ...(ctx.target ? { target: true } : {}), ...(ctx.spotlight ? { spotlight: ctx.spotlight } : {}), ...(ctx.closeCamera ? { closeCamera: true } : {}), ...(ctx.timeScale !== undefined && ctx.timeScale !== 1 ? { timeScale: ctx.timeScale } : {}),
     ...(Object.keys(settings).length ? { settings } : {}), ...(scope ? { targetIds: scope } : {}),
   });
   // 만들 부품이 없으면(모델이 바뀌어 대상이 사라진 장면 등) 그대로 둔다 — 조립이 통째로 사라지지 않게
