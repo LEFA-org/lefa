@@ -25,6 +25,7 @@ import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpo
 import { validCameraPath, type CameraPath } from './camera-path-data';
 import { EXA_DISTANCE_LEVELS, type ExplodeLevel } from '../media-exploded-assembly-config';
 import type { SequenceSettings } from './assembly-sequence/types';
+import type { AssemblyGroup } from './assembly-sequence/types';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
@@ -568,6 +569,11 @@ export type ProjectDirection = {
    * 템플릿을 바꾸면 지운다 (Build Story로 다시 만들 때만 남는다 — templates keptDirection)
    */
   story?: { stepLabel?: boolean; fadePrevious?: boolean; pause?: boolean };
+  /**
+   * 조립을 떠나 있는 동안 기억해 두는 사용자의 조립 덩어리 · 속도 (선택 필드 · 판 올림 없음 · 조립이 아닌 템플릿에만 있다).
+   * 조립 템플릿 안에서는 장면의 시퀀스 설정(groups · speed)이 가지고, 다른 템플릿(모델 투어 …)으로 바꿀 때 여기로 옮겨 두었다가 조립으로 돌아오면 그대로 적용하고 지운다 (assembly asmKeepOf · applyAsmKeep)
+   */
+  asmKeep?: { groups?: AssemblyGroup[]; speed?: number };
 };
 
 // ── 검증 ──
@@ -1056,6 +1062,10 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
       if (d.motion.endReverse !== undefined && d.motion.endReverse !== true) c.err('direction.motion.endReverse', 'type', 'expected true');
       const v = d.motion.variant;
       if (v !== undefined && !(typeof v === 'string' && v.length <= TEMPLATE_V3_CONFIG.variant.maxLength && TEMPLATE_V3_CONFIG.variant.pattern.test(v))) c.err('direction.motion.variant', 'type', 'expected a variant name');
+    }
+    if (d.asmKeep !== undefined && c.obj('direction.asmKeep', d.asmKeep)) {
+      checkGroups(c, 'direction.asmKeep.groups', d.asmKeep.groups);
+      if (d.asmKeep.speed !== undefined) c.num('direction.asmKeep.speed', d.asmKeep.speed, { min: 0.25, max: 2 });
     }
     if (d.story !== undefined && c.obj('direction.story', d.story)) {
       for (const k of ['stepLabel', 'fadePrevious', 'pause'] as const) if (d.story[k] !== undefined) c.bool(`direction.story.${k}`, d.story[k]);

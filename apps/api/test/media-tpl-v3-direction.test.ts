@@ -17,10 +17,10 @@ describe('DIRECTION_CARRY: every direction key is classified', () => {
     const _extra: Record<keyof ProjectDirection | 'notAKey', DirectionCarry> = DIRECTION_CARRY; void _extra;
     // @ts-expect-error a direction key left out of the carry table is a compile error
     const _missing: Record<Exclude<keyof ProjectDirection, 'sfx'>, DirectionCarry> & { sfx: DirectionCarry } = { ...DIRECTION_CARRY, sfx: undefined }; void _missing;
-    expect([...DIRECTION_KEYS].sort()).toEqual(['atmosphere', 'buildFirst', 'builtWhileConverting', 'frontYawDeg', 'motion', 'poi', 'sfx', 'shots', 'story', 'style', 'tourLayout', 'visualBuild']);
+    expect([...DIRECTION_KEYS].sort()).toEqual(['asmKeep', 'atmosphere', 'buildFirst', 'builtWhileConverting', 'frontYawDeg', 'motion', 'poi', 'sfx', 'shots', 'story', 'style', 'tourLayout', 'visualBuild']);
     for (const k of DIRECTION_KEYS) expect(['carry', 'drop'], k).toContain(DIRECTION_CARRY[k]);
     expect([...CARRIED_KEYS].sort()).toEqual(['atmosphere', 'buildFirst', 'frontYawDeg', 'motion', 'sfx', 'style', 'visualBuild']);
-    expect([...DROPPED_KEYS].sort()).toEqual(['builtWhileConverting', 'poi', 'shots', 'story', 'tourLayout']);
+    expect([...DROPPED_KEYS].sort()).toEqual(['asmKeep', 'builtWhileConverting', 'poi', 'shots', 'story', 'tourLayout']);
   });
 
   it('carriedDirection keeps the carried keys only, always has the front, and adds nothing for a project that chose nothing', () => {

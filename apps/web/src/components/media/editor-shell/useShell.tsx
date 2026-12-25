@@ -213,10 +213,10 @@ export function useShell(d: ShellData) {
   const waitsForModel = !!projectRev && !modelInfo && !modelFailed;
   const cantRead = () => toast({ title: t('Couldn’t read your 3D model, so the template stayed the same.'), description: t('Check your connection and try again.'), tone: 'danger' });
   /** 지금 모델 정보로 그 템플릿을 만들어 적용한다. 고른 것과 다른 템플릿이 나오면 (모델을 읽지 못했거나 읽은 모델에 단계가 없을 때) 바꾸지 않고 이유를 알린다 */
-  const switchNow = (slug: MediaTemplateSlug, chosen?: { base: ProjectSnapshot; steps: { photo: string | null }[] }, asmGroups?: AssemblyGroup[]) => {
+  const switchNow = (slug: MediaTemplateSlug, chosen?: { base: ProjectSnapshot; steps: { photo: string | null }[] }) => {
     const model = infoRef.current; const src = chosen?.base ?? sRef.current;
     const videoSeconds = Object.fromEntries(Object.entries(d.files as Record<string, QuickFile>).flatMap(([id, f]) => (f.kind === 'video' && f.durationS ? [[id, f.durationS] as const] : [])));
-    const r = previewTemplateSwitchStyled(src, slug, { hasBuildSteps: !!p.model?.steps, model, videoSeconds, ...(chosen ? { steps: chosen.steps } : {}), ...(asmGroups?.length ? { asmGroups } : {}) });
+    const r = previewTemplateSwitchStyled(src, slug, { hasBuildSteps: !!p.model?.steps, model, videoSeconds, ...(chosen ? { steps: chosen.steps } : {}) });
     if (r.snapshot.templateSlug !== slug) {
       if (model) toast({ title: t('We couldn’t find build steps in your 3D model, so the template stayed the same.'), tone: 'info' });
       else cantRead();
@@ -229,13 +229,13 @@ export function useShell(d: ShellData) {
     applySwitch(aspected?.ok ? aspected.snapshot : r.snapshot);
   };
   /**
-   * 조립 덩어리 나누기 화면 (MEDIA_ASSEMBLY_V1): "first" = 3D 모델 작품으로 조립 영상을 처음 만들 때 (조립 템플릿을 고르면 템플릿을 바꾸기 전에 열린다 — 닫으면 템플릿은 그대로),
-   * "reopen" = 이미 조립 템플릿일 때 조립 패널의 단추. 화면의 단추가 chunkApply를 부른다
+   * 조립 덩어리 나누기 화면 (MEDIA_ASSEMBLY_V1): "adopt" = 조립이 기본인 프로젝트를 처음 열 때 한 번 (아래), "reopen" = 조립 패널의 단추. 화면의 단추가 chunkApply를 부른다.
+   * 모델 투어 등에서 조립 템플릿으로 바꿀 때는 뜨지 않는다 — 장면을 바꾸기 전에 저장해 둔 덩어리 · 속도(direction.asmKeep)가 그대로 적용된다
    */
-  const [chunks, setChunksRaw] = useState<{ kind: 'first' | 'reopen' | 'adopt' } | null>(null);
+  const [chunks, setChunksRaw] = useState<{ kind: 'reopen' | 'adopt' } | null>(null);
   // "adopt" = 처음부터 조립인 프로젝트(?template=assembly): 덩어리를 아직 고른 적이 없으면 처음 연 때 한 번 뜬다. 넘긴 프로젝트는 이 브라우저에 적어 두고 다시 열지 않는다 (조립 패널의 단추로는 언제든)
   const seenKey = `lefa.asmChunks.${p.id}`;
-  const setChunks = (v: { kind: 'first' | 'reopen' | 'adopt' } | null) => { if (!v) { try { localStorage.setItem(seenKey, '1'); } catch { /* 저장소를 못 쓰면 다음에 또 열린다 */ } } setChunksRaw(v); };
+  const setChunks = (v: { kind: 'reopen' | 'adopt' } | null) => { if (!v) { try { localStorage.setItem(seenKey, '1'); } catch { /* 저장소를 못 쓰면 다음에 또 열린다 */ } } setChunksRaw(v); };
   const adoptTried = useRef(false);
   useEffect(() => {
     if (adoptTried.current || !d.assemblyV1 || p.model?.state !== 'ready' || !modelInfo?.instances.length) return;
@@ -244,14 +244,10 @@ export function useShell(d: ShellData) {
     try { if (localStorage.getItem(seenKey)) return; } catch { return; }
     setChunksRaw({ kind: 'adopt' });
   }, [modelInfo, p.model?.state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const startTemplate = (slug: MediaTemplateSlug) => {
-    if (slug === ASM_SLUG && d.assemblyV1 && p.model?.state === 'ready' && infoRef.current?.instances.length) { setChunks({ kind: 'first' }); return; }
-    switchNow(slug);
-  };
-  /** 화면의 단추: groups = 고른 덩어리 · null = 추천대로 (아무것도 저장하지 않는다 — 자동 순서). first면 조립 템플릿으로 바꾸고, reopen이면 지금 조립 장면의 덩어리를 바꾼다 (되돌리기 한 단계) */
+  const startTemplate = (slug: MediaTemplateSlug) => switchNow(slug);
+  /** 화면의 단추: groups = 고른 덩어리 · null = 추천대로 (아무것도 저장하지 않는다 — 자동 순서). 지금 조립 장면의 덩어리를 바꾼다 (되돌리기 한 단계) */
   const chunkApply = (groups: AssemblyGroup[] | null) => {
     const kind = chunks?.kind; setChunks(null); if (!kind) return;
-    if (kind === 'first') { switchNow(ASM_SLUG, undefined, groups ?? undefined); return; }
     if (kind === 'adopt' && !groups) return; // 이미 조립 · 추천 그대로 — 바꿀 것이 없다
     const model = infoRef.current; if (!model) return;
     let done = false;

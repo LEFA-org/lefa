@@ -158,6 +158,25 @@ export function asmGroupsOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'scenes'>)
   if (s.templateSlug !== ASM_SLUG) return null;
   return s.scenes.find((x) => x.sequence?.settings?.groups?.length)?.sequence?.settings?.groups ?? null;
 }
+/**
+ * 조립을 떠나 있는 동안 기억해 둘 사용자의 덩어리 · 속도 (direction.asmKeep): 지금 조립이면 장면에 저장된 것, 아니면 이미 기억해 둔 것. 정한 게 없으면 undefined.
+ * 모델 투어 등으로 바꿨다가 조립으로 돌아오면 저장해 둔 덩어리 · 속도가 그대로 적용된다 (덩어리 고르기 화면을 다시 띄우지 않는다)
+ */
+export function asmKeepOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'scenes' | 'direction'>): { groups?: AssemblyGroup[]; speed?: number } | undefined {
+  const now = s.templateSlug === ASM_SLUG;
+  const groups = now ? asmGroupsOf(s) : sanitizeGroups(s.direction?.asmKeep?.groups) ?? null;
+  const speed = now ? asmSpeedOf(s) : asmSpeedFrom(s.direction?.asmKeep?.speed);
+  const out = { ...(groups ? { groups } : {}), ...(speed !== ASM_PACE.default ? { speed } : {}) };
+  return Object.keys(out).length ? out : undefined;
+}
+/** 템플릿을 바꾼 결과(next)의 direction.asmKeep을 정한다: 조립이 되면 지우고(장면이 가진다), 아니면 바꾸기 전(prev)에 기억할 것을 둔다 */
+export function withAsmKeep(prev: Pick<ProjectSnapshot, 'templateSlug' | 'scenes' | 'direction'>, next: ProjectSnapshot): ProjectSnapshot {
+  const keep = next.templateSlug === ASM_SLUG ? undefined : asmKeepOf(prev);
+  if (!keep && !next.direction?.asmKeep) return next;
+  const { asmKeep: _k, ...dir } = next.direction ?? { frontYawDeg: null }; void _k;
+  if (!next.direction && !keep) return next;
+  return { ...next, direction: { ...dir, ...(keep ? { asmKeep: keep } : {}) } };
+}
 /** 이 조립 프로젝트에 저장된 조립 속도 (장면의 시퀀스 설정 speed — 없으면 1). 조립 템플릿이 아니면 1 */
 export function asmSpeedOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'scenes'>): number {
   if (s.templateSlug !== ASM_SLUG) return ASM_PACE.default;

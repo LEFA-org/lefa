@@ -20,6 +20,7 @@ import {
 import { ASSEMBLY_ENGINES, type AssemblyChoice, SLOT_STYLE, endingFrames, isLoopTemplate, fitEndingLink, linkBox, linkPlacedAbove, readableOn, sceneFrames, findTemplate, sourceTemplate, titleSlotLines, titleSlotLinesOf, type MediaTemplatePurpose, type MediaTemplateSlug, type RetiredTemplateSlug, type TemplateBuildOptions, type TemplatePart } from './templates';
 import { CTA_TRACK, protectInfo } from './ending';
 import { carriedDirection } from './direction-carry';
+import { withAsmKeep } from './assembly';
 import { effectiveAtmosphere, restoreLookMotion, setVariant, stripLookMotion, withAtmosphere } from './look-motion';
 import { isCinematicMood } from '../media-cinematic-config';
 import { cinematicBackground, cinematicPost, sameCinematicPost } from './cinematic';
@@ -361,7 +362,7 @@ export function previewTemplateSwitchStyled(s: ProjectSnapshot, slug: MediaTempl
   // Variant는 템플릿마다 목록이 달라서, 새 템플릿에 같은 이름이 없으면 새 템플릿 기본으로 돌아간다 (화면이 알린다 — kept · reset과 같은 방식)
   const variant = snapshot.direction?.motion?.variant;
   if (variant && !(slug !== 'blank' && (findTemplate(slug)?.variants ?? []).some((v) => v.slug === variant))) { const x = setVariant(snapshot, null, true); if (x.ok) snapshot = x.snapshot; }
-  return { ...r, snapshot, style };
+  return { ...r, snapshot: withAsmKeep(s, snapshot), style };
 }
 
 /**

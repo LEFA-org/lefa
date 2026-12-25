@@ -1,5 +1,6 @@
 // Media Lab 조립 · 덩어리 나누기 화면 (MEDIA_ASSEMBLY_V1): 샘플 3D 모델(Gingerbread House) 프로젝트 →
-// 켜짐(E2E_ASM=1): 조립 카드를 고르면 템플릿이 바뀌기 전에 화면이 뜬다 (뒤로 가면 그대로 · 추천대로 만들면 아무것도 저장하지 않는다) →
+// 켜짐(E2E_ASM=1): 조립이 기본인 프로젝트(?template=assembly)를 처음 열면 화면이 저절로 한 번 뜬다 (뒤로 가면 그대로 · 새로고침해도 다시 안 뜬다 · 추천대로 만들면 아무것도 저장하지 않는다). 모델 투어 등에서 조립 카드를 골라 바꿀 때는 뜨지 않고, 저장해 둔 덩어리 · 속도가 그대로 돌아온다 →
+// 덩어리를 고르면 누르기는 고른 덩어리의 부품만 잡는다 (앞을 가린 비친 부품은 지나쳐서 안쪽 부품이 눌린다 — 고르지 않았을 때는 그대로) →
 // 덩어리 합치기 · 순서 바꾸기 · 나누기(부품 고르기) · 부품 옮기기(3D를 눌러 팝업) · 고정 각도 + 안내 · 속도 · 받침 경고(막지 않는다) · 추천으로 되돌리기 →
 // "이대로 만들기"는 장면(sequence.settings.groups)에 저장하고 미리보기가 조립으로 바뀐다 · 조립 패널의 단추로 다시 열기 (바꾸면 토스트 + 되돌리기, 추천으로 되돌리면 저장이 지워진다) →
 // 속도 슬라이더 아래 "더 느리게 못 가요" 한 줄 (큰 모델) → axe(다크 · 라이트) · 휴대폰 390px(가로 스크롤 없음 · 44px).
@@ -80,6 +81,7 @@ export default {
       await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
     };
     const waitLoaded = async (page) => { await page.getByTestId('chunks-canvas').locator('canvas').waitFor({ timeout: 60000 }); await page.waitForFunction(() => document.querySelectorAll('[data-testid^="chunks-badge-"][data-shown="1"]').length > 0, null, { timeout: 60000 }); };
+    const motionOpen = async (page) => { const body = page.getByTestId('mi-motion-body'); if (!(await body.count())) await page.getByTestId('mi-motion-toggle').click(); await body.waitFor({ timeout: 15000 }); };
     mkdirSync(artifacts, { recursive: true });
 
     try {
@@ -99,20 +101,26 @@ export default {
         await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 60000 });
         return /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
       };
-      const id = await createProject(`Chunks ${stamp.toString(36)}`);
+      // 0. 조립이 아닌 템플릿으로 시작한 프로젝트에서 조립 카드를 고르면 화면이 뜨지 않고 바로 바뀐다 (모델 투어 등에서 조립으로 바꿀 때 다시 묻지 않는다)
+      const idT = await createProject(`Chunks switch ${stamp.toString(36)}`);
       await skipTour(p);
       await card(p, SLUG).waitFor({ timeout: 30000 });
       await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }).catch(() => undefined);
       const startSlug = (await preview(p).getAttribute('data-template'));
       expect(startSlug !== SLUG, 'a new project already is Assembly');
-
-      // 1. 조립 카드: 템플릿이 바뀌기 전에 화면이 뜬다 · 추천이 색 · 번호표로 보인다
       await p.waitForTimeout(1500); await skipTour(p);
       await card(p, SLUG).scrollIntoViewIfNeeded(); await card(p, SLUG).click();
-      await screen(p).waitFor({ timeout: 30000 });
+      await p.locator(`[data-testid=quick-preview][data-template="${SLUG}"]`).waitFor({ timeout: 30000 });
+      await p.waitForTimeout(2500);
+      expect(await screen(p).count() === 0, 'switching to Assembly from another template opened the chunks screen');
+      expect(snapshotOf(idT)?.templateSlug === SLUG || !!(await savedSnap(p, idT, (x) => x.templateSlug === SLUG, 'Assembly saved')), 'the switch did not reach Assembly');
+
+      // 1. 조립이 기본인 프로젝트(?template=assembly)를 처음 열면 화면이 저절로 한 번 뜬다 · 추천이 색 · 번호표로 보인다
+      const id = await createProject(`Chunks ${stamp.toString(36)}`, '?template=assembly');
+      await screen(p).waitFor({ timeout: 60000 });
       expect(await screen(p).getAttribute('role') === 'dialog', 'the chunks screen is not a dialog');
       expect(await screen(p).getAttribute('data-theme') === 'dark', 'the dark site theme gives a light screen');
-      expect(await screen(p).getAttribute('data-kind') === 'first', `the screen kind: ${await screen(p).getAttribute('data-kind')}`);
+      expect(await screen(p).getAttribute('data-kind') === 'adopt', `the screen kind: ${await screen(p).getAttribute('data-kind')}`);
       await waitLoaded(p); await settle(p);
       const sum0 = await summary(p); const n0 = await chunkCount(p);
       expect(/^\d+ recommended · \d[\d,]* parts?$/.test(sum0), `the summary: ${sum0}`);
@@ -123,21 +131,20 @@ export default {
       expect(await p.getByTestId('chunks-chip').isVisible(), 'the colour chip is missing');
       const shown = await p.locator('[data-testid^="chunks-badge-"][data-shown="1"]').count();
       expect(shown >= 2, `number badges in the 3D view: ${shown}`);
-      expect(await preview(p).getAttribute('data-template') === startSlug, 'the template changed before the screen was answered');
       await shot(p, 'chunks-desktop-dark-recommended');
       await axe(p, 'dark chunks, recommended', '[data-testid=chunks-screen]');
 
-      // 2. 뒤로: 템플릿은 그대로, 아무것도 저장되지 않는다. 초점은 누른 카드로 돌아온다
+      // 2. 뒤로: 아무것도 저장되지 않는다. 한 번 본 것으로 쳐서 새로고침해도 다시 뜨지 않는다 (조립 패널의 단추로는 언제든)
       await p.getByTestId('chunks-back').click();
       await screen(p).waitFor({ state: 'detached', timeout: 10000 });
-      expect(await preview(p).getAttribute('data-template') === startSlug, 'Back changed the template');
-      expect(snapshotOf(id)?.templateSlug !== SLUG, 'Back saved the Assembly template');
+      { const saved = snapshotOf(id); expect(await preview(p).getAttribute('data-template') === SLUG && (!saved || (saved.templateSlug === SLUG && groupsOf(saved) === undefined)), 'Back changed the project'); }
+      await p.goto(`${base}/studio/media/projects/${id}/edit`); await preview(p).waitFor({ timeout: 30000 }); await skipTour(p); await p.waitForTimeout(2500);
+      expect(await screen(p).count() === 0, 'the chunks screen opened again after a refresh');
 
-      // 3. Esc도 같다 (화면이 닫히고 템플릿은 그대로) → 다시 열어서 고친다
-      await card(p, SLUG).click(); await screen(p).waitFor(); await waitLoaded(p);
+      // 3. Esc도 같다 (화면이 닫힌다) → 조립 패널의 단추로 다시 열어서 고친다
+      await motionOpen(p); await p.getByTestId('asm-chunks-open').click(); await screen(p).waitFor(); await waitLoaded(p);
       await p.keyboard.press('Escape'); await screen(p).waitFor({ state: 'detached', timeout: 10000 });
-      expect(await preview(p).getAttribute('data-template') === startSlug, 'Esc changed the template');
-      await card(p, SLUG).click(); await screen(p).waitFor(); await waitLoaded(p);
+      await p.getByTestId('asm-chunks-open').click(); await screen(p).waitFor(); await waitLoaded(p);
 
       // 4. 합치기: 아래와 합치면 덩어리가 하나 줄고 부품 수가 합쳐진다 · "이대로 만들기" · "추천으로 되돌리기"가 나온다
       await select(p, 2);
@@ -156,7 +163,7 @@ export default {
       expect(await p.getByTestId('chunks-reset').count() === 0, 'Reset still shows after Reset');
       expect((await p.getByTestId('chunks-build').innerText()).includes('Build with the recommendation'), 'the primary button after Reset');
 
-      // 5b. 덩어리를 고르면 그 덩어리만 불투명하고 나머지는 비친다 (번호표도 흐리게) · 다시 누르면 전체 보기 · 비친 부품도 눌린다
+      // 5b. 덩어리를 고르면 그 덩어리만 불투명하고 나머지는 비친다 (번호표도 흐리게) · 다시 누르면 전체 보기 · 고르면 누르기는 고른 덩어리의 부품만 잡는다
       const focusOf = (page) => screen(page).getAttribute('data-focus');
       const fadedBadges = (page) => page.locator('[data-testid^="chunks-badge-"][data-faded]').count();
       expect(await focusOf(p) === null && await fadedBadges(p) === 0, 'a chunk is focused before any was picked');
@@ -166,10 +173,33 @@ export default {
       expect(await p.getByTestId('chunks-card-2').getAttribute('data-on') !== null && await p.getByTestId('chunks-card-2').getByTestId('chunks-speed').isVisible(), 'the picked chunk lost its controls');
       await p.waitForTimeout(500); await shot(p, '투명-데스크톱-덩어리고름');
       await p.getByTestId('chunks-select-3').click(); expect(await focusOf(p) !== f2, 'picking another chunk kept the old focus'); await p.waitForTimeout(500); await shot(p, '투명-데스크톱-다른덩어리');
-      // 비친 부품도 누르면 팝업이 열리고 (부품 옮기기) 초점은 그 부품의 덩어리로 옮겨 간다
-      await clickBadge(p, 1); await p.getByTestId('chunks-popup').waitFor({ timeout: 10000 });
-      expect(await focusOf(p) !== null, 'the focus was lost when a faded part was tapped');
-      await p.keyboard.press('Escape'); await p.getByTestId('chunks-popup').waitFor({ state: 'detached' });
+      // 덩어리를 고른 동안 누르기는 고른 덩어리의 부품만 잡는다: 가장 안쪽 덩어리(1)를 고르고 화면 한가운데를 훑어 누르면, 앞을 가린 바깥 덩어리의 부품이 아니라 늘 1번 덩어리의 부품이 잡힌다
+      // (고르지 않은 전체 보기에서는 같은 자리에서 바깥 덩어리가 잡힌다 — 그래서 이 검사가 뜻을 가진다)
+      const sweep = async (want) => {
+        const box = await p.getByTestId('chunks-canvas').boundingBox(); const hits = [];
+        for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 7; gx++) {
+          await p.mouse.click(box.x + box.width * (0.2 + 0.6 * gx / 6), box.y + box.height * (0.2 + 0.6 * gy / 6));
+          await p.waitForTimeout(120);
+          if (await p.getByTestId('chunks-popup').count()) { hits.push(await p.locator('.lf-chk-pop__d').innerText()); await p.keyboard.press('Escape'); await p.getByTestId('chunks-popup').waitFor({ state: 'detached' }); }
+          if (want === 'focus' && (await focusOf(p)) === null) throw new Error('the focus was lost while tapping');
+        }
+        return hits;
+      };
+      await p.getByTestId('chunks-select-1').click(); await settle(p);
+      const inner = await nameOfCard(p, 1);
+      const focusedHits = await sweep('focus');
+      expect(focusedHits.length >= 3, `taps that grabbed a part with chunk 1 focused: ${focusedHits.length}`);
+      expect(focusedHits.every((h) => h.endsWith(` in ${inner}`)), `a tap grabbed a part of another chunk while ${inner} was focused: ${[...new Set(focusedHits)].slice(0, 4).join(' | ')}`);
+      // 안쪽 부품이 잡힌 모습을 남긴다 (팝업이 "… in 1번 덩어리")
+      { const box = await p.getByTestId('chunks-canvas').boundingBox(); let got = false;
+        for (let gy = 0; gy < 7 && !got; gy++) for (let gx = 0; gx < 7 && !got; gx++) { await p.mouse.click(box.x + box.width * (0.3 + 0.4 * gx / 6), box.y + box.height * (0.3 + 0.4 * gy / 6)); await p.waitForTimeout(150); got = (await p.getByTestId('chunks-popup').count()) > 0; }
+        expect(got, 'no tap grabbed a part of the focused chunk'); await settle(p); await p.waitForTimeout(400); await shot(p, '덩어리-고름-안쪽부품-잡힘'); await p.keyboard.press('Escape'); await p.getByTestId('chunks-popup').waitFor({ state: 'detached' }); }
+      await p.getByTestId('chunks-select-1').click(); // 다시 누르면 전체 보기
+      expect(await focusOf(p) === null, 'clicking chunk 1 again did not return to the full view');
+      const fullHits = await sweep('full');
+      expect(fullHits.some((h) => !h.endsWith(` in ${inner}`)), `in the full view every tap grabbed chunk 1 — the check above proves nothing: ${[...new Set(fullHits)].join(' | ')}`);
+      await p.getByTestId('chunks-select-2').click(); await settle(p); // 이 아래 검사들은 2번을 고른 모습에서 이어 간다
+      await p.getByTestId('chunks-select-3').click(); await settle(p);
       // 고른 덩어리를 다시 누르면 전체 보기
       const nowOn = await p.locator('[data-testid^="chunks-card-"][data-on]').getAttribute('data-testid'); const nn = nowOn.replace('chunks-card-', '');
       await p.getByTestId(`chunks-select-${nn}`).click();
@@ -250,12 +280,11 @@ export default {
       await p.getByTestId('chunks-card-2').getByTestId('chunks-speed').getByRole('radio', { name: 'Faster' }).click();
       expect((await p.getByTestId('chunks-select-2').innerText()).includes('Faster'), 'the card does not say Faster');
 
-      // 11. 이대로 만들기: 미리보기가 조립으로 바뀌고 장면에 덩어리가 저장된다 (각도 · 속도 포함)
+      // 11. 이대로 만들기: 장면에 덩어리가 저장된다 (각도 · 속도 포함) · 되돌리기 토스트
       const wantChunks = await chunkCount(p);
       await p.getByTestId('chunks-build').click();
       await screen(p).waitFor({ state: 'detached', timeout: 30000 });
-      await p.locator(`[data-testid=quick-preview][data-template="${SLUG}"]`).waitFor({ timeout: 30000 });
-      await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly' }).waitFor();
+      await p.locator('.ult-toast').filter({ hasText: 'Assembly chunks' }).first().waitFor();
       const s1 = await savedSnap(p, id, (x) => x.templateSlug === SLUG && !!groupsOf(x), 'the chunks saved');
       const g1 = groupsOf(s1);
       expect(g1.length === wantChunks, `${g1.length} chunks saved, ${wantChunks} on the screen`);
@@ -264,8 +293,22 @@ export default {
       expect(g1.reduce((a, g) => a + g.parts.length, 0) === total0, 'the saved chunks lost or doubled parts');
       expect(s1.scenes.map((x) => x.name).join('/') === 'Hook/Assembly/Reveal', `scenes: ${s1.scenes.map((x) => x.name).join(' / ')}`);
 
+      // 11b. 모델 투어로 바꿨다가 조립으로 돌아와도 화면이 뜨지 않고, 저장해 둔 덩어리 · 속도가 그대로 돌아온다 (투어에 있는 동안은 direction.asmKeep이 기억한다)
+      const TOUR = 'hero-reveal';
+      await card(p, TOUR).scrollIntoViewIfNeeded(); await card(p, TOUR).click();
+      await p.locator(`[data-testid=quick-preview][data-template="${TOUR}"]`).waitFor({ timeout: 30000 });
+      const sTour = await savedSnap(p, id, (x) => x.templateSlug === TOUR, 'the Model tour saved');
+      expect(JSON.stringify(sTour.direction?.asmKeep?.groups) === JSON.stringify(g1), 'the Model tour did not remember the chunks');
+      expect(await screen(p).count() === 0, 'the chunks screen opened on the way to the Model tour');
+      await card(p, SLUG).scrollIntoViewIfNeeded(); await card(p, SLUG).click();
+      await p.locator(`[data-testid=quick-preview][data-template="${SLUG}"]`).waitFor({ timeout: 30000 });
+      const sBack = await savedSnap(p, id, (x) => x.templateSlug === SLUG && !!groupsOf(x), 'back to Assembly with the chunks');
+      await p.waitForTimeout(2500);
+      expect(await screen(p).count() === 0, 'going from the Model tour back to Assembly opened the chunks screen again');
+      expect(JSON.stringify(groupsOf(sBack)) === JSON.stringify(g1), 'the chunks changed on the way through the Model tour');
+      expect(sBack.direction?.asmKeep === undefined, 'Assembly still carries the remembered chunks next to the scene ones');
+
       // 12. 조립 패널의 단추: 다시 열고 (저장된 것으로 시작) 그대로 닫으면 아무것도 안 바뀐다
-      const motionOpen = async (page) => { const body = page.getByTestId('mi-motion-body'); if (!(await body.count())) await page.getByTestId('mi-motion-toggle').click(); await body.waitFor({ timeout: 15000 }); };
       await motionOpen(p); await p.getByTestId('asm-chunks').waitFor({ timeout: 15000 });
       expect((await p.getByTestId('asm-chunks-open').innerText()).includes(`Split into chunks · ${wantChunks}`), `the panel button: ${await p.getByTestId('asm-chunks-open').innerText()}`);
       await shot(p, 'chunks-desktop-dark-panel-button');
