@@ -32,7 +32,7 @@ import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import { setLength } from '../media-quick';
-import { maxTotalSecondsFor, type ProjectLength } from '../media-length-config';
+import { lengthCustomMaxSecondsFor, maxTotalSecondsFor, type ProjectLength } from '../media-length-config';
 import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
 import type { PhotoBuild } from './photo-templates';
 import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
@@ -1283,8 +1283,11 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const prevDefaultS = sourceTemplate(existing.templateSlug ?? '')?.durationS;
   const followsTemplate = templateOwnLengthS(slug) !== null && existing.templateSlug !== slug && (Math.round(nowS) === WIZARD_DEFAULT_LENGTH_S || (prevDefaultS !== undefined && Math.round(nowS) === Math.round(prevDefaultS)) || engineLengthOf(existing));
   // 칩으로 고른 길이(o.length): target = 그 초, auto = 템플릿의 길이 (사람이 고친 글자 · 배경 · 카메라는 아래에서 그대로 남는다). 안 골랐으면 지금 길이 · 옛 프로젝트의 length는 따라간다
-  const asked = o.length ? lengthField(o.length, slug) : null; const carriedLen: ProjectLength | undefined = asked ?? existing.length;
-  const lengthS = asked?.mode === 'target' ? asked.seconds! : asked ? templateOwnLengthS(slug) ?? WIZARD_DEFAULT_LENGTH_S : followsTemplate ? findTemplate(slug)!.durationS : nowS;
+  // 조립(본편 600초)에서 나올 때: 길고 긴 길이를 새 템플릿의 한도에 맞춰 줄인다 (안 그러면 장면 검증이 저장을 거부한다)
+  const bodyMax = lengthCustomMaxSecondsFor(slug);
+  const fitLen = (l: ProjectLength | undefined): ProjectLength | undefined => (l?.mode === 'target' && l.seconds !== undefined && l.seconds > bodyMax ? { ...l, seconds: bodyMax } : l);
+  const asked = o.length ? lengthField(o.length, slug) : null; const carriedLen: ProjectLength | undefined = asked ?? fitLen(existing.length);
+  const lengthS = Math.min(asked?.mode === 'target' ? asked.seconds! : asked ? templateOwnLengthS(slug) ?? WIZARD_DEFAULT_LENGTH_S : followsTemplate ? findTemplate(slug)!.durationS : nowS, bodyMax);
   const input: TemplateBuildOptions = {
     aspect: existing.aspect, fps: existing.fps, durationS: lengthS,
     hasModel: !!model, ...(model ? { modelAssetId: model } : {}), photos, videos, photoDates, partCount: existing.work.partCount, frontYawDeg: existing.direction?.frontYawDeg ?? null,
@@ -1391,7 +1394,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 사람이 고른 카메라 경로: 컷 수 · 컷 종류가 같으면 컷마다 남기고, 다르면 모두 Auto (camera-path carryCameraPaths — 요약 알림에 남은 · 바뀐 것으로)
   const paths = carryCameraPaths(existing, texts.replaced ? fitEndingLink(placed) : placed);
   // 사진 템플릿은 길이가 사진 수 × Speed라 옛 길이와 다르다: 글자 · 음악이 새 끝을 넘지 않게
-  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || slug === STORY_SLUG || slug === DETAIL_SLUG || ASSEMBLY_ENGINES.includes(slug) || followsTemplate ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
+  let snapshot = isPhotoTemplate(slug) || slug === 'infinite-loop' || slug === BUILD_SLUG || slug === STORY_SLUG || slug === DETAIL_SLUG || ASSEMBLY_ENGINES.includes(slug) || followsTemplate || paths.snapshot.durationFrames < existing.durationFrames ? fitClipsToTotal(paths.snapshot) : paths.snapshot; // 길이가 정해진 템플릿은 음악 · 글자를 새 길이로 맞춘다
   // 루프: 음악은 루프 길이로 자르고 끝에서 줄이지 않는다 (이음새가 들리지 않게 — loop.fitLoopMusic)
   if (slug === 'infinite-loop') snapshot = { ...snapshot, tracks: fitLoopMusic(snapshot.tracks, snapshot.durationFrames) };
   // 크레딧 줄 (P2): 마지막 장면 위의 글자라 새 마지막 장면으로 다시 놓는다 (옛 장면 시간에 남지 않게)

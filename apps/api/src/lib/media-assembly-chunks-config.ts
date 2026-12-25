@@ -17,6 +17,10 @@ export const CHUNKS_UI_CONFIG = {
   dimOthers: 0.72,
   /** 고정 각도의 방위 · 높이를 적는 자릿수 (소수 첫째 자리) */
   angleDecimals: 1,
+  /** 번호표 지름 (px) · 서로 이만큼은 떨어지게 밀어낸다 (겹치면 모델이 가려진다). 고른 덩어리 것은 한 칸 크다 */
+  badge: { desktop: 28, phone: 20, selectedExtra: 4, gap: 2, iterations: 12 },
+  /** 폰에서 모델을 영역에 크게 잡는 배율 (뷰어가 처음 잡은 거리 × 이 값 — 작을수록 가깝다) */
+  phoneZoom: 0.92,
 } as const;
 
 /** i번째(0부터) 덩어리의 3D 색 */
@@ -74,4 +78,37 @@ export function cameraFromAngles(camera: { position: readonly number[]; target: 
   const dist = Math.hypot(camera.position[0]! - tx, camera.position[1]! - ty, camera.position[2]! - tz) || 1;
   const y = (yawDeg * Math.PI) / 180; const e = (Math.max(-89, Math.min(89, elevationDeg)) * Math.PI) / 180;
   return { position: [tx + dist * Math.sin(y) * Math.cos(e), ty + dist * Math.sin(e), tz + dist * Math.cos(y) * Math.cos(e)], target: [tx, ty, tz], fov: camera.fov };
+}
+
+/**
+ * 번호표 자리 펴기: 화면 좌표의 번호표들이 minDist 안에서 겹치면 서로 밀어낸다 (모델이 가려지지 않게). 고른 번호표(fixed)는 그 자리에 두고 나머지가 비킨다.
+ * 같은 자리에 겹쳐 있으면 번호 순서대로 부채꼴로 흩는다. 입력은 건드리지 않고 새 배열을 돌려준다 (순서 그대로).
+ */
+export function spreadBadges(points: readonly { x: number; y: number }[], minDist: number, fixed: number | null = null, iterations: number = CHUNKS_UI_CONFIG.badge.iterations): { x: number; y: number }[] {
+  const p = points.map((q) => ({ x: q.x, y: q.y }));
+  for (let it = 0; it < iterations; it++) {
+    let moved = false;
+    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+      let dx = p[j]!.x - p[i]!.x, dy = p[j]!.y - p[i]!.y; let d = Math.hypot(dx, dy);
+      if (d >= minDist) continue;
+      if (d < 1e-6) { const a = (j * 2.399963) % (2 * Math.PI); dx = Math.cos(a); dy = Math.sin(a); d = 1; }
+      const push = minDist - d; const ux = dx / d, uy = dy / d; moved = true;
+      if (i === fixed) { p[j]!.x += ux * push; p[j]!.y += uy * push; }
+      else if (j === fixed) { p[i]!.x -= ux * push; p[i]!.y -= uy * push; }
+      else { p[i]!.x -= (ux * push) / 2; p[i]!.y -= (uy * push) / 2; p[j]!.x += (ux * push) / 2; p[j]!.y += (uy * push) / 2; }
+    }
+    if (!moved) break;
+  }
+  return p;
+}
+
+/** 저장된 덩어리를 지금 모델에 맞춰 보인다: 모델에 없는 부품은 빼고, 어느 덩어리에도 없는 부품은 마지막 덩어리로 (planGroups의 마지막 덩어리 규칙) */
+export function foldIntoLast(saved: AssemblyGroup[] | null, now: AssemblyGroup[]): AssemblyGroup[] | null {
+  if (!saved?.length) return saved;
+  const known = new Set(now.flatMap((g) => g.parts)); const seen = new Set<string>();
+  const kept = saved.map((g) => ({ ...g, parts: g.parts.filter((id) => known.has(id) && !seen.has(id) && !!seen.add(id)) }));
+  const extra = [...known].filter((id) => !seen.has(id));
+  if (extra.length) { const last = kept.length - 1; kept[last] = { ...kept[last]!, parts: [...kept[last]!.parts, ...extra] }; }
+  const rest = kept.filter((g) => g.parts.length);
+  return rest.length ? rest : saved;
 }

@@ -35,6 +35,7 @@ export const mediaChunks: Catalog = {
   'Already here': '지금 여기',
   'Tap the parts to split off · {n} selected': '나눌 부품을 눌러 보세요. {n}개 골랐어요',
   'Make a new chunk': '새 덩어리로',
+  'You can have up to {n} chunks.': '덩어리는 최대 {n}개까지 만들 수 있어요.',
   'Leave at least one part behind.': '한 개는 남겨 주세요.',
   // 아래 단추
   'Build with the recommendation': '추천대로 만들기',

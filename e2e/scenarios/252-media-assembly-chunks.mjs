@@ -83,20 +83,23 @@ export default {
     mkdirSync(artifacts, { recursive: true });
 
     try {
-      // ── 프로젝트 만들기 (조립이 아직 아닌 상태로 시작)
-      await p.goto(`${base}/studio/media/new`);
-      await toSource(h1(p)); await p.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 30000 }); await skipTour(p);
-      const sampleCard = p.locator('label.lf-mwiz__card', { hasText: 'Try a sample' });
-      if (!await sampleCard.count()) throw new Error('252: this database has no sample model — seed it with LITOR_PACK_BIN');
-      await sampleCard.click();
-      await p.locator('.lf-mwiz__row', { hasText: 'Gingerbread House' }).click();
-      await sourceContinue(p);
-      await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
-      await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
-      await p.getByLabel('Project name').fill(`Chunks ${stamp.toString(36)}`);
-      await p.getByRole('button', { name: 'Create project' }).click();
-      await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 60000 });
-      const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+      // ── 프로젝트 만들기 (조립이 아직 아닌 상태로 시작) — query가 있으면 마법사 주소에 붙인다 (?template=assembly)
+      const createProject = async (name, query = '') => {
+        await p.goto(`${base}/studio/media/new${query}`);
+        await toSource(h1(p)); await p.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 30000 }); await skipTour(p);
+        const sampleCard = p.locator('label.lf-mwiz__card', { hasText: 'Try a sample' });
+        if (!await sampleCard.count()) throw new Error('252: this database has no sample model — seed it with LITOR_PACK_BIN');
+        await sampleCard.click();
+        await p.locator('.lf-mwiz__row', { hasText: 'Gingerbread House' }).click();
+        await sourceContinue(p);
+        await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
+        await p.getByRole('radio', { name: /^9:16/ }).check({ force: true });
+        await p.getByLabel('Project name').fill(name);
+        await p.getByRole('button', { name: 'Create project' }).click();
+        await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 60000 });
+        return /projects\/([0-9a-f-]{36})/.exec(p.url())[1];
+      };
+      const id = await createProject(`Chunks ${stamp.toString(36)}`);
       await skipTour(p);
       await card(p, SLUG).waitFor({ timeout: 30000 });
       await p.locator('.lf-mq-preview__cover').waitFor({ state: 'detached', timeout: 60000 }).catch(() => undefined);
@@ -289,6 +292,32 @@ export default {
         await l.keyboard.press('Escape'); await screen(l).waitFor({ state: 'detached' });
       } finally { await light.close(); }
 
+      // 16b. 처음부터 조립인 프로젝트(?template=assembly): 덩어리를 고른 적이 없으면 처음 연 때 화면이 뜬다 (템플릿은 그대로). 넘기면 다시 열리지 않는다
+      const id2 = await createProject(`Chunks adopt ${stamp.toString(36)}`, '?template=assembly');
+      await screen(p).waitFor({ timeout: 60000 }); await waitLoaded(p);
+      expect(await screen(p).getAttribute('data-kind') === 'adopt', `the screen kind for an Assembly project: ${await screen(p).getAttribute('data-kind')}`);
+      expect(await preview(p).getAttribute('data-template') === SLUG || snapshotOf(id2)?.templateSlug === SLUG, 'the ?template=assembly project is not Assembly');
+      expect((await p.getByTestId('chunks-build').innerText()).includes('Build with the recommendation'), 'the primary button on the first open');
+      const nA = await chunkCount(p);
+      await shot(p, 'chunks-desktop-dark-adopt');
+      await p.getByTestId('chunks-build').click(); await screen(p).waitFor({ state: 'detached' });
+      expect(await p.locator('.ult-toast').filter({ hasText: 'Assembly chunks' }).count() === 0, 'the recommendation answered with a toast');
+      await p.goto(`${base}/studio/media/projects/${id2}/edit`); await preview(p).waitFor({ timeout: 30000 }); await skipTour(p); await p.waitForTimeout(2500);
+      expect(await screen(p).count() === 0, 'a project that was already answered opens the chunks screen again');
+      expect(groupsOf(snapshotOf(id2)) === undefined, 'answering with the recommendation stored chunks');
+      // 고쳐서 넘기면 저장된다 (되돌리기 토스트) — 다른 프로젝트로 한 번 더
+      const id3 = await createProject(`Chunks adopt2 ${stamp.toString(36)}`, '?template=assembly');
+      await screen(p).waitFor({ timeout: 60000 }); await waitLoaded(p);
+      await select(p, 1); await p.getByTestId('chunks-card-1').getByTestId('chunks-merge').click();
+      expect((await chunkCount(p)) === nA - 1, 'the merge on the first open');
+      await p.getByTestId('chunks-build').click(); await screen(p).waitFor({ state: 'detached' });
+      await savedSnap(p, id3, (x) => x.templateSlug === SLUG && groupsOf(x)?.length === nA - 1, 'the chunks saved from the first open');
+      // 닫기(Back)만 해도 넘긴 것으로 친다
+      const id4 = await createProject(`Chunks adopt3 ${stamp.toString(36)}`, '?template=assembly');
+      await screen(p).waitFor({ timeout: 60000 }); await waitLoaded(p); await p.getByTestId('chunks-back').click(); await screen(p).waitFor({ state: 'detached' });
+      await p.goto(`${base}/studio/media/projects/${id4}/edit`); await preview(p).waitFor({ timeout: 30000 }); await skipTour(p); await p.waitForTimeout(2500);
+      expect(await screen(p).count() === 0, 'Back did not count as answered');
+
       // 17. 휴대폰 390px: 가로 스크롤 없음 · 44px · 같은 화면이 세로로 쌓인다 (아래 버튼은 붙어 있다)
       const phone = await open('light', { width: 390, height: 844 }, { isMobile: true, hasTouch: true, userAgent: IPHONE_UA });
       const m = ready(await phone.newPage());
@@ -302,6 +331,11 @@ export default {
         expect(await screen(m).getAttribute('data-phone') !== null, 'the phone layout is off at 390px');
         await small(m, 'the chunks screen on the phone', /chunks|lf-chk/);
         const foot = await m.getByTestId('chunks-build').boundingBox(); expect(foot && foot.y + foot.height <= 844 + 1 && foot.height >= 44, `the build button is not on screen / under 44px: ${JSON.stringify(foot)}`);
+        const dims = await m.evaluate(() => { const hs = (q) => [...document.querySelectorAll(`.lf-chk ${q}`)].map((e) => Math.round(e.getBoundingClientRect().height)); const bs = [...document.querySelectorAll('.lf-chk__badge[data-shown="1"]')].map((e) => Math.round(e.getBoundingClientRect().width)); return { badge: Math.max(...bs), seg: hs('.ult-segmented__item'), acts: hs('.lf-chk-acts .ult-button') }; });
+        expect(dims.badge <= 24, `the phone number badges are ${dims.badge}px`); expect(dims.seg.every((x) => x <= 33) && dims.acts.every((x) => x <= 33), `the phone buttons are thicker than the mockup: ${JSON.stringify(dims)}`);
+        const bx = await m.locator('.lf-chk__badge[data-shown="1"]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+        let tight = 0; for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) if (Math.hypot(bx[i][0] - bx[j][0], bx[i][1] - bx[j][1]) < 19) tight++;
+        expect(tight === 0, `${tight} phone number badges overlap`);
         await shot(m, 'chunks-phone-light-recommended'); await axe(m, 'light phone chunks screen', '[data-testid=chunks-screen]');
         await select(m, 2); await oneRow(m, 'phone');
         await m.getByTestId('chunks-card-2').getByTestId('chunks-angle').getByRole('radio', { name: 'Lock the current angle' }).click(); await settle(m);

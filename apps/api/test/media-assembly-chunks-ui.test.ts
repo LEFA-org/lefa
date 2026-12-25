@@ -1,6 +1,6 @@
 // 조립 덩어리 나누기 화면의 순수 함수 (DB 없음): 색 · 각도 변환 · "고쳤는가" · 부품이 든 덩어리 · 번호표 부품 · 카메라. 화면 자체는 E2E(252)가 본다.
 import { describe, expect, it } from 'vitest';
-import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, groupIndexOfPart, labelPartOf, partGroupIndex, partTotal, sameAsRecommended, viewAnglesOf, withoutEmpty } from '../src/lib/media-assembly-chunks-config';
+import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, groupIndexOfPart, labelPartOf, partGroupIndex, partTotal, foldIntoLast, sameAsRecommended, spreadBadges, viewAnglesOf, withoutEmpty } from '../src/lib/media-assembly-chunks-config';
 import { mergeGroups, moveParts, recommendGroups, splitGroup, updateGroup } from '../src/lib/media-scene/assembly-sequence';
 import { cube } from './media-seq-fixtures';
 
@@ -62,4 +62,35 @@ describe('chunk screen: parts and labels', () => {
     expect(labelPartOf({ parts: ['x', 'y'] }, () => null)).toBe('x');
     expect(labelPartOf({ parts: [] }, () => null)).toBeNull();
   });
+});
+
+describe('chunk screen: number badges do not pile up', () => {
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  it('badges closer than the minimum are pushed apart, the chosen one stays put, and the input is not changed', () => {
+    const pts = [{ x: 100, y: 100 }, { x: 104, y: 102 }, { x: 98, y: 96 }, { x: 300, y: 300 }];
+    const copy = JSON.parse(JSON.stringify(pts)); const out = spreadBadges(pts, 22, 1);
+    expect(pts).toEqual(copy); expect(out[1]).toEqual(pts[1]); expect(out[3]).toEqual(pts[3]);
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(dist(out[i]!, out[j]!)).toBeGreaterThanOrEqual(21);
+  });
+  it('badges on exactly the same spot are scattered, far ones are left alone', () => {
+    const out = spreadBadges([{ x: 50, y: 50 }, { x: 50, y: 50 }, { x: 50, y: 50 }], 22);
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(dist(out[i]!, out[j]!)).toBeGreaterThanOrEqual(21);
+    const far = [{ x: 0, y: 0 }, { x: 100, y: 0 }]; expect(spreadBadges(far, 22)).toEqual(far); expect(spreadBadges([], 22)).toEqual([]);
+  });
+});
+
+describe('chunk screen: stored chunks after the model changed', () => {
+  const now = [g('a', ['p1', 'p2']), g('b', ['p3', 'p4', 'p5'])];
+  it('parts that are in no chunk (new or never listed) show in the last chunk, like the engine builds them', () => {
+    const out = foldIntoLast([g('a', ['p1']), g('b', ['p3'])], now)!;
+    expect(out.map((x) => x.parts)).toEqual([['p1'], ['p3', 'p2', 'p4', 'p5']]);
+  });
+  it('parts the model no longer has are dropped, and a chunk left empty goes away', () => {
+    const out = foldIntoLast([g('a', ['gone']), g('b', ['p1', 'p2', 'p3', 'p4', 'p5', 'old'])], now)!;
+    expect(out.map((x) => x.id)).toEqual(['b']); expect(out[0]!.parts).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+  });
+  it('a stored list that already matches the model is unchanged (nothing to tell the owner)', () => {
+    const out = foldIntoLast(now, now)!; expect(sameAsRecommended(out, now)).toBe(true);
+  });
+  it('no stored chunks stays as it is', () => { expect(foldIntoLast(null, now)).toBeNull(); });
 });

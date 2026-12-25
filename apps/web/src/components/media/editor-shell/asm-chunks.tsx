@@ -12,7 +12,7 @@ import type { ModelViewer, Pin, ScreenPin } from '@lefa/viewer';
 import { loadModel } from '@/lib/media/model';
 import type { T } from '@/lib/i18n';
 import { ASSEMBLY_GROUPS_CONFIG as G } from '@api/lib/media-assembly-groups-config';
-import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, groupIndexOfPart, labelPartOf, partTotal, sameAsRecommended, viewAnglesOf, withoutEmpty } from '@api/lib/media-assembly-chunks-config';
+import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, groupIndexOfPart, labelPartOf, partTotal, foldIntoLast, sameAsRecommended, spreadBadges, viewAnglesOf, withoutEmpty } from '@api/lib/media-assembly-chunks-config';
 import { asmGroupsOf } from '@api/lib/media-scene/assembly';
 import { groupWarnings, mergeGroups, moveGroup, moveParts, recommendGroups, splitGroup, updateGroup, type AssemblyGroup } from '@api/lib/media-scene/assembly-sequence';
 import type { ModelInfo } from '@api/lib/media-scene';
@@ -33,10 +33,11 @@ export function AsmChunks() {
 
 type Popup = { partId: string; x: number; y: number };
 
-function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first' | 'reopen'; model: ModelInfo; revisionId: string }) {
+function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first' | 'reopen' | 'adopt'; model: ModelInfo; revisionId: string }) {
   const { t, s, p, phone } = sh;
   const recommended = useMemo(() => recommendGroups(model), [model]);
-  const stored = useMemo(() => (kind === 'reopen' ? asmGroupsOf(s) : null), []); // eslint-disable-line react-hooks/exhaustive-deps — 연 때의 저장값
+  // 저장된 덩어리: 모델이 바뀐 뒤라면 사라진 부품은 빼고, 어느 덩어리에도 없는 새 부품은 마지막 덩어리에 넣어 보인다 (엔진이 영상을 만들 때와 같다)
+  const stored = useMemo(() => (kind === 'reopen' ? foldIntoLast(asmGroupsOf(s), recommended) : null), []); // eslint-disable-line react-hooks/exhaustive-deps — 연 때의 저장값
   const [groups, setGroups] = useState<AssemblyGroup[]>(() => stored ?? recommended);
   const [selId, setSelId] = useState<string | null>(() => (stored ?? recommended)[0]?.id ?? null);
   const [mode, setMode] = useState<'browse' | 'split'>('browse');
@@ -45,7 +46,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
   const [viewer, setViewer] = useState<ModelViewer | null>(null);
   const [loading, setLoading] = useState(true); const [pct, setPct] = useState(0); const [failed, setFailed] = useState(false);
   const root = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const stage = useRef<HTMLDivElement>(null);
-  const badges = useRef(new Map<number, HTMLSpanElement>());
+  const badges = useRef(new Map<number, HTMLSpanElement>()); const selNo = useRef<number | null>(null);
   // 편집기는 늘 어둡지만(<html data-theme="dark">로 고정) 이 화면은 사이트 테마를 따른다 — 시안이 라이트도 있다. 고른 값은 <html data-theme-pref>에 남아 있다
   const [theme] = useState<'light' | 'dark'>(() => {
     if (typeof document === 'undefined') return 'dark';
@@ -58,6 +59,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
   const warnings = useMemo(() => groupWarnings(model, groups), [model, groups]);
   const total = partTotal(groups);
   const selIndex = groups.findIndex((g) => g.id === selId); const sel = selIndex >= 0 ? groups[selIndex]! : null;
+  selNo.current = selIndex >= 0 ? selIndex + 1 : null;
   const instIndex = useMemo(() => new Map(model.instances.map((i) => [i.id, i])), [model]);
   const labelParts = useMemo(() => groups.map((g) => labelPartOf(g, (id) => { const tr = instIndex.get(id)?.transform; return tr && tr.length >= 15 ? [tr[12]!, tr[13]!, tr[14]!] : null; })), [groups, instIndex]);
 
@@ -68,7 +70,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
     setLoading(true); setFailed(false);
     loadModel(host.current, revisionId, { signal: ac.signal, onProgress: (f) => !gone && setPct(Math.round(f * 100)) }).then((m) => {
       if (gone) { m.viewer.dispose(); return; }
-      v = m.viewer; setViewer(v); setLoading(false);
+      v = m.viewer; if (phone) v.zoomBy(C.phoneZoom, 0); setViewer(v); setLoading(false);
     }, () => { if (!gone) { setFailed(true); setLoading(false); } });
     return () => { gone = true; ac.abort(); if (v) { v.onFrame = null; v.pins = []; v.dispose(); } setViewer(null); };
   }, [revisionId]);
@@ -89,13 +91,17 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
     const pins: Pin[] = []; groups.forEach((_, i) => { const id = labelParts[i]; if (id) pins.push({ number: i + 1, partId: id, localPoint: [0, 0, 0], status: 'open' }); });
     viewer.pins = pins;
     viewer.onFrame = (list: ScreenPin[]) => {
+      const shown = list.filter((pin) => badges.current.has(pin.number) && pin.visible);
+      const d = (phone ? C.badge.phone : C.badge.desktop) + C.badge.gap;
+      const at = spreadBadges(shown.map((pin) => ({ x: pin.x, y: pin.y })), d, shown.findIndex((pin) => pin.number === selNo.current));
       for (const pin of list) {
         const el = badges.current.get(pin.number); if (!el) continue;
-        el.style.transform = `translate(${pin.x.toFixed(1)}px, ${pin.y.toFixed(1)}px) translate(-50%, -50%)`;
+        const k = shown.indexOf(pin); const x = k >= 0 ? at[k]!.x : pin.x, y = k >= 0 ? at[k]!.y : pin.y;
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
         el.dataset.shown = pin.visible ? '1' : '0'; el.dataset.behind = pin.behind ? '1' : '0';
       }
     };
-  }, [viewer, groups, labelParts]);
+  }, [viewer, groups, labelParts, phone, selId]);
   // 누르기 (끌지 않고 누른 곳의 부품)
   const pickRef = useRef<(id: string | null, x: number, y: number) => void>(() => {});
   pickRef.current = (id, x, y) => {
@@ -133,10 +139,11 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
   const speedOf = (g: AssemblyGroup) => String(g.speed);
   const shift = (id: string, by: number) => setGroups((x) => { const at = x.findIndex((g) => g.id === id); return at < 0 ? x : moveGroup(x, id, at + by); });
   const mergeDown = (id: string) => setGroups((x) => { const at = x.findIndex((g) => g.id === id); return at < 0 || at + 1 >= x.length ? x : mergeGroups(x, [id, x[at + 1]!.id]); });
-  const startSplit = () => { setPopup(null); setPicks([]); setMode('split'); };
+  const atCap = groups.length >= G.maxGroups;
+  const startSplit = () => { if (atCap) return; setPopup(null); setPicks([]); setMode('split'); };
   const stopSplit = () => { setMode('browse'); setPicks([]); };
   const splitOff = () => {
-    if (!sel || !picks.length || picks.length >= sel.parts.length) return;
+    if (atCap || !sel || !picks.length || picks.length >= sel.parts.length) return;
     const before = new Set(groups.map((g) => g.id)); const next = splitGroup(groups, sel.id, picks);
     setGroups(next); setSelId(next.find((g) => !before.has(g.id))?.id ?? sel.id); stopSplit();
   };
@@ -144,6 +151,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
   const reset = () => { setGroups(recommended); setSelId(recommended[0]?.id ?? null); setPopup(null); stopSplit(); };
   const done = () => {
     // 고치지 않았거나 저장된 것과 같으면 새로 적용하지 않는다 (reopen) — 추천 그대로 만들면 저장하지 않는다 (groups 없음)
+    if (kind === 'adopt' && !edited) { sh.closeChunks(); return; }
     if (kind === 'reopen') { const same = stored ? sameAsRecommended(groups, stored) : !edited; if (same) { sh.closeChunks(); return; } }
     sh.chunkApply(edited ? groups : null);
   };
@@ -248,7 +256,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
                           <IconButton variant="secondary" aria-label={t('Build later')} icon={<ArrowDown size={18} />} disabled={i === groups.length - 1} onClick={() => shift(g.id, 1)} data-testid="chunks-down" />
                           <span className="lf-chk-acts__gap" />
                           <Button variant="secondary" leadingIcon={<Merge size={16} />} disabled={i === groups.length - 1} onClick={() => mergeDown(g.id)} data-testid="chunks-merge">{t('Merge down')}</Button>
-                          <Button variant="secondary" leadingIcon={<Split size={16} />} disabled={g.parts.length < 2} onClick={startSplit} data-testid="chunks-split">{t('Split up')}</Button>
+                          <Button variant="secondary" leadingIcon={<Split size={16} />} disabled={g.parts.length < 2 || atCap} onClick={startSplit} data-testid="chunks-split">{t('Split up')}</Button>
                         </div>
                       ) : (
                         <div className="lf-chk-acts lf-chk-acts--split">
@@ -257,6 +265,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
                           {picks.length > 0 && picks.length >= g.parts.length && <p className="lf-chk-note">{t('Leave at least one part behind.')}</p>}
                         </div>
                       )}
+                      {mode === 'browse' && atCap && g.parts.length > 1 && <p className="lf-chk-note" data-testid="chunks-cap-note"><Info size={16} aria-hidden />{t('You can have up to {n} chunks.', { n: G.maxGroups })}</p>}
                       {warn && <Alert tone="warning" className="lf-chk-warn" title={t('It’s built before its support, so it may look like it starts in mid-air. Move it lower in the list.')} data-testid="chunks-warn" />}
                     </div>
                   )}

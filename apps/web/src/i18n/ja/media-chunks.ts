@@ -31,6 +31,7 @@ export const mediaChunks: Catalog = {
   'Already here': '今ここ',
   'Tap the parts to split off · {n} selected': '分けるパーツをタップして選びます。{n}個選択中',
   'Make a new chunk': '新しいかたまりにする',
+  'You can have up to {n} chunks.': 'かたまりは最大{n}個までです。',
   'Leave at least one part behind.': '1個は残してください。',
   'Build with the recommendation': 'おすすめで作る',
   'Build this way': 'この内容で作る',

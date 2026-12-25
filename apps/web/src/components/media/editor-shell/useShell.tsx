@@ -34,6 +34,8 @@ import {
 } from '@api/lib/media-scene';
 import { findStyle, previewTemplateSwitchStyled, suggestStyle } from '@api/lib/media-scene/style';
 import { ASM_SLUG } from '@api/lib/media-assembly-config';
+import { maxTotalSecondsFor } from '@api/lib/media-length-config';
+import { asmGroupsOf } from '@api/lib/media-scene/assembly';
 import { setAsmGroups } from '@api/lib/media-scene/assembly-speed';
 import type { AssemblyGroup } from '@api/lib/media-scene/assembly-sequence';
 import type { load } from '@api/loaders/studio-media-project-edit';
@@ -63,7 +65,7 @@ const OP_ERROR: Record<OpError, string> = {
   'clips-past-end': 'Some text or music would fall off the end. Make it shorter in the Advanced editor first.', 'last-scene': 'A video needs at least one scene.',
   'marker-limit': 'That doesn’t fit in this video.', 'no-room': 'That doesn’t fit in this video.', 'asset-gone': 'That file is gone.',
 };
-export const reasonText = (t: T, r: OpError) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: SCENE_LIMITS.maxTotalSeconds, scenes: SCENE_LIMITS.maxScenes, markers: SCENE_LIMITS.maxMarkers });
+export const reasonText = (t: T, r: OpError, slug?: string | null) => t(REASON[r], { min: SCENE_LIMITS.minSceneSeconds, max: maxTotalSecondsFor(slug ?? null), scenes: SCENE_LIMITS.maxScenes, markers: SCENE_LIMITS.maxMarkers });
 
 /** 재생: 프레임은 정수, 시계로 맞춘다 (느린 기기에서도 길이가 같다). 끝에서 멈춘다 */
 function usePlayback(total: number, fps: number, initial: number) {
@@ -143,7 +145,7 @@ export function useShell(d: ShellData) {
   const seekRef = useRef(play.seek); seekRef.current = play.seek;
   const boundsRef = useRef(bounds); boundsRef.current = bounds;
   /** Fine-tune 패널 · 레일: 거절되면 이유를 알린다 */
-  const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason), tone: 'info' }); }, [t, toast]);
+  const report = useCallback((r: OpOutcome) => { if (!r.ok) toast({ title: reasonText(t, r.reason, sRef.current.templateSlug), tone: 'info' }); }, [t, toast]);
   /**
    * Template 편집 하나 — 안 되면 이유를 알린다. show = 고친 글자를 가리키는 조건: 재생 헤드가 그 글자의 구간 밖이면 보이는 프레임으로 옮긴다
    * (evaluate는 글자 클립의 시간 안에서만 그려서, 구간 밖에서 고치면 미리보기에 아무 일도 없어 보인다)
@@ -155,7 +157,7 @@ export function useShell(d: ShellData) {
   }, []);
   const edit = useCallback((op: (x: ProjectSnapshot) => OpResult, key?: string, show?: (c: Clip, t: Track) => boolean) => {
     const r = ed.apply(op, key);
-    if (!r.ok) { toast({ title: t(OP_ERROR[r.reason], { max: SCENE_LIMITS.maxTotalSeconds }), tone: 'danger' }); return; }
+    if (!r.ok) { toast({ title: t(OP_ERROR[r.reason], { max: maxTotalSecondsFor(sRef.current.templateSlug) }), tone: 'danger' }); return; }
     if (show) reveal(r.snapshot, show);
   }, [ed, t, toast, reveal]);
 
@@ -230,7 +232,18 @@ export function useShell(d: ShellData) {
    * 조립 덩어리 나누기 화면 (MEDIA_ASSEMBLY_V1): "first" = 3D 모델 작품으로 조립 영상을 처음 만들 때 (조립 템플릿을 고르면 템플릿을 바꾸기 전에 열린다 — 닫으면 템플릿은 그대로),
    * "reopen" = 이미 조립 템플릿일 때 조립 패널의 단추. 화면의 단추가 chunkApply를 부른다
    */
-  const [chunks, setChunks] = useState<{ kind: 'first' | 'reopen' } | null>(null);
+  const [chunks, setChunksRaw] = useState<{ kind: 'first' | 'reopen' | 'adopt' } | null>(null);
+  // "adopt" = 처음부터 조립인 프로젝트(?template=assembly): 덩어리를 아직 고른 적이 없으면 처음 연 때 한 번 뜬다. 넘긴 프로젝트는 이 브라우저에 적어 두고 다시 열지 않는다 (조립 패널의 단추로는 언제든)
+  const seenKey = `lefa.asmChunks.${p.id}`;
+  const setChunks = (v: { kind: 'first' | 'reopen' | 'adopt' } | null) => { if (!v) { try { localStorage.setItem(seenKey, '1'); } catch { /* 저장소를 못 쓰면 다음에 또 열린다 */ } } setChunksRaw(v); };
+  const adoptTried = useRef(false);
+  useEffect(() => {
+    if (adoptTried.current || !d.assemblyV1 || p.model?.state !== 'ready' || !modelInfo?.instances.length) return;
+    adoptTried.current = true;
+    if (resolveTemplateSlug(s.templateSlug) !== ASM_SLUG || asmGroupsOf(s) || d.revision > 1) return;
+    try { if (localStorage.getItem(seenKey)) return; } catch { return; }
+    setChunksRaw({ kind: 'adopt' });
+  }, [modelInfo, p.model?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const startTemplate = (slug: MediaTemplateSlug) => {
     if (slug === ASM_SLUG && d.assemblyV1 && p.model?.state === 'ready' && infoRef.current?.instances.length) { setChunks({ kind: 'first' }); return; }
     switchNow(slug);
@@ -239,6 +252,7 @@ export function useShell(d: ShellData) {
   const chunkApply = (groups: AssemblyGroup[] | null) => {
     const kind = chunks?.kind; setChunks(null); if (!kind) return;
     if (kind === 'first') { switchNow(ASM_SLUG, undefined, groups ?? undefined); return; }
+    if (kind === 'adopt' && !groups) return; // 이미 조립 · 추천 그대로 — 바꿀 것이 없다
     const model = infoRef.current; if (!model) return;
     let done = false;
     edit((x) => { const r = setAsmGroups(x, groups, { model, hasBuildSteps: !!p.model?.steps }); done = r.ok; return r; });
