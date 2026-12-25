@@ -53,6 +53,12 @@ export const ASM_CONFIG = {
   camera: { fill: 0.74, elevationDeg: 20, turnDeg: 40 },
   hook: { fill: 0.55, push: 0.14, turnDeg: 18, elevationDeg: 14 },
   reveal: { fill: 0.80, elevationFrom: 12, turnDeg: -30 },
+  /**
+   * "설명서처럼"의 마무리 (2026-12-25 주인: "등장이 아닌 잘 중간에 맞춰 마무리") — 모두 TBD. Reveal의 처음 자세는 조립의 끝 자세와 같고(같은 모델 자리 · 방위 · 높이 · 채움),
+   * holdSeconds 뒤 settleSeconds 동안 글자를 피한 자리의 완성 모습으로 부드럽게 옮겨 간 다음, 남은 시간은 driftDeg만큼만 아주 천천히 돈다 (멈춘 그림으로 굳지 않게).
+   * Reveal이 짧으면 두 시간 모두 장면 길이의 holdShare · settleShare 안으로 줄인다. 이 모양을 못 만들 만큼 짧으면(minFrames 미만) 예전 orbit Reveal 그대로
+   */
+  guidedEnd: { holdSeconds: 0.25, settleSeconds: 1.3, driftDeg: -6, holdShare: 0.1, settleShare: 0.4, minFrames: 8 },
   /** 조명이 천천히 쓸고 간다 (방위 도): 조립 구간 · 공개 구간 */
   lightSweep: { assembly: [28, 56] as [number, number], reveal: [56, 22] as [number, number], warmth: 0.12 },
 } as const;

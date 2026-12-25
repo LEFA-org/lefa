@@ -17,6 +17,7 @@ import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BU
 import { detailEditScenes, withDetailCamera } from './detail-edit';
 import { DETAIL_CONFIG, DETAIL_SLUG } from '../media-detail-config';
 import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes, sameCinematicPost } from './cinematic';
+import { SHOWCASE_PACE_CONFIG, SHOWCASE_TOTAL_SECONDS } from '../media-showcase-pace-config';
 import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD, templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '../media-cinematic-config';
 import { instructionsCta, instructionsFactsOf, instructionsScenes, type InstructionsRole } from './instructions';
 import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_SLUG } from '../media-instructions-config';
@@ -26,7 +27,7 @@ import { explodedAssemblyScenes } from './exploded-assembly';
 import { DYA_CONFIG, DYA_SLUG } from '../media-dynamic-assembly-config';
 import { dynamicAssemblyScenes } from './dynamic-assembly';
 import { ASM_CONFIG, ASM_SLUG, ASM_STYLES, ASM_STYLE_NAMES, asmStyleFrom, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_CARD_ORDER } from '../media-assembly-config';
-import { asmGroupsOf, asmSpeedOf, buildAssemblyScenes } from './assembly';
+import { asmGroupsOf, asmKeepOf, asmSpeedOf, buildAssemblyScenes } from './assembly';
 import type { AssemblyGroup } from './assembly-sequence';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
@@ -130,11 +131,11 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     // Cinematic Showcase (템플릿 통합 S2): 예전 Cinematic Reveal + Satisfying Build. slug는 그대로 — 새 프로젝트의 기본이고 저장값 · 테스트가 이 slug를 쓴다
     slug: 'cinematic-reveal', name: 'Cinematic Showcase', tagline: 'Open, build, reveal.',
     description: 'Opens on a slow turn with the work name, builds the model, then turns to its other side with your name and the part count. Turn the build off for quick cuts of the finished model instead.',
-    purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: 20, background: 'studio_dark',
+    purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: SHOWCASE_TOTAL_SECONDS, background: 'studio_dark',
     scenes: [
-      { name: 'Opening', seconds: 3, summary: 'Turns slowly and shows the work name.' },
-      { name: 'Build', seconds: 10, summary: 'Builds the model up, or cuts quickly between views of the finished model.' },
-      { name: 'Reveal', seconds: 7, summary: 'Turns one last time and shows the title, your name and the part count.' },
+      { name: 'Opening', seconds: SHOWCASE_PACE_CONFIG.seconds.opening, summary: 'Turns slowly and shows the work name.' },
+      { name: 'Build', seconds: SHOWCASE_PACE_CONFIG.seconds.build, summary: 'Builds the model up, or cuts quickly between views of the finished model.' },
+      { name: 'Reveal', seconds: SHOWCASE_PACE_CONFIG.seconds.reveal, summary: 'Turns one last time and shows the title, your name and the part count.' },
     ],
     needs: [
       { kind: 'model-or-media', label: 'A 3D model, or photos and videos', optional: false, note: 'With photos only, the orbit is replaced by a gentle zoom.' },
@@ -595,6 +596,8 @@ type ScenePlan = {
   preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
   /** orbit 각도를 장면 길이로 정한다 (부호 = 도는 쪽) */
   sweep?: 1 | -1;
+  /** sweep의 빠르기 배수 (없으면 1 — 초당 DIRECTION_CONFIG.orbit.degPerSecond). 쇼케이스만 쓴다 (SHOWCASE_PACE_CONFIG.speed) */
+  pace?: number;
   /** 마지막 장면: 영웅 각도에서 반대쪽 3/4까지 */
   final?: true;
   /** 턴테이블 (./turntable): 영상 전체를 도는 하나의 회전의 한 구간 — 각도 · 방향 · 고도 · 이징은 장면 시간이 정한다 (sweep · final · camera.elevationDeg · camera.push는 쓰지 않는다) */
@@ -612,6 +615,9 @@ type ClassicSlug = Exclude<MediaTemplateSlug | PastSlug, DirectorRecipe | PhotoT
 const CINEMATIC_OPEN: ScenePlan = { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] };
 // 실제 단계로 조립하는 동안 "N% built" (편집기 D5 결정 8 — 장면 길이는 그대로). 단계가 없으면 이 글자를 두지 않는다 (아래 조립 장면)
 const CINEMATIC_BUILD: ScenePlan = { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1, rhythm: false }] };
+// 쇼케이스(현재 버전)만: 도는 빠르기 × SHOWCASE_PACE_CONFIG.speed. 옛 쇼케이스(v1) · 다른 템플릿은 위 둘 그대로
+const SHOWCASE_OPEN: ScenePlan = { ...CINEMATIC_OPEN, pace: SHOWCASE_PACE_CONFIG.speed };
+const SHOWCASE_BUILD: ScenePlan = { ...CINEMATIC_BUILD, pace: SHOWCASE_PACE_CONFIG.speed };
 const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   // Exploded View: 장면은 모델이 있을 때 ./exploded가 만든다 (셋). 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 다섯 구간 자리
   'exploded-view': [
@@ -669,8 +675,9 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   ],
   // 쇼케이스 (템플릿 통합 S2): 여는 장면 · 조립(스위치를 끄면 완성된 모델의 짧은 컷) · 반대쪽으로 돌며 제목 · 만든 이 · 부품 수 (옛 Satisfying Build의 끝)
   'cinematic-reveal': [
-    CINEMATIC_OPEN, CINEMATIC_BUILD,
-    { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.2, to: 1 }] },
+    SHOWCASE_OPEN, SHOWCASE_BUILD,
+    // 엔딩: 끝 프레임까지 같은 빠르기로 돈다 (SHOWCASE_PACE_CONFIG.revealEasing — ease-in-out이면 컷 직후 · 끝에서 멈춘 듯 보였다)
+    { preset: 'orbit', final: true, camera: { elevationDeg: 12, easing: SHOWCASE_PACE_CONFIG.revealEasing }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.2, to: 1 }] },
   ],
   'cinematic-reveal-v1': [
     CINEMATIC_OPEN, CINEMATIC_BUILD,
@@ -703,7 +710,7 @@ export function orbitSweepDeg(seconds: number, sign: 1 | -1): number {
  * 턴테이블 장면(plan.turntable)은 영상 시간 구간(at: 이 장면의 프레임 구간 · 영상 전체 길이)이 각도 · 방향 · 고도를 정한다
  */
 function planCamera(plan: ScenePlan, seconds: number, at?: { span: TurntableSpan; totalFrames: number; fps: number }): CameraPresetOptions {
-  const turn = plan.final ? { turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: 'ease-in-out' as const } : plan.sweep ? { turnDeg: orbitSweepDeg(seconds, plan.sweep) } : {};
+  const turn = plan.final ? { turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: plan.camera?.easing ?? ('ease-in-out' as const) } : plan.sweep ? { turnDeg: orbitSweepDeg(seconds * (plan.pace ?? 1), plan.sweep) } : {};
   const tt = plan.turntable && at ? turntableOptions(at.span, at.totalFrames, at.fps) : {};
   return { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, ...plan.camera, ...turn, ...tt };
 }
@@ -1308,10 +1315,11 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 조립 템플릿의 조립 속도는 장면에 남아 있다 (SequenceSettings.speed) — 다시 만들 때(스타일 · 길이 칩) 이어 가고, 이번에 넘긴 값이 먼저.
   // 새로 고른 길이가 Manual일 때만 장면 안에 건다 (Manual에서 Auto · 목표 칩을 고르면 속도는 장면 길이에 한 번만 걸린다)
   const wasSpeed = asmSpeedOf(existing);
-  if (slug === ASM_SLUG) { if (input.asmSpeed === undefined && wasSpeed !== 1) input.asmSpeed = wasSpeed; if (carriedLen?.mode === 'manual') input.asmSpeedHold = true; }
+  const keep = existing.templateSlug === ASM_SLUG ? undefined : asmKeepOf(existing); // 모델 투어 등에 있는 동안 기억해 둔 덩어리 · 속도 (direction.asmKeep) — 조립으로 돌아오면 그대로 적용
+  if (slug === ASM_SLUG) { if (input.asmSpeed === undefined && wasSpeed !== 1) input.asmSpeed = wasSpeed; else if (input.asmSpeed === undefined && keep?.speed) input.asmSpeed = keep.speed; if (carriedLen?.mode === 'manual') input.asmSpeedHold = true; }
   // 사용자 덩어리도 장면에 남아 있다 (SequenceSettings.groups) — 다시 만들 때 이어 가고, 이번에 넘긴 값(null = 지우기)이 먼저
   const wasGroups = asmGroupsOf(existing);
-  if (slug === ASM_SLUG && input.asmGroups === undefined && wasGroups) input.asmGroups = wasGroups;
+  if (slug === ASM_SLUG && input.asmGroups === undefined && (wasGroups ?? keep?.groups)) input.asmGroups = (wasGroups ?? keep?.groups)!;
   if (slug !== ASM_SLUG || !input.asmGroups?.length) delete input.asmGroups;
   // 조립 템플릿은 길이를 모델이 정한다. 사람이 장면 길이를 손으로 맞춘(Manual) 프로젝트는 지금 길이를 잃지 않게 목표 길이로 넘긴다 (length가 없는 옛 프로젝트는 다른 템플릿과 같이 새 템플릿의 길이를 따른다)
   if (!input.length && ASSEMBLY_ENGINES.includes(slug) && existing.length?.mode === 'manual') input.length = { mode: 'target', seconds: Math.round(nowS) };
@@ -1339,6 +1347,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     tour: was0 ?? {}, ...(poi ? { spots: poi } : {}) };
   if (!poi) delete wasInput.spots;
   delete wasInput.length; // 옛 템플릿은 지금 길이(nowS)로 만든다 — 이번에 고른 목표 길이에 맞추면 옛 글자를 알아보지 못한다
+  // 조립 템플릿은 길이를 모델이 정해서 durationS가 아니라 length를 읽는다 — 그때의 목표 길이 · Full Build로 만들어야 그때의 글자(마지막 장면의 제목 · 만든 사람)를 알아본다.
+  // 못 알아보면 글자가 사람 것으로 남아 옛 시간에 붙은 채 새 장면(조립 중간)으로 간다. Manual은 지금 길이를 목표로
+  if (ASSEMBLY_ENGINES.includes(existing.templateSlug as MediaTemplateSlug) && existing.length) wasInput.length = existing.length.mode === 'manual' ? { mode: 'target', seconds: Math.round(nowS) } : { mode: existing.length.mode, ...(existing.length.seconds ? { seconds: existing.length.seconds } : {}), ...(existing.length.fullBuild ? { fullBuild: true } : {}) };
   // 조립의 옛 스타일 · 옛 속도도 그때 그대로 (새 값으로 만들면 장면 길이가 달라 옛 엔딩 글자를 템플릿 것으로 알아보지 못한다)
   delete wasInput.asmSpeed; delete wasInput.asmSpeedHold; delete wasInput.asmGroups; if (was === ASM_SLUG && wasGroups) wasInput.asmGroups = wasGroups;
   // Manual의 속도는 장면 안에만 걸려 장면 길이 · 글자의 때는 1×의 것이다
@@ -1348,7 +1359,10 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // Build Story의 옛 Variant도 그때 그대로 (Diorama의 Build 글자 줄이 Classic에는 없다 — 새 Variant로 만들면 옛 글자를 템플릿 것으로 알아보지 못한다)
   if (was === STORY_SLUG) { if (existing.direction?.motion?.variant) wasInput.variant = existing.direction.motion.variant; else delete wasInput.variant; }
   const versions = sourceTemplate(was) ? [was as MediaTemplateSlug | PastSlug, ...(PAST_VERSIONS[was] ?? [])] : [];
-  const before = versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wasInput).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wasInput, aspect: a }).snapshot, existing.aspect))));
+  // Manual 조립은 장면 길이를 사람이 손봤을 수 있어도 대개는 Auto에서 Manual 표시만 단 것이다 — Auto 길이로 만든 글자도 함께 알아본다
+  const wasInputs: TemplateBuildOptions[] = [wasInput];
+  if (ASSEMBLY_ENGINES.includes(existing.templateSlug as MediaTemplateSlug) && existing.length?.mode === 'manual') wasInputs.push({ ...wasInput, length: { mode: 'auto', ...(existing.length.fullBuild ? { fullBuild: true } : {}) } });
+  const before = wasInputs.flatMap((wi) => versions.flatMap((v) => MEDIA_ASPECTS.map((a) => (a === existing.aspect ? buildProjectFromTemplate(v, wi).snapshot : reflowSnapshot(buildProjectFromTemplate(v, { ...wi, aspect: a }).snapshot, existing.aspect)))));
   const texts = swapTemplateTexts(existing, before, built.snapshot);
   texts.tracks = keepEndingLine(texts.tracks, built.snapshot);
   texts.tracks = retimeShownEnding(texts.tracks, existing, built.snapshot);

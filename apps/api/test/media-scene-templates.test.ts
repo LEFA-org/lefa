@@ -25,7 +25,7 @@ describe('media-scene templates', () => {
     expect(MEDIA_TEMPLATES.filter((t) => t.photoFirst).map((t) => [t.slug, t.name])).toEqual([['build-timelapse', 'Build Timelapse'], ['before-after', 'Before & After'], ['detail-reveal', 'Detail Reveal'], ['final-brick', 'Final Brick'], ['technique-tutorial', 'Technique Tutorial'], ['photo-carousel', 'Photo carousel']]);
     expect(MEDIA_TEMPLATES.filter((t) => t.director).map((t) => [t.slug, t.durationS])).toEqual([['hero-reveal', 18], ['assembly-preview', 22]]);
     expect(JSON.parse(JSON.stringify(MEDIA_TEMPLATES))).toEqual(MEDIA_TEMPLATES);
-    expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);
+    expect(MEDIA_TEMPLATES[0]!.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 2], ['Build', 7], ['Reveal', 5]]); // SHOWCASE_PACE_CONFIG (2026-12-25: 20초 → 14초)
         for (const t of MEDIA_TEMPLATES.filter((x) => !x.photoFirst && !x.loop)) {
       expect(t.scenes.reduce((n, s) => n + s.seconds, 0)).toBe(t.durationS);
       expect([...t.aspects].sort()).toEqual([...MEDIA_ASPECTS].sort());
@@ -104,7 +104,7 @@ describe('media-scene templates', () => {
 
   it('scales scenes to the chosen length within the limits', () => {
     const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, hasBuildSteps: true, durationS: 30 }).snapshot;
-    expect(s.scenes.map((x) => x.durationFrames)).toEqual([135, 450, 315]); // 3 / 10 / 7 → 4.5 / 15 / 10.5초
+    expect(s.scenes.map((x) => x.durationFrames)).toEqual([129, 450, 321]); // 2 / 7 / 5 → 4.3 / 15 / 10.7초
     const short = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, durationS: 1 }).snapshot;
     expect(validateSnapshot(short).ok).toBe(true);
     expect(short.scenes.every((x) => x.durationFrames >= 30)).toBe(true);
@@ -150,7 +150,7 @@ describe('media-scene history', () => {
   const a = { v: 1 }, b = { v: 2 }, c = { v: 3 }, d = { v: 4 };
 
   it('applyTemplate trims a song that is longer than the new template, and leaves it when it is shorter', () => {
-    const start = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'm', title: 'Moon base', musicAssetId: 'song' }).snapshot;
+    const start = buildProjectFromTemplate('cinematic-reveal', { aspect: '16:9', hasModel: true, modelAssetId: 'm', title: 'Moon base', musicAssetId: 'song', durationS: 20 }).snapshot; // 20초 (쇼케이스의 처음 14초보다 긴 곡이 18초 Cinematic으로 줄어든다)
     const song = start.tracks.find((t) => t.type === 'audio')!;
     const shortT = applyTemplate(start, 'cinematic', 'keep-content');
     const newLen = shortT.snapshot.durationFrames; expect(newLen).toBeLessThan(song.clips[0]!.durationFrames);

@@ -234,3 +234,4 @@ import { mediaChunks } from './ko/media-chunks'; Object.assign(ko, mediaChunks);
 import { mediaTplseq } from './ko/media-tplseq'; Object.assign(ko, mediaTplseq); // Media Lab Exploded Assembly · Dynamic Assembly (이름 · 구간 · 장면 이름) · 장면 속성 조립 방식 · 분해 거리
 import { studioPostPhotos } from './ko/studio-post-photos'; Object.assign(ko, studioPostPhotos); // 작품 편집기 사진 탭: 기록·게시물에 붙은 사진
 import { mediaPostStart } from './ko/media-post-start'; Object.assign(ko, mediaPostStart); // Media Lab 내보내기 패널의 게시물 쓰기 (Write a post with it)
+import { mediaCameraEnds } from './ko/media-camera-ends'; Object.assign(ko, mediaCameraEnds); // Media Lab 카메라 시작 · 끝 지점 (장면 줄 아래)

@@ -2,6 +2,7 @@
 // 화면은 결과를 edit 한 번(되돌리기 한 단계 — 끌기는 같은 key로 한 단계)으로 넣는다 (자동 저장). 평가(키프레임)는 evaluate steeredScene → ./camera-view
 import { CAMERA_VIEW_CONFIG, DIRECTION_CONFIG, DIRECTOR_CONFIG } from '../media-direction-config';
 import { cameraAt, clipPlanes, fitToBox, viewDir } from './camera';
+import { cameraEndsAny } from './camera-ends';
 import { orbitStateOf, type OrbitBase, type OrbitState } from './camera-orbit';
 import { pathOf, spotStatus, steerTrack, type CameraPathProblem } from './camera-path';
 import type { CameraPath, CameraView } from './camera-path-data';
@@ -139,7 +140,7 @@ function read(s: ProjectSnapshot, sc: Scene, side: CameraViewSide, bounds: Bound
 export function cameraCutState(s: ProjectSnapshot, sceneId: string, bounds: Bounds): CameraCutState | null {
   const sc = sceneOf(s, sceneId); if (!sc) return null;
   const n = sortedScenes(s.scenes).findIndex((x) => x.id === sceneId) + 1;
-  const path = pathOf(sc); const keyframes = sc.cameraTrack.keyframes.length > 0;
+  const path = pathOf(sc); const keyframes = sc.cameraTrack.keyframes.length > 0 && !cameraEndsAny(sc); // 시작 · 끝 지점(camera-ends)의 키프레임은 잠그지 않는다
   const problem = path && !keyframes ? steeredScene(s, sc, bounds).problem : null;
   // 예전 From은 시작을, To는 끝을 사람이 정한 것으로 본다
   const startCustom = !!path?.start || !!path?.from; const endCustom = !!path?.end || !!path?.to;
@@ -199,7 +200,7 @@ const tidy = (v: CameraView): CameraView => {
  */
 export function setCameraView(s: ProjectSnapshot, sceneId: string, side: CameraViewSide, patch: Partial<CameraView> | null, bounds: Bounds): OpResult {
   const sc = sceneOf(s, sceneId); if (!sc) return { ok: false, reason: 'not-found' };
-  if (sc.cameraTrack.keyframes.length) return { ok: false, reason: 'locked' };
+  if (sc.cameraTrack.keyframes.length && !cameraEndsAny(sc)) return { ok: false, reason: 'locked' }; // 시작 · 끝 지점(camera-ends)을 정한 컷은 다시 돌려서 다시 정할 수 있다 — 끌어서 돌린 자국(path)은 정할 때 지운다
   const cur = pathOf(sc);
   const now = patch ? viewNow(s, sceneId, side, bounds) : null;
   if (patch && !now) return { ok: false, reason: 'not-found' };

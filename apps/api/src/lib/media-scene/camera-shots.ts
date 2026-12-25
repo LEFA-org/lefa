@@ -29,9 +29,11 @@ export function shotKeyframes(shots: readonly CameraShot[], model: Bounds, aspec
   const push = (frame: number, pose: CameraPose) => { const f = Math.max(0, Math.min(last, Math.round(frame))); if (keys.length && f <= keys[keys.length - 1]!.frame) return; keys.push({ targetId: CAMERA_TARGET, property: 'pose', frame: f, value: pose, easing: 'linear' }); };
   shots.forEach((s, i) => {
     const next = shots[i + 1];
-    push(s.frame, poseOf(s, s.yawDeg, model, aspect, fov, framing, gap));
+    // 첫 구도는 앞 장면의 자리로 맞춘다 (framing.start) — 앞 장면의 끝 자세와 같은 자세에서 시작한다
+    const first = i === 0 && framing.start ? { ...framing, region: framing.start.region, ...(framing.start.reference ? { reference: framing.start.reference } : { reference: null }) } : framing;
+    push(s.frame, poseOf(s, s.yawDeg, model, aspect, fov, first, gap));
     const leave = next ? next.frame - Math.max(1, s.travelFrames ?? 0) : last;
-    if (leave > s.frame) push(leave, poseOf(s, s.yawDeg + (s.driftDeg ?? 0), model, aspect, fov, framing, gap));
+    if (leave > s.frame) push(leave, poseOf(s, s.yawDeg + (s.driftDeg ?? 0), model, aspect, fov, first, gap)); // 머무는 동안(떠남)도 같은 자리
   });
   return keys.length > 2 ? withSmoothTangents(keys) : keys;
 }

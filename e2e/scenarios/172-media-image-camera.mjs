@@ -92,6 +92,9 @@ export default {
     await sampleCard.click();
     await p.locator('.lf-mwiz__row').first().click();
     await p.getByRole('button', { name: 'Continue' }).click();
+    // 3D 작품을 고르면 "어떻게 만들까요?"가 먼저 나온다 (Photo Mode, #272). 기본인 "지금 화면 그대로"로 옛 길(Setup)을 간다
+    await p.getByTestId('photo-how').waitFor({ timeout: 15000 });
+    await p.getByTestId('photo-how-continue').click();
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit$/, { timeout: 60000 });
     const id = /projects\/([0-9a-f-]{36})/.exec(p.url())[1];

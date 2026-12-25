@@ -253,7 +253,7 @@ describe('Cinematic: Mood chip and length follow-ups (S2)', () => {
     expect(applyCinematicMood(s, 'golden-hour' as never, { model }).ok).toBe(false);
     expect(applyCinematicMood({ ...s, templateSlug: 'hero-reveal' }, 'pure', { model }).ok).toBe(false);
   });
-  it('switching from a template left at its own length to Cinematic takes 18 s; a length the person chose stays; leaving Cinematic keeps 18 s', () => {
+  it('switching from a template left at its own length to Cinematic takes 18 s; a length the person chose stays; leaving Cinematic takes the showcase’s own 14 s', () => {
     const showcase = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'x', creator: 'y', model, durationS: 20 }).snapshot;
     const to = applyTemplate(showcase, 'cinematic', 'keep-content', { model });
     expect(Math.round(to.snapshot.durationFrames / to.snapshot.fps)).toBe(18); expect(to.reset).toContain('length'); expect(to.kept).not.toContain('length');
@@ -261,7 +261,7 @@ describe('Cinematic: Mood chip and length follow-ups (S2)', () => {
     const kept = applyTemplate(chosen, 'cinematic', 'keep-content', { model });
     expect(Math.round(kept.snapshot.durationFrames / kept.snapshot.fps)).toBe(30); expect(kept.kept).toContain('length');
     const away = applyTemplate(to.snapshot, 'cinematic-reveal', 'keep-content', { model });
-    expect(Math.round(away.snapshot.durationFrames / away.snapshot.fps)).toBe(18); expect(away.kept).toContain('length');
+    expect(Math.round(away.snapshot.durationFrames / away.snapshot.fps)).toBe(14); expect(away.reset).toContain('length'); // 쇼케이스도 자기 길이(14초)를 가졌다 — 18초는 Cinematic의 기본 길이라 따라간다
   });
 });
 

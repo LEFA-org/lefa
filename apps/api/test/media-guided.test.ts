@@ -235,7 +235,7 @@ describe('guided: 지표 M1~M12 (S0 지표, 같은 모델 넷)', () => {
       for (const id of ['M3', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M16']) expect(r[id]!.pass, `${id} ${r[id]!.summary}`).toBe(true);
       // TBD 임시 기준 (주인 승인 2026-12-25) · 원래 한도 M12 무동작 0.5초 이하 · M17 구역마다 충분히 보임(9구역 모두) · asm-r3를 합친 뒤 지금 잰 값을 상한 · 하한으로 둬요 (한도 값은 그대로)
       //   단계 있음: M12 0.667초 · M17 9구역 가운데 7구역이 화면 밖(가장 작게 46%, 가장 짧게 2.4초) / 단계 없음: M12 0.967초 · M17 7구역(35%, 2.2초)
-      const tbd = name === 'ginger' ? { idleS: 1.64 } : { idleS: 0.94 }; // 2026-12-25 카메라를 느리게 · 더 뒤로 하면서 M17은 두 쪽 모두 9구역이 다 통과(원래 한도로 복원)했고, M12는 천천히 옮겨 가는 구간이 "움직임"으로 안 잡혀 0.67 → 1.64초 · 0.97 → 0.94초 (원래 한도 0.5초 · TBD)
+      const tbd = name === 'ginger' ? { idleS: 1.64 } : { idleS: 0.97 }; // 2026-12-25 카메라를 느리게 · 더 뒤로 하면서 M17은 두 쪽 모두 9구역이 다 통과(원래 한도로 복원)했고, M12는 천천히 옮겨 가는 구간이 "움직임"으로 안 잡혀 0.67 → 1.64초 · 0.97 → 0.94초(카메라 거리를 한결같게 하며 당기고 빠지는 움직임이 없어져 다시 0.97초) (원래 한도 0.5초 · TBD)
       expect(r.M12!.values.idleS!, r.M12!.summary).toBeLessThanOrEqual(tbd.idleS);
       expect(r.M17!.pass, r.M17!.summary).toBe(true); expect(r.M17!.values.failedZones!).toBe(0); expect(r.M17!.values.shortZones!).toBe(0);
       expect(r.M5!.values.stillTurning).toBe(0);

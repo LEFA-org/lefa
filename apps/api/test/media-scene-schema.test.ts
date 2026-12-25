@@ -96,7 +96,7 @@ describe('media-scene schema', () => {
     const { snapshot, conflicts } = remapFps(s, 24);
     expect(conflicts).toEqual([expect.objectContaining({ kind: 'keyframe-collision', frame: 2, dropped: 2 })]);
     const ks = snapshot.scenes[0]!.cameraTrack.keyframes;
-    expect(ks.map((k) => k.frame)).toEqual([0, 2, 48]);
+    expect(ks.map((k) => k.frame)).toEqual([0, 2, 47]); // 장면은 60프레임 — 24fps로 바꾸면 마지막 프레임은 47
     expect((ks[1]!.value as { position: number[] }).position[0]).toBe(3);
     expect(validateSnapshot(snapshot).ok).toBe(true);
   });
@@ -104,9 +104,9 @@ describe('media-scene schema', () => {
   it('derives timeline rows: scenes, camera, model, then stored tracks', () => {
     const rows = timelineTracks(base());
     expect(rows.map((r) => r.type).slice(0, 3)).toEqual(['scene', 'camera', 'model-animation']);
-    expect(rows[0]!.clips.map((c) => c.durationFrames)).toEqual([90, 300, 210]); // 쇼케이스 3 / 10 / 7초
+    expect(rows[0]!.clips.map((c) => c.durationFrames)).toEqual([60, 210, 150]); // 쇼케이스 2 / 7 / 5초 (SHOWCASE_PACE_CONFIG)
     expect(rows[2]!.clips).toHaveLength(1);
-    expect(rows[2]!.clips[0]!.startFrame).toBe(90);
+    expect(rows[2]!.clips[0]!.startFrame).toBe(60);
   });
 });
 
@@ -117,7 +117,7 @@ describe('media-scene ops', () => {
     let s = base();
     s = ok(addScene(s, { after: 'scene-1', durationFrames: 60 }));
     expect(s.scenes.map((x) => x.id)).toContain('scene-4');
-    expect(s.scenes.find((x) => x.id === 'scene-4')!.startFrame).toBe(90);
+    expect(s.scenes.find((x) => x.id === 'scene-4')!.startFrame).toBe(60);
     s = ok(duplicateScene(s, 'scene-2'));
     s = ok(moveScene(s, 'scene-3', 0));
     expect(s.scenes.find((x) => x.id === 'scene-3')!.startFrame).toBe(0);
@@ -138,7 +138,7 @@ describe('media-scene ops', () => {
   it('changes scene length within limits, stretching keyframes end to end', () => {
     let s = ok(materializeCamera(base(), 'scene-1'));
     const before = s.scenes[0]!.cameraTrack.keyframes;
-    expect(before.at(-1)!.frame).toBe(89);
+    expect(before.at(-1)!.frame).toBe(59);
     s = ok(setSceneDuration(s, 'scene-1', 300));
     expect(s.scenes[0]!.cameraTrack.keyframes.at(-1)!.frame).toBe(299);
     expect(s.scenes[1]!.startFrame).toBe(300);
@@ -155,12 +155,12 @@ describe('media-scene ops', () => {
   it('splits, trims and moves clips without overlaps, and respects locks', () => {
     let s = base();
     const music = s.tracks.find((t) => t.type === 'audio')!.clips[0]!;
-    const split = splitClip(s, music.id, 300);
+    const split = splitClip(s, music.id, 210);
     s = ok(split);
     const parts = s.tracks.find((t) => t.type === 'audio')!.clips;
-    expect(parts.map((c) => [c.startFrame, c.durationFrames, c.inFrame])).toEqual([[0, 300, 0], [300, 300, 300]]);
-    s = ok(trimClip(s, parts[1]!.id, 'start', 330));
-    expect(s.tracks.find((t) => t.type === 'audio')!.clips[1]!.inFrame).toBe(330);
+    expect(parts.map((c) => [c.startFrame, c.durationFrames, c.inFrame])).toEqual([[0, 210, 0], [210, 210, 210]]);
+    s = ok(trimClip(s, parts[1]!.id, 'start', 240));
+    expect(s.tracks.find((t) => t.type === 'audio')!.clips[1]!.inFrame).toBe(240);
     expect(moveClip(s, parts[1]!.id, 200)).toMatchObject({ ok: false, reason: 'overlap' });
     s = ok(updateClip(s, parts[0]!.id, { locked: true }));
     expect(moveClip(s, parts[0]!.id, 10)).toEqual({ ok: false, reason: 'locked' });

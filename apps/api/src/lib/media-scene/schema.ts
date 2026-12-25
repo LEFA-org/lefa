@@ -25,6 +25,7 @@ import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpo
 import { validCameraPath, type CameraPath } from './camera-path-data';
 import { EXA_DISTANCE_LEVELS, type ExplodeLevel } from '../media-exploded-assembly-config';
 import type { SequenceSettings } from './assembly-sequence/types';
+import type { AssemblyGroup } from './assembly-sequence/types';
 
 export { MEDIA_ASPECTS, type MediaAspect, MEDIA_BACKGROUNDS, type MediaBackground };
 
@@ -143,6 +144,11 @@ export type CameraPresetOptions = {
    * 비율을 바꿔도 맞춤이 따라간다. 사람이 키프레임을 만들면 키프레임이 이긴다. 구도의 방위 · 높이는 만들 때 가려지지 않게 · 모델 밖에 서게 정한 값이다
    */
   shots?: CameraShot[];
+  /**
+   * 카메라 시작 · 끝 지점 (선택 필드 — Template 편집기 장면 줄 아래, ./camera-ends): 사람이 정한 쪽 표시. 있고 키프레임이 정확히 처음 · 끝 둘이면 그 키프레임이 사람이 정한 시작 · 끝이다 (표시가 없는 쪽은 그때의 자동 자세를 굳힌 것).
+   * 지점 자체는 새 형식이 아니라 카메라 키프레임이다 — 없으면 예전과 똑같다
+   */
+  ends?: { start?: true; end?: true };
 };
 /** 구도 하나: frame = 이 구도에 자리를 잡는 프레임(장면 로컬) · box = 맞출 상자(부품 묶음의 자리 + 여유, mm — 만들 때 모델에서 잰 값) · yawDeg · elevationDeg = 보는 방향 · fill = 안전영역을 채우는 비율 · driftDeg = 이 구도에서 다음 구도까지 천천히 도는 각 */
 export type CameraShot = { frame: number; box: Bounds; yawDeg: number; elevationDeg: number; fill: number; driftDeg?: number; /** 이 구도가 끝나고 다음으로 옮겨 가는 데 쓰는 프레임 수(마지막 구도는 쓰지 않는다) */ travelFrames?: number };
@@ -563,6 +569,11 @@ export type ProjectDirection = {
    * 템플릿을 바꾸면 지운다 (Build Story로 다시 만들 때만 남는다 — templates keptDirection)
    */
   story?: { stepLabel?: boolean; fadePrevious?: boolean; pause?: boolean };
+  /**
+   * 조립을 떠나 있는 동안 기억해 두는 사용자의 조립 덩어리 · 속도 (선택 필드 · 판 올림 없음 · 조립이 아닌 템플릿에만 있다).
+   * 조립 템플릿 안에서는 장면의 시퀀스 설정(groups · speed)이 가지고, 다른 템플릿(모델 투어 …)으로 바꿀 때 여기로 옮겨 두었다가 조립으로 돌아오면 그대로 적용하고 지운다 (assembly asmKeepOf · applyAsmKeep)
+   */
+  asmKeep?: { groups?: AssemblyGroup[]; speed?: number };
 };
 
 // ── 검증 ──
@@ -756,6 +767,7 @@ function checkScene(c: Checker, p: string, s: unknown, fps: number) {
       if (o.turntable !== undefined && o.turntable !== true) c.err(`${p}.cameraTrack.options.turntable`, 'type', 'expected true or nothing');
       if (o.focus !== undefined && !validFocus(o.focus)) c.err(`${p}.cameraTrack.options.focus`, 'type', 'expected a part group to look at');
       if (o.path !== undefined && !validCameraPath(o.path)) c.err(`${p}.cameraTrack.options.path`, 'type', 'expected where the camera starts and ends');
+      if (o.ends !== undefined && !(o.ends && typeof o.ends === 'object' && Object.entries(o.ends).every(([k, v]) => (k === 'start' || k === 'end') && v === true))) c.err(`${p}.cameraTrack.options.ends`, 'type', 'expected which ends of the camera you set');
       if (o.shots !== undefined) checkShots(c, `${p}.cameraTrack.options.shots`, o.shots, dur);
     }
     checkKeyframes(c, `${p}.cameraTrack.keyframes`, t.keyframes, dur);
@@ -1050,6 +1062,10 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
       if (d.motion.endReverse !== undefined && d.motion.endReverse !== true) c.err('direction.motion.endReverse', 'type', 'expected true');
       const v = d.motion.variant;
       if (v !== undefined && !(typeof v === 'string' && v.length <= TEMPLATE_V3_CONFIG.variant.maxLength && TEMPLATE_V3_CONFIG.variant.pattern.test(v))) c.err('direction.motion.variant', 'type', 'expected a variant name');
+    }
+    if (d.asmKeep !== undefined && c.obj('direction.asmKeep', d.asmKeep)) {
+      checkGroups(c, 'direction.asmKeep.groups', d.asmKeep.groups);
+      if (d.asmKeep.speed !== undefined) c.num('direction.asmKeep.speed', d.asmKeep.speed, { min: 0.25, max: 2 });
     }
     if (d.story !== undefined && c.obj('direction.story', d.story)) {
       for (const k of ['stepLabel', 'fadePrevious', 'pause'] as const) if (d.story[k] !== undefined) c.bool(`direction.story.${k}`, d.story[k]);

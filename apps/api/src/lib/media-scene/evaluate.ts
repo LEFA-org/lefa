@@ -843,7 +843,7 @@ const buildId = (b: object) => { let n = buildIds.get(b); if (n === undefined) {
 export function sceneCameraKeyframes(scene: Scene, bounds: Bounds, aspect: ProjectSnapshot['aspect'], framing: CameraFraming = {}): Keyframe[] {
   if (scene.cameraTrack.keyframes.length || !scene.cameraTrack.preset) return scene.cameraTrack.keyframes;
   const r = framing.region, fb = framing.fitBounds;
-  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg},${framing.shadow.heroDeg ?? ''}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}|${framing.arc ?? ''}|${framing.shots ? buildId(framing.shots) : ''}`;
+  const key = `${aspect}|${bounds.min.join(',')}|${bounds.max.join(',')}|${bounds.hull ? `${bounds.hull.length}:${bounds.hull.flat().join(',')}` : ''}|${framing.azimuthDeg ?? ''}|${framing.turntable ? `${framing.turntable.fromDeg},${framing.turntable.toDeg}` : ''}|${r ? `${r.x},${r.y},${r.w},${r.h}` : ''}|${framing.shadow ? `${framing.shadow.azDeg},${framing.shadow.elDeg},${framing.shadow.heroDeg ?? ''}` : ''}|${fb ? `${fb.min.join(',')},${fb.max.join(',')}` : ''}|${framing.reference ? `${framing.reference.x},${framing.reference.y},${framing.reference.w},${framing.reference.h}` : ''}|${framing.build ? buildId(framing.build) : ''}|${framing.arc ?? ''}|${framing.shots ? buildId(framing.shots) : ''}|${framing.start ? JSON.stringify(framing.start) : ''}`;
   let m = presetCache.get(scene); if (!m) { m = new Map(); presetCache.set(scene, m); }
   let ks = m.get(key);
   if (!ks) {
@@ -946,6 +946,15 @@ export function assemblyRegion(snapshot: Pick<ProjectSnapshot, 'aspect' | 'templ
   return snapshot.aspect === '9:16' && (snapshot.templateSlug === EXA_SLUG || snapshot.templateSlug === DYA_SLUG || snapshot.templateSlug === ASM_SLUG) && scene.kind === 'model' && textBoxes === 0 ? { ...ATPL_CONFIG.region916 } : null;
 }
 
+/** 조립의 마지막 장면(구도 계획이 있는)이 처음 설 자리 = 바로 앞 장면의 모델 자리 · 기준. 마지막 장면이 아니거나 앞이 모델 장면이 아니면 null */
+function revealStartOf(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): NonNullable<CameraFraming['start']> | null {
+  const sorted = sortedScenes(snapshot.scenes); const i = sorted.findIndex((x) => x.id === scene.id);
+  const prev = i > 0 && i === sorted.length - 1 ? sorted[i - 1]! : null;
+  if (!prev || prev.kind !== 'model' || !prev.sequence || prev.cameraTrack.options.fill === undefined) return null;
+  const f = modelFraming(snapshot, prev, bounds);
+  return { region: f.region ?? null, reference: f.reference ?? null };
+}
+
 /** 모델 구도 (조립 컷 따라가기를 더하기 전) */
 function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): CameraFraming {
   const o = scene.cameraTrack.options;
@@ -965,7 +974,9 @@ function modelFraming(snapshot: ProjectSnapshot, scene: Scene, bounds: Bounds): 
   // 카메라 호: 쇼케이스(cinematic-reveal)의 orbit 장면은 장면 안에서 고도 · 거리가 완만하게 변한다 (모델 투어 · 사람이 만든 orbit은 그대로)
   const arc = !focus && !o.turntable && scene.cameraTrack.preset === 'orbit' && snapshot.templateSlug === 'cinematic-reveal' ? { arc: 'scene' as const } : {};
   const dio = dioramaRegion(snapshot.aspect, scene) ?? (snapshot.templateSlug === EXA_SLUG || snapshot.templateSlug === DYA_SLUG || snapshot.templateSlug === ASM_SLUG ? assemblyRegion(snapshot, scene, sceneTextBoxes(snapshot, scene, bounds, true).length) : null); // Diorama의 Build 장면: 안전영역 아래 UI 띠까지 쓰는 모델 자리 (그 자리가 채움의 기준이기도 하다)
-  return { azimuthDeg, region: dio ?? region, fitBounds, shadow: { ...keyLight(scene.environment.lighting), heroDeg: heroAzimuth(snapshot) }, ...(dio ? { reference: dio } : zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
+  // 조립 템플릿의 마지막 장면(Reveal)이 구도 계획을 가졌으면 첫 구도는 앞 장면(조립)이 끝난 자리에서 시작한다 — 글자가 생기며 모델 자리가 바뀌어도 끝 자세에서 튀지 않게
+  const start = !focus && snapshot.templateSlug === ASM_SLUG && o.shots?.length ? revealStartOf(snapshot, scene, bounds) : null;
+  return { azimuthDeg, region: dio ?? region, fitBounds, ...(start ? { start } : {}), shadow: { ...keyLight(scene.environment.lighting), heroDeg: heroAzimuth(snapshot) }, ...(dio ? { reference: dio } : zone ? { reference: zone } : {}), ...(turntable ? { turntable } : {}), ...arc };
 }
 
 /**
@@ -1097,7 +1108,8 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const camera: CameraState = { ...pose, ...clipPlanes(pose, table?.bounds ?? bounds), framing: model ? 'model' : 'default-bounds', ...(table ? { wide: true as const } : {}) };
   // 렌즈 효과 (S11): 켜진 장면만 — 꺼진 장면은 이 줄이 아무 일도 안 한다 (cameraAt를 한 번 더 부르지도 않는다)
   if (hasLens(scene)) {
-    const dof = dofAt(scene.lens, pose, f);
+    // 조립 순서를 보여 주는 장면(설명서처럼 · 퍼져서 모이기)은 처음부터 끝까지 또렷하게 — 초점 흐림을 쓰지 않는다 (2026-12-25 주인). 저장된 프로젝트에도 바로 적용된다
+    const dof = scene.sequence?.kind === 'guided' || scene.sequence?.kind === 'spread' ? null : dofAt(scene.lens, pose, f);
     const mb = scene.lens!.motionBlur ? motionBlurAt(scene.lens, f > 0 ? cameraAt(keys, f - 1) : null, pose, bounds, snapshot.fps) : null;
     if (dof || mb) camera.lens = { ...(dof ? { dof } : {}), ...(mb ? { motionBlur: mb } : {}) };
   }

@@ -22,7 +22,7 @@ const oneTrack = (a: Partial<AnimationTrack> & Pick<AnimationTrack, 'kind'>, fra
 };
 // 쇼케이스(템플릿 통합 S2 — 옛 Satisfying Build를 합친 것)의 조립 장면
 const satisfying = (model: ModelInfo | null) =>
-  buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, partCount: model?.instances.length ?? null, ...(model ? { model } : {}) }).snapshot;
+  buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', hasBuildSteps: true, partCount: model?.instances.length ?? null, durationS: 20, ...(model ? { model } : {}) }).snapshot; // 20초: Build 10초 안에서 서브모델 순서를 본다 (기본 14초의 Build 7초는 115개 서브모델이 한 프레임도 안 걸리는 것이 생긴다)
 const assembleScene = (s: ProjectSnapshot) => s.scenes.find((sc) => sc.animationTracks.some((a) => a.kind === 'assemble'))!;
 
 /** 트랙을 처음부터 끝까지 돌려 부품마다 처음 보이는 프레임 · 처음 움직인 방향 (단위 벡터) */

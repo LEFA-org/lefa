@@ -14,7 +14,7 @@ import type { ModelInfo } from './evaluate';
 import { dofClose } from './lens';
 import { createAnimationTrack, createScene } from './ops';
 import { heroEndView, withSequence } from './scene-sequence';
-import { DEFAULT_FPS, type MediaAspect, type ProjectSnapshot, type Scene } from './schema';
+import { DEFAULT_FPS, type CameraShot, type MediaAspect, type ProjectSnapshot, type Scene } from './schema';
 
 export const ASM_SCENE_NAMES = TPL_SCENE_NAMES;
 export type AssemblyBuild = {
@@ -84,6 +84,24 @@ export function assemblyLengths(o: { fps: number; model: ModelInfo | null; lengt
   return { ...w, naturalAssemblyS: nat };
 }
 
+/**
+ * "설명서처럼"의 Reveal 구도: 조립의 마지막 구도(완성 모델 전체 · 영웅 방위)와 같은 자세에서 시작해 holdSeconds 머문 뒤 settleSeconds 동안 글자를 피한 완성 자리로 앉고, 남은 시간은 driftDeg만큼만 아주 천천히 돈다.
+ * 첫 구도의 모델 자리는 evaluate가 앞 장면에서 읽는다 (CameraFraming.start). 조립 구도가 없거나 장면이 너무 짧으면 null (예전 orbit Reveal)
+ */
+export function guidedEndShots(assemblyShots: readonly CameraShot[] | undefined, revealFrames: number, fps: number): CameraShot[] | null {
+  const E = C.guidedEnd; const end = assemblyShots?.at(-1);
+  if (!end || revealFrames < E.minFrames) return null;
+  const hold = Math.max(1, Math.min(Math.round(E.holdSeconds * fps), Math.floor(revealFrames * E.holdShare)));
+  const settle = Math.max(1, Math.min(Math.round(E.settleSeconds * fps), Math.floor(revealFrames * E.settleShare)));
+  if (hold + settle >= revealFrames - 1) return null;
+  const yaw = ((((end.yawDeg + (end.driftDeg ?? 0)) + 180) % 360) + 360) % 360 - 180; // 조립의 끝 구도와 360° 차이는 같은 자세 — 값은 한 바퀴 안으로
+  const box = { min: [...end.box.min] as CameraShot['box']['min'], max: [...end.box.max] as CameraShot['box']['max'] };
+  return [
+    { frame: 0, box, yawDeg: yaw, elevationDeg: end.elevationDeg, fill: end.fill, driftDeg: 0, travelFrames: settle },
+    { frame: hold + settle, box, yawDeg: yaw, elevationDeg: C.reveal.elevationFrom, fill: C.reveal.fill, driftDeg: E.driftDeg, travelFrames: 1 },
+  ];
+}
+
 /** 시퀀스 모듈 하나를 조립 구간에 쓰는 엔진. 조립 구간의 길이는 위의 자연 길이(guided) */
 export const sequenceEngine = (kind: SequenceKind): AssemblyEngine => (o) => {
   const { fps } = o; const full = o.length?.fullBuild === true;
@@ -107,7 +125,9 @@ export const sequenceEngine = (kind: SequenceKind): AssemblyEngine => (o) => {
   if (sequence.tracks.length) assembly = withSequence(assembly, sequence, { kind, ...(speed !== ASM_PACE.default || groups ? { settings: { ...(speed !== ASM_PACE.default ? { speed } : {}), ...(groups ? { groups } : {}) } } : {}), endView: end });
   // 모델 정보가 없으면 부품 전체를 한 트랙으로 (Exploded Assembly · Dynamic Assembly와 같다)
   else assembly = { ...assembly, animationTracks: [createAnimationTrack({ id: 'scene-2-anim-1', kind: 'assemble', order: 'build-step', unit: 'part', direction: 'above', distanceFit: C.fallbackFlight.distanceFit, easing: 'ease-out', seed: o.seed, targetIds: [], startFrame: 0, durationFrames: Math.max(1, Math.round(lengths.assemblyFrames * 0.85)) })] };
-  const reveal = revealScene({ id: 'scene-3', order: 2, startFrame: startA + lengths.assemblyFrames, frames: lengths.revealFrames, modelId: o.modelId, env, reveal: { ...C.reveal }, sweep: C.lightSweep.reveal, warmth: C.lightSweep.warmth, aperture: ATPL_CONFIG.lens.aperture });
+  // 설명서처럼: Reveal은 새로 '등장'하지 않고 조립이 끝난 자세에서 이어져 완성 모델 자리로 부드럽게 앉는다 (guidedEndShots). 그 밖의 스타일은 예전 Reveal 그대로
+  const endShots = kind === 'guided' ? guidedEndShots(sequence.shots, lengths.revealFrames, fps) : null;
+  const reveal = revealScene({ id: 'scene-3', order: 2, startFrame: startA + lengths.assemblyFrames, frames: lengths.revealFrames, modelId: o.modelId, env, reveal: { ...C.reveal }, sweep: C.lightSweep.reveal, warmth: C.lightSweep.warmth, aperture: ATPL_CONFIG.lens.aperture, ...(endShots ? { shots: endShots, sharp: true } : {}) });
   return { scenes: [hook, assembly, reveal], lengths, sequence };
 };
 
@@ -137,6 +157,25 @@ export const hasNoSteps = (model: ModelInfo | null | undefined): boolean => !!mo
 export function asmGroupsOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'scenes'>): AssemblyGroup[] | null {
   if (s.templateSlug !== ASM_SLUG) return null;
   return s.scenes.find((x) => x.sequence?.settings?.groups?.length)?.sequence?.settings?.groups ?? null;
+}
+/**
+ * 조립을 떠나 있는 동안 기억해 둘 사용자의 덩어리 · 속도 (direction.asmKeep): 지금 조립이면 장면에 저장된 것, 아니면 이미 기억해 둔 것. 정한 게 없으면 undefined.
+ * 모델 투어 등으로 바꿨다가 조립으로 돌아오면 저장해 둔 덩어리 · 속도가 그대로 적용된다 (덩어리 고르기 화면을 다시 띄우지 않는다)
+ */
+export function asmKeepOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'scenes' | 'direction'>): { groups?: AssemblyGroup[]; speed?: number } | undefined {
+  const now = s.templateSlug === ASM_SLUG;
+  const groups = now ? asmGroupsOf(s) : sanitizeGroups(s.direction?.asmKeep?.groups) ?? null;
+  const speed = now ? asmSpeedOf(s) : asmSpeedFrom(s.direction?.asmKeep?.speed);
+  const out = { ...(groups ? { groups } : {}), ...(speed !== ASM_PACE.default ? { speed } : {}) };
+  return Object.keys(out).length ? out : undefined;
+}
+/** 템플릿을 바꾼 결과(next)의 direction.asmKeep을 정한다: 조립이 되면 지우고(장면이 가진다), 아니면 바꾸기 전(prev)에 기억할 것을 둔다 */
+export function withAsmKeep(prev: Pick<ProjectSnapshot, 'templateSlug' | 'scenes' | 'direction'>, next: ProjectSnapshot): ProjectSnapshot {
+  const keep = next.templateSlug === ASM_SLUG ? undefined : asmKeepOf(prev);
+  if (!keep && !next.direction?.asmKeep) return next;
+  const { asmKeep: _k, ...dir } = next.direction ?? { frontYawDeg: null }; void _k;
+  if (!next.direction && !keep) return next;
+  return { ...next, direction: { ...dir, ...(keep ? { asmKeep: keep } : {}) } };
 }
 /** 이 조립 프로젝트에 저장된 조립 속도 (장면의 시퀀스 설정 speed — 없으면 1). 조립 템플릿이 아니면 1 */
 export function asmSpeedOf(s: Pick<ProjectSnapshot, 'templateSlug' | 'scenes'>): number {

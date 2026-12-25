@@ -197,13 +197,13 @@ describe('Quick storyboard (N4.4c)', () => {
     const [orbit, , reveal] = sortedScenes(s.scenes);
     const n = take(setQuickSceneLength(s, orbit!.id, 2.4)); // 0.5초 단위로
     expect(sceneSeconds(n, n.scenes.find((x) => x.id === orbit!.id)!)).toBe(2.5);
-    expect(n.durationFrames).toBe(s.durationFrames - 0.5 * s.fps); // 쇼케이스 첫 장면 3초 → 2.5초
+    expect(n.durationFrames).toBe(s.durationFrames + 0.5 * s.fps); // 쇼케이스 첫 장면 2초 → 2.5초
     const nr = n.scenes.find((x) => x.id === reveal!.id)!;
     expect(titleClip(n).startFrame - nr.startFrame).toBe(titleClip(s).startFrame - reveal!.startFrame);
     valid(n);
     expect(setQuickSceneLength(s, orbit!.id, 0.2)).toEqual({ ok: false, reason: 'too-short' });
-    expect(maxSceneSeconds(s, orbit!)).toBe(SCENE_LIMITS.maxTotalSeconds - 17); // 한도 − 20 + 3
-    expect(setQuickSceneLength(s, orbit!.id, SCENE_LIMITS.maxTotalSeconds - 14)).toEqual({ ok: false, reason: 'too-long' });
+    expect(maxSceneSeconds(s, orbit!)).toBe(SCENE_LIMITS.maxTotalSeconds - 12); // 한도 − 14 + 2
+    expect(setQuickSceneLength(s, orbit!.id, SCENE_LIMITS.maxTotalSeconds - 9)).toEqual({ ok: false, reason: 'too-long' });
     // 지금 장면들로 전체 길이 고르기도 그대로 된다
     valid(take(setLength(n, 30)));
   });
