@@ -114,6 +114,8 @@ export const GUIDED_CONFIG = {
       enabled: true as boolean, minSeconds: 1.8, travelShare: 0.85, arriveShare: 0.6, contextFrac: 0.18, contextMm: [16, 50] as readonly [number, number], fill: 0.8,
       /** 짓고 있는 덩어리(구역)가 화면에 다 들어오게 (2026-12-25 주인: "살짝 더 뒤로 옮겨서 조립하는 느낌" — TBD): 창의 부품 상자에 지금까지 쌓은 같은 구역의 상자를 합친다. 합친 상자의 대각선이 모델의 maxFrac배를 넘으면 창의 상자만 쓴다 */
       zoneContext: { enabled: true as boolean, maxFrac: 0.75 },
+      /** 카메라 거리를 한결같게 (TBD 2026-12-25): 구도 크기를 작은 순으로 늘어놓아 이 자리(0..1)의 크기에 모든 구도를 맞춘다. 더 큰 구도는 steadyShrinkMin배까지만 좁힌다 */
+      steadyShare: 0.85, steadyShrinkMin: 0.85,
       yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 24, tiltDegPerSecond: 11, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
       weights: { occlusion: 3, facing: 1.5, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, facingCos: 0.1, maxLagSeconds: 1.5, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
       /** 면(GUIDED_CONFIG.face)을 놓는 동안: 그 면의 정면에서 yawOffsetDeg만 비껴 선 채로 머문다 (옆면 sideElevationDeg · 윗면 topElevationDeg). 면이 바뀌는 틈(face.turnSeconds)에 degPerSecond · tiltDegPerSecond 안에서 돈다 (한 번에 maxTurnDeg까지) */

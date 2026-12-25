@@ -7,7 +7,9 @@
 //               앞 구도에서 옮겨 갈 시간 × degPerSecond 안에서만 돈다 (급회전 없음 — 지표 M8) · 끝 공개(영웅 방위)까지 남은 시간 안에 돌아올 수 있는 띠 안에 머문다.
 //  옮겨 가기  : 창 사이 시간의 travelShare 동안 부드럽게 옮겨 가고(camera-shots의 단조 곡선), 나머지는 같은 구도에서 다음 방위 쪽으로 천천히 흐른다.
 import { GUIDED_CONFIG as G } from '../../media-assembly-guided-config';
+import { ATPL_CONFIG } from '../../media-assembly-template-config';
 import { plugDir, plugsOf, worldBoxesOf } from '../approach';
+import { fitToBox, viewDir } from '../camera';
 import type { AnimationTrack, Bounds, CameraShot, Vec3 } from '../schema';
 import type { GuidedSeg } from './guided-beat';
 import type { PlannedLump } from './guided-lump';
@@ -235,6 +237,14 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
       if (!changed) break;
     }
     shots.forEach((s, i) => { if (grow[i]! <= 1e-9) return; const k = Math.exp(grow[i]!); const c = centre(s.box); s.box = { min: [c[0] - ((c[0] - s.box.min[0]) * k), c[1] - ((c[1] - s.box.min[1]) * k), c[2] - ((c[2] - s.box.min[2]) * k)], max: [c[0] + ((s.box.max[0] - c[0]) * k), c[1] + ((s.box.max[1] - c[1]) * k), c[2] + ((s.box.max[2] - c[2]) * k)] }; });
+  }
+  // 거리를 한결같게 (2026-12-25 주인: "왜 자꾸 중간중간마다 초점이 풀림"): 구도마다 상자 크기가 달라 카메라가 2초마다 당겼다 빠졌다 했다.
+  // 구도 크기를 상위 steadyShare 자리의 크기에 맞춘다 (큰 구도는 steadyShrinkMin배까지만 좁힌다 — 놓이는 부품이 잘리지 않게). 고정 각도 덩어리도 상자만 바뀐다
+  {
+    // 거리는 재생 때와 같은 맞춤(fitToBox, 세로 화면)으로 잰다 — 상자를 가운데에서 k배 넓히면 거리도 k배가 된다
+    const sizes = shots.map((s) => { const p = fitToBox(s.box, viewDir(s.yawDeg, s.elevationDeg), G.camera.zone.view.fovDeg, '9:16', { fill: s.fill, region: ATPL_CONFIG.region916 }).pose; return Math.hypot(p.position[0] - p.target[0], p.position[1] - p.target[1], p.position[2] - p.target[2]); });
+    const sorted = [...sizes].sort((a, b) => a - b); const target = sorted[Math.min(sorted.length - 1, Math.floor(F.steadyShare * sorted.length))] ?? 0;
+    shots.forEach((s, i) => { const k = Math.max(F.steadyShrinkMin, target / sizes[i]!); if (!(Math.abs(k - 1) > 1e-6)) return; const c = centre(s.box); s.box = { min: [c[0] - (c[0] - s.box.min[0]) * k, c[1] - (c[1] - s.box.min[1]) * k, c[2] - (c[2] - s.box.min[2]) * k], max: [c[0] + (s.box.max[0] - c[0]) * k, c[1] + (s.box.max[1] - c[1]) * k, c[2] + (s.box.max[2] - c[2]) * k] }; });
   }
   const heldOf = (i: number) => Math.max(0, gapOf(i) - (shots[i]!.travelFrames ?? 1));
   // 같은 구도에 머무는 동안 다음 방위 쪽으로 천천히 흐른다

@@ -1097,7 +1097,8 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
   const camera: CameraState = { ...pose, ...clipPlanes(pose, table?.bounds ?? bounds), framing: model ? 'model' : 'default-bounds', ...(table ? { wide: true as const } : {}) };
   // 렌즈 효과 (S11): 켜진 장면만 — 꺼진 장면은 이 줄이 아무 일도 안 한다 (cameraAt를 한 번 더 부르지도 않는다)
   if (hasLens(scene)) {
-    const dof = dofAt(scene.lens, pose, f);
+    // 조립 순서를 보여 주는 장면(설명서처럼 · 퍼져서 모이기)은 처음부터 끝까지 또렷하게 — 초점 흐림을 쓰지 않는다 (2026-12-25 주인). 저장된 프로젝트에도 바로 적용된다
+    const dof = scene.sequence?.kind === 'guided' || scene.sequence?.kind === 'spread' ? null : dofAt(scene.lens, pose, f);
     const mb = scene.lens!.motionBlur ? motionBlurAt(scene.lens, f > 0 ? cameraAt(keys, f - 1) : null, pose, bounds, snapshot.fps) : null;
     if (dof || mb) camera.lens = { ...(dof ? { dof } : {}), ...(mb ? { motionBlur: mb } : {}) };
   }
