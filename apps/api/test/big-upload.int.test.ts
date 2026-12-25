@@ -1,12 +1,12 @@
 // 큰 업로드(조각): 웹이 20MB를 넘을 수 있는 파일을 조각으로 올리고(/api/uploads) 액션에는 참조만 담아 보낸다 — Node(로컬 디스크)에서 같은 길을 타는지.
 // 시작 · 조각 · 완료의 검사(길이 · 종류 · 크기 · 앞 바이트 · 주인), 액션이 일반 File처럼 받는지(모델 · 사진 · 동영상), 가져오기 압축이 제자리로 가는지, 정리.
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BIG_UPLOAD, UPLOAD_CLASSES, partCount, partLength, uploadClassOf, uploadRef } from '../src/lib/big-upload-config';
+import { BIG_UPLOAD, UPLOAD_CLASSES, magicOk, partCount, partLength, uploadClassOf, uploadRef } from '../src/lib/big-upload-config';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
@@ -84,17 +84,19 @@ describe.skipIf(!url)('big uploads over HTTP (local disk storage)', () => {
     const [p] = await db.insert(t.projects).values({ ownerId: as.id, title, slug: `bu-${title}-${stamp}`.toLowerCase().replace(/\W+/g, '-'), kind: 'buildable', permissions: t.DEFAULT_PERMISSIONS }).returning(); return p!;
   };
 
+  async function newUser(name: string): Promise<Who> {
+    const [u] = await db.insert(t.users).values({ email: `bu-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
+    await db.insert(t.profiles).values({ userId: u!.id, displayName: `BU ${name}`, handle: `bu_${name}_${stamp}`.slice(0, 30) });
+    const cookie = randomBytes(24).toString('base64url');
+    await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
+    return { id: u!.id, cookie };
+  }
+
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'lefa-bu-')); process.env.STORAGE_DIR = root;
     o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
     wire = await import('../src/wire'); storage = await import('../src/lib/storage'); bu = await import('../src/lib/big-upload');
-    for (const name of ['a', 'b'] as const) {
-      const [u] = await db.insert(t.users).values({ email: `bu-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
-      await db.insert(t.profiles).values({ userId: u!.id, displayName: `BU ${name}`, handle: `bu_${name}_${stamp}`.slice(0, 30) });
-      const cookie = randomBytes(24).toString('base64url');
-      await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
-      who[name] = { id: u!.id, cookie };
-    }
+    for (const name of ['a', 'b'] as const) who[name] = await newUser(name);
     await db.delete(t.rateHits).where(o.like(t.rateHits.key, 'upload-start:%'));
   });
 
@@ -157,6 +159,11 @@ describe.skipIf(!url)('big uploads over HTTP (local disk storage)', () => {
     expect((await complete(who.a, id, [{ partNumber: 1, etag: p1.body.etag }])).status).toBe(400); // 조각이 빠졌다
     expect((await complete(who.a, id, [{ partNumber: 2, etag: p2.body.etag }, { partNumber: 1, etag: p1.body.etag }])).status).toBe(400); // 순서가 다르다
     expect((await complete(who.a, id, [{ partNumber: 1, etag: p1.body.etag }, { partNumber: 2, etag: 'forged' }])).status).toBe(400); // 위조한 표시
+    // 표시에 경로를 섞어도 저장소 밖 파일을 읽지 못한다
+    const t = await start(who.a, { name: 'escape.ldr', size: 10 }); const tid = t.body.id as string;
+    writeFileSync(join(root, 'secret.txt'), '0123456789');
+    expect((await complete(who.a, tid, [{ partNumber: 1, etag: '/../../../secret.txt' }])).status).toBe(400);
+    expect(existsSync(join(root, 'uploads', who.a.id, tid, 'file'))).toBe(false);
     // 실패한 완료는 올린 것을 남기지 않는다
     expect(existsSync(join(root, 'uploads', who.a.id, id))).toBe(false);
     // ZIP이어야 하는 이름(.io)인데 앞 바이트가 ZIP이 아니면 완료에서 거절 · 파일을 남기지 않는다
@@ -209,6 +216,16 @@ describe.skipIf(!url)('big uploads over HTTP (local disk storage)', () => {
     // 가져오는 중이면 더하지 않는다
     await db.update(t.importJobs).set({ status: 'fetching' }).where(o.eq(t.importJobs.id, job!.id));
     expect((await start(who.a, { name: 'ig3.zip', size: zip.length }, { purpose: 'import-archive', importId: job!.id })).status).toBe(409);
+  });
+
+  it('limits how many uploads one person can leave lying around, and takes an old QuickTime head', async () => {
+    const who2 = await newUser('held');
+    for (let i = 0; i < BIG_UPLOAD.heldPerUser; i++) expect((await start(who2, { name: `held${i}.ldr`, size: 10 })).status).toBe(200);
+    expect((await start(who2, { name: 'one-more.ldr', size: 10 })).status).toBe(429);
+    const head = (box: string) => Buffer.from(`\0\0\0\x08${box}\0\0\0\0`, 'latin1');
+    expect(magicOk('a.mov', head('wide'))).toBe(true);
+    expect(magicOk('a.mov', head('nope'))).toBe(false);
+    expect(magicOk('a.mp4', head('wide'))).toBe(false);
   });
 
   it('limits how often uploads can be started', async () => {

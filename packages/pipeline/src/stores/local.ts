@@ -101,6 +101,7 @@ export function createLocalStorage(rootDir: string = defaultStorageRoot()): Stor
   // ── 조각 올리기: 조각을 임시 폴더에 두었다가 complete에서 이어 붙여 키 자리로 옮긴다 (R2와 같은 규칙을 미리 검사한다)
   const mpRoot = join(root, MP_DIR);
   const ID = /^[0-9a-f]{32}$/;
+  const ETAG = /^\d+-[0-9a-f]{12}$/; // uploadPart가 만드는 모양 그대로만 — etag는 파일 이름이 되고 클라이언트를 거쳐 돌아온다
   async function mpDir(key: string, id: string): Promise<string> {
     checkKey(key);
     if (!ID.test(id)) throw new Error('multipart upload not found');
@@ -136,7 +137,7 @@ export function createLocalStorage(rootDir: string = defaultStorageRoot()): Stor
     async complete(key, uploadId, parts) {
       const dir = await mpDir(key, uploadId);
       if (!parts.length) throw new Error('multipart upload needs at least one part');
-      const files = parts.map((p, i) => { if (p.partNumber !== i + 1) throw new Error('parts must be numbered 1..n in order'); return { ...p, path: join(dir, `${p.partNumber}.${p.etag}`) }; });
+      const files = parts.map((p, i) => { if (p.partNumber !== i + 1) throw new Error('parts must be numbered 1..n in order'); if (!ETAG.test(p.etag)) throw new Error(`multipart part ${p.partNumber} is missing or changed`); return { ...p, path: join(dir, `${p.partNumber}.${p.etag}`) }; });
       const sizes: number[] = [];
       for (const f of files) { const st = await stat(f.path).catch(() => null); if (!st?.isFile()) throw new Error(`multipart part ${f.partNumber} is missing or changed`); sizes.push(st.size); }
       // 실제 R2처럼: 마지막 빼고 크기가 모두 같고 5MiB 이상

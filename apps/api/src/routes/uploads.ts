@@ -15,13 +15,22 @@ async function gate(req: Request): Promise<{ id: string } | Response> {
   const v = await getViewer();
   return v ? { id: v.id } : json({ error: 'Log in first.', code: 'login' }, 401);
 }
-/** 작은 JSON 본문 (64KB까지) */
+/** 작은 JSON 본문 (64KB까지). 길이를 말하지 않는 요청(chunked)도 있어서 읽으면서 센다 */
 async function small(req: Request): Promise<Record<string, unknown> | null> {
-  const len = Number(req.headers.get('content-length') ?? '0');
-  if (len > 65_536) return null;
-  const text = await req.text().catch(() => '');
-  if (text.length > 65_536) return null;
-  try { const b = JSON.parse(text); return b && typeof b === 'object' && !Array.isArray(b) ? b as Record<string, unknown> : null; } catch { return null; }
+  const MAX = 65_536;
+  if (Number(req.headers.get('content-length') ?? '0') > MAX || !req.body) return null;
+  const reader = req.body.getReader(); const chunks: Uint8Array[] = []; let size = 0;
+  try {
+    for (;;) {
+      const r = await reader.read();
+      if (r.done) break;
+      size += r.value.byteLength;
+      if (size > MAX) { await reader.cancel().catch(() => {}); return null; }
+      chunks.push(r.value);
+    }
+    const b = JSON.parse(await new Blob(chunks as BlobPart[]).text());
+    return b && typeof b === 'object' && !Array.isArray(b) ? b as Record<string, unknown> : null;
+  } catch { return null; }
 }
 
 export async function START(req: Request) {

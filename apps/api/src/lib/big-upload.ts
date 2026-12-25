@@ -48,6 +48,7 @@ export async function startUpload(userId: string, input: Record<string, unknown>
   if (size > UPLOAD_CLASSES[cls].max) return fail(413, 'too_large', `That file is larger than ${Math.round(UPLOAD_CLASSES[cls].max / 1048576)} MB.`);
   const [limit, win] = BIG_UPLOAD.startsPerUser;
   if (await rateLimited(`upload-start:${userId}`, limit, win)) return fail(429, 'rate_limited', SLOW_DOWN);
+  if ((await list(`uploads/${userId}/`)).filter((o) => o.key.endsWith('/state.json')).length >= BIG_UPLOAD.heldPerUser) return fail(429, 'rate_limited', SLOW_DOWN);
 
   const id = randomBytes(16).toString('hex');
   let key = `${dirOf(userId, id)}/file`; let importId: string | undefined;
@@ -91,17 +92,21 @@ export async function finishUpload(userId: string, id: string, parts: unknown): 
   if (!s) return fail(404, 'not_found', 'This upload was not found. Start it again.');
   if (s.status === 'done') return { ok: true, id, name: s.name, type: s.type, size: s.size }; // 응답을 못 받아 다시 부른 경우
   const list_: MultipartPart[] = Array.isArray(parts) ? parts.map((p: { partNumber?: unknown; etag?: unknown }) => ({ partNumber: Number(p?.partNumber), etag: String(p?.etag ?? '') })) : [];
-  if (list_.length !== s.parts || list_.some((p, i) => p.partNumber !== i + 1 || !p.etag || p.etag.length > 200)) return fail(400, 'bad_parts', 'Some parts are missing. Upload the file again.');
+  if (list_.length !== s.parts || list_.some((p, i) => p.partNumber !== i + 1 || !/^[\x21-\x7e]{1,200}$/.test(p.etag))) return fail(400, 'bad_parts', 'Some parts are missing. Upload the file again.');
   const store = await getStorage();
   const abandon = async () => { await store.multipart.abort(s.key, s.mp).catch(() => {}); await removeObject(s.key).catch(() => {}); await remove(dirOf(userId, id)).catch(() => {}); };
   let done;
-  try { done = await store.multipart.complete(s.key, s.mp, list_); } catch (e) { await abandon(); return fail(400, 'incomplete', `The upload didn’t finish (${(e as Error).message.slice(0, 120)}). Try again.`); }
+  try { done = await store.multipart.complete(s.key, s.mp, list_); } catch (e) {
+    // 같은 완료가 동시에 두 번 오면 진 쪽이 여기로 온다. 이긴 쪽이 만든 파일(키는 이 업로드만 쓴다)은 지우지 않는다
+    if ((await head(s.key).catch(() => null))?.size === s.size) return fail(409, 'closed', 'This upload is already finished.');
+    await abandon(); return fail(400, 'incomplete', `The upload didn’t finish (${(e as Error).message.slice(0, 120)}). Try again.`);
+  }
   if (done.size !== s.size) { await abandon(); return fail(400, 'size_mismatch', 'The upload was cut short. Try again.'); }
   const first = await store.get(s.key, { start: 0, end: MAGIC_BYTES - 1 }).catch(() => new Uint8Array(0));
   if (!magicOk(s.name, first)) { await abandon(); return fail(400, 'bad_content', `${s.name} doesn’t look like the kind of file its name says.`); }
   if (s.purpose === 'import-archive') {
     // 가져오기의 압축 목록에 올린다 (한 문장으로, 동시에 두 개가 와도 서로를 지우지 않게)
-    const rows = await db.execute(sql`update import_jobs set stats = jsonb_set(coalesce(stats, '{}'::jsonb), '{archives}', coalesce(stats->'archives', '[]'::jsonb) || to_jsonb(${s.key}::text)), updated_at = now()
+    const rows = await db.execute(sql`update import_jobs set stats = jsonb_set(coalesce(stats, '{}'::jsonb), '{archives}', case when coalesce(stats->'archives', '[]'::jsonb) ? ${s.key}::text then stats->'archives' else coalesce(stats->'archives', '[]'::jsonb) || to_jsonb(${s.key}::text) end), updated_at = now()
       where id = ${s.importId} and user_id = ${userId} and status in ('created', 'ready', 'failed') returning id`) as unknown as { id: string }[];
     if (!rows.length) { await abandon(); return fail(409, 'busy', 'This import is still being read, so it can’t take another file now. Wait until it finishes, or cancel it first.'); }
     await remove(dirOf(userId, id)).catch(() => {}); // 파일은 이미 제자리 — 상태만 치운다

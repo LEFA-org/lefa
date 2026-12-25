@@ -16,6 +16,8 @@ export const BIG_UPLOAD = {
   refMs: 3_600_000,
   /** TBD 한 사람이 올리기를 여는 횟수: [횟수, 창(ms)] */
   startsPerUser: [60, 3_600_000] as const,
+  /** TBD 한 사람이 한꺼번에 남겨 둘 수 있는 업로드(열렸거나 아직 안 쓴 것) 수 — 저장 공간을 채우지 못하게 */
+  heldPerUser: 10,
   /** TBD 가져오기 압축(Instagram)의 크기 한도 — routes/import-archive.ts와 같다 */
   archiveMaxBytes: 4 * 1024 * MB,
 } as const;
@@ -55,7 +57,8 @@ export function magicOk(name: string, head: Uint8Array): boolean {
   const at = (i: number, s: string) => s.split('').every((c, k) => head[i + k] === c.charCodeAt(0));
   if (ext === 'zip' || ext === 'io') return at(0, 'PK') && head[2] === 3 && head[3] === 4; // ZIP 로컬 파일 머리 (Studio .io도 ZIP)
   if (ext === 'pdf') return at(0, '%PDF-');
-  if (ext === 'mp4' || ext === 'm4v' || ext === 'mov') return at(4, 'ftyp');
+  if (ext === 'mp4' || ext === 'm4v') return at(4, 'ftyp');
+  if (ext === 'mov') return ['ftyp', 'moov', 'mdat', 'wide', 'free'].some((box) => at(4, box)); // 옛 QuickTime은 ftyp 없이 시작한다
   if (ext === 'webm') return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
   return true;
 }

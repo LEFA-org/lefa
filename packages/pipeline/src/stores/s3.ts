@@ -164,7 +164,7 @@ export function createS3Storage(cfg: S3Config): Storage {
     },
     async complete(key, uploadId, parts) {
       checkKey(key);
-      const xml = `<CompleteMultipartUpload>${parts.map((p) => `<Part><PartNumber>${p.partNumber}</PartNumber><ETag>${p.etag}</ETag></Part>`).join('')}</CompleteMultipartUpload>`;
+      const xml = `<CompleteMultipartUpload>${parts.map((p) => `<Part><PartNumber>${p.partNumber}</PartNumber><ETag>${p.etag.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</ETag></Part>`).join('')}</CompleteMultipartUpload>`;
       const done = await call('complete multipart', 'POST', key, { uploadId }, { body: toBytes(xml), headers: { 'content-type': 'application/xml' } });
       const text = await done.text();
       if (!done.ok || /<Error>/.test(text)) throw new S3Error(done.status, 'complete multipart', text);
