@@ -112,12 +112,12 @@ describe('camera keyframe editing', () => {
 
 describe('model animation editing', () => {
   it('adds an animation at the playhead, pulled back so it ends inside the scene', () => {
-    const s = project(); const sc = s.scenes[0]!; // 5 s · 150 frames
+    const s = project(); const sc = s.scenes[0]!; // 2 s · 60 frames (쇼케이스 Opening)
     const r = addAnimation(s, sc.id, 'explode', 140); if (!r.ok) throw new Error(r.reason);
     const a = r.value.find((x) => x.id === r.id)!;
     expect(a.kind).toBe('explode'); expect(a.direction).toBe('outward');
     expect(a.startFrame + a.durationFrames).toBe(sc.durationFrames);
-    expect(a.durationFrames).toBe(90);
+    expect(a.durationFrames).toBe(sc.durationFrames); // 장면이 기본 길이(90)보다 짧아 장면 끝까지
     const t = updateScene(s, sc.id, { animationTracks: r.value }); if (!t.ok) throw new Error(t.reason);
     valid(t.snapshot);
     // 다음 id는 겹치지 않는다

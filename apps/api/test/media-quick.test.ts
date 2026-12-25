@@ -47,9 +47,9 @@ describe('media quick create edits', () => {
       expect(lengthSeconds(s)).toBe(sec);
       expect(s.durationFrames).toBe(sec * s.fps);
       valid(s);
-      // 장면 비율은 거의 그대로 (쇼케이스 3 : 10 : 7 — 짧으면 글자 장면이 2초를 지킨다)
+      // 장면 비율은 거의 그대로 (쇼케이스 2 : 7 : 5 — 짧으면 글자 장면이 2초를 지킨다)
       const d = s.scenes.map((sc) => sc.durationFrames / s.durationFrames);
-      expect(d[1]).toBeCloseTo(10 / 20, 1); expect(d[2]).toBeCloseTo(7 / 20, 1);
+      expect(Math.abs(d[1]! - 7 / 14)).toBeLessThan(0.07); expect(Math.abs(d[2]! - 5 / 14)).toBeLessThan(0.07); // 10초에서는 글자 장면 둘이 2초를 지켜 Build가 0.44까지
       // 제목은 여전히 마지막 장면에 나온다
       expect(textAt(s, s.durationFrames - 1)).toContain('Steampunk Elephant');
     }

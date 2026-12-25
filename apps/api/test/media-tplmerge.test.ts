@@ -89,11 +89,11 @@ describe('template aliases (template merge A)', () => {
 });
 
 describe('Cinematic Showcase: “Build the model first” (S2)', () => {
-  it('opens, builds and reveals in 3 / 10 / 7 seconds, and ends on the title, your name and the part count', () => {
+  it('opens, builds and reveals in 2 / 7 / 5 seconds, and ends on the title, your name and the part count', () => {
     const t = findTemplate('cinematic-reveal')!;
-    expect(t.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 3], ['Build', 10], ['Reveal', 7]]);
+    expect(t.scenes.map((s) => [s.name, s.seconds])).toEqual([['Opening', 2], ['Build', 7], ['Reveal', 5]]);
     const s = build('cinematic-reveal', { hasBuildSteps: true });
-    expect(sortedScenes(s.scenes).map((x) => x.durationFrames)).toEqual([90, 300, 210]);
+    expect(sortedScenes(s.scenes).map((x) => x.durationFrames)).toEqual([60, 210, 150]);
     const last = sortedScenes(s.scenes).at(-1)!;
     const inLast = (b: string) => textsOf(s, b).some((c) => c.startFrame >= last.startFrame);
     expect(['title', 'creator', 'part-count'].map(inLast)).toEqual([true, true, true]);
@@ -110,7 +110,7 @@ describe('Cinematic Showcase: “Build the model first” (S2)', () => {
     for (const hasBuildSteps of [true, false]) {
       const off = build('cinematic-reveal', { hasBuildSteps, buildFirst: false });
       expect(order(off).every((x) => x === 'none'), `${hasBuildSteps}`).toBe(true);
-      expect(order(off).length).toBe(3); // 10초를 4초 이하 컷 셋으로
+      expect(order(off).length).toBe(2); // Build 7초를 4초 이하 컷 둘로 (예전 10초는 셋)
       expect(textsOf(off, 'build-progress')).toHaveLength(0);
       expect(off.direction).toEqual(hasBuildSteps ? { frontYawDeg: null, buildFirst: false } : undefined); // 기본과 다를 때만 적는다
       expect(buildFirstOf(off)).toBe(false);

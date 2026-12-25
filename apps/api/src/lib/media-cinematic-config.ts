@@ -3,6 +3,7 @@
 import type { LightingPreset, MediaBackground } from './media-scene/schema';
 import type { AtmosphereSlug } from './media-template-v3-config';
 import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_SLUG } from './media-instructions-config';
+import { SHOWCASE_TOTAL_SECONDS } from './media-showcase-pace-config';
 
 /** 처음 공개하는 Mood 셋 (ATMOSPHERES_FIRST_PUBLIC과 같다). Golden Hour · Industrial은 새 배경 그림이 필요해 후속 */
 export const CINEMATIC_MOODS = ['midnight', 'pure', 'motorsport'] as const satisfies readonly AtmosphereSlug[];
@@ -115,5 +116,5 @@ export const CINEMATIC_MOOD_SPECS: Record<CinematicMood, CinematicMoodSpec> = {
  */
 /** 새 프로젝트 마법사가 처음 고르는 길이 (초) — 사람이 따로 정하지 않은 길이로 본다 */
 export const WIZARD_DEFAULT_LENGTH_S = 20;
-export const TEMPLATE_OWN_LENGTH_S: Readonly<Record<string, number>> = { cinematic: CINEMATIC_CONFIG.seconds.total, [INSTRUCTIONS_SLUG]: INSTRUCTIONS_CONFIG.seconds.total };
+export const TEMPLATE_OWN_LENGTH_S: Readonly<Record<string, number>> = { cinematic: CINEMATIC_CONFIG.seconds.total, 'cinematic-reveal': SHOWCASE_TOTAL_SECONDS, [INSTRUCTIONS_SLUG]: INSTRUCTIONS_CONFIG.seconds.total };
 export const templateOwnLengthS = (slug: string | null | undefined): number | null => (slug ? TEMPLATE_OWN_LENGTH_S[slug] ?? null : null);
