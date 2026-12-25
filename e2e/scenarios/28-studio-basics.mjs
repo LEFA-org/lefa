@@ -42,14 +42,14 @@ export default {
 
     // Buildable 체크리스트
     await p.goto(editor, { waitUntil: 'networkidle' });
-    await editorTab(p, 'Parts');
+    await editorTab(p, 'Overview'); // 작품 종류(Buildable)는 개요 탭의 기본 정보에 있다 (Studio IA v2)
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
     const check = p.getByRole('status', { name: 'Buildable checklist' });
     await check.getByText('Until both are here, others see it as a Showcase.').waitFor({ timeout: 5000 });
     await check.getByText('3D model with a parts list').waitFor();
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').waitFor({ timeout: 5000 });
-    await shots(`${new URL(editor).pathname}?tab=parts`, 'buildable');
+    await shots(`${new URL(editor).pathname}?tab=overview`, 'buildable');
 
     // 게시물 편집기: 글을 쓰다 떠나려 하면 묻고, Leave면 간다
     await p.goto(`${base}/studio/posts/new`, { waitUntil: 'networkidle' });
