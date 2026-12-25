@@ -12,7 +12,10 @@ import { idempotent } from './lib/idempotency';
 import { redact } from './lib/env';
 import { LOADERS } from './loaders-map';
 import { decode, encode, RPC_HEADER, type Envelope } from './wire';
-import { needsRevalidate, NotFound, Redirect, runInRequest } from './request';
+import { needsRevalidate, NotFound, onRequestEnd, Redirect, runInRequest } from './request';
+import { releaseUploads, resolveUpload } from './lib/big-upload';
+import { UPLOAD_REF } from './lib/big-upload-config';
+import { getViewer } from './lib/auth';
 import * as files from './routes/files';
 import * as importArchive from './routes/import-archive';
 import { googleRoutes } from './routes/google';
@@ -36,6 +39,7 @@ import * as sourceFile from './routes/source-file';
 import * as instructionsPdf from './routes/instructions';
 import * as wantedExport from './routes/wanted-export';
 import * as dataExport from './routes/data-export';
+import * as uploads from './routes/uploads';
 import * as opsBricklink from './routes/ops-bricklink';
 import * as mediaOutput from './routes/media-output';
 
@@ -171,7 +175,28 @@ async function readArgs(req: Request): Promise<unknown[]> {
     forms.get(i)!.append(m[2]!, v);
   }
   const args = decode<unknown[]>(String(body.get('__args') ?? '[]'));
-  return args.map((a) => (a && typeof a === 'object' && '__form' in a ? forms.get((a as { __form: number }).__form) ?? new FormData() : a));
+  const out = args.map((a) => (a && typeof a === 'object' && '__form' in a ? forms.get((a as { __form: number }).__form) ?? new FormData() : a));
+  return Promise.all(out.map((a) => (a instanceof FormData ? withUploads(a) : a)));
+}
+
+/**
+ * 큰 파일은 브라우저가 먼저 조각으로 올리고(routes/uploads) 액션 요청에는 "lefa-upload:<id>" 참조만 담아 보낸다.
+ * 여기서 그 참조를 로그인한 사람 자신의 끝난 업로드로 바꿔 끼운다 (액션은 그냥 File을 받는다). 내 것이 아니거나 없는 참조는 일반 문자열 그대로 둔다.
+ * 쓴 업로드는 요청이 끝나면 지운다
+ */
+async function withUploads(form: FormData): Promise<FormData> {
+  const refs = [...form].filter(([, v]) => typeof v === 'string' && UPLOAD_REF.test(v));
+  if (!refs.length) return form;
+  const viewer = await getViewer();
+  if (!viewer) return form;
+  const out = new FormData(); const used: string[] = [];
+  for (const [k, v] of form) {
+    const m = typeof v === 'string' ? UPLOAD_REF.exec(v) : null;
+    const f = m ? await resolveUpload(viewer.id, m[1]!) : null;
+    if (m && f) { out.append(k, f); used.push(m[1]!); } else out.append(k, v);
+  }
+  if (used.length) onRequestEnd(() => releaseUploads(viewer.id, used));
+  return out;
 }
 
 // ── Next 라우트 핸들러 그대로 (req, { params })
@@ -215,6 +240,11 @@ app.post('/api/litor/v1/projects/:id/revisions/:number/retry', route(litorRevisi
 app.post('/api/litor/v1/projects/:id/revisions/:number/cancel', route(litorRevisions.CANCEL));
 app.post('/api/litor/v1/projects/:id/pin-impact', route(litorImpact.POST));
 app.post('/api/litor/v1/wanted', route(litorWanted.STANDALONE));
+// 큰 업로드 (조각): 20MB를 넘을 수 있는 파일을 웹이 조각으로 올린다 (lib/big-upload-config.ts)
+app.post('/api/uploads', route(uploads.START));
+app.put('/api/uploads/:id/parts/:n', route(uploads.PART));
+app.post('/api/uploads/:id/complete', route(uploads.COMPLETE));
+app.delete('/api/uploads/:id', route(uploads.ABORT));
 app.post('/api/import/:id/archive', (c) => (c.req.header('x-lefa-rpc') === '1' ? route(importArchive.POST)(c) : c.text('Forbidden', 403)));
 app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
 // 검색엔진 (S1): 웹이 이 두 주소를 그대로 넘긴다

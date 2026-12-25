@@ -6,9 +6,13 @@ import { decode, encode, RPC_HEADER, type Envelope } from '@api/wire';
 import { uploadKindOf, type UploadKind } from '@api/lib/media-project-config';
 import { decodeAudioFile } from '@/components/media/editor/usePreviewAudio';
 import { videoStill } from '@/lib/video-still';
+import { externalizeBigFiles } from '@/lib/big-upload';
 
 /** 액션 하나를 파일과 함께 부른다. onProgress: 0..1 (보낸 바이트) */
-export function rpcUpload<T>(mod: string, fn: string, args: unknown[], onProgress: (f: number) => void): Promise<T> {
+export async function rpcUpload<T>(mod: string, fn: string, args0: unknown[], onProgress: (f: number) => void): Promise<T> {
+  // 요청에 싣기엔 큰 파일은 먼저 조각으로 올리고 요청에는 참조만 (lib/big-upload). 진행은 올린 바이트 전체에 대한 비율로 이어 간다
+  const total = args0.reduce<number>((n, a) => n + (a instanceof FormData ? [...a].reduce((m, [, v]) => m + (v instanceof File ? v.size : 0), 0) : 0), 0);
+  const { args, uploaded } = await externalizeBigFiles(args0, (sent) => onProgress(total ? sent / total : 0));
   const f = new FormData();
   const marked = args.map((a, i) => {
     if (!(a instanceof FormData)) return a;
@@ -21,7 +25,7 @@ export function rpcUpload<T>(mod: string, fn: string, args: unknown[], onProgres
     x.open('POST', `/api/rpc/${mod}/${fn}`);
     x.withCredentials = true;
     x.setRequestHeader(RPC_HEADER, '1'); x.setRequestHeader('idempotency-key', crypto.randomUUID());
-    x.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total); };
+    x.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) onProgress(uploaded ? Math.min(1, (uploaded + e.loaded) / Math.max(total, uploaded + e.total)) : e.loaded / e.total); };
     x.onerror = () => reject(new Error('Couldn’t upload. Check your connection and try again.'));
     x.onload = () => {
       try {

@@ -13,6 +13,29 @@ export type PutOptions = { contentType?: string };
 export type StorageHead = { size: number; etag: string; modified: number };
 export type StorageObject = StorageHead & { key: string };
 
+/** 조각 올리기의 조각 최소 크기 (마지막 조각 빼고) — R2 · S3의 규칙 */
+export const MULTIPART_MIN_PART = 5 * 1024 * 1024;
+
+/** 조각 올리기의 조각 하나 (partNumber는 1부터, etag는 구현이 정한 표시 — complete에 그대로 돌려준다) */
+export type MultipartPart = { partNumber: number; etag: string };
+
+/**
+ * 크기를 모르는 쪽(브라우저)이 조각으로 나눠 올리는 파일 하나. 상태는 저장소가 가진다(R2 · S3는 uploadId, 로컬은 임시 폴더) — 서버에 DB 행이 필요 없다.
+ * 규칙은 R2와 같다: 마지막 빼고 조각 크기가 모두 같고, R2 · S3는 5MiB 이상 (로컬은 같은 규칙을 미리 검사해 Node에서도 같은 실수가 드러난다)
+ */
+export interface MultipartApi {
+  /** 새 조각 올리기를 연다. 돌려주는 id는 그 업로드만의 것 */
+  create(key: string, opts?: PutOptions): Promise<string>;
+  /** 조각 하나를 올린다 (같은 번호를 다시 올리면 바뀐다). body는 바이트 또는 길이를 아는 스트림 */
+  uploadPart(key: string, uploadId: string, partNumber: number, body: Uint8Array | ReadableStream<Uint8Array>): Promise<MultipartPart>;
+  /** 조각을 이어 객체를 만든다. 조각이 빠지거나 크기가 맞지 않으면 던진다 */
+  complete(key: string, uploadId: string, parts: MultipartPart[]): Promise<StorageHead>;
+  /** 올린 조각을 버린다 (없어도 오류 없음) */
+  abort(key: string, uploadId: string): Promise<void>;
+  /** 오래 끝나지 않은 조각 올리기를 치운다 (로컬 디스크의 임시 폴더). R2는 버킷의 lifecycle 규칙이 하므로 없다. 치운 수를 돌려준다 */
+  sweep?(olderThanMs: number): Promise<number>;
+}
+
 export interface Storage {
   readonly kind: 'local' | 's3' | 'r2' | (string & {});
   /** 올린다 (있으면 덮어쓴다). 부모 폴더는 알아서 만든다 */
@@ -35,6 +58,8 @@ export interface Storage {
   putDir?(key: string, fromDir: string): Promise<void>;
   /** 끝에 덧붙인다 (로그용). 구현이 한 번에 안전하게 하는 방법이 있으면 둔다 — 없으면 storage.ts의 append가 읽고 다시 쓴다 */
   append?(key: string, text: string): Promise<void>;
+  /** 조각 올리기 (큰 업로드 — 웹이 조각으로 보낸다). 모든 구현에 있다 */
+  readonly multipart: MultipartApi;
   /** 로컬 디스크 구현만: 키가 놓인 실제 경로. 있으면 withLocalFile이 내려받지 않고 이 경로를 쓴다 */
   localPath?(key: string): string;
 }

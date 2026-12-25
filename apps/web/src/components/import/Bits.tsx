@@ -11,6 +11,8 @@ import type { ImportJobRow } from '@api/lib/queries/imports';
 import { IMPORT_STEPS, importPath, SOURCE_LABEL, STATUS_LABEL, stepLabel } from '@api/lib/import/steps';
 import { useConfirm } from '@/components/Confirm';
 import { useT, type T } from '@/lib/i18n';
+import { uploadBig } from '@/lib/big-upload';
+import { BIG_UPLOAD } from '@api/lib/big-upload-config';
 
 export const SOURCE_ICON: Record<string, typeof Camera> = { instagram: Camera, files: FolderUp, flickr: Images, rebrickable: Blocks, url: Link2 };
 export const SourceIcon = ({ source, size = 16 }: { source: string; size?: number }) => { const I = SOURCE_ICON[source] ?? FolderUp; return <span className="lf-im-iconbox" aria-hidden><I size={size} /></span>; };
@@ -114,6 +116,8 @@ export const captionTitle = (s: string, t: T) => (s.split('\n').map((l) => l.rep
 
 /** 큰 압축은 XHR로 — 올리는 비율을 보여 준다 (오류 문장은 영어 — 부르는 쪽이 t()로 옮긴다) */
 export function uploadArchive(jobId: string, file: File, onProgress: (pct: number) => void): Promise<void> {
+  // 20MB를 넘는 압축은 조각으로 (lib/big-upload): 이 서버가 Workers일 때 요청 본문 한도 · 메모리를 넘지 않게. 작은 것은 예전처럼 한 요청
+  if (file.size > BIG_UPLOAD.inlineTotalBytes) return uploadBig(file, { purpose: 'import-archive', importId: jobId, onBytes: (sent) => onProgress(Math.round((sent / file.size) * 100)) }).then(() => undefined);
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open('POST', `/api/import/${jobId}/archive`);

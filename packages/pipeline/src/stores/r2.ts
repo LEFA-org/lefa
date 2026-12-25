@@ -1,10 +1,12 @@
 // Cloudflare R2 바인딩 저장소 (Workers). 바인딩의 모양만 구조적으로 적어 둔다 — @cloudflare/workers-types 없이도 타입이 맞고, 시험은 메모리 가짜(fakes.ts)로 한다
-import { checkKey, checkPrefix, clampRange, eachLimit, isValidKey, partsOf, StorageNotFoundError, toBytes, type ByteRange, type PutOptions, type Storage, type StorageBody, type StorageHead, type StorageObject } from './types';
+import { checkKey, checkPrefix, clampRange, eachLimit, isValidKey, partsOf, StorageNotFoundError, toBytes, type ByteRange, type MultipartApi, type PutOptions, type Storage, type StorageBody, type StorageHead, type StorageObject } from './types';
 
 export interface R2ObjectLike { key: string; size: number; etag: string; uploaded: Date }
 export interface R2ObjectBodyLike extends R2ObjectLike { body: ReadableStream<Uint8Array>; arrayBuffer(): Promise<ArrayBuffer> }
 export interface R2MultipartUploadLike {
-  uploadPart(partNumber: number, value: Uint8Array): Promise<{ partNumber: number; etag: string }>;
+  readonly uploadId: string;
+  /** 스트림은 길이를 알아야 한다 (요청 본문처럼). 조각 크기는 마지막 빼고 같고 5MiB 이상 */
+  uploadPart(partNumber: number, value: Uint8Array | ReadableStream<Uint8Array>): Promise<{ partNumber: number; etag: string }>;
   complete(parts: { partNumber: number; etag: string }[]): Promise<R2ObjectLike>;
   abort(): Promise<void>;
 }
@@ -15,6 +17,8 @@ export interface R2BucketLike {
   delete(keys: string | string[]): Promise<void>;
   list(opts?: { prefix?: string; cursor?: string; delimiter?: string; limit?: number }): Promise<{ objects: R2ObjectLike[]; truncated: boolean; cursor?: string; delimitedPrefixes: string[] }>;
   createMultipartUpload(key: string, opts?: { httpMetadata?: { contentType?: string } }): Promise<R2MultipartUploadLike>;
+  /** 열어 둔 조각 올리기를 이어 쓴다 (요청이 달라도 uploadId만 있으면 된다 — 상태는 R2가 가진다) */
+  resumeMultipartUpload(key: string, uploadId: string): R2MultipartUploadLike;
 }
 
 export type R2Config = { /** 조각 크기 (기본 8MiB, 최소 5MiB) */ partSize?: number };
@@ -57,8 +61,16 @@ export function createR2Storage(bucket: R2BucketLike, cfg: R2Config = {}): Stora
 
   async function del(key: string) { checkKey(key); await bucket.delete(key); }
 
+  // 조각 올리기 (웹이 조각으로 보내는 큰 업로드). 이 Worker가 조각을 받아 바인딩으로 넘긴다 — 서명 URL을 쓰지 않는다
+  const multipart: MultipartApi = {
+    async create(key, opts) { checkKey(key); return (await bucket.createMultipartUpload(key, meta(opts))).uploadId; },
+    async uploadPart(key, uploadId, partNumber, body) { checkKey(key); return bucket.resumeMultipartUpload(key, uploadId).uploadPart(partNumber, body); },
+    async complete(key, uploadId, parts) { checkKey(key); return infoOf(await bucket.resumeMultipartUpload(key, uploadId).complete(parts)); },
+    async abort(key, uploadId) { checkKey(key); await bucket.resumeMultipartUpload(key, uploadId).abort().catch(() => {}); },
+  };
+
   return {
-    kind: 'r2', head, list, delete: del,
+    kind: 'r2', multipart, head, list, delete: del,
     async put(key, body: StorageBody, opts) {
       checkKey(key);
       if (body instanceof Uint8Array || typeof body === 'string') { await bucket.put(key, toBytes(body), meta(opts)); return; }

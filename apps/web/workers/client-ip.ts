@@ -20,11 +20,17 @@ export function clientIp(headers: Headers): string {
   return cf && isIp(cf) ? cf : 'unknown';
 }
 
-/** API · SSR 로더로 넘길 헤더: 요청한 사람이 보낸 IP 관련 헤더를 지우고 우리가 정한 값 하나만 둔다 (client-ip.mjs의 withClientIp와 같은 모양) */
+/**
+ * API · SSR 로더로 넘길 헤더: 요청한 사람이 보낸 IP 관련 헤더를 모두 지우고 우리가 정한 값 하나만 두 머리에 쓴다 (client-ip.mjs의 withClientIp와 같은 모양).
+ *  · x-forwarded-for: Node API가 읽는다 (API_ORIGIN으로 부를 때)
+ *  · cf-connecting-ip: API Worker가 읽는다 (apps/api/src/lib/client-ip.ts — Workers에서는 이것만 믿는다). API Worker는 공개 주소가 없고 이 Worker의 서비스 바인딩으로만 열리므로,
+ *    이 머리를 쓸 수 있는 것은 여기뿐이다 (엣지가 아닌 Worker끼리의 호출은 머리를 그대로 전달한다)
+ */
 export function withClientIp(headers: Headers): Headers {
   const out = new Headers(headers);
   const ip = clientIp(headers);
   for (const h of ['x-forwarded-for', 'x-real-ip', 'forwarded', 'true-client-ip', 'cf-connecting-ip']) out.delete(h);
   out.set('x-forwarded-for', ip);
+  out.set('cf-connecting-ip', ip);
   return out;
 }

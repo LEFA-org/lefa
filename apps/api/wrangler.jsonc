@@ -1,0 +1,23 @@
+{
+  // LEFA API(Hono)를 Cloudflare Workers에서 돌리는 설정 (설계: LEFA-cloudflare-이전-설계.md 4단계). 쓰는 법: docs/cloudflare-api-workers.md
+  // 공개 주소가 없다: workers_dev=false · 라우트 없음 → 웹 Worker의 서비스 바인딩으로만 열린다 (x-forwarded-for를 위조할 길이 없다)
+  // 운영 계정에 연결할 때(6단계) 바꿀 것: hyperdrive id (TBD), R2 버킷 · Queue 만들기. 지금은 모두 로컬 에뮬레이션(wrangler dev)으로만 돈다
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lefa-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "hyperdrive": [
+    // id는 6단계에서 `wrangler hyperdrive create lefa-db --caching-disabled`로 만든 값으로 (TBD). 로컬은 localConnectionString (DATABASE_URL이 있으면 그쪽이 우선하지 않는다 — 바인딩이 먼저)
+    { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000", "localConnectionString": "postgres://lefa_owner:local@127.0.0.1:54329/lefa" }
+  ],
+  // 파일: 버킷 이름 lefa-files (키는 DB에 적힌 그대로 — media/… sources/… uploads/… ). 끝나지 않은 조각 올리기는 R2가 7일 뒤 지운다 (기본), 끝났지만 쓰이지 않은 uploads/는 아래 Cron이 치운다
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "lefa-files" }],
+  // 작업 깨우기: enqueue가 커밋 뒤에 { jobId }를 보낸다 (소비자는 5단계의 워커 컨테이너 쪽)
+  "queues": { "producers": [{ "binding": "JOBS_QUEUE", "queue": "lefa-jobs" }] },
+  // 끝나지 않은 업로드 정리 (lib/uploads-cleanup): 매시 17분
+  "triggers": { "crons": ["17 * * * *"] }
+}

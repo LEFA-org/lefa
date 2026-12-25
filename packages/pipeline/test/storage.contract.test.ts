@@ -329,3 +329,72 @@ describe('the active storage is chosen by configuration, and the rest of the cod
     });
   });
 });
+
+// ── 조각 올리기 (웹의 큰 업로드): 같은 시험을 세 구현에 — 요청이 달라도 uploadId만으로 이어 가고, 규칙은 R2와 같다
+describe.each(RIGS)('multipart uploads — $name', ({ make }) => {
+  let s: Storage; let cleanup: (() => void) | undefined;
+  beforeEach(() => { ({ storage: s, cleanup } = make()); });
+  afterEach(() => cleanup?.());
+  const MiB = 1024 * 1024;
+
+  it('assembles parts uploaded out of order and by separate calls into one object', async () => {
+    const bytes = rand(11 * MiB + 123); // 5MiB 조각 2개 + 꼬리
+    const key = 'uploads/u1/file.bin';
+    const id = await s.multipart.create(key, { contentType: 'application/octet-stream' });
+    const p3 = await s.multipart.uploadPart(key, id, 3, bytes.slice(10 * MiB));
+    const p1 = await s.multipart.uploadPart(key, id, 1, bytes.slice(0, 5 * MiB));
+    const p2 = await s.multipart.uploadPart(key, id, 2, chunked(bytes.slice(5 * MiB, 10 * MiB), 64 * 1024)); // 스트림 조각
+    expect(await s.head(key)).toBeNull(); // 끝내기 전에는 객체가 보이지 않는다
+    const h = await s.multipart.complete(key, id, [p1, p2, p3]);
+    expect(h.size).toBe(bytes.length);
+    expect(await s.get(key)).toEqual(bytes);
+  });
+
+  it('a re-uploaded part number replaces the old one (retry after a dropped connection)', async () => {
+    const key = 'uploads/u1/retry.bin'; const a = rand(5 * MiB); const tail = rand(10);
+    const id = await s.multipart.create(key);
+    await s.multipart.uploadPart(key, id, 1, rand(5 * MiB));
+    const again = await s.multipart.uploadPart(key, id, 1, a);
+    const last = await s.multipart.uploadPart(key, id, 2, tail);
+    await s.multipart.complete(key, id, [again, last]);
+    const got = await s.get(key);
+    expect(got.length).toBe(5 * MiB + 10);
+    expect(got.slice(0, 5 * MiB)).toEqual(a);
+  });
+
+  it('refuses parts that break the rules (small non-last part, unequal sizes, missing part, wrong key)', async () => {
+    const key = 'uploads/u1/bad.bin';
+    const id = await s.multipart.create(key);
+    const small = await s.multipart.uploadPart(key, id, 1, rand(1000));
+    const big = await s.multipart.uploadPart(key, id, 2, rand(5 * MiB));
+    await expect(s.multipart.complete(key, id, [small, big])).rejects.toThrow(); // 마지막 아닌 조각이 작다
+    await expect(s.multipart.complete(key, id, [big, { partNumber: 2, etag: 'nope' }])).rejects.toThrow(); // 없는 조각
+    await expect(s.multipart.complete('uploads/u1/other.bin', id, [big])).rejects.toThrow(); // 다른 키로는 이어 쓸 수 없다
+    expect(await s.head(key)).toBeNull();
+    await s.multipart.abort(key, id);
+    await s.multipart.abort(key, id); // 두 번 지워도 오류 없음
+    expect(await s.head(key)).toBeNull();
+  });
+
+  it('does not show unfinished uploads in listings, and leaves no object after abort', async () => {
+    const key = 'uploads/u2/x.bin'; const id = await s.multipart.create(key);
+    await s.multipart.uploadPart(key, id, 1, rand(5 * MiB));
+    expect((await s.list('')).map((o) => o.key)).toEqual([]);
+    expect(await s.children('')).not.toContain('.multipart');
+    await s.multipart.abort(key, id);
+    expect(await s.head(key)).toBeNull();
+  });
+});
+
+describe('local multipart sweep', () => {
+  it('removes unfinished uploads older than the age and keeps newer ones', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lefa-store-')); tmpRoots.push(dir);
+    const s = createLocalStorage(dir);
+    const old = await s.multipart.create('uploads/u/old.bin'); const fresh = await s.multipart.create('uploads/u/new.bin');
+    const { utimesSync } = await import('node:fs');
+    utimesSync(join(dir, '.multipart', old), new Date(Date.now() - 3 * 3600_000), new Date(Date.now() - 3 * 3600_000));
+    expect(await s.multipart.sweep!(3600_000)).toBe(1);
+    await expect(s.multipart.uploadPart('uploads/u/old.bin', old, 1, rand(10))).rejects.toThrow();
+    await expect(s.multipart.uploadPart('uploads/u/new.bin', fresh, 1, rand(10))).resolves.toMatchObject({ partNumber: 1 });
+  });
+});

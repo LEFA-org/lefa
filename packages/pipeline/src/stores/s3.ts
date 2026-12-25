@@ -2,7 +2,7 @@
 // aws4fetch(서명만 하는 6KB 라이브러리, fetch + SubtleCrypto라 Node · Workers 모두에서 돈다)로 요청하고 XML은 필요한 칸만 읽는다.
 // 경로 방식(https://<endpoint>/<bucket>/<key>)을 쓴다.
 import { AwsClient } from 'aws4fetch';
-import { checkKey, checkPrefix, eachLimit, isValidKey, partsOf, StorageNotFoundError, toBytes, type ByteRange, type PutOptions, type Storage, type StorageBody, type StorageHead, type StorageObject } from './types';
+import { checkKey, checkPrefix, chunksOf, eachLimit, isValidKey, partsOf, StorageNotFoundError, toBytes, type ByteRange, type MultipartApi, type PutOptions, type Storage, type StorageBody, type StorageHead, type StorageObject } from './types';
 
 export type S3Config = {
   endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; sessionToken?: string;
@@ -143,8 +143,38 @@ export function createS3Storage(cfg: S3Config): Storage {
     return { objects: objects.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)), prefixes };
   }
 
+  // 조각 올리기 (웹이 조각으로 보내는 큰 업로드): put의 안쪽 조각 올리기를 밖으로 나눠 둔 것
+  const multipart: MultipartApi = {
+    async create(key, opts) {
+      checkKey(key);
+      const init = await call('create multipart', 'POST', key, { uploads: '' }, { headers: opts?.contentType ? { 'content-type': opts.contentType } : {} });
+      if (!init.ok) await fail('create multipart', init);
+      const uploadId = tag(await init.text(), 'UploadId'); if (!uploadId) throw new S3Error(init.status, 'create multipart', 'no UploadId');
+      return uploadId;
+    },
+    async uploadPart(key, uploadId, partNumber, body) {
+      checkKey(key);
+      let bytes: Uint8Array;
+      if (body instanceof Uint8Array) bytes = body;
+      else { const all: Uint8Array[] = []; let n = 0; for await (const c of chunksOf(body)) { all.push(c); n += c.length; } bytes = new Uint8Array(n); let o = 0; for (const c of all) { bytes.set(c, o); o += c.length; } }
+      const r = await call('upload part', 'PUT', key, { partNumber: String(partNumber), uploadId }, { body: bytes });
+      if (!r.ok) await fail('upload part', r);
+      await r.body?.cancel().catch(() => {});
+      return { partNumber, etag: r.headers.get('etag') ?? '' };
+    },
+    async complete(key, uploadId, parts) {
+      checkKey(key);
+      const xml = `<CompleteMultipartUpload>${parts.map((p) => `<Part><PartNumber>${p.partNumber}</PartNumber><ETag>${p.etag}</ETag></Part>`).join('')}</CompleteMultipartUpload>`;
+      const done = await call('complete multipart', 'POST', key, { uploadId }, { body: toBytes(xml), headers: { 'content-type': 'application/xml' } });
+      const text = await done.text();
+      if (!done.ok || /<Error>/.test(text)) throw new S3Error(done.status, 'complete multipart', text);
+      return (await head(key)) ?? fail('complete multipart', done);
+    },
+    async abort(key, uploadId) { checkKey(key); await call('abort multipart', 'DELETE', key, { uploadId }).then((r) => r.body?.cancel()).catch(() => {}); },
+  };
+
   return {
-    kind: 's3', put, get, stream, head, delete: del,
+    kind: 's3', multipart, put, get, stream, head, delete: del,
     async list(prefix) { if (prefix) checkKey(prefix); return (await listPages(prefix)).objects; },
     async deletePrefix(prefix) {
       const dir = checkPrefix(prefix);

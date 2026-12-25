@@ -57,21 +57,36 @@ export function createFakeR2Bucket(): FakeR2 {
     async createMultipartUpload(key, opts) {
       calls.multipartUploads++;
       const id = `u${uploads.size + 1}-${Math.random().toString(36).slice(2)}`; uploads.set(id, { key, parts: new Map(), contentType: opts?.httpMetadata?.contentType });
-      const u: R2MultipartUploadLike = {
-        async uploadPart(n, value) { const up = uploads.get(id); if (!up) throw new Error('R2: upload is gone'); up.parts.set(n, copy(value)); return { partNumber: n, etag: `p${n}-${value.length}` }; },
-        async complete(parts) {
-          const up = uploads.get(id); if (!up) throw new Error('R2: upload is gone');
-          const bodies = parts.map((p) => { const b = up.parts.get(p.partNumber); if (!b || p.etag !== `p${p.partNumber}-${b.length}`) throw new Error('R2: bad part'); return b; });
-          // 실제 R2처럼: 마지막 빼고 5MiB 이상이고 크기가 모두 같아야 한다
-          bodies.slice(0, -1).forEach((b) => { if (b.length < MIN_PART || b.length !== bodies[0]!.length) throw new Error('R2: all parts but the last must be the same size and at least 5MiB'); });
-          const bytes = cat(bodies); uploads.delete(id);
-          const o: Obj = { bytes, etag: etagOf(bytes), uploaded: new Date(), contentType: up.contentType }; objects.set(key, o); return info(key, o);
-        },
-        async abort() { uploads.delete(id); },
-      };
-      return u;
+      return resume(key, id);
     },
+    resumeMultipartUpload(key, id) { return resume(key, id); },
   };
+  function resume(key: string, id: string): R2MultipartUploadLike {
+    const u: R2MultipartUploadLike = {
+      uploadId: id,
+      async uploadPart(n, value) {
+        const up = uploads.get(id); if (!up || up.key !== key) throw new Error('R2: upload is gone');
+        const bytes = value instanceof Uint8Array ? copy(value) : await readAll(value);
+        up.parts.set(n, bytes); return { partNumber: n, etag: `p${n}-${bytes.length}` };
+      },
+      async complete(parts) {
+        const up = uploads.get(id); if (!up || up.key !== key) throw new Error('R2: upload is gone');
+        const bodies = parts.map((p) => { const b = up.parts.get(p.partNumber); if (!b || p.etag !== `p${p.partNumber}-${b.length}`) throw new Error('R2: bad part'); return b; });
+        // 실제 R2처럼: 마지막 빼고 5MiB 이상이고 크기가 모두 같아야 한다
+        bodies.slice(0, -1).forEach((b) => { if (b.length < MIN_PART || b.length !== bodies[0]!.length) throw new Error('R2: all parts but the last must be the same size and at least 5MiB'); });
+        const bytes = cat(bodies); uploads.delete(id);
+        const o: Obj = { bytes, etag: etagOf(bytes), uploaded: new Date(), contentType: up.contentType }; objects.set(key, o); return info(key, o);
+      },
+      async abort() { uploads.delete(id); },
+    };
+    return u;
+  }
+}
+
+async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const reader = stream.getReader(); const parts: Uint8Array[] = [];
+  for (;;) { const { done, value } = await reader.read(); if (done) break; if (value) parts.push(value); }
+  return cat(parts);
 }
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
