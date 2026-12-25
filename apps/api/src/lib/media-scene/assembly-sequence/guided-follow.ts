@@ -71,7 +71,8 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
   const known = (i: number) => !Number.isNaN(wb.box[seq[i]!.idx * 6]!);
   const diag = Math.max(1, diagOf(model.bounds));
   const lumpAt = (i: number) => lumps.findIndex((l) => i >= l.lo && i < l.hi);
-  const GP = inp.groups ?? null; const grpAt = (i: number) => (GP ? GP.of[i]! : -1); const fixedOf = (w: { grp: number }): View | null => (GP && w.grp >= 0 ? GP.views[w.grp] ?? null : null);
+  // 덩어리가 없으면 구역이 창을 가른다 (구역 상자 · 덩어리 경계와 같은 자리)
+  const GP = inp.groups ?? null; const grpAt = (i: number) => (GP ? GP.of[i]! : order.zone?.[i] ?? -1); const fixedOf = (w: { grp: number }): View | null => (GP && w.grp >= 0 ? GP.views[w.grp] ?? null : null);
   const faces = beat.faced ? activeFaces(model) : null; const faceAt = (i: number) => { const f = faces ? faces.of[seq[i]!.idx]! : -1; return f >= 0 && beat.faceSkip?.[f] ? -1 : f; }; const FC = F.face; const faceTurn = Math.max(2, Math.round(G.face.turnSeconds * fps));
 
   // ── 창 ── (구도 수는 저장 스키마의 상한 안 (follow.maxShots) — 넘으면 창을 더 길게 묶는다)
@@ -122,10 +123,21 @@ export function followShots(o: SequenceInput, order: GuidedOrder, beat: { segs: 
   const ctx = clamp(F.contextFrac * diag, F.contextMm[0], F.contextMm[1]);
   const mid: Vec3 = [(model.bounds.min[0] + model.bounds.max[0]) / 2, (model.bounds.min[1] + model.bounds.max[1]) / 2, (model.bounds.min[2] + model.bounds.max[2]) / 2];
   const halfXZ = Math.max(1, Math.hypot(model.bounds.max[0] - model.bounds.min[0], model.bounds.max[2] - model.bounds.min[2]) / 2);
+  // 지금까지 쌓은 같은 구역(덩어리)의 상자: 자리 i까지 놓인 같은 구역 부품 전체의 상자 — 짓고 있는 덩어리가 화면에 다 들어오게 (F.zoneContext)
+  const zonePre = new Float64Array(seq.length * 6); const zoneRun = new Map<number, Float64Array>();
+  for (let i = 0; i < seq.length; i++) {
+    const z = order.zone?.[i] ?? 0; let r = zoneRun.get(z); if (!r) { r = new Float64Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]); zoneRun.set(z, r); }
+    if (known(i)) { const at = seq[i]!.idx * 6; for (let a = 0; a < 3; a++) { r[a] = Math.min(r[a]!, wb.box[at + a]!); r[3 + a] = Math.max(r[3 + a]!, wb.box[at + 3 + a]!); } }
+    zonePre.set(r, i * 6);
+  }
   const boxOfWin = (w: Win): Bounds => {
     const lo: Vec3 = [Infinity, Infinity, Infinity], hi: Vec3 = [-Infinity, -Infinity, -Infinity]; const off = w.offset ?? [0, 0, 0];
     for (const i of w.idxs) { if (!known(i)) continue; const at = seq[i]!.idx * 6; for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a]!, wb.box[at + a]! + off[a]!); hi[a] = Math.max(hi[a]!, wb.box[at + 3 + a]! + off[a]!); } }
     if (lo[0] === Infinity) return { min: [...model.bounds.min] as Vec3, max: [...model.bounds.max] as Vec3 };
+    if (F.zoneContext.enabled && !w.offset && (order.zone?.[Math.min(...w.idxs)] ?? 0) === (order.zone?.[Math.max(...w.idxs)] ?? 0)) { // 옆자리에서 만드는 덩어리 · 구역 경계를 걸친 창은 구역 상자를 섞지 않는다
+      const at = Math.max(...w.idxs) * 6; const zl: Vec3 = [Math.min(lo[0], zonePre[at]!), Math.min(lo[1], zonePre[at + 1]!), Math.min(lo[2], zonePre[at + 2]!)]; const zh: Vec3 = [Math.max(hi[0], zonePre[at + 3]!), Math.max(hi[1], zonePre[at + 4]!), Math.max(hi[2], zonePre[at + 5]!)];
+      if (Math.hypot(zh[0] - zl[0], zh[1] - zl[1], zh[2] - zl[2]) <= F.zoneContext.maxFrac * diag) { lo[0] = zl[0]; lo[1] = zl[1]; lo[2] = zl[2]; hi[0] = zh[0]; hi[1] = zh[1]; hi[2] = zh[2]; }
+    }
     return { min: [lo[0] - ctx, lo[1] - ctx, lo[2] - ctx], max: [hi[0] + ctx, hi[1] + ctx, hi[2] + ctx] };
   };
   const every = <T>(xs: T[], max: number) => (xs.length > max ? xs.filter((_, i) => i % Math.ceil(xs.length / max) === 0) : xs);

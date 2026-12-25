@@ -65,7 +65,7 @@ describe('spread: order, pace and safety', () => {
     const got = sc.animationTracks.filter((a) => a.kind === 'assemble').flatMap((a) => a.targetIds);
     expect([...got].sort()).toEqual([...want].sort()); got.forEach((id, i) => expect(Math.abs(want.indexOf(id) - i), id).toBeLessThanOrEqual(G.pair.lookahead));
     let most = 0; for (let f = 0; f < sc.durationFrames; f++) { let c = 0; for (let k = 0; k < m.instances.length; k++) if (dep[k]! <= f && f < arr[k]!) c++; most = Math.max(most, c); }
-    expect(most).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(4);
+    expect(most).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(5); // 개별 부품 간격을 12.5% 줄여(2026-12-25, TBD) 공중에 뜬 부품이 최대 4 → 5개
     const r = findPenetrationsInScene(m, sc, FPS); expect(r.checked).toBe(true); expect({ pairs: r.pairs, floor: r.floorParts }).toEqual({ pairs: 0, floor: 0 });
     expect(sceneSequenceOf(sc)?.kind).toBe('spread'); expect(validateSnapshot(s).ok).toBe(true);
   });

@@ -4,6 +4,7 @@
 // 2026-12-24 구역 순서(Z4): 구역이 둘 이상인 모델의 칸(cube* · ginger* · grid1000 · big60 · shortAfterTurn)과 그것들을 담은 naturalFrames · registry. 이어서 리뷰 후속(복사본 한 벌씩 · 같은 차례, 본체 합치기 설정)으로 ginger45 · ginger20 · ginger90 · gingerFull · gingerCompact · gingerNoBox45 · naturalFrames · registry. 구역이 하나인 car* · grid10 · grid100 · mirrored20 · linked20 · empty20 · tooShort는 그대로.
 // 2026-12-24 구역 카메라(Z5): 구역이 둘 이상인 모델의 칸만 (위와 같은 목록) — 구도 = 구역 · 구역 최소 시간 · zones 출력. 하나인 모델의 칸은 그대로.
 // 2026-12-24 Z4 리뷰 후속과 Z5를 합친 뒤 다시 생성: 구역이 둘 이상인 모델의 칸만.
+// 2026-12-25 안쪽부터(벽보다 안의 부품이 먼저) · 카메라를 더 느리게 · 더 뒤에서 · 개별 부품 간격 12.5% 단축: 모든 칸을 다시 씀 (순서 · 박자 · 구도가 모두 바뀜).
 // 덩어리 붙이기(Z9)는 끄고 잰다(sideBuild: false) — 골든을 다시 쓰지 않아 "끄면 그전과 같다"가 여기서 지켜진다. 켠 쪽은 media-guided-lump.test.ts.
 // 2026-12-24 구역 카메라 가림: 다른 물체가 앞을 덮지 않는 방위 · 높이, 다른 물체로 넘어갈 때 더 멀리 도는 회전 — 물체가 둘 이상인 모델의 칸(ginger*)과 naturalFrames · registry.
 // 2026-12-25 보이는 조립 순서(asm-r1): 구덩이 금지 · 블록을 끊는 규칙 · 놓는 차례로 다시 자른 구역 — 구역이 둘 이상이거나 복사본이 있는 모델의 칸과 naturalFrames · registry (31칸). 구역이 하나이고 구덩이가 없는 모델의 칸은 그대로.

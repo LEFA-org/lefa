@@ -31,7 +31,8 @@ export const GUIDED_CONFIG = {
    * stretch = 시간이 남을 때 박자를 늘리는 위쪽 끝 (그 이상 남는 시간은 끝의 멈춤으로) · tailSeconds = 마지막 부품이 놓인 뒤 완성 모델을 보이는 시간
    */
   beat: {
-    individual: { flightSeconds: 0.6, pitchSeconds: 0.4, restSeconds: 0.13 },
+    // 2026-12-25 주인: "기본 속도를 살짝만 빠르게" — 개별 부품이 놓이는 간격(pitch)을 12.5% 줄였다 (0.4 → 0.35, TBD · 전체 길이는 큐브 기준 5% 안팎 줄어든다). 15%(0.34)·rest·묶음 간격까지 줄이면 큐브에서 앞서 놓은 부품을 스치는 쌍(M20)이 3개로 늘어 여기서 멈췄다. 비행 시간(flight)은 그대로 — 슬라이더 1×가 새 기본
+    individual: { flightSeconds: 0.6, pitchSeconds: 0.35, restSeconds: 0.13 },
     burst: { flightSeconds: 0.27, pitchSeconds: 0.08, maxParts: 40, minParts: 3, comfortPitchFrames: 2.4, minPitchFrames: 0.1, maxPerFrame: 8 },
     stretch: 1.5, tailSeconds: 1.2,
     /** 조립 구역이 둘 이상일 때: 구역마다 첫 부품이 날기 시작해서 마지막 부품이 놓일 때까지의 가장 짧은 시간 (모자라면 구역 안 간격을 늘린다 — 길이가 도저히 안 되면 지키지 않는다). 지표 M17은 2초라 여유를 둔 값 (TBD) */
@@ -110,8 +111,10 @@ export const GUIDED_CONFIG = {
      *  - outwardAt = 모델 가운데에서 이만큼(가로 반지름의 비율) 떨어진 자리부터 바깥쪽 방위를 온전히 따른다 · samples = 가림을 재는 점 · 상자의 표본 수
      */
     follow: {
-      enabled: true as boolean, minSeconds: 1.2, travelShare: 0.7, arriveShare: 0.6, contextFrac: 0.1, contextMm: [10, 30] as readonly [number, number], fill: 0.92,
-      yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 34, tiltDegPerSecond: 16, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
+      enabled: true as boolean, minSeconds: 1.8, travelShare: 0.85, arriveShare: 0.6, contextFrac: 0.18, contextMm: [16, 50] as readonly [number, number], fill: 0.8,
+      /** 짓고 있는 덩어리(구역)가 화면에 다 들어오게 (2026-12-25 주인: "살짝 더 뒤로 옮겨서 조립하는 느낌" — TBD): 창의 부품 상자에 지금까지 쌓은 같은 구역의 상자를 합친다. 합친 상자의 대각선이 모델의 maxFrac배를 넘으면 창의 상자만 쓴다 */
+      zoneContext: { enabled: true as boolean, maxFrac: 0.75 },
+      yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 24, tiltDegPerSecond: 11, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
       weights: { occlusion: 3, facing: 1.5, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, facingCos: 0.1, maxLagSeconds: 1.5, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
       /** 면(GUIDED_CONFIG.face)을 놓는 동안: 그 면의 정면에서 yawOffsetDeg만 비껴 선 채로 머문다 (옆면 sideElevationDeg · 윗면 topElevationDeg). 면이 바뀌는 틈(face.turnSeconds)에 degPerSecond · tiltDegPerSecond 안에서 돈다 (한 번에 maxTurnDeg까지) */
       face: { yawOffsetDeg: 20, sideElevationDeg: 16, topElevationDeg: 50, degPerSecond: 62, tiltDegPerSecond: 32, maxTurnDeg: 180, driftDegPerSecond: 22 },

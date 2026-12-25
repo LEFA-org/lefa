@@ -66,9 +66,9 @@ export function spreadPlan(o: SequenceInput): AssemblySequence {
   const g = guidedPlan({ ...o, frames: o.frames - lead, sideBuild: false }, { lead: { view: { yawDeg: yaw, elevationDeg: C.camera.elevationDeg }, frames: travel }, maxShots: FOLLOW_SHOTS });
   if (!g.tracks.length) return emptySequence(g.source);
   // 묶음: 순서의 칸 → 묶음 번호. 트랙 하나는 첫 부품의 묶음에 둔다 (늘어나기만 한다 · 빈 번호 없이)
-  const bags = spreadBags(z.n, z.zone); let bag = -1, top = -1;
+  const bags = spreadBags(z.n, z.zone); let bag = -1, top = -1; const bagStart: number[] = []; const bagEnd: number[] = [];
   const tracks: AnimationTrack[] = g.tracks.map((a, i) => {
-    const b = bags[z.at.get(a.targetIds[0]!) ?? 0] ?? 0; if (b > top) { top = b; bag++; }
+    const b = bags[z.at.get(a.targetIds[0]!) ?? 0] ?? 0; if (b > top) { top = b; bag++; bagStart[bag] = a.startFrame + lead; } bagEnd[bag] = Math.max(bagEnd[bag] ?? 0, a.startFrame + a.durationFrames + lead);
     return createAnimationTrack({
       id: `${o.idPrefix}-s${i + 1}`, kind: 'assemble', name: 'Build up', unit: 'part', direction: 'above', distanceStuds: 400, order: 'bottom-up', easing: 'ease-in-out', spinDeg: 0, seed: o.seed,
       targetIds: [...a.targetIds], startFrame: a.startFrame + lead, durationFrames: a.durationFrames, ...(a.stagger !== undefined ? { stagger: a.stagger } : {}), ...(a.spotlight ? { spotlight: a.spotlight } : {}), start: { kind: 'table', side, bag: Math.max(0, bag) },
@@ -76,10 +76,13 @@ export function spreadPlan(o: SequenceInput): AssemblySequence {
   });
   const lastArrival = g.lastArrival + lead;
   if (lastArrival >= o.frames) return emptySequence(g.source);
-  // ── 카메라: 펼쳐 둔 모습 전체(모델 + 펼친 자리) → 첫 조립 자리로 다가간다 → 따라가는 구도들 (./guided-follow) → 완성 모델 와이드
+  // ── 카메라: 펼쳐 둔 모습 전체(모델 + 펼친 자리) 2~3초 → 첫 조립 자리로 다가간다 → 따라가는 구도들 (./guided-follow — 설명서처럼과 같다) → 완성 모델 와이드
   const layout = tableLayoutOf(model, tracks); const modelBox: Bounds = { min: [...model.bounds.min] as Vec3, max: [...model.bounds.max] as Vec3 };
   const fill = Math.min(0.95, C.camera.fill * (o.closeCamera ? 1.05 : 1));
-  const shots: CameraShot[] = [{ frame: 0, box: union(modelBox, layout?.bounds ?? null), yawDeg: yaw, elevationDeg: C.camera.elevationDeg, fill, driftDeg: 0, travelFrames: travel }, ...g.shots.map((s) => ({ ...s, frame: s.frame + lead }))];
+  const first: CameraShot = { frame: 0, box: union(modelBox, layout?.bounds ?? null), yawDeg: yaw, elevationDeg: C.camera.elevationDeg, fill, driftDeg: 0, travelFrames: travel };
+  // (2026-12-25 주인 결정) 펼친 부품은 처음에만 보이고(leadSeconds), 그다음 카메라는 "설명서처럼"과 같은 거리 · 구도 · 속도로 조립 자리만 따라간다 — 펼친 자리를 계속 담으려고 물러나지 않는다 (부품은 제 자리에서 날아온다 · 화면 밖에서 들어와도 된다)
+  const followShots: CameraShot[] = g.shots.map((s) => ({ ...s, frame: s.frame + lead }));
+  const shots: CameraShot[] = [first, ...followShots];
   const shift = <T extends { startFrame: number }>(x: T): T => ({ ...x, startFrame: x.startFrame + lead });
   return {
     ...g, tracks, shots, compositions: shots.length, lastArrival,
