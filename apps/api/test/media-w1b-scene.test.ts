@@ -110,7 +110,7 @@ describe('templates and the starting look use videos', () => {
     expect(validateSnapshot(s).ok).toBe(true);
     expect(s.scenes.every((sc) => sc.kind === 'media' && sc.assetRefs.length === 1)).toBe(true);
     // 글자 없는 긴 장면은 4초 이하 컷으로 나뉘어 영상을 번갈아 (템플릿 점검 tp1)
-    expect(sortedScenes(s.scenes).map((sc) => sc.assetRefs[0])).toEqual(['v1', 'v2', 'v1', 'v2', 'v1']);
+    expect(sortedScenes(s.scenes).map((sc) => sc.assetRefs[0])).toEqual(['v1', 'v2', 'v1', 'v2']); // Build 7초 → 4초 이하 컷 둘 (예전 10초는 셋)
     expect(s.scenes.every((sc) => sc.mediaMotion === null)).toBe(true);
     expect(s.assets).toEqual([{ id: 'v1', kind: 'video' }, { id: 'v2', kind: 'video' }]);
     expect(notes).toContain('photo-scenes-instead-of-model');

@@ -169,7 +169,7 @@ describe('the line survives the clip being cut, split, duplicated and rescaled',
     expect(validateSnapshot(ok(cutClip(s, id, 'before', c.startFrame + 200)).snapshot).ok).toBe(true);
     expect(validateSnapshot(ok(cutClip(s, id, 'after', c.startFrame + 200)).snapshot).ok).toBe(true);
     // a copy needs room: shorten the clip first, then duplicate (it goes on its own row)
-    const short = ok(trimClip(s, id, 'end', c.startFrame + 240)).snapshot;
+    const short = ok(trimClip(s, id, 'end', c.startFrame + 200)).snapshot; // 14초(420프레임) 프로젝트라 복사본이 들어갈 만큼 (200 + 200)
     const d = ok(duplicateClip(short, id)); expect(validateSnapshot(d.snapshot).ok).toBe(true);
     expect(clipOf(d.snapshot, d.created!).gainKeys).toEqual(clipOf(short, id).gainKeys);
   });

@@ -273,8 +273,8 @@ describe('template matrix', () => {
       const short = setLength(build(slug, KINDS[0]!, aspect, 20).snapshot, 10); if (!short.ok) throw new Error(short.reason);
       for (const sc of sortedScenes(short.snapshot.scenes)) if (sceneTextBoxes(short.snapshot, sc, null).length) expect(sc.durationFrames, `${slug} ${aspect} 20→10 ${sc.name}`).toBeGreaterThanOrEqual(infoMin);
     }
-    // 20초 기본 템플릿은 템플릿 비율 그대로 (모든 글자 장면이 이미 2초 이상 — 쇼케이스 3 / 10 / 7초)
-    expect(sortedScenes(build('cinematic-reveal', KINDS[0]!, '9:16', 20).snapshot.scenes).map((sc) => sc.durationFrames)).toEqual([90, 300, 210]);
+    // 기본 길이의 템플릿은 템플릿 비율 그대로 (모든 글자 장면이 이미 2초 이상 — 쇼케이스 2 / 7 / 5초 = 14초)
+    expect(sortedScenes(build('cinematic-reveal', KINDS[0]!, '9:16', 14).snapshot.scenes).map((sc) => sc.durationFrames)).toEqual([60, 210, 150]);
   });
 
   it('director cuts without text stay at four seconds or less on long videos; the extra time goes to cuts with text', () => {

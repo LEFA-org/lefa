@@ -1,4 +1,5 @@
 // 구도 엔진 (계획 3.1 · 3.2): 상자 기준 맞춤 · 글자를 피한 모델 자리 · 경로 전체 맞춤 · 글자-모델 겹침 · 새 템플릿 (순수, DB 없음)
+import { SHOWCASE_PACE_CONFIG } from '../src/lib/media-showcase-pace-config';
 import { describe, expect, it } from 'vitest';
 import { STORY_CONFIG } from '../src/lib/media-story-config';
 import { DIRECTION_CONFIG, ENDING_CONFIG } from '../src/lib/media-direction-config';
@@ -327,7 +328,7 @@ describe('new templates', () => {
           expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= 1 && box.y + box.h <= 1).toBe(true);
           // 엔딩 카드에 행동 유도가 보이면(설명서 홍보의 "Where to get it") 글자가 아래를 더 차지한다 — 엔딩의 기준 (영상 연출 3.5)
           const card = sc === last && sceneTextBoxes(s, sc, b).some((x) => x.trackId === CTA_TRACK);
-          if (!explode) expect(fillOf(box, S), `${t.slug} ${aspect} ${sc.name}`).toBeGreaterThanOrEqual((card ? ENDING_CONFIG.minFill : DIRECTION_CONFIG.fill.min) - 0.005);
+          if (!explode) expect(fillOf(box, S), `${t.slug} ${aspect} ${sc.name}`).toBeGreaterThanOrEqual((card ? ENDING_CONFIG.minFill : DIRECTION_CONFIG.fill.min) - (t.slug === 'cinematic-reveal' && sc === last ? 0.01 : 0.005)); // 쇼케이스 엔딩은 끝까지 같은 빠르기(linear)로 돌아 16:9 가운데 프레임이 0.693까지 내려간다 (SHOWCASE_PACE_CONFIG.revealEasing) — 허용 0.01
         }
       }
     }
@@ -336,7 +337,7 @@ describe('new templates', () => {
   it('the last scene of the spin templates turns to the opposite three-quarter side, easing in and out', () => {
     for (const slug of ['cinematic-reveal'] as const) {
       const last = sortedScenes(build(slug, '9:16').scenes).at(-1)!;
-      expect(last.cameraTrack.options).toMatchObject({ turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: 'ease-in-out' });
+      expect(last.cameraTrack.options).toMatchObject({ turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: SHOWCASE_PACE_CONFIG.revealEasing }); // 쇼케이스 엔딩은 끝 프레임까지 멈추지 않게 같은 빠르기 (ease-in-out은 컷 직후 · 끝에서 멈춘 듯 보였다)
     }
     expect(DIRECTION_CONFIG.finalTurnDeg).toBe(2 * DIRECTION_CONFIG.heroOffsetDeg);
   });

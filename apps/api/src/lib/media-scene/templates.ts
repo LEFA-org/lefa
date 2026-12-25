@@ -17,6 +17,7 @@ import { BUILD_CONFIG, BUILD_DEFAULT_FEEL, BUILD_DEFAULT_VARIANT, BUILD_SLUG, BU
 import { detailEditScenes, withDetailCamera } from './detail-edit';
 import { DETAIL_CONFIG, DETAIL_SLUG } from '../media-detail-config';
 import { cinematicBackground, cinematicMoodFrom, cinematicPost, cinematicScenes, sameCinematicPost } from './cinematic';
+import { SHOWCASE_PACE_CONFIG, SHOWCASE_TOTAL_SECONDS } from '../media-showcase-pace-config';
 import { CINEMATIC_CONFIG, CINEMATIC_DEFAULT_MOOD, templateOwnLengthS, WIZARD_DEFAULT_LENGTH_S } from '../media-cinematic-config';
 import { instructionsCta, instructionsFactsOf, instructionsScenes, type InstructionsRole } from './instructions';
 import { INSTRUCTIONS_CONFIG, INSTRUCTIONS_SLUG } from '../media-instructions-config';
@@ -130,11 +131,11 @@ export const MEDIA_TEMPLATES: MediaTemplate[] = [
     // Cinematic Showcase (템플릿 통합 S2): 예전 Cinematic Reveal + Satisfying Build. slug는 그대로 — 새 프로젝트의 기본이고 저장값 · 테스트가 이 slug를 쓴다
     slug: 'cinematic-reveal', name: 'Cinematic Showcase', tagline: 'Open, build, reveal.',
     description: 'Opens on a slow turn with the work name, builds the model, then turns to its other side with your name and the part count. Turn the build off for quick cuts of the finished model instead.',
-    purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: 20, background: 'studio_dark',
+    purpose: 'showcase', aspects: ['9:16', '16:9', '1:1', '4:5'], durationS: SHOWCASE_TOTAL_SECONDS, background: 'studio_dark',
     scenes: [
-      { name: 'Opening', seconds: 3, summary: 'Turns slowly and shows the work name.' },
-      { name: 'Build', seconds: 10, summary: 'Builds the model up, or cuts quickly between views of the finished model.' },
-      { name: 'Reveal', seconds: 7, summary: 'Turns one last time and shows the title, your name and the part count.' },
+      { name: 'Opening', seconds: SHOWCASE_PACE_CONFIG.seconds.opening, summary: 'Turns slowly and shows the work name.' },
+      { name: 'Build', seconds: SHOWCASE_PACE_CONFIG.seconds.build, summary: 'Builds the model up, or cuts quickly between views of the finished model.' },
+      { name: 'Reveal', seconds: SHOWCASE_PACE_CONFIG.seconds.reveal, summary: 'Turns one last time and shows the title, your name and the part count.' },
     ],
     needs: [
       { kind: 'model-or-media', label: 'A 3D model, or photos and videos', optional: false, note: 'With photos only, the orbit is replaced by a gentle zoom.' },
@@ -595,6 +596,8 @@ type ScenePlan = {
   preset: CameraPreset; camera?: Partial<CameraPresetOptions>; anim?: AnimPlan;
   /** orbit 각도를 장면 길이로 정한다 (부호 = 도는 쪽) */
   sweep?: 1 | -1;
+  /** sweep의 빠르기 배수 (없으면 1 — 초당 DIRECTION_CONFIG.orbit.degPerSecond). 쇼케이스만 쓴다 (SHOWCASE_PACE_CONFIG.speed) */
+  pace?: number;
   /** 마지막 장면: 영웅 각도에서 반대쪽 3/4까지 */
   final?: true;
   /** 턴테이블 (./turntable): 영상 전체를 도는 하나의 회전의 한 구간 — 각도 · 방향 · 고도 · 이징은 장면 시간이 정한다 (sweep · final · camera.elevationDeg · camera.push는 쓰지 않는다) */
@@ -612,6 +615,9 @@ type ClassicSlug = Exclude<MediaTemplateSlug | PastSlug, DirectorRecipe | PhotoT
 const CINEMATIC_OPEN: ScenePlan = { preset: 'orbit', sweep: -1, camera: { elevationDeg: 15 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.1, to: 1 }] };
 // 실제 단계로 조립하는 동안 "N% built" (편집기 D5 결정 8 — 장면 길이는 그대로). 단계가 없으면 이 글자를 두지 않는다 (아래 조립 장면)
 const CINEMATIC_BUILD: ScenePlan = { preset: 'orbit', sweep: 1, camera: { elevationDeg: 25, easing: 'linear' }, anim: assemble(), transition: CUT, texts: [{ binding: 'build-progress', slot: 'detail', from: 0, to: 1, rhythm: false }] };
+// 쇼케이스(현재 버전)만: 도는 빠르기 × SHOWCASE_PACE_CONFIG.speed. 옛 쇼케이스(v1) · 다른 템플릿은 위 둘 그대로
+const SHOWCASE_OPEN: ScenePlan = { ...CINEMATIC_OPEN, pace: SHOWCASE_PACE_CONFIG.speed };
+const SHOWCASE_BUILD: ScenePlan = { ...CINEMATIC_BUILD, pace: SHOWCASE_PACE_CONFIG.speed };
 const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   // Exploded View: 장면은 모델이 있을 때 ./exploded가 만든다 (셋). 이 줄은 모델 없이(사진만) 열었을 때 다른 3D 템플릿처럼 사진 장면으로 이어 가는 다섯 구간 자리
   'exploded-view': [
@@ -669,8 +675,9 @@ const PLANS: Record<ClassicSlug, ScenePlan[]> = {
   ],
   // 쇼케이스 (템플릿 통합 S2): 여는 장면 · 조립(스위치를 끄면 완성된 모델의 짧은 컷) · 반대쪽으로 돌며 제목 · 만든 이 · 부품 수 (옛 Satisfying Build의 끝)
   'cinematic-reveal': [
-    CINEMATIC_OPEN, CINEMATIC_BUILD,
-    { preset: 'orbit', final: true, camera: { elevationDeg: 12 }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.2, to: 1 }] },
+    SHOWCASE_OPEN, SHOWCASE_BUILD,
+    // 엔딩: 끝 프레임까지 같은 빠르기로 돈다 (SHOWCASE_PACE_CONFIG.revealEasing — ease-in-out이면 컷 직후 · 끝에서 멈춘 듯 보였다)
+    { preset: 'orbit', final: true, camera: { elevationDeg: 12, easing: SHOWCASE_PACE_CONFIG.revealEasing }, transition: CUT, texts: [{ binding: 'title', slot: 'title', from: 0.15, to: 1 }, { binding: 'creator', slot: 'sub', from: 0.25, to: 1 }, { binding: 'part-count', slot: 'detail', from: 0.2, to: 1 }] },
   ],
   'cinematic-reveal-v1': [
     CINEMATIC_OPEN, CINEMATIC_BUILD,
@@ -703,7 +710,7 @@ export function orbitSweepDeg(seconds: number, sign: 1 | -1): number {
  * 턴테이블 장면(plan.turntable)은 영상 시간 구간(at: 이 장면의 프레임 구간 · 영상 전체 길이)이 각도 · 방향 · 고도를 정한다
  */
 function planCamera(plan: ScenePlan, seconds: number, at?: { span: TurntableSpan; totalFrames: number; fps: number }): CameraPresetOptions {
-  const turn = plan.final ? { turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: 'ease-in-out' as const } : plan.sweep ? { turnDeg: orbitSweepDeg(seconds, plan.sweep) } : {};
+  const turn = plan.final ? { turnDeg: -DIRECTION_CONFIG.finalTurnDeg, easing: plan.camera?.easing ?? ('ease-in-out' as const) } : plan.sweep ? { turnDeg: orbitSweepDeg(seconds * (plan.pace ?? 1), plan.sweep) } : {};
   const tt = plan.turntable && at ? turntableOptions(at.span, at.totalFrames, at.fps) : {};
   return { ...DEFAULT_CAMERA_OPTIONS, fill: DIRECTION_CONFIG.fill.target, ...plan.camera, ...turn, ...tt };
 }

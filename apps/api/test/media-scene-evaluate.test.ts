@@ -82,17 +82,17 @@ describe('media-scene evaluate', () => {
 
   it('keyframed part motion and spins also end at the original transform', () => {
     const s = withAnim(project(), 0, {
-      id: 'k', kind: 'keyframes', startFrame: 10, durationFrames: 70, targetIds: ['submodel:1'], // 첫 장면(3초 = 90프레임) 안에서
+      id: 'k', kind: 'keyframes', startFrame: 10, durationFrames: 40, targetIds: ['submodel:1'], // 첫 장면(2초 = 60프레임) 안에서
       keyframes: [
         { targetId: 'submodel:1', property: 'offset', frame: 0, value: [0, 0, 0], easing: 'ease-in-out' },
-        { targetId: 'submodel:1', property: 'offset', frame: 50, value: [0, 80, 0], easing: 'linear' },
-        { targetId: 'submodel:1', property: 'rotation', frame: 50, value: [0, 0.3826834, 0, 0.9238795], easing: 'linear' },
+        { targetId: 'submodel:1', property: 'offset', frame: 20, value: [0, 80, 0], easing: 'linear' },
+        { targetId: 'submodel:1', property: 'rotation', frame: 20, value: [0, 0.3826834, 0, 0.9238795], easing: 'linear' },
       ],
     });
-    const mid = evaluate(s, 60, ctxFor())!.model!;
+    const mid = evaluate(s, 30, ctxFor())!.model!;
     expect(Object.keys(mid.instances)).toHaveLength(24);
     expect(Object.values(mid.instances)[0]!.offset[1]).toBeCloseTo(80);
-    expect(evaluate(s, 79, ctxFor())!.model!.instances).toEqual({});
+    expect(evaluate(s, 49, ctxFor())!.model!.instances).toEqual({});
     const spin = withAnim(project(), 1, { id: 'a', kind: 'assemble', durationFrames: 150, spinDeg: 90 });
     const at = spin.scenes[1]!.startFrame;
     expect(evaluate(spin, at + 100, ctxFor())!.model!.instances).not.toEqual({});
@@ -214,7 +214,7 @@ describe('media-scene frame state', () => {
     const s = buildProjectFromTemplate('cinematic-reveal', { aspect: '1:1', hasModel: true, modelAssetId: 'm', musicAssetId: 'song' }).snapshot;
     expect(evaluate(s, 30, ctxFor())!.audio).toEqual([{ clipId: 'music-1', trackId: 'track-audio-music', assetId: 'song', gain: 0.8, sourceFrame: 30 }]);
     expect(evaluate(s, 599, ctxFor())!.audio[0]!.gain).toBeLessThan(0.05);
-    expect(audioMix(s)).toEqual([expect.objectContaining({ assetId: 'song', startS: 0, durationS: 20, fadeOutS: 1 })]);
+    expect(audioMix(s)).toEqual([expect.objectContaining({ assetId: 'song', startS: 0, durationS: 14, fadeOutS: 1 })]);
   });
 
   it('gives photo scenes a gentle zoom and no camera', () => {

@@ -1,6 +1,7 @@
 // 시네마틱 쇼케이스(cinematic-reveal)의 Build 장면 카메라 따라가기 — 숫자는 모두 TBD(눈으로 맞출 임시값). 로직에 박지 않고 여기에만 둔다.
 // 조립되는 부품(그룹)이 가려지지 않는 방위에서 보이게 구도를 정한다 (media-scene/showcase-follow). 부품 움직임(시간 · 거리 · 순서)은 건드리지 않는다.
 // 의존성이 없는 파일 (media-scene 값 import 금지 — 타입만)
+import { SHOWCASE_PACE_CONFIG } from './media-showcase-pace-config';
 export const SHOWCASE_FOLLOW_CONFIG = {
   /** 구도가 안전영역을 채우는 비율 (조립되는 부품 상자 기준) */
   fill: 0.74,
@@ -11,16 +12,16 @@ export const SHOWCASE_FOLLOW_CONFIG = {
   /** 구도 선택의 감점: 가려지는 정도(1 = 보려는 부품이 모두 가려짐) · 앞 구도에서 도는 각(도당) · 방위 일정표에서 벗어난 각(도당) — 가려지지 않는 것이 먼저, 천천히 도는 일정은 뒤 */
   occlusionWeight: 3, yawJumpPenalty: 0.01, yawTargetPenalty: 0.004,
   /** 구도 사이를 옮겨 가는 시간(초) — 장면 안 구도 간격이 이보다 짧으면 간격 안에서 */
-  travelSeconds: 1.0,
+  travelSeconds: SHOWCASE_PACE_CONFIG.follow.travelSeconds,
   /** 같은 서브모델 묶음 안의 서브구역 사이를 옮겨 가는 시간(초) — 서브모델 사이(travelSeconds)보다 짧다 (방위 · 높이 한도는 옮기는 시간에 비례해 줄어 작게 옮긴다) */
-  travelSecondsIntra: 0.65,
+  travelSecondsIntra: SHOWCASE_PACE_CONFIG.follow.travelSecondsIntra,
   /**
    * 한 번 옮길 때 바꿀 수 있는 방위 · 높이 (도) — 6프레임(30 fps)마다 방위 30° · 고도 8°를 넘지 않게 (E2E 151의 한도): 부드러운 곡선의 가장 빠른 순간이 평균의 1.5배쯤이라
    * 평균을 방위 18° · 높이 4.2°(6프레임 기준) 이하로 둔다 (잰 가장 큰 값: 방위 25° · 높이 6.1°). 한도가 작으면 가려지지 않는 방향까지 못 가 가려짐이 늘어난다 (진저브레드 가려짐: 12° · 3.5° 0.331, 18° · 4.2° 0.276, 한도 없음 0.176). 옮기는 시간이 짧으면 그 시간에 비례해 줄어든다
    */
   maxYawPer6Frames: 18, maxElevPer6Frames: 4.2,
   /** 구도를 유지하는 동안 천천히 도는 빠르기 (도/초, 한 방향 — 예전 orbit처럼 한쪽으로 돈다) · 한 구도에서 돌 수 있는 가장 큰 각 (도) */
-  driftDegPerSecond: 6, driftMaxDeg: 18,
+  driftDegPerSecond: SHOWCASE_PACE_CONFIG.follow.driftDegPerSecond, driftMaxDeg: 18,
   /** 구도의 방위는 영상 처음 → 끝에서 이 각(영웅 방위 기준, 도)을 천천히 지나간다 — 끝은 Reveal의 시작 방위로 이어진다 */
   yawSweepDeg: [-50, 5] as [number, number],
   /** 날아오는 부품이 구도 밖으로 나가지 않게 상자 위에 더하는 여유: 날아오는 거리(mm)의 이 비율, 모델 대각선의 이 비율까지 */
