@@ -4,15 +4,12 @@
 // 작품 · 게시물 · 브랜드 로고로 담고 남은 내 media 파일(다듬기 전 원본 등)은 other-files/에, 파생 사진의 원본 · 만든 방법은 derivedMedia에 (0064)
 // 주인이 계정에 보관한 결과(media_outputs)는 목록(mediaOutputs: 이름 · 종류 · 크기 · 기한)으로 — 파일은 Studio › Media에서 받는다
 // 다 되면 메일로 알리고 7일 동안 Settings에서 받는다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
-import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
-import { dirname } from 'node:path';
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { Zip, ZipPassThrough, strToU8 } from 'fflate';
 import { MEDIA_LAB_EVENT_KINDS, PHOTO_EVENT_KINDS, dataExports, jobs, users } from '@lefa/db';
 import { db } from './db';
 import { sendMailSoft } from './outbox';
-import { remove, storagePath } from './storage';
+import { exists, put, remove, stream } from './storage';
 import { MEDIA_LAB_ORIGIN, SAMPLE_COPY_TAG } from './visibility';
 
 export const EXPORT_DAYS = 7;
@@ -144,31 +141,37 @@ export async function buildExport(exportId: string): Promise<void> {
     };
 
     const key = `exports/${uid}/${exportId}.zip`;
-    const out = storagePath(key);
-    await mkdir(dirname(out), { recursive: true });
-    const ws = createWriteStream(out);
-    const done = new Promise<void>((res, rej) => { ws.on('finish', res); ws.on('error', rej); });
-    const zip = new Zip((err, chunk, final) => { if (err) { ws.destroy(err); return; } ws.write(chunk); if (final) ws.end(); });
-    const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
-    const readme = new ZipPassThrough('README.txt'); zip.add(readme);
-    readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists (and each work’s price settings: new, or new and used (any), overall and per line, and the price basis; each parts list also keeps the quantity it needed before your own parts, the new or used choice and the BrickLink part and colour picked in Studio), orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab saved kits.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
-      'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
-      'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
-      'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n' +
-      'photoResults lists the photos you took of your 3D models in Photo Mode, with the settings of each shot (camera, lighting, background, the part you focused on), the model version and the file. photoActivity lists what you did in Photo Mode by day. Lefa uses it only for its own totals. In photoResults, sample_work_id is set when the photo is of one of the official sample models (the sample itself isn’t part of your data). In mediaProjects, photo_result_id, photo_mode (rebuild = redrawn from the shot settings, backdrop = the photo is the background) and photo_reason say which Photo Mode photo an image project started from.\n'), true);
-    for (const f of files) {
-      const size = await stat(storagePath(f.key)).then((s) => (s.isFile() ? s.size : null), () => null);
-      if (size === null) continue; // 지워졌거나 폴더 — 건너뛴다
-      const entry = new ZipPassThrough(f.path); zip.add(entry);
-      for await (const chunk of createReadStream(storagePath(f.key))) {
-        entry.push(chunk as Uint8Array);
-        if (ws.writableNeedDrain) await new Promise<void>((r) => ws.once('drain', () => r()));
+    // zip을 만드는 대로 저장소로 흘려 보낸다 — 전체를 메모리에 두지 않고, 로컬 디스크 · S3 · R2 어디든 같다
+    const sink = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = sink.writable.getWriter();
+    let wrote: Promise<void> = Promise.resolve();
+    const enqueue = (fn: () => Promise<void>) => { wrote = wrote.then(fn); wrote.catch(() => {}); };
+    const upload = put(key, sink.readable, { contentType: 'application/zip' }); upload.catch(() => {});
+    const zip = new Zip((err, chunk, final) => {
+      if (err) { enqueue(() => writer.abort(err)); return; }
+      enqueue(() => writer.write(chunk)); if (final) enqueue(() => writer.close());
+    });
+    try {
+      const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
+      const readme = new ZipPassThrough('README.txt'); zip.add(readme);
+      readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists (and each work’s price settings: new, or new and used (any), overall and per line, and the price basis; each parts list also keeps the quantity it needed before your own parts, the new or used choice and the BrickLink part and colour picked in Studio), orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab saved kits.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
+        'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
+        'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
+        'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n' +
+        'photoResults lists the photos you took of your 3D models in Photo Mode, with the settings of each shot (camera, lighting, background, the part you focused on), the model version and the file. photoActivity lists what you did in Photo Mode by day. Lefa uses it only for its own totals. In photoResults, sample_work_id is set when the photo is of one of the official sample models (the sample itself isn’t part of your data). In mediaProjects, photo_result_id, photo_mode (rebuild = redrawn from the shot settings, backdrop = the photo is the background) and photo_reason say which Photo Mode photo an image project started from.\n'), true);
+      for (const f of files) {
+        if ((await exists(f.key)) === null) continue; // 지워졌거나 폴더 — 건너뛴다
+        const entry = new ZipPassThrough(f.path); zip.add(entry);
+        const reader = (await stream(f.key)).getReader();
+        try {
+          for (;;) { const { done, value } = await reader.read(); if (done) break; entry.push(value); await wrote; } // 저장소가 받는 만큼만 읽는다
+        } finally { reader.releaseLock(); }
+        entry.push(new Uint8Array(0), true);
       }
-      entry.push(new Uint8Array(0), true);
-    }
-    zip.end();
-    await done;
-    const bytes = (await stat(out)).size;
+      zip.end();
+      await Promise.all([wrote, upload]);
+    } catch (e) { await writer.abort(e).catch(() => {}); await upload.catch(() => {}); throw e; } // 올리던 것을 멈춘다 (바깥 catch가 남은 파일을 지운다)
+    const bytes = (await exists(key)) ?? 0;
     const readyAt = new Date();
     await db.update(dataExports).set({ status: 'ready', storageKey: key, bytes, readyAt, expiresAt: new Date(readyAt.getTime() + EXPORT_DAYS * 86_400_000) }).where(eq(dataExports.id, exportId));
     const app = process.env.APP_URL ?? 'http://localhost:3000';

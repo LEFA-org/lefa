@@ -9,7 +9,7 @@ import { galleryFull, insertDraftPost, MAX_GALLERY } from '../project-media';
 import { imageSize } from '../image';
 import { classify } from '../links';
 import { uniqueSlug } from '../projects';
-import { children, put, read, remove, storagePath } from '../storage';
+import { children, put, remove, stream, withLocalFile } from '../storage';
 import { stripImageMetadata } from '../strip-meta';
 import { stripVideoMetadata } from '../strip-video';
 import { openZip, resolveEntry, ZIP_LIMITS, type Zip } from './archive';
@@ -66,25 +66,30 @@ export async function fetchImport(jobId: string): Promise<void> {
     const provider = PROVIDERS[j.source as keyof typeof PROVIDERS];
     if (!provider) throw new Error('This source isn’t supported. Start a new import and choose Instagram or Photos.');
     for (const key of j.stats.archives ?? []) {
-      const zip = await openZip(storagePath(key));
-      try {
-        const { account, total, items } = await provider.open(zip);
-        if (account) await setStats(jobId, { account });
-        let seen = 0;
-        for await (const c of items) {
-          if (++seen > MAX_ITEMS || overBudget) break;
-          if (have.has(c.externalId)) continue;
-          have.add(c.externalId);
-          if (position % 10 === 0) { if (await cancelled(jobId)) return; await setStats(jobId, { found, progress: Math.round((seen / Math.max(1, total)) * 100), stage: provider.stage }); }
-          const { stashed, errors } = await extract(zip, jobId, c.files); spend(stashed);
-          const dupe = (await importedBefore(j.userId, [c.externalId])).has(c.externalId);
-          if (!stashed.length) failed++;
-          if (dupe) dup++;
-          await db.insert(importItems).values({ jobId, externalId: c.externalId, caption: c.caption, takenAt: c.takenAt, sourceUrl: c.sourceUrl, folder: c.folder, media: stashed, position: position++,
-            selected: !!stashed.length && !dupe, status: stashed.length ? 'ok' : 'failed', error: errors[0] ?? (stashed.length ? null : 'This post lists no photos or videos, so there is nothing to import from it.') });
-          found++;
-        }
-      } finally { zip.close(); }
+      // 압축은 로컬 파일로 읽는다 — 로컬 디스크면 그 경로 그대로, 원격 저장소면 임시 폴더에 내려받았다가 지운다
+      const stop = await withLocalFile(key, async (zipPath) => {
+        const zip = await openZip(zipPath);
+        try {
+          const { account, total, items } = await provider.open(zip);
+          if (account) await setStats(jobId, { account });
+          let seen = 0;
+          for await (const c of items) {
+            if (++seen > MAX_ITEMS || overBudget) break;
+            if (have.has(c.externalId)) continue;
+            have.add(c.externalId);
+            if (position % 10 === 0) { if (await cancelled(jobId)) return 'stop' as const; await setStats(jobId, { found, progress: Math.round((seen / Math.max(1, total)) * 100), stage: provider.stage }); }
+            const { stashed, errors } = await extract(zip, jobId, c.files); spend(stashed);
+            const dupe = (await importedBefore(j.userId, [c.externalId])).has(c.externalId);
+            if (!stashed.length) failed++;
+            if (dupe) dup++;
+            await db.insert(importItems).values({ jobId, externalId: c.externalId, caption: c.caption, takenAt: c.takenAt, sourceUrl: c.sourceUrl, folder: c.folder, media: stashed, position: position++,
+              selected: !!stashed.length && !dupe, status: stashed.length ? 'ok' : 'failed', error: errors[0] ?? (stashed.length ? null : 'This post lists no photos or videos, so there is nothing to import from it.') });
+            found++;
+          }
+        } finally { zip.close(); }
+        return null;
+      });
+      if (stop) return;
     }
     if (await cancelled(jobId)) return;
     if (!found) throw new Error(PROVIDERS[j.source as keyof typeof PROVIDERS]?.empty ?? 'Nothing was found in this file. Check that it matches the source you picked.');
@@ -121,7 +126,7 @@ type Copied = { ownerId: string; key: string; m: ImportMedia };
 /** 임시 파일을 내 미디어 자리로 복사한다 (임시 파일은 작업을 지울 때 지운다 — 다시 시도할 수 있게). DB 기록은 recordMedia가 트랜잭션 안에서 */
 async function copyToMine(ownerId: string, m: ImportMedia): Promise<Copied> {
   const key = `media/${ownerId}/${randomUUID()}.${m.key.split('.').pop()}`;
-  await put(key, await read(m.key));
+  await put(key, await stream(m.key));
   return { ownerId, key, m };
 }
 async function recordMedia(tx: Tx, c: Copied, origin: ImportOrigin): Promise<string> {

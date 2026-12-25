@@ -1,10 +1,8 @@
-import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import type { ProjectPermissions, ShowcaseSettings } from '@lefa/db';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { db } from '../db';
-import { storagePath } from '../storage';
+import { readText } from '../storage';
 import type { CreatorRef, MediaRef, ProjectVisibility, RevisionRef } from '../view';
 import { isListedProject } from '../visibility';
 import { liveCover, liveGallery } from '../published-media';
@@ -81,7 +79,7 @@ export type BomLine = { designation: string; name: string; category: string; col
 export type StepInfo = { index: number; added: { designation: string; name: string; color: string; colorCode: number; rgb: string; alpha: number | null; count: number; ids: string[] }[]; total: number };
 
 async function partsFile(packageKey: string): Promise<PartsFile> {
-  return parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')));
+  return parsePackageFile('parts', JSON.parse(await readText(`${packageKey}/parts.json`)));
 }
 
 /** 부품 목록: 같은 부품 · 같은 색끼리 묶는다 */
@@ -116,7 +114,7 @@ export async function bom(revisionId: string): Promise<{ lines: BomLine[]; total
 /** 모델 크기: manifest의 경계 상자(mm) → "42 × 18 × 30 cm" (길이 × 너비 × 높이, 위쪽이 +y) */
 export async function modelSize(packageKey: string): Promise<string | null> {
   try {
-    const m = JSON.parse(await readFile(join(storagePath(packageKey), 'manifest.json'), 'utf8')) as { model?: { bounds?: { min: number[]; max: number[] } } };
+    const m = JSON.parse(await readText(`${packageKey}/manifest.json`)) as { model?: { bounds?: { min: number[]; max: number[] } } };
     const b = m.model?.bounds; if (!b) return null;
     const d = [0, 1, 2].map((i) => Math.abs((b.max[i] ?? 0) - (b.min[i] ?? 0)) / 10);
     const [l, w] = [d[0]!, d[2]!].sort((x, y) => y - x);

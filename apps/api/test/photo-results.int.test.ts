@@ -395,7 +395,7 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
     const w = await makeWork(who.gone); const s = await save(who.gone, w.id, w.rev, png(2048, 1152, false, 90));
     await db.insert(t.analyticsEvents).values({ kind: 'photo_opened', ownerId: who.gone.id, day: '2026-12-18', targetKind: 'project', targetId: w.id });
     const e = await ex.requestExport(who.gone.id); await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${e.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.gone.id}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.photoResults).toHaveLength(1);
     expect(data.photoResults[0]).toMatchObject({ id: s.result.id, project_id: w.id, model_version: 1, width: 2048, height: 1152, source: 'manual', snapshot: { look: { environment: 'bright_studio' }, camera: { rollDeg: 0 } } });
@@ -406,6 +406,6 @@ describe.skipIf(!url)('photo mode · saved shots', () => {
     expect(await del.deleteAccount(who.gone.id)).toMatchObject({ ok: true });
     expect(await db.select().from(t.photoResults).where(o.eq(t.photoResults.ownerId, who.gone.id))).toHaveLength(0);
     expect(await kinds(who.gone.id)).toEqual([]);
-    expect(await mediaRow(s.result.mediaId)).toBeUndefined(); expect(existsSync(storage.storagePath(key))).toBe(false);
+    expect(await mediaRow(s.result.mediaId)).toBeUndefined(); expect(await storage.exists(key)).toBeNull();
   });
 });

@@ -37,7 +37,8 @@ describe.skipIf(!url)('job and publish safety', () => {
     const [stuck] = await db.insert(t.revisions).values({ projectId: p.id, number: 1, source: 'litor', sourceFileKey: `sources/${p.id}/kept/m.ldr`, sourceFileName: 'm.ldr', createdAt: new Date(Date.now() - 20 * 60_000) }).returning();
     const old = new Date(Date.now() - 2 * 3600_000);
     for (const d of ['kept', 'orphan', 'fresh']) { mkdirSync(join(dir, 'sources', p.id, d), { recursive: true }); writeFileSync(join(dir, 'sources', p.id, d, 'm.ldr'), 'x'); }
-    utimesSync(join(dir, 'sources', p.id, 'kept'), old, old); utimesSync(join(dir, 'sources', p.id, 'orphan'), old, old);
+    // 폴더의 때 = 안의 파일 중 가장 늦게 바뀐 것 (원격 저장소에는 폴더 mtime이 없다)
+    for (const d of ['kept', 'orphan']) utimesSync(join(dir, 'sources', p.id, d, 'm.ldr'), old, old);
     const r = await sweep(db);
     expect(r.requeued).toBeGreaterThanOrEqual(1);
     const [job] = await db.select().from(t.jobs).where(o.sql`${t.jobs.payload}->>'revisionId' = ${stuck!.id}`);

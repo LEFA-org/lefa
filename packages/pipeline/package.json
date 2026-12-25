@@ -2,7 +2,13 @@
   "name": "@lefa/pipeline",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./storage": "./src/storage.ts", "./catalog": "./src/catalog.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./storage": "./src/storage.ts",
+    "./storage/local": "./src/stores/local.ts",
+    "./storage/fakes": "./src/stores/fakes.ts",
+    "./catalog": "./src/catalog.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -10,6 +16,7 @@
   "dependencies": {
     "@lefa/db": "workspace:*",
     "@lefa/model-package": "workspace:*",
+    "aws4fetch": "1.0.20",
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {

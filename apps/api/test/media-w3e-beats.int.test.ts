@@ -98,7 +98,7 @@ describe.skipIf(!url)('media lab v2 beat markers', () => {
     expect((rows.find((x) => x.kind === 'audio')!.meta as Record<string, unknown>).beats).toEqual(BEATS);
     const ex = await import('../src/lib/data-export');
     const req = await ex.requestExport(who.gone.id); await ex.buildExport(req.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${req.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.gone.id}/${req.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     const mine = data.mediaProjects.find((x: { id: string }) => x.id === p.id);
     expect(mine.files).toContainEqual(expect.objectContaining({ kind: 'audio', name: 'clicks.wav', beats: BEATS }));

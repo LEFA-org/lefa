@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { annotations, comments, notifications, projects, revisions, type Db, type RebaseReason } from '@lefa/db';
 import { isSupportedVersion, parsePackageFile, type PackageFiles, type PartsFile } from '@lefa/model-package';
-import { exists, putDir, remove, repoRoot, storagePath } from './storage';
+import { repoRoot } from './repo-root';
+import { exists, putDir, readText, remove, withLocalDir, withLocalFile } from './storage';
 
 export const PACKAGE_FILES = ['manifest', 'parts', 'connections', 'rig', 'poses', 'shots', 'revision', 'analysis'] as const;
 export type ConvertFailure = { step: string; message: string; detail?: unknown };
@@ -66,6 +67,9 @@ export async function readPackage(dir: string): Promise<LoadedPackage> {
   return out as LoadedPackage;
 }
 
+/** 저장소에 있는 패키지(키)를 읽는다 — 원격 저장소면 임시 폴더에 내려받아 읽고 지운다 */
+export const readPackageAt = (key: string): Promise<LoadedPackage> => withLocalDir(key, readPackage);
+
 export const packageKey = (projectId: string, revisionId: string) => `packages/${projectId}/${revisionId}`;
 
 export type ProgressStage = 'submit' | 'parse' | 'convert' | 'map' | 'preview' | 'publish';
@@ -120,7 +124,9 @@ export async function convertRevision(db: Db, revisionId: string, opts: { makeCu
     ticker = setInterval(() => {
       void stillConverting(db, rev.id).then((yes) => (yes ? setProgress(db, rev.id, 'convert', 95 * (1 - Math.exp(-(Date.now() - started) / est))) : abort.abort())).catch(() => {});
     }, 1500);
-    const r = await runLitorPack(storagePath(rev.sourceFileKey), out, { previous: prev?.packageKey ? storagePath(prev.packageKey) : undefined, name: project?.title, signal: abort.signal });
+    // 변환기는 로컬 경로를 받는다 — 원격 저장소면 임시 폴더에 내려받아 쓰고 지운다
+    const pack = (source: string, previous?: string) => runLitorPack(source, out, { previous, name: project?.title, signal: abort.signal });
+    const r = await withLocalFile(rev.sourceFileKey, (source) => (prev?.packageKey ? withLocalDir(prev.packageKey, (previous) => pack(source, previous)) : pack(source)));
     clearInterval(ticker);
     if (!r.ok) return await fail(r.failure);
     await setProgress(db, rev.id, 'map', 30);
@@ -265,7 +271,7 @@ export async function pinImpact(db: Db, projectId: string, target: { revisionId:
     present = new Set(target.instances.map((i) => i.id));
     const [prev] = await db.select().from(revisions)
       .where(and(eq(revisions.projectId, projectId), eq(revisions.status, 'ready'), sql`${revisions.packageKey} is not null`)).orderBy(desc(revisions.number)).limit(1);
-    if (prev?.packageKey) diff = diffInstances(parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(prev.packageKey), 'parts.json'), 'utf8'))), target.instances);
+    if (prev?.packageKey) diff = diffInstances(parsePackageFile('parts', JSON.parse(await readText(`${prev.packageKey}/parts.json`))), target.instances);
   }
   const pins = open.map((r) => {
     const a = { partId: r.part_id === null ? null : BigInt(r.part_id), otherPartId: r.other_part_id === null ? null : BigInt(r.other_part_id) };
@@ -323,8 +329,8 @@ export async function setCurrentRevision(db: Db, projectId: string, revisionId: 
 
 /** 핀을 옮길 때 쓰는 새 버전의 파일: 바뀐 부품 목록(없으면 빈 것) · 있는 부품 id */
 async function rebaseInputs(packageKey: string): Promise<{ diff: ChangeLists; present: Set<string> }> {
-  const diff = await readFile(join(storagePath(packageKey), 'revision.json'), 'utf8').then((t) => parsePackageFile('revision', JSON.parse(t)))
+  const diff = await readText(`${packageKey}/revision.json`).then((t) => parsePackageFile('revision', JSON.parse(t)))
     .catch(() => NO_CHANGES);
-  const parts = parsePackageFile('parts', JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')));
+  const parts = parsePackageFile('parts', JSON.parse(await readText(`${packageKey}/parts.json`)));
   return { diff, present: new Set(parts.instances.map((i) => i.id)) };
 }

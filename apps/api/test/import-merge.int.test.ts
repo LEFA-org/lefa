@@ -144,7 +144,8 @@ describe.skipIf(!url)('import into an existing project', () => {
     const p = await project(me, 99);
     const { jobId, groupId } = await mergeJob(p.id);
     const mediaBefore = (await db.select().from(t.media).where(o.eq(t.media.ownerId, me))).length;
-    const dirBefore = storage.storagePath(`media/${me}`); const copiesBefore = existsSync(dirBefore) ? readdirSync(dirBefore).filter((f) => !f.startsWith('seed-')) : [];
+    const copies = async () => (await storage.children(`media/${me}`)).filter((f) => !f.startsWith('seed-'));
+    const copiesBefore = await copies();
     await run.processImport(jobId);
     const [g] = await db.select().from(t.importGroups).where(o.eq(t.importGroups.id, groupId));
     expect(g).toMatchObject({ status: 'failed' }); expect(g!.error).toMatch(/room for 1 more photo/);
@@ -153,8 +154,7 @@ describe.skipIf(!url)('import into an existing project', () => {
     expect(await db.select().from(t.posts).where(o.eq(t.posts.projectId, p.id))).toHaveLength(0);
     expect((await db.select().from(t.media).where(o.eq(t.media.ownerId, me))).length).toBe(mediaBefore);
     expect((await db.select().from(t.importItems).where(o.eq(t.importItems.jobId, jobId))).every((i) => i.status === 'ok')).toBe(true);
-    const dir = storage.storagePath(`media/${me}`);
-    expect(existsSync(dir) ? readdirSync(dir).filter((f) => !f.startsWith('seed-')) : []).toEqual(copiesBefore);
+    expect(await copies()).toEqual(copiesBefore);
     expect((await db.select().from(t.importJobs).where(o.eq(t.importJobs.id, jobId)))[0]!.status).toBe('failed');
   });
 

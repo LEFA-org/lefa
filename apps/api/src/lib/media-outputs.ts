@@ -18,7 +18,7 @@ import { readMedia } from './media-files';
 import { OUTPUTS_CONFIG, mediaFileName, outputRefusal, remainingBytes, sizeLabel, type OutputLimits, type OutputSpace } from './media-outputs-config';
 import { MAX_GALLERY } from './project-media';
 import { stripVideoMetadata } from './strip-video';
-import { mediaUrl, put, read, remove } from './storage';
+import { mediaUrl, put, readBuffer, remove } from './storage';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -214,7 +214,7 @@ export async function outputMedia(userId: string, outputId: string, accept: 'ima
       if (out.source_kind === 'sample' || out.sample_asset) return { refused: 'SAMPLE', video };
       const kind = out.mp_id ? appliedKind(out.snapshot) : null;
       if (!kind) return { refused: 'UNKNOWN_SOURCE', video };
-      const bytes = await read(out.storage_key as string).catch(() => null);
+      const bytes = await readBuffer(out.storage_key as string).catch(() => null);
       const info = bytes ? (video ? { mime: out.format === 'webm' ? 'video/webm' : 'video/mp4', width: Number(out.width) || null, height: Number(out.height) || null } : imageSize(bytes)) : null;
       if (!bytes || !info) return { refused: 'NOT_FOUND' };
       // 장면에 쓴 사진들의 출처 표기 (CC 사진 등) — 결과에도 남긴다

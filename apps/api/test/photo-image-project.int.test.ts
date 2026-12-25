@@ -232,7 +232,7 @@ describe.skipIf(!url)('photo mode · image project from a shot', () => {
     const w = await makeWork(who.gone); const s = await save(who.gone, w.id, w.rev);
     const p = await create(who.gone, s.result.id);
     const e = await ex.requestExport(who.gone.id); await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${e.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.gone.id}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.mediaProjects.find((m: { id: string }) => m.id === p.projectId)).toMatchObject({ photo_result_id: s.result.id, photo_mode: 'rebuild', photo_reason: null });
     expect(data.photoActivity.map((x: { kind: string }) => x.kind)).toContain('photo_to_medialab');

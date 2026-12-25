@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { importGroups, importItems, importJobs, type ImportAiState, type ImportItemAi } from '@lefa/db';
 import { db } from '../db';
 import { firstLine, hashtags } from '../import/group';
-import { read } from '../storage';
+import { readBuffer } from '../storage';
 import { aiProvider, type AiPost, type AiProvider, type RawClass, type RawGroup } from './provider';
 import { AI_RULES } from './rules';
 
@@ -64,7 +64,7 @@ async function toPosts(items: Item[]): Promise<{ posts: AiPost[]; byRef: Map<str
   for (const [i, it] of items.entries()) {
     const ref = `p${i + 1}`; byRef.set(ref, it);
     const m = it.media.find((x) => x.mime.startsWith('image/') && x.bytes <= AI_RULES.imageBytes);
-    const data = m ? await read(m.key).catch(() => null) : null;
+    const data = m ? await readBuffer(m.key).catch(() => null) : null;
     posts.push({ ref, caption: scrub(it.caption), date: it.takenAt?.toISOString() ?? null, image: m && data ? { mime: m.mime, data } : null });
   }
   return { posts, byRef };

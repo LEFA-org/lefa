@@ -5,7 +5,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
 import { cachedCard, defaultCard, OgBusy, ogTag, profileCard, workCard } from '@api/lib/og-image';
-import { exists, read } from '@api/lib/storage';
+import { exists, readBuffer } from '@api/lib/storage';
 import { buildableReady } from '@api/lib/queries/shared';
 import { projectPublic, projectReachable, suspended } from '@api/lib/visibility';
 import { siteHost, workAddress } from '@api/lib/site-host';
@@ -20,7 +20,7 @@ const stem = (file: string) => (file.toLowerCase().endsWith('.png') ? file.slice
 
 async function source(key: string | null): Promise<Buffer | null> {
   if (!key) return null;
-  try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await read(key) : null; } catch { return null; }
+  try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await readBuffer(key) : null; } catch { return null; }
 }
 
 async function send(req: Request, key: string, draw: () => Promise<Buffer>, maxAge: number): Promise<Response> {

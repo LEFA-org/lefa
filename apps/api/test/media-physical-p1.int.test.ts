@@ -203,7 +203,7 @@ describe.skipIf(!url)('media lab physical P1: Build Log photos', () => {
     expect(copied.every((r) => (r.meta as Record<string, unknown>).date === '2026-11-04')).toBe(true);
     const ex = await import('../src/lib/data-export');
     const req = await ex.requestExport(who.gone.id); await ex.buildExport(req.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${req.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.gone.id}/${req.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     const mine = data.mediaProjects.find((x: { id: string }) => x.id === made.id);
     expect(mine.files).toEqual([expect.objectContaining({ origin: 'buildlog', date: '2026-11-04' }), expect.objectContaining({ origin: 'buildlog', date: '2026-11-04' })]);

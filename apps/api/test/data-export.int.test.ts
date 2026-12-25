@@ -47,7 +47,7 @@ describe.skipIf(!url)('downloading your data', () => {
     const ready = (await ex.latestExport(ana))!;
     expect(ready).toMatchObject({ id: first.id, status: 'ready' });
 
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${ana}/${first.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${ana}/${first.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.projects[0]).toMatchObject({ title: 'Moon Base', showcase: { edges: 'bold' }, versions: [{ number: 1 }] }); // 3D 전시 설정(방문자용 테두리 포함)
     expect(data.following[0].display_name).toBe('ben');
@@ -91,7 +91,7 @@ describe.skipIf(!url)('downloading your data', () => {
 
     const e = await ex.requestExport(ben);
     await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${ben}/${e.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${ben}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.mediaProjects).toHaveLength(2);
     // kind: 이미지 · 영상 프로젝트를 가른다 (기본 video)
@@ -127,7 +127,7 @@ describe.skipIf(!url)('downloading your data', () => {
 
     const e = await ex.requestExport(cara);
     await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${cara}/${e.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${cara}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     const photoPath = data.projects[0].photos[0];
     expect(strFromU8(files[photoPath]!)).toBe('d-bytes');

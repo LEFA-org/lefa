@@ -5,8 +5,6 @@
 //  - 바꾸기 = 새 버전의 모델 파일 행(없으면 만들고, 이미 있으면 다시 쓴다)을 맨 앞으로 + 프로젝트가 고정한 버전 + 장면 그래프(media-scene swapModel: 자산 id를 바꿔 끼우고
 //    없어진 부품을 가리키는 것을 뺀다)를 한 트랜잭션에. 장면은 보통 저장 길(saveProjectSnapshot — 검증 · 기대한 revision · revision + 1)로 쓴다
 //  - 예전 버전의 파일 행은 남겨 둔다: "Undo"가 그 행과 바꾸기 전 장면 그대로 돌아간다 (restore)
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { parsePackageFile } from '@lefa/model-package';
 import { isUuid } from './analytics-events';
@@ -14,7 +12,7 @@ import { db } from './db';
 import { loadProjectSnapshot, saveProjectSnapshot } from './media-project-save';
 import type { ProjectError, ProjectResult } from './media-projects';
 import { swapModel, validateSnapshot, withSilhouette, type Bounds, type ProjectSnapshot, type SwapModel, type SwapReport } from './media-scene';
-import { storagePath } from './storage';
+import { readText } from './storage';
 import { MEDIA_LAB_ORIGIN } from './visibility';
 
 type Exec = Pick<typeof db, 'execute'>;
@@ -83,10 +81,10 @@ export async function swapModelOf(revisionId: string | null, x: Exec = db): Prom
   const [r] = await x.execute(sql`select package_key from revisions rv where rv.id = ${revisionId} and ${READY}`) as unknown as { package_key: string }[];
   if (!r) return null;
   try {
-    const dir = storagePath(r.package_key);
+    const dir = r.package_key;
     const [parts, manifest] = await Promise.all([
-      readFile(join(dir, 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))),
-      readFile(join(dir, 'manifest.json'), 'utf8').then((t) => JSON.parse(t) as { model?: { bounds?: Bounds } }).catch(() => null),
+      readText(`${dir}/parts.json`).then((t) => parsePackageFile('parts', JSON.parse(t))),
+      readText(`${dir}/manifest.json`).then((t) => JSON.parse(t) as { model?: { bounds?: Bounds } }).catch(() => null),
     ]);
     // 윤곽(hull)까지: 편집기의 점검(모델 잘림)이 화면에 그려지는 구도와 같은 점들로 본다 (웹 lib/media/model과 같은 함수)
     const bounds = manifest?.model?.bounds ?? null;

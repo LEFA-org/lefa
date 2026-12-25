@@ -32,7 +32,9 @@ export function envProblems(env: NodeJS.ProcessEnv = process.env): string[] {
   pair(['BRICKLINK_CONSUMER_KEY', 'BRICKLINK_CONSUMER_SECRET', 'BRICKLINK_TOKEN', 'BRICKLINK_TOKEN_SECRET']);
   if (env.COMMERCE_LIVE === '1' && at !== 'production') out.push(`COMMERCE_LIVE=1 takes real payments, so it only runs in production (this is ${at}).`);
   if (at === 'staging' || at === 'production') {
-    for (const n of ['DATABASE_URL', 'APP_URL', 'API_ORIGIN', 'STORAGE_DIR']) if (!env[n]) out.push(`${n} is required in ${at}.`);
+    // 파일 저장소: 로컬 디스크(STORAGE_DIR) 또는 S3 호환(STORAGE_DRIVER=s3 — packages/pipeline/src/storage.ts). R2 바인딩은 Workers 진입점이 직접 넣는다
+    const files = env.STORAGE_DRIVER?.toLowerCase() === 's3' ? ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] : ['STORAGE_DIR'];
+    for (const n of ['DATABASE_URL', 'APP_URL', 'API_ORIGIN', ...files]) if (!env[n]) out.push(`${n} is required in ${at}.`);
     if (env.APP_URL && !env.APP_URL.startsWith('https://')) out.push(`APP_URL must be https in ${at} (session cookies are Secure).`);
     if (env.NODE_ENV !== 'production') out.push(`NODE_ENV must be production in ${at}.`);
     if (env.DATABASE_URL && /\/lefa_(test|e2e)\b/.test(env.DATABASE_URL)) out.push(`DATABASE_URL points at a test database in ${at}.`);

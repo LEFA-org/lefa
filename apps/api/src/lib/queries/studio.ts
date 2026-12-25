@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { previewRebase } from '@lefa/pipeline';
@@ -8,7 +6,7 @@ import type { SavedCamera } from '../camera';
 import type { CropRect, Rotation } from '../media-derive-config';
 import { isUuid } from '../analytics-events';
 import { db } from '../db';
-import { exists, mediaUrl, storagePath } from '../storage';
+import { exists, mediaUrl, readText } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
 import { mediaJson, toMedia } from './shared';
 import { liveCover } from '../published-media';
@@ -99,7 +97,7 @@ export async function buildLogFor(ownerId: string, projectId: string, rows: numb
 const partsCache = new Map<string, Promise<PartsFile | null>>();
 function partsFor(packageKey: string): Promise<PartsFile | null> {
   if (!partsCache.has(packageKey)) {
-    partsCache.set(packageKey, readFile(join(storagePath(packageKey), 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))).catch(() => null));
+    partsCache.set(packageKey, readText(`${packageKey}/parts.json`).then((t) => parsePackageFile('parts', JSON.parse(t))).catch(() => null));
     if (partsCache.size > 50) partsCache.delete(partsCache.keys().next().value!);
   }
   return partsCache.get(packageKey)!;

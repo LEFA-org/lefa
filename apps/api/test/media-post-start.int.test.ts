@@ -130,7 +130,7 @@ describe.skipIf(!url)('writing a post from a Media Lab result', () => {
     const out = await result(who.a.id, null, { video: true, tagged: true });
     const r = (await start(who.a, out.id, 'general')).data;
     const [m] = await fromOutput(out.id);
-    const copy = await storage.read(m!.storageKey); const original = await storage.read(`outputs/${who.a.id}/${out.id}.mp4`);
+    const copy = await storage.readBuffer(m!.storageKey); const original = await storage.readBuffer(`outputs/${who.a.id}/${out.id}.mp4`);
     expect(r.ok).toBe(true);
     expect(original.includes('GPS+37.5665')).toBe(true);
     expect(copy.length).toBe(original.length);

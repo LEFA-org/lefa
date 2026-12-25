@@ -1,4 +1,3 @@
-import { Readable } from 'node:stream';
 import { getViewer } from '@api/lib/auth';
 import { outputFile } from '@api/lib/media-outputs';
 import { mediaV2On } from '@api/lib/media-v2';
@@ -24,6 +23,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   };
   const range = byteRange(req.headers.get('range'), size);
   if (range === 'bad') return new Response(null, { status: 416, headers: { ...headers, 'content-range': `bytes */${size}` } });
-  if (range) return new Response(Readable.toWeb(stream(f.key, range)) as ReadableStream, { status: 206, headers: { ...headers, 'content-length': String(range.end - range.start + 1), 'content-range': `bytes ${range.start}-${range.end}/${size}` } });
-  return new Response(Readable.toWeb(stream(f.key)) as ReadableStream, { headers: { ...headers, 'content-length': String(size) } });
+  if (range) return new Response(await stream(f.key, range), { status: 206, headers: { ...headers, 'content-length': String(range.end - range.start + 1), 'content-range': `bytes ${range.start}-${range.end}/${size}` } });
+  return new Response(await stream(f.key), { headers: { ...headers, 'content-length': String(size) } });
 }
