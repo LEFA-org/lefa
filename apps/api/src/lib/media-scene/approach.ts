@@ -185,7 +185,7 @@ export function plugAllows(code: number, vx: number, vy: number, vz: number, dir
 }
 
 // ── 스윕 겹침 ──
-type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null; /** 지금 부품이 옆자리에서 만드는 덩어리의 것일 때 (ApproachReq.shift · done) */ shift: Vec3 | null; done: number; /** 지금 부품의 꽂힘 쌍 (없으면 null) */ plug: Map<number, number> | null; /** 기울어진 꽂힘 축의 방향 (Plugs.dirs) */ dirs: readonly Vec3[] };
+type Ctx = { w: WorldBoxes; g: Grid; ord: Float64Array; stamp: Int32Array; sid: number; left: number; /** 지금 계산하는 부품의 인스턴스 칸 · 그 (줄인) 상자 가운데 */ self: number; c0: Vec3; /** 덩어리(Submodel — AnimationTrack.lump) 묶음: 인스턴스마다 묶음 번호(0 = 묶음 아님) · 묶음 안의 도착 순서. 지금 계산하는 부품의 묶음 */ grp: LumpGroups | null; selfGrp: number; /** 기다리는 부품 (없으면 놓인 부품만 본다) · 지금 부품이 떠나는 때 */ wait: WaitCtx | null; selfDep: number | null; /** 지금 부품이 옆자리에서 만드는 덩어리의 것일 때 (ApproachReq.shift · done) */ shift: Vec3 | null; done: number; /** 지금 부품의 꽂힘 쌍 (없으면 null) */ plug: Map<number, number> | null; /** 기울어진 꽂힘 축의 방향 (Plugs.dirs) */ dirs: readonly Vec3[]; /** 기울어진 부품이 낀 쌍을 방향 상자로 본다 ("조립" 템플릿의 두 스타일 — 다른 템플릿의 결과는 그대로) */ obb?: boolean };
 /** 덩어리 묶음 (한 덩어리의 부품은 그 덩어리 안의 놓인 부품만 막는 것으로 본다 — 덩어리는 다른 곳에서 조립된다) */
 export type LumpGroups = { of: Int32Array; ordIn: Float64Array };
 /** 두 인스턴스의 (줄인) 상자가 최종 자리에서 겹치는가 — 축 정렬 상자는 곡면 · 경사 · 맞물린 부품의 빈 귀퉁이까지 감싸 원래부터 겹친 쌍이 있다. 그런 쌍은 막는 것으로 세지 않는다 (길이 어디로 나 있어도 상자로는 못 피한다) */
@@ -250,6 +250,86 @@ function insideShare(s: Float64Array, q: number, h: Vec3, p0: Vec3, vx: number, 
   }
   return hi - lo;
 }
+// ── 기울어진 부품의 방향 상자 (2026-12-25 — 지붕처럼 기울어 놓인 부품은 세계 축 상자가 부풀어 이웃을 감싼다: 어느 쪽에서 와도 막힌 것으로 나와 제자리에 나타났다) ──
+/** 부품 i의 로컬 축 a 쪽 (줄인) 반 길이 — 세계 축 상자와 같은 여유(shrinkMm, 길이의 1/4까지) */
+const obbHalf = (w: WorldBoxes, i: number, a: number): number => { const h = w.half[i * 3 + a]!; return h - Math.min(C.shrinkMm + 1e-3, h / 2); };
+/**
+ * 방향 상자 a(제자리에서 (ox, oy, oz)만큼 옮긴 곳에서 (vx, vy, vz)만큼 직선으로 간다)가 제자리의 방향 상자 b와 겹쳐 있는 몫 (t ∈ [0, 1] 가운데 — 0 = 지나지 않는다).
+ * 분리축 15개(두 상자의 면 축 6 + 모서리끼리의 곱 9)마다 겹치는 t 구간을 내어 모두 겹친 것 — 움직이는 볼록 상자 둘에 정확하다. v = 0이면 그 자리에서 겹치는가(1 또는 0)
+ */
+function obbShare(w: WorldBoxes, a: number, b: number, ox: number, oy: number, oz: number, vx: number, vy: number, vz: number): number {
+  const R = w.rot; const pa = a * 9, pb = b * 9;
+  const dx = w.ctr[b * 3]! - w.ctr[a * 3]! - ox, dy = w.ctr[b * 3 + 1]! - w.ctr[a * 3 + 1]! - oy, dz = w.ctr[b * 3 + 2]! - w.ctr[a * 3 + 2]! - oz;
+  const ha0 = obbHalf(w, a, 0), ha1 = obbHalf(w, a, 1), ha2 = obbHalf(w, a, 2), hb0 = obbHalf(w, b, 0), hb1 = obbHalf(w, b, 1), hb2 = obbHalf(w, b, 2);
+  let lo = 0, hi = 1;
+  const axis = (lx: number, ly: number, lz: number): boolean => {
+    if (lx * lx + ly * ly + lz * lz < 1e-12) return true; // 나란한 모서리의 곱 — 면 축이 이미 본다
+    const r = ha0 * Math.abs(R[pa]! * lx + R[pa + 1]! * ly + R[pa + 2]! * lz) + ha1 * Math.abs(R[pa + 3]! * lx + R[pa + 4]! * ly + R[pa + 5]! * lz) + ha2 * Math.abs(R[pa + 6]! * lx + R[pa + 7]! * ly + R[pa + 8]! * lz)
+      + hb0 * Math.abs(R[pb]! * lx + R[pb + 1]! * ly + R[pb + 2]! * lz) + hb1 * Math.abs(R[pb + 3]! * lx + R[pb + 4]! * ly + R[pb + 5]! * lz) + hb2 * Math.abs(R[pb + 6]! * lx + R[pb + 7]! * ly + R[pb + 8]! * lz);
+    const d0 = dx * lx + dy * ly + dz * lz, dv = vx * lx + vy * ly + vz * lz; // 겹침 ⇔ |d0 − t·dv| < r
+    if (Math.abs(dv) < 1e-12) return Math.abs(d0) < r;
+    let t0 = (d0 - r) / dv, t1 = (d0 + r) / dv; if (t0 > t1) { const x = t0; t0 = t1; t1 = x; }
+    if (t0 > lo) lo = t0; if (t1 < hi) hi = t1;
+    return hi - lo > EPS;
+  };
+  for (let i = 0; i < 3; i++) { if (!axis(R[pa + i * 3]!, R[pa + i * 3 + 1]!, R[pa + i * 3 + 2]!)) return 0; if (!axis(R[pb + i * 3]!, R[pb + i * 3 + 1]!, R[pb + i * 3 + 2]!)) return 0; }
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const ax = R[pa + i * 3]!, ay = R[pa + i * 3 + 1]!, az = R[pa + i * 3 + 2]!, bx = R[pb + j * 3]!, by = R[pb + j * 3 + 1]!, bz = R[pb + j * 3 + 2]!;
+    if (!axis(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)) return 0;
+  }
+  return hi - lo;
+}
+
+const POLY_A = new Float64Array(48), POLY_B = new Float64Array(48);
+/** 볼록 다각형(src의 n점)을 반공간 p·(nx, ny, nz) ≤ d 로 자른다 → dst, 남은 점 수 */
+function clipPoly(src: Float64Array, n: number, dst: Float64Array, nx: number, ny: number, nz: number, d: number): number {
+  let m = 0; let px = src[(n - 1) * 3]!, py = src[(n - 1) * 3 + 1]!, pz = src[(n - 1) * 3 + 2]!; let pd = px * nx + py * ny + pz * nz - d;
+  for (let i = 0; i < n; i++) {
+    const x = src[i * 3]!, y = src[i * 3 + 1]!, z = src[i * 3 + 2]!; const dd = x * nx + y * ny + z * nz - d;
+    if (pd <= 0 !== dd <= 0) { const t = pd / (pd - dd); dst[m * 3] = px + (x - px) * t; dst[m * 3 + 1] = py + (y - py) * t; dst[m * 3 + 2] = pz + (z - pz) * t; m++; }
+    if (dd <= 0) { dst[m * 3] = x; dst[m * 3 + 1] = y; dst[m * 3 + 2] = z; m++; }
+    px = x; py = y; pz = z; pd = dd;
+  }
+  return m;
+}
+/** 상자 p(중심 c)의 여섯 면을 상자 q(중심 e)로 자른 조각들의 Σ (면 법선 · 면 위의 점) × 넓이 — 발산 정리의 한쪽 몫 (× 1/3 = 부피). eps: 겹쳐 놓인 면을 한 번만 세게 한쪽은 닫힌(+), 다른 쪽은 열린(−) 반공간으로 자른다 */
+function clippedFaces(w: WorldBoxes, p: number, q: number, cx: number, cy: number, cz: number, ex: number, ey: number, ez: number, eps: number): number {
+  const R = w.rot; const pp = p * 9, pq = q * 9; let sum = 0;
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3, k = (i + 2) % 3; const hi = obbHalf(w, p, i), hj = obbHalf(w, p, j), hk = obbHalf(w, p, k);
+    const ax = R[pp + i * 3]!, ay = R[pp + i * 3 + 1]!, az = R[pp + i * 3 + 2]!; const jx = R[pp + j * 3]! * hj, jy = R[pp + j * 3 + 1]! * hj, jz = R[pp + j * 3 + 2]! * hj; const kx = R[pp + k * 3]! * hk, ky = R[pp + k * 3 + 1]! * hk, kz = R[pp + k * 3 + 2]! * hk;
+    for (let sg = -1; sg <= 1; sg += 2) {
+      const fx = cx + sg * hi * ax, fy = cy + sg * hi * ay, fz = cz + sg * hi * az; let src = POLY_A, dst = POLY_B;
+      src[0] = fx + jx + kx; src[1] = fy + jy + ky; src[2] = fz + jz + kz; src[3] = fx - jx + kx; src[4] = fy - jy + ky; src[5] = fz - jz + kz;
+      src[6] = fx - jx - kx; src[7] = fy - jy - ky; src[8] = fz - jz - kz; src[9] = fx + jx - kx; src[10] = fy + jy - ky; src[11] = fz + jz - kz;
+      let n = 4;
+      for (let m = 0; m < 3 && n >= 3; m++) {
+        const bx = R[pq + m * 3]!, by = R[pq + m * 3 + 1]!, bz = R[pq + m * 3 + 2]!; const e = ex * bx + ey * by + ez * bz; const h = obbHalf(w, q, m) + eps;
+        n = clipPoly(src, n, dst, bx, by, bz, e + h); let t = src; src = dst; dst = t; if (n < 3) break;
+        n = clipPoly(src, n, dst, -bx, -by, -bz, h - e); t = src; src = dst; dst = t;
+      }
+      if (n < 3) continue;
+      let vx = 0, vy = 0, vz = 0; // 넓이 벡터 × 2
+      for (let a = 0; a < n; a++) { const b = (a + 1) % n; const x0 = src[a * 3]!, y0 = src[a * 3 + 1]!, z0 = src[a * 3 + 2]!, x1 = src[b * 3]!, y1 = src[b * 3 + 1]!, z1 = src[b * 3 + 2]!; vx += y0 * z1 - z0 * y1; vy += z0 * x1 - x0 * z1; vz += x0 * y1 - y0 * x1; }
+      sum += (sg * (cx * ax + cy * ay + cz * az) + hi) * 0.5 * Math.abs(vx * ax + vy * ay + vz * az);
+    }
+  }
+  return sum;
+}
+/**
+ * 방향 상자 a(da만큼 옮긴 자리)의 부피 가운데 방향 상자 b(db만큼 옮긴 자리) 안에 든 몫 (0 ~ 1, 줄인 상자 · 정확한 값: 겹친 다면체의 겉은 a의 면을 b로 자른 것과 b의 면을 a로 자른 것이다).
+ * 기울어진 부품의 관통을 재는 쪽(지표 M1)과 길을 찾는 쪽(sweepOverlap의 겹친 쌍)이 같이 쓴다 — 세계 축 상자의 겹친 부피는 기울어진 부품에서 부품이 아닌 빈 귀퉁이까지 센다.
+ * 표본을 찍어 세면(5 × 5 × 5) 나란히 미끄러지는 상자에서 표본 줄이 경계를 넘을 때마다 몫이 한 칸씩 튀어, 겹침이 그대로인 길도 더 파고든 것으로 보였다
+ */
+export function obbInsideFrac(w: WorldBoxes, a: number, b: number, da: readonly number[], db: readonly number[] = ZERO): number {
+  const ox = da[0]! - db[0]!, oy = da[1]! - db[1]!, oz = da[2]! - db[2]!;
+  if (obbShare(w, a, b, ox, oy, oz, 0, 0, 0) <= 0) return 0;
+  const cx = w.ctr[a * 3]! + ox - w.ctr[b * 3]!, cy = w.ctr[a * 3 + 1]! + oy - w.ctr[b * 3 + 1]!, cz = w.ctr[a * 3 + 2]! + oz - w.ctr[b * 3 + 2]!; // b의 중심이 원점
+  const vol = (clippedFaces(w, a, b, cx, cy, cz, 0, 0, 0, 1e-9) + clippedFaces(w, b, a, 0, 0, 0, cx, cy, cz, -1e-9)) / 3;
+  const va = 8 * obbHalf(w, a, 0) * obbHalf(w, a, 1) * obbHalf(w, a, 2);
+  return va > 0 ? Math.max(0, Math.min(1, vol / va)) : 0;
+}
+
 /**
  * 상자(반 크기 h, 가운데가 p0 → p1로 직선으로 옮겨 간 자국)가 ord가 ordP보다 작은 부품의 상자와 겹친 길이의 합 (mm). 0이면 막히지 않았다.
  * 겹침 = 가운데가 "그 상자를 h만큼 부풀린 열린 상자" 안을 지나는 길이 (슬랩 방법) — 면이 닿기만 하는 것은 겹침이 아니다
@@ -271,6 +351,22 @@ function sweepOverlap(c: Ctx, ordP: number, h: Vec3, p0: Vec3, p1: Vec3, stepMm?
     // 한쪽 끝이 제자리 곁(seat 안)인 구간만 이 규칙으로 판정한다. 제자리에서 떨어진 구간(분해 자리 → 중간 지점 · 호의 앞쪽, restDir === null)에서는 겹친 쌍을 막지 않는 것으로 본다 —
     // 그 구간 끝이 제자리 바로 밖이면 최종 자리의 정상 겹침(스터드 · 귀퉁이)만으로 막혀, 분해 자리에서 오는 부품 대부분이 제자리 등장으로 떨어진다 (2026-12-23 시험: 겹침을 그대로 세면 cube의 분해 대기 · 거꾸로 · 동시 출발이 깨졌다).
     // 그 구간이 겹친 이웃을 정말 파고드는지는 검증기(penetration.ts restExcess)와 불변식 테스트가 센다
+    // 기울어진 부품이 낀 쌍은 방향 상자로 본다 ("조립" 템플릿 — Ctx.obb): 같은 규칙(겹친 쌍은 더 파고들 때만 · 겹친 길이의 합)을 부풀지 않은 상자에
+    if (c.obb && (c.w.tilted[c.self] || c.w.tilted[q])) {
+      const ox = p0[0] - c0[0], oy = p0[1] - c0[1], oz = p0[2] - c0[2];
+      if (obbShare(c.w, c.self, q, 0, 0, 0, 0, 0, 0) > 0) {
+        if (restDir === null) return;
+        // 최종 자리에서 겹친 쌍 (핀과 구멍 · 곡면에 얹힌 판): 서로 다른 방향으로 놓인 상자는 떠나는 면 축만으로는 더 파고드는지 알 수 없다 — 제자리(seat 안쪽 포함)에서 먼 쪽 끝으로 가며
+        // 겹친 부피의 몫이 제자리보다 느는지 직접 본다 (지표 M1이 재는 것과 같은 값). 늘면 꽂힘 규칙처럼 길 전체가 막힌 것이다: 겹친 길이만 세면 몇 mm뿐이라 허용 겹침 안으로 들어와 그대로 뚫고 지나갔다
+        const fx = d0 <= near ? ox + vx : ox, fy = d0 <= near ? oy + vy : oy, fz = d0 <= near ? oz + vz : oz; const far = Math.hypot(fx, fy, fz);
+        const n = Math.max(2, Math.min(C.obb.restSteps, Math.ceil(far / C.obb.restStepMm))); const k = Math.min(1, (n * C.obb.restStepMm) / (far || 1)); const was = obbInsideFrac(c.w, c.self, q, ZERO, ZERO);
+        for (let i = 1; i <= n; i++) { const f = (i / n) * k; c.left--; if (obbInsideFrac(c.w, c.self, q, [fx * f, fy * f, fz * f], ZERO) - was > C.obb.restExcess) { total += len; return; } }
+        return;
+      }
+      c.left--;
+      const lt = obbShare(c.w, c.self, q, ox, oy, oz, vx, vy, vz) * len; if (lt > 1e-4) total += lt;
+      return;
+    }
     if (overlapsAtRest(c.w, c.self, q)) { if (restDir === null) return; if (!approachesRestPair(shr, c.self, q, restDir[0], restDir[1], restDir[2])) return; }
     c.left--;
     const l = insideShare(shr, q, h, p0, vx, vy, vz) * len; if (l > 1e-4) total += l;
@@ -386,7 +482,7 @@ export function solveApproaches(w: WorldBoxes, ord: Float64Array, floorY: number
   const ctx: Ctx = { w, g: gridOf(w), ord, stamp: new Int32Array(w.n), sid: 0, left: C.budget.boxTests, self: -1, c0: [0, 0, 0], grp, selfGrp: 0, wait: waiting ? waitCtxOf(w, waiting) : null, selfDep: null, shift: null, done: 0, plug: null, dirs: [] };
   // 꽂힘 규칙은 "조립" 템플릿의 두 스타일(끼우는 축이 있는 Guided · 바닥에 펼친 Spread)에서 봐요. 놓는 차례가 꽂힘을 어기는 부품(먼저 놓인 꽂힌 이웃이 서로 다른 축 · 쪽에 있어 어느 길로도 못 들어오는 부품)은
   // 그 부품만 예전 풀이로 풀어요 (2026-12-25 — 예전에는 그런 부품이 하나라도 있으면 모델 전체에서 규칙을 껐다). 다른 템플릿의 결과는 그대로
-  const asm = reqs.some((r) => r.axes || r.lift !== undefined); const plugs = asm ? plugsOf(w) : null; let plugOn = false; const clash = plugs ? new Uint8Array(w.n) : null;
+  const asm = reqs.some((r) => r.axes || r.lift !== undefined); ctx.obb = asm; const plugs = asm ? plugsOf(w) : null; let plugOn = false; const clash = plugs ? new Uint8Array(w.n) : null;
   if (plugs) {
     ctx.dirs = plugs.dirs;
     for (const r of reqs) { const m = r.axes || r.lift !== undefined ? plugs.of[r.idx] : null; if (!m) continue; plugOn = true; let code = -1; for (const [q, c] of m) { if (!(ord[q]! < r.ord)) continue; if (code < 0) code = c; else if (code !== c) { clash![r.idx] = 1; break; } } }

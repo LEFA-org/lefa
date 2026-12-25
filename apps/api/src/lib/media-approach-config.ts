@@ -12,6 +12,11 @@ export const APPROACH_CONFIG = {
    * 그 축으로 스터드가 꽂힌 쌍이다. 줄인 상자는 이 겹침을 일부러 못 본다(shrinkMm) — 그래서 꽂힌 상대가 이미 놓여 있으면 그 축을 따라(상대에서 멀어지는 쪽에서) 들어오는 길만 막히지 않은 것으로 본다. cos = 그 축과 길의 방향이 이루는 각의 코사인 아래 끝
    */
   plug: { minMm: 0.2, maxMm: 2.4, cos: 0.985, tiltEps: 0.02, parallel: 0.999, perPart: false as boolean },
+  /**
+   * 기울어진 부품이 낀 쌍 ("조립" 템플릿): 세계 축 상자 대신 방향 상자로 겹침을 본다. 최종 자리에서 이미 겹친 쌍(핀과 구멍 · 곡면)은 길을 restStepMm마다(restSteps번까지) 짚어
+   * 겹친 부피의 몫이 제자리보다 restExcess 넘게 늘면 막힌 길이다 (지표 M1의 overlapFrac과 같은 값 — media-assembly-invariants-config)
+   */
+  obb: { restStepMm: 1.5, restSteps: 32, restExcess: 0.02 },
   /** 도착 직전 이 거리(mm)까지는 겹쳐도 센 것이 아니다 (놓일 때의 맞물림 · 오버슈트 — MOTION_CONFIG.curve.overshootMaxMm와 같은 눈높이) */
   seatMm: 2.0,
   /**
