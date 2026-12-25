@@ -156,6 +156,26 @@ export default {
       expect(await p.getByTestId('chunks-reset').count() === 0, 'Reset still shows after Reset');
       expect((await p.getByTestId('chunks-build').innerText()).includes('Build with the recommendation'), 'the primary button after Reset');
 
+      // 5b. 덩어리를 고르면 그 덩어리만 불투명하고 나머지는 비친다 (번호표도 흐리게) · 다시 누르면 전체 보기 · 비친 부품도 눌린다
+      const focusOf = (page) => screen(page).getAttribute('data-focus');
+      const fadedBadges = (page) => page.locator('[data-testid^="chunks-badge-"][data-faded]').count();
+      expect(await focusOf(p) === null && await fadedBadges(p) === 0, 'a chunk is focused before any was picked');
+      await p.getByTestId('chunks-select-2').click(); await settle(p);
+      const f2 = await focusOf(p); expect(!!f2, 'picking a chunk card did not focus it');
+      expect(await p.getByTestId('chunks-badge-2').getAttribute('data-faded') === null && await fadedBadges(p) >= 1, 'the other chunks\' badges are not faded');
+      expect(await p.getByTestId('chunks-card-2').getAttribute('data-on') !== null && await p.getByTestId('chunks-card-2').getByTestId('chunks-speed').isVisible(), 'the picked chunk lost its controls');
+      await p.waitForTimeout(500); await shot(p, '투명-데스크톱-덩어리고름');
+      await p.getByTestId('chunks-select-3').click(); expect(await focusOf(p) !== f2, 'picking another chunk kept the old focus'); await p.waitForTimeout(500); await shot(p, '투명-데스크톱-다른덩어리');
+      // 비친 부품도 누르면 팝업이 열리고 (부품 옮기기) 초점은 그 부품의 덩어리로 옮겨 간다
+      await clickBadge(p, 1); await p.getByTestId('chunks-popup').waitFor({ timeout: 10000 });
+      expect(await focusOf(p) !== null, 'the focus was lost when a faded part was tapped');
+      await p.keyboard.press('Escape'); await p.getByTestId('chunks-popup').waitFor({ state: 'detached' });
+      // 고른 덩어리를 다시 누르면 전체 보기
+      const nowOn = await p.locator('[data-testid^="chunks-card-"][data-on]').getAttribute('data-testid'); const nn = nowOn.replace('chunks-card-', '');
+      await p.getByTestId(`chunks-select-${nn}`).click();
+      expect(await focusOf(p) === null && await fadedBadges(p) === 0, 'clicking the picked chunk again did not return to the full view');
+      await p.waitForTimeout(500); await shot(p, '투명-데스크톱-전체보기');
+
       // 6. 나누기: 부품 고르기 → 3D에서 부품을 눌러 고르기 → 새 덩어리로 (한 덩어리에서 부품을 다 고르면 막는다)
       await select(p, 1);
       await p.getByTestId('chunks-card-1').getByTestId('chunks-split').click();
@@ -336,6 +356,10 @@ export default {
         const bx = await m.locator('.lf-chk__badge[data-shown="1"]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
         let tight = 0; for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) if (Math.hypot(bx[i][0] - bx[j][0], bx[i][1] - bx[j][1]) < 19) tight++;
         expect(tight === 0, `${tight} phone number badges overlap`);
+        await m.getByTestId('chunks-select-2').click(); await settle(m); await m.waitForTimeout(500);
+        expect(!!(await screen(m).getAttribute('data-focus')) && await m.locator('[data-testid^="chunks-badge-"][data-faded]').count() >= 1, 'the phone did not focus the picked chunk');
+        await noSideways(m, 'chunks screen at 390px, chunk picked'); await shot(m, '투명-폰-덩어리고름');
+        await m.getByTestId('chunks-select-2').click(); expect(await screen(m).getAttribute('data-focus') === null, 'the phone did not return to the full view');
         await shot(m, 'chunks-phone-light-recommended'); await axe(m, 'light phone chunks screen', '[data-testid=chunks-screen]');
         await select(m, 2); await oneRow(m, 'phone');
         await m.getByTestId('chunks-card-2').getByTestId('chunks-angle').getByRole('radio', { name: 'Lock the current angle' }).click(); await settle(m);
