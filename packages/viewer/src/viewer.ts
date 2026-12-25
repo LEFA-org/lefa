@@ -486,8 +486,31 @@ export class ModelViewer {
   }
 
   // ── 고르기
+  /** 비치는(X-ray) 부품도 누르게 한다 — 기본은 꺼짐 (비친 부품은 눌리지 않고 그 뒤의 부품이 눌린다). 켜면 비친 부품과 보통 부품 중 눈에 가까운 쪽이 눌린다 */
+  ghostPick = false;
   /** 화면 좌표(요소 기준 px)에서 맞은 부품 */
   pick(x: number, y: number): Hit | null {
+    const solid = this.pickSolid(x, y);
+    if (!this.ghostPick || !this.ghost.size || !this.root || !this.parts) return solid;
+    const ray = this.rayAt(x, y);
+    const depthOf = (p: readonly number[]) => (p[0]! - ray.ray.origin.x) * ray.ray.direction.x + (p[1]! - ray.ray.origin.y) * ray.ray.direction.y + (p[2]! - ray.ray.origin.z) * ray.ray.direction.z;
+    const probe = new Mesh(); let best: { k: number; hit: Intersection; mesh: Mesh; world: Matrix4 } | null = null;
+    for (const k of this.ghost.keys()) {
+      for (const s of this.slots[k] ?? []) {
+        // 원래 메시의 그 자리는 비워져 있다 (X-ray는 쌍둥이가 그린다) — 쌍둥이와 같은 자리 (메시 월드 × 부품의 지금 자리)로 쏜다
+        const world = s.mesh instanceof InstancedMesh ? s.mesh.matrixWorld.clone().multiply(this.posed[k]!) : s.mesh.matrixWorld.clone();
+        const out: Intersection[] = []; probe.geometry = s.mesh.geometry; probe.material = s.mesh.material; probe.matrixWorld.copy(world);
+        probe.raycast(ray, out);
+        if (out[0] && (!best || out[0].distance < best.hit.distance)) best = { k, hit: out[0], mesh: s.mesh, world };
+      }
+    }
+    if (!best) return solid;
+    if (solid && depthOf(solid.world) <= depthOf(best.hit.point.toArray())) return solid;
+    const local = best.hit.point.clone().applyMatrix4(best.world.clone().invert());
+    const normal = best.hit.face ? best.hit.face.normal.clone().normalize().toArray() as Vec3 : null;
+    return { index: best.k, id: this.parts.instances[best.k]!.id, localPoint: round(local.toArray() as Vec3), localNormal: normal && round(normal), world: best.hit.point.toArray() as Vec3 };
+  }
+  private pickSolid(x: number, y: number): Hit | null {
     if (!this.root || !this.parts) return null;
     const ray = this.rayAt(x, y);
     let hit: Intersection | undefined; let index: number | undefined;
@@ -643,6 +666,12 @@ export class ModelViewer {
   private ghost = new Map<number, number>();
   private ghosts = new Map<Mesh, InstancedMesh[]>();
   private swapped = new Map<Mesh, Material>();
+  /**
+   * 비치는 부품을 그리는 법. 'xray'(기본): 겹친 부품이 모두 비쳐 겹겹이 쌓이고 가장자리에 외곽선. 'faint': 맨 앞 겹만 옅게 (깊이만 먼저 기록해 뒤 겹을 걸러낸다) · 외곽선 없음 —
+   * 안쪽의 불투명한 부품이 또렷이 보여야 할 때. 부품 상태(setInstanceStates)를 정하기 전에 바꾼다
+   */
+  ghostLook: 'xray' | 'faint' = 'xray';
+  private ghostDepth = new Map<Mesh, InstancedMesh[]>();
   private xrayLine: Silhouette = { twins: new Map(), mat: null, mask: null, color: XRAY_EDGE, stencil: XRAY_STENCIL };
   /**
    * 부품마다 옮김 · 회전 · 숨김 · X-ray (null이면 모두 원래대로). highlight (ML-016): 고른 부품에 외곽선 + 살짝 밝게, 나머지는 흐리게 (dimOthers × amount).
@@ -697,6 +726,7 @@ export class ModelViewer {
   private drawXray() {
     const by = ghostGroups(this.ghost, (k) => this.slots[k] ?? []);
     for (const [mesh, pool] of this.ghosts) { const n = by.get(mesh)?.length ?? 0; pool.forEach((t, i) => { if (i >= n) t.visible = false; }); }
+    for (const pool of this.ghostDepth.values()) for (const d of pool) d.visible = false;
     const c = new Color();
     const flat = new Map<Mesh, number>();
     for (const [mesh, groups] of by) {
@@ -715,6 +745,19 @@ export class ModelViewer {
         (g.material as Material).opacity = alpha;
         list.forEach(({ k, slot }, j) => { g.setMatrixAt(j, this.posed[k]!); setInstanceColor(g, j, mesh.instanceColor ? instanceColorAt(mesh, slot, c) : c.set(0xffffff)); });
         g.count = list.length; g.instanceMatrix.needsUpdate = true; g.visible = true;
+        if (this.ghostLook === 'faint') {
+          // 깊이만 먼저 쓰는 쌍둥이 (색은 안 쓴다): 같은 형상 · 같은 자리 · 같은 셰이더라 깊이가 똑같다 → 색을 그릴 때 맨 앞 겹만 통과한다
+          const dp = this.ghostDepth.get(mesh) ?? []; this.ghostDepth.set(mesh, dp);
+          let d = dp[i];
+          if (!d) {
+            const dm = xrayMaterial(mesh.material as Material); dm.colorWrite = false; dm.depthWrite = true;
+            d = new InstancedMesh(mesh.geometry, dm, mesh.instanceMatrix.count);
+            d.instanceMatrix = g.instanceMatrix; d.instanceColor = g.instanceColor;
+            d.frustumCulled = false; d.raycast = () => undefined; d.renderOrder = 2;
+            mesh.add(d); dp[i] = d;
+          }
+          d.count = list.length; d.visible = true;
+        }
       });
     }
     for (const [mesh, orig] of [...this.swapped]) if (!flat.has(mesh)) { (mesh.material as Material).dispose(); mesh.material = orig; this.swapped.delete(mesh); }
@@ -722,7 +765,7 @@ export class ModelViewer {
       if (!this.swapped.has(mesh)) { this.swapped.set(mesh, mesh.material as Material); mesh.material = xrayMaterial(mesh.material as Material); }
       (mesh.material as Material).opacity = alpha;
     }
-    this.drawSilhouette(this.xrayLine, new Map([...this.ghost.keys()].map((k) => [k, 1])));
+    this.drawSilhouette(this.xrayLine, this.ghostLook === 'faint' ? new Map() : new Map([...this.ghost.keys()].map((k) => [k, 1])));
   }
   /** 강조한 부품의 외곽선. cinematic이면 외곽선 쌍둥이를 만들지 않고 (설정 hairline이 0보다 크면 가는 선만) 림 라이트를 얹는다 */
   private drawOutline() {

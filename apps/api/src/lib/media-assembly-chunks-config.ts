@@ -15,6 +15,10 @@ export const CHUNKS_UI_CONFIG = {
   tints: ['#2fb3be', '#f2a63a', '#e5533f', '#8b6df5', '#3f8cf6', '#4db468', '#e5619f', '#d6bf3a'] as readonly string[],
   /** 부품 고르기 · 팝업이 열린 동안 고른 덩어리 밖의 부품을 흐리게 하는 정도 (0 ~ 1) */
   dimOthers: 0.72,
+  /** 덩어리를 고르면 나머지 부품이 비치는 정도 (0 = 안 보임 · 1 = 그대로). 안쪽이 비쳐 보이되 고른 덩어리가 또렷하도록 낮게 */
+  ghostOpacity: 0.12,
+  /** 덩어리를 고르면 나머지 번호표의 불투명도 */
+  ghostBadgeOpacity: 0.35,
   /** 고정 각도의 방위 · 높이를 적는 자릿수 (소수 첫째 자리) */
   angleDecimals: 1,
   /** 번호표 지름 (px) · 서로 이만큼은 떨어지게 밀어낸다 (겹치면 모델이 가려진다). 고른 덩어리 것은 한 칸 크다 */
@@ -111,4 +115,11 @@ export function foldIntoLast(saved: AssemblyGroup[] | null, now: AssemblyGroup[]
   if (extra.length) { const last = kept.length - 1; kept[last] = { ...kept[last]!, parts: [...kept[last]!.parts, ...extra] }; }
   const rest = kept.filter((g) => g.parts.length);
   return rest.length ? rest : saved;
+}
+
+/** 고른 덩어리(keep) 밖의 부품 → 비치는 상태 (뷰어 setInstanceStates). 제자리 · 보임 · opacity만 — 부품은 움직이지 않는다 */
+export function ghostStates(allIds: readonly string[], keep: readonly string[], opacity: number = CHUNKS_UI_CONFIG.ghostOpacity): Record<string, { offset: [number, number, number]; rotation: [number, number, number, number]; visible: true; opacity: number }> {
+  const kept = new Set(keep); const out: Record<string, { offset: [number, number, number]; rotation: [number, number, number, number]; visible: true; opacity: number }> = {};
+  for (const id of allIds) if (!kept.has(id)) out[id] = { offset: [0, 0, 0], rotation: [0, 0, 0, 1], visible: true, opacity };
+  return out;
 }
