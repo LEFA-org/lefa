@@ -1,7 +1,9 @@
 // 영상 길이 Auto · Target · Manual (DB 없이): 한도 한 곳 · 새 프로젝트 길이 선택 없음 · snapshot.length 검증 · 목표 길이 맞춤(setLength) · 칩 적용 · 내보내기 안내
 import { describe, expect, it } from 'vitest';
 import { EXPORT_LIMITS, fillCopy, runExportChecks, type CheckItem, type ExportCapability, type ExportCheckInput } from '../src/lib/media-export';
-import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
+import { ASM_SLUG } from '../src/lib/media-assembly-config';
+import { LENGTH_CONFIG, LENGTH_CUSTOM_MAX_SECONDS, MAX_TOTAL_SECONDS_ANY, lengthCustomMaxSecondsFor, maxTotalSecondsFor } from '../src/lib/media-length-config';
+import { exportMaxSecondsFor } from '../src/lib/media-export';
 import { STILL_SECONDS, cleanCreate, startLengthS } from '../src/lib/media-project-config';
 import { initialSnapshot } from '../src/lib/media-project-save';
 import { addQuickScene, duplicateQuickScene, removeQuickScene, setQuickSceneLength, lengthSeconds, setLength } from '../src/lib/media-quick';
@@ -16,25 +18,50 @@ const sum = (s: ProjectSnapshot) => s.scenes.reduce((n, x) => n + x.durationFram
 const base = { source: 'work', workId: MODEL, aspect: '9:16', title: 'Reel' };
 
 describe('length limit lives in one place', () => {
-  it('scene limit, export limit and the ending-card body limit all come from LENGTH_CONFIG (600 s, TBD)', () => {
-    expect(LENGTH_CONFIG.maxTotalSeconds).toBe(600); // 2026-12-25: 180 → 360 (주인 결정 — 면마다 하나씩 조립하는 큰 모델이 눌리지 않게) → 600 (조립 속도를 느리게 했을 때 길이에 걸리지 않게)
+  it('scene limit, export limit and the ending-card body limit all come from LENGTH_CONFIG (180 s, TBD)', () => {
+    expect(LENGTH_CONFIG.maxTotalSeconds).toBe(180);
     expect(SCENE_LIMITS.maxTotalSeconds).toBe(LENGTH_CONFIG.maxTotalSeconds);
     expect(EXPORT_LIMITS.maxSeconds).toBe(LENGTH_CONFIG.maxTotalSeconds);
     expect(outroMaxBodySeconds(30)).toBe(LENGTH_CONFIG.maxTotalSeconds - LENGTH_CONFIG.outroSeconds);
-    expect(LENGTH_CUSTOM_MAX_SECONDS).toBe(597);
+    expect(LENGTH_CUSTOM_MAX_SECONDS).toBe(177);
     expect(LENGTH_CONFIG.customMinSeconds).toBe(SCENE_LIMITS.minTotalSeconds);
   });
   it('validation, clamp and export check use the same number', () => {
     const s = build('cinematic-reveal');
     const longer = (sec: number): ProjectSnapshot => { const last = sortedScenes(s.scenes).at(-1)!; return { ...s, durationFrames: Math.round(sec * s.fps), scenes: s.scenes.map((x) => (x.id === last.id ? { ...x, durationFrames: Math.round(sec * s.fps) - last.startFrame } : x)) }; };
     const tooLong = (x: ProjectSnapshot) => { const v = validateSnapshot(x); return !v.ok && v.issues.some((i) => i.code === 'total-too-long'); };
-    expect(tooLong(longer(600))).toBe(false);
-    expect(tooLong(longer(601))).toBe(true);
-    expect(setSceneDuration(longer(590), sortedScenes(s.scenes)[0]!.id, 40 * s.fps).ok).toBe(false); // 전체가 한도를 넘는 길이
-    expect(clampTargetSeconds(900)).toBe(597); expect(clampTargetSeconds(1)).toBe(3);
+    expect(tooLong(longer(180))).toBe(false);
+    expect(tooLong(longer(181))).toBe(true);
+    expect(setSceneDuration(longer(170), sortedScenes(s.scenes)[0]!.id, 40 * s.fps).ok).toBe(false); // 전체가 한도를 넘는 길이
+    expect(clampTargetSeconds(500)).toBe(177); expect(clampTargetSeconds(1)).toBe(3);
     const input = (sec: number): ExportCheckInput => ({ aspect: '9:16', durationFrames: sec * 30, fps: 30, requested: { format: 'mp4', quality: '1080p', fps: 30 }, assets: [], text: [], model: null, audio: { present: false, rightsConfirmed: false }, capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] } as ExportCapability });
-    expect(runExportChecks(input(600)).items.filter((x) => x.check === 'length')).toEqual([]);
-    expect(runExportChecks(input(601)).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
+    expect(runExportChecks(input(180)).items.filter((x) => x.check === 'length')).toEqual([]);
+    expect(runExportChecks(input(181)).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
+  });
+});
+
+describe('the assembly template has its own, longer body limit (600 s, TBD); every other template stays at 180', () => {
+  it('the limit follows the template slug everywhere it is read', () => {
+    expect(maxTotalSecondsFor(ASM_SLUG)).toBe(600); expect(maxTotalSecondsFor('hero-reveal')).toBe(180); expect(maxTotalSecondsFor(undefined)).toBe(180);
+    expect(lengthCustomMaxSecondsFor(ASM_SLUG)).toBe(597); expect(lengthCustomMaxSecondsFor('cinematic-reveal')).toBe(177);
+    expect(exportMaxSecondsFor(ASM_SLUG)).toBe(600); expect(exportMaxSecondsFor('hero-reveal')).toBe(180); expect(exportMaxSecondsFor(null)).toBe(180);
+    expect(MAX_TOTAL_SECONDS_ANY).toBe(600);
+    expect(clampTargetSeconds(900, ASM_SLUG)).toBe(597); expect(clampTargetSeconds(900)).toBe(177); expect(clampTargetSeconds(900, 'hero-reveal')).toBe(177);
+    expect(outroMaxBodySeconds(30, ASM_SLUG)).toBe(600 - LENGTH_CONFIG.outroSeconds); expect(outroMaxBodySeconds(30)).toBe(180 - LENGTH_CONFIG.outroSeconds);
+  });
+  it('validation: an assembly project may run to 600 s, another template is refused past 180 s', () => {
+    const s = build('cinematic-reveal');
+    const longer = (slug: string, sec: number): ProjectSnapshot => { const last = sortedScenes(s.scenes).at(-1)!; return { ...s, templateSlug: slug as MediaTemplateSlug, durationFrames: Math.round(sec * s.fps), scenes: s.scenes.map((x) => (x.id === last.id ? { ...x, durationFrames: Math.round(sec * s.fps) - last.startFrame } : x)) }; };
+    const tooLong = (x: ProjectSnapshot) => { const v = validateSnapshot(x); return !v.ok && v.issues.some((i) => i.code === 'total-too-long'); };
+    expect(tooLong(longer(ASM_SLUG, 600))).toBe(false); expect(tooLong(longer(ASM_SLUG, 601))).toBe(true);
+    expect(tooLong(longer('cinematic-reveal', 180))).toBe(false); expect(tooLong(longer('cinematic-reveal', 181))).toBe(true);
+    expect(tooLong(longer('cinematic-reveal', 600))).toBe(true);
+  });
+  it('export check: 600 s passes for assembly and fails for the others', () => {
+    const input = (sec: number, templateSlug?: string): ExportCheckInput => ({ aspect: '9:16', durationFrames: sec * 30, fps: 30, requested: { format: 'mp4', quality: '1080p', fps: 30 }, assets: [], text: [], model: null, audio: { present: false, rightsConfirmed: false }, capability: { mp4: { max: '1080p' }, webm: true, still: true, mobile: false, audio: { mp4: true, webm: true }, reasons: [] } as ExportCapability, templateSlug });
+    expect(runExportChecks(input(600, ASM_SLUG)).items.filter((x) => x.check === 'length')).toEqual([]);
+    expect(runExportChecks(input(601, ASM_SLUG)).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
+    expect(runExportChecks(input(181, 'hero-reveal')).items.find((x) => x.check === 'length')).toMatchObject({ state: 'error' });
   });
 });
 
@@ -69,10 +96,10 @@ describe('snapshot.length validation', () => {
   const check = (length: unknown) => validateSnapshot({ ...s, length } as ProjectSnapshot);
   it('accepts auto · target (seconds in range) · manual, fullBuild as a boolean; a snapshot without it is fine', () => {
     expect(validateSnapshot(s).ok).toBe(true);
-    for (const l of [{ mode: 'auto' }, { mode: 'auto', fullBuild: true }, { mode: 'manual' }, { mode: 'target', seconds: 60 }, { mode: 'target', seconds: 3 }, { mode: 'target', seconds: 600, fullBuild: false }]) expect(check(l).ok, JSON.stringify(l)).toBe(true);
+    for (const l of [{ mode: 'auto' }, { mode: 'auto', fullBuild: true }, { mode: 'manual' }, { mode: 'target', seconds: 60 }, { mode: 'target', seconds: 3 }, { mode: 'target', seconds: 180, fullBuild: false }]) expect(check(l).ok, JSON.stringify(l)).toBe(true);
   });
   it('refuses unknown modes, a target without seconds, seconds outside the limits or on other modes, and a non-boolean fullBuild', () => {
-    for (const l of [{ mode: 'fast' }, {}, { mode: 'target' }, { mode: 'target', seconds: 2 }, { mode: 'target', seconds: 601 }, { mode: 'target', seconds: '60' }, { mode: 'auto', seconds: 30 }, { mode: 'auto', fullBuild: 'yes' }, 'auto', 5]) expect(check(l).ok, JSON.stringify(l)).toBe(false);
+    for (const l of [{ mode: 'fast' }, {}, { mode: 'target' }, { mode: 'target', seconds: 2 }, { mode: 'target', seconds: 181 }, { mode: 'target', seconds: '60' }, { mode: 'auto', seconds: 30 }, { mode: 'auto', fullBuild: 'yes' }, 'auto', 5]) expect(check(l).ok, JSON.stringify(l)).toBe(false);
   });
 });
 
@@ -94,10 +121,10 @@ describe('target length for templates without their own formula (setLength)', ()
       expect(before.length).toBeUndefined(); expect(auto.length).toEqual({ mode: 'auto' });
     }
   });
-  it('600 s works and the ending card keeps its place at 597', () => {
-    const x = build('hero-reveal', { length: { mode: 'target', seconds: 600 } });
-    expect(secs(x)).toBe(600);
-    expect(build('hero-reveal', { length: { mode: 'target', seconds: 999 } }).length).toEqual({ mode: 'target', seconds: 600 });
+  it('180 s works and the ending card keeps its place at 177', () => {
+    const x = build('hero-reveal', { length: { mode: 'target', seconds: 180 } });
+    expect(secs(x)).toBe(180);
+    expect(build('hero-reveal', { length: { mode: 'target', seconds: 999 } }).length).toEqual({ mode: 'target', seconds: 180 });
   });
 });
 
@@ -167,7 +194,7 @@ describe('length chips on an open project', () => {
     const r = applyLengthChoice(blank, { mode: 'target', seconds: 75 });
     expect(r.ok && secs(r.snapshot)).toBe(75); expect(r.ok && r.snapshot.length).toEqual({ mode: 'target', seconds: 75 });
     const a = applyLengthChoice(blank, { mode: 'auto' }); expect(a.ok && a.snapshot.length).toEqual({ mode: 'auto' });
-    expect(setLength(s0(), 900).ok).toBe(false);
+    expect(setLength(s0(), 600).ok).toBe(false);
   });
   it('adding, duplicating or removing a scene by hand also turns the setting to manual', () => {
     const s = s0(); const first = sortedScenes(s.scenes)[0]!;

@@ -3,7 +3,7 @@
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
-import { LENGTH_CONFIG, LENGTH_MODES, type ProjectLength } from '../media-length-config';
+import { LENGTH_CONFIG, LENGTH_MODES, maxTotalSecondsFor, type ProjectLength } from '../media-length-config';
 import { LENS_CONFIG } from '../media-lens-config';
 import { LIGHT_KEY_CONFIG } from '../media-light-key-config';
 import { MOTION_CONFIG, MOTION_CURVES, type MotionCurve } from '../media-motion-config';
@@ -62,7 +62,8 @@ export const framesToSeconds = (f: number, fps: number) => f / fps;
 export const minSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.layoutMinSceneSeconds, fps);
 /** 검증 · 편집이 허용하는 장면의 최소 길이 (프레임) — SCENE_LIMITS.minSceneSeconds (0.5초) */
 export const editMinSceneFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.minSceneSeconds, fps);
-export const maxTotalFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTotalSeconds, fps);
+/** 영상 전체의 최대 길이 (프레임): 조립 템플릿만 더 길다 (maxTotalSecondsFor — 다른 템플릿은 SCENE_LIMITS.maxTotalSeconds) */
+export const maxTotalFrames = (fps: number, templateSlug?: string | null) => secondsToFrames(maxTotalSecondsFor(templateSlug), fps);
 export const maxTransitionFrames = (fps: number) => secondsToFrames(SCENE_LIMITS.maxTransitionSeconds, fps);
 /** '9:16' → 0.5625 (가로 / 세로) */
 export const aspectRatio = (a: MediaAspect) => { const [w, h] = a.split(':').map(Number) as [number, number]; return w / h; };
@@ -1026,7 +1027,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   if (x.length !== undefined && c.obj('length', x.length)) {
     const l = x.length;
     if (c.oneOf('length.mode', l.mode, LENGTH_MODES)) {
-      if (l.mode === 'target') { if (l.seconds === undefined) c.err('length.seconds', 'type', 'a target length needs seconds'); else c.num('length.seconds', l.seconds, { min: SCENE_LIMITS.minTotalSeconds, max: SCENE_LIMITS.maxTotalSeconds }); }
+      if (l.mode === 'target') { if (l.seconds === undefined) c.err('length.seconds', 'type', 'a target length needs seconds'); else c.num('length.seconds', l.seconds, { min: SCENE_LIMITS.minTotalSeconds, max: maxTotalSecondsFor(typeof x.templateSlug === 'string' ? x.templateSlug : null) }); }
       else if (l.seconds !== undefined) c.err('length.seconds', 'type', 'seconds is only for a target length');
     }
     if (l.fullBuild !== undefined) c.bool('length.fullBuild', l.fullBuild);
@@ -1104,7 +1105,7 @@ export function checkSnapshot(s: ProjectSnapshot): Issue[] {
     at = sc.startFrame + sc.durationFrames;
   });
   if (s.scenes.length && s.durationFrames !== at) err('durationFrames', 'duration-mismatch', `the project is ${at} frames long by its scenes`);
-  if (s.durationFrames > maxTotalFrames(s.fps)) err('durationFrames', 'total-too-long', `videos are at most ${SCENE_LIMITS.maxTotalSeconds} s`);
+  if (s.durationFrames > maxTotalFrames(s.fps, s.templateSlug)) err('durationFrames', 'total-too-long', `videos are at most ${maxTotalSecondsFor(s.templateSlug)} s`);
   if (s.durationFrames < secondsToFrames(SCENE_LIMITS.minTotalSeconds, s.fps)) err('durationFrames', 'total-too-short', `videos are at least ${SCENE_LIMITS.minTotalSeconds} s`);
   s.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`; id(`${p}.id`, t.id);

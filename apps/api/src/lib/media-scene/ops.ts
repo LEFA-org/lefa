@@ -84,7 +84,7 @@ function fitClips(s: ProjectSnapshot): OpResult {
 }
 function withScenes(s: ProjectSnapshot, scenes: Scene[]): OpResult {
   const next = layoutScenes({ ...s, scenes });
-  if (next.durationFrames > maxTotalFrames(s.fps)) return fail('too-long');
+  if (next.durationFrames > maxTotalFrames(s.fps, s.templateSlug)) return fail('too-long');
   return fitClips(next);
 }
 const findScene = (s: ProjectSnapshot, id: string) => s.scenes.find((x) => x.id === id);
@@ -151,7 +151,7 @@ export function setSceneDuration(s: ProjectSnapshot, sceneId: string, durationFr
   const sc = findScene(s, sceneId); if (!sc) return fail('not-found');
   const d = Math.round(durationFrames);
   if (d < editMinSceneFrames(s.fps)) return fail('too-short');
-  if (s.durationFrames - sc.durationFrames + d > maxTotalFrames(s.fps)) return fail('too-long');
+  if (s.durationFrames - sc.durationFrames + d > maxTotalFrames(s.fps, s.templateSlug)) return fail('too-long');
   const k = sc.durationFrames > 1 ? (d - 1) / (sc.durationFrames - 1) : 1;
   const f = (x: number) => Math.round(x * k);
   const next: Scene = {

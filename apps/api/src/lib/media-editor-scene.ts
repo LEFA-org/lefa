@@ -143,7 +143,7 @@ export function placeNewMedia(s: ProjectSnapshot, list: { id: string; kind: 'ima
       continue;
     }
     const dur = secondsToFrames(seconds, snap.fps);
-    if (snap.durationFrames + dur > maxTotalFrames(snap.fps)) continue;
+    if (snap.durationFrames + dur > maxTotalFrames(snap.fps, snap.templateSlug)) continue;
     const last = sortedScenes(snap.scenes).at(-1);
     const add = addScene(snap, { kind: 'media', durationFrames: dur, assetRefs: [], ...(last ? { after: last.id } : {}) });
     if (!add.ok || !add.sceneId) continue;

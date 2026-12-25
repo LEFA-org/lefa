@@ -1,5 +1,6 @@
 // 덩어리 붙이기 (설계 H9 · 조각 Z9): 큰 서브 조립을 옆에서 만든 뒤 통째로 붙인다. 끈 상태의 계획은 media-guided-golden.test.ts가 지킨다.
 import { describe, expect, it } from 'vitest';
+import { ASM_SLUG } from '../src/lib/media-assembly-config';
 import { GUIDED_CONFIG } from '../src/lib/media-assembly-guided-config';
 import { buildProjectFromTemplate, evaluate, modelStateAt, overlapsAtRest, remapFps, resolveTargets, setSceneDuration, validateSnapshot, worldBoxesOf, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { collectSeries, measureSeries } from '../src/lib/media-scene/assembly-metrics';
@@ -147,7 +148,7 @@ describe('guided lumps: review findings', () => {
   }, 120000);
 
   it('side build off: the scene still validates after the scene length or the frame rate changes, and every part stays placed', () => {
-    const snap = offSnapshot(); const d = assemblyScene(snap).durationFrames; const all = model.instances.length;
+    const snap: ProjectSnapshot = { ...offSnapshot(), templateSlug: ASM_SLUG as never }; const d = assemblyScene(snap).durationFrames; const all = model.instances.length;
     const placedIn = (x: ProjectSnapshot) => new Set(assemblyScene(x).animationTracks.filter((t) => t.kind === 'assemble').flatMap((t) => t.targetIds)).size;
     expect(assemblyScene(snap).animationTracks.some((t) => t.lump)).toBe(false); expect(placedIn(snap)).toBe(all);
     for (const k of [1.1, 0.75]) {

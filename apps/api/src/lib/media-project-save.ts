@@ -9,6 +9,7 @@ import { isUuid } from './analytics-events';
 import { recordMedia } from './media-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
+import { maxTotalSecondsFor } from './media-length-config';
 import { currentTemplate, startLengthS, templateOf } from './media-project-config';
 import { getProject, type ProjectDetail } from './media-projects';
 import {
@@ -76,8 +77,8 @@ function templateSnapshot({ project: p, modelAssetId, creator, model }: Snapshot
   const videos = p.assets.filter((a) => a.kind === 'video' && a.status === 'ready').map((a) => a.id);
   // 만들 때 함께 올린 음원이 있으면 첫 음원을 영상 전체에 깐다 (템플릿 음악과 같은 소리 크기 · 끝 페이드)
   const music = p.assets.find((a) => a.kind === 'audio' && a.status === 'ready')?.id ?? null;
-  const seconds = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
   const slug = sceneTemplateSlug(p.template);
+  const seconds = Math.min(maxTotalSecondsFor(slug), Math.max(SCENE_LIMITS.minTotalSeconds, p.durationS));
   // 길이를 고르지 않고 만든 프로젝트(마법사 · 길이 없는 요청)는 템플릿의 처음 길이 = Auto. 옛 클라이언트가 고른 10 · 30초는 옛 방식 그대로 length 없이 만든다
   const auto = p.durationS === startLengthS(p.template);
   if (slug) {

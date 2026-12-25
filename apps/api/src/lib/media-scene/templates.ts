@@ -32,7 +32,7 @@ import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import { setLength } from '../media-quick';
-import type { ProjectLength } from '../media-length-config';
+import { maxTotalSecondsFor, type ProjectLength } from '../media-length-config';
 import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
 import type { PhotoBuild } from './photo-templates';
 import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
@@ -981,8 +981,8 @@ function buildLoopFromOptions(t: MediaTemplate, o: TemplateBuildOptions): { snap
 }
 
 /** length 옵션 → 스냅샷의 length 필드 (target은 seconds가 있을 때만) */
-const lengthField = (l: NonNullable<TemplateBuildOptions['length']>): ProjectLength => {
-  const sec = l.mode === 'target' && l.seconds && Number.isFinite(l.seconds) ? Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(l.seconds))) : null;
+const lengthField = (l: NonNullable<TemplateBuildOptions['length']>, slug?: string | null): ProjectLength => {
+  const sec = l.mode === 'target' && l.seconds && Number.isFinite(l.seconds) ? Math.min(maxTotalSecondsFor(slug), Math.max(SCENE_LIMITS.minTotalSeconds, Math.round(l.seconds))) : null;
   return { mode: sec ? 'target' : 'auto', ...(sec ? { seconds: sec } : {}), ...(l.fullBuild ? { fullBuild: true } : {}) };
 };
 /** 목표 길이를 못 맞춘 채(장면이 너무 많아 3초로 줄일 수 없는 등) 목표 그대로 저장하면 칩이 거짓말을 한다 — 실제 길이(초)를 저장한다 (±1프레임 안이면 목표 그대로) */
@@ -996,7 +996,7 @@ export function fitToTarget(snapshot: ProjectSnapshot, seconds: number): Project
 
 /** 템플릿으로 편집할 수 있는 프로젝트를 만든다 (Quick Create · New project). notes는 대체 장면 · 빠진 것 안내 */
 export function buildProjectFromTemplate(slug: MediaTemplateSlug | PastTemplateSlug, o: TemplateBuildOptions): { snapshot: ProjectSnapshot; notes: TemplateNote[] } {
-  const len = o.length ? lengthField(o.length) : null;
+  const len = o.length ? lengthField(o.length, slug) : null;
   if (!len) return buildProjectCore(slug, o);
   const target = len.mode === 'target' ? len.seconds! : null;
   const built = buildProjectCore(slug, target !== null && o.durationS === undefined ? { ...o, durationS: target } : o);
@@ -1009,7 +1009,7 @@ function buildProjectCore(slug: MediaTemplateSlug | PastTemplateSlug, o: Templat
   if (isPhotoTemplate(slug)) return buildPhotoFromOptions(slug, t, o);
   if (slug === 'infinite-loop') return buildLoopFromOptions(t, o);
   const fps = o.fps ?? DEFAULT_FPS; const seed = o.seed ?? 42;
-  const totalS = Math.min(SCENE_LIMITS.maxTotalSeconds, Math.max(SCENE_LIMITS.minTotalSeconds, o.durationS ?? t.durationS));
+  const totalS = Math.min(maxTotalSecondsFor(slug), Math.max(SCENE_LIMITS.minTotalSeconds, o.durationS ?? t.durationS));
   const notes = new Set<TemplateNote>();
   const stills = o.photos ?? []; const videos = o.videos ?? [];
   // 장면이 되는 사진 · 영상 (사진이 먼저). 사진이 없으면 영상이 표지가 된다
@@ -1283,7 +1283,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   const prevDefaultS = sourceTemplate(existing.templateSlug ?? '')?.durationS;
   const followsTemplate = templateOwnLengthS(slug) !== null && existing.templateSlug !== slug && (Math.round(nowS) === WIZARD_DEFAULT_LENGTH_S || (prevDefaultS !== undefined && Math.round(nowS) === Math.round(prevDefaultS)) || engineLengthOf(existing));
   // 칩으로 고른 길이(o.length): target = 그 초, auto = 템플릿의 길이 (사람이 고친 글자 · 배경 · 카메라는 아래에서 그대로 남는다). 안 골랐으면 지금 길이 · 옛 프로젝트의 length는 따라간다
-  const asked = o.length ? lengthField(o.length) : null; const carriedLen: ProjectLength | undefined = asked ?? existing.length;
+  const asked = o.length ? lengthField(o.length, slug) : null; const carriedLen: ProjectLength | undefined = asked ?? existing.length;
   const lengthS = asked?.mode === 'target' ? asked.seconds! : asked ? templateOwnLengthS(slug) ?? WIZARD_DEFAULT_LENGTH_S : followsTemplate ? findTemplate(slug)!.durationS : nowS;
   const input: TemplateBuildOptions = {
     aspect: existing.aspect, fps: existing.fps, durationS: lengthS,

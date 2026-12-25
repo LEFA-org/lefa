@@ -6,7 +6,7 @@
 import { ASM_CONFIG as C, ASM_DEFAULT_STYLE, ASM_PACE, ASM_SLUG, asmSpeedFrom, type AsmStyle } from '../media-assembly-config';
 import { ATPL_CONFIG } from '../media-assembly-template-config';
 import { ENDING_CONFIG } from '../media-direction-config';
-import { LENGTH_CUSTOM_MAX_SECONDS } from '../media-length-config';
+import { lengthCustomMaxSecondsFor, maxTotalSecondsFor } from '../media-length-config';
 import { buildSequence, emptySequence, guidedNaturalFrames, guidedPaceFrames, orderParts, sanitizeGroups, type AssemblyGroup, type AssemblySequence, type SequenceKind } from './assembly-sequence';
 import { camOf, hookScene, revealScene, sweepOf, threeWay, TPL_SCENE_NAMES, type TemplateLength, type ThreeWay } from './assembly-template';
 import { spreadEngine } from './assembly-spread';
@@ -47,7 +47,7 @@ export const slowScaleOf = (speed: number): number => (speed < 1 ? 1 / speed : 1
 /** Auto의 조립 구간 (초): 자연 길이 ÷ 속도. 빠르게 해도 가장 짧은 길이 밑으로는 안 가고, 본편 한도를 넘겨 잘린 모델도 빠르게 하면 짧아진다 */
 const pacedSeconds = (nat: number, cap: number, speed: number): number => (speed === 1 ? Math.min(nat, cap) : speed > 1 ? Math.max(Math.min(nat, cap, C.pace.minAssemblySeconds), Math.min(nat, cap) / speed) : Math.min(nat / speed, cap));
 /** 본편 한도에서 Hook · Reveal을 뺀 조립 구간의 위쪽 (초) */
-export const assemblyCapSeconds = () => LENGTH_CUSTOM_MAX_SECONDS - C.seconds.hook - Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
+export const assemblyCapSeconds = () => lengthCustomMaxSecondsFor(ASM_SLUG) - C.seconds.hook - Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
 /** "설명서처럼"에서 부품이 서로 뚫지 않는 가장 짧은 조립 구간 (초) — 계획이 이미 아는 값(부품 수)으로만 낸다 */
 export const asmSafeSeconds = (model: ModelInfo): number => model.instances.length / C.pace.maxPartsPerSecond;
 /** 모델 객체마다 한 번만 (편집기가 그릴 때마다 읽는다) */
@@ -80,7 +80,7 @@ export function assemblyLengths(o: { fps: number; model: ModelInfo | null; lengt
   const floor = (share: number, seconds: number) => (target && asked ? Math.min(share, seconds / asked) : 0);
   // 느리게(1 미만)도 조립 = 자연 길이 ÷ 속도 (본편 한도까지). 그 안에서 간격과 비행이 함께 느려지고(SequenceInput.timeScale) 남는 시간은 간격이 가져간다
   const fit = target ? nat : pacedSeconds(nat, assemblyCapSeconds(), asmSpeedFrom(o.speed));
-  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: { hookShare: floor(C.targetFloor.hookShare, C.seconds.hook), revealShare: floor(C.targetFloor.revealShare, revealS) } }, naturalAssemblyS: fit, ...(o.length ? { length: o.length } : {}) });
+  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: { hookShare: floor(C.targetFloor.hookShare, C.seconds.hook), revealShare: floor(C.targetFloor.revealShare, revealS) } }, naturalAssemblyS: fit, maxSeconds: maxTotalSecondsFor(ASM_SLUG), ...(o.length ? { length: o.length } : {}) });
   return { ...w, naturalAssemblyS: nat };
 }
 

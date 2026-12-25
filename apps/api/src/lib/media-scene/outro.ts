@@ -3,7 +3,7 @@
 // 카드 = 본편 뒤에 붙는 빈 사진 장면 하나(배경만, 전환 fade) + 글자 · 로고 줄들. 옵션이 켜지면 본편 마지막 장면의 옛 엔딩 카드(작품명 · by · 주소 줄)는 빠지고
 // 이 카드가 그 자리를 대신한다 (옛 주소 줄은 카드의 링크 줄이 이어받는다 — 공개한 작품이 있을 때만). 숫자 · 문구는 모두 media-outro-config (TBD). 파생 id가 고정이라 이미 붙은 스냅샷에는 다시 붙이지 않는다 (Try again은 얼린 스냅샷 그대로)
 import { MEDIA_ASPECTS, MEDIA_CONFIG, type MediaAspect } from '../media-config';
-import { EXPORT_LIMITS } from '../media-export/config';
+import { exportMaxSecondsFor } from '../media-export/config';
 import { OUTRO_CONFIG, OUTRO_IDS } from '../media-outro-config';
 import { creditBand } from './credit';
 import { createClip, createScene, createTrack } from './ops';
@@ -36,17 +36,17 @@ export type OutroFit = { ok: true } | { ok: false; reason: 'too-long'; overSecon
 export const outroFrames = (fps: number) => secondsToFrames(C.seconds, fps);
 const fadeFrames = (fps: number) => Math.min(secondsToFrames(C.fadeSeconds, fps), outroFrames(fps) - 1);
 /** 영상 전체 길이의 위 한도 (프레임) — 장면 규칙(SCENE_LIMITS.maxTotalSeconds)과 내보내기 한도 중 짧은 쪽 */
-const maxFrames = (fps: number) => Math.min(maxTotalFrames(fps), secondsToFrames(EXPORT_LIMITS.maxSeconds, fps));
+const maxFrames = (fps: number, templateSlug?: string | null) => Math.min(maxTotalFrames(fps, templateSlug), secondsToFrames(exportMaxSecondsFor(templateSlug), fps));
 /** 엔딩을 붙일 수 있는 본편의 최대 길이 (초) — 영상 한도 − 카드 길이 */
-export const outroMaxBodySeconds = (fps: number) => (maxFrames(fps) - outroFrames(fps)) / fps;
+export const outroMaxBodySeconds = (fps: number, templateSlug?: string | null) => (maxFrames(fps, templateSlug) - outroFrames(fps)) / fps;
 
 /** 이 스냅샷에 카드가 이미 붙어 있다 */
 export const hasOutro = (s: Pick<ProjectSnapshot, 'scenes'>) => s.scenes.some((sc) => sc.id === OUTRO_IDS.scene);
 
 /** 카드를 붙일 수 있는지: 길이가 한도를 넘거나 장면이 가득이면 못 붙인다 (이미 붙어 있으면 붙일 수 있다 — 다시 붙이지 않을 뿐) */
-export function outroFit(s: Pick<ProjectSnapshot, 'scenes' | 'durationFrames' | 'fps'>): OutroFit {
+export function outroFit(s: Pick<ProjectSnapshot, 'scenes' | 'durationFrames' | 'fps'> & { templateSlug?: string | null }): OutroFit {
   if (hasOutro(s)) return { ok: true };
-  const over = s.durationFrames + outroFrames(s.fps) - maxFrames(s.fps);
+  const over = s.durationFrames + outroFrames(s.fps) - maxFrames(s.fps, s.templateSlug);
   if (over > 0) return { ok: false, reason: 'too-long', overSeconds: Math.ceil((over / s.fps) * 10) / 10 };
   if (s.scenes.length >= SCENE_LIMITS.maxScenes) return { ok: false, reason: 'too-many-scenes' };
   return { ok: true };

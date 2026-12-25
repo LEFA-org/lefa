@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { ASM_PACE } from '../src/lib/media-assembly-config';
 import { ASSEMBLY_GROUPS_CONFIG as GC } from '../src/lib/media-assembly-groups-config';
-import { LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
+import { ASM_SLUG } from '../src/lib/media-assembly-config';
+import { lengthCustomMaxSecondsFor } from '../src/lib/media-length-config';
 import { buildProjectFromTemplate, evaluate, sortedScenes, validateSnapshot, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { asmGroupsOf, asmSpeedOf, assemblyCapSeconds } from '../src/lib/media-scene/assembly';
 import { asmGroupsView, asmMinSpeed, asmPaceView, setAsmGroups, setAsmSpeed } from '../src/lib/media-scene/assembly-speed';
@@ -216,7 +217,7 @@ describe('overall speed: the slow end', () => {
     expect(asmPaceView(s0, m)).toMatchObject({ min: 0.5, slowLimited: true });
     const r = setAsmSpeed(s0, 0.5, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason);
     expect(Math.abs(asm(r.snapshot).durationFrames - asm(s0).durationFrames * 2)).toBeLessThanOrEqual(1); // 한도에 걸리지 않고 실제로 두 배
-    expect(r.snapshot.durationFrames).toBeLessThanOrEqual(LENGTH_CUSTOM_MAX_SECONDS * FPS + 4 * FPS);
+    expect(r.snapshot.durationFrames).toBeLessThanOrEqual(lengthCustomMaxSecondsFor(ASM_SLUG) * FPS + 4 * FPS);
     expect(asmMinSpeed(cube(), { fps: FPS, style: 'guided' })).toEqual({ min: ASM_PACE.min, limited: false });
   }, 60000);
 });

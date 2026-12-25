@@ -1,10 +1,10 @@
 // "조립" 템플릿의 스타일 "퍼져서 모이기"(exploded) 엔진 (2026-12-24 재설계 — 플래그 MEDIA_ASSEMBLY_V1 안): 모든 부품을 모델 옆 바닥에 펼쳐 두고 하나씩 집어 옆에서 조립한다.
 // 장면은 Hook(완성 모델의 한 컷) · 조립(시퀀스 모듈 spread) · Reveal 셋 — "설명서처럼"과 같은 틀이고 조립 구간만 다르다. 옛 Exploded Assembly 템플릿과 저장된 장면(start 'explode')은 그대로다.
 // 길이: Auto = 이 모델의 자연 길이(spreadNaturalFrames) ÷ 조립 속도 · Target = 사람이 정한 길이 · Manual(speedHold) = 장면 안에서 속도만. 순수 · 결정적. 숫자는 ../media-assembly-config · ../media-assembly-spread-config (TBD).
-import { ASM_CONFIG as C, ASM_PACE, asmSpeedFrom } from '../media-assembly-config';
+import { ASM_CONFIG as C, ASM_PACE, ASM_SLUG, asmSpeedFrom } from '../media-assembly-config';
 import { ATPL_CONFIG } from '../media-assembly-template-config';
 import { ENDING_CONFIG } from '../media-direction-config';
-import { LENGTH_CUSTOM_MAX_SECONDS } from '../media-length-config';
+import { lengthCustomMaxSecondsFor, maxTotalSecondsFor } from '../media-length-config';
 import { slowScaleOf, type AssemblyBuild, type AssemblyEngine, type AssemblyLengths } from './assembly';
 import { buildSequence, emptySequence, sanitizeGroups, spreadNaturalFrames, type AssemblyGroup } from './assembly-sequence';
 import { camOf, hookScene, revealScene, sweepOf, threeWay, TPL_SCENE_NAMES } from './assembly-template';
@@ -17,7 +17,7 @@ import { SPREAD_CONFIG } from '../media-assembly-spread-config';
 
 /** 조립 구간의 자연 길이 (초). 모델이 없으면 설정의 대체 길이 */
 export const naturalSpreadSeconds = (model: ModelInfo | null, fps: number = DEFAULT_FPS, o: { groups?: AssemblyGroup[] } = {}): number => (model?.instances.length ? spreadNaturalFrames({ model, fps, ...(o.groups?.length ? { settings: { groups: o.groups } } : {}) }) / fps : C.auto.noModelSeconds);
-const capSeconds = () => LENGTH_CUSTOM_MAX_SECONDS - C.seconds.hook - Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
+const capSeconds = () => lengthCustomMaxSecondsFor(ASM_SLUG) - C.seconds.hook - Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
 /** Auto의 조립 구간 (초): 자연 길이 ÷ 속도 — 본편 한도 안에서, 빠르게 해도 가장 짧은 길이 밑으로는 안 간다 ("설명서처럼"의 pacedSeconds와 같은 규칙) */
 const paced = (nat: number, cap: number, speed: number): number => (speed === 1 ? Math.min(nat, cap) : speed > 1 ? Math.max(Math.min(nat, cap, C.pace.minAssemblySeconds), Math.min(nat, cap) / speed) : Math.min(nat / speed, cap));
 
@@ -26,7 +26,7 @@ export function spreadLengths(o: Pick<AssemblyBuild, 'fps' | 'model' | 'length' 
   const nat = naturalSpreadSeconds(o.model, o.fps, groups); const target = o.length?.mode === 'target'; const asked = o.length?.seconds;
   const revealS = Math.max(C.seconds.reveal, ENDING_CONFIG.targetSeconds);
   const floor = (share: number, seconds: number) => (target && asked ? Math.min(share, seconds / asked) : 0);
-  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: { hookShare: floor(C.targetFloor.hookShare, C.seconds.hook), revealShare: floor(C.targetFloor.revealShare, revealS) } }, naturalAssemblyS: target ? nat : paced(nat, capSeconds(), asmSpeedFrom(o.speed)), ...(o.length ? { length: o.length } : {}) });
+  const w = threeWay({ fps: o.fps, cfg: { hookS: C.seconds.hook, revealS: C.seconds.reveal, targetFloor: { hookShare: floor(C.targetFloor.hookShare, C.seconds.hook), revealShare: floor(C.targetFloor.revealShare, revealS) } }, naturalAssemblyS: target ? nat : paced(nat, capSeconds(), asmSpeedFrom(o.speed)), maxSeconds: maxTotalSecondsFor(ASM_SLUG), ...(o.length ? { length: o.length } : {}) });
   return { ...w, naturalAssemblyS: nat };
 }
 

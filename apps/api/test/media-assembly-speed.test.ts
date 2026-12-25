@@ -4,7 +4,8 @@ import { CATALOGS } from '../../web/src/i18n';
 import { ASM_CONFIG, ASM_PACE, asmSpeedFrom } from '../src/lib/media-assembly-config';
 import { ASEQ_RANGES } from '../src/lib/media-assembly-sequence-config';
 import { buildProjectFromTemplate, sortedScenes, validateSnapshot, type ModelInfo, type ProjectSnapshot } from '../src/lib/media-scene';
-import { LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
+import { ASM_SLUG } from '../src/lib/media-assembly-config';
+import { lengthCustomMaxSecondsFor } from '../src/lib/media-length-config';
 import { asmMaxSpeed, asmSpeedOf } from '../src/lib/media-scene/assembly';
 import { asmPaceView, setAsmSpeed } from '../src/lib/media-scene/assembly-speed';
 import { buildSequence } from '../src/lib/media-scene/assembly-sequence';
@@ -74,7 +75,7 @@ describe('assembly speed: Auto changes the video length (assembly = natural ÷ s
   it('a long model stops at the video length limit when slowed down, and still gets shorter when sped up', () => {
     const m = ginger(); const s0 = build(m); const slow = set(s0, 0.5, m); const fast = set(s0, TOP, m);
     valid(slow); textsOnEnding(slow);
-    expect(slow.durationFrames).toBeLessThanOrEqual(LENGTH_CUSTOM_MAX_SECONDS * slow.fps);
+    expect(slow.durationFrames).toBeLessThanOrEqual(lengthCustomMaxSecondsFor(ASM_SLUG) * slow.fps);
     expect(Math.abs(asmScene(fast).durationFrames - asmScene(s0).durationFrames / TOP)).toBeLessThanOrEqual(1); expect(placed(fast)).toBe(placed(s0));
   });
   it('small models keep every part at the fastest speed and never go under the minimum assembly time', () => {

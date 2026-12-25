@@ -9,7 +9,7 @@ import { loadProjectSnapshot, tooLarge } from './media-project-save';
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
 import { db } from './db';
-import { EXPORT_FPS, EXPORT_LIMITS, EXPORT_QUALITIES, type ExportQuality } from './media-export/config';
+import { EXPORT_FPS, EXPORT_LIMITS, EXPORT_QUALITIES, exportMaxSecondsFor, type ExportQuality } from './media-export/config';
 import { cleanSettings, reserveJob, type ActiveJob, type MediaSettings } from './media-jobs';
 import type { MediaUsage } from './media-limits';
 import { dropJobOutputs } from './media-outputs';
@@ -134,7 +134,7 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   }
   const seconds = s.durationFrames / s.fps;
   const fps = i.kind === 'video' ? i.fps : s.fps;
-  if (i.kind === 'video' && (seconds > EXPORT_LIMITS.maxSeconds || seconds < EXPORT_LIMITS.minSeconds)) return { error: 'This video is too long or too short to export.', code: 'bad_input' };
+  if (i.kind === 'video' && (seconds > exportMaxSecondsFor(s.templateSlug) || seconds < EXPORT_LIMITS.minSeconds)) return { error: 'This video is too long or too short to export.', code: 'bad_input' };
   const frame = still ? STILL_FRAME : i.kind === 'image' && !carousel ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
   const slides = carousel ? carouselSlides(s).slides.length : 0;
   const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: carousel ? slides : Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: frozen ? frozen.projectRevision : src.revision, frame,

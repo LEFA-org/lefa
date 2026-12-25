@@ -5,7 +5,7 @@ import { CATALOGS } from '../../web/src/i18n';
 import { ASM_CARD_ORDER, ASM_CONFIG, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_SLUG, ASM_STYLES, ASM_STYLE_DESCS, ASM_STYLE_NAMES, asmStyleFrom, isAsmStyle } from '../src/lib/media-assembly-config';
 import { ENDING_CONFIG } from '../src/lib/media-direction-config';
 import { ASM_INVARIANTS } from '../src/lib/media-assembly-invariants-config';
-import { AUTO_FORMULA_TEMPLATES, LENGTH_CUSTOM_MAX_SECONDS } from '../src/lib/media-length-config';
+import { AUTO_FORMULA_TEMPLATES, lengthCustomMaxSecondsFor, maxTotalSecondsFor } from '../src/lib/media-length-config';
 import { ENGINE_TEMPLATES, isTemplateSlug } from '../src/lib/media-project-config';
 import { SCENE_LIMITS, buildProjectFromTemplate, evaluate, findPenetrationsInScene, findTemplate, listedTemplates, modelStateAt, resolveTemplateSlug, sortedScenes, templateUsable, validateSnapshot, type ModelInfo, type ProjectSnapshot, type Scene } from '../src/lib/media-scene';
 import { ASSEMBLY_STYLE_ENGINES, assemblyLengths, buildAssemblyScenes, hasAsmSection, hasNoSteps, naturalAssemblySeconds, sequenceEngine } from '../src/lib/media-scene/assembly';
@@ -116,7 +116,7 @@ describe.each(Object.entries(MODELS))('assembly (%s)', (_name, mk) => {
       for (const sec of [15, 30, 60]) { const s = build(ASM_SLUG, m, { ...o, length: { mode: 'target', seconds: sec } }); expect(Math.abs(s.durationFrames - sec * FPS), `${sec}s`).toBeLessThanOrEqual(1); expectValid(s); }
       const full = build(ASM_SLUG, m, { ...o, length: { mode: 'auto', fullBuild: true } });
       if (style === 'exploded') expect(full.durationFrames).toBeGreaterThanOrEqual(auto.durationFrames); // 설명서처럼은 아래 Full Build 검사가 개별 부품 수로 본다
-      expect(full.durationFrames).toBeLessThanOrEqual(SCENE_LIMITS.maxTotalSeconds * FPS); expectValid(full);
+      expect(full.durationFrames).toBeLessThanOrEqual(maxTotalSecondsFor(ASM_SLUG) * FPS); expectValid(full);
     });
   }
   it('guided: after the assembly scene every moving part is back in place, and (with part boxes) almost nothing touches another part on the way (same limit as the assembly invariants)', () => {
@@ -212,8 +212,8 @@ describe('assembly: length formula', () => {
         expect(hook.durationFrames, name).toBe(Math.round(ASM_CONFIG.seconds.hook * FPS));
         expect(reveal.durationFrames, name).toBe(Math.round(Math.max(ASM_CONFIG.seconds.reveal, ENDING_CONFIG.targetSeconds) * FPS));
         // 엔딩 카드가 붙는 본편 한도(LENGTH_CUSTOM_MAX_SECONDS)를 넘는 길이만 잘린다
-        if (s.durationFrames < LENGTH_CUSTOM_MAX_SECONDS * FPS) expect(Math.abs(asm.durationFrames - nat), `${name} fullBuild=${fullBuild}`).toBeLessThanOrEqual(1);
-        else { expect(asm.durationFrames, name).toBeLessThan(nat); expect(s.durationFrames, name).toBe(LENGTH_CUSTOM_MAX_SECONDS * FPS); }
+        if (s.durationFrames < lengthCustomMaxSecondsFor(ASM_SLUG) * FPS) expect(Math.abs(asm.durationFrames - nat), `${name} fullBuild=${fullBuild}`).toBeLessThanOrEqual(1);
+        else { expect(asm.durationFrames, name).toBeLessThan(nat); expect(s.durationFrames, name).toBe(lengthCustomMaxSecondsFor(ASM_SLUG) * FPS); }
       }
     }
   });
@@ -272,7 +272,7 @@ describe('assembly: Reveal and the ending card', () => {
   });
   it('the auto length of a very large model leaves room for the ending card', () => {
     const s = build(ASM_SLUG, big());
-    expect(s.durationFrames).toBeLessThanOrEqual(LENGTH_CUSTOM_MAX_SECONDS * FPS); expect(outroFit(s)).toEqual({ ok: true });
+    expect(s.durationFrames).toBeLessThanOrEqual(lengthCustomMaxSecondsFor(ASM_SLUG) * FPS); expect(outroFit(s)).toEqual({ ok: true });
   });
 });
 

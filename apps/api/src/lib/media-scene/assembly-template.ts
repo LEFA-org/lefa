@@ -19,10 +19,10 @@ export type ThreeWay = { totalFrames: number; hookFrames: number; assemblyFrames
  * 전체 길이를 Hook · 조립 · Reveal 세 구간으로 (프레임, 합 = totalFrames 정확히). auto = 자연 길이(naturalAssemblyS가 정한다) · target = 사람이 정한 초 ±0프레임 · fullBuild는 naturalAssemblyS가 이미 반영한다.
  * 목표가 자연 길이보다 짧으면 Hook · Reveal은 같은 비율로 줄고(targetFloor · 장면 최소 길이) 나머지가 조립이 가져간다
  */
-export function threeWay(o: { fps: number; cfg: SplitConfig; naturalAssemblyS: number; length?: TemplateLength }): ThreeWay {
+export function threeWay(o: { fps: number; cfg: SplitConfig; naturalAssemblyS: number; length?: TemplateLength; /** 영상 최대 길이 (초) — 조립 템플릿만 더 길다 (maxTotalSecondsFor). 없으면 SCENE_LIMITS.maxTotalSeconds */ maxSeconds?: number }): ThreeWay {
   const { fps, cfg } = o; const L = o.length; const nat = o.naturalAssemblyS;
   const hookS = cfg.hookS, revealS = Math.max(cfg.revealS, ENDING_CONFIG.targetSeconds);
-  const maxS = SCENE_LIMITS.maxTotalSeconds, minS = SCENE_LIMITS.minTotalSeconds;
+  const maxS = o.maxSeconds ?? SCENE_LIMITS.maxTotalSeconds, minS = SCENE_LIMITS.minTotalSeconds;
   const naturalTotal = hookS + nat + revealS;
   const target = L?.mode === 'target' && typeof L.seconds === 'number' && Number.isFinite(L.seconds);
   const totalS = clamp(target ? L!.seconds! : naturalTotal, minS, maxS);

@@ -18,7 +18,7 @@ import { loopSeamIn } from './loop';
 import { isLoopTemplate, skippedChecksOf } from './templates';
 import { setSceneDuration, trimClip, updateClip, updateScene, type OpResult } from './ops';
 import { reflowSnapshot, setAspectBox } from './reflow';
-import { SCENE_LIMITS, sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type TextStyle, type Track } from './schema';
+import { SCENE_LIMITS, maxTotalFrames, sortedScenes, type Bounds, type Box, type Clip, type MediaAspect, type ProjectSnapshot, type Scene, type TextStyle, type Track } from './schema';
 import { TEXT_STYLE_CONFIG } from '../media-text-style-config';
 import { defaultFormat, resolveText, safeZoneEdges, safeZoneRect, sizedWork, type SafeEdge, type TextFormatter } from './text';
 import { boxLines, clampToSafe, resizeTextBox } from './text-edit';
@@ -428,7 +428,7 @@ function endingItems(c: Ctx): QualityItem[] {
   const out: QualityItem[] = [];
   const min = Math.round(C.ending.minSeconds * c.s.fps);
   if (last.durationFrames < min) {
-    const room = c.s.durationFrames - last.durationFrames + min <= Math.round(SCENE_LIMITS.maxTotalSeconds * c.s.fps);
+    const room = c.s.durationFrames - last.durationFrames + min <= maxTotalFrames(c.s.fps, c.s.templateSlug);
     out.push({ id: `ending:length`, rule: 'ending', severity: 'advice', targetId: last.id, frame: last.startFrame,
       title: 'The ending is too short', detail: 'The last scene lasts {have} s. Give it at least {min} s so people have time to act.', params: { have: sec(last.durationFrames, c.s.fps), min: C.ending.minSeconds },
       ...(room ? { fix: { kind: 'lengthen_scene' as const, sceneId: last.id, durationFrames: min } } : {}) });
