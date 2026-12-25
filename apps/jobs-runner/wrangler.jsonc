@@ -1,0 +1,41 @@
+{
+  // 작업 워커 컨테이너를 소유하는 Worker. 운영 설정의 뼈대예요 — 계정 연결 · 이미지 푸시는 6단계 (docs/cloudflare-worker-container.md)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lefa-jobs-runner",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "containers": [
+    {
+      "class_name": "JobsContainer",
+      // scripts/worker-image-context.sh 가 모은 폴더 (lefa 일부 + litor 소스). 이미지는 linux/amd64 로만 올라가요
+      "image": "../../build-cf/worker-image/Dockerfile",
+      "image_build_context": "../../build-cf/worker-image",
+      // TBD(주인): 처음엔 4GiB 인스턴스(standard-1: 1/2 vCPU · 4GiB · 8GB 디스크). 변환 메모리를 재서 정해요
+      "instance_type": "standard-1",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "JOBS_CONTAINER", "class_name": "JobsContainer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobsContainer"] }],
+
+  // 메시지 = "일이 생겼다" 신호 (본문은 {jobId}). 일은 jobs 표에 있고, 메시지가 몇 개든 깨우기는 한 번이에요
+  "queues": {
+    "consumers": [{ "queue": "lefa-jobs", "max_batch_size": 100, "max_batch_timeout": 2, "max_retries": 5 }],
+    "producers": [{ "binding": "JOBS_QUEUE", "queue": "lefa-jobs" }]
+  },
+  // 5분마다: 청소 + 메일 + 놓친 작업 훑기(잠든 컨테이너도 깨움). 매분: 메일 + 훑기 — 이미 깨어 있을 때만 (잠든 걸 매분 깨우면 못 잔다)
+  "triggers": { "crons": ["* * * * *", "*/5 * * * *"] },
+
+  // 컨테이너로 그대로 넘어가는 환경 변수(문자열 vars · secrets 전부). 목록과 비밀 넣는 법은 docs/cloudflare-worker-container.md
+  "vars": {
+    "LEFA_ENV": "production",
+    "NODE_ENV": "production",
+    "STORAGE_DRIVER": "s3",
+    "S3_REGION": "auto"
+  },
+  "observability": { "enabled": true }
+}

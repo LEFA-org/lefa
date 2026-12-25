@@ -1,0 +1,20 @@
+{
+  "name": "@lefa/jobs-runner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "wrangler dev --config wrangler.jsonc",
+    "check": "wrangler deploy --dry-run --outdir dist --config wrangler.jsonc"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "0.3.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.1",
+    "wrangler": "^4.177.0"
+  }
+}
