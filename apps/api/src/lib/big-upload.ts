@@ -154,7 +154,9 @@ export async function releaseUploads(userId: string, ids: string[]): Promise<voi
 
 // ── 정리
 /** 끝나지 않은 업로드와 쓰이지 않은 파일을 치운다. staleMs보다 오래된 state.json의 폴더를 지우고(열려 있던 조각 올리기는 먼저 버린다), 로컬 디스크의 오래된 임시 조각 폴더도 치운다 */
-export async function sweepUploads(staleMs: number = BIG_UPLOAD.staleMs, now: number = Date.now()): Promise<{ removed: number }> {
+/** UPLOADS_STALE_MS (설정)가 있으면 그것을, 없으면 BIG_UPLOAD.staleMs. 시험 · 점검에서 짧게 줄여 치우는 일을 보려고 둔 것 */
+export const staleMsFromEnv = (): number => { const n = Number(process.env.UPLOADS_STALE_MS); return Number.isFinite(n) && n >= 1000 ? n : BIG_UPLOAD.staleMs; };
+export async function sweepUploads(staleMs: number = staleMsFromEnv(), now: number = Date.now()): Promise<{ removed: number }> {
   const store = await getStorage();
   let removed = 0;
   for (const o of await list('uploads/')) {
