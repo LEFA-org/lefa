@@ -19,9 +19,9 @@
 ## 깨우기와 잠들기
 - Queue 메시지(`{jobId}`)는 "일이 생겼다"는 신호예요. 소비자는 메시지가 몇 개든 컨테이너를 **한 번** 깨우고 바로 ack해요. 깨우지 못하면 10초 뒤 다시(최대 5번).
 - 컨테이너는 `claim`이 빌 때까지 처리하고, 재시도 대기 · 잠금 기한이 90초 안에 오는 작업이 있으면 기다렸다 이어서 해요. 더 먼 것은 Cron이 깨워요.
-- 재우기: 러너의 `sleepAfter`(기본 10분, `JOBS_RUNNER_SLEEP_AFTER`)가 지나면 `onActivityExpired`가 `/health`를 보고, **처리 중이면 그냥 둬요**(그래서 `sleepAfter`는 가장 긴 작업보다 길 필요가 없어요). 아니면 SIGTERM — 컨테이너는 도는 작업을 끝내고 나가요.
-- Cron `*/5`: 청소 + 메일 + 훑기, 잠든 컨테이너도 깨워요. Cron `* * * * *`: 메일 + 훑기, **이미 깨어 있을 때만**(잠든 걸 매분 깨우면 영영 못 자요). 그래서 놓친 깨우기는 잠든 동안 최대 5분 늦게 알아채요.
-- 죽거나 잠든 도중: `jobs.claim`이 `running`인 채 10분 넘게 갱신되지 않은 작업을 다시 가져가요(처리 중에는 1분마다 갱신). 즉 **죽은 컨테이너의 작업은 최대 10분 + Cron 간격 뒤에 다시 잡혀요**. 변환(`convertRevision`)은 `converting`에서 이어서 다시 돌아요.
+- 재우기: 러너의 `sleepAfter`(기본 2분, `JOBS_RUNNER_SLEEP_AFTER`)가 지나면 `onActivityExpired`가 `/health`를 보고, **처리 중이면 그냥 둬요**(그래서 `sleepAfter`는 가장 긴 작업보다 길 필요가 없어요). 아니면 SIGTERM — 컨테이너는 도는 작업을 끝내고 나가요.
+- Cron은 한 시간에 한 번(`17 * * * *`): 청소 + 메일 + 훑기. **더 자주 부르면 컨테이너가 못 자요** — 깨어 있는 컨테이너에 요청을 보낼 때마다 `sleepAfter`가 다시 시작해요. 새 작업은 Queue가 바로 깨우고, 알림 메일 · 놓친 깨우기 · 먼 재시도는 최대 1시간 늦어요(TBD).
+- 죽거나 잠든 도중: `jobs.claim`이 `running`인 채 10분 넘게 갱신되지 않은 작업을 다시 가져가요(처리 중에는 1분마다 갱신). 즉 **죽은 컨테이너의 작업은 최대 10분 + Cron 간격(최대 1시간) 뒤에 다시 잡혀요**. 변환(`convertRevision`)은 `converting`에서 이어서 다시 돌아요.
 
 ## 환경 변수
 러너 Worker의 문자열 vars · secrets가 **전부** 컨테이너 환경으로 넘어가요(`JOBS_RUNNER_*`만 빼고). `wrangler secret put <이름>` 또는 `wrangler.jsonc`의 `vars`.
@@ -59,7 +59,7 @@ cd apps/jobs-runner
 # .dev.vars (git에 안 올라가요): DATABASE_URL=…host.docker.internal… S3_*… JOBS_RUNNER_DEV_ROUTES=1 JOBS_RUNNER_SLEEP_AFTER=20s
 WRANGLER_DOCKER_HOST=unix://$HOME/.colima/default/docker.sock pnpm exec wrangler dev --port 8799
 curl -XPOST 'localhost:8799/__dev/enqueue?jobId=x'          # Queue → 소비자 → 컨테이너 깨우기
-curl 'localhost:8799/cdn-cgi/handler/scheduled?cron=*%2F5+*+*+*+*'   # Cron
+curl 'localhost:8799/cdn-cgi/handler/scheduled?cron=17+*+*+*+*'   # Cron
 curl localhost:8799/__dev/health
 ```
 `/__dev/*`는 `JOBS_RUNNER_DEV_ROUTES=1`일 때만 열려요(운영 설정에는 없어요). 시험이 끝나면 `colima stop`.

@@ -27,8 +27,8 @@
     "consumers": [{ "queue": "lefa-jobs", "max_batch_size": 100, "max_batch_timeout": 2, "max_retries": 5 }],
     "producers": [{ "binding": "JOBS_QUEUE", "queue": "lefa-jobs" }]
   },
-  // 5분마다: 청소 + 메일 + 놓친 작업 훑기(잠든 컨테이너도 깨움). 매분: 메일 + 훑기 — 이미 깨어 있을 때만 (잠든 걸 매분 깨우면 못 잔다)
-  "triggers": { "crons": ["* * * * *", "*/5 * * * *"] },
+  // 한 시간에 한 번: 청소 + 메일 + 놓친 작업 훑기. 더 자주 부르면 컨테이너가 못 자서 계속 과금돼요 (TBD)
+  "triggers": { "crons": ["17 * * * *"] },
 
   // 컨테이너로 그대로 넘어가는 환경 변수(문자열 vars · secrets 전부). 목록과 비밀 넣는 법은 docs/cloudflare-worker-container.md
   "vars": {

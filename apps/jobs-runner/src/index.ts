@@ -10,7 +10,7 @@ export interface Env {
   JOBS_QUEUE: Queue<{ jobId: string }>;
   /** 이 Worker 자신의 설정 (컨테이너로 보내지 않는다) */
   JOBS_RUNNER_DEV_ROUTES?: string;
-  /** 가만히 있을 때 컨테이너를 재우기까지 (기본 10m). 처리 중이면 이 시간이 지나도 재우지 않는다 */
+  /** 가만히 있을 때 컨테이너를 재우기까지 (기본 2m). 처리 중이면 이 시간이 지나도 재우지 않는다 */
   JOBS_RUNNER_SLEEP_AFTER?: string;
   [name: string]: unknown;
 }
@@ -19,7 +19,7 @@ export class JobsContainer extends Container<Env> {
   defaultPort = 8080;
   requiredPorts = [8080];
   /** 요청이 없어도 이만큼은 살려 둔다. 처리 중에는 onActivityExpired가 /health로 확인해 더 살린다. TBD: 가장 긴 작업(변환 5분 제한 · 가져오기 · 내보내기)보다 길게 정하고 재 본다 */
-  sleepAfter = '10m'; // JOBS_RUNNER_SLEEP_AFTER로 바꾼다
+  sleepAfter = '2m'; // JOBS_RUNNER_SLEEP_AFTER로 바꾼다
   enableInternet = true;
   pingEndpoint = 'container/health';
 
@@ -40,9 +40,6 @@ export class JobsContainer extends Container<Env> {
     await this.stop();
   }
 
-  /** Cron이 "이미 깨어 있을 때만" 보내려고 묻는다 (DO RPC) */
-  async isUp(): Promise<boolean> { return !!this.ctx.container?.running; }
-
   override onStop(): void { console.log('jobs container stopped'); }
   override onError(error: unknown): void { console.error('jobs container error', error); }
 }
@@ -56,14 +53,14 @@ const wakeWith = (env: Env): Wake => async (path, body?: Tick) => {
 
 export default {
   async queue(batch: MessageBatch<{ jobId: string }>, env: Env): Promise<void> { await onQueue(batch, wakeWith(env)); },
-  async scheduled(controller: ScheduledController, env: Env): Promise<void> { await onScheduled(controller.cron, wakeWith(env), () => stub(env).isUp()); },
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> { await onScheduled(wakeWith(env)); },
   // 공개 주소는 없다 (workers_dev · routes 꺼 둠). 아래는 로컬 시험(wrangler dev)에서만 켜는 길: JOBS_RUNNER_DEV_ROUTES=1
   async fetch(request: Request, env: Env): Promise<Response> {
     if (env.JOBS_RUNNER_DEV_ROUTES !== '1') return new Response('Not found', { status: 404 });
     const url = new URL(request.url);
     if (url.pathname === '/__dev/enqueue' && request.method === 'POST') { await env.JOBS_QUEUE.send({ jobId: url.searchParams.get('jobId') ?? 'dev' }); return Response.json({ queued: true }); }
     if (url.pathname === '/__dev/health') return stub(env).fetch(new Request('http://container/health'));
-    if (url.pathname === '/__dev/tick' && request.method === 'POST') { return Response.json({ ticked: await onScheduled(url.searchParams.get('cron') ?? '* * * * *', wakeWith(env), () => stub(env).isUp()) }); }
+    if (url.pathname === '/__dev/tick' && request.method === 'POST') { await onScheduled(wakeWith(env)); return Response.json({ ticked: true }); }
     return new Response('Not found', { status: 404 });
   },
 };
