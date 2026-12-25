@@ -13,6 +13,7 @@ export type DirectionCarry = 'carry' | 'drop';
 export const DIRECTION_CARRY: Record<keyof ProjectDirection, DirectionCarry> = {
   frontYawDeg: 'carry', style: 'carry', atmosphere: 'carry', motion: 'carry', sfx: 'carry', buildFirst: 'carry', visualBuild: 'carry',
   shots: 'drop', poi: 'drop', builtWhileConverting: 'drop', tourLayout: 'drop', story: 'drop',
+  asmKeep: 'drop', // 조립을 떠날 때 asmKeepOf가 새로 정한다 (assembly applyAsmKeep) — 그대로 이어 붙이지 않는다
 };
 export const DIRECTION_KEYS = Object.keys(DIRECTION_CARRY) as (keyof ProjectDirection)[];
 const carries = (k: keyof ProjectDirection) => DIRECTION_CARRY[k] === 'carry';

@@ -338,3 +338,32 @@ describe('cost', () => {
     expect(ms, `planning took ${Math.round(ms)} ms`).toBeLessThan(4000);
   }, 60000);
 });
+
+/** direction(asmKeep 포함)에 검증 문제가 없다 — 장면의 다른 문제(예: 부품 reach 범위)는 이 시험이 보는 것이 아니다 */
+const directionValid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); expect(v.ok ? [] : v.issues.filter((i) => i.path.startsWith('direction'))).toEqual([]); };
+describe('chunks and speed survive leaving Assembly (direction.asmKeep)', () => {
+  it('Assembly → Model tour → Assembly gives back the saved chunks and speed, without asking again', () => {
+    const m = ginger(); const base = build(m);
+    const chunked = setAsmGroups(base, mergeGroups(recommendGroups(m), ['g1', 'g2']), { model: m, hasBuildSteps: true });
+    expect(chunked.ok).toBe(true); if (!chunked.ok) return;
+    const saved = asmGroupsOf(chunked.snapshot)!; expect(saved.length).toBe(recommendGroups(m).length - 1);
+    const sped = setAsmSpeed(chunked.snapshot, 1.5, { model: m, hasBuildSteps: true }); const withSpeed = sped.ok ? sped.snapshot : chunked.snapshot;
+    const wantSpeed = asmSpeedOf(withSpeed);
+    // 모델 투어로: 장면에는 없고 direction.asmKeep이 기억한다
+    const tour = previewTemplateSwitchStyled(withSpeed, 'hero-reveal', { model: m, hasBuildSteps: true }).snapshot;
+    expect(tour.templateSlug).toBe('hero-reveal'); expect(asmGroupsOf(tour)).toBeNull(); directionValid(tour);
+    expect(tour.direction?.asmKeep?.groups).toEqual(saved);
+    // 투어 → 다른 템플릿 → 조립: 기억이 이어진다
+    const other = previewTemplateSwitchStyled(tour, 'cinematic', { model: m, hasBuildSteps: true }).snapshot; expect(other.direction?.asmKeep?.groups).toEqual(saved);
+    const back = previewTemplateSwitchStyled(other, ASM_SLUG, { model: m, hasBuildSteps: true }).snapshot; directionValid(back);
+    expect(back.templateSlug).toBe(ASM_SLUG); expect(asmGroupsOf(back)).toEqual(saved); expect(asmSpeedOf(back)).toBe(wantSpeed);
+    expect(back.direction?.asmKeep).toBeUndefined(); // 조립이 다시 가진다 (장면이 단 하나의 출처)
+  });
+  it('nothing chosen → nothing remembered, and resetting to the recommendation forgets it', () => {
+    const m = ginger(); const base = build(m);
+    const tour = previewTemplateSwitchStyled(base, 'hero-reveal', { model: m, hasBuildSteps: true }).snapshot; expect(tour.direction?.asmKeep).toBeUndefined();
+    const chunked = setAsmGroups(base, mergeGroups(recommendGroups(m), ['g1', 'g2']), { model: m, hasBuildSteps: true }); if (!chunked.ok) throw new Error('chunks');
+    const reset = setAsmGroups(chunked.snapshot, null, { model: m, hasBuildSteps: true }); if (!reset.ok) throw new Error('reset');
+    expect(previewTemplateSwitchStyled(reset.snapshot, 'hero-reveal', { model: m, hasBuildSteps: true }).snapshot.direction?.asmKeep).toBeUndefined();
+  });
+});

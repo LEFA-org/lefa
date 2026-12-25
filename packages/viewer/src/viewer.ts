@@ -488,8 +488,14 @@ export class ModelViewer {
   // ── 고르기
   /** 비치는(X-ray) 부품도 누르게 한다 — 기본은 꺼짐 (비친 부품은 눌리지 않고 그 뒤의 부품이 눌린다). 켜면 비친 부품과 보통 부품 중 눈에 가까운 쪽이 눌린다 */
   ghostPick = false;
+  /**
+   * 고를 수 있는 부품을 이 id들로 좁힌다 (기본 null = 모든 부품). 켜면 pick은 그 부품들만 보고, 앞을 가린 다른 부품은 지나쳐서 그 뒤의 부품이 눌린다 (ghostPick보다 먼저 본다).
+   * 덩어리 나누기 화면에서 덩어리를 고르면 그 덩어리의 부품만 잡게 한다 — 다른 화면은 null이라 그대로다
+   */
+  pickOnly: ReadonlySet<string> | null = null;
   /** 화면 좌표(요소 기준 px)에서 맞은 부품 */
   pick(x: number, y: number): Hit | null {
+    if (this.pickOnly) return this.pickAmong(x, y, this.pickOnly);
     const solid = this.pickSolid(x, y);
     if (!this.ghostPick || !this.ghost.size || !this.root || !this.parts) return solid;
     const ray = this.rayAt(x, y);
@@ -509,6 +515,26 @@ export class ModelViewer {
     const local = best.hit.point.clone().applyMatrix4(best.world.clone().invert());
     const normal = best.hit.face ? best.hit.face.normal.clone().normalize().toArray() as Vec3 : null;
     return { index: best.k, id: this.parts.instances[best.k]!.id, localPoint: round(local.toArray() as Vec3), localNormal: normal && round(normal), world: best.hit.point.toArray() as Vec3 };
+  }
+  /** 정한 부품들만 레이캐스트해 가장 가까운 것 (그 밖의 부품은 앞을 가려도 지나친다) */
+  private pickAmong(x: number, y: number, ids: ReadonlySet<string>): Hit | null {
+    if (!this.root || !this.parts) return null;
+    const ray = this.rayAt(x, y); const probe = new Mesh();
+    let best: { k: number; hit: Intersection; world: Matrix4 } | null = null;
+    this.parts.instances.forEach((inst, k) => {
+      if (!ids.has(inst.id) || this.hidden[k]) return;
+      for (const s of this.slots[k] ?? []) {
+        const world = this.instanceWorld(s.mesh, s.slot >= 0 ? s.slot : undefined);
+        const out: Intersection[] = []; probe.geometry = s.mesh.geometry; probe.material = s.mesh.material; probe.matrixWorld.copy(world);
+        probe.raycast(ray, out);
+        if (out[0] && (!best || out[0].distance < best.hit.distance)) best = { k, hit: out[0], world: world.clone() };
+      }
+    });
+    if (!best) return null;
+    const b = best as { k: number; hit: Intersection; world: Matrix4 };
+    const local = b.hit.point.clone().applyMatrix4(b.world.clone().invert());
+    const normal = b.hit.face ? b.hit.face.normal.clone().normalize().toArray() as Vec3 : null;
+    return { index: b.k, id: this.parts.instances[b.k]!.id, localPoint: round(local.toArray() as Vec3), localNormal: normal && round(normal), world: b.hit.point.toArray() as Vec3 };
   }
   private pickSolid(x: number, y: number): Hit | null {
     if (!this.root || !this.parts) return null;

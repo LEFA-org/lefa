@@ -26,7 +26,7 @@ import { explodedAssemblyScenes } from './exploded-assembly';
 import { DYA_CONFIG, DYA_SLUG } from '../media-dynamic-assembly-config';
 import { dynamicAssemblyScenes } from './dynamic-assembly';
 import { ASM_CONFIG, ASM_SLUG, ASM_STYLES, ASM_STYLE_NAMES, asmStyleFrom, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_CARD_ORDER } from '../media-assembly-config';
-import { asmGroupsOf, asmSpeedOf, buildAssemblyScenes } from './assembly';
+import { asmGroupsOf, asmKeepOf, asmSpeedOf, buildAssemblyScenes } from './assembly';
 import type { AssemblyGroup } from './assembly-sequence';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
@@ -1308,10 +1308,11 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
   // 조립 템플릿의 조립 속도는 장면에 남아 있다 (SequenceSettings.speed) — 다시 만들 때(스타일 · 길이 칩) 이어 가고, 이번에 넘긴 값이 먼저.
   // 새로 고른 길이가 Manual일 때만 장면 안에 건다 (Manual에서 Auto · 목표 칩을 고르면 속도는 장면 길이에 한 번만 걸린다)
   const wasSpeed = asmSpeedOf(existing);
-  if (slug === ASM_SLUG) { if (input.asmSpeed === undefined && wasSpeed !== 1) input.asmSpeed = wasSpeed; if (carriedLen?.mode === 'manual') input.asmSpeedHold = true; }
+  const keep = existing.templateSlug === ASM_SLUG ? undefined : asmKeepOf(existing); // 모델 투어 등에 있는 동안 기억해 둔 덩어리 · 속도 (direction.asmKeep) — 조립으로 돌아오면 그대로 적용
+  if (slug === ASM_SLUG) { if (input.asmSpeed === undefined && wasSpeed !== 1) input.asmSpeed = wasSpeed; else if (input.asmSpeed === undefined && keep?.speed) input.asmSpeed = keep.speed; if (carriedLen?.mode === 'manual') input.asmSpeedHold = true; }
   // 사용자 덩어리도 장면에 남아 있다 (SequenceSettings.groups) — 다시 만들 때 이어 가고, 이번에 넘긴 값(null = 지우기)이 먼저
   const wasGroups = asmGroupsOf(existing);
-  if (slug === ASM_SLUG && input.asmGroups === undefined && wasGroups) input.asmGroups = wasGroups;
+  if (slug === ASM_SLUG && input.asmGroups === undefined && (wasGroups ?? keep?.groups)) input.asmGroups = (wasGroups ?? keep?.groups)!;
   if (slug !== ASM_SLUG || !input.asmGroups?.length) delete input.asmGroups;
   // 조립 템플릿은 길이를 모델이 정한다. 사람이 장면 길이를 손으로 맞춘(Manual) 프로젝트는 지금 길이를 잃지 않게 목표 길이로 넘긴다 (length가 없는 옛 프로젝트는 다른 템플릿과 같이 새 템플릿의 길이를 따른다)
   if (!input.length && ASSEMBLY_ENGINES.includes(slug) && existing.length?.mode === 'manual') input.length = { mode: 'target', seconds: Math.round(nowS) };

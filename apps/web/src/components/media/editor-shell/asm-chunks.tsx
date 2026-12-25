@@ -1,9 +1,9 @@
 // "조립 덩어리 나누기" 화면 (Media Lab · 조립 템플릿 — MEDIA_ASSEMBLY_V1, 시안 D39 A1 · A2 · AM1 · AM2): 모델을 덩어리별 색으로 보이고, 순서 · 각도 · 속도를 덩어리마다 정한다.
-//   - 3D 모델 작품으로 조립 영상을 처음 만들 때 (조립 템플릿을 고르면, 템플릿을 바꾸기 전에) 열린다 — "추천대로 만들기"는 아무것도 저장하지 않는다 (groups 없음 = 지금의 자동 순서).
+//   - 조립이 기본인 프로젝트를 처음 열 때 한 번만 저절로 열린다 (adopt — 모델 투어 등에서 조립으로 바꿀 때는 뜨지 않고, 저장해 둔 덩어리 · 속도가 그대로 적용된다). "추천대로 만들기"는 아무것도 저장하지 않는다 (groups 없음 = 지금의 자동 순서).
 //     고치면 "이대로 만들기"와 "추천으로 되돌리기"가 나온다. 조립 패널의 "덩어리 나누기" 단추로 다시 연다 (asm-section).
 //   - 편집은 엔진의 순수 함수 그대로 (assembly-sequence/groups: updateGroup · mergeGroups · splitGroup · moveParts · moveGroup · groupWarnings). 화면은 사본(draft)을 만지고, 단추를 누를 때 한 번만 적용한다 (되돌리기 한 단계).
 //   - 부품 하나를 누르면 다른 덩어리로 옮기는 팝업, "나누기"는 부품 고르기 상태(여러 개 누르기 → 새 덩어리로). 받침보다 먼저 놓이는 덩어리는 경고만 한다 (막지 않는다).
-//   - 덩어리 카드를 고르면 그 덩어리만 불투명하고 나머지는 옅게 비친다 (뷰어 ghostLook 'faint' — 맨 앞 겹만, 외곽선 없음; 정도는 CHUNKS_UI_CONFIG.ghostOpacity). 고른 카드를 다시 누르면 전체 보기. 비친 부품도 둘러보기에서는 눌린다 (뷰어 ghostPick).
+//   - 덩어리 카드를 고르면 그 덩어리만 불투명하고 나머지는 옅게 비친다 (뷰어 ghostLook 'faint' — 맨 앞 겹만, 외곽선 없음; 정도는 CHUNKS_UI_CONFIG.ghostOpacity). 고른 카드를 다시 누르면 전체 보기. 덩어리를 고른 동안에는 누르기가 고른 덩어리의 부품만 잡는다 (뷰어 pickOnly — 앞을 가린 비친 부품은 지나쳐서 안쪽 부품이 눌린다). 다른 덩어리의 부품을 옮겨 오려면 카드를 다시 눌러 전체 보기로 (또는 그 덩어리 카드를 골라) 누른다.
 //   - 각도: 자동 · 지금 각도로 고정 (이 화면에서 돌려 둔 방위 · 높이를 저장한다 — 안 보이는 부품이 있어도 카메라는 돌리지 않는다). 속도: 느리게 · 보통 · 빠르게.
 // 3D는 편집기 미리보기와 같은 뷰어(loadModel)이고 번호표는 뷰어의 핀(pins · onFrame)으로 부품에 붙는다. 미리보기와 내보내기는 같은 evaluate()를 쓰므로 이 화면은 장면을 그리지 않는다 (덩어리만 정한다).
 import { ArrowDown, ArrowLeft, ArrowUp, Blocks, Camera, Check, Gauge, Info, Layers, Lock, Maximize, Merge, MousePointerClick, RotateCcw, Split, TriangleAlert, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
@@ -34,7 +34,7 @@ export function AsmChunks() {
 
 type Popup = { partId: string; x: number; y: number };
 
-function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first' | 'reopen' | 'adopt'; model: ModelInfo; revisionId: string }) {
+function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'reopen' | 'adopt'; model: ModelInfo; revisionId: string }) {
   const { t, s, p, phone } = sh;
   const recommended = useMemo(() => recommendGroups(model), [model]);
   // 저장된 덩어리: 모델이 바뀐 뒤라면 사라진 부품은 빼고, 어느 덩어리에도 없는 새 부품은 마지막 덩어리에 넣어 보인다 (엔진이 영상을 만들 때와 같다)
@@ -79,7 +79,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
     return () => { gone = true; ac.abort(); if (v) { v.onFrame = null; v.pins = []; v.dispose(); } setViewer(null); };
   }, [revisionId]);
   // 덩어리마다 색 (고른 부품은 하얗게) · 덩어리를 고르면 나머지는 비치게 (안쪽이 보인다). 고르지 않았어도 부품 팝업 · 나누기 중이면 나머지는 어둡게
-  // 비친 부품은 부품 옮기기(둘러보기)에서는 눌린다 — 다른 덩어리 부품을 눌러야 하니까. 나누기에서는 눌리지 않고 그 뒤의 나눌 덩어리 부품이 눌린다
+  // 덩어리를 고른 동안 누르기는 고른 덩어리의 부품만 잡는다 (pickOnly) — 나누기에서도 같다
   useEffect(() => {
     if (!viewer) return;
     const tints = new Map<string, string>();
@@ -89,7 +89,9 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
     const dimmed = !ghosting && (popup || mode === 'split');
     viewer.ghostLook = 'faint'; // 비친 부품은 맨 앞 겹만 옅게 (겹겹이 쌓여 뿌옇지 않게) · 모델 전체를 두르는 외곽선 없이
     viewer.setInstanceStates(ghosting && sel ? ghostStates(model.instances.map((i) => i.id), sel.parts) : null, dimmed && sel ? { ids: sel.parts, dimOthers: C.dimOthers, amount: 1 } : null);
-    viewer.ghostPick = ghosting && mode === 'browse';
+    // 덩어리를 골랐으면 고른 덩어리의 부품만 잡는다 — 앞을 가린 (비친) 다른 덩어리 부품은 지나쳐서 안쪽 부품이 눌린다. 다른 덩어리의 부품은 카드를 다시 누르거나 그 덩어리 카드를 골라 전체 보기에서 잡는다
+    viewer.ghostPick = false;
+    viewer.pickOnly = ghosting && sel ? new Set(sel.parts) : null;
     viewer.select(popup?.partId ?? null);
   }, [viewer, groups, picks, popup, mode, sel, ghosting, model]);
   // 번호표: 덩어리의 대표 부품에 핀으로 붙여 3D에서 따라다닌다 (DOM을 직접 옮긴다 — 매 프레임 React를 다시 그리지 않는다)
