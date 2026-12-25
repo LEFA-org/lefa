@@ -137,13 +137,19 @@ export default {
     const m = await phone.newPage(); await m.goto(planUrl, { waitUntil: 'networkidle' }); await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
     expect(await overflowX(m) <= 1, `the plan scrolls sideways on a phone (${await overflowX(m)}px)`);
     expect(await m.locator('[data-testid=plan-table] thead').evaluate((el) => getComputedStyle(el).display === 'none'), 'the phone keeps the table header');
-    const pbar = m.getByTestId('plan-bar'); await pbar.waitFor();
+    // 아래 고정 바: 판매자 인지 3가지 비교(SELLER_PLANS, E2E 기본 켬)가 켜져 있으면 예전 단일 계획 바는 숨고 3가지 비교의 바(sp-bar)가 그 자리를 쓴다 (#315, 231이 따로 본다).
+    // 꺼져 있을 때(E2E_SELLER_PLANS=0)만 예전 바와 "확인할 N종 보기 → 내보내기" 흐름을 본다
+    const withSellers = await m.locator('.lf-pl[data-sellers]').count() === 1;
+    const pbar = m.getByTestId(withSellers ? 'sp-bar' : 'plan-bar'); await pbar.waitFor();
     const pb = await pbar.boundingBox(); expect(pb && Math.abs(pb.y + pb.height - 844) <= 1, `the bar is not at the bottom: ${JSON.stringify(pb)}`);
     expect(await pbar.evaluate((el) => getComputedStyle(el).position === 'fixed'), 'the phone bar is not fixed');
     expect(await pbar.locator('button').count() === 1, 'the phone bar has more than one action');
-    // 확인할 줄이 있으면 첫 동작은 "확인할 N종 보기", 누르면 그 줄로 가고 다음 동작은 내보내기
-    const review = m.getByTestId('plan-review');
-    if (await review.count()) { await review.tap(); await m.getByTestId('plan-export-bar').waitFor({ timeout: 5000 }); }
+    if (withSellers) expect(await m.getByTestId('plan-bar').isVisible() === false, 'the single-plan bar shows next to the 3-plan bar');
+    else {
+      // 확인할 줄이 있으면 첫 동작은 "확인할 N종 보기", 누르면 그 줄로 가고 다음 동작은 내보내기
+      const review = m.getByTestId('plan-review');
+      if (await review.count()) { await review.tap(); await m.getByTestId('plan-export-bar').waitFor({ timeout: 5000 }); }
+    }
     // "확인할 N종 보기"는 그 줄을 펼쳐 보여 준다. 아직 안 펼쳐졌으면 첫 줄을 누른다
     await m.getByTestId('plan-detail-nums').first().waitFor({ timeout: 2500 }).catch(() => m.getByTestId('plan-table').locator('.lf-pl__tog').first().tap()); // 펼치는 것은 잠시 뒤라 먼저 기다린 다음에만 누른다
     await m.getByTestId('plan-detail-nums').first().waitFor({ timeout: 8000 }).catch(async () => { throw new Error(`the opened line is not visible: ${JSON.stringify(await m.getByTestId('plan-detail-nums').evaluateAll((els) => els.map((e) => ({ d: getComputedStyle(e).display, r: e.getBoundingClientRect().toJSON(), tr: getComputedStyle(e.closest('tr')).display, td: getComputedStyle(e.closest('td')).display }))))}`); }); await settle(m);
