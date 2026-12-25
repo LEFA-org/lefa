@@ -1,0 +1,16 @@
+{
+  // LEFA 웹(SSR)을 Cloudflare Workers에서 도는 두 번째 실행 대상 (설계: LEFA-cloudflare-이전-설계.md 1단계).
+  // 쓰는 법: apps/web/README-cloudflare.md. Node 대상(pnpm dev · build · server.mjs)과는 따로 돈다
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lefa-web",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-12-17",
+  // process.env.API_ORIGIN · APP_URL(vars)을 코드가 그대로 읽는다 (api.server.ts · root.tsx)
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": {
+    // API(Hono) 주소. 로컬: --var API_ORIGIN:http://127.0.0.1:3120 또는 .dev.vars. 운영 값은 6단계에서 정한다
+    "API_ORIGIN": "http://127.0.0.1:3100"
+  }
+  // assets는 빌드(@cloudflare/vite-plugin)가 build-cf/client로 채운다. public/_headers 역할의 _headers도 빌드가 만든다
+}

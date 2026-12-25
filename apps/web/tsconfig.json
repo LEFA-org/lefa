@@ -8,6 +8,6 @@
     "rootDirs": [".", "./.react-router/types"],
     "paths": { "@/*": ["./src/*"], "@api/*": ["../api/src/*"] }
   },
-  "include": [".react-router/types/**/*", "src/**/*.ts", "src/**/*.tsx", "react-router.config.ts", "vite.config.ts"],
+  "include": [".react-router/types/**/*", "src/**/*.ts", "src/**/*.tsx", "react-router.config.ts", "vite.config.ts", "workers/**/*.ts"],
   "exclude": ["node_modules", "legacy"]
 }
