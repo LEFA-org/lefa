@@ -67,11 +67,13 @@ export default {
     const checkProject = async (aspect) => {
       const made = await create(aspect);
       const last = Number(await p.locator('.lf-mq-transport__scrub').getAttribute('max'));
-      for (const [label, f] of [['start', 15], ['middle', Math.round(last / 2)], ['end', last]]) {
+      for (const [label, f] of [['start', 15], ['middle', Math.round(last / 2)], ['build-end', Math.floor(last * 0.65)], ['end', last]]) {
         const { model, safe, texts, scene } = await frameAt(f);
         const fill = Math.max(model.w / safe.w, model.h / safe.h);
         const card = label === 'end' && texts.some((t) => t.text.startsWith('View on Lefa'));
-        expect(fill >= (card ? ENDING_FILL_MIN : FILL_MIN) && fill <= FILL_MAX, `${aspect} ${label} (${scene}): the model fills ${fill.toFixed(3)} of the safe area`);
+        // Build 장면의 카메라는 지금 조립되는 구역을 따라가므로(#299) 가운데 프레임은 모델 전체를 채우지 않는다. 전체가 보이는 마지막 와이드(build-end)에서 채움을 본다
+        const following = label === 'middle' && scene === 'Build';
+        if (!following) expect(fill >= (card ? ENDING_FILL_MIN : FILL_MIN) && fill <= FILL_MAX, `${aspect} ${label} (${scene}): the model fills ${fill.toFixed(3)} of the safe area`);
         expect(model.x >= 0 && model.y >= 0 && model.x + model.w <= 1 && model.y + model.h <= 1, `${aspect} ${label}: the model leaves the frame ${JSON.stringify(model)}`);
         for (const t of texts) {
           const k = overlap(model, t) / (t.w * t.h);
