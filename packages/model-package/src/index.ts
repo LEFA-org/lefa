@@ -1,15 +1,9 @@
 // LEFA Model Package v1 — Litor가 만들고 LEFA가 읽는 형식. 타입과 검증기.
-import Ajv2020 from 'ajv/dist/2020';
+// 검증기는 스키마(schema/*.json)에서 미리 컴파일한 코드(validators.generated.ts)다 — Workers(workerd)는 런타임 코드 생성(Ajv의 new Function)을 막는다.
+// 스키마를 바꾸면(`pnpm model-schema:sync`) 이 파일도 다시 만들어지고, 안 만들면 index.test.ts가 실패한다.
 import type { ErrorObject } from 'ajv';
-import analysis from '../schema/analysis.schema.json';
-import connections from '../schema/connections.schema.json';
-import manifest from '../schema/manifest.schema.json';
-import parts from '../schema/parts.schema.json';
-import poses from '../schema/poses.schema.json';
-import revision from '../schema/revision.schema.json';
-import rig from '../schema/rig.schema.json';
-import shots from '../schema/shots.schema.json';
 import type { AnalysisFile, ConnectionsFile, Manifest, PartsFile, PosesFile, RevisionFile, RigFile, ShotsFile } from './generated';
+import * as compiled from './validators.generated';
 
 export * from './generated';
 
@@ -26,10 +20,8 @@ export type PackageFiles = {
   analysis: AnalysisFile;
 };
 
-const schemas = { manifest, parts, connections, rig, poses, shots, revision, analysis } as const;
-// schemars가 붙이는 숫자 형식(uint16 등)은 범위 표시일 뿐 — 이름만 등록해 경고를 없앤다
-const ajv = new Ajv2020({ allErrors: true, strict: false, formats: Object.fromEntries(['uint', 'uint8', 'uint16', 'uint32', 'uint64', 'int', 'int32', 'int64', 'float', 'double'].map((f) => [f, true])) });
-const validators = Object.fromEntries(Object.entries(schemas).map(([k, s]) => [k, ajv.compile(s)])) as Record<keyof PackageFiles, ReturnType<typeof ajv.compile>>;
+type Validator = ((data: unknown) => boolean) & { errors?: ErrorObject[] | null };
+const validators = compiled as unknown as Record<keyof PackageFiles, Validator>;
 
 export class PackageFileError extends Error {
   constructor(readonly file: keyof PackageFiles, readonly errors: ErrorObject[]) {
