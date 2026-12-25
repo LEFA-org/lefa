@@ -12,6 +12,7 @@ export * from './ops';
 export * from './templates';
 export * from './history';
 export * from './motion-edit';
+export * from './camera-ends';
 export * from './submodel-directions';
 export * from './media-clip';
 export * from './lighting';

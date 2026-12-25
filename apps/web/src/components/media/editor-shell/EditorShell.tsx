@@ -34,6 +34,7 @@ import { ImageLayers } from './image-parts';
 import { ImageTextPanel } from './image-text-panel';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
 import { AsmChunks } from './asm-chunks';
+import { CameraEnds } from './camera-ends';
 import { MakeItSheet } from './makeit';
 import { MORE_SHEETS } from './makeit-v3';
 import { MovedNote } from './moved-note';
@@ -144,6 +145,7 @@ export function EditorShell({ d }: { d: ShellData }) {
               <main className="lf-ed5-center" aria-label={sh.t('Preview')}>
                 <ShellPreview sh={sh} />
                 {mode === 'template' && !sh.image && <SceneStrip sh={sh} />}
+                {mode === 'template' && !sh.image && <CameraEnds sh={sh} />}
               </main>
               {mode === 'template' ? (sh.selText ? <ImageTextPanel /> : <MakeItYours sh={sh} />) : <Inspector sh={sh} />}
               {/* 타임라인은 가운데 칸 아래에 보이지만 키보드 순서는 Inspector 뒤 (예전 편집기와 같은 순서) */}
@@ -363,6 +365,7 @@ function PhoneBody({ sh }: { sh: Shell }) {
       <main className={`lf-mq-phone lf-ed5-phone${cam ? ' lf-mcv-phone' : ''}`} style={cam ? { ['--cdock-preview-min' as string]: `${CAMERA_DOCK_CONFIG.phone.previewMinPx}px` } : undefined}>
         {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} save={<SaveBadge state={sh.ed.state} t={t} />} /> : null}
         <ShellPreview sh={sh} compact />
+        {!cam && !sh.image && <CameraEnds sh={sh} compact />}
         {cam && camBounds ? (
           <CameraDock s={sh.s} facts={sh.facts} bounds={camBounds} target={cam} tip={sh.camTip} apply={(op, key) => sh.edit(op, key)} phone
             onSide={(side) => sh.openCamera({ sceneId: cam.sceneId, side })} onDone={closeCamera} onFineTune={sh.cameraInFineTune} />
