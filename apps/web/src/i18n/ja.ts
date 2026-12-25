@@ -235,3 +235,4 @@ import { mediaChunks } from './ja/media-chunks'; Object.assign(ja, mediaChunks);
 import { mediaTplseq } from './ja/media-tplseq'; Object.assign(ja, mediaTplseq); // Media Lab Exploded Assembly · Dynamic Assembly (이름 · 구간 · 장면 이름) · 장면 속성 조립 방식 · 분해 거리
 import { studioPostPhotos } from './ja/studio-post-photos'; Object.assign(ja, studioPostPhotos); // 作品エディター 写真タブ: 記録・投稿に付いた写真
 import { mediaPostStart } from './ja/media-post-start'; Object.assign(ja, mediaPostStart); // Media Lab 書き出しパネルの投稿作成 (Write a post with it)
+import { mediaCameraEnds } from './ja/media-camera-ends'; Object.assign(ja, mediaCameraEnds); // Media Lab カメラの開始・終了地点 (シーン列の下)

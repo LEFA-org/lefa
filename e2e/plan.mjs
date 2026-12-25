@@ -200,3 +200,5 @@ ORDER.push('250-media-assembly'); Object.assign(NEEDS, { '250-media-assembly': [
 ORDER.push('252-media-assembly-chunks'); Object.assign(NEEDS, { '252-media-assembly-chunks': [] });
 // Media Lab 내보내기 패널 → 글쓰기: 완료 화면의 "Write a post with it" 단추 셋 · 먼저 보관 · 결과가 붙은 새 글 화면(이미지 · 영상) · 작품 없는 프로젝트 · 샘플 거절 · axe 라이트/다크 · 휴대폰 390px · 44px
 ORDER.push('240-media-to-post'); Object.assign(NEEDS, { '240-media-to-post': ['03-signup', '10-upload-publish'] });
+// Media Lab 카메라 시작 · 끝 지점 (E2E_ASM=1 — 조립 템플릿의 후크 · 등장): 장면 줄 아래 · 미리보기를 돌려 정하기 · 키프레임 둘 + 표시 저장 · 시작에서 끝까지 한쪽으로 · 새로 고침 유지 · Go there · Back to auto · 되돌리기 · axe · 휴대폰 390px · 44px
+ORDER.push('260-media-camera-ends'); Object.assign(NEEDS, { '260-media-camera-ends': [] });
