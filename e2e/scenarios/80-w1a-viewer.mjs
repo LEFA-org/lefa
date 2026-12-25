@@ -111,8 +111,13 @@ export default {
     expect((await p.getByTestId('preview-quality-state').innerText()) === 'Preview · full resolution', 'the quality label did not go back');
 
     // 6. 조립 머리표 (MLE03): Assembly 장면 안 — "Assemble · n% placed"
-    await scrub(150 + 120);
-    await p.waitForFunction(() => document.querySelector('[data-testid="preview-badge"]')?.getAttribute('data-kind') === 'assemble', null, { timeout: 5000 });
+    // Build 장면의 카메라는 조립을 따라가며 구역마다 키프레임을 둔다(#299). 재생 위치가 키프레임 위면 머리표는 키프레임이라, 270 근처에서 키프레임이 아닌 첫 프레임을 본다
+    let onAssemble = false;
+    for (const f of [150 + 120, 150 + 121, 150 + 122, 150 + 123]) {
+      await scrub(f);
+      if (await p.waitForFunction(() => document.querySelector('[data-testid="preview-badge"]')?.getAttribute('data-kind') === 'assemble', null, { timeout: 1500 }).then(() => true, () => false)) { onAssemble = true; break; }
+    }
+    expect(onAssemble, `no assembly badge near frame 270 (the badge reads "${await badge.innerText().catch(() => '')}")`);
     const placed = (await badge.innerText()).trim();
     const pct = Number(/^Assemble · (\d+)% placed$/.exec(placed)?.[1] ?? NaN);
     expect(pct > 0 && pct < 100, `the assembly badge reads "${placed}"`);
