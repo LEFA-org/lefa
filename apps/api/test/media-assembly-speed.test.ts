@@ -1,5 +1,5 @@
 // 조립 템플릿의 조립 속도 슬라이더 (설계 4.1 · Z7) — 순수 로직: 길이 방식(Auto · Target · Manual)마다의 뜻 · 저장 자리 · 다시 만들 때 이어 가기
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CATALOGS } from '../../web/src/i18n';
 import { ASM_CONFIG, ASM_PACE, asmSpeedFrom } from '../src/lib/media-assembly-config';
 import { ASEQ_RANGES } from '../src/lib/media-assembly-sequence-config';
@@ -33,6 +33,9 @@ const textsOnEnding = (s: ProjectSnapshot) => {
   expect(clips.length).toBeGreaterThan(0);
   for (const c of clips) { expect(c.startFrame, c.id).toBeGreaterThanOrEqual(last.startFrame); expect(c.startFrame + c.durationFrames, c.id).toBeLessThanOrEqual(s.durationFrames); }
 };
+
+// 조립 장면을 여러 번 만드는 파일이라 CI에서는 기본 5초를 넘어요 (로컬 1~5초).
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('assembly speed: range and storage', () => {
   it('the slider range is inside the sequence speed range and unknown values are 1×', () => {
