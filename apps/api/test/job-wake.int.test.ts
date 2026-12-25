@@ -62,10 +62,11 @@ describe.skipIf(!url)('job wake-up', () => {
   });
 
   it('data export goes through enqueue: one job row, one wake carrying that job id', async () => {
-    record(); const since = new Date(Date.now() - 1000);
+    record();
     const s = await exp.requestExport(me);
     expect(s.status).toBe('preparing');
-    const rows = await db.select().from(t.jobs).where(o.and(o.eq(t.jobs.kind, 'data_export'), o.gte(t.jobs.createdAt, since)));
+    // 다른 시험 파일도 같은 DB에 내보내기 작업을 넣는다 — 이 내보내기의 작업만 본다
+    const rows = await db.select().from(t.jobs).where(o.and(o.eq(t.jobs.kind, 'data_export'), o.sql`${t.jobs.payload}->>'exportId' = ${s.id}`));
     expect(rows).toHaveLength(1); expect(flat()).toEqual(rows.map((r) => r.id)); expect(rows[0]!.payload).toEqual({ exportId: s.id });
   });
 
