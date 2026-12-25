@@ -6,7 +6,32 @@
     "dev": "tsx watch --clear-screen=false src/server.ts",
     "start": "NODE_ENV=production tsx src/server.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "size:cloudflare": "wrangler deploy --dry-run --outdir dist/workers --config wrangler.check.jsonc",
+    "workers:report": "node scripts/workers-report.mjs",
+    "loaders:map": "node scripts/gen-loaders-map.mjs"
+  },
+  "imports": {
+    "#platform/links-fetch": {
+      "workerd": "./src/platform/links-fetch.workers.ts",
+      "default": "./src/platform/links-fetch.ts"
+    },
+    "#platform/mail-smtp": {
+      "workerd": "./src/platform/mail-smtp.workers.ts",
+      "default": "./src/platform/mail-smtp.ts"
+    },
+    "#platform/mail-log": {
+      "workerd": "./src/platform/mail-log.workers.ts",
+      "default": "./src/platform/mail-log.ts"
+    },
+    "#platform/og-image": {
+      "workerd": "./src/platform/og-image.workers.ts",
+      "default": "./src/lib/og-image.ts"
+    },
+    "#platform/yauzl": {
+      "workerd": "./src/platform/yauzl.workers.ts",
+      "default": "yauzl"
+    }
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -29,6 +54,7 @@
     "fflate": "^0.8.3",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
-    "vitest": "^4.1.1"
+    "vitest": "^4.1.1",
+    "wrangler": "^4.177.0"
   }
 }

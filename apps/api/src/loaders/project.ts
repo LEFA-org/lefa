@@ -24,7 +24,7 @@ import { guideBase, guideTab } from '@api/lib/guide/page';
 import { buildFor } from '@api/lib/queries/build';
 import { buildLogPhotoCount } from '@api/lib/media-buildlog';
 import { mediaV2On } from '@api/lib/media-v2';
-import { notFound, redirect } from '@api/request';
+import { notFound, redirect, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
 // Figma P02 순서: Overview · Gallery · Build Log · 3D Model · Parts · Instructions
@@ -38,12 +38,12 @@ export async function load({ params, sp }: LoadArgs) {
   const viewerId = viewer?.id ?? null;
   const p = await projectById(viewerId, params.id!);
   if (!p) notFound();
-  void recordView('project', p.id, p.owner.id, viewerId); // 통계 (04-10) — 기다리지 않는다
+  runInBackground(recordView('project', p.id, p.owner.id, viewerId)); // 통계 (04-10) — 기다리지 않는다 (Workers: 응답 뒤 waitUntil)
   const live = p.status === 'published'; // Analytics (S3): 공개한 작품을 연 방문자 (초안을 본 사람은 주인뿐이라 세지 않는다)
-  if (live) void recordPageView('work_view', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp);
+  if (live) runInBackground(recordPageView('work_view', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp));
   const sel = sp.v ? p.revisions.find((r) => String(r.number) === sp.v && r.status === 'ready') ?? p.current : p.current;
   const access = sel ? await revisionAccess(viewerId, sel.id) : null;
-  if (live && sel && sp.tab === 'parts') void recordPageView('parts_viewed', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp); // 부품 목록을 연 방문자 (하루 한 번) — Parts 탭은 볼 버전이 있으면 있다
+  if (live && sel && sp.tab === 'parts') runInBackground(recordPageView('parts_viewed', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp)); // 부품 목록을 연 방문자 (하루 한 번) — Parts 탭은 볼 버전이 있으면 있다
   const has3d = !!(sel && sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);
   const [parts, posts, guide, pinCount, size, sources] = await Promise.all([
     sel && access?.canParts ? bom(sel.id) : null,

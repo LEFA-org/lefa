@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import sharp, { type OverlayOptions } from 'sharp';
+import { sharedState } from './shared-state';
 
 export const OG_W = 1200, OG_H = 630;
 /** 그림이 바뀌면 올린다 — ETag · 캐시가 함께 바뀐다 */
@@ -170,18 +171,22 @@ export async function defaultCard(): Promise<Buffer> {
 // 기다리는 것이 너무 많으면(크롤러가 한꺼번에 몰리면) 그리지 않고 OgBusy — 부르는 쪽이 기본 카드로 답한다
 const MAX_CACHED = 64, MAX_WAITING = 8;
 const cache = new Map<string, Buffer>();
-let queue: Promise<unknown> = Promise.resolve(); let waiting = 0;
+// 줄(Promise 사슬)은 요청 사이에 나누지 않는다 — 이 파일은 Node 전용이지만(Workers에서는 컨테이너가 그린다) 같은 규칙으로 둔다 (lib/shared-state)
+const line = sharedState('og-queue', () => ({ queue: Promise.resolve() as Promise<unknown>, waiting: 0 }));
 
 export class OgBusy extends Error {}
+/** Workers 구현(platform/og-image.workers.ts)이 던진다 — 여기(Node)서는 그릴 수 있으므로 던지지 않는다. 두 구현의 내보내기를 같게 맞추려고 둔다 */
+export class OgUnavailable extends Error {}
 export const ogTag = (key: string) => `"og${VERSION}-${createHash('sha1').update(key).digest('base64url').slice(0, 20)}"`;
 
 export async function cachedCard(key: string, draw: () => Promise<Buffer>): Promise<Buffer> {
   const hit = cache.get(key);
   if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
-  if (waiting >= MAX_WAITING) throw new OgBusy();
-  waiting++;
-  const run = queue.then(draw, draw).finally(() => { waiting--; });
-  queue = run.catch(() => undefined);
+  const q = line();
+  if (q.waiting >= MAX_WAITING) throw new OgBusy();
+  q.waiting++;
+  const run = q.queue.then(draw, draw).finally(() => { q.waiting--; });
+  q.queue = run.catch(() => undefined);
   const out = await run;
   cache.set(key, out);
   if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value!);

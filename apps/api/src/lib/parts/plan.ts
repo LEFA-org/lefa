@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { enqueue } from '@lefa/pipeline';
+import { enqueue } from '@lefa/pipeline/enqueue';
 import type { Catalog } from '@lefa/pipeline/catalog';
 import { jobs, revisions, wantedLists, wantedPlans, type PlanSnapshotJson } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';

@@ -4,6 +4,7 @@
 import { sql } from 'drizzle-orm';
 import { ANALYTICS_EVENT_KINDS, ANALYTICS_TARGET_KINDS, analyticsEvents, type AnalyticsEventKind, type AnalyticsTargetKind } from '@lefa/db';
 import { headers } from '../request';
+import { clientIpOf } from './client-ip';
 import { attribution, cleanLabel, clientClass, countryOf, dayKey, hostOf, isBot, visitorHash, visitorWho } from './analytics-normalize';
 import { db } from './db';
 import { postPublic, projectReachable, suspended } from './visibility';
@@ -49,7 +50,7 @@ export type EventContext = { ua: string; ip: string | null; country: string | nu
 /** 요청 헤더에서 맥락을 읽는다 (요청 밖이면 비어 있다) */
 export async function eventContext(h?: Headers): Promise<EventContext> {
   const hh = h ?? await headers().catch(() => new Headers());
-  return { ua: hh.get('user-agent') ?? '', ip: hh.get('x-forwarded-for')?.split(',')[0]?.trim() || null, country: countryOf(hh.get('cf-ipcountry')) };
+  return { ua: hh.get('user-agent') ?? '', ip: clientIpOf(hh), country: countryOf(hh.get('cf-ipcountry')) };
 }
 
 const ownHosts = () => { try { const h = hostOf(process.env.APP_URL); return h ? [h] : []; } catch { return []; } };

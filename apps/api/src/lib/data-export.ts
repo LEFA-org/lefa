@@ -9,7 +9,8 @@ import { mkdir, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { Zip, ZipPassThrough, strToU8 } from 'fflate';
-import { MEDIA_LAB_EVENT_KINDS, PHOTO_EVENT_KINDS, dataExports, jobs, users } from '@lefa/db';
+import { MEDIA_LAB_EVENT_KINDS, PHOTO_EVENT_KINDS, dataExports, users } from '@lefa/db';
+import { enqueue } from '@lefa/pipeline/enqueue';
 import { db } from './db';
 import { sendMailSoft } from './outbox';
 import { remove, storagePath } from './storage';
@@ -33,8 +34,7 @@ export async function requestExport(userId: string): Promise<ExportState> {
   if (now && (now.status === 'preparing' || (now.status === 'ready' && now.readyAt && now.readyAt.getTime() > Date.now() - 86_400_000))) return now;
   const id = await db.transaction(async (tx) => {
     const [e] = await tx.insert(dataExports).values({ userId }).returning({ id: dataExports.id });
-    await tx.insert(jobs).values({ kind: 'data_export', payload: { exportId: e!.id } });
-    await tx.execute(sql`select pg_notify('lefa_jobs', ${e!.id})`);
+    await enqueue(tx, 'data_export', { exportId: e!.id }); // 작업 행을 넣고, 깨우기는 커밋 뒤에 (pipeline/enqueue)
     return e!.id;
   });
   return (await latestExport(userId)) ?? { id, status: 'preparing', bytes: null, readyAt: null, expiresAt: null, error: null };

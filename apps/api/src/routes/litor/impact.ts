@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
-import { pinImpact, type LocalInstance, type PinImpact } from '@lefa/pipeline';
+import { pinImpact, type LocalInstance, type PinImpact } from '@lefa/pipeline/revisions';
 import { db } from '@api/lib/db';
 import { authed, json, problem } from './auth';
 import { jsonBody, ownedProject } from './owned';

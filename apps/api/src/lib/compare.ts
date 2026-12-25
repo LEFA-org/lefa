@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { revisions } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';
-import { diffInstances, pinImpact } from '@lefa/pipeline';
+import { diffInstances, pinImpact } from '@lefa/pipeline/revisions';
 import { db } from './db';
 import { storagePath } from './storage';
 

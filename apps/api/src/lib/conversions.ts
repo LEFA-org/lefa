@@ -3,7 +3,8 @@
 // 워커는 변환을 시작할 때 · 진행을 올릴 때마다 상태를 보고, 취소됐으면 변환기를 멈추고 결과를 버린다 (pipeline convertRevision)
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { jobs, revisions } from '@lefa/db';
-import { CANCELLED_STEP, enqueue } from '@lefa/pipeline';
+import { enqueue } from '@lefa/pipeline/enqueue';
+import { CANCELLED_STEP } from '@lefa/pipeline/revisions';
 import { db } from './db';
 import { MAX_PENDING_CONVERSIONS } from './limits';
 import { exists } from './storage';

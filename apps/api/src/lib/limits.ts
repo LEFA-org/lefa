@@ -2,6 +2,7 @@
 import { lt, sql } from 'drizzle-orm';
 import { rateHits } from '@lefa/db';
 import { headers } from '../request';
+import { clientIpOf } from './client-ip';
 import { db } from './db';
 
 /**
@@ -36,7 +37,7 @@ export const sweepRateHits = () => db.delete(rateHits).where(lt(rateHits.at, new
 
 /** 요청한 사람의 IP — 웹 서버(프록시)가 붙인 x-forwarded-for의 첫 값. API는 웹 서버 뒤에만 둔다 */
 export async function requestIp(): Promise<string> {
-  try { return (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'; } catch { return 'local'; }
+  try { return clientIpOf(await headers()) || 'local'; } catch { return 'local'; }
 }
 
 /** 화면에 보일 말 */

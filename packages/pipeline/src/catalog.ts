@@ -5,9 +5,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { put } from './storage';
 
-export const CATALOG_KEY = 'catalog/ldraw.json';
-/** parts: 번호 → [이름, BrickLink 번호 | null, 옮겨 간 번호 | null] · colors: 코드 → [이름, #rgb] */
-export type Catalog = { builtAt: string; parts: Record<string, [string, string | null, string | null]>; colors: Record<string, [string, string]> };
+import { CATALOG_KEY, type Catalog } from './catalog-schema';
+export { CATALOG_KEY, type Catalog };
 
 export const ldrawDir = () => process.env.LDRAW_DIR ?? join(homedir(), 'ldraw');
 

@@ -2,7 +2,7 @@
   "name": "@lefa/pipeline",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./storage": "./src/storage.ts", "./catalog": "./src/catalog.ts" },
+  "exports": { ".": "./src/index.ts", "./storage": "./src/storage.ts", "./catalog": "./src/catalog.ts", "./catalog-schema": "./src/catalog-schema.ts", "./enqueue": "./src/enqueue.ts", "./revisions": "./src/revisions.ts" },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

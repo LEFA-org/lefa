@@ -1,19 +1,13 @@
 // Postgres 작업 큐 — SKIP LOCKED로 여러 워커가 겹치지 않게 하나씩 가져간다
 import { and, eq, sql } from 'drizzle-orm';
 import { jobs, type Db } from '@lefa/db';
+import type { JobKind, JobPayloads } from './enqueue';
 import { convertRevision } from './convert';
 
-// import_*는 워커가 apps/api의 가져오기 코드로 돌린다 (apps/worker/src/imports.ts)
-export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean; sync?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string }; import_ai: { jobId: string; step: 'classify' | 'organize'; ids?: string[] }; data_export: { exportId: string }; wanted_optimize: { planId: string }; wanted_optimize_sellers: { planId: string } };
-export type JobKind = keyof JobPayloads;
-const MAX_ATTEMPTS = 3;
 
-/** db 대신 트랜잭션을 넘기면 그 트랜잭션과 함께 들어간다 (알림은 커밋할 때 간다) */
-export async function enqueue<K extends JobKind>(db: Pick<Db, 'insert' | 'execute'>, kind: K, payload: JobPayloads[K]): Promise<string> {
-  const [j] = await db.insert(jobs).values({ kind, payload }).returning({ id: jobs.id });
-  await db.execute(sql`select pg_notify('lefa_jobs', ${j!.id})`);
-  return j!.id;
-}
+// enqueue · 깨우기(JobWaker)는 enqueue.ts — API가 child_process 없이 쓰도록 따로 두었고, 배럴(@lefa/pipeline)은 그대로 다시 내보낸다
+export * from './enqueue';
+const MAX_ATTEMPTS = 3;
 
 /** lease: 가져갈 때의 locked_at. 이 값이 그대로일 때만 작업을 끝낼 수 있다 (오래 걸려 다른 워커가 다시 가져갔으면 늦게 끝난 쪽은 무시된다) */
 export type Claimed = { id: string; kind: JobKind; payload: Record<string, unknown>; attempts: number; lease: string };
