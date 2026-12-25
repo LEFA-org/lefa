@@ -59,8 +59,9 @@ describe('뚫지 않기: 꽂힌 쌍과 꽂힘 순서', () => {
     expect(plugViolations(m, fileOrder)).toBeGreaterThan(0);
     const order = orderOf(m); const pos = new Map(order.map((i, k) => [i, k]));
     expect(plugViolations(m, order)).toBe(0);
-    expect(Math.max(...studs.map((s) => pos.get(s)!))).toBeLessThan(Math.min(...faces.map((f) => pos.get(f)!)));
-    const po = plugOrder(m)!; for (const f of faces) expect(po.before[f]!.filter((q) => studs.includes(q)).length).toBe(N);
+    // 겉 판마다 그 판에 꽂히는 옆 스터드 브릭(N개)이 모두 그 판보다 먼저다 (판 둘이 서로 다른 쪽이라 다른 쪽 판 · 브릭의 앞뒤는 정하지 않아요 — 안쪽부터 규칙은 바깥 판을 그 판이 두른 안쪽 뒤로 보내요)
+    const po = plugOrder(m)!;
+    for (const f of faces) { const own = po.before[f]!.filter((q) => studs.includes(q)); expect(own.length).toBe(N); expect(Math.max(...own.map((q) => pos.get(q)!)), `face ${f}`).toBeLessThan(pos.get(f)!); }
   });
   it('결정적이다: 같은 모델은 같은 순서', () => { expect(orderOf(sideStudBox().m)).toEqual(orderOf(sideStudBox().m)); });
 });

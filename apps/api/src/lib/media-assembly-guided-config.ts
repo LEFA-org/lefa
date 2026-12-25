@@ -31,7 +31,8 @@ export const GUIDED_CONFIG = {
    * stretch = 시간이 남을 때 박자를 늘리는 위쪽 끝 (그 이상 남는 시간은 끝의 멈춤으로) · tailSeconds = 마지막 부품이 놓인 뒤 완성 모델을 보이는 시간
    */
   beat: {
-    individual: { flightSeconds: 0.6, pitchSeconds: 0.4, restSeconds: 0.13 },
+    // 2026-12-25 주인: "기본 속도를 살짝만 빠르게" — 개별 부품이 놓이는 간격(pitch)을 12.5% 줄였다 (0.4 → 0.35, TBD · 전체 길이는 큐브 기준 5% 안팎 줄어든다). 15%(0.34)·rest·묶음 간격까지 줄이면 큐브에서 앞서 놓은 부품을 스치는 쌍(M20)이 3개로 늘어 여기서 멈췄다. 비행 시간(flight)은 그대로 — 슬라이더 1×가 새 기본
+    individual: { flightSeconds: 0.6, pitchSeconds: 0.35, restSeconds: 0.13 },
     burst: { flightSeconds: 0.27, pitchSeconds: 0.08, maxParts: 40, minParts: 3, comfortPitchFrames: 2.4, minPitchFrames: 0.1, maxPerFrame: 8 },
     stretch: 1.5, tailSeconds: 1.2,
     /** 조립 구역이 둘 이상일 때: 구역마다 첫 부품이 날기 시작해서 마지막 부품이 놓일 때까지의 가장 짧은 시간 (모자라면 구역 안 간격을 늘린다 — 길이가 도저히 안 되면 지키지 않는다). 지표 M17은 2초라 여유를 둔 값 (TBD) */
@@ -71,6 +72,14 @@ export const GUIDED_CONFIG = {
    * 받침 · 꽂힘 순서 · 구덩이 금지를 지키는 후보 가운데 가림 비율의 띠(0..1을 bands개로 나눈 것)가 높은 부품 · 블록을 먼저 놓아요 (설명서 차례 · 구역보다 앞서요). cellMm = 선을 찾는 격자 칸
    */
   inside: { azimuths: 8, elevationsDeg: [0, 30, 60] as readonly number[], bands: 5, shrinkMm: 0.5, cellMm: 32, detachMargin: 0.15 },
+  /**
+   * 둘러싸임 · 안쪽부터의 규칙 (2026-12-25 주인 결정 "밖에서부터 벽이 세워지고 그 안에 채워지면 안 된다" — 값은 모두 TBD).
+   * 완성 모델에서 부품 상자 가운데에서 수평 azimuths방위(앞 · 뒤 · 좌 · 우와 네 모서리 쪽)로 선을 그어, 그 선이 안 막히는 방위가 하나라도 있으면 겉이에요. 겉을 한 겹씩 벗겨 부품마다 몇 겹 안쪽인지(depth)를 내요.
+   * 부품 i의 선을 막는 부품 가운데 i보다 겉인 것이 벽 · 판 · 패널이에요: 순서는 i를 벽보다 먼저 놓고(받침 · 꽂힘 순서가 막을 때만 어겨요), 지표 M21이 어긴 부품을 세요.
+   * shrinkMm = 상자를 줄이는 양(0에 가깝게 — 벽돌 이음매로 선이 빠지지 않게) · jitterMm = 선의 시작점을 비끼는 양(shrinkMm보다 커야 해요) · sampleMm · maxSamples = 방위마다 옆으로 나란히 긋는 선의 간격 · 최대 수(방위의 선 절반 이상이 트이면 그 방위가 열린 것)
+   * nearest = 선마다 가까운 벽 몇 개를 규칙에 넣을지 (1이면 바로 앞 벽만 — 순서 제약이 적어 Gingerbread는 덜 흔들리지만 큐브 가운데 기둥 · 판을 놓는 차례가 느슨해요; 3이면 큐브와 Gingerbread 둘 다 관통 · 카메라가 좋아져요). cellMm = 선을 찾는 격자 칸
+   */
+  enclosure: { azimuths: 8, shrinkMm: 0.05, cellMm: 32, sampleMm: 8, maxSamples: 6, jitterMm: [0.317, 0.211] as readonly [number, number], nearest: 3 },
   /** 구역 순서(조립 구역이 둘 이상일 때): 같은 층에서 가장 가까운 부품보다 이만큼(mm, 두 스터드)까지 먼 후보 가운데서는, 다른 부품의 끼우는 길을 닫지 않는 것을 먼저 놓는다 (TBD) */
   zoneOrder: {
     detourMm: 16,
@@ -102,8 +111,10 @@ export const GUIDED_CONFIG = {
      *  - outwardAt = 모델 가운데에서 이만큼(가로 반지름의 비율) 떨어진 자리부터 바깥쪽 방위를 온전히 따른다 · samples = 가림을 재는 점 · 상자의 표본 수
      */
     follow: {
-      enabled: true as boolean, minSeconds: 1.2, travelShare: 0.7, arriveShare: 0.6, contextFrac: 0.1, contextMm: [10, 30] as readonly [number, number], fill: 0.92,
-      yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 34, tiltDegPerSecond: 16, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
+      enabled: true as boolean, minSeconds: 1.8, travelShare: 0.85, arriveShare: 0.6, contextFrac: 0.18, contextMm: [16, 50] as readonly [number, number], fill: 0.8,
+      /** 짓고 있는 덩어리(구역)가 화면에 다 들어오게 (2026-12-25 주인: "살짝 더 뒤로 옮겨서 조립하는 느낌" — TBD): 창의 부품 상자에 지금까지 쌓은 같은 구역의 상자를 합친다. 합친 상자의 대각선이 모델의 maxFrac배를 넘으면 창의 상자만 쓴다 */
+      zoneContext: { enabled: true as boolean, maxFrac: 0.75 },
+      yawStepDeg: 15, elevationsDeg: [34, 48, 22] as readonly number[], degPerSecond: 24, tiltDegPerSecond: 11, maxTurnDeg: 70, driftDegPerSecond: 3, driftMaxDeg: 5,
       weights: { occlusion: 3, facing: 1.5, outward: 0.9, target: 0.2, turn: 0.25, raise: 0.1, tilt: 0.15 }, facingCos: 0.1, maxLagSeconds: 1.5, outwardAt: 0.5, samples: { points: 10, boxes: 260 },
       /** 면(GUIDED_CONFIG.face)을 놓는 동안: 그 면의 정면에서 yawOffsetDeg만 비껴 선 채로 머문다 (옆면 sideElevationDeg · 윗면 topElevationDeg). 면이 바뀌는 틈(face.turnSeconds)에 degPerSecond · tiltDegPerSecond 안에서 돈다 (한 번에 maxTurnDeg까지) */
       face: { yawOffsetDeg: 20, sideElevationDeg: 16, topElevationDeg: 50, degPerSecond: 62, tiltDegPerSecond: 32, maxTurnDeg: 180, driftDegPerSecond: 22 },

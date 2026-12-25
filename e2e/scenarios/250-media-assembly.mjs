@@ -323,8 +323,10 @@ export default {
       await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: 'Auto', exact: true }).click();
       await savedSnap(p, id, (x) => x.length?.mode === 'auto' && x.scenes[1].sequence?.settings?.speed === 1.75, 'Auto applies the chosen speed again');
       await motionOpen(p); await thumb(p).focus(); await p.keyboard.press('Home');
-      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 0.5, 'Home picks the slowest speed');
-      for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowRight');
+      // 느린 쪽 끝은 모델의 자연 길이가 정한다 (본편 한도 안에 드는 가장 느린 칸 — 샘플은 0.5 또는 0.75): 슬라이더가 보이는 끝값이 저장돼야 한다
+      const slowest = Number((await thumb(p).getAttribute('min')) ?? (await thumb(p).getAttribute('aria-valuemin'))); expect(slowest >= 0.25 && slowest < 1, `the slowest speed ${slowest}`);
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === slowest, 'Home picks the slowest speed');
+      for (let i = 0; i < Math.round((1 - slowest) / 0.25); i++) await p.keyboard.press('ArrowRight');
       await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings === undefined, '1× stores no speed');
 
       // 9e. 저장값(2×)이 이 모델의 빠른 쪽 끝을 넘으면 화면은 끝값이고, 끝을 누르면 그 속도로 다시 만든다

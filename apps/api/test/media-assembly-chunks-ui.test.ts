@@ -1,6 +1,6 @@
 // 조립 덩어리 나누기 화면의 순수 함수 (DB 없음): 색 · 각도 변환 · "고쳤는가" · 부품이 든 덩어리 · 번호표 부품 · 카메라. 화면 자체는 E2E(252)가 본다.
 import { describe, expect, it } from 'vitest';
-import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, groupIndexOfPart, labelPartOf, partGroupIndex, partTotal, foldIntoLast, sameAsRecommended, spreadBadges, viewAnglesOf, withoutEmpty } from '../src/lib/media-assembly-chunks-config';
+import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, ghostStates, groupIndexOfPart, labelPartOf, partGroupIndex, partTotal, foldIntoLast, sameAsRecommended, spreadBadges, viewAnglesOf, withoutEmpty } from '../src/lib/media-assembly-chunks-config';
 import { mergeGroups, moveParts, recommendGroups, splitGroup, updateGroup } from '../src/lib/media-scene/assembly-sequence';
 import { cube } from './media-seq-fixtures';
 
@@ -93,4 +93,17 @@ describe('chunk screen: stored chunks after the model changed', () => {
     const out = foldIntoLast(now, now)!; expect(sameAsRecommended(out, now)).toBe(true);
   });
   it('no stored chunks stays as it is', () => { expect(foldIntoLast(null, now)).toBeNull(); });
+});
+
+describe('chunk screen: the other chunks fade out when one is picked', () => {
+  it('only the parts outside the picked chunk become see-through, in place and still visible', () => {
+    const s = ghostStates(['a', 'b', 'c', 'd'], ['b', 'c']);
+    expect(Object.keys(s).sort()).toEqual(['a', 'd']);
+    for (const v of Object.values(s)) expect(v).toEqual({ offset: [0, 0, 0], rotation: [0, 0, 0, 1], visible: true, opacity: C.ghostOpacity });
+  });
+  it('it is see-through (not just dark): strictly between invisible and opaque, and the badges of the others stay readable', () => {
+    expect(C.ghostOpacity > 0 && C.ghostOpacity < 0.5).toBe(true); expect(C.ghostBadgeOpacity > 0 && C.ghostBadgeOpacity < 1).toBe(true);
+    expect(ghostStates(['a'], ['a'])).toEqual({}); expect(Object.keys(ghostStates(['a', 'b'], [], 0.3))).toEqual(['a', 'b']);
+    expect(ghostStates(['a'], [], 0.3).a!.opacity).toBe(0.3);
+  });
 });

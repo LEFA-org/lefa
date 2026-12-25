@@ -22,11 +22,13 @@ export const SPREAD_CONFIG = {
    */
   bags: { count: 8, min: 24, max: 240, maxBags: 10, pauseShare: 0.35 },
   /**
-   * 시간 (초). lead = 펼쳐 둔 모습을 보여 주는 시간 · flight = 부품 하나가 옮겨 가는 시간 · beat = 한 번 집는 간격 (부품이 많으면 두 배로 늘리고 한 번에 여럿을 집는다 — handfulAt = 한 번에 집는 수가 이 값을 넘으면)
+   * 시간 (초). lead = 펼쳐 둔 모습을 보여 주는 시간 (2026-12-25 주인: 처음에만 2~3초 — 2.5 TBD) · focus = 거기서 첫 조립 자리로 다가가는 시간 · flight = 부품 하나가 옮겨 가는 시간 · beat = 한 번 집는 간격 (부품이 많으면 두 배로 늘리고 한 번에 여럿을 집는다 — handfulAt = 한 번에 집는 수가 이 값을 넘으면)
    * pause = 묶음 사이에 부품이 날지 않는 시간 (이때만 구도를 바꾼다 — 앞 pauseWait 몫은 마지막 부품이 놓이는 것을 보고, pauseTravel 몫 동안 옮겨 가고, 나머지는 자리를 잡는다) · tail = 마지막 부품이 놓인 뒤 완성 구도로 가는 시간
    * 자연 길이: 부품 수 × beat. longSeconds를 넘으면 그 위로는 제곱근으로만 늘어난다 (1461부품 ≈ 2분) · stagger = 여럿을 집을 때 부품 사이 시간차 · stretchMax = 길이를 늘려 맞출 때 간격의 위쪽 배수
    */
-  timing: { leadSeconds: 0.9, focusSeconds: 1.1, leadShare: 0.25, flightSeconds: 0.6, beatSeconds: 0.2, handfulAt: 1.5, pauseSeconds: 1.2, pauseWait: 0.3, pauseTravel: 0.5, tailSeconds: 1.3, longSeconds: 60, stagger: 0.3, stretchMax: 3 },
+  timing: { leadSeconds: 2.5, focusSeconds: 1.8, leadShare: 0.25, flightSeconds: 0.6, beatSeconds: 0.2, handfulAt: 1.5, pauseSeconds: 1.2, pauseWait: 0.3, pauseTravel: 0.5, tailSeconds: 1.3, longSeconds: 60, stagger: 0.3, stretchMax: 3 },
   /** 카메라: 책상 위를 내려다보는 높이각 · 화면 채움 · 구도 하나 안에서 천천히 도는 각. 세로 화면은 펼친 자리를 모델 앞에 두고 그 축에서 sideAngleDeg만 비껴 본다 (펼친 줄이 화면 세로로 선다) · 가로 화면은 모델 옆에 두고 완성 구도의 방위 그대로 */
-  camera: { elevationDeg: 36, fill: 0.9, driftDeg: 5, sideAngleDeg: 18 },
+  camera: {
+    elevationDeg: 36, fill: 0.9, driftDeg: 5, sideAngleDeg: 18,
+  },
 } as const;

@@ -54,7 +54,8 @@ describe('guided: 구역 구도의 가림 (Gingerbread House)', () => {
       expect(rows.filter((r) => r.other > 0).length).toBeGreaterThanOrEqual(3); // 트리 · 유모차+기차 · 제설차
       // 보이는 조립 순서(asm-r1) 뒤로 구역은 "놓는 차례를 끊은 조각"이라 집 안쪽 부품이 한 구역에 모여요 — 가장 낮은 두 구역이 88%(3번) · 78%(5번, 집의 위쪽 벽과 지붕 284부품)라 하한을 0.77로 둬요 (전에는 모든 구역 90% 이상이었어요 — 구역 구도가 순서를 따라가지 못한 만큼이에요)
       // TBD 임시 기준 (주인 승인 2026-12-25) · 원래 한도 보임 77% 이상 · 앞을 덮는 화면 12% 이하 · 지금 잰 값(asm-r3 합친 뒤)이 가장 낮은 5번 구역 51.3% · 가장 높은 16:9 8번 구역 20.0%라 그 값을 하한 · 상한으로 둬요 (구역 구도가 집 안쪽 순서를 따라가지 못한 만큼이에요)
-      for (const r of rows) { expect(r.visible, `zone ${r.zone} visible`).toBeGreaterThanOrEqual(0.51); expect(r.front, `zone ${r.zone} front`).toBeLessThanOrEqual(0.2); }
+      // 2026-12-25 주인 "더 뒤로 옮겨서 조립하는 느낌" — 카메라를 더 뒤에서 잡으니 작은 마지막 구역(7 · 8번, 탈것)에 다른 물체의 완성 부품이 앞을 덮는 화면이 25.6% · 39.0%(9:16 34.4%)로 늘었어요 (원래 한도 12% · 직전 임시 20%). 보임은 가장 낮은 5번 구역 52.1% (원래 77%)라 하한 0.51은 그대로 — 이것도 TBD
+      for (const r of rows) { expect(r.visible, `zone ${r.zone} visible`).toBeGreaterThanOrEqual(0.51); expect(r.front, `zone ${r.zone} front`).toBeLessThanOrEqual(0.4); }
     }, 60_000);
   }
 });

@@ -124,7 +124,7 @@ describe.each(Object.entries(MODELS))('assembly (%s)', (_name, mk) => {
     const last = modelStateAt(sc[1]!, m, sc[1]!.durationFrames - 1, FPS);
     expect(Object.values(last.instances).filter((v) => v.visible).length).toBe(0);
     if (m.parts?.every((p) => p.box)) { const rep = findPenetrationsInScene(m, sc[1]!, FPS); expect(rep.partsHit / m.instances.length, 'parts that touch another part on the way in').toBeLessThanOrEqual(ASM_INVARIANTS.penetration.partsFrac); expect(rep.floorParts, 'parts below the floor').toBe(0); }
-  });
+  }, 30_000); // 진저브레드는 로컬 2초 남짓이지만 CI에선 7초까지 걸린다
 });
 
 describe('assembly: styles in the saved snapshot (old snapshots and switching)', () => {

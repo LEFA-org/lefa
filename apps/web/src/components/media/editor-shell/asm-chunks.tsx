@@ -3,6 +3,7 @@
 //     고치면 "이대로 만들기"와 "추천으로 되돌리기"가 나온다. 조립 패널의 "덩어리 나누기" 단추로 다시 연다 (asm-section).
 //   - 편집은 엔진의 순수 함수 그대로 (assembly-sequence/groups: updateGroup · mergeGroups · splitGroup · moveParts · moveGroup · groupWarnings). 화면은 사본(draft)을 만지고, 단추를 누를 때 한 번만 적용한다 (되돌리기 한 단계).
 //   - 부품 하나를 누르면 다른 덩어리로 옮기는 팝업, "나누기"는 부품 고르기 상태(여러 개 누르기 → 새 덩어리로). 받침보다 먼저 놓이는 덩어리는 경고만 한다 (막지 않는다).
+//   - 덩어리 카드를 고르면 그 덩어리만 불투명하고 나머지는 옅게 비친다 (뷰어 ghostLook 'faint' — 맨 앞 겹만, 외곽선 없음; 정도는 CHUNKS_UI_CONFIG.ghostOpacity). 고른 카드를 다시 누르면 전체 보기. 비친 부품도 둘러보기에서는 눌린다 (뷰어 ghostPick).
 //   - 각도: 자동 · 지금 각도로 고정 (이 화면에서 돌려 둔 방위 · 높이를 저장한다 — 안 보이는 부품이 있어도 카메라는 돌리지 않는다). 속도: 느리게 · 보통 · 빠르게.
 // 3D는 편집기 미리보기와 같은 뷰어(loadModel)이고 번호표는 뷰어의 핀(pins · onFrame)으로 부품에 붙는다. 미리보기와 내보내기는 같은 evaluate()를 쓰므로 이 화면은 장면을 그리지 않는다 (덩어리만 정한다).
 import { ArrowDown, ArrowLeft, ArrowUp, Blocks, Camera, Check, Gauge, Info, Layers, Lock, Maximize, Merge, MousePointerClick, RotateCcw, Split, TriangleAlert, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
@@ -12,7 +13,7 @@ import type { ModelViewer, Pin, ScreenPin } from '@lefa/viewer';
 import { loadModel } from '@/lib/media/model';
 import type { T } from '@/lib/i18n';
 import { ASSEMBLY_GROUPS_CONFIG as G } from '@api/lib/media-assembly-groups-config';
-import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, groupIndexOfPart, labelPartOf, partTotal, foldIntoLast, sameAsRecommended, spreadBadges, viewAnglesOf, withoutEmpty } from '@api/lib/media-assembly-chunks-config';
+import { CHUNKS_UI_CONFIG as C, cameraFromAngles, chunkTint, ghostStates, groupIndexOfPart, labelPartOf, partTotal, foldIntoLast, sameAsRecommended, spreadBadges, viewAnglesOf, withoutEmpty } from '@api/lib/media-assembly-chunks-config';
 import { asmGroupsOf } from '@api/lib/media-scene/assembly';
 import { groupWarnings, mergeGroups, moveGroup, moveParts, recommendGroups, splitGroup, updateGroup, type AssemblyGroup } from '@api/lib/media-scene/assembly-sequence';
 import type { ModelInfo } from '@api/lib/media-scene';
@@ -40,6 +41,8 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
   const stored = useMemo(() => (kind === 'reopen' ? foldIntoLast(asmGroupsOf(s), recommended) : null), []); // eslint-disable-line react-hooks/exhaustive-deps — 연 때의 저장값
   const [groups, setGroups] = useState<AssemblyGroup[]>(() => stored ?? recommended);
   const [selId, setSelId] = useState<string | null>(() => (stored ?? recommended)[0]?.id ?? null);
+  // 덩어리를 골랐는가 — 켜지면 고른 덩어리만 불투명하고 나머지는 비친다. 처음엔 꺼져 있다 (모두 색으로 불투명). 고른 덩어리를 다시 누르면 꺼진다
+  const [focused, setFocused] = useState(false);
   const [mode, setMode] = useState<'browse' | 'split'>('browse');
   const [picks, setPicks] = useState<string[]>([]);
   const [popup, setPopup] = useState<Popup | null>(null);
@@ -60,6 +63,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
   const total = partTotal(groups);
   const selIndex = groups.findIndex((g) => g.id === selId); const sel = selIndex >= 0 ? groups[selIndex]! : null;
   selNo.current = selIndex >= 0 ? selIndex + 1 : null;
+  const ghosting = focused && !!sel;
   const instIndex = useMemo(() => new Map(model.instances.map((i) => [i.id, i])), [model]);
   const labelParts = useMemo(() => groups.map((g) => labelPartOf(g, (id) => { const tr = instIndex.get(id)?.transform; return tr && tr.length >= 15 ? [tr[12]!, tr[13]!, tr[14]!] : null; })), [groups, instIndex]);
 
@@ -74,17 +78,20 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
     }, () => { if (!gone) { setFailed(true); setLoading(false); } });
     return () => { gone = true; ac.abort(); if (v) { v.onFrame = null; v.pins = []; v.dispose(); } setViewer(null); };
   }, [revisionId]);
-  // 덩어리마다 색 (고른 부품은 하얗게) · 덩어리가 고른 것이 아니거나 부품 팝업 · 나누기 중이면 나머지는 흐리게
+  // 덩어리마다 색 (고른 부품은 하얗게) · 덩어리를 고르면 나머지는 비치게 (안쪽이 보인다). 고르지 않았어도 부품 팝업 · 나누기 중이면 나머지는 어둡게
+  // 비친 부품은 부품 옮기기(둘러보기)에서는 눌린다 — 다른 덩어리 부품을 눌러야 하니까. 나누기에서는 눌리지 않고 그 뒤의 나눌 덩어리 부품이 눌린다
   useEffect(() => {
     if (!viewer) return;
     const tints = new Map<string, string>();
     groups.forEach((g, i) => { for (const id of g.parts) tints.set(id, chunkTint(i)); });
     for (const id of picks) tints.set(id, '#ffffff');
     viewer.setTints(tints);
-    const focus = popup || mode === 'split';
-    viewer.setInstanceStates(null, focus && sel ? { ids: sel.parts, dimOthers: C.dimOthers, amount: 1 } : null);
+    const dimmed = !ghosting && (popup || mode === 'split');
+    viewer.ghostLook = 'faint'; // 비친 부품은 맨 앞 겹만 옅게 (겹겹이 쌓여 뿌옇지 않게) · 모델 전체를 두르는 외곽선 없이
+    viewer.setInstanceStates(ghosting && sel ? ghostStates(model.instances.map((i) => i.id), sel.parts) : null, dimmed && sel ? { ids: sel.parts, dimOthers: C.dimOthers, amount: 1 } : null);
+    viewer.ghostPick = ghosting && mode === 'browse';
     viewer.select(popup?.partId ?? null);
-  }, [viewer, groups, picks, popup, mode, sel]);
+  }, [viewer, groups, picks, popup, mode, sel, ghosting, model]);
   // 번호표: 덩어리의 대표 부품에 핀으로 붙여 3D에서 따라다닌다 (DOM을 직접 옮긴다 — 매 프레임 React를 다시 그리지 않는다)
   useEffect(() => {
     if (!viewer) return;
@@ -148,7 +155,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
     setGroups(next); setSelId(next.find((g) => !before.has(g.id))?.id ?? sel.id); stopSplit();
   };
   const moveTo = (partId: string, toId: string) => { setGroups((x) => withoutEmpty(moveParts(x, [partId], toId))); setSelId(toId); setPopup(null); };
-  const reset = () => { setGroups(recommended); setSelId(recommended[0]?.id ?? null); setPopup(null); stopSplit(); };
+  const reset = () => { setGroups(recommended); setSelId(recommended[0]?.id ?? null); setFocused(false); setPopup(null); stopSplit(); };
   const done = () => {
     // 고치지 않았거나 저장된 것과 같으면 새로 적용하지 않는다 (reopen) — 추천 그대로 만들면 저장하지 않는다 (groups 없음)
     if (kind === 'adopt' && !edited) { sh.closeChunks(); return; }
@@ -179,7 +186,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
   const title = t('Split assembly into chunks');
 
   return (
-    <div className="lf-chk" data-theme={theme} role="dialog" aria-modal="true" aria-labelledby="chk-title" ref={root} onKeyDown={onKeyDown} data-testid="chunks-screen" data-kind={kind} data-phone={phone || undefined}>
+    <div className="lf-chk" data-theme={theme} role="dialog" aria-modal="true" aria-labelledby="chk-title" ref={root} onKeyDown={onKeyDown} data-testid="chunks-screen" data-kind={kind} data-phone={phone || undefined} data-focus={ghosting ? sel!.id : undefined} style={{ '--chk-badge-faded': C.ghostBadgeOpacity } as CSSProperties}>
       <header className="lf-chk__bar">
         <button type="button" className="lf-chk__back" onClick={sh.closeChunks} data-first data-testid="chunks-back" aria-label={t('Back')}><ArrowLeft size={20} aria-hidden /></button>
         {!phone && <span className="lf-chk__crumb"><span>{t('Media Lab')} /</span> <b className="lf-clamp1">{p.title} · {t('Assembly')}</b></span>}
@@ -190,7 +197,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
         <div className="lf-chk__stage" ref={stage} aria-label={t('3D view')}>
           <div ref={host} className="lf-chk__canvas" data-testid="chunks-canvas" />
           <div className="lf-chk__badges" aria-hidden>
-            {groups.map((g, i) => (labelParts[i] ? <span key={g.id} ref={(el) => { if (el) badges.current.set(i + 1, el); else badges.current.delete(i + 1); }} className="lf-chk__badge" data-sel={g.id === selId || undefined} data-shown="0" style={{ '--tint': chunkTint(i) } as CSSProperties} data-testid={`chunks-badge-${i + 1}`}>{i + 1}</span> : null))}
+            {groups.map((g, i) => (labelParts[i] ? <span key={g.id} ref={(el) => { if (el) badges.current.set(i + 1, el); else badges.current.delete(i + 1); }} className="lf-chk__badge" data-sel={g.id === selId || undefined} data-faded={(ghosting && g.id !== selId) || undefined} data-shown="0" style={{ '--tint': chunkTint(i) } as CSSProperties} data-testid={`chunks-badge-${i + 1}`}>{i + 1}</span> : null))}
           </div>
           {!loading && !failed && (
             <span className="lf-chk__chip" data-tone={lockedSel ? 'lock' : undefined} data-testid="chunks-chip">
@@ -226,7 +233,7 @@ function ChunksScreen({ sh, kind, model, revisionId }: { sh: Shell; kind: 'first
               const sub = g.view === 'auto' ? t('Auto · {speed}', { speed: SPEED_NAME(t, g.speed) }) : t('Fixed · {speed}', { speed: SPEED_NAME(t, g.speed) });
               return (
                 <li key={g.id} className="lf-chk-card" data-on={on || undefined} data-testid={`chunks-card-${i + 1}`}>
-                  <button type="button" className="lf-chk-card__head" aria-expanded={on} aria-controls={`chk-ctl-${g.id}`} onClick={() => { if (mode === 'split' && !on) stopSplit(); setPopup(null); setSelId(g.id); }} data-testid={`chunks-select-${i + 1}`}>
+                  <button type="button" className="lf-chk-card__head" aria-expanded={on} aria-controls={`chk-ctl-${g.id}`} onClick={() => { if (mode === 'split' && !on) stopSplit(); setPopup(null); if (on && focused) setFocused(false); else { setSelId(g.id); setFocused(true); } }} data-testid={`chunks-select-${i + 1}`}>
                     <span className="lf-chk-card__n">{i + 1}</span>
                     <span className="lf-chk-card__dot" style={{ background: chunkTint(i) }} aria-hidden />
                     <span className="lf-chk-card__name"><b className="lf-clamp1">{nameOf(t, g, i)}</b><span className="lf-chk-card__sub">{g.view !== 'auto' && <Lock size={12} aria-hidden />}{sub}</span></span>

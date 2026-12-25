@@ -107,6 +107,8 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
     if (!graph) return true; const jj = seq[j]!.idx; if (graph.floor[jj]) return between(i, j, jj);
     return graph.adj[jj]!.some((nb) => { const q = pos.get(nb); return q !== undefined && q < i; }) && between(i, j, jj);
   };
+  /** 맞닿은 부품은 한 쌍으로 묶지 않아요: 옆 스터드로 서로 물린 이웃(모델 가운데 면이 둘 사이를 지나는 큐브의 가운데 기둥들)이 같은 순간 날면 서로의 길을 뚫어요 (M20) */
+  const touching = (i: number, j: number): boolean => !!graph && graph.adj[seq[i]!.idx]!.includes(seq[j]!.idx);
   const between = (i: number, j: number, jj: number): boolean => !graph || !graph.adj[jj]!.some((nb) => { const q = pos.get(nb); return q !== undefined && q > i && q < j; });
 
   // 구역 순서일 때만 생기는 경계 (구역이 하나면 order.zone · block이 없어서 아무것도 달라지지 않는다)
@@ -152,7 +154,7 @@ export function guidedBeat(o: SequenceInput, order: GuidedOrder, score: Float64A
       if (used[i]) continue;
       if (ind[i]) {
         flush(); used[i] = 1; const idxs = [i];
-        for (let j = i + 1; j < Math.min(N, i + 1 + K.pair.lookahead); j++) if (!used[j] && !(forced && faceAt(i) >= 0) && compOf[j] === compOf[i] && lumpOf[j] === lumpOf[i] && (!pace || zoneAt(j) === zoneAt(i)) && sameBlock(i, j) && isMirror(i, j) && canJoin(i, j)) { used[j] = 1; idxs.push(j); pairs++; break; }
+        for (let j = i + 1; j < Math.min(N, i + 1 + K.pair.lookahead); j++) if (!used[j] && !(forced && faceAt(i) >= 0) && compOf[j] === compOf[i] && lumpOf[j] === lumpOf[i] && (!pace || zoneAt(j) === zoneAt(i)) && sameBlock(i, j) && isMirror(i, j) && !touching(i, j) && canJoin(i, j)) { used[j] = 1; idxs.push(j); pairs++; break; }
         segs.push({ kind: 'ind', idxs, comp: compOf[i]!, rest: score[i]! >= 1 });
       } else { if (run.length && (compOf[run[run.length - 1]!] !== compOf[i] || zoneAt(run[run.length - 1]!) !== zoneAt(i) || lumpOf[run[run.length - 1]!] !== lumpOf[i] || (forced && faceAt(run[run.length - 1]!) !== faceAt(i)))) flush(); run.push(i); }
     }
