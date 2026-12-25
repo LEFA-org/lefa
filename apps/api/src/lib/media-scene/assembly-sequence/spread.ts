@@ -60,8 +60,11 @@ export function spreadPlan(o: SequenceInput): AssemblySequence {
   const full = leadOf(fps); const k = Math.min(1, (C.timing.leadShare * o.frames) / full.total);
   const hold = Math.max(1, Math.round(full.hold * k)), travel = Math.max(2, Math.round(full.travel * k)), lead = hold + travel;
   const landscape = (() => { const [w, h] = String(o.aspect ?? '').split(':').map(Number); return !!w && !!h && w > h; })();
-  const side = tableSideOf(o.endView.yawDeg + (landscape ? 90 : 0)); const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
-  const yaw = landscape ? o.endView.yawDeg : side * 90 + (wrap(o.endView.yawDeg - side * 90) < 0 ? -1 : 1) * C.camera.sideAngleDeg;
+  const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
+  // 세로 화면: 펼친 자리는 모델 뒤에 둔다 — 카메라가 모델을 따라갈 때 화면 앞쪽에 큰 부품이 깔리지 않고, 부품은 모델 뒤(화면 위쪽)에서 날아온다 (2026-12-25 "설명서처럼" 구도 그대로 · TBD). 가로 화면은 모델 옆
+  const camAxis = tableSideOf(o.endView.yawDeg) * 90;
+  const side = landscape ? tableSideOf(o.endView.yawDeg + 90) : tableSideOf(camAxis + 180);
+  const yaw = landscape ? o.endView.yawDeg : camAxis + (wrap(o.endView.yawDeg - camAxis) < 0 ? -1 : 1) * C.camera.sideAngleDeg;
   // "설명서처럼"의 계획 (순서 · 박자 · 따라가는 카메라) — 덩어리는 옆에서 만들지 않는다 (부품은 모두 펼친 자리에서 온다). 첫 구도는 펼친 모습에서 돌아올 수 있는 방위 안에서 고른다
   const g = guidedPlan({ ...o, frames: o.frames - lead, sideBuild: false }, { lead: { view: { yawDeg: yaw, elevationDeg: C.camera.elevationDeg }, frames: travel }, maxShots: FOLLOW_SHOTS });
   if (!g.tracks.length) return emptySequence(g.source);
