@@ -28,7 +28,7 @@ import { useRouter } from '@/lib/navigation';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { previewTemplateSwitch, revealFrame, setAspect } from '@api/lib/media-quick';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
-import {
+import { cameraEndsScene, type CameraPose,
   SCENE_LIMITS, STILL_FRAME, stillNormalize, pickedTextId, selectedTextClip, textPick, addPhotoAssets, projectPhotoIds, techniqueOf, beforeAfterOf, findTemplate, isCarouselAspect, isPhotoTemplate, modelFacts, modelInfoOf, needsReapplyAfterConversion, resolveTemplateSlug, openFrameOf, sortedScenes,
   type Bounds, type Clip, type MediaAspect, type MediaTemplateSlug, type ModelInfo, type OpError, type OpResult, type ProjectSnapshot, type Track,
 } from '@api/lib/media-scene';
@@ -331,6 +331,10 @@ export function useShell(d: ShellData) {
   /** 편집 칸을 닫은 뒤 포커스를 돌려줄 시점 그림 (Details › Camera가 돌려주고 지운다) */
   const [camFocus, setCamFocus] = useState<CameraEditTarget | null>(null);
   const camRef = useRef(camEdit); camRef.current = camEdit;
+  /** 끌어서 둘러본 자세 (조립 템플릿의 후크 · 등장 — 저장 안 함). 재생 헤드가 움직이면 버린다 */
+  const [lookRaw, setLook] = useState<{ sceneId: string; frame: number; pose: CameraPose } | null>(null);
+  const look = lookRaw && !play.playing && lookRaw.frame === play.frame ? lookRaw : null;
+  useEffect(() => { if (play.playing) setLook(null); }, [play.playing]);
   /** 도크의 한 번만 보이는 조작 안내 (끌기 층의 첫 몸짓이나 ×로 닫는다) */
   const camTip = useCameraTip();
   const openCamera = useCallback((target: CameraEditTarget | null) => {
@@ -338,8 +342,9 @@ export function useShell(d: ShellData) {
     setCamFocus(back);
     // 돌려줄 곳(Details › Camera)이 열려 있지 않으면 (Details 접힘 · 다른 칸) 곧 지운다 — 나중에 그 칸을 열 때 포커스가 튀지 않게
     if (back) setTimeout(() => setCamFocus((cur) => (cur === back ? null : cur)), 1200);
-    setCamEditRaw(target);
     const sc = target ? sRef.current.scenes.find((x) => x.id === target.sceneId) : null;
+    // 조립 템플릿의 후크 · 등장은 시작 · 끝 패널이 맡는다 — 도크를 열지 않고 그 자리로만 간다
+    setCamEditRaw(sc && cameraEndsScene(sRef.current, sc) ? null : target);
     if (sc && target) play.seek(target.side === 'start' ? sc.startFrame : sc.startFrame + sc.durationFrames - 1);
   }, [play.seek]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (camEdit && (mode !== 'template' || !s.scenes.some((x) => x.id === camEdit.sceneId && x.kind === 'model'))) setCamEditRaw(null); }, [camEdit, mode, s.scenes]);
@@ -399,7 +404,7 @@ export function useShell(d: ShellData) {
     suggested, style,
     exportOpen, exportHref, openExport, closeExport, sameScreen, exportBlocked,
     tab, setTab, drawer, setDrawer, scenes, current, sceneLabel, selClip, selText, pickedText, selectText, rawDispatch, dispatch, panelDispatch, panelProps,
-    camEdit, camTip, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
+    camEdit, look, setLook, camTip, openCamera, cameraInFineTune, camFocus, clearCamFocus: () => setCamFocus(null),
   };
 }
 export type Shell = ReturnType<typeof useShell>;

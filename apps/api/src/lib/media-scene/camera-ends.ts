@@ -2,7 +2,9 @@
 // 새 저장 형식은 없다 — 카메라 키프레임 둘(장면 처음 · 끝, ease-in-out)로 굳힌다 (키프레임이 있으면 프리셋 · 경로 · 구도 · 따라가기보다 키프레임이 이기고, 미리보기와 내보내기가 같은 evaluate()로 그린다).
 // 정하지 않은 쪽은 그 순간의 자동 자세를 키프레임으로 두고, options.ends는 "사람이 정한 쪽"만 표시한다. 순수 — 화면은 결과를 edit 한 번(되돌리기 한 단계)으로 넣는다.
 // 장면 길이를 바꾸면 setSceneDuration이 키프레임을 같은 비율로 옮기고 (끝은 끝에), 조립 속도 · 덩어리를 바꿔도 다른 장면의 카메라는 그대로다.
+import { CAMERA_VIEW_CONFIG } from '../media-direction-config';
 import { cameraAt } from './camera';
+import type { OrbitPending } from './camera-orbit';
 import { restingPose } from './evaluate';
 import { editableCameraKeyframes, MOTION_EDIT_CONFIG, type MotionResult } from './motion-edit';
 import { updateScene, type OpResult } from './ops';
@@ -13,6 +15,26 @@ export type CameraEndSide = (typeof CAMERA_END_SIDES)[number];
 
 /** 이 장면에 시작 · 끝 지점을 둘 수 있나: 조립 트랙이 없는 3D 장면 (조립 장면의 카메라는 조립을 따라간다) */
 export const cameraEndsEligible = (scene: Scene): boolean => scene.kind === 'model' && scene.durationFrames >= 2 && !scene.animationTracks.some((a) => a.kind === 'assemble');
+
+/** 시작 · 끝 패널이 카메라를 맡는 장면: 조립 템플릿 프로젝트의 후크 · 등장. 여기서는 미리보기 끌기가 둘러보기만 하고(저장 안 함) 예전 카메라 도크를 열지 않는다. 다른 템플릿은 예전 도크 그대로 */
+export const cameraEndsScene = (snapshot: Pick<ProjectSnapshot, 'scenes'>, scene: Scene): boolean =>
+  cameraEndsEligible(scene) && snapshot.scenes.some((x) => x.sequence?.kind === 'guided' || x.sequence?.kind === 'spread');
+
+/** 끌어서 둘러보기: 보는 점을 중심으로 돌고(az · el 도) · 거리(zoom ln) · 화면과 나란히 옮긴다(pan 화면 비율 — 모델이 손을 따라온다). aspect = 가로 ÷ 세로 */
+export function orbitPose(pose: CameraPose, move: OrbitPending, aspect: number): CameraPose {
+  const [tx, ty, tz] = pose.target; const off = [pose.position[0] - tx, pose.position[1] - ty, pose.position[2] - tz] as const;
+  const r = Math.hypot(...off) || 1; const rad = Math.PI / 180; const H = CAMERA_VIEW_CONFIG.height;
+  const az = Math.atan2(off[0], off[2]) + move.az * rad;
+  const el0 = Math.asin(Math.max(-1, Math.min(1, off[1] / r))) / rad;
+  // 높이는 도크와 같은 범위 — 이미 범위 밖인 자동 자세는 그 자리에서 튀지 않는다
+  const el = Math.max(Math.min(H.min, el0), Math.min(Math.max(H.max, el0), el0 + move.el)) * rad;
+  const d = r * Math.exp(move.zoom);
+  const h = 2 * d * Math.tan((pose.fov * rad) / 2), w = h * aspect;
+  const right = [Math.cos(az), 0, -Math.sin(az)] as const;
+  const up = [-Math.sin(el) * Math.sin(az), Math.cos(el), -Math.sin(el) * Math.cos(az)] as const;
+  const target: CameraPose['target'] = [0, 1, 2].map((i) => pose.target[i]! - right[i]! * move.pan[0] * w + up[i]! * move.pan[1] * h) as CameraPose['target'];
+  return { fov: pose.fov, target, position: [target[0] + d * Math.cos(el) * Math.sin(az), target[1] + d * Math.sin(el), target[2] + d * Math.cos(el) * Math.cos(az)] };
+}
 
 /** 그 쪽의 장면 로컬 프레임 */
 export const cameraEndFrame = (scene: Pick<Scene, 'durationFrames'>, side: CameraEndSide): number => (side === 'start' ? 0 : scene.durationFrames - 1);

@@ -17,7 +17,7 @@ import { clock } from '@/components/media/editor/time';
 import { matchShortcut, isTypingTarget } from '@/components/media/editor/shortcuts';
 import { selectionActions, useTimelineActions, zoomBy } from '@/components/media/editor/timeline-actions';
 import { QuickPreview } from '@/components/media/quick/QuickPreview';
-import { CameraDock, CameraNote, CameraPhoneBar, CameraStage } from '@/components/media/quick/CameraView';
+import { CameraDock, CameraLook, CameraNote, CameraPhoneBar, CameraStage } from '@/components/media/quick/CameraView';
 import type { T } from '@/lib/i18n';
 import { BACKGROUNDS } from '@/lib/media/labels';
 import { releaseThumbModels } from '@/lib/media/thumbs';
@@ -27,7 +27,7 @@ import { applyQualityFix } from '@api/lib/media-scene/quality';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { IMAGE_TEXT_PANEL } from '@api/lib/media-text-style-config';
-import { MEDIA_ASPECTS, cameraCutState, dockHasChips, dockSpacePx, editPoseAt, type DockLayout, type MediaAspect } from '@api/lib/media-scene';
+import { MEDIA_ASPECTS, aspectRatio, cameraCutState, cameraEndsScene, cameraPoseAt, sortedScenes, dockHasChips, dockSpacePx, editPoseAt, type DockLayout, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { ImageLayers } from './image-parts';
@@ -200,7 +200,12 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     // 카메라 (D10): 시점 편집 중이면 그 시점의 자세 · 편집 도구, 아니면 칩 · 끌어서 편집 시작 (폰은 Edit camera에서만 끈다)
     const camBounds = sh.modelInfo?.bounds ?? null;
     const apply = (op: Parameters<typeof sh.edit>[0], key?: string) => sh.edit(op, key);
-    const cameraLayer = <CameraStage s={s} bounds={camBounds} frame={play.frame} playing={play.playing} target={sh.camEdit} apply={apply} onEdit={sh.openCamera} onGesture={sh.camTip.on ? sh.camTip.dismiss : undefined} {...(compact ? { phone: true } : {})} />;
+    // 조립 템플릿의 후크 · 등장: 끌기는 둘러보기만 (저장은 아래 패널의 단추) — 도크 없음
+    const atScene = sortedScenes(s.scenes).find((x) => play.frame >= x.startFrame && play.frame < x.startFrame + x.durationFrames);
+    const lookScene = !sh.camEdit && !play.playing && camBounds && atScene && cameraEndsScene(s, atScene) ? atScene : null;
+    const cameraLayer = lookScene && camBounds ? <CameraLook aspect={aspectRatio(s.aspect)} onLook={(pose) => sh.setLook({ sceneId: lookScene.id, frame: play.frame, pose })}
+      pose={() => sh.look?.pose ?? cameraPoseAt(s, lookScene, play.frame - lookScene.startFrame, camBounds)} />
+      : <CameraStage s={s} bounds={camBounds} frame={play.frame} playing={play.playing} target={sh.camEdit} apply={apply} onEdit={sh.openCamera} onGesture={sh.camTip.on ? sh.camTip.dismiss : undefined} {...(compact ? { phone: true } : {})} />;
     // 카메라 도크 (D15 옵션 C): 데스크톱은 영상 바로 아래 (폰은 영상 밑 시트 — PhoneBody). 자리는 편집을 여는 순간부터 닫을 때까지 같다
     const dock = !compact && sh.camEdit && camBounds ? (layout: DockLayout) => <CameraDock s={s} facts={sh.facts} bounds={camBounds} target={sh.camEdit!} tip={sh.camTip} apply={apply} layout={layout}
       onSide={(side) => sh.openCamera({ sceneId: sh.camEdit!.sceneId, side })} onDone={() => sh.openCamera(null)} onFineTune={sh.cameraInFineTune} /> : undefined;
@@ -208,7 +213,7 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
     const phoneNote = compact && sh.camEdit && dockCut ? <CameraNote st={dockCut} tip={sh.camTip} apply={apply} phone /> : null;
     // 편집 중 고정 자세는 멈춰 있고 재생 헤드가 그 시점 프레임일 때만 (재생 · 다른 컷 · 다른 프레임은 evaluate 그대로)
     const pose = editPoseAt(s, sh.camEdit, camBounds, play.frame, play.playing);
-    const editPose = pose && sh.camEdit ? { sceneId: sh.camEdit.sceneId, pose } : null;
+    const editPose = pose && sh.camEdit ? { sceneId: sh.camEdit.sceneId, pose } : sh.look;
     return (
       <div className="lf-ed5-preview" data-mode="template" data-camera-edit={sh.camEdit ? sh.camEdit.side : undefined}>
         <QuickPreview snapshot={s} files={files} title={title} safeZone={zoneOn && !sh.camEdit} grid={false} {...(sh.image ? { still: true } : {})} onModel={onModel} onModelFailed={sh.onModelFailed} {...(compact ? { compact } : {})}
