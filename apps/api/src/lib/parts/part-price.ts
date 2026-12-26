@@ -5,6 +5,7 @@ import { marketQuotes } from '@lefa/db';
 import { stockLots, type SellerLot } from '../bricklink';
 import { fakeSellerLots } from './seller-plans-fake';
 import { db } from '../db';
+import { singleFlight } from '../shared-state';
 import { cachedMarket, convertQuote, fakeMarket, fetchMarket, fxRates, takeCall, unCall, type Currency, type Source } from './market';
 import type { Cond } from './optimize';
 
@@ -40,7 +41,9 @@ export async function partPrice(source: Source, currency: Currency, itemId: stri
   return { state: 'ok', currency, min: q.min, avg: q.unit, lots: q.lots, qty: q.qty, at: at ?? null, stale: false };
 }
 
-const lotsCache = new Map<string, { at: number; value: Promise<{ total: number; lots: SellerLot[] } | null> }>();
+type Lots = { total: number; lots: SellerLot[] } | null;
+const lotsCache = new Map<string, { at: number; value: Lots }>(); // 값만 둔다 — 도는 중인 Promise는 요청 사이에 나누지 않는다 (Workers)
+const lotsFlight = singleFlight<Lots>('part-sellers');
 const FAKE_SELLERS: [string, string][] = [['JP', 'Japan'], ['KR', 'South Korea'], ['DE', 'Germany'], ['US', 'United States'], ['AU', 'Australia']];
 /** 개발 · E2E: 밖에 묻지 않는 같은 대답. 한국으로 배송을 거르면 멀리(미국 · 호주) 있는 가게는 빠진다 */
 function fakeLots(itemId: string, blColor: number, cond: Cond, currency: Currency, shipTo: string | null): { total: number; lots: SellerLot[] } | null {
@@ -55,12 +58,13 @@ export function partSellers(source: Source, currency: Currency, itemId: string, 
   // limit이 기본(5)보다 크면 판매자 인지 구매 계획이 K개를 묻는 것 — 가짜 소스도 판매자 11곳으로 답한다 (기본 호출자는 그대로)
   if (source === 'fake') return Promise.resolve(limit > LOTS_SHOWN ? fakeSellerLots(itemId, blColor, cond, currency, limit) : fakeLots(itemId, blColor, cond, currency, shipTo));
   const key = `${itemId}:${blColor}:${cond}:${currency}:${shipTo ?? ''}${limit === LOTS_SHOWN ? '' : `:${limit}`}`; const hit = lotsCache.get(key);
-  if (hit && Date.now() - hit.at < LOTS_TTL_MS) return hit.value;
-  const value = (async () => { if (!(await takeCall(source))) throw new BudgetUsedUp(); try { return await stockLots(itemId, blColor, cond, currency, shipTo, limit); } catch (e) { await unCall(source).catch(() => {}); throw e; } })(); // 못 읽었으면 오늘 호출 셈에서 거둔다 (망가진 상대가 예산을 태우지 않게)
-  lotsCache.set(key, { at: Date.now(), value });
-  if (lotsCache.size > LOTS_MAX) lotsCache.delete(lotsCache.keys().next().value!);
-  value.catch(() => { if (lotsCache.get(key)?.value === value) lotsCache.delete(key); }); // 실패는 다음에 다시 묻는다
-  return value;
+  if (hit && Date.now() - hit.at < LOTS_TTL_MS) return Promise.resolve(hit.value);
+  return lotsFlight(key, async () => {
+    const value = await (async () => { if (!(await takeCall(source))) throw new BudgetUsedUp(); try { return await stockLots(itemId, blColor, cond, currency, shipTo, limit); } catch (e) { await unCall(source).catch(() => {}); throw e; } })(); // 못 읽었으면 오늘 호출 셈에서 거둔다 (망가진 상대가 예산을 태우지 않게)
+    lotsCache.set(key, { at: Date.now(), value }); // 못 읽었으면 던져서 여기까지 오지 않는다 — 실패는 다음에 다시 묻는다
+    if (lotsCache.size > LOTS_MAX) lotsCache.delete(lotsCache.keys().next().value!);
+    return value;
+  });
 }
 /** 테스트용 */
 export const clearLotsCache = () => lotsCache.clear();

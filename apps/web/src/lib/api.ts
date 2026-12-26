@@ -1,6 +1,7 @@
 // 화면 데이터 읽기 · 액션 부르기. API 서버(apps/api)의 /api/load · /api/rpc와 짝
 import { data, redirect, type ClientLoaderFunctionArgs, type NavigateFunction } from 'react-router';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from '@api/wire';
+import { externalizeBigFiles } from './big-upload';
 
 export type Loaded<F extends LoadFn> = Awaited<ReturnType<F>>;
 
@@ -32,7 +33,9 @@ type Nav = { navigate: NavigateFunction; revalidate: () => Promise<void> };
 let nav: Nav | null = null;
 export const setNav = (n: Nav) => { nav = n; };
 
-async function call(mod: string, fn: string, args: unknown[]): Promise<unknown> {
+async function call(mod: string, fn: string, args0: unknown[]): Promise<unknown> {
+  // 20MB를 넘을 수 있는 파일은 먼저 조각으로 올리고 요청에는 참조만 (lib/big-upload)
+  const { args } = await externalizeBigFiles(args0);
   const headers: Record<string, string> = { [RPC_HEADER]: '1' };
   let body: BodyInit;
   if (args.some((a) => a instanceof FormData)) {

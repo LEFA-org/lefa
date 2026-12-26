@@ -174,7 +174,7 @@ describe.skipIf(!url)('media lab v2 · frozen export snapshot', () => {
     await jobs.finishJob(who.gone.id, r.token, { format: 'png', width: 1080, height: 1080, bytes: 10 });
     const ex = await import('../src/lib/data-export');
     const req = await ex.requestExport(who.gone.id); await ex.buildExport(req.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${req.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.gone.id}/${req.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     const mp = data.mediaProjects.find((x: { id: string }) => x.id === id);
     expect(mp.exports).toEqual([expect.objectContaining({ kind: 'image', status: 'ready', snapshot: expect.objectContaining({ work: expect.objectContaining({ title: 'Private words' }) }) })]);

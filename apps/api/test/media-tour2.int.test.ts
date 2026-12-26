@@ -81,10 +81,9 @@ describe.skipIf(!url)('media lab template merge B: Model Tour', () => {
     }
     const [p] = await db.insert(t.projects).values({ ownerId: who.a.id, title: `Tour rover ${stamp}`, slug: `tour-rover-${stamp}`, status: 'published', visibility: 'public', permissions: t.DEFAULT_PERMISSIONS, publishedAt: new Date() }).returning();
     const key = `packages/${p!.id}/1`;
-    const dir = storage.storagePath(key); mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'parts.json'), JSON.stringify(pkg.parts));
-    writeFileSync(join(dir, 'analysis.json'), JSON.stringify(pkg.analysis));
-    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ model: { bounds: pkg.bounds } }));
+    await storage.put(`${key}/parts.json`, JSON.stringify(pkg.parts));
+    await storage.put(`${key}/analysis.json`, JSON.stringify(pkg.analysis));
+    await storage.put(`${key}/manifest.json`, JSON.stringify({ model: { bounds: pkg.bounds } }));
     const [r] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'web_upload', sourceFileKey: `sources/${p!.id}/1/x.ldr`, sourceFileName: 'x.ldr', status: 'ready',
       packageKey: key, partCount: pkg.instances.length, capabilities: { view3d: true, partSelection: true, poses: false, steps: true } }).returning();
     await db.update(t.projects).set({ currentRevisionId: r!.id }).where(o.eq(t.projects.id, p!.id));

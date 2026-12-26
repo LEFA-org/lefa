@@ -38,6 +38,7 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
       union all select 'media/imports/' || j.id from import_jobs j where j.user_id = ${userId}
       union all select 'imports/' || j.id from import_jobs j where j.user_id = ${userId}
       union all select 'exports/' || ${userId}::text
+      union all select 'uploads/' || ${userId}::text
       union all select 'outputs/' || ${userId}::text`) as unknown as { k: string }[];
     keys.push(...files.map((f) => f.k));
 

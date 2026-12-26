@@ -4,7 +4,7 @@ import { db } from '@api/lib/db';
 import { cancelConversion, retryConversion, type ConversionResult } from '@api/lib/conversions';
 import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
 import { clearRefusedSync, recordBaseConflict, recordNotFound } from '@api/lib/refused-syncs';
-import { read } from '@api/lib/storage';
+import { exists, stream } from '@api/lib/storage';
 import { contentError } from '@api/lib/content-filter';
 import { authed, authedToken, json, problem } from './auth';
 import { ownProject, toRevision } from './shape';
@@ -73,11 +73,12 @@ export async function SOURCE(req: Request, { params }: { params: Promise<{ id: s
   if (!p) return problem(404, 'Project not found.');
   const [rv] = /^\d{1,9}$/.test(number) ? await db.select().from(revisions).where(and(eq(revisions.projectId, p.id), eq(revisions.number, Number(number)))) : [];
   if (!rv) return problem(404, 'Version not found.');
-  const bytes = await read(rv.sourceFileKey).catch(() => null);
-  if (!bytes) return problem(404, 'The uploaded file for this version is missing.');
-  return new Response(new Uint8Array(bytes), {
+  const size = await exists(rv.sourceFileKey);
+  const body = size === null ? null : await stream(rv.sourceFileKey).catch(() => null); // 64MB까지 올라오는 원본 — 메모리에 올리지 않고 흘려 보낸다
+  if (!body) return problem(404, 'The uploaded file for this version is missing.');
+  return new Response(body, {
     headers: {
-      'content-type': 'application/octet-stream', 'content-length': String(bytes.length), 'cache-control': 'private, no-store',
+      'content-type': 'application/octet-stream', 'content-length': String(size), 'cache-control': 'private, no-store',
       'content-disposition': `attachment; filename="${rv.sourceFileName.replace(/["\\]/g, '_')}"`,
     },
   });

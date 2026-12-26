@@ -106,7 +106,7 @@ describe.skipIf(!url)('Fine-tune timeline: markers, lock and hide are saved with
     expect((await save(id, marked, 1)).data).toEqual({ ok: true, revision: 2 });
     const e = await ex.requestExport(who.a.id);
     await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.a.id}/${e.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.a.id}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     const mine = data.mediaProjects.find((m: { id: string }) => m.id === id);
     expect(mine.snapshot.markers).toEqual([{ frame: 45, name: 'Intro' }, { frame: 200 }]);

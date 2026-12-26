@@ -192,7 +192,7 @@ describe.skipIf(!url)('Ops › Media', () => {
     expect((await queueOf(up.revision_id)).map((j) => [j.status, j.error])).toEqual([['failed', 'cancelled']]);
     // 그 사이 워커가 그 버전을 집었어도 (다른 경로로 큐에 다시 들어갔어도) 변환하지 않는다
     expect(await pipe.convertRevision(db, up.revision_id)).toMatchObject({ ok: false, failure: { step: 'cancelled' } });
-    expect(await pipe.exists(`packages/${up.work_id}/${up.revision_id}`)).toBeNull();
+    expect(await pipe.list(`packages/${up.work_id}/${up.revision_id}/`)).toEqual([]); // 패키지 폴더가 남지 않았다
     // 파일 확인 화면은 취소된 파일로 읽는다 (실패와 다른 말)
     const check = (await load('studio-media-project-check', `/studio/media/projects/${up.projectId}/check`, { id: up.projectId }, who.a)).data;
     expect(check.project.model).toMatchObject({ state: 'failed', uploaded: true, failureStep: 'cancelled' });
@@ -217,7 +217,7 @@ describe.skipIf(!url)('Ops › Media', () => {
     expect(Date.now() - started).toBeLessThan(10_000); // 30초짜리 변환기를 기다리지 않았다
     expect(r).toMatchObject({ ok: false, failure: { step: 'cancelled' } });
     expect(await revOf(up.revision_id)).toMatchObject({ status: 'failed', failure: { step: 'cancelled' }, packageKey: null });
-    expect(await pipe.exists(`packages/${up.work_id}/${up.revision_id}`)).toBeNull();
+    expect(await pipe.list(`packages/${up.work_id}/${up.revision_id}/`)).toEqual([]); // 패키지 폴더가 남지 않았다
     expect((await audits(up.revision_id)).map((x) => [x.actorId, x.action, x.targetKind, x.data])).toEqual([[who.staff.id, 'media.conversion.cancel', 'revision', { user: who.b.id, was: 'converting' }]]);
     // 다 된 것 · Studio 작품의 버전 · 없는 것
     await db.update(t.revisions).set({ status: 'ready', failure: null }).where(o.eq(t.revisions.id, up.revision_id));

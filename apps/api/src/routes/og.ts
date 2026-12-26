@@ -4,8 +4,9 @@
 // 카드는 검색엔진 색인 대상이 아니다 (noindex). 같은 입력이면 같은 ETag라 304로 끝난다
 import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
-import { cachedCard, defaultCard, OgBusy, ogTag, profileCard, workCard } from '@api/lib/og-image';
-import { exists, read } from '@api/lib/storage';
+// 카드를 그리는 곳(sharp)은 Node 구현뿐이다 — Workers 번들에서는 package.json imports가 platform/og-image.workers.ts로 바꿔 sharp를 번들에 넣지 않는다 (나중에 컨테이너가 그린다)
+import { cachedCard, defaultCard, OgBusy, OgUnavailable, ogTag, profileCard, workCard } from '#platform/og-image';
+import { exists, readBuffer } from '@api/lib/storage';
 import { buildableReady } from '@api/lib/queries/shared';
 import { projectPublic, projectReachable, suspended } from '@api/lib/visibility';
 import { siteHost, workAddress } from '@api/lib/site-host';
@@ -20,7 +21,7 @@ const stem = (file: string) => (file.toLowerCase().endsWith('.png') ? file.slice
 
 async function source(key: string | null): Promise<Buffer | null> {
   if (!key) return null;
-  try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await read(key) : null; } catch { return null; }
+  try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await readBuffer(key) : null; } catch { return null; }
 }
 
 async function send(req: Request, key: string, draw: () => Promise<Buffer>, maxAge: number): Promise<Response> {
@@ -31,6 +32,7 @@ async function send(req: Request, key: string, draw: () => Promise<Buffer>, maxA
     const png = await cachedCard(key, draw);
     return new Response(new Uint8Array(png), { headers: { ...headers, 'content-length': String(png.length) } });
   } catch (e) {
+    if (e instanceof OgUnavailable) return new Response('The share card isn’t drawn here.', { status: 501, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }); // Workers: 그리는 서비스(컨테이너)에 아직 안 이어졌다
     if (key === 'default') throw e;
     if (!(e instanceof OgBusy)) console.error(`[og] ${key.split('\n')[0]} ${(e as Error).message}`);
     return fallback(req, 60); // 그리지 못했으면 잠깐만 기본 카드 (곧 다시 그린다)

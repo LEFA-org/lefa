@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { annotations, comments, connect, DEFAULT_PERMISSIONS, notifications, profiles, projects, revisions, users } from '@lefa/db';
-import { convertRevision, drain, enqueue, litorPackBin, put, readPackage, setCurrentRevision, storagePath } from '../src';
+import { convertRevision, drain, enqueue, litorPackBin, put, readPackageAt, setCurrentRevision } from '../src';
 import { readFile } from 'node:fs/promises';
 
 // 실제 litor-pack과 LDraw 라이브러리, 테스트 DB가 있어야 돈다
@@ -41,7 +41,7 @@ describe.skipIf(!ready)('convertRevision', () => {
     expect(r!.status).toBe('ready');
     expect(r!.partCount).toBe(61);
     expect(r!.capabilities).toMatchObject({ view3d: true, partSelection: true });
-    const pkg = await readPackage(storagePath(r!.packageKey!));
+    const pkg = await readPackageAt(r!.packageKey!);
     expect(pkg.parts.instances).toHaveLength(61);
     const [p] = await db.select().from(projects).where(eq(projects.id, projectId));
     expect(p!.currentRevisionId).toBe(id);
@@ -63,7 +63,7 @@ describe.skipIf(!ready)('convertRevision', () => {
     let lastPart = text.length - 1;
     while (!text[lastPart]!.startsWith('1 ')) lastPart--;
     const v3 = await upload(3, new TextEncoder().encode(text.filter((_, i) => i !== lastPart).join('\n')));
-    const pkg = await readPackage(storagePath(first!.packageKey!));
+    const pkg = await readPackageAt(first!.packageKey!);
     const ids = pkg.parts.instances.map((i) => i.id);
     const pin = async (number: number, partId: string) => {
       const [c] = await db.insert(comments).values({ authorId: owner, targetKind: 'project', targetId: projectId, body: `pin ${number}` }).returning();

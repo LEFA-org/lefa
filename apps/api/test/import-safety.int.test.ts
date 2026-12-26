@@ -18,10 +18,11 @@ describe.skipIf(!url)('import safety', () => {
   /** 압축을 저장하고 사진 압축(files) 작업을 만든다 */
   const jobWith = async (files: Record<string, Uint8Array>, source: 'files' | 'instagram' = 'files') => {
     const key = `imports/safety/archive-${++n}.zip`;
-    const path = storage.storagePath(key); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, zipSync(files, { level: 6 }));
+    await storage.put(key, zipSync(files, { level: 6 }));
     const [j] = await db.insert(t.importJobs).values({ userId, source, title: 'Safety', stats: { archives: [key] } }).returning();
     return j!.id;
   };
+  const folder = async (dir: string) => (await storage.list(`${dir}/`)).length > 0; // 폴더에 파일이 있나
   const jobOf = async (id: string) => (await db.select().from(t.importJobs).where(o.eq(t.importJobs.id, id)))[0]!;
   const itemsOf = (id: string) => db.select().from(t.importItems).where(o.eq(t.importItems.jobId, id)).orderBy(t.importItems.position);
 
@@ -114,19 +115,19 @@ describe.skipIf(!url)('import safety', () => {
     const fresh = await jobWith({ 'e/1.png': png(33) }); await run.fetchImport(fresh);
     expect(await run.sweepImports()).toBeGreaterThanOrEqual(2);
     expect((await jobOf(done)).stats.tempCleared).toBe(true);
-    expect(await storage.exists(`media/imports/${done}`)).toBeNull();
+    expect(await folder(`media/imports/${done}`)).toBe(false);
     expect(await jobOf(stale)).toMatchObject({ status: 'cancelled', error: expect.stringMatching(/30 days/) });
     expect((await jobOf(fresh)).stats.tempCleared).toBeUndefined();
-    expect(await storage.exists(`media/imports/${fresh}`)).not.toBeNull();
+    expect(await folder(`media/imports/${fresh}`)).toBe(true);
     // 작업 행이 없어진 파일(예전에 탈퇴한 계정이 남긴 압축)도 지운다. 작업이 있는 것 · ID 모양이 아닌 폴더는 그대로
     const gone = '0b9a3c52-1d4e-4f6a-9b7c-2e5d8f1a3c40';
     await storage.put(`imports/${gone}/archive-1.zip`, new Uint8Array([1])); await storage.put(`media/imports/${gone}/x.jpg`, new Uint8Array([1]));
     await storage.put(`imports/${fresh}/archive-1.zip`, new Uint8Array([1]));
     await run.sweepImports();
-    expect(await storage.exists(`imports/${gone}`)).toBeNull();
-    expect(await storage.exists(`media/imports/${gone}`)).toBeNull();
+    expect(await folder(`imports/${gone}`)).toBe(false);
+    expect(await folder(`media/imports/${gone}`)).toBe(false);
     expect(await storage.exists(`imports/${fresh}/archive-1.zip`)).not.toBeNull();
-    expect(await storage.exists('imports/safety')).not.toBeNull();
+    expect(await folder('imports/safety')).toBe(true);
   });
 
   it('caps a project gallery at 100 photos', async () => {

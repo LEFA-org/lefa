@@ -1,4 +1,3 @@
-import { Readable } from 'node:stream';
 import { getViewer } from '@api/lib/auth';
 import { lookupPdf } from '@api/lib/guide/pdfs';
 import { projectById } from '@api/lib/queries/project';
@@ -18,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (size === null) return new Response('Not found', { status: 404 });
   const attach = q.get('download') === '1' && (p.permissions.allowDownloads || p.isOwner);
   const name = `${p.title.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'instructions'}${found.number ? `-v${found.number}` : ''}.pdf`;
-  return new Response(Readable.toWeb(stream(found.key)) as ReadableStream, {
+  return new Response(await stream(found.key), {
     headers: {
       'content-type': 'application/pdf', 'content-length': String(size), 'x-content-type-options': 'nosniff',
       'content-disposition': `${attach ? 'attachment' : 'inline'}; filename="${name}"`,

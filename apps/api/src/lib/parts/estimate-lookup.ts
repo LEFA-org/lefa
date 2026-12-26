@@ -1,5 +1,6 @@
 // 작품 예상 비용의 시세 조회 (D32): 창작자가 "가격 계산하기"를 누르면 이 작품의 줄마다 BrickLink 시세를 물어 캐시에 넣는다.
 // 새 조회기를 만들지 않는다 — 구매 계획과 같은 fetchMarket(캐시 · 하루 호출 한도 · 실패는 거두기)을 쓴다. 값은 quickEstimate가 캐시에서 읽는다
+import { sharedState } from '../shared-state';
 import { catalog } from './catalog';
 import { ESTIMATE_LOOKUP } from './estimate-lookup-config';
 import type { EstimateLine } from './estimate';
@@ -34,7 +35,7 @@ export function planLookups(
 }
 
 /** 같은 작품의 조회는 한 번에 하나 — 도중에 또 누르면 같은 조회를 기다린다 (이 프로세스 안. 여러 프로세스면 아래 속도 제한이 막는다) */
-const inFlight = new Map<string, Promise<LookupResult>>();
+const inFlight = sharedState('estimate-lookup', () => new Map<string, Promise<LookupResult>>()); // Workers: 요청 안에서만 나눈다 (lib/shared-state)
 export type LookupResult = {
   source: 'bricklink' | 'fake' | null; asked: number; skipped: number; failed: number; left: number; fresh: number; limited: boolean;
   /** 시세는 받았는데 싼 매물 목록을 못 받은 칸 수 (오류 · 하루 한도)와 다시 물을 수 있는 가장 이른 시각 (ISO). 그 전에는 같은 칸을 다시 묻지 않는다 */
@@ -48,10 +49,11 @@ export type LookupResult = {
  */
 export function lookupWorkPrices(projectId: string, lines: EstimateLine[], beforeAsk?: (n: number) => Promise<boolean>, only?: 'used', force = false): { joined: boolean; result: Promise<LookupResult> } {
   const key = `${projectId}:${only ?? 'all'}${force ? ':force' : ''}`;
-  const running = inFlight.get(key);
+  const flights = inFlight();
+  const running = flights.get(key);
   if (running) return { joined: true, result: running };
-  const p = run(lines, beforeAsk, only, force).finally(() => inFlight.delete(key));
-  inFlight.set(key, p);
+  const p = run(lines, beforeAsk, only, force).finally(() => flights.delete(key));
+  flights.set(key, p);
   return { joined: false, result: p };
 }
 

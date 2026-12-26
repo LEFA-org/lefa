@@ -5,12 +5,19 @@ import { loadUrl, unwrap, type Loaded } from './api';
 
 export const API_ORIGIN = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
 // cf-ipcountry · referer: Analytics(S3)의 조회 이벤트가 나라 · 유입처를 정리한다 (호스트 · ISO 국가 코드만 남는다 — docs/analytics-events.md). utm_*는 주소에 실려 간다
-const FORWARD = ['cookie', 'user-agent', 'accept-language', 'x-forwarded-for', 'cf-ipcountry', 'referer'];
+// cf-connecting-ip: Workers의 API는 이것만 접속자 IP로 믿는다 (진입점이 정한 값 — workers/client-ip.ts). Node 진입점은 이 머리를 지우므로 그쪽에는 오지 않는다
+const FORWARD = ['cookie', 'user-agent', 'accept-language', 'x-forwarded-for', 'cf-connecting-ip', 'cf-ipcountry', 'referer'];
+
+/** API를 부르는 길. Cloudflare Worker 진입점이 서비스 바인딩으로 바꿔 끼운다 (없으면 전역 fetch — Node) */
+type ApiTransport = (req: Request) => Promise<Response>;
+let transport: ApiTransport | null = null;
+export const setApiTransport = (t: ApiTransport | null): void => { transport = t; };
 
 export async function apiFetch<T>(name: string, request: Request, params: Record<string, string | undefined> = {}): Promise<T> {
   const headers = new Headers();
   for (const h of FORWARD) { const v = request.headers.get(h); if (v) headers.set(h, v); }
-  const res = await fetch(loadUrl(name, new URL(request.url), params, API_ORIGIN), { headers, signal: request.signal });
+  const url = loadUrl(name, new URL(request.url), params, API_ORIGIN);
+  const res = transport ? await transport(new Request(url, { headers, signal: request.signal })) : await fetch(url, { headers, signal: request.signal });
   return unwrap(decode<Envelope<T>>(await res.text()));
 }
 

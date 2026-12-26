@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, projects, revisions } from '@lefa/db';
-import { setCurrentRevision } from '@lefa/pipeline';
+import { setCurrentRevision } from '@lefa/pipeline/revisions';
 import { audit } from '@api/lib/moderation';
 import { contentError } from '@api/lib/content-filter';
 import { db } from '@api/lib/db';

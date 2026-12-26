@@ -11,8 +11,28 @@ const api = { target, configure: (proxy: { on: (e: 'proxyReq', f: (p: { setHeade
 } };
 // 개발 서버도 운영과 같은 보안 헤더를 붙인다 — E2E가 CSP에 걸리는 것을 미리 잡는다
 const devSecurity = (): Plugin => ({ name: 'lefa-security-headers', configureServer(server) { const h = securityHeaders({ dev: true }); server.middlewares.use((_req, res, next) => { for (const [k, v] of Object.entries(h)) res.setHeader(k, v); next(); }); } });
-export default defineConfig({
-  plugins: [reactRouter(), devSecurity()],
+// LEFA_TARGET=cloudflare일 때만 Workers 빌드 도구를 올린다 — 기본(Node) 빌드는 이 파일의 다른 부분과 결과가 같다
+const cloudflareTarget = process.env.LEFA_TARGET === 'cloudflare';
+// 정적 파일(build-cf/client)에 붙는 헤더. Workers의 assets는 Worker 앞에서 답하므로 server.mjs가 하던 보안 헤더 · 오래 캐시를 _headers로 대신한다
+// (Worker가 만드는 응답 — 화면 · API 넘기기 — 은 workers/app.ts가 붙인다). 값의 원본은 security-headers.mjs 하나
+const cloudflareHeaders = (): Plugin => ({
+  name: 'lefa-cloudflare-headers',
+  apply: 'build',
+  generateBundle() {
+    if (this.environment.name !== 'client') return;
+    const block = (pattern: string, h: Record<string, string>) => `${pattern}\n${Object.entries(h).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n`;
+    this.emitFile({ type: 'asset', fileName: '_headers', source: [
+      block('/*', securityHeaders()),
+      block('/assets/*', { 'Cache-Control': 'public, max-age=31536000, immutable' }),
+    ].join('\n') });
+  },
+});
+export default defineConfig(async () => ({
+  plugins: [
+    ...(cloudflareTarget ? [(await import('@cloudflare/vite-plugin')).cloudflare({ viteEnvironment: { name: 'ssr' } }), cloudflareHeaders()] : []),
+    reactRouter(),
+    devSecurity(),
+  ],
   resolve: {
     alias: {
       '@api': fileURLToPath(new URL('../api/src', import.meta.url)),
@@ -22,4 +42,4 @@ export default defineConfig({
   optimizeDeps: { include: ['lucide-react', 'superjson', 'ultima-ds', 'mediabunny', 'three'] },
   server: { proxy: { '/api': api, '/files': api, '/robots.txt': api, '/sitemap.xml': api, '^/out/': api, '^/og/': api, '^/i/': api } },
   ssr: { noExternal: ['ultima-ds', '@lefa/viewer', '@lefa/model-package'] },
-});
+}));

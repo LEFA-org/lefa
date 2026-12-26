@@ -1,5 +1,5 @@
 // 압축 파일 읽기 — Instagram "내 정보 다운로드"(JSON) 압축과, 사진을 모은 압축. 필요한 항목만 꺼낸다 (큰 압축도 메모리에 다 올리지 않는다)
-import yauzl from 'yauzl';
+import yauzl from '#platform/yauzl'; // Workers에서는 읽지 않는 자리가 들어온다 (platform/yauzl.workers.ts)
 
 export type ZipEntry = yauzl.Entry;
 

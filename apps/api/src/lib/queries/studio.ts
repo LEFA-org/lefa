@@ -1,14 +1,13 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
-import { previewRebase } from '@lefa/pipeline';
+import { previewRebase } from '@lefa/pipeline/revisions';
 import type { MediaDerivation, RevisionUnmatched } from '@lefa/db';
 import type { SavedCamera } from '../camera';
 import type { CropRect, Rotation } from '../media-derive-config';
 import { isUuid } from '../analytics-events';
 import { db } from '../db';
-import { exists, mediaUrl, storagePath } from '../storage';
+import { singleFlight } from '../shared-state';
+import { exists, mediaUrl, readText } from '../storage';
 import { toneFor, type CreatorRef, type MediaRef, type ProjectVisibility } from '../view';
 import { mediaJson, toMedia } from './shared';
 import { liveCover } from '../published-media';
@@ -96,13 +95,16 @@ export async function buildLogFor(ownerId: string, projectId: string, rows: numb
 }
 
 // ── 부품 이름 (핀이 가리키는 부품 · 색). parts.json을 한 번만 읽는다
-const partsCache = new Map<string, Promise<PartsFile | null>>();
+const partsCache = new Map<string, PartsFile | null>(); // 값만 둔다 (Promise는 요청 사이에 나누지 않는다 — Workers). 읽는 중인 것은 partsFlight가 요청 안에서만 하나로 묶는다
+const partsFlight = singleFlight<PartsFile | null>('studio-parts');
 function partsFor(packageKey: string): Promise<PartsFile | null> {
-  if (!partsCache.has(packageKey)) {
-    partsCache.set(packageKey, readFile(join(storagePath(packageKey), 'parts.json'), 'utf8').then((t) => parsePackageFile('parts', JSON.parse(t))).catch(() => null));
+  if (partsCache.has(packageKey)) return Promise.resolve(partsCache.get(packageKey)!);
+  return partsFlight(packageKey, async () => {
+    const value = await readText(`${packageKey}/parts.json`).then((t) => parsePackageFile('parts', JSON.parse(t))).catch(() => null);
+    partsCache.set(packageKey, value);
     if (partsCache.size > 50) partsCache.delete(partsCache.keys().next().value!);
-  }
-  return partsCache.get(packageKey)!;
+    return value;
+  });
 }
 /** 'Technic Beam 7 · Black' — 패키지에서 부품을 못 찾으면 null */
 export async function partLabel(packageKey: string | null, partId: string | null): Promise<string | null> {

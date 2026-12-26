@@ -1,13 +1,17 @@
-import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { isWorkers } from './runtime';
 
 // .env는 저장소 루트 하나만 쓴다 (워커 · DB 스크립트와 같이). 이미 있는 환경 변수는 덮지 않는다
+// Workers에는 저장소도 .env도 없다 (설정은 wrangler vars · secrets가 process.env로 들어온다) — fs를 불러오지도 않는다 (번들에 node:fs가 들어가지 않게 getBuiltinModule로)
+const fs = isWorkers() ? undefined : (process.getBuiltinModule?.('node:fs') as typeof import('node:fs') | undefined);
+const exists = (p: string) => !!fs?.existsSync(p);
 export const repoRoot = (() => {
   let d = process.cwd();
-  while (!existsSync(join(d, 'pnpm-workspace.yaml'))) { const up = dirname(d); if (up === d) return process.cwd(); d = up; }
+  if (!fs) return d;
+  while (!exists(join(d, 'pnpm-workspace.yaml'))) { const up = dirname(d); if (up === d) return process.cwd(); d = up; }
   return d;
 })();
-if (existsSync(join(repoRoot, '.env'))) process.loadEnvFile(join(repoRoot, '.env'));
+if (typeof process.loadEnvFile === 'function' && exists(join(repoRoot, '.env'))) process.loadEnvFile(join(repoRoot, '.env'));
 
 // 실행 환경 — LEFA_ENV: development(기본) · test · staging · production. NODE_ENV=production이면 따로 적지 않아도 production.
 // 배포 환경(staging · production)은 꼭 있어야 할 값이 빠졌으면 뜨지 않는다. 실제 결제는 production에서만 켤 수 있다
@@ -30,9 +34,12 @@ export function envProblems(env: NodeJS.ProcessEnv = process.env): string[] {
   const pair = (names: string[]) => { const set = names.filter((n) => env[n]); if (set.length && set.length < names.length) out.push(`Set all of ${names.join(', ')} or none (missing ${names.filter((n) => !env[n]).join(', ')}).`); };
   pair(['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']);
   pair(['BRICKLINK_CONSUMER_KEY', 'BRICKLINK_CONSUMER_SECRET', 'BRICKLINK_TOKEN', 'BRICKLINK_TOKEN_SECRET']);
+  if (env.MAIL_PROVIDER?.toLowerCase() === 'http') for (const n of ['MAIL_HTTP_KEY', 'MAIL_FROM']) if (!env[n]) out.push(`${n} is required when MAIL_PROVIDER=http.`);
   if (env.COMMERCE_LIVE === '1' && at !== 'production') out.push(`COMMERCE_LIVE=1 takes real payments, so it only runs in production (this is ${at}).`);
   if (at === 'staging' || at === 'production') {
-    for (const n of ['DATABASE_URL', 'APP_URL', 'API_ORIGIN', 'STORAGE_DIR']) if (!env[n]) out.push(`${n} is required in ${at}.`);
+    // 파일 저장소: 로컬 디스크(STORAGE_DIR) 또는 S3 호환(STORAGE_DRIVER=s3 — packages/pipeline/src/storage.ts). R2 바인딩은 Workers 진입점이 직접 넣는다
+    const files = env.STORAGE_DRIVER?.toLowerCase() === 's3' ? ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] : ['STORAGE_DIR'];
+    for (const n of ['DATABASE_URL', 'APP_URL', 'API_ORIGIN', ...files]) if (!env[n]) out.push(`${n} is required in ${at}.`);
     if (env.APP_URL && !env.APP_URL.startsWith('https://')) out.push(`APP_URL must be https in ${at} (session cookies are Secure).`);
     if (env.NODE_ENV !== 'production') out.push(`NODE_ENV must be production in ${at}.`);
     if (env.DATABASE_URL && /\/lefa_(test|e2e)\b/.test(env.DATABASE_URL)) out.push(`DATABASE_URL points at a test database in ${at}.`);

@@ -1,4 +1,3 @@
-import { Readable } from 'node:stream';
 import { getViewer } from '@api/lib/auth';
 import { revisionAccess } from '@api/lib/queries/revisions';
 import { exists, stream } from '@api/lib/storage';
@@ -22,11 +21,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const headers = { 'content-type': file.endsWith('.glb') ? 'model/gltf-binary' : 'application/json', 'cache-control': 'private, max-age=3600' }; // 비공개로 바뀌면 한 시간 안에 막힌다
   if (PARTS_INFO.has(file) && !a.canParts) {
     if (file !== 'parts.json') return new Response('Forbidden', { status: 403 });
-    const { read } = await import('@api/lib/storage');
-    const parts = JSON.parse((await read(key)).toString('utf8'));
+    const { readText } = await import('@api/lib/storage');
+    const parts = JSON.parse(await readText(key));
     parts.parts = parts.parts.map(() => ({ designation: '', name: 'Hidden part', category: '' }));
     parts.colors = parts.colors.map((c: { code: number; rgb: string; alpha?: number }) => ({ code: c.code, name: '', rgb: c.rgb, alpha: c.alpha }));
     return Response.json(parts, { headers });
   }
-  return new Response(Readable.toWeb(stream(key)) as ReadableStream, { headers: { ...headers, 'content-length': String(size) } });
+  return new Response(await stream(key), { headers: { ...headers, 'content-length': String(size) } });
 }

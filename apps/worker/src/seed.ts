@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
 import { connect } from '@lefa/db';
 import * as s from '@lefa/db/schema';
-import { convertRevision, put, readPackage, repoRoot, storagePath, writeCatalog } from '@lefa/pipeline';
+import { convertRevision, put, readPackageAt, repoRoot, writeCatalog } from '@lefa/pipeline';
 import { lefaEnv, seedAllowed } from '../../api/src/lib/env';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -170,7 +170,7 @@ export async function seed(url = process.env.DATABASE_URL) {
       for (const who of ['mira', 'jun', 'alex']) await db.insert(s.likes).values({ userId: ids[who]!, postId: po!.id });
       // 3D 주석 두 개 — 부품에 고정. 3D 댓글은 프로젝트에 모이고, 이 게시물의 3D 화면에서 달린 것으로 남긴다
       const [rev] = await db.select().from(s.revisions).where(eq(s.revisions.id, sp.revisionId));
-      const pkg = await readPackage(storagePath(rev!.packageKey!));
+      const pkg = await readPackageAt(rev!.packageKey!);
       const b = pkg.manifest.model.bounds; const c = b.min.map((v, i) => (v + b.max[i]!) / 2) as [number, number, number];
       const size = Math.max(...b.max.map((v, i) => v - b.min[i]!));
       const camera = { position: [c[0] + size * 1.2, c[1] + size * 0.7, c[2] + size * 1.2] as [number, number, number], target: c, fov: 40 };
@@ -185,7 +185,7 @@ export async function seed(url = process.env.DATABASE_URL) {
   const car = sampleProjects.find((p) => p.title === 'Sample Car');
   if (car) {
     const [rev] = await db.select().from(s.revisions).where(eq(s.revisions.id, car.revisionId));
-    const pkg = await readPackage(storagePath(rev!.packageKey!));
+    const pkg = await readPackageAt(rev!.packageKey!);
     const count = new Map<string, { part: string; color: number; qty: number }>();
     for (const i of pkg.parts.instances) { const part = pkg.parts.parts[i.part]!.designation.toLowerCase(); const k = `${part}:${i.color}`; const e = count.get(k) ?? { part, color: i.color, qty: 0 }; e.qty++; count.set(k, e); }
     const rows = [...count.values()].map((e, n) => ({ ...e, qty: n % 5 === 0 ? Math.max(0, e.qty - 2) : n % 7 === 3 ? 0 : e.qty + (n % 3) })).filter((e) => e.qty > 0);

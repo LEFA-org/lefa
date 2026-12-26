@@ -115,3 +115,40 @@ describe('stockQuote with the cheapest lots', () => {
     expect((await bl.stockQuote('3001', 5, 'N', 'USD', { ladder: b.ladder }))?.ladder).toEqual([[2, 0.05], [7, 0.09]]); expect(asked).toBe(1); expect(b.calls.take).toBe(0);
   });
 });
+
+// Workers판 모사 서버(apps/bl-turn): 비밀값 머리와 시간 제한 — 둘 다 설정이 있을 때만 (Node 모사 서버·공식 API에는 그대로)
+describe('bl-turn Worker: secret header and timeout', () => {
+  afterEach(() => { setBricklinkFetch(null); for (const k of ['BRICKLINK_OFFICIAL_BASE', 'BRICKLINK_PACE_MS', 'BRICKLINK_BASE_URL', 'BL_TURN_SECRET', 'BRICKLINK_TIMEOUT_MS']) delete process.env[k]; });
+  const price = { qty_avg_price: '0.2000', min_price: '0.0500', unit_quantity: 40, total_quantity: 5000 };
+  async function load(env: Record<string, string>) {
+    for (const k of ['BRICKLINK_BASE_URL', 'BL_TURN_SECRET', 'BRICKLINK_TIMEOUT_MS']) delete process.env[k];
+    Object.assign(process.env, { BRICKLINK_PACE_MS: '0', ...env });
+    vi.resetModules(); return import('../src/lib/bricklink');
+  }
+  const capture = () => { const seen: { url: string; headers: Record<string, string>; signal?: AbortSignal | null }[] = [];
+    return { seen, fetcher: ((u: string, init: RequestInit) => { seen.push({ url: u, headers: Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>)), signal: init.signal }); return ok(price)(u as never); }) as unknown as typeof fetch }; };
+
+  it('sends x-bl-turn-key to the proxy only when BL_TURN_SECRET is set', async () => {
+    const withKey = await load({ BRICKLINK_BASE_URL: 'https://bl.example.workers.dev/api/store/v1', BL_TURN_SECRET: 'sekret' }); const a = capture();
+    withKey.setBricklinkFetch(a.fetcher); await withKey.stockQuote('3001', 5, 'N', 'USD');
+    expect(a.seen[0]!.headers['x-bl-turn-key']).toBe('sekret');
+    const noKey = await load({ BRICKLINK_BASE_URL: 'http://127.0.0.1:4150/api/store/v1' }); const b = capture();
+    noKey.setBricklinkFetch(b.fetcher); await noKey.stockQuote('3001', 5, 'N', 'USD');
+    expect(b.seen[0]!.headers['x-bl-turn-key']).toBeUndefined();
+  });
+  it('never sends the secret to the official API, even when the secret is set', async () => {
+    const bl = await load({ BL_TURN_SECRET: 'sekret' }); const c = capture(); // BRICKLINK_BASE_URL 없음 = 공식 주소
+    bl.setBricklinkFetch(c.fetcher); await bl.stockQuote('3001', 5, 'N', 'USD');
+    expect(c.seen[0]!.url.startsWith('https://api.bricklink.com/')).toBe(true);
+    expect(c.seen[0]!.headers['x-bl-turn-key']).toBeUndefined();
+  });
+  it('keeps the 10 s default timeout and lets BRICKLINK_TIMEOUT_MS raise it', async () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const d = await load({ BRICKLINK_BASE_URL: 'http://127.0.0.1:4150/api/store/v1' }); d.setBricklinkFetch(capture().fetcher); await d.stockQuote('3001', 5, 'N', 'USD');
+      expect(spy).toHaveBeenLastCalledWith(10_000);
+      const w = await load({ BRICKLINK_BASE_URL: 'http://127.0.0.1:4150/api/store/v1', BRICKLINK_TIMEOUT_MS: '30000' }); w.setBricklinkFetch(capture().fetcher); await w.stockQuote('3001', 5, 'N', 'USD');
+      expect(spy).toHaveBeenLastCalledWith(30_000);
+    } finally { spy.mockRestore(); }
+  });
+});

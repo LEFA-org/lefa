@@ -1,15 +1,13 @@
 // 구매 계획 작업 (워커 · wanted_optimize): 목록 · 내 부품 · 모델의 가시성을 모으고, 모자란 시세를 물어 캐시에 넣은 뒤 optimize로 계획을 만든다.
 // 시세를 물을 수 없어도(키 없음 · 한도) 계획은 나온다 — 값만 빈다. 워커도 이 파일을 쓰므로 상대 경로만 쓴다
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { enqueue } from '@lefa/pipeline';
+import { enqueue } from '@lefa/pipeline/enqueue';
 import type { Catalog } from '@lefa/pipeline/catalog';
 import { jobs, revisions, wantedLists, wantedPlans, type PlanSnapshotJson } from '@lefa/db';
 import { parsePackageFile } from '@lefa/model-package';
 import { db } from '../db';
 import { rateLimited } from '../limits';
-import { storagePath } from '../storage';
+import { readText } from '../storage';
 import { catalog } from './catalog';
 import { cachedMarket, fetchMarket, marketSource, type Currency } from './market';
 import { recordMarket } from './market-snap';
@@ -27,10 +25,10 @@ export const HIDDEN_AT = 0;
 /** 리비전 패키지에서: 부품:색마다 개수(모델 전체 수요)와 그중 안 보이는 개수. analysis.json에 가시성이 없으면 usage는 null */
 export type ModelUsage = { demand: Map<string, number>; usage: Usage | null; /** 부품:색마다 안 보이는 · 보이는 인스턴스 번호 (3D에서 바뀌는 부품을 가리킨다) */ ids: Map<string, { hidden: string[]; visible: string[] }> };
 export async function modelUsage(packageKey: string): Promise<ModelUsage> {
-  const dir = storagePath(packageKey);
-  const parts = parsePackageFile('parts', JSON.parse(await readFile(join(dir, 'parts.json'), 'utf8')));
+  const dir = packageKey;
+  const parts = parsePackageFile('parts', JSON.parse(await readText(`${dir}/parts.json`)));
   // litor-pack rays-v1: 목록에 없는 부품은 재지 못한 것(형상 없음) — 안 보인다고 보지 않는다
-  const analysis = await readFile(join(dir, 'analysis.json'), 'utf8').then((t) => parsePackageFile('analysis', JSON.parse(t))).catch(() => null);
+  const analysis = await readText(`${dir}/analysis.json`).then((t) => parsePackageFile('analysis', JSON.parse(t))).catch(() => null);
   const vis = analysis?.visibility?.instances ?? null;
   const demand = new Map<string, number>(); const usage: Usage = new Map(); const ids: ModelUsage['ids'] = new Map();
   for (const i of parts.instances) {

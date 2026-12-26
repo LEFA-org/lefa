@@ -97,7 +97,7 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
       expect(w).toMatchObject({ ownerId: who.a.id, origin: 'media_lab', status: 'draft', visibility: 'private', title: 'My Car v2', publishedAt: null });
       const [rv] = await db.select().from(t.revisions).where(o.eq(t.revisions.id, revisionId));
       expect(rv).toMatchObject({ number: 1, status: 'uploaded', source: 'web_upload', sourceFileName: 'My Car v2.ldr' });
-      expect(readFileSync(storage.storagePath(rv!.sourceFileKey), 'utf8')).toBe(LDR.toString());
+      expect(await storage.readText(rv!.sourceFileKey)).toBe(LDR.toString());
       const jobs = await db.select().from(t.jobs).where(o.sql`${t.jobs.kind} = 'convert_revision' and ${t.jobs.payload}->>'revisionId' = ${revisionId}`);
       expect(jobs).toHaveLength(1); expect(jobs[0]!.payload).toMatchObject({ makeCurrent: true });
       // 같은 upload:<사람> 한도를 쓴다
@@ -165,12 +165,12 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
       expect(copy).toMatchObject({ ok: true });
       expect(await rpc('media-projects', 'deleteMediaProject', [id], who.a)).toEqual({ ok: true });
       expect(await db.select().from(t.projects).where(o.eq(t.projects.id, workId))).toHaveLength(1);
-      expect(existsSync(storage.storagePath(rv!.sourceFileKey))).toBe(true);
+      expect(await storage.exists(rv!.sourceFileKey)).not.toBeNull();
       expect(await rpc('media-projects', 'deleteMediaProject', [copy.id], who.a)).toEqual({ ok: true });
       expect(await db.select().from(t.projects).where(o.eq(t.projects.id, workId))).toHaveLength(0);
       expect(await db.select().from(t.revisions).where(o.eq(t.revisions.id, revisionId))).toHaveLength(0);
       expect(await db.select().from(t.jobs).where(o.sql`${t.jobs.payload}->>'revisionId' = ${revisionId} and ${t.jobs.status} = 'queued'`)).toHaveLength(0);
-      expect(existsSync(storage.storagePath(`sources/${workId}`))).toBe(false);
+      expect(await storage.list(`sources/${workId}/`)).toEqual([]);
       // 보통 작품은 그대로
       expect((await db.select().from(t.projects).where(o.eq(t.projects.ownerId, who.a.id))).map((p) => p.title)).toEqual([`MUP visible ${stamp}`]);
     });
@@ -263,7 +263,7 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
     const { project_id: workId } = await workOf(p.id);
     const ex = await import('../src/lib/data-export');
     const req = await ex.requestExport(who.gone.id); await ex.buildExport(req.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.gone.id}/${req.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.gone.id}/${req.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.projects).toEqual([]);
     expect(data.mediaLabUploads).toEqual([expect.objectContaining({ id: workId, title: 'Ship', versions: [expect.objectContaining({ number: 1 })] })]);
@@ -272,6 +272,6 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
     const { deleteAccount } = await import('../src/lib/account-delete');
     expect(await deleteAccount(who.gone.id)).toMatchObject({ ok: true });
     expect(await db.select().from(t.projects).where(o.eq(t.projects.id, workId))).toHaveLength(0);
-    expect(existsSync(storage.storagePath(`sources/${workId}`))).toBe(false);
+    expect(await storage.list(`sources/${workId}/`)).toEqual([]);
   });
 });

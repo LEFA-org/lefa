@@ -1,7 +1,5 @@
 // 댓글 · 3D 핀 쓰기의 공통 규칙 — 웹 액션(actions/comments · actions/annotations)과 Litor API가 같이 쓴다.
 // 여기 함수는 쓰는 사람 id를 인자로 받으므로 actions/ 아래에 두면 안 된다 (그곳의 내보낸 함수는 웹에서 바로 부를 수 있다)
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { annotations, comments, notifications, posts, projects, revisions } from '@lefa/db';
@@ -9,7 +7,7 @@ import { commentingTooFast, visibleTarget } from './access';
 import { contentError } from './content-filter';
 import { LIMITS, rateLimited, requestIp } from './limits';
 import { db } from './db';
-import { storagePath } from './storage';
+import { readText } from './storage';
 
 export type CommentResult = { ok: true; id: string } | { ok: false; needLogin?: true; error?: string };
 type Kind = 'post' | 'project';
@@ -111,7 +109,7 @@ export async function reattachPin(userId: string, commentId: string, partId: str
 async function instanceIds(packageKey: string | null): Promise<Set<string> | null> {
   if (!packageKey) return null;
   try {
-    const f = JSON.parse(await readFile(join(storagePath(packageKey), 'parts.json'), 'utf8')) as { instances?: { id: string }[] };
+    const f = JSON.parse(await readText(`${packageKey}/parts.json`)) as { instances?: { id: string }[] };
     return new Set((f.instances ?? []).map((i) => String(i.id)));
   } catch { return null; }
 }

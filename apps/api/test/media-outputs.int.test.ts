@@ -220,7 +220,7 @@ describe.skipIf(!url)('media outputs saved to the account', () => {
     const out = (await save(who.b, id, bytes)).data.output;
     const e = await ex.requestExport(who.b.id);
     await ex.buildExport(e.id);
-    const files = unzipSync(new Uint8Array(readFileSync(storage.storagePath(`exports/${who.b.id}/${e.id}.zip`))));
+    const files = unzipSync(await storage.read(`exports/${who.b.id}/${e.id}.zip`));
     const data = JSON.parse(strFromU8(files['lefa-data.json']!));
     expect(data.mediaOutputs).toEqual([expect.objectContaining({ name: out.fileName, kind: 'image', format: 'png', bytes: bytes.length, expires_at: expect.any(String) })]);
     expect(strFromU8(files['README.txt']!)).toContain('mediaOutputs');

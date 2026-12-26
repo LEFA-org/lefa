@@ -1,0 +1,11 @@
+// 번들 확인용 설정 (운영 설정이 아니다): `pnpm --filter @lefa/api size:cloudflare` → wrangler deploy --dry-run 으로 workerd에 올라갈 번들을 만든다.
+// 계정 · 도메인 · 실제 바인딩 id는 없다 (운영 wrangler 설정은 따로 — 이 파일은 배포에 쓰지 않는다).
+{
+  "name": "lefa-api-bundle-check",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000", "localConnectionString": "postgres://lefa_owner:local@127.0.0.1:54329/lefa_test_cfrt" }],
+  "queues": { "producers": [{ "binding": "JOBS_QUEUE", "queue": "lefa-jobs" }] }
+}

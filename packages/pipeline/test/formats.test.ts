@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, DEFAULT_PERMISSIONS, profiles, projects, revisions, users } from '@lefa/db';
-import { convertRevision, exists, litorPackBin, put, readPackage, repoRoot, storagePath } from '../src';
+import { convertRevision, exists, litorPackBin, put, read, readPackageAt, repoRoot } from '../src';
 
 const ldraw = process.env.LDRAW_DIR ?? join(homedir(), 'ldraw');
 const litorFixture = resolve(repoRoot, '../litor/crates/litor_build/tests/fixtures/projects/v3-steps.litor');
@@ -45,7 +45,7 @@ describe.skipIf(!ready)('converting each supported format', () => {
     const [row] = await db.select().from(revisions).where(eq(revisions.id, r!.id));
     // 성공해도 실패해도 올린 원본은 그대로 남는다
     expect(await exists(key)).toBe(bytes.length); // exists는 크기를 준다
-    expect(new Uint8Array(readFileSync(storagePath(key)))).toEqual(new Uint8Array(bytes));
+    expect(new Uint8Array(await read(key))).toEqual(new Uint8Array(bytes));
     return { result, row: row! };
   }
 
@@ -53,7 +53,7 @@ describe.skipIf(!ready)('converting each supported format', () => {
     const { result, row } = await convert('house.mpd', new TextEncoder().encode(MPD));
     expect(result.ok).toBe(true);
     expect(row).toMatchObject({ status: 'ready', partCount: 3 });
-    expect((await readPackage(storagePath(row.packageKey!))).parts.instances).toHaveLength(3);
+    expect((await readPackageAt(row.packageKey!)).parts.instances).toHaveLength(3);
   });
 
   it('a Studio .io archive converts its model.ldr', async () => {

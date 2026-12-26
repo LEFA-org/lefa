@@ -117,7 +117,7 @@ describe.skipIf(!url)('editor leftovers: links saved as one list, videos in the 
     expect(v).toMatchObject({ kind: 'video', mime: 'video/mp4', width: 72, height: 128 });
     expect(v!.durationS).toBeCloseTo(0.5, 2);
     expect(v!.posterMediaId).toBeTruthy();
-    const stored = await storage.read(v!.storageKey);
+    const stored = await storage.readBuffer(v!.storageKey);
     expect(stored.includes(GPS)).toBe(false);
     expect(stored.length).toBe(withGps(mp4).length);
     expect(await cover()).toBeNull(); // 동영상만 있으면 표지가 없다

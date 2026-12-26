@@ -1,0 +1,7 @@
+{
+  // 로컬 점검 전용 (scripts/cf-local-check.mjs): API Worker가 lefa-jobs 큐에 넣은 메시지를 받아 로그에 남긴다 — 운영 소비자(5단계 워커 컨테이너)가 아니다
+  "name": "lefa-queue-probe",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "queues": { "consumers": [{ "queue": "lefa-jobs", "max_batch_size": 10, "max_batch_timeout": 1 }] }
+}

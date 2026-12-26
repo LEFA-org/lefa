@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { pageViews } from '@lefa/db';
 import { db } from './db';
 import { headers } from '../request';
+import { clientIpOf } from './client-ip';
 import { dayKey as day, isBot, visitorHash, visitorWho } from './analytics-normalize';
 
 /** 페이지 하나를 본 것으로 센다 (화면 데이터를 읽을 때). 실패해도 화면은 그대로 */
@@ -17,7 +18,7 @@ export async function recordView(kind: 'post' | 'project', targetId: string, own
     const ua = h?.get('user-agent') ?? '';
     if (isBot(ua)) return;
     const d = day();
-    const visitor = visitorHash(d, visitorWho(viewerId, h?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null, ua));
+    const visitor = visitorHash(d, visitorWho(viewerId, clientIpOf(h), ua));
     await db.insert(pageViews).values({ targetKind: kind, targetId, ownerId, day: d, visitor }).onConflictDoNothing();
   } catch { /* 세지 못해도 화면에는 상관없다 */ }
 }
