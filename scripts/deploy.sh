@@ -53,6 +53,7 @@ run_remote() {
       "$mode" "$DIR" "$KEEP" "$SERVICES" "$API_PORT" "$WEB_PORT" "${DEPLOY_NO_BACKUP:-}"
     printf 'export ARG1=%q ARG2=%q\n' "${1:-}" "${2:-}"
     printf 'export FLAGS=%q\n' "${DEPLOY_FLAGS:-}"
+    printf 'export BL_TURN_KEY=%q\n' "${DEPLOY_BL_TURN_KEY:-}"
     printf '%s\n' "$REMOTE"
   } | { if [ -n "$HOST" ]; then
           # shellcheck disable=SC2086
@@ -261,11 +262,23 @@ bl-turn)
       say "프록시 의존성 설치"
       (cd "$TURN_DIR" && $PNPM install) || die "프록시 pnpm install 실패"
       [ -f "$TURN_DIR/.env" ] || cp "$TURN_DIR/.env.example" "$TURN_DIR/.env"
+      # 공개 주소용 문: 러너가 넘긴 BL_TURN_KEY(비어 있으면 건드리지 않는다 — 서버 안망 그대로)를 프록시 .env에 반영한다
+      KEY_HDR=()
+      if [ -n "${BL_TURN_KEY:-}" ]; then
+        sed -i.bak '/^BL_TURN_KEY=/d' "$TURN_DIR/.env" && printf 'BL_TURN_KEY=%s\n' "$BL_TURN_KEY" >> "$TURN_DIR/.env" && rm -f "$TURN_DIR/.env.bak"
+        KEY_HDR=(-H "x-bl-turn-key: $BL_TURN_KEY")
+        say "BL_TURN_KEY를 프록시 .env에 넣었다 — x-bl-turn-key 머리 검사 켜짐"
+      fi
+      # 터널의 경로 규칙(lefa.pics/bl-turn/…)용 접두 — 접두 없는 주소도 그대로 받으니 서버 안 lefa는 그대로 돈다
+      if ! grep -qE '^BASEPREFIX=bl-turn$' "$TURN_DIR/.env"; then
+        printf 'BASEPREFIX=bl-turn\n' >> "$TURN_DIR/.env"
+        say "BASEPREFIX=bl-turn을 프록시 .env에 넣었다 — lefa.pics/bl-turn/… 경로를 받는다"
+      fi
       say "bl-turn 유닛 등록 · 시작 (안에서 sudo를 쓴다)"
       (cd "$TURN_DIR" && bash scripts/install-service.sh) || { $SUDO journalctl -u bl-turn -n 20 --no-pager 2>/dev/null | tail -20 || true; die "bl-turn 등록 실패 — 배포 사용자의 sudo 허용 범위를 봐요."; }
       TP="$(envget PORT "$TURN_DIR/.env" || true)"; TP="${TP:-4150}"
       say "프록시가 부품 하나를 진짜로 묶어본다 (3024/88 — 페이지를 여는라 처음엔 1분까지 걸릴 수 있어요)"
-      curl -fsS -m 120 "http://127.0.0.1:$TP/api/store/v1/items/PART/3024/price?color_id=88&guide_type=stock&new_or_used=N&currency_code=USD" \
+      curl -fsS -m 120 "${KEY_HDR[@]}" "http://127.0.0.1:$TP/api/store/v1/items/PART/3024/price?color_id=88&guide_type=stock&new_or_used=N&currency_code=USD" \
         -o /tmp/bl-turn-price.json || { say "! 프록시가 시세를 못 냈어요 (WAF · 할당량 — journalctl -u bl-turn). shared/.env는 그대로 뒀어요."; exit 1; }
       say "  답: $(head -c 300 /tmp/bl-turn-price.json)"
       grep -q '"meta":{"code":200' /tmp/bl-turn-price.json || { say "! 답이 200이 아니에요 — shared/.env는 그대로 뒀어요."; exit 1; }

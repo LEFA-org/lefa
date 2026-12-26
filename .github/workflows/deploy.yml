@@ -68,6 +68,8 @@ jobs:
         if: steps.tip.outputs.current == '1'
         env:
           DEPLOY_CONF: /dev/null
+          # 시세 · 판매자 모사 서버를 공개 주소로 열 때의 문 — 러너가 프록시의 .env에 BL_TURN_KEY로 넣는다(빈 값이면 그대로). lefa-api Worker의 BL_TURN_SECRET과 같은 값
+          DEPLOY_BL_TURN_KEY: ${{ secrets.BL_TURN_KEY }}
           DEPLOY_MODE: ${{ inputs.mode || 'deploy' }}
           DEPLOY_ULTIMA: ${{ github.workspace }}/ultima-src
           # 기능 스위치: 저장소 변수(Settings → Variables) MEDIA_LAB_V2 = 1 켜기 · 0 끄기 · 없음 = 서버 값을 그대로 둔다. gh variable set MEDIA_LAB_V2 --body 1 후 Deploy 실행
