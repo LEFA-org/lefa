@@ -25,7 +25,7 @@ const set = (s: ProjectSnapshot, v: number, m: ModelInfo) => { const r = setAsmS
 const style = (s: ProjectSnapshot, variant: string, m: ModelInfo) => previewTemplateSwitchStyled(s, 'assembly', { model: m, hasBuildSteps: true, variant }).snapshot;
 const valid = (s: ProjectSnapshot) => { const v = validateSnapshot(s); expect(v.ok, JSON.stringify(v).slice(0, 600)).toBe(true); };
 /** Gingerbread(1461부품)의 빠른 쪽 끝 — 2×는 여기로 줄어든다 */
-const TOP = 1.75;
+const TOP = 2;
 /** 템플릿 글자의 때가 마지막(엔딩) 장면 안에 있다 */
 const textsOnEnding = (s: ProjectSnapshot) => {
   const last = sortedScenes(s.scenes).at(-1)!;
@@ -95,7 +95,7 @@ describe('assembly speed: the fast end is where parts would start to overlap', (
     expect(asmMaxSpeed(car())).toBe(ASM_PACE.max); expect(asmMaxSpeed(cube())).toBe(ASM_PACE.max);
     expect(asmMaxSpeed(ginger())).toBe(TOP); expect(asmMaxSpeed(ginger({ steps: 'none' }))).toBe(TOP);
     // 2026-12-25: 본편 한도가 180 → 360 → 600초가 돼서 5000부품은 1.5×까지 안전하다 (안전 길이 238초, 자연 길이가 한도 594초보다 먼저 걸린다). 1× 밑으로 안 내려가는 것은 더 큰 모델(13000부품 — 안전 길이 619초 > 한도)로 본다
-    expect(asmMaxSpeed(big())).toBe(1.5); expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
+    expect(asmMaxSpeed(big())).toBe(1); // 2026-12-26 흐름: 5000부품은 1×가 이미 안전 길이(예전 1.5×와 같은 길이) expect(asmMaxSpeed(null)).toBe(ASM_PACE.max);
     const m = grid(13000); expect(asmMaxSpeed(m)).toBe(1); expect(asmPaceView(build(m), m)).toMatchObject({ value: 1, max: 1 });
   }, 120000);
   it('the view and the plan read the same value when a faster speed was stored', () => {

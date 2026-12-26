@@ -35,6 +35,13 @@ export const GUIDED_CONFIG = {
     individual: { flightSeconds: 0.6, pitchSeconds: 0.35, restSeconds: 0.13 },
     burst: { flightSeconds: 0.27, pitchSeconds: 0.08, maxParts: 40, minParts: 3, comfortPitchFrames: 2.4, minPitchFrames: 0.1, maxPerFrame: 8 },
     stretch: 1.5, tailSeconds: 1.2,
+    /**
+     * 흐름 (2026-12-26 주인: "한 덩어리 안에선 쭈욱 조립" — 값은 모두 TBD): 켜면 덩어리(구역) 안에서 부품이 같은 간격 · 같은 비행 · 같은 움직임으로 끊김 없이 온다 (개별 · 묶음 박자, 쉼, 면 사이 틈 없음 — 놓는 순서는 그대로). 덩어리 사이에만 zoneGapSeconds를 쉰다.
+     * 자연 길이 = 예전 박자의 자연 길이 × paceScale (주인: "기본 속도를 빠르게" — 0.5 = 예전 2×), 부품이 서로 뚫지 않는 길이보다는 짧지 않게. zoneMinSeconds보다 짧은 덩어리는 그 안의 간격만 늘려요.
+     * minFlightSeconds를 0.3보다 키우면 공중에 뜬 부품이 늘어 서로 뚫어요 (gingerbread: 0.3 → 1개 · 0.36 → 12개)
+     * 비행 = 간격의 inAir배 (한 번에 떠 있는 부품 수)를 [minFlightSeconds, maxFlightSeconds] 안으로
+     */
+    flow: { enabled: true as boolean, paceScale: 0.5, zoneGapSeconds: 0.2, zonePaceShare: 0.25, inAir: 2, minFlightSeconds: 0.3, maxFlightSeconds: 0.5 },
     /** 조립 구역이 둘 이상일 때: 구역마다 첫 부품이 날기 시작해서 마지막 부품이 놓일 때까지의 가장 짧은 시간 (모자라면 구역 안 간격을 늘린다 — 길이가 도저히 안 되면 지키지 않는다). 지표 M17은 2초라 여유를 둔 값 (TBD) */
     zoneMinSeconds: 2.2,
   },

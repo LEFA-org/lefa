@@ -13,7 +13,8 @@ const opts = { hasBuildSteps: true, model: m };
 const ok = (s: ProjectSnapshot) => { const v = validateSnapshot(s); return v.ok ? [] : v.issues.map((i) => i.code); };
 
 describe('leaving Assembly with a long video', () => {
-  const autoLong = asm(); const targetLong = asm({ length: { mode: 'target', seconds: 300 } });
+  // 2026-12-26 흐름: 1×가 두 배 빨라져 1×로는 180초가 안 돼요 — 0.5×로 긴 영상을 만들어요
+  const autoLong = asm({ asmSpeed: 0.5 }); const targetLong = asm({ length: { mode: 'target', seconds: 300 } });
   it('the fixtures really are longer than the other templates allow', () => {
     expect(autoLong.durationFrames / autoLong.fps).toBeGreaterThan(maxTotalSecondsFor('hero-reveal')); expect(targetLong.durationFrames / targetLong.fps).toBeGreaterThan(maxTotalSecondsFor('hero-reveal'));
     expect(ok(autoLong)).toEqual([]); expect(ok(targetLong)).toEqual([]);

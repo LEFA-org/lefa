@@ -80,7 +80,7 @@ describe('guided lumps (side build)', () => {
 
   it('does not lower the fastest speed of the slider', () => {
     expect(naturalAssemblySeconds(model)).toBeGreaterThan(naturalAssemblySeconds(model, false, { sideBuild: false }));
-    expect(asmMaxSpeed(model)).toBe(1.75);
+    expect(asmMaxSpeed(model)).toBe(2); // 2026-12-26 흐름: 1×가 예전 2×라 면 시간까지 고르게 퍼져 2×도 안전 길이 안이에요
   });
 
   describe('scene', () => {
