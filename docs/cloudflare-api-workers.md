@@ -74,3 +74,14 @@ Workers는 요청 본문(Pro 100MB)과 메모리(128MB) 한도가 있어서 한 
 - **끝나지 않은 업로드 정리**: `lib/big-upload.ts`의 `sweepUploads` — `staleMs`(24시간, `UPLOADS_STALE_MS`로 줄일 수 있어요)보다 오래된 `state.json`의 폴더(열려 있던 조각 올리기는 먼저 버려요)와 로컬 디스크의 임시 조각 폴더를 지워요. API Worker의 Cron(`scheduled`)과 Node 워커의 5분 정리(`apps/worker/src/sweep.ts`)가 불러요. R2는 끝내지 않은 조각 올리기를 7일 뒤 스스로 지우므로, 6단계에서 버킷 규칙 `uploads/` 1일 만료를 더하면 이중으로 안전해요(`wrangler r2 bucket lifecycle add lefa-files --name uploads-1d --prefix uploads/ --expire-days 1`).
 - **한계 (TBD)**: 받은 파일을 메모리에 올려 검사하는 액션(사진 · 동영상 · 모델 · PDF)은 파일 하나 최대 100MB라 Workers 128MB 안에서 돌지 확인이 필요해요 — 로컬 workerd는 메모리 한도를 강제하지 않아 점검 스크립트로는 못 재요. Media Lab "계정에 보관"(`saveOutput`, 파일 200MB까지)은 100MB 위를 조각으로 열지 않아요.
 - **Litor 업로드 3경로**(`/api/litor/v1`의 revisions · media · instructions)는 이번에 하지 않았어요(Litor 배포 때 따로).
+
+## BrickLink 시세 (2026-12-26 운영에 넣은 값)
+
+| 어디에 | 값 |
+|---|---|
+| Worker 시크릿 (lefa-api) | `BRICKLINK_CONSUMER_KEY` · `BRICKLINK_CONSUMER_SECRET` · `BRICKLINK_TOKEN` · `BRICKLINK_TOKEN_SECRET` · `BRICKLINK_BASE_URL`(bl-turn Worker 주소) · `BRICKLINK_OFFICIAL_BASE`(official 주소) · `BL_TURN_SECRET`(bl-turn과 같은 값, `~/Downloads/LEFA_bl_turn_secret.txt` 600) · `BRICKLINK_TIMEOUT_MS=30000` · `BRICKLINK_PACE_MS=0` |
+| lefa-api `wrangler.jsonc` vars | `MARKET_PROVIDER=bricklink` (원래 none이었다 — var라 시크릿으로 못 바꾸고 설정 파일에서 바꿔 배포했다) |
+| bl-turn Worker 시크릿 | `BL_TURN_SECRET` · `REBRICKABLE_API_KEY` |
+
+- 시세 · 색 · 부품 무게는 **공식 API를 먼저** 걷는다(`BRICKLINK_OFFICIAL_BASE`를 채워서). 2026-12-26 기준 Workers 출구 IP에서도 통한다. 공식이 401이 되묻기로 하는 상대는 bl-turn Worker인데, 지금은 AWS WAF 캡차 때문에 통하지 못한다 → `docs/cloudflare-bl-turn.md` 끝의 2026-12-26 실측 참고
+- 배포할 때는 `wrangler deploy --keep-vars` — 원격에만 있는 var(API_ORIGIN · APP_URL · MAIL_* · MEDIA_*)를 지우지 않게
