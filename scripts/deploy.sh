@@ -298,6 +298,15 @@ bl-turn)
       else
         printf 'BRICKLINK_BASE_URL=http://127.0.0.1:%s/api/store/v1\n' "$TP" >> "$DIR/shared/.env"
       fi
+      # 서버 안 lefa도 키 머리를 보내게 — 프록시에 BL_TURN_KEY가 걸려 있으니 (lefa는 같은 값을 BL_TURN_SECRET으로 읽는다)
+      if [ -n "${BL_TURN_KEY:-}" ]; then
+        if grep -qE '^BL_TURN_SECRET=' "$DIR/shared/.env"; then
+          sed -i.bak "s|^BL_TURN_SECRET=.*|BL_TURN_SECRET=$BL_TURN_KEY|" "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"
+        else
+          printf 'BL_TURN_SECRET=%s\n' "$BL_TURN_KEY" >> "$DIR/shared/.env"
+        fi
+        say "BL_TURN_SECRET을 shared/.env에 넣었다 — 서버 lefa도 프록시에 키 머리를 보낸다"
+      fi
       if grep -qE '^MARKET_PROVIDER=(fake|none)' "$DIR/shared/.env"; then
         sed -i.bak 's/^MARKET_PROVIDER=.*/MARKET_PROVIDER=bricklink/' "$DIR/shared/.env" && rm -f "$DIR/shared/.env.bak"
         say "설정: MARKET_PROVIDER=bricklink (프록시를 쓰려면)"
