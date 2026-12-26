@@ -1,7 +1,7 @@
 // 카메라 시작 · 끝 지점 (Template 편집기 장면 줄 아래): 키프레임 둘로 굳는다 — 하나만 정해도 다른 쪽은 자동, 부드럽게 한 번에 가고, 길이 · 속도 · 되돌리기 · 자동으로 되돌리기가 맞는다
 import { describe, expect, it } from 'vitest';
 import {
-  buildProjectFromTemplate, cameraEndPose, cameraEndsEligible, cameraEndsSet, cameraPoseAt, evaluate, setCameraEnd, setSceneCameraEnd, setSceneDuration, sortedScenes, validateSnapshot,
+  buildProjectFromTemplate, cameraEndPose, cameraEndsEligible, cameraEndsScene, cameraEndsSet, cameraPoseAt, orbitPose, evaluate, setCameraEnd, setSceneCameraEnd, setSceneDuration, sortedScenes, validateSnapshot,
   type CameraPose, type EvalContext, type ModelInfo, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { ASM_SLUG } from '../src/lib/media-assembly-config';
@@ -75,5 +75,28 @@ describe('camera start and end points', () => {
     const s = build(m); const id = scene(s, 0).id;
     expect(setCameraEnd(s, id, 'start', { ...POSE, fov: 5 }, bounds).ok).toBe(false);
     expect(setCameraEnd(s, id, 'start', { ...POSE, position: [Number.NaN, 0, 0] }, bounds).ok).toBe(false);
+  });
+});
+
+describe('free look on the hook and reveal', () => {
+  const still = { az: 0, el: 0, zoom: 0, pan: [0, 0] as [number, number] };
+  const dist = (p: CameraPose) => Math.hypot(...p.position.map((v, i) => v - p.target[i]!));
+  it('takes over only in an assembly-template project', () => {
+    const s = build(m); const [hook, asm, reveal] = sortedScenes(s.scenes);
+    expect([hook, asm, reveal].map((x) => cameraEndsScene(s, x!))).toEqual([true, false, true]);
+    const other = { scenes: s.scenes.map((x) => ({ ...x, sequence: undefined })) };
+    expect(cameraEndsScene(other, hook!)).toBe(false);
+  });
+  it('no move keeps the pose; turning keeps the distance and the target; zoom scales the distance', () => {
+    near(orbitPose(POSE, still, 9 / 16), POSE);
+    const turned = orbitPose(POSE, { ...still, az: 90 }, 9 / 16);
+    expect(dist(turned)).toBeCloseTo(dist(POSE), 4); expect(turned.target).toEqual(POSE.target); expect(turned.position[0]).toBeCloseTo(900, 4); expect(turned.position[2]).toBeCloseTo(-900, 4);
+    expect(dist(orbitPose(POSE, { ...still, zoom: Math.log(0.5) }, 9 / 16))).toBeCloseTo(dist(POSE) / 2, 4);
+  });
+  it('does not go under the floor or over the top, and a pan moves the camera and the target together', () => {
+    expect(orbitPose(POSE, { ...still, el: -500 }, 1).position[1]).toBeCloseTo(100, 4);
+    const panned = orbitPose(POSE, { ...still, pan: [0.1, 0] }, 1);
+    expect(dist(panned)).toBeCloseTo(dist(POSE), 4);
+    expect(panned.target[0]).toBeLessThan(POSE.target[0]); expect(panned.target[2]).toBeGreaterThan(POSE.target[2]); // 모델이 오른쪽으로 = 카메라는 왼쪽으로
   });
 });

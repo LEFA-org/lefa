@@ -12,7 +12,7 @@ import { renderSceneThumb } from '@/lib/media/thumbs';
 import { textFormatter } from '@/lib/media/text-format';
 import { CAMERA_DOCK_CONFIG, CAMERA_ORBIT_CONFIG } from '@api/lib/media-direction-config';
 import {
-  NO_MOVE, aspectRatio, cameraCutState, cameraCuts, dampen, dockControls, dockHasChips, dockHeightPx, dockSlots, detailSlots, groupKey, keyMove, orbitAdd, orbitRested, orbitSum, orbitStart, orbitView, panMove, pickViewDetail, pinchMove, resetCameraPath, rotateMove, safeZoneRect,
+  NO_MOVE, orbitPose, type CameraPose, aspectRatio, cameraCutState, cameraCuts, dampen, dockControls, dockHasChips, dockHeightPx, dockSlots, detailSlots, groupKey, keyMove, orbitAdd, orbitRested, orbitSum, orbitStart, orbitView, panMove, pickViewDetail, pinchMove, resetCameraPath, rotateMove, safeZoneRect,
   setCameraView, setSpotOn, sideAt, sortedScenes, useQuickCamera, viewSizeFor, wheelMove,
   type Bounds, type CameraCutState, type CameraViewSide, type DockLayout, type ModelFacts, type OpResult, type OrbitBase, type OrbitPending, type OrbitState, type ProjectSnapshot,
 } from '@api/lib/media-scene';
@@ -52,7 +52,7 @@ const fitView = (apply: CameraApply, target: CameraEditTarget, bounds: Bounds) =
 
 // ── 그림 (thumbs renderSceneThumb — 내보내기와 같은 그리기): 컷 줄은 장면 줄과 같은 크기 · 같은 캐시, 시작 · 끝은 그 프레임 ──
 type ThumbReq = { key: string; sceneId: string; frame?: number; text?: boolean; width: number };
-function useThumbs(s: ProjectSnapshot, files: Record<string, QuickFile>, reqs: ThumbReq[], on: boolean): Record<string, string> {
+export function useThumbs(s: ProjectSnapshot, files: Record<string, QuickFile>, reqs: ThumbReq[], on: boolean): Record<string, string> {
   const t = useT();
   const [out, setOut] = useState<Record<string, string>>({});
   const sig = reqs.map((r) => `${r.key}:${r.frame ?? ''}`).join('|');
@@ -369,6 +369,52 @@ let burstId = 0;
 const OPEN_SLOP_PX = 4;
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * 둘러보기 끌기 층 (조립 템플릿의 후크 · 등장): 끌기 · 휠 · 두 손가락 · 화살표로 돌려 보기만 한다 — 저장은 아래 "여기를 시작으로 / 끝으로" 단추.
+ * pose = 지금 보이는 자세, onLook = 돌려 본 자세 (화면만)
+ */
+export function CameraLook({ pose, aspect, onLook }: { pose: () => CameraPose; aspect: number; onLook: (p: CameraPose) => void }) {
+  const t = useT();
+  const helpId = useId().replace(/[^A-Za-z0-9-]/g, '') + '-look';
+  const layer = useRef<HTMLDivElement>(null);
+  const points = useRef(new Map<number, { x: number; y: number; pan: boolean }>());
+  const now = useRef<CameraPose | null>(null);
+  const move = (m: OrbitPending) => { now.current = orbitPose(now.current ?? pose(), m, aspect); onLook(now.current); };
+  const wheel = useRef<(e: WheelEvent) => void>(() => undefined);
+  wheel.current = (e) => { e.preventDefault(); now.current = null; move(wheelMove(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), e.ctrlKey)); };
+  useEffect(() => {
+    const el = layer.current; if (!el) return;
+    const f = (e: WheelEvent) => wheel.current(e);
+    el.addEventListener('wheel', f, { passive: false }); return () => el.removeEventListener('wheel', f);
+  }, []);
+  const up = (e: RPointerEvent<HTMLDivElement>) => { points.current.delete(e.pointerId); };
+  return <>
+    <div ref={layer} className="lf-mcv-stage__hit" data-editing="" data-testid="camera-drag" role="application" tabIndex={0} aria-label={t('Camera view')} aria-describedby={helpId}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse' && e.button > 2) return;
+        if (!points.current.size) now.current = null; // 새 몸짓은 지금 보이는 자세에서
+        points.current.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey });
+        layer.current?.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const p = points.current.get(e.pointerId); if (!p) return;
+        const r = layer.current!.getBoundingClientRect();
+        if (points.current.size >= 2) {
+          const read = () => { const [a, c] = [...points.current.values()]; return { d: Math.hypot(a!.x - c!.x, a!.y - c!.y), x: (a!.x + c!.x) / 2, y: (a!.y + c!.y) / 2 }; };
+          const before = read(); p.x = e.clientX; p.y = e.clientY; const after = read();
+          move(orbitSum(pinchMove(after.d, before.d), panMove((after.x - before.x) / r.width, (after.y - before.y) / r.height)));
+          return;
+        }
+        const dx = e.clientX - p.x, dy = e.clientY - p.y; if (!dx && !dy) return;
+        p.x = e.clientX; p.y = e.clientY;
+        move(p.pan ? panMove(dx / r.width, dy / r.height) : rotateMove(dx, dy, r.height));
+      }}
+      onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => { const m = e.ctrlKey || e.metaKey || e.altKey ? null : keyMove(e.key, e.shiftKey); if (!m) return; e.preventDefault(); e.stopPropagation(); now.current = null; move(m); }} />
+    <span id={helpId} className="lf-visually-hidden">{t('Arrow keys turn the camera around the model. Shift and arrow keys move it. Plus and minus zoom.')}</span>
+  </>;
+}
 
 export function CameraStage({ s, bounds, frame, playing, target, apply, onEdit, phone, onGesture }: StageProps) {
   const t = useT();

@@ -95,7 +95,7 @@ export default {
       const below = await p.evaluate(() => { const a = document.querySelector('[data-testid="scene-strip"]').getBoundingClientRect(); const c = document.querySelector('[data-testid="camera-ends"]').getBoundingClientRect(); return c.top >= a.bottom - 1; });
       expect(below, 'the camera start and end are not under the scene strip');
       expect(await state(p, 'start') === 'Auto' && await state(p, 'end') === 'Auto', 'the camera points do not start on Auto');
-      expect(await p.getByTestId('camera-end-start-auto').isDisabled(), 'Back to auto is on while nothing is set');
+      expect(await p.getByTestId('camera-end-start-auto').count() === 0, 'Back to auto shows while nothing is set');
       await strip.nth(1).click(); await p.getByTestId('camera-ends').waitFor({ state: 'detached', timeout: 10000 });
       await strip.nth(2).click(); await p.getByTestId('camera-ends').waitFor({ timeout: 10000 });
       await strip.nth(0).click(); await p.getByTestId('camera-ends').waitFor();
@@ -111,6 +111,13 @@ export default {
       };
       await dragView(160); const turnedStart = await still(p);
       expect(dist2(autoStart, turnedStart) > 50, 'dragging the preview did not turn the camera');
+      // 끌기는 둘러보기만: 저장되지 않고 예전 카메라 도크도 뜨지 않는다
+      await p.waitForTimeout(1500);
+      const unsaved = snapshotOf(id); // 아직 한 번도 저장하지 않았으면 null
+      expect(!unsaved || (sceneOf(unsaved, 0).cameraTrack.keyframes.length === 0 && !sceneOf(unsaved, 0).cameraTrack.options.path), 'dragging alone saved the camera');
+      expect(await p.getByTestId('camera-editor').count() === 0, 'the old camera dock opened');
+      expect((await p.getByTestId('camera-ends-hint').innerText()).startsWith('Not saved yet'), 'the hint does not say the view is not saved');
+      await shot(p, '카메라지점-00-둘러보는-중');
       await p.getByTestId('camera-end-start-set').click();
       const s1 = await savedSnap(p, id, (s) => sceneOf(s, 0).cameraTrack.keyframes.length === 2, 'start saved');
       const k1 = sceneOf(s1, 0).cameraTrack; const dur = sceneOf(s1, 0).durationFrames; const t0 = sceneOf(s1, 0).startFrame;
@@ -154,6 +161,12 @@ export default {
       await p.goto(`${base}/studio/media/projects/${id}/edit`); await preview(p).waitFor({ timeout: 30000 }); await skipTour(p);
       await p.getByTestId('strip-scene').nth(2).waitFor({ timeout: 60000 }); await p.getByTestId('strip-scene').nth(0).click(); await p.getByTestId('camera-ends').waitFor();
       expect(await state(p, 'start') === 'Set by you' && await state(p, 'end') === 'Set by you', 'the camera points did not survive a reload');
+
+      // 움직임 보기: 장면 처음에서 끝까지 재생하고 끝에서 멈춘다
+      await p.getByTestId('camera-ends-play').click();
+      await p.waitForFunction((f) => document.querySelector('[data-testid="quick-preview"]')?.getAttribute('data-frame') === String(f), t0 + dur - 1, { timeout: 30000 });
+      await p.waitForTimeout(600);
+      expect(await preview(p).getAttribute('data-frame') === String(t0 + dur - 1), 'playing the move did not stop at the end of the scene');
 
       // 6. 되돌리기 한 단계 → 끝이 Auto로, 다시 정하지 않고 "Back to auto"로 시작도 Auto로 → 둘 다면 예전 카메라 그대로
       await p.getByRole('button', { name: 'Undo' }).first().click().catch(() => undefined);
