@@ -11,7 +11,7 @@ DATABASE_URL=… API_PORT=3120 pnpm --filter @lefa/api exec tsx src/server.ts
 # (API Worker를 쓰려면 docs/cloudflare-api-workers.md — 웹 Worker는 서비스 바인딩 API(lefa-api)가 있으면 그것으로 부르고, 위처럼 Node API로만 돌려 볼 때는 아래 --var API_ORIGIN_ONLY:1을 더해요)
 # 2) Workers 빌드 → build-cf/ (Node 빌드의 build/와 섞이지 않아요)
 cd apps/web && pnpm build:cloudflare
-# 3) 로컬 workerd로 실행 (웹 3940). API 주소는 --var로 넘겨요 (기본값은 wrangler.jsonc의 http://127.0.0.1:3100)
+# 3) 로컬 workerd로 실행 (웹 3940). API 주소는 꼭 --var로 넘겨요 (wrangler.jsonc의 기본값은 운영 주소예요)
 WRANGLER_SEND_METRICS=false pnpm dev:cloudflare --port 3940 --var API_ORIGIN:http://127.0.0.1:3120 --var API_ORIGIN_ONLY:1
 # 번들 크기 (올리지 않아요)
 pnpm size:cloudflare
@@ -26,7 +26,7 @@ pnpm size:cloudflare
 | `workers/app.ts` | Worker 진입점. server.mjs와 같은 일: API 넘기기, 클라이언트 IP, 보안 헤더 |
 | `workers/client-ip.ts` | IP 정하기. `cf-connecting-ip` 하나만 믿고 `x-forwarded-for` 등은 읽지 않아요 |
 | `workers/security-headers.ts` | `security-headers.mjs`(원본)의 값을 응답에 붙여요 |
-| `wrangler.jsonc` | 이름 · 호환 날짜 · `nodejs_compat`(`process.env.API_ORIGIN`을 읽어요) · `API_ORIGIN` 기본값 |
+| `wrangler.jsonc` | 이름 · 호환 날짜 · `nodejs_compat`(`process.env.API_ORIGIN`을 읽어요) · 운영 `vars` |
 | `vite.config.ts` | `LEFA_TARGET=cloudflare`일 때만 `@cloudflare/vite-plugin`과 `_headers` 생성 플러그인을 올려요 |
 | `react-router.config.ts` | 같은 조건에서 출력 폴더를 `build-cf/`로, 서버 진입점을 `renderToReadableStream`으로 |
 

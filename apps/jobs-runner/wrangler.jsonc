@@ -1,5 +1,5 @@
 {
-  // 작업 워커 컨테이너를 소유하는 Worker. 운영 설정의 뼈대예요 — 계정 연결 · 이미지 푸시는 6단계 (docs/cloudflare-worker-container.md)
+  // 작업 워커 컨테이너를 소유하는 Worker. 운영 설정이에요 (docs/cloudflare-worker-container.md)
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "lefa-jobs-runner",
   "main": "src/index.ts",
@@ -36,8 +36,7 @@
     "STORAGE_DRIVER": "s3", "S3_REGION": "auto", "S3_BUCKET": "lefa-files",
     "APP_URL": "https://lefa-web.officeshinyujun.workers.dev", "API_ORIGIN": "https://lefa-web.officeshinyujun.workers.dev",
     "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1",
-    // TBD(주인): lefa.pics를 Resend에 등록하기 전까지는 시험 발신자 (계정 주인에게만 가요)
-    "MAIL_PROVIDER": "http", "MAIL_FROM": "Lefa <onboarding@resend.dev>",
+    "MAIL_PROVIDER": "http", "MAIL_FROM": "Lefa <no-reply@lefa.pics>",
     "MARKET_PROVIDER": "bricklink",
     // TBD: lefa.pics 전환 전까지 청소(sweep)를 끄고 메일만. DB가 옛 서버의 복사본이라, 그 뒤 R2에 옮긴 서버 파일을 청소가 지울 수 있어요. DB를 마지막으로 맞춘 뒤 이 줄을 지우세요
     "JOBS_RUNNER_CRON_TASKS": "mail"

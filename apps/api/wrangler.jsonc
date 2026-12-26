@@ -20,6 +20,12 @@
   "queues": { "producers": [{ "binding": "JOBS_QUEUE", "queue": "lefa-jobs" }] },
   // 끝나지 않은 업로드 정리 (lib/uploads-cleanup): 매시 17분
   "triggers": { "crons": ["17 * * * *"] },
-  // 운영(6단계) 값과 같게. 꺼져 있던 것: MARKET_PROVIDER=none → bricklink. BrickLink 키와 주소(BRICKLINK_BASE_URL · BL_TURN_SECRET · BRICKLINK_TIMEOUT_MS · BRICKLINK_PACE_MS)는 Worker 시크릿으로 넣었어요 — 설정 파일에 두면 겹쳐요. 배포할 때 원격에만 있는 var를 지우지 않으려면 `wrangler deploy --keep-vars`
-  "vars": { "MARKET_PROVIDER": "bricklink" }
+  // 운영 중인 값 그대로(2026-12-27). 대시보드나 --var로만 넣은 var는 다음 배포에서 사라지니 여기에 적어요. 비밀값(BrickLink 키 · 주소, BL_TURN_SECRET, GEMINI_API_KEY, GOOGLE_*, MAIL_HTTP_KEY, STATS_SALT …)은 Worker 시크릿이라 여기에 두지 않아요
+  "vars": {
+    "LEFA_ENV": "production", "NODE_ENV": "production",
+    "APP_URL": "https://lefa-web.officeshinyujun.workers.dev", "API_ORIGIN": "https://lefa-web.officeshinyujun.workers.dev",
+    "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1",
+    "MAIL_PROVIDER": "http", "MAIL_FROM": "Lefa <no-reply@lefa.pics>",
+    "MARKET_PROVIDER": "bricklink"
+  }
 }

@@ -120,7 +120,9 @@ async function main() {
   }
   const hyperdrive = DB.replace('postgres://lefa_owner@', 'postgres://lefa_owner:local@'); // wrangler는 비밀번호 칸이 있어야 한다 (로컬 trust 인증)
   launch('api', join(ROOT, 'apps/api'), ['-c', 'wrangler.jsonc', '-c', '../../scripts/cf-local/queue-probe/wrangler.jsonc', '--local', '--port', String(API_PORT), '--inspector-port', String(API_PORT + 400), '--persist-to', join(tmp, 'state'),
-    '--test-scheduled', '--var', `APP_URL:${WEB}`, '--var', 'MARKET_PROVIDER:fake', '--var', 'UPLOADS_STALE_MS:1000'],
+    '--test-scheduled', '--var', `APP_URL:${WEB}`, '--var', 'MARKET_PROVIDER:fake',
+    // 설정 파일의 vars는 운영 값이라 로컬에서는 덮는다
+    '--var', 'LEFA_ENV:development', '--var', 'NODE_ENV:development', '--var', `API_ORIGIN:${WEB}`, '--var', 'MAIL_PROVIDER:log', '--var', 'UPLOADS_STALE_MS:1000'],
     { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: hyperdrive }, logs.api);
   await waitFor(`${API}/api/load/home`, 'API Worker');
   // API_ORIGIN을 아무도 듣지 않는 포트로: 서비스 바인딩이 아니면 웹은 API를 못 부른다
