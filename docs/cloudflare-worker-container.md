@@ -34,6 +34,7 @@
 | `MAIL_PROVIDER=http`, `MAIL_HTTP_KEY`, `MAIL_FROM`(, `MAIL_HTTP_URL`) | 알림 메일 (Node SMTP는 컨테이너에서 쓰지 않아요) |
 | 기능 스위치 · 외부 키 | `MEDIA_*`, `PHOTO_MODE`, `COMMERCE_ENABLED`, `AI_PROVIDER`+`GEMINI_API_KEY`, `BRICKLINK_*`, `MARKET_PROVIDER`, `REBRICKABLE_API_KEY` … 워커가 돌리는 작업이 읽는 것은 API와 같아요 (`.env.example`) |
 | `JOBS_RUNNER_SLEEP_AFTER` | 러너 자신의 설정 (예: `10m`). 컨테이너로는 안 넘어가요 |
+| `JOBS_RUNNER_CRON_TASKS` | 러너 자신의 설정. Cron이 시킬 주기 작업(기본 `sweep,mail`). lefa.pics 전환 전까지 `mail`: DB가 옛 서버의 복사본이라 청소가 R2에 옮긴 새 파일을 "안 쓰는 파일"로 보고 지울 수 있어요. 전환 때 DB를 먼저 맞추고 파일을 옮긴 뒤 지우세요 |
 | 이미지에 이미 있어요 | `LDRAW_DIR=/opt/ldraw`, `LITOR_PACK_BIN=/usr/local/bin/litor-pack`, `PORT=8080` |
 
 ## 이미지 만들기
