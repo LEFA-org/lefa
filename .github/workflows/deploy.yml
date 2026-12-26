@@ -12,7 +12,7 @@ on:
         required: false
         default: deploy
         type: choice
-        options: [deploy, bl-turn, 'bl-turn off', status]
+        options: [deploy, bl-turn, 'bl-turn off', db-dump, status]
 
 jobs:
   deploy:
@@ -102,3 +102,12 @@ jobs:
             # shellcheck disable=SC2086
             bash scripts/deploy.sh $DEPLOY_MODE --ref "$(git rev-parse HEAD)"
           fi
+
+      # db-dump 모드: 러너가 받은 덤프를 아티팩트로 올린다 (3일 보관 — 주인이 gh run download로 받는다)
+      - uses: actions/upload-artifact@v4
+        if: steps.tip.outputs.current == '1' && inputs.mode == 'db-dump'
+        with:
+          name: lefa-db-dump-${{ github.run_id }}
+          path: lefa-db.dump
+          retention-days: 3
+          if-no-files-found: error

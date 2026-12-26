@@ -324,6 +324,15 @@ bl-turn)
       healthy || { logs; die "재시작 뒤 응답이 없어요."; }
       say "완료 — lefa의 시세 · 판매자 조회는 이제 127.0.0.1:$TP (bl-turn)로 간다."
       ;;
+    db-dump)
+      DURL="$(envget DATABASE_URL "$DIR/shared/.env")"
+      [ -n "$DURL" ] || die "shared/.env에 DATABASE_URL이 없어요."
+      say "서버에서 pg_dump (public + drizzle 스키마, Fc)"
+      pg_dump "$DURL" --no-owner --no-privileges --schema=public --schema=drizzle -Fc -f /tmp/lefa-db.dump || die "pg_dump 실패 — 서버에 pg_dump와 공간이 있는지 봐요."
+      ls -la /tmp/lefa-db.dump
+      du -sh "$DIR/shared/storage" || true
+      say "덤프를 /tmp/lefa-db.dump 에 만들었다 — 러너가 가져간다"
+      ;;
   esac
   ;;
 esac
@@ -336,6 +345,14 @@ case "$cmd" in
   status) run_remote status ;;
   rollback) run_remote rollback "${1:-}" ;;
   bl-turn) run_remote bl-turn "${1:-}" ;;
+  db-dump)
+    run_remote db-dump > "$ROOT/.db-dump.log" 2>&1 || { cat "$ROOT/.db-dump.log"; die "서버 덤프 실패 — 위 로그를 봐요."; }
+    tail -4 "$ROOT/.db-dump.log"
+    ssh $SSH_OPTS "$HOST" "cat /tmp/lefa-db.dump" > lefa-db.dump || die "덤프 전송 실패."
+    [ -s lefa-db.dump ] || die "덤프가 비었어요."
+    ssh $SSH_OPTS "$HOST" rm -f /tmp/lefa-db.dump
+    say "덤프 도착 ($(( $(stat -c%s lefa-db.dump) / 1048576 ))MB) → lefa-db.dump"
+    ;;
   deploy)
     while [ $# -gt 0 ]; do case "$1" in --ref) REF="${2:?--ref 값이 없어요}"; shift 2 ;; *) die "모르는 옵션: $1" ;; esac; done
     cd "$ROOT"
