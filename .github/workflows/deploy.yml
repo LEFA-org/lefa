@@ -54,11 +54,12 @@ jobs:
         if: steps.tip.outputs.current == '1'
         with: { repository: officeshinyujun/ultima, path: ultima-src }
       # 시세 · 판매자 모사 서버(bricklink_turn_api)는 비공개라 서버가 clone 못 한다 — 러너가 체크아웃해 올린다
-      # 이 저장소는 남의 계정(주인 계정)의 비공개 저장소라 GITHUB_TOKEN으로 못 읽는다 — 체크아웃이 실패해도 계속 간다:
-      # 서버의 /srv/bricklink_turn_api에 .git이 남아 있으면(deploy.sh bl-turn) 서버가 직접 origin에서 갱신한다
+      # 남의 계정(주인 계정)의 비공개 저장소 — GITHUB_TOKEN은 못 읽는다. 시크릿 BL_TURN_REPO_TOKEN(주인의 gh 토큰,
+      # repo 스코프)으로 읽는다. 토큰이 없거나 실패해도 계속 간다: 서버의 /srv/bricklink_turn_api에 .git이 있으면
+      # deploy.sh bl-turn이 서버에서 직접 origin을 갱신한다. 공개된 lefa 저장소라 fork PR에는 시크릿이 안 풀린다
       - uses: actions/checkout@v4
         if: steps.tip.outputs.current == '1' && inputs.mode == 'bl-turn'
-        with: { repository: officeshinyujun/bricklink_turn_api, path: bl-turn-src }
+        with: { repository: officeshinyujun/bricklink_turn_api, path: bl-turn-src, token: '${{ secrets.BL_TURN_REPO_TOKEN }}' }
         continue-on-error: true
       - uses: actions/setup-node@v4
         if: steps.tip.outputs.current == '1'
