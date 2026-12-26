@@ -269,6 +269,11 @@ bl-turn)
         KEY_HDR=(-H "x-bl-turn-key: $BL_TURN_KEY")
         say "BL_TURN_KEY를 프록시 .env에 넣었다 — x-bl-turn-key 머리 검사 켜짐"
       fi
+      # 터널의 경로 규칙(lefa.pics/bl-turn/…)용 접두 — 접두 없는 주소도 그대로 받으니 서버 안 lefa는 그대로 돈다
+      if ! grep -qE '^BASEPREFIX=bl-turn$' "$TURN_DIR/.env"; then
+        printf 'BASEPREFIX=bl-turn\n' >> "$TURN_DIR/.env"
+        say "BASEPREFIX=bl-turn을 프록시 .env에 넣었다 — lefa.pics/bl-turn/… 경로를 받는다"
+      fi
       say "bl-turn 유닛 등록 · 시작 (안에서 sudo를 쓴다)"
       (cd "$TURN_DIR" && bash scripts/install-service.sh) || { $SUDO journalctl -u bl-turn -n 20 --no-pager 2>/dev/null | tail -20 || true; die "bl-turn 등록 실패 — 배포 사용자의 sudo 허용 범위를 봐요."; }
       TP="$(envget PORT "$TURN_DIR/.env" || true)"; TP="${TP:-4150}"
