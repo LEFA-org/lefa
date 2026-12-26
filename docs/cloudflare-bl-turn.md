@@ -97,3 +97,12 @@ curl -s  -H "$H" http://127.0.0.1:8787/usage                         # 이번 �
 3. **`page.content()`가 받아 둔 Quick Action 결과와 같은 직렬화인지**, `page.route`가 `@cloudflare/playwright`에서 의도대로 막는지 — 시험은 가짜 탭 + 받아 둔 응답을 줄인 자료로만 했어요.
 4. **DO 하나의 처리량**: 캐시 적중은 빠르지만 브라우저 읽기는 탭 2개로 직렬에 가까워요 (모사 서버와 같은 한계). `CONCURRENCY`를 올리기 전에 429를 보세요.
 5. 시험 자료 `apps/bl-turn/test/fixtures/`는 받아 둔 BrickLink 응답에서 요약 표만 남기고 줄인 것(시세는 공개 숫자)이고, lots JSON · 판매자는 **지어낸 값**이에요 (판매자 이름 · 국가 · lot 번호). `catalogifs.ajax`의 실제 응답은 받아 둔 자료에 없어서(렌더링된 페이지뿐) 모사 서버 코드가 읽는 필드 이름(`n4Qty` · `mInvSalePrice` …)을 그대로 따랐어요.
+
+## 2026-12-26 실측 — AWS WAF가 캡차로 바뀌어 지금은 못 넘는다
+
+배포후 실제 Browser Run으로 읽기를 해봤는데, 로그인·시세 페이지(`catalogPG.asp` · `catalogitem.page` · `main.asp`)가 모두 AWS WAF **캡차**("Let's confirm you are human", `captcha.awswaf.com/captcha.js`)로 막혔다. 캡차는 사람이 풀어야 해서 자동 세션은 통과하지 못한다(45초 대기 → `page did not settle` → 503). 문서 앞에서 쓴 "WAF 통과 8~12초"는 이제 사실이 아니다. `robots.txt`는 캡차 없이 온다. `POST /{base path}/health`의 `page did not settle (WAF challenge or slow load)` 경고가 보이면 이 문제다.
+
+그래서 Cloudflare판만으로는 시세·색·판매자를 읽지 못하는 상태다. 대응:
+
+- **lefa-api는 공식 API(`api.bricklink.com`, OAuth 키 4개)를 먼저 걸어서** 시세 · 색 · 부품 무게를 읽는다 — 2026-12-26 기준 Workers 출구 IP에서도 통한다(토큰의 고정 IP 잠금이 아직 안 걸렸다). 시세 응답에 `price_detail`(lot별)이 온다 → 구매 계획의 싼 매물 목록도 공식 응답으로 채워진다. 공식이 401로 돌아서면(`bricklink.ts`의 폴백) 이 Worker로 되묻기 때문에, 캡차가 풀리기 전까지는 판매자 조회(/lots · /sellers)만 여전히 막혀 있다
+- 이 Worker를 살리려면: (1) BrickLink에 API 사용 허락·캡차 제외 문의(사람), (2) VPS 모사 서버를 열어 Workers가 거기로 갈 `BRICKLINK_BASE_URL` — 서버 쪽 결정이 필요하다
