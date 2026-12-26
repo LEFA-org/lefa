@@ -324,6 +324,8 @@ bl-turn)
       healthy || { logs; die "재시작 뒤 응답이 없어요."; }
       say "완료 — lefa의 시세 · 판매자 조회는 이제 127.0.0.1:$TP (bl-turn)로 간다."
       ;;
+  esac
+  ;;
     db-dump)
       DURL="$(envget DATABASE_URL "$DIR/shared/.env")"
       [ -n "$DURL" ] || die "shared/.env에 DATABASE_URL이 없어요."
@@ -333,8 +335,6 @@ bl-turn)
       du -sh "$DIR/shared/storage" || true
       say "덤프를 /tmp/lefa-db.dump 에 만들었다 — 러너가 가져간다"
       ;;
-  esac
-  ;;
 esac
 EOS
 
