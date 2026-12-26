@@ -13,6 +13,7 @@ import type { ModelInfo } from './evaluate';
 import { lengthOf } from './length-mode';
 import { withGainKeys } from './gain-keys';
 import { setSceneDuration, type OpResult } from './ops';
+import { anchorEndingTexts } from './ending-anchor';
 import { assemblyTracksOf, hasSequence, sequenceContextOf, setSceneSequence, setSnapshotSceneSequence } from './scene-sequence';
 import { sortedScenes, type Clip, type ProjectSnapshot, type Scene } from './schema';
 import { previewTemplateSwitchStyled } from './style';
@@ -130,7 +131,7 @@ function retimeAssembly(s: ProjectSnapshot, built: ProjectSnapshot, speed: numbe
     const was = s.scenes.find((y) => y.id === sc.id)!;
     return (picked(was) === picked(want) ? null : rebuildPicked(s, sc, speed, model)) ?? takeAssembly(sc, want);
   });
-  return { ok: true, snapshot: movePoints(s, retimeClips(s, { ...x, scenes }, { keepLengths: true })) };
+  return { ok: true, snapshot: anchorEndingTexts(movePoints(s, retimeClips(s, { ...x, scenes }, { keepLengths: true }))) };
 }
 
 /** 조립 속도를 바꾼 새 스냅샷 (한 번의 편집 = 되돌리기 한 단계). Target이거나 조립 템플릿이 아니면 out-of-range · 만들 수 없으면 not-found (아무것도 바꾸지 않는다) */

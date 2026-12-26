@@ -10,6 +10,7 @@
 // 2026-12-25 보이는 조립 순서(asm-r1): 구덩이 금지 · 블록을 끊는 규칙 · 놓는 차례로 다시 자른 구역 — 구역이 둘 이상이거나 복사본이 있는 모델의 칸과 naturalFrames · registry (31칸). 구역이 하나이고 구덩이가 없는 모델의 칸은 그대로.
 // 2026-12-25 뚫지 않기 · 안쪽부터(asm-r3): 꽂힘 순서 · 안쪽 띠를 모순 없이 지킬 수 있는 모델의 칸(cube* · grid100 · grid1000 · big60)과 naturalFrames · registry (23칸). 못 지키는 모델(ginger*)과 구역이 하나인 모델의 칸은 그대로.
 // 2026-12-25 따라가는 카메라 · 면 단위 · 겉 타일 떼기(asm-r3 3차): 구도가 "구역 하나 = 구도 하나"에서 조립 자리를 따라가는 구도로 바뀌어 부품 상자가 있는 모델의 칸 전부(상자가 없는 car*는 끝의 긴 꼬리만), 순서(겉 타일을 맨 마지막에 · 면 하나씩)와 박자(면의 부품은 하나씩 · 면 사이의 틈 · 끝의 긴 꼬리)가 바뀐 칸, naturalFrames · registry (36칸). 그대로인 칸: empty20 · tooShort · shortAfterTurn.
+// 2026-12-26 흐름(G.beat.flow): 덩어리 안에서 같은 간격 · 같은 움직임, 자연 길이 절반 — 트랙 · 박자가 바뀌는 36칸을 다시 씀. 흐름을 끄면 직전 골든과 비트 단위로 같아요 (확인함).
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

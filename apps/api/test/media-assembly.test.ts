@@ -234,7 +234,8 @@ describe('assembly: a target length longer than natural is filled by wider gaps,
       expect(long.durationFrames - lastLanding(long), 'frames left after the last part').toBeLessThanOrEqual(2.5 * FPS);
       // 시간을 아끼지 않은 계획과 같은 구간 · 같은 비행 (간격만 넓어진다)
       const free = buildSequence('guided', { model: m, fps: FPS, frames: FPS * 60 * 30, seed: 42, idPrefix: 'g', endView: heroEndView(null) }).tracks;
-      expect(flightsOf(long)).toEqual(free.map((t) => Math.round(t.durationFrames * (1 - (t.stagger ?? 0)))));
+      // 2026-12-26 흐름: 구간은 그대로, 비행은 길이가 늘어도 느려지지 않는다 (간격이 아주 넓은 묶음만 stagger 한도 0.95 때문에 몇 프레임 길어진다)
+      expect(flightsOf(long).length).toBe(free.length); expect(Math.min(...flightsOf(long))).toBeGreaterThanOrEqual(Math.round(GUIDED_CONFIG.beat.flow.minFlightSeconds * FPS));
       expect(Math.max(...flightsOf(long))).toBeLessThanOrEqual(maxFlight);
     });
   }

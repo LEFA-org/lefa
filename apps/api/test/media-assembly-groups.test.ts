@@ -15,7 +15,7 @@ import {
 import { applyLengthChoice, markManual } from '../src/lib/media-scene/length-mode';
 import { assemblyTracksOf } from '../src/lib/media-scene/scene-sequence';
 import { previewTemplateSwitchStyled } from '../src/lib/media-scene/style';
-import { big, car, cube, ginger } from './media-seq-fixtures';
+import { big, car, cube, ginger, grid } from './media-seq-fixtures';
 
 const FPS = 30;
 const build = (m: ModelInfo, extra: Record<string, unknown> = {}): ProjectSnapshot =>
@@ -211,8 +211,8 @@ describe('overall speed: the slow end', () => {
     }
   });
   it('a model too long for the limit reports it: the slow end moves up and slowLimited is true', () => {
-    const m = ginger(); const s0 = build(m); const nat = asm(s0).durationFrames / FPS; const cap = assemblyCapSeconds();
-    expect(nat / ASM_PACE.min).toBeGreaterThan(cap); expect(nat / 0.75).toBeLessThanOrEqual(cap); expect(nat / 0.5).toBeGreaterThan(cap); // 600초 한도: 0.75×는 들어가고 0.5×는 넘는다 (안쪽부터 짓는 순서(2026-12-25)로 Gingerbread가 길어져 예전 0.5×에서 한 칸 올라갔어요)
+    const m = grid(7000); const s0 = build(m); const nat = asm(s0).durationFrames / FPS; const cap = assemblyCapSeconds(); // 2026-12-26 흐름: 기본 속도가 빨라져 Gingerbread는 0.25×까지 한도 안이에요
+    expect(nat / ASM_PACE.min).toBeGreaterThan(cap); expect(nat / 0.75).toBeLessThanOrEqual(cap); expect(nat / 0.5).toBeGreaterThan(cap); // 600초 한도: 0.75×는 들어가고 0.5×는 넘는다
     expect(asmMinSpeed(m, { fps: FPS, style: 'guided' })).toEqual({ min: 0.75, limited: true });
     expect(asmPaceView(s0, m)).toMatchObject({ min: 0.75, slowLimited: true });
     const r = setAsmSpeed(s0, 0.75, { model: m, hasBuildSteps: true }); if (!r.ok) throw new Error(r.reason);

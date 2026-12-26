@@ -27,6 +27,7 @@ import { explodedAssemblyScenes } from './exploded-assembly';
 import { DYA_CONFIG, DYA_SLUG } from '../media-dynamic-assembly-config';
 import { dynamicAssemblyScenes } from './dynamic-assembly';
 import { ASM_CONFIG, ASM_SLUG, ASM_STYLES, ASM_STYLE_NAMES, asmStyleFrom, ASM_DEFAULT_STYLE, ASM_HIDDEN_3D, ASM_CARD_ORDER } from '../media-assembly-config';
+import { anchorEndingTexts } from './ending-anchor';
 import { asmGroupsOf, asmKeepOf, asmSpeedOf, buildAssemblyScenes } from './assembly';
 import type { AssemblyGroup } from './assembly-sequence';
 import { turntableOptions, type TurntableSpan } from './turntable';
@@ -1421,6 +1422,7 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     if (carriedLen.mode === 'target' && carriedLen.seconds) snapshot = fitToTarget(snapshot, carriedLen.seconds);
     snapshot = { ...snapshot, length: truthfulLength(snapshot, carriedLen) };
   }
+  if (slug === ASM_SLUG && snapshot.scenes.some((x) => x.animationTracks.some((a) => a.kind === 'assemble'))) snapshot = anchorEndingTexts(snapshot); // 사진만 있는 영상에는 조립이 없어 템플릿 자리 그대로 // 조립의 작품 정보 글자는 언제나 마지막 장면에
   const anyClip = (type: Track['type']) => existing.tracks.some((t) => t.type === type && t.clips.length > 0);
   const kept: TemplatePart[] = [];
   if (texts.mine) kept.push('text');

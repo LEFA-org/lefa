@@ -38,6 +38,20 @@ describe.each([['cube', cube], ['car', car], ['ginger', () => ginger()]] as cons
   }, 120_000);
 });
 
+describe('assembly end text: texts left in the middle of the assembly go back to the end', () => {
+  it('after a speed change and after a style change', () => {
+    const m = cube(); const base = build(ASM_SLUG, m); const [, asm] = sortedScenes(base.scenes);
+    // 옛 시간에 남은 글자를 흉내 낸다: 조립 장면 가운데로
+    const stuck: ProjectSnapshot = { ...base, tracks: base.tracks.map((t) => (t.type !== 'text' ? t : { ...t, clips: t.clips.map((c) => ({ ...c, startFrame: asm!.startFrame + 30, durationFrames: 40, outFrame: c.inFrame + 40, fadeInFrames: 0, fadeOutFrames: 0 })) })) };
+    expect(early(stuck).length).toBeGreaterThan(0);
+    for (const s of [take(setAsmSpeed(stuck, 1.5, { model: m, hasBuildSteps: true })), switched(stuck, m, { variant: 'exploded' }), switched(stuck, m)]) {
+      expect(early(s)).toEqual([]);
+      const end = sortedScenes(s.scenes).at(-1)!; for (const c of textClips(s)) expect(c.startFrame + c.durationFrames).toBe(end.startFrame + end.durationFrames);
+      expect(textClips(s).map((c) => c.text!.binding).sort()).toEqual(textClips(base).map((c) => c.text!.binding).sort());
+    }
+  }, 60_000);
+});
+
 describe('assembly guided: Reveal continues from the end pose of the assembly', () => {
   for (const aspect of ['9:16', '16:9'] as const) for (const [name, mk] of [['cube', cube], ['car', car]] as const) it(`${name} ${aspect}: same camera on the last assembly frame and the first Reveal frame, then settles, then keeps drifting slowly`, () => {
     const m = mk(); const s = build(ASM_SLUG, m, {}, aspect); const r = sortedScenes(s.scenes)[2]!;
