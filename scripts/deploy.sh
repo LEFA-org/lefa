@@ -335,6 +335,15 @@ bl-turn)
       du -sh "$DIR/shared/storage" || true
       say "덤프를 /tmp/lefa-db.dump 에 만들었다 — 러너가 가져간다"
       ;;
+    storage-dump)
+      SDIR="$DIR/shared/storage"
+      [ -d "$SDIR" ] || die "저장소 폴더가 없어요: $SDIR"
+      # 읽기만 한다. 로그가 공개라 파일 이름은 찍지 않는다 (개수 · 크기 · 해시만). 올리는 중이던 임시 파일은 뺀다
+      say "파일 수: $(find "$SDIR" -type f ! -path "$SDIR/.multipart/*" ! -name '*.part-????????????' 2>/dev/null | wc -l | tr -d ' ')"
+      rm -f /tmp/lefa-storage.tar.gz
+      (umask 077; tar -czf /tmp/lefa-storage.tar.gz -C "$SDIR" --exclude=./.multipart --exclude='*.part-????????????' . 2>/dev/null) || { rm -f /tmp/lefa-storage.tar.gz; die "tar 실패 (공간 · 권한을 보거나 다시 돌려요)"; }
+      say "압축본 $(wc -c < /tmp/lefa-storage.tar.gz | tr -d ' ')B sha256=$( (sha256sum /tmp/lefa-storage.tar.gz 2>/dev/null || shasum -a 256 /tmp/lefa-storage.tar.gz) | cut -d' ' -f1)"
+      ;;
 esac
 EOS
 
@@ -352,6 +361,21 @@ case "$cmd" in
     [ -s lefa-db.dump ] || die "덤프가 비었어요."
     ssh $SSH_OPTS "$HOST" rm -f /tmp/lefa-db.dump
     say "덤프 도착 ($(( $(stat -c%s lefa-db.dump) / 1048576 ))MB) → lefa-db.dump"
+    ;;
+  storage-dump)
+    # 공개 저장소의 아티팩트는 로그인한 누구나 받을 수 있다 — 받는 사람의 인증서로 암호화하지 않고는 만들지 않는다.
+    # DEPLOY_DUMP_CERT = base64(PEM 인증서). 풀기: openssl cms -decrypt -binary -inform DER -inkey key.pem -in lefa-storage.tar.gz.cms
+    [ -n "${DEPLOY_DUMP_CERT:-}" ] || die "DEPLOY_DUMP_CERT(base64 PEM 인증서)가 없어요."
+    CERT="$(mktemp)"
+    printf '%s' "$DEPLOY_DUMP_CERT" | base64 -d > "$CERT" && openssl x509 -in "$CERT" -noout || die "DEPLOY_DUMP_CERT가 인증서가 아니에요."
+    run_remote storage-dump > "$ROOT/.storage-dump.log" 2>&1 || { cat "$ROOT/.storage-dump.log"; die "서버 덤프 실패 — 위 로그를 봐요."; }
+    cat "$ROOT/.storage-dump.log"
+    rc=0
+    remote "cat /tmp/lefa-storage.tar.gz" | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out lefa-storage.tar.gz.cms "$CERT" || rc=$?
+    remote "rm -f /tmp/lefa-storage.tar.gz"
+    rm -f "$CERT"
+    [ "$rc" = 0 ] && [ -s lefa-storage.tar.gz.cms ] || die "덤프 전송 · 암호화 실패."
+    say "암호화한 덤프 → lefa-storage.tar.gz.cms"
     ;;
   deploy)
     while [ $# -gt 0 ]; do case "$1" in --ref) REF="${2:?--ref 값이 없어요}"; shift 2 ;; *) die "모르는 옵션: $1" ;; esac; done
