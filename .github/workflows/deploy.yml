@@ -95,7 +95,7 @@ jobs:
             if [ "$DEPLOY_MODE" = bl-turn ] && [ -d bl-turn-src/.git ]; then
               # 프록시 저장소 → 서버의 /srv/bricklink_turn_api (deploy.sh의 TURN_DIR 기본값). 비공개라 체크아웃 못 하면 서버가 git fetch로 대신 갱신한다
               # shellcheck disable=SC2086
-              rsync -az --delete --exclude .git -e "ssh $DEPLOY_SSH_OPTS" -- bl-turn-src/ "$DEPLOY_HOST:/srv/bricklink_turn_api/"
+              rsync -az --delete --exclude .git --exclude .env --exclude cache --exclude .storage -e "ssh $DEPLOY_SSH_OPTS" -- bl-turn-src/ "$DEPLOY_HOST:/srv/bricklink_turn_api/"
             fi
             bash scripts/deploy.sh "$DEPLOY_MODE"
           else

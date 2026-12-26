@@ -106,3 +106,7 @@ curl -s  -H "$H" http://127.0.0.1:8787/usage                         # 이번 �
 
 - **lefa-api는 공식 API(`api.bricklink.com`, OAuth 키 4개)를 먼저 걸어서** 시세 · 색 · 부품 무게를 읽는다 — 2026-12-26 기준 Workers 출구 IP에서도 통한다(토큰의 고정 IP 잠금이 아직 안 걸렸다). 시세 응답에 `price_detail`(lot별)이 온다 → 구매 계획의 싼 매물 목록도 공식 응답으로 채워진다. 공식이 401로 돌아서면(`bricklink.ts`의 폴백) 이 Worker로 되묻기 때문에, 캡차가 풀리기 전까지는 판매자 조회(/lots · /sellers)만 여전히 막혀 있다
 - 이 Worker를 살리려면: (1) BrickLink에 API 사용 허락·캡차 제외 문의(사람), (2) VPS 모사 서버를 열어 Workers가 거기로 갈 `BRICKLINK_BASE_URL` — 서버 쪽 결정이 필요하다
+
+## 2026-12-26 저녁 — 서버 프록시 쪽으로 갈아탔다
+
+Workers 브라우저가 WAF 캡차를 못 넘기므로, 서버(EC2)의 모사 서버(bricklink_turn_api)를 공개 주소로 열어 lefa-api가 거기로 묻게 했다: `BRICKLINK_BASE_URL=https://lefa.pics/bl-turn/api/store/v1`(lefa 터널 ingress의 경로 규칙 → 127.0.0.1:4150, `x-bl-turn-key` 문). 공식 API(시세·색·무게)는 그대로 Workers에서 직접 걷고, 이 Worker(`lefa-bl-turn`)는 지금은 기다리는 두 번째 선택지다(캡차가 풀리거나 옮가고 싶을 때). 사용 안 하면 비용도 나오지 않는다.
