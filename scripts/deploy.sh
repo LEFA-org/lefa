@@ -275,11 +275,22 @@ bl-turn)
         say "BASEPREFIX=bl-turn을 프록시 .env에 넣었다 — lefa.pics/bl-turn/… 경로를 받는다"
       fi
       say "bl-turn 유닛 등록 · 시작 (안에서 sudo를 쓴다)"
-      (cd "$TURN_DIR" && bash scripts/install-service.sh) || { $SUDO journalctl -u bl-turn -n 20 --no-pager 2>/dev/null | tail -20 || true; die "bl-turn 등록 실패 — 배포 사용자의 sudo 허용 범위를 봐요."; }
+      # 재시작 직후 크롬이 늦게 꺼지면 프로필 잠금으로 시작이 곧 실패한다 — 유닛을 멈추고 크롬이 빠질 때까지 짧게 기다린다
+      $SUDO systemctl stop bl-turn 2>/dev/null || true
+      for _i in $(seq 1 30); do pgrep -f -- '--user-data-dir' >/dev/null 2>&1 || break; sleep 0.5; done
+      (cd "$TURN_DIR" && bash scripts/install-service.sh) || { $SUDO journalctl -u bl-turn -n 40 --no-pager 2>/dev/null | tail -30 || true; die "bl-turn 등록 실패 — 배포 사용자의 sudo 허용 범위를 봐요."; }
       TP="$(envget PORT "$TURN_DIR/.env" || true)"; TP="${TP:-4150}"
       say "프록시가 부품 하나를 진짜로 묶어본다 (3024/88 — 페이지를 여는라 처음엔 1분까지 걸릴 수 있어요)"
-      curl -fsS -m 120 "${KEY_HDR[@]}" "http://127.0.0.1:$TP/api/store/v1/items/PART/3024/price?color_id=88&guide_type=stock&new_or_used=N&currency_code=USD" \
-        -o /tmp/bl-turn-price.json || { say "! 프록시가 시세를 못 냈어요 (WAF · 할당량 — journalctl -u bl-turn). shared/.env는 그대로 뒀어요."; exit 1; }
+      read_test() { curl -fsS -m 120 "${KEY_HDR[@]}" "http://127.0.0.1:$TP/api/store/v1/items/PART/3024/price?color_id=88&guide_type=stock&new_or_used=N&currency_code=USD" -o /tmp/bl-turn-price.json; }
+      if ! read_test; then
+        say "첫 실검이 실패했다 — 30초 뒤 한 번 더 (차가운 브라우저 · WAF 통과는 처음에 오래 걸린다)"
+        sleep 30
+        read_test || {
+          $SUDO journalctl -u bl-turn -n 40 --no-pager 2>/dev/null | tail -30 || true
+          say "! 프록시가 시세를 못 냈어요 (WAF · 할당량 — 위 journal). shared/.env는 그대로 뒀어요."
+          exit 1
+        }
+      fi
       say "  답: $(head -c 300 /tmp/bl-turn-price.json)"
       grep -q '"meta":{"code":200' /tmp/bl-turn-price.json || { say "! 답이 200이 아니에요 — shared/.env는 그대로 뒀어요."; exit 1; }
       if grep -qE '^BRICKLINK_BASE_URL=' "$DIR/shared/.env"; then
