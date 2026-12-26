@@ -75,6 +75,28 @@ Workers는 요청 본문(Pro 100MB)과 메모리(128MB) 한도가 있어서 한 
 - **한계 (TBD)**: 받은 파일을 메모리에 올려 검사하는 액션(사진 · 동영상 · 모델 · PDF)은 파일 하나 최대 100MB라 Workers 128MB 안에서 돌지 확인이 필요해요 — 로컬 workerd는 메모리 한도를 강제하지 않아 점검 스크립트로는 못 재요. Media Lab "계정에 보관"(`saveOutput`, 파일 200MB까지)은 100MB 위를 조각으로 열지 않아요.
 - **Litor 업로드 3경로**(`/api/litor/v1`의 revisions · media · instructions)는 이번에 하지 않았어요(Litor 배포 때 따로).
 
+## 서버 DB · 파일 덤프 (받기 · 복원)
+
+서버 SSH는 Deploy 러너만 닿아요. 저장소가 공개라 아티팩트는 로그인한 누구나 받을 수 있으니, `db-dump` · `storage-dump`는 받는 사람의 인증서(`dump_cert`) 없이는 실패하고 암호화한 파일만 아티팩트(1일 보관)로 올려요.
+
+```bash
+# 1. 한 번 쓸 키를 만든다 (저장소 밖에)
+D="$(mktemp -d)"
+(umask 077; openssl req -x509 -newkey rsa:3072 -nodes -subj /CN=lefa-dump -days 2 -keyout "$D/key.pem" -out "$D/cert.pem")
+# 2. 실행하고 받는다 (파일이면 mode=storage-dump)
+gh workflow run deploy.yml --ref main -f mode=db-dump -f dump_cert="$(base64 < "$D/cert.pem" | tr -d '\n')"
+gh run download <run-id> -D "$D"
+# 3-a. DB 복원 — 평문 덤프를 파일로 만들지 않고 바로 넣는다 (TARGET_DATABASE_URL = 받는 DB)
+openssl cms -decrypt -binary -inform DER -inkey "$D/key.pem" -in "$D"/lefa-db-dump-*/lefa-db.dump.cms \
+  | pg_restore --no-owner --no-privileges --clean --if-exists --single-transaction -d "$TARGET_DATABASE_URL"
+# 3-b. 파일 — 빈 폴더에 풀고, 상대 경로를 키 그대로 R2(lefa-files)에 올린다
+openssl cms -decrypt -binary -inform DER -inkey "$D/key.pem" -in "$D"/lefa-storage-dump-*/lefa-storage.tar.gz.cms | tar -xz -C <빈 폴더>
+# 4. 끝나면 키와 받은 파일을 지운다
+rm -rf "$D"
+```
+
+`--clean`은 받는 DB의 같은 이름 테이블을 지우고 다시 만들어요. `--single-transaction`이라 중간에 실패하면 아무것도 바뀌지 않아요.
+
 ## BrickLink 시세 (2026-12-26 운영에 넣은 값)
 
 | 어디에 | 값 |

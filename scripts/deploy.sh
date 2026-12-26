@@ -54,6 +54,7 @@ run_remote() {
     printf 'export ARG1=%q ARG2=%q\n' "${1:-}" "${2:-}"
     printf 'export FLAGS=%q\n' "${DEPLOY_FLAGS:-}"
     printf 'export BL_TURN_KEY=%q\n' "${DEPLOY_BL_TURN_KEY:-}"
+    printf 'export DUMP_CERT=%q\n' "${DEPLOY_DUMP_CERT:-}"
     printf '%s\n' "$REMOTE"
   } | { if [ -n "$HOST" ]; then
           # shellcheck disable=SC2086
@@ -327,13 +328,18 @@ bl-turn)
   esac
   ;;
     db-dump)
+      [ -n "${DUMP_CERT:-}" ] || die "덤프를 암호화할 인증서가 없어요."
       DURL="$(envget DATABASE_URL "$DIR/shared/.env")"
       [ -n "$DURL" ] || die "shared/.env에 DATABASE_URL이 없어요."
-      say "서버에서 pg_dump (public + drizzle 스키마, Fc)"
-      pg_dump "$DURL" --no-owner --no-privileges --schema=public --schema=drizzle -Fc -f /tmp/lefa-db.dump || die "pg_dump 실패 — 서버에 pg_dump와 공간이 있는지 봐요."
-      ls -la /tmp/lefa-db.dump
+      say "서버에서 pg_dump → 바로 암호화 (public + drizzle 스키마, Fc). 평문은 디스크에 남기지 않는다"
+      CERT="$(mktemp)"
+      printf '%s' "$DUMP_CERT" | base64 -d > "$CERT"
+      rm -f /tmp/lefa-db.dump.cms
+      (umask 077; pg_dump "$DURL" --no-owner --no-privileges --schema=public --schema=drizzle -Fc | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out /tmp/lefa-db.dump.cms "$CERT") \
+        || { rm -f /tmp/lefa-db.dump.cms "$CERT"; die "pg_dump · 암호화 실패 — 서버에 pg_dump · openssl과 공간이 있는지 봐요."; }
+      rm -f "$CERT"
+      say "암호화본 $(wc -c < /tmp/lefa-db.dump.cms | tr -d ' ')B"
       du -sh "$DIR/shared/storage" || true
-      say "덤프를 /tmp/lefa-db.dump 에 만들었다 — 러너가 가져간다"
       ;;
     storage-dump)
       SDIR="$DIR/shared/storage"
@@ -355,12 +361,17 @@ case "$cmd" in
   rollback) run_remote rollback "${1:-}" ;;
   bl-turn) run_remote bl-turn "${1:-}" ;;
   db-dump)
+    # storage-dump와 같은 규칙: 저장소가 공개라 인증서 없이는 만들지 않는다. 암호화는 서버에서 해서 평문이 러너에 오지 않는다.
+    # DEPLOY_DUMP_CERT = base64(PEM 인증서). 복원은 docs/cloudflare-api-workers.md의 "서버 DB · 파일 덤프"
+    [ -n "${DEPLOY_DUMP_CERT:-}" ] || die "DEPLOY_DUMP_CERT(base64 PEM 인증서)가 없어요."
+    printf '%s' "$DEPLOY_DUMP_CERT" | base64 -d | openssl x509 -noout || die "DEPLOY_DUMP_CERT가 인증서가 아니에요."
     run_remote db-dump > "$ROOT/.db-dump.log" 2>&1 || { cat "$ROOT/.db-dump.log"; die "서버 덤프 실패 — 위 로그를 봐요."; }
     tail -4 "$ROOT/.db-dump.log"
-    ssh $SSH_OPTS "$HOST" "cat /tmp/lefa-db.dump" > lefa-db.dump || die "덤프 전송 실패."
-    [ -s lefa-db.dump ] || die "덤프가 비었어요."
-    ssh $SSH_OPTS "$HOST" rm -f /tmp/lefa-db.dump
-    say "덤프 도착 ($(( $(stat -c%s lefa-db.dump) / 1048576 ))MB) → lefa-db.dump"
+    rc=0
+    remote "cat /tmp/lefa-db.dump.cms" > lefa-db.dump.cms || rc=$?
+    remote "rm -f /tmp/lefa-db.dump.cms"
+    [ "$rc" = 0 ] && [ -s lefa-db.dump.cms ] || die "덤프 전송 실패."
+    say "암호화한 덤프 도착 ($(wc -c < lefa-db.dump.cms | tr -d ' ')B) → lefa-db.dump.cms"
     ;;
   storage-dump)
     # 공개 저장소의 아티팩트는 로그인한 누구나 받을 수 있다 — 받는 사람의 인증서로 암호화하지 않고는 만들지 않는다.
