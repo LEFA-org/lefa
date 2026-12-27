@@ -12,8 +12,9 @@
   // 로컬: `wrangler dev` 두 개를 따로 띄우면 서로 찾는다. API_ORIGIN으로만 돌려 보려면 --var API_ORIGIN:… 와 함께 services 줄 없이 쓴다 (README-cloudflare.md)
   "services": [{ "binding": "API", "service": "lefa-api" }],
   "vars": {
-    // API(Hono) 주소. 로컬: --var API_ORIGIN:http://127.0.0.1:3120 또는 .dev.vars. 운영 값은 6단계에서 정한다
-    "API_ORIGIN": "http://127.0.0.1:3100"
+    // 운영 중인 값 그대로(2026-12-27). 로컬: --var API_ORIGIN:http://127.0.0.1:3120 · --var APP_URL:… 또는 .dev.vars로 덮어요 (API_ORIGIN을 덮지 않으면 운영 주소예요)
+    "API_ORIGIN": "https://lefa-web.officeshinyujun.workers.dev", "APP_URL": "https://lefa-web.officeshinyujun.workers.dev",
+    "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1"
   }
   // assets는 빌드(@cloudflare/vite-plugin)가 build-cf/client로 채운다. public/_headers 역할의 _headers도 빌드가 만든다
 }

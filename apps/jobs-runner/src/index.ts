@@ -12,6 +12,8 @@ export interface Env {
   JOBS_RUNNER_DEV_ROUTES?: string;
   /** 가만히 있을 때 컨테이너를 재우기까지 (기본 2m). 처리 중이면 이 시간이 지나도 재우지 않는다 */
   JOBS_RUNNER_SLEEP_AFTER?: string;
+  /** Cron이 시킬 주기 작업 (기본 sweep,mail). 옛 서버와 저장소가 갈라져 있는 동안은 mail만 */
+  JOBS_RUNNER_CRON_TASKS?: string;
   [name: string]: unknown;
 }
 
@@ -53,14 +55,14 @@ const wakeWith = (env: Env): Wake => async (path, body?: Tick) => {
 
 export default {
   async queue(batch: MessageBatch<{ jobId: string }>, env: Env): Promise<void> { await onQueue(batch, wakeWith(env)); },
-  async scheduled(_controller: ScheduledController, env: Env): Promise<void> { await onScheduled(wakeWith(env)); },
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> { await onScheduled(wakeWith(env), env.JOBS_RUNNER_CRON_TASKS); },
   // 공개 주소는 없다 (workers_dev · routes 꺼 둠). 아래는 로컬 시험(wrangler dev)에서만 켜는 길: JOBS_RUNNER_DEV_ROUTES=1
   async fetch(request: Request, env: Env): Promise<Response> {
     if (env.JOBS_RUNNER_DEV_ROUTES !== '1') return new Response('Not found', { status: 404 });
     const url = new URL(request.url);
     if (url.pathname === '/__dev/enqueue' && request.method === 'POST') { await env.JOBS_QUEUE.send({ jobId: url.searchParams.get('jobId') ?? 'dev' }); return Response.json({ queued: true }); }
     if (url.pathname === '/__dev/health') return stub(env).fetch(new Request('http://container/health'));
-    if (url.pathname === '/__dev/tick' && request.method === 'POST') { await onScheduled(wakeWith(env)); return Response.json({ ticked: true }); }
+    if (url.pathname === '/__dev/tick' && request.method === 'POST') { await onScheduled(wakeWith(env), env.JOBS_RUNNER_CRON_TASKS); return Response.json({ ticked: true }); }
     return new Response('Not found', { status: 404 });
   },
 };

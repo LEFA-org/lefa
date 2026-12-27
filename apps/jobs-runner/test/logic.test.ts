@@ -26,6 +26,12 @@ describe('lefa-jobs-runner', () => {
     expect(wake).toHaveBeenCalledWith('/tick', { tasks: ['sweep', 'mail'], drain: true });
   });
 
+  it('JOBS_RUNNER_CRON_TASKS가 있으면 그 작업만 시키고 훑기는 그대로 한다', async () => {
+    const wake = vi.fn<Wake>().mockResolvedValue();
+    await onScheduled(wake, 'mail');
+    expect(wake).toHaveBeenCalledWith('/tick', { tasks: ['mail'], drain: true });
+  });
+
   it('Cron이 깨우지 못하면 던진다 (실패로 기록된다)', async () => {
     await expect(onScheduled(async () => { throw new Error('x'); })).rejects.toThrow('x');
   });

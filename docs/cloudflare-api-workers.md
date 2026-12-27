@@ -84,4 +84,4 @@ Workers는 요청 본문(Pro 100MB)과 메모리(128MB) 한도가 있어서 한 
 | bl-turn Worker 시크릿 | `BL_TURN_SECRET` · `REBRICKABLE_API_KEY` |
 
 - 시세 · 색 · 부품 무게는 **공식 API를 먼저** 걷는다(`BRICKLINK_OFFICIAL_BASE`를 채워서). 2026-12-26 기준 Workers 출구 IP에서도 통한다. 공식이 401이 되묻기로 하는 상대는 bl-turn Worker인데, 지금은 AWS WAF 캡차 때문에 통하지 못한다 → `docs/cloudflare-bl-turn.md` 끝의 2026-12-26 실측 참고
-- 배포할 때는 `wrangler deploy --keep-vars` — 원격에만 있는 var(API_ORIGIN · APP_URL · MAIL_* · MEDIA_*)를 지우지 않게
+- 운영 var(API_ORIGIN · APP_URL · MAIL_* · MEDIA_* · MARKET_PROVIDER)는 각 `wrangler.jsonc`의 `vars`에 적혀 있어요. 값을 바꾸면 설정 파일을 고쳐서 배포해요 (`--keep-vars` 없이 배포하면 파일에 없는 원격 var는 사라져요). 로컬 `wrangler dev`에서는 `--var`로 덮어요
