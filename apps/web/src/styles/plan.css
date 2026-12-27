@@ -47,7 +47,6 @@
 .lf-wlbar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 
 @media (max-width: 760px) {
-  .lf-inv td:nth-child(6) { grid-column: 1 / -1; }
   .lf-basis { grid-template-columns: 1fr; gap: 2px; }
   .lf-basis dt { margin-top: 8px; }
   .lf-sub__diff { grid-template-columns: 1fr; gap: 0; }

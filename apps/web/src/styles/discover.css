@@ -74,9 +74,11 @@
 @media (max-width: 760px) {
   .lf-profile-banner { height: 120px; }
   .lf-profile { padding-top: 0; }
-  .lf-profile-head { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "avatar actions" "name name"; align-items: end; margin-top: -32px; margin-bottom: 12px; }
+  .lf-profile-head { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "avatar ." "name name" "actions actions"; align-items: end; margin-top: -32px; margin-bottom: 12px; }
   .lf-profile-head > .ult-avatar { --_s: 72px; --_fs: 24px; border: 3px solid var(--color-bg-canvas); box-sizing: content-box; }
-  .lf-profile-head__actions { justify-self: end; }
+  /* 버튼은 이름 아래 한 줄: 편집·팔로우가 남는 폭을 다 쓰고 공유·더보기는 테두리 있는 44px */
+  .lf-profile-head__actions > :first-child:nth-last-child(3) { flex: 1; justify-content: center; min-height: 44px; }
+  .lf-profile-head__actions .ult-icon-button { flex: none; width: 44px; height: 44px; border: 1px solid var(--color-border-subtle); }
   .lf-profile-about { flex-direction: column; gap: 16px; margin-bottom: 20px; }
   .lf-profile-statswrap { align-items: flex-start; }
   .lf-profile-drafts { text-align: left; }

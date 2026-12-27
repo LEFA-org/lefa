@@ -106,9 +106,9 @@ export function PartsTable({ lines, status, view = 'all', threeDHref, extra, che
                 </td>
                 <td className="lf-ptable__id lf-muted">{l.designation}</td>
                 <td className="lf-ptable__color"><span className="lf-row" style={{ gap: 8, flexWrap: 'nowrap' }}><span className="lf-ptable__dot" style={{ background: l.color.rgb }} />{l.color.name}</span></td>
-                <td className="lf-num lf-nowrap">× {l.count}</td>
+                <td className="lf-num lf-nowrap lf-ptable__qty">× {l.count}</td>
                 {checks && <td className="lf-ptable__check"><CheckCell c={ck(l)} /></td>}
-                {status && <td className="lf-num">{s && <StatusTag s={s} unconfirmed={ck(l)?.state === 'unconfirmed'} />}</td>}
+                {status && <td className="lf-num lf-ptable__status">{s && <StatusTag s={s} unconfirmed={ck(l)?.state === 'unconfirmed'} />}</td>}
                 {threeDHref && !status && <td className="lf-ptable__3dcol"><Link href={threeDHref(l)} className="lf-ptable__3d" aria-label={t('Show {name} in 3D', { name: l.name })} title={t('Show in 3D')}><Box size={16} /></Link></td>}
               </tr>
             ); })}

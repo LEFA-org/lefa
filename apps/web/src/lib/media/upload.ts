@@ -7,6 +7,7 @@ import { uploadKindOf, type UploadKind } from '@api/lib/media-project-config';
 import { decodeAudioFile } from '@/components/media/editor/usePreviewAudio';
 import { videoStill } from '@/lib/video-still';
 import { externalizeBigFiles } from '@/lib/big-upload';
+import { localizeReply, serverMessage } from '@/lib/server-message';
 
 /** 액션 하나를 파일과 함께 부른다. onProgress: 0..1 (보낸 바이트) */
 export async function rpcUpload<T>(mod: string, fn: string, args0: unknown[], onProgress: (f: number) => void): Promise<T> {
@@ -30,8 +31,8 @@ export async function rpcUpload<T>(mod: string, fn: string, args0: unknown[], on
     x.onload = () => {
       try {
         const env = decode<Envelope<T>>(x.responseText);
-        if ('data' in env) resolve(env.data);
-        else reject(new Error('error' in env ? env.error : 'Something went wrong.'));
+        if ('data' in env) resolve(localizeReply(document.documentElement.lang, env.data));
+        else reject(new Error(serverMessage(document.documentElement.lang, 'error' in env ? env.error : 'Something went wrong.')));
       } catch { reject(new Error(x.status === 413 ? 'These files are too large to send at once. Add fewer at a time.' : 'Something went wrong.')); }
     };
     x.send(f);

@@ -2,6 +2,7 @@
 import { data, redirect, type ClientLoaderFunctionArgs, type NavigateFunction } from 'react-router';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from '@api/wire';
 import { externalizeBigFiles } from './big-upload';
+import { localizeReply, serverMessage } from './server-message';
 
 export type Loaded<F extends LoadFn> = Awaited<ReturnType<F>>;
 
@@ -60,9 +61,11 @@ async function call(mod: string, fn: string, args0: unknown[]): Promise<unknown>
   const env = decode<Envelope>(await res.text());
   if ('redirect' in env) { await nav?.navigate(env.redirect); return undefined; }
   if ('notFound' in env) throw new Error('Not found');
-  if ('error' in env) throw new Error(env.error);
+  // 서버의 영어 메시지는 여기서 화면 언어로 (root.tsx가 <html lang>을 적는다)
+  const lang = document.documentElement.lang;
+  if ('error' in env) throw new Error(serverMessage(lang, env.error));
   if (env.revalidate) await nav?.revalidate();
-  return env.data;
+  return localizeReply(lang, env.data);
 }
 
 /** 액션 묶음 하나를 부르는 함수들로. 타입은 API 쪽 파일에서 그대로 온다 */

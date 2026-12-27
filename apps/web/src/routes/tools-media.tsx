@@ -26,7 +26,7 @@ const CARD_BG: MediaBackground[] = ['studio_dark', 'studio_light', 'brick_red', 
 
 export default function MediaLabIntro() {
   const { sample, hasSamples, limits, v2 } = useLoaderData<typeof loader>(); const t = useT(); const { viewer } = useRoot();
-  if (v2) return <MediaLabIntroV2 templates={v2.templates} limits={limits} hasSamples={hasSamples} />;
+  if (v2) return <MediaLabIntroV2 templates={v2.templates} preview={v2.preview} limits={limits} hasSamples={hasSamples} />;
   const shown = sample ? { title: sample.title, creator: sample.creator, cover: sample.cover } : null;
   const v = outputSize('video', '9:16');
   const turn = MEDIA_CONFIG.video.turnSeconds;

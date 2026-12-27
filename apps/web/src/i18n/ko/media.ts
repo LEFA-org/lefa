@@ -291,7 +291,7 @@ export const media: Catalog = {
   'Create video': '영상 만들기',
   'Try the sample': '샘플로 해 보기',
   'No sign-up for the sample. Your own builds need a free account.': '샘플은 가입 없이 돼요. 내 작품은 무료 계정이 있어야 해요.',
-  'Four ways to show a build': '작품을 보여 주는 네 가지 방법',
+  '{n} ways to show a build': '작품을 보여 주는 {n}가지 방법',
   'Every picture here is a real render of a real model. Pick a template, then change anything.': '여기 있는 그림은 모두 실제 모델의 3D 렌더예요. 템플릿을 고른 뒤 무엇이든 바꿀 수 있어요.',
   'See all templates': '템플릿 모두 보기',
   'Upload, customise, export': '올리기, 다듬기, 내보내기',

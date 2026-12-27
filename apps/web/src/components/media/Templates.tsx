@@ -21,6 +21,8 @@ const LOOK: Record<string, string> = {
   'cinematic-reveal': 'studio-dark', 'exploded-assembly': 'studio-dark', 'dynamic-assembly': 'studio-dark',
   // 디렉터 레시피: 같은 배경의 그림을 쓴다 (영상 연출 3.2 — 새 그림은 만들지 않았다)
   'hero-reveal': 'studio-dark', 'assembly-preview': 'studio-light',
+  // 개편(V3) 템플릿: 샘플 모델로 그리기 전 · 그리지 못할 때의 정지 그림 (같은 그림을 다시 쓴다)
+  'exploded-view': 'studio-dark', 'infinite-loop': 'studio-dark', 'satisfying-build-v2': 'studio-light', 'build-story': 'studio-light', 'cinematic': 'studio-dark', 'detail-edit': 'studio-dark',
 };
 export const previewOf = (slug: string, shape: 'card' | 'tall') => (LOOK[slug] ? `/media-lab/${LOOK[slug]}-${shape === 'card' ? '4x5' : '9x16'}.webp` : null);
 /** 그림 속 모델의 출처 (CC BY 2.0은 출처를 밝혀야 한다) */

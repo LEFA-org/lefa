@@ -361,6 +361,10 @@
   .lf-mcheck__stage { height: 220px; }
   .lf-mv2__tools { width: 100%; }
   .lf-mv2__tools > * { flex: 1 1 140px; }
+  /* 편집 작업 상세: 주 동작은 위에 전체 폭, 나머지는 두 칸씩 (홀수로 남는 하나는 한 줄) */
+  .lf-mproj__actions { width: 100%; }
+  .lf-mproj__actions > .ult-button { flex: 1 1 calc(50% - 8px); min-width: 0; justify-content: center; }
+  .lf-mproj__actions > .ult-button[data-variant="primary"] { order: -1; flex-basis: 100%; }
 }
 @media (max-width: 480px) {
   .lf-mgrid.lf-mpgrid { grid-template-columns: minmax(0, 1fr); }

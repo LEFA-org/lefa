@@ -36,6 +36,12 @@ export async function unreadCount(userId: string): Promise<number> {
 export type NotificationCategory = '3d' | 'comments' | 'follows' | 'other';
 const CATEGORY: Record<string, NotificationCategory> = { annotation: '3d', resolved: '3d', comment: 'comments', reply: 'comments', follow: 'follows' };
 
+export type NotificationMeta = {
+  listName?: string; totalKrw?: number; options?: number;
+  jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number;
+  action?: string; kind?: string; title?: string; reason?: string; message?: string; until?: string;
+  reportKind?: string; revision?: number | null; step?: number | null; pdfPage?: number | null; excerpt?: string;
+};
 export type NotificationItem = {
   id: string; ids: string[]; kind: string; category: NotificationCategory; actor: CreatorRef | null; others: number; read: boolean; createdAt: string;
   /** 대상이 지워졌거나 볼 수 없으면 null — 화면은 Dismiss만 보인다 */
@@ -50,6 +56,8 @@ export type NotificationItem = {
   text: string;
   /** Lefa가 쓴 말 (Founding 결정 · 혜택 거둠) — 그대로 보인다 */
   note?: string | null;
+  /** 화면이 그 언어의 문장을 다시 만드는 값 (web lib/notification-text) — subject · excerpt의 영어는 이 값으로 만든 것 */
+  meta?: NotificationMeta;
   /** 한 줄로 묶을 때의 키 (댓글 좋아요는 댓글마다) */
   groupKey?: string;
 };
@@ -113,7 +121,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       const total = kind === 'quote_ready' && data.totalKrw ? ` · ${data.options && data.options > 1 ? `${data.options} options from ` : ''}₩${data.totalKrw.toLocaleString('en')}` : '';
       const subject = `${data.listName ?? 'your Wanted List'}${total}`;
       return { ...base, actor: null, href: data.listId ? `/get-parts/${data.listId}` : '/orders', unavailable: false, verb: VERB[kind]!, subject, excerpt: data.excerpt ?? null, thumb: null,
-        pin: null, part: null, version: null, followBack: false, action: null, text: `${VERB[kind]} ${subject}` };
+        pin: null, part: null, version: null, followBack: false, action: null, text: `${VERB[kind]} ${subject}`, meta: { listName: data.listName, totalKrw: kind === 'quote_ready' ? data.totalKrw : undefined, options: data.options } };
     }
     // 가져오기 알림 (Studio › Import): Lefa가 보낸다. 끝났으면 결과 화면, 실패가 있으면 작업 상세(다시 시도)
     if (kind === 'import_done' || kind === 'import_failed') {
@@ -124,7 +132,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       const detail = data.jobId ? `/studio/import/history/${data.jobId}` : '/studio/import/history';
       const href = kind === 'import_done' && !failed && data.jobId ? `/studio/import/${data.jobId}/complete` : detail;
       const action = kind === 'import_failed' || failed ? { label: 'Retry', href: detail } : { label: 'View drafts', href: '/studio/projects?status=draft' };
-      return { ...base, actor: null, href, unavailable: false, verb: VERB[kind]!, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action, text: `${VERB[kind]} ${subject}` };
+      return { ...base, actor: null, href, unavailable: false, verb: VERB[kind]!, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action, text: `${VERB[kind]} ${subject}`, meta: { jobTitle: data.jobTitle, projects: data.projects, posts: data.posts, failed: data.failed, publicPosts: data.publicPosts } };
     }
     if (kind === 'support') {
       return { ...base, category: 'other', actor: null, href: data.supportId ? `/settings/help/${data.supportId}` : '/settings/help', unavailable: false, verb: 'Lefa replied to your request', subject: null,
@@ -144,7 +152,8 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
         : m.action === 'restored' ? 'It’s visible again' : m.action === 'appeal_rejected' ? 'Your appeal was reviewed; it stays hidden' : null;
       const href = r.target_kind === 'post' ? `/posts/${r.target_id}` : r.target_kind === 'project' ? `/projects/${r.target_id}` : null;
       const verb = MOD_VERB[m.action] ?? 'Lefa updated your';
-      return { ...base, category: 'other', actor: null, href, unavailable: false, verb, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action: null, text: subject ? `${verb} ${subject}` : verb };
+      return { ...base, category: 'other', actor: null, href, unavailable: false, verb, subject, excerpt, thumb: null, pin: null, part: null, version: null, followBack: false, action: null, text: subject ? `${verb} ${subject}` : verb,
+        meta: { action: m.action, kind: m.kind, title: subject ? m.title : undefined, reason: m.reason, message: m.message, until: m.until } };
     }
     const actor = r.actor ? toCreator(r.actor as Parameters<typeof toCreator>[0]) : null;
     const title = r.title as string | null;
@@ -168,6 +177,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       ...base, actor, href: unavailable ? null : href, unavailable, verb, subject, excerpt, thumb: r.thumb ? `/files/${r.thumb}` : null,
       pin: data.pin ?? null, part, version: (r.version as number | null) ?? null, followBack: !!r.follow_back, action: null,
       text: subject ? `${verb} ${subject}` : verb, groupKey,
+      meta: guide ? { reportKind: data.guide?.reportKind && reportKindLabel(data.guide.reportKind), revision: data.guide?.revision, step: data.guide?.step, pdfPage: data.guide?.pdfPage, excerpt: data.excerpt } : undefined,
     };
   }));
   return group(items, p.groupPins);
