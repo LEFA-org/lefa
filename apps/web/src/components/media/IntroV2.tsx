@@ -3,12 +3,14 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Download, Gauge, Play, SlidersHorizontal, Sparkles, Upload, WandSparkles } from 'lucide-react';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { LoopGroupProvider } from '@/components/media/TemplateLoop';
 import { PREVIEW_CREDIT, TemplateCard, previewOf } from '@/components/media/Templates';
 import { useT } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
+import type { TemplatePreviewModel } from '@api/lib/media-tplpreview';
 import type { MediaTemplate } from '@api/lib/media-templates-public';
 
-export function MediaLabIntroV2({ templates, limits, hasSamples }: { templates: readonly MediaTemplate[]; limits: { videos: number; images: number }; hasSamples: boolean }) {
+export function MediaLabIntroV2({ templates, preview, limits, hasSamples }: { templates: readonly MediaTemplate[]; preview: TemplatePreviewModel | null; limits: { videos: number; images: number }; hasSamples: boolean }) {
   const t = useT(); const { viewer } = useRoot();
   const create = viewer ? '/studio/media/new' : `/signup?next=${encodeURIComponent('/studio/media/new')}`;
   const shot = (slug: string, shape: 'card' | 'tall') => previewOf(slug, shape);
@@ -33,9 +35,11 @@ export function MediaLabIntroV2({ templates, limits, hasSamples }: { templates: 
 
       <section className="lf-stack lf-mlab__sec">
         <span className="lf-caption">{t('What you can make')}</span>
-        <h2 className="lf-mlab__h" style={{ marginBottom: 0 }}>{t('Four ways to show a build')}</h2>
+        <h2 className="lf-mlab__h" style={{ marginBottom: 0 }}>{t('{n} ways to show a build', { n: templates.length })}</h2>
         <p className="lf-muted">{t('Every picture here is a real render of a real model. Pick a template, then change anything.')}</p>
-        <div className="lf-mlp__grid">{templates.map((tpl) => <TemplateCard key={tpl.slug} tpl={tpl} signedIn={!!viewer} />)}</div>
+        <LoopGroupProvider surface="public"><div className="lf-mlp__grid">{templates.map((tpl) => <TemplateCard key={tpl.slug} tpl={tpl} signedIn={!!viewer} preview={preview} />)}</div></LoopGroupProvider>
+        {/* 머리의 그림은 늘 Voltron, 카드의 미리보기는 샘플 작품의 모델 — 둘의 출처를 모두 밝힌다 */}
+        {preview && <p className="lf-caption" data-testid="preview-credit">{t('Preview model: {credit}', { credit: preview.credit ?? `${preview.title}, ${preview.creator}` })}</p>}
         <p className="lf-caption">{t(PREVIEW_CREDIT)} <Link href="/tools/media/templates" className="lf-link">{t('See all templates')}</Link></p>
       </section>
 

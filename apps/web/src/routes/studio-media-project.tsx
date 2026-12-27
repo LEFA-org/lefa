@@ -63,7 +63,7 @@ export default function MediaProject() {
           <h1 className="lf-title">{p.title}</h1>
           <span data-testid="project-state">{projectStatusTag(t, state)}</span><Tag color="neutral">{t('Private')}</Tag>
         </div>
-        <div className="lf-row lf-row--wrap">
+        <div className="lf-row lf-row--wrap lf-mproj__actions">
           <LinkButton href={`/studio/media/projects/${p.id}/check`} icon={<FileCheck2 size={16} />} variant="secondary">{t('Check files')}</LinkButton>
           <LinkButton href={exportPanelHref(p.id)} icon={<Upload size={16} />} variant="secondary">{image ? t('Export image') : t.ctx('Export', 'media')}</LinkButton>
           {/* 같은 작품으로 새 프로젝트: 마법사가 첫 단계에서 이미지 · 영상을 묻는다 */}

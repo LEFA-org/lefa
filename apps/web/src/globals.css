@@ -286,7 +286,8 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 .lf-model-drop:focus-within { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 @media (max-width: 1100px) { .lf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-  .lf-studio { grid-template-columns: minmax(0, 1fr); }
+  /* rows: 내용이 짧아도 남는 높이는 본문이 갖는다 (위 막대가 늘어나지 않게) */
+  .lf-studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .lf-studio__side { min-width: 0; }
   /* 휴대폰 (SM01 · SM02): 위 막대(☰ · Studio · 알림) + 왼쪽에서 나오는 서랍 */
   .lf-studio__bar { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 30; padding: 8px 12px; border-bottom: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
@@ -390,18 +391,32 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 .lf-file-input { font: inherit; font-size: 14px; color: var(--color-text-secondary); }
 .lf-canbuild { display: flex; flex-direction: column; gap: 6px; }
 .lf-table .lf-nowrap { white-space: nowrap; }
-/* 모바일: 내 부품 표 → 줄마다 카드 */
+/* 모바일: 내 부품 · Wanted List 표 → 줄마다 카드 */
 @media (max-width: 760px) {
   .lf-inv thead { display: none; }
   .lf-inv, .lf-inv tbody { display: block; width: 100%; }
   .lf-inv tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--color-border-subtle); }
   .lf-inv td { display: block; padding: 0; border: 0; }
   .lf-inv td:nth-child(1) { grid-column: 1 / -1; }
-  .lf-inv td:nth-child(2) { grid-column: 1; }
-  .lf-inv td:nth-child(3) { grid-column: 2; grid-row: 2 / span 2; }
-  .lf-inv td:nth-child(4) { grid-column: 1; }
-  .lf-inv td:nth-child(5) { grid-column: 1 / -1; }
-  .lf-inv td:nth-child(5) .lf-row { justify-content: flex-start !important; }
+  /* 내 부품: 이름 · 색 · 출처는 왼쪽, 수량은 오른쪽. 휴지통은 이름 옆에 (확인할 줄만 확인 단추와 함께 아랫줄) */
+  .lf-inv--mine tr { position: relative; }
+  .lf-inv--mine td:nth-child(2) { grid-column: 1; }
+  .lf-inv--mine td:nth-child(3) { grid-column: 2; grid-row: 2 / span 2; }
+  .lf-inv--mine td:nth-child(4) { grid-column: 1; }
+  .lf-inv--mine tr:not([data-check]) td:nth-child(1) { padding-right: 52px; }
+  .lf-inv--mine tr:not([data-check]) td:nth-child(5) { position: absolute; top: 12px; right: 4px; }
+  .lf-inv--mine tr[data-check] td:nth-child(5) { grid-column: 1 / -1; }
+  .lf-inv--mine tr[data-check] td:nth-child(5) .lf-row { justify-content: flex-start !important; flex-wrap: wrap; }
+  /* Wanted List: 열 제목이 없으니 숫자마다 이름을 붙인다 (data-label) */
+  .lf-inv--wanted tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-inv--wanted td:nth-child(2), .lf-inv--wanted td:nth-child(4), .lf-inv--wanted td:nth-child(6) { grid-column: 1 / -1; }
+  .lf-inv--wanted td:nth-child(3) { grid-column: 1; grid-row: 3; }
+  .lf-inv--wanted td:nth-child(5) { grid-column: 2; grid-row: 3; }
+  .lf-inv--wanted td:nth-child(4) { grid-row: 4; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .lf-inv--wanted td.lf-num { text-align: left !important; font-weight: 600; } /* .lf-num이 !important */
+  .lf-inv--wanted td[data-label]::before { content: attr(data-label); font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
+  .lf-inv--wanted td.lf-num::before { margin-right: 8px; }
+  .lf-inv--wanted td:nth-child(6)::before { display: block; margin-bottom: 4px; }
 }
 @media (max-width: 760px) {
   .lf-inv tr[data-check] { background: color-mix(in srgb, var(--color-feedback-warning-bg) 40%, transparent); border-radius: 10px; padding: 12px; }

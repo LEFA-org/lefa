@@ -1,5 +1,5 @@
 // Media Lab v2 공개 화면 (MLP01 ~ 03 · IA-01 ~ 03): 로그인 없이 소개 → 템플릿 목록 → 목적 필터 → 템플릿 상세, 버튼이 가는 곳(가입 뒤 새 미디어 · 샘플 체험),
-// 그림이 실제 파일이고 재생 표시가 없다(진짜 영상이 없다), 없는 템플릿은 404, sitemap, 한국어, axe(다크 · 라이트, 심각 · 치명 0), 휴대폰 390px에서 가로로 넘치지 않는다.
+// 그림이 실제 파일이고 정지 그림에는 재생 표시가 없다, 없는 템플릿은 404, sitemap, 한국어, axe(다크 · 라이트, 심각 · 치명 0), 휴대폰 390px에서 가로로 넘치지 않는다.
 // 꺼진 모습: E2E_MEDIA_V2=0 pnpm e2e:isolated --only 66-media-public (옛 소개 그대로, 템플릿 화면은 404, sitemap에 없음)
 import { AxeBuilder } from '@axe-core/playwright';
 import { TPL_V3 } from '../lib.mjs';
@@ -69,16 +69,16 @@ export default {
       const create = await href(a.getByRole('link', { name: 'Create video' }).first());
       expect(create === `/signup?next=${encodeURIComponent('/studio/media/new')}`, `Create video goes to ${create}`);
       expect(await href(a.getByRole('link', { name: 'Try the sample' })) === '/tools/media/try', 'Try the sample does not open the sample try-out');
-      for (const h of ['Four ways to show a build', 'Upload, customise, export', 'Template', 'Advanced editor', 'Before you start', 'Ready to make your first one?']) {
+      for (const h of [`${CARDS} ways to show a build`, 'Upload, customise, export', 'Template', 'Advanced editor', 'Before you start', 'Ready to make your first one?']) {
         expect(await a.getByRole('heading', { name: h, exact: true }).count() === 1, `no “${h}” section`);
       }
       for (const n of NAMES) expect(await a.getByRole('heading', { name: n, exact: true }).count() === 1, `the intro has no ${n} card`);
       expect(/Free plan limits: \d+ videos and \d+ images a month/.test(await a.getByTestId('media-free-limits').innerText()), 'no free limits line');
-      // 그림은 실제 파일이다 (깨진 그림이 없다), 영상이 없으니 재생 표시도 없다, 가짜 숫자가 없다
-      await a.locator('main img').evaluateAll((xs) => Promise.all(xs.map((x) => { x.loading = 'eager'; return x.decode().catch(() => {}); }))); // 아래쪽 그림은 lazy라 화면에 닿기 전엔 안 읽는다
-      const imgs = await a.locator('main img').evaluateAll((xs) => xs.map((x) => ({ src: x.getAttribute('src'), ok: x.complete && x.naturalWidth > 0 })));
-      expect(imgs.length === 7 && imgs.every((x) => x.ok && x.src.startsWith('/media-lab/')), `the pictures did not all load (${imgs.length} images, want 7: the intro head stack 2 + 5 template cards): ${JSON.stringify(imgs.filter((x) => !x.ok))}`);
-      expect(await a.locator('main .lf-mlp__card [class*="play"], main .lf-mlp__stack [class*="play"]').count() === 0, 'a still image carries a play badge');
+      // 그림은 실제 파일이다 (깨진 그림이 없다), 정지 그림에는 재생 표시가 없다 (재생 단추는 진짜로 움직이는 미리보기의 것뿐), 가짜 숫자가 없다
+      await a.locator('main img:not(.lf-tpl-loop__still)').evaluateAll((xs) => Promise.all(xs.map((x) => { x.loading = 'eager'; return x.decode().catch(() => {}); }))); // 아래쪽 그림은 lazy라 화면에 닿기 전엔 안 읽는다
+      const imgs = await a.locator('main img:not(.lf-tpl-loop__still)').evaluateAll((xs) => xs.map((x) => ({ src: x.getAttribute('src'), ok: x.complete && x.naturalWidth > 0 })));
+      expect(imgs.length === 2 + CARDS && imgs.every((x) => x.ok && x.src.startsWith('/media-lab/')), `the pictures did not all load (${imgs.length} images, want ${2 + CARDS}: the intro head stack 2 + ${CARDS} template cards): ${JSON.stringify(imgs.filter((x) => !x.ok))}`);
+      expect(await a.locator('main .lf-mlp__card [class*="play"]:not(.lf-tpl-loop__btn *), main .lf-mlp__stack [class*="play"]').count() === 0, 'a still image carries a play badge');
       const text = await a.locator('main').innerText();
       for (const bad of [/\d+\s*(views|likes|followers)/i, /coming soon/i]) expect(!bad.test(text), `the intro shows ${bad}`);
       expect(await a.locator('meta[name="robots"][content*="noindex"]').count() === 0, 'the intro is noindex');

@@ -64,7 +64,7 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
   const run = (fn: () => Promise<PartsState>) => start(async () => { const r = await fn(); if (r?.error) toast({ title: r.error, tone: 'danger' }); else if (r?.message) toast({ title: r.message, tone: 'success' }); router.refresh(); });
   const t = useT();
   return (
-    <table className="lf-table lf-inv" aria-busy={pending || undefined}>
+    <table className="lf-table lf-inv lf-inv--mine" aria-busy={pending || undefined}>
       <thead><tr><th>{t('Part')}</th><th>{t('Colour')}</th><th>{t('Quantity')}</th><th>{t.ctx('From', 'source')}</th><th><span className="lf-visually-hidden">{t('Actions')}</span></th></tr></thead>
       <tbody>
         {rows.map((r) => (

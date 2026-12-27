@@ -16,6 +16,7 @@
   :root .ult-button, :root .ult-button[data-size] { --_h: var(--lf-touch); }
   :root .lf-viewnav .ult-button, :root .ult-button:not(:has(.ult-button__label)) { min-width: var(--lf-touch); flex: none; } /* 아이콘만 있는 버튼 */
   :root .ult-icon-button, :root .ult-icon-button[data-size] { --_s: var(--lf-touch); }
+  :root .ult-input.ult-number { min-width: 148px; padding-inline: 0; } /* − + 가 44씩이라 폭 112면 숫자 칸이 사라진다 */
   :root .ult-input, :root .ult-input[data-size], :root .ult-select, :root .ult-select[data-size] { --_h: var(--lf-touch-field); }
   :root .ult-tab { height: var(--lf-touch); min-width: var(--lf-touch); flex: none; }
   :root .ult-segmented__item, :root .ult-segmented[data-size] .ult-segmented__item { height: var(--lf-touch); }

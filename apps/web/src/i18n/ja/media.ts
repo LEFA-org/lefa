@@ -291,7 +291,7 @@ export const media: Catalog = {
   'Create video': '動画を作る',
   'Try the sample': 'サンプルで試す',
   'No sign-up for the sample. Your own builds need a free account.': 'サンプルは登録なしで使えます。自分の作品には無料アカウントが必要です。',
-  'Four ways to show a build': '作品を見せる4つの方法',
+  '{n} ways to show a build': '作品を見せる{n}つの方法',
   'Every picture here is a real render of a real model. Pick a template, then change anything.': 'ここにある画像は、すべて実際のモデルを描画したものです。テンプレートを選んだあと、どこでも自由に変えられます。',
   'See all templates': 'すべてのテンプレートを見る',
   'Upload, customise, export': 'アップロード、カスタマイズ、書き出し',

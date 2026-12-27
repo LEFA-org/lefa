@@ -13,6 +13,7 @@ import type { NotificationItem } from '@api/lib/queries/notifications';
 import { useT } from '@/lib/i18n';
 import { rich } from '@/components/DocPage';
 import type { load } from '@api/loaders/notifications';
+import { notificationText } from '@/lib/notification-text';
 
 export const clientLoader = apiClientLoader<typeof load>('notifications');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -101,23 +102,15 @@ function Icon({ n }: { n: NotificationItem }) {
 function Row({ n }: { n: NotificationItem }) {
   const [gone, setGone] = useState(false); const t = useT();
   if (gone) return null;
-  const who = <b>{n.actor?.displayName ?? 'Lefa'}</b>;
-  const text = n.unavailable
-    ? <>{n.kind === 'annotation' || n.kind === 'resolved' ? t('A 3D comment you were mentioned in is no longer available. The post was deleted or made private.') : n.kind === 'like' ? t('A post you were notified about is no longer available. The post was deleted or made private.') : t('A comment you were notified about is no longer available. The post was deleted or made private.')}</>
-    : n.kind === 'moderation' || n.kind === 'support'
-      ? <>{n.verb}{n.subject && <> <b>{n.subject}</b></>}</>
-    : n.kind === 'founding'
-      ? <>{t(n.verb)}</>
-    : n.kind === 'project_update'
-      ? <>{rich(n.version ? t('Your saved work <0>{title}</0> was updated to v{version}', { title: '', version: n.version }) : t('Your saved work <0>{title}</0> was updated', { title: '' }), [() => <b>{n.subject}</b>])}</>
-      : <>{who}{n.others > 0 && <> {t.ctx('and', 'others')} <b>{t.plural(n.others, 'other')}</b></>} {n.kind.startsWith('instructions_') || n.kind === 'build_record' ? t(n.verb) : n.verb}{n.subject && <> <b>{n.subject}</b></>}</>;
+  const x = notificationText(n, t);
+  const text = rich(x.line, x.bold.map((v) => () => <b>{v}</b>));
   const body = (
     <>
       <span className="lf-notifs__dot" aria-hidden />
       <Icon n={n} />
       <span className="lf-notifs__body">
         <span className="lf-notifs__text">{text}</span>
-        {n.excerpt && !n.unavailable && <span className="lf-notifs__excerpt">{n.kind === 'like' || n.kind.startsWith('import_') ? n.excerpt : n.kind === 'founding' ? <>{t(n.excerpt)}{n.note && <> “{n.note}”</>}</> : `“${n.excerpt}”`}</span>}
+        {x.excerpt && !n.unavailable && <span className="lf-notifs__excerpt">{x.excerpt}</span>}
         <span className="lf-notifs__meta">
           <span>{t.ago(n.createdAt)}</span>
           {n.pin != null && !n.unavailable && <span className="lf-notifs__pin" aria-label={t('Pin {n}', { n: n.pin })}>{n.pin}</span>}
@@ -130,7 +123,7 @@ function Row({ n }: { n: NotificationItem }) {
   const side = n.unavailable
     ? <Button variant="ghost" size="sm" onClick={() => { setGone(true); void dismiss(n.ids); }}>{t('Dismiss')}</Button>
     : n.followBack && n.actor ? <FollowBack userId={n.actor.id} />
-      : n.action ? <Link href={n.action.href} className="ult-button" data-variant="secondary" data-size="sm" onClick={() => { if (!n.read) void markRead(n.ids); }}><span className="ult-button__label">{n.action.label}</span></Link>
+      : n.action ? <Link href={n.action.href} className="ult-button" data-variant="secondary" data-size="sm" onClick={() => { if (!n.read) void markRead(n.ids); }}><span className="ult-button__label">{x.action}</span></Link>
       : n.thumb ? <img src={n.thumb} alt="" className="lf-notif__thumb" /> : null;
   const read = () => { if (!n.read) void markRead(n.ids); };
   return (
