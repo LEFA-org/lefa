@@ -4,7 +4,7 @@ import { CATALOGS } from '../../web/src/i18n';
 import { mediaPhysicalHowto as ko } from '../../web/src/i18n/ko/media-physical-howto';
 import { mediaPhysicalHowto as ja } from '../../web/src/i18n/ja/media-physical-howto';
 import { SHOOT_COMMON, SHOOT_DIAGRAM_TEXT, SHOOT_GUIDE, SHOOT_NAMES, SHOOT_SLUGS, isShootSlug, parseLastGuide, shootGuideKeys, splitShot, type Line } from '../../web/src/lib/media/shoot-guide';
-import { HOWTO_CONFIG, SHOOT_TIP_HIDDEN, photosForVideo, safeZoneFractions, shootTipVisible } from '../src/lib/media-physical-howto-config';
+import { HOWTO_CONFIG, SHOOT_TIP_HIDDEN, keptHeightInSlotPct, keptWidthPct, photosForVideo, safeZoneFractions, safeZonePct, shootTipVisible, slotCoveredPct } from '../src/lib/media-physical-howto-config';
 import { MEDIA_CONFIG } from '../src/lib/media-config';
 import { PHYSICAL_CONFIG } from '../src/lib/media-physical-p1-config';
 import { P2_CONFIG } from '../src/lib/media-physical-p2-config';
@@ -26,9 +26,9 @@ describe('How to shoot — 카탈로그', () => {
     expect(isShootSlug('cinematic-showcase')).toBe(false);
   });
 
-  it('템플릿마다 체크리스트 6~7줄 · 캡션 · 표(Timelapse) 또는 샷 목록(나머지)이 있다', () => {
+  it('템플릿마다 체크리스트 6~8줄 · 캡션 · 표(Timelapse) 또는 샷 목록(나머지)이 있다', () => {
     for (const g of Object.values(SHOOT_GUIDE)) {
-      expect(g.tips.length, g.slug).toBeGreaterThanOrEqual(6); expect(g.tips.length, g.slug).toBeLessThanOrEqual(7);
+      expect(g.tips.length, g.slug).toBeGreaterThanOrEqual(6); expect(g.tips.length, g.slug).toBeLessThanOrEqual(8);
       expect(g.caption.key.length, g.slug).toBeGreaterThan(10);
       if (g.slug === 'build-timelapse') { expect(g.extra.kind).toBe('table'); expect(g.extra.rows).toHaveLength(4); }
       else { expect(g.extra.kind, g.slug).toBe('shots'); expect(g.extra.rows.length, g.slug).toBeGreaterThanOrEqual(3); expect(g.extra.rows.length, g.slug).toBeLessThanOrEqual(4); }
@@ -46,8 +46,8 @@ describe('How to shoot — 카탈로그', () => {
       expect(l.key, l.key).not.toMatch(/\d+–\d+/);
     }
     const timelapse = SHOOT_GUIDE['build-timelapse'].tips;
-    expect(timelapse[5]!.vars).toEqual({ from: HOWTO_CONFIG.timelapse.everyMin[0], to: HOWTO_CONFIG.timelapse.everyMin[1] });
-    expect(timelapse[6]!.vars).toEqual({ from: HOWTO_CONFIG.timelapse.totalPhotos[0], to: HOWTO_CONFIG.timelapse.totalPhotos[1] });
+    expect(timelapse.find((l) => l.key.startsWith('Take a photo each time'))!.vars).toEqual({ from: HOWTO_CONFIG.timelapse.everyMin[0], to: HOWTO_CONFIG.timelapse.everyMin[1] });
+    expect(timelapse.find((l) => l.key.startsWith('Aim for'))!.vars).toEqual({ from: HOWTO_CONFIG.timelapse.totalPhotos[0], to: HOWTO_CONFIG.timelapse.totalPhotos[1] });
   });
 
   it('shootGuideKeys는 안내가 쓰는 키를 모두 모은다', () => {
@@ -81,9 +81,9 @@ describe('How to shoot — 앱의 한도와 같은 숫자', () => {
     const rows = SHOOT_GUIDE['technique-tutorial'].extra; if (rows.kind !== 'shots') throw new Error('shots');
     expect(rows.rows.some((r) => /^Result — .*last photo/.test(r.key))).toBe(true);
   });
-  it('Technique Tutorial 그림의 번호 1 · 2 · 3은 체크리스트 1 · 2 · 3번 줄 (부품 사진 · 단계 사진 · 화면 채우기)', () => {
+  it('Technique Tutorial 그림의 번호 1 · 2 · 3은 체크리스트 1 · 2 · 3번 줄 (부품 사진 · 단계 사진 · 모델 위아래 여백)', () => {
     const [a, b, c] = SHOOT_GUIDE['technique-tutorial'].tips.map((l) => l.key);
-    expect([/^Start with a parts photo/.test(a!), /^Take one photo per step/.test(b!), /^Fill the frame/.test(c!)]).toEqual([true, true, true]);
+    expect([/^Start with a parts photo/.test(a!), /^Take one photo per step/.test(b!), /^Leave space above and below the model/.test(c!)]).toEqual([true, true, true]);
   });
 });
 
@@ -138,6 +138,40 @@ describe('How to shoot — 안전영역', () => {
     const f = safeZoneFractions('9:16'); const [w, h] = MEDIA_CONFIG.image.size['9:16']; const z = MEDIA_CONFIG.safeZone['9:16'];
     expect(f.top).toBe(z.top / h); expect(f.bottom).toBe(z.bottom / h); expect(f.side).toBe(Math.max(z.left, z.right) / w);
     expect([f.top, f.bottom, f.side].map((x) => Math.round(x * 100))).toEqual([14, 35, 6]);
+  });
+});
+
+describe('How to shoot — 구도 문구는 앱이 실제로 하는 일과 같다 (숫자는 앱 함수로 잰다)', () => {
+  const tipOf = (slug: keyof typeof SHOOT_GUIDE, start: string) => SHOOT_GUIDE[slug].tips.find((l) => l.key.startsWith(start))!;
+  it('9:16에 사진을 채우면 세로 사진은 폭의 75%, 가로는 4:3이 42% · 16:9가 32%만 남는다', () => {
+    const { portrait, landscape } = HOWTO_CONFIG.shapes;
+    expect([keptWidthPct(portrait), keptWidthPct(landscape[0]!), keptWidthPct(landscape[1]!)]).toEqual([75, 42, 32]);
+    expect(tipOf('build-timelapse', 'Hold the phone upright').vars).toEqual({ p: 75, a: 42, b: 32 });
+    expect(tipOf('before-after', 'Hold the phone upright').vars).toEqual({ p: 75, a: 42, b: 32 });
+    expect(tipOf('detail-reveal', 'Hold the phone upright').vars).toEqual({ a: 42, b: 32 });
+  });
+  it('"아래는 비워 둬요"의 숫자는 안전영역 표의 아래 띠다 (35%) — 가운데 3분의 1이라는 말은 없다', () => {
+    const bottom = safeZonePct().bottom; expect(bottom).toBe(35);
+    expect(tipOf('build-timelapse', 'Frame the finished model').vars).toEqual({ bottom });
+    expect(tipOf('before-after', 'Keep the model in the upper middle').vars).toEqual({ bottom });
+    expect(Object.values(SHOOT_GUIDE).flatMap((g) => g.tips).some((l) => /middle third/.test(l.key))).toBe(false);
+  });
+  it('Before & After는 두 사진을 앱이 맞춰 주지 않는다고 말한다', () => {
+    expect(SHOOT_GUIDE['before-after'].tips.some((l) => /doesn’t line them up/.test(l.key))).toBe(true);
+  });
+  it('Technique Tutorial · Photo carousel: 사진 칸은 세로 사진의 높이를 4:5에서 61% · 1:1에서 44%만 보여 주고, 9:16에서는 칸 아래 절반쯤이 앱 단추 밑이다', () => {
+    const { portrait } = HOWTO_CONFIG.shapes;
+    expect([keptHeightInSlotPct(portrait, '4:5'), keptHeightInSlotPct(portrait, '1:1'), keptHeightInSlotPct(portrait, '9:16')]).toEqual([61, 44, 88]);
+    expect(slotCoveredPct('9:16')).toBe(53);
+    expect(tipOf('technique-tutorial', 'Leave space above and below').vars).toEqual({ aspect: '4:5', pct: 61 });
+    expect(tipOf('technique-tutorial', 'In {aspect}').vars).toEqual({ aspect: '9:16', covered: 53 });
+    expect(tipOf('photo-carousel', 'The photo area shows only').vars).toEqual({ ra: '4:5', rb: '1:1', a: 61, b: 44 });
+    expect(Object.values(SHOOT_GUIDE).flatMap((g) => g.tips).some((l) => /^Fill the frame/.test(l.key))).toBe(false);
+  });
+  it('Photo carousel: 제목은 사진 위의 띠에 들어간다고 말한다 (사진 속 위 여백이 제목 자리라는 말은 없다)', () => {
+    const g = SHOOT_GUIDE['photo-carousel']; const rows = g.extra; if (rows.kind !== 'shots') throw new Error('shots');
+    expect(g.caption.key).toMatch(/title goes above the photo/); expect(rows.rows[0]!.key).toMatch(/title goes above the photo/);
+    expect([...g.tips, ...rows.rows].some((l) => /space above for the title/.test(l.key))).toBe(false);
   });
 });
 

@@ -23,12 +23,12 @@ function progressPng(i, w = 320, h = 240) {
 
 /** 템플릿마다: 체크리스트 줄 수 · 표(Timelapse) 또는 샷 목록 줄 수 */
 const GUIDES = [
-  { slug: 'build-timelapse', name: 'Build Timelapse', tips: 7, rows: 4, table: true },
-  { slug: 'before-after', name: 'Before & After', tips: 6, rows: 3 },
-  { slug: 'detail-reveal', name: 'Detail Reveal', tips: 6, rows: 4 },
+  { slug: 'build-timelapse', name: 'Build Timelapse', tips: 8, rows: 4, table: true },
+  { slug: 'before-after', name: 'Before & After', tips: 7, rows: 3 },
+  { slug: 'detail-reveal', name: 'Detail Reveal', tips: 7, rows: 4 },
   { slug: 'final-brick', name: 'Final Brick', tips: 7, rows: 4 },
-  { slug: 'technique-tutorial', name: 'Technique Tutorial', tips: 7, rows: 4 },
-  { slug: 'photo-carousel', name: 'Photo carousel', tips: 7, rows: 4 },
+  { slug: 'technique-tutorial', name: 'Technique Tutorial', tips: 8, rows: 4 },
+  { slug: 'photo-carousel', name: 'Photo carousel', tips: 8, rows: 4 },
 ];
 
 export default {
