@@ -165,3 +165,14 @@ describe('the plan total is a complete total only when every piece is priced', (
     expect(few.totals).toMatchObject({ complete: false, shortPieces: 6 });
   });
 });
+
+describe('pieces left out of the total: a line with no price counts in full, not only short and unconfirmed pieces', () => {
+  it('40 short on one line and 7 never looked up on another: 47 of 107 pieces', () => {
+    const p = optimize(input({ lines: [line(100, { cond: 'used' }), { part: '3023', color: 0, qty: 7 }] }), market({ '3069b:5:U': [50, 60] }));
+    expect(p.totals).toMatchObject({ buyPieces: 107, cost: 3000, shortPieces: 40, unconfirmedPieces: 0, unpricedPieces: 47, complete: false });
+  });
+  it('everything priced: nothing is left out', () => {
+    const p = optimize(input({ lines: [line(10)] }), market({ '3069b:5:N': [100, 40], '3069b:5:U': [50, 60] }));
+    expect(p.totals).toMatchObject({ unpricedPieces: 0, complete: true });
+  });
+});

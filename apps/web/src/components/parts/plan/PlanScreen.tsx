@@ -64,7 +64,7 @@ export function PlanSummary(p: SummaryProps) {
           <b className="lf-pl__big" data-testid="plan-total">{amount === null ? '—' : fmt(amount)}</b>
           {p.mode !== 'none' && <span className="lf-pl__ship">{t('Shipping not included')}</span>}
         </span>
-        {partial && amount !== null && !(p.stockFailed && p.useMyParts && tot.ownedPieces > 0) && <span className="lf-pl__cap" data-testid="plan-partial">{t('{amount} confirmed so far', { amount: fmt(amount) })}. {(tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0) > 0 ? t('{n} of the pieces to buy are not priced yet. The total above leaves them out.', { n: t.num((tot.shortPieces ?? 0) + (tot.unconfirmedPieces ?? 0)) }) : t('{n} lines have no price yet. The total above leaves them out.', { n: t.num(tot.unpriced) })}</span>}
+        {partial && amount !== null && !(p.stockFailed && p.useMyParts && tot.ownedPieces > 0) && <span className="lf-pl__cap" data-testid="plan-partial">{t('{amount} confirmed so far', { amount: fmt(amount) })}. {t('{n} of the pieces to buy are not priced yet. The total above leaves them out.', { n: t.num(tot.unpricedPieces) })}</span>}
       </div>
       {p.combined && <p className="lf-pl__combo" data-testid="plan-combined">{t('Applying all {n} saves about {amount} more.', { n: t.num(p.combined.n), amount: fmt(p.combined.saving) })}</p>}
       {p.mode === 'own' && eff && <p className="lf-pl__eff" data-testid="plan-effect"><TrendingDown size={16} aria-hidden /><span>{t('Using {pieces} of my parts, it is {amount} less.', { pieces: t.plural(eff.pieces, 'piece'), amount: fmt(eff.amount) })}</span></p>}
