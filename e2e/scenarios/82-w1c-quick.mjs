@@ -65,7 +65,7 @@ export default {
     await tl.getByRole('button', { name: 'Duplicate scene' }).click();
     await p.waitForFunction((n) => document.querySelectorAll('.lf-mle-tl__lane[aria-label="Scenes"] [role="option"]').length === n, 4, { timeout: 15000 });
     expect(await laneScene() === 4, `after duplicate: ${await laneScene()}`);
-    expect(await total(p) === '0:23', `total after duplicate ${await total(p)}`); // 쇼케이스 첫 장면 3초
+    expect(await total(p) === '0:22', `total after duplicate ${await total(p)}`); // 쇼케이스 첫 장면은 2 : 7 : 5 (#321)를 20초에 늘인 86 프레임 (2.9초) → 686 프레임 = 22.9초
     // 복제본 지우기: 고른 장면(Opening copy)을 지운다
     await tl.getByRole('button', { name: 'Duplicate scene' }).waitFor();
     const options = lane.getByRole('option');

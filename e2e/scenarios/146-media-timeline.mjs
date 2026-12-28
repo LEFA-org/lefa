@@ -92,11 +92,14 @@ export default {
     expect(await late.locator('.lf-mle-tl__grip').count() === 0, 'a locked clip still has trim handles');
     await shot(p, 'locked');
     await lockTitle.click();
+    // 제목 줄의 두 클립: 처음 장면과 Reveal 장면의 15% 자리 (쇼케이스 2 : 7 : 5를 20초에 늘인 13.9초)
+    const atStart = (await starts(p, T)).join();
+    expect(atStart === '0:00,0:13', `the title clips start at ${atStart}`);
     await dragBy(p, clips(p, T).nth(1), -150);
     const movedLabel = await label(clips(p, T).nth(1));
     expect(movedLabel !== lateLabel, `the unlocked clip did not move: ${movedLabel}`);
     await p.keyboard.press(`${mod}+z`); // 끌기는 한 단계 (잠금 풀기도 한 단계라, 두 번째 되돌리기는 잠금을 되돌린다)
-    expect((await starts(p, T)).join() === '0:00,0:14', `one undo did not put the dragged clip back: ${await starts(p, T)}`);
+    expect((await starts(p, T)).join() === atStart, `one undo did not put the dragged clip back: ${await starts(p, T)}`);
 
     // 4. 숨기기 (FT-A03): 미리보기에서 빠지고, 내보낸 그림에서도 빠진다 (같은 evaluate) — 보일 때 · 숨길 때 · 다시 보일 때의 스틸을 견준다
     await scrub(p, 30);

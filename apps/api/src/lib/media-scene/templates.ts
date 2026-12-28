@@ -35,7 +35,7 @@ import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
 import { setLength } from '../media-quick';
 import { lengthCustomMaxSecondsFor, maxTotalSecondsFor, type ProjectLength } from '../media-length-config';
-import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, type PhotoTemplateSlug } from './photo-templates';
+import { buildPhotoTemplate, CREDIT_TRACK, fitClipsToTotal, isPhotoTemplate, stacksWhenPulled, type PhotoTemplateSlug } from './photo-templates';
 import type { PhotoBuild } from './photo-templates';
 import { buildDetailReveal, buildFinalBrick, photoCreditOf, setPhotoCredit } from './photo-p2';
 import { buildTechnique, isTechniqueTemplate, techniqueOf } from './photo-p3';
@@ -1536,7 +1536,8 @@ function swapTemplateTexts(existing: ProjectSnapshot, before: ProjectSnapshot[],
     const clip: Clip = { ...nc, id: free(nc.id), ...(st && nc.textStyle ? { textStyle: { ...nc.textStyle, ...st.style } } : {}), ...(st?.anim ? { textAnim: st.anim } : {}), ...kept };
     const own = tracks.find((t) => t.id === nt.id);
     if (!own) { tracks = [...tracks, { ...nt, clips: [clip] }]; continue; }
-    if (own.type === 'text' && fitsOnTrack(own, clip.startFrame, clip.durationFrames)) { tracks = tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)); continue; }
+    // 새 길이 밖의 사람 글은 끝 안으로 당겨진다 (fitClipsToTotal) — 그 뒤에 겹칠 줄에는 새 글을 넣지 않는다 (새 글은 새 장면의 때 그대로 둔다)
+    if (own.type === 'text' && fitsOnTrack(own, clip.startFrame, clip.durationFrames) && !stacksWhenPulled([...own.clips, clip], built.durationFrames)) { tracks = tracks.map((t) => (t === own ? { ...t, clips: [...t.clips, clip] } : t)); continue; }
     tracks = [...tracks, { ...nt, id: free(nt.id), clips: [clip] }];
   }
   return { tracks, replaced: true, mine: carried || all.some((c) => !gone.has(c.id)) };
