@@ -39,9 +39,15 @@ function proxy(request: Request, url: URL, env: Env): Promise<Response> {
   return fetch((env.API_ORIGIN ?? DEFAULT_API).replace(/\/$/, '') + path, init);
 }
 
+/** lefa.pics/bl-turn/* 은 EC2의 시세 · 판매자 모사 서버(Cloudflare 터널)가 답한다. Worker 경로가 lefa.pics 전체를 받으니 원래 서버로 그대로 넘긴다 */
+const TO_ORIGIN = /^\/bl-turn(\/|$)/;
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.hostname === 'lefa.pics' && TO_ORIGIN.test(url.pathname)) return fetch(request);
+    // 로그인 쿠키와 출처 검사(APP_URL)가 lefa.pics 하나라 www는 옮겨 보낸다
+    if (url.hostname === 'www.lefa.pics') { url.hostname = 'lefa.pics'; return Response.redirect(url.toString(), 301); }
     // 화면(SSR) 로더도 같은 길로 API를 읽는다 (lib/api.server의 apiFetch)
     const binding = viaBinding(env);
     setApiTransport(binding ? (req) => binding.fetch(req) : null);
