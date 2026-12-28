@@ -34,12 +34,10 @@
   "vars": {
     "LEFA_ENV": "production", "NODE_ENV": "production",
     "STORAGE_DRIVER": "s3", "S3_REGION": "auto", "S3_BUCKET": "lefa-files",
-    "APP_URL": "https://lefa-web.officeshinyujun.workers.dev", "API_ORIGIN": "https://lefa-web.officeshinyujun.workers.dev",
+    "APP_URL": "https://lefa.pics", "API_ORIGIN": "https://lefa.pics",
     "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1",
     "MAIL_PROVIDER": "http", "MAIL_FROM": "Lefa <no-reply@lefa.pics>",
-    "MARKET_PROVIDER": "bricklink",
-    // TBD: lefa.pics 전환 전까지 청소(sweep)를 끄고 메일만. DB가 옛 서버의 복사본이라, 그 뒤 R2에 옮긴 서버 파일을 청소가 지울 수 있어요. DB를 마지막으로 맞춘 뒤 이 줄을 지우세요
-    "JOBS_RUNNER_CRON_TASKS": "mail"
+    "MARKET_PROVIDER": "bricklink"
   },
   "observability": { "enabled": true }
 }

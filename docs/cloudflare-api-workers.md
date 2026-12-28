@@ -108,3 +108,20 @@ rm -rf "$D"
 - 시세 · 색 · 부품 무게는 **공식 API를 먼저** 걷는다(`BRICKLINK_OFFICIAL_BASE`를 채워서). 2026-12-26 기준 Workers 출구 IP에서도 통한다. 공식이 401이 되묻기로 하는 상대는 bl-turn Worker인데, 지금은 AWS WAF 캡차 때문에 통하지 못한다 → `docs/cloudflare-bl-turn.md` 끝의 2026-12-26 실측 참고
 - 운영 var(API_ORIGIN · APP_URL · MAIL_* · MEDIA_* · MARKET_PROVIDER)는 각 `wrangler.jsonc`의 `vars`에 적혀 있어요. 값을 바꾸면 설정 파일을 고쳐서 배포해요 (`--keep-vars` 없이 배포하면 파일에 없는 원격 var는 사라져요). 로컬 `wrangler dev`에서는 `--var`로 덮어요
 - 운영자 알림 메일 주소 `OPERATOR_EMAIL`(신고 · 문의 접수, `lib/operator-mail`)은 개인 주소라 설정 파일에 적지 않고 `lefa-api`의 시크릿으로 넣어요 (`wrangler secret put OPERATOR_EMAIL`). 없으면 메일을 보내지 않아요.
+
+## 운영 배포 (2026-12-28부터 `lefa.pics`)
+
+`lefa.pics`는 Cloudflare Workers에서 돌아요. 서버(EC2)에는 시세 · 판매자 모사 서버만 남아 있고, `lefa.pics/bl-turn/*`은 웹 Worker가 터널로 그대로 넘겨요. `main`에 머지해도 자동으로 배포되지 않아요.
+
+```bash
+# 최신 main에서, Ultima(../ultima)가 빌드된 상태로
+(cd apps/api && pnpm exec wrangler deploy)
+(cd apps/web && pnpm build:cloudflare && pnpm exec wrangler deploy)
+# 작업 워커(컨테이너): docker(colima)가 떠 있어야 해요
+scripts/worker-image-context.sh && (cd apps/jobs-runner && pnpm exec wrangler deploy)
+```
+
+- 마이그레이션이 있으면 배포 전에 Supabase에 먼저 적용해요 (`DATABASE_URL`은 세션 풀러 주소). 새 표가 생기면 `anon` · `authenticated` 권한이 없는지 확인해요.
+- DB 백업은 자동이 아니에요. Supabase 요금제의 백업을 확인하거나 `pg_dump`를 정해 둔 곳에 보관해요.
+- 모사 서버: `gh workflow run deploy.yml --ref main -f mode=status`(상태) · `-f mode=bl-turn`(갱신).
+

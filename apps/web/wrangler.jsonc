@@ -8,12 +8,20 @@
   // process.env.API_ORIGIN · APP_URL(vars)을 코드가 그대로 읽는다 (api.server.ts · root.tsx)
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // lefa.pics는 Workers 경로(route)로 받는다. DNS는 터널 레코드 그대로라 이 두 줄을 지우고 배포하면 서버로 되돌아간다.
+  // /bl-turn/* 만 EC2의 시세 · 판매자 모사 서버로 그대로 흘려보낸다 (workers/app.ts)
+  "routes": [
+    { "pattern": "lefa.pics/*", "zone_name": "lefa.pics" },
+    { "pattern": "www.lefa.pics/*", "zone_name": "lefa.pics" }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
   // API Worker(apps/api, 이름 lefa-api)를 서비스 바인딩으로 부른다 — API는 공개 주소가 없다 (workers_dev=false · 라우트 없음). 바인딩이 없으면(예: 기존 Node API를 부를 때) API_ORIGIN으로 fetch한다.
   // 로컬: `wrangler dev` 두 개를 따로 띄우면 서로 찾는다. API_ORIGIN으로만 돌려 보려면 --var API_ORIGIN:… 와 함께 services 줄 없이 쓴다 (README-cloudflare.md)
   "services": [{ "binding": "API", "service": "lefa-api" }],
   "vars": {
-    // 운영 중인 값 그대로(2026-12-27). 로컬: --var API_ORIGIN:http://127.0.0.1:3120 · --var APP_URL:… 또는 .dev.vars로 덮어요 (API_ORIGIN을 덮지 않으면 운영 주소예요)
-    "API_ORIGIN": "https://lefa-web.officeshinyujun.workers.dev", "APP_URL": "https://lefa-web.officeshinyujun.workers.dev",
+    // 운영 중인 값 그대로(2026-12-28). 로컬: --var API_ORIGIN:http://127.0.0.1:3120 · --var APP_URL:… 또는 .dev.vars로 덮어요 (API_ORIGIN을 덮지 않으면 운영 주소예요)
+    "API_ORIGIN": "https://lefa.pics", "APP_URL": "https://lefa.pics",
     "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1"
   }
   // assets는 빌드(@cloudflare/vite-plugin)가 build-cf/client로 채운다. public/_headers 역할의 _headers도 빌드가 만든다
