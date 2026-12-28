@@ -87,7 +87,8 @@ export default {
     await p.getByTestId('plan-summary').waitFor({ timeout: 40000 });
     // 계산 기준은 접혀 있다 (D38: 요약이 먼저, 근거는 펼쳐서)
     await p.getByTestId('plan-basis').locator('summary').click();
-    const est = p.getByRole('region', { name: 'Estimate' });
+    // 3가지 비교(#315)의 접힌 "How these amounts are worked out · Includes estimates"도 이름에 Estimate가 든 구역이다 — 부품값 목록의 근거 안에서 찾는다
+    const est = p.getByTestId('plan-basis').getByRole('region', { name: 'Estimate' });
     const basis = await est.getByRole('term').allInnerTexts();
     for (const k of ['Kind of number', 'Currency', 'Converted', 'Prices as of', 'Included', 'Not included']) expect(basis.includes(k), `the total does not say "${k}" (has: ${basis.join(', ')})`);
     const estText = await est.innerText();

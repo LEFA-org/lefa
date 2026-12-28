@@ -142,12 +142,10 @@ export default {
 
       // 2. 조립을 고른다: 장면 셋 · 저장 · 카드는 둘뿐
       await asmCard.scrollIntoViewIfNeeded(); await asmCard.click();
-      // 3D 작품이 처음 조립 영상을 만들면 덩어리 나누기 화면이 먼저 뜬다 — 추천대로 만들면 아무것도 저장하지 않는다 (화면 자체는 252)
-      await p.getByTestId('chunks-screen').waitFor({ timeout: 30000 });
-      await p.getByTestId('chunks-build').click();
-      await p.getByTestId('chunks-screen').waitFor({ state: 'detached', timeout: 30000 });
+      // 갤러리에서 조립으로 바꿀 때는 덩어리 나누기 화면이 뜨지 않는다 (#321 — 처음부터 조립인 프로젝트를 처음 열 때만. 화면 자체는 252)
       await p.locator(`[data-testid=quick-preview][data-template="${SLUG}"]`).waitFor({ timeout: 30000 });
       await p.locator('.ult-toast').filter({ hasText: 'Template changed to Assembly' }).waitFor();
+      expect(await p.getByTestId('chunks-screen').count() === 0, 'the chunk screen opens when switching to Assembly from the gallery');
       const s0 = await savedSnap(p, id, (x) => x.templateSlug === SLUG, 'Assembly saved');
       expect(s0.scenes.map((x) => x.name).join('/') === 'Hook/Assembly/Reveal', `scenes: ${s0.scenes.map((x) => x.name).join(' / ')}`);
       expect(!s0.direction?.motion?.variant, `a style is saved by default: ${JSON.stringify(s0.direction)}`);
@@ -304,7 +302,7 @@ export default {
           await shootSpeed(m2, `speed-phone-${theme}`);
           if (theme === 'light') {
             await control.tap({ position: { x: box.width - 2, y: box.height / 2 } });
-            const top = await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 1.75, 'the phone set the fastest speed'); // 샘플(1461부품)의 빠른 쪽 끝
+            const top = await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 2, 'the phone set the fastest speed'); // 샘플(1461부품)의 빠른 쪽 끝 (#328에서 자연 길이가 절반이 돼 1.75 → 2)
             expect(top.durationFrames < a0.durationFrames, 'the fastest speed is not shorter');
           }
         } finally { await phoneSpeed.close(); }
@@ -321,7 +319,7 @@ export default {
       expect((await speedBox(p).getByTestId('asm-speed-overlap').innerText()).trim() === 'At this length, parts may overlap as they fly in.', 'a 30 s target for 1461 parts has no overlap line');
       await axe(p, 'dark editor, Assembly speed with a target', '[data-testid=asm-body]'); await shootSpeed(p, 'speed-desktop-dark-target');
       await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: 'Auto', exact: true }).click();
-      await savedSnap(p, id, (x) => x.length?.mode === 'auto' && x.scenes[1].sequence?.settings?.speed === 1.75, 'Auto applies the chosen speed again');
+      await savedSnap(p, id, (x) => x.length?.mode === 'auto' && x.scenes[1].sequence?.settings?.speed === 2, 'Auto applies the chosen speed again');
       await motionOpen(p); await thumb(p).focus(); await p.keyboard.press('Home');
       // 느린 쪽 끝은 모델의 자연 길이가 정한다 (본편 한도 안에 드는 가장 느린 칸 — 샘플은 0.5 또는 0.75): 슬라이더가 보이는 끝값이 저장돼야 한다
       const slowest = Number((await thumb(p).getAttribute('min')) ?? (await thumb(p).getAttribute('aria-valuemin'))); expect(slowest >= 0.25 && slowest < 1, `the slowest speed ${slowest}`);
@@ -329,12 +327,16 @@ export default {
       for (let i = 0; i < Math.round((1 - slowest) / 0.25); i++) await p.keyboard.press('ArrowRight');
       await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings === undefined, '1× stores no speed');
 
-      // 9e. 저장값(2×)이 이 모델의 빠른 쪽 끝을 넘으면 화면은 끝값이고, 끝을 누르면 그 속도로 다시 만든다
-      sqlRun(`update media_projects set snapshot = jsonb_set(snapshot, '{scenes,1,sequence,settings}', '{"speed":2}') where id = '${id}'`);
+      // 9e. 저장값(2×)이 빠른 쪽 끝을 넘으면 화면은 끝값이고, 끝을 누르면 그 속도로 다시 만든다.
+      //     샘플의 Auto 끝은 이제 2×(저장할 수 있는 가장 큰 값)라서, 1.25×로 줄인 길이의 Manual 장면에서 본다 (Manual의 끝은 장면 길이가 정한다)
+      await p.keyboard.press('ArrowRight');
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 1.25, 'speed 1.25 before the Manual check');
+      sqlRun(`update media_projects set snapshot = jsonb_set(jsonb_set(snapshot, '{scenes,1,sequence,settings}', '{"speed":2}'), '{length}', '{"mode":"manual"}') where id = '${id}'`);
       await openSpeed(p);
-      expect(await thumb(p).getAttribute('aria-valuetext') === '1.75×', `a stored 2× shows ${await thumb(p).getAttribute('aria-valuetext')}`);
+      const fastest = Number((await thumb(p).getAttribute('max')) ?? (await thumb(p).getAttribute('aria-valuemax'))); expect(fastest > 1 && fastest < 2, `the fastest speed of the Manual scene ${fastest}`);
+      expect(await thumb(p).getAttribute('aria-valuetext') === `${fastest}×`, `a stored 2× shows ${await thumb(p).getAttribute('aria-valuetext')}`);
       await thumb(p).focus(); await p.keyboard.press('End');
-      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === 1.75, 'End applies the fastest speed over a stored 2×');
+      await savedSnap(p, id, (x) => x.scenes[1].sequence?.settings?.speed === fastest, 'End applies the fastest speed over a stored 2×');
 
       // 9f. Manual 조립 장면이 안전 길이보다 짧으면 겹침 줄이 뜨고 빠르게 할 수 없다
       await openFormat(p); await p.getByRole('group', { name: 'Length' }).getByRole('button', { name: '30 s', exact: true }).click();

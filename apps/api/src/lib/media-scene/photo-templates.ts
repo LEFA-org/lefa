@@ -7,7 +7,7 @@ import { createClip, createScene, createTrack, EMPTY_WORK, type OpResult } from 
 import { backgroundImageIds, backgroundImageOf } from './background-image';
 import { dayLabelState, isDateOrdered, moveItem, SEQUENCE_MAX } from './photo-sequence';
 import {
-  DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, secondsToFrames, sortedScenes,
+  DEFAULT_FPS, SCENE_LIMITS, SCENE_SCHEMA_VERSION, maxTotalFrames, minSceneFrames, overlappingClips, secondsToFrames, sortedScenes,
   type AssetRef, type Clip, type MediaAspect, type MediaBackground, type ProjectSnapshot, type Scene, type Track,
 } from './schema';
 import { elementBox } from './media-clip';
@@ -205,14 +205,32 @@ export function retimeContent(before: ProjectSnapshot, after: ProjectSnapshot): 
   return { ...after, tracks };
 }
 
-/** 전체 길이가 바뀐 뒤: 전체 길이였던 음악은 새 길이로, 끝을 넘는 글자 · 그림은 끝 안으로 당긴다 (템플릿 바꾸기) */
+/** 클립을 start부터 d 프레임으로 (페이드 · 볼륨 점도 새 길이 안으로) */
+const placeClip = (c: Clip, start: number, d: number): Clip => (start === c.startFrame && d === c.durationFrames ? c
+  : withResizedKeys(c, { ...c, startFrame: start, durationFrames: d, outFrame: c.inFrame + d, fadeInFrames: Math.min(c.fadeInFrames, Math.floor(d / 2)), fadeOutFrames: Math.min(c.fadeOutFrames, Math.floor(d / 2)) }));
+/** 끝(total)을 넘는 클립만 끝 안으로 당긴 모습 */
+const pulledIn = (clips: Clip[], total: number): Clip[] => clips.map((c) => {
+  if (c.startFrame + c.durationFrames <= total) return c;
+  const d = Math.min(c.durationFrames, total);
+  return placeClip(c, Math.max(0, Math.min(c.startFrame, total - d)), d);
+});
+/** 끝 안으로 당기기만 하면 같은 줄에서 겹치는가 (겹친 줄은 저장이 거절된다) */
+export const stacksWhenPulled = (clips: Clip[], total: number): boolean => overlappingClips(pulledIn(clips, total)).length > 0;
+
+/**
+ * 전체 길이가 바뀐 뒤: 전체 길이였던 음악은 새 길이로, 끝을 넘는 글자 · 그림은 끝 안으로 당긴다 (템플릿 바꾸기).
+ * 당기면 같은 줄의 앞 클립 위에 겹치는 줄은 그 줄의 시작 · 끝을 같은 비율로 줄인다 — 순서와 사이가 남고 겹치지 않는다
+ */
 export function fitClipsToTotal(s: ProjectSnapshot): ProjectSnapshot {
   const total = s.durationFrames;
-  const tracks = s.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => {
-    if (c.startFrame + c.durationFrames <= total) return c;
-    const d = Math.min(c.durationFrames, total); const start = Math.max(0, Math.min(c.startFrame, total - d));
-    return { ...c, startFrame: start, durationFrames: d, outFrame: c.inFrame + d, fadeInFrames: Math.min(c.fadeInFrames, Math.floor(d / 2)), fadeOutFrames: Math.min(c.fadeOutFrames, Math.floor(d / 2)) };
-  }) }));
+  const tracks = s.tracks.map((t) => {
+    if (!stacksWhenPulled(t.clips, total)) return { ...t, clips: pulledIn(t.clips, total) };
+    const k = total / Math.max(...t.clips.map((c) => c.startFrame + c.durationFrames));
+    return { ...t, clips: t.clips.map((c) => {
+      const start = Math.round(c.startFrame * k);
+      return placeClip(c, start, Math.max(1, Math.round((c.startFrame + c.durationFrames) * k) - start));
+    }) };
+  });
   return { ...s, tracks };
 }
 

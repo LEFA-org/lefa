@@ -8,6 +8,33 @@ import {
 import { ASSEMBLY_ENGINES, sourceTemplate } from '../src/lib/media-scene/templates';
 
 describe('media-scene templates', () => {
+  it('switching to a shorter template keeps the person’s texts on one line apart — a stacked line is refused on save', () => {
+    // 사람이 한 줄에 넣은 글 둘 (3 ~ 13초 · 14.3 ~ 20초). 20초 Model Tour → 쇼케이스(14초)로 바꾸면 뒤의 글을 끝 안으로 당기기만 해서는 앞 글 위에 겹쳤다
+    const tour = buildProjectFromTemplate('hero-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Moon base', durationS: 20 }).snapshot;
+    const seed = tour.tracks.find((t) => t.type === 'text')!;
+    const mine = (id: string, startFrame: number, durationFrames: number) => ({ ...seed.clips[0]!, id, startFrame, durationFrames, inFrame: 0, outFrame: durationFrames, text: { binding: 'custom' as const, content: id } });
+    const s: ProjectSnapshot = { ...tour, tracks: [...tour.tracks, { ...seed, id: 'track-mine', name: 'Mine', clips: [mine('mine-a', 90, 300), mine('mine-b', 429, 171)] }] };
+    expect(validateSnapshot(s).ok).toBe(true);
+    const out = applyTemplate(s, 'cinematic-reveal', 'keep-content').snapshot;
+    expect(out.durationFrames).toBe(420);
+    const clips = out.tracks.find((t) => t.id === 'track-mine')!.clips;
+    expect(clips.map((c) => [c.id, c.startFrame, c.durationFrames, c.outFrame - c.inFrame])).toEqual([['mine-a', 63, 210, 210], ['mine-b', 300, 120, 120]]); // 줄 전체를 0.7배 — 순서와 사이가 남는다
+    expect(validateSnapshot(out)).toMatchObject({ ok: true });
+  });
+  it('new template texts do not share a line with a person’s text that gets pulled inside the shorter video', () => {
+    const tour = buildProjectFromTemplate('hero-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Moon base', durationS: 20 }).snapshot;
+    // 템플릿 Title 줄의 끝(19 ~ 20초)에 사람이 더한 글 하나: 14초로 줄면 13 ~ 14초로 당겨져, 새 쇼케이스의 Reveal 제목과 겹친다
+    const title = tour.tracks.find((t) => t.id === 'track-text-title')!;
+    const mine = { ...title.clips[0]!, id: 'mine', startFrame: 570, durationFrames: 30, inFrame: 0, outFrame: 30, text: { binding: 'custom' as const, content: 'mine' } };
+    const s: ProjectSnapshot = { ...tour, tracks: tour.tracks.map((t) => (t === title ? { ...t, clips: [...t.clips.filter((c) => c.startFrame + c.durationFrames <= 570), mine] } : t)) };
+    expect(validateSnapshot(s).ok).toBe(true);
+    const out = applyTemplate(s, 'cinematic-reveal', 'keep-content').snapshot;
+    const fresh = buildProjectFromTemplate('cinematic-reveal', { aspect: '9:16', hasModel: true, modelAssetId: 'm', title: 'Moon base', durationS: 14 }).snapshot;
+    const titles = (x: ProjectSnapshot) => x.tracks.flatMap((t) => t.clips).filter((c) => c.text?.binding === 'title').map((c) => [c.startFrame, c.durationFrames]).sort((a, b) => a[0]! - b[0]!);
+    expect(titles(out)).toEqual(titles(fresh)); // 새 제목은 새 장면의 때 그대로
+    expect(out.tracks.flatMap((t) => t.clips).find((c) => c.id === 'mine')).toMatchObject({ startFrame: 390, durationFrames: 30 });
+    expect(validateSnapshot(out)).toMatchObject({ ok: true });
+  });
   it('lists the templates in the gallery order (template merge A · B — TPL01) and the two director recipes as plain JSON data', () => {
     expect(MEDIA_TEMPLATES.filter((t) => !t.photoFirst).map((t) => [t.slug, t.name])).toEqual([
       ['cinematic-reveal', 'Cinematic Showcase'],

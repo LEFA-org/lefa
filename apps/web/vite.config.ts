@@ -39,7 +39,8 @@ export default defineConfig(async () => ({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-  optimizeDeps: { include: ['lucide-react', 'superjson', 'ultima-ds', 'mediabunny', 'three'] },
+  // 3D 뷰어(packages/viewer)가 쓰는 것까지 미리 묶는다 — 처음 3D 화면을 열 때 뒤늦게 찾으면 개발 서버가 화면을 통째로 새로 읽어, 적던 폼이 비워진다 (새 체크아웃의 E2E 첫 올리기가 깨졌다)
+  optimizeDeps: { include: ['lucide-react', 'superjson', 'ultima-ds', 'mediabunny', 'three', 'three/examples/jsm/controls/OrbitControls.js', 'three/examples/jsm/loaders/GLTFLoader.js', '@lefa/viewer > three-mesh-bvh'] },
   // .ts.net: tailscale serve(HTTPS)로 밖에서 볼 때 허용한다
   server: { allowedHosts: ['.ts.net'], proxy: { '/api': api, '/files': api, '/robots.txt': api, '/sitemap.xml': api, '^/out/': api, '^/og/': api, '^/i/': api } },
   ssr: { noExternal: ['ultima-ds', '@lefa/viewer', '@lefa/model-package'] },

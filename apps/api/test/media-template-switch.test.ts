@@ -124,3 +124,23 @@ describe('switching templates and the background', () => {
     expect(h.present.templateSlug).toBe('cinematic-reveal');
   });
 });
+
+describe('switching templates with two lines of your own on the ending track', () => {
+  it('shares the new ending between them in order, so the project still saves', () => {
+    const base = cinematic();
+    const last = sortedScenes(base.scenes).at(-1)!;
+    const half = Math.floor(last.durationFrames / 2);
+    let s = { ...base, tracks: base.tracks.map((t) => (t.id === 'track-text-cta' ? { ...t, clips: [] } : t)) };
+    for (const [id, content, startFrame] of [['mine-b', 'Then follow me', last.startFrame + half], ['mine-a', 'Get the guide', last.startFrame]] as const) {
+      s = take(addClip(s, 'track-text-cta', createClip({ id, type: 'text', startFrame, durationFrames: half, box: { x: 0.1, y: 0.7, w: 0.8, h: 0.1 }, text: { binding: 'custom', content } })));
+    }
+    valid(s);
+    const r = applyTemplate(s, LIGHT, 'keep-content');
+    valid(r.snapshot);
+    const [a, b] = r.snapshot.tracks.find((t) => t.id === 'track-text-cta')!.clips.slice().sort((x, y) => x.startFrame - y.startFrame);
+    expect([a!.text!.content, b!.text!.content]).toEqual(['Get the guide', 'Then follow me']);
+    expect(b!.startFrame).toBe(a!.startFrame + a!.durationFrames);
+    const end = sortedScenes(r.snapshot.scenes).at(-1)!;
+    expect(b!.startFrame + b!.durationFrames).toBe(end.startFrame + end.durationFrames);
+  });
+});
