@@ -245,3 +245,6 @@ import { rdPages } from './ko/rd-pages'; Object.assign(ko, rdPages); // 재디�
 import { rdStudio } from './ko/rd-studio'; Object.assign(ko, rdStudio); // Studio 재디자인
 import { securityGuards } from './ko/security-guards'; Object.assign(ko, securityGuards); // 업로드 · 가져오기 · 변환 보호 장치
 import { legalLinks } from './ko/legal-links'; Object.assign(ko, legalLinks); // 1100px 아래의 약관 링크 묶음
+// 피드백 시스템
+import { userFeedback } from './ko/user-feedback';
+Object.assign(ko, userFeedback);

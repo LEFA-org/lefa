@@ -1,10 +1,10 @@
 // S2 · Figma FND01 ~ 13 · OPS-A1 ~ F1: Founding Creators — 공개 페이지(로그인 안 하면 "Log in to apply") → 지원(https 검사 · 한 번만) → 운영자가 승인 →
-// 알림 · 내 지원서 · 설정 › 혜택 · 프로필 배지 → 의견 보내기(짧으면 막힘) → 운영자가 읽음 → 운영자가 혜택을 주고 배지를 거둔다 → 배지가 사라지고 혜택 화면에 "Removed".
+// 알림 · 내 지원서 · 설정 › 혜택 · 프로필 배지 → 운영자가 혜택을 주고 배지를 거둔다 → 배지가 사라지고 혜택 화면에 "Removed".
 // 새 화면은 라이트 · 다크에서 axe(심각 · 치명 0), 390px에서 가로로 넘치지 않는다
 import { AxeBuilder } from '@axe-core/playwright';
 
 export default {
-  name: 'Founding Creators: apply, approve, badge and benefits, feedback, grant and revoke',
+  name: 'Founding Creators: apply, approve, badge and benefits, grant and revoke',
   tags: ['founding'],
   async run({ p, b, base, expect, artifacts, ready }) {
     const shot = async (page, name) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/55-${name}.png`, fullPage: true }); };
@@ -95,30 +95,7 @@ export default {
     await p.goto(`${base}/founding-creators`);
     await p.getByRole('link', { name: 'Open Benefits' }).first().waitFor({ timeout: 8000 });
 
-    // 5. 의견 보내기: 짧으면 막히고, 보내면 Sent → 운영자가 읽으면 Read
-    await p.goto(`${base}/settings/help?tab=feedback`);
-    await p.getByRole('heading', { name: 'Send feedback to Lefa' }).waitFor({ timeout: 10000 });
-    await p.getByRole('button', { name: 'Idea' }).click();
-    const msg = p.getByLabel('Message');
-    await msg.fill('Nice'); await msg.blur();
-    await p.getByText('Write at least 10 characters.').waitFor({ timeout: 5000 });
-    expect(await p.getByRole('button', { name: 'Send feedback' }).isDisabled(), 'a too-short message can be sent');
-    const text = `E2E ${Date.now()}: could the turntable stop for a second at the front?`;
-    await msg.fill(text);
-    await p.getByRole('button', { name: 'Send feedback' }).click();
-    await p.getByText('Thanks — the Lefa team has it').waitFor({ timeout: 10000 });
-    await p.locator('tr', { hasText: text }).getByText('Sent', { exact: true }).waitFor({ timeout: 8000 });
-    await shot(p, 'feedback');
-    await staff.q.goto(`${base}/ops/feedback?s=all&q=${encodeURIComponent(`@${handle}`)}`);
-    const row = staff.q.locator('tr', { hasText: text });
-    await row.waitFor({ timeout: 10000 });
-    await shot(staff.q, 'ops-feedback');
-    await row.getByRole('button', { name: 'Mark as read' }).click();
-    await row.getByRole('button', { name: 'Mark as new' }).waitFor({ timeout: 8000 });
-    await p.reload();
-    await p.locator('tr', { hasText: text }).getByText('Read', { exact: true }).waitFor({ timeout: 8000 });
-
-    // 6. 운영자: 혜택 주기 · 배지 거두기 (다른 Founding 혜택도 함께)
+    // 5. 운영자: 혜택 주기 · 배지 거두기 (다른 Founding 혜택도 함께)
     await staff.q.goto(`${base}/ops/entitlements?q=${handle}`);
     await staff.q.getByRole('button', { name: 'Grant a benefit' }).click();
     const grant = staff.q.getByRole('dialog', { name: 'Grant a benefit' });
@@ -148,16 +125,16 @@ export default {
     expect(await p.getByText('E2E: removed for the test.').count() === 1 && await p.getByRole('heading', { name: 'Granted by Lefa' }).count() === 1, 'Benefits does not show the removal and the grant');
     await shot(p, 'benefits-removed');
 
-    // 7. 라이트 테마 · 휴대폰 (390px)
+    // 6. 라이트 테마 · 휴대폰 (390px)
     const storageState = await p.context().storageState();
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
     const l = ready(await light.newPage());
-    for (const path of ['/founding-creators', '/founding-creators/application', '/settings/benefits', '/settings/help?tab=feedback']) { await l.goto(base + path, { waitUntil: 'networkidle' }); await axe(l, `light ${path}`); }
+    for (const path of ['/founding-creators', '/founding-creators/application', '/settings/benefits']) { await l.goto(base + path, { waitUntil: 'networkidle' }); await axe(l, `light ${path}`); }
     await light.close();
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage()); const wide = [];
-    for (const path of ['/founding-creators', '/founding-creators/apply', '/founding-creators/application', '/settings/benefits', '/settings/help?tab=feedback']) {
+    for (const path of ['/founding-creators', '/founding-creators/apply', '/founding-creators/application', '/settings/benefits']) {
       await m.goto(base + path, { waitUntil: 'networkidle' });
       const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (over > 1) wide.push(`${path} is ${over}px wider than the screen`);

@@ -2,6 +2,7 @@
 import { data, redirect, type ClientLoaderFunctionArgs, type NavigateFunction } from 'react-router';
 import { decode, encode, RPC_HEADER, type Envelope, type LoadFn } from '@api/wire';
 import { externalizeBigFiles } from './big-upload';
+import { noteError } from './feedback-log';
 import { localizeReply, serverMessage } from './server-message';
 
 export type Loaded<F extends LoadFn> = Awaited<ReturnType<F>>;
@@ -63,7 +64,7 @@ async function call(mod: string, fn: string, args0: unknown[]): Promise<unknown>
   if ('notFound' in env) throw new Error('Not found');
   // 서버의 영어 메시지는 여기서 화면 언어로 (root.tsx가 <html lang>을 적는다)
   const lang = document.documentElement.lang;
-  if ('error' in env) throw new Error(serverMessage(lang, env.error));
+  if ('error' in env) { noteError(`${mod}/${fn}: ${env.error}`, `rpc:${mod}/${fn}`); throw new Error(serverMessage(lang, env.error)); }
   if (env.revalidate) await nav?.revalidate();
   return localizeReply(lang, env.data);
 }

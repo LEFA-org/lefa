@@ -23,6 +23,7 @@ import './styles/media-w2a.css'; // Ops › Funnel · Media Lab (W2-1)
 import './styles/touch.css'; // 휴대폰에서 누르는 곳 44px (맨 끝: 앞 파일의 크기보다 이긴다)
 import './styles/studio-overflow.css'; // Studio 글 넘침 정리 (touch.css 뒤: 같은 무게일 때 이긴다)
 import { Providers } from '@/components/Providers';
+import { FeedbackProvider } from '@/components/feedback/Feedback';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';
 import { title } from '@/lib/meta';
@@ -31,6 +32,7 @@ import type { load as loadRoot } from '@api/loaders/root';
 import { parseTheme, THEME_COOKIE, THEME_SCRIPT } from '@api/lib/theme';
 import { LANG_COOKIE, pickLocale } from '@/lib/i18n';
 import { useTruncationTitles } from '@/lib/truncation-title';
+import { ErrorPage } from '@/components/ErrorPage';
 
 export async function loader({ request }: LoaderFunctionArgs): Promise<RootData> {
   const cookie = request.headers.get('cookie') ?? '';
@@ -78,7 +80,10 @@ function NavBridge() {
 
 export default function App() {
   useTruncationTitles(); // 말줄임으로 잘린 글은 가리키면 전체가 title로 보인다
-  return <><NavBridge /><Outlet /></>;
+  return <FeedbackProvider><NavBridge /><Outlet /></FeedbackProvider>;
 }
 
-export { ErrorPage as ErrorBoundary } from '@/components/ErrorPage';
+/** 오류 화면은 App을 대신하므로 피드백 창을 따로 건다 */
+export function ErrorBoundary() {
+  return <FeedbackProvider><ErrorPage /></FeedbackProvider>;
+}

@@ -1,4 +1,4 @@
-import { ClipboardList, LayoutDashboard, LogOut, Package, Settings, User } from 'lucide-react';
+import { ClipboardList, LayoutDashboard, LogOut, MessageSquarePlus, Package, Settings, User } from 'lucide-react';
 import { useRouter } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
 import { DropdownMenu, MenuItem, MenuSeparator } from 'ultima-ds';
@@ -22,6 +22,7 @@ export function UserMenu({ viewer, theme }: { viewer: Viewer; theme: ThemePref }
       <MenuItem icon={<LayoutDashboard size={16} />} onClick={() => router.push('/studio')}>{t('Studio')}</MenuItem>
       {commerce && <MenuItem icon={<Package size={16} />} onClick={() => router.push('/orders')}>{t('Orders')}</MenuItem>}
       {viewer.role === 'staff' && <MenuItem icon={<ClipboardList size={16} />} onClick={() => router.push('/ops')}>{t('Ops')}</MenuItem>}
+      <MenuItem icon={<MessageSquarePlus size={16} />} onClick={() => router.push('/feedback')}>{t('My Feedback')}</MenuItem>
       <MenuItem icon={<Settings size={16} />} onClick={() => router.push('/settings/profile')}>{t('Settings')}</MenuItem>
       <MenuSeparator />
       <div className="lf-menu-label">{t('Theme')}</div>

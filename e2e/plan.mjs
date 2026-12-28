@@ -194,6 +194,8 @@ ORDER.push('219-work-feed'); Object.assign(NEEDS, { '219-work-feed': [] });
 // 제작 기록 → 글 화면: 사진 없는 제작 기록(3D 모델 붙음)을 누르면 3D 댓글이 아니라 글이 열린다 · 개요 줄 단추 "Read post" · 3D 댓글은 자기 단추에서만 (공식 샘플 작품에 글을 달고 지운다)
 ORDER.push('220-buildlog-opens-log'); Object.assign(NEEDS, { '220-buildlog-opens-log': [] });
 // 구매 계획 3가지 비교 (SELLER_PLANS · 판매자 인지 S5): 카드 3장 · 판매자별 표 · 배송지 · 진행 줄 · 못 채운 부품 · 매장 링크 · 목록 복사 · 작품 Parts 탭 요약 · axe 라이트 · 다크 · 휴대폰 390px · 44px · 꺼짐이면 예전 화면
+// 피드백 시스템: 어느 화면에서나 작성 창 · 유형별 안내 · 실패 뒤 다시 보내기 · 내 피드백 · 운영 대시보드 · 답변 · 상태 알림 · 재테스트 · axe 라이트/다크 · 390px · 44px
+ORDER.push('270-feedback'); Object.assign(NEEDS, { '270-feedback': ['03-signup', '04-handle'] });
 ORDER.push('231-seller-plans'); Object.assign(NEEDS, { '231-seller-plans': ['03-signup', '04-handle'] });
 // 조립 재설계 S2 · 조립 템플릿 + 조립 스타일 (MEDIA_ASSEMBLY_V1 — E2E_ASM=1로 켠다): 갤러리의 3D 카드는 조립 · 모델 투어뿐 · 스타일(설명서처럼 · 퍼져서 모이기)이 미리보기 · 저장된 장면을 바꿈 · 되돌리기 · 내보내기 시작 · axe 라이트 · 다크 · 휴대폰 390px · 44px · 꺼짐(기본)이면 옛 갤러리 그대로
 ORDER.push('250-media-assembly'); Object.assign(NEEDS, { '250-media-assembly': [] });

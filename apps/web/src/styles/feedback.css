@@ -1,0 +1,46 @@
+/* 피드백 (작성 창 · My Feedback · Ops) */
+.lf-fbk-open { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.lf-fbk-open:hover { background: var(--color-bg-surface-2); color: var(--color-text-primary); }
+.lf-fbk-open:focus-visible { outline: 2px solid var(--color-border-focus, var(--color-brand-fg)); outline-offset: 2px; }
+@media (max-width: 1100px) { .lf-fbk-open { width: 44px; height: 44px; padding: 0; justify-content: center; } .lf-fbk-open span { display: none; } }
+.ult-dialog.lf-fbk-dialog, .lf-fbk-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.lf-fbk { gap: 16px; min-width: 0; }
+.lf-fbk-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-fbk-fieldset legend { padding: 0; margin-bottom: 8px; }
+.lf-fbk-hint { margin: -4px 0 0; }
+.lf-fbk-error { margin: 0; font-size: 13px; color: var(--color-danger-fg, var(--color-text-primary)); }
+.lf-fbk-done { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 8px 0; }
+.lf-fbk-picked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lf-fbk-picked li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 4px 4px 10px; border: 1px solid var(--color-border-subtle); border-radius: 8px; font-size: 14px; }
+.lf-fbk-files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.lf-fbk-files li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lf-fbk-files img, .lf-fbk-files video { display: block; width: 100%; height: 120px; object-fit: contain; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-fbk-page { max-width: 880px; margin-inline: auto; width: 100%; }
+.lf-fbk-title { overflow-wrap: anywhere; }
+.lf-fbk-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 32px; }
+.lf-fbk-h { margin: 0; font-size: 16px; font-weight: 600; }
+.lf-fbk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lf-fbk-links { margin: 0; padding-left: 18px; overflow-wrap: anywhere; font-size: 14px; }
+.lf-fbk-list, .lf-fbk-history, .lf-fbk-thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-fbk-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lf-fbk-history li { display: flex; flex-direction: column; gap: 4px; }
+.lf-fbk-thread li { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--color-border-subtle); }
+.lf-fbk-thread li[data-staff] { background: var(--color-bg-surface-2); }
+.lf-fbk-thread li[data-internal] { border-style: dashed; border-color: var(--color-border-strong, var(--color-border-subtle)); }
+.lf-fbk-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lf-fbk-stats a { display: flex; flex-direction: column; gap: 4px; }
+.lf-fbk-stats b { font-size: 28px; line-height: 34px; }
+.lf-fbk-stats a[aria-current] { border-color: var(--color-brand-fg); }
+.lf-fbk-filters { gap: 8px; align-items: center; }
+.lf-fbk-cell { display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
+.lf-fbk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lf-fbk-facts { margin: 0; display: grid; gap: 6px; font-size: 14px; }
+.lf-fbk-facts div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px; }
+.lf-fbk-facts dt { color: var(--color-text-secondary); }
+.lf-fbk-facts dd { margin: 0; overflow-wrap: anywhere; }
+.lf-fbk-logs { margin: 0; max-height: 240px; overflow: auto; padding: 12px; border-radius: 8px; background: var(--color-bg-surface-3); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .lf-fbk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-fbk-two, .lf-fbk-facts div { grid-template-columns: minmax(0, 1fr); }
+  .lf-fbk-dialog button, .lf-fbk-dialog select, .lf-fbk-dialog input:not([type='checkbox']), .lf-fbk-page button, .lf-fbk-page select, .lf-fbk-back { min-height: 44px; }
+}

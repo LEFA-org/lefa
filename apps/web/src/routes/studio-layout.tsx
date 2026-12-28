@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLoaderData, useLocation } from 'react-router';
 import { DropdownMenu, IconButton, MenuItem } from 'ultima-ds';
 import { CreatorAvatar } from '@/components/CreatorChip';
+import { FeedbackButton } from '@/components/feedback/Feedback';
 import Link from '@/components/Link';
 import { LoginPromptProvider } from '@/components/LoginPrompt';
 import { Logo } from '@/components/Logo';
@@ -44,6 +45,7 @@ export default function StudioLayout() {
           <header className="lf-studio__bar">
             <IconButton variant="ghost" icon={<Menu size={20} />} aria-label={t('Studio menu')} aria-expanded={menu} aria-controls="lf-studio-side" onClick={() => setMenu(true)} />
             <Link href="/studio" className="lf-row lf-grow" style={{ gap: 8 }}><b style={{ fontWeight: 600, fontSize: 18 }}>{t('Studio')}</b></Link>
+            <FeedbackButton />
             <Link href="/notifications" className="lf-iconlink" aria-label={t('Notifications')}><Bell size={20} />{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
           </header>
           {menu && <button type="button" className="lf-studio__scrim" aria-label={t('Close menu')} onClick={() => setMenu(false)} />}
@@ -80,6 +82,7 @@ export default function StudioLayout() {
               <Link href="/explore" className="lf-studio__footlink"><ArrowLeft size={16} />{t('Back to Lefa')}</Link>
               {/* 휴대폰 서랍에는 알림 줄이 없다 — 위 막대의 종 하나로 (EM1) */}
               <Link href="/notifications" className="lf-studio__footlink lf-hide-mobile"><Bell size={16} />{t('Notifications')}{unread > 0 && <span className="lf-count">{unread}</span>}</Link>
+              <FeedbackButton variant="link" />
               <Link href="/settings" className="lf-studio__footlink"><Settings size={16} />{t('Settings')}</Link>
               {/* Studio 튜토리얼을 언제든 처음부터 (S01 · SM02): 휴대폰에서는 서랍을 닫고 연다 */}
               <button type="button" className="lf-studio__footlink" aria-haspopup="dialog" onClick={() => { setMenu(false); begin(); }}><CirclePlay size={16} />{t('Replay tutorial')}</button>

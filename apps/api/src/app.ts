@@ -44,6 +44,7 @@ import * as dataExport from './routes/data-export';
 import * as uploads from './routes/uploads';
 import * as opsBricklink from './routes/ops-bricklink';
 import * as mediaOutput from './routes/media-output';
+import * as feedbackFile from './routes/feedback-file';
 
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
@@ -65,10 +66,10 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   comments: () => import('./actions/comments'),
   'external-links': () => import('./actions/external-links'),
   invites: () => import('./actions/invites'), // S3: Analytics › Invites (초대 링크)
-  // S2: Founding Creators · 혜택(Ops) · 창작자 피드백
+  // S2: Founding Creators · 혜택(Ops)
   founding: () => import('./actions/founding'),
   entitlements: () => import('./actions/entitlements'),
-  'creator-feedback': () => import('./actions/creator-feedback'),
+  'user-feedback': () => import('./actions/user-feedback'), // 피드백 보내기 · 답변 · 상태
   commerce: () => (commerceOn() ? import('./actions/commerce') : Promise.resolve({})), // 직접 판매가 꺼져 있으면 액션도 없다
   notifications: () => import('./actions/notifications'),
   parts: () => import('./actions/parts'),
@@ -230,6 +231,7 @@ app.get('/api/account/exports/:id', route(dataExport.GET));
 app.get('/api/analytics/export', route(analyticsExport.GET)); // Studio › Analytics 보고서 CSV (S3 · ANL-08)
 app.get('/api/ops/quotes/:id/bricklink.xml', route(opsBricklink.QUOTE));
 app.get('/api/ops/po/:id/bricklink.xml', route(opsBricklink.PO));
+app.get('/api/feedback/files/:id', route(feedbackFile.GET)); // 피드백 첨부 — 보낸 사람 · 운영자만
 app.get('/api/media/outputs/:id/download', route(mediaOutput.GET)); // 계정에 보관한 Media Lab 결과 — 주인만 (ML-027 · API-10)
 app.get('/api/litor/v1/projects', route(litorProjects.GET));
 app.get('/api/litor/v1/projects/:id/feedback', route(litorFeedback.GET));

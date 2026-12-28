@@ -39,7 +39,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
       union all select 'imports/' || j.id from import_jobs j where j.user_id = ${userId}
       union all select 'exports/' || ${userId}::text
       union all select 'uploads/' || ${userId}::text
-      union all select 'outputs/' || ${userId}::text`) as unknown as { k: string }[];
+      union all select 'outputs/' || ${userId}::text
+      union all select 'feedback/' || ${userId}::text`) as unknown as { k: string }[];
     keys.push(...files.map((f) => f.k));
 
     // 결제 전 주문은 취소, 모든 주문의 받는 사람 · 연락처 · 주소는 가린다 (금액 · 품목 · 결제 기록은 남는다)
@@ -72,6 +73,9 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from invite_signups where user_id = ${userId}`);
     // 거절된 Litor Sync 기록 (PT05): 작품에 붙은 것은 작품을 따라 지워졌고, 작품 없이 계정에 붙은 not_found가 남는다
     await tx.execute(sql`delete from refused_syncs where user_id = ${userId}`);
+    // 내가 보낸 피드백 (댓글 · 첨부 · 링크 · 상태 기록은 따라 지워진다. 파일은 위의 feedback/<사람> 폴더째) · 옮기기 전의 옛 표
+    await tx.execute(sql`delete from feedbacks where user_id = ${userId}`);
+    await tx.execute(sql`delete from creator_feedback where user_id = ${userId}`);
     // Media Lab v2 프로젝트와 그 파일 목록 (올린 사진 · 동영상 · 음원 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from media_projects where owner_id = ${userId}`);
     // 내 작품 집계 (개인정보 화면: 계정을 지우면 내 작품에 대한 숫자도 지운다): 분석 이벤트(조회 · 공유 · 링크 · Media Lab · Photo Mode …)와 예전 조회 수.

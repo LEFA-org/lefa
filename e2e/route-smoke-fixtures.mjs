@@ -42,6 +42,7 @@ export async function buildFixtures({ base, accts, shared }) {
   // alex의 컬렉션(공개) · 문의 · 신고
   await make('collection', async () => (await rpc(alex, 'collections', 'createCollection', [{ name: 'Route smoke', visibility: 'public' }, fx.project])).id);
   await make('support', async () => (await rpc(alex, 'support', 'contactLefa', ['bug', 'Route smoke: a question so every support screen has a thread'])).id);
+  await make('feedback', async () => psql(`insert into feedbacks (user_id, type, category, title, description) select id, 'bug', 'studio', 'Route smoke', 'Route smoke feedback so the detail screens have one' from users where email = 'alex@lefa.local' returning id`));
   await make('report', async () => { await rpc(alex, 'settings', 'reportContent', ['post', fx.post, 'spam', 'route smoke']); return fx.post; });
   // Founding 신청: 이 실행의 가입 계정으로 (alex는 신청 양식이 보여야 해서 건드리지 않는다)
   await make('application', async () => {

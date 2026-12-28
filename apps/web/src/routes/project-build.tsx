@@ -1,5 +1,6 @@
 // 조립 모드 (10-05): 한 단계를 화면 가득 — 큰 그림(3D 또는 단계 이미지) · 이 단계의 부품 · 이전 / 다음 · 진행 막대 · 단계로 건너뛰기 · PDF.
 // 단계를 넘길 때마다 진행을 저장해서 (10-02) 다시 들어오면 그 자리에서 이어진다. 화살표 키 · 휴대폰(390px)에서도 쓸 수 있다
+import { FeedbackButton } from '@/components/feedback/Feedback';
 import { ArrowLeft, ArrowRight, Check, FileText, ListOrdered, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
@@ -65,6 +66,7 @@ export default function BuildMode() {
           <b>{d.p.title}</b>
           <span className="lf-caption">v{d.sel.number}{d.sel.isCurrent ? ` · ${t('current')}` : ''} · {t('Step {n} of {total}', { n: i + 1, total })}</span>
         </div>
+        <FeedbackButton />
         {d.pdf && (
           <button type="button" className="lf-build__pill" aria-pressed={pdf} onClick={() => setPdf(!pdf)}>
             {pdf ? <ListOrdered size={18} aria-hidden /> : <FileText size={18} aria-hidden />}<span>{pdf ? t('Steps') : 'PDF'}</span>

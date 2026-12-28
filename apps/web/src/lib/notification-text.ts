@@ -1,5 +1,6 @@
 // 알림 한 줄의 문장. 서버는 영어 조각(verb · subject)과 값(meta)을 주고, 화면은 여기서 완성 문장 키로 옮긴다 — 언어마다 어순이 달라 조각을 이어 붙이지 않는다.
 // React · '@/' 경로를 쓰지 않는다: apps/api 테스트가 그대로 읽는다
+import { statusOf } from '@api/lib/user-feedback-config';
 import type { NotificationItem } from '@api/lib/queries/notifications';
 import { wantedName } from './wanted-name';
 
@@ -53,6 +54,7 @@ export function notificationText(n: NotificationItem, t: Tr): NotificationText {
   }
   const quoted = n.excerpt ? `“${n.excerpt}”` : null;
   if (n.kind === 'founding') return out(t(n.verb), [], n.excerpt ? `${t(n.excerpt)}${n.note ? ` “${n.note}”` : ''}` : null);
+  if (n.kind === 'feedback') return out(t(n.verb), [], m.feedbackStatus ? `${t(statusOf(m.feedbackStatus)[1])}${quoted ? ` · ${quoted}` : ''}` : quoted);
   if (n.kind === 'support') return out(t('Lefa replied to your request'), [], quoted);
   if (n.kind === 'moderation') {
     const subject = m.title === undefined ? '' : `${t.ctx(m.kind ?? '', 'moderation')} “${m.title}”`;

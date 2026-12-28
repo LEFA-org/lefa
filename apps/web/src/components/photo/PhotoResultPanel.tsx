@@ -1,5 +1,6 @@
 // Photo Mode S3 · 촬영 결과 화면 — 상단 막대 · 이미지 칸(확대) · 오른쪽 패널(휴대폰은 아래 고정 막대 + 더보기)
 // 상태 · 단추는 ShotPhase(photo-session)가 정한다. 작품에 쓰는 단추는 부모가 콜백을 줄 때만 그린다(가짜 완료 금지)
+import { FeedbackButton } from '@/components/feedback/Feedback';
 import { ArrowLeft, ArrowUpRight, Box, Camera, Check, CloudAlert, CloudCheck, CloudUpload, Download, Ellipsis, ImagePlus, LoaderCircle, RotateCcw, Star, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { Button } from '@/ui';
@@ -222,6 +223,7 @@ export function PhotoResultPanel(p: PhotoResultPanelProps) {
         </div>
         <h1 className="lf-phr-title">{t('Photo result')}</h1>
         <div className="lf-phr-top__r">
+          <FeedbackButton type="quality" />
           {phase.kind !== 'idle' && (
             <span className="lf-phr-chip" role="status" data-tone={chip.tone} data-testid="photo-result-state" data-phase={phase.kind}>{chip.icon}<span>{chip.label}</span></span>
           )}

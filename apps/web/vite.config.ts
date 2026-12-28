@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { reactRouter } from '@react-router/dev/vite';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
@@ -27,7 +28,10 @@ const cloudflareHeaders = (): Plugin => ({
     ].join('\n') });
   },
 });
+// 피드백에 함께 적는 서비스 버전 (빌드한 커밋). git이 없으면 'unknown'
+const version = (() => { try { return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'unknown'; } })();
 export default defineConfig(async () => ({
+  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || version) },
   plugins: [
     ...(cloudflareTarget ? [(await import('@cloudflare/vite-plugin')).cloudflare({ viteEnvironment: { name: 'ssr' } }), cloudflareHeaders()] : []),
     reactRouter(),

@@ -48,7 +48,7 @@ export async function exportFile(userId: string, id: string): Promise<{ key: str
 }
 
 /** 알림의 data를 그대로 담는 종류 (남의 글이 들지 않는 것) */
-const OWN_NOTICE_KINDS = ['moderation', 'support', 'founding', 'import_done', 'import_failed', 'quote_ready', 'quote_rejected'];
+const OWN_NOTICE_KINDS = ['moderation', 'support', 'founding', 'feedback', 'import_done', 'import_failed', 'quote_ready', 'quote_rejected'];
 const safe = (s: string) => s.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'file';
 const q = async (query: ReturnType<typeof sql>) => (await db.execute(query)) as unknown as Row[];
 
@@ -121,8 +121,16 @@ export async function buildExport(exportId: string): Promise<void> {
       from support_requests r where r.user_id = ${uid} order by r.created_at`);
     const reports = await q(sql`select target_kind, target_id, reason, note, status, created_at, resolved_at from reports where reporter_id = ${uid} order by created_at`);
     const appeals = await q(sql`select target_kind, target_id, decision_at, body, status, created_at, decided_at from appeals where user_id = ${uid} order by created_at`);
-    const feedback = (await q(sql`select kind, message, project_id, screenshot_media_id, may_email, status, created_at, read_at from creator_feedback where user_id = ${uid} order by created_at`))
-      .map(({ screenshot_media_id, ...f }) => ({ ...f, screenshot: screenshot_media_id ? pathOf.get(String(screenshot_media_id)) ?? null : null }));
+    // 피드백: 내가 쓴 것과 Lefa의 답 · 상태 기록 (운영자의 내부 메모 · 중요도는 뺀다). 첨부한 파일은 feedback/에
+    const feedback = await q(sql`select f.id, f.type, f.category, f.title, f.description, f.status, f.context, f.created_at,
+      coalesce((select jsonb_agg(r.url) from feedback_references r where r.feedback_id = f.id), '[]') as links,
+      coalesce((select jsonb_agg(jsonb_build_object('from', case when c.staff then 'lefa' else 'you' end, 'body', c.content, 'kind', c.kind, 'created_at', c.created_at) order by c.created_at) from feedback_comments c where c.feedback_id = f.id and not c.is_internal), '[]') as comments,
+      coalesce((select jsonb_agg(jsonb_build_object('from', h.previous_status, 'to', h.new_status, 'reason', h.reason, 'at', h.created_at) order by h.created_at) from feedback_status_history h where h.feedback_id = f.id), '[]') as history
+      from feedbacks f where f.user_id = ${uid} order by f.created_at`);
+    for (const f of feedback) {
+      const attached = await q(sql`select a.id, a.file_path from feedback_attachments a left join feedback_comments c on c.id = a.comment_id where a.feedback_id = ${String(f.id)} and a.uploader_id = ${uid} and coalesce(c.is_internal, false) = false order by a.created_at`);
+      f.attachments = attached.map((a) => { const path = `feedback/${String(a.id)}.${String(a.file_path).split('.').pop()}`; files.push({ path, key: String(a.file_path) }); return path; });
+    }
     // reason(반려 · 중복 사유 코드)은 내부 기록이라 뺀다 — 신청한 사람에게 보낸 말은 message_to_applicant
     const foundingApplications = await q(sql`select number, round, status, builds, links, work_ids, message, own_builds, email_news, message_to_applicant, apply_again_after, created_at, updated_at, decided_at from creator_applications where user_id = ${uid} order by created_at`);
     // 알림: data는 Lefa가 나에게 한 말 · 내 것에 대한 종류만 그대로. 댓글 · 설명서 신고 등은 남의 글이 담겨 있어 뺀다
@@ -177,7 +185,7 @@ export async function buildExport(exportId: string): Promise<void> {
       const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
       const readme = new ZipPassThrough('README.txt'); zip.add(readme);
       readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, collections, parts lists (and each work’s price settings: new, or new and used (any), overall and per line, and the price basis; each parts list also keeps the quantity it needed before your own parts, the new or used choice and the BrickLink part and colour picked in Studio), orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab saved kits.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
-        'supportRequests lists what you sent to Lefa support and the replies; reports, appeals, feedback and foundingApplications are the reports you filed, your appeals, the feedback you sent and your Founding Creators applications. notifications lists your notifications; what other people wrote is left out, and so are their names.\n' +
+        'supportRequests lists what you sent to Lefa support and the replies; reports, appeals, feedback and foundingApplications are the reports you filed, your appeals, the feedback you sent (with its replies and status; files you attached are in feedback/) and your Founding Creators applications. notifications lists your notifications; what other people wrote is left out, and so are their names.\n' +
         'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
         'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
         'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n' +
