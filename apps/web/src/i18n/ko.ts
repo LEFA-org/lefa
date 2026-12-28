@@ -243,3 +243,4 @@ import { rdPublic } from './ko/rd-public'; Object.assign(ko, rdPublic); // 재�
 import { rdEditor } from './ko/rd-editor'; Object.assign(ko, rdEditor); // 재디자인 편집기 · Photo Mode
 import { rdPages } from './ko/rd-pages'; Object.assign(ko, rdPages); // 재디자인 pages (미디어 랩 홈 · 결과물 · 편집 작업 상세 · 피드백 필터)
 import { rdStudio } from './ko/rd-studio'; Object.assign(ko, rdStudio); // Studio 재디자인
+import { legalLinks } from './ko/legal-links'; Object.assign(ko, legalLinks); // 1100px 아래의 약관 링크 묶음

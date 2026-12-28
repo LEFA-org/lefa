@@ -10,7 +10,8 @@ import { hasPassword } from '@api/lib/google';
 import { dismiss, HINTS, restore, type Hint } from '@api/lib/hints';
 import { saveImage } from '@api/lib/media';
 import { EVENTS, PINS_PUBLISHED_ONLY } from '@api/lib/notify-prefs';
-import { REPORT_REASONS, type ReportKind } from '@api/lib/reports';
+import { REPORT_REASONS, reasonLabel, type ReportKind } from '@api/lib/reports';
+import { notifyOperator } from '@api/lib/operator-mail';
 import { cleanInterests } from '@api/lib/categories';
 import { cleanCountry } from '@api/lib/countries';
 import { checkProfileLinks } from '@api/lib/link-policy';
@@ -245,7 +246,10 @@ export async function reportContent(kind: ReportKind, targetId: string, reason: 
   if (!t) return { error: 'This item is no longer available.' };
   const [open] = await db.select({ id: reports.id }).from(reports).where(and(eq(reports.reporterId, v.id), eq(reports.targetKind, kind), eq(reports.targetId, targetId), eq(reports.status, 'open')));
   if (open) await db.update(reports).set({ reason, note: note.trim().slice(0, 1000) }).where(eq(reports.id, open.id));
-  else await db.insert(reports).values({ reporterId: v.id, targetKind: kind, targetId, reason, note: note.trim().slice(0, 1000) });
+  else {
+    await db.insert(reports).values({ reporterId: v.id, targetKind: kind, targetId, reason, note: note.trim().slice(0, 1000) });
+    notifyOperator(v.id, { type: 'report', target: kind, reason: reasonLabel(reason) }); // 같은 것을 다시 신고한 것은 알리지 않는다
+  }
   revalidatePath('/settings/blocked');
   return { ok: true, message: 'Thanks — we’ll review it.' };
 }

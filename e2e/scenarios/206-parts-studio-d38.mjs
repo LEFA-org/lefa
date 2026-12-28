@@ -103,6 +103,18 @@ export default {
     expect(gap >= 24, `the gap between Subtotal and Status is ${Math.round(gap)}px`);
     await shot(p, 'table');
 
+    // 4b. 데스크톱 폭마다 부품 칸이 읽힌다 — 오른쪽 320px 칸은 1400px 아래에서 표 아래로 간다 (1280px에서 이름이 한 글자씩 서던 문제)
+    const size = p.viewportSize();
+    for (const width of [1100, 1280, 1366, 1399, 1400, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      const m = await panel.evaluate((el) => ({ part: el.querySelector('.lf-tb tbody tr td').getBoundingClientRect().width, table: el.querySelector('.lf-tb').getBoundingClientRect().right, rail: el.querySelector('.lf-pc__rail').getBoundingClientRect(), over: document.documentElement.scrollWidth - innerWidth }));
+      expect(m.part >= 140, `at ${width}px the Part column is ${Math.round(m.part)}px`);
+      expect(m.over <= 1, `at ${width}px the Parts tab is ${m.over}px wider than the screen`);
+      expect((m.rail.left >= m.table) === (width >= 1400), `at ${width}px the side column is ${m.rail.left >= m.table ? 'beside' : 'below'} the table`);
+      await shot(p, `w${width}`);
+    }
+    await p.setViewportSize(size);
+
     // 5. 줄 펼침: 원본 번호 · BrickLink에서 맞춘 부품 · 이 줄만 비교
     const row = table.locator('tbody tr:not(.lf-pp__open)').first();
     await row.getByRole('button', { name: /^Show details for / }).click();

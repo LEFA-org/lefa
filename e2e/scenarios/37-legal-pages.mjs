@@ -3,9 +3,9 @@ import { AxeBuilder } from '@axe-core/playwright';
 // 법적 안내 초안 (13-05 · 14-01 · 14-04): 개인정보 · 약관 · 저작권 페이지가 열리고, 정한 것과 정하지 않은 것을 나누어 말하고, 푸터에서 갈 수 있고, 폰 너비에서 옆으로 넘치지 않는다.
 // 오픈소스 고지(/licenses)도 같이: 글꼴 일곱 개의 저작권 표시 · OFL 1.1 전문이 한 번 실리고, 푸터에서 가고, axe(라이트 · 다크) · 폰 390px에서 옆으로 넘치지 않는다
 export default {
-  name: 'privacy, terms, copyright and open-source notice pages open, say what is still undecided, and fit a phone',
+  name: 'privacy, terms, copyright and open-source notice pages open, say what is still undecided, fit a phone and are reachable there',
   tags: ['legal'],
-  async run({ p, base, expect }) {
+  async run({ p, b, base, expect }) {
     await p.goto(`${base}/explore`);
     const foot = p.locator('p.lf-caption').filter({ has: p.getByRole('link', { name: 'Privacy', exact: true }) });
     expect(await foot.getByRole('link', { name: 'Copyright', exact: true }).count() === 1, 'the footer has no Copyright link');
@@ -59,6 +59,35 @@ export default {
       await p.goto(`${base}${path}`);
       expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${path} scrolls sideways on a phone`);
     }
+    // 폰에서 가는 길: 옆 칸이 숨어도 둘러보기(피드 · 갤러리) 아래에 세 링크가 있고 44px. 로그인하지 않은 사람에게도
+    const guest = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const g = await guest.newPage();
+    const reach = async (page, path) => {
+      await page.goto(`${base}${path}`);
+      const legal = page.getByRole('navigation', { name: 'Legal' });
+      for (const [label, to] of [['Terms', '/terms'], ['Privacy', '/privacy'], ['Copyright', '/copyright']]) {
+        const a = legal.getByRole('link', { name: label, exact: true });
+        expect(await a.isVisible(), `${path} on a phone has no ${label} link`);
+        const box = await a.boundingBox();
+        expect(box.height >= 43.5 && box.width >= 43.5, `${path}: the ${label} link is ${Math.round(box.width)}×${Math.round(box.height)}`);
+        expect(await a.getAttribute('href') === to, `${path}: ${label} goes to ${await a.getAttribute('href')}`);
+      }
+    };
+    await reach(g, '/explore');
+    await reach(g, '/explore?view=gallery');
+    await g.getByRole('navigation', { name: 'Legal' }).getByRole('link', { name: 'Privacy' }).click();
+    await g.waitForURL(/\/privacy$/, { timeout: 8000 });
+    // 로그인 화면의 Google 버튼 아래에도 가입 화면과 같은 동의 안내
+    for (const path of ['/login', '/signup']) {
+      await g.goto(`${base}${path}`);
+      const note = g.locator('p.lf-caption', { hasText: 'By continuing with Google' });
+      expect(await note.count() === 1, `${path} has no consent note under the Google button`);
+      expect(await note.getByRole('link', { name: 'Terms' }).getAttribute('href') === '/terms' && await note.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href') === '/privacy', `${path}: the consent note links are wrong`);
+    }
+    await guest.close();
+    // 로그인한 사람: 설정 아래에도
+    await reach(p, '/explore');
+    await reach(p, '/settings/account');
     await p.setViewportSize({ width: 1280, height: 800 });
   },
 };

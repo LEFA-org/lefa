@@ -6,6 +6,7 @@ import { CreatorAvatar } from '@/components/CreatorChip';
 import { ExploreBar } from '@/components/ExploreBar';
 import { ExploreFirstVisit } from '@/components/ExploreFirstVisit';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
+import { LegalLinks } from '@/components/LegalLinks';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { PostCard } from '@/components/PostCard';
@@ -54,6 +55,7 @@ export default function ExplorePage() {
           <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No works match these filters')} description={t('Remove a filter, or search with a different word.')}
             actions={<LinkButton href="/explore?view=gallery" variant="primary">{t('Clear filters')}</LinkButton>} />
         )}
+        <LegalLinks />
       </main>
     );
   }
@@ -112,6 +114,7 @@ export default function ExplorePage() {
           <p className="lf-caption"><Link href="/about">{t('About')}</Link> · <Link href="/help">{t('Help')}</Link> · <Link href="/terms">{t('Terms')}</Link> · <Link href="/privacy">{t('Privacy')}</Link> · <Link href="/copyright">{t('Copyright')}</Link> · <Link href="/licenses">{t('Open-source notices')}</Link></p>
         </aside>
       </div>
+      <LegalLinks />
     </main>
   );
 }
