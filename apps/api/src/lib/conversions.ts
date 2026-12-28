@@ -6,7 +6,7 @@ import { jobs, revisions } from '@lefa/db';
 import { enqueue } from '@lefa/pipeline/enqueue';
 import { CANCELLED_STEP } from '@lefa/pipeline/revisions';
 import { db } from './db';
-import { MAX_PENDING_CONVERSIONS } from './limits';
+import { uploadBlocked } from './revision-upload';
 import { exists } from './storage';
 
 type Rev = typeof revisions.$inferSelect;
@@ -59,8 +59,8 @@ export async function retryConversion(ownerId: string, projectId: string, number
   if (rv.status === 'ready') return { ok: false, status: 409, error: `Version ${number} is already converted.`, code: 'already_converted', revision: rv };
   if (await running(rv.id)) return { ok: false, status: 409, error: `Version ${number} is still stopping. Try again in a moment.`, code: 'still_stopping', revision: rv };
   if ((await exists(rv.sourceFileKey)) === null) return { ok: false, status: 409, error: `The uploaded file for version ${number} is missing, so it can’t be converted again. Upload it again instead.`, code: 'source_missing', revision: rv };
-  const [pending] = await db.execute(sql`select count(*)::int as n from revisions r join projects p on p.id = r.project_id where p.owner_id = ${ownerId} and r.status in ('uploaded', 'converting')`) as unknown as { n: number }[];
-  if ((pending?.n ?? 0) >= MAX_PENDING_CONVERSIONS) return { ok: false, status: 429, error: `You have ${MAX_PENDING_CONVERSIONS} versions still converting — wait for them to finish first.` };
+  const blocked = await uploadBlocked(ownerId); // 올리기와 같은 한도 (웹의 다시 하기와 같다)
+  if (blocked) return { ok: false, status: 429, error: blocked };
   // 처음 작업의 뜻: 없으면(오래돼 지워졌으면) Sync — 남에게 보이는 것을 바꾸지 않는다
   const [last] = await db.select({ payload: jobs.payload }).from(jobs).where(and(eq(jobs.kind, 'convert_revision'), sql`${jobs.payload}->>'revisionId' = ${rv.id}`)).orderBy(desc(jobs.createdAt)).limit(1);
   const makeCurrent = last?.payload.makeCurrent === true;

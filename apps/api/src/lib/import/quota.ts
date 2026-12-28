@@ -40,6 +40,19 @@ export async function withArchiveRoom<T>(userId: string, addBytes: number, opts:
   });
 }
 
+/**
+ * 가져오기의 압축 목록에 하나를 더한다 — 한 문장으로 (동시에 두 개가 와도 서로를 지우지 않게, 같은 파일은 한 번).
+ * 새 파일이 들어온 작업은 정리 전 상태로 되돌린다: tempCleared · completed_at을 지우고(한도에 잡히고, 지난 끝낸 날짜로 바로 지워지지 않게),
+ * 이미 정리한 작업이면 지워진 파일 이름은 버린다. 지금 파일을 받을 수 없는 작업이면 false
+ */
+export async function addArchive(x: Pick<Tx, 'execute'>, userId: string, importId: string, key: string): Promise<boolean> {
+  const rows = await x.execute(sql`update import_jobs set stats = jsonb_set(coalesce(stats, '{}'::jsonb) - 'tempCleared', '{archives}',
+      case when stats->>'tempCleared' = 'true' then '[]'::jsonb else coalesce(stats->'archives', '[]'::jsonb) - ${key}::text end || to_jsonb(${key}::text)),
+      completed_at = null, updated_at = now()
+    where id = ${importId} and user_id = ${userId} and status in ('created', 'ready', 'failed') returning id`) as unknown as { id: string }[];
+  return rows.length > 0;
+}
+
 /** 로컬 디스크에 저장할 때만 본다: addBytes를 받고 나면 남겨 둘 여유가 모자라는지. 다른 저장 방식 · 알 수 없는 환경에서는 false */
 export async function diskShort(addBytes: number): Promise<boolean> {
   const store = await getStorage();

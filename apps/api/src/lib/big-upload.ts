@@ -6,11 +6,11 @@
 // 키 배치: uploads/<사용자>/<id>/state.json · uploads/<사용자>/<id>/file. 사용자 id가 경로에 있어 남의 업로드는 찾을 수도 없다.
 // 가져오기 압축(purpose=import-archive)은 파일이 곧장 imports/<작업>/archive-N.zip 자리로 간다 (복사가 없다 — 4GB를 옮기지 않는다)
 import { randomBytes } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { importJobs } from '@lefa/db';
 import { isNotFound, type MultipartPart } from '@lefa/pipeline/storage';
 import { db } from './db';
-import { ARCHIVE_QUOTA_FULL, diskShort, STORAGE_LOW, withArchiveRoom } from './import/quota';
+import { addArchive, ARCHIVE_QUOTA_FULL, diskShort, STORAGE_LOW, withArchiveRoom } from './import/quota';
 import { BIG_UPLOAD, MAGIC_BYTES, UPLOAD_CLASSES, magicOk, partCount, partLength, uploadClassOf, type UploadClass } from './big-upload-config';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { getStorage, put, read, readJson, removeObject, remove, stream, head, list } from './storage';
@@ -112,10 +112,7 @@ export async function finishUpload(userId: string, id: string, parts: unknown): 
   const first = await store.get(s.key, { start: 0, end: MAGIC_BYTES - 1 }).catch(() => new Uint8Array(0));
   if (!magicOk(s.name, first)) { await abandon(); return fail(400, 'bad_content', `${s.name} doesn’t look like the kind of file its name says.`); }
   if (s.purpose === 'import-archive') {
-    // 가져오기의 압축 목록에 올린다 (한 문장으로, 동시에 두 개가 와도 서로를 지우지 않게)
-    const rows = await db.execute(sql`update import_jobs set stats = jsonb_set(coalesce(stats, '{}'::jsonb), '{archives}', case when coalesce(stats->'archives', '[]'::jsonb) ? ${s.key}::text then stats->'archives' else coalesce(stats->'archives', '[]'::jsonb) || to_jsonb(${s.key}::text) end), updated_at = now()
-      where id = ${s.importId} and user_id = ${userId} and status in ('created', 'ready', 'failed') returning id`) as unknown as { id: string }[];
-    if (!rows.length) { await abandon(); return fail(409, 'busy', 'This import is still being read, so it can’t take another file now. Wait until it finishes, or cancel it first.'); }
+    if (!(await addArchive(db, userId, s.importId!, s.key))) { await abandon(); return fail(409, 'busy', 'This import is still being read, so it can’t take another file now. Wait until it finishes, or cancel it first.'); }
     await remove(dirOf(userId, id)).catch(() => {}); // 파일은 이미 제자리 — 상태만 치운다
     return { ok: true, id, name: s.name, type: s.type, size: s.size };
   }

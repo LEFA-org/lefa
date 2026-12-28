@@ -1,12 +1,12 @@
 // 가져오기 압축(Instagram "내 정보 다운로드")을 한 요청으로 받는다 — 본문을 그대로 저장소에 흘려 쓴다 (메모리에 올리지 않는다).
 // 웹은 작은 압축(ARCHIVE_LIMITS.inlineBytes까지)만 이 길을 쓰고, 큰 것은 조각 업로드(routes/uploads)로 올린다
 import { randomBytes } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { importJobs } from '@lefa/db';
 import { ARCHIVE_LIMITS } from '@api/lib/abuse-limits-config';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
-import { ARCHIVE_QUOTA_FULL, diskShort, STORAGE_LOW, withArchiveRoom } from '@api/lib/import/quota';
+import { addArchive, ARCHIVE_QUOTA_FULL, diskShort, STORAGE_LOW, withArchiveRoom } from '@api/lib/import/quota';
 import { rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { put, removeObject } from '@api/lib/storage';
 
@@ -39,12 +39,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } catch {
     return size > max ? no(TOO_BIG, 413) : no('The upload stopped before it finished — the connection may have dropped. Try again; large files need a steady connection.', 400);
   }
-  const added = await withArchiveRoom(v.id, size, { importId: id, excludeKey: key }, async (tx) => {
-    // 압축 목록에 한 문장으로 더한다 (동시에 두 개가 와도 서로를 지우지 않게)
-    const rows = await tx.execute(sql`update import_jobs set stats = jsonb_set(coalesce(stats, '{}'::jsonb), '{archives}', coalesce(stats->'archives', '[]'::jsonb) || to_jsonb(${key}::text)), updated_at = now()
-      where id = ${id} and user_id = ${v.id} and status in ('created', 'ready', 'failed') returning id`) as unknown as { id: string }[];
-    return rows.length ? 'ok' as const : 'busy' as const;
-  });
+  const added = await withArchiveRoom(v.id, size, { importId: id, excludeKey: key }, async (tx) => (await addArchive(tx, v.id, id, key)) ? 'ok' as const : 'busy' as const);
   if (added !== 'ok') { await removeObject(key).catch(() => {}); return added ? no(BUSY, 409) : no(ARCHIVE_QUOTA_FULL, 429); }
   return Response.json({ ok: true, bytes: size });
 }

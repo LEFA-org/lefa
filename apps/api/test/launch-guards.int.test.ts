@@ -284,6 +284,40 @@ describe.skipIf(!url)('launch guards', () => {
       expect(r.filter((x) => x.status === 200)).toHaveLength(2);
     });
 
+    it('정리된 failed 작업에 다시 올려도 한도에 잡히고, 바로 지워지지 않는다', async () => {
+      const me = await person('zip-cleared');
+      const { archiveUsage } = await import('../src/lib/import/quota');
+      const { sweepImports } = await import('../src/lib/import/run');
+      const long = new Date(Date.now() - 40 * 86_400_000);
+      /** 보존 기간이 지나 임시 파일을 지운 실패한 작업 (지운 파일 이름은 남아 있다) */
+      const cleared = async () => {
+        const j = await importJob(me.id);
+        await db.update(t.importJobs).set({ status: 'failed', completedAt: long, updatedAt: long, stats: { tempCleared: true, archives: [`imports/${j.id}/gone.zip`] } }).where(o.eq(t.importJobs.id, j.id));
+        return j;
+      };
+      const sendBig = async (importId: string, bytes: Uint8Array) => {
+        const s = await web('/api/uploads', me, { method: 'POST', body: JSON.stringify({ name: 'ig.zip', size: bytes.length, purpose: 'import-archive', importId }), headers: { ...RPC, 'content-type': 'application/json' } });
+        const { id } = await s.json() as { id: string };
+        const p = await web(`/api/uploads/${id}/parts/1`, me, { method: 'PUT', body: bytes as BodyInit, headers: { ...RPC, 'content-length': String(bytes.length) } });
+        const { etag } = await p.json() as { etag: string };
+        return web(`/api/uploads/${id}/complete`, me, { method: 'POST', body: JSON.stringify({ parts: [{ partNumber: 1, etag }] }), headers: { ...RPC, 'content-type': 'application/json' } });
+      };
+      const a = await cleared(); const b = await cleared();
+      expect((await send(me, a.id, zip(1000))).status).toBe(200);
+      expect((await sendBig(b.id, zip(2000))).status).toBe(200);
+      expect(await archiveUsage(me.id)).toEqual({ count: 2, bytes: 3000 });
+      await sweepImports();
+      for (const [j, size] of [[a, 1000], [b, 2000]] as const) {
+        const [row] = await db.select().from(t.importJobs).where(o.eq(t.importJobs.id, j.id));
+        expect(row!.completedAt).toBeNull();
+        expect(row!.stats.tempCleared).toBeUndefined();
+        expect(row!.stats.archives).toHaveLength(1); // 지워진 파일 이름은 남기지 않는다
+        expect(await storage.exists(row!.stats.archives![0]!)).toBe(size);
+      }
+      cfg.ARCHIVE_LIMITS.countPerUser = 2;
+      expect((await send(me, a.id, zip())).status).toBe(429);
+    });
+
     it('checks free space only when files go to the local disk', async () => {
       const me = await person('zip-disk'); const j = await importJob(me.id);
       cfg.ARCHIVE_LIMITS.minFreeDiskBytes = Number.MAX_SAFE_INTEGER;
