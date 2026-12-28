@@ -366,7 +366,7 @@ export type FoundingNotice = { action: 'received' | 'approved' | 'rejected' | 'd
 // 설명서 신고 · 완성 기록 알림이 담는 것 (guide)
 export type GuideNotice = { reportId?: string; buildId?: string; reportKind?: string; step?: number | null; pdfPage?: number | null; revision?: number | null; status?: string; note?: string };
 // ── 알림
-export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation', 'support', 'instructions_report', 'instructions_report_update', 'build_record', 'founding']); // guide: 설명서 신고 · 완성 기록 · S2: Founding 신청 결과 · 혜택
+export const notificationKind = pgEnum('notification_kind', ['like', 'comment', 'annotation', 'reply', 'resolved', 'follow', 'project_update', 'quote_ready', 'quote_rejected', 'import_done', 'import_failed', 'comment_like', 'moderation', 'support', 'instructions_report', 'instructions_report_update', 'build_record', 'founding', 'feedback']); // guide: 설명서 신고 · 완성 기록 · S2: Founding 신청 결과 · 혜택
 export const notifications = pgTable('notifications', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -376,7 +376,7 @@ export const notifications = pgTable('notifications', {
   targetId: uuid('target_id'),
   // 클릭 → 대상 열기 → 지정 버전 로드 → 핀 선택에 필요한 것
   // 견적 알림(quote_ready · quote_rejected)은 대상 대신 quoteId · listId · 금액을 담는다
-  data: jsonb('data').$type<{ supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user' | 'build' | 'link'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice; founding?: FoundingNotice }>().notNull().default({}),
+  data: jsonb('data').$type<{ feedbackId?: string; feedbackStatus?: string; supportId?: string; moderation?: { action: 'hidden' | 'restored' | 'suspended' | 'unsuspended' | 'appeal_rejected'; kind: 'post' | 'project' | 'comment' | 'user' | 'build' | 'link'; title: string; reason?: string; message?: string; until?: string }; commentId?: string; pin?: number; revisionId?: string; excerpt?: string; quoteId?: string; listId?: string; listName?: string; totalKrw?: number; options?: number; jobId?: string; jobTitle?: string; projects?: number; posts?: number; failed?: number; publicPosts?: number; guide?: GuideNotice; founding?: FoundingNotice }>().notNull().default({}),
   readAt: timestamp('read_at', { withTimezone: true }),
   // 메일로 보냈으면 그 시각 (메일 알림을 켠 사람만)
   emailedAt: timestamp('emailed_at', { withTimezone: true }),
@@ -1336,6 +1336,68 @@ export const creatorFeedback = pgTable('creator_feedback', {
   index('creator_feedback_user_idx').on(t.userId, t.createdAt),
   index('creator_feedback_status_idx').on(t.status, t.createdAt),
 ]);
+
+// ── 피드백 (CBT와 정식 출시 뒤 모두): 사용자가 보낸 것, 운영자의 답변 · 상태. 사용자는 자기 것만 본다. 규칙은 apps/api/src/lib/user-feedback.ts
+// 값 목록은 user-feedback-config(웹 · API 공용) — DB는 text + check
+export const feedbacks = pgTable('feedbacks', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: text('type').notNull(),
+  category: text('category').notNull(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  status: text('status').notNull().default('received'),
+  priority: text('priority').notNull().default('normal'),
+  context: jsonb('context').$type<Record<string, unknown>>().notNull().default({}),
+  // 같은 작성 내용을 다시 보내도 한 건 (실패 뒤 재시도 · 두 번 누르기)
+  clientKey: uuid('client_key'),
+  // 마지막으로 말한 쪽 — 운영 목록의 '새 답' 표시
+  lastActor: text('last_actor').$type<'user' | 'staff'>().notNull().default('user'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('feedbacks_type_check', sql`${t.type} in ('bug', 'usability', 'feature', 'media', 'quality', 'other')`),
+  check('feedbacks_status_check', sql`${t.status} in ('received', 'reviewing', 'in_progress', 'done', 'deferred', 'declined')`),
+  check('feedbacks_priority_check', sql`${t.priority} in ('low', 'normal', 'high', 'urgent')`),
+  uniqueIndex('feedbacks_client_key_idx').on(t.userId, t.clientKey),
+  index('feedbacks_user_idx').on(t.userId, t.createdAt),
+  index('feedbacks_status_idx').on(t.status, t.updatedAt),
+]);
+export const feedbackComments = pgTable('feedback_comments', {
+  id: id(),
+  feedbackId: uuid('feedback_id').notNull().references(() => feedbacks.id, { onDelete: 'cascade' }),
+  authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+  content: text('content').notNull(),
+  kind: text('kind').notNull().default('comment'),
+  staff: boolean('staff').notNull().default(false),
+  isInternal: boolean('is_internal').notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [index('feedback_comments_idx').on(t.feedbackId, t.createdAt)]);
+export const feedbackAttachments = pgTable('feedback_attachments', {
+  id: id(),
+  feedbackId: uuid('feedback_id').notNull().references(() => feedbacks.id, { onDelete: 'cascade' }),
+  commentId: uuid('comment_id').references(() => feedbackComments.id, { onDelete: 'cascade' }),
+  uploaderId: uuid('uploader_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  filePath: text('file_path').notNull(),
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  fileSize: integer('file_size').notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('feedback_attachments_idx').on(t.feedbackId)]);
+export const feedbackReferences = pgTable('feedback_references', {
+  id: id(),
+  feedbackId: uuid('feedback_id').notNull().references(() => feedbacks.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+}, (t) => [index('feedback_references_idx').on(t.feedbackId)]);
+export const feedbackStatusHistory = pgTable('feedback_status_history', {
+  id: id(),
+  feedbackId: uuid('feedback_id').notNull().references(() => feedbacks.id, { onDelete: 'cascade' }),
+  previousStatus: text('previous_status').notNull(),
+  newStatus: text('new_status').notNull(),
+  changedBy: uuid('changed_by').references(() => users.id, { onDelete: 'set null' }),
+  reason: text('reason').notNull().default(''),
+  createdAt: createdAt(),
+}, (t) => [index('feedback_status_history_idx').on(t.feedbackId, t.createdAt)]);
 
 // ── Media Lab 작업 (S2 · MED-01 ~ 07): 브라우저가 이미지 · 회전 영상을 만들기 전에 서버에 자리를 잡고(한도 확인) 끝나면 알린다.
 // 파일은 서버에 두지 않는다(만든 기기의 브라우저에만) — 이 표는 목록 · 이번 달 사용량 · 상태만. 한도 규칙은 apps/api/src/lib/media-jobs.ts

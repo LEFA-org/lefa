@@ -23,6 +23,7 @@ import './styles/media-w2a.css'; // Ops › Funnel · Media Lab (W2-1)
 import './styles/touch.css'; // 휴대폰에서 누르는 곳 44px (맨 끝: 앞 파일의 크기보다 이긴다)
 import './styles/studio-overflow.css'; // Studio 글 넘침 정리 (touch.css 뒤: 같은 무게일 때 이긴다)
 import { Providers } from '@/components/Providers';
+import { FeedbackProvider } from '@/components/feedback/Feedback';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';
 import { title } from '@/lib/meta';
@@ -78,7 +79,7 @@ function NavBridge() {
 
 export default function App() {
   useTruncationTitles(); // 말줄임으로 잘린 글은 가리키면 전체가 title로 보인다
-  return <><NavBridge /><Outlet /></>;
+  return <FeedbackProvider><NavBridge /><Outlet /></FeedbackProvider>;
 }
 
 export { ErrorPage as ErrorBoundary } from '@/components/ErrorPage';

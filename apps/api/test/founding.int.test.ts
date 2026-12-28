@@ -1,14 +1,13 @@
-// S2 · Founding Creators · 혜택(entitlements) · 창작자 피드백 통합 테스트 (lefa_test DB, 웹 경로)
-// 신청 상태 전이 · 중복 방지 · 혜택 계산(끝남 · 거둠 · 대신함) · 권한(Ops는 운영자만, 신청한 사람은 자기 것만) · 피드백 한도 · 감사 로그
+// S2 · Founding Creators · 혜택(entitlements) 통합 테스트 (피드백은 user-feedback.int.test.ts) (lefa_test DB, 웹 경로)
+// 신청 상태 전이 · 중복 방지 · 혜택 계산(끝남 · 거둠 · 대신함) · 권한(Ops는 운영자만, 신청한 사람은 자기 것만) · 감사 로그
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const url = process.env.DATABASE_URL_TEST;
-describe.skipIf(!url)('founding creators, entitlements and feedback', () => {
+describe.skipIf(!url)('founding creators and entitlements', () => {
   let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
   let wire: typeof import('../src/wire'); let ent: typeof import('../src/lib/entitlements'); let cfg: typeof import('../src/lib/founding-config');
   type Who = { id: string; cookie: string; handle: string };
@@ -19,12 +18,6 @@ describe.skipIf(!url)('founding creators, entitlements and feedback', () => {
     wire.decode<{ data?: any; notFound?: boolean; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ ...sp, __p: JSON.stringify(params), __path: path })}`, as)).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
   const rpc = async (mod: string, fn: string, args: unknown[], as: Who | null) =>
     wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
-  const sendForm = async (fields: Record<string, string | File>, as: Who) => {
-    const f = new FormData();
-    for (const [k, v] of Object.entries(fields)) f.append(`__0:${k}`, v);
-    f.set('__args', wire.encode([{ __form: 0 }]));
-    return wire.decode<{ data?: any; notFound?: boolean }>(await (await web('/api/rpc/creator-feedback/sendFeedback', as, { method: 'POST', body: f, headers: { 'x-lefa-rpc': '1' } })).text()); // eslint-disable-line @typescript-eslint/no-explicit-any
-  };
   const work = async (owner: Who, title: string, published = true) => (await db.insert(t.projects).values({ ownerId: owner.id, title: `${title} ${stamp}`, slug: `${title.toLowerCase()}-${stamp}-${Math.random().toString(36).slice(2, 6)}`, status: published ? 'published' : 'draft', publishedAt: published ? new Date() : null, permissions: t.DEFAULT_PERMISSIONS }).returning())[0]!.id;
   const audits = (action: string, targetId: string) => db.select().from(t.auditLog).where(o.and(o.eq(t.auditLog.action, action), o.eq(t.auditLog.targetId, targetId)));
   const notes = (u: Who) => db.select().from(t.notifications).where(o.and(o.eq(t.notifications.userId, u.id), o.eq(t.notifications.kind, 'founding'))).orderBy(o.desc(t.notifications.createdAt));
@@ -276,50 +269,4 @@ describe.skipIf(!url)('founding creators, entitlements and feedback', () => {
     });
   });
 
-  describe('creator feedback', () => {
-    it('checks kind, length, the work and the screenshot; the screenshot is private to the sender and staff', async () => {
-      const u = who.dee;
-      expect((await sendForm({ kind: 'rant', message: 'Something long enough' }, u)).data).toMatchObject({ code: 'kind' });
-      expect((await sendForm({ kind: 'idea', message: 'Nice' }, u)).data).toMatchObject({ code: 'too_short', error: 'Write at least 10 characters.' });
-      expect((await sendForm({ kind: 'idea', message: 'x'.repeat(2001) }, u)).data).toMatchObject({ code: 'too_long' });
-      const theirs = await work(who.ana, 'NotDees');
-      expect((await sendForm({ kind: 'idea', message: 'About someone else’s work', projectId: theirs }, u)).data).toMatchObject({ code: 'work' });
-      const big = new File([Buffer.alloc(cfg.FEEDBACK.screenshotMaxBytes + 1)], 'IMG_2231.PNG', { type: 'image/png' });
-      expect((await sendForm({ kind: 'broken', message: 'The video stops at 80%', screenshot: big }, u)).data).toMatchObject({ code: 'screenshot', error: expect.stringMatching(/Over 10 MB/) });
-      expect((await sendForm({ kind: 'broken', message: 'The video stops at 80%', screenshot: new File(['not an image'], 'x.png', { type: 'image/png' }) }, u)).data).toMatchObject({ code: 'screenshot' });
-      const mine = await work(u, 'Turntable');
-      const r = (await sendForm({ kind: 'idea', message: 'Could the turntable stop for a second at the front?', projectId: mine, mayEmail: 'true', screenshot: new File([PNG], 'first-frame.png', { type: 'image/png' }) }, u)).data;
-      expect(r).toMatchObject({ ok: true });
-      const [f] = await db.select().from(t.creatorFeedback).where(o.eq(t.creatorFeedback.id, r.id));
-      expect(f).toMatchObject({ kind: 'idea', projectId: mine, mayEmail: true, status: 'sent' });
-      const [m] = await db.select().from(t.media).where(o.eq(t.media.id, f!.screenshotMediaId!));
-      expect((await web(`/files/${m!.storageKey}`, u)).status).toBe(200);
-      expect((await web(`/files/${m!.storageKey}`, who.ben)).status).toBe(404);
-      expect((await web(`/files/${m!.storageKey}`, null)).status).toBe(404);
-      expect((await web(`/files/${m!.storageKey}`, who.staff)).status).toBe(200);
-      const help = (await load('settings', '/settings/help', { section: 'help' }, u, { tab: 'feedback' })).data;
-      expect(help.feedback.list[0]).toMatchObject({ id: r.id, status: 'sent' });
-      expect(help.feedback.works.map((w: { id: string }) => w.id)).toContain(mine);
-    });
-
-    it('has a daily limit; staff see it in Ops and mark it read — the sender sees Read, and it is logged', async () => {
-      const u = who.ben;
-      const sent: string[] = [];
-      for (let i = 0; i < cfg.FEEDBACK.perDay; i++) sent.push((await sendForm({ kind: 'other', message: `Feedback number ${i} for Lefa` }, u)).data.id);
-      expect(sent.every(Boolean)).toBe(true);
-      expect((await sendForm({ kind: 'other', message: 'One more than allowed today' }, u)).data).toMatchObject({ code: 'daily_limit' });
-      expect(await rpc('creator-feedback', 'markFeedback', [sent[0], true], u)).toMatchObject({ notFound: true });
-      const ops = (await load('ops-feedback', '/ops/feedback', {}, who.staff, { q: `@${u.handle}` })).data;
-      expect(ops.rows.map((r: { id: string }) => r.id).sort()).toEqual([...sent].sort());
-      expect((await rpc('creator-feedback', 'markFeedback', [sent[0], true], who.staff)).data).toEqual({ ok: true });
-      expect(await audits('feedback.read', sent[0]!)).toHaveLength(1);
-      const mine = (await load('settings', '/settings/help', { section: 'help' }, u, { tab: 'feedback' })).data.feedback;
-      expect(mine.list.find((r: { id: string }) => r.id === sent[0])).toMatchObject({ status: 'read' });
-      expect(mine.sentToday).toBe(cfg.FEEDBACK.perDay);
-      // 남의 피드백은 보이지 않는다
-      const other = (await load('settings', '/settings/help', { section: 'help' }, who.cy, { tab: 'feedback' })).data.feedback;
-      expect(other.list).toEqual([]);
-      expect((await load('ops-feedback', '/ops/feedback', {}, who.staff, { s: 'read', q: `@${u.handle}` })).data.rows.map((r: { id: string }) => r.id)).toEqual([sent[0]]);
-    });
-  });
 });

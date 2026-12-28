@@ -39,7 +39,7 @@ describe('plural units', () => {
 });
 
 // 액션이 돌려주는 메시지가 있는 곳. 빼는 것: 상거래(꺼져 있고 화면이 영어) · Litor API만 쓰는 말
-const SOURCES = ['actions', 'lib/external-links.ts', 'lib/collections.ts', 'lib/compare.ts', 'lib/conversions.ts', 'lib/creator-feedback.ts', 'lib/entitlements.ts', 'lib/feedback.ts',
+const SOURCES = ['actions', 'lib/external-links.ts', 'lib/collections.ts', 'lib/compare.ts', 'lib/conversions.ts', 'lib/user-feedback.ts', 'lib/entitlements.ts', 'lib/feedback.ts',
   'lib/founding.ts', 'lib/guide', 'lib/idempotency.ts', 'lib/moderation.ts', 'lib/photo-events.ts', 'lib/media-export-jobs.ts', 'lib/media-projects.ts', 'lib/media-project-config.ts',
   'lib/project-links.ts', 'lib/support.ts', 'lib/big-upload.ts', 'lib/media-project-save.ts', 'lib/photo-image-project.ts', 'lib/revision-upload.ts'];
 const LITOR_ONLY = new Set(['partId must be a part instance id as a decimal string.', 'localPoint must be three numbers.', 'localNormal must be three numbers.', 'This pin had no part. Send localPoint in the part’s coordinates too.']);

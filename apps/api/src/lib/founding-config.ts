@@ -66,14 +66,6 @@ export const FOUNDING = {
   maxMessage: 1000,
 } as const;
 
-export const FEEDBACK = {
-  /** 한 사람 하루 몇 건 */
-  perDay: 5, // TBD
-  /** 스크린샷 최대 크기 */
-  screenshotMaxBytes: 10 * 1024 * 1024, // TBD (10 MB는 디자인의 임시값)
-  minChars: 10,
-  maxChars: 2000,
-} as const;
 
 /** 신청서의 "무엇을 만드나요?" (FND02) — 고르는 칸 */
 export const BUILD_KINDS = ['Creatures', 'Mecha', 'Vehicles', 'Architecture', 'Castle', 'Space', 'Technic', 'Trains', 'Something else'] as const;

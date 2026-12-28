@@ -246,3 +246,6 @@ import { rdPages } from './ja/rd-pages'; Object.assign(ja, rdPages); // 재디�
 import { rdStudio } from './ja/rd-studio'; Object.assign(ja, rdStudio); // Studio 재디자인
 import { securityGuards } from './ja/security-guards'; Object.assign(ja, securityGuards); // アップロード・読み込み・変換の保護
 import { legalLinks } from './ja/legal-links'; Object.assign(ja, legalLinks); // 1100px 아래의 약관 링크 묶음
+// 피드백 시스템
+import { userFeedback } from './ja/user-feedback';
+Object.assign(ja, userFeedback);

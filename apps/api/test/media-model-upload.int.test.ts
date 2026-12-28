@@ -130,7 +130,7 @@ describe.skipIf(!url)('Media Lab: start a project from a model file', () => {
         ['studio-projects', '/studio/projects', {}, {}], ['studio', '/studio', {}, {}], ['studio-portfolio', '/studio/portfolio', {}, {}], ['studio-post-new', '/studio/posts/new', {}, {}],
         ['studio-import-new', '/studio/import/new', {}, {}], ['studio-media-new', '/studio/media/new', {}, {}], ['studio-media-project', `/studio/media/projects/${id}`, { id }, {}],
         ['library', '/library', {}, {}], ['explore', '/explore', {}, {}], ['search', '/search', {}, { q: 'My Car v2' }], ['profile', `/@${as.handle}`, { handle: as.handle }, {}],
-        ['settings', '/settings/help', { section: 'help' }, { tab: 'feedback' }],
+        ['feedback', '/feedback', {}, {}],
       ] as [string, string, Record<string, string>, Record<string, string>][]) {
         const r = await load(name, path, params, as, sp);
         expect(r.data, `${name} did not load`).toBeTruthy(); hide(r.data);

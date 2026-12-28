@@ -4,6 +4,7 @@
 import { CloudOff, Lock } from 'lucide-react';
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { Button, EmptyState } from 'ultima-ds';
+import { FeedbackButton } from '@/components/feedback/Feedback';
 import { LinkButton } from '@/components/LinkButton';
 import { NotFound } from '@/components/NotFound';
 import { useT } from '@/lib/i18n';
@@ -26,7 +27,7 @@ export function MediaRouteError() {
       ) : (
         <EmptyState icon={<CloudOff size={20} />} title={offline ? t('You’re offline') : t('This page didn’t load')}
           description={offline ? t('Your projects are safe. Connect to the internet and try again.') : t('Your projects are safe. Try again in a moment.')}
-          actions={<><Button variant="primary" onClick={() => router.refresh()}>{t('Try again')}</Button><LinkButton href="/studio/media">{t('Back to my Media')}</LinkButton></>} />
+          actions={<><Button variant="primary" onClick={() => router.refresh()}>{t('Try again')}</Button><LinkButton href="/studio/media">{t('Back to my Media')}</LinkButton><FeedbackButton variant="button" type="bug" /></>} />
       )}
     </div>
   );

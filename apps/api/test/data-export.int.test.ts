@@ -45,7 +45,9 @@ describe.skipIf(!url)('downloading your data', () => {
     await db.insert(t.appeals).values({ userId: me, targetKind: 'post', targetId: theirs!.id, decisionAt: new Date(), body: 'please bring it back', decidedBy: staff });
     const shotKey = `media/${me}/shot.png`; await storage.put(shotKey, Buffer.from('png-bytes'));
     const [shot] = await db.insert(t.media).values({ ownerId: me, kind: 'image', storageKey: shotKey, mime: 'image/png', bytes: 9 }).returning();
-    await db.insert(t.creatorFeedback).values({ userId: me, kind: 'idea', message: 'Add a dark brick', screenshotMediaId: shot!.id, readBy: staff, status: 'read' });
+    const [fb] = await db.insert(t.feedbacks).values({ userId: me, type: 'feature', category: 'studio', title: 'Dark brick', description: 'Add a dark brick', priority: 'high' }).returning();
+    await db.insert(t.feedbackAttachments).values({ feedbackId: fb!.id, uploaderId: me, filePath: shotKey, fileName: 'shot.png', mimeType: 'image/png', fileSize: 9 });
+    await db.insert(t.feedbackComments).values([{ feedbackId: fb!.id, authorId: staff, staff: true, content: 'On the list' }, { feedbackId: fb!.id, authorId: staff, staff: true, isInternal: true, content: `internal only ${stamp}` }]);
     await db.insert(t.creatorApplications).values({ userId: me, round: 1, status: 'rejected', builds: ['Castle'], message: 'pick me', reason: 'internal_code', messageToApplicant: 'Next time', decidedBy: staff });
     await db.insert(t.notifications).values([
       { userId: me, kind: 'comment', actorId: other, targetKind: 'project', targetId: theirs!.id, data: { excerpt: `what they wrote ${stamp}` } },
@@ -62,8 +64,10 @@ describe.skipIf(!url)('downloading your data', () => {
       messages: [expect.objectContaining({ from: 'you', body: 'It broke when I saved' }), expect.objectContaining({ from: 'lefa', body: 'Fixed now' })] })]);
     expect(data.reports).toEqual([expect.objectContaining({ target_kind: 'project', target_id: theirs!.id, reason: 'spam', note: 'my note', status: 'actioned' })]);
     expect(data.appeals).toEqual([expect.objectContaining({ body: 'please bring it back', status: 'open' })]);
-    expect(data.feedback).toEqual([expect.objectContaining({ kind: 'idea', message: 'Add a dark brick', screenshot: expect.stringMatching(/^other-files\//) })]);
-    expect(strFromU8(files[data.feedback[0].screenshot]!)).toBe('png-bytes');
+    expect(data.feedback).toEqual([expect.objectContaining({ title: 'Dark brick', description: 'Add a dark brick', comments: [expect.objectContaining({ from: 'lefa', body: 'On the list' })], attachments: [expect.stringMatching(/^feedback\//)] })]);
+    expect(data.feedback[0].priority).toBeUndefined();
+    expect(JSON.stringify(data)).not.toContain(`internal only ${stamp}`);
+    expect(strFromU8(files[data.feedback[0].attachments[0]]!)).toBe('png-bytes');
     expect(data.foundingApplications).toEqual([expect.objectContaining({ round: 1, status: 'rejected', message: 'pick me', message_to_applicant: 'Next time' })]);
     expect(data.notifications.map((n: { kind: string }) => n.kind).sort()).toEqual(['comment', 'moderation']);
     expect(data.notifications.find((n: { kind: string }) => n.kind === 'moderation').data.moderation).toMatchObject({ message: 'Please remove the ad' });

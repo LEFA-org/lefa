@@ -87,7 +87,7 @@ export const founding: Catalog = {
   'Active|benefit': '켜짐', 'Ends soon|benefit': '곧 끝남', 'Starts soon|benefit': '곧 시작', 'Ended|benefit': '끝남', 'Removed by Lefa|benefit': 'Lefa가 해제',
   'Founding benefits started|benefit': 'Founding 혜택 시작', 'Benefit from Lefa started|benefit': 'Lefa가 준 혜택 시작', 'Application approved': '지원 승인', 'You’re a Founding Creator. Welcome!': 'Founding Creator가 되었어요. 환영해요!', 'Application sent': '지원서 보냄',
   // 설정 › 도움말 › 의견 보내기 (FND11 ~ 13)
-  'Send feedback': '의견 보내기', 'This goes to the Lefa team': 'Lefa 팀에 전달돼요', 'Comments visitors pin on your 3D models are in Studio › Feedback — that’s a different place.': '방문자가 내 3D 모델에 남긴 핀 댓글은 스튜디오 › 피드백에 있어요. 여기와는 다른 곳이에요.',
+  'Send feedback': '피드백 보내기', 'This goes to the Lefa team': 'Lefa 팀에 전달돼요', 'Comments visitors pin on your 3D models are in Studio › Feedback — that’s a different place.': '방문자가 내 3D 모델에 남긴 핀 댓글은 스튜디오 › 피드백에 있어요. 여기와는 다른 곳이에요.',
   'Send feedback to Lefa': 'Lefa에 의견 보내기', 'Ideas, things that feel off, things you miss. The Lefa team reads all of it — you won’t always get a reply.': '아이디어, 어색한 것, 아쉬운 것. Lefa 팀이 모두 읽지만, 늘 답장하지는 못해요.',
   'What kind?': '어떤 의견인가요?', 'Idea|feedback kind': '아이디어', 'Something’s broken|feedback kind': '고장 났어요', 'Missing|feedback kind': '빠진 것', 'Other|feedback kind': '그 밖',
   '{min} to {max} characters.': '{min}~{max}자.', 'Write at least {n} characters.': '{n}자 이상 써 주세요.', 'What would make Lefa better for you?': 'Lefa가 어떻게 하면 더 좋아질까요?',

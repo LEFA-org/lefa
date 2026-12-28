@@ -8,6 +8,7 @@ import { AlertTriangle, CheckCircle2, Circle, Download, Image as ImageIcon, Ligh
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Alert, Button, IconButton, Progress, Tag, useToast } from '@/ui';
 import { cancelMedia, mediaDownloaded } from '@/actions/media';
+import { FeedbackButton } from '@/components/feedback/Feedback';
 import { retryExport } from '@/actions/media-export';
 import { useConfirm } from '@/components/Confirm';
 import { SaveToAccount, downloadSaved, previewUrl, useSaveOutput } from '@/components/media/SavedOutput';
@@ -244,6 +245,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
     <div className="lf-row lf-row--wrap lf-xpj__download">
       <Button variant="primary" size={panel ? 'lg' : 'md'} fullWidth={panel} leadingIcon={<Download size={16} />} onClick={download} data-testid="export-download">{t('Download {format}', { format: fmt })}</Button>
       {!still && file && <Button variant="secondary" leadingIcon={<ImageIcon size={16} />} onClick={saveFrame}>{t('Save a still frame')}</Button>}
+      <FeedbackButton variant="button" type="quality" />
     </div>
   ) : missing ? <Alert tone="info" title={t('Not on this device')}>{t('Files stay in the browser that made them. Make it again here to download it.')}</Alert> : null;
   // 복사용 캡션 (영상만): 작품명(작품이 없으면 프로젝트 이름) · 주소는 공개한 작품일 때만 (이 작업에 얼린 스냅샷 — 없는 예전 작업은 지금 스냅샷)
@@ -283,6 +285,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
         ? <Button variant="primary" size={panel ? 'lg' : 'md'} leadingIcon={<RefreshCw size={16} />} loading={pending} disabled={pending} onClick={() => again('720p')} data-testid="export-retry">{t('Try again at 720p')}</Button>
         : <Button variant="primary" size={panel ? 'lg' : 'md'} leadingIcon={<RefreshCw size={16} />} loading={pending} disabled={pending} onClick={() => again()} data-testid="export-retry">{t('Try again')}</Button>}
       {settingsLink(t('Change settings'), <Settings2 size={16} />)}
+      <FeedbackButton variant="button" type="bug" />
     </div>
   </>;
 

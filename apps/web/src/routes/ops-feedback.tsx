@@ -1,63 +1,62 @@
-import { ImageIcon } from 'lucide-react';
-import { useTransition } from 'react';
 import { useLoaderData } from 'react-router';
-import { markFeedback } from '@/actions/creator-feedback';
-import { CreatorAvatar } from '@/components/CreatorChip';
+import { EmptyState, NativeSelect, Tag } from 'ultima-ds';
+import { FeedbackStatusTag } from '@/components/feedback/Detail';
 import Link from '@/components/Link';
-import { FilterChips, OpsSearch } from '@/components/OpsBits';
+import { OpsSearch } from '@/components/OpsBits';
 import { apiClientLoader } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
-import { Button, EmptyState, NativeSelect, Tag } from '@/ui';
-import { timeAgo, toneFor } from '@api/lib/view';
+import { categoryLabel, FEEDBACK_CATEGORIES, FEEDBACK_PRIORITIES, FEEDBACK_STATUSES, FEEDBACK_TYPES, priorityLabel, typeLabel } from '@api/lib/user-feedback-config';
 import type { load } from '@api/loaders/ops-feedback';
+import '@/styles/feedback.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-feedback');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => title('Feedback · Ops');
 
-const KINDS: Record<string, [string, 'brand' | 'danger' | 'info' | 'neutral']> = { idea: ['Idea', 'brand'], broken: ['Something’s broken', 'danger'], missing: ['Missing', 'info'], other: ['Other', 'neutral'] };
-
-// Ops › Feedback (S2 · Figma OPS-F1): 창작자가 Lefa에 보낸 의견. 답장 약속 없음 — 읽음 표시만 (보낸 사람의 목록에 Read로 보인다)
+// Ops › Feedback Dashboard: 전체 · 미처리 · 개선 중 · 반영 완료, 검색 · 거르기 (주소의 검색어가 곧 거르기)
 export default function OpsFeedback() {
-  const { tab, kind, q, rows, counts } = useLoaderData<typeof clientLoader>();
-  const router = useRouter();
-  const chips: [string, string, number | null][] = [['new', 'New', counts.new], ['read', 'Read', counts.read], ['all', 'All', null]];
+  const { filters, rows, counts } = useLoaderData<typeof clientLoader>();
+  const router = useRouter(); const t = useT();
+  const href = (patch: Partial<typeof filters>) => { const p = new URLSearchParams(Object.entries({ ...filters, ...patch }).filter(([, v]) => v)); return `/ops/feedback${p.size ? `?${p}` : ''}`; };
+  const cards: [string, number, string][] = [['All', counts.total, ''], ['Untriaged', counts.open, 'open'], ['Being improved', counts.inProgress, 'in_progress'], ['Shipped', counts.done, 'done']];
+  const select = (key: 'type' | 'category' | 'status' | 'priority', label: string, all: string, options: readonly (readonly unknown[])[]) => (
+    <NativeSelect aria-label={t(label)} value={filters[key]} onChange={(e) => router.push(href({ [key]: e.target.value }))}>
+      <option value="">{t(all)}</option>
+      {key === 'status' && <option value="open">{t('Untriaged')}</option>}
+      {options.map(([k, l]) => <option key={k as string} value={k as string}>{t(l as string)}</option>)}
+    </NativeSelect>
+  );
   return (
     <div className="lf-stack" style={{ gap: 12 }}>
-      <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
-        <FilterChips base="/ops/feedback" tab={tab} chips={chips} keep={{ kind, q }} />
-        <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-          <NativeSelect aria-label="Kind" value={kind} onChange={(e) => { const p = new URLSearchParams({ s: tab }); if (e.target.value) p.set('kind', e.target.value); if (q) p.set('q', q); router.push(`/ops/feedback?${p}`); }}>
-            <option value="">All kinds</option>{Object.entries(KINDS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
-          </NativeSelect>
-          <OpsSearch base="/ops/feedback" q={q} placeholder="Search feedback" keep={{ s: tab, kind }} />
-        </div>
+      <h2 className="lf-fbk-h">{t('Feedback Dashboard')}</h2>
+      <ul className="lf-fbk-stats">
+        {cards.map(([label, n, status]) => <li key={label}><Link href={href({ status })} className="lf-panel" aria-current={filters.status === status ? 'true' : undefined}><span className="lf-caption">{t(label)}</span><b>{n}</b></Link></li>)}
+      </ul>
+      <div className="lf-row lf-row--wrap lf-fbk-filters">
+        <OpsSearch base="/ops/feedback" q={filters.q} placeholder={t('Search feedback')} keep={{ type: filters.type, category: filters.category, status: filters.status, priority: filters.priority, user: filters.user }} />
+        {select('type', 'Feedback type', 'All types', FEEDBACK_TYPES)}
+        {select('category', 'Related feature', 'All features', FEEDBACK_CATEGORIES)}
+        {select('status', 'Status', 'Any status', FEEDBACK_STATUSES)}
+        {select('priority', 'Priority', 'Any priority', FEEDBACK_PRIORITIES)}
+        {filters.user && <Link href={href({ user: '' })} className="lf-link">{t('From {name} — clear', { name: `@${filters.user}` })}</Link>}
       </div>
       {rows.length ? (
         <div className="lf-panel lf-cm-flush lf-fnd-scroll"><table className="lf-table">
-          <thead><tr><th>From</th><th>Kind</th><th>Message</th><th>Work</th><th className="lf-num">Sent</th><th>State</th></tr></thead>
-          <tbody>{rows.map((r) => <FeedbackRow key={r.id} r={r} />)}</tbody>
+          <thead><tr><th>{t('Feedback')}</th><th>{t('Sent by')}</th><th>{t('Feature')}</th><th>{t('Status')}</th><th>{t('Priority')}</th><th className="lf-num">{t('Updated')}</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.id}>
+              <td className="lf-fbk-cell"><Link href={`/ops/feedback/${r.id}`} className="lf-link">{r.title}</Link><span className="lf-caption">{t(typeLabel(r.type))}{r.userReplied ? ` · ${t('New reply')}` : ''}</span></td>
+              <td className="lf-nowrap">{r.handle ? <Link href={href({ user: r.handle })} className="lf-link">@{r.handle}</Link> : r.name}</td>
+              <td className="lf-nowrap">{t(categoryLabel(r.category))}</td>
+              <td className="lf-nowrap"><FeedbackStatusTag s={r.status} /></td>
+              <td className="lf-nowrap">{r.priority === 'normal' ? <span className="lf-caption">{t(priorityLabel(r.priority))}</span> : <Tag color={r.priority === 'urgent' ? 'danger' : r.priority === 'high' ? 'warning' : 'neutral'}>{t(priorityLabel(r.priority))}</Tag>}</td>
+              <td className="lf-num lf-nowrap">{t.ago(r.updatedAt)}</td>
+            </tr>
+          ))}</tbody>
         </table></div>
-      ) : <EmptyState title={tab === 'new' ? 'Nothing new' : 'Nothing here'} />}
-      <p className="lf-caption">Feedback about Lefa itself. It isn’t a support request — nobody is promised an answer. To reply, use Support.</p>
+      ) : <EmptyState title={t('Nothing here')} />}
     </div>
-  );
-}
-
-type Row = Awaited<ReturnType<typeof load>>['rows'][number];
-function FeedbackRow({ r }: { r: Row }) {
-  const router = useRouter(); const [pending, start] = useTransition();
-  const [label, tone] = KINDS[r.kind] ?? [r.kind, 'neutral'];
-  const toggle = () => start(async () => { await markFeedback(r.id, r.status === 'sent'); router.refresh(); });
-  return (
-    <tr>
-      <td><span className="lf-row" style={{ gap: 10 }}><CreatorAvatar c={{ id: r.id, handle: r.handle, displayName: r.name, avatarUrl: null, tone: toneFor(r.handle ?? r.id) }} size="xs" /><span className="lf-stack" style={{ gap: 0 }}><b>{r.handle ? `@${r.handle}` : r.name}</b>{r.founding && <span className="lf-caption">Founding Creator</span>}</span></span></td>
-      <td><Tag color={tone}>{label}</Tag></td>
-      <td className="lf-fb-msg">{r.message}{r.screenshotUrl && <> <a href={r.screenshotUrl} target="_blank" rel="noreferrer" className="lf-link lf-caption"><ImageIcon size={12} aria-hidden /> Screenshot</a></>}{r.mayEmail && <span className="lf-caption"> · may email</span>}</td>
-      <td className="lf-caption">{r.work && r.workId ? <Link href={`/projects/${r.workId}`} className="lf-link">{r.work}</Link> : '—'}</td>
-      <td className="lf-num lf-nowrap">{timeAgo(r.sentAt)}</td>
-      <td><Button size="sm" variant="ghost" loading={pending} onClick={toggle} aria-label={r.status === 'sent' ? 'Mark as read' : 'Mark as new'}><Tag color={r.status === 'sent' ? 'info' : 'neutral'} dot>{r.status === 'sent' ? 'New' : 'Read'}</Tag></Button></td>
-    </tr>
   );
 }

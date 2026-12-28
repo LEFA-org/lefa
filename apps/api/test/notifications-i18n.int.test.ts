@@ -47,6 +47,7 @@ describe.skipIf(!url)('notification sentences in ko and ja', () => {
       { kind: 'import_done', data: { jobTitle: 'zzJob', posts: 2, publicPosts: 2 } }, { kind: 'import_done', data: { jobTitle: 'zzJob', projects: 1, failed: 2 } },
       { kind: 'import_failed', data: { jobTitle: 'zzJob', failed: 2 } }, { kind: 'import_failed', data: {} },
       { kind: 'support', data: { excerpt: 'zzAnswer' } },
+      { kind: 'feedback', data: { excerpt: 'zzReply' } }, { kind: 'feedback', data: { excerpt: 'zzTitle', feedbackStatus: 'done' } },
       { kind: 'instructions_report', ...project, ...by, data: { guide: { reportKind: 'wrong_part', revision: 2, step: 3, pdfPage: 4 }, excerpt: 'zzReport' } },
       ...['acknowledged', 'fixed', 'declined', 'open'].map((status) => ({ kind: 'instructions_report_update' as const, ...project, ...by, data: { guide: { status, reportKind: 'unclear' } } })),
       { kind: 'build_record', ...project, ...by, data: {} },

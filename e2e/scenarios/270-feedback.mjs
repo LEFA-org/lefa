@@ -1,0 +1,144 @@
+// 피드백 시스템: 작성 창(유형별 안내 · 첨부 · 링크 · 실패해도 내용 유지 · 다시 보내기) → My Feedback → Ops 대시보드(거르기 · 상태 · 답변 · 내부 메모)
+// → 알림 → 재테스트. 라이트 · 다크 axe(심각 · 치명 0), 390px 가로 스크롤 없음 · 작성 창 단추 44px
+import { AxeBuilder } from '@axe-core/playwright';
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+export default {
+  name: 'Feedback: write it anywhere, follow it in My Feedback, triage it in Ops',
+  tags: ['feedback'],
+  async run({ p, b, base, expect, artifacts, ready }) {
+    const shot = async (page, name, fullPage = false) => { if (process.env.E2E_SHOTS === '1') await page.screenshot({ path: `${artifacts}/270-${name}.png`, fullPage }); };
+    const a11y = [];
+    const axe = async (page, label) => {
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) a11y.push(`${label}: ${v.id} (${v.impact}) — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+    };
+    const title = `E2E export stops ${Date.now()}`;
+
+    // 1. Studio에서 열기: 유형에 따라 안내가 바뀌고, 닫았다 열어도 쓴 것이 남는다
+    await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
+    const openIt = p.locator('[data-testid=feedback-open]:visible').first();
+    await openIt.click();
+    const dialog = p.getByRole('dialog', { name: 'Send feedback' });
+    await dialog.waitFor({ timeout: 8000 });
+    expect(await dialog.getByLabel('Related feature').inputValue() === 'studio', 'the related feature is not taken from the screen');
+    await dialog.getByRole('button', { name: 'Media request' }).click();
+    await dialog.getByPlaceholder('What image or video do you want to make?').waitFor({ timeout: 4000 });
+    await dialog.getByRole('button', { name: 'Bug report' }).click();
+    const desc = dialog.getByLabel('Description');
+    expect(await desc.getAttribute('placeholder') === 'What were you doing when the problem happened?', 'the hint did not change with the type');
+    const send = dialog.getByTestId('feedback-submit');
+    expect(await send.isDisabled(), 'an empty form can be sent');
+    await dialog.getByLabel('Title').fill(title);
+    await desc.fill('The video stops at 80 percent every time.');
+    await dialog.getByRole('button', { name: 'Close' }).last().click();
+    await dialog.waitFor({ state: 'detached', timeout: 8000 });
+    await openIt.click();
+    expect(await dialog.getByLabel('Title').inputValue() === title, 'the draft was lost on close');
+    await dialog.getByLabel('Reference link 1').fill('https://youtube.com/watch?v=lefa');
+    await dialog.getByTestId('feedback-files').setInputFiles({ name: 'screen.png', mimeType: 'image/png', buffer: PNG });
+    await dialog.getByText('screen.png').waitFor({ timeout: 4000 });
+    await dialog.getByText('Include diagnostic information').click();
+    await axe(p, 'dark feedback dialog');
+    await shot(p, 'dialog');
+
+    // 2. 보내기에 실패하면 내용이 남고, 다시 보내면 한 건
+    await p.route('**/api/rpc/user-feedback/**', (r) => r.fulfill({ status: 404, body: '' })); // 서버에 닿지 못한 것처럼
+    await send.click();
+    await dialog.getByText('Your feedback wasn’t sent').waitFor({ timeout: 10000 });
+    expect(await dialog.getByLabel('Title').inputValue() === title, 'the draft was lost after a failed send');
+    await p.unroute('**/api/rpc/user-feedback/**');
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await p.getByRole('dialog', { name: 'Thanks for your feedback' }).waitFor({ timeout: 15000 });
+    await shot(p, 'sent');
+    expect(new URL(p.url()).pathname === '/studio', 'sending left the screen');
+    await p.getByRole('button', { name: 'Back to what I was doing' }).click();
+
+    // 3. My Feedback
+    await p.goto(`${base}/feedback`, { waitUntil: 'networkidle' });
+    expect(await p.getByRole('link', { name: new RegExp(title) }).count() === 1, 'not exactly one item in My Feedback');
+    await axe(p, 'dark /feedback');
+    await p.getByRole('link', { name: new RegExp(title) }).click();
+    await p.getByRole('heading', { name: title }).waitFor({ timeout: 10000 });
+    const detail = new URL(p.url()).pathname;
+    await p.getByRole('img', { name: 'screen.png' }).waitFor({ timeout: 8000 });
+    expect(await p.getByRole('img', { name: 'screen.png' }).evaluate((i) => i.complete && i.naturalWidth > 0), 'the attachment does not load');
+
+    // 4. 운영자: 대시보드에서 찾아 답하고 상태를 바꾼다
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await ctx.newPage());
+    await q.goto(`${base}/login`); await q.fill('input[name=email]', 'ops@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
+    await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
+    await q.goto(`${base}/ops/feedback?q=${encodeURIComponent(title)}`, { waitUntil: 'networkidle' });
+    await axe(q, 'dark /ops/feedback');
+    await shot(q, 'ops-dashboard', true);
+    await q.getByRole('link', { name: title }).click();
+    await q.getByRole('heading', { name: 'Triage' }).waitFor({ timeout: 10000 });
+    await q.getByLabel('Priority').selectOption('high');
+    await q.getByText('Saved', { exact: true }).first().waitFor({ timeout: 8000 });
+    await q.getByText('Internal note (the sender can’t see it)').click();
+    await q.getByLabel('Internal note', { exact: true }).fill('E2E memo for staff only');
+    await q.getByRole('button', { name: 'Save note' }).click();
+    await q.getByText('E2E memo for staff only').waitFor({ timeout: 8000 });
+    await q.getByText('Internal note (the sender can’t see it)').click();
+    await q.getByLabel('Reply to the sender').fill('E2E: we found it.');
+    await q.getByRole('button', { name: 'Send', exact: true }).click();
+    await q.locator('.lf-fbk-thread').getByText('E2E: we found it.').waitFor({ timeout: 8000 });
+    await q.getByLabel('Status').selectOption('done');
+    await q.getByLabel(/^What changed/).fill('E2E: exports no longer stop.');
+    await q.getByRole('button', { name: 'Update status' }).click();
+    await q.getByText('Status history').waitFor({ timeout: 8000 });
+    await axe(q, 'dark /ops/feedback/:id');
+    await shot(q, 'ops-detail', true);
+
+    // 5. 보낸 사람: 알림 · 답변 · 개선 내용 · 재테스트. 내부 메모는 없다
+    await p.goto(`${base}/notifications`, { waitUntil: 'networkidle' });
+    await p.getByText('Your feedback status changed').first().waitFor({ timeout: 10000 });
+    await p.getByText('Lefa replied to your feedback').first().waitFor({ timeout: 4000 });
+    await p.goto(base + detail, { waitUntil: 'networkidle' });
+    await p.getByText('E2E: exports no longer stop.').first().waitFor({ timeout: 10000 });
+    await p.getByText('E2E: we found it.').waitFor({ timeout: 4000 });
+    expect(await p.getByText('E2E memo for staff only').count() === 0, 'the sender can see the internal note');
+    await p.getByRole('button', { name: 'Works for me now' }).click();
+    await p.getByText('Retest: works now').waitFor({ timeout: 8000 });
+    await shot(p, 'detail', true);
+    await p.goto(`${base}/ops/feedback`, { waitUntil: 'networkidle' });
+    expect(await p.getByRole('heading', { name: 'Feedback Dashboard' }).count() === 0, 'a member can open the dashboard');
+
+    // 6. 라이트 · 휴대폰 390px
+    const storageState = await p.context().storageState();
+    const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
+    await light.addCookies([{ name: 'lefa_theme', value: 'light', url: base }]);
+    const l = ready(await light.newPage());
+    for (const path of ['/feedback', detail]) { await l.goto(base + path, { waitUntil: 'networkidle' }); await axe(l, `light ${path}`); }
+    await l.locator('[data-testid=feedback-open]:visible').first().click();
+    await l.getByRole('dialog').waitFor({ timeout: 8000 });
+    await axe(l, 'light feedback dialog');
+    await light.close();
+
+    const wide = []; const small = [];
+    for (const [state, paths] of [[storageState, ['/explore', '/studio', '/feedback', detail]], [await ctx.storageState(), ['/ops/feedback', detail.replace('/feedback/', '/ops/feedback/')]]]) {
+      const phone = await b.newContext({ storageState: state, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const m = ready(await phone.newPage());
+      for (const path of paths) {
+        await m.goto(base + path, { waitUntil: 'networkidle' });
+        const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (over > 1) wide.push(`${path} is ${over}px wider than the screen`);
+      }
+      if (paths[0] === '/explore') {
+        await m.goto(`${base}/explore`, { waitUntil: 'networkidle' });
+        await m.locator('[data-testid=feedback-open]:visible').first().click();
+        const d = m.getByRole('dialog'); await d.waitFor({ timeout: 8000 });
+        await m.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+        small.push(...await d.evaluate((el) => [...el.querySelectorAll('button, select, input:not([type=checkbox]):not([type=file]), textarea')].filter((x) => x.getClientRects().length).map((x) => ({ n: x.getAttribute('aria-label') || x.textContent?.trim() || x.tagName, r: x.getBoundingClientRect() })).filter((x) => x.r.height < 43.5).map((x) => `${x.n}: ${Math.round(x.r.width)}×${Math.round(x.r.height)}`)));
+        await shot(m, 'mobile-dialog');
+      }
+      await phone.close();
+    }
+    await ctx.close();
+    expect(!wide.length, wide.join('\n'));
+    expect(!small.length, `smaller than 44px in the dialog: ${small.join(', ')}`);
+    expect(!a11y.length, a11y.join('\n'));
+  },
+};

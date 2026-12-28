@@ -4,6 +4,7 @@
 import { ArrowLeft, ChevronLeft, CircleHelp, CloudAlert, CloudCheck, CloudOff, LayoutTemplate, Loader2, Pencil, Redo2, SlidersHorizontal, TriangleAlert, Undo2, Upload } from 'lucide-react';
 import type { MouseEvent as RMouseEvent, ReactNode } from 'react';
 import { IconButton, SegmentedControl, Tooltip } from 'ultima-ds';
+import { FeedbackButton } from '@/components/feedback/Feedback';
 import Link from '@/components/Link';
 import { ExportMenu } from '@/components/media/editor/ProjectBar';
 import { clock } from '@/components/media/editor/time';
@@ -74,6 +75,7 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
         {/* 카메라 시점 편집 중에는 그 화면의 막대가 저장 상태를 가진다 */}
         {!sh.camEdit && <SaveBadge state={ed.state} t={t} />}
       </div>
+      <FeedbackButton />
       {exportLink}
     </header>
   );
@@ -91,7 +93,7 @@ export function TopBar({ sh, onTour }: { sh: Shell; onTour: () => void }) {
       <div className="lf-ed5-top__end">
         <span className="lf-mw1d-state" data-testid="project-state">{projectStatusTag(t, d.state)}</span>
         <SaveBadge state={ed.state} t={t} />
-        {!image && tour}{undo}{redo}
+        <FeedbackButton />{!image && tour}{undo}{redo}
         <span className="lf-mle-scn-export">
           {exportLink}
           {!image && <ExportMenu onVideo={() => void openExport(href)} onFrame={() => void openExport(exportHref({ kind: 'image', frame: String(play.frame) }))}
