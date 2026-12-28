@@ -526,7 +526,7 @@ export default function EditProject() {
           ) : (
             <div className="lf-panel lf-se__empty"><span className="lf-fw__icon" aria-hidden><Box size={18} /></span>
               <b>{busy ? t('Converting') : sel ? t('No 3D view for this file') : latest ? t('v{v} upload stopped', { v: latest.number }) : null}</b>
-              <span className="lf-caption">{busy ? t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.') : sel ? t('Not available for this file') : latest?.failure?.message}</span></div>
+              <span className="lf-caption">{busy ? t('You can keep adding photos or switch tabs while it converts. We’ll show it here when it’s ready.') : sel ? t('Not available for this file') : latest?.failure && t(latest.failure.message)}</span></div>
           )}
           modelPanel={
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Model')}>
@@ -539,7 +539,7 @@ export default function EditProject() {
                   <div className="lf-row lf-row--between"><b style={{ fontWeight: 500 }}>{latest.status === 'failed' ? t('v{v} upload stopped', { v: latest.number }) : t('Uploading v{v}', { v: latest.number })}</b>
                     {latest.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : <Tag color="warning" dot>{t('Converting')}</Tag>}</div>
                   <ConversionSteps c={latest} />
-                  {latest.status === 'failed' && <p className="lf-caption">{latest.failure?.message} <Link href={`/studio/projects/${p.id}/versions`} className="lf-link">{t('See what to do')}</Link></p>}
+                  {latest.status === 'failed' && <p className="lf-caption">{latest.failure && t(latest.failure.message)} <Link href={`/studio/projects/${p.id}/versions`} className="lf-link">{t('See what to do')}</Link></p>}
                 </div>
               )}
               {sel && (

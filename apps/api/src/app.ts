@@ -9,6 +9,8 @@ import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { photoModeOn } from './lib/photo-mode';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
+import { ABUSE_LIMITS } from './lib/abuse-limits-config';
+import { authed } from './routes/litor/auth';
 import { redact } from './lib/env';
 import { LOADERS } from './loaders-map';
 import { decode, encode, RPC_HEADER, type Envelope } from './wire';
@@ -87,11 +89,22 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
 const app = new Hono();
 app.use('*', (c, next) => runInRequest(c, next));
 
+const reply = (c: Context, body: Envelope, status = 200) => c.body(encode(body), status as 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+
 // ── 크기 제한: 본문을 읽기 전에 자른다 (Content-Length, 없으면 읽으면서 센다). Import 압축(4GB)은 그 경로가 스트리밍으로 직접 센다
 const MB = 1024 * 1024;
 const tooBig = (max: number) => bodyLimit({ maxSize: max, onError: (c) => c.json({ error: `That request is larger than ${Math.round(max / MB)} MB.`, code: 'too_large' }, 413) });
 const rpcLimit = tooBig(300 * MB); // 사진 여러 장 · 모델 64MB · 동영상 100MB
-app.use('/api/rpc/*', (c, next) => rpcLimit(c, next));
+// 로그인하지 않은 요청은 작은 본문만 받는다. 큰 본문(또는 길이를 말하지 않은 것)은 읽기 전에 로그인부터 확인한다.
+// auth 액션은 누구에게나 글 몇 칸뿐이라 세션을 보지 않는다 (여기서 읽은 로그인 상태가 요청 안에 남지 않게)
+const anonLimit = bodyLimit({ maxSize: ABUSE_LIMITS.anonymousRpcBytes, onError: (c) => reply(c, { error: 'Log in first.' }, 413) });
+/** 본문을 읽지 않고 알 수 있는 길이. 알 수 없으면 NaN */
+const declaredBytes = (c: Context) => (c.req.raw.headers.has('transfer-encoding') ? NaN : Number(c.req.header('content-length') ?? NaN));
+app.use('/api/rpc/*', async (c, next) => {
+  if (declaredBytes(c) <= ABUSE_LIMITS.anonymousRpcBytes) return next();
+  const member = !c.req.path.startsWith('/api/rpc/auth/') && !!(await getViewer());
+  return (member ? rpcLimit : anonLimit)(c, next);
+});
 // 응답을 못 받아 다시 보낸 웹 액션에는 처음 결과를 (08-04, lib/idempotency)
 app.use('/api/rpc/*', idempotent);
 const LITOR_LIMITS: [RegExp, number][] = [[/\/revisions$/, 70 * MB], [/\/media$/, 250 * MB], [/\/instructions$/, 55 * MB], [/\/pin-impact$/, 16 * MB]];
@@ -103,12 +116,13 @@ app.use('/api/litor/v1/*', async (c, next) => {
   const [limit, win] = LIMITS.litorWritesPerToken;
   if (auth && await rateLimited(`litor:${createHash('sha256').update(auth).digest('hex').slice(0, 16)}`, limit, win)) return c.json({ error: SLOW_DOWN, code: 'rate_limited' }, 429);
   const big = LITOR_LIMITS.find(([re]) => re.test(c.req.path));
-  return (big ? litorBig.get(big[0])! : litorDefault)(c, next);
+  if (!big) return litorDefault(c, next);
+  // 큰 본문을 받는 경로: 보통 크기를 넘으면(또는 길이를 말하지 않으면) 본문을 읽기 전에 토큰부터 확인한다
+  if (!(declaredBytes(c) <= MB)) { const who = await authed(c.req.raw); if (who instanceof Response) return who; }
+  return litorBig.get(big[0])!(c, next);
 });
 // 다시 보낸 쓰기 요청에는 처음 결과를 (lib/idempotency)
 app.use('/api/litor/v1/*', idempotent);
-
-const reply = (c: Context, body: Envelope, status = 200) => c.body(encode(body), status as 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
 
 /** redirect() · notFound()을 응답 모양으로. 나머지 오류는 기록하고 500 */
 async function settle(c: Context, run: () => Promise<unknown>) {
@@ -205,7 +219,7 @@ const route = (h: Handler, params: (c: Context) => object = (c) => c.req.param()
 const splat = (c: Context, prefix: RegExp) => c.req.path.replace(prefix, '').split('/').map(decodeURIComponent);
 
 app.get('/api/search', route(search.GET));
-app.post('/api/events', route(events.POST));
+app.post('/api/events', bodyLimit({ maxSize: ABUSE_LIMITS.eventBodyBytes, onError: (c) => c.json({ error: 'That event is too large.', code: 'bad_event' }, 413) }), route(events.POST));
 app.get('/api/projects/:id/missing', route(missing.GET));
 app.get('/api/projects/:id/model-file', route(sourceFile.GET));
 app.get('/api/projects/:id/instructions', route(instructionsPdf.GET));

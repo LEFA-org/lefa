@@ -12,11 +12,33 @@ const MAX_ATTEMPTS = 3;
 /** lease: 가져갈 때의 locked_at. 이 값이 그대로일 때만 작업을 끝낼 수 있다 (오래 걸려 다른 워커가 다시 가져갔으면 늦게 끝난 쪽은 무시된다) */
 export type Claimed = { id: string; kind: JobKind; payload: Record<string, unknown>; attempts: number; lease: string };
 
+/** 화면 카탈로그의 키이기도 하다 (apps/web/src/i18n/{ko,ja}/security-guards.ts) */
+export const ABANDONED_CONVERSION = 'The conversion kept stopping before it could finish.';
+
+/**
+ * 워커가 죽어 남은 변환 작업이 시도 횟수를 다 썼으면 다시 잡지 않고 failed로 끝낸다. 그 버전도 함께 failed
+ * (같은 버전에 다른 작업이 기다리거나 돌고 있으면 버전은 그대로). 한 문장이라 중간에 멈춰도 한쪽만 바뀌지 않는다
+ */
+async function failAbandoned(db: Db): Promise<void> {
+  await db.execute(sql`
+    with dead as (
+      update jobs set status = 'failed', locked_at = null, error = ${ABANDONED_CONVERSION}
+      where id in (select id from jobs where kind = 'convert_revision' and status = 'running' and locked_at < now() - interval '10 minutes' and attempts >= ${MAX_ATTEMPTS} for update skip locked)
+      returning id, payload->>'revisionId' as revision
+    )
+    update revisions r set status = 'failed', failure = ${JSON.stringify({ step: 'internal', message: ABANDONED_CONVERSION })}::jsonb
+    from dead d
+    where r.id::text = d.revision and r.status in ('uploaded', 'converting')
+      and not exists (select 1 from jobs j where j.kind = 'convert_revision' and j.payload->>'revisionId' = d.revision and j.status in ('queued', 'running') and j.id not in (select id from dead))`);
+}
+
 export async function claim(db: Db): Promise<Claimed | null> {
-  // 오래 잠긴 작업(워커가 죽은 경우)은 10분 뒤 다시 가져간다 — 도는 동안은 1분마다 lease를 늘린다 (withLease)
+  await failAbandoned(db);
+  // 오래 잠긴 작업(워커가 죽은 경우)은 10분 뒤 다시 가져간다 — 도는 동안은 1분마다 lease를 늘린다 (withLease). 변환은 MAX_ATTEMPTS번까지만
   const rows = await db.execute(sql`
     update jobs set status = 'running', locked_at = clock_timestamp(), attempts = attempts + 1
-    where id = (select id from jobs where (status = 'queued' and run_after <= now()) or (status = 'running' and locked_at < now() - interval '10 minutes')
+    where id = (select id from jobs where (status = 'queued' and run_after <= now())
+        or (status = 'running' and locked_at < now() - interval '10 minutes' and (kind <> 'convert_revision' or attempts < ${MAX_ATTEMPTS}))
       order by run_after for update skip locked limit 1)
     returning id, kind, payload, attempts, locked_at::text as lease`) as unknown as Claimed[];
   return rows[0] ?? null;

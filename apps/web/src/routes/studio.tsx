@@ -92,7 +92,7 @@ export default function StudioHome() {
                 {c.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : c.status === 'ready' ? <Tag color="success" dot>{t('Ready')}</Tag> : <Tag color="warning" dot>{t('Converting')}</Tag>}
               </div>
               <ConversionSteps c={c} short />
-              {c.status === 'failed' && c.failure && <Alert tone="danger" title={c.failure.message} />}
+              {c.status === 'failed' && c.failure && <Alert tone="danger" title={t(c.failure.message)} />}
               <div className="lf-row lf-row--between"><span className="lf-caption">{c.status === 'failed' ? t('Nothing was published. Your current version stays as it is.') : t('{eta} · you can leave this page', { eta: eta(c, t) ?? t('Almost there') })}</span>
                 <Link href={`/studio/projects/${c.projectId}/versions`} className="lf-row lf-caption" style={{ gap: 4, fontWeight: 500 }}>{t('See versions')} <ArrowRight size={14} /></Link></div>
             </section>

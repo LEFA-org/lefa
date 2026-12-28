@@ -159,6 +159,30 @@ describe.skipIf(!url)('Litor API: conversions, pin impact, feedback ETag, Wanted
       expect(b.headers.get('idempotent-replayed')).toBe('true');
       expect((await jobsOf(rev[3]!)).filter((j) => j.status === 'queued')).toHaveLength(1);
     });
+
+    it('holds a retry to the same limits as an upload: the hourly count and the queue for everyone', async () => {
+      const limits = await import('../src/lib/limits');
+      await db.update(t.revisions).set({ status: 'failed', failure: { step: 'parse', message: 'x' } }).where(o.inArray(t.revisions.id, [rev[3]!, rev[4]!, rev[5]!]));
+      await db.update(t.jobs).set({ status: 'done' }).where(o.inArray(o.sql`${t.jobs.payload}->>'revisionId'`, [rev[3]!, rev[4]!, rev[5]!]));
+      const refused = async (message: RegExp) => {
+        const r = await post(`/projects/${projectId}/revisions/3/retry`);
+        expect(r.status).toBe(429);
+        expect(await jsonOf(r)).toMatchObject({ code: 'rate_limited', error: expect.stringMatching(message) });
+        expect(await revisionRow(rev[3]!)).toMatchObject({ status: 'failed' });
+        expect((await jobsOf(rev[3]!)).filter((j) => j.status === 'queued')).toHaveLength(0);
+      };
+
+      await limits.resetLimits(`upload:${owner}`);
+      const [max, window] = limits.LIMITS.uploadsPerUser;
+      for (let i = 0; i < max; i++) await limits.rateLimited(`upload:${owner}`, max, window);
+      await refused(new RegExp(limits.SLOW_DOWN));
+      await limits.resetLimits(`upload:${owner}`);
+
+      const filler = await db.insert(t.jobs).values(Array.from({ length: limits.MAX_QUEUED_CONVERSIONS }, () => ({ kind: 'convert_revision', payload: { revisionId: '00000000-0000-0000-0000-000000000000', filler: true }, runAfter: new Date(Date.now() + 3600_000) }))).returning({ id: t.jobs.id });
+      try { await refused(/converting a lot/); }
+      finally { await db.delete(t.jobs).where(o.inArray(t.jobs.id, filler.map((j) => j.id))); }
+      expect((await post(`/projects/${projectId}/revisions/3/retry`)).status).toBe(202);
+    });
   });
 
   describe('pin impact before Publish', () => {

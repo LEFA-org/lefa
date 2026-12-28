@@ -7,7 +7,7 @@ import { enqueue } from '@lefa/pipeline/enqueue';
 import { sourceStepCount } from './media-scene/source-steps';
 import { db } from './db';
 import { LIMITS, MAX_PENDING_CONVERSIONS, MAX_QUEUED_CONVERSIONS, rateLimited, SLOW_DOWN } from './limits';
-import { put, remove } from './storage';
+import { put, remove, removeObject } from './storage';
 
 type Rev = typeof revisions.$inferSelect;
 export type NewRevision =
@@ -49,6 +49,17 @@ export async function createRevision(projectId: string, input: {
     await remove(dir).catch(() => {}); // 기록을 못 남겼으면 원본도 남기지 않는다
     throw e;
   }
+}
+
+/**
+ * 버전의 원본 지우기 — 그 버전이 속한 작품의 원본 폴더(sources/<작품>/) 아래에서만 지운다.
+ * 다른 작품의 파일을 가리키는 버전(샘플 복사본)은 파일을 건드리지 않는다
+ */
+export async function removeOwnSource(projectId: string, key: string): Promise<void> {
+  const own = `sources/${projectId}/`;
+  if (!key.startsWith(own) || key.split('/').includes('..')) return;
+  const dir = key.slice(0, key.lastIndexOf('/'));
+  await (dir.length >= own.length ? remove(dir) : removeObject(key)).catch(() => {}); // 버전마다 따로인 폴더가 있으면 폴더째
 }
 
 /** 올려도 되는지 — 한 사람이 한 시간에 30번, 변환을 기다리는 버전은 5개까지. 안 되면 그 까닭 */

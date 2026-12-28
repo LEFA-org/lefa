@@ -104,7 +104,7 @@ const answer = (r: ConversionResult, currentRevisionId: string | null, accepted:
 
 /**
  * POST /projects/:id/revisions/:number/retry — 실패하거나 취소한 변환을 다시 (처음 올릴 때의 current · Sync 그대로).
- * 202 { revision } (다시 넣었다) · 200 (이미 기다리거나 도는 중) · 409 (변환이 끝났다 · 취소한 변환이 아직 멈추는 중 · 원본이 없다) · 429 (변환 대기 5개)
+ * 202 { revision } (다시 넣었다) · 200 (이미 기다리거나 도는 중) · 409 (변환이 끝났다 · 취소한 변환이 아직 멈추는 중 · 원본이 없다) · 429 (올리기와 같은 한도: 변환 대기 5개 · 한 시간 30번 · 전체 대기열)
  */
 export async function RETRY(req: Request, { params }: NumberCtx) {
   const t = await ownedNumber(req, params);

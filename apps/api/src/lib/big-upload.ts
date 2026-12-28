@@ -6,10 +6,11 @@
 // 키 배치: uploads/<사용자>/<id>/state.json · uploads/<사용자>/<id>/file. 사용자 id가 경로에 있어 남의 업로드는 찾을 수도 없다.
 // 가져오기 압축(purpose=import-archive)은 파일이 곧장 imports/<작업>/archive-N.zip 자리로 간다 (복사가 없다 — 4GB를 옮기지 않는다)
 import { randomBytes } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { importJobs } from '@lefa/db';
 import { isNotFound, type MultipartPart } from '@lefa/pipeline/storage';
 import { db } from './db';
+import { addArchive, ARCHIVE_QUOTA_FULL, diskShort, STORAGE_LOW, withArchiveRoom } from './import/quota';
 import { BIG_UPLOAD, MAGIC_BYTES, UPLOAD_CLASSES, magicOk, partCount, partLength, uploadClassOf, type UploadClass } from './big-upload-config';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { getStorage, put, read, readJson, removeObject, remove, stream, head, list } from './storage';
@@ -21,7 +22,7 @@ type State = {
   purpose?: 'import-archive'; importId?: string;
   status: 'open' | 'done'; createdAt: number; doneAt?: number;
 };
-export type UploadFail = { ok: false; status: 400 | 404 | 409 | 411 | 413 | 415 | 429; error: string; code: string };
+export type UploadFail = { ok: false; status: 400 | 404 | 409 | 411 | 413 | 415 | 429 | 507; error: string; code: string };
 const fail = (status: UploadFail['status'], code: string, error: string): UploadFail => ({ ok: false, status, code, error });
 
 const ID = /^[0-9a-f]{32}$/;
@@ -62,11 +63,17 @@ export async function startUpload(userId: string, input: Record<string, unknown>
     key = `imports/${importId}/archive-${randomBytes(4).toString('hex')}.zip`; // 같은 가져오기에 동시에 올려도 겹치지 않는 이름 (stats.archives에 적히는 이름이 곧 키)
   }
   const type = typeof input.type === 'string' ? input.type.slice(0, 100) : '';
-  const store = await getStorage();
-  const mp = await store.multipart.create(key, { contentType: type || undefined });
   const parts = partCount(size);
-  await putState({ v: 1, id, userId, name, type, size, cls, key, mp, partBytes: BIG_UPLOAD.partBytes, parts, purpose, importId, status: 'open', createdAt: Date.now() });
-  return { ok: true, id, partBytes: BIG_UPLOAD.partBytes, parts };
+  const open = async (): Promise<Started> => {
+    const store = await getStorage();
+    const mp = await store.multipart.create(key, { contentType: type || undefined });
+    await putState({ v: 1, id, userId, name, type, size, cls, key, mp, partBytes: BIG_UPLOAD.partBytes, parts, purpose, importId, status: 'open', createdAt: Date.now() });
+    return { ok: true, id, partBytes: BIG_UPLOAD.partBytes, parts };
+  };
+  if (purpose !== 'import-archive') return open();
+  // 가져오기 압축: 한 사람의 개수 · 크기 한도와 디스크 여유를 본 뒤에 연다. 연 업로드는 말한 크기만큼 한도를 차지한다
+  if (await diskShort(size)) return fail(507, 'storage_low', STORAGE_LOW);
+  return (await withArchiveRoom(userId, size, {}, open)) ?? fail(429, 'import_quota', ARCHIVE_QUOTA_FULL);
 }
 
 /** 조각 하나. body는 요청 본문 그대로(스트림) — 길이는 Content-Length로 미리 알려야 한다 */
@@ -105,10 +112,7 @@ export async function finishUpload(userId: string, id: string, parts: unknown): 
   const first = await store.get(s.key, { start: 0, end: MAGIC_BYTES - 1 }).catch(() => new Uint8Array(0));
   if (!magicOk(s.name, first)) { await abandon(); return fail(400, 'bad_content', `${s.name} doesn’t look like the kind of file its name says.`); }
   if (s.purpose === 'import-archive') {
-    // 가져오기의 압축 목록에 올린다 (한 문장으로, 동시에 두 개가 와도 서로를 지우지 않게)
-    const rows = await db.execute(sql`update import_jobs set stats = jsonb_set(coalesce(stats, '{}'::jsonb), '{archives}', case when coalesce(stats->'archives', '[]'::jsonb) ? ${s.key}::text then stats->'archives' else coalesce(stats->'archives', '[]'::jsonb) || to_jsonb(${s.key}::text) end), updated_at = now()
-      where id = ${s.importId} and user_id = ${userId} and status in ('created', 'ready', 'failed') returning id`) as unknown as { id: string }[];
-    if (!rows.length) { await abandon(); return fail(409, 'busy', 'This import is still being read, so it can’t take another file now. Wait until it finishes, or cancel it first.'); }
+    if (!(await addArchive(db, userId, s.importId!, s.key))) { await abandon(); return fail(409, 'busy', 'This import is still being read, so it can’t take another file now. Wait until it finishes, or cancel it first.'); }
     await remove(dirOf(userId, id)).catch(() => {}); // 파일은 이미 제자리 — 상태만 치운다
     return { ok: true, id, name: s.name, type: s.type, size: s.size };
   }
