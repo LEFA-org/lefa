@@ -1,5 +1,7 @@
 // 내 데이터 내보내기 (Figma A01 · Account & privacy, Data download ready).
-// 요청하면 워커가 zip을 만든다: lefa-data.json(계정 · 프로필 · 작품 · 버전 · 게시물 · 댓글 · 팔로우 · 저장 · 부품 목록 · 주문 · Media Lab 프로젝트) + 사진 · 원본 파일.
+// 요청하면 워커가 zip을 만든다: lefa-data.json(계정 · 프로필 · 작품 · 버전 · 게시물 · 댓글 · 팔로우 · 저장 · 컬렉션 · 부품 목록 · 주문 · Media Lab 프로젝트 ·
+// 문의와 답장 · 내 신고 · 이의 제기 · 피드백 · Founding 신청 · 알림) + 사진 · 원본 파일.
+// 남의 정보는 넣지 않는다: 답장 · 결정한 운영자의 이름, 알림을 일으킨 사람, 알림에 담긴 남의 댓글 글, 내부 처리 메모는 뺀다
 // Media Lab 프로젝트는 설정 · 장면 그래프(snapshot) · 들어온 길(entry) · 파일 목록(이름 · 종류 · 크기 — 사진 · 동영상 · 음원) · 내보낸 기록만 — 결과 영상 · 이미지는 만든 기기에만 있다.
 // 작품 · 게시물 · 브랜드 로고로 담고 남은 내 media 파일(다듬기 전 원본 등)은 other-files/에, 파생 사진의 원본 · 만든 방법은 derivedMedia에 (0064)
 // 주인이 계정에 보관한 결과(media_outputs)는 목록(mediaOutputs: 이름 · 종류 · 크기 · 기한)으로 — 파일은 Studio › Media에서 받는다
@@ -45,6 +47,8 @@ export async function exportFile(userId: string, id: string): Promise<{ key: str
   return { key: e.storageKey, bytes: e.bytes ?? 0, name: `lefa-data-${e.readyAt!.toISOString().slice(0, 10)}.zip` };
 }
 
+/** 알림의 data를 그대로 담는 종류 (남의 글이 들지 않는 것) */
+const OWN_NOTICE_KINDS = ['moderation', 'support', 'founding', 'import_done', 'import_failed', 'quote_ready', 'quote_rejected'];
 const safe = (s: string) => s.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'file';
 const q = async (query: ReturnType<typeof sql>) => (await db.execute(query)) as unknown as Row[];
 
@@ -107,6 +111,23 @@ export async function buildExport(exportId: string): Promise<void> {
     // Photo Mode 촬영 결과 (0066): 촬영 설정(카메라 · 환경 · 초점 부품) + 사진 파일(위 pathOf — 작품에 안 쓴 것은 other-files/)
     const photoResults = (await q(sql`select r.id, r.project_id, (select substr(sc, ${SAMPLE_COPY_TAG.length + 1}) from projects w, unnest(w.tags) sc where w.id = r.project_id and sc like ${SAMPLE_COPY_TAG + '%'} limit 1) as sample_work_id, rv.number as model_version, r.media_id, r.snapshot, r.width, r.height, r.source, r.created_at from photo_results r left join revisions rv on rv.id = r.revision_id where r.owner_id = ${uid} order by r.created_at`))
       .map(({ media_id, ...r }) => ({ ...r, file: media_id ? pathOf.get(String(media_id)) ?? null : null }));
+    // 컬렉션: 담긴 것은 저장(saved)처럼 작품 id만 — 남의 작품 제목은 그 뒤에 비공개가 됐을 수 있다
+    const collections = await q(sql`select c.name, c.description, c.visibility, c.created_at, c.updated_at,
+      coalesce((select jsonb_agg(jsonb_build_object('project_id', ci.project_id, 'added_at', ci.added_at) order by ci.added_at) from collection_items ci where ci.collection_id = c.id), '[]') as items
+      from collections c where c.owner_id = ${uid} order by c.created_at`);
+    // 문의와 답장: 답장한 운영자는 'lefa'
+    const supportRequests = await q(sql`select r.topic, r.subject, r.link, r.status, r.created_at, r.updated_at,
+      coalesce((select jsonb_agg(jsonb_build_object('from', case when m.staff then 'lefa' else 'you' end, 'body', m.body, 'created_at', m.created_at) order by m.created_at) from support_messages m where m.request_id = r.id), '[]') as messages
+      from support_requests r where r.user_id = ${uid} order by r.created_at`);
+    const reports = await q(sql`select target_kind, target_id, reason, note, status, created_at, resolved_at from reports where reporter_id = ${uid} order by created_at`);
+    const appeals = await q(sql`select target_kind, target_id, decision_at, body, status, created_at, decided_at from appeals where user_id = ${uid} order by created_at`);
+    const feedback = (await q(sql`select kind, message, project_id, screenshot_media_id, may_email, status, created_at, read_at from creator_feedback where user_id = ${uid} order by created_at`))
+      .map(({ screenshot_media_id, ...f }) => ({ ...f, screenshot: screenshot_media_id ? pathOf.get(String(screenshot_media_id)) ?? null : null }));
+    // reason(반려 · 중복 사유 코드)은 내부 기록이라 뺀다 — 신청한 사람에게 보낸 말은 message_to_applicant
+    const foundingApplications = await q(sql`select number, round, status, builds, links, work_ids, message, own_builds, email_news, message_to_applicant, apply_again_after, created_at, updated_at, decided_at from creator_applications where user_id = ${uid} order by created_at`);
+    // 알림: data는 Lefa가 나에게 한 말 · 내 것에 대한 종류만 그대로. 댓글 · 설명서 신고 등은 남의 글이 담겨 있어 뺀다
+    const notifications = (await q(sql`select kind, target_kind, target_id, data, created_at, read_at, emailed_at from notifications where user_id = ${uid} order by created_at`))
+      .map(({ data: d, ...n }) => (OWN_NOTICE_KINDS.includes(String(n.kind)) ? { ...n, data: d } : n));
     const data = {
       exportedAt: new Date().toISOString(),
       account: { email: u.email, createdAt: u.createdAt, emailConfirmed: !!u.emailVerifiedAt, googleConnected: !!u.googleSub, notificationPrefs: u.notificationPrefs },
@@ -125,6 +146,7 @@ export async function buildExport(exportId: string): Promise<void> {
         coalesce((select jsonb_agg(jsonb_build_object('type', ev.type, 'to', ev.to_state, 'at', ev.created_at) order by ev.created_at) from order_events ev where ev.order_id = o.id), '[]') as history
         from customer_orders o where o.buyer_id = ${uid} order by created_at`),
       mediaProjects, mediaLabUploads, brandPresets,
+      collections, supportRequests, reports, appeals, feedback, foundingApplications, notifications,
       // 부품 목록의 가격 계산 설정 (0068 · 0069): 작품마다 전체 상태(new · any) · 가격 기준(price_basis)과 줄마다 따로 고른 상태 (부품 · LDraw 색). 시세 값은 담지 않는다 — 계산하는 값이라서.
       // 저장된 'used'는 "새것과 중고 포함"이라(새것과 중고 매물 중 싼 것부터) 내려받는 파일에는 'any'로 적는다 — 중고만이라고 읽히지 않게
       partsPricePlans: await q(sql`select w.id as project_id, w.title, case coalesce(pl.cond, 'new') when 'used' then 'any' else 'new' end as overall, pl.basis as price_basis, coalesce((select jsonb_agg(jsonb_build_object('part', c.part, 'color', c.color, 'condition', case c.cond when 'used' then 'any' else 'new' end) order by c.part, c.color) from part_conditions c where c.project_id = w.id), '[]') as lines
@@ -154,7 +176,8 @@ export async function buildExport(exportId: string): Promise<void> {
     try {
       const text = new ZipPassThrough('lefa-data.json'); zip.add(text); text.push(strToU8(JSON.stringify(data, null, 2)), true);
       const readme = new ZipPassThrough('README.txt'); zip.add(readme);
-      readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, parts lists (and each work’s price settings: new, or new and used (any), overall and per line, and the price basis; each parts list also keeps the quantity it needed before your own parts, the new or used choice and the BrickLink part and colour picked in Studio), orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab saved kits.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
+      readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, collections, parts lists (and each work’s price settings: new, or new and used (any), overall and per line, and the price basis; each parts list also keeps the quantity it needed before your own parts, the new or used choice and the BrickLink part and colour picked in Studio), orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab saved kits.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
+        'supportRequests lists what you sent to Lefa support and the replies; reports, appeals, feedback and foundingApplications are the reports you filed, your appeals, the feedback you sent and your Founding Creators applications. notifications lists your notifications; what other people wrote is left out, and so are their names.\n' +
         'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
         'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
         'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n' +

@@ -56,6 +56,14 @@ describe.skipIf(!url)('deleting an account', () => {
     expect(g!.googleSub).toBeNull(); expect(g!.deletedAt).not.toBeNull();
   });
 
+  it('hides the public collections of an account that was deleted before collections were removed with it', async () => {
+    const old = await person('longgone');
+    const [c] = await db.insert(t.collections).values({ ownerId: old.id, name: 'Left behind', visibility: 'public' }).returning();
+    await db.update(t.users).set({ deletedAt: new Date() }).where(o.eq(t.users.id, old.id));
+    const q = new URLSearchParams({ __p: JSON.stringify({ id: c!.id }), __path: `/collections/${c!.id}` });
+    expect(wire.decode<{ notFound?: boolean }>(await (await app.request(`http://lefa.local/api/load/collection?${q}`)).text())).toMatchObject({ notFound: true });
+  });
+
   it('removes what they shared and their login, keeps threads and hides order details', async () => {
     const ana = await person('leaving'); const ben = await person('staying');
     const token = await (await import('../src/lib/tokens')).createToken(ana.id, 'Litor on Ana');
@@ -95,7 +103,33 @@ describe.skipIf(!url)('deleting an account', () => {
     const { newSlug } = await import('../src/lib/short-links');
     await db.insert(t.shortLinks).values([{ slug: newSlug(7), workId: p!.id, ownerId: ana.id }, { slug: newSlug(7), workId: benP!.id, ownerId: ben.id }]);
 
+    // 내 작품 집계: 개인정보 화면이 지운다고 말하는 것 — Media Lab 밖의 이벤트(작품 조회 · 공유)와 예전 조회 수(page_views)도. 남의 것은 남는다
+    await db.insert(t.analyticsEvents).values([{ kind: 'work_view', targetKind: 'project', targetId: p!.id, ownerId: ana.id, day: '2026-12-01', visitor: `del-wv-${stamp}` },
+      { kind: 'share_clicked', targetKind: 'project', targetId: p!.id, ownerId: ana.id, day: '2026-12-01', visitor: `del-sh-${stamp}` },
+      { kind: 'work_view', targetKind: 'project', targetId: benP!.id, ownerId: ben.id, day: '2026-12-01', visitor: `del-wv-ben-${stamp}` }]);
+    await db.insert(t.pageViews).values([{ targetKind: 'project', targetId: p!.id, ownerId: ana.id, day: '2026-12-01', visitor: `del-pv-${stamp}` },
+      { targetKind: 'project', targetId: benP!.id, ownerId: ben.id, day: '2026-12-01', visitor: `del-pv-ben-${stamp}` }]);
+    // 내 컬렉션(공개)과 남의 컬렉션
+    const [anaCol] = await db.insert(t.collections).values({ ownerId: ana.id, name: 'Castles', visibility: 'public' }).returning();
+    const [benCol] = await db.insert(t.collections).values({ ownerId: ben.id, name: 'Animals', visibility: 'public' }).returning();
+    await db.insert(t.collectionItems).values([{ collectionId: anaCol!.id, projectId: benP!.id }, { collectionId: benCol!.id, projectId: p!.id }]);
+    await db.update(t.profiles).set({ collectionOrder: [anaCol!.id] }).where(o.eq(t.profiles.userId, ana.id));
+    const shownCollection = async (id: string) => {
+      const q = new URLSearchParams({ __p: JSON.stringify({ id }), __path: `/collections/${id}` });
+      return wire.decode<{ notFound?: boolean }>(await (await app.request(`http://lefa.local/api/load/collection?${q}`)).text()).notFound !== true;
+    };
+    expect(await shownCollection(anaCol!.id)).toBe(true);
+
     expect(await rpc(ana.cookie, 'deleteMyAccount', ['pass1234', true])).toMatchObject({ ok: true });
+
+    expect(await shownCollection(anaCol!.id)).toBe(false);
+    expect(await shownCollection(benCol!.id)).toBe(true);
+    expect(await db.select().from(t.collections).where(o.eq(t.collections.ownerId, ana.id))).toHaveLength(0);
+    expect(await db.select().from(t.collectionItems).where(o.eq(t.collectionItems.collectionId, anaCol!.id))).toHaveLength(0);
+    for (const [table, col] of [[t.analyticsEvents, t.analyticsEvents.ownerId], [t.pageViews, t.pageViews.ownerId]] as const) {
+      expect(await db.select().from(table).where(o.eq(col, ana.id))).toHaveLength(0);
+      expect((await db.select().from(table).where(o.eq(col, ben.id))).length).toBeGreaterThan(0);
+    }
 
     const [u] = await db.select().from(t.users).where(o.eq(t.users.id, ana.id));
     expect(u!.deletedAt).not.toBeNull(); expect(u!.email).not.toBe(ana.email);

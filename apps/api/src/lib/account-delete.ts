@@ -1,10 +1,10 @@
 // 회원 탈퇴 (02-07, Figma A01 · Delete account).
-// 로그인 · 세션 · 토큰 · 프로필 · 올린 것(작품 · 버전 · 원본 · 게시물 · 사진) · 관계(팔로우 · 좋아요 · 저장 · 차단) · 부품 목록은 바로 지운다.
+// 로그인 · 세션 · 토큰 · 프로필 · 올린 것(작품 · 버전 · 원본 · 게시물 · 사진) · 관계(팔로우 · 좋아요 · 저장 · 차단) · 컬렉션 · 부품 목록 · 내 작품 집계(조회 · 가입 · 공유 · Media Lab 이벤트)는 바로 지운다.
+// 신고 · 문의 · 이의 제기 기록은 여기서 지우지 않는다 (보존 기간은 정책 결정 — docs/policies/privacy.md)
 // 남이 단 답글이 이어지도록 이 사람의 댓글은 내용만 지우고("Deleted account"), 주문 · 결제 기록은 법정 보존(5년) 동안 받는 사람 · 연락처 · 주소를 가려 둔다.
 // 주문이 users를 가리키므로 users 행은 빈 껍데기로 남는다 (메일은 풀어 줘서 같은 메일로 다시 가입할 수 있다)
 import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { MEDIA_LAB_EVENT_KINDS, PHOTO_EVENT_KINDS } from '@lefa/db';
 import { db } from './db';
 import { NO_PASSWORD } from './google';
 import { remove } from './storage';
@@ -74,15 +74,18 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from refused_syncs where user_id = ${userId}`);
     // Media Lab v2 프로젝트와 그 파일 목록 (올린 사진 · 동영상 · 음원 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from media_projects where owner_id = ${userId}`);
-    // Media Lab에서 내가 한 일의 기록 (0059 퍼널 이벤트) — 계정은 지운 표시만 남아 FK cascade가 돌지 않으니 직접
-    await tx.execute(sql`delete from analytics_events where owner_id = ${userId} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)})`);
+    // 내 작품 집계 (개인정보 화면: 계정을 지우면 내 작품에 대한 숫자도 지운다): 분석 이벤트(조회 · 공유 · 링크 · Media Lab · Photo Mode …)와 예전 조회 수.
+    // 계정은 지운 표시만 남아 FK cascade가 돌지 않으니 직접
+    await tx.execute(sql`delete from analytics_events where owner_id = ${userId}`);
+    await tx.execute(sql`delete from page_views where owner_id = ${userId}`);
+    // 컬렉션 (담긴 줄은 따라 지워진다) — 공개 컬렉션이 탈퇴 뒤에도 열리지 않게
+    await tx.execute(sql`delete from collections where owner_id = ${userId}`);
     // 계정에 보관한 Media Lab 결과 (파일은 위의 outputs/<사람> 폴더째)
     await tx.execute(sql`delete from media_outputs where owner_id = ${userId}`);
     // 내보내기 작업 줄은 남지만(이번 달 사용량 · 통계) 얼린 스냅샷(글자 · 장면 — 0061)은 지운다
     await tx.execute(sql`update media_jobs set snapshot = null, snapshot_hash = null where user_id = ${userId}`);
-    // Photo Mode 촬영 결과 (0066 — 사진 파일은 아래 media와 함께 지워진다) · 촬영 이벤트 기록
+    // Photo Mode 촬영 결과 (0066 — 사진 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from photo_results where owner_id = ${userId}`);
-    await tx.execute(sql`delete from analytics_events where owner_id = ${userId} and kind in (${sql.join(PHOTO_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)})`);
     // 브랜드 프리셋 (ML-105 — 로고 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from brand_presets where owner_id = ${userId}`);
     // 영상 엔딩의 짧은 주소 (ML-106 — 작품을 지우면 함께 지워지지만, 남는 줄이 없게 직접)
@@ -93,7 +96,7 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
 
     // 프로필은 이름만 남은 빈 껍데기 (남은 댓글 · 알림의 이름이 "Deleted account")
     await tx.execute(sql`update profiles set display_name = ${DELETED_NAME}, handle = null, bio = '', location = '', links = '[]'::jsonb,
-      avatar_media_id = null, cover_media_id = null, featured_project_ids = '{}' where user_id = ${userId}`);
+      avatar_media_id = null, cover_media_id = null, featured_project_ids = '{}', collection_order = '{}' where user_id = ${userId}`);
     await tx.execute(sql`delete from media where owner_id = ${userId}`);
     await tx.execute(sql`update users set email = ${`deleted-${userId}@deleted.invalid`}, password_hash = ${`${NO_PASSWORD}${randomBytes(16).toString('hex')}`},
       google_sub = null, email_verified_at = null, notification_prefs = '{}'::jsonb, role = 'member', deleted_at = now() where id = ${userId}`);

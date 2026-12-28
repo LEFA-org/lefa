@@ -26,6 +26,52 @@ describe.skipIf(!url)('downloading your data', () => {
     }
   });
 
+  it('includes collections, support talk, reports, appeals, feedback, the Founding application and notifications — without other people’s details', async () => {
+    const stamp = Date.now();
+    const person = async (name: string) => {
+      const [u] = await db.insert(t.users).values({ email: `export-${name}-${stamp}@secret.local`, passwordHash: 'x' }).returning();
+      await db.insert(t.profiles).values({ userId: u!.id, displayName: `Name ${name} ${stamp}`, handle: `x${name}${stamp % 100000}` });
+      return u!.id;
+    };
+    const me = await person('me'); const other = await person('other'); const staff = await person('staff');
+    const [theirs] = await db.insert(t.projects).values({ ownerId: other, title: `Their castle ${stamp}`, slug: `tc-${stamp}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const [col] = await db.insert(t.collections).values({ ownerId: me, name: 'To build', description: 'soon', visibility: 'public' }).returning();
+    await db.insert(t.collectionItems).values({ collectionId: col!.id, projectId: theirs!.id });
+    await db.insert(t.collections).values({ ownerId: other, name: `Their list ${stamp}` });
+    const [req] = await db.insert(t.supportRequests).values({ userId: me, topic: 'bug', subject: 'It broke', status: 'waiting' }).returning();
+    await db.insert(t.supportMessages).values([{ requestId: req!.id, authorId: me, body: 'It broke when I saved' }, { requestId: req!.id, authorId: staff, staff: true, body: 'Fixed now', createdAt: new Date(Date.now() + 1000) }]);
+    await db.insert(t.reports).values([{ reporterId: me, targetKind: 'project', targetId: theirs!.id, reason: 'spam', note: 'my note', status: 'actioned', resolvedBy: staff, assigneeId: staff, resolvedAt: new Date() },
+      { reporterId: other, targetKind: 'user', targetId: me, reason: 'harassment', note: `their note about me ${stamp}` }]);
+    await db.insert(t.appeals).values({ userId: me, targetKind: 'post', targetId: theirs!.id, decisionAt: new Date(), body: 'please bring it back', decidedBy: staff });
+    const shotKey = `media/${me}/shot.png`; await storage.put(shotKey, Buffer.from('png-bytes'));
+    const [shot] = await db.insert(t.media).values({ ownerId: me, kind: 'image', storageKey: shotKey, mime: 'image/png', bytes: 9 }).returning();
+    await db.insert(t.creatorFeedback).values({ userId: me, kind: 'idea', message: 'Add a dark brick', screenshotMediaId: shot!.id, readBy: staff, status: 'read' });
+    await db.insert(t.creatorApplications).values({ userId: me, round: 1, status: 'rejected', builds: ['Castle'], message: 'pick me', reason: 'internal_code', messageToApplicant: 'Next time', decidedBy: staff });
+    await db.insert(t.notifications).values([
+      { userId: me, kind: 'comment', actorId: other, targetKind: 'project', targetId: theirs!.id, data: { excerpt: `what they wrote ${stamp}` } },
+      { userId: me, kind: 'moderation', data: { moderation: { action: 'hidden', kind: 'post', title: 'My post', reason: 'Spam or advertising', message: 'Please remove the ad' } } },
+    ]);
+
+    const made = await ex.requestExport(me);
+    await ex.buildExport(made.id);
+    const files = unzipSync(await storage.read(`exports/${me}/${made.id}.zip`));
+    const raw = strFromU8(files['lefa-data.json']!);
+    const data = JSON.parse(raw);
+    expect(data.collections).toEqual([expect.objectContaining({ name: 'To build', description: 'soon', visibility: 'public', items: [{ project_id: theirs!.id, added_at: expect.any(String) }] })]);
+    expect(data.supportRequests).toEqual([expect.objectContaining({ topic: 'bug', subject: 'It broke', status: 'waiting',
+      messages: [expect.objectContaining({ from: 'you', body: 'It broke when I saved' }), expect.objectContaining({ from: 'lefa', body: 'Fixed now' })] })]);
+    expect(data.reports).toEqual([expect.objectContaining({ target_kind: 'project', target_id: theirs!.id, reason: 'spam', note: 'my note', status: 'actioned' })]);
+    expect(data.appeals).toEqual([expect.objectContaining({ body: 'please bring it back', status: 'open' })]);
+    expect(data.feedback).toEqual([expect.objectContaining({ kind: 'idea', message: 'Add a dark brick', screenshot: expect.stringMatching(/^other-files\//) })]);
+    expect(strFromU8(files[data.feedback[0].screenshot]!)).toBe('png-bytes');
+    expect(data.foundingApplications).toEqual([expect.objectContaining({ round: 1, status: 'rejected', message: 'pick me', message_to_applicant: 'Next time' })]);
+    expect(data.notifications.map((n: { kind: string }) => n.kind).sort()).toEqual(['comment', 'moderation']);
+    expect(data.notifications.find((n: { kind: string }) => n.kind === 'moderation').data.moderation).toMatchObject({ message: 'Please remove the ad' });
+    // 남의 것: 이름 · 메일 · 운영자 id · 남이 쓴 글 · 남의 컬렉션 · 내부 코드
+    for (const secret of [`Name other ${stamp}`, `Name staff ${stamp}`, '@secret.local', staff, `what they wrote ${stamp}`, `their note about me ${stamp}`, `Their list ${stamp}`, `Their castle ${stamp}`, 'internal_code'])
+      expect(raw.replace(`export-me-${stamp}@secret.local`, ''), secret).not.toContain(secret);
+  });
+
   it('packs the data and the original files, and only the owner can download it', async () => {
     const ana = users.ana!.id;
     const [p] = await db.insert(t.projects).values({ ownerId: ana, title: 'Moon Base', slug: `mb-${Date.now()}`, status: 'published', permissions: t.DEFAULT_PERMISSIONS, showcase: { edges: 'bold' } }).returning();

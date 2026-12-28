@@ -11,7 +11,7 @@ const LDR = ['0 Mobile sweep', '0 Name: mobile-sweep.ldr', '0 Author: e2e', '', 
 const probe = () => {
   const vw = innerWidth; const found = [];
   const sel = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].slice(0, 2).map((c) => `.${c}`).join('')}`;
-  const visible = (el) => { const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const visible = (el) => { const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false; if (el.checkVisibility && !el.checkVisibility()) return false; /* 닫힌 <details> 안(content-visibility)은 그려지지 않아도 칸이 남는다 */ const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const scrollBox = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const c = getComputedStyle(p); if (/(auto|scroll|hidden|clip)/.test(c.overflowX) && p.scrollWidth > p.clientWidth - 1 || /(auto|scroll)/.test(c.overflowX)) return true; if (c.visibility === 'hidden' || c.display === 'none') return true; } return false; };
   // 고정 · 붙는 막대(아래 탭 · 위 머리글) 안의 것은 화면 위를 덮는 것이 맞다
   const pinned = (el) => { for (let q = el; q && q !== document.body; q = q.parentElement) { const ps = getComputedStyle(q).position; if (ps === 'fixed' || ps === 'sticky') return true; } return false; };
