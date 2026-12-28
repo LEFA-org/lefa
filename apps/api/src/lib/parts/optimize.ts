@@ -122,8 +122,9 @@ export type PlanLine = {
 export type Savings = { owned: number; ownAnyColor: number; hiddenColor: number; condition: number; mould: number };
 export type Plan = {
   lines: PlanLine[];
+  /** unpricedPieces: 살 수량 중 cost에 들어 있지 않은 개수 — 값을 모르는 줄(cost null)은 그 줄의 전부, 나머지는 short + unconfirmed */
   /** complete: 사려는 수량 전부의 단가를 확인했다 (모자라거나 미확인인 수량이 없고 값을 모르는 줄이 없다) — 아니면 cost는 확인한 만큼일 뿐이다 */
-  totals: { naive: number | null; cost: number | null; priced: number; unpriced: number; pieces: number; buyPieces: number; hiddenPieces: number; ownedPieces: number; shortPieces: number; unconfirmedPieces: number; complete: boolean };
+  totals: { naive: number | null; cost: number | null; priced: number; unpriced: number; pieces: number; buyPieces: number; hiddenPieces: number; ownedPieces: number; shortPieces: number; unconfirmedPieces: number; unpricedPieces: number; complete: boolean };
   savings: Savings;
   /** 먼저 볼 줄 — 확인 필요 · 못 구함 · 희소 · 비용이 몰린 줄 */
   review: { part: string; color: number; why: 'check' | 'unavailable' | 'rare' | 'scarce' | 'costly'; share?: number }[];
@@ -529,6 +530,7 @@ export function optimize(input: PlanInput, market: Market, opts: { noUsed?: bool
     used.saving = round(used.saving);
   }
   const shortPieces = sum((l) => l.short); const unconfirmedPieces = sum((l) => l.unconfirmed);
+  const unpricedPieces = sum((l) => l.cost === null ? l.buys.reduce((s, b) => s + b.qty, 0) : l.short + l.unconfirmed);
   return {
     used,
     lines,
@@ -536,7 +538,7 @@ export function optimize(input: PlanInput, market: Market, opts: { noUsed?: bool
       naive: naiveAll === null ? null : round4(naiveAll), cost: cost === null ? null : round4(cost), priced: priced.length, unpriced: lines.length - priced.length,
       pieces: sum((l) => l.need), buyPieces: sum((l) => l.buys.reduce((s, b) => s + b.qty, 0)), hiddenPieces: sum((l) => l.hidden),
       ownedPieces: sum((l) => l.ownSame + l.ownOther.reduce((s, x) => s + x.qty, 0)),
-      shortPieces, unconfirmedPieces, complete: lines.length > 0 && priced.length === lines.length && !shortPieces && !unconfirmedPieces,
+      shortPieces, unconfirmedPieces, unpricedPieces, complete: lines.length > 0 && priced.length === lines.length && !shortPieces && !unconfirmedPieces,
     },
     savings: { owned: round(savings.owned), ownAnyColor: round(savings.ownAnyColor), hiddenColor: round(savings.hiddenColor), condition: round(savings.condition), mould: round(savings.mould) },
     review,

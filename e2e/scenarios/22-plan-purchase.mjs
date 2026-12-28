@@ -35,6 +35,9 @@ export default {
     // 번호가 안 맞는 두 줄은 가격이 없다 — 그래서 합계는 "지금까지 확인된 금액"으로 정직하게 나온다 (완성 합계가 아니다)
     await p.getByTestId('plan-summary').waitFor({ timeout: 30000 });
     await p.getByTestId('plan-partial').waitFor({ timeout: 2000 });
+    // 합계에서 빠진 것은 줄 수가 아니라 개수로 말한다 (값을 모르는 줄의 전부 + 모자라거나 상세를 모르는 수량)
+    const note = await p.getByTestId('plan-partial').innerText();
+    expect(/[1-9][0-9,]* of the pieces to buy are not priced yet/.test(note), `the note does not count the pieces left out: ${note}`);
     await shot('plan');
     const lots = await p.getByTestId('plan-table').locator('tbody tr[data-testid=plan-row]').count();
     expect(lots > 0, 'the plan has nothing to buy');
