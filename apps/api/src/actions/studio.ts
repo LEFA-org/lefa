@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, max, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from '@api/request';
 import { redirect } from '@api/request';
 import { comments, DEFAULT_PERMISSIONS, jobs, media, postMedia, posts, projectMedia, projects, projectSources, revisions, type ProjectPermissions, type ShowcaseSettings, type ThreeDPreset } from '@lefa/db';
@@ -16,8 +16,8 @@ import { appendToGallery, firstStill, galleryFull, galleryRoom } from '@api/lib/
 import { alsoUsedIn, deriveMedia, discardPrepared, insertPrepared, replaceGalleryPhoto, restoreGalleryPhoto, type AlsoUsedIn, type DeriveCode } from '@api/lib/media-derive';
 import { cleanDerivation, cropOutputSize } from '@api/lib/media-derive-config';
 import { removeInstructions as removePdf, retireInstructions as retirePdf, setInstructions } from '@api/lib/guide/pdfs';
-import { createRevision, uploadBlocked } from '@api/lib/revision-upload';
-import { put, remove } from '@api/lib/storage';
+import { createRevision, removeOwnSource, uploadBlocked } from '@api/lib/revision-upload';
+import { ABUSE_LIMITS } from '@api/lib/abuse-limits-config';
 import { LIMITS, rateLimited, SLOW_DOWN } from '@api/lib/limits';
 import { checkLink } from '@api/lib/links';
 import { licenseOf } from '@api/lib/licenses';
@@ -194,6 +194,7 @@ export async function addProjectPhotos(id: string, form: FormData): Promise<Acti
   const files = all.filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
   const full = galleryFull(await galleryRoom(id), files.length);
   if (full) return { error: full };
+  if (files.length && await rateLimited(`photos:${v.id}`, ...ABUSE_LIMITS.photoUploadsPerUser)) return { error: SLOW_DOWN };
   // 동영상(IMP-02)도 갤러리에: MP4 · WebM, 100 MB까지. poster:<i> = 브라우저가 그린 첫 화면, duration:<i> = 브라우저가 읽은 길이 (i는 받은 순서)
   const ids: string[] = []; const errors: string[] = []; let videos = 0;
   for (const [i, f] of files.entries()) {
@@ -446,22 +447,34 @@ export async function cancelUpload(revisionId: string): Promise<ActionState> {
   const v = await me();
   const [rv] = await db.select({ r: revisions, owner: projects.ownerId }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
   if (!rv || rv.owner !== v.id) return { error: 'Version not found.' };
-  if (rv.r.status === 'ready') return { error: 'This version is already converted.' };
+  const done = { error: 'This version is already converted.' };
+  if (rv.r.status === 'ready') return done;
+  // 확인한 뒤 워커가 변환을 끝냈으면 지우지 않는다
+  const [gone] = await db.delete(revisions).where(and(eq(revisions.id, revisionId), ne(revisions.status, 'ready'))).returning({ id: revisions.id });
+  if (!gone) return done;
   await db.delete(jobs).where(and(eq(jobs.kind, 'convert_revision'), sql`${jobs.payload}->>'revisionId' = ${revisionId}`, inArray(jobs.status, ['queued', 'failed'])));
-  await db.delete(revisions).where(eq(revisions.id, revisionId));
-  await remove(rv.r.sourceFileKey.split('/').slice(0, -1).join('/')).catch(() => {}); // 버전마다 따로인 원본 폴더째
+  await removeOwnSource(rv.r.projectId, rv.r.sourceFileKey);
   revalidatePath(`/studio/projects/${rv.r.projectId}`);
   return { ok: true, message: `Cancelled v${rv.r.number}` };
 }
 
+/** 실패한 버전만 다시 변환한다. 대기 수 · 횟수 제한은 업로드와 같다 */
 export async function retryRevision(revisionId: string): Promise<ActionState> {
   const v = await me();
   const [rv] = await db.select({ r: revisions, owner: projects.ownerId }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
   if (!rv || rv.owner !== v.id) return { error: 'Version not found.' };
-  await db.update(revisions).set({ status: 'uploaded', failure: null, progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } }).where(eq(revisions.id, revisionId));
-  await enqueue(db, 'convert_revision', { revisionId, makeCurrent: true });
+  const going = { ok: true, message: 'Converting again…' };
+  if (rv.r.status === 'ready') return { error: 'This version is already converted.' };
+  if (rv.r.status !== 'failed') return going; // 이미 기다리거나 도는 중 (두 번 눌러도 작업은 하나)
+  const blocked = await uploadBlocked(v.id);
+  if (blocked) return { error: blocked };
+  await db.transaction(async (tx) => {
+    const [again] = await tx.update(revisions).set({ status: 'uploaded', failure: null, progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } })
+      .where(and(eq(revisions.id, revisionId), eq(revisions.status, 'failed'))).returning({ id: revisions.id });
+    if (again) await enqueue(tx, 'convert_revision', { revisionId, makeCurrent: true });
+  });
   revalidatePath(`/studio/projects/${rv.r.projectId}`);
-  return { ok: true, message: 'Converting again…' };
+  return going;
 }
 
 export async function makeCurrent(revisionId: string): Promise<ActionState> {
@@ -505,6 +518,8 @@ export async function savePost(postId: string | null, _: ActionState, form: Form
   const before = postId ? (await db.select({ body: posts.body, visibility: posts.visibility }).from(posts).where(and(eq(posts.id, postId), eq(posts.authorId, v.id))))[0] : undefined;
   const rude = before && before.body === body && !(before.visibility === 'draft' && visibility !== 'draft') ? null : contentError(body);
   if (rude) return { error: rude };
+  // 파일이 함께 오는 저장만 업로드 횟수를 센다 (글만 고치는 것은 그대로)
+  if ((files.length || (revisionId && str(form, 'poster', 1))) && await rateLimited(`photos:${v.id}`, ...ABUSE_LIMITS.photoUploadsPerUser)) return { error: SLOW_DOWN };
   // 3D 프리셋: 기본 시점 · 포스터 · 배경 · 3D 댓글 · 부품 정보
   let preset: ThreeDPreset | null = null;
   if (revisionId) {

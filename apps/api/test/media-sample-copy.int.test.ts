@@ -119,6 +119,31 @@ describe.skipIf(!url)('photo mode · shoot an official sample model', () => {
     expect(new Set(racers.map((r: { workId: string }) => r.workId)).size).toBe(1); expect(await copyOf(who.gone.id)).toHaveLength(1);
   });
 
+  it('nothing done to the copy removes the sample’s files', async () => {
+    await storage.put(sampleKeys.source, '0 sample'); await storage.put(`${sampleKeys.pkg}/manifest.json`, '{}');
+    const [nu] = await db.insert(t.users).values({ email: `smc-keeps-${stamp}@t.local`, passwordHash: 'x' }).returning();
+    await db.insert(t.profiles).values({ userId: nu!.id, displayName: 'Smc keeps' });
+    const u: Who = { id: nu!.id, cookie: randomBytes(24).toString('base64url') };
+    await db.insert(t.sessions).values({ id: createHash('sha256').update(u.cookie).digest('hex'), userId: u.id, expiresAt: new Date(Date.now() + 3600_000) });
+    const studio = async (fn: string, args: unknown[]) => (await decode(await web(`/api/rpc/studio/${fn}`, u, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })));
+    const copy = async () => { const { workId } = await adopt(u, sampleId); const [r] = await db.select().from(t.revisions).where(o.eq(t.revisions.projectId, workId)); return { workId, rev: r! }; };
+    const intact = async () => expect([await storage.exists(sampleKeys.source), await storage.exists(`${sampleKeys.pkg}/manifest.json`)]).toEqual([8, 2]);
+
+    const c = await copy();
+    // 변환이 끝난 버전은 다시 변환하지도, 지우지도 않는다
+    for (const fn of ['cancelUpload', 'retryRevision']) expect((await studio(fn, [c.rev.id])).data, fn).toEqual({ error: 'This version is already converted.' });
+    await intact();
+    // 어떤 까닭으로든 끝나지 않은 상태가 돼도, 지우는 것은 복사본의 버전 줄뿐
+    for (const status of ['failed', 'uploaded', 'converting'] as const) {
+      const [r] = await db.insert(t.revisions).values({ projectId: c.workId, number: 2, source: 'web_upload', status, sourceFileKey: sampleKeys.source, sourceFileName: 'x.ldr' }).returning();
+      expect((await studio('cancelUpload', [r!.id])).data).toMatchObject({ ok: true });
+      await intact();
+    }
+    await studio('deleteProject', [c.workId]);
+    expect(await copyOf(u.id)).toEqual([]);
+    await intact();
+  });
+
   it('stays out of the Studio lists and the New media work picker', async () => {
     const { workId } = await adopt(who.a, sampleId);
     expect((await mp.wizardWorks(who.a.id)).map((w) => w.id)).not.toContain(workId);

@@ -121,7 +121,7 @@ function VersionCards({ v, projectId }: { v: VersionState; projectId: string }) 
   if (n.status === 'failed') return (
     <section className="lf-panel lf-stack lf-pc__card" aria-label={t('It couldn’t be read')}>
       <Alert tone="danger" title={t('Version {v} couldn’t be read', { v: n.number })}>
-        {t('Step: {step} — “{message}”.', { step: n.failure?.step ?? '—', message: n.failure?.message ?? '' })} {v.current ? t('Nothing changed: version {v} is still current.', { v: v.current.number }) : ''}
+        {t('Step: {step} — “{message}”.', { step: n.failure?.step ?? '—', message: n.failure ? t(n.failure.message) : '' })} {v.current ? t('Nothing changed: version {v} is still current.', { v: v.current.number }) : ''}
       </Alert>
       <div className="lf-row lf-row--wrap" style={{ gap: 8 }}><ActionButton icon={<RefreshCw size={14} />} action={retryRevision.bind(null, n.id)}>{t('Try again')}</ActionButton>{litor && <LitorSoon label={t('Fix in Litor')} />}</div>
       {litor && <p className="lf-caption">{t('Fix in Litor will open this work in Litor on your computer, using its Lefa work ID.')}</p>}

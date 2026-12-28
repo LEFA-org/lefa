@@ -82,7 +82,7 @@ export default function ModelVersions() {
           <ConversionSteps c={live} />
           {live.status === 'failed' ? (
             <>
-              <Alert tone="danger" title={t('Problem while {step}', { step: t(STEP[live.failure?.step ?? ''] ?? 'converting') })}>{live.failure?.message} {current ? t('v{v} stays current.', { v: current.number }) : ''}</Alert>
+              <Alert tone="danger" title={t('Problem while {step}', { step: t(STEP[live.failure?.step ?? ''] ?? 'converting') })}>{live.failure && t(live.failure.message)} {current ? t('v{v} stays current.', { v: current.number }) : ''}</Alert>
               <div className="lf-row lf-row--between lf-row--wrap">
                 <span className="lf-caption">{current ? `${t('v{v} stays current.', { v: current.number })} ` : ''}{t('Nothing is published until you choose.')}</span>
                 <div className="lf-row lf-row--wrap">

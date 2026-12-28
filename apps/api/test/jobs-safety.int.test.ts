@@ -31,6 +31,29 @@ describe.skipIf(!url)('job and publish safety', () => {
     expect((await db.select().from(t.jobs).where(o.eq(t.jobs.id, id)))[0]!.status).toBe('done');
   });
 
+  it('stops taking back a conversion whose worker keeps dying, and marks the version failed', async () => {
+    const p = await project();
+    const rev = async (number: number) => (await db.insert(t.revisions).values({ projectId: p.id, number, status: 'converting', source: 'web_upload', sourceFileKey: `sources/${p.id}/${number}/m.ldr`, sourceFileName: 'm.ldr' }).returning())[0]!;
+    const stale = (revisionId: string, attempts: number) => db.insert(t.jobs).values({ kind: 'convert_revision', payload: { revisionId }, status: 'running', attempts, lockedAt: new Date(Date.now() - 11 * 60_000), runAfter: new Date(0) }).returning();
+    const spent = await rev(1); const again = await rev(2); const other = await rev(3);
+    const [a] = await stale(spent.id, 3);
+    const [b] = await stale(again.id, 2);
+    const [c] = await stale(other.id, 3); // 같은 버전에 새 작업이 기다리면 버전은 그대로
+    await db.insert(t.jobs).values({ kind: 'convert_revision', payload: { revisionId: other.id }, runAfter: new Date(Date.now() + 3600_000) });
+    const claimed = (await pipe.claim(db))!;
+    expect([claimed.id, claimed.attempts]).toEqual([b!.id, 3]);
+    const job = async (id: string) => (await db.select().from(t.jobs).where(o.eq(t.jobs.id, id)))[0]!;
+    const version = async (id: string) => (await db.select().from(t.revisions).where(o.eq(t.revisions.id, id)))[0]!;
+    expect([(await job(a!.id)).status, (await job(c!.id)).status]).toEqual(['failed', 'failed']);
+    expect(await version(spent.id)).toMatchObject({ status: 'failed', failure: { step: 'internal', message: pipe.ABANDONED_CONVERSION } });
+    expect([(await version(again.id)).status, (await version(other.id)).status]).toEqual(['converting', 'converting']);
+    // 세 번째도 죽으면 그때 끝낸다
+    await db.update(t.jobs).set({ lockedAt: new Date(Date.now() - 11 * 60_000) }).where(o.eq(t.jobs.id, b!.id));
+    expect((await pipe.claim(db))?.id).not.toBe(b!.id);
+    expect([(await job(b!.id)).status, (await version(again.id)).status]).toEqual(['failed', 'failed']);
+    await db.delete(t.jobs).where(o.sql`${t.jobs.payload}->>'revisionId' = ${other.id}`);
+  });
+
   it('requeues an upload left without a job and removes source folders nothing points to', async () => {
     const { sweep } = await import('../../worker/src/sweep');
     const p = await project();

@@ -6,6 +6,9 @@ import { db } from '@api/lib/db';
 import { deleteAccount } from '@api/lib/account-delete';
 import { requestExport } from '@api/lib/data-export';
 import { loginFailed, loginLocked } from '@api/lib/auth-email';
+import { SLOW_DOWN } from '@api/lib/limits';
+import { mailLimited } from '@api/lib/mail-limits';
+import { ABUSE_LIMITS } from '@api/lib/abuse-limits-config';
 import { hasPassword } from '@api/lib/google';
 import { dismiss, HINTS, restore, type Hint } from '@api/lib/hints';
 import { saveImage } from '@api/lib/media';
@@ -148,6 +151,7 @@ export async function resendVerification(): Promise<SettingsState> {
   if (!v) return { error: 'Log in first.' };
   const [u] = await db.select({ verified: users.emailVerifiedAt, email: users.email }).from(users).where(eq(users.id, v.id));
   if (u?.verified) return { ok: true, message: 'Your email is already confirmed' };
+  if (await mailLimited('verify', u!.email, ABUSE_LIMITS.verifyPerIp, ABUSE_LIMITS.verifyPerEmail)) return { error: SLOW_DOWN };
   const { sendVerification } = await import('@api/lib/auth-email');
   await sendVerification(v.id, u!.email);
   return { ok: true, message: `We sent a link to ${u!.email}` };

@@ -8,6 +8,8 @@ import { appeal, suspensionOf } from '@api/lib/moderation';
 import { sendMailSoft } from '@api/lib/outbox';
 import { LOGIN_LIMIT, loginFailed, loginLocked, loginSucceeded, sendVerification } from '@api/lib/auth-email';
 import { LIMITS, rateLimited, requestIp, SLOW_DOWN } from '@api/lib/limits';
+import { mailLimited } from '@api/lib/mail-limits';
+import { ABUSE_LIMITS } from '@api/lib/abuse-limits-config';
 import { checkHandle, type HandleCheck } from '@api/lib/handles';
 import { recordEvent } from '@api/lib/analytics-events';
 import { claimInvite } from '@api/lib/invites';
@@ -76,6 +78,9 @@ const resetId = (t: string) => createHash('sha256').update(t).digest('hex');
 
 export async function requestReset(_: FormState, form: FormData): Promise<FormState> {
   const email = str(form, 'email').toLowerCase();
+  const sent = `/reset?sent=${encodeURIComponent(email)}`;
+  // 횟수를 넘으면 메일만 보내지 않는다. 계정이 있든 없든 똑같이 세고, 화면도 같다
+  if (await mailLimited('reset', email, ABUSE_LIMITS.resetPerIp, ABUSE_LIMITS.resetPerEmail)) redirect(sent);
   const [u] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
   // 계정이 있든 없든 같은 화면 — 어떤 메일이 가입돼 있는지 드러내지 않는다
   if (u) {
@@ -83,7 +88,7 @@ export async function requestReset(_: FormState, form: FormData): Promise<FormSt
     await db.insert(passwordResets).values({ id: resetId(token), userId: u.id, expiresAt: new Date(Date.now() + 30 * 60_000) });
     await sendMailSoft(email, 'Reset your Lefa password', `Open ${process.env.APP_URL ?? 'http://localhost:3000'}/reset/${token} within 30 minutes.`);
   }
-  redirect(`/reset?sent=${encodeURIComponent(email)}`);
+  redirect(sent);
 }
 
 export async function resetPassword(_: FormState, form: FormData): Promise<FormState> {

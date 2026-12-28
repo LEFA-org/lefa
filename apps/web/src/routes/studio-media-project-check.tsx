@@ -94,7 +94,7 @@ export default function MediaProjectCheck() {
                 </li>
               ))}
               {cancelled && <li data-tone="warning"><XCircle size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{t('Reading the file was cancelled')}<span className="lf-caption">{t('Try another file, or upload this one again to start over.')}</span></span></li>}
-              {state === 'failed' && !cancelled && <li data-tone="danger"><XCircle size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{t('The model file couldn’t be read')}{m!.failure && <span className="lf-caption">{m!.failure}</span>}</span></li>}
+              {state === 'failed' && !cancelled && <li data-tone="danger"><XCircle size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{t('The model file couldn’t be read')}{m!.failure && <span className="lf-caption">{t(m!.failure)}</span>}</span></li>}
               {state === 'missing' && <li data-tone="danger"><XCircle size={16} aria-hidden />{t('The model version was deleted')}</li>}
               {state === 'ready' && <li data-tone="success"><CheckCircle2 size={16} aria-hidden /><span className="lf-stack" style={{ gap: 2 }}>{m!.parts ? t('Model read: {n} parts', { n: t.num(m!.parts) }) : t('Model read')}{facts1 && <span className="lf-caption" data-testid="mc-facts">{[m!.title, facts1].join(' · ')}</span>}</span></li>}
               {state === 'ready' && m!.unmatched && m!.unmatched.undrawn > 0 && (

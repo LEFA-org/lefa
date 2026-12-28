@@ -244,3 +244,4 @@ import { rdPublic } from './ja/rd-public'; Object.assign(ja, rdPublic); // 재�
 import { rdEditor } from './ja/rd-editor'; Object.assign(ja, rdEditor); // リデザイン エディター・Photo Mode
 import { rdPages } from './ja/rd-pages'; Object.assign(ja, rdPages); // 재디자인 pages (미디어 랩 홈 · 결과물 · 편집 작업 상세 · 피드백 필터)
 import { rdStudio } from './ja/rd-studio'; Object.assign(ja, rdStudio); // Studio 재디자인
+import { securityGuards } from './ja/security-guards'; Object.assign(ja, securityGuards); // アップロード・読み込み・変換の保護
