@@ -146,7 +146,7 @@ export function NotificationPrefs({ prefs }: { prefs: ResolvedPrefs }) {
 export function BlockedList({ blocked }: { blocked: { user: CreatorRef; since: string }[] }) {
   const [list, setList] = useState(blocked);
   const [, start] = useTransition(); const { toast } = useToast(); const t = useT();
-  if (!list.length) return <p className="lf-caption">{t('You haven’t blocked anyone. Blocked people can’t follow you or comment on your work, and you won’t see their posts.')}</p>;
+  if (!list.length) return <p className="lf-caption">{t('You haven’t blocked anyone.')}</p>;
   return (
     <ul className="lf-blocklist">{list.map((b) => (
       <li key={b.user.id} className="lf-row" style={{ gap: 12 }}>

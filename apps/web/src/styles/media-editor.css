@@ -35,7 +35,8 @@
 .lf-mle-scene { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 8px; border-radius: 10px; border: 1px solid transparent; background: var(--ed-raise); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .lf-mle-scene:hover { border-color: var(--ed-line); }
 .lf-mle-scene[aria-pressed="true"] { border-color: var(--ed-accent); }
-.lf-mle-scene__thumb { flex: none; width: 72px; height: 44px; border-radius: 6px; }
+.lf-mle-scene__thumb { flex: none; width: 72px; height: 44px; border-radius: 6px; overflow: hidden; }
+.lf-mle-scene__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lf-mle-center { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; min-width: 0; min-height: 0; }
 .lf-mle-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lf-mle-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; margin-top: 12px; border: 1px dashed var(--ed-line); border-radius: 10px; color: var(--color-text-secondary); }

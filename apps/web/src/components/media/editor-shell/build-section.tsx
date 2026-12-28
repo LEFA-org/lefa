@@ -39,17 +39,20 @@ export function BuildSection({ bare }: { bare?: boolean } = {}) {
   };
   const auto = modelInfo ? assemblyMotionOf(modelInfo).direction : trackDir;
 
+  const badge = set > 0
+    ? <span className="lf-sd-badge" data-set data-testid="build-badge"><Pencil size={12} aria-hidden />{t('{n} set by you', { n: set })}</span>
+    : <span className="lf-sd-badge" data-testid="build-badge"><Sparkles size={12} aria-hidden />{t.ctx('Auto', 'build')}</span>;
+  // Build 묶음 안(bare)에서는 묶음 머리가 이미 "Build"라 제목 줄이 없다 — 배지는 방향 제목 옆에 (혼자 떠 있지 않게)
+  const inline = !!bare && !!state;
+
   return (
     <div className="lf-sd-build" data-testid="build-section" data-state={state ?? 'off'}>
-      <div className="lf-sd-build__head">
-        {/* Build 묶음 안(bare)에서는 묶음 머리가 이미 "Build"라 제목 없이 Auto · "N set by you"만 */}
+      {!inline && <div className="lf-sd-build__head">
         {!bare && <h3 className="lf-sd-build__title">{t('Build')}</h3>}
-        {set > 0
-          ? <span className="lf-sd-badge" data-set data-testid="build-badge"><Pencil size={12} aria-hidden />{t('{n} set by you', { n: set })}</span>
-          : <span className="lf-sd-badge" data-testid="build-badge"><Sparkles size={12} aria-hidden />{t.ctx('Auto', 'build')}</span>}
-      </div>
+        {badge}
+      </div>}
       {state && (
-        <SubmodelDirections state={state} stepsNote={hasSteps && firstTrack?.order === 'build-step'} view={view} trackDirection={trackDir} auto={auto} showTrack sheet={phone}
+        <SubmodelDirections state={state} stepsNote={hasSteps && firstTrack?.order === 'build-step'} view={view} trackDirection={trackDir} auto={auto} showTrack sheet={phone} badge={inline ? badge : undefined}
           onTrack={(d) => run((x) => setBuildDirectionIn(x, targets, d, auto), null)}
           onSet={(id, d) => run((x) => setSubmodelDirectionIn(x, targets, id, d), id)}
           onReset={() => run((x) => resetSubmodelDirectionsIn(x, targets), null)} />

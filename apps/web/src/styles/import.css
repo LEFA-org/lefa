@@ -189,7 +189,9 @@ a.lf-im-job__main:hover b { text-decoration: underline; }
   .lf-im-item__thumb { width: 44px; height: 44px; }
   .lf-im-role { order: 10; flex: 1 1 100%; }
   .lf-im-two { grid-template-columns: minmax(0, 1fr); }
-  .lf-im-bar { bottom: 8px; }
+  /* 아래 고정 줄은 화면 폭을 꽉 채워 바닥에 붙인다 (시안 30) */
+  .lf-im-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  .lf-im-bar .ult-button { min-height: 44px; }
   .lf-im-bar > div:last-child { flex: 1; justify-content: flex-end; }
   .lf-im-nums { gap: 24px; }
   .lf-im-hero { padding: 24px 16px; }
@@ -235,11 +237,14 @@ a.lf-im-job__main:hover b { text-decoration: underline; }
   .lf-im-item__ctl .lf-im-role { flex: 1 1 130px; width: auto; min-width: 0; }
   .lf-im-item__ctl > button:first-child { margin-right: auto; }
 }
+.lf-ontouch { display: none; }
 /* 손가락으로 쓰는 화면: 누르는 곳은 44px, 끌기는 되지 않으니 손잡이와 끌기 안내는 감추고 Merge 메뉴를 쓴다 */
 @media (pointer: coarse) {
   .lf-im-item__ctl button, .lf-im-item__ctl select { min-height: 44px; }
   .lf-im-item__ctl button { min-width: 44px; }
   .lf-im-group__head button, .lf-im-group__head select { min-height: 44px; }
   .lf-im-group__grip, .lf-im-note--hint { display: none; }
+  .lf-onmouse { display: none; }
+  .lf-ontouch { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) { .lf-im-group { transition: none; } }

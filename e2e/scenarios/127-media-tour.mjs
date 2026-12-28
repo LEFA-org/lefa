@@ -180,7 +180,10 @@ export default {
     const phone = await b.newContext({ storageState, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = ready(await phone.newPage());
     await m.goto(`${project}/edit`); await h1(m).filter({ hasText: title }).waitFor(); await m.getByTestId('quick-preview').waitFor(); await hydrated(m);
-    expect(await replay(m).evaluate((el) => Math.min(el.offsetHeight, el.offsetWidth)) >= 44, 'the ? button is under 44px on a phone');
+    // 폰 머리글에는 ?가 없다 — "Replay the tour" 줄은 More 시트(옛 화면은 Format 시트)에 있다
+    await m.getByRole('navigation', { name: 'Editor sections' }).getByRole('button', { name: process.env.E2E_TPL_V3 === '0' ? 'Format' : 'More' }).click();
+    await replay(m).scrollIntoViewIfNeeded();
+    expect(await replay(m).evaluate((el) => Math.min(el.offsetHeight, el.offsetWidth)) >= 44, 'the replay row is under 44px on a phone');
     await replay(m).click(); await tour(m).waitFor({ timeout: 20000 }); // 무거운 3D 화면이 그려지는 동안 눌림이 늦게 먹을 수 있다
     // 새 화면(템플릿 개편)의 폰은 갤러리가 Template 시트로 옮겨 가 미리보기가 화면 아래까지 길어진다 — 카드는 그 위(화면 안)에 놓인다
     const phoneSteps = [['Pick a template', 'top'], ['Your video, live', process.env.E2E_TPL_V3 === '0' ? 'bottom' : 'top'], [process.env.E2E_TPL_V3 === '0' ? 'Words, Look, Sound, Format' : 'Template, Look, Motion, Audio, More', 'top'], ['Need more control?', 'bottom'], ['Export', 'bottom']];

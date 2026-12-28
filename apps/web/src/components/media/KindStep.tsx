@@ -38,7 +38,7 @@ export function KindStep({ kind, onKind, cover, heading, onBack, onContinue }: {
           </label>
         ))}
       </div>
-      <div className="lf-mwiz__bar"><Button onClick={onBack}>{t('Back')}</Button><Button variant="primary" trailingIcon={<ArrowRight size={16} />} onClick={onContinue} data-testid="mv2-kind-continue">{t('Continue')}</Button></div>
+      <div className="lf-mwiz__bar"><Button variant="secondary" onClick={onBack}>{t('Back')}</Button><Button variant="primary" trailingIcon={<ArrowRight size={16} />} onClick={onContinue} data-testid="mv2-kind-continue">{t('Continue')}</Button></div>
     </>
   );
 }

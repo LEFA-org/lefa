@@ -240,7 +240,7 @@ export const serverMessages: Record<string, string> = {
   'Use a quantity from 0 to {max}.': '数量は0から{max}までにしてください。',
   'Added {qty} × {name}.': '{name}を{qty}個追加しました。',
   'Added {qty} × {name} — needs a check.': '{name}を{qty}個追加しました。確認が必要です。',
-  'Added {qty} × {name} to your Wanted List.': '{name}を{qty}個、Wanted Listに追加しました。',
+  'Added {qty} × {name} to your Wanted List.': '{name}を{qty}個、購入リストに追加しました。',
   'Added {pieces} pieces from {title}.': '{title}から{pieces}ピースを追加しました。',
   'Added {pieces} pieces to My parts.': 'My partsに{pieces}ピースを追加しました。',
   '{part} isn’t in the LDraw library.': 'LDrawライブラリにないパーツです: {part}',

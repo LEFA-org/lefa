@@ -230,7 +230,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   if (howOpen && howSubject && askHow) return (
     <div className="lf-stack lf-mnew lf-mwiz">
       <div className="lf-row lf-row--between">
-        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New media')}</span></nav>
+        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New media')}</span></nav>
       </div>
       <HowStep work={howSubject} how={how} onHow={setHow} heading={heading} onBack={() => { setHowOpen(false); goStep(knownKind ? 1 : 2); }} onChangeWork={() => { setHowOpen(false); goStep(1); }}
         onCurrent={() => { setHowOpen(false); goStep(3); }} onShoot={() => void shoot()} />
@@ -241,7 +241,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       <div className="lf-row lf-row--between">
         <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}>
           {viaEntry && entry && work && <><Link href={entry.back} className="lf-mentry__back" aria-label={t('Back to {work}', { work: work.title })} data-testid="media-entry-back"><ChevronLeft size={16} aria-hidden /><span className="lf-clamp1">{work.title}</span></Link><span aria-hidden>·</span></>}
-          <Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
+          <Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
         <Tooltip content={t('Replay the tour')}><IconButton variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={18} />} onClick={() => startTour('replay')} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>
       </div>
       <WizardTour open={touring !== null} auto={touring === 'auto'} ready={ready1} onClose={endTour} goStep={(n) => goStep(n === 1 ? 1 : 3)} />
@@ -441,7 +441,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
         </div>
         {error && <p className="lf-field-error" role="alert">{error}</p>}
         <div className="lf-mwiz__bar">
-          <Button onClick={() => goStep(knownKind ? 1 : 2)}>{t('Back')}</Button>
+          <Button variant="secondary" onClick={() => goStep(knownKind ? 1 : 2)}>{t('Back')}</Button>
           {image && <span className="lf-caption lf-mkind__hint">{t('Next, you’ll finish the image in the editor.')}</span>}
           <Button variant="primary" leadingIcon={<Plus size={16} />} loading={busy} disabled={!title.trim() || logLoading} onClick={create}>{t('Create project')}</Button>
         </div>

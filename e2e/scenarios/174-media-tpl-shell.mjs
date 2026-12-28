@@ -200,7 +200,7 @@ export default {
           const small = (await m.evaluate(findSmallTargets)).filter((x) => !x.inline);
           expect(small.length === 0, `${tab} sheet has targets under 44px: ${JSON.stringify(small.slice(0, 3))}`);
           await axe(m, `phone ${tab} sheet`);
-          await m.getByRole('button', { name: 'Done' }).first().click(); await sheet.waitFor({ state: 'detached' });
+          await m.getByRole('button', { name: tab === 'More' ? 'Close' : 'Done' }).first().click(); await sheet.waitFor({ state: 'detached' }); // More는 메뉴라 닫기(X)만 있다
         }
         // More 시트의 줄은 각자 시트를 연다 (Highlights · Branding · Text · Format)
         await tabs.getByRole('button', { name: 'More' }).click();

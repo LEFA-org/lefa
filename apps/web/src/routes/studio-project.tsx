@@ -52,6 +52,7 @@ import type { load } from '@api/loaders/studio-project';
 import type { FeedFilter } from '@api/lib/studio-feed';
 import { entryHref, readReturn, returnKey, type EntryIntent } from '@api/lib/media-entry-config';
 import '@/styles/media-apply.css';
+import '@/styles/rd-studio.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -401,7 +402,7 @@ export default function EditProject() {
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
         </div>
       </div>
-      {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t('Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.')}</Alert>}
+      {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t(p.status === 'draft' ? 'Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.' : 'Look around, change anything, or delete it. It doesn’t count toward your getting-started steps.')}</Alert>}
       {created && <Alert tone="success" title={t('Work created')}>{t('Add photos or a 3D model. It stays a draft until you publish.')}</Alert>}
       {leaveFail && (
         <Alert tone="danger" title={t('Couldn’t save your changes')} data-testid="media-leave-failed">
@@ -451,7 +452,8 @@ export default function EditProject() {
                 <span className="lf-thumb lf-se__coverthumb">{draftCover ? <img src={draftCover.url} alt={t('Cover')} /> : <ImageIcon size={20} aria-hidden />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
                   <span className="lf-se__label">{t('Cover')}</span>
-                  <span className="lf-caption">{[draftCover ? null : t('No cover yet'), own.length || versions.length ? t('Showcase items · {n}', { n: own.length + (versions.length ? 1 : 0) }) : null].filter(Boolean).join(' · ')}</span>
+                  {!draftCover && <span className="lf-se__covernone">{t('No cover yet')}</span>}
+                  {(own.length > 0 || versions.length > 0) && <span className="lf-caption">{t('Showcase items · {n}', { n: own.length + (versions.length ? 1 : 0) })}</span>}
                 </span>
                 <Button size="sm" variant="secondary" onClick={() => goTab('showcase')}>{t(draftCover ? 'Change in Showcase' : 'Add in Showcase')}</Button>
               </div>
@@ -504,7 +506,7 @@ export default function EditProject() {
               <div className="lf-row lf-row--wrap lf-sc__camera" role="group" aria-label={t('Camera actions')}>
                 {photoOn && <Button variant="primary" leadingIcon={<Camera size={16} />} onClick={openPhoto} data-testid="photo-open">{t(draftCover ? 'Take more photos' : 'Shoot from this angle')}</Button>}
                 {photoOn && photoStats.count > 0 && <Button variant="ghost" leadingIcon={<Images size={16} />} onClick={() => router.push(modeUrl('shots'), { scroll: false })} data-testid="photo-shots-open">{t('Shots {n}', { n: photoStats.count })}</Button>}
-                <Button variant="secondary" leadingIcon={<Maximize size={16} />} onClick={async () => {
+                <Button variant="secondary" className="lf-sc__default" leadingIcon={<Maximize size={16} />} onClick={async () => {
                   const cam = stage.current?.camera(); if (!cam) return;
                   const r = await setDefaultView(sel.id, cam); toast({ title: r?.error ?? r?.message ?? t.ctx('Saved', 'toast'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
                 }}>{t('Use this angle as default view')}</Button>
@@ -517,7 +519,7 @@ export default function EditProject() {
                     ? <DropdownMenu aria-label={t('More for the 3D view')} width={260} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={16} />} aria-label={t('More for the 3D view')} data-testid="model-more" />}>
                         <MenuItem className="lf-sc__menuitem" icon={<Camera size={16} />} onClick={quickCover}>{t('Use this view as cover')}</MenuItem>
                       </DropdownMenu>
-                    : <Button variant="primary" leadingIcon={<Camera size={16} />} onClick={quickCover}>{t('Use this view as cover')}</Button>;
+                    : <Button variant="primary" className="lf-sc__quickcover" leadingIcon={<Camera size={16} />} onClick={quickCover}>{t('Use this view as cover')}</Button>;
                 })()}
               </div>
             </div>
@@ -702,29 +704,29 @@ export default function EditProject() {
                 {checklist.map(([l, ok]) => <li key={l} data-ok={ok || undefined}>{ok ? <CircleCheck size={16} /> : <Circle size={16} />}{l}</li>)}
               </ul>
               <RightsCheck rights={p.rights} published={!!p.publishedAt} form={FORM} onToggle={setRightsOk} />
+              <div className="lf-row lf-row--wrap lf-se__publishbar" data-published={published || undefined}>
+                {published ? <>
+                  <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')} confirm={{ title: t('Unpublish this work?'), description: t('Visitors can no longer open it. It goes back to a draft that only you can see.'), confirmLabel: t('Unpublish'), tone: 'primary' }}>{t('Unpublish…')}</ActionButton>
+                  {mediaV2 && <Button variant="secondary" className="lf-se__promo" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'publish'))}>{t('Make a promo')}</Button>}
+                  {p.visibility === 'unlisted' && <Button variant="secondary" loading={publishing} onClick={() => publish('public')}>{t('Make public')}</Button>}
+                </> : <>
+                  {!hasBody ? <Button variant="secondary" onClick={() => goTab('showcase')}>{t('Go to Showcase')}</Button> : <LinkButton href={`/projects/${p.id}`}>{t('Preview')}</LinkButton>}
+                  <Button variant="primary" loading={publishing} disabled={!rightsOk || !hasBody} onClick={() => publish()}>{t(p.visibility === 'unlisted' ? 'Publish as Link-only' : 'Publish as Public')}</Button>
+                </>}
+              </div>
             </section>
             {!published && !hasBody && (
               <Alert tone="warning" title={t('Add a cover photo or a 3D model first')}>{t('A work needs at least one of them before it can be published.')}</Alert>
             )}
-            <div className="lf-row lf-row--wrap lf-se__publishbar">
-              {published ? <>
-                <ActionButton action={setProjectStatus.bind(null, p.id, 'draft')}>{t('Unpublish…')}</ActionButton>
-                {mediaV2 && <Button variant="secondary" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'publish'))}>{t('Make a promo')}</Button>}
-                {p.visibility === 'unlisted' && <Button variant="secondary" loading={publishing} onClick={() => publish('public')}>{t('Make public')}</Button>}
-              </> : <>
-                <Button variant="primary" loading={publishing} disabled={!rightsOk || !hasBody} onClick={() => publish()}>{t(p.visibility === 'unlisted' ? 'Publish as Link-only' : 'Publish as Public')}</Button>
-                {!hasBody ? <Button variant="secondary" onClick={() => goTab('showcase')}>{t('Go to Showcase')}</Button> : <LinkButton href={`/projects/${p.id}`}>{t('Preview')}</LinkButton>}
-              </>}
-            </div>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Visibility and permissions')}>
               <div><h2 className="lf-h2">{t('Rights & permissions')}</h2><p className="lf-caption">{t('By default, people can only view your work on Lefa. You choose everything else, one setting at a time.')}</p></div>
               <PermissionFields p={p.permissions} form={FORM} />
             </section>
-            <section className="lf-se__danger" aria-label={t('Delete work')}>
+            <section className="lf-se__danger lf-se__danger--work" aria-label={t('Delete work')}>
               <div><div className="lf-se__rowtitle">{t('Delete this work')}</div><p className="lf-caption">{t('Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.')}</p></div>
-              <span className="lf-row" style={{ gap: 8 }}>
-                {p.status !== 'archived' && <ActionButton variant="ghost" icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>{t('Archive work')}</ActionButton>}
-                <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={t('Delete “{title}”? This can’t be undone.', { title: p.title })} action={deleteProject.bind(null, p.id)}>{t('Delete')}</ActionButton>
+              <span className="lf-row lf-se__dangeractions" style={{ gap: 8 }}>
+                {p.status !== 'archived' && <ActionButton icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>{t('Archive work')}</ActionButton>}
+                <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={{ title: t('Delete this work?'), description: t('“{title}” will be deleted. This can’t be undone.', { title: p.title }), confirmLabel: t('Delete') }} action={deleteProject.bind(null, p.id)}>{t('Delete')}</ActionButton>
               </span>
             </section>
           </div>

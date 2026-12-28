@@ -41,7 +41,7 @@ export default function MediaTemplate() {
       <div className="lf-mlp__detail">
         <figure className="lf-mlp__figure">
           <DetailShot slug={tpl.slug} name={t(tpl.name)} preview={preview} fallback={img} />
-          <figcaption className="lf-caption" data-testid="preview-credit">{preview ? t('Preview model: {credit}', { credit: preview.credit ?? `${preview.title}, ${preview.creator}` }) : t(PREVIEW_CREDIT)}</figcaption>
+          <figcaption className="lf-caption" data-testid="preview-credit">{preview ? t('Preview model: {credit}', { credit: preview.credit?.replace(/^Model:\s*/, '') ?? `${preview.title}, ${preview.creator}` }) : t(PREVIEW_CREDIT)}</figcaption>
         </figure>
         <div className="lf-stack" style={{ gap: 20 }}>
           <span className="lf-caption">{t(PURPOSE_NAME[tpl.purpose])} · {t('about {n} s', { n: tpl.durationS })}</span>

@@ -1,4 +1,4 @@
-import { GripVertical, ImageIcon, Plus, Search, X } from 'lucide-react';
+import { Camera, GripVertical, ImageIcon, ImagePlus, Plus, Search, X } from 'lucide-react';
 import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Button, Checkbox, Dialog, Field, IconButton, Input, NativeSelect, SegmentedControl, Tag } from 'ultima-ds';
 import { CreatorAvatar } from '@/components/CreatorChip';
@@ -202,17 +202,25 @@ export function WorksOrder({ works, sort, onSort, order, onOrder }: { works: Wor
 
 // ── 공개 미리보기 (PF01 오른쪽 · PFM01 위): 공개 프로필 머리와 같은 것 — 배너 · 사진 · 이름 · 핸들 · 나라 · 소개 · 링크 · 대표 작품
 
-export function PortfolioPreview({ me, name, handle, country, bio, avatarUrl, banner, links, featured }: {
+export function PortfolioPreview({ me, name, handle, country, bio, avatarUrl, banner, links, featured, bannerLabel, onBanner, onAvatar }: {
   me: { id: string; tone: Tone }; name: string; handle: string; country: string; bio: string; avatarUrl: string | null; banner: string | null; links: ProfileLink[]; featured: Work[];
+  /** 휴대폰: 배너 · 사진 바꾸기 버튼이 미리보기 위에 있다 (아래 프로필 칸에는 없다) */
+  bannerLabel: string; onBanner: () => void; onAvatar: () => void;
 }) {
   const t = useT();
   const place = country ? new Intl.DisplayNames([t.locale], { type: 'region' }).of(country) : '';
   return (
     <div className="lf-pf-preview" aria-label={t('Public preview')} role="region">
-      <div className="lf-pf-preview__banner" data-empty={!banner || undefined}>{banner && <img src={banner} alt="" />}</div>
+      <div className="lf-pf-preview__banner" data-empty={!banner || undefined}>
+        {banner && <img src={banner} alt="" />}
+        <Button size="sm" variant="secondary" className="lf-rd-phone lf-rd-bannerbtn" leadingIcon={<ImagePlus size={16} />} onClick={onBanner}>{bannerLabel}</Button>
+      </div>
       <div className="lf-stack lf-pf-preview__body">
         <div className="lf-row" style={{ gap: 12, minWidth: 0 }}>
-          <CreatorAvatar c={{ id: me.id, tone: me.tone, handle: handle || null, displayName: name || '?', avatarUrl }} size="lg" />
+          <span className="lf-rd-avwrap">
+            <CreatorAvatar c={{ id: me.id, tone: me.tone, handle: handle || null, displayName: name || '?', avatarUrl }} size="lg" />
+            <button type="button" className="lf-rd-phone lf-rd-camera" aria-label={t('Change photo')} onClick={onAvatar}><span aria-hidden><Camera size={14} /></span></button>
+          </span>
           <div className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
             <b className="lf-pf-preview__name lf-clamp1">{name}</b>
             <span className="lf-caption lf-clamp1">{[handle && `@${handle}`, place].filter(Boolean).join(' · ')}</span>

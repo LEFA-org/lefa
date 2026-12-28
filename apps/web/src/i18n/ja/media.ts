@@ -163,7 +163,6 @@ export const media: Catalog = {
   'Search projects': 'プロジェクトを検索',
   'All projects': 'すべてのプロジェクト',
   'Newest': '新しい順',
-  'Nothing exported yet. Open a project and make an image or video.': 'まだ書き出したものはありません。プロジェクトを開いて画像か動画を作りましょう。',
   'Your projects': 'プロジェクト',
   'Start from a work, a file or photos': '作品、ファイル、写真から始めます',
   'edited {ago}': '{ago}に編集',

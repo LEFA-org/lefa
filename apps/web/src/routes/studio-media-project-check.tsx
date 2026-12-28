@@ -73,7 +73,7 @@ export default function MediaProjectCheck() {
 
   return (
     <div className="lf-stack lf-mv2 lf-mcheck">
-      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={overview}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Checking your files')}</span></nav>
+      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><Link href={overview}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Checking your files')}</span></nav>
       <div className="lf-stack" style={{ gap: 4 }}><h1 className="lf-title">{title}</h1><p className="lf-muted">{sub}</p></div>
       <div className="lf-mcheck__grid">
         <div className="lf-mcheck__stage">

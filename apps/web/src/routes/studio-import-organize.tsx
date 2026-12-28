@@ -198,7 +198,7 @@ function Organize() {
       {aiGroups > 0 && aiState?.status === 'done' ? <Alert tone="info" title={t('AI grouped {items} into {projects}', { items: t.plural(aiState.grouped ?? 0, word), projects: t.plural(aiGroups, 'work') })}>{aiState.unsure ? t('It left {items} it wasn’t sure about in Not grouped, and suggested titles, tags and roles. Change anything — nothing is created until you review.', { items: t.plural(aiState.unsure, word) }) : t('It suggested titles, tags and roles. Change anything — nothing is created until you review.')}</Alert>
       : suggested > 0 ? <Alert tone="info" title={t('We suggested {groups}', { groups: t.plural(suggested, 'group') })}>{t('Posts that share tags and were posted close together are grouped. Move, split or merge them — nothing is created until you review.')}</Alert>
         : job.targetProjectId ? <Alert tone="info" title={t('Everything goes into one work')}>{t('Split posts out into new groups if some belong to another creation.')}</Alert>
-        : <Alert tone="info" title={t('We couldn’t group these automatically')}>{t('Each post is its own group. Drag posts together, or use Move to, to make works.')}</Alert>}
+        : <Alert tone="info" title={t('We couldn’t group these automatically')}><span className="lf-onmouse">{t('Each post is its own group. Drag posts together, or use Move to, to make works.')}</span><span className="lf-ontouch">{t('Each post is its own group. Open the ⋯ button on a post to move it and make works.')}</span></Alert>}
       {(note || groups.length > 1) && <div className={`lf-im-note${note ? '' : ' lf-im-note--hint'}`} role="status">
         <span>{note ? (note.kind === 'undone' ? t('Undone: {what}', { what: note.text }) : note.text) : t('Drag a group by its handle onto another group to merge them. Undo with {keys}.', { keys: mac ? '⌘Z' : 'Ctrl+Z' })}</span>
         {note && note.kind === 'done' && past.current.length > 0 && <Button size="sm" variant="ghost" leadingIcon={<Undo2 size={14} />} onClick={undo}>{t('Undo')}</Button>}
@@ -251,7 +251,7 @@ function Organize() {
                     </DropdownMenu>
                   </div>
                 </header>
-                {g.items.length === 0 ? <p className="lf-im-drop">{t('Drag posts here')}</p> : (
+                {g.items.length === 0 ? <p className="lf-im-drop"><span className="lf-onmouse">{t('Drag posts here')}</span><span className="lf-ontouch">{t('Open the ⋯ button on a post to add it here.')}</span></p> : (
                   <ul className="lf-stack" style={{ gap: 6 }}>{g.items.map((x) => {
                     const i = byId.get(x.id)!; const isCover = g.mode === 'project' && g.coverId === x.id;
                     return (
@@ -297,7 +297,7 @@ function Organize() {
                 <MoveMenu groups={groups} here={null} onMove={(to) => move(i.id, to)} onPost={() => newGroup([i.id], 'post')} onProject={() => eachAProject([i.id])} onExclude={() => exclude([i.id])} />
               </div>
             ))}
-            <p className="lf-caption">{ungrouped.length ? t('Drag them into a group, make them a post, or leave them out. Posts left here each become a work draft of their own.') : t('Every post is in a group.')}</p>
+            <p className="lf-caption">{ungrouped.length ? <><span className="lf-onmouse">{t('Drag them into a group, make them a post, or leave them out. Posts left here each become a work draft of their own.')}</span><span className="lf-ontouch">{t('Use the ⋯ button to put them into a group, make them a post, or leave them out. Posts left here each become a work draft of their own.')}</span></> : t('Every post is in a group.')}</p>
             {excluded.size > 0 && <Button size="sm" variant="ghost" onClick={() => { record(t('Brought back the left-out posts')); setExcluded(new Set()); }}>{t('Bring back {items}', { items: t.plural(excluded.size, 'left-out post') })}</Button>}
           </section>
           <section className="lf-panel lf-stack" style={{ gap: 10 }} aria-label={t('Roles')}>

@@ -12,6 +12,7 @@ import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Alert, Button, Chip, EmptyState, NativeSelect, Progress, Tab, TabList, TabPanel, Tabs } from '@/ui';
 import type { FeedPostData } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
+import { wantedName } from '@/lib/wanted-name';
 import type { load } from '@api/loaders/library';
 
 export const clientLoader = apiClientLoader<typeof load>('library');
@@ -131,7 +132,7 @@ function Wanted({ lists }: { lists: WantedData['lists'] }) {
       {lists.map((l) => (
         <Link key={l.id} href={`/library/wanted/${l.id}`} className="lf-panel lf-row lf-row--between" style={{ gap: 16 }}>
           <span className="lf-stack" style={{ gap: 4, minWidth: 0 }}>
-            <span style={{ fontWeight: 500 }}>{l.name}</span>
+            <span style={{ fontWeight: 500 }}>{wantedName(t, l.name)}</span>
             <span className="lf-caption">{t.plural(l.kinds, 'kind')} · {t.plural(l.pieces, 'piece')}{l.received ? ` · ${t('{n} received', { n: t.num(l.received) })}` : ''} · {t('updated {ago}', { ago: t.ago(l.updatedAt) })}</span>
           </span>
           <span className="lf-caption">{l.received >= l.pieces ? t('Done') : t.ctx('Open', 'state')}</span>

@@ -71,6 +71,13 @@
 .lf-profile-stats dt { font-size: 12px; color: var(--color-text-secondary); }
 .lf-profile-stats dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .lf-profile-featured { margin-bottom: 32px; }
+.lf-profile .lf-import-cta { margin-bottom: 20px; }
+/* 휴대폰: 안내 글을 넓게 두고 단추는 아래 전체 폭 */
+@media (max-width: 640px) {
+  .lf-profile .lf-import-cta { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 16px; background: var(--color-bg-surface-1); }
+  .lf-profile .lf-import-cta > :last-child { grid-column: 1 / -1; margin-left: 0; min-height: 44px; justify-content: center; }
+}
+[data-theme="light"] .lf-profile .lf-import-cta { border: 1px solid var(--color-border-subtle); }
 @media (max-width: 760px) {
   .lf-profile-banner { height: 120px; }
   .lf-profile { padding-top: 0; }
@@ -96,6 +103,11 @@
   .lf-feedfilter { display: none; }
   .lf-explore-bar .lf-tabs .ult-button { padding: 0 10px; }
   .lf-viewnav [aria-current="page"] { display: none; }
+  .lf-toolbar__row { justify-content: flex-start; }
+  .lf-toolbar__row > .lf-scroll-x { display: contents; }
+  .lf-toolbar__row > .lf-scroll-x > :first-child, .lf-toolbar__row > .lf-row { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .lf-toolbar__row > .lf-scroll-x > :first-child, .lf-toolbar__row > .lf-row > :last-child { width: 100% !important; }
+  .lf-toolbar__row > .lf-scroll-x > :not(:first-child) { order: 1; }
 }
 
 /* 가입 직후 가져오기 안내 (06-23) */
@@ -111,7 +123,14 @@
 .lf-colcard__mosaic { display: grid; grid-template-columns: 62fr 38fr; grid-template-rows: 1fr 1fr; gap: 2px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--color-bg-surface-2); }
 .lf-colcard__mosaic > :first-child { grid-row: span 2; }
 .lf-colcard__mosaic img, .lf-colcard__mosaic span { width: 100%; height: 100%; object-fit: cover; background: var(--color-bg-surface-3); }
-.lf-colcard--new { aspect-ratio: 16 / 9; align-items: center; justify-content: center; border: 1px dashed var(--color-border-default); border-radius: 10px; color: var(--color-text-secondary); }
+.lf-colstrip__new { min-height: 44px; justify-content: center; align-self: flex-start; }
+@media (max-width: 760px) { .lf-colstrip__new { align-self: stretch; } }
+.lf-colcard--empty { gap: 0; align-self: start; border-radius: 12px; overflow: hidden; background: var(--color-bg-surface-1); }
+[data-theme="light"] .lf-colcard--empty { border: 1px solid var(--color-border-subtle); }
+[data-theme="light"] .lf-colcard__none { border-bottom: 1px solid var(--color-border-subtle); }
+.lf-colcard__none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; font-size: 12px; color: var(--color-text-secondary); background: var(--color-bg-surface-2); }
+.lf-colcard__foot { display: flex; align-items: center; gap: 8px; padding: 12px; min-width: 0; }
+.lf-colcard__foot > .lf-caption { margin-left: auto; white-space: nowrap; }
 .lf-colpop__title { font-size: 14px; }
 
 /* 더 보기 (03-01) */

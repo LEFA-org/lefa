@@ -1,4 +1,4 @@
-// 구매 계획 준비 (09-07~11): Build ready 요약(분모 · 값을 모르면 0이 아니다 · 로그인 안내) → Wanted List에서 줄 고치기(빼기 · 수량 · 조건, 새로고침해도 남는다) →
+// 구매 계획 준비 (09-07~11): 만들어 보기 요약(분모 · 값을 모르면 0이 아니다 · 로그인 안내) → Wanted List에서 줄 고치기(빼기 · 수량 · 조건, 새로고침해도 남는다) →
 // 캐시 시세만의 어림값 → 계획: 총비용의 근거 · 재고를 본 때 · 입력 스냅샷 → 대체 부품 승인(있으면) → 고친 뒤에는 계획이 오래됐다고 말한다
 export default {
   name: 'prepare the buy plan: ready summary, line edits, estimate basis, stock times, substitutes',
@@ -19,27 +19,27 @@ export default {
       const prompt = anon.getByRole('region', { name: 'Build this' });
       await prompt.waitFor({ timeout: 8000 });
       expect(await prompt.getByRole('link', { name: 'Log in' }).count() === 1, 'signed-out viewers get no (or more than one) sign-in prompt on the parts tab');
-      expect(await anon.getByRole('region', { name: 'Build ready' }).count() === 0, 'signed-out viewers see a second sign-in card (Build ready)');
+      expect(await anon.getByRole('region', { name: 'Build this' }).count() === 1, 'signed-out viewers see a second sign-in card');
     } finally { await anonCtx.close(); }
 
-    // 내 부품을 조금 넣어 둔다 (타이어 넷) — 그래야 Build ready가 "몇 개 중 몇 개"를 말하고 Wanted List를 만들 수 있다
+    // 내 부품을 조금 넣어 둔다 (타이어 넷) — 그래야 Build this가 "몇 개 중 몇 개"를 말하고 Wanted List를 만들 수 있다
     await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' });
     await p.getByRole('button', { name: 'Import' }).click();
     await p.fill('textarea[name=text]', '<INVENTORY><ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>3641</ITEMID><COLOR>11</COLOR><QTY>4</QTY></ITEM></INVENTORY>');
     await p.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
     await p.getByText(/Added 4 pieces|Nothing new|already/).first().waitFor({ timeout: 8000 });
 
-    // Build ready: 분모 · 값을 모르면 0이 아니다
+    // Build this: 분모 · 값을 모르면 0이 아니다
     await openCar(p);
-    const card = p.getByRole('region', { name: 'Build ready' });
+    const card = p.getByRole('region', { name: 'Build this' });
     await card.waitFor({ timeout: 8000 });
     const text = await card.innerText();
-    expect(/\d+ of [\d,]+ pieces/.test(text), `Build ready shows no denominator:\n${text}`);
-    expect(/Estimate/.test(text) && /Instructions/.test(text) && /Needs a check/.test(text) && /Missing/.test(text), `Build ready lacks a part of the summary:\n${text}`);
+    expect(/\d+ of [\d,]+ pieces/.test(text), `Build this shows no denominator:\n${text}`);
+    expect(/Estimate/.test(text) && /Instructions/.test(text) && /Needs a check/.test(text) && /Missing pieces/.test(text), `Build this lacks a part of the summary:\n${text}`);
     expect(!/About [^\d]*0(\.00)?\b(?!\d)/.test(text) && !/₩\s?0\b/.test(text), `an unknown price was shown as 0:\n${text}`);
-    expect(/Price unknown|price unknown for|have a saved price|About /.test(text), `Build ready says nothing about prices:\n${text}`);
+    expect(/Price unknown|price unknown for|have a saved price|About /.test(text), `Build this says nothing about prices:\n${text}`);
     await shot('build-ready');
-    await card.getByRole('button', { name: 'Plan how to buy the rest' }).waitFor({ timeout: 3000 });
+    await card.getByRole('button', { name: /^(Plan purchase|Get parts from Lefa)$/ }).first().waitFor({ timeout: 3000 });
 
     // Wanted List 만들기 → 줄 고치기
     await p.getByRole('region', { name: 'Build this' }).getByRole('button', { name: 'Save as Wanted List' }).click();

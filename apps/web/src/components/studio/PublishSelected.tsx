@@ -25,7 +25,7 @@ export function PublishSelected({ list, onDone }: { list: Pick[]; onDone: (faile
   });
   return (
     <>
-      <Button size="sm" variant="primary" disabled={!list.length} onClick={() => { setFailed([]); setOpen(true); }}>{t('Publish selected ({n})', { n: list.length })}</Button>
+      {list.length > 0 && <Button size="sm" variant="primary" onClick={() => { setFailed([]); setOpen(true); }}>{t('Publish selected ({n})', { n: list.length })}</Button>}
       <Dialog open={open} onOpenChange={(o) => !pending && setOpen(o)} size="md" title={t('Publish the selected works?')}
         description={t('Everyone can see them. Publishing only lets people view them on Lefa. Downloading and building them still follow each work’s Rights & permissions.')}
         footer={<><Button variant="ghost" disabled={pending} onClick={() => setOpen(false)}>{failed.length ? t('Close') : t('Cancel')}</Button>{(!failed.length) && <Button variant="primary" disabled={needsRights && !ok} loading={pending} onClick={go}>{t('Publish selected ({n})', { n: list.length })}</Button>}</>}>

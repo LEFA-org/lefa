@@ -44,7 +44,7 @@ export default function MediaTemplates() {
           <span className="lf-caption">{t('Pages from a PDF come later. A template that needs more than you have will tell you what to add.')}</span>
         </div>
       </aside>
-      <p className="lf-caption" data-testid="preview-credit">{preview ? t('Preview model: {credit}', { credit: preview.credit ?? `${preview.title}, ${preview.creator}` }) : t(PREVIEW_CREDIT)}</p>
+      <p className="lf-caption" data-testid="preview-credit">{preview ? t('Preview model: {credit}', { credit: preview.credit?.replace(/^Model:\s*/, '') ?? `${preview.title}, ${preview.creator}` }) : t(PREVIEW_CREDIT)}</p>
       <p className="lf-caption" data-testid="lego-trademark">{t('LEGO® is a trademark of the LEGO Group, which doesn’t sponsor or endorse Lefa.')}</p>
     </main>
   );

@@ -1,15 +1,4 @@
-/* 구매 계획 준비 (09-07~11): Build Ready 카드 · 재고 · 대체 부품 · 총비용 근거 · Wanted List 줄 편집. 색 · 간격은 commerce.css(.lf-bp)와 같은 토큰 */
-
-/* Build Ready (Parts 탭) */
-.lf-ready__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
-.lf-ready__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; }
-.lf-ready__cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: var(--color-bg-surface-2); min-width: 0; }
-.lf-ready__cell > dt { font-size: 12px; color: var(--color-text-tertiary); }
-.lf-ready__cell > dd { margin: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.lf-ready__cell--wide { grid-column: span 2; }
-.lf-ready__big { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.lf-ready__cell[data-tone="warning"] .lf-ready__big { color: var(--color-feedback-warning); }
-.lf-ready__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+/* 구매 계획 준비 (09-07~11): 재고 · 대체 부품 · 총비용 근거 · Wanted List 줄 편집. 색 · 간격은 commerce.css(.lf-bp)와 같은 토큰 */
 
 /* 재고 (09-08) */
 .lf-stock { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; min-width: 150px; }
@@ -51,11 +40,22 @@
   .lf-basis dt { margin-top: 8px; }
   .lf-sub__diff { grid-template-columns: 1fr; gap: 0; }
   .lf-sub__diff dt { margin-top: 8px; }
-  .lf-ready__grid { grid-template-columns: 1fr 1fr; }
-  .lf-ready__cell--wide { grid-column: 1 / -1; }
   .lf-subs { width: calc(100vw - 108px); }
 }
 
 /* 09-08: 구하기 어려운 줄 (계획 전) */
 .lf-hard__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .lf-hard__row { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; align-items: flex-start; }
+
+/* 구매 목록 상세 머리: 휴대폰은 단추 둘(같은 폭) + ⋯ 한 줄, 넓은 화면은 제목 오른쪽 */
+.lf-wl__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.lf-wl__work { display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0; font-size: 13px; text-decoration: underline; }
+.lf-wl__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lf-wl__actions .ult-button { min-height: 44px; justify-content: center; }
+.lf-wl__actions .ult-icon-button { flex: none; min-width: 44px; min-height: 44px; border: 1px solid var(--color-border-default); }
+@media (max-width: 760px) {
+  .lf-wl__actions { width: 100%; }
+  .lf-wl__actions .ult-button { flex: 1 1 0; }
+  .lf-wl__actions a.ult-button[href^="/get-parts/"] { flex-basis: 100%; }
+}
+

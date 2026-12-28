@@ -63,6 +63,10 @@
   :root .lf-sheet__handle { height: var(--lf-touch); }
   :root .lf-fchip { height: 36px; }
   :root :is(nav.lf-mcrumbs, nav.lf-cm-crumbs) a, :root .lf-mtry__banner a { display: inline-flex; align-items: center; min-height: var(--lf-touch); min-width: var(--lf-touch); flex: none; }
+  /* 누르는 자리는 안쪽 여백으로 넓히고 바깥 여백으로 되돌린다 — 짧은 이름 뒤만 벌어지지 않게 */
+  :root :is(nav.lf-mcrumbs, nav.lf-cm-crumbs) a:not(.lf-mcrumbs__back) { padding-inline: 10px; margin-inline: -10px; }
+  /* 쇼핑 경로: 짧은 이름 뒤에 빈칸이 생기지 않게 칸은 글 폭 그대로, 누름 칸만 ::after로 넓힌다 */
+  :root nav.lf-cm-crumbs a { display: block; position: relative; flex: 0 1 auto; min-width: 0; line-height: var(--lf-touch); }
   :root .lf-mlp__name a { display: flex; align-items: center; min-height: var(--lf-touch); }
   :root .lf-mtry__sample { min-height: var(--lf-touch); }
   :root .lf-comment__actions { gap: 0; margin-top: 0; }
@@ -81,7 +85,7 @@
   /* ── ③ 눈에 보이는 크기는 그대로, 누름 칸만 넓힌다 */
   :root .ult-chip, :root .lf-fchip, :root .lf-partchip--from, :root .lf-comment a[href^="/@"], :root .ult-tag__remove, :root .lf-proj-chip, :root .lf-proj-tag, :root .lf-proj-owner__name, :root .lf-proj-more, :root .lf-fc-link, :root .lf-term__tip, :root .lf-license a, :root .lf-mp__btn { position: relative; }
   :root .lf-overlay-btn::after, :root .lf-mp__btn::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--lf-touch)); height: max(100%, var(--lf-touch)); transform: translate(-50%, -50%); }
-  :root :is(.lf-proj-chip, .lf-partchip--from, .lf-comment a[href^="/@"], .lf-pin:not(.lf-pin--static), .lf-proj-tag, .lf-proj-owner__name, .lf-proj-more, .lf-fc-link, .lf-term__tip, .lf-license a)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--lf-touch)); height: max(100%, var(--lf-touch)); transform: translate(-50%, -50%); }
+  :root :is(.lf-proj-chip, .lf-partchip--from, .lf-comment a[href^="/@"], .lf-pin:not(.lf-pin--static), .lf-proj-tag, .lf-proj-owner__name, .lf-proj-more, .lf-fc-link, .lf-term__tip, .lf-license a, nav.lf-cm-crumbs a)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--lf-touch)); height: max(100%, var(--lf-touch)); transform: translate(-50%, -50%); }
   :root .ult-chip { height: 36px; } /* 칩은 세로 36 (줄바꿈해 쌓이는 칩 줄이 8px 간격 그대로 44 간격을 이루게) */
   :root a:has(> .ult-avatar), :root .lf-post__by > a { position: relative; }
   :root :is(a:has(> .ult-avatar), .lf-post__by > a)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--lf-touch)); height: max(100%, var(--lf-touch)); transform: translate(-50%, -50%); }

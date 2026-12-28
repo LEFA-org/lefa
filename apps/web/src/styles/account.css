@@ -48,7 +48,8 @@ a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
 @media (max-width: 960px) {
   .lf-notifs { grid-template-columns: minmax(0, 1fr); }
   .lf-notifs__aside { display: none; }
-  .lf-notifs__narrow { display: inline-flex; }
+  .lf-notifs__narrow { display: inline-grid; }
+  .lf-notifs__head > .lf-row { margin-right: -12px; } /* 아이콘 그림의 끝을 제목의 왼쪽 여백과 맞춘다 */
 }
 @media (max-width: 760px) {
   .lf-notifs__wide { display: none; }
@@ -67,6 +68,8 @@ a.lf-notifs__link:hover { background: var(--color-state-hover) !important; }
 @media (max-width: 760px) {
   .lf-setnav__item { flex: none; height: 32px; white-space: nowrap; }
   .lf-settings__title { display: none; }
+  .lf-settings__nav.lf-setnav { margin: 0 -16px; padding-inline: 16px; scroll-padding-inline: 16px; -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), transparent); }
+  .lf-setnav::after { content: ''; flex: 0 0 16px; }
   .lf-settings__body > .lf-panel { padding: 16px; }
 }
 

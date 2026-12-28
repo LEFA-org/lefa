@@ -124,7 +124,7 @@ export default {
     await scan(g, 'public gallery');
     await guest.close();
 
-    // ── 휴대폰 390px (WEM02 · WEM01): Links는 늘 아래에 "Save links", Publish는 공개 막대가 화면 아래에 붙는다 (sticky)
+    // ── 휴대폰 390px (WEM02 · WEM01): Links는 늘 아래에 "Save links", Publish는 공개 단추가 "Before you publish" 카드 안에 있다
     const phone = await b.newContext({ storageState: await p.context().storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const m = await phone.newPage();
     const stuck = (sel) => m.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? Math.round(innerHeight - r.bottom) : null; }, sel);
@@ -145,7 +145,7 @@ export default {
     await m.goto(`${editor}?tab=publish`, { waitUntil: 'networkidle' });
     await m.waitForSelector('html[data-hydrated]', { state: 'attached' });
     await m.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 8000 });
-    expect(await stuck('.lf-se__publishbar') === 0, `the phone publish bar is not at the bottom of the screen (${await stuck('.lf-se__publishbar')}px)`);
+    expect(await m.getByRole('region', { name: 'Before you publish' }).locator('.lf-se__publishbar').count() === 1, 'the publish buttons are not inside the “Before you publish” card');
     expect(!(await m.locator('.lf-se__savebar').count()), 'the Publish tab shows an empty save bar on a phone');
     await shot(m, 'phone-publish');
     await phone.close();

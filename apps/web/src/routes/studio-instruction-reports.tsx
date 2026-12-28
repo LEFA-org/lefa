@@ -14,6 +14,7 @@ import { useT, type T } from '@/lib/i18n';
 import { INSTRUCTION_REPORT_STATUSES, MAX_REPORT_NOTE, REPORT_STATUS_LABEL, type InstructionReportStatus } from '@api/lib/guide/kinds';
 import type { ReportRow } from '@api/lib/guide/reports';
 import type { load } from '@api/loaders/studio-instruction-reports';
+import '@/styles/rd-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-instruction-reports');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -33,14 +34,14 @@ export default function InstructionReports() {
   return (
     <div className="lf-stack lf-sf" style={{ gap: 16 }}>
       <div><h1 className="lf-title">{t('Instruction reports')}</h1><span className="lf-caption">{t('Problems people found in your instructions — which version, and where')}</span></div>
-      <div className="lf-row lf-row--wrap" role="tablist" aria-label={t('Status')} style={{ gap: 8 }}>
+      <div className="lf-row lf-row--wrap lf-rd-chips" role="tablist" aria-label={t('Status')} style={{ gap: 8 }}>
         {INSTRUCTION_REPORT_STATUSES.map((s) => (
           <button key={s} type="button" role="tab" aria-selected={status === s} className="lf-sf__status" data-status={s} onClick={() => go({ status: s === 'open' ? null : s, r: null })}>
             <span className="lf-sf__dot" />{t.ctx(REPORT_STATUS_LABEL[s], 'report status')}<b>{counts[s]}</b>
           </button>
         ))}
       </div>
-      <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+      <div className="lf-row lf-row--wrap lf-rd-full" style={{ gap: 8 }}>
         <QuerySelect name="project" value={filters.project} label={t('Work')} options={[['', t('All works')], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
       </div>
       {items.length === 0 ? <EmptyState icon={<BookOpenCheck size={20} />} title={t('No reports here')} description={t(status === 'open' ? 'When someone reports a problem in your instructions, it shows up here and you get a notification.' : 'Nothing with this status yet.')} /> : (

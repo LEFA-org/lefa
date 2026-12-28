@@ -1,5 +1,5 @@
 import { ArrowRight, Award, CircleCheck } from 'lucide-react';
-import { useState, useTransition, type CSSProperties } from 'react';
+import { Fragment, useState, useTransition, type CSSProperties } from 'react';
 import { useLoaderData } from 'react-router';
 import { watchFoundingRound } from '@/actions/founding';
 import { BadgePreview, benefitLines, conditionLines, SoonTag } from '@/components/Founding';
@@ -10,6 +10,7 @@ import { useRoot } from '@/lib/root';
 import { originOf, share, title } from '@/lib/meta';
 import { Accordion, AccordionItem, Alert, Switch } from '@/ui';
 import { FOUNDING } from '@api/lib/founding-config';
+import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import type { load } from '@api/loaders/founding-creators';
 
 // /founding-creators (S2 · Figma FND01 · FNDM01 · FND05): 혜택 · 조건 · 진행 · 질문 — 숫자는 founding-config (TBD). 신청 버튼은 내 상태에 따라
@@ -43,7 +44,7 @@ export default function FoundingCreators() {
           <ApplyActions round={round} viewer={viewer} />
           <p className="lf-caption">{t('Free to apply. Reviewed by the Lefa team within {n} days.', { n: FOUNDING.reviewDays })}</p>
         </div>
-        <div className="lf-land-hero__art">{example ? <BadgePreview c={example} /> : <BadgePreview sample c={{ handle: 'yourhandle', name: t('Your name'), location: '', avatarUrl: null, coverUrl: null, works: [{ id: 'a', title: '', coverUrl: null }, { id: 'b', title: '', coverUrl: null }, { id: 'c', title: '', coverUrl: null }] }} />}</div>
+        <div className="lf-land-hero__art">{example ? <BadgePreview c={example} /> : <SampleProfile />}</div>
       </section>
 
       <section className="lf-land-sec" aria-labelledby="fnd-benefits">
@@ -81,6 +82,30 @@ export default function FoundingCreators() {
         <ApplyActions round={round} viewer={viewer} compact />
       </section>
     </main>
+  );
+}
+
+// 예시 프로필의 사진: 저장소에 있는 CC BY 2.0 자유 이용 사진(apps/worker/seed/CREDITS.md · lib/showcase-stock)과 원본 주소
+const SAMPLE_LICENSE = 'https://creativecommons.org/licenses/by/2.0/';
+const SAMPLE_SHOTS = ([
+  ['06', 'https://commons.wikimedia.org/wiki/File:Alterians_await_the_Return_of_the_King,_Lego_diorama_by_Dorothy_Whitman_-_Bricks_Cascade_2017.jpg'],
+  ['00', 'https://commons.wikimedia.org/wiki/File:Lego_steampunk_elephant_by_Foxdufutur.jpg'],
+  ['08', 'https://commons.wikimedia.org/wiki/File:Lego_Dragon.jpg'],
+  ['11', 'https://commons.wikimedia.org/wiki/File:Nomad_(8571734309).jpg'],
+] as const).map(([n, source]) => ({ ...STOCK_SHOWCASE.find((s) => s.photo === `/showcase/${n}.jpg`)!, source }));
+
+/** 보여 줄 Founding Creator가 아직 없을 때: 예시 프로필 + 설명 + 사진 출처 */
+function SampleProfile() {
+  const t = useT(); const [cover, ...works] = SAMPLE_SHOTS;
+  return (
+    <div className="lf-stack" style={{ gap: 8 }}>
+      <BadgePreview sample c={{ handle: 'yourhandle', name: t('Your name'), location: '', avatarUrl: null, coverUrl: cover!.photo, works: works.map((w) => ({ id: w.photo, title: w.title, coverUrl: w.photo })) }} />
+      <p className="lf-caption lf-fnd-sample__note">{t('This is an example. Once you’re accepted, your profile looks like this.')}</p>
+      <p className="lf-caption lf-fnd-sample__note">
+        {t('Photos (cropped):')} {SAMPLE_SHOTS.map((s, i) => <Fragment key={s.photo}>{i > 0 && ', '}<a className="lf-link" href={s.source} target="_blank" rel="noopener noreferrer">{s.title} ({s.by})</a></Fragment>)}
+        {' · '}<a className="lf-link" href={SAMPLE_LICENSE} target="_blank" rel="license noopener noreferrer">CC BY 2.0</a>{' · Wikimedia Commons'}
+      </p>
+    </div>
   );
 }
 

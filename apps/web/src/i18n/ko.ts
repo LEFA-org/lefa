@@ -237,3 +237,9 @@ import { mediaPostStart } from './ko/media-post-start'; Object.assign(ko, mediaP
 import { mediaCameraEnds } from './ko/media-camera-ends'; Object.assign(ko, mediaCameraEnds); // Media Lab 카메라 시작 · 끝 지점 (장면 줄 아래)
 import { notificationLines } from './ko/notification-lines'; Object.assign(ko, notificationLines); // 알림 문장
 import { serverMessages } from './ko/server-messages'; Object.assign(ko, serverMessages); // 서버 액션 메시지
+import { studioAuditRest } from './ko/studio-audit-rest'; Object.assign(ko, studioAuditRest); // Studio · Media 전수검사 남은 항목
+import { uiFixPublic } from './ko/ui-fix-public'; Object.assign(ko, uiFixPublic); // 공개 · 계정 화면 전수검사 남은 항목
+import { rdPublic } from './ko/rd-public'; Object.assign(ko, rdPublic); // 재디자인 공개 화면 (만들어 보기 카드 · 보관함 · Founding 예시)
+import { rdEditor } from './ko/rd-editor'; Object.assign(ko, rdEditor); // 재디자인 편집기 · Photo Mode
+import { rdPages } from './ko/rd-pages'; Object.assign(ko, rdPages); // 재디자인 pages (미디어 랩 홈 · 결과물 · 편집 작업 상세 · 피드백 필터)
+import { rdStudio } from './ko/rd-studio'; Object.assign(ko, rdStudio); // Studio 재디자인

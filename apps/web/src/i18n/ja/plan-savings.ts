@@ -28,7 +28,7 @@ export const planSavings: Catalog = {
   'Extra cost': '追加費用',
   'Based on an earlier plan. Plan again, then apply.': '以前のプランに基づいています。もう一度プランを作成してから適用してください。',
   'The changes you approved no longer match this plan. You can go back to the original conditions.': '承認した変更が現在のプランと合わなくなりました。元の条件に戻せます。',
-  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.': 'Lefaがパーツカタログから見つけた提案です。下で行ごとに承認するまで、何も変わりません。Wanted Listとモデルのパーツリストはそのままです。',
+  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.': 'Lefaがパーツカタログから見つけた提案です。下で行ごとに承認するまで、何も変わりません。購入リストとモデルのパーツリストはそのままです。',
   'Back to my plan': '購入プランに戻る',
   'Check in 3D · {change}, {pieces}': '3Dで確認 · {change}、{pieces}',
   'Compare|savings': '元の状態と変更後を比べる',

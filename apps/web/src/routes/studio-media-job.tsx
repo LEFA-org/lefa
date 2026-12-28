@@ -125,7 +125,7 @@ export default function MediaJob() {
   return (
     <div className="lf-stack lf-mjob" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between">
-        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{label}</span></nav>
+        <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{label}</span></nav>
         <span className="lf-row" style={{ gap: 8 }}>
           {mediaV2 && job.mediaProjectId && <LinkButton href={`/studio/media/projects/${job.mediaProjectId}`} size="sm" variant="ghost" icon={<FolderOpen size={14} />}>{t('Open project')}</LinkButton>}
           {tag}

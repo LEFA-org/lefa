@@ -1,4 +1,4 @@
-import { AlertTriangle, Box, Check, ChevronRight, Link2, MapPin, MoreHorizontal, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Box, Check, ChevronRight, Filter, Link2, MapPin, MoreHorizontal, RotateCcw } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Checkbox, Dialog, DropdownMenu, IconButton, MenuItem, Textarea, useToast } from 'ultima-ds';
@@ -13,6 +13,7 @@ import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { EmptyState, Tag } from '@/ui';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-feedback';
+import '@/styles/rd-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-feedback');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -29,6 +30,16 @@ export default function FeedbackPage() {
   const sp = useSearchParams(); const path = usePathname(); const router = useRouter(); const { toast } = useToast(); const t = useT();
   const go = (patch: Record<string, string | null>) => { const q = new URLSearchParams(sp); for (const [k, v] of Object.entries(patch)) { if (v) q.set(k, v); else q.delete(k); } router.replace(`${path}?${q}`, { scroll: false }); };
   const [reply, setReply] = useState(''); const [pending, start] = useTransition();
+  const [filtering, setFiltering] = useState(false); // 휴대폰: 선택 상자 다섯 개는 "필터" 시트 안
+  const active = [filters.project, filters.post, filters.v, filters.who, filters.days].filter(Boolean).length;
+  // [주소 이름, 값, 이름, 시트의 이름표, 선택지]
+  const selects: [string, string, string, string, [string, string][]][] = [
+    ['project', filters.project, t('Work'), t('Work'), [['', t('All works')], ...projects.map((p) => [p.id, p.title] as [string, string])]],
+    ['post', filters.post, t('Where'), t('Posts'), [['', t('All posts')], ['project', t('Work 3D tab only')], ...posts.map((p) => [p.id, p.title] as [string, string])]],
+    ['v', filters.v, t('Version'), t('Version'), [['', t('All versions')], ...versions.map((v) => [String(v), `v${v}`] as [string, string])]],
+    ['who', filters.who, t('Who'), t('Who'), [['', t('Anyone')], ['others', t('Others')], ['me', t('Me')]]],
+    ['days', filters.days, t('When'), t('When'), [['', t('Any time')], ['7', t('Last {n} days', { n: 7 })], ['30', t('Last {n} days', { n: 30 })], ['90', t('Last {n} days', { n: 90 })]]],
+  ];
   // 일괄 처리 (04-09, Figma S04 bulk): 고른 핀을 해결 · 다시 열기. 확인 대화상자 → 부분 실패는 까닭과 함께
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<'open' | 'resolved' | null>(null);
@@ -50,21 +61,29 @@ export default function FeedbackPage() {
   });
   return (
     <div className="lf-stack lf-sf" style={{ gap: 16 }}>
-      <div><h1 className="lf-title">{t('Feedback')}</h1><span className="lf-caption">{t('3D comments on all your works and posts')}</span></div>
-      <div className="lf-row lf-row--wrap" role="tablist" aria-label={t('Status')} style={{ gap: 8 }}>
+      <div>
+        <div className="lf-row lf-row--between" style={{ alignItems: 'center' }}>
+          <h1 className="lf-title">{t('Feedback')}</h1>
+          <Button className="lf-rd-phone lf-rd-filterbtn" variant="secondary" leadingIcon={<Filter size={16} />} aria-haspopup="dialog" onClick={() => setFiltering(true)}>{active ? t('Filters · {n}', { n: active }) : t('Filters')}</Button>
+        </div>
+        <span className="lf-caption">{t('3D comments on all your works and posts')}</span>
+      </div>
+      <div className="lf-row lf-row--wrap lf-rd-chips" role="tablist" aria-label={t('Status')} style={{ gap: 8 }}>
         {STATUS.map(([s, l]) => (
           <button key={s} type="button" role="tab" aria-selected={status === s} className="lf-sf__status" data-status={s} onClick={() => go({ status: s === 'all' ? null : s, c: null })}>
             <span className="lf-sf__dot" />{t.ctx(l, 'status')}<b>{counts[s]}</b>
           </button>
         ))}
       </div>
-      <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-        <QuerySelect name="project" value={filters.project} label={t('Work')} options={[['', t('All works')], ...projects.map((p) => [p.id, p.title] as [string, string])]} />
-        <QuerySelect name="post" value={filters.post} label={t('Where')} options={[['', t('All posts')], ['project', t('Work 3D tab only')], ...posts.map((p) => [p.id, p.title] as [string, string])]} />
-        <QuerySelect name="v" value={filters.v} label={t('Version')} options={[['', t('All versions')], ...versions.map((v) => [String(v), `v${v}`] as [string, string])]} />
-        <QuerySelect name="who" value={filters.who} label={t('Who')} options={[['', t('Anyone')], ['others', t('Others')], ['me', t('Me')]]} />
-        <QuerySelect name="days" value={filters.days} label={t('When')} options={[['', t('Any time')], ['7', t('Last {n} days', { n: 7 })], ['30', t('Last {n} days', { n: 30 })], ['90', t('Last {n} days', { n: 90 })]]} />
+      <div className="lf-row lf-row--wrap lf-rd-desk" style={{ gap: 8 }}>
+        {selects.map(([name, value, label, , options]) => <QuerySelect key={name} name={name} value={value} label={label} options={options} />)}
       </div>
+      <Dialog open={filtering} onOpenChange={setFiltering} size="md" className="lf-rd-sheet" title={t('Filters')} closeLabel={t('Close')}
+        footer={<Button variant="primary" fullWidth onClick={() => setFiltering(false)}>{t('Done')}</Button>}>
+        <div className="lf-rd-sheet__rows">
+          {selects.map(([name, value, , label, options]) => <div key={name} className="lf-rd-sheet__row"><span aria-hidden>{label}</span><QuerySelect name={name} value={value} label={label} options={options} /></div>)}
+        </div>
+      </Dialog>
       {/* 일괄 처리 결과는 목록이 비어도 (모두 해결 · 다시 열어 이 탭에서 빠져도) 보인다 */}
       {result && (result.failed.length
         ? <Alert tone="warning" title={t(result.status === 'resolved' ? 'Marked {n} of {total} as answered' : 'Reopened {n} of {total}', { n: result.done, total: result.done + result.failed.length })}>

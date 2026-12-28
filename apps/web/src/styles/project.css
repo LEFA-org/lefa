@@ -10,7 +10,6 @@
 .lf-proj-hero__media { position: relative; min-width: 0; }
 .lf-proj-hero .lf-carousel { aspect-ratio: 3 / 2; }
 .lf-proj-hero .lf-carousel img, .lf-proj-hero .lf-carousel video { object-fit: cover; }
-.lf-proj-hero__empty { aspect-ratio: 3 / 2; position: relative; background: var(--color-bg-surface-3); } /* 사진 · 표지가 없는 3D 작품: 모델 아이콘이 있는 눈에 보이는 판 */
 .lf-carousel__open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .lf-proj-hero__actions { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 1; }
 .lf-proj-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(0 0 0 / .6); backdrop-filter: blur(6px); }
@@ -20,6 +19,11 @@
 .lf-proj-hero .lf-carousel__dots { left: auto; right: 12px; transform: none; bottom: 22px; }
 
 .lf-proj-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* 사진 없는 작품: 넓은 화면은 정보 칸 하나 */
+.lf-proj-hero[data-bare] { grid-template-columns: minmax(0, 640px); }
+.lf-proj-hero[data-bare] .lf-proj-hero__media { display: none; }
+.lf-proj-hero[data-bare] .lf-proj-hero__actions { position: static; }
+.lf-proj-hero[data-bare] .lf-proj-chip--light { border: 1px solid var(--color-border-default); }
 .lf-proj-info__title { font-size: 24px; line-height: 32px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 .lf-proj-info__desc { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); margin: 0; }
 .lf-proj-info__meta { display: none; margin: 0; }
@@ -69,7 +73,8 @@
 .lf-proj-card__title { font-size: 15px; line-height: 22px; font-weight: 600; margin: 0; }
 .lf-proj-card__parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .lf-proj-card__parts li { display: flex; justify-content: space-between; gap: 12px; }
-.lf-proj-card__parts li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-proj-card__parts li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-proj-card__parts li span:last-child { flex: none; white-space: nowrap; }
 .lf-proj-more { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--color-text-primary); white-space: nowrap; }
 .lf-proj-more:hover { text-decoration: underline; }
 .lf-proj-kv { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
@@ -123,11 +128,61 @@
 
 /* ── Parts: Build this 카드 머리 · 표 */
 .lf-buildthis__head { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
-.lf-buildthis__stats > div { flex-direction: row; align-items: center; gap: 12px; }
-.lf-buildthis__stats > div > svg { flex: none; color: var(--color-text-secondary); }
-.lf-buildthis__stats > div > svg[data-tone="success"] { color: var(--color-feedback-success); }
-.lf-buildthis__stats > div[data-tone="warning"] > svg { color: var(--color-feedback-warning); }
-.lf-buildthis__stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* 만들어 보기 한 카드. 휴대폰: 머리 → 수치 → 단추 → 주석 (넓은 화면은 아래 900px 규칙: 단추가 머리 오른쪽, 수치 다섯 칸 한 줄) */
+.lf-bt { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "body" "actions" "fine"; gap: 12px; }
+.lf-bt__head { grid-area: head; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lf-bt__body { grid-area: body; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-bt__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lf-bt__cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 10px; border-radius: 10px; background: var(--color-bg-surface-2); }
+.lf-bt__cell[data-tone="warning"] .lf-bt__big { color: var(--color-feedback-warning); }
+.lf-bt__big { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-bt__label { font-size: 13px; line-height: 18px; font-weight: 500; }
+.lf-bt__pct { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 0; background: none; }
+.lf-bt__pct > .lf-bt__big { font-size: 32px; line-height: 40px; }
+.lf-bt__pct > :last-child { flex-basis: 100%; }
+.lf-bt__full, .lf-bt__row { grid-column: 1 / -1; }
+.lf-bt__row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 0; background: none; border-radius: 0; }
+.lf-bt__row > .lf-bt__label { grid-column: 1; grid-row: 1; font-weight: 400; color: var(--color-text-secondary); font-size: 14px; }
+.lf-bt__row > .lf-bt__big { grid-column: 2; grid-row: 1; justify-self: end; text-align: right; font-size: 14px; line-height: 22px; }
+.lf-bt__row > .lf-caption { grid-column: 1 / -1; }
+.lf-bt__rowfirst { border-top: 1px solid var(--color-border-subtle); padding-top: 12px; margin-top: 4px; }
+.lf-bt__wide { display: none; }
+/* 라이트는 surface 색이 흰 바탕과 같아 칸에 테두리를 둔다 */
+[data-theme="light"] .lf-bt__cell:not(.lf-bt__pct, .lf-bt__row) { border: 1px solid var(--color-border-subtle); }
+.lf-bt__actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lf-bt__actions .ult-button { min-height: 44px; justify-content: center; flex: 1 1 160px; }
+.lf-bt__actions .ult-button[data-variant="primary"] { flex-basis: 100%; }
+.lf-bt__actions .ult-icon-button { flex: none; min-width: 44px; min-height: 44px; border: 1px solid var(--color-border-default); }
+.lf-bt__fine { grid-area: fine; }
+@media (min-width: 900px) {
+  .lf-bt { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head actions" "body body" "fine fine"; gap: 16px; }
+  .lf-bt__actions { flex-direction: row-reverse; align-self: center; flex-wrap: nowrap; }
+  .lf-bt__actions .ult-button, .lf-bt__actions .ult-button[data-variant="primary"] { flex: none; min-height: 36px; }
+  .lf-bt__actions .ult-icon-button { border-color: transparent; min-width: 36px; min-height: 36px; }
+  .lf-bt__narrow { display: none; }
+  .lf-bt__wide { display: inline; }
+  .lf-bt__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .lf-bt__grid[data-cells="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lf-bt__cell { padding: 12px; }
+  .lf-bt__pct { grid-column: auto; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 2px; padding: 12px; background: var(--color-bg-surface-2); }
+  .lf-bt__pct > .lf-bt__big { font-size: 20px; line-height: 28px; }
+  .lf-bt__pct > :last-child { flex-basis: auto; margin-top: 4px; }
+  .lf-bt__row { grid-column: auto; display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; padding: 12px; border-top: 0; border-radius: 10px; background: var(--color-bg-surface-2); }
+  .lf-bt__row > .lf-bt__label { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .lf-bt__row > .lf-bt__big { justify-self: start; text-align: left; font-size: 20px; line-height: 28px; }
+  .lf-bt__buy[data-unknown] > .lf-bt__big { color: var(--color-feedback-warning); }
+  [data-theme="light"] .lf-bt__cell { border: 1px solid var(--color-border-subtle); }
+}
+
+/* 부품 표 위 보기 전환: 휴대폰은 검색 위 한 줄 전체, 넓은 화면은 도구 줄 오른쪽 끝 */
+.lf-ptable__view { flex-basis: 100%; }
+.lf-ptable__view > * { display: flex; width: 100%; }
+.lf-ptable__view button { flex: 1; min-height: 40px; justify-content: center; }
+@media (min-width: 761px) {
+  .lf-ptable__view { flex-basis: auto; order: 1; margin-left: auto; }
+  .lf-ptable__view > * { width: auto; }
+  .lf-ptable__view button { flex: none; min-height: 32px; }
+}
 
 .lf-ptable__tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lf-ptable__search { width: 260px; }
@@ -169,19 +224,26 @@
   .lf-proj-crumbs { display: none; }
   .lf-proj-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 8px; }
   .lf-proj-hero__media { margin: 0 -16px; }
-  .lf-proj-hero .lf-carousel, .lf-proj-hero__empty { aspect-ratio: 390 / 260; border-radius: 0; }
+  .lf-proj-hero .lf-carousel { aspect-ratio: 390 / 260; border-radius: 0; }
   .lf-proj-hero .lf-carousel__prev, .lf-proj-hero .lf-carousel__next { display: none; }
   .lf-proj-mbar { display: flex; position: absolute; top: 0; left: 0; right: 0; z-index: 2; align-items: center; gap: 8px; padding: 12px 16px; background: linear-gradient(rgb(0 0 0 / .45), transparent); pointer-events: none; }
   .lf-proj-mbar > * { pointer-events: auto; }
   .lf-proj-mbar .lf-overlay-btn { position: static; width: 44px; height: 44px; }
   .lf-proj-mbar .lf-overlay-btn::after { display: none; } /* 이 단추는 static이라 ::after가 엉뚱한 곳에 붙는다 — 칸 자체가 44 */
   .lf-proj-hero__actions .lf-proj-chip:not(.lf-proj-chip--light) { display: none; }
+  .lf-proj-hero[data-bare] { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lf-proj-hero[data-bare] .lf-proj-hero__media { display: block; }
+  .lf-proj-hero[data-bare] .lf-proj-mbar { position: static; padding: 8px; background: none; }
+  .lf-proj-hero[data-bare] .lf-proj-mbar .lf-overlay-btn { color: var(--color-text-primary); background: none; }
+  .lf-proj-hero[data-bare] .lf-proj-chip--light { height: 44px; }
   .lf-proj-info { gap: 10px; }
   .lf-proj-info__title { font-size: 22px; line-height: 30px; }
   .lf-proj-owner .lf-caption { display: none; }
   .lf-proj-info__meta { display: block; font-size: 13px; }
   .lf-proj-info__desc, .lf-proj-specs, .lf-proj-actions { display: none; }
   .lf-proj-tabs { position: sticky; top: 0; z-index: 5; margin: 0 -16px 16px; padding: 0 12px; background: var(--color-bg-canvas); }
+  /* 옆으로 더 있다는 흐림 — 끝까지 밀면 마지막 탭 뒤의 빈자리에 온다 */
+  .lf-proj-tabs::after { content: ''; flex: 0 0 32px; align-self: stretch; position: sticky; right: -12px; margin-left: -4px; pointer-events: none; background: linear-gradient(to right, transparent, var(--color-bg-canvas) 85%); }
   .lf-proj-ov { grid-template-columns: minmax(0, 1fr); grid-template-areas: "about" "side" "log" "disc"; gap: 24px; }
   .lf-proj-ov__about h2 { display: none; }
   .lf-proj-logrow { flex-wrap: wrap; }
@@ -217,8 +279,6 @@
   .lf-ptable__sub { display: block; }
   .lf-buildthis__head { align-items: flex-start; }
 }
-/* 휴대폰: 세 칸이면 글 칸이 40px대로 눌려 "you already have"가 한 글자씩 쌓인다 — 한 줄에 하나씩 */
-@media (max-width: 640px) { .lf-buildthis .lf-buildthis__stats { grid-template-columns: minmax(0, 1fr); } }
 
 /* 원본 출처 (IMP-P1) */
 .lf-proj-src { display: flex; align-items: center; gap: 10px; }

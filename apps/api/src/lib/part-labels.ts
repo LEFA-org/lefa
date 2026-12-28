@@ -19,14 +19,14 @@ async function build(revisionId: string): Promise<Index | null> {
   const seen = new Map<number, number>(); const total = new Map<number, number>();
   for (const i of parts.instances) total.set(i.part, (total.get(i.part) ?? 0) + 1);
   const byId = new Map<string, PartLabel>();
-  let steps = 0;
+  const stepSet = new Set<number>();
   for (const i of parts.instances) {
     const p = parts.parts[i.part]!; const c = colors.get(i.color);
     const k = (seen.get(i.part) ?? 0) + 1; seen.set(i.part, k);
     byId.set(i.id, { name: p.name, designation: p.designation, color: c?.name ?? `Colour ${i.color}`, rgb: c?.rgb ?? '#888888', instance: k, of: total.get(i.part)! });
-    if (i.step != null && i.step > steps) steps = i.step;
+    if (i.step != null) stepSet.add(i.step);
   }
-  return { byId, steps };
+  return { byId, steps: stepSet.size };
 }
 
 function index(revisionId: string): Promise<Index | null> {

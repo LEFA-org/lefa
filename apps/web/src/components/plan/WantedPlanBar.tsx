@@ -23,7 +23,7 @@ export function WantedPlanBar({ listId, s }: { listId: string; s: State }) {
           {s.input.left > 0 && ` · ${t('{lines} ({pieces}) left out', { lines: t.plural(s.input.left, 'line'), pieces: t.plural(s.input.leftPieces, 'piece') })}`}
           {' · '}{s.ownedSubtracted ? t('This list already left out what you own.') : t('Parts you own in the same colour are taken off: about {pieces} left to buy.', { pieces: t.plural(s.toBuy.pieces, 'piece') })}
         </p>
-        <p className="lf-caption">{t('Choose a line’s quantity or condition, or leave it out, before you plan. The CSV and BrickLink XML above export the list as it is. The plan keeps a copy of exactly what you chose.')}</p>
+        <p className="lf-caption">{t('Choose a line’s quantity or condition, or leave it out, before you plan. The CSV and BrickLink XML in the ⋯ menu export the list as it is. The plan keeps a copy of exactly what you chose.')}</p>
       </section>
       {s.latest?.stale && (
         <Alert tone="warning" title={t('Your latest plan is out of date')} actions={<Link href={`/library/wanted/${listId}/plan`} style={{ textDecoration: 'underline' }}>{t('Open the plan')}</Link>}>

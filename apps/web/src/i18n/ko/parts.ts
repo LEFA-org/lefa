@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 export const parts: Catalog = {
   'Choose a colour': '색 고르기',
   'Choose a colour for {name}': '{name}의 색 고르기',
-  'Only your Build this, downloads and Wanted Lists use it. The model stays as the creator made it.': '내 ‘만들어 보기’, 내려받기, Wanted List에만 적용돼요. 모델은 창작자가 만든 그대로예요.',
+  'Only your Build this, downloads and Wanted Lists use it. The model stays as the creator made it.': '내 ‘만들어 보기’, 내려받기, 구매 목록에만 적용돼요. 모델은 창작자가 만든 그대로예요.',
   'Common colours': '자주 쓰는 색',
   'More colours': '다른 색',
   'More colours…': '다른 색…',

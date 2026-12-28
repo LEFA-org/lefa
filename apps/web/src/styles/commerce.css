@@ -2,9 +2,12 @@
 
 /* ── 공통: 경로 · 더 보기 · 표 패널 · 폼 바닥 */
 .lf-cm-crumbs { margin-bottom: 14px; font-size: 13px; }
-.lf-cm-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.lf-cm-crumbs ol { display: flex; min-width: 0; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .lf-cm-crumbs li { display: inline-flex; align-items: center; gap: 2px; color: var(--color-text-secondary); }
-.lf-cm-crumbs li svg { color: var(--color-text-tertiary); }
+.lf-cm-crumbs li svg { flex: none; color: var(--color-text-tertiary); }
+.lf-cm-crumbs li { flex: none; white-space: nowrap; }
+.lf-cm-crumbs li[data-long] { flex: 0 1 auto; min-width: 0; }
+.lf-cm-crumbs li[data-long] > :is(a, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lf-cm-crumbs a { color: var(--color-text-secondary); }
 .lf-cm-crumbs a:hover { color: var(--color-text-primary); }
 .lf-cm-crumbs [aria-current='page'] { color: var(--color-text-primary); font-weight: 500; }
@@ -65,6 +68,8 @@
 .lf-cm-opstabs a:hover { color: var(--color-text-primary); }
 .lf-cm-opstabs a[aria-current='page'] { color: var(--color-text-primary); font-weight: 500; }
 .lf-cm-opstabs a[aria-current='page']::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--color-text-primary); }
+/* 좁은 화면: 옆으로 밀지 않고 줄을 바꾼다 (탭 이름이 잘리지 않게) */
+@media (max-width: 760px) { .lf-cm-opstabs { flex-wrap: wrap; } }
 .lf-cm-filterchips { display: flex; flex-wrap: wrap; gap: 6px; }
 .lf-cm-fchip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; border: 1px solid var(--color-border-default); border-radius: 999px; font-size: 13px; color: var(--color-text-secondary); }
 .lf-cm-fchip span { color: var(--color-text-tertiary); }

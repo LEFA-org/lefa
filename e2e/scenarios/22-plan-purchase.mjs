@@ -11,7 +11,7 @@ export default {
     const panel = p.getByRole('region', { name: 'Build this' });
     await panel.waitFor({ timeout: 8000 });
     // 직접 판매가 꺼져 있으면 Plan purchase, 켜져 있으면(E2E) Get parts from Lefa
-    await panel.getByRole('button', { name: /^(Plan purchase|Get parts from Lefa)$/ }).waitFor({ timeout: 5000 });
+    await panel.getByRole('button', { name: /^(Plan purchase|Get parts from Lefa)$/ }).first().waitFor({ timeout: 5000 });
     expect(!(await panel.getByRole('button', { name: /I built this|already own/ }).count()), 'the add-everything button is out in the open');
     // 내 부품을 조금 넣어 둔다 (타이어 넷 — 안 보이는 자리에도 쓸 수 있다)
     await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' });

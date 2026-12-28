@@ -1,5 +1,5 @@
 import { MoreHorizontal } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type MouseEvent, type ReactNode } from 'react';
 import { DropdownMenu, IconButton, NativeSelect, Progress, Stepper, Tab, TabList, TabPanel, Tabs } from 'ultima-ds';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { useT, type T } from '@/lib/i18n';
@@ -87,6 +87,13 @@ export function QuerySearch({ value, placeholder }: { value: string; placeholder
       onChange={(e) => { clearTimeout(t.current); const v = e.target.value; t.current = setTimeout(() => set({ q: v.trim() || null }), 250); }} />
   );
 }
+
+/** 줄을 누르면 편집으로. 줄 안의 링크 · 선택 칸 · ⋯ 메뉴(포털 포함)는 제 일을 한다 */
+export const rowClick = (go: () => void) => (e: MouseEvent<HTMLElement>) => {
+  const el = e.target as HTMLElement;
+  if (e.defaultPrevented || !e.currentTarget.contains(el) || el.closest('a, button, input, label, .lf-sp__check, .lf-sp__actions')) return;
+  go();
+};
 
 /** 줄 끝 ⋯ 메뉴 */
 export function RowMenu({ label, children }: { label: string; children: ReactNode }) {

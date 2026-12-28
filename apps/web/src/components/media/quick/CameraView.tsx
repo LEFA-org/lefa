@@ -3,7 +3,7 @@
 //  - CameraDock: 시점 편집 (D15 옵션 C — 미리보기 바로 아래 도크 한 줄, 폰은 영상 밑 짧은 시트). Start view · End view 세그먼트(직접 정한 시점은 주황 점) · 아이콘 단추 셋(Reset to auto · Fit model · Open in Fine-tune) · Done · (있으면) 디테일 칩 · 한 번만 보이는 조작 안내
 //  - CameraStage: 미리보기 위 끌기 층 — 왼쪽 끌기 = 돌리기, 오른쪽 끌기 · Shift · Ctrl · Cmd + 끌기 = 옮기기, 휠 · 가운데 끌기 = 확대, 두 번 누르기 = 모델 맞추기. 손가락은 하나 = 돌리기, 둘 = 확대 · 옮기기. 화살표 · +/− · Home은 같은 일
 // 편집은 모두 자동 저장 (Set 단추 없음) — 한 몸짓(끌기 · 휠 · 키, 놓은 뒤 관성까지) = 되돌리기 한 단계. 미리보기 · 내보내기는 같은 evaluate()가 시점을 얹는다
-import { ArrowRight, ExternalLink, Hand, Info, Loader2, Lock, Maximize, MousePointer2, Pencil, RotateCcw, Scan, ScanEye, Sparkles, TriangleAlert, Undo2, X } from 'lucide-react';
+import { ArrowRight, ExternalLink, Hand, Info, Loader2, Lock, Maximize, MousePointer2, Pencil, RotateCcw, Scan, ScanEye, Sparkles, TriangleAlert, Redo2, Undo2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { Button, IconButton, Tooltip } from '@/ui';
 import { isTypingTarget } from '@/components/media/editor/shortcut-table';
@@ -567,9 +567,9 @@ function NeedsLook({ t, s }: { t: T; s: ProjectSnapshot }) {
   );
 }
 
-/** 폰 "Edit camera" 머리 (CAMM02): 닫기 · 제목 · 되돌리기 */
+/** 폰 "Edit camera" 머리 (CAMM02): 닫기 · 제목 · 되돌리기 · 다시 하기 (이 화면에서는 미리보기의 되돌리기 단추가 숨는다) */
 /** save = 저장 상태 (모드 줄을 접어서 여기에 둔다) */
-export function CameraPhoneBar({ onClose, onUndo, canUndo, save }: { onClose: () => void; onUndo: () => void; canUndo: boolean; save?: ReactNode }) {
+export function CameraPhoneBar({ onClose, onUndo, canUndo, onRedo, canRedo, save }: { onClose: () => void; onUndo: () => void; canUndo: boolean; onRedo: () => void; canRedo: boolean; save?: ReactNode }) {
   const t = useT();
   return (
     <div className="lf-mcv-phonebar" data-testid="camera-phone-bar">
@@ -577,6 +577,7 @@ export function CameraPhoneBar({ onClose, onUndo, canUndo, save }: { onClose: ()
       <h2>{t('Edit camera')}</h2>
       {save}
       <IconButton variant="ghost" size="lg" aria-label={t('Undo')} icon={<Undo2 size={20} />} disabled={!canUndo} onClick={onUndo} />
+      <IconButton variant="ghost" size="lg" aria-label={t('Redo')} icon={<Redo2 size={20} />} disabled={!canRedo} onClick={onRedo} />
     </div>
   );
 }

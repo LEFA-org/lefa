@@ -1,14 +1,16 @@
-import { Box, CheckCircle2, Film, GripVertical, ImagePlus, Maximize2, Plus, X } from 'lucide-react';
+import { ArrowLeft, Box, CheckCircle2, Film, GripVertical, ImagePlus, Maximize2, Plus, X } from 'lucide-react';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Breadcrumb, Button, Field, NativeSelect, SegmentedControl, Switch, Tab, TabList, TabPanel, Tabs, Textarea } from 'ultima-ds';
 import { savePost, type ActionState } from '@/actions/studio';
 import { CreatorAvatar } from '@/components/CreatorChip';
+import Link from '@/components/Link';
 import { PostCard } from '@/components/PostCard';
 import { Tag } from '@/ui';
 import { viewerRef, type FeedPostData, type MediaRef } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import { ModelPreview, type Background, type PreviewHandle } from './ModelPreview';
 import { useUnsavedGuard } from './UnsavedGuard';
+import '@/styles/rd-studio.css';
 
 type Version = { id: string; number: number; label: string; partCount: number | null; isCurrent: boolean };
 type ProjectOpt = { id: string; title: string; cover: string | null; versions: Version[]; has3d: boolean };
@@ -53,7 +55,9 @@ export function PostEditor({ initial, projects, presetProject, presetKind, prese
   const snapshot = JSON.stringify({ kind, body, visibility, items: items.map((i) => i.key), projectId, revisionId, camera, poster: poster?.url ?? null, background, allow3d, partInfo });
   const first = useRef(snapshot);
   const guard = useUnsavedGuard(snapshot !== first.current);
-  useEffect(() => { if (state?.error) guard.done(); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 오류는 화면 위에 뜬다 — 휴대폰은 저장 단추가 아래에 있으니 보이는 곳으로 올린다
+  const errorBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (state?.error) { guard.done(); errorBox.current?.scrollIntoView({ block: 'nearest' }); } }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => items.forEach((i) => isNew(i) && URL.revokeObjectURL(i.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = async (list: FileList | null) => {
@@ -91,13 +95,15 @@ export function PostEditor({ initial, projects, presetProject, presetKind, prese
       {guard.dialog}
       <div className="lf-row lf-row--between lf-row--wrap lf-pe__head">
         <Breadcrumb items={[{ label: t('Posts'), href: '/studio/posts' }, { label: initial ? t('Edit post') : t('New post') }]} />
-        <div className="lf-row">
+        {/* 휴대폰: ← 제목 (작품 편집과 같다). 공개 범위 · 저장 단추는 아래 고정 막대 */}
+        <div className="lf-se__mhead"><Link href="/studio/posts" aria-label={t('Back to posts')} className="lf-iconlink"><ArrowLeft size={20} /></Link><b className="lf-clamp1">{initial ? t('Edit post') : t('New post')}</b></div>
+        <div className="lf-row lf-pe__actions">
           <NativeSelect aria-label={t('Who can see it')} value={visibility} onChange={(e) => setVisibility(e.target.value)}><option value="public">{t('Public')}</option><option value="followers">{t('Followers')}</option><option value="private">{t('Only me')}</option></NativeSelect>
           <Button type="submit" variant="secondary" formAction={submit('draft')} disabled={pending}>{t('Save draft')}</Button>
           <Button type="submit" variant="primary" loading={pending}>{editing ? t('Save') : t('Publish')}</Button>
         </div>
       </div>
-      {state?.error && <Alert tone="danger" title={t(state.error)} />}
+      {state?.error && <div ref={errorBox}><Alert tone="danger" title={t(state.error)} /></div>}
       <div className="lf-pe__grid">
         <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
           <section className="lf-panel lf-stack lf-se__card" aria-label={t.ctx('Post', 'noun')} data-tutorial="post-text">

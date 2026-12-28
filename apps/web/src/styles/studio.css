@@ -294,6 +294,7 @@ a.lf-sd__pin:hover { background: var(--color-state-hover); }
 .lf-fw__sample { display: flex; flex-direction: column; gap: 4px; }
 .lf-fw__sample .lf-thumb { aspect-ratio: 13 / 9; border-radius: 10px; margin-bottom: 8px; }
 .lf-fw__sample b { font-weight: 600; }
+@media (max-width: 640px) { .lf-fw__samples { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
 .lf-fw__split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 .lf-fw__conv { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 12px; background: var(--color-bg-surface-2); }
 .lf-fw__wait { padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
@@ -383,8 +384,6 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
   .lf-se__mhead { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; font-size: 18px; }
   .lf-se__head { flex-wrap: nowrap; }
   .lf-se__headtools { flex: none; }
-  .lf-se__publishbar { position: sticky; bottom: 0; z-index: 10; margin: 0 -16px; padding: 12px 16px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
-  .lf-se__publishbar > :first-child { flex: 1; }
   .lf-se__kpis { grid-template-columns: minmax(0, 1fr); }
   .lf-se__parts th:nth-child(4), .lf-se__parts td:nth-child(4) { display: none; }
 }
@@ -394,6 +393,7 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
 /* 보는 칸 (사진 · 3D 모델 공통): 머리 · 미리보기 · 동작을 한 카드에. 동작은 아래 줄 위에 선 하나로 나눈다 */
 .lf-sc__viewer { grid-area: viewer; display: flex; flex-direction: column; gap: var(--s-12); padding: var(--s-20); min-width: 0; }
 .lf-sc__viewer[data-empty] { padding: 0; border: 0; background: none; }
+.lf-sc__viewer[data-empty] > .lf-sc__head { display: none; } /* 빈 상태 카드와 오른쪽 목록 카드의 윗선을 맞춘다 */
 .lf-sc__camera { gap: var(--s-8); align-items: center; padding-top: var(--s-12); border-top: 1px solid var(--color-border-subtle); }
 .lf-sc__bridge { padding-top: var(--s-12); border-top: 1px solid var(--color-border-subtle); }
 .lf-sc__file { grid-area: file; min-width: 0; }

@@ -35,6 +35,7 @@ h1, h2, h3, p { margin: 0; }
   .lf-tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; min-height: 48px; font-size: 12px; color: var(--color-text-secondary); }
   .lf-tabbar a[aria-current='page'] { color: var(--color-text-primary); }
   body { padding-bottom: 72px; }
+  body:has(.lf-onb, .lf-auth) { padding-bottom: 0; }
 }
 
 /* ── 페이지 틀 */
@@ -166,7 +167,7 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 .lf-textbtn { border: 0; padding: 0; margin-top: 4px; background: none; color: var(--color-text-tertiary); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
 .lf-textbtn:hover { color: var(--color-text-primary); }
 .lf-composer { display: flex; flex-direction: column; gap: 8px; }
-.lf-composer--ghost { height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border-default); background: none; color: var(--color-text-tertiary); text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
+.lf-composer--ghost { justify-content: center; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border-default); background: none; color: var(--color-text-tertiary); text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
 .lf-pin-chip { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: var(--lefa-brand-500); }
 .lf-pin-chip:hover { background: var(--lefa-brand-600); }
 
@@ -381,12 +382,6 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 }
 /* ── 부품: Build this · 내 부품 */
 .lf-buildthis { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
-.lf-buildthis__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.lf-buildthis__stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 10px; background: var(--color-bg-canvas); }
-.lf-buildthis__stats b { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.lf-buildthis__stats span { font-size: 12px; color: var(--color-text-secondary); }
-.lf-buildthis__stats > div[data-tone="warning"] b { color: var(--color-feedback-warning); }
-@media (max-width: 760px) { .lf-buildthis__stats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .lf-buildthis__stats > div { padding: 10px; } .lf-buildthis__stats b { font-size: 16px; } }
 .lf-table tr[data-check] td { background: color-mix(in srgb, var(--color-feedback-warning-bg) 40%, transparent); }
 .lf-file-input { font: inherit; font-size: 14px; color: var(--color-text-secondary); }
 .lf-canbuild { display: flex; flex-direction: column; gap: 6px; }
@@ -450,10 +445,10 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 .lf-notes { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
 .lf-notes li { display: flex; gap: 8px; } .lf-notes svg { flex: none; margin-top: 2px; }
 
-/* ── 줄바꿈 (ja · ko): 단어 한가운데에서 끊기지 않게. 제목 · 빈 화면 · 알림 · 카드 글 공통
+/* ── 줄바꿈 (ja · ko): 단어 한가운데에서 끊기지 않게. 본문까지 모든 글에 (word-break는 물려받는다)
    ja는 문절 단위로(auto-phrase, Chrome 119+ — 안 되는 브라우저는 균형 맞춤이 끝 글자 하나가 홀로 남는 것을 막는다), ko는 어절(띄어쓰기) 단위로 끊는다.
    영어는 그대로. 아주 긴 한 낱말이 칸을 넘으면 break-word가 끊는다 */
 .ult-empty__title, .ult-alert__title, .ult-card__title, .lf-title, .lf-h2, h1, h2, h3 { text-wrap: balance; }
 .ult-empty__desc, .ult-alert__desc, .lf-an-delta, .lf-an-sub { text-wrap: pretty; }
 html[lang='ja'] body { word-break: auto-phrase; }
-html[lang='ko'] :is(.ult-empty__title, .ult-empty__desc, .ult-alert__title, .ult-alert__desc, .ult-card__title, .lf-title, .lf-h2, .lf-an-delta, .lf-an-sub, .lf-caption, h1, h2, h3) { word-break: keep-all; overflow-wrap: break-word; }
+html[lang='ko'] body { word-break: keep-all; overflow-wrap: break-word; }

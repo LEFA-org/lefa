@@ -11,7 +11,7 @@ export const partDetail: Catalog = {
   'Log in to see prices': '가격은 로그인 후 확인',
   'Prices and sellers come from BrickLink’s current stock. Log in to see the cheapest ones.': '가격과 판매자는 BrickLink의 판매 중 재고에서 가져와요. 로그인하면 가장 싼 곳을 볼 수 있어요.',
   'Nobody is selling this colour right now': '지금 이 색을 파는 곳 없음',
-  'Check BrickLink later. Your Wanted list keeps this part.': '나중에 BrickLink에서 다시 확인해 보세요. Wanted List에는 이 부품이 그대로 남아요.',
+  'Check BrickLink later. Your Wanted list keeps this part.': '나중에 BrickLink에서 다시 확인해 보세요. 구매 목록에는 이 부품이 그대로 남아요.',
   'Prices aren’t available right now': '가격 불러오기 실패',
   'BrickLink didn’t answer. Try again in a bit, or look it up on BrickLink.': 'BrickLink가 응답하지 않았어요. 잠시 뒤에 다시 해 보거나 BrickLink에서 직접 찾아보세요.',
   'See sellers on BrickLink': 'BrickLink에서 판매자 보기',

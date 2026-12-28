@@ -5,7 +5,7 @@ export const landing: Catalog = {
   // 창작자 랜딩: 머리
   'For LEGO builders': 'LEGO 창작자에게',
   'Show your build in 3D.': '작품은 3D로 보여 주고,',
-  'Share it everywhere.': '어디에나 공유해 보세요.',
+  'Share it everywhere.': '어디든 공유해 보세요.',
   'One model file becomes a page people can turn around, images and turntable videos for your posts, visitor stats, and a portfolio that links to your store.': '모델 파일 하나가 사람들이 돌려 볼 수 있는 페이지, 게시물용 이미지와 회전 영상, 방문자 통계, 내 상점으로 이어지는 포트폴리오가 돼요.',
   'Become a Founding Creator': 'Founding Creator 되기',
   'Create your showcase': '내 페이지 만들기',

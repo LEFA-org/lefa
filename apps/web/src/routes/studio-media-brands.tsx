@@ -22,7 +22,7 @@ export default function StudioMediaBrands() {
     <div className="lf-stack lf-mlist lf-mv2">
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
-          <h1 className="lf-title">{t('Media')}</h1>
+          <h1 className="lf-title">{t('Media Lab')}</h1>
           <p className="lf-muted">{t('A saved kit keeps your logo and colours the same across videos and images. You can make a video without one.')}</p>
         </div>
         <LinkButton href="/studio/media/new" icon={<Plus size={16} />} variant="secondary">{t('New project')}</LinkButton>

@@ -1,0 +1,132 @@
+/* 재디자인(pages): 미디어 랩 홈 · 결과물 · 편집 작업 상세 · 내보내기 · 모델 버전 · 가져오기 · 피드백 · 설명서 신고 · 포트폴리오.
+   색은 Ultima 토큰만. 휴대폰 규칙은 760px 이하(스튜디오 껍데기와 같은 폭) */
+.lf-rd-phone { display: none !important; }
+
+/* 경로: 모델 버전(Ultima Breadcrumb)과 같은 모양 */
+.lf-mcrumbs.lf-rd-crumbs { font-size: 14px; gap: 6px; }
+.lf-rd-crumbs > svg { flex: none; }
+
+/* 결과물 탭 (시안 34): 작품 고르기는 탭과 같은 줄, 보관 안내는 아래 왼쪽 */
+.lf-rd-tabrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-rd-tabrow > .lf-mtabs { border-bottom: 0; margin-bottom: -1px; }
+.lf-rd-tabrow > .lf-mfilter { padding-bottom: 8px; margin-left: auto; }
+.lf-rd-keep { display: flex; align-items: flex-start; gap: 8px; }
+.lf-rd-keep > svg { flex: none; margin-top: 1px; }
+.lf-rd-empty { border: 1px solid var(--color-border-subtle); border-radius: 12px; }
+
+/* 편집 작업 상세 · 표지가 없을 때 (시안 37) */
+.lf-rd-nocover { display: flex; align-items: center; gap: 16px; padding: 16px; }
+.lf-rd-nocover__box { display: grid; place-items: center; flex: none; width: 48px; height: 84px; border-radius: 8px; background: var(--color-bg-surface-2); color: var(--color-text-tertiary); }
+.lf-rd-nocover__text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+
+/* 모델 버전 (시안 19) */
+.lf-rd-sv .lf-rd-box { display: none; }
+
+@media (max-width: 760px) {
+  .lf-rd-phone { display: inline-flex !important; }
+  .lf-rd-desk { display: none !important; }
+
+  /* ── 미디어 랩 홈 (시안 17 · 18) */
+  .lf-rd-intro { width: 100%; }
+  .lf-rd-head { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px; }
+  .lf-rd-head > .ult-button { justify-content: center; min-width: 0; min-height: 44px; }
+  .lf-rd-head > .ult-button[data-variant="primary"] { order: -1; grid-column: 1 / -1; }
+  /* 샘플이 없거나 빈 화면이면 키트 버튼이 한 줄을 다 쓴다 */
+  .lf-rd-head > .ult-button[data-variant="secondary"]:first-child:nth-last-child(-n + 2) { grid-column: 1 / -1; }
+  .lf-rd-home > .lf-mmeters { order: 1; }
+  .lf-rd-mtabrow { border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-rd-mtabrow > .lf-mtabs { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: -1px; }
+  .lf-rd-mtabrow > .ult-icon-button { flex: none; min-width: 44px; min-height: 44px; }
+  .lf-rd-mtools:not([data-open]) { display: none; }
+  .lf-rd-home .lf-mpgrid > .lf-mpnew { display: none; }
+  .lf-rd-home .lf-mpcard { position: relative; flex-direction: row; align-items: center; gap: 12px; padding: 12px; }
+  .lf-rd-home .lf-mpcard__thumb { flex: none; width: 54px; height: 96px; border-radius: 8px; }
+  .lf-rd-home .lf-mpcard .lf-mcard__body { flex: 1; min-width: 0; padding: 0 40px 0 0; gap: 6px; }
+  .lf-rd-home .lf-mpcard__title::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+  .lf-rd-home .lf-mpcard__acts { position: absolute; z-index: 1; right: 6px; top: 50%; transform: translateY(-50%); }
+  .lf-rd-home .lf-mpcard__acts > a.ult-button { display: none; }
+  .lf-rd-home .lf-mpempty { gap: 16px; padding: 16px; }
+  .lf-rd-home .lf-mpempty__art { height: 148px; }
+  .lf-rd-home .lf-mpempty .lf-row { flex-direction: column; align-items: stretch; }
+  .lf-rd-home .lf-mpempty .ult-button { justify-content: center; min-height: 44px; }
+  .lf-rd-keep { gap: 6px; }
+
+  /* ── 편집 작업 상세 · 표지 없음 */
+  .lf-rd-nocover { flex-wrap: wrap; }
+  .lf-rd-nocover > .ult-button { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+
+  /* ── 모델 버전 (시안 19): 표 → 한 줄 카드 */
+  .lf-rd-sv .ult-breadcrumb__item { line-height: 44px; }
+  .lf-rd-sv .lf-sp__tablewrap { border: 0; background: none; overflow: visible; }
+  .lf-rd-sv .lf-table { display: block; overflow: visible; }
+  .lf-rd-sv .lf-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lf-rd-sv .lf-table tbody { display: flex; flex-direction: column; gap: 8px; }
+  .lf-rd-sv .lf-table tr { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-content: center; align-items: center; min-height: 68px; padding: 10px 6px 10px 64px; border-radius: 8px; background: var(--color-bg-surface-2); }
+  .lf-rd-sv .lf-table tr td { display: block; min-width: 0; padding: 0; border: 0; background: none; }
+  .lf-rd-sv .lf-table td:nth-child(1) { grid-column: 1 / 3; grid-row: 1; }
+  .lf-rd-sv .lf-table td:nth-child(1) > span > span:last-child { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .lf-rd-sv .lf-table td:nth-child(1) > span > span:last-child > .lf-caption { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lf-rd-sv .lf-table .lf-thumb { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px !important; height: 40px !important; border-radius: 8px; background: var(--color-bg-surface-3); }
+  .lf-rd-sv .lf-table .lf-thumb::before { display: none; }
+  .lf-rd-sv .lf-table .lf-thumb img { display: none; }
+  .lf-rd-sv .lf-rd-box { display: block; }
+  .lf-rd-sv .lf-table td:nth-child(2) { grid-column: 1; grid-row: 2; white-space: nowrap; }
+  .lf-rd-sv .lf-table td:nth-child(3) { display: flex; grid-column: 2; grid-row: 2; font-size: 12px; color: var(--color-text-secondary); }
+  .lf-rd-sv .lf-table td:nth-child(3)::before { content: "·"; padding-inline: 4px; }
+  .lf-rd-sv .lf-table td:nth-child(3) > .lf-clamp1 { max-width: none !important; min-width: 0; }
+  .lf-rd-sv .lf-table td:nth-child(4) { grid-column: 1 / 3; grid-row: 3; padding-top: 4px; }
+  .lf-rd-sv .lf-table tr[data-current] td:nth-child(4) { display: none; }
+  .lf-rd-sv .lf-table td:nth-child(5) { display: none; }
+  .lf-rd-sv .lf-table td:nth-child(5)[data-review] { display: block; grid-column: 1 / 3; grid-row: 4; padding-top: 4px; font-size: 12px; }
+  .lf-rd-sv .lf-table td:nth-child(6) { grid-column: 3; grid-row: 1 / 5; }
+  .lf-rd-sv .lf-table td:nth-child(6) > *:not(:last-child) { display: none; }
+  .lf-rd-sv .lf-table td:nth-child(6) .ult-icon-button { min-width: 44px; min-height: 44px; }
+  .lf-rd-sv .lf-rd-titlerow .ult-button { min-height: 44px; }
+
+  /* ── 가져오기 (시안 28 · 29) */
+  .lf-rd-import .lf-im-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lf-rd-import .lf-im-stat { padding: 12px; }
+  .lf-rd-import .lf-im-stat > b { font-size: 24px; line-height: 32px; }
+  .lf-rd-import .lf-im-sources { display: flex; flex-direction: column; gap: 0; overflow: hidden; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); }
+  .lf-rd-import .lf-im-source { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 12px; row-gap: 0; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 0; background: none; }
+  .lf-rd-import .lf-im-source + .lf-im-source { border-top: 1px solid var(--color-border-subtle); }
+  .lf-rd-import .lf-im-source > .lf-row { display: contents; }
+  .lf-rd-import .lf-im-source .lf-im-iconbox { grid-column: 1; grid-row: 1 / 3; align-self: center; width: 40px; height: 40px; }
+  .lf-rd-import .lf-im-source .ult-tag { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+  .lf-rd-import .lf-im-source > b { grid-column: 2; grid-row: 1; margin: 0; align-self: end; }
+  .lf-rd-import .lf-im-source > .lf-caption { grid-column: 2; grid-row: 2; align-self: start; }
+  .lf-rd-import a.lf-im-source::after { content: ""; grid-column: 3; grid-row: 1 / 3; align-self: center; width: 7px; height: 7px; margin-right: 6px; border: solid var(--color-text-secondary); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+  .lf-rd-import a.lf-im-source:focus-visible { outline-offset: -2px; }
+  .lf-rd-import .lf-im-list__head .ult-button { min-height: 44px; }
+
+  /* ── 피드백 · 설명서 신고 (시안 31 · 33) */
+  .lf-rd-chips { display: grid; grid-template-columns: 1fr 1fr; }
+  .lf-rd-chips > .lf-sf__status { min-width: 0; height: auto; min-height: 44px; justify-content: flex-start; }
+  .lf-rd-chips > .lf-sf__status > b { margin-left: auto; }
+  .lf-rd-chips > .lf-sf__status[aria-selected="true"] { background: var(--color-bg-surface-2); }
+  .lf-rd-full > .ult-select, .lf-rd-full > select, .lf-rd-full > * { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .lf-rd-filterbtn { min-height: 44px; flex: none; }
+
+  /* ── 포트폴리오 (시안 27) */
+  .lf-pf-preview__banner { position: relative; height: 132px; }
+  .lf-rd-bannerbtn { position: absolute; right: 8px; bottom: 8px; min-height: 44px; background: var(--color-bg-surface-1); }
+  .lf-rd-avwrap { position: relative; flex: none; }
+  .lf-rd-camera { position: absolute; right: -14px; bottom: -14px; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--color-text-primary); cursor: pointer; }
+  .lf-rd-camera > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--color-bg-surface-3); border: 2px solid var(--color-bg-surface-1); }
+  .lf-rd-camera:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -6px; }
+  .lf-rd-avwrap > .ult-avatar, .lf-rd-avwrap > :first-child { width: 64px; height: 64px; font-size: 18px; }
+  .lf-pf .lf-pf-preview__works { grid-template-columns: repeat(3, 76px); }
+  .lf-pf .lf-pf-preview__work { aspect-ratio: 76 / 44; }
+}
+
+/* 피드백 필터 시트 (시안 32): 휴대폰에서 바닥 시트. 필터 버튼은 휴대폰에만 있다 */
+.lf-rd-sheet__row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 14px; color: var(--color-text-secondary); }
+.lf-rd-sheet__row > :last-child { width: 100%; min-width: 0; }
+.lf-rd-sheet__rows { display: flex; flex-direction: column; gap: 16px; }
+.lf-rd-sheet .ult-button, .lf-rd-sheet select, .lf-rd-sheet .ult-dialog__close { min-height: 44px; }
+.lf-rd-sheet .ult-dialog__close { min-width: 44px; }
+@media (max-width: 760px) {
+  .ult-dialog-overlay:has(> .lf-rd-sheet) { align-items: flex-end; padding: 0; }
+  .lf-rd-sheet { position: relative; max-width: none; width: 100%; border-radius: 16px 16px 0 0; max-height: 85dvh; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .lf-rd-sheet::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 999px; background: var(--color-border-strong); }
+}

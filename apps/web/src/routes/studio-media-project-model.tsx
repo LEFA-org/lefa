@@ -86,7 +86,7 @@ export default function MediaProjectModel() {
 
   return (
     <div className="lf-stack lf-mv2 lf-mcheck lf-mw3h-page" data-testid="model-version-page">
-      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={overview}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Use another version')}</span></nav>
+      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><Link href={overview}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Use another version')}</span></nav>
       <div className="lf-stack" style={{ gap: 4 }}>
         <h1 className="lf-title">{t('Use another version of the model')}</h1>
         <p className="lf-muted">{t('Your scenes stay. Anything that points at parts the new version doesn’t have is taken out, and you see the list first.')}</p>
@@ -130,8 +130,9 @@ export default function MediaProjectModel() {
             {versions.versions.filter((x) => !x.pinned).length === 0 && <p className="lf-caption" data-testid="model-version-none">{t('The work has no other ready version yet. Upload a new version in Studio, then come back.')}</p>}
           </section>
 
-          <section className="lf-panel lf-stack" aria-labelledby="mv-impact" aria-live="polite">
+          {(plan || (preview && 'error' in preview) || versions.versions.some((x) => !x.pinned)) && <section className="lf-panel lf-stack" aria-labelledby="mv-impact" aria-live="polite">
             <b id="mv-impact">{plan ? t('What changes with v{n}', { n: plan.to.number }) : t('What changes')}</b>
+            {!preview && <p className="lf-caption">{t('Pick another version to see what changes.')}</p>}
             {preview && 'error' in preview && <p className="lf-row" role="alert"><XCircle size={16} aria-hidden />{t(preview.error)}</p>}
             {plan && <>
               <dl className="lf-mw3h-facts">
@@ -153,7 +154,7 @@ export default function MediaProjectModel() {
                 <Checkbox checked={agree} onChange={(e) => setAgree(e.currentTarget.checked)} label={t('Remove the {n} listed above', { n: t.plural(removals, 'item') })} data-testid="model-agree" />
               )}
             </>}
-          </section>
+          </section>}
         </div>
       )}
 

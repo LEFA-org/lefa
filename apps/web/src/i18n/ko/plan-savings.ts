@@ -29,7 +29,7 @@ export const planSavings: Catalog = {
   'Extra cost': '추가 비용',
   'Based on an earlier plan. Plan again, then apply.': '이전 계획 기준이에요. 다시 계산한 뒤 적용해 주세요.',
   'The changes you approved no longer match this plan. You can go back to the original conditions.': '승인한 변경이 지금 계획과 맞지 않아요. 원본 조건으로 돌아갈 수 있어요.',
-  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.': 'Lefa가 부품 카탈로그에서 찾은 제안이에요. 아래에서 줄마다 승인하기 전에는 아무것도 바뀌지 않아요. 내 Wanted List와 모델의 부품 목록은 그대로예요.',
+  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below. Your Wanted List and the model’s parts list stay as they are.': 'Lefa가 부품 카탈로그에서 찾은 제안이에요. 아래에서 줄마다 승인하기 전에는 아무것도 바뀌지 않아요. 내 구매 목록과 모델의 부품 목록은 그대로예요.',
   // 3D에서 확인
   'Back to my plan': '구매 계획으로',
   'Check in 3D · {change}, {pieces}': '3D에서 확인 · {change}, {pieces}',

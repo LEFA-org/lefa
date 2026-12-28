@@ -24,7 +24,7 @@
 .lf-c6-card[data-locked] .lf-c5-card__name, .lf-c6-card[data-locked] .lf-c5-card__shot { opacity: .6; }
 .lf-c6-shot { flex: 0 0 104px; width: 104px; height: 78px; background: var(--color-bg-canvas); }
 .lf-c6-shot img, .lf-c6-shot .lf-tpl-loop__canvas { object-fit: contain; }
-.lf-c6-body { display: flex; flex-direction: column; gap: 4px; padding: 0; }
+.lf-c6-body { display: flex; flex-direction: column; gap: 4px; padding: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .lf-c6-card .lf-c5-card__desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .lf-c6-card[aria-checked="true"] .lf-c5-card__name { padding-right: 24px; }
 .lf-c6-why { color: var(--color-feedback-warning); font-size: 12px; line-height: 16px; padding: 0; }
@@ -74,7 +74,9 @@
   .lf-c6-card[aria-checked="true"] { padding-right: 67px; }
   .lf-c6-info { top: 50%; left: auto; right: 8px; width: 44px; height: 44px; margin-top: -22px; border-radius: 8px; background: var(--color-bg-surface-2); border: 1px solid var(--color-border-subtle); color: var(--color-text-primary); }
   .lf-c6-info::after, .lf-c6-play::after { inset: 0; }
-  .lf-c6-check { right: 64px; }
+  /* 체크는 그림 오른쪽 위에 — 이름 칸의 폭을 뺏지 않게 */
+  .lf-c6-check { right: auto; left: 84px; top: 12px; }
+  .lf-c6-card[aria-checked="true"] .lf-c5-card__name { padding-right: 0; }
   .lf-c6-play { top: 42px; left: 8px; width: 44px; height: 44px; background: rgb(0 0 0 / .6); }
   .lf-c6-play--lg { top: auto; left: auto; right: 12px; bottom: 12px; }
   .lf-c6-sheet .lf-c6-det__shot { aspect-ratio: 16 / 9; }

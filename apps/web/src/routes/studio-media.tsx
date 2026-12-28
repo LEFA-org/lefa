@@ -48,7 +48,7 @@ function Jobs({ d: { jobs, usage, creator, hasSamples } }: { d: Data }) {
     <div className="lf-stack lf-mlist">
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
-          <h1 className="lf-title">{t('Media')}</h1>
+          <h1 className="lf-title">{t('Media Lab')}</h1>
           <p className="lf-muted">{t('Images and turntable videos made from your works. They’re made on your device.')}</p>
         </div>
         <div className="lf-row lf-hide-mobile">

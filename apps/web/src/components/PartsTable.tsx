@@ -48,7 +48,7 @@ function CheckCell({ c }: { c: PublicCheck | undefined }) {
 
 // 부품 표 (Figma P02 Parts · M17). status가 있으면(로그인 · 내 부품과 견줌) Status 칸이 생기고 view로 거른다
 // threeDHref가 있으면 줄마다 "3D에서 보기". checks가 있으면(창작자가 확인하지 않은 줄이 있을 때) Check 칸 (PT07)
-export function PartsTable({ lines, status, view = 'all', threeDHref, extra, checks, images, detailHref, credit }: { lines: BomLine[]; /** 그림의 출처 (그림이 있을 때) */ credit?: { name: string; href: string } | null; /** 줄마다 부품 그림 주소 ("부품:색") */ images?: Record<string, string>; /** 줄을 누르면 가는 부품 자세히 보기 */ detailHref?: (l: BomLine) => string; status?: Record<string, LineStatus>; view?: PartsView; threeDHref?: (l: BomLine) => string; /** 줄 이름 밑에 더 붙일 것 (색 고르기) */ extra?: (l: BomLine) => ReactNode; checks?: Record<string, PublicCheck> }) {
+export function PartsTable({ lines, status, view = 'all', threeDHref, extra, checks, images, detailHref, credit, viewControl }: { lines: BomLine[]; /** 보기 전환(모든 · 가진 · 부족) — 검색 위 (넓은 화면은 도구 줄 오른쪽 끝) */ viewControl?: ReactNode; /** 그림의 출처 (그림이 있을 때) */ credit?: { name: string; href: string } | null; /** 줄마다 부품 그림 주소 ("부품:색") */ images?: Record<string, string>; /** 줄을 누르면 가는 부품 자세히 보기 */ detailHref?: (l: BomLine) => string; status?: Record<string, LineStatus>; view?: PartsView; threeDHref?: (l: BomLine) => string; /** 줄 이름 밑에 더 붙일 것 (색 고르기) */ extra?: (l: BomLine) => ReactNode; checks?: Record<string, PublicCheck> }) {
   const [q, setQ] = useState(''); const [color, setColor] = useState(''); const [type, setType] = useState(''); const [sort, setSort] = useState<Sort>('qty');
   const [all, setAll] = useState(false); const [filters, setFilters] = useState(false); const t = useT(); const router = useRouter();
   const st = (l: BomLine) => status?.[`${l.designation.toLowerCase()}:${l.color.code}`];
@@ -71,6 +71,7 @@ export function PartsTable({ lines, status, view = 'all', threeDHref, extra, che
   return (
     <div className="lf-stack lf-ptable">
       <div className="lf-ptable__tools">
+        {viewControl && <div className="lf-ptable__view">{viewControl}</div>}
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search parts or IDs')} aria-label={t('Search parts or IDs')} className="lf-ptable__search" />
         <IconButton className="lf-ptable__filterbtn" variant="ghost" icon={<SlidersHorizontal size={18} />} aria-label={t('Filters')} aria-pressed={filters} onClick={() => setFilters(!filters)} />
         <div className="lf-ptable__filters" data-open={filters || undefined}>

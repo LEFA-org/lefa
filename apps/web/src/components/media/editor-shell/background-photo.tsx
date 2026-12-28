@@ -8,6 +8,7 @@ import { useAssetUpload } from '@/components/media/AssetUpload';
 import { uploadAccept } from '@api/lib/media-project-config';
 import { BACKGROUND_PHOTO_CONFIG, type BackgroundPhotoFit } from '@api/lib/media-bgphoto-config';
 import { backgroundImageOf, defaultBackgroundImage, setProjectBackgroundImage, type BackgroundImage } from '@api/lib/media-scene/background-image';
+import { hasModelScene } from './template-parts';
 import type { Shell } from './useShell';
 
 type Num = 'scale' | 'brightness' | 'saturation' | 'contrast' | 'blur' | 'dim';
@@ -51,7 +52,8 @@ export function BackgroundPhotoRows({ sh }: { sh: Shell }) {
         onChange={(e) => { const f = Array.from(e.currentTarget.files ?? []).slice(0, 1); e.currentTarget.value = ''; void upload(f); }} />
       {!bg ? (
         <>
-          <p className="lf-caption">{t('Put your own photo behind the model. It stays flat and doesn’t turn with the camera.')}</p>
+          {/* 이미지에는 카메라가 돌지 않는다 — 사진 작업은 사진 뒤에, 3D 모델 이미지는 모델 뒤에 */}
+          <p className="lf-caption">{!sh.image ? t('Put your own photo behind the model. It stays flat and doesn’t turn with the camera.') : hasModelScene(s) ? t('Put your own photo behind the model.') : t('You can put a background photo behind your photo.')}</p>
           <Button size="md" variant="secondary" leadingIcon={<ImagePlus size={16} />} disabled={busy} onClick={() => input.current?.click()} data-testid="mi-bgphoto-add">{t('Add a photo')}</Button>
         </>
       ) : (

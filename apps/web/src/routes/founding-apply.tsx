@@ -25,7 +25,7 @@ export default function FoundingApply() {
   const d = useLoaderData<typeof clientLoader>(); const t = useT();
   return (
     <main className="lf-page lf-fnd-page">
-      <nav className="lf-crumbs lf-fnd-crumbs" aria-label={t('Breadcrumb')}>
+      <nav className="lf-crumbs lf-fnd-crumbs lf-fnd-crumbs--back" aria-label={t('Breadcrumb')}>
         <Link href="/founding-creators" className="lf-fnd-back" aria-label={t('Back to Founding Creators')}><ArrowLeft size={18} aria-hidden /></Link>
         <Link href="/founding-creators">{t('Founding Creators')}</Link><span aria-hidden>›</span><span aria-current="page">{t('Apply')}</span>
       </nav>

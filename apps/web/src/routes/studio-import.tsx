@@ -6,6 +6,7 @@ import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import type { load } from '@api/loaders/studio-import';
+import '@/styles/rd-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-import');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -24,21 +25,24 @@ export const SOURCES: [string, string, string, string, boolean?][] = [
 export default function ImportOverview() {
   const { overview, active, recent, total } = useLoaderData<typeof clientLoader>(); const t = useT();
   return (
-    <div className="lf-stack" style={{ gap: 24 }}>
-      <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12, alignItems: 'flex-end' }}>
-        <div className="lf-stack" style={{ gap: 6 }}><h1 className="lf-title">{t('Import')}</h1><p className="lf-caption lf-im-sub">{t('Bring your existing creations into Lefa. Nothing is published until you say so.')}</p></div>
-        <LinkButton href="/studio/import/new" variant="primary" icon={<Plus size={16} />}>{t('New import')}</LinkButton>
+    <div className="lf-stack lf-rd-import" style={{ gap: 24 }}>
+      <div className="lf-stack" style={{ gap: 6 }}>
+        <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
+          <h1 className="lf-title">{t('Import')}</h1>
+          <LinkButton href="/studio/import/new" variant="primary" icon={<Plus size={16} />}>{t('New import')}</LinkButton>
+        </div>
+        <p className="lf-caption lf-im-sub">{t('Bring your existing creations into Lefa. Nothing is published until you say so.')}</p>
       </div>
-      <div className="lf-im-stats">
+      {/* 아직 아무것도 없으면 0만 셋 — 숨긴다 */}
+      {!!(overview.imported || overview.drafts || overview.connected) && <div className="lf-im-stats">
         {[[t('Imported works'), overview.imported, overview.drafts ? (overview.drafts === 1 ? t('1 still a draft') : t('{n} still drafts', { n: overview.drafts })) : t('All published')], [t('Drafts'), overview.drafts, t('Ready to publish')], [t('Connected accounts'), overview.connected, t('Only file uploads for now')]].map(([l, n, s]) => (
           <div key={l as string} className="lf-panel lf-im-stat"><span className="lf-caption">{l}</span><b>{n}</b><span className="lf-caption">{s}</span></div>
         ))}
-      </div>
+      </div>}
       <section className="lf-stack" style={{ gap: 12 }} aria-label={t('Import from')}>
         <h2 className="lf-h2">{t('Import from')}</h2>
         <div className="lf-im-sources">{SOURCES.map(([k, title, s, to, soon]) => <SourceCard key={k} source={k} title={t(title)} sub={t(s)} soon={soon} href={to} />)}</div>
       </section>
-      {!total && <p className="lf-caption" style={{ lineHeight: 1.6 }}>{t('How it works: pick a source, select the posts and group them by build, then review the drafts. Works are created as drafts — publish them from Studio when you’re ready.')}</p>}
       {active.length > 0 && (
         <section className="lf-panel lf-im-list" aria-label={t('In progress')}>
           <div className="lf-row lf-row--between lf-im-list__head"><h2 className="lf-h2">{t('In progress')}</h2><span className="lf-caption">{t('You can leave this page. The import keeps going.')}</span></div>
@@ -50,6 +54,7 @@ export default function ImportOverview() {
         {recent.length ? <ul>{recent.map((j) => <JobRow key={j.id} j={j} action={<span className="lf-row" style={{ gap: 6 }}>{j.status === 'partial' || j.status === 'failed' ? <LinkButton href={`/studio/import/history/${j.id}`} size="sm">{t('Retry')}</LinkButton> : null}<DeleteJobButton j={j} /></span>} />)}</ul>
           : <p className="lf-caption" style={{ padding: '4px 16px 16px' }}>{t('Finished imports show up here.')}</p>}
       </section>
+      {!total && <p className="lf-caption" style={{ lineHeight: 1.6 }}>{t('How it works: pick a source, select the posts and group them by build, then review the drafts. Works are created as drafts — publish them from Studio when you’re ready.')}</p>}
     </div>
   );
 }

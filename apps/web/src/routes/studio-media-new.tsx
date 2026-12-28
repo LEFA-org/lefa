@@ -98,7 +98,7 @@ function Pick({ d }: { d: Data }) {
   const go = (id: string) => router.push(`/studio/media/new?work=${id}&kind=${kind}`);
   return (
     <div className="lf-stack lf-mnew">
-      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New media')}</span></nav>
+      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New media')}</span></nav>
       {d.work === null && d.mode === 'edit' && <Alert tone="warning" title={t('That work wasn’t found.')}>{t('Pick one of your works below.')}</Alert>}
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
@@ -157,7 +157,7 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
 
   if (w.model !== 'ready' || !w.revisionId) return (
     <div className="lf-stack">
-      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href="/studio/media/new">{t('New media')}</Link><span aria-hidden>›</span><span aria-current="page">{w.title}</span></nav>
+      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><Link href="/studio/media/new">{t('New media')}</Link><span aria-hidden>›</span><span aria-current="page">{w.title}</span></nav>
       <Alert tone="info" title={t('{title} has no 3D model yet', { title: w.title })}
         actions={<><LinkButton href="/studio/media/new" variant="primary" size="sm">{t('Pick another work')}</LinkButton><LinkButton href={`/studio/projects/${w.id}`} size="sm">{t('Open Work editor')}</LinkButton></>}>
         {w.model === 'converting' ? t('Its 3D model is still being prepared. Come back when it’s ready.') : t('Add a model in Work editor › Overview, or pick another work.')}
@@ -245,7 +245,7 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
       <div className="lf-row lf-row--between">
         <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}>
           <Link href="/studio/media/new" className="lf-mcrumbs__back" aria-label={t('Back')}><ChevronLeft size={18} /></Link>
-          <Link href="/studio/media" className="lf-hide-mobile">{t('Media')}</Link><span aria-hidden className="lf-hide-mobile">›</span>
+          <Link href="/studio/media" className="lf-hide-mobile">{t('Media Lab')}</Link><span aria-hidden className="lf-hide-mobile">›</span>
           <Link href={`/studio/media/new?kind=${kind}`} className="lf-hide-mobile">{t('New media')}</Link><span aria-hidden className="lf-hide-mobile">›</span>
           <span aria-current="page">{w.title}</span>
         </nav>

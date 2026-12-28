@@ -16,7 +16,8 @@ import '@/styles/spotlight.css';
  * 'below-end'는 대상 아래에 오른쪽 끝을 맞춘다 (위 막대 오른쪽 끝의 Export). 셋 다 화면을 밀어 가운데로 데려오지 않는다
  */
 export type TourSide = 'right' | 'left' | 'below-end';
-export type TourStep = { target: string; title: string; body: string; before?: () => void; side?: TourSide };
+/** sheet 'top': 휴대폰에서 대상 자리와 상관없이 카드를 위에 (tone이 있을 때) — 화면을 거의 채우는 대상의 아래쪽 조작 단추를 가리지 않게 */
+export type TourStep = { target: string; title: string; body: string; before?: () => void; side?: TourSide; sheet?: 'top' };
 /** 다른 단계(앞뒤 창)와 이어 세는 번호: offset만큼 더해 total 중 몇 번째로 보인다 */
 export type TourCount = { offset: number; total: number };
 
@@ -148,7 +149,7 @@ export function SpotlightTour({ steps, open, onClose, label, count, lastLabel, t
     width: W, left: Math.min(Math.max(16, interactive && box.width > 2 * W ? box.left + box.width - W : box.left + box.width / 2 - W / 2), vw - W - 16),
     ...(below ? { top: box.top + box.height + 12 } : interactive && box.top < 212 ? big : { bottom: vh - box.top + 12 }),
   }) : { width: W, left: 16, top: 16 };
-  const sheetTop = !!box && box.top + box.height / 2 > vh / 2; // 휴대폰: 대상이 아래쪽이면 카드는 위로 — 위 막대 아래(100px)에, 낮은 화면에서는 대상 위에 맞춰 더 올린다
+  const sheetTop = !!box && (step.sheet === 'top' || box.top + box.height / 2 > vh / 2); // 휴대폰: 대상이 아래쪽이면 카드는 위로 — 위 막대 아래(100px)에, 낮은 화면에서는 대상 위에 맞춰 더 올린다
   const sheetStyle = tone && sheetTop && box ? { '--spot-top': `${Math.max(8, Math.min(100, box.top - cardH - 12))}px` } as React.CSSProperties : {};
 
   return createPortal(

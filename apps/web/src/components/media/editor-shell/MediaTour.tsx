@@ -53,7 +53,7 @@ export function MediaTour({ sh, open, auto, onClose }: { sh: Shell; open: boolea
     if (mode !== 'template') { startMode.current ??= mode; setMode('template'); return; }
     // 모드가 바뀌면 이 효과가 다시 돈다 — 그때는 Template 화면이 이미 그려져 있다. 지금 화면에 있는 단계만 모은다
     const copy = tourText(t, phone, makeV3(sh)); // 템플릿 개편 폰은 갤러리가 Template 시트 안이라 첫 단계가 그 탭을 비춘다
-    const list = liveSteps(phone ? PHONE_TOUR : DESKTOP_TOUR, (sel) => !!document.querySelector(sel)).map((d) => ({ target: d.target, title: copy[d.id].title, body: copy[d.id].body, ...(d.side ? { side: d.side } : {}) }));
+    const list = liveSteps(phone ? PHONE_TOUR : DESKTOP_TOUR, (sel) => !!document.querySelector(sel)).map((d) => ({ target: d.target, title: copy[d.id].title, body: copy[d.id].body, ...(d.side ? { side: d.side } : {}), ...(d.sheet ? { sheet: d.sheet } : {}) }));
     if (!list.length) { leave(false); return; } // 비출 곳이 하나도 없으면 "봤다"로 남기지 않고 닫는다 (?가 다시 먹게)
     setSteps(list);
     // eslint-disable-next-line react-hooks/exhaustive-deps

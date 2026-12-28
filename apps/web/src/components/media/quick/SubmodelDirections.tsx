@@ -27,6 +27,8 @@ export type SubmodelDirectionsProps = {
   auto: AnimationDirection;
   /** "Each submodel flies in from…" 줄을 보일지 (Fine-tune은 아래 Motion의 Direction 칸이 이미 있다) */
   showTrack: boolean;
+  /** 방향 제목 옆에 붙일 표시 (Build 묶음의 Auto · "N set by you") */
+  badge?: ReactNode;
   /** 폰: 방향 고르기를 바닥 시트로 · 손가락 크기 */
   sheet: boolean;
   /** null = Auto */
@@ -35,7 +37,7 @@ export type SubmodelDirectionsProps = {
   onReset: () => void;
 };
 
-export function SubmodelDirections({ state, stepsNote, view, trackDirection, auto, showTrack, sheet, onTrack, onSet, onReset }: SubmodelDirectionsProps) {
+export function SubmodelDirections({ state, stepsNote, view, trackDirection, auto, showTrack, badge, sheet, onTrack, onSet, onReset }: SubmodelDirectionsProps) {
   const t = useT();
   const track = view?.trackDirection ?? trackDirection;
   return (
@@ -43,7 +45,8 @@ export function SubmodelDirections({ state, stepsNote, view, trackDirection, aut
       {stepsNote && <p className="lf-sd__note" data-testid="sd-steps"><Info size={16} aria-hidden /><span>{t('Order follows the file’s build steps. Direction only changes where each submodel comes from.')}</span></p>}
       {showTrack && (
         <div className="lf-sd__track">
-          <span className="lf-sd__label">{t('Each submodel flies in from…')}</span>
+          {badge ? <span className="lf-sd-build__head"><span className="lf-sd__label">{t('Each submodel flies in from…')}</span>{badge}</span>
+            : <span className="lf-sd__label">{t('Each submodel flies in from…')}</span>}
           <DirectionPicker title={t('Each submodel flies in from…')} value={track === auto ? null : track} base={auto} auto={auto} sheet={sheet}
             disabled={state === 'loading'} testId="sd-track" onPick={onTrack} />
         </div>

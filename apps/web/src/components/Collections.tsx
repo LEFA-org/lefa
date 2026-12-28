@@ -1,4 +1,4 @@
-import { ArrowUpDown, FolderPlus, GripVertical, Plus } from 'lucide-react';
+import { ArrowUpDown, Bookmark, FolderPlus, GripVertical, Plus } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { Button, Checkbox, Dialog, Field, IconButton, Input, Popover, SegmentedControl, Tag, Textarea, useToast } from 'ultima-ds';
 import { createCollection, projectCollections, reorderCollections, setProjectCollections, updateCollection } from '@/actions/collections';
@@ -11,23 +11,32 @@ import type { CollectionSummary } from '@api/lib/collections';
 
 // 컬렉션 (Figma COL01–03, 03-10): 줄 · 새 컬렉션 · 프로젝트를 담는 팝오버
 
-/** 새 컬렉션 버튼은 한 곳에만: 컬렉션이 있으면 제목 줄, 없으면 빈 칸(카드). 둘이 같이 보이지 않는다 */
+/** 새 컬렉션 버튼은 한 곳에만: 컬렉션이 있으면 제목 줄, 없으면 그 아래 낮은 단추. 둘이 같이 보이지 않는다 */
 export function CollectionsStrip({ list, mine }: { list: CollectionSummary[]; mine: boolean }) {
   const [creating, setCreating] = useState(false); const t = useT();
   if (!list.length && !mine) return null;
   return (
     <section className="lf-stack lf-colstrip" style={{ gap: 12 }} aria-label={t('Collections')}>
       <div className="lf-row lf-row--between"><h2 className="lf-h2">{t('Collections')}</h2>{mine && list.length > 0 && <span className="lf-row" style={{ gap: 4 }}>{list.length > 1 && <CollectionsReorder list={list} />}<Button variant="ghost" size="sm" leadingIcon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('New collection')}</Button></span>}</div>
-      <div className="lf-colstrip__row">
-        {list.map((c) => (
-          <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard">
-            <span className="lf-colcard__mosaic">{[0, 1, 2].map((i) => c.covers[i] ? <img key={i} src={c.covers[i]} alt="" /> : <span key={i} />)}</span>
-            <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{t.plural(c.count, 'work')}</span></span>
-              {mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>}</span>
-          </Link>
-        ))}
-        {mine && !list.length && <button type="button" className="lf-colcard lf-colcard--new" onClick={() => setCreating(true)}><Plus size={20} aria-hidden /><span>{t('New collection')}</span></button>}
-      </div>
+      {list.length > 0 && <div className="lf-colstrip__row">
+        {list.map((c) => {
+          const tag = mine && <Tag color={c.visibility === 'public' ? 'info' : 'neutral'}>{c.visibility === 'public' ? t('Public') : t('Private')}</Tag>;
+          // 담은 것이 없으면 회색 칸 셋 대신 낮은 표지
+          return c.count === 0 ? (
+            <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard lf-colcard--empty">
+              <span className="lf-colcard__none"><Bookmark size={20} aria-hidden /><span>{t('No works in it yet')}</span></span>
+              <span className="lf-colcard__foot"><b className="lf-clamp1">{c.name}</b>{tag}<span className="lf-caption">{t.plural(c.count, 'work')}</span></span>
+            </Link>
+          ) : (
+            <Link key={c.id} href={`/collections/${c.id}`} className="lf-colcard">
+              <span className="lf-colcard__mosaic">{[0, 1, 2].map((i) => c.covers[i] ? <img key={i} src={c.covers[i]} alt="" /> : <span key={i} />)}</span>
+              <span className="lf-row lf-row--between" style={{ gap: 8 }}><span className="lf-stack" style={{ gap: 0 }}><b>{c.name}</b><span className="lf-caption">{t.plural(c.count, 'work')}</span></span>
+                {tag}</span>
+            </Link>
+          );
+        })}
+      </div>}
+      {mine && !list.length && <Button variant="secondary" className="lf-colstrip__new" leadingIcon={<Plus size={16} />} onClick={() => setCreating(true)}>{t('New collection')}</Button>}
       <CollectionDialog open={creating} onOpenChange={setCreating} />
     </section>
   );

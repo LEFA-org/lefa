@@ -4,7 +4,8 @@
 
 export type TourId = 'source' | 'setup' | 'gallery' | 'preview' | 'words' | 'look' | 'sound' | 'format' | 'details' | 'tabs' | 'fine' | 'export';
 /** side는 SpotlightTour의 TourSide와 같다 (그 파일은 tsx라 API 테스트가 못 읽어 여기에 다시 적는다) */
-export type TourDef = { id: TourId; target: string; side?: 'right' | 'left' | 'below-end' };
+/** sheet 'top': 휴대폰에서 카드를 늘 위에 둔다 (SpotlightTour의 TourStep.sheet) */
+export type TourDef = { id: TourId; target: string; side?: 'right' | 'left' | 'below-end'; sheet?: 'top' };
 
 /** New project의 두 단계 (Source · Setup) — 편집기 단계보다 앞이라 편집기 번호는 3부터 센다 */
 export const WIZARD_TOUR: readonly TourDef[] = [
@@ -27,7 +28,7 @@ export const DESKTOP_TOUR: readonly TourDef[] = [
 ];
 export const PHONE_TOUR: readonly TourDef[] = [
   { id: 'gallery', target: '.lf-ed5-phone .lf-c5-card, [data-testid="phone-tab-template"]' }, // 새 화면(템플릿 개편)의 폰은 갤러리가 Template 시트 안이라 그 탭을 비춘다 // 휴대폰 갤러리는 세로 목록 — 첫 카드를 비춘다
-  { id: 'preview', target: '.lf-ed5-phone .lf-ed5-preview' },
+  { id: 'preview', target: '.lf-ed5-phone .lf-ed5-preview', sheet: 'top' }, // 미리보기가 화면을 거의 채운다 — 카드를 아래에 두면 재생 단추를 가린다
   { id: 'tabs', target: '.lf-ed5-tabbar' },
   { id: 'fine', target: '.lf-ed5-modebar [role="radio"]:last-child' },
   { id: 'export', target: '[data-export-trigger]', side: 'below-end' },

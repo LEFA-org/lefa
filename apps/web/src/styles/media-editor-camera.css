@@ -37,6 +37,9 @@
 .lf-mle-cam-bar[aria-selected="true"] { border-color: var(--ed-accent); box-shadow: inset 0 0 0 1px var(--ed-accent); }
 .lf-mle-cam-bar > .lf-clamp1 { overflow: hidden; }
 .lf-mle-cam-key { position: absolute; top: 50%; z-index: 1; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; border: 0; background: none; cursor: ew-resize; touch-action: none; }
+/* 카메라 줄: 이름은 위, 키프레임은 아래 — 마름모가 글자를 가리지 않게 */
+.lf-mle-cam-bar:has(> .lf-mle-cam-key) { top: 2px; bottom: 2px; align-items: flex-start; line-height: 14px; padding-top: 1px; }
+.lf-mle-cam-bar > .lf-mle-cam-key { top: auto; bottom: -5px; margin-top: 0; }
 .lf-mle-cam-key::before { content: ""; position: absolute; inset: 5px; transform: rotate(45deg); border-radius: 2px; background: #f4f4f5; box-shadow: 0 0 0 1px #0c0c0d; }
 .lf-mle-cam-key[aria-current]::before, .lf-mle-cam-key:hover::before { background: var(--ed-accent); }
 .lf-mle-cam-key:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 0; border-radius: 4px; }
