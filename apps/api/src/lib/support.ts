@@ -4,6 +4,7 @@ import { notifications, supportMessages, supportRequests, users } from '@lefa/db
 import { db } from './db';
 import { LIMITS, rateLimited } from './limits';
 import { audit } from './moderation';
+import { notifyOperator } from './operator-mail';
 
 export const SUPPORT_TOPICS = [['content', 'A post or work of mine'], ['account', 'My account'], ['litor', 'Litor and syncing'], ['bug', 'Something isn’t working'], ['other', 'Something else']] as const;
 export type SupportTopic = (typeof SUPPORT_TOPICS)[number][0];
@@ -21,12 +22,15 @@ export async function createRequest(userId: string, input: { topic?: unknown; bo
   const link = typeof input.link === 'string' && /^https?:\/\/\S{3,500}$/.test(input.link.trim()) ? input.link.trim() : null;
   if (await rateLimited(`support:${userId}`, ...LIMITS.supportPerUser)) return { error: 'You’ve sent a lot of requests today. We’ll get to them — try again tomorrow.' };
   const subject = body.split('\n')[0]!.slice(0, 80);
-  return db.transaction(async (tx) => {
+  const made = await db.transaction(async (tx) => {
     const [r] = await tx.insert(supportRequests).values({ userId, topic, subject, link }).returning({ id: supportRequests.id });
     await tx.insert(supportMessages).values({ requestId: r!.id, authorId: userId, staff: false, body });
     return { id: r!.id };
   });
+  notifyOperator(userId, { type: 'support', topic: topicLabel(topic) });
+  return made;
 }
+const topicLabel = (t: string) => SUPPORT_TOPICS.find(([k]) => k === t)?.[1] ?? t;
 
 /** 한 문의와 그 대화. 주인이거나 운영자만 */
 export async function requestThread(viewer: { id: string; role: string }, id: string) {
@@ -72,6 +76,8 @@ export async function reply(viewer: { id: string; role: string }, id: string, bo
     if (staff && text) await tx.insert(notifications).values({ userId: owner, kind: 'support', actorId: null, data: { supportId: id, excerpt: text.slice(0, 120) } });
     if (staff) await audit(viewer.id, close ? 'support.close' : 'support.reply', 'support', id, {}, tx);
   });
+  // 문의한 사람이 덧붙인 말도 새 문의처럼 알린다 (닫기만 한 것은 아니다)
+  if (!staff && text && !close) notifyOperator(viewer.id, { type: 'support', topic: topicLabel(t.topic), followUp: true });
   return { ok: true };
 }
 async function ownerOf(id: string) { const [r] = await db.select({ u: supportRequests.userId }).from(supportRequests).where(eq(supportRequests.id, id)); return r!.u; }

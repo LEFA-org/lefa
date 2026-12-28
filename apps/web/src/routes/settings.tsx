@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useLoaderData } from 'react-router';
 import { dismissNotYourProject, logoutOthers, resendVerification, revokeToken } from '@/actions/settings';
 import Link from '@/components/Link';
+import { LegalLinks } from '@/components/LegalLinks';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { DataDownload, DeleteAccount } from '@/components/AccountData';
 import { BasicProfileForm, BlockedList, NotificationPrefs, PasswordForm, TokenForm } from '@/components/SettingsForms';
@@ -109,6 +110,7 @@ export default function SettingsPage() {
             {litor && <section className="lf-panel"><Connections tokens={d.tokens} refused={d.refusedSync} /></section>}
           </>
         )}
+        <LegalLinks />
       </div>
     </main>
   );

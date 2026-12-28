@@ -31,7 +31,8 @@ export async function collectionsOf(ownerId: string, o: { viewerId?: string | nu
 /** 컬렉션 하나: 비공개면 주인만. 프로젝트는 보는 사람이 볼 수 있는 것만 */
 export async function collectionView(viewerId: string | null, id: string) {
   if (!isUuid(id)) return null;
-  const [c] = await db.execute(sql`select c.*, ${creatorJson(sql`c.owner_id`)} as owner from collections c where c.id = ${id}`) as unknown as { id: string; owner_id: string; name: string; description: string; visibility: 'private' | 'public'; owner: Parameters<typeof toCreator>[0] }[];
+  // 탈퇴한 사람의 컬렉션은 없는 것 (탈퇴할 때 지우지만, 그 전에 탈퇴한 계정의 것이 남아 있을 수 있다)
+  const [c] = await db.execute(sql`select c.*, ${creatorJson(sql`c.owner_id`)} as owner from collections c join users u on u.id = c.owner_id where c.id = ${id} and u.deleted_at is null`) as unknown as { id: string; owner_id: string; name: string; description: string; visibility: 'private' | 'public'; owner: Parameters<typeof toCreator>[0] }[];
   if (!c || (c.visibility !== 'public' && c.owner_id !== viewerId)) return null;
   // 차단한 사이의 컬렉션은 보이지 않는다 (02-06)
   if (viewerId && c.owner_id !== viewerId) {

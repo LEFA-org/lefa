@@ -37,6 +37,7 @@ export function LoginForm({ next, email }: { next: string; email?: string }) {
       <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">{t('Forgot password?')}</Link></div>
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Log in')}</Button>
       <OrGoogle next={next} />
+      <GoogleNote />
       <p className="lf-caption" style={{ textAlign: 'center' }}>{t('New to Lefa?')} <Link className="lf-link" href={`/signup?next=${encodeURIComponent(next)}`}>{t('Sign up')}</Link></p>
     </form>
   );
@@ -45,9 +46,6 @@ export function LoginForm({ next, email }: { next: string; email?: string }) {
 /** utm: 가입 화면 주소의 utm_* (랜딩에서 넘어온 것) — 가입 이벤트의 유입처로 같이 보낸다 */
 export function SignupForm({ next, utm = {} }: { next: string; utm?: Record<string, string> }) {
   const [state, action, pending] = useActionState(signup, undefined); const t = useT();
-  // 문장 안의 링크 두 개: 번역문의 {terms} · {privacy} 자리에 끼운다
-  const googleNote = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
-    part === '{terms}' ? <Link key={i} className="lf-link" href="/terms">{t('Terms')}</Link> : part === '{privacy}' ? <Link key={i} className="lf-link" href="/privacy">{t('Privacy Policy')}</Link> : part);
   const mail = state?.fields?.email ? `email=${encodeURIComponent(state.fields.email)}` : '';
   return (
     <form action={action} className="lf-stack" noValidate>
@@ -66,7 +64,7 @@ export function SignupForm({ next, utm = {} }: { next: string; utm?: Record<stri
       <Checkbox name="agree" label={t('I agree to the Terms and Privacy Policy')} />
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Create account')}</Button>
       <OrGoogle next={next} />
-      <p className="lf-caption">{googleNote}</p>
+      <GoogleNote />
       <p className="lf-caption" style={{ textAlign: 'center' }}>{t('Already have an account?')} <Link className="lf-link" href={`/login?next=${encodeURIComponent(next)}`}>{t('Log in')}</Link></p>
     </form>
   );
@@ -93,6 +91,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Set password')}</Button>
     </form>
   );
+}
+
+/** Google 버튼 아래의 약관 동의 안내 — 로그인 버튼도 새 계정을 만들 수 있어 가입 · 로그인 화면에 같이 보인다.
+ * 문장 안의 링크 두 개는 번역문의 {terms} · {privacy} 자리에 끼운다 */
+function GoogleNote() {
+  const t = useT();
+  const parts = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/);
+  return <p className="lf-caption">{parts.map((part, i) =>
+    part === '{terms}' ? <Link key={i} className="lf-link" href="/terms">{t('Terms')}</Link> : part === '{privacy}' ? <Link key={i} className="lf-link" href="/privacy">{t('Privacy Policy')}</Link> : part)}</p>;
 }
 
 /** “or” + Continue with Google. API로 가는 주소라 문서 전체 이동(<a>) — 설정이 없으면 API가 로그인 화면으로 돌려보내며 알린다 */
