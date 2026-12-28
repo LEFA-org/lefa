@@ -49,7 +49,7 @@ export function FollowButton({ userId, following, size = 'sm', primary, full }: 
   const [on, setOn] = useState(following);
   const [, start] = useTransition();
   return (
-    <Button variant={on ? 'ghost' : primary ? 'primary' : 'secondary'} size={size} aria-pressed={on} fullWidth={full}
+    <Button variant={on ? (primary ? 'secondary' : 'ghost') : primary ? 'primary' : 'secondary'} size={size} aria-pressed={on} fullWidth={full}
       onClick={(e) => { e.preventDefault(); start(async () => { setOn(!on); const r = await toggleFollow(userId); if (!r.ok) { setOn(on); fail(r, 'follow creators'); } else setOn(r.on); }); }}>
       {t(on ? 'Following' : 'Follow')}
     </Button>

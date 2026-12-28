@@ -27,8 +27,8 @@ export default function SearchPage() {
   if (!q || !counts) {
     return (
       <main className="lf-page">
-        <MobileSearch />
         <h1 className="lf-title" style={{ marginBottom: 16 }}>{t('Search')}</h1>
+        <MobileSearch />
         <p className="lf-caption" style={{ marginBottom: 12 }}>{t('Try a tag')}</p>
         <div className="lf-tagwrap" style={{ marginBottom: 32 }}>{(tags ?? []).map((tag) => <ChipLink key={tag} href={`/search?q=${encodeURIComponent(tag)}`}>#{tag}</ChipLink>)}</div>
         {popular && popular.length > 0 && <PopularProjects items={popular} />}

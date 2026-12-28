@@ -1,0 +1,105 @@
+/* Studio 재디자인: 작품 · 게시물 목록(휴대폰 카드), 작품 편집(공개 · 삭제 · 표지 · 3D 동작), 게시물 작성 막대 */
+.lf-sp__table--cards tbody tr { cursor: pointer; }
+.lf-sp__table--cards .lf-sp__thumb { flex: none; width: 48px; height: 36px; }
+.lf-sp__allcount, .lf-sp__meta, .lf-sp__meta2, .lf-sp__headmore, .lf-sp__rest { display: none; }
+.lf-sp__body { display: block; max-width: 360px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+
+.lf-se__publishbar { justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--color-border-subtle); }
+@media (min-width: 761px) {
+  /* 공개 탭: 점검 항목은 한 줄, 누가 보는지는 선택지마다 한 줄 */
+  .lf-se__card > .lf-gs-list { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+  .lf-se__card .lf-vis { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 10px 12px; }
+  .lf-se__card .lf-vis > .lf-caption { padding-left: 0 !important; }
+  .lf-se__publishbar[data-published] > :first-child { border-color: transparent; background: transparent; }
+}
+
+@media (max-width: 760px) {
+  /* ── 목록 머리와 거르기 */
+  .lf-sp__head .lf-title { flex: 1 1 100%; }
+  .lf-sp__headtools { flex: 1 1 100%; }
+  .lf-sp__headtools > a { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .lf-sp__headtools > a[data-variant="primary"] { order: -1; }
+  .lf-sp__upload { display: none; }
+  .lf-sp__headmore { display: inline-flex; }
+  .lf-sp__headmore .ult-icon-button { width: 44px; height: 44px; }
+  .lf-sp__tools { flex-wrap: nowrap; }
+  .lf-sp__tools .lf-studio-search { flex: 1 1 auto; min-width: 0; height: 44px; }
+  .lf-sp__tools .lf-studio-filter { flex: 0 0 auto; min-width: 128px; }
+  .lf-sp__tools select { min-height: 44px; }
+  .lf-sp__tools--posts { flex-wrap: wrap; }
+  .lf-sp__tools--posts .lf-studio-search { flex-basis: 100%; }
+  .lf-sp__tools--posts .lf-studio-filter { flex: 1 1 0; min-width: 0; }
+
+  /* ── 카드 목록: 표를 줄마다 [선택] [표지 · 글] [⋯]로 */
+  .lf-table.lf-sp__table.lf-sp__table--cards { display: block; min-width: 0; overflow: visible; }
+  .lf-sp__table--cards thead, .lf-sp__table--cards tbody { display: block; }
+  .lf-sp__table--cards thead tr, .lf-sp__table--cards tbody tr { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; }
+  .lf-sp__table--cards tbody tr { border-bottom: 1px solid var(--color-border-subtle); padding: 8px 4px 8px 0; }
+  .lf-sp__table--cards tbody tr:last-child { border-bottom: 0; }
+  .lf-sp__table--cards th, .lf-sp__table--cards td { display: none; border: 0; padding: 0; }
+  .lf-sp__table--cards th.lf-sp__check { display: flex; align-items: center; grid-column: 1 / -1; width: auto; min-height: 44px; border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-sp__table--cards td.lf-sp__check, .lf-sp__table--cards td.lf-sp__main, .lf-sp__table--cards td.lf-sp__actions { display: block; min-width: 0; }
+  .lf-sp__table--cards td.lf-sp__check { width: auto; }
+  .lf-sp__table--cards .lf-sp__check .ult-choice { display: flex; align-items: center; justify-content: center; width: 48px; min-height: 44px; }
+  .lf-sp__allcount { display: inline; }
+  .lf-sp__table--cards .lf-sp__link { min-height: 72px; }
+  .lf-sp__table--cards .lf-sp__thumb { width: 64px; height: 48px; border-radius: 8px; }
+  .lf-sp__table--cards .lf-sp__name { flex: 1; gap: 4px; }
+  .lf-sp__table--cards .lf-sp__wide { display: none; }
+  .lf-sp__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .lf-sp__meta2 { display: block; }
+  .lf-sp__table--cards .lf-sp__actions .ult-icon-button { width: 44px; height: 44px; }
+  .lf-sp__table--cards .lf-sp__actions .ult-button { min-height: 44px; }
+
+  /* 게시물: 선택 칸이 없고, 표지와 ⋯는 윗줄에 맞춘다 */
+  .lf-sp__table--cards.lf-sp__table--posts thead { display: none; }
+  .lf-sp__table--cards.lf-sp__table--posts tbody tr { grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 12px 4px 12px 12px; }
+  .lf-sp__table--posts .lf-sp__link { align-items: flex-start; }
+  .lf-sp__body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .lf-sp__rest { display: inline; }
+
+  /* ── 고른 작품이 있을 때: 아래 고정 막대 (선택 해제 · 선택한 N개 공개) */
+  .lf-sp[data-picked] { padding-bottom: 72px; }
+  .lf-sp__bulk { position: fixed; z-index: 20; inset: auto 0 0; flex-wrap: nowrap; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 0; background: var(--color-bg-surface-1); }
+  .lf-sp__bulk > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lf-sp__bulk > .ult-button { flex: 1 1 0; min-height: 44px; justify-content: center; }
+  .lf-sp__bulk > .ult-button[data-variant="ghost"] { order: -1; border: 1px solid var(--color-border-default); }
+
+  /* ── 공개 탭: 두 단추를 같은 폭으로 (홍보물 만들기가 왼쪽) */
+  .lf-se__publishbar > * { flex: 1 1 0; min-height: 44px; justify-content: center; white-space: nowrap; }
+  .lf-se__publishbar > .lf-se__promo { order: -1; }
+
+  /* ── 삭제 영역: 설명이 폭을 다 쓰고 단추는 아래에 반씩 */
+  .lf-se__danger.lf-se__danger--work { flex-direction: column; align-items: stretch; padding: 16px; }
+  .lf-se__danger--work .lf-se__rowtitle { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .lf-se__danger--work p { font-size: 14px; line-height: 20px; }
+  .lf-se__dangeractions > * { flex: 1 1 0; min-height: 44px; justify-content: center; }
+
+  /* ── 표지 줄: 표지 옆에 글, 단추는 아래 전체 폭 */
+  .lf-row.lf-se__coverrow { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; }
+  .lf-se__coverrow .lf-se__label { font-size: 14px; color: var(--color-text-primary); text-transform: none; letter-spacing: 0; }
+  .lf-se__covernone { font-size: 14px; color: var(--color-text-secondary); }
+  .lf-se__coverrow > .ult-button { grid-column: 1 / -1; min-height: 44px; justify-content: center; }
+
+  /* ── 3D 모델 동작: 찍기 한 줄, 그 아래 기본 시점 · ⋯ */
+  .lf-sc__camera [data-testid="photo-open"], .lf-sc__camera .lf-sc__quickcover { flex: 1 1 100%; justify-content: center; }
+  .lf-sc__camera .lf-sc__quickcover { order: -1; }
+  .lf-sc__camera .lf-sc__default { flex: 1 1 0; min-width: 0; justify-content: center; }
+  .lf-sc__camera [data-testid="photo-shots-open"] { order: 1; flex: 1 1 100%; justify-content: center; }
+  .lf-sc__camera .ult-icon-button { border: 1px solid var(--color-border-default); }
+
+  /* ── 게시물 작성: ← 제목, 공개 범위 · 초안 저장 · 공개는 아래 고정 막대 */
+  .lf-row.lf-pe__head { display: contents; }
+  .lf-pe__head > nav, .lf-pe__head .ult-breadcrumb { display: none; }
+  .lf-pe__head > .lf-se__mhead { order: -1; flex: none; }
+  .lf-row.lf-pe__actions { order: 1; position: fixed; z-index: 20; inset: auto 0 0; flex-wrap: nowrap; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
+  .lf-pe__actions > :first-child { flex: 0 1 116px; min-width: 0; }
+  .lf-pe__actions select, .lf-pe__actions .ult-button { min-height: 44px; }
+  .lf-pe__actions .ult-button { white-space: nowrap; }
+  .lf-pe__actions .ult-button[data-variant="primary"] { flex: 1; justify-content: center; }
+  .lf-studio__main:has(.lf-pe) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+/* 휴대폰 튜토리얼 카드는 화면 아래에 붙는다 — 그동안 게시물 막대는 화면에 고정하지 않고 글 끝에 둔다 */
+@media (max-width: 639px) {
+  body:has(.lf-spot[data-interactive]) .lf-row.lf-pe__actions { position: static; margin: 0 -16px; }
+}

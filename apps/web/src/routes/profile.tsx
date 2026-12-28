@@ -73,7 +73,7 @@ export default function ProfilePage() {
               <div><dt>{t('Works')}</dt><dd>{compact(p.projects)}</dd></div>
               <div><dt>{t('Posts')}</dt><dd>{compact(p.posts)}</dd></div>
               <div><dt>{t('Followers')}</dt><dd>{compact(p.followers)}</dd></div>
-              <div className="lf-hide-mobile"><dt>{t('Following')}</dt><dd>{compact(p.followingCount)}</dd></div>
+              <div><dt>{t('Following')}</dt><dd>{compact(p.followingCount)}</dd></div>
             </dl>
             {/* 머리의 Works는 공개한 것만. 아래 목록에는 주인에게만 초안 · 링크 공개 · 비공개도 보이니 따로 알린다 (남에게는 draftCount가 없다) */}
             {p.isMe && draftCount != null && draftCount > 0 && <p className="lf-caption lf-profile-drafts">{t('{n} not public — only you can see them here', { n: draftCount })}</p>}

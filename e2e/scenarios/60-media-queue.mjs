@@ -16,7 +16,7 @@ export default {
     // 지금의 이미지 · 영상 만들기는 ?work=로 연다 (작품 id는 고르기 목록의 값). 꺼져 있으면(E2E_MEDIA_V2=0) 예전 그대로
     const v2 = process.env.E2E_MEDIA_V2 !== '0'; const LIST = v2 ? '/studio/media?tab=exports' : '/studio/media';
     const toList = async () => {
-      await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+      await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media Lab', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
       if (v2) { await p.getByRole('link', { name: 'Results', exact: true }).click(); await p.waitForURL(/tab=exports/); }
     };
     // v2: E2E Car로 만든 프로젝트 하나 (편집 화면으로 가는 길이 이 프로젝트의 개요를 지난다)
@@ -41,7 +41,7 @@ export default {
     const toEditor = async () => {
       // v2: 만드는 탭을 다시 불러오지 않게 화면 안에서만 옮겨 다닌다 — Media › 프로젝트 카드 › "Make an image or video"
       if (v2) {
-        await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+        await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media Lab', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
         await p.getByRole('link', { name: `Open ${PROJECT}` }).click(); await p.waitForURL(/\/studio\/media\/projects\//);
         // 개요의 링크는 마법사(이미지 · 영상 고르기)로 가므로, 이 프로젝트에 붙는 옛 만들기 화면은 같은 작품 · 프로젝트 · 비율로 주소를 직접 연다 (옛 링크와 같은 주소)
         const wid = /work=([0-9a-f-]{36})/.exec(await p.getByRole('link', { name: 'Make an image or video' }).getAttribute('href') ?? '')?.[1];
@@ -50,7 +50,7 @@ export default {
         await p.evaluate((u) => { history.pushState({}, '', u); dispatchEvent(new PopStateEvent('popstate')); }, `/studio/media/new?work=${wid}&mp=${pid}&aspect=${encodeURIComponent(asp)}`);
         await p.waitForURL(/work=.*mp=/);
       } else {
-        await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
+        await p.locator('.lf-mcrumbs').getByRole('link', { name: 'Media Lab', exact: true }).click(); await p.waitForURL(/\/studio\/media$/);
         await p.getByRole('link', { name: 'New media' }).first().click(); await p.waitForURL(/\/studio\/media\/new/);
         await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
         await p.getByRole('button', { name: 'Continue' }).click(); await p.waitForURL(/work=/);

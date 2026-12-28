@@ -238,3 +238,9 @@ import { mediaPostStart } from './ja/media-post-start'; Object.assign(ja, mediaP
 import { mediaCameraEnds } from './ja/media-camera-ends'; Object.assign(ja, mediaCameraEnds); // Media Lab カメラの開始・終了地点 (シーン列の下)
 import { notificationLines } from './ja/notification-lines'; Object.assign(ja, notificationLines); // 알림 문장
 import { serverMessages } from './ja/server-messages'; Object.assign(ja, serverMessages); // 서버 액션 메시지
+import { studioAuditRest } from './ja/studio-audit-rest'; Object.assign(ja, studioAuditRest); // Studio · Media 全数検査の残り
+import { uiFixPublic } from './ja/ui-fix-public'; Object.assign(ja, uiFixPublic); // 公開・アカウント画面の全数検査の残り
+import { rdPublic } from './ja/rd-public'; Object.assign(ja, rdPublic); // 재디자인 공개 화면 (만들어 보기 카드 · 보관함 · Founding 예시)
+import { rdEditor } from './ja/rd-editor'; Object.assign(ja, rdEditor); // リデザイン エディター・Photo Mode
+import { rdPages } from './ja/rd-pages'; Object.assign(ja, rdPages); // 재디자인 pages (미디어 랩 홈 · 결과물 · 편집 작업 상세 · 피드백 필터)
+import { rdStudio } from './ja/rd-studio'; Object.assign(ja, rdStudio); // Studio 재디자인

@@ -30,10 +30,10 @@ export default function PartPage() {
   if (d.moved) return <Moved to={d.moved.to} from={d.moved.from} />;
   const { id, name, bl, blSure, signedIn, lists, mine, colors, work, colour } = d;
   const external = (
-    <>
+    <div className="lf-row" style={{ gap: 8 }}>
       <a className="ult-button" data-variant="ghost" data-size="md" href={`https://www.bricklink.com/v2/catalog/catalogitem.page?P=${encodeURIComponent(bl.itemId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden /><span className="ult-button__label">BrickLink</span></a>
       <a className="ult-button" data-variant="ghost" data-size="md" href={`https://rebrickable.com/parts/${encodeURIComponent(bl.itemId)}/`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden /><span className="ult-button__label">Rebrickable</span></a>
-    </>
+    </div>
   );
   const actions = (
     <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>

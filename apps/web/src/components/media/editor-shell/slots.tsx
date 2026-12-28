@@ -49,10 +49,10 @@ export function TemplateGallery({ sh }: SlotProps) {
 export { MakeItYours } from './makeit';
 
 /**
- * 장면 그림: 내보내기와 같은 그리기(thumbs renderSceneThumb — evaluate() + paintFrame)로 장면 가운데 프레임을 작게. 스냅샷이 바뀌면 잠깐 기다렸다가 다시 — 그리는 동안은 지난 그림.
+ * 장면 그림: 내보내기와 같은 그리기(thumbs renderSceneThumb — evaluate() + paintFrame)로 장면의 한 프레임(Template 장면 줄은 가운데, Fine-tune 장면 목록은 첫 프레임)을 작게. 스냅샷이 바뀌면 잠깐 기다렸다가 다시 — 그리는 동안은 지난 그림.
  * 모델 뷰어는 갤러리 카드와 같은 화면 밖 뷰어 하나 (바꿀 때마다 모델을 다시 불러오지 않는다), 같은 장면 · 같은 글자는 캐시에서 바로
  */
-function useSceneThumbs(sh: Shell, on: boolean): Record<string, string> {
+function useSceneThumbs(sh: Shell, on: boolean, first = false): Record<string, string> {
   const { s, files, t } = sh;
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -69,7 +69,7 @@ function useSceneThumbs(sh: Shell, on: boolean): Record<string, string> {
         const out: Record<string, string> = {};
         for (const sc of models) {
           if (gone) return;
-          try { out[sc.id] = await renderSceneThumb(s, sc.id, size, { assets, format, text: true, locale: t.locale }); } catch { /* 그리지 못하면 자리 표시 그대로 (WebGL 없음 · 멈춤) */ }
+          try { out[sc.id] = await renderSceneThumb(s, sc.id, size, { assets, format, text: true, locale: t.locale, ...(first ? { frame: sc.startFrame } : {}) }); } catch { /* 그리지 못하면 자리 표시 그대로 (WebGL 없음 · 멈춤) */ }
         }
         if (!gone) setThumbs(out);
       })();
@@ -77,6 +77,11 @@ function useSceneThumbs(sh: Shell, on: boolean): Record<string, string> {
     return () => { clearTimeout(tm); gone = true; };
   }, [s, files, on, t.locale]); // eslint-disable-line react-hooks/exhaustive-deps
   return thumbs;
+}
+/** 장면 그림 주소: 사진 · 영상 장면은 그 파일(영상은 poster), 3D 장면은 그린 그림 */
+function sceneStill(sc: Shell['scenes'][number], files: Shell['files'], thumbs: Record<string, string>): string | null {
+  const f = sc.kind === 'media' ? files[sc.assetRefs[0] ?? ''] : undefined;
+  return sc.kind === 'media' ? (f?.kind === 'video' ? f.poster ?? null : f?.url ?? null) : thumbs[sc.id] ?? null;
 }
 
 /** 가운데 아래: 장면 줄 하나 (장면마다 그림 · 이름 · 길이, 누르면 그 장면으로). Tab은 한 번 — 안에서는 ←/→ */
@@ -92,16 +97,12 @@ export function SceneStrip({ sh }: SlotProps) {
     const i = Math.max(0, Math.min(scenes.length - 1, at + d)); go(i);
     list.current?.querySelectorAll<HTMLButtonElement>('button')[i]?.focus();
   };
-  const still = useMemo(() => (id: string) => {
-    const sc = scenes.find((x) => x.id === id)!; const f = sc.kind === 'media' ? files[sc.assetRefs[0] ?? ''] : undefined;
-    return sc.kind === 'media' ? (f?.kind === 'video' ? f.poster ?? null : f?.url ?? null) : thumbs[id] ?? null;
-  }, [scenes, files, thumbs]);
   return (
     <>
     <PhotoStrip />
     <ol className="lf-ed5-strip" aria-label={t('Scenes')} ref={list} onKeyDown={onKey} data-testid="scene-strip">
       {scenes.map((sc, i) => {
-        const url = still(sc.id);
+        const url = sceneStill(sc, files, thumbs);
         return (
           <li key={sc.id}>
             <button type="button" className="lf-ed5-strip__item" aria-current={i === at ? 'step' : undefined} tabIndex={i === Math.max(0, at) ? 0 : -1} onClick={() => go(i)} data-testid="strip-scene">
@@ -120,10 +121,17 @@ export function SceneStrip({ sh }: SlotProps) {
 
 /* ── Fine-tune 모드 */
 
+/** 장면 목록 섬네일의 긴 변 (CSS px) */
+const SCENE_THUMB_PX = 96;
+
 /** 왼쪽 320: 장면 목록 (2단계: 끌기 + "…" 메뉴). 지금은 예전 편집기의 레일 + 서랍 (Templates · Media · Scenes · Elements · Effects) */
 export function SceneList({ sh }: SlotProps) {
   const { t, s, p, ed, scenes, current, drawer, setDrawer, setTab, setSwitchTo, panelProps, panelDispatch, sceneLabel, report } = sh;
   const media = <MediaDrawer snapshot={s} project={panelProps.project} sceneId={current.id} sceneLabel={sceneLabel} dispatch={panelDispatch} flush={ed.flush} />;
+  // 장면 섬네일: 첫 프레임을 영상 비율 그대로 (긴 변 SCENE_THUMB_PX)
+  const thumbs = useSceneThumbs(sh, drawer === 'scenes', true);
+  const ratio = aspectRatio(s.aspect);
+  const box = ratio < 1 ? { width: Math.round(SCENE_THUMB_PX * ratio), height: SCENE_THUMB_PX } : { width: SCENE_THUMB_PX, height: Math.round(SCENE_THUMB_PX / ratio) };
   return (
     <div className="lf-ed5-col lf-ed5-col--left lf-ed5-rail">
       <EditorRail drawer={drawer} onDrawer={setDrawer} onTab={setTab} />
@@ -137,7 +145,9 @@ export function SceneList({ sh }: SlotProps) {
           {scenes.map((sc, i) => (
             <li key={sc.id}>
               <button type="button" className="lf-mle-scene" aria-pressed={sc.id === current.id} onClick={() => ed.select({ kind: 'scene', id: sc.id })} data-testid="side-scene">
-                <span className="lf-mle-scene__thumb" style={{ background: BACKGROUNDS[sc.environment.background].swatch }} aria-hidden />
+                <span className="lf-mle-scene__thumb" style={{ background: BACKGROUNDS[sc.environment.background].swatch, ...box }} data-ready={sceneStill(sc, sh.files, thumbs) ? '' : undefined} aria-hidden>
+                  {sceneStill(sc, sh.files, thumbs) && <img src={sceneStill(sc, sh.files, thumbs)!} alt="" />}
+                </span>
                 <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}>
                   <b className="lf-clamp1">{i + 1}. {sceneName(t, sc)}</b>
                   <span className="lf-caption">{clock(sc.durationFrames, s.fps)} · {sc.kind === 'model' ? t('3D') : s.assets.find((a) => a.id === sc.assetRefs[0])?.kind === 'video' ? t('Video') : t('Photo')}</span>

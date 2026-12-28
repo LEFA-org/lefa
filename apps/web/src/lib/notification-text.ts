@@ -1,6 +1,7 @@
 // 알림 한 줄의 문장. 서버는 영어 조각(verb · subject)과 값(meta)을 주고, 화면은 여기서 완성 문장 키로 옮긴다 — 언어마다 어순이 달라 조각을 이어 붙이지 않는다.
 // React · '@/' 경로를 쓰지 않는다: apps/api 테스트가 그대로 읽는다
 import type { NotificationItem } from '@api/lib/queries/notifications';
+import { wantedName } from './wanted-name';
 
 type Vars = Record<string, string | number>;
 type Tr = ((s: string, vars?: Vars) => string) & {
@@ -68,7 +69,7 @@ export function notificationText(n: NotificationItem, t: Tr): NotificationText {
   const who = n.actor?.displayName ?? 'Lefa';
   let subject = n.subject && FALLBACK.has(n.subject) ? t(n.subject) : n.subject ?? '';
   let excerpt = n.kind === 'like' ? n.excerpt : quoted;
-  if (n.kind.startsWith('quote_') && m.listName !== undefined) subject = m.listName;
+  if (n.kind.startsWith('quote_') && m.listName !== undefined) subject = wantedName(t, m.listName);
   if (n.kind.startsWith('quote_') && m.totalKrw) {
     const price = `₩${m.totalKrw.toLocaleString('en')}`;
     subject = `${subject || t('your Wanted List')} · ${m.options && m.options > 1 ? t('{n} options from {price}', { n: m.options, price }) : price}`;

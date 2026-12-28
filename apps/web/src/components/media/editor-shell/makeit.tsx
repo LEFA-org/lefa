@@ -2,7 +2,7 @@
 // 접히는 묶음 (템플릿 고유 묶음 — 쇼케이스는 Build — 가 맨 위, 그 아래 Words · Look · Sound · Format · Details) + 위의 모델 카드(+ 옛 프로젝트 안내) + 아래 Fine-tune 단추.
 // 닫힌 머리글에 지금 값을 한 줄로 보이고, 펼친 묶음 하나를 localStorage에 기억한다 (try/catch).
 // 편집은 전부 옛 연산 그대로: setWork · setShown · setProjectBackground · applyStyle(useStylePick) · setMusic · setLength · setFrontSide · 디테일 칸 · setBuildFirst.
-import { Box as BoxIcon, ChevronDown, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Repeat, Route, Stamp, Type, WandSparkles } from 'lucide-react';
+import { Box as BoxIcon, ChevronDown, CircleHelp, Crosshair, Hammer, Info, Layers, Music, Palette, RectangleHorizontal, Repeat, Route, Stamp, Type, WandSparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button, Dialog, Input, SegmentedControl, Switch } from '@/ui';
 import { NumberField } from '@/components/media/editor/fields';
@@ -10,6 +10,7 @@ import Link from '@/components/Link';
 import { QuickMedia } from '@/components/media/quick/QuickMedia';
 import { SizeInput, sizeSource } from '@/components/media/quick/SizeInput';
 import { ImageView } from './image-view';
+import { outputSize } from '@api/lib/media-layout';
 import { AspectPicker, BuildFirst, CameraPathPart, Front, FrontRow, LengthPicker, hasModelScene } from './template-parts';
 import { TourBody, hasTourGroup, tourSummary } from './tour-section';
 import { LoopBody, hasLoopGroup, loopSummary } from './loop-section';
@@ -392,7 +393,6 @@ export function BuildBody({ sh }: { sh: Shell }) {
       <span className="lf-mi-label">{t('Video length')}</span>
       <LengthPicker />
       <p className="lf-tm-build__split" data-testid="mi-build-split">{sceneSplit(t, s)}</p>
-      <hr />
       <BuildSection bare />
     </div>
   );
@@ -469,11 +469,27 @@ const MI_SHEETS: Record<string, { title: string; body: MiBody }> = {
   text: { title: 'Words', body: (sh, id) => <WordsBody sh={sh} id={id} /> },
   style: { title: 'Look', body: (sh, id) => sh.image ? <RetouchBody sh={sh} /> : <LookBody sh={sh} id={id} /> },
   music: { title: 'Sound', body: (sh, id) => <SoundBody sh={sh} id={id} /> },
-  format: { title: 'Format', body: (sh, id) => <>{sh.image && <PhotoSourceCard sh={sh} />}<AspectPicker /><FormatBody sh={sh} />{!isPhotoProject(sh.s) && <div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div>}</> },
+  format: { title: 'Format', body: (sh) => sh.image ? <ImageFormatBody sh={sh} /> : <><AspectPicker /><FormatBody sh={sh} />{!isPhotoProject(sh.s) && <div className="lf-mi-sheet__details"><DetailsBody sh={sh} /></div>}</> },
 };
-export function MakeItSheet({ sheet, setSheet }: { sheet: string | null; setSheet: (s: string | null) => void }) {
+/** 이미지 편집기의 폰 Format 시트: 비율(2×2) · 크기 한 줄 · 배경 · 사진 · 로고 (구역 사이 20px) */
+function ImageFormatBody({ sh }: { sh: Shell }) {
+  const { t, s } = sh;
+  const { width, height } = outputSize('image', s.aspect);
+  return (
+    <div className="lf-mimg-format">
+      <PhotoSourceCard sh={sh} />
+      <div className="lf-mimg-format__ratio">
+        <span className="lf-mi-label">{t.ctx('Ratio', 'photo')}</span>
+        <AspectPicker />
+        <p className="lf-caption" data-testid="mi-image-size">{t('Size {w} × {h} px', { w: width, h: height })}</p>
+      </div>
+      {!isPhotoProject(s) && <DetailsBody sh={sh} />}
+    </div>
+  );
+}
+export function MakeItSheet({ sheet, setSheet, onTour }: { sheet: string | null; setSheet: (s: string | null) => void; onTour?: () => void }) {
   const sh = useShellContext(); const { t } = sh;
-  if (makeV3(sh)) return <MakeItSheetV3 sheet={sheet} setSheet={setSheet} />;
+  if (makeV3(sh)) return <MakeItSheetV3 sheet={sheet} setSheet={setSheet} {...(onTour ? { onTour } : {})} />;
   // 사진 템플릿의 폰 시트 (실물 창작자 P1): 맨 위 묶음(Timelapse · Before & After) 시트와 그 안의 Photos 시트
   if (sheet === 'photos' || sheet === 'photolist') {
     const list = sheet === 'photolist';
@@ -491,6 +507,8 @@ export function MakeItSheet({ sheet, setSheet }: { sheet: string | null; setShee
     <Dialog open onOpenChange={(o) => { if (!o) setSheet(null); }} title={t(sh.image && sheet === 'style' ? 'Retouch' : mi.title)} closeLabel={t('Close')} className="lf-mq-sheet lf-mi-sheet"
       footer={<Button variant="primary" fullWidth onClick={() => setSheet(null)}>{t('Done')}</Button>}>
       {mi.body(sh, 'mi-sheet')}
+      {/* 새 화면의 More 시트가 없는 폰(옛 화면 · 사진 프로젝트)은 둘러보기를 Format 시트에서 다시 본다 */}
+      {sheet === 'format' && onTour && <Button variant="secondary" fullWidth leadingIcon={<CircleHelp size={16} />} onClick={onTour} aria-haspopup="dialog" data-testid="tour-replay">{t('Replay the tour')}</Button>}
     </Dialog>
   );
 }

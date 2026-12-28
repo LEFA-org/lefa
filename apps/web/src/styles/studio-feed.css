@@ -41,7 +41,8 @@ li[data-state='waiting'] > .lf-wf__thumb img, .lf-wf__thumbs li[data-state='wait
   .lf-wf__actions { width: 100%; }
   .lf-wf__actions > * { flex: 1; justify-content: center; min-height: 44px; }
   .lf-wf__filters { align-self: stretch; overflow-x: auto; }
-  .lf-wf__filters [role='radio'] { min-height: 44px; }
+  .lf-wf__filters [role='radio'] { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding-inline: var(--s-6, 6px); font-size: 13px; }
+  .lf-wf__filters .lf-wf__count { margin-left: 2px; }
   .lf-wf__row { min-height: 44px; flex-wrap: wrap; row-gap: var(--s-8); }
   .lf-wf__name { flex: 1 1 100%; }
   .lf-wf__go { margin-left: auto; }

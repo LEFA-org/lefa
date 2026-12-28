@@ -240,7 +240,7 @@ export const serverMessages: Record<string, string> = {
   'Use a quantity from 0 to {max}.': '수량은 0부터 {max}까지 쓸 수 있어요.',
   'Added {qty} × {name}.': '{name} {qty}개를 더했어요.',
   'Added {qty} × {name} — needs a check.': '{name} {qty}개를 더했어요. 확인이 필요해요.',
-  'Added {qty} × {name} to your Wanted List.': '{name} {qty}개를 Wanted List에 더했어요.',
+  'Added {qty} × {name} to your Wanted List.': '{name} {qty}개를 구매 목록에 더했어요.',
   'Added {pieces} pieces from {title}.': '{title}에서 부품 {pieces}개를 더했어요.',
   'Added {pieces} pieces to My parts.': '내 부품에 {pieces}개를 더했어요.',
   '{part} isn’t in the LDraw library.': 'LDraw 라이브러리에 없는 부품이에요: {part}',

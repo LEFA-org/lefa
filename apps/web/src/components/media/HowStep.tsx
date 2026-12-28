@@ -60,7 +60,7 @@ export function HowStep({ work, how, onHow, heading, onBack, onChangeWork, onCur
         </div>
       </section>
       <div className="lf-mhow__bar">
-        <Button onClick={onBack}>{t('Back')}</Button>
+        <Button variant="secondary" onClick={onBack}>{t('Back')}</Button>
         <span className="lf-grow" data-testid="photo-how-note">{how === 'shoot' ? t('The shoot screen opens next. You’ll pick the aspect ratio there.') : t('Next you’ll set the name and aspect ratio')}</span>
         {how === 'shoot'
           ? <Button variant="primary" className="lf-mhow__go" leadingIcon={<Camera size={16} />} onClick={onShoot} data-testid="photo-how-start">{t('Start shooting')}</Button>

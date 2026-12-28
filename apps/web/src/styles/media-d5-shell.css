@@ -8,11 +8,32 @@
 .lf-ed5-top__end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .lf-ed5-top .lf-mle-back { width: 32px; height: 32px; }
 .lf-ed5-top .lf-mle-save { padding: 0 4px; font-size: 14px; }
-.lf-ed5-top[data-phone] { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
+/* 폰 머리글(영상 · 이미지가 같다): 뒤로 · 이름(아래 저장 상태) · 내보내기. 이름이 남는 폭을 다 쓴다 */
+.lf-ed5-top[data-phone] { display: flex; align-items: center; gap: 4px; height: 58px; min-height: 58px; padding: 6px 8px; }
 .lf-ed5-top[data-phone] .lf-mle-back { width: 44px; height: 44px; }
-.lf-ed5-top[data-phone] .lf-mle-top__title { flex: 1; font-size: 16px; }
-.lf-ed5-modebar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--ed-line); }
+.lf-ed5-top__name { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.lf-ed5-top[data-phone] .lf-mle-top__title { font-size: 16px; line-height: 22px; }
+.lf-ed5-top[data-phone] .lf-mle-save { gap: 4px; padding: 0; font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
+.lf-ed5-top[data-phone] .lf-mle-save > span { display: inline-flex; flex: none; }
+.lf-ed5-top[data-phone] .lf-mle-save svg { width: 14px; height: 14px; }
+.lf-ed5-top[data-phone] > .ult-button { flex: none; }
+.lf-ed5-modebar { display: flex; align-items: center; gap: 8px; padding: 8px 16px 0; }
 .lf-ed5-modebar > :first-child { flex: 1; }
+/* 폰: 되돌리기 · 다시 하기는 미리보기 왼쪽 위 */
+.lf-ed5-history { position: absolute; z-index: 3; top: 8px; left: 8px; display: flex; gap: 4px; }
+.lf-ed5-finehist { position: relative; }
+.lf-ed5-finehist .lf-ed5-history { flex-direction: column; } /* 세부 편집의 좁은 세로 미리보기를 가리지 않게 세로로 */
+.lf-ed5[data-phone] .lf-mq-preview__corner .ult-icon-button, .lf-ed5-history .ult-icon-button { width: 44px; height: 44px; }
+.lf-ed5[data-phone] .lf-mq-preview[data-compact] .lf-mq-zonebar { top: 60px; right: 8px; }
+.lf-ed5[data-phone] .lf-mq-transport__buttons { margin-left: auto; }
+/* 이미지에는 모드 줄과 재생 줄이 없다 — 남는 높이를 미리보기가 쓴다 */
+.lf-ed5[data-phone][data-image] .lf-mq-preview[data-compact] .lf-mq-preview__wrap { height: min(calc(100dvh - 232px), 620px); }
+/* 폰 바닥 시트: 위의 손잡이 · 제목 아래 선 · 옆 여백 16 */
+@media (max-width: 639px) {
+  .lf-mi-sheet.lf-mq-sheet { padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .lf-mi-sheet.lf-mq-sheet::before { content: ""; align-self: center; flex: none; width: 40px; height: 4px; border-radius: 2px; background: var(--color-border-strong); }
+  .lf-mi-sheet.lf-mq-sheet .ult-dialog__header { margin: -12px -16px 0; padding: 0 16px 8px; border-bottom: 1px solid var(--color-border-subtle); }
+}
 
 /* ── 세 칸 */
 .lf-ed5-body { flex: 1; display: grid; grid-template-columns: 320px minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }

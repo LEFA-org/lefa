@@ -39,7 +39,7 @@ export function MediaLabIntroV2({ templates, preview, limits, hasSamples }: { te
         <p className="lf-muted">{t('Every picture here is a real render of a real model. Pick a template, then change anything.')}</p>
         <LoopGroupProvider surface="public"><div className="lf-mlp__grid">{templates.map((tpl) => <TemplateCard key={tpl.slug} tpl={tpl} signedIn={!!viewer} preview={preview} />)}</div></LoopGroupProvider>
         {/* 머리의 그림은 늘 Voltron, 카드의 미리보기는 샘플 작품의 모델 — 둘의 출처를 모두 밝힌다 */}
-        {preview && <p className="lf-caption" data-testid="preview-credit">{t('Preview model: {credit}', { credit: preview.credit ?? `${preview.title}, ${preview.creator}` })}</p>}
+        {preview && <p className="lf-caption" data-testid="preview-credit">{t('Preview model: {credit}', { credit: preview.credit?.replace(/^Model:\s*/, '') ?? `${preview.title}, ${preview.creator}` })}</p>}
         <p className="lf-caption">{t(PREVIEW_CREDIT)} <Link href="/tools/media/templates" className="lf-link">{t('See all templates')}</Link></p>
       </section>
 

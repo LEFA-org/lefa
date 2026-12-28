@@ -14,6 +14,7 @@
 .lf-mkind__mark { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; border: 1.5px solid var(--color-border-hover); color: var(--color-bg-canvas); }
 .lf-mkind__card[data-on] .lf-mkind__mark { background: var(--color-text-primary); border-color: transparent; }
 .lf-mkind__hint { margin-inline-end: auto; padding-inline: 4px; }
+@media (max-width: 760px) { .lf-mwiz__bar .lf-mkind__hint { order: -1; flex-basis: 100%; margin: 0; padding: 0; } }
 @media (max-width: 760px) {
   .lf-mkind { grid-template-columns: minmax(0, 1fr); }
   .lf-mkind__card { flex-direction: column; align-items: stretch; }
@@ -35,3 +36,16 @@
 .lf-mimg-photo__thumb { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: 8px; object-fit: cover; background: var(--color-bg-surface-3); color: var(--color-text-tertiary); }
 .lf-mq-transport--still { justify-content: flex-end; }
 .lf-mx__kind { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; }
+/* 폰 Format 시트(이미지): 구역 사이 20px · 비율 2×2 · 배경색 한 줄 (모두 44px) */
+.lf-mimg-format { display: flex; flex-direction: column; gap: 20px; }
+.lf-mimg-format__ratio { display: flex; flex-direction: column; gap: 8px; }
+.lf-mimg-format .lf-mq-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lf-mimg-format .lf-mq-chips > * { justify-content: center; }
+.lf-mimg-format .lf-mi-label { color: var(--color-text-secondary); font-weight: 400; }
+.lf-mimg-format .lf-mi-sub { margin: 0; }
+.lf-mimg-format .lf-mi-details { gap: 10px; }
+.lf-mimg-format .lf-mi-details > :is(.lf-mi-bgphoto, .lf-mimg-photo, .lf-mi-view, .lf-mi-light, h3.lf-mi-sub:not(:first-child)) { margin-top: 10px; }
+.lf-mimg-format .lf-mi-swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.lf-mimg-format .lf-mi-swatches .lf-mi-swatch { width: 100%; height: 44px; }
+/* 안내 문장 속 링크: 줄 배치는 그대로 두고 누르는 높이만 44px */
+.lf-mimg-format p a { display: inline-block; padding: 14px 4px; margin: -14px -4px; }

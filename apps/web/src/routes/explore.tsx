@@ -46,7 +46,7 @@ export default function ExplorePage() {
     const { tab, items, total, cats, page, hasMore, starter } = d;
     return (
       <main className="lf-page">
-        <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-h2">{t('Gallery')}</h1>} />
+        <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-title">{t('Gallery')}</h1>} />
         <GalleryToolbar categories={cats.map((c) => c.name)} total={total} />
         {items.length ? (
           <><div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>{hasMore && <ShowMore page={page} />}</>

@@ -48,6 +48,7 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
   const t = useT(); const uid = useId(); const view = useContext(SceneViewContext); const brands = useContext(BrandContext);
   const [look, setLook] = useState<MediaTemplateSlug | ''>('');
   const [trOpen, setTrOpen] = useState(false);
+  const [typed, setTyped] = useState<{ id: string; name: string } | null>(null);
   const sc = panelScene(s, selection, frame);
   if (!sc) return null;
   const id = (k: string) => `${uid}-${k}`;
@@ -97,7 +98,9 @@ export function ScenePanel({ snapshot: s, dispatch, selection, frame, seek, undo
       <section className="lf-mle-scn-sec" aria-labelledby={id('h-scene')}>
         <h3 id={id('h-scene')} className="lf-mle-scn-h">{t('Scene')}</h3>
         <Field label={t('Scene name')}>
-          <Input value={sc.name} maxLength={60} onChange={(e) => update({ name: e.currentTarget.value }, `scene-name:${sc.id}`)} />
+          {/* 고치기 전에는 화면 언어의 장면 이름(목록과 같게), 고치는 동안에는 친 그대로 */}
+          <Input value={typed?.id === sc.id ? typed.name : sceneName(t, sc)} maxLength={60}
+            onChange={(e) => { const name = e.currentTarget.value; setTyped({ id: sc.id, name }); update({ name }, `scene-name:${sc.id}`); }} onBlur={() => setTyped(null)} />
         </Field>
       </section>
 

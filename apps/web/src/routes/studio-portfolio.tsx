@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronLeft, ChevronRight, Eye, ImagePlus, Share2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronRight, Eye, ImagePlus, Share2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData } from 'react-router';
 import { Button, Field, IconButton, Input, NativeSelect, Textarea, useToast } from 'ultima-ds';
@@ -17,6 +17,7 @@ import { flagOf } from '@api/lib/countries';
 import { checkLinkUrl } from '@api/lib/link-policy';
 import { profileHref } from '@api/lib/view';
 import type { load } from '@api/loaders/studio-portfolio';
+import '@/styles/rd-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-portfolio');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -114,7 +115,8 @@ export default function StudioPortfolio() {
   const preview = (
     <PortfolioPreview me={d.me} name={draft.displayName} handle={handle} country={draft.country} bio={draft.bio}
       avatarUrl={avatar.url ?? d.profile.avatarUrl} banner={cover.url ?? d.profile.banner} links={validLinks}
-      featured={draft.featured.map((id) => byId.get(id)).filter((w) => !!w)} />
+      featured={draft.featured.map((id) => byId.get(id)).filter((w) => !!w)}
+      bannerLabel={cover.url ?? d.profile.coverUrl ? t('Replace banner') : t('Add banner')} onBanner={() => coverInput.current?.click()} onAvatar={() => avatarInput.current?.click()} />
   );
 
   return (
@@ -122,8 +124,8 @@ export default function StudioPortfolio() {
       {/* 휴대폰 머리 (PFM01 · PFM02) */}
       <div className="lf-pf-mhead">
         {view === 'links'
-          ? <IconButton variant="ghost" size="md" icon={<ChevronLeft size={20} />} aria-label={t('Back to Portfolio')} onClick={() => setView('main')} />
-          : <Link href="/studio" className="lf-pf-mhead__back" aria-label={t('Back to Studio')}><ChevronLeft size={20} /></Link>}
+          ? <IconButton variant="ghost" size="md" icon={<ArrowLeft size={20} />} aria-label={t('Back to Portfolio')} onClick={() => setView('main')} />
+          : <Link href="/studio" className="lf-pf-mhead__back" aria-label={t('Back to Studio')}><ArrowLeft size={20} /></Link>}
         <h1 className="lf-pf-mhead__title">{view === 'links' ? t('Links and featured works') : t('Portfolio')}</h1>
         <Link href={publicPath} className="lf-pf-mhead__eye" aria-label={t('View public page')}><Eye size={20} /></Link>
       </div>
@@ -148,13 +150,13 @@ export default function StudioPortfolio() {
         <div className="lf-stack lf-pf-main" style={{ gap: 16, minWidth: 0 }}>
           <section className="lf-panel lf-pf-card" aria-labelledby="pf-profile" data-pf-view="main">
             <h2 id="pf-profile" className="lf-pf-card__title">{t('Profile')}</h2>
-            <div className="lf-pf-banner" data-empty={!(cover.url ?? d.profile.coverUrl) || undefined}>
+            <div className="lf-pf-banner lf-rd-desk" data-empty={!(cover.url ?? d.profile.coverUrl) || undefined}>
               {(cover.url ?? d.profile.coverUrl) && <img src={cover.url ?? d.profile.coverUrl!} alt="" />}
               <Button size="sm" variant="secondary" className="lf-pf-banner__btn" leadingIcon={<ImagePlus size={14} />} onClick={() => coverInput.current?.click()}>{cover.url ?? d.profile.coverUrl ? t('Replace banner') : t('Add banner')}</Button>
               <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" className="lf-visually-hidden" aria-label={t('Banner image')} tabIndex={-1} onChange={(e) => cover.setFile(e.target.files?.[0] ?? null)} />
             </div>
-            <p className="lf-caption">{t('Shown across the top of your profile. 1600 × 400 works best.')}</p>
-            <div className="lf-row" style={{ gap: 12 }}>
+            <p className="lf-caption lf-rd-desk">{t('Shown across the top of your profile. 1600 × 400 works best.')}</p>
+            <div className="lf-row lf-rd-desk" style={{ gap: 12 }}>
               <CreatorAvatar c={{ id: d.me.id, tone: d.me.tone, handle: handle || null, displayName: draft.displayName || '?', avatarUrl: avatar.url ?? d.profile.avatarUrl }} size="lg" />
               <Button size="sm" variant="secondary" onClick={() => avatarInput.current?.click()}>{t('Change photo')}</Button>
               <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" className="lf-visually-hidden" aria-label={t('Profile photo')} tabIndex={-1} onChange={(e) => avatar.setFile(e.target.files?.[0] ?? null)} />

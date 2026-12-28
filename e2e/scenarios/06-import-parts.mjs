@@ -13,8 +13,8 @@ export default {
     await p.goto(`${base}/@samples`, { waitUntil: 'networkidle' });
     await p.locator('a[href^="/projects/"]', { hasText: 'Sample Car' }).first().click(); await p.waitForURL(/\/projects\//);
     await p.goto(p.url().split('?')[0] + '?tab=parts', { waitUntil: 'networkidle' });
-    const have = await p.locator('.lf-buildthis__stats > div').first().innerText();
-    expect(/^6\b/.test(have), `Build this shows “${have.replace(/\n/g, ' ')}”, expected 6 pieces`);
+    const have = await p.locator('[data-cell="owned"]').innerText();
+    expect(/\b6 of [\d,]+ pieces/.test(have), `Build this shows “${have.replace(/\n/g, ' ')}”, expected 6 pieces`);
     const xml = await (await p.request.get(p.url().split('?')[0].replace('/projects/', '/api/projects/') + '/missing?format=bricklink')).text();
     expect(xml.includes('<INVENTORY>') && !xml.includes('<ITEMID>3641</ITEMID>'), 'missing-parts XML still lists the tyres you own');
   },

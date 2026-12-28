@@ -22,6 +22,7 @@ import { SELLER_PLANS_VIEW } from '@/components/parts/plan/sellers-config';
 import type { Proposal } from '@api/lib/parts/savings';
 import { planMoney, stamp } from '@/components/plan/format';
 import { useT } from '@/lib/i18n';
+import { wantedName } from '@/lib/wanted-name';
 import type { load } from '@api/loaders/wanted-plan';
 import { CostBasis, QuickEstimate } from '@/components/plan/CostBasis';
 import { PlanInputNote, StaleAlert } from '@/components/plan/PlanInput';
@@ -58,7 +59,7 @@ export default function WantedPlan() {
     const timer = setTimeout(() => { setOffTries((n) => n + 1); router.refresh(); }, SELLER_PLANS_VIEW.pollMs);
     return () => clearTimeout(timer);
   }, [sellerState, offTries, router]);
-  const crumbs: [string, string?][] = [[t('Library'), '/library'], [t('Wanted lists'), '/library?tab=wanted'], [d.list.name, `/library/wanted/${d.list.id}`], [t('Plan purchase')]];
+  const crumbs: [string, string?][] = [[t('Library'), '/library'], [t('Wanted lists'), '/library?tab=wanted'], [wantedName(t, d.list.name), `/library/wanted/${d.list.id}`], [t('Plan purchase')]];
   const ready = p?.status === 'ready' && p.plan;
   return (
     <main className="lf-page lf-bp">
@@ -68,7 +69,7 @@ export default function WantedPlan() {
       <div className="lf-pl__head">
         <div className="lf-stack" style={{ gap: 6 }}>
           <h1 className="lf-title">{t('Plan purchase')}</h1>
-          <p className="lf-caption">{ready ? `${d.list.name} · ${t.plural(d.list.kinds, 'kind')}` : `${d.list.name} · ${t.plural(d.list.kinds, 'kind')} · ${t('{pieces} still to get', { pieces: t.plural(d.list.pieces, 'piece') })}`}</p>
+          <p className="lf-caption">{ready ? `${wantedName(t, d.list.name)} · ${t.plural(d.list.kinds, 'kind')}` : `${wantedName(t, d.list.name)} · ${t.plural(d.list.kinds, 'kind')} · ${t('{pieces} still to get', { pieces: t.plural(d.list.pieces, 'piece') })}`}</p>
         </div>
         {ready && <div className="lf-pl__asof">
           {(p.market?.newest ?? p.market?.oldest) && <span className="lf-caption" data-testid="plan-asof">{t.ctx('Prices as of {time}', 'plan', { time: stamp(t, (p.market!.newest ?? p.market!.oldest)!) })}</span>}
@@ -211,7 +212,7 @@ function Result({ d, plan, currency, settings, onOwn, onAgain, busy }: { d: D; p
           </section>
         ) : (<>
           <div className="lf-pl__tt"><h2 className="lf-h2">{title}</h2><p className="lf-caption">{lead}</p></div>
-          <PlanTable plan={plan} rows={rows} mode={mode} currency={currency} listId={d.list.id} rgb={d.rgb} listName={d.list.name} storeLink={d.storeLink} focusKey={focusKey} />
+          <PlanTable plan={plan} rows={rows} mode={mode} currency={currency} listId={d.list.id} rgb={d.rgb} listName={wantedName(t, d.list.name)} storeLink={d.storeLink} focusKey={focusKey} />
           <p className="lf-caption">{t('Shipping, fees and tax are not included.')}</p>
         </>)}
         {plan.review.length > 0 && !stockFailed && (

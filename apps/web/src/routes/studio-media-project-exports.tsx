@@ -2,7 +2,7 @@
 // 왼쪽은 만든 것 목록(종류 · 비율 · 길이 · 화질 · 날짜), 오른쪽은 고른 것의 미리보기 · 내려받기 · 지우기 · "About this export".
 // 파일은 기본으로 만든 기기의 브라우저 저장소(lib/media/store)에 MEDIA_CONFIG.keepDays 동안. 주인이 계정에 보관한 것(saved, ML-027)은 어느 기기에서나 보고 받는다.
 // 지우기는 목록 · 이 기기의 파일 · 계정 사본을 지운다 (이번 달 사용량은 그대로)
-import { Box, Clapperboard, Download, Image as ImageIcon, Pencil, Trash2, Upload } from 'lucide-react';
+import { Box, ChevronRight, Clapperboard, Download, Image as ImageIcon, Pencil, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, EmptyState, Tag, useToast } from '@/ui';
@@ -21,6 +21,7 @@ import { MEDIA_CONFIG } from '@api/lib/media-config';
 import type { MediaJobRow } from '@api/lib/media-jobs';
 import type { load } from '@api/loaders/studio-media-project-exports';
 import '@/styles/media-export.css';
+import '@/styles/rd-pages.css';
 import { asZip, isCarouselSettings, zipFileName } from '@/lib/media/carousel';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-media-project-exports');
@@ -95,13 +96,14 @@ export default function MediaProjectExports() {
 
   return (
     <div className="lf-stack lf-mv2 lf-mxo">
-      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><Link href={project}>{p.title}</Link><span aria-hidden>›</span><span aria-current="page">{t('Exports')}</span></nav>
+      <nav className="lf-mcrumbs lf-rd-crumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><ChevronRight size={14} aria-hidden /><Link href={project}>{p.title}</Link><ChevronRight size={14} aria-hidden /><span aria-current="page">{t('Exports')}</span></nav>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title">{t('Exports')}</h1>
           <p className="lf-muted">{t('Everything you made from this project. Each one remembers the settings it was made with.')}</p>
         </div>
-        <LinkButton href={`${project}/export`} variant="primary" icon={<Upload size={16} />}>{t.ctx('Export', 'media')}</LinkButton>
+        {/* 빈 화면에는 아래에 같은 버튼이 있다 */}
+        {jobs.length > 0 && <LinkButton href={`${project}/export`} variant="primary" icon={<Upload size={16} />}>{t.ctx('Export', 'media')}</LinkButton>}
       </div>
 
       {!jobs.length ? (

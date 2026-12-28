@@ -1,6 +1,7 @@
 import { AlertTriangle, Box, Download, FileWarning, Info, MessageCircle, RefreshCw, Star, Upload } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { useLoaderData } from 'react-router';
-import { Alert, Breadcrumb, Button, MenuItem } from 'ultima-ds';
+import { Alert, Breadcrumb, Button, MenuItem, useToast } from 'ultima-ds';
 import { cancelUpload, makeCurrent, retryRevision } from '@/actions/studio';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { LinkButton } from '@/components/LinkButton';
@@ -15,6 +16,11 @@ import { Tag } from '@/ui';
 import { useConfirm } from '@/components/Confirm';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-versions';
+import '@/styles/rd-pages.css';
+
+// 휴대폰(760px 이하)에서는 표가 한 줄 카드가 되고, 줄의 버튼은 ⋯ 메뉴로 옮긴다
+const PHONE = '(max-width: 760px)';
+const onPhone = (f: () => void) => { const m = window.matchMedia(PHONE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 
 export const clientLoader = apiClientLoader<typeof load>('studio-versions');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -45,7 +51,9 @@ function SkippedParts({ list }: { list: { designation: string; count: number }[]
 export default function ModelVersions() {
   const ask = useConfirm();
   const { project: p, versions, current, candidate, impact } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const t = useT();
+  const router = useRouter(); const t = useT(); const { toast } = useToast();
+  const phone = useSyncExternalStore(onPhone, () => window.matchMedia(PHONE).matches, () => false);
+  const setCurrent = async (id: string) => { const r = await makeCurrent(id); if (r?.error) toast({ title: r.error, tone: 'danger' }); else if (r?.message) toast({ title: r.message, tone: 'success' }); router.refresh(); };
   const busy = versions.some((v) => v.status === 'uploaded' || v.status === 'converting');
   const top = versions[0] ?? null;
   const live = top && (top.status === 'uploaded' || top.status === 'converting' || top.status === 'failed') ? top : null;
@@ -53,11 +61,12 @@ export default function ModelVersions() {
   const unmatched = top && top.status === 'ready' && !top.isCurrent && top.capabilities?.partSelection === false ? top : null;
   const scrollToUpload = () => document.getElementById('upload')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   return (
-    <div className="lf-stack lf-sv" style={{ gap: 16 }}>
+    <div className="lf-stack lf-sv lf-rd-sv" style={{ gap: 16 }}>
       <RefreshWhile active={busy} ms={2000} />
-      <div className="lf-row lf-row--between lf-row--wrap">
-        <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title, href: `/studio/projects/${p.id}` }, { label: t('Model versions') }]} />
-        <div className="lf-row">{versions.filter((v) => v.status === 'ready').length > 1 && <LinkButton size="sm" variant="ghost" href={`/studio/projects/${p.id}/versions/compare`}>{t('Compare versions')}</LinkButton>}<Button size="sm" variant="primary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>{t('Upload new version')}</Button></div>
+      <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title, href: `/studio/projects/${p.id}` }, { label: t('Model versions') }]} />
+      <div className="lf-row lf-row--between lf-row--wrap lf-rd-titlerow" style={{ alignItems: 'center' }}>
+        <h1 className="lf-title">{t('Model versions')}</h1>
+        <div className="lf-row">{versions.filter((v) => v.status === 'ready').length > 1 && <LinkButton size={phone ? 'md' : 'sm'} variant="ghost" href={`/studio/projects/${p.id}/versions/compare`}>{t('Compare versions')}</LinkButton>}<Button size={phone ? 'md' : 'sm'} variant="primary" leadingIcon={<Upload size={14} />} onClick={scrollToUpload}>{phone ? t('New version') : t('Upload new version')}</Button></div>
       </div>
       <Alert tone="info" icon={<Info size={16} />} title={t('Old versions are never overwritten')}>{t('Each upload is kept as its own version, so comments pinned to it stay where they were.')}</Alert>
 
@@ -119,17 +128,19 @@ export default function ModelVersions() {
               <thead><tr><th>{t('Version')}</th><th>{t('Uploaded')}</th><th>{t('Source file')}</th><th>{t('Status')}</th><th>{t('3D pins')}</th><th aria-label={t('Actions')} /></tr></thead>
               <tbody>{versions.map((v) => (
                 <tr key={v.id} data-current={v.isCurrent || undefined}>
-                  <td><span className="lf-row" style={{ gap: 10 }}><span className="lf-thumb" style={{ width: 40, height: 30, flex: 'none' }}>{p.cover && <img src={p.cover} alt="" />}</span>
+                  <td><span className="lf-row" style={{ gap: 10 }}><span className="lf-thumb" style={{ width: 40, height: 30, flex: 'none' }}>{p.cover && <img src={p.cover} alt="" />}<Box size={18} className="lf-rd-box" aria-hidden /></span>
                     <span><b style={{ fontWeight: 500 }}>v{v.number}</b>{v.isCurrent && <Star size={12} className="lf-sv__star" aria-label={t('Current')} />}<span className="lf-caption" style={{ display: 'block' }}>{v.label || (v.number === 1 ? t('First version') : '—')}</span></span></span></td>
                   <td className="lf-caption">{shortDate(t, v.createdAt)}</td>
                   <td><span className="lf-clamp1" style={{ maxWidth: 200 }}>{v.fileName}</span></td>
                   <td>{v.status === 'failed' ? <Tag color="danger" dot>{t('Failed')}</Tag> : v.status !== 'ready' ? <Tag color="warning" dot>{t('Converting')}</Tag> : v.isCurrent ? <Tag color="success" dot>{t('Current')}</Tag> : <Tag color="neutral">{t('Not current')}</Tag>}</td>
-                  <td>{v.status !== 'ready' ? <span className="lf-caption">—</span> : <span>{v.pins}{v.review ? <span className="lf-warning-text"> · {t('{n} to review', { n: v.review })}</span> : null}</span>}</td>
+                  <td data-review={v.status === 'ready' && v.review ? true : undefined}>{v.status !== 'ready' ? <span className="lf-caption">—</span> : <span>{v.pins}{v.review ? <span className="lf-warning-text"> · {t('{n} to review', { n: v.review })}</span> : null}</span>}</td>
                   <td className="lf-sp__actions">
                     {v.status === 'ready' && !v.isCurrent && <ActionButton action={makeCurrent.bind(null, v.id)}>{t('Set as current')}</ActionButton>}
                     {v.status === 'ready' && <LinkButton href={`/projects/${p.id}?tab=3d&v=${v.number}`} size="sm" variant="ghost" icon={<Box size={14} />}>{v.isCurrent ? t('View in 3D') : t.ctx('View', 'button')}</LinkButton>}
                     {v.status !== 'ready' && <span className="lf-caption">{t('Preview')}</span>}
                     <RowMenu label={t('More for v{v}', { v: v.number })}>
+                      {phone && v.status === 'ready' && <MenuItem onClick={() => router.push(`/projects/${p.id}?tab=3d&v=${v.number}`)}>{t('View in 3D')}</MenuItem>}
+                      {phone && v.status === 'ready' && !v.isCurrent && <MenuItem onClick={() => void setCurrent(v.id)}>{t('Set as current')}</MenuItem>}
                       {v.status === 'ready' && <MenuItem onClick={() => router.push(`/studio/feedback?project=${p.id}&v=${v.number}`)}>{t('Pins on v{v}', { v: v.number })}</MenuItem>}
                       <MenuItem onClick={() => downloadLog(`v${v.number}-info.json`, { version: v.number, file: v.fileName, status: v.status, parts: v.partCount, capabilities: v.capabilities, failure: v.failure })}>{t('Download info')}</MenuItem>
                       {v.status !== 'ready' && <MenuItem onClick={async () => { if (await ask({ title: t('Remove v{v}?', { v: v.number }), confirmLabel: t('Remove') })) { await cancelUpload(v.id); router.refresh(); } }}>{t('Remove')}</MenuItem>}

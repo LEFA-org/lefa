@@ -4,8 +4,8 @@
 // 그건 작품의 지금 모델을 쓰므로, 고정한 버전이 작품의 지금 버전과 같을 때만 연다 (고정 = "locked"를 지킨다)
 // 모델이 없는 프로젝트(사진으로 시작)는 "Add a 3D model"로 모델 파일을 올려 붙인다 (ProjectFiles — 새 프로젝트의 Upload a model과 같은 확인 · 한도)
 // 제목 옆 상태(로더의 state — lib/media-project-status): Needs attention이면 이유와 할 일을 한 줄로, 보관한 것은 Restore. 연결한 작품이 비공개면 MLST "Linked work is private"
-import { AlertTriangle, Archive, ArchiveRestore, Box, Clapperboard, Copy, Download, FileCheck2, Link2, Pencil, SlidersHorizontal, Trash2, Unlink, Upload, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, Archive, ArchiveRestore, ChevronRight, Clapperboard, Copy, Download, FileCheck2, Image as ImageIcon, Link2, Pencil, SlidersHorizontal, Trash2, Unlink, Upload, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, NativeSelect, Tag, useToast } from 'ultima-ds';
 import { linkMediaProjectWork } from '@/actions/media-projects';
@@ -21,6 +21,8 @@ import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
 import { versionSwitchable } from '@/lib/media/model-version';
+import { localResults } from '@/lib/media/store';
+import '@/styles/rd-pages.css';
 import { useRouter } from '@/lib/navigation';
 import { projectMode, templateOf } from '@api/lib/media-project-config';
 import type { ProjectDetail } from '@api/lib/media-projects';
@@ -41,6 +43,10 @@ export default function MediaProject() {
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
   const [pick, setPick] = useState(works[0]?.id ?? ''); const [linking, setLinking] = useState(false);
+  // 표지: 저장돼 있는 것, 없으면 이 기기에 있는 내보낸 결과의 작은 그림 (새로 저장하는 것은 없다)
+  const [local, setLocal] = useState<Map<string, { thumb: string | null }> | null>(null);
+  useEffect(() => { void localResults().then(setLocal); }, [p.exports]);
+  const cover = p.cover ?? p.exports.map((e) => local?.get(e.id)?.thumb).find(Boolean) ?? null;
   const tpl = templateOf(p.template);
   const lastDone = p.exports.find((e) => e.status !== 'rendering'); // Needs attention · export_failed가 가리키는 것 (healthOf와 같은 규칙)
   // 프로젝트를 여는 편집기: 마지막으로 연 것(mode), 예전 프로젝트는 템플릿 규칙 (템플릿 → Quick)
@@ -57,7 +63,7 @@ export default function MediaProject() {
   };
   return (
     <div className="lf-stack lf-mv2 lf-mproj">
-      <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media')}</Link><span aria-hidden>›</span><span aria-current="page">{p.title}</span></nav>
+      <nav className="lf-mcrumbs lf-rd-crumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><ChevronRight size={14} aria-hidden /><span aria-current="page">{p.title}</span></nav>
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'center' }}>
         <div className="lf-row lf-row--wrap" style={{ gap: 10 }}>
           <h1 className="lf-title">{p.title}</h1>
@@ -93,10 +99,18 @@ export default function MediaProject() {
       )}
       <div className="lf-mproj__grid">
         <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
-          <div className="lf-mproj__stage"><span className="lf-mproj__frame" style={{ aspectRatio: p.aspect.replace(':', ' / ') }}>
-            {p.cover ? <img src={p.cover} alt="" /> : <Box size={28} aria-hidden />}
-            <span className="lf-mwiz__caption">{p.model?.title ?? p.title}</span>
-          </span></div>
+          {cover ? (
+            <div className="lf-mproj__stage"><span className="lf-mproj__frame" style={{ aspectRatio: p.aspect.replace(':', ' / ') }}>
+              <img src={cover} alt="" />
+              <span className="lf-mwiz__caption">{p.model?.title ?? p.title}</span>
+            </span></div>
+          ) : (local !== null && (
+            <section className="lf-panel lf-rd-nocover">
+              <span className="lf-rd-nocover__box" aria-hidden><ImageIcon size={20} /></span>
+              <span className="lf-rd-nocover__text"><b>{t('No cover yet')}</b><span className="lf-muted">{t('Add a photo to this project and it shows here as the cover.')}</span></span>
+              <LinkButton href={`/studio/media/projects/${p.id}/edit${image ? '' : '?mode=fine'}`} icon={<SlidersHorizontal size={16} />} variant="secondary">{t('Open editor')}</LinkButton>
+            </section>
+          ))}
           <ProjectFiles project={p} />
         </div>
 
@@ -109,7 +123,7 @@ export default function MediaProject() {
               <dt>{t('Template')}</dt><dd>{t(tpl.name)}</dd></>}
               <dt>{t('Started from')}</dt><dd>{projectKindLine(t, { ...p, hasModel: false }).split(' · ')[0]}{p.source === 'sample' ? ` · ${t('Sample')}` : p.source === 'upload' ? ` · ${t('Uploaded model')}` : ''}</dd>
               {p.model && <><dt>{t('Model version')}</dt><dd>{modelLine(t, p)}{versionSwitchable(p) && <> · <Link href={`/studio/media/projects/${p.id}/model`} className="lf-link" data-testid="use-another-version">{t('Use another version')}</Link></>}</dd></>}
-              <dt>{t('Last edited')}</dt><dd>{t.date(p.updatedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
+              <dt>{t.ctx('Last edited', 'date')}</dt><dd>{t.date(p.updatedAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
             </dl>
           </section>
           <section className="lf-panel lf-stack" aria-labelledby="mp-work">

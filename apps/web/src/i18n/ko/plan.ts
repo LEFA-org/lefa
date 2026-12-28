@@ -3,15 +3,11 @@ import type { Catalog } from '..';
 
 export const plan: Catalog = {
   // Build ready (09-07)
-  'Build ready': '만들 준비',
   'Log in to see how many of these parts you own, what is missing, and about what the rest would cost.': '로그인하면 이 부품을 얼마나 갖고 있는지, 무엇이 모자란지, 나머지가 대략 얼마인지 볼 수 있어요.',
   '{steps} in 3D': '3D {steps}',
   'You have every piece of this model.': '이 모델의 부품을 모두 갖고 있어요.',
-  '{have} of {need} pieces are in My parts.': '내 부품에 {have}/{need}개가 있어요.',
-  'Plan how to buy the rest': '나머지 구매 계획',
   '{have} of {need} pieces · {kinds} of {total} kinds': '{have}/{need}개 · {kinds}/{total}종',
   '{pieces} not counted as owned: you have a similar part, but not exactly this one': '{pieces}는 가진 것으로 치지 않았어요. 비슷한 부품은 있지만 똑같지는 않아요.',
-  'Nothing waiting for your choice': '고를 것이 없어요',
   'unit:part in My parts is unconfirmed and not counted': '내 부품 중 {n}개는 확인 전이라 세지 않았어요',
   'None yet': '아직 없어요',
   'The creator hasn’t added a PDF or 3D steps.': '창작자가 PDF나 3D 단계를 아직 올리지 않았어요.',
@@ -63,7 +59,7 @@ export const plan: Catalog = {
   'Not used until you approve it.': '승인하기 전에는 쓰지 않아요.',
   'Approve this substitute': '이 대체 부품 승인',
   'Substitutes to review': '확인할 대체 부품',
-  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below — or approve a whole kind at once. Your Wanted List and the model’s parts list stay as they are.': 'Lefa가 부품 카탈로그에서 찾은 제안이에요. 아래에서 줄마다 승인하기 전에는 아무것도 바뀌지 않아요. 한 종류를 한꺼번에 승인할 수도 있어요. 내 Wanted List와 모델의 부품 목록은 그대로예요.',
+  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below — or approve a whole kind at once. Your Wanted List and the model’s parts list stay as they are.': 'Lefa가 부품 카탈로그에서 찾은 제안이에요. 아래에서 줄마다 승인하기 전에는 아무것도 바뀌지 않아요. 한 종류를 한꺼번에 승인할 수도 있어요. 내 구매 목록과 모델의 부품 목록은 그대로예요.',
   '{n} approved': '{n}개 승인',
   'approving the rest could save {amount}': '나머지를 승인하면 약 {amount} 절약',
   'Remove approvals': '승인 취소',
@@ -94,7 +90,7 @@ export const plan: Catalog = {
   '{lines} ({pieces}) left out': '{lines}({pieces}) 뺐어요',
   'This list already left out what you own.': '이 목록은 이미 가진 것을 뺀 목록이에요.',
   'Parts you own in the same colour are taken off: about {pieces} left to buy.': '같은 색으로 가진 부품은 뺐어요. 살 것은 약 {pieces}예요.',
-  'Choose a line’s quantity or condition, or leave it out, before you plan. The CSV and BrickLink XML above export the list as it is. The plan keeps a copy of exactly what you chose.': '계획하기 전에 줄마다 수량과 상태를 고르거나 줄을 뺄 수 있어요. 위의 CSV와 BrickLink XML은 목록 그대로 내보내요. 계획에는 고른 내용이 그대로 저장돼요.',
+  'Choose a line’s quantity or condition, or leave it out, before you plan. The CSV and BrickLink XML in the ⋯ menu export the list as it is. The plan keeps a copy of exactly what you chose.': '계획하기 전에 줄마다 수량과 상태를 고르거나 줄을 뺄 수 있어요. ⋯\u00a0메뉴의 CSV와 BrickLink XML은 목록 그대로 내보내요. 계획에는 고른 내용이 그대로 저장돼요.',
   'Your latest plan is out of date': '업데이트가 필요한 최근 계획',
   'Open the plan': '계획 열기',
   'You changed the list or My parts after it was made. Plan again to match.': '계획을 만든 뒤에 목록이나 내 부품을 바꿨어요. 다시 계획하면 바뀐 내용이 반영돼요.',
@@ -104,7 +100,7 @@ export const plan: Catalog = {
   'Edit the list': '목록 고치기',
   'This plan is out of date': '업데이트가 필요한 계획',
   'The list or My parts changed after it was made, so the prices and the file below don’t match what you have now. Plan again to bring them up to date.': '계획을 만든 뒤에 목록이나 내 부품이 바뀌어서, 아래의 가격과 파일이 지금과 맞지 않아요. 다시 계획하면 최신 상태로 바뀌어요.',
-  'The plan will use {lines} · {pieces}, as you set them on the Wanted List.': 'Wanted List에서 정한 대로 {lines}({pieces})로 계획해요.',
+  'The plan will use {lines} · {pieces}, as you set them on the Wanted List.': '구매 목록에서 정한 대로 {lines}({pieces})로 계획해요.',
   '{lines} ({pieces}) are left out.': '{lines}({pieces})은 뺐어요.',
   // 총비용 (09-11)
   '{lines} with nothing for sale right now': '지금 파는 곳이 없는 {lines}',

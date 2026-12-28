@@ -146,7 +146,7 @@ export default {
 
     // 8. 편집기로 열었다 → 개요는 Open editor가 먼저
     await p.goto(project); await h1(p).filter({ hasText: renamed }).waitFor();
-    expect(await p.getByRole('link', { name: 'Open editor' }).getAttribute('data-variant') === 'primary', 'after opening the Advanced editor the overview should offer it first');
+    expect(await p.locator('.lf-mproj__actions').getByRole('link', { name: 'Open editor' }).getAttribute('data-variant') === 'primary', 'after opening the Advanced editor the overview should offer it first');
 
     // 9. 라이트 테마에서도 편집기는 어두운 작업 테마 — axe
     const storageState = await p.context().storageState();

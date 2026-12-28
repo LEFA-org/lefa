@@ -16,7 +16,7 @@
 .lf-ph button:disabled { opacity: .45; cursor: not-allowed; }
 .lf-ph button:focus-visible, .lf-ph [tabindex='0']:focus-visible { outline: 2px solid var(--color-focus-ring, currentColor); outline-offset: 2px; }
 .lf-ph__aspect { min-width: 140px; }
-.lf-ph__aspect--m { display: none; }
+.lf-ph__aspect--m, .lf-ph__tool--orig, .lf-ph__countshort { display: none; }
 
 .lf-ph__body { display: flex; flex: 1; min-height: 0; }
 .lf-ph__stagewrap { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 16px 16px 0; gap: 12px; }
@@ -50,7 +50,7 @@
 .lf-ph__thumb--load { background: linear-gradient(100deg, var(--color-bg-surface-2) 30%, var(--color-bg-surface-3, var(--color-border-subtle)) 50%, var(--color-bg-surface-2) 70%); background-size: 200% 100%; animation: lf-ph-load 1.2s linear infinite; }
 @keyframes lf-ph-load { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .lf-ph__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lf-ph__comps li button.lf-ph__more { font-size: 20px; color: var(--color-text-primary); width: 52px; min-width: 44px; height: 70px; border: 1px solid var(--color-border-subtle) !important; border-radius: 8px; font-size: 18px; }
+.lf-ph__thumb--more { display: grid; place-items: center; width: 56px; aspect-ratio: auto; height: 70px; color: var(--color-text-primary); }
 .lf-ph__shutterwrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .lf-ph__shutter { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 160px; min-height: 56px; border: 0; border-radius: 12px; background: var(--color-text-primary); color: var(--color-bg-surface-1); font-size: 16px; font-weight: 600; cursor: pointer; }
 .lf-ph__size { font-size: 12px; color: var(--color-text-secondary); }
@@ -61,30 +61,42 @@
 
 .lf-ph__result { position: fixed; inset: 0; z-index: 61; }
 
-/* 휴대폰 세로 (S1m): 위에 뒤로 · 제목 · 설정, 가운데 뷰어, 도구 줄 + 화면비, 추천 구도 가로 목록, 아래 촬영 버튼 */
+/* 휴대폰 세로 (S1m): 위 한 줄(뒤로 · 제목 · 되돌리기 · 다시 실행 · 설정), 가운데 뷰어, 도구 줄(원래 시점 · 화면비 포함), 추천 구도 가로 목록, 아래 촬영 버튼과 사진 수.
+   설정 시트를 열면 뷰어가 위에 남는 높이에 맞춰 줄고 도구 줄 · 추천 구도 · 셔터는 숨는다 */
 @media (max-width: 640px) {
-  .lf-ph__top { grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 56px; padding: 8px 12px; row-gap: 4px; }
-  .lf-ph__topc { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
-  .lf-ph__topc .lf-ph__text span { display: none; }
+  .lf-ph__top { grid-template-columns: minmax(0, 1fr) auto auto; height: 58px; min-height: 58px; padding: 0 12px; gap: 4px; }
+  .lf-ph__topc { grid-column: 2; gap: 0; }
+  .lf-ph__topc .lf-ph__text { display: none; }
   .lf-ph__topl { grid-column: 1; }
-  .lf-ph__topr { grid-column: 2; grid-row: 1; }
+  .lf-ph__topr { grid-column: 3; }
   .lf-ph__topr .lf-ph__aspect { display: none; }
   .lf-ph__topr .lf-ph__text--set span { display: none; }
+  .lf-ph__topr .lf-ph__text--set { padding: 0; width: 44px; }
   .lf-ph__crumbback, .lf-ph__badge { display: none; }
-  .lf-ph__body { flex-direction: column; position: relative; }
-  .lf-ph__stagewrap { padding: 8px 12px 0; }
-  .lf-ph__tools { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; align-items: center; }
-  .lf-ph__aspect--m { display: block; margin-left: auto; min-width: 150px; flex: none; }
+  .lf-ph__body { flex-direction: column; }
+  .lf-ph__stagewrap { padding: 8px 16px 0; }
+  .lf-ph__tools { flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 4px; }
+  .lf-ph__tool--orig { display: inline-flex; }
+  .lf-ph__aspect--m { display: flex; flex: 1 1 0; min-width: 0; }
   .lf-ph__tool span { display: none; }
-  .lf-ph__tool { padding: 0; width: 44px; }
-  .lf-ph__panel { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 62%; z-index: 3; border-left: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .3); }
-  .lf-ph__bar { grid-template-columns: 1fr; gap: 8px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); margin-top: 8px; }
-  .lf-ph__comps { order: 1; }
-  .lf-ph__shutterwrap { order: 2; flex-direction: row; justify-content: center; gap: 12px; }
-  .lf-ph__recent { order: 3; justify-content: center; }
+  .lf-ph__tool { padding: 0; width: 44px; flex: none; }
+  .lf-ph__body[data-panel] .lf-ph__stagewrap { padding-bottom: 8px; }
+  .lf-ph__body[data-panel] :is(.lf-ph__tools, .lf-ph__chip--hint) { display: none; }
+  .lf-ph__body[data-panel] + .lf-ph__bar { display: none; }
+  .lf-ph__panel { flex: 0 0 min(420px, 56%); width: auto; border-left: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .3); }
+  .lf-ph__bar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px 12px; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); margin-top: 8px; }
+  .lf-ph__comps { grid-column: 1 / -1; }
+  .lf-ph__comps li { flex: 0 0 96px; }
+  .lf-ph__comps li:last-child { flex-basis: 44px; }
+  .lf-ph__shutterwrap { grid-column: 2; }
+  .lf-ph__recent { grid-column: 3; }
+  .lf-ph__rthumb, .lf-ph__countfull { display: none; }
+  .lf-ph__countshort { display: inline; }
+  .lf-ph__count { padding: 0 12px; white-space: nowrap; background: transparent; color: inherit; font-family: inherit; }
   .lf-ph__shutter { min-width: 72px; width: 72px; height: 72px; border-radius: 50%; }
   .lf-ph__shutter span { display: none; }
   .lf-ph__thumb { width: 96px; }
+  .lf-ph__thumb--more { width: 44px; height: 60px; }
   .lf-ph__size { position: absolute; left: -9999px; }
 }
 /* 가로 화면 · 낮은 높이: 구도 목록을 접고 촬영 버튼을 오른쪽에 둔다 */

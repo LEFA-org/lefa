@@ -23,7 +23,6 @@ import { ProgressCard } from '@/components/assembly/ProgressCard';
 import { StepParts } from '@/components/assembly/StepParts';
 import { StepStage } from '@/components/assembly/StepStage';
 import { useBuildProgress } from '@/components/assembly/useBuildProgress';
-import { BuildReady } from '@/components/parts/BuildReady';
 import { SavingsTeaserCard } from '@/components/parts/plan/SavingsTeaser';
 import { SellerPlansCard } from '@/components/parts/plan/SellerPlansCard';
 import { EstimatePanel, usd } from '@/components/parts/PartChecks';
@@ -38,7 +37,7 @@ import { sendEvent, sendMediaEvent } from '@/lib/events';
 import { cardVersion, originOf, share, title } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { useRoot } from '@/lib/root';
-import { Alert, Button, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, Tag, useToast } from '@/ui';
+import { Alert, Button, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, NativeSelect, Progress, SegmentedControl, Tag, useToast } from '@/ui';
 import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
@@ -92,14 +91,13 @@ export default function ProjectPage() {
         </Alert>
       )}
 
-      <section className="lf-proj-hero">
+      {/* 사진이 없으면 빈 판을 두지 않는다: 휴대폰은 위 막대 아래에 바로 제목, 3D로 보기는 정보 칸에 */}
+      <section className="lf-proj-hero" data-bare={!p.media.length || undefined}>
         <div className="lf-proj-hero__media">
-          {p.media.length ? (
+          {p.media.length > 0 && (
             <MediaCarousel media={p.media} alt={p.title} onOpen={setLightbox}>
               {has3d && tab !== '3d' && <HeroActions href={href} pinCount={pinCount} />}
             </MediaCarousel>
-          ) : (
-            <div className="lf-stage-empty lf-proj-hero__empty">{has3d ? <Box size={40} strokeWidth={1.5} aria-hidden /> : t('No photos yet')}{has3d && tab !== '3d' && <HeroActions href={href} pinCount={pinCount} />}</div>
           )}
           <div className="lf-proj-mbar">
             <BackButton fallback="/explore?view=gallery" overlay />
@@ -124,6 +122,7 @@ export default function ProjectPage() {
             {p.isOwner ? <LinkButton href={`/studio/projects/${p.id}`} variant="secondary" size="sm" icon={<Pencil size={14} />}>{t('Edit')}</LinkButton> : <FollowButton userId={p.owner.id} following={p.following} />}
           </div>
           {meta && <p className="lf-proj-info__meta lf-caption">{meta}</p>}
+          {!p.media.length && has3d && tab !== '3d' && <HeroActions href={href} pinCount={pinCount} />}
           {p.description && <p className="lf-proj-info__desc">{p.description.length > 180 ? `${p.description.slice(0, 177).trimEnd()}…` : p.description}</p>}
           <dl className="lf-proj-specs">
             {specs.pieces != null && <div><dt>{t('Pieces')}</dt><dd>{t.num(specs.pieces)}</dd></div>}
@@ -511,7 +510,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
   );
 }
 
-// Parts 탭: 머리(종류 · 개수 · 내려받기 · 어림값) + 창작자가 확인하지 않은 부품 안내(PT07) + Build this(로그인) + 부품 표. Build this의 보기 전환이 표를 거른다
+// Parts 탭: 머리(종류 · 개수 · 내려받기 · 어림값) + 창작자가 확인하지 않은 부품 안내(PT07) + Build this(로그인) + 부품 표. 표 위의 보기 전환(모든 · 가진 · 부족)이 표를 거른다
 function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks, images, credit, vq, has3d, href }: { images?: Record<string, string>; credit: { name: string; href: string } | null; vq: string; projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
   const [view, setView] = useState<PartsView>('all'); const [estimating, setEstimating] = useState(false); const t = useT();
@@ -534,11 +533,12 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
       {checks && checks.unconfirmed > 0 && (
         <Alert tone="warning" title={t.plural(checks.unconfirmed, 'part isn’t confirmed yet', 'parts aren’t confirmed yet')}>{t('The creator hasn’t checked their BrickLink ID or colour. They’re marked below and carry a note in the downloads — check them before you buy.')}</Alert>
       )}
-      <BuildThis projectId={projectId} revisionId={revisionId} result={result} inventoryPieces={pieces} signedIn={!!viewerId} view={view} onView={status ? setView : undefined} />
+      <BuildThis projectId={projectId} revisionId={revisionId} result={result} ready={data?.ready ?? null} inventoryPieces={pieces} signedIn={!!viewerId} />
       <SellerPlansCard summary={data?.sellerPlans ?? null} />
       <SavingsTeaserCard teaser={data?.savings ?? null} />
-      <BuildReady projectId={projectId} revisionId={revisionId} ready={data?.ready ?? null} signedIn={!!viewerId} />
-      <PartsTable lines={parts.lines} status={status} view={view} images={images} credit={credit} detailHref={(l) => `/parts/${encodeURIComponent(l.designation.toLowerCase())}?color=${l.color.code}&work=${projectId}${vq}`} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} checks={checks && checks.unconfirmed + checks.missing + checks.checked > 0 ? checks.lines : undefined}
+      <PartsTable lines={parts.lines} status={status} view={view} images={images}
+        viewControl={status && pieces > 0 ? <SegmentedControl aria-label={t('Show parts')} size="sm" value={view} onValueChange={(v) => setView(v as PartsView)}
+          options={[{ value: 'all', label: t('All parts') }, { value: 'have', label: t('I have') }, { value: 'missing', label: t.ctx('Missing', 'parts') }]} /> : null} credit={credit} detailHref={(l) => `/parts/${encodeURIComponent(l.designation.toLowerCase())}?color=${l.color.code}&work=${projectId}${vq}`} threeDHref={has3d ? (l) => href('3d', `&part=${l.ids[0]}`) : undefined} checks={checks && checks.unconfirmed + checks.missing + checks.checked > 0 ? checks.lines : undefined}
         extra={colour ? (l) => { const c = colour.lines[`${l.designation.toLowerCase()}:${l.color.code}`]; return c ? <ColourChoice revisionId={revisionId} line={l} state={c} palette={colour.palette} /> : null; } : undefined} />
       <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Lefa doesn’t sell parts')}</b><p className="lf-caption">
         {t('Downloads use BrickLink part and colour numbers.')} {about && e?.newest ? t('Estimated cost about {amount} — an estimate from BrickLink’s current stock on {date}, without shipping, fees or taxes.', { amount: about.main, date: stamp(t, e.newest) }) : partial ? `${partial}. ${t('You buy from BrickLink sellers yourself.')}` : t('You buy from BrickLink sellers yourself.')}

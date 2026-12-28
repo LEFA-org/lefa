@@ -2,9 +2,9 @@
 // Projects: 내 프로젝트(주인만), 검색 · 정렬 · 상태, 카드마다 이 프로젝트로 만드는 중인 것. Exports: 지금까지의 작업 목록(JobGrid) 그대로.
 // 위쪽 줄: 지금 만드는 것(다른 탭 · 기기 포함) · 이번 달 사용량(한도 숫자는 지금 설정값 그대로)
 // Studio IA v2 S6 (D22 D1 · D2): 탭 이름 Edit jobs · Results, 작품 필터(?work= — 두 탭 모두), 카드에 작품 이름 또는 Standalone · 마지막 편집 · 상태 · Continue, Brands는 위 오른쪽 보조 링크
-import { Archive, Box, CircleDashed, Clock, Folder, Image as ImageIcon, Info, Layers, Loader2, MoreHorizontal, Play, Plus, Search, Video, X } from 'lucide-react';
+import { Archive, Box, CircleDashed, Clapperboard, Clock, Folder, Image as ImageIcon, Info, Layers, Loader2, MoreHorizontal, Play, Plus, Search, SlidersHorizontal, Video, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { DropdownMenu, IconButton, Input, MenuItem, NativeSelect, Progress } from 'ultima-ds';
+import { DropdownMenu, EmptyState, IconButton, Input, MenuItem, NativeSelect, Progress, Tag } from 'ultima-ds';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { JobGrid, Meter } from '@/components/media/JobGrid';
@@ -13,11 +13,13 @@ import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
 import { QueuePanel } from '@/components/media/Queue';
 import { sendMediaEvent } from '@/lib/events';
+import { localResults } from '@/lib/media/store';
 import { useT, type T } from '@/lib/i18n';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { MEDIA_CONFIG } from '@api/lib/media-config';
-import { PROJECTS_FULL, PROJECTS_MAX, editorHref } from '@api/lib/media-project-config';
+import { PROJECTS_FULL, PROJECTS_MAX, editorHref, templateOf } from '@api/lib/media-project-config';
 import '@/styles/media-entry.css';
+import '@/styles/rd-pages.css';
 import type { ProjectAsset, ProjectCard } from '@api/lib/media-projects';
 import type { load } from '@api/loaders/studio-media';
 
@@ -34,6 +36,13 @@ export function MyMedia({ d }: { d: Data }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams();
   const [q, setQ] = useState(sp.get('q') ?? '');
   const actions = useProjectActions();
+  // 휴대폰에서는 검색 · 상태 · 정렬을 접어 둔다 (무언가 걸려 있으면 늘 펼친다)
+  const [tools, setTools] = useState(false);
+  const toolsOpen = tools || !!(sp.get('q') || sp.get('sort') || d.filter || d.work);
+  // 표지가 없는 카드는 이 기기에 있는 내보낸 결과의 작은 그림을 쓴다 (새로 저장하는 것은 없다)
+  const [local, setLocal] = useState<Map<string, { thumb: string | null }>>(new Map());
+  useEffect(() => { void localResults().then(setLocal); }, [d.jobs]);
+  const coverOf = (p: ProjectCard) => p.cover ?? d.jobs.filter((j) => j.mediaProjectId === p.id).map((j) => local.get(j.id)?.thumb).find(Boolean) ?? null;
   // 만드는 중인 것이 있으면 진행을 다시 읽는다
   const live = !!d.active || d.jobs.some((j) => j.status === 'rendering');
   useEffect(() => { if (!live) return; const i = setInterval(() => router.refresh(), 4000); return () => clearInterval(i); }, [live, router]);
@@ -64,18 +73,21 @@ export function MyMedia({ d }: { d: Data }) {
   );
   // 처음(프로젝트도 만든 것도 없음)만 빈 화면 — 만든 것이 있으면 Exports 탭으로 갈 수 있게 탭을 보인다
   const empty = d.total === 0 && d.jobs.length === 0 && !exportsTab;
+  // 작품 필터를 건 채 만들면 그 작품으로 시작한다 (머리글 버튼 · 목록 카드 공통 — 폰에는 목록 카드가 없다)
+  const newHref = d.work ? `/studio/media/new?source=work&work=${d.work.id}` : '/studio/media/new';
 
   return (
-    <div className="lf-stack lf-mlist lf-mv2">
+    <div className="lf-stack lf-mlist lf-mv2 lf-rd-home">
       <div className="lf-row lf-row--between lf-row--wrap" style={{ alignItems: 'flex-end' }}>
-        <div className="lf-stack" style={{ gap: 4 }}>
-          <h1 className="lf-title">{t('Media')}</h1>
+        <div className="lf-stack lf-rd-intro" style={{ gap: 4 }}>
+          <h1 className="lf-title">{t('Media Lab')}</h1>
           <p className="lf-muted">{exportsTab ? t('Finished videos and images. Download them or open the project to change them.') : t('Turn your builds into reels, build videos and images. Everything stays private until you choose to share.')}</p>
         </div>
-        <div className="lf-row lf-row--wrap lf-mv2__head">
-          <LinkButton href="/studio/media/brands" icon={<Layers size={16} />} variant="ghost">{t('Saved kits')}</LinkButton>
-          {d.hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
-          <LinkButton href="/studio/media/new" onClick={hub} icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>
+        <div className="lf-row lf-row--wrap lf-mv2__head lf-rd-head">
+          <LinkButton href="/studio/media/brands" icon={<Layers size={16} />} variant="secondary">{t('Saved kits')}</LinkButton>
+          {/* 빈 화면에는 아래 카드에 같은 버튼이 있다 */}
+          {!empty && d.hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
+          {!empty && <LinkButton href={newHref} onClick={hub} icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>}
         </div>
       </div>
 
@@ -98,19 +110,14 @@ export function MyMedia({ d }: { d: Data }) {
       {d.total >= PROJECTS_MAX && <p className="lf-caption lf-row" role="note"><Info size={14} aria-hidden />{t(PROJECTS_FULL, { n: PROJECTS_MAX })}</p>}
 
       {empty ? <Empty hasSamples={d.hasSamples} /> : <>
-        <div className="lf-row lf-row--between lf-row--wrap">
+        <div className={exportsTab ? 'lf-rd-tabrow' : 'lf-row lf-row--between lf-row--wrap lf-rd-mtabrow'}>
           <nav className="lf-mtabs" aria-label={t('Media')}>
             <Link href={`/studio/media${sp.get('q') || workQ ? `?${[sp.get('q') ? `q=${encodeURIComponent(sp.get('q')!)}` : '', workQ].filter(Boolean).join('&')}` : ''}`} aria-current={!exportsTab ? 'page' : undefined} scroll={false}>{t('Edit jobs')}</Link>
             <Link href={`/studio/media?tab=exports${workQ ? `&${workQ}` : ''}`} aria-current={exportsTab ? 'page' : undefined} scroll={false}>{t('Results')}</Link>
           </nav>
-          {exportsTab ? (
-            <span className="lf-stack" style={{ gap: 2 }}>
-              {workFilter}
-              <span className="lf-caption lf-row"><Clock size={14} aria-hidden />{t('Files are kept on this device for {n} days, then removed. Download what you want to keep.', { n: MEDIA_CONFIG.keepDays })}</span>
-              <span className="lf-caption" data-testid="media-space">{t('Copies you save to your account are kept for {n} days.', { n: d.space.keepDays })} {spaceLine(t, d.space)}</span>
-            </span>
-          ) : (
-            <form role="search" className="lf-row lf-row--wrap lf-mv2__tools" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() || null }); }}>
+          {exportsTab ? workFilter : <>
+            <IconButton className="lf-rd-phone" variant="ghost" size="md" icon={<SlidersHorizontal size={18} />} aria-label={t('Search and filter')} aria-expanded={toolsOpen} onClick={() => setTools(!toolsOpen)} />
+            <form role="search" className="lf-row lf-row--wrap lf-mv2__tools lf-rd-mtools" data-open={toolsOpen || undefined} onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() || null }); }}>
               <Input type="search" aria-label={t('Search projects')} placeholder={t('Search projects')} leadingIcon={<Search size={16} />} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
               <NativeSelect aria-label={t('Status')} value={d.filter ?? ''} onChange={(e) => go({ status: e.currentTarget.value || null })}>
                 <option value="">{t('All projects')}</option><option value="draft">{t('Draft')}</option><option value="attention">{t('Needs attention')}</option><option value="exported">{t('Exported')}</option><option value="archived">{t('Archived')}</option>
@@ -120,34 +127,45 @@ export function MyMedia({ d }: { d: Data }) {
               </NativeSelect>
               {workFilter}
             </form>
-          )}
+          </>}
         </div>
+        {exportsTab && (
+          <div className="lf-rd-keep lf-caption">
+            <Clock size={16} aria-hidden />
+            <div className="lf-stack" style={{ gap: 2 }}>
+              <span>{t('Files are kept on this device for {n} days, then removed. Download what you want to keep.', { n: MEDIA_CONFIG.keepDays })}</span>
+              <span data-testid="media-space">{t('Copies you save to your account are kept for {n} days.', { n: d.space.keepDays })} {spaceLine(t, d.space)}</span>
+            </div>
+          </div>
+        )}
 
-        {exportsTab ? (d.jobs.length ? <JobGrid jobs={d.jobs} creator={d.creator} label={t('Results')} saved={d.saved} /> : <p className="lf-caption">{t('Nothing exported yet. Open a project and make an image or video.')}</p>) : (
+        {exportsTab ? (d.jobs.length ? <JobGrid jobs={d.jobs} creator={d.creator} label={t('Results')} saved={d.saved} /> : <section className="lf-rd-empty"><EmptyState icon={<Clapperboard size={24} />} title={t('Nothing exported yet')} description={t('Open a project and make an image or video.')} /></section>) : (
           <ul className="lf-mgrid lf-mpgrid" aria-label={t('Your projects')}>
             {!sp.get('q') && !d.filter && (
-              <li className="lf-mpnew"><Link href={d.work ? `/studio/media/new?source=work&work=${d.work.id}` : '/studio/media/new'} onClick={hub}><Plus size={20} aria-hidden /><b>{t('New project')}</b><span className="lf-caption">{t('Start from a work, a file or photos')}</span></Link></li>
+              <li className="lf-mpnew"><Link href={newHref} onClick={hub}><Plus size={20} aria-hidden /><b>{t('New project')}</b><span className="lf-caption">{t('Start from a work, a file or photos')}</span></Link></li>
             )}
             {d.projects.map((p) => {
               const href = `/studio/media/projects/${p.id}`;
               return (
                 <li key={p.id} className="lf-mcard lf-mpcard">
                   <Link href={href} className="lf-mpcard__thumb" aria-label={t('Open {title}', { title: p.title })}>
-                    {p.cover ? <img src={p.cover} alt="" loading="lazy" /> : <Box size={22} aria-hidden />}
+                    {coverOf(p) ? <img src={coverOf(p)!} alt="" loading="lazy" /> : <Box size={22} aria-hidden />}
                   </Link>
                   <div className="lf-mcard__body">
                     <Link href={href} className="lf-mpcard__title"><b className="lf-clamp1">{p.title}</b></Link>
-                    <span className="lf-caption lf-mpcard__from" data-testid="media-card-from">
+                    <span className="lf-caption lf-mpcard__from lf-rd-desk" data-testid="media-card-from">
                       {p.work ? <><Folder size={14} aria-hidden /><span>{p.work.title}</span></> : <><CircleDashed size={14} aria-hidden /><span>{t('Standalone')}</span></>}
                       <span>· {t('edited {ago}', { ago: t.ago(p.updatedAt) })}</span>
                     </span>
-                    <span className="lf-caption">{projectKindLine(t, p)}</span>
+                    <span className="lf-caption lf-rd-desk">{projectKindLine(t, p)}</span>
+                    <span className="lf-caption lf-rd-phone">{[p.aspect, p.kind === 'image' ? t('Image') : t('{n} s', { n: p.durationS }), p.kind === 'image' ? null : t(templateOf(p.template).name)].filter(Boolean).join(' · ')}</span>
                     <div className="lf-row lf-row--between">
-                      <span className="lf-row lf-row--wrap" style={{ gap: 6 }}>{projectStatusTag(t, p.state)}</span>
+                      <span className="lf-row lf-row--wrap" style={{ gap: 6 }}>{projectStatusTag(t, p.state)}<span className="lf-rd-phone"><Tag color="neutral" dot>{t('Private')}</Tag></span></span>
                       <span className="lf-mpcard__acts">
                         {p.status !== 'archived' && <LinkButton href={editorHref(p)} size="sm" variant="secondary" aria-label={t('Continue editing {title}', { title: p.title })}>{t.ctx('Continue', 'edit job')}</LinkButton>}
                         <DropdownMenu aria-label={t('More')} trigger={<IconButton variant="ghost" size="sm" icon={<MoreHorizontal size={16} />} aria-label={t('More for {title}', { title: p.title })} />}>
                           <MenuItem onClick={() => router.push(href)}>{t('Open')}</MenuItem>
+                          {p.status !== 'archived' && <MenuItem onClick={() => router.push(editorHref(p))}>{t('Continue editing')}</MenuItem>}
                           <MenuItem onClick={() => actions.rename(p)}>{t('Rename')}</MenuItem>
                           <MenuItem onClick={() => void actions.duplicate(p)}>{t('Duplicate')}</MenuItem>
                           <MenuItem onClick={() => void actions.archive(p, p.status !== 'archived')}>{p.status === 'archived' ? t('Restore') : t('Archive')}</MenuItem>

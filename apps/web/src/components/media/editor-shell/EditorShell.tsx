@@ -1,7 +1,7 @@
 // Media Lab v2 편집기 껍데기 (D5 ED00 · ED01 · ED05 · EDM01): 한 화면, 늘 어두운 편집기 테마(data-theme="dark" — 사이트가 밝은 테마여도 바뀌지 않는다), 두 모드.
 // 위 막대 56 · 왼쪽 320 · 가운데(미리보기) · 오른쪽 360. Template: 미리보기 + 비율 · 안전영역 + 장면 줄. Fine-tune: 미리보기(뷰포트 도구) + 재생 줄 + 타임라인.
 // 왼쪽 · 오른쪽 · 가운데 아래는 자리(slots.tsx) — 다음 단계가 내용만 바꾼다. 휴대폰(SHELL_CONFIG.phoneMaxWidth 아래): 미리보기 위, Template은 아래 탭 줄
-import { Activity, Ellipsis, ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, WandSparkles, X } from 'lucide-react';
+import { CircleHelp, Activity, Ellipsis, ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, Redo2, Type, Undo2, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Tab, TabList, TabPanel, Tabs, useToast } from 'ultima-ds';
 import { ExportPanelHost } from '@/components/media/export/ExportPanel';
@@ -137,9 +137,9 @@ export function EditorShell({ d }: { d: ShellData }) {
           {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
           <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
           <TopBar sh={sh} onTour={() => setTouring('replay')} />
-          {phone && !sh.camEdit && <div className="lf-ed5-modebar">{!sh.image && <ModeSwitch sh={sh} fullWidth />}<SaveBadge state={ed.state} t={sh.t} /></div>}
+          {phone && !sh.camEdit && !sh.image && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /></div>}
           <Banners sh={sh} />
-          {phone ? <PhoneBody sh={sh} /> : (
+          {phone ? <PhoneBody sh={sh} onTour={() => setTouring('replay')} /> : (
             <div className="lf-ed5-body">
               {sh.image ? <ImageLayers sh={sh} /> : mode === 'template' ? <TemplateGallery sh={sh} /> : <SceneList sh={sh} />}
               <main className="lf-ed5-center" aria-label={sh.t('Preview')}>
@@ -192,10 +192,14 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
       </>
     );
     // 폰 (EDM11): 미리보기 오른쪽 위 모서리의 44px 단추
+    // 왼쪽 위에는 되돌리기 · 다시 하기
     const corner = compact && (
-      <span className="lf-mq-preview__corner" title={why}>
-        <IconButton aria-label={t('Safe zone')} variant="secondary" size="lg" aria-pressed={zoneOn} disabled={!vertical} icon={<Scan size={20} />} onClick={() => sh.setSafe((v) => !v)} data-testid="safe-zone-button" />
-      </span>
+      <>
+        <PhoneHistory sh={sh} />
+        <span className="lf-mq-preview__corner" title={why}>
+          <IconButton aria-label={t('Safe zone')} variant="secondary" size="lg" aria-pressed={zoneOn} disabled={!vertical} icon={<Scan size={20} />} onClick={() => sh.setSafe((v) => !v)} data-testid="safe-zone-button" />
+        </span>
+      </>
     );
     // 카메라 (D10): 시점 편집 중이면 그 시점의 자세 · 편집 도구, 아니면 칩 · 끌어서 편집 시작 (폰은 Edit camera에서만 끈다)
     const camBounds = sh.modelInfo?.bounds ?? null;
@@ -252,7 +256,7 @@ function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
   );
   const preview = <Preview snapshot={shown} frame={play.frame} project={p} modelAssetId={modelAssetId} safeZone={safe} grid={grid} onModel={onModel} onModelFailed={sh.onModelFailed}
     {...(compact ? { maxHeightVh: 45, direct: { selection: ed.selection, select: ed.select, dispatch, report } } : { edit: { selection: ed.selection, select: ed.select, dispatch, report } })} playing={play.playing} />;
-  if (compact) return <div className="lf-mle-card">{preview}{transport}</div>;
+  if (compact) return <div className="lf-mle-card"><div className="lf-ed5-finehist">{preview}<PhoneHistory sh={sh} /></div>{transport}</div>;
   return (
     <div className="lf-ed5-preview" data-mode="fine">
       <div className="lf-mle-tools">
@@ -282,6 +286,17 @@ function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
       {preview}
       {transport}
     </div>
+  );
+}
+
+/** 폰: 되돌리기 · 다시 하기는 미리보기 왼쪽 위 (머리글에는 뒤로 · 이름 · 내보내기만) */
+function PhoneHistory({ sh }: { sh: Shell }) {
+  const { t, ed } = sh;
+  return (
+    <span className="lf-ed5-history">
+      <IconButton variant="secondary" size="lg" aria-label={t('Undo')} aria-keyshortcuts="Control+Z Meta+Z" icon={<Undo2 size={20} />} onClick={ed.undo} disabled={!ed.canUndo} />
+      <IconButton variant="secondary" size="lg" aria-label={t('Redo')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" icon={<Redo2 size={20} />} onClick={ed.redo} disabled={!ed.canRedo} />
+    </span>
   );
 }
 
@@ -333,6 +348,8 @@ function Dialogs({ sh }: { sh: Shell }) {
 }
 
 /* ── 휴대폰 */
+/** 바닥 시트가 닫히는 것을 기다리는 시간 */
+const SHEET_CLOSE_MS = 60;
 
 /** Template 아래 탭 줄 (EDM01 — 3단계가 시트를 새로 그린다): 지금은 예전 Quick 휴대폰 시트를 연다 */
 const PHONE_TABS: [TemplateSheet, string, ReactNode][] = [
@@ -346,9 +363,15 @@ const PHONE_TABS_V3: [TemplateSheet, string, ReactNode][] = [
   ['music', 'Audio', <Music key="i" size={24} aria-hidden />], ['more', 'More', <Ellipsis key="i" size={24} aria-hidden />],
 ];
 
-function PhoneBody({ sh }: { sh: Shell }) {
+function PhoneBody({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   const { t, mode } = sh;
   const [sheet, setSheet] = useState<TemplateSheet | null>(null);
+  // 시트 안의 "둘러보기 다시 보기": 시트를 닫고, 그 시트를 연 탭에 포커스를 둔 다음 시작한다 (둘러보기를 닫으면 그 탭으로 돌아온다)
+  const replayTour = () => {
+    const tab = sheet === 'format' && !makeV3(sh) ? 'format' : 'more';
+    setSheet(null);
+    window.setTimeout(() => { document.querySelector<HTMLElement>(`[data-testid="phone-tab-${tab}"], [data-tab="${tab}"]`)?.focus(); onTour(); }, SHEET_CLOSE_MS);
+  };
   // 카메라 시점 편집 (CAMM02 · CAMM03): 시트를 닫고 "Edit camera" 모드 — 위에 미리보기(도구 · 거리 눈금), 아래에 편집 칸. Done이면 연 시트(Format)로 돌아간다
   const camFrom = useRef<TemplateSheet | null>(null);
   useEffect(() => { if (sh.camEdit && sheet) { camFrom.current = sheet; setSheet(null); } }, [sh.camEdit]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -368,7 +391,7 @@ function PhoneBody({ sh }: { sh: Shell }) {
     const cam = sh.camEdit; const camBounds = sh.modelInfo?.bounds ?? null;
     return <>
       <main className={`lf-mq-phone lf-ed5-phone${cam ? ' lf-mcv-phone' : ''}`} style={cam ? { ['--cdock-preview-min' as string]: `${CAMERA_DOCK_CONFIG.phone.previewMinPx}px` } : undefined}>
-        {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} save={<SaveBadge state={sh.ed.state} t={t} />} /> : null}
+        {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} onRedo={sh.ed.redo} canRedo={sh.ed.canRedo} save={<SaveBadge state={sh.ed.state} t={t} />} /> : null}
         <ShellPreview sh={sh} compact />
         {!cam && !sh.image && <CameraEnds sh={sh} compact />}
         {cam && camBounds ? (
@@ -381,17 +404,17 @@ function PhoneBody({ sh }: { sh: Shell }) {
         {v3 ? PHONE_TABS_V3.map(([k, label, icon]) => (
           <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" data-active={(sheet ? (MORE_SHEETS.has(sheet) ? 'more' : sheet) === k : undefined) || undefined} data-testid={`phone-tab-${k}`} onClick={() => setSheet(k)}>{icon}<span>{t(label)}</span></button>
         )) : (sh.image ? PHONE_TABS.filter(([k]) => k !== 'template' && k !== 'music') : isPhotoProject(sh.s) ? [PHONE_TABS[0]!, ['photos', photoTabName(sh.s), <span key="i" aria-hidden style={{ display: 'contents' }}>{photoGroupIcon(sh.s, 24)}</span>] as [TemplateSheet, string, ReactNode], ...PHONE_TABS.slice(1).filter(([k]) => !(k === 'music' && sh.s.templateSlug === 'photo-carousel'))] : PHONE_TABS).map(([k, label, icon]) => (
-          <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" onClick={() => setSheet(k)}>{sh.image && k === 'style' ? <WandSparkles size={24} aria-hidden /> : icon}<span>{label === 'Focus' ? t.ctx('Focus', 'tab') : sh.image && k === 'style' ? t('Retouch') : t(label)}</span></button>
+          <button key={k} type="button" className="lf-ed5-tabbar__item" aria-haspopup="dialog" data-tab={k} onClick={() => setSheet(k)}>{sh.image && k === 'style' ? <WandSparkles size={24} aria-hidden /> : sh.image && k === 'text' ? <Type size={24} aria-hidden /> : icon}<span>{label === 'Focus' ? t.ctx('Focus', 'tab') : sh.image && k === 'style' ? t('Retouch') : t(label)}</span></button>
         ))}
       </nav>}
-      {sh.image && sh.selText ? <ImageTextPanel sheet /> : <MakeItSheet sheet={miSheet} setSheet={(v) => setSheet((v as TemplateSheet | null) ?? null)} />}
+      {sh.image && sh.selText ? <ImageTextPanel sheet /> : <MakeItSheet sheet={miSheet} setSheet={(v) => setSheet((v as TemplateSheet | null) ?? null)} {...(sh.image ? {} : { onTour: replayTour })} />}
     </>;
   }
-  return <FinePhone sh={sh} />;
+  return <FinePhone sh={sh} onTour={onTour} />;
 }
 
 /** Fine-tune 휴대폰 (예전 편집기 MLM03 그대로 — EDM04는 3단계): 미리보기 · 장면 줄 · 고른 장면 · 더 많은 설정 시트 · "컴퓨터에서" 안내 */
-function FinePhone({ sh }: { sh: Shell }) {
+function FinePhone({ sh, onTour }: { sh: Shell; onTour: () => void }) {
   const { t, s, p, ed, scenes, current, sceneLabel, report, panelProps, panelDispatch, play, setSwitchTo } = sh;
   const { toast } = useToast();
   return (
@@ -433,6 +456,8 @@ function FinePhone({ sh }: { sh: Shell }) {
           <div><Button size="sm" variant="secondary" leadingIcon={<Link2 size={14} />} data-testid="copy-editor-link"
             onClick={() => { void navigator.clipboard?.writeText(`${location.origin}/studio/media/projects/${p.id}/edit?mode=fine`).then(() => toast({ title: t('Link copied'), tone: 'success' }), () => toast({ title: t('Couldn’t copy the link. Open Media on your computer instead.'), tone: 'info' })); }}>
             {t('Copy a link to open on my computer')}</Button></div>
+          {/* 머리글에서 뺀 둘러보기 다시 보기 — Template 모드는 더 보기 · 형식 시트, Fine-tune은 여기 */}
+          {!sh.image && <div><Button size="sm" variant="ghost" leadingIcon={<CircleHelp size={14} />} data-testid="tour-replay" aria-haspopup="dialog" onClick={onTour}>{t('Replay the tour')}</Button></div>}
         </div>
       </div>
     </main>

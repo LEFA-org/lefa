@@ -3,15 +3,11 @@ import type { Catalog } from '..';
 
 export const plan: Catalog = {
   // Build ready (09-07)
-  'Build ready': '組み立ての準備',
   'Log in to see how many of these parts you own, what is missing, and about what the rest would cost.': 'ログインすると、このパーツをいくつ持っているか、何が足りないか、残りがおよそいくらかを確認できます。',
   '{steps} in 3D': '3D {steps}',
   'You have every piece of this model.': 'このモデルのパーツをすべて持っています。',
-  '{have} of {need} pieces are in My parts.': '{need}個のうち{have}個がMy partsにあります。',
-  'Plan how to buy the rest': '残りの買い方を計画する',
   '{have} of {need} pieces · {kinds} of {total} kinds': '{need}個中{have}個 · {total}種類中{kinds}種類',
   '{pieces} not counted as owned: you have a similar part, but not exactly this one': '{pieces}は持っているものとして数えていません: 似たパーツはありますが、同じものではありません',
-  'Nothing waiting for your choice': '選ぶものはありません',
   'unit:part in My parts is unconfirmed and not counted': 'My partsの{n}個のパーツは未確認のため数えていません',
   'None yet': 'まだありません',
   'The creator hasn’t added a PDF or 3D steps.': 'クリエイターがPDFや3Dステップをまだ追加していません。',
@@ -63,7 +59,7 @@ export const plan: Catalog = {
   'Not used until you approve it.': '承認するまでは使われません。',
   'Approve this substitute': 'この代替を承認',
   'Substitutes to review': '確認する代替パーツ',
-  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below — or approve a whole kind at once. Your Wanted List and the model’s parts list stay as they are.': 'Lefaがパーツカタログから見つけた提案です。下で行ごとに承認するまで、何も変わりません。種類ごとにまとめて承認することもできます。Wanted Listとモデルのパーツリストはそのままです。',
+  'Lefa found these in the parts catalog. Nothing changes until you approve it, line by line below — or approve a whole kind at once. Your Wanted List and the model’s parts list stay as they are.': 'Lefaがパーツカタログから見つけた提案です。下で行ごとに承認するまで、何も変わりません。種類ごとにまとめて承認することもできます。購入リストとモデルのパーツリストはそのままです。',
   '{n} approved': '{n}件承認済み',
   'approving the rest could save {amount}': '残りを承認すると約{amount}節約できます',
   'Remove approvals': '承認を取り消す',
@@ -94,7 +90,7 @@ export const plan: Catalog = {
   '{lines} ({pieces}) left out': '{lines}({pieces})を除外',
   'This list already left out what you own.': 'このリストはすでに持っている分を除いてあります。',
   'Parts you own in the same colour are taken off: about {pieces} left to buy.': '同じ色で持っているパーツは差し引きました。買うのは約{pieces}です。',
-  'Choose a line’s quantity or condition, or leave it out, before you plan. The CSV and BrickLink XML above export the list as it is. The plan keeps a copy of exactly what you chose.': '計画する前に、行ごとに数量と状態を選んだり、外したりできます。上のCSVとBrickLink XMLはリストをそのまま書き出します。計画は、選んだ内容をそのまま写して保存します。',
+  'Choose a line’s quantity or condition, or leave it out, before you plan. The CSV and BrickLink XML in the ⋯ menu export the list as it is. The plan keeps a copy of exactly what you chose.': '計画する前に、行ごとに数量と状態を選んだり、外したりできます。⋯\u2060メニューのCSVとBrickLink XMLはリストをそのまま書き出します。計画は、選んだ内容をそのまま写して保存します。',
   'Your latest plan is out of date': '最新の計画が古くなっています',
   'Open the plan': '計画を開く',
   'You changed the list or My parts after it was made. Plan again to match.': '計画を作ったあとにリストやMy partsを変更しました。もう一度計画すると合います。',
@@ -104,7 +100,7 @@ export const plan: Catalog = {
   'Edit the list': 'リストを編集',
   'This plan is out of date': 'この計画は古くなっています',
   'The list or My parts changed after it was made, so the prices and the file below don’t match what you have now. Plan again to bring them up to date.': '計画を作ったあとにリストやMy partsが変わったため、下の価格とファイルは今の状態と合っていません。もう一度計画すると最新になります。',
-  'The plan will use {lines} · {pieces}, as you set them on the Wanted List.': 'Wanted Listで設定したとおり、{lines} · {pieces}で計画します。',
+  'The plan will use {lines} · {pieces}, as you set them on the Wanted List.': '購入リストで設定したとおり、{lines} · {pieces}で計画します。',
   '{lines} ({pieces}) are left out.': '{lines}({pieces})は除外されています。',
   // 총비용 (09-11)
   '{lines} with nothing for sale right now': '{lines}は今売っている人がいません',

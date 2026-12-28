@@ -43,10 +43,11 @@ export function ago(d: Date): string {
 /** 화면 위 경로: 앞의 것은 링크, 마지막은 지금 화면 */
 export function Crumbs({ items }: { items: [string, string?][] }) {
   const t = useT();
+  const longest = items.reduce((m, [l], i) => (l.length > items[m]![0].length ? i : m), 0); // 좁으면 이 칸만 줄임표
   return (
     <nav className="lf-cm-crumbs" aria-label={t('Breadcrumb')}>
       <ol>{items.map(([label, href], i) => (
-        <li key={i}>{i > 0 && <ChevronRight size={14} aria-hidden />}{href && i < items.length - 1 ? <Link href={href}>{label}</Link> : <span aria-current={i === items.length - 1 ? 'page' : undefined}>{label}</span>}</li>
+        <li key={i} data-long={i === longest || undefined}>{i > 0 && <ChevronRight size={14} aria-hidden />}{href && i < items.length - 1 ? <Link href={href}>{label}</Link> : <span aria-current={i === items.length - 1 ? 'page' : undefined}>{label}</span>}</li>
       ))}</ol>
     </nav>
   );

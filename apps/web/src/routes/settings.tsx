@@ -48,6 +48,7 @@ export default function SettingsPage() {
   useEffect(() => { document.querySelector('.lf-setnav__item[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [section]);
   return (
     <main className="lf-page lf-settings">
+      <h1 className="lf-title lf-mobile-only">{t('Settings')}</h1>
       <nav className="lf-settings__nav lf-setnav" aria-label={t('Settings')}>
         <h1 className="lf-title" style={{ fontSize: 20, marginBottom: 8 }}>{t('Settings')}</h1>
         {SECTIONS.map(([k, l, I]) => (

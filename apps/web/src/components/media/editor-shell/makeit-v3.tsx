@@ -1,7 +1,7 @@
 // Make it yours 5묶음 (템플릿 개편 S2 — 계약서 4장 · Figma FT-TV3-F3~F8, 폰 F1m~F10m): Look · Motion · Highlights · Audio · Branding + "Also in this video"의 Text · Format(· Details).
 // MEDIA_TEMPLATES_V3가 켜진 영상 3D 프로젝트만 (tplv3.ts makeV3) — 꺼짐 · 이미지 · 사진 프로젝트는 makeit.tsx의 지금 묶음 그대로.
 // 편집은 전부 껍데기의 edit / ed.apply (같은 이력 · 같은 자동 저장). 사람이 고른 값(Mood · Feel · Variant · 효과음)만 direction에 저장된다 — 아무것도 안 고르면 템플릿 모습.
-import { Activity, ChevronDown, ChevronRight, Clapperboard, Crosshair, Info, Layers, Music, Palette, RectangleHorizontal, Stamp, Type, ArrowUpRight, RotateCcw, Hammer, SlidersHorizontal } from 'lucide-react';
+import { Activity, ChevronDown, ChevronRight, CircleHelp, Clapperboard, Crosshair, Info, Layers, Music, Palette, RectangleHorizontal, Stamp, Type, ArrowUpRight, RotateCcw, Hammer, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button, Chip, Dialog, SegmentedControl, Switch, useToast } from '@/ui';
 import { StylePicker } from '@/components/media/StylePicker';
@@ -326,7 +326,7 @@ const SHEET_ID: Record<string, V3Id> = { style: 'look', motion: 'motion', music:
 const MORE: V3Id[] = ['highlights', 'branding', 'words', 'format'];
 export const MORE_SHEETS = new Set<string>(['more', 'highlights', 'branding', 'text', 'format', 'details', 'scenes']);
 
-export function MakeItSheetV3({ sheet, setSheet }: { sheet: string | null; setSheet: (s: string | null) => void }) {
+export function MakeItSheetV3({ sheet, setSheet, onTour }: { sheet: string | null; setSheet: (s: string | null) => void; onTour?: () => void }) {
   const sh = useShellContext(); const { t, setMode } = sh;
   const [picking, setPicking] = useState<number | null>(null); // 클로즈업 고르기: Highlights 시트를 닫고 바닥 시트 하나로 연다 (시트 위에 시트를 겹치지 않는다)
   const done = () => setSheet(null);
@@ -339,17 +339,20 @@ export function MakeItSheetV3({ sheet, setSheet }: { sheet: string | null; setSh
     body = <div className="lf-v3-more" data-testid="mi-more">
       <ul className="lf-v3-more__list">
         {MORE.map((id) => {
-          const key = Object.entries(SHEET_ID).find(([, v]) => v === id)![0]; const sum = SUM[id](sh);
+          const key = Object.entries(SHEET_ID).find(([, v]) => v === id)![0];
           return <li key={id}><button type="button" className="lf-v3-more__row" data-testid={`mi-more-${id}`} aria-haspopup="dialog" onClick={() => setSheet(key)}>
-            <span className="lf-mi-group__icon" aria-hidden>{ICON[id]}</span>
-            <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{t(TITLE[id])}</b>{sum && <span className="lf-caption lf-clamp1">{sum}</span>}</span>
-            <ChevronRight size={16} aria-hidden /></button></li>;
+            <span className="lf-v3-more__icon" aria-hidden>{ICON[id]}</span>
+            <b>{t(TITLE[id])}</b>
+            <ChevronRight size={20} aria-hidden /></button></li>;
         })}
         {/* 장면 목록(넣기 · 복제 · 지우기 · 길이)은 폰에서 여기 한 곳이다 — 데스크톱은 미리보기 아래 장면 띠 (시안에 없는 줄: 기능 보존) */}
         <li><button type="button" className="lf-v3-more__row" data-testid="mi-more-scenes" aria-haspopup="dialog" onClick={() => setSheet('scenes')}>
-          <span className="lf-mi-group__icon" aria-hidden><Layers size={20} /></span>
+          <span className="lf-v3-more__icon" aria-hidden><Layers size={20} /></span>
           <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><b>{t('Scenes')}</b><span className="lf-caption lf-clamp1">{sortedScenes(sh.s.scenes).map((x) => sceneName(t, x)).join(', ')}</span></span>
-          <ChevronRight size={16} aria-hidden /></button></li>
+          <ChevronRight size={20} aria-hidden /></button></li>
+        {onTour && <li className="lf-v3-more__tour"><button type="button" className="lf-v3-more__row" data-testid="tour-replay" aria-haspopup="dialog" onClick={onTour}>
+          <span className="lf-v3-more__icon" aria-hidden><CircleHelp size={20} /></span>
+          <b>{t('Replay the tour')}</b></button></li>}
       </ul>
       <Button variant="secondary" size="lg" fullWidth onClick={() => setMode('fine')} data-testid="to-fine-tune">{t('Fine-tune')}</Button>
       <span className="lf-caption">{t('Advanced: timeline, camera keyframes, light and each text clip.')}</span>
@@ -361,7 +364,7 @@ export function MakeItSheetV3({ sheet, setSheet }: { sheet: string | null; setSh
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) done(); }} title={title} closeLabel={t('Close')} className="lf-mq-sheet lf-mi-sheet lf-v3-sheet" data-testid={`v3-sheet-${sheet}`}
-      footer={<Button variant="primary" fullWidth onClick={done}>{t('Done')}</Button>}>
+      footer={sheet === 'more' ? undefined : <Button variant="primary" fullWidth onClick={done}>{t('Done')}</Button>}>
       {body}
     </Dialog>
   );

@@ -1,7 +1,7 @@
 // Photo Mode S1 · 촬영 화면 (PRD v1 PM-01 ~ 12 · IA v1 4 · 7절): 한 작품의 3D 모델을 보면서 구도를 잡고 한 장을 찍는다. S2 설정 패널(PhotoSettingsPanel) · S3 결과(PhotoResultPanel)를 품는다.
 // 규칙(설정 · 초기화 · 투명 잠금 · 초안 · 스냅샷 · 촬영 진행 상태)은 @api/lib/photo의 순수 함수가 정본이고 여기는 뷰어 · DOM과 잇는다.
 // 이 화면은 작품 편집의 같은 화면 상태다 (?tab=showcase&mode=photo). 주소를 열었다고 촬영 · 저장이 실행되지 않는다 — 촬영은 단추를 눌러야만 한다.
-import { AlignHorizontalSpaceAround, ArrowLeft, Box, Camera, Crosshair, Grid3x3, Image as ImageIcon, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, TriangleAlert, Images, ZoomIn } from 'lucide-react';
+import { AlignHorizontalSpaceAround, ArrowLeft, Box, Camera, Crosshair, Grid3x3, Image as ImageIcon, Maximize, MoreHorizontal, Redo2, RotateCcw, SlidersHorizontal, Undo2, TriangleAlert, Images, ZoomIn } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Manifest, PartsFile, RigFile } from '@lefa/model-package';
 import { photoBackgroundCss, ShotError, type CameraState, type FocusResult, type ModelViewer, type ViewState } from '@lefa/viewer';
@@ -83,6 +83,9 @@ export function PhotoMode(p: PhotoModeProps) {
   const hostRatio = host.w > 0 && host.h > 0 ? host.w / host.h : 1;
   const region = useMemo(() => (host.w > 0 ? captureRegion({ width: host.w, height: host.h }, settings.aspect, hostRatio) : null), [host, settings.aspect, hostRatio]);
   const frameRatio = region ? region.px.w / region.px.h : hostRatio;
+  // 폰에서 설정 시트를 열면 미리보기가 줄어든다. 촬영은 시트를 닫고 하므로 '현재 화면'의 크기 · 전체 보기는 닫혀 있던 때의 비율로 잰다
+  const sheet = coarse || host.w < 640;
+  const closedRatio = useRef(hostRatio); if (!panel) closedRatio.current = hostRatio;
   const out = useMemo(() => photoOutputSize(settings.aspect, settings.quality, hostRatio), [settings.aspect, settings.quality, hostRatio]);
 
   const blobUrl = (b: Blob) => { const u = URL.createObjectURL(b); urls.current.push(u); return u; };
@@ -186,7 +189,7 @@ export function PhotoMode(p: PhotoModeProps) {
   // ── 조작: 전체 보기 · 수평 맞춤 · 렌즈 · 초점 · 추천 구도
   const shotCam = () => { const v = viewerRef.current!; return fromViewerCamera(v.getShotCamera(frameRatioNow())); };
   const applyCam = (cam: ReturnType<typeof shotCam>, ms = 450) => { const v = viewerRef.current; if (!v) return; const before = hist.current.cur ?? undefined; v.applyShotCamera(toViewerCamera(cam), frameRatioNow(), ms); settle(before); };
-  const onFrameAll = () => { const m = model.current; if (!m || !viewerRef.current) return; clearFocus(); applyCam(frameAll({ min: m.bounds.min, max: m.bounds.max }, shotCam(), frameRatioNow())); };
+  const onFrameAll = () => { const m = model.current; if (!m || !viewerRef.current) return; clearFocus(); const r = panel && sheet && settingsRef.current.aspect === 'current' ? Math.min(frameRatioNow(), closedRatio.current) : frameRatioNow(); applyCam(frameAll({ min: m.bounds.min, max: m.bounds.max }, shotCam(), r)); };
   const onLevel = () => { const v = viewerRef.current; if (!v) return; const before = hist.current.cur ?? undefined; v.levelHorizon(); settle(before); };
   const setLens = (lens: PhotoSettings['lens']) => {
     const v = viewerRef.current; if (!v || v.orthographic) return;
@@ -351,6 +354,9 @@ export function PhotoMode(p: PhotoModeProps) {
   const backLabel = ml ? (p.onUseInEditor ? t('Back to the editor') : t.ctx('Back to Media Lab', 'photo')) : t('Back to work');
   const hint = picking ? t('Choose a part') : coarse ? t('Double-tap to focus on that part') : t('Double-click to focus on that part');
 
+  // 폰은 촬영 단추 옆 자리가 좁아 짧은 말 ("사진 0")
+  const countLabel = <><span className="lf-ph__countfull">{t('Shots {n}', { n: count })}</span><span className="lf-ph__countshort">{t('Photos {n}', { n: count })}</span></>;
+
   return (
     <div className="lf-ph" role="region" aria-label={t('Photo shoot')} data-testid="photo-mode" data-state={state} data-phase={phase.kind}>
       <div className="lf-ph__main" aria-hidden={shot ? true : undefined} {...(shot ? { inert: true } : {})}>
@@ -400,10 +406,12 @@ export function PhotoMode(p: PhotoModeProps) {
               )}
             </div>
             <div className="lf-ph__tools" role="toolbar" aria-label={t('Composition tools')}>
-              <button type="button" className="lf-ph__tool" aria-pressed={picking} disabled={!ready} onClick={() => setPicking((x) => !x)} data-testid="photo-pick"><Crosshair size={16} aria-hidden /><span>{t('Select focus')}</span></button>
-              <button type="button" className="lf-ph__tool" disabled={!ready} onClick={onFrameAll} data-testid="photo-frameall"><Maximize size={16} aria-hidden /><span>{t('Frame all')}</span></button>
-              <button type="button" className="lf-ph__tool" disabled={!ready} onClick={onLevel} data-testid="photo-level"><AlignHorizontalSpaceAround size={16} aria-hidden /><span>{t('Level horizon')}</span></button>
-              <button type="button" className="lf-ph__tool" aria-pressed={settings.guides} disabled={!ready} onClick={() => setSettings((s) => ({ ...s, guides: !s.guides }))} data-testid="photo-guides-btn"><Grid3x3 size={16} aria-hidden /><span>{t('Guides')}</span></button>
+              <button type="button" className="lf-ph__tool" aria-label={t('Select focus')} aria-pressed={picking} disabled={!ready} onClick={() => setPicking((x) => !x)} data-testid="photo-pick"><Crosshair size={16} aria-hidden /><span>{t('Select focus')}</span></button>
+              <button type="button" className="lf-ph__tool" aria-label={t('Frame all')} disabled={!ready} onClick={onFrameAll} data-testid="photo-frameall"><Maximize size={16} aria-hidden /><span>{t('Frame all')}</span></button>
+              <button type="button" className="lf-ph__tool" aria-label={t('Level horizon')} disabled={!ready} onClick={onLevel} data-testid="photo-level"><AlignHorizontalSpaceAround size={16} aria-hidden /><span>{t('Level horizon')}</span></button>
+              <button type="button" className="lf-ph__tool" aria-label={t('Guides')} aria-pressed={settings.guides} disabled={!ready} onClick={() => setSettings((s) => ({ ...s, guides: !s.guides }))} data-testid="photo-guides-btn"><Grid3x3 size={16} aria-hidden /><span>{t('Guides')}</span></button>
+              {/* 폰에서는 원래 시점이 도구 줄에 있다 (머리글에는 되돌리기 · 다시 실행만) */}
+              <button type="button" className="lf-ph__tool lf-ph__tool--orig" aria-label={t('Original view')} disabled={!ready} onClick={toOriginal} data-testid="photo-original-m"><RotateCcw size={16} aria-hidden /></button>
               <NativeSelect aria-label={t('Frame')} value={settings.aspect} onChange={(e) => setSettings((s) => ({ ...s, aspect: e.target.value as PhotoAspect }))} className="lf-ph__aspect lf-ph__aspect--m" data-testid="photo-aspect-m">
                 {aspects.map((a) => <option key={a} value={a}>{aspectLabel(t, a)}</option>)}
               </NativeSelect>
@@ -412,8 +420,8 @@ export function PhotoMode(p: PhotoModeProps) {
           {panel && (
             <aside id="photo-settings" className="lf-ph__panel" aria-label={t('Shooting settings')}>
               <PhotoSettingsPanel settings={settings} onChange={(s) => { setSettings(s); if (s.lens !== settings.lens) setLens(s.lens); }} onClose={() => { setPanel(false); document.getElementById('photo-settings-btn')?.focus(); }}
-                open={section} onOpenChange={setSection} hostRatio={hostRatio} ortho={ortho} onLevelHorizon={onLevel} onFrameAll={onFrameAll} onFocusSelect={() => { setPicking(true); setPanel(false); }}
-                printNote={printNote} materialThumbs={thumbs} variant={coarse || host.w < 640 ? 'sheet' : 'side'} {...(ml ? { aspects } : {})} />
+                open={section} onOpenChange={setSection} hostRatio={sheet && host.w <= 640 ? closedRatio.current : hostRatio} ortho={ortho} onLevelHorizon={onLevel} onFrameAll={onFrameAll} onFocusSelect={() => { setPicking(true); setPanel(false); }}
+                printNote={printNote} materialThumbs={thumbs} variant={sheet ? 'sheet' : 'side'} {...(ml ? { aspects } : {})} />
             </aside>
           )}
         </div>
@@ -429,7 +437,7 @@ export function PhotoMode(p: PhotoModeProps) {
                   </button>
                 </li>
               ))}
-              <li><button type="button" className="lf-ph__more" disabled={!ready} aria-expanded={more} aria-label={t('More compositions')} onClick={() => setMore((x) => !x)} data-testid="photo-more">…</button></li>
+              <li><button type="button" className="lf-ph__more" disabled={!ready} aria-expanded={more} aria-label={t('More compositions')} onClick={() => setMore((x) => !x)} data-testid="photo-more"><span className="lf-ph__thumb lf-ph__thumb--more"><MoreHorizontal size={20} aria-hidden /></span><span>{t('More')}</span></button></li>
             </ul>
           </div>
           <div className="lf-ph__shutterwrap">
@@ -441,8 +449,8 @@ export function PhotoMode(p: PhotoModeProps) {
           <div className="lf-ph__recent" data-testid="photo-recent">
             {last?.url && <span className="lf-ph__rthumb"><img src={last.url} alt="" /></span>}
             {p.onOpenShots
-              ? <button type="button" className="lf-ph__count" onClick={p.onOpenShots} data-testid="photo-open-shots"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</button>
-              : <span className="lf-ph__count"><Images size={14} aria-hidden />{t('Shots {n}', { n: count })}</span>}
+              ? <button type="button" className="lf-ph__count" onClick={p.onOpenShots} data-testid="photo-open-shots"><Images size={14} aria-hidden />{countLabel}</button>
+              : <span className="lf-ph__count"><Images size={14} aria-hidden />{countLabel}</span>}
           </div>
         </footer>
       </div>

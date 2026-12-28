@@ -157,7 +157,7 @@
 .lf-tools__title, .lf-mlab__title { margin: 0; font-size: 36px; line-height: 44px; font-weight: 600; letter-spacing: -0.01em; }
 .lf-tools__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .lf-tool { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-bg-surface-1); }
-.lf-tool__art { display: grid; place-items: center; min-height: 340px; padding: 20px; background: var(--color-bg-surface-2); }
+.lf-tool__art { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 340px; padding: 20px; background: var(--color-bg-surface-2); }
 .lf-tool__art .lf-mshow { width: 440px; max-width: 100%; height: 300px; }
 .lf-tool__body { display: flex; flex-direction: column; gap: 14px; padding: 28px; }
 .lf-tool__chip { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--color-border-subtle); border-radius: 999px; font-size: 13px; }
@@ -251,10 +251,13 @@
   .lf-tools, .lf-mlab { padding-top: 16px; gap: 40px; }
   .lf-tools__title, .lf-mlab__title { font-size: 28px; line-height: 36px; }
   .lf-tool__art { min-height: 260px; }
-  .lf-tool__art .lf-mshow { transform: scale(.8); transform-origin: center; }
   .lf-tools__founding { flex-direction: column; align-items: flex-start; padding: 20px; }
-  .lf-mshow { height: 300px; }
+  .lf-mshow, .lf-tool__art .lf-mshow { height: 264px; }
+  .lf-mshow__a { width: 44%; top: 24px; height: 192px; }
+  .lf-mshow__b { width: 40%; left: 28%; height: 240px; }
+  .lf-mshow__c { width: 42%; left: 58%; top: 120px; height: 144px; }
   .lf-mtry { padding: 12px 16px 0; }
+  .lf-mtry .lf-mstage { height: auto; } /* 무대는 그림 높이만큼만 — 아래에 붙는 내려받기 막대가 그림을 가리지 않게 */
   .lf-mtry__banner { justify-content: flex-start; font-size: 13px; }
   /* 사이트 아래 탭 막대 위에 만들기 막대를 얹는다 */
   .lf-mtry .lf-mbar { bottom: calc(61px + env(safe-area-inset-bottom)); margin: 0 -16px; padding: 12px 16px; }
@@ -328,6 +331,8 @@
 .lf-mwiz__frame img, .lf-mproj__frame img { width: 100%; height: 100%; object-fit: cover; }
 .lf-mwiz__caption { position: absolute; left: 10px; right: 10px; bottom: 10px; color: #fff; font-weight: 600; font-size: 13px; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lf-mwiz__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
+/* 단계가 바뀌면 화면 읽기를 위해 제목에 포커스를 주지만, 눌러서 고르는 것이 아니라 테두리는 그리지 않는다 */
+.lf-title[tabindex='-1']:focus, .lf-title[tabindex='-1']:focus-visible { outline: none; }
 
 .lf-mproj__grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 .lf-mproj__stage { height: 460px; }
@@ -407,7 +412,7 @@
 @media (max-width: 900px) {
   .lf-mlp__hero, .lf-mlp__detail { grid-template-columns: minmax(0, 1fr); }
   .lf-mlp__stack { max-width: 440px; }
-  .lf-mlp__figure { max-width: 360px; }
+  .lf-mlp__figure { width: 100%; max-width: 360px; margin-inline: auto; }
 }
 @media (max-width: 760px) {
   .lf-mlp--list, .lf-mlp--detail { padding-top: 16px; }

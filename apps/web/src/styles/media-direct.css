@@ -66,6 +66,9 @@
 .lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__name { display: none; }
 .lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__btn { width: 76px; min-width: 44px; height: 56px; flex-direction: column; gap: 2px; font-size: 11px; display: flex; align-items: center; justify-content: center; }
 .lf-mle-seltb__strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 0; color: #f2f2f2; font-size: 14px; }
+/* 제목 줄과 도구 줄은 한 덩어리: 안쪽 바의 선 · 고정을 빼고, 바깥 바는 아래로 지나가는 내용과 그림자로 나눈다 */
+.lf-mle-seltb[data-variant='dock']:has(> .lf-mle-seltb__strip) { padding-top: 4px; box-shadow: 0 -8px 16px rgb(0 0 0 / .5); }
+.lf-mle-seltb[data-variant='dock'] > .lf-mle-seltb[data-variant='dock'] { position: static; border-top: 0; padding-bottom: 0; background: transparent; }
 .lf-mle-seltb__strip button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: #f2f2f2; font: inherit; cursor: pointer; }
 .lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__opacity { margin: 0 12px 6px; }
 .lf-mle-seltb[data-variant='dock'] .lf-mle-seltb__opacity input { flex: 1; min-height: 44px; }
