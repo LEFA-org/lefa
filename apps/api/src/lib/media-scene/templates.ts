@@ -1442,16 +1442,25 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
 const hasEndingLine = (tracks: Track[]) => tracks.some((t) => t.id === CTA_TRACK && t.clips.some((c) => c.text?.binding === 'custom' && !!c.text.content.trim()));
 /**
  * 템플릿을 바꿔도 사람이 쓴 엔딩 문구는 새 엔딩에 남긴다: 문구는 새 마지막 장면의 때로 옮기고, 같은 줄의 주소 줄은 뺀다 (한 화면에 행동 유도는 하나).
- * 잠근 줄은 그대로. 문구가 없으면 같은 배열
+ * 문구가 여럿이면 원래 순서대로 엔딩 시간을 나눠 가진다 (같은 때에 겹치면 저장이 거절된다). 잠근 줄은 그대로. 문구가 없으면 같은 배열
  */
 function keepEndingLine(tracks: Track[], built: ProjectSnapshot): Track[] {
   const span = endingSpan(built);
   if (!span || !hasEndingLine(tracks)) return tracks;
-  return tracks.map((t) => (t.id !== CTA_TRACK || t.locked ? t : { ...t, clips: t.clips.flatMap((c): Clip[] => {
-    if (c.text?.binding === 'work-link') return [];
-    if (c.text?.binding !== 'custom' || !c.text.content.trim() || c.locked) return [c];
-    return [{ ...c, ...span, outFrame: c.inFrame + span.durationFrames, fadeOutFrames: Math.min(c.fadeOutFrames, span.durationFrames) }];
-  }) }));
+  const mine = (c: Clip) => c.text?.binding === 'custom' && !!c.text.content.trim() && !c.locked;
+  return tracks.map((t) => {
+    if (t.id !== CTA_TRACK || t.locked) return t;
+    const order = t.clips.filter(mine).sort((a, b) => a.startFrame - b.startFrame);
+    const each = Math.floor(span.durationFrames / Math.max(1, order.length));
+    return { ...t, clips: t.clips.flatMap((c): Clip[] => {
+      if (c.text?.binding === 'work-link') return [];
+      const i = order.indexOf(c);
+      if (i < 0) return [c];
+      const startFrame = span.startFrame + i * each;
+      const durationFrames = i === order.length - 1 ? span.durationFrames - i * each : each;
+      return [{ ...c, startFrame, durationFrames, outFrame: c.inFrame + durationFrames, fadeInFrames: Math.min(span.fadeInFrames, Math.floor(durationFrames / 3)), fadeOutFrames: Math.min(c.fadeOutFrames, durationFrames) }];
+    }) };
+  });
 }
 
 /**
