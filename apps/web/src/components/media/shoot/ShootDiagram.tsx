@@ -97,7 +97,7 @@ export function ShootDiagram({ slug, labelledBy, text }: { slug: ShootSlug; labe
         <Model x={124} y={116} w={52} h={34} /><Dash x={120} y={64} w={60} h={86} />
         <Pill x={44} y={40} n={1} /><Pill x={44} y={172} n={2} /><Pill x={150} y={172} n={2} /><Pill x={192} y={60} n={3} />
         <Frame x={236} y={8} w={92} h={164} /><Safe x={236} y={8} w={92} h={164} />
-        <Dash x={244} y={47} w={76} h={62} /><rect x={244} y={110} width={76} height={2} fill={C.fg} /><Model x={264} y={88} w={36} h={22} /><Pill x={320} y={45} n={3} />
+        <Dash x={244} y={38} w={76} h={62} /><rect x={244} y={100} width={76} height={2} fill={C.fg} /><Model x={264} y={78} w={36} h={22} /><Pill x={320} y={45} n={3} />
       </>
     ),
     'before-after': (
@@ -106,9 +106,9 @@ export function ShootDiagram({ slug, labelledBy, text }: { slug: ShootSlug; labe
         <View pts="41,75 104,70 104,150" /><Stand cx={36} top={70} g={150} />
         <Model x={112} y={120} w={44} h={30} /><Dash x={108} y={72} w={52} h={78} />
         <Pill x={36} y={50} n={1} /><Pill x={36} y={172} n={1} /><Pill x={138} y={172} n={2} />
-        <Frame x={208} y={30} w={66} h={88} /><Grid x={208} y={30} w={66} h={88} /><Model x={221} y={70} w={40} h={19} />
-        <Frame x={282} y={30} w={66} h={88} /><Grid x={282} y={30} w={66} h={88} /><Model x={295} y={47} w={40} h={42} />
-        <Label x={241} y={126}>{text.before}</Label><Label x={315} y={126}>{text.after}</Label><BaseLine x1={204} x2={352} y={89} />
+        <Frame x={208} y={30} w={66} h={88} /><Grid x={208} y={30} w={66} h={88} /><Model x={221} y={62} w={40} h={19} />
+        <Frame x={282} y={30} w={66} h={88} /><Grid x={282} y={30} w={66} h={88} /><Model x={295} y={39} w={40} h={42} />
+        <Label x={241} y={126}>{text.before}</Label><Label x={315} y={126}>{text.after}</Label><BaseLine x1={204} x2={352} y={81} />
       </>
     ),
     'detail-reveal': (
@@ -134,8 +134,8 @@ export function ShootDiagram({ slug, labelledBy, text }: { slug: ShootSlug; labe
         <rect x={12} y={176} width={86} height={20} rx={4} fill={C.s3} /><rect x={98} y={176} width={8} height={20} fill={C.brand} /><rect x={106} y={176} width={58} height={20} rx={4} fill={C.s3} />
         <Label x={55} y={186}>{text.lead}</Label><Label x={135} y={186}>{text.tail}</Label>
         <Frame x={236} y={8} w={92} h={164} /><Safe x={236} y={8} w={92} h={164} />
-        <Model x={254} y={70} w={56} h={56} /><circle cx={282} cy={74} r={11} fill="none" stroke={C.brand} strokeWidth={1.5} strokeDasharray="3 2" /><HandIcon x={272} y={136} />
-        <Pill x={316} y={60} n={3} /><Pill x={250} y={156} n={2} />
+        <Model x={254} y={48} w={56} h={50} /><circle cx={282} cy={52} r={11} fill="none" stroke={C.brand} strokeWidth={1.5} strokeDasharray="3 2" /><HandIcon x={272} y={102} />
+        <Pill x={316} y={50} n={3} /><Pill x={250} y={156} n={2} />
       </>
     ),
     'technique-tutorial': (
@@ -147,15 +147,15 @@ export function ShootDiagram({ slug, labelledBy, text }: { slug: ShootSlug; labe
         <Pill x={20} y={36} n={1} d={16} /><Pill x={104} y={36} n={2} d={16} />
         <Arrow x1={176} y1={92} x2={212} y2={92} />
         <Frame x={232} y={8} w={92} h={164} /><Safe x={232} y={8} w={92} h={164} />
-        <rect x={240} y={35} width={76} height={40} rx={2} fill={C.fg2} fillOpacity={0.2} /><Label x={244} y={47} anchor="start" fill={C.fg}>Aa</Label><rect x={250} y={68} width={36} height={3} fill={C.fg2} />
-        <Model x={252} y={88} w={52} h={62} /><Pill x={316} y={41} n={3} />
+        <rect x={240} y={35} width={76} height={26} rx={2} fill={C.fg2} fillOpacity={0.2} /><Label x={244} y={46} anchor="start" fill={C.fg}>Aa</Label><rect x={284} y={44} width={26} height={3} fill={C.fg2} />
+        <Dash x={236} y={64} w={84} h={104} /><Model x={254} y={72} w={36} h={38} /><Pill x={304} y={78} n={3} />
       </>
     ),
     'photo-carousel': (
       <>
         <Frame x={16} y={20} w={104} h={130} />
         <rect x={22} y={26} width={92} height={24} rx={2} fill={C.fg2} fillOpacity={0.2} /><Label x={28} y={38} anchor="start" fill={C.fg}>Aa</Label>
-        <Model x={40} y={66} w={56} h={66} />
+        <Dash x={18} y={65} w={100} h={83} /><Model x={44} y={80} w={48} h={54} />
         <rect x={19} y={23} width={98} height={124} fill="none" stroke={C.fg} strokeOpacity={0.5} strokeWidth={1} strokeDasharray="3 3" />
         <Label x={68} y={158}>{text.cover}</Label><Pill x={16} y={20} n={1} d={16} />
         <Arrow x1={130} y1={85} x2={160} y2={85} />

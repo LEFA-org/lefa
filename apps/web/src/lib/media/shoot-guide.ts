@@ -1,7 +1,7 @@
 // "How to shoot" 안내의 내용 (실물 창작자 D19): 사진 템플릿 여섯 개마다 체크리스트 · 그림 · 표(Timelapse) 또는 샷 목록. 앱에 들어가는 정적 파일이다 — DB · 서버 저장 · 카메라 권한이 없다.
 // 영어 문장이 번역 키다 (i18n/{ko,ja}/media-physical-howto.ts). 숫자는 문장의 {자리표시}로 비워 두고 값은 media-physical-howto-config (TBD)에서 채운다.
 // 샷 목록의 한 줄은 "제목 — 설명" 한 키다 (번역도 같은 " — "로 나눈다 — splitShot)
-import { HOWTO_CONFIG as H, photosForVideo, type Range } from '@api/lib/media-physical-howto-config';
+import { HOWTO_CONFIG as H, keptHeightInSlotPct, keptWidthPct, photosForVideo, safeZonePct, slotCoveredPct, type Range } from '@api/lib/media-physical-howto-config';
 import { PHOTO_TEMPLATE_SLUGS, type PhotoTemplateSlug } from '@api/lib/media-scene/photo-templates';
 
 export type ShootSlug = PhotoTemplateSlug;
@@ -24,6 +24,12 @@ export type ShootGuideEntry = {
 
 const L = (key: string, vars?: Vars): Line => (vars ? { key, vars } : { key });
 const R = ([from, to]: Range): Vars => ({ from, to });
+/** 9:16 영상에 사진을 채웠을 때 사진 폭이 남는 %: 세로 사진 · 가로 4:3 · 가로 16:9 (앱의 coverRect로 잰다) */
+const landscapeKept = (): Vars => ({ a: keptWidthPct(H.shapes.landscape[0]!), b: keptWidthPct(H.shapes.landscape[1]!) });
+const widthKept = (): Vars => ({ p: keptWidthPct(H.shapes.portrait), ...landscapeKept() });
+/** Technique Tutorial 안내가 말하는 두 비율: 사진 칸이 세로 사진을 가장 많이 자르는 곳 · 아래가 앱 단추에 들어가는 곳 */
+const TUT = { crop: '4:5', reels: '9:16' } as const;
+const bottomPct = (): Vars => ({ bottom: safeZonePct().bottom });
 
 export const SHOOT_COMMON = {
   title: L('How to shoot'), checklist: L('Shoot this'), hint: L('These are tips, not rules. Any photo works.'),
@@ -40,7 +46,8 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
     tips: [
       L('Put your phone on a stand and leave it there between photos.'),
       L('Mark the spot with tape: under the stand’s feet and under the model’s base.'),
-      L('Frame the finished model from the very first photo. Leave room above and around it.'),
+      L('Frame the finished model from the very first photo. Keep it in the upper middle and leave the bottom {bottom}% empty. In 9:16 videos, buttons and captions cover that part.', bottomPct()),
+      L('Hold the phone upright. In a 9:16 video, a vertical photo keeps about {p}% of its width, but a landscape photo keeps only about {a}% (4:3) or {b}% (16:9).', widthKept()),
       L('Use soft, steady light and a plain background. Turn the flash off.'),
       L('Tap and hold on the model to lock focus and exposure.'),
       L('Take a photo each time you finish a part, or every {from}–{to} minutes.', R(H.timelapse.everyMin)),
@@ -61,10 +68,11 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
     tips: [
       L('Take Before and After from exactly the same spot. Use tape marks and the grid.'),
       L('Same light, same background, same distance. Only the model should change.'),
-      L('Show the whole model in both photos, with the same empty space around it.'),
+      L('Show the whole model in both photos, at the same size and in the same place. LEFA doesn’t line them up for you.'),
       L('Take the Before photo at the start. You can’t shoot it later.'),
-      L('Keep the model in the middle third of the frame.'),
-      L('Turn on your camera grid and line up the base with one grid line.'),
+      L('Keep the model in the upper middle of the frame and leave the bottom {bottom}% empty. 9:16 videos cover that part with buttons.', bottomPct()),
+      L('Turn on your camera grid and put the base at the same place on the grid in both photos.'),
+      L('Hold the phone upright. In a 9:16 video, a landscape photo keeps only about {a}% (4:3) or {b}% (16:9) of its width, and a vertical one about {p}%.', widthKept()),
     ],
     extra: {
       kind: 'shots', title: SHOTS,
@@ -85,6 +93,7 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
       L('Zoom in to 100% and check the small parts: no blur, no glare.'),
       L('Pick {from}–{to} details: your hardest technique, a texture, a hidden feature.', R(H.detail.points)),
       L('Keep the model away from the edges, so every detail can be centered.'),
+      L('Hold the phone upright. A landscape photo fills only about {a}% (4:3) or {b}% (16:9) of the width of a 9:16 video, and the rest is empty background.', landscapeKept()),
     ],
     extra: {
       kind: 'shots', title: SHOTS,
@@ -102,7 +111,7 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
     tips: [
       L('Film the last brick going on. Hold the phone upright and keep it still.'),
       L('Start the clip {from}–{to} seconds before the last piece. Keep going for {after} seconds after.', { ...R(H.finalBrick.beforeS), after: H.finalBrick.afterS }),
-      L('Put the spot for the last piece near the middle of the screen, not at the bottom.'),
+      L('Put the spot for the last piece in the upper middle of the screen, not at the bottom.'),
       L('A clip of {from}–{to} seconds works well. LEFA can speed it up, for example {slow}–{fast}×.', { ...R(H.finalBrick.clipS), slow: H.finalBrick.speedX[0], fast: H.finalBrick.speedX[1] }),
       L('Take {from}–{to} photos of the last steps from the same angle as your earlier photos.', R(H.finalBrick.lastPhotos)),
       L('End with one clean photo: three-quarter view, plain background, model centered.'),
@@ -124,7 +133,8 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
     tips: [
       L('Start with a parts photo: lay all the pieces in a row on a plain background.'),
       L('Take one photo per step, from the same angle, with the same light and background.'),
-      L('Fill the frame: the model should take up about {pct}% of the photo.', { pct: H.tutorial.modelPct }),
+      L('Leave space above and below the model. At {aspect}, the photo area shows only about {pct}% of a vertical photo’s height.', { aspect: TUT.crop, pct: keptHeightInSlotPct(H.shapes.portrait, TUT.crop) }),
+      L('In {aspect}, the bottom {covered}% of the photo area is under the app’s buttons. Keep the model in the upper middle of the photo.', { aspect: TUT.reels, covered: slotCoveredPct(TUT.reels) }),
       L('Show the result of the step, not your hand. A hand hides the part you teach.'),
       L('Make new parts easy to spot: place them last, or use a contrasting color.'),
       L('Keep the model in the same place in every photo, unless a step needs a turn.'),
@@ -142,11 +152,12 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
   },
   'photo-carousel': {
     slug: 'photo-carousel',
-    caption: L('Same distance for every slide. The cover leaves room for the title.'),
+    caption: L('Same distance for every slide. The title goes above the photo.'),
     tips: [
-      L('Shoot the cover first: three-quarter view, model centered, space above.'),
+      L('Shoot the cover first: three-quarter view, model centered, with space above and below. The title goes above the photo.'),
       L('Take every slide from the same distance on the same background, so swiping feels smooth.'),
       L('Use {a} or {b} and keep the model in the middle. Instagram’s grid crops the edges.', { a: H.carousel.aspects[0], b: H.carousel.aspects[1] }),
+      L('The photo area shows only about {a}% ({ra}) or {b}% ({rb}) of a vertical photo’s height. Keep the model smaller, with space above and below.', { ra: H.carousel.aspects[0], rb: H.carousel.aspects[1], a: keptHeightInSlotPct(H.shapes.portrait, H.carousel.aspects[0]), b: keptHeightInSlotPct(H.shapes.portrait, H.carousel.aspects[1]) }),
       L('Slide 2 is the whole model from another side. Then add {from}–{to} close-ups.', R(H.carousel.closeUps)),
       L('Add one photo for scale: a minifigure, your hand or a coin next to the model.'),
       L('Keep faces and hands off the cover.'),
@@ -155,7 +166,7 @@ export const SHOOT_GUIDE: Record<ShootSlug, ShootGuideEntry> = {
     extra: {
       kind: 'shots', title: SHOTS,
       rows: [
-        L('Cover — A hero photo with space above for the title.'),
+        L('Cover — A hero photo with space above and below the model. The title goes above the photo.'),
         L('Other side — The back or the opposite side.'),
         L('Close-ups — {from}–{to} photos of details.', R(H.carousel.closeUps)),
         L('Scale — A minifigure, a hand or a coin next to it.'),
