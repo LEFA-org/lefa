@@ -1,12 +1,12 @@
 // 피드백 작성 창 (어느 화면에서나). 화면 위에 띄우는 대화상자라 작업 중인 화면은 그대로 있다.
 // 쓰던 내용은 창을 닫거나 다른 화면으로 가도 남고, 보내기에 실패해도 지우지 않는다. 같은 내용은 clientKey로 한 번만 들어간다
 import { CheckCircle2, ExternalLink, Link2, MessageSquarePlus, Plus, RotateCw, Send, X } from 'lucide-react';
-import { createContext, useCallback, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { Alert, Button, Checkbox, Chip, Dialog, Field, IconButton, Input, NativeSelect, Textarea } from 'ultima-ds';
 import { sendUserFeedback } from '@/actions/user-feedback';
 import Link from '@/components/Link';
-import { diagnostics, noteError } from '@/lib/feedback-log';
+import { clearLog, diagnostics, noteError } from '@/lib/feedback-log';
 import { useT } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
 import { categoryForPath, cleanLink, FEEDBACK_CATEGORIES, FEEDBACK_LIMITS as L, FEEDBACK_TYPES, type FeedbackCategory, type FeedbackType } from '@api/lib/user-feedback-config';
@@ -31,10 +31,18 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<{ error: string; field?: string; offline?: boolean } | null>(null);
   const [sentId, setSentId] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+  // 고친 내용은 새 것이다 — 키를 새로 준다. 그대로 다시 보내면 같은 키라 한 번만 들어간다
+  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p, clientKey: crypto.randomUUID() }));
+  // 같은 탭에서 다른 계정으로 바뀌면 앞 사람이 쓰던 것과 오류 기록을 버린다 (로그인이 잠깐 풀린 것만으로는 지우지 않는다)
+  const { viewer } = useRoot(); const owner = useRef(viewer?.id);
+  useEffect(() => {
+    if (!viewer?.id || viewer.id === owner.current) return;
+    if (owner.current) { setDraft(empty()); setSentId(null); setError(null); setOpen(false); clearLog(); }
+    owner.current = viewer.id;
+  }, [viewer?.id]);
   const show = useCallback<OpenFeedback>((preset) => {
     setSentId(null); setError(null);
-    setDraft((d) => ({ ...d, type: preset?.type ?? d.type, clientKey: d.clientKey || crypto.randomUUID() }));
+    setDraft((d) => ({ ...d, type: preset?.type ?? d.type, clientKey: (!preset?.type || preset.type === d.type) && d.clientKey ? d.clientKey : crypto.randomUUID() }));
     setOpen(true);
   }, []);
 
@@ -66,7 +74,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }} dismissible={false} className="lf-fbk-dialog" title={sentId ? t('Thanks for your feedback') : t('Send feedback')} closeLabel={t('Close')}
         description={sentId ? undefined : t('Help us make LEFA better.')}
         footer={sentId
-          ? <><Button variant="ghost" onClick={() => { setSentId(null); set({ clientKey: crypto.randomUUID() }); }}>{t('Send another')}</Button><Button variant="primary" onClick={close}>{t('Back to what I was doing')}</Button></>
+          ? <><Button variant="ghost" onClick={() => { setSentId(null); set({}); }}>{t('Send another')}</Button><Button variant="primary" onClick={close}>{t('Back to what I was doing')}</Button></>
           : <><Button variant="ghost" onClick={close} disabled={pending}>{t('Close')}</Button><Button variant="primary" leadingIcon={pending ? undefined : <Send size={14} />} loading={pending} disabled={!ready} onClick={send} data-testid="feedback-submit">{pending ? t('Sending…') : t('Submit feedback')}</Button></>}>
         {/* 편집기의 단축키(Delete · Space …)가 이 창의 입력을 가로채지 않게. Esc는 창을 닫는 데 쓴다 */}
         <div className="lf-stack lf-fbk" onKeyDown={(e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); }}>

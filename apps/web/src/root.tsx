@@ -32,6 +32,7 @@ import type { load as loadRoot } from '@api/loaders/root';
 import { parseTheme, THEME_COOKIE, THEME_SCRIPT } from '@api/lib/theme';
 import { LANG_COOKIE, pickLocale } from '@/lib/i18n';
 import { useTruncationTitles } from '@/lib/truncation-title';
+import { ErrorPage } from '@/components/ErrorPage';
 
 export async function loader({ request }: LoaderFunctionArgs): Promise<RootData> {
   const cookie = request.headers.get('cookie') ?? '';
@@ -82,4 +83,7 @@ export default function App() {
   return <FeedbackProvider><NavBridge /><Outlet /></FeedbackProvider>;
 }
 
-export { ErrorPage as ErrorBoundary } from '@/components/ErrorPage';
+/** 오류 화면은 App을 대신하므로 피드백 창을 따로 건다 */
+export function ErrorBoundary() {
+  return <FeedbackProvider><ErrorPage /></FeedbackProvider>;
+}

@@ -16,4 +16,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('unhandledrejection', (e) => noteError(`unhandled: ${String((e.reason as Error)?.message ?? e.reason)}`, (e.reason as Error)?.name));
 }
 
+/** 다른 계정으로 바뀌면 앞 사람의 기록을 버린다 */
+export function clearLog() { lines.length = 0; lastCode = ''; }
+
 export const diagnostics = () => ({ userAgent: navigator.userAgent, viewport: `${window.innerWidth}x${window.innerHeight}`, language: navigator.language, errorCode: lastCode || undefined, logs: [...lines] });

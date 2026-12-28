@@ -52,9 +52,10 @@ async function checkFiles(form: FormData): Promise<{ files: Checked[] } | Fail> 
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-async function storeFiles(tx: Tx, files: Checked[], feedbackId: string, uploaderId: string, commentId: string | null, stored: string[]) {
+/** 파일은 올린 사람이 아니라 피드백 주인의 폴더에 둔다 — 주인의 계정을 지우면 운영자가 붙인 것까지 함께 지워진다 */
+async function storeFiles(tx: Tx, files: Checked[], feedbackId: string, ownerId: string, uploaderId: string, commentId: string | null, stored: string[]) {
   for (const f of files) {
-    const key = `feedback/${uploaderId}/${randomUUID()}.${f.ext}`;
+    const key = `feedback/${ownerId}/${randomUUID()}.${f.ext}`;
     await put(key, f.bytes);
     stored.push(key);
     await tx.insert(feedbackAttachments).values({ feedbackId, commentId, uploaderId, filePath: key, fileName: f.name, mimeType: f.mime, fileSize: f.bytes.length });
@@ -118,10 +119,12 @@ export async function createFeedback(userId: string, form: FormData): Promise<Cr
   const checked = await checkFiles(form);
   if ('error' in checked) return checked;
   const page = safePage(str(form, 'page'));
-  const context: FeedbackContext = { page, version: str(form, 'version').slice(0, 40) || undefined };
+  const share = str(form, 'shareProject') === 'true';
+  // 프로젝트 정보에 동의하지 않았으면 화면 주소에 든 id도 남기지 않는다
+  const context: FeedbackContext = { page: share ? page : page.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '[id]'), version: str(form, 'version').slice(0, 40) || undefined };
   const diag = str(form, 'diagnostics');
   if (diag) context.diagnostics = diagnosticsFrom(diag);
-  if (str(form, 'shareProject') === 'true') context.project = await projectFrom(userId, page);
+  if (share) context.project = await projectFrom(userId, page);
 
   return withFiles((stored) => db.transaction(async (tx): Promise<CreateResult> => {
     // 한도와 중복은 잠그고 본다 (동시에 여러 번 눌러도)
@@ -134,7 +137,7 @@ export async function createFeedback(userId: string, form: FormData): Promise<Cr
     if ((n?.n ?? 0) >= L.perDay) return { error: 'You’ve sent a lot of feedback today. You can send more tomorrow.', code: 'daily_limit' };
     const [f] = await tx.insert(feedbacks).values({ userId, type, category: category ?? categoryForPath(page), title, description, context: context as Record<string, unknown>, clientKey }).returning({ id: feedbacks.id });
     if (links.length) await tx.insert(feedbackReferences).values(links.map((url) => ({ feedbackId: f!.id, url: url! })));
-    await storeFiles(tx, checked.files, f!.id, userId, null, stored);
+    await storeFiles(tx, checked.files, f!.id, userId, userId, null, stored);
     return { ok: true, id: f!.id };
   }));
 }
@@ -160,7 +163,7 @@ export async function addComment(actor: { id: string; staff: boolean }, id: stri
     const [n] = await tx.execute(sql`select count(*)::int as n from feedback_attachments where feedback_id = ${id}`) as unknown as { n: number }[];
     if ((n?.n ?? 0) + checked.files.length > L.filesPerFeedback) return { error: 'This feedback already has too many files.', field: 'files' };
     const [c] = await tx.insert(feedbackComments).values({ feedbackId: id, authorId: actor.id, content, kind, staff: actor.staff, isInternal: internal }).returning({ id: feedbackComments.id });
-    await storeFiles(tx, checked.files, id, actor.id, c!.id, stored);
+    await storeFiles(tx, checked.files, id, f.userId, actor.id, c!.id, stored);
     if (!internal) {
       await tx.update(feedbacks).set({ updatedAt: new Date(), lastActor: actor.staff ? 'staff' : 'user' }).where(eq(feedbacks.id, id));
       if (actor.staff && f.userId !== actor.id) await tx.insert(notifications).values({ userId: f.userId, kind: 'feedback', actorId: null, data: { feedbackId: id, excerpt: (content || f.title).slice(0, 140) } });

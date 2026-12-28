@@ -82,12 +82,13 @@ export function safePage(path: string): string {
 /** 오류 기록에서 메일 · 토큰 · 비밀번호 · 주소의 검색어를 지운다. 브라우저가 지우고 서버가 한 번 더 지운다 */
 export function redactLog(line: string): string {
   return line
+    .slice(0, FEEDBACK_LIMITS.logLineMax * 4) // 긴 줄에 정규식이 오래 걸리지 않게 먼저 자른다
     .replace(/\b(data|blob):[^\s"')]+/g, '$1:[removed]')
-    .replace(/(https?:\/\/[^\s"'?#)]+|(?<=\s|^)\/[\w\-./]+)[?#][^\s"')]*/g, '$1')
+    .replace(/(https?:\/\/[^\s"'?#)]+|(?<=^|[\s"'(=])\/[\w\-./]+)[?#][^\s"')]*/g, '$1')
     .replace(/\/(reset|verify-email|i)\/[^\s"'/)]+/g, '/$1/[removed]')
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
     .replace(/\b(bearer|basic)\s+[\w.~+/=-]+/gi, '$1 [removed]')
-    .replace(/\b(password|passwd|token|secret|authorization|cookie|session|api[_-]?key|lefa_session)(["']?\s*[:=]\s*["']?)[^\s"',;&}]+/gi, '$1$2[removed]')
+    .replace(/([\w-]*(?:password|passwd|token|secret|authorization|cookie|session|api[_-]?key)[\w-]*)(["']?\s*[:=]\s*["']?)[^\s"',;&}]+/gi, '$1$2[removed]')
     .replace(/\b(?:\d[ -]?){13,19}\b/g, '[number]')
     .replace(/\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{32,}\b/g, '[removed]')
     .slice(0, FEEDBACK_LIMITS.logLineMax);

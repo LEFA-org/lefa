@@ -14,6 +14,7 @@ describe('feedback rules', () => {
       .toEqual(['media_lab', 'import', 'studio', 'viewer', 'parts', 'explore', 'account', 'other']);
   });
   it('removes tokens, mail addresses, query strings and passwords from logs and screens', () => {
+    for (const [raw, secret] of [['access_token=abc123def', 'abc123def'], ['{"refreshToken":"abc123","client_secret":"hunter2"}', 'hunter2'], ['GET "/api/load/x?q=john%40example.com&code=Zx81"', 'Zx81']] as const) expect(redactLog(raw)).not.toContain(secret);
     const line = redactLog('GET https://lefa.pics/api/x?token=abc123 a@b.com Bearer eyJhbGciOi.eyJzdWIi.sig password="hunter2" /reset/AbCdEf123 blob:https://x/1');
     for (const secret of ['abc123', 'a@b.com', 'eyJzdWIi', 'hunter2', 'AbCdEf123']) expect(line).not.toContain(secret);
     expect(safePage('/reset/SECRET?x=1')).toBe('/reset/[removed]');
@@ -78,7 +79,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
     const page = `/studio/projects/${work!.id}`;
     const bare = await form('sendUserFeedback', base({ page }), who.ana);
     const [a] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, bare.id));
-    expect(a!.context).toEqual({ page, version: 'abc1234' });
+    expect(a!.context).toEqual({ page: '/studio/projects/[id]', version: 'abc1234' });
     const clientKey = crypto.randomUUID();
     const diagnostics = JSON.stringify({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/140.0.0.0', errorCode: 'rpc:x', logs: ['boom token=sekret123'] });
     const fields = base({ page, clientKey, diagnostics, shareProject: 'true' });
@@ -141,9 +142,14 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
     const [a] = await db.select().from(t.feedbackAttachments).where(o.eq(t.feedbackAttachments.feedbackId, sent.id));
     const storage = await import('../src/lib/storage');
     expect(await storage.exists(a!.filePath)).not.toBeNull();
+    // 운영자가 붙인 파일도 주인의 폴더에 있어 함께 지워진다
+    expect(await form('replyToFeedback', [['content', 'see this'], ['as', 'staff'], ['file', shot()]], who.staff, sent.id)).toEqual({ ok: true });
+    const theirs = (await db.select().from(t.feedbackAttachments).where(o.eq(t.feedbackAttachments.feedbackId, sent.id))).find((x) => x.uploaderId === who.staff.id);
+    expect(theirs!.filePath.startsWith(`feedback/${who.ben.id}/`)).toBe(true);
     const { deleteAccount } = await import('../src/lib/account-delete');
     expect(await deleteAccount(who.ben.id)).toMatchObject({ ok: true });
     expect(await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.userId, who.ben.id))).toEqual([]);
     expect(await storage.exists(a!.filePath)).toBeNull();
+    expect(await storage.exists(theirs!.filePath)).toBeNull();
   });
 });
