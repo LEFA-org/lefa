@@ -28,7 +28,6 @@ const OK = [
 /** 위에 걸리지 않지만 숨은 작품을 세어도 되는 곳 (파일 · 쿼리의 한 조각 · 이유) */
 const ALLOWED: [string, string, string][] = [
   ['apps/api/src/lib/revision-upload.ts', "rv.status in ('uploaded', 'converting')", 'the shared conversion limit counts Media Lab uploads on purpose'],
-  ['apps/api/src/lib/conversions.ts', "r.status in ('uploaded', 'converting')", 'the shared conversion limit counts Media Lab uploads on purpose'],
   ['apps/api/src/lib/media-projects.ts', 'pr.origin = ${MEDIA_LAB_ORIGIN}', 'counts only Media Lab uploads (the converting cap)'],
   ['apps/api/src/lib/media-projects.ts', 'origin = ${MEDIA_LAB_ORIGIN} and id in', 'deletes only hidden works'],
   ['apps/api/src/lib/media-sample-copy.ts', 'origin = ${MEDIA_LAB_ORIGIN} and ${SAMPLE_COPY_TAG', 'finds this person’s own hidden copy of one sample (to shoot it in Photo Mode)'],
