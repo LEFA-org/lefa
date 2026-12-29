@@ -262,3 +262,4 @@ Object.assign(ko, creatorLabels);
 import { creatorSeries } from './ko/creator-series';
 Object.assign(ko, creatorSeries);
 import { creatorStory } from './ko/creator-story'; Object.assign(ko, creatorStory); // 스토리 쇼케이스
+import { creatorPortfolio } from './ko/creator-portfolio'; Object.assign(ko, creatorPortfolio); // 작가 전시관

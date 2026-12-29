@@ -46,6 +46,7 @@ import * as uploads from './routes/uploads';
 import * as opsBricklink from './routes/ops-bricklink';
 import * as mediaOutput from './routes/media-output';
 import * as feedbackFile from './routes/feedback-file';
+import { creatorSpaceOn } from './lib/creator-space';
 
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
@@ -63,6 +64,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-viewpoints': () => (mediaV2On() ? import('./actions/media-viewpoints') : Promise.resolve({})), // Media Lab v3.1 관람 포인트 (꺼져 있으면 없다)
   stories: () => (creatorSpaceOn() ? import('./actions/stories') : Promise.resolve({})), // 스토리 쇼케이스 (CREATOR_SPACE_ENABLED, 꺼져 있으면 없다)
   moderation: () => import('./actions/moderation'),
+  portfolio: () => (creatorSpaceOn() ? import('./actions/portfolio') : Promise.resolve({})), // 전시관 (CREATOR_SPACE_ENABLED가 꺼져 있으면 액션도 없다)
   auth: () => import('./actions/auth'),
   series: () => (creatorSpaceOn() ? import('./actions/series') : Promise.resolve({})), // 창작자 공간이 꺼져 있으면 액션도 없다
   exhibitions: () => (creatorSpaceOn() ? import('./actions/exhibitions') : Promise.resolve({})),

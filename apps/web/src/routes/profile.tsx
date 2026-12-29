@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Ban, ClipboardList, Flag, LayoutDashboard, Link as LinkIcon, LogOut, MapPin, MoreHorizontal, Package, Pencil, Pin, Settings } from 'lucide-react';
+import { Ban, ClipboardList, Flag, LayoutDashboard, Link as LinkIcon, LogOut, MapPin, MoreHorizontal, Package, Pencil, Pin, QrCode, Settings, Share2 } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { CreatorAvatar } from '@/components/CreatorChip';
+import { Gallery } from '@/components/Gallery';
+import Link from '@/components/Link';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
 import { LinkButton } from '@/components/LinkButton';
 import { PostCard } from '@/components/PostCard';
@@ -41,8 +43,9 @@ export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: P
 };
 
 export default function ProfilePage() {
-  const { p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked, draftCount } = useLoaderData<typeof loader>();
+  const { gallery, p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked, draftCount } = useLoaderData<typeof loader>();
   const base = profileHref(p); const t = useT();
+  if (gallery) return <GalleryProfile />;
   return (
     <>
       <div className="lf-profile-banner" data-empty={!banner || undefined}>{banner && <img src={banner.url} alt="" />}</div>
@@ -100,6 +103,36 @@ export default function ProfilePage() {
   );
 }
 
+/** 전시관을 게시한 작가의 프로필 (CREATOR_SPACE_ENABLED). 게시하지 않았거나 꺼져 있으면 위의 예전 화면 */
+function GalleryProfile() {
+  const { gallery, p, tab, posts, viewerId, collections, draftCount } = useLoaderData<typeof loader>();
+  const t = useT(); const { toast } = useToast(); const base = profileHref(p); const view = gallery!;
+  const q = view.preview ? '?preview=draft&' : '?';
+  const actions = <>
+    {p.isMe
+      ? <span className="lf-gal-head__main"><LinkButton href={STUDIO_PORTFOLIO_PATH} icon={<Pencil size={16} />}>{t('Edit gallery')}</LinkButton></span>
+      : <span className="lf-gal-head__main"><FollowButton userId={p.id} following={p.following} size="md" primary /></span>}
+    {/* 휴대폰에서는 그림만 (이름은 읽기 프로그램에 남는다) */}
+    <span className="lf-gal-compact"><Button variant="secondary" leadingIcon={<Share2 size={16} />} onClick={() => shareLink(base, toast, t('Link copied'), { kind: 'profile', id: p.id })}>{t('Share')}</Button></span>
+    {p.isMe && <span className="lf-gal-compact"><LinkButton href={`${STUDIO_PORTFOLIO_PATH}/labels?kind=profile`} icon={<QrCode size={16} />}>{t('Gallery QR')}</LinkButton></span>}
+    <ProfileMenu path={base} userId={p.id} name={p.displayName} handle={p.handle} isMe={p.isMe} share={false} />
+  </>;
+  return (
+    <main>
+      {view.preview && <div className="lf-gal-note" role="status">{t('Preview of your unpublished changes. Visitors don’t see this yet.')} <Link href={STUDIO_PORTFOLIO_PATH} className="lf-link">{t('Back to editing')}</Link></div>}
+      <Gallery p={p} view={view} actions={actions} tab={tab === 'posts' ? 'posts' : 'home'} postsHref={`${base}${q}tab=posts`}
+        posts={posts && (posts.length ? <div className="lf-feed-col">{posts.map((x) => <PostCard key={x.id} p={x} viewerId={viewerId} />)}</div> : <EmptyState title={t('No posts yet')} />)}
+        ownerEmpty={p.isMe ? <EmptyState title={t('Share your first build')} description={t('Works collect photos, a 3D model and build steps in one place.')} actions={<LinkButton href="/studio/projects/new" variant="primary">{t('New work')}</LinkButton>} /> : undefined}>
+        {collections.length > 0 || p.isMe ? <>
+          <CollectionsStrip list={collections} mine={viewerId === p.id} />
+          {p.isMe && draftCount != null && draftCount > 0 && <p className="lf-caption lf-profile-drafts">{t('{n} not public — only you can see them here', { n: draftCount })}</p>}
+          {p.isMe && p.projects < 3 && <ProfileImportCta />}
+        </> : null}
+      </Gallery>
+    </main>
+  );
+}
+
 /** 내가 차단한 사람의 프로필 (02-06): 작품 · 글은 숨기고 여기서 바로 풀 수 있다 */
 function BlockedNotice({ userId, name }: { userId: string; name: string }) {
   const router = useRouter(); const { toast } = useToast(); const [busy, setBusy] = useState(false); const t = useT();
@@ -117,12 +150,12 @@ function BlockedNotice({ userId, name }: { userId: string; name: string }) {
 }
 
 /** 공유 · ⋯ 메뉴 (링크 복사 · 신고). 내 프로필이면 계정 메뉴도 — 휴대폰에는 머리의 계정 메뉴가 없어서 여기가 Studio · 주문 · 설정 · 로그아웃으로 가는 길이다 */
-function ProfileMenu({ path, userId, name, handle, isMe }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean }) {
+function ProfileMenu({ path, userId, name, handle, isMe, share: withShare = true }: { path: string; userId: string; name: string; handle: string | null; isMe: boolean; share?: boolean }) {
   const { toast } = useToast(); const router = useRouter(); const [reporting, setReporting] = useState(false); const { viewer, commerce } = useRoot(); const t = useT();
   const copy = async () => { sendEvent({ kind: 'share_clicked', target: { kind: 'profile', id: userId }, detail: 'copy-link' }); await navigator.clipboard.writeText(new URL(path, location.origin).toString()); toast({ title: t('Link copied'), tone: 'success' }); };
   return (
     <>
-      <IconButton variant="ghost" size="md" aria-label={t('Share profile')} icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast, t('Link copied'), { kind: 'profile', id: userId })} />
+      {withShare && <IconButton variant="ghost" size="md" aria-label={t('Share profile')} icon={<LinkIcon size={16} />} onClick={() => shareLink(path, toast, t('Link copied'), { kind: 'profile', id: userId })} />}
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" size="md" aria-label={t('More')} icon={<MoreHorizontal size={16} />} />}>
         <MenuItem icon={<LinkIcon size={16} />} onClick={copy}>{t('Copy profile link')}</MenuItem>
         {isMe ? <>

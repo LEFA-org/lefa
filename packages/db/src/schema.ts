@@ -1785,7 +1785,8 @@ export const shortLinks = pgTable('short_links', {
 ]);
 
 // ── 창작자 공간 (0076, CREATOR_SPACE_ENABLED): 포트폴리오 · 시리즈 · 전시. 한도는 apps/api/src/lib/creator-space-config.ts
-export const PORTFOLIO_SECTION_IDS = ['intro', 'featured', 'series', 'exhibitions', 'works'] as const;
+/** start = 대표작과 관람 시작점(크게 보이는 한 점), featured = 대표작 모음 */
+export const PORTFOLIO_SECTION_IDS = ['start', 'intro', 'featured', 'series', 'exhibitions', 'works'] as const;
 export type PortfolioContent = {
   tagline: string;
   philosophy: string;
