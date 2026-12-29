@@ -1,0 +1,52 @@
+/* QR 라벨 · 작가 카드 (시안 1-QR-라벨): 데스크톱은 창 모양 두 칸(고르기 · 미리보기), 휴대폰은 한 줄로 · 내려받기는 아래 고정 */
+.lf-qrl { max-width: 960px; margin: 0 auto; padding: 24px 32px; border: 1px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-bg-surface-1); }
+.lf-qrl__head { display: flex; align-items: flex-start; gap: 12px; }
+.lf-qrl__head h1 { margin: 0; font-size: 24px; }
+.lf-qrl__head p { margin: 6px 0 0; }
+.lf-qrl__back, .lf-qrl__close { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
+.lf-qrl__back, .lf-qrl__narrow { display: none; }
+.lf-qrl__body { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); grid-template-areas: 'kind preview' 'controls preview'; grid-template-rows: auto 1fr; gap: 24px 24px; margin-top: 24px; }
+.lf-qrl__kind { grid-area: kind; display: grid; gap: 8px; }
+.lf-qrl__controls { grid-area: controls; display: grid; gap: 20px; align-content: start; }
+.lf-qrl__preview { grid-area: preview; margin: 0; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.lf-qrl__stage { display: grid; place-items: center; min-height: 360px; padding: 32px; border-radius: 16px; background: var(--color-bg-surface-2); }
+.lf-qrl__stage canvas { width: 100%; height: auto; border-radius: 4px; background: #fff; box-shadow: 0 1px 8px rgb(0 0 0 / .16); }
+.lf-qrl__legend { display: block; padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.lf-qrl__pick { display: flex; align-items: center; gap: 8px; }
+.lf-qrl__pick > img { width: 44px; height: 44px; flex: none; border-radius: 8px; object-fit: cover; }
+.lf-qrl__pick > :not(img) { flex: 1; min-width: 0; }
+.lf-qrl__checks { margin: 0; padding: 0; border: 0; display: grid; }
+.lf-qrl__checks label { min-height: 44px; display: flex; align-items: center; }
+.lf-qrl__status { display: flex; gap: 12px; padding: 16px; border-radius: 12px; background: var(--color-feedback-success-bg); }
+.lf-qrl__status svg { flex: none; color: var(--color-feedback-success); }
+.lf-qrl__status p { margin: 0; display: grid; gap: 4px; }
+.lf-qrl__status span { font-size: 13px; color: var(--color-text-secondary); }
+.lf-qrl__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border-subtle); }
+.lf-qrl__extra, .lf-qrl__files { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lf-qrl .ult-segmented { display: flex; width: 100%; }
+.lf-qrl .ult-segmented__item { flex: 1; justify-content: center; }
+.lf-qrl__extra a { min-height: 44px; text-decoration: none; }
+
+@media (max-width: 760px) {
+  .lf-studio:has(.lf-qrl) .lf-studio__bar { display: none; }
+  .lf-qrl { display: flex; flex-direction: column; min-height: calc(100dvh - 20px); margin-bottom: -80px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .lf-qrl__checks legend { display: none; }
+  .lf-qrl__wide, .lf-qrl__close { display: none; }
+  .lf-qrl__narrow { display: inline; }
+  .lf-qrl__back { display: inline-grid; }
+  .lf-qrl__head { align-items: center; }
+  .lf-qrl__head h1 { font-size: 18px; }
+  .lf-qrl__body { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'kind' 'preview' 'controls'; grid-template-rows: none; gap: 16px; margin-top: 12px; }
+  .lf-qrl__stage { min-height: 0; padding: 20px; }
+  .lf-qrl__foot { display: contents; }
+  .lf-qrl__extra { justify-content: center; margin: 16px 0; }
+  .lf-qrl__files { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; margin: auto -16px 0; padding: 12px 16px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+}
+
+.lf-qrl-print { display: none; }
+@media print {
+  body:has(> .lf-qrl-print) > :not(.lf-qrl-print) { display: none !important; }
+  body:has(> .lf-qrl-print) { margin: 0; background: #fff; }
+  .lf-qrl-print { display: block; }
+  .lf-qrl-print img { display: block; }
+}

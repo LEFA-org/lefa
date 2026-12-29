@@ -136,6 +136,7 @@ export const ROUTES = [
   R('/studio/feedback', 'creator', '/studio/feedback'),
   R('/studio/instruction-reports', 'creator', '/studio/instruction-reports'),
   R('/studio/portfolio', 'creator', '/studio/portfolio'),
+  R('/studio/portfolio/labels', 'creator', '/studio/portfolio/labels'),
   R('/studio/media', 'creator', '/studio/media'),
   R('/studio/media/new', 'creator', '/studio/media/new'),
   R('/studio/media/brands', 'creator', '/studio/media/brands'),
