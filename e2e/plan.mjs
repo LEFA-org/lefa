@@ -214,3 +214,5 @@ ORDER.push('281-media-photo-edit'); Object.assign(NEEDS, { '281-media-photo-edit
 ORDER.push('282-media-viewpoints'); Object.assign(NEEDS, { '282-media-viewpoints': [] });
 // Media Lab 저장 안전장치 (PRD v3.1 R06): 마지막 저장 시각 · 저장 실패 상태로 나갈 때 확인 · 작품 삭제 전 연결 작업 안내
 ORDER.push('283-media-save-safety'); Object.assign(NEEDS, { '283-media-save-safety': [] });
+// Media Lab v3.1 핵심 흐름: 사진 → 포인트 → 영상 → 웹 투어 게시 → 비로그인 열람 (자기 계정 · 작품을 만든다)
+ORDER.push('284-media-v31-flow'); NEEDS['284-media-v31-flow'] = [];

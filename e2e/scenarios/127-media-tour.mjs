@@ -54,7 +54,7 @@ export default {
     await step(p, 1, 11, 'Start from your model'); await ringOn(p, '.lf-mwiz__cards', 'the four source cards');
     let wc = await cardBox(p); let wh = await p.locator('.lf-spot__hole').boundingBox();
     expect(wc.y >= wh.y + wh.height - 1, 'the Source card is not below the source cards');
-    expect(await tour(p).getByRole('button', { name: 'Back' }).count() === 0, 'Back shows on the first step');
+    expect(await tour(p).getByRole('button', { name: 'Back', exact: true }).count() === 0, 'Back shows on the first step');
     await shot(p, 'wizard-1');
     await tour(p).getByRole('button', { name: 'Next' }).click();
     await step(p, 2, 11, 'Name it and pick a shape'); await ringOn(p, '.lf-mwiz__setup > :first-child', 'the name and aspect ratio form');
@@ -63,7 +63,7 @@ export default {
     expect(await tour(p).getByRole('button', { name: 'Got it' }).count() === 1 && await tour(p).getByRole('button', { name: 'Next' }).count() === 0, 'the last button of the New project part is not Got it');
     await shot(p, 'wizard-2');
     await axe(p, 'New project tour card');
-    await tour(p).getByRole('button', { name: 'Back' }).click(); await step(p, 1, 11, 'Start from your model'); // Back는 Source 화면으로 돌아간다
+    await tour(p).getByRole('button', { name: 'Back', exact: true }).click(); await step(p, 1, 11, 'Start from your model'); // Back는 Source 화면으로 돌아간다
     await tour(p).getByRole('button', { name: 'Next' }).click(); await step(p, 2, 11, 'Name it and pick a shape');
     await tour(p).getByRole('button', { name: 'Got it' }).click(); await tour(p).waitFor({ state: 'detached' });
     // 닫으면 시작 때의 화면(Source)으로 돌아온다 — 둘러보기가 옮겨 둔 Setup에 남겨 두지 않는다
@@ -108,7 +108,7 @@ export default {
     await step(p, 1, 9, 'Pick a template'); await ringOn(p, '.lf-ed5-col--left', 'the templates column');
     let c = await cardBox(p); let hole = await p.locator('.lf-spot__hole').boundingBox();
     expect(c.x >= hole.x + hole.width, 'the Templates card is not to the right of the column');
-    expect(await tour(p).getByRole('button', { name: 'Back' }).count() === 0, 'Back shows on the first step');
+    expect(await tour(p).getByRole('button', { name: 'Back', exact: true }).count() === 0, 'Back shows on the first step');
     await shot(p, 'desk-1');
     await tour(p).getByRole('button', { name: 'Next' }).click();
     await step(p, 2, 9, 'Your video, live'); await ringOn(p, '.lf-ed5-preview .lf-mq-preview__wrap', 'the preview');
@@ -135,7 +135,7 @@ export default {
     await p.keyboard.press('ArrowRight'); await step(p, 9, 9, 'Export');
     for (let i = 0; i < 6; i++) await p.keyboard.press('Tab');
     expect(await tour(p).evaluate((el) => el.contains(document.activeElement)), 'Tab moved the focus out of the tour card');
-    await tour(p).getByRole('button', { name: 'Back' }).click(); await step(p, 8, 9, 'Need more control?');
+    await tour(p).getByRole('button', { name: 'Back', exact: true }).click(); await step(p, 8, 9, 'Need more control?');
     await p.keyboard.press('Escape'); await tour(p).waitFor({ state: 'detached' });
     expect(await replay(p).evaluate((el) => el === document.activeElement), 'the focus did not return to the ? button');
     // 끝까지 가서 Done

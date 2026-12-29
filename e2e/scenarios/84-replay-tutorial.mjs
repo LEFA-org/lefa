@@ -74,7 +74,7 @@ export default {
       await at(p, 1); await noWelcome(p);
       await on(p, '.lf-studio__create', 'the Create button');
       await shot(p, 'step1'); await axe(p, 'step 1 (dark)');
-      expect(await card(p).getByRole('button', { name: 'Back' }).count() === 0, 'a Back button would fight the auto-advance');
+      expect(await card(p).getByRole('button', { name: 'Back', exact: true }).count() === 0, 'a Back button would fight the auto-advance');
       expect(await p.evaluate(() => getComputedStyle(document.querySelector('.lf-spot')).pointerEvents === 'none'), 'the tutorial blocks the page behind it');
 
       // 키보드: 포커스가 어디에도 없어도 Alt+T로 카드 제목에 닿고, 단계 제목 · 본문이 읽힘 영역에 있고, Esc로 그만둔다 (뒤 화면은 안 막는다)
