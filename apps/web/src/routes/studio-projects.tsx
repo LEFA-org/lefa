@@ -15,6 +15,7 @@ import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Alert, EmptyState, useToast } from '@/ui';
 import { useConfirm } from '@/components/Confirm';
 import { useDeleteWorkAsk } from '@/components/studio/delete-work';
+import { WorkList } from '@/components/studio/WorkList';
 import { useT, type T } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-projects';
 import '@/styles/rd-studio.css';
@@ -23,7 +24,8 @@ export const clientLoader = apiClientLoader<typeof load>('studio-projects');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Works');
 
-type P = Awaited<ReturnType<typeof load>>['list'][number];
+type Data = Extract<Awaited<ReturnType<typeof load>>, { space: false }>;
+type P = Data['list'][number];
 
 /** 모델 칸: 'v4 converting' · 'v1 · 3D ready' · 'No model' */
 function ModelCell({ p }: { p: P }) {
@@ -55,8 +57,13 @@ function modelText(t: T, p: P) {
 
 const recent = (t: T, iso: string) => { const d = (Date.now() - new Date(iso).getTime()) / 86400_000; return d < 1 ? agoText(t, iso) : d < 2 ? t('Yesterday') : shortDate(t, iso); };
 
+// 창작자 공간(CREATOR_SPACE_ENABLED)이 켜지면 S01 목록, 꺼져 있으면 지금까지의 화면
 export default function StudioProjects() {
-  const { list, counts, tab, sort, q } = useLoaderData<typeof clientLoader>();
+  const data = useLoaderData<typeof clientLoader>();
+  return data.space ? <WorkList data={data} /> : <Classic data={data} />;
+}
+
+function Classic({ data: { list, counts, tab, sort, q } }: { data: Data }) {
   const picking = useSearchParams().get('pick') === 'upload';
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const ask = useConfirm(); const deleteAsk = useDeleteWorkAsk();
   // 고른 프로젝트 (일괄 공개) — 목록이 바뀌어도(다른 탭 · 검색) 보이는 것만 센다

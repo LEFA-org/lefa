@@ -1,0 +1,58 @@
+/* 작업실 작품 목록 (S01) */
+.lf-wl__h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+.lf-wl__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lf-wl__card { display: flex; align-items: center; gap: 12px; height: 100%; padding: 12px; border-radius: 12px; background: var(--color-bg-surface-1); color: inherit; text-decoration: none; }
+.lf-wl__card:hover { background: var(--color-bg-surface-2); }
+.lf-wl__cardthumb { flex: none; width: 72px; height: 72px; border-radius: 8px; }
+.lf-wl__cardtext { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.lf-wl__go { display: grid; flex: none; place-items: center; width: 44px; height: 44px; }
+.lf-wl__tablewrap { border-radius: 12px; background: var(--color-bg-surface-1); overflow-x: auto; }
+.lf-wl__table { width: 100%; }
+.lf-wl__table tbody tr { cursor: pointer; }
+.lf-wl__link { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+.lf-wl__thumb { flex: none; width: 48px; height: 48px; border-radius: 8px; }
+.lf-wl__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 260px; }
+.lf-wl__name b { font-weight: 600; }
+.lf-wl__tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.lf-wl__model, .lf-wl__last { white-space: nowrap; }
+.lf-wl__check { width: 48px; }
+.lf-wl__actions { width: 1%; white-space: nowrap; }
+.lf-wl__actions > * { vertical-align: middle; }
+.lf-wl__act { display: inline-block; margin-right: 8px; }
+.lf-wl__narrow { display: none; }
+
+/* 표가 좁아지면: 모델 열을 접는다 */
+@media (max-width: 1180px) {
+  .lf-wl__table th:nth-last-child(3), .lf-wl__modelcell { display: none; }
+}
+
+@media (max-width: 860px) {
+  .lf-wl__cards { grid-template-columns: minmax(0, 1fr); }
+  .lf-wl__cards li:nth-child(n + 3), .lf-wl__cardwhen { display: none; }
+  .lf-wl .ult-tab-list { flex-wrap: wrap; gap: 8px; border: 0; }
+  .lf-wl .ult-tab { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-border-default); border-radius: 8px; }
+  .lf-wl .ult-tab[aria-selected="true"] { border: 2px solid var(--color-text-primary); }
+  .lf-wl .ult-tab::after, .lf-wl .ult-tab-list::after { display: none; }
+  .lf-wl__tablewrap { background: transparent; overflow: visible; }
+  .lf-table.lf-wl__table, .lf-wl__table thead, .lf-wl__table tbody { display: block; min-width: 0; }
+  .lf-wl__table thead { display: none; }
+  .lf-wl__table[data-picks] thead { display: block; }
+  .lf-wl__table thead th { display: none; }
+  .lf-wl__table thead th.lf-wl__check { display: flex; width: 48px; min-height: 44px; align-items: center; justify-content: center; padding: 0; }
+  .lf-wl__table tbody tr { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 96px; padding: 12px 48px 12px 84px; border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-wl__table tbody tr:last-child { border-bottom: 0; }
+  .lf-wl__table tbody td { display: block; min-width: 0; max-width: 100%; padding: 0; border: 0; }
+  .lf-wl__table td.lf-wl__modelcell, .lf-wl__table td.lf-wl__visitor:not([data-older]), .lf-wl__sub, .lf-wl__act, .lf-wl__wide { display: none; }
+  .lf-wl__narrow { display: inline; }
+  .lf-wl__link { min-height: 44px; margin: -10px 0; padding: 10px 0; }
+  .lf-wl__thumb { position: absolute; top: 12px; left: 0; width: 72px; height: 72px; }
+  .lf-wl__name { max-width: none; }
+  .lf-wl__last { order: 1; }
+  .lf-wl__visitor { order: 2; font-size: 13px; color: var(--color-text-secondary); }
+  .lf-wl__table td.lf-wl__actions { position: absolute; top: 8px; right: 0; width: auto; }
+  .lf-wl__actions .ult-icon-button { width: 44px; height: 44px; }
+  .lf-wl__table[data-picks] tbody tr { padding-left: 132px; }
+  .lf-wl__table[data-picks] .lf-wl__thumb { left: 48px; }
+  .lf-wl__table tbody td.lf-wl__check { position: absolute; top: 24px; left: 0; width: 48px; }
+  .lf-wl__check .ult-choice { display: flex; justify-content: center; align-items: center; min-height: 44px; }
+}

@@ -233,3 +233,5 @@ ORDER.push('297-publish-check'); NEEDS['297-publish-check'] = [];
 ORDER.push('300-studio-autosave'); NEEDS['300-studio-autosave'] = [];
 // 제작 일지 (J01, CREATOR_SPACE_ENABLED): 시드 계정 sana
 ORDER.push('296-journal'); NEEDS['296-journal'] = [];
+// 작업실 작품 목록 (S01, CREATOR_SPACE_ENABLED): 자기 계정을 만든다
+ORDER.push('301-studio-list'); NEEDS['301-studio-list'] = [];
