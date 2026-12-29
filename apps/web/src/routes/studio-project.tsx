@@ -6,6 +6,7 @@ import { dismissHint } from '@/actions/settings';
 import { saveExternalLinks } from '@/actions/external-links';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
 import { PostPhotos } from '@/components/studio/PostPhotos';
+import { JournalTab } from '@/components/studio/JournalTab';
 import { StepImagesField } from '@/components/assembly/StepImagesField';
 import { VisibilityChoice } from '@/components/studio/VisibilityChoice';
 import { ShareButton } from '@/components/ShareButton';
@@ -65,10 +66,10 @@ const FORM = 'project-form';
 // 저장 막대에 보여 줄 이름
 const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', productionMethod: 'Build method', topics: 'Topics', designDiffNote: 'How it differs from the design', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', edges: 'Edges for visitors', kind: 'Work type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
 // 편집기 탭 (S1 · D1): 주소는 그대로 두고 ?tab=으로 고른다 (처음 탭은 주소에 적지 않는다)
-const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
+const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['journal', 'Build journal'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
 type TabKey = (typeof TABS)[number][0];
 // 위쪽 탭 줄에는 사진과 3D 모델이 따로 보인다. 주소는 그대로 ?tab=showcase&section=photos|model (둘 다 같은 패널이고 구역만 다르다)
-const VIEW_TABS: readonly (readonly [TabKey | 'photos' | 'model', string])[] = [['overview', 'Overview'], ['photos', 'Photos'], ['model', '3D model'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']];
+const VIEW_TABS: readonly (readonly [TabKey | 'photos' | 'model', string])[] = [['overview', 'Overview'], ['photos', 'Photos'], ['model', '3D model'], ['journal', 'Build journal'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']];
 type ViewKey = TabKey | 'photos' | 'model';
 // 저장 막대의 칸이 어느 탭에 있는지 — 다른 탭에서 고친 것도 그 탭에 점으로 보인다 (links = Links 탭의 줄들, 폼 칸이 아니다)
 const FIELD_TAB: Record<string, TabKey> = { links: 'links', title: 'overview', description: 'overview', category: 'overview', tags: 'overview', productionMethod: 'overview', topics: 'overview', designDiffNote: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', edges: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
@@ -130,7 +131,7 @@ export default function EditProject() {
   // ── 탭: 주소의 ?tab= (뒤로 가기 · 새로 고침 · 링크 공유). 패널은 모두 그려 두고 숨긴다 — 탭을 바꿔도 고치던 칸이 남는다
   const sp = useSearchParams(); const path = usePathname();
   const asked = sp.get('tab');
-  const tab: TabKey = TABS.find(([k]) => k === asked)?.[0] ?? 'overview';
+  const tab: TabKey = TABS.find(([k]) => k === asked && (k !== 'journal' || storyOn))?.[0] ?? 'overview';
   // Photo Mode (PHOTO_MODE): 촬영 화면은 이 화면의 같은 상태다 (?tab=showcase&mode=photo). 꺼져 있으면 mode를 무시하고 옛 화면 그대로. 주소를 열어도 촬영 · 저장은 실행되지 않는다
   const entryCam = useRef<CameraState | null>(null);
   // 출발지 (D30): ?origin=media = Media Lab에서 왔다 (PHOTO_MODE · MEDIA_LAB_V2 둘 다 켜져 있을 때만 — 하나라도 꺼지면 옛 화면 그대로). &edit=<이미지 프로젝트> = 편집기에서 다시 촬영하러 왔다
@@ -433,7 +434,7 @@ export default function EditProject() {
 
       <Tabs value={viewTab} defaultValue="overview" onValueChange={pickView} className="lf-se__tabs">
         <TabList aria-label={t('Work sections')}>
-          {VIEW_TABS.map(([k, l]) => {
+          {VIEW_TABS.filter(([k]) => k !== 'journal' || storyOn).map(([k, l]) => {
             // 사진 · 3D 모델은 같은 패널을 쓴다. 3D 표시 설정 · 변환 실패의 점은 3D 모델 탭에 붙는다
             const dot = k === 'photos' ? undefined : attention[k === 'model' ? 'showcase' : k];
             return (
@@ -650,6 +651,7 @@ export default function EditProject() {
       </div>
 
       {/* ── Log & posts (work-feed): 이 작품의 사진 · 제작 기록 · 게시물을 한 목록으로 (읽기 전용 — 줄을 열면 편집 화면). 저장할 칸이 없어 저장 막대도 없다 */}
+      {storyOn && <div {...panel('journal')}><JournalTab workId={p.id} /></div>}
       <div {...panel('feed')}>
         <WorkFeed workId={p.id} active={tab === 'feed'} filter={feedFilter} onFilter={setFeedFilter} onOpenPhoto={openFeedPhoto} onAddPhotos={() => pickView('photos')} />
       </div>

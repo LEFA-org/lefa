@@ -201,6 +201,9 @@ export const projects = pgTable('projects', {
   productionMethod: text('production_method').$type<'physical' | 'digital' | 'hybrid'>(),
   topics: text('topics').array().notNull().default(sql`'{}'::text[]`),
   designDiffNote: text('design_diff_note').notNull().default(''), // 설계(설명서 · 부품 목록)와 만든 것이 다른 점
+  // 0078: "설계 참고용" 표시 · 지금 게시본의 글이 공개된 때 (null이면 publishedAt)
+  designReference: boolean('design_reference').notNull().default(false),
+  contentPublishedAt: timestamp('content_published_at', { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('projects_owner_slug_key').on(t.ownerId, t.slug), index('projects_status_idx').on(t.status, t.publishedAt),
@@ -1888,3 +1891,37 @@ export const workStories = pgTable('work_stories', {
   publishedAt: timestamp('published_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// 작업실 (0078). 게시 중인 작품의 글 · 설정 수정은 projects에 바로 쓰지 않고 여기에 덧씌운다 (apps/api lib/work-draft).
+// patch = 고친 값(평평한 키), base = 그 키를 처음 고칠 때의 projects 값 — 그사이 projects가 바뀌었으면 그 키의 patch는 버린다
+export const projectDrafts = pgTable('project_drafts', {
+  projectId: uuid('project_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),
+  patch: jsonb('patch').$type<Record<string, unknown>>().notNull().default({}),
+  base: jsonb('base').$type<Record<string, unknown>>().notNull().default({}),
+  editArea: text('edit_area').notNull().default(''), // 마지막으로 고친 탭
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const JOURNAL_STAGES = ['idea', 'scale', 'build', 'change', 'expression', 'done'] as const;
+// 제작 일지 (0078): 주인만 보는 기록. 남에게 나가는 것은 excerpt_*를 작품의 스토리에 넣어 게시한 사본뿐이다 — 이 표를 읽는 공개 쿼리는 만들지 않는다
+export const journalEntries = pgTable('journal_entries', {
+  id: id(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull().default(''),
+  madeOn: date('made_on'),
+  stage: text('stage').$type<(typeof JOURNAL_STAGES)[number]>(),
+  body: text('body').notNull().default(''),
+  privateMemo: text('private_memo').notNull().default(''),
+  mediaIds: uuid('media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  revisionId: uuid('revision_id').references(() => revisions.id, { onDelete: 'set null' }),
+  position: integer('position').notNull(),
+  excerptText: text('excerpt_text').notNull().default(''),
+  excerptMediaIds: uuid('excerpt_media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  selected: boolean('selected').notNull().default(false),
+  sourceUpdatedAt: timestamp('source_updated_at', { withTimezone: true }).notNull().defaultNow(),
+  excerptCheckedAt: timestamp('excerpt_checked_at', { withTimezone: true }),
+  version: integer('version').notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('journal_entries_project_idx').on(t.projectId, t.position),
+  check('journal_entries_stage_check', sql`${t.stage} is null or ${t.stage} in (${sql.raw(JOURNAL_STAGES.map((k) => `'${k}'`).join(', '))})`)]);

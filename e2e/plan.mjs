@@ -226,3 +226,5 @@ ORDER.push('292-creator-series'); NEEDS['292-creator-series'] = [];
 ORDER.push('294-story-showcase'); NEEDS['294-story-showcase'] = [];
 // 창작자 공간 › 작가 전시관 (A01 · A02, CREATOR_SPACE_ENABLED): 시드 계정 jun
 ORDER.push('291-creator-gallery'); NEEDS['291-creator-gallery'] = [];
+
+// 작업실 개편 자리 (각 갈래가 시나리오를 더할 때 ORDER.push): 295-studio-autosave (S01 · S02) · 296-journal (J01) · 297-publish-check (S04)

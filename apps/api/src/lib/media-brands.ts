@@ -4,6 +4,7 @@
 //  - 로고는 사진 하나: 프로젝트 파일과 같은 확인(uploadKindOf 'image' → lib/media 파일 머리 · 크기 · 위치 정보 지우기)과 같은 올리기 횟수(upload:<사람>)
 //  - 로고 파일(media)은 프리셋 · 프로젝트 파일 · 작품 갤러리 어디에서도 쓰지 않게 되면 지운다 (프로젝트에 붙인 로고는 그 프로젝트가 쓰는 동안 남는다)
 //  - 프로젝트에 붙이기(attach)는 로고를 그 프로젝트의 파일로 더할 뿐 — 장면 그래프 · revision은 편집기가 바꾼다 (applyBrand, 되돌리기 한 단계)
+import { inJournal } from './media-derive';
 import { sql } from 'drizzle-orm';
 import { brandPresets, mediaProjectAssets } from '@lefa/db';
 import { isUuid } from './analytics-events';
@@ -84,7 +85,7 @@ export async function dropUnusedLogo(userId: string, mediaId: string | null | un
   const gone = await db.execute(sql`delete from media m where m.id = ${mediaId} and m.owner_id = ${userId}
     and not exists (select 1 from brand_presets b where b.logo_media_id = m.id)
     and not exists (select 1 from media_project_assets a where a.media_id = m.id)
-    and not exists (select 1 from project_media g where g.media_id = m.id) returning m.storage_key`) as unknown as { storage_key: string }[];
+    and not exists (select 1 from project_media g where g.media_id = m.id) and not ${inJournal(sql`m.id`)} returning m.storage_key`) as unknown as { storage_key: string }[];
   for (const g of gone) await remove(g.storage_key).catch(() => {});
 }
 

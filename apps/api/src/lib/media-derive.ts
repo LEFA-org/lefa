@@ -71,7 +71,7 @@ export async function insertPrepared(tx: Tx, p: PreparedMedia): Promise<string> 
 export const discardPrepared = (p: PreparedMedia) => remove(p.key).catch(() => {});
 
 /** media 줄 m(별칭)이 어디엔가 쓰이는지 — 작품 갤러리 · 공개본 · 표지 · 게시물 · 프로필 · Media Lab 파일 · 브랜드 로고 · 완성 기록 · 단계 이미지 · 다른 media의 원본 · 포스터 ·
- * 설명서 PDF · 설명서 신고의 PDF · 창작자 피드백 스크린샷 · Photo Mode 촬영 결과 · 시리즈 표지 · 전시 사진 · 게시한 스토리 (파생본은 사진이라 대개 해당 없지만, 지우면 안 되는 곳은 모두 본다) */
+ * 설명서 PDF · 설명서 신고의 PDF · 창작자 피드백 스크린샷 · Photo Mode 촬영 결과 · 시리즈 표지 · 전시 사진 · 게시한 스토리 · 제작 일지 (파생본은 사진이라 대개 해당 없지만, 지우면 안 되는 곳은 모두 본다) */
 export const inUse = (m: SQL) => sql`(exists (select 1 from project_media x where x.media_id = ${m}) or exists (select 1 from project_media_published x where x.media_id = ${m})
   or exists (select 1 from projects x where x.cover_media_id = ${m} or x.published_cover_media_id = ${m}) or exists (select 1 from post_media x where x.media_id = ${m})
   or exists (select 1 from profiles x where x.avatar_media_id = ${m} or x.cover_media_id = ${m}) or exists (select 1 from media_project_assets x where x.media_id = ${m})
@@ -80,7 +80,10 @@ export const inUse = (m: SQL) => sql`(exists (select 1 from project_media x wher
   or exists (select 1 from projects x where x.instructions_media_id = ${m} or x.published_instructions_media_id = ${m})
   or exists (select 1 from instruction_pdfs x where x.media_id = ${m} or x.published_media_id = ${m}) or exists (select 1 from instruction_reports x where x.pdf_media_id = ${m})
   or exists (select 1 from creator_feedback x where x.screenshot_media_id = ${m})
-  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids) or strpos(x.draft::text, ${m}::text) > 0))`;
+  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids) or strpos(x.draft::text, ${m}::text) > 0) or ${inJournal(m)})`;
+
+/** 제작 일지(원본 · 공개용 발췌)가 쓰는 파일 — 다른 곳에서 지워도 남긴다 */
+export const inJournal = (m: SQL) => sql`exists (select 1 from journal_entries je where ${m} = any(je.media_ids) or ${m} = any(je.excerpt_media_ids))`;
 
 /** 스토리(초안 · 게시본)가 쓰는 파일 — 작업을 지워도 남긴다 */
 export const inStory = (m: SQL) => sql`exists (select 1 from work_stories ws where ${m} = any(ws.published_media_ids) or strpos(ws.draft::text, ${m}::text) > 0)`;

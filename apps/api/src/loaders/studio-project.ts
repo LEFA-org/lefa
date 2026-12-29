@@ -1,10 +1,10 @@
-import { eq } from 'drizzle-orm';
-import { projects } from '@lefa/db';
 import { notFound } from '@api/request';
 import { db } from '@api/lib/db';
+import { ownRow, workDraft } from '@api/lib/work-draft';
+import type { ProjectPermissions } from '@lefa/db';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { requireViewer } from '@api/lib/auth';
-import { projectById } from '@api/lib/queries/project';
+import { projectById, showcaseOf } from '@api/lib/queries/project';
 import { mediaChanges } from '@api/lib/published-media';
 import { buildLogFor, projectEditExtras, projectPhotos, versionsFor } from '@api/lib/queries/studio';
 import { partsEditor, versionState } from '@api/lib/queries/part-checks';
@@ -34,14 +34,22 @@ export async function load({ params, sp }: LoadArgs) {
   const [parts, partsVersion, refusedSync] = await Promise.all([partsEditor(v.id, p.id, p.current?.id ?? null, sp[PRICE_BASIS.param] !== undefined ? parseBasis(sp[PRICE_BASIS.param]) : (await pricePlanOf(p.id)).basis), versionState(p.id, p.current?.id ?? null), projectRefusedSync(v.id, p.id)]);
   const prices = marketSource() !== null;
   const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
-  // 창작자 공간: 전시 구성 단추와 제작 방식 · 주제 · 설계와 다른 점 칸 (꺼져 있으면 읽지도 않는다)
-  const space = creatorSpaceOn()
-    ? { storyOn: true, workMeta: (await db.select({ productionMethod: projects.productionMethod, topics: projects.topics, designDiffNote: projects.designDiffNote }).from(projects).where(eq(projects.id, p.id)))[0]! }
-    : {};
+  // 창작자 공간: 전시 구성 단추 · 제작 일지 탭 · 제작 방식 · 주제 · 설계와 다른 점 칸 (꺼져 있으면 읽지도 않는다).
+  // 작업실: 편집 화면은 초안을 덧씌운 값을 본다 (p · workMeta). work = 유효 값(자동 저장의 from) · 공개값과 다른 칸 · 마지막 저장
+  let space: { storyOn?: boolean; workMeta?: { productionMethod: 'physical' | 'digital' | 'hybrid' | null; topics: string[]; designDiffNote: string }; work?: Awaited<ReturnType<typeof workDraft>> } = {};
+  let shown = p;
+  if (creatorSpaceOn()) {
+    const work = await workDraft((await ownRow(db, v.id, p.id))!);
+    const x = work.values;
+    const permissions = Object.fromEntries(Object.entries(x).filter(([k]) => k.startsWith('permissions.')).map(([k, val]) => [k.slice(12), val])) as ProjectPermissions;
+    shown = { ...p, title: x.title as string, description: x.description as string, category: x.category as string, tags: x.tags as string[], kind: x.kind as typeof p.kind, permissions,
+      showcase: showcaseOf(Object.fromEntries(Object.entries(x).filter(([k, val]) => k.startsWith('showcase.') && val !== null).map(([k, val]) => [k.slice(9), val]))) };
+    space = { storyOn: true, work, workMeta: { productionMethod: x.productionMethod as 'physical' | 'digital' | 'hybrid' | null, topics: x.topics as string[], designDiffNote: x.designDiffNote as string } };
+  }
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).
   // returned: Media Lab에서 돌아온 주소(?from=media&mp=)의 작업 — 내 것이고 이 작품에 이어진 것일 때만 (아니면 조용히 무시)
   const [mediaJobs, mediaJobByPhoto] = await Promise.all([workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false }), workJobsByPhoto(v.id, p.id)]);
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
-  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, ...space, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  return { p: shown, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, ...space, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }

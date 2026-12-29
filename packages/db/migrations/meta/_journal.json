@@ -547,6 +547,13 @@
       "when": 1798854935647,
       "tag": "0077_explore_base",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798854936647,
+      "tag": "0078_studio_drafts",
+      "breakpoints": true
     }
   ]
 }
