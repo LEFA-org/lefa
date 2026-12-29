@@ -218,3 +218,5 @@ ORDER.push('283-media-save-safety'); Object.assign(NEEDS, { '283-media-save-safe
 ORDER.push('284-media-v31-flow'); NEEDS['284-media-v31-flow'] = [];
 // 저장 없이 게시 · 게시 중 작품의 새 버전 · 내려받기 끔 · Explore 거르기 유지
 ORDER.push('290-private-leaks'); Object.assign(NEEDS, { '290-private-leaks': ['03-signup', '04-handle'] });
+// 창작자 공간 · 시리즈와 전시: 만들기 → 공개 확인 → 방문자(비공개 작품은 빠진다) → 순서 바꾸기 → 전시 이력/관람 페이지 → 전시 모드 → 지우기 · axe · 390px (시드 계정)
+ORDER.push('292-creator-series'); NEEDS['292-creator-series'] = [];

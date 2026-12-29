@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { commerceOn } from './lib/commerce/flag';
 import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { photoModeOn } from './lib/photo-mode';
+import { creatorSpaceOn } from './lib/creator-space';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
 import { ABUSE_LIMITS } from './lib/abuse-limits-config';
@@ -62,6 +63,8 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-viewpoints': () => (mediaV2On() ? import('./actions/media-viewpoints') : Promise.resolve({})), // Media Lab v3.1 관람 포인트 (꺼져 있으면 없다)
   moderation: () => import('./actions/moderation'),
   auth: () => import('./actions/auth'),
+  series: () => (creatorSpaceOn() ? import('./actions/series') : Promise.resolve({})), // 창작자 공간이 꺼져 있으면 액션도 없다
+  exhibitions: () => (creatorSpaceOn() ? import('./actions/exhibitions') : Promise.resolve({})),
   build: () => import('./actions/build'),
   collections: () => import('./actions/collections'),
   comments: () => import('./actions/comments'),

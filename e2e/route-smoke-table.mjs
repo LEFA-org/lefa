@@ -136,6 +136,8 @@ export const ROUTES = [
   R('/studio/feedback', 'creator', '/studio/feedback'),
   R('/studio/instruction-reports', 'creator', '/studio/instruction-reports'),
   R('/studio/portfolio', 'creator', '/studio/portfolio'),
+  R('/studio/portfolio/series/:id', 'creator', '/studio/portfolio/series/new'),
+  R('/studio/portfolio/exhibitions/:id', 'creator', '/studio/portfolio/exhibitions/new'),
   R('/studio/media', 'creator', '/studio/media'),
   R('/studio/media/new', 'creator', '/studio/media/new'),
   R('/studio/media/brands', 'creator', '/studio/media/brands'),
@@ -160,6 +162,9 @@ export const ROUTES = [
 
 // 일부러 훑지 않는 화면: 패턴 → 이유. 이유가 없는 제외는 없다
 export const EXCLUDED = {
+  '/u/:handle/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
+  '/:at/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
+  '/exhibitions/:id': '전시는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/studio/projects/:id/tour': '웹 투어를 이은 작품이 있어야 열린다 — 시나리오 133-web-tour가 본다',
 };
 
