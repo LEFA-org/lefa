@@ -73,6 +73,8 @@ export type ProjectCard = {
   hasModel: boolean; uploadedModel: boolean;
   /** 작품에서 들어온 길 (Studio IA v2 — 목적 · 어느 탭에서). 작품에서 시작하지 않았으면 null */
   entry: MediaProjectEntry | null;
+  /** 샘플 모델로 만든 작업 (내 작품과 구분해 표시한다) */
+  sample: boolean;
 };
 /** 표지: 프로젝트의 첫 사진(로고는 빼고) → 첫 동영상의 포스터 → 고정한 모델이 있는 작품의 표지(내 작품이면 지금 표지, 샘플이면 공개 표지) */
 const COVER = sql`coalesce(
@@ -83,14 +85,15 @@ const COVER = sql`coalesce(
 const RUNNING = sql`(select json_build_object('jobId', j.id, 'progress', j.progress) from media_jobs j
   where j.media_project_id = mp.id and j.status = 'rendering' and j.heartbeat_at > now() - ${STALE()} order by j.created_at desc limit 1)`;
 const UPLOADED = sql`exists (select 1 from media_project_assets a where a.project_id = mp.id and a.kind = 'model' and a.meta->>'from' = 'upload')`;
-const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_id as work_current, ${COVER} as cover, ${RUNNING} as running, ${UPLOADED} as uploaded_model
+const SAMPLE = sql`exists (select 1 from media_project_assets a where a.project_id = mp.id and a.kind = 'model' and coalesce((a.meta->>'sample')::boolean, false))`;
+const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_id as work_current, ${COVER} as cover, ${RUNNING} as running, ${UPLOADED} as uploaded_model, ${SAMPLE} as is_sample
   from media_projects mp left join projects w on w.id = mp.work_id and w.owner_id = mp.owner_id`;
 const toCard = (r: Row): ProjectCard => ({
   id: r.id as string, title: r.title as string, status: r.status as MediaProjectStatus, aspect: r.aspect as MediaProjectAspect, durationS: r.duration_s as number,
   template: r.template as string, source: r.source_kind as MediaProjectSource, mode: isProjectMode(r.mode) ? r.mode : null, kind: isProjectKind(r.kind) ? r.kind : 'video',
   work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string, currentRevisionId: (r.work_current as string | null) ?? null } : null,
   cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), revision: r.revision as number, running: (r.running as ProjectCard['running']) ?? null,
-  hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model, entry: (r.entry as MediaProjectEntry | null) ?? null,
+  hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model, entry: (r.entry as MediaProjectEntry | null) ?? null, sample: r.source_kind === 'sample' || !!r.is_sample,
 });
 
 /** work: 그 작품에 이어진 프로젝트만 (Studio IA v2 S6 /studio/media?work=). 남의 작품인지는 부르는 쪽이 ownedWork로 먼저 본다 — 여기서도 내 프로젝트만 읽는다 */
@@ -253,18 +256,21 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
 
 // ── 새 프로젝트 (MLS02)
 /** 고를 수 있는 내 작품: 모델 상태 · 사진 수 · 공개 상태 (주인에게만 보이는 목록) */
-export type WizardWork = { id: string; title: string; cover: string | null; status: string; visibility: string; model: ModelState | 'none'; version: number | null; photos: number };
+export type WizardWork = { id: string; title: string; cover: string | null; status: string; visibility: string; model: ModelState | 'none'; version: number | null; photos: number;
+  /** 고정할 버전에 조립 단계가 있는지 (모르면 null) */
+  steps: boolean | null };
 export async function wizardWorks(userId: string): Promise<WizardWork[]> {
   const rows = await db.execute(sql`
     select pr.id, pr.title, pr.status::text as status, pr.visibility::text as visibility, (select storage_key from media where id = pr.cover_media_id) as cover,
       pin.status::text as rstatus, ${READY('pin')} as ready, pin.number,
+      coalesce((pin.capabilities->>'steps')::boolean, (pin.capabilities->>'stepsEarly')::boolean) as steps,
       (select count(*)::int from project_media pm join media m on m.id = pm.media_id where pm.project_id = pr.id and m.kind in ('image', 'video')) as photos
     from projects pr
     left join lateral (select r.* from revisions r where r.project_id = pr.id
       order by (r.id = pr.current_revision_id and ${READY('r')}) desc, r.number desc limit 1) pin on true
     where pr.owner_id = ${userId} and ${studioWork()} order by pr.updated_at desc limit 200`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: url(r.cover), status: r.status as string, visibility: r.visibility as string,
-    model: r.rstatus == null ? 'none' : modelState(r.rstatus, r.ready), version: (r.number as number | null) ?? null, photos: r.photos as number }));
+    model: r.rstatus == null ? 'none' : modelState(r.rstatus, r.ready), version: (r.number as number | null) ?? null, photos: r.photos as number, steps: (r.steps as boolean | null) ?? null }));
 }
 
 /** 작품에서 고정할 모델 버전: 지금 버전이 준비돼 있으면 그것, 아니면 가장 새 버전(변환 중 · 실패 — 확인 화면이 그 상태를 보인다) */
