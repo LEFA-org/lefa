@@ -226,3 +226,5 @@ ORDER.push('292-creator-series'); NEEDS['292-creator-series'] = [];
 ORDER.push('294-story-showcase'); NEEDS['294-story-showcase'] = [];
 // 창작자 공간 › 작가 전시관 (A01 · A02, CREATOR_SPACE_ENABLED): 시드 계정 jun
 ORDER.push('291-creator-gallery'); NEEDS['291-creator-gallery'] = [];
+// 탐색 첫 화면 (E01) · 전역 만들기 (CREATOR_SPACE_ENABLED): 시드 계정 jun의 작품을 쓴다
+ORDER.push('298-explore-home'); NEEDS['298-explore-home'] = [];
