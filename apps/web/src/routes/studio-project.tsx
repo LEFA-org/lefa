@@ -4,6 +4,12 @@ import { useLoaderData, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { Alert, Breadcrumb, Button, Dialog, DropdownMenu, IconButton, MenuItem, NativeSelect, Tab, TabList, Tabs, useToast } from 'ultima-ds';
 import { dismissHint } from '@/actions/settings';
 import { saveExternalLinks } from '@/actions/external-links';
+import { copyWork } from '@/actions/work-draft';
+import { discardProjectChanges } from '@/actions/studio';
+import { readBackup, useAutosave } from '@/components/studio/useAutosave';
+import { SaveFailed, SaveStatus } from '@/components/studio/SaveStatus';
+import { ConflictDialog } from '@/components/studio/ConflictDialog';
+import { MediaCard, StartCards, WorkComposition } from '@/components/studio/WorkPanels';
 import { deleteProject, saveSnapshot, setDefaultView, setProjectStatus, updateProject } from '@/actions/studio';
 import { PostPhotos } from '@/components/studio/PostPhotos';
 import { JournalTab } from '@/components/studio/JournalTab';
@@ -58,7 +64,16 @@ import { MediaSuggest } from '@/components/studio/MediaSuggest';
 import '@/styles/media-apply.css';
 import '@/styles/rd-studio.css';
 
-export const clientLoader = apiClientLoader<typeof load>('studio-project');
+const read = apiClientLoader<typeof load>('studio-project');
+// 자동 저장 뒤 다시 읽기가 끊겨도 편집 화면(쓰던 글)을 지킨다: 같은 작품의 마지막 것을 그대로 보여 준다 (작업실이 켜진 화면만)
+let last: { path: string; data: Awaited<ReturnType<typeof read>> } | null = null;
+export const clientLoader = async (args: Parameters<typeof read>[0]) => {
+  const path = new URL(args.request.url).pathname;
+  try { const data = await read(args); last = { path, data }; return data; } catch (e) {
+    if (e instanceof Error && !args.request.signal.aborted && last?.path === path && last.data.work) return last.data;
+    throw e;
+  }
+};
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Edit work');
 
@@ -70,7 +85,9 @@ const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['journal', 'B
 type TabKey = (typeof TABS)[number][0];
 // 위쪽 탭 줄에는 사진과 3D 모델이 따로 보인다. 주소는 그대로 ?tab=showcase&section=photos|model (둘 다 같은 패널이고 구역만 다르다)
 const VIEW_TABS: readonly (readonly [TabKey | 'photos' | 'model', string])[] = [['overview', 'Overview'], ['photos', 'Photos'], ['model', '3D model'], ['journal', 'Build journal'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']];
-type ViewKey = TabKey | 'photos' | 'model';
+type ViewKey = TabKey | 'photos' | 'model' | 'story';
+// 작업실 (CREATOR_SPACE_ENABLED, 시안 5-S02)의 탭 줄: 전시 구성은 따로 있는 화면이다
+const WORK_TABS: readonly (readonly [ViewKey, string])[] = [['overview', 'Overview'], ['photos', 'Photos'], ['model', '3D model'], ['story', 'Story'], ['journal', 'Build journal'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']];
 // 저장 막대의 칸이 어느 탭에 있는지 — 다른 탭에서 고친 것도 그 탭에 점으로 보인다 (links = Links 탭의 줄들, 폼 칸이 아니다)
 const FIELD_TAB: Record<string, TabKey> = { links: 'links', title: 'overview', description: 'overview', category: 'overview', tags: 'overview', productionMethod: 'overview', topics: 'overview', designDiffNote: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', edges: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
 const VISIBLE: Record<string, string> = { published: 'Everyone', draft: 'Only you', private: 'Only you', archived: 'Only you' };
@@ -104,8 +121,13 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
   return `${t('{done} of {n} parts can be selected', { done: n - u.undrawn, n })}${left}`;
 }
 
-export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn, workMeta } = useLoaderData<typeof clientLoader>();
+export default function EditProjectRoute() {
+  const { p } = useLoaderData<typeof clientLoader>();
+  return <EditProject key={p.id} />;
+}
+
+function EditProject() {
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn, workMeta, work, publishInfo, composition } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode; const deleteAsk = useDeleteWorkAsk();
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -118,7 +140,8 @@ export default function EditProject() {
     { target: '#se-tab-parts', title: t('Parts'), body: t('Lefa reads the parts list from your model. Check the lines it isn’t sure about, then export a Wanted list.') },
     { target: '#se-tab-links', title: t('Links'), body: t('Add where people can get the instructions or buy the build: your shop, Rebrickable or a free download.') },
     { target: '#se-tab-publish', title: t('Publish'), body: t('Choose who can see this work, then publish it. A draft stays private until you do.') },
-    { target: '.lf-se__savebar', title: t('Save changes'), body: t('Changes in Overview, Showcase and Links are saved together here.') },
+    work ? { target: '[data-testid=work-save]', title: t('Save changes'), body: t('What you change here is saved automatically. Only links have a save button.') }
+      : { target: '.lf-se__savebar', title: t('Save changes'), body: t('Changes in Overview, Showcase and Links are saved together here.') },
   ];
   const latest = versions[0] ?? null;
   const busy = versions.some((r) => r.status === 'uploaded' || r.status === 'converting');
@@ -147,7 +170,7 @@ export default function EditProject() {
   const setFeedFilter = (f: FeedFilter) => { const q = new URLSearchParams(sp); if (f === 'all') q.delete('filter'); else q.set('filter', f); router.replace(`${path}?${q}`, { scroll: false }); };
   const goSection = (to: ShowcaseSection) => { if (to !== section) router.replace(`${path}?${withSection(sp, to)}`, { scroll: false }); };
   const viewTab: ViewKey = tab === 'showcase' ? section : tab;
-  const pickView = (k: string) => { if (k === 'photos' || k === 'model') { if (viewTab !== k) { const q = withSection(sp, k); q.delete('filter'); router.push(`${path}?${q}`, { scroll: false }); } } else goTab(k); };
+  const pickView = (k: string) => { if (k === 'story') router.push(`/studio/projects/${p.id}/story`); else if (k === 'photos' || k === 'model') { if (viewTab !== k) { const q = withSection(sp, k); q.delete('filter'); router.push(`${path}?${q}`, { scroll: false }); } } else goTab(k); };
   const modeUrl = (mode: 'photo' | 'shots' | null, o: { shot?: string | null; from?: boolean } = {}) => {
     const q = new URLSearchParams(sp); q.set('tab', 'showcase'); q.delete('shot'); q.delete('from');
     if (mode) q.set('mode', mode); else q.delete('mode');
@@ -209,14 +232,44 @@ export default function EditProject() {
 
   // ── 저장 안 한 바뀐 것: 폼의 처음 값과 지금 값을 견준다 (저장 막대의 Discard · Save changes)
   const form = useRef<HTMLFormElement>(null);
+  // ── 작업실 (work가 있으면): 저장 단추 없이 자동 저장. 칸의 처음 값은 화면을 연 때의 것으로 고정한다 (다시 읽어도 쓰던 칸이 바뀌지 않게).
+  // 이 기기에 남은 저장 못 한 값(boot.restored)이 있으면 그 값으로 그리고 다시 저장한다
+  const backupKey = `lefa:work-draft:${viewer.id}:${p.id}`;
+  const [boot] = useState(() => {
+    if (!work) return null;
+    const restored = readBackup(backupKey, work.values);
+    const v = { ...work.values, ...Object.fromEntries(Object.entries(restored?.changes ?? {}).map(([k, c]) => [k, c.to])) } as Record<string, unknown>;
+    const permissions = Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('permissions.')).map(([k, x]) => [k.slice(12), x])) as typeof p.permissions;
+    const showcase = { ...p.showcase, ...Object.fromEntries(Object.entries(v).filter(([k, x]) => k.startsWith('showcase.') && x !== null).map(([k, x]) => [k.slice(9), x])) } as typeof p.showcase;
+    return { restored,
+      p: { ...p, title: v.title as string, description: v.description as string, category: v.category as string, tags: v.tags as string[], kind: v.kind as typeof p.kind, permissions, showcase },
+      meta: { productionMethod: v.productionMethod as string | null, topics: v.topics as string[], designDiffNote: v.designDiffNote as string, designReference: v.designReference === true } };
+  });
+  const fv = boot?.p ?? p;
+  const auto = useAutosave({ on: !!work, id: p.id, form, server: work?.values ?? null, savedAt: work?.savedAt ?? p.updatedAt, backupKey, restored: boot?.restored ?? null,
+    onSaved: (applied) => {
+      if (p.status === 'published' && applied.some((k) => k.startsWith('permissions.'))) toast({ title: t('Applied right away'), tone: 'success' });
+      router.refresh();
+    } });
+  const [compare, setCompare] = useState(false); const [copying, setCopying] = useState(false); const [discarding, setDiscarding] = useState(false);
+  useEffect(() => { if (auto.conflict) setCompare(true); }, [auto.conflict]);
+  const reopen = () => setTimeout(() => location.reload(), 50);
+  const saveCopy = async () => {
+    setCopying(true);
+    try {
+      const r = await copyWork(p.id, Object.fromEntries(Object.entries(auto.mine()).map(([k, to]) => [k, { from: null, to }])));
+      if (!('ok' in r)) toast({ title: t(r.error), tone: 'danger' });
+      else { auto.forget(); setTimeout(() => location.assign(`/studio/projects/${r.id}`), 50); }
+    } catch { toast({ title: t('Couldn’t save your changes'), tone: 'danger' }); } finally { setCopying(false); }
+  };
   const [base, setBase] = useState<Record<string, string>>({});
   const [now, setNow] = useState<Record<string, string>>({});
   const [gen, setGen] = useState(0); // 버리기 · 저장 뒤 필드를 처음 값으로 다시 그린다
   useEffect(() => { const s = snapshotOf(form.current); setBase(s); setNow(s); }, [gen, p.updatedAt]);
-  const touch = () => requestAnimationFrame(() => setNow(snapshotOf(form.current)));
+  const touch = () => requestAnimationFrame(() => { setNow(snapshotOf(form.current)); auto.note(); });
   const fields = Object.keys(LABEL).filter((k) => base[k] !== undefined && now[k] !== base[k]);
   // 미리보기는 고르는 중인 방문자용 테두리 (저장 전에도)
-  const previewEdges = isEdgeMode(now.edges) ? now.edges : p.showcase.edges;
+  const previewEdges = isEdgeMode(now.edges) ? now.edges : fv.showcase.edges;
 
   // ── Links 탭의 줄 (WE04): 저장 막대로 한 번에 저장한다. 저장한 뒤 다시 읽으면 서버 값으로 맞춘다 (고치는 중이면 그대로)
   const linkBase = useMemo(() => rowsOf(externalLinks), [externalLinks]);
@@ -242,7 +295,9 @@ export default function EditProject() {
     // 서버가 돌려보낸 줄의 주소를 고치면 그 오류는 내린다
     if (fail?.kind === 'links' && fail.row && next.find((r) => r.key === fail.row)?.url !== linkRows.find((r) => r.key === fail.row)?.url) setFail(null);
   };
-  const changed = linksChanged ? [...fields, 'links'] : fields;
+  // 작업실에서는 폼 칸이 저절로 저장되니 저장 막대 · 탭의 점은 링크만 본다
+  const changed = work ? (linksChanged ? ['links'] : []) : linksChanged ? [...fields, 'links'] : fields;
+  const unsaved = changed.length > 0 || auto.dirty.length > 0;
 
   // ── 저장 (WE01 · WE04 · WE06): 링크 줄 → 폼 칸 순서로. 실패하면 고치던 값을 그대로 두고 무엇이 왜 안 됐는지와 다시 해 보기를 보여 준다
   const [saving, startSave] = useTransition();
@@ -267,13 +322,15 @@ export default function EditProject() {
           goTab('links'); return false;
         }
       }
-      if (fields.length) {
+      if (work) {
+        if (!(await auto.flush())) return false;
+      } else if (fields.length) {
         const r = await updateProject(p.id, undefined, new FormData(form.current!));
         if (!r?.ok) { setFail({ kind: 'fields', error: r?.error ?? 'Couldn’t save your changes.' }); return false; }
         setGen((g) => g + 1);
       }
       setFail(null); setShowAll(false); setTouched(new Set());
-      toast({ title: t('Changes saved'), tone: 'success' });
+      if (!work || linksChanged) toast({ title: t('Changes saved'), tone: 'success' });
       return true;
     } catch { setFail({ kind: 'network' }); return false; } // 연결이 끊겼거나 서버 오류 — 아무것도 잃지 않는다
   };
@@ -281,7 +338,7 @@ export default function EditProject() {
   const retry = () => form.current?.requestSubmit();
   const discard = () => { setGen((g) => g + 1); setLinkRows(linkBase); setFail(null); setShowAll(false); setTouched(new Set()); };
   // 창을 닫거나 다른 화면으로 가기 전에 묻는다 (04-04)
-  const guard = useUnsavedGuard(changed.length > 0);
+  const guard = useUnsavedGuard(unsaved, work ? async () => !linksChanged && (await auto.flush()) : undefined);
 
   // ── Media Lab 왕복 (Studio IA v2 S7 · FT-IA-C1 · C2 · C5): 가기 전에 이 탭의 고친 것을 저장하고(실패하면 가지 않는다), 돌아올 자리(탭 · 고른 자료 · 스크롤)를 이 탭에 남긴다.
   // 이 작품에 이어진 편집 작업이 있으면 이어서 할지 새로 할지 먼저 묻는다. 돌아오면(15분 안 · TBD) 그 자리를 되살린다 — 적용하지 않았으면 작품은 그대로다
@@ -300,7 +357,7 @@ export default function EditProject() {
   const openMedia = (href: string, sel: string | null = null) => {
     if (leaving.current || saving) return;
     setLeaveFail(null); setAsking(null);
-    if (!changed.length) { goMedia(href, sel); return; }
+    if (!unsaved) { goMedia(href, sel); return; }
     if (badLinkRows()) { setLeaveFail({ href, sel }); return; }
     startSave(async () => { if (await saveNow()) goMedia(href, sel); else setLeaveFail({ href, sel }); });
   };
@@ -397,7 +454,21 @@ export default function EditProject() {
         {asking && <div className="lf-row" style={{ gap: 12 }}><span className="lf-wjobs__thumb">{asking.job.cover ? <img src={asking.job.cover} alt="" /> : <Clapperboard size={16} aria-hidden />}</span>
           <span className="lf-wjobs__name"><b className="lf-clamp1">{asking.job.title}</b><span className="lf-caption">{t('Edited {ago}', { ago: agoText(t, asking.job.updatedAt) })}</span></span></div>}
       </Dialog>
-      <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
+      {work ? (
+        <header className="lf-wk__head">
+          <div className="lf-wk__crumb"><Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: title || t('Untitled work') }]} /></div>
+          <div className="lf-wk__mhead"><Link href="/studio/projects" aria-label={t('Back to works')} className="lf-iconlink"><ArrowLeft size={20} /></Link><b className="lf-clamp1">{title || t('Untitled work')}</b>
+            <IconButton variant="ghost" aria-label={t('Tour this page')} title={t('Tour this page')} icon={<CircleHelp size={18} />} onClick={() => setTouring(true)} />
+            <Link href={published ? `/projects/${p.id}` : `/projects/${p.id}?preview=1`} aria-label={t('View as a visitor')} className="lf-iconlink"><Eye size={20} /></Link></div>
+          <SaveStatus auto={auto} onCompare={() => setCompare(true)} />
+          <div className="lf-wk__title"><h1 className="lf-clamp1">{title || t('Untitled work')}</h1><StatusTag status={p.status} />{published && !!publishInfo?.changes && <Tag color="warning" dot>{t.ctx('Editing', 'work status')}</Tag>}</div>
+          <div className="lf-wk__actions">
+            <IconButton variant="ghost" size="sm" aria-label={t('Tour this page')} title={t('Tour this page')} icon={<CircleHelp size={16} />} onClick={() => setTouring(true)} />
+            <LinkButton href={published ? `/projects/${p.id}` : `/projects/${p.id}?preview=1`} icon={<Eye size={16} />}>{t('View as a visitor')}</LinkButton>
+            <LinkButton href={`/studio/projects/${p.id}/publish`} variant="primary" icon={<Globe size={16} />}>{t('Check and publish')}</LinkButton>
+          </div>
+        </header>
+      ) : <div className="lf-row lf-row--between lf-row--wrap lf-se__head">
         <Breadcrumb items={[{ label: t('Works'), href: '/studio/projects' }, { label: p.title }]} />
         {/* 휴대폰 (WEM01-03): ← 제목 · 상태 */}
         <div className="lf-se__mhead"><Link href="/studio/projects" aria-label={t('Back to works')} className="lf-iconlink"><ArrowLeft size={20} /></Link><b className="lf-clamp1">{p.title}</b></div>
@@ -408,7 +479,7 @@ export default function EditProject() {
           {storyOn && <LinkButton href={`/studio/projects/${p.id}/story`} size="sm" icon={<BookOpen size={16} />}>{t('Story')}</LinkButton>}
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
         </div>
-      </div>
+      </div>}
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t(p.status === 'draft' ? 'Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.' : 'Look around, change anything, or delete it. It doesn’t count toward your getting-started steps.')}</Alert>}
       {created && <Alert tone="success" title={t('Work created')}>{t('Add photos or a 3D model. It stays a draft until you publish.')}</Alert>}
       {leaveFail && (
@@ -430,16 +501,19 @@ export default function EditProject() {
           </span>
         </Alert>
       )}
-      {pending && <UnpublishedChanges projectId={p.id} changes={pending} />}
+      {!work && pending && <UnpublishedChanges projectId={p.id} changes={pending} />}
+      {auto.state === 'failed' && <SaveFailed auto={auto} onCopy={() => void saveCopy()} copying={copying} />}
+      {work && <ConflictDialog open={compare} onClose={() => setCompare(false)} conflict={auto.conflict} copying={copying} onCopy={() => void saveCopy()}
+        onMine={() => { setCompare(false); auto.keepMine(); }} onTheirs={() => { setCompare(false); auto.takeTheirs(); reopen(); }} />}
 
       <Tabs value={viewTab} defaultValue="overview" onValueChange={pickView} className="lf-se__tabs">
         <TabList aria-label={t('Work sections')}>
-          {VIEW_TABS.filter(([k]) => k !== 'journal' || storyOn).map(([k, l]) => {
+          {(work ? WORK_TABS : VIEW_TABS.filter(([k]) => k !== 'journal' || storyOn)).map(([k, l]) => {
             // 사진 · 3D 모델은 같은 패널을 쓴다. 3D 표시 설정 · 변환 실패의 점은 3D 모델 탭에 붙는다
-            const dot = k === 'photos' ? undefined : attention[k === 'model' ? 'showcase' : k];
+            const dot = k === 'photos' || k === 'story' ? undefined : attention[k === 'model' ? 'showcase' : k];
             return (
               <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k === 'photos' || k === 'model' ? 'showcase' : k}`}>
-                {t(l)}{dot && <span className="lf-se__tabdot" data-tone={dot}><span className="lf-visually-hidden"> · {t(dot === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
+                {work ? t.ctx(l, 'work tab') : t(l)}{dot && <span className="lf-se__tabdot" data-tone={dot}><span className="lf-visually-hidden"> · {t(dot === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
               </Tab>
             );
           })}
@@ -448,15 +522,18 @@ export default function EditProject() {
 
       {/* ── Overview (WE01): 짧은 기본 정보 · 표지와 갤러리 | 갤러리 미리보기 · 공개 요약 */}
       <div {...panel('overview')}>
-        <div className="lf-se__grid">
+        {work && published && publishInfo?.contentPublishedAt && (
+          <Alert tone="info" title={t('Visitors see the version published on {date}', { date: t.date(publishInfo.contentPublishedAt, { month: 'long', day: 'numeric' }) })}>{t('What you change here reaches visitors after you check and publish it.')}</Alert>
+        )}
+        <div className={work ? 'lf-se__grid lf-wk__grid' : 'lf-se__grid'}>
           <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Basics')}>
               <div><h2 className="lf-h2">{t('Basics')}</h2><p className="lf-caption">{t('Shown on the work page and in the gallery.')}</p></div>
-              <ProjectFields v={p} form={FORM} onChange={touch} />
-              {workMeta && <WorkMetaFields v={workMeta} form={FORM} onChange={touch} />}
-              <KindField initial={p.kind} form={FORM} onChange={touch} ready={p.buildable} />
+              <ProjectFields v={fv} form={FORM} onChange={touch} errors={{ title: auto.errors.title, description: auto.errors.description }} />
+              {workMeta && <WorkMetaFields v={boot?.meta ?? workMeta} form={FORM} onChange={touch} />}
+              <KindField initial={fv.kind} form={FORM} onChange={touch} ready={p.buildable} />
               {/* 사진 · 표지 · 순서는 사진·3D 탭으로 옮겼다 (Studio IA v2) — 여기는 표지만 보여 주고 그 탭으로 보낸다 */}
-              <div className="lf-row lf-se__coverrow">
+              {!work && <div className="lf-row lf-se__coverrow">
                 <span className="lf-thumb lf-se__coverthumb">{draftCover ? <img src={draftCover.url} alt={t('Cover')} /> : <ImageIcon size={20} aria-hidden />}</span>
                 <span className="lf-stack lf-grow" style={{ gap: 2, minWidth: 0 }}>
                   <span className="lf-se__label">{t('Cover')}</span>
@@ -464,15 +541,19 @@ export default function EditProject() {
                   {(own.length > 0 || versions.length > 0) && <span className="lf-caption">{t('Showcase items · {n}', { n: own.length + (versions.length ? 1 : 0) })}</span>}
                 </span>
                 <Button size="sm" variant="secondary" onClick={() => goTab('showcase')}>{t(draftCover ? 'Change in Showcase' : 'Add in Showcase')}</Button>
-              </div>
+              </div>}
             </section>
+            {work && (own.length || versions.length
+              ? <MediaCard photos={own} coverId={draftCover?.id ?? null} version={(ready.find((r) => r.isCurrent) ?? latest)?.number ?? null} viewable={!!p.current?.capabilities?.view3d} go={pickView} />
+              : <StartCards go={pickView} />)}
             <BuildLogCard projectId={p.id} total={buildLog.total} rows={buildLog.rows} />
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Instructions')}><InstructionsVersions projectId={p.id} pdfs={pdfs} versions={versions} /></section>
             <LinksField projectId={p.id} links={links} />
           </div>
           <aside className="lf-stack lf-se__rail" style={{ gap: 16 }}>
+            {work && composition && <WorkComposition photos={own.length} version={(ready.find((r) => r.isCurrent) ?? latest)?.number ?? null} info={composition} published={published} changes={publishInfo?.changes ?? 0} go={pickView} />}
             {galleryPreview}
-            <section className="lf-panel lf-stack" aria-label={t('Publishing')} style={{ gap: 10 }}>
+            {!work && <section className="lf-panel lf-stack" aria-label={t('Publishing')} style={{ gap: 10 }}>
               <h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Publishing')}</h2>
               <dl className="lf-se__facts">
                 <dt>{t('Status')}</dt><dd data-tone={published ? 'success' : undefined}>{t(p.status[0]!.toUpperCase() + p.status.slice(1))}</dd>
@@ -484,7 +565,7 @@ export default function EditProject() {
               </dl>
               {published && <p className="lf-caption">{t('New photos, the cover and the instructions PDF reach visitors when you publish changes. Text and settings are saved when you press Save changes.')}</p>}
               <Button fullWidth onClick={() => goTab('publish')}>{t('Go to Publish')}</Button>
-            </section>
+            </section>}
           </aside>
         </div>
       </div>
@@ -504,8 +585,8 @@ export default function EditProject() {
           addModel={versions.length === 0 ? <ModelUpload projectId={p.id} first button={own.length ? 'secondary' : 'primary'} /> : null}
           modelStage={sel?.capabilities?.view3d && seen.has('showcase') ? (
             <div className="lf-stack" style={{ gap: 12 }}>
-              <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={460} camera={sel.camera} controls speed={(now.rotateSpeed || p.showcase.speed) as 'slow' | 'medium' | 'fast'}
-                background={(now.background || p.showcase.background) as 'studio_light' | 'studio_dark' | 'transparent'} poster={draftCover?.url ?? null} edges={previewEdges}>
+              <ModelPreview key={sel.id} revisionId={sel.id} handle={stage} height={460} camera={sel.camera} controls speed={(now.rotateSpeed || fv.showcase.speed) as 'slow' | 'medium' | 'fast'}
+                background={(now.background || fv.showcase.background) as 'studio_light' | 'studio_dark' | 'transparent'} poster={draftCover?.url ?? null} edges={previewEdges}>
                 {/* 방문자용 테두리를 바로 보여 준다 (VE05) */}
                 <span className="lf-mp__badge"><Eye size={14} aria-hidden />{t('Preview · Edges {level}', { level: t.ctx(EDGE_LABEL[previewEdges], 'edges') })}</span>
               </ModelPreview>
@@ -600,7 +681,7 @@ export default function EditProject() {
           modelSide={
             <aside className="lf-stack lf-se__side" aria-label={t('Showcase settings')} role="region">
               <section className="lf-panel lf-stack" aria-label={t('3D display for visitors')} style={{ gap: 4 }}>
-                <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D display for visitors')}</h2><p className="lf-caption">{t('This is how the 3D view looks on the work page. It is saved with the Save bar.')}</p></div>
+                <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D display for visitors')}</h2><p className="lf-caption">{t(work ? 'This is how the 3D view looks on the work page.' : 'This is how the 3D view looks on the work page. It is saved with the Save bar.')}</p></div>
                 <DisplayRows rows={[
                   { id: 'view', label: t('Default view'), value: sel?.camera ? t('Saved for v{v}', { v: sel.number }) : t('Automatic'),
                     body: sel?.capabilities?.view3d ? <>
@@ -610,9 +691,9 @@ export default function EditProject() {
                       }}>{t('Reset')}</Button></div> : <span className="lf-caption lf-row" style={{ gap: 6 }}>{t('Automatic — the whole model, from the front corner')}</span>}
                     </> : <span className="lf-caption">{t('Upload a 3D model to choose the angle.')}</span> },
                   { id: 'rotate', label: t('Auto-rotate'), value: (now.autoRotate ?? (p.showcase.autoRotate ? 'on' : 'off')) === 'off' ? t('Off') : t(({ slow: 'Slow', medium: 'Medium', fast: 'Fast' } as Record<string, string>)[now.rotateSpeed || p.showcase.speed] ?? 'Medium'),
-                    body: <RotateFields autoRotate={p.showcase.autoRotate} speed={p.showcase.speed} form={FORM} onChange={touch} /> },
-                  { id: 'edges', label: t('Edges for visitors'), value: t.ctx(EDGE_LABEL[previewEdges], 'edges'), body: <EdgesField initial={p.showcase.edges} form={FORM} onChange={touch} /> },
-                  { id: 'background', label: t('Background'), value: t(({ studio_light: 'Studio light', studio_dark: 'Studio dark', transparent: 'Transparent' } as Record<string, string>)[now.background || p.showcase.background] ?? 'Studio light'), body: <BackgroundField initial={p.showcase.background} form={FORM} onChange={touch} /> },
+                    body: <RotateFields autoRotate={fv.showcase.autoRotate} speed={fv.showcase.speed} form={FORM} onChange={touch} /> },
+                  { id: 'edges', label: t('Edges for visitors'), value: t.ctx(EDGE_LABEL[previewEdges], 'edges'), body: <EdgesField initial={fv.showcase.edges} form={FORM} onChange={touch} /> },
+                  { id: 'background', label: t('Background'), value: t(({ studio_light: 'Studio light', studio_dark: 'Studio dark', transparent: 'Transparent' } as Record<string, string>)[now.background || p.showcase.background] ?? 'Studio light'), body: <BackgroundField initial={fv.showcase.background} form={FORM} onChange={touch} /> },
                 ]} />
               </section>
               <section className="lf-panel lf-stack" aria-label={t('Cover photo')} style={{ gap: 10 }}>
@@ -659,7 +740,7 @@ export default function EditProject() {
       {/* ── Parts (D3 · PT01 ~ PT06): 부품 확인 · 내보내기 · 어림값 · Litor 버전 상태 | 누가 보는지 · 쇼케이스 / 조립 가능 */}
       <div {...panel('parts')}>
         <PartsEditor projectId={p.id} title={p.title} parts={parts} version={partsVersion} refused={refusedSync} prices={prices} hidden={p.permissions.viewParts !== 'everyone'} onShowcase={() => goTab('showcase')}
-          who={<WhoSelect name="viewParts" value={p.permissions.viewParts} label="Who can see the parts list" form={FORM} />} />
+          who={<WhoSelect name="viewParts" value={fv.permissions.viewParts} label="Who can see the parts list" form={FORM} />} />
       </div>
 
       {/* ── Links (WE04): 어디서 더 구할 수 있는지 | 작품 페이지에서 보이는 모습 · 판매 상태 뜻 */}
@@ -667,6 +748,7 @@ export default function EditProject() {
         <div className={draftLinks.length ? 'lf-se__grid' : undefined}>
           <div className="lf-stack" style={{ gap: 16, minWidth: 0 }}>
             <div className="lf-se__note"><Info size={18} aria-hidden /><div><b>{t('Where else can people get this?')}</b><p className="lf-caption">{t('Add your store, Rebrickable page or any page. Lefa doesn’t sell or take payment — visitors leave Lefa and go to your page.')}</p></div></div>
+            {work && <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Visitors see it as soon as you save.')}</p>}
             {/* 저장하지 못했을 때 (WE06 Links · couldn’t save): 다른 줄은 그대로이고, 고치던 값도 남아 있다 */}
             {fail?.kind === 'links' && (
               <Alert tone="danger" title={t('Couldn’t save your links')}>
@@ -719,9 +801,15 @@ export default function EditProject() {
               <ul className="lf-gs-list" aria-label={t('Before you publish')}>
                 {checklist.map(([l, ok]) => <li key={l} data-ok={ok || undefined}>{ok ? <CircleCheck size={16} /> : <Circle size={16} />}{l}</li>)}
               </ul>
-              <RightsCheck rights={p.rights} published={!!p.publishedAt} form={FORM} onToggle={setRightsOk} />
+              {work ? <p className="lf-caption">{t('You check the changes and the rights on the next screen, then publish.')}</p>
+                : <RightsCheck rights={p.rights} published={!!p.publishedAt} form={FORM} onToggle={setRightsOk} />}
               <div className="lf-row lf-row--wrap lf-se__publishbar" data-published={published || undefined}>
-                {published ? <>
+                {work ? <>
+                  {published && <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')} confirm={{ title: t('Unpublish this work?'), description: t('Visitors can no longer open it. It goes back to a draft that only you can see.'), confirmLabel: t('Unpublish'), tone: 'primary' }}>{t('Unpublish…')}</ActionButton>}
+                  {published && !!publishInfo?.changes && <Button variant="ghost" onClick={() => setDiscarding(true)}>{t('Discard changes')}</Button>}
+                  {published && mediaV2 && <Button variant="secondary" className="lf-se__promo" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'publish'))}>{t('Make a promo')}</Button>}
+                  <LinkButton href={`/studio/projects/${p.id}/publish`} variant="primary" icon={<Globe size={16} />}>{t('Check and publish')}</LinkButton>
+                </> : published ? <>
                   <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')} confirm={{ title: t('Unpublish this work?'), description: t('Visitors can no longer open it. It goes back to a draft that only you can see.'), confirmLabel: t('Unpublish'), tone: 'primary' }}>{t('Unpublish…')}</ActionButton>
                   {mediaV2 && <Button variant="secondary" className="lf-se__promo" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'publish'))}>{t('Make a promo')}</Button>}
                   {p.visibility === 'unlisted' && <Button variant="secondary" loading={publishing} onClick={() => publish('public')}>{t('Make public')}</Button>}
@@ -742,7 +830,7 @@ export default function EditProject() {
             )}
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Visibility and permissions')}>
               <div><h2 className="lf-h2">{t('Rights & permissions')}</h2><p className="lf-caption">{t('By default, people can only view your work on Lefa. You choose everything else, one setting at a time.')}</p></div>
-              <PermissionFields p={p.permissions} form={FORM} />
+              <PermissionFields p={fv.permissions} form={FORM} />
             </section>
             <section className="lf-se__danger lf-se__danger--work" aria-label={t('Delete work')}>
               <div><div className="lf-se__rowtitle">{t('Delete this work')}</div><p className="lf-caption">{t('Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.')}</p></div>
@@ -770,7 +858,17 @@ export default function EditProject() {
       </div>
 
       {/* 저장 막대 (WE01 · WE04): 바뀐 칸 · 고칠 링크 수 · 저장 중 · 저장하지 못함(다시 해 보기). 휴대폰(WEM02 · 03)은 Overview · Showcase · Links에 늘 있다 */}
-      {(changed.length > 0 || fail || PHONE_BAR.includes(tab)) && (
+      {work && <Dialog open={discarding} onOpenChange={setDiscarding} size="sm" title={t('Discard unpublished changes?')} description={t('Visitors keep seeing what they see now.')}
+        footer={<><Button variant="ghost" onClick={() => setDiscarding(false)}>{t('Cancel')}</Button><Button variant="primary" onClick={async () => {
+          const r = await discardProjectChanges(p.id); if (r?.error) { toast({ title: t(r.error), tone: 'danger' }); return; }
+          auto.forget(); reopen();
+        }}>{t('Discard changes')}</Button></>} />}
+      {/* 휴대폰: 게시 확인은 늘 아래에 (링크 탭은 저장 막대가 있다) */}
+      {work && tab !== 'links' && (
+        <div className="lf-wk__bar"><LinkButton href={`/studio/projects/${p.id}/publish`} variant="primary" icon={<Globe size={16} />}>
+          {published && publishInfo?.changes ? t('Check and publish · changes: {n}', { n: publishInfo.changes }) : t('Check and publish')}</LinkButton></div>
+      )}
+      {(changed.length > 0 || fail || (work ? tab === 'links' : PHONE_BAR.includes(tab))) && (
         <div className="lf-se__savebar" role="region" aria-label={changed.length ? t('Unsaved changes') : t('Save changes')}
           data-idle={!changed.length && !fail ? true : undefined} data-phone={PHONE_BAR.includes(tab) ? true : undefined}>
           {fail ? <span className="lf-se__savestate lf-se__savefail" data-failed role="alert"><AlertTriangle size={16} aria-hidden />{t('Couldn’t save')} · <button type="button" className="lf-link" onClick={retry}>{t('Retry')}</button></span>

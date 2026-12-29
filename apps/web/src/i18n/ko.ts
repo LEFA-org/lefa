@@ -267,3 +267,4 @@ import { creatorWork } from './ko/creator-work'; Object.assign(ko, creatorWork);
 import { creatorJournal } from './ko/creator-journal'; Object.assign(ko, creatorJournal); // 제작 일지
 import { creatorPublish } from './ko/creator-publish'; Object.assign(ko, creatorPublish); // 게시 확인 · 게시 해제
 import { creatorExploreBase } from './ko/creator-explore-base'; Object.assign(ko, creatorExploreBase); // 탐색 · 검색 데이터 (제작 방식 · 주제)
+import { creatorSedit } from './ko/creator-sedit'; Object.assign(ko, creatorSedit); // 작업실 · 작품 편집
