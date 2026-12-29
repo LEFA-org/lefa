@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { LENGTH_CONFIG } from '../src/lib/media-length-config';
 import { initialSnapshot } from '../src/lib/media-project-save';
-import { formatBlock, formatOf, missingSteps, recommend, stagedOrder, type Material } from '../src/lib/media-recommend';
+import { formatBlock, formatCatalog, formatOf, missingSteps, recommend, stagedOrder, type Material } from '../src/lib/media-recommend';
 import { isTemplateSlug } from '../src/lib/media-project-config';
 import { sfxSettingOf } from '../src/lib/media-scene/audio-events';
 
@@ -11,7 +11,7 @@ const ids = (x: Partial<Material>) => recommend(m(x)).map((e) => e.id);
 
 describe('recommend', () => {
   it('follows the table: at most two examples, the first is the best fit', () => {
-    expect(ids({ photos: 1 })).toEqual(['cover-photo', 'closeup-cards']);
+    expect(ids({ photos: 1 })).toEqual(['cover-photo', 'web-tour']);
     expect(ids({ photos: 3 })).toEqual(['cards', 'story-video']);
     expect(ids({ source: 'work', photos: 4, records: 4 })).toEqual(['process-video', 'cards']);
     expect(ids({ source: 'work', model: 'steps' })).toEqual(['build-video', 'hero-photo']);
@@ -33,6 +33,21 @@ describe('recommend', () => {
     expect(formatBlock('photo', m({ photos: 2 }))).toMatchObject({ action: 'add-photos' });
     expect(formatBlock('photo', m({ photos: 1 }))).toBeNull();
     expect(formatBlock('video', m({ source: 'work', model: 'steps' }))).toBeNull();
+  });
+  it('lists every format with what is missing, and only names templates that exist', () => {
+    const items = (x: Partial<Material>, loops = true) => formatCatalog(m(x), { loops }).flatMap((g) => g.items);
+    const block = (x: Partial<Material>, id: string) => items(x).find((i) => i.id === id)?.block?.action ?? null;
+    expect(block({ photos: 1 }, 'assembly')).toBe('add-model');
+    expect(block({ photos: 1 }, 'loop')).toBe('add-model');
+    expect(block({ photos: 1 }, 'cover')).toBeNull();
+    expect(block({ photos: 2 }, 'thumbnail')).toBe('add-photos');
+    expect(block({ source: 'work', model: 'no-steps' }, 'assembly')).toBe('turn-video');
+    expect(block({ source: 'work', model: 'steps' }, 'story')).toBe('add-photos');
+    expect(block({ source: 'work', model: 'steps' }, 'cards')).toBe('add-photos');
+    expect(items({ photos: 1 }, false).some((i) => i.id === 'loop')).toBe(false);
+    for (const x of [{ photos: 1 }, { photos: 3 }, { source: 'work' as const, model: 'steps' as const }]) {
+      for (const i of items(x)) if (i.template) expect(isTemplateSlug(i.template), i.template).toBe(true);
+    }
   });
   it('derives the format from kind and template', () => {
     expect(formatOf({ kind: 'image', template: 'blank' })).toBe('photo');

@@ -1,7 +1,7 @@
 // Media Lab v2 편집기 껍데기 (D5 ED00 · ED01 · ED05 · EDM01): 한 화면, 늘 어두운 편집기 테마(data-theme="dark" — 사이트가 밝은 테마여도 바뀌지 않는다), 두 모드.
 // 위 막대 56 · 왼쪽 320 · 가운데(미리보기) · 오른쪽 360. Template: 미리보기 + 비율 · 안전영역 + 장면 줄. Fine-tune: 미리보기(뷰포트 도구) + 재생 줄 + 타임라인.
 // 왼쪽 · 오른쪽 · 가운데 아래는 자리(slots.tsx) — 다음 단계가 내용만 바꾼다. 휴대폰(SHELL_CONFIG.phoneMaxWidth 아래): 미리보기 위, Template은 아래 탭 줄
-import { CircleHelp, Activity, Ellipsis, ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, Redo2, Type, Undo2, WandSparkles, X } from 'lucide-react';
+import { CircleHelp, Info, Activity, Ellipsis, ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, Redo2, Type, Undo2, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, IconButton, SegmentedControl, Tab, TabList, TabPanel, Tabs, useToast } from 'ultima-ds';
 import { ExportPanelHost } from '@/components/media/export/ExportPanel';
@@ -24,6 +24,8 @@ import { releaseThumbModels } from '@/lib/media/thumbs';
 import { EDITOR_CONFIG } from '@api/lib/media-editor-config';
 import { setAspect } from '@api/lib/media-quick';
 import { applyQualityFix } from '@api/lib/media-scene/quality';
+import { stagedOrder } from '@api/lib/media-recommend';
+import { buildStepsOf } from '@api/lib/media-scene/template-state';
 import { PROJECTS_MAX } from '@api/lib/media-project-config';
 import { CAMERA_DOCK_CONFIG } from '@api/lib/media-direction-config';
 import { IMAGE_TEXT_PANEL } from '@api/lib/media-text-style-config';
@@ -312,6 +314,12 @@ function useShownSnapshot(sh: Shell) {
 function Banners({ sh }: { sh: Shell }) {
   const { ed, t } = sh;
   return <>
+    {/* 실제 단계가 없는 모델의 조립 · 분해 영상 (IA v3.1 · PRD R04): 임의의 순서를 실제 설계처럼 보이게 하지 않는다 */}
+    {!sh.image && stagedOrder(sh.s, buildStepsOf(sh.p.model)) && (
+      <div className="lf-mle-banner" role="note" data-testid="staged-order">
+        <Info size={16} aria-hidden /><span><b>{t('Staged order')}</b> · {t('This file has no build steps, so the order in this video is staged for looks. It isn’t how the model was built.')}</span>
+      </div>
+    )}
     {ed.restore && (
       <div className="lf-mle-banner" role="alert">
         <TriangleAlert size={16} aria-hidden /><span>{t('Some changes from your last visit weren’t saved.')}</span>

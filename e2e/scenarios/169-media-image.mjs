@@ -12,7 +12,7 @@ import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readMedia } from '../../apps/api/src/lib/media-files.ts';
 import { exportReady, exportSettled, startExport } from '../export-panel.mjs';
-import { findSmallTargets, toSource, sourceContinue, openGroup } from '../lib.mjs';
+import { findSmallTargets, toSource, sourceContinue, chooseSetup, openGroup } from '../lib.mjs';
 
 /** MEDIA_CONFIG.image.size (apps/api/src/lib/media-config.ts) — 시나리오는 설정 파일을 직접 읽지 못해(확장자 없는 import) 같은 값을 적어 둔다. 바뀌면 이 표도 */
 const IMAGE_SIZE = { '4:5': [1080, 1350], '1:1': [1080, 1080], '9:16': [1080, 1920], '16:9': [1920, 1080] };
@@ -83,14 +83,12 @@ export default {
     await p.locator('input[type=file][multiple]').first().setInputFiles({ name: 'tower.png', mimeType: 'image/png', buffer: photo() });
     await axe(p, 'dark · Source (before Type)');
     await p.getByRole('button', { name: 'Continue' }).click();
-    await h1(p).filter({ hasText: 'What do you want to make?' }).waitFor();
-    expect(await p.locator('.lf-mwiz__steps li[aria-current=step]').innerText().then((x) => /Type/.test(x)), 'Continue on Source does not go to Type');
-    const kinds = p.getByTestId('mv2-kind');
-    expect(await kinds.getByRole('radio').count() === 2, 'the Type step does not have two cards');
-    expect(await kinds.getByRole('radio', { name: /^Video/ }).isChecked(), 'Video is not the default');
-    await axe(p, 'dark · Type step');
-    await p.locator('.lf-mkind__card[data-kind=image]').click();
-    await p.getByTestId('mv2-kind-continue').click();
+    await h1(p).filter({ hasText: 'Make something new' }).waitFor();
+    expect(await p.locator('.lf-mwiz__steps').count() === 0, 'the New media screen shows the wizard steps');
+    const picks = await p.getByTestId('mv2-example').evaluateAll((l) => l.map((x) => x.dataset.example));
+    expect(picks.join() === 'cover-photo,web-tour', `one photo suggests ${picks}`);
+    await axe(p, 'dark · New media');
+    await chooseSetup(p, 'image');
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     // Setup: 길이 칸이 없다, 비율 카드마다 크기 · 기본 4:5
     expect(await p.getByRole('radiogroup', { name: 'Length' }).count() === 0, 'an image shows a length field');
@@ -200,7 +198,7 @@ export default {
     await axe(m, 'dark · phone Format sheet');
     await phone.close();
 
-    // 4b. 이미지 Source 모양: ?kind=image는 종류를 이미 알아 Type을 건너뛴다 — 사진 한 장만 받는 칸 → Continue는 바로 Setup
+    // 4b. 이미지 Source 모양: ?kind=image는 종류를 이미 알아 "새로 만들기"를 건너뛴다 — 사진 한 장만 받는 칸 → Continue는 바로 Setup
     await p.goto(`${base}/studio/media/new?kind=image`, { waitUntil: 'networkidle' }); await skipTour(p);
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     await p.locator('label.lf-mwiz__card', { hasText: 'A photo' }).click();
@@ -212,17 +210,16 @@ export default {
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     expect(await p.getByRole('radiogroup', { name: 'Length' }).count() === 0, '?kind=image shows a length field');
 
-    // 4c. 작품 페이지에서 작품을 골라 오면(?source=work&work=) 작품은 이미 고른 것 — 첫 화면이 Type. Back은 Source(그 작품이 골라진 채), Continue는 Setup
+    // 4c. 작품 페이지에서 작품을 골라 오면(?source=work&work=) 작품은 이미 고른 것 — 첫 화면이 "새로 만들기". "자료 바꾸기"는 Source(그 작품이 골라진 채)
     await p.goto(`${base}/studio/media/new?source=work&work=${work}`, { waitUntil: 'networkidle' }); await skipTour(p);
-    await h1(p).filter({ hasText: 'What do you want to make?' }).waitFor();
-    expect(await p.locator('.lf-mwiz__steps li[aria-current=step]').innerText().then((x) => /Type/.test(x)), 'a work entry does not open on Type');
-    await p.locator('.lf-mkind__card[data-kind=image]').click();
-    await p.getByTestId('mv2-kind-continue').click();
+    await h1(p).filter({ hasText: 'Make something new' }).waitFor();
+    expect((await p.getByTestId('mv2-source-card').innerText()).includes(workTitle), 'the source card does not show the work');
+    await chooseSetup(p, 'image');
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     expect(await p.getByLabel('Project name').inputValue() === `${workTitle} · Image`, `the image name does not start from the work: ${await p.getByLabel('Project name').inputValue()}`);
-    await p.getByRole('button', { name: 'Back' }).first().click();
-    await h1(p).filter({ hasText: 'What do you want to make?' }).waitFor();
-    await p.getByRole('button', { name: 'Back' }).first().click();
+    await p.getByRole('button', { name: 'Back', exact: true }).first().click();
+    await h1(p).filter({ hasText: 'Make something new' }).waitFor();
+    await p.getByRole('button', { name: 'Change source' }).click();
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     expect(await p.getByRole('radio', { name: new RegExp(workTitle) }).first().isChecked(), 'the work from the entry is not picked on Source');
 

@@ -249,3 +249,4 @@ import { legalLinks } from './ja/legal-links'; Object.assign(ja, legalLinks); //
 // 피드백 시스템
 import { userFeedback } from './ja/user-feedback';
 Object.assign(ja, userFeedback);
+import { mediaV31EntryJa } from './ja/media-v31-entry'; Object.assign(ja, mediaV31EntryJa); // Media Lab v3.1 作る画面の提案 · Studio の提案

@@ -214,26 +214,34 @@ export const findSmallTargets = (min = 44, mark = false) => {
  */
 export async function toSource(h1, opts) {
   const page = h1.page();
-  // 언어와 무관하게: Type 단계는 종류 카드(.lf-mkind__card), Source 단계는 시작 재료 라디오(mv2-source)로 알아본다
-  const card = page.locator('.lf-mkind__card'); const src = page.locator('input[name="mv2-source"]');
+  // 언어와 무관하게: "새로 만들기"(2단계)는 자료 카드(mv2-source-card), Source 단계는 시작 재료 라디오(mv2-source)로 알아본다
+  const card = page.getByTestId('mv2-source-card'); const src = page.locator('input[name="mv2-source"]');
   await card.first().or(src.first()).waitFor(opts);
-  if (await card.count()) { await page.locator('.lf-mwiz__bar').getByRole('button').first().click(); await src.first().waitFor(opts); }
+  if (await card.count()) { await card.getByRole('button').click(); await src.first().waitFor(opts); } // "자료 바꾸기"
+}
+
+/** "새로 만들기"에서 이름 · 화면비부터 정하는 길: 모든 형식을 열고(휴대폰은 묶음) "직접 설정하기" → Setup. kind = 'video' | 'image' */
+export async function chooseSetup(page, kind = 'video') {
+  const all = page.getByTestId('mv2-all-formats'); const group = page.getByTestId(`mv2-group-${kind === 'image' ? 'photo' : 'video'}`);
+  await all.or(group).first().waitFor();
+  const toggle = (await all.count()) ? all : group;
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.getByTestId(`mv2-setup-${kind}`).click();
 }
 
 /**
  * Source에서 고를 것을 다 고른 뒤: Continue를 눌러 Setup('Name it and pick an aspect ratio')까지 간다.
- * Continue 뒤에 Type 단계가 나오면(종류를 아직 모르는 진입) 원하는 종류(기본 video)를 고르고 한 번 더 Continue, ?kind= · ?template= 처럼 종류를 아는 진입은 바로 Setup이다.
+ * Continue 뒤에 "새로 만들기"가 나오면(종류를 아직 모르는 진입) 원하는 종류(기본 video)의 "직접 설정하기", ?kind= · ?template= 처럼 종류를 아는 진입은 바로 Setup이다.
  * Continue 단추가 아직 눌릴 수 없으면(고른 것이 안 읽힘) 눌릴 때까지 기다린다. opts는 waitFor의 옵션
  */
 export async function sourceContinue(page, kind = 'video', opts) {
   await page.getByRole('button', { name: 'Continue' }).click();
-  const card = page.locator('.lf-mkind__card'); const setup = page.locator('input[name="mv2-aspect"]');
+  const card = page.getByTestId('mv2-step2'); const setup = page.locator('input[name="mv2-aspect"]');
   // 이미지 + 3D 모델이 있는 작품(PHOTO_MODE · MEDIA_LAB_V2)은 Setup 앞에 "어떻게 만들까요?" — 기본인 지금 화면 그대로로 간다 (D30)
   const how = page.getByTestId('photo-how-continue');
   await card.first().or(setup.first()).or(how).waitFor({ state: 'attached', ...opts });
   if (await card.count()) {
-    await page.locator(`.lf-mkind__card[data-kind=${kind}]`).click();
-    await page.getByTestId('mv2-kind-continue').click();
+    await chooseSetup(page, kind);
     await setup.first().or(how).waitFor({ state: 'attached', ...opts });
   }
   if (await how.count()) { await how.click(); await setup.first().waitFor({ state: 'attached', ...opts }); }
