@@ -1,13 +1,12 @@
-// 탐색 첫 화면 (E01, CREATOR_SPACE_ENABLED): 첫 방문 소개 · 주제와 제작 방식 거르기 · 다음 장면 · 추천 묶음.
+// 탐색 첫 화면 (E01, CREATOR_SPACE_ENABLED): 첫 방문 소개 · 다음 장면 · 추천 묶음.
 // 데이터는 lib/explore-home — 비어 있는 블록은 그리지 않는다
-import { ArrowRight, Box, Calendar, Camera, Check, ChevronRight, Plus } from 'lucide-react';
-import { useLocation } from 'react-router';
+import { ArrowRight, Box, Calendar, Camera, ChevronRight, Plus } from 'lucide-react';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { Tag } from '@/ui';
 import { useT } from '@/lib/i18n';
-import type { HomeBlocks, Sample, Scene, ViewForm, WorkFilters } from '@api/lib/explore-home';
-import { PRODUCTION_METHODS, WORK_TOPICS } from '@api/lib/creator-space-config';
+import type { HomeBlocks, Sample, Scene, ViewForm } from '@api/lib/explore-home';
+import { PRODUCTION_METHODS } from '@api/lib/creator-space-config';
 
 export const FORM_LABEL: Record<ViewForm, string> = { photo: 'Photos', video: 'Video', tour: 'Tour', '3d': '3D' };
 export const MADE_LABEL = Object.fromEntries(PRODUCTION_METHODS) as Record<string, string>;
@@ -53,34 +52,6 @@ export function ExploreIntro({ samples }: { samples: Sample[] }) {
         <LinkButton href={`/signup?next=${encodeURIComponent('/studio/projects/new')}`} variant="primary" icon={<Plus size={16} />}>{t('Add your work')}</LinkButton>
       </div>
     </section>
-  );
-}
-
-/** 주제 · 제작 방식 (서로 독립). 상태는 주소에 — 피드 ↔ 갤러리를 오가도 남는다 */
-export function ExploreFilters({ filters }: { filters: WorkFilters }) {
-  const t = useT(); const here = useLocation();
-  const href = (key: 'topic' | 'made', v?: string) => {
-    const q = new URLSearchParams(here.search); q.delete('page'); if (v) q.set(key, v); else q.delete(key);
-    return `/explore${q.size ? `?${q}` : ''}`;
-  };
-  const chip = (key: 'topic' | 'made', v: string | undefined, label: string, check: boolean) => {
-    const on = filters[key] === v;
-    return <LinkButton key={label} href={href(key, v)} scroll={false} variant={on ? 'soft' : 'ghost'} aria-current={on ? 'page' : undefined} icon={check && on ? <Check size={14} /> : undefined}>{t(label)}</LinkButton>;
-  };
-  return (
-    <div className="lf-ex-filters">
-      <nav className="lf-ex-topics" aria-label={t('Topics')}>
-        {chip('topic', undefined, 'All', true)}
-        {WORK_TOPICS.map(([v, l]) => chip('topic', v, l, true))}
-      </nav>
-      <div className="lf-ex-made">
-        <span className="lf-caption">{t('Build method')}</span>
-        <nav aria-label={t('Build method')}>
-          {chip('made', undefined, 'Any', false)}
-          {PRODUCTION_METHODS.map(([v, l]) => chip('made', v, l, false))}
-        </nav>
-      </div>
-    </div>
   );
 }
 

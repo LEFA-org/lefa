@@ -4,7 +4,7 @@ import { useLoaderData, useLocation, useNavigation } from 'react-router';
 import { ChipLink } from '@/components/ChipLink';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { ExploreBar } from '@/components/ExploreBar';
-import { ExploreFilters, ExploreIntro, MoreBlocks, PickedScenes } from '@/components/ExploreHome';
+import { ExploreIntro, MoreBlocks, PickedScenes } from '@/components/ExploreHome';
 import { ExploreFirstVisit } from '@/components/ExploreFirstVisit';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
 import { LegalLinks } from '@/components/LegalLinks';
@@ -49,7 +49,6 @@ export default function ExplorePage() {
     return (
       <main className="lf-page">
         <ExploreBar view="gallery" tab={tab} space={!!creator} left={<h1 className="lf-title">{t('Gallery')}</h1>} />
-        {creator && <ExploreFilters filters={creator.filters} />}
         <GalleryToolbar categories={cats.map((c) => c.name)} total={total} />
         {items.length ? (
           <><div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>{hasMore && <ShowMore page={page} />}</>
@@ -81,7 +80,6 @@ export default function ExplorePage() {
     <main className="lf-page">
       {creator && !signedIn && <ExploreIntro samples={creator.samples} />}
       <ExploreBar view="feed" tab={tab} categories={cats.map((c) => c.name)} space={!!creator} />
-      {creator && <ExploreFilters filters={creator.filters} />}
       <div className="lf-feed-layout">
         {switching ? <FeedColumnSkeleton /> : <div className="lf-feed-col">
           {welcome && <WelcomeImport name={welcome.name} />}
