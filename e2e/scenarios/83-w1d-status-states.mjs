@@ -30,7 +30,7 @@ export default {
     expect(!!workId, 'no E2E Car work to start from');
 
     if (!on) {
-      await p.goto(`${base}/studio/projects/${workId}?tab=publish`); await p.locator('.lf-se__head').waitFor();
+      await p.goto(`${base}/studio/projects/${workId}?tab=publish`); await p.locator('.lf-se__head, .lf-wk__head').waitFor();
       expect(await p.getByRole('link', { name: 'Make a video' }).count() === 0, 'Work editor shows “Make a video” while the switch is off');
       expect(await p.getByRole('button', { name: 'Make a promo' }).count() === 0, 'Work editor shows “Make a promo” while the switch is off');
       await p.goto(`${base}/projects/${workId}`); await p.getByRole('button', { name: 'More' }).last().click();
@@ -40,8 +40,8 @@ export default {
     }
 
     // 1. Work editor(머리에는 더 이상 영상 단추가 없다) → Publish 탭의 "Make a promo" → 새 프로젝트 2단계(Setup), E2E Car가 출처다
-    await p.goto(`${base}/studio/projects/${workId}?tab=publish`); await p.locator('.lf-se__head').waitFor();
-    expect(await p.locator('.lf-se__headtools').getByRole('link', { name: 'Make a video' }).count() === 0, 'the Work editor header still has “Make a video”');
+    await p.goto(`${base}/studio/projects/${workId}?tab=publish`); await p.locator('.lf-se__head, .lf-wk__head').waitFor();
+    expect(await p.locator('.lf-se__headtools, .lf-wk__head').getByRole('link', { name: 'Make a video' }).count() === 0, 'the Work editor header still has “Make a video”');
     await p.getByRole('button', { name: 'Make a promo' }).click();
     await p.waitForURL((u) => u.pathname === '/studio/media/new' && u.searchParams.get('source') === 'work' && u.searchParams.get('work') === workId && u.searchParams.get('intent') === 'promo' && u.searchParams.get('origin') === 'publish');
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

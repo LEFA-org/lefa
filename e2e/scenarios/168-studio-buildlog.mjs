@@ -67,7 +67,9 @@ export default {
       // 자리: 기본 정보 바로 아래 · 왼쪽 열 (오른쪽 300px 열이 아니다) · Instructions 위
       const box = (loc) => loc.boundingBox();
       const basics = await box(p.getByRole('region', { name: 'Basics' })); const cb = await box(card); const instr = await box(p.getByRole('region', { name: 'Instructions' }));
-      expect(cb.y >= basics.y + basics.height - 1 && cb.y - (basics.y + basics.height) < 40, `the card is not right below Basics (gap ${Math.round(cb.y - (basics.y + basics.height))}px)`);
+      // 작업실은 그 사이에 "Photos · 3D" 카드가 하나 있다
+      const above = process.env.E2E_CREATOR_SPACE === '0' ? basics : await box(p.getByRole('region', { name: /^(Photos · 3D|Start with)$/ }));
+      expect(above.y >= basics.y - 1 && cb.y >= above.y + above.height - 1 && cb.y - (above.y + above.height) < 40, `the card is not right below the card above it (gap ${Math.round(cb.y - (above.y + above.height))}px)`);
       expect(Math.abs(cb.x - basics.x) < 2 && Math.abs(cb.width - basics.width) < 2, 'the card is not in the same column as Basics');
       expect(instr.y >= cb.y + cb.height - 1, 'the card is not above Instructions');
       // 버튼 위계: 기록이 있으면 보조 단추

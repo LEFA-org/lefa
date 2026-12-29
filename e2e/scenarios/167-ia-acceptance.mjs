@@ -130,7 +130,7 @@ export default {
     expect(sqlRun(`select cover_media_id || ' ' || published_cover_media_id from projects where id = '${work}'`) === `${photos[1]} ${photos[0]}`, `${mode}: the cover change reached the public side or didn’t save`);
     await open(p, `/studio/projects/${work}?tab=publish`);
     if (!v2) expect(await p.getByRole('button', { name: 'Make a promo' }).count() === 0, `${mode}: Make a promo shows`);
-    expect(await p.locator('.lf-se__headtools').getByRole('link', { name: 'Make a video' }).count() === 0, `${mode}: the work header still has “Make a video”`);
+    expect(await p.locator('.lf-se__headtools, .lf-wk__head').getByRole('link', { name: 'Make a video' }).count() === 0, `${mode}: the work header still has “Make a video”`);
     if (!lab) {
       // MEDIA_LAB=0: 사이드바에 Media Lab 링크가 없고, 작품 화면은 미디어 로더를 부르지 않는다
       expect(await p.locator('.lf-studio__nav').getByRole('link', { name: 'Media Lab' }).count() === 0, 'media off: the sidebar links to Media Lab');
