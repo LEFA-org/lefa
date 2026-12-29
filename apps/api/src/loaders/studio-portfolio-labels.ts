@@ -3,6 +3,7 @@ import { isUuid } from '@api/lib/analytics-events';
 import { requireViewer } from '@api/lib/auth';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { db } from '@api/lib/db';
+import { exhibitionView } from '@api/lib/exhibitions';
 import { ensureShortLink, ensureTargetLink } from '@api/lib/short-links';
 import { shortAddress, siteHost, siteOrigin } from '@api/lib/site-host';
 import { mediaUrl } from '@api/lib/storage';
@@ -10,7 +11,7 @@ import { projectPublic, studioWork, suspended } from '@api/lib/visibility';
 import { headers, notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
-export const LABEL_KINDS = ['project', 'profile', 'exhibition', 'series'] as const;
+export const LABEL_KINDS = ['project', 'profile', 'exhibition', 'series', 'poster'] as const;
 export type LabelKind = (typeof LABEL_KINDS)[number];
 
 type Row = {
@@ -39,6 +40,7 @@ function mine(kind: LabelKind, uid: string): Promise<Row[]> {
 }
 
 // Studio › QR 라벨 · 작가 카드 (?kind=project|profile|exhibition|series&id=). 내 것만 — 남의 id는 404.
+// poster는 전시 포스터 — 대상 · 공개 조건 · 짧은 주소는 exhibition과 같다.
 // 짧은 주소는 지금 공개인 대상에만 만든다. 공개가 아니면 내용 미리보기만 주고 주소 · QR은 없다
 export async function load({ sp }: LoadArgs) {
   if (!creatorSpaceOn()) notFound();
@@ -46,12 +48,13 @@ export async function load({ sp }: LoadArgs) {
   const id = kind === 'profile' ? undefined : sp.id || undefined;
   const v = await requireViewer(`/studio/portfolio/labels?kind=${kind}${id && isUuid(id) ? `&id=${id}` : ''}`);
   if (id && !isUuid(id)) notFound();
-  const all = await mine(kind, v.id);
+  const target = kind === 'poster' ? 'exhibition' : kind;
+  const all = await mine(target, v.id);
   if (id && !all.some((r) => r.id === id)) notFound();
   const picked = id ? all.find((r) => r.id === id)! : all.find((r) => r.open) ?? null;
   let link: { url: string; text: string } | null = null;
   if (picked?.open) {
-    const slug = kind === 'project' ? await ensureShortLink(picked.id, v.id) : await ensureTargetLink(kind, picked.id, v.id);
+    const slug = target === 'project' ? await ensureShortLink(picked.id, v.id) : await ensureTargetLink(target, picked.id, v.id);
     if (slug) {
       const h = await headers();
       link = { url: `${siteOrigin(h)}/r/${slug}`, text: shortAddress(siteHost(h), slug) };
@@ -69,5 +72,12 @@ export async function load({ sp }: LoadArgs) {
       year: picked.year ?? null, physical: !!picked.physical, starts: picked.starts ?? null, ends: picked.ends ?? null, venue: picked.venue ?? '',
     },
     link,
+    poster: kind === 'poster' && picked ? await posterOf(v.id, picked.id) : null,
   };
+}
+
+/** 포스터에 넣는 것 — 방문자가 관람 페이지에서 보는 것만 (비공개 · 링크 공개 · 초안 · 숨김 작품은 제목 · 사진이 오지 않고, 끝난 뒤 '안내만'이면 소개 · 작품이 빈다) */
+async function posterOf(uid: string, id: string) {
+  const x = await exhibitionView(uid, id);
+  return x && { role: x.role, intro: x.intro.replace(/\s+/g, ' ').trim(), works: x.works.map((w) => ({ title: w.title, image: w.cover?.url ?? null })) };
 }

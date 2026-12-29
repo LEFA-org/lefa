@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Eye, Plus, QrCode, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Check, Eye, Image as ImageIcon, Plus, QrCode, Trash2, UserRound, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, useNavigate } from 'react-router';
 import { Button, Field, IconButton, Input, NativeSelect, Radio, Textarea, useToast } from 'ultima-ds';
@@ -192,6 +192,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: (version: string) => void })
               <p className="lf-caption">{t('The QR codes open the visitor page or a work.')}</p>
               <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
                 <LinkButton href={`${STUDIO_PORTFOLIO_PATH}/labels?kind=exhibition&id=${x.id}`} icon={<QrCode size={16} />}>{t('Make QR labels')}</LinkButton>
+                <LinkButton href={`${STUDIO_PORTFOLIO_PATH}/labels?kind=poster&id=${x.id}`} icon={<ImageIcon size={16} />}>{t('Make an exhibition poster')}</LinkButton>
                 <LinkButton href={`${STUDIO_PORTFOLIO_PATH}/labels?kind=profile`} icon={<UserRound size={16} />}>{t('Creator card')}</LinkButton>
               </div>
             </section>

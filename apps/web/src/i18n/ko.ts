@@ -279,3 +279,4 @@ import { uiFeedback } from './ko/ui-feedback'; Object.assign(ko, uiFeedback); //
 import { restMedia } from './ko/rest-media'; Object.assign(ko, restMedia); // Media Lab · 출력 전 작가명 · 워터마크
 import { uiWizard } from './ko/ui-wizard'; Object.assign(ko, uiWizard); // 스토리 시작 흐름
 import { uiStoryBlocks } from './ko/ui-story-blocks'; Object.assign(ko, uiStoryBlocks); // 투어 블록 · 설계와 실물
+import { uiPoster } from './ko/ui-poster'; Object.assign(ko, uiPoster); // 전시 포스터

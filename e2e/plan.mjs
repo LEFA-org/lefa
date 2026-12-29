@@ -251,3 +251,5 @@ ORDER.push('312-story-edit'); NEEDS['312-story-edit'] = [];
 ORDER.push('316-story-start'); NEEDS['316-story-start'] = [];
 // 전시관 '소개와 철학' 구역: 인용문 · 소개 · 관심 주제 · 링크, 빈 칸 숨김 (CREATOR_SPACE_ENABLED, 시드 계정 jun)
 ORDER.push('315-gallery-intro'); NEEDS['315-gallery-intro'] = [];
+// 전시 포스터 (시안 7-20 · 7-21, CREATOR_SPACE_ENABLED): 전시 편집 → 양식 셋 · A3/A2 · 실제 크기의 PNG · PDF에서 QR 읽기 · 공개 작품만 · 공개 전에는 내려받기 없음 · axe · 390px
+ORDER.push('314-exhibition-poster'); NEEDS['314-exhibition-poster'] = [];

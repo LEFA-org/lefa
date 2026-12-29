@@ -27,6 +27,24 @@
 .lf-qrl .ult-segmented__item { flex: 1; justify-content: center; }
 .lf-qrl__extra a { min-height: 44px; text-decoration: none; }
 
+/* 전시 포스터 (시안 7-20): 데스크톱은 왼쪽 고르기 · 오른쪽 미리보기와 상태, 휴대폰은 미리보기 → 양식 → 크기 → 전시 → 넣을 내용 */
+.lf-poster { max-width: 1120px; }
+.lf-poster .lf-qrl__body { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); grid-template-areas: 'kind preview' 'controls preview' 'controls status'; grid-template-rows: auto auto 1fr; }
+.lf-poster .lf-qrl__stage canvas { width: min(100%, 420px); border-radius: 0; }
+.lf-poster__status { grid-area: status; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.lf-poster__templates { margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-poster__templates p { margin: 8px 0 0; }
+.lf-poster__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lf-poster__card { position: relative; display: grid; gap: 4px; align-content: start; padding: 10px; border: 2px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-2); cursor: pointer; }
+.lf-poster__card input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.lf-poster__card[data-on] { border-color: var(--color-text-primary); }
+.lf-poster__card[data-off] { cursor: default; opacity: .6; }
+.lf-poster__card:focus-within { outline: 2px solid var(--color-border-focus, var(--color-brand-fg)); outline-offset: 2px; }
+.lf-poster__card canvas { width: 100%; height: auto; background: #fff; }
+.lf-poster__card b { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 15px; }
+.lf-poster__card span { font-size: 13px; color: var(--color-text-secondary); }
+.lf-poster__checks { display: flex; flex-wrap: wrap; column-gap: 20px; }
+
 @media (max-width: 760px) {
   .lf-studio:has(.lf-qrl) .lf-studio__bar { display: none; }
   .lf-qrl { display: flex; flex-direction: column; min-height: calc(100dvh - 20px); margin-bottom: -80px; padding: 0; border: 0; border-radius: 0; background: none; }
@@ -41,6 +59,14 @@
   .lf-qrl__foot { display: contents; }
   .lf-qrl__extra { justify-content: center; margin: 16px 0; }
   .lf-qrl__files { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; margin: auto -16px 0; padding: 12px 16px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+  .lf-poster .lf-qrl__body { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'preview' 'controls' 'status'; grid-template-rows: none; }
+  .lf-poster .lf-qrl__kind { display: none; }
+  .lf-poster .lf-qrl__stage canvas { width: min(100%, 300px); }
+  .lf-poster__templates { order: -2; }
+  .lf-poster__size { order: -1; }
+  .lf-poster__checks { display: grid; }
+  .lf-poster__cards { gap: 8px; }
+  .lf-poster__card { padding: 6px; }
 }
 
 .lf-qrl-print { display: none; }

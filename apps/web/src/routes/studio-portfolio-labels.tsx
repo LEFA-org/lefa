@@ -1,10 +1,12 @@
 // QR 라벨 · 작가 카드 (/studio/portfolio/labels, CREATOR_SPACE_ENABLED). 미리보기 · PNG · PDF · 인쇄는 lib/qr-label의 같은 배치를 그린 canvas 하나에서 나온다.
-// 전부 브라우저에서 만든다 — 서버에는 아무것도 올리지 않는다
+// 전부 브라우저에서 만든다 — 서버에는 아무것도 올리지 않는다. 전시 포스터(?kind=poster)는 components/creator/PosterMaker
 import { ArrowLeft, CircleCheck, ExternalLink, FileDown, Image as ImageIcon, Printer, Smartphone, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Checkbox, NativeSelect, SegmentedControl, useToast } from 'ultima-ds';
+import PosterMaker from '@/components/creator/PosterMaker';
+import { download as save, KindTabs, type Kind } from '@/components/creator/print-bits';
 import Link from '@/components/Link';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
@@ -20,23 +22,23 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('QR labels');
 
 type Data = Awaited<ReturnType<typeof load>>;
-type Kind = Data['kind'];
+type LabelData = Data & { kind: Exclude<Kind, 'poster'> };
+type LabelKind = LabelData['kind'];
 
-const TAB: Record<Kind, string> = { project: 'Work label', profile: 'Creator card', exhibition: 'Exhibition label', series: 'Series label' };
-const PICK: Record<Exclude<Kind, 'profile'>, string> = { project: 'Work', exhibition: 'Exhibition', series: 'Series' };
-const OPEN_NOTE: Record<Kind, string> = { project: 'Your work and gallery are public.', profile: 'Your gallery is public.', exhibition: 'The exhibition is public.', series: 'The series is public.' };
-const CLOSED_NOTE: Record<Kind, string> = {
+const PICK: Record<Exclude<LabelKind, 'profile'>, string> = { project: 'Work', exhibition: 'Exhibition', series: 'Series' };
+const OPEN_NOTE: Record<LabelKind, string> = { project: 'Your work and gallery are public.', profile: 'Your gallery is public.', exhibition: 'The exhibition is public.', series: 'The series is public.' };
+const CLOSED_NOTE: Record<LabelKind, string> = {
   project: 'Make the work public to get its QR code.', profile: 'Choose a handle to get your gallery’s QR code.',
   exhibition: 'Make the exhibition page public to get its QR code.', series: 'Make the series public to get its QR code.',
 };
-const EMPTY: Record<Kind, string> = { project: 'You have no public works yet.', profile: 'Choose a handle to get your gallery’s QR code.', exhibition: 'You have no public exhibition pages yet.', series: 'You have no public series yet.' };
+const EMPTY: Record<LabelKind, string> = { project: 'You have no public works yet.', profile: 'Choose a handle to get your gallery’s QR code.', exhibition: 'You have no public exhibition pages yet.', series: 'You have no public series yet.' };
 const SIZE_LABEL: Record<LabelFormat, string> = { label: '100×70mm', a6: 'A6', a5: 'A5', card: '90×55mm' };
 
 /** 데스크톱 · 휴대폰의 글이 다른 자리 (CSS가 하나만 보인다) */
 const both = (wide: string, narrow: string) => <><span className="lf-qrl__wide">{wide}</span><span className="lf-qrl__narrow">{narrow}</span></>;
 
 /** 글 · 주소 줄 (화면 언어로) */
-function inputOf(d: Data, t: T, format: LabelFormat, showBlurb: boolean, showAddress: boolean): LabelInput {
+function inputOf(d: LabelData, t: T, format: LabelFormat, showBlurb: boolean, showAddress: boolean): LabelInput {
   const x = d.selected!;
   const day = (iso: string) => t.date(`${iso}T00:00:00`, { year: 'numeric', month: 'short', day: 'numeric' });
   const meta = d.kind === 'project' ? [d.name, x.year, x.physical ? t('Physical build') : null]
@@ -74,15 +76,13 @@ async function drawLabel(canvas: HTMLCanvasElement, input: LabelInput) {
   }
 }
 
-function save(blob: Blob, name: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-}
-
 export default function StudioLabels() {
   const d = useLoaderData<typeof clientLoader>();
+  // 양식이 달라 다른 컴포넌트다 (key: 대상을 바꿀 때 앞의 그림이 남지 않게)
+  return d.kind === 'poster' ? <PosterMaker d={d} /> : <Labels d={d as LabelData} />;
+}
+
+function Labels({ d }: { d: LabelData }) {
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const card = d.kind === 'profile';
   const [size, setSize] = useState<Exclude<LabelFormat, 'card'>>('label');
@@ -95,7 +95,7 @@ export default function StudioLabels() {
   const { w, h } = LABEL_SIZES[format];
   const x = d.selected;
   const can = !!d.link && ready;
-  const go = (kind: Kind, id?: string) => router.push(`/studio/portfolio/labels?kind=${kind}${id ? `&id=${id}` : ''}`);
+  const go = (kind: LabelKind, id?: string) => router.push(`/studio/portfolio/labels?kind=${kind}${id ? `&id=${id}` : ''}`);
 
   useEffect(() => {
     setReady(false);
@@ -125,7 +125,6 @@ export default function StudioLabels() {
   };
   const printed = useCallback(() => { window.addEventListener('afterprint', () => setPrint(null), { once: true }); window.print(); }, []);
 
-  const tabs: Kind[] = d.kind === 'project' || d.kind === 'profile' ? ['project', 'profile'] : ['project', 'profile', d.kind];
   const picked = d.targets.find((r) => r.id === x?.id);
 
   return (
@@ -142,7 +141,7 @@ export default function StudioLabels() {
       <div className="lf-qrl__body">
         <div className="lf-qrl__kind">
           <span className="lf-qrl__legend lf-qrl__wide" aria-hidden>{t.ctx('Type', 'label')}</span>
-          <SegmentedControl aria-label={t.ctx('Type', 'label')} value={d.kind} onValueChange={(k) => go(k as Kind)} options={tabs.map((k) => ({ value: k, label: t(TAB[k]) }))} />
+          <KindTabs kind={d.kind} id={x?.id} />
         </div>
 
         <figure className="lf-qrl__preview">

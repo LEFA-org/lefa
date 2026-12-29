@@ -103,20 +103,27 @@ export function layoutLabel(input: LabelInput, measure: Measure): { w: number; h
 }
 
 /**
- * 그림 한 장짜리 PDF (실제 mm 크기의 한 쪽). rgb = 픽셀마다 3바이트. 무손실(Flate)이라 QR 가장자리가 번지지 않는다.
- * PrintScaling None: 인쇄할 때 "맞춤"으로 줄이지 않게
+ * 그림 한 장짜리 PDF (실제 mm 크기의 한 쪽). rgb = 픽셀마다 3바이트. 무손실(Flate)이라 QR 가장자리가 번지지 않는다
  */
 export async function labelPdf(rgb: Uint8Array<ArrayBuffer>, pxW: number, pxH: number, wMm: number, hMm: number): Promise<Uint8Array<ArrayBuffer>> {
   const image = new Uint8Array(await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const draw = `q ${mmToPt(wMm).toFixed(3)} 0 0 ${mmToPt(hMm).toFixed(3)} 0 0 cm /Im0 Do Q`;
+  return pdfFile(wMm, hMm, draw, [`<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.length} >>\nstream\n`, image, '\nendstream']);
+}
+
+/**
+ * 한 쪽짜리 PDF의 뼈대 (전시 포스터 lib/poster도 쓴다). draw = 쪽의 그리기 명령(ASCII), image = /Im0 객체.
+ * PrintScaling None: 인쇄할 때 "맞춤"으로 줄이지 않게
+ */
+export async function pdfFile(wMm: number, hMm: number, draw: string, image: (string | Uint8Array<ArrayBuffer>)[]): Promise<Uint8Array<ArrayBuffer>> {
   const enc = new TextEncoder();
   const W = mmToPt(wMm).toFixed(3), H = mmToPt(hMm).toFixed(3);
-  const draw = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
   const objects: (string | Uint8Array<ArrayBuffer>)[][] = [
     ['<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>'],
     ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
     [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >>`],
     [`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`],
-    [`<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.length} >>\nstream\n`, image, '\nendstream'],
+    image,
   ];
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let at = 0;
