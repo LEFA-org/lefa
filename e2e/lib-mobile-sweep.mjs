@@ -1,10 +1,11 @@
 // 휴대폰(390 × 844)에서 깨지는 화면 찾기: 사이트와 Studio · 설정의 주요 화면을 돌면서
 //  ① 가로 스크롤이 생기는지 ② 글이 한 글자 폭으로 눌린 칸(좁은 칸에 긴 글이 세로로 쌓임)이 있는지 ③ 오른쪽 화면 밖으로 삐져나온 것이 있는지 ④ 글끼리 겹침 ⑤ 잘림 ⑥ 누르는 곳(단추 · 링크 · 탭 · 칩 · 입력 칸)이 44 × 44보다 작은지(lib.mjs의 findSmallTargets; 글 속 인라인 링크는 WCAG 예외)를 뽑는다
 // 스크롤 상자 안(가로 탭 · 표 · 캐러셀)과 숨은 것(닫힌 서랍)은 센 곳에서 뺀다. 다만 표 칸은 스크롤 상자 안이어도 센다(findSqueezed): 살 것 표가 "수량"을 한 글자씩 쌓고도 지나갔던 자리
+// 시간이 길어 언어마다 한 시나리오(122-mobile-sweep-en · -ko · -ja)로 나눴다. 화면 · 폭 · 검사는 여기 한 곳에 있다
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { editorTab, findSmallTargets, findSqueezed, publishProject } from '../lib.mjs';
+import { editorTab, findSmallTargets, findSqueezed, publishProject } from './lib.mjs';
 
 const LDR = ['0 Mobile sweep', '0 Name: mobile-sweep.ldr', '0 Author: e2e', '', '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3004.dat', '1 1 40 0 0 1 0 0 0 1 0 0 0 1 3022.dat', ''].join('\n');
 
@@ -44,21 +45,25 @@ const probe = () => {
   return found.slice(0, 8);
 };
 
-export default {
-  name: 'the main screens fit a phone: no sideways scroll, no text squeezed into a sliver, nothing pushed off the right edge, every tap target is at least 44px',
+/** 한 언어(lang)의 훑기 시나리오. E2E_MOBILE_LANGS에 없는 언어는 아무것도 하지 않는다 */
+export const mobileSweep = (lang) => ({
+  name: `the main screens fit a phone (${lang}): no sideways scroll, no text squeezed into a sliver, nothing pushed off the right edge, every tap target is at least 44px`,
   tags: ['mobile', 'studio'],
-  async run({ b, base, expect, p }) {
+  async run({ b, base, expect, p, state }) {
+    if (!(process.env.E2E_MOBILE_LANGS ?? 'en,ko,ja').split(',').includes(lang)) return;
     const bad = [];
-    const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-    // 한 작품 (Studio · 작품 화면용): 데스크톱 쪽 p로 만들고, 휴대폰 문맥이 같은 로그인으로 돈다
-    const file = join(mkdtempSync(join(tmpdir(), 'lefa-e2e-mob-')), 'mobile-sweep.ldr'); writeFileSync(file, LDR);
-    await p.goto(`${base}/studio/projects/new`);
-    await p.fill('input[name=title]', 'E2E Mobile'); await p.selectOption('select[name=category]', 'Vehicles');
-    await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
-    const editor = p.url().split('?')[0]; const id = editor.split('/').pop();
-    await editorTab(p, 'Showcase'); await p.setInputFiles('input[name=model]', file); await p.getByRole('button', { name: 'Upload' }).click();
-    await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
-    await publishProject(p);
+    // 한 작품 (Studio · 작품 화면용): 데스크톱 쪽 p로 만들고, 휴대폰 문맥이 같은 로그인으로 돈다. 같은 실행에서 앞 언어 조각이 만들어 두었으면 그것을 쓴다
+    if (!state.mobileSweepWork) {
+      const file = join(mkdtempSync(join(tmpdir(), 'lefa-e2e-mob-')), 'mobile-sweep.ldr'); writeFileSync(file, LDR);
+      await p.goto(`${base}/studio/projects/new`);
+      await p.fill('input[name=title]', 'E2E Mobile'); await p.selectOption('select[name=category]', 'Vehicles');
+      await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
+      state.mobileSweepWork = p.url().split('?')[0];
+      await editorTab(p, 'Showcase'); await p.setInputFiles('input[name=model]', file); await p.getByRole('button', { name: 'Upload' }).click();
+      await p.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
+      await publishProject(p);
+    }
+    const editor = state.mobileSweepWork; const id = editor.split('/').pop();
 
     const storageState = await p.context().storageState();
     const host = new URL(base).hostname;
@@ -67,7 +72,7 @@ export default {
     const account = ['/library', '/library?tab=parts', '/notifications', '/settings', '/settings/profile', '/settings/notifications', '/settings/help', '/settings/benefits', '/settings/blocked', '/settings/connections', '/settings/account',
       '/studio', '/studio/projects', '/studio/posts', '/studio/feedback', '/studio/instruction-reports', '/studio/stats', '/studio/portfolio', '/studio/projects/new', '/studio/posts/new', '/studio/import', '/studio/import/new'];
     // 폭 × 언어: 한국어 · 일본어는 글이 더 길어 먼저 깨진다. 360은 작은 안드로이드
-    const WIDTHS = (process.env.E2E_MOBILE_WIDTHS ?? '390,360').split(',').map(Number); const LANGS = (process.env.E2E_MOBILE_LANGS ?? 'en,ko,ja').split(',');
+    const WIDTHS = (process.env.E2E_MOBILE_WIDTHS ?? '390,360').split(',').map(Number);
     const sweep = async (ctx, pages, label, width, lang) => {
       const m = await ctx.newPage();
       for (const path of pages) {
@@ -89,7 +94,6 @@ export default {
     await lp.goto(`${base}/login`); await lp.fill('input[name=email]', 'alex@lefa.local'); await lp.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([lp.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 }), lp.click('button[type=submit]')]);
     const demoState = await loginCtx.storageState(); await loginCtx.close();
-    await lp.close().catch(() => {});
     // 시드 작품 · 게시물 · 창작자 주소는 둘러보기 화면에서 하나씩
     const dctx0 = await b.newContext({ storageState: demoState, viewport: { width: 1280, height: 900 } }); const dp = await dctx0.newPage();
     await dp.goto(`${base}/explore`, { waitUntil: 'networkidle' });
@@ -97,7 +101,7 @@ export default {
     const dataPages = [await pick('/projects/'), await pick('/u/'), '/u/alex'].filter(Boolean);
     await dp.goto(`${base}/studio/posts`, { waitUntil: 'networkidle' }); const post = await dp.locator('a[href^="/studio/posts/"]').first().getAttribute('href').catch(() => null); if (post) dataPages.push(post);
     await dctx0.close();
-    for (const width of WIDTHS) for (const lang of LANGS) {
+    for (const width of WIDTHS) {
       const phone = { viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
       const ck = [{ name: 'lefa_lang', value: lang, domain: host, path: '/' }];
       const c1 = await b.newContext({ storageState, ...phone }); await c1.addCookies(ck); await sweep(c1, [...site, ...account, ...mine], 'new account', width, lang); await c1.close();
@@ -105,4 +109,4 @@ export default {
     }
     expect(!bad.length, `broken on a phone:\n${bad.join('\n')}`);
   },
-};
+});

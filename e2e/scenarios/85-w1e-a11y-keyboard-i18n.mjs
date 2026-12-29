@@ -1,8 +1,7 @@
-// Media Lab v2 접근성 · 품질 게이트 (PRD 5 접근성 · 7 DoD, IA 1 원칙, W1-E) — 지금 main에서 도는 것만:
+// Media Lab v2 접근성 · 품질 게이트 (PRD 5 접근성 · 7 DoD, IA 1 원칙, W1-E) 가운데 키보드 · 움직임 · 언어. axe 훑기는 85-w1e-a11y-axe.
+// 지금 main에서 도는 것만:
 // 1. 새 프로젝트 2단계를 키보드만으로 (Tab · 화살표 · Space · Enter): 단계가 바뀌면 제목으로 초점, 초점 순서는 문서 순서, 초점이 늘 보인다
 // 2. 편집기를 키보드만으로: 레일 · Inspector 탭(화살표로 옮기고 고른다) · 이름 바꾸기 대화상자와 Export 메뉴를 닫으면 초점이 연 단추로 돌아온다
-// 3. axe 훑기 (wcag2a · wcag2aa, 심각 · 치명 0): E2E 계정이 갈 수 있는 모든 Media 화면 × 다크 · 라이트 × 데스크톱 1440 · 휴대폰 390 (+ 로그인 전 공개 화면).
-//    휴대폰에서는 가로로 넘치지 않는다. 애니메이션이 끝난 뒤에 잰다
 // 4. 움직임 줄이기(prefers-reduced-motion: reduce)를 켜면 Media 화면에서 끝없이 도는 애니메이션이 없다 (불러오는 동안의 표시도 멈춘다)
 // 5. html lang이 고른 언어 (en · ko · ja) — 모든 Media 화면
 // 6. ko · ja로 그린 Media 화면에 번역 카탈로그의 영어 문장이 그대로 남아 있지 않다 (카탈로그에 있는데 그 언어로 안 바뀐 것 = 실패).
@@ -11,38 +10,25 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { AxeBuilder } from '@axe-core/playwright';
 import { build } from 'esbuild';
-import { openExport, startExport } from '../export-panel.mjs';
 import { toSource } from '../lib.mjs';
+import { a11yTitle, exportStill, h1, mediaRoutes, openAs, settle, visit } from '../lib-w1e-a11y.mjs';
 
-const RUN = Date.now().toString(36);
 const root = new URL('../..', import.meta.url).pathname;
 
 /** 웹의 번역 카탈로그(영어 문장 → ko · ja)를 묶어서 읽는다 (TS 모듈이라 esbuild로) */
 async function catalogs(dir) {
-  const out = join(dir, `85-catalogs-${RUN}.mjs`);
+  const out = join(dir, `85-catalogs-${Date.now().toString(36)}.mjs`);
   await build({ entryPoints: [join(root, 'apps/web/src/i18n/index.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error' });
   return (await import(pathToFileURL(out).href)).CATALOGS;
 }
 
 export default {
-  name: 'Media Lab a11y sweep: keyboard-only wizard and editor, axe on every Media screen (dark/light, desktop/phone), reduced motion, lang, no English left in ko/ja',
-  tags: ['media', 'a11y', 'mobile', 'i18n', 'w1e', 'tplmerge'],
-  async run({ p, b, base, expect, ready, artifacts }) {
+  name: 'Media Lab a11y: keyboard-only wizard and editor, reduced motion, lang, no English left in ko/ja',
+  tags: ['media', 'a11y', 'i18n', 'w1e', 'tplmerge'],
+  async run({ p, b, base, expect, artifacts, state }) {
     if (process.env.E2E_MEDIA_V2 === '0') return; // 꺼진 모습은 65가 본다
     const problems = [];
-    const h1 = (page) => page.getByRole('heading', { level: 1 });
-    // 애니메이션 · 전환이 끝날 때까지 (끝없이 도는 것은 빼고 — 4에서 따로 본다)
-    const settle = async (page) => {
-      await page.waitForLoadState('networkidle').catch(() => {});
-      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), null, { timeout: 8000 }).catch(() => {});
-    };
-    const axe = async (page, label) => {
-      await settle(page);
-      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
-      for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`axe ${label}: ${v.id} (${v.impact}) — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
-    };
     // 지금 초점: 이름 · 문서 안 위치 · 보이는 초점 표시(요소나 그것을 감싼 label의 outline · box-shadow)
     const focused = (page) => page.evaluate(() => {
       const el = document.activeElement; if (!el || el === document.body) return null;
@@ -97,7 +83,7 @@ export default {
     expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'step 3 does not move focus to its heading');
     const trail3 = [];
     await tabTo(p, (f) => f.tag === 'input' && f.role !== 'radio', trail3);
-    const title = `E2E Car · A11y ${RUN}`;
+    const title = a11yTitle();
     await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type(title);
     await tabTo(p, (f) => f.role === 'radio', trail3); // 비율
     for (let i = 0; i < 4 && !(await p.getByRole('radio', { name: /^1:1/ }).isChecked()); i++) await p.keyboard.press('ArrowRight');
@@ -171,47 +157,17 @@ export default {
     }
     checkTrail('overview', trail5);
 
-    // 결과 화면이 있게: 스틸 PNG 하나 (68과 같은 길)
-    await openExport(p, base, project); // D5: 편집기 위 내보내기 패널
-    await p.getByRole('radio', { name: 'Still image' }).click();
-    const jobId = await startExport(p);
-    await p.getByTestId('export-status').getByText('Ready').waitFor({ timeout: 120000 });
+    const jobId = await exportStill(p, base, project);
+    state.a11y85 = { id, title, jobId }; // axe 조각이 이어 쓴다
 
-    // ── 3. axe 훑기
-    const slugs = ['cinematic-reveal', 'hero-reveal']; // 공개 템플릿 상세: 쇼케이스 · 모델 투어
-    const PUBLIC = ['/tools/media', '/tools/media/templates', ...slugs.map((s) => `/tools/media/templates/${s}`), '/tools/media/try'];
-    const STUDIO = ['/studio/media', '/studio/media?tab=exports', '/studio/media/new', project, `${project}/check`, `${project}/edit`, `${project}/quick`, `${project}/export`, `${project}/exports`, `${project}/exports/${jobId}`];
-    const ROUTES = [...PUBLIC, ...STUDIO];
-    writeFileSync(join(artifacts, '85-routes.json'), JSON.stringify({ public: PUBLIC, studio: STUDIO.map((r) => r.replace(id, ':id').replace(jobId, ':jobId')) }, null, 2));
+    const { ROUTES } = mediaRoutes(id, jobId);
     const storageState = await p.context().storageState();
-    const open = async (opts) => { const c = await b.newContext(opts); if (opts.theme) await c.addCookies([{ name: 'lefa_theme', value: opts.theme, url: base }]); if (opts.lang) await c.addCookies([{ name: 'lefa_lang', value: opts.lang, url: base }]); return c; };
-    const visit = async (page, path) => {
-      await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 20000 });
-      await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 20000 }).catch(() => {});
-      await h1(page).first().waitFor({ timeout: 15000 });
-      if (path.endsWith('/export')) await page.waitForFunction(() => { const el = document.querySelector('[data-testid=export-checks]'); return !!el && !el.textContent.includes('Checking this browser'); }, null, { timeout: 60000 });
-    };
-    for (const theme of ['dark', 'light']) for (const [form, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
-      const phone = form === 'phone';
-      const signedIn = await open({ storageState, viewport, theme, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
-      const signedOut = await open({ viewport, theme, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
-      const q = await signedIn.newPage(); const anon = await signedOut.newPage();
-      for (const [page, list, who] of [[q, ROUTES, 'signed in'], [anon, PUBLIC, 'signed out']]) for (const path of list) {
-        await visit(page, path);
-        await axe(page, `${theme} ${form} ${who} ${path.replace(id, ':id').replace(jobId, ':jobId')}`);
-        if (phone) {
-          const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-          if (over > 1) problems.push(`${theme} phone ${who} ${path.replace(id, ':id')}: ${over}px wider than the phone`);
-        }
-      }
-      await signedIn.close(); await signedOut.close();
-    }
 
     // ── 4. 움직임 줄이기: 화면을 연 뒤 끝없이 도는 CSS 애니메이션이 없다
-    const calm = await open({ storageState, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const calm = await openAs(b, base, { storageState, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const c = await calm.newPage();
     for (const path of ROUTES) {
-      await visit(c, path); await settle(c);
+      await visit(c, base, path); await settle(c);
       const running = await c.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations === Infinity)
         .map((a) => { const t = a.effect?.target; return `${a.animationName ?? a.constructor.name} on ${t?.className?.toString().split(' ')[0] || t?.tagName}`; }));
       if (running.length) problems.push(`reduced motion ${path.replace(id, ':id').replace(jobId, ':jobId')}: still animating — ${[...new Set(running)].slice(0, 3).join(', ')}`);
@@ -223,7 +179,7 @@ export default {
     const ownWords = [title, 'E2E Car', 'Lefa', 'LEFA', 'Media Lab', 'BrickLink', 'Studio', 'LDraw', 'MP4', 'WebM', 'PNG', 'JPG', 'JPEG', 'WebP', 'GIF', 'GPU', 'fps', 'MB', 'Sample Car', 'Voltron', 'Gingerbread House', 'Lefa Samples', 'Samples', 'Instagram', 'TikTok', 'YouTube', 'Reels', 'Shorts'];
     const leftovers = {}; const suspects = {};
     for (const lang of ['en', 'ko', 'ja']) {
-      const ctx = await open({ storageState, viewport: { width: 1440, height: 900 }, lang });
+      const ctx = await openAs(b, base, { storageState, viewport: { width: 1440, height: 900 }, lang });
       const page = await ctx.newPage();
       const cat = CAT[lang] ?? {};
       const keys = Object.keys(CAT.ko);
@@ -231,7 +187,7 @@ export default {
       const toRe = (k) => new RegExp(`^${k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{\w+\\?\}/g, '.+?')}$`);
       const patterns = keys.filter((k) => k.includes('{') && cat[k] && cat[k] !== k && /[A-Za-z]{3,}/.test(k.replace(/\{\w+\}/g, ''))).map((k) => [k, toRe(k), toRe(cat[k])]);
       for (const path of ROUTES) {
-        await visit(page, path);
+        await visit(page, base, path);
         const got = await page.getAttribute('html', 'lang');
         if (got !== lang) problems.push(`html lang on ${path.replace(id, ':id')} is “${got}”, expected “${lang}”`);
         if (lang === 'en') continue;
@@ -257,7 +213,7 @@ export default {
     writeFileSync(join(artifacts, '85-i18n-leftovers.json'), JSON.stringify({ leftovers, suspects }, null, 2));
     for (const [k, v] of Object.entries(leftovers)) problems.push(`untranslated in ${k}: ${[...new Set(v)].slice(0, 4).map((s) => `“${s}”`).join(', ')}`);
 
-    writeFileSync(join(artifacts, '85-problems.txt'), problems.join('\n'));
-    expect(!problems.length, `Media quality gates: ${problems.length} problems (${artifacts}/85-problems.txt) — ${problems.slice(0, 3).join(' · ')}\n${problems.join('\n')}`);
+    writeFileSync(join(artifacts, '85-keyboard-i18n-problems.txt'), problems.join('\n'));
+    expect(!problems.length, `Media quality gates: ${problems.length} problems (${artifacts}/85-keyboard-i18n-problems.txt) — ${problems.slice(0, 3).join(' · ')}\n${problems.join('\n')}`);
   },
 };
