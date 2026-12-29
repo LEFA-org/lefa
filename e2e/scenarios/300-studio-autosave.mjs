@@ -61,7 +61,7 @@ export default {
       await a.goto(edit(draft)); await saved(a);
       expect(await a.getByRole('button', { name: 'Save changes' }).count() === 0, 'the save button is still there');
       await desc(a).fill('A steam elephant with a boiler on its back.');
-      await a.getByRole('button', { name: 'Story & expression' }).click();
+      await a.getByRole('checkbox', { name: 'Story & expression' }).check({ force: true });
       await a.getByText('For design reference', { exact: true }).click();
       await a.getByRole('radio', { name: 'Physical' }).or(a.getByRole('button', { name: 'Physical', exact: true })).or(a.getByRole('tab', { name: 'Physical' })).first().click();
       await stateIs(a, 'pending'); await saved(a);
