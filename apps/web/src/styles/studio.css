@@ -616,6 +616,7 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
   .lf-wk__bar { display: flex; position: sticky; z-index: 20; bottom: 0; margin: auto -16px -80px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
   .lf-wk__bar .ult-button { flex: 1; justify-content: center; min-height: 48px; }
   .lf-wk__grid .ult-button, .lf-wk__grid .ult-segmented button, .lf-wk__conflict .ult-button { min-height: 44px; }
+  .lf-wk__grid .lf-bl__actions .ult-button, .lf-wk__grid .lf-bl__empty .ult-button { min-height: 48px; } /* 제작 기록 카드의 휴대폰 단추는 48px 그대로 */
   .lf-wk__grid .ult-chip { min-height: 44px; }
   .lf-wk__grid .ult-segmented { display: flex; width: 100%; }
   .lf-wk__grid .ult-segmented > * { flex: 1; min-width: 0; padding-inline: 4px; }
