@@ -41,16 +41,16 @@ export async function filmSources(userId: string, workId: unknown): Promise<Film
   const parsed = s ? parseStory(s.draft) : null;
   const story: StoryDoc = parsed?.ok ? visibleStory(parsed.story) : { blocks: [] };
   const points = story.blocks.flatMap((b) => b.data.points ?? []).filter((p) => p.mediaId);
-  const journal = await db.execute(sql`select title, made_on::text as made_on, excerpt_text, to_jsonb(excerpt_media_ids) as excerpt_media, to_jsonb(media_ids) as media, selected
-    from journal_entries where project_id = ${workId} order by made_on nulls last, position`) as unknown as { title: string; made_on: string | null; excerpt_text: string; excerpt_media: string[]; media: string[]; selected: boolean }[];
-  const wanted = [...new Set([...points.map((p) => p.mediaId!), ...journal.flatMap((j) => [...j.excerpt_media, ...j.media])])];
+  const journal = await db.execute(sql`select title, made_on::text as made_on, excerpt_text, to_jsonb(excerpt_media_ids) as excerpt_media, selected
+    from journal_entries where project_id = ${workId} order by made_on nulls last, position`) as unknown as { title: string; made_on: string | null; excerpt_text: string; excerpt_media: string[]; selected: boolean }[];
+  const wanted = [...new Set([...points.map((p) => p.mediaId!), ...journal.flatMap((j) => j.excerpt_media)])];
   // 내 사진인 것만 (동영상 · 남의 것 · 지운 것은 뺀다)
   const own = wanted.length ? await db.execute(sql`select id, storage_key from media where owner_id = ${userId} and kind = 'image' and id in (${inList(wanted)})`) as unknown as Row[] : [];
   const urls = new Map([...own, ...rows].map((r) => [r.id as string, mediaUrl(r.storage_key as string)]));
-  // 창작자가 일지에서 고른 기록만 쓴다 — 안 고른 기록의 사진 · 제목은 영상에 들어가지 않는다
+  // 창작자가 일지에서 고른 기록과, 그 안에서 공개하려고 고른 사진만 쓴다 (JournalTab의 '제작 과정 영상 만들기'와 같은 규칙)
   const chosen = journal.filter((j) => j.selected);
   let records: Record_[] = chosen.flatMap((j) => {
-    const mediaId = [...j.excerpt_media, ...j.media].find((id) => urls.has(id));
+    const mediaId = j.excerpt_media.find((id) => urls.has(id));
     if (!mediaId) return [];
     const caption = (j.excerpt_text.trim().split('\n')[0] || j.title.trim()).slice(0, FILM_CONFIG.text.line);
     return [{ mediaId, asset: null, date: j.made_on, label: j.title.trim().slice(0, FILM_CONFIG.text.label), caption }];

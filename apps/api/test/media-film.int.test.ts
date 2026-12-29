@@ -15,6 +15,7 @@ describe.skipIf(!url)('video presets', () => {
   const stamp = Date.now(); const who: Record<'a' | 'b', Who> = {} as never;
   const flag = process.env.MEDIA_LAB_V2; const dir = mkdtempSync(join(tmpdir(), 'lefa-film-'));
   let work = ''; let bare = '';
+  let hidden = '';
 
   const web = (path: string, as: Who | null, init: RequestInit = {}) => {
     const headers = new Headers(init.headers); if (as) headers.set('cookie', `lefa_session=${as.cookie}`);
@@ -40,13 +41,13 @@ describe.skipIf(!url)('video presets', () => {
     const photo = async () => (await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: `media/${who.a.id}/${randomUUID()}.jpg`, mime: 'image/jpeg', width: 40, height: 30, bytes: 100 }).returning())[0]!.id;
     const project = async (title: string) => (await db.insert(t.projects).values({ ownerId: who.a.id, slug: `${title.toLowerCase()}-${stamp}`, title, permissions: {} as never }).returning())[0]!.id;
     work = await project('Elephant'); bare = await project('Bare');
-    const cover = await photo(); const second = await photo();
+    const cover = await photo(); const second = await photo(); const unpublished = await photo(); hidden = unpublished;
     await db.insert(t.projectMedia).values([{ projectId: work, mediaId: cover, position: 0 }, { projectId: work, mediaId: second, position: 1 }]);
     await db.update(t.projects).set({ coverMediaId: cover }).where(o.eq(t.projects.id, work));
     await db.insert(t.journalEntries).values([
-      { projectId: work, title: 'Legs', madeOn: '2026-08-02', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', excerptText: 'The gear slipped.', mediaIds: [cover], position: 0, selected: true },
-      { projectId: work, title: 'Trunk', madeOn: '2026-08-16', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', mediaIds: [second], position: 1, selected: true },
-      { projectId: work, title: 'Not picked', madeOn: '2026-08-20', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', excerptText: 'UNPICKED', mediaIds: [second], position: 2 },
+      { projectId: work, title: 'Legs', madeOn: '2026-08-02', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', excerptText: 'The gear slipped.', mediaIds: [unpublished, cover], excerptMediaIds: [cover], position: 0, selected: true },
+      { projectId: work, title: 'Trunk', madeOn: '2026-08-16', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', mediaIds: [second], excerptMediaIds: [second], position: 1, selected: true },
+      { projectId: work, title: 'Not picked', madeOn: '2026-08-20', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', excerptText: 'UNPICKED', mediaIds: [second], excerptMediaIds: [second], position: 2 },
     ]);
   });
   afterAll(async () => {
@@ -71,6 +72,8 @@ describe.skipIf(!url)('video presets', () => {
     const s = await snapshotOf(r.id);
     expect(film.filmParts(s).map((p) => p.caption)).toEqual(['The gear slipped.', 'Trunk']);
     expect(JSON.stringify(s)).not.toMatch(/SECRET-MEMO|BODY-ONLY|UNPICKED|Not picked/);
+    const [kept] = await db.select().from(t.media).where(o.eq(t.media.id, hidden));
+    expect(JSON.stringify(s)).not.toContain(kept!.storageKey); // 고른 기록이라도 공개 사진으로 안 고른 것은 안 들어간다
     expect(s.film!.dates!['entry-1']).toEqual({ source: '2026-08-02', value: '2026-08-02' });
     const journal = await db.select().from(t.journalEntries).where(o.eq(t.journalEntries.projectId, work));
     expect(journal.map((j) => j.version)).toEqual([1, 1, 1]);
