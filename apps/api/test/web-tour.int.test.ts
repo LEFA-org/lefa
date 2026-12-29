@@ -146,7 +146,7 @@ describe.skipIf(!url)('web tours', () => {
     expect(seen.tour.images).toHaveLength(1);
     const file = await web(seen.tour.images[0].url, null);
     expect(file.status).toBe(200);
-    expect(file.headers.get('cache-control')).toBe(`public, max-age=${config.TOUR_CACHE_SECONDS}`);
+    expect(file.headers.get('cache-control')).toBe('public, no-cache');
     const bytes = Buffer.from(await file.arrayBuffer()).toString('latin1');
     expect(bytes).not.toContain('GPS-HOME');
     expect(bytes).toContain('one');

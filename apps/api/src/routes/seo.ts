@@ -44,5 +44,6 @@ export async function SITEMAP(req: Request) {
     ...profiles.map((p) => url(`/@${encodeURIComponent(p.handle)}`, day(p.updated_at))),
     ...projects.map((p) => url(`/projects/${p.id}`, day(p.updated_at))),
     '</urlset>', ''].join('\n');
-  return new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+  // 쓸 때마다 다시 만든다 — 비공개로 바뀐 작품이 옛 목록에 남지 않게 (R12)
+  return new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, no-cache' } });
 }

@@ -1,13 +1,11 @@
 // 웹 투어 (Media Lab v3.1 R05 · S02 · V01): 화면과 서버가 함께 쓰는 순수 부분 — 저장된 관람 포인트 읽기 · 확대 위치 계산 · 게시본과의 차이.
 import { MAX_VIEWPOINTS, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX } from './media-scene/viewpoints';
 
-/** 게시한 사진 사본을 브라우저가 들고 있는 시간 (초). 게시 해제 뒤에도 이만큼은 보일 수 있다 */
-export const TOUR_CACHE_SECONDS = 300; // TBD
 /** 게시(교체 포함) 횟수: 한 사람 [번, 창 ms] */
 export const TOUR_PUBLISH_LIMIT = [20, 3_600_000] as const; // TBD
 /** 확대 상한 */
 export const TOUR_ZOOM_MAX = 8; // TBD
-/** 공개용 사진 사본의 파일 이름 앞머리 — /files가 이것으로 짧게 캐시한다 */
+/** 공개용 사진 사본의 파일 이름 앞머리 — 원본과 사본을 가른다 */
 export const TOUR_FILE_PREFIX = 'tour-';
 
 export type TourFocus = { cx: number; cy: number; zoom: number };

@@ -1,7 +1,8 @@
 // 공유 카드 (S1 · SHW-03): GET /og/projects/:id.png · /og/u/:handle.png · /og/default.png — 웹 서버(server.mjs · Vite)가 /og를 API로 넘긴다.
 // 작품은 주소로 누구나 열 수 있는 것(링크 공개 포함 — 공유한 링크가 미리보기를 띄워야 한다)만 표지 · 제목을 그린다.
 // 초안 · 비공개 · 숨김 · 정지 · 없는 것은 모두 같은 기본 카드 — 제목 · 표지는 물론 "있다"는 것도 드러내지 않는다.
-// 카드는 검색엔진 색인 대상이 아니다 (noindex). 같은 입력이면 같은 ETag라 304로 끝난다
+// 카드는 검색엔진 색인 대상이 아니다 (noindex). 같은 입력이면 같은 ETag라 304로 끝난다.
+// 작품 · 프로필 카드는 쓸 때마다 다시 묻는다 (no-cache, R12) — 비공개로 바꾼 뒤에 옛 제목 · 표지가 캐시에서 나오지 않게
 import { sql } from 'drizzle-orm';
 import { db } from '@api/lib/db';
 // 카드를 그리는 곳(sharp)은 Node 구현뿐이다 — Workers 번들에서는 package.json imports가 platform/og-image.workers.ts로 바꿔 sharp를 번들에 넣지 않는다 (나중에 컨테이너가 그린다)
@@ -24,9 +25,10 @@ async function source(key: string | null): Promise<Buffer | null> {
   try { const n = await exists(key); return n != null && n <= MAX_SOURCE ? await readBuffer(key) : null; } catch { return null; }
 }
 
-async function send(req: Request, key: string, draw: () => Promise<Buffer>, maxAge: number): Promise<Response> {
+/** maxAge 0 = 저장해도 쓸 때마다 다시 묻는다 */
+async function send(req: Request, key: string, draw: () => Promise<Buffer>, maxAge = 0): Promise<Response> {
   const etag = ogTag(key);
-  const headers: Record<string, string> = { 'content-type': 'image/png', etag, 'cache-control': `public, max-age=${maxAge}, stale-while-revalidate=${7 * DAY}`, 'x-robots-tag': 'noindex' };
+  const headers: Record<string, string> = { 'content-type': 'image/png', etag, 'cache-control': maxAge ? `public, max-age=${maxAge}, stale-while-revalidate=${7 * DAY}` : 'public, no-cache', 'x-robots-tag': 'noindex' };
   if (req.headers.get('if-none-match')?.split(/\s*,\s*/).includes(etag)) return new Response(null, { status: 304, headers });
   try {
     const png = await cachedCard(key, draw);
@@ -56,7 +58,7 @@ export async function PROJECT(req: Request, { params }: { params: Promise<{ file
   if (!r) return fallback(req);
   const url = workAddress(host(req), id);
   return send(req, ['project', id, r.title, r.by, r.avatar, r.cover, r.buildable, r.has3d, r.pieces, url].join('\n'),
-    async () => workCard({ title: r.title, by: r.by, avatar: await source(r.avatar), cover: await source(r.cover), buildable: !!r.buildable, has3d: !!r.has3d, pieces: r.pieces, url }), DAY);
+    async () => workCard({ title: r.title, by: r.by, avatar: await source(r.avatar), cover: await source(r.cover), buildable: !!r.buildable, has3d: !!r.has3d, pieces: r.pieces, url }));
 }
 
 export async function PROFILE(req: Request, { params }: { params: Promise<{ file: string }> }) {
@@ -77,5 +79,5 @@ export async function PROFILE(req: Request, { params }: { params: Promise<{ file
   const url = `${host(req)}/${r.handle ? `@${r.handle}` : `u/~${r.id}`}`;
   return send(req, ['profile', handle, r.name, r.handle, place, r.bio, r.avatar, r.works, ...r.covers, url].join('\n'),
     async () => profileCard({ name: r.name, handle: r.handle, place, bio: r.bio, avatar: await source(r.avatar), works: r.works,
-      covers: (await Promise.all(r.covers.map(source))).filter((b): b is Buffer => !!b), url }), DAY);
+      covers: (await Promise.all(r.covers.map(source))).filter((b): b is Buffer => !!b), url }));
 }

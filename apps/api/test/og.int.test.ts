@@ -62,7 +62,7 @@ describe.skipIf(!url)('share cards', () => {
       const r = await get(`/og/projects/${proj[n]}.png`);
       expect(r.status, n).toBe(200);
       expect(r.headers.get('content-type')).toBe('image/png');
-      expect(r.headers.get('cache-control')).toMatch(/^public, max-age=86400/);
+      expect(r.headers.get('cache-control')).toBe('public, no-cache');
       const png = await bytes(r);
       expect(imageSize(png), n).toMatchObject({ width: 1200, height: 630 });
       expect(png.equals(fallback), `${n} got the site card`).toBe(false);

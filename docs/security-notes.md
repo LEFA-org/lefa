@@ -25,5 +25,6 @@
 
 ## 남은 것
 
-- 공개 미디어 캐시: 앱은 공개 파일에 `max-age=3600`을 준다(`routes/files.ts`). 4시간(14400)으로 보였다면 Cloudflare의 Browser Cache TTL 설정일 가능성이 크다 — 대시보드에서 "Respect Existing Headers"인지 확인한다. 숨김 · 비공개로 바뀐 작품의 파일은 캐시 시간만큼 남는다.
+- 공개 범위가 바뀔 수 있는 응답(`/files/media/*`의 공개 파일 · 3D 패키지 · 작품/프로필 공유 카드 · sitemap)은 `no-cache` + ETag예요(`lib/revalidate.ts`). 브라우저는 저장해 두되 쓸 때마다 다시 묻고, 바뀌지 않았으면 304(R2 읽기 없음), 비공개 · 게시 해제 · 삭제 뒤에는 404를 받아요. 대신 파일 요청마다 Worker 호출과 DB 확인이 한 번씩 늘어요. 배포 전에 받은 사본은 옛 `max-age`(최대 1시간, 카드 1일 + 7일)가 끝날 때까지 남아요. Cloudflare의 Browser Cache TTL은 "Respect Existing Headers"여야 해요(4시간으로 보이면 이 설정). Cache Rules로 이 주소들을 엣지에 캐시하지 않아요.
+- 밖에 남는 사본은 앱이 지우지 못해요: 검색엔진 색인(Google Search Console의 삭제 요청, IndexNow), 메신저 · SNS의 링크 미리보기 캐시(각 사의 다시 긁기 도구). 모두 계정 · 키와 외부 전송이 필요해서 만들지 않았어요. 주소는 404와 `noindex`를 내고 sitemap에서 바로 빠져요.
 - CSP 스크립트 nonce, Cloudflare 쪽 WAF · 봇 설정은 코드 밖이다.
