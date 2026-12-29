@@ -151,7 +151,7 @@ describe.skipIf(!url)('web tours', () => {
     expect((await page(workId)).tour).toEqual(first);
     const d = await studio(workId);
     expect(d.differs).toBe(true);
-    expect(d.diff).toEqual({ added: ['Door'], removed: ['Lamp'], changed: [{ title: 'Window, repaired', text: true, photo: false, position: false }], reordered: false });
+    expect(d.diff).toEqual({ added: [{ id: 'p3', title: 'Door' }], removed: [{ id: 'p2', title: 'Lamp' }], changed: [{ id: 'p1', title: 'Window, repaired', name: true, text: true, photo: false, position: false }], reordered: false });
     expect((await load('studio-media-project', `/studio/media/projects/${mp.id}`, mp.id, who.a)).data.tour.tours).toEqual([{ workId, workTitle: 'Lighthouse', status: 'published', differs: true }]);
 
     expect((await rpc(who.a, 'publishTour', [tourId, d.draft.hash])).data).toEqual({ ok: true });

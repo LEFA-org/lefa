@@ -76,9 +76,9 @@ export async function publicTour(workId: string): Promise<TourView | null> {
   return r ? viewOf(r.published) : null;
 }
 
-async function ownProject(userId: string, id: unknown): Promise<{ id: string; title: string; work_id: string | null; snapshot: unknown } | null> {
+async function ownProject(userId: string, id: unknown): Promise<{ id: string; title: string; work_id: string | null; snapshot: unknown; updated_at: Date | string } | null> {
   if (!isUuid(id)) return null;
-  const [r] = await db.execute(sql`select id, title, work_id, snapshot from media_projects where id = ${id} and owner_id = ${userId}`) as unknown as { id: string; title: string; work_id: string | null; snapshot: unknown }[];
+  const [r] = await db.execute(sql`select id, title, work_id, snapshot, updated_at from media_projects where id = ${id} and owner_id = ${userId}`) as unknown as { id: string; title: string; work_id: string | null; snapshot: unknown; updated_at: Date | string }[];
   return r ?? null;
 }
 
@@ -119,8 +119,9 @@ export async function linkTour(userId: string, mediaProjectId: string, workId?: 
 }
 
 export type TourStudio = {
-  work: { id: string; title: string; visibleToOthers: boolean };
-  tour: { id: string; status: string; publishedAt: string | null; source: { id: string; title: string } | null };
+  /** audience: 투어를 볼 수 있는 사람 — 작품의 공개 설정을 따른다 */
+  work: { id: string; title: string; audience: 'public' | 'unlisted' | 'private' };
+  tour: { id: string; status: string; publishedAt: string | null; source: { id: string; title: string; updatedAt: string } | null };
   draft: { hash: string; view: TourView } | null;
   problem: string | null;
   published: TourView | null;
@@ -140,8 +141,8 @@ export async function tourStudio(userId: string, workId: string): Promise<TourSt
   const published = tour.status === 'published' ? tour.published : null;
   const differs = !!published && !!draft?.content && published.hash !== draft.content.hash;
   return {
-    work: { ...work, visibleToOthers: w!.status === 'published' && w!.visibility !== 'private' && !w!.hidden_at },
-    tour: { id: tour.id, status: tour.status, publishedAt: tour.published_at ? new Date(tour.published_at).toISOString() : null, source: mp ? { id: mp.id, title: mp.title } : null },
+    work: { ...work, audience: w!.status !== 'published' || w!.visibility === 'private' || w!.hidden_at ? 'private' : w!.visibility === 'unlisted' ? 'unlisted' : 'public' },
+    tour: { id: tour.id, status: tour.status, publishedAt: tour.published_at ? new Date(tour.published_at).toISOString() : null, source: mp ? { id: mp.id, title: mp.title, updatedAt: new Date(mp.updated_at).toISOString() } : null },
     // 미리보기는 원본 주소를 쓴다 — 주인만 볼 수 있다. 공개용 사본은 게시할 때 만든다
     draft: draft?.content ? { hash: draft.content.hash, view: await viewOf(draft.content) } : null,
     problem: mp ? draft!.problem : SOURCE_GONE,

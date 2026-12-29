@@ -48,21 +48,27 @@ export function focusTransform(f: TourFocus): { x: number; y: number; zoom: numb
   return { x, y, zoom: f.zoom, at: { x: x + f.zoom * f.cx, y: y + f.zoom * f.cy } };
 }
 
-export type TourDiff = { added: string[]; removed: string[]; changed: { title: string; text: boolean; photo: boolean; position: boolean }[]; reordered: boolean };
+export type TourDiff = {
+  added: { id: string; title: string }[]; removed: { id: string; title: string }[];
+  /** name = 제목, text = 설명, photo = 사진, position = 확대 위치 */
+  changed: { id: string; title: string; name: boolean; text: boolean; photo: boolean; position: boolean }[];
+  reordered: boolean;
+};
 type Comparable = { id: string; title: string; description: string; file: string | null; focus: TourFocus | null };
 const same = (a: TourFocus | null, b: TourFocus | null) => a?.cx === b?.cx && a?.cy === b?.cy && a?.zoom === b?.zoom;
 
-/** 게시본 → 지금 작업. 이름은 제목 (빈 제목은 화면이 번호로 채운다) */
+/** 게시본 → 지금 작업 */
 export function diffTour(published: Comparable[], draft: Comparable[]): TourDiff {
   const was = new Map(published.map((p) => [p.id, p])); const now = new Set(draft.map((p) => p.id));
   const changed = draft.flatMap((p) => {
     const o = was.get(p.id); if (!o) return [];
-    const c = { title: p.title, text: o.title !== p.title || o.description !== p.description, photo: o.file !== p.file, position: !same(o.focus, p.focus) };
-    return c.text || c.photo || c.position ? [c] : [];
+    const c = { id: p.id, title: p.title, name: o.title !== p.title, text: o.description !== p.description, photo: o.file !== p.file, position: !same(o.focus, p.focus) };
+    return c.name || c.text || c.photo || c.position ? [c] : [];
   });
   const order = (a: Comparable[], keep: (id: string) => boolean) => a.map((p) => p.id).filter(keep).join();
+  const brief = (p: Comparable) => ({ id: p.id, title: p.title });
   return {
-    added: draft.filter((p) => !was.has(p.id)).map((p) => p.title), removed: published.filter((p) => !now.has(p.id)).map((p) => p.title), changed,
+    added: draft.filter((p) => !was.has(p.id)).map(brief), removed: published.filter((p) => !now.has(p.id)).map(brief), changed,
     reordered: order(published, (id) => now.has(id)) !== order(draft, (id) => was.has(id)),
   };
 }

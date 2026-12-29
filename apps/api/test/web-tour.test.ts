@@ -27,7 +27,7 @@ describe('web tour (pure)', () => {
     const p = (id: string, over: Partial<{ title: string; file: string; cx: number }> = {}) => ({ id, title: over.title ?? id, description: '', file: over.file ?? 'f', focus: { cx: over.cx ?? 0.5, cy: 0.5, zoom: 2 } });
     expect(diffTour([p('a'), p('b')], [p('a'), p('b')])).toEqual({ added: [], removed: [], changed: [], reordered: false });
     expect(diffTour([p('a'), p('b'), p('c')], [p('b'), p('a', { title: 'A', cx: 0.1 }), p('d', { file: 'g' })])).toEqual({
-      added: ['d'], removed: ['c'], changed: [{ title: 'A', text: true, photo: false, position: true }], reordered: true,
+      added: [{ id: 'd', title: 'd' }], removed: [{ id: 'c', title: 'c' }], changed: [{ id: 'a', title: 'A', name: true, text: false, photo: false, position: true }], reordered: true,
     });
   });
 });

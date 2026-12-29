@@ -16,6 +16,7 @@ import { projectKindLine } from '@/components/media/MyMedia';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
 import { ProjectFiles } from '@/components/media/ProjectFiles';
+import { TourPanel } from '@/components/tour/TourPanel';
 import { apiClientLoader } from '@/lib/api';
 import { useMediaOpened } from '@/lib/events';
 import { useT, type T } from '@/lib/i18n';
@@ -38,7 +39,7 @@ const modelLine = (t: T, p: ProjectDetail) => !p.model ? null
   : p.model.sample ? t('Sample model') : p.model.version ? t('v{n} · locked', { n: p.model.version }) : t('Locked');
 
 export default function MediaProject() {
-  const { project: p, state, works, workShared } = useLoaderData<typeof clientLoader>();
+  const { project: p, state, works, workShared, tour } = useLoaderData<typeof clientLoader>();
   useMediaOpened(p.id); // 퍼널: 열기 · 다시 열기
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const actions = useProjectActions({ afterDelete: () => router.push('/studio/media'), afterDuplicate: (id) => router.push(`/studio/media/projects/${id}`) });
@@ -150,6 +151,7 @@ export default function MediaProject() {
               )}
             </>}
           </section>
+          <TourPanel project={p} works={works} tour={tour} />
           <section className="lf-panel lf-stack" aria-labelledby="mp-exports">
             <div className="lf-row lf-row--between"><b id="mp-exports">{t('Exports')}</b>{p.exports.length > 0 && <Link href={`/studio/media/projects/${p.id}/exports`} className="lf-caption">{t('See all')}</Link>}</div>
             {p.exports.length === 0 ? <span className="lf-caption">{t('Nothing exported from this project yet.')} <Link href={`/studio/media/projects/${p.id}/export`} className="lf-link">{t('Export it')}</Link></span> : (
