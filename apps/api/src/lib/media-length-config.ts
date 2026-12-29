@@ -18,7 +18,7 @@ export const LENGTH_CONFIG = {
   /** 엔딩 카드(OUTRO_CONFIG.seconds)와 같은 3초 — 본편이 이 길이를 넘으면 엔딩 카드를 붙일 수 없다 (media-scene/outro) */
   outroSeconds: 3,
   /** 목표 길이(Target)의 빠른 선택 (초). TBD */
-  targetChoices: [15, 30, 60, 90],
+  targetChoices: [15, 20, 30, 60, 90],
   /** 목표 길이 직접 입력의 아래 끝 (초) — SCENE_LIMITS.minTotalSeconds와 같아야 한다 (테스트가 지킨다) */
   customMinSeconds: 3,
   /** 옛 클라이언트(길이 칩 10 · 20 · 30초)가 보내던 값. 새 프로젝트 만들기는 지금도 받는다 — 그때는 옛 방식 그대로(length 필드 없음) */

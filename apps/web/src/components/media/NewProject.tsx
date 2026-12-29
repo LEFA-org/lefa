@@ -33,6 +33,7 @@ import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
 import { BrandPick } from '@/components/media/BrandPresets';
 import { WizardTour } from '@/components/media/WizardTour';
 import { KindStep } from '@/components/media/KindStep';
+import { TURN_TEMPLATE, formatCatalog, recommend, type Example, type FixAction, type FormatItem, type Material } from '@api/lib/media-recommend';
 import { HowStep, howWorkLine, type How, type HowSubject } from '@/components/media/HowStep';
 import { adoptSample } from '@/actions/photo-results';
 import { useRoot } from '@/lib/root';
@@ -63,17 +64,19 @@ const SHOWN_ASPECTS: MediaProjectAspect[] = ['9:16', '4:5', '1:1', '16:9'];
 const toPicked = (file: File): Picked => { const k = uploadKindOf(file); return { file, kind: k.ok ? k.kind : file.type.startsWith('video/') ? 'video' : 'image' }; };
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
-export function NewProject({ works, samples, brands = [], tour = false, entry = null }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[]; tour?: boolean; entry?: WizardEntry | null }) {
+export function NewProject({ works, samples, brands = [], tour = false, entry = null, loops = false }: { works: WizardWork[]; samples: Sample[]; brands?: BrandPreset[]; tour?: boolean; entry?: WizardEntry | null; loops?: boolean }) {
   const t = useT(); const router = useRouter(); const sp = useSearchParams(); const { toast } = useToast();
   const root = useRoot(); const photoMl = root.photoMode && root.mediaV2; // 촬영 연결 (D30): PHOTO_MODE · MEDIA_LAB_V2 둘 다 켜졌을 때만
   // 종류를 이미 아는 진입은 Type을 건너뛴다: 작품의 표지 · 갤러리 목적 = 이미지, 홍보 · ?log=1(Build Log) · ?template= = 영상, ?kind=image|video = 그것
   const deepLogUrl = sp.get('log') === '1' && sp.get('source') === 'work' && !!sp.get('work') && works.some((w) => w.id === sp.get('work') && (w.model !== 'none' || w.photos > 0));
-  const knownKind: MediaProjectKind | null = entry ? entryKind(entry.intent) : deepLogUrl || isTemplateSlug(currentTemplate(sp.get('template') ?? '')) ? 'video' : isProjectKind(sp.get('kind')) ? (sp.get('kind') as MediaProjectKind) : null;
+  // ?choose=1 (Studio에서 사진을 올린 직후 "이 사진으로 만들기"): 작품에서 들어온 길이지만 형식은 아직 정하지 않았다 — "새로 만들기"부터
+  const choosing = !!entry && sp.get('choose') === '1';
+  const knownKind: MediaProjectKind | null = choosing ? null : entry ? entryKind(entry.intent) : deepLogUrl || isTemplateSlug(currentTemplate(sp.get('template') ?? '')) ? 'video' : isProjectKind(sp.get('kind')) ? (sp.get('kind') as MediaProjectKind) : null;
   const [kind, setKindState] = useState<MediaProjectKind>(knownKind ?? 'video');
   const image = kind === 'image';
-  // 1 Source · 2 Type · 3 Setup. 작품 페이지에서 작품을 골라 들어오면(?source=work&work=) 고른 것으로 치고 Type부터, 종류를 아는 진입은 Type을 건너뛴다
+  // 1 Source · 2 새로 만들기(추천 · 모든 형식) · 3 Setup. 작품 페이지에서 작품을 골라 들어오면(?source=work&work=) 고른 것으로 치고 Type부터, 종류를 아는 진입은 Type을 건너뛴다
   const preWork = sp.get('source') === 'work' && !!sp.get('work') && works.some((w) => w.id === sp.get('work')?.toLowerCase() && (w.model !== 'none' || w.photos > 0));
-  const [step, setStep] = useState<1 | 2 | 3>(() => (entry || deepLogUrl ? 3 : knownKind ? 1 : preWork ? 2 : 1));
+  const [step, setStep] = useState<1 | 2 | 3>(() => (choosing ? 2 : entry || deepLogUrl ? 3 : knownKind ? 1 : preWork ? 2 : 1));
   // 만들기 둘러보기 1~2단계: 처음 연 사람에게 한 번만 저절로 (로더의 tour), 위 오른쪽 ?로 다시. 둘러보기가 화면을 옮기고 이름을 채우므로 시작 때의 모습을 기억했다 닫을 때 돌려 놓는다
   const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
   const beforeTour = useRef<{ step: 1 | 2 | 3; title: string } | null>(null);
@@ -130,7 +133,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const template = isTemplateSlug(urlTemplate) ? urlTemplate : null;
   /** Technique Tutorial · Photo carousel로 시작하면 사진은 단계 한도(8장)까지만 고른다 (P3) */
   const stepMax = template === 'technique_tutorial' || template === 'photo_carousel' ? P3_CONFIG.steps.max : null;
-  const [aspect, setAspect] = useState<MediaProjectAspect>(entry ? ENTRY_PRESETS[entry.intent].aspect : knownKind === 'image' ? IMAGE_ASPECT : '9:16'); const aspectTouched = useRef(false);
+  const [aspect, setAspect] = useState<MediaProjectAspect>(entry && !choosing ? ENTRY_PRESETS[entry.intent].aspect : knownKind === 'image' ? IMAGE_ASPECT : '9:16'); const aspectTouched = useRef(false);
   const imageSize = outputSize('image', aspect);
   const [title, setTitle] = useState(() => (entry ? (works.find((w) => w.id === entry.workId)?.title ?? '').slice(0, TITLE_MAX) : sp.get('log') === '1' && sp.get('source') === 'work' ? (works.find((w) => w.id === sp.get('work'))?.title ?? '').slice(0, TITLE_MAX) : '')); const touched = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
@@ -144,7 +147,10 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
 
   const work = works.find((w) => w.id === workId) ?? null; const sample = samples.find((s) => s.id === sampleId) ?? null;
   // 샘플의 3D 모델도 같다 (찍으려는 순간 내 숨은 작품으로 가져온다 — adoptSample)
-  const askHow = photoMl && image && ((source === 'work' && !viaEntry && work?.model === 'ready') || (source === 'sample' && !!sample));
+  const howable = photoMl && ((source === 'work' && !viaEntry && work?.model === 'ready') || (source === 'sample' && !!sample));
+  const askHow = image && howable;
+  // "새로 만들기"에서 사진을 골랐는데 만드는 방법을 먼저 묻는 경우: 고른 것을 기억했다가 "지금 화면 그대로"에서 만든다
+  const pending = useRef<Example | FormatItem | null>(null);
   const howSubject: HowSubject | null = source === 'sample' ? (sample ? { title: sample.title, cover: sample.cover, line: sample.parts ? t('{n} parts', { n: t.num(sample.parts) }) : t('3D model') } : null)
     : work ? { title: work.title, cover: work.cover, line: howWorkLine(t, work) } : null;
   const shoot = async () => {
@@ -170,9 +176,10 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const withLog = logMode && picked.length > 0;
   const ready1 = source === 'work' ? !!work && (work.model !== 'none' || work.photos > 0) && !logLoading && (!logMode || picked.length > 0 || work.model !== 'none') : source === 'sample' ? !!sample : source === 'photos' ? files.some((f) => !isAudioFile(f)) : !!model;
   // 이미지의 처음 이름은 "<출처> · Image" (영상은 출처 이름 그대로)
-  const startTitle = () => { const n = (sourceName ?? t('Untitled')).slice(0, TITLE_MAX); return image ? t('{name} · Image', { name: n.slice(0, TITLE_MAX - 12) }).slice(0, TITLE_MAX) : n; };
+  const startTitle = (still = image) => { const n = (sourceName ?? t('Untitled')).slice(0, TITLE_MAX); return still ? t('{name} · Image', { name: n.slice(0, TITLE_MAX - 12) }).slice(0, TITLE_MAX) : n; };
   const goStep = (n: 1 | 2 | 3) => {
     if (n === 3 && !touched.current) setTitle(startTitle());
+    if (n === 1 && !knownKind && image) setKind('video'); // 종류는 "새로 만들기"에서 고른다
     setError(null); setStep(n);
   };
   // 사진 · 동영상은 PHOTOS_MAX개, 음원은 AUDIO_PER_PROJECT개까지 (넘는 것은 받지 않는다)
@@ -196,8 +203,47 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
     setModelError(bad); setModel(bad ? null : f);
   };
 
-  const create = async () => {
+  // 고른 자료 (추천 규칙이 보는 것). 모델의 단계는 작품만 안다 — 올린 파일 · 샘플은 'unknown', 읽지 못한 모델은 없는 것으로
+  const material: Material = source === 'work'
+    ? { source, model: !work || work.model === 'none' || work.model === 'failed' || work.model === 'missing' ? 'none' : work.steps === null ? 'unknown' : work.steps ? 'steps' : 'no-steps', photos: work?.photos ?? 0, videos: 0, audio: 0, records: logMode ? picked.length : 0 }
+    : source === 'photos'
+      ? { source, model: 'none', photos: files.filter((f) => !isAudioFile(f) && !f.type.startsWith('video/')).length, videos: files.filter((f) => f.type.startsWith('video/')).length, audio: files.filter(isAudioFile).length, records: 0 }
+      : { source, model: 'unknown', photos: 0, videos: 0, audio: 0, records: 0 };
+  // 올리기 직후 제안에서 왔으면 추천은 방금 올린 사진만 보고 고른다 (모든 형식은 작품의 3D 모델까지 본다)
+  const uploaded = choosing && viaEntry && entry ? Math.max(1, entry.photos.filter((p) => p.kind === 'image').length) : 0;
+  const picks = ready1 ? recommend(uploaded ? { ...material, model: 'none', photos: uploaded, records: 0 } : material) : [];
+  const catalog = formatCatalog(uploaded ? { ...material, photos: uploaded } : material, { loops });
+  const thumb = uploaded ? entry!.photos.find((p) => p.kind === 'image')?.url ?? work?.cover ?? null : cover;
+  const [dims, setDims] = useState<string | null>(null);
+  useEffect(() => {
+    setDims(null);
+    if (!thumb || (source !== 'photos' && !uploaded)) return;
+    let live = true; const img = new window.Image(); img.onload = () => { if (live) setDims(`${img.naturalWidth}×${img.naturalHeight}`); }; img.src = thumb;
+    return () => { live = false; };
+  }, [thumb, source, uploaded]);
+  const visual = files.filter((f) => !isAudioFile(f));
+  const sourceCard = {
+    thumb,
+    name: uploaded ? t('The photo you just added') : source === 'photos' ? visual[0]?.name ?? t('Photos') : sourceName ?? t('Untitled'),
+    meta: (uploaded ? [t.plural(uploaded, 'photo'), dims, work?.title]
+      : source === 'photos' ? [material.photos ? t.plural(material.photos, 'photo') : null, material.videos ? t.plural(material.videos, 'video') : null, visual.length === 1 ? dims : null]
+      : source === 'work' ? [work ? workLine(t, work) : null]
+      : source === 'sample' ? [sample?.parts ? t('{n} parts', { n: t.num(sample.parts) }) : t('3D model')]
+      : [model ? mb(model.size) : null]).filter(Boolean).join(' · '),
+  };
+
+  /** pick: "새로 만들기"에서 고른 것 — 이름 · 화면비를 묻지 않고 바로 초안을 만든다 */
+  const create = async (pick?: { format: Example['format']; template: string | null; aspect?: MediaProjectAspect }) => {
     if (busy) return;
+    const k: MediaProjectKind = pick ? (pick.format === 'photo' ? 'image' : 'video') : kind;
+    const still = k === 'image';
+    const cards = pick?.format === 'carousel';
+    const chosen = pick?.template ?? null;
+    const ratio: MediaProjectAspect = !pick ? aspect : pick.aspect ?? (still || cards ? IMAGE_ASPECT : '9:16');
+    const name = !pick || touched.current ? title : startTitle(still);
+    const log3 = withLog && !still ? (cards ? picked.slice(0, P3_CONFIG.steps.max) : picked) : null;
+    // 올리기 직후 제안은 목적(intent)을 고른 형식에 맞춘다 (영상을 골랐으면 홍보 영상)
+    const intent: EntryIntent | null = entry ? (choosing && !still ? 'promo' : entry.intent) : null;
     setBusy(true); setError(null);
     try {
       let form: FormData | null = null;
@@ -212,12 +258,12 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       if (source === 'upload' && model) { form = new FormData(); form.append('model', model); }
       // 사진 템플릿 (실물 창작자 P1): Build Log로 시작하면 3장 이상은 Build Timelapse, 딱 2장은 Before & After를 골라 둔다. ?template=이 있으면 그것이 먼저.
       // 진행 글이 없는 작품은 작품 사진(날짜 없음)이 3장 이상일 때만 — 3D 모델이 있는 작품의 기본(시네마틱)은 그대로 둔다
-      const start = image || source !== 'work' ? null : withLog ? startTemplateFor(picked.length) : log.state === 'ready' && !logMode && work?.model === 'none' ? startTemplateFor(work.photos) : null;
+      const start = still || source !== 'work' ? null : withLog ? startTemplateFor(picked.length) : log.state === 'ready' && !logMode && work?.model === 'none' ? startTemplateFor(work.photos) : null;
       // 작품에서 들어왔으면 목적에 맞는 템플릿 (media-entry-config entryTemplate — 고른 사진이 있을 때만 사진 템플릿, 아니면 기본)
-      const startSlug = image ? null : viaEntry && entry ? entryTemplate(entry.intent, entry.photos.filter((p) => p.kind === 'image').length) : start ? start.replace(/-/g, '_') : null;
-      const r = await createMediaProject({ kind, source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect, title, ...(brandId ? { brandId } : {}),
-        ...(image ? {} : template ? { template } : startSlug ? { template: startSlug } : {}), ...(withLog && !image ? { buildLog: picked } : {}),
-        ...(viaEntry && entry ? { entry: { intent: entry.intent, origin: entry.origin }, ...(entry.photos.length ? { mediaIds: entry.photos.map((p) => p.id) } : {}) } : {}) }, form);
+      const startSlug = still ? null : viaEntry && entry ? entryTemplate(intent!, entry.photos.filter((p) => p.kind === 'image').length) : start ? start.replace(/-/g, '_') : null;
+      const r = await createMediaProject({ kind: k, source, workId: source === 'work' ? workId : undefined, sampleId: source === 'sample' ? sampleId : undefined, aspect: ratio, title: name, ...(brandId ? { brandId } : {}),
+        ...(still ? {} : template ? { template } : chosen ? { template: chosen } : startSlug ? { template: startSlug } : {}), ...(log3 ? { buildLog: log3 } : {}),
+        ...(viaEntry && entry ? { entry: { intent: intent!, origin: entry.origin }, ...(entry.photos.length ? { mediaIds: entry.photos.map((p) => p.id) } : {}) } : {}) }, form);
       if ('error' in r) { setError(t(r.error, { n: PROJECTS_MAX })); return; }
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
       if (r.hevc?.length) toast({ title: t(HEVC_NOTICE, { name: r.hevc.join(', ') }), tone: 'info' });
@@ -226,32 +272,47 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
     } finally { setBusy(false); }
   };
 
+  const pick = (p: Example | FormatItem) => {
+    if (p.format === 'tour') return; // 웹 투어는 통합 때 잇는다 (WEB_TOUR_READY)
+    if (p.format === 'photo' && howable) { pending.current = p; setKind('image'); setError(null); setHowOpen(true); return; }
+    void create(p);
+  };
+  const fix = (a: FixAction) => {
+    if (a === 'turn-video') { void create({ format: 'video', template: TURN_TEMPLATE }); return; }
+    setSource(a === 'add-model' ? 'upload' : 'photos'); goStep(1);
+  };
+  /** "직접 설정하기": 이름 · 화면비 · 저장한 킷을 먼저 정한다 */
+  const setup = (k: 'video' | 'image') => {
+    setKind(k); setError(null);
+    if (!touched.current) setTitle(startTitle(k === 'image'));
+    if (k === 'image' && howable) { pending.current = null; setHowOpen(true); } else setStep(3);
+  };
   const steps: [1 | 2 | 3, string][] = [[1, 'Source'], [2, 'Type'], [3, 'Setup']];
   if (howOpen && howSubject && askHow) return (
     <div className="lf-stack lf-mnew lf-mwiz">
       <div className="lf-row lf-row--between">
         <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}><Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New media')}</span></nav>
       </div>
-      <HowStep work={howSubject} how={how} onHow={setHow} heading={heading} onBack={() => { setHowOpen(false); goStep(knownKind ? 1 : 2); }} onChangeWork={() => { setHowOpen(false); goStep(1); }}
-        onCurrent={() => { setHowOpen(false); goStep(3); }} onShoot={() => void shoot()} />
+      <HowStep work={howSubject} how={how} onHow={setHow} heading={heading} onBack={() => { pending.current = null; setHowOpen(false); goStep(knownKind ? 1 : 2); }} onChangeWork={() => { pending.current = null; setHowOpen(false); goStep(1); }}
+        onCurrent={() => { const p = pending.current; pending.current = null; setHowOpen(false); if (p) { setStep(2); void create(p); } else goStep(3); }} onShoot={() => void shoot()} />
     </div>
   );
   return (
     <div className="lf-stack lf-mnew lf-mwiz">
-      <div className="lf-row lf-row--between">
+      <div className="lf-row lf-row--between lf-mwiz__top" data-newk={step === 2 || undefined}>
         <nav className="lf-mcrumbs" aria-label={t('Breadcrumb')}>
           {viaEntry && entry && work && <><Link href={entry.back} className="lf-mentry__back" aria-label={t('Back to {work}', { work: work.title })} data-testid="media-entry-back"><ChevronLeft size={16} aria-hidden /><span className="lf-clamp1">{work.title}</span></Link><span aria-hidden>·</span></>}
-          <Link href="/studio/media">{t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{t('New project')}</span></nav>
+          <Link href="/studio/media">{step === 2 ? t('Media') : t('Media Lab')}</Link><span aria-hidden>›</span><span aria-current="page">{step === 2 ? t('Make something new') : t('New project')}</span></nav>
         <Tooltip content={t('Replay the tour')}><IconButton variant="ghost" aria-label={t('Replay the tour')} icon={<CircleHelp size={18} />} onClick={() => startTour('replay')} aria-haspopup="dialog" data-testid="tour-replay" /></Tooltip>
       </div>
       <WizardTour open={touring !== null} auto={touring === 'auto'} ready={ready1} onClose={endTour} goStep={(n) => goStep(n === 1 ? 1 : 3)} />
-      <ol className="lf-mwiz__steps" aria-label={t('Steps')}>
+      {step !== 2 && <ol className="lf-mwiz__steps" aria-label={t('Steps')}>
         {steps.map(([n, l]) => <li key={n} aria-current={step === n ? 'step' : undefined} data-done={step > n || undefined}><span aria-hidden>{step > n ? <Check size={12} /> : n}</span>{t(l)}</li>)}
-      </ol>
+      </ol>}
 
       {step === 2 && (
-        <KindStep kind={kind} onKind={setKind} cover={(source === 'work' ? work?.cover : null) ?? EXAMPLE_COVER}
-          heading={heading} onBack={() => goStep(1)} onContinue={() => afterSource(ready1 ? 3 : 1)} />
+        <KindStep source={sourceCard} material={material} examples={picks} catalog={catalog} heading={heading} busy={busy} waiting={logLoading} error={error}
+          onBack={() => { if (choosing && viaEntry && entry) router.push(entry.back); else goStep(1); }} onChange={() => goStep(1)} onPick={pick} onFix={fix} onSetup={setup} />
       )}
 
       {step === 1 && <>
@@ -443,7 +504,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
         <div className="lf-mwiz__bar">
           <Button variant="secondary" onClick={() => goStep(knownKind ? 1 : 2)}>{t('Back')}</Button>
           {image && <span className="lf-caption lf-mkind__hint">{t('Next, you’ll finish the image in the editor.')}</span>}
-          <Button variant="primary" leadingIcon={<Plus size={16} />} loading={busy} disabled={!title.trim() || logLoading} onClick={create}>{t('Create project')}</Button>
+          <Button variant="primary" leadingIcon={<Plus size={16} />} loading={busy} disabled={!title.trim() || logLoading} onClick={() => void create()}>{t('Create project')}</Button>
         </div>
       </>}
     </div>

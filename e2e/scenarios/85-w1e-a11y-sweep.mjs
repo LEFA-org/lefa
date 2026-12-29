@@ -85,10 +85,12 @@ export default {
     checkTrail('wizard step 1', trail1);
     await p.keyboard.press('Enter');
     // Type 단계 (Source 다음): 영상(기본)을 그대로 두고 키보드로 Continue
-    await p.locator('.lf-mkind__card').first().waitFor();
+    await p.getByTestId('mv2-step2').waitFor();
     expect(await p.evaluate(() => document.activeElement?.tagName) === 'H1', 'the Type step does not move focus to its heading');
     const trailKind = [];
-    await tabTo(p, (f) => f.name === 'Continue', trailKind);
+    await tabTo(p, (f) => f.name === 'See all formats', trailKind);
+    await p.keyboard.press('Enter');
+    await tabTo(p, (f) => f.name === 'Set it up myself', trailKind);
     checkTrail('wizard Type step', trailKind);
     await p.keyboard.press('Enter');
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();

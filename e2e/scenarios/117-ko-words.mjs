@@ -1,7 +1,7 @@
 // 미디어 화면의 남은 영어 점검 (한국어 쿠키로 띄워서 본다): 가입 → Media Lab 주요 화면을 돌고,
 // 화면에 보이는 3글자 이상 라틴 말뭉치를 페이지마다 뽑는다(고유명사는 걷는다). ko 카탈로그 채우기의 안내막대
 import { execFileSync } from 'node:child_process';
-import { toSource } from '../lib.mjs';
+import { toSource, chooseSetup } from '../lib.mjs';
 
 const RUN = Date.now().toString(36);
 export default {
@@ -43,8 +43,8 @@ export default {
       });
       // 남아 있어도 되는 것: 데이터(E2E Car · 사람 이름)와 기술 표기(fps · MP4 코덱 · 해상도) · 고유명사
       const DATA = /E2E|fps|MP4|H\.264|1080|1920|×|LDraw|BrickLink|litor|\.ldr|\.mpd|v1|v2|\d/;
-      // 실물 창작자 템플릿 이름은 ko에서도 영어로 둔다 (주인 결정 · docs/i18n.md)
-      const NAMES = /^(Build Timelapse|Before & After|Detail Reveal|Final Brick|Technique Tutorial|Photo carousel)$/;
+      // 실물 창작자 템플릿 이름은 ko에서도 영어로 둔다 (주인 결정 · docs/i18n.md). JPG · PNG는 파일 형식 표기 ("새로 만들기" 시안 06)
+      const NAMES = /^(Build Timelapse|Before & After|Detail Reveal|Final Brick|Technique Tutorial|Photo carousel|JPG · PNG)$/;
       const latin = words.filter((x) => !/[가-힣]/.test(x) && !DATA.test(x) && !NAMES.test(x));
       console.log(`\n[${label}] 남은 라틴 문자열 ${latin.length}개: ${latin.join(' | ')}`);
       expect(latin.length === 0, `${label}: the words in English remain: ${latin.join(' | ')}`);
@@ -59,7 +59,7 @@ export default {
     await p.getByRole('radio', { name: /E2E Car/ }).first().check({ force: true });
     await p.getByRole('button', { name: /Continue|계속/ }).click().catch(() => {});
     await dump(p, '마법사 2단계 (Type)');
-    await p.getByTestId('mv2-kind-continue').click(); // Type 단계는 영상(기본) 그대로
+    await chooseSetup(p); // "새로 만들기" → 영상 직접 설정하기
     await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached' });
     await dump(p, '마법사 3단계');
     // 창작물 체크 화면

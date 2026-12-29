@@ -17,6 +17,7 @@ import {
   checkStill, stillNormalize, stillSnapshot, withRetouch, type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
+import { sfxSettingOf } from './media-scene/audio-events';
 import { applyBrand } from './media-scene/brand';
 import { directorModelOf } from './media-director-model';
 import { withWorkLink } from './media-scene/ending';
@@ -46,7 +47,7 @@ export const projectTemplateSlug = (slug: string | null): string | null => {
 /** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id. 고른 브랜드가 있으면 그것을 입힌다 (ML-105) */
 export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
   const isImage = seed.project.kind === 'image';
-  const base = isImage ? imageSnapshot(seed) : templateSnapshot(seed); const brand = seed.project.brand;
+  const base = isImage ? imageSnapshot(seed) : quiet(templateSnapshot(seed)); const brand = seed.project.brand;
   if (!brand) return base;
   const done = (x: ProjectSnapshot) => (isImage ? stillNormalize(x) : x);
   // 로고 파일이 프로젝트에 없으면(지운 경우) 로고 없이
@@ -54,6 +55,9 @@ export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
   const r = applyBrand(base, { ...brand, logoAssetId: logo }, 'all');
   return done(r.ok ? r.snapshot : base);
 }
+
+/** 새 작업의 효과음은 꺼짐 (PRD R04 "기본은 무음"): 템플릿이 켜 두는 것만 끈다. 저장된 스냅샷은 이 길을 지나지 않아 그대로다 */
+const quiet = (s: ProjectSnapshot): ProjectSnapshot => (sfxSettingOf(s).on ? { ...s, direction: { ...(s.direction ?? { frontYawDeg: null }), sfx: { on: false } } } : s);
 
 /** 이미지 프로젝트의 처음 모습 (media-scene/still): 올린 사진 한 장 (로고 역할의 사진은 빼고) 또는 모델의 정지 한 컷, 템플릿 · 음악 · 영상 없음 */
 function imageSnapshot({ project: p, creator, modelAssetId }: SnapshotSeed): ProjectSnapshot {

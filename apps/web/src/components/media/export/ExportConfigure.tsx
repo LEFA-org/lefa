@@ -28,6 +28,8 @@ import { loopSeamIn } from '@api/lib/media-scene/loop';
 import { outroFit, outroFrames, outroLogoOf } from '@api/lib/media-scene/outro';
 import { OutroGroup } from './OutroGroup';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
+import { stagedOrder } from '@api/lib/media-recommend';
+import { buildStepsOf } from '@api/lib/media-scene/template-state';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
 import { DEFAULT_EXPORT, EXPORT_FPS, QUALITY_CARD_CHECKS, checkInput, localRenderNote, maxQualityNote, runExportChecks, type CheckItem, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
@@ -235,6 +237,10 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
       <section className="lf-mx__checks" aria-labelledby="mx-checks" data-testid="export-checks">
         <H id="mx-checks" className="lf-mx__label">{t('Before you export')}</H>
         <ul>
+          {kind === 'video' && stagedOrder(snap, buildStepsOf(p.model)) && (
+            <li data-state="warn" data-testid="export-staged-order">{stateIcon(t, 'warn')}
+              <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t('Staged order')}</span><span className="lf-caption lf-mx__detail">{t('This file has no build steps, so the order in this video is staged for looks. It isn’t how the model was built.')}</span></span></li>
+          )}
           {result.items.filter((it) => !QUALITY_CARD_CHECKS.includes(it.check)).map((it) => it.check === 'music_rights' ? (
             <li key={it.id} data-state={it.state}>
               <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own this music or have permission to use it.')} />

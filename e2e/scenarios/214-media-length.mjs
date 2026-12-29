@@ -72,7 +72,7 @@ export default {
       // 2. Format: Auto가 눌려 있고, 칩 · 직접 입력이 있다 (제작 단계에는 렌더 비용 얘기가 없다)
       await openFormat(p);
       const chipNames = (await lengthGroup(p).getByRole('button').allInnerTexts()).map((x) => x.trim());
-      expect(chipNames.join(',') === 'Auto,15 s,30 s,60 s,90 s', `the length chips are ${chipNames}`);
+      expect(chipNames.join(',') === 'Auto,15 s,20 s,30 s,60 s,90 s', `the length chips are ${chipNames}`);
       expect(await pressed(p, 'Auto'), 'Auto is not the chosen length');
       expect(await p.getByTestId('mi-length-custom').count() === 1, 'the custom field is missing');
       const body = await p.getByTestId('mi-format').innerText();

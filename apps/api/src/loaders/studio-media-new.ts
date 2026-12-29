@@ -4,7 +4,7 @@ import { activeJob, getJob, mediaWorks, sampleWorks, usageFor } from '@api/lib/m
 import { listBrands } from '@api/lib/media-brands';
 import { entryBack, parseEntry } from '@api/lib/media-entry-config';
 import { listProjects, ownedWork, wizardWorks, workPhotos } from '@api/lib/media-projects';
-import { mediaV2On } from '@api/lib/media-v2';
+import { mediaTemplatesV3On, mediaV2On } from '@api/lib/media-v2';
 import type { LoadArgs } from '@api/wire';
 
 // New media: ?work= 없으면 작품 고르기 (MED12), 있으면 이미지 · 회전 영상 편집 (MED13 · MED14 · MEDM02).
@@ -31,7 +31,8 @@ export async function load({ sp }: LoadArgs) {
     // tour: 새 프로젝트 둘러보기. 처음 온 창작자에게는 Studio 둘러보기(환영 창)가 먼저 저절로 열리니, 그것을 본 뒤(다음에 열 때)로 미룬다 — 두 둘러보기가 겹쳐 뜨지 않게.
     //   작품에서 목적을 갖고 들어왔으면 저절로 열지 않는다 (Setup부터 여는 화면을 가리지 않게 — ?로 다시 볼 수 있다)
     // brands: 마지막 단계의 "Use a saved kit" (내 브랜드 프리셋)
-    const wizard = { works, samples: samples.map((s) => ({ id: s.id, title: s.title, cover: s.cover, parts: s.parts })), linked, brands, tour: tour && !ew,
+    // loops: "모든 형식"의 반복 영상 (infinite_loop)은 템플릿 개편 플래그가 켜져야 만들 수 있다
+    const wizard = { loops: mediaTemplatesV3On(), works, samples: samples.map((s) => ({ id: s.id, title: s.title, cover: s.cover, parts: s.parts })), linked, brands, tour: tour && !ew,
       entry: ew ? { workId: ew.id, intent: entry!.intent, origin: entry!.origin, photos, back: entryBack(ew.id, entry!.origin) } : null };
     return { mode: 'wizard' as const, wizard, works: [], work: null, usage: null, active: null, from: null, creator: v.displayName };
   }

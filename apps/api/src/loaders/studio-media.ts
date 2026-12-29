@@ -3,6 +3,7 @@ import { hasSamples, listJobs, usageFor } from '@api/lib/media-jobs';
 import { NO_HEALTH, isStateFilter, matchesFilter, projectHealth, projectState } from '@api/lib/media-project-status';
 import { linkedWorks, listProjects, ownedWork } from '@api/lib/media-projects';
 import { outputSpace, savedOutputs } from '@api/lib/media-outputs';
+import { formatOf, isMediaFormat } from '@api/lib/media-recommend';
 import { mediaV2On } from '@api/lib/media-v2';
 import type { LoadArgs } from '@api/wire';
 
@@ -19,14 +20,18 @@ export async function load({ sp }: LoadArgs) {
   const filter = isStateFilter(sp.status) ? sp.status : null;
   const [work, linked] = await Promise.all([sp.work ? ownedWork(v.id, sp.work) : null, linkedWorks(v.id)]);
   const works = work && !linked.some((w) => w.id === work.id) ? [work, ...linked] : linked;
-  const { projects: all, total, active } = await listProjects(v.id, { q: sp.q, sort: sp.sort, work: work?.id });
+  const exportsTab = sp.tab === 'exports'; const format = isMediaFormat(sp.format) ? sp.format : null;
+  // 결과 탭에는 검색 칸이 없다 — 결과의 형식을 알려면 검색어로 거르지 않은 프로젝트가 필요하다
+  const { projects: all, total, active } = await listProjects(v.id, { q: exportsTab ? undefined : sp.q, sort: sp.sort, work: work?.id });
   const health = await projectHealth(v.id, all.map((p) => p.id));
   const cards = all.map((p) => ({ ...p, state: projectState(p, health.get(p.id) ?? NO_HEALTH) }));
-  const projects = cards.filter((p) => matchesFilter(p, filter));
+  const projects = cards.filter((p) => matchesFilter(p, filter) && (!format || formatOf(p) === format));
   const archived = cards.filter((p) => p.status === 'archived').length;
   const saved = await savedOutputs(v.id, jobs.map((j) => j.id)); const space = await outputSpace(v.id); // 계정에 보관한 사본 (ML-027)
   // 결과도 그 작품 것만: 그 작품의 모델로 만든 것 · 그 작품에 이어진 프로젝트에서 만든 것
   const mine = new Set(all.map((p) => p.id));
-  const results = work ? jobs.filter((j) => j.work?.id === work.id || (j.mediaProjectId !== null && mine.has(j.mediaProjectId))) : jobs;
-  return { v2: true as const, saved, space, jobs: results, work, works, usage, creator: v.displayName, hasSamples: samples, projects, total, archived, filter, active, tab: sp.tab === 'exports' ? 'exports' as const : 'projects' as const };
+  const inWork = work ? jobs.filter((j) => j.work?.id === work.id || (j.mediaProjectId !== null && mine.has(j.mediaProjectId))) : jobs;
+  const formats = new Map(all.map((p) => [p.id, formatOf(p)]));
+  const results = format ? inWork.filter((j) => (formats.get(j.mediaProjectId ?? '') ?? (j.kind === 'image' ? 'photo' : 'video')) === format) : inWork;
+  return { v2: true as const, saved, space, jobs: results, work, works, usage, creator: v.displayName, hasSamples: samples, projects, total, archived, filter, format, active, tab: exportsTab ? 'exports' as const : 'projects' as const };
 }

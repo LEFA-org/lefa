@@ -40,7 +40,7 @@ export default function NewMedia() {
   const d = useLoaderData<typeof clientLoader>();
   // v2가 꺼졌는데 작품에서 목적을 갖고 들어왔다 (Studio IA v2 S6) — 쓸 수 없는 화면이라 "Media Lab을 열었다"로 세지 않는다
   if (d.mode === 'unavailable') return <Unavailable back={d.back} toWork={d.toWork} />;
-  return <><MediaOpened />{d.mode === 'wizard' && d.wizard ? <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} tour={d.wizard.tour} entry={d.wizard.entry} /></ForWork> // Media Lab v2 (MLS02)
+  return <><MediaOpened />{d.mode === 'wizard' && d.wizard ? <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} tour={d.wizard.tour} entry={d.wizard.entry} loops={d.wizard.loops} /></ForWork> // Media Lab v2 (MLS02)
     : d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />}</>;
 }
 
