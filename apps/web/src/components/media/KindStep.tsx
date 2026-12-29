@@ -47,11 +47,11 @@ export function KindStep({ source, material, examples, catalog, heading, busy, w
       </span>
     </span>
   );
-  const item = (i: FormatItem) => (i.block || i.soon ? (
+  const item = (i: FormatItem) => (i.block ? (
     <div key={i.id} className="lf-mfmt__item" data-off data-testid="mv2-format-off" data-item={i.id}>
       <b>{t(i.name)}</b>
-      <span className="lf-caption">{i.block ? t(i.block.reason) : t('Coming soon')}</span>
-      {i.block && <button type="button" className="lf-mfmt__fix" disabled={off} onClick={() => onFix(i.block!.action)}>{t(FIX_LABEL[i.block.action])}<ArrowRight size={14} aria-hidden /></button>}
+      <span className="lf-caption">{t(i.block.reason)}</span>
+      <button type="button" className="lf-mfmt__fix" disabled={off} onClick={() => onFix(i.block!.action)}>{t(FIX_LABEL[i.block.action])}<ArrowRight size={14} aria-hidden /></button>
     </div>
   ) : (
     <button type="button" key={i.id} className="lf-mfmt__item" data-testid="mv2-format" data-item={i.id} disabled={off} onClick={() => onPick(i)}>
@@ -85,25 +85,21 @@ export function KindStep({ source, material, examples, catalog, heading, busy, w
         <>
           <h2 className="lf-mnewk__h2">{narrow ? t('Start with these') : onePhoto ? t('With this photo, start with these') : t('With this, start with these')}</h2>
           <div className="lf-mrecs" data-testid="mv2-examples">
-            {examples.map((e, i) => {
-              const soon = e.format === 'tour';
-              return (
-                <article key={e.id} className="lf-mrec" data-first={i === 0 || undefined} data-soon={soon || undefined}>
+            {examples.map((e, i) => (
+                <article key={e.id} className="lf-mrec" data-first={i === 0 || undefined}>
                   {art(e)}
                   <div className="lf-mrec__body">
                     <div className="lf-mrec__name"><h3>{t(e.name)}</h3>{i === 0 && <span className="lf-mrec__reco"><Sparkles size={14} aria-hidden />{t('Recommended')}</span>}</div>
                     <p>{t(narrow ? e.short : e.description)}</p>
                     <div className="lf-mrec__foot">
                       {!narrow && <span className="lf-caption">{t(e.meta)}</span>}
-                      {narrow && soon && <span className="lf-caption">{t('Coming soon')}</span>}
-                      <Button className="lf-mrec__go" variant={i === 0 ? 'primary' : 'secondary'} trailingIcon={<ArrowRight size={16} />} disabled={off || soon} onClick={() => onPick(e)}
-                        data-testid="mv2-example" data-example={e.id} data-format={e.format} aria-label={t('{action}: {name}', { action: t(soon ? 'Coming soon' : 'Open draft'), name: t(e.name) })}>{t(soon ? 'Coming soon' : 'Open draft')}</Button>
+                      <Button className="lf-mrec__go" variant={i === 0 ? 'primary' : 'secondary'} trailingIcon={<ArrowRight size={16} />} disabled={off} onClick={() => onPick(e)}
+                        data-testid="mv2-example" data-example={e.id} data-format={e.format} aria-label={t('{action}: {name}', { action: t('Open draft'), name: t(e.name) })}>{t('Open draft')}</Button>
                     </div>
                   </div>
-                  {narrow && !soon && <ChevronRight className="lf-mrec__chev" size={20} aria-hidden />}
+                  {narrow && <ChevronRight className="lf-mrec__chev" size={20} aria-hidden />}
                 </article>
-              );
-            })}
+            ))}
           </div>
         </>
       )}

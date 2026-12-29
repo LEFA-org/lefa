@@ -11,6 +11,7 @@ import { isUuid } from './analytics-events';
 import { db } from './db';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { ownedWork } from './media-projects';
+import { invalidViewpointIds, validateSnapshot } from './media-scene';
 import { mediaV2On } from './media-v2';
 import { stripImageMetadata } from './strip-meta';
 import { exists, mediaUrl, put, readBuffer, remove } from './storage';
@@ -43,6 +44,9 @@ async function fileOf(userId: string, mediaProjectId: string, ref: string): Prom
 async function draftOf(userId: string, mediaProjectId: string, snapshot: unknown): Promise<Draft> {
   const points = readViewpoints(snapshot);
   if (!points.length) return { points, files: [], content: null, problem: NO_POINTS };
+  // 편집기 · 카드뉴스와 같은 규칙: 사진이 빠졌거나 바뀌어 "다시 지정"이 필요한 포인트가 있으면 게시하지 않는다
+  const valid = validateSnapshot(snapshot);
+  if (valid.ok && invalidViewpointIds(valid.snapshot).length) return { points, files: [], content: null, problem: PHOTO_GONE };
   const files: File[] = []; const out: WebTourContent['points'] = [];
   for (const p of points) {
     if (!p.file) return { points, files, content: null, problem: NO_CAPTURE };
@@ -177,6 +181,7 @@ export async function publishTour(userId: string, tourId: string, expectHash: st
     for (const f of draft.files) {
       if ((await exists(f.key)) === null) { for (const k of keys) await remove(k).catch(() => {}); return { error: PHOTO_GONE, code: 'BAD_INPUT' }; }
       const bytes = stripImageMetadata(await readBuffer(f.key), f.mime); // 위치 · 기기 정보는 사본에 남기지 않는다
+      if (!bytes) { for (const k of keys) await remove(k).catch(() => {}); return { error: PHOTO_GONE, code: 'BAD_INPUT' }; } // 끝까지 읽지 못한 사진은 공개하지 않는다
       const key = `media/${userId}/${TOUR_FILE_PREFIX}${randomUUID()}.${f.key.split('.').pop()}`;
       await put(key, bytes); keys.push(key);
       copies.push({ file: f, key, bytes: bytes.length });

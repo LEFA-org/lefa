@@ -1,15 +1,17 @@
 // 다른 형식 만들기 (시안 02 · M02): 만들 형식 · 화면 비율 · 가져올 장면 → 새 작업. 원본은 그대로.
-// 웹 투어는 다른 갈래와 합칠 때 연결한다 — 지금은 자리만 (WEB_TOUR_READY)
+// 웹 투어는 새 작업을 만들지 않는다: 이 작업의 포인트 전부를 작품에 잇고(공개하지 않는다) 게시 전 미리보기로 간다
 import { Globe, Image, Images, TriangleAlert, Video } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
+import { NativeSelect } from 'ultima-ds';
 import { Button, Checkbox, Dialog, Radio, SegmentedControl } from '@/ui';
 import { copyMediaViewpoints } from '@/actions/media-viewpoints';
+import { linkTour } from '@/actions/web-tours';
+import Link from '@/components/Link';
 import type { Shell } from '@/components/media/editor-shell/useShell';
 import { useRouter } from '@/lib/navigation';
 import { cropRect, fitNote, invalidViewpointIds, isPhotoViewpoint, ratioOf, viewpointsOf, wholeNote, type MediaAspect } from '@api/lib/media-scene';
 import { CropThumb, newPointId, type Dims } from './shared';
 
-const WEB_TOUR_READY = false;
 type Format = 'video' | 'web' | 'photo' | 'card-news';
 const FORMATS: { id: Format; label: string; note: string; icon: ReactNode }[] = [
   { id: 'video', label: 'Video', note: 'Zooms into each point in turn', icon: <Video size={20} aria-hidden /> },
@@ -21,11 +23,14 @@ const WHOLE_ID = 'whole';
 /** 고르는 순서(시안 02) */
 const SHAPES: MediaAspect[] = ['9:16', '16:9', '4:5', '1:1'];
 
-export function ConvertDialog({ sh, ratio, dims, onClose }: { sh: Shell; /** 지금 화면에서 영역을 보는 비율 */ ratio: number; dims: Record<string, Dims>; onClose: () => void }) {
-  const { t, s, ed, p, files, title, phone } = sh; const router = useRouter();
+export function ConvertDialog({ sh, ratio, dims, initial = 'video', onClose }: { sh: Shell; /** 지금 화면에서 영역을 보는 비율 */ ratio: number; dims: Record<string, Dims>; initial?: Format; onClose: () => void }) {
+  const { t, s, d: data, ed, p, files, title, phone } = sh; const router = useRouter();
   const invalid = new Set(invalidViewpointIds(s));
   const points = viewpointsOf(s).map((v, i) => ({ v, n: i + 1 })).flatMap(({ v, n }) => (isPhotoViewpoint(v) && !invalid.has(v.id) ? [{ v, n }] : []));
-  const [format, setFormat] = useState<Format>('video');
+  const [format, setFormat] = useState<Format>(initial);
+  const web = format === 'web';
+  const [work, setWork] = useState(data.works[0]?.id ?? '');
+  const target = p.work?.id ?? work;
   const cardDefault: MediaAspect = s.viewpointFormat === 'card-news' && s.aspect === '4:5' ? '1:1' : '4:5';
   const [shape, setShape] = useState<Record<'video' | 'photo' | 'card-news', MediaAspect>>({ video: '9:16', photo: '4:5', 'card-news': cardDefault });
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
@@ -36,7 +41,7 @@ export function ConvertDialog({ sh, ratio, dims, onClose }: { sh: Shell; /** 지
   const key = format === 'web' ? 'video' : format;
   const aspect = shape[key];
   const shapes = format === 'card-news' ? (['4:5', '1:1'] as const) : SHAPES;
-  const picked = (id: string) => (format === 'photo' ? one === id : !off.has(id));
+  const picked = (id: string) => (web || (format === 'photo' ? one === id : !off.has(id)));
   const toggle = (id: string, on: boolean) => {
     if (format === 'photo') { if (on) setOne(id); return; }
     setOff((v) => { const n = new Set(v); if (on) n.delete(id); else n.add(id); return n; });
@@ -44,12 +49,17 @@ export function ConvertDialog({ sh, ratio, dims, onClose }: { sh: Shell; /** 지
   const ids = points.filter((x) => picked(x.v.id)).map((x) => x.v.id);
   const whole = picked(WHOLE_ID);
   const count = ids.length + (whole ? 1 : 0);
-  const ready = format === 'photo' ? whole || ids.length === 1 : ids.length > 0;
+  const ready = format === 'photo' ? whole || ids.length === 1 : ids.length > 0 && (!web || !!target);
 
   const make = async () => {
-    if (format === 'web') return;
     setBusy(true); setError('');
     if (!(await ed.flush())) { setBusy(false); setError(t('Save your changes first, then try again.')); return; }
+    if (format === 'web') {
+      const linked = await linkTour(p.id, target).catch(() => null);
+      if (linked && 'ok' in linked) { router.push(`/studio/projects/${linked.workId}/tour`); return; }
+      setBusy(false); setError(t(linked?.error ?? 'Something went wrong. Try again.'));
+      return;
+    }
     const pointIds = format === 'photo' && whole ? [] : ids;
     // 같은 내용으로 두 번 누르면 같은 요청 — 새 작업은 하나
     const same = `${format}:${aspect}:${whole}:${ed.revisionNow()}:${pointIds.join(',')}`;
@@ -80,9 +90,9 @@ export function ConvertDialog({ sh, ratio, dims, onClose }: { sh: Shell; /** 지
   };
 
   const rows = [
-    { id: WHOLE_ID, name: t('Whole view'), note: wholeText(), warn: false, url: files[wholePhoto]?.url, region: null },
+    { id: WHOLE_ID, name: t('Whole view'), note: web ? t('Always the first screen') : wholeText(), warn: false, url: files[wholePhoto]?.url, region: null },
     ...points.map((x) => {
-      const note = pointText(x); const d = dims[x.v.source.fileId];
+      const note = web ? { text: x.v.description, warn: false } : pointText(x); const d = dims[x.v.source.fileId];
       return { id: x.v.id, name: `${x.n}. ${x.v.title || t('Viewing point {n}', { n: x.n })}`, note: note.text, warn: note.warn, url: files[x.v.source.fileId]?.url, region: d ? cropRect(d, ratio, x.v.source) : null };
     }),
   ];
@@ -90,11 +100,11 @@ export function ConvertDialog({ sh, ratio, dims, onClose }: { sh: Shell; /** 지
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t('Make another format from this')} closeLabel={t('Close')} className="lf-vp-dialog lf-vp-dialog--convert"
-      description={s.viewpointFormat === 'card-news' && !phone ? t('Copies what’s saved now. Editing the new project doesn’t change this card news.') : t('Copies what’s saved now. The original stays as it is.')}
+      description={web ? t('The tour takes what’s saved now. Later changes show only after you publish again.') : s.viewpointFormat === 'card-news' && !phone ? t('Copies what’s saved now. Editing the new project doesn’t change this card news.') : t('Copies what’s saved now. The original stays as it is.')}
       footer={<>
-        <span className="lf-caption lf-vp-footnote">{format === 'web' && !WEB_TOUR_READY ? t('Web tours are coming soon.') : t('Check the framing of each scene after it’s made.')}</span>
+        <span className="lf-caption lf-vp-footnote">{web ? t('Adding a tour doesn’t publish anything. You preview it first.') : t('Check the framing of each scene after it’s made.')}</span>
         {!phone && <Button variant="secondary" size="md" onClick={onClose}>{t('Cancel')}</Button>}
-        <Button variant="primary" size={phone ? 'lg' : 'md'} disabled={busy || !ready || (format === 'web' && !WEB_TOUR_READY)} onClick={() => void make()} data-testid="vp-convert-go">{action}</Button>
+        <Button variant="primary" size={phone ? 'lg' : 'md'} disabled={busy || !ready} onClick={() => void make()} data-testid="vp-convert-go">{action}</Button>
       </>}>
       <div className="lf-vp-convert" data-testid="vp-convert">
         <div className="lf-vp-sec">
@@ -109,7 +119,15 @@ export function ConvertDialog({ sh, ratio, dims, onClose }: { sh: Shell; /** 지
               ))}
             </fieldset>
           )}
-          {format !== 'web' && (
+          {web && !p.work && (data.works.length ? (
+            <>
+              <label className="lf-mi-label" htmlFor="vp-tour-work">{t('Work for the web tour')}</label>
+              <NativeSelect id="vp-tour-work" data-testid="vp-tour-work" value={work} onChange={(e) => setWork(e.currentTarget.value)}>{data.works.map((w) => <option key={w.id} value={w.id}>{w.title}</option>)}</NativeSelect>
+            </>
+          ) : (
+            <p className="lf-caption">{t('Make a work in Studio first, then add the tour to it.')} <Link href="/studio/projects" className="lf-link">{t('Works')}</Link></p>
+          ))}
+          {!web && (
             <>
               {!phone && <span className="lf-mi-label">{t('Aspect ratio')}</span>}
               <SegmentedControl<string> aria-label={t('Aspect ratio')} size="md" fullWidth value={aspect} options={shapes.map((a) => ({ value: a, label: a }))} onValueChange={(a) => setShape((v) => ({ ...v, [key]: a as MediaAspect }))} />
@@ -117,12 +135,12 @@ export function ConvertDialog({ sh, ratio, dims, onClose }: { sh: Shell; /** 지
           )}
         </div>
         <div className="lf-vp-sec">
-          {!phone && <span className="lf-mi-label" data-testid="vp-convert-count">{t('Scenes to bring · {n} selected', { n: count })}</span>}
+          {!phone && <span className="lf-mi-label" data-testid="vp-convert-count">{web ? t('Every point goes in, in this order') : t('Scenes to bring · {n} selected', { n: count })}</span>}
           <ul className="lf-vp-picks">
             {rows.map((r, i) => (
               <li key={r.id} className="lf-vp-pick" data-off={!picked(r.id) || undefined} data-testid={`vp-pick-${i}`}>
                 <Checkbox label={<span className="lf-vp-pick__text"><CropThumb url={r.url} region={r.region} /><span><b>{r.name}</b><span className="lf-caption">{r.note}</span></span></span>}
-                  checked={picked(r.id)} onChange={(e) => toggle(r.id, e.currentTarget.checked)} />
+                  checked={picked(r.id)} disabled={web} onChange={(e) => toggle(r.id, e.currentTarget.checked)} />
                 {r.warn && <TriangleAlert size={18} aria-hidden className="lf-vp-pick__warn" />}
               </li>
             ))}

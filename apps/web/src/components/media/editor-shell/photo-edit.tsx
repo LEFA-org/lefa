@@ -11,7 +11,7 @@ import { evaluate, MEDIA_ASPECTS, sortedScenes, type Box, type MediaAspect, type
 import { cropState, moveCrop, originalShape, photoDimsOf, photoEditOf, photoLight, photoWarnings, refitCrop, resetPhoto, setPhotoEdit, showWholePhoto, zoomCrop, zoomOutPhoto, type PhotoDims } from '@api/lib/media-scene/photo-edit';
 import { PHOTO_EDIT_CONFIG as C } from '@api/lib/media-photo-edit-config';
 import { sequencePick } from '@api/lib/media-scene/photo-sequence';
-import { SaveBadge } from './TopBar';
+import { SaveAction, SaveBadge } from './TopBar';
 import type { Shell } from './useShell';
 import '@/styles/media-photo-edit.css';
 
@@ -98,7 +98,7 @@ function PhotoEditScreen({ sh, target, known, onClose }: { sh: Shell; target: Ta
         <h2 id="pe-title"><span className="lf-pe-top__lab">{t('Media Lab')} / </span>{p.title}</h2>
         {size && <span className="lf-pe-chip">{p.kind === 'image' ? 'JPG · ' : ''}{size.width}×{size.height}</span>}
         <span className="lf-pe-top__end">
-          <SaveBadge state={ed.state} t={t} />
+          <span className="lf-mle-savebox"><SaveBadge state={ed.state} savedAt={ed.savedAt} t={t} /><SaveAction sh={sh} /></span>
           <IconButton variant="ghost" size="lg" aria-label={t('Undo')} icon={<Undo2 size={18} />} onClick={ed.undo} disabled={!ed.canUndo} />
           <IconButton variant="ghost" size="lg" aria-label={t('Redo')} icon={<Redo2 size={18} />} onClick={ed.redo} disabled={!ed.canRedo} />
           <Button variant="primary" size="lg" onClick={onClose} data-testid="photo-edit-done">{t('Done')}</Button>

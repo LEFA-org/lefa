@@ -5,8 +5,9 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, Copy, Eye, Images, P
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Checkbox, Dialog, IconButton, Input, SegmentedControl, Textarea } from '@/ui';
 import { compareMediaViewpointSource, reimportMediaViewpoints } from '@/actions/media-viewpoints';
+import { FeedbackButton } from '@/components/feedback/Feedback';
 import Link from '@/components/Link';
-import { SaveBadge } from '@/components/media/editor-shell/TopBar';
+import { SaveAction, SaveBadge } from '@/components/media/editor-shell/TopBar';
 import { reasonText, type Shell } from '@/components/media/editor-shell/useShell';
 import { useRouter } from '@/lib/navigation';
 import { workReturnHref } from '@api/lib/media-entry-config';
@@ -24,7 +25,7 @@ const ZOOMS = [{ zoom: 1.5, label: 'Wider view' }, { zoom: 2, label: 'Medium' },
 /** "+ 추가"가 새 영역을 둘 자리 */
 const SPOTS = [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7], [0.5, 0.2], [0.5, 0.8], [0.2, 0.5]] as const;
 
-export function PointsEditor({ sh, onDone }: { sh: Shell; /** 카드뉴스가 아닌 작업: 원래 편집기로 */ onDone: () => void }) {
+export function PointsEditor({ sh, tour = false, onDone }: { sh: Shell; /** 웹 투어를 만들러 온 작업 (?tour=1): "완료"가 웹 투어 만들기를 연다 */ tour?: boolean; /** 카드뉴스가 아닌 작업: 원래 편집기로 */ onDone: () => void }) {
   const { t, s, files, ed, p, title, phone, setRenaming } = sh;
   const router = useRouter();
   const card = s.viewpointFormat === 'card-news';
@@ -40,7 +41,7 @@ export function PointsEditor({ sh, onDone }: { sh: Shell; /** 카드뉴스가 �
   const [picked, setPicked] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const [failed, setFailed] = useState('');
-  const [open, setOpen] = useState<'convert' | 'cards' | null>(null);
+  const [open, setOpen] = useState<'convert' | 'web' | 'cards' | null>(null);
   const cur = sel === null ? null : points.find((x) => x.id === sel) ?? points[0] ?? null;
   const n = cur ? points.indexOf(cur) + 1 : 0;
   const curPhoto = cur && isPhotoViewpoint(cur) && !invalid.has(cur.id) ? cur.source.fileId : null;
@@ -73,11 +74,15 @@ export function PointsEditor({ sh, onDone }: { sh: Shell; /** 카드뉴스가 �
   const overview = `/studio/media/projects/${p.id}`;
   const back = p.work && p.entry ? workReturnHref(p.work.id, p.entry.origin, p.id) : overview;
   const leave = (href: string) => (e: { preventDefault: () => void }) => { if (!ed.dirty) return; e.preventDefault(); void ed.flush().then(() => router.push(href)); };
-  const done = async () => { await ed.flush(); if (card) setOpen('cards'); else onDone(); };
-  const savedAt = useSavedAt(ed.state);
-  const saved = ed.state === 'saved' && savedAt
-    ? <span className="lf-vp-saved" role="status" data-state="saved" data-testid="save-state">{t('Saved · {time}', { time: savedAt })}</span>
-    : <SaveBadge state={ed.state} t={t} />;
+  const done = async () => {
+    await ed.flush();
+    if (card) setOpen('cards');
+    else if (!tour) onDone();
+    else if (points.length) setOpen('web');
+    else setFailed(t('Choose at least one viewing point.'));
+  };
+  // 휴대폰의 "다시 저장" · "사본으로 저장"은 위의 띠(Banners)에 있다
+  const saved = <span className="lf-mle-savebox"><SaveBadge state={ed.state} savedAt={ed.savedAt} t={t} short={phone} />{!phone && <SaveAction sh={sh} />}</span>;
   const history = <>
     <IconButton size={phone ? 'lg' : 'md'} variant="ghost" aria-label={t('Undo')} icon={<Undo2 size={16} />} onClick={ed.undo} disabled={!ed.canUndo} />
     <IconButton size={phone ? 'lg' : 'md'} variant="ghost" aria-label={t('Redo')} icon={<Redo2 size={16} />} onClick={ed.redo} disabled={!ed.canRedo} />
@@ -239,6 +244,7 @@ export function PointsEditor({ sh, onDone }: { sh: Shell; /** 카드뉴스가 �
         {!phone && card && <span className="lf-vp-chip"><Images size={14} aria-hidden />{t('Card news · {ratio}', { ratio: s.aspect })}</span>}
         <span className="lf-vp-top__end">
           {saved}
+          <FeedbackButton />
           {!phone && history}
           {!phone && convertButton('md')}
           {!phone && card && <Button variant="secondary" size="md" leadingIcon={<Eye size={16} />} onClick={() => setOpen('cards')} data-testid="vp-preview">{t('Preview')}</Button>}
@@ -265,20 +271,10 @@ export function PointsEditor({ sh, onDone }: { sh: Shell; /** 카드뉴스가 �
           {side}
         </div>
       )}
-      {open === 'convert' && <ConvertDialog sh={sh} ratio={ratio} dims={dims} onClose={() => setOpen(null)} />}
+      {(open === 'convert' || open === 'web') && <ConvertDialog sh={sh} ratio={ratio} dims={dims} {...(open === 'web' ? { initial: 'web' as const } : {})} onClose={() => setOpen(null)} />}
       {open === 'cards' && <CardsDialog sh={sh} onClose={() => setOpen(null)} />}
     </div>
   );
-}
-
-/** 마지막으로 저장된 시각 ("저장됨 · 오후 3:12"). 이 화면에서 저장한 적이 없으면 null */
-function useSavedAt(state: string): string | null {
-  const [at, setAt] = useState<string | null>(null); const [dirtied, setDirtied] = useState(false);
-  useEffect(() => {
-    if (state !== 'saved') { setDirtied(true); return; }
-    if (dirtied) setAt(new Date().toLocaleTimeString(document.documentElement.lang || undefined, { hour: 'numeric', minute: '2-digit' }));
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  return at;
 }
 
 /** 원본이 바뀌었으면: 달라진 포인트를 보고 고른 것만 다시 가져온다 */

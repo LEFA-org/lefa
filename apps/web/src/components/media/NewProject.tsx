@@ -235,11 +235,14 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   /** pick: "새로 만들기"에서 고른 것 — 이름 · 화면비를 묻지 않고 바로 초안을 만든다 */
   const create = async (pick?: { format: Example['format']; template: string | null; aspect?: MediaProjectAspect }) => {
     if (busy) return;
-    const k: MediaProjectKind = pick ? (pick.format === 'photo' ? 'image' : 'video') : kind;
+    // 웹 투어: 관람 포인트를 찍을 사진 작업을 만들고 포인트 편집기로 간다 (사진 한 장만 올렸으면 이미지 작업, 그 밖에는 사진을 모두 담는 영상 작업)
+    const tourPick = pick?.format === 'tour';
+    const onePhoto = source === 'photos' && files.length === 1 && files[0]!.type.startsWith('image/');
+    const k: MediaProjectKind = pick ? (pick.format === 'photo' || (tourPick && onePhoto) ? 'image' : 'video') : kind;
     const still = k === 'image';
     const cards = pick?.format === 'carousel';
     const chosen = pick?.template ?? null;
-    const ratio: MediaProjectAspect = !pick ? aspect : pick.aspect ?? (still || cards ? IMAGE_ASPECT : '9:16');
+    const ratio: MediaProjectAspect = !pick ? aspect : pick.aspect ?? (still || cards || tourPick ? IMAGE_ASPECT : '9:16');
     const name = !pick || touched.current ? title : startTitle(still);
     const log3 = withLog && !still ? (cards ? picked.slice(0, P3_CONFIG.steps.max) : picked) : null;
     // 올리기 직후 제안은 목적(intent)을 고른 형식에 맞춘다 (영상을 골랐으면 홍보 영상)
@@ -268,12 +271,12 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
       if (r.warnings.length) toast({ title: t('Some files couldn’t be added'), description: r.warnings.join(' '), tone: 'info' });
       if (r.hevc?.length) toast({ title: t(HEVC_NOTICE, { name: r.hevc.join(', ') }), tone: 'info' });
       // 모델이 있으면 파일 확인(?auto=1)이 진행 · 경고를 보이고, 알릴 것이 없으면 거기서 편집기로 넘어간다. 사진 · 동영상만이면 바로 편집기
-      router.push(`/studio/media/projects/${r.id}/${newProjectLanding(source, work?.model ?? null) === 'check' ? 'check?auto=1' : 'edit'}`);
+      // 웹 투어는 사진 위에 찍으니 모델 파일 확인을 거치지 않고 바로 관람 포인트 편집기로
+      router.push(`/studio/media/projects/${r.id}/${tourPick ? 'edit?points=1&tour=1' : newProjectLanding(source, work?.model ?? null) === 'check' ? 'check?auto=1' : 'edit'}`);
     } finally { setBusy(false); }
   };
 
   const pick = (p: Example | FormatItem) => {
-    if (p.format === 'tour') return; // 웹 투어는 통합 때 잇는다 (WEB_TOUR_READY)
     if (p.format === 'photo' && howable) { pending.current = p; setKind('image'); setError(null); setHowOpen(true); return; }
     void create(p);
   };

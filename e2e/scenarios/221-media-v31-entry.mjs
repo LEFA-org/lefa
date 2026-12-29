@@ -55,7 +55,7 @@ export default {
     };
     const projectRow = (page) => sqlRun(`select kind || ' ' || aspect from media_projects where id = '${/projects\/([0-9a-f-]{36})/.exec(page.url())[1]}'`);
 
-    // 1. 사진 한 장 → 새로 만들기: 추천 2개, 첫 카드에만 "추천", 웹 투어는 준비 중
+    // 1. 사진 한 장 → 새로 만들기: 추천 2개, 첫 카드에만 "추천", 웹 투어도 바로 연다
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await skipTour(p);
     await toSource(h1(p));
     await p.locator('label.lf-mwiz__card', { hasText: 'Photos and videos' }).click();
@@ -66,7 +66,7 @@ export default {
     expect((await p.getByTestId('mv2-source-card').innerText()).includes('harbour-front.jpg'), 'the source card does not name the photo');
     const picks = p.getByTestId('mv2-example');
     expect((await picks.evaluateAll((l) => l.map((x) => x.dataset.example))).join() === 'cover-photo,web-tour', 'one photo does not suggest a cover photo and a web tour');
-    expect(await picks.nth(1).isDisabled(), 'the web tour can be opened before it exists');
+    expect(await picks.nth(1).isEnabled(), 'the web tour cannot be opened');
     expect(await p.locator('.lf-mrec__reco').count() === 1, 'not exactly one card is recommended');
     await check(p, 'New media', 'd06');
 

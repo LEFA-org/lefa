@@ -10,7 +10,6 @@
 .lf-vp-crumbs { display: flex; gap: 6px; flex: none; color: var(--color-text-secondary); }
 .lf-vp-crumbs a { color: inherit; }
 .lf-vp-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px; border-radius: 8px; background: var(--ed-raise); font-size: 13px; color: var(--color-text-secondary); }
-.lf-vp-saved { font-size: 14px; color: var(--color-text-secondary); white-space: nowrap; }
 
 .lf-vp-body { display: grid; grid-template-columns: 320px minmax(0, 1fr) 360px; flex: 1; min-height: 0; }
 .lf-vp-panel { display: flex; flex-direction: column; gap: 8px; padding: 16px; overflow-y: auto; background: var(--ed-panel); border-right: 1px solid var(--ed-line); min-width: 0; }
@@ -98,7 +97,7 @@
 
 /* 폰 (편집기의 phoneMaxWidth 아래) */
 .lf-vp-editor[data-phone] .lf-vp-top { padding: 8px 12px; min-height: 72px; }
-.lf-vp-editor[data-phone] .lf-vp-top .lf-vp-saved, .lf-vp-editor[data-phone] .lf-vp-top .lf-mle-save { font-size: 13px; }
+.lf-vp-editor[data-phone] .lf-vp-top .lf-mle-save { font-size: 13px; }
 .lf-vp-phonephoto { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; padding: 16px; }
 .lf-vp-editor[data-phone] .lf-vp-photo > img { max-height: 34vh; }
 .lf-vp-editor[data-phone] .lf-vp-stage { flex: none; min-height: 0; padding: 0; background: none; }

@@ -1,5 +1,5 @@
 // Media Lab v3.1 · 만들기 화면의 추천 규칙 (IA 4절) · 형식 분류 · "연출용 순서". DB 없이 — 웹도 이 파일을 읽는다.
-// 형식은 저장하지 않고 kind + template에서 유도한다 (마이그레이션 없음). 웹 투어(IA 4절 "관심 영역을 지정하면 웹 투어")는 통합 때 MEDIA_FORMATS · recommend에 더한다.
+// 형식은 저장하지 않고 kind + template에서 유도한다 (마이그레이션 없음). 웹 투어(IA 4절 "관심 영역을 지정하면 웹 투어")는 작업의 종류가 아니라, 사진 작업에 관람 포인트를 찍어 작품에 게시하는 것이다.
 // 글은 영어 키 (ko · ja는 i18n media-v31-entry)
 import { currentTemplate, type MediaProjectKind, type MediaProjectSource } from './media-project-config';
 import { startTemplateFor } from './media-scene/photo-templates';
@@ -24,8 +24,6 @@ export type Material = {
 };
 /** 형식 + 웹 투어 (웹 투어는 작업의 종류가 아니라 게시 블록이라 formatOf · 거르기에는 없다) */
 export type EntryFormat = MediaFormat | 'tour';
-/** 웹 투어 작업 만들기가 이어졌는지. 통합(웹 투어 갈래) 때 true로 바꾸고 NewProject의 openTour를 잇는다. false인 동안 카드는 보이되 누를 수 없다 */
-export const WEB_TOUR_READY: boolean = false;
 
 /** short = 휴대폰 카드의 한 줄, meta = 데스크톱 카드 아래의 한 줄 */
 export type Example = { id: string; format: EntryFormat; template: string | null; name: string; description: string; short: string; meta: string };
@@ -70,8 +68,8 @@ export function formatBlock(format: MediaFormat, m: Material): FormatBlock | nul
 export const missingSteps = (m: Material): (FormatBlock & { action: 'turn-video' }) | null =>
   m.model === 'no-steps' ? { reason: 'This model has no build steps.', action: 'turn-video' } : null;
 
-/** "모든 형식"의 한 줄. aspect = 처음 화면비, keywords = 검색어(영어 키 — 화면이 번역해 찾는다), soon = 아직 이어지지 않음 */
-export type FormatItem = { id: string; format: EntryFormat; template: string | null; aspect: '9:16' | '16:9' | '4:5'; name: string; sub: string; keywords: string; block: FormatBlock | null; soon?: boolean };
+/** "모든 형식"의 한 줄. aspect = 처음 화면비, keywords = 검색어(영어 키 — 화면이 번역해 찾는다) */
+export type FormatItem = { id: string; format: EntryFormat; template: string | null; aspect: '9:16' | '16:9' | '4:5'; name: string; sub: string; keywords: string; block: FormatBlock | null };
 
 /** 모든 형식 (영상 · 사진 · 카드뉴스 · 웹 투어). loops = 반복 영상 템플릿을 쓸 수 있는지 (MEDIA_TEMPLATES_V3) */
 export function formatCatalog(m: Material, o: { loops: boolean }): { format: EntryFormat; items: FormatItem[] }[] {
@@ -96,7 +94,7 @@ export function formatCatalog(m: Material, o: { loops: boolean }): { format: Ent
       item('carousel', 'cards', 'Whole and details', '4:5 · 1:1', 'Carousel, slides', { template: CAROUSEL_TEMPLATE }),
     ] },
     { format: 'tour', items: [
-      item('tour', 'tour', 'Viewpoint tour', 'Visitors tap the numbers to look around', 'Web tour, interactive', { soon: !WEB_TOUR_READY }),
+      item('tour', 'tour', 'Viewpoint tour', 'Visitors tap the numbers to look around', 'Web tour, interactive', { block: m.photos === 0 ? { reason: 'Needs photos', action: 'add-photos' } : null }),
     ] },
   ];
 }
