@@ -1,0 +1,21 @@
+# ci.yml의 작업들이 같이 쓰는 준비: Ultima를 받아 빌드하고 의존성을 설치한다
+name: setup
+description: Ultima 빌드 + pnpm install
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with: { repository: officeshinyujun/ultima, path: ultima-src }
+    # apps/web/package.json: "ultima-ds": "file:../../../../ultima" → 저장소 루트의 두 단계 위
+    - name: Place and build Ultima
+      shell: bash
+      run: |
+        dest="$(cd "$GITHUB_WORKSPACE/../.." && pwd)/ultima"
+        rm -rf "$dest" && mv ultima-src "$dest"
+        cd "$dest" && npm ci && npm run build
+
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with: { node-version: 24, cache: pnpm }
+    - run: pnpm install --frozen-lockfile
+      shell: bash
