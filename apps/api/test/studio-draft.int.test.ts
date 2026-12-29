@@ -46,7 +46,7 @@ describe.skipIf(!url)('studio drafts: the public copy stays until publishing', (
   /** 방문자가 보는 것: 작품 화면 · 탐색 · 검색 · OG 카드 */
   const visitor = async (id: string, q: string) => {
     const page = (await load('project', { id }, null, `/projects/${id}`)).data;
-    const explore = JSON.stringify((await load('explore', {}, null, '/explore')).data);
+    const explore = JSON.stringify((await load('explore', {}, null, '/explore', { view: 'gallery', sort: 'recent' })).data);
     const search = await (await web(`/api/search?q=${encodeURIComponent(q)}`, null)).text();
     const og = createHash('sha256').update(Buffer.from(await (await web(`/og/projects/${id}.png`, null)).arrayBuffer())).digest('hex');
     return { p: page.project ?? page.p, explore, search, og };

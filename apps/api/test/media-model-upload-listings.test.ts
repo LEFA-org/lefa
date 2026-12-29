@@ -35,6 +35,8 @@ const ALLOWED: [string, string, string][] = [
   ['apps/api/src/lib/account-delete.ts', "'sources/' || p.id", 'account deletion removes every work’s files, hidden ones too'],
   ['apps/api/src/lib/data-export.ts', 'from projects where owner_id', 'the data download keeps hidden works, named as Media Lab uploads'],
   ['apps/api/src/lib/data-export.ts', 'from work_stories s join projects pr', 'the data download keeps every story the person wrote'],
+  ['apps/api/src/lib/data-export.ts', 'from project_drafts d join projects pr', 'the data download keeps every unpublished change'],
+  ['apps/api/src/lib/data-export.ts', 'from journal_entries j join projects pr', 'the data download keeps every journal entry the person wrote'],
   ['apps/api/src/actions/studio.ts', 'SAMPLE_TAG', 'looks for the Studio sample project by its tag'],
   ['apps/api/src/lib/account-delete.ts', 'delete from projects where owner_id', 'account deletion removes every work, hidden ones too'],
   ['apps/api/src/lib/account-delete.ts', "select 'project' as k, id from projects where owner_id", 'account deletion removes every work’s reports and notes, hidden ones too'],
