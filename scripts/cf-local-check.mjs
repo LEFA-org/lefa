@@ -291,6 +291,14 @@ async function main() {
   await noCf.rpc('auth', 'signup', undefined, su4);
   const keys2 = (await sql`select key from rate_hits where key like 'signup:%' and at > now() - interval '5 minutes'`).map((x) => x.key);
   ok('엣지가 붙이는 cf-connecting-ip가 없으면 위조한 x-forwarded-for를 믿지 않는다', !keys2.includes('signup:6.6.6.6'), keys2.filter((k) => !keys.includes(k)).join(', '));
+
+  // 익명 피드백의 하루 한도는 IP마다 (IP가 API까지 안 가면 로그인 안 한 모두가 한도 하나를 같이 쓴다)
+  const anonSend = (from) => { const f = new FormData(); f.set('description', `CF anon ${hex(4)}`); f.set('page', '/explore'); return new Client(WEB, { 'cf-connecting-ip': from }).rpc('user-feedback', 'sendUserFeedback', f); };
+  await sql`delete from rate_hits where key like 'feedback-anon:%'`;
+  const fromA = []; for (let i = 0; i < 6; i++) fromA.push((await anonSend('203.0.113.21')).data);
+  const fromB = (await anonSend('203.0.113.22')).data;
+  const [{ n: buckets }] = await sql`select count(distinct key)::int as n from rate_hits where key like 'feedback-anon:%'`;
+  ok('익명 피드백 한도는 방문자 IP마다 따로 (한 IP가 다 써도 다른 IP는 보낸다)', fromA.slice(0, 5).every((r) => r?.ok) && fromA[5]?.code === 'daily_limit' && fromB?.ok === true && buckets === 2, `A ${fromA.map((r) => (r?.ok ? 'ok' : r?.code ?? r?.error)).join(',')} · B ${fromB?.ok ? 'ok' : JSON.stringify(fromB)} · keys ${buckets}`);
 }
 
 let failed = false;

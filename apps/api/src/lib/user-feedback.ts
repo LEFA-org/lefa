@@ -7,6 +7,7 @@ import { feedbackAttachments, feedbackComments, feedbackReferences, feedbacks, f
 import { db } from './db';
 import { imageSize } from './image';
 import { dayKey } from './analytics-normalize';
+import { ipBucket } from './client-ip';
 import { rateLimited, refundHit, requestIp, SLOW_DOWN } from './limits';
 import { audit } from './moderation';
 import { put, remove } from './storage';
@@ -98,6 +99,7 @@ async function projectFrom(userId: string, page: string): Promise<FeedbackContex
 }
 
 // ── 보내기. userId가 null이면 로그인하지 않은 사람: 첨부 · 작품 정보 없이, IP마다 횟수를 센다
+const ANON_ALL = 'feedback-anon-all';
 const sentResult = (id: string): CreateResult => ({ ok: true, id, receipt: receiptNo(id) });
 
 export async function createFeedback(userId: string | null, form: FormData): Promise<CreateResult> {
@@ -136,14 +138,18 @@ export async function createFeedback(userId: string | null, form: FormData): Pro
   if (share) context.project = await projectFrom(userId!, page);
 
   // IP는 저장하지 않는다 — 그날의 해시로만 센다 (rate_hits는 하루 뒤 치운다)
-  const anonKey = userId ? null : `feedback-anon:${createHash('sha256').update(`${process.env.STATS_SALT ?? 'lefa-stats'}:${dayKey()}:${await requestIp()}`).digest('hex').slice(0, 24)}`;
-  if (anonKey && await rateLimited(anonKey, L.anonPerIpPerDay, 86_400_000)) return { error: SLOW_DOWN, code: 'daily_limit' };
+  const anonKey = userId ? null : `feedback-anon:${createHash('sha256').update(`${process.env.STATS_SALT ?? 'lefa-stats'}:${dayKey()}:${ipBucket(await requestIp())}`).digest('hex').slice(0, 24)}`;
+  // 한 IP(IPv6는 /64)의 한도를 먼저 보고, 그다음 로그인하지 않은 사람 전체의 뚜껑. 로그인한 사람은 어느 쪽도 거치지 않는다
+  if (anonKey) {
+    if (await rateLimited(anonKey, L.anonPerIpPerDay, 86_400_000)) return { error: SLOW_DOWN, code: 'daily_limit' };
+    if (await rateLimited(ANON_ALL, L.anonAllPerDay, 86_400_000)) { await refundHit(anonKey); return { error: SLOW_DOWN, code: 'daily_limit' }; }
+  }
 
   return withFiles((stored) => db.transaction(async (tx): Promise<CreateResult> => {
     // 한도와 중복은 잠그고 본다 (동시에 여러 번 눌러도)
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`user-feedback:${userId ?? clientKey ?? 'anonymous'}`}, 0))`);
     const again = await sent(tx);
-    if (again) { if (anonKey) await refundHit(anonKey); return sentResult(again.id); }
+    if (again) { if (anonKey) { await refundHit(anonKey); await refundHit(ANON_ALL); } return sentResult(again.id); }
     if (userId) {
       const [n] = await tx.execute(sql`select count(*)::int as n from feedbacks where user_id = ${userId} and created_at > now() - interval '1 day'`) as unknown as { n: number }[];
       if ((n?.n ?? 0) >= L.perDay) return { error: 'You’ve sent a lot of feedback today. You can send more tomorrow.', code: 'daily_limit' };

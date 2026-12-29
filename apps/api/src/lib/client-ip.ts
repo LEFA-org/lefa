@@ -10,3 +10,18 @@ export function clientIpOf(h: Headers | null | undefined): string | null {
   if (isWorkers()) return clean(h.get('cf-connecting-ip'));
   return h.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
 }
+
+/**
+ * 횟수를 세는 단위: IPv4는 주소 하나, IPv6는 앞 64비트(/64 — 한 회선이 통째로 받는 범위라 그 안에서는 주소를 마음대로 바꿀 수 있다).
+ * IPv4를 IPv6 모양으로 적은 것(::ffff:a.b.c.d)은 그 IPv4로 센다. IP가 아닌 값('local' 등)은 그대로
+ */
+export function ipBucket(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  let host: string;
+  try { host = new URL(`http://[${ip}]/`).hostname.slice(1, -1); } catch { return ip; } // 줄여 쓴 표준 모양(소문자 16진수)
+  const [head = '', tail] = host.split('::');
+  const a = head ? head.split(':') : []; const b = tail ? tail.split(':') : [];
+  const g = tail === undefined ? a : [...a, ...Array<string>(8 - a.length - b.length).fill('0'), ...b];
+  if (g.slice(0, 5).every((x) => x === '0') && g[5] === 'ffff') return g.slice(6).flatMap((x) => { const n = parseInt(x, 16); return [n >> 8, n & 255]; }).join('.');
+  return `${g.slice(0, 4).join(':')}::/64`;
+}

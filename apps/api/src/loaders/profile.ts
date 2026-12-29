@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { profiles } from '@lefa/db';
+import { profiles, type ProfileLink } from '@lefa/db';
 import { recordPageView } from '@api/lib/analytics-events';
 import { getViewer } from '@api/lib/auth';
 import { collectionsOf } from '@api/lib/collections';
@@ -25,10 +25,10 @@ export async function load({ params, sp }: LoadArgs) {
   const found = await profileByHandle(vid, handle);
   // 전시관 (CREATOR_SPACE_ENABLED): 게시한 것이 있을 때만 새 구성. 주인은 ?preview=draft로 게시 전 초안을 본다
   const row = found && creatorSpaceOn() ? await portfolioRow(found.id) : null;
-  // 게시한 전시관을 보는 사람에게 이름 · 소개 · 링크는 게시할 때의 것
+  // 게시한 전시관을 보는 사람에게 이름 · 소개 · 링크는 게시할 때의 것. 다만 지운 링크는 다시 게시하기 전에도 바로 빠진다 (더한 것 · 고친 것은 게시해야 반영)
   const preview = sp.preview === 'draft' && !!found?.isMe;
   const frozen = preview ? undefined : row?.published?.frozen;
-  const p = found && frozen ? { ...found, displayName: frozen.name, bio: frozen.bio, links: profileLinksFrom(frozen.links, true) } : found;
+  const p = found && frozen ? { ...found, displayName: frozen.name, bio: frozen.bio, links: stillOn(profileLinksFrom(frozen.links, true), found.links) } : found;
   // 나를 차단한 사람의 프로필은 없는 것처럼, 내가 차단한 사람은 머리만 보이고 작품 · 글은 숨긴다 (02-06)
   if (!p || p.blocksMe) notFound();
   runInBackground(recordPageView('profile_view', { kind: 'profile', id: p.id }, p.id, vid, sp)); // Analytics (S3): 기다리지 않는다 (Workers: 응답 뒤 waitUntil)
@@ -54,6 +54,9 @@ export async function load({ params, sp }: LoadArgs) {
   const shownFeatured = p.projects > PROFILE.hideFeaturedAtMostWorks ? featured : [];
   return { gallery, p, tab, projects, posts, featured: shownFeatured, banner: p.cover ?? cover, cats, viewerId: vid, collections: byOrder(collections, o?.collectionOrder ?? []).filter((c) => c.count > 0 || vid === p.id), blocked: false, draftCount };
 }
+
+/** 게시본의 링크 중 지금 계정에도 있는 주소만 */
+const stillOn = (published: ProfileLink[], now: ProfileLink[]) => { const urls = new Set(now.map((l) => l.url)); return published.filter((l) => urls.has(l.url)); };
 
 async function galleryOf(p: { id: string; featuredIds: string[] }, row: Awaited<ReturnType<typeof portfolioRow>>, preview: boolean, order: string[] | undefined) {
   const content = preview ? row?.draft ?? firstDraft(p.featuredIds) : row?.published;

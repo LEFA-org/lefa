@@ -139,7 +139,7 @@ describe.skipIf(!url)('creator gallery', () => {
     const studio = async () => (await load('studio-portfolio', '/studio/portfolio', {}, who.owner)).data.space;
     const set = (v: Partial<typeof t.profiles.$inferInsert>) => db.update(t.profiles).set(v).where(o.eq(t.profiles.userId, who.owner.id));
     const link = (label: string) => ({ kind: 'website' as const, label, url: `https://example.com/${label}` });
-    await set({ bio: 'Old words', links: [link('old')] });
+    await set({ bio: 'Old words', links: [link('keep'), link('gone'), link('old')] });
     const cover = async (name: string) => (await db.insert(t.media).values({ ownerId: who.owner.id, kind: 'image', storageKey: `media/${who.owner.id}/${name}-${stamp}.png`, mime: 'image/png', bytes: 1 }).returning())[0]!;
     const [oldCover, newCover] = [await cover('old-cover'), await cover('new-cover')];
     const [s] = await db.select().from(t.series).where(o.eq(t.series.title, `Series open ${stamp}`));
@@ -149,12 +149,18 @@ describe.skipIf(!url)('creator gallery', () => {
     expect((await studio()).liveChanged).toBe(false);
 
     // 저장만 한 것: 이름 · 소개 · 링크 · 시리즈(제목 · 표지 · 작품 · 새 시리즈)
-    await set({ displayName: 'Renamed', bio: 'New words', links: [link('new')] });
+    // 'keep'은 이름만 고치고, 'old'는 남기고, 'gone'은 지우고, 'new'를 더한다
+    await set({ displayName: 'Renamed', bio: 'New words', links: [{ ...link('keep'), label: 'relabelled' }, link('old'), link('new')] });
     await db.update(t.series).set({ title: 'Retitled', intro: 'New intro', coverMediaId: newCover.id }).where(o.eq(t.series.id, s!.id));
     await db.insert(t.seriesWorks).values({ seriesId: s!.id, projectId: proj.b, position: 1 });
     const [added] = await db.insert(t.series).values({ ownerId: who.owner.id, title: `Series new ${stamp}`, visibility: 'public' }).returning();
     const before = await profile(null);
-    expect(before.p).toMatchObject({ displayName: 'Gal owner', bio: 'Old words', links: [link('old')] });
+    expect(before.p).toMatchObject({ displayName: 'Gal owner', bio: 'Old words' });
+    // 지운 링크는 다시 게시하지 않아도 바로 빠진다. 더한 것 · 고친 것은 게시해야 반영된다
+    expect(before.p.links).toEqual([link('keep'), link('old')]);
+    await set({ links: [] });
+    expect((await profile(null)).p.links).toEqual([]);
+    await set({ links: [{ ...link('keep'), label: 'relabelled' }, link('old'), link('new')] });
     expect(before.gallery.series).toHaveLength(1);
     expect(before.gallery.series[0]).toMatchObject({ title: `Series open ${stamp}`, intro: 'Old intro', works: 1 });
     expect(before.gallery.series[0].coverUrl).toContain('old-cover');
@@ -174,7 +180,8 @@ describe.skipIf(!url)('creator gallery', () => {
 
     expect((await rpc('publishPortfolio', [content()], who.owner)).data.ok).toBe(true);
     const after = await profile(null);
-    expect(after.p).toMatchObject({ displayName: 'Renamed', bio: 'New words', links: [link('new')] });
+    expect(after.p).toMatchObject({ displayName: 'Renamed', bio: 'New words' });
+    expect(after.p.links).toEqual([{ ...link('keep'), label: 'relabelled' }, link('old'), link('new')]);
     expect(after.gallery.series.map((x: any) => x.title)).toEqual(['Retitled', `Series new ${stamp}`]);
     expect(after.gallery.series[0].works).toBe(2);
     expect((await studio()).liveChanged).toBe(false);

@@ -148,7 +148,33 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
     expect(await anon([['description', 'one too many']])).toMatchObject({ code: 'daily_limit' });
     expect((await anon([['description', 'from elsewhere']], '198.51.100.7')).ok).toBe(true);
     await db.delete(t.feedbacks).where(o.isNull(t.feedbacks.userId));
-    await db.execute(o.sql`delete from rate_hits where key like 'feedback-anon:%'`);
+    await db.execute(o.sql`delete from rate_hits where key like 'feedback-anon%'`);
+  });
+
+  it('counts an IPv6 /64 as one sender and caps all anonymous feedback per day without blocking members', async () => {
+    const anon = async (description: string, from: string) => {
+      const f = new FormData(); f.append('__0:description', description); f.set('__args', wire.encode([{ __form: 0 }]));
+      return wire.decode<{ data?: any }>(await (await app.request('http://lefa.local/api/rpc/user-feedback/sendUserFeedback', { method: 'POST', body: f, headers: { 'x-lefa-rpc': '1', 'x-forwarded-for': from } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const clear = () => db.execute(o.sql`delete from rate_hits where key like 'feedback-anon%'`);
+    await clear();
+    // 같은 /64 안에서 주소를 바꿔도(줄여 쓰든 펼쳐 쓰든) 한 사람으로 센다
+    for (let i = 1; i <= L.anonPerIpPerDay; i += 1) expect((await anon(`v6 ${i}`, `2001:db8:1:2::${i}`)).ok).toBe(true);
+    expect(await anon('same network', '2001:0DB8:0001:0002:ffff:ffff:ffff:ffff')).toMatchObject({ code: 'daily_limit' });
+    expect((await anon('next network', '2001:db8:1:3::1')).ok).toBe(true);
+    // IPv4를 IPv6 모양으로 적은 주소는 그 IPv4로 센다 (모두 한 /64로 묶이지 않게)
+    for (let i = 1; i <= L.anonPerIpPerDay; i += 1) expect((await anon(`mapped ${i}`, '::ffff:203.0.113.1')).ok).toBe(true);
+    expect(await anon('same v4', '203.0.113.1')).toMatchObject({ code: 'daily_limit' });
+    expect((await anon('another v4', '::ffff:203.0.113.2')).ok).toBe(true);
+
+    // 로그인하지 않은 사람 전체의 하루 상한: IP를 계속 바꿔도 넘지 못한다
+    await clear();
+    await db.execute(o.sql`insert into rate_hits (key) select 'feedback-anon-all' from generate_series(1, ${L.anonAllPerDay - 1}::int)`);
+    expect((await anon('the last one', '198.51.100.20')).ok).toBe(true);
+    expect(await anon('over the site cap', '198.51.100.21')).toMatchObject({ code: 'daily_limit' });
+    expect(await form('sendUserFeedback', [['description', `Member ${stamp}`], ['member', 'true']], who.ben)).toMatchObject({ ok: true });
+    await db.delete(t.feedbacks).where(o.isNull(t.feedbacks.userId));
+    await clear();
   });
 
   it('stores diagnostics and project details only with consent, and one item per draft', async () => {

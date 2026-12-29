@@ -4,7 +4,8 @@ const MB = 1024 * 1024;
 
 export const FEEDBACK_LIMITS = {
   perDay: 20, // TBD 한 사람이 하루에 새로 보내는 수
-  anonPerIpPerDay: 5, // TBD 로그인하지 않고 한 IP에서 하루에 새로 보내는 수
+  anonPerIpPerDay: 5, // TBD 로그인하지 않고 한 IP(IPv6는 /64)에서 하루에 새로 보내는 수
+  anonAllPerDay: 200, // TBD 로그인하지 않은 사람 전체가 하루에 새로 보내는 수 (IP를 바꿔 가며 보내는 것을 막는 뚜껑)
   commentsPerHour: 60, // TBD
   titleMax: 120, // TBD
   derivedTitleMax: 60, // TBD 제목을 안 적었을 때 내용 첫 줄에서 가져오는 길이
