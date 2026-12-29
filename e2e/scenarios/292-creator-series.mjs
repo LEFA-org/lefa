@@ -98,6 +98,20 @@ export default {
       const after = await titles(anon);
       expect(after[0] === before[1] && after[1] === before[0], `the order did not change: ${after.join(' / ')}`);
 
+      // ── 시리즈에서 들어온 작품 화면: 그 시리즈의 이전 · 다음 작품
+      await anon.locator('.lf-cs-item').first().getByRole('link', { name: 'See the work' }).click();
+      await anon.waitForURL((u) => u.pathname.startsWith('/projects/') && u.searchParams.get('series') === seriesId);
+      const nav = anon.locator('.lf-seriesnav');
+      await nav.getByText('E2E Clockwork zoo').waitFor();
+      expect((await nav.getByRole('link', { name: /^Previous work/ }).count()) === 0, 'the first work has a previous work');
+      const firstWork = new URL(anon.url()).pathname;
+      await nav.getByRole('link', { name: /^Next work/ }).click();
+      await anon.waitForURL((u) => u.pathname !== firstWork && u.searchParams.get('series') === seriesId);
+      await nav.getByRole('link', { name: /^Previous work/ }).waitFor();
+      await axe(anon, 'work page series nav', '.lf-seriesnav');
+      await visit(phone, `${firstWork}?series=${seriesId}`); await phoneOk(phone, '.lf-seriesnav', 'series nav phone');
+      await shot(phone, 'seriesnav-phone');
+
       // 휴대폰: 시리즈 화면 · 편집 화면(탭)
       await visit(phone, path); await phoneOk(phone, '.lf-cs', 'series phone');
       await phone.locator('.lf-cs-fold__btn').first().click(); await phone.getByText('Mora', { exact: true }).waitFor();
