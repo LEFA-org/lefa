@@ -53,7 +53,7 @@ describe.skipIf(!url)('choose a colour for a BOM line', () => {
       await db.update(t.projects).set({ currentRevisionId: rv!.id }).where(o.eq(t.projects.id, p!.id));
       return { p: p!.id, rv: rv!.id, key };
     };
-    const open = await mk('open', t.DEFAULT_PERMISSIONS); project = open.p; revision = open.rv; packageFile = join(storage, open.key, 'parts.json');
+    const open = await mk('open', { ...t.DEFAULT_PERMISSIONS, allowDownloads: true }); project = open.p; revision = open.rv; packageFile = join(storage, open.key, 'parts.json');
     hiddenRevision = (await mk('hidden', { ...t.DEFAULT_PERMISSIONS, viewParts: 'nobody' })).rv;
     // 내 부품: Ana는 빨강 3001 4개 · 파랑 3001 4개 · 흰색 3004 2개 · 파랑 3004 1개 · 은색 3023b 1개
     await db.insert(t.inventoryItems).values([

@@ -7,7 +7,7 @@ import type { CreatorRef } from '../view';
 import { liveCover } from '../published-media';
 import { reportKindLabel } from '../guide/kinds';
 import { creatorJson, toCreator } from './shared';
-import { projectPublished } from '../visibility';
+import { projectListedFor, projectPublished, projectVisible } from '../visibility';
 import { FOUNDING_LINE } from '../founding-notice';
 
 export async function prefsOf(userId: string): Promise<ResolvedPrefs> {
@@ -98,14 +98,15 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
   const p = await prefsOf(userId);
   const rows = await db.execute(sql`
     select n.id, n.kind, n.read_at, n.created_at, n.target_kind, n.target_id, n.data, n.actor_id, ${creatorJson(sql`n.actor_id`)} as actor,
-      case n.target_kind when 'post' then (select coalesce(pr.title, 'your post') from posts po left join projects pr on pr.id = po.project_id where po.id = n.target_id)
-        when 'project' then (select title from projects where id = n.target_id) end as title,
+      -- 작품 제목 · 표지는 지금 볼 수 있는 사람에게만 (비공개 · 초안 · 숨김으로 바뀐 뒤 남의 알림에 남지 않게)
+      case n.target_kind when 'post' then (select coalesce(pr.title, 'your post') from posts po left join projects pr on pr.id = po.project_id and ${projectListedFor(userId)} where po.id = n.target_id)
+        when 'project' then (select pr.title from projects pr where pr.id = n.target_id and ${projectVisible(userId)}) end as title,
       case n.target_kind when 'post' then (select left(split_part(body, E'\n', 1), 120) from posts where id = n.target_id) end as post_line,
       case n.target_kind when 'post' then exists (select 1 from posts where id = n.target_id)
         when 'project' then exists (select 1 from projects where id = n.target_id) else true end
         and (n.data->>'commentId' is null or exists (select 1 from comments c where c.id = (n.data->>'commentId')::uuid and c.deleted_at is null)) as available,
       case n.target_kind when 'post' then (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = n.target_id order by pm.position limit 1)
-        when 'project' then (select m.storage_key from projects pr join media m on m.id = ${liveCover()} where pr.id = n.target_id) end as thumb,
+        when 'project' then (select m.storage_key from projects pr join media m on m.id = ${liveCover()} where pr.id = n.target_id and ${projectVisible(userId)}) end as thumb,
       (select jsonb_build_object('partId', u64_text(a.part_id), 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
         where a.comment_id = (n.data->>'commentId')::uuid) as anchor,
       (select number from revisions where id = (n.data->>'revisionId')::uuid) as version,
@@ -177,7 +178,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       ? [data.guide?.reportKind && reportKindLabel(data.guide.reportKind), guideWhere(data.guide), data.excerpt && `“${data.excerpt}”`].filter(Boolean).join(' · ') || null : null;
     const excerpt = guide ?? (kind === 'like' ? (r.post_line as string | null) || null : kind === 'project_update' ? null : data.excerpt ?? null);
     const groupKey = kind === 'comment_like' && data.commentId ? `comment_like:${data.commentId}` : undefined;
-    const subject = kind === 'follow' || kind === 'like' ? null : title ?? (r.target_kind === 'post' ? 'your post' : 'your work');
+    const subject = kind === 'follow' || kind === 'like' ? null : title ?? (r.target_kind === 'post' ? 'your post' : 'a private work');
     const verb = kind === 'instructions_report_update' ? GUIDE_UPDATE_VERB[data.guide?.status ?? ''] ?? VERB[kind]! : VERB[kind] ?? 'updated';
     return {
       ...base, actor, href: unavailable ? null : href, unavailable, verb, subject, excerpt, thumb: r.thumb ? `/files/${r.thumb}` : null,

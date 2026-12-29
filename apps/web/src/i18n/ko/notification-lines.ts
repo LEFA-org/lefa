@@ -42,6 +42,7 @@ export const notificationLines: Record<string, string> = {
   'step {n}': '{n}단계',
   'PDF page {n}': 'PDF {n}쪽',
   'your post': '내 게시물',
+  'a private work': '비공개 작품',
   'your Wanted List': '내 구매 목록',
   'unit:project draft': '작품 초안 {n}개',
 };

@@ -3,7 +3,7 @@ import type { ImportOrigin } from '@lefa/db';
 import { db } from '../db';
 import type { FeedPostData } from '../view';
 import { liveCover } from '../published-media';
-import { creatorJson, mediaJson, postVisible, toCreator, toMedia } from './shared';
+import { creatorJson, mediaJson, postVisible, projectListedFor, toCreator, toMedia } from './shared';
 import { projectListed } from '../visibility';
 
 export type FeedTab = 'for-you' | 'following' | 'trending';
@@ -144,16 +144,19 @@ export async function postsForProject(viewerId: string | null, projectId: string
   return (rows as unknown as Row[]).map(toPost);
 }
 
+/** 글의 본문, 또는 딸린 작품의 제목 — 제목은 그 작품을 목록에서 볼 수 있는 사람만 (숨은 작품 제목을 검색으로 알아낼 수 없게) */
+const postMatches = (viewerId: string | null, like: string) => sql`(po.body ilike ${like} or (pr.title ilike ${like} and ${projectListedFor(viewerId)}))`;
+
 export async function searchPosts(viewerId: string | null, q: string, limit = 30): Promise<FeedPostData[]> {
   const like = `%${q.replace(/[%_]/g, '')}%`;
-  const rows = await db.execute(sql`${postSelect(viewerId)} where ${postVisible(viewerId)} and po.visibility <> 'draft' and (po.body ilike ${like} or pr.title ilike ${like}) order by po.created_at desc limit ${limit}`);
+  const rows = await db.execute(sql`${postSelect(viewerId)} where ${postVisible(viewerId)} and po.visibility <> 'draft' and ${postMatches(viewerId, like)} order by po.created_at desc limit ${limit}`);
   return (rows as unknown as Row[]).map(toPost);
 }
 
 /** 검색 결과 수 (글) */
 export async function searchPostCount(viewerId: string | null, q: string): Promise<number> {
   const like = `%${q.replace(/[%_]/g, '')}%`;
-  const rows = await db.execute(sql`select count(*)::int as n from posts po left join projects pr on pr.id = po.project_id where ${postVisible(viewerId)} and po.visibility <> 'draft' and (po.body ilike ${like} or pr.title ilike ${like})`);
+  const rows = await db.execute(sql`select count(*)::int as n from posts po left join projects pr on pr.id = po.project_id where ${postVisible(viewerId)} and po.visibility <> 'draft' and ${postMatches(viewerId, like)}`);
   return ((rows as unknown as Row[])[0]?.n as number) ?? 0;
 }
 

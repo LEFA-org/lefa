@@ -471,17 +471,21 @@ export async function cancelUpload(revisionId: string): Promise<ActionState> {
 /** 실패한 버전만 다시 변환한다. 대기 수 · 횟수 제한은 업로드와 같다 */
 export async function retryRevision(revisionId: string): Promise<ActionState> {
   const v = await me();
-  const [rv] = await db.select({ r: revisions, owner: projects.ownerId }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
+  const [rv] = await db.select({ r: revisions, owner: projects.ownerId, status: projects.status }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
   if (!rv || rv.owner !== v.id) return { error: 'Version not found.' };
   const going = { ok: true, message: 'Converting again…' };
   if (rv.r.status === 'ready') return { error: 'This version is already converted.' };
   if (rv.r.status !== 'failed') return going; // 이미 기다리거나 도는 중 (두 번 눌러도 작업은 하나)
   const blocked = await uploadBlocked(v.id);
   if (blocked) return { error: blocked };
+  // 처음 올릴 때 정한 것(현재 버전으로 · Sync)을 그대로 쓴다. 그 작업이 없으면 게시 중 작품은 바꾸지 않는다
+  const [last] = await db.select({ payload: jobs.payload }).from(jobs).where(and(eq(jobs.kind, 'convert_revision'), sql`${jobs.payload}->>'revisionId' = ${revisionId}`)).orderBy(desc(jobs.createdAt)).limit(1);
+  const first = last?.payload as { makeCurrent?: boolean; sync?: boolean } | undefined;
+  const makeCurrent = first ? first.makeCurrent === true : rv.status !== 'published';
   await db.transaction(async (tx) => {
     const [again] = await tx.update(revisions).set({ status: 'uploaded', failure: null, progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } })
       .where(and(eq(revisions.id, revisionId), eq(revisions.status, 'failed'))).returning({ id: revisions.id });
-    if (again) await enqueue(tx, 'convert_revision', { revisionId, makeCurrent: true });
+    if (again) await enqueue(tx, 'convert_revision', { revisionId, makeCurrent, sync: first?.sync });
   });
   revalidatePath(`/studio/projects/${rv.r.projectId}`);
   return going;

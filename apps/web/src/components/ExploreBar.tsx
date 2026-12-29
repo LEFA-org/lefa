@@ -13,6 +13,8 @@ export function ExploreBar({ view, tab, left, categories }: { view: ExploreView;
   const sp = useSearchParams(); const t = useT();
   // 탭을 바꿔도 거르기는 남긴다
   const tabHref = (v: ExploreTab) => { const n = new URLSearchParams(sp); n.delete('view'); n.delete('page'); if (v === 'for-you') n.delete('tab'); else n.set('tab', v); const q = n.toString(); return `/explore${q ? `?${q}` : ''}`; };
+  // 피드 ↔ 갤러리를 오가도 거르기 · 탭은 남긴다. 분류 · 3D는 양쪽에서 뜻이 같고, 한쪽에만 있는 것(글 종류 · 정렬)은 다른 쪽에서 무시됐다가 돌아오면 다시 쓴다
+  const viewHref = (view: ExploreView) => { const n = new URLSearchParams(sp); n.delete('page'); if (view === 'gallery') n.set('view', view); else n.delete('view'); const q = n.toString(); return `/explore${q ? `?${q}` : ''}`; };
   return (
     <div className="lf-explore-bar">
       {view === 'feed' ? (
@@ -24,8 +26,8 @@ export function ExploreBar({ view, tab, left, categories }: { view: ExploreView;
         </div>
       ) : left}
       <nav className="lf-tabs lf-viewnav" aria-label={t('View')} style={{ marginLeft: 'auto' }}>
-        <LinkButton href="/explore" variant={view === 'feed' ? 'soft' : 'ghost'} size="lg" icon={<Rows3 size={16} />} aria-label={t('Feed')} aria-current={view === 'feed' ? 'page' : undefined}>{t('Feed')}</LinkButton>
-        <LinkButton href="/explore?view=gallery" variant={view === 'gallery' ? 'soft' : 'ghost'} size="lg" icon={<LayoutGrid size={16} />} aria-label={t('Gallery')} aria-current={view === 'gallery' ? 'page' : undefined}>{t('Gallery')}</LinkButton>
+        <LinkButton href={viewHref('feed')} variant={view === 'feed' ? 'soft' : 'ghost'} size="lg" icon={<Rows3 size={16} />} aria-label={t('Feed')} aria-current={view === 'feed' ? 'page' : undefined}>{t('Feed')}</LinkButton>
+        <LinkButton href={viewHref('gallery')} variant={view === 'gallery' ? 'soft' : 'ghost'} size="lg" icon={<LayoutGrid size={16} />} aria-label={t('Gallery')} aria-current={view === 'gallery' ? 'page' : undefined}>{t('Gallery')}</LinkButton>
       </nav>
     </div>
   );

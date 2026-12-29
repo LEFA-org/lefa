@@ -16,13 +16,16 @@ import { bom } from '@api/lib/queries/project';
 import { revisionAccess } from '@api/lib/queries/revisions';
 
 // GET /api/projects/:id/missing?rev=<revisionId>&format=bricklink|csv — 내 부품과 견줘 모자란 것
-// ?all=1 이면 부품 목록 전체(BOM)를 CSV로 (format=bricklink면 BrickLink XML, bl-csv면 BrickLink 번호와 확인 상태가 있는 CSV) — 로그인하지 않아도 부품 목록을 볼 수 있으면 받는다
+// ?all=1 이면 부품 목록 전체(BOM)를 CSV로 (format=bricklink면 BrickLink XML, bl-csv면 BrickLink 번호와 확인 상태가 있는 CSV) — 로그인하지 않아도 부품 목록을 볼 수 있으면 받는다 (CSV는 작품이 내려받기를 켰거나 주인일 때만)
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params; const sp = new URL(req.url).searchParams;
   const v = await getViewer(); if (!v && sp.get('all') !== '1') return new Response('Log in first.', { status: 401 });
-  const [p] = await db.select({ title: projects.title, rev: projects.currentRevisionId }).from(projects).where(eq(projects.id, id));
+  const [p] = await db.select({ title: projects.title, rev: projects.currentRevisionId, owner: projects.ownerId, permissions: projects.permissions }).from(projects).where(eq(projects.id, id));
   const rev = sp.get('rev') ?? p?.rev; if (!p || !rev) return new Response('Not found', { status: 404 });
   const acc = await revisionAccess(v?.id ?? null, rev); if (!acc?.canParts || acc.projectId !== id) return new Response('The parts list isn’t shared.', { status: 403 });
+  // 내려받기를 끈 작품(설정 "The PDF and a CSV of the parts"): CSV는 주인만. BrickLink에 올려 사는 Wanted List(XML)는 그대로
+  const csv = sp.get('all') === '1' ? sp.get('format') !== 'bricklink' : sp.get('format') === 'csv';
+  if (csv && !p.permissions.allowDownloads && p.owner !== v?.id) return new Response('The parts list isn’t shared.', { status: 403 });
   if (sp.get('all') === '1' && (sp.get('format') === 'bricklink' || sp.get('format') === 'bl-csv')) return checkedExport(id, rev, p.title, v?.id ?? null, sp);
   if (sp.get('all') === '1') return bomCsv(rev, p.title, v?.id ?? null);
   if (!v) return new Response('Log in first.', { status: 401 });

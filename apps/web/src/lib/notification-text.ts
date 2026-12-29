@@ -41,7 +41,7 @@ const MODERATION: Record<string, string> = {
   unsuspended: 'Your account is active again', appeal_rejected: 'Lefa kept its decision on your <1>{subject}</1>',
 };
 /** 제목이 없을 때 서버가 넣는 말 — 사용자가 쓴 제목은 옮기지 않는다 */
-const FALLBACK = new Set(['your post', 'your work', 'your Wanted List']);
+const FALLBACK = new Set(['your post', 'a private work', 'your Wanted List']);
 
 export function notificationText(n: NotificationItem, t: Tr): NotificationText {
   const m = n.meta ?? {};
@@ -65,7 +65,7 @@ export function notificationText(n: NotificationItem, t: Tr): NotificationText {
     return out(t(MODERATION[m.action ?? ''] ?? 'Lefa updated your <1>{subject}</1>'), ['', subject], excerpt);
   }
   if (n.kind === 'project_update') {
-    return out(n.version ? t('Your saved work <0>{title}</0> was updated to v{version}', { title: '', version: n.version }) : t('Your saved work <0>{title}</0> was updated', { title: '' }), [n.subject ?? '']);
+    return out(n.version ? t('Your saved work <0>{title}</0> was updated to v{version}', { title: '', version: n.version }) : t('Your saved work <0>{title}</0> was updated', { title: '' }), [n.subject && FALLBACK.has(n.subject) ? t(n.subject) : n.subject ?? '']);
   }
 
   const who = n.actor?.displayName ?? 'Lefa';

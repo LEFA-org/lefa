@@ -42,6 +42,7 @@ export const notificationLines: Record<string, string> = {
   'step {n}': 'ステップ{n}',
   'PDF page {n}': 'PDF {n}ページ',
   'your post': 'あなたの投稿',
+  'a private work': '非公開の作品',
   'your Wanted List': 'あなたの購入リスト',
   'unit:project draft': '作品の下書き{n}件',
 };

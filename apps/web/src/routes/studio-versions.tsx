@@ -151,7 +151,7 @@ export default function ModelVersions() {
             </table>
           </div>
         )}
-        <ModelUpload projectId={p.id} first={versions.length === 0} compact />
+        <ModelUpload projectId={p.id} first={versions.length === 0} published={p.status === 'published'} compact />
       </section>
 
       {impact && candidate && (

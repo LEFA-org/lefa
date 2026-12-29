@@ -42,7 +42,7 @@ describe.skipIf(!url)('BOM totals match the model', () => {
     storage = mkdtempSync(join(tmpdir(), 'lefa-bom-')); process.env.STORAGE_DIR = storage;
     t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default; ({ bom } = await import('../src/lib/queries/project'));
     owner = await person('owner'); stranger = await person('stranger');
-    ({ project, revision } = await project1('open', t.DEFAULT_PERMISSIONS, fixture));
+    ({ project, revision } = await project1('open', { ...t.DEFAULT_PERMISSIONS, allowDownloads: true }, fixture));
     ({ project: hiddenParts } = await project1('hidden', { ...t.DEFAULT_PERMISSIONS, viewParts: 'nobody' }, fixture));
     ({ project: draft } = await project1('draft', t.DEFAULT_PERMISSIONS, fixture, { status: 'draft' }));
   });

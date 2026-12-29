@@ -155,7 +155,7 @@ export default function ProjectPage() {
       {tab === 'overview' && <Overview d={d} href={href} />}
       {tab === 'gallery' && <Gallery media={p.media} onOpen={(m) => setLightbox(p.media.indexOf(m))} />}
       {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} progressVideo={d.progressVideo} />}
-      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} credit={d.partImageCredit} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
+      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} credit={d.partImageCredit} canCsv={p.isOwner || p.permissions.allowDownloads} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
       {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={d.specs.steps ? parts?.steps ?? [] : []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
       {tab === 'builds' && <BuiltByOthers />}
@@ -181,7 +181,7 @@ function MoreMenu({ p, canParts, revisionId }: { p: Project; canParts: boolean; 
     <>
       <DropdownMenu aria-label={t('More')} width={220} trigger={<IconButton variant="ghost" icon={<MoreHorizontal size={18} />} aria-label={t('More')} />}>
         <MenuItem icon={<Link2 size={16} />} onClick={() => shareLink(`/projects/${p.id}`, toast, t('Link copied'), { kind: 'project', id: p.id })}>{t('Copy link')}</MenuItem>
-        {canParts && revisionId && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>{t('Download BOM · CSV')}</MenuItem>}
+        {canParts && revisionId && (p.isOwner || p.permissions.allowDownloads) && <MenuItem icon={<Download size={16} />} onClick={() => { location.href = `/api/projects/${p.id}/missing?all=1&format=csv&rev=${revisionId}`; }}>{t('Download BOM · CSV')}</MenuItem>}
         {p.isOwner && <MenuItem icon={<Pencil size={16} />} onClick={() => router.push(`/studio/projects/${p.id}`)}>{t('Edit work')}</MenuItem>}
         {/* Media Lab v2 (켜져 있을 때): 이 작품으로 새 영상 프로젝트 — 이미 연결한 프로젝트가 있으면 새 프로젝트 화면이 그것을 먼저 알린다 */}
         {p.isOwner && mediaV2 && <MenuItem icon={<Clapperboard size={16} />} onClick={() => { sendMediaEvent('media_entry_clicked', { entry: 'work_page' }); router.push(`/studio/media/new?source=work&work=${p.id}`); }}>{t('Make an image or video')}</MenuItem>}
@@ -514,7 +514,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
 }
 
 // Parts 탭: 머리(종류 · 개수 · 내려받기 · 어림값) + 창작자가 확인하지 않은 부품 안내(PT07) + Build this(로그인) + 부품 표. 표 위의 보기 전환(모든 · 가진 · 부족)이 표를 거른다
-function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks, images, credit, vq, has3d, href }: { images?: Record<string, string>; credit: { name: string; href: string } | null; vq: string; projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
+function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks, images, credit, vq, has3d, href, canCsv }: { canCsv: boolean; images?: Record<string, string>; credit: { name: string; href: string } | null; vq: string; projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
   const [view, setView] = useState<PartsView>('all'); const [estimating, setEstimating] = useState(false); const t = useT();
   const file = (format: string) => `/api/projects/${projectId}/missing?all=1&format=${format}&rev=${revisionId}`;
@@ -529,7 +529,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
         <div className="lf-row" style={{ gap: 8 }}><h2 className="lf-h2">{t('Parts')}</h2><span className="lf-caption">{t('{n} different parts', { n: t.num(parts.lines.length) })} · {t.plural(parts.total, 'piece')}</span></div>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
-          {dl('bricklink', t('Wanted List (XML)'))}{dl('bl-csv', 'CSV')}
+          {dl('bricklink', t('Wanted List (XML)'))}{canCsv && dl('bl-csv', 'CSV')}
           {e?.source && <Button size="sm" variant="secondary" leadingIcon={<TagIcon size={16} />} onClick={() => setEstimating(true)}>{t('Estimate cost')}</Button>}
         </div>
       </div>
