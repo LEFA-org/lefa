@@ -47,7 +47,6 @@ export const creatorJournal: Catalog = {
   'Save mine': '自分の内容で保存',
   'Saved as a new entry': '新しい記録として保存しました',
   'Saved there: {title}': '別のタブで保存されたタイトル: {title}',
-  'Saved · {ago}': '保存済み・{ago}',
   'Size check': 'サイズの検討',
   'That entry wasn’t found.': '記録が見つかりません。',
   'The chosen entries have no photos or videos yet.': '選んだ記録にはまだ写真や動画がありません。',

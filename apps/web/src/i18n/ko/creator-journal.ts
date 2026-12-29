@@ -47,7 +47,6 @@ export const creatorJournal: Catalog = {
   'Save mine': '내 내용으로 저장',
   'Saved as a new entry': '새 기록으로 저장했어요',
   'Saved there: {title}': '다른 탭에 저장된 제목: {title}',
-  'Saved · {ago}': '저장됨 · {ago}',
   'Size check': '크기 검토',
   'That entry wasn’t found.': '기록을 찾을 수 없어요.',
   'The chosen entries have no photos or videos yet.': '고른 기록에 아직 사진이나 영상이 없어요.',

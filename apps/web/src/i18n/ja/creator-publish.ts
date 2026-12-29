@@ -29,7 +29,6 @@ export const creatorPublish: Catalog = {
   'Everything else is published now. The model stays as it is until it’s converted.': 'ほかの内容はいま公開します。モデルは変換が終わるまで今のままです。',
   'Visitors see': '公開されるもの',
   'Only you see': '自分だけが見られるもの',
-  'Photos: {n}': '写真 {n}枚',
   'Videos: {n}': '動画 {n}本',
   'Location info is removed before upload': '位置情報は削除してアップロードします',
   '{n} story blocks': '展示構成ブロック {n}個',

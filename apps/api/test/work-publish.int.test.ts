@@ -112,7 +112,7 @@ describe.skipIf(!url)('publish check: nothing changes until the owner publishes 
     const added = await photo(who.a, 'draft-photo');
     await db.insert(t.projectMedia).values({ projectId: id, mediaId: added.id, position: 1 });
     await db.update(t.projects).set({ coverMediaId: added.id }).where(o.eq(t.projects.id, id));
-    await save(id, { title: { from: `Preview${stamp}`, to: 'SECRET-TITLE' }, designReference: { from: false, to: true } });
+    await save(id, { title: { from: `Preview${stamp}`, to: 'SECRET-TITLE' }, designReference: { from: false, to: true }, designDiffNote: { from: '', to: 'SECRET-NOTE' } });
     await story(id, 'SECRET-STORY');
     const plain = await view(id, null);
     for (const [as, sp] of [[null, { preview: '1' }], [who.b, { preview: '1' }], [who.a, {}]] as const) {
@@ -129,6 +129,7 @@ describe.skipIf(!url)('publish check: nothing changes until the owner publishes 
     expect(mine.p).toMatchObject({ title: 'SECRET-TITLE', isOwner: false, listed: false });
     expect(mine.p.cover.url).toContain(added.key);
     expect(JSON.stringify(mine.story)).toContain('SECRET-STORY');
+    expect(mine.story.designDiffNote).toBe('SECRET-NOTE');
     expect((await load('studio-project-publish', { id }, who.b, `/studio/projects/${id}/publish`)).notFound).toBe(true);
     // 게시하면 방문자에게 배지와 함께
     expect(await publish(id, (await check(id)).state.stamp)).toMatchObject({ ok: true });

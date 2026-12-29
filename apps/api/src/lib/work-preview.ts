@@ -40,5 +40,5 @@ export async function workPreview(userId: string, shown: ProjectDetail) {
   };
   const story = await storyStudio(userId, row.id);
   const blocks = story ? visibleStory(story.draft).blocks : [];
-  return { p, designReference: eff.designReference, story: story && blocks.length ? { blocks, files: story.files } : null };
+  return { p, designReference: eff.designReference, designDiffNote: eff.designDiffNote, story: story && blocks.length ? { blocks, files: story.files } : null };
 }

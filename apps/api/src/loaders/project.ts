@@ -32,9 +32,6 @@ import { creatorSpaceOn } from '@api/lib/creator-space';
 import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
 import { findScene } from '@api/lib/story-config';
 import { workPreview } from '@api/lib/work-preview';
-import { eq } from 'drizzle-orm';
-import { projects } from '@lefa/db';
-import { db } from '@api/lib/db';
 import { notFound, redirect, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -102,7 +99,7 @@ export async function load({ params, sp }: LoadArgs) {
     sceneComments: (await threads(viewerId, 'project', p.id, 'all')).filter((c) => findScene(published.blocks, c.scene?.blockId, c.scene?.pointId)),
     scene: at ? { blockId: at.block.id, pointId: at.point.id } : null,
     // 작가가 적은 "설계와 실물의 차이" — 구매 정보 구역의 안내 (C01)
-    designDiffNote: (await db.select({ note: projects.designDiffNote }).from(projects).where(eq(projects.id, p.id)))[0]!.note,
+    designDiffNote: preview ? preview.designDiffNote : (await db.select({ note: projects.designDiffNote }).from(projects).where(eq(projects.id, p.id)))[0]!.note,
   } : null;
   // 시리즈에서 들어온 작품 (?series=): 스토리가 없는 화면에도 그 시리즈의 이전 · 다음 작품
   const nav = tab === 'overview' && !story && sp.series && creatorSpaceOn() ? await seriesNav(viewerId, p.id, p.owner.id, sp.series) : null;
