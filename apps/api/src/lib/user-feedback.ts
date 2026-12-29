@@ -14,7 +14,7 @@ import { put, remove } from './storage';
 import { stripImageMetadata } from './strip-meta';
 import { stripVideoMetadata } from './strip-video';
 import {
-  browserOf, categoryForPath, cleanLink, cleanStage, FEEDBACK_CATEGORIES, FEEDBACK_LIMITS as L, FEEDBACK_OPEN, FEEDBACK_PRIORITIES, FEEDBACK_STATUSES, FEEDBACK_TYPES, receiptNo, receiptPrefix, redactLog, safePage, titleFrom,
+  browserOf, categoryForPath, cleanLink, cleanStage, maskIds, FEEDBACK_CATEGORIES, FEEDBACK_LIMITS as L, FEEDBACK_OPEN, FEEDBACK_PRIORITIES, FEEDBACK_STATUSES, FEEDBACK_TYPES, receiptNo, receiptPrefix, redactLog, safePage, titleFrom,
   type FeedbackCategory, type FeedbackCommentKind, type FeedbackContext, type FeedbackPriority, type FeedbackStatus, type FeedbackType,
 } from './user-feedback-config';
 
@@ -71,15 +71,17 @@ async function withFiles<T>(run: (stored: string[]) => Promise<T>): Promise<T> {
   try { return await run(stored); } catch (e) { await Promise.all(stored.map((k) => remove(k).catch(() => {}))); throw e; }
 }
 
-// ── 맥락: 늘 화면 · 버전. 기술 정보와 작품 정보는 동의했을 때만. 모델 · 사진 · 영상은 여기 담지 않는다
-function diagnosticsFrom(raw: string): FeedbackContext['diagnostics'] {
+// ── 맥락: 늘 버전. 화면 · 작업 단계 · 브라우저 · 오류 · 작품 정보는 보낸 사람이 켠 것(include)만. 모델 · 사진 · 영상은 여기 담지 않는다
+function diagnosticsFrom(raw: string, include: ReadonlySet<string>): FeedbackContext['diagnostics'] {
+  const browser = include.has('browser'); const errors = include.has('errors');
+  if (!raw || (!browser && !errors)) return undefined;
   let d: Record<string, unknown>;
   try { d = JSON.parse(raw.slice(0, 40_000)) as Record<string, unknown>; } catch { return undefined; }
   if (!d || typeof d !== 'object') return undefined;
   const s = (v: unknown, n: number) => (typeof v === 'string' && v ? redactLog(v).slice(0, n) : undefined);
   const ua = typeof d.userAgent === 'string' ? d.userAgent.slice(0, 400) : '';
-  const logs = Array.isArray(d.logs) ? d.logs.filter((x): x is string => typeof x === 'string').slice(-L.logLines).map(redactLog) : [];
-  return { userAgent: ua, ...browserOf(ua), viewport: s(d.viewport, 20), language: s(d.language, 20), errorCode: s(d.errorCode, 80), logs };
+  const logs = errors && Array.isArray(d.logs) ? d.logs.filter((x): x is string => typeof x === 'string').slice(-L.logLines).map(redactLog) : [];
+  return { ...(browser ? { userAgent: ua, ...browserOf(ua), viewport: s(d.viewport, 20), language: s(d.language, 20) } : {}), errorCode: errors ? s(d.errorCode, 80) : undefined, logs };
 }
 
 /** 지금 화면의 작품 · Media Lab 프로젝트. 설정은 서버가 읽는다 — 내 것만 (남의 것은 id만) */
@@ -109,7 +111,9 @@ export async function createFeedback(userId: string | null, form: FormData): Pro
   // 유형 · 제목 · 관련 기능은 안 골라도 된다. 틀린 값은 거절
   const type = FEEDBACK_TYPES.find(([k]) => k === (str(form, 'type') || 'other'))?.[0] as FeedbackType | undefined;
   if (!type) return { error: 'Choose a feedback type.', field: 'type' };
-  const page = safePage(str(form, 'page'));
+  // 끈 항목은 값이 와도 받지 않는다. 화면 주소를 끄면 관련 기능도 화면에서 짐작하지 않는다
+  const include = new Set(form.getAll('include').filter((x): x is string => typeof x === 'string'));
+  const page = include.has('page') && str(form, 'page') ? safePage(str(form, 'page')) : '';
   const category = FEEDBACK_CATEGORIES.find(([k]) => k === (str(form, 'category') || categoryForPath(page)))?.[0] as FeedbackCategory | undefined;
   if (!category) return { error: 'Choose the related feature.', field: 'category' };
   const title = str(form, 'title').trim() || titleFrom(description);
@@ -130,12 +134,15 @@ export async function createFeedback(userId: string | null, form: FormData): Pro
 
   const checked = await checkFiles(form);
   if ('error' in checked) return checked;
-  const share = !!userId && str(form, 'shareProject') === 'true';
+  const share = !!userId && include.has('project');
   // 프로젝트 정보에 동의하지 않았으면 화면 주소에 든 id도 남기지 않는다
-  const context: FeedbackContext = { page: share ? page : page.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '[id]'), version: str(form, 'version').slice(0, 40) || undefined, stage: cleanStage(str(form, 'stage')) };
-  const diag = str(form, 'diagnostics');
-  if (diag) context.diagnostics = diagnosticsFrom(diag);
-  if (share) context.project = await projectFrom(userId!, page);
+  const context: FeedbackContext = {
+    page: page ? (share ? page : maskIds(page)) : undefined,
+    version: str(form, 'version').slice(0, 40) || undefined,
+    stage: include.has('stage') ? cleanStage(str(form, 'stage')) : undefined,
+  };
+  context.diagnostics = diagnosticsFrom(str(form, 'diagnostics'), include);
+  if (share) context.project = await projectFrom(userId!, safePage(str(form, 'projectPage')));
 
   // IP는 저장하지 않는다 — 그날의 해시로만 센다 (rate_hits는 하루 뒤 치운다)
   const anonKey = userId ? null : `feedback-anon:${createHash('sha256').update(`${process.env.STATS_SALT ?? 'lefa-stats'}:${dayKey()}:${ipBucket(await requestIp())}`).digest('hex').slice(0, 24)}`;

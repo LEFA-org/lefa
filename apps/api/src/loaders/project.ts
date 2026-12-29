@@ -92,7 +92,8 @@ export async function load({ params, sp }: LoadArgs) {
   // 게시한 스토리 (W01 · W02) — 있을 때만 키가 생긴다. 장면 주소(?scene=&point=)의 장면이 지워졌으면 전체 보기
   const published = tab !== 'overview' || !creatorSpaceOn() ? null : preview ? preview.story : await publicStory(p.id);
   const at = published ? findScene(published.blocks, sp.scene, sp.point) : null;
-  const story = published ? {
+  // 숨긴 투어 블록만 남은 게시본은 본문이 없다 — 예전 화면 그대로, 투어만 빼고
+  const story = published?.blocks.length ? {
     ...published,
     related: await storyRelated(viewerId, p.id, p.owner.id, sp.series),
     year: new Date(p.publishedAt ?? p.updatedAt).getUTCFullYear(),
@@ -128,7 +129,7 @@ export async function load({ params, sp }: LoadArgs) {
     threeD = { comments, pins: pinsFor(comments, sel.id) };
   }
   // 게시한 웹 투어 (V01) — 게시한 것이 있을 때만 키가 생긴다
-  const tour = tab === 'overview' ? await publicTour(p.id) : null;
+  const tour = tab === 'overview' && !published?.tourHidden ? await publicTour(p.id) : null;
   // Overview 오른쪽 Parts 카드: 많이 쓰인 부품 3개
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   // "설계 참고용" 배지 — 켜져 있고 표시한 작품에만 키가 생긴다

@@ -28,6 +28,9 @@ export function FeedbackBody({ item }: { item: FeedbackDetail }) {
           <span className="lf-caption">{t.date(item.createdAt, when)}</span><span className="lf-caption">{t('Receipt number: {n}', { n: item.receipt })}</span>
         </div>
         <p className="lf-fbk-text">{item.description}</p>
+        {([['Expected result', item.expected], ['Actual result', item.actual], ['Steps to reproduce', item.steps]] as const).filter(([, v]) => v).map(([label, v]) => (
+          <div key={label} className="lf-stack" style={{ gap: 4 }}><h3 className="lf-fbk-h3">{t(label)}</h3><p className="lf-fbk-text">{v}</p></div>
+        ))}
         {item.links.length > 0 && <ul className="lf-fbk-links">{item.links.map((l) => <li key={l}><a href={l} target="_blank" rel="noreferrer noopener nofollow" className="lf-link">{l}</a></li>)}</ul>}
         <AttachedFiles files={item.files} />
       </section>

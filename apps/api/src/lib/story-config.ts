@@ -3,7 +3,7 @@
 
 /** 길이 · 개수 한도. 전부 임시값(TBD — 주인이 정한다) */
 export const STORY_LIMITS = {
-  blocks: 20, title: 80, text: 2000, points: 12, pointTitle: 60, pointText: 120, alt: 200, entries: 12, entryText: 500, zoom: 8,
+  blocks: 20, title: 80, text: 2000, points: 12, pointTitle: 60, pointText: 120, alt: 200, entries: 12, entryText: 500, zoom: 8, compareText: 200,
 } as const;
 /** 게시(교체 포함) 횟수: 한 사람 [번, 창 ms] */
 export const STORY_PUBLISH_LIMIT = [20, 3_600_000] as const; // TBD
@@ -13,12 +13,12 @@ export const STORY_AUTOSAVE_MS = 2000;
 /** 게시할 때 만든 위치 정보 없는 사본의 파일 이름 앞머리 — /files가 짧게만 캐시하고, 게시 해제 · 교체 때 지운다 */
 export const STORY_FILE_PREFIX = 'story-';
 
-export const STORY_TYPES = ['statement', 'scene', 'detail', 'technique', 'journal', 'compare', 'video', 'related'] as const;
+export const STORY_TYPES = ['statement', 'tour', 'scene', 'detail', 'technique', 'journal', 'compare', 'video', 'related'] as const;
 export type StoryType = (typeof STORY_TYPES)[number];
 /** 장면(포인트) 목록을 갖는 블록 — 장면 감상(W02)이 열린다 */
 export const POINT_TYPES: readonly StoryType[] = ['detail', 'scene', 'technique'];
 export const STORY_TYPE_LABEL: Record<StoryType, string> = {
-  statement: 'Artist’s words', scene: 'Scenes and world', detail: 'Detail tour', technique: 'Structure and technique',
+  statement: 'Artist’s words', tour: 'Tour block', scene: 'Scenes and world', detail: 'Detail tour', technique: 'Structure and technique',
   journal: 'Making of', compare: 'Design and real build', video: 'Video', related: 'Related information',
 };
 
@@ -30,9 +30,15 @@ export const STORY_ENTRY_PHOTOS = 8; // TBD
 export type StoryData = {
   title?: string; text?: string; points?: StoryPoint[]; entries?: StoryEntry[];
   beforeMediaId?: string | null; afterMediaId?: string | null; mediaId?: string | null;
+  /** 설계와 실물: 쪽마다 구도(가운데 · 배율)와 설명. null = 처음 구도 */
+  beforeFocus?: StoryFocus | null; afterFocus?: StoryFocus | null; beforeText?: string; afterText?: string;
+  /** 투어 블록: 보여줄 투어(웹 투어 · 3D 둘러보기)와 먼저 보일 것 */
+  web?: boolean; model?: boolean; first?: TourKind;
 };
 export type StoryBlockContent = { id: string; type: StoryType; hidden: boolean; data: StoryData };
-export type StoryDoc = { blocks: StoryBlockContent[] };
+/** tourHidden: 게시할 때 숨긴 투어 블록이 있었다 — 작품 화면이 투어를 본문 아래에 되살리지 않는다 (투어 블록이 아예 없으면 예전처럼 아래에 보인다) */
+export type StoryDoc = { blocks: StoryBlockContent[]; tourHidden?: boolean };
+export type TourKind = 'web' | '3d';
 export const EMPTY_STORY: StoryDoc = { blocks: [] };
 
 const ID = /^[A-Za-z0-9-]{1,40}$/;
@@ -67,6 +73,13 @@ function idOf(v: unknown, seen: Set<string>): string {
   seen.add(v); return v;
 }
 
+/** 설계와 실물의 구도: 배율 1이어도 가운데를 옮길 수 있다 (틀에 맞춰 잘린 쪽). 처음 구도면 null */
+export function compareFocus(v: unknown): StoryFocus | null {
+  if (!v || typeof v !== 'object') return null;
+  const f = obj(v); const cx = clamp(f.cx, 0, 1, 0.5); const cy = clamp(f.cy, 0, 1, 0.5); const zoom = clamp(f.zoom, 1, STORY_LIMITS.zoom, 1);
+  return cx === 0.5 && cy === 0.5 && zoom === 1 ? null : { cx, cy, zoom };
+}
+
 /** 저장 · 읽기에서 같은 모양으로. 모르는 값은 버리고, 한도를 넘거나 id가 겹치면 거절한다 */
 export function parseStory(input: unknown): { ok: true; story: StoryDoc } | { ok: false; error: string } {
   try {
@@ -75,7 +88,7 @@ export function parseStory(input: unknown): { ok: true; story: StoryDoc } | { ok
       const type = b.type as StoryType;
       if (!STORY_TYPES.includes(type)) throw new Bad('Reload the page and try again.');
       const d = obj(b.data); const data: StoryData = { title: str(d.title, STORY_LIMITS.title) };
-      if (type !== 'journal' && type !== 'related') data.text = str(d.text, STORY_LIMITS.text);
+      if (type !== 'journal' && type !== 'related' && type !== 'tour') data.text = str(d.text, STORY_LIMITS.text);
       if (POINT_TYPES.includes(type)) data.points = list(d.points, STORY_LIMITS.points, 'You can’t add more scenes.').map((p) => ({
         id: idOf(p.id, points), title: str(p.title, STORY_LIMITS.pointTitle), description: str(p.description, STORY_LIMITS.pointText), alt: str(p.alt, STORY_LIMITS.alt), mediaId: ref(p.mediaId), focus: focusOf(p.focus),
       }));
@@ -92,11 +105,20 @@ export function parseStory(input: unknown): { ok: true; story: StoryDoc } | { ok
           };
         });
       }
-      if (type === 'compare') { data.beforeMediaId = ref(d.beforeMediaId); data.afterMediaId = ref(d.afterMediaId); }
+      if (type === 'compare') {
+        data.beforeMediaId = ref(d.beforeMediaId); data.afterMediaId = ref(d.afterMediaId);
+        data.beforeFocus = compareFocus(d.beforeFocus); data.afterFocus = compareFocus(d.afterFocus);
+        data.beforeText = str(d.beforeText, STORY_LIMITS.compareText); data.afterText = str(d.afterText, STORY_LIMITS.compareText);
+      }
+      if (type === 'tour') {
+        const web = d.web !== false; const model = d.model !== false; const none = !web && !model;
+        data.web = web || none; data.model = model || none; data.first = d.first === '3d' ? '3d' : 'web';
+      }
       if (type === 'video') data.mediaId = ref(d.mediaId);
       return { id: idOf(b.id, seen), type, hidden: b.hidden === true, data };
     });
-    return { ok: true, story: { blocks } };
+    if (blocks.filter((b) => b.type === 'tour').length > 1) throw new Bad('Only one tour block can be added.');
+    return { ok: true, story: { blocks, ...(obj(input).tourHidden === true ? { tourHidden: true } : {}) } };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, error: e.message };
     throw e;
@@ -118,7 +140,7 @@ export function mediaRefs(story: StoryDoc): { images: string[]; videos: string[]
 /** media id를 바꾼 사본 (게시할 때 위치 정보를 지운 사본으로) */
 export function mapMedia(story: StoryDoc, map: (id: string) => string): StoryDoc {
   const m = (id: string | null | undefined) => (id ? map(id) : null);
-  return { blocks: story.blocks.map((b) => ({ ...b, data: {
+  return { ...story, blocks: story.blocks.map((b) => ({ ...b, data: {
     ...b.data,
     ...(b.data.points ? { points: b.data.points.map((p) => ({ ...p, mediaId: m(p.mediaId) })) } : {}),
     ...(b.data.entries ? { entries: b.data.entries.map((e) => ({ ...e, mediaId: m(e.mediaId), ...(e.mediaIds ? { mediaIds: e.mediaIds.map(map) } : {}) })) } : {}),
@@ -132,22 +154,23 @@ export function mapMedia(story: StoryDoc, map: (id: string) => string): StoryDoc
  * 게시 · 미리보기가 같은 함수를 쓴다
  */
 export function visibleStory(story: StoryDoc): StoryDoc {
+  const tourHidden = story.blocks.some((b) => b.type === 'tour' && b.hidden);
   return { blocks: story.blocks.filter((b) => !b.hidden).map((b) => ({ ...b, data: {
     ...b.data,
     ...(b.data.points ? { points: b.data.points.filter((p) => p.mediaId || p.title.trim() || p.description.trim()) } : {}),
     ...(b.data.entries ? { entries: b.data.entries.filter((e) => e.mediaId || e.title.trim() || e.text.trim()) } : {}),
   } })).filter((b) => {
-    if (b.type === 'related') return true;
+    if (b.type === 'related' || b.type === 'tour') return true;
     if (b.type === 'journal') return !!b.data.entries?.length;
     if (b.type === 'compare') return !!(b.data.beforeMediaId || b.data.afterMediaId);
     if (b.type === 'video') return !!b.data.mediaId;
     return !!(b.data.points?.length || b.data.text?.trim());
-  }) };
+  }), ...(tourHidden ? { tourHidden: true } : {}) };
 }
 
 /** 내용 검사에 넘길 글 전부 */
 export const storyTexts = (story: StoryDoc): string[] => story.blocks.flatMap(({ data }) => [
-  data.title ?? '', data.text ?? '', ...(data.points ?? []).flatMap((p) => [p.title, p.description, p.alt]), ...(data.entries ?? []).flatMap((e) => [e.title, e.text]),
+  data.title ?? '', data.text ?? '', data.beforeText ?? '', data.afterText ?? '', ...(data.points ?? []).flatMap((p) => [p.title, p.description, p.alt]), ...(data.entries ?? []).flatMap((e) => [e.title, e.text]),
 ]).filter((s) => s.trim());
 
 /** 장면 하나 (블록 · 포인트 id가 모두 맞아야 — 지운 장면의 감상을 다른 장면에 붙이지 않는다) */

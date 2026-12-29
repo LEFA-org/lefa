@@ -39,6 +39,7 @@ export async function workPreview(userId: string, shown: ProjectDetail) {
     isOwner: false, following: false, saved: false,
   };
   const story = await storyStudio(userId, row.id);
-  const blocks = story ? visibleStory(story.draft).blocks : [];
-  return { p, designReference: eff.designReference, designDiffNote: eff.designDiffNote, story: story && blocks.length ? { blocks, files: story.files } : null };
+  const seen = story ? visibleStory(story.draft) : null;
+  const blocks = seen?.blocks ?? [];
+  return { p, designReference: eff.designReference, designDiffNote: eff.designDiffNote, story: story && (blocks.length || seen?.tourHidden) ? { blocks, files: story.files, ...(seen?.tourHidden ? { tourHidden: true } : {}) } : null };
 }

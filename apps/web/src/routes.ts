@@ -132,6 +132,8 @@ export default [
       route('portfolio/exhibitions/:id', 'routes/studio-exhibition-edit.tsx'),
       route('media', 'routes/studio-media.tsx'),
       route('media/new', 'routes/studio-media-new.tsx'),
+      route('media/new/film', 'routes/studio-media-film-new.tsx'), // 영상 프리셋 고르기 (시안 7-10, MEDIA_LAB_V2)
+      route('media/projects/:id/film', 'routes/studio-media-film.tsx'), // 프리셋 결과 (시안 7-11 ~ 7-13)
       route('media/projects/:id', 'routes/studio-media-project.tsx'), // Media Lab v2 (MEDIA_LAB_V2) — 꺼져 있으면 404
       route('media/projects/:id/check', 'routes/studio-media-project-check.tsx'),
       route('media/projects/:id/model', 'routes/studio-media-project-model.tsx'), // 모델 버전 바꾸기 (ML-119)

@@ -243,7 +243,15 @@ ORDER.push('298-explore-home'); NEEDS['298-explore-home'] = [];
 ORDER.push('299-creator-search'); NEEDS['299-creator-search'] = [];
 // Media Lab IA 남은 항목: 포인트 대체 설명 · 출력 전 작가명 · 워터마크 · 실패한 사진만 바꿔 다시 (자기 계정)
 ORDER.push('310-media-rest'); NEEDS['310-media-rest'] = [];
+// 전시 구성의 투어 블록 · 설계와 실물 (CREATOR_SPACE_ENABLED): 시드의 3D · 사진이 있는 작품에 웹 투어를 게시해 쓰고 되돌린다
+ORDER.push('311-story-blocks'); NEEDS['311-story-blocks'] = [];
 // 전시 구성에서 대표 이미지 · 시리즈 연결 · 미리보기 크기, 표현 목적 설명 (시드 계정 sana)
 ORDER.push('312-story-edit'); NEEDS['312-story-edit'] = [];
+// Media Lab 영상 프리셋 3종 (시안 7-10 ~ 7-13): 고르기 · 제작 다큐 · 이야기 · 전시 상영(실제 내보내기 1건). 자기 계정
+ORDER.push('313-video-presets'); NEEDS['313-video-presets'] = [];
 // 스토리 시작 흐름 (질문 3개 · 두 입구, CREATOR_SPACE_ENABLED): 시드 계정 sana의 사진으로 임시 작품을 만든다
 ORDER.push('316-story-start'); NEEDS['316-story-start'] = [];
+// 전시관 '소개와 철학' 구역: 인용문 · 소개 · 관심 주제 · 링크, 빈 칸 숨김 (CREATOR_SPACE_ENABLED, 시드 계정 jun)
+ORDER.push('315-gallery-intro'); NEEDS['315-gallery-intro'] = [];
+// 전시 포스터 (시안 7-20 · 7-21, CREATOR_SPACE_ENABLED): 전시 편집 → 양식 셋 · A3/A2 · 실제 크기의 PNG · PDF에서 QR 읽기 · 공개 작품만 · 공개 전에는 내려받기 없음 · axe · 390px
+ORDER.push('314-exhibition-poster'); NEEDS['314-exhibition-poster'] = [];

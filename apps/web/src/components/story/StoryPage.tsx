@@ -15,20 +15,22 @@ import type { CommentData } from '@api/lib/queries/comments';
 import type { StoryFiles, StoryRelated } from '@api/lib/story';
 import { findScene, sceneHref, type StoryBlockContent } from '@api/lib/story-config';
 import { blockTitle, num, StoryView } from './StoryView';
+import { tourKinds, type TourSource } from './TourStoryBlock';
 
 export type PublicStoryData = {
   blocks: StoryBlockContent[]; files: StoryFiles; related: StoryRelated; year: number;
   sceneComments: CommentData[]; scene: { blockId: string; pointId: string } | null;
 };
 
-export function StoryPage({ projectId, story, cover, title, description, author, meta, actions, mobileBar, sections, galleryHref, creatorHref, purchase, extras, comments, commentCount }: {
+export function StoryPage({ projectId, story, cover, title, description, author, meta, actions, mobileBar, sections, galleryHref, creatorHref, purchase, extras, comments, commentCount, tour }: {
+  tour?: TourSource;
   projectId: string; story: PublicStoryData; cover: string | null; title: string; description: string; author: ReactNode; meta: string; actions: ReactNode; mobileBar: ReactNode;
   /** 작품의 다른 탭 (3D · 사진 · 부품 · 설명서 …) */
   sections: { href: string; label: string }[]; galleryHref: string | null; creatorHref: string; purchase: ReactNode; extras: ReactNode; comments: ReactNode; commentCount: number;
 }) {
   const t = useT(); const router = useRouter();
   const { blocks, files, related } = story;
-  const anchors = blocks.filter((b) => b.type !== 'related').map((b) => ({ href: `#story-${b.id}`, label: blockTitle(t, b) }));
+  const anchors = blocks.filter((b) => b.type !== 'related' && (b.type !== 'tour' || tourKinds(b.data, tour).length)).map((b) => ({ href: `#story-${b.id}`, label: blockTitle(t, b) }));
   if (purchase) anchors.push({ href: '#purchase', label: t('Buying information') });
   anchors.push({ href: '#comments', label: t('Thoughts {n}', { n: commentCount }) });
   // 관련 정보 블록을 숨기면 시리즈 · 전시 칸도 숨는다 (게시본에는 숨긴 블록이 없으므로 S03의 안내와 같다)
@@ -64,7 +66,7 @@ export function StoryPage({ projectId, story, cover, title, description, author,
         </NativeSelect>
       </div>
       {!blocks.some((b) => b.type === 'statement') && description && <p className="lf-story__desc">{description}</p>}
-      <StoryView blocks={blocks} files={files} projectId={projectId} />
+      <StoryView blocks={blocks} files={files} projectId={projectId} tour={tour} />
       <div className="lf-story__after">
         {related.next && (
           <section className="lf-story__next" aria-label={t('Next in {series}', { series: related.series!.title })}>

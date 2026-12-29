@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, ChevronRight, ExternalLink, MapPin } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronRight, MapPin } from 'lucide-react';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { FoundingTag } from '@/components/FoundingBadge';
 import Link from '@/components/Link';
@@ -41,16 +41,7 @@ export function Gallery({ p, view, actions, tab = 'home', postsHref, posts, chil
   ];
   const sections: Record<SectionId, () => ReactNode> = {
     start: () => <Hero key="start" view={view} />,
-    intro: () => (p.bio || view.philosophy || view.interests.length || p.links.length) ? (
-      <Section key="intro" id="gal-intro" title={t.ctx('About', 'gallery')}>
-        {p.bio && <p className="lf-gal-bio">{p.bio}</p>}
-        {view.philosophy && <div className="lf-stack" style={{ gap: 8 }}><span className="lf-caption">{t('Creative philosophy')}</span><blockquote className="lf-gal-quote">{view.philosophy}</blockquote></div>}
-        {view.interests.length > 0 && <ul className="lf-gal-chips" aria-label={t('Topics of interest')}>{view.interests.map((i) => <li key={i}><Tag color="neutral">{i}</Tag></li>)}</ul>}
-        {p.links.length > 0 && <div className="lf-gal-links">{p.links.map((l) => (
-          <a key={l.url} href={l.url} rel="me noopener noreferrer nofollow ugc" target="_blank" className="ult-button" data-variant="secondary" data-size="md" onClick={() => sent(p.id, l.url)}>
-            <span className="ult-button__icon" aria-hidden><ExternalLink size={14} /></span><span className="ult-button__label">{l.label}</span>
-          </a>))}</div>}
-      </Section>) : null,
+    intro: () => (p.bio || view.philosophy || view.interests.length || p.links.length) ? <Intro key="intro" p={p} view={view} /> : null,
     featured: () => view.featured.length ? (
       <Section key="featured" id="gal-featured" title={t('Signature collection')} note={t('Picked by the creator')}>
         <ul className="lf-gal-pair">{view.featured.map((w) => <li key={w.id}><WorkTile w={w} square /></li>)}</ul>
@@ -127,6 +118,50 @@ function Section({ id, title, note, children }: { id: string; title: string; not
       <div className="lf-gal-sec__body">{children}</div>
     </section>
   );
+}
+
+// 소개와 철학: 창작 철학은 큰 인용문, 아래에 소개 글 · 관심 주제와 링크 목록. 값이 없는 칸은 그리지 않는다
+function Intro({ p, view }: { p: Profile; view: GalleryView }) {
+  const t = useT();
+  const about = !!(p.bio || view.interests.length);
+  return (
+    <Section id="gal-intro" title={t.ctx('About', 'gallery')}>
+      <div className="lf-gal-intro">
+        {view.philosophy && (
+          <figure className="lf-gal-philosophy">
+            <figcaption className="lf-caption">{t('Creative philosophy')}</figcaption>
+            <blockquote className="lf-gal-quote" data-long={view.philosophy.length > CREATOR_SPACE_LIMITS.portfolio.quoteLong || undefined}>{view.philosophy}</blockquote>
+          </figure>
+        )}
+        {(about || p.links.length > 0) && (
+          <div className="lf-gal-intro__more">
+            {about && <div className="lf-gal-intro__about">
+              {p.bio && <p className="lf-gal-bio">{p.bio}</p>}
+              {view.interests.length > 0 && <div className="lf-stack" style={{ gap: 12 }}>
+                <span className="lf-caption" aria-hidden>{t('Topics of interest')}</span>
+                <ul className="lf-gal-chips" aria-label={t('Topics of interest')}>{view.interests.map((i) => <li key={i}><Tag color="neutral" dot={false}>{i}</Tag></li>)}</ul>
+              </div>}
+            </div>}
+            {p.links.length > 0 && <ul className="lf-gal-links">{p.links.map((l) => {
+              const host = hostOf(l.url);
+              return (
+                <li key={l.url}>
+                  <a href={l.url} rel="me noopener noreferrer nofollow ugc" target="_blank" onClick={() => sent(p.id, l.url)}>
+                    <span className="lf-gal-links__text"><b>{l.label}</b>{host !== l.label && <span className="lf-caption">{host}</span>}</span>
+                    <ArrowUpRight size={16} aria-hidden />
+                  </a>
+                </li>
+              );
+            })}</ul>}
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function hostOf(url: string) {
+  try { return new URL(url).host.replace(/^www\./, ''); } catch { return url; }
 }
 
 function useMeta() {

@@ -1,6 +1,6 @@
 // 첨부: 고르는 칸(보내기 전)과 받은 것 보기(상세)
 import { FileVideo, Image as ImageIcon, Paperclip, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button, IconButton } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
 import { FEEDBACK_ACCEPT, FEEDBACK_LIMITS as L } from '@api/lib/user-feedback-config';
@@ -9,7 +9,7 @@ const MB = 1024 * 1024;
 export const fileSize = (n: number) => (n >= MB ? `${(n / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const isVideo = (f: { type: string; name: string }) => f.type.startsWith('video/') || /\.(mov|m4v|mp4|webm)$/i.test(f.name);
 
-export function FilePicker({ files, onChange, label, disabled }: { files: File[]; onChange: (f: File[]) => void; label: string; disabled?: boolean }) {
+export function FilePicker({ files, onChange, label, disabled, extra }: { files: File[]; onChange: (f: File[]) => void; label: string; disabled?: boolean; /** 첨부 단추 옆에 놓는 단추 */ extra?: ReactNode }) {
   const t = useT(); const input = useRef<HTMLInputElement>(null); const [error, setError] = useState('');
   const add = (list: File[]) => {
     const ok = list.filter((f) => f.size <= (isVideo(f) ? L.videoMaxBytes : L.imageMaxBytes));
@@ -32,7 +32,7 @@ export function FilePicker({ files, onChange, label, disabled }: { files: File[]
           ))}
         </ul>
       )}
-      <div><Button variant="secondary" size="sm" leadingIcon={<Paperclip size={14} />} disabled={disabled || files.length >= L.filesPerSend} onClick={() => input.current?.click()}>{label}</Button></div>
+      <div className="lf-row lf-row--wrap" style={{ gap: 8 }}><Button variant="secondary" size="sm" leadingIcon={<Paperclip size={14} />} disabled={disabled || files.length >= L.filesPerSend} onClick={() => input.current?.click()}>{label}</Button>{extra}</div>
       {error && <p className="lf-fbk-error" role="alert">{error}</p>}
     </div>
   );

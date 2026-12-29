@@ -83,7 +83,9 @@ export async function saveStoryCopies(userId: string, workId: unknown, content: 
   return await db.transaction(async (tx) => {
     const row = await storyRow(workId, tx, true);
     if (!row) return CONFLICT;
-    const next = parseStory({ blocks: [...read(row.draft).blocks, ...parsed.story.blocks.map((b) => ({ ...b, hidden: true }))] }); // 블록 수 한도 · id 겹침
+    const saved = read(row.draft).blocks;
+    const tour = saved.some((b) => b.type === 'tour'); // 투어 블록은 하나 — 사본을 만들지 않는다
+    const next = parseStory({ blocks: [...saved, ...parsed.story.blocks.filter((b) => !(tour && b.type === 'tour')).map((b) => ({ ...b, hidden: true }))] }); // 블록 수 한도 · id 겹침
     if (!next.ok) return { error: next.error, code: 'BAD_INPUT' };
     const [r] = await tx.execute(sql`update work_stories set draft = ${JSON.stringify(next.story)}::jsonb, version = version + 1, updated_at = now() where work_id = ${workId} returning version`) as unknown as { version: number }[];
     return { ok: true, version: r!.version };
@@ -131,7 +133,7 @@ export async function prepareStory(userId: string, workId: string, row: Pick<Sto
   const apply = async (tx: Tx) => {
     const now = await storyRow(workId, tx, true);
     if (!now || now.version !== row.version) return null;
-    if (!story.blocks.length) {
+    if (!story.blocks.length && !story.tourHidden) {
       await tx.execute(sql`update work_stories set published = null, published_media_ids = '{}', published_at = null, updated_at = now() where work_id = ${workId}`);
       return now.published_media_ids;
     }
@@ -155,7 +157,8 @@ export async function publishStory(userId: string, workId: unknown, version: unk
   if (!isUuid(workId) || !(await ownedWork(userId, workId))) return NOT_FOUND;
   const row = await storyRow(workId);
   if (!row || row.version !== version) return CONFLICT;
-  if (!visibleStory(read(row.draft)).blocks.length) return { error: 'Add something to the story before publishing.', code: 'BAD_INPUT' };
+  const shown = visibleStory(read(row.draft));
+  if (!shown.blocks.length && !shown.tourHidden) return { error: 'Add something to the story before publishing.', code: 'BAD_INPUT' };
   if (await rateLimited(`story-publish:${userId}`, ...STORY_PUBLISH_LIMIT)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
   const r = await prepareStory(userId, workId, row);
   if (!('ok' in r)) return r;
@@ -183,7 +186,7 @@ export async function storyOriginals(userId: string, ids: string[], x: Pick<type
 export function storyChange(row: { draft: unknown; published: unknown } | null | undefined, originals: Map<string, string>): 'none' | 'changed' | 'new' {
   if (!row) return 'none';
   const shown = visibleStory(read(row.draft));
-  if (!row.published) return shown.blocks.length ? 'new' : 'none';
+  if (!row.published) return shown.blocks.length || shown.tourHidden ? 'new' : 'none';
   return JSON.stringify(mapMedia(read(row.published), (i) => originals.get(i) ?? i)) !== JSON.stringify(shown) ? 'changed' : 'none';
 }
 
@@ -232,13 +235,13 @@ export async function uploadStoryPhoto(userId: string, workId: unknown, file: un
 }
 
 /** 방문자가 보는 게시본. 작품을 볼 수 있는지는 부르는 쪽이 먼저 본다 */
-export async function publicStory(workId: string): Promise<{ blocks: StoryDoc['blocks']; files: StoryFiles } | null> {
+export async function publicStory(workId: string): Promise<{ blocks: StoryDoc['blocks']; files: StoryFiles; tourHidden?: boolean } | null> {
   if (!creatorSpaceOn()) return null;
   const [r] = await db.execute(sql`select s.published, pr.owner_id from work_stories s join projects pr on pr.id = s.work_id where s.work_id = ${workId} and s.published is not null`) as unknown as { published: StoryContent; owner_id: string }[];
   if (!r) return null;
   const story = read(r.published);
   const { images, videos } = mediaRefs(story);
-  return { blocks: story.blocks, files: filesOf(await mediaRows([...images, ...videos], r.owner_id)) };
+  return { blocks: story.blocks, files: filesOf(await mediaRows([...images, ...videos], r.owner_id)), ...(story.tourHidden ? { tourHidden: true } : {}) };
 }
 
 export type RelatedWork = { id: string; title: string; year: number; cover: string | null };

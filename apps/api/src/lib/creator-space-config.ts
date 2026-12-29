@@ -1,7 +1,7 @@
 // 창작자 공간(포트폴리오 · 시리즈 · 전시)의 길이 · 개수 한도. 전부 임시값(TBD — 주인이 정한다)
 export const CREATOR_SPACE_LIMITS = {
   upload: { perOwner: 60, windowMs: 3_600_000 }, // 시리즈 표지 · 전시 사진 올리기 (한 사람 한 시간) TBD
-  portfolio: { tagline: 80, philosophy: 2000, interests: 8, interestLength: 30, featured: 6, works: 200, firstWorks: 6, thumbs: 4 }, // TBD
+  portfolio: { tagline: 80, philosophy: 2000, interests: 8, interestLength: 30, featured: 6, works: 200, firstWorks: 6, thumbs: 4, quoteLong: 120 }, // TBD (quoteLong = 이보다 긴 창작 철학은 인용문 글씨를 줄인다)
   series: { perOwner: 30, title: 80, intro: 2000, world: 4000, works: 50, workNote: 500, characters: 20, characterName: 60, characterDescription: 500, events: 40, eventWhen: 40, eventTitle: 80, eventDescription: 500, related: 6 }, // TBD (related = 작품 화면에 보여 주는 관련 시리즈 수)
   exhibition: { perOwner: 50, title: 80, venue: 120, role: 60, intro: 2000, links: 5, linkLabel: 40, linkUrl: 500, photos: 12, exhibits: 50, labelText: 500 }, // TBD
   work: { designDiffNote: 500 }, // TBD

@@ -28,6 +28,10 @@ export const DIRECTOR_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose,
 export const PHOTO_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('photo'); // build_timelapse … photo_carousel (등록부에서)
 /** 전용 장면 엔진 3D 템플릿 (템플릿 개편 — media-scene/exploded 같은 것): exploded_view … 모델이 있어야 한다. 디렉터 레시피가 아니다 */
 export const ENGINE_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = columnTemplates('engine');
+/** 영상 프리셋 (시안 7-10): 프리셋 고르는 화면에서만 만든다 — 템플릿 등록부(편집기 갤러리 · 공개 화면)에는 없다. 장면은 media-scene/film */
+export const PRESET_TEMPLATES: Record<string, { purpose: Exclude<MediaPurpose, 'blank'>; name: string }> = {
+  exhibition_film: { purpose: 'showcase', name: 'Exhibition film' }, story_cinematic: { purpose: 'showcase', name: 'Story' }, build_documentary: { purpose: 'build', name: 'Build documentary' },
+};
 /** 새 프로젝트의 기본 템플릿 (고르지 않았을 때) */
 export const DEFAULT_TEMPLATE = TEMPLATES.showcase.slug;
 /**
@@ -43,7 +47,7 @@ export const templateOf = (raw: string) => {
   const slug = currentTemplate(raw);
   const p = (Object.keys(TEMPLATES) as (keyof typeof TEMPLATES)[]).find((k) => TEMPLATES[k].slug === slug);
   if (p) return { purpose: p, ...TEMPLATES[p] };
-  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : Object.hasOwn(PHOTO_TEMPLATES, slug) ? PHOTO_TEMPLATES[slug]! : Object.hasOwn(ENGINE_TEMPLATES, slug) ? ENGINE_TEMPLATES[slug]! : null;
+  const d = Object.hasOwn(DIRECTOR_TEMPLATES, slug) ? DIRECTOR_TEMPLATES[slug]! : Object.hasOwn(PHOTO_TEMPLATES, slug) ? PHOTO_TEMPLATES[slug]! : Object.hasOwn(ENGINE_TEMPLATES, slug) ? ENGINE_TEMPLATES[slug]! : Object.hasOwn(PRESET_TEMPLATES, slug) ? PRESET_TEMPLATES[slug]! : null;
   return d ? { slug, ...d } : { purpose: 'blank' as const, ...TEMPLATES.blank };
 };
 
@@ -56,7 +60,8 @@ export const startMode = (template: string): MediaProjectMode => (templateOf(tem
 /** 열 편집기: 저장한 mode, 없으면(예전 프로젝트) 템플릿 규칙 */
 export const projectMode = (p: { mode: MediaProjectMode | null; template: string }): MediaProjectMode => p.mode ?? startMode(p.template);
 /** 편집기 주소: /studio/media/projects/:id/quick | /edit */
-export const editorHref = (p: { id: string; mode: MediaProjectMode | null; template: string }) => `/studio/media/projects/${p.id}/${projectMode(p) === 'quick' ? 'quick' : 'edit'}`;
+/** 영상 프리셋 작업은 결과 화면(자막 확인 · 날짜)에서 이어 한다 */
+export const editorHref = (p: { id: string; mode: MediaProjectMode | null; template: string }) => `/studio/media/projects/${p.id}/${Object.hasOwn(PRESET_TEMPLATES, p.template) ? 'film' : projectMode(p) === 'quick' ? 'quick' : 'edit'}`;
 
 /** 프로젝트 종류 (DB media_projects.kind CHECK와 같다). image = 정지 한 컷(PNG · JPG), video = 나머지 전부. 만든 뒤에는 바꾸지 않는다 */
 export const PROJECT_KINDS = ['image', 'video'] as const;
@@ -153,7 +158,7 @@ export function convertSteps(stage: string | null, pct: number): { label: string
 }
 
 export const isProjectAspect = (v: unknown): v is MediaProjectAspect => typeof v === 'string' && (PROJECT_ASPECTS as readonly string[]).includes(v);
-/** 만들 수 있는 템플릿 slug (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피 — 지금 slug만. 옛 slug는 currentTemplate로 먼저 바꾼다) */
+/** 만들 수 있는 템플릿 slug (기본 템플릿 · 빈 프로젝트 · 디렉터 레시피 — 지금 slug만. 영상 프리셋은 createFilm으로만 만든다. 옛 slug는 currentTemplate로 먼저 바꾼다) */
 export const isTemplateSlug = (v: unknown): v is string => typeof v === 'string' && (Object.hasOwn(DIRECTOR_TEMPLATES, v) || Object.hasOwn(PHOTO_TEMPLATES, v) || Object.hasOwn(ENGINE_TEMPLATES, v) || Object.values(TEMPLATES).some((x) => x.slug === v));
 
 /** 이름: 앞뒤 공백 · 줄바꿈 · 제어 문자(NUL은 DB가 받지 않는다)를 정리하고 길이를 본다. 쓸 수 없으면 null */

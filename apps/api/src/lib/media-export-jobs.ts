@@ -6,6 +6,7 @@
 // Try again은 지금 프로젝트가 아니라 그 스냅샷으로 다시 그린다. 얼린 것이 없는 예전 작업은 지금 프로젝트로 (예전과 같다)
 // 예외 하나 (PRD R14): 쓸 수 없게 된 파일의 자리에는 지금 프로젝트의 같은 자리에 있는 파일을 넣는다 (media-scene/swap-failed)
 import { createHash } from 'node:crypto';
+import { unconfirmedParts } from './media-scene/film';
 import { loadProjectSnapshot, tooLarge } from './media-project-save';
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
@@ -140,6 +141,8 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const still = src.project.kind === 'image';
   if (still && (i.kind !== 'image' || carousel)) return { error: 'This is an image project. Export it as a PNG or JPG.', code: 'bad_input' };
   if (still && checkStill(s).length) return { error: 'Something in this project can’t be exported. Open it in the editor and check it.', code: 'bad_input' };
+  // 이야기 영상(프리셋)은 자막을 모두 확인해야 내보낸다 (고치면 다시 확인)
+  if (i.kind === 'video' && unconfirmedParts(s).length) return { error: 'Check all the captions before you export.', code: 'bad_input' };
   // 엔딩 문구가 한도를 넘으면 시작하지 않는다 (화면의 확인 목록 closing_line과 같은 규칙 — 서버도 다시 본다)
   const line = closingLineState(s);
   if (line.over) return { error: 'The closing line is too long. Shorten it and try again.', code: 'bad_input' };

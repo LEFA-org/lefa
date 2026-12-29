@@ -275,5 +275,9 @@ import { creatorPurchase } from './ko/creator-c01'; Object.assign(ko, creatorPur
 import { creatorExplore } from './ko/creator-explore'; Object.assign(ko, creatorExplore); // 탐색 첫 화면 · 만들기
 import { creatorSearch } from './ko/creator-search'; Object.assign(ko, creatorSearch); // 검색 (E02)
 import { restFeedback } from './ko/rest-feedback'; Object.assign(ko, restFeedback); // 피드백 (R16 · F01)
+import { uiFeedback } from './ko/ui-feedback'; Object.assign(ko, uiFeedback); // 피드백 작성 창
 import { restMedia } from './ko/rest-media'; Object.assign(ko, restMedia); // Media Lab · 출력 전 작가명 · 워터마크
+import { uiVideo } from './ko/ui-video'; Object.assign(ko, uiVideo); // 영상 프리셋 3종
 import { uiWizard } from './ko/ui-wizard'; Object.assign(ko, uiWizard); // 스토리 시작 흐름
+import { uiStoryBlocks } from './ko/ui-story-blocks'; Object.assign(ko, uiStoryBlocks); // 투어 블록 · 설계와 실물
+import { uiPoster } from './ko/ui-poster'; Object.assign(ko, uiPoster); // 전시 포스터

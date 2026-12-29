@@ -30,6 +30,7 @@ import { ASM_CONFIG, ASM_SLUG, ASM_STYLES, ASM_STYLE_NAMES, asmStyleFrom, ASM_DE
 import { anchorEndingTexts } from './ending-anchor';
 import { asmGroupsOf, asmKeepOf, asmSpeedOf, buildAssemblyScenes } from './assembly';
 import type { AssemblyGroup } from './assembly-sequence';
+import { isFilmSlug } from '../media-film-config';
 import { turntableOptions, type TurntableSpan } from './turntable';
 import { isDarkBackground } from './lighting';
 import { createAnimationTrack, createClip, createScene, createTrack, EMPTY_WORK, uniqueId } from './ops';
@@ -581,9 +582,10 @@ export const templateUsable = (slug: string, o: { v3: boolean; asm?: boolean }):
   return !t || (l !== 'v3' && l !== 'asm') || (l === 'v3' && o.v3) || (l === 'asm' && o.asm === true);
 };
 /** 이 템플릿으로 내보낼 때 엔딩 크레딧의 기본 체크 (템플릿 메타 — 모르는 slug · 옛 slug는 켬) */
-export const outroDefaultOn = (slug: string | null | undefined): boolean => templateMetaOf(findTemplate(slug ?? '')).outroDefault === 'on';
+// 영상 프리셋(./film)은 템플릿 목록 · 갤러리에 없다. 여기서 필요한 것만: 엔딩 카드는 기본 꺼짐(붙이면 반복이 끊긴다), 리듬 · 끝 장면 검사는 건너뛴다
+export const outroDefaultOn = (slug: string | null | undefined): boolean => !isFilmSlug(slug) && templateMetaOf(findTemplate(slug ?? '')).outroDefault === 'on';
 /** 이 템플릿에서 품질 점검이 끄는 규칙 */
-export const skippedChecksOf = (slug: string | null | undefined): readonly QualityRule[] => templateMetaOf(findTemplate(slug ?? '')).skipChecks;
+export const skippedChecksOf = (slug: string | null | undefined): readonly QualityRule[] => isFilmSlug(slug) ? ['rhythm', 'ending'] : templateMetaOf(findTemplate(slug ?? '')).skipChecks;
 export const isLoopTemplate = (slug: string | null | undefined): boolean => templateMetaOf(findTemplate(slug ?? '')).loop;
 /** 이 스냅샷을 만든 템플릿 그대로 (옛 slug면 지운 템플릿의 정의) — 그 템플릿이 둔 배경 · 장면 길이를 알아볼 때. 모르면 null */
 export const sourceTemplate = (slug: string | null | undefined): MediaTemplate | null =>

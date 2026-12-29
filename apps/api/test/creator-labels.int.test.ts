@@ -104,4 +104,27 @@ describe.skipIf(!url)('QR labels and short links for profiles, series and exhibi
     await db.delete(t.exhibitions).where(o.eq(t.exhibitions.id, x!.id));
     expect(await open(slugOf(ex))).toEqual({ notFound: true });
   });
+
+  it('a poster carries only what a visitor sees: public works in viewing order, nothing private, hidden or draft', async () => {
+    const open_ = await work(who.b, { title: 'Poster open' });
+    const hidden = [
+      await work(who.b, { title: 'Poster private', visibility: 'private' }), await work(who.b, { title: 'Poster unlisted', visibility: 'unlisted' }),
+      await work(who.b, { title: 'Poster draft', status: 'draft', publishedAt: null }), await work(who.b, { title: 'Poster hidden', hiddenAt: new Date() }),
+    ];
+    const second = await work(who.b, { title: 'Poster second' });
+    const [x] = await db.insert(t.exhibitions).values({ ownerId: who.b.id, title: 'Poster show', visibility: 'public', mode: 'page', role: 'Solo exhibitor', intro: 'Come\nand see.' }).returning();
+    await db.insert(t.exhibits).values([second, ...hidden, open_].map((projectId, position) => ({ exhibitionId: x!.id, projectId, position, labelText: '' })));
+    const r = await labels(who.b, { kind: 'poster', id: x!.id });
+    expect(r.data.poster).toEqual({ role: 'Solo exhibitor', intro: 'Come and see.', works: [{ title: 'Poster second', image: null }, { title: 'Poster open', image: null }] });
+    expect(await open(slugOf(r))).toEqual({ redirect: `/exhibitions/${x!.id}` });
+    // 전시 라벨과 같은 짧은 주소
+    expect(slugOf(await labels(who.b, { kind: 'exhibition', id: x!.id }))).toBe(slugOf(r));
+    // 남의 전시는 404
+    expect(await labels(who.a, { kind: 'poster', id: x!.id })).toEqual({ notFound: true });
+    // 끝났고 '안내만'이면 소개 · 작품이 빠지고, 비공개면 주소가 없다
+    await db.update(t.exhibitions).set({ startsOn: '2020-01-01', endsOn: '2020-01-02', endedBehavior: 'notice' }).where(o.eq(t.exhibitions.id, x!.id));
+    expect((await labels(who.b, { kind: 'poster', id: x!.id })).data.poster).toMatchObject({ intro: '', works: [] });
+    await db.update(t.exhibitions).set({ visibility: 'private' }).where(o.eq(t.exhibitions.id, x!.id));
+    expect((await labels(who.b, { kind: 'poster', id: x!.id })).data.link).toBeNull();
+  });
 });

@@ -53,6 +53,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   guide: () => import('./actions/guide'),
   imports: () => import('./actions/imports'),
   media: () => import('./actions/media'),
+  'media-film': () => (mediaV2On() ? import('./actions/media-film') : Promise.resolve({})), // 영상 프리셋으로 새 작업 (꺼져 있으면 없다)
   'media-projects': () => (mediaV2On() ? import('./actions/media-projects') : Promise.resolve({})), // Media Lab v2가 꺼져 있으면 액션도 없다
   'media-project-save': () => (mediaV2On() ? import('./actions/media-project-save') : Promise.resolve({})), // Media Lab v2 편집기 저장 (꺼져 있으면 없다)
   'media-export': () => (mediaV2On() ? import('./actions/media-export') : Promise.resolve({})), // Media Lab v2 내보내기 (꺼져 있으면 없다)
