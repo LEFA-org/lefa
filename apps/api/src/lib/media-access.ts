@@ -6,7 +6,9 @@
 //   게시한 웹 투어의 사진 사본 (0073) → 작품을 볼 수 있으면 누구나. 원본 사진은 이 때문에 열리지 않는다
 //   팔로워 게시물 → 팔로워만, 그 밖(초안 · 비공개 · Import 임시 파일) → 올린 사람만  (캐시하지 않는다). 창작자 피드백의 스크린샷 → 올린 사람과 운영자
 import { sql } from 'drizzle-orm';
+import { creatorSpaceOn } from './creator-space';
 import { db } from './db';
+import { today } from './exhibitions';
 import { mediaV2On } from './media-v2';
 import { postLive, postPublic, projectReachable, suspended } from './queries/shared';
 
@@ -29,7 +31,11 @@ export async function mediaAccess(viewerId: string | null, key: string): Promise
       or exists (select 1 from build_record_media bm join build_records br on br.id = bm.record_id join projects pr on pr.id = br.project_id
         where bm.media_id = m.id and br.is_public and br.hidden_at is null and not ${suspended(sql`br.user_id`)} and ${projectReachable()})
       or exists (select 1 from post_media pom join posts po on po.id = pom.post_id where pom.media_id = m.id and ${postPublic()})
-      ${mediaV2On() ? sql`or exists (select 1 from web_tours wt join projects pr on pr.id = wt.work_id where wt.status = 'published' and m.id = any(wt.media_ids) and ${projectReachable()})` : sql``} as public,
+      ${mediaV2On() ? sql`or exists (select 1 from web_tours wt join projects pr on pr.id = wt.work_id where wt.status = 'published' and m.id = any(wt.media_ids) and ${projectReachable()})` : sql``}
+      -- 시리즈 표지 · 전시 현장 사진 (0076): 그 시리즈 · 전시 화면을 남이 볼 수 있을 때만 (lib/series · lib/exhibitions)
+      ${creatorSpaceOn() ? sql`or exists (select 1 from series s where s.cover_media_id = m.id and s.owner_id = m.owner_id and s.visibility <> 'private' and not ${suspended(sql`s.owner_id`)})
+      or exists (select 1 from exhibitions e where m.id = any(e.photo_media_ids) and e.owner_id = m.owner_id and e.mode = 'page' and e.visibility <> 'private' and not ${suspended(sql`e.owner_id`)}
+        and not (e.ended_behavior = 'notice' and e.ends_on is not null and e.ends_on < ${today()}))` : sql``} as public,
       ${viewerId ? sql`exists (select 1 from post_media pom join posts po on po.id = pom.post_id join follows f on f.followee_id = po.author_id and f.follower_id = ${viewerId}
         where pom.media_id = m.id and po.visibility = 'followers' and ${postLive()})` : sql`false`} as follower,
       (select v.storage_key from media v where v.poster_media_id = m.id limit 1) as video_key

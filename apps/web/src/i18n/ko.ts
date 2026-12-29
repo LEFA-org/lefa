@@ -258,3 +258,6 @@ import { mediaPoints } from './ko/media-points'; Object.assign(ko, mediaPoints);
 // 창작자 공간 — QR 라벨 · 작가 카드
 import { creatorLabels } from './ko/creator-labels';
 Object.assign(ko, creatorLabels);
+// 창작자 공간 · 시리즈 · 전시
+import { creatorSeries } from './ko/creator-series';
+Object.assign(ko, creatorSeries);
