@@ -54,6 +54,7 @@ async function space(userId: string, p: typeof profiles.$inferSelect) {
     db.execute(sql`select id, title, visibility from exhibitions where owner_id = ${userId} order by starts_on desc nulls last, created_at desc`) as unknown as Promise<{ id: string; title: string; visibility: string }[]>,
   ]);
   return {
+    version: row?.version ?? '',
     draft: row ? normalizeContent(row.draft) : firstDraft(p.featuredProjectIds),
     published: row?.published ? normalizeContent(row.published) : null,
     base, head: head!, series, exhibitions,

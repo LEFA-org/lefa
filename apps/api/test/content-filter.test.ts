@@ -25,6 +25,10 @@ describe('content filter · English', () => {
     for (const t of ['Classic', 'classic car', 'assassin', 'Assassin’s Creed', 'Scunthorpe', 'grass', 'Bass guitar', 'bassist', 'Dickens', 'Cockpit', 'cocktail', 'hancock', 'therapist', 'analysis', 'analyst', 'Hello', 'shell', 'Mississippi', 'Essex', 'Sussex', 'title', 'Shiitake', 'shitake mushrooms', 'Shih Tzu', 'Pakistan', 'spicy', 'spices', 'Spicer', 'retardant', 'grape', 'drape', 'scrape', 'rapeseed', 'pen is mighty', 'passion', 'compass', 'Class 5', 'Assembly line', 'assault walker', 'assistant', 'assemble', 'Maine Coon', 'raccoon', 'pussy cat', 'Dick Grayson', 'Moby Dick', 'peacock', 'cumulus', 'document', 'sextant', 'Japan', 'Japanese', 'cornucopia', 'as soon as', 'Is that so', 'a b c', 'I a m', 'R&B tunes', '**bold text**', '5*5', 'x**2', 'wi-fi', 'Kitty cats rule', 'Technic crane 42100', 'Millennium Falcon', 'Hogwarts Castle', 'The shiny brick', 'passing grade', 'classy', 'glass house', 'brass band', 'embassy', 'bypass', 'cassette', 'massive', 'mass effect', 'lass', 'sass', 'asymmetric', 'Wessex', 'Middlesex', 'dickinson'])
       clean(t);
   });
+  it('reads a run of digits as a number, not as leetspeak (set numbers, piece counts, timestamps)', () => {
+    for (const t of ['455', 'Set 455', '8008 pieces', 'MOC-455', '#455!', '455번 세트', 'Outro reel 1798528669455']) clean(t);
+    clean('builder_455', true);
+  });
   it('treats empty and non-string input as clean', () => {
     for (const t of ['', '   ', null, undefined]) expect(checkText(t as never).ok).toBe(true);
   });

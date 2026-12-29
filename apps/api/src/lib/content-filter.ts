@@ -38,9 +38,12 @@ const VARIANTS: Variant[] = ['i', 'l', 'd'];
 const SYMBOLS: Record<string, string> = { '@': 'a', '$': 's', '!': 'i', '+': 't' };
 const DIGITS_I: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b' };
 
+/** 글자와 붙지 않은 두 자리 이상 숫자는 번호다 (세트 번호 · 부품 수 · 시각) — 바꿔치기로 읽지 않는다. 'Set 455'가 걸리지 않게 */
+const NUMBER = /(?<![a-z0-9@$])\d{2,}(?![a-z0-9@$])/g;
+
 function leet(s: string, v: Variant): string {
   let out = '';
-  for (const ch of s) {
+  for (const ch of s.replace(NUMBER, ' ')) {
     if (SYMBOLS[ch]) out += SYMBOLS[ch];
     else if (ch === '|') out += v === 'l' ? 'l' : 'i';
     else if (ch >= '0' && ch <= '9') out += v === 'd' ? ' ' : v === 'l' && ch === '1' ? 'l' : DIGITS_I[ch] ?? ' ';

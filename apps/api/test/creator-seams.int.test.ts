@@ -15,6 +15,8 @@ describe.skipIf(!url)('creator space seams', () => {
   const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
   const picks = (ids: string[]) => JSON.stringify(ids.map((id) => ({ id, note: '' })));
   const saveSeries = async (f: Record<string, string>) => { const r = await series.saveSeries(me, form(f)); if (typeof r === 'string' || 'error' in r) throw new Error(JSON.stringify(r)); return r.id; };
+  const versionOf = async (table: 'series' | 'exhibitions', id: string) =>
+    ((await db.execute(o.sql`select updated_at::text as v from ${o.sql.identifier(table)} where id = ${id}`)) as unknown as { v: string }[])[0]!.v;
   const saveEx = async (f: Record<string, string>) => { const r = await exhibitions.saveExhibition(me, form(f)); if (typeof r === 'string' || 'error' in r) throw new Error(JSON.stringify(r)); return r.id; };
 
   beforeAll(async () => {
@@ -72,12 +74,12 @@ describe.skipIf(!url)('creator space seams', () => {
     expect(await links.shortLinkTarget(s)).toBe(`/@sma${stamp}/series/${sid}`);
     expect(await links.shortLinkTarget(e)).toBe(`/exhibitions/${eid}`);
 
-    await saveSeries({ id: sid, title: 'Linked', visibility: 'private', works: picks([works[0]!]) });
-    await saveEx({ id: eid, title: 'Linked', mode: 'page', visibility: 'private', works: picks([works[0]!]) });
+    await saveSeries({ id: sid, version: await versionOf('series', sid), title: 'Linked', visibility: 'private', works: picks([works[0]!]) });
+    await saveEx({ id: eid, version: await versionOf('exhibitions', eid), title: 'Linked', mode: 'page', visibility: 'private', works: picks([works[0]!]) });
     expect([await links.shortLinkTarget(s), await links.shortLinkTarget(e)]).toEqual([null, null]);
 
-    expect(await series.deleteSeries(me, sid)).toBe(true);
-    expect(await exhibitions.deleteExhibition(me, eid)).toBe(true);
+    expect(await series.deleteSeries(me, sid, await versionOf('series', sid))).toBe(true);
+    expect(await exhibitions.deleteExhibition(me, eid, await versionOf('exhibitions', eid))).toBe(true);
     for (const id of [sid, eid]) expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.targetId, id))).toHaveLength(0);
   });
 

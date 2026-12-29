@@ -87,4 +87,5 @@ export const creatorPortfolio: Catalog = {
   'The creative philosophy is too long.': '創作の考え方が長すぎます。',
   'Too many interests, or one of them is too long.': 'テーマが多すぎるか、長すぎるものがあります。',
   'Too many featured works.': '代表作が多すぎます。',
+  'This changed in another tab. Reload the page and save again.': '別のタブで変更されました。ページを再読み込みしてから、もう一度保存してください。',
 };

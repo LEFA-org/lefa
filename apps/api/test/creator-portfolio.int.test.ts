@@ -40,7 +40,11 @@ describe.skipIf(!url)('creator gallery', () => {
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const load = async (name: string, path: string, params: Record<string, string>, as: Who | null, q: Record<string, string> = {}) =>
     wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/load/${name}?${new URLSearchParams({ ...q, __p: JSON.stringify(params), __path: path })}`, as)).text());
-  const rpc = async (fn: string, args: unknown[], as: Who | null) => {
+  /** 편집 화면이 읽어 둔 판(version). 저장한 적 없으면 '' */
+  const version = async (as: Who) => ((await db.execute(o.sql`select updated_at::text as v from portfolios where user_id = ${as.id}`)) as unknown as { v: string }[])[0]?.v ?? '';
+  /** 따로 주지 않으면 '방금 연 탭'처럼 지금 판을 끝에 싣는다 */
+  const rpc = async (fn: string, args0: unknown[], as: Who | null, at?: string) => {
+    const args = [...args0, at ?? (as ? await version(as) : '')];
     const res = await web(`/api/rpc/portfolio/${fn}`, as, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1' } });
     return { status: res.status, data: wire.decode<{ data?: any }>(await res.text()).data };
   };
@@ -115,6 +119,20 @@ describe.skipIf(!url)('creator gallery', () => {
     await db.update(t.users).set({ suspendedUntil: null }).where(o.eq(t.users.id, who.owner.id));
     expect((await rpc('unpublishPortfolio', [], who.owner)).data.ok).toBe(true);
     expect((await profile(null)).gallery).toBeNull();
+  });
+
+  it('refuses a draft, publish or take-down from a tab that opened before another save', async () => {
+    const opened = await version(who.owner);
+    expect((await load('studio-portfolio', '/studio/portfolio', {}, who.owner)).data.space.version).toBe(opened);
+    const first = (await rpc('savePortfolioDraft', [content({ tagline: 'First tab' })], who.owner, opened)).data;
+    expect(first).toMatchObject({ ok: true, version: await version(who.owner) });
+    const [before] = await db.select().from(t.portfolios).where(o.eq(t.portfolios.userId, who.owner.id));
+    for (const [fn, args] of [['savePortfolioDraft', [content({ tagline: 'Second tab' })]], ['publishPortfolio', [content({ tagline: 'Second tab' })]], ['unpublishPortfolio', []]] as const) {
+      expect((await rpc(fn, [...args], who.owner, opened)).data).toMatchObject({ stale: true, error: 'This changed in another tab. Reload the page and save again.' });
+    }
+    expect((await rpc('savePortfolioDraft', [content()], who.owner, '')).data.stale).toBe(true); // 저장한 적 없는 줄 알았던 탭
+    expect((await db.select().from(t.portfolios).where(o.eq(t.portfolios.userId, who.owner.id)))[0]).toEqual(before);
+    expect((await rpc('publishPortfolio', [content()], who.owner, first.version)).data.ok).toBe(true);
   });
 
   it('does nothing while the flag is off', async () => {

@@ -36,11 +36,24 @@ export function GalleryEditor({ d, space, profile }: { d: Data; space: Space; pr
   const [picking, setPicking] = useState<'start' | 'featured' | null>(null);
   const [busy, setBusy] = useState(false);
   const saved = useRef(space.draft); const latest = useRef(draft); latest.current = draft;
+  // 저장 · 게시는 차례로 보낸다 — 앞 요청이 돌려준 새 판을 다음 것이 실어야 제 저장끼리 부딪히지 않는다
+  const version = useRef(space.version); const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const [stale, setStale] = useState(false);
+  const send = (run: (at: string) => ReturnType<typeof savePortfolioDraft>) => {
+    const next = queue.current.then(async () => {
+      const r = await run(version.current);
+      if (r.version) version.current = r.version;
+      setStale(!!r.stale);
+      return r;
+    });
+    queue.current = next.catch(() => {});
+    return next;
+  };
   const flush = async () => {
     const next = latest.current;
     if (sameContent(next, saved.current)) return;
     setSave('saving');
-    const r = await savePortfolioDraft(next).catch(() => ({ ok: false, error: 'Couldn’t save. Check your connection and try again.' }));
+    const r = await send((at) => savePortfolioDraft(next, at)).catch(() => ({ ok: false, error: 'Couldn’t save. Check your connection and try again.' }));
     if (!r.ok) { setSave(r.error ?? 'Couldn’t save. Check your connection and try again.'); return; }
     saved.current = next; setSave('saved');
   };
@@ -66,17 +79,19 @@ export function GalleryEditor({ d, space, profile }: { d: Data; space: Space; pr
 
   const publish = async () => {
     setBusy(true);
-    const r = await publishPortfolio(latest.current);
+    const next = latest.current;
+    const r = await send((at) => publishPortfolio(next, at));
     setBusy(false);
     if (!r.ok) { toast({ title: t(r.error ?? 'Couldn’t save. Check your connection and try again.'), tone: 'danger' }); return; }
-    saved.current = latest.current; setSave('saved');
+    saved.current = next; setSave('saved');
     toast({ title: t('Gallery published'), tone: 'success' });
     router.refresh();
   };
   const unpublish = async () => {
     if (!await confirm({ title: t('Take the gallery down?'), description: t('Your public page goes back to the plain profile. Your draft stays here.'), confirmLabel: t('Take down') })) return;
-    const r = await unpublishPortfolio();
-    if (r.ok) { toast({ title: t('Gallery taken down'), tone: 'success' }); router.refresh(); }
+    const r = await send(unpublishPortfolio);
+    if (!r.ok) { toast({ title: t(r.error ?? 'Couldn’t save. Check your connection and try again.'), tone: 'danger' }); return; }
+    toast({ title: t('Gallery taken down'), tone: 'success' }); router.refresh();
   };
 
   const patch = (p: Partial<typeof draft>) => setDraft((x) => ({ ...x, ...p }));
@@ -182,7 +197,7 @@ export function GalleryEditor({ d, space, profile }: { d: Data; space: Space; pr
             <h2 id="ge-order" className="lf-h2">{t('Section order')}</h2>
             {status === 'saved' ? <span className="lf-caption" role="status">{changed ? t('Saved · visitors don’t see it yet') : t('Saved')}</span>
               : status === 'saving' ? <span className="lf-caption" role="status">{t('Saving…')}</span>
-              : <span className="lf-caption lf-ge-failed" role="alert">{t(status)} <button type="button" className="lf-link" onClick={flush}>{t('Retry')}</button></span>}
+              : <span className="lf-caption lf-ge-failed" role="alert">{t(status)} {!stale && <button type="button" className="lf-link" onClick={flush}>{t('Retry')}</button>}</span>}
           </div>
 
           <div className="lf-ge-card" data-open={open === 'author' || undefined}>
