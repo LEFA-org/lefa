@@ -29,6 +29,7 @@ import { buildFollow, dioramaRegion, isBuildScene } from './build-follow';
 import { shotKeyframes } from './camera-shots';
 import { followsAssembly, showcaseFollowPlan, zoneHighlightAt, type ArrivalItem, type ShowcaseFollowPlan } from './showcase-follow';
 import { liftOffCredit } from './credit';
+import { photoEditOf } from './photo-edit';
 import type { Retouch } from './retouch';
 import { framePost, isNeutralPost, type FramePost } from './post';
 import { dofAt, hasLens, motionBlurAt, type LensFrame } from './lens';
@@ -122,6 +123,8 @@ export type MediaState = {
   assetId: string | null; zoom: number; fit: MediaFit;
   /** 그려질 칸 (출력 화면 기준 0..1 — Scene.mediaBox, 실물 창작자 P3). 없으면 화면 전체. 칸 밖은 자른다 */
   box?: Box;
+  /** 사진 편집 (snapshot.photoEdits): 원본에서 쓰는 곳(0..1) · 밝기. 설정이 있는 사진만 */
+  crop?: Box; brightness?: number;
   /** 카메라가 보는 곳 (사진 안 0..1) — Detail Reveal (P2). 없으면 가운데. 그리는 쪽은 media-export/render-plan의 mediaRect 하나만 쓴다 */
   focus?: { x: number; y: number };
   /** 있으면: 크기가 "사진 전체가 보이는 크기"에서 zoom(fill에 대한 배율)까지 이 비율(0..1)만큼 왔다 */
@@ -1092,8 +1095,12 @@ export function evaluateScene(snapshot: ProjectSnapshot, scene: Scene, localFram
     const isVideo = !!assetId && snapshot.assets.some((a) => a.id === assetId && a.kind === 'video');
     const src = isVideo ? mediaSourceFrame(clip, f, ctx.mediaFrames?.[assetId!]) : 0; const rate = clipRateOf(clip);
     const zoom = !m ? 1 : m.fromFit ? m.zoomTo : lerp(m.zoomFrom, m.zoomTo, e);
+    // 사진 편집 (photoEdits): 자른 곳 · 밝기. 가까이 보는 점(원본 좌표)은 자른 상자 기준으로 옮긴다
+    const edit = isVideo ? null : photoEditOf(snapshot, assetId); const crop = edit?.crop;
+    const inCrop = (v: number, at: number, len: number) => (crop ? Math.max(0, Math.min(1, (v - at) / len)) : v);
     return { ...base, camera: null, model: null, media: { assetId, zoom, fit: clip.fit, ...(scene.mediaBox ? { box: scene.mediaBox } : {}),
-      ...(m?.focus ? { focus: { x: lerp(m.focus.from.x, m.focus.to.x, e), y: lerp(m.focus.from.y, m.focus.to.y, e) } } : {}),
+      ...(crop ? { crop } : {}), ...(edit?.brightness ? { brightness: edit.brightness } : {}),
+      ...(m?.focus ? { focus: { x: inCrop(lerp(m.focus.from.x, m.focus.to.x, e), crop?.x ?? 0, crop?.w ?? 1), y: inCrop(lerp(m.focus.from.y, m.focus.to.y, e), crop?.y ?? 0, crop?.h ?? 1) } } : {}),
       ...(m?.fromFit ? { fromFit: e } : {}),
       video: isVideo ? { sourceFrame: src, seconds: src / snapshot.fps, muted: clipMutedNow(clip), ...(rate !== 1 ? { rate } : {}) } : null }, lights: null };
   }

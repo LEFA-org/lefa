@@ -79,7 +79,7 @@ export const retouchAmountFromPercent = (pct: number): number => (Number.isFinit
  * 보정 · 글자 · 로고가 바뀌어도 키는 그대로라 타일이 다시 계산되지 않는다 (타일은 보정 전 그림에서 만든다). 같은 그림이면 같은 키
  */
 export function retouchBaseKey(s: ProjectSnapshot): string {
-  const text = JSON.stringify([s.scenes, s.aspect, s.direction?.frontYawDeg ?? null]);
+  const text = JSON.stringify([s.scenes, s.aspect, s.direction?.frontYawDeg ?? null, ...(s.photoEdits ? [s.photoEdits] : [])]);
   let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return `${s.aspect}|${(h >>> 0).toString(36)}|${text.length}`;
 }

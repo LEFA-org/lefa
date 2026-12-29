@@ -19,6 +19,7 @@ import { P2_CONFIG } from '../media-physical-p2-config';
 import { safeZoneEdges } from './text';
 import { rescaleGainKeys, withGainKeys } from './gain-keys';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
+import { photoEditProblems, type PhotoEdit } from './photo-edit';
 import { retouchProblems, type Retouch } from './retouch';
 import { postProblems, type Post } from './post';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
@@ -520,6 +521,8 @@ export type ProjectSnapshot = {
   markers?: Marker[];
   /** 이미지 모드 보정 (Retouch — ./retouch). 없으면 보정 없음 (Original은 필드를 지운다) — 예전 스냅샷 · 영상 프로젝트는 필드가 없고 그리는 모습이 그대로다 (판 올림 없음) */
   retouch?: Retouch;
+  /** 사진 편집 (PRD v3.1 R03 — ./photo-edit): 사진 자산 id → 자르기 · 밝기. 원본 파일은 그대로. 없으면 예전과 같다 */
+  photoEdits?: Record<string, PhotoEdit>;
   /** 프레임 후처리 (S6 — ./post): 비네트 · 그레인 · 플래시 세기(0~1). 없으면 효과 없음 — 예전 스냅샷은 필드가 없고 그리는 모습이 그대로다 (판 올림 없음) */
   post?: Post;
   /** 영상 길이 설정 (Auto · Target · Manual — ./media-length-config). 없으면 Auto와 같이 읽되 저장된 장면은 건드리지 않는다 (선택 필드, 판 올림 없음) */
@@ -1034,6 +1037,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   c.nullable(x.templateSlug, () => c.str('templateSlug', x.templateSlug));
   if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
   if (x.retouch !== undefined) for (const [path, why] of retouchProblems(x.retouch)) c.err(path, 'type', why);
+  if (x.photoEdits !== undefined) for (const [path, why] of photoEditProblems(x.photoEdits)) c.err(path, 'type', why);
   if (x.post !== undefined) for (const [path, why] of postProblems(x.post)) c.err(path, 'type', why);
   // 영상 길이 설정 (선택): mode 값 · target일 때만 seconds(필수 · 한도 안) · fullBuild는 boolean
   if (x.length !== undefined && c.obj('length', x.length)) {

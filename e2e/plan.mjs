@@ -206,3 +206,5 @@ ORDER.push('240-media-to-post'); Object.assign(NEEDS, { '240-media-to-post': ['0
 ORDER.push('260-media-camera-ends'); Object.assign(NEEDS, { '260-media-camera-ends': [] });
 // Media Lab v3.1 진입 흐름: 새로 만들기(추천 2개 · 모든 형식) · 올린 직후 제안 · 휴대폰 (자기 계정을 만든다)
 ORDER.push('221-media-v31-entry'); Object.assign(NEEDS, { '221-media-v31-entry': [] });
+// Media Lab 사진 편집 (PRD v3.1 R03): 자르기 · 확대 · 밝기 · 원본 비교 · 처음으로 · 잘림/흐려짐 안내와 고치기 · 내보낸 PNG = 미리보기 · ko/ja · axe 라이트 · 다크 · 390px · 44px (자기 계정을 만든다)
+ORDER.push('280-media-photo-edit'); Object.assign(NEEDS, { '280-media-photo-edit': [] });

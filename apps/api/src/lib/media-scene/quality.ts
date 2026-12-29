@@ -24,6 +24,7 @@ import { defaultFormat, resolveText, safeZoneEdges, safeZoneRect, sizedWork, typ
 import { boxLines, clampToSafe, resizeTextBox } from './text-edit';
 import { estimateTextWidth } from './text-measure';
 import { wrapText } from '../media-export/render-plan';
+import { photoWarnings, showWholePhoto, zoomOutPhoto, type PhotoDims } from './photo-edit';
 
 export const QUALITY_RULES = [
   'model_clipped', 'blank_frame', 'text_safe_zone', 'text_size', 'text_reading_time', 'text_contrast',
@@ -32,6 +33,8 @@ export const QUALITY_RULES = [
   'title_long',
   /** 루프(Infinite Loop)의 끝 프레임이 첫 프레임으로 이어지지 않는다 — 루프 템플릿에서만 점검한다 (템플릿 개편 S4) */
   'loop_seam',
+  /** 사진 편집 (PRD v3.1 R03): 고른 영역이 잘린다 · 저해상도 사진을 크게 늘린다 — 크기를 아는 사진 장면이 있을 때만. 점수에는 넣지 않는다 */
+  'photo_cut', 'photo_blurry',
 ] as const;
 export type QualityRule = (typeof QUALITY_RULES)[number];
 export const QUALITY_CATEGORIES = ['visibility', 'delivery', 'composition', 'editing', 'mobile', 'cta'] as const;
@@ -50,6 +53,7 @@ export const RULE_CATEGORY: Record<QualityRule, QualityCategory | null> = {
   ending: 'cta',
   loop_seam: 'editing',
   music_rights: null,
+  photo_cut: null, photo_blurry: null,
 };
 
 /** 되돌릴 수 있는 고침 (applyQualityFix). 편집기는 결과를 replace 한 번으로 넣는다 — 되돌리기 한 단계 */
@@ -58,7 +62,9 @@ export type QualityFix =
   | { kind: 'fit_model'; sceneId: string }
   | { kind: 'lengthen_text'; clipId: string; endFrame: number }
   | { kind: 'raise_text_size'; clipId: string; size: number }
-  | { kind: 'lengthen_scene'; sceneId: string; durationFrames: number };
+  | { kind: 'lengthen_scene'; sceneId: string; durationFrames: number }
+  | { kind: 'photo_show_all'; sceneId: string }
+  | { kind: 'photo_zoom_out'; sceneId: string; assetId: string };
 export type QualitySeverity = 'rework' | 'advice';
 export type QualityItem = {
   /** '<rule>:<대상 id>' — 같은 스냅샷이면 늘 같다 */
@@ -86,6 +92,8 @@ export type QualityInput = {
   measure?: (text: string, px: number, weight: number) => number;
   /** 모델 자산 id → 모델 정보 (루프 이음새가 움직이는 부품까지 잴 때). 없으면 bounds로 카메라만 잰다 */
   models?: Record<string, ModelInfo>;
+  /** 사진 자산 id → 원본 크기. 있으면 잘림 · 흐려짐을 본다 */
+  photos?: PhotoDims;
 };
 export type CategoryScore = { id: QualityCategory; weight: number; points: number; checked: boolean };
 export type QualityScore = { points: number; possible: number; total: number; categories: CategoryScore[] };
@@ -520,6 +528,23 @@ function musicItems(c: Ctx, confirmed: boolean): QualityItem[] {
     detail: 'Only use music you own or have permission to use. Tick the music box before you export.', params: {} }];
 }
 
+/** 사진의 잘림 · 흐려짐 (./photo-edit): 어느 장(캐러셀) · 장면인지와 고치는 방법을 함께 */
+function photoItems(view: ProjectSnapshot, photos: PhotoDims): QualityItem[] {
+  const slides = view.templateSlug === 'photo-carousel';
+  return photoWarnings(view, photos).map((w): QualityItem => {
+    const rule = w.kind === 'blurry' ? 'photo_blurry' : 'photo_cut';
+    const title = w.kind === 'blurry' ? (slides ? 'Slide {n}: this photo will look blurry' : 'Scene {n}: this photo will look blurry')
+      : (slides ? 'Slide {n}: part of the area you picked is cut off' : 'Scene {n}: part of the area you picked is cut off');
+    const detail = w.kind === 'point' ? 'The close-up point is outside your crop. Widen the crop with “Edit photo”, or move the point.'
+      : w.kind === 'cut' ? 'At {ratio}, the frame cuts into your crop. Fix shows the whole area, or crop again with “Edit photo”.'
+      : w.fixable ? 'The photo is stretched to {pct}% of its real size. Fix zooms out so it stays sharper.'
+      : 'The photo is stretched to {pct}% of its real size. Use a larger photo.';
+    const fix: QualityFix | undefined = !w.fixable ? undefined : w.kind === 'cut' ? { kind: 'photo_show_all', sceneId: w.sceneId } : { kind: 'photo_zoom_out', sceneId: w.sceneId, assetId: w.assetId };
+    const sc = view.scenes.find((x) => x.id === w.sceneId)!;
+    return { id: `${rule}:${w.sceneId}:${w.assetId}`, rule, severity: 'advice', title, detail, params: { n: w.index + 1, ratio: view.aspect, pct: Math.round((w.scale ?? 1) * 100) }, ...(fix ? { fix } : {}), targetId: w.sceneId, frame: sc.startFrame };
+  });
+}
+
 /** 점검 전체. 같은 입력이면 같은 결과 */
 export function runQualityCheck(i: QualityInput): QualityReport {
   const s = i.snapshot; const view = reflowSnapshot(s, i.aspect); const format = i.format ?? defaultFormat;
@@ -554,9 +579,11 @@ export function runQualityCheck(i: QualityInput): QualityReport {
     ...claimItems(c),
     ...musicItems(c, !!i.rightsConfirmed),
   ];
+  const photoScenes = !!i.photos && view.scenes.some((sc) => sc.kind === 'media' && sc.assetRefs.some((id) => i.photos![id]));
+  if (photoScenes) { checked.add('photo_cut'); checked.add('photo_blurry'); items.push(...photoItems(view, i.photos!)); }
   const checkedList = QUALITY_RULES.filter((r) => checked.has(r));
   // 루프 이음새는 루프 템플릿에서만 점검한다 — 다른 템플릿의 "점검 못 함" 목록에 끼지 않는다
-  const notChecked = QUALITY_RULES.filter((r) => !checked.has(r) && !skip.has(r) && (r !== 'loop_seam' || loop));
+  const notChecked = QUALITY_RULES.filter((r) => !checked.has(r) && !skip.has(r) && (r !== 'loop_seam' || loop) && r !== 'photo_cut' && r !== 'photo_blurry');
   return { items, checked: checkedList, notChecked, score: qualityScore(items, checkedList) };
 }
 
@@ -581,7 +608,7 @@ export function qualityScore(items: Pick<QualityItem, 'rule' | 'severity'>[], ch
 }
 
 // ── 고침 ──
-export type FixContext = { aspect: MediaAspect; bounds: Bounds | null; format?: TextFormatter };
+export type FixContext = { aspect: MediaAspect; bounds: Bounds | null; format?: TextFormatter; photos?: PhotoDims };
 const findClip = (s: ProjectSnapshot, id: string) => { for (const t of s.tracks) for (const c of t.clips) if (c.id === id) return { track: t, clip: c }; return null; };
 /** 그 비율에서 보이는 글자 상자 */
 const boxIn = (s: ProjectSnapshot, aspect: MediaAspect, id: string): Box | null => findClip(reflowSnapshot(s, aspect), id)?.clip.box ?? null;
@@ -634,6 +661,17 @@ function clampWithoutStacking(s: ProjectSnapshot, ctx: FixContext, clipId: strin
 /** 고침 하나. 고칠 수 없으면(이미 바뀌었거나 잠김 · 자리가 없음) ok: false — 스냅샷은 그대로 */
 export function applyQualityFix(s: ProjectSnapshot, fix: QualityFix, ctx: FixContext): OpResult {
   switch (fix.kind) {
+    case 'photo_show_all': {
+      const next = showWholePhoto(s, fix.sceneId);
+      return next === s ? { ok: false, reason: 'out-of-range' } : { ok: true, snapshot: next };
+    }
+    case 'photo_zoom_out': {
+      // 재는 것은 보는 비율로, 바꾸는 것(확대 · 자르기 · 놓는 법)은 프로젝트의 것
+      const view = reflowSnapshot(s, ctx.aspect); const out = zoomOutPhoto(view, fix.sceneId, fix.assetId, ctx.photos ?? {});
+      if (out === view) return { ok: false, reason: 'out-of-range' };
+      const sc = out.scenes.find((x) => x.id === fix.sceneId)!; const { photoEdits: _old, ...rest } = s; void _old;
+      return { ok: true, snapshot: { ...rest, ...(out.photoEdits ? { photoEdits: out.photoEdits } : {}), scenes: s.scenes.map((x) => (x.id === fix.sceneId ? { ...x, mediaMotion: sc.mediaMotion, ...(sc.mediaClip ? { mediaClip: sc.mediaClip } : {}) } : x)) } };
+    }
     case 'clamp_text': {
       const box = boxIn(s, ctx.aspect, fix.clipId); if (!box) return { ok: false, reason: 'not-found' };
       return clampWithoutStacking(s, ctx, fix.clipId, box);
@@ -682,7 +720,7 @@ export function applyQualityFix(s: ProjectSnapshot, fix: QualityFix, ctx: FixCon
  * 표본 프레임은 고친 뒤에는 맞지 않으니 두 번째부터는 쓰지 않는다
  */
 export function fixAllQuality(i: QualityInput): { snapshot: ProjectSnapshot; fixed: string[] } {
-  let s = i.snapshot; const fixed = new Set<string>(); const ctx: FixContext = { aspect: i.aspect, bounds: i.bounds, ...(i.format ? { format: i.format } : {}) };
+  let s = i.snapshot; const fixed = new Set<string>(); const ctx: FixContext = { aspect: i.aspect, bounds: i.bounds, ...(i.format ? { format: i.format } : {}), ...(i.photos ? { photos: i.photos } : {}) };
   const tried = new Set<string>();
   for (let pass = 0; pass < 4; pass++) {
     const report = runQualityCheck({ ...i, snapshot: s, samples: pass === 0 ? i.samples ?? null : null });
