@@ -63,7 +63,7 @@ export async function buildExport(exportId: string): Promise<void> {
     const files: { path: string; key: string }[] = [];
     const [profile] = await q(sql`select handle, display_name, bio, location, links from profiles where user_id = ${uid}`);
     // Media Lab에 올린 모델 파일(숨은 작품, origin media_lab)은 작품과 따로 — mediaLabUploads · media-lab-uploads/ 폴더
-    const all = await q(sql`select id, title, description, category, tags, kind, status, showcase, permissions, origin, created_at, published_at from projects where owner_id = ${uid} and not exists (select 1 from unnest(tags) sc where sc like ${SAMPLE_COPY_TAG + '%'}) order by created_at`); // 샘플 복사본(Photo Mode로 찍으려고 가져온 공식 샘플)은 내 자료가 아니라 담지 않는다 — 찍은 사진 · 설정은 photoResults에
+    const all = await q(sql`select id, title, description, category, tags, production_method, topics, design_diff_note, kind, status, showcase, permissions, origin, created_at, published_at from projects where owner_id = ${uid} and not exists (select 1 from unnest(tags) sc where sc like ${SAMPLE_COPY_TAG + '%'}) order by created_at`); // 샘플 복사본(Photo Mode로 찍으려고 가져온 공식 샘플)은 내 자료가 아니라 담지 않는다 — 찍은 사진 · 설정은 photoResults에
     for (const p of all) {
       const dir = `${p.origin === MEDIA_LAB_ORIGIN ? 'media-lab-uploads' : 'projects'}/${safe(String(p.title))}-${String(p.id).slice(0, 8)}`;
       const revs = await q(sql`select number, label, status, created_at, source_file_key, source_file_name from revisions where project_id = ${p.id} order by number`);

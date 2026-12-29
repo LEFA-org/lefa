@@ -29,6 +29,8 @@ import { saveLink } from '@api/lib/project-links';
 import { dropWorkTour } from '@api/lib/web-tours';
 import { dropWorkStory } from '@api/lib/story';
 import { contentError } from '@api/lib/content-filter';
+import { creatorSpaceOn } from '@api/lib/creator-space';
+import { CREATOR_SPACE_LIMITS, PRODUCTION_METHODS, WORK_TOPICS, type ProductionMethod } from '@api/lib/creator-space-config';
 import { isUuid, recordEvent } from '@api/lib/analytics-events';
 import type { ProjectVisibility } from '@api/lib/view';
 import { MEDIA_LAB_ORIGIN } from '@api/lib/visibility';
@@ -90,7 +92,23 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   // 부적절한 말: 고친 칸만 본다 (예전 글을 그대로 두고 다른 것을 저장하는 것은 막지 않는다)
   const description = str(form, 'description'); const category = str(form, 'category', 40); const tags = tagsOf(str(form, 'tags'));
   const sameTags = tags.length === p.tags.length && tags.every((t, i) => t === p.tags[i]);
-  const rude = contentError(title !== p.title ? title : null, description !== p.description ? description : null, category !== p.category ? category : null, sameTags ? null : str(form, 'tags'));
+  // 제작 방식 · 주제 · 설계와 다른 점 (CREATOR_SPACE_ENABLED): 꺼져 있거나 칸이 없는 폼이면 그대로 둔다
+  const meta: Partial<Pick<typeof projects.$inferInsert, 'productionMethod' | 'topics' | 'designDiffNote'>> = {};
+  if (creatorSpaceOn()) {
+    if (form.has('productionMethod')) {
+      const method = str(form, 'productionMethod');
+      if (method && !PRODUCTION_METHODS.some(([k]) => k === method)) return { error: 'Choose Physical, Digital or Mixed.' };
+      meta.productionMethod = (method || null) as ProductionMethod | null;
+    }
+    if (form.has('topics')) {
+      const picked = str(form, 'topics').split(',').filter(Boolean);
+      if (picked.some((x) => !WORK_TOPICS.some(([k]) => k === x))) return { error: 'Choose topics from the list.' };
+      meta.topics = WORK_TOPICS.map(([k]) => k).filter((k) => picked.includes(k));
+    }
+    if (form.has('designDiffNote')) meta.designDiffNote = str(form, 'designDiffNote', CREATOR_SPACE_LIMITS.work.designDiffNote);
+  }
+  const note = meta.designDiffNote !== undefined && meta.designDiffNote !== p.designDiffNote ? meta.designDiffNote : null;
+  const rude = contentError(title !== p.title ? title : null, description !== p.description ? description : null, category !== p.category ? category : null, sameTags ? null : str(form, 'tags'), note);
   if (rude) return { error: rude };
   const who = (k: string) => (['everyone', 'followers', 'nobody'].includes(String(form.get(k))) ? String(form.get(k)) : 'everyone') as ProjectPermissions['viewModel'];
   const permissions: ProjectPermissions = {
@@ -109,7 +127,7 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   if (speed === 'slow' || speed === 'medium' || speed === 'fast') showcase.speed = speed;
   if (bg === 'studio_light' || bg === 'studio_dark' || bg === 'transparent') showcase.background = bg;
   if (edges !== null) showcase.edges = edges;
-  await db.update(projects).set({ title, description, category, tags,
+  await db.update(projects).set({ title, description, category, tags, ...meta,
     kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, showcase, updatedAt: new Date() }).where(eq(projects.id, id));
   if (rights && !p.rights) await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
@@ -128,7 +146,7 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   if (status === 'published' && p.origin === MEDIA_LAB_ORIGIN) return { error: 'This model was uploaded for a Media Lab video and can’t be published. To share it, add it to a new work in Studio.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
   // 가져오기 · Litor로 만든 초안은 글을 고치지 않고도 공개할 수 있으니, 공개하는 순간에 한 번 더 본다
-  const rudePublic = status === 'published' && p.status !== 'published' ? contentError(p.title, p.description, p.category, p.tags.join(' ')) : null;
+  const rudePublic = status === 'published' && p.status !== 'published' ? contentError(p.title, p.description, p.category, p.tags.join(' '), p.designDiffNote) : null;
   if (rudePublic) return { error: rudePublic };
   // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
   if (status === 'published' && !p.rights && !p.publishedAt) {

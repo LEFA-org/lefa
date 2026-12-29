@@ -4,4 +4,10 @@ export const CREATOR_SPACE_LIMITS = {
   portfolio: { tagline: 80, philosophy: 2000, interests: 8, interestLength: 30, featured: 6, works: 200, firstWorks: 6, thumbs: 4 }, // TBD
   series: { perOwner: 30, title: 80, intro: 2000, world: 4000, works: 50, workNote: 500, characters: 20, characterName: 60, characterDescription: 500, events: 40, eventWhen: 40, eventTitle: 80, eventDescription: 500 }, // TBD
   exhibition: { perOwner: 50, title: 80, venue: 120, role: 60, intro: 2000, links: 5, linkLabel: 40, linkUrl: 500, photos: 12, exhibits: 50, labelText: 500 }, // TBD
+  work: { designDiffNote: 500 }, // TBD
 } as const;
+
+// 작품의 제작 방식 · 주제 (탐색 · 검색 E01 · E02). [DB에 남는 값, 영어 문구(번역 키)]. 목록은 임시(TBD — 주인이 정한다)
+export const PRODUCTION_METHODS = [['physical', 'Physical'], ['digital', 'Digital'], ['hybrid', 'Mixed']] as const;
+export type ProductionMethod = (typeof PRODUCTION_METHODS)[number][0];
+export const WORK_TOPICS = [['story', 'Story & expression'], ['technique', 'Building techniques'], ['world', 'World-building'], ['photo', 'Photography & staging'], ['wip', 'Work in progress'], ['view3d', '3D viewing']] as const;

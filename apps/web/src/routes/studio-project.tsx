@@ -35,7 +35,7 @@ import { CoverGallery, LinksField, ModelUpload, UnpublishedChanges, type Showcas
 import { sectionOf, withSection } from '@/lib/showcase-section';
 import { DisplayRows } from '@/components/studio/DisplayRows';
 import { ExternalLinks, linkIcon, rowError, rowInput, rowsOf, sameRows, type LinkRow } from '@/components/studio/ExternalLinks';
-import { BackgroundField, EdgesField, KindField, PermissionFields, ProjectFields, RightsCheck, RotateFields, WhoSelect } from '@/components/studio/ProjectFields';
+import { BackgroundField, EdgesField, KindField, PermissionFields, ProjectFields, RightsCheck, RotateFields, WhoSelect, WorkMetaFields } from '@/components/studio/ProjectFields';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { RefreshWhile } from '@/components/studio/RefreshWhile';
 import { StatusTag } from '@/components/studio/StatusTag';
@@ -63,7 +63,7 @@ export const meta = () => studioTitle('Edit work');
 
 const FORM = 'project-form';
 // 저장 막대에 보여 줄 이름
-const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', edges: 'Edges for visitors', kind: 'Work type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
+const LABEL: Record<string, string> = { title: 'Title', description: 'Description', category: 'Category', tags: 'Tags', productionMethod: 'Build method', topics: 'Topics', designDiffNote: 'How it differs from the design', autoRotate: 'Auto-rotate', rotateSpeed: 'Speed', background: 'Background', edges: 'Edges for visitors', kind: 'Work type', viewModel: '3D model access', viewParts: 'Parts list access', sourceFile: 'Source file', allowDownloads: 'Downloads', allowComments: 'Comments', allow3dComments: '3D comments', license: 'License' };
 // 편집기 탭 (S1 · D1): 주소는 그대로 두고 ?tab=으로 고른다 (처음 탭은 주소에 적지 않는다)
 const TABS = [['overview', 'Overview'], ['showcase', 'Showcase'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']] as const;
 type TabKey = (typeof TABS)[number][0];
@@ -71,7 +71,7 @@ type TabKey = (typeof TABS)[number][0];
 const VIEW_TABS: readonly (readonly [TabKey | 'photos' | 'model', string])[] = [['overview', 'Overview'], ['photos', 'Photos'], ['model', '3D model'], ['feed', 'Log & posts'], ['parts', 'Parts'], ['links', 'Links'], ['publish', 'Publish']];
 type ViewKey = TabKey | 'photos' | 'model';
 // 저장 막대의 칸이 어느 탭에 있는지 — 다른 탭에서 고친 것도 그 탭에 점으로 보인다 (links = Links 탭의 줄들, 폼 칸이 아니다)
-const FIELD_TAB: Record<string, TabKey> = { links: 'links', title: 'overview', description: 'overview', category: 'overview', tags: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', edges: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
+const FIELD_TAB: Record<string, TabKey> = { links: 'links', title: 'overview', description: 'overview', category: 'overview', tags: 'overview', productionMethod: 'overview', topics: 'overview', designDiffNote: 'overview', autoRotate: 'showcase', rotateSpeed: 'showcase', background: 'showcase', edges: 'showcase', kind: 'parts', viewParts: 'parts', viewModel: 'publish', sourceFile: 'publish', allowDownloads: 'publish', allowComments: 'publish', allow3dComments: 'publish', license: 'publish' };
 const VISIBLE: Record<string, string> = { published: 'Everyone', draft: 'Only you', private: 'Only you', archived: 'Only you' };
 // 휴대폰에서 저장 막대가 늘 아래에 있는 탭 (WEM02 · WEM03). Parts · Publish는 그 탭의 막대(내보내기 · 공개)가 있다
 const PHONE_BAR: TabKey[] = ['overview', 'showcase', 'links'];
@@ -104,7 +104,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 }
 
 export default function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn, workMeta } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode; const deleteAsk = useDeleteWorkAsk();
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -452,6 +452,7 @@ export default function EditProject() {
             <section className="lf-panel lf-stack lf-se__card" aria-label={t('Basics')}>
               <div><h2 className="lf-h2">{t('Basics')}</h2><p className="lf-caption">{t('Shown on the work page and in the gallery.')}</p></div>
               <ProjectFields v={p} form={FORM} onChange={touch} />
+              {workMeta && <WorkMetaFields v={workMeta} form={FORM} onChange={touch} />}
               <KindField initial={p.kind} form={FORM} onChange={touch} ready={p.buildable} />
               {/* 사진 · 표지 · 순서는 사진·3D 탭으로 옮겼다 (Studio IA v2) — 여기는 표지만 보여 주고 그 탭으로 보낸다 */}
               <div className="lf-row lf-se__coverrow">

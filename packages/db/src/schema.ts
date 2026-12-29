@@ -197,11 +197,16 @@ export const projects = pgTable('projects', {
   // 어디서 생긴 작품인지 (0058). null = 보통 작품. 'media_lab' = Media Lab 새 프로젝트에서 올린 모델 파일을 담는 숨은 비공개 초안 —
   // Studio 목록 · 대시보드 · 프로필 · Litor 목록 어디에도 나오지 않고(visibility의 studioWork), 공개할 수 없다(아래 CHECK)
   origin: text('origin').$type<(typeof PROJECT_ORIGINS)[number]>(),
+  // 탐색 · 검색의 거르기 (0077). 만든 사람이 적지 않았으면 null · 빈 목록. 주제 목록은 apps/api lib/creator-space-config (WORK_TOPICS)
+  productionMethod: text('production_method').$type<'physical' | 'digital' | 'hybrid'>(),
+  topics: text('topics').array().notNull().default(sql`'{}'::text[]`),
+  designDiffNote: text('design_diff_note').notNull().default(''), // 설계(설명서 · 부품 목록)와 만든 것이 다른 점
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('projects_owner_slug_key').on(t.ownerId, t.slug), index('projects_status_idx').on(t.status, t.publishedAt),
   check('projects_origin_check', sql`${t.origin} is null or ${t.origin} in (${sql.raw(PROJECT_ORIGINS.map((k) => `'${k}'`).join(', '))})`),
-  check('projects_media_lab_unpublished', sql`${t.origin} is null or (${t.status} <> 'published' and ${t.publishedAt} is null)`)]);
+  check('projects_media_lab_unpublished', sql`${t.origin} is null or (${t.status} <> 'published' and ${t.publishedAt} is null)`),
+  check('projects_production_method_check', sql`${t.productionMethod} is null or ${t.productionMethod} in ('physical', 'digital', 'hybrid')`)]);
 
 export const projectMedia = pgTable('project_media', {
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),

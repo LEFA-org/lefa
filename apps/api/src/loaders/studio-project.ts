@@ -1,4 +1,7 @@
+import { eq } from 'drizzle-orm';
+import { projects } from '@lefa/db';
 import { notFound } from '@api/request';
+import { db } from '@api/lib/db';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { requireViewer } from '@api/lib/auth';
 import { projectById } from '@api/lib/queries/project';
@@ -31,10 +34,14 @@ export async function load({ params, sp }: LoadArgs) {
   const [parts, partsVersion, refusedSync] = await Promise.all([partsEditor(v.id, p.id, p.current?.id ?? null, sp[PRICE_BASIS.param] !== undefined ? parseBasis(sp[PRICE_BASIS.param]) : (await pricePlanOf(p.id)).basis), versionState(p.id, p.current?.id ?? null), projectRefusedSync(v.id, p.id)]);
   const prices = marketSource() !== null;
   const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
+  // 창작자 공간: 전시 구성 단추와 제작 방식 · 주제 · 설계와 다른 점 칸 (꺼져 있으면 읽지도 않는다)
+  const space = creatorSpaceOn()
+    ? { storyOn: true, workMeta: (await db.select({ productionMethod: projects.productionMethod, topics: projects.topics, designDiffNote: projects.designDiffNote }).from(projects).where(eq(projects.id, p.id)))[0]! }
+    : {};
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).
   // returned: Media Lab에서 돌아온 주소(?from=media&mp=)의 작업 — 내 것이고 이 작품에 이어진 것일 때만 (아니면 조용히 무시)
   const [mediaJobs, mediaJobByPhoto] = await Promise.all([workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false }), workJobsByPhoto(v.id, p.id)]);
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
-  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, ...(creatorSpaceOn() ? { storyOn: true } : {}), viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, ...space, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }
