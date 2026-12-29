@@ -117,6 +117,7 @@ export default [
       route('feedback', 'routes/studio-feedback.tsx'),
       route('instruction-reports', 'routes/studio-instruction-reports.tsx'),
       route('portfolio', 'routes/studio-portfolio.tsx'), // STUDIO_PORTFOLIO_PATH (lib/paths)
+      route('portfolio/labels', 'routes/studio-portfolio-labels.tsx'), // QR 라벨 · 작가 카드 (CREATOR_SPACE_ENABLED) — 꺼져 있으면 404
       route('media', 'routes/studio-media.tsx'),
       route('media/new', 'routes/studio-media-new.tsx'),
       route('media/projects/:id', 'routes/studio-media-project.tsx'), // Media Lab v2 (MEDIA_LAB_V2) — 꺼져 있으면 404

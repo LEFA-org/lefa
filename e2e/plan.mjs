@@ -218,3 +218,5 @@ ORDER.push('283-media-save-safety'); Object.assign(NEEDS, { '283-media-save-safe
 ORDER.push('284-media-v31-flow'); NEEDS['284-media-v31-flow'] = [];
 // 저장 없이 게시 · 게시 중 작품의 새 버전 · 내려받기 끔 · Explore 거르기 유지
 ORDER.push('290-private-leaks'); Object.assign(NEEDS, { '290-private-leaks': ['03-signup', '04-handle'] });
+// 창작자 공간 QR 라벨 · 작가 카드: 시드 jun으로 PNG · PDF의 QR을 실제로 읽고 쪽 크기(mm)를 본다 (CREATOR_SPACE_ENABLED)
+ORDER.push('293-creator-labels'); Object.assign(NEEDS, { '293-creator-labels': [] });

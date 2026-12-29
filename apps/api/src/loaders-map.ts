@@ -79,6 +79,7 @@ export const LOADERS: Record<string, () => Promise<M>> = {
   'studio-media-project-model': () => import('./loaders/studio-media-project-model') as Promise<M>,
   'studio-media-project-quick': () => import('./loaders/studio-media-project-quick') as Promise<M>,
   'studio-portfolio': () => import('./loaders/studio-portfolio') as Promise<M>,
+  'studio-portfolio-labels': () => import('./loaders/studio-portfolio-labels') as Promise<M>,
   'studio-post': () => import('./loaders/studio-post') as Promise<M>,
   'studio-post-new': () => import('./loaders/studio-post-new') as Promise<M>,
   'studio-posts': () => import('./loaders/studio-posts') as Promise<M>,
