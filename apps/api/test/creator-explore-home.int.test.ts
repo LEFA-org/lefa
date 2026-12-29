@@ -46,6 +46,9 @@ describe.skipIf(!url)('explore home: filters and recommended blocks', () => {
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
     const [s] = await db.insert(t.series).values({ ownerId: who.maker.id, title: `EH series ${stamp}`, visibility: 'public', updatedAt: later }).returning();
     const [e] = await db.insert(t.exhibitions).values({ ownerId: who.maker.id, title: `EH show ${stamp}`, startsOn: day, endsOn: day, mode: 'page', visibility: 'public' }).returning();
+    // 공개 작품이 0점인 시리즈는 더 최근에 고쳤어도 나오지 않는다
+    const [none] = await db.insert(t.series).values({ ownerId: who.maker.id, title: `EH empty series ${stamp}`, visibility: 'public', updatedAt: new Date(later.getTime() + 1000) }).returning();
+    await db.insert(t.seriesWorks).values({ seriesId: none!.id, projectId: work.secret, position: 0 });
     for (const [position, id] of [work.open, work.secret, work.link, work.hidden].entries()) {
       await db.insert(t.seriesWorks).values({ seriesId: s!.id, projectId: id, position });
       await db.insert(t.exhibits).values({ exhibitionId: e!.id, projectId: id, position });
@@ -84,10 +87,23 @@ describe.skipIf(!url)('explore home: filters and recommended blocks', () => {
     expect(blocks.notes[0]).toMatchObject({ workId: work.open, title: 'Note open', wip: true });
     expect(blocks.worlds[0]).toMatchObject({ title: `EH series ${stamp}`, works: 1 });
     expect(blocks.show).toMatchObject({ title: `EH show ${stamp}`, works: 1 });
+    expect(text).not.toContain(`EH empty series ${stamp}`);
     expect(samples.find((x: { made: string }) => x.made === 'physical')).toBeTruthy();
     const signed = await load('', who.viewer);
     expect(signed.creator.samples).toEqual([]);
     expect((await load('tab=trending')).creator.blocks).toBeNull();
+  });
+
+  it('leaves works awaiting review out of every block', async () => {
+    process.env.CREATOR_SPACE_ENABLED = '1';
+    await db.insert(t.reports).values(Object.values(who).map((w) => ({ reporterId: w.id, targetKind: 'project', targetId: work.open, reason: 'spam' })));
+    try {
+      const { blocks } = (await load('')).creator;
+      const text = JSON.stringify(blocks);
+      expect(text).not.toContain(work.open);
+      expect(text).not.toContain(`EH series ${stamp}`);
+      expect(text).not.toContain(`EH show ${stamp}`);
+    } finally { await db.delete(t.reports).where(o.eq(t.reports.targetId, work.open)); }
   });
 
   it('leaves out blocked makers', async () => {

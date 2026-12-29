@@ -43,7 +43,7 @@ export async function load({ sp }: LoadArgs) {
   const starter = posts.length === 0 && unfiltered && tab !== 'following' ? await firstVisit(viewer?.id ?? null) : null;
   // 첫 방문 소개는 로그인 전에만, 추천 묶음은 거르지 않은 '추천'에서만 (위쪽 두 게시물의 작품은 뒤로 미룬다)
   const [extras, samples, blocks] = space ? await Promise.all([
-    postExtras(posts),
+    postExtras(viewer?.id ?? null, posts),
     viewer ? ([] as Sample[]) : heroSamples(null),
     tab === 'for-you' && unfiltered ? homeBlocks(viewer?.id ?? null, posts.slice(0, 2).flatMap((p) => (p.project ? [p.project.id] : []))) : null,
   ]) : [{} as Record<string, WorkMeta>, [] as Sample[], null];

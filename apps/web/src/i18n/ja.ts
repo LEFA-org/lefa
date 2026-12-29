@@ -267,3 +267,4 @@ import { creatorPortfolio } from './ja/creator-portfolio'; Object.assign(ja, cre
 import { creatorExploreBase } from './ja/creator-explore-base'; Object.assign(ja, creatorExploreBase); // 탐색 · 검색 데이터 (제작 방식 · 주제)
 import { creatorPurchase } from './ja/creator-c01'; Object.assign(ja, creatorPurchase); // 구매 정보
 import { creatorExplore } from './ja/creator-explore'; Object.assign(ja, creatorExplore); // 탐색 첫 화면 · 만들기
+import { creatorSearch } from './ja/creator-search'; Object.assign(ja, creatorSearch); // 검색 (E02)

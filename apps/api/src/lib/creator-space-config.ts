@@ -11,3 +11,6 @@ export const CREATOR_SPACE_LIMITS = {
 export const PRODUCTION_METHODS = [['physical', 'Physical'], ['digital', 'Digital'], ['hybrid', 'Mixed']] as const;
 export type ProductionMethod = (typeof PRODUCTION_METHODS)[number][0];
 export const WORK_TOPICS = [['story', 'Story & expression'], ['technique', 'Building techniques'], ['world', 'World-building'], ['photo', 'Photography & staging'], ['wip', 'Work in progress'], ['view3d', '3D viewing']] as const;
+// 검색 · 탐색의 감상 방식 (저장하지 않고 계산한다 — lib/queries/work-facets). [주소에 남는 값, 영어 문구]
+export const WORK_VIEWS = [['photo', 'Photo'], ['video', 'Video'], ['tour', 'Tour'], ['3d', '3D']] as const;
+export type WorkView = (typeof WORK_VIEWS)[number][0];

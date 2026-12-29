@@ -266,3 +266,4 @@ import { creatorPortfolio } from './ko/creator-portfolio'; Object.assign(ko, cre
 import { creatorExploreBase } from './ko/creator-explore-base'; Object.assign(ko, creatorExploreBase); // 탐색 · 검색 데이터 (제작 방식 · 주제)
 import { creatorPurchase } from './ko/creator-c01'; Object.assign(ko, creatorPurchase); // 구매 정보
 import { creatorExplore } from './ko/creator-explore'; Object.assign(ko, creatorExplore); // 탐색 첫 화면 · 만들기
+import { creatorSearch } from './ko/creator-search'; Object.assign(ko, creatorSearch); // 검색 (E02)
