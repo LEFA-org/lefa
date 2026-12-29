@@ -553,7 +553,7 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     const snap = snap0 && typeof snap0 === 'object' && snap0.work && typeof snap0.work === 'object' ? withWorkLink(snap0 as { work: ProjectSnapshot['work'] }, null) : snap0;
     // 고른 브랜드도 (로고 파일 id를 새 것으로 — 아직 열지 않은 복제본의 처음 모습이 입힌다)
     const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title, suffix), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
-      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, kind: p.kind, brand: swap(p.brand) }).returning({ id: mediaProjects.id });
+      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, kind: p.kind, brand: swap(p.brand), quietStart: p.quietStart }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;
   });

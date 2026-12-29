@@ -92,6 +92,16 @@ describe.skipIf(!url)('web tours', () => {
     for (const r of made) expect(r).toMatchObject({ material: 'photos', ownerId: null, targetId: null, detail: null });
   });
 
+  it('does not publish inappropriate words in a title or description', async () => {
+    const w = await work(who.a); const mp = await project(who.a);
+    await setSnapshot(mp.id, [point('p1', mp.asset, 'Broken window'), { ...point('p2', mp.asset, 'Lamp'), description: 'fuck this' }]);
+    expect((await rpc(who.a, 'linkTour', [mp.id, w])).data).toMatchObject({ ok: true });
+    const d = await studio(w);
+    expect((await rpc(who.a, 'publishTour', [d.tour.id, d.draft.hash])).data).toMatchObject({ code: 'BAD_INPUT', error: expect.any(String) });
+    expect((await row(w))!.status).toBe('draft');
+    expect(await page(w)).not.toHaveProperty('tour.points');
+  });
+
   it('refuses with a reason: no viewpoints, no work, someone else’s project or work', async () => {
     const mine = await work(who.a); const theirs = await work(who.b);
     const empty = await project(who.a, { points: false }); const full = await project(who.a); const other = await project(who.b);

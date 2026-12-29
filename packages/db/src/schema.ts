@@ -1505,6 +1505,8 @@ export const mediaProjects = pgTable('media_projects', {
   sourceProjectId: uuid('source_project_id').references((): AnyPgColumn => mediaProjects.id, { onDelete: 'set null' }),
   sourceRevision: integer('source_revision'),
   sourceRequestId: text('source_request_id'),
+  // 0075 (v3.1 R04): 새 작업은 효과음을 끈 채 시작한다. 0075 전에 만든 작업은 false (저장한 적이 없어도 템플릿 그대로)
+  quietStart: boolean('quiet_start').notNull().default(true),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

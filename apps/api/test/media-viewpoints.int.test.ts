@@ -63,7 +63,7 @@ describe.skipIf(!url)('media lab · viewing points', () => {
     const photo = loaded.snapshot.assets.find((a) => a.kind === 'image')!.id;
     const from = Number((await db.select({ id: o.max(t.analyticsEvents.id) }).from(t.analyticsEvents))[0]?.id ?? 0);
     const flow = async () => (await db.select().from(t.analyticsEvents).where(o.and(o.gt(t.analyticsEvents.id, from), o.inArray(t.analyticsEvents.kind, ['point_added', 'format_copied'])))).map((e) => [e.kind, e.material, e.format, e.ownerId, e.detail]);
-    const saved = await rpc('media-project-save', 'saveMediaProjectSnapshot', [src, { ...loaded.snapshot, viewpoints: [point('lamp', photo, 'Lamp'), point('window', photo, 'Window'), point('door', photo, 'Door')] }, loaded.revision], who.a);
+    const saved = await rpc('media-project-save', 'saveMediaProjectSnapshot', [src, { ...loaded.snapshot, photoEdits: { [photo]: { brightness: 0.2 } }, viewpoints: [point('lamp', photo, 'Lamp'), point('window', photo, 'Window'), point('door', photo, 'Door')] }, loaded.revision], who.a);
     expect(saved).toMatchObject({ ok: true });
 
     const input = { format: 'video', pointIds: ['window', 'lamp'], requestId: `req-${stamp}-1`, title: 'Lighthouse · Video' };
@@ -82,6 +82,8 @@ describe.skipIf(!url)('media lab · viewing points', () => {
     const copy = one.id as string;
     expect(await row(copy)).toMatchObject({ kind: 'video', sourceProjectId: src, sourceRevision: saved.revision });
     const v = await snapshotOf(copy, who.a);
+    // 사진 편집도 새 파일 id로 따라온다
+    expect(v.snapshot.photoEdits).toEqual({ [v.snapshot.assets.find((a) => a.kind === 'image')!.id]: { brightness: 0.2 } });
     expect(v.issues.filter((i) => i.severity === 'error')).toEqual([]);
     // 순서는 원본 목록의 순서, 파일은 새 작업의 것
     expect(v.snapshot.viewpoints!.map((p) => p.title)).toEqual(['Lamp', 'Window']);

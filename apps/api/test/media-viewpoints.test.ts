@@ -1,7 +1,7 @@
 // 관람 포인트 순수 규칙 (PRD v3.1 R02 · R03 — lib/media-scene/viewpoint-ops)
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_VIEWPOINTS, addViewpoint, cardFileName, cardImageRatio, fitNote, focusFromRegion, ratioOf, wholeNote, cardPages, cropRect, diffViewpoints, invalidViewpointIds, migrateSnapshot, moveViewpoint, removeViewpoint, reimportViewpoints,
+  MAX_VIEWPOINTS, addViewpoint, applyTemplate, cardFileName, cardImageRatio, fitNote, focusFromRegion, ratioOf, wholeNote, cardPages, cropRect, diffViewpoints, invalidViewpointIds, migrateSnapshot, moveViewpoint, removeViewpoint, reimportViewpoints,
   stillSnapshot, updateViewpoint, validateSnapshot, viewpointHash, viewpointsOf, viewpointSnapshot, type OpResult, type PhotoViewpoint, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
@@ -34,6 +34,16 @@ describe('viewing points', () => {
     const old = { ...s, viewpoints: [{ id: 'a', source: s.viewpoints![0]!.source }] };
     expect((migrateSnapshot(old) as ProjectSnapshot).viewpoints![0]).toMatchObject({ title: '', description: '' });
     expect(migrateSnapshot(s)).toBe(s);
+  });
+
+  it('keeps the points through a template change — the autosave must not erase them', () => {
+    const s: ProjectSnapshot = { ...two(), viewpointNoWhole: true, viewpointFormat: 'tour-video' };
+    for (const slug of ['cinematic', 'build-story'] as const) {
+      const next = applyTemplate(s, slug, 'keep-content').snapshot;
+      expect(next.viewpoints, slug).toEqual(s.viewpoints);
+      expect(next.viewpointNoWhole, slug).toBe(true);
+      expect(next.viewpointFormat, slug).toBeUndefined(); // 형식은 새 템플릿의 것이 아니다
+    }
   });
 
   it('asks to place a point again when its photo is removed or replaced', () => {

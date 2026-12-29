@@ -61,12 +61,15 @@ describe('new video projects', () => {
   const seed = (template: string) => ({ project: { kind: 'video' as const, aspect: '9:16' as const, durationS: 18, template, title: 'T', model: null, brand: null,
     assets: [] }, modelAssetId: null, creator: 'c' });
   it('start with sound effects off, even on templates that turn them on', () => {
-    const s = initialSnapshot(seed('cinematic'));
+    const s = initialSnapshot({ ...seed('cinematic'), quiet: true });
     expect(s.templateSlug).toBe('cinematic');
     expect(sfxSettingOf(s).on).toBe(false);
     // 저장된 작업(효과음 값이 없는 스냅샷)은 템플릿 값을 그대로 읽는다
     const { direction: _d, ...saved } = s;
     expect(sfxSettingOf(saved as typeof s).on).toBe(true);
+  });
+  it('leaves a job made before that rule as the template says, even if it was never saved', () => {
+    expect(sfxSettingOf(initialSnapshot(seed('cinematic'))).on).toBe(true);
   });
   it('offers 20 seconds without changing the default', () => {
     expect(LENGTH_CONFIG.targetChoices).toContain(20);

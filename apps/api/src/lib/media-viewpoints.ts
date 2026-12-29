@@ -66,7 +66,10 @@ export async function copyViewpoints(userId: string, sourceId: unknown, input: C
     if (assets.length !== fileIds.length) return RELOCATE;
     const ids = new Map(assets.map((a) => [a.id, randomUUID()]));
     const points = picked.map(({ origin: _o, ...p }) => ({ ...p, source: { ...p.source, fileId: ids.get(p.source.fileId)! }, origin: { pointId: p.id, hash: viewpointHash(p) } }));
-    const snapshot = viewpointSnapshot({ format, points, title: src.snapshot.work.title, creator: src.snapshot.work.creator, ...(aspect ? { aspect } : {}), includeWhole: format === 'photo' ? whole : includeWhole !== false });
+    const built = viewpointSnapshot({ format, points, title: src.snapshot.work.title, creator: src.snapshot.work.creator, ...(aspect ? { aspect } : {}), includeWhole: format === 'photo' ? whole : includeWhole !== false });
+    // 사진 편집(자르기 · 밝기)은 사진의 것 — 새 파일 id로 함께 옮긴다
+    const edits = Object.fromEntries([...ids].flatMap(([from, to]) => { const e = src.snapshot!.photoEdits?.[from]; return e ? [[to, e] as const] : []; }));
+    const snapshot = Object.keys(edits).length ? { ...built, photoEdits: edits } : built;
     const v = validateSnapshot(snapshot);
     if (!v.ok) return { error: 'These points can’t be used in that format.', code: 'BAD_INPUT' };
     const still = format !== 'video';

@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import { media, type WebTourContent } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
+import { contentError } from './content-filter';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { flowOfProject, recordFlow } from './media-events';
 import { ownedWork } from './media-projects';
@@ -176,6 +177,9 @@ export async function publishTour(userId: string, tourId: string, expectHash: st
   if (!draft.content) return { error: draft.problem!, code: 'BAD_INPUT' };
   if (draft.content.hash !== expectHash) return CHANGED;
   if (tour.status === 'published' && tour.published?.hash === expectHash) return { ok: true };
+  // 방문자에게 보이는 글이라 게시하는 자리에서 거른다
+  const rude = contentError(...draft.content.points.flatMap((p) => [p.title, p.description]));
+  if (rude) return { error: rude, code: 'BAD_INPUT' };
   if (await rateLimited(`web-tour-publish:${userId}`, ...TOUR_PUBLISH_LIMIT)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
 
   const keys: string[] = [];

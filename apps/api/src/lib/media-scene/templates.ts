@@ -1404,6 +1404,9 @@ export function applyTemplate(existing: ProjectSnapshot, slug: MediaTemplateSlug
     ...(existing.post && !(existing.templateSlug === 'cinematic' && sameCinematicPost(existing.post, cinematicPost(existing.direction?.atmosphere)))
       && !(existing.templateSlug === STORY_SLUG && storyVariantOf(existing) === 'diorama' && sameCinematicPost(existing.post, dioramaPost())) ? { post: existing.post } : {}), // 프레임 후처리(S6)도 남는다 (사람이 켠 값)
     ...(existing.photoEdits ? { photoEdits: existing.photoEdits } : {}), // 사진 편집(자르기 · 밝기)은 사진의 것이라 템플릿을 바꿔도 남는다
+    // 관람 포인트도 사람이 적은 것 — 남긴다. viewpointFormat은 "이 작업이 포인트에서 만든 형식"이라 새 템플릿에는 옮기지 않는다
+    ...(existing.viewpoints ? { viewpoints: existing.viewpoints } : {}),
+    ...(existing.viewpointNoWhole !== undefined ? { viewpointNoWhole: existing.viewpointNoWhole } : {}),
     ...(existing.retouch ? { retouch: existing.retouch } : {}), // 이미지 보정(Retouch)도 남는다 (안전망 — 새 스냅샷을 만들 때 선택 필드가 떨어지지 않게)
     ...(existing.markers?.some((m) => m.frame < built.snapshot.durationFrames) ? { markers: existing.markers.filter((m) => m.frame < built.snapshot.durationFrames) } : {}), // 사용자 마커(나만 보는 표시)는 템플릿을 바꿔도 남는다 — 새 길이 밖의 것만 뺀다
     ...keptDirection(existing, built.snapshot) };

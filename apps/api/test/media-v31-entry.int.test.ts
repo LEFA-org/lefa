@@ -52,6 +52,17 @@ describe.skipIf(!url)('media v3.1 entry', () => {
     expect(all.projects.filter((p: { sample: boolean }) => p.sample).map((p: { title: string }) => p.title)).toEqual(['Reel']);
   });
 
+  it('a job from before the silent default keeps its template’s sound when never saved; a new one starts silent, and a duplicate follows its original', async () => {
+    const save = await import('../src/lib/media-project-save'); const { sfxSettingOf } = await import('../src/lib/media-scene/audio-events'); const projects = await import('../src/lib/media-projects');
+    const make = async (extra: { quietStart?: boolean }) => (await db.insert(t.mediaProjects).values({ ownerId: who.b.id, title: 'Sound', aspect: '9:16', durationS: 20, template: 'cinematic', sourceKind: 'photos', kind: 'video', ...extra }).returning())[0]!.id;
+    const on = async (id: string) => sfxSettingOf((await save.loadProjectSnapshot(who.b.id, id))!.snapshot).on;
+    const [old, fresh] = [await make({ quietStart: false }), await make({})];
+    expect([await on(old), await on(fresh)]).toEqual([true, false]);
+    const copy = await projects.duplicateProject(who.b.id, old);
+    expect(copy).toMatchObject({ ok: true });
+    expect(await on((copy as { id: string }).id)).toBe(true);
+  });
+
   it('the wizard knows whether a work’s model has build steps', async () => {
     const d = await load('studio-media-new', '/studio/media/new', who.a);
     expect(d.wizard.works.find((w: { id: string }) => w.id === work)).toMatchObject({ model: 'ready', steps: false });
