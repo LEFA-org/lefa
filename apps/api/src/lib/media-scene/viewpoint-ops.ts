@@ -109,7 +109,7 @@ export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] =
     }, background));
   }).map((x, i) => ({ ...x, order: i + 1 }));
   const others = sortedScenes(s.scenes).filter((x) => !x.id.startsWith('scene-vp-'));
-  const list = [whole, ...scenes, ...others].map((x, i) => ({ ...x, order: i }));
+  const list = [...(s.viewpointNoWhole && scenes.length ? [] : [whole]), ...scenes, ...others].map((x, i) => ({ ...x, order: i }));
   // 자막은 따로 다시 놓는다 (사람이 고친 글자 · 모양은 클립에서 가져온다)
   const clips = new Map(s.tracks.flatMap((t) => t.clips).map((c) => [c.id, c]));
   const bare = { ...s, tracks: s.tracks.filter((t) => t.id !== CAPTION_TRACKS.title && t.id !== CAPTION_TRACKS.sub) };
@@ -135,20 +135,32 @@ export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] =
 }
 
 // ── 다른 형식 만들기 ──
-export type ConvertSeed = { format: 'card-news' | 'video'; points: PhotoViewpoint[]; title: string | null; creator: string | null; fps?: number };
-/** 고른 포인트(순서 그대로, fileId는 새 작업의 파일 id)로 새 작업의 스냅샷 */
+export type ConvertFormat = 'card-news' | 'video' | 'photo';
+/** points는 순서 그대로, fileId는 새 작업의 파일 id. includeWhole = "전체 보기"를 넣는다 (기본 넣음) */
+export type ConvertSeed = { format: ConvertFormat; points: PhotoViewpoint[]; title: string | null; creator: string | null; aspect?: MediaAspect; includeWhole?: boolean; fps?: number };
 export function viewpointSnapshot(o: ConvertSeed): ProjectSnapshot {
   const assets = [...new Set(o.points.map((p) => p.source.fileId))].map((id) => ({ id, kind: 'image' as const }));
   const fps = o.fps ?? DEFAULT_FPS;
+  const noWhole = o.includeWhole === false ? { viewpointNoWhole: true } : {};
   if (o.format === 'card-news') {
-    const s = stillSnapshot({ aspect: '4:5', photoAssetId: assets[0]?.id ?? null, title: o.title, creator: o.creator, fps });
+    const s = stillSnapshot({ aspect: o.aspect === '1:1' ? '1:1' : '4:5', photoAssetId: assets[0]?.id ?? null, title: o.title, creator: o.creator, fps });
     // 정지 장면은 첫 사진을 그리고, 카드에 쓰는 사진을 모두 적어 둔다 (장면에서 사진을 바꾸면 예전 사진의 포인트가 다시 지정을 요청한다)
-    return { ...s, assets, scenes: s.scenes.map((x) => ({ ...x, assetRefs: assets.map((a) => a.id) })), viewpoints: o.points, viewpointFormat: 'card-news' };
+    return { ...s, assets, scenes: s.scenes.map((x) => ({ ...x, assetRefs: assets.map((a) => a.id) })), viewpoints: o.points, viewpointFormat: 'card-news', ...noWhole };
   }
-  const base = emptySnapshot({ aspect: '9:16', fps, work: { title: o.title, creator: o.creator } });
-  const seed: ProjectSnapshot = { ...base, scenes: [createScene({ id: 'scene-vp-seed', durationFrames: base.durationFrames })], assets, viewpoints: o.points, viewpointFormat: 'tour-video' };
-  const r = syncViewpointVideo({ ...seed, scenes: [] }, o.points.map((p) => p.id));
-  return r.ok ? r.snapshot : seed;
+  if (o.format === 'photo') {
+    // 사진 한 장: 포인트가 있으면 그곳을 확대한 채 멈춘 장면, 전체 보기면 사진 전체
+    const p = o.includeWhole ? null : o.points[0] ?? null;
+    const s = stillSnapshot({ aspect: o.aspect ?? '4:5', photoAssetId: assets[0]?.id ?? null, title: o.title, creator: o.creator, fps });
+    const at = p ? { x: p.source.cx, y: p.source.cy } : null;
+    return { ...s, assets, viewpoints: o.points, scenes: s.scenes.map((x) => ({
+      ...x, mediaClip: { ...DEFAULT_MEDIA_CLIP, fit: p ? 'fill' : 'fit', end: 'loop' },
+      mediaMotion: p && at ? { zoomFrom: p.source.zoom, zoomTo: p.source.zoom, easing: 'linear', focus: { from: at, to: at }, moveFrames: 1 } : null,
+    })) };
+  }
+  const base = emptySnapshot({ aspect: o.aspect ?? '9:16', fps, work: { title: o.title, creator: o.creator } });
+  const seed: ProjectSnapshot = { ...base, scenes: [], assets, viewpoints: o.points, viewpointFormat: 'tour-video', ...noWhole };
+  const r = syncViewpointVideo(seed, o.points.map((p) => p.id));
+  return r.ok ? r.snapshot : { ...base, assets, viewpoints: o.points };
 }
 
 // ── 원본 비교 ──
@@ -192,17 +204,52 @@ export function cardPages(s: ProjectSnapshot): CardPage[] {
   for (const p of viewpointsOf(s)) {
     if (!isPhotoViewpoint(p) || invalid.has(p.id)) continue;
     const f = p.source.fileId;
-    if (!seen.has(f)) { seen.add(f); out.push({ key: `whole-${f}`, fileId: f, point: null, title: out.length ? '' : s.work.title ?? '', description: '' }); }
+    if (!seen.has(f) && !s.viewpointNoWhole) { seen.add(f); out.push({ key: `whole-${f}`, fileId: f, point: null, title: out.length ? '' : s.work.title ?? '', description: '' }); }
     out.push({ key: p.id, fileId: f, point: p, title: p.title, description: p.description });
   }
   return out;
 }
 export const cardFileName = (index: number) => `${String(index + 1).padStart(2, '0')}.png`;
 
+/** 화면 비율의 가로/세로 */
+export const ratioOf = (a: MediaAspect): number => { const [w, h] = a.split(':').map(Number) as [number, number]; return w / h; };
+/** 카드 한 장의 글자 칸 높이 (폭 1080 기준). TBD */
+export const CARD_BAND = 270;
+/** 카드에서 사진이 차지하는 칸의 비율 (카드 = 위 사진 + 아래 글자 칸) */
+export const cardImageRatio = (a: MediaAspect): number => 1080 / (1080 / ratioOf(a) - CARD_BAND);
+
+export type Region = { x: number; y: number; w: number; h: number };
+type Size = { width: number; height: number };
+type Focus = { cx: number; cy: number; zoom: number };
+/** zoom 1일 때 잘라낼 상자의 크기 (0..1) */
+const baseSize = (photo: Size, ratio: number) => { const own = photo.width / photo.height; return { w: Math.min(1, ratio / own), h: Math.min(1, own / ratio) }; };
+
 /** 사진 안의 잘라낼 상자 (0..1): 비율을 채우는 가장 큰 상자를 zoom으로 나눈 것. 가운데를 초점에 두되 사진 밖으로 나가지 않는다 */
-export function cropRect(photo: { width: number; height: number }, ratio: MediaAspect, focus: { cx: number; cy: number; zoom: number }): { x: number; y: number; w: number; h: number } {
-  const [rw, rh] = ratio.split(':').map(Number) as [number, number];
-  const target = rw / rh; const own = photo.width / photo.height;
-  const w = Math.min(1, target / own) / focus.zoom; const h = Math.min(1, own / target) / focus.zoom;
+export function cropRect(photo: Size, ratio: number | MediaAspect, focus: Focus): Region {
+  const b = baseSize(photo, typeof ratio === 'number' ? ratio : ratioOf(ratio));
+  const w = b.w / focus.zoom; const h = b.h / focus.zoom;
   return { x: clamp(focus.cx - w / 2, 0, 1 - w), y: clamp(focus.cy - h / 2, 0, 1 - h), w, h };
+}
+
+/** 사진 위에 그린 영역 → 저장하는 가운데 · 확대 (그린 영역이 다 들어가는 가장 큰 확대, 한도 안) */
+export function focusFromRegion(photo: Size, ratio: number, region: Region): Focus {
+  const b = baseSize(photo, ratio);
+  const zoom = clamp(Math.min(b.w / Math.max(region.w, 1e-4), b.h / Math.max(region.h, 1e-4)), VIEWPOINT_ZOOM.min, VIEWPOINT_ZOOM.max);
+  return { cx: clamp(region.x + region.w / 2, 0, 1), cy: clamp(region.y + region.h / 2, 0, 1), zoom: Math.round(zoom * 100) / 100 };
+}
+
+export type FitNote = 'ok' | 'sides' | 'topbottom';
+/** 잘림으로 치는 비율. TBD */
+const CUT = 0.1;
+/** from 비율에서 보이던 영역이 to 비율에서 어디가 잘리는가 */
+export function fitNote(photo: Size, from: number, to: number, focus: Focus): FitNote {
+  const a = cropRect(photo, from, focus); const b = cropRect(photo, to, focus);
+  const seen = (ax: number, aw: number, bx: number, bw: number) => Math.max(0, Math.min(ax + aw, bx + bw) - Math.max(ax, bx)) / aw;
+  const x = seen(a.x, a.w, b.x, b.w); const y = seen(a.y, a.h, b.y, b.h);
+  return x >= 1 - CUT && y >= 1 - CUT ? 'ok' : x <= y ? 'sides' : 'topbottom';
+}
+/** 사진 전체를 to 비율에 넣을 때 여백이 생기는 쪽 */
+export function wholeNote(photo: Size, to: number): 'none' | 'sides' | 'topbottom' {
+  const k = photo.width / photo.height / to;
+  return Math.abs(k - 1) < 0.02 ? 'none' : k > 1 ? 'topbottom' : 'sides';
 }

@@ -204,3 +204,5 @@ ORDER.push('252-media-assembly-chunks'); Object.assign(NEEDS, { '252-media-assem
 ORDER.push('240-media-to-post'); Object.assign(NEEDS, { '240-media-to-post': ['03-signup', '10-upload-publish'] });
 // Media Lab 카메라 시작 · 끝 지점 (E2E_ASM=1 — 조립 템플릿의 후크 · 등장): 장면 줄 아래 · 미리보기를 돌려 정하기 · 키프레임 둘 + 표시 저장 · 시작에서 끝까지 한쪽으로 · 새로 고침 유지 · Go there · Back to auto · 되돌리기 · axe · 휴대폰 390px · 44px
 ORDER.push('260-media-camera-ends'); Object.assign(NEEDS, { '260-media-camera-ends': [] });
+// 관람 포인트 · 다른 형식 만들기 (Media Lab v3.1): 그리기 · 순서 · 카드뉴스 → 영상(하나만, 순서 · 글 · 초점 그대로) · 따로 고치기 · 원본 다시 가져오기 · ZIP · ko/ja · axe · 390px · 44px (자기 계정을 만든다)
+ORDER.push('280-media-viewpoints'); Object.assign(NEEDS, { '280-media-viewpoints': [] });

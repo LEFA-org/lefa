@@ -530,6 +530,8 @@ export type ProjectSnapshot = {
   viewpoints?: Viewpoint[];
   /** 포인트에서 만든 작업 (./viewpoint-ops): 카드뉴스 페이지 · 전체 → 포인트 영상 */
   viewpointFormat?: 'card-news' | 'tour-video';
+  /** 만들 때 "전체 보기"를 뺐다 (카드의 전체 장 · 영상의 첫 장면 없음) */
+  viewpointNoWhole?: boolean;
 };
 /**
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
@@ -1045,6 +1047,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   const maxFocus = x.viewpoints !== undefined ? Math.max(P2_CONFIG.focus.maxPoints, MAX_VIEWPOINTS) : P2_CONFIG.focus.maxPoints;
   if (Array.isArray(x.scenes) && x.scenes.filter((s: Obj) => (s?.mediaMotion as Obj | undefined)?.focus).length > maxFocus) c.err('scenes', 'type', `at most ${maxFocus} scenes can look closer at a point`);
   if (x.viewpoints !== undefined) for (const [path, why] of viewpointProblems(x.viewpoints)) c.err(path, 'type', why);
+  if (x.viewpointNoWhole !== undefined) c.bool('viewpointNoWhole', x.viewpointNoWhole);
   if (x.viewpointFormat !== undefined) c.oneOf('viewpointFormat', x.viewpointFormat, ['card-news', 'tour-video'] as const);
   if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`;

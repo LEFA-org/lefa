@@ -14,11 +14,11 @@ import { projectsFull } from './media-projects';
 import { REQUEST_ID } from './photo-results-config';
 import {
   diffViewpoints, invalidViewpointIds, isPhotoViewpoint, reimportViewpoints, validateSnapshot, viewpointHash, viewpointsOf, viewpointSnapshot, MAX_VIEWPOINTS,
-  type PhotoViewpoint, type ProjectSnapshot, type ViewpointChange,
+  MEDIA_ASPECTS, type ConvertFormat, type MediaAspect, type PhotoViewpoint, type ProjectSnapshot, type ViewpointChange,
 } from './media-scene';
 
 export type ViewpointError = { error: string; code: 'NOT_FOUND' | 'BAD_INPUT' | 'LIMIT' | 'RATE_LIMITED' | 'REVISION_CONFLICT' };
-export type CopyViewpointsInput = { format: 'card-news' | 'video'; pointIds: string[]; requestId: string; title?: string };
+export type CopyViewpointsInput = { format: ConvertFormat; pointIds: string[]; requestId: string; title?: string; aspect?: MediaAspect; /** "전체 보기"를 넣는다 (기본 넣음) */ includeWhole?: boolean };
 
 const NOT_FOUND: ViewpointError = { error: 'That project wasn’t found.', code: 'NOT_FOUND' };
 const NO_POINTS: ViewpointError = { error: 'Choose at least one viewing point.', code: 'BAD_INPUT' };
@@ -39,8 +39,11 @@ async function stored(userId: string, id: string, x: Exec, lock = false) {
 export async function copyViewpoints(userId: string, sourceId: unknown, input: CopyViewpointsInput): Promise<{ ok: true; id: string; replayed: boolean } | ViewpointError> {
   if (!isUuid(sourceId)) return NOT_FOUND;
   const { format, pointIds, requestId } = input ?? ({} as CopyViewpointsInput);
-  if ((format !== 'card-news' && format !== 'video') || typeof requestId !== 'string' || !REQUEST_ID.test(requestId)) return { error: 'Reload the page and try again.', code: 'BAD_INPUT' };
-  if (!goodIds(pointIds)) return NO_POINTS;
+  const { aspect, includeWhole } = input ?? ({} as CopyViewpointsInput);
+  if (!['card-news', 'video', 'photo'].includes(format) || typeof requestId !== 'string' || !REQUEST_ID.test(requestId) || (aspect !== undefined && !MEDIA_ASPECTS.includes(aspect))) return { error: 'Reload the page and try again.', code: 'BAD_INPUT' };
+  // 사진 한 장은 전체 보기 하나 또는 포인트 하나. 전체 보기만 고르면 포인트 없이 온다
+  const whole = format === 'photo' && includeWhole === true;
+  if (whole ? !Array.isArray(pointIds) || pointIds.length > 0 : !goodIds(pointIds) || (format === 'photo' && pointIds.length !== 1)) return NO_POINTS;
   if (await rateLimited(`media-copy:${userId}`, ...LIMITS.mediaCopiesPerUser)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
   return db.transaction(async (tx): Promise<{ ok: true; id: string; replayed: boolean } | ViewpointError> => {
     const full = await projectsFull(userId, tx, true); // 잠금: 같은 사람의 만들기를 한 번에 하나씩
@@ -51,7 +54,8 @@ export async function copyViewpoints(userId: string, sourceId: unknown, input: C
     if (!src.snapshot) return NO_POINTS;
     if (full) return { error: PROJECTS_FULL, code: 'LIMIT' };
     // 순서는 원본 목록의 순서
-    const picked = viewpointsOf(src.snapshot).filter((p): p is PhotoViewpoint => pointIds.includes(p.id) && isPhotoViewpoint(p));
+    // 전체 보기 한 장은 첫 포인트의 사진을 쓴다
+    const picked = viewpointsOf(src.snapshot).filter((p): p is PhotoViewpoint => (whole || pointIds.includes(p.id)) && isPhotoViewpoint(p)).slice(0, whole ? 1 : undefined);
     if (!picked.length) return NO_POINTS;
     const invalid = new Set(invalidViewpointIds(src.snapshot));
     if (picked.some((p) => invalid.has(p.id))) return RELOCATE;
@@ -61,13 +65,13 @@ export async function copyViewpoints(userId: string, sourceId: unknown, input: C
     if (assets.length !== fileIds.length) return RELOCATE;
     const ids = new Map(assets.map((a) => [a.id, randomUUID()]));
     const points = picked.map(({ origin: _o, ...p }) => ({ ...p, source: { ...p.source, fileId: ids.get(p.source.fileId)! }, origin: { pointId: p.id, hash: viewpointHash(p) } }));
-    const snapshot = viewpointSnapshot({ format, points, title: src.snapshot.work.title, creator: src.snapshot.work.creator });
+    const snapshot = viewpointSnapshot({ format, points, title: src.snapshot.work.title, creator: src.snapshot.work.creator, ...(aspect ? { aspect } : {}), includeWhole: format === 'photo' ? whole : includeWhole !== false });
     const v = validateSnapshot(snapshot);
     if (!v.ok) return { error: 'These points can’t be used in that format.', code: 'BAD_INPUT' };
-    const card = format === 'card-news';
+    const still = format !== 'video';
     const [n] = await tx.insert(mediaProjects).values({
-      ownerId: userId, title: cleanTitle(input.title) ?? (src.row.title as string), aspect: snapshot.aspect, durationS: card ? STILL_SECONDS : Math.max(1, Math.round(snapshot.durationFrames / snapshot.fps)),
-      template: 'blank', sourceKind: 'photos', workId: (src.row.work_id as string | null) ?? null, snapshot, kind: card ? 'image' : 'video', mode: card ? null : 'quick',
+      ownerId: userId, title: cleanTitle(input.title) ?? (src.row.title as string), aspect: snapshot.aspect, durationS: still ? STILL_SECONDS : Math.max(1, Math.round(snapshot.durationFrames / snapshot.fps)),
+      template: 'blank', sourceKind: 'photos', workId: (src.row.work_id as string | null) ?? null, snapshot, kind: still ? 'image' : 'video', mode: still ? null : 'quick',
       sourceProjectId: sourceId, sourceRevision: src.row.revision as number, sourceRequestId: requestId,
     }).returning({ id: mediaProjects.id });
     await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));

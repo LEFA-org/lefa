@@ -31,5 +31,5 @@ export type Viewpoint = {
 }
 
 export const MAX_VIEWPOINTS = 8 // TBD
-export const VIEWPOINT_TITLE_MAX = 60 // TBD
-export const VIEWPOINT_DESCRIPTION_MAX = 200 // TBD
+export const VIEWPOINT_TITLE_MAX = 30 // TBD
+export const VIEWPOINT_DESCRIPTION_MAX = 120 // TBD

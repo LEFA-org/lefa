@@ -1,7 +1,7 @@
 // 관람 포인트 순수 규칙 (PRD v3.1 R02 · R03 — lib/media-scene/viewpoint-ops)
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_VIEWPOINTS, addViewpoint, cardFileName, cardPages, cropRect, diffViewpoints, invalidViewpointIds, migrateSnapshot, moveViewpoint, removeViewpoint, reimportViewpoints,
+  MAX_VIEWPOINTS, addViewpoint, cardFileName, cardImageRatio, fitNote, focusFromRegion, ratioOf, wholeNote, cardPages, cropRect, diffViewpoints, invalidViewpointIds, migrateSnapshot, moveViewpoint, removeViewpoint, reimportViewpoints,
   stillSnapshot, updateViewpoint, validateSnapshot, viewpointHash, viewpointsOf, viewpointSnapshot, type OpResult, type PhotoViewpoint, type ProjectSnapshot,
 } from '../src/lib/media-scene';
 
@@ -19,7 +19,7 @@ describe('viewing points', () => {
     expect(viewpointsOf(s).map((p) => p.id)).toEqual(['lamp', 'window']);
     s = ok(updateViewpoint(s, 'lamp', { cx: 5, zoom: 9, title: 'x'.repeat(100) }));
     const lamp = viewpointsOf(s)[0] as PhotoViewpoint;
-    expect([lamp.source.cx, lamp.source.zoom, lamp.title.length]).toEqual([1, 3, 60]);
+    expect([lamp.source.cx, lamp.source.zoom, lamp.title.length]).toEqual([1, 3, 30]);
     expect(viewpointsOf(ok(removeViewpoint(s, 'lamp')))).toHaveLength(1);
     expect(addViewpoint(s, { id: 'no', fileId: 'missing', cx: 0, cy: 0 })).toEqual({ ok: false, reason: 'asset-gone' });
     for (let i = viewpointsOf(s).length; i < MAX_VIEWPOINTS; i++) s = ok(addViewpoint(s, { id: `p${i}`, fileId: 'photo', cx: 0.5, cy: 0.5 }));
@@ -101,6 +101,31 @@ describe('viewing points', () => {
     valid(relocated);
     expect(invalidViewpointIds(relocated)).toEqual([]);
     expect(relocated.scenes.find((x) => x.id === 'scene-vp-b')!.assetRefs).toEqual(['second']);
+  });
+
+  it('turns a drawn region into a centre and zoom, and says what a shape cuts off', () => {
+    const photo = { width: 1500, height: 1000 };
+    const f = focusFromRegion(photo, 1, { x: 0.5, y: 0.25, w: 1 / 3, h: 0.5 });
+    expect(f).toEqual({ cx: 0.5 + 1 / 6, cy: 0.5, zoom: 2 });
+    expect(focusFromRegion(photo, 1, { x: 0, y: 0, w: 0.001, h: 0.001 }).zoom).toBe(3);
+    expect(fitNote(photo, 1, 1, f)).toBe('ok');
+    expect(fitNote(photo, 1, ratioOf('9:16'), f)).toBe('sides');
+    expect(fitNote(photo, 1, ratioOf('16:9'), f)).toBe('topbottom');
+    expect(wholeNote(photo, ratioOf('9:16'))).toBe('topbottom');
+    expect(wholeNote(photo, 1.5)).toBe('none');
+    expect([cardImageRatio('4:5'), cardImageRatio('1:1')]).toEqual([1, 4 / 3]);
+  });
+
+  it('leaves out the whole view, and makes one still from one point', () => {
+    const points = viewpointsOf(two()) as PhotoViewpoint[];
+    const cards = viewpointSnapshot({ format: 'card-news', points, title: null, creator: null, aspect: '1:1', includeWhole: false });
+    valid(cards); expect(cards.aspect).toBe('1:1'); expect(cardPages(cards).map((p) => p.key)).toEqual(['window', 'lamp']);
+    const video = viewpointSnapshot({ format: 'video', points, title: null, creator: null, aspect: '16:9', includeWhole: false });
+    valid(video); expect(video.scenes.map((x) => x.id)).toEqual(['scene-vp-window', 'scene-vp-lamp']);
+    const one = viewpointSnapshot({ format: 'photo', points: [points[1]!], title: null, creator: null, includeWhole: false });
+    valid(one); expect(one.scenes[0]!.mediaMotion).toMatchObject({ zoomFrom: 3, zoomTo: 3, focus: { from: { x: 0.7, y: 0.8 } } });
+    const whole = viewpointSnapshot({ format: 'photo', points: [points[0]!], title: null, creator: null, includeWhole: true });
+    valid(whole); expect(whole.scenes[0]!.mediaMotion).toBeNull();
   });
 
   it('keeps the focus inside the crop at 4:5 and 1:1', () => {
