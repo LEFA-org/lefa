@@ -27,16 +27,32 @@ export const FEEDBACK_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,video/
 
 /** 유형: [값, 이름(영어가 번역 키), 상세 내용 안내] */
 export const FEEDBACK_TYPES = [
-  ['bug', 'Bug report', 'What were you doing when the problem happened?'],
-  ['usability', 'Usability', 'Which step felt awkward?'],
+  ['bug', 'Bug', 'What were you doing when the problem happened?'],
+  ['usability', 'Inconvenience', 'Which step felt awkward?'],
   ['feature', 'Feature request', 'Which feature would you like to see?'],
-  ['media', 'Media request', 'What image or video do you want to make?'],
+  ['media', 'A shot I want', 'What image or video do you want to make?'],
   ['quality', 'Output quality', 'What fell short in the result?'],
   ['expression', 'Work presentation', 'What should your work show differently?'],
   ['security', 'Privacy or security concern', 'What looked exposed or unsafe?'],
-  ['other', 'Other feedback', 'Tell us anything.'],
+  ['other', 'Something else', 'Tell us anything.'],
 ] as const;
 export type FeedbackType = (typeof FEEDBACK_TYPES)[number][0];
+/** 작성 창에서 고르는 종류. 나머지(feature · quality)는 이미 받은 것을 읽고 거를 때만 쓴다 */
+export const FEEDBACK_PICKS: readonly FeedbackType[] = ['bug', 'usability', 'media', 'expression', 'security', 'other'];
+
+/** 함께 보내는 진단 정보의 항목. 끈 것은 브라우저가 보내지 않고, 서버도 include에 없는 것은 저장하지 않는다 */
+export const FEEDBACK_INCLUDES = ['page', 'stage', 'browser', 'errors', 'project'] as const;
+export type FeedbackInclude = (typeof FEEDBACK_INCLUDES)[number];
+
+/** 화면 주소에 든 작품 · 프로젝트 id를 가린다 */
+export const maskIds = (path: string) => path.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '[id]');
+
+/** 진단 정보에 보여 주는 화면 이름 (영어가 번역 키) */
+export function screenName(path: string): string {
+  if (/^\/studio\/projects\/[^/]+/.test(path)) return 'Work editor';
+  if (/^\/projects\/[^/]+/.test(path)) return 'Work screen';
+  return categoryLabel(categoryForPath(path));
+}
 
 export const FEEDBACK_CATEGORIES = [
   ['media_lab', 'Media Lab'], ['studio', 'Studio'], ['import', 'Import'], ['viewer', 'Works and 3D viewer'],
@@ -139,6 +155,6 @@ export function cleanLink(raw: string): string | null {
 
 export type FeedbackContext = {
   page?: string; version?: string; stage?: string;
-  diagnostics?: { userAgent: string; browser: string; os: string; viewport?: string; language?: string; errorCode?: string; logs: string[] };
+  diagnostics?: { userAgent?: string; browser?: string; os?: string; viewport?: string; language?: string; errorCode?: string; logs: string[] };
   project?: { projectId?: string; mediaProjectId?: string; title?: string; settings?: Record<string, string | number | null> };
 };

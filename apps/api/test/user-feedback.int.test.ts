@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { categoryForPath, cleanLink, cleanStage, FEEDBACK_LIMITS as L, receiptNo, receiptPrefix, redactLog, safePage, stageOf, titleFrom } from '../src/lib/user-feedback-config';
+import { categoryForPath, cleanLink, cleanStage, FEEDBACK_LIMITS as L, FEEDBACK_PICKS, FEEDBACK_TYPES, maskIds, receiptNo, receiptPrefix, redactLog, safePage, screenName, stageOf, titleFrom } from '../src/lib/user-feedback-config';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -19,6 +19,12 @@ describe('feedback rules', () => {
     for (const secret of ['abc123', 'a@b.com', 'eyJzdWIi', 'hunter2', 'AbCdEf123']) expect(line).not.toContain(secret);
     expect(safePage('/reset/SECRET?x=1')).toBe('/reset/[removed]');
     expect(safePage('/studio?q=private')).toBe('/studio');
+  });
+  it('names the screen and hides ids before showing what is sent', () => {
+    const id = '0a1b2c3d-0000-0000-0000-000000000000';
+    expect(maskIds(`/studio/projects/${id}/story`)).toBe('/studio/projects/[id]/story');
+    expect([`/studio/projects/${id}/story`, `/projects/${id}`, '/explore'].map(screenName)).toEqual(['Work editor', 'Work screen', 'Explore and profiles']);
+    expect(FEEDBACK_PICKS.map((k) => FEEDBACK_TYPES.find(([v]) => v === k)?.[1])).toEqual(['Bug', 'Inconvenience', 'A shot I want', 'Work presentation', 'Privacy or security concern', 'Something else']);
   });
   it('takes only http(s) reference links', () => {
     expect(cleanLink('https://instagram.com/p/abc')).toBe('https://instagram.com/p/abc');
@@ -62,7 +68,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
     f.set('__args', wire.encode(id ? [id, { __form: 1 }] : [{ __form: 0 }]));
     return wire.decode<{ data?: any }>(await (await web(`/api/rpc/user-feedback/${fn}`, as, { method: 'POST', body: f, headers: { 'x-lefa-rpc': '1' } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
-  const base = (extra: Record<string, string | null> = {}): [string, string][] => Object.entries({ type: 'bug', category: 'media_lab', title: 'Export stops', description: 'The export stops at 80 percent.', page: '/studio/media', version: 'abc1234', ...extra }).filter((e): e is [string, string] => e[1] !== null);
+  const base = (extra: Record<string, string | null> = {}): [string, string][] => Object.entries({ type: 'bug', category: 'media_lab', title: 'Export stops', description: 'The export stops at 80 percent.', page: '/studio/media', version: 'abc1234', ...extra }).filter((e): e is [string, string] => e[1] !== null).concat([['include', 'page'], ['include', 'stage']]);
   const shot = () => new File([PNG], 'first frame.png', { type: 'image/png' });
   const notes = (u: Who) => db.select().from(t.notifications).where(o.and(o.eq(t.notifications.userId, u.id), o.eq(t.notifications.kind, 'feedback')));
 
@@ -97,7 +103,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
   });
 
   it('needs only a short text: the title, type and feature are filled in, and a receipt number comes back', async () => {
-    const sent = await form('sendUserFeedback', [['description', 'Too dark\nthe whole page'], ['page', '/studio/projects'], ['stage', 'tab=parts&evil=<b>']], who.ana);
+    const sent = await form('sendUserFeedback', [['description', 'Too dark\nthe whole page'], ['include', 'page'], ['include', 'stage'], ['page', '/studio/projects'], ['stage', 'tab=parts&evil=<b>']], who.ana);
     expect(sent).toMatchObject({ ok: true, receipt: receiptNo(sent.id) });
     const [f] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, sent.id));
     expect(f).toMatchObject({ type: 'other', category: 'studio', title: 'Too dark', expected: '', actual: '', steps: '' });
@@ -121,7 +127,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
     const work = '0a1b2c3d-0000-0000-0000-000000000000';
     expect(await anon([['description', 'with a file'], ['file', shot()]])).toMatchObject({ field: 'files', error: 'Log in to attach files.' });
     const clientKey = crypto.randomUUID();
-    const fields: [string, string][] = [['description', `Anonymous ${stamp}`], ['page', `/projects/${work}`], ['shareProject', 'true'], ['clientKey', clientKey]];
+    const fields: [string, string][] = [['description', `Anonymous ${stamp}`], ['page', `/projects/${work}`], ['include', 'page'], ['include', 'project'], ['projectPage', `/projects/${work}`], ['clientKey', clientKey]];
     const [first, again] = [await anon(fields), await anon(fields)];
     expect(again).toEqual(first);
     const [f] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, first.id));
@@ -185,15 +191,30 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
     expect(a!.context).toEqual({ page: '/studio/projects/[id]', version: 'abc1234' });
     const clientKey = crypto.randomUUID();
     const diagnostics = JSON.stringify({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/140.0.0.0', errorCode: 'rpc:x', logs: ['boom token=sekret123'] });
-    const fields = base({ page, clientKey, diagnostics, shareProject: 'true' });
+    const fields: [string, string][] = [...base({ page, clientKey, diagnostics, projectPage: page }), ['include', 'browser'], ['include', 'errors'], ['include', 'project']];
     const [first, second] = [await form('sendUserFeedback', fields, who.ana), await form('sendUserFeedback', fields, who.ana)];
     expect(second.id).toBe(first.id);
     const [b] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, first.id));
     expect(b!.context).toMatchObject({ diagnostics: { browser: 'Chrome 140', os: 'macOS', logs: ['boom token=[removed]'] }, project: { projectId: work!.id, title: `Castle ${stamp}` } });
     // 남의 작품이면 제목은 담지 않는다
-    const other = await form('sendUserFeedback', base({ page, shareProject: 'true' }), who.ben);
+    const other = await form('sendUserFeedback', [...base({ page, projectPage: page }), ['include', 'project']], who.ben);
     const [c] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, other.id));
     expect((c!.context as { project: object }).project).toEqual({ projectId: work!.id });
+  });
+
+  it('does not take what was turned off, even when it is sent anyway', async () => {
+    const page = '/studio/projects/0a1b2c3d-0000-0000-0000-000000000000';
+    const diagnostics = JSON.stringify({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/140.0.0.0', viewport: '1440x900', language: 'ko-KR', errorCode: 'rpc:x', logs: ['boom'] });
+    const everything: [string, string][] = [['description', 'nothing extra'], ['page', page], ['projectPage', page], ['stage', 'tab=parts'], ['diagnostics', diagnostics]];
+    const contextOf = async (include: string[]) => {
+      const sent = await form('sendUserFeedback', [...everything, ...include.map((k): [string, string] => ['include', k])], who.ana);
+      const [f] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, sent.id));
+      return { category: f!.category, context: f!.context };
+    };
+    expect(await contextOf([])).toEqual({ category: 'other', context: {} });
+    expect(await contextOf(['browser'])).toEqual({ category: 'other', context: { diagnostics: { userAgent: expect.any(String), browser: 'Chrome 140', os: 'macOS', viewport: '1440x900', language: 'ko-KR', logs: [] } } });
+    expect(await contextOf(['errors'])).toEqual({ category: 'other', context: { diagnostics: { errorCode: 'rpc:x', logs: ['boom'] } } });
+    expect(await contextOf(['page', 'stage'])).toEqual({ category: 'studio', context: { page: '/studio/projects/[id]', stage: 'tab=parts' } });
   });
 
   it('keeps each person’s feedback and files private; staff triage it and the sender is told', async () => {

@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 export const restFeedback: Catalog = {
   'Work presentation': '작품 표현',
   'What should your work show differently?': '작품에서 무엇이 다르게 보였으면 하나요?',
-  'Privacy or security concern': '공개 · 보안 우려',
+  'Privacy or security concern': '공개·보안 우려',
   'What looked exposed or unsafe?': '무엇이 드러나 있거나 위험해 보였나요?',
   'Log in to attach files.': '로그인해야 파일을 첨부할 수 있어요.',
   'Receipt number: {n}': '접수 번호: {n}',
