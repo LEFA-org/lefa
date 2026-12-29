@@ -72,6 +72,12 @@ export async function saveWork(p) {
   await p.locator('[data-testid=work-save][data-state=saved]').waitFor({ timeout: 25000 });
 }
 
+/** 게시 중 작품에 아직 방문자에게 안 간 고침이 있다는 편집기의 표시. 작업실: 제목 옆 "Editing", 꺼져 있으면 "Changes not published yet" 배너 */
+export async function waitUnpublished(p) {
+  if (creatorOff()) await p.getByText('Changes not published yet').waitFor();
+  else await p.locator('.lf-wk__title').getByText('Editing', { exact: true }).waitFor({ timeout: 10000 });
+}
+
 /** 작업실: 편집기의 Publish 탭 → 게시 확인 화면(S04). 작품 id를 돌려준다 */
 export async function openPublishCheck(p) {
   const id = new URL(p.url()).pathname.match(/\/studio\/projects\/([0-9a-f-]{36})/)[1];
@@ -118,10 +124,13 @@ export async function publishProject(p) {
  */
 export async function replacePublished(p) {
   if (!creatorOff()) {
-    const id = await openPublishCheck(p);
+    const from = p.url();
+    await openPublishCheck(p);
     await p.getByRole('button', { name: 'Replace with the changes' }).click();
     await p.getByText('Visitors now see this version.').waitFor({ timeout: 15000 });
-    await backToEditor(p, id);
+    // 부르기 전에 보던 편집기 화면으로 (꺼진 화면의 배너도 그 자리에서 누른다)
+    await p.goto(from, { waitUntil: 'networkidle' });
+    await p.locator('[data-testid=work-save]').waitFor({ state: 'attached', timeout: 15000 });
     return;
   }
   const banner = p.getByRole('region', { name: 'Unpublished changes' });

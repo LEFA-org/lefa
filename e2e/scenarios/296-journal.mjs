@@ -84,8 +84,15 @@ export default {
       // 전시 구성 게시 → 방문자에게는 발췌만
       await owner.goto(`${base}/studio/projects/${workId}/story`);
       await owner.getByRole('button', { name: 'Check before publishing' }).click();
-      await owner.getByRole('button', { name: 'Publish story' }).click();
-      await owner.getByTestId('story-status').getByText('Published', { exact: false }).waitFor({ timeout: 15000 });
+      // 게시는 작품의 게시 확인 화면(S04)에서 — 이미 공개한 작품이라 "Replace with the changes"
+      await owner.waitForURL((u) => u.pathname === `/studio/projects/${workId}/publish`);
+      const rights = owner.getByRole('checkbox', { name: 'I have the right to share these photos and this model' });
+      await owner.locator('.lf-pub__bar').waitFor({ timeout: 15000 });
+      if (await rights.count() && !(await rights.isChecked()) && !(await rights.isDisabled())) await owner.getByText('I have the right to share these photos and this model').click();
+      await owner.getByRole('button', { name: 'Replace with the changes' }).click();
+      await owner.getByText('Visitors now see this version.').waitFor({ timeout: 15000 });
+      await owner.goto(`${base}/studio/projects/${workId}/story`);
+      await owner.getByTestId('story-status').getByText('Published', { exact: true }).waitFor({ timeout: 15000 });
       await anon.goto(`${base}/projects/${workId}`);
       await anon.locator('.lf-story').getByText('A small gear slipped').waitFor();
       const html = await anon.content();

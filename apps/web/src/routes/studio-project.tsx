@@ -170,6 +170,7 @@ function EditProject() {
   const setFeedFilter = (f: FeedFilter) => { const q = new URLSearchParams(sp); if (f === 'all') q.delete('filter'); else q.set('filter', f); router.replace(`${path}?${q}`, { scroll: false }); };
   const goSection = (to: ShowcaseSection) => { if (to !== section) router.replace(`${path}?${withSection(sp, to)}`, { scroll: false }); };
   const viewTab: ViewKey = tab === 'showcase' ? section : tab;
+  const arrowing = useRef(false); // 화살표로 탭을 지나가는 중인가
   const pickView = (k: string) => { if (k === 'story') router.push(`/studio/projects/${p.id}/story`); else if (k === 'photos' || k === 'model') { if (viewTab !== k) { const q = withSection(sp, k); q.delete('filter'); router.push(`${path}?${q}`, { scroll: false }); } } else goTab(k); };
   const modeUrl = (mode: 'photo' | 'shots' | null, o: { shot?: string | null; from?: boolean } = {}) => {
     const q = new URLSearchParams(sp); q.set('tab', 'showcase'); q.delete('shot'); q.delete('from');
@@ -507,12 +508,14 @@ function EditProject() {
         onMine={() => { setCompare(false); auto.keepMine(); }} onTheirs={() => { setCompare(false); auto.takeTheirs(); reopen(); }} />}
 
       <Tabs value={viewTab} defaultValue="overview" onValueChange={pickView} className="lf-se__tabs">
-        <TabList aria-label={t('Work sections')}>
+        {/* 스토리는 다른 화면으로 가는 탭: 화살표로 지나갈 때는 초점만 옮기고 Enter · 누르기로만 연다 */}
+        <TabList aria-label={t('Work sections')} onKeyDownCapture={(e) => { arrowing.current = /^(Arrow|Home|End)/.test(e.key); }} onPointerDownCapture={() => { arrowing.current = false; }}>
           {(work ? WORK_TABS : VIEW_TABS.filter(([k]) => k !== 'journal' || storyOn)).map(([k, l]) => {
             // 사진 · 3D 모델은 같은 패널을 쓴다. 3D 표시 설정 · 변환 실패의 점은 3D 모델 탭에 붙는다
             const dot = k === 'photos' || k === 'story' ? undefined : attention[k === 'model' ? 'showcase' : k];
             return (
-              <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k === 'photos' || k === 'model' ? 'showcase' : k}`}>
+              <Tab key={k} value={k} id={`se-tab-${k}`} aria-controls={`se-panel-${k === 'photos' || k === 'model' ? 'showcase' : k}`}
+                {...(k === 'story' ? { onClick: () => { if (!arrowing.current) pickView(k); } } : {})}>
                 {work ? t.ctx(l, 'work tab') : t(l)}{dot && <span className="lf-se__tabdot" data-tone={dot}><span className="lf-visually-hidden"> · {t(dot === 'todo' ? 'Needs attention' : 'Unsaved changes')}</span></span>}
               </Tab>
             );

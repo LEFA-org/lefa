@@ -93,7 +93,7 @@ export default {
       // ── 탭 줄에 새 탭, 누르면 ?tab=feed · 다른 탭 뒤 · 부품 앞
       const tabs = p.getByRole('tablist', { name: 'Work sections' });
       const names = (await tabs.getByRole('tab').allInnerTexts()).map((s) => s.replace(/\s*·.*/, '').trim());
-      const journal = process.env.E2E_CREATOR_SPACE === '0' ? '' : 'Build journal | '; // 창작자 공간이 켜지면 제작 일지 탭
+      const journal = process.env.E2E_CREATOR_SPACE === '0' ? '' : 'Story | Build journal | '; // 창작자 공간이 켜지면 스토리 · 제작 일지 탭
       expect(names.join(' | ') === `Overview | Photos | 3D model | ${journal}Log & posts | Parts | Links | Publish`, `the tab order is ${names.join(' | ')}`);
       await tabs.getByRole('tab', { name: /^Log & posts/ }).click();
       await p.waitForURL((u) => u.searchParams.get('tab') === 'feed');

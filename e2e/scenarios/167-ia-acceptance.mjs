@@ -21,6 +21,7 @@ function png([r, g, bl], w = 320, h = 240) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: h }, () => row)))), chunk('IEND', Buffer.alloc(0))]);
 }
+import { waitUnpublished } from '../lib.mjs';
 
 export default {
   name: 'Studio IA v2 S8 acceptance: flag combinations, old bookmarks, failed render, used-up limit and lost access leave no dead-end links or foreign titles, and reloading an entry address makes and spends nothing',
@@ -125,7 +126,7 @@ export default {
       expect(await p.getByTestId('work-media-jobs').count() === 0, `${mode}: the edit jobs card shows`);
     }
     await p.getByRole('button', { name: 'Set as cover' }).click();
-    await p.getByText('Changes not published yet').waitFor();
+    await waitUnpublished(p);
     expect(sqlRun(`select cover_media_id || ' ' || published_cover_media_id from projects where id = '${work}'`) === `${photos[1]} ${photos[0]}`, `${mode}: the cover change reached the public side or didn’t save`);
     await open(p, `/studio/projects/${work}?tab=publish`);
     if (!v2) expect(await p.getByRole('button', { name: 'Make a promo' }).count() === 0, `${mode}: Make a promo shows`);

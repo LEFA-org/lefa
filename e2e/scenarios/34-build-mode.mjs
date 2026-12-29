@@ -1,7 +1,7 @@
 // 10-02 ~ 10-05 · 조립 진행은 계정에 저장돼 다른 기기에서도 이어지고, 버전마다 따로이며, 조립 모드는 휴대폰에서도 쓸 수 있다.
 // 단계 부품 목록은 모델의 단계 데이터와 같고, 단계 이미지가 있는 단계만 이미지가 보이고 나머지는 3D 단계가 그대로다
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { editorTab, publishProject, saveWork, replacePublished } from '../lib.mjs';
+import { editorTab, publishDraft, publishProject, saveWork, replacePublished } from '../lib.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +83,15 @@ export default {
     await p.getByRole('button', { name: 'Upload' }).click();
     for (let n = 0; n < 40; n++) { await p.goto(editor); if (await p.locator('select[aria-label=Version] option', { hasText: /^v2/ }).count()) break; await p.waitForTimeout(2000); }
     expect(await p.locator('select[aria-label=Version] option', { hasText: /^v2/ }).count(), 'v2 became ready');
+    // 작업실: 게시 중 작품의 새 버전은 "Set as current" 뒤 게시해야 방문자에게 간다
+    if (process.env.E2E_CREATOR_SPACE !== '0') {
+      await p.goto(`${editor}/versions`, { waitUntil: 'networkidle' });
+      const setCurrent = p.getByRole('button', { name: 'Set as current' });
+      if (await setCurrent.count()) { await setCurrent.first().click(); await p.waitForLoadState('networkidle'); }
+      await publishDraft(p, id);
+      await p.reload({ waitUntil: 'networkidle' });
+      await p.getByText('v2 is shown on the work page').waitFor({ timeout: 10000 });
+    }
 
     // 로그인하지 않은 사람: 이 기기에 버전별로 저장 → 로그인하면 계정으로 옮길지 묻는다
     const anon = await b.newContext({ viewport: { width: 1280, height: 800 } }); const a = ready(await anon.newPage());

@@ -113,7 +113,7 @@ export default {
     await panel.getByTestId('dr-background').click();
     await panel.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio dark' }).click();
     if (process.env.E2E_CREATOR_SPACE === '0') await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
-    expect((await panel.getByTestId('dr-background').innerText()).includes('Studio dark'), 'the row does not show the new value');
+    await panel.getByTestId('dr-background').getByText('Studio dark').waitFor({ timeout: 5000 }); // 고른 값이 접힌 줄에도 바로 보인다
     await saveWork(p);
     await p.reload(); await panel.getByTestId('dr-background').waitFor({ timeout: 15000 });
     expect((await panel.getByTestId('dr-background').innerText()).includes('Studio dark'), 'the saved background is not shown after reload');

@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets } from '../lib.mjs';
+import { findSmallTargets, waitUnpublished } from '../lib.mjs';
 import { openExport, startExport } from '../export-panel.mjs';
 
 const RUN = Date.now().toString(36);
@@ -77,7 +77,7 @@ export default {
       expect(await p.getByRole('button', { name: 'Edit in Media Lab' }).count() === 0, 'Edit in Media Lab shows with v2 off');
       expect(await p.getByTestId('work-media-jobs').count() === 0, 'the edit jobs card shows with v2 off');
       await p.getByRole('button', { name: 'Set as cover' }).click();
-      await p.getByText('Changes not published yet').waitFor();
+      await waitUnpublished(p);
       await p.goto(`${base}/studio/projects/${work}?tab=publish`, { waitUntil: 'networkidle' });
       expect(await p.getByRole('button', { name: 'Make a promo' }).count() === 0, 'Make a promo shows with v2 off');
       expect(!a11y.length, `axe: ${a11y.join('; ')}`);
@@ -197,7 +197,7 @@ export default {
     await p.waitForFunction((id) => document.querySelector('.lf-sc__row[data-selected]')?.getAttribute('data-id') === id, result, { timeout: 10000 });
     const jobs = p.getByTestId('work-media-jobs'); await jobs.waitFor();
     expect(await jobs.locator('.lf-wjobs__row[data-current]').count() === 1, 'the job we came back from isn’t marked');
-    await p.getByText('Changes not published yet').waitFor();
+    await waitUnpublished(p);
     await axe(p, 'dark · showcase with edit jobs');
 
     // 8. 그 작업이 담은 사진(사진 2)으로 다시 Edit in Media Lab → 이어서/새로 대화상자 → Continue editing → ← 작품이 고른 사진을 되살린다
