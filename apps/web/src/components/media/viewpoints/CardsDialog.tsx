@@ -21,7 +21,7 @@ function Card({ page, url, ratio, n, onReady }: { page: CardPage; url: string | 
   }, [url, ratio, n, page.title, page.description, page.point?.source.cx, page.point?.source.cy, page.point?.source.zoom]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <li className="lf-vp-card" data-testid={`card-page-${n}`}>
-      <canvas ref={ref} role="img" aria-label={t('Page {n}', { n })} />
+      <canvas ref={ref} role="img" aria-label={page.point?.alt || t('Page {n}', { n })} />
       <span className="lf-caption">{t('Page {n}', { n })}</span>
       {overflow && <span className="lf-caption lf-vp-warn" role="status">{t('The text doesn’t fit on this page. Make the title or description shorter.')}</span>}
       {failed && <span className="lf-caption lf-vp-warn" role="status">{t('This photo couldn’t be loaded.')}</span>}

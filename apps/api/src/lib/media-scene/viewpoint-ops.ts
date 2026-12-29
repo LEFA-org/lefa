@@ -7,7 +7,7 @@ import { SLOT_STYLE } from './title-slot';
 import { DEFAULT_FPS, secondsToFrames, sortedScenes, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
 import type { OpResult } from './ops';
 import { VIEWPOINT_ZOOM } from './viewpoint-check';
-import { MAX_VIEWPOINTS, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX, type PhotoViewpointSource, type Viewpoint } from './viewpoints';
+import { MAX_VIEWPOINTS, VIEWPOINT_ALT_MAX, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX, type PhotoViewpointSource, type Viewpoint } from './viewpoints';
 
 /** 영상의 장면 길이 (초). TBD */
 export const VIEWPOINT_VIDEO = { wholeS: 2, moveS: 0.8, holdS: 2 } as const;
@@ -61,14 +61,14 @@ export function addViewpoint(s: ProjectSnapshot, p: NewViewpoint): OpResult {
   return done(withPointPhoto(s, p.id, p.fileId), [...list, { id: p.id, title: (p.title ?? '').slice(0, VIEWPOINT_TITLE_MAX), description: (p.description ?? '').slice(0, VIEWPOINT_DESCRIPTION_MAX), source: cleanSource({ kind: 'photo', fileId: p.fileId, cx: p.cx, cy: p.cy, zoom: p.zoom ?? VIEWPOINT_ZOOM.initial }) }]);
 }
 
-export type ViewpointPatch = { title?: string; description?: string; fileId?: string; cx?: number; cy?: number; zoom?: number };
+export type ViewpointPatch = { title?: string; description?: string; alt?: string; fileId?: string; cx?: number; cy?: number; zoom?: number };
 /** 문구 고치기 · 사진 위 다시 지정 · 확대 */
 export function updateViewpoint(s: ProjectSnapshot, id: string, patch: ViewpointPatch): OpResult {
   const p = viewpointsOf(s).find((x) => x.id === id);
   if (!p || !isPhotoViewpoint(p)) return { ok: false, reason: 'not-found' };
   if (patch.fileId !== undefined && !s.assets.some((a) => a.id === patch.fileId && a.kind === 'image')) return { ok: false, reason: 'asset-gone' };
-  const { title, description, ...at } = patch;
-  const next: Viewpoint = { ...p, ...(title !== undefined ? { title: title.slice(0, VIEWPOINT_TITLE_MAX) } : {}), ...(description !== undefined ? { description: description.slice(0, VIEWPOINT_DESCRIPTION_MAX) } : {}), source: cleanSource({ ...p.source, ...at }) };
+  const { title, description, alt, ...at } = patch;
+  const next: Viewpoint = { ...p, ...(title !== undefined ? { title: title.slice(0, VIEWPOINT_TITLE_MAX) } : {}), ...(description !== undefined ? { description: description.slice(0, VIEWPOINT_DESCRIPTION_MAX) } : {}), ...(alt !== undefined ? { alt: alt.slice(0, VIEWPOINT_ALT_MAX) } : {}), source: cleanSource({ ...p.source, ...at }) };
   const at2 = patch.fileId !== undefined ? withPointPhoto(s, id, patch.fileId) : s;
   return done(at2, viewpointsOf(s).map((x) => (x.id === id ? next : x)), title !== undefined || description !== undefined ? [id] : []);
 }
@@ -167,7 +167,7 @@ export function viewpointSnapshot(o: ConvertSeed): ProjectSnapshot {
 /** 원본 포인트의 지문 (문구 · 위치 · 사진) */
 export function viewpointHash(p: Viewpoint): string {
   const s = p.source;
-  const json = JSON.stringify([p.title, p.description, s.kind === 'photo' ? [s.fileId, s.cx, s.cy, s.zoom] : [s.modelRevisionId, s.partIds, s.yawDeg, s.pitchDeg, s.distance]]);
+  const json = JSON.stringify([p.title, p.description, s.kind === 'photo' ? [s.fileId, s.cx, s.cy, s.zoom] : [s.modelRevisionId, s.partIds, s.yawDeg, s.pitchDeg, s.distance], ...(p.alt ? [p.alt] : [])]); // 대체 설명이 없으면 예전 지문 그대로
   let h = 0x811c9dc5; for (let i = 0; i < json.length; i++) h = Math.imul(h ^ json.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');
 }
@@ -186,7 +186,7 @@ export function reimportViewpoints(s: ProjectSnapshot, source: Viewpoint[], ids:
   for (const p of source) {
     if (!ids.includes(p.id) || !isPhotoViewpoint(p)) continue;
     const i = list.findIndex((x) => x.origin?.pointId === p.id);
-    const next: Viewpoint = { id: i >= 0 ? list[i]!.id : p.id, title: p.title, description: p.description, source: { ...p.source, fileId: fileOf(p.source.fileId) }, origin: { pointId: p.id, hash: viewpointHash(p) } };
+    const next: Viewpoint = { id: i >= 0 ? list[i]!.id : p.id, title: p.title, description: p.description, ...(p.alt ? { alt: p.alt } : {}), source: { ...p.source, fileId: fileOf(p.source.fileId) }, origin: { pointId: p.id, hash: viewpointHash(p) } };
     if (i >= 0) list = list.map((x, k) => (k === i ? next : x)); else list.push(next);
     reset.push(next.id);
   }

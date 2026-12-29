@@ -1604,7 +1604,7 @@ export type WebTourContent = {
   hash: string;
   /** source = 원본 media id (게시본과 비교할 때만 — 응답에 넣지 않는다), media = 공개용 사본 */
   images: { source: string; media: string }[];
-  points: { id: string; title: string; description: string; image: number; focus: { cx: number; cy: number; zoom: number } | null }[];
+  points: { id: string; title: string; description: string; alt?: string; image: number; focus: { cx: number; cy: number; zoom: number } | null }[];
 };
 export const webTours = pgTable('web_tours', {
   id: id(),

@@ -4,6 +4,7 @@
 // 지우기는 목록에서만 뺀다 (settings.removed) — 이번 달 사용량은 그대로 (지워서 한도를 돌려받지 않는다). 파일은 기본으로 서버에 없고, 계정에 보관한 사본(lib/media-outputs)은 함께 지운다
 // 얼린 스냅샷 (API-08 · D-06): 시작할 때 그릴 스냅샷(검증 · 크기 한도)을 작업 줄의 snapshot 열에 그대로 둔다 — 그리는 탭은 결과로 받은 그 스냅샷을 그리고,
 // Try again은 지금 프로젝트가 아니라 그 스냅샷으로 다시 그린다. 얼린 것이 없는 예전 작업은 지금 프로젝트로 (예전과 같다)
+// 예외 하나 (PRD R14): 쓸 수 없게 된 파일의 자리에는 지금 프로젝트의 같은 자리에 있는 파일을 넣는다 (media-scene/swap-failed)
 import { createHash } from 'node:crypto';
 import { loadProjectSnapshot, tooLarge } from './media-project-save';
 import { sql } from 'drizzle-orm';
@@ -15,7 +16,7 @@ import type { MediaUsage } from './media-limits';
 import { dropJobOutputs } from './media-outputs';
 import { formatFits, isAspect, isFormat, isKind, type MediaAspect, type MediaFormat, type MediaKind } from './media-config';
 import type { ProjectDetail } from './media-projects';
-import { STILL_FRAME, checkStill, validateSnapshot, type ProjectSnapshot } from './media-scene';
+import { STILL_FRAME, checkStill, failedAssetOf, swapFailedFiles, usedFileIds, validateSnapshot, type ProjectSnapshot } from './media-scene';
 import { outroFrames, outroLogoOf, outroOptsOf, withOutro } from './media-scene/outro';
 import { closingLineState } from './media-scene/closing-line';
 import { carouselSize, carouselSlides, isCarouselAspect, type CarouselAspect } from './media-scene/photo-p3';
@@ -74,7 +75,9 @@ export type ExportStartInput = { mediaProjectId: string; kind: MediaKind; format
 export type ExportStartResult =
   | { ok: true; jobId: string; token: string; revisionId: string | null; usage: MediaUsage; settings: ExportJobSettings;
       /** 이 작업에 얼린 스냅샷 — 그리는 탭은 이것을 그린다 (편집기 · 화면이 들고 있던 것이 아니라) */
-      snapshot: ProjectSnapshot }
+      snapshot: ProjectSnapshot;
+      /** Try again만: 그 스냅샷이 쓸 파일 (바꿔 넣은 새 파일 · 고정한 모델 버전 — 화면이 들고 있던 목록은 예전 것일 수 있다) */
+      assets?: ExportAsset[] }
   | { error: string; code: 'not_found' | 'no_model' | 'bad_input' | 'busy' | 'limit'; active?: ActiveJob; same?: boolean; usage?: MediaUsage };
 
 const BAD: ExportStartResult = { error: 'Some of those settings can’t be used. Check them and try again.', code: 'bad_input' };
@@ -141,7 +144,7 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const line = closingLineState(s);
   if (line.over) return { error: 'The closing line is too long. Shorten it and try again.', code: 'bad_input' };
   // 스냅샷이 쓰는 파일이 모두 준비됐는지 (화면의 확인 목록과 같은 규칙 — 서버도 다시 본다)
-  const used = new Set([...s.scenes.flatMap((sc) => [...sc.assetRefs, ...(sc.environment.backgroundImage ? [sc.environment.backgroundImage.assetId] : [])]), ...s.tracks.flatMap((t) => t.clips.map((c) => c.assetId).filter((a): a is string => !!a))]);
+  const used = usedFileIds(s);
   // 준비되지 않은 모델은 스냅샷에 없어도 기다린다 (확인 목록 checkInput과 같은 규칙)
   for (const a of src.assets) if (a.kind === 'model' && a.status !== 'ready') used.add(a.id);
   const byId = new Map(src.assets.map((a) => [a.id, a]));
@@ -173,17 +176,35 @@ export async function frozenSnapshot(userId: string, jobId: unknown): Promise<Pr
   return v.ok ? v.snapshot : null;
 }
 
-/** "Try again" (MLS06c): 같은 설정으로 새 자리 — 얼린 스냅샷이 있으면 그것으로 (프로젝트가 그 뒤에 바뀌었어도), 없으면 지금 프로젝트로. quality를 주면 그 화질로 ("Try again at 720p") */
+/**
+ * 얼린 판에서 쓸 수 없게 된 파일(지워짐 · 읽기 실패 · 그리다 못 불러온 것)만 지금 프로젝트의 같은 자리 파일로. 모델은 얼릴 때의 버전이 못 쓰게 됐고 지금 버전은 쓸 수 있으면 지금 버전으로.
+ * 바꿀 것이 없으면 얼린 그대로
+ */
+async function repairFrozen(userId: string, held: Frozen, src: ExportSource, failed: string | null): Promise<Frozen> {
+  const fz = validateSnapshot(held.snapshot);
+  if (!fz.ok) return held;
+  const pinned = await pinModel(userId, src.assets, held.modelRevisionId, true);
+  const byId = new Map(pinned.map((a) => [a.id, a]));
+  const broken = new Set([...usedFileIds(fz.snapshot)].filter((id) => { const a = byId.get(id); return !a || a.status !== 'ready' || (id === failed && a.kind !== 'model'); }));
+  const model = pinned.find((a) => a.kind === 'model');
+  const newModel = !!model && model.status !== 'ready' && src.assets.find((a) => a.id === model.id)?.status === 'ready';
+  const usable = new Map(src.assets.filter((a) => a.status === 'ready').map((a) => [a.id, a.kind]));
+  return { ...held, snapshot: swapFailedFiles(fz.snapshot, src.snapshot, broken, usable), ...(newModel ? { modelRevisionId: null } : {}) };
+}
+
+/** "Try again" (MLS06c): 같은 설정으로 새 자리 — 얼린 스냅샷이 있으면 그것으로 (프로젝트가 그 뒤에 바뀌었어도 · 못 쓰게 된 파일만 새 파일로), 없으면 지금 프로젝트로. quality를 주면 그 화질로 ("Try again at 720p") */
 export async function retryProjectExport(userId: string, jobId: unknown, o: { quality?: unknown } = {}): Promise<ExportStartResult> {
   if (!isUuid(jobId)) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
-  const [j] = await db.execute(sql`select kind, aspect, format, settings, status, media_project_id, snapshot, revision_id from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
-    { kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: string; media_project_id: string | null; snapshot: unknown; revision_id: string | null }[];
+  const [j] = await db.execute(sql`select kind, aspect, format, settings, status, media_project_id, snapshot, revision_id, error from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
+    { kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: string; media_project_id: string | null; snapshot: unknown; revision_id: string | null; error: string | null }[];
   const v2 = exportSettingsOf(j?.settings);
   if (!j || !v2 || !j.media_project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
   const quality = (EXPORT_QUALITIES as readonly unknown[]).includes(o.quality) ? o.quality as ExportQuality : v2.quality;
-  return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}), ...(v2.outro && j.kind === 'video' ? { outro: { lefa: v2.outro.lefa, logo: v2.outro.logo } } : {}) },
-    j.snapshot ? { snapshot: j.snapshot, projectRevision: v2.projectRevision, modelRevisionId: j.revision_id } : null);
+  const src = await exportSource(userId, j.media_project_id);
+  const frozen = j.snapshot && src ? await repairFrozen(userId, { snapshot: j.snapshot, projectRevision: v2.projectRevision, modelRevisionId: j.revision_id }, src, failedAssetOf(j.error)) : null;
+  const r = await startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}), ...(v2.outro && j.kind === 'video' ? { outro: { lefa: v2.outro.lefa, logo: v2.outro.logo } } : {}) }, frozen);
+  return 'ok' in r && src ? { ...r, assets: await pinModel(userId, src.assets, r.revisionId, true) } : r;
 }
 
 /** 목록에서 지운다 (MLS05 Delete). 만드는 중인 것은 먼저 멈춰야 한다. 이번 달 사용량은 그대로 */

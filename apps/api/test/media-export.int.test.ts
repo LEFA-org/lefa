@@ -189,6 +189,41 @@ describe.skipIf(!url)('media lab v2 export', () => {
     } finally { await db.update(t.mediaProjectAssets).set({ mediaId: a!.mediaId }).where(asset); }
   });
 
+  // PRD R14: 실패한 자료만 바꿔 다시 — 얼린 판은 그대로, 그 자리에만 새 파일
+  it('try again uses the new file only where one failed, and keeps the rest of the request', async () => {
+    const png = async (name: string) => (await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: `media/${who.a.id}/${name}-${stamp}.png`, mime: 'image/png', bytes: 70, width: 1, height: 1 }).returning())[0]!;
+    const [p] = await db.insert(t.mediaProjects).values({ ownerId: who.a.id, title: 'Replace me', aspect: '4:5', durationS: 3, template: 'blank', sourceKind: 'photos', kind: 'image', mode: 'quick' }).returning();
+    const add = async (name: string) => (await db.insert(t.mediaProjectAssets).values({ projectId: p!.id, kind: 'image', name: `${name}.png`, mediaId: (await png(name)).id, bytes: 70, status: 'ready', meta: { uploaded: true } }).returning())[0]!;
+    const old = await add('old');
+    const now = await src(p!.id);
+    const asked = structuredClone(now.snapshot); asked.scenes[0]!.name = 'as asked'; Object.assign(asked.scenes[0]!, { kind: 'media', assetRefs: [old.id] });
+    asked.assets = [{ id: old.id, kind: 'image' }];
+    const r = await start(who.a, { mediaProjectId: p!.id, kind: 'image', format: 'jpg', aspect: '1:1', requested: { snapshot: asked, projectRevision: now.revision, modelRevisionId: null } });
+    expect(r).toMatchObject({ ok: true });
+    // 그리다가 그 파일을 못 불러왔다 (줄은 아직 ready) → 편집기에서 사진을 바꿨다
+    await jobs.failJob(who.a.id, r.token, `EXPIRED_ASSET: a file in this project is no longer available. [asset:${old.id}]`);
+    // 바꾸기 전의 Try again은 같은 파일 그대로
+    const same = (await rpc('media-export', 'retryExport', [r.jobId], who.a)).data;
+    expect(same.snapshot.scenes[0].assetRefs).toEqual([old.id]);
+    await jobs.cancelJob(who.a.id, same.jobId);
+    const fresh = await add('new');
+    const edited = structuredClone(asked); edited.scenes[0]!.name = 'edited after'; edited.scenes[0]!.assetRefs = [fresh.id]; edited.assets = [{ id: fresh.id, kind: 'image' }];
+    await db.update(t.mediaProjects).set({ snapshot: edited }).where(o.eq(t.mediaProjects.id, p!.id));
+    const again = (await rpc('media-export', 'retryExport', [r.jobId], who.a)).data;
+    expect(again).toMatchObject({ ok: true, settings: { v2: { projectRevision: now.revision } } });
+    expect(again.snapshot.scenes[0]).toMatchObject({ name: 'as asked', assetRefs: [fresh.id] });
+    expect(again.assets.map((a: { id: string }) => a.id)).toContain(fresh.id);
+    expect(await row(again.jobId)).toMatchObject({ format: 'jpg', aspect: '1:1' });
+    await jobs.cancelJob(who.a.id, again.jobId);
+    // 옛 파일을 프로젝트에서 지워도 (실패 사유에 이름이 없어도) 새 파일로
+    await db.delete(t.mediaProjectAssets).where(o.eq(t.mediaProjectAssets.id, old.id));
+    await db.update(t.mediaJobs).set({ error: 'boom' }).where(o.eq(t.mediaJobs.id, r.jobId));
+    const gone = (await rpc('media-export', 'retryExport', [r.jobId], who.a)).data;
+    expect(gone.snapshot.scenes[0].assetRefs).toEqual([fresh.id]);
+    await jobs.cancelJob(who.a.id, gone.jobId);
+    expect((await rpc('media-export', 'retryExport', [r.jobId], who.b)).data).toMatchObject({ code: 'not_found' });
+  });
+
   it('a work tells what is linked to it before it is deleted, to its owner only', async () => {
     const [m] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'render', storageKey: `media/${who.a.id}/mx-out-${stamp}.png`, mime: 'image/png', bytes: 1, outputId: crypto.randomUUID() }).returning();
     await db.insert(t.projectMediaPublished).values({ projectId: workId, mediaId: m!.id, position: 0 });

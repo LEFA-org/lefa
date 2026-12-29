@@ -21,11 +21,11 @@ import { enqueue } from '@/lib/media/queue';
 import { useRoot } from '@/lib/root';
 import { MEDIA_ASPECTS, type MediaAspect } from '@api/lib/media-config';
 import { P3_CONFIG } from '@api/lib/media-physical-p3-config';
-import { carouselEstimateMB, carouselSize, carouselSlides, isCarouselAspect, isPhotoTemplate, techniqueOf } from '@api/lib/media-scene';
+import { carouselEstimateMB, carouselSize, carouselSlides, exportMarks, isCarouselAspect, isPhotoTemplate, techniqueOf } from '@api/lib/media-scene';
 import { OUTRO_CONFIG } from '@api/lib/media-outro-config';
 import { isLoopTemplate, outroDefaultOn } from '@api/lib/media-scene/templates';
 import { loopSeamIn } from '@api/lib/media-scene/loop';
-import { outroFit, outroFrames, outroLogoOf } from '@api/lib/media-scene/outro';
+import { outroFit, outroFrames, outroLogoOf, outroOptsOf, withOutro } from '@api/lib/media-scene/outro';
 import { OutroGroup } from './OutroGroup';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
 import { stagedOrder } from '@api/lib/media-recommend';
@@ -101,6 +101,11 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     aspect, requested: { format, quality, fps }, assets: d.assets, model: p.model ? { version: p.model.version, newer } : null,
     rightsConfirmed: rights, capability: cap ?? null, usage, extraFrames: lefaOn ? outroFrames(snap.fps) : 0, ...(loop ? { loop } : {}),
   })), [snap, d.assets, aspect, format, quality, fps, rights, cap, usage, p.model, newer, lefaOn, loop]);
+  // 작가명 · 워터마크 상태 (PRD R07): 서버가 얼릴 것과 같은 함수(withOutro)로 만든 것을 읽는다
+  const marks = useMemo(() => {
+    const ended = lefaOn ? withOutro(snap, outroOptsOf(d, { lefa: true, logoAssetId: logoOn ? logoId : null })) : snap;
+    return exportMarks('error' in ended ? snap : ended, kind === 'image' ? d.frame ?? snap.durationFrames - 1 : null);
+  }, [snap, d, lefaOn, logoOn, logoId, kind]);
   // 표본 프레임 (계획 3.4): 시작 전에 저해상도 몇 장을 이 탭에서 그린다 — 화면을 막지 않고, 떠나거나 바뀌면 멈춘다. 서버에 보내지 않는다
   useEffect(() => {
     const ac = new AbortController(); setFrames({ state: 'running' }); setSamples(null);
@@ -245,6 +250,11 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
             <li data-state="warn" data-testid="export-staged-order">{stateIcon(t, 'warn')}
               <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t('Staged order')}</span><span className="lf-caption lf-mx__detail">{t('This file has no build steps, so the order in this video is staged for looks. It isn’t how the model was built.')}</span></span></li>
           )}
+          <li data-state="ok" data-testid="export-marks">{stateIcon(t, 'ok')}
+            <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t('Name and watermark')}</span>
+              <span className="lf-caption lf-mx__detail" data-testid="export-marks-name">{marks.name === 'ending' ? t('Your name is in the ending: {text}', { text: marks.nameText ?? '' }) : marks.name === 'text' ? t('Your name is in the text on screen.') : t('Your name isn’t shown.')}</span>
+              <span className="lf-caption lf-mx__detail" data-testid="export-marks-watermark">{[marks.lefa ? t('The “Made with LEFA” watermark is included.') : null, marks.logo ? t('Your logo is included.') : null].filter(Boolean).join(' ') || t('No watermark is added.')}</span>
+            </span></li>
           {result.items.filter((it) => !QUALITY_CARD_CHECKS.includes(it.check)).map((it) => it.check === 'music_rights' ? (
             <li key={it.id} data-state={it.state}>
               <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own this music or have permission to use it.')} />

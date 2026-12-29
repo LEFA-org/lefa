@@ -154,7 +154,7 @@ export default {
     // 7. 작업 화면: 그때의 판 · 바뀌었다 · 지금 프로젝트 열기 → Try again은 예전 판(1:1 글자가 위)
     await p.goto(stopped); await p.getByTestId('export-retry').waitFor();
     const line = await p.getByTestId('export-version').innerText();
-    expect(line.includes(`Made from version ${version} of this project`) && line.includes('The project has changed since then. Try again makes this version again.'), `version line after the change: ${line}`);
+    expect(line.includes(`Made from version ${version} of this project`) && line.includes('The project has changed since then. Try again makes this version again, using the new file where you replaced one that failed.'), `version line after the change: ${line}`);
     expect((await p.getByTestId('export-open-now').getAttribute('href')).endsWith(`${project}/edit`), 'no link to the project as it is now');
     await axe(p, 'dark job (cancelled, frozen)');
     await shot(p, 'job-frozen');

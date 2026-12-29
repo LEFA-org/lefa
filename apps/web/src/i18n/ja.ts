@@ -275,3 +275,4 @@ import { creatorPurchase } from './ja/creator-c01'; Object.assign(ja, creatorPur
 import { creatorExplore } from './ja/creator-explore'; Object.assign(ja, creatorExplore); // 탐색 첫 화면 · 만들기
 import { creatorSearch } from './ja/creator-search'; Object.assign(ja, creatorSearch); // 검색 (E02)
 import { restFeedback } from './ja/rest-feedback'; Object.assign(ja, restFeedback); // 피드백 (R16 · F01)
+import { restMedia } from './ja/rest-media'; Object.assign(ja, restMedia); // Media Lab · 출력 전 작가명 · 워터마크

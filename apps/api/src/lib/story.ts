@@ -308,7 +308,7 @@ export async function storyRelated(viewerId: string | null, workId: string, owne
   };
 }
 
-export type StoryViewpoint = { key: string; title: string; description: string; mediaId: string; focus: StoryFocus | null; source: string };
+export type StoryViewpoint = { key: string; title: string; description: string; alt: string; mediaId: string; focus: StoryFocus | null; source: string };
 export type StoryPost = { id: string; date: string; title: string; text: string; mediaId: string | null };
 
 /** 이 작품에 이은 작업의 관람 포인트 (S03 "관람 포인트에서 가져오기"). Media Lab v2가 꺼져 있으면 없다 */
@@ -324,7 +324,7 @@ async function viewpointsFor(userId: string, workId: string): Promise<StoryViewp
       where m.owner_id = ${userId} and m.kind in ('image', 'render', 'snapshot') and (a.id in (${inList(ids)}) or m.id in (${inList(ids)}))`) as unknown as { ref: string; media: string }[];
     for (const p of points) {
       const f = files.find((x) => x.ref === p.file || x.media === p.file);
-      if (f) out.push({ key: `${mp.id}:${p.id}`, title: p.title, description: p.description, mediaId: f.media, focus: p.focus && p.focus.zoom > 1 ? p.focus : null, source: mp.title });
+      if (f) out.push({ key: `${mp.id}:${p.id}`, title: p.title, description: p.description, alt: p.alt ?? '', mediaId: f.media, focus: p.focus && p.focus.zoom > 1 ? p.focus : null, source: mp.title });
     }
   }
   return out;

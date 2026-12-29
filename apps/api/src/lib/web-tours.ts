@@ -56,14 +56,14 @@ async function draftOf(userId: string, mediaProjectId: string, snapshot: unknown
     if (!f) return { points, files, content: null, problem: PHOTO_GONE };
     let image = files.findIndex((x) => x.media === f.media);
     if (image < 0) image = files.push(f) - 1;
-    out.push({ id: p.id, title: p.title, description: p.description, image, focus: p.focus });
+    out.push({ id: p.id, title: p.title, description: p.description, ...(p.alt ? { alt: p.alt } : {}), image, focus: p.focus });
   }
   const images = files.map((f) => ({ source: f.media, media: f.media }));
   const hash = createHash('sha256').update(JSON.stringify([images.map((i) => i.source), out])).digest('hex');
   return { points, files, content: { hash, images, points: out }, problem: null };
 }
 
-const comparable = (c: WebTourContent) => c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, file: c.images[p.image]?.source ?? null, focus: p.focus }));
+const comparable = (c: WebTourContent) => c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, alt: p.alt, file: c.images[p.image]?.source ?? null, focus: p.focus }));
 
 async function viewOf(c: WebTourContent): Promise<TourView> {
   const ids = c.images.map((i) => i.media);
@@ -71,7 +71,7 @@ async function viewOf(c: WebTourContent): Promise<TourView> {
   const key = new Map(rows.map((r) => [r.id, r.storage_key]));
   return {
     images: c.images.map((i) => ({ url: key.has(i.media) ? mediaUrl(key.get(i.media)!) : '' })),
-    points: c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, image: p.image, focus: p.focus })),
+    points: c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, ...(p.alt ? { alt: p.alt } : {}), image: p.image, focus: p.focus })),
   };
 }
 
@@ -178,7 +178,7 @@ export async function publishTour(userId: string, tourId: string, expectHash: st
   if (draft.content.hash !== expectHash) return CHANGED;
   if (tour.status === 'published' && tour.published?.hash === expectHash) return { ok: true };
   // 방문자에게 보이는 글이라 게시하는 자리에서 거른다
-  const rude = contentError(...draft.content.points.flatMap((p) => [p.title, p.description]));
+  const rude = contentError(...draft.content.points.flatMap((p) => [p.title, p.description, p.alt ?? '']));
   if (rude) return { error: rude, code: 'BAD_INPUT' };
   if (await rateLimited(`web-tour-publish:${userId}`, ...TOUR_PUBLISH_LIMIT)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
 

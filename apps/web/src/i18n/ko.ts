@@ -274,3 +274,4 @@ import { creatorPurchase } from './ko/creator-c01'; Object.assign(ko, creatorPur
 import { creatorExplore } from './ko/creator-explore'; Object.assign(ko, creatorExplore); // 탐색 첫 화면 · 만들기
 import { creatorSearch } from './ko/creator-search'; Object.assign(ko, creatorSearch); // 검색 (E02)
 import { restFeedback } from './ko/rest-feedback'; Object.assign(ko, restFeedback); // 피드백 (R16 · F01)
+import { restMedia } from './ko/rest-media'; Object.assign(ko, restMedia); // Media Lab · 출력 전 작가명 · 워터마크

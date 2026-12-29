@@ -312,7 +312,7 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts, r
           <Button variant="secondary" style={{ width: '100%' }} leadingIcon={<Plus size={16} />} disabled={points.length >= STORY_LIMITS.points} onClick={() => addPoint()}>{t('Add scene')}</Button>
           {viewpoints.length > 0 && (
             <label className="lf-se-story__field"><span>{t('Bring in a viewing point')}</span>
-              <NativeSelect value="" disabled={points.length >= STORY_LIMITS.points} onChange={(e) => { const v = viewpoints.find((x) => x.key === e.target.value); if (v) addPoint({ title: v.title.slice(0, STORY_LIMITS.pointTitle), description: v.description.slice(0, STORY_LIMITS.pointText), mediaId: v.mediaId, focus: v.focus }); }}>
+              <NativeSelect value="" disabled={points.length >= STORY_LIMITS.points} onChange={(e) => { const v = viewpoints.find((x) => x.key === e.target.value); if (v) addPoint({ title: v.title.slice(0, STORY_LIMITS.pointTitle), description: v.description.slice(0, STORY_LIMITS.pointText), alt: v.alt.slice(0, STORY_LIMITS.alt), mediaId: v.mediaId, focus: v.focus }); }}>
                 <option value="">{t('Choose a viewing point')}</option>
                 {viewpoints.map((v, i) => <option key={v.key} value={v.key}>{v.source} · {v.title || t('Scene {n}', { n: i + 1 })}</option>)}
               </NativeSelect>
