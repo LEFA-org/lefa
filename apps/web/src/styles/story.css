@@ -53,6 +53,20 @@
 .lf-story__rel > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; }
 .lf-seriesnav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; padding: 10px 12px; border: 1px solid var(--color-border-default); border-radius: 10px; }
 .lf-seriesnav__title { display: flex; flex-direction: column; justify-content: center; flex: 1 1 160px; min-width: 0; min-height: 44px; }
+.lf-buy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 24px; align-items: start; padding: 32px 0; border-top: 1px solid var(--color-border-default); scroll-margin-top: 72px; }
+.lf-buy .lf-story__h { margin-bottom: 8px; }
+.lf-buy__row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--color-border-default); }
+.lf-buy__row:first-child { padding-top: 0; }
+.lf-buy__row h3 { font-size: 15px; }
+.lf-buy__icon { display: flex; color: var(--color-text-secondary); }
+.lf-buy__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.lf-buy .ult-button, .lf-buy .lf-buy__license a { min-height: 44px; }
+.lf-buy .ult-icon-button { min-width: 44px; min-height: 44px; }
+.lf-buy__diff { display: flex; gap: 12px; margin-top: 12px; padding: 12px; border: 1px solid var(--color-border-default); border-radius: 10px; background: var(--color-bg-subtle, rgba(128,128,128,.12)); }
+.lf-buy__diff svg { flex: none; }
+.lf-buy__license { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.lf-buy__license p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.lf-buy__license a { display: inline-flex; align-items: center; }
 .lf-story__extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
 .lf-story__talk { max-width: 760px; margin: 32px auto 0; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 72px; }
 .lf-story__scenetalk li { padding: 10px 0; border-bottom: 1px solid var(--color-border-default); }
@@ -74,6 +88,12 @@
   .lf-story__compare[data-side] figcaption { display: none; }
   .lf-story__nav { display: none; }
   .lf-story__jump { display: block; }
+  .lf-buy { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .lf-buy__rows { display: flex; flex-direction: column; gap: 10px; }
+  .lf-buy__row, .lf-buy__row:first-child { grid-template-columns: 20px minmax(0, 1fr); padding: 14px; border: 1px solid var(--color-border-default); border-radius: 12px; }
+  .lf-buy__actions { grid-column: 1 / -1; flex-direction: column; align-items: stretch; }
+  .lf-buy__actions > * { width: 100%; justify-content: center; }
+  .lf-buy__actions > .ult-icon-button { width: auto; align-self: flex-start; }
 }
 
 /* 미리보기 (좁은 칸) */

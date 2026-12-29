@@ -21,14 +21,15 @@ export type PublicStoryData = {
   sceneComments: CommentData[]; scene: { blockId: string; pointId: string } | null;
 };
 
-export function StoryPage({ projectId, story, cover, title, description, author, meta, actions, mobileBar, sections, galleryHref, creatorHref, extras, comments, commentCount }: {
+export function StoryPage({ projectId, story, cover, title, description, author, meta, actions, mobileBar, sections, galleryHref, creatorHref, purchase, extras, comments, commentCount }: {
   projectId: string; story: PublicStoryData; cover: string | null; title: string; description: string; author: ReactNode; meta: string; actions: ReactNode; mobileBar: ReactNode;
   /** 작품의 다른 탭 (3D · 사진 · 부품 · 설명서 …) */
-  sections: { href: string; label: string }[]; galleryHref: string | null; creatorHref: string; extras: ReactNode; comments: ReactNode; commentCount: number;
+  sections: { href: string; label: string }[]; galleryHref: string | null; creatorHref: string; purchase: ReactNode; extras: ReactNode; comments: ReactNode; commentCount: number;
 }) {
   const t = useT(); const router = useRouter();
   const { blocks, files, related } = story;
   const anchors = blocks.filter((b) => b.type !== 'related').map((b) => ({ href: `#story-${b.id}`, label: blockTitle(t, b) }));
+  if (purchase) anchors.push({ href: '#purchase', label: t('Buying information') });
   anchors.push({ href: '#comments', label: t('Thoughts {n}', { n: commentCount }) });
   // 관련 정보 블록을 숨기면 시리즈 · 전시 칸도 숨는다 (게시본에는 숨긴 블록이 없으므로 S03의 안내와 같다)
   const hasRelated = !!(related.series || related.exhibitions.length);
@@ -103,6 +104,7 @@ export function StoryPage({ projectId, story, cover, title, description, author,
           {galleryHref && <LinkButton href={galleryHref} variant="ghost" full>{t('All photos')}</LinkButton>}
         </section>
       </div>
+      {purchase}
       <div className="lf-story__extras">{extras}</div>
       <div className="lf-story__talk">
         {story.sceneComments.length > 0 && (

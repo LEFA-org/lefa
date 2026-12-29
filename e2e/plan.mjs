@@ -226,3 +226,5 @@ ORDER.push('292-creator-series'); NEEDS['292-creator-series'] = [];
 ORDER.push('294-story-showcase'); NEEDS['294-story-showcase'] = [];
 // 창작자 공간 › 작가 전시관 (A01 · A02, CREATOR_SPACE_ENABLED): 시드 계정 jun
 ORDER.push('291-creator-gallery'); NEEDS['291-creator-gallery'] = [];
+// 창작자 공간: 작품 화면의 구매 정보 (C01) — 시드 작품을 쓰고 되돌린다
+ORDER.push('295-purchase-info'); NEEDS['295-purchase-info'] = [];
