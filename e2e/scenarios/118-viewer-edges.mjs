@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { editorTab } from '../lib.mjs';
+import { editorTab, publishDraft } from '../lib.mjs';
 // 3D 뷰어 보기 옵션 (테두리 Edges · VE01 · VE05 · VM01 + 품질 Quality · R5): 주인이 Studio Showcase에서 방문자용 테두리를 Bold로 저장 → 처음 온 방문자는 Bold로 본다 →
 // 도구 줄 View options 단추(키보드: Enter로 열고 화살표로 고르고 Esc로 닫으면 단추로 돌아온다) → 선이 실제로 그려지는지(끔 · 또렷하게 그림이 다르다) →
 // 새로 고쳐도 이 기기에서 고른 것이 남는다 → 품질: Tab으로 품질 칸, Standard를 고르면 바로 바뀌고 새로 고쳐도 남는다, Auto는 저장값을 지우고 자동을 따른다, ?quality=가 먼저 →
@@ -30,6 +30,7 @@ export default {
     await p.locator('.lf-mp__badge').filter({ hasText: 'Preview · Edges Bold' }).waitFor({ timeout: 30000 });
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Changes saved').first().waitFor({ timeout: 10000 });
+    await publishDraft(p, id);
 
     // 2. 처음 온 방문자 (저장된 선택 없음, 움직임 줄이기 — 그림을 비교하려고 돌지 않게)
     const vc = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });

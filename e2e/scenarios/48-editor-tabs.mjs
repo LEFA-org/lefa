@@ -16,7 +16,8 @@ export default {
     expect((await selected()).startsWith('Photos') && param() === 'showcase', `a new work does not land on Photos (?tab=${param()})`);
     await editorTab(p, 'Overview');
     expect((await selected()).startsWith('Overview') && param() === null, `Overview set ?tab=${param()}`);
-    expect(await tabs.getByRole('tab').count() === 7, 'the editor does not have seven tabs (Overview · Photos · 3D model · Log & posts · Parts · Links · Publish)');
+    const journal = process.env.E2E_CREATOR_SPACE !== '0'; // 창작자 공간이 켜지면 3D 모델 뒤에 제작 일지 탭이 하나 더 있다
+    expect(await tabs.getByRole('tab').count() === (journal ? 8 : 7), 'the editor does not have its tabs (Overview · Photos · 3D model · Build journal · Log & posts · Parts · Links · Publish)');
     // 표지가 없다 → Publish 탭에 할 일 표시
     expect(await tabs.getByRole('tab', { name: 'Publish · Needs attention' }).count() === 1, 'the Publish tab is not marked while the checklist is incomplete');
 
@@ -48,7 +49,8 @@ export default {
     await p.waitForURL((u) => u.searchParams.get('tab') === 'showcase');
     await p.keyboard.press('ArrowRight'); // 사진 → 3D 모델 (같은 ?tab=showcase, section만 다르다)
     await p.waitForURL((u) => u.searchParams.get('section') === 'model');
-    await p.keyboard.press('ArrowRight'); // 3D 모델 → 기록·게시물 (?tab=feed)
+    if (journal) { await p.keyboard.press('ArrowRight'); await p.waitForURL((u) => u.searchParams.get('tab') === 'journal'); } // 3D 모델 → 제작 일지
+    await p.keyboard.press('ArrowRight'); // → 기록·게시물 (?tab=feed)
     await p.waitForURL((u) => u.searchParams.get('tab') === 'feed');
     await p.keyboard.press('ArrowRight');
     await p.waitForURL((u) => u.searchParams.get('tab') === 'parts');

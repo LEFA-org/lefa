@@ -254,3 +254,13 @@ export async function openAuthor(p) {
   await toggle.waitFor();
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 }
+
+/**
+ * 작업실(CREATOR_SPACE_ENABLED): 게시 중 작품에서 고친 글 · 설정 · 3D 버전은 게시해야 방문자에게 간다. 꺼져 있으면 아무것도 하지 않는다.
+ * p는 주인으로 로그인한 화면. 게시 확인 화면(S04)이 생기기 전이라 액션을 직접 부른다
+ */
+export async function publishDraft(p, id) {
+  if (process.env.E2E_CREATOR_SPACE === '0') return;
+  const status = await p.evaluate(async (work) => (await fetch('/api/rpc/studio/publishProjectChanges', { method: 'POST', headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' }, body: JSON.stringify({ json: [work] }) })).status, id);
+  if (status !== 200) throw new Error(`publishing the draft of ${id} failed (${status})`);
+}

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { confirmDialog, editorTab, publishProject } from '../lib.mjs';
+import { confirmDialog, editorTab, publishDraft, publishProject } from '../lib.mjs';
 
 // 시드 사진 (JPEG)
 const PHOTO = fileURLToPath(new URL('../../apps/worker/seed/photos/03.jpg', import.meta.url));
@@ -63,7 +63,8 @@ export default {
       await p.goto(`${base}/studio/projects/${projectId}/versions`, { waitUntil: 'networkidle' });
       if (await p.getByText('v2 is shown on the work page').count()) break;
       const setCurrent = p.getByRole('button', { name: 'Set as current' });
-      if (await setCurrent.count()) { await setCurrent.first().click(); await p.getByText('v2 is shown on the work page').waitFor({ timeout: 10000 }); break; }
+      // 작업실: 게시 중 작품은 "Set as current" 뒤에 게시해야 현재 버전이 바뀐다
+      if (await setCurrent.count()) { await setCurrent.first().click(); await publishDraft(p, projectId); await p.reload({ waitUntil: 'networkidle' }); await p.getByText('v2 is shown on the work page').waitFor({ timeout: 10000 }); break; }
       await p.waitForTimeout(1500);
     }
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });
