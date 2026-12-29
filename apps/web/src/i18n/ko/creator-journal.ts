@@ -35,7 +35,6 @@ export const creatorJournal: Catalog = {
   'New entry': '새 기록',
   'No excerpt — only the title and photos go over': '발췌가 없어요. 제목과 사진만 넘어가요',
   'No model version': '모델 버전 없음',
-  'Not chosen': '고르지 않음',
   'Only the chosen photos and excerpt sentences go over. Private memos are left out.': '고른 사진과 발췌 문장만 넘어가요. 비공개 메모는 빠져요.',
   'Only you see it. It never goes into sharing or captions.': '나만 봐요. 공유와 자동 캡션에는 들어가지 않아요.',
   'Open the story editor': '전시 구성 열기',
@@ -59,7 +58,7 @@ export const creatorJournal: Catalog = {
   'Untitled entry': '제목 없는 기록',
   'What happened, including what didn’t work': '설명 · 시행착오',
   'Write an entry': '기록 작성',
-  'Write down your sketches, size checks and failed tries. Only you can see them.': '스케치, 크기 검토, 실패한 시도를 적어 두세요. 나만 볼 수 있어요.',
+  'Write down your sketches, size checks and failed tries. Only you can see them.': '스케치, 크기 검토, 실패한 시도를 적어 둘 수 있어요. 나만 볼 수 있어요.',
   'Written {date}': '기록은 {date}',
   'You changed the original and haven’t checked the excerpt yet': '원본을 고친 뒤 발췌를 확인하지 않았어요',
 };

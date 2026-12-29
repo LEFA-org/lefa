@@ -3,7 +3,7 @@ import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { previewRebase } from '@lefa/pipeline/revisions';
 import { and, eq, inArray } from 'drizzle-orm';
 import { projectDrafts, projects, revisions, type MediaDerivation, type RevisionUnmatched } from '@lefa/db';
-import { EMPTY_STORY, mapMedia, parseStory, STORY_FILE_PREFIX, visibleStory, type StoryDoc } from '../story-config';
+import { storyChange, storyOriginals } from '../story';
 import { flatten, overlay, workChanges } from '../work-draft-rules';
 import type { SavedCamera } from '../camera';
 import type { CropRect, Rotation } from '../media-derive-config';
@@ -70,7 +70,6 @@ export type WorkListItem = StudioProject & {
   linkOnly: boolean; publishedDate: string | null; last: { area: WorkArea; at: string }; photos: number; firstPhoto: string | null;
 };
 
-const storyOf = (c: unknown): StoryDoc => { const p = parseStory(c); return p.ok ? p.story : EMPTY_STORY; };
 /** 탭 · 저장 구역 이름(project_drafts.edit_area) → 마지막 작업 */
 const areaOf = (a: string): WorkArea => (a === 'journal' || a === 'story' ? a : a === '3d' || a === 'model' ? 'model' : a === 'photos' || a === 'showcase' ? 'photos' : 'basic');
 /** 같은 저장에서 찍힌 시각의 차이 (앱 시계 · DB 시계) */
@@ -93,11 +92,8 @@ export async function studioWorkList(ownerId: string): Promise<WorkListItem[]> {
   const rows = await db.select({ p: projects, d: projectDrafts }).from(projects).leftJoin(projectDrafts, eq(projectDrafts.projectId, projects.id)).where(and(eq(projects.ownerId, ownerId), studioWork('projects')));
   const stories = await db.execute(sql`select s.work_id, s.draft, s.published, to_jsonb(s.published_media_ids) as copies, s.updated_at
     from work_stories s join projects pr on pr.id = s.work_id where pr.owner_id = ${ownerId} and ${studioWork()}`) as unknown as { work_id: string; draft: unknown; published: unknown; copies: string[]; updated_at: string }[];
-  // 게시본이 위치 정보를 지운 사본을 가리키면 원본 id로 되돌려 견준다 (lib/story storyDiffers와 같은 규칙 — 작품마다 묻지 않고 한 번에)
-  const copyIds = stories.flatMap((s) => s.copies);
-  const copies = copyIds.length ? await db.execute(sql`select id, source_media_id as source from media where owner_id = ${ownerId} and id in (${sql.join(copyIds.map((i) => sql`${i}`), sql`, `)})
-      and source_media_id is not null and storage_key like ${`media/${ownerId}/${STORY_FILE_PREFIX}%`}`) as unknown as { id: string; source: string }[] : [];
-  const original = new Map(copies.map((c) => [c.id, c.source]));
+  // 사본의 원본 id는 작품마다 묻지 않고 한 번에
+  const original = await storyOriginals(ownerId, stories.flatMap((s) => s.copies));
 
   const extra = new Map(extras.map((r) => [r.id as string, r]));
   const full = new Map(rows.map((r) => [r.p.id, r]));
@@ -111,12 +107,7 @@ export async function studioWorkList(ownerId: string): Promise<WorkListItem[]> {
   return list.map((w) => {
     const x = extra.get(w.id)!; const { p, d } = full.get(w.id)!; const o = views.get(w.id)!; const s = story.get(w.id);
     const published = w.status === 'published';
-    let state: 'none' | 'changed' | 'new' = 'none';
-    if (published && s) {
-      const shown = visibleStory(storyOf(s.draft));
-      if (s.published) state = JSON.stringify(mapMedia(storyOf(s.published), (i) => original.get(i) ?? i)) !== JSON.stringify(shown) ? 'changed' : 'none';
-      else if (shown.blocks.length) state = 'new';
-    }
+    const state = published ? storyChange(s, original) : 'none';
     const changes = published ? workChanges({ changed: o.changed, media: { cover: !!x.cover_changed, photos: !!x.photos_changed, pdf: !!x.pdf_changed }, story: state }).length : 0;
     const publishedDate = (p.contentPublishedAt ?? p.publishedAt)?.toISOString() ?? null;
     const visitor = !published || x.hidden || w.visibility === 'private' ? 'private' : changes ? 'older' : w.visibility === 'unlisted' ? 'link' : 'same';

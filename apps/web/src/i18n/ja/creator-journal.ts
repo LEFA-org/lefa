@@ -35,7 +35,6 @@ export const creatorJournal: Catalog = {
   'New entry': '新しい記録',
   'No excerpt — only the title and photos go over': '抜粋がありません。タイトルと写真だけが渡ります',
   'No model version': 'モデルのバージョンなし',
-  'Not chosen': '未選択',
   'Only the chosen photos and excerpt sentences go over. Private memos are left out.': '選んだ写真と抜粋の文章だけが渡ります。非公開メモは含まれません。',
   'Only you see it. It never goes into sharing or captions.': '自分だけが見られます。共有や自動キャプションには入りません。',
   'Open the story editor': '展示構成を開く',

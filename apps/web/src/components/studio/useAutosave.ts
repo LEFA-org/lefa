@@ -56,10 +56,13 @@ export function readBackup(key: string, server: DraftValues): Backup | null {
   } catch { return null; }
 }
 
+// 작품 목록의 "마지막 작업"이 읽는 구역: 3D 표시 설정만 고쳤으면 3D, 그 밖은 기본 정보 (사진 · 일지 · 전시 구성 · 3D 버전은 각자의 시각으로 안다)
+const areaOf = (c: Changes) => (Object.keys(c).every((k) => k.startsWith('showcase.')) ? '3d' : 'editor');
+
 async function post(id: string, changes: Changes, keepalive: boolean): Promise<Reply> {
   const res = await fetch('/api/rpc/work-draft/saveWorkDraft', {
     method: 'POST', credentials: 'same-origin', keepalive, signal: AbortSignal.timeout(REQUEST_MS),
-    headers: { [RPC_HEADER]: '1', 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: encode([id, changes, 'editor']),
+    headers: { [RPC_HEADER]: '1', 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: encode([id, changes, areaOf(changes)]),
   });
   const env = decode<Envelope<Reply>>(await res.text());
   if (!('data' in env)) throw new Error('error' in env ? env.error : `HTTP ${res.status}`);

@@ -54,7 +54,6 @@ export const creatorPublish: Catalog = {
   'Anyone can take the original model file as it is.': '모델 원본을 그대로 받아 갈 수 있어요.',
   'Download the instructions PDF': '설명서 PDF 내려받기',
   'Visitors can save your instructions and the parts list (CSV).': '올려 둔 설명서와 부품 목록(CSV)을 받아 갈 수 있어요.',
-  'Applied right away': '바로 반영했어요',
   'Who can see it|publish page': '누가 볼 수 있나요',
   'Link only|publish page': '링크로 보기',
   'Private keeps it visible to you only.': '비공개는 나만 볼 수 있어요.',

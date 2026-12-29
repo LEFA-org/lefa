@@ -54,7 +54,6 @@ export const creatorPublish: Catalog = {
   'Anyone can take the original model file as it is.': '元のモデルファイルをそのまま受け取れます。',
   'Download the instructions PDF': '説明書PDFのダウンロード',
   'Visitors can save your instructions and the parts list (CSV).': '説明書と部品リスト（CSV）を保存できます。',
-  'Applied right away': 'すぐに反映しました',
   'Who can see it|publish page': '誰が見られますか',
   'Link only|publish page': 'リンクで見る',
   'Private keeps it visible to you only.': '非公開にすると自分だけが見られます。',

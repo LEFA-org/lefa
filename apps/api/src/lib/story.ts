@@ -154,22 +154,29 @@ export async function publishStory(userId: string, workId: unknown, version: unk
   }
 }
 
-/** 게시본과 지금 저장본이 다른지 (게시본이 사본을 가리키면 원본 id로 되돌려 견준다) */
-async function storyDiffers(userId: string, row: StoryRow, x: Pick<typeof db, 'execute'> = db) {
-  if (!row.published) return false;
-  const originals = new Map<string, string>();
-  if (row.published_media_ids.length) {
-    const copies = await x.execute(sql`select id, source_media_id as source from media where owner_id = ${userId} and id in (${inList(row.published_media_ids)}) and source_media_id is not null
-      and storage_key like ${`media/${userId}/${STORY_FILE_PREFIX}%`}`) as unknown as { id: string; source: string }[];
-    for (const c of copies) originals.set(c.id, c.source);
-  }
-  return JSON.stringify(mapMedia(read(row.published), (i) => originals.get(i) ?? i)) !== JSON.stringify(visibleStory(read(row.draft)));
+/** 게시본이 가리키는 위치 정보를 지운 사본 → 원본 id */
+export async function storyOriginals(userId: string, ids: string[], x: Pick<typeof db, 'execute'> = db): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const copies = await x.execute(sql`select id, source_media_id as source from media where owner_id = ${userId} and id in (${inList(ids)}) and source_media_id is not null
+    and storage_key like ${`media/${userId}/${STORY_FILE_PREFIX}%`}`) as unknown as { id: string; source: string }[];
+  return new Map(copies.map((c) => [c.id, c.source]));
 }
 
-/** 게시 확인용: 저장본 version과 게시본과의 차이. new = 게시한 적 없는 전시 구성에 보일 것이 있다 */
+/** 게시본과 저장본의 차이 (게시본의 사본 id는 원본으로 되돌려 견준다). new = 게시한 적 없는 전시 구성에 보일 것이 있다. 게시 확인 · 작품 목록이 같이 쓴다 */
+export function storyChange(row: { draft: unknown; published: unknown } | null | undefined, originals: Map<string, string>): 'none' | 'changed' | 'new' {
+  if (!row) return 'none';
+  const shown = visibleStory(read(row.draft));
+  if (!row.published) return shown.blocks.length ? 'new' : 'none';
+  return JSON.stringify(mapMedia(read(row.published), (i) => originals.get(i) ?? i)) !== JSON.stringify(shown) ? 'changed' : 'none';
+}
+
+const storyDiffers = async (userId: string, row: StoryRow, x: Pick<typeof db, 'execute'> = db) =>
+  !!row.published && storyChange(row, await storyOriginals(userId, row.published_media_ids, x)) === 'changed';
+
+/** 게시 확인용: 저장본 version과 게시본과의 차이 */
 export async function storyState(userId: string, workId: string, x: Pick<typeof db, 'execute'> = db) {
   const row = await storyRow(workId, x);
-  const state: 'none' | 'changed' | 'new' = !row ? 'none' : row.published ? ((await storyDiffers(userId, row, x)) ? 'changed' : 'none') : visibleStory(read(row.draft)).blocks.length ? 'new' : 'none';
+  const state = storyChange(row, row ? await storyOriginals(userId, row.published_media_ids, x) : new Map<string, string>());
   return { version: row?.version ?? 0, state, row };
 }
 
