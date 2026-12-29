@@ -1,0 +1,61 @@
+/* 영상 프리셋 (시안 7-10 ~ 7-13) */
+.lf-film-new, .lf-film { min-width: 0; gap: 20px; }
+.lf-film-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.lf-film-actions { display: flex; gap: 12px; }
+.lf-film-h2 { margin: 0; font-size: 16px; line-height: 24px; }
+.lf-film-work { display: flex; align-items: center; gap: 10px; min-width: 260px; }
+.lf-film-work > img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+.lf-film-work select { min-height: 44px; }
+.lf-film-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.lf-film-card { display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 2px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-bg-surface); cursor: pointer; min-width: 0; }
+.lf-film-card[data-on] { border-color: var(--color-text-primary); }
+.lf-film-card[data-off] { cursor: default; }
+.lf-film-card:focus-within { outline: 2px solid var(--color-border-focus, var(--color-text-primary)); outline-offset: 2px; }
+.lf-film-card__name { font-size: 18px; margin-top: 8px; }
+.lf-film-art { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #101012; }
+.lf-film-art--wide { grid-template-columns: minmax(0, 1fr); }
+.lf-film-art img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.lf-film-art img[data-crop] { transform: scale(1.8); }
+.lf-film-art__tile { position: relative; overflow: hidden; min-height: 0; }
+.lf-film-art__name { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; padding: 28px 14px 12px; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); }
+.lf-film-art__date { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 12px; }
+.lf-film-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lf-film-chips > span { padding: 4px 10px; border-radius: 8px; background: var(--color-bg-canvas); font-size: 13px; }
+.lf-film-status { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-film-others { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.lf-film-other { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 18px; border-radius: 12px; background: var(--color-bg-surface); color: var(--color-text-primary); text-decoration: none; }
+.lf-film-bar { display: flex; justify-content: flex-end; }
+.lf-film-grid { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); gap: 32px; align-items: start; }
+.lf-film-main, .lf-film-side { min-width: 0; gap: 20px; }
+.lf-film-preview { min-width: 0; height: min(62vh, 560px); display: flex; flex-direction: column; }
+.lf-film-preview > * { flex: 1; min-height: 0; }
+.lf-film-preview[data-aspect="16:9"] { height: min(56vh, 500px); }
+.lf-film-preview .lf-mq-transport__frame { display: none; }
+.lf-film-scenes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.lf-film-scenes li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lf-film-scene { display: block; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #101012; cursor: pointer; min-height: 44px; }
+.lf-film-scene canvas { display: block; width: 100%; height: auto; }
+.lf-film-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.lf-film-panel { padding: 20px; border-radius: 14px; background: var(--color-bg-surface); gap: 14px; }
+.lf-film-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lf-film-row { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid transparent; border-radius: 12px; background: var(--color-bg-surface); }
+.lf-film-row__main { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.lf-film-row[data-edited] { border-color: var(--color-text-secondary); }
+.lf-film-row__main > .ult-choice, .lf-film-toggle > .ult-choice { flex: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.lf-film-thumb { width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: 8px; }
+.lf-film-date { min-height: 44px; max-width: 160px; padding: 0 10px; border: 1px solid var(--color-border-subtle); border-radius: 8px; background: transparent; color: var(--color-text-primary); font: inherit; }
+.lf-film-note { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px; border-radius: 12px; background: var(--color-bg-surface); font-size: 14px; }
+.lf-film-mobilebar { display: none; }
+
+@media (max-width: 900px) {
+  .lf-film-cards, .lf-film-others, .lf-film-grid { grid-template-columns: minmax(0, 1fr); }
+  .lf-film-scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-film-work { width: 100%; }
+  .lf-film-work > :last-child { flex: 1; min-width: 0; }
+  .lf-film-bar > * { width: 100%; }
+  .lf-film-actions { display: none; }
+  .lf-film-preview { height: 460px; }
+  .lf-film-preview[data-aspect="16:9"] { height: 320px; }
+  .lf-film-mobilebar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; position: sticky; bottom: 0; z-index: 5; padding: 12px 0; background: var(--color-bg-canvas); }
+  .lf-film-mobilebar > * { min-height: 48px; }
+}

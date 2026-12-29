@@ -2,7 +2,7 @@
 // Projects: 내 프로젝트(주인만), 검색 · 정렬 · 상태, 카드마다 이 프로젝트로 만드는 중인 것. Exports: 지금까지의 작업 목록(JobGrid) 그대로.
 // 위쪽 줄: 지금 만드는 것(다른 탭 · 기기 포함) · 이번 달 사용량(한도 숫자는 지금 설정값 그대로)
 // Studio IA v2 S6 (D22 D1 · D2): 탭 이름 Edit jobs · Results, 작품 필터(?work= — 두 탭 모두), 카드에 작품 이름 또는 Standalone · 마지막 편집 · 상태 · Continue, Brands는 위 오른쪽 보조 링크
-import { Archive, Box, CircleDashed, Clapperboard, Clock, Folder, Image as ImageIcon, Info, Layers, Loader2, MoreHorizontal, Play, Plus, Search, SlidersHorizontal, Video, X } from 'lucide-react';
+import { Archive, Box, CircleDashed, Clapperboard, Clock, Folder, Image as ImageIcon, Info, Layers, Loader2, MoreHorizontal, Play, Plus, Search, SlidersHorizontal, Video, X, Film } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DropdownMenu, EmptyState, IconButton, Input, MenuItem, NativeSelect, Progress, Tag } from 'ultima-ds';
 import Link from '@/components/Link';
@@ -96,6 +96,7 @@ export function MyMedia({ d }: { d: Data }) {
         </div>
         <div className="lf-row lf-row--wrap lf-mv2__head lf-rd-head">
           <LinkButton href="/studio/media/brands" icon={<Layers size={16} />} variant="secondary">{t('Saved kits')}</LinkButton>
+          <LinkButton href={d.work ? `/studio/media/new/film?work=${d.work.id}` : '/studio/media/new/film'} icon={<Film size={16} />} variant="secondary">{t('Video presets')}</LinkButton>
           {/* 빈 화면에는 아래 카드에 같은 버튼이 있다 */}
           {!empty && d.hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
           {!empty && <LinkButton href={newHref} onClick={hub} icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>}

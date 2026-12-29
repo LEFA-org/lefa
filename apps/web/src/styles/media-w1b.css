@@ -21,6 +21,8 @@
 .lf-mw1b-qel > img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .lf-mw1b-qel[data-shape] { background: rgba(255, 255, 255, 0.9); }
 .lf-mw1b-qel[data-shape="ellipse"] { border-radius: 50%; }
+.lf-mw1b-qel[data-shape="lefa-mark"] { background: none; }
+.lf-mw1b-qel > svg { width: 100%; height: 100%; display: block; }
 
 /* 편집기 미리보기의 도형 (글자 · 그림이 없는 얹은 것) — 내보내기와 같은 흰색 */
 .lf-mle-preview__overlay:empty { color: rgba(255, 255, 255, 0.9); }

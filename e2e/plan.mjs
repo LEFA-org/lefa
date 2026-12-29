@@ -247,6 +247,8 @@ ORDER.push('310-media-rest'); NEEDS['310-media-rest'] = [];
 ORDER.push('311-story-blocks'); NEEDS['311-story-blocks'] = [];
 // 전시 구성에서 대표 이미지 · 시리즈 연결 · 미리보기 크기, 표현 목적 설명 (시드 계정 sana)
 ORDER.push('312-story-edit'); NEEDS['312-story-edit'] = [];
+// Media Lab 영상 프리셋 3종 (시안 7-10 ~ 7-13): 고르기 · 제작 다큐 · 이야기 · 전시 상영(실제 내보내기 1건). 자기 계정
+ORDER.push('313-video-presets'); NEEDS['313-video-presets'] = [];
 // 스토리 시작 흐름 (질문 3개 · 두 입구, CREATOR_SPACE_ENABLED): 시드 계정 sana의 사진으로 임시 작품을 만든다
 ORDER.push('316-story-start'); NEEDS['316-story-start'] = [];
 // 전시관 '소개와 철학' 구역: 인용문 · 소개 · 관심 주제 · 링크, 빈 칸 숨김 (CREATOR_SPACE_ENABLED, 시드 계정 jun)

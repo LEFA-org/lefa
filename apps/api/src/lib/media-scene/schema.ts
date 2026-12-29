@@ -23,6 +23,7 @@ import { rescaleGainKeys, withGainKeys } from './gain-keys';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
 import { photoEditProblems, type PhotoEdit } from './photo-edit';
 import { retouchProblems, type Retouch } from './retouch';
+import { filmStateOk, type FilmState } from './film-state';
 import { postProblems, type Post } from './post';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
 import { validCameraPath, type CameraPath } from './camera-path-data';
@@ -535,6 +536,8 @@ export type ProjectSnapshot = {
   viewpointFormat?: 'card-news' | 'tour-video';
   /** 만들 때 "전체 보기"를 뺐다 (카드의 전체 장 · 영상의 첫 장면 없음) */
   viewpointNoWhole?: boolean;
+  /** 영상 프리셋의 상태: 확인한 자막 · 영상 속 날짜 (./film · ./film-state). 선택 필드 — 판 올림 없음 */
+  film?: FilmState;
 };
 /**
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
@@ -1051,6 +1054,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   if (Array.isArray(x.scenes) && x.scenes.filter((s: Obj) => (s?.mediaMotion as Obj | undefined)?.focus).length > maxFocus) c.err('scenes', 'type', `at most ${maxFocus} scenes can look closer at a point`);
   if (x.viewpoints !== undefined) for (const [path, why] of viewpointProblems(x.viewpoints)) c.err(path, 'type', why);
   if (x.viewpointNoWhole !== undefined) c.bool('viewpointNoWhole', x.viewpointNoWhole);
+  if (x.film !== undefined && !filmStateOk(x.film)) c.err('film', 'type', 'unknown film settings');
   if (x.viewpointFormat !== undefined) c.oneOf('viewpointFormat', x.viewpointFormat, ['card-news', 'tour-video'] as const);
   if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`;

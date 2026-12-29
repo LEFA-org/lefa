@@ -90,3 +90,5 @@ export * from './detail-edit';
 export * from './viewpoints';
 export * from './viewpoint-check';
 export * from './viewpoint-ops';
+export * from './film';
+export * from './film-state';

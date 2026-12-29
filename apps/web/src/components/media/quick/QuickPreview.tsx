@@ -22,6 +22,7 @@ import { postCanvas } from '@/lib/media/post-paint';
 import { publishRetouchBase, registerRetouchRedraw, retouchBaseWanted } from '@/lib/media/retouch-tiles';
 import { QuickTextEdit, type QuickTextEditProps } from './QuickTextEdit';
 
+import { LEFA_MARK } from '@api/lib/media-outro-config';
 import '@/styles/media-w1b.css';
 import '@/styles/media-conform.css';
 import { LabelLeaders } from '../editor/LabelLeaders';
@@ -253,6 +254,7 @@ export function QuickPreview({ snapshot, files, title, safeZone, grid, compact, 
             <span key={o.clipId} className="lf-mw1b-qel" data-shape={o.kind === 'shape' ? o.shape ?? 'rect' : undefined} aria-hidden
               style={{ left: `${o.box!.x * 100}%`, top: `${o.box!.y * 100}%`, width: `${o.box!.w * 100}%`, height: `${o.box!.h * 100}%`, opacity: o.opacity, ...(o.rotationDeg ? { transform: `rotate(${o.rotationDeg}deg)` } : {}) }}>
               {o.kind === 'image' && o.assetId && files[o.assetId]?.url && <img src={files[o.assetId]!.url!} alt="" />}
+              {o.kind === 'shape' && o.shape === 'lefa-mark' && <svg viewBox={`0 0 ${LEFA_MARK.size} ${LEFA_MARK.size}`} fill={o.textStyle?.color ?? '#ffffff'}><path d={LEFA_MARK.bar} /><circle {...LEFA_MARK.dot} /></svg>}
             </span>
           ))}
           <LabelLeaders overlays={ev?.overlays ?? []} box={box} />
