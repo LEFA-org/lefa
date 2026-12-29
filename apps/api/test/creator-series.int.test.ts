@@ -27,9 +27,9 @@ describe.skipIf(!url)('series and exhibitions', () => {
     const raw = await (await web(`/api/load/${name}?${new URLSearchParams({ __p: JSON.stringify(params), __path: '/' })}`, as)).text();
     return { ...wire.decode<{ data?: any; notFound?: boolean; redirect?: string }>(raw), raw };
   };
-  const call = async (mod: string, fn: string, arg: Record<string, string | Blob | (string | Blob)[]> | string, as: Who | null) => {
+  const call = async (mod: string, fn: string, arg: Record<string, string | Blob | (string | Blob)[]> | string[], as: Who | null) => {
     let body: BodyInit; const headers: Record<string, string> = { 'x-lefa-rpc': '1' };
-    if (typeof arg === 'string') { body = wire.encode([arg]); headers['content-type'] = 'application/json'; }
+    if (Array.isArray(arg)) { body = wire.encode(arg); headers['content-type'] = 'application/json'; }
     else {
       const f = new FormData();
       for (const [k, v] of Object.entries(arg)) for (const x of Array.isArray(v) ? v : [v]) f.append(`__0:${k}`, x);
@@ -38,8 +38,15 @@ describe.skipIf(!url)('series and exhibitions', () => {
     return wire.decode<{ data?: any; notFound?: boolean }>(await (await web(`/api/rpc/${mod}/${fn}`, as, { method: 'POST', body, headers })).text());
   };
   const photo = () => new File([PNG], 'venue.png', { type: 'image/png' });
-  const saveSeries = (f: Record<string, string | Blob>, as: Who | null = who.a) => call('series', 'saveSeries', f, as);
-  const saveEx = (f: Record<string, string | Blob | (string | Blob)[]>, as: Who | null = who.a) => call('exhibitions', 'saveExhibition', f, as);
+  // 편집 화면이 읽어 둔 판(version). 따로 주지 않으면 '방금 연 탭'처럼 지금 것을 싣는다
+  const versionOf = async (table: 'series' | 'exhibitions', id: string) =>
+    ((await db.execute(o.sql`select updated_at::text as v from ${o.sql.identifier(table)} where id = ${id}`)) as unknown as { v: string }[])[0]?.v ?? '';
+  const saveSeries = async (f: Record<string, string | Blob>, as: Who | null = who.a) =>
+    call('series', 'saveSeries', typeof f.id === 'string' ? { version: await versionOf('series', f.id), ...f } : f, as);
+  const saveEx = async (f: Record<string, string | Blob | (string | Blob)[]>, as: Who | null = who.a) =>
+    call('exhibitions', 'saveExhibition', typeof f.id === 'string' ? { version: await versionOf('exhibitions', f.id), ...f } : f, as);
+  const del = async (mod: 'series' | 'exhibitions', id: string, as: Who | null, version?: string) =>
+    call(mod, mod === 'series' ? 'deleteSeries' : 'deleteExhibition', [id, version ?? await versionOf(mod, id)], as);
   const view = (id: string, as: Who | null = null, handle = who.a.handle) => load('series', { handle, id }, as);
   const show = (id: string, as: Who | null = null) => load('exhibition', { id }, as);
   const file = async (path: string, as: Who | null = null) => (await web(path, as)).status;
@@ -94,7 +101,7 @@ describe.skipIf(!url)('series and exhibitions', () => {
 
     expect((await load('studio-series-edit', { id }, who.b)).notFound).toBe(true);
     expect((await saveSeries({ id, title: 'Taken', works: '[]' }, who.b)).notFound).toBe(true);
-    expect((await call('series', 'deleteSeries', id, who.b)).notFound).toBe(true);
+    expect((await del('series', id, who.b)).notFound).toBe(true);
     expect((await saveSeries({ id, title: 'Anon' }, null)).data?.error).toBe('Log in first.');
     expect((await saveSeries({ title: 'Borrowed', works: picks(works.theirs) })).data?.error).toBe('You can only add your own works.');
     expect((await saveSeries({ title: '   ' })).data?.error).toBe('Enter a title.');
@@ -119,7 +126,7 @@ describe.skipIf(!url)('series and exhibitions', () => {
     expect(await file(cover)).toBe(404);
     expect(await file(cover, who.a)).toBe(200);
     await db.insert(t.shortLinks).values({ slug: `s${String(stamp).slice(-5)}`, targetKind: 'series', targetId: id, ownerId: who.a.id });
-    expect((await call('series', 'deleteSeries', id, who.a)).data?.ok).toBe(true);
+    expect((await del('series', id, who.a)).data?.ok).toBe(true);
     expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.targetId, id))).toHaveLength(0);
     expect(await db.select().from(t.projects).where(o.eq(t.projects.id, works.first))).toHaveLength(1);
     expect((await view(id, who.a)).notFound).toBe(true);
@@ -158,11 +165,32 @@ describe.skipIf(!url)('series and exhibitions', () => {
 
     expect((await load('studio-exhibition-edit', { id }, who.b)).notFound).toBe(true);
     expect((await saveEx({ id, title: 'Taken' }, who.b)).notFound).toBe(true);
-    expect((await call('exhibitions', 'deleteExhibition', id, who.b)).notFound).toBe(true);
+    expect((await del('exhibitions', id, who.b)).notFound).toBe(true);
     await db.insert(t.shortLinks).values({ slug: `e${String(stamp).slice(-5)}`, targetKind: 'exhibition', targetId: id, ownerId: who.a.id });
-    expect((await call('exhibitions', 'deleteExhibition', id, who.a)).data?.ok).toBe(true);
+    expect((await del('exhibitions', id, who.a)).data?.ok).toBe(true);
     expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.targetId, id))).toHaveLength(0);
     expect((await show(id, who.a)).notFound).toBe(true);
+  });
+
+  it('refuses a save or delete from a tab that opened before another save', async () => {
+    const STALE = 'This changed in another tab. Reload the page and save again.';
+    for (const mod of ['series', 'exhibitions'] as const) {
+      const save = mod === 'series' ? saveSeries : saveEx;
+      const id = (await save({ title: 'Two tabs', works: picks(works.first) })).data.id as string;
+      const opened = await versionOf(mod, id);
+      const loaded = (await load(mod === 'series' ? 'studio-series-edit' : 'studio-exhibition-edit', { id }, who.a)).data;
+      expect((mod === 'series' ? loaded.series : loaded.exhibition).version).toBe(opened);
+      expect((await save({ id, version: opened, title: 'First tab', works: picks(works.first) })).data?.ok).toBe(true);
+      expect((await save({ id, version: opened, title: 'Second tab', works: picks(works.third) })).data?.error).toBe(STALE);
+      expect((await del(mod, id, who.a, opened)).data?.error).toBe(STALE);
+      const after = (await load(mod === 'series' ? 'studio-series-edit' : 'studio-exhibition-edit', { id }, who.a)).data;
+      const kept = mod === 'series' ? after.series : after.exhibition;
+      expect(kept.title).toBe('First tab');
+      expect(kept.works.map((w: any) => w.id)).toEqual([works.first]);
+      // 다시 읽은 판으로는 저장 · 삭제된다
+      expect((await save({ id, version: kept.version, title: 'Reloaded', works: picks(works.first) })).data?.ok).toBe(true);
+      expect((await del(mod, id, who.a)).data?.ok).toBe(true);
+    }
   });
 
   it('checks dates, links and ownership on the server', async () => {

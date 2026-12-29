@@ -29,14 +29,18 @@ type Data = Awaited<ReturnType<typeof load>>;
 
 export default function StudioSeriesEdit() {
   const d = useLoaderData<typeof clientLoader>();
-  // 저장하면 서버에서 다시 읽은 값으로 새로 시작한다
-  const [version, setVersion] = useState(0);
-  return <Editor key={`${d.series?.id ?? 'new'}:${version}`} d={d} onSaved={() => setVersion((v) => v + 1)} />;
+  // 저장하면 서버에서 다시 읽은 값으로 새로 시작한다. 내가 저장한 판이 읽혀 온 뒤에야 — 옛 값으로 새로 시작하면 다음 저장이 '다른 탭'이 된다
+  const [mine, setMine] = useState('');
+  const [shown, setShown] = useState('');
+  if (mine && d.series?.version === mine && shown !== mine) setShown(mine);
+  return <Editor key={`${d.series?.id ?? 'new'}:${shown}`} d={d} onSaved={setMine} />;
 }
 
-function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
+function Editor({ d, onSaved }: { d: Data; onSaved: (version: string) => void }) {
   const t = useT(); const { toast } = useToast(); const ask = useConfirm(); const navigate = useNavigate();
   const s = d.series;
+  // 이 화면을 연 때의 판. 다시 읽혀도 바꾸지 않는다 — 다른 탭이 먼저 저장했으면 서버가 거절한다
+  const [opened] = useState(s?.version ?? '');
   const initial = useMemo(() => ({
     title: s?.title ?? '', intro: s?.intro ?? '', world: s?.world ?? '', characters: s?.characters ?? [], timeline: s?.timeline ?? [], works: s?.works ?? [], coverReset: false,
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,7 +65,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
   const save = (to: CreatorVisibility = visibility) => {
     if (!draft.title.trim()) { setTab('info'); toast({ title: t('Enter a title.'), tone: 'danger' }); return; }
     const f = new FormData();
-    if (s) f.set('id', s.id);
+    if (s) { f.set('id', s.id); f.set('version', opened); }
     f.set('title', draft.title); f.set('intro', draft.intro); f.set('world', draft.world); f.set('visibility', to);
     f.set('characters', JSON.stringify(draft.characters)); f.set('timeline', JSON.stringify(draft.timeline)); f.set('works', JSON.stringify(draft.works));
     if (cover) f.set('cover', cover); else if (draft.coverReset) f.set('coverReset', '1');
@@ -71,7 +75,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
         const r = await saveSeries(f);
         if (!r?.ok) { guard.done(); toast({ title: t(r?.error ?? 'Couldn’t save. Check your connection and try again.'), tone: 'danger' }); return; }
         toast({ title: t('Series saved'), tone: 'success' });
-        if (s) { guard.done(); onSaved(); } else await navigate(`${STUDIO_PORTFOLIO_PATH}/series/${r.id}`, { replace: true });
+        if (s) { guard.done(); onSaved(r.version!); } else await navigate(`${STUDIO_PORTFOLIO_PATH}/series/${r.id}`, { replace: true });
       } catch { guard.done(); toast({ title: t('Couldn’t save. Check your connection and try again.'), tone: 'danger' }); }
     });
   };
@@ -79,7 +83,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
   const remove = async () => {
     if (!s || !(await ask({ title: t('Delete this series? Your works stay as they are.'), confirmLabel: t('Delete') }))) return;
     guard.markSaving();
-    const r = await deleteSeries(s.id);
+    const r = await deleteSeries(s.id, opened);
     if (!r?.ok) { guard.done(); toast({ title: t(r?.error ?? 'Couldn’t save. Check your connection and try again.'), tone: 'danger' }); return; }
     await navigate(STUDIO_PORTFOLIO_PATH);
   };

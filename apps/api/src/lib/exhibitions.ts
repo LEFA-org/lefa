@@ -1,11 +1,11 @@
 // 전시 (X01 · X02, CREATOR_SPACE_ENABLED): "이력만"(record — 관람 페이지 없음)과 "관람 페이지"(page). 예정 · 진행 중 · 종료는 날짜로 정한다.
 // 남에게: 관람 페이지 + 공개 범위가 비공개가 아닐 때만. 끝난 뒤 '안내만'(notice)이면 이름 · 날짜 · 장소 · 작가만 나가고 소개 · 작품 · 사진 · 링크는 나가지 않는다
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { CREATOR_VISIBILITIES, EXHIBITION_ENDED_BEHAVIORS, EXHIBITION_MODES, exhibitions, exhibits, type CreatorVisibility, type ExhibitionLink } from '@lefa/db';
 import { SERIES_SCREEN } from './creator-series-config';
 import { dayIn, exhibitionStatus, isDay, webUrl, type ExhibitionStatus } from './creator-series-rules';
 import { CREATOR_SPACE_LIMITS } from './creator-space-config';
-import { allMine, dropShortLink, isUuid, list, NOT_YOURS, rude, shownCreator, shownWorks, text, uploadLimited, type ShownCreator, type ShownWork } from './creator-works';
+import { allMine, dropShortLink, isUuid, list, NOT_YOURS, rude, shownCreator, shownWorks, STALE, text, unchanged, uploadLimited, type ShownCreator, type ShownWork } from './creator-works';
 import { db } from './db';
 import { SLOW_DOWN } from './limits';
 import { saveImage } from './media';
@@ -18,12 +18,12 @@ type Mode = (typeof EXHIBITION_MODES)[number];
 type Ended = (typeof EXHIBITION_ENDED_BEHAVIORS)[number];
 type Row = {
   id: string; owner_id: string; title: string; starts_on: string | null; ends_on: string | null; venue: string; role: string; intro: string; links: ExhibitionLink[];
-  photos: { id: string; key: string }[]; mode: Mode; visibility: CreatorVisibility; ended_behavior: Ended;
+  photos: { id: string; key: string }[]; mode: Mode; visibility: CreatorVisibility; ended_behavior: Ended; version: string;
 };
 
 const rowOf = async (id: string) => {
   if (!isUuid(id)) return null;
-  const [r] = await db.execute(sql`select e.id, e.owner_id, e.title, e.starts_on::text as starts_on, e.ends_on::text as ends_on, e.venue, e.role, e.intro, e.links, e.mode, e.visibility, e.ended_behavior,
+  const [r] = await db.execute(sql`select e.id, e.owner_id, e.title, e.starts_on::text as starts_on, e.ends_on::text as ends_on, e.venue, e.role, e.intro, e.links, e.mode, e.visibility, e.updated_at::text as version, e.ended_behavior,
       coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'key', m.storage_key) order by p.n) from unnest(e.photo_media_ids) with ordinality p(media_id, n)
         join media m on m.id = p.media_id and m.owner_id = e.owner_id), '[]') as photos
     from exhibitions e where e.id = ${id}`) as unknown as Row[];
@@ -56,6 +56,8 @@ export async function exhibitionView(viewerId: string | null, id: string): Promi
 }
 
 export type ExhibitionDraft = {
+  /** 저장 · 삭제할 때 돌려보내는 판 */
+  version: string;
   id: string; title: string; startsOn: string; endsOn: string; venue: string; role: string; intro: string; links: string[];
   photos: { id: string; url: string }[]; mode: Mode; visibility: CreatorVisibility; endedBehavior: Ended; works: { id: string; note: string }[];
 };
@@ -65,12 +67,12 @@ export async function exhibitionDraft(ownerId: string, id: string): Promise<Exhi
   if (!r || r.owner_id !== ownerId) return null;
   const works = await db.execute(sql`select x.project_id as id, x.label_text as note from exhibits x join projects pr on pr.id = x.project_id where x.exhibition_id = ${r.id} and pr.owner_id = ${ownerId} order by x.position`) as unknown as { id: string; note: string }[];
   return {
-    id: r.id, title: r.title, startsOn: r.starts_on ?? '', endsOn: r.ends_on ?? '', venue: r.venue, role: r.role, intro: r.intro, links: r.links.map((l) => l.url),
+    version: r.version, id: r.id, title: r.title, startsOn: r.starts_on ?? '', endsOn: r.ends_on ?? '', venue: r.venue, role: r.role, intro: r.intro, links: r.links.map((l) => l.url),
     photos: r.photos.map((p) => ({ id: p.id, url: mediaUrl(p.key) })), mode: r.mode, visibility: r.visibility, endedBehavior: r.ended_behavior, works: [...works],
   };
 }
 
-export type SaveExhibitionResult = { ok: true; id: string } | { error: string } | 'missing';
+export type SaveExhibitionResult = { ok: true; id: string; version: string } | { error: string } | 'missing';
 
 const pick = <T extends string>(v: unknown, from: readonly T[], or: T): T => ((from as readonly string[]).includes(String(v)) ? String(v) as T : or);
 
@@ -78,6 +80,7 @@ export async function saveExhibition(ownerId: string, form: FormData): Promise<S
   const id = String(form.get('id') ?? '');
   const old = id ? await rowOf(id) : null;
   if (id && old?.owner_id !== ownerId) return 'missing';
+  if (old && String(form.get('version') ?? '') !== old.version) return { error: STALE };
 
   const title = text(form.get('title'), LIMITS.title);
   if (!title) return { error: 'Enter a title.' };
@@ -120,21 +123,27 @@ export async function saveExhibition(ownerId: string, form: FormData): Promise<S
     visibility: pick(form.get('visibility'), CREATOR_VISIBILITIES, old?.visibility ?? 'private'),
     endedBehavior: pick(form.get('endedBehavior'), EXHIBITION_ENDED_BEHAVIORS, old?.ended_behavior ?? 'keep'),
   };
+  const written = { id: exhibitions.id, version: sql<string>`${exhibitions.updatedAt}::text` };
   const saved = await db.transaction(async (tx) => {
-    const eid = id || (await tx.insert(exhibitions).values({ ownerId, ...values }).returning({ id: exhibitions.id }))[0]!.id;
-    if (id) await tx.update(exhibitions).set(values).where(eq(exhibitions.id, eid));
+    // 위에서 확인한 뒤에 다른 저장이 먼저 끝났으면 0행 — 아무것도 바꾸지 않는다
+    const [row] = old
+      ? await tx.update(exhibitions).set(values).where(and(eq(exhibitions.id, old.id), unchanged(exhibitions.updatedAt, old.version))).returning(written)
+      : await tx.insert(exhibitions).values({ ownerId, ...values }).returning(written);
+    if (!row) return null;
+    const eid = row.id;
     await tx.delete(exhibits).where(eq(exhibits.exhibitionId, eid));
     if (works.length) await tx.insert(exhibits).values(works.map((w, position) => ({ exhibitionId: eid, position, ...w })));
-    return eid;
+    return row;
   });
-  return { ok: true, id: saved };
+  return saved ? { ok: true, ...saved } : { error: STALE };
 }
 
-export async function deleteExhibition(ownerId: string, id: string): Promise<boolean> {
+export async function deleteExhibition(ownerId: string, id: string, version: string): Promise<boolean | 'stale'> {
   if ((await rowOf(id))?.owner_id !== ownerId) return false;
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    const [gone] = await tx.delete(exhibitions).where(and(eq(exhibitions.id, id), unchanged(exhibitions.updatedAt, version))).returning({ id: exhibitions.id });
+    if (!gone) return 'stale';
     await dropShortLink(tx, 'exhibition', id);
-    await tx.delete(exhibitions).where(eq(exhibitions.id, id));
+    return true;
   });
-  return true;
 }
