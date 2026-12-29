@@ -1,5 +1,9 @@
 import { notFound } from '@api/request';
+import { eq } from 'drizzle-orm';
+import { journalEntries } from '@lefa/db';
 import { db } from '@api/lib/db';
+import { storyState } from '@api/lib/story';
+import { publishState } from '@api/lib/work-publish';
 import { ownRow, workDraft } from '@api/lib/work-draft';
 import type { ProjectPermissions } from '@lefa/db';
 import { creatorSpaceOn } from '@api/lib/creator-space';
@@ -21,6 +25,20 @@ import { mediaV2On } from '@api/lib/media-v2';
 import { BUILDLOG_CARD } from '@api/lib/studio-buildlog-config';
 import type { LoadArgs } from '@api/wire';
 
+type Composition = { blocks: number; scenes: number; storyChanged: boolean; journal: number; journalPublic: number };
+type Blocks = { blocks?: { data?: { points?: unknown[]; entries?: { journalId?: string }[] } }[] } | null;
+
+/** 작품 구성 바로가기의 수 — 주인 확인 뒤에만 부른다 */
+async function compositionOf(userId: string, projectId: string): Promise<Composition> {
+  const [story, entries] = await Promise.all([storyState(userId, projectId), db.select({ id: journalEntries.id }).from(journalEntries).where(eq(journalEntries.projectId, projectId))]);
+  const draft = (story.row?.draft as Blocks)?.blocks ?? [];
+  const shown = new Set(((story.row?.published as Blocks)?.blocks ?? []).flatMap((b) => b.data?.entries ?? []).map((e) => e.journalId));
+  return {
+    blocks: draft.length, scenes: draft.reduce((n, b) => n + (b.data?.points?.length ?? 0), 0), storyChanged: story.state !== 'none',
+    journal: entries.length, journalPublic: entries.filter((e) => shown.has(e.id)).length,
+  };
+}
+
 export async function load({ params, sp }: LoadArgs) {
   const id = params.id!;
   const v = await requireViewer(`/studio/projects/${id}`);
@@ -36,7 +54,8 @@ export async function load({ params, sp }: LoadArgs) {
   const tour = await showWorkTour(v.id); // 처음 한 번 저절로 열리는 둘러보기
   // 창작자 공간: 전시 구성 단추 · 제작 일지 탭 · 제작 방식 · 주제 · 설계와 다른 점 칸 (꺼져 있으면 읽지도 않는다).
   // 작업실: 편집 화면은 초안을 덧씌운 값을 본다 (p · workMeta). work = 유효 값(자동 저장의 from) · 공개값과 다른 칸 · 마지막 저장
-  let space: { storyOn?: boolean; workMeta?: { productionMethod: 'physical' | 'digital' | 'hybrid' | null; topics: string[]; designDiffNote: string }; work?: Awaited<ReturnType<typeof workDraft>> } = {};
+  let space: { storyOn?: boolean; workMeta?: { productionMethod: 'physical' | 'digital' | 'hybrid' | null; topics: string[]; designDiffNote: string; designReference: boolean }; work?: Awaited<ReturnType<typeof workDraft>>;
+    publishInfo?: { changes: number; contentPublishedAt: string | null }; composition?: Composition } = {};
   let shown = p;
   if (creatorSpaceOn()) {
     const work = await workDraft((await ownRow(db, v.id, p.id))!);
@@ -44,7 +63,11 @@ export async function load({ params, sp }: LoadArgs) {
     const permissions = Object.fromEntries(Object.entries(x).filter(([k]) => k.startsWith('permissions.')).map(([k, val]) => [k.slice(12), val])) as ProjectPermissions;
     shown = { ...p, title: x.title as string, description: x.description as string, category: x.category as string, tags: x.tags as string[], kind: x.kind as typeof p.kind, permissions,
       showcase: showcaseOf(Object.fromEntries(Object.entries(x).filter(([k, val]) => k.startsWith('showcase.') && val !== null).map(([k, val]) => [k.slice(9), val]))) };
-    space = { storyOn: true, work, workMeta: { productionMethod: x.productionMethod as 'physical' | 'digital' | 'hybrid' | null, topics: x.topics as string[], designDiffNote: x.designDiffNote as string } };
+    space = { storyOn: true, work, workMeta: { productionMethod: x.productionMethod as 'physical' | 'digital' | 'hybrid' | null, topics: x.topics as string[], designDiffNote: x.designDiffNote as string, designReference: x.designReference === true } };
+    // 게시 확인 단추의 "바뀐 내용 N개" · 방문자가 보는 게시본의 날짜 · 작품 구성 줄. 게시 상태는 Litor에서 온 작품(origin)이면 없다
+    const [state, composition] = await Promise.all([publishState(v.id, p.id), compositionOf(v.id, p.id)]);
+    space.publishInfo = { changes: state?.changes.length ?? 0, contentPublishedAt: state?.contentPublishedAt ?? p.publishedAt ?? null };
+    space.composition = composition;
   }
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).
   // returned: Media Lab에서 돌아온 주소(?from=media&mp=)의 작업 — 내 것이고 이 작품에 이어진 것일 때만 (아니면 조용히 무시)

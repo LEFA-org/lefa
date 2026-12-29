@@ -1,6 +1,6 @@
 import type { ProjectPermissions } from '@lefa/db';
 import { useState } from 'react';
-import { CheckCircle2, Circle } from 'lucide-react';
+import { Check, CheckCircle2, Circle } from 'lucide-react';
 import { Checkbox, Field, Input, NativeSelect, SegmentedControl, Switch, Tag, TagInput, Textarea } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
 import { Info } from 'lucide-react';
@@ -72,12 +72,12 @@ function BuildableChecklist({ ready }: { ready: BuildableReadiness }) {
   );
 }
 
-export function ProjectFields({ v, form, onChange }: { v?: { title: string; description: string; category: string; tags: string[]; kind: string }; form?: string; onChange?: () => void }) {
+export function ProjectFields({ v, form, onChange, errors }: { v?: { title: string; description: string; category: string; tags: string[]; kind: string }; form?: string; onChange?: () => void; errors?: { title?: string; description?: string } }) {
   const t = useT(); const [cat, setCat] = useState(v?.category ?? '');
   return (
     <>
-      <Field label={t('Title')} required><Input name="title" form={form} defaultValue={v?.title} maxLength={120} required autoFocus={!v} /></Field>
-      <Field label={t('Description')} helper={t('What is it, how big, what was hard? Shown on the work page.')}><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
+      <Field label={t('Title')} required error={errors?.title && t(errors.title)}><Input name="title" form={form} defaultValue={v?.title} maxLength={120} required autoFocus={!v} /></Field>
+      <Field label={t('Description')} helper={t('What is it, how big, what was hard? Shown on the work page.')} error={errors?.description && t(errors.description)}><Textarea name="description" form={form} defaultValue={v?.description} rows={4} /></Field>
       <div className="lf-two-col" style={{ gap: 16 }}>
         <Field label={t('Category')}><NativeSelect name="category" form={form} defaultValue={v?.category ?? ''} onChange={(e) => setCat(e.target.value)}><option value="">{t('Choose…')}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</NativeSelect></Field>
         <TagsField initial={v?.tags ?? []} form={form} onChange={onChange} category={cat} />
@@ -87,18 +87,23 @@ export function ProjectFields({ v, form, onChange }: { v?: { title: string; desc
   );
 }
 
-/** 제작 방식 · 주제 · 설계와 다른 점 (CREATOR_SPACE_ENABLED). 주제는 쉼표로 이어 보낸다 */
-export function WorkMetaFields({ v, form, onChange }: { v: { productionMethod: string | null; topics: string[]; designDiffNote: string }; form?: string; onChange?: () => void }) {
-  const t = useT(); const [topics, setTopics] = useState(v.topics);
-  const toggle = (key: string, on: boolean) => { setTopics(WORK_TOPICS.map(([k]) => k).filter((k) => (k === key ? on : topics.includes(k)))); onChange?.(); };
+/** 제작 방식 · 표현 목적(주제) · 설계 참고용 · 설계와 다른 점 (CREATOR_SPACE_ENABLED, 시안 5-S02). 주제는 쉼표로 이어 보낸다 */
+export function WorkMetaFields({ v, form, onChange }: { v: { productionMethod: string | null; topics: string[]; designDiffNote: string; designReference: boolean }; form?: string; onChange?: () => void }) {
+  const t = useT(); const [topics, setTopics] = useState(v.topics); const [method, setMethod] = useState(v.productionMethod ?? 'none');
+  const toggle = (key: string) => { setTopics(WORK_TOPICS.map(([k]) => k).filter((k) => (k === key ? !topics.includes(k) : topics.includes(k)))); onChange?.(); };
   return (
     <>
-      <Field label={t('Build method')}><NativeSelect name="productionMethod" form={form} defaultValue={v.productionMethod ?? ''}><option value="">{t('Choose…')}</option>{PRODUCTION_METHODS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</NativeSelect></Field>
+      <Field label={t('Build method (optional)')}>
+        <div><SegmentedControl aria-label={t('Build method')} value={method} onValueChange={(x) => { setMethod(x); onChange?.(); }} options={[{ value: 'none', label: t('Not chosen') }, ...PRODUCTION_METHODS.map(([k, l]) => ({ value: k as string, label: t(l) }))]} /></div>
+      </Field>
+      <input type="hidden" name="productionMethod" value={method === 'none' ? '' : method} form={form} />
       <div role="group" aria-labelledby="se-topics">
-        <span id="se-topics" className="lf-se__label">{t('Topics')}</span>
-        <div className="lf-se__topics">{WORK_TOPICS.map(([k, l]) => <Checkbox key={k} label={t(l)} checked={topics.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />)}</div>
+        <span id="se-topics" className="lf-se__label">{t('Purpose (optional · pick any)')}</span>
+        <div className="lf-wk__topics">{WORK_TOPICS.map(([k, l]) => <button key={k} type="button" aria-pressed={topics.includes(k)} onClick={() => toggle(k)}>{topics.includes(k) && <Check size={16} aria-hidden />}{t(l)}</button>)}</div>
         <input type="hidden" name="topics" value={topics.join(',')} form={form} />
       </div>
+      <Checkbox name="designReference" form={form} defaultChecked={v.designReference} onChange={() => onChange?.()} label={t('For design reference')} />
+      <p className="lf-caption lf-wk__hint">{t('Tells visitors the model isn’t finished yet.')}</p>
       <Field label={t('How it differs from the design')} helper={t('For example, parts or colors you changed while building.')}><Textarea name="designDiffNote" form={form} defaultValue={v.designDiffNote} rows={2} maxLength={CREATOR_SPACE_LIMITS.work.designDiffNote} /></Field>
     </>
   );

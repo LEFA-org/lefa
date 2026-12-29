@@ -51,7 +51,7 @@ export default {
     try {
       // 작품 편집 화면의 단추로 들어간다
       await owner.goto(`${base}/studio/projects/${workId}`);
-      await owner.getByRole('link', { name: 'Story', exact: true }).click();
+      await owner.getByRole('tab', { name: 'Story', exact: true }).click(); // 작업실: 전시 구성은 탭 줄에서
       await owner.getByRole('heading', { level: 1, name: 'Story' }).waitFor();
 
       await addBlock(owner, 'Artist’s words');

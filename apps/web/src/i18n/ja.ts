@@ -268,3 +268,4 @@ import { creatorWork } from './ja/creator-work'; Object.assign(ja, creatorWork);
 import { creatorJournal } from './ja/creator-journal'; Object.assign(ja, creatorJournal); // 제작 일지
 import { creatorPublish } from './ja/creator-publish'; Object.assign(ja, creatorPublish); // 게시 확인 · 게시 해제
 import { creatorExploreBase } from './ja/creator-explore-base'; Object.assign(ja, creatorExploreBase); // 탐색 · 검색 데이터 (제작 방식 · 주제)
+import { creatorSedit } from './ja/creator-sedit'; Object.assign(ja, creatorSedit); // 작업실 · 작품 편집
