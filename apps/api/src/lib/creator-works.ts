@@ -1,6 +1,6 @@
 // 시리즈 · 전시가 함께 쓰는 것: 담긴 작품 읽기 · 내 작품 목록 · 받은 값 다듬기.
 // 남에게 보이는 쪽은 늘 지금 목록에 나오는 공개 작품(projectPublic)만 — 비공개 · 링크 공개 · 초안 · 숨김 · 정지는 제목 · 표지 · id가 나가지 않는다
-import { sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL, type AnyColumn } from 'drizzle-orm';
 import { contentError } from './content-filter';
 import { CREATOR_SPACE_LIMITS } from './creator-space-config';
 import { db } from './db';
@@ -65,6 +65,9 @@ export async function shownCreator(viewerId: string | null, ownerId: string, han
   return r ? { ...toCreator(r.creator), bio: r.bio } : null;
 }
 
+export const STALE = 'This changed in another tab. Reload the page and save again.';
+/** 화면이 읽어 둔 판(updated_at을 글자 그대로)과 같은 행만 고치고 지운다 — 두 탭에서 고칠 때 나중 것이 먼저 것을 덮지 않게 */
+export const unchanged = (updatedAt: AnyColumn, version: string) => sql`${updatedAt}::text = ${version}`;
 /** 지울 때 그 대상의 짧은 주소도 (target_id에는 FK가 없다) */
 export const dropShortLink = (tx: Pick<typeof db, 'execute'>, kind: 'series' | 'exhibition', id: string) =>
   tx.execute(sql`delete from short_links where target_kind = ${kind} and target_id = ${id}`);

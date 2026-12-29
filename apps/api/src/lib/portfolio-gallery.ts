@@ -1,6 +1,6 @@
 // 전시관(A01 · A02)이 읽는 것. 남에게 보이는 것만 모은다: 작품은 projectPublic, 시리즈 · 전시는 visibility = 'public' (링크 공개는 목록에 넣지 않는다).
 // 주인이 정지됐는지 · 차단했는지는 부르는 쪽(프로필 로더)이 먼저 본다. 주인의 편집 미리보기도 같은 것을 쓴다 (방문자가 보는 모습)
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, getTableColumns } from 'drizzle-orm';
 import { portfolios, type PortfolioContent, type WebTourContent } from '@lefa/db';
 import { exhibitionStatus } from './creator-series-rules';
 import { CREATOR_SPACE_LIMITS } from './creator-space-config';
@@ -18,7 +18,8 @@ const key = (mediaId: ReturnType<typeof sql>) => sql`(select m.storage_key from 
 const url = (k: string | null) => (k ? mediaUrl(k) : null);
 
 export async function portfolioRow(userId: string) {
-  const [r] = await db.select().from(portfolios).where(eq(portfolios.userId, userId));
+  // version: 저장 · 게시 요청에 돌려보내는 판 (actions/portfolio)
+  const [r] = await db.select({ ...getTableColumns(portfolios), version: sql<string>`${portfolios.updatedAt}::text` }).from(portfolios).where(eq(portfolios.userId, userId));
   return r ?? null;
 }
 

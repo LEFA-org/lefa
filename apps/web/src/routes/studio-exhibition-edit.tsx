@@ -30,13 +30,18 @@ type Data = Awaited<ReturnType<typeof load>>;
 
 export default function StudioExhibitionEdit() {
   const d = useLoaderData<typeof clientLoader>();
-  const [version, setVersion] = useState(0);
-  return <Editor key={`${d.exhibition?.id ?? 'new'}:${version}`} d={d} onSaved={() => setVersion((v) => v + 1)} />;
+  // 저장하면 서버에서 다시 읽은 값으로 새로 시작한다. 내가 저장한 판이 읽혀 온 뒤에야 — 옛 값으로 새로 시작하면 다음 저장이 '다른 탭'이 된다
+  const [mine, setMine] = useState('');
+  const [shown, setShown] = useState('');
+  if (mine && d.exhibition?.version === mine && shown !== mine) setShown(mine);
+  return <Editor key={`${d.exhibition?.id ?? 'new'}:${shown}`} d={d} onSaved={setMine} />;
 }
 
-function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
+function Editor({ d, onSaved }: { d: Data; onSaved: (version: string) => void }) {
   const t = useT(); const { toast } = useToast(); const ask = useConfirm(); const navigate = useNavigate();
   const x = d.exhibition;
+  // 이 화면을 연 때의 판. 다시 읽혀도 바꾸지 않는다 — 다른 탭이 먼저 저장했으면 서버가 거절한다
+  const [opened] = useState(x?.version ?? '');
   const initial = useMemo(() => ({
     title: x?.title ?? '', startsOn: x?.startsOn ?? '', endsOn: x?.endsOn ?? '', venue: x?.venue ?? '', role: x?.role ?? EXHIBITION_ROLES[0] as string, intro: x?.intro ?? '',
     links: x?.links.length ? x.links : [''], keep: x?.photos.map((p) => p.id) ?? [], works: x?.works ?? [],
@@ -68,7 +73,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
       description: draft.mode === 'page' ? t('Visitors will see the page with its public works, photos and links.') : t('Visitors will see one line in your exhibition history.'),
     }))) return;
     const f = new FormData();
-    if (x) f.set('id', x.id);
+    if (x) { f.set('id', x.id); f.set('version', opened); }
     for (const k of ['title', 'startsOn', 'endsOn', 'venue', 'role', 'intro', 'mode', 'visibility', 'endedBehavior'] as const) f.set(k, draft[k]);
     f.set('links', JSON.stringify(draft.links.map((url) => ({ url }))));
     f.set('works', JSON.stringify(draft.works));
@@ -80,14 +85,14 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
         const r = await saveExhibition(f);
         if (!r?.ok) { guard.done(); toast({ title: t(r?.error ?? 'Couldn’t save. Check your connection and try again.'), tone: 'danger' }); return; }
         toast({ title: t('Exhibition saved'), tone: 'success' });
-        if (x) { guard.done(); onSaved(); } else await navigate(`${STUDIO_PORTFOLIO_PATH}/exhibitions/${r.id}`, { replace: true });
+        if (x) { guard.done(); onSaved(r.version!); } else await navigate(`${STUDIO_PORTFOLIO_PATH}/exhibitions/${r.id}`, { replace: true });
       } catch { guard.done(); toast({ title: t('Couldn’t save. Check your connection and try again.'), tone: 'danger' }); }
     });
   };
   const remove = async () => {
     if (!x || !(await ask({ title: t('Delete this exhibition record? Your works stay as they are.'), confirmLabel: t('Delete') }))) return;
     guard.markSaving();
-    const r = await deleteExhibition(x.id);
+    const r = await deleteExhibition(x.id, opened);
     if (!r?.ok) { guard.done(); toast({ title: t(r?.error ?? 'Couldn’t save. Check your connection and try again.'), tone: 'danger' }); return; }
     await navigate(STUDIO_PORTFOLIO_PATH);
   };
