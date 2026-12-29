@@ -253,3 +253,4 @@ import { mediaV31EntryKo } from './ko/media-v31-entry'; Object.assign(ko, mediaV
 // 웹 투어 (Media Lab v3.1 R05)
 import { mediaWebTour } from './ko/media-web-tour';
 Object.assign(ko, mediaWebTour);
+import { mediaPoints } from './ko/media-points'; Object.assign(ko, mediaPoints); // Media Lab 관람 포인트

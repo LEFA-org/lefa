@@ -60,10 +60,17 @@ import '@/styles/media-w2c.css';
 import '@/styles/media-d5-shell.css';
 import '@/styles/media-image.css';
 import { sceneName } from '@/lib/media/scene-name';
+import { useSearchParams } from 'react-router';
+import { PointsEditor } from '@/components/media/viewpoints/PointsEditor';
 
 export function EditorShell({ d }: { d: ShellData }) {
   const sh = useShell(d);
   const { s, ed, play, mode, phone, report } = sh;
+  // 관람 포인트 편집기: 카드뉴스 작업은 늘, 다른 작업은 ?points=1
+  const [query, setQuery] = useSearchParams();
+  const cardNews = s.viewpointFormat === 'card-news';
+  const pointsView = cardNews || query.get('points') === '1';
+  const setPoints = (on: boolean) => setQuery((prev) => { const q = new URLSearchParams(prev); if (on) q.set('points', '1'); else q.delete('points'); return q; }, { replace: true, preventScrollReset: true });
   const [touring, setTouring] = useState<'auto' | 'replay' | null>(null);
   useEffect(() => { if (d.tour && !sh.image) setTouring('auto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps — 처음 연 사람에게 한 번만 저절로 (로더의 tour)
 
@@ -139,7 +146,8 @@ export function EditorShell({ d }: { d: ShellData }) {
           {...(phone && sh.selText ? { 'data-text-sheet': '', style: { ['--mit-sheet-max' as string]: `${IMAGE_TEXT_PANEL.sheetMaxHeightVh}vh` } } : {})}>
           {/* 모델을 기다리는 템플릿 바꾸기 안내 — 늘 있는 라이브 영역 하나 (카드는 라디오라 그 안의 상태 글이 읽히지 않을 수 있다. 카드의 보이는 글은 aria-hidden) */}
           <span className="lf-visually-hidden" role="status" aria-live="polite" data-testid="tpl-pending-status">{sh.pendingTemplate ? sh.t('Your model is still loading. This template applies as soon as it’s ready.') : ''}</span>
-          <TopBar sh={sh} onTour={() => setTouring('replay')} />
+          {pointsView ? <><Banners sh={sh} /><PointsEditor sh={sh} onDone={() => setPoints(false)} /></> : <>
+          <TopBar sh={sh} onTour={() => setTouring('replay')} onPoints={() => { play.pause(); setPoints(true); }} />
           {phone && !sh.camEdit && !sh.image && <div className="lf-ed5-modebar"><ModeSwitch sh={sh} fullWidth /></div>}
           <Banners sh={sh} />
           {phone ? <PhoneBody sh={sh} onTour={() => setTouring('replay')} /> : (
@@ -155,6 +163,7 @@ export function EditorShell({ d }: { d: ShellData }) {
               {mode === 'fine' && <div className="lf-ed5-tl"><FineTuneTimeline sh={sh} /></div>}
             </div>
           )}
+          </>}
           <Dialogs sh={sh} />
           <AsmChunks />
           <MediaTour sh={sh} open={touring !== null} auto={touring === 'auto'} onClose={() => setTouring(null)} />

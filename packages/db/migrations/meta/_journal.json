@@ -507,6 +507,13 @@
       "breakpoints": true
     },
     {
+      "idx": 72,
+      "version": "7",
+      "when": 1798509352942,
+      "tag": "0072_viewpoint_copy",
+      "breakpoints": true
+    },
+    {
       "idx": 73,
       "version": "7",
       "when": 1798595734647,

@@ -84,3 +84,7 @@ export * from './instructions';
 // 이벤트 효과음 일정 (S8)
 export * from './audio-events';
 export * from './detail-edit';
+// 공통 관람 포인트 (PRD v3.1 R02 · R03)
+export * from './viewpoints';
+export * from './viewpoint-check';
+export * from './viewpoint-ops';

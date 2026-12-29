@@ -254,3 +254,4 @@ import { mediaV31EntryJa } from './ja/media-v31-entry'; Object.assign(ja, mediaV
 // 웹 투어 (Media Lab v3.1 R05)
 import { mediaWebTour } from './ja/media-web-tour';
 Object.assign(ja, mediaWebTour);
+import { mediaPoints } from './ja/media-points'; Object.assign(ja, mediaPoints); // Media Lab 관람 포인트
