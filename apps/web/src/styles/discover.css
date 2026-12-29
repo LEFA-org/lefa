@@ -101,6 +101,13 @@
 @media (max-width: 760px) {
   /* M01: 탭 + 다른 보기로 가는 아이콘 하나. 거르기 단추는 데스크톱만 */
   .lf-feedfilter { display: none; }
+  /* 창작자 공간에서는 주제 · 제작 방식이 거르기 안에 있어 폰에도 보인다 */
+  .lf-ex-barend .lf-feedfilter { display: inline-flex; }
+  /* 탭 넷 + 거르기 + 보기 전환이 390px에 들어가게: 좁으면 탭만 옆으로 민다 */
+  .lf-explore-bar:has(.lf-ex-barend .lf-feedfilter) > .lf-row:first-child { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .lf-explore-bar:has(.lf-ex-barend .lf-feedfilter) > .lf-row:first-child .ult-button { padding: 0 4px; flex: none; }
+  .lf-explore-bar:has(.lf-ex-barend .lf-feedfilter) > .lf-row:first-child .lf-tabs { gap: 0; }
+  .lf-explore-bar:has(.lf-ex-barend .lf-feedfilter) .lf-ex-barend { flex: none; }
   .lf-explore-bar .lf-tabs .ult-button { padding: 0 10px; }
   .lf-viewnav [aria-current="page"] { display: none; }
   .lf-toolbar__row { justify-content: flex-start; }

@@ -17,6 +17,7 @@
 .lf-ge-card[data-hidden] .lf-ge-card__title b { color: var(--color-text-secondary); }
 .lf-ge-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; }
 .lf-ge-card__title { display: flex; flex: 1 1 140px; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 48px; justify-content: center; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-ge-card__head .lf-pf-grip { width: 44px; height: 44px; margin-left: -10px; }
 .lf-ge-card__ctl { display: flex; align-items: center; gap: 4px; }
 .lf-ge-card__ctl .ult-icon-button, .lf-ge-pick .ult-icon-button { min-width: 44px; min-height: 44px; }
 .lf-ge-switch { display: grid; place-items: center; min-width: 48px; min-height: 44px; }
