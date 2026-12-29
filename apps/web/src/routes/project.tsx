@@ -46,6 +46,7 @@ import { TourBlock } from '@/components/tour/TourBlock';
 import { SceneView } from '@/components/story/SceneView';
 import { SeriesNav } from '@/components/creator/SeriesNav';
 import { StoryPage } from '@/components/story/StoryPage';
+import { hasPurchaseInfo, PurchaseInfo } from '@/components/story/PurchaseInfo';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { rich } from '@/components/DocPage';
 import type { load, Tab } from '@api/loaders/project';
@@ -135,10 +136,11 @@ function ProjectView() {
         </div>}
         sections={tabs.filter(([tb]) => tb !== 'overview').map(([tb, l]) => ({ href: href(tb), label: t(l) }))}
         galleryHref={p.media.length > 0 ? href('gallery') : null} creatorHref={profileHref(p.owner)}
+        purchase={hasPurchaseInfo(d) ? <PurchaseInfo d={d} designDiffNote={d.story.designDiffNote} /> : null}
         extras={<>
           {d.tour && <TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} />}
           {d.sources.some((s) => s.embed) && <Videos list={d.sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
-          <SideCards d={d} href={href} />
+          <SideCards d={d} href={href} gathered={hasPurchaseInfo(d)} />
           {p.tags.length > 0 && <div className="lf-tagwrap">{p.tags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}&tab=projects`} className="lf-proj-tag">#{tag}</Link>)}</div>}
         </>}
         commentCount={[...(d.comments ?? []), ...d.story.sceneComments].reduce((n, c) => n + 1 + c.replies.length, 0)}
@@ -325,14 +327,15 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
     </div>
   );
 }
-/** 작품의 링크 · 설명서 · 3D · 부품 · 출처 · 이용 허락 (Overview 오른쪽, 스토리 화면에서는 본문 뒤) */
-function SideCards({ d, href }: { d: Data; href: (t: Tab, extra?: string) => string }) {
+/** 작품의 링크 · 설명서 · 3D · 부품 · 출처 · 이용 허락 (Overview 오른쪽, 스토리 화면에서는 본문 뒤).
+ *  gathered: 링크 · 설명서 · 부품 · 이용 허락을 "구매 정보" 구역이 대신 보여 줄 때 (C01) */
+function SideCards({ d, href, gathered }: { d: Data; href: (t: Tab, extra?: string) => string; gathered?: boolean }) {
   const { p, has3d, instructions, topParts, counts, specs, sources } = d; const t = useT();
   const steps = specs.steps;
   return (
     <>
-        <ProjectLinks links={d.externalLinks} isOwner={p.isOwner} />
-        {(instructions || (steps && p.kind === 'buildable')) && (
+        {!gathered && <ProjectLinks links={d.externalLinks} isOwner={p.isOwner} />}
+        {!gathered && (instructions || (steps && p.kind === 'buildable')) && (
           <section className="lf-panel lf-proj-card" aria-label={t('Instructions')}>
             <h2 className="lf-proj-card__title">{t('Instructions')}</h2>
             <div className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
@@ -354,7 +357,7 @@ function SideCards({ d, href }: { d: Data; href: (t: Tab, extra?: string) => str
             <LinkButton href={href('3d')} variant="secondary" full icon={<Box size={16} />}>{t('View in 3D')}</LinkButton>
           </section>
         )}
-        {topParts.length > 0 && (
+        {!gathered && topParts.length > 0 && (
           <section className="lf-panel lf-proj-card" aria-label={t('Parts')}>
             <h2 className="lf-proj-card__title">{t('Parts')}</h2>
             <ul className="lf-proj-card__parts">{topParts.map((tp) => <li key={`${tp.name}:${tp.color}`}><span>{tp.name} · {tp.color}</span><span className="lf-muted">× {tp.count}</span></li>)}</ul>
@@ -362,7 +365,7 @@ function SideCards({ d, href }: { d: Data; href: (t: Tab, extra?: string) => str
           </section>
         )}
         {sources.length > 0 && <OriginalSources sources={sources} has3d={has3d} hasParts={counts.parts > 0} />}
-        <LicenseCard p={p} viewable={has3d && p.permissions.viewModel !== 'nobody'} />
+        {!gathered && <LicenseCard p={p} viewable={has3d && p.permissions.viewModel !== 'nobody'} />}
     </>
   );
 }

@@ -70,7 +70,7 @@ export default {
       const nav = p.getByRole('navigation', { name: 'Studio' });
 
       // 1. 만들기 메뉴: 키보드로 연다(↓ → 첫 항목에 포커스) · 넷 · Esc는 단추로 포커스를 돌려준다
-      const create = p.getByRole('button', { name: 'Create' });
+      const create = p.getByRole('button', { name: 'Create' }).and(p.locator(':not(.lf-header button, .lf-tabbar button)'));
       const menu = p.getByRole('menu', { name: 'Create' });
       await create.focus(); await p.keyboard.press('ArrowDown'); await menu.waitFor();
       expect((await items(menu)).join(' | ') === CREATE.join(' | '), `the Create menu is not ${CREATE.join(' | ')}: ${(await items(menu)).join(' | ')}`);
@@ -150,7 +150,7 @@ export default {
       // ── 라이트: 같은 화면의 axe
       const l = await open('light', 1440);
       await l.goto(`${base}/studio`, { waitUntil: 'networkidle' }); await noTour(l);
-      await l.getByRole('button', { name: 'Create' }).click(); await l.getByRole('menu', { name: 'Create' }).waitFor(); await axe(l, 'Create menu (light)');
+      await l.getByRole('button', { name: 'Create' }).and(l.locator(':not(.lf-header button, .lf-tabbar button)')).click(); await l.getByRole('menu', { name: 'Create' }).waitFor(); await axe(l, 'Create menu (light)');
       await l.keyboard.press('Escape');
       for (const [path, label] of [['/studio/projects', 'Works'], ['/studio/posts', 'Posts'], ['/studio/posts/new', 'New post'], [`/studio/import/${jobs.single}/complete`, 'Import complete'], [`/studio/projects/${work.id}?created=1&tab=showcase`, 'new work on Showcase']]) {
         await l.goto(`${base}${path}`, { waitUntil: 'networkidle' }); await axe(l, `${label} (light)`);
@@ -169,7 +169,7 @@ export default {
       for (const name of ['Back to Lefa', 'Settings']) expect(await side.getByRole('link', { name }).isVisible(), `the phone drawer lost “${name}”`);
       expect(await side.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).isVisible(), 'the phone drawer has no Works');
       await noSideways(q, 'phone drawer'); await small(q, 'phone drawer'); await axe(q, 'phone drawer (dark)'); await shot(q, 'phone-drawer');
-      await side.getByRole('button', { name: 'Create' }).click(); const qm = q.getByRole('menu', { name: 'Create' }); await qm.waitFor();
+      await side.getByRole('button', { name: 'Create' }).and(side.locator(':not(.lf-header button, .lf-tabbar button)')).click(); const qm = q.getByRole('menu', { name: 'Create' }); await qm.waitFor();
       expect((await items(qm)).join(' | ') === CREATE.join(' | '), `phone Create menu: ${(await items(qm)).join(' | ')}`);
       await small(q, 'phone Create menu', /menuitem/); await axe(q, 'phone Create menu (dark)'); await shot(q, 'phone-create');
       await q.keyboard.press('Escape');

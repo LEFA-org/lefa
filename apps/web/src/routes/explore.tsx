@@ -4,6 +4,7 @@ import { useLoaderData, useLocation, useNavigation } from 'react-router';
 import { ChipLink } from '@/components/ChipLink';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { ExploreBar } from '@/components/ExploreBar';
+import { ExploreFilters, ExploreIntro, MoreBlocks, PickedScenes } from '@/components/ExploreHome';
 import { ExploreFirstVisit } from '@/components/ExploreFirstVisit';
 import { GalleryToolbar } from '@/components/GalleryToolbar';
 import { LegalLinks } from '@/components/LegalLinks';
@@ -44,10 +45,11 @@ export default function ExplorePage() {
   const d = useLoaderData<typeof loader>();
   const switching = useSwitching(); const t = useT();
   if (d.view === 'gallery') {
-    const { tab, items, total, cats, page, hasMore, starter } = d;
+    const { tab, items, total, cats, page, hasMore, starter, creator } = d;
     return (
       <main className="lf-page">
-        <ExploreBar view="gallery" tab={tab} left={<h1 className="lf-title">{t('Gallery')}</h1>} />
+        <ExploreBar view="gallery" tab={tab} space={!!creator} left={<h1 className="lf-title">{t('Gallery')}</h1>} />
+        {creator && <ExploreFilters filters={creator.filters} />}
         <GalleryToolbar categories={cats.map((c) => c.name)} total={total} />
         {items.length ? (
           <><div className="lf-grid" data-pending={switching || undefined}>{items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>{hasMore && <ShowMore page={page} />}</>
@@ -60,34 +62,44 @@ export default function ExplorePage() {
     );
   }
 
-  const { tab, filters, posts, page, hasMore, suggested, cats, tags, tagsTrending, viewerId, signedIn, welcome, starter } = d;
+  const { tab, filters, posts, page, hasMore, suggested, cats, tags, tagsTrending, viewerId, signedIn, welcome, starter, creator } = d;
+  const blocks = creator?.blocks;
+  // 추천 묶음은 게시물 사이에: 첫 글 뒤에 장면, 둘째 글 뒤에 나머지. 글이 모자라면 끝에 모은다
+  const scenesAt = blocks ? Math.min(1, posts.length) : -1; const moreAt = blocks ? Math.min(2, posts.length) : -1;
+  const inserted = (n: number) => <>{n === scenesAt && <PickedScenes scenes={blocks!.scenes} />}{n === moreAt && <MoreBlocks blocks={blocks!} />}</>;
+  const suggestInline = suggested.length > 0 && (
+    <section className="lf-suggest" aria-label={t('Suggested creators')}>
+      <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Suggested creators')}</h2><Link href="/creators" className="lf-caption">{t('See all')}</Link></div>
+      <div className="lf-scroll-x">{suggested.map((c) => (
+        <div key={c.id} className="lf-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, background: 'var(--color-bg-surface-2)' }}>
+          <Link href={profileHref(c)}><CreatorAvatar c={c} size="lg" /></Link><b style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</b>
+          <span className="lf-caption">{c.topCategory ? t(c.topCategory) : t('Creator')}</span><FollowButton userId={c.id} following={c.following} />
+        </div>))}</div>
+    </section>
+  );
   return (
     <main className="lf-page">
-      <ExploreBar view="feed" tab={tab} categories={cats.map((c) => c.name)} />
+      {creator && !signedIn && <ExploreIntro samples={creator.samples} />}
+      <ExploreBar view="feed" tab={tab} categories={cats.map((c) => c.name)} space={!!creator} />
+      {creator && <ExploreFilters filters={creator.filters} />}
       <div className="lf-feed-layout">
         {switching ? <FeedColumnSkeleton /> : <div className="lf-feed-col">
           {welcome && <WelcomeImport name={welcome.name} />}
           {posts.length === 0 && (tab === 'following'
             ? <EmptyState title={signedIn ? t('Follow creators to fill this tab') : t('Log in to see who you follow')} description={t('Posts from creators you follow show up here.')} actions={<LinkButton href={signedIn ? '/creators' : '/login?next=/explore?tab=following'} variant="primary">{signedIn ? t('Find creators') : t('Log in')}</LinkButton>} />
-            : filters.kind || filters.has3d || filters.category
+            : filters.kind || filters.has3d || filters.category || filters.topic || filters.made
               ? <EmptyState icon={<SlidersHorizontal size={20} />} title={t('No posts match these filters')} description={t('Remove a filter to see more builds.')} actions={<LinkButton href={tab === 'for-you' ? '/explore' : `/explore?tab=${tab}`} variant="primary">{t('Clear filters')}</LinkButton>} />
               : starter ? <ExploreFirstVisit starter={starter} signedIn={signedIn} />
               : <EmptyState title={t('Nothing here yet')} description={t('Be the first to post a build.')} />)}
+          {inserted(0)}
           {posts.map((p, i) => (
             <div key={p.id} style={{ display: 'contents' }}>
-              <PostCard p={p} viewerId={viewerId} />
-              {i === 0 && suggested.length > 0 && (
-                <section className="lf-suggest" aria-label={t('Suggested creators')}>
-                  <div className="lf-row lf-row--between"><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('Suggested creators')}</h2><Link href="/creators" className="lf-caption">{t('See all')}</Link></div>
-                  <div className="lf-scroll-x">{suggested.map((c) => (
-                    <div key={c.id} className="lf-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, background: 'var(--color-bg-surface-2)' }}>
-                      <Link href={profileHref(c)}><CreatorAvatar c={c} size="lg" /></Link><b style={{ fontSize: 14, fontWeight: 500 }}>{c.displayName}</b>
-                      <span className="lf-caption">{c.topCategory ? t(c.topCategory) : t('Creator')}</span><FollowButton userId={c.id} following={c.following} />
-                    </div>))}</div>
-                </section>
-              )}
+              <PostCard p={p} viewerId={viewerId} work={creator ? creator.extras[p.id] ?? null : undefined} />
+              {!creator && i === 0 && suggestInline}
+              {inserted(i + 1)}
             </div>
           ))}
+          {creator && suggestInline}
           {hasMore && <ShowMore page={page} />}
         </div>}
         <aside className="lf-aside">

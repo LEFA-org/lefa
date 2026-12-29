@@ -4,9 +4,9 @@ import { db } from '../db';
 import type { FeedPostData } from '../view';
 import { liveCover } from '../published-media';
 import { creatorJson, mediaJson, postVisible, projectListedFor, toCreator, toMedia } from './shared';
-import { projectListed } from '../visibility';
+import { projectListed, projectPublic } from '../visibility';
 
-export type FeedTab = 'for-you' | 'following' | 'trending';
+export type FeedTab = 'for-you' | 'following' | 'trending' | 'latest';
 
 const postSelect = (viewerId: string | null) => sql`
   select po.id, po.kind, po.body, po.created_at, po.edited_at, po.origin,
@@ -54,7 +54,7 @@ function toPost(r: Row): FeedPostData {
  *    지난 7일의 반응 순으로 시작한다
  * 추천(For you · Trending)에서는 숨긴 것 · 정지된 사람 · 비공개 · 차단 외에, 검토를 기다리는 신고가 3건 이상인 글과 내가 신고한 글도 뺀다
  */
-export type FeedFilters = { kind?: 'progress' | 'showcase' | 'general'; has3d?: boolean; category?: string };
+export type FeedFilters = { kind?: 'progress' | 'showcase' | 'general'; has3d?: boolean; category?: string; topic?: string; made?: string };
 const engagement = sql`((select count(*) from likes l where l.post_id = po.id)
   + 2 * (select count(*) from comments c where c.target_kind = 'post' and c.target_id = po.id and c.deleted_at is null and c.hidden_at is null)
   + 3 * (select count(*) from saves sv where sv.target_kind = 'post' and sv.target_id = po.id))`;
@@ -84,7 +84,10 @@ export async function feedPostsFiltered(viewerId: string | null, tab: FeedTab, f
   if (f.kind) where.push(sql`po.kind = ${f.kind}`);
   if (f.has3d) where.push(sql`exists (select 1 from revisions r where r.id = po.revision_id and r.status = 'ready')`);
   if (f.category) where.push(sql`exists (select 1 from projects pr where pr.id = po.project_id and pr.category = ${f.category})`);
-  if (tab === 'following') {
+  // 주제 · 제작 방식 (E01): 지금 목록에 나오는 작품의 것만 본다 — 비공개 작품의 값으로는 걸리지 않는다
+  if (f.topic || f.made) where.push(sql`exists (select 1 from projects pr where pr.id = po.project_id and ${projectPublic()}
+    ${f.topic ? sql`and ${f.topic} = any(pr.topics)` : sql``} ${f.made ? sql`and pr.production_method = ${f.made}` : sql``})`);
+  if (tab === 'following' || tab === 'latest') {
     const rows = await db.execute(sql`${postSelect(viewerId)} where ${sql.join(where, sql` and `)} order by po.created_at desc limit ${limit}`);
     return (rows as unknown as Row[]).map(toPost);
   }

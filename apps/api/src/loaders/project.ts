@@ -1,4 +1,7 @@
+import { eq } from 'drizzle-orm';
+import { projects } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
+import { db } from '@api/lib/db';
 import { hiddenNotice } from '@api/lib/moderation';
 import { recordPageView } from '@api/lib/analytics-events';
 import { recordView } from '@api/lib/stats';
@@ -98,6 +101,8 @@ export async function load({ params, sp }: LoadArgs) {
     // 장면에 남긴 감상: 지금 있는 장면의 것만 (지운 장면의 감상은 다른 장면에 붙이지 않는다)
     sceneComments: (await threads(viewerId, 'project', p.id, 'all')).filter((c) => findScene(published.blocks, c.scene?.blockId, c.scene?.pointId)),
     scene: at ? { blockId: at.block.id, pointId: at.point.id } : null,
+    // 작가가 적은 "설계와 실물의 차이" — 구매 정보 구역의 안내 (C01)
+    designDiffNote: (await db.select({ note: projects.designDiffNote }).from(projects).where(eq(projects.id, p.id)))[0]!.note,
   } : null;
   // 시리즈에서 들어온 작품 (?series=): 스토리가 없는 화면에도 그 시리즈의 이전 · 다음 작품
   const nav = tab === 'overview' && !story && sp.series && creatorSpaceOn() ? await seriesNav(viewerId, p.id, p.owner.id, sp.series) : null;
