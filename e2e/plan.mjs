@@ -228,3 +228,5 @@ ORDER.push('294-story-showcase'); NEEDS['294-story-showcase'] = [];
 ORDER.push('291-creator-gallery'); NEEDS['291-creator-gallery'] = [];
 
 // 작업실 개편 자리 (각 갈래가 시나리오를 더할 때 ORDER.push): 295-studio-autosave (S01 · S02) · 296-journal (J01) · 297-publish-check (S04)
+// 제작 일지 (J01, CREATOR_SPACE_ENABLED): 시드 계정 sana
+ORDER.push('296-journal'); NEEDS['296-journal'] = [];

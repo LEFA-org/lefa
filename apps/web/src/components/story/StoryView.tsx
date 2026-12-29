@@ -85,7 +85,9 @@ function Block({ b, files, projectId, preview, selected }: { b: StoryBlockConten
                 {e.title && <h3>{e.title}</h3>}
                 {e.text && <p className="lf-muted">{e.text}</p>}
               </div>
-              {e.mediaId ? <Shot file={files[e.mediaId]} alt="" className="lf-story__thumb" /> : <span />}
+              {e.mediaIds && e.mediaIds.length > 1
+                ? <span className="lf-story__thumbs">{e.mediaIds.map((m) => <Shot key={m} file={files[m]} alt="" className="lf-story__thumb" />)}</span>
+                : e.mediaId ? <Shot file={files[e.mediaId]} alt="" className="lf-story__thumb" /> : <span />}
             </li>
           ))}
         </ul>
