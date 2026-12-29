@@ -6,6 +6,7 @@ import { GalleryToolbar } from '@/components/GalleryToolbar';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { MobileSearch } from '@/components/MobileSearch';
+import { SpaceSearch } from '@/components/search/SpaceSearch';
 import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
 import { FollowButton } from '@/components/SocialButtons';
@@ -16,13 +17,15 @@ import { EmptyState } from '@/ui';
 import { profileHref } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import type { load } from '@api/loaders/search';
+import '@/styles/search.css';
 
 export const loader = apiLoader<typeof load>('search');
 export const meta = ({ loaderData }: { loaderData?: { q: string } }) => title(loaderData?.q ? `“${loaderData.q}” — Search` : 'Search');
 const TABS = [['posts', 'Posts'], ['projects', 'Works'], ['creators', 'Creators']] as const;
 
 export default function SearchPage() {
-  const { q, typed, tab, tags, vid, counts, projects, posts, people, cats, popular, tryWords } = useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof loader>();
+  const { q, typed, tab, tags, vid, counts, projects, posts, people, cats, popular, tryWords, space } = data;
   const t = useT();
   if (!q || !counts) {
     return (
@@ -35,6 +38,19 @@ export default function SearchPage() {
       </main>
     );
   }
+  const creatorsPanel = people && (people.length > 0
+    ? <div className="lf-people">{people.map((c) => (
+      <div key={c.id} className="lf-row lf-panel" style={{ gap: 12 }}>
+        <Link href={profileHref(c)}><CreatorAvatar c={c} size="md" /></Link>
+        <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory ? t(c.topCategory) : t('Creator'), t.plural(c.followers, 'follower')].join(' · ')}</div></Link>
+        {vid !== c.id && <FollowButton userId={c.id} following={c.following} />}
+      </div>))}</div>
+    : <EmptyState icon={<Search size={20} />} title={t('No creators match “{q}”', { q })} description={t('Try the Works or Posts tab.')} />);
+  const postsPanel = posts && (posts.length > 0
+    ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((p) => <PostCard key={p.id} p={p} viewerId={vid} />)}</div>
+    : <EmptyState icon={<Search size={20} />} title={t('No posts match “{q}”', { q })} description={t('Try the Works or Creators tab.')} />);
+  // CREATOR_SPACE_ENABLED: 결과가 있으면 E02 화면 (결과가 하나도 없을 때는 아래의 같은 안내)
+  if (space && counts.projects + counts.posts + counts.creators + counts.series + counts.exhibitions > 0) return <SpaceSearch data={data} creatorsPanel={creatorsPanel} postsPanel={postsPanel} />;
   const href = (k: string) => `/search?q=${encodeURIComponent(q)}&tab=${k}`;
   const total = counts.posts + counts.projects + counts.creators;
   return (
@@ -65,17 +81,8 @@ export default function SearchPage() {
           {tab === 'projects' && projects && (projects.items.length > 0
             ? <div className="lf-grid">{projects.items.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
             : <EmptyState icon={<Search size={20} />} title={t('No works match these filters')} description={t('Remove a filter to see more.')} />)}
-          {tab === 'creators' && people && (people.length > 0
-            ? <div className="lf-people">{people.map((c) => (
-              <div key={c.id} className="lf-row lf-panel" style={{ gap: 12 }}>
-                <Link href={profileHref(c)}><CreatorAvatar c={c} size="md" /></Link>
-                <Link href={profileHref(c)} className="lf-grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{c.displayName}</div><div className="lf-caption">{[c.topCategory ? t(c.topCategory) : t('Creator'), t.plural(c.followers, 'follower')].join(' · ')}</div></Link>
-                {vid !== c.id && <FollowButton userId={c.id} following={c.following} />}
-              </div>))}</div>
-            : <EmptyState icon={<Search size={20} />} title={t('No creators match “{q}”', { q })} description={t('Try the Works or Posts tab.')} />)}
-          {tab === 'posts' && posts && (posts.length > 0
-            ? <div className="lf-feed-col" style={{ maxWidth: 720 }}>{posts.map((p) => <PostCard key={p.id} p={p} viewerId={vid} />)}</div>
-            : <EmptyState icon={<Search size={20} />} title={t('No posts match “{q}”', { q })} description={t('Try the Works or Creators tab.')} />)}
+          {tab === 'creators' && creatorsPanel}
+          {tab === 'posts' && postsPanel}
         </div>
       )}
     </main>

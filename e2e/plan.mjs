@@ -226,3 +226,5 @@ ORDER.push('292-creator-series'); NEEDS['292-creator-series'] = [];
 ORDER.push('294-story-showcase'); NEEDS['294-story-showcase'] = [];
 // 창작자 공간 › 작가 전시관 (A01 · A02, CREATOR_SPACE_ENABLED): 시드 계정 jun
 ORDER.push('291-creator-gallery'); NEEDS['291-creator-gallery'] = [];
+// 검색 E02 (CREATOR_SPACE_ENABLED): 시리즈 · 전시 탭, 주제 · 제작 방식 · 감상 방식 거르기 (시드 계정 jun)
+ORDER.push('299-creator-search'); NEEDS['299-creator-search'] = [];

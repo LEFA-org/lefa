@@ -3,10 +3,11 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import type { ProjectCardData } from '../view';
 import { liveCover } from '../published-media';
+import { facetWhere, type WorkFacets } from './work-facets';
 import { interestFactor, interestsOf } from './posts';
 import { blockedBetween, buildableReady, creatorJson, mediaJson, projectListedFor, projectPublic, projectReachable, toCreator, toMedia } from './shared';
 
-export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string; order?: string[] };
+export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string; order?: string[]; facets?: WorkFacets };
 
 const cardSelect = (viewerId: string | null) => sql`
   select pr.id, pr.title, pr.category, case when ${buildableReady()} then 'buildable' else 'showcase' end as kind, pr.status, pr.visibility, pr.updated_at,
@@ -38,6 +39,7 @@ export async function galleryProjects(viewerId: string | null, f: GalleryFilters
   if (f.category) where.push(sql`lower(pr.category) = lower(${f.category})`);
   if (f.buildable) where.push(buildableReady());
   if (f.has3d) where.push(sql`exists (select 1 from revisions rv where rv.id = pr.current_revision_id and rv.status = 'ready' and (rv.capabilities->>'view3d')::boolean)`);
+  if (f.facets) where.push(...facetWhere(f.facets));
   if (f.q) { const like = `%${f.q.replace(/[%_]/g, '')}%`; where.push(sql`(pr.title ilike ${like} or pr.description ilike ${like} or exists (select 1 from unnest(pr.tags) t where t ilike ${like}))`); }
   const popularity = sql`((select count(*) from saves s where s.target_kind = 'project' and s.target_id = pr.id) * 2 + (select count(*) from posts po join likes l on l.post_id = po.id where po.project_id = pr.id))`;
   const order = f.collectionId ? sql`(select added_at from collection_items ci where ci.collection_id = ${f.collectionId} and ci.project_id = pr.id) desc`

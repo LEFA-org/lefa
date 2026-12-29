@@ -264,3 +264,4 @@ Object.assign(ko, creatorSeries);
 import { creatorStory } from './ko/creator-story'; Object.assign(ko, creatorStory); // 스토리 쇼케이스
 import { creatorPortfolio } from './ko/creator-portfolio'; Object.assign(ko, creatorPortfolio); // 작가 전시관
 import { creatorExploreBase } from './ko/creator-explore-base'; Object.assign(ko, creatorExploreBase); // 탐색 · 검색 데이터 (제작 방식 · 주제)
+import { creatorSearch } from './ko/creator-search'; Object.assign(ko, creatorSearch); // 검색 (E02)
