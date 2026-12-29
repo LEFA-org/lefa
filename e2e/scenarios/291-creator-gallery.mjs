@@ -45,6 +45,14 @@ export default {
     await dialog.getByText('Nomad Rover', { exact: true }).click();
     await dialog.getByRole('button', { name: 'Done' }).click();
     await order.getByRole('switch', { name: 'Show Exhibitions' }).click({ force: true });
+    // 손잡이로 끌어서 옮기고 되돌리기
+    const titles = () => order.locator('.lf-ge-card__title b').allTextContents();
+    const before = await titles();
+    const grip = order.getByRole('button', { name: `Move ${before[1]}`, exact: true });
+    await grip.dragTo(order.locator('li.lf-ge-card').nth(0));
+    expect((await titles())[0] === before[1], `dragging a section did not move it: ${await titles()}`);
+    await grip.dragTo(order.locator('li.lf-ge-card').nth(1));
+    expect(`${await titles()}` === `${before}`, `dragging back did not restore the order: ${await titles()}`);
     await order.getByRole('button', { name: 'Move Every work up' }).click();
     await saved();
     await p.reload();

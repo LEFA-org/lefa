@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, Chip, IconButton, NativeSelect, Popover, Switch } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { LinkButton } from './LinkButton';
+import { PRODUCTION_METHODS, WORK_TOPICS } from '@api/lib/creator-space-config';
 
 export type ExploreView = 'feed' | 'gallery';
 export type ExploreTab = 'for-you' | 'following' | 'trending' | 'latest';
@@ -33,26 +34,36 @@ export function ExploreBar({ view, tab, left, categories, space }: { view: Explo
           </nav>
         </div>
       ) : left}
-      {space ? <div className="lf-ex-barend">{view === 'feed' && <FeedFilter categories={categories ?? []} />}{viewNav}</div> : viewNav}
+      {space ? <div className="lf-ex-barend"><FeedFilter categories={categories ?? []} space gallery={view === 'gallery'} />{viewNav}</div> : viewNav}
     </div>
   );
 }
 
 const KINDS = [['', 'All posts'], ['progress', 'Progress'], ['showcase', 'Showcase'], ['general', 'General']] as const;
 
-/** 피드 거르기: 글 종류 · 3D가 붙은 글 · 분류. 상태는 URL에 */
-function FeedFilter({ categories }: { categories: string[] }) {
+/** 거르기 단추 하나: 주제 · 제작 방식(창작자 공간), 글 종류 · 3D가 붙은 글 · 분류(피드). 갤러리의 3D · 분류는 아래 도구 줄에 있다. 상태는 URL에 */
+function FeedFilter({ categories, space, gallery }: { categories: string[]; space?: boolean; gallery?: boolean }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams();
   const [open, setOpen] = useState(false); const t = useT();
   const kind = sp.get('kind') ?? ''; const has3d = sp.get('3d') === '1'; const category = sp.get('category') ?? '';
-  const count = (kind ? 1 : 0) + (has3d ? 1 : 0) + (category ? 1 : 0);
+  const topic = space ? sp.get('topic') ?? '' : ''; const made = space ? sp.get('made') ?? '' : '';
+  const count = (topic ? 1 : 0) + (made ? 1 : 0) + (gallery ? 0 : (kind ? 1 : 0) + (has3d ? 1 : 0) + (category ? 1 : 0));
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); n.delete('page'); if (!v) n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
-  const clear = () => { const n = new URLSearchParams(sp); for (const k of ['kind', '3d', 'category', 'page']) n.delete(k); router.replace(`${path}${n.size ? `?${n}` : ''}`, { scroll: false }); setOpen(false); };
+  const clear = () => { const n = new URLSearchParams(sp); for (const k of gallery ? ['topic', 'made', 'page'] : ['topic', 'made', 'kind', '3d', 'category', 'page']) n.delete(k); router.replace(`${path}${n.size ? `?${n}` : ''}`, { scroll: false }); setOpen(false); };
+  const group = (key: 'topic' | 'made', label: string, value: string, all: string, options: readonly (readonly [string, string])[]) => (
+    <div className="lf-stack" style={{ gap: 8 }} role="group" aria-label={t(label)}>
+      <span className="lf-caption" style={{ fontWeight: 500 }}>{t(label)}</span>
+      <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>{[['', all] as const, ...options].map(([v, l]) => <Chip key={v} selected={value === v} onClick={() => set(key, v || null)}>{t(l)}</Chip>)}</div>
+    </div>
+  );
   return (
     <span className="lf-feedfilter">
-    <Popover open={open} onOpenChange={setOpen} width={300} aria-label={t('Filter the feed')} placement="bottom-start"
+    <Popover open={open} onOpenChange={setOpen} width={space ? 360 : 300} aria-label={gallery ? t('Filter') : t('Filter the feed')} placement={space ? 'bottom-end' : 'bottom-start'}
       trigger={<IconButton variant="ghost" size="lg" aria-label={count ? t('Filter, {n} on', { n: count }) : t('Filter')} icon={<SlidersHorizontal size={18} />} />}>
-      <div className="lf-stack" style={{ gap: 16 }}>
+      <div className="lf-stack lf-filterpanel" style={{ gap: 16 }}>
+        {space && group('topic', 'Topics', topic, 'All', WORK_TOPICS)}
+        {space && group('made', 'Build method', made, 'Any', PRODUCTION_METHODS)}
+        {!gallery && <>
         <div className="lf-stack" style={{ gap: 8 }}>
           <span className="lf-caption" style={{ fontWeight: 500 }}>{t('Post type')}</span>
           <div className="lf-row lf-row--wrap" style={{ gap: 6 }}>{KINDS.map(([v, l]) => <Chip key={v} selected={kind === v} onClick={() => set('kind', v || null)}>{t(l)}</Chip>)}</div>
@@ -65,6 +76,7 @@ function FeedFilter({ categories }: { categories: string[] }) {
             {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
           </NativeSelect>
         </div>
+        </>}
         {count > 0 && <Button variant="ghost" size="sm" onClick={clear}>{t('Clear filters')}</Button>}
       </div>
     </Popover>

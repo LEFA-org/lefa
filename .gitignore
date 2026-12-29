@@ -22,3 +22,6 @@ scripts/deploy.env
 build-cf/
 .wrangler/
 .dev.vars
+
+# 형제 저장소 litor를 가리키는 링크는 올리지 않는다 (형제 폴더 ../litor를 직접 쓴다)
+/litor
