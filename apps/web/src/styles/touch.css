@@ -8,7 +8,7 @@
  *     줄줄이 붙은 것은 ::after가 이웃과 겹쳐 짧아지므로 ②로 한다.
  * 글 속 인라인 링크(문장 안의 Terms · Privacy)는 WCAG 예외라 키우지 않는다.
  * 이 파일은 라우트·컴포넌트가 따로 불러오는 CSS(예: welcome.css)보다 늦게 오지 않을 수 있어, 모든 선택자 앞에 :root를 붙여 이긴다.
- * 재는 법: e2e/lib.mjs의 findSmallTargets (122-mobile-sweep이 쓴다). */
+ * 재는 법: e2e/lib.mjs의 findSmallTargets (122-mobile-sweep-*가 쓴다). */
 @media (max-width: 760px) {
   :root { --lf-touch: 44px; --lf-touch-field: 46px; /* 입력 칸: 테두리 1px × 2를 더해 안쪽 input이 44가 되게 */ }
 
