@@ -220,9 +220,9 @@ export default {
     await p.getByTestId('mv2-kind-continue').click();
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     expect(await p.getByLabel('Project name').inputValue() === `${workTitle} · Image`, `the image name does not start from the work: ${await p.getByLabel('Project name').inputValue()}`);
-    await p.getByRole('button', { name: 'Back' }).first().click();
+    await p.getByRole('button', { name: 'Back', exact: true }).first().click();
     await h1(p).filter({ hasText: 'What do you want to make?' }).waitFor();
-    await p.getByRole('button', { name: 'Back' }).first().click();
+    await p.getByRole('button', { name: 'Back', exact: true }).first().click();
     await h1(p).filter({ hasText: 'What do you want to start from?' }).waitFor();
     expect(await p.getByRole('radio', { name: new RegExp(workTitle) }).first().isChecked(), 'the work from the entry is not picked on Source');
 

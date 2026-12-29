@@ -87,7 +87,7 @@ export default {
     // 지금 화면 그대로 → 옛 길(Setup)
     await p.getByTestId('photo-how-continue').click();
     await p.locator('input[name="mv2-aspect"]').first().waitFor({ state: 'attached', timeout: 15000 });
-    await p.getByRole('button', { name: 'Back' }).click();
+    await p.getByRole('button', { name: 'Back', exact: true }).click();
     await p.getByRole('button', { name: 'Continue' }).click(); await p.getByTestId('photo-how').waitFor();
     // 직접 촬영 → 주 버튼이 "Start shooting"
     await p.getByTestId('photo-how-shoot').check({ force: true });
