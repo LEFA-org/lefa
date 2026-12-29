@@ -20,12 +20,13 @@ const NOT_FOUND: PublishError = { error: 'Project not found.', code: 'NOT_FOUND'
 const CONFLICT: PublishError = { error: 'This work changed after you opened this page. Check it again.', code: 'CONFLICT' };
 class Changed extends Error {}
 
-/** 확인 화면이 본 것의 지문: 유효 글 · 설정 + 초안 갤러리 · 표지 · PDF + 전시 구성 version */
+/** 확인 화면이 본 것의 지문: 상태 · 공개 범위 + 유효 글 · 설정 + 초안 갤러리 · 표지 · PDF + 전시 구성 version.
+ *  다른 탭에서 게시 해제 · 링크 전환한 뒤의 오래된 확인 화면이 되돌리지 못하게 상태 · 범위도 넣는다 */
 async function stampOf(x: Tx | typeof db, row: Project, values: unknown, storyVersion: number) {
   const [files] = await x.execute(sql`select
       coalesce((select jsonb_agg(media_id order by position, media_id) from project_media where project_id = ${row.id}), '[]') as gallery,
       coalesce((select jsonb_agg(jsonb_build_array(revision_id, media_id) order by revision_id, media_id) from instruction_pdfs where project_id = ${row.id}), '[]') as pdfs`) as unknown as { gallery: unknown; pdfs: unknown }[];
-  return createHash('sha256').update(JSON.stringify([values, files!.gallery, row.coverMediaId, files!.pdfs, storyVersion])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([row.status, row.visibility, values, files!.gallery, row.coverMediaId, files!.pdfs, storyVersion])).digest('hex');
 }
 
 export type PublishState = {

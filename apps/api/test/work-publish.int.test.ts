@@ -138,6 +138,19 @@ describe.skipIf(!url)('publish check: nothing changes until the owner publishes 
     expect(after.p.cover.url).toContain(added.key);
   });
 
+  it('refuses a stale tab after the audience or the published state changed elsewhere', async () => {
+    const { id } = await work(`Audience${stamp}`);
+    await save(id, { title: { from: `Audience${stamp}`, to: 'Next title' } });
+    const open = (await check(id)).state;
+    await rpc(who.a, 'studio', 'setProjectVisibility', [id, 'unlisted']);
+    expect((await publish(id, open.stamp, 'public')).code).toBe('CONFLICT');
+    expect(await row(id)).toMatchObject({ visibility: 'unlisted', title: `Audience${stamp}` });
+    const again = (await check(id)).state;
+    expect((await rpc(who.a, 'work-draft', 'unpublishWork', [id])).data).toMatchObject({ ok: true });
+    expect((await publish(id, again.stamp, 'unlisted')).code).toBe('CONFLICT');
+    expect((await row(id)).status).toBe('draft');
+  });
+
   it('publishes for the first time and unpublishes', async () => {
     const { id } = await work(`First${stamp}`, { status: 'draft', publishedAt: null, publishedCoverMediaId: null, rights: null });
     const first = await check(id);

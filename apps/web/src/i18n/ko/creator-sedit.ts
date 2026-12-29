@@ -4,7 +4,6 @@ import type { Catalog } from '..';
 export const creatorSedit: Catalog = {
   'Saved · {ago}': '저장됨 · {ago}',
   'What you wrote is still on this screen.': '쓴 글은 화면에 남아 있어요.',
-  'For design reference': '설계 참고용',
   'Tells visitors the model isn’t finished yet.': '아직 완성하지 않은 모델이라고 알려요.',
   'Build method (optional)': '제작 방식 (선택)',
   'Not chosen': '선택 안 함',
