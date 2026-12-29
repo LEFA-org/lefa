@@ -45,6 +45,8 @@ function Journal({ workId }: { workId: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false); const [busy, setBusy] = useState(false);
   const editor = useRef<EditorHandle>(null);
+  // 방금 저장이 돌려준 기록 (flush 직후에는 화면의 목록이 아직 옛것이다)
+  const fresh = useRef(new Map<string, JournalEntryView>());
 
   const read = useCallback(async () => {
     setFailed(false);
@@ -63,7 +65,7 @@ function Journal({ workId }: { workId: string }) {
   const list = sortEntries(data.entries, order);
   const current = list.find((e) => e.id === open) ?? null;
   const picked = list.filter((e) => e.selected);
-  const put = (entry: JournalEntryView) => setData((d) => d && { ...d, entries: d.entries.map((e) => (e.id === entry.id ? { ...entry, selected: e.selected, position: e.position } : e)) });
+  const put = (entry: JournalEntryView) => { fresh.current.set(entry.id, entry); setData((d) => d && { ...d, entries: d.entries.map((e) => (e.id === entry.id ? { ...entry, selected: e.selected, position: e.position } : e)) }); };
   const addFile = (file: JournalFile) => setData((d) => d && { ...d, files: { ...d.files, [file.id]: file } });
   /** 다른 기록으로 가기 전에 고치던 것을 저장한다. 저장하지 못하면 그대로 둔다 */
   const go = async (id: string | null) => { if (editor.current && !(await editor.current.flush())) return; setOpen(id); };
@@ -110,7 +112,7 @@ function Journal({ workId }: { workId: string }) {
   const makeVideo = async () => {
     if (editor.current && !(await editor.current.flush())) return;
     // 공개하려고 고른 발췌 사진만 넘긴다 — 나머지 일지 사진은 영상에도 담지 않는다
-    const ids = picked.flatMap((e) => e.excerptMediaIds);
+    const ids = picked.flatMap((e) => (fresh.current.get(e.id) ?? e).excerptMediaIds);
     if (!ids.length) { toast({ title: t('Choose the photos to publish in the chosen entries first.'), tone: 'info' }); return; }
     router.push(entryHref({ workId, intent: 'promo', origin: 'showcase', mediaIds: ids }));
   };
