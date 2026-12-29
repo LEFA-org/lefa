@@ -256,3 +256,4 @@ import { mediaV31EntryJa } from './ja/media-v31-entry'; Object.assign(ja, mediaV
 import { mediaWebTour } from './ja/media-web-tour';
 Object.assign(ja, mediaWebTour);
 import { mediaPoints } from './ja/media-points'; Object.assign(ja, mediaPoints); // Media Lab 관람 포인트
+import { creatorStory } from './ja/creator-story'; Object.assign(ja, creatorStory); // 스토리 쇼케이스

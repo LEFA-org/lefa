@@ -108,6 +108,7 @@ export default [
       route('projects/new', 'routes/studio-project-new.tsx'),
       route('projects/:id', 'routes/studio-project.tsx'),
       route('projects/:id/tour', 'routes/studio-project-tour.tsx'), // 웹 투어 게시 미리보기 (MEDIA_LAB_V2) — 꺼져 있으면 404
+      route('projects/:id/story', 'routes/studio-project-story.tsx'), // 전시 구성 (S03, CREATOR_SPACE_ENABLED) — 꺼져 있으면 404
       route('projects/:id/versions', 'routes/studio-versions.tsx'),
       route('projects/:id/versions/compare', 'routes/studio-compare.tsx'),
       route('stats', 'routes/studio-stats.tsx'),

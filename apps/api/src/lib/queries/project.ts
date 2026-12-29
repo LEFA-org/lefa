@@ -143,7 +143,7 @@ export async function postPinCounts(postIds: string[]): Promise<Record<string, n
 export type DiscussionItem = { id: string; body: string; createdAt: string; author: CreatorRef; source: 'post' | 'project'; href: string; pin: number | null };
 /** Overview › Discussion: 이 프로젝트에 단 댓글 (3D 댓글 포함, 최근 것부터). 게시물의 댓글은 그 게시물에서만 보인다 */
 export async function projectDiscussion(viewerId: string | null, projectId: string, limit = 4): Promise<{ total: number; items: DiscussionItem[] }> {
-  const where = sql`c.deleted_at is null and ${commentLive(viewerId)}${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``} and c.target_kind = 'project' and c.target_id = ${projectId}`;
+  const where = sql`c.story_block_id is null and c.deleted_at is null and ${commentLive(viewerId)}${viewerId ? sql` and not ${blockedBetween(viewerId, sql`c.author_id`)}` : sql``} and c.target_kind = 'project' and c.target_id = ${projectId}`;
   const [t] = await db.execute(sql`select count(*)::int as n from comments c where ${where}`) as unknown as { n: number }[];
   const rows = await db.execute(sql`select c.id, c.body, c.created_at, c.target_kind, c.target_id, ${creatorJson(sql`c.author_id`)} as author, a.number as pin
     from comments c left join annotations a on a.comment_id = c.id where ${where} and c.parent_id is null order by c.created_at desc limit ${limit}`) as unknown as Row[];

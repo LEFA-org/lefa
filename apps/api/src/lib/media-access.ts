@@ -3,9 +3,11 @@
 //   설명서 PDF는 여기서 공개하지 않는다 — /api/projects/:id/instructions가 버전을 확인하고 내준다 (10-06). 여기서는 올린 사람만
 //   공개된 버전의 단계 이미지(10-04)도 같다
 //   동영상의 포스터 이미지 → 그 동영상과 같게
+//   게시한 스토리의 사진 (0076, CREATOR_SPACE_ENABLED) → 작품을 볼 수 있으면 누구나. 초안에만 있는 사진은 이 때문에 열리지 않는다
 //   게시한 웹 투어의 사진 사본 (0073) → 작품을 볼 수 있으면 누구나. 원본 사진은 이 때문에 열리지 않는다
 //   팔로워 게시물 → 팔로워만, 그 밖(초안 · 비공개 · Import 임시 파일) → 올린 사람만  (캐시하지 않는다). 창작자 피드백의 스크린샷 → 올린 사람과 운영자
 import { sql } from 'drizzle-orm';
+import { creatorSpaceOn } from './creator-space';
 import { db } from './db';
 import { mediaV2On } from './media-v2';
 import { postLive, postPublic, projectReachable, suspended } from './queries/shared';
@@ -29,6 +31,7 @@ export async function mediaAccess(viewerId: string | null, key: string): Promise
       or exists (select 1 from build_record_media bm join build_records br on br.id = bm.record_id join projects pr on pr.id = br.project_id
         where bm.media_id = m.id and br.is_public and br.hidden_at is null and not ${suspended(sql`br.user_id`)} and ${projectReachable()})
       or exists (select 1 from post_media pom join posts po on po.id = pom.post_id where pom.media_id = m.id and ${postPublic()})
+      ${creatorSpaceOn() ? sql`or exists (select 1 from work_stories ws join projects pr on pr.id = ws.work_id where ws.published is not null and m.id = any(ws.published_media_ids) and ${projectReachable()})` : sql``}
       ${mediaV2On() ? sql`or exists (select 1 from web_tours wt join projects pr on pr.id = wt.work_id where wt.status = 'published' and m.id = any(wt.media_ids) and ${projectReachable()})` : sql``} as public,
       ${viewerId ? sql`exists (select 1 from post_media pom join posts po on po.id = pom.post_id join follows f on f.followee_id = po.author_id and f.follower_id = ${viewerId}
         where pom.media_id = m.id and po.visibility = 'followers' and ${postLive()})` : sql`false`} as follower,

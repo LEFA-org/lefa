@@ -7,6 +7,7 @@
 //  - 사진 · 동영상은 기존 업로드(lib/media: 파일 머리로 형식 확인, 크기 한도, 위치 정보 지우기)를 그대로 쓴다. 음원은 lib/media saveAudio (확장자 · MIME · 머리, 프로젝트당 AUDIO_PER_PROJECT개)
 //  - 모델 파일(.io · .ldr · .mpd)은 숨은 비공개 초안 작품(projects.origin 'media_lab')의 첫 버전으로 올린다 — 버전은 작품에 속하고, 변환 · 패키지 · 권한은
 //    Studio 업로드(lib/revision-upload)와 같은 길을 쓴다. 그 작품은 Studio · 공개 목록 · Litor 어디에도 나오지 않고 공개할 수 없다. 그것을 쓰는 마지막 프로젝트를 지우면 함께 지운다
+import { inStory } from './media-derive';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, mediaProjectAssets, mediaProjects, projects, type MediaProjectEntry, type RevisionUnmatched } from '@lefa/db';
@@ -592,7 +593,8 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
       const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
         where m.owner_id = ${userId} and m.id in (${sql.join(uploaded.map((u) => sql`${u.media_id}`), sql`, `)})
         and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
-        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)`) as unknown as
+        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)
+        and not ${inStory(sql`m.id`)}`) as unknown as
         { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
       const ids = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
       if (ids.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`);
@@ -696,7 +698,8 @@ async function dropUnusedMedia(userId: string, ids: string[]) {
     const gone = await tx.execute(sql`select m.id, m.storage_key, pm.id as poster_id, pm.storage_key as poster_key from media m left join media pm on pm.id = m.poster_media_id
       where m.owner_id = ${userId} and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})
       and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
-        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)`) as unknown as
+        and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)
+        and not ${inStory(sql`m.id`)}`) as unknown as
       { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
     const del = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
     if (del.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(del.map((v) => sql`${v}`), sql`, `)})`);

@@ -80,7 +80,10 @@ export const inUse = (m: SQL) => sql`(exists (select 1 from project_media x wher
   or exists (select 1 from projects x where x.instructions_media_id = ${m} or x.published_instructions_media_id = ${m})
   or exists (select 1 from instruction_pdfs x where x.media_id = ${m} or x.published_media_id = ${m}) or exists (select 1 from instruction_reports x where x.pdf_media_id = ${m})
   or exists (select 1 from creator_feedback x where x.screenshot_media_id = ${m})
-  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids)))`;
+  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids) or strpos(x.draft::text, ${m}::text) > 0))`;
+
+/** 스토리(초안 · 게시본)가 쓰는 파일 — 작업을 지워도 남긴다 */
+export const inStory = (m: SQL) => sql`exists (select 1 from work_stories ws where ${m} = any(ws.published_media_ids) or strpos(ws.draft::text, ${m}::text) > 0)`;
 
 /** 밀려난 파생본 (source가 있는 것만 — 원본은 지우지 않는다) 가운데 어디에도 안 쓰이는 것의 행을 같은 tx에서 지운다. 지울 파일 키를 돌려준다 (tx 뒤에 지운다) */
 async function dropSuperseded(tx: Tx, ownerId: string, id: string): Promise<string[]> {

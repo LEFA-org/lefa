@@ -1,4 +1,5 @@
 import { eq, sql, type SQL } from 'drizzle-orm';
+import { sceneHref } from '../story-config';
 import { notifications, users, type FoundingNotice, type GuideNotice } from '@lefa/db';
 import { db } from '../db';
 import { hiddenKinds, resolvePrefs, type ResolvedPrefs } from '../notify-prefs';
@@ -105,6 +106,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
       case n.target_kind when 'post' then exists (select 1 from posts where id = n.target_id)
         when 'project' then exists (select 1 from projects where id = n.target_id) else true end
         and (n.data->>'commentId' is null or exists (select 1 from comments c where c.id = (n.data->>'commentId')::uuid and c.deleted_at is null)) as available,
+        (select jsonb_build_object('blockId', c.story_block_id, 'pointId', c.point_id) from comments c where c.id = (n.data->>'commentId')::uuid and c.story_block_id is not null) as scene,
       case n.target_kind when 'post' then (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = n.target_id order by pm.position limit 1)
         when 'project' then (select m.storage_key from projects pr join media m on m.id = ${liveCover()} where pr.id = n.target_id and ${projectVisible(userId)}) end as thumb,
       (select jsonb_build_object('partId', u64_text(a.part_id), 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
@@ -169,6 +171,7 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     if (r.target_kind === 'project' && kind === 'instructions_report') href = `/studio/instruction-reports?r=${data.guide?.reportId ?? ''}`;
     else if (r.target_kind === 'project' && kind === 'instructions_report_update') href = `/projects/${r.target_id}?tab=instructions${data.guide?.revision ? `&v=${data.guide.revision}` : ''}`;
     else if (r.target_kind === 'project' && kind === 'build_record') href = `/projects/${r.target_id}?tab=builds`;
+    else if (r.target_kind === 'project' && r.scene) { const at = r.scene as { blockId: string; pointId: string }; href = `${sceneHref(r.target_id as string, at.blockId, at.pointId)}#c-${data.commentId}`; }
     else if (r.target_kind === 'project') href = `/projects/${r.target_id}${data.pin ? `?tab=3d&pin=${data.pin}` : kind === 'project_update' ? '?tab=3d' : data.commentId ? `?tab=3d#c-${data.commentId}` : ''}`;
     const unavailable = !r.available;
     const anchor = r.anchor as { partId: string | null; packageKey: string | null } | null;
