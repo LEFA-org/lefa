@@ -65,6 +65,7 @@ export default {
       await chars.getByLabel('Name').fill('Mora'); await chars.getByLabel('Description').fill('Keeper'); await chars.getByRole('button', { name: 'Done' }).click();
       await addAllWorks(owner);
       await owner.getByRole('listitem', { name: 'E2E hidden work' }).getByText('This work isn’t public.').waitFor(); // 앞 시나리오의 비공개 작품도 목록에 있을 수 있다
+      const skipped = await owner.getByText('This work isn’t public.').count();
       await owner.getByRole('button', { name: 'Save', exact: true }).first().click();
       await owner.waitForURL((u) => /\/studio\/portfolio\/series\/[0-9a-f-]{36}$/.test(u.pathname));
       seriesId = owner.url().split('/').pop();
@@ -73,7 +74,7 @@ export default {
 
       await owner.getByRole('button', { name: 'Check before you publish' }).first().click();
       const check = owner.getByRole('dialog', { name: 'Check before you publish' });
-      await check.getByText('Not public and skipped: 1').waitFor();
+      await check.getByText(`Not public and skipped: ${skipped}`).waitFor();
       await axe(owner, 'publish dialog dark', '.ult-dialog'); await shot(owner, 'publish');
       await check.getByRole('button', { name: 'Make it visible' }).click();
       await owner.locator('.lf-cse__head').getByText('Public', { exact: true }).waitFor();

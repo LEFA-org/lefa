@@ -1,5 +1,6 @@
 // 작가 전시관 (A01 · A02, CREATOR_SPACE_ENABLED): 게시 전에는 프로필이 그대로 → 초안을 고치면 저장되지만 방문자에게는 안 보임 → 게시하면 새 구성 →
 // 다시 고친 초안은 주인의 미리보기에만 → 게시를 내리면 예전 화면. A01 · A02의 axe(라이트 · 다크) · 휴대폰 390(넘치지 않음 · 누름 칸 44px)
+import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
 import { findSmallTargets, ready } from '../lib.mjs';
 
@@ -111,6 +112,40 @@ export default {
     await check('the gallery', '.lf-gal');
     await shot(m, 'phone-gallery');
     await phone.close();
+
+    // 전시관에서 이어지는 화면: 방문자의 시리즈 카드 · 전시 줄, 주인의 시리즈 · 전시 편집과 QR 라벨이 실제로 열린다. 시리즈 · 전시는 DB에 직접 심는다
+    const sql = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
+    const userId = sql(`select id from users where email = 'jun@lefa.local'`);
+    const pick = `select id from projects where owner_id = '${userId}' and status = 'published' and visibility = 'public' and origin is null and published_cover_media_id is not null order by published_at desc limit 2`;
+    const sid = sql(`insert into series (owner_id, title, visibility) values ('${userId}', 'E2E gallery series', 'public') returning id`);
+    const eid = sql(`insert into exhibitions (owner_id, title, visibility, mode) values ('${userId}', 'E2E gallery show', 'public', 'page') returning id`);
+    try {
+      sql(`insert into series_works (series_id, project_id, position) select '${sid}', w.id, row_number() over () from (${pick}) w`);
+      sql(`insert into exhibits (exhibition_id, project_id, position) select '${eid}', w.id, row_number() over () from (${pick}) w`);
+      sql(`update portfolios set published = '{}'::jsonb where user_id = '${userId}'`); // 위에서 숨긴 섹션까지 모두 보이게
+      for (const [title, path] of [['E2E gallery series', `/@jun/series/${sid}`], ['E2E gallery show', `/exhibitions/${eid}`]]) {
+        await visit();
+        const link = anon.locator('.lf-gal').getByRole('link', { name: new RegExp(title) });
+        const img = link.locator('img').first();
+        if (await img.count()) { await img.scrollIntoViewIfNeeded(); await anon.waitForFunction((el) => el.complete && el.naturalWidth > 0, await img.elementHandle()); }
+        await link.click();
+        await anon.waitForURL((u) => u.pathname === path);
+        await anon.getByRole('heading', { level: 1, name: title }).waitFor();
+      }
+      for (const [section, title, path] of [[/^Series/, 'E2E gallery series', `/studio/portfolio/series/${sid}`], [/^Exhibitions/, 'E2E gallery show', `/studio/portfolio/exhibitions/${eid}`]]) {
+        await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+        await order.getByRole('button', { name: section }).click();
+        await order.getByRole('link', { name: new RegExp(title) }).click();
+        await p.waitForURL((u) => u.pathname === path);
+        await p.getByLabel(section.source.includes('Series') ? 'Title' : 'Exhibition name').first().waitFor();
+      }
+      await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+      await p.getByRole('link', { name: 'QR label' }).filter({ visible: true }).first().click();
+      await p.waitForURL((u) => u.pathname === '/studio/portfolio/labels' && u.searchParams.get('kind') === 'profile');
+      await p.getByRole('heading', { name: 'Make a QR label' }).waitFor();
+    } finally {
+      sql(`delete from short_links where target_id in ('${sid}', '${eid}'); delete from series where id = '${sid}'; delete from exhibitions where id = '${eid}'`);
+    }
 
     // 게시를 내리면 예전 화면
     await p.goto(`${base}/studio/portfolio`);
