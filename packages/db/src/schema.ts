@@ -1,7 +1,7 @@
 // LEFA 데이터 모델 (IA V3). 3D와 관련된 모든 참조는 리비전 + 안정 부품 ID(Litor PartInstanceId)로 한다.
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid, type AnyPgColumn,
+  bigint, boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -316,6 +316,9 @@ export const comments = pgTable('comments', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   hiddenAt: timestamp('hidden_at', { withTimezone: true }),
   moderation: jsonb('moderation').$type<Moderation>(),
+  // 스토리 쇼케이스의 장면 감상 (0076): 어느 블록 · 관람 포인트에 남겼는지 (work_stories의 블록 id). 보통 댓글은 둘 다 null
+  storyBlockId: text('story_block_id'),
+  pointId: text('point_id'),
   createdAt: createdAt(),
 }, (t) => [index('comments_target_idx').on(t.targetKind, t.targetId, t.createdAt), index('comments_parent_idx').on(t.parentId)]);
 
@@ -1762,14 +1765,120 @@ export const refusedSyncs = pgTable('refused_syncs', {
 // ── 짧은 주소 (ML-106): 영상 엔딩의 "View on Lefa" 줄이 /projects/<uuid> 대신 /r/<slug>를 적는다. 작품 하나에 줄 하나(같은 작품은 늘 같은 slug).
 // 작품 주인이 자기 Media Lab 프로젝트를 열 때(목록에 나오는 공개 작품일 때만) 만든다 — apps/api/src/lib/short-links.ts.
 // /r/<slug>는 지금 목록에 나오는 공개 작품일 때만 작품 화면으로 302, 아니면 Page not found. 누르기 · 방문 수 · IP · 브라우저는 남기지 않는다
+export const SHORT_LINK_TARGETS = ['project', 'profile', 'exhibition', 'series'] as const;
 export const shortLinks = pgTable('short_links', {
   id: id(),
   slug: text('slug').notNull(),
-  workId: uuid('work_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  // 가리키는 대상 (0076). 작품이면 workId에(FK로 함께 지워진다), 그 밖에는 targetId에 — profile은 사용자 id. targetId에는 FK가 없으니 여는 쪽이 대상을 join해 확인한다
+  targetKind: text('target_kind').$type<(typeof SHORT_LINK_TARGETS)[number]>().notNull().default('project'),
+  targetId: uuid('target_id'),
+  workId: uuid('work_id').references(() => projects.id, { onDelete: 'cascade' }),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex('short_links_slug_key').on(t.slug),
   uniqueIndex('short_links_work_key').on(t.workId),
+  uniqueIndex('short_links_target_key').on(t.targetKind, t.targetId),
   index('short_links_owner_idx').on(t.ownerId),
+  check('short_links_target_kind_check', sql`${t.targetKind} in (${sql.raw(SHORT_LINK_TARGETS.map((k) => `'${k}'`).join(', '))})`),
+  check('short_links_target_shape_check', sql`(${t.targetKind} = 'project') = (${t.workId} is not null) and (${t.targetKind} = 'project') = (${t.targetId} is null)`),
 ]);
+
+// ── 창작자 공간 (0076, CREATOR_SPACE_ENABLED): 포트폴리오 · 시리즈 · 전시. 한도는 apps/api/src/lib/creator-space-config.ts
+export const PORTFOLIO_SECTION_IDS = ['intro', 'featured', 'series', 'exhibitions', 'works'] as const;
+export type PortfolioContent = {
+  tagline: string;
+  philosophy: string;
+  interests: string[];
+  startPoint: { projectId: string; viewpointId?: string } | null;
+  featuredIds: string[];
+  /** 배열 순서 = 표시 순서 */
+  sections: { id: (typeof PORTFOLIO_SECTION_IDS)[number]; hidden: boolean }[];
+};
+/** 사람마다 하나. published가 null이면 공개 프로필은 지금 화면 그대로 */
+export const portfolios = pgTable('portfolios', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  draft: jsonb('draft').$type<PortfolioContent>().notNull(),
+  published: jsonb('published').$type<PortfolioContent>(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const CREATOR_VISIBILITIES = ['public', 'unlisted', 'private'] as const;
+export type CreatorVisibility = (typeof CREATOR_VISIBILITIES)[number];
+const creatorVisibilities = sql.raw(CREATOR_VISIBILITIES.map((k) => `'${k}'`).join(', '));
+
+export type SeriesCharacter = { name: string; description: string };
+export type SeriesEvent = { when: string; title: string; description: string };
+/** 시리즈 (컬렉션과 별개): 주인이 순서와 설명을 붙인 작품 묶음 */
+export const series = pgTable('series', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  intro: text('intro').notNull().default(''),
+  coverMediaId: uuid('cover_media_id').references(() => media.id, { onDelete: 'set null' }),
+  world: text('world').notNull().default(''),
+  characters: jsonb('characters').$type<SeriesCharacter[]>().notNull().default([]),
+  timeline: jsonb('timeline').$type<SeriesEvent[]>().notNull().default([]),
+  visibility: text('visibility').$type<CreatorVisibility>().notNull().default('private'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('series_owner_idx').on(t.ownerId),
+  check('series_visibility_check', sql`${t.visibility} in (${creatorVisibilities})`),
+]);
+export const seriesWorks = pgTable('series_works', {
+  seriesId: uuid('series_id').notNull().references(() => series.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  note: text('note').notNull().default(''),
+}, (t) => [primaryKey({ columns: [t.seriesId, t.projectId] }), index('series_works_project_idx').on(t.projectId)]);
+
+export const EXHIBITION_MODES = ['record', 'page'] as const;
+export const EXHIBITION_ENDED_BEHAVIORS = ['keep', 'notice'] as const;
+export type ExhibitionLink = { label: string; url: string };
+export const exhibitions = pgTable('exhibitions', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  startsOn: date('starts_on'),
+  endsOn: date('ends_on'),
+  venue: text('venue').notNull().default(''),
+  role: text('role').notNull().default(''),
+  intro: text('intro').notNull().default(''),
+  links: jsonb('links').$type<ExhibitionLink[]>().notNull().default([]),
+  photoMediaIds: uuid('photo_media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  mode: text('mode').$type<(typeof EXHIBITION_MODES)[number]>().notNull().default('record'),
+  visibility: text('visibility').$type<CreatorVisibility>().notNull().default('private'),
+  endedBehavior: text('ended_behavior').$type<(typeof EXHIBITION_ENDED_BEHAVIORS)[number]>().notNull().default('keep'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('exhibitions_owner_idx').on(t.ownerId),
+  check('exhibitions_mode_check', sql`${t.mode} in (${sql.raw(EXHIBITION_MODES.map((k) => `'${k}'`).join(', '))})`),
+  check('exhibitions_visibility_check', sql`${t.visibility} in (${creatorVisibilities})`),
+  check('exhibitions_ended_behavior_check', sql`${t.endedBehavior} in (${sql.raw(EXHIBITION_ENDED_BEHAVIORS.map((k) => `'${k}'`).join(', '))})`),
+]);
+export const exhibits = pgTable('exhibits', {
+  exhibitionId: uuid('exhibition_id').notNull().references(() => exhibitions.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  labelText: text('label_text').notNull().default(''),
+}, (t) => [primaryKey({ columns: [t.exhibitionId, t.projectId] }), index('exhibits_project_idx').on(t.projectId)]);
+
+// ── 스토리 쇼케이스 (0076, CREATOR_SPACE_ENABLED): 작품마다 하나
+export const STORY_BLOCK_TYPES = ['statement', 'scene', 'detail', 'technique', 'journal', 'compare', 'video', 'related'] as const;
+/** id는 만들 때 정하고 바꾸지 않는다 (댓글의 storyBlockId가 가리킨다). data의 자료는 media id · 관람 포인트 id로만 참조한다 (주소 · 파일 키를 담지 않는다) */
+export type StoryBlock = { id: string; type: (typeof STORY_BLOCK_TYPES)[number]; hidden: boolean; data: Record<string, unknown> };
+/** 배열 순서 = 표시 순서 */
+export type StoryContent = { blocks: StoryBlock[] };
+export const workStories = pgTable('work_stories', {
+  workId: uuid('work_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),
+  draft: jsonb('draft').$type<StoryContent>().notNull(),
+  version: integer('version').notNull(),
+  published: jsonb('published').$type<StoryContent>(),
+  /** published가 쓰는 media — 파일 정리(lib/media-derive inUse)가 이 목록을 보고 지우지 않는다. 게시할 때 채운다 */
+  publishedMediaIds: uuid('published_media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

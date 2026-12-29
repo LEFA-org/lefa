@@ -101,7 +101,18 @@ describe.skipIf(!url)('deleting an account', () => {
       { kind: 'media_opened', ownerId: ben.id, day: '2026-12-01', visitor: `del-mo-ben-${stamp}` }]);
     // 영상 엔딩의 짧은 주소 (ML-106): 내 것은 지우고 남의 것은 남는다
     const { newSlug } = await import('../src/lib/short-links');
-    await db.insert(t.shortLinks).values([{ slug: newSlug(7), workId: p!.id, ownerId: ana.id }, { slug: newSlug(7), workId: benP!.id, ownerId: ben.id }]);
+    await db.insert(t.shortLinks).values([{ slug: newSlug(7), workId: p!.id, ownerId: ana.id }, { slug: newSlug(7), workId: benP!.id, ownerId: ben.id },
+      { slug: newSlug(7), targetKind: 'profile', targetId: ana.id, ownerId: ana.id }]);
+    // 창작자 공간 (0076): 내 포트폴리오 · 시리즈 · 전시는 지우고, 남의 것은 남되 내 작품 줄만 빠진다
+    const content = { tagline: '', philosophy: '', interests: [], startPoint: null, featuredIds: [], sections: [] };
+    await db.insert(t.portfolios).values([{ userId: ana.id, draft: content, published: content }, { userId: ben.id, draft: content }]);
+    const [anaSeries] = await db.insert(t.series).values({ ownerId: ana.id, title: 'Mine', visibility: 'public' }).returning();
+    const [benSeries] = await db.insert(t.series).values({ ownerId: ben.id, title: 'Theirs' }).returning();
+    await db.insert(t.seriesWorks).values([{ seriesId: anaSeries!.id, projectId: benP!.id, position: 0 }, { seriesId: benSeries!.id, projectId: p!.id, position: 0 }]);
+    const [anaShow] = await db.insert(t.exhibitions).values({ ownerId: ana.id, title: 'My show' }).returning();
+    const [benShow] = await db.insert(t.exhibitions).values({ ownerId: ben.id, title: 'Their show' }).returning();
+    await db.insert(t.workStories).values([{ workId: p!.id, draft: { blocks: [] }, version: 1 }, { workId: benP!.id, draft: { blocks: [] }, version: 1 }]);
+    await db.insert(t.exhibits).values([{ exhibitionId: anaShow!.id, projectId: benP!.id, position: 0 }, { exhibitionId: benShow!.id, projectId: p!.id, position: 0 }]);
 
     // 내 작품 집계: 개인정보 화면이 지운다고 말하는 것 — Media Lab 밖의 이벤트(작품 조회 · 공유)와 예전 조회 수(page_views)도. 남의 것은 남는다
     await db.insert(t.analyticsEvents).values([{ kind: 'work_view', targetKind: 'project', targetId: p!.id, ownerId: ana.id, day: '2026-12-01', visitor: `del-wv-${stamp}` },
@@ -158,6 +169,14 @@ describe.skipIf(!url)('deleting an account', () => {
     expect(await mediaEvents(ben.id)).toHaveLength(1);
     expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.ownerId, ana.id))).toHaveLength(0);
     expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.ownerId, ben.id))).toHaveLength(1);
+    expect(await db.select().from(t.workStories).where(o.eq(t.workStories.workId, p!.id))).toHaveLength(0);
+    expect(await db.select().from(t.workStories).where(o.eq(t.workStories.workId, benP!.id))).toHaveLength(1);
+    for (const [table, col] of [[t.portfolios, t.portfolios.userId], [t.series, t.series.ownerId], [t.exhibitions, t.exhibitions.ownerId]] as const) {
+      expect(await db.select().from(table).where(o.eq(col, ana.id))).toHaveLength(0);
+      expect(await db.select().from(table).where(o.eq(col, ben.id))).toHaveLength(1);
+    }
+    expect(await db.select().from(t.seriesWorks).where(o.inArray(t.seriesWorks.seriesId, [anaSeries!.id, benSeries!.id]))).toHaveLength(0);
+    expect(await db.select().from(t.exhibits).where(o.inArray(t.exhibits.exhibitionId, [anaShow!.id, benShow!.id]))).toHaveLength(0);
     // 주문: 남지만 받는 사람 · 연락처 · 주소는 가린다. 결제 전 주문은 취소
     const orders = await db.select().from(t.customerOrders).where(o.eq(t.customerOrders.buyerId, ana.id));
     expect(orders.find((x) => x.id === done.id)).toMatchObject({ state: 'delivered', shipName: 'Deleted account', shipPhone: '', shipAddress: '', totalKrw: 4000 });

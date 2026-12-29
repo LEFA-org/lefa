@@ -54,11 +54,32 @@ describe.skipIf(!url)('downloading your data', () => {
       { userId: me, kind: 'moderation', data: { moderation: { action: 'hidden', kind: 'post', title: 'My post', reason: 'Spam or advertising', message: 'Please remove the ad' } } },
     ]);
 
+    const content = { tagline: 'Small castles', philosophy: '', interests: ['castle'], startPoint: null, featuredIds: [], sections: [{ id: 'works' as const, hidden: false }] };
+    await db.insert(t.portfolios).values([{ userId: me, draft: content }, { userId: other, draft: { ...content, tagline: `their tagline ${stamp}` } }]);
+    const [mySeries] = await db.insert(t.series).values({ ownerId: me, title: 'Kingdom', coverMediaId: shot!.id, characters: [{ name: 'Knight', description: 'brave' }] }).returning();
+    await db.insert(t.seriesWorks).values({ seriesId: mySeries!.id, projectId: theirs!.id, position: 0, note: 'first' });
+    const [show] = await db.insert(t.exhibitions).values({ ownerId: me, title: 'Brick fair', startsOn: '2026-05-01', photoMediaIds: [shot!.id], links: [{ label: 'Site', url: 'https://example.com' }] }).returning();
+    await db.insert(t.exhibits).values({ exhibitionId: show!.id, projectId: theirs!.id, position: 0, labelText: 'on loan' });
+    await db.insert(t.series).values({ ownerId: other, title: `Their series ${stamp}` });
+    await db.insert(t.shortLinks).values({ slug: `s${String(stamp).slice(-8)}`, targetKind: 'series', targetId: mySeries!.id, ownerId: me });
+    const [mine] = await db.insert(t.projects).values({ ownerId: me, title: 'My story work', slug: `ms-${stamp}`, permissions: t.DEFAULT_PERMISSIONS }).returning();
+    const story = { blocks: [{ id: 'b1', type: 'scene' as const, hidden: false, data: { mediaId: shot!.id } }] };
+    await db.insert(t.workStories).values({ workId: mine!.id, draft: story, version: 3, published: story, publishedMediaIds: [shot!.id] });
+    await db.insert(t.comments).values({ authorId: me, targetKind: 'project', targetId: theirs!.id, body: 'nice scene', storyBlockId: 'b9', pointId: 'p1' });
     const made = await ex.requestExport(me);
     await ex.buildExport(made.id);
     const files = unzipSync(await storage.read(`exports/${me}/${made.id}.zip`));
     const raw = strFromU8(files['lefa-data.json']!);
     const data = JSON.parse(raw);
+    expect(data.portfolio.draft).toMatchObject({ tagline: 'Small castles', interests: ['castle'] });
+    expect(data.series).toEqual([expect.objectContaining({ title: 'Kingdom', cover: expect.any(String), characters: [{ name: 'Knight', description: 'brave' }], works: [{ project_id: theirs!.id, note: 'first' }] })]);
+    expect(data.exhibitions).toEqual([expect.objectContaining({ title: 'Brick fair', starts_on: '2026-05-01', ends_on: null, photos: [data.series[0].cover], exhibits: [{ project_id: theirs!.id, label_text: 'on loan' }] })]);
+    expect(strFromU8(files[data.series[0].cover]!)).toBe('png-bytes');
+    expect(data.shortLinks).toEqual([expect.objectContaining({ target_kind: 'series', target_id: mySeries!.id, work_id: null })]);
+    expect(raw).not.toContain(`their tagline ${stamp}`);
+    expect(raw).not.toContain(`Their series ${stamp}`);
+    expect(data.workStories).toEqual([expect.objectContaining({ work_id: mine!.id, version: 3, draft: story, published: story, published_files: [{ media_id: shot!.id, file: data.series[0].cover }] })]);
+    expect(data.comments).toEqual([expect.objectContaining({ body: 'nice scene', story_block_id: 'b9', point_id: 'p1' })]);
     expect(data.collections).toEqual([expect.objectContaining({ name: 'To build', description: 'soon', visibility: 'public', items: [{ project_id: theirs!.id, added_at: expect.any(String) }] })]);
     expect(data.supportRequests).toEqual([expect.objectContaining({ topic: 'bug', subject: 'It broke', status: 'waiting',
       messages: [expect.objectContaining({ from: 'you', body: 'It broke when I saved' }), expect.objectContaining({ from: 'lefa', body: 'Fixed now' })] })]);
@@ -103,7 +124,7 @@ describe.skipIf(!url)('downloading your data', () => {
     expect(data.following[0].display_name).toBe('ben');
     expect(strFromU8(files[data.projects[0].versions[0].file]!)).toBe('0 FILE base.ldr\n');
     expect(strFromU8(files[data.projects[0].photos[0]]!)).toBe('jpeg-bytes');
-    expect(data.shortLinks).toEqual([{ slug, work_id: p!.id, work_title: 'Moon Base', created_at: expect.any(String) }]);
+    expect(data.shortLinks).toEqual([{ slug, target_kind: 'project', target_id: null, work_id: p!.id, work_title: 'Moon Base', created_at: expect.any(String) }]);
     expect(strFromU8(files['README.txt']!)).toContain('shortLinks');
 
     const mine = await get(`/api/account/exports/${first.id}`, 'ana');

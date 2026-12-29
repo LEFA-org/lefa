@@ -35,7 +35,7 @@
     "LEFA_ENV": "production", "NODE_ENV": "production",
     "STORAGE_DRIVER": "s3", "S3_REGION": "auto", "S3_BUCKET": "lefa-files",
     "APP_URL": "https://lefa.pics", "API_ORIGIN": "https://lefa.pics",
-    "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1",
+    "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1", "CREATOR_SPACE_ENABLED": "",
     "MAIL_PROVIDER": "http", "MAIL_FROM": "Lefa <support@lefa.pics>",
     "MARKET_PROVIDER": "bricklink"
   },
