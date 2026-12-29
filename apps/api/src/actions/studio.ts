@@ -26,6 +26,7 @@ import { repoRoot } from '@api/lib/env';
 import { SAMPLE_TAG } from '@api/lib/getting-started';
 import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
+import { dropWorkTour } from '@api/lib/web-tours';
 import { contentError } from '@api/lib/content-filter';
 import { isUuid, recordEvent } from '@api/lib/analytics-events';
 import type { ProjectVisibility } from '@api/lib/view';
@@ -182,6 +183,7 @@ export async function deleteProject(id: string): Promise<void> {
   const v = await me(); const p = await ownProject(v, id);
   if (p) {
     await db.delete(comments).where(and(eq(comments.targetKind, 'project'), eq(comments.targetId, id)));
+    await dropWorkTour(v.id, id); // 웹 투어의 공개용 사본
     await db.delete(projects).where(eq(projects.id, id));
   }
   redirect('/studio/projects?deleted=1');

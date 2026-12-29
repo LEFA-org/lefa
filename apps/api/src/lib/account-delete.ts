@@ -76,6 +76,8 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     // 내가 보낸 피드백 (댓글 · 첨부 · 링크 · 상태 기록은 따라 지워진다. 파일은 위의 feedback/<사람> 폴더째) · 옮기기 전의 옛 표
     await tx.execute(sql`delete from feedbacks where user_id = ${userId}`);
     await tx.execute(sql`delete from creator_feedback where user_id = ${userId}`);
+    // 웹 투어 게시본 (0073 — 공개용 사진 사본은 아래 media와 함께 지워진다)
+    await tx.execute(sql`delete from web_tours where owner_id = ${userId}`);
     // Media Lab v2 프로젝트와 그 파일 목록 (올린 사진 · 동영상 · 음원 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from media_projects where owner_id = ${userId}`);
     // 내 작품 집계 (개인정보 화면: 계정을 지우면 내 작품에 대한 숫자도 지운다): 분석 이벤트(조회 · 공유 · 링크 · Media Lab · Photo Mode …)와 예전 조회 수.

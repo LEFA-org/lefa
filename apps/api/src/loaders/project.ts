@@ -24,6 +24,7 @@ import { guideBase, guideTab } from '@api/lib/guide/page';
 import { buildFor } from '@api/lib/queries/build';
 import { buildLogPhotoCount } from '@api/lib/media-buildlog';
 import { mediaV2On } from '@api/lib/media-v2';
+import { publicTour } from '@api/lib/web-tours';
 import { notFound, redirect, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -96,6 +97,8 @@ export async function load({ params, sp }: LoadArgs) {
     const comments = await threads(viewerId, 'project', p.id);
     threeD = { comments, pins: pinsFor(comments, sel.id) };
   }
+  // 게시한 웹 투어 (V01) — 게시한 것이 있을 때만 키가 생긴다
+  const tour = tab === 'overview' ? await publicTour(p.id) : null;
   // Overview 오른쪽 Parts 카드: 많이 쓰인 부품 3개
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
   return {
@@ -103,5 +106,6 @@ export async function load({ params, sp }: LoadArgs) {
     build, log, progressVideo, discussion, comments, partsTab, colour, checks, partImages, partImageCredit, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
+    ...(tour ? { tour } : {}),
   };
 }

@@ -1556,6 +1556,37 @@ export const mediaOutputs = pgTable('media_outputs', {
   uniqueIndex('media_outputs_job_key').on(t.jobId).where(sql`${t.deletedAt} is null`),
 ]);
 
+// ── 웹 투어 게시 (0073 · Media Lab v3.1 R05): 작품 하나에 투어 하나. draft = 작업만 연결(공개 없음) · published = published의 사본이 공개 · unpublished = 게시 해제.
+// published는 게시할 때 얼린 내용이다 — 작업을 고쳐도 바뀌지 않는다. media_ids = 공개용 사진 사본(media 행, 메타데이터 제거). /files는 게시 중이고 작품을 볼 수 있을 때만 이것을 연다
+export const WEB_TOUR_STATUSES = ['draft', 'published', 'unpublished'] as const;
+export type WebTourContent = {
+  hash: string;
+  /** source = 원본 media id (게시본과 비교할 때만 — 응답에 넣지 않는다), media = 공개용 사본 */
+  images: { source: string; media: string }[];
+  points: { id: string; title: string; description: string; image: number; focus: { cx: number; cy: number; zoom: number } | null }[];
+};
+export const webTours = pgTable('web_tours', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  mediaProjectId: uuid('media_project_id').references(() => mediaProjects.id, { onDelete: 'set null' }),
+  // 작품 화면에서 놓이는 자리. 지금은 개요의 소개 아래 하나
+  position: text('position').$type<'body'>().notNull().default('body'),
+  status: text('status').$type<(typeof WEB_TOUR_STATUSES)[number]>().notNull().default('draft'),
+  published: jsonb('published').$type<WebTourContent>(),
+  mediaIds: uuid('media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('web_tours_status_check', sql`${t.status} in (${sql.raw(WEB_TOUR_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+  check('web_tours_position_check', sql`${t.position} in ('body')`),
+  check('web_tours_published_check', sql`(${t.status} = 'published') = (${t.published} is not null and ${t.publishedAt} is not null)`),
+  uniqueIndex('web_tours_work_key').on(t.workId),
+  index('web_tours_owner_idx').on(t.ownerId),
+  index('web_tours_media_project_idx').on(t.mediaProjectId),
+]);
+
 // ── 브랜드 프리셋 (0062 · ML-105 · IA-14): 이름 · 로고(사진 하나, media) · 색 · 글자 모양 · 손잡이 · 끝맺는 말. 주인만 본다 — 한 사람에 BRAND_LIMITS.perUser개.
 // data는 media-scene brand-data의 BrandData (저장 전에 validateBrandData). 로고 파일을 지우면 로고만 빠진다
 export const brandPresets = pgTable('brand_presets', {

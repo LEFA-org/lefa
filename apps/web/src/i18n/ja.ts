@@ -249,3 +249,6 @@ import { legalLinks } from './ja/legal-links'; Object.assign(ja, legalLinks); //
 // 피드백 시스템
 import { userFeedback } from './ja/user-feedback';
 Object.assign(ja, userFeedback);
+// 웹 투어 (Media Lab v3.1 R05)
+import { mediaWebTour } from './ja/media-web-tour';
+Object.assign(ja, mediaWebTour);

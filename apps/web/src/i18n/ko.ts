@@ -248,3 +248,6 @@ import { legalLinks } from './ko/legal-links'; Object.assign(ko, legalLinks); //
 // 피드백 시스템
 import { userFeedback } from './ko/user-feedback';
 Object.assign(ko, userFeedback);
+// 웹 투어 (Media Lab v3.1 R05)
+import { mediaWebTour } from './ko/media-web-tour';
+Object.assign(ko, mediaWebTour);
