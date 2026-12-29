@@ -209,6 +209,8 @@ ORDER.push('260-media-camera-ends'); Object.assign(NEEDS, { '260-media-camera-en
 // Media Lab v3.1 진입 흐름: 새로 만들기(추천 2개 · 모든 형식) · 올린 직후 제안 · 휴대폰 (자기 계정을 만든다)
 ORDER.push('221-media-v31-entry'); Object.assign(NEEDS, { '221-media-v31-entry': [] });
 // Media Lab 사진 편집 (PRD v3.1 R03): 자르기 · 확대 · 밝기 · 원본 비교 · 처음으로 · 잘림/흐려짐 안내와 고치기 · 내보낸 PNG = 미리보기 · ko/ja · axe 라이트 · 다크 · 390px · 44px (자기 계정을 만든다)
-ORDER.push('280-media-photo-edit'); Object.assign(NEEDS, { '280-media-photo-edit': [] });
+ORDER.push('281-media-photo-edit'); Object.assign(NEEDS, { '281-media-photo-edit': [] });
 // 관람 포인트 · 다른 형식 만들기 (Media Lab v3.1): 그리기 · 순서 · 카드뉴스 → 영상(하나만, 순서 · 글 · 초점 그대로) · 따로 고치기 · 원본 다시 가져오기 · ZIP · ko/ja · axe · 390px · 44px (자기 계정을 만든다)
-ORDER.push('280-media-viewpoints'); Object.assign(NEEDS, { '280-media-viewpoints': [] });
+ORDER.push('282-media-viewpoints'); Object.assign(NEEDS, { '282-media-viewpoints': [] });
+// Media Lab 저장 안전장치 (PRD v3.1 R06): 마지막 저장 시각 · 저장 실패 상태로 나갈 때 확인 · 작품 삭제 전 연결 작업 안내
+ORDER.push('283-media-save-safety'); Object.assign(NEEDS, { '283-media-save-safety': [] });

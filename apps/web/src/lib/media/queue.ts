@@ -9,6 +9,7 @@ import { loadUrl, unwrap, type Loaded } from '@/lib/api';
 import { decode, type Envelope } from '@api/wire';
 import type { load as loadExport } from '@api/loaders/studio-media-project-export';
 import type { MediaAspect, MediaFormat, MediaKind } from '@api/lib/media-config';
+import type { ExportStartInput } from '@api/lib/media-export-jobs';
 import type { MediaSettings } from '@api/lib/media-jobs';
 import type { ExportQuality } from '@api/lib/media-export/config';
 import type { Labels } from './render';
@@ -21,7 +22,8 @@ const POLL_MS = 5_000;
 /** v2: Media Lab v2 내보내기 — 차례가 되면 프로젝트에서 시작하고(startExport) 그때의 스냅샷을 그린다 (projectId는 쓰지 않는다) */
 export type QueueItem = { id: string; projectId: string; mediaProjectId?: string | null; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: MediaSettings; title: string; labels: Labels; at: number;
   v2?: { quality: ExportQuality; fps: number; frame: number | null; /** Photo carousel (P3): 장면마다 한 장 · 월 이미지 한도 1개 */ carousel?: boolean;
-    /** 브랜드 엔딩 크레딧 (영상만) — 걸어 둘 때의 선택. 없으면 엔딩 없이 (예전에 걸어 둔 것) */ outro?: { lefa: boolean; logo: boolean } } };
+    /** 브랜드 엔딩 크레딧 (영상만) — 걸어 둘 때의 선택. 없으면 엔딩 없이 (예전에 걸어 둔 것) */ outro?: { lefa: boolean; logo: boolean };
+    /** 걸어 둔 때의 판 — 차례가 와도 이것을 그린다. 없으면(예전에 걸어 둔 것) 시작할 때의 프로젝트 */ requested?: ExportStartInput['requested'] } };
 export type QueueNotice = { kind: 'limit'; mediaKind: MediaKind; removed: number } | { kind: 'dropped'; title: string; error: string };
 export type QueueState = { items: QueueItem[]; running: boolean; notice: QueueNotice | null; started: { jobId: string; title: string } | null };
 
@@ -43,8 +45,9 @@ function read(userId: string | null): QueueItem[] {
   } catch { /* 저장소를 못 쓰는 브라우저 — 빈 대기열 */ }
   return [];
 }
-function write(items: QueueItem[]) {
-  try { if (items.length && owner) localStorage.setItem(KEY, JSON.stringify({ userId: owner, items })); else localStorage.removeItem(KEY); } catch { /* 같은 이유 */ }
+/** 저장하지 못했으면 false */
+function write(items: QueueItem[]): boolean {
+  try { if (items.length && owner) localStorage.setItem(KEY, JSON.stringify({ userId: owner, items })); else localStorage.removeItem(KEY); return true; } catch { return false; /* 같은 이유 */ }
 }
 function emit() {
   snap = { items: read(owner), running, notice, started };
@@ -66,15 +69,18 @@ export function useMediaQueue(userId: string | null): QueueState {
   return useSyncExternalStore(subscribe, () => snap, () => EMPTY);
 }
 
-/** 걸어 둔다 (가득 찼으면 false). 이 탭에서 대기열을 켜고 차례가 되면 시작한다 */
-export function enqueue(userId: string, item: Omit<QueueItem, 'id' | 'at'>): boolean {
+/** 걸어 둔다. 똑같은 것이 이미 기다리면 또 넣지 않는다. 이 탭에서 대기열을 켜고 차례가 되면 시작한다. 'storage' = 이 기기에 둘 자리가 없다 */
+export function enqueue(userId: string, item: Omit<QueueItem, 'id' | 'at'>): 'added' | 'full' | 'storage' {
   setOwner(userId);
   const items = read(userId);
-  if (items.length >= QUEUE_MAX) return false;
-  write([...items, { ...item, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now() }]);
+  const key = JSON.stringify(item);
+  if (!items.some(({ id: _id, at: _at, ...x }) => JSON.stringify(x) === key)) {
+    if (items.length >= QUEUE_MAX) return 'full';
+    if (!write([...items, { ...item, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now() }])) return 'storage';
+  }
   running = true; notice = null; started = null;
   emit(); void pump();
-  return true;
+  return 'added';
 }
 export function removeQueued(id: string) { write(read(owner).filter((i) => i.id !== id)); emit(); }
 /** 지난번에 기다리던 것을 이 탭에서 시작한다 */
@@ -89,7 +95,7 @@ export function clearMediaQueue() {
 
 /** v2 내보내기를 차례에 시작한다: 자리 잡기(startExport — 그때의 프로젝트 스냅샷을 작업에 얼려 돌려준다) → 파일을 읽어 → 이 탭에서 그린다 (lib/media/export-run) */
 async function startV2(it: QueueItem, mediaProjectId: string, v2: NonNullable<QueueItem['v2']>) {
-  const r = await startExport({ mediaProjectId, kind: it.kind, format: it.format, aspect: it.aspect, quality: v2.quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}), ...(v2.outro ? { outro: v2.outro } : {}) });
+  const r = await startExport({ mediaProjectId, kind: it.kind, format: it.format, aspect: it.aspect, quality: v2.quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}), ...(v2.outro ? { outro: v2.outro } : {}), ...(v2.requested ? { requested: v2.requested } : {}) });
   if (!('ok' in r)) return r;
   const path = `/studio/media/projects/${mediaProjectId}/export`;
   const res = await fetch(loadUrl('studio-media-project-export', new URL(path, location.origin), { id: mediaProjectId }), { credentials: 'same-origin' });
@@ -122,6 +128,9 @@ async function pump(): Promise<void> {
       write(read(user).filter((i) => i.id !== next.id));
       if (!('v2' in r)) runner.startRun({ id: r.jobId, token: r.token, kind: next.kind, aspect: next.aspect, format: next.format, revisionId: r.revisionId, settings: next.settings, labels: next.labels, title: next.title });
       started = { jobId: r.jobId, title: next.title };
+    } else if (r.code === 'busy' && 'same' in r && r.same) {
+      write(read(user).filter((i) => i.id !== next.id)); // 똑같은 것이 이미 만들어지는 중 — 한 번만
+      later(0);
     } else if (r.code === 'busy') {
       later(POLL_MS);
     } else if (r.code === 'limit') {

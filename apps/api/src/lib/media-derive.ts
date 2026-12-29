@@ -11,6 +11,7 @@ import { db } from './db';
 import { imageSize } from './image';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { putImage } from './media';
+import { stripImageMetadata } from './strip-meta';
 import { DERIVE_CONFIG } from './media-derive-config';
 import { swapGalleryMedia, type Tx } from './project-media';
 import { remove } from './storage';
@@ -49,7 +50,7 @@ export async function deriveMedia(ownerId: string, originalId: string | null, fi
   if (file.size > DERIVE_CONFIG.maxBytes) return { error: 'This image is larger than 20 MB.', code: 'TOO_LARGE' };
   const bytes = Buffer.from(await file.arrayBuffer());
   const info = imageSize(bytes);
-  if (!info || !info.width || !info.height || (info.mime !== 'image/jpeg' && info.mime !== 'image/png')) return { error: 'Could not read the image.', code: 'BAD_INPUT' };
+  if (!info || !info.width || !info.height || (info.mime !== 'image/jpeg' && info.mime !== 'image/png') || !stripImageMetadata(bytes, info.mime)) return { error: 'Could not read the image.', code: 'BAD_INPUT' };
   if (derivation.kind === 'crop' && Math.max(info.width, info.height) > DERIVE_CONFIG.maxLongSide) return { error: 'This image is too large.', code: 'TOO_LARGE' };
   if (derivation.kind === 'crop' && await rateLimited(`crop:${ownerId}`, DERIVE_CONFIG.cropsPerWindow, DERIVE_CONFIG.cropWindowMs)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
 

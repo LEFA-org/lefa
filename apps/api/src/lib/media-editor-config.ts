@@ -2,7 +2,7 @@
 // 장면 길이 한도(최소 0.5 s · 최대 media-length-config의 한도)는 media-scene/schema의 SCENE_LIMITS, 안전영역은 media-scene/text. 여기는 저장 · 화면 값만. TBD = 사람이 정하지 않은 임시값
 export const EDITOR_CONFIG = {
   /** 마지막 편집 뒤 이만큼 조용하면 저장한다 (ms). TBD */
-  autosaveMs: 1_500,
+  autosaveMs: 2_000,
   /** 저장이 실패하면 이 간격으로 다시 해 본다 (ms, 늘어난다). TBD */
   retryMs: [2_000, 5_000, 15_000, 30_000] as readonly number[],
   /** 저장하는 장면 그래프의 최대 크기 (JSON 바이트). TBD */

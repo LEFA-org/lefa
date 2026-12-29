@@ -18,7 +18,7 @@ export { ErrorPage as ErrorBoundary } from '@/components/ErrorPage';
 export const meta = () => studioTitle('Media editor');
 
 /** 모드 · 내보내기 패널만 바뀌면 다시 읽지 않는다 — 고치던 것 · 3D 미리보기가 그대로 남는다 */
-const SHELL_PARAMS = ['mode', 'export', 'job', 'points'];
+const SHELL_PARAMS = ['mode', 'export', 'job', 'points', 'tour'];
 export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
   const rest = (u: URL) => { const q = new URLSearchParams(u.search); for (const k of SHELL_PARAMS) q.delete(k); return q.toString(); };
   if (!formMethod && currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search && rest(currentUrl) === rest(nextUrl)) return false;

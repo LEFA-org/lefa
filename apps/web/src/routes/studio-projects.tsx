@@ -14,6 +14,7 @@ import { studioTitle } from '@/lib/meta';
 import { useRouter, useSearchParams } from '@/lib/navigation';
 import { Alert, EmptyState, useToast } from '@/ui';
 import { useConfirm } from '@/components/Confirm';
+import { useDeleteWorkAsk } from '@/components/studio/delete-work';
 import { useT, type T } from '@/lib/i18n';
 import type { load } from '@api/loaders/studio-projects';
 import '@/styles/rd-studio.css';
@@ -57,7 +58,7 @@ const recent = (t: T, iso: string) => { const d = (Date.now() - new Date(iso).ge
 export default function StudioProjects() {
   const { list, counts, tab, sort, q } = useLoaderData<typeof clientLoader>();
   const picking = useSearchParams().get('pick') === 'upload';
-  const router = useRouter(); const { toast } = useToast(); const t = useT(); const ask = useConfirm();
+  const router = useRouter(); const { toast } = useToast(); const t = useT(); const ask = useConfirm(); const deleteAsk = useDeleteWorkAsk();
   // 고른 프로젝트 (일괄 공개) — 목록이 바뀌어도(다른 탭 · 검색) 보이는 것만 센다
   const [sel, setSel] = useState<Set<string>>(new Set());
   const picked = list.filter((p) => sel.has(p.id)); const toPublish = picked.filter((p) => p.status !== 'published');
@@ -122,7 +123,7 @@ export default function StudioProjects() {
                           ? <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'draft'))}>{t('Unpublish')}</MenuItem>
                           : <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'published'))}>{t('Publish')}</MenuItem>}
                         {p.status !== 'archived' && <MenuItem onClick={() => act(() => setProjectStatus(p.id, 'archived'))}>{t('Archive')}</MenuItem>}
-                        <MenuItem icon={<Trash2 size={16} />} onClick={async () => { if (await ask({ title: t('Delete this work?'), description: t('“{title}” will be deleted. This can’t be undone.', { title: p.title }), confirmLabel: t('Delete') })) void act(() => deleteProject(p.id)); }}>{t('Delete')}</MenuItem>
+                        <MenuItem icon={<Trash2 size={16} />} onClick={async () => { if (await ask(await deleteAsk(p))) void act(() => deleteProject(p.id)); }}>{t('Delete')}</MenuItem>
                       </RowMenu>
                     </td>
                   </tr>

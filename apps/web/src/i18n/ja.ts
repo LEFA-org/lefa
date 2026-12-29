@@ -237,6 +237,7 @@ import { mediaTplseq } from './ja/media-tplseq'; Object.assign(ja, mediaTplseq);
 import { studioPostPhotos } from './ja/studio-post-photos'; Object.assign(ja, studioPostPhotos); // 作品エディター 写真タブ: 記録・投稿に付いた写真
 import { mediaPostStart } from './ja/media-post-start'; Object.assign(ja, mediaPostStart); // Media Lab 書き出しパネルの投稿作成 (Write a post with it)
 import { mediaCameraEnds } from './ja/media-camera-ends'; Object.assign(ja, mediaCameraEnds); // Media Lab カメラの開始・終了地点 (シーン列の下)
+import { mediaSave } from './ja/media-save'; Object.assign(ja, mediaSave); // Media Lab 저장 · 출력 안전 (v3.1)
 import { notificationLines } from './ja/notification-lines'; Object.assign(ja, notificationLines); // 알림 문장
 import { serverMessages } from './ja/server-messages'; Object.assign(ja, serverMessages); // 서버 액션 메시지
 import { studioAuditRest } from './ja/studio-audit-rest'; Object.assign(ja, studioAuditRest); // Studio · Media 全数検査の残り

@@ -110,7 +110,7 @@ export default function MediaJob() {
   const queueOffer = () => {
     const smaller = offer?.smaller ?? false; setOffer(null);
     if (!job.work || !viewer) return;
-    const ok = enqueue(viewer.id, { projectId: job.work.id, mediaProjectId: job.mediaProjectId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(smaller), title, labels });
+    const ok = enqueue(viewer.id, { projectId: job.work.id, mediaProjectId: job.mediaProjectId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: settingsFor(smaller), title, labels }) === 'added';
     toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
 

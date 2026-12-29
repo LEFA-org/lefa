@@ -103,7 +103,7 @@ export function useShell(d: ShellData) {
   const patchParams = useCallback((f: (q: URLSearchParams) => void) => setParams((prev) => { const q = new URLSearchParams(prev); f(q); return q; }, { replace: true, preventScrollReset: true }), [setParams]);
   const setMode = useCallback((m: EditorMode) => patchParams((q) => { if (m === 'fine') q.set('mode', 'fine'); else q.delete('mode'); }), [patchParams]);
 
-  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'), ...(image ? { normalize: stillNormalize } : {}),
+  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'), savedAt: p.updatedAt, ...(image ? { normalize: stillNormalize } : {}),
     onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit${modeRef.current === 'fine' ? '?mode=fine' : ''}`); } });
   const modeRef = useRef(mode); modeRef.current = mode;
   const s = ed.snapshot;
