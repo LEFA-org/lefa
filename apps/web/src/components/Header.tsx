@@ -3,6 +3,7 @@ import Link from '@/components/Link';
 import { useRoot } from '@/lib/root';
 import { profileHref, viewerRef } from '@api/lib/view';
 import { CreatorAvatar } from './CreatorChip';
+import { CreateMenu, CreateTab } from './CreateMenu';
 import { LinkButton } from './LinkButton';
 import { Logo } from './Logo';
 import { HeaderSearch } from './HeaderSearch';
@@ -13,7 +14,7 @@ import { UserMenu } from './UserMenu';
 import { FeedbackButton } from './feedback/Feedback';
 
 export function Header() {
-  const { viewer, unread, theme } = useRoot(); const t = useT();
+  const { viewer, unread, theme, creatorSpace } = useRoot(); const t = useT();
   return (
     <>
       <header className="lf-header">
@@ -29,6 +30,7 @@ export function Header() {
           </div>
           <div className="lf-header__search"><HeaderSearch /></div>
           <div className="lf-header__right">
+            {creatorSpace && <span className="lf-hide-mobile"><CreateMenu /></span>}
             <span className="lf-header__divider" />
             {viewer ? (
               <>
@@ -49,9 +51,10 @@ export function Header() {
           </div>
         </div>
       </header>
-      <nav className="lf-tabbar" aria-label={t('Tabs')}>
+      <nav className={creatorSpace ? 'lf-tabbar lf-tabbar--create' : 'lf-tabbar'} aria-label={t('Tabs')}>
         <NavLink href="/explore" match="/explore" plain><Compass size={22} />{t('Explore')}</NavLink>
         <NavLink href="/search" match="/search" plain><Search size={22} />{t('Search')}</NavLink>
+        {creatorSpace && <CreateTab />}
         <NavLink href={viewer ? '/library' : '/login?next=/library'} match="/library" plain><Bookmark size={22} />{t('Library')}</NavLink>
         <NavLink href={viewer ? profileHref(viewerRef(viewer)) : '/login'} match={viewer ? profileHref(viewerRef(viewer)) : '/login'} exact plain>
           {viewer ? <CreatorAvatar c={viewerRef(viewer)} size="xs" /> : <User size={22} />}{t('Profile')}

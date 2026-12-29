@@ -555,3 +555,6 @@ button.lf-studio__footlink { width: 100%; border: 0; background: none; text-alig
   .lf-bl__wide { display: none; }
   .lf-bl__narrow { display: inline; }
 }
+/* 작품의 주제 고르기 (창작자 공간) — 누르는 높이 44px */
+.lf-se__topics { display: flex; flex-wrap: wrap; column-gap: 20px; }
+.lf-se__topics .ult-choice { min-height: 44px; align-items: center; }

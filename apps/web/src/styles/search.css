@@ -1,0 +1,75 @@
+/* 검색 E02 (CREATOR_SPACE_ENABLED) — 색은 Ultima 토큰만 */
+.lf-sf .lf-urltabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.lf-sf .lf-urltabs > * { flex: none; }
+.lf-sf .lf-urltabs .ult-badge { background: none; border: 0; padding: 0; min-width: 0; margin-left: 4px; color: inherit; font: inherit; }
+.lf-sf-body { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 48px; align-items: start; }
+.lf-sf-side { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.lf-sf-main { min-width: 0; }
+.lf-sf-group { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-sf-group__title { margin: 0; padding: 0; font-size: 14px; font-weight: 600; }
+fieldset.lf-sf-group > legend { margin-bottom: 10px; }
+.lf-sf-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.lf-sf-switch > span { display: flex; flex-direction: column; font-size: 14px; }
+.lf-sf-switch small { font-size: 12px; color: var(--color-text-secondary); }
+
+.lf-sf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.lf-sf-bar__open { display: none; }
+.lf-sf-bar__count { margin: 0; font-size: 14px; font-weight: 600; }
+.lf-sf-bar__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lf-sf-bar__sort { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+.lf-sf-grid { align-items: start; }
+.lf-sw { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-sw__link { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lf-sw .lf-thumb { display: block; aspect-ratio: 4 / 3; }
+.lf-sw .lf-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-sw .lf-overlay-btn { position: absolute; top: 8px; right: 8px; }
+.lf-sw__title { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.lf-sw__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-text-secondary); min-width: 0; }
+.lf-sw__meta > span { flex: none; }
+.lf-sw__by { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lf-sf-also { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--color-border-subtle); }
+.lf-sf-also h2 { margin: 0 0 16px; }
+.lf-sf-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lf-sr { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border-radius: 12px; background: var(--color-bg-surface-1); border: 1px solid var(--color-border-subtle); min-width: 0; }
+.lf-sr:hover { border-color: var(--color-border-hover); }
+.lf-sr__thumb { flex: none; display: grid; place-items: center; width: 72px; height: 56px; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
+.lf-sr__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lf-sr__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.lf-sr__text b { font-weight: 600; overflow-wrap: anywhere; }
+.lf-sr > svg { flex: none; }
+
+.lf-sf-none { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 0; text-align: center; }
+.lf-sf-none h2 { margin: 0; font-size: 18px; }
+.lf-sf-none p { margin: 0; }
+.lf-sf-none__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+@media (max-width: 760px) {
+  /* 휴대폰은 검색창이 제목이다 */
+  .lf-sf-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lf-sf-body { display: block; }
+  .lf-sf-side { display: none; }
+  .lf-sf-bar__open { display: block; }
+  .lf-sf-bar__chips { order: 1; width: 100%; }
+  .lf-sf-bar__count { order: 2; width: 100%; }
+  .lf-sf-bar[data-empty] .lf-sf-bar__chips, .lf-sf-bar[data-empty] .lf-sf-bar__count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lf-sf .ult-button, .lf-sf select { min-height: 44px; }
+  .lf-sf .lf-urltabs .ult-tab { min-height: 44px; }
+  .lf-sw__meta { flex-direction: column; align-items: flex-start; gap: 0; }
+  .lf-sw__by { display: flex; align-items: center; min-height: 44px; }
+  .lf-sw { gap: 0; }
+  .lf-sw .lf-overlay-btn { width: 44px; height: 44px; }
+  .lf-sf-rows { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .lf-sf-none { align-items: stretch; }
+  .lf-sf-none > svg { align-self: center; }
+  .ult-drawer.lf-sf-sheet { top: auto; left: 0; right: 0; width: 100%; max-height: 90dvh; border: 1px solid var(--color-border-subtle); border-width: 1px 1px 0; border-radius: 20px 20px 0 0; animation: none; }
+  .lf-sf-sheet .ult-drawer__body { display: flex; flex-direction: column; gap: 24px; }
+  .lf-sf-sheet .ult-drawer__body > * { flex: none; }
+  .lf-sf-sheet .ult-drawer__footer { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .lf-sf-sheet__show { flex: 1; }
+  .lf-sf-sheet .ult-button, .lf-sf-sheet select { min-height: 44px; }
+  .lf-sf-sheet .ult-drawer__header .ult-button, .lf-sf-sheet .ult-drawer__header button { min-width: 44px; min-height: 44px; }
+}
+.lf-sf-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-sf-pick .ult-button[aria-pressed="true"] { border-color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-text-primary); }

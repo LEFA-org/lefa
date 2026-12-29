@@ -10,10 +10,13 @@ import { LinkButton } from './LinkButton';
 import { ShareButton } from './ShareButton';
 import { LikeButton, SaveButton } from './SocialButtons';
 import { OriginLine } from '@/components/OriginLine';
+import { FORM_LABEL, MADE_LABEL, SceneTeaser } from './ExploreHome';
+import type { WorkMeta } from '@api/lib/explore-home';
 
 export const KIND_LABEL = { progress: 'Progress', showcase: 'Showcase', general: 'General' } as const;
 
-export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | null }) {
+/** work를 주면 탐색 첫 화면의 모양 (E01): 작가 밑에 제작 방식 · 감상 방식, 사진 아래 작품 제목, 다음 장면 */
+export function PostCard({ p, viewerId, work }: { p: FeedPostData; viewerId: string | null; work?: WorkMeta | null }) {
   // 사진이 없고 3D가 붙어 있으면 프로젝트 표지를 대신 보여 준다
   const first = p.media[0] ?? (p.has3d ? p.project?.cover ?? undefined : undefined);
   const href = `/posts/${p.id}`; const t = useT();
@@ -21,17 +24,28 @@ export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | 
     <article className="lf-post">
       <div className="lf-post__head">
         <Link href={profileHref(p.author)}><CreatorAvatar c={p.author} size="md" /></Link>
-        <div className="lf-post__by">
-          <Link href={profileHref(p.author)}><b>{p.author.displayName}</b></Link>
-          <span className="lf-caption">{p.author.handle ? `@${p.author.handle} · ` : ''}{t.ago(p.createdAt)}</span>
-          <Tag color="neutral">{t(KIND_LABEL[p.kind])}</Tag>
-          <OriginLine origin={p.origin} />
-        </div>
+        {work !== undefined ? (
+          <div className="lf-ex-meta">
+            <Link href={profileHref(p.author)}><b>{p.author.displayName}</b></Link>
+            <span className="lf-caption">{[t.ago(p.createdAt), work?.made && t(MADE_LABEL[work.made]!), ...(work?.forms ?? []).map((f) => t(FORM_LABEL[f]))].filter(Boolean).join(' · ')}</span>
+            <OriginLine origin={p.origin} />
+          </div>
+        ) : (
+          <div className="lf-post__by">
+            <Link href={profileHref(p.author)}><b>{p.author.displayName}</b></Link>
+            <span className="lf-caption">{p.author.handle ? `@${p.author.handle} · ` : ''}{t.ago(p.createdAt)}</span>
+            <Tag color="neutral">{t(KIND_LABEL[p.kind])}</Tag>
+            <OriginLine origin={p.origin} />
+          </div>
+        )}
         <PostMenu postId={p.id} mine={viewerId === p.author.id} author={p.author} />
       </div>
-      {p.body && <Link href={href} className="lf-post__body">{p.body}</Link>}
+      {work === undefined && p.body && <Link href={href} className="lf-post__body">{p.body}</Link>}
       {first && <FeedMedia p={p} first={first} href={href} />}
-      {p.project && (
+      {work !== undefined && p.project && <Link href={`/projects/${p.project.id}`} className="lf-ex-title">{p.project.title}</Link>}
+      {work !== undefined && p.body && <Link href={href} className="lf-post__body">{p.body}</Link>}
+      {work?.scene && <SceneTeaser scene={work.scene} />}
+      {work === undefined && p.project && (
         <Link href={`/projects/${p.project.id}`} className="lf-post__project">
           {p.project.cover && <img src={p.project.cover.url} alt="" />}
           <div className="lf-grow"><div style={{ fontWeight: 500 }}>{p.project.title}</div><div className="lf-caption">{t(p.project.kind === 'buildable' ? 'Buildable' : 'Showcase')} · {t('View work')}</div></div>
@@ -45,8 +59,8 @@ export function PostCard({ p, viewerId }: { p: FeedPostData; viewerId: string | 
         <span className="lf-grow" />
         <SaveButton kind="post" id={p.id} saved={p.saved} />
       </div>
-      {p.topComment && <p className="lf-post__comment"><b>{p.topComment.author}</b>{p.topComment.body}</p>}
-      {p.comments > 1 && <Link href={`${href}#comments`} className="lf-caption">{t('View all {n} comments', { n: p.comments })}</Link>}
+      {work === undefined && p.topComment && <p className="lf-post__comment"><b>{p.topComment.author}</b>{p.topComment.body}</p>}
+      {work === undefined && p.comments > 1 && <Link href={`${href}#comments`} className="lf-caption">{t('View all {n} comments', { n: p.comments })}</Link>}
     </article>
   );
 }

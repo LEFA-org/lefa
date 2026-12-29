@@ -11,6 +11,7 @@ export { CATEGORIES } from '@api/lib/categories';
 import { CATEGORIES } from '@api/lib/categories';
 import { suggestTags } from '@api/lib/default-tags';
 import { LICENSES } from '@api/lib/licenses';
+import { CREATOR_SPACE_LIMITS, PRODUCTION_METHODS, WORK_TOPICS } from '@api/lib/creator-space-config';
 
 const cleanTag = (raw: string) => { const t = raw.toLowerCase().replace(/^#/, '').replace(/[^a-z0-9-]/g, ''); return t || null; };
 
@@ -82,6 +83,23 @@ export function ProjectFields({ v, form, onChange }: { v?: { title: string; desc
         <TagsField initial={v?.tags ?? []} form={form} onChange={onChange} category={cat} />
       </div>
       {!v && <KindField initial="showcase" form={form} />}
+    </>
+  );
+}
+
+/** 제작 방식 · 주제 · 설계와 다른 점 (CREATOR_SPACE_ENABLED). 주제는 쉼표로 이어 보낸다 */
+export function WorkMetaFields({ v, form, onChange }: { v: { productionMethod: string | null; topics: string[]; designDiffNote: string }; form?: string; onChange?: () => void }) {
+  const t = useT(); const [topics, setTopics] = useState(v.topics);
+  const toggle = (key: string, on: boolean) => { setTopics(WORK_TOPICS.map(([k]) => k).filter((k) => (k === key ? on : topics.includes(k)))); onChange?.(); };
+  return (
+    <>
+      <Field label={t('Build method')}><NativeSelect name="productionMethod" form={form} defaultValue={v.productionMethod ?? ''}><option value="">{t('Choose…')}</option>{PRODUCTION_METHODS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</NativeSelect></Field>
+      <div role="group" aria-labelledby="se-topics">
+        <span id="se-topics" className="lf-se__label">{t('Topics')}</span>
+        <div className="lf-se__topics">{WORK_TOPICS.map(([k, l]) => <Checkbox key={k} label={t(l)} checked={topics.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />)}</div>
+        <input type="hidden" name="topics" value={topics.join(',')} form={form} />
+      </div>
+      <Field label={t('How it differs from the design')} helper={t('For example, parts or colors you changed while building.')}><Textarea name="designDiffNote" form={form} defaultValue={v.designDiffNote} rows={2} maxLength={CREATOR_SPACE_LIMITS.work.designDiffNote} /></Field>
     </>
   );
 }

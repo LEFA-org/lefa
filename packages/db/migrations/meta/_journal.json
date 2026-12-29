@@ -540,6 +540,13 @@
       "when": 1798854934647,
       "tag": "0076_creator_space",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798854935647,
+      "tag": "0077_explore_base",
+      "breakpoints": true
     }
   ]
 }

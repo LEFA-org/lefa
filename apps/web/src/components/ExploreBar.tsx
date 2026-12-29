@@ -6,29 +6,34 @@ import { useT } from '@/lib/i18n';
 import { LinkButton } from './LinkButton';
 
 export type ExploreView = 'feed' | 'gallery';
-export type ExploreTab = 'for-you' | 'following' | 'trending';
+export type ExploreTab = 'for-you' | 'following' | 'trending' | 'latest';
 const TABS: [ExploreTab, string][] = [['for-you', 'For you'], ['following', 'Following'], ['trending', 'Trending']];
+// 창작자 공간 (E01): 최신 탭이 있고, 거르기 단추는 보기 전환 옆으로 간다
+const SPACE_TABS: [ExploreTab, string][] = [TABS[0]!, TABS[1]!, ['latest', 'Latest'], TABS[2]!];
 
-export function ExploreBar({ view, tab, left, categories }: { view: ExploreView; tab: ExploreTab; left?: React.ReactNode; categories?: string[] }) {
+export function ExploreBar({ view, tab, left, categories, space }: { view: ExploreView; tab: ExploreTab; left?: React.ReactNode; categories?: string[]; space?: boolean }) {
   const sp = useSearchParams(); const t = useT();
   // 탭을 바꿔도 거르기는 남긴다
   const tabHref = (v: ExploreTab) => { const n = new URLSearchParams(sp); n.delete('view'); n.delete('page'); if (v === 'for-you') n.delete('tab'); else n.set('tab', v); const q = n.toString(); return `/explore${q ? `?${q}` : ''}`; };
   // 피드 ↔ 갤러리를 오가도 거르기 · 탭은 남긴다. 분류 · 3D는 양쪽에서 뜻이 같고, 한쪽에만 있는 것(글 종류 · 정렬)은 다른 쪽에서 무시됐다가 돌아오면 다시 쓴다
   const viewHref = (view: ExploreView) => { const n = new URLSearchParams(sp); n.delete('page'); if (view === 'gallery') n.set('view', view); else n.delete('view'); const q = n.toString(); return `/explore${q ? `?${q}` : ''}`; };
+  const viewNav = (
+    <nav className="lf-tabs lf-viewnav" aria-label={t('View')} style={space ? undefined : { marginLeft: 'auto' }}>
+      <LinkButton href={viewHref('feed')} variant={view === 'feed' ? 'soft' : 'ghost'} size="lg" icon={<Rows3 size={16} />} aria-label={t('Feed')} aria-current={view === 'feed' ? 'page' : undefined}>{t('Feed')}</LinkButton>
+      <LinkButton href={viewHref('gallery')} variant={view === 'gallery' ? 'soft' : 'ghost'} size="lg" icon={<LayoutGrid size={16} />} aria-label={t('Gallery')} aria-current={view === 'gallery' ? 'page' : undefined}>{t('Gallery')}</LinkButton>
+    </nav>
+  );
   return (
     <div className="lf-explore-bar">
       {view === 'feed' ? (
         <div className="lf-row" style={{ gap: 4 }}>
-          <FeedFilter categories={categories ?? []} />
+          {!space && <FeedFilter categories={categories ?? []} />}
           <nav className="lf-tabs" aria-label={t('Feed')}>
-            {TABS.map(([v, l]) => <LinkButton key={v} href={tabHref(v)} variant={tab === v ? 'soft' : 'ghost'} size="lg" aria-current={tab === v ? 'page' : undefined}>{t(l)}</LinkButton>)}
+            {(space ? SPACE_TABS : TABS).map(([v, l]) => <LinkButton key={v} href={tabHref(v)} variant={tab === v ? 'soft' : 'ghost'} size="lg" aria-current={tab === v ? 'page' : undefined}>{t(l)}</LinkButton>)}
           </nav>
         </div>
       ) : left}
-      <nav className="lf-tabs lf-viewnav" aria-label={t('View')} style={{ marginLeft: 'auto' }}>
-        <LinkButton href={viewHref('feed')} variant={view === 'feed' ? 'soft' : 'ghost'} size="lg" icon={<Rows3 size={16} />} aria-label={t('Feed')} aria-current={view === 'feed' ? 'page' : undefined}>{t('Feed')}</LinkButton>
-        <LinkButton href={viewHref('gallery')} variant={view === 'gallery' ? 'soft' : 'ghost'} size="lg" icon={<LayoutGrid size={16} />} aria-label={t('Gallery')} aria-current={view === 'gallery' ? 'page' : undefined}>{t('Gallery')}</LinkButton>
-      </nav>
+      {space ? <div className="lf-ex-barend">{view === 'feed' && <FeedFilter categories={categories ?? []} />}{viewNav}</div> : viewNav}
     </div>
   );
 }
