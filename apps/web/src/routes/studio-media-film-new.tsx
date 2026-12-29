@@ -45,7 +45,7 @@ export default function NewFilm() {
     : [D.aspect, t('{n}s', { n: D.entry * Math.max(1, c?.cards[s].count || D.entries) }), t('Dates shown')];
   const status = (s: FilmSlug) => {
     const card = c!.cards[s];
-    if (!card.ready) return s === 'build-documentary' ? t('Add photos to your journal first.') : t('Add a photo to this work first.');
+    if (!card.ready) return s === 'build-documentary' ? t('Choose journal entries with photos first.') : t('Add a photo to this work first.');
     if (s === 'exhibition-film') return t('Ready to make');
     if (s === 'story-cinematic') return card.count ? t('Scenes from your story: {n}', { n: card.count }) : t('No scenes in your story yet, so photos fill in');
     return t('Journal records: {n}', { n: card.count });

@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BIG_UPLOAD, UPLOAD_CLASSES, magicOk, partCount, partLength, uploadClassOf, uploadRef } from '../src/lib/big-upload-config';
 
 const url = process.env.DATABASE_URL_TEST;
@@ -314,9 +314,8 @@ describe.skipIf(!url)('big uploads over HTTP (local disk storage)', () => {
         // 12MB의 같은 바이트는 JPEG가 아니라서 사진으로는 받지 않는다 — 요점은 참조가 파일로 바뀌어 액션까지 닿는다는 것 (이미지 검사가 파일 내용을 읽었다)
         expect(res.data.error).toContain('isn’t a JPEG, PNG, WebP or GIF image');
         expect(res.data.error.match(/\.jpg/g)).toHaveLength(3);
-        // 쓴 업로드는 지워진다
-        await new Promise((r2) => setTimeout(r2, 50));
-        expect((await storage.list('uploads/')).filter((x) => x.key.includes(who.a.id))).toEqual([]);
+        // 쓴 업로드는 지워진다 — 응답 뒤에 지우므로 정해진 시간을 쉬지 않고 사라질 때까지 기다린다
+        await vi.waitFor(async () => expect((await storage.list('uploads/')).filter((x) => x.key.includes(who.a.id))).toEqual([]), { timeout: 5000 });
         // 한도를 넘는 파일 · 모르는 종류는 건드리지 않는다 (액션이 자기 말로 거절한다)
         const odd = new FormData(); odd.append('file', new File([new Uint8Array(30 * MiB)], 'big.exe')); odd.append('doc', new File([new Uint8Array(30 * MiB)], 'big.csv'));
         const out2 = await client.externalizeBigFiles([odd]); expect(out2.args[0]).toBe(odd);
