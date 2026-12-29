@@ -204,3 +204,5 @@ ORDER.push('252-media-assembly-chunks'); Object.assign(NEEDS, { '252-media-assem
 ORDER.push('240-media-to-post'); Object.assign(NEEDS, { '240-media-to-post': ['03-signup', '10-upload-publish'] });
 // Media Lab 카메라 시작 · 끝 지점 (E2E_ASM=1 — 조립 템플릿의 후크 · 등장): 장면 줄 아래 · 미리보기를 돌려 정하기 · 키프레임 둘 + 표시 저장 · 시작에서 끝까지 한쪽으로 · 새로 고침 유지 · Go there · Back to auto · 되돌리기 · axe · 휴대폰 390px · 44px
 ORDER.push('260-media-camera-ends'); Object.assign(NEEDS, { '260-media-camera-ends': [] });
+// Media Lab 사진 편집 (PRD v3.1 R03): 자르기 · 확대 · 밝기 · 원본 비교 · 처음으로 · 잘림/흐려짐 안내와 고치기 · 내보낸 PNG = 미리보기 · ko/ja · axe 라이트 · 다크 · 390px · 44px (자기 계정을 만든다)
+ORDER.push('280-media-photo-edit'); Object.assign(NEEDS, { '280-media-photo-edit': [] });

@@ -30,6 +30,7 @@ import { IMAGE_TEXT_PANEL } from '@api/lib/media-text-style-config';
 import { MEDIA_ASPECTS, aspectRatio, cameraCutState, cameraEndsScene, cameraPoseAt, sortedScenes, dockHasChips, dockSpacePx, editPoseAt, type DockLayout, type MediaAspect } from '@api/lib/media-scene';
 import { hasAspectBox } from '@api/lib/media-scene/reflow';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
+import { PhotoTools, photoDimsFrom } from './photo-edit';
 import { ImageLayers } from './image-parts';
 import { ImageTextPanel } from './image-text-panel';
 import { FineTuneTimeline, Inspector, MakeItYours, SceneList, SceneStrip, TemplateGallery } from './slots';
@@ -229,10 +230,14 @@ export function ShellPreview({ sh, compact }: { sh: Shell; compact?: boolean }) 
           {...(sh.camEdit ? {} : { textEdit: { apply: sh.ed.apply, onEditClosing: () => sh.setClosingAsk(true), ...(sh.image ? { selected: sh.pickedText, onSelect: sh.selectText } : {}), onRemoved: ({ off, before, after }) => toast({ title: t('Text removed'), ...(off ? { description: t('Turn it on again in Words.') } : {}), tone: 'success',
             // 지운 뒤 다른 편집이 있었으면 이력 한 단계 되돌리기가 그 편집을 지운다 — 그때는 지운 글자만 다시 넣는다
             action: { label: t('Undo'), onClick: () => undoRemovedText(sh.ed, before, after, () => toast({ title: t('Couldn’t bring that text back. Use Undo at the top.'), tone: 'info' })) } }) } })} />
+        <PhotoTools sh={sh} />
       </div>
     );
   }
-  return <FinePreview sh={sh} compact={compact} />;
+  return <>
+    <FinePreview sh={sh} compact={compact} />
+    <PhotoTools sh={sh} />
+  </>;
 }
 
 function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
@@ -269,7 +274,7 @@ function FinePreview({ sh, compact }: { sh: Shell; compact?: boolean }) {
           </label>
           <Button size="sm" variant={grid ? 'soft' : 'ghost'} aria-pressed={grid} leadingIcon={<Grid3x3 size={14} />} onClick={() => setGrid((g) => !g)}>{t('Grid')}</Button>
           <Button size="sm" variant={safeAll ? 'soft' : 'ghost'} aria-pressed={safeAll} leadingIcon={<Scan size={14} />} onClick={() => setSafe((v) => !v)}>{t('Safe zone')}</Button>
-          <QualityButton snapshot={s} aspect={view} bounds={bounds} dispatch={ed.dispatch} select={ed.select} seek={play.seek} report={report} />
+          <QualityButton snapshot={s} aspect={view} bounds={bounds} photos={photoDimsFrom(sh.files)} dispatch={ed.dispatch} select={ed.select} seek={play.seek} report={report} />
         </div>
       </div>
       {other && (

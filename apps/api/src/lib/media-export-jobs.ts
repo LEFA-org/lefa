@@ -47,7 +47,8 @@ export async function exportSource(userId: string, id: unknown, x: Exec = db): P
   const model: ExportAsset[] = m && project.model ? [{ id: m.id, kind: 'model', name: project.model.title, revisionId: project.model.revisionId,
     status: project.model.state === 'ready' ? 'ready' : project.model.state === 'converting' ? 'pending' : 'failed', url: null, credit: project.model.credit, ...(project.model.creditOnly ? { creditOnly: true } : {}) }] : [];
   const assets: ExportAsset[] = [...model, ...project.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, status: a.status, revisionId: null, url: a.url,
-    ...(a.kind === 'video' ? { codec: a.codec ?? null, width: a.width ?? null, height: a.height ?? null, durationS: a.durationS } : {}) }))];
+    ...(a.kind === 'video' ? { codec: a.codec ?? null, width: a.width ?? null, height: a.height ?? null, durationS: a.durationS } : {}),
+    ...(a.kind === 'image' && a.width && a.height ? { width: a.width, height: a.height } : {}) }))];
   return { project, snapshot: loaded.snapshot, revision: loaded.revision, stored: loaded.stored, assets, creator, handle: who?.handle?.trim() || null };
 }
 

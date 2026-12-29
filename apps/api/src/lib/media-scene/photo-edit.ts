@@ -4,7 +4,8 @@ import { PHOTO_EDIT_CONFIG as C } from '../media-photo-edit-config';
 import { mediaBoxRect, mediaRect, type Rect } from '../media-export/render-plan';
 import { outputSize, type Size } from '../media-layout';
 import { mediaClipOf } from './media-clip';
-import { sortedScenes, type Box, type ProjectSnapshot, type Scene } from './schema';
+import { aspectRatio, sortedScenes, type Box, type MediaAspect, type ProjectSnapshot, type Scene } from './schema';
+import { MEDIA_ASPECTS } from '../media-config';
 
 /** crop = 원본(바로 선 방향) 안의 0..1 상자. brightness = 0이 변화 없음 */
 export type PhotoEdit = { crop?: Box; brightness?: number };
@@ -36,9 +37,10 @@ export function setPhotoEdit(s: ProjectSnapshot, assetId: string, patch: { crop?
   const { photoEdits: _drop, ...plain } = s; void _drop; return plain;
 }
 
-/** "전체 초기화": 이 사진의 자르기 · 밝기와 (이미지 모드의) 보정을 한 번에 지운다 — 편집 한 번이라 되돌리기도 한 번 */
-export function resetPhoto(s: ProjectSnapshot, assetId: string | null): ProjectSnapshot {
-  const cleared = assetId ? setPhotoEdit(s, assetId, { crop: undefined, brightness: undefined }) : s;
+/** "처음으로 되돌리기": 이 사진의 자르기 · 밝기, "원본" 모양(sceneId의 fit)과 (이미지 모드의) 보정을 한 번에 — 편집 한 번이라 되돌리기도 한 번 */
+export function resetPhoto(s: ProjectSnapshot, assetId: string | null, sceneId?: string): ProjectSnapshot {
+  const filled = sceneId ? fillFrame(s, sceneId) : s;
+  const cleared = assetId ? setPhotoEdit(filled, assetId, { crop: undefined, brightness: undefined }) : filled;
   if (!cleared.retouch) return cleared;
   const { retouch: _drop, ...plain } = cleared; void _drop; return plain;
 }
@@ -174,3 +176,67 @@ export function zoomOutPhoto(s: ProjectSnapshot, sceneId: string, assetId: strin
   // 다 줄여도 흐리면(사진 자체가 작다) 고친 척하지 않는다 — 그대로 둔다
   return over(cur) <= 1 + 1e-6 ? cur : s;
 }
+
+// ── 편집 화면 (시안 09 · 10 · M07) ──
+function fillFrame(s: ProjectSnapshot, sceneId: string): ProjectSnapshot {
+  const sc = s.scenes.find((x) => x.id === sceneId);
+  return !sc || mediaClipOf(sc).fit === 'fill' ? s : patchScene(s, sceneId, { mediaClip: { ...mediaClipOf(sc), fit: 'fill' } });
+}
+/** 사진이 놓이는 칸의 화소 가로 / 세로 (Scene.mediaBox가 있으면 그 칸) */
+export const frameRatioOf = (aspect: MediaAspect, box: Box | undefined): number => (box ? (box.w * aspectRatio(aspect)) / box.h : aspectRatio(aspect));
+/** 비율을 채울 때 보이는 원본의 가운데 창 (자르지 않았을 때의 틀) */
+export const fillWindow = (photoRatio: number, frameRatio: number): Box => cropBox({ photoRatio, ratio: frameRatio, size: 1, px: 0.5, py: 0.5 });
+/** 틀을 옮긴다 (원본에 대한 비율만큼). 사진 밖으로 나가지 않는다 */
+export const moveCrop = (b: Box, dx: number, dy: number): Box => ({ ...b, x: clamp(b.x + dx, 0, 1 - b.w), y: clamp(b.y + dy, 0, 1 - b.h) });
+const centreOf = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+/** 가운데를 지키며 그 모양 · 확대(1 = 가장 크게)의 틀 */
+export function zoomCrop(photoRatio: number, ratio: number, zoom: number, centre: { x: number; y: number }): Box {
+  const b = cropBox({ photoRatio, ratio, size: 1 / Math.max(1, zoom), px: 0, py: 0 });
+  return moveCrop({ ...b, x: 0, y: 0 }, centre.x - b.w / 2, centre.y - b.h / 2);
+}
+export type CropState = {
+  frameRatio: number;
+  /** 화면에 그릴 틀 (원본 0..1) */
+  shown: Box; zoom: number; maxZoom: number;
+  /** 고른 칩: 'original' = 사진 전체, 비율 = 그 비율로 채움, null = 어느 것도 아님 (비율을 바꾼 뒤 남은 자르기) */
+  chip: 'original' | MediaAspect | null;
+  /** 이 비율이 원본을 크게 빼는 방향과, 덜 빼는 비율 */
+  lost: { side: 'sides' | 'topbottom'; suggest: MediaAspect } | null;
+  /** 저장할 때 원본에서 쓰는 화소 · 저장 크기 */
+  used: { width: number; height: number }; out: { width: number; height: number };
+  warnings: PhotoWarning[];
+};
+export function cropState(s: ProjectSnapshot, sceneId: string, assetId: string, photos: PhotoDims): CropState | null {
+  const sc = s.scenes.find((x) => x.id === sceneId); const dims = photos[assetId];
+  if (!sc || !dims) return null;
+  const photoRatio = dims.width / dims.height, frameRatio = frameRatioOf(s.aspect, sc.mediaBox);
+  const crop = photoEditOf(s, assetId)?.crop; const whole = mediaClipOf(sc).fit === 'fit';
+  const shown = crop ?? (whole ? { x: 0, y: 0, w: 1, h: 1 } : fillWindow(photoRatio, frameRatio));
+  const max = fillWindow(photoRatio, (shown.w / shown.h) * photoRatio);
+  const loss = (r: number) => 1 - Math.min(r / photoRatio, photoRatio / r);
+  let lost: CropState['lost'] = null;
+  if (!whole && loss(frameRatio) > C.sideCut) {
+    const others = MEDIA_ASPECTS.filter((a) => a !== s.aspect && loss(frameRatioOf(a, sc.mediaBox)) < loss(frameRatio) - 1e-6);
+    const suggest = others.includes('1:1') ? '1:1' : [...others].sort((a, b) => loss(frameRatioOf(a, sc.mediaBox)) - loss(frameRatioOf(b, sc.mediaBox)))[0];
+    if (suggest) lost = { side: frameRatio < photoRatio ? 'sides' : 'topbottom', suggest };
+  }
+  const p = placed(s, sc, dims, crop, zoomMax(sc)); const scale = p.r.w / p.src.w;
+  const size = outputSize('video', s.aspect);
+  return {
+    frameRatio, shown, zoom: max.w / shown.w, maxZoom: Math.max(1, Math.min(max.w, max.h) / C.minCrop),
+    chip: whole && !crop ? 'original' : Math.abs((shown.w / shown.h) * photoRatio - frameRatio) < 0.01 ? s.aspect : null,
+    lost, used: { width: Math.round(p.dst.w / scale), height: Math.round(p.dst.h / scale) }, out: size,
+    warnings: photoWarnings(s, photos).filter((w) => w.sceneId === sceneId && w.assetId === assetId),
+  };
+}
+/** 비율 칩을 고른 뒤: 화면을 채우고, 자르기가 있으면 같은 가운데 · 확대로 새 비율에 맞춘다 */
+export function refitCrop(s: ProjectSnapshot, sceneId: string, assetId: string, photos: PhotoDims): ProjectSnapshot {
+  const filled = fillFrame(s, sceneId);
+  const sc = filled.scenes.find((x) => x.id === sceneId); const dims = photos[assetId]; const crop = photoEditOf(filled, assetId)?.crop;
+  if (!sc || !dims || !crop) return filled;
+  const photoRatio = dims.width / dims.height;
+  const zoom = fillWindow(photoRatio, (crop.w / crop.h) * photoRatio).w / crop.w;
+  return setPhotoEdit(filled, assetId, { crop: zoomCrop(photoRatio, frameRatioOf(filled.aspect, sc.mediaBox), zoom, centreOf(crop)) });
+}
+/** "원본" 칩: 자르지 않고 사진 전체가 보이게 (남는 곳은 배경) */
+export const originalShape = (s: ProjectSnapshot, sceneId: string, assetId: string): ProjectSnapshot => showWholePhoto(setPhotoEdit(s, assetId, { crop: undefined }), sceneId);

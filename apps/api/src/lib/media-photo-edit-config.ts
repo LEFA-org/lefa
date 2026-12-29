@@ -8,4 +8,6 @@ export const PHOTO_EDIT_CONFIG = {
   maxUpscale: 1.5,
   /** 자른 곳(고른 영역)이 화면 밖으로 이 비율보다 많이 나가면 "잘려요" 경고. TBD */
   cutTolerance: 0.1,
+  /** 고른 비율이 원본의 가로(또는 세로)를 이 비율보다 많이 빼면 편집 화면에서 "양옆이 잘려요" 안내. TBD */
+  sideCut: 0.25,
 } as const;

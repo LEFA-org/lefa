@@ -28,6 +28,7 @@ import { loopSeamIn } from '@api/lib/media-scene/loop';
 import { outroFit, outroFrames, outroLogoOf } from '@api/lib/media-scene/outro';
 import { OutroGroup } from './OutroGroup';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
+import { photoDimsOf } from '@api/lib/media-scene/photo-edit';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
 import { DEFAULT_EXPORT, EXPORT_FPS, QUALITY_CARD_CHECKS, checkInput, localRenderNote, maxQualityNote, runExportChecks, type CheckItem, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
@@ -111,7 +112,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     return () => { clearTimeout(tm); ac.abort(); };
   }, [snap, d.assets, aspect]);
   const fmt = useMemo(() => textFormatter(t), [t]);
-  const qInput = { snapshot: snap, aspect, bounds: d.modelBounds, rightsConfirmed: rights, samples, format: fmt };
+  const photos = useMemo(() => photoDimsOf(d.assets), [d.assets]);
+  const qInput = { snapshot: snap, aspect, bounds: d.modelBounds, rightsConfirmed: rights, samples, format: fmt, photos };
   const report = useMemo(() => (snap === d.snapshot && aspect === (d.aspect ?? d.snapshot.aspect) && !rights && !samples ? d.quality : runQualityCheck(qInput)),
     [snap, aspect, rights, samples, fmt, d.modelBounds]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 고친 스냅샷을 저장한다 (여기의 되돌리기 한 단계). 다른 곳에서 바뀌었으면 덮어쓰지 않는다 */
@@ -127,7 +129,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     } finally { setFixing(false); }
   };
   const fixOne = (it: QualityItem) => {
-    const r = applyQualityFix(snap, it.fix!, { aspect, bounds: d.modelBounds, format: fmt });
+    const r = applyQualityFix(snap, it.fix!, { aspect, bounds: d.modelBounds, format: fmt, photos });
     void save(r.ok ? r.snapshot : snap, snap, 'Fixed. You can undo it here.');
   };
   const fixAll = () => void save(fixAllQuality(qInput).snapshot, snap, 'Fixed what could be fixed. You can undo it here.');

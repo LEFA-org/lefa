@@ -1,7 +1,7 @@
 // 사진 편집 (PRD v3.1 R03) — 자르기 · 밝기 · 원본 비교 · 초기화 · 잘림/흐려짐 판정. 순수 함수만
 import { describe, expect, it } from 'vitest';
 import {
-  buildProjectFromTemplate, evaluate, originalView, photoEditProblems, photoLight, photoWarnings, presetRetouch, resetPhoto, setPhotoEdit, validateSnapshot, zoomOutPhoto, cropBox, cropControls, forgetAsset,
+  buildProjectFromTemplate, evaluate, originalView, photoEditProblems, photoLight, photoWarnings, presetRetouch, resetPhoto, setPhotoEdit, validateSnapshot, zoomOutPhoto, cropBox, cropControls, forgetAsset, cropState, refitCrop, originalShape, moveCrop, zoomCrop,
   type ProjectSnapshot,
 } from '../src/lib/media-scene';
 import { applyQualityFix, runQualityCheck } from '../src/lib/media-scene/quality';
@@ -130,5 +130,34 @@ describe('cut and blurry warnings', () => {
     expect(without.checked).not.toContain('photo_blurry');
     expect(without.notChecked).not.toContain('photo_blurry');
     expect(tiny.score).toEqual(without.score);
+  });
+});
+
+describe('the crop screen', () => {
+  const WIDE = { [P]: { width: 1770, height: 1000 } };
+  const id = (s: ProjectSnapshot) => s.scenes[0]!.id;
+  it('starts with the frame-filling window, says which sides go, and suggests a ratio that keeps more', () => {
+    const s = plain('4:5'); const c = cropState(s, id(s), P, WIDE)!;
+    expect(c.chip).toBe('4:5'); expect(c.zoom).toBeCloseTo(1); expect(c.shown.h).toBe(1); expect(c.shown.w).toBeCloseTo(0.8 / 1.77);
+    expect(c.lost).toEqual({ side: 'sides', suggest: '1:1' });
+    expect(c.used).toEqual({ width: 800, height: 1000 }); expect(c.out).toEqual({ width: 1080, height: 1350 });
+    expect(cropState(plain('16:9'), id(s), P, WIDE)!.lost).toBeNull();
+    expect(cropState(s, id(s), P, {})).toBeNull();
+  });
+  it('original shows the whole photo, a ratio fills again, and one reset undoes both', () => {
+    const s = setPhotoEdit(plain('4:5'), P, { crop: zoomCrop(1.77, 0.8, 2, { x: 0.3, y: 0.5 }), brightness: 0.1 });
+    const whole = originalShape(s, id(s), P);
+    expect(cropState(whole, id(s), P, WIDE)).toMatchObject({ chip: 'original', lost: null });
+    const square = refitCrop({ ...s, aspect: '1:1' }, id(s), P, WIDE);
+    const c = cropState(square, id(s), P, WIDE)!;
+    expect(c.chip).toBe('1:1'); expect(c.zoom).toBeCloseTo(2, 1);
+    expect(refitCrop(whole, id(s), P, WIDE).scenes[0]!.mediaClip!.fit).toBe('fill');
+    const reset = resetPhoto(whole, P, id(s));
+    expect('photoEdits' in reset).toBe(false); expect(reset.scenes[0]!.mediaClip!.fit).toBe('fill');
+  });
+  it('the frame stays inside the photo', () => {
+    const b = { x: 0.2, y: 0, w: 0.5, h: 1 };
+    expect(moveCrop(b, 1, 1)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 1 });
+    expect(zoomCrop(1, 1, 2, { x: 0, y: 1 })).toEqual({ x: 0, y: 0.5, w: 0.5, h: 0.5 });
   });
 });
