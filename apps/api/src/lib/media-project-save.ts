@@ -6,7 +6,7 @@
 //  - 저장된 것이 없으면(null) 템플릿으로 처음 모습을 만든다 — initialSnapshot. 내보내기 · Quick Create도 loadProjectSnapshot 하나로 읽는다
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
-import { recordMedia } from './media-events';
+import { flowOfProject, recordFlow, recordMedia } from './media-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
 import { maxTotalSecondsFor } from './media-length-config';
@@ -221,6 +221,11 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   if (u) {
     // template_applied (E-04): 편집기 · Quick Create에서 다른 템플릿으로 바꿔 저장했다 (template 열은 마지막으로 고른 템플릿)
     if (template && template !== currentTemplate(String(own.template ?? ''))) await recordMedia(userId, 'template_applied', { project: projectId, detail: template });
+    // point_added (0074): 새로 생긴 포인트 하나에 한 번. 다른 작업에서 가져온 것(origin)은 세지 않는다
+    const had = new Set((own.snapshot as { viewpoints?: { id: string }[] } | null)?.viewpoints?.map((p) => p.id));
+    const added = (clean.viewpoints ?? []).filter((p) => !had.has(p.id) && !p.origin).length;
+    const flow = added ? await flowOfProject(userId, projectId) : null;
+    if (flow) for (let n = 0; n < added; n++) await recordFlow(userId, 'point_added', flow);
     return { ok: true, revision: u.revision };
   }
   const cur = await loadProjectSnapshot(userId, projectId, x);

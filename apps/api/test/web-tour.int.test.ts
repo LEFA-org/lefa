@@ -82,6 +82,16 @@ describe.skipIf(!url)('web tours', () => {
   });
   afterEach(() => { vi.unstubAllEnvs(); process.env.MEDIA_LAB_V2 = '1'; });
 
+  it('counts linking and publishing anonymously — kind, material, format; no account, project or text', async () => {
+    const w = await work(who.a); const mp = await project(who.a);
+    const rows = async () => (await db.select().from(t.analyticsEvents).where(o.inArray(t.analyticsEvents.kind, ['format_copied', 'publish_confirmed']))).filter((r) => r.format === 'web-tour');
+    const before = (await rows()).length;
+    await publish(w, mp.id);
+    const made = (await rows()).slice(before);
+    expect(made.map((r) => r.kind).sort()).toEqual(['format_copied', 'publish_confirmed']);
+    for (const r of made) expect(r).toMatchObject({ material: 'photos', ownerId: null, targetId: null, detail: null });
+  });
+
   it('refuses with a reason: no viewpoints, no work, someone else’s project or work', async () => {
     const mine = await work(who.a); const theirs = await work(who.b);
     const empty = await project(who.a, { points: false }); const full = await project(who.a); const other = await project(who.b);

@@ -19,7 +19,7 @@ import type { CameraEditTarget } from '@/components/media/quick/CameraView';
 import { useCameraTip } from '@/components/media/quick/camera-tip';
 import { useStylePick } from '@/components/media/StylePicker';
 import type { Loaded } from '@/lib/api';
-import { sendMediaEvent } from '@/lib/events';
+import { sendMediaEvent, sendPreviewReady } from '@/lib/events';
 import { sceneName } from '@/lib/media/scene-name';
 import { loadModelData } from '@/lib/media/model';
 import { usePhone } from '@/lib/media/use-phone';
@@ -211,6 +211,8 @@ export function useShell(d: ShellData) {
     return () => ac.abort();
   }, [previewRev, projectRev]);
   const waitsForModel = !!projectRev && !modelInfo && !modelFailed;
+  // preview_ready (PRD 6): 모델이 있으면 읽은 뒤, 없으면 열자마자
+  useEffect(() => { if (!p.model || modelInfo) sendPreviewReady(p.id); }, [p.model, modelInfo, p.id]);
   const cantRead = () => toast({ title: t('Couldn’t read your 3D model, so the template stayed the same.'), description: t('Check your connection and try again.'), tone: 'danger' });
   /** 지금 모델 정보로 그 템플릿을 만들어 적용한다. 고른 것과 다른 템플릿이 나오면 (모델을 읽지 못했거나 읽은 모델에 단계가 없을 때) 바꾸지 않고 이유를 알린다 */
   const switchNow = (slug: MediaTemplateSlug, chosen?: { base: ProjectSnapshot; steps: { photo: string | null }[] }) => {

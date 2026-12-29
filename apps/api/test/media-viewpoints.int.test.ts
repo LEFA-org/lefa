@@ -61,6 +61,8 @@ describe.skipIf(!url)('media lab · viewing points', () => {
     const src = made.id as string;
     const loaded = await snapshotOf(src, who.a);
     const photo = loaded.snapshot.assets.find((a) => a.kind === 'image')!.id;
+    const from = Number((await db.select({ id: o.max(t.analyticsEvents.id) }).from(t.analyticsEvents))[0]?.id ?? 0);
+    const flow = async () => (await db.select().from(t.analyticsEvents).where(o.and(o.gt(t.analyticsEvents.id, from), o.inArray(t.analyticsEvents.kind, ['point_added', 'format_copied'])))).map((e) => [e.kind, e.material, e.format, e.ownerId, e.detail]);
     const saved = await rpc('media-project-save', 'saveMediaProjectSnapshot', [src, { ...loaded.snapshot, viewpoints: [point('lamp', photo, 'Lamp'), point('window', photo, 'Window'), point('door', photo, 'Door')] }, loaded.revision], who.a);
     expect(saved).toMatchObject({ ok: true });
 
@@ -75,6 +77,8 @@ describe.skipIf(!url)('media lab · viewing points', () => {
 
     const [one, again] = await Promise.all([rpc('media-viewpoints', 'copyMediaViewpoints', [src, input], who.a), rpc('media-viewpoints', 'copyMediaViewpoints', [src, input], who.a)]);
     expect(one).toMatchObject({ ok: true }); expect(again).toMatchObject({ ok: true, id: one.id });
+    // 0074: 새 포인트마다 한 번, 복사는 처음 만든 때만. 복사본으로 옮겨 온 포인트는 새 포인트가 아니다 — 계정 · 제목 · 설명 없이
+    expect(await flow()).toEqual([...Array(3).fill(['point_added', 'photos', 'photo', null, null]), ['format_copied', 'photos', 'video', null, null]]);
     const copy = one.id as string;
     expect(await row(copy)).toMatchObject({ kind: 'video', sourceProjectId: src, sourceRevision: saved.revision });
     const v = await snapshotOf(copy, who.a);

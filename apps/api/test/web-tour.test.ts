@@ -13,7 +13,7 @@ describe('web tour (pure)', () => {
     const out = readViewpoints({ viewpoints: [photo('a', { source: { kind: 'photo', fileId: 'f', cx: 9, cy: -1, zoom: 0 } }), null, photo('a'), { id: 'z' }, model] });
     expect(out.map((p) => p.id)).toEqual(['a', 'm']);
     expect(out[0]!.focus).toEqual({ cx: 1, cy: 0, zoom: 1 });
-    expect(out[1]).toEqual({ id: 'm', title: 'x'.repeat(60), description: 'd', file: null, focus: null });
+    expect(out[1]).toEqual({ id: 'm', title: 'x'.repeat(30), description: 'd', file: null, focus: null });
     expect(readViewpoints({ viewpoints: Array.from({ length: 20 }, (_, i) => photo(`p${i}`)) })).toHaveLength(MAX_VIEWPOINTS);
   });
 

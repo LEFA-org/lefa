@@ -1164,7 +1164,16 @@ export const ANALYTICS_EVENT_KINDS = [
   'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed',
   // Photo Mode → Media Lab 이미지 (0067 · D30): 촬영한 사진으로 이미지 프로젝트를 만들었다 / 편집기에서 다시 촬영해 바꿨다. 서버가 일이 끝난 자리에서 남긴다. 작품 id만 대상으로, 이미지 · 제목 · 작품명은 남기지 않는다
   'photo_to_medialab', 'photo_reshoot_from_editor',
+  // Media Lab 제작 흐름 (0074 · PRD v3.1 6절 CBT): 익명 세션 · 자료 종류 · 형식 · 경과 시간 · 오류 코드만 — 계정(owner_id) · 대상 · 파일명 · 설명 원문은 남기지 않는다
+  'assets_selected', 'preview_ready', 'point_added', 'format_copied', 'export_finished', 'export_failed', 'publish_confirmed',
 ] as const;
+/** 제작 흐름 이벤트 (0074): material · format · elapsed_ms는 이 종류만 채운다 */
+export const MEDIA_FLOW_EVENT_KINDS = ['assets_selected', 'preview_ready', 'point_added', 'format_copied', 'export_finished', 'export_failed', 'publish_confirmed'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
+/** 자료 종류 (media_projects.source_kind와 같다) */
+export const ANALYTICS_MATERIALS = ['work', 'upload', 'photos', 'sample'] as const;
+export type AnalyticsMaterial = (typeof ANALYTICS_MATERIALS)[number];
+export const ANALYTICS_FORMATS = ['video', 'photo', 'card-news', 'web-tour'] as const;
+export type AnalyticsFormat = (typeof ANALYTICS_FORMATS)[number];
 /** Media Lab에서 창작자 본인이 한 일 (내 데이터 내보내기의 mediaLabActivity) */
 export const MEDIA_LAB_EVENT_KINDS = ['media_rendered', 'media_downloaded', 'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
   'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
@@ -1198,8 +1207,14 @@ export const analyticsEvents = pgTable('analytics_events', {
   // 작품 외부 링크를 누른 것이면 그 링크 (S3 · 링크별 · 기간별 클릭), invite_opened면 그 초대 링크(invite_links.id). 링크를 지워도 숫자는 남도록 FK 없음 — external_links.clicks는 누적 그대로
   linkId: uuid('link_id'), // 렌더 이벤트(render_*)면 그 작업(media_jobs.id, 0059) — 걸린 시간을 읽는다
   client: text('client').$type<AnalyticsClient>(), // 렌더 · 미리보기 이벤트의 기기 · 브라우저 묶음 (0059, ANALYTICS_CLIENTS). 그 밖은 null
+  material: text('material').$type<AnalyticsMaterial>(), // 제작 흐름 이벤트(0074)만
+  format: text('format').$type<AnalyticsFormat>(),
+  elapsedMs: integer('elapsed_ms'),
   createdAt: createdAt(),
 }, (t) => [
+  check('analytics_events_material_check', sql`${t.material} is null or ${t.material} in (${sql.raw(ANALYTICS_MATERIALS.map((k) => `'${k}'`).join(', '))})`),
+  check('analytics_events_format_check', sql`${t.format} is null or ${t.format} in (${sql.raw(ANALYTICS_FORMATS.map((k) => `'${k}'`).join(', '))})`),
+  check('analytics_events_elapsed_check', sql`${t.elapsedMs} is null or ${t.elapsedMs} >= 0`),
   check('analytics_events_client_check', sql`${t.client} is null or ${t.client} in (${sql.raw(ANALYTICS_CLIENTS.map((k) => `'${k}'`).join(', '))})`),
   check('analytics_events_kind_check', sql`${t.kind} in (${sql.raw(ANALYTICS_EVENT_KINDS.map((k) => `'${k}'`).join(', '))})`),
   index('analytics_events_owner_day_idx').on(t.ownerId, t.day, t.kind),

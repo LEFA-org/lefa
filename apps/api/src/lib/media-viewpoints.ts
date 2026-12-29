@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { mediaProjectAssets, mediaProjects } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
+import { flowOfProject, recordFlow } from './media-events';
 import { LIMITS, rateLimited, SLOW_DOWN } from './limits';
 import { cleanTitle, PROJECTS_FULL, STILL_SECONDS } from './media-project-config';
 import { saveProjectSnapshot } from './media-project-save';
@@ -45,7 +46,7 @@ export async function copyViewpoints(userId: string, sourceId: unknown, input: C
   const whole = format === 'photo' && includeWhole === true;
   if (whole ? !Array.isArray(pointIds) || pointIds.length > 0 : !goodIds(pointIds) || (format === 'photo' && pointIds.length !== 1)) return NO_POINTS;
   if (await rateLimited(`media-copy:${userId}`, ...LIMITS.mediaCopiesPerUser)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
-  return db.transaction(async (tx): Promise<{ ok: true; id: string; replayed: boolean } | ViewpointError> => {
+  const made = await db.transaction(async (tx): Promise<{ ok: true; id: string; replayed: boolean } | ViewpointError> => {
     const full = await projectsFull(userId, tx, true); // 잠금: 같은 사람의 만들기를 한 번에 하나씩
     const [done] = await tx.execute(sql`select id from media_projects where owner_id = ${userId} and source_request_id = ${requestId}`) as unknown as { id: string }[];
     if (done) return { ok: true, id: done.id, replayed: true };
@@ -77,6 +78,9 @@ export async function copyViewpoints(userId: string, sourceId: unknown, input: C
     await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return { ok: true, id: n!.id, replayed: false };
   });
+  // format_copied (0074): 처음 만든 때만. 자료 종류는 원본 작업의 것
+  if ('ok' in made && !made.replayed) await recordFlow(userId, 'format_copied', { material: (await flowOfProject(userId, sourceId))?.material ?? null, format });
+  return made;
 }
 
 export type ViewpointSourceInfo = { ok: true; source: null | { id: string; title: string; changed: boolean; changes: ViewpointChange[] } };

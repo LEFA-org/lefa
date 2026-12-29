@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, SegmentedControl } from '@/ui';
 import type { Shell } from '@/components/media/editor-shell/useShell';
+import { sendCardExport } from '@/lib/events';
 import { useT } from '@/lib/i18n';
 import { buildZip, zipFileName } from '@/lib/media/carousel';
 import { canvasPng, drawCard, loadImage } from '@/lib/media/card-news';
@@ -38,12 +39,14 @@ export function CardsDialog({ sh, onClose }: { sh: Shell; onClose: () => void })
   useEffect(() => { canvases.current.length = pages.length; setReady(canvases.current.filter(Boolean).length); }, [pages.length]);
   const download = async () => {
     setBusy(true); setError(false);
+    const from = performance.now();
     try {
       const blobs = await Promise.all(canvases.current.slice(0, pages.length).map((c) => canvasPng(c!)));
       const zip = await buildZip(blobs, blobs.map((_, i) => cardFileName(i)));
       const url = URL.createObjectURL(zip); const a = document.createElement('a'); a.href = url; a.download = zipFileName(title, ratio); a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch { setError(true); } finally { setBusy(false); }
+      sendCardExport(sh.p.id, true, performance.now() - from);
+    } catch { setError(true); sendCardExport(sh.p.id, false, performance.now() - from); } finally { setBusy(false); }
   };
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} title={t('Card news pages · {n}', { n: pages.length })} closeLabel={t('Close')} className="lf-vp-dialog lf-vp-dialog--cards"

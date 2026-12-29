@@ -38,6 +38,7 @@ import { HowStep, howWorkLine, type How, type HowSubject } from '@/components/me
 import { adoptSample } from '@/actions/photo-results';
 import { useRoot } from '@/lib/root';
 import { shootUrl } from '@/lib/photo-ml';
+import { sendAssetsSelected } from '@/lib/events';
 import type { BrandPreset } from '@api/lib/media-brands';
 import { DEVICE_720P_NOTE, isMobile, type CapabilityEnv } from '@api/lib/media-export/capability';
 import { uploadForm, type Picked } from '@/lib/media/upload';
@@ -214,6 +215,13 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
   const picks = ready1 ? recommend(uploaded ? { ...material, model: 'none', photos: uploaded, records: 0 } : material) : [];
   const catalog = formatCatalog(uploaded ? { ...material, photos: uploaded } : material, { loops });
   const thumb = uploaded ? entry!.photos.find((p) => p.kind === 'image')?.url ?? work?.cover ?? null : cover;
+  // assets_selected (PRD 6): 자료를 고르고 "새로 만들기"에 왔을 때, 고른 자료마다 한 번
+  const selected = useRef('');
+  const markSelected = () => {
+    const key = [source, workId, sampleId, model?.name, ...files.map((f) => f.name)].join('|');
+    if (selected.current !== key) { selected.current = key; sendAssetsSelected(source); }
+  };
+  useEffect(() => { if (step === 2 && ready1) markSelected(); }, [step, ready1, source, workId, sampleId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dims, setDims] = useState<string | null>(null);
   useEffect(() => {
     setDims(null);
@@ -247,6 +255,7 @@ export function NewProject({ works, samples, brands = [], tour = false, entry = 
     const log3 = withLog && !still ? (cards ? picked.slice(0, P3_CONFIG.steps.max) : picked) : null;
     // 올리기 직후 제안은 목적(intent)을 고른 형식에 맞춘다 (영상을 골랐으면 홍보 영상)
     const intent: EntryIntent | null = entry ? (choosing && !still ? 'promo' : entry.intent) : null;
+    markSelected(); // "새로 만들기"를 거치지 않는 길(작품에서 바로 Setup)은 여기서
     setBusy(true); setError(null);
     try {
       let form: FormData | null = null;

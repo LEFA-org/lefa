@@ -10,6 +10,7 @@ import { media, type WebTourContent } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
 import { rateLimited, SLOW_DOWN } from './limits';
+import { flowOfProject, recordFlow } from './media-events';
 import { ownedWork } from './media-projects';
 import { invalidViewpointIds, validateSnapshot } from './media-scene';
 import { mediaV2On } from './media-v2';
@@ -116,9 +117,11 @@ export async function linkTour(userId: string, mediaProjectId: string, workId?: 
   const work = await ownedWork(userId, wanted);
   if (!work) return { error: 'That work wasn’t found.', code: 'NOT_FOUND' };
   if (!readViewpoints(mp.snapshot).length) return { error: NO_POINTS, code: 'BAD_INPUT' };
+  const before = await tourOfWork(userId, work.id);
   // 게시 중인 투어가 있으면 게시본은 그대로 두고 연결한 작업만 바꾼다 — 교체는 미리보기에서
   await db.execute(sql`insert into web_tours (owner_id, work_id, media_project_id) values (${userId}, ${work.id}, ${mp.id})
     on conflict (work_id) do update set media_project_id = excluded.media_project_id, status = case when web_tours.status = 'published' then 'published' else 'draft' end, updated_at = now()`);
+  if (before?.media_project_id !== mp.id) await recordFlow(userId, 'format_copied', { material: (await flowOfProject(userId, mp.id))?.material ?? null, format: 'web-tour' });
   return { ok: true, workId: work.id };
 }
 
@@ -201,7 +204,10 @@ export async function publishTour(userId: string, tourId: string, expectHash: st
       return now.media_ids;
     });
     if (!old) for (const k of keys) await remove(k).catch(() => {}); // 동시에 같은 것을 게시했거나 작품이 없다
-    else await dropCopies(userId, old);
+    else {
+      await dropCopies(userId, old);
+      await recordFlow(userId, 'publish_confirmed', { material: (await flowOfProject(userId, mp.id))?.material ?? null, format: 'web-tour' });
+    }
     return old === undefined ? NOT_FOUND : { ok: true };
   } catch (e) {
     for (const k of keys) await remove(k).catch(() => {});

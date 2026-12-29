@@ -14,7 +14,7 @@ import { db } from './db';
 import { rateLimited, requestIp } from './limits';
 import { MEDIA_BACKGROUNDS, MEDIA_CONFIG, MEDIA_SPEEDS, TEXT_POSITIONS, formatFits, isAspect, isFormat, isKind, sampleCredit, type MediaAspect, type MediaBackground, type MediaFormat, type MediaKind, type MediaSpeed, type TextPosition } from './media-config';
 import { countsTowardLimit, mediaUsage, usedThisMonth, type MediaUsage } from './media-limits';
-import { recordMedia, renderFailCode } from './media-events';
+import { recordMedia, renderFailCode, flowOfProject, recordFlow } from './media-events';
 import { mediaV2On } from './media-v2';
 import { mediaUrl } from './storage';
 import { projectPublic, projectReachable, studioWork } from './visibility';
@@ -164,10 +164,11 @@ export async function finishJob(userId: string, token: unknown, out: FinishInput
   if (!format) return { error: 'That file type doesn’t match what you’re making.', code: 'bad_input' };
   const r = await db.execute(sql`
     update media_jobs set status = 'ready', progress = 100, finished_at = now(), format = ${format}, width = ${int(out.width, 8192)}, height = ${int(out.height, 8192)}, bytes = ${int(out.bytes, 2_000_000_000)}
-    where id = ${j.id} and status = 'rendering' and heartbeat_at > now() - ${STALE()} returning id`) as unknown as unknown[];
+    where id = ${j.id} and status = 'rendering' and heartbeat_at > now() - ${STALE()} returning (extract(epoch from finished_at - created_at) * 1000)::int as ms`) as unknown as { ms: number }[];
   if (!r.length) return why(await live(userId, token));
   // render_succeeded (E-07, 0059 전에는 media_rendered — 퍼널이 둘을 같이 센다)
   await recordMedia(userId, 'render_succeeded', { project: job!.media_project_id, work: job!.project_id, detail: format, jobId: j.id });
+  await recordExport(userId, 'export_finished', job!.media_project_id, job!.kind, r[0]!.ms);
   return { ok: true };
 }
 
@@ -176,10 +177,20 @@ export async function failJob(userId: string, token: unknown, reason: unknown): 
   const j = await live(userId, token);
   if (j?.status !== 'rendering') return why(j);
   const msg = typeof reason === 'string' ? reason.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : null; // NUL은 DB가 받지 않는다
-  const [f] = await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering' returning project_id, media_project_id`) as unknown as { project_id: string | null; media_project_id: string | null }[];
+  const [f] = await db.execute(sql`update media_jobs set status = 'failed', finished_at = now(), error = ${msg} where id = ${j.id} and status = 'rendering' returning project_id, media_project_id, kind, (extract(epoch from finished_at - created_at) * 1000)::int as ms`) as unknown as { project_id: string | null; media_project_id: string | null; kind: MediaKind; ms: number }[];
   // render_failed (E-08): 사유 원문이 아니라 묶은 코드만 (UNSUPPORTED_CODEC · RENDER_OOM … 아니면 other)
-  if (f) await recordMedia(userId, 'render_failed', { project: f.media_project_id, work: f.project_id, detail: renderFailCode(msg), jobId: j.id });
+  if (f) {
+    await recordMedia(userId, 'render_failed', { project: f.media_project_id, work: f.project_id, detail: renderFailCode(msg), jobId: j.id });
+    await recordExport(userId, 'export_failed', f.media_project_id, f.kind, f.ms, renderFailCode(msg));
+  }
   return { ok: true };
+}
+
+/** export_finished · export_failed (0074): 익명 — 자료 종류 · 형식 · 걸린 시간 · 오류 코드만. Media Lab 작업의 것만 */
+async function recordExport(userId: string, kind: 'export_finished' | 'export_failed', mediaProjectId: string | null, jobKind: MediaKind, ms: number, code?: string) {
+  const flow = await flowOfProject(userId, mediaProjectId);
+  // 영상 작업에서 뽑은 정지 화면은 사진
+  if (flow) await recordFlow(userId, kind, { material: flow.material, format: jobKind === 'image' && flow.format === 'video' ? 'photo' : flow.format, elapsedMs: Math.max(0, ms), code: code ?? null });
 }
 
 /** 같은 탭이 다시 열렸는데 만들던 것이 메모리에 없다(새로고침) → interrupted */
