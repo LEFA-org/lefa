@@ -264,6 +264,7 @@ Object.assign(ko, creatorSeries);
 import { creatorStory } from './ko/creator-story'; Object.assign(ko, creatorStory); // 스토리 쇼케이스
 import { creatorPortfolio } from './ko/creator-portfolio'; Object.assign(ko, creatorPortfolio); // 작가 전시관
 import { creatorWork } from './ko/creator-work'; Object.assign(ko, creatorWork); // 작업실 · 작품 목록 · 자동 저장
+import { creatorWorkList } from './ko/creator-work-list'; Object.assign(ko, creatorWorkList); // 작업실 작품 목록 (S01)
 import { creatorJournal } from './ko/creator-journal'; Object.assign(ko, creatorJournal); // 제작 일지
 import { creatorPublish } from './ko/creator-publish'; Object.assign(ko, creatorPublish); // 게시 확인 · 게시 해제
 import { creatorExploreBase } from './ko/creator-explore-base'; Object.assign(ko, creatorExploreBase); // 탐색 · 검색 데이터 (제작 방식 · 주제)
