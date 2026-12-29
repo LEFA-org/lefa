@@ -11,7 +11,6 @@ import { NavLink } from './NavLink';
 import { useT } from '@/lib/i18n';
 import { LanguageButton } from './LanguageControls';
 import { UserMenu } from './UserMenu';
-import { FeedbackButton } from './feedback/Feedback';
 
 export function Header() {
   const { viewer, unread, theme, creatorSpace } = useRoot(); const t = useT();
@@ -35,7 +34,6 @@ export function Header() {
             {viewer ? (
               <>
                 <span className="lf-hide-mobile"><NavLink href="/library" match="/library" icon label={t('Library')}><Bookmark size={18} /></NavLink></span>
-                <FeedbackButton variant="label" />
                 <NavLink href="/notifications" match="/notifications" icon label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')}>
                   <Bell size={18} />{unread > 0 && <span className="lf-dot" />}
                 </NavLink>

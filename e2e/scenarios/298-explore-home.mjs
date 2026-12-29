@@ -65,10 +65,12 @@ export default {
       await shot(anon, 'anon'); await axe(anon, 'explore dark', 'main');
 
       // 거르기: 주제 · 제작 방식은 서로 독립이고 갤러리로 가도 남는다
-      await anon.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: 'World-building' }).click();
+      await anon.getByRole('button', { name: /^Filter/ }).click();
+      await anon.getByRole('group', { name: 'Topics' }).getByRole('button', { name: 'World-building' }).click();
       await anon.waitForURL(/topic=world/);
-      await anon.getByRole('navigation', { name: 'Build method' }).getByRole('link', { name: 'Physical' }).click();
+      await anon.getByRole('group', { name: 'Build method' }).getByRole('button', { name: 'Physical' }).click();
       await anon.waitForURL(/made=physical/);
+      await shot(anon, 'filter'); await axe(anon, 'explore filter', '.lf-filterpanel');
       await anon.getByText(`E2E explore post ${stamp}`).waitFor();
       expect(await anon.getByRole('heading', { name: 'Connected worlds' }).count() === 0, 'recommended blocks stay while filtering');
       await anon.getByRole('navigation', { name: 'View' }).getByRole('link', { name: 'Gallery' }).click();
@@ -93,7 +95,10 @@ export default {
       await phone.goto(`${base}/explore`, { waitUntil: 'networkidle' });
       await phone.getByRole('heading', { name: 'Connected worlds' }).waitFor();
       await shot(phone, 'phone'); await axe(phone, 'explore light phone', 'main');
-      await phoneOk(phone, '.lf-ex-intro, .lf-ex-filters, .lf-ex-block, .lf-explore-bar, .lf-tabbar', 'explore phone');
+      await phone.getByRole('button', { name: /^Filter/ }).click(); await phone.locator('.lf-filterpanel').waitFor();
+      await phone.locator('.lf-filterpanel').evaluate((el) => Promise.all(el.closest('[role=dialog]')?.getAnimations().map((x) => x.finished) ?? []));
+      await shot(phone, 'phone-filter'); await phone.keyboard.press('Escape'); await phone.locator('.lf-filterpanel').waitFor({ state: 'hidden' });
+      await phoneOk(phone, '.lf-ex-intro, .lf-ex-block, .lf-explore-bar, .lf-tabbar', 'explore phone');
       await phone.locator('.lf-tabbar').getByRole('button', { name: 'Create' }).click();
       const sheet = phone.getByRole('dialog', { name: 'Create' }); await sheet.waitFor();
       await shot(phone, 'sheet'); await axe(phone, 'create sheet', '[role=dialog]');

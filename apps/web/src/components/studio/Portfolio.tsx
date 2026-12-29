@@ -30,7 +30,7 @@ export function useSortable<T>(group: string, items: T[], onChange: (next: T[]) 
   return {
     row: (i: number) => ({
       'data-sort': group, 'data-index': i, draggable: armed === i,
-      onDragStart: (e: DragEvent) => { from.current = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); },
+      onDragStart: (e: DragEvent) => { if (e.target !== e.currentTarget) return; from.current = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); },
       onDragOver: (e: DragEvent) => { if (from.current !== null) e.preventDefault(); },
       onDrop: (e: DragEvent) => { if (from.current === null) return; e.preventDefault(); move(from.current, i); end(); },
       onDragEnd: end,

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Eye, Globe, Lock, Monitor, Plus, QrCode, Share2, Smartphone, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Eye, Globe, GripVertical, Lock, Monitor, Plus, QrCode, Share2, Smartphone, X } from 'lucide-react';
 import { publishPortfolio, savePortfolioDraft, unpublishPortfolio } from '@/actions/portfolio';
 import { useConfirm } from '@/components/Confirm';
 import { Gallery } from '@/components/Gallery';
 import Link from '@/components/Link';
-import { PickWorkDialog, type Work } from '@/components/studio/Portfolio';
+import { PickWorkDialog, useSortable, type Work } from '@/components/studio/Portfolio';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
 import { STUDIO_PORTFOLIO_PATH } from '@/lib/paths';
@@ -96,6 +96,7 @@ export function GalleryEditor({ d, space, profile }: { d: Data; space: Space; pr
 
   const patch = (p: Partial<typeof draft>) => setDraft((x) => ({ ...x, ...p }));
   const move = (i: number, by: number) => setDraft((x) => { const s = [...x.sections]; const [one] = s.splice(i, 1); s.splice(i + by, 0, one!); return { ...x, sections: s }; });
+  const sortable = useSortable('gallery-sections', draft.sections, (sections) => patch({ sections }));
   const hide = (id: SectionId, hidden: boolean) => setDraft((x) => ({ ...x, sections: x.sections.map((s) => (s.id === id ? { ...s, hidden } : s)) }));
 
   const summary: Record<SectionId, string> = {
@@ -216,8 +217,9 @@ export function GalleryEditor({ d, space, profile }: { d: Data; space: Space; pr
             {draft.sections.map((s, i) => {
               const name = t(TITLES[s.id]); const on = open === s.id;
               return (
-                <li key={s.id} className="lf-ge-card" data-open={on || undefined} data-hidden={s.hidden || undefined}>
+                <li key={s.id} {...sortable.row(i)} className="lf-ge-card" data-open={on || undefined} data-hidden={s.hidden || undefined}>
                   <div className="lf-ge-card__head">
+                    <button {...sortable.grip(i, t('Move {title}', { title: name }))}><GripVertical size={16} aria-hidden /></button>
                     <button type="button" className="lf-ge-card__title" aria-expanded={on} onClick={() => setOpen(on ? null : s.id)}><b>{name}</b><span className="lf-caption">{summary[s.id]}</span></button>
                     <div className="lf-ge-card__ctl">
                       <IconButton variant="ghost" size="md" aria-label={t('Move {title} up', { title: name })} icon={<ArrowUp size={16} />} disabled={i === 0} onClick={() => move(i, -1)} />

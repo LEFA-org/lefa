@@ -1,6 +1,6 @@
 // 피드백 작성 창 (어느 화면에서나). 화면 위에 띄우는 대화상자라 작업 중인 화면은 그대로 있다.
 // 쓰던 내용은 창을 닫거나 다른 화면으로 가도 남고, 보내기에 실패해도 지우지 않는다. 같은 내용은 clientKey로 한 번만 들어간다
-import { CheckCircle2, ExternalLink, Link2, MessageSquarePlus, Plus, RotateCw, Send, X } from 'lucide-react';
+import { CheckCircle2, ExternalLink, HelpCircle, Link2, MessageSquarePlus, Plus, RotateCw, Send, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { Alert, Button, Checkbox, Chip, Dialog, Field, IconButton, Input, NativeSelect, Textarea } from 'ultima-ds';
@@ -78,6 +78,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={show}>
       {children}
+      {viewer && (
+        <button type="button" className="lf-fbk-fab" aria-label={t('Send feedback')} title={t('Send feedback')} aria-haspopup="dialog" onClick={() => show()} data-testid="feedback-open">
+          <HelpCircle size={22} aria-hidden />
+        </button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }} dismissible={false} className="lf-fbk-dialog" title={sent ? t('Thanks for your feedback') : t('Send feedback')} closeLabel={t('Close')}
         description={sent ? undefined : t('Help us make LEFA better.')}
         footer={sent
@@ -135,13 +140,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 }
 
 /** 여는 단추. 로그인한 사람에게만 보인다 */
-export function FeedbackButton({ variant = 'icon', type, className }: { variant?: 'icon' | 'label' | 'link' | 'button'; type?: FeedbackType; className?: string }) {
+export function FeedbackButton({ variant = 'icon', type, className }: { variant?: 'icon' | 'link' | 'button'; type?: FeedbackType; className?: string }) {
   const t = useT(); const show = useFeedback(); const { viewer } = useRoot();
   const openIt = useMemo(() => () => show({ type }), [show, type]);
   if (!viewer) return null;
   const icon = <MessageSquarePlus size={variant === 'link' ? 16 : 18} aria-hidden />;
   if (variant === 'link') return <button type="button" className={className ?? 'lf-studio__footlink'} aria-haspopup="dialog" onClick={openIt} data-testid="feedback-open">{icon}{t('Send feedback')}</button>;
   if (variant === 'button') return <Button variant="secondary" size="sm" className={className} leadingIcon={icon} aria-haspopup="dialog" onClick={openIt} data-testid="feedback-open">{t('Send feedback')}</Button>;
-  if (variant === 'label') return <button type="button" className={`lf-fbk-open ${className ?? ''}`} aria-haspopup="dialog" aria-label={t('Send feedback')} onClick={openIt} data-testid="feedback-open">{icon}<span>{t('Feedback')}</span></button>;
   return <IconButton variant="ghost" className={className} icon={icon} aria-label={t('Send feedback')} aria-haspopup="dialog" onClick={openIt} data-testid="feedback-open" />;
 }
