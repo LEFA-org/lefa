@@ -21,7 +21,7 @@ export const uiVideo: Record<string, string> = {
   'Repeats|film': '반복',
   'Captions': '자막',
   'Dates shown': '날짜 표시',
-  'Add photos to your journal first.': '제작 일지에 사진부터 넣어 주세요.',
+  'Choose journal entries with photos first.': '제작 일지에서 사진이 있는 기록을 먼저 골라 주세요.',
   'Add a photo to this work first.': '이 작품에 사진부터 넣어 주세요.',
   'Ready to make': '바로 만들 수 있어요',
   'Scenes from your story: {n}': '장면 {n}개를 가져와요',

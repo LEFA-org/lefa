@@ -47,7 +47,8 @@ export async function filmSources(userId: string, workId: unknown): Promise<Film
   // 내 사진인 것만 (동영상 · 남의 것 · 지운 것은 뺀다)
   const own = wanted.length ? await db.execute(sql`select id, storage_key from media where owner_id = ${userId} and kind = 'image' and id in (${inList(wanted)})`) as unknown as Row[] : [];
   const urls = new Map([...own, ...rows].map((r) => [r.id as string, mediaUrl(r.storage_key as string)]));
-  const chosen = journal.some((j) => j.selected) ? journal.filter((j) => j.selected) : journal;
+  // 창작자가 일지에서 고른 기록만 쓴다 — 안 고른 기록의 사진 · 제목은 영상에 들어가지 않는다
+  const chosen = journal.filter((j) => j.selected);
   let records: Record_[] = chosen.flatMap((j) => {
     const mediaId = [...j.excerpt_media, ...j.media].find((id) => urls.has(id));
     if (!mediaId) return [];
@@ -55,7 +56,7 @@ export async function filmSources(userId: string, workId: unknown): Promise<Film
     return [{ mediaId, asset: null, date: j.made_on, label: j.title.trim().slice(0, FILM_CONFIG.text.label), caption }];
   });
   if (!records.length) {
-    // 일지가 없으면 Build Log(공개 진행 글) 사진과 날짜 — 자막은 비워 둔다 (지어내지 않는다)
+    // 고른 기록이 없으면 Build Log(공개 진행 글) 사진과 날짜 — 자막은 비워 둔다 (지어내지 않는다)
     const log = await buildLogPhotos(userId, workId);
     records = (log?.photos ?? []).map((p) => { urls.set(p.mediaId, p.url); return { mediaId: p.mediaId, asset: null, date: p.date, label: '', caption: '' }; });
   }
@@ -81,7 +82,7 @@ export async function createFilm(userId: string, raw: CreateFilmInput): Promise<
   const slug = raw.preset;
   const src = await filmSources(userId, raw.workId);
   if (!src) return { error: 'That work wasn’t found.', code: 'NOT_FOUND' };
-  if (!filmCards(src)[slug].ready) return { error: slug === 'build-documentary' ? 'Add photos to your journal first.' : 'Add a photo to this work first.', code: 'BAD_INPUT' };
+  if (!filmCards(src)[slug].ready) return { error: slug === 'build-documentary' ? 'Choose journal entries with photos first.' : 'Add a photo to this work first.', code: 'BAD_INPUT' };
   if (await projectsFull(userId, db)) return PROJECTS_LIMIT;
   const locale = raw.locale === 'ko' || raw.locale === 'ja' ? raw.locale : 'en';
   const words = (raw.words ?? {}) as Record<string, unknown>;

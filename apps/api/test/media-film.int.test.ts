@@ -44,8 +44,9 @@ describe.skipIf(!url)('video presets', () => {
     await db.insert(t.projectMedia).values([{ projectId: work, mediaId: cover, position: 0 }, { projectId: work, mediaId: second, position: 1 }]);
     await db.update(t.projects).set({ coverMediaId: cover }).where(o.eq(t.projects.id, work));
     await db.insert(t.journalEntries).values([
-      { projectId: work, title: 'Legs', madeOn: '2026-08-02', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', excerptText: 'The gear slipped.', mediaIds: [cover], position: 0 },
-      { projectId: work, title: 'Trunk', madeOn: '2026-08-16', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', mediaIds: [second], position: 1 },
+      { projectId: work, title: 'Legs', madeOn: '2026-08-02', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', excerptText: 'The gear slipped.', mediaIds: [cover], position: 0, selected: true },
+      { projectId: work, title: 'Trunk', madeOn: '2026-08-16', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', mediaIds: [second], position: 1, selected: true },
+      { projectId: work, title: 'Not picked', madeOn: '2026-08-20', body: 'BODY-ONLY', privateMemo: 'SECRET-MEMO', excerptText: 'UNPICKED', mediaIds: [second], position: 2 },
     ]);
   });
   afterAll(async () => {
@@ -69,13 +70,21 @@ describe.skipIf(!url)('video presets', () => {
     expect(r.ok).toBe(true);
     const s = await snapshotOf(r.id);
     expect(film.filmParts(s).map((p) => p.caption)).toEqual(['The gear slipped.', 'Trunk']);
-    expect(JSON.stringify(s)).not.toMatch(/SECRET-MEMO|BODY-ONLY/);
+    expect(JSON.stringify(s)).not.toMatch(/SECRET-MEMO|BODY-ONLY|UNPICKED|Not picked/);
     expect(s.film!.dates!['entry-1']).toEqual({ source: '2026-08-02', value: '2026-08-02' });
     const journal = await db.select().from(t.journalEntries).where(o.eq(t.journalEntries.projectId, work));
-    expect(journal.map((j) => j.version)).toEqual([1, 1]);
+    expect(journal.map((j) => j.version)).toEqual([1, 1, 1]);
     const page = await load('studio-media-film', { id: r.id }, who.a, `/studio/media/projects/${r.id}/film`);
     expect(page.data.snapshot.templateSlug).toBe('build-documentary');
     expect((await load('studio-media-film', { id: r.id }, who.b, `/studio/media/projects/${r.id}/film`)).notFound).toBe(true);
+  });
+
+  it('with no entry picked, nothing from the journal is used', async () => {
+    const picked = o.and(o.eq(t.journalEntries.projectId, work), o.eq(t.journalEntries.selected, true));
+    const ids = (await db.select({ id: t.journalEntries.id }).from(t.journalEntries).where(picked)).map((j) => j.id);
+    await db.update(t.journalEntries).set({ selected: false }).where(o.inArray(t.journalEntries.id, ids));
+    expect(await create({ workId: work, preset: 'build-documentary' })).toMatchObject({ code: 'BAD_INPUT', error: 'Choose journal entries with photos first.' });
+    await db.update(t.journalEntries).set({ selected: true }).where(o.inArray(t.journalEntries.id, ids));
   });
 
   it('a story film can’t be exported until every caption is checked', async () => {

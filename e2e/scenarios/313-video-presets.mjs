@@ -39,7 +39,7 @@ export default {
     ] };
     sql(`insert into work_stories (work_id, draft, version) values ('${work}', $j$${JSON.stringify(story)}$j$::jsonb, 1)`);
     const records = [['Leg joints', '2026-08-02', 'The gear caught, so I rebuilt it three times'], ['Trunk chain', '2026-08-16', 'Changed it to a chain'], ['Howdah', '2026-09-01', 'Lowered the height'], ['Done', '2026-09-12', 'All four legs stand']];
-    sql(`insert into journal_entries (project_id, title, made_on, body, private_memo, excerpt_text, media_ids, position) values ${records.map(([title, day, excerpt], i) => `('${work}', '${title}', '${day}', 'BODY-ONLY', 'SECRET-MEMO', '${excerpt}', array['${photos[i % 3]}']::uuid[], ${i})`).join(', ')}`);
+    sql(`insert into journal_entries (project_id, title, made_on, body, private_memo, excerpt_text, media_ids, position, selected) values ${records.map(([title, day, excerpt], i) => `('${work}', '${title}', '${day}', 'BODY-ONLY', 'SECRET-MEMO', '${excerpt}', array['${photos[i % 3]}']::uuid[], ${i}, true)`).join(', ')}`);
 
     const open = async (who, viewport, theme, extra = {}, lang = null) => {
       const ctx = await b.newContext({ viewport, ...extra });
