@@ -5,7 +5,7 @@ export const userFeedback: Catalog = {
   'Images can be up to 20 MB and videos up to 100 MB.': '이미지는 20MB, 영상은 100MB까지 올릴 수 있어요.',
   'You can attach up to 5 files at a time.': '파일은 한 번에 5개까지 첨부할 수 있어요.',
   'Open {name}': '{name} 열기',
-  'Back to what I was doing': '하던 작업으로 돌아가기',
+  'Back to what I was doing': '하던 일로 돌아가기',
   'Open it in My Feedback': '내 피드백에서 보기',
   'Feedback type': '피드백 유형',
   'Related feature': '관련 기능',

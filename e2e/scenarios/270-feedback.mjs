@@ -37,8 +37,9 @@ export default {
     await desc.fill('Dark');
     expect(await send.isEnabled(), 'a short description alone cannot be sent');
     await desc.fill(title);
-    expect(!(await dialog.getByLabel('Expected result').isVisible()), 'the details are open before asking');
-    await dialog.getByRole('button', { name: /^Add details/ }).click();
+    const details = dialog.getByRole('button', { name: /^Add details/ });
+    expect(await details.getAttribute('aria-expanded') === 'false', 'the details are open before asking'); // 접힌 칸은 inert
+    await details.click();
     await dialog.getByLabel('Expected result').fill('E2E expected: it finishes');
     await dialog.getByLabel('Actual result').fill('E2E actual: it stops at 80 percent');
     await dialog.getByLabel('Steps to reproduce').fill('E2E steps: export, wait');
