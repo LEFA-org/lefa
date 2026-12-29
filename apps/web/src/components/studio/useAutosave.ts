@@ -94,6 +94,8 @@ export function useAutosave({ on, id, form, server, savedAt, backupKey, restored
 
   const dirty = () => (s.acked ? (Object.keys(s.now) as DraftKey[]).filter((k) => !eq(s.now[k], s.acked![k])) : []);
   const sendable = () => dirty().filter((k) => !(s.blocked[k] && eq(s.blocked[k]!.value, s.now[k])) && !(k === 'title' && !String(s.now.title ?? '').trim()));
+  // 지금 보낼 것. 충돌을 고르기 전에는 겹치지 않은 권한만 계속 보낸다 (좁히기는 바로 반영돼야 한다)
+  const due = () => (s.conflict ? sendable().filter((k) => k.startsWith('permissions.') && !s.conflict!.fields.some((f) => f.key === k)) : sendable());
 
   const backup = () => {
     try {
@@ -108,8 +110,8 @@ export function useAutosave({ on, id, form, server, savedAt, backupKey, restored
   /** 한 번 보낸다. 더 보낼 것이 바로 있으면(충돌 흡수 · 한 칸씩) true */
   async function once(keepalive = false): Promise<boolean> {
     if (s.inflight) return s.inflight;
-    if (!on || s.conflict) return false;
-    let keys = sendable();
+    if (!on) return false;
+    let keys = due();
     if (!keys.length) { draw(); return false; }
     if (s.solo) keys = keys.slice(0, 1);
     const sent = Object.fromEntries(keys.map((k) => [k, s.now[k]])) as Values;
@@ -123,16 +125,17 @@ export function useAutosave({ on, id, form, server, savedAt, backupKey, restored
           for (const k of r.applied) s.applied.add(k);
           s.savedAt = r.savedAt; s.failed = false; s.fails = 0;
           backup();
-          if (s.solo && sendable().length) return true;
+          if (s.solo && due().length) return true;
           s.solo = false;
-          if (sendable().length) schedule(STORY_AUTOSAVE_MS);
+          if (due().length) schedule(STORY_AUTOSAVE_MS);
           else { const applied = [...s.applied]; s.applied.clear(); cb.current(applied); }
           return false;
         }
         if (r.code === 'CONFLICT' && r.fields) {
           const mine = r.fields.every((f) => (s.tried[f.key] ?? []).some((v) => eq(norm(v), f.theirs)));
           if (mine) { for (const f of r.fields) { s.from[f.key] = f.theirs; delete s.tried[f.key]; } return true; }
-          s.conflict = { fields: r.fields, savedAt: r.savedAt ?? s.savedAt }; s.failed = false;
+          const kept = s.conflict?.fields.filter((f) => !r.fields!.some((x) => x.key === f.key)) ?? [];
+          s.conflict = { fields: [...kept, ...r.fields], savedAt: r.savedAt ?? s.savedAt }; s.failed = false;
           return false;
         }
         if (r.code === 'BAD_INPUT') {
@@ -140,7 +143,7 @@ export function useAutosave({ on, id, form, server, savedAt, backupKey, restored
           const key = r.field && r.field in sent ? r.field : keys.length === 1 ? keys[0]! : null;
           if (key) s.blocked[key] = { value: sent[key], error: r.error };
           else s.solo = true;
-          const more = sendable().length > 0;
+          const more = due().length > 0;
           if (!more) s.solo = false;
           return more;
         }
@@ -168,7 +171,7 @@ export function useAutosave({ on, id, form, server, savedAt, backupKey, restored
     if (s.acked) s.now = { ...s.now, ...readFields(form.current) };
     for (let i = 0; i < 4; i++) {
       await s.inflight;
-      if (s.conflict || !sendable().length) break;
+      if (!due().length) break;
       await once();
       if (s.failed) break;
     }

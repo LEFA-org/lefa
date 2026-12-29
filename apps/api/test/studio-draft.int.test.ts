@@ -223,6 +223,24 @@ describe.skipIf(!url)('studio drafts: the public copy stays until publishing', (
     expect(await draft(id)).toBeUndefined();
   });
 
+  it('waits for the work row before dropping a cancelled version from the draft', async () => {
+    on();
+    const { dropDraftRevision } = await import('../src/lib/work-draft');
+    const { id } = await work(who.a, `Locked${stamp}`);
+    const gone = randomUUID();
+    await db.insert(t.projectDrafts).values({ projectId: id, patch: { currentRevisionId: gone }, base: { currentRevisionId: null } });
+    let dropping!: Promise<void>;
+    await db.transaction(async (tx) => {
+      await tx.execute(o.sql`select 1 from projects where id = ${id} for update`);
+      dropping = dropDraftRevision(id, gone);
+      await new Promise((r) => setTimeout(r, 300));
+      // 그사이 다른 저장(작품 줄을 잠근 쪽)이 초안에 글을 더한다
+      await tx.update(t.projectDrafts).set({ patch: { currentRevisionId: gone, title: 'Typed meanwhile' }, base: { currentRevisionId: null, title: `Locked${stamp}` } }).where(o.eq(t.projectDrafts.projectId, id));
+    });
+    await dropping;
+    expect((await draft(id))?.patch).toEqual({ title: 'Typed meanwhile' });
+  });
+
   it('copies the text and photos into a new private draft', async () => {
     on();
     const { id, mediaId } = await work(who.a, `Copy${stamp}`);

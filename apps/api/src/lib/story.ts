@@ -180,15 +180,20 @@ export async function storyState(userId: string, workId: string, x: Pick<typeof 
   return { version: row?.version ?? 0, state, row };
 }
 
+/**
+ * 게시한 전시 구성을 내리는 것 (tx 안). 저장본은 남는다. drop(tx 뒤)이 게시용 사본을 지운다.
+ * 작품의 게시 해제도 이것을 부른다 — 남겨 두면 전시 구성을 건드리지 않는 게시(선택 게시 · Litor Publish)가 옛 것을 되살린다
+ */
+export async function withdrawStory(tx: Tx, userId: string, workId: string): Promise<{ drop: () => Promise<void> }> {
+  const r = await storyRow(workId, tx, true);
+  if (r) await tx.execute(sql`update work_stories set published = null, published_media_ids = '{}', published_at = null, updated_at = now() where work_id = ${workId}`);
+  return { drop: () => dropCopies(userId, r?.published_media_ids ?? []) };
+}
+
 export async function unpublishStory(userId: string, workId: unknown): Promise<StoryResult> {
   if (!isUuid(workId) || !(await ownedWork(userId, workId))) return NOT_FOUND;
-  const old = await db.transaction(async (tx) => {
-    const r = await storyRow(workId, tx, true);
-    if (!r) return [];
-    await tx.execute(sql`update work_stories set published = null, published_media_ids = '{}', published_at = null, updated_at = now() where work_id = ${workId}`);
-    return r.published_media_ids;
-  });
-  await dropCopies(userId, old);
+  const gone = await db.transaction((tx) => withdrawStory(tx, userId, workId));
+  await gone.drop();
   return { ok: true };
 }
 

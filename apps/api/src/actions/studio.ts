@@ -27,7 +27,8 @@ import { SAMPLE_TAG } from '@api/lib/getting-started';
 import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
 import { dropWorkTour } from '@api/lib/web-tours';
-import { dropWorkStory } from '@api/lib/story';
+import { dropWorkStory, withdrawStory } from '@api/lib/story';
+import { dropWorkJournal } from '@api/lib/journal';
 import { applyDraft, clearDraft, dropDraftRevision, effectiveRow, saveWork, stageRevision, switchRevision, tagsOf, workDraft } from '@api/lib/work-draft';
 import { DRAFT_KEYS, flatten, same } from '@api/lib/work-draft-rules';
 import { contentError } from '@api/lib/content-filter';
@@ -166,12 +167,15 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
     await db.update(projects).set({ rights: { by: v.id, at: new Date().toISOString(), via: 'studio' } }).where(eq(projects.id, id));
     await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   }
-  await db.transaction(async (tx) => {
+  const gone = await db.transaction(async (tx) => {
     if (draft) await applyDraft(tx, v.id, id);
     await tx.update(projects).set({ ...statusChange(p, status), ...(status === 'published' && visibility ? { visibility } : {}), ...(draft && status === 'published' ? { contentPublishedAt: new Date() } : {}) }).where(eq(projects.id, id));
     if (status === 'published') await publishMedia(id, tx); // 다시 공개할 때도 지금 사진 · 표지 · 설명서로
     await audit(v.id, 'project.status', 'project', id, { from: p.status, to: status, ...(status === 'published' ? { visibility: visibility ?? p.visibility } : {}) }, tx);
+    // 게시 해제: 게시한 전시 구성도 내린다 (다시 게시할 때 옛 것이 살아나지 않게)
+    return p.status === 'published' && status !== 'published' ? withdrawStory(tx, v.id, id) : null;
   });
+  await gone?.drop();
   if (draft) await switchRevision(v.id, id);
   // 분석 (S0 이벤트): 공개로 바뀐 순간만 — 공개 범위는 detail에
   if (status === 'published' && p.status !== 'published') await recordEvent({ kind: 'work_published', target: { kind: 'project', id }, ownerId: v.id, viewerId: v.id, detail: visibility ?? p.visibility });
@@ -238,7 +242,9 @@ export async function deleteProject(id: string): Promise<void> {
     await db.delete(comments).where(and(eq(comments.targetKind, 'project'), eq(comments.targetId, id)));
     await dropWorkTour(v.id, id); // 웹 투어의 공개용 사본
     await dropWorkStory(v.id, id); // 스토리 게시용 사본
+    const dropJournal = await dropWorkJournal(v.id, id); // 제작 일지의 사진 · 영상 (작품을 지운 뒤 아무 데서도 안 쓰면)
     await db.delete(projects).where(eq(projects.id, id));
+    await dropJournal();
   }
   redirect('/studio/projects?deleted=1');
 }

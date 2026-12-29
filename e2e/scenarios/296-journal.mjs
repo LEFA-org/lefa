@@ -108,10 +108,19 @@ export default {
       await phone.getByRole('button', { name: 'Back to the list' }).click();
       await phone.getByTestId('journal-chosen').waitFor(); await shot(phone, 'phone-list-dark');
 
-      // 제작 과정 영상: 고른 기록의 공개할 사진을 들고 Media Lab으로
+      // 제작 과정 영상: 고른 기록의 공개할 사진만 들고 Media Lab으로. 고른 것이 없으면 나머지 일지 사진을 넘기지 않고 알린다
       await owner.goto(tab);
+      await row(owner, 'Gears kept slipping').locator('.lf-jn__open').click();
+      const publishPhoto = owner.getByTestId('journal-editor').getByRole('checkbox', { name: 'Publish photo 1' });
+      await publishPhoto.uncheck(); await saved(owner);
+      await owner.getByRole('button', { name: 'Make a build video' }).click();
+      await owner.getByText('Choose the photos to publish in the chosen entries first.').waitFor();
+      expect(new URL(owner.url()).pathname.startsWith('/studio/projects/'), 'went to Media Lab without a chosen photo');
+      await publishPhoto.check(); await saved(owner);
+      const excerpt = sql(`select array_to_string(excerpt_media_ids, ',') from journal_entries where project_id = '${workId}' and title = 'Gears kept slipping'`);
       await owner.getByRole('button', { name: 'Make a build video' }).click();
       await owner.waitForURL((u) => u.pathname === '/studio/media/new' && u.searchParams.get('work') === workId && !!u.searchParams.get('media'));
+      expect(new URL(owner.url()).searchParams.get('media') === excerpt, `media handed over: ${new URL(owner.url()).searchParams.get('media')} (chosen: ${excerpt})`);
 
       // 지우면 초안 전시 구성에서도 빠진다
       await owner.goto(tab);

@@ -152,6 +152,26 @@ describe.skipIf(!url)('publish check: nothing changes until the owner publishes 
     expect((await row(id)).status).toBe('draft');
   });
 
+  it('takes the published story down with the work, so publishing again elsewhere can’t bring an old one back', async () => {
+    const shown = async (id: string) => (await db.select().from(t.workStories).where(o.eq(t.workStories.workId, id)))[0]!;
+    for (const [mod, fn, args] of [['work-draft', 'unpublishWork', []], ['studio', 'setProjectStatus', ['draft']], ['studio', 'setProjectStatus', ['archived']]] as const) {
+      const { id } = await work(`Down${fn}${args.join('')}${stamp}`);
+      const extra = await photo(who.a, `down-${fn}${args.join('')}`);
+      // 위치 정보(EXIF)가 있는 사진은 게시용 사본이 생긴다 — 내릴 때 사본도 지운다
+      const exif = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x0c]), Buffer.from('Exif\0\0GPSpos'.slice(0, 10)), jpeg('down').subarray(2)]);
+      await storage.put(extra.key, exif);
+      await story(id, 'old words', extra.id);
+      expect(await publish(id, (await check(id)).state.stamp)).toMatchObject({ ok: true });
+      const copies = (await shown(id)).publishedMediaIds;
+      expect(copies).toHaveLength(1);
+      expect(copies[0]).not.toBe(extra.id);
+      expect((await rpc(who.a, mod, fn, [id, ...args])).data).toMatchObject({ ok: true });
+      expect(await shown(id)).toMatchObject({ published: null, publishedMediaIds: [], publishedAt: null });
+      expect((await db.select().from(t.media).where(o.eq(t.media.id, copies[0]!)))).toHaveLength(0);
+      expect((await db.select().from(t.media).where(o.eq(t.media.id, extra.id)))).toHaveLength(1);
+    }
+  });
+
   it('publishes for the first time and unpublishes', async () => {
     const { id } = await work(`First${stamp}`, { status: 'draft', publishedAt: null, publishedCoverMediaId: null, rights: null });
     const first = await check(id);

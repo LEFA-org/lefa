@@ -10,7 +10,7 @@ import { rateLimited, SLOW_DOWN } from './limits';
 import { audit } from './moderation';
 import { statusChange } from './projects';
 import { mediaChanges, publishMedia } from './published-media';
-import { prepareStory, storyState, type PreparedStory } from './story';
+import { prepareStory, storyState, withdrawStory, type PreparedStory } from './story';
 import { STORY_PUBLISH_LIMIT } from './story-config';
 import { applyDraft, effectiveRow, ownRow, switchRevision, workDraft, type Project, type RevisionSwitch, type Tx } from './work-draft';
 import { workChanges, type WorkChange } from './work-draft-rules';
@@ -130,17 +130,18 @@ export async function publishWork(userId: string, projectId: unknown, input: Pub
   return { ok: true, revision };
 }
 
-/** 게시 해제 ("비공개"): 초안으로 내리고, 남은 초안 글 · 설정을 작품에 접는다. 게시한 전시 구성은 남지만 작품이 닫혀 보이지 않는다 */
+/** 게시 해제 ("비공개"): 초안으로 내리고, 남은 초안 글 · 설정을 작품에 접고, 게시한 전시 구성을 비운다 (저장본은 남는다) */
 export async function unpublishWork(userId: string, projectId: unknown): Promise<PublishResult> {
   if (!isUuid(projectId)) return NOT_FOUND;
-  const ok = await db.transaction(async (tx) => {
+  const gone = await db.transaction(async (tx) => {
     const row = await ownRow(tx, userId, projectId, true);
-    if (!row || row.status !== 'published') return false;
+    if (!row || row.status !== 'published') return null;
     const { before } = await applyDraft(tx, userId, projectId);
     await tx.update(projects).set(statusChange(row, 'draft')).where(eq(projects.id, projectId));
     await audit(userId, 'project.status', 'project', projectId, { from: row.status, to: 'draft', before: JSON.stringify(before) }, tx);
-    return true;
+    return withdrawStory(tx, userId, projectId);
   });
-  if (!ok) return NOT_FOUND;
+  if (!gone) return NOT_FOUND;
+  await gone.drop();
   return { ok: true, revision: await switchRevision(userId, projectId) };
 }

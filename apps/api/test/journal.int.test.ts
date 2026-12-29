@@ -159,6 +159,24 @@ describe.skipIf(!url)('build journal', () => {
     expect(await keyOf(photo)).toBeUndefined();
   });
 
+  it('deletes journal files with the work, and keeps one that is still used elsewhere', async () => {
+    const kept = work;
+    const make = async (title: string) => (await db.insert(t.projects).values({ ownerId: who.a.id, slug: randomUUID(), title, permissions: t.DEFAULT_PERMISSIONS }).returning())[0]!.id;
+    const gone = await make('Going away'); const other = await make('Staying');
+    work = gone;
+    const e = (await j('createJournalEntry', [gone])).entry;
+    const only = (await upload('only-here')).file.id; const shared = (await upload('also-elsewhere')).file.id;
+    expect((await j('saveJournalEntry', [e.id, e.version, { mediaIds: [only, shared] }])).ok).toBe(true);
+    work = kept;
+    await db.insert(t.projectMedia).values({ projectId: other, mediaId: shared, position: 0 });
+    const key = (await keyOf(only))!;
+    await rpc(who.a, 'studio', 'deleteProject', [gone]);
+    expect(await db.select().from(t.projects).where(o.eq(t.projects.id, gone))).toHaveLength(0);
+    expect(await keyOf(only)).toBeUndefined();
+    expect(await storage.exists(key)).toBeNull();
+    expect(await keyOf(shared)).toBeDefined();
+  });
+
   it('has no journal when the flag is off', async () => {
     delete process.env.CREATOR_SPACE_ENABLED;
     expect((await load('studio-project-journal', { id: work }, who.a, `/studio/projects/${work}`)).notFound).toBe(true);

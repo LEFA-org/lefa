@@ -192,6 +192,13 @@ async function dropUnused(userId: string, ids: string[]) {
   for (const g of gone) await remove(g.storage_key).catch(() => {});
 }
 
+/** 작품을 지우기 전에 일지의 파일을 모은다 (줄은 작품을 따라 지워진다). 돌려주는 함수를 지운 뒤에 부른다 */
+export async function dropWorkJournal(userId: string, projectId: string): Promise<() => Promise<void>> {
+  const rows = await db.execute(sql`select distinct m.id from journal_entries je join projects pr on pr.id = je.project_id cross join lateral unnest(je.media_ids || je.excerpt_media_ids) as m(id)
+    where je.project_id = ${projectId} and pr.owner_id = ${userId}`) as unknown as { id: string }[];
+  return () => dropUnused(userId, rows.map((r) => r.id));
+}
+
 /** 지우면 바로 영구 삭제. 초안 전시 구성에서도 뺀다 (게시한 발췌는 다음 교체까지 남는다) */
 export async function deleteEntry(userId: string, id: unknown): Promise<JournalResult> {
   const files = await db.transaction(async (tx) => {

@@ -49,7 +49,7 @@ export const creatorJournal: Catalog = {
   'Saved there: {title}': '別のタブで保存されたタイトル: {title}',
   'Size check': 'サイズの検討',
   'That entry wasn’t found.': '記録が見つかりません。',
-  'The chosen entries have no photos or videos yet.': '選んだ記録にはまだ写真や動画がありません。',
+  'Choose the photos to publish in the chosen entries first.': '選んだ記録で公開する写真を先に選んでください。',
   'The entry, its private memo and its files are deleted for good. An excerpt you already published stays on your work page until you publish the story again.': '記録と非公開メモ、ファイルはすぐに完全に削除されます。公開済みの抜粋は、展示構成をもう一度公開するまで作品ページに残ります。',
   'These titles, excerpts and chosen photos go into the story. Visitors see them after you publish the story.': '次のタイトルと抜粋、選んだ写真が展示構成に入ります。展示構成を公開すると訪問者に表示されます。',
   'This entry changed in another tab': '別のタブで変更されました',

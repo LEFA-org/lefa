@@ -2,6 +2,7 @@
 // 게시 중 작품은 공개본이 그대로 · 게시 확인 단추. 390px · 44px · axe(라이트 · 다크). 시드 계정 sana. 끄고 돌면(E2E_CREATOR_SPACE=0) 저장 단추가 그대로인지만 본다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
+import { editorTab } from '../lib.mjs';
 
 export default {
   name: 'Studio editor autosave: saves after a pause, survives reload, offline and slow saves, never overwrites another tab, published page unchanged until publishing, phone, axe',
@@ -89,6 +90,10 @@ export default {
       await saved(a); await until(() => titleOf(draft), 'Mine two', 'save mine');
       dialog = await clash('Mine three', 'Theirs three');
       await a.keyboard.press('Escape'); await stateIs(a, 'conflict');
+      // 충돌을 고르기 전에도 겹치지 않은 권한은 저장된다
+      await editorTab(a, 'Publish'); await a.locator('select[name=viewModel]').selectOption('nobody');
+      await until(() => sql(`select permissions->>'viewModel' from projects where id = '${draft}'`), 'nobody', 'a permission while a conflict is open');
+      expect(titleOf(draft) === 'Theirs three', 'the conflicting title was written'); await stateIs(a, 'conflict');
       await a.getByRole('button', { name: 'Compare both' }).click();
       await a.getByRole('dialog').getByRole('button', { name: 'Save mine as a copy' }).click();
       await a.waitForURL((u) => u.pathname.startsWith('/studio/projects/') && !u.pathname.endsWith(draft), { timeout: 20000 });

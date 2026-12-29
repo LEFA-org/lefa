@@ -109,8 +109,9 @@ function Journal({ workId }: { workId: string }) {
   };
   const makeVideo = async () => {
     if (editor.current && !(await editor.current.flush())) return;
-    const ids = picked.flatMap((e) => (e.excerptMediaIds.length ? e.excerptMediaIds : e.mediaIds));
-    if (!ids.length) { toast({ title: t('The chosen entries have no photos or videos yet.'), tone: 'info' }); return; }
+    // 공개하려고 고른 발췌 사진만 넘긴다 — 나머지 일지 사진은 영상에도 담지 않는다
+    const ids = picked.flatMap((e) => e.excerptMediaIds);
+    if (!ids.length) { toast({ title: t('Choose the photos to publish in the chosen entries first.'), tone: 'info' }); return; }
     router.push(entryHref({ workId, intent: 'promo', origin: 'showcase', mediaIds: ids }));
   };
 

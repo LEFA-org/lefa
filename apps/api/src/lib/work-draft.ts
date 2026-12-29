@@ -191,6 +191,7 @@ export async function stageRevision(userId: string, projectId: string, revisionI
 /** 버전을 취소 · 삭제했을 때: 초안이 그 버전을 가리키면 뺀다 */
 export async function dropDraftRevision(projectId: string, revisionId: string) {
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from projects where id = ${projectId} for update`); // 자동 저장과 같은 잠금 — 사이에 쓴 칸을 덮지 않게
     const d = await readDraft(tx, projectId);
     if (!d || d.patch.currentRevisionId !== revisionId) return;
     const { currentRevisionId: _a, ...patch } = d.patch; const { currentRevisionId: _b, ...base } = d.base;

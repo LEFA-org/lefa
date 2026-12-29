@@ -49,7 +49,7 @@ export const creatorJournal: Catalog = {
   'Saved there: {title}': '다른 탭에 저장된 제목: {title}',
   'Size check': '크기 검토',
   'That entry wasn’t found.': '기록을 찾을 수 없어요.',
-  'The chosen entries have no photos or videos yet.': '고른 기록에 아직 사진이나 영상이 없어요.',
+  'Choose the photos to publish in the chosen entries first.': '고른 기록에서 공개할 사진을 먼저 골라 주세요.',
   'The entry, its private memo and its files are deleted for good. An excerpt you already published stays on your work page until you publish the story again.': '기록과 비공개 메모, 파일이 바로 영구 삭제돼요. 이미 게시한 발췌는 전시 구성을 다시 게시할 때까지 작품 화면에 남아요.',
   'These titles, excerpts and chosen photos go into the story. Visitors see them after you publish the story.': '아래 제목과 발췌, 고른 사진이 전시 구성에 들어가요. 전시 구성을 게시해야 방문자에게 보여요.',
   'This entry changed in another tab': '다른 탭에서 바뀌었어요',
