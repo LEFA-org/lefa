@@ -33,6 +33,10 @@ export default [
     route('posts/:id', 'routes/post.tsx'),
     route('u/:handle', 'routes/profile.tsx'),
     route(':at', 'routes/profile.tsx', { id: 'profile-at' }), // /@handle (@로 시작하지 않으면 404)
+    // 창작자 공간 (CREATOR_SPACE_ENABLED — 꺼져 있으면 404): 시리즈 A03 · 전시 관람 X01
+    route('u/:handle/series/:id', 'routes/series.tsx'),
+    route(':at/series/:id', 'routes/series.tsx', { id: 'series-at' }),
+    route('exhibitions/:id', 'routes/exhibition.tsx'),
     route('parts', 'routes/parts.tsx'),
     // 도구 (S2 · TL01): Media Lab 소개 · 로그인 없이 샘플로 해 보기
     route('tools', 'routes/tools.tsx'),
@@ -108,6 +112,7 @@ export default [
       route('projects/new', 'routes/studio-project-new.tsx'),
       route('projects/:id', 'routes/studio-project.tsx'),
       route('projects/:id/tour', 'routes/studio-project-tour.tsx'), // 웹 투어 게시 미리보기 (MEDIA_LAB_V2) — 꺼져 있으면 404
+      route('projects/:id/story', 'routes/studio-project-story.tsx'), // 전시 구성 (S03, CREATOR_SPACE_ENABLED) — 꺼져 있으면 404
       route('projects/:id/versions', 'routes/studio-versions.tsx'),
       route('projects/:id/versions/compare', 'routes/studio-compare.tsx'),
       route('stats', 'routes/studio-stats.tsx'),
@@ -117,6 +122,10 @@ export default [
       route('feedback', 'routes/studio-feedback.tsx'),
       route('instruction-reports', 'routes/studio-instruction-reports.tsx'),
       route('portfolio', 'routes/studio-portfolio.tsx'), // STUDIO_PORTFOLIO_PATH (lib/paths)
+      route('portfolio/labels', 'routes/studio-portfolio-labels.tsx'), // QR 라벨 · 작가 카드 (CREATOR_SPACE_ENABLED) — 꺼져 있으면 404
+      // 창작자 공간: 시리즈 편집 A04 · 전시 기록 X02 (:id가 new면 새로 만든다)
+      route('portfolio/series/:id', 'routes/studio-series-edit.tsx'),
+      route('portfolio/exhibitions/:id', 'routes/studio-exhibition-edit.tsx'),
       route('media', 'routes/studio-media.tsx'),
       route('media/new', 'routes/studio-media-new.tsx'),
       route('media/projects/:id', 'routes/studio-media-project.tsx'), // Media Lab v2 (MEDIA_LAB_V2) — 꺼져 있으면 404

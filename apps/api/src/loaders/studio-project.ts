@@ -1,4 +1,5 @@
 import { notFound } from '@api/request';
+import { creatorSpaceOn } from '@api/lib/creator-space';
 import { requireViewer } from '@api/lib/auth';
 import { projectById } from '@api/lib/queries/project';
 import { mediaChanges } from '@api/lib/published-media';
@@ -35,5 +36,5 @@ export async function load({ params, sp }: LoadArgs) {
   const [mediaJobs, mediaJobByPhoto] = await Promise.all([workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false }), workJobsByPhoto(v.id, p.id)]);
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
-  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, ...(creatorSpaceOn() ? { storyOn: true } : {}), viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }

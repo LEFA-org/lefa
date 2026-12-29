@@ -256,3 +256,11 @@ import { mediaV31EntryJa } from './ja/media-v31-entry'; Object.assign(ja, mediaV
 import { mediaWebTour } from './ja/media-web-tour';
 Object.assign(ja, mediaWebTour);
 import { mediaPoints } from './ja/media-points'; Object.assign(ja, mediaPoints); // Media Lab 관람 포인트
+// 창작자 공간 — QR 라벨 · 작가 카드
+import { creatorLabels } from './ja/creator-labels';
+Object.assign(ja, creatorLabels);
+// 창작자 공간 · 시리즈 · 전시
+import { creatorSeries } from './ja/creator-series';
+Object.assign(ja, creatorSeries);
+import { creatorStory } from './ja/creator-story'; Object.assign(ja, creatorStory); // 스토리 쇼케이스
+import { creatorPortfolio } from './ja/creator-portfolio'; Object.assign(ja, creatorPortfolio); // 작가 전시관

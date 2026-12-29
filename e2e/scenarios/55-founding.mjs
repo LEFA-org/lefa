@@ -1,6 +1,7 @@
 // S2 · Figma FND01 ~ 13 · OPS-A1 ~ F1: Founding Creators — 공개 페이지(로그인 안 하면 "Log in to apply") → 지원(https 검사 · 한 번만) → 운영자가 승인 →
 // 알림 · 내 지원서 · 설정 › 혜택 · 프로필 배지 → 운영자가 혜택을 주고 배지를 거둔다 → 배지가 사라지고 혜택 화면에 "Removed".
 // 새 화면은 라이트 · 다크에서 axe(심각 · 치명 0), 390px에서 가로로 넘치지 않는다
+import { openAuthor } from '../lib.mjs';
 import { AxeBuilder } from '@axe-core/playwright';
 
 export default {
@@ -34,6 +35,7 @@ export default {
 
     // 2. 지원: http 링크는 막히고, 고치면 보내진다. 두 번은 안 된다
     await p.goto(`${base}/studio/portfolio`);
+    await openAuthor(p);
     const handle = await p.getByLabel('Handle').inputValue();
     expect(!!handle, 'the E2E account has no handle');
     await p.goto(`${base}/founding-creators/apply`);

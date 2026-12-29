@@ -6,6 +6,11 @@ export function siteHost(h: Headers): string {
   try { return new URL(process.env.APP_URL || `http://${h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost'}`).host; } catch { return 'lefa'; }
 }
 
+/** 사이트 origin ("https://lefa.pics") — 누르거나 찍어서 여는 주소(QR)에. 호스트 규칙은 siteHost와 같다 */
+export function siteOrigin(h: Headers): string {
+  try { return new URL(process.env.APP_URL || `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost'}`).origin; } catch { return 'https://lefa.pics'; }
+}
+
 /** 작품 공개 화면의 주소 (https:// 없이) — 공유 카드 */
 export const workAddress = (host: string, workId: string) => `${host}/projects/${workId}`;
 

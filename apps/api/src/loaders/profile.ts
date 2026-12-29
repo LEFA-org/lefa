@@ -3,6 +3,9 @@ import { profiles } from '@lefa/db';
 import { recordPageView } from '@api/lib/analytics-events';
 import { getViewer } from '@api/lib/auth';
 import { collectionsOf } from '@api/lib/collections';
+import { creatorSpaceOn } from '@api/lib/creator-space';
+import { resolveGallery } from '@api/lib/portfolio-content';
+import { firstDraft, galleryBase, portfolioRow } from '@api/lib/portfolio-gallery';
 import { byOrder } from '@api/lib/order';
 import { db } from '@api/lib/db';
 import { PROFILE } from '@api/lib/profile-config';
@@ -22,15 +25,17 @@ export async function load({ params, sp }: LoadArgs) {
   // 나를 차단한 사람의 프로필은 없는 것처럼, 내가 차단한 사람은 머리만 보이고 작품 · 글은 숨긴다 (02-06)
   if (!p || p.blocksMe) notFound();
   runInBackground(recordPageView('profile_view', { kind: 'profile', id: p.id }, p.id, vid, sp)); // Analytics (S3): 기다리지 않는다 (Workers: 응답 뒤 waitUntil)
-  if (p.blockedByMe) return { p, tab: 'projects' as const, projects: null, posts: null, featured: [], banner: p.cover, cats: null, viewerId: vid, collections: [], blocked: true, draftCount: null };
+  if (p.blockedByMe) return { gallery: null, p, tab: 'projects' as const, projects: null, posts: null, featured: [], banner: p.cover, cats: null, viewerId: vid, collections: [], blocked: true, draftCount: null };
   const tab = sp.tab === 'posts' ? 'posts' as const : 'projects' as const;
   const sort = (['recommended', 'popular'] as const).find((s) => s === sp.sort) ?? 'recent';
   // Studio › Portfolio의 작품 · 컬렉션 순서 (기본 정렬일 때만 작품 순서를 쓴다)
   const [o] = await db.select({ worksSort: profiles.worksSort, worksOrder: profiles.worksOrder, collectionOrder: profiles.collectionOrder }).from(profiles).where(eq(profiles.userId, p.id));
   const order = o?.worksSort === 'custom' && !sp.sort ? o.worksOrder : undefined;
+  // 전시관 (CREATOR_SPACE_ENABLED): 게시한 것이 있을 때만 새 구성. 주인은 ?preview=draft로 게시 전 초안을 본다
+  const gallery = creatorSpaceOn() ? await galleryOf(p, sp.preview === 'draft' && p.isMe, order) : null;
   // 내 프로필의 머리 숫자(Works)는 공개한 것만 센다. 아래 목록에는 주인에게만 초안 · 링크 공개 · 비공개도 보이니, 그 수를 따로 알린다 (남에게는 null)
   const [projects, posts, featured, cover, cats, collections, draftCount] = await Promise.all([
-    tab === 'projects' ? galleryProjects(vid, { ownerId: p.id, sort, category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1', order }, 60) : null,
+    tab === 'projects' && !gallery ? galleryProjects(vid, { ownerId: p.id, sort, category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1', order }, 60) : null,
     tab === 'posts' ? postsByAuthor(vid, p.id) : null,
     projectCardsByIds(vid, p.featuredIds.slice(0, 3)),
     p.cover ? null : latestCover(p.id),
@@ -41,7 +46,15 @@ export async function load({ params, sp }: LoadArgs) {
   ]);
   // 공개한 작품이 몇 개 안 되면 Featured는 아래 Works와 같은 카드를 되풀이할 뿐이라 숨긴다 (기준은 profile-config)
   const shownFeatured = p.projects > PROFILE.hideFeaturedAtMostWorks ? featured : [];
-  return { p, tab, projects, posts, featured: shownFeatured, banner: p.cover ?? cover, cats, viewerId: vid, collections: byOrder(collections, o?.collectionOrder ?? []).filter((c) => c.count > 0 || vid === p.id), blocked: false, draftCount };
+  return { gallery, p, tab, projects, posts, featured: shownFeatured, banner: p.cover ?? cover, cats, viewerId: vid, collections: byOrder(collections, o?.collectionOrder ?? []).filter((c) => c.count > 0 || vid === p.id), blocked: false, draftCount };
+}
+
+async function galleryOf(p: { id: string; featuredIds: string[] }, preview: boolean, order: string[] | undefined) {
+  const row = await portfolioRow(p.id);
+  const content = preview ? row?.draft ?? firstDraft(p.featuredIds) : row?.published;
+  if (!content) return null;
+  // 방문자에게는 게시한 내용을 지금 공개된 것으로 풀어서만 보낸다 (고른 id · 초안은 보내지 않는다)
+  return { ...resolveGallery(await galleryBase(p.id, order), content), preview };
 }
 
 /** 내 작품 중 공개 목록에 없는 것 (초안 · 링크 공개 · 비공개 · 가려진 것). 프로필 목록이 주인에게 보여 주는 것에서 공개한 것을 뺀 수 */

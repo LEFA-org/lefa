@@ -94,6 +94,10 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from photo_results where owner_id = ${userId}`);
     // 브랜드 프리셋 (ML-105 — 로고 파일은 아래 media와 함께 지워진다)
     await tx.execute(sql`delete from brand_presets where owner_id = ${userId}`);
+    // 창작자 공간 (0076): 포트폴리오 · 시리즈 · 전시 (담긴 줄은 따라 지워진다. 표지 · 전시 사진 파일은 아래 media와 함께)
+    await tx.execute(sql`delete from portfolios where user_id = ${userId}`);
+    await tx.execute(sql`delete from series where owner_id = ${userId}`);
+    await tx.execute(sql`delete from exhibitions where owner_id = ${userId}`);
     // 영상 엔딩의 짧은 주소 (ML-106 — 작품을 지우면 함께 지워지지만, 남는 줄이 없게 직접)
     await tx.execute(sql`delete from short_links where owner_id = ${userId}`);
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);

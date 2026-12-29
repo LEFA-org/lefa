@@ -2,7 +2,7 @@
 // 한 번에 저장 → 미리보기는 저장 전 값으로 바로 → 공개 프로필이 그대로 보인다 → 휴대폰(390)에서는 링크 · 대표 작품이 다음 화면, 가로로 넘치지 않는다 · 접근성
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { ready } from '../lib.mjs';
+import { ready, openAuthor } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/05.jpg', import.meta.url));
 
 export default {
@@ -32,9 +32,13 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await p.fill('input[name=title]', `E2E draft ${stamp}`); await p.selectOption('select[name=category]', 'Space');
   await Promise.all([p.waitForURL(/\/studio\/projects\/[0-9a-f-]{36}/), p.getByRole('button', { name: 'Create work' }).click()]);
 
+  // 창작자 공간(CREATOR_SPACE_ENABLED)이 켜지면 이 화면의 칸들은 전시관 편집의 '작가 소개' 안에 있다 (게시 전이라 공개 프로필은 그대로)
+  const space = process.env.E2E_CREATOR_SPACE !== '0';
+  const author = openAuthor;
   await p.goto(`${base}/studio/portfolio`);
-  await p.getByRole('heading', { name: 'Portfolio', level: 1 }).first().waitFor();
-  await p.getByText('Your public page · ').first().waitFor();
+  await p.getByRole('heading', { name: space ? 'Edit gallery' : 'Portfolio', level: 1 }).filter({ visible: true }).first().waitFor();
+  if (!space) await p.getByText('Your public page · ').first().waitFor();
+  await author(p);
   const preview = p.getByRole('region', { name: 'Public preview' }).first();
   const bar = p.getByRole('region', { name: 'Save portfolio' });
   expect(await bar.getByRole('button', { name: 'Save changes' }).isDisabled(), 'Save is enabled with nothing changed');
@@ -110,6 +114,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await p.getByText('Portfolio saved').waitFor({ timeout: 10000 });
   await bar.getByText('Unsaved changes').waitFor({ state: 'detached' });
   await p.reload();
+  await author(p);
   await p.getByLabel('Bio').waitFor();
   expect(await p.getByLabel('Bio').inputValue() === bio, 'the bio was not saved');
   expect((await featuredOrder()).join('|') === 'Egg Fighter|Nomad Rover', 'the featured order was not saved');
@@ -146,13 +151,15 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   await p.getByRole('heading', { name: 'Public profile' }).waitFor();
   expect(!(await p.getByLabel('Bio').count()) && !(await p.locator('input[name=handle]').count()), 'Settings still edits the bio or handle of a creator');
   await p.getByText('@jun · ').waitFor();
-  await Promise.all([p.waitForURL(/\/studio\/portfolio$/), p.getByRole('link', { name: 'Edit in Portfolio' }).click()]);
+  await Promise.all([p.waitForURL(/\/studio\/portfolio$/), p.getByRole('link', { name: space ? 'Edit in Gallery' : 'Edit in Portfolio' }).click()]);
+  await author(p);
   await p.getByLabel('Bio').waitFor();
   await Promise.all([p.waitForURL(/\/settings\/account$/), p.getByRole('link', { name: 'Account & privacy' }).filter({ visible: true }).click()]);
   await p.getByRole('heading', { name: 'Password' }).first().waitFor();
 
   // 저장 안 한 채로 다른 화면으로 가면 묻는다
   await p.goto(`${base}/studio/portfolio`);
+  await author(p);
   await p.getByLabel('Bio').fill(`${bio}!`);
   await p.getByRole('link', { name: 'Dashboard' }).click();
   await p.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Keep editing' }).click();
@@ -164,6 +171,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   for (const theme of ['light', 'dark']) {
     await ctx.addCookies([{ name: 'lefa_theme', value: theme, url: base }]);
     await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+    await author(p);
     await shot(p, theme);
     const r = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa']).analyze();
     for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) problems.push(`${theme}: ${v.id} × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
@@ -175,7 +183,8 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const m = watch(ready(await phone.newPage())); pages.push(m);
   await m.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
   const fits = () => m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-  await m.getByRole('heading', { name: 'Portfolio', level: 1 }).filter({ visible: true }).waitFor();
+  await m.getByRole('heading', { name: space ? 'Edit gallery' : 'Portfolio', level: 1 }).filter({ visible: true }).waitFor();
+  await author(m);
   expect(await fits(), 'the portfolio page is wider than the phone');
   const pv = await m.getByRole('region', { name: 'Public preview' }).boundingBox();
   const prof = await m.getByRole('region', { name: 'Profile' }).boundingBox();

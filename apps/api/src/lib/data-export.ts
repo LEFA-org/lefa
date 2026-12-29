@@ -142,11 +142,25 @@ export async function buildExport(exportId: string): Promise<void> {
     // 알림: data는 Lefa가 나에게 한 말 · 내 것에 대한 종류만 그대로. 댓글 · 설명서 신고 등은 남의 글이 담겨 있어 뺀다
     const notifications = (await q(sql`select kind, target_kind, target_id, data, created_at, read_at, emailed_at from notifications where user_id = ${uid} order by created_at`))
       .map(({ data: d, ...n }) => (OWN_NOTICE_KINDS.includes(String(n.kind)) ? { ...n, data: d } : n));
+    // 창작자 공간 (0076): 담긴 작품은 컬렉션처럼 id만(남의 작품일 수 있다), 표지 · 전시 사진은 위 pathOf의 파일
+    const [portfolio] = await q(sql`select draft, published, published_at, updated_at from portfolios where user_id = ${uid}`);
+    const seriesList = (await q(sql`select s.title, s.intro, s.cover_media_id, s.world, s.characters, s.timeline, s.visibility, s.created_at, s.updated_at,
+      coalesce((select jsonb_agg(jsonb_build_object('project_id', w.project_id, 'note', w.note) order by w.position) from series_works w where w.series_id = s.id), '[]') as works
+      from series s where s.owner_id = ${uid} order by s.created_at`))
+      .map(({ cover_media_id, ...s }) => ({ ...s, cover: cover_media_id ? pathOf.get(String(cover_media_id)) ?? null : null }));
+    const exhibitionList = (await q(sql`select e.title, e.starts_on::text, e.ends_on::text, e.venue, e.role, e.intro, e.links, to_jsonb(e.photo_media_ids) as photo_media_ids, e.mode, e.visibility, e.ended_behavior, e.created_at, e.updated_at,
+      coalesce((select jsonb_agg(jsonb_build_object('project_id', x.project_id, 'label_text', x.label_text) order by x.position) from exhibits x where x.exhibition_id = e.id), '[]') as exhibits
+      from exhibitions e where e.owner_id = ${uid} order by e.created_at`))
+      .map(({ photo_media_ids, ...e }) => ({ ...e, photos: (photo_media_ids as string[]).flatMap((m) => pathOf.get(m) ?? []) }));
+    // 스토리 쇼케이스: 내 작품의 초안 · 게시본. 블록이 가리키는 media id의 파일은 위 pathOf(media에)
+    const workStories = (await q(sql`select s.work_id, pr.title as work_title, s.draft, s.version, s.published, to_jsonb(s.published_media_ids) as published_media_ids, s.published_at, s.updated_at
+      from work_stories s join projects pr on pr.id = s.work_id where pr.owner_id = ${uid} order by pr.created_at`))
+      .map(({ published_media_ids, ...s }) => ({ ...s, published_files: (published_media_ids as string[]).flatMap((m) => pathOf.has(m) ? [{ media_id: m, file: pathOf.get(m) }] : []) }));
     const data = {
       exportedAt: new Date().toISOString(),
       account: { email: u.email, createdAt: u.createdAt, emailConfirmed: !!u.emailVerifiedAt, googleConnected: !!u.googleSub, notificationPrefs: u.notificationPrefs },
       profile, projects, posts,
-      comments: await q(sql`select target_kind, target_id, parent_id, body, created_at from comments where author_id = ${uid} and deleted_at is null order by created_at`),
+      comments: await q(sql`select target_kind, target_id, parent_id, body, story_block_id, point_id, created_at from comments where author_id = ${uid} and deleted_at is null order by created_at`),
       following: await q(sql`select p.handle, p.display_name, f.created_at from follows f join profiles p on p.user_id = f.followee_id where f.follower_id = ${uid}`),
       followers: await q(sql`select p.handle, p.display_name, f.created_at from follows f join profiles p on p.user_id = f.follower_id where f.followee_id = ${uid}`),
       saved: await q(sql`select target_kind, target_id, created_at from saves where user_id = ${uid}`),
@@ -173,7 +187,8 @@ export async function buildExport(exportId: string): Promise<void> {
       // Photo Mode 활동 (0066): 종류 · 날(UTC) · 짧은 보충(단계 · 걸린 시간 · 기기 등급 · 부품 수 구간 · 오류 코드) · 기기/브라우저 묶음. 사진 · 작품명은 없다
       photoActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(PHOTO_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
-      shortLinks: await q(sql`select sl.slug, sl.work_id, w.title as work_title, sl.created_at from short_links sl join projects w on w.id = sl.work_id where sl.owner_id = ${uid} order by sl.created_at`),
+      shortLinks: await q(sql`select sl.slug, sl.target_kind, sl.target_id, sl.work_id, w.title as work_title, sl.created_at from short_links sl left join projects w on w.id = sl.work_id where sl.owner_id = ${uid} order by sl.created_at`),
+      portfolio: portfolio ?? null, series: seriesList, exhibitions: exhibitionList, workStories,
     };
 
     const key = `exports/${uid}/${exportId}.zip`;
@@ -193,7 +208,8 @@ export async function buildExport(exportId: string): Promise<void> {
       readme.push(strToU8('Your data from Lefa.\n\nlefa-data.json has your account, profile, projects (with their versions and photos), posts, comments, follows, saves, collections, parts lists (and each work’s price settings: new, or new and used (any), overall and per line, and the price basis; each parts list also keeps the quantity it needed before your own parts, the new or used choice and the BrickLink part and colour picked in Studio), orders and Media Lab projects (settings, scenes, the list of files, what you exported and the project version each export was made from; the finished videos and images stay on the device that made them). mediaOutputs lists the videos and images you saved to your account (name, kind, size and when they expire); download them from Studio › Media. mediaLabUploads lists the model files you uploaded in Media Lab, and brandPresets your Media Lab saved kits.\nThe folders hold the original files: projects/<project>/v<N>-<file> are the model files you uploaded, photos/ the pictures, media-lab-uploads/ the model files you uploaded in Media Lab, and media-lab-brands/ the logos of your brand presets.\n' +
         'supportRequests lists what you sent to Lefa support and the replies; reports, appeals, feedback and foundingApplications are the reports you filed, your appeals, the feedback you sent (with its replies and status; files you attached are in feedback/) and your Founding Creators applications. notifications lists your notifications; what other people wrote is left out, and so are their names.\n' +
         'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
-        'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
+        'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos and your QR labels and creator cards show, with what each one opens (a work, your profile, a series or an exhibition). Lefa does not record who opens them.\n' +
+        'portfolio is your creator portfolio (the draft and what is published), series lists your series and exhibitions your exhibition records, with the works in each and the file of their cover or photos. workStories is the story of each of your works (the draft and what is published).\n' +
         'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n' +
         'webTours lists the web tours you put on your works, with what is published now (titles, descriptions and the public copies of the photos). photoResults lists the photos you took of your 3D models in Photo Mode, with the settings of each shot (camera, lighting, background, the part you focused on), the model version and the file. photoActivity lists what you did in Photo Mode by day. Lefa uses it only for its own totals. In photoResults, sample_work_id is set when the photo is of one of the official sample models (the sample itself isn’t part of your data). In mediaProjects, photo_result_id, photo_mode (rebuild = redrawn from the shot settings, backdrop = the photo is the background) and photo_reason say which Photo Mode photo an image project started from. source_project_id and source_revision say which project (and which saved version) viewing points were copied from.\n'), true);
       for (const f of files) {

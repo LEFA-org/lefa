@@ -7,6 +7,7 @@ import { CreatorAvatar } from '@/components/CreatorChip';
 import Link from '@/components/Link';
 import { countryOptions } from '@/components/SettingsForms';
 import { shareLink } from '@/components/ShareButton';
+import { GalleryEditor } from '@/components/studio/GalleryEditor';
 import { FeaturedEditor, LinksEditor, PortfolioPreview, WorksOrder, type LinkRow } from '@/components/studio/Portfolio';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { apiClientLoader } from '@/lib/api';
@@ -21,7 +22,8 @@ import '@/styles/rd-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-portfolio');
 export { HydrateFallback } from '@/components/PageLoading';
-export const meta = () => studioTitle('Portfolio');
+export const meta = ({ matches }: { matches: ({ id: string; loaderData?: unknown } | undefined)[] }) =>
+  studioTitle((matches[0]?.loaderData as { creatorSpace?: boolean } | undefined)?.creatorSpace ? 'Artist gallery' : 'Portfolio');
 
 type Data = Awaited<ReturnType<typeof load>>;
 type Draft = { displayName: string; handle: string; bio: string; country: string; links: LinkRow[]; featured: string[]; worksSort: 'recent' | 'custom'; worksOrder: string[] };
@@ -59,8 +61,14 @@ const SECTION_OF: [keyof Draft, string][] = [['displayName', 'Profile'], ['handl
  * Studio › Portfolio (Figma PF01 · PF02 · PFM01 · PFM02): 공개 프로필에 보이는 것을 한 화면에서 고치고 한 번에 저장한다 (actions/settings의 saveProfile).
  * 오른쪽(휴대폰은 위) 미리보기는 저장하기 전의 값으로 공개 프로필 머리를 그린다. 휴대폰에서는 링크 · 대표 작품을 다음 화면("Links and featured")으로 나눈다
  */
-export default function StudioPortfolio() {
+export default function StudioPortfolioPage() {
   const d = useLoaderData<typeof clientLoader>();
+  if (!d.space) return <StudioPortfolio d={d} />;
+  // 전시관 (CREATOR_SPACE_ENABLED): 예전 화면의 칸들은 '작가 소개' 안에 그대로. 게시한 뒤에는 고정한 작품 대신 전시관의 대표작을 쓴다
+  return <GalleryEditor d={d} space={d.space} profile={<StudioPortfolio d={d} embedded pinned={!d.space.published} />} />;
+}
+
+function StudioPortfolio({ d, embedded, pinned = true }: { d: Data; embedded?: boolean; pinned?: boolean }) {
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const [saved, setSaved] = useState(() => draftOf(d));
   const [draft, setDraft] = useState(saved);
@@ -120,16 +128,16 @@ export default function StudioPortfolio() {
   );
 
   return (
-    <div className="lf-pf" data-view={view}>
+    <div className="lf-pf" data-view={view} data-embedded={embedded || undefined}>
       {/* 휴대폰 머리 (PFM01 · PFM02) */}
       <div className="lf-pf-mhead">
         {view === 'links'
           ? <IconButton variant="ghost" size="md" icon={<ArrowLeft size={20} />} aria-label={t('Back to Portfolio')} onClick={() => setView('main')} />
-          : <Link href="/studio" className="lf-pf-mhead__back" aria-label={t('Back to Studio')}><ArrowLeft size={20} /></Link>}
-        <h1 className="lf-pf-mhead__title">{view === 'links' ? t('Links and featured works') : t('Portfolio')}</h1>
-        <Link href={publicPath} className="lf-pf-mhead__eye" aria-label={t('View public page')}><Eye size={20} /></Link>
+          : !embedded && <Link href="/studio" className="lf-pf-mhead__back" aria-label={t('Back to Studio')}><ArrowLeft size={20} /></Link>}
+        <h1 className="lf-pf-mhead__title" hidden={embedded && view !== 'links'}>{view === 'links' ? t('Links and featured works') : t('Portfolio')}</h1>
+        {!embedded && <Link href={publicPath} className="lf-pf-mhead__eye" aria-label={t('View public page')}><Eye size={20} /></Link>}
       </div>
-      <header className="lf-row lf-row--between lf-row--wrap lf-pf-head" style={{ alignItems: 'flex-end' }}>
+      {!embedded && <header className="lf-row lf-row--between lf-row--wrap lf-pf-head" style={{ alignItems: 'flex-end' }}>
         <div className="lf-stack" style={{ gap: 4 }}>
           <h1 className="lf-title">{t('Portfolio')}</h1>
           <span className="lf-caption">{t('Your public page · {url}', { url: `${host}${publicPath}` })}</span>
@@ -138,7 +146,7 @@ export default function StudioPortfolio() {
           <Link href={publicPath} className="ult-button" data-variant="secondary" data-size="md"><span className="ult-button__icon" aria-hidden><Eye size={16} /></span><span className="ult-button__label">{t('View public page')}</span></Link>
           <Button variant="secondary" leadingIcon={<Share2 size={16} />} onClick={() => shareLink(publicPath, toast)}>{t('Share portfolio')}</Button>
         </div>
-      </header>
+      </header>}
 
       <div className="lf-pf-grid">
         <aside className="lf-pf-side" data-pf-view="main">
@@ -184,7 +192,7 @@ export default function StudioPortfolio() {
           </button>
 
           <LinksEditor rows={draft.links} onChange={(r) => set('links', r)} errors={errors} onErrors={setErrors} nextKey={() => keys.current++} />
-          <FeaturedEditor works={works} featured={draft.featured} onChange={(ids) => set('featured', ids)} />
+          {pinned && <FeaturedEditor works={works} featured={draft.featured} onChange={(ids) => set('featured', ids)} />}
           <WorksOrder works={works} sort={draft.worksSort} onSort={(s) => set('worksSort', s)} order={order} onOrder={(ids) => set('worksOrder', [...ids, ...draft.worksOrder.filter((id) => draft.featured.includes(id))])} />
         </div>
       </div>

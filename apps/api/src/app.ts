@@ -5,6 +5,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { commerceOn } from './lib/commerce/flag';
+import { creatorSpaceOn } from './lib/creator-space';
 import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { photoModeOn } from './lib/photo-mode';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
@@ -60,8 +61,12 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-beats': () => (mediaV2On() ? import('./actions/media-beats') : Promise.resolve({})), // Media Lab v2 음원 비트 (ML-109, 꺼져 있으면 없다)
   'media-model-versions': () => (mediaV2On() ? import('./actions/media-model-versions') : Promise.resolve({})), // Media Lab v2 모델 버전 바꾸기 (꺼져 있으면 없다)
   'media-viewpoints': () => (mediaV2On() ? import('./actions/media-viewpoints') : Promise.resolve({})), // Media Lab v3.1 관람 포인트 (꺼져 있으면 없다)
+  stories: () => (creatorSpaceOn() ? import('./actions/stories') : Promise.resolve({})), // 스토리 쇼케이스 (CREATOR_SPACE_ENABLED, 꺼져 있으면 없다)
   moderation: () => import('./actions/moderation'),
+  portfolio: () => (creatorSpaceOn() ? import('./actions/portfolio') : Promise.resolve({})), // 전시관 (CREATOR_SPACE_ENABLED가 꺼져 있으면 액션도 없다)
   auth: () => import('./actions/auth'),
+  series: () => (creatorSpaceOn() ? import('./actions/series') : Promise.resolve({})), // 창작자 공간이 꺼져 있으면 액션도 없다
+  exhibitions: () => (creatorSpaceOn() ? import('./actions/exhibitions') : Promise.resolve({})),
   build: () => import('./actions/build'),
   collections: () => import('./actions/collections'),
   comments: () => import('./actions/comments'),

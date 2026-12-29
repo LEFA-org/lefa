@@ -42,6 +42,9 @@ import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
 import { TourBlock } from '@/components/tour/TourBlock';
+import { SceneView } from '@/components/story/SceneView';
+import { SeriesNav } from '@/components/creator/SeriesNav';
+import { StoryPage } from '@/components/story/StoryPage';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { rich } from '@/components/DocPage';
 import type { load, Tab } from '@api/loaders/project';
@@ -76,6 +79,50 @@ export default function ProjectPage() {
   const meta = [specs.pieces != null && t.plural(specs.pieces, 'piece'), specs.steps && t.plural(specs.steps, 'step'), p.category && t(p.category)].filter(Boolean).join(' · ');
   const card = `/og/projects/${p.id}.png?v=${cardVersion(p.title, p.owner.displayName, p.cover?.id)}`; const target = { kind: 'project' as const, id: p.id };
   const count = (tb: Tab) => (tb === 'gallery' ? counts.gallery : tb === 'log' ? counts.log : tb === 'parts' ? counts.parts : tb === 'builds' ? counts.builds : 0);
+
+  // 게시한 스토리가 있으면 Overview가 새 구성 (W01), 장면 주소면 장면 상세 (W02). 다른 탭과 스토리 없는 작품은 지금 화면 그대로
+  if (d.story?.scene) return <SceneView projectId={p.id} workTitle={p.title} creator={p.owner.displayName} authorId={p.owner.id} blocks={d.story.blocks} files={d.story.files} scene={d.story.scene}
+    comments={d.story.sceneComments} signedIn={!!viewerId} closed={!p.permissions.allowComments && !p.isOwner} />;
+  if (d.story) return (
+    <main className="lf-page lf-proj lf-proj--story">
+      {d.hidden && <HiddenBanner kind="project" id={p.id} hidden={d.hidden} />}
+      {p.isOwner && p.status === 'published' && p.visibility === 'unlisted' && (
+        <Alert tone="info" className="lf-proj-unlisted" title={t('Only people with the link can see this work')}>
+          {t('You’re the only one who sees this note. The work is hidden from search, Explore and your profile, and search engines are asked not to list it.')}
+        </Alert>
+      )}
+      <StoryPage projectId={p.id} story={d.story} cover={p.cover?.url ?? p.media.find((m) => m.kind !== 'video')?.url ?? null} title={p.title} description={p.description}
+        author={<>
+          <Link href={profileHref(p.owner)} className="lf-row" style={{ gap: 8 }}><CreatorAvatar c={p.owner} size="sm" /><b>{p.owner.displayName}</b></Link>
+          {p.owner.founding && <FoundingTag />}
+        </>}
+        meta={[d.story.year, p.category && t(p.category)].filter(Boolean).join(' · ')}
+        actions={<>
+          {p.isOwner ? <LinkButton href={`/studio/projects/${p.id}/story`} variant="secondary" size="sm" icon={<Pencil size={14} />}>{t('Edit story')}</LinkButton> : <FollowButton userId={p.owner.id} following={p.following} />}
+          <SaveButton kind="project" id={p.id} saved={p.saved} />
+          {!p.isOwner && <AddToCollection projectId={p.id} />}
+          <ShareMenu path={base} target={target} card={card} title={p.title} />
+          <MoreMenu p={p} canParts={!!access?.canParts && !!sel} revisionId={sel?.id ?? null} />
+        </>}
+        mobileBar={<div className="lf-proj-mbar">
+          <BackButton fallback="/explore?view=gallery" overlay />
+          <span className="lf-grow" />
+          <SaveButton kind="project" id={p.id} saved={p.saved} overlay />
+          <ShareMenu path={base} target={target} card={card} title={p.title} overlay />
+        </div>}
+        sections={tabs.filter(([tb]) => tb !== 'overview').map(([tb, l]) => ({ href: href(tb), label: t(l) }))}
+        galleryHref={p.media.length > 0 ? href('gallery') : null} creatorHref={profileHref(p.owner)}
+        extras={<>
+          {d.tour && <TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} />}
+          {d.sources.some((s) => s.embed) && <Videos list={d.sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
+          <SideCards d={d} href={href} />
+          {p.tags.length > 0 && <div className="lf-tagwrap">{p.tags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}&tab=projects`} className="lf-proj-tag">#{tag}</Link>)}</div>}
+        </>}
+        commentCount={[...(d.comments ?? []), ...d.story.sceneComments].reduce((n, c) => n + 1 + c.replies.length, 0)}
+        comments={<Comments threads={d.comments ?? []} target={{ kind: 'project', id: p.id }} signedIn={!!viewerId} authorId={p.owner.id} resolverId={p.owner.id} closed={!p.permissions.allowComments && !p.isOwner}
+          title={t('Thoughts')} composerPlaceholder={t('Share what you felt looking at this work')} composerSubmit={t('Leave it')} />} />
+    </main>
+  );
 
   return (
     <main className="lf-page lf-proj">
@@ -144,6 +191,8 @@ export default function ProjectPage() {
         </div>
       </section>
 
+      {d.seriesNav && <SeriesNav nav={d.seriesNav} creatorHref={profileHref(p.owner)} />}
+
       <nav className="lf-proj-tabs lf-scroll-x" aria-label={t('Work sections')}>
         {tabs.map(([tb, l]) => (
           <Link key={tb} href={href(tb)} scroll={false} aria-current={tab === tb ? 'page' : undefined}>
@@ -208,41 +257,10 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
         {sources.some((s) => s.embed) && <Videos list={sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
       </section>
 
-      {d.tour && <div className="lf-proj-ov__tour"><TourBlock view={d.tour} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} /></div>}
+      {d.tour && <div className="lf-proj-ov__tour"><TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} /></div>}
 
       <aside className="lf-proj-ov__side">
-        <ProjectLinks links={d.externalLinks} isOwner={p.isOwner} />
-        {(instructions || (steps && p.kind === 'buildable')) && (
-          <section className="lf-panel lf-proj-card" aria-label={t('Instructions')}>
-            <h2 className="lf-proj-card__title">{t('Instructions')}</h2>
-            <div className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-              <BookOpen size={18} className="lf-muted" />
-              <div className="lf-grow" style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14 }}>{t(instructions ? 'Building instructions · PDF' : 'Step-by-step in 3D')}</div>
-                <div className="lf-caption">{[steps && t.plural(steps, 'step'), instructions && mb(instructions.bytes)].filter(Boolean).join(' · ')}</div>
-              </div>
-              <Tag color="success" dot={false}>{t('Free')}</Tag>
-            </div>
-            {instructions
-              ? <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} target={instructions.canDownload ? undefined : '_blank'} rel="noreferrer"><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t(instructions.canDownload ? 'Download instructions' : 'Open instructions PDF')}</span></a>
-              : <LinkButton href={href('instructions')} variant="secondary" full>{t('Open instructions')}</LinkButton>}
-          </section>
-        )}
-        {has3d && (
-          <section className="lf-panel lf-proj-card" aria-label={t('3D model')}>
-            <h2 className="lf-proj-card__title">{t('3D Model')}</h2>
-            <LinkButton href={href('3d')} variant="secondary" full icon={<Box size={16} />}>{t('View in 3D')}</LinkButton>
-          </section>
-        )}
-        {topParts.length > 0 && (
-          <section className="lf-panel lf-proj-card" aria-label={t('Parts')}>
-            <h2 className="lf-proj-card__title">{t('Parts')}</h2>
-            <ul className="lf-proj-card__parts">{topParts.map((tp) => <li key={`${tp.name}:${tp.color}`}><span>{tp.name} · {tp.color}</span><span className="lf-muted">× {tp.count}</span></li>)}</ul>
-            <Link href={href('parts')} className="lf-proj-more">{t('View all {n} parts', { n: t.num(counts.parts) })} <ArrowRight size={14} /></Link>
-          </section>
-        )}
-        {sources.length > 0 && <OriginalSources sources={sources} has3d={has3d} hasParts={counts.parts > 0} />}
-        <LicenseCard p={p} viewable={has3d && p.permissions.viewModel !== 'nobody'} />
+        <SideCards d={d} href={href} />
       </aside>
 
       {counts.log > 0 && <section className="lf-proj-ov__log lf-stack" aria-label={t('Build Log')}>
@@ -281,6 +299,47 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
       )}
       {comments && <Comments threads={comments} target={{ kind: 'project', id: p.id }} signedIn={!!viewerId} authorId={p.owner.id} resolverId={p.owner.id} closed={!p.permissions.allowComments && !p.isOwner} />}
     </div>
+  );
+}
+/** 작품의 링크 · 설명서 · 3D · 부품 · 출처 · 이용 허락 (Overview 오른쪽, 스토리 화면에서는 본문 뒤) */
+function SideCards({ d, href }: { d: Data; href: (t: Tab, extra?: string) => string }) {
+  const { p, has3d, instructions, topParts, counts, specs, sources } = d; const t = useT();
+  const steps = specs.steps;
+  return (
+    <>
+        <ProjectLinks links={d.externalLinks} isOwner={p.isOwner} />
+        {(instructions || (steps && p.kind === 'buildable')) && (
+          <section className="lf-panel lf-proj-card" aria-label={t('Instructions')}>
+            <h2 className="lf-proj-card__title">{t('Instructions')}</h2>
+            <div className="lf-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+              <BookOpen size={18} className="lf-muted" />
+              <div className="lf-grow" style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 14 }}>{t(instructions ? 'Building instructions · PDF' : 'Step-by-step in 3D')}</div>
+                <div className="lf-caption">{[steps && t.plural(steps, 'step'), instructions && mb(instructions.bytes)].filter(Boolean).join(' · ')}</div>
+              </div>
+              <Tag color="success" dot={false}>{t('Free')}</Tag>
+            </div>
+            {instructions
+              ? <a className="ult-button" data-variant="primary" data-size="md" data-full href={instructions.url} target={instructions.canDownload ? undefined : '_blank'} rel="noreferrer"><span className="ult-button__icon" aria-hidden><Download size={16} /></span><span className="ult-button__label">{t(instructions.canDownload ? 'Download instructions' : 'Open instructions PDF')}</span></a>
+              : <LinkButton href={href('instructions')} variant="secondary" full>{t('Open instructions')}</LinkButton>}
+          </section>
+        )}
+        {has3d && (
+          <section className="lf-panel lf-proj-card" aria-label={t('3D model')}>
+            <h2 className="lf-proj-card__title">{t('3D Model')}</h2>
+            <LinkButton href={href('3d')} variant="secondary" full icon={<Box size={16} />}>{t('View in 3D')}</LinkButton>
+          </section>
+        )}
+        {topParts.length > 0 && (
+          <section className="lf-panel lf-proj-card" aria-label={t('Parts')}>
+            <h2 className="lf-proj-card__title">{t('Parts')}</h2>
+            <ul className="lf-proj-card__parts">{topParts.map((tp) => <li key={`${tp.name}:${tp.color}`}><span>{tp.name} · {tp.color}</span><span className="lf-muted">× {tp.count}</span></li>)}</ul>
+            <Link href={href('parts')} className="lf-proj-more">{t('View all {n} parts', { n: t.num(counts.parts) })} <ArrowRight size={14} /></Link>
+          </section>
+        )}
+        {sources.length > 0 && <OriginalSources sources={sources} has3d={has3d} hasParts={counts.parts > 0} />}
+        <LicenseCard p={p} viewable={has3d && p.permissions.viewModel !== 'nobody'} />
+    </>
   );
 }
 // 그릴 때 t.ctx(…, 'noun')로 옮긴다 (Post는 명사)

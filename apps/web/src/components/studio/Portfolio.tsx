@@ -140,13 +140,13 @@ export function FeaturedEditor({ works, featured, onChange }: { works: Work[]; f
 }
 
 /** PF02: 내 작품 전부를 보여 주고, 공개한 것만 고를 수 있다. 고른 순서를 지키고 새로 고른 것은 뒤에 */
-function PickWorkDialog({ works, initial, onDone, onCancel }: { works: Work[]; initial: string[]; onDone: (ids: string[]) => void; onCancel: () => void }) {
+export function PickWorkDialog({ works, initial, onDone, onCancel, max = MAX_FEATURED, title = 'Pick a featured work' }: { works: Work[]; initial: string[]; onDone: (ids: string[]) => void; onCancel: () => void; max?: number; title?: string }) {
   const t = useT(); const [picked, setPicked] = useState(initial); const [q, setQ] = useState('');
   const shown = works.filter((w) => !q.trim() || w.title.toLowerCase().includes(q.trim().toLowerCase()));
-  const toggle = (id: string, on: boolean) => setPicked((x) => (on ? (x.length >= MAX_FEATURED || x.includes(id) ? x : [...x, id]) : x.filter((y) => y !== id)));
+  const toggle = (id: string, on: boolean) => setPicked((x) => (on ? (x.length >= max || x.includes(id) ? x : [...x, id]) : x.filter((y) => y !== id)));
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onCancel(); }} size="md" className="lf-pf-pickdlg" title={t('Pick a featured work')}
-      description={t('Only public works can be featured. {n} of {max} picked.', { n: picked.length, max: MAX_FEATURED })}
+    <Dialog open onOpenChange={(o) => { if (!o) onCancel(); }} size="md" className="lf-pf-pickdlg" title={t(title)}
+      description={t('Only public works can be featured. {n} of {max} picked.', { n: picked.length, max })}
       footer={<><Button variant="ghost" onClick={onCancel}>{t('Cancel')}</Button><Button variant="primary" onClick={() => onDone(picked)}>{t('Done')}</Button></>}>
       <div className="lf-stack" style={{ gap: 10 }}>
         <Input value={q} onChange={(e) => setQ(e.currentTarget.value)} placeholder={t('Search your works')} aria-label={t('Search your works')} leadingIcon={<Search size={14} aria-hidden />} />
@@ -156,7 +156,7 @@ function PickWorkDialog({ works, initial, onDone, onCancel }: { works: Work[]; i
             return (
               <li key={w.id} className="lf-pf-pickrow" data-on={on || undefined} data-off={!ok || undefined}>
                 <Checkbox label={<span className="lf-row" style={{ gap: 10, minWidth: 0 }}><Thumb src={w.coverUrl} /><span className="lf-stack" style={{ gap: 0, minWidth: 0 }}><b className="lf-clamp1 lf-pf-name">{w.title}</b><span className="lf-caption lf-clamp1">{ok ? t(w.category) : stateNote(t, w.state as Exclude<WorkState, 'public'>)}</span></span></span>}
-                  checked={on} disabled={!ok || (!on && picked.length >= MAX_FEATURED)} onChange={(e) => toggle(w.id, e.currentTarget.checked)} />
+                  checked={on} disabled={!ok || (!on && picked.length >= max)} onChange={(e) => toggle(w.id, e.currentTarget.checked)} />
                 <Tag color={ok ? 'success' : 'neutral'}>{t(STATE_LABEL[w.state])}</Tag>
               </li>
             );
