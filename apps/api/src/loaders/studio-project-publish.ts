@@ -44,6 +44,8 @@ async function publishPage(userId: string, state: PublishState) {
     photos: files!.photos, videos: files!.videos, pdf: files!.pdf, links: count!.links, journal: count!.journal,
     modelFailed: files!.failed,
     sourceExt: model?.file.includes('.') ? `.${model.file.split('.').pop()!.toLowerCase()}` : null,
+    // 게시 직후의 '스토리 쓰기' 안내: 저장본에 블록이 없고 게시본도 없다
+    storyless: !blocks.length && !story?.published && !(story?.draft as unknown as StoryDoc | undefined)?.blocks?.length,
     story: {
       before: (story?.published as unknown as StoryDoc | null)?.blocks.length ?? 0,
       after: blocks.length,

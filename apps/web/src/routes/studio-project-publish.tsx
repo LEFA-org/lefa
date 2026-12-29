@@ -6,6 +6,7 @@ import { setProjectVisibility } from '@/actions/studio';
 import { publishWork, saveWorkDraft, unpublishWork } from '@/actions/work-draft';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { StoryInvite } from '@/components/story/start/StoryInvite';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
 import { studioTitle } from '@/lib/meta';
@@ -36,6 +37,7 @@ export default function StudioProjectPublish() {
   const [asking, setAsking] = useState(false);
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState<'none' | 'published' | 'waiting'>('none');
+  const [first, setFirst] = useState(false); // 방금 처음 게시했다
 
   const title = String(state.values.title);
   const date = state.contentPublishedAt ? t.date(state.contentPublishedAt, { month: 'long', day: 'numeric' }) : '';
@@ -53,7 +55,7 @@ export default function StudioProjectPublish() {
       if (r.code === 'CONFLICT') { setStale(true); window.scrollTo(0, 0); } else toast({ title: t(r.error), tone: 'danger' });
       router.refresh(); return;
     }
-    setStale(false); setDone(r.revision === 'waiting' ? 'waiting' : 'published'); window.scrollTo(0, 0);
+    setStale(false); setFirst(!published); setDone(r.revision === 'waiting' ? 'waiting' : 'published'); window.scrollTo(0, 0);
     toast({ title: t(published ? 'Published version replaced' : 'Your work is published'), tone: 'success' });
     router.refresh();
   });
@@ -61,7 +63,7 @@ export default function StudioProjectPublish() {
     const r = await unpublishWork(state.id);
     setAsking(false);
     if (!('ok' in r)) toast({ title: t(r.error), tone: 'danger' });
-    else { setDone('none'); setPicked('public'); toast({ title: t('The work is unpublished'), tone: 'success' }); }
+    else { setDone('none'); setFirst(false); setPicked('public'); toast({ title: t('The work is unpublished'), tone: 'success' }); }
     router.refresh();
   });
   // 공개 범위: 게시 중이면 전체 공개 ↔ 링크는 바로, 비공개는 게시 해제 확인
@@ -98,6 +100,9 @@ export default function StudioProjectPublish() {
     { icon: Lock, title: t('Private memos'), sub: t('Never used in search, share cards or captions') },
     { icon: MapPinOff, title: t('Location info in photos'), sub: t('Removed from the published copy') },
   ];
+
+  // 처음 게시한 직후이고 스토리가 없으면 스토리 쓰기를 권한다 (시안 9-1)
+  if (first && published && page.storyless) return <StoryInvite workId={state.id} title={String(state.live.title)} cover={page.cover.after} linkOnly={state.visibility === 'unlisted'} waiting={done === 'waiting'} />;
 
   return (
     <div className="lf-pub">

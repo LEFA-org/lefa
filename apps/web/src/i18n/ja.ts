@@ -277,3 +277,4 @@ import { creatorExplore } from './ja/creator-explore'; Object.assign(ja, creator
 import { creatorSearch } from './ja/creator-search'; Object.assign(ja, creatorSearch); // 검색 (E02)
 import { restFeedback } from './ja/rest-feedback'; Object.assign(ja, restFeedback); // 피드백 (R16 · F01)
 import { restMedia } from './ja/rest-media'; Object.assign(ja, restMedia); // Media Lab · 출력 전 작가명 · 워터마크
+import { uiWizard } from './ja/ui-wizard'; Object.assign(ja, uiWizard); // 스토리 시작 흐름

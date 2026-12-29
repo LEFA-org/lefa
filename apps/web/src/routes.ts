@@ -14,6 +14,9 @@ export default [
   // Media Lab v2 Quick Create (D4 MLQ01): 화면 전체 (Studio 사이드바 없이). MEDIA_LAB_V2가 꺼져 있으면 404
   route('studio/media/projects/:id/quick', 'routes/studio-media-project-quick.tsx'),
 
+  // 스토리 시작 흐름 (질문 3개): 화면 전체 — Studio 사이드바 없이. CREATOR_SPACE_ENABLED가 꺼져 있으면 404
+  route('studio/projects/:id/story/start', 'routes/studio-story-start.tsx'),
+
   layout('routes/auth.tsx', [
     route('login', 'routes/login.tsx'),
     route('signup', 'routes/signup.tsx'),

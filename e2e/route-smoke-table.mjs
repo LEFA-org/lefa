@@ -168,6 +168,7 @@ export const EXCLUDED = {
   '/exhibitions/:id': '전시는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/studio/projects/:id/tour': '웹 투어를 이은 작품이 있어야 열린다 — 시나리오 133-web-tour가 본다',
   '/studio/projects/:id/story': 'CREATOR_SPACE_ENABLED를 켜야 열린다 — 시나리오 294-story-showcase가 본다',
+  '/studio/projects/:id/story/start': 'CREATOR_SPACE_ENABLED를 켜야 열린다 — 시나리오 316-story-start가 본다',
   '/studio/projects/:id/publish': 'CREATOR_SPACE_ENABLED를 켜야 열린다 — 시나리오 297-publish-check가 본다',
 };
 

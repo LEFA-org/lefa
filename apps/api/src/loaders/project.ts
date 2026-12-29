@@ -31,6 +31,7 @@ import { publicTour } from '@api/lib/web-tours';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
 import { findScene } from '@api/lib/story-config';
+import { hasStory } from '@api/lib/story-start';
 import { workPreview } from '@api/lib/work-preview';
 import { notFound, redirect, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -142,5 +143,7 @@ export async function load({ params, sp }: LoadArgs) {
     ...(preview ? { preview: true } : {}),
     ...(designReference ? { designReference: true } : {}),
     ...(nav ? { seriesNav: nav } : {}),
+    // 주인에게만: 스토리가 아직 없으면 '스토리 쓰기' 카드 (방문자 응답에는 칸이 없다)
+    ...(p.isOwner && !story && !preview && creatorSpaceOn() && !(await hasStory(p.id)) ? { storyStart: true } : {}),
   };
 }
