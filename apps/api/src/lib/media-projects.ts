@@ -253,20 +253,20 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
 }
 
 // ── 작품 삭제 전 (PRD v3.1 4절): 연결된 Media Lab 작업과 공개 결과
-export type WorkDeleteLinks = { projects: { id: string; title: string }[]; publicResults: number };
+export type WorkDeleteLinks = { projects: { id: string; title: string; kind: 'image' | 'video'; status: MediaProjectStatus; updatedAt: string }[]; publicResults: number };
 /** projects: 이 작품에 이어졌거나 이 작품의 모델 버전을 쓰는 내 작업, publicResults: Media Lab에서 만들어 이 작품에 공개한 사진 · 영상 수. 내 작품이 아니면 빈 값 */
 export async function workDeleteLinks(userId: string, workId: string): Promise<WorkDeleteLinks> {
   if (!isUuid(workId)) return { projects: [], publicResults: 0 };
   const [projects, [n]] = await Promise.all([
-    db.execute(sql`select mp.id, mp.title from media_projects mp where mp.owner_id = ${userId}
+    db.execute(sql`select mp.id, mp.title, mp.kind, mp.status, mp.updated_at from media_projects mp where mp.owner_id = ${userId}
       and exists (select 1 from projects w where w.id = ${workId} and w.owner_id = ${userId})
       and (mp.work_id = ${workId} or exists (select 1 from revisions rv where rv.project_id = ${workId}
         and (rv.id = mp.model_revision_id or exists (select 1 from media_project_assets a where a.project_id = mp.id and a.revision_id = rv.id))))
-      order by mp.updated_at desc`) as unknown as Promise<{ id: string; title: string }[]>,
+      order by mp.updated_at desc`) as unknown as Promise<Row[]>,
     db.execute(sql`select count(*)::int as n from project_media_published g join media m on m.id = g.media_id join projects w on w.id = g.project_id
       where g.project_id = ${workId} and w.owner_id = ${userId} and w.status = 'published' and m.output_id is not null`) as unknown as Promise<{ n: number }[]>,
   ]);
-  return { projects: [...projects], publicResults: n?.n ?? 0 };
+  return { projects: projects.map((p) => ({ id: p.id as string, title: p.title as string, kind: p.kind as 'image' | 'video', status: p.status as MediaProjectStatus, updatedAt: iso(p.updated_at) })), publicResults: n?.n ?? 0 };
 }
 
 // ── 새 프로젝트 (MLS02)

@@ -235,6 +235,7 @@ import { mediaTplseq } from './ko/media-tplseq'; Object.assign(ko, mediaTplseq);
 import { studioPostPhotos } from './ko/studio-post-photos'; Object.assign(ko, studioPostPhotos); // 작품 편집기 사진 탭: 기록·게시물에 붙은 사진
 import { mediaPostStart } from './ko/media-post-start'; Object.assign(ko, mediaPostStart); // Media Lab 내보내기 패널의 게시물 쓰기 (Write a post with it)
 import { mediaCameraEnds } from './ko/media-camera-ends'; Object.assign(ko, mediaCameraEnds); // Media Lab 카메라 시작 · 끝 지점 (장면 줄 아래)
+import { mediaSave } from './ko/media-save'; Object.assign(ko, mediaSave); // Media Lab 저장 · 출력 안전 (v3.1)
 import { notificationLines } from './ko/notification-lines'; Object.assign(ko, notificationLines); // 알림 문장
 import { serverMessages } from './ko/server-messages'; Object.assign(ko, serverMessages); // 서버 액션 메시지
 import { studioAuditRest } from './ko/studio-audit-rest'; Object.assign(ko, studioAuditRest); // Studio · Media 전수검사 남은 항목

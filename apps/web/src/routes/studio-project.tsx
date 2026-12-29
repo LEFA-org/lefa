@@ -14,6 +14,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
+import { useDeleteWorkAsk } from '@/components/studio/delete-work';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { BuildLogCard } from '@/components/studio/BuildLogCard';
 import { FEED_FILTER_ORDER, WorkFeed } from '@/components/studio/WorkFeed';
@@ -103,7 +104,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 export default function EditProject() {
   const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
-  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode;
+  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode; const deleteAsk = useDeleteWorkAsk();
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
   const [touring, setTouring] = useState(false);
   useEffect(() => { if (tour && !tutorialActive()) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps // Studio 튜토리얼 중에는 이 둘러보기가 위에 겹치지 않는다
@@ -726,7 +727,7 @@ export default function EditProject() {
               <div><div className="lf-se__rowtitle">{t('Delete this work')}</div><p className="lf-caption">{t('Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.')}</p></div>
               <span className="lf-row lf-se__dangeractions" style={{ gap: 8 }}>
                 {p.status !== 'archived' && <ActionButton icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>{t('Archive work')}</ActionButton>}
-                <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={{ title: t('Delete this work?'), description: t('“{title}” will be deleted. This can’t be undone.', { title: p.title }), confirmLabel: t('Delete') }} action={deleteProject.bind(null, p.id)}>{t('Delete')}</ActionButton>
+                <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={() => deleteAsk(p)} action={deleteProject.bind(null, p.id)}>{t('Delete')}</ActionButton>
               </span>
             </section>
           </div>

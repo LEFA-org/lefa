@@ -164,7 +164,7 @@ export default {
     await ed.route('**/api/rpc/media-project-save/**', (r) => r.abort('internetdisconnected'));
     await mine.setOffline(true);
     await ed.getByRole('button', { name: 'Add scene' }).first().click();
-    await ed.getByTestId('save-banner').waitFor({ timeout: 30000 });
+    await ed.getByTestId('save-retry').waitFor({ timeout: 30000 });
     expect(['offline', 'failed'].includes(await ed.getByTestId('save-state').getAttribute('data-state')), 'an offline edit does not say it is not saved');
     expect(await ed.evaluate((k) => Object.keys(localStorage).some((x) => x.startsWith(k)), `lefa-media-draft:${id}:`), 'the offline edit is not kept on this device'); // 임시 저장본 열쇠는 탭마다
     await ed.close({ runBeforeUnload: false });

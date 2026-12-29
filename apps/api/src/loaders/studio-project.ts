@@ -12,7 +12,7 @@ import { ownerLinks } from '@api/lib/external-links';
 import { projectRefusedSync } from '@api/lib/refused-syncs';
 import { showWorkTour } from '@api/lib/hints';
 import { RETURN_CONFIG } from '@api/lib/media-entry-config';
-import { projectForJob, workDeleteLinks, workJobsByPhoto, workMediaProjects } from '@api/lib/media-projects';
+import { projectForJob, workJobsByPhoto, workMediaProjects } from '@api/lib/media-projects';
 import { mediaV2On } from '@api/lib/media-v2';
 import { BUILDLOG_CARD } from '@api/lib/studio-buildlog-config';
 import type { LoadArgs } from '@api/wire';
@@ -35,7 +35,5 @@ export async function load({ params, sp }: LoadArgs) {
   const [mediaJobs, mediaJobByPhoto] = await Promise.all([workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false }), workJobsByPhoto(v.id, p.id)]);
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
-  // 삭제 확인 창에 보일 것: 연결된 Media Lab 작업 · 공개 결과 (v2가 꺼져 있으면 null)
-  const deleteLinks = mediaV2On() ? await workDeleteLinks(v.id, p.id) : null;
-  return { deleteLinks, p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  return { p, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }

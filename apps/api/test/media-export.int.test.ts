@@ -192,12 +192,12 @@ describe.skipIf(!url)('media lab v2 export', () => {
   it('a work tells what is linked to it before it is deleted, to its owner only', async () => {
     const [m] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'render', storageKey: `media/${who.a.id}/mx-out-${stamp}.png`, mime: 'image/png', bytes: 1, outputId: crypto.randomUUID() }).returning();
     await db.insert(t.projectMediaPublished).values({ projectId: workId, mediaId: m!.id, position: 0 });
-    const mine = (await load('studio-project', `/studio/projects/${workId}`, { id: workId }, who.a)).data.deleteLinks;
+    const mine = (await rpc('studio', 'workDeleteInfo', [workId], who.a)).data;
     expect(mine.publicResults).toBe(1);
     expect(mine.projects.map((p: { id: string }) => p.id)).toContain(mp.work);
     expect(mine.projects.map((p: { id: string }) => p.id)).not.toContain(mp.photos);
-    const { workDeleteLinks } = await import('../src/lib/media-projects');
-    expect(await workDeleteLinks(who.b.id, workId)).toEqual({ projects: [], publicResults: 0 });
+    expect(mine.projects[0]).toMatchObject({ kind: 'video', status: 'draft' });
+    expect((await rpc('studio', 'workDeleteInfo', [workId], who.b)).data).toEqual({ projects: [], publicResults: 0 });
   });
 
   it('screens: owner sees export, job and exports; others get 404; the old job page sends v2 jobs to the project', async () => {

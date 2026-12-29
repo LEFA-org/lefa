@@ -30,6 +30,8 @@ import { contentError } from '@api/lib/content-filter';
 import { isUuid, recordEvent } from '@api/lib/analytics-events';
 import type { ProjectVisibility } from '@api/lib/view';
 import { MEDIA_LAB_ORIGIN } from '@api/lib/visibility';
+import { workDeleteLinks, type WorkDeleteLinks } from '@api/lib/media-projects';
+import { mediaV2On } from '@api/lib/media-v2';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string; code?: 'COVER_CHANGED' } | undefined;
 const str = (f: FormData, k: string, n = 10_000) => String(f.get(k) ?? '').trim().slice(0, n);
@@ -176,6 +178,12 @@ export async function discardProjectChanges(id: string): Promise<ActionState> {
   await discardMediaChanges(id);
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Changes discarded' };
+}
+
+/** 삭제 확인 창에 보일 것: 이 작품을 쓰는 Media Lab 작업 · 공개 결과 (내 것만, Media Lab v2가 꺼져 있으면 빈 값) */
+export async function workDeleteInfo(id: string): Promise<WorkDeleteLinks> {
+  const v = await me();
+  return mediaV2On() ? workDeleteLinks(v.id, id) : { projects: [], publicResults: 0 };
 }
 
 export async function deleteProject(id: string): Promise<void> {

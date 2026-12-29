@@ -1,0 +1,28 @@
+/* Media Lab 저장 상태 · 나가기 확인 · 삭제 전 안내 (v3.1, 시안 11 · M08) */
+.lf-links { gap: 12px; min-width: 0; }
+.lf-links__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lf-links__item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); }
+.lf-links__item > svg { flex: none; }
+.lf-links__text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+
+.lf-mle-savebox { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.lf-mle-savebox .lf-mle-save { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 저장에 문제가 있을 때는 상태 한 줄이 다 보여야 한다 — 오른쪽 칸이 제 폭을 갖고(모드 전환은 가운데에서 밀린다), 작업 상태 표시는 잠깐 뺀다 */
+.lf-ed5-top:not([data-phone]):has(.lf-mle-save[data-tone]) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.lf-ed5-top:not([data-phone]):has(.lf-mle-save[data-tone]) .lf-mw1d-state { display: none; }
+@media (max-width: 1279px) {
+  .lf-ed5-top:not([data-phone]):has(.lf-mle-save[data-tone]) .lf-mle-crumbs { display: none; }
+  .lf-ed5-top:not([data-phone]) .lf-mle-savebox .lf-mle-save[data-tone] { max-width: 190px; white-space: normal; font-size: 12px; line-height: 16px; }
+}
+
+.ult-dialog.lf-leave { max-width: 520px; }
+.lf-leave .ult-dialog__footer { flex-wrap: wrap; }
+.lf-leave__drop { margin-right: auto; }
+@media (max-width: 767px) {
+  .ult-dialog-overlay:has(> .lf-leave) { align-items: flex-end; padding: 0; }
+  .ult-dialog.lf-leave { max-width: none; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
+  .lf-leave .ult-dialog__footer { flex-direction: column-reverse; flex-wrap: nowrap; gap: 12px; }
+  .lf-leave .ult-dialog__footer > button { width: 100%; min-height: 48px; }
+  .lf-leave__drop { margin-right: 0; }
+  .lf-leave .ult-dialog__close { min-width: 44px; min-height: 44px; }
+}

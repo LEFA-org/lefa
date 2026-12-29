@@ -3,6 +3,7 @@
 // 왼쪽 · 오른쪽 · 가운데 아래는 자리(slots.tsx) — 다음 단계가 내용만 바꾼다. 휴대폰(SHELL_CONFIG.phoneMaxWidth 아래): 미리보기 위, Template은 아래 탭 줄
 import { CircleHelp, Activity, Ellipsis, ChevronLeft, ChevronRight, Copy, Grid3x3, Link2, LayoutTemplate, Monitor, MessageSquareText, Palette, Music, Pause, Play, RectangleHorizontal, RotateCcw, Scan, SkipBack, SkipForward, SlidersHorizontal, Trash2, TriangleAlert, Plus, Redo2, Type, Undo2, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useBlocker } from 'react-router';
 import { Button, Dialog, IconButton, SegmentedControl, Tab, TabList, TabPanel, Tabs, useToast } from 'ultima-ds';
 import { ExportPanelHost } from '@/components/media/export/ExportPanel';
 import { EditorPanel } from '@/components/media/editor/EditorPanel';
@@ -43,7 +44,7 @@ import { isPhotoProject, photoGroupIcon, photoTabName } from './photo-parts';
 import { SlideNav } from './photo-p3-parts';
 import { MediaTour } from './MediaTour';
 import { ASPECTS, TemplatePhone, type TemplateSheet } from './template-parts';
-import { ModeSwitch, SaveBadge, TopBar } from './TopBar';
+import { ModeSwitch, SaveAction, SaveBadge, saveLine, saveTime, TopBar } from './TopBar';
 import { ShellContext, useShell, type Shell, type ShellData } from './useShell';
 import { undoRemovedText } from './undo-removed';
 import { SelectionToolbar } from '../editor/SelectionToolbar';
@@ -56,6 +57,7 @@ import '@/styles/media-w1b.css';
 import '@/styles/media-w2c.css';
 import '@/styles/media-d5-shell.css';
 import '@/styles/media-image.css';
+import '@/styles/media-save.css';
 import { sceneName } from '@/lib/media/scene-name';
 
 export function EditorShell({ d }: { d: ShellData }) {
@@ -153,11 +155,42 @@ export function EditorShell({ d }: { d: ShellData }) {
             </div>
           )}
           <Dialogs sh={sh} />
+          <LeaveGuard sh={sh} />
           <AsmChunks />
           <MediaTour sh={sh} open={touring !== null} auto={touring === 'auto'} onClose={() => setTouring(null)} />
         </div>
       </SceneViewContext.Provider>
     </ShellContext.Provider>
+  );
+}
+
+/**
+ * 저장 안 한 것이 있을 때 다른 화면으로 가면: 먼저 저장해 보고, 되면 그대로 간다. 안 되면 버리고 나가기 · 계속 편집 · 다시 저장하고 나가기를 묻는다 (IA v3.1 7절 · 시안 11 ②, M08).
+ * 창 닫기 · 새로 고침은 useEditor의 beforeunload가 묻는다
+ */
+function LeaveGuard({ sh }: { sh: Shell }) {
+  const { ed, t } = sh;
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => ed.dirtyNow() && currentLocation.pathname !== nextLocation.pathname);
+  const [ask, setAsk] = useState(false); const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') { setAsk(false); return; }
+    void ed.flush().then((ok) => (ok ? blocker.proceed() : setAsk(true)));
+  }, [blocker.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const retry = async () => {
+    setBusy(true);
+    try { if (await ed.retrySave()) blocker.proceed?.(); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={ask && blocker.state === 'blocked'} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} size="md" className="lf-leave" closeLabel={t('Close')}
+      title={t('You have changes that aren’t saved')}
+      description={ed.savedAt ? t('What you changed after {time} isn’t saved yet. If you leave now, it’s gone.', { time: saveTime(t, ed.savedAt) }) : t('Your latest changes aren’t saved yet. If you leave now, they’re gone.')}
+      footer={<>
+        <Button variant="danger" className="lf-leave__drop" onClick={() => { ed.discard(); blocker.proceed?.(); }}>{t('Discard and leave')}</Button>
+        <Button variant="secondary" onClick={() => blocker.reset?.()}>{t('Keep editing')}</Button>
+        <Button variant="primary" loading={busy} onClick={() => void retry()}>{t('Save again and leave')}</Button>
+      </>}>
+      {null}
+    </Dialog>
   );
 }
 
@@ -308,9 +341,10 @@ function useShownSnapshot(sh: Shell) {
   return memo.current.out;
 }
 
-/** MLST "Autosave failed" · 지난번에 저장하지 못한 편집 되살리기 */
+/** MLST "Autosave failed" · 지난번에 저장하지 못한 편집 되살리기. 저장 상태 · "다시 저장"은 위 막대에 있고, 띠는 휴대폰(자리가 좁다)과 다시 해도 안 되는 까닭이 있을 때 */
 function Banners({ sh }: { sh: Shell }) {
-  const { ed, t } = sh;
+  const { ed, t, phone } = sh;
+  const failed = ed.state === 'failed' || ed.state === 'offline';
   return <>
     {ed.restore && (
       <div className="lf-mle-banner" role="alert">
@@ -319,10 +353,10 @@ function Banners({ sh }: { sh: Shell }) {
         <Button size="sm" variant="ghost" onClick={ed.dropDraft}>{t('Discard')}</Button>
       </div>
     )}
-    {(ed.state === 'failed' || ed.state === 'offline') && (
-      <div className="lf-mle-banner" role="alert" data-testid="save-banner">
-        <TriangleAlert size={16} aria-hidden /><span>{ed.error ? t(ed.error) : t('Couldn’t save. We’ll keep trying. Your changes are kept in this tab.')}</span>
-        <Button size="sm" variant="ghost" onClick={ed.retryNow}>{t('Try now')}</Button>
+    {((failed && (phone || ed.error)) || (phone && ed.state === 'conflict')) && (
+      <div className="lf-mle-banner lf-mle-banner--save" role="alert" data-testid="save-banner">
+        <TriangleAlert size={16} aria-hidden /><span>{ed.error ? t(ed.error) : saveLine(t, ed.state, ed.savedAt)}</span>
+        {phone ? <SaveAction sh={sh} /> : null}
       </div>
     )}
   </>;
@@ -332,8 +366,11 @@ function Banners({ sh }: { sh: Shell }) {
 function Dialogs({ sh }: { sh: Shell }) {
   const { t, ed, p, s, title } = sh;
   const { toast } = useToast();
+  // 닫으면 고치던 것을 계속 볼 수 있다 — 저장은 멈춘 채로, 위 막대의 "사본으로 저장"이 남는다
+  const [closed, setClosed] = useState(false);
+  useEffect(() => { if (!ed.conflict) setClosed(false); }, [ed.conflict]);
   return <>
-    <Dialog open={!!ed.conflict} onOpenChange={() => undefined} dismissible={false} title={t('This project changed somewhere else')}
+    <Dialog open={!!ed.conflict && !closed} onOpenChange={(open) => { if (!open) setClosed(true); }} dismissible={false} title={t('This project changed somewhere else')}
       description={t('You and another tab both edited “{title}”. Nothing was overwritten.', { title })}
       footer={<>
         <Button variant="secondary" onClick={ed.useLatest}>{t('Use the latest')}</Button>
@@ -391,7 +428,7 @@ function PhoneBody({ sh, onTour }: { sh: Shell; onTour: () => void }) {
     const cam = sh.camEdit; const camBounds = sh.modelInfo?.bounds ?? null;
     return <>
       <main className={`lf-mq-phone lf-ed5-phone${cam ? ' lf-mcv-phone' : ''}`} style={cam ? { ['--cdock-preview-min' as string]: `${CAMERA_DOCK_CONFIG.phone.previewMinPx}px` } : undefined}>
-        {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} onRedo={sh.ed.redo} canRedo={sh.ed.canRedo} save={<SaveBadge state={sh.ed.state} t={t} />} /> : null}
+        {cam ? <CameraPhoneBar onClose={closeCamera} onUndo={sh.ed.undo} canUndo={sh.ed.canUndo} onRedo={sh.ed.redo} canRedo={sh.ed.canRedo} save={<SaveBadge state={sh.ed.state} savedAt={sh.ed.savedAt} t={t} short />} /> : null}
         <ShellPreview sh={sh} compact />
         {!cam && !sh.image && <CameraEnds sh={sh} compact />}
         {cam && camBounds ? (
