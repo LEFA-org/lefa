@@ -449,4 +449,4 @@ s2-founding → s2-media → s3-analytics → s3-parts 순으로 합쳤다. 마�
 
 - `pnpm e2e:isolated`: 전용 DB(`lefa_e2e`) · 저장소(`.storage-e2e`) · 포트(3201 · 3301)로 띄워 시드부터 돌린다. 개발 데이터에 흔들리지 않는다. 시드는 DB 이름이 `_e2e`일 때만 돈다.
 - E2E가 `e2e/scenarios/*.mjs` 12개로 나뉘었다. `--only <이름|태그>`로 고르면 그 시나리오가 기대는 앞 시나리오까지 같이 돈다. 실패하면 `.e2e-artifacts/`에 스크린샷이 남는다.
-- CI(`.github/workflows/ci.yml`): 타입 검사 · 단위 · 통합 테스트. LDraw 카탈로그를 만들어 카탈로그가 필요한 통합 테스트도 돈다. Ultima(공개 저장소)를 같은 상대 경로에 받아 빌드한다. E2E는 litor-pack 빌드가 필요해 아직 CI에 없다.
+- CI(`.github/workflows/ci.yml`): 타입 검사 · 단위 · 통합 테스트(API 테스트는 4갈래로 나눠 동시에 돈다). LDraw 카탈로그를 만들어 카탈로그가 필요한 통합 테스트도 돈다. Ultima(공개 저장소)를 같은 상대 경로에 받아 빌드한다. E2E는 litor-pack 빌드가 필요해 아직 CI에 없다.
