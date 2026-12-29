@@ -249,3 +249,5 @@ ORDER.push('311-story-blocks'); NEEDS['311-story-blocks'] = [];
 ORDER.push('312-story-edit'); NEEDS['312-story-edit'] = [];
 // 스토리 시작 흐름 (질문 3개 · 두 입구, CREATOR_SPACE_ENABLED): 시드 계정 sana의 사진으로 임시 작품을 만든다
 ORDER.push('316-story-start'); NEEDS['316-story-start'] = [];
+// 전시관 '소개와 철학' 구역: 인용문 · 소개 · 관심 주제 · 링크, 빈 칸 숨김 (CREATOR_SPACE_ENABLED, 시드 계정 jun)
+ORDER.push('315-gallery-intro'); NEEDS['315-gallery-intro'] = [];

@@ -14,6 +14,7 @@
 .lf-gal .ult-button { min-height: 44px; }
 .lf-gal-tabs { margin: 24px 0 0; overflow-x: auto; }
 .lf-gal-tabs .ult-tab { min-height: 44px; white-space: nowrap; }
+.lf-gal-tabs + .lf-gal-sec { border-top: 0; } /* 탭 줄의 선과 겹치지 않게 */
 
 .lf-gal-img { display: block; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-2); }
 .lf-gal-img img { width: 100%; height: 100%; object-fit: cover; }
@@ -31,10 +32,26 @@
 
 .lf-gal-sec { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; padding: 40px 0 48px; border-top: 1px solid var(--color-border-subtle); scroll-margin-top: 72px; }
 .lf-gal-sec__body { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.lf-gal-bio { max-width: 640px; font-size: 14px; line-height: 22px; white-space: pre-line; }
-.lf-gal-quote { font-size: 22px; line-height: 32px; font-weight: 600; white-space: pre-line; }
+.lf-gal-intro { display: flex; flex-direction: column; min-width: 0; }
+.lf-gal figure { margin: 0; }
+.lf-gal-philosophy { display: flex; flex-direction: column; gap: 8px; }
+.lf-gal-philosophy figcaption { display: flex; align-items: center; gap: 10px; }
+.lf-gal-philosophy figcaption::before { content: ""; width: 24px; height: 3px; border-radius: 2px; background: var(--color-brand-accent, #d9825b); }
+.lf-gal-quote { max-width: 760px; font-size: 34px; line-height: 48px; font-weight: 700; white-space: pre-line; overflow-wrap: anywhere; text-wrap: balance; }
+.lf-gal-quote[data-long] { font-size: 22px; line-height: 34px; font-weight: 600; }
 .lf-gal-quote::before { content: "“"; } .lf-gal-quote::after { content: "”"; }
-.lf-gal-chips, .lf-gal-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-gal-intro__more { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 56px; }
+.lf-gal-philosophy + .lf-gal-intro__more { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--color-border-subtle); }
+.lf-gal-intro__about { display: flex; flex: 1 1 320px; flex-direction: column; gap: 32px; min-width: 0; }
+.lf-gal-bio { max-width: 640px; font-size: 16px; line-height: 28px; white-space: pre-line; overflow-wrap: anywhere; }
+.lf-gal-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-gal-chips .ult-tag { height: auto; min-height: 34px; padding: 0 12px; border: 1px solid var(--color-border-subtle); border-radius: 8px; background: var(--color-bg-surface-1); color: var(--color-text-primary); font-size: 13px; }
+.lf-gal ul.lf-gal-links { flex: 0 1 360px; min-width: 0; padding: 4px 16px; border: 1px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-bg-surface-1); }
+.lf-gal-links li + li { border-top: 1px solid var(--color-border-subtle); }
+.lf-gal-links a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 10px 6px; color: inherit; text-decoration: none; }
+.lf-gal-links a:hover b { text-decoration: underline; }
+.lf-gal-links svg { flex: none; color: var(--color-text-secondary); }
+.lf-gal-links__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 
 .lf-gal-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
 .lf-gal-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: inherit; text-decoration: none; }
@@ -77,8 +94,12 @@
   .lf-gal-hero__row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .lf-gal-start { width: 100%; }
   .lf-gal-sec { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 32px 0; }
-  .lf-gal-quote { font-size: 20px; line-height: 28px; }
-  .lf-gal-links { flex-direction: column; }
+  .lf-gal-quote { font-size: 24px; line-height: 36px; }
+  .lf-gal-quote[data-long] { font-size: 18px; line-height: 28px; }
+  .lf-gal-philosophy + .lf-gal-intro__more { margin-top: 24px; padding-top: 24px; }
+  .lf-gal-intro__more { gap: 24px; }
+  .lf-gal-intro__about { flex-basis: 100%; gap: 28px; }
+  .lf-gal ul.lf-gal-links { flex-basis: 100%; }
   .lf-gal-pair { grid-template-columns: minmax(0, 1fr); }
   .lf-gal-thumbs { display: none; }
   .lf-gal-exh__row { flex-wrap: wrap; gap: 4px 12px; }
