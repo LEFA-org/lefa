@@ -3,6 +3,10 @@ import { media, profiles } from '@lefa/db';
 import { requireViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { profileLinksFrom } from '@api/lib/link-policy';
+import { creatorSpaceOn } from '@api/lib/creator-space';
+import { normalizeContent } from '@api/lib/portfolio-content';
+import { firstDraft, galleryBase, portfolioRow } from '@api/lib/portfolio-gallery';
+import { profileByHandle } from '@api/lib/queries/creators';
 import { latestCover } from '@api/lib/queries/projects';
 import { mediaUrl } from '@api/lib/storage';
 import { projectListed, projectPublished, studioWork } from '@api/lib/visibility';
@@ -36,5 +40,22 @@ export async function load() {
       worksSort: p!.worksSort, worksOrder: p!.worksOrder,
     },
     works,
+    space: creatorSpaceOn() ? await space(v.id, p!) : null,
+  };
+}
+
+/** 전시관 편집 (CREATOR_SPACE_ENABLED): 초안 · 게시본 · 미리보기 재료(방문자가 보는 것) · 내 시리즈 · 전시 */
+async function space(userId: string, p: typeof profiles.$inferSelect) {
+  const [row, base, head, series, exhibitions] = await Promise.all([
+    portfolioRow(userId),
+    galleryBase(userId, p.worksSort === 'custom' ? p.worksOrder : undefined),
+    profileByHandle(userId, `~${userId}`),
+    db.execute(sql`select id, title, visibility from series where owner_id = ${userId} order by created_at`) as unknown as Promise<{ id: string; title: string; visibility: string }[]>,
+    db.execute(sql`select id, title, visibility from exhibitions where owner_id = ${userId} order by starts_on desc nulls last, created_at desc`) as unknown as Promise<{ id: string; title: string; visibility: string }[]>,
+  ]);
+  return {
+    draft: row ? normalizeContent(row.draft) : firstDraft(p.featuredProjectIds),
+    published: row?.published ? normalizeContent(row.published) : null,
+    base, head: head!, series, exhibitions,
   };
 }

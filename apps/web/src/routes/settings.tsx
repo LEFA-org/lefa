@@ -41,7 +41,7 @@ type Reports = Extract<Data, { section: 'blocked' }>['reports'];
 
 export default function SettingsPage() {
   const d = useLoaderData<typeof clientLoader>();
-  const { theme, litor } = useRoot(); const t = useT();
+  const { theme, litor, creatorSpace } = useRoot(); const t = useT();
   const section = d.section;
   const label = SECTIONS.find(([k]) => k === section)?.[1] ?? 'Settings';
   // 휴대폰에서는 메뉴가 가로로 흐른다 — 고른 칸이 보이게
@@ -59,7 +59,7 @@ export default function SettingsPage() {
         <h2 className="lf-title lf-settings__title">{t(label)}</h2>
         {d.section === 'profile' && (d.creator
           ? <section className="lf-panel"><FormSection title={t('Public profile')} description={t('How you appear on Lefa.')}><ProfileSummary p={d.profile} /></FormSection></section>
-          : <section className="lf-panel"><FormSection title={t('Basic profile')} description={<>{t('Your name, handle and photo. Add a bio, banner and links any time in Portfolio.')} <Link href={STUDIO_PORTFOLIO_PATH} className="lf-link">{t('Arrange your portfolio in Studio')}</Link></>}><BasicProfileForm p={d.profile} /></FormSection></section>)}
+          : <section className="lf-panel"><FormSection title={t('Basic profile')} description={<>{t(creatorSpace ? 'Your name, handle and photo. Add a bio, banner and links any time in Gallery.' : 'Your name, handle and photo. Add a bio, banner and links any time in Portfolio.')} <Link href={STUDIO_PORTFOLIO_PATH} className="lf-link">{t(creatorSpace ? 'Arrange your gallery in Studio' : 'Arrange your portfolio in Studio')}</Link></>}><BasicProfileForm p={d.profile} /></FormSection></section>)}
         {d.section === 'profile' && <section className="lf-panel"><FormSection title={t('Interests')} description={t('Your feed and the gallery show these first. Only you see them.')}><InterestSettings categories={d.categories} initial={d.interests} /></FormSection></section>}
         {d.section === 'account' && (
           <section className="lf-panel lf-stack" style={{ gap: 32 }}>
@@ -108,7 +108,7 @@ export default function SettingsPage() {
 
 /** 창작자의 Settings › Profile: 공개 프로필은 Studio › Portfolio에서 고치고, 여기서는 지금 모습만 보여 준다 (같은 칸을 두 곳에서 고치지 않게) */
 function ProfileSummary({ p }: { p: Extract<Data, { section: 'profile' }>['profile'] }) {
-  const t = useT(); const host = useSiteHost(); const { viewer } = useRoot();
+  const t = useT(); const host = useSiteHost(); const { viewer, creatorSpace } = useRoot();
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       <div className="lf-row" style={{ gap: 12, alignItems: 'center' }}>
@@ -118,8 +118,8 @@ function ProfileSummary({ p }: { p: Extract<Data, { section: 'profile' }>['profi
           <span className="lf-caption">{p.handle ? `@${p.handle} · ${host}/@${p.handle}` : t('Pick a handle to get a profile address and appear in Creators.')}</span>
         </span>
       </div>
-      <p className="lf-caption">{t('Name, handle, bio, photo, banner, links and featured works are edited in Studio › Portfolio, next to a live preview of your public page.')}</p>
-      <div><Link href={STUDIO_PORTFOLIO_PATH} className="ult-button" data-variant="primary" data-size="md"><span className="ult-button__label">{t('Edit in Portfolio')}</span></Link></div>
+      <p className="lf-caption">{t(creatorSpace ? 'Name, handle, bio, photo, banner, links and featured works are edited in Studio › Gallery, next to a live preview of your public page.' : 'Name, handle, bio, photo, banner, links and featured works are edited in Studio › Portfolio, next to a live preview of your public page.')}</p>
+      <div><Link href={STUDIO_PORTFOLIO_PATH} className="ult-button" data-variant="primary" data-size="md"><span className="ult-button__label">{t(creatorSpace ? 'Edit in Gallery' : 'Edit in Portfolio')}</span></Link></div>
     </div>
   );
 }

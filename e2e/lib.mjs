@@ -246,3 +246,11 @@ export async function sourceContinue(page, kind = 'video', opts) {
   }
   if (await how.count()) { await how.click(); await setup.first().waitFor({ state: 'attached', ...opts }); }
 }
+
+/** Studio › Portfolio의 프로필 칸들: 창작자 공간(CREATOR_SPACE_ENABLED)이 켜지면 전시관 편집의 '작가 소개' 안에 있다 — 닫혀 있으면 연다 (꺼져 있으면 아무것도 하지 않는다) */
+export async function openAuthor(p) {
+  if (process.env.E2E_CREATOR_SPACE === '0') return;
+  const toggle = p.getByRole('button', { name: /^About the artist/ });
+  await toggle.waitFor();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}

@@ -26,7 +26,7 @@ export const meta = () => studioTitle();
 // 스튜디오는 헤더 없이 사이드바 하나로
 export default function StudioLayout() {
   const { viewer, todo, unread, reports, autoTour } = useLoaderData<typeof clientLoader>();
-  const router = useRouter(); const t = useT(); const { mediaLab } = useRoot();
+  const router = useRouter(); const t = useT(); const { mediaLab, creatorSpace } = useRoot();
   // 휴대폰 (SM02): 사이드바는 ☰로 여는 서랍. 다른 화면으로 가면 닫는다
   const [menu, setMenu] = useState(false); const loc = useLocation();
   // 튜토리얼의 서랍은 단계(onStep)가 여닫는다: 첫 단계의 만들기 단추만 서랍 안에 있고, 화면이 바뀌면 닫힌다
@@ -69,7 +69,7 @@ export default function StudioLayout() {
                 ? <NavLink href="/studio/media" match="/studio/media" plain><Clapperboard size={18} />{t.ctx('Media Lab', 'studio menu')}</NavLink>
                 : <span className="lf-studio__soon" aria-disabled="true"><Clapperboard size={18} aria-hidden />{t.ctx('Media Lab', 'studio menu')}<span className="lf-count">{t('Coming soon')}</span></span>}
               {/* 포트폴리오 화면이 생기기 전까지는 설정의 프로필 편집 */}
-              <NavLink href={PORTFOLIO_HREF} match={PORTFOLIO_HREF} plain><UserRound size={18} />{t('Portfolio')}</NavLink>
+              <NavLink href={PORTFOLIO_HREF} match={PORTFOLIO_HREF} plain><UserRound size={18} />{creatorSpace ? t('Artist gallery') : t('Portfolio')}</NavLink>
               <NavLink href="/studio/stats" match="/studio/stats" plain><BarChart3 size={18} />{t('Analytics')}</NavLink>
               <div className="lf-studio__group" role="group" aria-labelledby="lf-studio-community">
                 <span id="lf-studio-community" className="lf-studio__navhead">{t('Community')}</span>

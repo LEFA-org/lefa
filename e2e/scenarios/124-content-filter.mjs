@@ -2,6 +2,7 @@
 // 심한 낱말을 파일에 적지 않으려고 조각으로 나눠 쓴다 (목록에 있는 가벼운 욕설)
 const BAD = ['sh', 'it'].join('');
 const SORRY = 'Please don’t use inappropriate words here.';
+import { openAuthor } from '../lib.mjs';
 export default {
   name: 'inappropriate words are refused on comments, posts and the display name, and clean text saves',
   tags: ['content-filter', 'social', 'studio'],
@@ -37,12 +38,14 @@ export default {
 
     // 3) 닉네임 (Studio › Portfolio). 작품이 있는 계정은 이름을 Portfolio에서 고친다
     await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+    await openAuthor(p);
     const name = p.getByLabel(/^Name\b/);
     const original = await name.inputValue();
     await name.fill(`Mr ${BAD}`);
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByRole('alert').filter({ hasText: SORRY }).first().waitFor({ timeout: 8000 });
     await p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+    await openAuthor(p);
     expect(await p.getByLabel(/^Name\b/).inputValue() === original, 'the display name changed even though it was refused');
     await p.getByLabel(/^Name\b/).fill('Mia Brickwell');
     await p.getByRole('button', { name: 'Save changes' }).click();

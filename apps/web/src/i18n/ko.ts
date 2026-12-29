@@ -255,3 +255,4 @@ import { mediaV31EntryKo } from './ko/media-v31-entry'; Object.assign(ko, mediaV
 import { mediaWebTour } from './ko/media-web-tour';
 Object.assign(ko, mediaWebTour);
 import { mediaPoints } from './ko/media-points'; Object.assign(ko, mediaPoints); // Media Lab 관람 포인트
+import { creatorPortfolio } from './ko/creator-portfolio'; Object.assign(ko, creatorPortfolio); // 작가 전시관

@@ -1,3 +1,4 @@
+import { openAuthor } from '../lib.mjs';
 import { execFileSync } from 'node:child_process';
 
 // E2E-01 · pick a handle in settings — 작품이 없는 새 계정은 Settings › Profile의 기본 프로필(이름 · 핸들 · 사진)에서 핸들을 정한다 (소개 · 나라 · 링크는 Studio › Portfolio).
@@ -13,12 +14,13 @@ export default {
       from users u, (values ('media_video_monthly'), ('media_image_monthly')) v(k) where u.email = '${email.replace(/'/g, "''")}'`]);
     await p.goto(`${base}/settings/profile`);
     expect(!(await p.getByLabel('Bio').count()) && !(await p.locator('select[name=country]').count()), 'Settings still has the bio or country fields');
-    await p.getByRole('link', { name: 'Arrange your portfolio in Studio' }).waitFor();
+    await p.getByRole('link', { name: /^Arrange your (portfolio|gallery) in Studio$/ }).waitFor();
     const handle = `e2e_${Date.now() % 100000}`;
     await p.fill('input[name=handle]', handle);
     await p.getByRole('button', { name: 'Save' }).click();
     await p.getByText('Profile saved').waitFor({ timeout: 5000 });
     await p.goto(`${base}/studio/portfolio`);
+    await openAuthor(p);
     await p.getByLabel('Country or region').selectOption('KR');
     await p.getByRole('button', { name: 'Save changes' }).click();
     await p.getByText('Portfolio saved').waitFor({ timeout: 8000 });

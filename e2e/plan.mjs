@@ -218,3 +218,5 @@ ORDER.push('283-media-save-safety'); Object.assign(NEEDS, { '283-media-save-safe
 ORDER.push('284-media-v31-flow'); NEEDS['284-media-v31-flow'] = [];
 // 저장 없이 게시 · 게시 중 작품의 새 버전 · 내려받기 끔 · Explore 거르기 유지
 ORDER.push('290-private-leaks'); Object.assign(NEEDS, { '290-private-leaks': ['03-signup', '04-handle'] });
+// 창작자 공간 › 작가 전시관 (A01 · A02, CREATOR_SPACE_ENABLED): 시드 계정 jun
+ORDER.push('291-creator-gallery'); NEEDS['291-creator-gallery'] = [];
