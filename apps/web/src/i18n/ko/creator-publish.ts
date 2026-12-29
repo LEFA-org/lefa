@@ -31,7 +31,7 @@ export const creatorPublish: Catalog = {
   'Only you see': '나만 봐요',
   'Videos: {n}': '영상 {n}개',
   'Location info is removed before upload': '위치 정보는 지우고 올려요',
-  '{n} story blocks': '전시 구성 블록 {n}개',
+  '{n} story blocks': '스토리 블록 {n}개',
   '{n} scene descriptions included': '장면 설명 {n}곳 포함',
   '{n} journal excerpts': '제작 일지 발췌 {n}건',
   'Only the photos and sentences you picked': '고른 사진과 문장만',

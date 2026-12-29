@@ -61,7 +61,9 @@ export default {
       await axe(owner, 'first publish dark', '.lf-pub'); await shot(owner, 'first');
       await owner.getByText('I have the right to share these photos and this model').click();
       await publish.click();
-      await owner.getByText('Visitors now see this version.').or(owner.getByRole('link', { name: 'View the work page' })).first().waitFor();
+      // 스토리가 없는 첫 게시: 스토리 쓰기 안내 (316). 게시 확인을 다시 열면 바뀐 것이 없다
+      await owner.getByRole('heading', { level: 2, name: 'Now tell its story' }).waitFor();
+      await owner.goto(url);
       await owner.getByRole('heading', { level: 2, name: 'What changed: 0' }).waitFor();
       expect((await visit(anon)) === 'Brass elephant', 'the published work is not visible');
 

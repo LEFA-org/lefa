@@ -105,7 +105,8 @@ export async function publishProject(p) {
     const rights = p.getByRole('checkbox', { name: 'I have the right to share these photos and this model' });
     if (!(await rights.isChecked()) && !(await rights.isDisabled())) await p.getByText('I have the right to share these photos and this model').click();
     await p.locator('.lf-pub__bar').getByRole('button', { name: 'Publish', exact: true }).click();
-    await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 15000 });
+    // 처음 게시에 스토리가 없으면 게시 확인 자리에 '스토리 쓰기' 안내가 뜬다
+    await p.getByRole('button', { name: 'Unpublish…' }).or(p.getByRole('heading', { name: 'Now tell its story' })).first().waitFor({ timeout: 15000 });
     await backToEditor(p, id);
     await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 10000 });
     return;

@@ -245,3 +245,5 @@ ORDER.push('299-creator-search'); NEEDS['299-creator-search'] = [];
 ORDER.push('310-media-rest'); NEEDS['310-media-rest'] = [];
 // 전시 구성에서 대표 이미지 · 시리즈 연결 · 미리보기 크기, 표현 목적 설명 (시드 계정 sana)
 ORDER.push('312-story-edit'); NEEDS['312-story-edit'] = [];
+// 스토리 시작 흐름 (질문 3개 · 두 입구, CREATOR_SPACE_ENABLED): 시드 계정 sana의 사진으로 임시 작품을 만든다
+ORDER.push('316-story-start'); NEEDS['316-story-start'] = [];

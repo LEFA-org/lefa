@@ -46,6 +46,7 @@ import { TourBlock } from '@/components/tour/TourBlock';
 import { SceneView } from '@/components/story/SceneView';
 import { SeriesNav } from '@/components/creator/SeriesNav';
 import { StoryPage } from '@/components/story/StoryPage';
+import { StoryStartCard } from '@/components/story/start/StoryInvite';
 import { hasPurchaseInfo, PurchaseInfo } from '@/components/story/PurchaseInfo';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { rich } from '@/components/DocPage';
@@ -195,6 +196,7 @@ function ProjectView() {
             </div>
             {p.isOwner ? <LinkButton href={`/studio/projects/${p.id}`} variant="secondary" size="sm" icon={<Pencil size={14} />}>{t('Edit')}</LinkButton> : <FollowButton userId={p.owner.id} following={p.following} />}
           </div>
+          {d.storyStart && <StoryStartCard projectId={p.id} />}
           {meta && <p className="lf-proj-info__meta lf-caption">{meta}</p>}
           {!p.media.length && has3d && tab !== '3d' && <HeroActions href={href} pinCount={pinCount} />}
           {p.description && <p className="lf-proj-info__desc">{p.description.length > 180 ? `${p.description.slice(0, 177).trimEnd()}…` : p.description}</p>}
