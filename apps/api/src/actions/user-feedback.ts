@@ -7,10 +7,11 @@ const gone: f.FeedbackActionResult = { error: 'That feedback is gone.', code: 'g
 const login = { error: 'Log in first.' };
 
 /** 보내기. 화면을 새로 읽게 하지 않는다 — 작업 중인 화면이 그대로여야 한다 */
+// 로그인하지 않아도 보낼 수 있다 (한도는 lib에서). 로그인한 화면에서 보낸 것(member)인데 로그인이 풀렸으면 이름 없이 받지 않는다 — 내 피드백에서 못 찾게 된다
 export async function sendUserFeedback(form: FormData): Promise<f.CreateResult> {
-  const v = await getViewer(); if (!v) return login;
-  if (!(form instanceof FormData)) return { error: 'Add a title.' };
-  return f.createFeedback(v.id, form);
+  if (!(form instanceof FormData)) return { error: 'Write something first.' };
+  const v = await getViewer(); if (!v && form.get('member') === 'true') return login;
+  return f.createFeedback(v?.id ?? null, form);
 }
 
 export async function replyToFeedback(id: string, form: FormData): Promise<f.FeedbackActionResult> {

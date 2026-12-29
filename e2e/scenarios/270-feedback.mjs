@@ -31,6 +31,9 @@ export default {
     expect(await desc.getAttribute('placeholder') === 'What were you doing when the problem happened?', 'the hint did not change with the type');
     const send = dialog.getByTestId('feedback-submit');
     expect(await send.isDisabled(), 'an empty form can be sent');
+    // 짧은 내용만 있으면 보낼 수 있다 (유형 · 제목은 선택)
+    await desc.fill('Dark');
+    expect(await send.isEnabled(), 'a short description alone cannot be sent');
     await dialog.getByLabel('Title').fill(title);
     await desc.fill('The video stops at 80 percent every time.');
     await dialog.getByRole('button', { name: 'Close' }).last().click();
@@ -52,6 +55,8 @@ export default {
     await p.unroute('**/api/rpc/user-feedback/**');
     await dialog.getByRole('button', { name: 'Try again' }).click();
     await p.getByRole('dialog', { name: 'Thanks for your feedback' }).waitFor({ timeout: 15000 });
+    const receipt = /FB-[0-9A-F]{8}/.exec(await p.getByTestId('feedback-receipt').innerText())?.[0];
+    expect(receipt, 'no receipt number on the success screen');
     await shot(p, 'sent');
     expect(new URL(p.url()).pathname === '/studio', 'sending left the screen');
     await p.getByRole('button', { name: 'Back to what I was doing' }).click();
@@ -60,6 +65,7 @@ export default {
     await p.goto(`${base}/feedback`, { waitUntil: 'networkidle' });
     expect(await p.getByRole('link', { name: new RegExp(title) }).count() === 1, 'not exactly one item in My Feedback');
     await axe(p, 'dark /feedback');
+    expect((await p.getByRole('link', { name: new RegExp(title) }).innerText()).includes(receipt), 'My Feedback does not show the receipt number');
     await p.getByRole('link', { name: new RegExp(title) }).click();
     await p.getByRole('heading', { name: title }).waitFor({ timeout: 10000 });
     const detail = new URL(p.url()).pathname;
@@ -70,7 +76,7 @@ export default {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = ready(await ctx.newPage());
     await q.goto(`${base}/login`); await q.fill('input[name=email]', 'ops@lefa.local'); await q.fill('input[name=password]', 'lefa-demo-1');
     await Promise.all([q.waitForURL((u) => !u.pathname.startsWith('/login')), q.click('button[type=submit]')]);
-    await q.goto(`${base}/ops/feedback?q=${encodeURIComponent(title)}`, { waitUntil: 'networkidle' });
+    await q.goto(`${base}/ops/feedback?q=${receipt}`, { waitUntil: 'networkidle' });
     await axe(q, 'dark /ops/feedback');
     await shot(q, 'ops-dashboard', true);
     await q.getByRole('link', { name: title }).click();
@@ -105,6 +111,18 @@ export default {
     await shot(p, 'detail', true);
     await p.goto(`${base}/ops/feedback`, { waitUntil: 'networkidle' });
     expect(await p.getByRole('heading', { name: 'Feedback Dashboard' }).count() === 0, 'a member can open the dashboard');
+
+    // 5-1. 내용만 적어 보내면 제목은 내용에서 만들고, 운영 화면에 작업 단계가 보인다
+    const short = `E2E only a short note ${Date.now()}`;
+    await p.goto(`${base}/library?tab=parts`, { waitUntil: 'networkidle' });
+    await p.locator('[data-testid=feedback-open]:visible').first().click();
+    await dialog.getByLabel('Description').fill(short);
+    await dialog.getByTestId('feedback-submit').click();
+    await p.getByTestId('feedback-receipt').waitFor({ timeout: 15000 });
+    await q.goto(`${base}/ops/feedback?q=${encodeURIComponent(short)}`, { waitUntil: 'networkidle' });
+    await q.getByRole('link', { name: short }).click();
+    await q.getByRole('heading', { name: 'Triage' }).waitFor({ timeout: 10000 });
+    expect((await q.locator('.lf-fbk-facts').innerText()).includes('tab=parts'), 'the work step is missing in Ops');
 
     // 6. 라이트 · 휴대폰 390px
     const storageState = await p.context().storageState();

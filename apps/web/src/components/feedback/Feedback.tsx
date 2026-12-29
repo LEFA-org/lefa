@@ -9,7 +9,7 @@ import Link from '@/components/Link';
 import { clearLog, diagnostics, noteError } from '@/lib/feedback-log';
 import { useT } from '@/lib/i18n';
 import { useRoot } from '@/lib/root';
-import { categoryForPath, cleanLink, FEEDBACK_CATEGORIES, FEEDBACK_LIMITS as L, FEEDBACK_TYPES, type FeedbackCategory, type FeedbackType } from '@api/lib/user-feedback-config';
+import { categoryForPath, cleanLink, FEEDBACK_CATEGORIES, FEEDBACK_LIMITS as L, FEEDBACK_TYPES, stageOf, type FeedbackCategory, type FeedbackType } from '@api/lib/user-feedback-config';
 import { FilePicker } from './Files';
 import '@/styles/feedback.css';
 
@@ -22,6 +22,12 @@ const Ctx = createContext<OpenFeedback>(() => {});
 export const useFeedback = () => useContext(Ctx);
 
 type Draft = { type: FeedbackType | null; category: FeedbackCategory | null; title: string; description: string; links: string[]; files: File[]; diag: boolean; project: boolean; clientKey: string };
+/** 화면의 단계 표시가 몇 번째인지 (글자는 읽지 않는다) */
+function stepOnScreen() {
+  const el = [...document.querySelectorAll('[aria-current="step"]')].find((x) => x.getClientRects().length);
+  const item = el?.closest('li'); const all = item?.parentElement ? [...item.parentElement.children].filter((x) => x.tagName === 'LI') : [];
+  return item && all.length ? { n: all.indexOf(item) + 1, of: all.length } : undefined;
+}
 const empty = (): Draft => ({ type: null, category: null, title: '', description: '', links: [''], files: [], diag: false, project: false, clientKey: '' });
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
@@ -29,7 +35,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(empty);
   const [error, setError] = useState<{ error: string; field?: string; offline?: boolean } | null>(null);
-  const [sentId, setSentId] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ id: string; receipt: string } | null>(null);
   const [pending, start] = useTransition();
   // 고친 내용은 새 것이다 — 키를 새로 준다. 그대로 다시 보내면 같은 키라 한 번만 들어간다
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p, clientKey: crypto.randomUUID() }));
@@ -37,30 +43,31 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const { viewer } = useRoot(); const owner = useRef(viewer?.id);
   useEffect(() => {
     if (!viewer?.id || viewer.id === owner.current) return;
-    if (owner.current) { setDraft(empty()); setSentId(null); setError(null); setOpen(false); clearLog(); }
+    if (owner.current) { setDraft(empty()); setSent(null); setError(null); setOpen(false); clearLog(); }
     owner.current = viewer.id;
   }, [viewer?.id]);
   const show = useCallback<OpenFeedback>((preset) => {
-    setSentId(null); setError(null);
+    setSent(null); setError(null);
     setDraft((d) => ({ ...d, type: preset?.type ?? d.type, clientKey: (!preset?.type || preset.type === d.type) && d.clientKey ? d.clientKey : crypto.randomUUID() }));
     setOpen(true);
   }, []);
 
   const category = draft.category ?? categoryForPath(pathname);
   const badLink = draft.links.some((l) => l.trim() && !cleanLink(l));
-  const ready = !!draft.type && !!draft.title.trim() && draft.description.trim().length >= L.descriptionMin && !badLink;
+  const ready = !!draft.description.trim() && !badLink;
 
   const send = () => start(async () => {
     const f = new FormData();
     f.set('type', draft.type ?? ''); f.set('category', category); f.set('title', draft.title); f.set('description', draft.description);
     for (const l of draft.links) if (l.trim()) f.append('link', l.trim());
     for (const file of draft.files) f.append('file', file);
-    f.set('clientKey', draft.clientKey); f.set('page', pathname); f.set('version', VERSION);
+    f.set('clientKey', draft.clientKey); f.set('page', pathname); f.set('version', VERSION); f.set('member', 'true');
+    const stage = stageOf(window.location.search, stepOnScreen()); if (stage) f.set('stage', stage);
     if (draft.diag) f.set('diagnostics', JSON.stringify(diagnostics()));
     if (draft.project && PROJECT_PAGE.test(pathname)) f.set('shareProject', 'true');
     try {
       const r = await sendUserFeedback(f);
-      if (r && 'ok' in r) { setSentId(r.id); setDraft(empty()); setError(null); return; }
+      if (r && 'ok' in r) { setSent({ id: r.id, receipt: r.receipt }); setDraft(empty()); setError(null); return; }
       setError(r ?? { error: 'Something went wrong.' });
     } catch (e) { noteError(`feedback send failed: ${(e as Error).message}`); setError({ error: '', offline: true }); }
   });
@@ -71,18 +78,19 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={show}>
       {children}
-      <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }} dismissible={false} className="lf-fbk-dialog" title={sentId ? t('Thanks for your feedback') : t('Send feedback')} closeLabel={t('Close')}
-        description={sentId ? undefined : t('Help us make LEFA better.')}
-        footer={sentId
-          ? <><Button variant="ghost" onClick={() => { setSentId(null); set({}); }}>{t('Send another')}</Button><Button variant="primary" onClick={close}>{t('Back to what I was doing')}</Button></>
+      <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }} dismissible={false} className="lf-fbk-dialog" title={sent ? t('Thanks for your feedback') : t('Send feedback')} closeLabel={t('Close')}
+        description={sent ? undefined : t('Help us make LEFA better.')}
+        footer={sent
+          ? <><Button variant="ghost" onClick={() => { setSent(null); set({}); }}>{t('Send another')}</Button><Button variant="primary" onClick={close}>{t('Back to what I was doing')}</Button></>
           : <><Button variant="ghost" onClick={close} disabled={pending}>{t('Close')}</Button><Button variant="primary" leadingIcon={pending ? undefined : <Send size={14} />} loading={pending} disabled={!ready} onClick={send} data-testid="feedback-submit">{pending ? t('Sending…') : t('Submit feedback')}</Button></>}>
         {/* 편집기의 단축키(Delete · Space …)가 이 창의 입력을 가로채지 않게. Esc는 창을 닫는 데 쓴다 */}
         <div className="lf-stack lf-fbk" onKeyDown={(e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); }}>
-          {sentId ? (
+          {sent ? (
             <div className="lf-fbk-done" role="status">
               <CheckCircle2 size={32} aria-hidden />
               <p>{t('We’ve received it. You’ll get a notification when its status changes or we reply.')}</p>
-              <Link href={`/feedback/${sentId}`} target="_blank" className="lf-link">{t('Open it in My Feedback')} <ExternalLink size={12} aria-hidden /></Link>
+              <p data-testid="feedback-receipt">{t('Receipt number: {n}', { n: sent.receipt })}</p>
+              <Link href={`/feedback/${sent.id}`} target="_blank" className="lf-link">{t('Open it in My Feedback')} <ExternalLink size={12} aria-hidden /></Link>
             </div>
           ) : (
             <>
@@ -90,14 +98,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 ? <Alert tone="danger" title={t('Your feedback wasn’t sent')} actions={<Button variant="secondary" size="sm" leadingIcon={<RotateCw size={14} />} loading={pending} onClick={send}>{t('Try again')}</Button>}>{t('Lefa couldn’t be reached. What you wrote is kept — try again in a moment.')}</Alert>
                 : <Alert tone="danger" title={t(error.error)} />)}
               <fieldset className="lf-fbk-fieldset">
-                <legend className="ult-field__label">{t('Feedback type')}</legend>
-                <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>{FEEDBACK_TYPES.map(([k, label]) => <Chip key={k} selected={draft.type === k} onClick={() => set({ type: k })}>{t(label)}</Chip>)}</div>
+                <legend className="ult-field__label">{t('Feedback type')}<span className="ult-field__optional">{t('(optional)')}</span></legend>
+                <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>{FEEDBACK_TYPES.map(([k, label]) => <Chip key={k} selected={draft.type === k} onClick={() => set({ type: draft.type === k ? null : k })}>{t(label)}</Chip>)}</div>
               </fieldset>
               <Field label={t('Related feature')}>
                 <NativeSelect value={category} onChange={(e) => set({ category: e.target.value as FeedbackCategory })}>{FEEDBACK_CATEGORIES.map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}</NativeSelect>
               </Field>
-              <Field label={t('Title')}><Input value={draft.title} maxLength={L.titleMax} placeholder={t('Summarize your feedback')} onChange={(e) => set({ title: e.target.value })} /></Field>
-              <Field label={t('Description')} helper={t('At least {n} characters.', { n: L.descriptionMin })}><Textarea rows={4} value={draft.description} maxLength={L.descriptionMax} placeholder={t(help)} onChange={(e) => set({ description: e.target.value })} /></Field>
+              <Field label={t('Title')} optional><Input value={draft.title} maxLength={L.titleMax} placeholder={t('Summarize your feedback')} onChange={(e) => set({ title: e.target.value })} /></Field>
+              <Field label={t('Description')}><Textarea rows={4} value={draft.description} maxLength={L.descriptionMax} placeholder={t(help)} onChange={(e) => set({ description: e.target.value })} /></Field>
               <div className="lf-stack" style={{ gap: 8 }} role="group" aria-labelledby="lf-fbk-links">
                 <span className="ult-field__label" id="lf-fbk-links">{t('Reference links')}<span className="ult-field__optional">{t('(optional)')}</span></span>
                 {draft.links.map((l, i) => (

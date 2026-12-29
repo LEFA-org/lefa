@@ -32,14 +32,14 @@ function Detail() {
   });
   const reasonLabel = status === 'done' ? 'What changed (shown to the sender)' : status === 'deferred' || status === 'declined' ? 'Why (shown to the sender)' : 'Note to the sender';
   const facts: [string, string | undefined][] = [
-    ['Screen', c.page], ['Version', c.version], ['Browser', c.diagnostics?.browser], ['Operating system', c.diagnostics?.os], ['Screen size', c.diagnostics?.viewport],
+    ['Screen', c.page], ['Work step', c.stage], ['Version', c.version], ['Browser', c.diagnostics?.browser], ['Operating system', c.diagnostics?.os], ['Screen size', c.diagnostics?.viewport],
     ['Language', c.diagnostics?.language], ['Error code', c.diagnostics?.errorCode], ['Project', c.project?.title], ['Project ID', c.project?.projectId], ['Media project ID', c.project?.mediaProjectId],
     ['Project settings', c.project?.settings ? Object.entries(c.project.settings).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${v}`).join(', ') : undefined],
   ];
   return (
     <div className="lf-stack lf-fbk-page" style={{ gap: 16 }}>
       <Link href="/ops/feedback" className="lf-link lf-fbk-back">← {t('Feedback Dashboard')}</Link>
-      <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-title lf-fbk-title">{item.title}</h2><span className="lf-caption">{a.name}{a.handle && <> · <Link href={`/ops/feedback?user=${a.handle}`} className="lf-link">@{a.handle}</Link></>}</span></div>
+      <div className="lf-stack" style={{ gap: 4 }}><h2 className="lf-title lf-fbk-title">{item.title}</h2><span className="lf-caption">{a.userId ? a.name : t('Not logged in')}{a.handle && <> · <Link href={`/ops/feedback?user=${a.handle}`} className="lf-link">@{a.handle}</Link></>}</span></div>
       <FeedbackBody item={item} />
       <section className="lf-panel lf-stack" style={{ gap: 12 }}>
         <h2 className="lf-fbk-h">{t('Triage')}</h2>
@@ -51,6 +51,7 @@ function Detail() {
         <Field label={t(reasonLabel)} optional><Textarea rows={3} value={reason} maxLength={4000} onChange={(e) => setReason(e.target.value)} /></Field>
         <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Button variant="primary" loading={pending} disabled={status === item.status && !reason.trim()} onClick={() => save(() => changeFeedbackStatus(item.id, status, reason), () => setReason(''))}>{t('Update status')}</Button></div>
       </section>
+      {!a.userId && <p className="lf-caption">{t('The sender wasn’t logged in, so they can’t see replies.')}</p>}
       <FeedbackThread item={item} staff />
       <section className="lf-panel lf-stack" style={{ gap: 8 }}>
         <h2 className="lf-fbk-h">{t('Technical details')}</h2>

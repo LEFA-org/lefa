@@ -272,3 +272,4 @@ import { creatorSedit } from './ko/creator-sedit'; Object.assign(ko, creatorSedi
 import { creatorPurchase } from './ko/creator-c01'; Object.assign(ko, creatorPurchase); // 구매 정보
 import { creatorExplore } from './ko/creator-explore'; Object.assign(ko, creatorExplore); // 탐색 첫 화면 · 만들기
 import { creatorSearch } from './ko/creator-search'; Object.assign(ko, creatorSearch); // 검색 (E02)
+import { restFeedback } from './ko/rest-feedback'; Object.assign(ko, restFeedback); // 피드백 (R16 · F01)

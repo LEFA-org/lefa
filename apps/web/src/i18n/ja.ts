@@ -273,3 +273,4 @@ import { creatorSedit } from './ja/creator-sedit'; Object.assign(ja, creatorSedi
 import { creatorPurchase } from './ja/creator-c01'; Object.assign(ja, creatorPurchase); // 구매 정보
 import { creatorExplore } from './ja/creator-explore'; Object.assign(ja, creatorExplore); // 탐색 첫 화면 · 만들기
 import { creatorSearch } from './ja/creator-search'; Object.assign(ja, creatorSearch); // 검색 (E02)
+import { restFeedback } from './ja/rest-feedback'; Object.assign(ja, restFeedback); // 피드백 (R16 · F01)

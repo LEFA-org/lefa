@@ -25,7 +25,7 @@ export function FeedbackBody({ item }: { item: FeedbackDetail }) {
       <section className="lf-panel lf-stack" style={{ gap: 12 }}>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
           <FeedbackStatusTag s={item.status} /><Tag>{t(typeLabel(item.type))}</Tag><Tag>{t(categoryLabel(item.category))}</Tag>
-          <span className="lf-caption">{t.date(item.createdAt, when)}</span>
+          <span className="lf-caption">{t.date(item.createdAt, when)}</span><span className="lf-caption">{t('Receipt number: {n}', { n: item.receipt })}</span>
         </div>
         <p className="lf-fbk-text">{item.description}</p>
         {item.links.length > 0 && <ul className="lf-fbk-links">{item.links.map((l) => <li key={l}><a href={l} target="_blank" rel="noreferrer noopener nofollow" className="lf-link">{l}</a></li>)}</ul>}
