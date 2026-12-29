@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { editorTab, expect } from '../lib.mjs';
+import { editorTab, expect, saveWork, publishDraft } from '../lib.mjs';
 const { strToU8, zipSync } = createRequire(new URL('../../apps/api/package.json', import.meta.url))('fflate');
 const jpg = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 const at = (iso) => Math.floor(new Date(iso).getTime() / 1000);
@@ -122,8 +122,8 @@ export default {
       await p.goto(state.projectUrl);
       await editorTab(p, 'Publish');
       await who.selectOption(v);
-      await p.locator('.lf-se__savebar').getByRole('button', { name: /^Save/ }).click();
-      await p.getByText('Changes saved').first().waitFor({ timeout: 8000 });
+      await saveWork(p);
+      if (v === 'everyone') await publishDraft(p, state.projectUrl.match(/projects\/([0-9a-f-]{36})/)[1]); // 작업실: 게시 중 작품에서 넓힌 권한은 게시해야 방문자에게 간다
       await p.reload(); await editorTab(p, 'Publish');
       expect(await who.inputValue() === v, `Who can view the 3D model did not save as ${v}`);
     };

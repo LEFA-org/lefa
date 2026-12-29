@@ -1,7 +1,7 @@
 // 편집기 탭 (S1 · D1): Overview · Showcase · Parts · Links · Publish를 눌러서 · 화살표로 오가고, 주소의 ?tab=이 따라간다 →
 // 새로 고침 · 뒤로 가기도 그 탭 → 탭을 바꿔도 고치던 칸이 남고 그 탭에 점이 붙는다 → 공개 전 점검이 남으면 Publish 탭에 표시 →
 // Showcase의 천천히 돌기: 공개 페이지 3D가 돌고(동작 줄이기면 가만히), 만지면 멈추고, 끄면 단추도 없다 → 사이드바 Portfolio · Analytics → 휴대폰 390px
-import { createWork, editorTab } from '../lib.mjs';
+import { createWork, editorTab, saveWork } from '../lib.mjs';
 export default {
   name: 'the project editor is split into tabs that keep the URL, the form and the attention marks, and Showcase sets auto-rotate',
   tags: ['studio', 'tabs', '3d', 'mobile'],
@@ -26,22 +26,35 @@ export default {
     await editorTab(p, 'Showcase');
     expect(param() === 'showcase', `clicking Showcase set ?tab=${param()}`);
     expect(!(await p.locator('textarea[name=description]').isVisible()), 'the Overview panel is still showing');
-    expect(await tabs.getByRole('tab', { name: 'Overview · Unsaved changes' }).count() === 1, 'the Overview tab does not show its unsaved change');
-    await p.getByRole('region', { name: 'Unsaved changes' }).waitFor({ timeout: 5000 });
+    // 작업실(journal)은 저절로 저장해 탭의 점 · 저장 막대가 없다
+    if (!journal) {
+      expect(await tabs.getByRole('tab', { name: 'Overview · Unsaved changes' }).count() === 1, 'the Overview tab does not show its unsaved change');
+      await p.getByRole('region', { name: 'Unsaved changes' }).waitFor({ timeout: 5000 });
+    }
     await editorTab(p, 'Overview');
     expect(await p.locator('textarea[name=description]').inputValue() === 'Typed before switching tabs', 'switching tabs lost the typed description');
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    await saveWork(p);
     expect(await tabs.getByRole('tab', { name: 'Overview', exact: true }).count() === 1, 'the Overview tab is still marked after saving');
 
-    // 다른 탭에서 저장하는데 제목이 비었다 → Overview로 돌아가 그 칸을 보여 준다 (숨은 칸은 브라우저 안내를 띄우지 못한다)
-    await editorTab(p, 'Links');
-    await p.evaluate(() => { const i = document.querySelector('input[name=title]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.waitForURL((u) => !u.searchParams.has('tab'));
-    await p.locator('input[name=title]').waitFor({ state: 'visible', timeout: 5000 });
-    await p.getByRole('button', { name: 'Discard' }).click();
-    await p.waitForFunction(() => document.querySelector('input[name=title]')?.value === 'E2E Tabs', null, { timeout: 5000 });
+    if (journal) {
+      // 작업실: 제목을 비우고 다른 탭으로 가도 저장하지 않고, 어느 탭에서나 까닭을 알린다
+      await p.locator('input[name=title]').fill('');
+      await editorTab(p, 'Links');
+      await p.getByTestId('work-save-failed').getByText('Give your project a title.').waitFor({ timeout: 8000 });
+      await editorTab(p, 'Overview');
+      await p.reload(); await p.locator('input[name=title]').waitFor({ state: 'visible', timeout: 8000 });
+      await p.locator('input[name=title]').fill('E2E Tabs');
+      await saveWork(p);
+    } else {
+      // 다른 탭에서 저장하는데 제목이 비었다 → Overview로 돌아가 그 칸을 보여 준다 (숨은 칸은 브라우저 안내를 띄우지 못한다)
+      await editorTab(p, 'Links');
+      await p.evaluate(() => { const i = document.querySelector('input[name=title]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      await p.getByRole('button', { name: 'Save changes' }).click();
+      await p.waitForURL((u) => !u.searchParams.has('tab'));
+      await p.locator('input[name=title]').waitFor({ state: 'visible', timeout: 5000 });
+      await p.getByRole('button', { name: 'Discard' }).click();
+      await p.waitForFunction(() => document.querySelector('input[name=title]')?.value === 'E2E Tabs', null, { timeout: 5000 });
+    }
 
     // 키보드: → · End · Home (고르면 바로 열린다)
     await tabs.getByRole('tab', { selected: true }).focus();
@@ -90,8 +103,14 @@ export default {
     // 배경 · 빠르기 (D1 WE02)는 저장 막대로
     await p.getByTestId('dr-background').click();
     await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio dark' }).click();
-    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
-    await p.getByRole('button', { name: 'Discard' }).click();
+    if (journal) { // 작업실: 버리기 대신 처음 값으로 다시 고른다
+      await saveWork(p);
+      await p.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio light' }).click();
+      await saveWork(p);
+    } else {
+      await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
+      await p.getByRole('button', { name: 'Discard' }).click();
+    }
     expect(param() === 'showcase', 'the upload moved away from Showcase');
     await shot(p, 'showcase');
 
@@ -118,10 +137,11 @@ export default {
     await p.goto(`${editor}?tab=showcase`);
     await p.getByTestId('dr-rotate').click();
     await rotate.click({ force: true }); // Ultima의 스위치는 입력이 화면 밖에 있다
-    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Auto-rotate/).waitFor({ timeout: 5000 });
-    expect(await tabs.getByRole('tab', { name: '3D model · Unsaved changes' }).count() === 1, 'the 3D model tab does not show its unsaved change');
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    if (!journal) {
+      await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Auto-rotate/).waitFor({ timeout: 5000 });
+      expect(await tabs.getByRole('tab', { name: '3D model · Unsaved changes' }).count() === 1, 'the 3D model tab does not show its unsaved change');
+    }
+    await saveWork(p);
     await p.reload();
     await p.getByTestId('dr-rotate').click();
     expect(!(await rotate.isChecked()), 'auto-rotate came back on after saving it off');

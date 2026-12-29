@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { createWork, editorTab, ready } from '../lib.mjs';
+import { createWork, editorTab, ready, saveWork } from '../lib.mjs';
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 const MODEL = fileURLToPath(new URL('../../apps/worker/seed/samples/gingerbread-house-10267.mpd', import.meta.url));
 const fixture = (n) => fileURLToPath(new URL(`../fixtures/${n}`, import.meta.url));
@@ -112,10 +112,9 @@ export default {
     expect(open.join() === 'edges', `rows open after pressing two: ${open.join()}`);
     await panel.getByTestId('dr-background').click();
     await panel.getByRole('radiogroup', { name: 'Background' }).getByRole('radio', { name: 'Studio dark' }).click();
-    await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
+    if (process.env.E2E_CREATOR_SPACE === '0') await p.getByRole('region', { name: 'Unsaved changes' }).getByText(/Background/).waitFor({ timeout: 5000 });
     expect((await panel.getByTestId('dr-background').innerText()).includes('Studio dark'), 'the row does not show the new value');
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.getByText('Changes saved').first().waitFor({ timeout: 10000 });
+    await saveWork(p);
     await p.reload(); await panel.getByTestId('dr-background').waitFor({ timeout: 15000 });
     expect((await panel.getByTestId('dr-background').innerText()).includes('Studio dark'), 'the saved background is not shown after reload');
     await shot(p, 'model');

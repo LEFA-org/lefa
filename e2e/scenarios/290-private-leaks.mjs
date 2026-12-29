@@ -1,6 +1,6 @@
 // 고른 것이 그대로 반영되고 숨긴 것이 새지 않는다: 저장 없이 게시해도 화면의 보기 권한 · 게시 중 작품의 새 버전은 기본이 "현재 버전 아님" ·
 // 내려받기를 끈 작품의 CSV 단추 · 피드 ↔ 갤러리에서 거르기 유지. 하나가 깨져도 나머지를 마저 보고 한꺼번에 알린다
-import { createWork, editorTab, publishDraft, publishProject } from '../lib.mjs';
+import { createWork, editorTab, publishDraft, publishProject, saveWork } from '../lib.mjs';
 
 export default {
   name: 'publishing keeps what is on screen, private things stay hidden, and Explore keeps its filters',
@@ -27,8 +27,7 @@ export default {
     check(await view().inputValue() === 'nobody', `published with 3D view “${await view().inputValue()}” although “Only me” was chosen`);
     if (await view().inputValue() !== 'everyone') {
       await view().selectOption('everyone');
-      await p.getByRole('button', { name: 'Save changes' }).click();
-      await p.getByText('Changes saved').first().waitFor({ timeout: 8000 });
+      await saveWork(p);
       await publishDraft(p, id); // 게시 중에 넓힌 권한
     }
 

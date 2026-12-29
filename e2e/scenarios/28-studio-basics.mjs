@@ -1,6 +1,6 @@
 // 04-04 · 04-03: 저장 안 한 변경이 있으면 다른 화면으로 가기 전에 묻는다(프로젝트 · 게시물 편집기) →
 // Buildable을 고르면 남에게 Buildable로 보이는 데 무엇이 빠졌는지 체크리스트
-import { createWork, editorTab } from '../lib.mjs';
+import { createWork, editorTab, saveWork } from '../lib.mjs';
 export default {
   name: 'leaving an editor with unsaved changes asks first, and Buildable shows what it still needs',
   tags: ['studio', 'unsaved', 'buildable'],
@@ -27,16 +27,19 @@ export default {
     await createWork(p, { base, title: 'E2E Guard Tower', category: null, waitUntil: 'networkidle', tab: 'Overview' });
     const editor = p.url().split('?')[0];
     await p.getByRole('tablist', { name: 'Work sections' }).waitFor({ timeout: 8000 });
+    // 작업실은 저절로 저장한다: 저장이 막혀 있을 때만 떠나기 전에 묻는다
+    const off = process.env.E2E_CREATOR_SPACE === '0';
+    if (!off) await p.route('**/api/rpc/work-draft/saveWorkDraft', (r) => r.abort());
     await p.locator('input[name=title]').fill('E2E Guard Tower, renamed');
-    await p.getByRole('region', { name: 'Unsaved changes' }).waitFor({ timeout: 5000 });
+    await (off ? p.getByRole('region', { name: 'Unsaved changes' }) : p.locator('[data-testid=work-save]:not([data-state=saved])')).waitFor({ timeout: 5000 });
     await p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).click();
     await leaveDialog().waitFor({ timeout: 5000 });
     await leaveDialog().getByRole('button', { name: 'Keep editing' }).click();
     expect(p.url().startsWith(editor), 'Keep editing left the page');
     expect(await p.locator('input[name=title]').inputValue() === 'E2E Guard Tower, renamed', 'Keep editing lost the typed title');
     // 저장하면 묻지 않는다
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    if (!off) await p.unroute('**/api/rpc/work-draft/saveWorkDraft');
+    await saveWork(p);
     await Promise.all([p.waitForURL(/\/studio\/projects$/), p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).click()]);
     expect(!(await leaveDialog().count()), 'asked to leave after saving');
 
@@ -47,8 +50,7 @@ export default {
     const check = p.getByRole('status', { name: 'Buildable checklist' });
     await check.getByText('Until both are here, others see it as a Showcase.').waitFor({ timeout: 5000 });
     await check.getByText('3D model with a parts list').waitFor();
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    await saveWork(p);
     await shots(`${new URL(editor).pathname}?tab=overview`, 'buildable');
 
     // 게시물 편집기: 글을 쓰다 떠나려 하면 묻고, Leave면 간다

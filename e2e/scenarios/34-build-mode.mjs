@@ -1,7 +1,7 @@
 // 10-02 ~ 10-05 · 조립 진행은 계정에 저장돼 다른 기기에서도 이어지고, 버전마다 따로이며, 조립 모드는 휴대폰에서도 쓸 수 있다.
 // 단계 부품 목록은 모델의 단계 데이터와 같고, 단계 이미지가 있는 단계만 이미지가 보이고 나머지는 3D 단계가 그대로다
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { editorTab, publishProject } from '../lib.mjs';
+import { editorTab, publishProject, saveWork, replacePublished } from '../lib.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,8 +30,7 @@ export default {
     await p.getByText('Ready', { exact: true }).waitFor({ timeout: 60000 });
     await editorTab(p, 'Overview'); // 작품 종류(Buildable)는 개요 탭의 기본 정보에 있다
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    await saveWork(p);
     await publishProject(p);
     await p.getByText('Published', { exact: true }).first().waitFor({ timeout: 8000 });
 
@@ -147,9 +146,8 @@ export default {
     const pdf = join(mkdtempSync(join(tmpdir(), 'lefa-pdf-')), 'steps.pdf'); writeFileSync(pdf, '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
     await p.goto(editor);
     await p.setInputFiles('input[type=file][accept^="application/pdf"]', pdf);
-    await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ timeout: 10000 });
-    await p.getByRole('region', { name: 'Unpublished changes' }).getByRole('button', { name: 'Publish changes' }).click();
-    await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ state: 'detached', timeout: 10000 });
+    await p.getByText('Instructions PDF added').first().waitFor({ timeout: 10000 });
+    await replacePublished(p);
     await p.goto(`${base}/projects/${id}/build?v=2&step=2`);
     await p.getByRole('button', { name: 'PDF' }).click();
     await p.locator('.lf-build__pdf iframe').waitFor({ timeout: 5000 });
