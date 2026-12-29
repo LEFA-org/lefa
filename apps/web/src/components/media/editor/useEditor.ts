@@ -16,13 +16,21 @@ export type SaveState = 'saved' | 'unsaved' | 'saving' | 'offline' | 'failed' | 
 export type Conflict = { remote: { revision: number; snapshot: ProjectSnapshot } };
 type Draft = { baseRevision: number; snapshot: ProjectSnapshot; at: number };
 
-const draftKey = (id: string) => `lefa-media-draft:${id}`;
-function readDraft(id: string): Draft | null {
-  // 예전 판(v1)으로 남은 것은 지금 판으로 올려서 (migrateSnapshot — 값은 그대로)
-  try { const raw = localStorage.getItem(draftKey(id)); if (!raw) return null; const d = JSON.parse(raw) as Draft; return { ...d, snapshot: migrateSnapshot(d.snapshot) as ProjectSnapshot }; } catch { return null; }
+// 임시 저장본 열쇠는 열린 화면마다 따로 (탭끼리 덮어쓰지 않게). 다시 열면 이 프로젝트의 것을 모두 읽는다 (접미사 없는 옛 열쇠 포함)
+const draftPrefix = (id: string) => `lefa-media-draft:${id}`;
+function readDrafts(id: string): (Draft & { key: string })[] {
+  const out: (Draft & { key: string })[] = [];
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter((k) => k === draftPrefix(id) || k.startsWith(`${draftPrefix(id)}:`));
+    for (const key of keys) {
+      // 예전 판(v1)으로 남은 것은 지금 판으로 올려서 (migrateSnapshot — 값은 그대로)
+      try { const d = JSON.parse(localStorage.getItem(key)!) as Draft; out.push({ ...d, snapshot: migrateSnapshot(d.snapshot) as ProjectSnapshot, key }); } catch { /* 깨진 것은 건너뛴다 */ }
+    }
+  } catch { /* 저장소가 막혀 있다 */ }
+  return out.sort((a, b) => b.at - a.at); // 최신부터
 }
-function writeDraft(id: string, d: Draft | null) {
-  try { if (d) localStorage.setItem(draftKey(id), JSON.stringify(d)); else localStorage.removeItem(draftKey(id)); } catch { /* 저장소가 가득 차거나 막혀 있으면 서버 저장만 */ }
+function writeDraft(key: string, d: Draft | null) {
+  try { if (d) localStorage.setItem(key, JSON.stringify({ baseRevision: d.baseRevision, snapshot: d.snapshot, at: d.at })); else localStorage.removeItem(key); } catch { /* 저장소가 가득 차거나 막혀 있으면 서버 저장만 */ }
 }
 
 /** 고른 것이 아직 스냅샷에 있는지 (되돌리기로 사라질 수 있다) */
@@ -35,13 +43,17 @@ function stillThere(s: ProjectSnapshot, sel: EditorSelection): boolean {
 
 export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; revision: number; onCopied: (id: string) => void; copySuffix?: string;
   /** 이미지 프로젝트: 편집이 끝날 때마다 스냅샷을 이미지 규칙에 맞춘다 (글자가 프레임 0에서 보이게 — media-scene/still) */
-  normalize?: (s: ProjectSnapshot) => ProjectSnapshot }) {
+  normalize?: (s: ProjectSnapshot) => ProjectSnapshot;
+  /** 서버에 마지막으로 저장한 시각 (열 때 — 로더의 updatedAt) */
+  savedAt?: string | null }) {
+  const [draftKey] = useState(() => `${draftPrefix(o.projectId)}:${Math.random().toString(36).slice(2, 10)}`);
+  const [savedAt, setSavedAt] = useState<string | null>(o.savedAt ?? null);
   const norm = useRef(o.normalize); norm.current = o.normalize;
   const [h, setH] = useState<History<ProjectSnapshot>>(() => createHistory(o.snapshot, o.revision));
   const hr = useRef(h); hr.current = h;
   const [state, setState] = useState<SaveState>('saved');
   const [conflict, setConflict] = useState<Conflict | null>(null);
-  const [restore, setRestore] = useState<Draft | null>(null);
+  const [restore, setRestore] = useState<(Draft & { key: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<EditorSelection>(() => ({ kind: 'scene', id: sortedScenes(o.snapshot.scenes)[0]?.id ?? '' }));
   const saving = useRef(false); const attempt = useRef(0); const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,13 +64,15 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
 
   // 처음: 이 기기에 저장하지 못한 편집이 남아 있으면 되살리기를 묻는다 (같은 revision 위의 것만 — 아니면 충돌로)
   useEffect(() => {
-    const d = readDraft(o.projectId);
-    if (!d || sameContent(d.snapshot, o.snapshot)) { writeDraft(o.projectId, null); return; }
+    const all = readDrafts(o.projectId);
+    for (const x of all) if (sameContent(x.snapshot, o.snapshot)) writeDraft(x.key, null);
+    const d = all.find((x) => !sameContent(x.snapshot, o.snapshot));
+    if (!d) return;
     if (d.baseRevision === o.revision) setRestore(d);
     else {
       const m = mergeConflict({ baseRevision: d.baseRevision, snapshot: d.snapshot, dirty: true }, { revision: o.revision, snapshot: o.snapshot });
-      if (m.kind === 'conflict') { conflictRef.current = { remote: { revision: o.revision, snapshot: o.snapshot } }; setConflict(conflictRef.current); setH((x) => commit(x, d.snapshot)); }
-      else writeDraft(o.projectId, null);
+      if (m.kind === 'conflict') { conflictRef.current = { remote: { revision: o.revision, snapshot: o.snapshot } }; setConflict(conflictRef.current); setH((x) => commit(x, d.snapshot)); writeDraft(draftKey, d); }
+      writeDraft(d.key, null);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -74,7 +88,8 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
       attempt.current = 0;
       if (r.ok) {
         const next = markSaved(hr.current, sent, r.revision); hr.current = next; setH(next);
-        if (next.present === sent) writeDraft(o.projectId, null);
+        if (next.present === sent) writeDraft(draftKey, null);
+        setSavedAt(new Date().toISOString());
         setError(null);
       } else if (r.code === 'conflict' && r.current) {
         const remote = r.current;
@@ -95,22 +110,22 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
       saving.current = false;
       setTick((n) => n + 1);
     }
-  }, [o.projectId]);
+  }, [o.projectId, draftKey]);
   // 상태 표시 + 다음 저장 예약 (편집 뒤 조용해지면 · 실패하면 늘어나는 간격으로)
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (conflictRef.current) { setState('conflict'); return; }
     if (saving.current) return;
     // 되돌리기 · 다시 하기로 저장된 상태에 돌아왔다: 이 기기에 둔 편집도 지운다 (다음에 열 때 되살리기를 묻지 않게). 처음 연 때는 그대로 (되살리기를 아직 고르지 않았다)
-    if (!isDirty(h)) { if (h.past.length || h.future.length) writeDraft(o.projectId, null); setState('saved'); return; }
-    writeDraft(o.projectId, { baseRevision: h.baseRevision, snapshot: h.present, at: Date.now() });
+    if (!isDirty(h)) { if (h.past.length || h.future.length) writeDraft(draftKey, null); setState('saved'); return; }
+    writeDraft(draftKey, { baseRevision: h.baseRevision, snapshot: h.present, at: Date.now() });
     if (failed.current) { setState('failed'); return; }
     const retry = attempt.current > 0;
     setState(retry ? (navigator.onLine ? 'failed' : 'offline') : 'unsaved');
     const wait = retry ? EDITOR_CONFIG.retryMs[Math.min(attempt.current - 1, EDITOR_CONFIG.retryMs.length - 1)]! : EDITOR_CONFIG.autosaveMs;
     timer.current = setTimeout(() => void save(), wait);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [h, tick, save, o.projectId]);
+  }, [h, tick, save, draftKey]);
 
   // 다시 온라인이 되면 바로 · 저장 안 된 편집이 있으면 떠나기 전에 묻는다
   useEffect(() => {
@@ -165,20 +180,35 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
     useLatest: () => {
       const c = conflictRef.current ?? conflict; if (!c) return;
       conflictRef.current = null; setConflict(null); failed.current = false; attempt.current = 0;
-      writeDraft(o.projectId, null);
+      writeDraft(draftKey, null);
       setH((x) => resetHistory(x, c.remote.snapshot, c.remote.revision));
     },
     /** 충돌 → 내 것을 복제로: 새 프로젝트에 담고 그리로 간다. 원래 프로젝트는 서버 것 그대로. 안 되면 false 또는 보일 말(프로젝트 수 한도 · 횟수) */
     keepCopy: async (): Promise<boolean | string> => {
       const r = await saveMediaProjectAsCopy(o.projectId, hr.current.present, o.copySuffix);
       if (!r.ok) return r.error ?? false;
-      writeDraft(o.projectId, null); conflictRef.current = null; setConflict(null);
-      setH((x) => markSaved(x, x.present, x.baseRevision)); // 떠날 때 묻지 않게
+      writeDraft(draftKey, null); conflictRef.current = null; setConflict(null);
+      const kept = markSaved(hr.current, hr.current.present, hr.current.baseRevision); hr.current = kept; setH(kept); // 떠날 때 묻지 않게
       o.onCopied(r.id);
       return true;
     },
-    restoreDraft: () => { if (restore) { setH((x) => commit(x, restore.snapshot)); setRestore(null); } },
-    dropDraft: () => { writeDraft(o.projectId, null); setRestore(null); },
+    restoreDraft: () => { if (restore) { writeDraft(draftKey, restore); writeDraft(restore.key, null); setH((x) => commit(x, restore.snapshot)); setRestore(null); } },
+    dropDraft: () => { if (restore) writeDraft(restore.key, null); setRestore(null); },
+    /** 저장하지 못한 편집을 버린다 (나가기) — 이 화면의 임시 저장본도 지운다 */
+    discard: () => {
+      if (timer.current) clearTimeout(timer.current);
+      writeDraft(draftKey, null); conflictRef.current = null; setConflict(null);
+      const next = markSaved(hr.current, hr.current.present, hr.current.baseRevision); hr.current = next; setH(next);
+    },
+    /** 다시 해도 안 된다고 멈춘 것까지 풀고 지금 저장해 본다. 깨끗해졌으면 true */
+    retrySave: async () => {
+      failed.current = false;
+      for (let i = 0; i < 2 && isDirty(hr.current) && !conflictRef.current && !failed.current; i++) {
+        while (saving.current) await new Promise((r) => setTimeout(r, 50));
+        await save();
+      }
+      return !isDirty(hr.current);
+    },
     retryNow: () => { failed.current = false; void save(); },
     /** 지금 저장하고 결과를 기다린다 (내보내기로 가기 전 — 내보내기는 서버에 저장된 것을 읽는다). 깨끗해졌으면 true */
     flush: async () => {
@@ -189,10 +219,12 @@ export function useEditor(o: { projectId: string; snapshot: ProjectSnapshot; rev
       }
       return !isDirty(hr.current);
     },
-  }), [conflict, restore, o, save]);
+  }), [conflict, restore, o, save, draftKey]);
 
   return {
-    snapshot: present, revision: h.baseRevision, dirty: isDirty(h),
+    snapshot: present, revision: h.baseRevision, dirty: isDirty(h), savedAt,
+    /** 지금 저장 안 한 것이 있는지 (렌더 사이의 값 — 화면 이동을 막을 때) */
+    dirtyNow: () => isDirty(hr.current),
     canUndo: canUndo(h), canRedo: canRedo(h), undo: () => step(undo), redo: () => step(redo),
     /** 이 세션에서 한 편집 수 (템플릿 바꾸기 확인 — MLQ02 "You changed n things") */
     changes: h.past.length,

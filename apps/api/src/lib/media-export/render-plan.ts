@@ -168,3 +168,9 @@ export function errorCodeOf(msg: string | null | undefined): MediaErrorCode | nu
   const m = /^([A-Z_]+):/.exec(msg ?? '');
   return m && isMediaErrorCode(m[1]) ? m[1] : codeFromError(msg ?? '');
 }
+
+/** 멈춘 프레임(출력 fps)이 있던 장면 — "문제가 난 장면으로"의 대상. 편집기 주소는 /edit?scene=<id>. 지금 프로젝트에 없는 구간(덧붙인 엔딩 등)이면 null */
+export function sceneAtStop(scenes: readonly { id: string; startFrame: number; durationFrames: number }[], frame: number, outputFps: number, snapshotFps: number): string | null {
+  const at = Math.floor((frame * snapshotFps) / outputFps);
+  return scenes.find((s) => at >= s.startFrame && at < s.startFrame + s.durationFrames)?.id ?? null;
+}

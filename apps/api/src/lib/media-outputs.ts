@@ -9,6 +9,7 @@ import { media, projectMedia, projects, type MediaDerivation } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { db } from './db';
 import { imageSize } from './image';
+import { stripImageMetadata } from './strip-meta';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, putImage } from './media';
 import type { MediaKind } from './media-config';
@@ -216,7 +217,7 @@ export async function outputMedia(userId: string, outputId: string, accept: 'ima
       if (!kind) return { refused: 'UNKNOWN_SOURCE', video };
       const bytes = await readBuffer(out.storage_key as string).catch(() => null);
       const info = bytes ? (video ? { mime: out.format === 'webm' ? 'video/webm' : 'video/mp4', width: Number(out.width) || null, height: Number(out.height) || null } : imageSize(bytes)) : null;
-      if (!bytes || !info) return { refused: 'NOT_FOUND' };
+      if (!bytes || !info || (!video && !stripImageMetadata(bytes, info.mime))) return { refused: 'NOT_FOUND' };
       // 장면에 쓴 사진들의 출처 표기 (CC 사진 등) — 결과에도 남긴다
       const assetIds = ((out.snapshot as { assets?: { id?: unknown }[] } | null)?.assets ?? []).map((a) => a?.id).filter(isUuid);
       const [c] = assetIds.length ? await db.execute(sql`select string_agg(distinct m.credit, ' · ') as credit from media_project_assets a join media m on m.id = a.media_id

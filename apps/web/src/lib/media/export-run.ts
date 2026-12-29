@@ -32,6 +32,7 @@ export function projectRun(snapshot: ProjectSnapshot, assets: ExportAsset[], asp
 export function beginExport(j: ExportJobInput, snapshot: ProjectSnapshot, assets: ExportAsset[], title: string) {
   return startRun({
     id: j.jobId, token: j.token, kind: j.kind, aspect: j.aspect, format: j.format, revisionId: j.revisionId ?? '', settings: j.settings,
-    labels: { title, byline: '' }, title, project: projectRun(snapshot, assets, j.aspect, j.settings.v2),
+    // 모델은 이 작업에 고정한 버전으로 (다시 하기 · 대기열: 그 뒤에 프로젝트의 버전을 바꿨어도)
+    labels: { title, byline: '' }, title, project: projectRun(snapshot, j.revisionId ? assets.map((a) => (a.kind === 'model' ? { ...a, revisionId: j.revisionId } : a)) : assets, j.aspect, j.settings.v2),
   });
 }

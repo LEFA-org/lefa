@@ -26,6 +26,7 @@ export type MediaSettings = {
 /** mediaProjectId: Media Lab v2 프로젝트에서 시작했으면 그 프로젝트 (내 것이고 이 작품에 연결된 것만 — 아니면 not_found) */
 export type StartInput = { projectId: string; kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; mediaProjectId?: string | null };
 export type ActiveJob = { id: string; kind: MediaKind; aspect: string; title: string; progress: number };
+/** same: 만드는 중인 것이 방금 요청과 똑같다 (같은 프로젝트 · 설정 · 스냅샷) — 화면은 대기열에 또 넣지 않고 그 작업을 연다 */
 export type StartResult =
   | { ok: true; jobId: string; token: string; revisionId: string; usage: MediaUsage }
   | { error: string; code: 'not_found' | 'no_model' | 'bad_input' | 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
@@ -82,7 +83,7 @@ export async function startJob(userId: string, input: StartInput): Promise<Start
   return 'ok' in r ? { ...r, revisionId: work.revisionId } : r;
 }
 
-export type ReserveResult = { ok: true; jobId: string; token: string; usage: MediaUsage } | { error: string; code: 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
+export type ReserveResult = { ok: true; jobId: string; token: string; usage: MediaUsage } | { error: string; code: 'busy' | 'limit'; active?: ActiveJob; same?: boolean; usage?: MediaUsage };
 /** 자리 잡기 (startJob · Media Lab v2 내보내기가 같이 쓴다): 잠금 → 끊긴 것 정리 → 한 번에 하나 · 이번 달 한도 → 줄 + 일회용 토큰 */
 export async function reserveJob(userId: string, v: { projectId: string | null; revisionId: string | null; kind: MediaKind; format: MediaFormat; aspect: MediaAspect; settings: Record<string, unknown>; mediaProjectId: string | null;
   /** Media Lab v2 내보내기: 그릴 스냅샷(JSON 글자 · sha256) — 작업 줄에 얼린다 (media-export-jobs) */
@@ -96,7 +97,12 @@ export async function reserveJob(userId: string, v: { projectId: string | null; 
       select j.id, j.kind, j.aspect, j.progress, coalesce(pr.title, mp.title, '') as title from media_jobs j left join projects pr on pr.id = j.project_id left join media_projects mp on mp.id = j.media_project_id
       where j.user_id = ${userId} and j.status = 'rendering' order by j.created_at desc limit ${MEDIA_CONFIG.activeJobsPerUser}`) as unknown as ActiveJob[];
     const usage = await mediaUsage(userId, v.kind, tx);
-    if (active && MEDIA_CONFIG.activeJobsPerUser <= 1) return { error: 'Another one is still being made. Wait for it or cancel it to start this one.', code: 'busy' as const, active, usage };
+    if (active && MEDIA_CONFIG.activeJobsPerUser <= 1) {
+      // 같은 요청의 연속 제출은 한 번만 (PRD v3.1 R06): 얼린 것 · 설정까지 같으면 알린다
+      const [same] = v.frozen ? await tx.execute(sql`select 1 from media_jobs where id = ${active.id} and media_project_id = ${v.mediaProjectId} and kind = ${v.kind} and format = ${v.format} and aspect = ${v.aspect}
+        and snapshot_hash = ${v.frozen.hash} and settings = ${JSON.stringify(v.settings)}::jsonb`) as unknown as unknown[] : [];
+      return { error: 'Another one is still being made. Wait for it or cancel it to start this one.', code: 'busy' as const, active, usage, ...(same ? { same: true } : {}) };
+    }
     if (usage.limit !== null && usage.used >= usage.limit) return { error: v.kind === 'video' ? 'You’ve made all your videos for this month.' : 'You’ve made all your images for this month.', code: 'limit' as const, usage };
     const [job] = await tx.insert(mediaJobs).values({ userId, projectId: v.projectId, revisionId: v.revisionId, kind: v.kind, format: v.format, aspect: v.aspect, settings: v.settings, tokenHash: hash(token), mediaProjectId: v.mediaProjectId,
       ...(v.frozen ? { snapshot: sql`${v.frozen.json}::jsonb`, snapshotHash: v.frozen.hash } : {}) }).returning({ id: mediaJobs.id });

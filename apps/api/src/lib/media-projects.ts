@@ -237,10 +237,11 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       since: m.since ? iso(m.since) : null, fileName: (m.source_file_name as string | null) ?? null,
       failureStep: state === 'failed' ? ((m.failure as { step?: string } | null)?.step ?? null) : null,
     } : null,
-    assets: assets.map((a) => ({
-      id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: a.status as ProjectAsset['status'],
+    // 원본 파일이 지워진 자산(media_id가 비었다)은 ready가 아니다 — 바꿔 넣기 전에는 다시 내보내지 못한다
+    assets: assets.map((a) => ({ gone: a.status === 'ready' && !a.storage_key, ...a }) as Row).map((a) => ({
+      id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: (a.gone ? 'failed' : a.status) as ProjectAsset['status'],
       url: a.status === 'ready' ? url(a.storage_key) : null, durationS: (a.media_duration as number | null) ?? null,
-      error: ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work' || (a.meta as Record<string, unknown>)?.from === 'buildlog',
+      error: a.gone ? 'A file in this project is missing. Fix it, then export.' : ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work' || (a.meta as Record<string, unknown>)?.from === 'buildlog',
       ...((a.meta as Record<string, unknown>)?.from === 'buildlog' ? { fromBuildlog: true, date: isDay((a.meta as Record<string, unknown>).date) ? (a.meta as Record<string, string>).date! : null } : {}),
       poster: a.status === 'ready' ? url(a.poster_key) : null, width: (a.media_width as number | null) ?? null, height: (a.media_height as number | null) ?? null,
       codec: ((a.meta as Record<string, unknown>)?.codec as string | undefined) ?? null, role: (a.meta as Record<string, unknown>)?.role === 'logo' ? 'logo' : null,
@@ -249,6 +250,23 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
     exports: exports.map((e) => ({ id: e.id as string, kind: e.kind as 'image' | 'video', format: e.format as string, aspect: e.aspect as string, status: e.status as string, progress: e.progress as number,
       width: (e.width as number | null) ?? null, height: (e.height as number | null) ?? null, bytes: (e.bytes as number | null) ?? null, createdAt: iso(e.created_at) })),
   };
+}
+
+// ── 작품 삭제 전 (PRD v3.1 4절): 연결된 Media Lab 작업과 공개 결과
+export type WorkDeleteLinks = { projects: { id: string; title: string }[]; publicResults: number };
+/** projects: 이 작품에 이어졌거나 이 작품의 모델 버전을 쓰는 내 작업, publicResults: Media Lab에서 만들어 이 작품에 공개한 사진 · 영상 수. 내 작품이 아니면 빈 값 */
+export async function workDeleteLinks(userId: string, workId: string): Promise<WorkDeleteLinks> {
+  if (!isUuid(workId)) return { projects: [], publicResults: 0 };
+  const [projects, [n]] = await Promise.all([
+    db.execute(sql`select mp.id, mp.title from media_projects mp where mp.owner_id = ${userId}
+      and exists (select 1 from projects w where w.id = ${workId} and w.owner_id = ${userId})
+      and (mp.work_id = ${workId} or exists (select 1 from revisions rv where rv.project_id = ${workId}
+        and (rv.id = mp.model_revision_id or exists (select 1 from media_project_assets a where a.project_id = mp.id and a.revision_id = rv.id))))
+      order by mp.updated_at desc`) as unknown as Promise<{ id: string; title: string }[]>,
+    db.execute(sql`select count(*)::int as n from project_media_published g join media m on m.id = g.media_id join projects w on w.id = g.project_id
+      where g.project_id = ${workId} and w.owner_id = ${userId} and w.status = 'published' and m.output_id is not null`) as unknown as Promise<{ n: number }[]>,
+  ]);
+  return { projects: [...projects], publicResults: n?.n ?? 0 };
 }
 
 // ── 새 프로젝트 (MLS02)

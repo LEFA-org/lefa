@@ -176,7 +176,7 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
         if (r.code === 'busy' && r.active) {
           setActive(r.active);
           if (queueing && viewer) {
-            const ok = enqueue(viewer.id, { projectId: w.id, mediaProjectId, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, title: w.title, labels });
+            const ok = enqueue(viewer.id, { projectId: w.id, mediaProjectId, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, title: w.title, labels }) === 'added';
             toast(ok ? { title: t('Added to the queue'), description: t('It starts when “{title}” is done.', { title: r.active.title }), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
           }
         } else if (r.code === 'limit') setLimitHit(true);

@@ -13,6 +13,7 @@ import { db } from './db';
 import { imageSize } from './image';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { putImage } from './media';
+import { stripImageMetadata } from './strip-meta';
 import { discardPrepared, inUse, type PreparedMedia } from './media-derive';
 import { PHOTO_CONFIG, PHOTO_QUALITIES, parseShotSnapshot, photoOutputSize, type ShotSnapshot } from './photo';
 import { PHOTO_RESULTS_CONFIG, REQUEST_ID, retrySide, type PhotoLimits } from './photo-results-config';
@@ -147,7 +148,7 @@ export async function savePhotoResult(userId: string, projectId: unknown, input:
   if (file.size > L.maxBytes) return fail('TOO_LARGE', 'This photo is larger than 20 MB, so it can’t be saved.', { retry: { maxLongSide: L.retryLongSide } });
   const bytes = Buffer.from(await file.arrayBuffer());
   const info = imageSize(bytes);
-  if (!info || !info.width || !info.height || (info.mime !== 'image/png' && info.mime !== 'image/jpeg')) return fail('BAD_INPUT', 'We couldn’t read the photo. Try taking it again.', { field: 'file' });
+  if (!info || !info.width || !info.height || (info.mime !== 'image/png' && info.mime !== 'image/jpeg') || !stripImageMetadata(bytes, info.mime)) return fail('BAD_INPUT', 'We couldn’t read the photo. Try taking it again.', { field: 'file' });
   if (Math.max(info.width, info.height) > L.maxLongSide) return fail('TOO_LARGE', 'This photo is too large to save. Take it again at a smaller size.', { retry: { maxLongSide: L.retryLongSide } });
   if (!outputSizeMatches(snapshot, info.width, info.height)) return fail('BAD_INPUT', 'The photo’s size doesn’t match the shot settings. Try taking it again.', { field: 'file' });
   // 투명 배경은 PNG로만 — JPEG로 낮추면 배경이 검게 찬다

@@ -31,6 +31,7 @@ export async function stashMedia(jobId: string, bytes: Buffer): Promise<ImportMe
   if (img && img.width && img.height) {
     const key = `media/imports/${jobId}/${randomUUID()}.${img.ext}`;
     const clean = stripImageMetadata(bytes, img.mime); // 위치 · 기기 정보는 남기지 않는다
+    if (!clean) return null; // 구조를 못 읽는 사진은 가져오지 않는다
     await put(key, clean);
     return { key, mime: img.mime, width: img.width, height: img.height, bytes: clean.length };
   }

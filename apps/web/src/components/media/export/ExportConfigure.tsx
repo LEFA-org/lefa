@@ -155,16 +155,17 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     return toEditor(label);
   };
 
-  /** 다른 것을 만드는 중이면(busy) 대기열에 — 차례가 되면 그때의 스냅샷으로 이 탭에서 시작한다 (lib/media/queue) */
+  /** 다른 것을 만드는 중이면(busy) 대기열에 — 지금 이 판(스냅샷 · 모델 버전)을 함께 걸어 두고, 차례가 되면 이 탭에서 시작한다 (lib/media/queue) */
   const queue = () => {
     setBusy(null);
     if (!viewer) return;
-    const ok = enqueue(viewer.id, {
+    const added = enqueue(viewer.id, {
       projectId: p.work?.id ?? '', mediaProjectId: p.id, kind: carousel ? 'image' : kind, aspect, format, title: p.title, labels: { title: p.title, byline: '' },
       settings: { background: 'studio_light', text: { title: true, byline: true, position: 'bottom_left' }, camera: null, speed: 'medium', clockwise: true, smaller: quality === '720p' },
-      v2: { quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}) },
+      v2: { quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}),
+        requested: { snapshot: snap, projectRevision: rev, modelRevisionId: p.model?.revisionId ?? null } },
     });
-    toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
+    toast(added === 'added' ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
   const start = async () => {
     if (inflight.current || !result.canStart || (kind === 'video' && cap === undefined) || (carousel && !slideSize)) return;
@@ -173,7 +174,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
       const sent = carousel ? 'image' : kind;
       const r = await startExport({ mediaProjectId: p.id, kind: sent, format, aspect, quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}) });
       if ('error' in r) {
-        if (r.code === 'busy' && r.active) setBusy(r.active);
+        if (r.code === 'busy' && r.same && r.active) onStarted(r.active.id); // 같은 요청을 또 보냈다 — 만들고 있는 그것을 연다
+        else if (r.code === 'busy' && r.active) setBusy(r.active);
         else toast({ title: t(r.error), tone: 'danger' });
         return;
       }

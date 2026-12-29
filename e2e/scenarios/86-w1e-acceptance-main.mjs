@@ -166,7 +166,7 @@ export default {
     await ed.getByRole('button', { name: 'Add scene' }).first().click();
     await ed.getByTestId('save-banner').waitFor({ timeout: 30000 });
     expect(['offline', 'failed'].includes(await ed.getByTestId('save-state').getAttribute('data-state')), 'an offline edit does not say it is not saved');
-    expect(await ed.evaluate((k) => !!localStorage.getItem(k), `lefa-media-draft:${id}`), 'the offline edit is not kept on this device');
+    expect(await ed.evaluate((k) => Object.keys(localStorage).some((x) => x.startsWith(k)), `lefa-media-draft:${id}:`), 'the offline edit is not kept on this device'); // 임시 저장본 열쇠는 탭마다
     await ed.close({ runBeforeUnload: false });
     await mine.setOffline(false);
     const again = ready(await mine.newPage());

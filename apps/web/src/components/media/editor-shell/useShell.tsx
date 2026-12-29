@@ -103,7 +103,7 @@ export function useShell(d: ShellData) {
   const patchParams = useCallback((f: (q: URLSearchParams) => void) => setParams((prev) => { const q = new URLSearchParams(prev); f(q); return q; }, { replace: true, preventScrollReset: true }), [setParams]);
   const setMode = useCallback((m: EditorMode) => patchParams((q) => { if (m === 'fine') q.set('mode', 'fine'); else q.delete('mode'); }), [patchParams]);
 
-  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'), ...(image ? { normalize: stillNormalize } : {}),
+  const ed = useEditor({ projectId: p.id, snapshot: d.snapshot, revision: d.revision, copySuffix: t(' (copy)'), savedAt: p.updatedAt, ...(image ? { normalize: stillNormalize } : {}),
     onCopied: (id) => { toast({ title: t('Your changes were saved as a copy'), tone: 'success' }); router.push(`/studio/media/projects/${id}/edit${modeRef.current === 'fine' ? '?mode=fine' : ''}`); } });
   const modeRef = useRef(mode); modeRef.current = mode;
   const s = ed.snapshot;
@@ -304,6 +304,15 @@ export function useShell(d: ShellData) {
     play.seek(0);
     toast({ title: slug ? t('Style: {name}', { name: t(findStyle(slug)!.name) }) : t('Style removed'), tone: 'success', action: { label: t('Undo'), onClick: () => ed.undo() } });
   });
+
+  // ?scene=<id> (출력 실패 화면의 "문제 장면으로"): 그 장면을 고르고 재생 헤드를 옮긴 뒤 주소에서 지운다. 없어진 장면이면 지우기만
+  const askedScene = params.get('scene');
+  useEffect(() => {
+    if (!askedScene) return;
+    const sc = sRef.current.scenes.find((x) => x.id === askedScene);
+    if (sc) { ed.select({ kind: 'scene', id: sc.id }); seekRef.current(sc.startFrame); }
+    patchParams((q) => q.delete('scene'));
+  }, [askedScene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 내보내기 (패널 또는 그 화면). 보던 비율이 프로젝트 비율이 아니면 그 비율로, 스틸이면 그 프레임
   const exportBlocked = () => { const ba = beforeAfterOf(sRef.current); return !!ba && !ba.afterId; };
