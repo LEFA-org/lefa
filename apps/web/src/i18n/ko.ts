@@ -250,3 +250,6 @@ import { legalLinks } from './ko/legal-links'; Object.assign(ko, legalLinks); //
 import { userFeedback } from './ko/user-feedback';
 Object.assign(ko, userFeedback);
 import { mediaV31EntryKo } from './ko/media-v31-entry'; Object.assign(ko, mediaV31EntryKo); // Media Lab v3.1 만들기 추천 · Studio 제안
+// 웹 투어 (Media Lab v3.1 R05)
+import { mediaWebTour } from './ko/media-web-tour';
+Object.assign(ko, mediaWebTour);

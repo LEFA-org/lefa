@@ -89,6 +89,7 @@ export const LOADERS: Record<string, () => Promise<M>> = {
   'studio-projects': () => import('./loaders/studio-projects') as Promise<M>,
   'studio-stats': () => import('./loaders/studio-stats') as Promise<M>,
   'studio-versions': () => import('./loaders/studio-versions') as Promise<M>,
+  'studio-web-tour': () => import('./loaders/studio-web-tour') as Promise<M>,
   'support-request': () => import('./loaders/support-request') as Promise<M>,
   'tools': () => import('./loaders/tools') as Promise<M>,
   'tools-media': () => import('./loaders/tools-media') as Promise<M>,

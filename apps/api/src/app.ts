@@ -82,6 +82,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   social: () => import('./actions/social'),
   studio: () => import('./actions/studio'),
   support: () => import('./actions/support'),
+  'web-tours': () => (mediaV2On() ? import('./actions/web-tours') : Promise.resolve({})), // 작품의 웹 투어 게시 (꺼져 있으면 없다)
   'media-outputs': () => (mediaV2On() ? import('./actions/media-outputs') : Promise.resolve({})), // Media Lab 결과를 계정에 보관 (꺼져 있으면 없다)
   'photo-results': () => (photoModeOn() ? import('./actions/photo-results') : Promise.resolve({})), // Photo Mode 촬영 결과 보관 · 작품에 사용 (꺼져 있으면 없다)
   'ops-media': () => import('./actions/ops-media'), // Ops › Media (IA-22): staff만 — 작업 취소 · 끊김 · 변환 취소

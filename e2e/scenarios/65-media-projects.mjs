@@ -69,7 +69,7 @@ export default {
     expect(stepNames.join(',') === 'Source,Type,Setup', `the steps are not Source, Type and Setup: ${stepNames}`);
     expect(await p.getByText('What is the video for?').count() === 0 && await p.getByTestId('wizard-logo').count() === 0 && await p.locator('.lf-mwiz__tpl').count() === 0, 'Purpose, logo or template picking is still on the wizard');
     // Back을 눌러도 고른 것은 남는다
-    await p.getByRole('button', { name: 'Back' }).first().click();
+    await p.getByRole('button', { name: 'Back', exact: true }).first().click();
     await toSource(h1(p));
     expect(await p.getByRole('radio', { name: /E2E Car/ }).first().isChecked(), 'the work was forgotten after Back');
     await sourceContinue(p);

@@ -251,3 +251,6 @@ import { legalLinks } from './ja/legal-links'; Object.assign(ja, legalLinks); //
 import { userFeedback } from './ja/user-feedback';
 Object.assign(ja, userFeedback);
 import { mediaV31EntryJa } from './ja/media-v31-entry'; Object.assign(ja, mediaV31EntryJa); // Media Lab v3.1 作る画面の提案 · Studio の提案
+// 웹 투어 (Media Lab v3.1 R05)
+import { mediaWebTour } from './ja/media-web-tour';
+Object.assign(ja, mediaWebTour);

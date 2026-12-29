@@ -56,6 +56,8 @@ ORDER.push('118-viewer-edges'); Object.assign(NEEDS, { '118-viewer-edges': ['03-
 ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(NEEDS, { '130-explore-first-visit': [], '131-media-benefits-soon': [] });
 // 엔딩 문구 · 안전영역 설계 맞춤 (W2-D): 샘플 원작자 크레딧 줄이 안전영역 안 맨 아래
 ORDER.push('132-conform-credit'); NEEDS['132-conform-credit'] = ['03-signup'];
+// 웹 투어 게시 · 관람 (Media Lab v3.1 — 시드 계정을 쓰고 작업 · 포인트는 DB에 심는다)
+ORDER.push('133-web-tour'); NEEDS['133-web-tour'] = [];
 
 // Media Lab Quick "Camera": 컷마다 시작 · 끝 시점, 미리보기를 끌어 정하기 (편집기 D10 · CAM01~07 · CAMM01~04 — D9 "Camera path"를 바꿨다)
 ORDER.push('141-camera-path'); Object.assign(NEEDS, { '141-camera-path': ['03-signup', '10-upload-publish'] });

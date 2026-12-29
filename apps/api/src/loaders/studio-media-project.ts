@@ -2,6 +2,7 @@ import { requireViewer } from '@api/lib/auth';
 import { healthOf, projectState } from '@api/lib/media-project-status';
 import { getProject, wizardWorks } from '@api/lib/media-projects';
 import { mediaV2On } from '@api/lib/media-v2';
+import { tourPanel } from '@api/lib/web-tours';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -17,5 +18,6 @@ export async function load({ params }: LoadArgs) {
   const works = mine.map((w) => ({ id: w.id, title: w.title }));
   const linked = project!.work ? mine.find((w) => w.id === project!.work!.id) : undefined;
   const workShared = linked ? linked.status === 'published' && (linked.visibility === 'public' || linked.visibility === 'unlisted') : null;
-  return { project: project!, state: projectState(project!, healthOf(project!)), works, workShared, creator: v.displayName };
+  const tour = await tourPanel(v.id, project!.id); // 웹 투어 칸 (R05)
+  return { tour: tour!, project: project!, state: projectState(project!, healthOf(project!)), works, workShared, creator: v.displayName };
 }

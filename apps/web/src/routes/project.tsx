@@ -41,6 +41,7 @@ import { Alert, Button, Chip, DropdownMenu, EmptyState, IconButton, MenuItem, Na
 import type { bom, projectById } from '@api/lib/queries/project';
 import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
+import { TourBlock } from '@/components/tour/TourBlock';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { rich } from '@/components/DocPage';
 import type { load, Tab } from '@api/loaders/project';
@@ -199,13 +200,15 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
   const posts = (log ?? []).slice(0, 3);
   const steps = specs.steps;
   return (
-    <div className="lf-proj-ov">
+    <div className="lf-proj-ov" data-tour={d.tour ? true : undefined}>
       <section className="lf-proj-ov__about lf-stack" aria-label={t.ctx('About', 'project')}>
         <h2 className="lf-h2">{t.ctx('About', 'project')}</h2>
         <p className="lf-detail__body">{p.description || t('No description yet.')}</p>
         {p.tags.length > 0 && <div className="lf-tagwrap">{p.tags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}&tab=projects`} className="lf-proj-tag">#{tag}</Link>)}</div>}
         {sources.some((s) => s.embed) && <Videos list={sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
       </section>
+
+      {d.tour && <div className="lf-proj-ov__tour"><TourBlock view={d.tour} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} /></div>}
 
       <aside className="lf-proj-ov__side">
         <ProjectLinks links={d.externalLinks} isOwner={p.isOwner} />
