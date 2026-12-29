@@ -263,6 +263,7 @@ Object.assign(ja, creatorLabels);
 import { creatorSeries } from './ja/creator-series';
 Object.assign(ja, creatorSeries);
 import { creatorStory } from './ja/creator-story'; Object.assign(ja, creatorStory); // 스토리 쇼케이스
+import { restGallery } from './ja/rest-gallery'; Object.assign(ja, restGallery); // 전시관 게시본 · 전시 구성 사본
 import { creatorPortfolio } from './ja/creator-portfolio'; Object.assign(ja, creatorPortfolio); // 작가 전시관
 import { creatorWork } from './ja/creator-work'; Object.assign(ja, creatorWork); // 작업실 · 작품 목록 · 자동 저장
 import { creatorWorkList } from './ja/creator-work-list'; Object.assign(ja, creatorWorkList); // 작업실 작품 목록 (S01)

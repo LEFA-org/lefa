@@ -10,6 +10,11 @@ export async function saveStory(workId: string, content: unknown, baseVersion: n
   return x.saveStory(v.id, workId, content, baseVersion);
 }
 
+export async function saveStoryCopies(workId: string, content: unknown) {
+  const v = await getViewer(); if (!v) return LOGIN;
+  return x.saveStoryCopies(v.id, workId, content);
+}
+
 export async function publishStory(workId: string, version: number) {
   const v = await getViewer(); if (!v) return LOGIN;
   const r = await x.publishStory(v.id, workId, version);

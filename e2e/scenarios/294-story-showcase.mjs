@@ -86,6 +86,13 @@ export default {
       await axe(anon, 'story light', '.lf-story'); await shot(anon, 'story');
       await anon.emulateMedia({ colorScheme: 'dark' }); await visit(anon); await axe(anon, 'story dark', '.lf-story'); await anon.emulateMedia({ colorScheme: 'light' });
 
+      // 관련 공개 시리즈는 모두 보인다 (직접 들어온 사람)
+      for (const n of ['one', 'two']) sql(`with s as (insert into series (owner_id, title, visibility) select owner_id, 'E2E related ${n}', 'public' from projects where id = '${workId}' returning id)
+        insert into series_works (series_id, project_id, position) select id, '${workId}', 0 from s`);
+      await visit(anon);
+      for (const n of ['one', 'two']) await anon.locator('.lf-story__related').getByRole('link', { name: new RegExp(`E2E related ${n}`) }).waitFor();
+      await axe(anon, 'related series', '.lf-story__related');
+
       // 장면 상세 + 장면 감상 (로그인한 사람)
       await visit(owner);
       await owner.getByRole('link', { name: 'Look closer: Chain trunk' }).first().click();
@@ -124,6 +131,15 @@ export default {
       await owner.getByRole('textbox', { name: /^Your words/ }).fill('This must not overwrite.');
       await owner.getByTestId('story-conflict').waitFor({ timeout: 15000 });
       expect(!sql(`select draft::text from work_stories where work_id = '${workId}'`).includes('must not overwrite'), 'a stale tab overwrote the draft');
+      // 사본으로 저장: 이 탭에서 고친 블록이 숨긴 사본으로 더해지고, 다른 탭이 저장한 것은 그대로
+      await axe(owner, 'conflict', '.lf-se-story');
+      await owner.setViewportSize({ width: 390, height: 844 });
+      await phoneOk(owner, '[data-testid="story-conflict"]', 'phone conflict'); await shot(owner, 'conflict-phone');
+      await owner.setViewportSize({ width: 1440, height: 900 });
+      await owner.getByTestId('story-conflict').getByRole('button', { name: 'Save as a copy' }).click();
+      await owner.getByTestId('story-block').filter({ hasText: '(copy)' }).filter({ hasText: 'Hidden' }).waitFor({ timeout: 15000 });
+      const kept = sql(`select draft::text from work_stories where work_id = '${workId}'`);
+      expect(kept.includes('Saved in the other tab.') && kept.includes('This must not overwrite.'), 'the copy or the other tab’s text is missing');
 
       // 게시 내리기
       await other.getByRole('button', { name: 'Unpublish story' }).click();
@@ -136,6 +152,7 @@ export default {
     } finally {
       sql(`delete from comments where target_kind = 'project' and target_id = '${workId}' and story_block_id is not null`);
       sql(`delete from work_stories where work_id = '${workId}'`);
+      sql(`delete from series where title in ('E2E related one', 'E2E related two')`);
     }
   },
 };

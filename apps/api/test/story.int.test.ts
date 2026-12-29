@@ -108,6 +108,25 @@ describe.skipIf(!url)('story showcase', () => {
     expect(await keyOf(a.id)).toBeDefined();
   });
 
+  it('saves a conflicting tab as hidden copies without touching what the other tab saved', async () => {
+    const id = await work(who.a); const mine = await photo(who.a, 'copy-mine'); const theirs = await photo(who.b, 'copy-theirs');
+    await rpc(who.a, 'saveStory', [id, content(mine.id, mine.id), 0]);
+    await rpc(who.a, 'saveStory', [id, content(mine.id, mine.id), 1]); // 다른 탭이 먼저 저장했다
+    const before = (await row(id))!.draft.blocks;
+    const copy = { blocks: [{ id: 'words-copy', type: 'statement', hidden: false, data: { title: 'Words (copy)', text: 'From the other tab' } }] };
+    expect((await rpc(who.b, 'saveStoryCopies', [id, copy])).data).toMatchObject({ code: 'NOT_FOUND' });
+    expect((await rpc(who.a, 'saveStoryCopies', [id, content(theirs.id, theirs.id)])).data).toMatchObject({ code: 'BAD_INPUT' });
+    expect((await rpc(who.a, 'saveStoryCopies', [id, { blocks: [before[0]] }])).data).toMatchObject({ code: 'BAD_INPUT' }); // id가 겹친다
+    expect((await row(id))!.draft.blocks).toEqual(before);
+    expect((await rpc(who.a, 'saveStoryCopies', [id, copy])).data).toEqual({ ok: true, version: 3 });
+    const after = (await row(id))!.draft.blocks;
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after.at(-1)).toMatchObject({ id: 'words-copy', hidden: true, data: { text: 'From the other tab' } });
+    const many = { blocks: Array.from({ length: 20 }, (_, i) => ({ id: `n${i}`, type: 'statement', hidden: false, data: { title: '', text: 'x' } })) };
+    expect((await rpc(who.a, 'saveStoryCopies', [id, many])).data).toMatchObject({ code: 'BAD_INPUT', error: 'You can’t add more blocks.' });
+    expect((await row(id))!.version).toBe(3);
+  });
+
   it('keeps scene thoughts out of the general list and only on scenes that exist', async () => {
     const id = await work(who.a); const a = await photo(who.a, 'clean', false);
     await rpc(who.a, 'saveStory', [id, content(a.id, a.id), 0]);

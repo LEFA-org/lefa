@@ -5,7 +5,7 @@ import { db } from '@api/lib/db';
 import { profileLinksFrom } from '@api/lib/link-policy';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { normalizeContent } from '@api/lib/portfolio-content';
-import { firstDraft, galleryBase, portfolioRow } from '@api/lib/portfolio-gallery';
+import { firstDraft, frozenChanged, galleryBase, portfolioRow } from '@api/lib/portfolio-gallery';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { latestCover } from '@api/lib/queries/projects';
 import { mediaUrl } from '@api/lib/storage';
@@ -57,6 +57,8 @@ async function space(userId: string, p: typeof profiles.$inferSelect) {
     version: row?.version ?? '',
     draft: row ? normalizeContent(row.draft) : firstDraft(p.featuredProjectIds),
     published: row?.published ? normalizeContent(row.published) : null,
+    // 게시한 뒤 이름 · 소개 · 링크 · 공개 시리즈가 달라졌다 (방문자의 전시관은 게시할 때의 것)
+    liveChanged: row?.published ? await frozenChanged(userId, row.published.frozen) : false,
     base, head: head!, series, exhibitions,
   };
 }

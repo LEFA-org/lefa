@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Columns2,
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Dialog, DropdownMenu, IconButton, Input, MenuItem, NativeSelect, SegmentedControl, Switch, Tag, Textarea, useToast } from 'ultima-ds';
-import { saveStory, unpublishStory, uploadStoryPhoto } from '@/actions/stories';
+import { saveStory, saveStoryCopies, unpublishStory, uploadStoryPhoto } from '@/actions/stories';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -124,6 +124,22 @@ function Editor() {
     return r.file.id;
   };
 
+  // 어긋났을 때 '사본으로 저장': 이 탭에서 새로 만들거나 고친 블록만 숨긴 사본으로 붙인다 (다른 탭이 저장한 것은 그대로)
+  const [copying, setCopying] = useState(false);
+  const mine = () => {
+    const base = new Map((JSON.parse(savedJson) as StoryDoc).blocks.map((b) => [b.id, JSON.stringify(b)]));
+    return doc.blocks.filter((b) => base.get(b.id) !== JSON.stringify(b));
+  };
+  const keepCopy = async () => {
+    setCopying(true);
+    const copies = mine().map((b) => { const c = copyBlock(b); return { ...c, hidden: true, data: { ...c.data, title: `${blockTitle(t, b)}${t(' (copy)')}`.slice(0, STORY_LIMITS.title) } }; });
+    const r = await saveStoryCopies(d.work.id, { blocks: copies }).catch(() => null);
+    if (r && 'ok' in r) { guard.markSaving(); location.reload(); return; }
+    setCopying(false);
+    toast({ title: t(r?.error ?? 'Couldn’t make the copy. Try again.'), tone: 'danger' });
+  };
+  const canCopy = status === 'conflict' && mine().length > 0;
+
   const published = !!d.publishedAt;
   const differs = published && (d.differs || dirty);
   // 게시 확인 · 게시는 S04 화면에서 (작품의 글 · 사진과 함께 한 번에)
@@ -139,7 +155,10 @@ function Editor() {
     : published ? (differs ? t('Published · changes not published yet') : t.ctx('Published', 'story')) : t('Saved · not published');
   const stateTag = <span data-testid="story-status" role="status"><Tag color={status === 'conflict' || status === 'error' ? 'danger' : published && !differs ? 'success' : 'neutral'} dot={false}>{!dirty && status === 'idle' && <Check size={12} aria-hidden />} {state}</Tag></span>;
   const problem = status === 'conflict'
-    ? <Alert tone="warning" title={t('This story was saved somewhere else. Reload to get the latest version.')} data-testid="story-conflict" actions={<Button size="sm" variant="secondary" onClick={() => { guard.markSaving(); location.reload(); }}>{t('Reload')}</Button>}>{t('This tab stopped saving so it won’t overwrite the other one. What you changed here is lost when you reload.')}</Alert>
+    ? <Alert tone="warning" title={t('This story was saved somewhere else. Reload to get the latest version.')} data-testid="story-conflict" actions={<>
+      {canCopy && <Button size="sm" variant="primary" loading={copying} onClick={() => void keepCopy()}>{t('Save as a copy')}</Button>}
+      <Button size="sm" variant="secondary" disabled={copying} onClick={() => { guard.markSaving(); location.reload(); }}>{t('Reload')}</Button>
+    </>}>{canCopy ? t('This tab stopped saving so it won’t overwrite the other one. “Save as a copy” adds the blocks you changed here to the saved story as hidden blocks. Reload drops your changes.') : t('This tab stopped saving so it won’t overwrite the other one. What you changed here is lost when you reload.')}</Alert>
     : status === 'error' ? <Alert tone="danger" title={t(error)} actions={<Button size="sm" variant="secondary" onClick={() => void save()}>{t('Try again')}</Button>}>{null}</Alert> : null;
 
   const cover = (
@@ -357,7 +376,7 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts, r
       {type === 'related' && (
         <div className="lf-stack" style={{ gap: 6 }}>
           <p className="lf-caption">{t('Public series and exhibitions that include this work show under the story. Turn this block off to hide them.')}</p>
-          {related.series && <span>{t('Series')} · {related.series.title}</span>}
+          {[related.series, ...related.moreSeries].map((s) => s && <span key={s.id}>{t('Series')} · {s.title}</span>)}
           {related.exhibitions.map((e) => <span key={e.id}>{t('Exhibition')} · {e.title}</span>)}
           {!related.series && !related.exhibitions.length && <span className="lf-muted">{t('None yet.')}</span>}
         </div>

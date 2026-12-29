@@ -1811,11 +1811,13 @@ export type PortfolioContent = {
   /** 배열 순서 = 표시 순서 */
   sections: { id: (typeof PORTFOLIO_SECTION_IDS)[number]; hidden: boolean }[];
 };
+/** 게시할 때 함께 얼리는 프로필 · 공개 시리즈. 게시 뒤에 저장한 것은 다시 게시해야 방문자의 전시관에 보인다. cover = media id, works = 작품 id(차례대로) */
+export type PortfolioFrozen = { name: string; bio: string; links: ProfileLink[]; series: { id: string; title: string; intro: string; cover: string | null; works: string[] }[] };
 /** 사람마다 하나. published가 null이면 공개 프로필은 지금 화면 그대로 */
 export const portfolios = pgTable('portfolios', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   draft: jsonb('draft').$type<PortfolioContent>().notNull(),
-  published: jsonb('published').$type<PortfolioContent>(),
+  published: jsonb('published').$type<PortfolioContent & { frozen?: PortfolioFrozen }>(),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

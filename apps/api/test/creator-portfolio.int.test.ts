@@ -135,6 +135,52 @@ describe.skipIf(!url)('creator gallery', () => {
     expect((await rpc('publishPortfolio', [content()], who.owner, first.version)).data.ok).toBe(true);
   });
 
+  it('keeps name, introduction, links and public series as published until published again', async () => {
+    const studio = async () => (await load('studio-portfolio', '/studio/portfolio', {}, who.owner)).data.space;
+    const set = (v: Partial<typeof t.profiles.$inferInsert>) => db.update(t.profiles).set(v).where(o.eq(t.profiles.userId, who.owner.id));
+    const link = (label: string) => ({ kind: 'website' as const, label, url: `https://example.com/${label}` });
+    await set({ bio: 'Old words', links: [link('old')] });
+    const cover = async (name: string) => (await db.insert(t.media).values({ ownerId: who.owner.id, kind: 'image', storageKey: `media/${who.owner.id}/${name}-${stamp}.png`, mime: 'image/png', bytes: 1 }).returning())[0]!;
+    const [oldCover, newCover] = [await cover('old-cover'), await cover('new-cover')];
+    const [s] = await db.select().from(t.series).where(o.eq(t.series.title, `Series open ${stamp}`));
+    await db.update(t.series).set({ coverMediaId: oldCover.id, intro: 'Old intro' }).where(o.eq(t.series.id, s!.id));
+    await db.insert(t.seriesWorks).values({ seriesId: s!.id, projectId: proj.a, position: 0 });
+    expect((await rpc('publishPortfolio', [content()], who.owner)).data.ok).toBe(true);
+    expect((await studio()).liveChanged).toBe(false);
+
+    // 저장만 한 것: 이름 · 소개 · 링크 · 시리즈(제목 · 표지 · 작품 · 새 시리즈)
+    await set({ displayName: 'Renamed', bio: 'New words', links: [link('new')] });
+    await db.update(t.series).set({ title: 'Retitled', intro: 'New intro', coverMediaId: newCover.id }).where(o.eq(t.series.id, s!.id));
+    await db.insert(t.seriesWorks).values({ seriesId: s!.id, projectId: proj.b, position: 1 });
+    const [added] = await db.insert(t.series).values({ ownerId: who.owner.id, title: `Series new ${stamp}`, visibility: 'public' }).returning();
+    const before = await profile(null);
+    expect(before.p).toMatchObject({ displayName: 'Gal owner', bio: 'Old words', links: [link('old')] });
+    expect(before.gallery.series).toHaveLength(1);
+    expect(before.gallery.series[0]).toMatchObject({ title: `Series open ${stamp}`, intro: 'Old intro', works: 1 });
+    expect(before.gallery.series[0].coverUrl).toContain('old-cover');
+    // 바꾸기 전 표지 파일은 계속 열리고 정리 대상이 아니다
+    const access = await import('../src/lib/media-access'); const derive = await import('../src/lib/media-derive');
+    expect(await access.mediaAccess(null, oldCover.storageKey)).toBe('public');
+    expect(((await db.execute(o.sql`select ${derive.inUse(o.sql`m.id`)} as u from media m where m.id = ${oldCover.id}`)) as unknown as { u: boolean }[])[0]!.u).toBe(true);
+    // 주인의 초안 미리보기 · 편집 화면은 지금 값, 게시한 뒤 달라졌다고 알린다
+    expect((await profile(who.owner, { preview: 'draft' })).p.displayName).toBe('Renamed');
+    expect((await studio()).liveChanged).toBe(true);
+
+    // 비공개로 바꾼 시리즈 · 작품은 다시 게시하지 않아도 바로 빠진다
+    await db.update(t.series).set({ visibility: 'private' }).where(o.eq(t.series.id, s!.id));
+    expect((await profile(null)).gallery.series).toEqual([]);
+    expect(await access.mediaAccess(null, oldCover.storageKey)).toBeNull();
+    await db.update(t.series).set({ visibility: 'public' }).where(o.eq(t.series.id, s!.id));
+
+    expect((await rpc('publishPortfolio', [content()], who.owner)).data.ok).toBe(true);
+    const after = await profile(null);
+    expect(after.p).toMatchObject({ displayName: 'Renamed', bio: 'New words', links: [link('new')] });
+    expect(after.gallery.series.map((x: any) => x.title)).toEqual(['Retitled', `Series new ${stamp}`]);
+    expect(after.gallery.series[0].works).toBe(2);
+    expect((await studio()).liveChanged).toBe(false);
+    await db.delete(t.series).where(o.eq(t.series.id, added!.id));
+  });
+
   it('does nothing while the flag is off', async () => {
     await rpc('publishPortfolio', [content()], who.owner);
     process.env.CREATOR_SPACE_ENABLED = '';
