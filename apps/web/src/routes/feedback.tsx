@@ -29,7 +29,7 @@ export default function MyFeedback() {
               <Link href={`/feedback/${r.id}`} className="lf-panel lf-fbk-row">
                 <span className="lf-stack lf-grow" style={{ gap: 4, minWidth: 0 }}>
                   <b className="lf-clamp1">{r.title}</b>
-                  <span className="lf-caption">{t(typeLabel(r.type))} · {t(categoryLabel(r.category))} · {t.ago(r.updatedAt)}</span>
+                  <span className="lf-caption">{r.receipt} · {t(typeLabel(r.type))} · {t(categoryLabel(r.category))} · {t.ago(r.updatedAt)}</span>
                 </span>
                 {r.replies > 0 && <Tag color="info">{t('Replies {n}', { n: r.replies })}</Tag>}
                 <FeedbackStatusTag s={r.status} />

@@ -185,7 +185,7 @@
 | 08-09 | Done | 180일 안 쓰면 만료(쓸 때마다 다시 센다), 해시만 저장, 폐기하면 바로 막힘. 범위: 토큰마다 full · read(`api_tokens.scope`, 0031) — 읽기 전용 토큰의 쓰기는 403 `forbidden`. Settings › Connections에서 Read only로 만들 수 있고 목록에 표시. Litor 브라우저 연결은 늘 full (`security-p0.int.test.ts`) |
 | 08-10 | Done | 본문을 읽기 전에 413(RPC 300MB, Litor 업로드 70 · 사진 250 · 설명서 55 · 그 밖 1MB), Litor 쓰기 토큰마다 분당 120, 가입 · 로그인 IP마다, 업로드 사용자마다 시간당 30 · 변환 대기 5개, Import 시간당 10. 횟수는 Postgres(`rate_hits`, 0031)에 적어 API 프로세스가 여러 대여도 함께 센다(같은 키는 advisory lock — 동시 20개 중 5개만), 하루 지난 기록은 워커 정리. 변환 큐 전체 상한 200(넘으면 새 업로드를 잠시 받지 않음) (`limits.int.test.ts`) |
 | 08-11 | Done | 웹 · Litor가 같은 lib/access.ts로 공개 여부 · 댓글 허용 · 차단 · 한 사람 1분 10개를 본다. 같은 IP에서 여러 계정으로 1분 30개까지(`comment-ip`, 프록시가 IP를 붙인 요청만) (`access.int.test.ts` · `limits.int.test.ts`) |
-| 08-12 | Done | `/files/media/*`는 쓰인 곳을 보고 누구나 · 팔로워 · 올린 사람만 · 404(`lib/media-access.ts`, `media-access.int.test.ts`). 공개 파일 1시간 캐시, 나만 보는 파일 no-store, 3D 패키지 `private, max-age=3600` |
+| 08-12 | Done | `/files/media/*`는 쓰인 곳을 보고 누구나 · 팔로워 · 올린 사람만 · 404(`lib/media-access.ts`, `media-access.int.test.ts`). 공개 파일 `no-cache` + ETag(쓸 때마다 다시 확인, 304), 나만 보는 파일 no-store, 3D 패키지 `private, no-cache` + ETag |
 
 ## 09 Smart Parts · Build Ready
 

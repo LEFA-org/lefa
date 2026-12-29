@@ -15,6 +15,8 @@ export * from './motion-edit';
 export * from './camera-ends';
 export * from './submodel-directions';
 export * from './media-clip';
+export * from './swap-failed';
+export * from './export-marks';
 export * from './lighting';
 export * from './light-keys';
 export * from './viewport';

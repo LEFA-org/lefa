@@ -12,5 +12,6 @@ process.env.MAIL_PROVIDER = 'log'; delete process.env.MAIL_PASSWORD;
 delete process.env.BRICKLINK_BASE_URL; delete process.env.BRICKLINK_OFFICIAL_BASE; delete process.env.BRICKLINK_PACE_MS;
 export default defineConfig({
   resolve: { alias: { '@api': fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: { include: ['test/**/*.test.ts'], fileParallelism: false, globalSetup: ['test/global-setup.ts'] },
+  // testTimeout: 그림을 화소 단위로 견주는 테스트가 CI 러너에서 기본 5초를 아슬아슬하게 넘긴다 (media-retouch · media-seq-core)
+  test: { include: ['test/**/*.test.ts'], fileParallelism: false, globalSetup: ['test/global-setup.ts'], testTimeout: 15_000 },
 });

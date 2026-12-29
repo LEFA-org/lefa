@@ -4,11 +4,14 @@ const MB = 1024 * 1024;
 
 export const FEEDBACK_LIMITS = {
   perDay: 20, // TBD 한 사람이 하루에 새로 보내는 수
+  anonPerIpPerDay: 5, // TBD 로그인하지 않고 한 IP(IPv6는 /64)에서 하루에 새로 보내는 수
+  anonAllPerDay: 200, // TBD 로그인하지 않은 사람 전체가 하루에 새로 보내는 수 (IP를 바꿔 가며 보내는 것을 막는 뚜껑)
   commentsPerHour: 60, // TBD
   titleMax: 120, // TBD
-  descriptionMin: 10, // TBD
+  derivedTitleMax: 60, // TBD 제목을 안 적었을 때 내용 첫 줄에서 가져오는 길이
   descriptionMax: 4000, // TBD
   commentMax: 4000, // TBD
+  detailMax: 2000, // TBD 기대한 결과 · 실제 결과 · 재현 경로 한 칸
   linksMax: 5, // TBD
   linkMax: 500,
   filesPerSend: 5, // TBD
@@ -29,6 +32,8 @@ export const FEEDBACK_TYPES = [
   ['feature', 'Feature request', 'Which feature would you like to see?'],
   ['media', 'Media request', 'What image or video do you want to make?'],
   ['quality', 'Output quality', 'What fell short in the result?'],
+  ['expression', 'Work presentation', 'What should your work show differently?'],
+  ['security', 'Privacy or security concern', 'What looked exposed or unsafe?'],
   ['other', 'Other feedback', 'Tell us anything.'],
 ] as const;
 export type FeedbackType = (typeof FEEDBACK_TYPES)[number][0];
@@ -59,6 +64,30 @@ export const typeLabel = (v: string) => FEEDBACK_TYPES.find(([k]) => k === v)?.[
 export const categoryLabel = (v: string) => FEEDBACK_CATEGORIES.find(([k]) => k === v)?.[1] ?? v;
 export const statusOf = (v: string) => FEEDBACK_STATUSES.find(([k]) => k === v) ?? FEEDBACK_STATUSES[0];
 export const priorityLabel = (v: string) => FEEDBACK_PRIORITIES.find(([k]) => k === v)?.[1] ?? v;
+
+/** 제목을 안 적었으면 내용의 첫 줄에서 만든다 */
+export function titleFrom(description: string): string {
+  const line = Array.from(description.trim().split('\n', 1)[0]!.replace(/\s+/g, ' ').trim());
+  const max = FEEDBACK_LIMITS.derivedTitleMax;
+  return line.length > max ? `${line.slice(0, max - 1).join('').trimEnd()}…` : line.join('');
+}
+
+/** 접수 번호: 저장한 id의 앞 8자 (따로 저장하지 않고, 이 번호로는 아무것도 열 수 없다) */
+export const receiptNo = (id: string) => `FB-${id.slice(0, 8).toUpperCase()}`;
+/** 운영 검색창에 적은 접수 번호 → id 앞부분. 접수 번호 모양이 아니면 null */
+export const receiptPrefix = (q: string) => /^FB-([0-9a-f]{8})$/i.exec(q.trim())?.[1]!.toLowerCase() ?? null;
+
+// 작업 단계: 화면 주소의 정해진 검색어와, 화면에 단계 표시(aria-current=step)가 있으면 몇 번째인지. 글자 · id는 담지 않는다
+const STAGE_KEYS = ['tab', 'section', 'mode', 'view', 'filter', 'step'] as const;
+const STAGE_PART = new RegExp(`^(?:(?:${STAGE_KEYS.join('|')})=[a-z0-9_-]{1,20}|at=\\d{1,3}/\\d{1,3})$`);
+/** 모양에 맞는 조각만 남긴다. 브라우저가 만들고 서버가 한 번 더 거른다 */
+export const cleanStage = (raw: string): string | undefined => raw.slice(0, 300).split('&').filter((x) => STAGE_PART.test(x)).slice(0, 8).join('&') || undefined;
+export function stageOf(search: string, at?: { n: number; of: number }): string | undefined {
+  const q = new URLSearchParams(search);
+  const parts = STAGE_KEYS.flatMap((k) => (q.get(k) ? [`${k}=${q.get(k)}`] : []));
+  if (at) parts.push(`at=${at.n}/${at.of}`);
+  return cleanStage(parts.join('&'));
+}
 
 /** 지금 화면 → 관련 기능 (사용자가 바꿀 수 있다) */
 export function categoryForPath(path: string): FeedbackCategory {
@@ -109,7 +138,7 @@ export function cleanLink(raw: string): string | null {
 }
 
 export type FeedbackContext = {
-  page?: string; version?: string;
+  page?: string; version?: string; stage?: string;
   diagnostics?: { userAgent: string; browser: string; os: string; viewport?: string; language?: string; errorCode?: string; logs: string[] };
   project?: { projectId?: string; mediaProjectId?: string; title?: string; settings?: Record<string, string | number | null> };
 };

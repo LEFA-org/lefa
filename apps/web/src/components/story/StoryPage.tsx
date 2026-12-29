@@ -81,13 +81,13 @@ export function StoryPage({ projectId, story, cover, title, description, author,
         )}
         <section className="lf-story__related" aria-label={t('Related information')}>
           {hasRelated && <span className="lf-caption">{t('Related information')}</span>}
-          {related.series && (
-            <Link href={`${creatorHref}/series/${related.series.id}`} className="lf-story__rel">
-              {related.series.cover ? <img src={related.series.cover} alt="" loading="lazy" /> : <span />}
-              <span><span className="lf-caption">{t('Series')}</span><b>{related.series.title}</b><span className="lf-caption">{t('{i} of {n}', { i: related.series.position, n: related.series.count })}</span></span>
+          {[related.series, ...related.moreSeries].map((s) => s && (
+            <Link key={s.id} href={`${creatorHref}/series/${s.id}`} className="lf-story__rel">
+              {s.cover ? <img src={s.cover} alt="" loading="lazy" /> : <span />}
+              <span><span className="lf-caption">{t('Series')}</span><b>{s.title}</b><span className="lf-caption">{t('{i} of {n}', { i: s.position, n: s.count })}</span></span>
               <ChevronRight size={16} aria-hidden />
             </Link>
-          )}
+          ))}
           {related.exhibitions.map((e) => {
             const body = (
               <>

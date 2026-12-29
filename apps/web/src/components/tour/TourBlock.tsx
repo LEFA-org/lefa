@@ -34,7 +34,7 @@ export function TourStage({ view, at, onPick }: { view: TourView; at: number; on
   return (
     <div className="lf-wtour__stage">
       <div className="lf-wtour__frame" style={ratio ? { maxWidth: `calc(70vh * ${ratio})` } : undefined}>
-        <img ref={measure} key={url} className="lf-wtour__img" src={url} alt={point ? pointName(t, point.title, at) : t('Whole view')} onLoad={(e) => measure(e.currentTarget)}
+        <img ref={measure} key={url} className="lf-wtour__img" src={url} alt={point ? point.alt || pointName(t, point.title, at) : t('Whole view')} onLoad={(e) => measure(e.currentTarget)}
           style={zoom ? { transform: `translate(${zoom.x * 100}%, ${zoom.y * 100}%) scale(${zoom.zoom})` } : undefined} />
         {!point && view.points.map((p, i) => p.image === image && p.focus && (
           <button key={p.id} type="button" className="lf-wtour__pin" style={{ left: `${p.focus.cx * 100}%`, top: `${p.focus.cy * 100}%` }} aria-label={t('Show point {n}: {title}', { n: i + 1, title: pointName(t, p.title, i) })} onClick={() => onPick(i)}>

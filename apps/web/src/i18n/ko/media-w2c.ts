@@ -13,7 +13,7 @@ export const mediaW2c: Catalog = {
   // 내보내기 작업 화면 (얼린 판)
   'Made from version {n} of this project': '이 편집 작업의 {n}번째 버전으로 만들었어요',
   'The project has changed since then.': '그 뒤에 편집 작업이 바뀌었어요.',
-  'The project has changed since then. Try again makes this version again.': '그 뒤에 편집 작업이 바뀌었어요. ‘다시 시도’를 누르면 이 버전으로 다시 만들어요.',
+  'The project has changed since then. Try again makes this version again, using the new file where you replaced one that failed.': '그 뒤에 편집 작업이 바뀌었어요. ‘다시 시도’를 누르면 이 버전으로 다시 만들고, 실패한 파일을 바꿨다면 그 자리에는 새 파일을 써요.',
   'Open the project as it is now': '지금 편집 작업 열기',
   // 내보내기 시작 오류
   'Something in this project can’t be exported. Open it in the editor and check it.': '이 편집 작업에 내보낼 수 없는 부분이 있어요. 편집기에서 열어 확인해 주세요.',

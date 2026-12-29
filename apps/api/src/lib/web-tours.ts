@@ -3,7 +3,7 @@
 //  - 작업의 관람 포인트(snapshot.viewpoints)를 작품에 잇는 것(draft)만으로는 아무것도 공개되지 않는다
 //  - 게시할 때 내용을 얼리고(published), 사진은 메타데이터를 지운 새 사본(media 행, 파일 이름 tour-…)만 공개한다. 원본 파일 · 주소 · 작업 정보는 응답에 넣지 않는다
 //  - 작업을 고치거나 지워도 게시본은 그대로. 바꾸려면 다시 게시(교체) — 미리보기에서 본 내용(hash)과 같을 때만
-//  - 게시 해제하면 게시본과 사본을 지운다. 이미 받은 파일 · 브라우저 캐시(TOUR_CACHE_SECONDS)는 회수하지 못한다
+//  - 게시 해제하면 게시본과 사본을 지운다. 브라우저는 쓸 때마다 다시 묻고 404를 받는다 (lib/revalidate). 이미 내려받아 저장한 파일은 회수하지 못한다
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { media, type WebTourContent } from '@lefa/db';
@@ -56,14 +56,14 @@ async function draftOf(userId: string, mediaProjectId: string, snapshot: unknown
     if (!f) return { points, files, content: null, problem: PHOTO_GONE };
     let image = files.findIndex((x) => x.media === f.media);
     if (image < 0) image = files.push(f) - 1;
-    out.push({ id: p.id, title: p.title, description: p.description, image, focus: p.focus });
+    out.push({ id: p.id, title: p.title, description: p.description, ...(p.alt ? { alt: p.alt } : {}), image, focus: p.focus });
   }
   const images = files.map((f) => ({ source: f.media, media: f.media }));
   const hash = createHash('sha256').update(JSON.stringify([images.map((i) => i.source), out])).digest('hex');
   return { points, files, content: { hash, images, points: out }, problem: null };
 }
 
-const comparable = (c: WebTourContent) => c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, file: c.images[p.image]?.source ?? null, focus: p.focus }));
+const comparable = (c: WebTourContent) => c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, alt: p.alt, file: c.images[p.image]?.source ?? null, focus: p.focus }));
 
 async function viewOf(c: WebTourContent): Promise<TourView> {
   const ids = c.images.map((i) => i.media);
@@ -71,7 +71,7 @@ async function viewOf(c: WebTourContent): Promise<TourView> {
   const key = new Map(rows.map((r) => [r.id, r.storage_key]));
   return {
     images: c.images.map((i) => ({ url: key.has(i.media) ? mediaUrl(key.get(i.media)!) : '' })),
-    points: c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, image: p.image, focus: p.focus })),
+    points: c.points.map((p) => ({ id: p.id, title: p.title, description: p.description, ...(p.alt ? { alt: p.alt } : {}), image: p.image, focus: p.focus })),
   };
 }
 
@@ -178,7 +178,7 @@ export async function publishTour(userId: string, tourId: string, expectHash: st
   if (draft.content.hash !== expectHash) return CHANGED;
   if (tour.status === 'published' && tour.published?.hash === expectHash) return { ok: true };
   // 방문자에게 보이는 글이라 게시하는 자리에서 거른다
-  const rude = contentError(...draft.content.points.flatMap((p) => [p.title, p.description]));
+  const rude = contentError(...draft.content.points.flatMap((p) => [p.title, p.description, p.alt ?? '']));
   if (rude) return { error: rude, code: 'BAD_INPUT' };
   if (await rateLimited(`web-tour-publish:${userId}`, ...TOUR_PUBLISH_LIMIT)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
 

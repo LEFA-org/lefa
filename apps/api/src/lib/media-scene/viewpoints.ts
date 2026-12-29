@@ -25,6 +25,8 @@ export type Viewpoint = {
   id: string
   title: string
   description: string
+  /** 대체 설명 (PRD R05 — 화면 읽기 프로그램이 읽는다). 없으면 제목을 읽는다 (선택 필드, 판 올림 없음) */
+  alt?: string
   source: PhotoViewpointSource | ModelViewpointSource
   /** 다른 작업에서 복사해 온 경우의 출처 */
   origin?: { pointId: string; hash: string }
@@ -33,3 +35,4 @@ export type Viewpoint = {
 export const MAX_VIEWPOINTS = 8 // TBD
 export const VIEWPOINT_TITLE_MAX = 30 // TBD
 export const VIEWPOINT_DESCRIPTION_MAX = 120 // TBD
+export const VIEWPOINT_ALT_MAX = 200 // TBD (스토리 장면의 대체 설명과 같은 길이)

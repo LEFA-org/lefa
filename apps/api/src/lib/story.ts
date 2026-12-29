@@ -8,6 +8,7 @@ import { media, type StoryContent } from '@lefa/db';
 import { isUuid } from './analytics-events';
 import { contentError } from './content-filter';
 import { creatorSpaceOn } from './creator-space';
+import { CREATOR_SPACE_LIMITS } from './creator-space-config';
 import { db } from './db';
 import { today } from './exhibitions';
 import { rateLimited, SLOW_DOWN } from './limits';
@@ -71,6 +72,22 @@ export async function saveStory(userId: string, workId: unknown, content: unknow
     ? sql`insert into work_stories (work_id, draft, version) values (${workId}, ${json}::jsonb, 1) on conflict (work_id) do nothing returning version`
     : sql`update work_stories set draft = ${json}::jsonb, version = version + 1, updated_at = now() where work_id = ${workId} and version = ${baseVersion} returning version`) as unknown as { version: number }[];
   return r ? { ok: true, version: r.version } : CONFLICT;
+}
+
+/** 다른 탭과 어긋났을 때 '사본으로 저장': 이 탭에서 고친 블록(새 id)을 저장된 전시 구성 끝에 숨긴 블록으로 붙인다. 있던 블록은 그대로다 */
+export async function saveStoryCopies(userId: string, workId: unknown, content: unknown): Promise<StoryResult<{ version: number }>> {
+  if (!isUuid(workId) || !(await ownedWork(userId, workId))) return NOT_FOUND;
+  const parsed = parseStory(content);
+  if (!parsed.ok) return { error: parsed.error, code: 'BAD_INPUT' };
+  if (!(await checkRefs(userId, parsed.story))) return PHOTO_GONE;
+  return await db.transaction(async (tx) => {
+    const row = await storyRow(workId, tx, true);
+    if (!row) return CONFLICT;
+    const next = parseStory({ blocks: [...read(row.draft).blocks, ...parsed.story.blocks.map((b) => ({ ...b, hidden: true }))] }); // 블록 수 한도 · id 겹침
+    if (!next.ok) return { error: next.error, code: 'BAD_INPUT' };
+    const [r] = await tx.execute(sql`update work_stories set draft = ${JSON.stringify(next.story)}::jsonb, version = version + 1, updated_at = now() where work_id = ${workId} returning version`) as unknown as { version: number }[];
+    return { ok: true, version: r!.version };
+  });
 }
 
 /** 게시본만 쓰던 사본(story-…)을 지운다 */
@@ -231,6 +248,8 @@ export type SeriesNav = {
 };
 export type StoryRelated = {
   series: SeriesNav['series'] | null; prev: RelatedWork | null; next: RelatedWork | null;
+  /** 이 작품이 든 다른 전체 공개 시리즈 (먼저 만든 것부터) */
+  moreSeries: SeriesNav['series'][];
   /** page = 관람 페이지가 있다 ("이력만" 전시는 링크를 걸지 않는다) */
   exhibitions: { id: string; title: string; startsOn: string | null; endsOn: string | null; cover: string | null; page: boolean }[];
 };
@@ -248,7 +267,7 @@ export async function seriesNav(viewerId: string | null, workId: string, ownerId
   const which = seriesId ? sql`s.id = ${seriesId} and (s.visibility <> 'private'${viewerId === ownerId ? sql` or true` : sql``})` : sql`s.visibility = 'public'`;
   const [s] = await db.execute(sql`select s.id, s.title, (select cm.storage_key from media cm where cm.id = s.cover_media_id and cm.owner_id = s.owner_id) as cover
     from series s join series_works sw on sw.series_id = s.id
-    where sw.project_id = ${workId} and s.owner_id = ${ownerId} and ${which} order by s.created_at limit 1`) as unknown as { id: string; title: string; cover: string | null }[];
+    where sw.project_id = ${workId} and s.owner_id = ${ownerId} and ${which} order by s.created_at, s.id limit 1`) as unknown as { id: string; title: string; cover: string | null }[];
   if (!s) return null;
   const works = await db.execute(sql`select pr.id, pr.title, extract(year from coalesce(pr.published_at, pr.created_at))::int as year, ${cover(liveCover)} as cover
     from series_works sw join projects pr on pr.id = sw.project_id
@@ -266,6 +285,11 @@ export async function seriesNav(viewerId: string | null, workId: string, ownerId
 /** 시리즈의 이전 · 다음 작품 · 참여 전시: 전체 공개한 것만 (링크 공개 · 비공개 · 숨김 · 정지는 제목도 나가지 않는다). ?series=의 시리즈가 있으면 그것을 따른다 */
 export async function storyRelated(viewerId: string | null, workId: string, ownerId: string, seriesId?: string): Promise<StoryRelated> {
   const nav = (seriesId ? await seriesNav(viewerId, workId, ownerId, seriesId) : null) ?? await seriesNav(viewerId, workId, ownerId);
+  // 관련 시리즈 전부 (직접 들어온 사람도 고를 수 있게). 위의 것까지 합쳐 상한까지
+  const max = CREATOR_SPACE_LIMITS.series.related;
+  const ids = nav ? await db.execute(sql`select s.id from series s join series_works sw on sw.series_id = s.id
+    where sw.project_id = ${workId} and s.owner_id = ${ownerId} and s.visibility = 'public' and s.id <> ${nav.series.id} order by s.created_at, s.id limit ${max - 1}`) as unknown as { id: string }[] : [];
+  const more = await Promise.all(ids.map((s) => seriesNav(viewerId, workId, ownerId, s.id)));
   // 끝난 뒤 '안내만'인 전시는 작품과의 연결도 내보내지 않는다 (lib/exhibitions). 표지는 현장 사진(관람 페이지만 열린다), 없으면 참여 작품의 첫 표지
   const ex = await db.execute(sql`select e.id, e.title, e.starts_on::text as starts_on, e.ends_on::text as ends_on, e.mode = 'page' as page,
       coalesce(
@@ -279,11 +303,12 @@ export async function storyRelated(viewerId: string | null, workId: string, owne
     order by e.starts_on desc nulls last limit 3`) as unknown as { id: string; title: string; starts_on: string | null; ends_on: string | null; page: boolean; cover: string | null }[];
   return {
     series: nav?.series ?? null, prev: nav?.prev ?? null, next: nav?.next ?? null,
+    moreSeries: more.flatMap((n) => (n ? [n.series] : [])),
     exhibitions: ex.map((e) => ({ id: e.id, title: e.title, startsOn: e.starts_on, endsOn: e.ends_on, cover: e.cover ? mediaUrl(e.cover) : null, page: e.page })),
   };
 }
 
-export type StoryViewpoint = { key: string; title: string; description: string; mediaId: string; focus: StoryFocus | null; source: string };
+export type StoryViewpoint = { key: string; title: string; description: string; alt: string; mediaId: string; focus: StoryFocus | null; source: string };
 export type StoryPost = { id: string; date: string; title: string; text: string; mediaId: string | null };
 
 /** 이 작품에 이은 작업의 관람 포인트 (S03 "관람 포인트에서 가져오기"). Media Lab v2가 꺼져 있으면 없다 */
@@ -299,7 +324,7 @@ async function viewpointsFor(userId: string, workId: string): Promise<StoryViewp
       where m.owner_id = ${userId} and m.kind in ('image', 'render', 'snapshot') and (a.id in (${inList(ids)}) or m.id in (${inList(ids)}))`) as unknown as { ref: string; media: string }[];
     for (const p of points) {
       const f = files.find((x) => x.ref === p.file || x.media === p.file);
-      if (f) out.push({ key: `${mp.id}:${p.id}`, title: p.title, description: p.description, mediaId: f.media, focus: p.focus && p.focus.zoom > 1 ? p.focus : null, source: mp.title });
+      if (f) out.push({ key: `${mp.id}:${p.id}`, title: p.title, description: p.description, alt: p.alt ?? '', mediaId: f.media, focus: p.focus && p.focus.zoom > 1 ? p.focus : null, source: mp.title });
     }
   }
   return out;

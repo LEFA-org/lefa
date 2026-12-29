@@ -10,7 +10,7 @@ export const mediaW2c: Catalog = {
   None: 'なし',
   'Made from version {n} of this project': 'このプロジェクトのバージョン{n}から作りました',
   'The project has changed since then.': 'その後、プロジェクトが変更されました。',
-  'The project has changed since then. Try again makes this version again.': 'その後、プロジェクトが変更されました。再試行すると、このバージョンのまま作り直します。',
+  'The project has changed since then. Try again makes this version again, using the new file where you replaced one that failed.': 'その後、プロジェクトが変更されました。再試行するとこのバージョンで作り直し、失敗したファイルを差し替えた場所には新しいファイルを使います。',
   'Open the project as it is now': '現在のプロジェクトを開く',
   'Something in this project can’t be exported. Open it in the editor and check it.': 'このプロジェクトには書き出せない部分があります。エディターで開いて確認してください。',
   'This project is too large to export.': 'このプロジェクトは大きすぎて書き出せません。',

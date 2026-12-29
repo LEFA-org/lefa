@@ -1,5 +1,6 @@
 // 링크 공개 (S1): Studio에서 Link-only를 골라 공개 → 주소로는 누구나 열리고(noindex) Explore · 검색 · sitemap에는 없다 →
-// Public으로 바꾸면 나온다 → Private(공개 내리기)와 지운 뒤에는 주소도 404 (SHW-04)
+// Public으로 바꾸면 나온다 → Private(공개 내리기)와 지운 뒤에는 주소도 404 · noindex (SHW-04),
+// 방문자 브라우저가 받아 둔 사진 · 공유 카드도 다시 묻고 막힌다 (R12)
 import { fileURLToPath } from 'node:url';
 import { confirmDialog, createWork, editorTab, publishProject } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
@@ -66,12 +67,29 @@ export default {
     await anon.goto(page);
     expect(await robots() === null, 'the public page says noindex');
 
+    // 방문자 브라우저가 사진과 공유 카드를 받아 둔다 (캐시에 남는다)
+    await anon.goto(page, { waitUntil: 'networkidle' });
+    const src = await anon.locator('img[src^="/files/media/"]').first().getAttribute('src');
+    const card = `/og/projects/${id}.png`;
+    const cached = () => anon.evaluate(async ([photo, og]) => {
+      const a = await fetch(photo); const b = await fetch(og);
+      return { photo: a.status, card: b.headers.get('etag') };
+    }, [src, card]);
+    const before = await cached();
+    expect(before.photo === 200 && !!before.card, `the public photo or card is missing: ${JSON.stringify(before)}`);
+
     // Private = 공개 내리기: 주소도 없는 것처럼. 지워도 404
     await p.goto(`${base}/studio/projects/${id}?tab=publish`);
     await pick('Who can see it', 'Private'); // 공개를 내리면 고르기가 "When you publish"로 돌아간다
     await p.getByRole('radiogroup', { name: 'When you publish' }).waitFor({ timeout: 8000 });
     const status = async () => (await anon.request.get(page)).status();
     expect(await status() === 404, 'the unpublished page is still there');
+    await anon.goto(page);
+    expect(await anon.locator('meta[name="robots"][content="noindex"]').count() > 0, 'the 404 page does not say noindex');
+    const after = await cached(); // 같은 브라우저 · 같은 주소 — 캐시에 기대지 않고 새 답을 받아야 한다
+    expect(after.photo === 404, `the browser still shows the cached photo (${after.photo})`);
+    expect(after.card !== before.card, 'the browser still shows the old share card');
+    expect(!(await (await anon.request.get(`${base}/sitemap.xml`)).text()).includes(`/projects/${id}<`), 'the sitemap still lists the private work');
     await p.goto(`${base}/studio/projects/${id}?tab=publish`);
     await p.getByRole('region', { name: 'Delete work' }).getByRole('button', { name: 'Delete' }).click();
     await Promise.all([p.waitForURL(/\/studio\/projects\?deleted=1/, { timeout: 10000 }), confirmDialog(p)]);

@@ -1,6 +1,6 @@
 // Studio IA v2 S7 · Media Lab 왕복 (D22 C1 ~ C5 · A6): 작품(공개)의 사진·3D 탭에서 사진 하나를 골라 "Edit in Media Lab" → 새 작업 Setup에 그 사진이 이미 골라져 있다(다시 올리지 않는다) →
 // 취소(뒤로 가기)하면 탭 · 고른 사진이 돌아오고 작품은 그대로 → 다시 들어가 Create project → 편집기 위 막대 "← 작품 이름" → 스틸 PNG를 만든다 → 결과 화면에서 저장 전에는 Apply가 꺼져 있다 →
-// Save to my account → Add to gallery → 다시 적용해도 사진은 하나 → Use as cover = 맨 앞 + 표지(공개본은 그대로, Publish changes 안내) → Open in Showcase가 결과를 고른다 →
+// Save to my account → Add to gallery → 다시 적용해도 사진은 하나 → Use as cover = 맨 앞 + 표지(공개본은 그대로, 게시 확인 안내) → Open in Showcase가 결과를 고른다 →
 // 편집 작업 줄 · 이어서/새로 대화상자 → Continue editing → ← 작품이 고른 자료를 되살린다. axe(다크 · 라이트, 애니메이션이 끝난 뒤) · 키보드(라디오 ←/→) · 휴대폰 390px(가로 넘침 없음 · 44px).
 // E2E_MEDIA_V2=0으로 돌리면: 작품 화면에 Edit in Media Lab · 편집 작업 줄 · Make a promo가 없고 사진 · 표지는 그대로 동작한다.
 // 이 시나리오만의 새 계정(e2e-*@lefa.local — 끝나면 e2e:cleanup이 지운다) · 이 파일이 그리는 PNG로 돈다
@@ -175,7 +175,7 @@ export default {
     }, [sqlRun(`select id from media_outputs where job_id = '${job}'`), work]);
     expect(twice.every((s) => s === 200), `applying again answered ${twice}`);
     expect(gallery().split(',').length === 4, `applying twice added another photo: ${gallery()}`);
-    await p.getByText('This work is public. Visitors see the change after you press Publish changes on the work.').waitFor();
+    await p.getByText('This work is public. Visitors see the change after you open Check and publish on the work and replace the published version.').waitFor();
 
     // 6. Use as cover = 맨 앞 + 표지. 공개본은 그대로
     await panel.getByText('Use as cover').click();

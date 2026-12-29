@@ -10,7 +10,7 @@ import { AUDIO_CODEC_ORDER } from '@api/lib/media-export/capability';
 import { BitmapCache, maxMediaZoom } from '@api/lib/media-export/photo-decode';
 import { boxRect, containRect, creditLine, sourceFrame, stillFrame, transitionMix, wrapText } from '@api/lib/media-export/render-plan';
 import type { Size } from '@api/lib/media-layout';
-import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
+import { evaluate, leaderPx, modelInfoOf, sceneFrameView, videoAudioPlan, tagFailedAsset, type EvalContext, type FrameState, type Leader, type ModelInfo, type OverlayState, type ProjectSnapshot, type SceneFrame, type TextFormatter } from '@api/lib/media-scene';
 import { projectAudioSchedule } from '@api/lib/media-scene/audio-edit';
 import { audioEvents } from '@api/lib/media-scene/audio-events';
 import { scheduleSfx } from './sfx-synth';
@@ -63,8 +63,16 @@ async function fetchOk(url: string, signal?: AbortSignal) {
   return r;
 }
 
-/** 스냅샷이 쓰는 자산만 불러온다: 모델은 출력 크기의 화면 밖 상자에 뷰어 하나씩, 사진은 ImageBitmap, 영상은 video 요소, 음원은 AudioBuffer */
+/** 어느 파일을 못 불러왔는지 실패 사유에 남긴다 — Try again이 그 파일을 바꾼 새 파일로 넣는다 (취소는 그대로) */
+const tagged = (e: unknown, assetId: string | null) => (assetId && e instanceof Error && !(e instanceof Cancelled) ? new Error(tagFailedAsset(e.message, assetId)) : e);
+
 async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, skip: ReadonlySet<SceneAsset['kind']> = new Set()): Promise<Loaded> {
+  const at: { id: string | null } = { id: null }; // 지금 불러오는 파일 (모델은 버전으로 가리니 적지 않는다)
+  try { return await loadEach(at, run, size, signal, skip); } catch (e) { throw signal?.aborted ? e : tagged(e, at.id); }
+}
+
+/** 스냅샷이 쓰는 자산만 불러온다: 모델은 출력 크기의 화면 밖 상자에 뷰어 하나씩, 사진은 ImageBitmap, 영상은 video 요소, 음원은 AudioBuffer */
+async function loadEach(at: { id: string | null }, run: ProjectRun, size: Size, signal: AbortSignal | undefined, skip: ReadonlySet<SceneAsset['kind']>): Promise<Loaded> {
   const s = run.snapshot;
   const bgIds = new Set(backgroundImageIds(s));
   const used = new Set([...s.scenes.flatMap((sc) => sc.assetRefs), ...bgIds, ...s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((a): a is string => !!a)))]);
@@ -73,11 +81,12 @@ async function loadAssets(run: ProjectRun, size: Size, signal?: AbortSignal, ski
   const sceneRefs = new Set(s.scenes.flatMap((sc) => sc.assetRefs));
   const overlayRefs = new Set(s.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.assetId).filter((x): x is string => !!x))));
   const blobs = new Map<string, Blob>(); const zoom = maxMediaZoom(s.scenes);
-  const out: Loaded = { models: new Map(), images: new Map(), bgPhotos: new Map(), blobs, photos: new BitmapCache((id) => decodePhoto(blobs.get(id)!, size, zoom), (b) => b.close()), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format, ...(credit ? { credit: true } : {}) }, hosts: [],
+  const out: Loaded = { models: new Map(), images: new Map(), bgPhotos: new Map(), blobs, photos: new BitmapCache((id) => decodePhoto(blobs.get(id)!, size, zoom).catch((e: unknown) => { throw tagged(e, id); }), (b) => b.close()), videos: new Map(), audio: new Map(), ctx: { models: {}, format: run.format, ...(credit ? { credit: true } : {}) }, hosts: [],
     credit, aspect: s.aspect };
   for (const a of run.assets) {
     if (!used.has(a.id) || skip.has(a.kind)) continue;
     if (signal?.aborted) throw new Cancelled();
+    at.id = a.kind === 'model' ? null : a.id;
     if (a.kind === 'model') {
       if (!a.revisionId) throw new Error('MISSING_PARTS: the 3D model of this project is missing.');
       const host = document.createElement('div');

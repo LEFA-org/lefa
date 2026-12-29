@@ -17,7 +17,7 @@ import { Button, Field, IconButton, Input, NativeSelect, SegmentedControl, Switc
 import '@/styles/gallery-editor.css';
 
 // Studio › 전시관 (A02, CREATOR_SPACE_ENABLED). 초안은 고치는 대로 저장하고(방문자에게는 안 보인다), 게시해야 공개 프로필이 바뀐다.
-// 이름 · 사진 · 소개 · 링크 · 작품 순서는 '작가 소개' 안의 예전 화면 그대로 — 그쪽은 저장하면 바로 보인다
+// 이름 · 사진 · 소개 · 링크 · 작품 순서는 '작가 소개' 안의 예전 화면 그대로. 게시한 전시관의 이름 · 소개 · 링크 · 공개 시리즈는 게시할 때의 것이고, 사진 · 작품 순서는 저장하면 바로 보인다
 
 type Data = Awaited<ReturnType<typeof load>>;
 type Space = NonNullable<Data['space']>;
@@ -71,7 +71,7 @@ export function GalleryEditor({ d, space, profile }: { d: Data; space: Space; pr
   const status = save === 'saved' && unsaved ? 'saving' : save;
 
   const published = space.published;
-  const changed = !published || !sameContent(draft, published);
+  const changed = !published || space.liveChanged || !sameContent(draft, published);
   const path = profileHref(space.head);
   const view = resolveGallery(space.base, draft);
   const byId = new Map(space.base.works.map((w) => [w.id, w]));
@@ -208,7 +208,7 @@ export function GalleryEditor({ d, space, profile }: { d: Data; space: Space; pr
             </div>
             <div className="lf-ge-card__body" hidden={open !== 'author'}>
               <Field label={t('One-line introduction')} optional><Input value={draft.tagline} maxLength={LIMITS.tagline} onChange={(e) => patch({ tagline: e.currentTarget.value })} /></Field>
-              <p className="lf-caption">{t('The fields below are your profile. Saving them changes your public page right away.')}</p>
+              <p className="lf-caption">{published ? t('The fields below are your profile. Your gallery shows a new name, introduction and links after you publish. Photos and the work order change right away.') : t('The fields below are your profile. Saving them changes your public page right away.')}</p>
               {profile}
             </div>
           </div>

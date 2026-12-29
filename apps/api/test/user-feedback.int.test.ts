@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { categoryForPath, cleanLink, redactLog, safePage } from '../src/lib/user-feedback-config';
+import { categoryForPath, cleanLink, cleanStage, FEEDBACK_LIMITS as L, receiptNo, receiptPrefix, redactLog, safePage, stageOf, titleFrom } from '../src/lib/user-feedback-config';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -23,6 +23,26 @@ describe('feedback rules', () => {
   it('takes only http(s) reference links', () => {
     expect(cleanLink('https://instagram.com/p/abc')).toBe('https://instagram.com/p/abc');
     for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'https://user:pw@example.com', 'nonsense']) expect(cleanLink(bad)).toBeNull();
+  });
+});
+
+describe('feedback title, receipt number and work step', () => {
+  it('makes a title from the first line of what was written', () => {
+    expect(titleFrom('  Export   stops  \nmore detail')).toBe('Export stops');
+    const long = titleFrom('a'.repeat(L.derivedTitleMax + 20));
+    expect(Array.from(long)).toHaveLength(L.derivedTitleMax);
+    expect(long.endsWith('…')).toBe(true);
+    expect(Array.from(titleFrom('🧱'.repeat(100)))).toHaveLength(L.derivedTitleMax); // 이모지를 반으로 자르지 않는다
+  });
+  it('writes a receipt number that operators can search', () => {
+    expect(receiptNo('0a1b2c3d-0000-0000-0000-000000000000')).toBe('FB-0A1B2C3D');
+    expect(receiptPrefix(' fb-0A1B2C3D ')).toBe('0a1b2c3d');
+    expect(receiptPrefix('FB-%')).toBeNull();
+  });
+  it('keeps only the fixed words of the work step', () => {
+    expect(stageOf('?tab=showcase&section=model&q=private&scene=0a1b2c3d-0000-0000-0000-000000000000', { n: 2, of: 3 })).toBe('tab=showcase&section=model&at=2/3');
+    expect(stageOf('')).toBeUndefined();
+    expect(cleanStage('tab=My secret&mode=fine&token=abc&at=1/2x')).toBe('mode=fine');
   });
 });
 
@@ -61,17 +81,100 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('feedback system', () => {
 
   it('checks the fields, links and files', async () => {
     const send = (extra: Record<string, string | null>, more: [string, string | File][] = []) => form('sendUserFeedback', [...base(extra), ...more], who.ana);
-    expect(await form('sendUserFeedback', base(), null)).toMatchObject({ error: 'Log in first.' });
+    // 로그인한 화면에서 보낸 것은 로그인이 풀리면 이름 없이 받지 않는다
+    expect(await form('sendUserFeedback', [...base(), ['member', 'true']], null)).toMatchObject({ error: 'Log in first.' });
     expect(await send({ type: 'rant' })).toMatchObject({ field: 'type' });
     expect(await send({ category: 'nope' })).toMatchObject({ field: 'category' });
-    expect(await send({ title: ' ' })).toMatchObject({ field: 'title' });
-    expect(await send({ description: 'short' })).toMatchObject({ field: 'description' });
+    expect(await send({ description: '  ' })).toMatchObject({ field: 'description' });
+    expect(await send({ description: 'x'.repeat(L.descriptionMax + 1) })).toMatchObject({ field: 'description' });
+    for (const field of ['expected', 'actual', 'steps']) expect(await send({ [field]: 'x'.repeat(L.detailMax + 1) })).toMatchObject({ field });
     expect(await send({}, [['link', 'javascript:alert(1)']])).toMatchObject({ field: 'links' });
     expect(await send({}, [['file', new File(['<svg/>'], 'x.png', { type: 'image/png' })]])).toMatchObject({ field: 'files' });
     expect(await send({}, Array.from({ length: 6 }, () => ['file', shot()] as [string, File]))).toMatchObject({ field: 'files' });
     // 합이 100MB를 넘으면 읽기 전에 막는다
     const half = () => new File([new Uint8Array(51 * 1024 * 1024)], 'v.mp4', { type: 'video/mp4' });
     expect(await send({}, [['file', half()], ['file', half()]])).toMatchObject({ field: 'files', error: 'Attachments can add up to 100 MB at a time.' });
+  });
+
+  it('needs only a short text: the title, type and feature are filled in, and a receipt number comes back', async () => {
+    const sent = await form('sendUserFeedback', [['description', 'Too dark\nthe whole page'], ['page', '/studio/projects'], ['stage', 'tab=parts&evil=<b>']], who.ana);
+    expect(sent).toMatchObject({ ok: true, receipt: receiptNo(sent.id) });
+    const [f] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, sent.id));
+    expect(f).toMatchObject({ type: 'other', category: 'studio', title: 'Too dark', expected: '', actual: '', steps: '' });
+    expect((f!.context as { stage: string }).stage).toBe('tab=parts');
+
+    const full = await form('sendUserFeedback', [...base({ type: 'security' }), ['expected', 'Hidden'], ['actual', 'Visible'], ['steps', '1. Open it']], who.ana);
+    expect((await load('feedback-detail', `/feedback/${full.id}`, { id: full.id }, who.ana)).data.item).toMatchObject({ receipt: full.receipt, type: 'security', expected: 'Hidden', actual: 'Visible', steps: '1. Open it' });
+    expect((await load('feedback', '/feedback', {}, who.ana)).data.rows.find((r: { id: string }) => r.id === full.id).receipt).toBe(full.receipt);
+    expect((await form('sendUserFeedback', base({ type: 'expression' }), who.ana)).ok).toBe(true);
+    const found = (await load('ops-feedback', '/ops/feedback', {}, who.staff, { q: full.receipt })).data.rows;
+    expect(found.map((r: { id: string }) => r.id)).toEqual([full.id]);
+  });
+
+  it('takes feedback without logging in: no files, no project, limited per IP, IP not stored, and nobody else can read it', async () => {
+    const ip = `203.0.113.${stamp % 250}`;
+    const anon = async (fields: [string, string | File][], from = ip) => {
+      const f = new FormData(); for (const [k, v] of fields) f.append(`__0:${k}`, v);
+      f.set('__args', wire.encode([{ __form: 0 }]));
+      return wire.decode<{ data?: any }>(await (await app.request('http://lefa.local/api/rpc/user-feedback/sendUserFeedback', { method: 'POST', body: f, headers: { 'x-lefa-rpc': '1', 'x-forwarded-for': from } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const work = '0a1b2c3d-0000-0000-0000-000000000000';
+    expect(await anon([['description', 'with a file'], ['file', shot()]])).toMatchObject({ field: 'files', error: 'Log in to attach files.' });
+    const clientKey = crypto.randomUUID();
+    const fields: [string, string][] = [['description', `Anonymous ${stamp}`], ['page', `/projects/${work}`], ['shareProject', 'true'], ['clientKey', clientKey]];
+    const [first, again] = [await anon(fields), await anon(fields)];
+    expect(again).toEqual(first);
+    const [f] = await db.select().from(t.feedbacks).where(o.eq(t.feedbacks.id, first.id));
+    expect(f).toMatchObject({ userId: null, category: 'viewer' });
+    expect(f!.context).toEqual({ page: '/projects/[id]' });
+    expect(JSON.stringify(f)).not.toContain(ip);
+    expect((await db.execute(o.sql`select count(*)::int as n from rate_hits where key like ${`%${ip}%`}`) as unknown as { n: number }[])[0]!.n).toBe(0);
+
+    // 남의 눈에는 없는 것
+    for (const as of [who.ana, who.ben]) {
+      expect(await load('feedback-detail', `/feedback/${first.id}`, { id: first.id }, as)).toMatchObject({ notFound: true });
+      expect((await load('feedback', '/feedback', {}, as)).data.rows.map((r: { id: string }) => r.id)).not.toContain(first.id);
+      expect(await form('replyToFeedback', [['content', 'hi']], as, first.id)).toMatchObject({ code: 'gone' });
+    }
+    expect((await load('feedback-detail', `/feedback/${first.id}`, { id: first.id }, null)).data).toBeUndefined();
+
+    // 운영자는 보고 처리한다. 알릴 사람은 없다
+    expect((await load('ops-feedback', '/ops/feedback', {}, who.staff, { q: first.receipt })).data.rows[0]).toMatchObject({ id: first.id, anonymous: true, handle: null });
+    expect((await load('ops-feedback-detail', `/ops/feedback/${first.id}`, { id: first.id }, who.staff)).data.item.admin).toMatchObject({ userId: null });
+    expect(await form('replyToFeedback', [['content', 'noted'], ['as', 'staff'], ['file', shot()]], who.staff, first.id)).toEqual({ ok: true });
+    expect((await rpc('changeFeedbackStatus', [first.id, 'reviewing', ''], who.staff)).data).toEqual({ ok: true });
+
+    for (let i = 1; i < L.anonPerIpPerDay; i += 1) expect((await anon([['description', `more ${i}`]])).ok).toBe(true);
+    expect(await anon([['description', 'one too many']])).toMatchObject({ code: 'daily_limit' });
+    expect((await anon([['description', 'from elsewhere']], '198.51.100.7')).ok).toBe(true);
+    await db.delete(t.feedbacks).where(o.isNull(t.feedbacks.userId));
+    await db.execute(o.sql`delete from rate_hits where key like 'feedback-anon%'`);
+  });
+
+  it('counts an IPv6 /64 as one sender and caps all anonymous feedback per day without blocking members', async () => {
+    const anon = async (description: string, from: string) => {
+      const f = new FormData(); f.append('__0:description', description); f.set('__args', wire.encode([{ __form: 0 }]));
+      return wire.decode<{ data?: any }>(await (await app.request('http://lefa.local/api/rpc/user-feedback/sendUserFeedback', { method: 'POST', body: f, headers: { 'x-lefa-rpc': '1', 'x-forwarded-for': from } })).text()).data; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const clear = () => db.execute(o.sql`delete from rate_hits where key like 'feedback-anon%'`);
+    await clear();
+    // 같은 /64 안에서 주소를 바꿔도(줄여 쓰든 펼쳐 쓰든) 한 사람으로 센다
+    for (let i = 1; i <= L.anonPerIpPerDay; i += 1) expect((await anon(`v6 ${i}`, `2001:db8:1:2::${i}`)).ok).toBe(true);
+    expect(await anon('same network', '2001:0DB8:0001:0002:ffff:ffff:ffff:ffff')).toMatchObject({ code: 'daily_limit' });
+    expect((await anon('next network', '2001:db8:1:3::1')).ok).toBe(true);
+    // IPv4를 IPv6 모양으로 적은 주소는 그 IPv4로 센다 (모두 한 /64로 묶이지 않게)
+    for (let i = 1; i <= L.anonPerIpPerDay; i += 1) expect((await anon(`mapped ${i}`, '::ffff:203.0.113.1')).ok).toBe(true);
+    expect(await anon('same v4', '203.0.113.1')).toMatchObject({ code: 'daily_limit' });
+    expect((await anon('another v4', '::ffff:203.0.113.2')).ok).toBe(true);
+
+    // 로그인하지 않은 사람 전체의 하루 상한: IP를 계속 바꿔도 넘지 못한다
+    await clear();
+    await db.execute(o.sql`insert into rate_hits (key) select 'feedback-anon-all' from generate_series(1, ${L.anonAllPerDay - 1}::int)`);
+    expect((await anon('the last one', '198.51.100.20')).ok).toBe(true);
+    expect(await anon('over the site cap', '198.51.100.21')).toMatchObject({ code: 'daily_limit' });
+    expect(await form('sendUserFeedback', [['description', `Member ${stamp}`], ['member', 'true']], who.ben)).toMatchObject({ ok: true });
+    await db.delete(t.feedbacks).where(o.isNull(t.feedbacks.userId));
+    await clear();
   });
 
   it('stores diagnostics and project details only with consent, and one item per draft', async () => {

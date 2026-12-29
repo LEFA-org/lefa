@@ -1,7 +1,7 @@
 // 결과를 작품에 쓰기 (Studio IA v2 S7 · D22 FT-IA-C4 · C5): 작품에 이어진 작업의 정지 이미지 결과 화면 옆 칸.
 // 계정에 저장한 결과만 적용할 수 있다 (저장 전에는 Apply가 꺼진다 — 저장 실패면 그 이유와 다시 저장). Use as cover = 갤러리 맨 앞 + 표지, Add to gallery = 맨 뒤.
 // 지금 / 적용하면 그림 줄로 견준 뒤 Apply. 같은 결과는 한 번만 들어간다(서버가 보장 — 다시 누르면 "이미 있어요"). 다른 탭이 표지를 바꿨으면 COVER_CHANGED → 새 표지와 견주고 다시 고른다.
-// 쓰기는 작품의 고치는 쪽에만 — 공개 작품은 작품 화면의 Publish changes로 보낸다 (주인 결정: 따로 확인 창 없음)
+// 쓰기는 작품의 고치는 쪽에만 — 공개 작품은 작품의 게시 확인(창작자 공간이 꺼져 있으면 Publish changes)으로 안내한다 (주인 결정: 따로 확인 창 없음)
 import { AlertTriangle, ArrowRight, Box, CheckCircle2, ImagePlus, RefreshCw, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, Button, Progress, useToast } from '@/ui';
@@ -165,7 +165,7 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
             <Button variant="secondary" disabled>{as === 'cover' ? t('Cover set') : t('Added to gallery')}</Button>
             <LinkButton href={workReturnHref(w.id, 'showcase', mediaProjectId, applied!.mediaId)} icon={<ArrowRight size={16} />} data-testid="apply-open">{t('Open in Showcase')}</LinkButton>
           </div>
-          {w.published && <p className="lf-caption">{t('This work is public. Visitors see the change after you press Publish changes on the work.')}</p>}
+          {w.published && <p className="lf-caption">{t(w.space ? 'This work is public. Visitors see the change after you open Check and publish on the work and replace the published version.' : 'This work is public. Visitors see the change after you press Publish changes on the work.')}</p>}
         </div>
       ) : !conflict && (
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
@@ -173,7 +173,7 @@ export function ApplyToWork({ apply, saved, saver, blob, resultUrl, mediaProject
           <LinkButton href={back} variant="ghost" data-testid="apply-not-now">{t('Not now')}</LinkButton>
         </div>
       )}
-      {!already && w.published && !conflict && <p className="lf-caption">{t('This work is public. Applying changes the editing copy only; visitors see it after you press Publish changes on the work.')}</p>}
+      {!already && w.published && !conflict && <p className="lf-caption">{t(w.space ? 'This work is public. Applying changes the editing copy only; visitors see it after you open Check and publish on the work and replace the published version.' : 'This work is public. Applying changes the editing copy only; visitors see it after you press Publish changes on the work.')}</p>}
     </section>
   );
 }

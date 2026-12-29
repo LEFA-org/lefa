@@ -76,6 +76,40 @@ export default {
     expect(!(await anon.getByText(/^E2E draft/).count()), 'a draft work shows in the gallery');
     await shot(anon, 'public');
 
+    // 게시한 뒤 저장한 이름 · 소개 · 새 공개 시리즈도 다시 게시하기 전에는 방문자에게 안 보인다
+    {
+      const sql = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
+      const userId = sql(`select id from users where email = 'jun@lefa.local'`);
+      const [name, bio] = sql(`select display_name, bio from profiles where user_id = '${userId}'`).split('|');
+      const editor = () => p.goto(`${base}/studio/portfolio`, { waitUntil: 'networkidle' });
+      const publish = async () => {
+        await p.locator('.lf-ge-head').getByRole('button', { name: 'Publish the changes' }).click();
+        await p.locator('.lf-ge-head').getByText('Up to date').first().waitFor({ timeout: 10000 });
+      };
+      let sid = '';
+      try {
+        sql(`update profiles set display_name = 'Renamed ${stamp}', bio = 'New words ${stamp}' where user_id = '${userId}'`);
+        sid = sql(`insert into series (owner_id, title, visibility) values ('${userId}', 'Fresh series ${stamp}', 'public') returning id`);
+        await visit();
+        const text = await anon.locator('.lf-gal').innerText();
+        expect(!/Renamed|New words|Fresh series/.test(text), 'a saved profile or series change shows before publishing');
+        expect((await anon.getByRole('heading', { level: 1 }).innerText()) === name, 'the visitor sees the new name before publishing');
+        await editor();
+        await p.getByText('Changes since publishing').waitFor({ timeout: 10000 });
+        await p.getByRole('button', { name: /^About the artist/ }).click();
+        await p.getByText(/Your gallery shows a new name, introduction and links after you publish/).waitFor();
+        await publish();
+        await visit();
+        await anon.getByRole('heading', { level: 1, name: `Renamed ${stamp}` }).waitFor();
+        await anon.locator('.lf-gal').getByText(`New words ${stamp}`).waitFor();
+        await anon.locator('.lf-gal').getByRole('link', { name: new RegExp(`Fresh series ${stamp}`) }).waitFor();
+      } finally {
+        sql(`update profiles set display_name = '${name.replaceAll("'", "''")}', bio = '${(bio ?? '').replaceAll("'", "''")}' where user_id = '${userId}'`);
+        if (sid) sql(`delete from series where id = '${sid}'`);
+      }
+      await editor(); await publish();
+    }
+
     // 게시 뒤 고친 것은 방문자에게 안 보이고, 주인의 미리보기에만
     const tagline = `One ship a week ${stamp}`;
     await p.getByRole('button', { name: /^About the artist/ }).click();

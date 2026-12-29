@@ -47,8 +47,8 @@ export default function OpsFeedback() {
           <thead><tr><th>{t('Feedback')}</th><th>{t('Sent by')}</th><th>{t('Feature')}</th><th>{t('Status')}</th><th>{t('Priority')}</th><th className="lf-num">{t('Updated')}</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id}>
-              <td className="lf-fbk-cell"><Link href={`/ops/feedback/${r.id}`} className="lf-link">{r.title}</Link><span className="lf-caption">{t(typeLabel(r.type))}{r.userReplied ? ` · ${t('New reply')}` : ''}</span></td>
-              <td className="lf-nowrap">{r.handle ? <Link href={href({ user: r.handle })} className="lf-link">@{r.handle}</Link> : r.name}</td>
+              <td className="lf-fbk-cell"><Link href={`/ops/feedback/${r.id}`} className="lf-link">{r.title}</Link><span className="lf-caption">{r.receipt} · {t(typeLabel(r.type))}{r.userReplied ? ` · ${t('New reply')}` : ''}</span></td>
+              <td className="lf-nowrap">{r.handle ? <Link href={href({ user: r.handle })} className="lf-link">@{r.handle}</Link> : r.anonymous ? t('Not logged in') : r.name}</td>
               <td className="lf-nowrap">{t(categoryLabel(r.category))}</td>
               <td className="lf-nowrap"><FeedbackStatusTag s={r.status} /></td>
               <td className="lf-nowrap">{r.priority === 'normal' ? <span className="lf-caption">{t(priorityLabel(r.priority))}</span> : <Tag color={r.priority === 'urgent' ? 'danger' : r.priority === 'high' ? 'warning' : 'neutral'}>{t(priorityLabel(r.priority))}</Tag>}</td>

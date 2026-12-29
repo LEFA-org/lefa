@@ -53,6 +53,15 @@ describe.skipIf(!url)('creator space seams', () => {
     expect((await story.seriesNav(me, works[0]!, me, hidden))?.series.id).toBe(hidden);
     expect(await story.seriesNav(other, works[2]!, me, first)).toBeNull();
     expect(await story.seriesNav(other, works[0]!, me, 'nope')).toBeNull();
+    // 직접 들어오면 관련 공개 시리즈 전부: 링크 공개 · 비공개는 넣지 않고, 들어온 시리즈 말고 남은 것
+    const second = await saveSeries({ title: 'Second public', visibility: 'public', works: picks([works[0]!]) });
+    const direct = await story.storyRelated(other, works[0]!, me);
+    expect([direct.series?.id, ...direct.moreSeries.map((s) => s.id)]).toEqual([first, second]);
+    const entered = await story.storyRelated(other, works[0]!, me, linkOnly);
+    expect([entered.series?.id, ...entered.moreSeries.map((s) => s.id)]).toEqual([linkOnly, first, second]);
+    // 상한
+    for (let i = 0; i < 6; i++) await saveSeries({ title: `More ${i}`, visibility: 'public', works: picks([works[0]!]) });
+    expect((await story.storyRelated(other, works[0]!, me)).moreSeries).toHaveLength(5);
   });
 
   it('shows an exhibition on the work page with a cover, and only links one that has a page', async () => {

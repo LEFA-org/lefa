@@ -1,6 +1,6 @@
 import type { ProjectPermissions } from '@lefa/db';
 import { useState } from 'react';
-import { Check, CheckCircle2, Circle } from 'lucide-react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import { Checkbox, Field, Input, NativeSelect, SegmentedControl, Switch, Tag, TagInput, Textarea } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
 import { Info } from 'lucide-react';
@@ -11,7 +11,8 @@ export { CATEGORIES } from '@api/lib/categories';
 import { CATEGORIES } from '@api/lib/categories';
 import { suggestTags } from '@api/lib/default-tags';
 import { LICENSES } from '@api/lib/licenses';
-import { CREATOR_SPACE_LIMITS, PRODUCTION_METHODS, WORK_TOPICS } from '@api/lib/creator-space-config';
+import { CREATOR_SPACE_LIMITS, PRODUCTION_METHODS } from '@api/lib/creator-space-config';
+import { TopicPicker } from '@/components/studio/TopicPicker';
 
 const cleanTag = (raw: string) => { const t = raw.toLowerCase().replace(/^#/, '').replace(/[^a-z0-9-]/g, ''); return t || null; };
 
@@ -90,18 +91,14 @@ export function ProjectFields({ v, form, onChange, errors }: { v?: { title: stri
 /** 제작 방식 · 표현 목적(주제) · 설계 참고용 · 설계와 다른 점 (CREATOR_SPACE_ENABLED, 시안 5-S02). 주제는 쉼표로 이어 보낸다 */
 export function WorkMetaFields({ v, form, onChange }: { v: { productionMethod: string | null; topics: string[]; designDiffNote: string; designReference: boolean }; form?: string; onChange?: () => void }) {
   const t = useT(); const [topics, setTopics] = useState(v.topics); const [method, setMethod] = useState(v.productionMethod ?? 'none');
-  const toggle = (key: string) => { setTopics(WORK_TOPICS.map(([k]) => k).filter((k) => (k === key ? !topics.includes(k) : topics.includes(k)))); onChange?.(); };
   return (
     <>
       <Field label={t('Build method (optional)')}>
         <div><SegmentedControl aria-label={t('Build method')} value={method} onValueChange={(x) => { setMethod(x); onChange?.(); }} options={[{ value: 'none', label: t('Not chosen') }, ...PRODUCTION_METHODS.map(([k, l]) => ({ value: k as string, label: t(l) }))]} /></div>
       </Field>
       <input type="hidden" name="productionMethod" value={method === 'none' ? '' : method} form={form} />
-      <div role="group" aria-labelledby="se-topics">
-        <span id="se-topics" className="lf-se__label">{t('Purpose (optional · pick any)')}</span>
-        <div className="lf-wk__topics">{WORK_TOPICS.map(([k, l]) => <button key={k} type="button" aria-pressed={topics.includes(k)} onClick={() => toggle(k)}>{topics.includes(k) && <Check size={16} aria-hidden />}{t(l)}</button>)}</div>
-        <input type="hidden" name="topics" value={topics.join(',')} form={form} />
-      </div>
+      <TopicPicker value={topics} onChange={(next) => { setTopics(next); onChange?.(); }} />
+      <input type="hidden" name="topics" value={topics.join(',')} form={form} />
       <Checkbox name="designReference" form={form} defaultChecked={v.designReference} onChange={() => onChange?.()} label={t('For design reference')} />
       <p className="lf-caption lf-wk__hint">{t('Tells visitors the model isn’t finished yet.')}</p>
       <Field label={t('How it differs from the design')} helper={t('For example, parts or colors you changed while building.')}><Textarea name="designDiffNote" form={form} defaultValue={v.designDiffNote} rows={2} maxLength={CREATOR_SPACE_LIMITS.work.designDiffNote} /></Field>

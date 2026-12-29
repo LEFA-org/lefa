@@ -102,6 +102,15 @@ describe.skipIf(!url)('web tours', () => {
     expect(await page(w)).not.toHaveProperty('tour.points');
   });
 
+  it('publishes the alt text of a viewpoint with the tour', async () => {
+    const w = await work(who.a); const mp = await project(who.a);
+    await setSnapshot(mp.id, [{ ...point('p1', mp.asset, 'Broken window'), alt: 'A cracked blue window' }, point('p2', mp.asset, 'Lamp', 0.8)]);
+    await publish(w, mp.id);
+    const points = (await page(w)).tour.points;
+    expect(points[0]).toMatchObject({ alt: 'A cracked blue window' });
+    expect(points[1]).not.toHaveProperty('alt');
+  });
+
   it('refuses with a reason: no viewpoints, no work, someone else’s project or work', async () => {
     const mine = await work(who.a); const theirs = await work(who.b);
     const empty = await project(who.a, { points: false }); const full = await project(who.a); const other = await project(who.b);
@@ -146,7 +155,7 @@ describe.skipIf(!url)('web tours', () => {
     expect(seen.tour.images).toHaveLength(1);
     const file = await web(seen.tour.images[0].url, null);
     expect(file.status).toBe(200);
-    expect(file.headers.get('cache-control')).toBe(`public, max-age=${config.TOUR_CACHE_SECONDS}`);
+    expect(file.headers.get('cache-control')).toBe('public, no-cache');
     const bytes = Buffer.from(await file.arrayBuffer()).toString('latin1');
     expect(bytes).not.toContain('GPS-HOME');
     expect(bytes).toContain('one');

@@ -36,6 +36,9 @@ export async function mediaAccess(viewerId: string | null, key: string): Promise
       ${creatorSpaceOn() ? sql`or exists (select 1 from work_stories ws join projects pr on pr.id = ws.work_id where ws.published is not null and m.id = any(ws.published_media_ids) and ${projectReachable()})` : sql``}
       -- 시리즈 표지 · 전시 현장 사진 (0076): 그 시리즈 · 전시 화면을 남이 볼 수 있을 때만 (lib/series · lib/exhibitions)
       ${creatorSpaceOn() ? sql`or exists (select 1 from series s where s.cover_media_id = m.id and s.owner_id = m.owner_id and s.visibility <> 'private' and not ${suspended(sql`s.owner_id`)})
+      -- 게시한 전시관이 얼려 둔 시리즈 표지 (lib/portfolio-gallery): 표지를 바꾼 뒤에도 다시 게시할 때까지 보인다
+      or exists (select 1 from portfolios po cross join lateral jsonb_array_elements(po.published->'frozen'->'series') f join series s on s.id::text = f.value->>'id' and s.owner_id = po.user_id
+        where po.user_id = m.owner_id and f.value->>'cover' = m.id::text and s.visibility = 'public' and not ${suspended(sql`po.user_id`)})
       or exists (select 1 from exhibitions e where m.id = any(e.photo_media_ids) and e.owner_id = m.owner_id and e.mode = 'page' and e.visibility <> 'private' and not ${suspended(sql`e.owner_id`)}
         and not (e.ended_behavior = 'notice' and e.ends_on is not null and e.ends_on < ${today()}))` : sql``} as public,
       ${viewerId ? sql`exists (select 1 from post_media pom join posts po on po.id = pom.post_id join follows f on f.followee_id = po.author_id and f.follower_id = ${viewerId}

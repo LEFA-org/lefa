@@ -80,7 +80,7 @@ export const inUse = (m: SQL) => sql`(exists (select 1 from project_media x wher
   or exists (select 1 from projects x where x.instructions_media_id = ${m} or x.published_instructions_media_id = ${m})
   or exists (select 1 from instruction_pdfs x where x.media_id = ${m} or x.published_media_id = ${m}) or exists (select 1 from instruction_reports x where x.pdf_media_id = ${m})
   or exists (select 1 from creator_feedback x where x.screenshot_media_id = ${m})
-  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids) or strpos(x.draft::text, ${m}::text) > 0) or ${inJournal(m)})`;
+  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from portfolios x where x.published->'frozen'->'series' @> jsonb_build_array(jsonb_build_object('cover', ${m}))) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids) or strpos(x.draft::text, ${m}::text) > 0) or ${inJournal(m)})`;
 
 /** 제작 일지(원본 · 공개용 발췌)가 쓰는 파일 — 다른 곳에서 지워도 남긴다 */
 export const inJournal = (m: SQL) => sql`exists (select 1 from journal_entries je where ${m} = any(je.media_ids) or ${m} = any(je.excerpt_media_ids))`;

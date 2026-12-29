@@ -12,7 +12,7 @@ import { reasonText, type Shell } from '@/components/media/editor-shell/useShell
 import { useRouter } from '@/lib/navigation';
 import { workReturnHref } from '@api/lib/media-entry-config';
 import {
-  MAX_VIEWPOINTS, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX, addViewpoint, cardImageRatio, cardPages, cropRect, fitNote, invalidViewpointIds, isPhotoViewpoint, moveViewpoint, ratioOf, removeViewpoint,
+  MAX_VIEWPOINTS, VIEWPOINT_ALT_MAX, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX, addViewpoint, cardImageRatio, cardPages, cropRect, fitNote, invalidViewpointIds, isPhotoViewpoint, moveViewpoint, ratioOf, removeViewpoint,
   updateViewpoint, viewpointsOf, type MediaAspect, type OpResult, type PhotoViewpoint, type ProjectSnapshot, type ViewpointChange,
 } from '@api/lib/media-scene';
 import { CardsDialog } from './CardsDialog';
@@ -120,6 +120,10 @@ export function PointsEditor({ sh, tour = false, onDone }: { sh: Shell; /** 웹 
       <div className="lf-vp-field">
         <span className="lf-vp-field__head"><label htmlFor={`vp-desc-${v.id}`} className="lf-mi-label">{t('Description (optional)')}</label><span className="lf-caption">{v.description.length} / {VIEWPOINT_DESCRIPTION_MAX}</span></span>
         <Textarea id={`vp-desc-${v.id}`} rows={phone ? 2 : 4} maxLength={VIEWPOINT_DESCRIPTION_MAX} value={v.description} data-testid="vp-description" onChange={(e) => { patch(v.id, { description: e.currentTarget.value }, `vp-desc:${v.id}`); }} />
+      </div>
+      <div className="lf-vp-field">
+        <span className="lf-vp-field__head"><label htmlFor={`vp-alt-${v.id}`} className="lf-mi-label">{t('Alt text (read by screen readers)')}</label><span className="lf-caption">{(v.alt ?? '').length} / {VIEWPOINT_ALT_MAX}</span></span>
+        <Textarea id={`vp-alt-${v.id}`} rows={2} maxLength={VIEWPOINT_ALT_MAX} value={v.alt ?? ''} data-testid="vp-alt" onChange={(e) => { patch(v.id, { alt: e.currentTarget.value }, `vp-alt:${v.id}`); }} />
       </div>
     </>
   );

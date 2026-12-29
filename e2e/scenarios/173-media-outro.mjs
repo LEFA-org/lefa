@@ -128,6 +128,9 @@ export default {
       expect(await flag(p, 'export-outro-logo').isDisabled() && !(await flag(p, 'export-outro-logo').isChecked()), 'Add my creator logo is not disabled without a brand logo');
       expect((await flag(p, 'export-outro-note').innerText()).includes('Add a logo in Saved kits to use this.'), 'no reason for the disabled logo option');
       expect((await flag(p, 'export-outro-brands').getAttribute('href')) === '/studio/media/brands', 'the Brand presets link is missing');
+      // 출력 전 작가명 · 워터마크 상태 (PRD R07): 엔딩이 켜져 있으면 "Designed by"와 Lefa 표시가 들어간다
+      const marks = await panel(p).getByTestId('export-marks').innerText();
+      expect(marks.includes('Your name is in the ending: Designed by') && marks.includes('The “Made with LEFA” watermark is included.'), `name and watermark with the ending: ${marks}`);
       await pickSize(p); await exportSettled(p);
       expect((await panel(p).getByTestId('export-estimate').innerText()).length > 0, 'no size estimate');
       const dim = await stillPixels(p);
@@ -184,6 +187,7 @@ export default {
       await flip(p, 'export-outro', false);
       expect(await flag(p, 'export-outro-logo').isDisabled(), 'the logo option stays enabled with the ending off');
       expect(await flag(p, 'export-outro').isChecked() === false, 'the outro option did not turn off');
+      expect((await panel(p).getByTestId('export-marks-watermark').innerText()) === 'No watermark is added.', 'the watermark line stays with the ending off');
       await startExport(p, job1); await exportReady(p, 300000);
       const off = await download(p); const vo = off.info;
       expect(Math.abs((vo.durationSec ?? 0) - body) < 0.3, `the video without the ending is ${vo.durationSec} s (want ${body})`);

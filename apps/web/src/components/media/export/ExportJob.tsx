@@ -166,7 +166,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
     try {
       const r = await retryExport(job.id, quality);
       if ('error' in r) { toast({ title: t(r.error), tone: 'danger' }); return; }
-      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: r.settings }, frozen ?? r.snapshot, source.assets, p.title);
+      beginExport({ jobId: r.jobId, token: r.token, revisionId: r.revisionId, kind: job.kind, aspect: job.aspect, format: job.format as MediaFormat, settings: r.settings }, r.snapshot, r.assets ?? source.assets, p.title); // 새 작업에 얼린 판 (못 쓰게 된 파일은 새 파일로 바뀌어 있다)
       onJob(r.jobId);
     } finally { inflight.current = false; setPending(false); }
   };
@@ -294,7 +294,7 @@ export function ExportJob({ data, variant, refresh, onJob, onSettings, onClose, 
   const version = frozen && (
     <section className="lf-mpanel lf-mw2c-version" data-testid="export-version">
       <span>{t('Made from version {n} of this project', { n: v2.projectRevision })}</span>
-      {changed && <span className="lf-caption">{failed ? t('The project has changed since then. Try again makes this version again.') : t('The project has changed since then.')}</span>}
+      {changed && <span className="lf-caption">{failed ? t('The project has changed since then. Try again makes this version again, using the new file where you replaced one that failed.') : t('The project has changed since then.')}</span>}
       {/* 패널은 이미 편집기 위다 — 닫으면 지금 프로젝트 */}
       {!panel && <div><LinkButton href={`${project}/edit`} size="sm" icon={<Pencil size={14} />} data-testid="export-open-now">{t('Open the project as it is now')}</LinkButton></div>}
     </section>

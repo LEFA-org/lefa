@@ -20,6 +20,7 @@ import { OUTPUTS_CONFIG, mediaFileName, outputRefusal, remainingBytes, sizeLabel
 import { MAX_GALLERY } from './project-media';
 import { stripVideoMetadata } from './strip-video';
 import { mediaUrl, put, readBuffer, remove } from './storage';
+import { creatorSpaceOn } from './creator-space';
 
 type Exec = Pick<typeof db, 'execute'>;
 
@@ -354,7 +355,7 @@ export async function startPostFromOutput(userId: string, outputId: unknown, kin
 
 /** 적용 화면 (결과 → 작품): 작품의 지금 표지 · 갤러리(순서대로) · 지금 모델 버전, 이 결과(사본이 없으면 같은 작업)로 이미 넣은 media. 내 작품(origin null)이 아니면 null */
 export type ApplyView = {
-  work: { id: string; title: string; coverId: string | null; published: boolean; version: number | null };
+  work: { id: string; title: string; coverId: string | null; published: boolean; version: number | null; /** 창작자 공간이 켜져 있다 = 공개본은 게시 확인 화면에서 바꾼다 */ space: boolean };
   gallery: { id: string; url: string; kind: string }[];
   applied: { mediaId: string; inGallery: boolean; isCover: boolean } | null;
 };
@@ -367,7 +368,7 @@ export async function applyView(userId: string, workId: unknown, outputId: strin
   const mediaId = outputId ? await appliedMedia(db, userId, outputId, jobId)
     : jobId ? ((await db.execute(sql`select id from media where owner_id = ${userId} and derivation->>'kind' = 'output' and derivation->>'jobId' = ${jobId} order by created_at limit 1`) as unknown as { id: string }[])[0]?.id ?? null) : null;
   return {
-    work: { id: w.id, title: w.title, coverId: w.cover_media_id, published: w.status === 'published', version: w.version ?? null },
+    work: { id: w.id, title: w.title, coverId: w.cover_media_id, published: w.status === 'published', version: w.version ?? null, space: creatorSpaceOn() },
     gallery: gallery.map((g) => ({ id: g.id, url: mediaUrl(g.storage_key), kind: g.kind })),
     applied: mediaId ? { mediaId, inGallery: gallery.some((g) => g.id === mediaId), isCover: w.cover_media_id === mediaId } : null,
   };

@@ -60,8 +60,8 @@ describe.skipIf(!url)('media access', () => {
     for (const [name, cases] of Object.entries(expected)) for (const [who, status] of cases) expect([name, who, (await get(keys[name]!, who)).status]).toEqual([name, who, status]);
   });
 
-  it('caches public files briefly and private ones not at all', async () => {
-    expect((await get(keys.gallery!)).headers.get('cache-control')).toBe('public, max-age=3600');
+  it('has public files asked for again every time and never stores private ones', async () => {
+    expect((await get(keys.gallery!)).headers.get('cache-control')).toBe('public, no-cache');
     expect((await get(keys.draft!, 'owner')).headers.get('cache-control')).toBe('private, no-store');
     expect((await get(keys.draft!)).headers.get('cache-control')).toBe('no-store');
   });

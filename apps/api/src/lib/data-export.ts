@@ -13,6 +13,7 @@ import { enqueue } from '@lefa/pipeline/enqueue';
 import { db } from './db';
 import { sendMailSoft } from './outbox';
 import { exists, put, remove, stream } from './storage';
+import { receiptNo } from './user-feedback-config';
 import { MEDIA_LAB_ORIGIN, SAMPLE_COPY_TAG } from './visibility';
 
 export const EXPORT_DAYS = 7;
@@ -128,12 +129,13 @@ export async function buildExport(exportId: string): Promise<void> {
     const reports = await q(sql`select target_kind, target_id, reason, note, status, created_at, resolved_at from reports where reporter_id = ${uid} order by created_at`);
     const appeals = await q(sql`select target_kind, target_id, decision_at, body, status, created_at, decided_at from appeals where user_id = ${uid} order by created_at`);
     // 피드백: 내가 쓴 것과 Lefa의 답 · 상태 기록 (운영자의 내부 메모 · 중요도는 뺀다). 첨부한 파일은 feedback/에
-    const feedback = await q(sql`select f.id, f.type, f.category, f.title, f.description, f.status, f.context, f.created_at,
+    const feedback = await q(sql`select f.id, f.type, f.category, f.title, f.description, f.expected, f.actual, f.steps, f.status, f.context, f.created_at,
       coalesce((select jsonb_agg(r.url) from feedback_references r where r.feedback_id = f.id), '[]') as links,
       coalesce((select jsonb_agg(jsonb_build_object('from', case when c.staff then 'lefa' else 'you' end, 'body', c.content, 'kind', c.kind, 'created_at', c.created_at) order by c.created_at) from feedback_comments c where c.feedback_id = f.id and not c.is_internal), '[]') as comments,
       coalesce((select jsonb_agg(jsonb_build_object('from', h.previous_status, 'to', h.new_status, 'reason', h.reason, 'at', h.created_at) order by h.created_at) from feedback_status_history h where h.feedback_id = f.id), '[]') as history
       from feedbacks f where f.user_id = ${uid} order by f.created_at`);
     for (const f of feedback) {
+      f.receipt = receiptNo(String(f.id));
       const attached = await q(sql`select a.id, a.file_path from feedback_attachments a left join feedback_comments c on c.id = a.comment_id where a.feedback_id = ${String(f.id)} and a.uploader_id = ${uid} and coalesce(c.is_internal, false) = false order by a.created_at`);
       f.attachments = attached.map((a) => { const path = `feedback/${String(a.id)}.${String(a.file_path).split('.').pop()}`; files.push({ path, key: String(a.file_path) }); return path; });
     }

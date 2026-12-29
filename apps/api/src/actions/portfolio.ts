@@ -1,11 +1,12 @@
 // 전시관 (A02): 초안 저장 · 게시 · 게시 내리기. CREATOR_SPACE_ENABLED가 꺼져 있으면 app.ts가 이 모듈을 열지 않는다
 import { and, eq, sql } from 'drizzle-orm';
-import { portfolios, type PortfolioContent } from '@lefa/db';
+import { portfolios, type PortfolioContent, type PortfolioFrozen } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { contentError } from '@api/lib/content-filter';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { STALE, unchanged } from '@api/lib/creator-works';
 import { db } from '@api/lib/db';
+import { freeze } from '@api/lib/portfolio-gallery';
 import { contentLimitError, normalizeContent } from '@api/lib/portfolio-content';
 import { studioWork } from '@api/lib/visibility';
 import { revalidatePath } from '@api/request';
@@ -27,8 +28,8 @@ async function cleaned(userId: string, raw: unknown): Promise<{ content: Portfol
 }
 
 /** 화면이 읽은 판(version, 저장한 적 없으면 '')이 그대로일 때만 쓴다. 쓰지 못하면 undefined */
-async function write(userId: string, content: PortfolioContent, publish: boolean, version: string) {
-  const set = { draft: content, updatedAt: new Date(), ...(publish ? { published: content, publishedAt: new Date() } : {}) };
+async function write(userId: string, content: PortfolioContent, frozen: PortfolioFrozen | null, version: string) {
+  const set = { draft: content, updatedAt: new Date(), ...(frozen ? { published: { ...content, frozen }, publishedAt: new Date() } : {}) };
   const [r] = version
     ? await db.update(portfolios).set(set).where(and(eq(portfolios.userId, userId), unchanged(portfolios.updatedAt, version))).returning(newVersion)
     : await db.insert(portfolios).values({ userId, ...set }).onConflictDoNothing().returning(newVersion);
@@ -44,7 +45,7 @@ async function save(raw: unknown, publish: boolean, version: string): Promise<Po
     const rude = contentError(r.content.tagline, r.content.philosophy, ...r.content.interests);
     if (rude) return { error: rude };
   }
-  const next = await write(v.id, r.content, publish, String(version));
+  const next = await write(v.id, r.content, publish ? await freeze(v.id) : null, String(version));
   if (!next) return CONFLICT;
   revalidatePath('/', 'layout');
   return { ok: true, version: next };

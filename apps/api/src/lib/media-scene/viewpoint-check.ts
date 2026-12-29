@@ -1,5 +1,5 @@
 // 관람 포인트의 저장 검증 (schema.ts가 부른다 — 순환 import가 없도록 계약 파일만 가져온다)
-import { MAX_VIEWPOINTS, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX } from './viewpoints';
+import { MAX_VIEWPOINTS, VIEWPOINT_ALT_MAX, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX } from './viewpoints';
 
 /** 확대 범위 · 단계 (영상 카메라의 0.5..3 안). TBD */
 export const VIEWPOINT_ZOOM = { min: 1, max: 3, step: 0.5, initial: 2 } as const;
@@ -18,6 +18,7 @@ export function viewpointProblems(list: unknown): [string, string][] {
     if (!str(v.id, 80) || !v.id) bad('.id', 'expected an id'); else if (seen.has(v.id as string)) bad('.id', 'used twice'); else seen.add(v.id as string);
     if (!str(v.title, VIEWPOINT_TITLE_MAX)) bad('.title', `at most ${VIEWPOINT_TITLE_MAX} characters`);
     if (!str(v.description, VIEWPOINT_DESCRIPTION_MAX)) bad('.description', `at most ${VIEWPOINT_DESCRIPTION_MAX} characters`);
+    if (v.alt !== undefined && !str(v.alt, VIEWPOINT_ALT_MAX)) bad('.alt', `at most ${VIEWPOINT_ALT_MAX} characters`);
     const s = v.source as Record<string, unknown> | null | undefined;
     if (s?.kind === 'photo') {
       if (!str(s.fileId, 80) || !s.fileId) bad('.source.fileId', 'expected a file id');

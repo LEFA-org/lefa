@@ -1367,11 +1367,16 @@ export const creatorFeedback = pgTable('creator_feedback', {
 // 값 목록은 user-feedback-config(웹 · API 공용) — DB는 text + check
 export const feedbacks = pgTable('feedbacks', {
   id: id(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // null = 로그인하지 않고 보낸 것. 아무도 '내 것'으로 열 수 없고 운영자만 본다
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
   type: text('type').notNull(),
   category: text('category').notNull(),
   title: text('title').notNull(),
   description: text('description').notNull(),
+  // 선택 칸: 기대한 결과 · 실제 결과 · 재현 경로
+  expected: text('expected').notNull().default(''),
+  actual: text('actual').notNull().default(''),
+  steps: text('steps').notNull().default(''),
   status: text('status').notNull().default('received'),
   priority: text('priority').notNull().default('normal'),
   context: jsonb('context').$type<Record<string, unknown>>().notNull().default({}),
@@ -1382,10 +1387,12 @@ export const feedbacks = pgTable('feedbacks', {
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  check('feedbacks_type_check', sql`${t.type} in ('bug', 'usability', 'feature', 'media', 'quality', 'other')`),
+  check('feedbacks_type_check', sql`${t.type} in ('bug', 'usability', 'feature', 'media', 'quality', 'expression', 'security', 'other')`),
   check('feedbacks_status_check', sql`${t.status} in ('received', 'reviewing', 'in_progress', 'done', 'deferred', 'declined')`),
   check('feedbacks_priority_check', sql`${t.priority} in ('low', 'normal', 'high', 'urgent')`),
   uniqueIndex('feedbacks_client_key_idx').on(t.userId, t.clientKey),
+  // user_id가 null이면 위 색인은 겹침을 막지 못한다
+  uniqueIndex('feedbacks_anon_client_key_idx').on(t.clientKey).where(sql`${t.userId} is null`),
   index('feedbacks_user_idx').on(t.userId, t.createdAt),
   index('feedbacks_status_idx').on(t.status, t.updatedAt),
 ]);
@@ -1597,7 +1604,7 @@ export type WebTourContent = {
   hash: string;
   /** source = 원본 media id (게시본과 비교할 때만 — 응답에 넣지 않는다), media = 공개용 사본 */
   images: { source: string; media: string }[];
-  points: { id: string; title: string; description: string; image: number; focus: { cx: number; cy: number; zoom: number } | null }[];
+  points: { id: string; title: string; description: string; alt?: string; image: number; focus: { cx: number; cy: number; zoom: number } | null }[];
 };
 export const webTours = pgTable('web_tours', {
   id: id(),
@@ -1804,11 +1811,13 @@ export type PortfolioContent = {
   /** 배열 순서 = 표시 순서 */
   sections: { id: (typeof PORTFOLIO_SECTION_IDS)[number]; hidden: boolean }[];
 };
+/** 게시할 때 함께 얼리는 프로필 · 공개 시리즈. 게시 뒤에 저장한 것은 다시 게시해야 방문자의 전시관에 보인다. cover = media id, works = 작품 id(차례대로) */
+export type PortfolioFrozen = { name: string; bio: string; links: ProfileLink[]; series: { id: string; title: string; intro: string; cover: string | null; works: string[] }[] };
 /** 사람마다 하나. published가 null이면 공개 프로필은 지금 화면 그대로 */
 export const portfolios = pgTable('portfolios', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   draft: jsonb('draft').$type<PortfolioContent>().notNull(),
-  published: jsonb('published').$type<PortfolioContent>(),
+  published: jsonb('published').$type<PortfolioContent & { frozen?: PortfolioFrozen }>(),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

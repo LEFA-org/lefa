@@ -7,7 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const url = process.env.DATABASE_URL_TEST;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
@@ -162,7 +162,13 @@ describe.skipIf(!url)('applying a Media Lab result to a work (Studio IA v2 S7)',
     expect(await publishedOf(w)).toEqual([A]);
     expect(await coverOf(w)).toEqual({ c: r.mediaId, pc: A });
     const job = await load('studio-media-project-job', `/studio/media/projects/${out.mpId}/exports/${out.jobId}`, who.a, { id: out.mpId, jobId: out.jobId });
-    expect(job.data.apply.work.published).toBe(true);
+    expect(job.data.apply.work).toMatchObject({ published: true, space: false });
+    // 창작자 공간이 켜져 있으면 화면은 게시 확인 화면을 안내한다
+    vi.stubEnv('CREATOR_SPACE_ENABLED', '1');
+    try {
+      const on = await load('studio-media-project-job', `/studio/media/projects/${out.mpId}/exports/${out.jobId}`, who.a, { id: out.mpId, jobId: out.jobId });
+      expect(on.data.apply.work.space).toBe(true);
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it('the work editor lists my linked edit jobs (newest first, archived left out) and trusts ?mp= only when it’s mine and linked', async () => {
