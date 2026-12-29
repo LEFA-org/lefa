@@ -80,4 +80,48 @@ describe.skipIf(!url)('creator space seams', () => {
     expect(await exhibitions.deleteExhibition(me, eid)).toBe(true);
     for (const id of [sid, eid]) expect(await db.select().from(t.shortLinks).where(o.eq(t.shortLinks.targetId, id))).toHaveLength(0);
   });
+
+  it('opens series covers, exhibition photos and gallery thumbnails to signed-out visitors, and closes them when private', async () => {
+    const { mediaAccess } = await import('../src/lib/media-access');
+    const { galleryBase } = await import('../src/lib/portfolio-gallery');
+    const mkPhoto = async (name: string) => (await db.insert(t.media).values({ ownerId: me, kind: 'image', storageKey: `media/seam/${stamp}-${name}.png`, mime: 'image/png', bytes: 1 }).returning())[0]!;
+    const cover = await mkPhoto('cover'); const venue = await mkPhoto('venue');
+    const sid = await saveSeries({ title: 'Thumbs', visibility: 'public', works: picks([works[0]!, works[1]!]) });
+    const eid = await saveEx({ title: 'Venue', mode: 'page', visibility: 'public', works: picks([works[0]!]) });
+    await db.update(t.series).set({ coverMediaId: cover.id }).where(o.eq(t.series.id, sid));
+    await db.update(t.exhibitions).set({ photoMediaIds: [venue.id] }).where(o.eq(t.exhibitions.id, eid));
+
+    const shown = (await galleryBase(me, undefined)).series.find((s) => s.id === sid)!;
+    const keys = [shown.coverUrl!, ...shown.thumbs].map((u) => u.slice(u.indexOf('media/seam/')));
+    expect(shown.thumbs).toHaveLength(2);
+    expect(keys[0]).toBe(cover.storageKey);
+    for (const k of [...keys, venue.storageKey]) expect(await mediaAccess(null, k), k).toBe('public');
+
+    await db.update(t.series).set({ visibility: 'private' }).where(o.eq(t.series.id, sid));
+    await db.update(t.exhibitions).set({ visibility: 'private' }).where(o.eq(t.exhibitions.id, eid));
+    for (const k of [cover.storageKey, venue.storageKey]) expect(await mediaAccess(null, k), k).not.toBe('public');
+    expect((await galleryBase(me, undefined)).series.map((s) => s.id)).not.toContain(sid);
+  });
+
+  it('does not count the works of an ended notice-only exhibition on the profile', async () => {
+    const { galleryBase } = await import('../src/lib/portfolio-gallery');
+    const base = { mode: 'page', visibility: 'public', startsOn: '2000-01-01', endsOn: '2000-01-02', works: picks([works[0]!]) };
+    const notice = await saveEx({ ...base, title: 'Notice', endedBehavior: 'notice' });
+    const keep = await saveEx({ ...base, title: 'Keep', endedBehavior: 'keep' });
+    const shown = new Map((await galleryBase(me, undefined)).exhibitions.map((e) => [e.id, e.works]));
+    expect([shown.get(notice), shown.get(keep)]).toEqual([0, 1]);
+  });
+
+  it('limits how many cover and venue photos one creator uploads in an hour', async () => {
+    const { CREATOR_SPACE_LIMITS } = await import('../src/lib/creator-space-config');
+    const { resetLimits, SLOW_DOWN } = await import('../src/lib/limits');
+    const key = `creator-upload:${me}`;
+    await db.insert(t.rateHits).values(Array.from({ length: CREATOR_SPACE_LIMITS.upload.perOwner }, () => ({ key })));
+    const file = () => new File([new Uint8Array([1])], 'a.png', { type: 'image/png' });
+    const cover = form({ title: 'Too many' }); cover.set('cover', file());
+    expect(await series.saveSeries(me, cover)).toEqual({ error: SLOW_DOWN });
+    const venue = form({ title: 'Too many' }); venue.append('photos', file());
+    expect(await exhibitions.saveExhibition(me, venue)).toEqual({ error: SLOW_DOWN });
+    await resetLimits(key);
+  });
 });

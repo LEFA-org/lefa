@@ -80,6 +80,19 @@ export default {
       await anon.keyboard.press('Escape');
       await tour(anon).getByRole('button', { name: 'Start tour' }).waitFor();
 
+      // 전시관의 '관람 시작 장면' → 작품 화면이 그 포인트를 연 채로 뜬다 (창작자 공간)
+      if (process.env.E2E_CREATOR_SPACE !== '0') {
+        const handle = sql(`select handle from profiles where user_id = '${userId}'`);
+        const content = JSON.stringify({ startPoint: { projectId: workId, viewpointId: 'b' } });
+        sql(`insert into portfolios (user_id, draft, published, published_at) values ('${userId}', '${content}'::jsonb, '${content}'::jsonb, now())`);
+        await anon.goto(`${base}/@${handle}`, { waitUntil: 'networkidle' });
+        await anon.getByRole('link', { name: 'Start here' }).click();
+        await anon.waitForURL((u) => u.pathname === `/projects/${workId}` && u.searchParams.get('point') === 'b');
+        await tour(anon).locator('[aria-current="step"]').waitFor();
+        expect((await current()) === 'Right side', 'the starting point did not open');
+        sql(`delete from portfolios where user_id = '${userId}'`);
+      }
+
       // 휴대폰: 화면 전체 대화상자
       const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' });
       await visit(phone); await tour(phone).scrollIntoViewIfNeeded();
@@ -118,7 +131,7 @@ export default {
       expect((await tour(anon).count()) === 0, 'the tour is still public after unpublishing');
       expect(!a11y.length, a11y.join('\n'));
     } finally {
-      sql(`delete from web_tours where work_id = '${workId}'; delete from media_projects where id = '${mp}'`);
+      sql(`delete from portfolios where user_id = '${userId}'; delete from web_tours where work_id = '${workId}'; delete from media_projects where id = '${mp}'`);
     }
   },
 };

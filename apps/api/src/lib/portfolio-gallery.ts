@@ -2,14 +2,16 @@
 // 주인이 정지됐는지 · 차단했는지는 부르는 쪽(프로필 로더)이 먼저 본다. 주인의 편집 미리보기도 같은 것을 쓴다 (방문자가 보는 모습)
 import { eq, sql } from 'drizzle-orm';
 import { portfolios, type PortfolioContent, type WebTourContent } from '@lefa/db';
+import { exhibitionStatus } from './creator-series-rules';
 import { CREATOR_SPACE_LIMITS } from './creator-space-config';
 import { db } from './db';
+import { today } from './exhibitions';
 import { mediaV2On } from './media-v2';
 import { byOrder } from './order';
 import { liveCover } from './published-media';
 import { mediaUrl } from './storage';
 import { projectPublic } from './visibility';
-import { normalizeContent, type ExhibitionStatus, type GalleryBase, type GalleryScene } from './portfolio-content';
+import { normalizeContent, type GalleryBase, type GalleryScene } from './portfolio-content';
 
 const L = CREATOR_SPACE_LIMITS.portfolio;
 const key = (mediaId: ReturnType<typeof sql>) => sql`(select m.storage_key from media m where m.id = ${mediaId})`;
@@ -23,9 +25,6 @@ export async function portfolioRow(userId: string) {
 /** 아직 저장한 적 없을 때의 초안: 지금 프로필에 고정한 작품을 대표작 모음으로 */
 export const firstDraft = (featuredProjectIds: string[]): PortfolioContent => normalizeContent({ featuredIds: featuredProjectIds });
 
-export const exhibitionStatus = (starts: string | null, ends: string | null, today: string): ExhibitionStatus | null =>
-  !starts && !ends ? null : starts && starts > today ? 'upcoming' : (ends ?? starts!) < today ? 'ended' : 'ongoing';
-
 export async function galleryBase(ownerId: string, order: string[] | undefined): Promise<GalleryBase> {
   const [rows, series, exhibitions] = await Promise.all([
     db.execute(sql`select pr.id, pr.title, pr.description, pr.category, extract(year from pr.published_at)::int as year, ${key(liveCover())} as cover,
@@ -35,9 +34,11 @@ export async function galleryBase(ownerId: string, order: string[] | undefined):
         coalesce((select jsonb_agg(jsonb_build_object('key', ${key(liveCover())}) order by sw.position) from series_works sw join projects pr on pr.id = sw.project_id
           where sw.series_id = s.id and ${projectPublic()}), '[]') as works
       from series s where s.owner_id = ${ownerId} and s.visibility = 'public' order by s.created_at`) as unknown as Promise<{ id: string; title: string; intro: string; cover: string | null; works: { key: string | null }[] }[]>,
-    db.execute(sql`select e.id, e.title, e.starts_on::text as starts_on, e.ends_on::text as ends_on, e.venue, e.role, e.mode, current_date::text as today,
-        (select count(*)::int from exhibits x join projects pr on pr.id = x.project_id where x.exhibition_id = e.id and ${projectPublic()}) as works
-      from exhibitions e where e.owner_id = ${ownerId} and e.visibility = 'public' order by e.starts_on desc nulls last, e.created_at desc`) as unknown as Promise<{ id: string; title: string; starts_on: string | null; ends_on: string | null; venue: string; role: string; mode: string; today: string; works: number }[]>,
+    db.execute(sql`select e.id, e.title, e.starts_on::text as starts_on, e.ends_on::text as ends_on, e.venue, e.role, e.mode,
+        -- 끝난 '안내만' 관람 페이지는 작품을 내보내지 않으니 수도 알리지 않는다 (lib/exhibitions)
+        case when e.mode = 'page' and e.ended_behavior = 'notice' and e.ends_on < ${today()} then 0
+          else (select count(*)::int from exhibits x join projects pr on pr.id = x.project_id where x.exhibition_id = e.id and ${projectPublic()}) end as works
+      from exhibitions e where e.owner_id = ${ownerId} and e.visibility = 'public' order by e.starts_on desc nulls last, e.created_at desc`) as unknown as Promise<{ id: string; title: string; starts_on: string | null; ends_on: string | null; venue: string; role: string; mode: string; works: number }[]>,
   ]);
   const works = rows.map((r) => ({ id: r.id, title: r.title, description: r.description, category: r.category, year: r.year, parts: r.parts, coverUrl: url(r.cover) }));
   return {
@@ -48,7 +49,7 @@ export async function galleryBase(ownerId: string, order: string[] | undefined):
       const thumbs = s.works.flatMap((w) => (w.key ? [mediaUrl(w.key)] : []));
       return { id: s.id, title: s.title, intro: s.intro, coverUrl: url(s.cover) ?? thumbs[0] ?? null, works: s.works.length, thumbs: thumbs.slice(0, L.thumbs) };
     }),
-    exhibitions: exhibitions.map((e) => ({ id: e.id, title: e.title, startsOn: e.starts_on, venue: e.venue, role: e.role, works: e.works, status: exhibitionStatus(e.starts_on, e.ends_on, e.today), page: e.mode === 'page' })),
+    exhibitions: exhibitions.map((e) => ({ id: e.id, title: e.title, startsOn: e.starts_on, venue: e.venue, role: e.role, works: e.works, status: exhibitionStatus(e.starts_on, e.ends_on, today()), page: e.mode === 'page' })),
   };
 }
 

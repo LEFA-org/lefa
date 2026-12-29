@@ -53,15 +53,19 @@ export function TourStage({ view, at, onPick }: { view: TourView; at: number; on
   );
 }
 
-type Props = { view: TourView; manageHref?: string; preview?: boolean };
+/** start = 이 포인트를 연 채로 시작한다 (전시관의 '관람 시작 장면' ?point=). 없는 id면 평소대로 */
+type Props = { view: TourView; manageHref?: string; preview?: boolean; start?: string };
 
-export function TourBlock({ view, manageHref, preview = false }: Props) {
+export function TourBlock({ view, manageHref, preview = false, start }: Props) {
   const t = useT(); const narrow = useNarrow();
-  const [open, setOpen] = useState(preview);
-  const [at, setAt] = useState(preview ? 0 : -1);
+  const from = start ? view.points.findIndex((p) => p.id === start) : -1;
+  const [open, setOpen] = useState(preview || from >= 0);
+  const [at, setAt] = useState(preview ? 0 : from);
   const root = useRef<HTMLElement>(null); const sheet = useRef<HTMLDivElement>(null); const startBtn = useRef<HTMLSpanElement>(null); const back = useRef(0);
   const n = view.points.length;
   const full = open && narrow && !preview;
+  // 넓은 화면은 그 자리로 내려간다 (휴대폰은 화면 전체 대화상자가 뜬다)
+  useEffect(() => { if (from >= 0) root.current?.scrollIntoView({ block: 'start', behavior: 'instant' }); }, [from]);
   const go = (i: number) => {
     if (!open) {
       back.current = window.scrollY; setOpen(true);

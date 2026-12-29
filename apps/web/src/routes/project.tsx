@@ -113,7 +113,7 @@ export default function ProjectPage() {
         sections={tabs.filter(([tb]) => tb !== 'overview').map(([tb, l]) => ({ href: href(tb), label: t(l) }))}
         galleryHref={p.media.length > 0 ? href('gallery') : null} creatorHref={profileHref(p.owner)}
         extras={<>
-          {d.tour && <TourBlock view={d.tour} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} />}
+          {d.tour && <TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} />}
           {d.sources.some((s) => s.embed) && <Videos list={d.sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
           <SideCards d={d} href={href} />
           {p.tags.length > 0 && <div className="lf-tagwrap">{p.tags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}&tab=projects`} className="lf-proj-tag">#{tag}</Link>)}</div>}
@@ -257,7 +257,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
         {sources.some((s) => s.embed) && <Videos list={sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
       </section>
 
-      {d.tour && <div className="lf-proj-ov__tour"><TourBlock view={d.tour} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} /></div>}
+      {d.tour && <div className="lf-proj-ov__tour"><TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} /></div>}
 
       <aside className="lf-proj-ov__side">
         <SideCards d={d} href={href} />

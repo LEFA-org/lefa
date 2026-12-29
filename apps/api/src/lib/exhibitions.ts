@@ -5,8 +5,9 @@ import { CREATOR_VISIBILITIES, EXHIBITION_ENDED_BEHAVIORS, EXHIBITION_MODES, exh
 import { SERIES_SCREEN } from './creator-series-config';
 import { dayIn, exhibitionStatus, isDay, webUrl, type ExhibitionStatus } from './creator-series-rules';
 import { CREATOR_SPACE_LIMITS } from './creator-space-config';
-import { allMine, dropShortLink, isUuid, list, NOT_YOURS, rude, shownCreator, shownWorks, text, type ShownCreator, type ShownWork } from './creator-works';
+import { allMine, dropShortLink, isUuid, list, NOT_YOURS, rude, shownCreator, shownWorks, text, uploadLimited, type ShownCreator, type ShownWork } from './creator-works';
 import { db } from './db';
+import { SLOW_DOWN } from './limits';
 import { saveImage } from './media';
 import { mediaUrl } from './storage';
 
@@ -109,7 +110,9 @@ export async function saveExhibition(ownerId: string, form: FormData): Promise<S
   const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0);
   if (kept.length + files.length > LIMITS.photos) return { error: 'Too many photos.' };
   const added: string[] = [];
-  for (const f of files) { const r = await saveImage(ownerId, f); if (!r.ok) return { error: r.error }; added.push(r.id); }
+  for (const f of files) {
+    if (await uploadLimited(ownerId)) return { error: SLOW_DOWN };
+    const r = await saveImage(ownerId, f); if (!r.ok) return { error: r.error }; added.push(r.id); }
 
   const values = {
     title, startsOn, endsOn, venue, role, intro, links, photoMediaIds: [...kept, ...added], updatedAt: new Date(),

@@ -2,9 +2,10 @@
 // 남에게: 비공개면 없는 것처럼, 링크 공개는 주소로만(noindex), 담긴 작품은 지금 공개된 것만 (lib/creator-works)
 import { eq, sql } from 'drizzle-orm';
 import { CREATOR_VISIBILITIES, series, seriesWorks, type CreatorVisibility, type SeriesCharacter, type SeriesEvent } from '@lefa/db';
-import { allMine, dropShortLink, isUuid, list, NOT_YOURS, rude, shownCreator, shownWorks, text, type ShownCreator, type ShownWork } from './creator-works';
+import { allMine, dropShortLink, isUuid, list, NOT_YOURS, rude, shownCreator, shownWorks, text, uploadLimited, type ShownCreator, type ShownWork } from './creator-works';
 import { CREATOR_SPACE_LIMITS } from './creator-space-config';
 import { db } from './db';
+import { SLOW_DOWN } from './limits';
 import { saveImage } from './media';
 import { mediaUrl } from './storage';
 
@@ -82,7 +83,9 @@ export async function saveSeries(ownerId: string, form: FormData): Promise<SaveS
   // 표지: 올린 사진(내 media) · 'coverReset'이면 첫 작품 표지로 되돌린다 · 둘 다 아니면 그대로
   const file = form.get('cover');
   let coverMediaId: string | null | undefined = form.get('coverReset') === '1' ? null : undefined;
-  if (file instanceof File && file.size) { const r = await saveImage(ownerId, file); if (!r.ok) return { error: r.error }; coverMediaId = r.id; }
+  if (file instanceof File && file.size) {
+    if (await uploadLimited(ownerId)) return { error: SLOW_DOWN };
+    const r = await saveImage(ownerId, file); if (!r.ok) return { error: r.error }; coverMediaId = r.id; }
 
   const values = { title, intro, world, characters, timeline, visibility, updatedAt: new Date(), ...(coverMediaId !== undefined ? { coverMediaId } : {}) };
   const saved = await db.transaction(async (tx) => {

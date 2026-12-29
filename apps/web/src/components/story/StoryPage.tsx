@@ -6,8 +6,11 @@ import { NativeSelect } from 'ultima-ds';
 import { inSeries } from '@/components/creator/SeriesNav';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { STATUS_TEXT } from '@/lib/exhibition';
 import { useT } from '@/lib/i18n';
 import { useRouter } from '@/lib/navigation';
+import { SERIES_SCREEN } from '@api/lib/creator-series-config';
+import { dayIn, exhibitionStatus } from '@api/lib/creator-series-rules';
 import type { CommentData } from '@api/lib/queries/comments';
 import type { StoryFiles, StoryRelated } from '@api/lib/story';
 import { findScene, sceneHref, type StoryBlockContent } from '@api/lib/story-config';
@@ -30,9 +33,10 @@ export function StoryPage({ projectId, story, cover, title, description, author,
   // 관련 정보 블록을 숨기면 시리즈 · 전시 칸도 숨는다 (게시본에는 숨긴 블록이 없으므로 S03의 안내와 같다)
   const hasRelated = !!(related.series || related.exhibitions.length);
   const day = (iso: string) => t.date(`${iso}T00:00:00Z`, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  // 상태는 전시 화면과 같은 규칙 (lib/creator-series-rules)
   const status = (s: string | null, e: string | null) => {
-    const today = new Date().toISOString().slice(0, 10);
-    return !s ? null : s > today ? t('Upcoming') : (e ?? s) < today ? t('Ended') : t('On now');
+    const is = exhibitionStatus(s, e, dayIn(SERIES_SCREEN.timeZone));
+    return is && t.ctx(STATUS_TEXT[is], 'exhibition');
   };
   return (
     <article className="lf-story">

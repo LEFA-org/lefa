@@ -122,7 +122,7 @@ export async function load({ params, sp }: LoadArgs) {
     build, log, progressVideo, discussion, comments, partsTab, colour, checks, partImages, partImageCredit, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
     hidden: await hiddenNotice('project', p.id, viewerId),
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
-    ...(tour ? { tour } : {}),
+    ...(tour ? { tour, tourPoint: sp.point && !sp.scene ? sp.point : undefined } : {}),
     ...(story ? { story } : {}),
     ...(nav ? { seriesNav: nav } : {}),
   };

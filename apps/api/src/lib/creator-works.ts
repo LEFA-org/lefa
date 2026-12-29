@@ -2,7 +2,9 @@
 // 남에게 보이는 쪽은 늘 지금 목록에 나오는 공개 작품(projectPublic)만 — 비공개 · 링크 공개 · 초안 · 숨김 · 정지는 제목 · 표지 · id가 나가지 않는다
 import { sql, type SQL } from 'drizzle-orm';
 import { contentError } from './content-filter';
+import { CREATOR_SPACE_LIMITS } from './creator-space-config';
 import { db } from './db';
+import { rateLimited } from './limits';
 import { creatorJson, mediaJson, toCreator, toMedia } from './queries/shared';
 import { mediaUrl } from './storage';
 import type { CreatorRef, MediaRef } from './view';
@@ -14,6 +16,8 @@ export const text = (v: unknown, max: number) => String(v ?? '').replace(/\r\n?/
 export function list(v: unknown): Record<string, unknown>[] {
   try { const a: unknown = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []; } catch { return []; }
 }
+/** 시리즈 표지 · 전시 사진 한 장을 올리기 전에 센다 */
+export const uploadLimited = (ownerId: string) => rateLimited(`creator-upload:${ownerId}`, CREATOR_SPACE_LIMITS.upload.perOwner, CREATOR_SPACE_LIMITS.upload.windowMs);
 export const rude = (...values: string[]) => contentError(...values.filter(Boolean));
 
 const has3d = sql`exists (select 1 from revisions r3 where r3.id = pr.current_revision_id and r3.status = 'ready' and coalesce((r3.capabilities->>'view3d')::boolean, false))`;
