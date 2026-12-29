@@ -222,3 +222,5 @@ ORDER.push('290-private-leaks'); Object.assign(NEEDS, { '290-private-leaks': ['0
 ORDER.push('293-creator-labels'); Object.assign(NEEDS, { '293-creator-labels': [] });
 // 창작자 공간 · 시리즈와 전시: 만들기 → 공개 확인 → 방문자(비공개 작품은 빠진다) → 순서 바꾸기 → 전시 이력/관람 페이지 → 전시 모드 → 지우기 · axe · 390px (시드 계정)
 ORDER.push('292-creator-series'); NEEDS['292-creator-series'] = [];
+// 창작자 공간: 스토리 쇼케이스 (CREATOR_SPACE_ENABLED) — 시드 계정의 작품을 쓴다
+ORDER.push('294-story-showcase'); NEEDS['294-story-showcase'] = [];

@@ -20,7 +20,7 @@ async function ownerOf(kind: Kind, id: string): Promise<string | null> {
 const pathOf = (kind: Kind, id: string) => (kind === 'post' ? `/posts/${id}` : `/projects/${id}`);
 
 /** 댓글 · 답글 달기. 답글은 한 단계만 — 답글에 답하면 루트에 붙는다. 대상 주인과 루트 작성자에게 알린다 (자기 자신은 빼고) */
-export async function postComment(authorId: string, kind: Kind, targetId: string, body: string, parentId?: string): Promise<CommentResult> {
+export async function postComment(authorId: string, kind: Kind, targetId: string, body: string, parentId?: string, scene?: { blockId: string; pointId: string }): Promise<CommentResult> {
   const text = body.trim();
   if (!text) return { ok: false, error: 'Write something first.' };
   if (text.length > 4000) return { ok: false, error: 'Keep it under 4,000 characters.' };
@@ -35,12 +35,15 @@ export async function postComment(authorId: string, kind: Kind, targetId: string
   const ip = await requestIp();
   if (ip !== 'local' && await rateLimited(`comment-ip:${ip}`, ...LIMITS.commentsPerIp)) return { ok: false, error: 'Too many comments from your network — wait a minute and try again.' };
   let rootId = parentId ?? null;
+  // 장면 감상 (스토리 쇼케이스): 답글은 루트의 장면을 따른다
+  let at = scene ? { storyBlockId: scene.blockId, pointId: scene.pointId } : null;
   if (parentId) {
     const [p] = await db.select().from(comments).where(and(eq(comments.id, parentId), isNull(comments.deletedAt)));
     if (!p || p.targetId !== targetId) return { ok: false, error: 'That thread is gone.' };
     rootId = p.parentId ?? p.id;
+    at = p.storyBlockId && p.pointId ? { storyBlockId: p.storyBlockId, pointId: p.pointId } : null;
   }
-  const [c] = await db.insert(comments).values({ authorId, targetKind: kind, targetId, parentId: rootId, body: text }).returning({ id: comments.id });
+  const [c] = await db.insert(comments).values({ authorId, targetKind: kind, targetId, parentId: rootId, body: text, ...at }).returning({ id: comments.id });
   const owner = await ownerOf(kind, targetId);
   // 작품 주인이 3D 핀 스레드에 답하면 그 핀은 '답했어요'로 남는다 (해결 단추를 안 눌러도). 열린 핀만 — 확인 필요 · 이미 답한 핀은 그대로
   if (rootId && owner === authorId) await db.update(annotations).set({ status: 'resolved', resolvedBy: authorId, resolvedAt: new Date() }).where(and(eq(annotations.commentId, rootId), eq(annotations.status, 'open')));

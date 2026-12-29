@@ -262,3 +262,4 @@ Object.assign(ja, creatorLabels);
 // 창작자 공간 · 시리즈 · 전시
 import { creatorSeries } from './ja/creator-series';
 Object.assign(ja, creatorSeries);
+import { creatorStory } from './ja/creator-story'; Object.assign(ja, creatorStory); // 스토리 쇼케이스

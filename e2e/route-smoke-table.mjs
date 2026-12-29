@@ -167,6 +167,7 @@ export const EXCLUDED = {
   '/:at/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/exhibitions/:id': '전시는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/studio/projects/:id/tour': '웹 투어를 이은 작품이 있어야 열린다 — 시나리오 133-web-tour가 본다',
+  '/studio/projects/:id/story': 'CREATOR_SPACE_ENABLED를 켜야 열린다 — 시나리오 294-story-showcase가 본다',
 };
 
 // 알려진 깨짐 (아직 고치지 않은 제품 문제): '패턴 @ 상태' → { reason, problem }. problem은 그 상태의 문제 문장이 모두 맞아야 하는 정규식 —

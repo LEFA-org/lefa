@@ -5,13 +5,17 @@ import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { postComment, type CommentResult as Result } from '@api/lib/feedback';
 import { contentError } from '@api/lib/content-filter';
+import { publicStory } from '@api/lib/story';
+import { findScene } from '@api/lib/story-config';
 
 export type CommentResult = Result;
 
-export async function addComment(kind: 'post' | 'project', targetId: string, body: string, parentId?: string): Promise<CommentResult> {
+export async function addComment(kind: 'post' | 'project', targetId: string, body: string, parentId?: string, scene?: { blockId: string; pointId: string }): Promise<CommentResult> {
   const v = await getViewer();
   if (!v) return { ok: false, needLogin: true };
-  return postComment(v.id, kind, targetId, body, parentId);
+  // 장면 감상은 게시한 스토리에 지금 있는 장면에만
+  if (scene && (kind !== 'project' || !findScene((await publicStory(targetId))?.blocks ?? [], scene.blockId, scene.pointId))) return { ok: false, error: 'That scene is gone.' };
+  return postComment(v.id, kind, targetId, body, parentId, scene ? { blockId: scene.blockId, pointId: scene.pointId } : undefined);
 }
 
 export async function deleteComment(id: string): Promise<CommentResult> {

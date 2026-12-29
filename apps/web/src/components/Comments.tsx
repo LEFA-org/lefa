@@ -15,7 +15,8 @@ import { useLoginPrompt } from './LoginPrompt';
 import { CommentLikeButton } from './SocialButtons';
 
 const STATUS = { open: null, resolved: { l: 'Resolved', c: 'success' }, needs_review: { l: 'Needs review', c: 'warning' } } as const;
-type Target = { kind: 'post' | 'project'; id: string };
+/** scene: 스토리 장면의 감상 (W02) — 그 장면에 남긴다 */
+type Target = { kind: 'post' | 'project'; id: string; scene?: { blockId: string; pointId: string } };
 type Sort = 'top' | 'newest' | 'oldest';
 type Tab = 'all' | 'model';
 const PAGE = 10;
@@ -40,6 +41,8 @@ type Props = {
   versionHref?: (revisionNumber: number, pin: number) => string;
   /** 지금 무대의 버전 — 다른 버전에 달린 핀은 "Written on an earlier model" */
   stageRevisionId?: string;
+  /** 스토리 감상 (W01 · W02): 쓰는 칸 안내 · 단추 · 빈 목록 글 · 머리의 개수 */
+  composerPlaceholder?: string; composerSubmit?: string; emptyText?: string; count?: number;
 };
 
 const repliesOf = (t: CommentData) => t.replies.length;
@@ -169,14 +172,14 @@ export function Comments(props: Props) {
 function usePost(target: Target) {
   const router = useRouter(); const prompt = useLoginPrompt(); const { toast } = useToast(); const t = useT();
   return async (body: string, parentId?: string) => {
-    const r = await addComment(target.kind, target.id, body, parentId);
+    const r = await addComment(target.kind, target.id, body, parentId, ...(target.scene ? [target.scene] as const : []));
     if (!r.ok) { if (r.needLogin) prompt('comment'); else toast({ title: r.error ? t(r.error) : t('Could not post'), tone: 'danger' }); return false; }
     router.refresh(); return true;
   };
 }
 
 // ── 글 아래 댓글 (P01): 정렬 · All / On model · 답글 접기 · 더 보기
-function ArticleComments({ threads, target, signedIn, pinBase, title: titleProp, authorId, resolverId, onAttach, attachHref, closed }: Props) {
+function ArticleComments({ threads, target, signedIn, pinBase, title: titleProp, authorId, resolverId, onAttach, attachHref, closed, composerPlaceholder, composerSubmit, emptyText, count: countProp }: Props) {
   const prompt = useLoginPrompt(); const { viewer } = useRoot(); const t = useT();
   const title = titleProp ?? t('Comments');
   const pinHref = pinBase ? (n: number) => `${pinBase}${n}` : undefined;
@@ -186,7 +189,7 @@ function ArticleComments({ threads, target, signedIn, pinBase, title: titleProp,
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const post = usePost(target);
-  const count = threads.reduce((n, th) => n + 1 + th.replies.length, 0);
+  const count = countProp ?? threads.reduce((n, th) => n + 1 + th.replies.length, 0);
   const onModel = threads.filter((th) => th.annotation);
   const list = useMemo(() => sortThreads(tab === 'model' ? onModel : threads, sort), [threads, tab, sort]); // eslint-disable-line react-hooks/exhaustive-deps
   const canResolve = (c: CommentData) => !!viewer && (viewer.id === resolverId || c.mine);
@@ -208,9 +211,9 @@ function ArticleComments({ threads, target, signedIn, pinBase, title: titleProp,
       )}
       {closed && <p className="lf-caption">{t('The creator turned off comments.')}</p>}
       {closed ? null : signedIn
-        ? <Composer avatar main placeholder={t('Add a comment')} submitLabel={t('Post comment')} onAttach={onAttach} attachHref={attachHref} onSubmit={(b) => post(b)} />
+        ? <Composer avatar main placeholder={composerPlaceholder ?? t('Add a comment')} submitLabel={composerSubmit ?? t('Post comment')} onAttach={onAttach} attachHref={attachHref} onSubmit={(b) => post(b)} />
         : <button type="button" className="lf-composer lf-composer--ghost" onClick={() => prompt('comment')}>{t('Log in to add a comment')}</button>}
-      {list.length === 0 && <p className="lf-caption">{t(tab === 'model' ? 'No comments on the 3D model yet.' : 'No comments yet. Start the conversation.')}</p>}
+      {list.length === 0 && <p className="lf-caption">{emptyText && tab !== 'model' ? emptyText : t(tab === 'model' ? 'No comments on the 3D model yet.' : 'No comments yet. Start the conversation.')}</p>}
       {list.slice(0, shown).map((th) => {
         const expanded = open.has(th.id); const visible = expanded ? th.replies : th.replies.slice(0, 1);
         return (
