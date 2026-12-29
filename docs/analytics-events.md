@@ -32,6 +32,7 @@
 | `parts_viewed` | 작품의 Parts 탭을 연 방문자 (하루 한 사람 · 작품 하나에 한 번, S3) | 예 | 아니오 (서버) | project | — |
 | `invite_opened` | 창작자의 초대 링크(`/i/:code`)를 연 방문자 (하루 한 사람 · 링크 하나에 한 번, S3 · FND-06) | 예 | 아니오 (서버 — `routes/invite.ts`) | profile · project (링크가 여는 곳) | — (`link_id` = `invite_links.id`) |
 | Media Lab 퍼널 11가지 | 아래 "Media Lab 퍼널 (0059)" | 아니오 | 넷만 | media_project · project | 종류마다 |
+| 제작 흐름 7가지 (0074) | 아래 "Media Lab 제작 흐름 (0074)" — 익명 | 아니오 | 넷 | 없음 | 실패 코드만 |
 
 ## 연결 현황 (S1)
 
@@ -101,7 +102,7 @@
 | 열 | 뜻 |
 | --- | --- |
 | `id` | 증가 번호 |
-| `kind` | 위 목록의 25가지 + 0066 Photo Mode 8가지 = 33가지 (0059에 Media Lab 11가지). DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
+| `kind` | 0066까지 33가지(0059 Media Lab 11 · 0066 Photo Mode 8 포함) + 0067의 2가지 + 0074 제작 흐름 7가지. DB `CHECK` 제약이 막는다 (목록은 `schema.ts`의 `ANALYTICS_EVENT_KINDS` 한 곳) |
 | `target_kind` · `target_id` | 대상 (`project` · `post` · `profile` · 0059의 `media_project`), 없을 수 있다. 지워진 대상의 숫자가 남도록 FK는 없다 (종류도 DB 제약 없이 `ANALYTICS_TARGET_KINDS`) |
 | `owner_id` | 이 이벤트가 누구의 것에 관한 것인지(창작자). 계정을 지우면 함께 지운다 (`ON DELETE CASCADE`) |
 | `day` | UTC `YYYY-MM-DD` |
@@ -112,6 +113,7 @@
 | `detail` | 짧은 보충 (위 표) |
 | `link_id` | 작품 외부 링크를 누른 것이면 그 `external_links.id` (S3), `invite_opened`면 그 `invite_links.id`, 렌더 이벤트(`render_*`)면 그 작업 `media_jobs.id` (0059 — 걸린 시간). 지워도 숫자가 남도록 FK 없음 |
 | `client` | 렌더 · 미리보기 이벤트만: 기기 · 브라우저 묶음 18가지(`desktop-chrome` · `phone-safari` …, `ANALYTICS_CLIENTS`, DB `CHECK`). 버전 · 운영체제 · 원문은 없다. 그 밖은 null (0059) |
+| `material` · `format` · `elapsed_ms` | 제작 흐름 이벤트(0074)만: 자료 종류(`work`·`upload`·`photos`·`sample`) · 형식(`video`·`photo`·`card-news`·`web-tour`) · 걸린 시간(ms). DB `CHECK`. 그 밖의 줄은 null |
 | `created_at` | 시각 |
 
 인덱스: `(owner_id, day, kind)` — 창작자별 · 날별 집계, `(kind, day)` — 전체 퍼널, `(target_kind, target_id, day)` — 작품별.
@@ -132,7 +134,8 @@
 ## `POST /api/events`
 
 - 본문(JSON, `Content-Type: application/json`, 2KB까지): `{ kind, target?: { kind, id }, detail?, referrer?, utm_source?, utm_medium?, utm_campaign? }`.
-- 받는 kind: `landing_view` · `share_clicked` · `external_link_clicked` · `parts_exported` · `media_downloaded` · Media Lab의 `media_opened` · `media_entry_clicked` · `preview_played` · `project_reopened`. 그 밖은 400 (0059부터 `media_rendered`도).
+- 0074부터 `elapsed`(ms, 정수)도 받는다 — `preview_ready` · 카드뉴스의 `export_finished` · `export_failed`.
+- 받는 kind: `assets_selected` · `preview_ready` · `export_finished` · `export_failed` (아래 "Media Lab 제작 흐름") · `landing_view` · `share_clicked` · `external_link_clicked` · `parts_exported` · `media_downloaded` · Media Lab의 `media_opened` · `media_entry_clicked` · `preview_played` · `project_reopened`. 그 밖은 400 (0059부터 `media_rendered`도).
 - 본문이 깨졌거나 대상 형식이 틀리면 400, JSON이 아니면 415, 너무 크면 413, 너무 잦으면 429 (IP당 1분 120번, `LIMITS.eventsPerIp`). 횟수 기록의 키에는 IP 원문이 아니라 그날의 소금으로 만든 해시를 쓰고, 기존 횟수 기록과 같이 하루 뒤 정리된다.
 - **받든 버리든 답은 같다(204).** 비공개 · 숨김 · 없는 대상, 봇, 본인 클릭도 204 — 어떤 것이 세어지는지 더듬어 볼 수 없게.
 - 브라우저가 말한 주인은 믿지 않는다: 공유 · 외부 링크 · 부품 내보내기는 서버가 대상을 찾아 **남에게 공개된 것**(`lib/visibility`의 `projectPublic` · `postPublic`)일 때만 그 주인을 `owner_id`로 쓴다. Media Lab 이벤트는 로그인한 창작자만, 주인은 본인, 대상은 본인 프로젝트일 때만 붙는다.
@@ -228,3 +231,21 @@ S1에서 개인정보 안내(`apps/web/src/routes/privacy.tsx` 초안 v0.3, S2/S
 - 보충(`detail`)은 정해 둔 낱말만 점으로 이어 한 줄로 만든다: `단계.ms걸린시간.기기등급.부품수구간.오류코드` — 단계 `open|composition|render|save|apply|download`, 걸린 시간은 100ms로 반올림(`ms2400`), 기기 등급 `low|mid|high`, 부품 수 `lt100|100-999|1000-4999|5000plus`, 오류 코드는 `[a-z0-9_]{1,24}`. 그 밖의 필드 · 값은 400.
 - 브라우저가 보내는 여섯은 로그인한 사람, 작품은 본인 것일 때만 (아니면 받은 척 204). 요청 한도는 `LIMITS.eventsPerIp`.
 - **내 데이터 내려받기**: `photoResults`(촬영 설정 · 모델 버전 · 크기 · 파일) · `photoActivity`(종류 · 날 · 보충 · 기기 묶음). **계정 지우기**: `photo_results`와 이 종류들을 직접 지운다 (촬영 → 이미지 프로젝트 연결 정보 `photo_result_id` · `photo_mode` · `photo_reason`은 `media_projects` 줄과 함께 내려받기 `mediaProjects`에 들어 있고 프로젝트와 함께 지워진다) (계정은 지운 표시만 남아 FK cascade가 돌지 않는다).
+
+## Media Lab 제작 흐름 (0074 · Media Lab v3.1 PRD 6)
+
+코드: `lib/media-events.ts`(`recordFlow` · `flowOfProject` · 브라우저 본문 검사), 웹 `lib/events.ts`의 `sendAssetsSelected` · `sendPreviewReady` · `sendCardExport`. 종류는 `schema.ts`의 `MEDIA_FLOW_EVENT_KINDS`.
+
+**익명이다.** `owner_id` · `target_id`를 남기지 않는다. 사람을 가리키는 것은 다른 이벤트와 같은 일 단위 익명 키 `visitor`(PRD의 "익명 세션")뿐이고 날이 바뀌면 이어지지 않는다. 그래서 내 데이터 내려받기 · 계정 지우기에 더할 것이 없다(누구의 것인지 모른다). 파일 이름 · 작업 제목 · 포인트 제목 · 설명 · 실패 사유 원문은 남기지 않는다. 봇 · 헤드리스 브라우저는 세지 않는다. 날을 넘는 경로는 이을 수 없다.
+
+| kind | 언제 | 누가 남기나 | material | format | elapsed_ms | detail |
+| --- | --- | --- | --- | --- | --- | --- |
+| `assets_selected` | 자료를 고르고 만들기 설정에 왔다 (고른 자료마다 한 번) | 브라우저 | 고른 것 | — | — | — |
+| `preview_ready` | 그 뒤 편집기의 첫 미리보기가 준비됐다 (같은 탭에서 한 번) | 브라우저 (본인 작업만) | 작업의 것 | 작업의 것 | `assets_selected`부터 (업로드 대기 포함, 1시간에서 자름 — TBD `PREVIEW_ELAPSED_MAX_MS`) | — |
+| `point_added` | 저장에 새 관람 포인트가 생겼다 (포인트마다. 다른 작업에서 가져온 것은 제외) | 서버 | ○ | ○ | — | — |
+| `format_copied` | "다른 형식 만들기"로 새 작업을 만들었다 / 작업을 작품의 웹 투어에 연결했다 (처음만) | 서버 | ○ | 새 형식 | — | — |
+| `export_finished` | 내보내기 작업이 끝났다 · 카드뉴스 ZIP을 만들었다 | 서버 (ZIP만 브라우저) | ○ | ○ (영상 작업의 정지 화면은 `photo`) | 작업 시작부터 끝까지 | — |
+| `export_failed` | 작업이 failed가 됐다 · ZIP 만들기 실패 | 같음 | ○ | ○ | 같음 | 묶은 오류 코드 (ZIP은 `zip`) |
+| `publish_confirmed` | 웹 투어를 게시 · 다시 게시했다 | 서버 | ○ | `web-tour` | — | — |
+
+- "첫 미리보기까지 걸린 시간"은 `preview_ready`의 `elapsed_ms`, "출력 성공률"은 `export_finished ÷ (export_finished + export_failed)`. 집계 화면은 아직 없다.

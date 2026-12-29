@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowRight, ArrowUp, Blocks, Box, Camera, Clapperboard, CloudUpload, Crop, Download, Globe, GripVertical, ImagePlus, Images, Import, Link2, MoreHorizontal, Play, Star, Trash2, X } from 'lucide-react';
+import { MediaSuggest } from '@/components/studio/MediaSuggest';
 import { useRouter } from '@/lib/navigation';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Alert, Button, Dialog, DropdownMenu, Field, IconButton, Input, MenuItem, MenuSeparator, Tag, useToast } from 'ultima-ds';
@@ -96,9 +97,11 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
 /** 사진·3D 탭의 구역 (D31): 사진 = 표지 · 갤러리 · 사진 동작 / 3D 모델 = 뷰어 · 촬영 · 방문자용 3D 표시 · 모델 파일. 한 구역 = 한 대상 */
 export type ShowcaseSection = 'photos' | 'model';
 
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, pick = null, modelNote = null, afterPhotos = null, shelf = null, section, onSection }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, onMake, pick = null, modelNote = null, afterPhotos = null, shelf = null, section, onSection }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
+  /** 사진을 올린 직후의 "이 사진으로 만들기" — "새로 만들기"로 간다 */
+  onMake?: (m: MediaRef) => void;
   /** 사진 구역 아래 3D 모델 안내 카드의 한 줄 (예: '모델에서 찍은 사진 3장 · …'). 없으면 모델 상태만 */
   modelNote?: string | null;
   /** Photo Mode: 3D 모델 구역의 '촬영한 사진' 선반 (꺼져 있으면 없다) */
@@ -155,8 +158,18 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   const mixed = new Set(shown.map(kindOf)).size > 1;
   const name = (m: MediaRef, n: number) => t(KIND_NAME[kindOf(m)], { n: n + 1 });
 
+  // 사진을 올린 직후 "이 사진으로 만들기" (IA v3.1): 올리기 전에 있던 것을 적어 두고, 새로 읽은 목록에 더해진 첫 사진을 제안한다
+  const beforeUpload = useRef<Set<string> | null>(null); const [suggest, setSuggest] = useState<string | null>(null);
+  useEffect(() => {
+    const had = beforeUpload.current; if (!had) return;
+    const added = media.find((m) => !had.has(m.id) && kindOf(m) === 'photo');
+    if (added) { beforeUpload.current = null; setSuggest(added.id); }
+  }, [media]);
+  const suggestAt = shown.findIndex((m) => m.id === suggest);
+
   const upload = (files: FileList | null) => {
     if (!files?.length) return;
+    beforeUpload.current = new Set(media.map((m) => m.id));
     const list = [...files];
     const photos = list.filter((x) => !x.type.startsWith('video/'));
     // 동영상은 하나씩 따로 보낸다 (요청 하나가 커지지 않게), 포스터 · 길이는 브라우저가 읽어 함께
@@ -307,6 +320,11 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
         {item && kindOf(item) === 'render' && <p className="lf-caption">{t('Pictures made from the 3D model are marked 3D render here and kept apart from photos on the public page.')}</p>}
         {item && shown.length === 1 && item.id === coverId && <p className="lf-caption">{t('Your first photo became the cover. You can change it any time.')}</p>}
       </div>
+      {onMake && suggestAt >= 0 && !inModel && (
+        <MediaSuggest key={suggest} title={t('Make something with the photo you just added?')} body={t('If you skip, your introduction and publish settings stay as they are.')} narrowBody={t('If you skip, your introduction stays as it is.')} onDismiss={() => setSuggest(null)} testid="media-suggest-upload">
+          <Button variant="primary" trailingIcon={<ArrowRight size={16} />} onClick={() => onMake(shown[suggestAt]!)}>{t('Make something from this photo')}</Button>
+        </MediaSuggest>
+      )}
       {actions}
       </div>
 

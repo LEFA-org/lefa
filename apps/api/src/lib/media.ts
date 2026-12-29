@@ -22,7 +22,8 @@ export async function checkImage(file: File): Promise<{ ok: true; image: Checked
   if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: `${file.name} is larger than 20 MB.` };
   const bytes = Buffer.from(await file.arrayBuffer());
   const info = imageSize(bytes);
-  if (!info || !info.width || !info.height) return { ok: false, error: `${file.name} isn’t a JPEG, PNG, WebP or GIF image.` };
+  // 구조를 끝까지 못 읽는 파일은 위치 정보를 지웠다고 할 수 없어 받지 않는다 (lib/strip-meta)
+  if (!info || !info.width || !info.height || !stripImageMetadata(bytes, info.mime)) return { ok: false, error: `${file.name} isn’t a JPEG, PNG, WebP or GIF image.` };
   return { ok: true, image: { name: file.name, bytes, ...info } };
 }
 
@@ -30,6 +31,7 @@ export async function checkImage(file: File): Promise<{ ok: true; image: Checked
 export async function putImage(ownerId: string, img: CheckedImage): Promise<{ key: string; bytes: number }> {
   const key = `media/${ownerId}/${randomUUID()}.${img.ext}`;
   const bytes = stripImageMetadata(img.bytes, img.mime); // 위치 · 기기 정보는 남기지 않는다
+  if (!bytes) throw new Error('putImage: unreadable image (checkImage should have refused it)');
   await put(key, bytes);
   return { key, bytes: bytes.length };
 }

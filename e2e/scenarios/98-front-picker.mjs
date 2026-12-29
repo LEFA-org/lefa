@@ -76,7 +76,7 @@ export default {
     await atStart(p);
     const hRight = await still(p, h0);
     await shot(p, 'right');
-    await picker(p).getByRole('button', { name: 'Back' }).click();
+    await picker(p).getByRole('button', { name: 'Back', exact: true }).click();
     await p.waitForFunction(() => document.querySelector('[data-testid="front-picker"]')?.getAttribute('data-front') === 'back');
     await atStart(p);
     const hBack = await still(p, hRight);

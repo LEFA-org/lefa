@@ -8,20 +8,23 @@ import { useT } from '@/lib/i18n';
 import { textFormatter } from '@/lib/media/text-format';
 import type { Bounds, MediaAspect, ProjectSnapshot } from '@api/lib/media-scene';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type QualityItem } from '@api/lib/media-scene/quality';
+import type { PhotoDims } from '@api/lib/media-scene/photo-edit';
 import type { EditorOp, EditorSelection, OpOutcome } from './panels';
 
 type Props = {
   snapshot: ProjectSnapshot; aspect: MediaAspect; bounds: Bounds | null;
   dispatch: (op: EditorOp) => OpOutcome; select: (s: EditorSelection) => void; seek: (frame: number) => void;
   report: (r: OpOutcome) => void;
+  /** 사진 자산의 원본 크기 (잘림 · 흐려짐 점검) */
+  photos?: PhotoDims;
 };
 
-export function QualityButton({ snapshot, aspect, bounds, dispatch, select, seek, report }: Props) {
+export function QualityButton({ snapshot, aspect, bounds, dispatch, select, seek, report, photos }: Props) {
   const t = useT(); const { toast } = useToast(); const [open, setOpen] = useState(false);
   const format = useMemo(() => textFormatter(t), [t]);
-  const result = useMemo(() => (open ? runQualityCheck({ snapshot, aspect, bounds, format }) : null), [open, snapshot, aspect, bounds, format]);
+  const result = useMemo(() => (open ? runQualityCheck({ snapshot, aspect, bounds, format, ...(photos ? { photos } : {}) }) : null), [open, snapshot, aspect, bounds, format, photos]);
   const replace = (next: ProjectSnapshot) => { if (next !== snapshot) report(dispatch({ type: 'replace', snapshot: next })); else toast({ title: t('This one can’t be fixed automatically.'), tone: 'info' }); };
-  const fix = (it: QualityItem) => { const r = applyQualityFix(snapshot, it.fix!, { aspect, bounds, format }); replace(r.ok ? r.snapshot : snapshot); };
+  const fix = (it: QualityItem) => { const r = applyQualityFix(snapshot, it.fix!, { aspect, bounds, format, ...(photos ? { photos } : {}) }); replace(r.ok ? r.snapshot : snapshot); };
   const show = (it: QualityItem) => {
     const track = snapshot.tracks.find((x) => x.clips.some((c) => c.id === it.targetId));
     if (track) select({ kind: 'clip', id: it.targetId!, trackId: track.id });
@@ -33,7 +36,7 @@ export function QualityButton({ snapshot, aspect, bounds, dispatch, select, seek
     <>
       <Button size="sm" variant="ghost" leadingIcon={<Gauge size={14} />} onClick={() => setOpen(true)} data-testid="editor-quality">{t('Quality check')}</Button>
       <Dialog open={open} onOpenChange={setOpen} title={t('Quality check')} description={t('Advice for this video. It never stops an export.')}>
-        {result && <QualityCard report={result} frames={{ state: 'idle' }} onFix={fix} onFixAll={() => replace(fixAllQuality({ snapshot, aspect, bounds, format }).snapshot)} headingLevel="h3" showTitle={false}
+        {result && <QualityCard report={result} frames={{ state: 'idle' }} onFix={fix} onFixAll={() => replace(fixAllQuality({ snapshot, aspect, bounds, format, ...(photos ? { photos } : {}) }).snapshot)} headingLevel="h3" showTitle={false}
           manual={(it) => (it.targetId ? <button type="button" className="lf-mx__fix" onClick={() => show(it)}>{t('Show')}</button> : null)} />}
       </Dialog>
     </>

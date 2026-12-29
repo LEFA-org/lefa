@@ -137,6 +137,69 @@ describe.skipIf(!url)('media lab v2 export', () => {
     vi.unstubAllEnvs();
   });
 
+  // PRD v3.1 R06: 걸어 둔 때의 판 · 같은 요청은 한 번 · 다시 하기는 얼린 작업의 파일을 본다
+  const failIt = (token: string) => jobs.failJob(who.a.id, token, 'boom');
+  const src = async (id: string) => (await (await import('../src/lib/media-export-jobs')).exportSource(who.a.id, id))!;
+
+  it('a queued request keeps the snapshot and model version it was made with, and an identical one is not made twice', async () => {
+    const before = await src(mp.work);
+    const asked = structuredClone(before.snapshot); asked.scenes[0]!.name = 'as asked';
+    const requested = { snapshot: asked, projectRevision: before.revision, modelRevisionId: revId };
+    // 그 뒤에 모델 버전을 바꿨다
+    const [r2] = await db.insert(t.revisions).values({ projectId: workId, number: 2, source: 'web_upload', sourceFileKey: `sources/${workId}/2/x.ldr`, sourceFileName: 'x.ldr', status: 'ready',
+      packageKey: `packages/${workId}/2`, partCount: 62, capabilities: { view3d: true, partSelection: true, poses: false } }).returning();
+    const pinned = o.and(o.eq(t.mediaProjectAssets.projectId, mp.work), o.eq(t.mediaProjectAssets.kind, 'model'));
+    await db.update(t.mediaProjectAssets).set({ revisionId: r2!.id }).where(pinned);
+    try {
+      const r = await start(who.a, { mediaProjectId: mp.work, requested });
+      expect(r).toMatchObject({ ok: true, revisionId: revId });
+      expect(r.snapshot.scenes[0].name).toBe('as asked');
+      expect(await start(who.a, { mediaProjectId: mp.work, requested })).toMatchObject({ code: 'busy', same: true, active: { id: r.jobId } });
+      expect((await start(who.a, { mediaProjectId: mp.work, requested, quality: '720p' })).same).toBeUndefined();
+      // 다시 하기도 그때의 모델 버전
+      await failIt(r.token);
+      const again = (await rpc('media-export', 'retryExport', [r.jobId], who.a)).data;
+      expect(again).toMatchObject({ ok: true, revisionId: revId });
+      await jobs.cancelJob(who.a.id, again.jobId);
+      // 남의 작품의 버전은 고를 수 없다
+      const [op] = await db.insert(t.projects).values({ ownerId: who.b.id, title: 'other', slug: `mx-other-${stamp}`, permissions: t.DEFAULT_PERMISSIONS }).returning();
+      const [or] = await db.insert(t.revisions).values({ projectId: op!.id, number: 1, source: 'web_upload', sourceFileKey: 'x', sourceFileName: 'x.ldr', status: 'ready', packageKey: 'packages/x', capabilities: { view3d: true, partSelection: true, poses: false } }).returning();
+      expect(await start(who.a, { mediaProjectId: mp.work, requested: { ...requested, modelRevisionId: or!.id } })).toMatchObject({ code: 'no_model' });
+      expect(await start(who.a, { mediaProjectId: mp.work, requested: { snapshot: asked } })).toMatchObject({ code: 'bad_input' });
+    } finally {
+      await db.update(t.mediaProjectAssets).set({ revisionId: revId }).where(pinned);
+      await db.delete(t.revisions).where(o.eq(t.revisions.id, r2!.id)); // 없는 패키지를 가리키는 버전 — 작품 화면이 읽지 않게
+    }
+  });
+
+  it('blocks a new export and a retry when a file of the job is gone, even if the row still says ready', async () => {
+    const asset = o.eq(t.mediaProjectAssets.projectId, mp.image);
+    const [a] = await db.select().from(t.mediaProjectAssets).where(asset);
+    const now = await src(mp.image);
+    const asked = structuredClone(now.snapshot); Object.assign(asked.scenes[0]!, { kind: 'media', assetRefs: [a!.id] }); // 이 사진을 그리는 판
+    const r = await start(who.a, { mediaProjectId: mp.image, kind: 'image', format: 'png', aspect: '4:5', requested: { snapshot: asked, projectRevision: now.revision, modelRevisionId: null } });
+    expect(r).toMatchObject({ ok: true });
+    await failIt(r.token);
+    await db.update(t.mediaProjectAssets).set({ mediaId: null }).where(asset);
+    try {
+      expect((await src(mp.image)).assets[0]).toMatchObject({ status: 'failed', url: null });
+      expect((await rpc('media-export', 'retryExport', [r.jobId], who.a)).data).toMatchObject({ code: 'bad_input' });
+      // 새 출력도 그 파일을 쓰는 판이면 막는다
+      expect(await start(who.a, { mediaProjectId: mp.image, kind: 'image', format: 'png', aspect: '4:5', requested: { snapshot: asked, projectRevision: now.revision, modelRevisionId: null } })).toMatchObject({ code: 'bad_input' });
+    } finally { await db.update(t.mediaProjectAssets).set({ mediaId: a!.mediaId }).where(asset); }
+  });
+
+  it('a work tells what is linked to it before it is deleted, to its owner only', async () => {
+    const [m] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'render', storageKey: `media/${who.a.id}/mx-out-${stamp}.png`, mime: 'image/png', bytes: 1, outputId: crypto.randomUUID() }).returning();
+    await db.insert(t.projectMediaPublished).values({ projectId: workId, mediaId: m!.id, position: 0 });
+    const mine = (await rpc('studio', 'workDeleteInfo', [workId], who.a)).data;
+    expect(mine.publicResults).toBe(1);
+    expect(mine.projects.map((p: { id: string }) => p.id)).toContain(mp.work);
+    expect(mine.projects.map((p: { id: string }) => p.id)).not.toContain(mp.photos);
+    expect(mine.projects[0]).toMatchObject({ kind: 'video', status: 'draft' });
+    expect((await rpc('studio', 'workDeleteInfo', [workId], who.b)).data).toEqual({ projects: [], publicResults: 0 });
+  });
+
   it('screens: owner sees export, job and exports; others get 404; the old job page sends v2 jobs to the project', async () => {
     const id = mp.work;
     const e = await load('studio-media-project-export', `/studio/media/projects/${id}/export`, { id }, who.a, { kind: 'image', frame: '30' });

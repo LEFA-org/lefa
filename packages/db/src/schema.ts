@@ -1164,7 +1164,16 @@ export const ANALYTICS_EVENT_KINDS = [
   'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed',
   // Photo Mode → Media Lab 이미지 (0067 · D30): 촬영한 사진으로 이미지 프로젝트를 만들었다 / 편집기에서 다시 촬영해 바꿨다. 서버가 일이 끝난 자리에서 남긴다. 작품 id만 대상으로, 이미지 · 제목 · 작품명은 남기지 않는다
   'photo_to_medialab', 'photo_reshoot_from_editor',
+  // Media Lab 제작 흐름 (0074 · PRD v3.1 6절 CBT): 익명 세션 · 자료 종류 · 형식 · 경과 시간 · 오류 코드만 — 계정(owner_id) · 대상 · 파일명 · 설명 원문은 남기지 않는다
+  'assets_selected', 'preview_ready', 'point_added', 'format_copied', 'export_finished', 'export_failed', 'publish_confirmed',
 ] as const;
+/** 제작 흐름 이벤트 (0074): material · format · elapsed_ms는 이 종류만 채운다 */
+export const MEDIA_FLOW_EVENT_KINDS = ['assets_selected', 'preview_ready', 'point_added', 'format_copied', 'export_finished', 'export_failed', 'publish_confirmed'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
+/** 자료 종류 (media_projects.source_kind와 같다) */
+export const ANALYTICS_MATERIALS = ['work', 'upload', 'photos', 'sample'] as const;
+export type AnalyticsMaterial = (typeof ANALYTICS_MATERIALS)[number];
+export const ANALYTICS_FORMATS = ['video', 'photo', 'card-news', 'web-tour'] as const;
+export type AnalyticsFormat = (typeof ANALYTICS_FORMATS)[number];
 /** Media Lab에서 창작자 본인이 한 일 (내 데이터 내보내기의 mediaLabActivity) */
 export const MEDIA_LAB_EVENT_KINDS = ['media_rendered', 'media_downloaded', 'media_opened', 'media_entry_clicked', 'media_project_created', 'asset_imported', 'template_applied', 'preview_played',
   'render_requested', 'render_succeeded', 'render_failed', 'project_reopened', 'media_project_archived'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
@@ -1198,8 +1207,14 @@ export const analyticsEvents = pgTable('analytics_events', {
   // 작품 외부 링크를 누른 것이면 그 링크 (S3 · 링크별 · 기간별 클릭), invite_opened면 그 초대 링크(invite_links.id). 링크를 지워도 숫자는 남도록 FK 없음 — external_links.clicks는 누적 그대로
   linkId: uuid('link_id'), // 렌더 이벤트(render_*)면 그 작업(media_jobs.id, 0059) — 걸린 시간을 읽는다
   client: text('client').$type<AnalyticsClient>(), // 렌더 · 미리보기 이벤트의 기기 · 브라우저 묶음 (0059, ANALYTICS_CLIENTS). 그 밖은 null
+  material: text('material').$type<AnalyticsMaterial>(), // 제작 흐름 이벤트(0074)만
+  format: text('format').$type<AnalyticsFormat>(),
+  elapsedMs: integer('elapsed_ms'),
   createdAt: createdAt(),
 }, (t) => [
+  check('analytics_events_material_check', sql`${t.material} is null or ${t.material} in (${sql.raw(ANALYTICS_MATERIALS.map((k) => `'${k}'`).join(', '))})`),
+  check('analytics_events_format_check', sql`${t.format} is null or ${t.format} in (${sql.raw(ANALYTICS_FORMATS.map((k) => `'${k}'`).join(', '))})`),
+  check('analytics_events_elapsed_check', sql`${t.elapsedMs} is null or ${t.elapsedMs} >= 0`),
   check('analytics_events_client_check', sql`${t.client} is null or ${t.client} in (${sql.raw(ANALYTICS_CLIENTS.map((k) => `'${k}'`).join(', '))})`),
   check('analytics_events_kind_check', sql`${t.kind} in (${sql.raw(ANALYTICS_EVENT_KINDS.map((k) => `'${k}'`).join(', '))})`),
   index('analytics_events_owner_day_idx').on(t.ownerId, t.day, t.kind),
@@ -1486,12 +1501,20 @@ export const mediaProjects = pgTable('media_projects', {
   photoMode: text('photo_mode').$type<(typeof MEDIA_PHOTO_MODES)[number]>(),
   photoReason: text('photo_reason').$type<(typeof MEDIA_PHOTO_REASONS)[number]>(),
   photoRequestId: text('photo_request_id'),
+  // "다른 형식 만들기" (0072 · Media Lab v3.1 R02): 어느 작업의 어느 저장 버전에서 관람 포인트를 복사했나 · 만들기 요청 id(멱등 키, 주인마다 유일). 원본을 지우면 연결만 풀린다
+  sourceProjectId: uuid('source_project_id').references((): AnyPgColumn => mediaProjects.id, { onDelete: 'set null' }),
+  sourceRevision: integer('source_revision'),
+  sourceRequestId: text('source_request_id'),
+  // 0075 (v3.1 R04): 새 작업은 효과음을 끈 채 시작한다. 0075 전에 만든 작업은 false (저장한 적이 없어도 템플릿 그대로)
+  quietStart: boolean('quiet_start').notNull().default(true),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check('media_projects_photo_check', sql`(${t.photoMode} is null or ${t.photoMode} in (${sql.raw(MEDIA_PHOTO_MODES.map((k) => `'${k}'`).join(', '))})) and (${t.photoReason} is null or ${t.photoReason} in (${sql.raw(MEDIA_PHOTO_REASONS.map((k) => `'${k}'`).join(', '))}))`),
   uniqueIndex('media_projects_photo_request_key').on(t.ownerId, t.photoRequestId).where(sql`${t.photoRequestId} is not null`),
   index('media_projects_photo_result_idx').on(t.photoResultId),
+  uniqueIndex('media_projects_source_request_key').on(t.ownerId, t.sourceRequestId).where(sql`${t.sourceRequestId} is not null`),
+  index('media_projects_source_project_idx').on(t.sourceProjectId),
   check('media_projects_status_check', sql`${t.status} in (${sql.raw(MEDIA_PROJECT_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   check('media_projects_source_check', sql`${t.sourceKind} in (${sql.raw(MEDIA_PROJECT_SOURCES.map((k) => `'${k}'`).join(', '))})`),
   check('media_projects_aspect_check', sql`${t.aspect} in (${sql.raw(MEDIA_PROJECT_ASPECTS.map((k) => `'${k}'`).join(', '))})`),
@@ -1554,6 +1577,37 @@ export const mediaOutputs = pgTable('media_outputs', {
   index('media_outputs_expires_idx').on(t.expiresAt),
   // 한 내보내기에 살아 있는 사본은 하나 (지운 뒤에는 다시 올릴 수 있다)
   uniqueIndex('media_outputs_job_key').on(t.jobId).where(sql`${t.deletedAt} is null`),
+]);
+
+// ── 웹 투어 게시 (0073 · Media Lab v3.1 R05): 작품 하나에 투어 하나. draft = 작업만 연결(공개 없음) · published = published의 사본이 공개 · unpublished = 게시 해제.
+// published는 게시할 때 얼린 내용이다 — 작업을 고쳐도 바뀌지 않는다. media_ids = 공개용 사진 사본(media 행, 메타데이터 제거). /files는 게시 중이고 작품을 볼 수 있을 때만 이것을 연다
+export const WEB_TOUR_STATUSES = ['draft', 'published', 'unpublished'] as const;
+export type WebTourContent = {
+  hash: string;
+  /** source = 원본 media id (게시본과 비교할 때만 — 응답에 넣지 않는다), media = 공개용 사본 */
+  images: { source: string; media: string }[];
+  points: { id: string; title: string; description: string; image: number; focus: { cx: number; cy: number; zoom: number } | null }[];
+};
+export const webTours = pgTable('web_tours', {
+  id: id(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  mediaProjectId: uuid('media_project_id').references(() => mediaProjects.id, { onDelete: 'set null' }),
+  // 작품 화면에서 놓이는 자리. 지금은 개요의 소개 아래 하나
+  position: text('position').$type<'body'>().notNull().default('body'),
+  status: text('status').$type<(typeof WEB_TOUR_STATUSES)[number]>().notNull().default('draft'),
+  published: jsonb('published').$type<WebTourContent>(),
+  mediaIds: uuid('media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('web_tours_status_check', sql`${t.status} in (${sql.raw(WEB_TOUR_STATUSES.map((k) => `'${k}'`).join(', '))})`),
+  check('web_tours_position_check', sql`${t.position} in ('body')`),
+  check('web_tours_published_check', sql`(${t.status} = 'published') = (${t.published} is not null and ${t.publishedAt} is not null)`),
+  uniqueIndex('web_tours_work_key').on(t.workId),
+  index('web_tours_owner_idx').on(t.ownerId),
+  index('web_tours_media_project_idx').on(t.mediaProjectId),
 ]);
 
 // ── 브랜드 프리셋 (0062 · ML-105 · IA-14): 이름 · 로고(사진 하나, media) · 색 · 글자 모양 · 손잡이 · 끝맺는 말. 주인만 본다 — 한 사람에 BRAND_LIMITS.perUser개.

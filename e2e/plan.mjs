@@ -56,6 +56,8 @@ ORDER.push('118-viewer-edges'); Object.assign(NEEDS, { '118-viewer-edges': ['03-
 ORDER.push('130-explore-first-visit', '131-media-benefits-soon'); Object.assign(NEEDS, { '130-explore-first-visit': [], '131-media-benefits-soon': [] });
 // 엔딩 문구 · 안전영역 설계 맞춤 (W2-D): 샘플 원작자 크레딧 줄이 안전영역 안 맨 아래
 ORDER.push('132-conform-credit'); NEEDS['132-conform-credit'] = ['03-signup'];
+// 웹 투어 게시 · 관람 (Media Lab v3.1 — 시드 계정을 쓰고 작업 · 포인트는 DB에 심는다)
+ORDER.push('133-web-tour'); NEEDS['133-web-tour'] = [];
 
 // Media Lab Quick "Camera": 컷마다 시작 · 끝 시점, 미리보기를 끌어 정하기 (편집기 D10 · CAM01~07 · CAMM01~04 — D9 "Camera path"를 바꿨다)
 ORDER.push('141-camera-path'); Object.assign(NEEDS, { '141-camera-path': ['03-signup', '10-upload-publish'] });
@@ -204,3 +206,13 @@ ORDER.push('252-media-assembly-chunks'); Object.assign(NEEDS, { '252-media-assem
 ORDER.push('240-media-to-post'); Object.assign(NEEDS, { '240-media-to-post': ['03-signup', '10-upload-publish'] });
 // Media Lab 카메라 시작 · 끝 지점 (E2E_ASM=1 — 조립 템플릿의 후크 · 등장): 장면 줄 아래 · 미리보기를 돌려 정하기 · 키프레임 둘 + 표시 저장 · 시작에서 끝까지 한쪽으로 · 새로 고침 유지 · Go there · Back to auto · 되돌리기 · axe · 휴대폰 390px · 44px
 ORDER.push('260-media-camera-ends'); Object.assign(NEEDS, { '260-media-camera-ends': [] });
+// Media Lab v3.1 진입 흐름: 새로 만들기(추천 2개 · 모든 형식) · 올린 직후 제안 · 휴대폰 (자기 계정을 만든다)
+ORDER.push('221-media-v31-entry'); Object.assign(NEEDS, { '221-media-v31-entry': [] });
+// Media Lab 사진 편집 (PRD v3.1 R03): 자르기 · 확대 · 밝기 · 원본 비교 · 처음으로 · 잘림/흐려짐 안내와 고치기 · 내보낸 PNG = 미리보기 · ko/ja · axe 라이트 · 다크 · 390px · 44px (자기 계정을 만든다)
+ORDER.push('281-media-photo-edit'); Object.assign(NEEDS, { '281-media-photo-edit': [] });
+// 관람 포인트 · 다른 형식 만들기 (Media Lab v3.1): 그리기 · 순서 · 카드뉴스 → 영상(하나만, 순서 · 글 · 초점 그대로) · 따로 고치기 · 원본 다시 가져오기 · ZIP · ko/ja · axe · 390px · 44px (자기 계정을 만든다)
+ORDER.push('282-media-viewpoints'); Object.assign(NEEDS, { '282-media-viewpoints': [] });
+// Media Lab 저장 안전장치 (PRD v3.1 R06): 마지막 저장 시각 · 저장 실패 상태로 나갈 때 확인 · 작품 삭제 전 연결 작업 안내
+ORDER.push('283-media-save-safety'); Object.assign(NEEDS, { '283-media-save-safety': [] });
+// Media Lab v3.1 핵심 흐름: 사진 → 포인트 → 영상 → 웹 투어 게시 → 비로그인 열람 (자기 계정 · 작품을 만든다)
+ORDER.push('284-media-v31-flow'); NEEDS['284-media-v31-flow'] = [];

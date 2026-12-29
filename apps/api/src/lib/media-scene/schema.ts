@@ -1,5 +1,7 @@
 // Media Lab v2 프로젝트 그래프 (PRD 4.1 · 4.2): 타입 · 검증 · 프레임 도우미. 순수 — 웹 에디터와 내보내기가 같이 쓴다 (서버 전용 import 금지).
 // 시간은 모두 정수 프레임. 장면 안의 카메라 · 애니메이션 프레임은 장면 시작 기준(로컬), 트랙의 클립은 프로젝트 기준(전역)
+import { viewpointProblems } from './viewpoint-check';
+import { MAX_VIEWPOINTS, type Viewpoint } from './viewpoints';
 import { MEDIA_ASPECTS, MEDIA_BACKGROUNDS, MEDIA_CONFIG, type MediaAspect, type MediaBackground } from '../media-config';
 import { AUDIO_KEY_CONFIG } from '../media-ft-audio-config';
 import { STYLE_SLUGS, type StyleSlug } from '../media-direction-config';
@@ -19,6 +21,7 @@ import { P2_CONFIG } from '../media-physical-p2-config';
 import { safeZoneEdges } from './text';
 import { rescaleGainKeys, withGainKeys } from './gain-keys';
 import { validAppliedBrand, type AppliedBrand } from './brand-data';
+import { photoEditProblems, type PhotoEdit } from './photo-edit';
 import { retouchProblems, type Retouch } from './retouch';
 import { postProblems, type Post } from './post';
 import { validFocus, validShots, validSpots, type DirectorShot, type DirectorSpot } from './director-data';
@@ -520,10 +523,18 @@ export type ProjectSnapshot = {
   markers?: Marker[];
   /** 이미지 모드 보정 (Retouch — ./retouch). 없으면 보정 없음 (Original은 필드를 지운다) — 예전 스냅샷 · 영상 프로젝트는 필드가 없고 그리는 모습이 그대로다 (판 올림 없음) */
   retouch?: Retouch;
+  /** 사진 편집 (PRD v3.1 R03 — ./photo-edit): 사진 자산 id → 자르기 · 밝기. 원본 파일은 그대로. 없으면 예전과 같다 */
+  photoEdits?: Record<string, PhotoEdit>;
   /** 프레임 후처리 (S6 — ./post): 비네트 · 그레인 · 플래시 세기(0~1). 없으면 효과 없음 — 예전 스냅샷은 필드가 없고 그리는 모습이 그대로다 (판 올림 없음) */
   post?: Post;
   /** 영상 길이 설정 (Auto · Target · Manual — ./media-length-config). 없으면 Auto와 같이 읽되 저장된 장면은 건드리지 않는다 (선택 필드, 판 올림 없음) */
   length?: ProjectLength;
+  /** 공통 관람 포인트 (PRD v3.1 — ./viewpoints). 배열 순서가 표시 순서. 없으면 포인트 없음 (선택 필드, 판 올림 없음) */
+  viewpoints?: Viewpoint[];
+  /** 포인트에서 만든 작업 (./viewpoint-ops): 카드뉴스 페이지 · 전체 → 포인트 영상 */
+  viewpointFormat?: 'card-news' | 'tour-video';
+  /** 만들 때 "전체 보기"를 뺐다 (카드의 전체 장 · 영상의 첫 장면 없음) */
+  viewpointNoWhole?: boolean;
 };
 /**
  * frontYawDeg = 사람이 "앞"이라고 고른 쪽의 방위각 (도, -180..180, orbit 방위각과 같은 방향). null = 고르지 않음.
@@ -973,7 +984,20 @@ export function migrateSnapshot(x: unknown): unknown {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
   const o = x as Obj;
   const v2 = o.schemaVersion === 1 ? { ...o, schemaVersion: 2 } : o;
-  return normalizeRotations(v2) as unknown;
+  return normalizeViewpoints(normalizeRotations(v2)) as unknown;
+}
+
+/** 관람 포인트: 빠진 제목 · 설명은 빈 문자열, 빈 목록은 그대로. 바꿀 것이 없으면 같은 객체 */
+function normalizeViewpoints(o: Obj): Obj {
+  if (!Array.isArray(o.viewpoints)) return o;
+  let changed = false;
+  const viewpoints = o.viewpoints.map((p) => {
+    if (!p || typeof p !== 'object') return p;
+    const v = p as Obj;
+    if (v.title !== undefined && v.description !== undefined) return p;
+    changed = true; return { ...v, title: v.title ?? '', description: v.description ?? '' };
+  });
+  return changed ? { ...o, viewpoints } : o;
 }
 
 /** 각도를 -180 < d ≤ 180으로 (180과 -180은 같은 각도) */
@@ -1023,7 +1047,11 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   }
   if (c.arr('assets', x.assets)) x.assets.forEach((a, i) => { if (c.obj(`assets[${i}]`, a)) { c.str(`assets[${i}].id`, a.id, true); c.oneOf(`assets[${i}].kind`, a.kind, ASSET_KINDS); if (a.date !== undefined && !(typeof a.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.date))) c.err(`assets[${i}].date`, 'type', 'expected a date like 2026-12-04'); } });
   if (c.arr('scenes', x.scenes)) x.scenes.forEach((s, i) => checkScene(c, `scenes[${i}]`, s, fps));
-  if (Array.isArray(x.scenes) && x.scenes.filter((s: Obj) => (s?.mediaMotion as Obj | undefined)?.focus).length > P2_CONFIG.focus.maxPoints) c.err('scenes', 'type', `at most ${P2_CONFIG.focus.maxPoints} scenes can look closer at a point`);
+  const maxFocus = x.viewpoints !== undefined ? Math.max(P2_CONFIG.focus.maxPoints, MAX_VIEWPOINTS) : P2_CONFIG.focus.maxPoints;
+  if (Array.isArray(x.scenes) && x.scenes.filter((s: Obj) => (s?.mediaMotion as Obj | undefined)?.focus).length > maxFocus) c.err('scenes', 'type', `at most ${maxFocus} scenes can look closer at a point`);
+  if (x.viewpoints !== undefined) for (const [path, why] of viewpointProblems(x.viewpoints)) c.err(path, 'type', why);
+  if (x.viewpointNoWhole !== undefined) c.bool('viewpointNoWhole', x.viewpointNoWhole);
+  if (x.viewpointFormat !== undefined) c.oneOf('viewpointFormat', x.viewpointFormat, ['card-news', 'tour-video'] as const);
   if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {
     const p = `tracks[${i}]`;
     if (!c.obj(p, t)) return;
@@ -1034,6 +1062,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   c.nullable(x.templateSlug, () => c.str('templateSlug', x.templateSlug));
   if (x.brand !== undefined && x.brand !== null && !validAppliedBrand(x.brand)) c.err('brand', 'type', 'expected a brand preset');
   if (x.retouch !== undefined) for (const [path, why] of retouchProblems(x.retouch)) c.err(path, 'type', why);
+  if (x.photoEdits !== undefined) for (const [path, why] of photoEditProblems(x.photoEdits)) c.err(path, 'type', why);
   if (x.post !== undefined) for (const [path, why] of postProblems(x.post)) c.err(path, 'type', why);
   // 영상 길이 설정 (선택): mode 값 · target일 때만 seconds(필수 · 한도 안) · fullBuild는 boolean
   if (x.length !== undefined && c.obj('length', x.length)) {

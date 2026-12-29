@@ -1,0 +1,64 @@
+/* 웹 투어 (V01 · S02 · 시안 03 ~ 05): components/tour, routes/studio-project-tour. 배치는 컨테이너 너비를 따른다 (미리보기의 휴대폰 틀도 같은 규칙) */
+.lf-proj-ov__tour { grid-area: tour; min-width: 0; }
+.lf-proj-ov[data-tour] { grid-template-areas: "about about" "tour tour" "log side" "disc side"; grid-template-rows: auto auto auto 1fr; }
+@media (max-width: 760px) { .lf-proj-ov[data-tour] { grid-template-areas: "about" "tour" "side" "log" "disc"; grid-template-rows: none; } }
+
+.lf-wtour { container-type: inline-size; min-width: 0; scroll-margin-top: 80px; }
+.lf-proj-ov__tour > .lf-wtour { padding: 24px; border-radius: var(--radius-xl); background: var(--color-bg-surface-1); }
+.lf-wtour__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.lf-wtour__head p { margin: 2px 0 0; }
+.lf-wtour__head .ult-button, .lf-wtour__bar .ult-button, .lf-wtour-full__close { min-height: 44px; }
+.lf-wtour__manage { display: inline-flex; align-items: center; min-height: 44px; }
+.lf-wtour__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 32%); grid-template-rows: auto auto 1fr; grid-template-areas: "stage list" "stage bar" "stage ."; column-gap: 24px; row-gap: 12px; align-items: start; }
+.lf-wtour__stage { grid-area: stage; display: flex; justify-content: center; min-width: 0; }
+.lf-wtour__frame { position: relative; width: 100%; line-height: 0; border-radius: var(--radius-lg); overflow: hidden; background: var(--color-bg-canvas); }
+.lf-wtour__img { display: block; width: 100%; height: auto; transform-origin: 0 0; transition: transform 400ms ease; }
+.lf-wtour__pin { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; }
+.lf-wtour__num { flex: none; width: 32px; height: 32px; display: grid; place-items: center; box-sizing: border-box; border-radius: 999px; background: #111; color: #fff; border: 2px solid #fff; font-size: 14px; font-weight: 700; line-height: 1; }
+.lf-wtour__num[data-outline] { background: transparent; color: var(--color-text-primary); border-color: currentColor; }
+.lf-wtour__num[data-on] { background: var(--lefa-brand-400); color: #111; border-color: #fff; }
+.lf-wtour__badge { position: absolute; left: 12px; top: 12px; }
+.lf-wtour__map { position: absolute; right: 12px; bottom: 12px; width: 26%; max-width: 240px; border: 2px solid #fff; border-radius: var(--radius-md); overflow: hidden; pointer-events: none; }
+.lf-wtour__map img { display: block; width: 100%; height: auto; }
+.lf-wtour__map span { position: absolute; border: 2px solid var(--lefa-brand-400); border-radius: 3px; box-sizing: border-box; }
+.lf-wtour__list { grid-area: list; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lf-wtour__item { width: 100%; min-height: 56px; display: flex; gap: 12px; align-items: center; text-align: left; padding: 12px 16px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: none; color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.lf-wtour__item:hover { background: var(--color-state-hover); }
+.lf-wtour__item[aria-current='step'] { background: var(--color-state-selected); border-color: var(--color-border-strong); }
+.lf-wtour__icon { flex: none; width: 32px; display: grid; place-items: center; }
+.lf-wtour__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.lf-wtour__desc { color: var(--color-text-secondary); font-size: 14px; }
+.lf-wtour__bar { grid-area: bar; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-wtour__count { text-align: center; }
+@container (max-width: 640px) {
+  .lf-wtour__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "stage" "bar" "list"; }
+}
+/* 휴대폰: 열면 화면 전체 (시안 M03) */
+.ult-dialog-overlay:has(> .lf-wtour-full) { padding: 0; }
+.ult-dialog.lf-wtour-full { max-width: none; width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; background: var(--color-bg-canvas); padding: 16px; position: relative; }
+.lf-wtour-full .ult-dialog__close { display: none; }
+.lf-wtour-full .ult-dialog__header { min-height: 44px; padding-right: 140px; }
+.lf-wtour-full__close { position: absolute; top: 16px; right: 12px; }
+
+/* 게시 전 미리보기 (S02 · 시안 04 · 05) */
+.lf-wtpub { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-wtpub__cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.lf-wtpub__col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-wtpub__frame { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xl); padding: 16px; }
+.lf-wtpub__frame[data-phone] { width: 100%; max-width: 390px; margin: 0 auto; }
+.lf-wtpub__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-wtpub__rows li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.lf-wtpub__rows svg { flex: none; margin-top: 2px; }
+.lf-wtpub__place { display: flex; gap: 12px; align-items: flex-start; }
+.lf-wtpub__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-wtpub__actions > * { flex: 1 1 140px; min-height: 44px; justify-content: center; }
+.lf-wtpub__versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.lf-wtpub__item[data-changed] { border-color: var(--color-feedback-warning); }
+.lf-wtpub__item .lf-wtour__text { flex: 1; }
+.lf-wtpub__foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.lf-wtpub__foot .ult-button, .lf-wtpub__seg button { min-height: 44px; }
+@media (max-width: 1100px) { .lf-wtpub__cols, .lf-wtpub__versions { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .lf-wtpub__bar { position: sticky; bottom: 0; z-index: 3; margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--color-bg-surface-1); border-top: 1px solid var(--color-border-subtle); }
+}
+@media (prefers-reduced-motion: reduce) { .lf-wtour__img { transition: none; } }

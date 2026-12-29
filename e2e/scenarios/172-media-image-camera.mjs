@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
-import { findSmallTargets, openGroup } from '../lib.mjs';
+import { findSmallTargets, openGroup, sourceContinue } from '../lib.mjs';
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -217,9 +217,7 @@ export default {
     await p.goto(`${base}/studio/media/new`, { waitUntil: 'networkidle' }); await skipTour(p);
     await sampleCard.click();
     await p.locator('.lf-mwiz__row').first().click();
-    await p.getByRole('button', { name: 'Continue' }).click();
-    await p.locator('.lf-mkind__card[data-kind=video]').click();
-    await p.getByRole('button', { name: 'Continue' }).click();
+    await sourceContinue(p);
     await p.getByLabel('Project name').fill(`View reel ${stamp}`);
     await p.getByRole('button', { name: 'Create project' }).click();
     await p.waitForURL(/\/studio\/media\/projects\/[0-9a-f-]{36}\/edit/, { timeout: 60000 }); await skipTour(p);

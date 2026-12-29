@@ -28,6 +28,9 @@ import { loopSeamIn } from '@api/lib/media-scene/loop';
 import { outroFit, outroFrames, outroLogoOf } from '@api/lib/media-scene/outro';
 import { OutroGroup } from './OutroGroup';
 import { reflowSnapshot } from '@api/lib/media-scene/reflow';
+import { stagedOrder } from '@api/lib/media-recommend';
+import { buildStepsOf } from '@api/lib/media-scene/template-state';
+import { photoDimsOf } from '@api/lib/media-scene/photo-edit';
 import { applyQualityFix, fixAllQuality, runQualityCheck, type FrameSample, type QualityItem } from '@api/lib/media-scene/quality';
 import type { ProjectSnapshot } from '@api/lib/media-scene';
 import { DEFAULT_EXPORT, EXPORT_FPS, QUALITY_CARD_CHECKS, checkInput, localRenderNote, maxQualityNote, runExportChecks, type CheckItem, type ExportAssetKind, type ExportCapability, type ExportFps, type ExportQuality } from '@api/lib/media-export';
@@ -111,7 +114,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     return () => { clearTimeout(tm); ac.abort(); };
   }, [snap, d.assets, aspect]);
   const fmt = useMemo(() => textFormatter(t), [t]);
-  const qInput = { snapshot: snap, aspect, bounds: d.modelBounds, rightsConfirmed: rights, samples, format: fmt };
+  const photos = useMemo(() => photoDimsOf(d.assets), [d.assets]);
+  const qInput = { snapshot: snap, aspect, bounds: d.modelBounds, rightsConfirmed: rights, samples, format: fmt, photos };
   const report = useMemo(() => (snap === d.snapshot && aspect === (d.aspect ?? d.snapshot.aspect) && !rights && !samples ? d.quality : runQualityCheck(qInput)),
     [snap, aspect, rights, samples, fmt, d.modelBounds]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 고친 스냅샷을 저장한다 (여기의 되돌리기 한 단계). 다른 곳에서 바뀌었으면 덮어쓰지 않는다 */
@@ -127,7 +131,7 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     } finally { setFixing(false); }
   };
   const fixOne = (it: QualityItem) => {
-    const r = applyQualityFix(snap, it.fix!, { aspect, bounds: d.modelBounds, format: fmt });
+    const r = applyQualityFix(snap, it.fix!, { aspect, bounds: d.modelBounds, format: fmt, photos });
     void save(r.ok ? r.snapshot : snap, snap, 'Fixed. You can undo it here.');
   };
   const fixAll = () => void save(fixAllQuality(qInput).snapshot, snap, 'Fixed what could be fixed. You can undo it here.');
@@ -155,16 +159,17 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
     return toEditor(label);
   };
 
-  /** 다른 것을 만드는 중이면(busy) 대기열에 — 차례가 되면 그때의 스냅샷으로 이 탭에서 시작한다 (lib/media/queue) */
+  /** 다른 것을 만드는 중이면(busy) 대기열에 — 지금 이 판(스냅샷 · 모델 버전)을 함께 걸어 두고, 차례가 되면 이 탭에서 시작한다 (lib/media/queue) */
   const queue = () => {
     setBusy(null);
     if (!viewer) return;
-    const ok = enqueue(viewer.id, {
+    const added = enqueue(viewer.id, {
       projectId: p.work?.id ?? '', mediaProjectId: p.id, kind: carousel ? 'image' : kind, aspect, format, title: p.title, labels: { title: p.title, byline: '' },
       settings: { background: 'studio_light', text: { title: true, byline: true, position: 'bottom_left' }, camera: null, speed: 'medium', clockwise: true, smaller: quality === '720p' },
-      v2: { quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}) },
+      v2: { quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}),
+        requested: { snapshot: snap, projectRevision: rev, modelRevisionId: p.model?.revisionId ?? null } },
     });
-    toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
+    toast(added === 'added' ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
   const start = async () => {
     if (inflight.current || !result.canStart || (kind === 'video' && cap === undefined) || (carousel && !slideSize)) return;
@@ -173,7 +178,8 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
       const sent = carousel ? 'image' : kind;
       const r = await startExport({ mediaProjectId: p.id, kind: sent, format, aspect, quality, fps, frame: carousel ? null : d.frame, ...(carousel ? { carousel: true } : {}), ...(kind === 'video' ? { outro: { lefa: lefaOn, logo: logoOn } } : {}) });
       if ('error' in r) {
-        if (r.code === 'busy' && r.active) setBusy(r.active);
+        if (r.code === 'busy' && r.same && r.active) onStarted(r.active.id); // 같은 요청을 또 보냈다 — 만들고 있는 그것을 연다
+        else if (r.code === 'busy' && r.active) setBusy(r.active);
         else toast({ title: t(r.error), tone: 'danger' });
         return;
       }
@@ -235,6 +241,10 @@ export function ExportConfigure({ d, variant, onStarted, onEdit }: Props) {
       <section className="lf-mx__checks" aria-labelledby="mx-checks" data-testid="export-checks">
         <H id="mx-checks" className="lf-mx__label">{t('Before you export')}</H>
         <ul>
+          {kind === 'video' && stagedOrder(snap, buildStepsOf(p.model)) && (
+            <li data-state="warn" data-testid="export-staged-order">{stateIcon(t, 'warn')}
+              <span className="lf-stack" style={{ gap: 2, minWidth: 0 }}><span>{t('Staged order')}</span><span className="lf-caption lf-mx__detail">{t('This file has no build steps, so the order in this video is staged for looks. It isn’t how the model was built.')}</span></span></li>
+          )}
           {result.items.filter((it) => !QUALITY_CARD_CHECKS.includes(it.check)).map((it) => it.check === 'music_rights' ? (
             <li key={it.id} data-state={it.state}>
               <Checkbox checked={rights} onChange={(e) => setRights(e.currentTarget.checked)} label={t('I own this music or have permission to use it.')} />

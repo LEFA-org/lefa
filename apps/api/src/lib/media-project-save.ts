@@ -6,7 +6,7 @@
 //  - 저장된 것이 없으면(null) 템플릿으로 처음 모습을 만든다 — initialSnapshot. 내보내기 · Quick Create도 loadProjectSnapshot 하나로 읽는다
 import { sql } from 'drizzle-orm';
 import { isUuid } from './analytics-events';
-import { recordMedia } from './media-events';
+import { flowOfProject, recordFlow, recordMedia } from './media-events';
 import { db } from './db';
 import { EDITOR_CONFIG } from './media-editor-config';
 import { maxTotalSecondsFor } from './media-length-config';
@@ -17,6 +17,7 @@ import {
   checkStill, stillNormalize, stillSnapshot, withRetouch, type AssetRef, type Issue, type MediaTemplateSlug, type ModelInfo, type ProjectSnapshot,
 } from './media-scene';
 import { addAudioAsset } from './media-scene/audio-edit';
+import { sfxSettingOf } from './media-scene/audio-events';
 import { applyBrand } from './media-scene/brand';
 import { directorModelOf } from './media-director-model';
 import { withWorkLink } from './media-scene/ending';
@@ -32,7 +33,9 @@ type Row = Record<string, unknown>;
 /** 처음 모습을 만드는 데 쓰는 것: 프로젝트 + 모델 파일 id (getProject는 모델 파일 행 id를 돌려주지 않는다) + 만든 사람 이름 */
 export type SnapshotSeed = { project: Pick<ProjectDetail, 'aspect' | 'durationS' | 'template' | 'title' | 'model' | 'assets' | 'brand'> & { kind?: ProjectDetail['kind'] }; modelAssetId: string | null; creator: string | null;
   /** 디렉터 · 조립 장면이 있는 템플릿만: 모델 버전 패키지에서 읽은 모델 정보 (디테일 · 서브모델 단위 조립). 없으면 그것 없이 */
-  model?: ModelInfo | null };
+  model?: ModelInfo | null;
+  /** 새 작업(media_projects.quiet_start): 템플릿이 켜 두는 효과음을 끄고 시작한다. 그 전에 만든 작업은 저장한 적이 없어도 템플릿 그대로 */
+  quiet?: boolean };
 
 /** media-project-config의 'cinematic_reveal' → media-scene의 'cinematic-reveal'. 지운 템플릿은 옮겨 간 것 (resolveTemplateSlug — 별칭표 한 곳). 모르는 것 · 'blank'는 null */
 export const sceneTemplateSlug = (slug: string): MediaTemplateSlug | null => resolveTemplateSlug(slug.replace(/_/g, '-'));
@@ -46,7 +49,7 @@ export const projectTemplateSlug = (slug: string | null): string | null => {
 /** 저장된 스냅샷이 없을 때의 처음 모습: 템플릿(있으면)으로, 아니면 장면 하나. 자산 id = 프로젝트 파일 행 id. 고른 브랜드가 있으면 그것을 입힌다 (ML-105) */
 export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
   const isImage = seed.project.kind === 'image';
-  const base = isImage ? imageSnapshot(seed) : templateSnapshot(seed); const brand = seed.project.brand;
+  const base = isImage ? imageSnapshot(seed) : seed.quiet ? quiet(templateSnapshot(seed)) : templateSnapshot(seed); const brand = seed.project.brand;
   if (!brand) return base;
   const done = (x: ProjectSnapshot) => (isImage ? stillNormalize(x) : x);
   // 로고 파일이 프로젝트에 없으면(지운 경우) 로고 없이
@@ -54,6 +57,9 @@ export function initialSnapshot(seed: SnapshotSeed): ProjectSnapshot {
   const r = applyBrand(base, { ...brand, logoAssetId: logo }, 'all');
   return done(r.ok ? r.snapshot : base);
 }
+
+/** 새 작업의 효과음은 꺼짐 (PRD R04 "기본은 무음"): 템플릿이 켜 두는 것만 끈다 */
+const quiet = (s: ProjectSnapshot): ProjectSnapshot => (sfxSettingOf(s).on ? { ...s, direction: { ...(s.direction ?? { frontYawDeg: null }), sfx: { on: false } } } : s);
 
 /** 이미지 프로젝트의 처음 모습 (media-scene/still): 올린 사진 한 장 (로고 역할의 사진은 빼고) 또는 모델의 정지 한 컷, 템플릿 · 음악 · 영상 없음 */
 function imageSnapshot({ project: p, creator, modelAssetId }: SnapshotSeed): ProjectSnapshot {
@@ -145,12 +151,12 @@ export async function publicWorkLink(projectId: string, userId: string, x: Exec 
 export async function loadProjectSnapshot(userId: string, projectId: unknown, x: Exec = db): Promise<LoadedSnapshot | null> {
   const project = await getProject(userId, projectId, x);
   if (!project) return null;
-  const [r] = await x.execute(sql`select snapshot, revision from media_projects where id = ${project.id} and owner_id = ${userId}`) as unknown as Row[];
+  const [r] = await x.execute(sql`select snapshot, revision, quiet_start from media_projects where id = ${project.id} and owner_id = ${userId}`) as unknown as Row[];
   if (!r) return null;
   const revision = r.revision as number;
   const link = await publicWorkLink(project.id, userId, x);
   const still = (x: ProjectSnapshot) => (project.kind === 'image' ? stillNormalize(x) : x); // 이미지: 주소 줄 같은 것이 더해져도 프레임 0에서 보이게
-  if (r.snapshot == null) return { project, snapshot: still(fitEndingLink(withWorkLink(initialSnapshot(await seedOf(project, userId, x)), link))), revision, stored: false, issues: [] };
+  if (r.snapshot == null) return { project, snapshot: still(fitEndingLink(withWorkLink(initialSnapshot({ ...await seedOf(project, userId, x), quiet: r.quiet_start === true }), link))), revision, stored: false, issues: [] };
   // 예전 판(v1)은 지금 판으로 올려서 돌려준다 (DB에는 다음 저장 때 쓴다)
   const v = validateSnapshot(r.snapshot);
   const loaded = v.ok ? v.snapshot : migrateSnapshot(r.snapshot) as ProjectSnapshot;
@@ -217,6 +223,11 @@ export async function saveProjectSnapshot(userId: string, projectId: unknown, sn
   if (u) {
     // template_applied (E-04): 편집기 · Quick Create에서 다른 템플릿으로 바꿔 저장했다 (template 열은 마지막으로 고른 템플릿)
     if (template && template !== currentTemplate(String(own.template ?? ''))) await recordMedia(userId, 'template_applied', { project: projectId, detail: template });
+    // point_added (0074): 새로 생긴 포인트 하나에 한 번. 다른 작업에서 가져온 것(origin)은 세지 않는다
+    const had = new Set((own.snapshot as { viewpoints?: { id: string }[] } | null)?.viewpoints?.map((p) => p.id));
+    const added = (clean.viewpoints ?? []).filter((p) => !had.has(p.id) && !p.origin).length;
+    const flow = added ? await flowOfProject(userId, projectId) : null;
+    if (flow) for (let n = 0; n < added; n++) await recordFlow(userId, 'point_added', flow);
     return { ok: true, revision: u.revision };
   }
   const cur = await loadProjectSnapshot(userId, projectId, x);

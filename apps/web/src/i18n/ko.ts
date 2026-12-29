@@ -19,13 +19,14 @@ import { founding } from './ko/founding';
 import { media } from './ko/media';
 import { mediaEditor } from './ko/media-editor';
 import { mediaEditorText } from './ko/media-editor-text';
+import { mediaPhoto } from './ko/media-photo';
 import { analytics } from './ko/analytics';
 import { invites } from './ko/invites';
 import { editor } from './ko/editor';
 import { ops } from './ko/ops';
 import { mediaEditorScene } from './ko/media-editor-scene';
 
-export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...legalNotices, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText };
+export const ko: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...legalNotices, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText, ...mediaPhoto };
 // Media Lab v2 Camera · Model 패널 (한 줄씩 덧붙인다)
 import { mediaEditorCamera } from './ko/media-editor-camera';
 Object.assign(ko, mediaEditorCamera);
@@ -235,6 +236,7 @@ import { mediaTplseq } from './ko/media-tplseq'; Object.assign(ko, mediaTplseq);
 import { studioPostPhotos } from './ko/studio-post-photos'; Object.assign(ko, studioPostPhotos); // 작품 편집기 사진 탭: 기록·게시물에 붙은 사진
 import { mediaPostStart } from './ko/media-post-start'; Object.assign(ko, mediaPostStart); // Media Lab 내보내기 패널의 게시물 쓰기 (Write a post with it)
 import { mediaCameraEnds } from './ko/media-camera-ends'; Object.assign(ko, mediaCameraEnds); // Media Lab 카메라 시작 · 끝 지점 (장면 줄 아래)
+import { mediaSave } from './ko/media-save'; Object.assign(ko, mediaSave); // Media Lab 저장 · 출력 안전 (v3.1)
 import { notificationLines } from './ko/notification-lines'; Object.assign(ko, notificationLines); // 알림 문장
 import { serverMessages } from './ko/server-messages'; Object.assign(ko, serverMessages); // 서버 액션 메시지
 import { studioAuditRest } from './ko/studio-audit-rest'; Object.assign(ko, studioAuditRest); // Studio · Media 전수검사 남은 항목
@@ -248,3 +250,8 @@ import { legalLinks } from './ko/legal-links'; Object.assign(ko, legalLinks); //
 // 피드백 시스템
 import { userFeedback } from './ko/user-feedback';
 Object.assign(ko, userFeedback);
+import { mediaV31EntryKo } from './ko/media-v31-entry'; Object.assign(ko, mediaV31EntryKo); // Media Lab v3.1 만들기 추천 · Studio 제안
+// 웹 투어 (Media Lab v3.1 R05)
+import { mediaWebTour } from './ko/media-web-tour';
+Object.assign(ko, mediaWebTour);
+import { mediaPoints } from './ko/media-points'; Object.assign(ko, mediaPoints); // Media Lab 관람 포인트

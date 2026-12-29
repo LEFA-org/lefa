@@ -39,7 +39,9 @@ async function checkFiles(form: FormData): Promise<{ files: Checked[] } | Fail> 
     const image = imageSize(bytes);
     if (image?.width && image.height) {
       if (bytes.length > L.imageMaxBytes) return { error: 'An image can be up to 20 MB.', field: 'files' };
-      files.push({ name, mime: image.mime, ext: image.ext, bytes: stripImageMetadata(bytes, image.mime) });
+      const clean = stripImageMetadata(bytes, image.mime);
+      if (!clean) return { error: 'Attach images (JPEG, PNG, WebP, GIF) or videos (MP4, MOV, WebM) only.', field: 'files' };
+      files.push({ name, mime: image.mime, ext: image.ext, bytes: clean });
       continue;
     }
     const mp4 = bytes.subarray(4, 8).toString('latin1') === 'ftyp';

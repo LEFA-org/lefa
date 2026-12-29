@@ -1,6 +1,7 @@
 // 사진 · 영상 장면의 놓는 법과 영상 클립 (ML-004 · N4.5d: fit/fill · 자르기 · 되풀이/멈춤 · 소리) + 그림 · 로고 · 도형 얹기 (ML-020 Elements).
 // 순수 — 편집기 · 미리보기 · 내보내기 · 테스트가 같이 쓴다. 규칙을 어기면 바꾸지 않고 { ok: false, reason }을 돌려준다
 import { P2_CONFIG } from '../media-physical-p2-config';
+import { setPhotoEdit } from './photo-edit';
 import { addClip, addTrack, createClip, removeClip, updateScene, type OpResult } from './ops';
 import { aspectRatio, overlappingClips, type Box, type MediaAspect, type MediaClip, type ProjectSnapshot, type Scene } from './schema';
 import { safeZoneEdges, safeZoneRect } from './text';
@@ -174,5 +175,6 @@ export function assetInUse(s: ProjectSnapshot, assetId: string): boolean {
 }
 /** 쓰지 않는 파일을 스냅샷 자산 목록에서 뺀다 (프로젝트에서 그 파일을 지운 뒤). 쓰고 있으면 그대로 */
 export function forgetAsset(s: ProjectSnapshot, assetId: string): ProjectSnapshot {
-  return assetInUse(s, assetId) || !s.assets.some((a) => a.id === assetId) ? s : { ...s, assets: s.assets.filter((a) => a.id !== assetId) };
+  if (assetInUse(s, assetId) || !s.assets.some((a) => a.id === assetId)) return s;
+  return setPhotoEdit({ ...s, assets: s.assets.filter((a) => a.id !== assetId) }, assetId, { crop: undefined, brightness: undefined });
 }

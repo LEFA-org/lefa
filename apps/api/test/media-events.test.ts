@@ -39,8 +39,23 @@ describe('parseMediaClientEvent', () => {
   });
 });
 
+describe('making-flow events (0074)', () => {
+  const at = { kind: 'media_project', id: ID };
+  it('takes only a material word, a project id and a clamped time — never text', () => {
+    expect(parseMediaClientEvent({ kind: 'assets_selected', detail: 'photos' })).toEqual({ kind: 'assets_selected', material: 'photos' });
+    expect(parseMediaClientEvent({ kind: 'assets_selected', detail: 'IMG_0001.jpg' })).toHaveProperty('error');
+    expect(parseMediaClientEvent({ kind: 'assets_selected', detail: 'photos', target: at })).toHaveProperty('error');
+    expect(parseMediaClientEvent({ kind: 'preview_ready', target: at, elapsed: 1235 })).toEqual({ kind: 'preview_ready', projectId: ID, elapsedMs: 1235 });
+    expect(parseMediaClientEvent({ kind: 'preview_ready', target: at, elapsed: 1234.6 })).toHaveProperty('error');
+    expect(parseMediaClientEvent({ kind: 'preview_ready', target: at, elapsed: 9e12 })).toMatchObject({ elapsedMs: 3_600_000 });
+    expect(parseMediaClientEvent({ kind: 'preview_ready', target: at, elapsed: -1 })).toHaveProperty('error');
+    expect(parseMediaClientEvent({ kind: 'export_finished', target: at })).toHaveProperty('error');
+    for (const kind of ['point_added', 'format_copied', 'publish_confirmed']) expect(parseMediaClientEvent({ kind, target: at, elapsed: 1 }), kind).toHaveProperty('error');
+  });
+});
+
 describe('event kind lists', () => {
-  it('every Media Lab kind is a known kind; the browser can send only the four browser-only ones (and no longer media_rendered)', () => {
+  it('every Media Lab kind is a known kind; the browser can send only the browser-side ones (and no longer media_rendered)', () => {
     const all = new Set<string>(ANALYTICS_EVENT_KINDS);
     for (const k of [...MEDIA_CLIENT_KINDS, ...RENDER_KINDS, ...CLIENT_CLASS_KINDS, 'media_project_created', 'asset_imported', 'template_applied', 'media_project_archived']) expect(all.has(k), k).toBe(true);
     for (const k of MEDIA_CLIENT_KINDS) expect(CLIENT_KINDS.has(k), k).toBe(true);

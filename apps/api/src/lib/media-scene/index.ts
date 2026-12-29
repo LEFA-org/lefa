@@ -68,6 +68,8 @@ export * from './still-view';
 export * from './image-text';
 // 이미지 모드 보정 (Retouch): 프리셋 8개 · 값 · applyRetouch (미리보기 · 내보내기 · 썸네일이 같은 함수)
 export * from './retouch';
+// 사진 편집 (자르기 · 밝기 · 원본 비교 · 초기화 · 잘림/흐려짐 점검)
+export * from './photo-edit';
 // 프레임 후처리 (S6): 비네트 · 그레인 · 플래시 — framePost(미리보기 · 내보내기가 같은 값)
 export * from './post';
 // 렌즈 효과 (S11): 피사계 심도 · 속도 블러 — 프레임 값(CameraState.lens)과 프리셋 헬퍼(dofClose · rackFocus)
@@ -82,3 +84,7 @@ export * from './instructions';
 // 이벤트 효과음 일정 (S8)
 export * from './audio-events';
 export * from './detail-edit';
+// 공통 관람 포인트 (PRD v3.1 R02 · R03)
+export * from './viewpoints';
+export * from './viewpoint-check';
+export * from './viewpoint-ops';

@@ -44,7 +44,7 @@ export default {
     await tour.getByRole('heading', { name: 'Photos' }).waitFor(); await p.waitForTimeout(400);
     expect(await near('photos'), 'the spotlight did not move to the Photos tab');
     await shot(p, 'desktop');
-    expect(await tour.getByRole('button', { name: 'Back' }).count() === 1, 'Back is missing on step 2');
+    expect(await tour.getByRole('button', { name: 'Back', exact: true }).count() === 1, 'Back is missing on step 2');
     // 키보드: → 다음, ← 이전, Tab은 카드 안에서만 돈다
     await p.keyboard.press('ArrowRight'); await tour.getByRole('heading', { name: 'Log & posts' }).waitFor();
     await p.keyboard.press('ArrowLeft'); await tour.getByRole('heading', { name: 'Photos' }).waitFor();

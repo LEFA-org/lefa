@@ -40,7 +40,7 @@ export default function NewMedia() {
   const d = useLoaderData<typeof clientLoader>();
   // v2가 꺼졌는데 작품에서 목적을 갖고 들어왔다 (Studio IA v2 S6) — 쓸 수 없는 화면이라 "Media Lab을 열었다"로 세지 않는다
   if (d.mode === 'unavailable') return <Unavailable back={d.back} toWork={d.toWork} />;
-  return <><MediaOpened />{d.mode === 'wizard' && d.wizard ? <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} tour={d.wizard.tour} entry={d.wizard.entry} /></ForWork> // Media Lab v2 (MLS02)
+  return <><MediaOpened />{d.mode === 'wizard' && d.wizard ? <ForWork d={d.wizard}><NewProject works={d.wizard.works} samples={d.wizard.samples} brands={d.wizard.brands} tour={d.wizard.tour} entry={d.wizard.entry} loops={d.wizard.loops} /></ForWork> // Media Lab v2 (MLS02)
     : d.mode === 'pick' || !d.work ? <Pick d={d} /> : <Edit d={d as Data & { work: MediaWork }} />}</>;
 }
 
@@ -176,7 +176,7 @@ function Edit({ d }: { d: Data & { work: MediaWork } }) {
         if (r.code === 'busy' && r.active) {
           setActive(r.active);
           if (queueing && viewer) {
-            const ok = enqueue(viewer.id, { projectId: w.id, mediaProjectId, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, title: w.title, labels });
+            const ok = enqueue(viewer.id, { projectId: w.id, mediaProjectId, kind: m.kind, aspect: m.aspect, format: m.format, settings: m.settings, title: w.title, labels }) === 'added';
             toast(ok ? { title: t('Added to the queue'), description: t('It starts when “{title}” is done.', { title: r.active.title }), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
           }
         } else if (r.code === 'limit') setLimitHit(true);

@@ -258,7 +258,8 @@ export function sceneThumbKey(snapshot: ProjectSnapshot, sceneId: string, size: 
   const texts = sc ? snapshot.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.startFrame < end && c.startFrame + c.durationFrames > sc.startFrame) })) : [];
   const steer = sc?.cameraTrack.options.path ? [steerTrack(snapshot, sc).problem ?? 'ok'] : []; // 시점(D10)의 모델 안 · 화면 밖은 시점 값 자체가 키에 있어 따로 보지 않는다
   const retouch = snapshot.retouch ? [snapshot.retouch] : []; // 이미지 보정(Retouch)이 썸네일에도 보이게 — 없으면 키는 예전과 같다
-  const text = JSON.stringify([sc, snapshot.aspect, snapshot.work, snapshot.direction?.frontYawDeg ?? null, texts, ...steer, ...retouch]);
+  const edits = snapshot.photoEdits && sc?.assetRefs.some((id) => snapshot.photoEdits![id]) ? [sc.assetRefs.map((id) => snapshot.photoEdits![id] ?? null)] : []; // 사진 편집(자르기 · 밝기)도
+  const text = JSON.stringify([sc, snapshot.aspect, snapshot.work, snapshot.direction?.frontYawDeg ?? null, texts, ...steer, ...retouch, ...edits]);
   let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return ['scene', sceneId, `${size.width}x${size.height}`, withText ? `text${locale ? `:${locale}` : ''}` : '', (h >>> 0).toString(36), text.length, ...(frame === null ? [] : [`f${frame}`])].join('|');
 }

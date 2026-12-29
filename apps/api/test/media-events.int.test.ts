@@ -43,6 +43,10 @@ describe.skipIf(!url)('media lab funnel events', () => {
     .where(o.and(o.eq(t.analyticsEvents.ownerId, u.id), kind ? o.eq(t.analyticsEvents.kind, kind as never) : undefined)).orderBy(t.analyticsEvents.id);
   const kinds = async (u: Who, since: number) => (await events(u)).filter((e) => e.id > since).map((e) => [e.kind, e.detail]);
   const last = async (u: Who) => (await events(u)).at(-1)?.id ?? 0;
+  /** 익명 제작 흐름 이벤트 (0074) — 계정이 없어 번호로만 자른다 */
+  const flowSince = async (since: number) => (await db.select().from(t.analyticsEvents)
+    .where(o.and(o.gt(t.analyticsEvents.id, since), o.inArray(t.analyticsEvents.kind, [...t.MEDIA_FLOW_EVENT_KINDS]))).orderBy(t.analyticsEvents.id));
+  const lastId = async () => Number((await db.select({ id: o.max(t.analyticsEvents.id) }).from(t.analyticsEvents))[0]?.id ?? 0);
   const exportImage = (as: Who, id: string, ua = UA) => rpc('media-export', 'startExport', [{ mediaProjectId: id, kind: 'image', format: 'png', aspect: '9:16', quality: '1080p', fps: 30 }], as, ua);
 
   beforeAll(async () => {
@@ -119,6 +123,7 @@ describe.skipIf(!url)('media lab funnel events', () => {
     it('an export records requested on start, succeeded on finish and failed with a grouped code — with the job id and a coarse device class', async () => {
       const p = await create(who.a, 'Export');
       const since = await last(who.a);
+      const flowFrom = await lastId();
       const s = await exportImage(who.a, p.id);
       expect(s).toMatchObject({ ok: true });
       expect(await rpc('media', 'finishMedia', [s.token, { format: 'png', width: 1080, height: 1920, bytes: 1000 }], who.a)).toEqual({ ok: true });
@@ -136,6 +141,10 @@ describe.skipIf(!url)('media lab funnel events', () => {
       expect(await rpc('media', 'finishMedia', [s.token, { format: 'png', width: 1080, height: 1920, bytes: 1000 }], who.a)).toMatchObject({ code: 'gone' });
       expect(await rpc('media', 'failMedia', [f.token, 'again'], who.a)).toMatchObject({ code: 'gone' });
       expect(await kinds(who.a, after)).toEqual([]);
+      // 0074: 끝남 · 실패는 계정 없이 자료 종류 · 형식 · 걸린 시간 · 코드만. 영상 작업에서 뽑은 정지 화면은 사진
+      const flow = await flowSince(flowFrom);
+      expect(flow.map((e) => [e.kind, e.material, e.format, e.detail])).toEqual([['export_finished', 'work', 'photo', null], ['export_failed', 'work', 'photo', 'unsupported_codec']]);
+      for (const e of flow) { expect(e).toMatchObject({ ownerId: null, targetId: null, linkId: null }); expect(e.elapsedMs).toBeGreaterThanOrEqual(0); }
     });
 
     it('a failure to record never fails the action', async () => {
@@ -156,6 +165,22 @@ describe.skipIf(!url)('media lab funnel events', () => {
   });
 
   describe('sent by the browser (POST /api/events)', () => {
+    it('choosing material and reaching the first preview are counted without an account or text', async () => {
+      const p = await create(who.a, 'Secret title');
+      const from = await lastId();
+      expect((await post({ kind: 'assets_selected', detail: 'photos' }, who.a)).status).toBe(204);
+      expect((await post({ kind: 'assets_selected', detail: 'holiday.jpg' }, who.a)).status).toBe(400);
+      expect((await post({ kind: 'preview_ready', target: { kind: 'media_project', id: p.id }, elapsed: 4200 }, who.a)).status).toBe(204);
+      // 남의 작업 · 로그인 없음 · 브라우저가 말하는 영상 내보내기는 세지 않는다
+      expect((await post({ kind: 'preview_ready', target: { kind: 'media_project', id: p.id }, elapsed: 1 }, who.b)).status).toBe(204);
+      expect((await post({ kind: 'assets_selected', detail: 'work' }, null)).status).toBe(204);
+      expect((await post({ kind: 'export_finished', target: { kind: 'media_project', id: p.id }, elapsed: 1 }, who.a)).status).toBe(204);
+      const flow = await flowSince(from);
+      expect(flow.map((e) => [e.kind, e.material, e.format, e.elapsedMs])).toEqual([['assets_selected', 'photos', null, null], ['preview_ready', 'work', 'video', 4200]]);
+      for (const e of flow) expect(e).toMatchObject({ ownerId: null, targetId: null, detail: null });
+      expect(JSON.stringify(flow)).not.toMatch(/Secret title|holiday/);
+    });
+
     it('opening Media Lab counts once a day per person, and only when signed in', async () => {
       const since = await last(who.b);
       expect((await post({ kind: 'media_opened' }, null)).status).toBe(204);

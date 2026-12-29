@@ -5,7 +5,7 @@ import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { CLIENT_KINDS, eventContext, isUuid, publicTargetOwner, recordEvent } from '@api/lib/analytics-events';
 import { dayKey } from '@api/lib/analytics-normalize';
-import { isMediaClientKind, ownMediaProject, parseMediaClientEvent } from '@api/lib/media-events';
+import { flowOfProject, isMediaClientKind, ownMediaProject, parseMediaClientEvent, recordFlow } from '@api/lib/media-events';
 import { LIMITS, rateLimited, requestIp } from '@api/lib/limits';
 import { isPhotoClientKind, ownPhotoWork, parsePhotoClientEvent } from '@api/lib/photo-events';
 import { photoModeOn } from '@api/lib/photo-mode';
@@ -18,7 +18,7 @@ const MAX_BODY = 2048;
 const done = () => new Response(null, { status: 204 });
 const bad = (error: string, status = 400) => Response.json({ error, code: 'bad_event' }, { status });
 
-type Body = { kind?: unknown; target?: { kind?: unknown; id?: unknown } | null; detail?: unknown; referrer?: unknown; utm_source?: unknown; utm_medium?: unknown; utm_campaign?: unknown };
+type Body = { kind?: unknown; target?: { kind?: unknown; id?: unknown } | null; detail?: unknown; elapsed?: unknown; referrer?: unknown; utm_source?: unknown; utm_medium?: unknown; utm_campaign?: unknown };
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.length <= max ? v : undefined);
 
 export async function POST(req: Request) {
@@ -58,6 +58,14 @@ export async function POST(req: Request) {
   if (media) {
     // Media Lab: 로그인한 창작자 본인의 일만. 프로젝트는 본인 것일 때만 (다시 열기는 만든 날이 오늘보다 앞일 때만) — 아니면 받은 척 204
     if (!viewer) return done();
+    // 제작 흐름(0074)은 익명으로 남긴다 (lib/media-events recordFlow)
+    if (media.kind === 'assets_selected') { await recordFlow(viewer.id, media.kind, { material: media.material }); return done(); }
+    if (media.kind === 'preview_ready' || media.kind === 'export_finished' || media.kind === 'export_failed') {
+      const flow = await flowOfProject(viewer.id, media.projectId);
+      // 브라우저가 말하는 내보내기는 카드뉴스 ZIP뿐 — 다른 형식은 서버가 작업이 끝난 자리에서 남긴다
+      if (flow && (media.kind === 'preview_ready' || flow.format === 'card-news')) await recordFlow(viewer.id, media.kind, { ...flow, elapsedMs: media.elapsedMs, code: media.kind === 'export_failed' ? 'zip' : null });
+      return done();
+    }
     const project = 'projectId' in media ? media.projectId : null;
     if (project && !(await ownMediaProject(viewer.id, project, media.kind === 'project_reopened'))) return done();
     await recordEvent({ kind, ownerId: viewer.id, viewerId: viewer.id, target: project ? { kind: 'media_project', id: project } : null, detail: 'detail' in media ? media.detail : null }, ctx);

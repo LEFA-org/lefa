@@ -46,3 +46,23 @@ export function withUtm(href: string, search: string) {
   for (const k of ['utm_source', 'utm_medium', 'utm_campaign']) { const v = from.get(k); if (v) u.searchParams.set(k, v.slice(0, 200)); }
   return u.pathname + u.search;
 }
+
+// ── 제작 흐름 (PRD v3.1 6절): 서버가 익명으로 남긴다 ──
+const ASSETS_AT = 'lefa:assets-at';
+const post = (body: unknown) => { void fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined); };
+/** 자료 선택을 마쳤다 — 첫 미리보기까지의 시간은 여기서부터 잰다 */
+export function sendAssetsSelected(material: 'work' | 'upload' | 'photos' | 'sample') {
+  try { sessionStorage.setItem(ASSETS_AT, String(Date.now())); post({ kind: 'assets_selected', detail: material }); } catch { /* 세지 못해도 간다 */ }
+}
+/** 미리보기를 보고 넘길 수 있게 됐다. 이 탭에서 자료를 고른 뒤의 첫 번만 */
+export function sendPreviewReady(project: string) {
+  try {
+    const at = Number(sessionStorage.getItem(ASSETS_AT)); if (!at) return;
+    sessionStorage.removeItem(ASSETS_AT);
+    post({ kind: 'preview_ready', target: { kind: 'media_project', id: project }, elapsed: Math.max(0, Date.now() - at) });
+  } catch { /* 같은 이유 */ }
+}
+/** 브라우저에서 만든 카드뉴스 ZIP */
+export function sendCardExport(project: string, ok: boolean, elapsedMs: number) {
+  post({ kind: ok ? 'export_finished' : 'export_failed', target: { kind: 'media_project', id: project }, elapsed: Math.max(0, Math.round(elapsedMs)) });
+}

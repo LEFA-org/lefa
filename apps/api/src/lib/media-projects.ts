@@ -73,6 +73,8 @@ export type ProjectCard = {
   hasModel: boolean; uploadedModel: boolean;
   /** 작품에서 들어온 길 (Studio IA v2 — 목적 · 어느 탭에서). 작품에서 시작하지 않았으면 null */
   entry: MediaProjectEntry | null;
+  /** 샘플 모델로 만든 작업 (내 작품과 구분해 표시한다) */
+  sample: boolean;
 };
 /** 표지: 프로젝트의 첫 사진(로고는 빼고) → 첫 동영상의 포스터 → 고정한 모델이 있는 작품의 표지(내 작품이면 지금 표지, 샘플이면 공개 표지) */
 const COVER = sql`coalesce(
@@ -83,14 +85,15 @@ const COVER = sql`coalesce(
 const RUNNING = sql`(select json_build_object('jobId', j.id, 'progress', j.progress) from media_jobs j
   where j.media_project_id = mp.id and j.status = 'rendering' and j.heartbeat_at > now() - ${STALE()} order by j.created_at desc limit 1)`;
 const UPLOADED = sql`exists (select 1 from media_project_assets a where a.project_id = mp.id and a.kind = 'model' and a.meta->>'from' = 'upload')`;
-const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_id as work_current, ${COVER} as cover, ${RUNNING} as running, ${UPLOADED} as uploaded_model
+const SAMPLE = sql`exists (select 1 from media_project_assets a where a.project_id = mp.id and a.kind = 'model' and coalesce((a.meta->>'sample')::boolean, false))`;
+const CARD_SELECT = sql`select mp.*, w.title as work_title, w.current_revision_id as work_current, ${COVER} as cover, ${RUNNING} as running, ${UPLOADED} as uploaded_model, ${SAMPLE} as is_sample
   from media_projects mp left join projects w on w.id = mp.work_id and w.owner_id = mp.owner_id`;
 const toCard = (r: Row): ProjectCard => ({
   id: r.id as string, title: r.title as string, status: r.status as MediaProjectStatus, aspect: r.aspect as MediaProjectAspect, durationS: r.duration_s as number,
   template: r.template as string, source: r.source_kind as MediaProjectSource, mode: isProjectMode(r.mode) ? r.mode : null, kind: isProjectKind(r.kind) ? r.kind : 'video',
   work: r.work_id && r.work_title ? { id: r.work_id as string, title: r.work_title as string, currentRevisionId: (r.work_current as string | null) ?? null } : null,
   cover: url(r.cover), updatedAt: iso(r.updated_at), createdAt: iso(r.created_at), revision: r.revision as number, running: (r.running as ProjectCard['running']) ?? null,
-  hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model, entry: (r.entry as MediaProjectEntry | null) ?? null,
+  hasModel: !!r.model_revision_id, uploadedModel: !!r.uploaded_model, entry: (r.entry as MediaProjectEntry | null) ?? null, sample: r.source_kind === 'sample' || !!r.is_sample,
 });
 
 /** work: 그 작품에 이어진 프로젝트만 (Studio IA v2 S6 /studio/media?work=). 남의 작품인지는 부르는 쪽이 ownedWork로 먼저 본다 — 여기서도 내 프로젝트만 읽는다 */
@@ -237,10 +240,11 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
       since: m.since ? iso(m.since) : null, fileName: (m.source_file_name as string | null) ?? null,
       failureStep: state === 'failed' ? ((m.failure as { step?: string } | null)?.step ?? null) : null,
     } : null,
-    assets: assets.map((a) => ({
-      id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: a.status as ProjectAsset['status'],
+    // 원본 파일이 지워진 자산(media_id가 비었다)은 ready가 아니다 — 바꿔 넣기 전에는 다시 내보내지 못한다
+    assets: assets.map((a) => ({ gone: a.status === 'ready' && !a.storage_key, ...a }) as Row).map((a) => ({
+      id: a.id as string, kind: a.kind as ProjectAsset['kind'], name: a.name as string, bytes: (a.bytes as number | null) ?? null, status: (a.gone ? 'failed' : a.status) as ProjectAsset['status'],
       url: a.status === 'ready' ? url(a.storage_key) : null, durationS: (a.media_duration as number | null) ?? null,
-      error: ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work' || (a.meta as Record<string, unknown>)?.from === 'buildlog',
+      error: a.gone ? 'A file in this project is missing. Fix it, then export.' : ((a.meta as Record<string, unknown>)?.error as string | undefined) ?? null, fromWork: (a.meta as Record<string, unknown>)?.from === 'work' || (a.meta as Record<string, unknown>)?.from === 'buildlog',
       ...((a.meta as Record<string, unknown>)?.from === 'buildlog' ? { fromBuildlog: true, date: isDay((a.meta as Record<string, unknown>).date) ? (a.meta as Record<string, string>).date! : null } : {}),
       poster: a.status === 'ready' ? url(a.poster_key) : null, width: (a.media_width as number | null) ?? null, height: (a.media_height as number | null) ?? null,
       codec: ((a.meta as Record<string, unknown>)?.codec as string | undefined) ?? null, role: (a.meta as Record<string, unknown>)?.role === 'logo' ? 'logo' : null,
@@ -251,20 +255,40 @@ export async function getProject(userId: string, id: unknown, x: Exec = db): Pro
   };
 }
 
+// ── 작품 삭제 전 (PRD v3.1 4절): 연결된 Media Lab 작업과 공개 결과
+export type WorkDeleteLinks = { projects: { id: string; title: string; kind: 'image' | 'video'; status: MediaProjectStatus; updatedAt: string }[]; publicResults: number };
+/** projects: 이 작품에 이어졌거나 이 작품의 모델 버전을 쓰는 내 작업, publicResults: Media Lab에서 만들어 이 작품에 공개한 사진 · 영상 수. 내 작품이 아니면 빈 값 */
+export async function workDeleteLinks(userId: string, workId: string): Promise<WorkDeleteLinks> {
+  if (!isUuid(workId)) return { projects: [], publicResults: 0 };
+  const [projects, [n]] = await Promise.all([
+    db.execute(sql`select mp.id, mp.title, mp.kind, mp.status, mp.updated_at from media_projects mp where mp.owner_id = ${userId}
+      and exists (select 1 from projects w where w.id = ${workId} and w.owner_id = ${userId})
+      and (mp.work_id = ${workId} or exists (select 1 from revisions rv where rv.project_id = ${workId}
+        and (rv.id = mp.model_revision_id or exists (select 1 from media_project_assets a where a.project_id = mp.id and a.revision_id = rv.id))))
+      order by mp.updated_at desc`) as unknown as Promise<Row[]>,
+    db.execute(sql`select count(*)::int as n from project_media_published g join media m on m.id = g.media_id join projects w on w.id = g.project_id
+      where g.project_id = ${workId} and w.owner_id = ${userId} and w.status = 'published' and m.output_id is not null`) as unknown as Promise<{ n: number }[]>,
+  ]);
+  return { projects: projects.map((p) => ({ id: p.id as string, title: p.title as string, kind: p.kind as 'image' | 'video', status: p.status as MediaProjectStatus, updatedAt: iso(p.updated_at) })), publicResults: n?.n ?? 0 };
+}
+
 // ── 새 프로젝트 (MLS02)
 /** 고를 수 있는 내 작품: 모델 상태 · 사진 수 · 공개 상태 (주인에게만 보이는 목록) */
-export type WizardWork = { id: string; title: string; cover: string | null; status: string; visibility: string; model: ModelState | 'none'; version: number | null; photos: number };
+export type WizardWork = { id: string; title: string; cover: string | null; status: string; visibility: string; model: ModelState | 'none'; version: number | null; photos: number;
+  /** 고정할 버전에 조립 단계가 있는지 (모르면 null) */
+  steps: boolean | null };
 export async function wizardWorks(userId: string): Promise<WizardWork[]> {
   const rows = await db.execute(sql`
     select pr.id, pr.title, pr.status::text as status, pr.visibility::text as visibility, (select storage_key from media where id = pr.cover_media_id) as cover,
       pin.status::text as rstatus, ${READY('pin')} as ready, pin.number,
+      coalesce((pin.capabilities->>'steps')::boolean, (pin.capabilities->>'stepsEarly')::boolean) as steps,
       (select count(*)::int from project_media pm join media m on m.id = pm.media_id where pm.project_id = pr.id and m.kind in ('image', 'video')) as photos
     from projects pr
     left join lateral (select r.* from revisions r where r.project_id = pr.id
       order by (r.id = pr.current_revision_id and ${READY('r')}) desc, r.number desc limit 1) pin on true
     where pr.owner_id = ${userId} and ${studioWork()} order by pr.updated_at desc limit 200`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, title: r.title as string, cover: url(r.cover), status: r.status as string, visibility: r.visibility as string,
-    model: r.rstatus == null ? 'none' : modelState(r.rstatus, r.ready), version: (r.number as number | null) ?? null, photos: r.photos as number }));
+    model: r.rstatus == null ? 'none' : modelState(r.rstatus, r.ready), version: (r.number as number | null) ?? null, photos: r.photos as number, steps: (r.steps as boolean | null) ?? null }));
 }
 
 /** 작품에서 고정할 모델 버전: 지금 버전이 준비돼 있으면 그것, 아니면 가장 새 버전(변환 중 · 실패 — 확인 화면이 그 상태를 보인다) */
@@ -529,7 +553,7 @@ export async function duplicateProject(userId: string, id: unknown, snapshot?: u
     const snap = snap0 && typeof snap0 === 'object' && snap0.work && typeof snap0.work === 'object' ? withWorkLink(snap0 as { work: ProjectSnapshot['work'] }, null) : snap0;
     // 고른 브랜드도 (로고 파일 id를 새 것으로 — 아직 열지 않은 복제본의 처음 모습이 입힌다)
     const [n] = await tx.insert(mediaProjects).values({ ownerId: userId, title: copyTitle(p.title, suffix), aspect: p.aspect, durationS: p.durationS, template: p.template, sourceKind: p.sourceKind,
-      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, kind: p.kind, brand: swap(p.brand) }).returning({ id: mediaProjects.id });
+      workId: p.workId, modelRevisionId: p.modelRevisionId, snapshot: snap, mode: p.mode, kind: p.kind, brand: swap(p.brand), quietStart: p.quietStart }).returning({ id: mediaProjects.id });
     if (assets.length) await tx.insert(mediaProjectAssets).values(assets.map(({ id: old, createdAt: _c, ...a }) => ({ ...a, id: ids.get(old)!, projectId: n!.id })));
     return n!.id;
   });

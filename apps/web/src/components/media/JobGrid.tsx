@@ -89,7 +89,7 @@ export function JobGrid({ jobs, creator, label, saved = {} }: { jobs: MediaJobRo
   const queueOffer = () => {
     const j = offer?.job; setOffer(null);
     if (!j?.work || !viewer) return;
-    const ok = enqueue(viewer.id, { projectId: j.work.id, mediaProjectId: j.mediaProjectId, kind: j.kind, aspect: j.aspect, format: j.format as MediaFormat, settings: j.settings, title: j.work.title, labels: labelsOf(j.work.title) });
+    const ok = enqueue(viewer.id, { projectId: j.work.id, mediaProjectId: j.mediaProjectId, kind: j.kind, aspect: j.aspect, format: j.format as MediaFormat, settings: j.settings, title: j.work.title, labels: labelsOf(j.work.title) }) === 'added';
     toast(ok ? { title: t('Added to the queue'), tone: 'success' } : { title: t('The queue is full'), tone: 'danger' });
   };
   return <>

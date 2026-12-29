@@ -47,7 +47,8 @@ export async function exportSource(userId: string, id: unknown, x: Exec = db): P
   const model: ExportAsset[] = m && project.model ? [{ id: m.id, kind: 'model', name: project.model.title, revisionId: project.model.revisionId,
     status: project.model.state === 'ready' ? 'ready' : project.model.state === 'converting' ? 'pending' : 'failed', url: null, credit: project.model.credit, ...(project.model.creditOnly ? { creditOnly: true } : {}) }] : [];
   const assets: ExportAsset[] = [...model, ...project.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, status: a.status, revisionId: null, url: a.url,
-    ...(a.kind === 'video' ? { codec: a.codec ?? null, width: a.width ?? null, height: a.height ?? null, durationS: a.durationS } : {}) }))];
+    ...(a.kind === 'video' ? { codec: a.codec ?? null, width: a.width ?? null, height: a.height ?? null, durationS: a.durationS } : {}),
+    ...(a.kind === 'image' && a.width && a.height ? { width: a.width, height: a.height } : {}) }))];
   return { project, snapshot: loaded.snapshot, revision: loaded.revision, stored: loaded.stored, assets, creator, handle: who?.handle?.trim() || null };
 }
 
@@ -67,12 +68,14 @@ export type ExportStartInput = { mediaProjectId: string; kind: MediaKind; format
   /** true면 Photo carousel: kind image · 비율 4:5 또는 1:1 · 장면마다 한 장 (최대 10장) — 월 이미지 한도는 1개만 쓴다 */
   carousel?: boolean;
   /** 영상 끝에 브랜드 엔딩 카드(3초)를 덧붙인다 — lefa: "Made with LEFA" 엔딩, logo: 내 로고(브랜드 프리셋의 로고)도 카드에. 없으면 엔딩 없이 (예전 큐 · 앱 호환). 영상만 */
-  outro?: { lefa: boolean; logo: boolean } };
+  outro?: { lefa: boolean; logo: boolean };
+  /** 대기열: 걸어 둔 때의 판. 차례가 늦게 와도 그때의 스냅샷 · 모델 버전으로 만든다 (PRD v3.1 R06). 파일 · 권한은 지금 다시 확인한다 */
+  requested?: { snapshot: unknown; projectRevision: number; modelRevisionId: string | null } };
 export type ExportStartResult =
   | { ok: true; jobId: string; token: string; revisionId: string | null; usage: MediaUsage; settings: ExportJobSettings;
       /** 이 작업에 얼린 스냅샷 — 그리는 탭은 이것을 그린다 (편집기 · 화면이 들고 있던 것이 아니라) */
       snapshot: ProjectSnapshot }
-  | { error: string; code: 'not_found' | 'no_model' | 'bad_input' | 'busy' | 'limit'; active?: ActiveJob; usage?: MediaUsage };
+  | { error: string; code: 'not_found' | 'no_model' | 'bad_input' | 'busy' | 'limit'; active?: ActiveJob; same?: boolean; usage?: MediaUsage };
 
 const BAD: ExportStartResult = { error: 'Some of those settings can’t be used. Check them and try again.', code: 'bad_input' };
 const OUTRO_TOO_LONG: ExportStartResult = { error: 'This video is too long for the ending. Turn it off or shorten the video.', code: 'bad_input' };
@@ -87,8 +90,18 @@ export function freezeSnapshot(x: unknown): { ok: true; snapshot: ProjectSnapsho
   return { ok: true, snapshot: v.snapshot, json, hash: createHash('sha256').update(json).digest('hex') };
 }
 
-/** 얼린 스냅샷으로 다시 (Try again): 그 스냅샷과 그때의 프로젝트 revision */
-type Frozen = { snapshot: unknown; projectRevision: number };
+/** 얼린 스냅샷으로 (Try again · 대기열): 그 스냅샷, 그때의 프로젝트 revision과 모델 버전 */
+type Frozen = { snapshot: unknown; projectRevision: number; modelRevisionId: string | null };
+
+/** 얼릴 때의 모델 버전으로 맞춘다 (그 뒤에 프로젝트의 모델 버전을 바꿨어도). trusted = 서버의 작업 줄에서 읽은 값, 아니면 내 작품의 버전이어야 한다 */
+async function pinModel(userId: string, assets: ExportAsset[], revisionId: string | null, trusted: boolean): Promise<ExportAsset[]> {
+  if (!revisionId || !isUuid(revisionId)) return assets;
+  const m = assets.find((a) => a.kind === 'model');
+  if (!m || m.revisionId === revisionId) return assets;
+  const [ok] = await db.execute(sql`select 1 from revisions rv join projects p on p.id = rv.project_id where rv.id = ${revisionId}
+    and rv.status = 'ready' and rv.package_key is not null and coalesce((rv.capabilities->>'view3d')::boolean, true) ${trusted ? sql`` : sql`and p.owner_id = ${userId}`}`) as unknown as unknown[];
+  return assets.map((a) => (a === m ? { ...a, revisionId: ok ? revisionId : null, status: ok ? 'ready' as const : 'failed' as const } : a));
+}
 
 /** 시작: 내 프로젝트 · 쓰는 파일이 모두 준비됐는지 · 길이 한도 → 스냅샷 얼리기 → 자리 잡기 (한 번에 하나 · 이번 달 한도는 reserveJob) */
 export async function startProjectExport(userId: string, i: ExportStartInput, frozen: Frozen | null = null): Promise<ExportStartResult> {
@@ -101,9 +114,13 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   const outro = i.outro;
   if (outro !== undefined && !(outro && typeof outro === 'object' && typeof outro.lefa === 'boolean' && typeof outro.logo === 'boolean' && (outro.lefa || !outro.logo))) return BAD;
   if (outro !== undefined && i.kind !== 'video') return { error: 'The ending can only be added to a video.', code: 'bad_input' };
-  const src = await exportSource(userId, i.mediaProjectId);
-  if (!src) return { error: 'That project wasn’t found.', code: 'not_found' };
-  let fz = freezeSnapshot(frozen ? frozen.snapshot : src.snapshot);
+  const asked = i.requested;
+  if (asked !== undefined && !(asked && typeof asked === 'object' && Number.isInteger(asked.projectRevision))) return BAD;
+  const held = frozen ?? asked ?? null;
+  const loaded = await exportSource(userId, i.mediaProjectId);
+  if (!loaded) return { error: 'That project wasn’t found.', code: 'not_found' };
+  const src = held ? { ...loaded, assets: await pinModel(userId, loaded.assets, held.modelRevisionId, !!frozen) } : loaded;
+  let fz = freezeSnapshot(held ? held.snapshot : src.snapshot);
   if (!fz.ok) return { error: fz.error, code: 'bad_input' };
   // 브랜드 엔딩 카드: 얼리기 직전에 스냅샷에서 파생한다 (프로젝트에는 저장하지 않는다). 얼린 스냅샷에는 이미 붙어 있어 다시 붙이지 않는다 (Try again)
   if (outro?.lefa) {
@@ -137,7 +154,7 @@ export async function startProjectExport(userId: string, i: ExportStartInput, fr
   if (i.kind === 'video' && (seconds > exportMaxSecondsFor(s.templateSlug) || seconds < EXPORT_LIMITS.minSeconds)) return { error: 'This video is too long or too short to export.', code: 'bad_input' };
   const frame = still ? STILL_FRAME : i.kind === 'image' && !carousel ? Math.max(0, Math.min(s.durationFrames - 1, Number.isInteger(i.frame) ? i.frame! : s.durationFrames - 1)) : null;
   const slides = carousel ? carouselSlides(s).slides.length : 0;
-  const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: carousel ? slides : Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: frozen ? frozen.projectRevision : src.revision, frame,
+  const v2: ExportSettingsV2 = { quality: i.quality, fps, frames: carousel ? slides : Math.round(seconds * fps), seconds: Math.round(seconds * 100) / 100, projectRevision: held ? held.projectRevision : src.revision, frame,
     ...(carousel ? { carousel: { slides, ...carouselSize(i.aspect as CarouselAspect) } } : {}),
     ...(outro ? { outro: { lefa: outro.lefa, logo: outro.logo, seconds: outro.lefa ? outroFrames(s.fps) / s.fps : 0 } } : {}) };
   const settings: ExportJobSettings = { ...cleanSettings({}, i.kind, i.format)!, smaller: i.quality === '720p', v2 };
@@ -159,14 +176,14 @@ export async function frozenSnapshot(userId: string, jobId: unknown): Promise<Pr
 /** "Try again" (MLS06c): 같은 설정으로 새 자리 — 얼린 스냅샷이 있으면 그것으로 (프로젝트가 그 뒤에 바뀌었어도), 없으면 지금 프로젝트로. quality를 주면 그 화질로 ("Try again at 720p") */
 export async function retryProjectExport(userId: string, jobId: unknown, o: { quality?: unknown } = {}): Promise<ExportStartResult> {
   if (!isUuid(jobId)) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
-  const [j] = await db.execute(sql`select kind, aspect, format, settings, status, media_project_id, snapshot from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
-    { kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: string; media_project_id: string | null; snapshot: unknown }[];
+  const [j] = await db.execute(sql`select kind, aspect, format, settings, status, media_project_id, snapshot, revision_id from media_jobs where id = ${jobId} and user_id = ${userId}`) as unknown as
+    { kind: MediaKind; aspect: MediaAspect; format: MediaFormat; settings: unknown; status: string; media_project_id: string | null; snapshot: unknown; revision_id: string | null }[];
   const v2 = exportSettingsOf(j?.settings);
   if (!j || !v2 || !j.media_project_id) return { error: 'We couldn’t find that image or video.', code: 'not_found' };
   if (j.status !== 'failed' && j.status !== 'interrupted' && j.status !== 'cancelled') return { error: 'Only a stopped or failed one can be tried again.', code: 'bad_input' };
   const quality = (EXPORT_QUALITIES as readonly unknown[]).includes(o.quality) ? o.quality as ExportQuality : v2.quality;
   return startProjectExport(userId, { mediaProjectId: j.media_project_id, kind: j.kind, format: j.format, aspect: j.aspect, quality, fps: v2.fps, frame: v2.frame, ...(v2.carousel ? { carousel: true } : {}), ...(v2.outro && j.kind === 'video' ? { outro: { lefa: v2.outro.lefa, logo: v2.outro.logo } } : {}) },
-    j.snapshot ? { snapshot: j.snapshot, projectRevision: v2.projectRevision } : null);
+    j.snapshot ? { snapshot: j.snapshot, projectRevision: v2.projectRevision, modelRevisionId: j.revision_id } : null);
 }
 
 /** 목록에서 지운다 (MLS05 Delete). 만드는 중인 것은 먼저 멈춰야 한다. 이번 달 사용량은 그대로 */

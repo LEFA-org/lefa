@@ -160,6 +160,7 @@ export const ROUTES = [
 
 // 일부러 훑지 않는 화면: 패턴 → 이유. 이유가 없는 제외는 없다
 export const EXCLUDED = {
+  '/studio/projects/:id/tour': '웹 투어를 이은 작품이 있어야 열린다 — 시나리오 133-web-tour가 본다',
 };
 
 // 알려진 깨짐 (아직 고치지 않은 제품 문제): '패턴 @ 상태' → { reason, problem }. problem은 그 상태의 문제 문장이 모두 맞아야 하는 정규식 —

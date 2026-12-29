@@ -2,7 +2,7 @@
 // 원칙: 자체 수집만, IP · 브라우저 정보는 저장하지 않는다(그날의 소금으로 만든 해시만), 봇 · 주인 본인은 세지 않는다,
 // 그리고 어떤 경우에도 부른 쪽에 오류를 던지지 않는다 — 세지 못해도 화면 · 액션은 그대로여야 한다
 import { sql } from 'drizzle-orm';
-import { ANALYTICS_EVENT_KINDS, ANALYTICS_TARGET_KINDS, analyticsEvents, type AnalyticsEventKind, type AnalyticsTargetKind } from '@lefa/db';
+import { ANALYTICS_EVENT_KINDS, ANALYTICS_FORMATS, ANALYTICS_MATERIALS, ANALYTICS_TARGET_KINDS, MEDIA_FLOW_EVENT_KINDS, analyticsEvents, type AnalyticsEventKind, type AnalyticsFormat, type AnalyticsMaterial, type AnalyticsTargetKind } from '@lefa/db';
 import { headers } from '../request';
 import { clientIpOf } from './client-ip';
 import { attribution, cleanLabel, clientClass, countryOf, dayKey, hostOf, isBot, visitorHash, visitorWho } from './analytics-normalize';
@@ -11,6 +11,7 @@ import { postPublic, projectReachable, suspended } from './visibility';
 
 const KINDS: ReadonlySet<string> = new Set(ANALYTICS_EVENT_KINDS);
 const TARGETS: ReadonlySet<string> = new Set(ANALYTICS_TARGET_KINDS);
+const FLOW: ReadonlySet<string> = new Set(MEDIA_FLOW_EVENT_KINDS);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 
@@ -24,7 +25,7 @@ export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing
  * Media Lab은 브라우저에만 있는 일(열기 · 들어온 곳 · 미리보기 재생 · 다시 열기 — lib/media-events)만. media_rendered는 0059부터 받지 않는다 — 서버가 render_succeeded를 남긴다
  */
 export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_downloaded',
-  'media_opened', 'media_entry_clicked', 'preview_played', 'project_reopened',
+  'media_opened', 'media_entry_clicked', 'preview_played', 'project_reopened', 'assets_selected', 'preview_ready', 'export_finished', 'export_failed',
   // Photo Mode (0066): 브라우저에만 있는 일 — lib/photo-events. PHOTO_MODE가 꺼져 있으면 POST /api/events가 거절한다
   'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'photo_downloaded', 'photo_failed']);
 /** 렌더 이벤트 (0059): link_id = 그 작업(media_jobs.id)이라 걸린 시간을 읽을 수 있다 */
@@ -44,6 +45,8 @@ export type EventInput = {
   detail?: unknown;
   /** 작품 외부 링크(external_links)를 누른 것이면 그 링크 id — 링크별 · 기간별 클릭 (S3). invite_opened면 초대 링크(invite_links) id, 렌더 이벤트면 작업(media_jobs) id */
   linkId?: string | null;
+  /** 제작 흐름 이벤트(0074)의 자료 종류 · 형식 · 경과 시간(ms) — 다른 종류에서는 버린다 */
+  material?: AnalyticsMaterial | null; format?: AnalyticsFormat | null; elapsedMs?: number | null;
 };
 export type EventContext = { ua: string; ip: string | null; country: string | null };
 
@@ -73,7 +76,12 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
     const visitor = input.viewerId || c.ua ? visitorHash(day, visitorWho(input.viewerId ?? null, c.ip, c.ua)) : null;
     const a = attribution({ referrer: input.referrer, utmSource: input.utmSource, utmMedium: input.utmMedium, utmCampaign: input.utmCampaign }, ownHosts());
     const detail = input.kind === 'external_link_clicked' ? hostOf(input.detail) : cleanLabel(input.detail);
+    const flow = !FLOW.has(input.kind) ? {} : {
+      material: ANALYTICS_MATERIALS.find((m) => m === input.material) ?? null, format: ANALYTICS_FORMATS.find((f) => f === input.format) ?? null,
+      elapsedMs: Number.isFinite(input.elapsedMs) && input.elapsedMs! >= 0 ? Math.min(2_147_483_647, Math.round(input.elapsedMs!)) : null,
+    };
     const rows = await db.insert(analyticsEvents).values({
+      ...flow,
       kind: input.kind, targetKind: target?.kind ?? null, targetId: target?.id ?? null, ownerId, day, visitor, ...a, country: c.country, detail, linkId,
       client: CLIENT_CLASS_KINDS.has(input.kind) ? clientClass(c.ua) : null,
     }).onConflictDoNothing().returning({ id: analyticsEvents.id }); // 조회류는 한 사람이 그날 한 번 — 이미 있으면 거른다

@@ -14,6 +14,7 @@ import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ProjectCard } from '@/components/ProjectCard';
 import { ActionButton } from '@/components/studio/ActionButton';
+import { useDeleteWorkAsk } from '@/components/studio/delete-work';
 import { agoText, bytes, ConversionSteps } from '@/components/studio/Bits';
 import { BuildLogCard } from '@/components/studio/BuildLogCard';
 import { FEED_FILTER_ORDER, WorkFeed } from '@/components/studio/WorkFeed';
@@ -51,6 +52,8 @@ import { useRoot } from '@/lib/root';
 import type { load } from '@api/loaders/studio-project';
 import type { FeedFilter } from '@api/lib/studio-feed';
 import { entryHref, readReturn, returnKey, type EntryIntent } from '@api/lib/media-entry-config';
+import { TURN_TEMPLATE } from '@api/lib/media-recommend';
+import { MediaSuggest } from '@/components/studio/MediaSuggest';
 import '@/styles/media-apply.css';
 import '@/styles/rd-studio.css';
 
@@ -103,7 +106,7 @@ function matchLine(t: T, v: { partCount: number | null; capabilities: { partSele
 export default function EditProject() {
   const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
-  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode;
+  const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode; const deleteAsk = useDeleteWorkAsk();
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
   const [touring, setTouring] = useState(false);
   useEffect(() => { if (tour && !tutorialActive()) setTouring(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps // Studio 튜토리얼 중에는 이 둘러보기가 위에 겹치지 않는다
@@ -483,7 +486,7 @@ export default function EditProject() {
 
       {/* ── 사진·3D (Studio IA v2 · FT-IA-A1 ~ AM3 · WE02 · WE06): 고른 자료의 큰 미리보기 | 전시 자료 목록. 3D 모델을 고르면 3D 미리보기 · 버전 | 방문자용 3D 표시 */}
       <div {...panel('showcase')}>
-        <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`} pick={pick} onMediaLab={mediaV2 ? editInMedia : undefined}
+        <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`} pick={pick} onMediaLab={mediaV2 ? editInMedia : undefined} onMake={mediaV2 ? (m) => openMedia(`${entry(!draftCover || m.id === draftCover.id ? 'cover' : 'gallery', 'showcase', [m.id])}&choose=1`, m.id) : undefined}
           section={section} onSection={goSection}
           afterPhotos={<PostPhotos workId={p.id} active={tab === 'showcase' && section === 'photos'} />}
           modelNote={photoOn && photoStats.count > 0 ? t('Shots from the model: {n} · in the gallery: {m}', { n: photoStats.count, m: (photoStats.list?.results ?? []).filter((r) => r.usedIn.gallery || r.usedIn.cover).length }) : null}
@@ -572,6 +575,13 @@ export default function EditProject() {
                     </div>
                   </details>
                 </>
+              )}
+              {mediaV2 && sel?.capabilities?.view3d && mediaJobs.length === 0 && (
+                <MediaSuggest key={sel.id} dismissKey={`model:${sel.id}`} testid="media-suggest-model" title={t('Your 3D model is ready')}
+                  body={t(sel.capabilities.steps ? 'Preview the build video or make a cover photo. You can also skip this.' : 'Preview the turntable video or make a cover photo. You can also skip this.')}>
+                  <Button variant="secondary" onClick={() => openMedia(`${entry('promo', 'showcase')}${sel.capabilities?.steps ? '' : `&template=${TURN_TEMPLATE}`}`)}>{t(sel.capabilities.steps ? 'Preview build video' : 'Preview turntable video')}</Button>
+                  <Button variant="secondary" onClick={() => openMedia(entry('cover', 'showcase'))}>{t('Make a cover photo')}</Button>
+                </MediaSuggest>
               )}
               {versions.length > 0 && <ModelUpload projectId={p.id} first={false} />}
               {litorUi && (
@@ -715,6 +725,12 @@ export default function EditProject() {
                 </>}
               </div>
             </section>
+            {/* 게시 직전, 대표 사진이 비었을 때만 다시 제안 (IA v3.1) — 건너뛰어도 게시할 수 있다 */}
+            {mediaV2 && !published && !draftCover && tab === 'publish' && (sel?.capabilities?.view3d || own.length > 0) && (
+              <MediaSuggest testid="media-suggest-publish" title={t('No cover photo yet')} body={t('You can publish without one, or make one from your model or photos first.')}>
+                <Button variant="secondary" onClick={() => openMedia(entry('cover', 'publish'))}>{t('Make a cover photo')}</Button>
+              </MediaSuggest>
+            )}
             {!published && !hasBody && (
               <Alert tone="warning" title={t('Add a cover photo or a 3D model first')}>{t('A work needs at least one of them before it can be published.')}</Alert>
             )}
@@ -726,7 +742,7 @@ export default function EditProject() {
               <div><div className="lf-se__rowtitle">{t('Delete this work')}</div><p className="lf-caption">{t('Deletes its versions, photos, pinned comments and feedback. Posts stay but lose the link.')}</p></div>
               <span className="lf-row lf-se__dangeractions" style={{ gap: 8 }}>
                 {p.status !== 'archived' && <ActionButton icon={<Archive size={14} />} action={setProjectStatus.bind(null, p.id, 'archived')}>{t('Archive work')}</ActionButton>}
-                <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={{ title: t('Delete this work?'), description: t('“{title}” will be deleted. This can’t be undone.', { title: p.title }), confirmLabel: t('Delete') }} action={deleteProject.bind(null, p.id)}>{t('Delete')}</ActionButton>
+                <ActionButton variant="danger" icon={<Trash2 size={14} />} confirm={() => deleteAsk(p)} action={deleteProject.bind(null, p.id)}>{t('Delete')}</ActionButton>
               </span>
             </section>
           </div>

@@ -78,7 +78,7 @@ export async function buildExport(exportId: string): Promise<void> {
       const photos = await q(sql`select m.id, m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = ${p.id} order by pm.position`);
       p.photos = photos.map((m) => { const path = `posts/${String(p.id).slice(0, 8)}/${m.id}.${String(m.storage_key).split('.').pop()}`; files.push({ path, key: String(m.storage_key) }); return path; });
     }
-    const mediaProjects = await q(sql`select id, title, kind, template, aspect, mode, duration_s, source_kind, status, work_id, entry, brand, photo_result_id, photo_mode, photo_reason, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
+    const mediaProjects = await q(sql`select id, title, kind, template, aspect, mode, duration_s, source_kind, status, work_id, entry, brand, photo_result_id, photo_mode, photo_reason, source_project_id, source_revision, created_at, updated_at, snapshot from media_projects where owner_id = ${uid} order by created_at`);
     for (const m of mediaProjects) {
       m.files = await q(sql`select name, kind, bytes::float8 as bytes, status, created_at, meta->'beats' as beats, meta->>'from' as origin, meta->>'date' as date from media_project_assets where project_id = ${m.id} order by position`);
       // snapshot = 그 내보내기에 얼린 프로젝트 판 (0061 — 예전 작업은 null) · carousel = Photo carousel 내보내기의 슬라이드 수 · 크기 (실물 창작자 P3, 아니면 null) · outro = 엔딩 크레딧 설정(엔딩 켬/끔 · 내 로고 · 더한 초, 예전 작업은 null)
@@ -111,6 +111,12 @@ export async function buildExport(exportId: string): Promise<void> {
     // Photo Mode 촬영 결과 (0066): 촬영 설정(카메라 · 환경 · 초점 부품) + 사진 파일(위 pathOf — 작품에 안 쓴 것은 other-files/)
     const photoResults = (await q(sql`select r.id, r.project_id, (select substr(sc, ${SAMPLE_COPY_TAG.length + 1}) from projects w, unnest(w.tags) sc where w.id = r.project_id and sc like ${SAMPLE_COPY_TAG + '%'} limit 1) as sample_work_id, rv.number as model_version, r.media_id, r.snapshot, r.width, r.height, r.source, r.created_at from photo_results r left join revisions rv on rv.id = r.revision_id where r.owner_id = ${uid} order by r.created_at`))
       .map(({ media_id, ...r }) => ({ ...r, file: media_id ? pathOf.get(String(media_id)) ?? null : null }));
+    // 웹 투어 (0073): 상태 · 게시한 내용. 공개용 사진 사본은 위 pathOf(other-files/)
+    const webTours = (await q(sql`select w.work_id, pr.title as work_title, w.media_project_id, w.status, w.published, w.published_at, w.created_at from web_tours w join projects pr on pr.id = w.work_id where w.owner_id = ${uid} order by w.created_at`))
+      .map(({ published, ...w }) => {
+        const c = published as { images: { media: string }[]; points: { title: string; description: string; image: number }[] } | null;
+        return { ...w, points: c?.points.map((p) => ({ title: p.title, description: p.description, photo: pathOf.get(c.images[p.image]?.media ?? '') ?? null })) ?? [] };
+      });
     // 컬렉션: 담긴 것은 저장(saved)처럼 작품 id만 — 남의 작품 제목은 그 뒤에 비공개가 됐을 수 있다
     const collections = await q(sql`select c.name, c.description, c.visibility, c.created_at, c.updated_at,
       coalesce((select jsonb_agg(jsonb_build_object('project_id', ci.project_id, 'added_at', ci.added_at) order by ci.added_at) from collection_items ci where ci.collection_id = c.id), '[]') as items
@@ -163,7 +169,7 @@ export async function buildExport(exportId: string): Promise<void> {
       // Media Lab 퍼널 이벤트 (0059): 내가 한 일의 기록 — 종류 · 날(UTC) · 짧은 보충(형식 · 코드 · 들어온 곳) · 기기/브라우저 묶음. 익명 키 · 유입처는 넣지 않는다
       mediaLabActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(MEDIA_LAB_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       mediaOutputs: await q(sql`select file_name as name, kind, format, bytes::float8 as bytes, created_at, expires_at from media_outputs where owner_id = ${uid} and deleted_at is null and expires_at > now() order by created_at`),
-      otherFiles, derivedMedia, photoResults,
+      otherFiles, derivedMedia, photoResults, webTours,
       // Photo Mode 활동 (0066): 종류 · 날(UTC) · 짧은 보충(단계 · 걸린 시간 · 기기 등급 · 부품 수 구간 · 오류 코드) · 기기/브라우저 묶음. 사진 · 작품명은 없다
       photoActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(PHOTO_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
@@ -189,7 +195,7 @@ export async function buildExport(exportId: string): Promise<void> {
         'mediaLabActivity lists what you did in Media Lab (opened it, made a project, added files, played the preview, exported) by day, with the kind of device and browser for exports. Lefa uses it only for its own totals.\n' +
         'shortLinks lists the short addresses (/r/<slug>) that the endings of your Media Lab videos show, with the work each one opens. Lefa does not record who opens them.\n' +
         'other-files/ holds your other files that no project or post uses now, such as the originals of photos you cropped, photos you removed from a gallery and files you uploaded to Media Lab (listed in otherFiles). derivedMedia says where each cropped picture, 3D view and Media Lab image you added to a work came from: the original file and how it was made. In mediaProjects, entry says what you started a project for when you opened it from a work, and kind says whether it is an image or a video project.\n' +
-        'photoResults lists the photos you took of your 3D models in Photo Mode, with the settings of each shot (camera, lighting, background, the part you focused on), the model version and the file. photoActivity lists what you did in Photo Mode by day. Lefa uses it only for its own totals. In photoResults, sample_work_id is set when the photo is of one of the official sample models (the sample itself isn’t part of your data). In mediaProjects, photo_result_id, photo_mode (rebuild = redrawn from the shot settings, backdrop = the photo is the background) and photo_reason say which Photo Mode photo an image project started from.\n'), true);
+        'webTours lists the web tours you put on your works, with what is published now (titles, descriptions and the public copies of the photos). photoResults lists the photos you took of your 3D models in Photo Mode, with the settings of each shot (camera, lighting, background, the part you focused on), the model version and the file. photoActivity lists what you did in Photo Mode by day. Lefa uses it only for its own totals. In photoResults, sample_work_id is set when the photo is of one of the official sample models (the sample itself isn’t part of your data). In mediaProjects, photo_result_id, photo_mode (rebuild = redrawn from the shot settings, backdrop = the photo is the background) and photo_reason say which Photo Mode photo an image project started from. source_project_id and source_revision say which project (and which saved version) viewing points were copied from.\n'), true);
       for (const f of files) {
         if ((await exists(f.key)) === null) continue; // 지워졌거나 폴더 — 건너뛴다
         const entry = new ZipPassThrough(f.path); zip.add(entry);

@@ -1,6 +1,7 @@
 import { getViewer } from '@api/lib/auth';
 import { mediaAccess } from '@api/lib/media-access';
 import { exists, stream } from '@api/lib/storage';
+import { TOUR_CACHE_SECONDS, TOUR_FILE_PREFIX } from '@api/lib/web-tour-config';
 
 // 미디어 (media/...). 누가 볼 수 있는지는 파일이 쓰인 곳을 보고 정한다 (lib/media-access). 3D 패키지는 /api/revisions/... 에서 나간다
 const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf',
@@ -29,7 +30,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
   const headers: Record<string, string> = {
     'content-type': TYPES[ext] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
     // 공개였다가 비공개로 바뀌면 한 시간 안에 막힌다. 나만 보는 파일은 저장하지 않는다
-    'cache-control': access === 'public' ? 'public, max-age=3600' : 'private, no-store', vary: 'Cookie',
+    // 웹 투어의 사본은 게시 해제하면 곧 사라져야 한다 — 짧게만 들고 있는다
+    'cache-control': access === 'public' ? `public, max-age=${key.split('/').pop()!.startsWith(TOUR_FILE_PREFIX) ? TOUR_CACHE_SECONDS : 3600}` : 'private, no-store', vary: 'Cookie',
     // 나만 · 팔로워만 보는 파일은 검색엔진이 색인하지 않게 (S1)
     ...(access === 'public' ? {} : { 'x-robots-tag': 'noindex' }),
   };

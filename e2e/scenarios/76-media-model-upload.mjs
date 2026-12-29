@@ -63,7 +63,7 @@ export default {
     await sourceContinue(p);
     await h1(p).filter({ hasText: 'Name it and pick an aspect ratio' }).waitFor();
     expect(await p.getByLabel('Project name').inputValue() === name, `the name is not taken from the file: ${await p.getByLabel('Project name').inputValue()}`);
-    await p.getByRole('button', { name: 'Back' }).first().click(); await toSource(h1(p));
+    await p.getByRole('button', { name: 'Back', exact: true }).first().click(); await toSource(h1(p));
     expect(await p.getByRole('radio', { name: /Upload a model/ }).isChecked(), 'Upload a model was forgotten after Back');
     expect(await p.locator('.lf-mwiz__files').getByText(`${name}.ldr`).count() === 1, 'the chosen file was forgotten after Back');
     await sourceContinue(p);

@@ -19,13 +19,14 @@ import { founding } from './ja/founding';
 import { media } from './ja/media';
 import { mediaEditor } from './ja/media-editor';
 import { mediaEditorText } from './ja/media-editor-text';
+import { mediaPhoto } from './ja/media-photo';
 import { analytics } from './ja/analytics';
 import { invites } from './ja/invites';
 import { editor } from './ja/editor';
 import { ops } from './ja/ops';
 import { mediaEditorScene } from './ja/media-editor-scene';
 
-export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...legalNotices, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText };
+export const ja: Catalog = { ...shell, ...discover, ...project, ...studio, ...importing, ...account, ...parts, ...plan, ...build, ...guide, ...legal, ...legalNotices, ...links, ...landing, ...portfolio, ...founding, ...media, ...analytics, ...invites, ...editor, ...ops, ...mediaEditor, ...mediaEditorScene, ...mediaEditorText, ...mediaPhoto };
 // Media Lab v2 Camera · Model パネル (1行ずつ追加)
 import { mediaEditorCamera } from './ja/media-editor-camera';
 Object.assign(ja, mediaEditorCamera);
@@ -236,6 +237,7 @@ import { mediaTplseq } from './ja/media-tplseq'; Object.assign(ja, mediaTplseq);
 import { studioPostPhotos } from './ja/studio-post-photos'; Object.assign(ja, studioPostPhotos); // 作品エディター 写真タブ: 記録・投稿に付いた写真
 import { mediaPostStart } from './ja/media-post-start'; Object.assign(ja, mediaPostStart); // Media Lab 書き出しパネルの投稿作成 (Write a post with it)
 import { mediaCameraEnds } from './ja/media-camera-ends'; Object.assign(ja, mediaCameraEnds); // Media Lab カメラの開始・終了地点 (シーン列の下)
+import { mediaSave } from './ja/media-save'; Object.assign(ja, mediaSave); // Media Lab 저장 · 출력 안전 (v3.1)
 import { notificationLines } from './ja/notification-lines'; Object.assign(ja, notificationLines); // 알림 문장
 import { serverMessages } from './ja/server-messages'; Object.assign(ja, serverMessages); // 서버 액션 메시지
 import { studioAuditRest } from './ja/studio-audit-rest'; Object.assign(ja, studioAuditRest); // Studio · Media 全数検査の残り
@@ -249,3 +251,8 @@ import { legalLinks } from './ja/legal-links'; Object.assign(ja, legalLinks); //
 // 피드백 시스템
 import { userFeedback } from './ja/user-feedback';
 Object.assign(ja, userFeedback);
+import { mediaV31EntryJa } from './ja/media-v31-entry'; Object.assign(ja, mediaV31EntryJa); // Media Lab v3.1 作る画面の提案 · Studio の提案
+// 웹 투어 (Media Lab v3.1 R05)
+import { mediaWebTour } from './ja/media-web-tour';
+Object.assign(ja, mediaWebTour);
+import { mediaPoints } from './ja/media-points'; Object.assign(ja, mediaPoints); // Media Lab 관람 포인트
