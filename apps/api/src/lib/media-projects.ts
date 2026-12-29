@@ -7,7 +7,8 @@
 //  - 사진 · 동영상은 기존 업로드(lib/media: 파일 머리로 형식 확인, 크기 한도, 위치 정보 지우기)를 그대로 쓴다. 음원은 lib/media saveAudio (확장자 · MIME · 머리, 프로젝트당 AUDIO_PER_PROJECT개)
 //  - 모델 파일(.io · .ldr · .mpd)은 숨은 비공개 초안 작품(projects.origin 'media_lab')의 첫 버전으로 올린다 — 버전은 작품에 속하고, 변환 · 패키지 · 권한은
 //    Studio 업로드(lib/revision-upload)와 같은 길을 쓴다. 그 작품은 Studio · 공개 목록 · Litor 어디에도 나오지 않고 공개할 수 없다. 그것을 쓰는 마지막 프로젝트를 지우면 함께 지운다
-import { inStory } from './media-derive';
+import { creatorSpaceOn } from './creator-space';
+import { inJournal, inStory } from './media-derive';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_PERMISSIONS, mediaProjectAssets, mediaProjects, projects, type MediaProjectEntry, type RevisionUnmatched } from '@lefa/db';
@@ -135,8 +136,11 @@ export async function linkedWorks(userId: string): Promise<{ id: string; title: 
  */
 export async function workPhotos(userId: string, workId: string, ids: string[], x: Exec = db): Promise<{ id: string; kind: 'image' | 'video'; bytes: number; url: string | null }[]> {
   if (!ids.length || !isUuid(workId)) return [];
-  const rows = await x.execute(sql`select m.id, m.kind::text as kind, m.bytes, m.storage_key from project_media pm join projects pr on pr.id = pm.project_id join media m on m.id = pm.media_id
-    where pm.project_id = ${workId} and pr.owner_id = ${userId} and m.kind in ('image', 'video') and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`) as unknown as Row[];
+  // 제작 일지(CREATOR_SPACE_ENABLED)의 파일은 갤러리에 없어도 고를 수 있다 — 그 작품(내 것)의 일지에 있는 내 파일만
+  const journal = creatorSpaceOn() ? sql`or (m.owner_id = ${userId} and exists (select 1 from journal_entries je where je.project_id = pr.id and m.id = any(je.media_ids)))` : sql``;
+  const rows = await x.execute(sql`select m.id, m.kind::text as kind, m.bytes, m.storage_key from media m join projects pr on pr.id = ${workId}
+    where pr.owner_id = ${userId} and m.kind in ('image', 'video') and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})
+    and (exists (select 1 from project_media pm where pm.project_id = pr.id and pm.media_id = m.id) ${journal})`) as unknown as Row[];
   const by = new Map(rows.map((r) => [r.id as string, r]));
   return ids.flatMap((id) => { const r = by.get(id); return r ? [{ id, kind: r.kind as 'image' | 'video', bytes: r.bytes as number, url: url(r.storage_key) }] : []; });
 }
@@ -594,7 +598,7 @@ export async function deleteProject(userId: string, id: unknown): Promise<Projec
         where m.owner_id = ${userId} and m.id in (${sql.join(uploaded.map((u) => sql`${u.media_id}`), sql`, `)})
         and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
         and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)
-        and not ${inStory(sql`m.id`)}`) as unknown as
+        and not ${inStory(sql`m.id`)} and not ${inJournal(sql`m.id`)}`) as unknown as
         { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
       const ids = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
       if (ids.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})`);
@@ -699,7 +703,7 @@ async function dropUnusedMedia(userId: string, ids: string[]) {
       where m.owner_id = ${userId} and m.id in (${sql.join(ids.map((v) => sql`${v}`), sql`, `)})
       and not exists (select 1 from media_project_assets a where a.media_id = m.id) and not exists (select 1 from project_media g where g.media_id = m.id)
         and not exists (select 1 from brand_presets b where b.logo_media_id = m.id) and not exists (select 1 from media d where d.source_media_id = m.id)
-        and not ${inStory(sql`m.id`)}`) as unknown as
+        and not ${inStory(sql`m.id`)} and not ${inJournal(sql`m.id`)}`) as unknown as
       { id: string; storage_key: string; poster_id: string | null; poster_key: string | null }[];
     const del = gone.flatMap((g) => (g.poster_id ? [g.id, g.poster_id] : [g.id]));
     if (del.length) await tx.execute(sql`delete from media where owner_id = ${userId} and id in (${sql.join(del.map((v) => sql`${v}`), sql`, `)})`);
