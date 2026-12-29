@@ -62,7 +62,7 @@ describe.skipIf(!url)('media lab · viewing points', () => {
     const loaded = await snapshotOf(src, who.a);
     const photo = loaded.snapshot.assets.find((a) => a.kind === 'image')!.id;
     const from = Number((await db.select({ id: o.max(t.analyticsEvents.id) }).from(t.analyticsEvents))[0]?.id ?? 0);
-    const flow = async () => (await db.select().from(t.analyticsEvents).where(o.and(o.gt(t.analyticsEvents.id, from), o.inArray(t.analyticsEvents.kind, ['point_added', 'format_copied'])))).map((e) => [e.kind, e.material, e.format, e.ownerId, e.detail]);
+    const flow = async () => (await db.select().from(t.analyticsEvents).where(o.and(o.gt(t.analyticsEvents.id, from), o.inArray(t.analyticsEvents.kind, ['point_added', 'format_copied']))).orderBy(t.analyticsEvents.id)).map((e) => [e.kind, e.material, e.format, e.ownerId, e.detail]);
     const saved = await rpc('media-project-save', 'saveMediaProjectSnapshot', [src, { ...loaded.snapshot, photoEdits: { [photo]: { brightness: 0.2 } }, viewpoints: [point('lamp', photo, 'Lamp'), point('window', photo, 'Window'), point('door', photo, 'Door')] }, loaded.revision], who.a);
     expect(saved).toMatchObject({ ok: true });
 
