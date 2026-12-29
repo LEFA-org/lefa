@@ -26,7 +26,7 @@ import { buildLogPhotoCount } from '@api/lib/media-buildlog';
 import { mediaV2On } from '@api/lib/media-v2';
 import { publicTour } from '@api/lib/web-tours';
 import { creatorSpaceOn } from '@api/lib/creator-space';
-import { publicStory, storyRelated } from '@api/lib/story';
+import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
 import { findScene } from '@api/lib/story-config';
 import { notFound, redirect, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -82,12 +82,14 @@ export async function load({ params, sp }: LoadArgs) {
   const at = published ? findScene(published.blocks, sp.scene, sp.point) : null;
   const story = published ? {
     ...published,
-    related: await storyRelated(viewerId, p.id, p.owner.id),
+    related: await storyRelated(viewerId, p.id, p.owner.id, sp.series),
     year: new Date(p.publishedAt ?? p.updatedAt).getUTCFullYear(),
     // 장면에 남긴 감상: 지금 있는 장면의 것만 (지운 장면의 감상은 다른 장면에 붙이지 않는다)
     sceneComments: (await threads(viewerId, 'project', p.id, 'all')).filter((c) => findScene(published.blocks, c.scene?.blockId, c.scene?.pointId)),
     scene: at ? { blockId: at.block.id, pointId: at.point.id } : null,
   } : null;
+  // 시리즈에서 들어온 작품 (?series=): 스토리가 없는 화면에도 그 시리즈의 이전 · 다음 작품
+  const nav = tab === 'overview' && !story && sp.series && creatorSpaceOn() ? await seriesNav(viewerId, p.id, p.owner.id, sp.series) : null;
   // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다. 스토리는 3D가 있어도 본문 아래에 감상
   const comments = tab === 'overview' && (!has3d || story) ? await threads(viewerId, 'project', p.id) : null;
   let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number; colour: ColourIssue | null }>; ready: BuildReady | null; savings: SavingsTeaser | null; sellerPlans?: SellerPlansSummary | null } | null = null;
@@ -122,5 +124,6 @@ export async function load({ params, sp }: LoadArgs) {
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
     ...(tour ? { tour } : {}),
     ...(story ? { story } : {}),
+    ...(nav ? { seriesNav: nav } : {}),
   };
 }

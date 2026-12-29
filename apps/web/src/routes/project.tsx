@@ -43,6 +43,7 @@ import { compact, profileHref, type MediaRef } from '@api/lib/view';
 import { useT, type T } from '@/lib/i18n';
 import { TourBlock } from '@/components/tour/TourBlock';
 import { SceneView } from '@/components/story/SceneView';
+import { SeriesNav } from '@/components/creator/SeriesNav';
 import { StoryPage } from '@/components/story/StoryPage';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { rich } from '@/components/DocPage';
@@ -189,6 +190,8 @@ export default function ProjectPage() {
           </div>
         </div>
       </section>
+
+      {d.seriesNav && <SeriesNav nav={d.seriesNav} creatorHref={profileHref(p.owner)} />}
 
       <nav className="lf-proj-tabs lf-scroll-x" aria-label={t('Work sections')}>
         {tabs.map(([tb, l]) => (

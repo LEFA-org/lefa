@@ -64,7 +64,7 @@ export default {
       const chars = owner.getByRole('dialog', { name: 'Characters' });
       await chars.getByLabel('Name').fill('Mora'); await chars.getByLabel('Description').fill('Keeper'); await chars.getByRole('button', { name: 'Done' }).click();
       await addAllWorks(owner);
-      await owner.getByText('This work isn’t public.').waitFor();
+      await owner.getByRole('listitem', { name: 'E2E hidden work' }).getByText('This work isn’t public.').waitFor(); // 앞 시나리오의 비공개 작품도 목록에 있을 수 있다
       await owner.getByRole('button', { name: 'Save', exact: true }).first().click();
       await owner.waitForURL((u) => /\/studio\/portfolio\/series\/[0-9a-f-]{36}$/.test(u.pathname));
       seriesId = owner.url().split('/').pop();

@@ -1,8 +1,9 @@
 // 게시한 스토리가 있는 작품 화면 (W01): 표지 → 제목 · 작가 → 바로가기 → 본문 블록 → 다음 작품 · 관련 정보 → 구매 정보 → 감상.
 // 3D · 부품 · 설명서 · 사진 · 제작 기록 탭은 바로가기 줄에 그대로 둔다. 3D가 없거나 실패해도 본문은 사진과 글만으로 선다
-import { ArrowRight, ChevronRight, MessageSquare } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, MessageSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NativeSelect } from 'ultima-ds';
+import { inSeries } from '@/components/creator/SeriesNav';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT } from '@/lib/i18n';
@@ -63,10 +64,13 @@ export function StoryPage({ projectId, story, cover, title, description, author,
         {related.next && (
           <section className="lf-story__next" aria-label={t('Next in {series}', { series: related.series!.title })}>
             <span className="lf-caption">{t('Next in {series}', { series: related.series!.title })}</span>
-            <Link href={`/projects/${related.next.id}`} className="lf-story__nextimg" aria-label={related.next.title}>{related.next.cover ? <img src={related.next.cover} alt="" loading="lazy" /> : null}</Link>
-            <div className="lf-row lf-row--between">
+            <Link href={inSeries(related.next.id, related.series!.id)} className="lf-story__nextimg" aria-label={related.next.title}>{related.next.cover ? <img src={related.next.cover} alt="" loading="lazy" /> : null}</Link>
+            <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 8 }}>
               <div><b>{related.next.title}</b><div className="lf-caption">{related.next.year}</div></div>
-              <LinkButton href={`/projects/${related.next.id}`} variant="secondary" trailing={<ArrowRight size={16} />}>{t('Next work')}</LinkButton>
+              <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+                {related.prev && <LinkButton href={inSeries(related.prev.id, related.series!.id)} variant="ghost" icon={<ArrowLeft size={16} />} aria-label={`${t('Previous work')}: ${related.prev.title}`}>{t('Previous work')}</LinkButton>}
+                <LinkButton href={inSeries(related.next.id, related.series!.id)} variant="secondary" trailing={<ArrowRight size={16} />}>{t('Next work')}</LinkButton>
+              </div>
             </div>
           </section>
         )}
@@ -79,13 +83,18 @@ export function StoryPage({ projectId, story, cover, title, description, author,
               <ChevronRight size={16} aria-hidden />
             </Link>
           )}
-          {related.exhibitions.map((e) => (
-            <Link key={e.id} href={`/exhibitions/${e.id}`} className="lf-story__rel">
-              <span />
-              <span><span className="lf-caption">{t('Exhibition')}</span><b>{e.title}</b><span className="lf-caption">{[e.startsOn && `${day(e.startsOn)}${e.endsOn ? ` – ${day(e.endsOn)}` : ''}`, status(e.startsOn, e.endsOn)].filter(Boolean).join(' · ')}</span></span>
-              <ChevronRight size={16} aria-hidden />
-            </Link>
-          ))}
+          {related.exhibitions.map((e) => {
+            const body = (
+              <>
+                {e.cover ? <img src={e.cover} alt="" loading="lazy" /> : <span />}
+                <span><span className="lf-caption">{t('Exhibition')}</span><b>{e.title}</b><span className="lf-caption">{[e.startsOn && `${day(e.startsOn)}${e.endsOn ? ` – ${day(e.endsOn)}` : ''}`, status(e.startsOn, e.endsOn)].filter(Boolean).join(' · ')}</span></span>
+              </>
+            );
+            // "이력만" 전시는 관람 페이지가 없다
+            return e.page
+              ? <Link key={e.id} href={`/exhibitions/${e.id}`} className="lf-story__rel">{body}<ChevronRight size={16} aria-hidden /></Link>
+              : <div key={e.id} className="lf-story__rel">{body}</div>;
+          })}
           <LinkButton href={creatorHref} variant="secondary" full trailing={<ArrowRight size={16} />}>{t('See the artist’s hall')}</LinkButton>
           {galleryHref && <LinkButton href={galleryHref} variant="ghost" full>{t('All photos')}</LinkButton>}
         </section>

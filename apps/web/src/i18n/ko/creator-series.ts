@@ -9,7 +9,7 @@ export const creatorSeries: Catalog = {
   'Share series': '시리즈 공유',
   'World': '세계관',
   'Characters': '등장인물',
-  '{n} characters': '{n}명',
+  '{n} characters|series': '{n}명',
   'Timeline in the story': '이야기 속 연표',
   '{n} entries': '{n}개',
   'Not the dates it was built.': '실제 제작일과 달라요',

@@ -9,6 +9,7 @@ import { isUuid } from './analytics-events';
 import { contentError } from './content-filter';
 import { creatorSpaceOn } from './creator-space';
 import { db } from './db';
+import { today } from './exhibitions';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { saveImage } from './media';
 import { ownedWork } from './media-projects';
@@ -170,35 +171,62 @@ export async function publicStory(workId: string): Promise<{ blocks: StoryDoc['b
 }
 
 export type RelatedWork = { id: string; title: string; year: number; cover: string | null };
+export type SeriesNav = {
+  series: { id: string; title: string; position: number; count: number; cover: string | null };
+  prev: RelatedWork | null; next: RelatedWork | null;
+};
 export type StoryRelated = {
-  series: { id: string; title: string; position: number; count: number; cover: string | null } | null;
-  next: RelatedWork | null;
-  exhibitions: { id: string; title: string; startsOn: string | null; endsOn: string | null; cover: string | null }[];
+  series: SeriesNav['series'] | null; prev: RelatedWork | null; next: RelatedWork | null;
+  /** page = 관람 페이지가 있다 ("이력만" 전시는 링크를 걸지 않는다) */
+  exhibitions: { id: string; title: string; startsOn: string | null; endsOn: string | null; cover: string | null; page: boolean }[];
 };
 const cover = (media: ReturnType<typeof sql>) => sql`(select cm.storage_key from media cm where cm.id = ${media})`;
 /** 지금 방문자에게 공개된 표지 */
 const liveCover = sql`case when pr.status = 'published' then pr.published_cover_media_id else pr.cover_media_id end`;
+const notBlocked = (viewerId: string | null) => (viewerId ? sql` and not ${blockedBetween(viewerId, sql`pr.owner_id`)}` : sql``);
 
-/** 시리즈의 다음 작품 · 참여 전시: 전체 공개한 것만 (링크 공개 · 비공개 · 숨김 · 정지는 제목도 나가지 않는다) */
-export async function storyRelated(viewerId: string | null, workId: string, ownerId: string): Promise<StoryRelated> {
-  const block = viewerId ? sql` and not ${blockedBetween(viewerId, sql`pr.owner_id`)}` : sql``;
-  // 이 작품이 든 공개 시리즈 (여럿이면 먼저 만든 것)
-  const [s] = await db.execute(sql`select s.id, s.title, s.cover_media_id from series s join series_works sw on sw.series_id = s.id
-    where sw.project_id = ${workId} and s.owner_id = ${ownerId} and s.visibility = 'public' order by s.created_at limit 1`) as unknown as { id: string; title: string; cover_media_id: string | null }[];
-  let series: StoryRelated['series'] = null; let next: RelatedWork | null = null;
-  if (s) {
-    const works = await db.execute(sql`select pr.id, pr.title, extract(year from coalesce(pr.published_at, pr.created_at))::int as year, ${cover(liveCover)} as cover
-      from series_works sw join projects pr on pr.id = sw.project_id
-      where sw.series_id = ${s.id} and pr.owner_id = ${ownerId} and (pr.id = ${workId} or ${projectPublic()})${block} order by sw.position, pr.id`) as unknown as { id: string; title: string; year: number; cover: string | null }[];
-    const at = works.findIndex((w) => w.id === workId);
-    const n = works.length > 1 ? works[(at + 1) % works.length]! : null;
-    if (n) next = { ...n, cover: n.cover ? mediaUrl(n.cover) : null };
-    // 시리즈 표지 파일은 공개 시리즈 화면(다른 갈래)이 여는 것 — 여기서는 다음 작품의 공개 표지를 쓴다
-    series = { id: s.id, title: s.title, position: at + 1, count: works.length, cover: n?.cover ? mediaUrl(n.cover) : works[at]?.cover ? mediaUrl(works[at]!.cover!) : null };
-  }
-  const ex = await db.execute(sql`select e.id, e.title, e.starts_on::text as starts_on, e.ends_on::text as ends_on from exhibitions e join exhibits x on x.exhibition_id = e.id join projects pr on pr.id = x.project_id
-    where x.project_id = ${workId} and e.owner_id = ${ownerId} and e.visibility = 'public' and ${projectReachable()}${block} order by e.starts_on desc nulls last limit 3`) as unknown as { id: string; title: string; starts_on: string | null; ends_on: string | null }[];
-  return { series, next, exhibitions: ex.map((e) => ({ id: e.id, title: e.title, startsOn: e.starts_on, endsOn: e.ends_on, cover: null })) };
+/**
+ * 이 작품이 든 시리즈의 자리와 이전 · 다음 작품 (다음은 끝에서 처음으로 돈다). 담긴 작품은 지금 공개된 것만.
+ * seriesId(?series=)를 주면 그 시리즈만 — 링크 공개는 주소를 아는 것이고, 비공개는 주인에게만. 안 주면 먼저 만든 전체 공개 시리즈
+ */
+export async function seriesNav(viewerId: string | null, workId: string, ownerId: string, seriesId?: string): Promise<SeriesNav | null> {
+  if (seriesId !== undefined && !isUuid(seriesId)) return null;
+  const which = seriesId ? sql`s.id = ${seriesId} and (s.visibility <> 'private'${viewerId === ownerId ? sql` or true` : sql``})` : sql`s.visibility = 'public'`;
+  const [s] = await db.execute(sql`select s.id, s.title, (select cm.storage_key from media cm where cm.id = s.cover_media_id and cm.owner_id = s.owner_id) as cover
+    from series s join series_works sw on sw.series_id = s.id
+    where sw.project_id = ${workId} and s.owner_id = ${ownerId} and ${which} order by s.created_at limit 1`) as unknown as { id: string; title: string; cover: string | null }[];
+  if (!s) return null;
+  const works = await db.execute(sql`select pr.id, pr.title, extract(year from coalesce(pr.published_at, pr.created_at))::int as year, ${cover(liveCover)} as cover
+    from series_works sw join projects pr on pr.id = sw.project_id
+    where sw.series_id = ${s.id} and pr.owner_id = ${ownerId} and (pr.id = ${workId} or ${projectPublic()})${notBlocked(viewerId)} order by sw.position, pr.id`) as unknown as RelatedWork[];
+  const at = works.findIndex((w) => w.id === workId);
+  if (at < 0) return null;
+  const shown = (w: RelatedWork | undefined): RelatedWork | null => (w ? { ...w, cover: w.cover ? mediaUrl(w.cover) : null } : null);
+  const next = shown(works.length > 1 ? works[(at + 1) % works.length] : undefined);
+  const prev = shown(at > 0 ? works[at - 1] : undefined);
+  // 올린 표지가 없으면 다음 작품의 공개 표지
+  const thumb = s.cover ? mediaUrl(s.cover) : next?.cover ?? shown(works[at])?.cover ?? null;
+  return { series: { id: s.id, title: s.title, position: at + 1, count: works.length, cover: thumb }, prev, next };
+}
+
+/** 시리즈의 이전 · 다음 작품 · 참여 전시: 전체 공개한 것만 (링크 공개 · 비공개 · 숨김 · 정지는 제목도 나가지 않는다). ?series=의 시리즈가 있으면 그것을 따른다 */
+export async function storyRelated(viewerId: string | null, workId: string, ownerId: string, seriesId?: string): Promise<StoryRelated> {
+  const nav = (seriesId ? await seriesNav(viewerId, workId, ownerId, seriesId) : null) ?? await seriesNav(viewerId, workId, ownerId);
+  // 끝난 뒤 '안내만'인 전시는 작품과의 연결도 내보내지 않는다 (lib/exhibitions). 표지는 현장 사진(관람 페이지만 열린다), 없으면 참여 작품의 첫 표지
+  const ex = await db.execute(sql`select e.id, e.title, e.starts_on::text as starts_on, e.ends_on::text as ends_on, e.mode = 'page' as page,
+      coalesce(
+        case when e.mode = 'page' then (select m.storage_key from media m where m.id = e.photo_media_ids[1] and m.owner_id = e.owner_id) end,
+        (select cm.storage_key from exhibits x2 join projects pr on pr.id = x2.project_id join media cm on cm.id = pr.published_cover_media_id
+          where x2.exhibition_id = e.id and pr.owner_id = e.owner_id and ${projectPublic()} order by x2.position limit 1)
+      ) as cover
+    from exhibitions e join exhibits x on x.exhibition_id = e.id join projects pr on pr.id = x.project_id
+    where x.project_id = ${workId} and e.owner_id = ${ownerId} and e.visibility = 'public' and ${projectReachable()}${notBlocked(viewerId)}
+      and not (e.mode = 'page' and e.ended_behavior = 'notice' and e.ends_on is not null and e.ends_on < ${today()})
+    order by e.starts_on desc nulls last limit 3`) as unknown as { id: string; title: string; starts_on: string | null; ends_on: string | null; page: boolean; cover: string | null }[];
+  return {
+    series: nav?.series ?? null, prev: nav?.prev ?? null, next: nav?.next ?? null,
+    exhibitions: ex.map((e) => ({ id: e.id, title: e.title, startsOn: e.starts_on, endsOn: e.ends_on, cover: e.cover ? mediaUrl(e.cover) : null, page: e.page })),
+  };
 }
 
 export type StoryViewpoint = { key: string; title: string; description: string; mediaId: string; focus: StoryFocus | null; source: string };

@@ -1,4 +1,4 @@
-import { ArrowLeft, Eye, Globe, ImagePlus, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Eye, Globe, ImagePlus, Pencil, Trash2, QrCode } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useLoaderData, useNavigate } from 'react-router';
 import { Button, Field, IconButton, Input, SegmentedControl, Tag, Textarea, useToast } from 'ultima-ds';
@@ -93,6 +93,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
       <div className="lf-cse__mhead">
         <Link href={STUDIO_PORTFOLIO_PATH} className="lf-cse__back" aria-label={t.ctx('Back to Portfolio', 'creator space')}><ArrowLeft size={20} /></Link>
         <b className="lf-grow">{s ? t('Edit series') : t('New series')}</b>
+        {s && <Link href={`${STUDIO_PORTFOLIO_PATH}/labels?kind=series&id=${s.id}`} className="lf-cse__back" aria-label={t('QR label')}><QrCode size={20} /></Link>}
         {publicPath && <Link href={publicPath} className="lf-cse__back" aria-label={t('See as a visitor')}><Eye size={20} /></Link>}
       </div>
       <div className="lf-hide-mobile"><Crumbs items={[[t.ctx('Portfolio', 'creator space'), STUDIO_PORTFOLIO_PATH], [t('Series'), STUDIO_PORTFOLIO_PATH], [s?.title ?? t('New series')]]} /></div>
@@ -103,6 +104,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
           {dirty && <span className="lf-caption" role="status">{t('You have unsaved changes')}</span>}
         </div>
         <div className="lf-row lf-row--wrap lf-hide-mobile" style={{ gap: 8 }}>
+          {s && <LinkButton href={`${STUDIO_PORTFOLIO_PATH}/labels?kind=series&id=${s.id}`} icon={<QrCode size={16} />}>{t('QR label')}</LinkButton>}
           {publicPath && <LinkButton href={publicPath} icon={<Eye size={16} />}>{t('See as a visitor')}</LinkButton>}
           {saveButton}{publishButton}
         </div>
@@ -132,7 +134,7 @@ function Editor({ d, onSaved }: { d: Data; onSaved: () => void }) {
             <div className="lf-row lf-row--between"><h2 id="cse-world" className="lf-cs-h2">{t('World')}</h2><span className="lf-caption">{t('All optional')}</span></div>
             <Field label={t('About this world')}><Textarea rows={4} value={draft.world} maxLength={L.world} onChange={(e) => set('world', e.currentTarget.value)} /></Field>
             <div className="lf-row lf-row--between" style={{ gap: 12 }}>
-              <div><span className="lf-cs-label">{t('Characters')}</span><div className="lf-caption">{t('{n} characters', { n: draft.characters.length })}</div></div>
+              <div><span className="lf-cs-label">{t('Characters')}</span><div className="lf-caption">{t.ctx('{n} characters', 'series', { n: draft.characters.length })}</div></div>
               <Button variant="secondary" leadingIcon={<Pencil size={16} />} aria-label={t('Edit characters')} onClick={() => setDialog('characters')}>{t('Edit')}</Button>
             </div>
             <div className="lf-row lf-row--between" style={{ gap: 12 }}>

@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 export const creatorLabels: Catalog = {
   'QR labels': 'QR 라벨', 'QR label': 'QR 라벨', 'Make a QR label': 'QR 라벨 만들기',
   'Put it next to a work or hand it out as a card. The QR code keeps working when you change a title or your name.': '작품 옆에 붙이거나 명함으로 나눠 주세요. QR은 제목이나 활동명을 바꿔도 그대로 연결돼요.',
-  'Type|label': '종류', 'Work label': '작품 라벨', 'Creator card': '작가 카드', 'Exhibition label': '전시 라벨', 'Series label': '시리즈 라벨',
+  'Type|label': '종류', 'Work label': '작품 라벨', 'Exhibition label': '전시 라벨', 'Series label': '시리즈 라벨',
   Work: '작품', Exhibition: '전시', Series: '시리즈', 'Series|label': '시리즈',
   'Print size': '인쇄 크기', 'What to include': '넣을 내용', 'Short introduction': '짧은 소개', 'One-line introduction': '한 줄 소개', 'Short address': '짧은 주소',
   'Include a short introduction': '짧은 소개 넣기', 'Include a one-line introduction': '한 줄 소개 넣기', 'Include the short address': '짧은 주소 넣기',

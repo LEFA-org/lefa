@@ -4,7 +4,7 @@ import type { Catalog } from '..';
 export const creatorLabels: Catalog = {
   'QR labels': 'QRラベル', 'QR label': 'QRラベル', 'Make a QR label': 'QRラベルを作る',
   'Put it next to a work or hand it out as a card. The QR code keeps working when you change a title or your name.': '作品の横に貼ったり、名刺として配ったりできます。タイトルや活動名を変えてもQRコードはそのままつながります。',
-  'Type|label': '種類', 'Work label': '作品ラベル', 'Creator card': '作家カード', 'Exhibition label': '展示ラベル', 'Series label': 'シリーズラベル',
+  'Type|label': '種類', 'Work label': '作品ラベル', 'Exhibition label': '展示ラベル', 'Series label': 'シリーズラベル',
   Work: '作品', Exhibition: '展示', Series: 'シリーズ', 'Series|label': 'シリーズ',
   'Print size': '印刷サイズ', 'What to include': '入れる内容', 'Short introduction': '短い紹介', 'One-line introduction': 'ひとこと紹介', 'Short address': '短いURL',
   'Include a short introduction': '短い紹介を入れる', 'Include a one-line introduction': 'ひとこと紹介を入れる', 'Include the short address': '短いURLを入れる',

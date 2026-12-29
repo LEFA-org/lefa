@@ -51,6 +51,8 @@
 .lf-story__rel { display: grid; grid-template-columns: 56px minmax(0, 1fr) 16px; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--color-border-default); border-radius: 10px; }
 .lf-story__rel img, .lf-story__rel > span:first-child { width: 56px; height: 44px; object-fit: cover; border-radius: 6px; background: var(--color-bg-subtle, rgba(128,128,128,.12)); }
 .lf-story__rel > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; }
+.lf-seriesnav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; padding: 10px 12px; border: 1px solid var(--color-border-default); border-radius: 10px; }
+.lf-seriesnav__title { display: flex; flex-direction: column; justify-content: center; flex: 1 1 160px; min-width: 0; min-height: 44px; }
 .lf-story__extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
 .lf-story__talk { max-width: 760px; margin: 32px auto 0; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 72px; }
 .lf-story__scenetalk li { padding: 10px 0; border-bottom: 1px solid var(--color-border-default); }

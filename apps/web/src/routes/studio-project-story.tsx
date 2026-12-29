@@ -1,6 +1,6 @@
 // 전시 구성 (S03) · 게시 전 확인 (S04), /studio/projects/:id/story. 작품 주인만. CREATOR_SPACE_ENABLED가 꺼져 있으면 404.
 // 넓으면 블록 목록 · 방문자 미리보기 · 고른 블록 편집 세 칸, 휴대폰은 편집 | 방문자 미리보기 탭. 고친 뒤 2초 지나면 저장하고, 다른 탭이 먼저 저장했으면 덮어쓰지 않고 알린다
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Columns2, Copy, Eye, FileText, Globe, Image as ImageIcon, Layers, Link2, Lock, Map as MapIcon, Pencil, Play, Plus, Quote, Trash2, Upload, ZoomIn } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Columns2, Copy, Eye, FileText, Globe, Image as ImageIcon, Layers, Link2, Lock, Map as MapIcon, Pencil, Play, Plus, QrCode, Quote, Trash2, Upload, ZoomIn } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Dialog, DropdownMenu, IconButton, Input, MenuItem, NativeSelect, SegmentedControl, Switch, Tag, Textarea, useToast } from 'ultima-ds';
@@ -276,6 +276,7 @@ function Editor() {
         {stateTag}
         <span className="lf-grow" />
         {published && <LinkButton href={`/projects/${d.work.id}`} variant="ghost">{t('View the work page')}</LinkButton>}
+        {published && <LinkButton href={`/studio/portfolio/labels?kind=project&id=${d.work.id}`} variant="ghost" icon={<QrCode size={16} />}>{t('QR label')}</LinkButton>}
         {!narrow && <>
           <Button variant="secondary" leadingIcon={<Eye size={16} />} onClick={() => setView(view === 'preview' ? 'edit' : 'preview')}>{t(view === 'preview' ? 'Keep editing' : 'View as a visitor')}</Button>
           {checkButton}

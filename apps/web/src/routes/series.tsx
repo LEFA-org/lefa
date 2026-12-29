@@ -59,7 +59,7 @@ export default function SeriesPage() {
             {world.map((p, i) => <p key={i} className={i === 0 && world.length > 1 ? 'lf-cs-lead' : 'lf-cs-intro'}>{p}</p>)}
             <div className="lf-cs-world__cols">
               {s.characters.length > 0 && (
-                <Fold title={t('Characters')} count={t('{n} characters', { n: s.characters.length })}>
+                <Fold title={t('Characters')} count={t.ctx('{n} characters', 'series', { n: s.characters.length })}>
                   {s.characters.map((c, i) => <li key={i}><b>{c.name}</b>{c.description && <span className="lf-caption">{c.description}</span>}</li>)}
                 </Fold>
               )}
