@@ -406,6 +406,29 @@ describe.skipIf(!url)('media lab v2 editor save', () => {
       expect('retouch' in ((await row(id)).snapshot as object)).toBe(false);
       expect((await row(id)).snapshot).toEqual(plain);
     });
+    it('photo edits (crop · brightness): kept on a video project, out-of-range refused, a copy and the frozen export keep them, others get not_found', async () => {
+      const { id } = await create(who.a);
+      const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
+      expect((await save(id, snap, 1)).data).toEqual({ ok: true, revision: 2 });
+      const plain = (await row(id)).snapshot as object;
+      expect('photoEdits' in plain).toBe(false);
+      const key = snap.assets[0]?.id ?? '00000000-0000-4000-8000-000000000000';
+      const photoEdits = { [key]: { crop: { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }, brightness: 0.2 } };
+      expect((await save(id, { ...snap, photoEdits }, 2)).data).toEqual({ ok: true, revision: 3 });
+      expect((await load(id, who.a)).data.snapshot.photoEdits).toEqual(photoEdits);
+      expect((await save(id, { ...snap, photoEdits: { [key]: { brightness: 2 } } }, 3)).data).toMatchObject({ ok: false, code: 'invalid' });
+      expect((await save(id, { ...snap, photoEdits: { [key]: { crop: { x: 0.8, y: 0, w: 0.5, h: 1 } } } }, 3)).data).toMatchObject({ ok: false, code: 'invalid' });
+      expect((await save(id, snap, 3, who.b)).data).toMatchObject({ ok: false, code: 'not_found' });
+      expect(await row(id)).toMatchObject({ revision: 3 });
+      const dup = (await rpc('media-projects', 'duplicateMediaProject', [id], who.a)).data;
+      expect(Object.values((await load(dup.id, who.a)).data.snapshot.photoEdits)).toEqual(Object.values(photoEdits));
+      const { freezeSnapshot } = await import('../src/lib/media-export-jobs');
+      const fz = freezeSnapshot((await load(id, who.a)).data.snapshot);
+      expect(fz.ok && fz.snapshot.photoEdits).toEqual(photoEdits);
+      // 전체 초기화 = 필드를 지운다
+      expect((await save(id, snap, 3)).data).toEqual({ ok: true, revision: 4 });
+      expect((await row(id)).snapshot).toEqual(plain);
+    });
     it('post (S6): a video project saves and reloads the frame-effects field as is (jsonb, no migration), out-of-range is refused, a copy and the frozen export keep it, and without it nothing is stored', async () => {
       const { id } = await create(who.a);
       const snap = (await load(id, who.a)).data.snapshot as ProjectSnapshot;
