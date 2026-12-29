@@ -263,6 +263,7 @@ import { creatorSeries } from './ko/creator-series';
 Object.assign(ko, creatorSeries);
 import { creatorStory } from './ko/creator-story'; Object.assign(ko, creatorStory); // 스토리 쇼케이스
 import { restGallery } from './ko/rest-gallery'; Object.assign(ko, restGallery); // 전시관 게시본 · 전시 구성 사본
+import { uiStoryEdit } from './ko/ui-story-edit'; Object.assign(ko, uiStoryEdit); // 전시 구성 대표 이미지 · 시리즈 연결 · 표현 목적
 import { creatorPortfolio } from './ko/creator-portfolio'; Object.assign(ko, creatorPortfolio); // 작가 전시관
 import { creatorWork } from './ko/creator-work'; Object.assign(ko, creatorWork); // 작업실 · 작품 목록 · 자동 저장
 import { creatorWorkList } from './ko/creator-work-list'; Object.assign(ko, creatorWorkList); // 작업실 작품 목록 (S01)

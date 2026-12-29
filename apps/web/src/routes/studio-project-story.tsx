@@ -8,6 +8,10 @@ import { saveStory, saveStoryCopies, unpublishStory, uploadStoryPhoto } from '@/
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { CoverPanel } from '@/components/story/edit/CoverPanel';
+import { PreviewFrame, type PreviewSize } from '@/components/story/edit/PreviewFrame';
+import { RelatedPreview } from '@/components/story/edit/RelatedPreview';
+import { SeriesLinkPanel } from '@/components/story/edit/SeriesLinkPanel';
 import { blockTitle, Shot, StoryView } from '@/components/story/StoryView';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { useNarrow } from '@/components/tour/TourBlock';
@@ -71,6 +75,10 @@ function Editor() {
   const [selected, setSelected] = useState<string | null>(d.draft.blocks[0]?.id ?? null);
   const [view, setView] = useState<'edit' | 'preview'>('edit');
   const [editing, setEditing] = useState(false); // 휴대폰: 블록 편집 칸을 펼쳤는지
+  const [size, setSize] = useState<PreviewSize | null>(null);
+  const previewSize = size ?? (narrow ? 'phone' : 'desktop');
+  // 대표 이미지에서 올리거나 다듬은 사진도 블록의 사진 고르기에 바로 나온다
+  useEffect(() => { setFiles((f) => ({ ...f, ...d.files })); setLibrary((l) => [...new Set([...d.library, ...l])]); }, [d.files, d.library]);
   const json = JSON.stringify(doc);
   const dirty = json !== savedJson;
   const guard = useUnsavedGuard(dirty);
@@ -141,7 +149,7 @@ function Editor() {
   const canCopy = status === 'conflict' && mine().length > 0;
 
   const published = !!d.publishedAt;
-  const differs = published && (d.differs || dirty);
+  const differs = published && (d.differs || dirty || d.edit.coverPending);
   // 게시 확인 · 게시는 S04 화면에서 (작품의 글 · 사진과 함께 한 번에)
   const openCheck = async () => { if (!(await save())) return; guard.markSaving(); router.push(`/studio/projects/${d.work.id}/publish`); };
   const unpublish = async () => {
@@ -162,7 +170,7 @@ function Editor() {
     : status === 'error' ? <Alert tone="danger" title={t(error)} actions={<Button size="sm" variant="secondary" onClick={() => void save()}>{t('Try again')}</Button>}>{null}</Alert> : null;
 
   const cover = (
-    <div className="lf-story__cover">
+    <div className="lf-story__cover" data-selected={(view === 'edit' && !narrow && !block) || undefined}>
       {d.work.cover && <img src={d.work.cover} alt="" />}
       <b>{d.work.title}</b>
       <span className="lf-caption">{d.work.creator} · {d.work.year}</span>
@@ -173,6 +181,7 @@ function Editor() {
     <div className="lf-story lf-story--preview" data-testid="story-preview">
       {cover}
       <StoryView blocks={shown.blocks} files={files} projectId={d.work.id} preview selected={view === 'edit' ? selected : null} />
+      <RelatedPreview related={d.related} selected={view === 'edit' && block?.type === 'related'} />
     </div>
   );
   const crumbs = (
@@ -192,12 +201,13 @@ function Editor() {
           {STORY_TYPES.map((type) => { const Icon = ICON[type]; return <MenuItem key={type} icon={<Icon size={16} />} onClick={() => add(type)}>{t(STORY_TYPE_LABEL[type])}</MenuItem>; })}
         </DropdownMenu>
       </div>
-      <div className="lf-se-story__card" data-fixed>
-        <div className="lf-se-story__cardhead">
+      <div className="lf-se-story__card" data-fixed data-on={(narrow ? selected === 'cover' : !block) || undefined}>
+        <button type="button" className="lf-se-story__cardhead" aria-pressed={narrow ? selected === 'cover' : !block} onClick={() => setSelected('cover')}>
           <ImageIcon size={20} aria-hidden />
           <span className="lf-grow"><b>{t('Cover and artist')}</b><span className="lf-caption">{t('The work’s cover · title')}</span></span>
           <span className="lf-caption lf-row" style={{ gap: 4 }}><Lock size={14} aria-hidden />{t('Always on top')}</span>
-        </div>
+        </button>
+        {narrow && selected === 'cover' && <Button variant="soft" style={{ width: '100%' }} leadingIcon={<Pencil size={16} />} onClick={() => { setEditing(true); window.scrollTo(0, 0); }}>{t('Edit this block')}</Button>}
       </div>
       <ol>
         {blocks.map((b, i) => {
@@ -224,9 +234,9 @@ function Editor() {
     </section>
   );
 
-  const panel = block
-    ? <BlockPanel key={block.id} block={block} patch={(data) => patch(block.id, data)} files={files} library={library} upload={upload} viewpoints={d.viewpoints} posts={d.posts} related={d.related} />
-    : <p className="lf-muted">{t('Choose a block to edit it.')}</p>;
+  const panel = !block ? <CoverPanel workId={d.work.id} cover={d.work.cover} edit={d.edit} />
+    : block.type === 'related' ? <SeriesLinkPanel key={block.id} workId={d.work.id} series={d.edit.series} />
+    : <BlockPanel key={block.id} block={block} patch={(data) => patch(block.id, data)} files={files} library={library} upload={upload} viewpoints={d.viewpoints} posts={d.posts} />;
 
   return (
     <div className="lf-se-story">
@@ -246,32 +256,33 @@ function Editor() {
       </div>
       {problem}
       {narrow && !editing && <SegmentedControl aria-label={t('Story view')} value={view} onValueChange={(v) => setView(v as 'edit' | 'preview')} options={[{ value: 'edit', label: t('Edit') }, { value: 'preview', label: t('Visitor preview') }]} />}
-      {view === 'preview' ? <div className="lf-se-story__frame">{preview}</div>
-        : narrow ? (editing && block
+      {view === 'preview' ? <PreviewFrame size={previewSize} onSize={setSize} narrow={narrow} focus={null}>{preview}</PreviewFrame>
+        : narrow ? (editing && (block || selected === 'cover')
           ? <><Button variant="ghost" leadingIcon={<ArrowLeft size={16} />} onClick={() => setEditing(false)}>{t('Back to blocks')}</Button>{panel}</>
           : list)
         : (
           <div className="lf-se-story__cols">
             {list}
-            <div className="lf-se-story__frame" role="region" aria-label={t('Visitor preview')} tabIndex={0}>{preview}</div>
+            <PreviewFrame size={previewSize} onSize={setSize} narrow={false} focus={selected}>{preview}</PreviewFrame>
             <div className="lf-se-story__panel">{panel}</div>
           </div>
         )}
       {narrow && !editing && <div className="lf-se-story__bar">{checkButton}</div>}
+      {narrow && editing && view === 'edit' && <div className="lf-se-story__bar"><Button variant="primary" style={{ width: '100%' }} onClick={() => setEditing(false)}>{t('Done')}</Button></div>}
     </div>
   );
 }
 
 type PanelProps = {
   block: StoryBlockContent; patch: (data: Partial<StoryData>) => void; files: StoryFiles; library: string[]; upload: (f: File) => Promise<string | null>;
-  viewpoints: Awaited<ReturnType<typeof load>>['viewpoints']; posts: Awaited<ReturnType<typeof load>>['posts']; related: Awaited<ReturnType<typeof load>>['related'];
+  viewpoints: Awaited<ReturnType<typeof load>>['viewpoints']; posts: Awaited<ReturnType<typeof load>>['posts'];
 };
 
 function Count({ n, max }: { n: number; max: number }) {
   return <span className="lf-caption">{n} / {max}</span>;
 }
 
-function BlockPanel({ block, patch, files, library, upload, viewpoints, posts, related }: PanelProps) {
+function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }: PanelProps) {
   const t = useT(); const { data, type } = block;
   const points = data.points ?? []; const entries = data.entries ?? [];
   const [pointId, setPointId] = useState(points[0]?.id ?? null);
@@ -285,7 +296,7 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts, r
     <section className="lf-stack" style={{ gap: 14 }} aria-label={t(STORY_TYPE_LABEL[type])}>
       <h2 className="lf-h2">{t(STORY_TYPE_LABEL[type])}</h2>
       <label className="lf-se-story__field"><span>{t('Block title')}</span><Input value={data.title ?? ''} maxLength={STORY_LIMITS.title} placeholder={t(STORY_TYPE_LABEL[type])} onChange={(e) => patch({ title: e.target.value })} /></label>
-      {type !== 'journal' && type !== 'related' && type !== 'detail' && (
+      {type !== 'journal' && type !== 'detail' && (
         <label className="lf-se-story__field">
           <span className="lf-row lf-row--between">{type === 'statement' ? t('Your words') : t.ctx('Text', 'story')}<Count n={(data.text ?? '').length} max={STORY_LIMITS.text} /></span>
           <Textarea rows={type === 'statement' ? 6 : 3} value={data.text ?? ''} maxLength={STORY_LIMITS.text} placeholder={type === 'statement' ? t('Why you made it, what you want people to feel') : undefined} onChange={(e) => patch({ text: e.target.value })} />
@@ -372,14 +383,6 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts, r
           </NativeSelect>
           <span className="lf-caption">{t('Videos in this work’s gallery and posts show up here.')}</span>
         </label>
-      )}
-      {type === 'related' && (
-        <div className="lf-stack" style={{ gap: 6 }}>
-          <p className="lf-caption">{t('Public series and exhibitions that include this work show under the story. Turn this block off to hide them.')}</p>
-          {[related.series, ...related.moreSeries].map((s) => s && <span key={s.id}>{t('Series')} · {s.title}</span>)}
-          {related.exhibitions.map((e) => <span key={e.id}>{t('Exhibition')} · {e.title}</span>)}
-          {!related.series && !related.exhibitions.length && <span className="lf-muted">{t('None yet.')}</span>}
-        </div>
       )}
     </section>
   );
