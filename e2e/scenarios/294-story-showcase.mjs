@@ -1,4 +1,4 @@
-// 스토리 쇼케이스 (S03 · W01 · W02, CREATOR_SPACE_ENABLED): 전시 구성에서 블록을 넣고 자동 저장 → 게시 전에는 작품 화면 그대로 → 게시 전 확인 → 게시 →
+// 스토리 쇼케이스 (S03 · W01 · W02, CREATOR_SPACE_ENABLED): 전시 구성에서 블록을 넣고 자동 저장 → 게시 전에는 작품 화면 그대로 → 게시 확인(S04) → 게시 →
 // 비로그인 방문자에게 본문(숨긴 블록 없음) → 크게 보기 · 장면 감상(일반 댓글에 섞이지 않음) → 390px → 다른 탭 덮어쓰기 막기 → 게시 내리기. axe(라이트 · 다크).
 // 시드 계정(sana)의 공개 작품을 쓰고 끝나면 지운다. CREATOR_SPACE가 꺼진 실행(E2E_CREATOR_SPACE=0)에서는 404만 본다
 import { execFileSync } from 'node:child_process';
@@ -73,10 +73,11 @@ export default {
       await axe(owner, 'editor dark', '.lf-se-story'); await shot(owner, 'editor');
 
       await owner.getByRole('button', { name: 'Check before publishing' }).click();
-      await owner.getByRole('heading', { level: 1, name: 'Check before you publish' }).waitFor();
-      await owner.getByText('Hidden blocks: 1').waitFor();
-      await axe(owner, 'check dark', '.lf-se-story');
-      await owner.getByRole('button', { name: 'Publish story' }).click();
+      // 게시 확인 · 게시는 S04 (297-publish-check)
+      await owner.getByRole('heading', { level: 1, name: 'Check before publishing' }).waitFor();
+      await owner.getByRole('button', { name: 'Replace with the changes' }).click();
+      await owner.getByRole('heading', { level: 2, name: 'What changed: 0' }).waitFor();
+      await owner.goto(editor);
       await status(owner, 'Published');
 
       await visit(anon);
@@ -125,7 +126,6 @@ export default {
       expect(!sql(`select draft::text from work_stories where work_id = '${workId}'`).includes('must not overwrite'), 'a stale tab overwrote the draft');
 
       // 게시 내리기
-      await other.getByRole('button', { name: 'Check before publishing' }).click();
       await other.getByRole('button', { name: 'Unpublish story' }).click();
       await other.locator('.lf-confirm .ult-dialog__footer button').last().click();
       await status(other, 'Saved · not published');

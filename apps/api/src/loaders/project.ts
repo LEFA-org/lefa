@@ -28,6 +28,10 @@ import { publicTour } from '@api/lib/web-tours';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
 import { findScene } from '@api/lib/story-config';
+import { workPreview } from '@api/lib/work-preview';
+import { eq } from 'drizzle-orm';
+import { projects } from '@lefa/db';
+import { db } from '@api/lib/db';
 import { notFound, redirect, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -39,24 +43,31 @@ export type Tab = (typeof TABS)[number][0];
 
 export async function load({ params, sp }: LoadArgs) {
   const viewer = await getViewer();
-  const viewerId = viewer?.id ?? null;
-  const p = await projectById(viewerId, params.id!);
-  if (!p) notFound();
-  runInBackground(recordView('project', p.id, p.owner.id, viewerId)); // 통계 (04-10) — 기다리지 않는다 (Workers: 응답 뒤 waitUntil)
-  const live = p.status === 'published'; // Analytics (S3): 공개한 작품을 연 방문자 (초안을 본 사람은 주인뿐이라 세지 않는다)
+  let viewerId = viewer?.id ?? null;
+  const found = await projectById(viewerId, params.id!);
+  if (!found) notFound();
+  // 방문자 미리보기 (S04): 주인만. 남의 ?preview=1은 없는 것과 같다. 미리보기는 로그인하지 않은 방문자처럼 그리고 통계를 남기지 않는다
+  const preview = sp.preview === '1' && found.isOwner && creatorSpaceOn() ? await workPreview(viewerId!, found) : null;
+  const p = preview?.p ?? found;
+  if (preview) viewerId = null;
+  else runInBackground(recordView('project', p.id, p.owner.id, viewerId)); // 통계 (04-10) — 기다리지 않는다 (Workers: 응답 뒤 waitUntil)
+  const live = !preview && p.status === 'published'; // Analytics (S3): 공개한 작품을 연 방문자 (초안을 본 사람은 주인뿐이라 세지 않는다)
   if (live) runInBackground(recordPageView('work_view', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp));
   const sel = sp.v ? p.revisions.find((r) => String(r.number) === sp.v && r.status === 'ready') ?? p.current : p.current;
-  const access = sel ? await revisionAccess(viewerId, sel.id) : null;
+  const seen = sel ? await revisionAccess(preview ? viewer!.id : viewerId, sel.id) : null;
+  // 미리보기에서는 파일은 주인 권한으로 읽되, 보이는 것은 방문자 권한대로
+  const access = preview && seen ? { ...seen, canView: p.permissions.viewModel === 'everyone', canParts: p.permissions.viewParts === 'everyone', canComment3d: false } : seen;
   if (live && sel && sp.tab === 'parts') runInBackground(recordPageView('parts_viewed', { kind: 'project', id: p.id }, p.owner.id, viewerId, sp)); // 부품 목록을 연 방문자 (하루 한 번) — Parts 탭은 볼 버전이 있으면 있다
   const has3d = !!(sel && sel.status === 'ready' && sel.capabilities?.view3d && access?.canView);
   const [parts, posts, guide, pinCount, size, sources] = await Promise.all([
     sel && access?.canParts ? bom(sel.id) : null,
     postsForProject(viewerId, p.id),
-    guideBase(viewerId, p, sel), // 설명서 버전 · 신고 · 완성 기록 (10-06~08)
+    guideBase(preview ? viewer!.id : viewerId, preview ? { ...p, isOwner: true } : p, sel), // 설명서 버전 · 신고 · 완성 기록 (10-06~08). 미리보기는 게시하면 나갈 PDF
     has3d ? projectPinCount(p.id) : 0,
     has3d && access?.packageKey ? modelSize(access.packageKey) : null,
     sourcesFor(p.id),
   ]);
+  if (preview) guide.pdf.canDownload = p.permissions.allowDownloads;
   const instructions = guide.pdf.match && { ...guide.pdf.match, canDownload: guide.pdf.canDownload }; // 보고 있는 버전의 PDF만 (다른 버전의 PDF는 guide.pdf.pdfs에서 눌러서)
   // 있는 것만 탭으로 (사진만 있는 프로젝트도 그대로 — 3D · 부품 · 설명서를 요구하지 않는다)
   const tabs = TABS.filter(([t]) => (t === '3d' ? has3d : t === 'instructions' ? ((parts?.steps.length ?? 0) >= MIN_STEPS && p.kind === 'buildable') || guide.pdf.pdfs.length > 0 : t === 'builds' ? guide.showBuilds : t === 'parts' ? !!sel
@@ -78,7 +89,7 @@ export async function load({ params, sp }: LoadArgs) {
   const progressVideo = tab === 'log' && p.isOwner && !!viewerId && mediaV2On() ? (await buildLogPhotoCount(viewerId, p.id)) > 0 : false;
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
   // 게시한 스토리 (W01 · W02) — 있을 때만 키가 생긴다. 장면 주소(?scene=&point=)의 장면이 지워졌으면 전체 보기
-  const published = tab === 'overview' && creatorSpaceOn() ? await publicStory(p.id) : null;
+  const published = tab !== 'overview' || !creatorSpaceOn() ? null : preview ? preview.story : await publicStory(p.id);
   const at = published ? findScene(published.blocks, sp.scene, sp.point) : null;
   const story = published ? {
     ...published,
@@ -117,6 +128,8 @@ export async function load({ params, sp }: LoadArgs) {
   const tour = tab === 'overview' ? await publicTour(p.id) : null;
   // Overview 오른쪽 Parts 카드: 많이 쓰인 부품 3개
   const topParts = parts ? parts.lines.slice(0, 3).map((l) => ({ name: l.name, color: l.color.name, count: l.count })) : [];
+  // "설계 참고용" 배지 — 켜져 있고 표시한 작품에만 키가 생긴다
+  const designReference = preview ? preview.designReference : creatorSpaceOn() && !!(await db.select({ on: projects.designReference }).from(projects).where(eq(projects.id, p.id)))[0]?.on;
   return {
     p, sel, access, has3d, parts: tab === 'parts' || tab === 'instructions' ? parts : null, tabs, tab, viewerId, counts, specs, instructions, guide: { ...guide, ...(await guideTab(viewerId, p, tab)) }, pinCount, topParts, sources,
     build, log, progressVideo, discussion, comments, partsTab, colour, checks, partImages, partImageCredit, threeD, step: Number(sp.step) || 1, stepParam: sp.step ?? null, pin: sp.pin, pose: sp.pose, shot: sp.shot,
@@ -124,6 +137,8 @@ export async function load({ params, sp }: LoadArgs) {
     externalLinks: await publicLinks(p.id), // 판매 · 받기 링크 (S1) — 누르면 /out/:id
     ...(tour ? { tour, tourPoint: sp.point && !sp.scene ? sp.point : undefined } : {}),
     ...(story ? { story } : {}),
+    ...(preview ? { preview: true } : {}),
+    ...(designReference ? { designReference: true } : {}),
     ...(nav ? { seriesNav: nav } : {}),
   };
 }
