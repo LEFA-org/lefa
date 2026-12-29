@@ -264,7 +264,12 @@ import { creatorSeries } from './ja/creator-series';
 Object.assign(ja, creatorSeries);
 import { creatorStory } from './ja/creator-story'; Object.assign(ja, creatorStory); // 스토리 쇼케이스
 import { creatorPortfolio } from './ja/creator-portfolio'; Object.assign(ja, creatorPortfolio); // 작가 전시관
+import { creatorWork } from './ja/creator-work'; Object.assign(ja, creatorWork); // 작업실 · 작품 목록 · 자동 저장
+import { creatorWorkList } from './ja/creator-work-list'; Object.assign(ja, creatorWorkList); // 작업실 작품 목록 (S01)
+import { creatorJournal } from './ja/creator-journal'; Object.assign(ja, creatorJournal); // 제작 일지
+import { creatorPublish } from './ja/creator-publish'; Object.assign(ja, creatorPublish); // 게시 확인 · 게시 해제
 import { creatorExploreBase } from './ja/creator-explore-base'; Object.assign(ja, creatorExploreBase); // 탐색 · 검색 데이터 (제작 방식 · 주제)
+import { creatorSedit } from './ja/creator-sedit'; Object.assign(ja, creatorSedit); // 작업실 · 작품 편집
 import { creatorPurchase } from './ja/creator-c01'; Object.assign(ja, creatorPurchase); // 구매 정보
 import { creatorExplore } from './ja/creator-explore'; Object.assign(ja, creatorExplore); // 탐색 첫 화면 · 만들기
 import { creatorSearch } from './ja/creator-search'; Object.assign(ja, creatorSearch); // 검색 (E02)

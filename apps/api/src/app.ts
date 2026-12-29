@@ -62,6 +62,8 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-model-versions': () => (mediaV2On() ? import('./actions/media-model-versions') : Promise.resolve({})), // Media Lab v2 모델 버전 바꾸기 (꺼져 있으면 없다)
   'media-viewpoints': () => (mediaV2On() ? import('./actions/media-viewpoints') : Promise.resolve({})), // Media Lab v3.1 관람 포인트 (꺼져 있으면 없다)
   stories: () => (creatorSpaceOn() ? import('./actions/stories') : Promise.resolve({})), // 스토리 쇼케이스 (CREATOR_SPACE_ENABLED, 꺼져 있으면 없다)
+  'work-draft': () => (creatorSpaceOn() ? import('./actions/work-draft') : Promise.resolve({})), // 작업실 자동 저장 · 게시 (CREATOR_SPACE_ENABLED)
+  journal: () => (creatorSpaceOn() ? import('./actions/journal') : Promise.resolve({})), // 제작 일지 (CREATOR_SPACE_ENABLED)
   moderation: () => import('./actions/moderation'),
   portfolio: () => (creatorSpaceOn() ? import('./actions/portfolio') : Promise.resolve({})), // 전시관 (CREATOR_SPACE_ENABLED가 꺼져 있으면 액션도 없다)
   auth: () => import('./actions/auth'),

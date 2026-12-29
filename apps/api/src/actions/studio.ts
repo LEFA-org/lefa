@@ -27,7 +27,10 @@ import { SAMPLE_TAG } from '@api/lib/getting-started';
 import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
 import { dropWorkTour } from '@api/lib/web-tours';
-import { dropWorkStory } from '@api/lib/story';
+import { dropWorkStory, withdrawStory } from '@api/lib/story';
+import { dropWorkJournal } from '@api/lib/journal';
+import { applyDraft, clearDraft, dropDraftRevision, effectiveRow, saveWork, stageRevision, switchRevision, tagsOf, workDraft } from '@api/lib/work-draft';
+import { DRAFT_KEYS, flatten, same } from '@api/lib/work-draft-rules';
 import { contentError } from '@api/lib/content-filter';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { CREATOR_SPACE_LIMITS, PRODUCTION_METHODS, WORK_TOPICS, type ProductionMethod } from '@api/lib/creator-space-config';
@@ -53,7 +56,6 @@ async function ownProject(v: Viewer, id: string) {
   const [p] = await db.select().from(projects).where(and(eq(projects.id, id), eq(projects.ownerId, v.id)));
   return p ?? null;
 }
-const tagsOf = (t: string) => [...new Set(t.split(/[,\s#]+/).map((x) => x.toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 12);
 
 // ── 프로젝트
 export async function createProject(_: ActionState, form: FormData): Promise<ActionState> {
@@ -85,8 +87,11 @@ export async function createSampleProject(): Promise<ActionState> {
 }
 
 export async function updateProject(id: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const v = await me(); const p = await ownProject(v, id);
-  if (!p) return { error: 'Project not found.' };
+  const v = await me(); const own = await ownProject(v, id);
+  if (!own) return { error: 'Project not found.' };
+  // 작업실 (CREATOR_SPACE_ENABLED): 초안을 덧씌운 값 위에서 검증하고, 글 · 설정은 saveWork가 쓴다 (게시 중이면 초안으로)
+  const draft = creatorSpaceOn() ? await workDraft(own) : null;
+  const p = draft ? effectiveRow(own, draft.values, draft.changed) : own;
   const title = str(form, 'title', 120);
   if (!title) return { error: 'Give your project a title.' };
   // 부적절한 말: 고친 칸만 본다 (예전 글을 그대로 두고 다른 것을 저장하는 것은 막지 않는다)
@@ -127,8 +132,13 @@ export async function updateProject(id: string, _: ActionState, form: FormData):
   if (speed === 'slow' || speed === 'medium' || speed === 'fast') showcase.speed = speed;
   if (bg === 'studio_light' || bg === 'studio_dark' || bg === 'transparent') showcase.background = bg;
   if (edges !== null) showcase.edges = edges;
-  await db.update(projects).set({ title, description, category, tags, ...meta,
-    kind: form.get('kind') === 'buildable' ? 'buildable' : 'showcase', permissions, rights, showcase, updatedAt: new Date() }).where(eq(projects.id, id));
+  const next = { title, description, category, tags, ...meta, kind: form.get('kind') === 'buildable' ? 'buildable' as const : 'showcase' as const, permissions, showcase };
+  if (draft) {
+    const values = flatten({ ...p, ...next });
+    const r = await saveWork(v.id, id, Object.fromEntries(DRAFT_KEYS.filter((k) => !same(values[k], draft.values[k])).map((k) => [k, { from: draft.values[k], to: values[k] }])), 'form');
+    if (!('ok' in r)) return { error: r.error };
+    if (!same(rights, own.rights)) await db.update(projects).set({ rights }).where(eq(projects.id, id));
+  } else await db.update(projects).set({ ...next, rights, updatedAt: new Date() }).where(eq(projects.id, id));
   if (rights && !p.rights) await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   revalidatePath(`/projects/${id}`); revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Saved' };
@@ -145,8 +155,11 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
   // Media Lab에 올린 모델 파일을 담는 숨은 작품은 공개할 수 없다 (DB CHECK projects_media_lab_unpublished도 막는다)
   if (status === 'published' && p.origin === MEDIA_LAB_ORIGIN) return { error: 'This model was uploaded for a Media Lab video and can’t be published. To share it, add it to a new work in Studio.' };
   if (status === 'published' && !p.coverMediaId && !p.currentRevisionId) return { error: 'Add a photo or a 3D model before publishing.' };
+  // 작업실: 게시 · 게시 해제 때 초안의 글 · 설정을 작품에 접는다
+  const draft = creatorSpaceOn() && (status === 'published' || p.status === 'published') ? await workDraft(p) : null;
+  const eff = draft ? effectiveRow(p, draft.values, draft.changed) : p;
   // 가져오기 · Litor로 만든 초안은 글을 고치지 않고도 공개할 수 있으니, 공개하는 순간에 한 번 더 본다
-  const rudePublic = status === 'published' && p.status !== 'published' ? contentError(p.title, p.description, p.category, p.tags.join(' '), p.designDiffNote) : null;
+  const rudePublic = status === 'published' && (p.status !== 'published' || draft?.changed.length) ? contentError(eff.title, eff.description, eff.category, eff.tags.join(' '), eff.designDiffNote) : null;
   if (rudePublic) return { error: rudePublic };
   // 처음 공개할 때는 만든 사람이 권리를 확인해야 한다 (13-06). 예전에 공개한 프로젝트는 그대로
   if (status === 'published' && !p.rights && !p.publishedAt) {
@@ -154,11 +167,16 @@ export async function setProjectStatus(id: string, status: 'draft' | 'published'
     await db.update(projects).set({ rights: { by: v.id, at: new Date().toISOString(), via: 'studio' } }).where(eq(projects.id, id));
     await audit(v.id, 'project.rights', 'project', id, { via: 'studio' });
   }
-  await db.transaction(async (tx) => {
-    await tx.update(projects).set({ ...statusChange(p, status), ...(status === 'published' && visibility ? { visibility } : {}) }).where(eq(projects.id, id));
+  const gone = await db.transaction(async (tx) => {
+    if (draft) await applyDraft(tx, v.id, id);
+    await tx.update(projects).set({ ...statusChange(p, status), ...(status === 'published' && visibility ? { visibility } : {}), ...(draft && status === 'published' ? { contentPublishedAt: new Date() } : {}) }).where(eq(projects.id, id));
     if (status === 'published') await publishMedia(id, tx); // 다시 공개할 때도 지금 사진 · 표지 · 설명서로
     await audit(v.id, 'project.status', 'project', id, { from: p.status, to: status, ...(status === 'published' ? { visibility: visibility ?? p.visibility } : {}) }, tx);
+    // 게시 해제: 게시한 전시 구성도 내린다 (다시 게시할 때 옛 것이 살아나지 않게)
+    return p.status === 'published' && status !== 'published' ? withdrawStory(tx, v.id, id) : null;
   });
+  await gone?.drop();
+  if (draft) await switchRevision(v.id, id);
   // 분석 (S0 이벤트): 공개로 바뀐 순간만 — 공개 범위는 detail에
   if (status === 'published' && p.status !== 'published') await recordEvent({ kind: 'work_published', target: { kind: 'project', id }, ownerId: v.id, viewerId: v.id, detail: visibility ?? p.visibility });
   revalidatePath(`/studio/projects/${id}`); revalidatePath('/explore');
@@ -185,7 +203,18 @@ export async function publishProjectChanges(id: string): Promise<ActionState> {
   const v = await me(); const p = await ownProject(v, id);
   if (!p) return { error: 'Project not found.' };
   if (p.status !== 'published') return { error: 'Publish the project first.' };
-  await publishMedia(id);
+  if (creatorSpaceOn()) {
+    const d = await workDraft(p); const eff = effectiveRow(p, d.values, d.changed);
+    const rude = d.changed.length ? contentError(eff.title, eff.description, eff.category, eff.tags.join(' '), eff.designDiffNote) : null;
+    if (rude) return { error: rude };
+    await db.transaction(async (tx) => {
+      const { before } = await applyDraft(tx, v.id, id);
+      await publishMedia(id, tx);
+      await tx.update(projects).set({ contentPublishedAt: new Date() }).where(eq(projects.id, id));
+      await audit(v.id, 'project.changes', 'project', id, { before: JSON.stringify(before) }, tx);
+    });
+    await switchRevision(v.id, id);
+  } else await publishMedia(id);
   revalidatePath(`/studio/projects/${id}`); revalidatePath(`/projects/${id}`);
   return { ok: true, message: 'Changes published' };
 }
@@ -196,6 +225,7 @@ export async function discardProjectChanges(id: string): Promise<ActionState> {
   if (!p) return { error: 'Project not found.' };
   if (p.status !== 'published') return { error: 'Only a published project has changes to discard.' };
   await discardMediaChanges(id);
+  if (creatorSpaceOn()) await clearDraft(id);
   revalidatePath(`/studio/projects/${id}`);
   return { ok: true, message: 'Changes discarded' };
 }
@@ -212,7 +242,9 @@ export async function deleteProject(id: string): Promise<void> {
     await db.delete(comments).where(and(eq(comments.targetKind, 'project'), eq(comments.targetId, id)));
     await dropWorkTour(v.id, id); // 웹 투어의 공개용 사본
     await dropWorkStory(v.id, id); // 스토리 게시용 사본
+    const dropJournal = await dropWorkJournal(v.id, id); // 제작 일지의 사진 · 영상 (작품을 지운 뒤 아무 데서도 안 쓰면)
     await db.delete(projects).where(eq(projects.id, id));
+    await dropJournal();
   }
   redirect('/studio/projects?deleted=1');
 }
@@ -464,8 +496,12 @@ export async function uploadModel(id: string, _: ActionState, form: FormData): P
   if (rude) return { error: rude };
   const blocked = await uploadBlocked(v.id);
   if (blocked) return { error: blocked };
-  const rv = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: str(form, 'label', 120), source: 'web_upload', progress: { stage: 'parse', pct: 0, at: new Date().toISOString() }, job: { makeCurrent: form.get('makeCurrent') === 'on' } });
+  // 작업실: 게시 중 작품에는 변환이 끝나도 바로 공개하지 않는다 (sync 없이는 첫 모델이 바로 현재 버전이 된다). "현재 버전으로"는 초안에
+  const staged = creatorSpaceOn() && p.status === 'published';
+  const wanted = form.get('makeCurrent') === 'on';
+  const rv = await createRevision(id, { bytes: Buffer.from(await file.arrayBuffer()), fileName: file.name, label: str(form, 'label', 120), source: 'web_upload', progress: { stage: 'parse', pct: 0, at: new Date().toISOString() }, job: staged ? { makeCurrent: false, sync: true } : { makeCurrent: wanted } });
   if (rv.kind !== 'created') return { error: 'Could not add the version.' };
+  if (staged && wanted) await stageRevision(v.id, id, rv.id);
   const number = rv.number;
   await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, id));
   revalidatePath(`/studio/projects/${id}`);
@@ -484,6 +520,7 @@ export async function cancelUpload(revisionId: string): Promise<ActionState> {
   if (!gone) return done;
   await db.delete(jobs).where(and(eq(jobs.kind, 'convert_revision'), sql`${jobs.payload}->>'revisionId' = ${revisionId}`, inArray(jobs.status, ['queued', 'failed'])));
   await removeOwnSource(rv.r.projectId, rv.r.sourceFileKey);
+  if (creatorSpaceOn()) await dropDraftRevision(rv.r.projectId, revisionId);
   revalidatePath(`/studio/projects/${rv.r.projectId}`);
   return { ok: true, message: `Cancelled v${rv.r.number}` };
 }
@@ -501,21 +538,28 @@ export async function retryRevision(revisionId: string): Promise<ActionState> {
   // 처음 올릴 때 정한 것(현재 버전으로 · Sync)을 그대로 쓴다. 그 작업이 없으면 게시 중 작품은 바꾸지 않는다
   const [last] = await db.select({ payload: jobs.payload }).from(jobs).where(and(eq(jobs.kind, 'convert_revision'), sql`${jobs.payload}->>'revisionId' = ${revisionId}`)).orderBy(desc(jobs.createdAt)).limit(1);
   const first = last?.payload as { makeCurrent?: boolean; sync?: boolean } | undefined;
-  const makeCurrent = first ? first.makeCurrent === true : rv.status !== 'published';
+  const staged = creatorSpaceOn() && rv.status === 'published';
+  const makeCurrent = !staged && (first ? first.makeCurrent === true : rv.status !== 'published');
   await db.transaction(async (tx) => {
     const [again] = await tx.update(revisions).set({ status: 'uploaded', failure: null, progress: { stage: 'parse', pct: 0, at: new Date().toISOString() } })
       .where(and(eq(revisions.id, revisionId), eq(revisions.status, 'failed'))).returning({ id: revisions.id });
-    if (again) await enqueue(tx, 'convert_revision', { revisionId, makeCurrent, sync: first?.sync });
+    if (again) await enqueue(tx, 'convert_revision', { revisionId, makeCurrent, sync: staged || first?.sync });
   });
+  if (staged && first?.makeCurrent) await stageRevision(v.id, rv.r.projectId, revisionId);
   revalidatePath(`/studio/projects/${rv.r.projectId}`);
   return going;
 }
 
 export async function makeCurrent(revisionId: string): Promise<ActionState> {
   const v = await me();
-  const [rv] = await db.select({ r: revisions, owner: projects.ownerId }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
+  const [rv] = await db.select({ r: revisions, owner: projects.ownerId, status: projects.status }).from(revisions).innerJoin(projects, eq(projects.id, revisions.projectId)).where(eq(revisions.id, revisionId));
   if (!rv || rv.owner !== v.id) return { error: 'Version not found.' };
   if (rv.r.status !== 'ready') return { error: 'Only converted versions can be made current.' };
+  if (creatorSpaceOn() && rv.status === 'published') {
+    await stageRevision(v.id, rv.r.projectId, revisionId);
+    revalidatePath(`/studio/projects/${rv.r.projectId}`);
+    return { ok: true, message: 'Saved. The 3D model changes when you publish your changes.' };
+  }
   const r = await setCurrentRevision(db, rv.r.projectId, revisionId);
   await audit(v.id, 'revision.publish', 'project', rv.r.projectId, { version: rv.r.number, via: 'studio' });
   revalidatePath(`/studio/projects/${rv.r.projectId}`); revalidatePath(`/projects/${rv.r.projectId}`);

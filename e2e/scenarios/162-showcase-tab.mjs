@@ -86,9 +86,14 @@ export default {
     await p.getByText('Cover updated').first().waitFor({ timeout: 8000 });
     await p.waitForFunction(() => document.querySelectorAll('#se-panel-showcase .lf-sc__row')[1]?.hasAttribute('data-cover'), null, { timeout: 8000 });
     await editorTab(p, 'Overview');
-    expect(await p.locator('#se-panel-overview .lf-se__coverthumb img').getAttribute('src') === target, 'Overview does not show the new cover');
+    // 작업실: Overview의 "Photos · 3D" 카드가 표지를 맨 앞에 보여 준다
+    const work = process.env.E2E_CREATOR_SPACE !== '0';
+    const overview = p.locator('#se-panel-overview');
+    const shown = overview.locator(work ? '.lf-wk__thumbs li:first-child' : '.lf-se__coverthumb');
+    expect(await shown.locator('img').getAttribute('src') === target, 'Overview does not show the new cover');
+    if (work) expect((await shown.innerText()).includes('Cover'), 'the first picture on Overview is not marked as the cover');
     expect(!(await p.locator('#se-panel-overview .lf-sc__row, #se-panel-overview input[type=file][accept^="image/jpeg"]').count()), 'Overview still has the gallery');
-    await p.locator('#se-panel-overview').getByRole('button', { name: 'Change in Showcase' }).click();
+    await overview.getByRole('button', { name: work ? 'Add photos or video' : 'Change in Showcase' }).click();
     await p.waitForURL((u) => u.searchParams.get('tab') === 'showcase');
 
     // 다른 탭이 먼저 표지를 바꿨다 → 이 탭의 Set as cover는 쓰지 않고 알린다 (COVER_CHANGED)

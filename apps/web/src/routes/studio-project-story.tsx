@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Columns2,
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Dialog, DropdownMenu, IconButton, Input, MenuItem, NativeSelect, SegmentedControl, Switch, Tag, Textarea, useToast } from 'ultima-ds';
-import { publishStory, saveStory, unpublishStory, uploadStoryPhoto } from '@/actions/stories';
+import { saveStory, unpublishStory, uploadStoryPhoto } from '@/actions/stories';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -28,7 +28,6 @@ export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Story');
 
 const ICON: Record<StoryType, typeof Quote> = { statement: Quote, scene: MapIcon, detail: ZoomIn, technique: Layers, journal: FileText, compare: Columns2, video: Play, related: Link2 };
-const AUDIENCE = { public: 'Public', unlisted: 'Link-only', private: 'Only me' } as const;
 const uid = () => crypto.randomUUID();
 const move = <X,>(list: X[], from: number, to: number) => { const next = [...list]; const [x] = next.splice(from, 1); next.splice(to, 0, x!); return next; };
 const newPoint = (p: Partial<StoryPoint> = {}): StoryPoint => ({ id: uid(), title: '', description: '', alt: '', mediaId: null, focus: null, ...p });
@@ -70,9 +69,8 @@ function Editor() {
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(d.draft.blocks[0]?.id ?? null);
-  const [view, setView] = useState<'edit' | 'preview' | 'check'>('edit');
+  const [view, setView] = useState<'edit' | 'preview'>('edit');
   const [editing, setEditing] = useState(false); // 휴대폰: 블록 편집 칸을 펼쳤는지
-  const [busy, setBusy] = useState(false);
   const json = JSON.stringify(doc);
   const dirty = json !== savedJson;
   const guard = useUnsavedGuard(dirty);
@@ -128,17 +126,8 @@ function Editor() {
 
   const published = !!d.publishedAt;
   const differs = published && (d.differs || dirty);
-  const openCheck = async () => { if (await save()) { setView('check'); router.refresh(); window.scrollTo(0, 0); } };
-  const publish = async () => {
-    setBusy(true);
-    try {
-      if (!(await save())) return;
-      const r = await publishStory(d.work.id, version.current);
-      if (!('ok' in r)) { toast({ title: t(r.error), tone: 'danger' }); return; }
-      toast({ title: t(published ? 'Published version replaced' : 'Story published'), tone: 'success' });
-      setView('edit'); router.refresh();
-    } finally { setBusy(false); }
-  };
+  // 게시 확인 · 게시는 S04 화면에서 (작품의 글 · 사진과 함께 한 번에)
+  const openCheck = async () => { if (!(await save())) return; guard.markSaving(); router.push(`/studio/projects/${d.work.id}/publish`); };
   const unpublish = async () => {
     if (!(await confirm({ title: t('Unpublish this story?'), description: t('The work page goes back to how it looked before. Your draft stays here.'), confirmLabel: t('Unpublish story') }))) return;
     const r = await unpublishStory(d.work.id);
@@ -174,54 +163,7 @@ function Editor() {
       <span aria-current="page">{t('Story')}</span>
     </nav>
   );
-  const checkButton = <Button variant="primary" style={narrow ? { width: '100%' } : undefined} leadingIcon={<Globe size={16} />} disabled={status === 'conflict' || !shown.blocks.length} onClick={() => void openCheck()}>{t('Check before publishing')}</Button>;
-
-  if (view === 'check') {
-    const images = new Set(shown.blocks.flatMap((b) => [...(b.data.points ?? []).map((p) => p.mediaId), ...(b.data.entries ?? []).map((e) => e.mediaId), b.data.beforeMediaId, b.data.afterMediaId].filter(Boolean))).size;
-    const hidden = blocks.filter((b) => b.hidden).length;
-    return (
-      <div className="lf-se-story">
-        {guard.dialog}
-        {crumbs}
-        <div>
-          <h1 className="lf-title">{t('Check before you publish')}</h1>
-          <p className="lf-muted">{t(published ? 'Visitors still see the published version until you replace it.' : 'Not public yet. Visitors see it only after you press Publish below.')}</p>
-        </div>
-        {problem}
-        <div className="lf-wtpub__cols">
-          <div className="lf-wtpub__col">
-            <h2 className="lf-h2">{t('How visitors see it')}</h2>
-            <div className="lf-se-story__frame">{preview}</div>
-          </div>
-          <div className="lf-wtpub__col">
-            <section className="lf-panel lf-stack" aria-labelledby="story-visible">
-              <b id="story-visible">{t('Visible to others')}</b>
-              <ul className="lf-wtpub__rows">
-                <li><Eye size={16} aria-hidden />{t('Story blocks: {n}', { n: shown.blocks.length })}</li>
-                <li><Eye size={16} aria-hidden />{t('Photos: {n} (location data removed)', { n: images })}</li>
-                <li><Eye size={16} aria-hidden />{t('The work’s name and your creator name')}</li>
-              </ul>
-              <b>{t('What stays private')}</b>
-              <ul className="lf-wtpub__rows">
-                <li><Lock size={16} aria-hidden />{t('Hidden blocks: {n}', { n: hidden })}</li>
-                <li><Lock size={16} aria-hidden />{t('Original photo files and download addresses')}</li>
-                <li><Lock size={16} aria-hidden />{t('Private notes and other drafts')}</li>
-              </ul>
-            </section>
-            <section className="lf-panel lf-stack" style={{ gap: 4 }}>
-              <b data-testid="story-audience">{t('Who can see it: {audience}', { audience: t(AUDIENCE[d.work.audience]) })}</b>
-              <span className="lf-caption">{t(d.work.audience === 'private' ? 'It follows the work’s visibility. Until the work is public, only you can see the story.' : 'It follows the work’s visibility.')}</span>
-            </section>
-            <div className="lf-se-story__actions">
-              <Button variant="secondary" onClick={() => setView('edit')}>{t('Keep editing')}</Button>
-              <Button variant="primary" loading={busy} disabled={!shown.blocks.length || status === 'conflict'} leadingIcon={<Globe size={16} />} onClick={() => void publish()}>{t(published ? 'Replace published version' : 'Publish story')}</Button>
-              {published && <Button variant="danger" onClick={() => void unpublish()}>{t('Unpublish story')}</Button>}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const checkButton = <Button variant="primary" style={narrow ? { width: '100%' } : undefined} leadingIcon={<Globe size={16} />} disabled={status === 'conflict'} onClick={() => void openCheck()}>{t('Check before publishing')}</Button>;
 
   const list = (
     <section className="lf-se-story__list" aria-label={t('Blocks')}>
@@ -277,6 +219,7 @@ function Editor() {
         <span className="lf-grow" />
         {published && <LinkButton href={`/projects/${d.work.id}`} variant="ghost">{t('View the work page')}</LinkButton>}
         {published && <LinkButton href={`/studio/portfolio/labels?kind=project&id=${d.work.id}`} variant="ghost" icon={<QrCode size={16} />}>{t('QR label')}</LinkButton>}
+        {published && <Button variant="ghost" onClick={() => void unpublish()}>{t('Unpublish story')}</Button>}
         {!narrow && <>
           <Button variant="secondary" leadingIcon={<Eye size={16} />} onClick={() => setView(view === 'preview' ? 'edit' : 'preview')}>{t(view === 'preview' ? 'Keep editing' : 'View as a visitor')}</Button>
           {checkButton}

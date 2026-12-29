@@ -3,7 +3,7 @@
 // 미리보기(Publish 탭의 Preview) → 공개. 순서는 미리보기 → 목록 → 고른 자료의 동작, 가로 넘침 없음, 누르는 칸 44px, axe 라이트 · 다크(애니메이션이 끝난 뒤)
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { createWork, editorTab, publishProject, ready } from '../lib.mjs';
+import { backToEditor, createWork, editorTab, openPublishCheck, publishProject, ready } from '../lib.mjs';
 const photo = (n) => fileURLToPath(new URL(`../../apps/worker/seed/photos/0${n}.jpg`, import.meta.url));
 
 export default {
@@ -84,13 +84,17 @@ export default {
       await c.close();
     }
 
-    // 미리보기 → 공개 (Publish 탭)
+    // 미리보기 → 공개 (Publish 탭). 작업실의 미리보기는 게시 확인 화면의 "방문자로 미리보기"
     await editorTab(m, 'Publish');
-    const preview = m.locator('#se-panel-publish').getByRole('link', { name: 'Preview' });
-    expect(await preview.getAttribute('href') === `/projects/${id}`, 'Publish has no preview of the work');
-    await preview.tap(); await m.waitForURL(new RegExp(`/projects/${id}$`));
+    const work = process.env.E2E_CREATOR_SPACE !== '0';
+    if (work) await openPublishCheck(m);
+    const preview = work ? m.getByRole('link', { name: 'Preview as a visitor' }) : m.locator('#se-panel-publish').getByRole('link', { name: 'Preview' });
+    const href = `/projects/${id}${work ? '?preview=1' : ''}`;
+    expect(await preview.getAttribute('href') === href, 'Publish has no preview of the work');
+    await preview.tap(); await m.waitForURL((u) => u.pathname + u.search === href);
     await m.locator('img').first().waitFor({ timeout: 8000 });
-    await m.goBack(); await m.waitForURL(/tab=publish/);
+    await m.goBack();
+    if (work) { await m.waitForURL(new RegExp(`/projects/${id}/publish`)); await noSideways(m, 'publish check'); await backToEditor(m, id); } else await m.waitForURL(/tab=publish/);
     await publishProject(m);
     expect((await fetch(new URL(`/projects/${id}`, base))).status === 200, 'a visitor cannot open the published work');
     expect(!visited.some((x) => x.startsWith('/studio/media')), `Media Lab opened on the way: ${visited.filter((x) => x.startsWith('/studio/media')).join(', ')}`);

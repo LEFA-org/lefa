@@ -69,6 +69,7 @@
   .lf-ex-worlds { grid-template-columns: minmax(0, 1fr); }
   .lf-feed-col .lf-ex-block, .lf-feed-col .lf-ex-next { margin-inline: 16px; }
   .lf-ex-title { padding: 0 16px; }
+  .lf-ex-title, .lf-ex-meta > a { display: flex; align-items: center; min-height: 44px; }
   .lf-tabbar.lf-tabbar--create { grid-template-columns: repeat(5, 1fr); }
   .lf-tabbar--create button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; min-height: 48px; font: inherit; font-size: 12px; color: var(--color-text-secondary); background: none; border: 0; cursor: pointer; }
 }

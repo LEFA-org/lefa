@@ -5,7 +5,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { editorTab, findSmallTargets, publishProject } from '../lib.mjs';
+import { editorTab, findSmallTargets, publishDraft, publishProject } from '../lib.mjs';
 
 const MODEL = fileURLToPath(new URL('../../apps/worker/seed/samples/gingerbread-house-10267.mpd', import.meta.url));
 const ON = process.env.E2E_PHOTO_MODE !== '0';
@@ -278,6 +278,7 @@ export default {
     const v2 = p.locator('tr', { has: p.getByText('v2', { exact: true }) });
     await v2.getByText(/^(Current|Not current)$/).waitFor({ timeout: 90000 }); // 변환이 끝난 뒤
     if (await v2.getByRole('button', { name: 'Set as current' }).count()) await v2.getByRole('button', { name: 'Set as current' }).click();
+    if (process.env.E2E_CREATOR_SPACE !== '0') { await publishDraft(p, id); await p.reload({ waitUntil: 'networkidle' }); } // 게시 중 작품은 게시해야 바뀐다
     await p.locator('tr[data-current]').getByText('v2', { exact: true }).waitFor({ timeout: 15000 });
     await toShots(p);
     const old = await p.locator('[data-testid=photo-shot][data-old]').count();

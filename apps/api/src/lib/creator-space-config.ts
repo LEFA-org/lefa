@@ -5,6 +5,7 @@ export const CREATOR_SPACE_LIMITS = {
   series: { perOwner: 30, title: 80, intro: 2000, world: 4000, works: 50, workNote: 500, characters: 20, characterName: 60, characterDescription: 500, events: 40, eventWhen: 40, eventTitle: 80, eventDescription: 500 }, // TBD
   exhibition: { perOwner: 50, title: 80, venue: 120, role: 60, intro: 2000, links: 5, linkLabel: 40, linkUrl: 500, photos: 12, exhibits: 50, labelText: 500 }, // TBD
   work: { designDiffNote: 500 }, // TBD
+  journal: { entries: 200, title: 80, body: 4000, memo: 2000, excerpt: 500, media: 8, upload: 60, uploadWindowMs: 3_600_000 }, // TBD (title · excerpt는 스토리 일지 블록 한도 이하여야 한다)
 } as const;
 
 // 작품의 제작 방식 · 주제 (탐색 · 검색 E01 · E02). [DB에 남는 값, 영어 문구(번역 키)]. 목록은 임시(TBD — 주인이 정한다)

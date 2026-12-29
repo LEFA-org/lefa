@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { confirmDialog, editorTab, publishProject } from '../lib.mjs';
+import { confirmDialog, editorTab, publishDraft, publishProject, saveWork, replacePublished } from '../lib.mjs';
 
 // 시드 사진 (JPEG)
 const PHOTO = fileURLToPath(new URL('../../apps/worker/seed/photos/03.jpg', import.meta.url));
@@ -43,16 +43,14 @@ export default {
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });
     await editorTab(p, 'Overview'); // 작품 종류(Buildable)는 개요 탭의 기본 정보에 있다
     await p.getByRole('radio', { name: 'Buildable' }).or(p.getByRole('tab', { name: 'Buildable' })).or(p.getByRole('button', { name: 'Buildable' })).first().click();
-    await p.getByRole('button', { name: 'Save changes' }).click();
-    await p.getByText('Changes saved').waitFor({ timeout: 5000 });
+    await saveWork(p);
     await editorTab(p, 'Overview');
     const rows = p.locator('.lf-guide-studio .lf-se__pdf');
     await rows.first().waitFor({ timeout: 5000 });
     expect(await rows.count() === 1, 'one model version → one PDF row');
     await rows.first().locator('input[type=file]').setInputFiles(pdfFile('v1.pdf', 'FIRST MODEL'));
     await p.getByText('Instructions PDF added').waitFor({ timeout: 8000 });
-    await p.getByRole('region', { name: 'Unpublished changes' }).getByRole('button', { name: 'Publish changes' }).click();
-    await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ state: 'detached', timeout: 10000 });
+    await replacePublished(p);
     // 두 번째 버전
     await editorTab(p, 'Showcase');
     await p.setInputFiles('input[name=model]', model);
@@ -63,7 +61,8 @@ export default {
       await p.goto(`${base}/studio/projects/${projectId}/versions`, { waitUntil: 'networkidle' });
       if (await p.getByText('v2 is shown on the work page').count()) break;
       const setCurrent = p.getByRole('button', { name: 'Set as current' });
-      if (await setCurrent.count()) { await setCurrent.first().click(); await p.getByText('v2 is shown on the work page').waitFor({ timeout: 10000 }); break; }
+      // 작업실: 게시 중 작품은 "Set as current" 뒤에 게시해야 현재 버전이 바뀐다
+      if (await setCurrent.count()) { await setCurrent.first().click(); await publishDraft(p, projectId); await p.reload({ waitUntil: 'networkidle' }); await p.getByText('v2 is shown on the work page').waitFor({ timeout: 10000 }); break; }
       await p.waitForTimeout(1500);
     }
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });
@@ -157,8 +156,7 @@ export default {
     await p.goto(`${base}/studio/projects/${projectId}`, { waitUntil: 'networkidle' });
     await p.locator('.lf-guide-studio .lf-se__pdf', { hasText: 'v2' }).locator('input[type=file]').setInputFiles(pdfFile('v2.pdf', 'SECOND MODEL'));
     await p.getByText('Instructions PDF added').waitFor({ timeout: 8000 });
-    await p.getByRole('region', { name: 'Unpublished changes' }).getByRole('button', { name: 'Publish changes' }).click();
-    await p.getByRole('region', { name: 'Unpublished changes' }).waitFor({ state: 'detached', timeout: 10000 });
+    await replacePublished(p);
     const cur = await v.request.get(`${base}/api/projects/${projectId}/instructions`);
     expect(cur.status() === 200 && (await cur.text()).includes('SECOND MODEL'), 'the current model’s PDF should be the default now');
     await v.goto(`${base}${project('instructions')}`, { waitUntil: 'networkidle' });

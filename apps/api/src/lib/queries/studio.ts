@@ -1,7 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { parsePackageFile, type PartsFile } from '@lefa/model-package';
 import { previewRebase } from '@lefa/pipeline/revisions';
-import type { MediaDerivation, RevisionUnmatched } from '@lefa/db';
+import { and, eq, inArray } from 'drizzle-orm';
+import { projectDrafts, projects, revisions, type MediaDerivation, type RevisionUnmatched } from '@lefa/db';
+import { storyChange, storyOriginals } from '../story';
+import { flatten, overlay, workChanges } from '../work-draft-rules';
 import type { SavedCamera } from '../camera';
 import type { CropRect, Rotation } from '../media-derive-config';
 import { isUuid } from '../analytics-events';
@@ -54,6 +57,81 @@ export async function studioProjects(ownerId: string): Promise<StudioProject[]> 
     updatedAt: iso(r.updated_at), current: r.current as number | null, versions: r.versions as number, converting: r.converting as number, failed: r.failed as number,
     open: r.open as number, review: r.review as number, saves: r.saves as number, links: r.links as number, latest: (r.latest as LatestRevision | null) ?? null, currentPartCount: r.current_parts as number | null, needsRights: r.needs_rights as boolean,
   }));
+}
+
+// ── 작품 목록 (S01, CREATOR_SPACE_ENABLED): 초안을 덧씌운 값 · "수정 중" · 방문자에게 보이는 것 · 마지막 작업. 작품 수와 상관없이 쿼리 수가 같다
+export type WorkArea = 'basic' | 'story' | 'journal' | 'photos' | 'model' | 'publish' | 'archive';
+export type WorkListItem = StudioProject & {
+  method: string | null;
+  /** 게시 중인 작품의 "바뀐 것 N개" (0이면 게시본 그대로) */
+  changes: number;
+  /** 방문자에게 보이는 것: 지금 화면 그대로 · 지난 게시본 · 링크로 보기 · 나만 */
+  visitor: 'same' | 'older' | 'link' | 'private';
+  linkOnly: boolean; publishedDate: string | null; last: { area: WorkArea; at: string }; photos: number; firstPhoto: string | null;
+};
+
+/** 탭 · 저장 구역 이름(project_drafts.edit_area) → 마지막 작업 */
+const areaOf = (a: string): WorkArea => (a === 'journal' || a === 'story' ? a : a === '3d' || a === 'model' ? 'model' : a === 'photos' || a === 'showcase' ? 'photos' : 'basic');
+/** 같은 저장에서 찍힌 시각의 차이 (앱 시계 · DB 시계) */
+const SAME_MOMENT = 10_000;
+
+export async function studioWorkList(ownerId: string): Promise<WorkListItem[]> {
+  const list = await studioProjects(ownerId);
+  if (!list.length) return [];
+  const extras = await db.execute(sql`select pr.id, (pr.hidden_at is not null) as hidden,
+      pr.cover_media_id is distinct from pr.published_cover_media_id as cover_changed,
+      coalesce((select array_agg(media_id order by position, media_id) from project_media where project_id = pr.id), '{}')
+        <> coalesce((select array_agg(media_id order by position, media_id) from project_media_published where project_id = pr.id), '{}') as photos_changed,
+      exists(select 1 from instruction_pdfs ip where ip.project_id = pr.id and ip.media_id is distinct from ip.published_media_id) as pdf_changed,
+      (select count(*)::int from project_media where project_id = pr.id) as photos,
+      (select m.storage_key from project_media pm join media m on m.id = pm.media_id where pm.project_id = pr.id order by pm.position limit 1) as first_photo,
+      (select max(m.created_at) from project_media pm join media m on m.id = pm.media_id where pm.project_id = pr.id) as photo_at,
+      (select max(created_at) from revisions where project_id = pr.id) as model_at,
+      (select max(updated_at) from journal_entries where project_id = pr.id) as journal_at
+    from projects pr where pr.owner_id = ${ownerId} and ${studioWork()}`) as unknown as Row[];
+  const rows = await db.select({ p: projects, d: projectDrafts }).from(projects).leftJoin(projectDrafts, eq(projectDrafts.projectId, projects.id)).where(and(eq(projects.ownerId, ownerId), studioWork('projects')));
+  const stories = await db.execute(sql`select s.work_id, s.draft, s.published, to_jsonb(s.published_media_ids) as copies, s.updated_at
+    from work_stories s join projects pr on pr.id = s.work_id where pr.owner_id = ${ownerId} and ${studioWork()}`) as unknown as { work_id: string; draft: unknown; published: unknown; copies: string[]; updated_at: string }[];
+  // 사본의 원본 id는 작품마다 묻지 않고 한 번에
+  const original = await storyOriginals(ownerId, stories.flatMap((s) => s.copies));
+
+  const extra = new Map(extras.map((r) => [r.id as string, r]));
+  const full = new Map(rows.map((r) => [r.p.id, r]));
+  const story = new Map(stories.map((s) => [s.work_id, s]));
+  const views = new Map(rows.map(({ p, d }) => [p.id, overlay(flatten(p), d?.patch ?? {}, d?.base ?? {})]));
+  // 게시하면 바뀔 3D 버전의 번호
+  const pending = [...views.values()].filter((o) => o.changed.includes('currentRevisionId')).map((o) => o.values.currentRevisionId as string);
+  const numbers = new Map(pending.length ? (await db.select({ id: revisions.id, number: revisions.number }).from(revisions)
+    .where(and(inArray(revisions.id, pending), eq(revisions.status, 'ready')))).map((r) => [r.id, r.number]) : []);
+
+  return list.map((w) => {
+    const x = extra.get(w.id)!; const { p, d } = full.get(w.id)!; const o = views.get(w.id)!; const s = story.get(w.id);
+    const published = w.status === 'published';
+    const state = published ? storyChange(s, original) : 'none';
+    const changes = published ? workChanges({ changed: o.changed, media: { cover: !!x.cover_changed, photos: !!x.photos_changed, pdf: !!x.pdf_changed }, story: state }).length : 0;
+    const publishedDate = (p.contentPublishedAt ?? p.publishedAt)?.toISOString() ?? null;
+    const visitor = !published || x.hidden || w.visibility === 'private' ? 'private' : changes ? 'older' : w.visibility === 'unlisted' ? 'link' : 'same';
+    const pendingNumber = o.changed.includes('currentRevisionId') ? numbers.get(o.values.currentRevisionId as string) : undefined;
+    return {
+      ...w, title: o.values.title as string, category: o.values.category as string, kind: o.values.kind as string, method: o.values.productionMethod as string | null,
+      current: pendingNumber ?? w.current, changes, visitor, linkOnly: published && w.visibility === 'unlisted', publishedDate,
+      last: lastWork({ status: w.status, updated: w.updatedAt, published: published && !changes ? publishedDate : null,
+        areas: [['story', s?.updated_at], ['journal', x.journal_at], ['photos', x.photo_at], ['model', x.model_at], [areaOf(d?.editArea ?? ''), d?.updatedAt]] }),
+      photos: x.photos as number, firstPhoto: x.first_photo ? mediaUrl(x.first_photo as string) : null,
+    };
+  });
+}
+
+/** 마지막 작업: 어디를 언제. 게시본 그대로이고 게시한 뒤로 손대지 않았으면(published) '게시' */
+export function lastWork(w: { status: string; updated: string; published: string | null; areas: [WorkArea, unknown][] }): { area: WorkArea; at: string } {
+  if (w.status === 'archived') return { area: 'archive', at: w.updated };
+  let area: WorkArea = 'basic'; let at = 0;
+  for (const [a, v] of w.areas) { const n = v ? new Date(v as string).getTime() : 0; if (n > at) { at = n; area = a; } }
+  const whole = new Date(w.updated).getTime(); // 작품 줄 자체를 고친 때
+  if (whole - at > SAME_MOMENT) { at = whole; area = 'basic'; }
+  const published = w.published ? new Date(w.published).getTime() : 0;
+  if (published && at - published <= SAME_MOMENT) { at = published; area = 'publish'; }
+  return { area, at: new Date(at).toISOString() };
 }
 
 export type StudioPost = {

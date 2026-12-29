@@ -24,7 +24,9 @@ export const STORY_TYPE_LABEL: Record<StoryType, string> = {
 
 export type StoryFocus = { cx: number; cy: number; zoom: number };
 export type StoryPoint = { id: string; title: string; description: string; alt: string; mediaId: string | null; focus: StoryFocus | null };
-export type StoryEntry = { id: string; date: string; title: string; text: string; mediaId: string | null };
+/** journalId = 제작 일지에서 넣은 줄 (같은 기록은 다시 넣으면 바뀐다). mediaIds = 사진 여러 장 (mediaId = 첫 장) */
+export type StoryEntry = { id: string; date: string; title: string; text: string; mediaId: string | null; journalId?: string; mediaIds?: string[] };
+export const STORY_ENTRY_PHOTOS = 8; // TBD
 export type StoryData = {
   title?: string; text?: string; points?: StoryPoint[]; entries?: StoryEntry[];
   beforeMediaId?: string | null; afterMediaId?: string | null; mediaId?: string | null;
@@ -79,9 +81,16 @@ export function parseStory(input: unknown): { ok: true; story: StoryDoc } | { ok
       }));
       if (type === 'journal') {
         const ids = new Set<string>();
-        data.entries = list(d.entries, STORY_LIMITS.entries, 'You can’t add more entries.').map((e) => ({
-          id: idOf(e.id, ids), date: typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : '', title: str(e.title, STORY_LIMITS.title), text: str(e.text, STORY_LIMITS.entryText), mediaId: ref(e.mediaId),
-        }));
+        data.entries = list(d.entries, STORY_LIMITS.entries, 'You can’t add more entries.').map((e) => {
+          const mediaId = ref(e.mediaId); const journalId = typeof e.journalId === 'string' && UUID.test(e.journalId) ? e.journalId.toLowerCase() : null;
+          const many = Array.isArray(e.mediaIds) ? e.mediaIds.slice(0, STORY_ENTRY_PHOTOS).map(ref).filter((x): x is string => !!x) : [];
+          return {
+            id: idOf(e.id, ids), date: typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : '', title: str(e.title, STORY_LIMITS.title), text: str(e.text, STORY_LIMITS.entryText), mediaId,
+            ...(journalId ? { journalId } : {}),
+            // 전시 구성에서 사진을 바꾸거나 빼면 (첫 장이 달라지면) 나머지 장도 따라가지 않는다
+            ...(mediaId && many[0] === mediaId ? { mediaIds: many } : {}),
+          };
+        });
       }
       if (type === 'compare') { data.beforeMediaId = ref(d.beforeMediaId); data.afterMediaId = ref(d.afterMediaId); }
       if (type === 'video') data.mediaId = ref(d.mediaId);
@@ -99,6 +108,7 @@ export function mediaRefs(story: StoryDoc): { images: string[]; videos: string[]
   const images = new Set<string>(); const videos = new Set<string>();
   for (const { type, data } of story.blocks) {
     for (const x of [...(data.points ?? []), ...(data.entries ?? [])]) if (x.mediaId) images.add(x.mediaId);
+    for (const e of data.entries ?? []) for (const id of e.mediaIds ?? []) images.add(id);
     for (const id of [data.beforeMediaId, data.afterMediaId]) if (id) images.add(id);
     if (type === 'video' && data.mediaId) videos.add(data.mediaId);
   }
@@ -111,7 +121,7 @@ export function mapMedia(story: StoryDoc, map: (id: string) => string): StoryDoc
   return { blocks: story.blocks.map((b) => ({ ...b, data: {
     ...b.data,
     ...(b.data.points ? { points: b.data.points.map((p) => ({ ...p, mediaId: m(p.mediaId) })) } : {}),
-    ...(b.data.entries ? { entries: b.data.entries.map((e) => ({ ...e, mediaId: m(e.mediaId) })) } : {}),
+    ...(b.data.entries ? { entries: b.data.entries.map((e) => ({ ...e, mediaId: m(e.mediaId), ...(e.mediaIds ? { mediaIds: e.mediaIds.map(map) } : {}) })) } : {}),
     ...(b.type === 'compare' ? { beforeMediaId: m(b.data.beforeMediaId), afterMediaId: m(b.data.afterMediaId) } : {}),
     ...(b.type === 'video' ? { mediaId: m(b.data.mediaId) } : {}),
   } })) };

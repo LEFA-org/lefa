@@ -1,5 +1,5 @@
 import { BookOpen, Box, ChevronRight, Clapperboard, Download, ExternalLink, Flag, FolderUp, Globe, Images, Info, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight, Hammer, Tag as TagIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
 import { BuiltByOthers } from '@/components/guide/BuiltByOthers';
@@ -13,6 +13,7 @@ import { LinkButton } from '@/components/LinkButton';
 import '@/styles/media-physical-p1-entry.css';
 import { MediaCarousel } from '@/components/MediaCarousel';
 import { MediaLightbox } from '@/components/MediaLightbox';
+import '@/styles/publish.css';
 import { OriginLine } from '@/components/OriginLine';
 import { ModelStage } from '@/components/ModelStage';
 import { PartsTable } from '@/components/PartsTable';
@@ -61,7 +62,7 @@ export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: P
   const name = `${d.p.title} by ${d.p.owner.displayName}`; const description = d.p.description.slice(0, 160);
   return [...title(name, { description }),
     ...share({ origin: originOf(matches), path: `/projects/${d.p.id}`, title: name, description, type: 'article', image: `/og/projects/${d.p.id}.png?v=${cardVersion(d.p.title, d.p.owner.displayName, d.p.cover?.id)}` }),
-    ...(d.p.listed ? [] : [{ name: 'robots', content: 'noindex' }])];
+    ...(d.p.listed && !d.preview ? [] : [{ name: 'robots', content: 'noindex' }])];
 };
 
 // 날짜는 서버 · 브라우저가 같게 (UTC)
@@ -72,6 +73,27 @@ const firstLine = (body: string) => body.split('\n').find((l) => l.trim())?.trim
 const STATUS: Record<string, string> = { published: 'Public', draft: 'Draft', private: 'Private', archived: 'Archived' };
 
 export default function ProjectPage() {
+  const d = useLoaderData<typeof loader>(); const t = useT(); const router = useRouter();
+  if (!d.preview) return <ProjectView />;
+  // 방문자 미리보기 (?preview=1, 주인만): 이 작품 안에서 옮겨 다니는 링크(탭 · 장면)는 미리보기를 잇는다
+  const keep = (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest('a');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+    const url = new URL(a.href);
+    if (url.pathname !== `/projects/${d.p.id}` || url.searchParams.has('preview')) return;
+    e.preventDefault(); url.searchParams.set('preview', '1'); router.push(`${url.pathname}${url.search}${url.hash}`);
+  };
+  return (
+    <div onClickCapture={keep}>
+      <div className="lf-preview__bar">
+        <Alert tone="info" title={t('This is how visitors will see it.')} actions={<LinkButton href={`/studio/projects/${d.p.id}/publish`} variant="secondary" size="sm">{t('Back to the publish check')}</LinkButton>}>{t('Nothing here changes for visitors until you publish.')}</Alert>
+      </div>
+      <ProjectView />
+    </div>
+  );
+}
+
+function ProjectView() {
   const d = useLoaderData<typeof loader>();
   const { p, sel, access, has3d, parts, tabs, tab, viewerId, counts, specs, pinCount, step, stepParam, pin, pose, shot } = d;
   const base = `/projects/${p.id}`; const t = useT();
@@ -96,6 +118,7 @@ export default function ProjectPage() {
         author={<>
           <Link href={profileHref(p.owner)} className="lf-row" style={{ gap: 8 }}><CreatorAvatar c={p.owner} size="sm" /><b>{p.owner.displayName}</b></Link>
           {p.owner.founding && <FoundingTag />}
+          {d.designReference && <Tag color="neutral" dot={false}>{t('For design reference')}</Tag>}
         </>}
         meta={[d.story.year, p.category && t(p.category)].filter(Boolean).join(' · ')}
         actions={<>
@@ -161,6 +184,7 @@ export default function ProjectPage() {
             <Tag color={p.shownKind === 'buildable' ? 'success' : 'neutral'} dot={p.shownKind === 'buildable'}>{t(p.shownKind === 'buildable' ? 'Buildable' : 'Showcase')}</Tag>
             <Tag color={p.status === 'published' ? 'neutral' : 'warning'} dot={false}>{t(p.status === 'published' && p.visibility === 'unlisted' ? 'Link-only' : STATUS[p.status] ?? p.status)}</Tag>
             {has3d && <Tag color="neutral" dot={false}>3D</Tag>}
+            {d.designReference && <Tag color="neutral" dot={false}>{t('For design reference')}</Tag>}
           </div>
           <h1 className="lf-proj-info__title">{p.title}</h1>
           <div className="lf-proj-owner">

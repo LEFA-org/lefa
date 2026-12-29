@@ -1,0 +1,69 @@
+/* 제작 일지 탭 (J01). 색 · 간격 · 모서리는 토큰만 */
+.lf-jn { display: flex; flex-direction: column; gap: var(--s-16); min-width: 0; }
+.lf-jn__bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-12) var(--s-16); }
+.lf-jn__count { flex: 1; min-width: 200px; margin: 0; }
+.lf-jn__posts { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text-primary); text-decoration: underline; }
+.lf-jn__cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: var(--s-24); align-items: start; }
+.lf-jn:not([data-open]) .lf-jn__cols { grid-template-columns: minmax(0, 1fr); }
+.lf-jn__empty { padding: var(--s-32) var(--s-20); border: 1px dashed var(--color-border-default); border-radius: var(--radius-lg); text-align: center; margin: 0; }
+.lf-jn__list { display: flex; flex-direction: column; gap: var(--s-8); margin: 0; padding: 0; list-style: none; }
+.lf-jn__row { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-8); border-radius: var(--radius-lg); background: var(--color-bg-surface-1); }
+.lf-jn__row[data-current] { background: var(--color-bg-surface-3); }
+.lf-jn__row:has(input:checked) { outline: 1px solid var(--color-border-default); }
+.lf-jn__pick, .lf-jn__pubphotos label, .lf-jn__candidate { display: flex; align-items: center; justify-content: center; gap: var(--s-8); min-width: 44px; min-height: 44px; cursor: pointer; }
+.lf-jn input[type='checkbox'] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--color-text-primary); }
+.lf-jn__open { display: flex; flex: 1; align-items: center; gap: var(--s-16); min-width: 0; min-height: 44px; padding: var(--s-4); border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-jn__open:focus-visible, .lf-jn__remove:focus-visible, .lf-jn__add:focus-within { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-jn__meta { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); min-width: 0; }
+.lf-jn__meta b { max-width: 100%; }
+.lf-jn__move { display: flex; flex-direction: column; }
+.lf-jn__move > * { min-width: 44px; min-height: 44px; }
+.lf-jn__thumb { position: relative; display: grid; place-items: center; flex: none; width: 88px; height: 88px; overflow: hidden; border-radius: var(--radius-md); background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
+.lf-jn__thumb img, .lf-jn__thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lf-jn__editor { display: flex; flex-direction: column; gap: var(--s-16); min-width: 0; }
+.lf-jn__edhead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-8); }
+.lf-jn__edhead .lf-h2 { flex: 1; font-size: 18px; }
+.lf-jn__edhead .ult-icon-button, .lf-jn__edhead button { min-width: 44px; min-height: 44px; }
+.lf-jn .lf-jn__back { display: none; }
+.lf-jn__status { display: inline-flex; align-items: center; gap: var(--s-4); font-size: var(--type-c1-size); color: var(--color-text-secondary); }
+.lf-jn__field { display: flex; flex-direction: column; gap: var(--s-8); min-width: 0; font-weight: 600; font-size: 14px; }
+.lf-jn__field > span:first-child { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--s-8); }
+.lf-jn__field small { font-weight: 400; color: var(--color-text-secondary); }
+.lf-jn__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-16); }
+.lf-jn__media { display: flex; flex-wrap: wrap; gap: var(--s-8); margin: 0; padding: 0; list-style: none; }
+.lf-jn__media li { position: relative; }
+.lf-jn__remove { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: 44px; height: 44px; padding: var(--s-4); border: 0; background: none; cursor: pointer; }
+.lf-jn__remove span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-bg-surface-1); color: var(--color-text-primary); }
+.lf-jn__model { grid-auto-flow: column; gap: var(--s-4); align-content: center; justify-content: center; }
+.lf-jn__add { cursor: pointer; }
+.lf-jn__add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.lf-jn__excerpt { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-12); min-width: 0; margin: 0; padding: var(--s-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); }
+.lf-jn__excerpt legend { padding: 0 var(--s-4); font-weight: 700; }
+.lf-jn__checkacts { display: flex; flex-wrap: wrap; gap: var(--s-8); margin-top: var(--s-8); }
+.lf-jn__pubphotos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-12); font-size: 14px; }
+.lf-jn__pubphotos .lf-jn__thumb { width: 64px; height: 56px; }
+.lf-jn__candidate { justify-content: flex-start; font-size: 14px; }
+.lf-jn__chosen { position: sticky; z-index: 19; bottom: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-12); padding: var(--s-16); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-surface-1); }
+.lf-jn__chosen p { margin: var(--s-4) 0 0; }
+.lf-jn__chosenacts { display: flex; flex-wrap: wrap; gap: var(--s-8); }
+.lf-jn__chosenacts button { min-height: 44px; }
+.lf-jn__confirm { display: flex; flex-direction: column; gap: var(--s-12); max-height: 40vh; margin: 0 0 var(--s-12); padding: 0; overflow-y: auto; list-style: none; }
+.lf-jn__confirm p { margin: var(--s-4) 0 0; }
+@media (max-width: 1100px) {
+  .lf-jn__cols { grid-template-columns: minmax(0, 1fr); }
+  .lf-jn[data-open] .lf-jn__list, .lf-jn[data-open] .lf-jn__bar, .lf-jn[data-open] .lf-jn__chosen { display: none; }
+  .lf-jn .lf-jn__back { display: inline-flex; }
+}
+@media (max-width: 760px) {
+  .lf-jn__two { grid-template-columns: minmax(0, 1fr); }
+  .lf-jn__editor.lf-panel { padding: var(--s-12); }
+  .lf-jn__editor .ult-button, .lf-jn__editor input:not([type='checkbox']):not([type='file']), .lf-jn__editor select, .lf-jn__bar .ult-button, .lf-jn__bar [role='radio'] { min-height: 44px; }
+  .lf-jn__thumb { width: 80px; height: 80px; }
+  .lf-jn__chosen { margin: 0 -16px; border-radius: 0; border-width: 1px 0 0; }
+  .lf-jn__chosenacts { flex-direction: column-reverse; width: 100%; }
+  .lf-jn__chosenacts button { justify-content: center; width: 100%; min-height: 48px; }
+}
+/* 휴대폰: 저장 상태는 머리줄 아래 줄에 (시안) */
+@media (max-width: 760px) {
+  .lf-jn__status { order: 5; flex-basis: 100%; }
+}

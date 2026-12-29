@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { finishWelcome } from '../lib.mjs';
+import { finishWelcome, publishProject } from '../lib.mjs';
 // Studio 튜토리얼 (작품 올리고 게시물 만들기 · 6단계): 환영 창 · 마무리 창 없이 바로 첫 단계에서 시작해, 사용자가 실제로 그 일을 하면(주소 · 화면이 바뀜) 저절로 다음으로 간다.
 // 새 작품 만들기 → 사진 올리기 → 공개 → 제작 기록 쓰기 → 게시물 공개. 저절로(E2E_TOUR_AUTO=1)는 처음 온 창작자에게 한 번, 사이드바 "Replay tutorial"은 어디서든 처음부터.
 // 확인: 화면을 막지 않는다 · 새로고침해도 이어진다 · 건너뛰기(Next) · 그만두기 · 비추는 칸이 없으면 가운데 카드 · 휴대폰(390px: 서랍, 가로 스크롤 없음, 누르는 곳 44px) · axe 라이트 · 다크
@@ -126,9 +126,7 @@ export default {
       await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Publish/ }).click();
       await on(p, '.lf-se__publishbar', 'the publish buttons');
       await shot(p, 'step4'); await axe(p, 'step 4 (dark)');
-      await p.locator('#se-panel-publish').getByText('I made this, or I have the right to share it').click();
-      await p.getByRole('button', { name: /^Publish as / }).click();
-      await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 10000 });
+      await publishProject(p);
       await at(p, 5); await on(p, '#se-tab-feed', 'the Log & posts tab');
       // 5 → 6: 제작 기록 쓰기
       await p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Log & posts/ }).click();

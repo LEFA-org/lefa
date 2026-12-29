@@ -50,7 +50,7 @@ describe.skipIf(!url)('work meta: build method, topics, design note', () => {
     expect(await save({ productionMethod: 'hybrid', topics: 'view3d,story,story', designDiffNote: ' Chain trunk ' })).toMatchObject({ ok: true });
     const saved = { productionMethod: 'hybrid', topics: ['story', 'view3d'], designDiffNote: 'Chain trunk' };
     expect(await row()).toEqual(saved);
-    expect((await editor()).workMeta).toEqual(saved);
+    expect((await editor()).workMeta).toEqual({ ...saved, designReference: false });
     expect(await save({})).toMatchObject({ ok: true });
     expect(await row()).toEqual(saved);
     expect(await save({ productionMethod: '', topics: '', designDiffNote: '' })).toMatchObject({ ok: true });

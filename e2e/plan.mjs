@@ -226,6 +226,15 @@ ORDER.push('292-creator-series'); NEEDS['292-creator-series'] = [];
 ORDER.push('294-story-showcase'); NEEDS['294-story-showcase'] = [];
 // 창작자 공간 › 작가 전시관 (A01 · A02, CREATOR_SPACE_ENABLED): 시드 계정 jun
 ORDER.push('291-creator-gallery'); NEEDS['291-creator-gallery'] = [];
+
+// 작업실 개편 자리 (각 갈래가 시나리오를 더할 때 ORDER.push): 295-studio-autosave (S01 · S02) · 296-journal (J01) · 297-publish-check (S04)
+ORDER.push('297-publish-check'); NEEDS['297-publish-check'] = [];
+// 작업실 작품 편집 (S02): 자동 저장 · 두 탭 충돌 · 저장 실패 복구 · 게시 중 작품의 공개본 유지 · 390px (시드 계정 sana)
+ORDER.push('300-studio-autosave'); NEEDS['300-studio-autosave'] = [];
+// 제작 일지 (J01, CREATOR_SPACE_ENABLED): 시드 계정 sana
+ORDER.push('296-journal'); NEEDS['296-journal'] = [];
+// 작업실 작품 목록 (S01, CREATOR_SPACE_ENABLED): 자기 계정을 만든다
+ORDER.push('301-studio-list'); NEEDS['301-studio-list'] = [];
 // 창작자 공간: 작품 화면의 구매 정보 (C01) — 시드 작품을 쓰고 되돌린다
 ORDER.push('295-purchase-info'); NEEDS['295-purchase-info'] = [];
 // 탐색 첫 화면 (E01) · 전역 만들기 (CREATOR_SPACE_ENABLED): 시드 계정 jun의 작품을 쓴다

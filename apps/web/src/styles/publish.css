@@ -1,0 +1,52 @@
+/* 게시 확인 (S04) */
+.lf-pub { display: flex; flex-direction: column; gap: 24px; min-width: 0; overflow-wrap: anywhere; }
+.lf-pub h1, .lf-pub p, .lf-pub figure { margin: 0; }
+.lf-pub h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.lf-pub ul { list-style: none; margin: 0; padding: 0; }
+.lf-pub__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
+.lf-pub__crumbs a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.lf-pub__crumbs [aria-current] { color: var(--color-text-primary); }
+.lf-pub__head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-top: -16px; }
+.lf-pub__head > .lf-grow { flex: 1 1 300px; min-width: 0; }
+.lf-pub__compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.lf-pub__side { display: flex; flex-direction: column; gap: 8px; padding: 16px; min-width: 0; border: 1px solid var(--color-border-default); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-pub__side[data-after] { border-color: var(--color-text-primary); }
+.lf-pub__side p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.lf-pub__cover { display: grid; place-items: center; aspect-ratio: 5 / 3; overflow: hidden; border-radius: 8px; background: var(--color-bg-subtle, rgba(128,128,128,.12)); }
+.lf-pub__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lf-pub__panel { display: flex; flex-direction: column; gap: 12px; padding: 20px; min-width: 0; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-pub__changes li { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; }
+.lf-pub__changes li + li, .lf-pub__row + .lf-pub__row { border-top: 1px solid var(--color-border-subtle); }
+.lf-pub__after { font-size: 13px; }
+.lf-pub__thumbs { display: flex; align-items: center; gap: 8px; }
+.lf-pub__thumbs img { width: 72px; height: 48px; object-fit: cover; border-radius: 6px; }
+.lf-pub__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.lf-pub__row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; }
+.lf-pub__row > svg { flex: none; margin-top: 2px; }
+.lf-pub__row > span, .lf-pub__toggle > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-pub__toggle { display: flex; align-items: center; gap: 12px; }
+.lf-pub__switch.ult-choice { justify-content: center; min-width: 44px; min-height: 44px; }
+.lf-pub__who .ult-choice, .lf-pub__conds .ult-choice { display: flex; align-items: center; min-height: 44px; }
+.lf-pub__who [role="radiogroup"], .lf-pub__who [role="tablist"] { align-self: flex-start; max-width: 100%; }
+.lf-pub__who [role="radio"], .lf-pub__who [role="tab"] { min-height: 44px; }
+.lf-pub__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); }
+.lf-pub__bar .ult-button, .lf-pub__head .ult-button { min-height: 44px; }
+@media (max-width: 1100px) { .lf-pub__compare { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lf-pub__changes { grid-column: 1 / -1; } }
+@media (max-width: 700px) {
+  .lf-pub { gap: 16px; }
+  .lf-pub__head { margin-top: -8px; }
+  .lf-pub__compare { gap: 8px; }
+  .lf-pub__side { padding: 10px; }
+  .lf-pub__two { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .lf-pub__panel { padding: 16px; }
+  /* 휴대폰: 게시 해제는 본문 끝에, 게시 단추만 바닥에 붙는다 */
+  .lf-pub__bar { display: contents; }
+  .lf-pub__bar > .lf-grow, .lf-pub__bar > a { display: none; }
+  .lf-pub__bar > .ult-button { justify-content: center; align-self: center; }
+  .lf-pub__bar > .ult-button[data-variant="primary"] { position: sticky; bottom: 8px; z-index: 5; align-self: stretch; }
+  .lf-pub__bar > .ult-button[data-variant="primary"]:disabled { position: static; }
+  .lf-pub__crumbs [aria-current], .lf-pub__crumbs svg:last-of-type { display: none; }
+}
+/* 방문자 미리보기 (?preview=1) 안내 줄 */
+.lf-preview__bar { max-width: 1200px; margin: 0 auto; padding: 12px 16px 0; }
+.lf-preview__bar a { min-height: 44px; }

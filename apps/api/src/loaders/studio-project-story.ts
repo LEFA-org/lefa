@@ -1,6 +1,8 @@
 import { requireViewer } from '@api/lib/auth';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { storyRelated, storyStudio } from '@api/lib/story';
+import { db } from '@api/lib/db';
+import { ownRow, workDraft } from '@api/lib/work-draft';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
@@ -11,5 +13,8 @@ export async function load({ params }: LoadArgs) {
   const v = await requireViewer(`/studio/projects/${id}/story`);
   const data = await storyStudio(v.id, id);
   if (!data) notFound();
+  // 작품 제목은 고치는 쪽(초안)
+  const row = await ownRow(db, v.id, id);
+  if (row) data!.work.title = (await workDraft(row)).values.title as string;
   return { ...data!, related: await storyRelated(v.id, id, v.id) };
 }

@@ -25,7 +25,10 @@ export default {
     await choose('When you publish', 'Link-only');
     await publishProject(p);
     await p.getByRole('radiogroup', { name: 'Who can see it' }).waitFor({ timeout: 8000 });
-    expect(await p.getByText('Anyone with the link', { exact: true }).count() > 0, 'the panel does not say who can see it');
+    expect(await p.getByText('Anyone with the link can see this work', { exact: true }).isVisible(), 'the panel does not say who can see it');
+    // 꺼진 화면의 Overview "Publishing" 요약에도 그대로 (작업실은 이 요약 대신 게시 확인 화면을 쓴다)
+    const facts = p.locator('section[aria-label=Publishing]');
+    if (await facts.count()) expect(await facts.getByText('Anyone with the link', { exact: true }).count() === 1, 'the publishing summary does not say who can see it');
     expect(await p.getByText('Link-only', { exact: true }).first().isVisible(), 'no Link-only badge in the editor');
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
     await p.getByRole('button', { name: 'Copy the link' }).click();

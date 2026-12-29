@@ -52,7 +52,8 @@ async function checkRefs(ownerId: string, story: StoryDoc): Promise<MediaRow[] |
   return ok ? rows : null;
 }
 
-type StoryRow = { draft: StoryContent; version: number; published: StoryContent | null; published_media_ids: string[]; published_at: Date | string | null };
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type StoryRow = { draft: StoryContent; version: number; published: StoryContent | null; published_media_ids: string[]; published_at: Date | string | null };
 async function storyRow(workId: string, x: Pick<typeof db, 'execute'> = db, lock = false): Promise<StoryRow | null> {
   const [r] = await x.execute(sql`select draft, version, published, to_jsonb(published_media_ids) as published_media_ids, published_at from work_stories where work_id = ${workId} ${lock ? sql`for update` : sql``}`) as unknown as StoryRow[];
   return r ?? null;
@@ -79,24 +80,23 @@ async function dropCopies(userId: string, ids: string[]) {
   for (const r of rows) await remove(r.storage_key).catch(() => {});
 }
 
-/** 게시 · 교체. version = 게시 확인 화면에서 본 저장본 */
-export async function publishStory(userId: string, workId: unknown, version: unknown): Promise<StoryResult> {
-  if (!isUuid(workId) || !(await ownedWork(userId, workId))) return NOT_FOUND;
-  const row = await storyRow(workId);
-  if (!row || row.version !== version) return CONFLICT;
+/**
+ * 게시의 두 단계. prepare(tx 밖): 보이는 블록만 남기고 내용 검사 · 사진 확인 · 위치 정보를 지운 사본. apply(tx): 잠근 뒤 version이 같으면 게시본을 바꾼다.
+ * 보이는 블록이 없으면 게시본을 비운다. apply가 null이면 그사이 다른 저장이 있었다 — tx를 되돌리고 cleanup. tx가 끝나면 drop(옛 사본)
+ */
+export type PreparedStory = { apply: (tx: Tx) => Promise<string[] | null>; cleanup: () => Promise<void>; drop: (old: string[]) => Promise<void> };
+export async function prepareStory(userId: string, workId: string, row: Pick<StoryRow, 'draft' | 'version'>): Promise<{ ok: true; prepared: PreparedStory } | StoryError> {
   const story = visibleStory(read(row.draft));
-  if (!story.blocks.length) return { error: 'Add something to the story before publishing.', code: 'BAD_INPUT' };
   const rude = contentError(...storyTexts(story));
   if (rude) return { error: rude, code: 'BAD_INPUT' };
-  if (await rateLimited(`story-publish:${userId}`, ...STORY_PUBLISH_LIMIT)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
   const rows = await checkRefs(userId, story);
   if (!rows) return PHOTO_GONE;
 
   const keys: string[] = [];
   const cleanup = async () => { for (const k of keys) await remove(k).catch(() => {}); };
+  // 사진에 위치 · 기기 정보가 남아 있으면 지운 사본을 만든다 (올릴 때 지우지만, 예전에 들어온 파일이 있을 수 있다)
+  const copies: { from: MediaRow; key: string; bytes: number }[] = [];
   try {
-    // 사진에 위치 · 기기 정보가 남아 있으면 지운 사본을 만든다 (올릴 때 지우지만, 예전에 들어온 파일이 있을 수 있다)
-    const copies: { from: MediaRow; key: string; bytes: number }[] = [];
     for (const r of rows.filter(still)) {
       if ((await exists(r.key)) === null) { await cleanup(); return PHOTO_GONE; }
       const original = await readBuffer(r.key);
@@ -107,23 +107,46 @@ export async function publishStory(userId: string, workId: unknown, version: unk
       await put(key, clean); keys.push(key);
       copies.push({ from: r, key, bytes: clean.length });
     }
-    const old = await db.transaction(async (tx) => {
-      const now = await storyRow(workId, tx, true);
-      if (!now || now.version !== version) return null;
-      const map = new Map<string, string>();
-      for (const c of copies) {
-        const [m] = await tx.insert(media).values({ ownerId: userId, kind: c.from.kind as 'image', storageKey: c.key, mime: c.from.mime, width: c.from.width, height: c.from.height, bytes: c.bytes, sourceMediaId: c.from.id }).returning({ id: media.id });
-        map.set(c.from.id, m!.id);
-      }
-      const content = mapMedia(story, (i) => map.get(i) ?? i);
-      const { images, videos } = mediaRefs(content);
-      const ids = [...images, ...videos];
-      const array = ids.length ? sql`array[${inList(ids)}]::uuid[]` : sql`'{}'::uuid[]`;
-      await tx.execute(sql`update work_stories set published = ${JSON.stringify(content)}::jsonb, published_media_ids = ${array}, published_at = now(), updated_at = now() where work_id = ${workId}`);
-      return now.published_media_ids.filter((i) => !ids.includes(i));
-    });
+  } catch (e) {
+    await cleanup();
+    throw e;
+  }
+  const apply = async (tx: Tx) => {
+    const now = await storyRow(workId, tx, true);
+    if (!now || now.version !== row.version) return null;
+    if (!story.blocks.length) {
+      await tx.execute(sql`update work_stories set published = null, published_media_ids = '{}', published_at = null, updated_at = now() where work_id = ${workId}`);
+      return now.published_media_ids;
+    }
+    const map = new Map<string, string>();
+    for (const c of copies) {
+      const [m] = await tx.insert(media).values({ ownerId: userId, kind: c.from.kind as 'image', storageKey: c.key, mime: c.from.mime, width: c.from.width, height: c.from.height, bytes: c.bytes, sourceMediaId: c.from.id }).returning({ id: media.id });
+      map.set(c.from.id, m!.id);
+    }
+    const content = mapMedia(story, (i) => map.get(i) ?? i);
+    const { images, videos } = mediaRefs(content);
+    const ids = [...images, ...videos];
+    const array = ids.length ? sql`array[${inList(ids)}]::uuid[]` : sql`'{}'::uuid[]`;
+    await tx.execute(sql`update work_stories set published = ${JSON.stringify(content)}::jsonb, published_media_ids = ${array}, published_at = now(), updated_at = now() where work_id = ${workId}`);
+    return now.published_media_ids.filter((i) => !ids.includes(i));
+  };
+  return { ok: true, prepared: { apply, cleanup, drop: (old) => dropCopies(userId, old) } };
+}
+
+/** 게시 · 교체. version = 게시 확인 화면에서 본 저장본 */
+export async function publishStory(userId: string, workId: unknown, version: unknown): Promise<StoryResult> {
+  if (!isUuid(workId) || !(await ownedWork(userId, workId))) return NOT_FOUND;
+  const row = await storyRow(workId);
+  if (!row || row.version !== version) return CONFLICT;
+  if (!visibleStory(read(row.draft)).blocks.length) return { error: 'Add something to the story before publishing.', code: 'BAD_INPUT' };
+  if (await rateLimited(`story-publish:${userId}`, ...STORY_PUBLISH_LIMIT)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
+  const r = await prepareStory(userId, workId, row);
+  if (!('ok' in r)) return r;
+  const { apply, cleanup, drop } = r.prepared;
+  try {
+    const old = await db.transaction(apply);
     if (!old) { await cleanup(); return CONFLICT; }
-    await dropCopies(userId, old);
+    await drop(old);
     return { ok: true };
   } catch (e) {
     await cleanup();
@@ -131,15 +154,46 @@ export async function publishStory(userId: string, workId: unknown, version: unk
   }
 }
 
+/** 게시본이 가리키는 위치 정보를 지운 사본 → 원본 id */
+export async function storyOriginals(userId: string, ids: string[], x: Pick<typeof db, 'execute'> = db): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const copies = await x.execute(sql`select id, source_media_id as source from media where owner_id = ${userId} and id in (${inList(ids)}) and source_media_id is not null
+    and storage_key like ${`media/${userId}/${STORY_FILE_PREFIX}%`}`) as unknown as { id: string; source: string }[];
+  return new Map(copies.map((c) => [c.id, c.source]));
+}
+
+/** 게시본과 저장본의 차이 (게시본의 사본 id는 원본으로 되돌려 견준다). new = 게시한 적 없는 전시 구성에 보일 것이 있다. 게시 확인 · 작품 목록이 같이 쓴다 */
+export function storyChange(row: { draft: unknown; published: unknown } | null | undefined, originals: Map<string, string>): 'none' | 'changed' | 'new' {
+  if (!row) return 'none';
+  const shown = visibleStory(read(row.draft));
+  if (!row.published) return shown.blocks.length ? 'new' : 'none';
+  return JSON.stringify(mapMedia(read(row.published), (i) => originals.get(i) ?? i)) !== JSON.stringify(shown) ? 'changed' : 'none';
+}
+
+const storyDiffers = async (userId: string, row: StoryRow, x: Pick<typeof db, 'execute'> = db) =>
+  !!row.published && storyChange(row, await storyOriginals(userId, row.published_media_ids, x)) === 'changed';
+
+/** 게시 확인용: 저장본 version과 게시본과의 차이 */
+export async function storyState(userId: string, workId: string, x: Pick<typeof db, 'execute'> = db) {
+  const row = await storyRow(workId, x);
+  const state = storyChange(row, row ? await storyOriginals(userId, row.published_media_ids, x) : new Map<string, string>());
+  return { version: row?.version ?? 0, state, row };
+}
+
+/**
+ * 게시한 전시 구성을 내리는 것 (tx 안). 저장본은 남는다. drop(tx 뒤)이 게시용 사본을 지운다.
+ * 작품의 게시 해제도 이것을 부른다 — 남겨 두면 전시 구성을 건드리지 않는 게시(선택 게시 · Litor Publish)가 옛 것을 되살린다
+ */
+export async function withdrawStory(tx: Tx, userId: string, workId: string): Promise<{ drop: () => Promise<void> }> {
+  const r = await storyRow(workId, tx, true);
+  if (r) await tx.execute(sql`update work_stories set published = null, published_media_ids = '{}', published_at = null, updated_at = now() where work_id = ${workId}`);
+  return { drop: () => dropCopies(userId, r?.published_media_ids ?? []) };
+}
+
 export async function unpublishStory(userId: string, workId: unknown): Promise<StoryResult> {
   if (!isUuid(workId) || !(await ownedWork(userId, workId))) return NOT_FOUND;
-  const old = await db.transaction(async (tx) => {
-    const r = await storyRow(workId, tx, true);
-    if (!r) return [];
-    await tx.execute(sql`update work_stories set published = null, published_media_ids = '{}', published_at = null, updated_at = now() where work_id = ${workId}`);
-    return r.published_media_ids;
-  });
-  await dropCopies(userId, old);
+  const gone = await db.transaction((tx) => withdrawStory(tx, userId, workId));
+  await gone.drop();
   return { ok: true };
 }
 
@@ -282,19 +336,11 @@ export async function storyStudio(userId: string, workId: string): Promise<Story
   const used = mediaRefs(draft);
   const ids = [...new Set([...gallery.map((g) => g.id), ...used.images, ...used.videos, ...viewpoints.map((v) => v.mediaId)])];
   const rows = (await mediaRows(ids, userId)).filter((r) => still(r) || r.mime.startsWith('video/'));
-  const published = row?.published ? read(row.published) : null;
-  // 게시본이 사본을 가리키면 원본 id로 되돌려 견준다
-  const originals = new Map<string, string>();
-  if (row?.published_media_ids.length) {
-    const copies = await db.execute(sql`select id, source_media_id as source from media where owner_id = ${userId} and id in (${inList(row.published_media_ids)}) and source_media_id is not null
-      and storage_key like ${`media/${userId}/${STORY_FILE_PREFIX}%`}`) as unknown as { id: string; source: string }[];
-    for (const c of copies) originals.set(c.id, c.source);
-  }
   return {
     work: { id: workId, title: w!.title, creator: w!.creator ?? '', year: w!.year, cover: w!.cover ? mediaUrl(w!.cover) : null, audience: w!.status !== 'published' || w!.visibility === 'private' || w!.hidden_at ? 'private' : w!.visibility === 'unlisted' ? 'unlisted' : 'public' },
     draft, version: row?.version ?? 0,
     publishedAt: row?.published && row.published_at ? new Date(row.published_at).toISOString() : null,
-    differs: !!published && JSON.stringify(mapMedia(published, (i) => originals.get(i) ?? i)) !== JSON.stringify(visibleStory(draft)),
+    differs: !!row && await storyDiffers(userId, row),
     files: filesOf(rows), library: rows.map((r) => r.id), viewpoints,
     posts: posts.map((p) => { const [first = '', ...rest] = p.body.split('\n'); return { id: p.id, date: p.date, title: first.trim(), text: rest.join('\n').trim(), mediaId: p.media_id }; }),
   };

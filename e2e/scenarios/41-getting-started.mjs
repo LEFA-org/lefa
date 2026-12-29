@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { editorTab, finishWelcome } from '../lib.mjs';
+import { editorTab, finishWelcome, openPublishCheck, backToEditor } from '../lib.mjs';
 const photo = fileURLToPath(new URL('../../apps/worker/seed/photos/00.jpg', import.meta.url));
 // 처음 보는 사람의 Studio (D1 · S01): 첫 작품 안내(세 단계 · 세 길 · 공개 작품 예시) · 숫자 카드는 없음 → 사진을 넣으면 2단계 → 예시 작품은 세지 않음 → 접고 머리에서 다시 열기 · Studio 둘러보기
 export default {
@@ -39,7 +39,12 @@ export default {
       await editorTab(p, 'Publish');
       await p.getByRole('list', { name: 'Before you publish' }).waitFor({ timeout: 8000 });
       expect(await p.getByRole('list', { name: 'Before you publish' }).locator('li[data-ok]').count() === 2, 'the publish checklist should have a title and a category done');
-      expect(await p.getByRole('button', { name: 'Publish as Public' }).isDisabled(), 'publishing is allowed without a photo, a model or the rights');
+      if (process.env.E2E_CREATOR_SPACE === '0') expect(await p.getByRole('button', { name: 'Publish as Public' }).isDisabled(), 'publishing is allowed without a photo, a model or the rights');
+      else { // 작업실: 게시는 게시 확인 화면에서
+        const work = await openPublishCheck(p);
+        expect(await p.locator('.lf-pub__bar').getByRole('button', { name: 'Publish', exact: true }).isDisabled(), 'publishing is allowed without a photo, a model or the rights');
+        await backToEditor(p, work);
+      }
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
       expect((await step()).includes('Add your build'), 'a project without photos or a model finished the first step');
       // 초안이 생겼다: 두 버튼이 같은 초안의 사진·3D(Showcase) 탭을 이어 간다 (사진도 3D 파일도 거기서 올린다) — 새 작품을 또 만들지 않는다

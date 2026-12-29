@@ -56,14 +56,86 @@ export const confirmDialog = async (page, accept = true) => {
 // 확인 대화상자가 뜨면 알아서 확인한다 (운영 화면처럼 여러 번 누르는 흐름용)
 export const autoConfirm = (page) => page.addLocatorHandler(page.locator('.lf-confirm'), async (d) => { await d.locator('.ult-dialog__footer button').last().click(); });
 
-/** Studio의 Publish (D1 WE05): 편집기의 Publish 탭에서 — 처음 공개면 "Before you publish"의 권리 확인(13-06)을 체크하고 "Publish as …" */
+const creatorOff = () => process.env.E2E_CREATOR_SPACE === '0';
+
+/**
+ * 편집기에서 고친 칸을 저장한다. 작업실(CREATOR_SPACE_ENABLED)은 저장 단추가 없으니 자동 저장이 끝날 때까지 기다린다 (실패 · 충돌이면 여기서 멈춘다).
+ * 꺼져 있으면 저장 막대의 Save changes. 링크 줄은 작업실에서도 저장 단추다 — 이 함수를 쓰지 않는다
+ */
+export async function saveWork(p) {
+  if (creatorOff()) {
+    await p.getByRole('button', { name: 'Save changes' }).click();
+    await p.getByText('Changes saved').first().waitFor({ timeout: 10000 });
+    return;
+  }
+  await p.waitForTimeout(200); // 입력 → "저장 중" 표시
+  await p.locator('[data-testid=work-save][data-state=saved]').waitFor({ timeout: 25000 });
+}
+
+/** 게시 중 작품에 아직 방문자에게 안 간 고침이 있다는 편집기의 표시. 작업실: 제목 옆 "Editing", 꺼져 있으면 "Changes not published yet" 배너 */
+export async function waitUnpublished(p) {
+  if (creatorOff()) await p.getByText('Changes not published yet').waitFor();
+  else await p.locator('.lf-wk__title').getByText('Editing', { exact: true }).waitFor({ timeout: 10000 });
+}
+
+/** 작업실: 편집기의 Publish 탭 → 게시 확인 화면(S04). 작품 id를 돌려준다 */
+export async function openPublishCheck(p) {
+  const id = new URL(p.url()).pathname.match(/\/studio\/projects\/([0-9a-f-]{36})/)[1];
+  const tab = p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Publish\b/ });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await editorTab(p, 'Publish');
+  await p.locator('#se-panel-publish').getByRole('link', { name: 'Check and publish' }).click();
+  await p.waitForURL((u) => u.pathname === `/studio/projects/${id}/publish`);
+  await p.locator('.lf-pub__bar').waitFor({ timeout: 15000 });
+  return id;
+}
+
+/** 게시 확인 화면에서 편집기의 Publish 탭으로 */
+export async function backToEditor(p, id) {
+  await p.goto(new URL(`/studio/projects/${id}?tab=publish`, p.url()).toString());
+  await p.locator('#se-panel-publish').waitFor({ state: 'visible', timeout: 15000 });
+}
+
+/**
+ * Studio의 Publish. 작업실: 게시 확인 화면에서 권리를 확인하고 Publish (공개 범위는 편집기에서 고른 값). 꺼져 있으면 편집기의 Publish 탭에서
+ * "Before you publish"의 권리 확인(13-06)을 체크하고 "Publish as …" (D1 WE05). 끝나면 편집기의 Publish 탭
+ */
 export async function publishProject(p) {
+  if (!creatorOff()) {
+    const id = await openPublishCheck(p);
+    const rights = p.getByRole('checkbox', { name: 'I have the right to share these photos and this model' });
+    if (!(await rights.isChecked()) && !(await rights.isDisabled())) await p.getByText('I have the right to share these photos and this model').click();
+    await p.locator('.lf-pub__bar').getByRole('button', { name: 'Publish', exact: true }).click();
+    await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 15000 });
+    await backToEditor(p, id);
+    await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 10000 });
+    return;
+  }
   const tab = p.getByRole('tablist', { name: 'Work sections' }).getByRole('tab', { name: /^Publish\b/ });
   if ((await tab.getAttribute('aria-selected')) !== 'true') await editorTab(p, 'Publish');
   const rights = p.locator('#se-panel-publish').getByRole('checkbox', { name: /^I made this, or I have the right to share it/ });
   if (!(await rights.isChecked()) && !(await rights.isDisabled())) await p.locator('#se-panel-publish').getByText('I made this, or I have the right to share it').click();
   await p.getByRole('button', { name: /^Publish as / }).click();
   await p.getByRole('button', { name: 'Unpublish…' }).waitFor({ timeout: 10000 });
+}
+
+/**
+ * 게시 중 작품에 밀린 것(사진 · 표지 · PDF · 글 · 설정)을 방문자에게. 작업실: 게시 확인에서 "Replace with the changes" (바뀐 것이 없으면 단추가 꺼져 있어 멈춘다).
+ * 꺼져 있으면 "Changes not published yet"의 Publish changes. 올리기가 끝난 뒤에 부른다
+ */
+export async function replacePublished(p) {
+  if (!creatorOff()) {
+    const from = p.url();
+    await openPublishCheck(p);
+    await p.getByRole('button', { name: 'Replace with the changes' }).click();
+    await p.getByText('Visitors now see this version.').waitFor({ timeout: 15000 });
+    // 부르기 전에 보던 편집기 화면으로 (꺼진 화면의 배너도 그 자리에서 누른다)
+    await p.goto(from, { waitUntil: 'networkidle' });
+    await p.locator('[data-testid=work-save]').waitFor({ state: 'attached', timeout: 15000 });
+    return;
+  }
+  const banner = p.getByRole('region', { name: 'Unpublished changes' });
+  await banner.getByRole('button', { name: 'Publish changes' }).click();
+  await banner.waitFor({ state: 'detached', timeout: 10000 });
 }
 
 /** 가입 바로 뒤의 세 단계 (쓰임 → 나라 → 관심 분류): pick을 주면 구경하는 사람으로 골라 끝까지, 아니면 첫 화면에서 건너뛴다 → 원래 가려던 곳 */
@@ -253,4 +325,14 @@ export async function openAuthor(p) {
   const toggle = p.getByRole('button', { name: /^About the artist/ });
   await toggle.waitFor();
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}
+
+/**
+ * 작업실(CREATOR_SPACE_ENABLED): 게시 중 작품에서 고친 글 · 설정 · 3D 버전은 게시해야 방문자에게 간다. 꺼져 있으면 아무것도 하지 않는다.
+ * p는 주인으로 로그인한 화면. 게시 화면 자체를 보는 시나리오가 아닐 때 액션으로 바로 게시한다
+ */
+export async function publishDraft(p, id) {
+  if (process.env.E2E_CREATOR_SPACE === '0') return;
+  const status = await p.evaluate(async (work) => (await fetch('/api/rpc/studio/publishProjectChanges', { method: 'POST', headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' }, body: JSON.stringify({ json: [work] }) })).status, id);
+  if (status !== 200) throw new Error(`publishing the draft of ${id} failed (${status})`);
 }
