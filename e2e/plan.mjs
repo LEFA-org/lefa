@@ -216,3 +216,5 @@ ORDER.push('282-media-viewpoints'); Object.assign(NEEDS, { '282-media-viewpoints
 ORDER.push('283-media-save-safety'); Object.assign(NEEDS, { '283-media-save-safety': [] });
 // Media Lab v3.1 핵심 흐름: 사진 → 포인트 → 영상 → 웹 투어 게시 → 비로그인 열람 (자기 계정 · 작품을 만든다)
 ORDER.push('284-media-v31-flow'); NEEDS['284-media-v31-flow'] = [];
+// 저장 없이 게시 · 게시 중 작품의 새 버전 · 내려받기 끔 · Explore 거르기 유지
+ORDER.push('290-private-leaks'); Object.assign(NEEDS, { '290-private-leaks': ['03-signup', '04-handle'] });

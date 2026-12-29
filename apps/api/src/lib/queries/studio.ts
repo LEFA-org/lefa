@@ -227,7 +227,7 @@ export type Impact = { candidate: number; follow: number; review: (FeedbackItem 
 
 export async function versionsFor(ownerId: string, projectId: string) {
   if (!/^[0-9a-f-]{36}$/.test(projectId)) return null;
-  const [p] = await db.execute(sql`select pr.id, pr.title, pr.current_revision_id, (select storage_key from media where id = pr.cover_media_id) as cover from projects pr where pr.id = ${projectId} and pr.owner_id = ${ownerId}`) as unknown as Row[];
+  const [p] = await db.execute(sql`select pr.id, pr.title, pr.status, pr.current_revision_id, (select storage_key from media where id = pr.cover_media_id) as cover from projects pr where pr.id = ${projectId} and pr.owner_id = ${ownerId}`) as unknown as Row[];
   if (!p) return null;
   const rows = await db.execute(sql`select rv.*, (select count(*)::int from annotations a join comments c on c.id = a.comment_id where a.revision_id = rv.id and c.deleted_at is null) as pins,
       (select count(*)::int from annotations a join comments c on c.id = a.comment_id where a.revision_id = rv.id and c.deleted_at is null and a.status = 'needs_review') as review
@@ -249,7 +249,7 @@ export async function versionsFor(ownerId: string, projectId: string) {
     const old = versions.filter((v) => v.number < current.number && v.pins > 0);
     impact = { candidate: candidate.number, follow: pre.follow, review, stay: old.reduce((n, v) => n + v.pins, 0), stayVersions: old.map((v) => v.number).reverse(), ready: pre.ready };
   }
-  return { project: { id: p.id as string, title: p.title as string, cover: p.cover ? mediaUrl(p.cover as string) : null }, versions, current, candidate, impact };
+  return { project: { id: p.id as string, title: p.title as string, status: p.status as string, cover: p.cover ? mediaUrl(p.cover as string) : null }, versions, current, candidate, impact };
 }
 
 /** 프로젝트에 직접 올린 사진만 (게시물 사진 제외) */

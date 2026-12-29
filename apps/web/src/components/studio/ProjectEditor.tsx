@@ -439,7 +439,7 @@ function KindTag({ k }: { k: ItemKind | 'model' }) {
 }
 
 /** 새 버전 올리기 — 점선 상자 (끌어다 놓기도). button(단추 색)이면 사진·3D 탭의 "Add 3D model" 단추 모양 (파일을 고르면 아래에 Upload) */
-export function ModelUpload({ projectId, first, compact, button }: { projectId: string; first: boolean; compact?: boolean; button?: 'primary' | 'secondary' }) {
+export function ModelUpload({ projectId, first, published, compact, button }: { projectId: string; first: boolean; /** 게시 중이면 새 버전이 바로 보이지 않게 "현재 버전으로"를 끈 채 둔다 */ published?: boolean; compact?: boolean; button?: 'primary' | 'secondary' }) {
   const [state, action, pending] = useActionState((s: ActionState, f: FormData) => uploadModel(projectId, s, f), undefined);
   const [name, setName] = useState(''); const t = useT();
   const { toast } = useToast(); const router = useRouter(); const form = useRef<HTMLFormElement>(null); const file = useRef<HTMLInputElement>(null);
@@ -459,7 +459,7 @@ export function ModelUpload({ projectId, first, compact, button }: { projectId: 
       {name && <>
         {!first && <Field label={t('What changed?')} optional><Input name="label" placeholder={t('Longer legs, new cockpit')} maxLength={120} /></Field>}
         <div className="lf-row lf-row--between lf-row--wrap">
-          {!first ? <label className="lf-check"><input type="checkbox" name="makeCurrent" value="on" defaultChecked /> {t('Make it the current version when ready')}</label> : <span />}
+          {!first ? <label className="lf-check"><input key={String(published)} type="checkbox" name="makeCurrent" value="on" defaultChecked={!published} /> {t('Make it the current version when ready')}</label> : <span />}
           <Button type="submit" variant="primary" loading={pending}>{t('Upload')}</Button>
         </div>
       </>}

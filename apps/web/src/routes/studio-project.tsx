@@ -329,6 +329,8 @@ export default function EditProject() {
   const [rightsOk, setRightsOk] = useState(!!p.rights);
   const [publishing, startPublish] = useTransition();
   const publish = (visibility?: 'public' | 'unlisted') => startPublish(async () => {
+    // 저장하지 않고 게시하면 저장돼 있던 값(3D 보기 권한 등)으로 공개된다 — 화면에서 고른 것을 먼저 저장하고, 저장하지 못하면 게시하지 않는다
+    if (changed.length && (badLinkRows() || !(await saveNow()))) return;
     const r = await setProjectStatus(p.id, 'published', rightsOk, visibility ?? (p.visibility === 'unlisted' ? 'unlisted' : 'public'));
     toast({ title: t(r?.error ?? r?.message ?? 'Published'), tone: r?.error ? 'danger' : 'success' }); router.refresh();
   });
@@ -583,7 +585,7 @@ export default function EditProject() {
                   <Button variant="secondary" onClick={() => openMedia(entry('cover', 'showcase'))}>{t('Make a cover photo')}</Button>
                 </MediaSuggest>
               )}
-              {versions.length > 0 && <ModelUpload projectId={p.id} first={false} />}
+              {versions.length > 0 && <ModelUpload projectId={p.id} first={false} published={published} />}
               {litorUi && (
                 <div className="lf-se__litor">
                   <div><div className="lf-row" style={{ gap: 8 }}><span className="lf-se__rowtitle">{t('Open in Litor')}</span><Tag color="neutral">{t('Soon')}</Tag></div><div className="lf-caption">{t('Edit this model in the Litor desktop app · compatible models only')}</div></div>

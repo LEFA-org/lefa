@@ -58,7 +58,7 @@ describe.skipIf(!url)('part checks and overrides', () => {
       await db.insert(t.sessions).values({ id: createHash('sha256').update(cookie).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3600_000) });
       who[name] = { id: u!.id, cookie };
     }
-    const [p] = await db.insert(t.projects).values({ ownerId: who.maker.id, slug: `checks-${stamp}`, title: 'Steampunk Elephant', permissions: t.DEFAULT_PERMISSIONS, status: 'published', publishedAt: new Date() }).returning();
+    const [p] = await db.insert(t.projects).values({ ownerId: who.maker.id, slug: `checks-${stamp}`, title: 'Steampunk Elephant', permissions: { ...t.DEFAULT_PERMISSIONS, allowDownloads: true }, status: 'published', publishedAt: new Date() }).returning();
     project = p!.id; v1 = await version(1, V1);
     await db.update(t.projects).set({ currentRevisionId: v1 }).where(o.eq(t.projects.id, project));
     const [h] = await db.insert(t.projects).values({ ownerId: who.maker.id, slug: `checks-hidden-${stamp}`, title: 'Hidden parts', permissions: { ...t.DEFAULT_PERMISSIONS, viewParts: 'nobody' }, status: 'published', publishedAt: new Date() }).returning();
