@@ -113,7 +113,7 @@ export default function ProjectPage() {
         </div>}
         sections={tabs.filter(([tb]) => tb !== 'overview').map(([tb, l]) => ({ href: href(tb), label: t(l) }))}
         galleryHref={p.media.length > 0 ? href('gallery') : null} creatorHref={profileHref(p.owner)}
-        purchase={hasPurchaseInfo(d) ? <PurchaseInfo d={d} /> : null}
+        purchase={hasPurchaseInfo(d) ? <PurchaseInfo d={d} designDiffNote={d.story.designDiffNote} /> : null}
         extras={<>
           {d.tour && <TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} />}
           {d.sources.some((s) => s.embed) && <Videos list={d.sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}

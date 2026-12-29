@@ -177,4 +177,7 @@ button.lf-se-story__cardhead { cursor: pointer; }
   .lf-scene__side { overflow: visible; padding: 16px; background: none; }
   .lf-story__hero img { aspect-ratio: 3 / 2; border-radius: 0; }
   .lf-story__hero { margin: 0 -16px; }
+  /* 표지가 없으면 상단 단추가 제목 위에 겹치지 않게 제 줄을 차지한다 */
+  .lf-story__hero[data-bare] .lf-proj-mbar { position: static; padding: 8px; background: none; }
+  .lf-story__hero[data-bare] .lf-proj-mbar .lf-overlay-btn { color: var(--color-text-primary); background: none; }
 }

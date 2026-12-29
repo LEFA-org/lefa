@@ -41,7 +41,7 @@ export function StoryPage({ projectId, story, cover, title, description, author,
   };
   return (
     <article className="lf-story">
-      <div className="lf-story__hero">
+      <div className="lf-story__hero" data-bare={cover ? undefined : ''}>
         {cover ? <img src={cover} alt={title} /> : null}
         {mobileBar}
       </div>

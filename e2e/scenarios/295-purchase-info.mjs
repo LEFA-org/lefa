@@ -72,6 +72,22 @@ export default {
         await axe(phone, `phone ${colorScheme}`); await shot(phone, colorScheme === 'dark' ? 'phone' : 'phone-light');
       }
 
+      // 표지 없는 게시 스토리: 폰 상단 단추가 제목과 겹치지 않는다. 설계와 다른 점은 구매 정보에 보인다
+      const narrow = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const nocover = sql(`insert into projects (owner_id, title, slug, status, visibility, permissions, published_at, design_diff_note) select owner_id, 'E2E work without a cover', 'e2e-no-cover', 'published', 'public', permissions, now(), 'The trunk is chain, not bricks.' from projects where id = '${bare}' returning id`);
+      try {
+        sql(`insert into work_stories (work_id, draft, version, published, published_at) values ('${nocover}', '${story}', 1, '${story}', now())`);
+        sql(`insert into external_links (project_id, kind, label, url) values ('${nocover}', 'paid', 'E2E bare', 'https://brickshop.example/bare')`);
+        await visit(narrow, nocover);
+        const bar = await narrow.locator('.lf-proj-mbar').boundingBox();
+        const title = await narrow.getByRole('heading', { level: 1 }).boundingBox();
+        expect(bar.y + bar.height <= title.y, `phone: the top buttons cover the title (${Math.round(bar.y + bar.height)} > ${Math.round(title.y)})`);
+        await narrow.locator('#purchase').getByText('The trunk is chain, not bricks.').waitFor();
+        await shot(narrow, 'phone-nocover');
+      } finally {
+        sql(`delete from projects where id = '${nocover}'`);
+      }
+
       // 내려받기를 끈 작품 · 운영자가 숨긴 링크
       sql(`update projects set permissions = permissions || '{"allowDownloads": false}'::jsonb where id = '${full}'`);
       sql(`update external_links set hidden_at = now() where project_id = '${full}' and label = 'E2E booklet'`);
