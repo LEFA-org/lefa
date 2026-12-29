@@ -1,16 +1,16 @@
 // 스토리 본문 (W01 · S03 미리보기). 방문자 화면과 편집기의 미리보기가 같은 컴포넌트를 쓴다 (preview면 링크 · 누르기 없이)
 import { Maximize2 } from 'lucide-react';
-import { useState } from 'react';
-import { SegmentedControl } from 'ultima-ds';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
 import type { StoryFile, StoryFiles } from '@api/lib/story';
 import { sceneHref, STORY_TYPE_LABEL, type StoryBlockContent, type StoryFocus, type StoryPoint } from '@api/lib/story-config';
 import { focusTransform } from '@api/lib/web-tour-config';
+import { CompareShot } from './CompareShot';
+import { tourKinds, TourStoryBlock, type TourSource } from './TourStoryBlock';
 import '@/styles/story.css';
 
-export const blockTitle = (t: T, b: Pick<StoryBlockContent, 'type' | 'data'>) => b.data.title?.trim() || t(STORY_TYPE_LABEL[b.type]);
+export const blockTitle = (t: T, b: Pick<StoryBlockContent, 'type' | 'data'>) => b.data.title?.trim() || t(b.type === 'tour' ? 'Tour of this work' : STORY_TYPE_LABEL[b.type]);
 export const num = (i: number) => String(i + 1).padStart(2, '0');
 
 /** 사진 한 장. focus가 있으면 그 자리를 확대해 보인다 (비율은 사진 그대로라 좌표가 어긋나지 않는다) */
@@ -23,19 +23,24 @@ export function Shot({ file, focus, alt, className = '' }: { file: StoryFile | u
   );
 }
 
-type Props = { blocks: StoryBlockContent[]; files: StoryFiles; projectId: string; preview?: boolean; selected?: string | null };
+type Props = { blocks: StoryBlockContent[]; files: StoryFiles; projectId: string; preview?: boolean; selected?: string | null; tour?: TourSource };
 
-export function StoryView({ blocks, files, projectId, preview, selected }: Props) {
-  return <>{blocks.map((b) => <Block key={b.id} b={b} files={files} projectId={projectId} preview={preview} selected={selected === b.id} />)}</>;
+export function StoryView({ blocks, files, projectId, preview, selected, tour }: Props) {
+  return <>{blocks.map((b) => <Block key={b.id} b={b} files={files} projectId={projectId} preview={preview} selected={selected === b.id} tour={tour} />)}</>;
 }
 
-function Block({ b, files, projectId, preview, selected }: { b: StoryBlockContent; files: StoryFiles; projectId: string; preview?: boolean; selected: boolean }) {
+function Block({ b, files, projectId, preview, selected, tour }: { b: StoryBlockContent; files: StoryFiles; projectId: string; preview?: boolean; selected: boolean; tour?: TourSource }) {
   const t = useT();
   const { data, type } = b;
   if (type === 'related') return null; // 관련 정보는 본문 아래 칸(시리즈 · 전시)을 켜고 끈다
   const title = blockTitle(t, b);
   const id = preview ? undefined : `story-${b.id}`;
   const frame = { id, className: `lf-story__block lf-story__block--${type}`, 'data-selected': selected || undefined, 'aria-label': title };
+  if (type === 'tour') {
+    // 보여줄 것이 없으면 방문자에게는 칸도 없다. 미리보기에는 이유를 남긴다
+    if (tour && tourKinds(data, tour).length) return <section {...frame}><TourStoryBlock title={title} data={data} tour={tour} preview={preview} /></section>;
+    return preview ? <section {...frame}><h2 className="lf-story__h">{title}</h2><p className="lf-muted">{t('No published web tour or 3D model to show yet.')}</p></section> : null;
+  }
   if (type === 'statement') {
     const [lead = '', ...rest] = (data.text ?? '').trim().split(/\n+/);
     return (
@@ -106,21 +111,19 @@ function Picture({ p, files, name, href }: { p: StoryPoint; files: StoryFiles; n
   return href ? <Link href={href} className="lf-story__open">{shot}</Link> : shot;
 }
 
-/** 설계와 실물: 넓으면 나란히, 좁으면 탭으로 바꿔 본다 */
+/** 설계와 실물: 쪽마다 구도와 설명. 넓으면 나란히, 좁으면 위아래 */
 function Compare({ b, files }: { b: StoryBlockContent; files: StoryFiles }) {
-  const t = useT(); const [side, setSide] = useState('after');
-  const sides = [['before', b.data.beforeMediaId, t('First design')], ['after', b.data.afterMediaId, t('Finished build')]] as const;
-  const both = !!(b.data.beforeMediaId && b.data.afterMediaId);
+  const t = useT(); const d = b.data;
+  const sides = [['before', d.beforeMediaId, d.beforeFocus, d.beforeText, t('First design')], ['after', d.afterMediaId, d.afterFocus, d.afterText, t('Finished build')]] as const;
   return (
-    <div className="lf-story__compare" data-side={both ? side : undefined}>
-      {both && <div className="lf-story__comparetabs"><SegmentedControl aria-label={blockTitle(t, b)} value={side} onValueChange={setSide} options={sides.map(([value, , label]) => ({ value, label }))} /></div>}
-      {sides.map(([key, mediaId, label]) => mediaId && (
+    <div className="lf-story__compare">
+      {sides.map(([key, mediaId, focus, text, label]) => mediaId && (
         <figure key={key} data-key={key}>
-          <Shot file={files[mediaId]} alt={label} />
-          <figcaption>{label}</figcaption>
+          <CompareShot file={files[mediaId]} focus={focus} alt={label} />
+          <figcaption><b>{label}</b>{text?.trim() && <p className="lf-muted">{text}</p>}</figcaption>
         </figure>
       ))}
-      {b.data.text?.trim() && <p className="lf-muted lf-story__comparetext">{b.data.text}</p>}
+      {d.text?.trim() && <p className="lf-muted lf-story__comparetext">{d.text}</p>}
     </div>
   );
 }

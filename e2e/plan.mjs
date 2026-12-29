@@ -243,6 +243,8 @@ ORDER.push('298-explore-home'); NEEDS['298-explore-home'] = [];
 ORDER.push('299-creator-search'); NEEDS['299-creator-search'] = [];
 // Media Lab IA 남은 항목: 포인트 대체 설명 · 출력 전 작가명 · 워터마크 · 실패한 사진만 바꿔 다시 (자기 계정)
 ORDER.push('310-media-rest'); NEEDS['310-media-rest'] = [];
+// 전시 구성의 투어 블록 · 설계와 실물 (CREATOR_SPACE_ENABLED): 시드의 3D · 사진이 있는 작품에 웹 투어를 게시해 쓰고 되돌린다
+ORDER.push('311-story-blocks'); NEEDS['311-story-blocks'] = [];
 // 전시 구성에서 대표 이미지 · 시리즈 연결 · 미리보기 크기, 표현 목적 설명 (시드 계정 sana)
 ORDER.push('312-story-edit'); NEEDS['312-story-edit'] = [];
 // 스토리 시작 흐름 (질문 3개 · 두 입구, CREATOR_SPACE_ENABLED): 시드 계정 sana의 사진으로 임시 작품을 만든다

@@ -1,6 +1,6 @@
 // 전시 구성 (S03) · 게시 전 확인 (S04), /studio/projects/:id/story. 작품 주인만. CREATOR_SPACE_ENABLED가 꺼져 있으면 404.
 // 넓으면 블록 목록 · 방문자 미리보기 · 고른 블록 편집 세 칸, 휴대폰은 편집 | 방문자 미리보기 탭. 고친 뒤 2초 지나면 저장하고, 다른 탭이 먼저 저장했으면 덮어쓰지 않고 알린다
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Columns2, Copy, Eye, FileText, Globe, Image as ImageIcon, Layers, Link2, Lock, Map as MapIcon, Pencil, Play, Plus, QrCode, Quote, Trash2, Upload, ZoomIn } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Columns2, Copy, Eye, FileText, Globe, Image as ImageIcon, Layers, Link2, Lock, Map as MapIcon, Pencil, Play, Plus, QrCode, Quote, RefreshCw, Rotate3d, Trash2, Upload, ZoomIn } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Dialog, DropdownMenu, IconButton, Input, MenuItem, NativeSelect, SegmentedControl, Switch, Tag, Textarea, useToast } from 'ultima-ds';
@@ -13,6 +13,8 @@ import { PreviewFrame, type PreviewSize } from '@/components/story/edit/PreviewF
 import { RelatedPreview } from '@/components/story/edit/RelatedPreview';
 import { SeriesLinkPanel } from '@/components/story/edit/SeriesLinkPanel';
 import { blockTitle, Shot, StoryView } from '@/components/story/StoryView';
+import { ComparePanel } from '@/components/story/edit/ComparePanel';
+import { TourPanel } from '@/components/story/edit/TourPanel';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { useNarrow } from '@/components/tour/TourBlock';
 import { apiClientLoader } from '@/lib/api';
@@ -31,13 +33,13 @@ export const clientLoader = apiClientLoader<typeof load>('studio-project-story')
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Story');
 
-const ICON: Record<StoryType, typeof Quote> = { statement: Quote, scene: MapIcon, detail: ZoomIn, technique: Layers, journal: FileText, compare: Columns2, video: Play, related: Link2 };
+const ICON: Record<StoryType, typeof Quote> = { statement: Quote, tour: Rotate3d, scene: MapIcon, detail: ZoomIn, technique: Layers, journal: FileText, compare: Columns2, video: Play, related: Link2 };
 const uid = () => crypto.randomUUID();
 const move = <X,>(list: X[], from: number, to: number) => { const next = [...list]; const [x] = next.splice(from, 1); next.splice(to, 0, x!); return next; };
 const newPoint = (p: Partial<StoryPoint> = {}): StoryPoint => ({ id: uid(), title: '', description: '', alt: '', mediaId: null, focus: null, ...p });
 const newBlock = (type: StoryType): StoryBlockContent => ({
   id: uid(), type, hidden: false,
-  data: { title: '', ...(type === 'journal' ? { entries: [] } : type === 'related' ? {} : { text: '' }), ...(POINT_TYPES.includes(type) ? { points: [] } : {}), ...(type === 'compare' ? { beforeMediaId: null, afterMediaId: null } : {}), ...(type === 'video' ? { mediaId: null } : {}) },
+  data: { title: '', ...(type === 'journal' ? { entries: [] } : type === 'related' || type === 'tour' ? {} : { text: '' }), ...(type === 'tour' ? { web: true, model: true, first: 'web' as const } : {}), ...(POINT_TYPES.includes(type) ? { points: [] } : {}), ...(type === 'compare' ? { beforeMediaId: null, afterMediaId: null } : {}), ...(type === 'video' ? { mediaId: null } : {}) },
 });
 /** 사본: 블록 · 장면 id를 새로 (감상은 원래 장면에 남는다) */
 const copyBlock = (b: StoryBlockContent): StoryBlockContent => ({
@@ -49,7 +51,8 @@ function summary(t: T, b: StoryBlockContent): string {
   const parts = b.type === 'statement' ? [t.ctx('Text', 'story'), t('{n} characters', { n: (d.text ?? '').length })]
     : POINT_TYPES.includes(b.type) ? [t.ctx('{n} scenes', 'story', { n: d.points?.length ?? 0 })]
     : b.type === 'journal' ? [t('{n} chosen entries', { n: d.entries?.length ?? 0 })]
-    : b.type === 'compare' ? [t('{n} comparison', { n: d.beforeMediaId && d.afterMediaId ? 1 : 0 })]
+    : b.type === 'compare' ? [t('{n} comparison', { n: d.beforeMediaId && d.afterMediaId ? 1 : 0 }), t('{n} descriptions', { n: [d.beforeText, d.afterText].filter((x) => x?.trim()).length })]
+    : b.type === 'tour' ? [...(d.web !== false ? [t('Web tour')] : []), ...(d.model !== false ? [t('Look around in 3D')] : [])]
     : b.type === 'video' ? [t(d.mediaId ? 'One video' : 'No video yet')]
     : [t('Series · exhibitions')];
   return (b.hidden ? [t('Hidden'), ...parts] : parts).join(' · ');
@@ -136,7 +139,7 @@ function Editor() {
   const [copying, setCopying] = useState(false);
   const mine = () => {
     const base = new Map((JSON.parse(savedJson) as StoryDoc).blocks.map((b) => [b.id, JSON.stringify(b)]));
-    return doc.blocks.filter((b) => base.get(b.id) !== JSON.stringify(b));
+    return doc.blocks.filter((b) => b.type !== 'tour' && base.get(b.id) !== JSON.stringify(b)); // 투어 블록은 하나라 사본을 만들지 않는다
   };
   const keepCopy = async () => {
     setCopying(true);
@@ -180,7 +183,8 @@ function Editor() {
   const preview = (
     <div className="lf-story lf-story--preview" data-testid="story-preview">
       {cover}
-      <StoryView blocks={shown.blocks} files={files} projectId={d.work.id} preview selected={view === 'edit' ? selected : null} />
+      <StoryView blocks={shown.blocks} files={files} projectId={d.work.id} preview selected={view === 'edit' ? selected : null}
+        tour={{ web: d.tour.web?.view ?? null, model: d.tour.model?.everyone ? () => <p className="lf-shot lf-muted" style={{ display: 'grid', placeItems: 'center', padding: 16 }}>{t('You can turn the 3D model on the work page.')}</p> : null }} />
       <RelatedPreview related={d.related} selected={view === 'edit' && block?.type === 'related'} />
     </div>
   );
@@ -198,7 +202,7 @@ function Editor() {
       <div className="lf-row lf-row--between">
         <h2 className="lf-h2">{narrow ? t('Blocks {n}', { n: blocks.length + 1 }) : t('Blocks')}</h2>
         <DropdownMenu aria-label={t('Add block')} width={240} trigger={<Button variant="secondary" size="sm" leadingIcon={<Plus size={16} />}>{t('Add block')}</Button>}>
-          {STORY_TYPES.map((type) => { const Icon = ICON[type]; return <MenuItem key={type} icon={<Icon size={16} />} onClick={() => add(type)}>{t(STORY_TYPE_LABEL[type])}</MenuItem>; })}
+          {STORY_TYPES.filter((type) => type !== 'tour' || !blocks.some((b) => b.type === 'tour')).map((type) => { const Icon = ICON[type]; return <MenuItem key={type} icon={<Icon size={16} />} onClick={() => add(type)}>{t(STORY_TYPE_LABEL[type])}</MenuItem>; })}
         </DropdownMenu>
       </div>
       <div className="lf-se-story__card" data-fixed data-on={(narrow ? selected === 'cover' : !block) || undefined}>
@@ -211,7 +215,7 @@ function Editor() {
       </div>
       <ol>
         {blocks.map((b, i) => {
-          const Icon = ICON[b.type]; const name = blockTitle(t, b); const on = selected === b.id;
+          const Icon = ICON[b.type]; const name = b.type === 'tour' ? t('Tour block') : blockTitle(t, b); const on = selected === b.id;
           return (
             <li key={b.id} className="lf-se-story__card" data-on={on || undefined} data-hidden={b.hidden || undefined} data-testid="story-block">
               <button type="button" className="lf-se-story__cardhead" aria-pressed={on} onClick={() => setSelected(b.id)}>
@@ -221,11 +225,11 @@ function Editor() {
               <div className="lf-se-story__tools">
                 <IconButton variant="ghost" icon={<ArrowUp size={16} />} aria-label={t('Move {name} up', { name })} disabled={i === 0} onClick={() => setBlocks(move(blocks, i, i - 1))} />
                 <IconButton variant="ghost" icon={<ArrowDown size={16} />} aria-label={t('Move {name} down', { name })} disabled={i === blocks.length - 1} onClick={() => setBlocks(move(blocks, i, i + 1))} />
-                <IconButton variant="ghost" icon={<Copy size={16} />} aria-label={t('Duplicate {name}', { name })} disabled={blocks.length >= STORY_LIMITS.blocks} onClick={() => { const c = copyBlock(b); setBlocks([...blocks.slice(0, i + 1), c, ...blocks.slice(i + 1)]); setSelected(c.id); }} />
+                <IconButton variant="ghost" icon={<Copy size={16} />} aria-label={t('Duplicate {name}', { name })} disabled={b.type === 'tour' || blocks.length >= STORY_LIMITS.blocks} onClick={() => { const c = copyBlock(b); setBlocks([...blocks.slice(0, i + 1), c, ...blocks.slice(i + 1)]); setSelected(c.id); }} />
                 <IconButton variant="ghost" icon={<Trash2 size={16} />} aria-label={t('Delete {name}', { name })} onClick={() => void remove(b)} />
                 <label className="lf-se-story__switch"><Switch checked={!b.hidden} aria-label={t('Show {name}', { name })} onChange={(e) => { const hide = !e.target.checked; setBlocks(blocks.map((x) => (x.id === b.id ? { ...x, hidden: hide } : x))); }} /></label>
               </div>
-              {narrow && on && <Button variant="soft" style={{ width: '100%' }} leadingIcon={<Pencil size={16} />} onClick={() => { setEditing(true); window.scrollTo(0, 0); }}>{POINT_TYPES.includes(b.type) ? t('Edit {n} scenes', { n: b.data.points?.length ?? 0 }) : t('Edit this block')}</Button>}
+              {narrow && on && <Button variant="soft" style={{ width: '100%' }} leadingIcon={<Pencil size={16} />} onClick={() => { setEditing(true); window.scrollTo(0, 0); }}>{b.type === 'tour' ? t('Tour block settings') : POINT_TYPES.includes(b.type) ? t('Edit {n} scenes', { n: b.data.points?.length ?? 0 }) : t('Edit this block')}</Button>}
             </li>
           );
         })}
@@ -235,6 +239,7 @@ function Editor() {
   );
 
   const panel = !block ? <CoverPanel workId={d.work.id} cover={d.work.cover} edit={d.edit} />
+    : block.type === 'tour' ? <TourPanel block={block} info={d.tour} workId={d.work.id} patch={(data) => patch(block.id, data)} onShow={(on) => setBlocks(blocks.map((x) => (x.id === block.id ? { ...x, hidden: !on } : x)))} />
     : block.type === 'related' ? <SeriesLinkPanel key={block.id} workId={d.work.id} series={d.edit.series} />
     : <BlockPanel key={block.id} block={block} patch={(data) => patch(block.id, data)} files={files} library={library} upload={upload} viewpoints={d.viewpoints} posts={d.posts} />;
 
@@ -292,6 +297,7 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }:
   const addPoint = (p?: Partial<StoryPoint>) => { const n = newPoint(p); patch({ points: [...points, n] }); setPointId(n.id); };
   const setEntry = (id: string, v: object) => patch({ entries: entries.map((e) => (e.id === id ? { ...e, ...v } : e)) });
   const pick = { files, library, upload };
+  if (type === 'compare') return <ComparePanel data={data} patch={patch} files={files} photo={(label, value, onChange) => <PhotoField {...pick} compact label={label} value={value} onChange={onChange} />} />;
   return (
     <section className="lf-stack" style={{ gap: 14 }} aria-label={t(STORY_TYPE_LABEL[type])}>
       <h2 className="lf-h2">{t(STORY_TYPE_LABEL[type])}</h2>
@@ -369,12 +375,6 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }:
           )}
         </>
       )}
-      {type === 'compare' && (
-        <>
-          <PhotoField {...pick} label={t('First design')} value={data.beforeMediaId ?? null} onChange={(beforeMediaId) => patch({ beforeMediaId })} />
-          <PhotoField {...pick} label={t('Finished build')} value={data.afterMediaId ?? null} onChange={(afterMediaId) => patch({ afterMediaId })} />
-        </>
-      )}
       {type === 'video' && (
         <label className="lf-se-story__field"><span>{t('Video')}</span>
           <NativeSelect value={data.mediaId ?? ''} onChange={(e) => patch({ mediaId: e.target.value || null })}>
@@ -388,15 +388,15 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }:
   );
 }
 
-function PhotoField({ label, value, onChange, files, library, upload }: { label: string; value: string | null; onChange: (id: string | null) => void; files: StoryFiles; library: string[]; upload: (f: File) => Promise<string | null> }) {
+function PhotoField({ label, value, onChange, files, library, upload, compact }: { compact?: boolean; label: string; value: string | null; onChange: (id: string | null) => void; files: StoryFiles; library: string[]; upload: (f: File) => Promise<string | null> }) {
   const t = useT(); const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const input = useRef<HTMLInputElement>(null);
   const photos = library.filter((id) => files[id] && !files[id]!.video);
   return (
     <div className="lf-se-story__field">
-      <span>{label}</span>
+      {!compact && <span>{label}</span>}
       <div className="lf-row" style={{ gap: 8 }}>
-        {value && files[value] && <img className="lf-se-story__picked" src={files[value]!.url} alt="" />}
-        <Button variant="secondary" size="sm" leadingIcon={<ImageIcon size={16} />} aria-label={`${t('Choose photo')}: ${label}`} onClick={() => setOpen(true)}>{t('Choose photo')}</Button>
+        {!compact && value && files[value] && <img className="lf-se-story__picked" src={files[value]!.url} alt="" />}
+        <Button variant="secondary" size="sm" leadingIcon={compact && value ? <RefreshCw size={16} /> : <ImageIcon size={16} />} aria-label={`${t(compact && value ? 'Change photo' : 'Choose photo')}: ${label}`} onClick={() => setOpen(true)}>{t(compact && value ? 'Change photo' : 'Choose photo')}</Button>
         {value && <Button variant="ghost" size="sm" aria-label={`${t('Remove')}: ${label}`} onClick={() => onChange(null)}>{t('Remove')}</Button>}
       </div>
       <Dialog open={open} onOpenChange={setOpen} title={t('Choose photo')} description={t('Photos from this work. Location data is removed from what you publish.')}

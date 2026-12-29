@@ -277,3 +277,4 @@ import { creatorSearch } from './ko/creator-search'; Object.assign(ko, creatorSe
 import { restFeedback } from './ko/rest-feedback'; Object.assign(ko, restFeedback); // 피드백 (R16 · F01)
 import { restMedia } from './ko/rest-media'; Object.assign(ko, restMedia); // Media Lab · 출력 전 작가명 · 워터마크
 import { uiWizard } from './ko/ui-wizard'; Object.assign(ko, uiWizard); // 스토리 시작 흐름
+import { uiStoryBlocks } from './ko/ui-story-blocks'; Object.assign(ko, uiStoryBlocks); // 투어 블록 · 설계와 실물

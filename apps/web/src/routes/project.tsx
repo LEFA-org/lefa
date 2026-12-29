@@ -115,7 +115,11 @@ function ProjectView() {
           {t('You’re the only one who sees this note. The work is hidden from search, Explore and your profile, and search engines are asked not to list it.')}
         </Alert>
       )}
-      <StoryPage projectId={p.id} story={d.story} cover={p.cover?.url ?? p.media.find((m) => m.kind !== 'video')?.url ?? null} title={p.title} description={p.description}
+      <StoryPage projectId={p.id} story={d.story} tour={{
+        web: d.tour ?? null, start: d.tourPoint,
+        // 3D는 3D 탭과 같은 조건(has3d = 볼 수 있는 사람만). 둘러보기만 — 댓글 핀은 3D 탭에서
+        model: has3d && sel ? () => <ModelStage revisionId={sel.id} target={{ kind: 'project', id: p.id }} pins={[]} signedIn={!!viewerId} canAnnotate={false} defaultView={sel.camera ?? null} autoRotate={p.showcase.autoRotate} rotateSpeed={p.showcase.speed} background={p.showcase.background} edges={p.showcase.edges} /> : null,
+      }} cover={p.cover?.url ?? p.media.find((m) => m.kind !== 'video')?.url ?? null} title={p.title} description={p.description}
         author={<>
           <Link href={profileHref(p.owner)} className="lf-row" style={{ gap: 8 }}><CreatorAvatar c={p.owner} size="sm" /><b>{p.owner.displayName}</b></Link>
           {p.owner.founding && <FoundingTag />}
@@ -139,7 +143,8 @@ function ProjectView() {
         galleryHref={p.media.length > 0 ? href('gallery') : null} creatorHref={profileHref(p.owner)}
         purchase={hasPurchaseInfo(d) ? <PurchaseInfo d={d} designDiffNote={d.story.designDiffNote} /> : null}
         extras={<>
-          {d.tour && <TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} />}
+          {/* 투어 블록이 없는 구성은 지금처럼 본문 아래에 */}
+          {d.tour && !d.story.blocks.some((b) => b.type === 'tour') && <TourBlock view={d.tour} start={d.tourPoint} manageHref={p.isOwner ? `/studio/projects/${p.id}/tour` : undefined} />}
           {d.sources.some((s) => s.embed) && <Videos list={d.sources.filter((s) => s.embed)} poster={p.cover?.url ?? null} owner={p.owner.displayName} />}
           <SideCards d={d} href={href} gathered={hasPurchaseInfo(d)} />
           {p.tags.length > 0 && <div className="lf-tagwrap">{p.tags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}&tab=projects`} className="lf-proj-tag">#{tag}</Link>)}</div>}
