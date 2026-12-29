@@ -147,7 +147,7 @@ describe.skipIf(!url)('media lab v2 export', () => {
     const requested = { snapshot: asked, projectRevision: before.revision, modelRevisionId: revId };
     // 그 뒤에 모델 버전을 바꿨다
     const [r2] = await db.insert(t.revisions).values({ projectId: workId, number: 2, source: 'web_upload', sourceFileKey: `sources/${workId}/2/x.ldr`, sourceFileName: 'x.ldr', status: 'ready',
-      packageKey: `packages/${workId}/2`, partCount: 62, capabilities: { view3d: true } }).returning();
+      packageKey: `packages/${workId}/2`, partCount: 62, capabilities: { view3d: true, partSelection: true, poses: false } }).returning();
     const pinned = o.and(o.eq(t.mediaProjectAssets.projectId, mp.work), o.eq(t.mediaProjectAssets.kind, 'model'));
     await db.update(t.mediaProjectAssets).set({ revisionId: r2!.id }).where(pinned);
     try {
@@ -163,7 +163,7 @@ describe.skipIf(!url)('media lab v2 export', () => {
       await jobs.cancelJob(who.a.id, again.jobId);
       // 남의 작품의 버전은 고를 수 없다
       const [op] = await db.insert(t.projects).values({ ownerId: who.b.id, title: 'other', slug: `mx-other-${stamp}`, permissions: t.DEFAULT_PERMISSIONS }).returning();
-      const [or] = await db.insert(t.revisions).values({ projectId: op!.id, number: 1, source: 'web_upload', sourceFileKey: 'x', sourceFileName: 'x.ldr', status: 'ready', packageKey: 'packages/x', capabilities: { view3d: true } }).returning();
+      const [or] = await db.insert(t.revisions).values({ projectId: op!.id, number: 1, source: 'web_upload', sourceFileKey: 'x', sourceFileName: 'x.ldr', status: 'ready', packageKey: 'packages/x', capabilities: { view3d: true, partSelection: true, poses: false } }).returning();
       expect(await start(who.a, { mediaProjectId: mp.work, requested: { ...requested, modelRevisionId: or!.id } })).toMatchObject({ code: 'no_model' });
       expect(await start(who.a, { mediaProjectId: mp.work, requested: { snapshot: asked } })).toMatchObject({ code: 'bad_input' });
     } finally {
