@@ -4,6 +4,7 @@ import 'wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css';
 import 'ultima-ds/styles.css';
 import './globals.css';
 import './styles/discover.css';
+import './styles/explore-home.css';
 import './styles/project.css';
 import './styles/post.css';
 import './styles/studio.css';
