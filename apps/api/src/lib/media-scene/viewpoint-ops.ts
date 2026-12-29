@@ -1,0 +1,208 @@
+// 관람 포인트의 순수 규칙 (PRD v3.1 R02 · R03): 추가 · 수정 · 순서 · 삭제, 카드뉴스 페이지, 영상 장면, 원본 비교. 서버 · 편집기 · 테스트가 같이 쓴다.
+import { DEFAULT_MEDIA_CLIP } from './media-clip';
+import { createClip, createScene, createTrack, emptySnapshot } from './ops';
+import { placeScenes, photoScene, titleBox } from './photo-templates';
+import { stillSnapshot } from './still';
+import { SLOT_STYLE } from './title-slot';
+import { DEFAULT_FPS, secondsToFrames, sortedScenes, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
+import type { OpResult } from './ops';
+import { VIEWPOINT_ZOOM } from './viewpoint-check';
+import { MAX_VIEWPOINTS, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX, type PhotoViewpointSource, type Viewpoint } from './viewpoints';
+
+/** 영상의 장면 길이 (초). TBD */
+export const VIEWPOINT_VIDEO = { wholeS: 2, moveS: 0.8, holdS: 2 } as const;
+export const CARD_RATIOS = ['4:5', '1:1'] as const;
+export type ViewpointFormat = 'card-news' | 'tour-video';
+
+export type PhotoViewpoint = Viewpoint & { source: PhotoViewpointSource };
+export const isPhotoViewpoint = (p: Viewpoint): p is PhotoViewpoint => p.source.kind === 'photo';
+export const viewpointsOf = (s: ProjectSnapshot): Viewpoint[] => s.viewpoints ?? [];
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
+const cleanSource = (src: PhotoViewpointSource): PhotoViewpointSource => ({ kind: 'photo', fileId: src.fileId, cx: clamp(src.cx, 0, 1), cy: clamp(src.cy, 0, 1), zoom: clamp(src.zoom, VIEWPOINT_ZOOM.min, VIEWPOINT_ZOOM.max) });
+
+/**
+ * 원본 사진이 빠졌거나(파일에서 지움) 바뀐(장면이 다른 사진을 쓴다) 포인트의 id — 편집기가 다시 지정해 달라고 한다.
+ * 장면이 사진을 하나도 쓰지 않으면(모델만 있는 영상) 프로젝트에 있는 사진이면 된다
+ */
+export function invalidViewpointIds(s: ProjectSnapshot): string[] {
+  const images = new Set(s.assets.filter((a) => a.kind === 'image').map((a) => a.id));
+  // 영상으로 만든 작업의 포인트 장면은 포인트를 따라 만든 것이라 "지금 쓰는 사진"의 근거가 아니다
+  const used = new Set(s.scenes.filter((x) => s.viewpointFormat !== 'tour-video' || !x.id.startsWith('scene-vp-')).flatMap((x) => x.assetRefs).filter((id) => images.has(id)));
+  /** 그 포인트의 장면에서 사진을 바꿨다 (영상으로 만든 작업) */
+  const swapped = (p: PhotoViewpoint) => {
+    const own = s.viewpointFormat === 'tour-video' ? s.scenes.find((x) => x.id === `scene-vp-${p.id}`) : undefined;
+    return !!own && !own.assetRefs.includes(p.source.fileId);
+  };
+  return viewpointsOf(s).filter((p) => isPhotoViewpoint(p) && (!images.has(p.source.fileId) || swapped(p) || (used.size > 0 && !used.has(p.source.fileId)))).map((p) => p.id);
+}
+
+/**
+ * 사람이 포인트를 어느 사진에 지정했으면 그 작업이 쓰는 사진으로 적는다: 카드뉴스는 정지 장면의 사진 목록에 더하고(그리는 것은 첫 사진),
+ * 영상은 그 포인트 장면의 사진을 바꾼다. 다른 작업은 그대로
+ */
+function withPointPhoto(s: ProjectSnapshot, pointId: string, fileId: string): ProjectSnapshot {
+  if (s.viewpointFormat === 'card-news') return { ...s, scenes: s.scenes.map((x, i) => (i || x.assetRefs.includes(fileId) ? x : { ...x, assetRefs: [...x.assetRefs, fileId] })) };
+  if (s.viewpointFormat === 'tour-video') return { ...s, scenes: s.scenes.map((x) => (x.id === `scene-vp-${pointId}` ? { ...x, assetRefs: [fileId] } : x)) };
+  return s;
+}
+
+/** 영상으로 만든 작업이면 장면을 포인트에 맞춘다 (자막은 남긴다 — resetCaptions의 포인트만 새 문구로) */
+function done(s: ProjectSnapshot, viewpoints: Viewpoint[], resetCaptions: string[] = []): OpResult {
+  const next = { ...s, viewpoints };
+  return next.viewpointFormat === 'tour-video' ? syncViewpointVideo(next, resetCaptions) : { ok: true, snapshot: next };
+}
+
+export type NewViewpoint = { id: string; fileId: string; cx: number; cy: number; zoom?: number; title?: string; description?: string };
+export function addViewpoint(s: ProjectSnapshot, p: NewViewpoint): OpResult {
+  const list = viewpointsOf(s);
+  if (list.length >= MAX_VIEWPOINTS || list.some((x) => x.id === p.id)) return { ok: false, reason: 'out-of-range' };
+  if (!s.assets.some((a) => a.id === p.fileId && a.kind === 'image')) return { ok: false, reason: 'asset-gone' };
+  return done(withPointPhoto(s, p.id, p.fileId), [...list, { id: p.id, title: (p.title ?? '').slice(0, VIEWPOINT_TITLE_MAX), description: (p.description ?? '').slice(0, VIEWPOINT_DESCRIPTION_MAX), source: cleanSource({ kind: 'photo', fileId: p.fileId, cx: p.cx, cy: p.cy, zoom: p.zoom ?? VIEWPOINT_ZOOM.initial }) }]);
+}
+
+export type ViewpointPatch = { title?: string; description?: string; fileId?: string; cx?: number; cy?: number; zoom?: number };
+/** 문구 고치기 · 사진 위 다시 지정 · 확대 */
+export function updateViewpoint(s: ProjectSnapshot, id: string, patch: ViewpointPatch): OpResult {
+  const p = viewpointsOf(s).find((x) => x.id === id);
+  if (!p || !isPhotoViewpoint(p)) return { ok: false, reason: 'not-found' };
+  if (patch.fileId !== undefined && !s.assets.some((a) => a.id === patch.fileId && a.kind === 'image')) return { ok: false, reason: 'asset-gone' };
+  const { title, description, ...at } = patch;
+  const next: Viewpoint = { ...p, ...(title !== undefined ? { title: title.slice(0, VIEWPOINT_TITLE_MAX) } : {}), ...(description !== undefined ? { description: description.slice(0, VIEWPOINT_DESCRIPTION_MAX) } : {}), source: cleanSource({ ...p.source, ...at }) };
+  const at2 = patch.fileId !== undefined ? withPointPhoto(s, id, patch.fileId) : s;
+  return done(at2, viewpointsOf(s).map((x) => (x.id === id ? next : x)), title !== undefined || description !== undefined ? [id] : []);
+}
+
+export function moveViewpoint(s: ProjectSnapshot, from: number, to: number): OpResult {
+  const list = [...viewpointsOf(s)];
+  if (!list[from] || to < 0 || to >= list.length) return { ok: false, reason: 'not-found' };
+  const [m] = list.splice(from, 1); list.splice(to, 0, m!);
+  return done(s, list);
+}
+
+export function removeViewpoint(s: ProjectSnapshot, id: string): OpResult {
+  if (!viewpointsOf(s).some((p) => p.id === id)) return { ok: false, reason: 'not-found' };
+  return done(s, viewpointsOf(s).filter((p) => p.id !== id));
+}
+
+// ── 영상: 전체 → 포인트 순 ──
+const captionId = (slot: 'title' | 'sub', pointId: string) => `text-vp-${slot}-${pointId}`;
+const CAPTION_TRACKS = { title: 'track-vp-title', sub: 'track-vp-sub' } as const;
+
+export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] = []): OpResult {
+  const fps = s.fps; const invalid = new Set(invalidViewpointIds(s));
+  const old = new Map(s.scenes.map((x) => [x.id, x]));
+  // 다시 지정이 필요한 포인트는 만들어 둔 장면이 있으면 그대로 두고, 없으면 만들지 않는다
+  const points = viewpointsOf(s).filter((p): p is PhotoViewpoint => isPhotoViewpoint(p) && (!invalid.has(p.id) || old.has(`scene-vp-${p.id}`)));
+  const move = Math.max(1, secondsToFrames(VIEWPOINT_VIDEO.moveS, fps));
+  const background = s.scenes[0]?.environment.background ?? 'studio_dark';
+  /** 같은 장면이 있으면 사람이 고친 길이 · 전환 · 배경은 남긴다 */
+  const keep = (next: Scene): Scene => { const o = old.get(next.id); return o ? { ...next, name: o.name, durationFrames: o.durationFrames, environment: o.environment, transition: o.transition } : next; };
+  const first = points[0]?.source.fileId ?? s.assets.find((a) => a.kind === 'image')?.id;
+  const whole = keep(photoScene({ id: 'scene-vp-whole', name: 'Whole', order: 0, durationFrames: secondsToFrames(VIEWPOINT_VIDEO.wholeS, fps), assetRefs: first ? [first] : [], mediaClip: { ...DEFAULT_MEDIA_CLIP, fit: 'fit', end: 'loop' } }, background));
+  const scenes = points.map((p, i) => {
+    const prev = points[i - 1]?.source.fileId === p.source.fileId ? points[i - 1]!.source : null;
+    if (invalid.has(p.id)) return old.get(`scene-vp-${p.id}`)!;
+    return keep(photoScene({
+      id: `scene-vp-${p.id}`, name: `Point ${i + 1}`, order: i + 1, durationFrames: move + secondsToFrames(VIEWPOINT_VIDEO.holdS, fps), assetRefs: [p.source.fileId], mediaClip: { ...DEFAULT_MEDIA_CLIP, fit: 'fill', end: 'loop' },
+      mediaMotion: { zoomFrom: prev?.zoom ?? 1, zoomTo: p.source.zoom, easing: 'ease-in-out', focus: { from: prev ? { x: prev.cx, y: prev.cy } : { x: 0.5, y: 0.5 }, to: { x: p.source.cx, y: p.source.cy } }, ...(prev ? {} : { fromFit: true }), moveFrames: move },
+    }, background));
+  }).map((x, i) => ({ ...x, order: i + 1 }));
+  const others = sortedScenes(s.scenes).filter((x) => !x.id.startsWith('scene-vp-'));
+  const list = [whole, ...scenes, ...others].map((x, i) => ({ ...x, order: i }));
+  // 자막은 따로 다시 놓는다 (사람이 고친 글자 · 모양은 클립에서 가져온다)
+  const clips = new Map(s.tracks.flatMap((t) => t.clips).map((c) => [c.id, c]));
+  const bare = { ...s, tracks: s.tracks.filter((t) => t.id !== CAPTION_TRACKS.title && t.id !== CAPTION_TRACKS.sub) };
+  const placed = placeScenes(bare, list);
+  if (!placed.ok) return placed;
+  const at = new Map(placed.snapshot.scenes.map((x) => [x.id, x]));
+  const box = titleBox(s.aspect);
+  const track = (slot: 'title' | 'sub'): Track | null => {
+    const made = points.flatMap((p) => {
+      const sc = at.get(`scene-vp-${p.id}`)!; const content = slot === 'title' ? p.title : p.description;
+      const prev = resetCaptions.includes(p.id) ? undefined : clips.get(captionId(slot, p.id));
+      // 이미 있던 장면에 자막이 없으면 사람이 지운 것
+      if (!prev && !resetCaptions.includes(p.id) && old.has(sc.id)) return [];
+      if (!prev && !content.trim()) return [];
+      const style = { size: SLOT_STYLE[slot].size, weight: SLOT_STYLE[slot].weight, color: background === 'studio_dark' || background === 'brick_red' ? '#ffffff' : '#161616', align: 'left' as const };
+      const base = prev ?? createClip({ id: captionId(slot, p.id), type: 'text', startFrame: 0, durationFrames: sc.durationFrames, box: box[slot], text: { binding: 'custom', content }, textStyle: style });
+      return [{ ...base, startFrame: sc.startFrame, durationFrames: sc.durationFrames, inFrame: 0, outFrame: sc.durationFrames, fadeInFrames: Math.min(base.fadeInFrames, Math.floor(sc.durationFrames / 3)), fadeOutFrames: Math.min(base.fadeOutFrames, Math.floor(sc.durationFrames / 3)) }];
+    });
+    return made.length ? createTrack({ id: CAPTION_TRACKS[slot], type: 'text', name: slot === 'title' ? 'Title' : 'Second line', zIndex: slot === 'title' ? 13 : 14, clips: made }) : null;
+  };
+  const added = [track('title'), track('sub')].filter((t): t is Track => !!t);
+  return { ok: true, snapshot: { ...placed.snapshot, tracks: [...placed.snapshot.tracks, ...added] } };
+}
+
+// ── 다른 형식 만들기 ──
+export type ConvertSeed = { format: 'card-news' | 'video'; points: PhotoViewpoint[]; title: string | null; creator: string | null; fps?: number };
+/** 고른 포인트(순서 그대로, fileId는 새 작업의 파일 id)로 새 작업의 스냅샷 */
+export function viewpointSnapshot(o: ConvertSeed): ProjectSnapshot {
+  const assets = [...new Set(o.points.map((p) => p.source.fileId))].map((id) => ({ id, kind: 'image' as const }));
+  const fps = o.fps ?? DEFAULT_FPS;
+  if (o.format === 'card-news') {
+    const s = stillSnapshot({ aspect: '4:5', photoAssetId: assets[0]?.id ?? null, title: o.title, creator: o.creator, fps });
+    // 정지 장면은 첫 사진을 그리고, 카드에 쓰는 사진을 모두 적어 둔다 (장면에서 사진을 바꾸면 예전 사진의 포인트가 다시 지정을 요청한다)
+    return { ...s, assets, scenes: s.scenes.map((x) => ({ ...x, assetRefs: assets.map((a) => a.id) })), viewpoints: o.points, viewpointFormat: 'card-news' };
+  }
+  const base = emptySnapshot({ aspect: '9:16', fps, work: { title: o.title, creator: o.creator } });
+  const seed: ProjectSnapshot = { ...base, scenes: [createScene({ id: 'scene-vp-seed', durationFrames: base.durationFrames })], assets, viewpoints: o.points, viewpointFormat: 'tour-video' };
+  const r = syncViewpointVideo({ ...seed, scenes: [] }, o.points.map((p) => p.id));
+  return r.ok ? r.snapshot : seed;
+}
+
+// ── 원본 비교 ──
+/** 원본 포인트의 지문 (문구 · 위치 · 사진) */
+export function viewpointHash(p: Viewpoint): string {
+  const s = p.source;
+  const json = JSON.stringify([p.title, p.description, s.kind === 'photo' ? [s.fileId, s.cx, s.cy, s.zoom] : [s.modelRevisionId, s.partIds, s.yawDeg, s.pitchDeg, s.distance]]);
+  let h = 0x811c9dc5; for (let i = 0; i < json.length; i++) h = Math.imul(h ^ json.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+export type ViewpointChange = { id: string; status: 'new' | 'changed' | 'removed'; title: string };
+export function diffViewpoints(source: Viewpoint[], target: Viewpoint[]): ViewpointChange[] {
+  const mine = new Map(target.flatMap((p) => (p.origin ? [[p.origin.pointId, p] as const] : [])));
+  const there = new Set(source.map((p) => p.id));
+  return [
+    ...source.flatMap((p): ViewpointChange[] => { const m = mine.get(p.id); return !m ? [{ id: p.id, status: 'new', title: p.title }] : m.origin!.hash !== viewpointHash(p) ? [{ id: p.id, status: 'changed', title: p.title }] : []; }),
+    ...[...mine].flatMap(([id, p]): ViewpointChange[] => (there.has(id) ? [] : [{ id, status: 'removed', title: p.title }])),
+  ];
+}
+/** 고른 원본 포인트만 다시 가져온다: 있던 것은 그 자리에서 바꾸고 새것은 끝에. fileOf = 원본 파일 id → 이 작업의 파일 id */
+export function reimportViewpoints(s: ProjectSnapshot, source: Viewpoint[], ids: string[], fileOf: (sourceFileId: string) => string): OpResult {
+  let list = [...viewpointsOf(s)]; const reset: string[] = [];
+  for (const p of source) {
+    if (!ids.includes(p.id) || !isPhotoViewpoint(p)) continue;
+    const i = list.findIndex((x) => x.origin?.pointId === p.id);
+    const next: Viewpoint = { id: i >= 0 ? list[i]!.id : p.id, title: p.title, description: p.description, source: { ...p.source, fileId: fileOf(p.source.fileId) }, origin: { pointId: p.id, hash: viewpointHash(p) } };
+    if (i >= 0) list = list.map((x, k) => (k === i ? next : x)); else list.push(next);
+    reset.push(next.id);
+  }
+  if (!reset.length) return { ok: false, reason: 'not-found' };
+  if (list.length > MAX_VIEWPOINTS) return { ok: false, reason: 'out-of-range' };
+  const at = list.filter((x): x is PhotoViewpoint => reset.includes(x.id) && isPhotoViewpoint(x)).reduce((acc, x) => withPointPhoto(acc, x.id, x.source.fileId), s);
+  return done(at, list, reset);
+}
+
+// ── 카드뉴스 ──
+export type CardPage = { key: string; fileId: string; point: PhotoViewpoint | null; title: string; description: string };
+/** 전체 1장 + 포인트별 1장. 사진이 여럿이면 그 사진의 첫 포인트 앞에 전체 한 장 — 같은 전체 사진은 두 번 넣지 않는다 */
+export function cardPages(s: ProjectSnapshot): CardPage[] {
+  const invalid = new Set(invalidViewpointIds(s)); const seen = new Set<string>(); const out: CardPage[] = [];
+  for (const p of viewpointsOf(s)) {
+    if (!isPhotoViewpoint(p) || invalid.has(p.id)) continue;
+    const f = p.source.fileId;
+    if (!seen.has(f)) { seen.add(f); out.push({ key: `whole-${f}`, fileId: f, point: null, title: out.length ? '' : s.work.title ?? '', description: '' }); }
+    out.push({ key: p.id, fileId: f, point: p, title: p.title, description: p.description });
+  }
+  return out;
+}
+export const cardFileName = (index: number) => `${String(index + 1).padStart(2, '0')}.png`;
+
+/** 사진 안의 잘라낼 상자 (0..1): 비율을 채우는 가장 큰 상자를 zoom으로 나눈 것. 가운데를 초점에 두되 사진 밖으로 나가지 않는다 */
+export function cropRect(photo: { width: number; height: number }, ratio: MediaAspect, focus: { cx: number; cy: number; zoom: number }): { x: number; y: number; w: number; h: number } {
+  const [rw, rh] = ratio.split(':').map(Number) as [number, number];
+  const target = rw / rh; const own = photo.width / photo.height;
+  const w = Math.min(1, target / own) / focus.zoom; const h = Math.min(1, own / target) / focus.zoom;
+  return { x: clamp(focus.cx - w / 2, 0, 1 - w), y: clamp(focus.cy - h / 2, 0, 1 - h), w, h };
+}

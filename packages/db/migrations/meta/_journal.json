@@ -505,6 +505,13 @@
       "when": 1798473784029,
       "tag": "0071_user_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798509352942,
+      "tag": "0072_viewpoint_copy",
+      "breakpoints": true
     }
   ]
 }

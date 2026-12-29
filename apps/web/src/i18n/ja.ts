@@ -249,3 +249,4 @@ import { legalLinks } from './ja/legal-links'; Object.assign(ja, legalLinks); //
 // 피드백 시스템
 import { userFeedback } from './ja/user-feedback';
 Object.assign(ja, userFeedback);
+import { mediaPoints } from './ja/media-points'; Object.assign(ja, mediaPoints); // Media Lab 관람 포인트

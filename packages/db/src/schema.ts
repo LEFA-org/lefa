@@ -1486,12 +1486,18 @@ export const mediaProjects = pgTable('media_projects', {
   photoMode: text('photo_mode').$type<(typeof MEDIA_PHOTO_MODES)[number]>(),
   photoReason: text('photo_reason').$type<(typeof MEDIA_PHOTO_REASONS)[number]>(),
   photoRequestId: text('photo_request_id'),
+  // "다른 형식 만들기" (0072 · Media Lab v3.1 R02): 어느 작업의 어느 저장 버전에서 관람 포인트를 복사했나 · 만들기 요청 id(멱등 키, 주인마다 유일). 원본을 지우면 연결만 풀린다
+  sourceProjectId: uuid('source_project_id').references((): AnyPgColumn => mediaProjects.id, { onDelete: 'set null' }),
+  sourceRevision: integer('source_revision'),
+  sourceRequestId: text('source_request_id'),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check('media_projects_photo_check', sql`(${t.photoMode} is null or ${t.photoMode} in (${sql.raw(MEDIA_PHOTO_MODES.map((k) => `'${k}'`).join(', '))})) and (${t.photoReason} is null or ${t.photoReason} in (${sql.raw(MEDIA_PHOTO_REASONS.map((k) => `'${k}'`).join(', '))}))`),
   uniqueIndex('media_projects_photo_request_key').on(t.ownerId, t.photoRequestId).where(sql`${t.photoRequestId} is not null`),
   index('media_projects_photo_result_idx').on(t.photoResultId),
+  uniqueIndex('media_projects_source_request_key').on(t.ownerId, t.sourceRequestId).where(sql`${t.sourceRequestId} is not null`),
+  index('media_projects_source_project_idx').on(t.sourceProjectId),
   check('media_projects_status_check', sql`${t.status} in (${sql.raw(MEDIA_PROJECT_STATUSES.map((k) => `'${k}'`).join(', '))})`),
   check('media_projects_source_check', sql`${t.sourceKind} in (${sql.raw(MEDIA_PROJECT_SOURCES.map((k) => `'${k}'`).join(', '))})`),
   check('media_projects_aspect_check', sql`${t.aspect} in (${sql.raw(MEDIA_PROJECT_ASPECTS.map((k) => `'${k}'`).join(', '))})`),
