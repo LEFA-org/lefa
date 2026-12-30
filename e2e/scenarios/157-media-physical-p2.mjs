@@ -175,7 +175,8 @@ export default {
     const dbg = await p.evaluate(() => { const el = document.querySelector('[data-testid="editor-preview"] .lf-mle-preview__media'); if (!el) return 'none'; const r = el.getBoundingClientRect(); const pr = el.parentElement.getBoundingClientRect(); const cs = getComputedStyle(el); return `${el.tagName} rect ${[r.x, r.y, r.width, r.height].map(Math.round)} parent ${[pr.x, pr.y, pr.width, pr.height].map(Math.round)} pos ${cs.position} fit ${cs.objectFit} tr ${cs.transform} parentOverflow ${getComputedStyle(el.parentElement).overflow} src ${el.currentSrc.slice(-30)}`; });
     await shot(p, 'P2-debug-preview');
     const pbox = await p.getByTestId('editor-preview').boundingBox();
-    const pre = await ratio(p, { b64: (await p.screenshot({ clip: pbox, animations: 'allow', caret: 'initial' })).toString('base64') });
+    // 편집기가 미리보기 위에 얹는 것(고른 장면의 떠 있는 툴바 · 선택 테두리 · 안전 영역 점선)은 영상에 없는 것이라 가리고 찍는다 — 툴바만으로도 화면의 7%를 덮는다
+    const pre = await ratio(p, { b64: (await p.screenshot({ clip: pbox, animations: 'allow', caret: 'initial', style: '[data-testid="selection-layer"], .lf-mle-preview__safe { visibility: hidden !important; }' })).toString('base64') });
     await openExport(p, base, project, `kind=image&frame=${frame}`);
     await p.getByRole('radio', { name: 'PNG' }).click(); await startExport(p); await exportReady(p, 120000);
     const ex = await ratio(p, { sel: '[data-testid="export-result"]' });
