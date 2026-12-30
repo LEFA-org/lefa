@@ -25,7 +25,12 @@ export async function confirmPhase(input: { id: number; result: (typeof SERVICE_
 export async function startCampaign() { return done(await c.startCampaign((await requireStaff()).id)); }
 export async function pauseCampaign() { return done(await c.pauseCampaign((await requireStaff()).id)); }
 export async function resumeCampaign() { return done(await c.resumeCampaign((await requireStaff()).id)); }
-export async function retryFailed() { return done(await c.retryFailed((await requireStaff()).id)); }
+/** id가 있으면 그 한 통만 */
+export async function retryFailed(id?: string) {
+  const st = await requireStaff();
+  if (id !== undefined && !isUuid(id)) return 'bad_state' as const;
+  return done(await c.retryFailed(st.id, id));
+}
 export async function resolveUnknown(id: string, outcome: 'sent' | 'failed') {
   const st = await requireStaff();
   if (!isUuid(id) || (outcome !== 'sent' && outcome !== 'failed')) return 'BAD_INPUT' as const;

@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "generator": {
+    "name": "litor_pack",
+    "version": "0.1.0"
+  },
+  "model": {
+    "name": "Sample Car",
+    "source_hash": "511137478f2e37a3bc6aebc636148fe4b288d93c6254e91732d88f6cad485e2f",
+    "source_name": "car.ldr",
+    "units": "mm",
+    "up": "+y",
+    "bounds": {
+      "min": [
+        -18.0,
+        0.0,
+        -43.2
+      ],
+      "max": [
+        18.0,
+        49.6,
+        43.2
+      ]
+    }
+  },
+  "id_source": "file_order",
+  "counts": {
+    "instances": 61,
+    "unique_parts": 26,
+    "triangles": 24921
+  },
+  "capabilities": {
+    "view_3d": true,
+    "part_selection": true,
+    "connections": true,
+    "poses": true,
+    "shots": false,
+    "analysis": true,
+    "steps": true
+  },
+  "files": [
+    {
+      "path": "model.glb",
+      "sha256": "c085a1096fcbdcd02b11d9052f8744ace4f36d2e54feceb09a9fadfc72d0dff3",
+      "bytes": 1112412
+    },
+    {
+      "path": "parts.json",
+      "sha256": "c6021c24acdb246e999facf4d54313f10ba59c7dfd77a18829c05b5df028e9fa",
+      "bytes": 25903
+    },
+    {
+      "path": "connections.json",
+      "sha256": "0a80a7f965bdaea206f1bd8a7c0f3ddd02e9f76c72b909ca60c24859f663319a",
+      "bytes": 4615
+    },
+    {
+      "path": "rig.json",
+      "sha256": "ffc06651d40aa019b0cf421ead6979b26737a9e8949e161dbe3a3c9a82cff07a",
+      "bytes": 4268
+    },
+    {
+      "path": "poses.json",
+      "sha256": "38e4040be2aae3cb3107c333d12556d6e53343691dce7d38359ecefa1e9d9523",
+      "bytes": 18
+    },
+    {
+      "path": "revision.json",
+      "sha256": "42bddd8e6d9831e8b9f64ccc110e8eefff931e52229d420f2f07fe9069560c14",
+      "bytes": 87
+    },
+    {
+      "path": "analysis.json",
+      "sha256": "b3deec06f549407369459550e93b295f8e040c318989da304478b8c7197eb216",
+      "bytes": 1501
+    }
+  ],
+  "unmatched": {
+    "undrawn": [],
+    "skipped": []
+  }
+}

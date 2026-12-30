@@ -94,15 +94,42 @@ export async function grantAccess(staffId: string, input: { userId?: unknown; em
   return { ok: true };
 }
 
+/** 회수된 적이 있는 계정인가 (B03이 "참여가 끝났어요"를 보인다) */
+export const wasRevoked = async (userId: string): Promise<boolean> =>
+  (await db.select({ id: cbtAccess.id }).from(cbtAccess).leftJoin(users, eq(users.id, userId))
+    .where(and(eq(cbtAccess.status, 'revoked'), or(eq(cbtAccess.userId, userId), sql`${cbtAccess.emailKey} = lower(btrim(${users.email}))`))).limit(1)).length > 0;
+
+/** 승인 창의 입력(@handle 또는 메일)이 누구인가. 계정이 없는 메일은 초대가 된다 */
+export async function findAccount(query: string): Promise<{ kind: 'account'; userId: string; handle: string | null; email: string } | { kind: 'email'; email: string } | { kind: 'none' }> {
+  const text = query.trim();
+  const byEmail = /^\S+@\S+\.\S+$/.test(text) && !text.startsWith('@');
+  const handle = text.replace(/^@/, '').toLowerCase();
+  if (!text || text.length > 254) return { kind: 'none' };
+  const [row] = await db.select({ userId: users.id, email: users.email, handle: profiles.handle }).from(users).leftJoin(profiles, eq(profiles.userId, users.id))
+    .where(byEmail ? sql`lower(btrim(${users.email})) = ${emailKey(text)}` : sql`lower(${profiles.handle}) = ${handle}`).limit(1);
+  if (row) return { kind: 'account', ...row };
+  return byEmail ? { kind: 'email', email: emailKey(text) } : { kind: 'none' };
+}
+
+/** 변경 이력 (Ops › Access). 감사 로그에는 메일이 없으므로 누구였는지는 여기서 권한 줄을 따라 읽는다 */
+export async function accessHistory() {
+  return [...await db.execute(sql`select l.id, l.created_at as "at", l.action, l.data->>'by' as "by", l.data->>'reason' as reason, ap.display_name as actor,
+      p.handle, coalesce(u.email, a.email_key) as email
+    from audit_log l join cbt_access a on a.id::text = l.target_id::text
+      left join users u on u.id = a.user_id left join profiles p on p.user_id = a.user_id left join profiles ap on ap.user_id = l.actor_id
+    where l.action in ('cbt_access.grant', 'cbt_access.revoke') order by l.created_at desc limit 30`) as unknown as
+    { id: string; at: string; action: string; by: string | null; reason: string | null; actor: string | null; handle: string | null; email: string | null }[]];
+}
+
 /** 회수. 계정에 이은 줄이면 그 계정의 메일 초대도 함께 거둔다 (남은 초대가 다음 요청에서 권한을 되살리지 않게) */
-export async function revokeAccess(staffId: string, id: string): Promise<AccessResult> {
+export async function revokeAccess(staffId: string, id: string, reason?: string): Promise<AccessResult> {
   if (!isUuid(id)) return NOT_FOUND;
   const [row] = await db.select({ userId: cbtAccess.userId, email: users.email }).from(cbtAccess).leftJoin(users, eq(users.id, cbtAccess.userId))
     .where(and(eq(cbtAccess.id, id), active));
   if (!row) return NOT_FOUND;
   const same = row.userId ? or(eq(cbtAccess.userId, row.userId), waiting(emailKey(row.email!))) : eq(cbtAccess.id, id);
   await db.update(cbtAccess).set({ status: 'revoked', revokedBy: staffId, revokedAt: new Date() }).where(and(active, same));
-  await audit(staffId, 'cbt_access.revoke', 'cbt_access', id);
+  await audit(staffId, 'cbt_access.revoke', 'cbt_access', id, reason ? { reason } : {});
   return { ok: true };
 }
 

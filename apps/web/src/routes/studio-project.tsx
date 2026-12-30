@@ -61,6 +61,7 @@ import type { FeedFilter } from '@api/lib/studio-feed';
 import { entryHref, readReturn, returnKey, type EntryIntent } from '@api/lib/media-entry-config';
 import { TURN_TEMPLATE } from '@api/lib/media-recommend';
 import { MediaSuggest } from '@/components/studio/MediaSuggest';
+import { ApprovalNotice } from '@/components/publication/ApprovalNotice';
 import '@/styles/media-apply.css';
 import '@/styles/rd-studio.css';
 
@@ -127,7 +128,7 @@ export default function EditProjectRoute() {
 }
 
 function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn, workMeta, work, publishInfo, composition } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn, workMeta, work, publishInfo, composition, approval } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode; const deleteAsk = useDeleteWorkAsk();
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -481,6 +482,7 @@ function EditProject() {
           <span className="lf-hide-mobile"><LinkButton href={`/projects/${p.id}`} size="sm" icon={<Eye size={16} />}>{t('Preview')}</LinkButton></span>
         </div>
       </div>}
+      {approval && <ApprovalNotice projectId={p.id} approval={approval} />}
       {p.tags.includes('sample') && <Alert tone="info" title={t('This is a sample work')}>{t(p.status === 'draft' ? 'Look around, change anything, or delete it. It stays a private draft that only you can see, and it doesn’t count toward your getting-started steps.' : 'Look around, change anything, or delete it. It doesn’t count toward your getting-started steps.')}</Alert>}
       {created && <Alert tone="success" title={t('Work created')}>{t('Add photos or a 3D model. It stays a draft until you publish.')}</Alert>}
       {leaveFail && (

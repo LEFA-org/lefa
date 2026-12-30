@@ -2,6 +2,7 @@
 import type { LoaderFunctionArgs } from 'react-router';
 import { decode, type Envelope, type LoadFn } from '@api/wire';
 import { loadUrl, unwrap, type Loaded } from './api';
+import { pageUrl } from './site-guard';
 import { SITE_HEADER, siteOfHost } from '../../site.mjs';
 
 export const API_ORIGIN = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
@@ -17,7 +18,7 @@ export const setApiTransport = (t: ApiTransport | null): void => { transport = t
 export async function apiFetch<T>(name: string, request: Request, params: Record<string, string | undefined> = {}): Promise<T> {
   const headers = new Headers();
   for (const h of FORWARD) { const v = request.headers.get(h); if (v) headers.set(h, v); }
-  const page = new URL(request.url);
+  const page = pageUrl(request.url);
   // 들어온 도메인은 브라우저가 보낸 머리를 넘기지 않고 요청 주소의 호스트로 정한다
   headers.set(SITE_HEADER, siteOfHost(page.host, process.env.BETA_URL));
   const url = loadUrl(name, page, params, API_ORIGIN);

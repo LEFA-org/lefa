@@ -16,10 +16,12 @@ import { saveImage } from './media';
 import { inPublication } from './media-derive';
 import { ownedWork } from './media-projects';
 import { mediaV2On } from './media-v2';
+import { held } from './publication';
 import { retireWork } from './publication-write';
 import { blockedBetween, projectPublic, projectReachable } from './queries/shared';
 import { exists, mediaUrl, put, readBuffer, remove } from './storage';
 import { stripImageMetadata } from './strip-meta';
+import { profileHeld } from './visibility';
 import {
   EMPTY_STORY, mapMedia, mediaRefs, parseStory, STORY_FILE_PREFIX, STORY_PUBLISH_LIMIT, STORY_UPLOAD_LIMIT, storyTexts, visibleStory,
   type StoryDoc, type StoryFocus,
@@ -272,6 +274,8 @@ const notBlocked = (viewerId: string | null) => (viewerId ? sql` and not ${block
 export async function seriesNav(viewerId: string | null, workId: string, ownerId: string, seriesId?: string): Promise<SeriesNav | null> {
   if (seriesId !== undefined && !isUuid(seriesId)) return null;
   const which = seriesId ? sql`s.id = ${seriesId} and (s.visibility <> 'private'${viewerId === ownerId ? sql` or true` : sql``})` : sql`s.visibility = 'public'`;
+  // 전시관이 공개 보류면 그 시리즈 · 전시 화면은 주인 말고 열리지 않는다 (lib/creator-works shownCreator) — 연결도 내지 않는다
+  if (viewerId !== ownerId && await held(ownerId)) return null;
   const [s] = await db.execute(sql`select s.id, s.title, (select cm.storage_key from media cm where cm.id = s.cover_media_id and cm.owner_id = s.owner_id) as cover
     from series s join series_works sw on sw.series_id = s.id
     where sw.project_id = ${workId} and s.owner_id = ${ownerId} and ${which} order by s.created_at, s.id limit 1`) as unknown as { id: string; title: string; cover: string | null }[];
@@ -305,7 +309,7 @@ export async function storyRelated(viewerId: string | null, workId: string, owne
           where x2.exhibition_id = e.id and pr.owner_id = e.owner_id and ${projectPublic()} order by x2.position limit 1)
       ) as cover
     from exhibitions e join exhibits x on x.exhibition_id = e.id join projects pr on pr.id = x.project_id
-    where x.project_id = ${workId} and e.owner_id = ${ownerId} and e.visibility = 'public' and ${projectReachable()}${notBlocked(viewerId)}
+    where x.project_id = ${workId} and e.owner_id = ${ownerId} and e.visibility = 'public' and ${projectReachable()}${notBlocked(viewerId)}${viewerId === ownerId ? sql`` : sql` and not ${profileHeld(sql`e.owner_id`)}`}
       and not (e.mode = 'page' and e.ended_behavior = 'notice' and e.ends_on is not null and e.ends_on < ${today()})
     order by e.starts_on desc nulls last limit 3`) as unknown as { id: string; title: string; starts_on: string | null; ends_on: string | null; page: boolean; cover: string | null }[];
   return {

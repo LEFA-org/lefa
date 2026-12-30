@@ -23,11 +23,20 @@ export default [
     route('reset', 'routes/reset.tsx'),
     route('reset/:token', 'routes/reset-token.tsx'),
     route('verify-email/:token', 'routes/verify-email.tsx'),
+    // CBT 테스터 전용 안내(B03): 앱 머리 없이 가운데 카드
+    route('access', 'routes/access.tsx'),
   ]),
 
+  // OBT 대기 신청(P04) · 메일의 철회 · 재신청 확인 링크: 앱 내비게이션 없이 (로고 · 언어 · 바닥 링크만)
+  route('waitlist', 'routes/waitlist.tsx'),
+  route('waitlist/cancel', 'routes/waitlist-cancel.tsx'),
+  route('waitlist/confirm', 'routes/waitlist-confirm.tsx'),
+
+  // /: CBT · 닫힘의 main은 랜딩 한 장 (앱 내비게이션 없이), 그 밖에는 loader가 Explore로 보낸다
+  index('routes/home.tsx'),
+
   layout('routes/site.tsx', [
-    // 공개 — /는 모두 Explore로. 창작자 랜딩은 /for-creators (어디에 걸지 아직 정하지 않았다: 링크 없음 · noindex · sitemap에 없음)
-    index('routes/home.tsx'),
+    // 창작자 랜딩은 /for-creators (어디에 걸지 아직 정하지 않았다: 링크 없음 · noindex · sitemap에 없음)
     route('for-creators', 'routes/for-creators.tsx'),
     route('explore', 'routes/explore.tsx'),
     route('search', 'routes/search.tsx'),
@@ -57,11 +66,6 @@ export default [
     route('copyright', 'routes/copyright.tsx'),
     route('licenses', 'routes/licenses.tsx'),
     route('account-deleted', 'routes/account-deleted.tsx'),
-    // CBT · OBT: 테스터 전용 안내(B03) · OBT 대기 신청(P04)과 메일의 철회 · 재신청 확인 링크
-    route('access', 'routes/access.tsx'),
-    route('waitlist', 'routes/waitlist.tsx'),
-    route('waitlist/cancel', 'routes/waitlist-cancel.tsx'),
-    route('waitlist/confirm', 'routes/waitlist-confirm.tsx'),
     // Founding Creators (S2 · FND01 ~ 05): 안내는 공개(SSR), 신청 · 내 신청은 로그인해서
     route('founding-creators', 'routes/founding-creators.tsx'),
     route('founding-creators/apply', 'routes/founding-apply.tsx'),
@@ -101,6 +105,7 @@ export default [
       route('publications', 'routes/ops-publications.tsx'),
       route('publications/:id', 'routes/ops-publication.tsx'),
       route('waitlist', 'routes/ops-waitlist.tsx'),
+      route('launch', 'routes/ops-launch.tsx'),
       route('media', 'routes/ops-media.tsx'), // Ops › Media (IA-22)
       route('media/jobs/:id', 'routes/ops-media-job.tsx'),
       route('quotes', 'routes/ops-quotes.tsx'),

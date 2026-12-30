@@ -1,7 +1,7 @@
 // 공개 승인 (계약 §2.1 · §2.2) — 쓰는 쪽: 제출(스냅샷을 여기서 얼린다) · 취소 · 검토 · 철회 · 노출 중단 · 보류 해제 · 작품 삭제 · 계정 삭제.
 // 얼린 것은 다시 고치지 않는다 — 바꾸려면 다시 제출해 다시 승인받는다. 이력은 audit_log
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { media, profiles, projects, publications, type ShowcaseSettings } from '@lefa/db';
 import { CBT_CONFIG } from './cbt-config';
 import { contentError } from './content-filter';
@@ -75,9 +75,9 @@ export function publicBlocks(published: unknown): StoryBlockContent[] {
 /** 이 작품에서 고를 수 있는 것. 사진 · 동영상은 공개본 갤러리(project_media_published)의 내 것만 */
 export async function workOptions(userId: string, projectId: unknown) {
   if (!isUuidLike(projectId)) return null;
-  const [p] = await db.execute(sql`select pr.id, pr.title, pr.description, pr.showcase, pr.permissions, pr.current_revision_id, pr.public_hold, ${projectConsentable()} as consentable,
+  const [p] = await db.execute(sql`select pr.id, pr.title, pr.description, pr.showcase, pr.permissions, pr.current_revision_id, pr.public_hold, pr.production_method, coalesce(pr.published_cover_media_id, pr.cover_media_id) as cover_id, ${projectConsentable()} as consentable,
       (select display_name from profiles where user_id = pr.owner_id) as author
-    from projects pr where pr.id = ${projectId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as { id: string; title: string; description: string; showcase: ShowcaseSettings | null; permissions: { viewModel: string }; current_revision_id: string | null; public_hold: boolean; consentable: boolean; author: string }[];
+    from projects pr where pr.id = ${projectId} and pr.owner_id = ${userId} and ${studioWork()}`) as unknown as { id: string; title: string; description: string; showcase: ShowcaseSettings | null; permissions: { viewModel: string }; current_revision_id: string | null; public_hold: boolean; production_method: string | null; cover_id: string | null; consentable: boolean; author: string }[];
   if (!p) return null;
   const gallery = await db.execute(sql`select m.id, m.storage_key as key, m.mime, m.kind, m.width, m.height, m.bytes, m.credit, m.poster_media_id as poster
     from project_media_published pmp join media m on m.id = pmp.media_id and m.owner_id = ${userId} where pmp.project_id = ${p.id} order by pmp.position`) as unknown as MediaRow[];
@@ -92,7 +92,7 @@ export type WorkOptions = NonNullable<Awaited<ReturnType<typeof workOptions>>>;
 const shot = (m: MediaRow): Shot => ({ mediaId: m.id, width: m.width, height: m.height, credit: m.credit });
 
 /** 고른 것으로 스냅샷을 만든다 (아직 원본 id 그대로). 고른 것이 없는 것 · 남의 것이면 거절한다 */
-export async function workDraftSnapshot(userId: string, o: WorkOptions, sel: Selection): Promise<{ ok: true; snapshot: WorkSnapshot; rows: MediaRow[] } | PublicationError> {
+export async function workDraftSnapshot(userId: string, o: WorkOptions, sel: Selection, allowEmpty = false): Promise<{ ok: true; snapshot: WorkSnapshot; rows: MediaRow[] } | PublicationError> {
   if (sel.photos.length > CBT_CONFIG.publicPhotosMax) return bad('Choose fewer photos.');
   const images = sel.photos.map((id) => o.photos.find((m) => m.id === id));
   const video = sel.video ? o.videos.find((m) => m.id === sel.video) : null;
@@ -107,11 +107,13 @@ export async function workDraftSnapshot(userId: string, o: WorkOptions, sel: Sel
   const posterOf = (m: MediaRow) => (m.poster && posterRows.some((r) => r.id === m.poster) ? m.poster : null);
   const snapshot: WorkSnapshot = {
     title: o.project.title, description: o.project.description, author: sel.authorName ? { name: o.project.author } : null,
+    // 화면의 '디지털 · 실물 창작' 표시. 작가가 고른 제작 방식이 없으면 3D 버전이 있는 작품만 디지털로 본다 (사진만 있는 작품은 표시하지 않는다)
+    ...(o.project.production_method || o.project.current_revision_id ? { method: (o.project.production_method ?? 'digital') as WorkSnapshot['method'] } : {}),
     images: images.map((m) => shot(m!)), video: video ? { ...shot(video), posterId: posterOf(video) } : null,
     story: blocks.length ? { blocks, posters: Object.fromEntries(storyRows.flatMap((r) => (posterOf(r) ? [[r.id, posterOf(r)!]] : []))) } : null,
     viewer: sel.viewer ? { revisionId: o.revision!.id, camera: o.revision!.camera ?? null, showcase: showcaseOf(o.project.showcase) } : null,
   };
-  if (!snapshot.images.length && !snapshot.video && !snapshot.viewer && !snapshot.story) return bad('Choose at least one photo, video, story, or 3D model to show.');
+  if (!allowEmpty && !snapshot.images.length && !snapshot.video && !snapshot.viewer && !snapshot.story) return bad('Choose at least one photo, video, story, or 3D model to show.');
   return { ok: true, snapshot, rows: [...new Map([...images.map((m) => m!), ...(video ? [video] : []), ...storyRows, ...posterRows].map((m) => [m.id, m])).values()] };
 }
 
@@ -318,6 +320,10 @@ export async function externalDone(staffId: string, id: unknown): Promise<Public
 
 // ── 공개 보류 해제 (주인만, 게이트가 없는 단계에서만)
 const NOT_YET: PublicationError = bad('You can make this public after the open beta starts.');
+const TAKEN_DOWN: PublicationError = bad('An operator took this down, so it can’t be made public again.');
+/** 운영자 노출 중단 기록이 있는가 (사유가 남는 철회는 운영자의 것뿐이다) */
+const takenDown = async (kind: 'work' | 'creator', targetId: string): Promise<boolean> =>
+  !!(await db.select({ id: publications.id }).from(publications).where(and(eq(publications.targetKind, kind), eq(publications.targetId, targetId), eq(publications.status, 'withdrawn'), isNotNull(publications.rejectReason))).limit(1))[0];
 
 export async function releaseHold(userId: string, projectId: unknown): Promise<PublicationResult> {
   if (gated()) return NOT_YET;
@@ -325,6 +331,7 @@ export async function releaseHold(userId: string, projectId: unknown): Promise<P
   const [p] = await db.select({ held: projects.publicHold }).from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerId, userId)));
   if (!p) return NO_WORK;
   if (p.held) {
+    if (await takenDown('work', projectId)) return TAKEN_DOWN;
     await db.update(projects).set({ publicHold: false }).where(eq(projects.id, projectId));
     await audit(userId, 'publication.release_hold', 'project', projectId);
   }
@@ -333,6 +340,7 @@ export async function releaseHold(userId: string, projectId: unknown): Promise<P
 
 export async function releaseProfileHold(userId: string): Promise<PublicationResult> {
   if (gated()) return NOT_YET;
+  if (await takenDown('creator', userId)) return TAKEN_DOWN;
   const rows = await db.update(profiles).set({ publicHold: false }).where(and(eq(profiles.userId, userId), eq(profiles.publicHold, true))).returning({ id: profiles.userId });
   if (rows.length) await audit(userId, 'publication.release_profile_hold', 'user', userId);
   return { ok: true };

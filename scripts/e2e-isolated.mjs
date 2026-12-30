@@ -58,7 +58,7 @@ delete run.APP_URL;
 // 서비스 단계: 기본은 RELEASE(지금 동작). E2E_SERVICE_PHASE=CBT · OBT로 돌리면 main은 localhost, 테스터 주소는 beta.localhost
 run.SERVICE_PHASE = env.E2E_SERVICE_PHASE ?? 'RELEASE';
 if (run.SERVICE_PHASE === 'RELEASE') delete run.BETA_URL;
-else { run.APP_URL = run.BASE_URL; run.BETA_URL = `http://beta.localhost:${WEB_PORT}`; }
+else { run.APP_URL = run.BASE_URL; run.BETA_URL = `http://beta.localhost:${WEB_PORT}`; run.WAITLIST_RETENTION_DAYS ??= '30'; run.WAITLIST_CONTACT ??= 'help@e2e.local'; } // 대기 신청은 보관 기간 · 문의처가 있어야 열린다 (값은 TBD)
 // Litor 저장소를 따로 두면(LITOR_DIR) 그쪽 변환기를 쓴다
 if (env.LITOR_DIR && !env.LITOR_PACK_BIN) run.LITOR_PACK_BIN = `${env.LITOR_DIR.replace(/\/$/, '')}/target/release/litor-pack`;
 const sh = (cmd, args, extra = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...run, ...extra } });

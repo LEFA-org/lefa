@@ -30,6 +30,7 @@ import { EstimatePanel, usd } from '@/components/parts/PartChecks';
 import { stamp } from '@/components/plan/format';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ProjectLinks } from '@/components/ProjectLinks';
+import { PublicWork } from '@/components/publication/PublicWork';
 import { ShareMenu, shareLink } from '@/components/ShareButton';
 import { FollowButton, SaveButton } from '@/components/SocialButtons';
 import { UrlPagination } from '@/components/UrlPagination';
@@ -59,12 +60,12 @@ type Project = NonNullable<Awaited<ReturnType<typeof projectById>>>;
 type Bom = NonNullable<Awaited<ReturnType<typeof bom>>>;
 
 // 링크 공개 · 초안 · 비공개는 검색엔진이 색인하지 않는다 (S1). 공유 카드는 서버가 그린 것 (/og/projects/:id.png — 볼 수 없으면 기본 카드)
-// 승인본({ publication }) 화면은 시안 승인 뒤에 만든다. 지금은 제목 · 공유 카드만 싣고 비운다
-export const meta = ({ loaderData: d, matches }: { loaderData?: Data | ApprovedProject; matches: Parameters<typeof originOf>[0] }) => {
+export const meta = ({ loaderData: d, matches, params }: { loaderData?: Data | ApprovedProject; matches: Parameters<typeof originOf>[0]; params: { id?: string } }) => {
   if (!d) return title('Project');
   if ('publication' in d) {
-    const { id, title: name, description, images } = d.publication;
-    return [...title(name, { description }), ...share({ origin: originOf(matches), path: `/projects/${id}`, title: name, description, type: 'article', image: images[0]?.url ?? '/og/default.png' })];
+    const { title: name, description, images, listed } = d.publication; const { id } = params;
+    return [...title(name, { description }), ...share({ origin: originOf(matches), path: `/projects/${id}`, title: name, description, type: 'article', image: images[0]?.url ?? '/og/default.png' }),
+      ...(listed && !d.ownerPreview ? [] : [{ name: 'robots', content: 'noindex' }])];
   }
   const name = `${d.p.title} by ${d.p.owner.displayName}`; const description = d.p.description.slice(0, 160);
   return [...title(name, { description }),
@@ -81,7 +82,7 @@ const STATUS: Record<string, string> = { published: 'Public', draft: 'Draft', pr
 
 export default function ProjectPage() {
   const d = useLoaderData<typeof loader>(); const t = useT(); const router = useRouter();
-  if ('publication' in d) return null;
+  if ('publication' in d) { const approved = d as unknown as ApprovedProject; return <PublicWork publication={approved.publication} ownerPreview={approved.ownerPreview} />; }
   if (!d.preview) return <ProjectView />;
   // 방문자 미리보기 (?preview=1, 주인만): 이 작품 안에서 옮겨 다니는 링크(탭 · 장면)는 미리보기를 잇는다
   const keep = (e: MouseEvent) => {

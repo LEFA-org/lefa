@@ -175,7 +175,10 @@ describe.skipIf(!url)('CBT gate', () => {
     expect((await rpc(who, 'notifications', 'markAllRead', [], key)).headers.get('idempotent-replayed')).toBe('true');
 
     const [row] = await grants(who.id);
-    expect(await decode(await rpc(staff, 'cbt', 'revoke', [{ id: row!.id }]))).toMatchObject({ data: { ok: true } });
+    // 사유 없이는 회수되지 않고 권한이 그대로다
+    expect(await decode(await rpc(staff, 'cbt', 'revoke', [{ id: row!.id, reason: '  ' }]))).toMatchObject({ data: { error: 'Write a reason.' } });
+    expect((await rpc(who, 'notifications', 'markAllRead', [])).status).toBe(200);
+    expect(await decode(await rpc(staff, 'cbt', 'revoke', [{ id: row!.id, reason: 'left the beta' }]))).toMatchObject({ data: { ok: true } });
     const again = await create(), rpcAgain = await rpc(who, 'notifications', 'markAllRead', [], key);
     expect([again.status, rpcAgain.status]).toEqual([403, 403]);
     expect([again.headers.get('idempotent-replayed'), rpcAgain.headers.get('idempotent-replayed')]).toEqual([null, null]);
@@ -244,6 +247,11 @@ describe.skipIf(!url)('CBT gate', () => {
     expect((await signup(invited)).redirect).toContain('/welcome');
     const [made] = await db.select().from(t.users).where(o.eq(t.users.email, invited));
     expect(await grants(made!.id)).toHaveLength(0); // 가입만으로는 권한이 없다 (확인 전)
+
+    // 초대받은 주소에 계정이 이미 있어도 같은 답 — 초대 여부도 가입 여부도 드러나지 않는다
+    const held = await person({ emailVerifiedAt: null });
+    await access.grantAccess(staff.id, { email: held.email });
+    expect((await signup(held.email)).value?.error).toBe(refused.value?.error);
 
     env('typo');
     vi.spyOn(console, 'error').mockImplementation(() => {});

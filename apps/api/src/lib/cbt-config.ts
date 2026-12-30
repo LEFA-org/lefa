@@ -11,7 +11,8 @@ export const CBT_CONFIG = {
   perIp: [5, 3_600_000] as const, // TBD 신청 · 관리 링크: 한 IP
   perEmail: [3, 86_400_000] as const, // TBD 한 메일 (넘으면 메일만 보내지 않는다)
   sendBatchSize: 50, // TBD
-  sendIntervalMs: 1_000, // TBD
+  sendIntervalMs: 1_000, // TBD 묶음 사이
+  sendGapMs: 500, // TBD 메일 한 통과 다음 통 사이 (제공자의 초당 한도)
   staleSendingMinutes: 10, // TBD 이보다 오래 'sending'이면 unknown
   publicPhotosMax: 8, // TBD 공개 승인에 고를 수 있는 사진 수
   phaseSettleMs: 600_000, // TBD 단계가 바뀐 뒤 이만큼은 요청마다 이력의 마지막 행을 다시 본다 (배포가 겹치는 동안 옛 버전이 옛 단계를 적을 수 있다)

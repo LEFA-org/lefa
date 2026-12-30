@@ -178,6 +178,38 @@ describe.skipIf(!url)('publication approval', () => {
     expect(await status(file)).toBe(200);
   });
 
+  it('lets an owner whose access was taken back still cancel and withdraw, and nothing more', async () => {
+    const a = await person(); const w = await work(a); const other = await person();
+    const live = await published(a, w.id, pick([w.photos[0]!]));
+    const waiting = (await submit(a, w.id, pick([w.photos[1]!]))).id as string;
+    env('CBT'); // 참여 권한이 없는 주인
+    const status403 = async (fn: string, args: unknown[]) => (await web(`/api/rpc/publication/${fn}`, a, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).status;
+    expect(await status403('submit', [w.id, pick([w.photos[0]!]), AGREE])).toBe(403);
+    expect((await rpc(other, 'publication', 'withdraw', [live])).data).toMatchObject({ code: 'NOT_FOUND' }); // 남의 것은 없는 것
+    expect((await rpc(a, 'publication', 'cancel', [waiting])).data).toEqual({ ok: true });
+    expect((await rpc(a, 'publication', 'withdraw', [live])).data).toEqual({ ok: true });
+    expect((await rowOf(live)).status).toBe('withdrawn');
+  });
+
+  it('keeps the hold on what an operator took down, for a work and for a profile', async () => {
+    const a = await person(); const w = await work(a);
+    const work1 = await published(a, w.id, pick([w.photos[0]!]));
+    const sent = (await rpc(a, 'publication', 'submitCreator', [{ bio: true, links: false, avatar: false }, AGREE])).data;
+    await approve(sent.id);
+    env('OBT');
+    for (const id of [work1, sent.id as string]) expect((await rpc(staff, 'publication-review', 'takeDown', [id, 'Not allowed'])).data).toEqual({ ok: true });
+    const held = { error: expect.stringContaining('operator took this down') };
+    expect((await rpc(a, 'publication', 'releaseHold', [w.id])).data).toMatchObject(held);
+    expect((await rpc(a, 'publication', 'releaseProfileHold', [])).data).toMatchObject(held);
+    expect((await db.select({ h: t.projects.publicHold }).from(t.projects).where(o.eq(t.projects.id, w.id)))[0]!.h).toBe(true);
+    expect((await db.select({ h: t.profiles.publicHold }).from(t.profiles).where(o.eq(t.profiles.userId, a.id)))[0]!.h).toBe(true);
+    // 주인이 스스로 거둔 것은 스스로 풀 수 있다
+    const b = await person(); const own = await work(b);
+    const mine = await published(b, own.id, pick([own.photos[0]!]));
+    expect((await rpc(b, 'publication', 'withdraw', [mine])).data).toEqual({ ok: true });
+    expect((await rpc(b, 'publication', 'releaseHold', [own.id])).data).toEqual({ ok: true });
+  });
+
   it('refuses the model when only photos are approved', async () => {
     const a = await person(); const w = await work(a);
     const id = await published(a, w.id, pick(w.photos));
@@ -286,5 +318,31 @@ describe.skipIf(!url)('publication approval', () => {
     expect(audit.length).toBe(1);
     env('CBT');
     expect((await page(w.id)).notFound).toBe(true);
+  });
+
+  it('tells the owner what visitors see and what changed since, and previews only for the owner', async () => {
+    const a = await person(); const other = await person(); const w = await work(a);
+    const settings = async () => (await load('studio-project-public', { id: w.id }, a)).data;
+    const approval = async () => (await load('studio-project-publish', { id: w.id }, a)).data.approval;
+    const preview = async (as: Who, show: string) => (await decode(await web(`/api/load/project?${new URLSearchParams({ __p: JSON.stringify({ id: w.id }), __path: `/projects/${w.id}`, preview: 'public', show })}`, as))).data;
+    expect(await approval()).toBeNull(); // 게이트도 공개 기록도 없으면 옛 화면 그대로
+    expect(await settings()).toMatchObject({ approved: null, live: null, changed: false, next: null, version: 0 });
+
+    await published(a, w.id, pick([w.photos[0]!], { authorName: false }));
+    expect(await approval()).toMatchObject({ approved: true, pending: false, held: false, reveals: null });
+    expect(await settings()).toMatchObject({ changed: false, next: null, version: 1, live: { title: 'Approved elephant', author: null } });
+    expect((await pub.cardsOf(a.id)).map((c) => c.id)).not.toContain(w.id); // 작가명을 끈 작품은 전시관에 묶지 않는다
+    await db.update(t.projects).set({ title: 'Edited elephant' }).where(o.eq(t.projects.id, w.id));
+    expect(await settings()).toMatchObject({ changed: true, version: 1, live: { title: 'Approved elephant' }, next: { title: 'Edited elephant' } });
+
+    const mine = await preview(a, 'author');
+    expect(mine).toMatchObject({ ownerPreview: true, publication: { title: 'Edited elephant', viewer: null } });
+    expect(mine.publication.author.name).toMatch(/^Maker /);
+    expect((await preview(a, '')).publication.author).toBeNull();
+    expect((await preview(other, 'author')).ownerPreview).toBeUndefined();
+
+    await published(a, w.id, pick(w.photos));
+    expect(await settings()).toMatchObject({ changed: false, version: 2 });
+    expect((await pub.cardsOf(a.id)).map((c) => c.id)).toContain(w.id);
   });
 });

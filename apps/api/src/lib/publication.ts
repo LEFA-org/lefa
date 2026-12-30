@@ -17,7 +17,7 @@ export type Shot = { mediaId: string; width: number | null; height: number | nul
 export type SnapshotViewer = { revisionId: string; camera: unknown; showcase: unknown };
 /** 작품 스냅샷. 원본 모델 · 파일 이름 · 해시 · 설명서 · 부품 · 메모 · 일지 · 이메일은 담지 않는다 */
 export type WorkSnapshot = {
-  title: string; description: string; author: { name: string } | null;
+  title: string; description: string; author: { name: string } | null; method?: 'physical' | 'digital' | 'hybrid';
   images: Shot[]; video: (Shot & { posterId: string | null }) | null;
   story: { blocks: StoryBlockContent[]; posters: Record<string, string> } | null; viewer: SnapshotViewer | null;
 };
@@ -91,7 +91,7 @@ export async function liveCreator(userId: unknown): Promise<LiveCreator | null> 
   return r ? { id: r.id, ownerId: r.owner_id, snapshot: r.snapshot, handle: r.handle } : null;
 }
 
-export type PublicStoryFile = { url: string; width: number | null; height: number | null; video: boolean; poster: string | null };
+export type PublicStoryFile = { id: string; url: string; width: number | null; height: number | null; video: boolean; poster: string | null };
 /** 스냅샷이 가리키는 파일의 주소 (내 파일만). url(id, key)가 승인본 · 미리보기의 차이, posters = 동영상 id → 첫 화면 id */
 export async function snapshotFiles(ownerId: string, ids: string[], posters: Record<string, string>, url: (id: string, key: string) => string): Promise<Record<string, PublicStoryFile>> {
   if (!ids.length) return {};
@@ -100,12 +100,12 @@ export async function snapshotFiles(ownerId: string, ids: string[], posters: Rec
   const keys = new Map(rows.map((r) => [r.id, r.key]));
   return Object.fromEntries(rows.map((r) => {
     const poster = posters[r.id];
-    return [r.id, { url: url(r.id, r.key), width: r.width, height: r.height, video: r.mime.startsWith('video/'), poster: poster && keys.has(poster) ? url(poster, keys.get(poster)!) : null }];
+    return [r.id, { id: r.id, url: url(r.id, r.key), width: r.width, height: r.height, video: r.mime.startsWith('video/'), poster: poster && keys.has(poster) ? url(poster, keys.get(poster)!) : null }];
   }));
 }
 
 export type PublicationView = {
-  id: string; title: string; description: string; author: { name: string; href: string | null } | null;
+  id: string; title: string; description: string; author: { name: string; href: string | null } | null; method: WorkSnapshot['method'] | null;
   images: { url: string; width: number | null; height: number | null; credit: string | null }[];
   video: { url: string; poster: string | null; width: number | null; height: number | null; credit: string | null } | null;
   story: { blocks: StoryBlockContent[]; files: Record<string, PublicStoryFile> } | null;
@@ -125,7 +125,7 @@ export async function snapshotView(ownerId: string, s: WorkSnapshot, o: { id: st
   const files = await snapshotFiles(ownerId, snapshotMediaIds(s), postersOf(s), o.url);
   const video = s.video && files[s.video.mediaId];
   return {
-    id: o.id, title: s.title, description: s.description,
+    id: o.id, title: s.title, description: s.description, method: s.method ?? null,
     author: s.author ? { name: s.author.name, href: o.authorHref } : null,
     images: s.images.flatMap((i) => (files[i.mediaId] ? [{ url: files[i.mediaId]!.url, width: i.width, height: i.height, credit: i.credit }] : [])),
     video: s.video && video ? { url: video.url, poster: video.poster, width: s.video.width, height: s.video.height, credit: s.video.credit } : null,
@@ -143,24 +143,25 @@ export async function workPublication(w: LiveWork): Promise<PublicationView & { 
 export const held = async (userId: string): Promise<boolean> => ((await db.execute(sql`select 1 where ${profileHeld(sql`${userId}::uuid`)}`)) as unknown as unknown[]).length > 0;
 
 export type PublicCard = { title: string; image: string; href: string; author?: string; credit?: string };
+export type GalleryCard = PublicCard & { id: string; method: WorkSnapshot['method'] | null };
 /** 승인작 카드 (대표 이미지가 있는 것만, 최근 승인 순). 링크 공개는 목록에 넣지 않는다 */
-export async function cardsOf(ownerId?: string, limit: number = PUBLICATION.galleryWorks): Promise<(PublicCard & { id: string; mediaId: string })[]> {
+export async function cardsOf(ownerId?: string, limit: number = PUBLICATION.galleryWorks): Promise<(GalleryCard & { mediaId: string })[]> {
   const rows = await db.execute(sql`select pu.id, pu.target_id, pu.snapshot from publications pu join projects pr on pr.id = pu.target_id
-    where pu.target_kind = 'work' and ${publicationLive()} and ${projectInLists()} ${ownerId ? sql`and pu.owner_id = ${ownerId}` : sql``}
+    where pu.target_kind = 'work' and ${publicationLive()} and ${projectInLists()} ${ownerId ? sql`and pu.owner_id = ${ownerId} and jsonb_typeof(pu.snapshot->'author') = 'object'` : sql``}
       and (jsonb_array_length(pu.snapshot->'images') > 0 or pu.snapshot->'video'->>'posterId' is not null)
     order by pu.reviewed_at desc nulls last limit ${limit}`) as unknown as { id: string; target_id: string; snapshot: WorkSnapshot }[];
   return [...rows].map(({ id, target_id, snapshot: s }) => {
     const first = s.images[0]; const mediaId = first?.mediaId ?? s.video!.posterId!;
-    return { id: target_id, mediaId, title: s.title, image: publicFileUrl(id, mediaId), href: `/projects/${target_id}`,
+    return { id: target_id, mediaId, title: s.title, method: s.method ?? null, image: publicFileUrl(id, mediaId), href: `/projects/${target_id}`,
       ...(s.author ? { author: s.author.name } : {}), ...(first?.credit ?? s.video?.credit ? { credit: (first?.credit ?? s.video?.credit)! } : {}) };
   });
 }
 /** 랜딩에 보일 승인작 */
 export async function publicFeatured(): Promise<PublicCard[]> {
-  return (await cardsOf(undefined, PUBLICATION.featured)).map(({ id: _, mediaId: _m, ...c }) => c);
+  return (await cardsOf(undefined, PUBLICATION.featured)).map(({ id: _, mediaId: _m, method: _k, ...c }) => c);
 }
 
-export type PublicCreatorView = { id: string; handle: string | null; name: string; bio: string; links: ProfileLink[]; avatar: string | null; works: (PublicCard & { id: string })[] };
+export type PublicCreatorView = { id: string; handle: string | null; name: string; bio: string; links: ProfileLink[]; avatar: string | null; works: GalleryCard[] };
 /** 방문자가 보는 승인 전시관. 스토리 · 전시 구성(CREATOR_SPACE)은 담지 않는다 — 승인한 것은 이름 · 소개 · 링크 · 사진과 승인작뿐 */
 export async function creatorPublication(c: LiveCreator): Promise<PublicCreatorView> {
   const s = c.snapshot;

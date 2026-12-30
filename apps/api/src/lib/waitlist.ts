@@ -121,6 +121,13 @@ const usable = (token: unknown, purpose: Purpose) => and(
 export async function tokenValid(token: unknown, purpose: Purpose): Promise<boolean> {
   return (await db.select({ id: waitlistTokens.id }).from(waitlistTokens).where(usable(token, purpose))).length > 0;
 }
+/** 관리 링크 화면에 보일 신청: 가린 메일과 신청한 날. 토큰은 쓰지 않는다. 쓸 수 없는 링크면 null */
+export async function manageTarget(token: unknown): Promise<{ email: string; createdAt: Date } | null> {
+  const [s] = await db.select({ email: waitlistSignups.email, createdAt: waitlistSignups.createdAt }).from(waitlistTokens)
+    .innerJoin(waitlistSignups, eq(waitlistSignups.id, waitlistTokens.signupId)).where(usable(token, 'manage'));
+  return s?.email ? { email: maskEmail(s.email), createdAt: s.createdAt } : null;
+}
+const maskEmail = (email: string) => { const at = email.lastIndexOf('@'); return `${email.slice(0, Math.min(2, at))}•••${email.slice(at)}`; };
 /** 이 신청에 남은 토큰을 모두 못 쓰게 — 예전 확인 링크가 나중의 철회를 되돌리지 않게 */
 const burn = (tx: Pick<typeof db, 'update'>, signupId: string) => tx.update(waitlistTokens).set({ usedAt: new Date() }).where(and(eq(waitlistTokens.signupId, signupId), isNull(waitlistTokens.usedAt)));
 

@@ -82,7 +82,7 @@ describe.skipIf(!url)('waitlist and the Open Beta mail', () => {
     phase = await import('../src/lib/service-phase'); outbox = await import('../src/lib/outbox'); limits = await import('../src/lib/limits');
     campaign = await import('../src/lib/campaign'); waitlist = await import('../src/lib/waitlist'); config = await import('../src/lib/cbt-config'); wire = await import('../src/wire');
     original = { ...config.CBT_CONFIG };
-    Object.assign(config.CBT_CONFIG, { retentionDays: 30, contact: 'help@t.local', sendIntervalMs: 0 });
+    Object.assign(config.CBT_CONFIG, { retentionDays: 30, contact: 'help@t.local', sendIntervalMs: 0, sendGapMs: 0 });
   });
   beforeEach(async () => {
     vi.stubEnv('APP_URL', 'http://localhost:3000'); vi.stubEnv('BETA_URL', 'http://beta.localhost:3000');
@@ -152,8 +152,8 @@ describe.skipIf(!url)('waitlist and the Open Beta mail', () => {
     const token = tokenIn(mails[0]!);
     expect((await db.select().from(t.waitlistTokens)).map((r) => r.id)).toEqual([createHash('sha256').update(token).digest('hex')]);
     // 링크를 열기만 하면 토큰이 남는다
-    expect((await load(`waitlist-cancel?token=${token}`)).data).toEqual({ valid: true });
-    expect((await load(`waitlist-cancel?token=${token}`)).data).toEqual({ valid: true });
+    expect((await load(`waitlist-cancel?token=${token}`)).data).toMatchObject({ valid: true, signup: { email: `${email.slice(0, 2)}•••${email.slice(email.indexOf('@'))}` } });
+    expect((await load(`waitlist-cancel?token=${token}`)).data).toMatchObject({ valid: true });
     expect((await load(`waitlist-confirm?token=${token}`)).data).toEqual({ valid: false }); // 다른 용도로는 못 쓴다
     expect(await rpc('waitlist/confirm', { token })).toEqual({ code: 'expired' });
     const both = await Promise.all([rpc('waitlist/cancel', { token }), rpc('waitlist/cancel', { token })]);
@@ -326,6 +326,40 @@ describe.skipIf(!url)('waitlist and the Open Beta mail', () => {
     expect(await ops('resumeCampaign', staff)).toBe('ok');
     await run();
     expect([sentTo(a), sentTo(b), (await campaignRow()).status]).toEqual([1, 1, 'done']);
+  });
+
+  it('leaves a gap between two mails', async () => {
+    const staff = await person('staff');
+    for (let i = 0; i < 3; i++) await join(mail());
+    await open(staff);
+    await ops('startCampaign', staff);
+    const at: number[] = [];
+    outbox.setMailTransport({ sendMail: async () => { at.push(Date.now()); } });
+    config.CBT_CONFIG.sendGapMs = 120;
+    try { await run(); } finally { config.CBT_CONFIG.sendGapMs = 0; }
+    expect(at.length).toBe(3);
+    for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(110);
+  });
+
+  it('does not start a campaign that has no way to send', async () => {
+    const staff = await person('staff');
+    await join(mail());
+    await open(staff);
+    outbox.setMailTransport(null);
+    const not = async (env: Record<string, string>) => {
+      for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+      expect([env, outbox.mailReady()]).toEqual([env, false]);
+    };
+    await not({ MAIL_PROVIDER: 'http', MAIL_HTTP_KEY: '', MAIL_FROM: 'Lefa <a@t.local>' });
+    await not({ MAIL_PROVIDER: 'smtp', MAIL_USER: '', MAIL_PASSWORD: '' });
+    await not({ MAIL_PROVIDER: 'smpt' });
+    await not({ MAIL_PROVIDER: 'log', LEFA_ENV: 'production' }); // 로그에만 적고 sent로 남기지 않는다
+    expect(await ops('startCampaign', staff)).toBe('no_mail');
+    expect(await db.select().from(t.mailCampaigns)).toEqual([]);
+    vi.stubEnv('MAIL_PROVIDER', 'http'); vi.stubEnv('MAIL_HTTP_KEY', 'k');
+    expect(outbox.mailReady()).toBe(true);
+    vi.stubEnv('MAIL_PROVIDER', 'log'); vi.stubEnv('LEFA_ENV', 'development');
+    expect(await ops('startCampaign', staff)).toBe('ok');
   });
 
   it('pauses between two mails when asked, and the sweep pauses an idle campaign after a rollback', async () => {

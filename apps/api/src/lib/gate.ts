@@ -21,7 +21,8 @@ const PUBLIC_LOADERS = new Set(['root', 'home', 'login', 'reset', 'reset-token',
 const ACCOUNT_LOADERS = new Set(['access', 'settings']);
 const PUBLIC_MODULES = new Set(['auth', 'waitlist']);
 const OPS_MODULES = new Set(['cbt', 'publication-review', 'ops-waitlist']);
-const ACCOUNT_ACTIONS = new Set(['deleteMyAccount', 'requestDataExport', 'changePassword', 'logoutOthers', 'revokeToken', 'resendVerification'].map((f) => `settings.${f}`));
+// publication.cancel · withdraw: 참여 권한이 회수돼도 내가 공개를 맡긴 것은 거둘 수 있어야 한다 (남의 것은 액션이 없는 것과 같게 답한다)
+const ACCOUNT_ACTIONS = new Set([...['deleteMyAccount', 'requestDataExport', 'changePassword', 'logoutOthers', 'revokeToken', 'resendVerification'].map((f) => `settings.${f}`), 'publication.cancel', 'publication.withdraw']);
 // 그 밖의 라우트. HEAD는 GET으로 본다. /og/** · /api/public/files/**는 핸들러가 승인 여부를 본다
 const ROUTES: [method: string, path: RegExp, cls: RouteClass][] = [
   ['GET', /^\/api\/auth\/google(\/callback)?$/, 'P'],

@@ -5,5 +5,6 @@ import { serviceUrl } from '@api/lib/waitlist-mail';
 
 export async function load() {
   const p = phase();
-  return { open: waitlistOpen(p), phase: p, serviceUrl: serviceUrl(), consentVersion: CBT_CONFIG.consentVersion, retentionDays: CBT_CONFIG.retentionDays, contact: CBT_CONFIG.contact };
+  return { open: waitlistOpen(p), phase: p, serviceUrl: serviceUrl(), consentVersion: CBT_CONFIG.consentVersion, retentionDays: CBT_CONFIG.retentionDays, contact: CBT_CONFIG.contact,
+    betaUrl: p === 'CBT' ? process.env.BETA_URL ?? '' : '', linkHours: CBT_CONFIG.confirmTokenHours };
 }

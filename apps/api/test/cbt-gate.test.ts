@@ -1,8 +1,9 @@
 // 게이트의 허용 목록과 실제 라우트 · loader · 액션의 대조 (계약 §1.1), 화면 이동 규칙 (§1.3), 웹 계층의 도메인 판별 · 캐시 헤더 (§1.2 · §1.5). DB 없이
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { siteOfHost, withSiteCache } from '../../web/site.mjs';
+import { guardMove, pageUrl, type GuardData } from '../../web/src/lib/site-guard';
 import { classify, type RouteClass } from '../src/lib/gate';
 import { screenMove, type MoveInput } from '../src/lib/site-move';
 import { LOADERS } from '../src/loaders-map';
@@ -13,7 +14,7 @@ const LOADER_LIST: Record<Exclude<RouteClass, 'M' | 'O'>, string[]> = {
   P: ['home', 'login', 'profile', 'project', 'reset', 'reset-token', 'root', 'short-link', 'verify-email', 'waitlist', 'waitlist-cancel', 'waitlist-confirm'],
   S: ['access', 'settings'],
 };
-const ACCOUNT_ACTIONS = ['settings.changePassword', 'settings.deleteMyAccount', 'settings.logoutOthers', 'settings.requestDataExport', 'settings.resendVerification', 'settings.revokeToken'];
+const ACCOUNT_ACTIONS = ['publication.cancel', 'publication.withdraw', 'settings.changePassword', 'settings.deleteMyAccount', 'settings.logoutOthers', 'settings.requestDataExport', 'settings.resendVerification', 'settings.revokeToken'];
 const ROUTE_LIST: Record<Exclude<RouteClass, 'M'>, string[]> = {
   P: [
     'GET /api/auth/google', 'GET /api/auth/google/callback', 'GET /api/public/files/:pubId/:mediaId', 'GET /api/public/files/:pubId/model/:name', 'GET /i/:code',
@@ -129,6 +130,26 @@ describe('the web layer', () => {
     for (const [host, beta] of [['lefa.pics', 'https://beta.lefa.pics'], ['beta.lefa.pics', ''], ['beta.lefa.pics', undefined], ['beta.lefa.pics', 'not a url'], [undefined, 'https://beta.lefa.pics']] as const) expect(siteOfHost(host, beta)).toBe('main');
   });
 
+  it('guards the screens that have no loader of their own, on a full load and on an in-app move', () => {
+    const d = (phase: GuardData['phase'], site: GuardData['site'], access: GuardData['access']): GuardData => ({ phase, site, access, betaUrl: 'https://beta.lefa.pics' });
+    const go = (data: GuardData, path: string) => guardMove(data, pageUrl(`https://x.test${path}`), 'https://lefa.pics');
+    for (const path of ['/about', '/help', '/for-creators', '/account-deleted']) expect([path, go(d('CBT', 'main', 'anon'), path)]).toEqual([path, '/']);
+    expect(go(d('CBT', 'main', 'member'), '/signup')).toBe('https://beta.lefa.pics/signup');
+    expect(go(d('CBT', 'beta', 'anon'), '/help')).toBe('/login?next=%2Fhelp');
+    expect(go(d('CBT', 'beta', 'none'), '/about')).toBe('/access');
+    expect(go(d('CBT', 'beta', 'member'), '/about')).toBeNull();
+    expect(go(d('OBT', 'beta', 'anon'), '/about')).toBe('https://lefa.pics/about');
+    expect(go(d('RELEASE', 'main', 'anon'), '/about')).toBeNull();
+    // 화면 안 이동의 요청 주소(.data · _routes)는 화면 주소로 읽는다
+    for (const path of ['/privacy.data', '/privacy.data?_routes=root', '/terms.data']) expect([path, go(d('CBT', 'main', 'anon'), path)]).toEqual([path, null]);
+    expect(go(d('CBT', 'beta', 'anon'), '/login.data?_routes=root')).toBeNull();
+    expect(go(d('CBT', 'main', 'anon'), '/_.data')).toBeNull();
+    expect(pageUrl('https://x.test/studio/projects.data?tab=a&_routes=root').href).toBe('https://x.test/studio/projects?tab=a');
+    const source = (f: string) => readFileSync(fileURLToPath(new URL(`../../web/src/${f}`, import.meta.url)), 'utf8');
+    expect(source('root.tsx')).toContain('throw redirect(move)');
+    expect(source('lib/api.server.ts')).toContain('pageUrl(request.url)');
+  });
+
   it('sets cache and robots headers by site and phase', () => {
     const res = (status = 200, type = 'text/html; charset=utf-8', cache?: string) => new Response(status === 302 || status === 304 ? null : 'x', { status, headers: { 'content-type': type, ...(cache ? { 'cache-control': cache } : {}) } });
     const of = (r: Response) => [r.headers.get('cache-control'), r.headers.get('x-robots-tag')];
@@ -137,6 +158,10 @@ describe('the web layer', () => {
     expect(of(withSiteCache(res(200, 'text/x-script'), 'beta', 'CBT'))).toEqual(['private, no-store', 'noindex']);
     expect(of(withSiteCache(res(), 'main', 'CBT'))).toEqual(['no-cache', null]);
     expect(of(withSiteCache(res(404), 'main', 'CBT'))).toEqual(['no-store', null]);
+    // 이미 저장 금지인 화면(/waitlist/cancel · /confirm)은 no-cache로 풀지 않는다
+    expect(of(withSiteCache(res(200, 'text/html', 'no-store'), 'main', 'CBT'))).toEqual(['no-store', null]);
+    expect(of(withSiteCache(res(200, 'text/x-script', 'no-store'), 'main', 'CLOSED'))).toEqual(['no-store', null]);
+    expect(of(withSiteCache(res(200, 'text/html', 'no-store'), 'beta', 'CBT'))).toEqual(['no-store', 'noindex']);
     expect(of(withSiteCache(res(302, 'text/plain'), 'main', 'CBT'))).toEqual(['no-store', null]);
     // 파일 · 정적 자산은 그대로
     expect(of(withSiteCache(res(200, 'image/png', 'public, max-age=60'), 'main', 'CBT'))).toEqual(['public, max-age=60', null]);

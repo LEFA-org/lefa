@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, useNavigate, useRevalidator, useRouteLoaderData, type LoaderFunctionArgs } from 'react-router';
+import { Links, Meta, Outlet, redirect, Scripts, ScrollRestoration, useNavigate, useRevalidator, useRouteLoaderData, type LoaderFunctionArgs } from 'react-router';
 import 'wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css';
 import 'ultima-ds/styles.css';
 import './globals.css';
@@ -27,6 +27,7 @@ import { Providers } from '@/components/Providers';
 import { FeedbackProvider } from '@/components/feedback/Feedback';
 import { setNav } from '@/lib/api';
 import { apiFetch } from '@/lib/api.server';
+import { guardMove, pageUrl } from '@/lib/site-guard';
 import { title } from '@/lib/meta';
 import type { RootData } from '@/lib/root';
 import type { load as loadRoot } from '@api/loaders/root';
@@ -41,7 +42,10 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<RootData>
   const lang = pickLocale(cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([^;]*)`))?.[1], request.headers.get('accept-language'), request.headers.get('cf-ipcountry'));
   // now: 화면의 "얼마 전" 기준 (서버와 브라우저가 같은 글자를 그리게). origin: 공유 카드 · canonical의 절대 주소 (APP_URL, 없으면 요청 주소)
   const origin = (process.env.APP_URL || new URL(request.url).origin).replace(/\/$/, '');
-  return { ...(await apiFetch<Awaited<ReturnType<typeof loadRoot>>>('root', request)), theme, lang, now: Date.now(), origin };
+  const data = await apiFetch<Awaited<ReturnType<typeof loadRoot>>>('root', request);
+  const move = guardMove(data, pageUrl(request.url), origin); // loader 없는 화면도 서비스 단계의 이동을 따른다 (lib/site-guard)
+  if (move) throw redirect(move);
+  return { ...data, theme, lang, now: Date.now(), origin };
 }
 
 export const meta = () => title(null);

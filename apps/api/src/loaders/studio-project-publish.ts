@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { externalLinks, journalEntries, revisions } from '@lefa/db';
 import { requireViewer } from '@api/lib/auth';
 import { creatorSpaceOn } from '@api/lib/creator-space';
+import { approvalState } from '@api/lib/publication-state';
 import { db } from '@api/lib/db';
 import { mediaJson, toMedia } from '@api/lib/queries/shared';
 import { storyState } from '@api/lib/story';
@@ -19,7 +20,7 @@ export async function load({ params }: LoadArgs) {
   // stamp를 먼저 만든다: 그 뒤에 읽는 것이 더 새것이면 게시가 CONFLICT로 막힌다
   const state = await publishState(v.id, id);
   if (!state) notFound();
-  return { state: state!, page: await publishPage(v.id, state!) };
+  return { state: state!, page: await publishPage(v.id, state!), approval: await approvalState(v.id, id) };
 }
 
 /** 비교 카드 · 공개/비공개 목록에 보일 것. 주인 확인은 publishState가 끝냈다 */

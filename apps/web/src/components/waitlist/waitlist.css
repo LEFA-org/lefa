@@ -1,0 +1,100 @@
+/* OBT 알림 신청 (P04): 폼 · 화면 틀 · 모달/시트. 색 · 반지름은 Ultima 토큰만 */
+.lf-obt { container-type: inline-size; min-width: 0; text-align: left; }
+.lf-obt .ult-button[data-size=lg] { --_h: 44px; }
+.lf-obt .ult-input[data-size=lg] { --_h: var(--lf-touch-field, 44px); } /* 휴대폰: 안쪽 input이 44가 되게 (styles/touch.css) */
+.lf-obt .ult-input input { min-width: 0; }
+.lf-obt__loading { display: flex; flex-direction: column; gap: 16px; }
+.lf-obt__textlink { display: inline-flex; align-items: center; justify-content: center; align-self: center; min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 600; text-align: center; }
+
+.lf-wlform, .lf-wlform__col, .lf-wlform__grid { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-wlform__types { margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-wlform__types legend { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; padding: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.lf-wlform__types legend span { font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
+.lf-wlform__types > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lf-wlform__types .ult-choice { display: flex; min-height: 44px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--color-border-default); }
+.lf-wlform__types .ult-choice:has(input:checked) { border-color: var(--color-border-strong); }
+.lf-wlform__types .ult-choice:has(input:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+.lf-wlprivacy { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+.lf-wlprivacy h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.lf-wlprivacy dl { display: flex; flex-direction: column; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; }
+.lf-wlprivacy dl > div { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; }
+.lf-wlprivacy dt { color: var(--color-text-secondary); }
+.lf-wlprivacy dd { margin: 0; overflow-wrap: anywhere; }
+
+.lf-wlform__consent { display: flex; flex-direction: column; }
+.lf-wlform__consent .ult-choice { display: flex; align-items: center; min-height: 44px; }
+.lf-wlform__consent .ult-choice__input[aria-invalid] + .ult-checkbox { border-color: var(--color-feedback-danger); }
+.lf-wlform__consent > div { padding-left: 24px; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+.lf-wlform__consent p { margin: 0; }
+.lf-wlform__error { display: flex; align-items: center; gap: 4px; color: var(--color-feedback-danger); }
+.lf-wlform__error svg { flex: none; }
+.lf-wlform__actions { display: flex; flex-direction: column; gap: 12px; }
+
+@container (min-width: 720px) {
+  .lf-wlform__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start; }
+}
+
+/* 결과 화면 */
+.lf-wlstate { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 0; text-align: center; }
+.lf-wlstate__icon { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-full); background: var(--color-bg-surface-3); color: var(--color-text-secondary); }
+.lf-wlstate__icon[data-tone=success] { background: var(--color-feedback-success-bg); color: var(--color-feedback-success); }
+.lf-wlstate__icon[data-tone=brand] { background: var(--color-brand-tint); color: var(--color-brand-fg); }
+.lf-wlstate h1 { margin: 0; font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; word-break: keep-all; }
+.lf-wlstate p { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); text-wrap: pretty; word-break: keep-all; }
+.lf-wlstate p.lf-wlstate__note { font-size: 12px; line-height: 18px; }
+.lf-wlstate__actions { display: flex; flex-direction: column; align-self: stretch; gap: 8px; margin-top: 8px; }
+.lf-wlstate__actions .ult-button { width: 100%; justify-content: center; }
+.lf-wlstate__facts { align-self: stretch; margin: 4px 0 0; padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); font-size: 14px; line-height: 20px; }
+.lf-wlstate__facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
+.lf-wlstate__facts dt { color: var(--color-text-secondary); }
+.lf-wlstate__facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* 화면 틀 (/waitlist*): 로고 · 언어 / 카드 / 바닥 링크. 앱 내비게이션은 없다 */
+.lf-wlpage { display: flex; flex-direction: column; min-height: 100dvh; }
+body:has(.lf-wlpage) .lf-fbk-fab { display: none; } /* 시안에 없고, 비참여자는 피드백을 보낼 수 없다 */
+.lf-wlpage__head, .lf-wlpage__foot { border-color: var(--color-border-subtle); border-style: solid; border-width: 0; }
+.lf-wlpage__head { border-bottom-width: 1px; }
+.lf-wlpage__foot { border-top-width: 1px; }
+.lf-wlpage__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; max-width: 1232px; margin: 0 auto; padding: 0 16px; }
+.lf-wlpage__head .lf-wlpage__bar { min-height: 64px; }
+.lf-wlpage__foot .lf-wlpage__bar { padding-block: 12px; }
+.lf-wlpage__brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 17px; font-weight: 600; }
+.lf-wlpage__links { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-wlpage__main { flex: 1; width: 100%; max-width: 512px; margin: 0 auto; padding: 20px 16px 40px; }
+.lf-wlpage__card > .lf-obt > .lf-wlhead, .lf-wlhead { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 16px; }
+.lf-wlhead h1 { margin: 0; font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em; word-break: keep-all; }
+.lf-wlhead p { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); word-break: keep-all; }
+.lf-wlpage__card .lf-wlstate { padding: 16px 0; }
+
+@media (min-width: 761px) {
+  .lf-wlpage__main { padding: 48px 16px 64px; }
+  .lf-wlpage__card { padding: 32px; border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
+}
+@media (max-width: 760px) {
+  .lf-wlpage__lang .ult-button__label { display: none; }
+  .lf-wlpage__lang .ult-button { min-width: 44px; }
+  .lf-wlpage__foot .lf-wlpage__bar { flex-direction: column; align-items: flex-start; }
+}
+
+/* 모달 (데스크톱) · 시트 (휴대폰) */
+.lf-wldialog.ult-dialog { max-width: 480px; padding: 24px 32px; }
+.lf-wldialog .ult-dialog__title { font-size: 24px; line-height: 32px; }
+.lf-wldialog .ult-dialog__header:has(.lf-visually-hidden) { justify-content: flex-end; }
+.lf-wldialog .ult-dialog__title:has(.lf-visually-hidden) { flex: 0; }
+.lf-wldialog > * { flex-shrink: 0; }
+
+@media (max-width: 760px) {
+  .ult-dialog-overlay:has(> .lf-wldialog) { padding: 0; align-items: flex-end; }
+  .lf-wldialog.ult-dialog { max-width: none; max-height: calc(100dvh - 56px); gap: 0; padding: 0; overflow: hidden; border-width: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+  .lf-wldialog .ult-dialog__header { min-height: 56px; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--color-border-subtle); }
+  .lf-wldialog .ult-dialog__title { font-size: 18px; line-height: 24px; }
+  .lf-wldialog .ult-dialog__desc { display: none; }
+  .lf-wldialog > :not(.ult-dialog__header, .ult-dialog__desc) { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px 0; }
+  .lf-wldialog .lf-wlform__actions { position: sticky; bottom: 0; margin: 0 -16px; padding: 12px 16px calc(8px + env(safe-area-inset-bottom)); gap: 4px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-2); }
+  .lf-wldialog .lf-wlstate { padding: 16px 0 calc(32px + env(safe-area-inset-bottom)); }
+}
+.lf-obt__plain { border: 0; background: none; font-family: inherit; color: inherit; cursor: pointer; }
+.lf-obt__hint { margin: 0; text-align: center; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.lf-wlstate .lf-wlprivacy { text-align: left; }
+.lf-wlform > .lf-wlhead { margin-bottom: 0; }

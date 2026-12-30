@@ -24,7 +24,8 @@ function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormStat
   );
 }
 
-export function LoginForm({ next, email }: { next: string; email?: string }) {
+/** invite: CBT · 닫힘의 로그인(AC01) — Google이 먼저, 가입 대신 "초대받았는데 계정이 없어요" */
+export function LoginForm({ next, email, invite }: { next: string; email?: string; invite?: boolean }) {
   const [state, action, pending] = useActionState(login, undefined);
   const [pw, setPw] = useState(''); const t = useT();
   if (state?.suspended) return <Suspended s={state.suspended} email={state.fields?.email ?? ''} password={pw} />;
@@ -32,13 +33,26 @@ export function LoginForm({ next, email }: { next: string; email?: string }) {
     <form action={action} className="lf-stack" noValidate>
       {errorBox(state, t)}
       <input type="hidden" name="next" value={next} />
-      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email ?? email} required size="lg" /></Field>
-      <Field label={t('Password')}><Input name="password" type="password" autoComplete="current-password" required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
-      <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">{t('Forgot password?')}</Link></div>
+      {invite && <><GoogleButton next={next} /><Or /></>}
+      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email ?? email} placeholder={invite ? 'name@example.com' : undefined} required size="lg" /></Field>
+      <Field label={t('Password')}><Input name="password" type="password" autoComplete="current-password" placeholder={invite ? t('Enter your password') : undefined} required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
+      {!invite && <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">{t('Forgot password?')}</Link></div>}
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Log in')}</Button>
-      <OrGoogle next={next} />
-      <GoogleNote />
-      <p className="lf-caption" style={{ textAlign: 'center' }}>{t('New to Lefa?')} <Link className="lf-link" href={`/signup?next=${encodeURIComponent(next)}`}>{t('Sign up')}</Link></p>
+      {invite ? (
+        <>
+          <div className="lf-gatelogin__links">
+            <Link href="/reset">{t('Forgot password?')}</Link>
+            <Link href={`/signup?next=${encodeURIComponent(next)}`}>{t('Invited but no account yet')}</Link>
+          </div>
+          <GoogleNote />
+        </>
+      ) : (
+        <>
+          <OrGoogle next={next} />
+          <GoogleNote />
+          <p className="lf-caption" style={{ textAlign: 'center' }}>{t('New to Lefa?')} <Link className="lf-link" href={`/signup?next=${encodeURIComponent(next)}`}>{t('Sign up')}</Link></p>
+        </>
+      )}
     </form>
   );
 }
@@ -104,14 +118,18 @@ function GoogleNote() {
 
 /** “or” + Continue with Google. API로 가는 주소라 문서 전체 이동(<a>) — 설정이 없으면 API가 로그인 화면으로 돌려보내며 알린다 */
 export function OrGoogle({ next }: { next: string }) {
+  return <><Or /><GoogleButton next={next} /></>;
+}
+function Or() {
+  const t = useT();
+  return <div className="lf-or" role="separator"><span>{t('or')}</span></div>;
+}
+function GoogleButton({ next }: { next: string }) {
   const t = useT();
   return (
-    <>
-      <div className="lf-or" role="separator"><span>{t('or')}</span></div>
-      <a className="ult-button" data-variant="secondary" data-size="lg" data-full href={`/api/auth/google?next=${encodeURIComponent(next)}`}>
-        <span className="ult-button__icon" aria-hidden><GoogleMark /></span><span className="ult-button__label">{t('Continue with Google')}</span>
-      </a>
-    </>
+    <a className="ult-button" data-variant="secondary" data-size="lg" data-full href={`/api/auth/google?next=${encodeURIComponent(next)}`}>
+      <span className="ult-button__icon" aria-hidden><GoogleMark /></span><span className="ult-button__label">{t('Continue with Google')}</span>
+    </a>
   );
 }
 

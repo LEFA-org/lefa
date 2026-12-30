@@ -6,12 +6,12 @@ import { enqueue } from '@lefa/pipeline/enqueue';
 import { CBT_CONFIG } from './cbt-config';
 import { db } from './db';
 import { audit } from './moderation';
-import { MailError, sendMailQuiet } from './outbox';
+import { MailError, mailReady, sendMailQuiet } from './outbox';
 import { phase } from './service-phase';
 import type { Locale } from './locale';
 import { issueToken, manageLink, waitlistMail } from './waitlist-mail';
 
-export type CampaignResult = 'ok' | 'not_open' | 'unconfirmed' | 'bad_state';
+export type CampaignResult = 'ok' | 'not_open' | 'unconfirmed' | 'no_mail' | 'bad_state';
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** 지금 적용되는 단계 이력: 마지막 줄과, 마지막 CBT 뒤의 가장 최근 OBT 전환 */
@@ -20,12 +20,13 @@ export async function phaseEntries() {
   const cbt = rows.findIndex((r) => r.toPhase === 'CBT');
   return { latest: rows[0] ?? null, obt: (cbt < 0 ? rows : rows.slice(0, cbt)).find((r) => r.toPhase === 'OBT') ?? null };
 }
-/** 보내도 되는가: 단계가 OBT · RELEASE이고, 이번 OBT 전환을 운영자가 ok로 확인했다 */
-export async function sendState(): Promise<'ok' | 'not_open' | 'unconfirmed'> {
+/** 보내도 되는가: 단계가 OBT · RELEASE이고, 이번 OBT 전환을 운영자가 ok로 확인했고, 실제로 보낼 수단이 설정돼 있다 */
+export async function sendState(): Promise<'ok' | 'not_open' | 'unconfirmed' | 'no_mail'> {
   const p = phase();
   const { latest, obt } = await phaseEntries();
   if ((p !== 'OBT' && p !== 'RELEASE') || !latest || latest.toPhase === 'CBT') return 'not_open';
-  return obt?.result === 'ok' ? 'ok' : 'unconfirmed';
+  if (obt?.result !== 'ok') return 'unconfirmed';
+  return mailReady() ? 'ok' : 'no_mail';
 }
 
 /** 받을 사람을 줄 세운다. 이미 줄이 있으면 그대로 — 건너뛰었다가 다시 활성이 된 사람만 되살린다 */
@@ -64,7 +65,7 @@ export async function pauseCampaign(staffId: string | null): Promise<CampaignRes
 }
 
 /** 실패(제공자가 받지 않은 것)만 다시 줄 세운다. 철회자 · sent · unknown은 건드리지 않는다 */
-export async function retryFailed(staffId: string): Promise<CampaignResult> {
+export async function retryFailed(staffId: string, deliveryId?: string): Promise<CampaignResult> {
   const state = await sendState();
   if (state !== 'ok') return state;
   return db.transaction(async (tx) => {
@@ -72,6 +73,7 @@ export async function retryFailed(staffId: string): Promise<CampaignResult> {
     if (!c || (c.status !== 'sending' && c.status !== 'done')) return 'bad_state' as const;
     const rows = await tx.execute(sql`update mail_deliveries d set status = 'queued' from waitlist_signups s
       where d.campaign_id = ${c.id}::uuid and d.status = 'failed' and s.id = d.signup_id and s.status = 'active' and s.email is not null and s.expires_at > now()
+        ${deliveryId ? sql`and d.id = ${deliveryId}::uuid` : sql``}
       returning d.id`) as unknown as unknown[];
     if (!rows.length) return 'ok' as const;
     await tx.update(mailCampaigns).set({ status: 'sending', finishedAt: null }).where(eq(mailCampaigns.id, c.id));
@@ -137,6 +139,8 @@ async function deliver(d: { id: string; signupId: string; email: string; locale:
   await db.update(mailDeliveries).set(result).where(and(eq(mailDeliveries.id, d.id), sql`${mailDeliveries.status} in ('sending', 'unknown')`));
 }
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function runCampaign(campaignId: string): Promise<void> {
   try {
     for (;;) {
@@ -147,8 +151,9 @@ export async function runCampaign(campaignId: string): Promise<void> {
         const next = await claim(campaignId);
         if (!next) { await settleCampaigns(); return; }
         await deliver(next);
+        await pause(CBT_CONFIG.sendGapMs);
       }
-      await new Promise((r) => setTimeout(r, CBT_CONFIG.sendIntervalMs));
+      await pause(CBT_CONFIG.sendIntervalMs);
     }
   } catch (e) {
     // 작업 표와 로그에 질의 값(메일 주소)이 남지 않게

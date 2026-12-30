@@ -18,7 +18,8 @@ export function withSiteCache(res, site, servicePhase) {
   const moved = res.status >= 300 && res.status !== 304;
   if (!page && !moved) return res;
   const headers = new Headers(res.headers);
-  headers.set('cache-control', beta ? 'private, no-store' : moved ? 'no-store' : 'no-cache');
+  // 이미 저장 금지로 정한 응답(토큰이 든 /waitlist/cancel · /confirm, 막힌 화면)은 그대로 둔다
+  if (!/\bno-store\b/.test(headers.get('cache-control') ?? '')) headers.set('cache-control', beta ? 'private, no-store' : moved ? 'no-store' : 'no-cache');
   if (beta) headers.set('x-robots-tag', 'noindex');
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }

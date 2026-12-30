@@ -1,5 +1,6 @@
 import { createSmtpTransport } from '#platform/mail-smtp';
 import { appendMailLog } from '#platform/mail-log';
+import { lefaEnv } from './env';
 
 // 메일 발송 자리 (워커의 알림 메일도 이 함수를 쓴다). MAIL_PROVIDER로 고른다:
 //   log(기본)  개발: .storage/outbox.log를 받은편지함처럼 쓴다. 서버 로그에는 받는 사람 · 제목만 — 본문에는 재설정 · 확인 링크(토큰)가 있다
@@ -45,6 +46,18 @@ function transport(): MailTransport | null {
   if (p === 'smtp') return (cached ??= createSmtpTransport());
   if (p === 'http') return (cached ??= createHttpTransport());
   return null;
+}
+
+/**
+ * 대량 발송을 시작해도 되는 설정인가. 설정이 빠졌거나 모르는 MAIL_PROVIDER면 안 된다.
+ * log는 개발 · 테스트의 받은편지함일 뿐이라, 배포 환경(staging · production)에서는 보내지 않은 것이 sent로 적히지 않게 막는다
+ */
+export function mailReady(): boolean {
+  if (injected) return true;
+  const e = process.env; const p = mailProvider();
+  if (p === 'smtp') return !!(e.MAIL_USER && e.MAIL_PASSWORD);
+  if (p === 'http') return !!(e.MAIL_HTTP_KEY && from());
+  return p === 'log' && ['development', 'test'].includes(lefaEnv());
 }
 
 export async function sendMail(to: string, subject: string, body: string): Promise<void> {

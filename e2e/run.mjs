@@ -41,7 +41,8 @@ p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource
 mkdirSync(artifacts, { recursive: true }); // 시나리오가 실패 전에도 여기에 파일을 쓴다 (25의 v2 모델)
 const ctx = { p, b, base, model, email: `e2e-${Date.now()}@lefa.local`, ready, expect, expectCount, artifacts, state: {} };
 
-const wanted = new Set(['03-signup', '04-handle']);
+// CBT에서는 초대받지 않은 가입이 안 돼, 늘 돌리던 가입 시나리오를 뺀다
+const wanted = new Set(process.env.SERVICE_PHASE === 'CBT' ? [] : ['03-signup', '04-handle']);
 if (only) {
   const add = (f) => { if (wanted.has(f) && !['03-signup', '04-handle'].includes(f)) return; wanted.add(f); for (const d of NEEDS[f] ?? []) add(d); };
   // 시나리오 파일 이름과 정확히 같은 토큰은 그것만 고른다 (병렬 실행이 이름을 그대로 넘긴다 — '50-portfolio'가 '150-…'에 걸리지 않게)

@@ -29,4 +29,6 @@ export function OpsSearch({ base, q, placeholder, keep = {} }: { base: string; q
 export const APP_STATE: Record<string, [string, 'info' | 'success' | 'danger' | 'warning' | 'neutral']> = { received: ['Received', 'info'], approved: ['Approved', 'success'], rejected: ['Rejected', 'danger'], duplicate: ['Duplicate', 'warning'], withdrawn: ['Withdrawn', 'neutral'] };
 export const ENT_STATE: Record<string, [string, 'info' | 'success' | 'danger' | 'warning' | 'neutral']> = { active: ['Active', 'success'], ends_soon: ['Ends soon', 'warning'], scheduled: ['Starts later', 'info'], expired: ['Expired', 'neutral'], revoked: ['Revoked', 'danger'] };
 export const StateTag = ({ map, s }: { map: typeof APP_STATE; s: string }) => { const [l, c] = map[s] ?? [s, 'neutral']; return <Tag color={c} dot>{l}</Tag>; };
-export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace(/^(\d+) (\w+)$/, '$2 $1');
+export const shortDate = (iso: string | Date) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace(/^(\d+) (\w+)$/, '$2 $1');
+/** "Dec 30, 11:02" — 이력 줄 */
+export const when = (iso: string | Date) => `${shortDate(iso)}, ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;

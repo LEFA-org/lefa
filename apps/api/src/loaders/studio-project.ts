@@ -24,6 +24,7 @@ import { projectForJob, workJobsByPhoto, workMediaProjects } from '@api/lib/medi
 import { mediaV2On } from '@api/lib/media-v2';
 import { BUILDLOG_CARD } from '@api/lib/studio-buildlog-config';
 import type { LoadArgs } from '@api/wire';
+import { approvalState } from '@api/lib/publication-state';
 
 type Composition = { blocks: number; scenes: number; storyChanged: boolean; journal: number; journalPublic: number };
 type Blocks = { blocks?: { data?: { points?: unknown[]; entries?: { journalId?: string }[] } }[] } | null;
@@ -74,5 +75,6 @@ export async function load({ params, sp }: LoadArgs) {
   const [mediaJobs, mediaJobByPhoto] = await Promise.all([workMediaProjects(v.id, p.id, RETURN_CONFIG.jobRows, { archived: false }), workJobsByPhoto(v.id, p.id)]);
   const mp = sp.mp?.toLowerCase();
   const returned = sp.from === 'media' && mediaV2On() && (await projectForJob(v.id, mp, p.id)) ? mp! : null;
-  return { p: shown, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, ...space, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
+  const approval = await approvalState(v.id, p.id); // 공개 승인 안내 (CBT이거나 공개 기록 · 보류가 있을 때만)
+  return { approval, p: shown, own, links, created: !!sp.created, ...extras, changes, versions: versions?.versions ?? [], externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, ...space, viewer: { id: v.id, handle: v.handle, displayName: v.displayName, avatarKey: v.avatarKey } };
 }

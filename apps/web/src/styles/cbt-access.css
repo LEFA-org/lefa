@@ -1,0 +1,95 @@
+/* CBT · OBT: B03 /access · 로그인 안내 · 비참여자 머리 · Ops 참여자 / 공개 검토 / 대기자 / 단계 · 발송 화면. 색은 Ultima 토큰만 */
+
+/* ── 비참여자 머리: 앱 내비게이션 없이 로고 · 언어 · 테마 · 들어가기 / 알림 신청 */
+.lf-header__bar.lf-bare { grid-template-columns: 1fr auto; }
+.lf-bare .lf-bare__brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 18px; font-weight: 700; }
+.lf-bare .lf-header__right { gap: 8px; }
+.lf-bare .ult-button, .lf-bare .ult-icon-button { min-height: 44px; min-width: 44px; }
+@media (max-width: 760px) { .lf-bare__lang .ult-button__label { display: none; } body:has(.lf-header__bar.lf-bare) { padding-bottom: 0; } }
+
+/* ── 로그인 안내 (AC01) */
+.lf-auth__card.lf-gatelogin { max-width: 400px; }
+.lf-gatelogin .lf-logolink { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; align-self: flex-start; }
+.lf-gatelogin__links { display: flex; flex-direction: column; align-items: stretch; }
+.lf-gatelogin__links a { display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: 14px; font-weight: 500; text-align: center; }
+
+/* ── B03 (AC02 · AC03) */
+.lf-auth__card.lf-access { max-width: 440px; align-items: stretch; text-align: center; gap: 8px; padding: 40px 32px; }
+.lf-access__icon { align-self: center; width: 56px; height: 56px; border-radius: 999px; display: grid; place-items: center; background: var(--color-bg-surface-3); color: var(--color-icon-secondary, var(--color-text-secondary)); margin-bottom: 4px; }
+.lf-access h1 { margin: 0; font-size: 26px; line-height: 34px; font-weight: 700; }
+.lf-access__lead { font-size: 14px; line-height: 20px; color: var(--color-text-secondary); text-wrap: balance; word-break: keep-all; }
+.lf-access__who { display: flex; align-items: center; gap: 12px; padding: 12px; margin: 8px 0 12px; border: 1px solid var(--color-border-subtle); border-radius: 10px; background: var(--color-bg-surface-2); text-align: left; }
+.lf-access__who b { display: block; overflow-wrap: anywhere; }
+.lf-access .ult-button { min-height: 44px; }
+.lf-access__wait { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--color-border-subtle); }
+.lf-access__wait:not(:has(button)) { display: none; }
+.lf-access__settings { display: inline-flex; align-self: center; align-items: center; min-height: 44px; min-width: 44px; font-size: 12px; color: var(--color-text-secondary); text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 760px) { .lf-auth__card.lf-access { padding: 24px 0; border: 0; background: transparent; } }
+
+/* ── Ops 공통: 휴대폰에서는 탭 대신 고르기, 표는 카드 */
+.lf-ops-select { display: none; }
+.lf-opsc__label { display: none; }
+.lf-opsc td.lf-opsc__mobile, .lf-opsc__mobile { display: none; }
+.lf-ops-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lf-ops-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.lf-ops-kpis .lf-panel { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; min-width: 0; }
+.lf-ops-kpis b { font-size: 30px; line-height: 38px; overflow-wrap: anywhere; }
+.lf-ops-history { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.lf-ops-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.lf-ops-history li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.lf-ops-thumb { width: 48px; height: 32px; flex: none; border-radius: 6px; object-fit: cover; background: var(--color-bg-surface-3); }
+.lf-ops-work { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; font-weight: 600; }
+
+/* 공개 검토 한 건 */
+.lf-pubrev { display: grid; grid-template-columns: minmax(0, 1fr) 376px; grid-template-areas: 'preview side' 'agreed side' 'history side' '. side'; grid-template-rows: auto auto auto 1fr; gap: 16px 24px; align-items: start; }
+.lf-pubrev__preview { grid-area: preview; }
+.lf-pubrev__side { grid-area: side; }
+.lf-pubrev__agreed { grid-area: agreed; }
+.lf-pubrev__history { grid-area: history; }
+.lf-pubrev > .lf-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lf-pubrev__cover { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 8px; background: var(--color-bg-surface-3); }
+.lf-pubrev__yes { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lf-pubrev__yes th { font-weight: 500; font-size: 12px; color: var(--color-text-tertiary); text-align: left; padding: 8px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-pubrev__yes td { padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.lf-pubrev__yes td:last-child, .lf-pubrev__yes th:last-child { text-align: right; }
+.lf-pubrev__full { display: flex; flex-direction: column; gap: 16px; }
+.lf-pubrev__full img, .lf-pubrev__full video { width: 100%; border-radius: 8px; }
+.lf-pubrev__full .lf-shot img { border-radius: 0; }
+.lf-pubrev__radios { display: flex; flex-direction: column; }
+.lf-pubrev__radios > * { min-height: 44px; }
+
+/* 대기자 · 단계 */
+.lf-ops-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.lf-ops-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.lf-ops-bar { height: 8px; border-radius: 99px; background: var(--color-bg-surface-3); overflow: hidden; }
+.lf-ops-bar i { display: block; height: 100%; background: var(--color-text-secondary); }
+.lf-ops-checks { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lf-ops-checks li { display: flex; align-items: center; min-height: 48px; }
+.lf-ops-checks .ult-choice { min-height: 44px; align-items: center; width: 100%; }
+.lf-ops-phase { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (max-width: 1000px) {
+  .lf-pubrev { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'preview' 'agreed' 'side' 'history'; grid-template-rows: none; }
+  .lf-ops-two, .lf-ops-halves { grid-template-columns: minmax(0, 1fr); }
+  .lf-ops-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@media (max-width: 760px) {
+  .lf-cm-opstabs.lf-ops-tabs { display: none; }
+  .lf-ops-select { display: block; margin-bottom: 16px; }
+  .lf-ops-select select, .lf-ops-select .ult-native-select { width: 100%; min-height: 44px; }
+  .lf-ops-halves .ult-alert a.lf-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .lf-ops-actions > .ult-button, .lf-ops-actions .lf-ops-search { flex: 1 1 100%; width: 100%; }
+  .lf-ops-actions .lf-cm-fchip, .lf-cm-filterchips .lf-cm-fchip { height: 44px; min-width: 44px; }
+  .lf-panel.lf-opsc-wrap { padding: 0; background: transparent; border: 0; }
+  .lf-table.lf-opsc, .lf-opsc tbody { display: block; width: 100%; overflow: visible; }
+  .lf-opsc thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lf-opsc tbody { display: flex; flex-direction: column; gap: 8px; }
+  .lf-opsc tr { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 12px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface-1); }
+  .lf-table.lf-opsc td, .lf-cm-flush .lf-table.lf-opsc td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+  .lf-table.lf-opsc td[data-label] { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+  .lf-table.lf-opsc td[data-label]::before { content: attr(data-label); font-size: 12px; color: var(--color-text-secondary); }
+  .lf-opsc .ult-button, .lf-opsc .lf-ops-btn { width: 100%; min-height: 44px; justify-content: center; }
+  .lf-table.lf-opsc td.lf-opsc__mobile { display: block; }
+  .lf-opsc__desktop, .lf-table.lf-opsc td.lf-opsc__desktop { display: none; }
+}
+.lf-pubrev__dialog.ult-dialog { width: min(760px, calc(100vw - 32px)); max-width: none; }

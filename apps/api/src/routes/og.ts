@@ -82,7 +82,7 @@ export async function PROJECT(req: Request, { params }: { params: Promise<{ file
   if (!id || !UUID.test(id)) return fallback(req);
   if (gated()) return approvedWork(req, id);
   // 배지는 작품 화면과 같은 기준: Buildable은 남에게 Buildable로 보일 때만, 3D · 부품 수는 현재 버전이 준비됐을 때만
-  const rows = await db.execute(sql`select pr.title, p.display_name as by, (select storage_key from media where id = p.avatar_media_id and kind = 'image') as avatar,
+  const rows = await db.execute(sql`select pr.title, p.display_name as by, (select storage_key from media where id = p.avatar_media_id and kind = 'image' and not p.public_hold) as avatar,
       (select m.storage_key from media m where m.id = pr.published_cover_media_id and m.kind = 'image') as cover, ${buildableReady()} as buildable,
       coalesce((rv.capabilities->>'view3d')::boolean, false) and rv.status = 'ready' as has3d, case when rv.status = 'ready' then rv.part_count end as pieces
     from projects pr join profiles p on p.user_id = pr.owner_id left join revisions rv on rv.id = pr.current_revision_id

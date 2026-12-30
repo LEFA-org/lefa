@@ -10,6 +10,7 @@ import { PostCard } from '@/components/PostCard';
 import { ProjectCard } from '@/components/ProjectCard';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ProfileLinkList } from '@/components/ProfileLinks';
+import { PublicGallery } from '@/components/publication/PublicGallery';
 import { shareLink } from '@/components/ShareButton';
 import { sendEvent } from '@/lib/events';
 import { FollowButton } from '@/components/SocialButtons';
@@ -35,7 +36,6 @@ import { setTutorialStep } from '@/lib/tutorial-state';
 export const loader = apiLoader<typeof load>('profile');
 type Data = Awaited<ReturnType<typeof load>>;
 
-// 승인본({ publicCreator }) 화면은 시안 승인 뒤에 만든다
 export const meta = ({ loaderData: d, matches }: { loaderData?: Data | ApprovedProfile; matches: Parameters<typeof originOf>[0] }) => {
   if (!d) return title('Profile');
   if ('publicCreator' in d) {
@@ -49,7 +49,7 @@ export const meta = ({ loaderData: d, matches }: { loaderData?: Data | ApprovedP
 
 export default function ProfilePage() {
   const d = useLoaderData<typeof loader>(); const t = useT();
-  if ('publicCreator' in d) return null;
+  if ('publicCreator' in d) return <PublicGallery creator={(d as unknown as ApprovedProfile).publicCreator} />;
   const { gallery, p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked, draftCount } = d;
   const base = profileHref(p);
   if (gallery) return <GalleryProfile />;

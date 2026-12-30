@@ -255,3 +255,11 @@ ORDER.push('316-story-start'); NEEDS['316-story-start'] = [];
 ORDER.push('315-gallery-intro'); NEEDS['315-gallery-intro'] = [];
 // 전시 포스터 (시안 7-20 · 7-21, CREATOR_SPACE_ENABLED): 전시 편집 → 양식 셋 · A3/A2 · 실제 크기의 PNG · PDF에서 QR 읽기 · 공개 작품만 · 공개 전에는 내려받기 없음 · axe · 390px
 ORDER.push('314-exhibition-poster'); NEEDS['314-exhibition-poster'] = [];
+// CBT 접근 · 운영 화면 (FR-02 · 03 · 06). E2E_SERVICE_PHASE=CBT에서만 돈다
+ORDER.push('370-cbt-access'); NEEDS['370-cbt-access'] = [];
+// 작품 공개 설정(B05)과 CBT 공개 화면 (FR-03 · 04). E2E_SERVICE_PHASE=CBT에서만 돈다. 시드 계정 samples · sana · jun · ops
+ORDER.push('380-publication'); NEEDS['380-publication'] = [];
+// OBT 알림 신청 (P04 · FR-05): 신청 화면 · 철회와 재신청 · 모달과 시트. E2E_SERVICE_PHASE=CBT에서만 돈다. 자기 데이터를 만들고 지운다
+ORDER.push('360-waitlist-form', '361-waitlist-manage', '362-waitlist-sheet'); Object.assign(NEEDS, { '360-waitlist-form': [], '361-waitlist-manage': [], '362-waitlist-sheet': [] });
+// CBT 랜딩 (FR-01 · T12~T15): 스크롤 장면 · 신청 · 3D 실패. E2E_SERVICE_PHASE=CBT에서 랜딩을 보고, 그 밖에서는 / → /explore만 본다
+ORDER.push('390-cbt-landing'); NEEDS['390-cbt-landing'] = [];
