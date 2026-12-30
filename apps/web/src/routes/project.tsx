@@ -1,4 +1,4 @@
-import { BookOpen, Box, ChevronRight, Clapperboard, Download, ExternalLink, Flag, FolderUp, Globe, Images, Info, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Sparkles, Blocks, Camera, ArrowRight, Hammer, Tag as TagIcon } from 'lucide-react';
+import { BookOpen, Box, ChevronRight, Clapperboard, Download, ExternalLink, Flag, FolderUp, Globe, Images, Info, Link2, Lock, MapPin, MoreHorizontal, Pencil, Play, Presentation, Sparkles, Blocks, Camera, ArrowRight, Hammer, Tag as TagIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { BackButton } from '@/components/BackButton';
@@ -133,6 +133,7 @@ function ProjectView() {
           {!p.isOwner && <AddToCollection projectId={p.id} />}
           <ShareMenu path={base} target={target} card={card} title={p.title} />
           <MoreMenu p={p} canParts={!!access?.canParts && !!sel} revisionId={sel?.id ?? null} />
+          {d.show && <LinkButton href={`${base}/show`} variant="secondary" size="sm" icon={<Presentation size={14} />}>{t('Show page')}</LinkButton>}
         </>}
         mobileBar={<div className="lf-proj-mbar">
           <BackButton fallback="/explore?view=gallery" overlay />
@@ -216,6 +217,7 @@ function ProjectView() {
             {p.category && <div><dt>{t('Category')}</dt><dd>{t(p.category)}</dd></div>}
             <div><dt>{t('Updated')}</dt><dd>{day(t, p.updatedAt)}</dd></div>
           </dl>
+          {d.show && <LinkButton href={`${base}/show`} variant="secondary" full icon={<Presentation size={16} />}>{t('Show page')}</LinkButton>}
           <div className="lf-proj-actions">
             <SaveButton kind="project" id={p.id} saved={p.saved} />
             {!p.isOwner && <AddToCollection projectId={p.id} />}

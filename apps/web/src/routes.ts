@@ -8,6 +8,7 @@ export default [
 
   // 조립 모드 (10-05): 화면 전체 (머리 · 바닥 없이)
   route('projects/:id/build', 'routes/project-build.tsx'),
+  route('projects/:id/show', 'routes/project-show.tsx'), // 작품 전용 랜딩 · 전시 모드 (STORY_3D_ENABLED)
 
   // Media Lab v2 편집기 (MLE01 · MLM03): 화면 전체 — Studio 사이드바 없이. MEDIA_LAB_V2가 꺼져 있으면 404
   route('studio/media/projects/:id/edit', 'routes/studio-media-project-edit.tsx'),

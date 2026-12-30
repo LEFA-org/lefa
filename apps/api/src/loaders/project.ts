@@ -28,9 +28,11 @@ import { buildFor } from '@api/lib/queries/build';
 import { buildLogPhotoCount } from '@api/lib/media-buildlog';
 import { mediaV2On } from '@api/lib/media-v2';
 import { publicTour } from '@api/lib/web-tours';
-import { creatorSpaceOn } from '@api/lib/creator-space';
+import { creatorSpaceOn, story3dOn } from '@api/lib/creator-space';
 import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
 import { findScene } from '@api/lib/story-config';
+import { findSpacePoint } from '@api/lib/story-space';
+import { SPACE_BLOCK_ID } from '@api/lib/story-space-config';
 import { hasStory } from '@api/lib/story-start';
 import { workPreview } from '@api/lib/work-preview';
 import { notFound, redirect, runInBackground } from '@api/request';
@@ -90,16 +92,24 @@ export async function load({ params, sp }: LoadArgs) {
   const progressVideo = tab === 'log' && p.isOwner && !!viewerId && mediaV2On() ? (await buildLogPhotoCount(viewerId, p.id)) > 0 : false;
   const discussion = tab === 'overview' ? await projectDiscussion(viewerId, p.id) : null;
   // 게시한 스토리 (W01 · W02) — 있을 때만 키가 생긴다. 장면 주소(?scene=&point=)의 장면이 지워졌으면 전체 보기
-  const published = tab !== 'overview' || !creatorSpaceOn() ? null : preview ? preview.story : await publicStory(p.id);
+  const published = tab !== 'overview' || !creatorSpaceOn() ? null : preview ? preview.story : await publicStory(p.id, viewerId);
   const at = published ? findScene(published.blocks, sp.scene, sp.point) : null;
-  // 숨긴 투어 블록만 남은 게시본은 본문이 없다 — 예전 화면 그대로, 투어만 빼고
-  const story = published?.blocks.length ? {
+  // 숨긴 투어 블록만 남은 게시본은 본문이 없다 — 예전 화면 그대로, 투어만 빼고. 3D 장면만 있는 게시본은 블록이 없어도 내린다
+  const hasStoryBody = !!(published?.blocks.length || published?.space);
+  const talk = hasStoryBody ? await threads(viewerId, 'project', p.id, 'all') : [];
+  const space = published?.space;
+  const story = published && hasStoryBody ? {
     ...published,
     related: await storyRelated(viewerId, p.id, p.owner.id, sp.series),
     year: new Date(p.publishedAt ?? p.updatedAt).getUTCFullYear(),
     // 장면에 남긴 감상: 지금 있는 장면의 것만 (지운 장면의 감상은 다른 장면에 붙이지 않는다)
-    sceneComments: (await threads(viewerId, 'project', p.id, 'all')).filter((c) => findScene(published.blocks, c.scene?.blockId, c.scene?.pointId)),
+    sceneComments: talk.filter((c) => findScene(published.blocks, c.scene?.blockId, c.scene?.pointId)),
     scene: at ? { blockId: at.block.id, pointId: at.point.id } : null,
+    // 3D 장면의 주소(?scene=@point&point=)와 감상 — 지금 나가는 장면의 것만. 사진 장면의 칸과 섞지 않는다
+    ...(space ? {
+      spaceScene: sp.scene === SPACE_BLOCK_ID && findSpacePoint(space, sp.point) ? { pointId: sp.point! } : null,
+      spaceComments: talk.filter((c) => c.scene?.blockId === SPACE_BLOCK_ID && findSpacePoint(space, c.scene.pointId)),
+    } : {}),
     // 작가가 적은 "설계와 실물의 차이" — 구매 정보 구역의 안내 (C01)
     designDiffNote: preview ? preview.designDiffNote : (await db.select({ note: projects.designDiffNote }).from(projects).where(eq(projects.id, p.id)))[0]!.note,
   } : null;
@@ -142,6 +152,9 @@ export async function load({ params, sp }: LoadArgs) {
     ...(tour ? { tour, tourPoint: sp.point && !sp.scene ? sp.point : undefined } : {}),
     ...(story ? { story } : {}),
     ...(preview ? { preview: true } : {}),
+    // 작품 전용 랜딩(/projects/:id/show)으로 가는 단추 — 플래그가 켜져 있고 보여줄 3D나 장면이 있을 때만 키가 생긴다
+    // 3D를 못 보는 작품(캡처만 공개)도 탭과 무관하게 단추가 있다 — 개요가 아니면 장면이 있는지만 따로 본다
+    ...(!preview && story3dOn() && (has3d || story?.space || (tab !== 'overview' && creatorSpaceOn() && (await publicStory(p.id, viewerId))?.space)) ? { show: true } : {}),
     ...(designReference ? { designReference: true } : {}),
     ...(nav ? { seriesNav: nav } : {}),
     // 주인에게만: 스토리가 아직 없으면 '스토리 쓰기' 카드 (방문자 응답에는 칸이 없다)

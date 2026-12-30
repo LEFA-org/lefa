@@ -262,6 +262,9 @@ Object.assign(ko, creatorLabels);
 import { creatorSeries } from './ko/creator-series';
 Object.assign(ko, creatorSeries);
 import { creatorStory } from './ko/creator-story'; Object.assign(ko, creatorStory); // 스토리 쇼케이스
+import { creatorStory3d } from './ko/creator-story3d'; Object.assign(ko, creatorStory3d); // 스토리의 선택형 3D: 편집
+import { creatorStory3dView } from './ko/creator-story3d-view'; Object.assign(ko, creatorStory3dView); // 스토리의 선택형 3D: 관람
+import { creatorStory3dShow } from './ko/creator-story3d-show'; Object.assign(ko, creatorStory3dShow); // 작품 전용 랜딩 · 전시 모드
 import { restGallery } from './ko/rest-gallery'; Object.assign(ko, restGallery); // 전시관 게시본 · 전시 구성 사본
 import { uiStoryEdit } from './ko/ui-story-edit'; Object.assign(ko, uiStoryEdit); // 전시 구성 대표 이미지 · 시리즈 연결 · 표현 목적
 import { creatorPortfolio } from './ko/creator-portfolio'; Object.assign(ko, creatorPortfolio); // 작가 전시관

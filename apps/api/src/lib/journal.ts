@@ -207,7 +207,7 @@ export async function deleteEntry(userId: string, id: unknown): Promise<JournalR
     const { story, version } = await storyDraft(tx, row.project_id, true);
     if (version && journalIds(story).has(row.id)) {
       const blocks = story.blocks.map((b) => (b.type === 'journal' ? { ...b, data: { ...b.data, entries: (b.data.entries ?? []).filter((e) => e.journalId !== row.id) } } : b));
-      await tx.execute(sql`update work_stories set draft = ${JSON.stringify({ blocks })}::jsonb, version = version + 1, updated_at = now() where work_id = ${row.project_id}`);
+      await tx.execute(sql`update work_stories set draft = ${JSON.stringify({ ...story, blocks })}::jsonb, version = version + 1, updated_at = now() where work_id = ${row.project_id}`);
     }
     await tx.execute(sql`delete from journal_entries where id = ${row.id}`);
     return [...new Set([...row.media_ids, ...row.excerpt_media_ids])];

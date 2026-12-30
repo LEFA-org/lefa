@@ -37,8 +37,15 @@ export type Pin = { number: number; partId: string; localPoint: Vec3; status: 'o
 export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: boolean };
 /** Media Lab v2 장면 상태 (media-scene evaluate의 ModelState.instances): 원래 자리에서 옮긴 만큼 (모델 공간 mm) · 부품 원점 기준 회전 · 보임 · 비치는 정도(X-ray, 없으면 그대로) */
 export type InstanceState = { offset: Vec3; rotation: [number, number, number, number]; visible: boolean; opacity?: number };
-/** look 없음 = 예전 외곽선 look. look 'cinematic' = 촬영 조명 느낌 (외곽선 없이 노출 · 림 라이트, 나머지는 같은 색을 어둡게 — highlight-look). strength 0..1 (없으면 1) */
-export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number; look?: HighlightLookName; strength?: number };
+/** look 없음 = 예전 외곽선 look. look 'cinematic' = 촬영 조명 느낌 (외곽선 없이 노출 · 림 라이트, 나머지는 같은 색을 어둡게 — highlight-look). strength 0..1 (없으면 1).
+ * color · outline · viewing은 look 없는 강조에만: color면 외곽선을 그 색으로 · 부품도 그 색 쪽으로, outline false면 외곽선 없이.
+ * viewing(관람 장면)은 color가 없으면 부품 색을 그대로 두고, 외곽선을 얇게 그린다 */
+export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number; look?: HighlightLookName; strength?: number; color?: string; outline?: boolean; viewing?: boolean };
+/**
+ * 관람 장면 (PRD R17): 카메라(getShotCamera가 준 값)와 강조. camera는 aspect 화면비 틀 기준이라 저장할 때의 aspect를 함께 둔다 (없으면 지금 화면).
+ * highlight = 강조할 인스턴스 ID (비었거나 없으면 카메라만), outline 기본 true, color 없으면 뷰어의 기본 강조색, othersOpacity = 강조하지 않은 부품의 불투명도 0..1 (기본 1)
+ */
+export type SceneView = { camera: ShotCamera; aspect?: number; highlight?: string[]; outline?: boolean; color?: string; othersOpacity?: number };
 /** Media Lab v2 한 프레임 (media-scene evaluate의 SceneFrame에서): 카메라 · 빛 · 부품 상태 · 강조. 미리보기와 내보내기가 같은 함수로 그린다 */
 export type SceneFrameView = {
   camera: CameraState & { near: number; far: number; /** true = 이 프레임은 모델보다 훨씬 넓은 자리를 담는다 (조립 "퍼져서 모이기"의 바닥에 펼친 부품): 모델 크기로 정한 거리 한도를 걸지 않는다 */ wide?: boolean };
@@ -63,6 +70,8 @@ const STEP_DIM_AMOUNT = 0.62;
 /** 강조(ML-016)한 부품을 살짝 밝게 — 색을 바꾸지 않고 흰색 쪽으로 조금 */
 const EMPHASIS = new Color('#ffffff');
 const EMPHASIS_AMOUNT = 0.16;
+/** 장면 강조색(SceneHighlight.color)을 부품 색에 섞는 정도 (TBD) */
+const SCENE_TINT = 0.5;
 const ZERO = new Matrix4().makeScale(0, 0, 0);
 
 /** 부품 상태 → 그리는 법 (ML-102): 숨김이 먼저, 보이는데 opacity < 1이면 비치게(alpha 0..1), 아니면 그대로 */
@@ -209,15 +218,20 @@ export class ModelViewer {
   private rest: Matrix4[] = []; // parts.json 인덱스 → 정지 변환
   private posed: Matrix4[] = [];
   private indexOfId = new Map<string, number>();
-  private selected: number | null = null;
-  private selectBox: Box3Helper | null = null;
+  private selected = new Set<number>(); // 고른 순서대로
+  private selectBoxes: Box3Helper[] = [];
   private home: CameraState | null = null;
   private autoHome: CameraState | null = null;
   private bounds: Box3 | null = null;
   private raf = 0;
   private dirty = true;
   private ro: ResizeObserver;
-  private anim: { from: CameraState; to: CameraState; t0: number; ms: number } | null = null;
+  /** 진행 중인 카메라 전환. roll(라디안) · zoom(직교 확대율)은 함께 바꿀 때만 [처음, 끝] */
+  private anim: { from: CameraState; to: CameraState; t0: number; ms: number; roll: [number, number] | null; zoom: [number, number] | null } | null = null;
+  /** 손으로 끄는 중 (controls의 start ~ end) · 이번 손짓을 이미 알렸는지 · 우리가 controls.update()를 부르는 중 (그때의 change는 손짓이 아니다) */
+  private held = false;
+  private navigated = false;
+  private selfUpdate = false;
   private pinList: Pin[] = [];
   /** 핀을 바꾸면 다음 프레임에 화면 위치를 다시 알린다 (카메라가 그대로여도) */
   get pins(): Pin[] { return this.pinList; }
@@ -268,8 +282,9 @@ export class ModelViewer {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
     this.controls.autoRotateSpeed = 1.5;
-    this.controls.addEventListener('change', () => (this.dirty = true));
-    this.controls.addEventListener('end', () => this.onNavigateEnd?.(this.getCamera()));
+    this.controls.addEventListener('start', () => { this.held = true; this.navigated = false; });
+    this.controls.addEventListener('change', () => { this.dirty = true; if (this.held && !this.selfUpdate) this.userNavigated(); });
+    this.controls.addEventListener('end', () => { this.held = false; this.onNavigateEnd?.(this.getCamera()); });
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
     // 촬영이 컨텍스트 손실을 오류 코드로 구분한다 (기존 동작은 그대로 — 막지 않고 알기만)
@@ -369,12 +384,42 @@ export class ModelViewer {
   getCamera(): CameraState {
     return { position: this.camera.position.toArray() as Vec3, target: this.controls.target.toArray() as Vec3, fov: this.camera.fov };
   }
-  setCamera(c: CameraState, ms = 0) {
-    if (ms > 0) { this.anim = { from: this.getCamera(), to: c, t0: performance.now(), ms }; return; }
+  /**
+   * 카메라를 옮긴다. ms > 0이면 위치 · 보는 점 · 시야각(주면 롤 · 직교 확대율도)을 그 시간 동안 함께 바꾼다. 다시 부르거나 사람이 직접 끌면 이전 전환은 그 자리에서 멈춘다
+   */
+  setCamera(c: CameraState, ms = 0, o: { roll?: number; zoom?: number } = {}) {
+    if (this.reducedMotion) ms = 0;
+    const from = this.getCamera();
+    const roll = o.roll === undefined ? null : this.rollTo(o.roll);
+    const zoom = o.zoom === undefined ? null : clampOrthoZoom(o.zoom);
+    const fov = Number.isFinite(c.fov) ? c.fov : from.fov; // 저장값에 시야각이 없으면 그대로
     this.anim = null;
+    if (roll !== null) this.rollAnim = null;
+    this.dropMomentum();
+    if (ms > 0) {
+      this.anim = { from, to: { ...c, fov }, t0: performance.now(), ms, roll: roll === null ? null : [this.rollRad, roll], zoom: zoom === null ? null : [this.orthoZoomV, zoom] };
+      return;
+    }
     this.camera.position.set(...c.position); this.controls.target.set(...c.target);
-    if (this.camera.fov !== c.fov) { this.camera.fov = c.fov; this.camera.updateProjectionMatrix(); }
+    this.setCameraFov(fov);
+    if (roll !== null) this.rollRad = roll;
+    if (zoom !== null) this.orthoZoomV = zoom;
     this.updateControls(); this.dirty = true;
+    if (this.orthoOn) this.syncOrtho(true);
+  }
+  private setCameraFov(fov: number) { if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); } }
+  /** 끌다 남은 감쇠(미끄러짐)를 버린다 — 남아 있으면 옮긴 자리에서 조금 더 밀린다 */
+  private dropMomentum() {
+    if (!this.controls.enableDamping) return;
+    const position = this.camera.position.clone(); const target = this.controls.target.clone();
+    this.controls.enableDamping = false; this.updateControls(); this.controls.enableDamping = true;
+    this.camera.position.copy(position); this.controls.target.copy(target);
+  }
+  /** 사람이 직접 돌리기 · 확대 · 옮기기로 카메라를 움직였다: 전환을 멈추고 손짓마다 한 번 알린다 */
+  private userNavigated() {
+    this.anim = null; this.rollAnim = null;
+    if (this.navigated) return;
+    this.navigated = true; this.onNavigateStart?.();
   }
   resetCamera(ms = 450) { if (this.home) this.setCamera(this.home, ms); }
   /**
@@ -418,6 +463,13 @@ export class ModelViewer {
     c.mouseButtons = n === 'pan' ? { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE } : { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
     c.touches = n === 'pan' ? { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE } : { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
   }
+  /**
+   * 사람이 직접 돌리기 · 확대 · 옮기기를 시작해 카메라가 실제로 움직인 순간 (누르기만 한 것 · 앱이 옮긴 것은 아니다). 진행 중이던 전환은 이미 멈췄다.
+   * 휠은 한 칸마다 온다. 투어를 일시 정지하는 데 쓴다
+   */
+  onNavigateStart: (() => void) | null = null;
+  /** 움직임 줄이기 (PRD R18): true면 모든 카메라 전환(setCamera · setRoll · 접사 · 장면 적용 …)의 시간을 0으로 */
+  reducedMotion = false;
   /** 끌기 · 휠을 마친 뒤의 카메라 (navigation이 켜져 있을 때) */
   onNavigateEnd: ((c: CameraState) => void) | null = null;
   /** 화면 픽셀의 이 비율로 그린다 (0.5 = 미리보기 반 해상도, R-02). 고르기 · 핀 가림은 그대로 CSS 픽셀 */
@@ -590,15 +642,17 @@ export class ModelViewer {
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
-  select(id: string | null) {
+  select(id: string | null) { this.selectMany(id === null ? [] : [id]); }
+  /** 여러 부품을 함께 고른다 (select와 같은 색 · 부품마다 상자). 모르는 ID는 빼고, 빈 목록이면 고르기 해제 */
+  selectMany(ids: readonly string[]) {
     const prev = this.selected;
-    this.selectBox?.removeFromParent(); this.selectBox = null;
-    this.selected = id === null ? null : this.indexOfId.get(id) ?? null;
-    if (prev !== null) this.repaint(prev);
-    if (this.selected !== null) {
-      this.repaint(this.selected);
-      const box = this.boxOf(id!);
-      if (box) { this.selectBox = new Box3Helper(box.expandByScalar(0.6), HIGHLIGHT); this.scene.add(this.selectBox); }
+    for (const box of this.selectBoxes) box.removeFromParent();
+    this.selectBoxes = [];
+    this.selected = new Set(ids.flatMap((id) => { const k = this.indexOfId.get(id); return k === undefined ? [] : [k]; }));
+    for (const k of new Set([...prev, ...this.selected])) this.repaint(k);
+    for (const id of this.selectedIds) {
+      const box = this.boxOf(id);
+      if (box) { const helper = new Box3Helper(box.expandByScalar(0.6), HIGHLIGHT); this.selectBoxes.push(helper); this.scene.add(helper); }
     }
     this.dirty = true;
   }
@@ -610,7 +664,9 @@ export class ModelViewer {
     for (const k of new Set([...old, ...this.tint.keys()])) this.repaint(k);
     this.dirty = true;
   }
-  get selectedId(): string | null { return this.selected === null ? null : this.parts!.instances[this.selected]!.id; }
+  /** 고른 부품 (여럿이면 첫 번째) */
+  get selectedId(): string | null { return this.selectedIds[0] ?? null; }
+  get selectedIds(): string[] { return [...this.selected].map((k) => this.parts!.instances[k]!.id); }
 
   /** 같은 부품(디자인 번호)인 인스턴스 수 */
   sameParts(id: string): number {
@@ -622,6 +678,8 @@ export class ModelViewer {
   // ── 포즈
   setPose(joints: JointAngles) {
     if (!this.rig || !this.parts) return;
+    this.dropSceneLook();
+    this.jointsNow = { ...joints };
     const posed = Object.values(joints).some((v) => v.some((x) => Math.abs(x) > 1e-6));
     if (posed !== this.posedNow) { this.posedNow = posed; this.relayout(); }
     const segs = segmentMatrices(this.rig, joints); const of = segmentOf(this.rig);
@@ -641,6 +699,8 @@ export class ModelViewer {
   /** emphasize: 이번 단계(n)에 새로 들어온 부품만 제 색 + 테두리, 앞 단계까지 쌓인 것은 흐리게 (설명서 보기). 끄면 쌓인 모습 그대로 */
   setStep(n: number | null, emphasize = false) {
     if (!this.parts) return;
+    this.dropSceneLook();
+    this.stepEmphasis = emphasize;
     if ((n === null) !== (this.stepNow === null)) { this.stepNow = n; this.relayout(); }
     this.stepNow = n;
     this.parts.instances.forEach((inst, k) => {
@@ -681,6 +741,9 @@ export class ModelViewer {
   private sceneTouched = new Set<number>();
   private sceneMoved = false;
   private sceneDim = new Map<number, number>();
+  private sceneColor: Color | null = null;
+  private sceneOutline = true;
+  private sceneViewing = false;
   private sceneHot = new Map<number, number>(); // 강조한 부품 → 정도 (외곽선 · 살짝 밝게)
   /** 지금 장면의 강조가 cinematic look인가 (바뀌면 영향받는 부품 색을 다시 쓴다) */
   private sceneCinematic = false;
@@ -706,6 +769,8 @@ export class ModelViewer {
    */
   setInstanceStates(states: Record<string, InstanceState> | null, highlight: SceneHighlight | null = null) {
     if (!this.parts) return;
+    this.dropSceneLook();
+    this.statesNow = states || highlight ? { states, highlight } : null;
     const next = new Set<number>();
     for (const id of Object.keys(states ?? {})) { const k = this.indexOfId.get(id); if (k !== undefined) next.add(k); }
     const moved = next.size > 0;
@@ -742,7 +807,11 @@ export class ModelViewer {
     if (highlight && highlight.amount > 0) for (const id of highlight.ids) { const k = this.indexOfId.get(id); const h = Math.min(1, highlight.amount) * str; if (k !== undefined && h > 0) hot.set(k, h); }
     const old = this.sceneDim; this.sceneDim = dim;
     const oldHot = this.sceneHot; this.sceneHot = hot;
-    const lookChanged = cin !== this.sceneCinematic; this.sceneCinematic = cin;
+    const color = !cin && highlight?.color ? new Color(highlight.color) : null;
+    const viewing = !cin && !!highlight?.viewing;
+    const lookChanged = cin !== this.sceneCinematic || viewing !== this.sceneViewing || color?.getHex() !== this.sceneColor?.getHex(); this.sceneCinematic = cin; this.sceneColor = color; this.sceneViewing = viewing;
+    this.sceneOutline = highlight?.outline !== false;
+    this.hotLine.color = color ?? OUTLINE_COLOR; this.hotLine.mat?.color.copy(this.hotLine.color);
     for (const k of new Set([...old.keys(), ...dim.keys(), ...oldHot.keys(), ...hot.keys()])) if (lookChanged || old.get(k) !== dim.get(k) || oldHot.get(k) !== hot.get(k)) this.repaint(k);
     this.drawOutline();
     this.drawXray();
@@ -797,7 +866,7 @@ export class ModelViewer {
   private drawOutline() {
     if (!this.sceneCinematic) {
       // look 없는 강조는 늘 예전 경로 그대로 (cinematic을 쓴 적이 있어도) — 림은 숨기기만
-      this.drawSilhouette(this.hotLine, this.sceneHot);
+      this.drawSilhouette(this.hotLine, this.sceneOutline === false ? new Map() : this.sceneHot);
       if (this.rimTwins.size) this.drawRim(new Map());
       return;
     }
@@ -862,9 +931,11 @@ export class ModelViewer {
           mesh.add(t); return t;
         };
         pair = [make(mask, 1), make(mat, 2)];
-        pair[1].onBeforeRender = (r) => updateOutline(mat, r);
+        pair[1].onBeforeRender = (r) => updateOutline(mat, r, line === this.hotLine && this.sceneViewing);
         line.twins.set(mesh, pair);
       }
+      // 장면 보기: 외곽선을 비치는 부품의 깊이(renderOrder 2)보다 먼저 — 뒤에 있는 강조 부품의 테두리가 지워지지 않게
+      if (line === this.hotLine) pair[1].renderOrder = this.under || this.applying ? 1.5 : 2;
       for (const twin of pair) {
         if (twin instanceof InstancedMesh && mesh instanceof InstancedMesh) {
           // 그 부품의 지금 자리 (X-ray 부품은 원래 메시에서 비워 두었으니 메시의 행렬이 아니라)
@@ -884,8 +955,79 @@ export class ModelViewer {
   }
   private afterWrite() {
     for (const o of new Set(this.slots.flat().map((s) => s.mesh))) if (o instanceof InstancedMesh) { o.computeBoundingSphere(); o.computeBoundingBox(); }
-    if (this.selected !== null) this.select(this.selectedId);
+    if (this.selected.size) this.selectMany(this.selectedIds);
     this.dirty = true;
+  }
+
+  // ── 관람 장면 (PRD R17 · R18): 카메라 + 강조를 한 번에, 끝나면 원래대로
+  private stepEmphasis = false;
+  private jointsNow: JointAngles = {};
+  private statesNow: { states: Record<string, InstanceState> | null; highlight: SceneHighlight | null } | null = null;
+  /** 첫 applyScene 앞의 카메라 · 천천히 돌기 (restoreScene이 되돌린다) */
+  private session: { view: ViewState; autoRotate: boolean } | null = null;
+  /** 장면의 강조를 걸기 앞의 부품 상태 · 선택. null이면 장면 강조가 걸려 있지 않다 */
+  private under: {
+    selected: string[]; hot: string[]; step: number | null; emphasize: boolean; joints: JointAngles;
+    states: ModelViewer['statesNow']; ghostLook: 'xray' | 'faint';
+  } | null = null;
+  private applying = false;
+  /** applyScene부터 restoreScene까지 true */
+  get sceneActive(): boolean { return this.session !== null; }
+  /**
+   * 장면 하나를 보여 준다. 처음 부를 때의 카메라 · 천천히 돌기 · 선택을 간직하고, 이어서 부르면(이전 · 다음 · 재개) 그 값은 그대로 두고 장면만 바꾼다.
+   * 조립 단계 · 포즈 · 부품 상태가 켜져 있으면 잠시 걷고 완성 모습(정지 자세)에 강조한다 — 강조할 부품이 숨거나 옮겨져 있지 않게.
+   * 장면이 켜진 동안 setStep · setPose · setInstanceStates를 부르면 장면 강조를 먼저 걷고 원래 상태 위에 적용한다 (카메라 복원은 restoreScene에 남는다).
+   * ms = 카메라 전환 시간 (강조는 바로). 돌려주는 missing = 이 모델에 없는 ID (다른 부품으로 대신하지 않는다). 모델을 올리기 전이면 null
+   */
+  applyScene(scene: SceneView, o: { ms?: number } = {}): { missing: string[] } | null {
+    if (!this.root || !this.parts) return null;
+    this.session ??= { view: this.getView(), autoRotate: this.autoRotate };
+    this.dropSceneLook();
+    const under: NonNullable<ModelViewer['under']> = {
+      selected: this.selectedIds, hot: [...this.hot].map((k) => this.parts!.instances[k]!.id), step: this.stepNow, emphasize: this.stepEmphasis,
+      joints: this.jointsNow, states: this.statesNow, ghostLook: this.ghostLook,
+    };
+    this.autoRotate = false;
+    this.selectMany([]); this.setHot([]);
+    if (under.states) this.setInstanceStates(null);
+    if (this.posedNow) this.setPose({});
+    if (this.stepNow !== null) this.setStep(null);
+    const ids = [...new Set(scene.highlight ?? [])];
+    const found = ids.filter((id) => this.indexOfId.has(id));
+    if (found.length) {
+      const opacity = Math.max(0, Math.min(1, scene.othersOpacity ?? 1));
+      const keep = new Set(found);
+      const faded: InstanceState = { offset: [0, 0, 0], rotation: [0, 0, 0, 1], visible: true, opacity };
+      this.ghostLook = 'faint'; // 주변은 맨 앞 겹만 옅게, 가장자리 선 없이
+      this.applying = true;
+      this.setInstanceStates(
+        opacity < 1 ? Object.fromEntries(this.parts.instances.filter((i) => !keep.has(i.id)).map((i) => [i.id, faded])) : null,
+        { ids: found, dimOthers: 0, amount: 1, color: scene.color, outline: scene.outline ?? true, viewing: true },
+      );
+      this.applying = false;
+    }
+    this.under = under;
+    this.applyShotCamera(scene.camera, scene.aspect ?? this.hostAspect(), o.ms ?? 0);
+    return { missing: ids.filter((id) => !this.indexOfId.has(id)) };
+  }
+  /** 장면 보기를 끝낸다: 첫 applyScene 앞의 카메라(투영 · 롤까지) · 천천히 돌기 · 가시성 · 재질 · 선택으로. 장면이 없었으면 false */
+  restoreScene(o: { ms?: number } = {}): boolean {
+    const s = this.session; if (!s) return false;
+    this.dropSceneLook();
+    this.session = null;
+    this.setView(s.view, o.ms ?? 0);
+    this.autoRotate = s.autoRotate;
+    return true;
+  }
+  private dropSceneLook() {
+    const u = this.under; if (!u) return;
+    this.under = null; // 먼저 비운다 — 아래의 set…이 다시 들어오지 않게
+    this.setInstanceStates(null);
+    this.ghostLook = u.ghostLook;
+    if (Object.keys(u.joints).length) this.setPose(u.joints);
+    if (u.step !== null) this.setStep(u.step, u.emphasize);
+    if (u.states) this.setInstanceStates(u.states.states, u.states.highlight);
+    this.selectMany(u.selected); this.setHot(u.hot);
   }
 
   // ── 핀
@@ -895,6 +1037,15 @@ export class ModelViewer {
     const k = this.indexOfId.get(p.partId);
     if (k === undefined || !this.root) return null;
     return new Vector3(...p.localPoint).applyMatrix4(this.root.matrixWorld.clone().multiply(this.posed[k]!));
+  }
+
+  /** 부품마다 지금 놓인 상자의 여덟 모서리. 화면에 맞춰 다가갈 때 모델 전체 상자보다 빈틈없이 잡는다 */
+  partCorners(): [number, number, number][] {
+    this.root?.updateMatrixWorld(true);
+    return (this.parts?.instances ?? []).flatMap(({ id }) => {
+      const b = this.boxOf(id);
+      return b ? Array.from({ length: 8 }, (_, k): [number, number, number] => [k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z]) : [];
+    });
   }
 
   /** 스냅샷 (PNG data URL) */
@@ -922,11 +1073,16 @@ export class ModelViewer {
 
   /** OrbitControls를 갱신하고 롤을 얹는다 (롤 0이면 controls.update() 그대로) */
   private updateControls(): boolean {
+    this.selfUpdate = true;
     const changed = this.controls.update();
+    this.selfUpdate = false;
     if (this.rollRad !== 0) this.camera.rotateZ(this.rollRad);
     return changed;
   }
-  private hostAspect() { return (this.host.clientWidth || 1) / (this.host.clientHeight || 1); }
+  private hostAspect() {
+    const f = this.frameRect;
+    return ((this.host.clientWidth || 1) * (f?.w ?? 1)) / ((this.host.clientHeight || 1) * (f?.h ?? 1));
+  }
 
   // ── 촬영 룩 (PM-05 · 06)
   /** 촬영 룩을 통째로 적용한다: 조명 · 바닥 · 배경(촬영 PNG에 칠한다) · 품질. 카메라 · 선택 부품은 건드리지 않는다. null이면 뷰어 기본으로 */
@@ -948,10 +1104,17 @@ export class ModelViewer {
   /** 카메라 롤 (도, 시선을 축으로 한 기울기). 0이 수평 */
   get roll(): number { return (this.rollRad * 180) / Math.PI; }
   setRoll(degrees: number, ms = 0) {
-    const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
-    const to = this.rollRad + (wrap(degrees - this.roll) * Math.PI) / 180; // 가까운 쪽으로
+    if (this.reducedMotion) ms = 0;
+    const to = this.rollTo(degrees);
+    if (this.anim) this.anim.roll = null;
     if (ms > 0) { this.rollAnim = { from: this.rollRad, to, t0: performance.now(), ms }; this.dirty = true; return; }
-    this.rollAnim = null; this.rollRad = Math.abs(to) < 1e-9 ? 0 : to; this.dirty = true;
+    this.rollAnim = null; this.rollRad = to; this.dirty = true;
+  }
+  /** 지금 롤에서 degrees까지 가까운 쪽으로 간 값 (라디안) */
+  private rollTo(degrees: number): number {
+    const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
+    const to = this.rollRad + (wrap(degrees - this.roll) * Math.PI) / 180;
+    return Math.abs(to) < 1e-9 ? 0 : to;
   }
   /** 수평 맞춤: 롤을 0으로 */
   levelHorizon(ms: number = PHOTO_CONFIG.focus.ms) { this.setRoll(0, ms); }
@@ -969,12 +1132,13 @@ export class ModelViewer {
   setOrthographic(on: boolean, o?: { zoom?: number }) {
     if (o?.zoom !== undefined) this.orthoZoomV = clampOrthoZoom(o.zoom);
     else if (on && !this.orthoOn) this.orthoZoomV = 1;
+    if (this.anim) this.anim.zoom = null;
     this.orthoOn = on;
     if (on) this.syncOrtho(true); else { this.camera.orthoHalfHeight = null; this.camera.updateProjectionMatrix(); }
     this.dirty = true;
   }
   /** 직교 확대율 (1 = 켤 때와 같은 크기, 클수록 가까이) */
-  set orthoZoom(z: number) { this.orthoZoomV = clampOrthoZoom(z); if (this.orthoOn) this.syncOrtho(true); this.dirty = true; }
+  set orthoZoom(z: number) { if (this.anim) this.anim.zoom = null; this.orthoZoomV = clampOrthoZoom(z); if (this.orthoOn) this.syncOrtho(true); this.dirty = true; }
   /** 직교의 세로 절반을 보는 점까지의 거리 · 시야각 · 확대율로 맞춘다 (매 프레임) */
   private syncOrtho(force = false) {
     const half = orthoHalfHeight(this.camera.position.distanceTo(this.controls.target), this.camera.fov, this.orthoZoomV);
@@ -1002,9 +1166,8 @@ export class ModelViewer {
   // ── 구도: 저장 · 되돌림 · 촬영 프레임 기준으로 바꾸기
   getView(): ViewState { return { camera: this.getCamera(), roll: this.roll, ortho: this.orthoOn ? this.orthoZoomV : null }; }
   setView(v: ViewState, ms = 0) {
-    this.setRoll(v.roll); this.setOrthographic(v.ortho !== null, v.ortho !== null ? { zoom: v.ortho } : undefined);
-    if (ms > 0 && this.camera.fov !== v.camera.fov) { this.camera.fov = v.camera.fov; this.camera.updateProjectionMatrix(); } // 움직임 중에는 시야각을 따로 옮기지 않는다
-    this.setCamera(v.camera, ms);
+    this.setOrthographic(v.ortho !== null); // 투영은 바로 바꾸고 (직교로 켤 때는 같은 크기에서 시작) 확대율 · 롤은 카메라와 함께
+    this.setCamera(v.camera, ms, { roll: v.roll, zoom: v.ortho ?? undefined });
   }
   /** 지금 구도를 이전 구도 스택에 쌓는다 (접사 · 큰 구도 변경 앞에서) */
   pushView() { this.viewStack.push(this.getView()); }
@@ -1025,14 +1188,14 @@ export class ModelViewer {
   /** getShotCamera의 거꾸로: 저장한 촬영 카메라를 지금 화면에 다시 연다 */
   applyShotCamera(cam: ShotCamera, aspect: number = this.hostAspect(), ms = 0) {
     const ha = this.hostAspect(); const fov = clampFov(viewFov(cam.fov, ha, aspect));
-    this.setRoll(cam.roll ?? 0);
+    let zoom: number | undefined;
     if (cam.projection === 'orthographic') {
       const dist = new Vector3(...cam.position).distanceTo(new Vector3(...cam.target));
       const viewHalf = cam.orthoHalfHeight !== undefined ? cam.orthoHalfHeight / frameScale(ha, aspect) : orthoHalfHeight(dist, fov, 1);
-      this.setOrthographic(true, { zoom: orthoHalfHeight(dist, fov, 1) / viewHalf });
-    } else this.setOrthographic(false);
-    if (ms > 0 && this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-    this.setCamera({ position: cam.position, target: cam.target, fov }, ms);
+      zoom = orthoHalfHeight(dist, fov, 1) / viewHalf;
+    }
+    this.setOrthographic(cam.projection === 'orthographic');
+    this.setCamera({ position: cam.position, target: cam.target, fov }, ms, { roll: cam.roll ?? 0, zoom });
   }
 
   // ── 접사 (PM-04)
@@ -1137,10 +1300,10 @@ export class ModelViewer {
       pixelRatio: r.getPixelRatio(), size: r.getSize(new Vector2()), view: cam.view ? { ...cam.view } : null, aspect: cam.aspect, fov: cam.fov,
       pos: cam.position.clone(), target: this.controls.target.clone(), roll: this.rollRad, ortho: this.orthoOn, zoom: this.orthoZoomV, half: cam.orthoHalfHeight,
       rig: this.rigNow, floor: this.floorLook, floorOn: this.floorOn, quality: this.qualityNow, lens: this.lensView,
-      selected: this.selectedId, hot: [...this.hot].map((k) => this.parts!.instances[k]!.id), stepBox: this.stepBox?.visible ?? true,
+      selected: this.selectedIds, hot: [...this.hot].map((k) => this.parts!.instances[k]!.id), stepBox: this.stepBox?.visible ?? true,
     };
     // 화면 UI는 결과에 넣지 않는다 (선택 윤곽 · 선택 색 · 목록에서 가리킨 강조 · 단계 상자)
-    if (saved.selected !== null) this.select(null);
+    if (saved.selected.length) this.select(null);
     if (saved.hot.length) this.setHot([]);
     if (this.stepBox) this.stepBox.visible = false;
     if (shot?.look) this.applyLook(shot.look);
@@ -1166,7 +1329,7 @@ export class ModelViewer {
       this.lensView = saved.lens;
       if (this.stepBox) this.stepBox.visible = saved.stepBox;
       if (saved.hot.length) this.setHot(saved.hot);
-      if (saved.selected !== null) this.select(saved.selected);
+      if (saved.selected.length) this.selectMany(saved.selected);
       this.dirty = true;
       try { this.prepareEdges(false); this.updateShadows(); this.renderFrame(); } catch { /* 다음 프레임이 다시 그린다 */ }
     };
@@ -1245,7 +1408,7 @@ export class ModelViewer {
     }
     for (const k of touched) this.write(k);
     this.afterWrite();
-    for (const k of touched) if (this.tint.has(k) || this.selected === k || this.dim.has(k) || this.hot.has(k) || this.sceneDim.has(k) || this.sceneHot.has(k)) this.repaint(k);
+    for (const k of touched) if (this.tint.has(k) || this.selected.has(k) || this.dim.has(k) || this.hot.has(k) || this.sceneDim.has(k) || this.sceneHot.has(k)) this.repaint(k);
     if (this.sceneHot.size) this.drawOutline();
     if (this.ghost.size) this.drawXray();
     if (this.ids) this.ids.fresh = false;
@@ -1284,12 +1447,16 @@ export class ModelViewer {
     const k = this.indexOfId.get(id); const s = k === undefined ? undefined : this.slots[k]?.[0];
     if (!s) return null;
     const g = s.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
-    return g.boundingBox!.clone().applyMatrix4(s.mesh instanceof InstancedMesh ? this.instanceWorld(s.mesh, s.slot) : s.mesh.matrixWorld);
+    // 비치는(X-ray) 부품은 원래 메시의 자리가 비어 있다 — 부품의 지금 자리로
+    const world = !(s.mesh instanceof InstancedMesh) ? s.mesh.matrixWorld : this.ghost.has(k!) ? s.mesh.matrixWorld.clone().multiply(this.posed[k!]!) : this.instanceWorld(s.mesh, s.slot);
+    return g.boundingBox!.clone().applyMatrix4(world);
   }
+  /** 강조한 부품 색을 강조색 쪽으로 섞는 정도: 고른 색이 없는 관람 장면은 원래 색 그대로 */
+  private hotTint() { return this.sceneColor ? SCENE_TINT : this.sceneViewing ? 0 : EMPHASIS_AMOUNT; }
   private tint = new Map<number, Color>();
   private base = new Map<string, Color>();
   private repaint(k: number) {
-    const t = this.tint.get(k); const sel = this.selected === k || this.hot.has(k); const dim = this.dim.has(k);
+    const t = this.tint.get(k); const sel = this.selected.has(k) || this.hot.has(k); const dim = this.dim.has(k);
     for (const s of this.slots[k] ?? []) {
       const key = `${s.mesh.uuid}:${s.slot}`;
       if (s.mesh instanceof InstancedMesh && s.mesh.instanceColor) {
@@ -1299,7 +1466,7 @@ export class ModelViewer {
         if (this.sceneCinematic) cinematicTint(c, this.sceneHot.get(k) ?? 0, this.sceneDim.get(k) ?? 0);
         else {
           const sd = this.sceneDim.get(k); if (sd) c.lerp(STEP_DIM, sd);
-          const hot = this.sceneHot.get(k); if (hot) c.lerp(EMPHASIS, EMPHASIS_AMOUNT * hot);
+          const hot = this.sceneHot.get(k); if (hot) c.lerp(this.sceneColor ?? EMPHASIS, this.hotTint() * hot);
         }
         if (t) c.lerp(t, 0.75);
         if (sel) c.lerp(HIGHLIGHT, 0.65);
@@ -1307,8 +1474,8 @@ export class ModelViewer {
       } else {
         const m = s.mesh.material as MeshStandardMaterial;
         if (!this.base.has(key)) this.base.set(key, m.emissive.clone());
-        const hot = this.sceneCinematic ? undefined : this.sceneHot.get(k);
-        m.emissive.copy(sel ? HIGHLIGHT.clone().multiplyScalar(0.5) : t ? t.clone().multiplyScalar(0.45) : hot ? EMPHASIS.clone().multiplyScalar(EMPHASIS_AMOUNT * hot) : this.base.get(key)!);
+        const hot = this.sceneCinematic || !this.hotTint() ? undefined : this.sceneHot.get(k);
+        m.emissive.copy(sel ? HIGHLIGHT.clone().multiplyScalar(0.5) : t ? t.clone().multiplyScalar(0.45) : hot ? (this.sceneColor ?? EMPHASIS).clone().multiplyScalar(this.hotTint() * hot) : this.base.get(key)!);
       }
     }
   }
@@ -1341,15 +1508,36 @@ export class ModelViewer {
   }
   private resize() {
     const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+    this.renderer.setSize(w, h, false); this.applyFrame(); this.dirty = true;
     this.ids?.setSize(w, h); // 고르기 · 가림에는 CSS 픽셀이면 충분하다 (모바일 메모리)
+  }
+  private applyFrame() {
+    const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1; const f = this.frameRect;
+    // 틀이 화면인 것처럼 구도를 잡고, 화면 전체는 그 틀의 바깥까지 이어서 그린다
+    if (f) this.camera.setViewOffset(f.w * w, f.h * h, -f.x * w, -f.y * h, w, h);
+    else { this.camera.clearViewOffset(); this.camera.aspect = w / h; }
+    this.camera.updateProjectionMatrix();
+  }
+  private frameRect: { x: number; y: number; w: number; h: number } | null = null;
+  /**
+   * 화면의 일부(화면에 대한 비율)를 구도의 틀로 삼는다: 보는 점이 그 틀의 가운데에 오고 시야각 · 화면비가 틀의 것이 된다. 그림은 화면 전체에 그린다.
+   * 옆에 글을 두는 화면(작품 랜딩 · 전시)에서 모델이 글을 피하게 한다. null = 화면 전체
+   */
+  setFrame(rect: { x: number; y: number; w: number; h: number } | null) {
+    const a = this.frameRect;
+    if (a === rect || (a && rect && a.x === rect.x && a.y === rect.y && a.w === rect.w && a.h === rect.h)) return;
+    this.frameRect = rect ? { ...rect } : null; this.applyFrame(); this.dirty = true;
   }
   private tick() {
     if (this.anim) {
       const t = Math.min(1, (performance.now() - this.anim.t0) / this.anim.ms); const e = 1 - (1 - t) ** 3;
       const lerp = (a: Vec3, b: Vec3) => a.map((v, i) => v + (b[i]! - v) * e) as Vec3;
-      const { from, to } = this.anim;
+      const { from, to, roll, zoom } = this.anim;
+      const mix = (a: number, b: number) => a + (b - a) * e;
       this.camera.position.set(...lerp(from.position, to.position)); this.controls.target.set(...lerp(from.target, to.target));
+      this.setCameraFov(mix(from.fov, to.fov));
+      if (roll) this.rollRad = mix(...roll);
+      if (zoom) this.orthoZoomV = mix(...zoom);
       if (t >= 1) this.anim = null;
       this.dirty = true;
     }

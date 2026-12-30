@@ -50,6 +50,7 @@ export const LOADERS: Record<string, () => Promise<M>> = {
   'profile': () => import('./loaders/profile') as Promise<M>,
   'project': () => import('./loaders/project') as Promise<M>,
   'project-build': () => import('./loaders/project-build') as Promise<M>,
+  'project-show': () => import('./loaders/project-show') as Promise<M>,
   'root': () => import('./loaders/root') as Promise<M>,
   'search': () => import('./loaders/search') as Promise<M>,
   'series': () => import('./loaders/series') as Promise<M>,
