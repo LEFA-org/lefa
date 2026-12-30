@@ -32,6 +32,7 @@ import { usePhotoResults } from '@/components/photo/usePhotoResults';
 import { createImageProject, replaceProjectPhoto } from '@/actions/photo-results';
 import { editorUrl, howUrl, parseEntry as parsePhotoEntry, sampleOfTags } from '@/lib/photo-ml';
 import type { ApplyAs, ShotSnapshot } from '@api/lib/photo';
+import { useModelScenes } from '@/components/story/edit/space/ModelScenes';
 import { ModelPreview, type PreviewHandle } from '@/components/studio/ModelPreview';
 import type { CameraState } from '@lefa/viewer';
 import { EDGE_LABEL } from '@/components/EdgesControl';
@@ -128,7 +129,7 @@ export default function EditProjectRoute() {
 }
 
 function EditProject() {
-  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn, workMeta, work, publishInfo, composition, approval } = useLoaderData<typeof clientLoader>();
+  const { p, own, links, created, openPins, pdfs, draftCover, changes, versions, viewer, externalLinks, parts, partsVersion, refusedSync, prices, tour, mediaJobs, mediaJobByPhoto, returned, buildLog, storyOn, workMeta, work, publishInfo, composition, approval, scenes } = useLoaderData<typeof clientLoader>();
   const pending = changes?.count ? changes : null;
   const router = useRouter(); const { toast } = useToast(); const t = useT(); const litorUi = useRoot().litor; const mediaV2 = useRoot().mediaV2; const photoOn = useRoot().photoMode; const deleteAsk = useDeleteWorkAsk();
   // 둘러보기: 처음 한 번 저절로 열리고(본 적 없고 아직 공개한 작품이 없을 때), 머리줄의 ? 단추로 언제든 다시 연다. 닫으면(건너뛰기 · 끝) 본 것으로 남긴다
@@ -151,6 +152,8 @@ function EditProject() {
   // 고른 버전이 없으면 (처음 · 새 버전이 막 준비됨) 현재 버전을 보여 준다
   const sel = ready.find((r) => r.id === shown) ?? ready.find((r) => r.isCurrent) ?? ready[0] ?? null;
   const stage = useRef<PreviewHandle>(null);
+  // 저장한 3D 장면 (STORY_3D_ENABLED일 때만 scenes가 온다)
+  const saved = useModelScenes(p.id, scenes, () => stage.current?.camera() ?? null);
 
   // ── 탭: 주소의 ?tab= (뒤로 가기 · 새로 고침 · 링크 공유). 패널은 모두 그려 두고 숨긴다 — 탭을 바꿔도 고치던 칸이 남는다
   const sp = useSearchParams(); const path = usePathname();
@@ -598,7 +601,8 @@ function EditProject() {
               <p className="lf-caption lf-row" style={{ gap: 6 }}><Info size={14} aria-hidden />{t('Drag to turn, scroll to zoom. Shooting a picture doesn’t change the model.')}</p>
               {/* 카메라 동작은 뷰어 바로 아래에: 촬영(주) · 기본 시점 · ⋯ (이 각도를 표지로 바로) — D31 */}
               <div className="lf-row lf-row--wrap lf-sc__camera" role="group" aria-label={t('Camera actions')}>
-                {photoOn && <Button variant="primary" leadingIcon={<Camera size={16} />} onClick={openPhoto} data-testid="photo-open">{t(draftCover ? 'Take more photos' : 'Shoot from this angle')}</Button>}
+                {saved.button}
+                {photoOn && <Button variant={saved.button ? 'secondary' : 'primary'} leadingIcon={<Camera size={16} />} onClick={openPhoto} data-testid="photo-open">{t(draftCover ? 'Take more photos' : 'Shoot from this angle')}</Button>}
                 {photoOn && photoStats.count > 0 && <Button variant="ghost" leadingIcon={<Images size={16} />} onClick={() => router.push(modeUrl('shots'), { scroll: false })} data-testid="photo-shots-open">{t('Shots {n}', { n: photoStats.count })}</Button>}
                 <Button variant="secondary" className="lf-sc__default" leadingIcon={<Maximize size={16} />} onClick={async () => {
                   const cam = stage.current?.camera(); if (!cam) return;
@@ -685,6 +689,7 @@ function EditProject() {
           }
           modelSide={
             <aside className="lf-stack lf-se__side" aria-label={t('Showcase settings')} role="region">
+              {sel?.capabilities?.view3d && saved.panel}
               <section className="lf-panel lf-stack" aria-label={t('3D display for visitors')} style={{ gap: 4 }}>
                 <div><h2 className="lf-h2" style={{ fontSize: 16 }}>{t('3D display for visitors')}</h2><p className="lf-caption">{t(work ? 'This is how the 3D view looks on the work page.' : 'This is how the 3D view looks on the work page. It is saved with the Save bar.')}</p></div>
                 <DisplayRows rows={[

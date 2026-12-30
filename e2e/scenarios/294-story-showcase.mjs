@@ -57,7 +57,7 @@ export default {
       await addBlock(owner, 'Artist’s words');
       await owner.getByRole('textbox', { name: /^Your words/ }).fill('I watched elephants walk for a long time.');
       await addBlock(owner, 'Detail tour');
-      await owner.getByRole('button', { name: 'Add scene' }).click();
+      await owner.getByRole('button', { name: /^Add (photo )?scene$/ }).click(); // 3D 장면이 켜져 있으면 'Add photo scene'
       await owner.getByRole('button', { name: /^Choose photo: Photo for scene 1/ }).click();
       await owner.getByRole('dialog').getByRole('button', { name: 'Photo 1' }).click();
       await owner.getByRole('combobox', { name: 'Zoom' }).selectOption('2');

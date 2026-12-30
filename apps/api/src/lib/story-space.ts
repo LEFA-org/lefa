@@ -1,7 +1,7 @@
 // 선택형 3D 스토리의 편집 액션 (순수 함수): 화면이 문서를 고치고 saveStory(문서 + space: 1, version) 하나로 저장한다.
 // 입력은 바꾸지 않는다. 한도 · 모양에 어긋나면 ok: false (error는 영어 문장 = 번역 키). 서버가 저장할 때 다시 검사한다.
 import { parseSpacePoint, POINT_REF_TYPES, validCamera, type StoryBlockContent, type StoryDoc } from './story-config';
-import { STORY_SPACE_LIMITS as SPACE, type PublicPoint, type PublicSpace, type SceneCamera, type SpaceCapture, type SpacePoint, type SpaceStep, type SpaceStyle, type SpaceTour } from './story-space-config';
+import { SCENE_PRESETS, STORY_SPACE_LIMITS as SPACE, type PointStatus, type PublicPoint, type PublicSpace, type SceneCamera, type SpaceCapture, type SpacePoint, type SpaceStep, type SpaceStyle, type SpaceTour } from './story-space-config';
 
 export type SpaceEdit = { ok: true; doc: StoryDoc } | { ok: false; error: string };
 const fail = (error = 'Reload the page and try again.'): SpaceEdit => ({ ok: false, error });
@@ -142,6 +142,39 @@ export function findSpacePoint<P extends { id: string }>(story: { points?: P[] }
   const index = story.points?.findIndex((p) => p.id === pointId) ?? -1;
   return index >= 0 ? { index, point: story.points![index]! } : null;
 }
+
+// ── 편집 화면
+/** 블록 목록만 바꾼 사본. 3D 칸(points · tour · display3d)은 그대로 — 화면이 {blocks}만 남기면 space: 1 저장이 장면을 전부 지운다 */
+export const withBlocks = (doc: StoryDoc, blocks: StoryBlockContent[]): StoryDoc => ({ ...doc, blocks });
+
+/** 편집 액션을 차례로. 하나라도 어긋나면 그 오류 */
+export function chain(doc: StoryDoc, ...edits: ((d: StoryDoc) => SpaceEdit)[]): SpaceEdit {
+  let now = doc;
+  for (const next of edits) { const r = next(now); if (!r.ok) return r; now = r.doc; }
+  return done(now);
+}
+
+/**
+ * 시점 저장 패널이 돌려준 장면을 넣거나 바꾼다. transitionMs를 고쳤으면 관람 순서의 그 장면에 적는다 —
+ * 순서에 없는 장면은 투어가 꺼져 있을 때만 끝에 더한다 (켜진 투어는 건드리지 않는다)
+ */
+export function putPoint(doc: StoryDoc, point: SpacePoint, transitionMs?: number): SpaceEdit {
+  const exists = !!doc.points?.some((p) => p.id === point.id);
+  return chain(doc,
+    ...(exists ? [(d: StoryDoc) => edit(d, point.id, () => point)] : [(d: StoryDoc) => addPoint(d, point)]),
+    ...(transitionMs === undefined ? [] : [(d: StoryDoc) => {
+      const steps = d.tour?.steps ?? [];
+      if (steps.some((s) => s.pointId === point.id)) return setStepTiming(d, point.id, { transitionMs });
+      if (d.tour?.enabled) return done(d);
+      return chain(d, (x) => setTourSteps(x, [...steps.map((s) => s.pointId), point.id]), (x) => setStepTiming(x, point.id, { holdMs: SCENE_PRESETS.holdDefaultMs, transitionMs }));
+    }]));
+}
+
+/** 손봐야 하는 장면: 3D로 내보내려 했는데 대상 버전에서 그대로 쓸 수 없는 것 (비공개 · 기존 캡처를 고른 것은 해결된 것) */
+export const scenesToFix = (points: SpacePoint[], statuses: PointStatus[]): { point: SpacePoint; status: PointStatus }[] => {
+  const by = new Map(statuses.map((s) => [s.pointId, s]));
+  return points.flatMap((point) => { const status = by.get(point.id); return status && status.status !== 'ok' && !point.hidden && point.use === 'live' ? [{ point, status }] : []; });
+};
 
 // ── 방문자 응답
 const camera = (c: SceneCamera): SceneCamera => ({ position: [...c.position], target: [...c.target], fov: c.fov, roll: c.roll, ortho: c.ortho });

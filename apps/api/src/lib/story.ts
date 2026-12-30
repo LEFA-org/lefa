@@ -128,7 +128,7 @@ export async function saveStoryCopies(userId: string, workId: unknown, content: 
 }
 
 /** 지금 게시하면 게시본이 될 내용. 플래그가 꺼져 있으면 3D 칸은 직전 게시본의 것만 옮긴다 (초안의 것은 싣지 않는다) */
-const publishable = (row: { draft: unknown; published?: unknown }): StoryDoc =>
+export const publishable = (row: { draft: unknown; published?: unknown }): StoryDoc =>
   visibleStory(story3dOn() ? read(row.draft) : mergeSpace(read(row.draft), row.published ? read(row.published) : EMPTY_STORY));
 
 /** 게시본만 쓰던 사본(story-…)을 지운다 */

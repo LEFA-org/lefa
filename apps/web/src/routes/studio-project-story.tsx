@@ -1,10 +1,12 @@
 // 전시 구성 (S03) · 게시 전 확인 (S04), /studio/projects/:id/story. 작품 주인만. CREATOR_SPACE_ENABLED가 꺼져 있으면 404.
 // 넓으면 블록 목록 · 방문자 미리보기 · 고른 블록 편집 세 칸, 휴대폰은 편집 | 방문자 미리보기 탭. 고친 뒤 2초 지나면 저장하고, 다른 탭이 먼저 저장했으면 덮어쓰지 않고 알린다
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronRight, Columns2, Copy, Eye, FileText, Globe, Image as ImageIcon, Layers, Link2, Lock, Map as MapIcon, Pencil, Play, Plus, QrCode, Quote, RefreshCw, Rotate3d, Trash2, Upload, ZoomIn } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, BookOpen, Box, Check, ChevronRight, Columns2, Copy, Eye, FileText, Globe, Image as ImageIcon, Layers, Link2, Lock, Map as MapIcon, Pencil, Play, Plus, QrCode, Quote, RefreshCw, Rotate3d, Route, Trash2, Upload, ZoomIn } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoaderData } from 'react-router';
 import { Alert, Button, Dialog, DropdownMenu, IconButton, Input, MenuItem, NativeSelect, SegmentedControl, Switch, Tag, Textarea, useToast } from 'ultima-ds';
+import { confirmJournalExcerpt, pullJournalExcerpt } from '@/actions/journal';
 import { saveStory, saveStoryCopies, unpublishStory, uploadStoryPhoto } from '@/actions/stories';
+import { checkStorySpace } from '@/actions/story-space';
 import { useConfirm } from '@/components/Confirm';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
@@ -15,6 +17,12 @@ import { SeriesLinkPanel } from '@/components/story/edit/SeriesLinkPanel';
 import { blockTitle, Shot, StoryView } from '@/components/story/StoryView';
 import { ComparePanel } from '@/components/story/edit/ComparePanel';
 import { TourPanel } from '@/components/story/edit/TourPanel';
+import { BrokenScenes } from '@/components/story/edit/space/BrokenScenes';
+import { LinkedScenes } from '@/components/story/edit/space/LinkedScenes';
+import { SceneBlockSection } from '@/components/story/edit/space/SceneBlockSection';
+import { SceneEditor } from '@/components/story/edit/space/SceneEditor';
+import { TourOrder } from '@/components/story/edit/space/TourOrder';
+import { useDeleteScene } from '@/components/story/edit/space/useDeleteScene';
 import { useUnsavedGuard } from '@/components/studio/UnsavedGuard';
 import { useNarrow } from '@/components/tour/TourBlock';
 import { apiClientLoader } from '@/lib/api';
@@ -25,8 +33,11 @@ import type { load } from '@api/loaders/studio-project-story';
 import type { StoryFiles } from '@api/lib/story';
 import {
   POINT_TYPES, STORY_AUTOSAVE_MS, STORY_LIMITS, STORY_TYPE_LABEL, STORY_TYPES, visibleStory,
-  type StoryBlockContent, type StoryData, type StoryDoc, type StoryPoint, type StoryType,
+  POINT_REF_TYPES, type StoryBlockContent, type StoryData, type StoryDoc, type StoryEntry, type StoryPoint, type StoryType,
 } from '@api/lib/story-config';
+import { linkPoint, putPoint, removePoint, scenesToFix, withBlocks, type SpaceEdit } from '@api/lib/story-space';
+import { SCENE_PRESETS, type PointStatus } from '@api/lib/story-space-config';
+import type { JournalSource } from '@api/lib/journal';
 import '@/styles/story.css';
 
 export const clientLoader = apiClientLoader<typeof load>('studio-project-story');
@@ -48,6 +59,7 @@ const copyBlock = (b: StoryBlockContent): StoryBlockContent => ({
 
 function summary(t: T, b: StoryBlockContent): string {
   const d = b.data;
+  if (d.pointIds?.length && !d.points?.length) return (b.hidden ? `${t('Hidden')} · ` : '') + t('Linked scenes: {n}', { n: d.pointIds.length });
   const parts = b.type === 'statement' ? [t.ctx('Text', 'story'), t('{n} characters', { n: (d.text ?? '').length })]
     : POINT_TYPES.includes(b.type) ? [t.ctx('{n} scenes', 'story', { n: d.points?.length ?? 0 })]
     : b.type === 'journal' ? [t('{n} chosen entries', { n: d.entries?.length ?? 0 })]
@@ -88,6 +100,7 @@ function Editor() {
   const saving = useRef<Promise<boolean> | null>(null);
   const latest = useRef(json); latest.current = json;
   const savedRef = useRef(savedJson); savedRef.current = savedJson;
+  const docRef = useRef(doc); docRef.current = doc;
 
   /** 지금 내용을 저장한다. 성공하면 true. 저장 중이면 그 저장을 기다린 뒤 남은 것을 저장한다 */
   async function save(): Promise<boolean> {
@@ -97,7 +110,8 @@ function Editor() {
     const run = (async () => {
       setStatus('saving');
       try {
-        const r = await saveStory(d.work.id, JSON.parse(sent), version.current);
+        // space: 1 = 3D 칸까지 이 화면이 책임진다 (없는 키 = 삭제). 3D 편집이 없으면 보내지 않는다 — 서버가 저장본의 것을 지킨다
+        const r = await saveStory(d.work.id, { ...JSON.parse(sent), ...(d.space ? { space: 1 } : {}) }, version.current);
         if ('ok' in r) {
           version.current = r.version; savedRef.current = sent; setSavedJson(sent); setStatus('idle');
           if (d.publishedAt) router.refresh(); // 게시본과 달라졌는지는 서버가 견준다
@@ -117,14 +131,40 @@ function Editor() {
 
   const blocks = doc.blocks;
   const block = blocks.find((b) => b.id === selected) ?? null;
-  const setBlocks = (next: StoryBlockContent[]) => { setDoc({ blocks: next }); setStatus((s) => (s === 'error' ? 'idle' : s)); };
+  const change = (next: StoryDoc) => { setDoc(next); setStatus((s) => (s === 'error' ? 'idle' : s)); };
+  const setBlocks = (next: StoryBlockContent[]) => change(withBlocks(doc, next));
+
+  // ── 선택형 3D 장면 (STORY_3D_ENABLED: d.space가 있을 때만)
+  const [screen, setScreen] = useState<'blocks' | 'tour' | 'fix'>('blocks');
+  const [scene, setScene] = useState<{ pointId: string | null; blockId: string | null; recapture?: boolean } | null>(null);
+  const [fresh3d, setFresh3d] = useState<string[]>([]);
+  const [statuses, setStatuses] = useState<PointStatus[]>([]);
+  const askDelete = useDeleteScene(d.work.id, !!d.publishedAt);
+  /** 순수 편집 액션 하나를 지금 문서에. 저장은 자동 저장이 한다 */
+  const edit = (run: (now: StoryDoc) => SpaceEdit): boolean => {
+    const r = run(docRef.current);
+    if (!r.ok) { toast({ title: t(r.error), tone: 'danger' }); return false; }
+    docRef.current = r.doc; latest.current = JSON.stringify(r.doc); change(r.doc); return true;
+  };
+  // 끊긴 연결은 저장한 내용 기준으로 서버가 본다
+  const savedPoints = JSON.stringify((JSON.parse(savedJson) as StoryDoc).points ?? []);
+  useEffect(() => {
+    if (!d.space || savedPoints === '[]') { setStatuses([]); return; }
+    let cancelled = false;
+    checkStorySpace(d.work.id).then((r) => { if (!cancelled && 'ok' in r) setStatuses(r.points); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [savedPoints]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toFix = d.space ? scenesToFix(doc.points ?? [], statuses).length : 0;
   const patch = (id: string, data: Partial<StoryData>) => setBlocks(blocks.map((b) => (b.id === id ? { ...b, data: { ...b.data, ...data } } : b)));
-  const add = (type: StoryType) => {
+  const add = (type: StoryType, scenes = false) => {
     if (blocks.length >= STORY_LIMITS.blocks) { toast({ title: t('You can’t add more blocks.'), tone: 'info' }); return; }
-    const b = newBlock(type); setBlocks([...blocks, b]); setSelected(b.id); setEditing(true);
+    const b = newBlock(type);
+    // '3D 장면' = 사진 장면 없이 3D 장면을 잇는 디테일 블록
+    if (scenes) { b.data.title = t('3D scene'); setFresh3d((v) => [...v, b.id]); }
+    setBlocks([...blocks, b]); setSelected(b.id); setEditing(true);
   };
   const remove = async (b: StoryBlockContent) => {
-    if (!(await confirm({ title: t('Delete this block?'), description: t('Thoughts left on its scenes are no longer shown.'), confirmLabel: t('Delete') }))) return;
+    if (!(await confirm({ title: t('Delete this block?'), description: b.data.pointIds?.length ? t('The linked 3D scenes stay saved. Thoughts left on photo scenes are no longer shown.') : t('Thoughts left on its scenes are no longer shown.'), confirmLabel: t('Delete') }))) return;
     setBlocks(blocks.filter((x) => x.id !== b.id)); if (selected === b.id) { setSelected(null); setEditing(false); }
   };
   const upload = async (file: File): Promise<string | null> => {
@@ -149,7 +189,7 @@ function Editor() {
     setCopying(false);
     toast({ title: t(r?.error ?? 'Couldn’t make the copy. Try again.'), tone: 'danger' });
   };
-  const canCopy = status === 'conflict' && mine().length > 0;
+  const canCopy = (status === 'conflict' || (!!d.space && status === 'error')) && mine().length > 0;
 
   const published = !!d.publishedAt;
   const differs = published && (d.differs || dirty || d.edit.coverPending);
@@ -170,7 +210,13 @@ function Editor() {
       {canCopy && <Button size="sm" variant="primary" loading={copying} onClick={() => void keepCopy()}>{t('Save as a copy')}</Button>}
       <Button size="sm" variant="secondary" disabled={copying} onClick={() => { guard.markSaving(); location.reload(); }}>{t('Reload')}</Button>
     </>}>{canCopy ? t('This tab stopped saving so it won’t overwrite the other one. “Save as a copy” adds the blocks you changed here to the saved story as hidden blocks. Reload drops your changes.') : t('This tab stopped saving so it won’t overwrite the other one. What you changed here is lost when you reload.')}</Alert>
-    : status === 'error' ? <Alert tone="danger" title={t(error)} actions={<Button size="sm" variant="secondary" onClick={() => void save()}>{t('Try again')}</Button>}>{null}</Alert> : null;
+    : status === 'error' ? (!d.space
+      ? <Alert tone="danger" title={t(error)} actions={<Button size="sm" variant="secondary" onClick={() => void save()}>{t('Try again')}</Button>}>{null}</Alert>
+      // R14: 쓴 내용은 화면에 남는다 — 다시 시도하거나 고친 블록을 숨긴 사본으로 남긴다
+      : <Alert tone="danger" title={t('We couldn’t save')} data-testid="story-save-failed" actions={<>
+        <Button size="sm" variant="primary" onClick={() => void save()}>{t('Try again')}</Button>
+        {canCopy && <Button size="sm" variant="secondary" leadingIcon={<Copy size={14} />} loading={copying} onClick={() => void keepCopy()}>{t('Save as a copy')}</Button>}
+      </>}>{error && error !== 'Could not save' ? `${t(error)} ` : ''}{t('What you wrote is still on this screen. Changes made in another tab aren’t overwritten.')}</Alert>) : null;
 
   const cover = (
     <div className="lf-story__cover" data-selected={(view === 'edit' && !narrow && !block) || undefined}>
@@ -184,7 +230,8 @@ function Editor() {
     <div className="lf-story lf-story--preview" data-testid="story-preview">
       {cover}
       <StoryView blocks={shown.blocks} files={files} projectId={d.work.id} preview selected={view === 'edit' ? selected : null}
-        tour={{ web: d.tour.web?.view ?? null, model: d.tour.model?.everyone ? () => <p className="lf-shot lf-muted" style={{ display: 'grid', placeItems: 'center', padding: 16 }}>{t('You can turn the 3D model on the work page.')}</p> : null }} />
+        tour={{ web: d.tour.web?.view ?? null, model: d.tour.model?.everyone ? () => <p className="lf-shot lf-muted" style={{ display: 'grid', placeItems: 'center', padding: 16 }}>{t('You can turn the 3D model on the work page.')}</p> : null }}
+        linked={d.space ? (ids) => <LinkedScenes ids={ids} points={shown.points ?? []} files={files} /> : undefined} />
       <RelatedPreview related={d.related} selected={view === 'edit' && block?.type === 'related'} />
     </div>
   );
@@ -203,6 +250,7 @@ function Editor() {
         <h2 className="lf-h2">{narrow ? t('Blocks {n}', { n: blocks.length + 1 }) : t('Blocks')}</h2>
         <DropdownMenu aria-label={t('Add block')} width={240} trigger={<Button variant="secondary" size="sm" leadingIcon={<Plus size={16} />}>{t('Add block')}</Button>}>
           {STORY_TYPES.filter((type) => type !== 'tour' || !blocks.some((b) => b.type === 'tour')).map((type) => { const Icon = ICON[type]; return <MenuItem key={type} icon={<Icon size={16} />} onClick={() => add(type)}>{t(STORY_TYPE_LABEL[type])}</MenuItem>; })}
+          {d.space && <MenuItem icon={<Box size={16} />} hint={t.ctx('New', 'menu')} onClick={() => add('detail', true)}>{t('3D scene')}</MenuItem>}
         </DropdownMenu>
       </div>
       <div className="lf-se-story__card" data-fixed data-on={(narrow ? selected === 'cover' : !block) || undefined}>
@@ -235,13 +283,17 @@ function Editor() {
         })}
       </ol>
       {!blocks.length && <p className="lf-caption">{t('The cover and title are enough to start. Add blocks only if you want to say more.')}</p>}
+      {d.space && !!doc.points?.length && <Button variant="secondary" style={{ width: '100%' }} leadingIcon={<Route size={16} />} onClick={() => { setScreen('tour'); window.scrollTo(0, 0); }}>{t('Set the viewing order')}</Button>}
     </section>
   );
 
   const panel = !block ? <CoverPanel workId={d.work.id} cover={d.work.cover} edit={d.edit} />
     : block.type === 'tour' ? <TourPanel block={block} info={d.tour} workId={d.work.id} patch={(data) => patch(block.id, data)} onShow={(on) => setBlocks(blocks.map((x) => (x.id === block.id ? { ...x, hidden: !on } : x)))} />
     : block.type === 'related' ? <SeriesLinkPanel key={block.id} workId={d.work.id} series={d.edit.series} />
-    : <BlockPanel key={block.id} block={block} patch={(data) => patch(block.id, data)} files={files} library={library} upload={upload} viewpoints={d.viewpoints} posts={d.posts} />;
+    : <BlockPanel key={block.id} block={block} patch={(data) => patch(block.id, data)} files={files} library={library} upload={upload} viewpoints={d.viewpoints} posts={d.posts}
+      scenes={d.space && POINT_REF_TYPES.includes(block.type) ? <SceneBlockSection doc={doc} block={block} files={files} edit={edit} onNew={() => setScene({ pointId: null, blockId: block.id })} onEdit={(pointId) => setScene({ pointId, blockId: block.id })} /> : null}
+      scenesOnly={block.type === 'detail' && !block.data.points?.length && (!!block.data.pointIds?.length || fresh3d.includes(block.id))}
+      journal={d.journal} />;
 
   return (
     <div className="lf-se-story">
@@ -260,6 +312,30 @@ function Editor() {
         </>}
       </div>
       {problem}
+      {toFix > 0 && screen !== 'fix' && (
+        <Alert tone="warning" icon={<AlertTriangle size={18} />} title={t('{n} scenes need a look', { n: toFix })} data-testid="scenes-broken"
+          actions={<Button size="sm" variant="secondary" onClick={() => setScreen('fix')}>{t('Check scene links')}</Button>}>{t('The 3D model changed. The published work stays as it is.')}</Alert>
+      )}
+      {scene && d.space?.target && (() => {
+        const point = doc.points?.find((p) => p.id === scene.pointId) ?? null;
+        const step = point ? doc.tour?.steps.find((s) => s.pointId === point.id) : undefined;
+        return (
+          <SceneEditor workId={d.work.id} revisionId={d.space!.target!.revisionId} heading={t(scene.recapture ? 'Relink the scene' : 'Describe this view')} point={point} recapture={scene.recapture}
+            transitionMs={step ? step.transitionMs : doc.tour?.enabled ? null : SCENE_PRESETS.transitionMs[1]} onClose={() => setScene(null)}
+            onDelete={point ? () => void askDelete(doc, point.id).then((ok) => { if (ok && edit((now) => removePoint(now, point.id))) setScene(null); }) : undefined}
+            onSave={async ({ point: next, file, transitionMs }) => {
+              if (file) setFiles((f) => ({ ...f, [file.id]: file }));
+              const isNew = !docRef.current.points?.some((p) => p.id === next.id);
+              if (!edit((now) => putPoint(now, next, transitionMs))) return false;
+              if (isNew && scene.blockId) edit((now) => linkPoint(now, scene.blockId!, next.id));
+              return true;
+            }} />
+        );
+      })()}
+      {scene && d.space && !d.space.target && <Alert tone="info" title={t('Add a 3D model to save scenes.')} onClose={() => setScene(null)}>{null}</Alert>}
+      {screen === 'tour' ? <TourOrder doc={doc} files={files} onBack={() => setScreen('blocks')} saveDraft={async (run) => edit(run) && await save()} />
+        : screen === 'fix' ? <BrokenScenes doc={doc} files={files} target={d.space?.target ?? null} statuses={statuses} edit={edit} onRelink={(pointId) => setScene({ pointId, blockId: null, recapture: true })} onBack={() => setScreen('blocks')} />
+        : <>
       {narrow && !editing && <SegmentedControl aria-label={t('Story view')} value={view} onValueChange={(v) => setView(v as 'edit' | 'preview')} options={[{ value: 'edit', label: t('Edit') }, { value: 'preview', label: t('Visitor preview') }]} />}
       {view === 'preview' ? <PreviewFrame size={previewSize} onSize={setSize} narrow={narrow} focus={null}>{preview}</PreviewFrame>
         : narrow ? (editing && (block || selected === 'cover')
@@ -274,6 +350,7 @@ function Editor() {
         )}
       {narrow && !editing && <div className="lf-se-story__bar">{checkButton}</div>}
       {narrow && editing && view === 'edit' && <div className="lf-se-story__bar"><Button variant="primary" style={{ width: '100%' }} onClick={() => setEditing(false)}>{t('Done')}</Button></div>}
+      </>}
     </div>
   );
 }
@@ -281,18 +358,21 @@ function Editor() {
 type PanelProps = {
   block: StoryBlockContent; patch: (data: Partial<StoryData>) => void; files: StoryFiles; library: string[]; upload: (f: File) => Promise<string | null>;
   viewpoints: Awaited<ReturnType<typeof load>>['viewpoints']; posts: Awaited<ReturnType<typeof load>>['posts'];
+  /** 3D 장면 연결 (켜져 있고 연결할 수 있는 블록). scenesOnly = '3D 장면' 블록이라 사진 칸을 접는다 */
+  scenes: ReactNode; scenesOnly: boolean; journal?: Record<string, JournalSource>;
 };
 
 function Count({ n, max }: { n: number; max: number }) {
   return <span className="lf-caption">{n} / {max}</span>;
 }
 
-function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }: PanelProps) {
+function BlockPanel({ block, patch, files, library, upload, viewpoints, posts, scenes, scenesOnly, journal }: PanelProps) {
   const t = useT(); const { data, type } = block;
   const points = data.points ?? []; const entries = data.entries ?? [];
   const [pointId, setPointId] = useState(points[0]?.id ?? null);
   const at = Math.max(0, points.findIndex((p) => p.id === pointId));
   const point = points[at] ?? null;
+  const [photos, setPhotos] = useState(false);
   const setPoint = (p: Partial<StoryPoint>) => patch({ points: points.map((x) => (x.id === point!.id ? { ...x, ...p } : x)) });
   const addPoint = (p?: Partial<StoryPoint>) => { const n = newPoint(p); patch({ points: [...points, n] }); setPointId(n.id); };
   const setEntry = (id: string, v: object) => patch({ entries: entries.map((e) => (e.id === id ? { ...e, ...v } : e)) });
@@ -308,6 +388,12 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }:
           <Textarea rows={type === 'statement' ? 6 : 3} value={data.text ?? ''} maxLength={STORY_LIMITS.text} placeholder={type === 'statement' ? t('Why you made it, what you want people to feel') : undefined} onChange={(e) => patch({ text: e.target.value })} />
         </label>
       )}
+      {scenesOnly && !photos ? (
+        <>
+          {scenes}
+          <Button variant="ghost" leadingIcon={<ImageIcon size={16} />} onClick={() => setPhotos(true)}>{t('Add photo scenes too')}</Button>
+        </>
+      ) : <>
       {POINT_TYPES.includes(type) && (
         <>
           <b>{t('{n} scenes · shown in this order', { n: points.length })}</b>
@@ -326,7 +412,7 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }:
               );
             })}
           </ol>
-          <Button variant="secondary" style={{ width: '100%' }} leadingIcon={<Plus size={16} />} disabled={points.length >= STORY_LIMITS.points} onClick={() => addPoint()}>{t('Add scene')}</Button>
+          <Button variant="secondary" style={{ width: '100%' }} leadingIcon={<Plus size={16} />} disabled={points.length >= STORY_LIMITS.points} onClick={() => addPoint()}>{t(scenes ? 'Add photo scene' : 'Add scene')}</Button>
           {viewpoints.length > 0 && (
             <label className="lf-se-story__field"><span>{t('Bring in a viewing point')}</span>
               <NativeSelect value="" disabled={points.length >= STORY_LIMITS.points} onChange={(e) => { const v = viewpoints.find((x) => x.key === e.target.value); if (v) addPoint({ title: v.title.slice(0, STORY_LIMITS.pointTitle), description: v.description.slice(0, STORY_LIMITS.pointText), alt: v.alt.slice(0, STORY_LIMITS.alt), mediaId: v.mediaId, focus: v.focus }); }}>
@@ -353,6 +439,7 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }:
           {entries.map((e, i) => (
             <fieldset key={e.id} className="lf-se-story__entry">
               <legend>{t('Entry {n}', { n: i + 1 })}</legend>
+              {journal && e.journalId && journal[e.journalId] && <Source entry={e} source={journal[e.journalId]!} replace={(v) => setEntry(e.id, v)} />}
               <label className="lf-se-story__field"><span>{t('Date')}</span><Input type="date" value={e.date} onChange={(x) => setEntry(e.id, { date: x.target.value })} /></label>
               <label className="lf-se-story__field"><span>{t('Title')}</span><Input value={e.title} maxLength={STORY_LIMITS.title} onChange={(x) => setEntry(e.id, { title: x.target.value })} /></label>
               <label className="lf-se-story__field"><span>{t('What happened')}</span><Textarea rows={3} value={e.text} maxLength={STORY_LIMITS.entryText} onChange={(x) => setEntry(e.id, { text: x.target.value })} /></label>
@@ -384,7 +471,39 @@ function BlockPanel({ block, patch, files, library, upload, viewpoints, posts }:
           <span className="lf-caption">{t('Videos in this work’s gallery and posts show up here.')}</span>
         </label>
       )}
+      {scenes}
+      </>}
     </section>
+  );
+}
+
+/** R03: 일지 원문을 고친 뒤 확인하지 않은 발췌 — 지금 발췌를 둘지 원문으로 바꿀지 고른다. 게시본은 다시 게시할 때까지 그대로 */
+function Source({ entry, source, replace }: { entry: StoryEntry; source: JournalSource; replace: (v: Partial<StoryEntry>) => void }) {
+  const t = useT(); const { toast } = useToast();
+  const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
+  const original = source.body.slice(0, STORY_LIMITS.entryText);
+  if (original === entry.text) return <p className="lf-caption" data-testid="excerpt-same"><Check size={14} aria-hidden /> {t('Same as the original')}</p>;
+  if (!source.needsCheck || done) return null;
+  const run = async (take: boolean) => {
+    setBusy(true);
+    try {
+      const r = await (take ? pullJournalExcerpt : confirmJournalExcerpt)(entry.journalId!);
+      if (!('ok' in r)) { toast({ title: t(r.error), tone: 'danger' }); return; }
+      if (take) replace({ text: original, title: source.title.slice(0, STORY_LIMITS.title) });
+      setDone(true);
+    } catch { toast({ title: t('Could not save'), tone: 'danger' }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="lf-s3d__source" data-testid="excerpt-differs">
+      <Tag color="warning" dot={false}><AlertTriangle size={12} aria-hidden /> {t('Differs from the original')}</Tag>
+      <figure><figcaption className="lf-caption">{t('Excerpt in the story')}</figcaption><p>{entry.text || '—'}</p></figure>
+      <figure><figcaption className="lf-caption">{t('Journal original (after your edit)')}</figcaption><p>{original || '—'}</p></figure>
+      <div className="lf-row lf-row--wrap" style={{ gap: 8 }}>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run(false)}>{t('Keep this excerpt')}</Button>
+        <Button size="sm" variant="primary" disabled={busy} leadingIcon={<RefreshCw size={14} />} onClick={() => void run(true)}>{t('Replace with the original')}</Button>
+      </div>
+      <p className="lf-caption">{t('The published work stays the same until you publish again.')}</p>
+    </div>
   );
 }
 

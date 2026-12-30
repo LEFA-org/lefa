@@ -5,8 +5,8 @@ import { creatorSpaceOn } from '@api/lib/creator-space';
 import { approvalState } from '@api/lib/publication-state';
 import { db } from '@api/lib/db';
 import { mediaJson, toMedia } from '@api/lib/queries/shared';
-import { storyState } from '@api/lib/story';
-import { visibleStory, type StoryDoc } from '@api/lib/story-config';
+import { publishable, storyState, storyStudio } from '@api/lib/story';
+import type { StoryDoc } from '@api/lib/story-config';
 import type { SpacePublishReport } from '@api/lib/story-space-config';
 import { publishReport } from '@api/lib/story-space-server';
 import { ownRow } from '@api/lib/work-draft';
@@ -41,12 +41,15 @@ async function publishPage(userId: string, state: PublishState) {
   const [model] = revisionId ? await db.select({ file: revisions.sourceFileName }).from(revisions).where(and(eq(revisions.id, revisionId), eq(revisions.projectId, id))) : [];
   const [count] = await db.select({ journal: sql<number>`(select count(*)::int from ${journalEntries} where ${journalEntries.projectId} = ${id})`, links: sql<number>`(select count(*)::int from ${externalLinks} where ${externalLinks.projectId} = ${id})` }).from(sql`(select 1) as one`);
   const story = (await storyState(userId, id)).row;
-  const blocks = story ? visibleStory(story.draft as unknown as StoryDoc).blocks : [];
+  // 게시가 쓰는 것과 같은 함수로 센다 (꺼져 있으면 3D 칸은 직전 게시본의 것)
+  const blocks = story ? publishable(story).blocks : [];
   const draft = story?.draft as unknown as StoryDoc | undefined;
   // 3D 장면이 있을 때만 키가 생긴다
   const space = await publishReport(id, state.values['permissions.viewModel'] as SpacePublishReport['viewModel'], state.modelTarget ?? null);
+  // 3D 장면이 있으면 이 화면에서 공개 방식 · 장면을 고친다: 저장본과 캡처 파일
+  const studio = space ? await storyStudio(userId, id) : null;
   return {
-    ...(space ? { space } : {}),
+    ...(space && studio ? { space, edit: { draft: studio.draft, version: studio.version, files: studio.files } } : {}),
     cover: { before: toMedia(files!.before)?.url ?? null, after: toMedia(files!.after)?.url ?? null },
     photos: files!.photos, videos: files!.videos, pdf: files!.pdf, links: count!.links, journal: count!.journal,
     modelFailed: files!.failed,

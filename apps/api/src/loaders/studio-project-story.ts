@@ -1,4 +1,5 @@
 import { requireViewer } from '@api/lib/auth';
+import { journalSources } from '@api/lib/journal';
 import { creatorSpaceOn, story3dOn } from '@api/lib/creator-space';
 import { storyRelated, storyStudio } from '@api/lib/story';
 import { storyEdit } from '@api/lib/story-edit';
@@ -19,8 +20,10 @@ export async function load({ params }: LoadArgs) {
   // 작품 제목은 고치는 쪽(초안)
   const row = await ownRow(db, v.id, id);
   if (row) data!.work.title = (await workDraft(row)).values.title as string;
+  // 3D 스토리가 켜져 있을 때만: 장면을 찍을 버전 · 공개 설정과, 제작 일지 줄의 원문 (R03)
+  const journalIds = data!.draft.blocks.flatMap((b) => (b.data.entries ?? []).flatMap((e) => e.journalId ?? []));
   return {
     ...data!, related: await storyRelated(v.id, id, v.id), edit: await storyEdit(v.id, id), tour: await storyTourInfo(v.id, id),
-    ...(story3dOn() && row ? { space: await spaceEditor(v.id, id, row) } : {}),
+    ...(story3dOn() && row ? { space: await spaceEditor(v.id, id, row), journal: await journalSources(id, journalIds) } : {}),
   };
 }

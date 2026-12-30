@@ -33,6 +33,10 @@ export async function deleteJournalEntry(id: string) {
   const v = await getViewer(); if (!v) return LOGIN;
   return j.deleteEntry(v.id, id);
 }
+export async function journalImpact(id: string) {
+  const v = await getViewer(); if (!v) return LOGIN;
+  return j.journalImpact(v.id, id);
+}
 export async function uploadJournalMedia(projectId: string, form: FormData) {
   const v = await getViewer(); if (!v) return LOGIN;
   return j.uploadMedia(v.id, projectId, form.get('file'));

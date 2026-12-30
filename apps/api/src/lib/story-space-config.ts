@@ -57,6 +57,16 @@ export const STORY_SPACE_LIMITS = {
   capturesPerWork: 100,
 } as const; // TBD
 
+/** 편집 화면의 고르는 값 (ms). 저장은 STORY_SPACE_LIMITS 범위 안이면 된다 — 다른 값이 저장돼 있으면 그 값도 함께 보여 준다 */
+export const SCENE_PRESETS = {
+  holdMs: [4000, 8000, 10_000], holdDefaultMs: 8000,
+  transitionMs: [400, 800, 1600],
+  /** 강조 색 (null = 부품의 원래 색). 이름은 화면의 번역 키 */
+  colors: [[null, 'Original color'], ['#ff7a1a', 'Orange'], ['#2f7bff', 'Blue'], ['#1fa463', 'Green'], ['#ffffff', 'White']],
+  /** 캡처의 화면비 (가로 / 세로) · 크기(px) · 바탕색 */
+  captureAspect: 4 / 3, captureSize: { width: 1600, height: 1200 }, captureBackground: '#e9e7e3',
+} as const; // TBD
+
 /** 방문자에게 나가는 장면 (허용 목록). live가 없으면 캡처만 — 버전 · 부품 · 카메라를 보내지 않는다. 캡처 파일은 story.files[captureId] */
 export type PublicPoint = {
   id: string; category: SpacePoint['category']; title: string; description: string; alt: string; captureId: string;
