@@ -33,6 +33,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? 
   MEDIA_LAB_V2: env.E2E_MEDIA_V2 === '0' ? '' : '1',
   // 창작자 공간(CREATOR_SPACE_ENABLED)은 기본으로 꺼 두지만 E2E는 켜고 돈다. 꺼진 모습은 E2E_CREATOR_SPACE=0
   CREATOR_SPACE_ENABLED: env.E2E_CREATOR_SPACE === '0' ? '' : '1',
+  // 선택형 3D 스토리(STORY_3D_ENABLED)도 E2E는 켜고 돈다. 꺼진 모습은 E2E_STORY_3D=0
+  STORY_3D_ENABLED: env.E2E_STORY_3D === '0' ? '' : '1',
   // Photo Mode(PHOTO_MODE)도 기본으로 꺼 두지만 E2E는 켜고 돈다 (200). 꺼진 모습은 E2E_PHOTO_MODE=0으로 200 시나리오만 돌려 본다
   PHOTO_MODE: env.E2E_PHOTO_MODE === '0' ? '' : '1',
   // 구매 계획 3종(SELLER_PLANS)은 기본으로 꺼 두지만 E2E는 켜고 돈다 (판매자는 가짜 출처 MARKET_PROVIDER=fake의 판매자 11곳). 꺼진 모습은 E2E_SELLER_PLANS=0으로 231 시나리오만 돌려 본다

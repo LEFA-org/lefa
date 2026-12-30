@@ -1,0 +1,152 @@
+/* 작품 전용 랜딩 · 전시 모드 (/projects/:id/show). 앱 테마와 무관한 자체 색 — Ultima 단추는 data-theme(밝은 '직접 보기'만 light)를 따른다.
+   좁은 구도의 조건은 components/show/useShowViewer의 NARROW_QUERY와 같다. 색 · 크기는 임시값(TBD) */
+.lf-showp { --showp-bg: #152433; --showp-fg: #f6f2ea; --showp-muted: rgb(246 242 234 / .78); --showp-line: rgb(246 242 234 / .24); --showp-chip: rgb(10 14 20 / .6); --showp-accent: #e79a73; --showp-orange: #ca5f28;
+  min-height: 100svh; background: var(--showp-bg); color: var(--showp-fg); word-break: keep-all; overflow-wrap: anywhere; }
+.lf-showp[data-theme='light'] { --showp-fg: #1b1b1b; --showp-muted: #4a4844; --showp-line: rgb(0 0 0 / .18); --showp-chip: rgb(255 255 255 / .82); --showp-accent: #a43d00; }
+.lf-showp h1, .lf-showp h2, .lf-showp p { margin: 0; color: inherit; }
+
+/* 머리줄 */
+.lf-showp__top { position: fixed; z-index: 20; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+.lf-showp__logo { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--showp-chip); }
+.lf-showp__top .ult-button { min-height: 44px; min-width: 44px; background: var(--showp-chip); color: var(--showp-fg); white-space: nowrap; }
+
+/* 무대: 화면에 붙어 있고 글이 그 위를 지나간다 */
+.lf-showp__stage { position: fixed; z-index: 0; inset: 0; overflow: hidden; }
+.lf-showp__stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 55% at 50% 52%, rgb(255 255 255 / .09), transparent 70%); pointer-events: none; }
+.lf-showp__canvas { position: absolute; inset: 0; }
+.lf-showp__stage:has(.lf-showp__still) .lf-showp__canvas { visibility: hidden; }
+.lf-showp__still { position: absolute; top: 10%; left: 5%; width: 54%; height: 80%; object-fit: contain; animation: lf-showp-in .5s ease both; }
+.lf-showp__still[data-side='right'] { left: 43%; width: 52%; }
+@keyframes lf-showp-in { from { opacity: 0; } to { opacity: 1; } }
+
+.lf-showp__title { font-size: min(11.6vw, 21svh); font-weight: 850; letter-spacing: -.04em; line-height: .94; text-align: center; text-wrap: balance; }
+.lf-showp[data-long] .lf-showp__title { font-size: min(7vw, 12svh); line-height: 1.04; }
+.lf-showp__stage .lf-showp__title { position: absolute; top: max(80px, 11svh); left: 0; right: 0; padding: 0 16px; opacity: var(--showp-hero, 1); }
+
+.lf-showp main > section { position: relative; z-index: 1; }
+.lf-showp[data-view='3d'] main > section:not(.lf-showp__author) { pointer-events: none; }
+.lf-showp[data-view='3d'] :is(.lf-showp__card > div, .lf-showp__card > :is(h2, p, div), .lf-showp__tools) { pointer-events: auto; }
+
+.lf-showp__hero { display: flex; flex-direction: column; justify-content: flex-end; height: 100svh; min-height: 480px; padding: 0 clamp(16px, 4vw, 56px) 84px; }
+.lf-showp__meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 32px; }
+.lf-showp__meta p:first-child { display: flex; flex-direction: column; gap: 2px; }
+.lf-showp__meta b { font-size: 22px; }
+.lf-showp__meta span { color: var(--showp-muted); }
+.lf-showp__hint { display: flex; align-items: center; gap: 8px; max-width: 380px; color: var(--showp-muted); font-size: 15px; }
+.lf-showp__hint svg { flex: none; }
+.lf-showp__loading { width: 180px; margin-top: 16px; }
+
+/* 장면 · 조립: 머무는 동안 글이 붙어 있다 */
+.lf-showp__scene { height: 200svh; }
+.lf-showp__build { height: 320svh; }
+.lf-showp__card { position: sticky; top: 0; display: flex; flex-direction: column; justify-content: center; height: 100svh; width: min(400px, 34vw); margin-left: auto; margin-right: clamp(16px, 5vw, 80px); }
+[data-side='left'] > .lf-showp__card { margin-left: clamp(16px, 5vw, 80px); margin-right: auto; }
+.lf-showp__build .lf-showp__card { margin-left: clamp(16px, 5vw, 80px); margin-right: auto; }
+.lf-showp__num { font-size: 14px; font-weight: 700; color: var(--showp-accent); }
+.lf-showp__card h2, .lf-showp__story h2 { margin: 8px 0 16px; font-size: clamp(36px, 4.4vw, 68px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.lf-showp__desc { white-space: pre-line; color: var(--showp-muted) !important; font-size: 18px; line-height: 1.7; max-height: 40svh; overflow-y: auto; }
+.lf-showp__fact { margin-top: 20px !important; padding-top: 14px; border-top: 1px solid var(--showp-line); font-size: 14px; }
+.lf-showp__count { display: flex; align-items: baseline; gap: 8px; margin-top: 24px !important; font-variant-numeric: tabular-nums; }
+.lf-showp__count b { font-size: clamp(48px, 5.6vw, 84px); font-weight: 850; line-height: 1; }
+.lf-showp__count span { color: var(--showp-muted); font-size: 16px; }
+.lf-showp__bar { height: 6px; margin-top: 12px; border-radius: 3px; background: var(--showp-line); overflow: hidden; }
+.lf-showp__bar i { display: block; height: 100%; background: var(--showp-orange); transition: width .15s linear; }
+
+.lf-showp__free { display: flex; flex-direction: column; justify-content: space-between; align-items: center; height: 100svh; min-height: 480px; padding: 88px 16px 92px; text-align: center; }
+.lf-showp__freehead h2 { font-size: clamp(28px, 3.6vw, 52px); font-weight: 800; line-height: 1.15; }
+.lf-showp__freehead p { margin-top: 10px; color: var(--showp-muted); }
+.lf-showp__tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; padding: 6px; border: 1px solid var(--showp-line); border-radius: 28px; background: var(--showp-chip); }
+.lf-showp__tools :is(.ult-button, .ult-icon-button, button) { min-width: 44px; min-height: 44px; color: var(--showp-fg); }
+
+/* 마지막: 작가 · 다음 작품 · 출처 (무대를 덮는다) */
+.lf-showp__author { --showp-fg: #f6f2ea; --showp-muted: rgb(246 242 234 / .76); --showp-line: rgb(246 242 234 / .2); --showp-accent: #e79a73;
+  z-index: 2 !important; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 48px; align-content: center; min-height: 80svh; padding: 96px clamp(16px, 7vw, 112px) 96px; background: #161412; color: var(--showp-fg); }
+.lf-showp__who { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; min-width: 0; }
+.lf-showp__name { display: flex; align-items: center; gap: 16px; }
+.lf-showp__name h2 { font-size: clamp(32px, 4.6vw, 68px); font-weight: 850; line-height: 1.08; }
+.lf-showp__who .lf-showp__desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; max-height: none; max-width: 560px; font-size: 16px; }
+.lf-showp__who .ult-button { min-height: 44px; }
+.lf-showp__next { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--showp-line); border-radius: 20px; background: radial-gradient(90% 80% at 50% 30%, #3a302a, #1d1917); color: inherit; }
+.lf-showp__next:focus-visible, .lf-showp__rail button:focus-visible, .lf-showp__chapters button:focus-visible { outline: 2px solid var(--showp-orange); outline-offset: 2px; }
+.lf-showp__next img, .lf-showp__nextblank { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; object-fit: cover; }
+.lf-showp__next b { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 24px; }
+.lf-showp__legal { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 12px; color: var(--showp-muted) !important; }
+.lf-showp__legal .lf-license a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* 구역 이동 줄 */
+.lf-showp__rail { position: fixed; z-index: 15; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; max-width: calc(100% - 144px); overflow-x: auto; scrollbar-width: none; padding: 0 8px; border-radius: 999px; background: var(--showp-chip); }
+.lf-showp__rail button { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-width: 44px; max-width: 120px; height: 48px; padding: 0 6px; border: 0; background: none; color: var(--showp-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.lf-showp__rail i { width: 24px; height: 3px; border-radius: 2px; background: var(--showp-line); }
+.lf-showp__rail span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-showp__rail button[aria-current] { color: var(--showp-fg); font-weight: 700; }
+.lf-showp__rail button[aria-current] i { background: var(--showp-orange); }
+.lf-showp[data-past='true'] :is(.lf-showp__rail, .lf-showp__manual) { visibility: hidden; }
+.lf-showp__manual { position: fixed; z-index: 16; bottom: calc(72px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); min-height: 44px; white-space: nowrap; }
+
+/* 3D가 없을 때: 같은 순서의 캡처와 글 */
+.lf-showp[data-view='captures']:not(.lf-showp--exhibit) .lf-showp__hero { justify-content: center; align-items: stretch; gap: 32px; height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 48px; }
+.lf-showp__cover { display: block; width: 100%; max-width: 960px; max-height: 56svh; margin: 0 auto; object-fit: contain; }
+.lf-showp[data-view='captures'] .lf-showp__scene { height: auto; padding: 48px clamp(16px, 5vw, 80px); }
+.lf-showp[data-view='captures'] .lf-showp__scene > .lf-showp__card { position: static; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 40px; height: auto; width: auto; max-width: 1120px; margin: 0 auto; }
+.lf-showp[data-view='captures'] .lf-showp__card img { display: block; width: 100%; height: auto; max-height: 70svh; object-fit: contain; border-radius: 16px; }
+.lf-showp[data-view='captures'] .lf-showp__scene[data-side='left'] img { order: 2; }
+.lf-showp[data-view='captures'] .lf-showp__desc { max-height: none; }
+
+/* 전시 모드 */
+.lf-showp--exhibit { position: fixed; inset: 0; overflow: hidden; min-height: 0; height: 100dvh; background: radial-gradient(120% 90% at 66% 28%, #4b3631 0%, #2a1d1b 34%, #140e0d 66%, #0d0908 100%); --showp-chip: rgb(20 14 12 / .66); }
+.lf-showp--exhibit .lf-showp__stage::before { background: radial-gradient(40% 70% at 63% 40%, rgb(255 226 190 / .12), transparent 70%); }
+.lf-showp--exhibit .lf-showp__still { left: 30%; top: 9%; width: 66%; height: 68%; }
+.lf-showp__id { display: flex; flex-direction: column; min-width: 0; }
+.lf-showp__id h1 { font-size: 20px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-showp__id span { font-size: 13px; color: var(--showp-muted); }
+.lf-showp__story { position: fixed; z-index: 2; left: clamp(16px, 4vw, 56px); bottom: 172px; width: min(380px, 27vw); animation: lf-showp-in .6s ease both; }
+.lf-showp__story h2 { font-size: clamp(32px, 3.5vw, 52px); font-weight: 820; }
+.lf-showp__story .lf-showp__desc { font-size: 17px; max-height: 30svh; }
+.lf-showp__paused { position: fixed; z-index: 16; top: 80px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 18px; border-radius: 999px; background: var(--showp-chip); white-space: nowrap; }
+.lf-showp__paused .ult-button { min-height: 44px; }
+.lf-showp__dock { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 20px; padding: 12px clamp(16px, 4vw, 56px) calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .72) 40%); }
+.lf-showp__dock .lf-showp__legal { grid-column: 1 / -1; }
+.lf-showp__transport { display: flex; align-items: center; gap: 8px; }
+.lf-showp__transport :is(button) { min-width: 44px; min-height: 44px; color: var(--showp-fg); }
+.lf-showp__transport .lf-showp__play { width: 60px; height: 60px; border-radius: 999px; background: #c2382d; color: #fff; }
+.lf-showp__chapters { position: relative; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+.lf-showp__chapters button { position: relative; flex: 0 0 132px; height: 88px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 10px; background: #2a201d; color: #fff; cursor: pointer; }
+.lf-showp__chapters button[aria-current] { border-color: #d9815b; }
+.lf-showp__chapters img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lf-showp__chapters span { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 10px 6px 6px; background: linear-gradient(transparent, rgb(0 0 0 / .85)); font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.lf-showp__chapters i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #d9815b; transform-origin: left; animation: lf-showp-fill linear both; }
+@keyframes lf-showp-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.lf-showp--exhibit .lf-showp__loading { position: absolute; left: 50%; top: 46%; transform: translateX(-50%); }
+body:has(.lf-showp--exhibit) .lf-fbk-fab { display: none; }
+
+@media (max-width: 859px), (orientation: portrait) {
+  .lf-showp__wide { display: none; }
+  .lf-showp__stage .lf-showp__title { top: max(84px, 12svh); }
+  .lf-showp__title { font-size: min(15vw, 12svh); }
+  .lf-showp[data-long] .lf-showp__title { font-size: min(9.5vw, 8svh); }
+  .lf-showp__card, [data-side='left'] > .lf-showp__card, .lf-showp__build .lf-showp__card { justify-content: flex-end; width: auto; margin: 0 16px; padding-bottom: 88px; }
+  .lf-showp__card h2 { font-size: 32px; margin: 4px 0 10px; }
+  .lf-showp__desc { font-size: 16px; line-height: 1.6; max-height: 24svh; }
+  .lf-showp__fact { margin-top: 12px !important; padding-top: 10px; }
+  .lf-showp__count { margin-top: 12px !important; }
+  .lf-showp__rail span { display: none; }
+  /* 오른쪽 아래의 의견 단추를 비킨다 */
+  .lf-showp__rail { left: 12px; right: 72px; max-width: none; transform: none; justify-content: safe center; }
+  .lf-showp__rail button { min-width: 44px; }
+  .lf-showp__still, .lf-showp__still[data-side='right'] { top: 8%; left: 3%; width: 94%; height: 44%; }
+  .lf-showp__author { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 72px; }
+  .lf-showp[data-view='captures'] .lf-showp__scene > .lf-showp__card { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 0; margin: 0 auto; }
+  .lf-showp[data-view='captures'] .lf-showp__scene[data-side='left'] img { order: 0; }
+  .lf-showp--exhibit .lf-showp__still { left: 3%; top: 8%; width: 94%; height: 40%; }
+  .lf-showp__story { left: 16px; right: 16px; width: auto; bottom: 248px; }
+  .lf-showp__story h2 { font-size: 30px; margin: 4px 0 8px; }
+  .lf-showp__story .lf-showp__desc { font-size: 15px; max-height: 14svh; }
+  .lf-showp__dock { grid-template-columns: minmax(0, 1fr); padding-left: 12px; padding-right: 12px; }
+  .lf-showp__transport { justify-content: center; }
+  .lf-showp__chapters button { flex-basis: 96px; height: 64px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-showp__still, .lf-showp__story { animation: none; }
+  .lf-showp__bar i { transition: none; }
+}

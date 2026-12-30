@@ -28,7 +28,7 @@ import { buildFor } from '@api/lib/queries/build';
 import { buildLogPhotoCount } from '@api/lib/media-buildlog';
 import { mediaV2On } from '@api/lib/media-v2';
 import { publicTour } from '@api/lib/web-tours';
-import { creatorSpaceOn } from '@api/lib/creator-space';
+import { creatorSpaceOn, story3dOn } from '@api/lib/creator-space';
 import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
 import { findScene } from '@api/lib/story-config';
 import { findSpacePoint } from '@api/lib/story-space';
@@ -152,6 +152,8 @@ export async function load({ params, sp }: LoadArgs) {
     ...(tour ? { tour, tourPoint: sp.point && !sp.scene ? sp.point : undefined } : {}),
     ...(story ? { story } : {}),
     ...(preview ? { preview: true } : {}),
+    // 작품 전용 랜딩(/projects/:id/show)으로 가는 단추 — 플래그가 켜져 있고 보여줄 3D나 장면이 있을 때만 키가 생긴다
+    ...(!preview && story3dOn() && (has3d || story?.space) ? { show: true } : {}),
     ...(designReference ? { designReference: true } : {}),
     ...(nav ? { seriesNav: nav } : {}),
     // 주인에게만: 스토리가 아직 없으면 '스토리 쓰기' 카드 (방문자 응답에는 칸이 없다)

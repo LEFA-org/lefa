@@ -1067,7 +1067,10 @@ export class ModelViewer {
     if (this.rollRad !== 0) this.camera.rotateZ(this.rollRad);
     return changed;
   }
-  private hostAspect() { return (this.host.clientWidth || 1) / (this.host.clientHeight || 1); }
+  private hostAspect() {
+    const f = this.frameRect;
+    return ((this.host.clientWidth || 1) * (f?.w ?? 1)) / ((this.host.clientHeight || 1) * (f?.h ?? 1));
+  }
 
   // ── 촬영 룩 (PM-05 · 06)
   /** 촬영 룩을 통째로 적용한다: 조명 · 바닥 · 배경(촬영 PNG에 칠한다) · 품질. 카메라 · 선택 부품은 건드리지 않는다. null이면 뷰어 기본으로 */
@@ -1491,8 +1494,25 @@ export class ModelViewer {
   }
   private resize() {
     const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+    this.renderer.setSize(w, h, false); this.applyFrame(); this.dirty = true;
     this.ids?.setSize(w, h); // 고르기 · 가림에는 CSS 픽셀이면 충분하다 (모바일 메모리)
+  }
+  private applyFrame() {
+    const w = this.host.clientWidth || 1; const h = this.host.clientHeight || 1; const f = this.frameRect;
+    // 틀이 화면인 것처럼 구도를 잡고, 화면 전체는 그 틀의 바깥까지 이어서 그린다
+    if (f) this.camera.setViewOffset(f.w * w, f.h * h, -f.x * w, -f.y * h, w, h);
+    else { this.camera.clearViewOffset(); this.camera.aspect = w / h; }
+    this.camera.updateProjectionMatrix();
+  }
+  private frameRect: { x: number; y: number; w: number; h: number } | null = null;
+  /**
+   * 화면의 일부(화면에 대한 비율)를 구도의 틀로 삼는다: 보는 점이 그 틀의 가운데에 오고 시야각 · 화면비가 틀의 것이 된다. 그림은 화면 전체에 그린다.
+   * 옆에 글을 두는 화면(작품 랜딩 · 전시)에서 모델이 글을 피하게 한다. null = 화면 전체
+   */
+  setFrame(rect: { x: number; y: number; w: number; h: number } | null) {
+    const a = this.frameRect;
+    if (a === rect || (a && rect && a.x === rect.x && a.y === rect.y && a.w === rect.w && a.h === rect.h)) return;
+    this.frameRect = rect ? { ...rect } : null; this.applyFrame(); this.dirty = true;
   }
   private tick() {
     if (this.anim) {

@@ -265,6 +265,7 @@ Object.assign(ja, creatorSeries);
 import { creatorStory } from './ja/creator-story'; Object.assign(ja, creatorStory); // 스토리 쇼케이스
 import { creatorStory3d } from './ja/creator-story3d'; Object.assign(ja, creatorStory3d); // 스토리의 선택형 3D: 편집
 import { creatorStory3dView } from './ja/creator-story3d-view'; Object.assign(ja, creatorStory3dView); // 스토리의 선택형 3D: 관람
+import { creatorStory3dShow } from './ja/creator-story3d-show'; Object.assign(ja, creatorStory3dShow); // 작품 전용 랜딩 · 전시 모드
 import { restGallery } from './ja/rest-gallery'; Object.assign(ja, restGallery); // 전시관 게시본 · 전시 구성 사본
 import { uiStoryEdit } from './ja/ui-story-edit'; Object.assign(ja, uiStoryEdit); // 전시 구성 대표 이미지 · 시리즈 연결 · 표현 목적
 import { creatorPortfolio } from './ja/creator-portfolio'; Object.assign(ja, creatorPortfolio); // 작가 전시관
