@@ -1,7 +1,7 @@
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, Chip, NativeSelect, Tag, Tooltip } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
-import { PRODUCTION_METHODS, WORK_TOPICS } from '@api/lib/creator-space-config';
+import { EXPLORE_TOPICS, PRODUCTION_METHODS } from '@api/lib/creator-space-config';
 
 // Category · 3D available · Buildable + 정렬. 상태는 URL에 — 공유 · 새로고침해도 같다
 // keep: 필터를 지워도 남길 주소 값 (검색어 · 탭)
@@ -10,7 +10,7 @@ export function GalleryToolbar({ categories, total, keep, defaultSort = 'recomme
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams(); const t = useT();
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); n.delete('page'); if (v === null || v === '') n.delete(k); else n.set(k, v); router.replace(`${path}?${n}`, { scroll: false }); };
   const category = sp.get('category') ?? ''; const has3d = sp.get('3d') === '1'; const buildable = sp.get('buildable') === '1'; const sort = sp.get('sort') ?? defaultSort;
-  const topic = WORK_TOPICS.find(([v]) => v === sp.get('topic'))?.[1]; const made = PRODUCTION_METHODS.find(([v]) => v === sp.get('made'))?.[1];
+  const topic = EXPLORE_TOPICS.find(([v]) => v === sp.get('topic'))?.[1]; const made = PRODUCTION_METHODS.find(([v]) => v === sp.get('made'))?.[1];
   const applied = [topic && { k: 'topic', l: t(topic) }, made && { k: 'made', l: t(made) }, category && { k: 'category', l: t(category) }, has3d && { k: '3d', l: t('3D available') }, buildable && { k: 'buildable', l: t('Buildable') }].filter(Boolean) as { k: string; l: string }[];
   return (
     <div className="lf-toolbar">

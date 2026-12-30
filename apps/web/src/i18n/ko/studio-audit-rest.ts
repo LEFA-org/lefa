@@ -5,7 +5,7 @@ export const studioAuditRest: Catalog = {
   'Delete this work?': '이 작품을 삭제할까요?',
   '“{title}” will be deleted. This can’t be undone.': '“{title}” 작품이 삭제돼요. 되돌릴 수 없어요.',
   'Unpublish this work?': '공개를 취소할까요?',
-  'Visitors can no longer open it. It goes back to a draft that only you can see.': '방문자는 더 이상 볼 수 없고, 나만 보는 초안으로 돌아가요.',
+  'Visitors can no longer open it. It goes back to a draft that only you can see. Copies people already saved can’t be taken back.': '방문자는 더 이상 볼 수 없고, 나만 보는 초안으로 돌아가요. 이미 저장해 간 사본은 되돌릴 수 없어요.',
   'Look around, change anything, or delete it. It doesn’t count toward your getting-started steps.': '둘러보고, 마음껏 고치고, 지워도 돼요. 시작하기 단계에는 세지 않아요.',
   'Last edited|date': '마지막 수정',
   'Pick another version to see what changes.': '다른 버전을 고르면 무엇이 바뀌는지 보여 드려요.',

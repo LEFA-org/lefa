@@ -4,17 +4,17 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { createRequestHandler } from 'react-router';
 import { withClientIp } from './client-ip.mjs';
-import { securityHeaders } from './security-headers.mjs';
+import { deniedHeaders, securityHeaders } from './security-headers.mjs';
 
 const api = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
 const handler = createRequestHandler(() => import('./build/server/index.js'), 'production');
 const app = new Hono();
 const SECURITY = securityHeaders();
-// 모든 응답에 보안 헤더 (API가 이미 정한 값은 그대로 둔다)
+// 모든 응답에 보안 헤더, 막힌 응답에는 색인 · 저장 금지도 (API가 이미 정한 값은 그대로 둔다)
 app.use('*', async (c, next) => {
   await next();
   const res = c.res; const h = new Headers(res.headers);
-  for (const [k, v] of Object.entries(SECURITY)) if (!h.has(k)) h.set(k, v);
+  for (const [k, v] of Object.entries({ ...SECURITY, ...deniedHeaders(res.status) })) if (!h.has(k)) h.set(k, v);
   c.res = new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 });
 

@@ -11,6 +11,7 @@ const HINT: Record<WorkTopic, string> = {
   photo: 'Staged with lighting and backdrops',
   wip: 'Still being built',
   view3d: 'Best seen by turning it in 3D',
+  promo: 'Made to promote something. It isn’t a topic filter in Explore',
 };
 
 export function TopicPicker({ value, onChange }: { value: string[]; onChange: (topics: string[]) => void }) {

@@ -808,12 +808,12 @@ function EditProject() {
                 : <RightsCheck rights={p.rights} published={!!p.publishedAt} form={FORM} onToggle={setRightsOk} />}
               <div className="lf-row lf-row--wrap lf-se__publishbar" data-published={published || undefined}>
                 {work ? <>
-                  {published && <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')} confirm={{ title: t('Unpublish this work?'), description: t('Visitors can no longer open it. It goes back to a draft that only you can see.'), confirmLabel: t('Unpublish'), tone: 'primary' }}>{t('Unpublish…')}</ActionButton>}
+                  {published && <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')} confirm={{ title: t('Unpublish this work?'), description: t('Visitors can no longer open it. It goes back to a draft that only you can see. Copies people already saved can’t be taken back.'), confirmLabel: t('Unpublish'), tone: 'primary' }}>{t('Unpublish…')}</ActionButton>}
                   {published && !!publishInfo?.changes && <Button variant="ghost" onClick={() => setDiscarding(true)}>{t('Discard changes')}</Button>}
                   {published && mediaV2 && <Button variant="secondary" className="lf-se__promo" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'publish'))}>{t('Make a promo')}</Button>}
                   <LinkButton href={`/studio/projects/${p.id}/publish`} variant="primary" icon={<Globe size={16} />}>{t('Check and publish')}</LinkButton>
                 </> : published ? <>
-                  <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')} confirm={{ title: t('Unpublish this work?'), description: t('Visitors can no longer open it. It goes back to a draft that only you can see.'), confirmLabel: t('Unpublish'), tone: 'primary' }}>{t('Unpublish…')}</ActionButton>
+                  <ActionButton size="md" action={setProjectStatus.bind(null, p.id, 'draft')} confirm={{ title: t('Unpublish this work?'), description: t('Visitors can no longer open it. It goes back to a draft that only you can see. Copies people already saved can’t be taken back.'), confirmLabel: t('Unpublish'), tone: 'primary' }}>{t('Unpublish…')}</ActionButton>
                   {mediaV2 && <Button variant="secondary" className="lf-se__promo" leadingIcon={<Clapperboard size={16} />} onClick={() => openMedia(entry('promo', 'publish'))}>{t('Make a promo')}</Button>}
                   {p.visibility === 'unlisted' && <Button variant="secondary" loading={publishing} onClick={() => publish('public')}>{t('Make public')}</Button>}
                 </> : <>

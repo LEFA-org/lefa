@@ -1,13 +1,18 @@
 import { INTEREST_CATEGORIES } from '../categories';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { db } from '../db';
 import type { ProjectCardData } from '../view';
 import { liveCover } from '../published-media';
 import { facetWhere, type WorkFacets } from './work-facets';
-import { interestFactor, interestsOf } from './posts';
+import { spreadByOwner } from '../spread';
+import { FEED_RULES, interestFactor, interestsOf } from './posts';
 import { blockedBetween, buildableReady, creatorJson, mediaJson, projectListedFor, projectPublic, projectReachable, toCreator, toMedia } from './shared';
 
-export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string; order?: string[]; topic?: string; made?: string; facets?: WorkFacets };
+export type GalleryFilters = { category?: string; has3d?: boolean; buildable?: boolean; sort?: 'recommended' | 'recent' | 'popular'; q?: string; ownerId?: string; savedBy?: string; collectionId?: string; order?: string[]; topic?: string; made?: string; facets?: WorkFacets;
+  /** R11: 같은 작가가 줄줄이 나오지 않게 순서를 바꾼다 (둘러보기 갤러리) */
+  spread?: boolean };
+/** spread일 때 순서를 바꿀 후보 수. 보여 주는 수와 상관없이 늘 같아야 '더 보기'에서 앞쪽이 움직이지 않는다 (갤러리는 300점까지 보여 준다). TBD */
+export const SPREAD_POOL = 600;
 
 const cardSelect = (viewerId: string | null) => sql`
   select pr.id, pr.title, pr.category, case when ${buildableReady()} then 'buildable' else 'showcase' end as kind, pr.status, pr.visibility, pr.updated_at,
@@ -52,10 +57,21 @@ export async function galleryProjects(viewerId: string | null, f: GalleryFilters
     : f.sort === 'popular' ? sql`${popularity} desc, pr.published_at desc`
     : sql`(${popularity} + 1) / power(extract(epoch from (now() - coalesce(pr.published_at, pr.updated_at))) / 86400 + 2, 0.8) * ${interestFactor(viewerId ? await interestsOf(viewerId) : [], sql`pr.category`)} desc`;
   const cond = sql.join(where, sql` and `);
-  const rows = await db.execute(sql`${cardSelect(viewerId)} where ${cond} order by ${order} limit ${limit}`);
+  const rows = f.spread ? await spreadRows(viewerId, cond, order, limit)
+    : await db.execute(sql`${cardSelect(viewerId)} where ${cond} order by ${order} limit ${limit}`);
   const [t] = await db.execute(sql`select count(*)::int as n from projects pr where ${cond}`) as unknown as { n: number }[];
   // 프로필이 없는 주인(지운 계정의 남은 행)의 프로젝트는 건너뛴다 — 피드와 같게
   return { items: (rows as unknown as Row[]).filter((r) => r.owner).map(toCard), total: t?.n ?? 0 };
+}
+
+/** 순위(id · 주인만)를 먼저 읽어 같은 주인이 둘을 넘겨 잇지 않게 섞은 뒤, 보여 줄 만큼의 카드만 읽는다. 작품은 빼지도 더하지도 않는다 */
+async function spreadRows(viewerId: string | null, cond: SQL, order: SQL, limit: number): Promise<Row[]> {
+  const ranked = await db.execute(sql`select pr.id, pr.owner_id from projects pr where ${cond} order by ${order}, pr.id limit ${Math.max(limit, SPREAD_POOL)}`) as unknown as { id: string; owner_id: string }[];
+  const ids = spreadByOwner(ranked, (r) => r.owner_id, FEED_RULES.perAuthor).slice(0, limit).map((r) => r.id);
+  if (!ids.length) return [];
+  const rows = await db.execute(sql`${cardSelect(viewerId)} where pr.id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`) as unknown as Row[];
+  const byId = new Map(rows.map((r) => [r.id as string, r]));
+  return ids.flatMap((id) => { const r = byId.get(id); return r ? [r] : []; });
 }
 
 export async function categories(): Promise<{ name: string; count: number }[]> {

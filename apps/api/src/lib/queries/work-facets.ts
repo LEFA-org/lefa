@@ -1,6 +1,6 @@
 // 검색 거르기 (E02, CREATOR_SPACE_ENABLED): 주제 · 제작 방식 · 감상 방식. 감상 방식은 저장하지 않고 방문자가 작품에서 실제로 볼 수 있는 것으로 계산한다
 import { sql, type SQL } from 'drizzle-orm';
-import { PRODUCTION_METHODS, WORK_TOPICS, WORK_VIEWS, type WorkView } from '../creator-space-config';
+import { EXPLORE_TOPICS, PRODUCTION_METHODS, WORK_VIEWS, type WorkView } from '../creator-space-config';
 import { creatorSpaceOn } from '../creator-space';
 import { db } from '../db';
 import { mediaV2On } from '../media-v2';
@@ -16,7 +16,7 @@ export function parseFacets(sp: Record<string, string | undefined>): WorkFacets 
   const views = pick(sp.view, WORK_VIEWS);
   // 예전 주소의 ?3d=1은 감상 방식 3D와 같다
   if (sp['3d'] === '1' && !views.includes('3d')) views.push('3d');
-  return { topics: pick(sp.topic, WORK_TOPICS), methods: pick(sp.method, PRODUCTION_METHODS), views };
+  return { topics: pick(sp.topic, EXPLORE_TOPICS), methods: pick(sp.method, PRODUCTION_METHODS), views };
 }
 
 /** 3D 모델 보기 권한 (queries/revisions revisionAccess와 같은 규칙): 주인 · 모두 · 팔로워만 */
