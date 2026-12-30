@@ -61,7 +61,7 @@ export async function projectById(viewerId: string | null, id: string): Promise<
   const revisions = (r.revisions as (ProjectDetail['revisions'][number] & { published?: boolean })[]).filter((x) => r.owner_id === viewerId || (x.status === 'ready' && x.published));
   return {
     id: r.id as string, title: r.title as string, description: r.description as string, category: r.category as string, tags: r.tags as string[], kind: r.kind as ProjectDetail['kind'], status: r.status as string,
-    visibility: r.visibility as ProjectVisibility, listed: isListedProject(r.status as string, r.visibility as string),
+    visibility: r.visibility as ProjectVisibility, listed: isListedProject(r.status as string, r.visibility as string, r.public_hold as boolean),
     publishedAt: r.published_at ? new Date(r.published_at as string).toISOString() : null, updatedAt: new Date(r.updated_at as string).toISOString(),
     owner: { ...toCreator(r.owner as Parameters<typeof toCreator>[0]), followers: r.followers as number }, following: r.following as boolean, saved: r.saved as boolean, saves: r.saves as number,
     cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), media: (r.media as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean),

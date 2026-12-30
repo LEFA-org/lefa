@@ -22,7 +22,7 @@ export async function spellingSuggestion(q: string): Promise<string | null> {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
   const vocab = sql`select distinct lower(w) as w from (
       select regexp_split_to_table(pr.title || ' ' || pr.category || ' ' || array_to_string(pr.tags, ' '), '[^[:alnum:]]+') as w from projects pr where ${projectPublic()}
-      union all select p.handle from profiles p where p.handle is not null and not ${suspended(sql`p.user_id`)}) v where length(w) >= 3`;
+      union all select p.handle from profiles p where p.handle is not null and not p.public_hold and not ${suspended(sql`p.user_id`)}) v where length(w) >= 3`;
   let changed = false; const out: string[] = [];
   for (const w of words) {
     if (w.length < 3) { out.push(w); continue; }

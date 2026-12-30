@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { projects, type AnalyticsEventKind, type AnalyticsTargetKind } from '@lefa/db';
+import { WAITLIST_ENTRIES, projects, type AnalyticsEventKind, type AnalyticsTargetKind } from '@lefa/db';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
 import { CLIENT_KINDS, eventContext, isUuid, publicTargetOwner, recordEvent } from '@api/lib/analytics-events';
@@ -10,15 +10,15 @@ import { LIMITS, rateLimited, requestIp } from '@api/lib/limits';
 import { isPhotoClientKind, ownPhotoWork, parsePhotoClientEvent } from '@api/lib/photo-events';
 import { photoModeOn } from '@api/lib/photo-mode';
 
-// POST /api/events — 브라우저가 남기는 이벤트 (landing_view · share_clicked · external_link_clicked · parts_exported · media_downloaded ·
+// POST /api/events — 브라우저가 남기는 이벤트 (landing_view · waitlist_open · share_clicked · external_link_clicked · parts_exported · media_downloaded ·
 // Media Lab의 media_opened · media_entry_clicked · preview_played · project_reopened — lib/media-events).
-// 본문 JSON: { kind, target?: { kind: 'project' | 'post' | 'profile' | 'media_project', id }, detail?, referrer?, utm_source?, utm_medium?, utm_campaign? }
+// 본문 JSON: { kind, target?: { kind: 'project' | 'post' | 'profile' | 'media_project', id }, detail?, referrer?, utm_source?, utm_medium?, utm_campaign?, utm_content? }
 // 받아도 안 받아도 답은 같다(204) — 봇이 어떤 것이 세어지는지 더듬어 볼 수 없게. 잘못된 본문(400) · 너무 잦음(429)만 다르다
 const MAX_BODY = 2048;
 const done = () => new Response(null, { status: 204 });
 const bad = (error: string, status = 400) => Response.json({ error, code: 'bad_event' }, { status });
 
-type Body = { kind?: unknown; target?: { kind?: unknown; id?: unknown } | null; detail?: unknown; elapsed?: unknown; referrer?: unknown; utm_source?: unknown; utm_medium?: unknown; utm_campaign?: unknown };
+type Body = { kind?: unknown; target?: { kind?: unknown; id?: unknown } | null; detail?: unknown; elapsed?: unknown; referrer?: unknown; utm_source?: unknown; utm_medium?: unknown; utm_campaign?: unknown; utm_content?: unknown };
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.length <= max ? v : undefined);
 
 export async function POST(req: Request) {
@@ -45,10 +45,12 @@ export async function POST(req: Request) {
 
   const viewer = await getViewer();
   const ctx = await eventContext(req.headers);
-  const common = { kind, viewerId: viewer?.id ?? null, referrer: str(body.referrer, 2048), utmSource: str(body.utm_source, 200), utmMedium: str(body.utm_medium, 200), utmCampaign: str(body.utm_campaign, 200), detail: str(body.detail, 200) };
+  const common = { kind, viewerId: viewer?.id ?? null, referrer: str(body.referrer, 2048), utmSource: str(body.utm_source, 200), utmMedium: str(body.utm_medium, 200), utmCampaign: str(body.utm_campaign, 200), utmContent: str(body.utm_content, 200), detail: str(body.detail, 200) };
   const target = t ? { kind: t.kind as AnalyticsTargetKind, id: t.id as string } : null;
 
   if (kind === 'landing_view') { await recordEvent(common, ctx); return done(); }
+  // 대기 신청 창을 열었다: 어디서 열었는지만
+  if (kind === 'waitlist_open') { await recordEvent({ ...common, detail: WAITLIST_ENTRIES.find((e) => e === body.detail) ?? 'direct' }, ctx); return done(); }
   if (photo) {
     // Photo Mode: 로그인한 창작자 본인의 일만, 작품은 본인 것일 때만 — 아니면 받은 척 204
     if (!viewer || !(await ownPhotoWork(viewer.id, photo.projectId))) return done();

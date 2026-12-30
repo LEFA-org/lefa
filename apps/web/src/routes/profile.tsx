@@ -29,22 +29,29 @@ import { CollectionsStrip } from '@/components/Collections';
 import { compact, profileHref } from '@api/lib/view';
 import { useT } from '@/lib/i18n';
 import { FoundingTag } from '@/components/FoundingBadge';
-import type { load } from '@api/loaders/profile';
+import type { ApprovedProfile, load } from '@api/loaders/profile';
 import { setTutorialStep } from '@/lib/tutorial-state';
 
 export const loader = apiLoader<typeof load>('profile');
 type Data = Awaited<ReturnType<typeof load>>;
 
-export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: Parameters<typeof originOf>[0] }) => {
+// 승인본({ publicCreator }) 화면은 시안 승인 뒤에 만든다
+export const meta = ({ loaderData: d, matches }: { loaderData?: Data | ApprovedProfile; matches: Parameters<typeof originOf>[0] }) => {
   if (!d) return title('Profile');
+  if ('publicCreator' in d) {
+    const c = d.publicCreator;
+    return [...title(c.name, { description: c.bio.slice(0, 160) }), ...share({ origin: originOf(matches), path: c.handle ? `/@${c.handle}` : `/u/~${c.id}`, title: c.name, description: c.bio.slice(0, 160), type: 'profile', image: c.avatar ?? '/og/default.png' })];
+  }
   const name = `${d.p.displayName}${d.p.handle ? ` (@${d.p.handle})` : ''}`; const description = d.p.bio.slice(0, 160);
   return [...title(name, { description }),
     ...share({ origin: originOf(matches), path: profileHref(d.p), title: name, description, type: 'profile', image: `/og/u/${d.p.handle ?? `~${d.p.id}`}.png?v=${cardVersion(d.p.displayName, d.p.avatarUrl, d.banner?.id)}` })];
 };
 
 export default function ProfilePage() {
-  const { gallery, p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked, draftCount } = useLoaderData<typeof loader>();
-  const base = profileHref(p); const t = useT();
+  const d = useLoaderData<typeof loader>(); const t = useT();
+  if ('publicCreator' in d) return null;
+  const { gallery, p, tab, projects, posts, featured, banner, cats, viewerId, collections, blocked, draftCount } = d;
+  const base = profileHref(p);
   if (gallery) return <GalleryProfile />;
   return (
     <>

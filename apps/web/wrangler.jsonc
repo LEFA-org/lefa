@@ -22,6 +22,8 @@
   "vars": {
     // 운영 중인 값 그대로(2026-12-28). 로컬: --var API_ORIGIN:http://127.0.0.1:3120 · --var APP_URL:… 또는 .dev.vars로 덮어요 (API_ORIGIN을 덮지 않으면 운영 주소예요)
     "API_ORIGIN": "https://lefa.pics", "APP_URL": "https://lefa.pics",
+    // 서비스 단계 CBT · OBT · RELEASE (apps/api · jobs-runner와 같은 값). CBT에는 BETA_URL도 필요해요
+    "SERVICE_PHASE": "RELEASE",
     "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1", "CREATOR_SPACE_ENABLED": ""
   }
   // assets는 빌드(@cloudflare/vite-plugin)가 build-cf/client로 채운다. public/_headers 역할의 _headers도 빌드가 만든다

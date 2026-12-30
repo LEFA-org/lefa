@@ -70,6 +70,9 @@ export async function insertPrepared(tx: Tx, p: PreparedMedia): Promise<string> 
 /** 넣지 못한 파생본의 파일을 지운다 (고아 파일을 남기지 않게) */
 export const discardPrepared = (p: PreparedMedia) => remove(p.key).catch(() => {});
 
+/** 검토 대기 · 승인 중인 공개 승인본이 쓰는 파일 (lib/publication) — 다른 곳에서 지워도 남긴다 */
+export const inPublication = (m: SQL) => sql`exists (select 1 from publications pf where pf.status in ('pending', 'approved') and ${m} = any(pf.media_ids))`;
+
 /** media 줄 m(별칭)이 어디엔가 쓰이는지 — 작품 갤러리 · 공개본 · 표지 · 게시물 · 프로필 · Media Lab 파일 · 브랜드 로고 · 완성 기록 · 단계 이미지 · 다른 media의 원본 · 포스터 ·
  * 설명서 PDF · 설명서 신고의 PDF · 창작자 피드백 스크린샷 · Photo Mode 촬영 결과 · 시리즈 표지 · 전시 사진 · 게시한 스토리 · 제작 일지 (파생본은 사진이라 대개 해당 없지만, 지우면 안 되는 곳은 모두 본다) */
 export const inUse = (m: SQL) => sql`(exists (select 1 from project_media x where x.media_id = ${m}) or exists (select 1 from project_media_published x where x.media_id = ${m})
@@ -80,13 +83,13 @@ export const inUse = (m: SQL) => sql`(exists (select 1 from project_media x wher
   or exists (select 1 from projects x where x.instructions_media_id = ${m} or x.published_instructions_media_id = ${m})
   or exists (select 1 from instruction_pdfs x where x.media_id = ${m} or x.published_media_id = ${m}) or exists (select 1 from instruction_reports x where x.pdf_media_id = ${m})
   or exists (select 1 from creator_feedback x where x.screenshot_media_id = ${m})
-  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from portfolios x where x.published->'frozen'->'series' @> jsonb_build_array(jsonb_build_object('cover', ${m}))) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids) or strpos(x.draft::text, ${m}::text) > 0) or ${inJournal(m)})`;
+  or exists (select 1 from series x where x.cover_media_id = ${m}) or exists (select 1 from portfolios x where x.published->'frozen'->'series' @> jsonb_build_array(jsonb_build_object('cover', ${m}))) or exists (select 1 from exhibitions x where ${m} = any(x.photo_media_ids)) or exists (select 1 from work_stories x where ${m} = any(x.published_media_ids) or strpos(x.draft::text, ${m}::text) > 0) or ${inJournal(m)} or ${inPublication(m)})`;
 
 /** 제작 일지(원본 · 공개용 발췌)가 쓰는 파일 — 다른 곳에서 지워도 남긴다 */
 export const inJournal = (m: SQL) => sql`exists (select 1 from journal_entries je where ${m} = any(je.media_ids) or ${m} = any(je.excerpt_media_ids))`;
 
-/** 스토리(초안 · 게시본)가 쓰는 파일 — 작업을 지워도 남긴다 */
-export const inStory = (m: SQL) => sql`exists (select 1 from work_stories ws where ${m} = any(ws.published_media_ids) or strpos(ws.draft::text, ${m}::text) > 0)`;
+/** 스토리(초안 · 게시본) · 공개 승인본이 쓰는 파일 — 작업을 지워도 남긴다 */
+export const inStory = (m: SQL) => sql`(exists (select 1 from work_stories ws where ${m} = any(ws.published_media_ids) or strpos(ws.draft::text, ${m}::text) > 0) or ${inPublication(m)})`;
 
 /** 밀려난 파생본 (source가 있는 것만 — 원본은 지우지 않는다) 가운데 어디에도 안 쓰이는 것의 행을 같은 tx에서 지운다. 지울 파일 키를 돌려준다 (tx 뒤에 지운다) */
 async function dropSuperseded(tx: Tx, ownerId: string, id: string): Promise<string[]> {

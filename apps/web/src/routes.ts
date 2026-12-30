@@ -57,6 +57,11 @@ export default [
     route('copyright', 'routes/copyright.tsx'),
     route('licenses', 'routes/licenses.tsx'),
     route('account-deleted', 'routes/account-deleted.tsx'),
+    // CBT · OBT: 테스터 전용 안내(B03) · OBT 대기 신청(P04)과 메일의 철회 · 재신청 확인 링크
+    route('access', 'routes/access.tsx'),
+    route('waitlist', 'routes/waitlist.tsx'),
+    route('waitlist/cancel', 'routes/waitlist-cancel.tsx'),
+    route('waitlist/confirm', 'routes/waitlist-confirm.tsx'),
     // Founding Creators (S2 · FND01 ~ 05): 안내는 공개(SSR), 신청 · 내 신청은 로그인해서
     route('founding-creators', 'routes/founding-creators.tsx'),
     route('founding-creators/apply', 'routes/founding-apply.tsx'),
@@ -91,6 +96,11 @@ export default [
       route('support/:id', 'routes/ops-support-request.tsx'),
       route('funnel', 'routes/ops-funnel.tsx'),
       route('audit', 'routes/ops-audit.tsx'),
+      // CBT · OBT: 참여자 · 공개 검토 · 대기자
+      route('access', 'routes/ops-access.tsx'),
+      route('publications', 'routes/ops-publications.tsx'),
+      route('publications/:id', 'routes/ops-publication.tsx'),
+      route('waitlist', 'routes/ops-waitlist.tsx'),
       route('media', 'routes/ops-media.tsx'), // Ops › Media (IA-22)
       route('media/jobs/:id', 'routes/ops-media-job.tsx'),
       route('quotes', 'routes/ops-quotes.tsx'),
@@ -117,6 +127,7 @@ export default [
       route('projects/:id/tour', 'routes/studio-project-tour.tsx'), // 웹 투어 게시 미리보기 (MEDIA_LAB_V2) — 꺼져 있으면 404
       route('projects/:id/story', 'routes/studio-project-story.tsx'), // 전시 구성 (S03, CREATOR_SPACE_ENABLED) — 꺼져 있으면 404
       route('projects/:id/publish', 'routes/studio-project-publish.tsx'), // 게시 확인 (S04, CREATOR_SPACE_ENABLED) — 꺼져 있으면 404
+      route('projects/:id/public', 'routes/studio-project-public.tsx'), // 공개 승인 (B05 · CBT)
       route('projects/:id/versions', 'routes/studio-versions.tsx'),
       route('projects/:id/versions/compare', 'routes/studio-compare.tsx'),
       route('stats', 'routes/studio-stats.tsx'),

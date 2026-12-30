@@ -117,7 +117,7 @@ async function worlds(viewerId: string | null): Promise<World[]> {
       (array_agg(wc.storage_key order by w.position) filter (where wc.storage_key is not null))[1] as work_cover
     from series s join profiles p on p.user_id = s.owner_id join series_works w on w.series_id = s.id
     join projects pr on pr.id = w.project_id and pr.owner_id = s.owner_id left join media wc on wc.id = pr.published_cover_media_id
-    where s.visibility = 'public' and ${projectPublic()} and ${notUnderReview} and ${notBlocked(viewerId, sql`s.owner_id`)}
+    where s.visibility = 'public' and not p.public_hold and ${projectPublic()} and ${notUnderReview} and ${notBlocked(viewerId, sql`s.owner_id`)}
     group by s.id, p.user_id order by s.updated_at desc limit 2`) as unknown as { id: string; title: string; owner_id: string; handle: string | null; maker: string; works: number; cover: string | null; work_cover: string | null }[];
   return rows.map((r) => {
     const key = r.cover ?? r.work_cover;

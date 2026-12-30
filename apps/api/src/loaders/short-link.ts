@@ -1,3 +1,6 @@
+import { getViewer } from '@api/lib/auth';
+import { approvedShortLink, insider } from '@api/lib/publication';
+import { gated } from '@api/lib/service-phase';
 import { shortLinkTarget } from '@api/lib/short-links';
 import { notFound, redirect } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -6,7 +9,10 @@ import type { LoadArgs } from '@api/wire';
 // 모두 똑같은 Page not found (slug가 있다는 것도 알리지 않는다). 아무것도 세거나 남기지 않는다. 캐시 · 검색엔진 머리는 웹 쪽(routes/short-link)이 붙인다.
 // MEDIA_LAB_V2와 상관없이 연다: 이미 내보낸 영상의 주소가 플래그를 끈다고 끊기지 않게
 export async function load({ params, sp }: LoadArgs) {
-  const path = await shortLinkTarget(params.slug ?? '');
+  const slug = params.slug ?? '';
+  // CBT · 닫힘의 비참여자는 승인본으로 가는 것만. 그 밖에는 보류한 대상이라도 승인본이 있으면 그 주소로
+  const open = !gated() || await insider(await getViewer());
+  const path = (open ? await shortLinkTarget(slug) : null) ?? await approvedShortLink(slug, !gated());
   if (!path) notFound();
   // ?scene= (작품의 장면 상세)은 그대로 넘긴다
   redirect(sp.scene ? `${path}?scene=${encodeURIComponent(sp.scene)}` : path!);

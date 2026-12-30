@@ -282,3 +282,7 @@ import { uiVideo } from './ja/ui-video'; Object.assign(ja, uiVideo); // 영상 �
 import { uiWizard } from './ja/ui-wizard'; Object.assign(ja, uiWizard); // 스토리 시작 흐름
 import { uiStoryBlocks } from './ja/ui-story-blocks'; Object.assign(ja, uiStoryBlocks); // 투어 블록 · 설계와 실물
 import { uiPoster } from './ja/ui-poster'; Object.assign(ja, uiPoster); // 전시 포스터
+import { cbtAccess } from './ja/cbt-access'; Object.assign(ja, cbtAccess); // CBT アクセス (CBT · OBT)
+import { launch } from './ja/launch'; Object.assign(ja, launch); // ランディング (CBT · OBT)
+import { waitlist } from './ja/waitlist'; Object.assign(ja, waitlist); // 事前登録 (CBT · OBT)
+import { publication } from './ja/publication'; Object.assign(ja, publication); // 公開の承認 (CBT · OBT)

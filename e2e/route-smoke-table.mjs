@@ -164,6 +164,16 @@ export const ROUTES = [
 
 // 일부러 훑지 않는 화면: 패턴 → 이유. 이유가 없는 제외는 없다
 export const EXCLUDED = {
+  // CBT · OBT 화면 자리 (아직 404) — 화면을 채우는 작업이 ROUTES로 옮긴다
+  '/access': 'CBT 테스터 전용 안내 자리 — 작업 A가 채우기 전에는 404',
+  '/waitlist': 'OBT 대기 신청 자리 — 작업 B가 채우기 전에는 404',
+  '/waitlist/cancel': '대기 신청 철회 링크 자리 — 작업 B가 채우기 전에는 404',
+  '/waitlist/confirm': '대기 재신청 확인 링크 자리 — 작업 B가 채우기 전에는 404',
+  '/ops/access': 'Ops 참여자 관리 자리 — 작업 A가 채우기 전에는 404',
+  '/ops/publications': 'Ops 공개 검토 자리 — 작업 C가 채우기 전에는 404',
+  '/ops/publications/:id': 'Ops 공개 검토 한 건 자리 — 작업 C가 채우기 전에는 404',
+  '/ops/waitlist': 'Ops 대기자 · 발송 자리 — 작업 B가 채우기 전에는 404',
+  '/studio/projects/:id/public': '작품 공개 승인 자리 — 작업 C가 채우기 전에는 404',
   '/u/:handle/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/:at/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/exhibitions/:id': '전시는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',

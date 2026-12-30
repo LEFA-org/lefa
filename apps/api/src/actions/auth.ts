@@ -14,6 +14,7 @@ import { checkHandle, type HandleCheck } from '@api/lib/handles';
 import { recordEvent } from '@api/lib/analytics-events';
 import { claimInvite } from '@api/lib/invites';
 import { nameError } from '@api/lib/content-filter';
+import { signupBlock } from '@api/lib/cbt-access';
 
 export type FormState = { error?: string; fields?: Record<string, string>; suspended?: { until: string; reason: string; message: string }; /** 가입이 거절된 이유가 이미 있는 계정일 때 — 화면이 로그인 · 재설정 링크를 붙인다 */ signin?: true } | undefined;
 
@@ -30,11 +31,14 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   if (!validPassword(password)) return { error: 'Use at least 8 characters, including a number.', fields };
   if (form.get('agree') !== 'on') return { error: 'Please agree to the Terms and Privacy Policy.', fields };
   if (await rateLimited(`signup:${await requestIp()}`, ...LIMITS.signupPerIp)) return { error: SLOW_DOWN, fields };
+  // CBT는 초대받은 메일만, 닫힘은 아무도 (계약 §1.4). 가입만으로 참여 권한이 생기지는 않는다
+  const block = await signupBlock(email);
+  if (block === 'closed') return { error: 'New accounts can’t be created right now.', fields, signin: true };
   const taken = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
-  if (taken.length) {
+  if (taken.length || block) {
     // 이미 있는 메일인지 응답 문구 · 시간으로 드러내지 않는다: 문구는 일반적으로, 해시 시간은 새 계정을 만들 때와 같게
     await hashPassword(password);
-    return { error: 'We couldn’t create an account with these details. If you already have one, log in or reset your password.', fields, signin: true };
+    return { error: block ? 'We couldn’t create an account with these details. During the closed beta only invited emails can sign up. If you already have an account, log in.' : 'We couldn’t create an account with these details. If you already have one, log in or reset your password.', fields, signin: true };
   }
   // 핸들은 가입 직후 안내(welcome)의 첫 단계에서 정한다 — 이름에서 짐작한 빈 핸들을 미리 채워 준다
   const userId = await db.transaction(async (tx) => {

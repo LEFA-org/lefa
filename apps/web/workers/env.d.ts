@@ -15,4 +15,8 @@ export interface Env {
   API_ORIGIN_ONLY?: string;
   /** 공유 카드 · canonical의 절대 주소 (선택) */
   APP_URL?: string;
+  /** 테스터 주소 (CBT). 이 호스트로 온 요청이 beta다 */
+  BETA_URL?: string;
+  /** CBT · OBT · RELEASE (API Worker와 같은 값) — 화면의 캐시 헤더에 쓴다 */
+  SERVICE_PHASE?: string;
 }

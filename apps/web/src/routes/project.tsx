@@ -50,7 +50,7 @@ import { StoryStartCard } from '@/components/story/start/StoryInvite';
 import { hasPurchaseInfo, PurchaseInfo } from '@/components/story/PurchaseInfo';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { rich } from '@/components/DocPage';
-import type { load, Tab } from '@api/loaders/project';
+import type { ApprovedProject, load, Tab } from '@api/loaders/project';
 
 export const loader = apiLoader<typeof load>('project');
 type Data = Awaited<ReturnType<typeof load>>;
@@ -58,8 +58,13 @@ type Project = NonNullable<Awaited<ReturnType<typeof projectById>>>;
 type Bom = NonNullable<Awaited<ReturnType<typeof bom>>>;
 
 // 링크 공개 · 초안 · 비공개는 검색엔진이 색인하지 않는다 (S1). 공유 카드는 서버가 그린 것 (/og/projects/:id.png — 볼 수 없으면 기본 카드)
-export const meta = ({ loaderData: d, matches }: { loaderData?: Data; matches: Parameters<typeof originOf>[0] }) => {
+// 승인본({ publication }) 화면은 시안 승인 뒤에 만든다. 지금은 제목 · 공유 카드만 싣고 비운다
+export const meta = ({ loaderData: d, matches }: { loaderData?: Data | ApprovedProject; matches: Parameters<typeof originOf>[0] }) => {
   if (!d) return title('Project');
+  if ('publication' in d) {
+    const { id, title: name, description, images } = d.publication;
+    return [...title(name, { description }), ...share({ origin: originOf(matches), path: `/projects/${id}`, title: name, description, type: 'article', image: images[0]?.url ?? '/og/default.png' })];
+  }
   const name = `${d.p.title} by ${d.p.owner.displayName}`; const description = d.p.description.slice(0, 160);
   return [...title(name, { description }),
     ...share({ origin: originOf(matches), path: `/projects/${d.p.id}`, title: name, description, type: 'article', image: `/og/projects/${d.p.id}.png?v=${cardVersion(d.p.title, d.p.owner.displayName, d.p.cover?.id)}` }),
@@ -75,6 +80,7 @@ const STATUS: Record<string, string> = { published: 'Public', draft: 'Draft', pr
 
 export default function ProjectPage() {
   const d = useLoaderData<typeof loader>(); const t = useT(); const router = useRouter();
+  if ('publication' in d) return null;
   if (!d.preview) return <ProjectView />;
   // 방문자 미리보기 (?preview=1, 주인만): 이 작품 안에서 옮겨 다니는 링크(탭 · 장면)는 미리보기를 잇는다
   const keep = (e: MouseEvent) => {

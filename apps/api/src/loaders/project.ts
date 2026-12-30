@@ -30,6 +30,7 @@ import { mediaV2On } from '@api/lib/media-v2';
 import { publicTour } from '@api/lib/web-tours';
 import { creatorSpaceOn } from '@api/lib/creator-space';
 import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
+import { approvedOnly, isBlocked, liveWork, workPublication, type LiveWork } from '@api/lib/publication';
 import { findScene } from '@api/lib/story-config';
 import { hasStory } from '@api/lib/story-start';
 import { workPreview } from '@api/lib/work-preview';
@@ -42,11 +43,27 @@ export const MIN_STEPS = 2;
 export const TABS = [['overview', 'Overview'], ['gallery', 'Gallery'], ['log', 'Build Log'], ['3d', '3D Model'], ['parts', 'Parts'], ['instructions', 'Instructions'], ['builds', 'Built by others']] as const;
 export type Tab = (typeof TABS)[number][0];
 
+export type ApprovedProject = { publication: Awaited<ReturnType<typeof workPublication>> };
+
+/** 승인본만 보이는 화면 (CBT · OBT). 차단한 사이에는 없는 것과 같고, 참여자 · staff의 방문은 세지 않는다 */
+async function approved(w: LiveWork, viewerId: string | null, sp: LoadArgs['sp']): Promise<never> {
+  if (await isBlocked(viewerId, w.ownerId)) notFound();
+  runInBackground(recordPageView('public_work_view', { kind: 'project', id: w.projectId }, w.ownerId, viewerId, sp));
+  // 화면 컴포넌트가 읽는 load의 타입은 보통 응답 하나로 둔다. 승인본({ publication })은 route가 먼저 가른다
+  return { publication: await workPublication(w) } as ApprovedProject as never;
+}
+
 export async function load({ params, sp }: LoadArgs) {
   const viewer = await getViewer();
   let viewerId = viewer?.id ?? null;
+  const only = await approvedOnly(viewer, () => liveWork(params.id), `/projects/${encodeURIComponent(params.id!)}`, sp);
+  if (only) return approved(only, viewerId, sp);
   const found = await projectById(viewerId, params.id!);
-  if (!found) notFound();
+  if (!found) {
+    // 공개 보류 (§2.2): 주인이 아닌 사람에게는 승인한 범위만
+    const w = await liveWork(params.id);
+    return w?.held ? approved(w, viewerId, sp) : notFound();
+  }
   // 방문자 미리보기 (S04): 주인만. 남의 ?preview=1은 없는 것과 같다. 미리보기는 로그인하지 않은 방문자처럼 그리고 통계를 남기지 않는다
   const preview = sp.preview === '1' && found.isOwner && creatorSpaceOn() ? await workPreview(viewerId!, found) : null;
   const p = preview?.p ?? found;

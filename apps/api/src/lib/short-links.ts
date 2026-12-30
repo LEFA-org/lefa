@@ -88,7 +88,7 @@ export async function shortLinkTarget(slug: string, x: Exec = db): Promise<strin
   if (!creatorSpaceOn()) return null;
   // target_id에는 FK가 없으니 대상이 있고 링크를 만든 사람의 것인지 join으로 확인한다
   const r = await one<{ handle: string | null }>(sql`select p.handle from short_links sl join profiles p on p.user_id = sl.owner_id
-    where sl.slug = ${s} and not ${suspended(sql`sl.owner_id`)} and ${
+    where sl.slug = ${s} and not p.public_hold and not ${suspended(sql`sl.owner_id`)} and ${
     link.kind === 'profile' ? sql`sl.target_id = sl.owner_id and p.handle is not null`
       : link.kind === 'series' ? sql`p.handle is not null and exists (select 1 from series t where t.id = sl.target_id and t.owner_id = sl.owner_id and t.visibility = 'public')`
         : sql`exists (select 1 from exhibitions t where t.id = sl.target_id and t.owner_id = sl.owner_id and t.visibility = 'public' and t.mode = 'page')`}`);

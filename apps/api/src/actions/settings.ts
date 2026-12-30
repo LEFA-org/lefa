@@ -18,7 +18,7 @@ import { notifyOperator } from '@api/lib/operator-mail';
 import { cleanInterests } from '@api/lib/categories';
 import { cleanCountry } from '@api/lib/countries';
 import { checkProfileLinks } from '@api/lib/link-policy';
-import { projectListed } from '@api/lib/visibility';
+import { projectChosen } from '@api/lib/visibility';
 import { loopbackRedirect, safeNext } from '@api/lib/redirect';
 import { dismissRefusedSync } from '@api/lib/refused-syncs';
 import { checkHandle, cleanHandle, isHandleConflict } from '@api/lib/handles';
@@ -66,17 +66,17 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   if (avatar instanceof File && avatar.size) { const r = await saveImage(v.id, avatar); if (!r.ok) return { error: r.error }; values.avatarMediaId = r.id; }
   const cover = form.get('cover');
   if (cover instanceof File && cover.size) { const r = await saveImage(v.id, cover); if (!r.ok) return { error: r.error }; values.coverMediaId = r.id; }
-  // 고정한 프로젝트: 목록에 공개한 내 프로젝트만 (링크 공개는 프로필에 내걸지 않는다), 고른 순서대로 3개까지
+  // 고정한 프로젝트: 목록에 공개한 내 프로젝트만 (링크 공개는 프로필에 내걸지 않는다), 고른 순서대로 3개까지. 공개 보류 작품도 남긴다 (남에게는 보여 줄 때 거른다)
   if (form.get('featuredSent')) {
     const want = [...new Set(form.getAll('featured').map(String))].slice(0, 3);
-    const mine = want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectListed('projects')}`))).map((r) => r.id) : [];
+    const mine = want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectChosen('projects')}`))).map((r) => r.id) : [];
     values.featuredProjectIds = want.filter((id) => mine.includes(id));
   }
   // Studio › Portfolio (PTF-06): 작품 순서 — 최신순 또는 직접 정한 순서. 순서에 넣을 수 있는 것도 목록에 공개한 내 작품만
   if (form.get('worksSent')) {
     values.worksSort = form.get('worksSort') === 'custom' ? 'custom' : 'recent';
     const want = [...new Set(form.getAll('worksOrder').map(String))].filter(isUuid).slice(0, MAX_ORDERED);
-    const mine = new Set(want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectListed('projects')}`))).map((r) => r.id) : []);
+    const mine = new Set(want.length ? (await db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, want), eq(projects.ownerId, v.id), sql`${projectChosen('projects')}`))).map((r) => r.id) : []);
     values.worksOrder = want.filter((id) => mine.has(id));
   }
   try { await db.update(profiles).set(values).where(eq(profiles.userId, v.id)); } catch (e) { if (isHandleConflict(e)) return { error: `@${handle} is taken.` }; throw e; }

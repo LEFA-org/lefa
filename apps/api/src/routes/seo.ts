@@ -5,6 +5,8 @@ import { db } from '@api/lib/db';
 import { lefaEnv } from '@api/lib/env';
 import { mediaV2On } from '@api/lib/media-v2';
 import { publicTemplates } from '@api/lib/media-templates-public';
+import { publicationLive } from '@api/lib/publication';
+import { gated, siteOf } from '@api/lib/service-phase';
 import { projectPublic, suspended } from '@api/lib/visibility';
 
 /** 한 파일에 50,000개까지 (sitemap 규격). 넘치면 최근 것부터 */
@@ -22,25 +24,31 @@ const xml = (s: string) => s.replace(/[&<>"']/g, (c) => `&${({ '&': 'amp', '<': 
 const day = (d: string | Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
 export function ROBOTS(req: Request) {
-  // 시험 서버(staging)는 아무것도 색인하지 않는다
-  const body = lefaEnv() === 'staging' ? 'User-agent: *\nDisallow: /\n'
+  // 시험 서버(staging) · 테스터 도메인(beta)은 아무것도 색인하지 않는다
+  const body = lefaEnv() === 'staging' || siteOf(req.headers) === 'beta' ? 'User-agent: *\nDisallow: /\n'
     : ['User-agent: *', 'Allow: /', ...PRIVATE_PATHS.map((p) => `Disallow: ${p}`), '', `Sitemap: ${origin(req)}/sitemap.xml`, ''].join('\n');
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
 }
 
 export async function SITEMAP(req: Request) {
   const base = origin(req);
-  const [projects, profiles] = await Promise.all([
-    db.execute(sql`select pr.id, pr.updated_at from projects pr where ${projectPublic()}
+  // CBT · 닫힘의 main은 /와 승인본만 (링크 공개 승인본은 뺀다), beta는 비운다. 열린 단계는 지금 공개분 + 보류 작품의 승인본
+  const closed = gated(), beta = siteOf(req.headers) === 'beta';
+  const approvedWork = sql`exists (select 1 from publications pu where pu.target_kind = 'work' and pu.target_id = pr.id and pr.visibility = 'public' and ${publicationLive('pu')})`;
+  const approvedCreator = sql`exists (select 1 from publications pu where pu.target_kind = 'creator' and pu.target_id = p.user_id and ${publicationLive('pu')})`;
+  const listedCreator = sql`(not p.public_hold and exists (select 1 from projects pr where pr.owner_id = p.user_id and ${projectPublic()}))`;
+  const [projects, profiles] = closed && beta ? [[], []] : await Promise.all([
+    db.execute(sql`select pr.id, pr.updated_at from projects pr where ${closed ? approvedWork : sql`(${projectPublic()} or ${approvedWork})`}
       order by coalesce(pr.published_at, pr.updated_at) desc limit ${SITEMAP_LIMITS.projects}`) as unknown as Promise<{ id: string; updated_at: string }[]>,
     // 공개 프로필: 핸들이 있고 정지되지 않았고 목록에 나오는 작품이 있는 사람 (Creators 목록과 같은 기준)
     db.execute(sql`select p.handle, (select max(pr.updated_at) from projects pr where pr.owner_id = p.user_id and ${projectPublic()}) as updated_at
-      from profiles p where p.handle is not null and not ${suspended(sql`p.user_id`)} and exists (select 1 from projects pr where pr.owner_id = p.user_id and ${projectPublic()})
+      from profiles p where p.handle is not null and not ${suspended(sql`p.user_id`)} and ${closed ? approvedCreator : sql`(${listedCreator} or ${approvedCreator})`}
       order by updated_at desc limit ${SITEMAP_LIMITS.profiles}`) as unknown as Promise<{ handle: string; updated_at: string | null }[]>,
   ]);
   const url = (path: string, lastmod: string | null = null) => `<url><loc>${xml(base + path)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
+  const pages = !closed ? [...STATIC_PAGES, ...mediaV2Pages()] : beta ? [] : ['/'];
   const body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...[...STATIC_PAGES, ...mediaV2Pages()].map((p) => url(p)),
+    ...pages.map((p) => url(p)),
     ...profiles.map((p) => url(`/@${encodeURIComponent(p.handle)}`, day(p.updated_at))),
     ...projects.map((p) => url(`/projects/${p.id}`, day(p.updated_at))),
     '</urlset>', ''].join('\n');

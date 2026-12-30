@@ -260,7 +260,7 @@ export async function closeRound(staffId: string) {
 /** 공개 페이지의 예시 카드: 배지가 있고 공개한 작품이 있는 최근 Founding Creator 한 명 (없으면 null — 카드가 보이지 않는다) */
 export async function foundingExample() {
   const [r] = await db.execute(sql`select p.user_id, p.handle, p.display_name, p.location, (select storage_key from media where id = p.avatar_media_id) as avatar, (select storage_key from media where id = p.cover_media_id) as cover
-    from profiles p join users u on u.id = p.user_id where p.handle is not null and u.deleted_at is null and (u.suspended_until is null or u.suspended_until <= now()) and ${foundingBadgeSql(sql`p.user_id`)}
+    from profiles p join users u on u.id = p.user_id where p.handle is not null and not p.public_hold and u.deleted_at is null and (u.suspended_until is null or u.suspended_until <= now()) and ${foundingBadgeSql(sql`p.user_id`)}
       and exists (select 1 from projects pr where pr.owner_id = p.user_id and ${projectListed()}) order by (select max(starts_at) from entitlements e where e.user_id = p.user_id and e.kind = 'founding_badge') desc limit 1`) as unknown as { user_id: string; handle: string; display_name: string; location: string; avatar: string | null; cover: string | null }[];
   if (!r) return null;
   const works = await db.execute(sql`select pr.id, pr.title, (select m.storage_key from media m where m.id = pr.published_cover_media_id) as cover from projects pr

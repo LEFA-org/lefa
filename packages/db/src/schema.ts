@@ -87,6 +87,8 @@ export const profiles = pgTable('profiles', {
   worksOrder: uuid('works_order').array().notNull().default(sql`'{}'::uuid[]`),
   // 프로필에 보이는 컬렉션 순서 (없는 것은 뒤에 최근 고친 순)
   collectionOrder: uuid('collection_order').array().notNull().default(sql`'{}'::uuid[]`),
+  // 공개 보류 (0080 · CBT → OBT): 참이면 주인이 직접 풀기 전까지 남에게는 승인된 전시관 스냅샷만 보인다 (lib/service-phase syncPhase가 건다)
+  publicHold: boolean('public_hold').notNull().default(false),
 }, (t) => [uniqueIndex('profiles_handle_key').on(sql`lower(${t.handle})`), check('profiles_works_sort_check', sql`${t.worksSort} in ('recent', 'custom')`)]);
 
 export const follows = pgTable('follows', {
@@ -204,6 +206,8 @@ export const projects = pgTable('projects', {
   // 0078: "설계 참고용" 표시 · 지금 게시본의 글이 공개된 때 (null이면 publishedAt)
   designReference: boolean('design_reference').notNull().default(false),
   contentPublishedAt: timestamp('content_published_at', { withTimezone: true }),
+  // 공개 보류 (0080 · CBT → OBT): 참이면 status · visibility가 공개여도 주인 말고는 보이지 않는다 (lib/visibility). 게시 · 공개 범위 변경은 이 값을 풀지 않는다
+  publicHold: boolean('public_hold').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('projects_owner_slug_key').on(t.ownerId, t.slug), index('projects_status_idx').on(t.status, t.publishedAt),
@@ -1177,6 +1181,8 @@ export const ANALYTICS_EVENT_KINDS = [
   'photo_to_medialab', 'photo_reshoot_from_editor',
   // Media Lab 제작 흐름 (0074 · PRD v3.1 6절 CBT): 익명 세션 · 자료 종류 · 형식 · 경과 시간 · 오류 코드만 — 계정(owner_id) · 대상 · 파일명 · 설명 원문은 남기지 않는다
   'assets_selected', 'preview_ready', 'point_added', 'format_copied', 'export_finished', 'export_failed', 'publish_confirmed',
+  // CBT → OBT (0080): 승인된 작품을 연 방문자 · 대기 신청 창을 연 방문자(둘 다 하루 한 번), 신청이 새로 생김 · 철회됨. 이메일 · 토큰 · 전체 주소는 남기지 않는다
+  'public_work_view', 'waitlist_open', 'waitlist_created', 'waitlist_cancelled',
 ] as const;
 /** 제작 흐름 이벤트 (0074): material · format · elapsed_ms는 이 종류만 채운다 */
 export const MEDIA_FLOW_EVENT_KINDS = ['assets_selected', 'preview_ready', 'point_added', 'format_copied', 'export_finished', 'export_failed', 'publish_confirmed'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
@@ -1191,7 +1197,7 @@ export const MEDIA_LAB_EVENT_KINDS = ['media_rendered', 'media_downloaded', 'med
 /** Photo Mode에서 창작자 본인이 한 일 (내 데이터 내려받기의 photoActivity · 계정 지우기) */
 export const PHOTO_EVENT_KINDS = ['photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'result_saved', 'photo_applied', 'photo_downloaded', 'photo_failed', 'photo_to_medialab', 'photo_reshoot_from_editor'] as const satisfies readonly (typeof ANALYTICS_EVENT_KINDS)[number][];
 /** 한 사람이 같은 대상을 그날 한 번만 남기는 종류 (조회류). 아래 유일 인덱스와 마이그레이션 0049 · 0051이 이 목록을 쓴다 */
-export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened', 'media_opened', 'preview_played', 'project_reopened'] as const;
+export const ANALYTICS_DAILY_ONCE_KINDS = ['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'invite_opened', 'media_opened', 'preview_played', 'project_reopened', 'public_work_view', 'waitlist_open'] as const;
 export type AnalyticsEventKind = (typeof ANALYTICS_EVENT_KINDS)[number];
 /** media_project: Media Lab v2 프로젝트 (media_projects.id — 0059, 대상 종류는 DB 제약이 없다) */
 export const ANALYTICS_TARGET_KINDS = ['project', 'post', 'profile', 'media_project'] as const;
@@ -1221,6 +1227,7 @@ export const analyticsEvents = pgTable('analytics_events', {
   material: text('material').$type<AnalyticsMaterial>(), // 제작 흐름 이벤트(0074)만
   format: text('format').$type<AnalyticsFormat>(),
   elapsedMs: integer('elapsed_ms'),
+  content: text('content'), // utm_content (0080)
   createdAt: createdAt(),
 }, (t) => [
   check('analytics_events_material_check', sql`${t.material} is null or ${t.material} in (${sql.raw(ANALYTICS_MATERIALS.map((k) => `'${k}'`).join(', '))})`),
@@ -1934,3 +1941,160 @@ export const journalEntries = pgTable('journal_entries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('journal_entries_project_idx').on(t.projectId, t.position),
   check('journal_entries_stage_check', sql`${t.stage} is null or ${t.stage} in (${sql.raw(JOURNAL_STAGES.map((k) => `'${k}'`).join(', '))})`)]);
+
+// ── CBT 접근 분리 · OBT 사전 신청 (0080). 검토 · 권한 이력은 audit_log를 쓴다
+const oneOf = (values: readonly string[]) => sql.raw(values.map((k) => `'${k}'`).join(', '));
+const time = (name: string) => timestamp(name, { withTimezone: true });
+const userRef = (name: string) => uuid(name).references(() => users.id, { onDelete: 'set null' });
+
+/** CBT 참여 권한. 계정(user_id)에 주거나, 가입 전이면 메일(email_key = trim + 소문자)에 주고 확인된 계정이 생기면 user_id를 채운다 */
+export const CBT_ACCESS_STATUSES = ['active', 'revoked'] as const;
+export const cbtAccess = pgTable('cbt_access', {
+  id: id(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  emailKey: text('email_key'),
+  status: text('status').$type<(typeof CBT_ACCESS_STATUSES)[number]>().notNull().default('active'),
+  grantedBy: userRef('granted_by'),
+  grantedAt: time('granted_at').notNull().defaultNow(),
+  claimedAt: time('claimed_at'),
+  revokedBy: userRef('revoked_by'),
+  revokedAt: time('revoked_at'),
+  note: text('note').notNull().default(''),
+}, (t) => [
+  uniqueIndex('cbt_access_active_user_key').on(t.userId).where(sql`${t.status} = 'active'`),
+  uniqueIndex('cbt_access_active_email_key').on(t.emailKey).where(sql`${t.status} = 'active'`),
+  check('cbt_access_who_check', sql`${t.userId} is not null or ${t.emailKey} is not null`),
+  check('cbt_access_email_key_check', sql`${t.emailKey} = lower(btrim(${t.emailKey}))`),
+  check('cbt_access_status_check', sql`${t.status} in (${oneOf(CBT_ACCESS_STATUSES)})`),
+]);
+
+/** 공개 승인 (작품 · 전시관). 얼린 것은 snapshot, 그 스냅샷이 내보내는 파일은 media_ids. 대상이 지워져도 이력은 남는다 (target_id에 FK 없음) */
+export const PUBLICATION_TARGET_KINDS = ['work', 'creator'] as const;
+export const PUBLICATION_STATUSES = ['pending', 'approved', 'rejected', 'cancelled', 'withdrawn', 'superseded'] as const;
+export const publications = pgTable('publications', {
+  id: id(),
+  targetKind: text('target_kind').$type<(typeof PUBLICATION_TARGET_KINDS)[number]>().notNull(),
+  targetId: uuid('target_id').notNull(), // work = projects.id · creator = users.id
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').$type<(typeof PUBLICATION_STATUSES)[number]>().notNull().default('pending'),
+  revisionId: uuid('revision_id'),
+  selection: jsonb('selection').$type<Record<string, unknown>>().notNull().default({}),
+  snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull().default({}),
+  mediaIds: uuid('media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  consent: jsonb('consent').$type<Record<string, unknown>>().notNull().default({}),
+  submittedAt: time('submitted_at').notNull().defaultNow(),
+  reviewedBy: userRef('reviewed_by'),
+  reviewedAt: time('reviewed_at'),
+  rejectReason: text('reject_reason'),
+  // 주인이 취소 · 철회하거나 운영자가 내린 때. syncPhase는 submitted_at · reviewed_at · withdrawn_at으로 "이번 CBT의 기록"을 가린다
+  withdrawnAt: time('withdrawn_at'),
+  withdrawnBy: userRef('withdrawn_by'),
+  externalActionAt: time('external_action_at'),
+  externalDoneAt: time('external_done_at'),
+}, (t) => [
+  uniqueIndex('publications_pending_key').on(t.targetKind, t.targetId).where(sql`${t.status} = 'pending'`),
+  uniqueIndex('publications_approved_key').on(t.targetKind, t.targetId).where(sql`${t.status} = 'approved'`),
+  index('publications_status_idx').on(t.status, t.submittedAt),
+  index('publications_target_idx').on(t.targetKind, t.targetId),
+  check('publications_target_check', sql`${t.targetKind} in (${oneOf(PUBLICATION_TARGET_KINDS)})`),
+  check('publications_status_check', sql`${t.status} in (${oneOf(PUBLICATION_STATUSES)})`),
+]);
+
+/** OBT 사전 신청 (이메일당 한 행). 보관 기한이 지나면 email · email_hash를 비우고 expired */
+export const WAITLIST_CREATOR_TYPES = ['digital', 'physical', 'both', 'viewer'] as const;
+export const WAITLIST_STATUSES = ['active', 'cancelled', 'expired'] as const;
+export const WAITLIST_ENTRIES = ['home', 'work', 'creator', 'direct'] as const;
+export const WAITLIST_LOCALES = ['en', 'ko', 'ja'] as const; // 화면 언어 코드 (api lib/locale LOCALES)
+export const waitlistSignups = pgTable('waitlist_signups', {
+  id: id(),
+  email: text('email'),
+  emailHash: text('email_hash'), // 정규화한 메일의 sha256
+  creatorType: text('creator_type').$type<(typeof WAITLIST_CREATOR_TYPES)[number]>(),
+  consentVersion: text('consent_version').notNull(),
+  consentedAt: time('consented_at').notNull().defaultNow(),
+  status: text('status').$type<(typeof WAITLIST_STATUSES)[number]>().notNull().default('active'),
+  entry: text('entry').$type<(typeof WAITLIST_ENTRIES)[number]>().notNull(),
+  locale: text('locale').$type<(typeof WAITLIST_LOCALES)[number]>().notNull().default('en'), // 신청한 화면의 언어. 개방 알림은 이 언어로 보낸다
+  source: text('source'),
+  medium: text('medium'),
+  campaign: text('campaign'),
+  content: text('content'),
+  createdAt: createdAt(),
+  cancelledAt: time('cancelled_at'),
+  expiresAt: time('expires_at').notNull(),
+}, (t) => [
+  uniqueIndex('waitlist_signups_email_key').on(t.emailHash),
+  check('waitlist_signups_type_check', sql`${t.creatorType} is null or ${t.creatorType} in (${oneOf(WAITLIST_CREATOR_TYPES)})`),
+  check('waitlist_signups_status_check', sql`${t.status} in (${oneOf(WAITLIST_STATUSES)})`),
+  check('waitlist_signups_entry_check', sql`${t.entry} in (${oneOf(WAITLIST_ENTRIES)})`),
+  check('waitlist_signups_locale_check', sql`${t.locale} in (${oneOf(WAITLIST_LOCALES)})`),
+]);
+
+/** 메일의 관리 링크 · 재신청 확인 링크. id는 토큰의 sha256 (원문은 메일에만), 한 번만 쓴다 */
+export const WAITLIST_TOKEN_PURPOSES = ['manage', 'resubscribe'] as const;
+export const waitlistTokens = pgTable('waitlist_tokens', {
+  id: text('id').primaryKey(),
+  signupId: uuid('signup_id').notNull().references(() => waitlistSignups.id, { onDelete: 'cascade' }),
+  purpose: text('purpose').$type<(typeof WAITLIST_TOKEN_PURPOSES)[number]>().notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+  expiresAt: time('expires_at').notNull(),
+  usedAt: time('used_at'),
+  createdAt: createdAt(),
+}, (t) => [
+  index('waitlist_tokens_signup_idx').on(t.signupId),
+  check('waitlist_tokens_purpose_check', sql`${t.purpose} in (${oneOf(WAITLIST_TOKEN_PURPOSES)})`),
+]);
+
+/** 대기자 메일 발송. 종류마다 캠페인 하나 */
+export const MAIL_CAMPAIGN_KINDS = ['obt_open'] as const;
+export const MAIL_CAMPAIGN_STATUSES = ['draft', 'sending', 'paused', 'done'] as const;
+export const mailCampaigns = pgTable('mail_campaigns', {
+  id: id(),
+  kind: text('kind').$type<(typeof MAIL_CAMPAIGN_KINDS)[number]>().notNull(),
+  status: text('status').$type<(typeof MAIL_CAMPAIGN_STATUSES)[number]>().notNull().default('draft'),
+  createdBy: userRef('created_by'),
+  startedAt: time('started_at'),
+  finishedAt: time('finished_at'),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('mail_campaigns_kind_key').on(t.kind),
+  check('mail_campaigns_kind_check', sql`${t.kind} in (${oneOf(MAIL_CAMPAIGN_KINDS)})`),
+  check('mail_campaigns_status_check', sql`${t.status} in (${oneOf(MAIL_CAMPAIGN_STATUSES)})`),
+]);
+
+/** 받는 사람 한 명의 발송 상태. (campaign, signup) 유니크가 두 번 보내는 것을 막는다. unknown은 자동으로 다시 보내지 않는다 */
+export const MAIL_DELIVERY_STATUSES = ['queued', 'sending', 'sent', 'failed', 'unknown', 'skipped'] as const;
+export const mailDeliveries = pgTable('mail_deliveries', {
+  id: id(),
+  campaignId: uuid('campaign_id').notNull().references(() => mailCampaigns.id, { onDelete: 'cascade' }),
+  signupId: uuid('signup_id').notNull().references(() => waitlistSignups.id, { onDelete: 'cascade' }),
+  status: text('status').$type<(typeof MAIL_DELIVERY_STATUSES)[number]>().notNull().default('queued'),
+  attempts: integer('attempts').notNull().default(0),
+  attemptedAt: time('attempted_at'),
+  sentAt: time('sent_at'),
+  providerMessageId: text('provider_message_id'),
+  errorCode: text('error_code'),
+}, (t) => [
+  uniqueIndex('mail_deliveries_campaign_signup_key').on(t.campaignId, t.signupId),
+  index('mail_deliveries_signup_idx').on(t.signupId),
+  check('mail_deliveries_status_check', sql`${t.status} in (${oneOf(MAIL_DELIVERY_STATUSES)})`),
+]);
+
+/** 서비스 단계가 바뀐 이력 (lib/service-phase). 닫힘(설정 오류)은 남기지 않는다. kept_ids는 CBT에 들어갈 때 공개 중이던 작품 */
+export const SERVICE_PHASES = ['CBT', 'OBT', 'RELEASE'] as const;
+export const SERVICE_PHASE_RESULTS = ['ok', 'failed', 'rolled_back'] as const;
+export const servicePhaseLog = pgTable('service_phase_log', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(), // 순서가 곧 이력의 순서
+  fromPhase: text('from_phase').$type<(typeof SERVICE_PHASES)[number]>(),
+  toPhase: text('to_phase').$type<(typeof SERVICE_PHASES)[number]>().notNull(),
+  keptIds: uuid('kept_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  observedAt: time('observed_at').notNull().defaultNow(),
+  actorId: userRef('actor_id'),
+  result: text('result').$type<(typeof SERVICE_PHASE_RESULTS)[number]>(),
+  note: text('note').notNull().default(''),
+  confirmedAt: time('confirmed_at'),
+}, (t) => [
+  check('service_phase_log_from_check', sql`${t.fromPhase} is null or ${t.fromPhase} in (${oneOf(SERVICE_PHASES)})`),
+  check('service_phase_log_to_check', sql`${t.toPhase} in (${oneOf(SERVICE_PHASES)})`),
+  check('service_phase_log_result_check', sql`${t.result} is null or ${t.result} in (${oneOf(SERVICE_PHASE_RESULTS)})`),
+]);

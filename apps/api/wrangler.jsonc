@@ -23,6 +23,8 @@
   // 운영 중인 값 그대로(2026-12-27). 대시보드나 --var로만 넣은 var는 다음 배포에서 사라지니 여기에 적어요. 비밀값(BrickLink 키 · 주소, BL_TURN_SECRET, GEMINI_API_KEY, GOOGLE_*, MAIL_HTTP_KEY, STATS_SALT, OPERATOR_EMAIL …)은 Worker 시크릿이라 여기에 두지 않아요
   "vars": {
     "LEFA_ENV": "production", "NODE_ENV": "production",
+    // 서비스 단계 CBT · OBT · RELEASE (비었거나 틀리면 닫힘). RELEASE = 지금 동작. CBT에는 BETA_URL도 필요해요
+    "SERVICE_PHASE": "RELEASE",
     "APP_URL": "https://lefa.pics", "API_ORIGIN": "https://lefa.pics",
     "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1", "CREATOR_SPACE_ENABLED": "",
     "MAIL_PROVIDER": "http", "MAIL_FROM": "Lefa <support@lefa.pics>",

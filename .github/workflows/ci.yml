@@ -37,6 +37,7 @@ jobs:
     env:
       DATABASE_URL: postgres://lefa_owner:lefa@127.0.0.1:5432/lefa_test
       DATABASE_URL_TEST: postgres://lefa_owner:lefa@127.0.0.1:5432/lefa_test
+      SERVICE_PHASE: RELEASE
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup

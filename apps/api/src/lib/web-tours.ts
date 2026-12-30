@@ -143,13 +143,13 @@ export async function tourStudio(userId: string, workId: string): Promise<TourSt
   if (!work) return null;
   const tour = await tourOfWork(userId, work.id);
   if (!tour) return null;
-  const [w] = await db.execute(sql`select status, visibility, hidden_at from projects where id = ${work.id}`) as unknown as { status: string; visibility: string; hidden_at: unknown }[];
+  const [w] = await db.execute(sql`select status, visibility, hidden_at, public_hold from projects where id = ${work.id}`) as unknown as { status: string; visibility: string; hidden_at: unknown; public_hold: boolean }[];
   const mp = tour.media_project_id ? await ownProject(userId, tour.media_project_id) : null;
   const draft = mp ? await draftOf(userId, mp.id, mp.snapshot) : null;
   const published = tour.status === 'published' ? tour.published : null;
   const differs = !!published && !!draft?.content && published.hash !== draft.content.hash;
   return {
-    work: { ...work, audience: w!.status !== 'published' || w!.visibility === 'private' || w!.hidden_at ? 'private' : w!.visibility === 'unlisted' ? 'unlisted' : 'public' },
+    work: { ...work, audience: w!.status !== 'published' || w!.visibility === 'private' || w!.hidden_at || w!.public_hold ? 'private' : w!.visibility === 'unlisted' ? 'unlisted' : 'public' },
     tour: { id: tour.id, status: tour.status, publishedAt: tour.published_at ? new Date(tour.published_at).toISOString() : null, source: mp ? { id: mp.id, title: mp.title, updatedAt: new Date(mp.updated_at).toISOString() } : null },
     // 미리보기는 원본 주소를 쓴다 — 주인만 볼 수 있다. 공개용 사본은 게시할 때 만든다
     draft: draft?.content ? { hash: draft.content.hash, view: await viewOf(draft.content) } : null,

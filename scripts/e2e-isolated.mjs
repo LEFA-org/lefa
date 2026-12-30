@@ -55,6 +55,10 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? 
   // 이 DB의 호출 수는 개발 DB와 따로 세므로 한 번 실행에 300회까지만 (E2E_MARKET_BUDGET)
   MARKET_PROVIDER: env.E2E_MARKET_PROVIDER ?? 'fake', MARKET_DAILY_BUDGET: env.E2E_MARKET_BUDGET ?? '300' };
 delete run.APP_URL;
+// 서비스 단계: 기본은 RELEASE(지금 동작). E2E_SERVICE_PHASE=CBT · OBT로 돌리면 main은 localhost, 테스터 주소는 beta.localhost
+run.SERVICE_PHASE = env.E2E_SERVICE_PHASE ?? 'RELEASE';
+if (run.SERVICE_PHASE === 'RELEASE') delete run.BETA_URL;
+else { run.APP_URL = run.BASE_URL; run.BETA_URL = `http://beta.localhost:${WEB_PORT}`; }
 // Litor 저장소를 따로 두면(LITOR_DIR) 그쪽 변환기를 쓴다
 if (env.LITOR_DIR && !env.LITOR_PACK_BIN) run.LITOR_PACK_BIN = `${env.LITOR_DIR.replace(/\/$/, '')}/target/release/litor-pack`;
 const sh = (cmd, args, extra = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...run, ...extra } });
