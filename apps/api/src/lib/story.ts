@@ -21,10 +21,12 @@ import { blockedBetween, projectPublic, projectReachable } from './queries/share
 import { exists, mediaUrl, put, readBuffer, remove } from './storage';
 import { stripImageMetadata } from './strip-meta';
 import {
-  EMPTY_STORY, mapMedia, mediaRefs, mergeSpace, parseStory, POINT_REF_TYPES, STORY_FILE_PREFIX, STORY_PUBLISH_LIMIT, STORY_UPLOAD_LIMIT, storyHasContent, storyTexts, visibleStory,
+  EMPTY_STORY, linkedBlocks, mapMedia, mediaRefs, mergeSpace, parseStory, POINT_REF_TYPES, STORY_FILE_PREFIX, STORY_PUBLISH_LIMIT, STORY_UPLOAD_LIMIT, storyHasContent, storyTexts, visibleStory,
   withoutPublishFields, withoutSpace, type StoryDoc, type StoryFocus,
 } from './story-config';
-import { STORY_SPACE_LIMITS } from './story-space-config';
+import { publicSpace } from './story-space';
+import { STORY_SPACE_LIMITS, type PublicSpace } from './story-space-config';
+import { canViewModel, currentTarget, gateStory, spaceRefError, sweepCaptures, workTarget } from './story-space-server';
 import { readViewpoints } from './web-tour-config';
 
 export type StoryError = { error: string; code: 'NOT_FOUND' | 'BAD_INPUT' | 'CONFLICT' | 'RATE_LIMITED' };
@@ -74,6 +76,8 @@ export async function saveStory(userId: string, workId: unknown, content: unknow
   // 보낸 것만 확인한다. 저장본에서 옮겨 오는 3D 칸은 저장할 때 확인했다
   const sent = space ? withoutPublishFields(parsed.story) : withoutSpace(parsed.story);
   if (!(await checkRefs(userId, sent))) return PHOTO_GONE;
+  const wrong = space ? await spaceRefError(userId, workId, sent) : null;
+  if (wrong) return { error: wrong, code: 'BAD_INPUT' };
   if (typeof baseVersion !== 'number' || !Number.isInteger(baseVersion) || baseVersion < 0) return CONFLICT;
   let next = sent;
   if (!space && baseVersion > 0) {
@@ -129,15 +133,18 @@ async function dropCopies(userId: string, ids: string[]) {
 
 /**
  * 게시의 두 단계. prepare(tx 밖): 보이는 블록만 남기고 내용 검사 · 사진 확인 · 위치 정보를 지운 사본. apply(tx): 잠근 뒤 version이 같으면 게시본을 바꾼다.
+ * target = 3D 장면이 따를 모델 버전 (작품 게시는 workTarget, 스토리만 게시는 currentTarget — lib/story-space-server).
  * 게시할 것(블록 · 숨긴 투어 · 3D 포인트)이 없으면 게시본을 비운다. apply가 null이면 그사이 다른 저장이 있었다 — tx를 되돌리고 cleanup. tx가 끝나면 drop(옛 사본)
  */
 export type PreparedStory = { apply: (tx: Tx) => Promise<string[] | null>; cleanup: () => Promise<void>; drop: (old: string[]) => Promise<void> };
-export async function prepareStory(userId: string, workId: string, row: Pick<StoryRow, 'draft' | 'version' | 'published'>): Promise<{ ok: true; prepared: PreparedStory } | StoryError> {
-  const story = publishable(row);
+export async function prepareStory(userId: string, workId: string, row: Pick<StoryRow, 'draft' | 'version' | 'published'>, target: string | null): Promise<{ ok: true; prepared: PreparedStory } | StoryError> {
+  let story = publishable(row);
   const rude = contentError(...storyTexts(story));
   if (rude) return { error: rude, code: 'BAD_INPUT' };
   const rows = await checkRefs(userId, story);
   if (!rows) return PHOTO_GONE;
+  // 꺼져 있으면 직전 게시본의 gate · model을 그대로 옮긴다
+  if (story3dOn()) story = await gateStory(workId, story, target);
 
   const keys: string[] = [];
   const cleanup = async () => { for (const k of keys) await remove(k).catch(() => {}); };
@@ -187,13 +194,16 @@ export async function publishStory(userId: string, workId: unknown, version: unk
   if (!row || row.version !== version) return CONFLICT;
   if (!storyHasContent(publishable(row))) return { error: 'Add something to the story before publishing.', code: 'BAD_INPUT' };
   if (await rateLimited(`story-publish:${userId}`, ...STORY_PUBLISH_LIMIT)) return { error: SLOW_DOWN, code: 'RATE_LIMITED' };
-  const r = await prepareStory(userId, workId, row);
+  const target = story3dOn() ? (await currentTarget(db, workId))?.revisionId ?? null : null;
+  const r = await prepareStory(userId, workId, row, target);
   if (!('ok' in r)) return r;
   const { apply, cleanup, drop } = r.prepared;
   try {
-    const old = await db.transaction(apply);
+    // 준비한 뒤 현재 버전이 바뀌었으면 검증한 것과 다르다
+    const old = await db.transaction(async (tx) => (story3dOn() && ((await currentTarget(tx, workId))?.revisionId ?? null) !== target ? null : apply(tx)));
     if (!old) { await cleanup(); return CONFLICT; }
     await drop(old);
+    await sweepCaptures(userId, workId);
     return { ok: true };
   } catch (e) {
     await cleanup();
@@ -209,23 +219,31 @@ export async function storyOriginals(userId: string, ids: string[], x: Pick<type
   return new Map(copies.map((c) => [c.id, c.source]));
 }
 
-/** 게시본과 저장본의 차이 (게시본의 사본 id는 원본으로 되돌려 견준다). new = 게시한 적 없는 전시 구성에 보일 것이 있다. 게시 확인 · 작품 목록이 같이 쓴다 */
-export function storyChange(row: { draft: unknown; published: unknown } | null | undefined, originals: Map<string, string>): 'none' | 'changed' | 'new' {
+/**
+ * 게시본과 저장본의 차이 (게시본의 사본 id는 원본으로 되돌려 견준다). new = 게시한 적 없는 전시 구성에 보일 것이 있다. 게시 확인 · 작품 목록이 같이 쓴다.
+ * target = 지금 게시하면 3D 장면이 따를 버전: 게시본에 장면이 있는데 그때의 버전과 다르면 바뀐 것이다. 게시 때 붙는 값(model · gate)은 빼고 견준다
+ */
+export function storyChange(row: { draft: unknown; published: unknown } | null | undefined, originals: Map<string, string>, target?: string | null): 'none' | 'changed' | 'new' {
   if (!row) return 'none';
   const next = publishable(row);
   if (!row.published) return storyHasContent(next) ? 'new' : 'none';
+  const published = read(row.published);
+  if (story3dOn() && target !== undefined && published.points?.length && (published.model?.revisionId ?? null) !== target) return 'changed';
   const plain = (story: StoryDoc) => JSON.stringify(withoutPublishFields(mapMedia(story, (i) => originals.get(i) ?? i)));
-  return plain(read(row.published)) !== plain(next) ? 'changed' : 'none';
+  return plain(published) !== plain(next) ? 'changed' : 'none';
 }
 
-const storyDiffers = async (userId: string, row: StoryRow, x: Pick<typeof db, 'execute'> = db) =>
-  !!row.published && storyChange(row, await storyOriginals(userId, row.published_media_ids, x)) === 'changed';
+/** 견줄 대상 버전은 게시본에 3D 장면이 있을 때만 읽는다 */
+async function changeOf(userId: string, workId: string, row: StoryRow | null, x: typeof db | Tx) {
+  const originals = row ? await storyOriginals(userId, row.published_media_ids, x) : new Map<string, string>();
+  const scenes = story3dOn() && !!row?.published && !!read(row.published).points?.length;
+  return storyChange(row, originals, scenes ? (await workTarget(x, userId, workId))?.revisionId ?? null : undefined);
+}
 
 /** 게시 확인용: 저장본 version과 게시본과의 차이 */
-export async function storyState(userId: string, workId: string, x: Pick<typeof db, 'execute'> = db) {
+export async function storyState(userId: string, workId: string, x: typeof db | Tx = db) {
   const row = await storyRow(workId, x);
-  const state = storyChange(row, row ? await storyOriginals(userId, row.published_media_ids, x) : new Map<string, string>());
-  return { version: row?.version ?? 0, state, row };
+  return { version: row?.version ?? 0, state: await changeOf(userId, workId, row, x), row };
 }
 
 /**
@@ -262,14 +280,20 @@ export async function uploadStoryPhoto(userId: string, workId: unknown, file: un
   return { ok: true, file: fileOf(r!) };
 }
 
-/** 방문자가 보는 게시본. 작품을 볼 수 있는지는 부르는 쪽이 먼저 본다 */
-export async function publicStory(workId: string): Promise<{ blocks: StoryDoc['blocks']; files: StoryFiles; tourHidden?: boolean } | null> {
+/** space = 선택형 3D 장면 (STORY_3D_ENABLED, 있을 때만). 캡처 파일도 files에 있다 */
+export type PublicStory = { blocks: StoryDoc['blocks']; files: StoryFiles; tourHidden?: boolean; space?: PublicSpace };
+
+/** 방문자가 보는 게시본. 작품을 볼 수 있는지는 부르는 쪽이 먼저 본다. viewerId는 3D를 보낼지 정한다 */
+export async function publicStory(workId: string, viewerId: string | null = null): Promise<PublicStory | null> {
   if (!creatorSpaceOn()) return null;
   const [r] = await db.execute(sql`select s.published, pr.owner_id from work_stories s join projects pr on pr.id = s.work_id where s.work_id = ${workId} and s.published is not null`) as unknown as { published: StoryContent; owner_id: string }[];
   if (!r) return null;
-  const story = withoutSpace(read(r.published)); // 3D 칸은 방문자 응답을 만들기 전까지 내보내지 않는다
-  const { images, videos } = mediaRefs(story);
-  return { blocks: story.blocks, files: filesOf(await mediaRows([...images, ...videos], r.owner_id)), ...(story.tourHidden ? { tourHidden: true } : {}) };
+  const story = read(r.published);
+  const space = story3dOn() ? await publicSpace(story, canViewModel(viewerId, workId)) : null;
+  const blocks = linkedBlocks(story.blocks, new Set(space?.points.map((p) => p.id)));
+  const { images, videos } = mediaRefs({ blocks });
+  const ids = [...images, ...videos, ...(space?.points.map((p) => p.captureId) ?? [])];
+  return { blocks, files: filesOf(await mediaRows(ids, r.owner_id)), ...(story.tourHidden ? { tourHidden: true } : {}), ...(space ? { space } : {}) };
 }
 
 export type RelatedWork = { id: string; title: string; year: number; cover: string | null };
@@ -397,7 +421,7 @@ export async function storyStudio(userId: string, workId: string): Promise<Story
     work: { id: workId, title: w!.title, creator: w!.creator ?? '', year: w!.year, cover: w!.cover ? mediaUrl(w!.cover) : null, audience: w!.status !== 'published' || w!.visibility === 'private' || w!.hidden_at ? 'private' : w!.visibility === 'unlisted' ? 'unlisted' : 'public' },
     draft, version: row?.version ?? 0,
     publishedAt: row?.published && row.published_at ? new Date(row.published_at).toISOString() : null,
-    differs: !!row && await storyDiffers(userId, row),
+    differs: !!row?.published && await changeOf(userId, workId, row, db) === 'changed',
     // 3D 장면 캡처(scene-)는 사진 고르기에 넣지 않는다
     files: filesOf(rows), library: rows.filter((r) => !r.key.startsWith(`media/${userId}/scene-`)).map((r) => r.id), viewpoints,
     posts: posts.map((p) => { const [first = '', ...rest] = p.body.split('\n'); return { id: p.id, date: p.date, title: first.trim(), text: rest.join('\n').trim(), mediaId: p.media_id }; }),

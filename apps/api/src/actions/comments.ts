@@ -7,14 +7,20 @@ import { postComment, type CommentResult as Result } from '@api/lib/feedback';
 import { contentError } from '@api/lib/content-filter';
 import { publicStory } from '@api/lib/story';
 import { findScene } from '@api/lib/story-config';
+import { findSpacePoint } from '@api/lib/story-space';
+import { SPACE_BLOCK_ID } from '@api/lib/story-space-config';
 
 export type CommentResult = Result;
 
 export async function addComment(kind: 'post' | 'project', targetId: string, body: string, parentId?: string, scene?: { blockId: string; pointId: string }): Promise<CommentResult> {
   const v = await getViewer();
   if (!v) return { ok: false, needLogin: true };
-  // 장면 감상은 게시한 스토리에 지금 있는 장면에만
-  if (scene && (kind !== 'project' || !findScene((await publicStory(targetId))?.blocks ?? [], scene.blockId, scene.pointId))) return { ok: false, error: 'That scene is gone.' };
+  // 장면 감상은 게시한 스토리에 지금 있는 장면에만 (@point = 3D 장면)
+  if (scene) {
+    const story = kind === 'project' ? await publicStory(targetId) : null;
+    const found = scene.blockId === SPACE_BLOCK_ID ? findSpacePoint(story?.space ?? {}, scene.pointId) : findScene(story?.blocks ?? [], scene.blockId, scene.pointId);
+    if (!found) return { ok: false, error: 'That scene is gone.' };
+  }
   return postComment(v.id, kind, targetId, body, parentId, scene ? { blockId: scene.blockId, pointId: scene.pointId } : undefined);
 }
 

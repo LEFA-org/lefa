@@ -5,7 +5,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { commerceOn } from './lib/commerce/flag';
-import { creatorSpaceOn } from './lib/creator-space';
+import { creatorSpaceOn, story3dOn } from './lib/creator-space';
 import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { photoModeOn } from './lib/photo-mode';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
@@ -63,6 +63,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-model-versions': () => (mediaV2On() ? import('./actions/media-model-versions') : Promise.resolve({})), // Media Lab v2 모델 버전 바꾸기 (꺼져 있으면 없다)
   'media-viewpoints': () => (mediaV2On() ? import('./actions/media-viewpoints') : Promise.resolve({})), // Media Lab v3.1 관람 포인트 (꺼져 있으면 없다)
   stories: () => (creatorSpaceOn() ? import('./actions/stories') : Promise.resolve({})), // 스토리 쇼케이스 (CREATOR_SPACE_ENABLED, 꺼져 있으면 없다)
+  'story-space': () => (story3dOn() ? import('./actions/story-space') : Promise.resolve({})), // 작품 스토리의 선택형 3D 장면 (STORY_3D_ENABLED, 꺼져 있으면 없다)
   'story-edit': () => (creatorSpaceOn() ? import('./actions/story-edit') : Promise.resolve({})), // 전시 구성에서 시리즈 연결 (CREATOR_SPACE_ENABLED)
   'work-draft': () => (creatorSpaceOn() ? import('./actions/work-draft') : Promise.resolve({})), // 작업실 자동 저장 · 게시 (CREATOR_SPACE_ENABLED)
   journal: () => (creatorSpaceOn() ? import('./actions/journal') : Promise.resolve({})), // 제작 일지 (CREATOR_SPACE_ENABLED)

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { legacyStory } from './fixtures/story-legacy';
-import { point, spaceStory, step } from './fixtures/story-space';
+import { point as fixturePoint, REV, spaceStory as fixtureStory, step } from './fixtures/story-space';
 
 const url = process.env.DATABASE_URL_TEST;
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -25,14 +25,25 @@ describe.skipIf(!url)('3D story save paths', () => {
   };
   const rpc = async (fn: string, args: unknown[], mod = 'stories') => wire.decode<{ data?: any }>(await (await web(`/api/rpc/${mod}/${fn}`, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).text()).data;
   const load = async (name: string, id: string) => wire.decode<{ data?: any; redirect?: string }>(await (await web(`/api/load/${name}?${new URLSearchParams({ __p: JSON.stringify({ id }), __path: `/projects/${id}` })}`)).text());
-  const image = async () => {
-    const key = `media/${me.id}/${randomUUID()}.jpg`;
+  /** 저장 때 확인하는 것: 버전은 그 작품의 ready 버전, 캡처 파일 이름은 scene-<workId>- */
+  const revisionOf = new Map<string, string>();
+  let current = '';
+  const at = <T>(doc: T): T => JSON.parse(JSON.stringify(doc).replaceAll(REV, revisionOf.get(current)!)) as T;
+  const point = (...args: Parameters<typeof fixturePoint>) => at(fixturePoint(...args));
+  const spaceStory = (m: string) => at(fixtureStory(m));
+  const image = async (workId = current) => {
+    const key = `media/${me.id}/scene-${workId}-${randomUUID()}.jpg`;
     const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 0xff, 0xd9]);
     await storage.put(key, bytes);
     const [m] = await db.insert(t.media).values({ ownerId: me.id, kind: 'image', storageKey: key, mime: 'image/jpeg', width: 4, height: 3, bytes: bytes.length }).returning();
     return m!.id;
   };
-  const work = async () => (await db.insert(t.projects).values({ ownerId: me.id, slug: randomUUID(), title: 'Elephant', permissions: t.DEFAULT_PERMISSIONS, status: 'published', publishedAt: new Date() }).returning())[0]!.id;
+  const work = async () => {
+    const id = (await db.insert(t.projects).values({ ownerId: me.id, slug: randomUUID(), title: 'Elephant', permissions: t.DEFAULT_PERMISSIONS, status: 'published', publishedAt: new Date() }).returning())[0]!.id;
+    const [r] = await db.insert(t.revisions).values({ projectId: id, number: 1, source: 'web_upload', sourceFileKey: 'x', sourceFileName: 'x.ldr', status: 'ready', packageKey: `packages/none-${id}` }).returning();
+    revisionOf.set(id, r!.id); current = id;
+    return id;
+  };
   const row = async (id: string) => (await db.select().from(t.workStories).where(o.eq(t.workStories.workId, id)))[0]!;
   const draft = async (id: string) => (await row(id)).draft as any;
   const published = async (id: string) => (await row(id)).published as any;

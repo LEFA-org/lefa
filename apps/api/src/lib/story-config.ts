@@ -313,14 +313,19 @@ export function visibleStory(story: StoryDoc): StoryDoc {
     ...b.data,
     ...(b.data.points ? { points: b.data.points.filter((p) => p.mediaId || p.title.trim() || p.description.trim()) } : {}),
     ...(b.data.entries ? { entries: b.data.entries.filter((e) => e.mediaId || e.title.trim() || e.text.trim()) } : {}),
-  }, b.data.pointIds?.filter((id) => out.has(id)) ?? []) })).filter((b) => {
-    if (b.type === 'related' || b.type === 'tour') return true;
-    if (b.type === 'journal') return !!b.data.entries?.length;
-    if (b.type === 'compare') return !!(b.data.beforeMediaId || b.data.afterMediaId);
-    if (b.type === 'video') return !!b.data.mediaId;
-    return !!(b.data.points?.length || b.data.text?.trim() || b.data.pointIds?.length);
-  }), ...(tourHidden ? { tourHidden: true } : {}), ...space };
+  }, b.data.pointIds?.filter((id) => out.has(id)) ?? []) })).filter(showsSomething), ...(tourHidden ? { tourHidden: true } : {}), ...space };
 }
+/** 방문자에게 보일 것이 있는 블록 */
+function showsSomething(b: StoryBlockContent): boolean {
+  if (b.type === 'related' || b.type === 'tour') return true;
+  if (b.type === 'journal') return !!b.data.entries?.length;
+  if (b.type === 'compare') return !!(b.data.beforeMediaId || b.data.afterMediaId);
+  if (b.type === 'video') return !!b.data.mediaId;
+  return !!(b.data.points?.length || b.data.text?.trim() || b.data.pointIds?.length);
+}
+/** 게시본의 블록에서 나가는 3D 장면의 연결만 남긴다. 남는 것이 없는 블록은 뺀다 (3D를 내보내지 않으면 ids는 빈 것) */
+export const linkedBlocks = (blocks: StoryBlockContent[], ids: Set<string>): StoryBlockContent[] =>
+  blocks.map((b) => (b.data.pointIds ? { ...b, data: withPointIds(b.data, b.data.pointIds.filter((id) => ids.has(id))) } : b)).filter(showsSomething);
 /** 게시할 것이 있는지 (블록 · 숨긴 투어 · 3D 포인트) */
 export const storyHasContent = (story: StoryDoc): boolean => !!(story.blocks.length || story.tourHidden || story.points?.length);
 

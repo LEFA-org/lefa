@@ -1,7 +1,7 @@
 // 선택형 3D 스토리의 편집 액션 (순수 함수): 화면이 문서를 고치고 saveStory(문서 + space: 1, version) 하나로 저장한다.
 // 입력은 바꾸지 않는다. 한도 · 모양에 어긋나면 ok: false (error는 영어 문장 = 번역 키). 서버가 저장할 때 다시 검사한다.
 import { parseSpacePoint, POINT_REF_TYPES, validCamera, type StoryBlockContent, type StoryDoc } from './story-config';
-import { STORY_SPACE_LIMITS as SPACE, type SceneCamera, type SpaceCapture, type SpacePoint, type SpaceStep, type SpaceStyle, type SpaceTour } from './story-space-config';
+import { STORY_SPACE_LIMITS as SPACE, type PublicPoint, type PublicSpace, type SceneCamera, type SpaceCapture, type SpacePoint, type SpaceStep, type SpaceStyle, type SpaceTour } from './story-space-config';
 
 export type SpaceEdit = { ok: true; doc: StoryDoc } | { ok: false; error: string };
 const fail = (error = 'Reload the page and try again.'): SpaceEdit => ({ ok: false, error });
@@ -137,8 +137,34 @@ export const removeTour = (doc: StoryDoc): SpaceEdit => done(put(doc, 'tour', un
 /** false = 캡처만 공개 */
 export const setDisplay3d = (doc: StoryDoc, live: boolean): SpaceEdit => done(put(doc, 'display3d', live ? 'live' : undefined));
 
-/** 새 포인트의 장면 찾기 (comments.story_block_id = SPACE_BLOCK_ID). 사진 장면은 findScene */
-export function findSpacePoint(story: Pick<StoryDoc, 'points'>, pointId: string | undefined): { index: number; point: SpacePoint } | null {
+/** 새 포인트의 장면 찾기 (comments.story_block_id = SPACE_BLOCK_ID). 사진 장면은 findScene. 저장 문서와 방문자 응답(PublicSpace) 모두 */
+export function findSpacePoint<P extends { id: string }>(story: { points?: P[] }, pointId: string | undefined): { index: number; point: P } | null {
   const index = story.points?.findIndex((p) => p.id === pointId) ?? -1;
   return index >= 0 ? { index, point: story.points![index]! } : null;
+}
+
+// ── 방문자 응답
+const camera = (c: SceneCamera): SceneCamera => ({ position: [...c.position], target: [...c.target], fov: c.fov, roll: c.roll, ortho: c.ortho });
+
+/**
+ * 게시본의 3D 칸을 방문자에게 보낼 모양으로 새로 만든다 (허용 목록 — 게시 JSON을 그대로 보내지 않는다).
+ * 3D 값은 display3d='live' ∧ use='live' ∧ gate='live' ∧ canView(model의 버전)일 때만. canView는 3D를 보낼 장면이 있을 때만 요청마다 묻는다.
+ * 게시와 미리보기가 같은 함수를 쓴다
+ */
+export async function publicSpace(story: StoryDoc, canView: (revisionId: string) => Promise<boolean>): Promise<PublicSpace | null> {
+  const shown = (story.points ?? []).filter((p) => !p.hidden && p.capture);
+  if (!shown.length) return null;
+  const revisionId = story.model?.revisionId;
+  const eligible = (p: SpacePoint) => p.use === 'live' && p.gate === 'live';
+  const open = story.display3d === 'live' && !!revisionId && shown.some(eligible) && await canView(revisionId);
+  const points = shown.map((p): PublicPoint => ({
+    id: p.id, category: p.category, title: p.title, description: p.description, alt: p.alt, captureId: p.capture!.mediaId,
+    ...(open && eligible(p) ? { live: { partIds: [...p.source.partIds], view: camera(p.view), style: { color: p.style.color, outline: p.style.outline, dim: p.style.dim } } } : {}),
+  }));
+  const ids = new Set(points.map((p) => p.id));
+  const steps = story.tour?.enabled ? story.tour.steps.filter((s) => ids.has(s.pointId)).map((s) => ({ pointId: s.pointId, holdMs: s.holdMs, transitionMs: s.transitionMs })) : [];
+  return {
+    points, ...(open ? { model: { revisionId: revisionId! } } : {}),
+    ...(steps.length >= 2 ? { tour: { ...(open && story.tour!.start ? { start: camera(story.tour!.start) } : {}), steps } } : {}),
+  };
 }

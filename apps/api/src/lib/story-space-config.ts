@@ -51,7 +51,35 @@ export const STORY_SPACE_LIMITS = {
   coord: 1e6, fov: [5, 100], roll: 180,
   /** 캡처: 긴 변(px) · 크기 · 한 사람 [번, 창 ms] */
   captureEdge: 1600, captureBytes: 4 * 1024 * 1024, captureUpload: [120, 3_600_000],
+  /** 아무 데서도 안 쓰는 캡처를 게시 뒤에 지우기까지 남겨 두는 시간 */
+  captureKeepHours: 24,
 } as const; // TBD
+
+/** 방문자에게 나가는 장면 (허용 목록). live가 없으면 캡처만 — 버전 · 부품 · 카메라를 보내지 않는다. 캡처 파일은 story.files[captureId] */
+export type PublicPoint = {
+  id: string; category: SpacePoint['category']; title: string; description: string; alt: string; captureId: string;
+  live?: { partIds: string[]; view: SceneCamera; style: SpaceStyle };
+};
+/** model과 tour.start는 live인 장면이 있을 때만 */
+export type PublicSpace = { points: PublicPoint[]; model?: { revisionId: string }; tour?: { start?: SceneCamera; steps: SpaceStep[] } };
+/** 3D를 만들 때의 대상 버전 (게시하면 쓸 버전) */
+export type SpaceTarget = { revisionId: string; number: number };
+/** 게시 확인: 장면마다 어떻게 나가는지. omitted = 아예 안 나가는 까닭 */
+export type SpaceSceneReport = {
+  pointId: string; title: string; out: 'live' | 'capture' | 'omitted';
+  omitted?: 'hidden' | 'no_capture' | 'hidden_block';
+  status: PointStatus['status']; reason?: PointStatus['reason'];
+};
+export type SpacePublishReport = {
+  scenes: SpaceSceneReport[];
+  /** 작가가 고른 공개 방식 (capture = 캡처만) */
+  display3d: 'live' | 'capture';
+  /** 게시하면 적용될 '3D 모델 보기' 설정 */
+  viewModel: 'everyone' | 'followers' | 'nobody';
+  target: SpaceTarget | null;
+  /** 게시본에 담길 투어의 장면 수 (0 = 투어 없음) */
+  tour: number;
+};
 
 /** 새 포인트에 남긴 감상의 comments.story_block_id (블록 id 모양과 겹치지 않는다) */
 export const SPACE_BLOCK_ID = '@point';
