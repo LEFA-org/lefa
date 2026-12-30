@@ -3,8 +3,9 @@
 import { sql } from 'drizzle-orm';
 import { getViewer } from '@api/lib/auth';
 import { db } from '@api/lib/db';
-import { isUuidLike, publicationLive, viewerServable } from '@api/lib/publication';
-import { PUBLIC_MODEL_FILES, publicManifest, publicParts, unnamedGlb } from '@api/lib/publication-files';
+import { unnamedGlb } from '@api/lib/package-redact';
+import { isBlocked, isUuidLike, publicationLive, viewerServable } from '@api/lib/publication';
+import { PUBLIC_MODEL_FILES, publicManifest, publicParts } from '@api/lib/publication-files';
 import { etagOf, hasCopy } from '@api/lib/revalidate';
 import { exists, readText, stream } from '@api/lib/storage';
 import { byteRange } from './files';
@@ -43,6 +44,7 @@ export async function MODEL(req: Request, { params }: { params: Promise<{ pubId:
   const [r] = await db.execute(sql`select pu.owner_id, ${publicationLive()} as live, (select package_key from revisions where id::text = pu.snapshot->'viewer'->>'revisionId') as package
     from publications pu where pu.id = ${pubId} and pu.target_kind = 'work' and ${viewerServable()}`) as unknown as { owner_id: string; live: boolean; package: string }[];
   if (!r || (!r.live && !(await mayPreview(r.owner_id)))) return missing();
+  if (await isBlocked((await getViewer())?.id ?? null, r.owner_id)) return missing(); // 서로 차단한 사이면 3D 파일을 주지 않는다 (routes/revision-files와 같다)
   const key = `${r.package}/${name}`;
   const etag = etagOf(key, 'public');
   const headers = { 'content-type': name.endsWith('.glb') ? 'model/gltf-binary' : 'application/json', 'x-content-type-options': 'nosniff', 'cache-control': cache(r.live), etag };
@@ -50,6 +52,6 @@ export async function MODEL(req: Request, { params }: { params: Promise<{ pubId:
   const size = await exists(key);
   if (size === null) return missing();
   if (name !== 'model.glb') return Response.json((name === 'parts.json' ? publicParts : publicManifest)(JSON.parse(await readText(key))), { headers });
-  const glb = await unnamedGlb(key, size);
+  const glb = await unnamedGlb(key, size, false);
   return glb ? new Response(glb.body, { headers: { ...headers, 'content-length': String(glb.size) } }) : missing();
 }

@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
 import { Button, Chip, IconButton, NativeSelect, Popover, Switch } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { LinkButton } from './LinkButton';
-import { PRODUCTION_METHODS, WORK_TOPICS } from '@api/lib/creator-space-config';
+import { EXPLORE_TOPICS, PRODUCTION_METHODS } from '@api/lib/creator-space-config';
 
 export type ExploreView = 'feed' | 'gallery';
 export type ExploreTab = 'for-you' | 'following' | 'trending' | 'latest';
@@ -61,7 +61,7 @@ function FeedFilter({ categories, space, gallery }: { categories: string[]; spac
     <Popover open={open} onOpenChange={setOpen} width={space ? 360 : 300} aria-label={gallery ? t('Filter') : t('Filter the feed')} placement={space ? 'bottom-end' : 'bottom-start'}
       trigger={<IconButton variant="ghost" size="lg" aria-label={count ? t('Filter, {n} on', { n: count }) : t('Filter')} icon={<SlidersHorizontal size={18} />} />}>
       <div className="lf-stack lf-filterpanel" style={{ gap: 16 }}>
-        {space && group('topic', 'Topics', topic, 'All', WORK_TOPICS)}
+        {space && group('topic', 'Topics', topic, 'All', EXPLORE_TOPICS)}
         {space && group('made', 'Build method', made, 'Any', PRODUCTION_METHODS)}
         {!gallery && <>
         <div className="lf-stack" style={{ gap: 8 }}>

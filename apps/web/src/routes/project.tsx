@@ -48,6 +48,7 @@ import { SeriesNav } from '@/components/creator/SeriesNav';
 import { StoryPage } from '@/components/story/StoryPage';
 import { StoryStartCard } from '@/components/story/start/StoryInvite';
 import { hasPurchaseInfo, PurchaseInfo } from '@/components/story/PurchaseInfo';
+import { partsNote } from '@/lib/parts-note';
 import { FoundingTag } from '@/components/FoundingBadge';
 import { rich } from '@/components/DocPage';
 import type { ApprovedProject, load, Tab } from '@api/loaders/project';
@@ -243,7 +244,7 @@ function ProjectView() {
       {tab === 'overview' && <Overview d={d} href={href} />}
       {tab === 'gallery' && <Gallery media={p.media} onOpen={(m) => setLightbox(p.media.indexOf(m))} />}
       {tab === 'log' && <BuildLog projectId={p.id} isOwner={p.isOwner} posts={d.log ?? []} progressVideo={d.progressVideo} />}
-      {tab === 'parts' && (parts ? <PartsTab projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} credit={d.partImageCredit} canCsv={p.isOwner || p.permissions.allowDownloads} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
+      {tab === 'parts' && (parts ? <PartsTab note={partsNote(d.designReference)} projectId={p.id} revisionId={sel!.id} parts={parts} viewerId={viewerId} data={d.partsTab} colour={d.colour} checks={d.checks} images={d.partImages ?? undefined} credit={d.partImageCredit} canCsv={p.isOwner || p.permissions.allowDownloads} vq={sel && d.p.current && sel.number !== d.p.current.number ? `&v=${sel.number}` : ''} has3d={has3d} href={href} />
         : <EmptyState icon={<Lock size={20} />} title={t('The parts list isn’t shared')} description={t(access?.canView ? 'The creator chose not to share the parts list.' : 'Upload a model to see its parts list.')} />)}
       {tab === 'instructions' && <Instructions p={p} revisionId={sel?.id ?? null} steps={d.specs.steps ? parts?.steps ?? [] : []} step={step} stepParam={stepParam} instructions={d.instructions} has3d={has3d} href={href} build={d.build} viewerId={viewerId} />}
       {tab === 'builds' && <BuiltByOthers />}
@@ -344,7 +345,7 @@ function Overview({ d, href }: { d: Data; href: (t: Tab, extra?: string) => stri
  *  gathered: 링크 · 설명서 · 부품 · 이용 허락을 "구매 정보" 구역이 대신 보여 줄 때 (C01) */
 function SideCards({ d, href, gathered }: { d: Data; href: (t: Tab, extra?: string) => string; gathered?: boolean }) {
   const { p, has3d, instructions, topParts, counts, specs, sources } = d; const t = useT();
-  const steps = specs.steps;
+  const steps = specs.steps; const reference = partsNote(d.designReference);
   return (
     <>
         {!gathered && <ProjectLinks links={d.externalLinks} isOwner={p.isOwner} />}
@@ -373,6 +374,7 @@ function SideCards({ d, href, gathered }: { d: Data; href: (t: Tab, extra?: stri
         {!gathered && topParts.length > 0 && (
           <section className="lf-panel lf-proj-card" aria-label={t('Parts')}>
             <h2 className="lf-proj-card__title">{t('Parts')}</h2>
+            {reference && <p className="lf-caption" role="note">{t(reference)}</p>}
             <ul className="lf-proj-card__parts">{topParts.map((tp) => <li key={`${tp.name}:${tp.color}`}><span>{tp.name} · {tp.color}</span><span className="lf-muted">× {tp.count}</span></li>)}</ul>
             <Link href={href('parts')} className="lf-proj-more">{t('View all {n} parts', { n: t.num(counts.parts) })} <ArrowRight size={14} /></Link>
           </section>
@@ -613,7 +615,7 @@ function ThreeD({ p, sel, viewerId, canAnnotate, pin, pose, shot, data }: { p: P
 }
 
 // Parts 탭: 머리(종류 · 개수 · 내려받기 · 어림값) + 창작자가 확인하지 않은 부품 안내(PT07) + Build this(로그인) + 부품 표. 표 위의 보기 전환(모든 · 가진 · 부족)이 표를 거른다
-function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks, images, credit, vq, has3d, href, canCsv }: { canCsv: boolean; images?: Record<string, string>; credit: { name: string; href: string } | null; vq: string; projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
+function PartsTab({ note, projectId, revisionId, parts, viewerId, data, colour, checks, images, credit, vq, has3d, href, canCsv }: { note: string | null; canCsv: boolean; images?: Record<string, string>; credit: { name: string; href: string } | null; vq: string; projectId: string; revisionId: string; parts: Bom; viewerId: string | null; data: Data['partsTab']; colour: Data['colour']; checks: Data['checks']; has3d: boolean; href: (t: Tab, extra?: string) => string }) {
   const result = data?.result ?? null, pieces = data?.pieces ?? 0, status = data?.status;
   const [view, setView] = useState<PartsView>('all'); const [estimating, setEstimating] = useState(false); const t = useT();
   const file = (format: string) => `/api/projects/${projectId}/missing?all=1&format=${format}&rev=${revisionId}`;
@@ -632,6 +634,7 @@ function PartsTab({ projectId, revisionId, parts, viewerId, data, colour, checks
           {e?.source && <Button size="sm" variant="secondary" leadingIcon={<TagIcon size={16} />} onClick={() => setEstimating(true)}>{t('Estimate cost')}</Button>}
         </div>
       </div>
+      {note && <p className="lf-caption" role="note">{t(note)}</p>}
       {checks && checks.unconfirmed > 0 && (
         <Alert tone="warning" title={t.plural(checks.unconfirmed, 'part isn’t confirmed yet', 'parts aren’t confirmed yet')}>{t('The creator hasn’t checked their BrickLink ID or colour. They’re marked below and carry a note in the downloads — check them before you buy.')}</Alert>
       )}

@@ -22,6 +22,12 @@ export const isDraftKey = (k: string): k is DraftKey => (DRAFT_KEYS as readonly 
 export const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const PERMISSION_UNSET: Record<string, unknown> = { viewModel: 'everyone', viewParts: 'everyone', sourceFile: 'not_shared', allowDownloads: false, allowComments: true, allow3dComments: true, allowBuilds: true, license: 'All rights reserved' };
 
+/** 3D 보기를 끌 때: 팔로워만이던 작품이면 그것을 남긴다 (viewModelBefore). before = 끄기 직전의 유효 값 · 공개 값 */
+export function rememberViewModel(permissions: object, ...before: unknown[]): object {
+  const { viewModelBefore: _old, ...rest } = permissions as Record<string, unknown>;
+  return before.includes('followers') ? { ...rest, viewModelBefore: 'followers' } : rest;
+}
+
 export function flatten(row: DraftRow): DraftValues {
   const showcase = (row.showcase ?? {}) as Record<string, unknown>; const permissions = (row.permissions ?? {}) as Record<string, unknown>;
   return Object.fromEntries(DRAFT_KEYS.map((k) => {

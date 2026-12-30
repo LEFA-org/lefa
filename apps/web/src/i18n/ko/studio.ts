@@ -291,7 +291,7 @@ export const studio: Catalog = {
   'Link-only': '링크 공개', 'When you publish': '공개하면 볼 수 있는 사람', 'Anyone with the link': '링크가 있는 사람',
   'Listed in Explore, search and your profile.': '둘러보기, 검색, 내 프로필에 나와요.',
   'Only people with the link can open it. It isn’t listed anywhere, and search engines don’t index it.': '링크가 있는 사람만 열 수 있어요. 어디에도 목록으로 나오지 않고, 검색엔진에도 나오지 않아요.',
-  'Only you. This unpublishes the work.': '나만 볼 수 있어요. 공개했던 작품이 비공개로 바뀌어요.',
+  'Only you. This unpublishes the work. Copies people already saved can’t be taken back.': '나만 볼 수 있어요. 공개했던 작품이 비공개로 바뀌어요. 이미 저장해 간 사본은 되돌릴 수 없어요.',
   'Only people with the link can see it. Showing it on Lefa is the only thing this allows — downloads and building copies follow your Rights & permissions.': '링크가 있는 사람만 볼 수 있어요. 이 설정이 허락하는 것은 Lefa에서 보여 주는 것뿐이고, 내려받기와 따라 조립하기는 권리와 권한 설정을 따라요.',
   'Now link-only': '이제 링크가 있는 사람만 볼 수 있어요', 'Now public': '이제 모든 사람에게 공개돼요', 'Moved to drafts': '초안으로 옮겼어요', 'Choose who can see it.': '볼 수 있는 사람을 골라 주세요.',
   // 편집기 탭 · 3D 전시 설정 · 사이드바 (S1)

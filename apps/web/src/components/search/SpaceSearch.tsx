@@ -10,7 +10,7 @@ import { EmptyState } from '@/ui';
 import { exhibitionPeriod, STATUS_TEXT } from '@/lib/exhibition';
 import { useT } from '@/lib/i18n';
 import { usePathname, useRouter, useSearchParams } from '@/lib/navigation';
-import { PRODUCTION_METHODS, WORK_TOPICS, WORK_VIEWS, type WorkView } from '@api/lib/creator-space-config';
+import { EXPLORE_TOPICS, PRODUCTION_METHODS, WORK_VIEWS, type WorkView } from '@api/lib/creator-space-config';
 import type { SearchExhibition, SearchSeries } from '@api/lib/queries/search-creator';
 import { profileHref, type ProjectCardData } from '@api/lib/view';
 import type { load, SearchTab } from '@api/loaders/search';
@@ -20,7 +20,7 @@ type Data = Awaited<ReturnType<typeof load>>;
 type ListParam = 'topic' | 'method' | 'view';
 const LABELS: Record<SearchTab, [string, string?]> = { projects: ['Works'], creators: ['Artists'], series: ['Series'], exhibitions: ['Exhibitions', 'search'], posts: ['Posts'] };
 const ORDER: SearchTab[] = ['projects', 'creators', 'series', 'exhibitions', 'posts'];
-const GROUPS = [['topic', 'topics', 'Topics', WORK_TOPICS], ['method', 'methods', 'Build method', PRODUCTION_METHODS], ['view', 'views', 'Ways to view', WORK_VIEWS]] as const;
+const GROUPS = [['topic', 'topics', 'Topics', EXPLORE_TOPICS], ['method', 'methods', 'Build method', PRODUCTION_METHODS], ['view', 'views', 'Ways to view', WORK_VIEWS]] as const;
 
 function useFilters(data: Data) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams(); const t = useT();

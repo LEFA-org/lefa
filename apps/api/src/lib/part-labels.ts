@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { parsePackageFile } from '@lefa/model-package';
 import { db } from './db';
+import { partsVisible } from './queries/revisions';
 import { singleFlight } from './shared-state';
 import { readText } from './storage';
 
@@ -39,10 +40,10 @@ function index(revisionId: string): Promise<Index | null> {
   });
 }
 
-/** 버전별 부품 id → 이름표 */
-export async function partLabels(wanted: { revisionId: string; partId: string }[]): Promise<Map<string, PartLabel>> {
+/** 버전별 부품 id → 이름표. viewerId에게 부품 목록을 보여 주지 않는 버전은 비운다 (칩은 핀 번호만 보인다) */
+export async function partLabels(viewerId: string | null, wanted: { revisionId: string; partId: string }[]): Promise<Map<string, PartLabel>> {
   const out = new Map<string, PartLabel>();
-  for (const revisionId of new Set(wanted.map((w) => w.revisionId))) {
+  for (const revisionId of await partsVisible(viewerId, wanted.map((w) => w.revisionId))) {
     const ix = await index(revisionId); if (!ix) continue;
     for (const w of wanted) if (w.revisionId === revisionId) { const l = ix.byId.get(w.partId); if (l) out.set(`${revisionId}:${w.partId}`, l); }
   }

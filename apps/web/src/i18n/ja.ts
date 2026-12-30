@@ -286,3 +286,4 @@ import { cbtAccess } from './ja/cbt-access'; Object.assign(ja, cbtAccess); // CB
 import { launch } from './ja/launch'; Object.assign(ja, launch); // ランディング (CBT · OBT)
 import { waitlist } from './ja/waitlist'; Object.assign(ja, waitlist); // 事前登録 (CBT · OBT)
 import { publication } from './ja/publication'; Object.assign(ja, publication); // 公開の承認 (CBT · OBT)
+import { creatorV11 } from './ja/creator-v11'; Object.assign(ja, creatorV11); // 홍보 목적 · 설계 참고용 안내

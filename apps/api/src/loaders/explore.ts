@@ -23,7 +23,7 @@ export async function load({ sp }: LoadArgs) {
   const page = Math.min(MAX_PAGES, Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1));
   if (sp.view === 'gallery') {
     const [{ items, total }, cats] = await Promise.all([
-      galleryProjects(viewer?.id ?? null, { category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1', sort: (sp.sort as 'recent' | 'popular') ?? 'recommended', ...work }, GALLERY_PAGE * page),
+      galleryProjects(viewer?.id ?? null, { category: sp.category, has3d: sp['3d'] === '1', buildable: sp.buildable === '1', sort: (sp.sort as 'recent' | 'popular') ?? 'recommended', spread: space, ...work }, GALLERY_PAGE * page),
       categories(),
     ]);
     // 갤러리가 비었는데 걸러 낸 것도 아니면 처음 온 사람의 빈 화면 — 안내와 다음 걸음을 준다

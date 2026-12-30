@@ -292,7 +292,7 @@ export const studio: Catalog = {
   'Link-only': 'リンク限定', 'When you publish': '公開したときに見られる人', 'Anyone with the link': 'リンクを知っている人',
   'Listed in Explore, search and your profile.': '見つける・検索・プロフィールに表示されます。',
   'Only people with the link can open it. It isn’t listed anywhere, and search engines don’t index it.': 'リンクを知っている人だけが開けます。一覧には表示されず、検索エンジンにも載りません。',
-  'Only you. This unpublishes the work.': '自分だけが見られます。作品の公開をやめます。',
+  'Only you. This unpublishes the work. Copies people already saved can’t be taken back.': '自分だけが見られます。作品の公開をやめます。すでに保存されたコピーは取り戻せません。',
   'Only people with the link can see it. Showing it on Lefa is the only thing this allows — downloads and building copies follow your Rights & permissions.': 'リンクを知っている人だけが見られます。許可されるのは Lefa で見せることだけです — ダウンロードや組み立ては「権利と権限」の設定に従います。',
   'Now link-only': 'リンクを知っている人だけが見られるようになりました', 'Now public': '全体に公開しました', 'Moved to drafts': '下書きに戻しました', 'Choose who can see it.': '公開範囲を選んでください。',
   // 편집기 탭 · 3D 전시 설정 · 사이드바 (S1)

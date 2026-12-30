@@ -168,6 +168,16 @@ describe.skipIf(!url)('publication approval', () => {
     expect((await page(w.id)).notFound).toBe(true);
   });
 
+  it('keeps the approved 3D files from people either side has blocked', async () => {
+    const a = await person(); const visitor = await person(); const w = await work(a);
+    const id = await published(a, w.id, pick([w.photos[0]!], { viewer: true }));
+    const file = `/api/public/files/${id}/model/model.glb`;
+    expect(await status(file, visitor)).toBe(200);
+    await db.insert(t.blocks).values({ blockerId: a.id, blockedId: visitor.id });
+    expect(await status(file, visitor)).toBe(404);
+    expect(await status(file)).toBe(200);
+  });
+
   it('refuses the model when only photos are approved', async () => {
     const a = await person(); const w = await work(a);
     const id = await published(a, w.id, pick(w.photos));

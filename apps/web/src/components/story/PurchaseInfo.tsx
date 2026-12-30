@@ -10,6 +10,7 @@ import { ReportDialog } from '@/components/ReportDialog';
 import { ActionButton } from '@/components/studio/ActionButton';
 import { sendEvent } from '@/lib/events';
 import { useT } from '@/lib/i18n';
+import { partsNote } from '@/lib/parts-note';
 import { useRoot } from '@/lib/root';
 import { Button, DropdownMenu, IconButton, MenuItem, Tag } from '@/ui';
 import type { load } from '@api/loaders/project';
@@ -31,13 +32,14 @@ export function hasPurchaseInfo(d: Data) {
 
 const mb = (bytes: number) => (bytes >= 1048576 ? `${Math.round(bytes / 1048576)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-function Row({ icon, title, badge, note, children }: { icon: ReactNode; title: string; badge?: ReactNode; note: string; children: ReactNode }) {
+function Row({ icon, title, badge, note, caution, children }: { icon: ReactNode; title: string; badge?: ReactNode; note: string; caution?: string; children: ReactNode }) {
   return (
     <li className="lf-buy__row">
       <span className="lf-buy__icon" aria-hidden>{icon}</span>
       <div style={{ minWidth: 0 }}>
         <div className="lf-row lf-row--wrap" style={{ gap: 8 }}><h3>{title}</h3>{badge}</div>
         {note && <p className="lf-caption">{note}</p>}
+        {caution && <p className="lf-caption" role="note">{caution}</p>}
       </div>
       <div className="lf-buy__actions">{children}</div>
     </li>
@@ -48,7 +50,7 @@ function Row({ icon, title, badge, note, children }: { icon: ReactNode; title: s
 export function PurchaseInfo({ d, designDiffNote }: { d: Data; designDiffNote?: string }) {
   const t = useT(); const { commerce } = useRoot(); const [reporting, setReporting] = useState<PublicLink | null>(null);
   const { p, sel, specs, instructions, externalLinks: links, viewerId, has3d } = d;
-  const s = shared(d);
+  const s = shared(d); const reference = partsNote(d.designReference);
   if (!hasPurchaseInfo(d)) return null;
   const tab = (name: string) => `/projects/${p.id}?tab=${name}`;
   const version = sel ? t('Design v{n}', { n: sel.number }) : '';
@@ -77,7 +79,7 @@ export function PurchaseInfo({ d, designDiffNote }: { d: Data; designDiffNote?: 
             </Row>
           )}
           {s.parts && (
-            <Row icon={<List size={20} />} title={t('Parts list')} note={line(specs.pieces != null && t('Parts: {n}', { n: t.num(specs.pieces) }), t('Kinds: {n}', { n: t.num(d.counts.parts) }), version)}>
+            <Row icon={<List size={20} />} title={t('Parts list')} note={line(specs.pieces != null && t('Parts: {n}', { n: t.num(specs.pieces) }), t('Kinds: {n}', { n: t.num(d.counts.parts) }), version)} caution={reference ? t(reference) : undefined}>
               <LinkButton href={tab('parts')} variant="secondary">{t('See the list')}</LinkButton>
               {canCsv ? (
                 <DropdownMenu aria-label={t('Download (CSV · XML)')} width={220} trigger={<Button variant="secondary" leadingIcon={<Download size={16} />}>{t('Download (CSV · XML)')}</Button>}>
