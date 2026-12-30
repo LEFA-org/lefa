@@ -88,6 +88,21 @@ export default {
         sql(`delete from projects where id = '${nocover}'`);
       }
 
+      // 설계 참고용(R13): 부품 목록이 있는 자리마다 실물 완성품의 구성이 아닐 수 있다고 알린다. 표시가 없으면 안내도 없다
+      const note = 'This model is for design reference. The parts list may not match a finished physical build.';
+      await visit(anon, full);
+      expect((await anon.getByText(note).count()) === 0, 'the design-reference note shows on an unmarked work');
+      sql(`update projects set design_reference = true where id = '${full}'`);
+      await visit(anon, full);
+      await section.getByText(note).waitFor(); await axe(anon, 'design reference'); await shot(anon, 'design-reference');
+      await anon.goto(`${base}/projects/${full}?tab=parts`);
+      await anon.getByText(note).waitFor(); await shot(anon, 'design-reference-parts');
+      sql(`delete from work_stories where work_id = '${full}'`);
+      await visit(anon, full);
+      await anon.getByRole('region', { name: 'Parts', exact: true }).getByText(note).waitFor();
+      sql(`insert into work_stories (work_id, draft, version, published, published_at) values ('${full}', '${story}', 1, '${story}', now())`);
+      sql(`update projects set design_reference = false where id = '${full}'`);
+
       // 내려받기를 끈 작품 · 운영자가 숨긴 링크
       sql(`update projects set permissions = permissions || '{"allowDownloads": false}'::jsonb where id = '${full}'`);
       sql(`update external_links set hidden_at = now() where project_id = '${full}' and label = 'E2E booklet'`);
@@ -103,6 +118,7 @@ export default {
       expect(!a11y.length, `axe: ${a11y.join('\n')}`);
     } finally {
       sql(`delete from external_links where project_id = '${full}' and label = 'E2E booklet'`);
+      sql(`update projects set design_reference = false where id = '${full}'`);
       sql(`update projects set permissions = '${permissions.replace(/'/g, "''")}'::jsonb where id = '${full}'`);
       sql(`delete from work_stories where work_id in ('${full}', '${bare}')`);
     }

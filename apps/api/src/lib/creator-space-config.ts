@@ -11,8 +11,10 @@ export const CREATOR_SPACE_LIMITS = {
 // 작품의 제작 방식 · 주제 (탐색 · 검색 E01 · E02). [DB에 남는 값, 영어 문구(번역 키)]. 목록은 임시(TBD — 주인이 정한다)
 export const PRODUCTION_METHODS = [['physical', 'Physical'], ['digital', 'Digital'], ['hybrid', 'Mixed']] as const;
 export type ProductionMethod = (typeof PRODUCTION_METHODS)[number][0];
-export const WORK_TOPICS = [['story', 'Story & expression'], ['technique', 'Building techniques'], ['world', 'World-building'], ['photo', 'Photography & staging'], ['wip', 'Work in progress'], ['view3d', '3D viewing']] as const;
+export const WORK_TOPICS = [['story', 'Story & expression'], ['technique', 'Building techniques'], ['world', 'World-building'], ['photo', 'Photography & staging'], ['wip', 'Work in progress'], ['view3d', '3D viewing'], ['promo', 'Promotion']] as const;
 export type WorkTopic = (typeof WORK_TOPICS)[number][0];
+// 탐색 · 검색의 주제 거르기(R11)에는 '홍보'를 내지 않는다 — 표현 목적(R01)으로만 고른다
+export const EXPLORE_TOPICS = WORK_TOPICS.filter(([k]) => k !== 'promo');
 // 검색 · 탐색의 감상 방식 (저장하지 않고 계산한다 — lib/queries/work-facets). [주소에 남는 값, 영어 문구]
 export const WORK_VIEWS = [['photo', 'Photo'], ['video', 'Video'], ['tour', 'Tour'], ['3d', '3D']] as const;
 export type WorkView = (typeof WORK_VIEWS)[number][0];

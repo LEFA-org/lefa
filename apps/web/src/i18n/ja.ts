@@ -282,3 +282,4 @@ import { uiVideo } from './ja/ui-video'; Object.assign(ja, uiVideo); // 영상 �
 import { uiWizard } from './ja/ui-wizard'; Object.assign(ja, uiWizard); // 스토리 시작 흐름
 import { uiStoryBlocks } from './ja/ui-story-blocks'; Object.assign(ja, uiStoryBlocks); // 투어 블록 · 설계와 실물
 import { uiPoster } from './ja/ui-poster'; Object.assign(ja, uiPoster); // 전시 포스터
+import { creatorV11 } from './ja/creator-v11'; Object.assign(ja, creatorV11); // 홍보 목적 · 설계 참고용 안내

@@ -2,7 +2,7 @@
 // 모두 지금 목록에 나오는 공개 작품(projectPublic)에서만 고르고, 데이터가 없으면 빈 값 — 화면이 그 블록을 숨긴다. 쿼리 수는 작품 수와 무관하다
 import { sql, type SQL } from 'drizzle-orm';
 import type { StoryContent } from '@lefa/db';
-import { PRODUCTION_METHODS, WORK_TOPICS, type ProductionMethod, type WorkView } from './creator-space-config';
+import { EXPLORE_TOPICS, PRODUCTION_METHODS, type ProductionMethod, type WorkView } from './creator-space-config';
 import { db } from './db';
 import { today } from './exhibitions';
 import { galleryProjects } from './queries/projects';
@@ -15,7 +15,7 @@ import { blockedBetween, projectPublic } from './visibility';
 export type WorkFilters = { topic?: string; made?: ProductionMethod };
 /** 주소의 topic · made. 목록 밖의 값은 버린다 */
 export const workFilters = (sp: Record<string, string | undefined>): WorkFilters => ({
-  topic: WORK_TOPICS.find(([v]) => v === sp.topic)?.[0],
+  topic: EXPLORE_TOPICS.find(([v]) => v === sp.topic)?.[0],
   made: PRODUCTION_METHODS.find(([v]) => v === sp.made)?.[0],
 });
 

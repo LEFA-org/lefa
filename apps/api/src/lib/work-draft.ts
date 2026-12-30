@@ -11,7 +11,7 @@ import { db } from './db';
 import { licenseOf } from './licenses';
 import { audit } from './moderation';
 import { uniqueSlug } from './projects';
-import { flatten, isDraftKey, overlay, planSave, same, toColumns, type Conflict, type DraftKey, type DraftPatch, type DraftValues } from './work-draft-rules';
+import { flatten, isDraftKey, overlay, planSave, rememberViewModel, same, toColumns, type Conflict, type DraftKey, type DraftPatch, type DraftValues } from './work-draft-rules';
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Exec = Tx | typeof db;
@@ -122,7 +122,12 @@ export async function saveWork(userId: string, projectId: unknown, changes: unkn
     const at = new Date();
     const applied = Object.keys(plan.live) as DraftKey[];
     const wrote = applied.length > 0 || !same(plan.patch, d?.patch ?? {});
-    if (applied.length) await tx.update(projects).set({ ...toColumns(row, plan.live), updatedAt: at }).where(eq(projects.id, projectId));
+    const set: Record<string, unknown> = toColumns(row, plan.live);
+    // 3D 보기를 끄면 켤 때 돌려놓을 값을 남긴다 (초안에만 있던 '팔로워만'도)
+    if (cleaned['permissions.viewModel']?.to === 'nobody' && now.values['permissions.viewModel'] !== 'nobody') {
+      set.permissions = rememberViewModel((set.permissions ?? row.permissions ?? {}) as object, now.values['permissions.viewModel'], live['permissions.viewModel']);
+    }
+    if (Object.keys(set).length) await tx.update(projects).set({ ...set, updatedAt: at }).where(eq(projects.id, projectId));
     if (wrote) await writeDraft(tx, projectId, plan.patch, plan.base, editArea, at);
     const after = overlay({ ...live, ...plan.live }, plan.patch, plan.base);
     return { ok: true, savedAt: wrote ? at.toISOString() : before, values: after.values, changed: after.changed, applied, switch: row.status !== 'published' && 'currentRevisionId' in plan.patch };
