@@ -14,7 +14,7 @@ export function useReleaseHold() {
   const [busy, setBusy] = useState(false);
   const release = async (projectId: string | null, reveals?: NonNullable<Approval['reveals']>) => {
     const items = !reveals ? [] : [t('Photos: {n}', { n: reveals.photos }), ...(reveals.videos ? [t('Videos: {n}', { n: reveals.videos })] : []),
-      ...(reveals.blocks ? [t.ctx('Story blocks: {n}', 'count', { n: reveals.blocks })] : []), ...(reveals.viewer ? [t('3D viewer')] : [])];
+      ...(reveals.blocks ? [t.ctx('Story blocks: {n}', 'count', { n: reveals.blocks })] : []), ...(reveals.viewer ? [t('3D viewer')] : []), ...(reveals.scenes ? [t('3D scenes: {n}', { n: reveals.scenes })] : [])];
     if (!(await confirm({
       title: t(projectId ? 'Make this public to everyone?' : 'Make your whole profile public?'),
       description: t(projectId ? 'Everyone will see the whole work, not only the items an operator approved.' : 'Your gallery, posts and lists show to everyone again, not only the approved items.'),

@@ -4,6 +4,8 @@
 .lf-fbk-fab:hover { background: var(--color-bg-surface-1); }
 .lf-fbk-fab:focus-visible { outline: 2px solid var(--color-border-focus, var(--color-brand-fg)); outline-offset: 2px; }
 body:has(.lf-mle, .lf-build) .lf-fbk-fab { display: none; }
+/* 3D 장면 편집(탭 안): 오른쪽 아래의 '장면 저장'을 가리지 않게 */
+body:has(.lf-sced--inline):not(:has([hidden] .lf-sced--inline)) .lf-fbk-fab { display: none; }
 @media (max-width: 760px) {
   body:has(.lf-tabbar) .lf-fbk-fab { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
   body:has(.lf-pe__actions, .lf-sp__bulk) .lf-fbk-fab { bottom: calc(148px + env(safe-area-inset-bottom)); }

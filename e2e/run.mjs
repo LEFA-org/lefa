@@ -39,7 +39,8 @@ p.on('pageerror', (e) => errors.push(e.message));
 // 어느 주소가 실패했는지도 남긴다 ("Failed to load resource"만으로는 찾을 수 없다 — 149의 revoke된 blob URL)
 p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource: the server responded with a status of 40[34]/.test(m.text()) && errors.push(`${m.text().slice(0, 200)}${m.location().url ? ` @ ${m.location().url.slice(0, 160)}` : ''}`));
 mkdirSync(artifacts, { recursive: true }); // 시나리오가 실패 전에도 여기에 파일을 쓴다 (25의 v2 모델)
-const ctx = { p, b, base, model, email: `e2e-${Date.now()}@lefa.local`, ready, expect, expectCount, artifacts, state: {} };
+// errors: 시나리오가 일부러 낸 오류를 그 시나리오 안에서만 걸러낼 때 쓴다 (28)
+const ctx = { p, b, base, model, email: `e2e-${Date.now()}@lefa.local`, ready, expect, expectCount, artifacts, state: {}, errors };
 
 // CBT에서는 초대받지 않은 가입이 안 돼, 늘 돌리던 가입 시나리오를 뺀다
 const wanted = new Set(process.env.SERVICE_PHASE === 'CBT' ? [] : ['03-signup', '04-handle']);

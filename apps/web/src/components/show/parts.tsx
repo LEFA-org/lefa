@@ -1,5 +1,5 @@
 // 랜딩의 머리줄과 마지막(작가 · 다음 작품 · 출처) — 3D와 상관없는 부분
-import { ArrowRight, MessageSquare, Play } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MessageSquare, Play } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CreatorAvatar } from '@/components/CreatorChip';
 import { LicenseBadge } from '@/components/LicenseBadge';
@@ -16,7 +16,7 @@ export function Bar({ workId, exhibit, children }: { workId: string; exhibit?: b
     <header className="lf-showp__top">
       <Link href="/" className="lf-showp__logo" aria-label="Lefa"><Logo size={26} /></Link>
       <span className="lf-grow" />
-      <LinkButton href={`/projects/${workId}`} variant="ghost">{t('Work page')}</LinkButton>
+      <LinkButton href={`/projects/${workId}`} variant="ghost" icon={<ArrowLeft size={16} />} aria-label={t('Work page')}><span className="lf-showp__wide">{t('Work page')}</span></LinkButton>
       {exhibit && <LinkButton href={`/projects/${workId}/show?mode=exhibit`} variant="secondary" icon={<Play size={16} />} aria-label={t('Exhibition mode')}><span className="lf-showp__wide">{t('Exhibition mode')}</span></LinkButton>}
       {children}
     </header>

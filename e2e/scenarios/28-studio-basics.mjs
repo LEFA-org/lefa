@@ -4,7 +4,7 @@ import { createWork, editorTab, saveWork } from '../lib.mjs';
 export default {
   name: 'leaving an editor with unsaved changes asks first, and Buildable shows what it still needs',
   tags: ['studio', 'unsaved', 'buildable'],
-  async run({ p, b, base, artifacts, expect }) {
+  async run({ p, b, base, artifacts, expect, errors }) {
     const shots = async (path, name) => {
       if (process.env.E2E_SHOTS !== '1') return;
       const storageState = await p.context().storageState();
@@ -40,6 +40,8 @@ export default {
     // 저장하면 묻지 않는다
     if (!off) await p.unroute('**/api/rpc/work-draft/saveWorkDraft');
     await saveWork(p);
+    // 위에서 일부러 끊은 저장이 남긴 콘솔 오류만 걸러낸다 (다른 오류는 그대로 실패)
+    if (!off) for (let i = errors.length - 1; i >= 0; i--) if (errors[i] === `Failed to load resource: net::ERR_FAILED @ ${base}/api/rpc/work-draft/saveWorkDraft`) errors.splice(i, 1);
     await Promise.all([p.waitForURL(/\/studio\/projects$/), p.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Works', exact: true }).click()]);
     expect(!(await leaveDialog().count()), 'asked to leave after saving');
 

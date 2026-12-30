@@ -175,6 +175,8 @@ describe.skipIf(!url)('project show page loader', () => {
       expect((await web(`/api/revisions/${s.rev}/files/manifest.json`, as)).status).toBe(404);
     }
     expect((await show(s.id, who.me)).work.title).toBe('Elephant');
+    // 보류를 풀기 전 확인 창: 승인본에 없던 3D 장면(감춘 것 빼고)이 함께 보인다
+    expect((await load('studio-project-publish', s.id, who.me)).data.approval.reveals).toMatchObject({ blocks: 1, scenes: 2 });
   });
 
   it('keeps the button on every tab of a work that shows captures only', async () => {

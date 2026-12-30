@@ -164,7 +164,7 @@ export default function StudioProjectPublish() {
         <List id="pub-own" title={t('Only you see')} rows={ownRows} />
       </div>
 
-      {page.space && page.edit && <PublishScenes workId={state.id} space={page.space} edit={page.edit} busy={busy} onHide3d={() => void permit('permissions.viewModel', 'nobody')} />}
+      {page.space && page.edit && <PublishScenes workId={state.id} space={page.space} edit={page.edit} busy={busy} approvedOnly={!!approval && (approval.gated || approval.held)} onHide3d={() => void permit('permissions.viewModel', 'nobody')} />}
 
       <div className="lf-pub__two">
         <section className="lf-pub__panel" aria-labelledby="pub-separate">

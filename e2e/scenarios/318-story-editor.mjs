@@ -105,6 +105,13 @@ export default {
       expect(!(await owner.locator('.lf-sc__viewer').isVisible()) && !(await owner.locator('.lf-sc__side').isVisible()), 'the preview and the settings stay next to the editor');
       const [left, card] = [await owner.locator('.lf-sced__frame').boundingBox(), await owner.locator('.lf-sced__card').boundingBox()];
       expect(left.x + left.width < card.x && left.width > card.width * 1.5 && Math.round(card.width) === 376 && left.height >= 460, `inline layout: viewer ${JSON.stringify(left)} panel ${JSON.stringify(card)}`);
+      // 오른쪽 아래의 의견 단추는 '장면 저장'을 가리지 않게 편집 화면이 보이는 동안만 감춘다
+      const feedback = owner.getByTestId('feedback-open');
+      expect(!(await feedback.isVisible()), 'the feedback button stays over the editor panel');
+      await owner.getByRole('tab', { name: 'Overview', exact: true }).click();
+      await feedback.waitFor();
+      await owner.getByRole('tab', { name: '3D model', exact: true }).click();
+      await viewerReady(owner);
       // 모델을 눌러 부품을 고르고, 목록(키보드 경로)에서도 더한다
       const canvas = await owner.getByTestId('scene-viewer').boundingBox();
       await owner.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
@@ -124,6 +131,7 @@ export default {
       await saveScene(owner);
       await until(() => points() === 1, 'the scene was not saved');
       const first = JSON.parse(draft('points,0'));
+      await feedback.waitFor();
       expect(first.category === 'story' && first.source.partIds.length === 2 && first.style.color === '#ff7a1a' && first.capture?.revisionId === rev, `saved scene: ${JSON.stringify(first)}`);
       // 두 번째: 시점만 (부품 없음)
       await openScene(owner);

@@ -133,6 +133,8 @@ export const creatorStory3d: Record<string, string> = {
   '3D model for display': '표시용 3D 모델',
   'Every part, including ones inside, is sent to the visitor’s device': '안 보이는 내부 부품까지 관람객 기기에 전달돼요',
   'Private scenes: {n}': '비공개 장면 {n}곳',
+  '3D scenes: {n}': '3D 장면 {n}곳',
+  'Approved public versions don’t include 3D scenes': '승인받아 공개하는 화면에는 3D 장면이 담기지 않아요',
   'Title, picture and thoughts aren’t shown either': '제목, 캡처, 감상도 안 보여요',
   '3D model and part paths': '3D 모델과 부품 경로',
   'Visitors get pictures only': '관람객에게는 사진만 가요',

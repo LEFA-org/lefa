@@ -36,8 +36,10 @@ const sceneStatus = (t: T, s: SpaceSceneReport, live: boolean) => s.omitted === 
   : live && s.out === 'capture' ? t('Shown as a picture instead of 3D. Check its parts.')
   : t('Picture ready');
 
-export function PublishScenes({ workId, space, edit, busy, onHide3d }: {
-  workId: string; space: SpacePublishReport; edit: { draft: StoryDoc; version: number; files: StoryFiles }; busy: boolean; onHide3d: () => void;
+export function PublishScenes({ workId, space, edit, busy, approvedOnly, onHide3d }: {
+  workId: string; space: SpacePublishReport; edit: { draft: StoryDoc; version: number; files: StoryFiles }; busy: boolean;
+  /** 공개 승인 · 보류 중: 바깥에는 승인본만 나가고 승인본에는 3D 장면이 없다 */
+  approvedOnly?: boolean; onHide3d: () => void;
 }) {
   const t = useT(); const confirm = useConfirm();
   const { doc, apply } = useStoryDraft(workId, edit.draft, edit.version);
@@ -71,6 +73,7 @@ export function PublishScenes({ workId, space, edit, busy, onHide3d }: {
     <>
       <section className="lf-pub__panel" aria-labelledby="pub-3d" data-testid="pub-3d">
         <h2 id="pub-3d">{t('How should 3D be shown?')}</h2>
+        {approvedOnly && <Alert tone="info" title={t('Approved public versions don’t include 3D scenes')}>{null}</Alert>}
         {off && <Alert tone="info" title={t('“Pictures only” is selected')}>{t('3D viewing is turned off for this work. Nothing gets wider until you change it yourself.')} <Link href={`/studio/projects/${workId}?tab=publish`} className="lf-link">{t('3D model setting')}</Link></Alert>}
         <div className="lf-s3d__choices" role="radiogroup" aria-labelledby="pub-3d">
           {card(true, Globe, t('Live 3D viewing'), t('Visitors can turn the work around and follow the tour.'),
