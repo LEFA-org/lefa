@@ -30,6 +30,8 @@ export function SelectionToolbar({ snapshot: s, frame, edit, variant, name, styl
   const [opacityOpen, setOpacityOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const locked = !!clip && (!!track?.locked || clip.locked);
+  // Split은 재생 헤드의 장면을 나눈다 — 헤드가 고른 장면 밖이면 (폰의 아래 띠) 이름과 다른 장면이 나뉘므로 끈다
+  const outside = !!act.selScene && (frame < act.selScene.startFrame || frame >= act.selScene.startFrame + act.selScene.durationFrames);
   const lockToggle = () => { if (clip) report(edit.dispatch({ type: 'update-clip', clipId: clip.id, patch: { locked: !clip.locked } })); };
 
   let acts: Act[] = [];
@@ -48,7 +50,7 @@ export function SelectionToolbar({ snapshot: s, frame, edit, variant, name, styl
     { id: 'del', label: t('Delete'), icon: <Trash2 size={16} />, run: act.remove, danger: true, testId: 'sel-delete', disabled: locked },
   ];
   else if (act.selScene) acts = [
-    { id: 'split', label: t('Split'), icon: <Scissors size={16} />, run: act.split, testId: 'sel-split' },
+    { id: 'split', label: t('Split'), icon: <Scissors size={16} />, run: act.split, testId: 'sel-split', disabled: outside },
     { id: 'len', label: t('Length'), icon: <Timer size={16} />, run: () => focusScene('len'), testId: 'sel-length' },
     { id: 'tr', label: t('Transition'), icon: <Blend size={16} />, run: () => focusScene('tr'), testId: 'sel-transition' },
     { id: 'dup', label: t('Duplicate scene'), icon: <Copy size={16} />, run: act.duplicate, testId: 'sel-duplicate' },
