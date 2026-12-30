@@ -1,5 +1,5 @@
 // 스토리 시작 흐름의 서버 쪽 (CREATOR_SPACE_ENABLED). 작품 주인만. 저장 · 게시는 lib/story 그대로 — 여기서는 읽기만 한다.
-// 이미 스토리(블록이 있는 저장본 또는 게시본)가 있으면 흐름을 열지 않는다 (덮어쓰지 않게)
+// 이미 스토리(블록 · 3D 포인트가 있는 저장본 또는 게시본)가 있으면 흐름을 열지 않는다 (덮어쓰지 않게)
 import { sql } from 'drizzle-orm';
 import { db } from './db';
 import { toJournalEntries } from './journal-config';
@@ -9,10 +9,10 @@ import type { StartJournal } from './story-start-config';
 import { mediaUrl } from './storage';
 import { ownRow, workDraft } from './work-draft';
 
-/** 저장본에 블록이 있거나 게시본이 있다. 작품 주인인지는 부르는 쪽이 본다 */
+/** 저장본에 블록이나 3D 포인트가 있거나 게시본이 있다. 작품 주인인지는 부르는 쪽이 본다 */
 export async function hasStory(workId: string): Promise<boolean> {
   const [r] = await db.execute(sql`select 1 from work_stories where work_id = ${workId}
-    and (published is not null or jsonb_array_length(coalesce(draft->'blocks', '[]'::jsonb)) > 0)`) as unknown as unknown[];
+    and (published is not null or jsonb_array_length(coalesce(draft->'blocks', '[]'::jsonb)) > 0 or jsonb_array_length(coalesce(draft->'points', '[]'::jsonb)) > 0)`) as unknown as unknown[];
   return !!r;
 }
 
