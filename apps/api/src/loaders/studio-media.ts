@@ -1,4 +1,6 @@
 import { requireViewer } from '@api/lib/auth';
+import { story3dOn } from '@api/lib/creator-space';
+import { hasReuseScenes } from '@api/lib/story-reuse';
 import { hasSamples, listJobs, usageFor } from '@api/lib/media-jobs';
 import { NO_HEALTH, isStateFilter, matchesFilter, projectHealth, projectState } from '@api/lib/media-project-status';
 import { linkedWorks, listProjects, ownedWork } from '@api/lib/media-projects';
@@ -33,5 +35,7 @@ export async function load({ sp }: LoadArgs) {
   const inWork = work ? jobs.filter((j) => j.work?.id === work.id || (j.mediaProjectId !== null && mine.has(j.mediaProjectId))) : jobs;
   const formats = new Map(all.map((p) => [p.id, formatOf(p)]));
   const results = format ? inWork.filter((j) => (formats.get(j.mediaProjectId ?? '') ?? (j.kind === 'image' ? 'photo' : 'video')) === format) : inWork;
-  return { v2: true as const, saved, space, jobs: results, work, works, usage, creator: v.displayName, hasSamples: samples, projects, total, archived, filter, format, active, tab: exportsTab ? 'exports' as const : 'projects' as const };
+  // 저장한 3D 장면으로 만들기 (D06): 작품을 고른 화면에만, 장면이 있을 때만 키가 생긴다
+  const reuse = !!work && story3dOn() && await hasReuseScenes(work.id);
+  return { ...(reuse ? { reuse: true } : {}), v2: true as const, saved, space, jobs: results, work, works, usage, creator: v.displayName, hasSamples: samples, projects, total, archived, filter, format, active, tab: exportsTab ? 'exports' as const : 'projects' as const };
 }

@@ -348,6 +348,14 @@ export async function seriesNav(viewerId: string | null, workId: string, ownerId
   return { series: { id: s.id, title: s.title, position: at + 1, count: works.length, cover: thumb }, prev, next };
 }
 
+/** 이 작품이 담긴 시리즈 (R09 — 작품 주소로 바로 들어온 사람): 전체 공개한 것만, 만든 순서. 자리 · 작품 수 · 표지는 seriesNav와 같이 센다 (비공개 · 차단 작품은 빠진다) */
+export async function seriesOfWork(viewerId: string | null, workId: string, ownerId: string): Promise<SeriesNav['series'][]> {
+  const rows = await db.execute(sql`select s.id from series s join series_works sw on sw.series_id = s.id
+    where sw.project_id = ${workId} and s.owner_id = ${ownerId} and s.visibility = 'public' order by s.created_at, s.id limit ${CREATOR_SPACE_LIMITS.series.related}`) as unknown as { id: string }[];
+  const found = await Promise.all(rows.map((s) => seriesNav(viewerId, workId, ownerId, s.id)));
+  return found.flatMap((n) => (n ? [n.series] : []));
+}
+
 /** 시리즈의 이전 · 다음 작품 · 참여 전시: 전체 공개한 것만 (링크 공개 · 비공개 · 숨김 · 정지는 제목도 나가지 않는다). ?series=의 시리즈가 있으면 그것을 따른다 */
 export async function storyRelated(viewerId: string | null, workId: string, ownerId: string, seriesId?: string): Promise<StoryRelated> {
   const nav = (seriesId ? await seriesNav(viewerId, workId, ownerId, seriesId) : null) ?? await seriesNav(viewerId, workId, ownerId);

@@ -81,6 +81,7 @@ export function ConvertDialog({ sh, ratio, dims, initial = 'video', onClose }: {
   const pointText = (x: (typeof points)[number]) => {
     const d = dims[x.v.source.fileId];
     if (!picked(x.v.id)) return { text: t('Left out this time'), warn: false };
+    if (x.v.source.whole) return { text: phone ? t('Nothing is cut off') : t('Nothing is cut off at {ratio}', { ratio: aspect }), warn: false };
     if (!d) return { text: '', warn: false };
     const n = fitNote(d, ratio, format === 'card-news' ? (aspect === '1:1' ? 4 / 3 : 1) : ratioOf(aspect), x.v.source);
     // 폰은 비율이 바로 위에 보여서 짧게 쓴다 (M02)
@@ -93,7 +94,7 @@ export function ConvertDialog({ sh, ratio, dims, initial = 'video', onClose }: {
     { id: WHOLE_ID, name: t('Whole view'), note: web ? t('Always the first screen') : wholeText(), warn: false, url: files[wholePhoto]?.url, region: null },
     ...points.map((x) => {
       const note = web ? { text: x.v.description, warn: false } : pointText(x); const d = dims[x.v.source.fileId];
-      return { id: x.v.id, name: `${x.n}. ${x.v.title || t('Viewing point {n}', { n: x.n })}`, note: note.text, warn: note.warn, url: files[x.v.source.fileId]?.url, region: d ? cropRect(d, ratio, x.v.source) : null };
+      return { id: x.v.id, name: `${x.n}. ${x.v.title || t('Viewing point {n}', { n: x.n })}`, note: note.text, warn: note.warn, url: files[x.v.source.fileId]?.url, region: d && !x.v.source.whole ? cropRect(d, ratio, x.v.source) : null };
     }),
   ];
   const action = format === 'video' ? t('Make a video draft') : format === 'photo' ? t('Make a photo draft') : format === 'card-news' ? t('Make a card news draft') : t('Make a web tour');

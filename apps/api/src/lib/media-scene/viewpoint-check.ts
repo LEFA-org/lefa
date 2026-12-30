@@ -24,6 +24,7 @@ export function viewpointProblems(list: unknown): [string, string][] {
       if (!str(s.fileId, 80) || !s.fileId) bad('.source.fileId', 'expected a file id');
       if (!num(s.cx, 0, 1) || !num(s.cy, 0, 1)) bad('.source', 'expected a position from 0 to 1');
       if (!num(s.zoom, VIEWPOINT_ZOOM.min, VIEWPOINT_ZOOM.max)) bad('.source.zoom', `expected ${VIEWPOINT_ZOOM.min} to ${VIEWPOINT_ZOOM.max}`);
+      if (s.whole !== undefined && s.whole !== true) bad('.source.whole', 'expected true');
     } else if (s?.kind === 'model') {
       if (!str(s.modelRevisionId, 80) || !Array.isArray(s.partIds) || !s.partIds.every((x) => str(x, 200)) || !num(s.yawDeg) || !num(s.pitchDeg) || !num(s.distance, 0) || !(s.captureFileId === null || str(s.captureFileId, 80))) bad('.source', 'expected a model view');
     } else bad('.source', 'expected a photo or a model view');

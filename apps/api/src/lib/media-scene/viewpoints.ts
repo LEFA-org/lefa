@@ -8,6 +8,8 @@ export type PhotoViewpointSource = {
   cy: number
   /** 1 = 전체 */
   zoom: number
+  /** 사진을 자르지 않고 전체를 보여 준다 (3D 장면 캡처 — 저장한 구도 그대로). 영역이나 확대를 고르면 없어진다. 선택 필드, 판 올림 없음 */
+  whole?: true
 }
 
 export type ModelViewpointSource = {

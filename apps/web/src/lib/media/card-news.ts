@@ -33,7 +33,7 @@ export function drawCard(canvas: HTMLCanvasElement, page: CardPage, img: HTMLIma
   const area = width / cardImageRatio(ratio);
   g.fillStyle = '#1c1c1f'; g.fillRect(0, 0, width, height);
   const dims = { width: img.naturalWidth, height: img.naturalHeight };
-  if (page.point) {
+  if (page.point && !page.point.source.whole) {
     const r = cropRect(dims, cardImageRatio(ratio), page.point.source);
     g.drawImage(img, r.x * dims.width, r.y * dims.height, r.w * dims.width, r.h * dims.height, 0, 0, width, area);
   } else {

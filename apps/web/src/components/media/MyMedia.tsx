@@ -11,6 +11,7 @@ import { JobGrid, Meter } from '@/components/media/JobGrid';
 import { spaceLine } from '@/components/media/SavedOutput';
 import { projectStatusTag } from '@/components/media/ProjectStatus';
 import { useProjectActions } from '@/components/media/ProjectActions';
+import { MakeFromScenesButton } from '@/components/story/MakeFromScenes';
 import { QueuePanel } from '@/components/media/Queue';
 import { sendMediaEvent } from '@/lib/events';
 import { localResults } from '@/lib/media/store';
@@ -97,6 +98,7 @@ export function MyMedia({ d }: { d: Data }) {
         <div className="lf-row lf-row--wrap lf-mv2__head lf-rd-head">
           <LinkButton href="/studio/media/brands" icon={<Layers size={16} />} variant="secondary">{t('Saved kits')}</LinkButton>
           <LinkButton href={d.work ? `/studio/media/new/film?work=${d.work.id}` : '/studio/media/new/film'} icon={<Film size={16} />} variant="secondary">{t('Video presets')}</LinkButton>
+          {d.reuse && d.work && <MakeFromScenesButton workId={d.work.id} />}
           {/* 빈 화면에는 아래 카드에 같은 버튼이 있다 */}
           {!empty && d.hasSamples && <LinkButton href="/tools/media/try" icon={<Play size={16} />} variant="secondary">{t('Try a sample')}</LinkButton>}
           {!empty && <LinkButton href={newHref} onClick={hub} icon={<Plus size={16} />} variant="primary">{t('New project')}</LinkButton>}

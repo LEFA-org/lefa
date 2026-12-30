@@ -108,7 +108,7 @@ export async function spaceRefError(userId: string, workId: string, story: Story
 }
 
 // ── 장면 캡처: 작품 갤러리 · 표지 · 게시물에 넣지 않는다. 파일 이름의 작품 id로 찾아 지운다
-const capturePrefix = (userId: string, workId: string) => `media/${userId}/scene-${workId}-`;
+export const capturePrefix = (userId: string, workId: string) => `media/${userId}/scene-${workId}-`;
 const CAPTURE_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 export async function uploadSceneCapture(userId: string, workId: unknown, file: unknown): Promise<StoryResult<{ file: StoryFile }>> {

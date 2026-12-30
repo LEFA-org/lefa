@@ -46,6 +46,7 @@ import { useT, type T } from '@/lib/i18n';
 import { TourBlock } from '@/components/tour/TourBlock';
 import { SceneView } from '@/components/story/SceneView';
 import { SeriesNav } from '@/components/creator/SeriesNav';
+import { WorkSeries } from '@/components/creator/WorkSeries';
 import { StoryPage } from '@/components/story/StoryPage';
 import { StoryStartCard } from '@/components/story/start/StoryInvite';
 import { hasPurchaseInfo, PurchaseInfo } from '@/components/story/PurchaseInfo';
@@ -235,6 +236,7 @@ function ProjectView() {
       </section>
 
       {d.seriesNav && <SeriesNav nav={d.seriesNav} creatorHref={profileHref(p.owner)} />}
+      {d.seriesList && <WorkSeries list={d.seriesList} creatorHref={profileHref(p.owner)} />}
 
       <nav className="lf-proj-tabs lf-scroll-x" aria-label={t('Work sections')}>
         {tabs.map(([tb, l]) => (

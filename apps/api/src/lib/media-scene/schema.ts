@@ -536,6 +536,8 @@ export type ProjectSnapshot = {
   viewpointFormat?: 'card-news' | 'tour-video';
   /** 만들 때 "전체 보기"를 뺐다 (카드의 전체 장 · 영상의 첫 장면 없음) */
   viewpointNoWhole?: boolean;
+  /** 포인트 영상의 자막을 제목만 둔다 (3D 장면에서 만든 디테일 영상). 설명은 포인트에 남는다. 선택 필드 */
+  viewpointTitleOnly?: boolean;
   /** 영상 프리셋의 상태: 확인한 자막 · 영상 속 날짜 (./film · ./film-state). 선택 필드 — 판 올림 없음 */
   film?: FilmState;
 };
@@ -1054,6 +1056,7 @@ export function validateSnapshot(input: unknown): { ok: true; snapshot: ProjectS
   if (Array.isArray(x.scenes) && x.scenes.filter((s: Obj) => (s?.mediaMotion as Obj | undefined)?.focus).length > maxFocus) c.err('scenes', 'type', `at most ${maxFocus} scenes can look closer at a point`);
   if (x.viewpoints !== undefined) for (const [path, why] of viewpointProblems(x.viewpoints)) c.err(path, 'type', why);
   if (x.viewpointNoWhole !== undefined) c.bool('viewpointNoWhole', x.viewpointNoWhole);
+  if (x.viewpointTitleOnly !== undefined) c.bool('viewpointTitleOnly', x.viewpointTitleOnly);
   if (x.film !== undefined && !filmStateOk(x.film)) c.err('film', 'type', 'unknown film settings');
   if (x.viewpointFormat !== undefined) c.oneOf('viewpointFormat', x.viewpointFormat, ['card-news', 'tour-video'] as const);
   if (c.arr('tracks', x.tracks)) x.tracks.forEach((t, i) => {

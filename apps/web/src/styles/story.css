@@ -174,3 +174,11 @@ button.lf-se-story__cardhead { cursor: pointer; }
   .lf-story__hero[data-bare] .lf-proj-mbar { position: static; padding: 8px; background: none; }
   .lf-story__hero[data-bare] .lf-proj-mbar .lf-overlay-btn { color: var(--color-text-primary); background: none; }
 }
+
+/* 이 작품이 담긴 시리즈 (R09 · 시안 59 · 63) */
+.lf-workseries { display: flex; flex-direction: column; gap: var(--s-16); }
+.lf-workseries ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--s-16); margin: 0; padding: 0; list-style: none; }
+.lf-workseries li { display: flex; flex-direction: column; gap: var(--s-8); min-width: 0; padding: var(--s-12); border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-surface-1); overflow-wrap: anywhere; }
+.lf-workseries__cover { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-2); color: var(--color-text-secondary); }
+.lf-workseries__cover img { width: 100%; height: 100%; object-fit: cover; }
+.lf-workseries li > a { justify-content: center; min-height: 44px; margin-top: auto; }

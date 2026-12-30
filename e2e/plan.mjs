@@ -267,3 +267,5 @@ ORDER.push('360-waitlist-form', '361-waitlist-manage', '362-waitlist-sheet'); Ob
 ORDER.push('390-cbt-landing'); NEEDS['390-cbt-landing'] = [];
 // 선택형 3D 스토리의 편집 화면 (CREATOR_SPACE_ENABLED · STORY_3D_ENABLED): 장면 저장 · 블록 연결 · 관람 순서 · 게시까지, 임시 작품
 ORDER.push('318-story-editor'); NEEDS['318-story-editor'] = [];
+// 저장한 3D 장면으로 영상 · 카드 만들기 (STORY_3D_ENABLED)와 작품의 담긴 시리즈 — 시드의 samples 작품을 빌린 임시 작품
+ORDER.push('319-story-reuse'); NEEDS['319-story-reuse'] = [];
