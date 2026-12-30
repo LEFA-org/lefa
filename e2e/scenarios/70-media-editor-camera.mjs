@@ -28,16 +28,18 @@ export default {
       }, f);
       await page.waitForFunction((v) => document.querySelector('[data-testid="editor-preview"]')?.getAttribute('data-frame') === String(v), f);
     };
-    // 미리보기 그림 (3D는 다음 그리기에서 바뀐다 — 두 번 같은 그림이 나올 때까지)
+    // 미리보기 그림 (3D는 다음 그리기에서 바뀐다 — 두 번 같은 그림이 나올 때까지). 선택 테두리 · 툴바는 빼고 그려진 내용만 잰다 — 고른 것이 바뀐 것을 그림이 바뀐 것으로 세지 않게
     const picture = async (page) => {
       let last = null;
-      for (let i = 0; i < 20; i++) { await page.waitForTimeout(150); const now = await preview(page).screenshot(); if (last && now.equals(last)) return now; last = now; }
+      for (let i = 0; i < 20; i++) { await page.waitForTimeout(150); const now = await preview(page).screenshot({ style: '[data-testid="selection-layer"], [data-testid="selection-layer"] * { visibility: hidden !important; }' }); if (last && now.equals(last)) return now; last = now; }
       return last;
     };
     const fov = (page) => page.locator('#cam-fov').inputValue();
     const keyRows = (page) => page.getByTestId('camera-keyframes').locator('li');
+    // 재생 헤드가 첫 장면 안인가 — 아래 프레임 번호(0..80)는 첫 장면(20초 프로젝트의 Opening, 2.9 s)을 재는 것이라, 장면 길이가 바뀌어 다른 장면을 재게 되면 여기서 걸린다
+    const inScene1 = async (page) => await preview(page).getAttribute('data-scene') === await page.getByTestId('tl-scene').first().getAttribute('data-scene');
 
-    // 1. 프로젝트: 내 작품 E2E Car · Showcase(Cinematic Reveal: Orbit 5 s · Assembly 7 s · Reveal 8 s) · 9:16
+    // 1. 프로젝트: 내 작품 E2E Car · Showcase(Cinematic Reveal: Opening · Build · Reveal, 20초) · 9:16
     // 개발 서버가 처음 여는 화면의 의존성을 묶는 동안 한 번 다시 불러올 수 있다 (net::ERR_ABORTED) — 그때만 다시 간다
     await p.goto(`${base}/studio/media/new`).catch(async () => { await p.waitForTimeout(2000); await p.goto(`${base}/studio/media/new`); });
     await toSource(h1(p));
@@ -69,9 +71,10 @@ export default {
     await scrub(p, 60);
     const pos60 = await p.getByTestId('camera-position').inputValue();
     const pic60 = await picture(p);
-    await scrub(p, 110);
+    await scrub(p, 80);
+    expect(await inScene1(p), 'frame 80 is not in the first scene');
     expect(await p.getByTestId('camera-position').inputValue() !== pos60, 'the camera pose did not change along the orbit');
-    expect(!(await picture(p)).equals(pic60), 'the preview camera did not move between frames 60 and 110');
+    expect(!(await picture(p)).equals(pic60), 'the preview camera did not move between frames 60 and 80');
     await scrub(p, 55);
     const pic55 = await picture(p);
 
@@ -130,17 +133,20 @@ export default {
     expect(await fov(p) === '70', 'the field of view was not saved');
     await axe(p, 'dark editor (camera)');
 
-    // 7. Model 패널 (MLE03): 첫 장면에 조립 애니메이션 더하기 → 미리보기가 바뀐다 · Model 줄에 막대
-    await scrub(p, 100);
-    const before = await picture(p);
+    // 7. Model 패널 (MLE03): 첫 장면에 조립 애니메이션 더하기 → 첫 장면의 미리보기가 바뀐다 · Model 줄에 막대
     await p.getByRole('tab', { name: 'Model' }).click();
     await p.getByTestId('panel-model').waitFor();
+    await scrub(p, 20); // 카메라 키프레임이 아닌 프레임 (키프레임 위에서는 머리표가 조립 대신 키프레임을 말한다)
+    expect(await inScene1(p), 'frame 20 is not in the first scene');
+    const before = await picture(p);
     const anims0 = await p.getByTestId('tl-animation').count();
     await p.getByTestId('model-add').click();
     await p.waitForFunction((n) => document.querySelectorAll('[data-testid="tl-animation"]').length === n + 1, anims0);
     expect(await p.getByRole('radio', { name: 'Assemble' }).getAttribute('aria-checked') === 'true', 'the new animation is not an assembly');
     expect((await p.getByTestId('model-where').innerText()).includes('Build up'), 'the animation header is missing');
-    await scrub(p, 100);
+    await scrub(p, 20);
+    const badge = await p.getByTestId('preview-badge').innerText();
+    expect(/^Assemble · \d\d?% placed$/.test(badge), `the preview badge does not show a half-built model at frame 20: ${badge}`);
     expect(!(await picture(p)).equals(before), 'the assembly did not change the preview');
     await shot(p, 'model');
     // 종류 바꾸기: 분해 → 방향은 바깥으로, 되돌리면 조립
