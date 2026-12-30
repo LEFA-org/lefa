@@ -33,6 +33,9 @@ type Row = Record<string, unknown>;
 /** 3D 전시 설정의 기본값: 돈다 · 보통 빠르기 · 밝은 배경 */
 export const showcaseOf = (s: ShowcaseSettings | null) => ({ autoRotate: s?.autoRotate !== false, speed: s?.speed ?? 'medium', background: s?.background ?? 'studio_light', edges: s?.edges === 'off' || s?.edges === 'bold' ? s.edges : 'thin' }) as ProjectDetail['showcase'];
 
+/** 화면에 싣는 권한: 3D 보기를 끄기 전 값(viewModelBefore)은 게시 확인만 쓴다 */
+const publicPermissions = ({ viewModelBefore: _, ...p }: ProjectPermissions): ProjectPermissions => p;
+
 export async function projectById(viewerId: string | null, id: string): Promise<ProjectDetail | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const rows = await db.execute(sql`
@@ -65,7 +68,7 @@ export async function projectById(viewerId: string | null, id: string): Promise<
     publishedAt: r.published_at ? new Date(r.published_at as string).toISOString() : null, updatedAt: new Date(r.updated_at as string).toISOString(),
     owner: { ...toCreator(r.owner as Parameters<typeof toCreator>[0]), followers: r.followers as number }, following: r.following as boolean, saved: r.saved as boolean, saves: r.saves as number,
     cover: toMedia(r.cover as Parameters<typeof toMedia>[0]), media: (r.media as Parameters<typeof toMedia>[0][]).map((m) => toMedia(m)!).filter(Boolean),
-    permissions: r.permissions as ProjectPermissions, showcase: showcaseOf(r.showcase as ShowcaseSettings | null), revisions, current: revisions.find((x) => x.isCurrent) ?? null, isOwner: r.owner_id === viewerId,
+    permissions: publicPermissions(r.permissions as ProjectPermissions), showcase: showcaseOf(r.showcase as ShowcaseSettings | null), revisions, current: revisions.find((x) => x.isCurrent) ?? null, isOwner: r.owner_id === viewerId,
     rights: r.rights ? { at: (r.rights as { at: string }).at, via: (r.rights as { via: 'studio' | 'litor' }).via } : null,
     sourceDownload: (r.permissions as ProjectPermissions).sourceFile === 'everyone' && !!revisions.find((x) => x.isCurrent),
     // 04-03: kind는 주인이 고른 것, shownKind는 남에게 보이는 것. buildable은 Buildable로 보이려면 무엇이 있는지 (Studio 체크리스트)
