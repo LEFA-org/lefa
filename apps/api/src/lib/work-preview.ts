@@ -2,11 +2,14 @@
 // 부르는 쪽(loaders/project)이 주인인지 먼저 본다. 여기의 질의도 주인 조건(ownRow · storyStudio)을 다시 건다
 import { sql } from 'drizzle-orm';
 import type { ProjectPermissions } from '@lefa/db';
+import { story3dOn } from './creator-space';
 import { db } from './db';
 import { showcaseOf, type ProjectDetail } from './queries/project';
 import { mediaJson, toMedia } from './queries/shared';
 import { storyStudio } from './story';
-import { visibleStory } from './story-config';
+import { linkedBlocks, mediaRefs, visibleStory } from './story-config';
+import { publicSpace } from './story-space';
+import { gateStory, workTarget } from './story-space-server';
 import { effectiveRow, ownRow, workDraft } from './work-draft';
 import { postPublic } from './visibility';
 
@@ -40,6 +43,16 @@ export async function workPreview(userId: string, shown: ProjectDetail) {
   };
   const story = await storyStudio(userId, row.id);
   const seen = story ? visibleStory(story.draft) : null;
-  const blocks = seen?.blocks ?? [];
-  return { p, designReference: eff.designReference, designDiffNote: eff.designDiffNote, story: story && (blocks.length || seen?.tourHidden) ? { blocks, files: story.files, ...(seen?.tourHidden ? { tourHidden: true } : {}) } : null };
+  // 3D 장면: 게시가 쓰는 검증 · 허용 목록 그대로. 3D를 볼 수 있는지만 로그인하지 않은 방문자의 것으로 (loaders/project의 권한 덮어쓰기와 같다)
+  const space = seen?.points && story3dOn()
+    ? await publicSpace(await gateStory(row.id, seen, (await workTarget(db, userId, row.id, row))?.revisionId ?? null), async () => permissions.viewModel === 'everyone')
+    : null;
+  const blocks = linkedBlocks(seen?.blocks ?? [], new Set(space?.points.map((x) => x.id)));
+  const storyFiles = { ...story?.files };
+  if (story?.draft.points) {
+    const shownFiles = new Set([...mediaRefs({ blocks }).images, ...(space?.points.map((x) => x.captureId) ?? [])]);
+    for (const x of story.draft.points) if (x.capture && !shownFiles.has(x.capture.mediaId)) delete storyFiles[x.capture.mediaId]; // 안 나가는 장면의 캡처
+  }
+  const shownStory = story && (blocks.length || seen?.tourHidden || space) ? { blocks, files: storyFiles, ...(seen?.tourHidden ? { tourHidden: true } : {}), ...(space ? { space } : {}) } : null;
+  return { p, designReference: eff.designReference, designDiffNote: eff.designDiffNote, story: shownStory };
 }

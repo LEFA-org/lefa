@@ -107,7 +107,9 @@ export async function studioWorkList(ownerId: string): Promise<WorkListItem[]> {
   return list.map((w) => {
     const x = extra.get(w.id)!; const { p, d } = full.get(w.id)!; const o = views.get(w.id)!; const s = story.get(w.id);
     const published = w.status === 'published';
-    const state = published ? storyChange(s, original) : 'none';
+    // 3D 장면은 게시하면 쓸 버전(대기 중인 ready 버전, 아니면 현재)과 견준다
+    const pendingId = o.changed.includes('currentRevisionId') && numbers.has(o.values.currentRevisionId as string) ? o.values.currentRevisionId as string : null;
+    const state = published ? storyChange(s, original, pendingId ?? p.currentRevisionId) : 'none';
     const changes = published ? workChanges({ changed: o.changed, media: { cover: !!x.cover_changed, photos: !!x.photos_changed, pdf: !!x.pdf_changed }, story: state }).length : 0;
     const publishedDate = (p.contentPublishedAt ?? p.publishedAt)?.toISOString() ?? null;
     const visitor = !published || x.hidden || w.visibility === 'private' ? 'private' : changes ? 'older' : w.visibility === 'unlisted' ? 'link' : 'same';

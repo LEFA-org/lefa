@@ -5,6 +5,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { projects, revisions, type ProjectVisibility } from '@lefa/db';
 import { isUuid, recordEvent } from './analytics-events';
 import { contentError } from './content-filter';
+import { story3dOn } from './creator-space';
 import { db } from './db';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { audit } from './moderation';
@@ -12,6 +13,8 @@ import { statusChange } from './projects';
 import { mediaChanges, publishMedia } from './published-media';
 import { prepareStory, storyState, withdrawStory, type PreparedStory } from './story';
 import { STORY_PUBLISH_LIMIT } from './story-config';
+import type { SpaceTarget } from './story-space-config';
+import { sweepCaptures, workTarget } from './story-space-server';
 import { applyDraft, effectiveRow, ownRow, switchRevision, workDraft, type Project, type RevisionSwitch, type Tx } from './work-draft';
 import { workChanges, type WorkChange } from './work-draft-rules';
 
@@ -21,12 +24,13 @@ const CONFLICT: PublishError = { error: 'This work changed after you opened this
 class Changed extends Error {}
 
 /** 확인 화면이 본 것의 지문: 상태 · 공개 범위 + 유효 글 · 설정 + 초안 갤러리 · 표지 · PDF + 전시 구성 version.
- *  다른 탭에서 게시 해제 · 링크 전환한 뒤의 오래된 확인 화면이 되돌리지 못하게 상태 · 범위도 넣는다 */
-async function stampOf(x: Tx | typeof db, row: Project, values: unknown, storyVersion: number) {
+ *  다른 탭에서 게시 해제 · 링크 전환한 뒤의 오래된 확인 화면이 되돌리지 못하게 상태 · 범위도 넣는다.
+ *  3D 장면(STORY_3D_ENABLED)이 따를 대상 버전도 넣는다 — 확인 화면을 본 뒤 바뀌면 게시를 막는다 */
+async function stampOf(x: Tx | typeof db, row: Project, values: unknown, storyVersion: number, target: SpaceTarget | null | undefined) {
   const [files] = await x.execute(sql`select
       coalesce((select jsonb_agg(media_id order by position, media_id) from project_media where project_id = ${row.id}), '[]') as gallery,
       coalesce((select jsonb_agg(jsonb_build_array(revision_id, media_id) order by revision_id, media_id) from instruction_pdfs where project_id = ${row.id}), '[]') as pdfs`) as unknown as { gallery: unknown; pdfs: unknown }[];
-  return createHash('sha256').update(JSON.stringify([row.status, row.visibility, values, files!.gallery, row.coverMediaId, files!.pdfs, storyVersion])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([row.status, row.visibility, values, files!.gallery, row.coverMediaId, files!.pdfs, storyVersion, ...(target === undefined ? [] : [target?.revisionId ?? null])])).digest('hex');
 }
 
 export type PublishState = {
@@ -39,6 +43,8 @@ export type PublishState = {
   story: { version: number; state: 'none' | 'changed' | 'new' };
   /** 게시하면 바뀔 3D 버전 (ready가 아니면 모델은 나중에) */
   revision: { id: string; number: number; status: string } | null;
+  /** 3D 장면이 따를 버전 (STORY_3D_ENABLED일 때만 키가 있다) */
+  modelTarget?: SpaceTarget | null;
   /** 게시를 막는 것 (영어 문장 = 번역 키). 권리 확인은 needsRights */
   problems: string[]; needsRights: boolean;
   stamp: string;
@@ -55,13 +61,14 @@ export async function publishState(userId: string, projectId: unknown): Promise<
   const pendingId = d.changed.includes('currentRevisionId') ? d.values.currentRevisionId as string : null;
   const [pending] = pendingId ? await db.select({ id: revisions.id, number: revisions.number, status: revisions.status }).from(revisions).where(and(eq(revisions.id, pendingId), eq(revisions.projectId, row.id))) : [];
   const published = row.status === 'published';
+  const target = story3dOn() ? await workTarget(db, userId, row.id, row) : undefined;
   return {
     id: row.id, status: row.status, visibility: row.visibility, publishedAt: row.publishedAt?.toISOString() ?? null, contentPublishedAt: (row.contentPublishedAt ?? row.publishedAt)?.toISOString() ?? null,
     live: d.live, values: d.values,
     changes: published ? workChanges({ changed: d.changed, media: { cover: !!media?.cover, photos: !!media && (media.added.length > 0 || media.removed.length > 0 || media.reordered), pdf: !!media?.instructions }, story: story.state }) : [],
-    media, story: { version: story.version, state: story.state }, revision: pending ?? null,
+    media, story: { version: story.version, state: story.state }, revision: pending ?? null, ...(target === undefined ? {} : { modelTarget: target }),
     problems: await problemsOf(db, effectiveRow(row, d.values, d.changed)), needsRights: !row.rights && !row.publishedAt,
-    stamp: await stampOf(db, row, d.values, story.version),
+    stamp: await stampOf(db, row, d.values, story.version, target),
   };
 }
 
@@ -96,7 +103,7 @@ export async function publishWork(userId: string, projectId: unknown, input: Pub
   if (story.version !== state.story.version) return CONFLICT;
   let prepared: PreparedStory | null = null;
   if (story.row) {
-    const r = await prepareStory(userId, projectId, story.row);
+    const r = await prepareStory(userId, projectId, story.row, state.modelTarget?.revisionId ?? null);
     if (!('ok' in r)) return r;
     prepared = r.prepared;
   }
@@ -107,7 +114,8 @@ export async function publishWork(userId: string, projectId: unknown, input: Pub
       const row = await ownRow(tx, userId, projectId, true);
       if (!row) throw new Changed();
       const d = await workDraft(row, tx);
-      if (await stampOf(tx, row, d.values, (await storyState(userId, projectId, tx)).version) !== input.stamp) throw new Changed();
+      const target = story3dOn() ? await workTarget(tx, userId, projectId, row) : undefined;
+      if (await stampOf(tx, row, d.values, (await storyState(userId, projectId, tx)).version, target) !== input.stamp) throw new Changed();
       const { before } = await applyDraft(tx, userId, projectId);
       await publishMedia(projectId, tx);
       const old = prepared ? await prepared.apply(tx) : [];
@@ -126,6 +134,7 @@ export async function publishWork(userId: string, projectId: unknown, input: Pub
   // (3) tx 뒤
   await prepared?.drop(done.old);
   const revision = await switchRevision(userId, projectId);
+  await sweepCaptures(userId, projectId);
   if (done.first) await recordEvent({ kind: 'work_published', target: { kind: 'project', id: projectId }, ownerId: userId, viewerId: userId, detail: input.visibility });
   return { ok: true, revision };
 }

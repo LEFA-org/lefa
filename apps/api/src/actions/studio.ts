@@ -28,6 +28,7 @@ import { STOCK_SHOWCASE } from '@api/lib/showcase-stock';
 import { saveLink } from '@api/lib/project-links';
 import { dropWorkTour } from '@api/lib/web-tours';
 import { dropWorkStory, withdrawStory } from '@api/lib/story';
+import { dropWorkCaptures } from '@api/lib/story-space-server';
 import { dropWorkJournal } from '@api/lib/journal';
 import { applyDraft, clearDraft, dropDraftRevision, effectiveRow, saveWork, stageRevision, switchRevision, tagsOf, workDraft } from '@api/lib/work-draft';
 import { DRAFT_KEYS, flatten, same } from '@api/lib/work-draft-rules';
@@ -245,6 +246,7 @@ export async function deleteProject(id: string): Promise<void> {
     const dropJournal = await dropWorkJournal(v.id, id); // 제작 일지의 사진 · 영상 (작품을 지운 뒤 아무 데서도 안 쓰면)
     await db.delete(projects).where(eq(projects.id, id));
     await dropJournal();
+    await dropWorkCaptures(v.id, id); // 3D 장면 캡처 (스토리 줄이 지워진 뒤)
   }
   redirect('/studio/projects?deleted=1');
 }
