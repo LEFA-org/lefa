@@ -10,7 +10,7 @@ const url = process.env.DATABASE_URL_TEST;
 /** litor-pack이 쓰는 모양의 작은 model.glb: 노드 · 메시 이름이 부품 번호, 뿌리 노드 이름은 작품 이름 */
 function glb(bin: Buffer): Buffer {
   const doc = {
-    asset: { version: '2.0', generator: 'litor_pack 0' }, scene: 0, scenes: [{ nodes: [1] }],
+    asset: { version: '2.0', generator: 'litor_pack 0' }, scene: 0, scenes: [{ name: 'My secret base', nodes: [1] }],
     nodes: [{ name: '3001pr0042', mesh: 0, extras: { part: 0, levels: [3, 3, 3], instances: [0] } }, { name: 'My secret base', children: [0] }],
     meshes: [{ name: '3001pr0042', extras: { part: 0, levels: [3, 3, 3] }, primitives: [{ attributes: { POSITION: 0 } }] }],
     materials: [{ name: 'opaque' }], accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 1] }],
@@ -144,10 +144,10 @@ describe.skipIf(!url)('public 3D package files', () => {
     for (const revision of [open, hidden]) {
       for (const as of [who.visitor, null]) {
         const m = await json(revision, 'manifest.json', as);
-        expect(m.model).toEqual({ ...MANIFEST.model, source_name: '', source_hash: '' });
+        expect(m.model).toEqual({ ...MANIFEST.model, name: '', source_name: '', source_hash: '' }); // 이름은 옛 작품 제목일 수 있다
         expect(m.unmatched).toEqual({ undrawn: ['2'], skipped: [{ designation: '', count: 3 }] });
         expect({ ...m, model: MANIFEST.model, unmatched: MANIFEST.unmatched }).toEqual(MANIFEST);
-        expect(await json(revision, 'revision.json', as)).toEqual({ ...DIFF, parent_hash: null });
+        expect(await json(revision, 'revision.json', as)).toEqual({ ...DIFF, parent_hash: 'hidden' }); // 비어 있지 않아야 '이 버전에서 바뀐 점' 단추가 남는다
       }
     }
   });
@@ -163,14 +163,37 @@ describe.skipIf(!url)('public 3D package files', () => {
     expect(out.total).toBe(body.length);
     expect(out.jsonLength % 4).toBe(0);
     expect(out.rest.equals(src.rest)).toBe(true);
-    for (const x of [...src.json.nodes, ...src.json.meshes]) delete x.name;
+    for (const x of [...src.json.scenes, ...src.json.nodes, ...src.json.meshes]) delete x.name;
     expect(out.json).toEqual(src.json);
-    // 부품 목록을 보여 주면 손대지 않는다
-    expect((await bytes(open, 'model.glb', who.visitor)).body.equals(model)).toBe(true);
+  });
+
+  it('removes only the root node and scene names (the old title) when the parts list is shown', async () => {
+    for (const as of [who.visitor, null]) {
+      const { r, body } = await bytes(open, 'model.glb', as);
+      expect(Number(r.headers.get('content-length'))).toBe(body.length);
+      expect(body.toString('utf8')).not.toContain('My secret base');
+      const out = glbParts(body); const src = glbParts(model);
+      expect(out.total).toBe(body.length);
+      expect(out.rest.equals(src.rest)).toBe(true);
+      delete src.json.scenes[0].name; delete src.json.nodes[1].name;
+      expect(out.json).toEqual(src.json);
+    }
+  });
+
+  it('does not send the access the maker had before turning 3D off to visitors', async () => {
+    const post = await pinned(open);
+    const projectId = projectOf[open]!;
+    await db.update(t.projects).set({ permissions: { ...t.DEFAULT_PERMISSIONS, viewModelBefore: 'followers' } }).where(o.eq(t.projects.id, projectId));
+    try {
+      for (const as of [who.visitor, null]) {
+        expect(await load('project', `/projects/${projectId}`, { id: projectId }, as, { tab: '3d' })).not.toContain('viewModelBefore');
+        expect(await load('post', `/posts/${post}`, { id: post }, as, { mode: '3d' })).not.toContain('viewModelBefore');
+      }
+    } finally { await db.update(t.projects).set({ permissions: t.DEFAULT_PERMISSIONS }).where(o.eq(t.projects.id, projectId)); }
   });
 
   it('gives a redacted copy its own cache tag', async () => {
-    for (const [revision, file] of [[hidden, 'model.glb'], [hidden, 'parts.json'], [open, 'manifest.json'], [open, 'revision.json']] as const) {
+    for (const [revision, file] of [[hidden, 'model.glb'], [hidden, 'parts.json'], [open, 'manifest.json'], [open, 'revision.json'], [open, 'model.glb']] as const) {
       const mine = (await get(revision, file, who.owner)).headers.get('etag')!;
       const theirs = await get(revision, file, who.visitor);
       const tag = theirs.headers.get('etag')!;

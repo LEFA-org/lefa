@@ -53,7 +53,14 @@ describe.skipIf(!url)('explore gallery: one creator does not fill a stretch', ()
     await db.delete(t.users).where(o.inArray(t.users.id, users));
   });
 
-  for (const sort of ['recent', 'popular', 'recommended']) {
+  it('recent: newest first stays newest first, even when one creator fills the page', async () => {
+    const one = await load('sort=recent');
+    const both = await load('sort=recent&page=2');
+    expect(one.items.map((x) => x.id)).toEqual(newestFirst.slice(0, 30));
+    expect(both.items.map((x) => x.id)).toEqual(newestFirst);
+  });
+
+  for (const sort of ['popular', 'recommended']) {
     it(`${sort}: the other creators come up, and two pages hold every work once`, async () => {
       const one = await load(`sort=${sort}`);
       const both = await load(`sort=${sort}&page=2`);
@@ -72,7 +79,7 @@ describe.skipIf(!url)('explore gallery: one creator does not fill a stretch', ()
   it('with the creator space off the order is the one from before', async () => {
     process.env.CREATOR_SPACE_ENABLED = '0';
     try {
-      const r = await load('sort=recent');
+      const r = await load('sort=popular');
       expect(r.items.map((x) => x.id)).toEqual(newestFirst.slice(0, 30));
     } finally { process.env.CREATOR_SPACE_ENABLED = '1'; }
   });

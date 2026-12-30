@@ -57,7 +57,8 @@ export async function galleryProjects(viewerId: string | null, f: GalleryFilters
     : f.sort === 'popular' ? sql`${popularity} desc, pr.published_at desc`
     : sql`(${popularity} + 1) / power(extract(epoch from (now() - coalesce(pr.published_at, pr.updated_at))) / 86400 + 2, 0.8) * ${interestFactor(viewerId ? await interestsOf(viewerId) : [], sql`pr.category`)} desc`;
   const cond = sql.join(where, sql` and `);
-  const rows = f.spread ? await spreadRows(viewerId, cond, order, limit)
+  // 최신순은 섞지 않는다
+  const rows = f.spread && f.sort !== 'recent' ? await spreadRows(viewerId, cond, order, limit)
     : await db.execute(sql`${cardSelect(viewerId)} where ${cond} order by ${order} limit ${limit}`);
   const [t] = await db.execute(sql`select count(*)::int as n from projects pr where ${cond}`) as unknown as { n: number }[];
   // 프로필이 없는 주인(지운 계정의 남은 행)의 프로젝트는 건너뛴다 — 피드와 같게

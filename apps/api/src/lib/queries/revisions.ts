@@ -17,7 +17,8 @@ export async function revisionAccess(viewerId: string | null, revisionId: string
   const r = rows[0];
   if (!r) return null;
   const owner = viewerId === r.owner_id;
-  const perms = r.permissions as ProjectPermissions;
+  // viewModelBefore는 게시 확인만 쓴다 — 여기서 돌려주는 값은 방문자 화면에도 실린다
+  const { viewModelBefore: _, ...perms } = r.permissions as ProjectPermissions;
   const visible = owner || (r.published_at !== null && r.reachable === true && r.blocked !== true); // 링크 공개 프로젝트의 모델도 주소를 아는 사람은 본다. 서로 차단했으면 아니다
   const allowed = (who: ProjectPermissions['viewModel']) => owner || (visible && (who === 'everyone' || (who === 'followers' && (r.follows as boolean))));
   const canView = allowed(perms.viewModel);
