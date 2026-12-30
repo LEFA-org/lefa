@@ -272,6 +272,14 @@ export default {
       await phone.goto(show);
       await stageReady(root(phone));
       await phoneOk(phone, 'phone hero');
+      // 머리줄 단추의 글이 잘리지 않는다
+      for (const width of [390, 360]) {
+        await phone.setViewportSize({ width, height: 844 });
+        const cut = await phone.evaluate(() => [...document.querySelectorAll('.lf-showp__top .ult-button, .lf-showp__top .ult-button *')]
+          .filter((e) => (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis') || e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.textContent));
+        expect(!cut.length, `phone ${width}px: the top bar cuts off ${JSON.stringify(cut)}`);
+      }
+      await phone.setViewportSize({ width: 390, height: 844 });
       await scrollTo(phone, sceneSel('presents'));
       await phoneOk(phone, 'phone scene');
       await axe(phone, 'phone scene');

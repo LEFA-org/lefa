@@ -97,7 +97,7 @@ export type ShowcaseModel = { number: number; status: 'uploaded' | 'converting' 
 /** 사진·3D 탭의 구역 (D31): 사진 = 표지 · 갤러리 · 사진 동작 / 3D 모델 = 뷰어 · 촬영 · 방문자용 3D 표시 · 모델 파일. 한 구역 = 한 대상 */
 export type ShowcaseSection = 'photos' | 'model';
 
-export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, onMediaLab, onMake, pick = null, modelNote = null, afterPhotos = null, shelf = null, section, onSection }: {
+export function CoverGallery({ projectId, media, coverId, changes = null, model = null, importHref, addModel, modelStage, modelPanel, modelSide, modelEditor = null, onMediaLab, onMake, pick = null, modelNote = null, afterPhotos = null, shelf = null, section, onSection }: {
   projectId: string; media: StudioPhoto[]; coverId: string | null; changes?: MediaChanges | null; model?: ShowcaseModel | null; importHref: string;
   onMediaLab?: (m: MediaRef, label: string) => void; pick?: string | null;
   /** 사진을 올린 직후의 "이 사진으로 만들기" — "새로 만들기"로 간다 */
@@ -112,6 +112,8 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   section: ShowcaseSection; onSection: (s: ShowcaseSection) => void;
   /** 모델이 아직 없을 때의 Add 3D model (ModelUpload 하나 — 모델이 있으면 modelPanel 안에 있다) */
   addModel: ReactNode; modelStage: ReactNode; modelPanel: ReactNode; modelSide: ReactNode;
+  /** 3D 장면 편집. 화면 안에 그리면(.lf-sced--inline) 뷰어 · 파일 · 표시 설정을 가리고 3D 모델 구역을 다 쓴다 */
+  modelEditor?: ReactNode;
 }) {
   const t = useT();
   const fresh = new Set(changes?.added ?? []); const gone = changes?.removed ?? [];
@@ -420,6 +422,7 @@ export function CoverGallery({ projectId, media, coverId, changes = null, model 
   return (<>
     <div className="lf-sc" data-section={section} hidden={!!touched}>
       {section === 'photos' ? photosView : modelView}
+      {modelEditor && <div className="lf-sc__editor" hidden={section !== 'model'}>{modelEditor}</div>}
       {/* 방문자용 3D 표시는 폼 칸이 있어 늘 그려 두고 3D 모델 구역에서만 보인다 */}
       <div hidden={section !== 'model' || !model} className="lf-sc__side">{modelSide}</div>
       {addPhotos}

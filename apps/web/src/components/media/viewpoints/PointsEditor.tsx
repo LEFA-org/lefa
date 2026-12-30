@@ -63,7 +63,7 @@ export function PointsEditor({ sh, tour = false, onDone }: { sh: Shell; /** 웹 
   const remove = (id: string) => { const i = points.findIndex((x) => x.id === id); if (run((x) => removeViewpoint(x, id))) select(points[i + 1]?.id ?? points[i - 1]?.id ?? null); };
   const patch = (id: string, v: Parameters<typeof updateViewpoint>[2], key?: string) => run((x) => updateViewpoint(x, id, v), key);
 
-  const regionOf = (v: PhotoViewpoint) => { const d = dims[v.source.fileId]; return d ? cropRect(d, ratio, v.source) : null; };
+  const regionOf = (v: PhotoViewpoint) => { const d = dims[v.source.fileId]; return d && !v.source.whole ? cropRect(d, ratio, v.source) : null; };
   const thumb = (v: (typeof points)[number]) => (isPhotoViewpoint(v) && !invalid.has(v.id) ? <CropThumb url={files[v.source.fileId]?.url} region={regionOf(v)} /> : <span className="lf-vp-thumb lf-vp-thumb--gone" aria-hidden><TriangleAlert size={18} /></span>);
   const nameOf = (v: (typeof points)[number], i: number) => v.title || t('Viewing point {n}', { n: i + 1 });
 
@@ -199,7 +199,7 @@ export function PointsEditor({ sh, tour = false, onDone }: { sh: Shell; /** 웹 
   // ── 오른쪽 ──
   const other: MediaAspect = s.aspect === '1:1' ? '4:5' : '1:1';
   const curDims = cur && isPhotoViewpoint(cur) ? dims[cur.source.fileId] : undefined;
-  const keeps = card && cur && isPhotoViewpoint(cur) && !invalid.has(cur.id) && curDims ? fitNote(curDims, ratio, cardImageRatio(other), cur.source) : null;
+  const keeps = card && cur && isPhotoViewpoint(cur) && !invalid.has(cur.id) && !cur.source.whole && curDims ? fitNote(curDims, ratio, cardImageRatio(other), cur.source) : null;
   const side = !phone && (
     <aside className="lf-vp-side" aria-label={t('Selected point')}>
       {cur ? (

@@ -123,6 +123,8 @@ body:has(.lf-showp--exhibit) .lf-fbk-fab { display: none; }
 
 @media (max-width: 859px), (orientation: portrait) {
   .lf-showp__wide { display: none; }
+  /* 단추 글이 잘리지 않게 (390px) */
+  .lf-showp__top { gap: 6px; padding-left: 12px; padding-right: 12px; }
   .lf-showp__stage .lf-showp__title { top: max(84px, 12svh); }
   .lf-showp__title { font-size: min(15vw, 12svh); }
   .lf-showp[data-long] .lf-showp__title { font-size: min(9.5vw, 8svh); }

@@ -83,7 +83,7 @@ export function RegionCanvas({ url, dims, ratio, points, selected, relocating, c
       <img src={url} alt="" draggable={false} onPointerDown={draw} />
       {dims && [...points].sort((a) => (a.point.id === selected ? 1 : -1)).map(({ point, n }) => {
         const focus = live?.id === point.id ? live.focus : point.source;
-        const r = cropRect(dims, ratio, focus); const on = point.id === selected;
+        const r = 'whole' in focus && focus.whole ? { x: 0, y: 0, w: 1, h: 1 } : cropRect(dims, ratio, focus); const on = point.id === selected;
         return (
           <div key={point.id} className="lf-vp-region" data-on={on || undefined} style={pct(r)} data-testid={`vp-region-${n}`} onPointerDown={on ? move(point, r) : undefined}>
             <button type="button" className="lf-vp-badge" data-testid={`vp-pin-${n}`} aria-pressed={on} aria-label={t('Viewing point {n}. Arrow keys move it, plus and minus resize it.', { n })}

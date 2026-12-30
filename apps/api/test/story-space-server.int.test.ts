@@ -6,6 +6,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { putPoint, withBlocks } from '../src/lib/story-space';
+import type { StoryDoc } from '../src/lib/story-config';
 import { STORY_SPACE_LIMITS } from '../src/lib/story-space-config';
 import { point, step } from './fixtures/story-space';
 
@@ -431,6 +433,85 @@ describe.skipIf(!url)('3D story server', () => {
       expect(await reasons()).toEqual(['no_model', 'no_model']);
       await storage.remove(key);
       expect(await reasons()).toEqual(['no_model', 'no_model']);
+    });
+  });
+
+  describe('editor screens', () => {
+    const page = (name: string, id: string, as: Who | null) => load(name, id, as);
+    const draftOf = async (id: string) => (await row(id)).draft as unknown as StoryDoc;
+
+    it('keeps every scene when only the block list changes, and loses them without withBlocks', async () => {
+      const s = await seeded();
+      const loaded = (await page('studio-project-story', s.id, who.me)).draft as StoryDoc;
+      const blocks = [...loaded.blocks, { id: 'words', type: 'statement' as const, hidden: false, data: { title: '', text: 'Why', pointIds: ['p1'] } }];
+      expect(await rpc('stories', 'saveStory', [s.id, { ...withBlocks(loaded, blocks), space: 1 }, 1])).toEqual({ ok: true, version: 2 });
+      expect(await draftOf(s.id)).toMatchObject({ points: [{ id: 'p1' }, { id: 'p2' }], tour: { enabled: true }, display3d: 'live' });
+      // 화면이 {blocks}만 남기면 space: 1 저장은 3D 칸을 지운 것으로 읽는다 — withBlocks가 있어야 하는 까닭
+      const unlinked = blocks.map(({ data: { pointIds: _, ...data }, ...b }) => ({ ...b, data }));
+      expect(await rpc('stories', 'saveStory', [s.id, { blocks: unlinked, space: 1 }, 2])).toEqual({ ok: true, version: 3 });
+      expect((await draftOf(s.id)).points).toBeUndefined();
+    });
+
+    it('saves what the scene panel makes, and only for the owner', async () => {
+      const w = await work(); const a = await capture(w.id);
+      const made = putPoint({ blocks: [] }, scene('p1', a, w.rev) as never, 1600);
+      if (!made.ok) throw new Error(made.error);
+      const doc = { ...made.doc, space: 1 };
+      expect(await rpc('stories', 'saveStory', [w.id, doc, 0], who.other)).toMatchObject({ code: 'NOT_FOUND' });
+      expect(await rpc('stories', 'saveStory', [w.id, doc, 0], null)).not.toMatchObject({ ok: true });
+      expect(await rpc('stories', 'saveStory', [w.id, doc, 0])).toEqual({ ok: true, version: 1 });
+      expect((await draftOf(w.id)).tour!.steps).toEqual([{ pointId: 'p1', holdMs: 8000, transitionMs: 1600 }]);
+    });
+
+    it('gives the 3D model tab the saved scenes, for the owner and with the flag only', async () => {
+      const s = await seeded();
+      const mine = await page('studio-project', s.id, who.me);
+      expect(mine.scenes).toMatchObject({ version: 1, publishedAt: null, viewModel: 'everyone', target: { revisionId: s.rev, number: 1 } });
+      expect(mine.scenes.draft.points.map((p: any) => p.id)).toEqual(['p1', 'p2']);
+      expect(mine.scenes.files[s.a].url).toContain('/scene-');
+      expect(await page('studio-project', s.id, who.other)).toBeUndefined();
+      process.env.STORY_3D_ENABLED = '';
+      expect((await page('studio-project', s.id, who.me)).scenes).toBeUndefined();
+    });
+
+    it('counts the publish page like a publish does and carries the draft only when there are scenes', async () => {
+      const s = await seeded({ blocks: [block('scenes', ['p1', 'p2']), block('off', ['p1'], { hidden: true }), { id: 'words', type: 'statement', hidden: false, data: { title: '', text: 'Why' } }] });
+      const before = await page('studio-project-publish', s.id, who.me);
+      expect(before.page.story.after).toBe(story.publishable(await row(s.id)).blocks.length);
+      expect(before.page.story.after).toBe(2);
+      expect(before.page.space.scenes.map((x: any) => [x.pointId, x.out])).toEqual([['p1', 'live'], ['p2', 'live']]);
+      expect(before.page.edit).toMatchObject({ version: 1, draft: { points: [{ id: 'p1' }, { id: 'p2' }] } });
+      expect(before.page.edit.files[s.a].url).toContain('/scene-');
+      expect(await page('studio-project-publish', s.id, who.other)).toBeUndefined();
+      const plain = await work();
+      await rpc('stories', 'saveStory', [plain.id, { blocks: [{ id: 'words', type: 'statement', data: { text: 'Why' } }] }, 0]);
+      const without = (await page('studio-project-publish', plain.id, who.me)).page;
+      expect([without.space, without.edit]).toEqual([undefined, undefined]);
+      // 꺼져 있으면 옛 화면
+      process.env.STORY_3D_ENABLED = '';
+      const off = (await page('studio-project-publish', s.id, who.me)).page;
+      expect([off.space, off.edit]).toEqual([undefined, undefined]);
+    });
+
+    it('shows where a journal entry is used before it is deleted, and the source of each excerpt', async () => {
+      const w = await work();
+      const made = (await rpc('journal', 'createJournalEntry', [w.id])).entry;
+      const saved = (await rpc('journal', 'saveJournalEntry', [made.id, made.version, { title: 'Trunk', madeOn: '2026-06-01', body: 'Full note', excerptText: 'Short note' }])).entry;
+      const impact = async (as: Who | null = who.me, id: string = made.id) => rpc('journal', 'journalImpact', [id], as);
+      expect(await impact()).toEqual({ ok: true, impact: { published: 0, draft: false } });
+      expect(await rpc('journal', 'addJournalToStory', [w.id, [saved.id]])).toMatchObject({ ok: true });
+      expect(await impact()).toEqual({ ok: true, impact: { published: 0, draft: true } });
+      expect((await load('studio-project-story', w.id, who.me)).journal).toEqual({ [made.id]: { title: 'Trunk', body: 'Full note', needsCheck: false } });
+      const version = (await row(w.id)).version;
+      await publish(w.id, version);
+      expect(await impact()).toEqual({ ok: true, impact: { published: 1, draft: true } });
+      expect(await impact(who.other)).toMatchObject({ code: 'NOT_FOUND' });
+      expect(await impact(who.me, randomUUID())).toMatchObject({ code: 'NOT_FOUND' });
+      expect(await impact(who.me, 'not-an-id')).toMatchObject({ code: 'NOT_FOUND' });
+      expect((await send('journal', 'journalImpact', wire.encode([made.id]), null)).data).not.toMatchObject({ ok: true });
+      process.env.STORY_3D_ENABLED = '';
+      expect(await impact()).toEqual({ ok: true, impact: null });
+      expect((await load('studio-project-story', w.id, who.me)).journal).toBeUndefined();
     });
   });
 

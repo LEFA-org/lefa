@@ -1,0 +1,38 @@
+/* 이 장면으로 만들기 (D06 · 시안 54 · 55) */
+.lf-reuse-open.ult-button { min-height: 44px; }
+.lf-reuse { width: min(920px, calc(100vw - 24px)); max-width: none; }
+.lf-reuse .ult-button { min-height: 44px; }
+.lf-reuse .ult-icon-button { min-width: 44px; min-height: 44px; }
+.lf-reuse__state { display: flex; flex-direction: column; align-items: center; gap: var(--s-12); padding: var(--s-24) 0; text-align: center; }
+.lf-reuse__state p { margin: 0; }
+.lf-reuse__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--s-24); }
+.lf-reuse__label { font-weight: 600; }
+.lf-reuse__formats { display: flex; flex-direction: column; gap: var(--s-12); min-width: 0; margin: 0; padding: 0; border: 0; }
+.lf-reuse__formats legend { margin-bottom: var(--s-12); padding: 0; }
+.lf-reuse__format { display: flex; align-items: center; gap: var(--s-12); padding: var(--s-12) var(--s-16); border: 1px solid var(--color-border-subtle); border-radius: 12px; cursor: pointer; }
+.lf-reuse__format:has(input:checked) { border-color: var(--color-action-primary); box-shadow: inset 0 0 0 1px var(--color-action-primary); }
+.lf-reuse__formattext, .lf-reuse__scenetext { display: flex; align-items: center; gap: var(--s-12); min-width: 0; }
+.lf-reuse__formattext > svg { flex: none; }
+.lf-reuse__formattext > span, .lf-reuse__scenetext > span:last-child, .lf-reuse__note > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.lf-reuse__side { display: flex; flex-direction: column; gap: var(--s-12); min-width: 0; }
+.lf-reuse__scenes { display: flex; flex-direction: column; gap: var(--s-8); margin: 0; padding: 0; list-style: none; }
+.lf-reuse__scene { display: flex; flex-direction: column; gap: var(--s-8); padding: var(--s-8) var(--s-12); border: 1px solid var(--color-border-subtle); border-radius: 12px; }
+.lf-reuse__row { display: flex; align-items: center; gap: var(--s-8); }
+.lf-reuse__row > label { flex: 1; display: flex; align-items: center; gap: var(--s-12); min-width: 0; min-height: 44px; cursor: pointer; }
+.lf-reuse__scenetext img, .lf-reuse__noimg { flex: none; width: 64px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--color-bg-surface-2); }
+.lf-reuse__scene[data-off] .lf-reuse__scenetext img { opacity: .6; }
+.lf-reuse__moves { display: flex; flex: none; }
+.lf-reuse__title { display: flex; flex-direction: column; gap: var(--s-4); }
+.lf-reuse__title [data-over] { color: var(--color-feedback-danger); }
+.lf-reuse__note { display: flex; gap: var(--s-12); margin: 0; padding: var(--s-12) var(--s-16); border-radius: 12px; background: var(--color-feedback-info-bg); }
+.lf-reuse__note > svg { flex: none; margin-top: 2px; }
+.lf-reuse__error { margin: 0; color: var(--color-feedback-danger); }
+
+@media (max-width: 760px) {
+  /* 전체 화면 (시안 55): 닫기는 위의 ×, 만들기 단추는 아래에 붙는다 */
+  .lf-reuse { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; overflow-y: auto; }
+  .lf-reuse__body { grid-template-columns: minmax(0, 1fr); gap: var(--s-16); }
+  .lf-reuse__cancel.ult-button { display: none; }
+  .lf-reuse__go.ult-button { width: 100%; }
+  .lf-reuse .ult-dialog__footer { position: sticky; bottom: calc(var(--s-24) * -1); z-index: 1; margin-bottom: calc(var(--s-24) * -1); padding: var(--s-12) 0 var(--s-24); background: var(--color-bg-surface-2); }
+}

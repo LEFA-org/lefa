@@ -1,0 +1,146 @@
+/* 선택형 3D 장면의 편집 · 게시 확인 (components/story/edit/space) */
+.lf-s3d__thumb { display: grid; place-items: center; flex: none; width: 64px; height: 48px; overflow: hidden; border-radius: 8px; background: var(--color-bg-surface-2); }
+.lf-s3d__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+ul.lf-s3d__list, ol.lf-s3d__list, .lf-s3d__linked, .lf-s3d__impact, .lf-sced__parts ul { list-style: none; margin: 0; padding: 0; }
+ul.lf-s3d__list, ol.lf-s3d__list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-s3d__row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; }
+.lf-s3d__meta { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lf-s3d__meta > .ult-tag { align-self: flex-start; }
+.lf-s3d__acts { display: flex; align-items: center; flex: none; gap: 2px; }
+.lf-s3d__acts .ult-button, .lf-s3d__row .ult-button { min-width: 44px; min-height: 44px; }
+.lf-s3d__pick.ult-choice { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 44px; }
+.lf-s3d__public { display: flex; align-items: center; gap: 8px; }
+.lf-s3d__public .ult-choice { justify-content: center; min-width: 44px; min-height: 44px; }
+.lf-s3d__panel .ult-button, .lf-s3d__tour .ult-button, .lf-s3d__fix .ult-button, .lf-sced .ult-button, .lf-s3d__source .ult-button { min-height: 44px; min-width: 44px; }
+.lf-s3d__tour select, .lf-sced select { min-height: 44px; }
+.lf-s3d__field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lf-s3d__field small, .lf-s3d__field > span > small { color: var(--color-text-secondary); font-weight: 400; }
+.lf-s3d__field input { min-height: 44px; }
+.lf-s3d__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-s3d__chips legend { margin-bottom: 6px; padding: 0; }
+.lf-s3d__chips label { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border-default); border-radius: 999px; cursor: pointer; }
+.lf-s3d__chips label[data-on] { border-color: var(--color-text-primary); font-weight: 600; }
+.lf-s3d__chips input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.lf-s3d__chips label:has(:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-s3d__switch { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.lf-s3d__switch > label:not(.ult-choice) { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; cursor: pointer; }
+.lf-s3d__switch .ult-choice { justify-content: center; min-width: 44px; min-height: 44px; }
+.lf-s3d__impact { display: flex; flex-direction: column; gap: 10px; }
+.lf-s3d__impact li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: 10px; }
+
+/* D01 · 시점 저장: 넓으면 뷰어 | 입력, 휴대폰은 화면 전체에 위아래 */
+.ult-dialog.lf-sced { width: min(1120px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.lf-sced .ult-dialog__body { overflow: auto; min-height: 0; }
+.lf-sced .ult-dialog__close { min-width: 44px; min-height: 44px; }
+.lf-sced__cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.lf-sced__left { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-sced__frame { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; background: #e9e7e3; }
+.lf-sced__canvas { position: absolute; inset: 0; touch-action: none; }
+.lf-sced__canvas canvas { display: block; }
+.lf-sced__frame[data-pick] canvas { cursor: crosshair; }
+.lf-sced__state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; color: #1c1b19; }
+.lf-sced__form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-sced__parts { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lf-sced__parts ul { display: flex; flex-direction: column; gap: 4px; }
+.lf-sced__parts li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.lf-sced__dot { flex: none; width: 14px; height: 14px; border-radius: 999px; border: 1px solid var(--color-border-default); }
+.lf-sced__none { display: flex; flex-direction: column; gap: 2px; padding: 14px; text-align: center; border: 1px dashed var(--color-border-default); border-radius: 10px; }
+.lf-sced__more { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; border-top: 1px solid var(--color-border-subtle); }
+.lf-sced__more > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0; text-align: left; color: inherit; font: inherit; background: none; border: 0; cursor: pointer; }
+.lf-sced__more > button[aria-expanded='true'] svg { transform: rotate(180deg); }
+.lf-sced__more > button + p { margin: -8px 0 0; }
+.lf-sced .lf-s3d__field > span, .lf-sced__swatches legend { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; }
+.lf-sced__swatches small { color: var(--color-text-secondary); font-weight: 400; }
+.lf-sced .lf-s3d__chips label { border-radius: var(--radius-md); }
+.lf-sced__swatches { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-sced__swatches legend { margin-bottom: 6px; padding: 0; }
+.lf-sced__swatches label { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); cursor: pointer; }
+.lf-sced__swatches label[data-on] { background: var(--color-state-selected, var(--color-bg-surface-3)); }
+.lf-sced__swatches label[data-on] .lf-sced__swatch { outline: 2px solid var(--color-text-primary); outline-offset: 1px; }
+.lf-sced__swatches label:has(:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.lf-sced__swatches input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.lf-sced__swatch { width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--color-border-default); }
+/* 원래 색: 빗금 */
+.lf-sced__swatch[data-none] { background: linear-gradient(135deg, transparent calc(50% - 1px), var(--color-text-secondary) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
+.lf-sced__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lf-sced__parts li { padding: 6px 4px 6px 12px; border-radius: var(--radius-md); background: var(--color-bg-surface-3); }
+.lf-sced__rest { align-self: flex-start; }
+.lf-sced__shade { position: absolute; pointer-events: none; box-shadow: 0 0 0 2000px rgb(28 27 25 / .1); outline: 1px solid rgb(28 27 25 / .18); }
+/* 3D 모델 탭의 데스크톱: 큰 뷰어(왼쪽) + 패널(오른쪽) — 시안 27 · 28 · 29 · 34~36 */
+.lf-sc__editor { grid-column: 1 / -1; min-width: 0; }
+.lf-sc__editor[hidden] { display: none; }
+.lf-sc[data-section="model"]:has(.lf-sced--inline) > :is(.lf-sc__viewer, .lf-sc__file, .lf-sc__side) { display: none; }
+.lf-sced--inline .lf-sced__cols { grid-template-columns: minmax(0, 1fr) 376px; gap: 24px; }
+.lf-sced--inline .lf-sced__left { top: 16px; }
+.lf-sced--inline .lf-sced__frame { aspect-ratio: auto; height: clamp(460px, calc(100dvh - 200px), 700px); }
+.lf-sced__card { display: flex; flex-direction: column; gap: 16px; padding: 16px; min-width: 0; }
+.lf-sced__cardhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-sced__cardhead h2 { margin: 0; font-size: 18px; outline: none; }
+.lf-sced__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.lf-sced__actions .lf-sced__delete { margin-right: auto; }
+.lf-sced__hint { position: absolute; top: 12px; left: 12px; right: 68px; width: fit-content; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-md); background: var(--color-bg-surface-2); border: 1px solid var(--color-border-subtle); color: var(--color-text-primary); pointer-events: none; }
+.lf-sced__hint svg { flex: none; }
+.lf-sced__full.ult-icon-button { position: absolute; top: 12px; right: 12px; min-width: 44px; min-height: 44px; background: var(--color-bg-surface-2); }
+.lf-sced__edge { position: absolute; left: 0; right: 0; bottom: 3px; margin: 0; text-align: center; font-size: 11px; line-height: 14px; color: #3a3935; pointer-events: none; }
+.lf-sced__frame:fullscreen { height: 100%; border-radius: 0; }
+
+/* D02 미리보기 · R03 */
+.lf-s3d__linked { display: flex; flex-direction: column; gap: 16px; }
+.lf-s3d__linked li { display: flex; flex-direction: column; gap: 6px; }
+.lf-s3d__linked img, .lf-s3d__preview img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
+.lf-s3d__source { display: flex; flex-direction: column; gap: 8px; }
+.lf-s3d__source > .ult-tag { align-self: flex-start; }
+.lf-s3d__source figure { margin: 0; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: 10px; }
+.lf-s3d__source figure p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* D03 · 관람 순서, 끊긴 장면 */
+.lf-s3d__tour, .lf-s3d__fix { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-s3d__tour > .lf-row h2, .lf-s3d__fix h2 { margin: 0; }
+.lf-s3d__tourcols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.lf-s3d__step { display: grid; grid-template-columns: minmax(0, 1fr) 140px 100px auto; align-items: end; gap: 8px; padding: 10px; border: 1px solid var(--color-border-default); border-radius: 12px; }
+.lf-s3d__step[data-current] { border-color: var(--color-text-primary); }
+.lf-s3d__step label { display: flex; flex-direction: column; gap: 4px; }
+.lf-s3d__stephead { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 0; text-align: left; color: inherit; font: inherit; background: none; border: 0; cursor: pointer; }
+.lf-s3d__preview { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.lf-s3d__preview p { margin: 0; }
+.lf-s3d__start { display: flex; flex-direction: column; gap: 6px; }
+.lf-s3d__start p { margin: 0; }
+.lf-s3d__start label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border-default); border-radius: 10px; cursor: pointer; }
+.lf-s3d__start label[data-on] { border-color: var(--color-text-primary); font-weight: 600; }
+.lf-s3d__broken { display: flex; flex-direction: column; gap: 10px; list-style: none; }
+.lf-s3d__help dl { margin: 8px 0; }
+.lf-s3d__help dt { font-weight: 600; margin-top: 10px; }
+.lf-s3d__help dd { margin: 2px 0 0; color: var(--color-text-secondary); }
+
+/* D04 · 게시 확인 */
+.lf-s3d__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lf-s3d__choice { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--color-border-default); border-radius: 12px; cursor: pointer; }
+.lf-s3d__choice[data-on] { border-color: var(--color-text-primary); }
+.lf-s3d__choice[data-disabled] { cursor: default; border-style: dashed; }
+.lf-s3d__choice > .lf-row { min-height: 44px; }
+.lf-s3d__sent { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.lf-s3d__sent > span { display: flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
+.lf-s3d__sent svg { flex: none; }
+
+@media (max-width: 760px) {
+  .ult-dialog-overlay:has(> .lf-sced) { padding: 0; }
+  .ult-dialog.lf-sced { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; padding: 0; gap: 0; }
+  /* 닫기는 왼쪽, 뷰어는 화면 너비를 다 쓴다 — 시안 31~33 */
+  .lf-sced .ult-dialog__header { flex-direction: row-reverse; justify-content: flex-end; padding: 8px 12px 8px 4px; }
+  .lf-sced .lf-sced__left > :not(.lf-sced__frame), .lf-sced .lf-sced__form { width: auto; margin-inline: 16px; }
+  .lf-sced .lf-sced__frame { aspect-ratio: 8 / 7; border-radius: 0; }
+  .lf-sced__cols, .lf-s3d__tourcols, .lf-s3d__choices { grid-template-columns: minmax(0, 1fr); }
+  .lf-sced__left { position: static; }
+  /* 휴대폰은 부품을 고르면 바로 아래에 목록이 보이게 */
+  .lf-sced__parts { order: -1; }
+  .lf-sced .ult-dialog__body { flex: 1; padding: 0 0 16px; }
+  .lf-sced .ult-dialog__footer { flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--color-border-subtle); }
+  .lf-sced .ult-dialog__footer .ult-button[data-variant='primary'] { flex: 1; justify-content: center; }
+  .lf-sced__delete { width: 100%; }
+  /* 제목은 한 줄을 다 쓴다 — 단추 사이에 끼면 글자가 세로로 선다 */
+  .lf-s3d__tour > .lf-row h2, .lf-s3d__fix h2 { flex: 1 1 100%; order: 1; }
+  .lf-s3d__tour > .lf-row > .ult-button:not([data-variant='ghost']) { order: 2; }
+  .lf-s3d__step { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lf-s3d__step .lf-s3d__stephead { grid-column: 1 / -1; }
+  .lf-s3d__step .lf-s3d__acts { grid-column: 1 / -1; justify-content: flex-end; }
+}

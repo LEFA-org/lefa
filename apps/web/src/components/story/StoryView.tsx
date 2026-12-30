@@ -1,5 +1,6 @@
 // 스토리 본문 (W01 · S03 미리보기). 방문자 화면과 편집기의 미리보기가 같은 컴포넌트를 쓴다 (preview면 링크 · 누르기 없이)
 import { Maximize2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { useT, type T } from '@/lib/i18n';
@@ -23,13 +24,13 @@ export function Shot({ file, focus, alt, className = '' }: { file: StoryFile | u
   );
 }
 
-type Props = { blocks: StoryBlockContent[]; files: StoryFiles; projectId: string; preview?: boolean; selected?: string | null; tour?: TourSource };
+type Props = { blocks: StoryBlockContent[]; files: StoryFiles; projectId: string; preview?: boolean; selected?: string | null; tour?: TourSource; /** 연결한 3D 장면 (편집 화면의 미리보기만 넘긴다 — 작품 화면은 관람 조각이 그린다) */ linked?: (pointIds: string[]) => ReactNode };
 
-export function StoryView({ blocks, files, projectId, preview, selected, tour }: Props) {
-  return <>{blocks.map((b) => <Block key={b.id} b={b} files={files} projectId={projectId} preview={preview} selected={selected === b.id} tour={tour} />)}</>;
+export function StoryView({ blocks, files, projectId, preview, selected, tour, linked }: Props) {
+  return <>{blocks.map((b) => <Block key={b.id} b={b} files={files} projectId={projectId} preview={preview} selected={selected === b.id} tour={tour} linked={linked} />)}</>;
 }
 
-function Block({ b, files, projectId, preview, selected, tour }: { b: StoryBlockContent; files: StoryFiles; projectId: string; preview?: boolean; selected: boolean; tour?: TourSource }) {
+function Block({ b, files, projectId, preview, selected, tour, linked }: { b: StoryBlockContent; files: StoryFiles; projectId: string; preview?: boolean; selected: boolean; tour?: TourSource; linked?: Props['linked'] }) {
   const t = useT();
   const { data, type } = b;
   if (type === 'related') return null; // 관련 정보는 본문 아래 칸(시리즈 · 전시)을 켜고 끈다
@@ -48,6 +49,7 @@ function Block({ b, files, projectId, preview, selected, tour }: { b: StoryBlock
         <span className="lf-story__eyebrow">{title}</span>
         <p className="lf-story__lead">{lead}</p>
         {rest.map((p, i) => <p key={i} className="lf-muted">{p}</p>)}
+        {data.pointIds && linked?.(data.pointIds)}
       </section>
     );
   }
@@ -101,6 +103,7 @@ function Block({ b, files, projectId, preview, selected, tour }: { b: StoryBlock
       {type === 'video' && data.mediaId && files[data.mediaId] && (
         <video className="lf-story__video" src={files[data.mediaId]!.url} poster={files[data.mediaId]!.poster ?? undefined} controls playsInline preload="metadata" aria-label={title} />
       )}
+      {data.pointIds && linked?.(data.pointIds)}
     </section>
   );
 }

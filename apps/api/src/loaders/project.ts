@@ -29,7 +29,7 @@ import { buildLogPhotoCount } from '@api/lib/media-buildlog';
 import { mediaV2On } from '@api/lib/media-v2';
 import { publicTour } from '@api/lib/web-tours';
 import { creatorSpaceOn, story3dOn } from '@api/lib/creator-space';
-import { publicStory, seriesNav, storyRelated } from '@api/lib/story';
+import { publicStory, seriesNav, seriesOfWork, storyRelated } from '@api/lib/story';
 import { approvedOnly, isBlocked, liveWork, ownerFileUrl, snapshotView, workPublication, type LiveWork } from '@api/lib/publication';
 import { selectionFor } from '@api/lib/publication-pick';
 import { workDraftSnapshot, workOptions } from '@api/lib/publication-write';
@@ -152,6 +152,8 @@ export async function load({ params, sp }: LoadArgs) {
   } : null;
   // 시리즈에서 들어온 작품 (?series=): 스토리가 없는 화면에도 그 시리즈의 이전 · 다음 작품
   const nav = tab === 'overview' && !story && sp.series && creatorSpaceOn() ? await seriesNav(viewerId, p.id, p.owner.id, sp.series) : null;
+  // 이 작품이 담긴 시리즈 (R09): 시리즈에서 들어온 것이 아니면 목록으로. 스토리 화면은 아래 '이어 보기'에 이미 있다. 공개한 작품만
+  const seriesList = tab === 'overview' && !story && !nav && creatorSpaceOn() && p.status === 'published' && p.visibility !== 'private' ? await seriesOfWork(viewerId, p.id, p.owner.id) : [];
   // 3D가 없는 (사진만 있는) 프로젝트는 3D 탭이 없으니 Overview에서 바로 댓글을 쓴다. 스토리는 3D가 있어도 본문 아래에 감상
   const comments = tab === 'overview' && (!has3d || story) ? await threads(viewerId, 'project', p.id) : null;
   let partsTab: { result: Awaited<ReturnType<typeof buildThis>>; pieces: number; status?: Record<string, { status: Status; have: number; missing: number; colour: ColourIssue | null }>; ready: BuildReady | null; savings: SavingsTeaser | null; sellerPlans?: SellerPlansSummary | null } | null = null;
@@ -194,6 +196,7 @@ export async function load({ params, sp }: LoadArgs) {
     ...(!preview && story3dOn() && (has3d || story?.space || (tab !== 'overview' && creatorSpaceOn() && (await publicStory(p.id, viewerId))?.space)) ? { show: true } : {}),
     ...(designReference ? { designReference: true } : {}),
     ...(nav ? { seriesNav: nav } : {}),
+    ...(seriesList.length ? { seriesList } : {}),
     // 주인에게만: 스토리가 아직 없으면 '스토리 쓰기' 카드 (방문자 응답에는 칸이 없다)
     ...(p.isOwner && !story && !preview && creatorSpaceOn() && !(await hasStory(p.id)) ? { storyStart: true } : {}),
   };

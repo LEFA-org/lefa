@@ -2,11 +2,15 @@ import { notFound } from '@api/request';
 import { eq } from 'drizzle-orm';
 import { journalEntries } from '@lefa/db';
 import { db } from '@api/lib/db';
-import { storyState } from '@api/lib/story';
+import { storyState, storyStudio } from '@api/lib/story';
+import { spaceEditor } from '@api/lib/story-space-server';
+import type { StoryDoc } from '@api/lib/story-config';
+import type { StoryFiles } from '@api/lib/story';
+import type { SpaceTarget, SpacePublishReport } from '@api/lib/story-space-config';
 import { publishState } from '@api/lib/work-publish';
 import { ownRow, workDraft } from '@api/lib/work-draft';
 import type { ProjectPermissions } from '@lefa/db';
-import { creatorSpaceOn } from '@api/lib/creator-space';
+import { creatorSpaceOn, story3dOn } from '@api/lib/creator-space';
 import { requireViewer } from '@api/lib/auth';
 import { projectById, showcaseOf } from '@api/lib/queries/project';
 import { mediaChanges } from '@api/lib/published-media';
@@ -56,7 +60,9 @@ export async function load({ params, sp }: LoadArgs) {
   // 창작자 공간: 전시 구성 단추 · 제작 일지 탭 · 제작 방식 · 주제 · 설계와 다른 점 칸 (꺼져 있으면 읽지도 않는다).
   // 작업실: 편집 화면은 초안을 덧씌운 값을 본다 (p · workMeta). work = 유효 값(자동 저장의 from) · 공개값과 다른 칸 · 마지막 저장
   let space: { storyOn?: boolean; workMeta?: { productionMethod: 'physical' | 'digital' | 'hybrid' | null; topics: string[]; designDiffNote: string; designReference: boolean }; work?: Awaited<ReturnType<typeof workDraft>>;
-    publishInfo?: { changes: number; contentPublishedAt: string | null }; composition?: Composition } = {};
+    publishInfo?: { changes: number; contentPublishedAt: string | null }; composition?: Composition;
+    /** 3D 모델 탭의 저장한 장면 (STORY_3D_ENABLED) */
+    scenes?: { draft: StoryDoc; version: number; files: StoryFiles; publishedAt: string | null; target: SpaceTarget | null; viewModel: SpacePublishReport['viewModel'] } } = {};
   let shown = p;
   if (creatorSpaceOn()) {
     const work = await workDraft((await ownRow(db, v.id, p.id))!);
@@ -69,6 +75,10 @@ export async function load({ params, sp }: LoadArgs) {
     const [state, composition] = await Promise.all([publishState(v.id, p.id), compositionOf(v.id, p.id)]);
     space.publishInfo = { changes: state?.changes.length ?? 0, contentPublishedAt: state?.contentPublishedAt ?? p.publishedAt ?? null };
     space.composition = composition;
+    if (story3dOn()) {
+      const [studio, edit] = await Promise.all([storyStudio(v.id, p.id), spaceEditor(v.id, p.id, (await ownRow(db, v.id, p.id))!)]);
+      if (studio) space.scenes = { draft: studio.draft, version: studio.version, files: studio.files, publishedAt: studio.publishedAt, ...edit };
+    }
   }
   // 사진·3D 탭의 "이 작품의 편집 작업" (Studio IA v2 S7): Media Lab v2가 켜져 있을 때만 media_projects를 읽는다 (꺼져 있으면 빈 목록 — 작품 화면은 미디어에 기대지 않는다).
   // returned: Media Lab에서 돌아온 주소(?from=media&mp=)의 작업 — 내 것이고 이 작품에 이어진 것일 때만 (아니면 조용히 무시)

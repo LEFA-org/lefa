@@ -66,6 +66,7 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-viewpoints': () => (mediaV2On() ? import('./actions/media-viewpoints') : Promise.resolve({})), // Media Lab v3.1 관람 포인트 (꺼져 있으면 없다)
   stories: () => (creatorSpaceOn() ? import('./actions/stories') : Promise.resolve({})), // 스토리 쇼케이스 (CREATOR_SPACE_ENABLED, 꺼져 있으면 없다)
   'story-space': () => (story3dOn() ? import('./actions/story-space') : Promise.resolve({})), // 작품 스토리의 선택형 3D 장면 (STORY_3D_ENABLED, 꺼져 있으면 없다)
+  'story-reuse': () => (story3dOn() && mediaV2On() && mediaLabOn() ? import('./actions/story-reuse') : Promise.resolve({})), // 저장한 3D 장면으로 영상 · 카드 · 사진 만들기 (D06)
   'story-edit': () => (creatorSpaceOn() ? import('./actions/story-edit') : Promise.resolve({})), // 전시 구성에서 시리즈 연결 (CREATOR_SPACE_ENABLED)
   'work-draft': () => (creatorSpaceOn() ? import('./actions/work-draft') : Promise.resolve({})), // 작업실 자동 저장 · 게시 (CREATOR_SPACE_ENABLED)
   journal: () => (creatorSpaceOn() ? import('./actions/journal') : Promise.resolve({})), // 제작 일지 (CREATOR_SPACE_ENABLED)

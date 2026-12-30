@@ -7,6 +7,7 @@ import { publishWork, saveWorkDraft, unpublishWork } from '@/actions/work-draft'
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
 import { ApprovalNotice } from '@/components/publication/ApprovalNotice';
+import { PublishScenes, sceneRows } from '@/components/story/edit/space/PublishScenes';
 import { StoryInvite } from '@/components/story/start/StoryInvite';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
@@ -88,14 +89,18 @@ export default function StudioProjectPublish() {
 
   const sourceShared = state.values['permissions.sourceFile'] === 'everyone';
   const source = page.sourceExt ? { icon: Lock, title: t('Original model file ({ext})', { ext: page.sourceExt }), sub: t(sourceShared ? 'Anyone can take the original model file as it is.' : 'Kept apart from the converted display data') } : null;
+  // 3D 장면이 있으면 (STORY_3D_ENABLED) '3D로 돌려 보기' 대신 공개 방식과 장면을 고른다
+  const scenes = page.space ? sceneRows(t, page.space) : null;
   const shownRows: Row[] = [
     { icon: Images, title: [t('Photos: {n}', { n: page.photos }), page.videos ? t('Videos: {n}', { n: page.videos }) : ''].filter(Boolean).join(' · '), sub: t('Location info is removed before upload') },
     ...(page.story.after ? [{ icon: LayoutPanelTop, title: t('{n} story blocks', { n: page.story.after }), sub: page.story.scenes ? t('{n} scene descriptions included', { n: page.story.scenes }) : '' }] : []),
     ...(page.story.excerpts ? [{ icon: NotebookPen, title: t('{n} journal excerpts', { n: page.story.excerpts }), sub: t('Only the photos and sentences you picked') }] : []),
     ...(page.pdf || page.links ? [{ icon: Link2, title: page.links ? t(page.pdf ? 'Instructions and {n} links' : 'Links: {n}', { n: page.links }) : t('Instructions'), sub: t('Lefa doesn’t sell or take payment') }] : []),
+    ...(scenes?.shown ?? []),
     ...(source && sourceShared ? [{ ...source, icon: Globe }] : []),
   ];
   const ownRows: Row[] = [
+    ...(scenes?.own ?? []),
     ...(source && !sourceShared ? [source] : []),
     ...(page.journal ? [{ icon: Lock, title: t('Build journal: {n} entries', { n: page.journal }), sub: t('All private records') }] : []),
     { icon: Lock, title: t('Private memos'), sub: t('Never used in search, share cards or captions') },
@@ -159,10 +164,12 @@ export default function StudioProjectPublish() {
         <List id="pub-own" title={t('Only you see')} rows={ownRows} />
       </div>
 
+      {page.space && page.edit && <PublishScenes workId={state.id} space={page.space} edit={page.edit} busy={busy} approvedOnly={!!approval && (approval.gated || approval.held)} onHide3d={() => void permit('permissions.viewModel', 'nobody')} />}
+
       <div className="lf-pub__two">
         <section className="lf-pub__panel" aria-labelledby="pub-separate">
           <h2 id="pub-separate">{t('Choose separately')}</h2>
-          <Toggle label={t('Spin it in 3D')} help={t('Display data is sent to the visitor’s browser. Turn it off to hide the shape.')} checked={state.values['permissions.viewModel'] !== 'nobody'} disabled={busy} onChange={(on) => void permit('permissions.viewModel', on ? page.viewModelOn : 'nobody')} />
+          {!page.space && <Toggle label={t('Spin it in 3D')} help={t('Display data is sent to the visitor’s browser. Turn it off to hide the shape.')} checked={state.values['permissions.viewModel'] !== 'nobody'} disabled={busy} onChange={(on) => void permit('permissions.viewModel', on ? page.viewModelOn : 'nobody')} />}
           <Toggle label={t('Download the source file')} help={t('Anyone can take the original model file as it is.')} checked={sourceShared} disabled={busy} onChange={(on) => void permit('permissions.sourceFile', on ? 'everyone' : 'not_shared')} />
           <Toggle label={t('Download the instructions PDF')} help={t('Visitors can save your instructions and the parts list (CSV).')} checked={state.values['permissions.allowDownloads'] === true} disabled={busy} onChange={(on) => void permit('permissions.allowDownloads', on)} />
         </section>

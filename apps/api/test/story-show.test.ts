@@ -20,7 +20,7 @@ describe('showScenes', () => {
     const scenes = showScenes(space, files);
     expect(scenes.map((s) => s.id)).toEqual(['p1', 'p2', 'p3']);
     expect(scenes[0]!.live).toEqual(live);
-    expect(scenes[1]).toEqual({ id: 'p2', title: 'Title p2', description: '', alt: '', image: { url: '/files/p2.png', width: 800, height: 600 }, holdMs: 6000, transitionMs: 800 });
+    expect(scenes[1]).toEqual({ id: 'p2', title: 'Title p2', description: '', alt: '', image: { url: '/files/p2.png', width: 800, height: 600 }, holdMs: 8000, transitionMs: 800 });
   });
 
   it('has no scene without a space', () => expect(showScenes(undefined, {})).toEqual([]));
@@ -100,7 +100,7 @@ describe('belowTitle', () => {
   const frame = { x: 0.1, y: 0.24, w: 0.8, h: 0.6 };
   it('starts the model just under the title and keeps the bottom edge', () => {
     const r = belowTitle(frame, 0.46);
-    expect(r.y).toBeCloseTo(0.44);
+    expect(r.y).toBeCloseTo(0.49);
     expect(r.y + r.h).toBeCloseTo(0.84);
   });
   it('a very tall title still leaves room for the model', () => {

@@ -92,7 +92,15 @@ function Journal({ workId }: { workId: string }) {
     if (!('ok' in r)) { toast({ title: t(r.error), tone: 'danger' }); void read(); }
   };
   const remove = async (e: JournalEntryView) => {
-    const ok = await confirm({ title: t('Delete this entry?'), description: t('The entry, its private memo and its files are deleted for good. An excerpt you already published stays on your work page until you publish the story again.'), confirmLabel: t('Delete') });
+    // 3D 스토리가 켜져 있으면 지우기 전에 이 일지를 쓰는 곳을 보여 준다 (R03). 꺼져 있으면 impact가 null — 옛 확인 창
+    const used = await api.journalImpact(e.id).catch(() => null);
+    const impact = used && 'ok' in used ? used.impact : null;
+    const items: [string, string][] = impact ? [
+      ...(impact.published ? [[t('Published excerpts: {n}', { n: impact.published }), t('They stay in the published version until you publish again.')] as [string, string]] : []),
+      ...(impact.draft ? [[t('The “Making of” block in your draft'), t('This excerpt leaves it. Other excerpts stay.')] as [string, string]] : []),
+    ] : [];
+    const ok = await confirm({ title: t('Delete this entry?'), description: t('The entry, its private memo and its files are deleted for good. An excerpt you already published stays on your work page until you publish the story again.'), confirmLabel: t('Delete'),
+      content: items.length ? <ul className="lf-jn__confirm" data-testid="journal-impact">{items.map(([head, body]) => <li key={head}><b>{head}</b><p className="lf-caption">{body}</p></li>)}</ul> : undefined });
     if (!ok) return;
     const r = await api.deleteJournalEntry(e.id);
     if (!('ok' in r)) { toast({ title: t(r.error), tone: 'danger' }); return; }

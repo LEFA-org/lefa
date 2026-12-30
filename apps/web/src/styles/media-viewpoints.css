@@ -58,6 +58,8 @@
 .lf-vp-strip ol { display: flex; gap: 16px; padding: 16px; overflow-x: auto; border-radius: 16px; background: var(--ed-panel); }
 .lf-vp-strip li { flex: none; width: 76px; }
 .lf-vp-strip button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* 긴 제목이 옆 칸에 겹치지 않게 */
+.lf-vp-strip button > .lf-caption { max-width: 100%; }
 .lf-vp-strip .lf-vp-thumb { width: 76px; height: 94px; border: 3px solid transparent; box-sizing: border-box; }
 .lf-vp-strip button[aria-pressed="true"] .lf-vp-thumb { border-color: var(--ed-accent); }
 

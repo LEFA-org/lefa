@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PartsFile } from '@lefa/model-package';
 import { findScene, mapMedia, mediaRefs, mergeSpace, parseStory, storyHasContent, storyTexts, visibleStory, withoutPublishFields, withoutSpace, type StoryDoc } from '../src/lib/story-config';
 import * as s from '../src/lib/story-space';
-import { STORY_SPACE_LIMITS } from '../src/lib/story-space-config';
+import { SCENE_PRESETS, STORY_SPACE_LIMITS } from '../src/lib/story-space-config';
 import { verifyPoint, type PointSource } from '../src/lib/story-space-verify';
 import { legacyStory } from './fixtures/story-legacy';
 import { camera, point, REV, REV2, spaceStory, step } from './fixtures/story-space';
@@ -207,7 +207,7 @@ describe('edit actions', () => {
   it('edits the tour and the public display', () => {
     let d = ok(s.removeTour(doc()));
     d = ok(s.setTourSteps(d, ['p2', 'p1']));
-    expect(d.tour).toEqual({ enabled: false, start: null, steps: [{ pointId: 'p2', holdMs: 6000, transitionMs: 800 }, { pointId: 'p1', holdMs: 6000, transitionMs: 800 }] });
+    expect(d.tour).toEqual({ enabled: false, start: null, steps: [{ pointId: 'p2', holdMs: 8000, transitionMs: 800 }, { pointId: 'p1', holdMs: 8000, transitionMs: 800 }] });
     d = ok(s.setStepTiming(d, 'p2', { holdMs: 3000 }));
     d = ok(s.setTourSteps(d, ['p1', 'p2']));
     expect(d.tour!.steps[1]).toEqual({ pointId: 'p2', holdMs: 3000, transitionMs: 800 });
@@ -218,6 +218,60 @@ describe('edit actions', () => {
     expect(ok(s.setDisplay3d(d, true)).display3d).toBe('live');
     expect(strict(d).ok).toBe(true);
     expect(read(d)).toEqual(d);
+  });
+});
+
+describe('editor helpers', () => {
+  const fresh = (id: string) => s.newPoint({ id, revisionId: REV, view: camera(), title: id });
+
+  it('changes the block list without dropping the 3D keys', () => {
+    const d = doc();
+    const next = s.withBlocks(d, [d.blocks[1]!]);
+    expect(next.blocks.map((b) => b.id)).toEqual(['scenes']);
+    expect([next.points, next.tour, next.display3d]).toEqual([d.points, d.tour, d.display3d]);
+    expect(strict({ ...next, space: 1 }).ok).toBe(true);
+    expect(d.blocks).toHaveLength(2);
+  });
+
+  it('applies edits in order and stops at the first one that fails', () => {
+    const d = doc();
+    expect(ok(s.chain(d, (x) => s.setCategory(x, 'p1', 'story'), (x) => s.setHidden(x, 'p1', true))).points![0]).toMatchObject({ category: 'story', hidden: true });
+    expect(s.chain(d, (x) => s.setHidden(x, 'gone', true), (x) => s.setCategory(x, 'p1', 'story'))).toEqual({ ok: false, error: 'That scene is gone.' });
+    expect(d.points![0]!.hidden).toBe(false);
+  });
+
+  it('puts a new scene in the document, and into the order only while the tour is off', () => {
+    const off = ok(s.enableTour(doc(), false));
+    expect(ok(s.putPoint(off, fresh('p3'))).tour).toEqual(off.tour);
+    expect(ok(s.putPoint(off, fresh('p3'), 1600)).tour!.steps.map((x) => [x.pointId, x.holdMs, x.transitionMs]).at(-1)).toEqual(['p3', SCENE_PRESETS.holdDefaultMs, 1600]);
+    const on = doc();
+    const added = ok(s.putPoint(on, fresh('p3'), 1600));
+    expect(added.points!.map((p) => p.id)).toEqual(['p1', 'p2', 'p3']);
+    expect(added.tour).toEqual(on.tour);
+    expect(strict(added).ok).toBe(true);
+  });
+
+  it('replaces a saved scene in place and keeps its links and timing', () => {
+    const d = doc();
+    const next = ok(s.putPoint(d, { ...d.points![0]!, title: 'New title' }, 400));
+    expect(next.points!.map((p) => [p.id, p.title])).toEqual([['p1', 'New title'], ['p2', 'Point p2']]);
+    expect(next.blocks).toEqual(d.blocks);
+    expect(next.tour!.steps.map((x) => x.transitionMs)).toEqual([400, 800]);
+    expect(s.putPoint(d, { ...d.points![0]!, title: 'x'.repeat(61) }).ok).toBe(false);
+  });
+
+  it('lists only the scenes that still need a decision', () => {
+    const points = [fresh('ok'), fresh('moved'), fresh('gone'), ok(s.setHidden(ok(s.addPoint({ blocks: [] }, fresh('hidden'))), 'hidden', true)).points![0]!, { ...fresh('picture'), use: 'capture' as const }, fresh('unchecked')];
+    const statuses = [['ok', 'ok'], ['moved', 'changed'], ['gone', 'broken'], ['hidden', 'broken'], ['picture', 'broken']].map(([pointId, status]) => ({ pointId: pointId!, status: status as 'ok' | 'changed' | 'broken', captureStale: false }));
+    expect(s.scenesToFix(points, statuses).map((x) => [x.point.id, x.status.status])).toEqual([['moved', 'changed'], ['gone', 'broken']]);
+  });
+
+  it('offers only values that the server accepts', () => {
+    const { holdMs, transitionMs } = STORY_SPACE_LIMITS;
+    for (const v of [...SCENE_PRESETS.holdMs, SCENE_PRESETS.holdDefaultMs]) expect(v >= holdMs[0] && v <= holdMs[1]).toBe(true);
+    for (const v of SCENE_PRESETS.transitionMs) expect(v >= transitionMs[0] && v <= transitionMs[1]).toBe(true);
+    for (const [color] of SCENE_PRESETS.colors) expect(s.setStyle(doc(), 'p1', { color }).ok).toBe(true);
+    expect(SCENE_PRESETS.captureSize.width / SCENE_PRESETS.captureSize.height).toBeCloseTo(SCENE_PRESETS.captureAspect);
   });
 });
 

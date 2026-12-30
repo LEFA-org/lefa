@@ -11,6 +11,7 @@ import { JOURNAL_KEYS, JOURNAL_LIMITS, JOURNAL_SOURCE_KEYS, JOURNAL_STAGE_LABEL,
 import { rateLimited, SLOW_DOWN } from './limits';
 import { saveMedia } from './media';
 import { inUse } from './media-derive';
+import { story3dOn } from './creator-space';
 import { ownedWork } from './media-projects';
 import { saveStory } from './story';
 import { EMPTY_STORY, parseStory, STORY_LIMITS, type StoryBlockContent, type StoryDoc } from './story-config';
@@ -197,6 +198,28 @@ export async function dropWorkJournal(userId: string, projectId: string): Promis
   const rows = await db.execute(sql`select distinct m.id from journal_entries je join projects pr on pr.id = je.project_id cross join lateral unnest(je.media_ids || je.excerpt_media_ids) as m(id)
     where je.project_id = ${projectId} and pr.owner_id = ${userId}`) as unknown as { id: string }[];
   return () => dropUnused(userId, rows.map((r) => r.id));
+}
+
+/** 전시 구성 편집의 '원문과 다른 발췌'(R03): 초안의 일지 줄이 가리키는 기록의 원문. 주인 확인은 부르는 쪽이 먼저 한다 */
+export type JournalSource = { title: string; body: string; needsCheck: boolean };
+export async function journalSources(projectId: string, ids: string[]): Promise<Record<string, JournalSource>> {
+  if (!ids.length) return {};
+  const rows = await db.execute(sql`select ${COLUMNS} from journal_entries j where j.project_id = ${projectId} and j.id in (${inList(ids)})`) as unknown as Row[];
+  return Object.fromEntries(rows.map((r) => [r.id, { title: r.title, body: r.body, needsCheck: r.needs_check }]));
+}
+
+/** 지우기 전에 보여줄 것: 게시본과 초안 전시 구성에서 이 기록을 쓰는 곳. 3D 스토리가 꺼져 있으면 null (옛 확인 창) */
+export type JournalImpact = { published: number; draft: boolean };
+export async function journalImpact(userId: string, id: unknown): Promise<JournalResult<{ impact: JournalImpact | null }>> {
+  const row = await entryRow(db, userId, id);
+  if (!row) return NOT_FOUND;
+  if (!story3dOn()) return { ok: true, impact: null };
+  const [r] = await db.execute(sql`select published from work_stories where work_id = ${row.project_id}`) as unknown as { published: unknown }[];
+  const shown = r?.published ? parseStory(r.published) : null;
+  return { ok: true, impact: {
+    published: shown?.ok ? shown.story.blocks.flatMap((b) => b.data.entries ?? []).filter((e) => e.journalId === row.id).length : 0,
+    draft: journalIds((await storyDraft(db, row.project_id)).story).has(row.id),
+  } };
 }
 
 /** 지우면 바로 영구 삭제. 초안 전시 구성에서도 뺀다 (게시한 발췌는 다음 교체까지 남는다) */

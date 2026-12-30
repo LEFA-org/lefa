@@ -4,13 +4,21 @@ import { createClip, createScene, createTrack, emptySnapshot } from './ops';
 import { placeScenes, photoScene, titleBox } from './photo-templates';
 import { stillSnapshot } from './still';
 import { SLOT_STYLE } from './title-slot';
-import { DEFAULT_FPS, secondsToFrames, sortedScenes, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
+import { DEFAULT_FPS, secondsToFrames, sortedScenes, type Box, type MediaAspect, type ProjectSnapshot, type Scene, type Track } from './schema';
+import { MEDIA_CONFIG } from '../media-config';
+import { wrappedLineCount } from './text-measure';
 import type { OpResult } from './ops';
 import { VIEWPOINT_ZOOM } from './viewpoint-check';
 import { MAX_VIEWPOINTS, VIEWPOINT_ALT_MAX, VIEWPOINT_DESCRIPTION_MAX, VIEWPOINT_TITLE_MAX, type PhotoViewpointSource, type Viewpoint } from './viewpoints';
 
 /** 영상의 장면 길이 (초). TBD */
 export const VIEWPOINT_VIDEO = { wholeS: 2, moveS: 0.8, holdS: 2 } as const;
+/** 자막이 길면 줄을 늘린다: 가장 많은 줄 수. TBD */
+export const VIEWPOINT_CAPTION_LINES = { title: 2, sub: 4 } as const;
+/** 자르지 않고 보여 주는 장면(캡처)의 천천히 다가가기. TBD */
+export const VIEWPOINT_WHOLE_ZOOM = 1.05;
+/** 밝은 캡처 위에서도 읽히게 */
+const CAPTION_SHADOW = { color: '#000000', blur: 24, dx: 0, dy: 2 } as const;
 export const CARD_RATIOS = ['4:5', '1:1'] as const;
 export type ViewpointFormat = 'card-news' | 'tour-video';
 
@@ -19,7 +27,7 @@ export const isPhotoViewpoint = (p: Viewpoint): p is PhotoViewpoint => p.source.
 export const viewpointsOf = (s: ProjectSnapshot): Viewpoint[] => s.viewpoints ?? [];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
-const cleanSource = (src: PhotoViewpointSource): PhotoViewpointSource => ({ kind: 'photo', fileId: src.fileId, cx: clamp(src.cx, 0, 1), cy: clamp(src.cy, 0, 1), zoom: clamp(src.zoom, VIEWPOINT_ZOOM.min, VIEWPOINT_ZOOM.max) });
+const cleanSource = (src: PhotoViewpointSource): PhotoViewpointSource => ({ kind: 'photo', fileId: src.fileId, cx: clamp(src.cx, 0, 1), cy: clamp(src.cy, 0, 1), zoom: clamp(src.zoom, VIEWPOINT_ZOOM.min, VIEWPOINT_ZOOM.max), ...(src.whole ? { whole: true as const } : {}) });
 
 /**
  * 원본 사진이 빠졌거나(파일에서 지움) 바뀐(장면이 다른 사진을 쓴다) 포인트의 id — 편집기가 다시 지정해 달라고 한다.
@@ -68,7 +76,10 @@ export function updateViewpoint(s: ProjectSnapshot, id: string, patch: Viewpoint
   if (!p || !isPhotoViewpoint(p)) return { ok: false, reason: 'not-found' };
   if (patch.fileId !== undefined && !s.assets.some((a) => a.id === patch.fileId && a.kind === 'image')) return { ok: false, reason: 'asset-gone' };
   const { title, description, alt, ...at } = patch;
-  const next: Viewpoint = { ...p, ...(title !== undefined ? { title: title.slice(0, VIEWPOINT_TITLE_MAX) } : {}), ...(description !== undefined ? { description: description.slice(0, VIEWPOINT_DESCRIPTION_MAX) } : {}), ...(alt !== undefined ? { alt: alt.slice(0, VIEWPOINT_ALT_MAX) } : {}), source: cleanSource({ ...p.source, ...at }) };
+  // 영역이나 확대를 고르면 "전체 그대로"가 아니다
+  const { whole: _whole, ...framed } = p.source;
+  const from = at.cx !== undefined || at.cy !== undefined || at.zoom !== undefined ? framed : p.source;
+  const next: Viewpoint = { ...p, ...(title !== undefined ? { title: title.slice(0, VIEWPOINT_TITLE_MAX) } : {}), ...(description !== undefined ? { description: description.slice(0, VIEWPOINT_DESCRIPTION_MAX) } : {}), ...(alt !== undefined ? { alt: alt.slice(0, VIEWPOINT_ALT_MAX) } : {}), source: cleanSource({ ...from, ...at }) };
   const at2 = patch.fileId !== undefined ? withPointPhoto(s, id, patch.fileId) : s;
   return done(at2, viewpointsOf(s).map((x) => (x.id === id ? next : x)), title !== undefined || description !== undefined ? [id] : []);
 }
@@ -85,11 +96,22 @@ export function removeViewpoint(s: ProjectSnapshot, id: string): OpResult {
   return done(s, viewpointsOf(s).filter((p) => p.id !== id));
 }
 
+/** 포인트의 자막 자리: 한 줄이면 제목 칸 그대로, 길면 아래에서 위로 줄만큼 늘린다. 제목만 두는 작업은 제목이 맨 아래 */
+function captionBoxes(s: ProjectSnapshot, p: PhotoViewpoint): { title: Box; sub: Box } {
+  const base = titleBox(s.aspect) as { title: Box; sub: Box };
+  const [W] = MEDIA_CONFIG.image.size[s.aspect]; const k = Math.min(...MEDIA_CONFIG.image.size[s.aspect]) / 1080;
+  const lines = (slot: 'title' | 'sub', text: string) => Math.min(VIEWPOINT_CAPTION_LINES[slot], wrappedLineCount(text.trim(), base[slot].w * W, SLOT_STYLE[slot].size * k, SLOT_STYLE[slot].weight));
+  const bottom = base.sub.y + base.sub.h;
+  const subH = base.sub.h * lines('sub', p.description); const titleH = base.title.h * lines('title', p.title);
+  const titleBottom = s.viewpointTitleOnly ? bottom : bottom - subH;
+  return { sub: { ...base.sub, y: bottom - subH, h: subH }, title: { ...base.title, y: titleBottom - titleH, h: titleH } };
+}
+
 // ── 영상: 전체 → 포인트 순 ──
 const captionId = (slot: 'title' | 'sub', pointId: string) => `text-vp-${slot}-${pointId}`;
 const CAPTION_TRACKS = { title: 'track-vp-title', sub: 'track-vp-sub' } as const;
 
-export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] = []): OpResult {
+export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] = [], holdS: number = VIEWPOINT_VIDEO.holdS): OpResult {
   const fps = s.fps; const invalid = new Set(invalidViewpointIds(s));
   const old = new Map(s.scenes.map((x) => [x.id, x]));
   // 다시 지정이 필요한 포인트는 만들어 둔 장면이 있으면 그대로 두고, 없으면 만들지 않는다
@@ -104,8 +126,9 @@ export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] =
     const prev = points[i - 1]?.source.fileId === p.source.fileId ? points[i - 1]!.source : null;
     if (invalid.has(p.id)) return old.get(`scene-vp-${p.id}`)!;
     return keep(photoScene({
-      id: `scene-vp-${p.id}`, name: `Point ${i + 1}`, order: i + 1, durationFrames: move + secondsToFrames(VIEWPOINT_VIDEO.holdS, fps), assetRefs: [p.source.fileId], mediaClip: { ...DEFAULT_MEDIA_CLIP, fit: 'fill', end: 'loop' },
-      mediaMotion: { zoomFrom: prev?.zoom ?? 1, zoomTo: p.source.zoom, easing: 'ease-in-out', focus: { from: prev ? { x: prev.cx, y: prev.cy } : { x: 0.5, y: 0.5 }, to: { x: p.source.cx, y: p.source.cy } }, ...(prev ? {} : { fromFit: true }), moveFrames: move },
+      id: `scene-vp-${p.id}`, name: `Point ${i + 1}`, order: i + 1, durationFrames: move + secondsToFrames(holdS, fps), assetRefs: [p.source.fileId], mediaClip: { ...DEFAULT_MEDIA_CLIP, fit: p.source.whole ? 'fit' : 'fill', end: 'loop' },
+      mediaMotion: p.source.whole ? { zoomFrom: 1, zoomTo: VIEWPOINT_WHOLE_ZOOM, easing: 'ease-in-out' }
+        : { zoomFrom: prev?.zoom ?? 1, zoomTo: p.source.zoom, easing: 'ease-in-out', focus: { from: prev ? { x: prev.cx, y: prev.cy } : { x: 0.5, y: 0.5 }, to: { x: p.source.cx, y: p.source.cy } }, ...(prev ? {} : { fromFit: true }), moveFrames: move },
     }, background));
   }).map((x, i) => ({ ...x, order: i + 1 }));
   const others = sortedScenes(s.scenes).filter((x) => !x.id.startsWith('scene-vp-'));
@@ -113,10 +136,10 @@ export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] =
   // 자막은 따로 다시 놓는다 (사람이 고친 글자 · 모양은 클립에서 가져온다)
   const clips = new Map(s.tracks.flatMap((t) => t.clips).map((c) => [c.id, c]));
   const bare = { ...s, tracks: s.tracks.filter((t) => t.id !== CAPTION_TRACKS.title && t.id !== CAPTION_TRACKS.sub) };
+  const slots = s.viewpointTitleOnly ? (['title'] as const) : (['title', 'sub'] as const);
   const placed = placeScenes(bare, list);
   if (!placed.ok) return placed;
   const at = new Map(placed.snapshot.scenes.map((x) => [x.id, x]));
-  const box = titleBox(s.aspect);
   const track = (slot: 'title' | 'sub'): Track | null => {
     const made = points.flatMap((p) => {
       const sc = at.get(`scene-vp-${p.id}`)!; const content = slot === 'title' ? p.title : p.description;
@@ -125,19 +148,19 @@ export function syncViewpointVideo(s: ProjectSnapshot, resetCaptions: string[] =
       if (!prev && !resetCaptions.includes(p.id) && old.has(sc.id)) return [];
       if (!prev && !content.trim()) return [];
       const style = { size: SLOT_STYLE[slot].size, weight: SLOT_STYLE[slot].weight, color: background === 'studio_dark' || background === 'brick_red' ? '#ffffff' : '#161616', align: 'left' as const };
-      const base = prev ?? createClip({ id: captionId(slot, p.id), type: 'text', startFrame: 0, durationFrames: sc.durationFrames, box: box[slot], text: { binding: 'custom', content }, textStyle: style });
+      const base = prev ?? createClip({ id: captionId(slot, p.id), type: 'text', startFrame: 0, durationFrames: sc.durationFrames, box: captionBoxes(s, p)[slot], text: { binding: 'custom', content }, textStyle: p.source.whole ? { ...style, shadow: CAPTION_SHADOW } : style });
       return [{ ...base, startFrame: sc.startFrame, durationFrames: sc.durationFrames, inFrame: 0, outFrame: sc.durationFrames, fadeInFrames: Math.min(base.fadeInFrames, Math.floor(sc.durationFrames / 3)), fadeOutFrames: Math.min(base.fadeOutFrames, Math.floor(sc.durationFrames / 3)) }];
     });
     return made.length ? createTrack({ id: CAPTION_TRACKS[slot], type: 'text', name: slot === 'title' ? 'Title' : 'Second line', zIndex: slot === 'title' ? 13 : 14, clips: made }) : null;
   };
-  const added = [track('title'), track('sub')].filter((t): t is Track => !!t);
+  const added = slots.map(track).filter((t): t is Track => !!t);
   return { ok: true, snapshot: { ...placed.snapshot, tracks: [...placed.snapshot.tracks, ...added] } };
 }
 
 // ── 다른 형식 만들기 ──
 export type ConvertFormat = 'card-news' | 'video' | 'photo';
 /** points는 순서 그대로, fileId는 새 작업의 파일 id. includeWhole = "전체 보기"를 넣는다 (기본 넣음) */
-export type ConvertSeed = { format: ConvertFormat; points: PhotoViewpoint[]; title: string | null; creator: string | null; aspect?: MediaAspect; includeWhole?: boolean; fps?: number };
+export type ConvertSeed = { format: ConvertFormat; points: PhotoViewpoint[]; title: string | null; creator: string | null; aspect?: MediaAspect; includeWhole?: boolean; fps?: number; /** 영상: 장면이 머무는 시간 */ holdS?: number; /** 영상: 자막은 제목만 */ titleOnly?: boolean };
 export function viewpointSnapshot(o: ConvertSeed): ProjectSnapshot {
   const assets = [...new Set(o.points.map((p) => p.source.fileId))].map((id) => ({ id, kind: 'image' as const }));
   const fps = o.fps ?? DEFAULT_FPS;
@@ -151,15 +174,16 @@ export function viewpointSnapshot(o: ConvertSeed): ProjectSnapshot {
     // 사진 한 장: 포인트가 있으면 그곳을 확대한 채 멈춘 장면, 전체 보기면 사진 전체
     const p = o.includeWhole ? null : o.points[0] ?? null;
     const s = stillSnapshot({ aspect: o.aspect ?? '4:5', photoAssetId: assets[0]?.id ?? null, title: o.title, creator: o.creator, fps });
-    const at = p ? { x: p.source.cx, y: p.source.cy } : null;
+    const at = p && !p.source.whole ? { x: p.source.cx, y: p.source.cy } : null;
+    // 사진이 여럿이면 카드처럼 모두 적어 둔다 (그리는 것은 첫 사진 — 다른 사진의 포인트가 다시 지정을 요청하지 않게)
     return { ...s, assets, viewpoints: o.points, scenes: s.scenes.map((x) => ({
-      ...x, mediaClip: { ...DEFAULT_MEDIA_CLIP, fit: p ? 'fill' : 'fit', end: 'loop' },
+      ...x, ...(assets.length > 1 ? { assetRefs: assets.map((a) => a.id) } : {}), mediaClip: { ...DEFAULT_MEDIA_CLIP, fit: at ? 'fill' : 'fit', end: 'loop' },
       mediaMotion: p && at ? { zoomFrom: p.source.zoom, zoomTo: p.source.zoom, easing: 'linear', focus: { from: at, to: at }, moveFrames: 1 } : null,
     })) };
   }
   const base = emptySnapshot({ aspect: o.aspect ?? '9:16', fps, work: { title: o.title, creator: o.creator } });
-  const seed: ProjectSnapshot = { ...base, scenes: [], assets, viewpoints: o.points, viewpointFormat: 'tour-video', ...noWhole };
-  const r = syncViewpointVideo(seed, o.points.map((p) => p.id));
+  const seed: ProjectSnapshot = { ...base, scenes: [], assets, viewpoints: o.points, viewpointFormat: 'tour-video', ...noWhole, ...(o.titleOnly ? { viewpointTitleOnly: true } : {}) };
+  const r = syncViewpointVideo(seed, o.points.map((p) => p.id), o.holdS);
   return r.ok ? r.snapshot : { ...base, assets, viewpoints: o.points };
 }
 
