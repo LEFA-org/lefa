@@ -157,6 +157,26 @@ describe.skipIf(!url)('project show page loader', () => {
     expect(Object.keys((await load('project', closed.id)).data)).not.toContain('show');
   });
 
+  it('keeps 3D scenes out of an approved copy, and shows a held work to others only as that copy', async () => {
+    const s = await published({ blocks: [{ id: 'b1', type: 'statement', hidden: false, data: { text: 'Approved words', pointIds: ['p1'] } }] });
+    const sent = await rpc('publication', 'submit', [s.id, { authorName: false, photos: [], video: null, story: true, viewer: false }, { snsUse: false, coPost: false, viewerCopy: false }]);
+    const [pu] = await db.update(t.publications).set({ status: 'approved', reviewedAt: new Date() }).where(o.eq(t.publications.id, sent.id)).returning();
+    expect(pu!.mediaIds).toEqual([]);
+    expect(JSON.stringify(pu!.snapshot)).not.toMatch(/"(points|pointIds|tour|display3d|model)"|Title p1/);
+    await db.update(t.projects).set({ publicHold: true }).where(o.eq(t.projects.id, s.id));
+    const [capture] = await db.select({ key: t.media.storageKey }).from(t.media).where(o.eq(t.media.id, s.a));
+    for (const as of [null, who.other]) {
+      expect((await load('project-show', s.id, as)).notFound).toBe(true);
+      const page = (await load('project', s.id, as)).data;
+      expect(Object.keys(page)).toEqual(['publication']);
+      expect(JSON.stringify(page)).not.toContain(s.rev);
+      expect((await web(`/files/${capture!.key}`, as)).status).toBe(404);
+      expect((await web(`/api/public/files/${pu!.id}/${s.a}`, as)).status).toBe(404);
+      expect((await web(`/api/revisions/${s.rev}/files/manifest.json`, as)).status).toBe(404);
+    }
+    expect((await show(s.id, who.me)).work.title).toBe('Elephant');
+  });
+
   it('keeps the button on every tab of a work that shows captures only', async () => {
     const s = await published({}, {}, { viewModel: 'nobody' });
     for (const tab of ['overview', 'parts', 'comments']) expect((await load('project', s.id, null, { tab })).data.show, tab).toBe(true);

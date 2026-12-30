@@ -6,8 +6,6 @@ export const launch = {
   'Get the open beta notice': '오픈 베타 알림 받기',
   'Show it\nfrom every side': '어느 쪽에서든\n보여 줄 수 있어요',
   'Drag the car sideways to turn it yourself.': '차를 옆으로 끌어서 직접 돌려 보세요.',
-  'Turn left': '왼쪽으로',
-  'Turn right': '오른쪽으로',
   'Just in the order\nyou built it': '만든 순서\n그대로',
   'Scattered parts find their places, one build step at a time.': '흩어진 부품이 조립 단계를 따라 제자리를 찾아가요.',
   'of # steps': '/ # 단계',
