@@ -142,6 +142,24 @@ describe.skipIf(!url)('3D story save paths', () => {
     expect((await draft(id)).points[0].capture.mediaId).toBe(m);
   });
 
+  it('saves a conflict copy although the points it drops have lost their captures', async () => {
+    const { id } = await seeded();
+    const copy = { blocks: [{ id: 'words-copy', type: 'statement', hidden: false, data: { title: '', text: 'other tab', pointIds: ['p9'] } }], points: [point('p9', randomUUID())], space: 1 };
+    expect(await rpc('saveStoryCopies', [id, copy])).toEqual({ ok: true, version: 2 });
+    expect((await draft(id)).points.map((p: any) => p.id)).toEqual(['p1', 'p2']);
+  });
+
+  it('refuses a save without the marker that would push a block over its scenes', async () => {
+    const { id } = await seeded(); // scenes 블록에 연결한 3D 장면 둘
+    const photos = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `ph${i}`, title: 't', description: '', alt: '', mediaId: null, focus: null }));
+    const next = async (n: number) => { const d = oldClient(await draft(id)); d.blocks[1]!.data.points = photos(n); return d; };
+    expect(await rpc('saveStory', [id, await next(11), 1])).toMatchObject({ code: 'BAD_INPUT', error: 'You can’t add more scenes.' });
+    expect((await row(id)).version).toBe(1);
+    expect(await rpc('saveStory', [id, await next(10), 1])).toEqual({ ok: true, version: 2 });
+    // 그다음 space: 1 저장이 막히지 않는다
+    expect(await rpc('saveStory', [id, { ...await draft(id), space: 1 }, 2])).toEqual({ ok: true, version: 3 });
+  });
+
   it('keeps them when the journal adds to the story and when an entry is deleted', async () => {
     const { id } = await seeded();
     const entry = (await rpc('createJournalEntry', [id], 'journal')).entry;

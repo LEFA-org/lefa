@@ -21,11 +21,11 @@ import { blockedBetween, projectPublic, projectReachable } from './queries/share
 import { exists, mediaUrl, put, readBuffer, remove } from './storage';
 import { stripImageMetadata } from './strip-meta';
 import {
-  EMPTY_STORY, linkedBlocks, mapMedia, mediaRefs, mergeSpace, parseStory, POINT_REF_TYPES, STORY_FILE_PREFIX, STORY_PUBLISH_LIMIT, STORY_UPLOAD_LIMIT, storyHasContent, storyTexts, visibleStory,
+  EMPTY_STORY, linkedBlocks, mapMedia, mediaRefs, mergeSpace, parseStory, POINT_REF_TYPES, STORY_FILE_PREFIX, STORY_PUBLISH_LIMIT, STORY_UPLOAD_LIMIT, storyHasContent, storyTexts, tooManyScenes, visibleStory,
   withoutPublishFields, withoutSpace, type StoryDoc, type StoryFocus,
 } from './story-config';
 import { publicSpace } from './story-space';
-import { STORY_SPACE_LIMITS, type PublicSpace } from './story-space-config';
+import type { PublicSpace } from './story-space-config';
 import { canViewModel, currentTarget, gateStory, spaceRefError, sweepCaptures, workTarget } from './story-space-server';
 import { readViewpoints } from './web-tour-config';
 
@@ -33,6 +33,7 @@ export type StoryError = { error: string; code: 'NOT_FOUND' | 'BAD_INPUT' | 'CON
 export type StoryResult<T extends object = object> = ({ ok: true } & T) | StoryError;
 const NOT_FOUND: StoryError = { error: 'That work wasn’t found.', code: 'NOT_FOUND' };
 const CONFLICT: StoryError = { error: 'This story was saved somewhere else. Reload to get the latest version.', code: 'CONFLICT' };
+const TOO_MANY: StoryError = { error: 'You can’t add more scenes.', code: 'BAD_INPUT' };
 const PHOTO_GONE: StoryError = { error: 'A photo in the story is missing. Choose it again.', code: 'BAD_INPUT' };
 
 export type StoryFile = { id: string; url: string; width: number | null; height: number | null; video: boolean; poster: string | null };
@@ -85,6 +86,8 @@ export async function saveStory(userId: string, workId: unknown, content: unknow
     const row = await storyRow(workId);
     if (row?.version !== baseVersion) return CONFLICT;
     next = mergeSpace(sent, read(row.draft));
+    // 옮겨 온 연결까지 세어 이 저장에서 알린다 (다음 space: 1 저장이 막히지 않게)
+    if (tooManyScenes(next.blocks)) return TOO_MANY;
   }
   const json = JSON.stringify(next);
   const [r] = await db.execute(baseVersion === 0
@@ -98,7 +101,7 @@ export async function saveStoryCopies(userId: string, workId: unknown, content: 
   if (!isUuid(workId) || !(await ownedWork(userId, workId))) return NOT_FOUND;
   const parsed = parseStory(content);
   if (!parsed.ok) return { error: parsed.error, code: 'BAD_INPUT' };
-  if (!(await checkRefs(userId, parsed.story))) return PHOTO_GONE;
+  if (!(await checkRefs(userId, withoutSpace(parsed.story)))) return PHOTO_GONE; // 보낸 3D 장면은 버리니 그 캡처는 보지 않는다
   // 연결한 3D 포인트: 저장본에 있는 것만 남긴다 (다른 탭에서 지웠을 수 있다)
   const sentRefs = new Map<unknown, unknown>(((content as { blocks?: { id?: unknown; data?: { pointIds?: unknown } }[] }).blocks ?? []).map((b) => [b?.id, b?.data?.pointIds]));
   return await db.transaction(async (tx) => {
@@ -112,7 +115,7 @@ export async function saveStoryCopies(userId: string, workId: unknown, content: 
       const pointIds = Array.isArray(ids) && POINT_REF_TYPES.includes(b.type) ? [...new Set(ids.filter((id): id is string => known.has(id as string)))] : [];
       return { ...b, hidden: true, data: pointIds.length ? { ...b.data, pointIds } : b.data };
     });
-    if (copies.some((b) => b.data.pointIds && (b.data.points?.length ?? 0) + b.data.pointIds.length > STORY_SPACE_LIMITS.blockScenes)) return { error: 'You can’t add more scenes.', code: 'BAD_INPUT' };
+    if (tooManyScenes(copies)) return TOO_MANY;
     const next = parseStory({ ...saved, blocks: [...saved.blocks, ...copies] }); // 블록 수 한도 · id 겹침
     if (!next.ok) return { error: next.error, code: 'BAD_INPUT' };
     const [r] = await tx.execute(sql`update work_stories set draft = ${JSON.stringify(next.story)}::jsonb, version = version + 1, updated_at = now() where work_id = ${workId} returning version`) as unknown as { version: number }[];

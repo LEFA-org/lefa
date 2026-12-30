@@ -5,7 +5,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORY_SPACE_LIMITS } from '../src/lib/story-space-config';
 import { point, step } from './fixtures/story-space';
 
 const url = process.env.DATABASE_URL_TEST;
@@ -369,6 +370,67 @@ describe.skipIf(!url)('3D story server', () => {
       await send('studio', 'deleteProject', wire.encode([s.id]), who.me);
       for (const id of [s.a, s.b, fresh]) expect(await keyOf(id)).toBeUndefined();
       for (const key of keys) expect(await storage.exists(key!)).toBeNull();
+    });
+  });
+
+  describe('capture limits', () => {
+    /** 파일 없이 줄만 만든 캡처 n개 */
+    const rows = async (workId: string, n: number) => (await db.insert(t.media).values(Array.from({ length: n }, () => ({
+      ownerId: who.me.id, kind: 'snapshot' as const, storageKey: `media/${who.me.id}/scene-${workId}-${randomUUID()}.png`, mime: 'image/png', width: 10, height: 10, bytes: 1,
+    }))).returning({ id: t.media.id })).map((m) => m.id);
+    const count = async (workId: string) => (await db.execute(o.sql`select count(*)::int as n from media where storage_key like ${`media/${who.me.id}/scene-${workId}-%`}`) as unknown as { n: number }[])[0]!.n;
+
+    it('cleans up old unused captures on upload, without a publish', async () => {
+      const s = await seeded(); const stale = await capture(s.id); await age([s.a, stale], 25);
+      const staleKey = (await keyOf(stale))!;
+      await capture(s.id);
+      expect(await keyOf(stale)).toBeUndefined();
+      expect(await storage.exists(staleKey)).toBeNull();
+      expect(await keyOf(s.a)).toBeDefined(); // 저장본이 쓴다
+    });
+
+    it('caps the captures of one work, and makes room once old unused ones can go', async () => {
+      const w = await work(); const other = await work();
+      const ids = await rows(w.id, STORY_SPACE_LIMITS.capturesPerWork);
+      expect((await upload(w.id, png(10, 10))).data).toMatchObject({ code: 'BAD_INPUT', error: 'This work has too many scene images. Try again tomorrow.' });
+      expect(await count(w.id)).toBe(STORY_SPACE_LIMITS.capturesPerWork);
+      expect((await upload(other.id, png(10, 10))).data).toMatchObject({ ok: true });
+      await age(ids, 25);
+      expect((await upload(w.id, png(10, 10))).data).toMatchObject({ ok: true });
+      expect(await count(w.id)).toBe(1);
+    });
+  });
+
+  describe('storage errors while verifying', () => {
+    const packageOf = async (rev: string) => (await db.select().from(t.revisions).where(o.eq(t.revisions.id, rev)))[0]!.packageKey!;
+    /** 이 패키지를 읽을 때만 저장소가 실패한다 */
+    const failing = async (key: string) => {
+      const store = await storage.getStorage(); const get = store.get.bind(store);
+      return vi.spyOn(store, 'get').mockImplementation(async (k, range) => { if (k.startsWith(`${key}/`)) throw new Error('storage is down'); return get(k, range); });
+    };
+
+    it('stops a publish instead of turning every scene into a capture', async () => {
+      const s = await seeded();
+      const state = (await load('studio-project-publish', s.id, who.me)).state;
+      const spy = await failing(await packageOf(s.rev));
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect((await send('stories', 'publishStory', wire.encode([s.id, 1]), who.me)).status).toBe(500);
+      expect((await send('work-draft', 'publishWork', wire.encode([s.id, { stamp: state.stamp, visibility: 'public' }]), who.me)).status).toBe(500);
+      expect((await row(s.id)).published).toBeNull();
+      spy.mockRestore(); quiet.mockRestore();
+      await publish(s.id);
+      expect((await published(s.id)).points.map((p: any) => p.gate)).toEqual(['live', 'live']);
+    });
+
+    it('still reads a missing or broken package as no model', async () => {
+      const s = await seeded(); const key = await packageOf(s.rev);
+      const reasons = async () => (await rpc('story-space', 'checkStorySpace', [s.id])).points.map((p: any) => p.reason);
+      await storage.put(`${key}/parts.json`, '{ not json');
+      expect(await reasons()).toEqual(['no_model', 'no_model']);
+      await storage.put(`${key}/parts.json`, '{}');
+      expect(await reasons()).toEqual(['no_model', 'no_model']);
+      await storage.remove(key);
+      expect(await reasons()).toEqual(['no_model', 'no_model']);
     });
   });
 
