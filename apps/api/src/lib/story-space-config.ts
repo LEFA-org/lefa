@@ -53,6 +53,8 @@ export const STORY_SPACE_LIMITS = {
   captureEdge: 1600, captureBytes: 4 * 1024 * 1024, captureUpload: [120, 3_600_000],
   /** 아무 데서도 안 쓰는 캡처를 게시 뒤에 지우기까지 남겨 두는 시간 */
   captureKeepHours: 24,
+  /** 작품당 저장해 두는 캡처 수 (쓰는 것 · 아직 안 지운 것 모두) */
+  capturesPerWork: 100,
 } as const; // TBD
 
 /** 방문자에게 나가는 장면 (허용 목록). live가 없으면 캡처만 — 버전 · 부품 · 카메라를 보내지 않는다. 캡처 파일은 story.files[captureId] */

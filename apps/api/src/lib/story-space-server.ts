@@ -12,7 +12,7 @@ import { checkImage } from './media';
 import { inUse } from './media-derive';
 import { ownedWork } from './media-projects';
 import { revisionAccess } from './queries/revisions';
-import { mediaUrl, put, readText, remove } from './storage';
+import { isNotFound, mediaUrl, put, readText, remove } from './storage';
 import { stripImageMetadata } from './strip-meta';
 import type { StoryFile, StoryResult } from './story';
 import { parseStory, visibleStory, type StoryDoc } from './story-config';
@@ -48,13 +48,18 @@ export async function workTarget(x: Exec, userId: string, workId: string, row?: 
 }
 
 // ── 검증
-/** 버전 하나의 부품 목록. 이 작품의 ready 버전이 아니거나 패키지를 못 읽으면 null */
+/**
+ * 버전 하나의 부품 목록. 이 작품의 ready 버전이 아니거나 패키지 파일이 없거나 깨졌으면 null.
+ * 그 밖의 읽기 오류(저장소 일시 장애)는 던진다 — 게시가 모르는 채 캡처 전용이 되지 않게
+ */
 async function pointSource(workId: string, revisionId: string): Promise<PointSource | null> {
   if (!isUuid(revisionId)) return null;
   const [r] = await db.execute(sql`select package_key as key from revisions where id = ${revisionId} and project_id = ${workId} and status = 'ready' and package_key is not null`) as unknown as { key: string }[];
   if (!r) return null;
+  const missing = (e: unknown) => { if (isNotFound(e)) return null; throw e; };
+  const [manifest, parts] = await Promise.all([readText(`${r.key}/manifest.json`).catch(missing), readText(`${r.key}/parts.json`).catch(missing)]);
+  if (manifest === null || parts === null) return null;
   try {
-    const [manifest, parts] = await Promise.all([readText(`${r.key}/manifest.json`), readText(`${r.key}/parts.json`)]);
     // id_source를 모르면 안정 id가 아닌 것으로 본다
     const idSource = (JSON.parse(manifest) as { id_source?: string }).id_source === 'litor' ? 'litor' : 'file_order';
     return { revisionId, idSource, parts: parsePackageFile('parts', JSON.parse(parts)) as PartsFile };
@@ -116,10 +121,19 @@ export async function uploadSceneCapture(userId: string, workId: unknown, file: 
   const { image } = checked;
   const bytes = stripImageMetadata(image.bytes, image.mime);
   if (!bytes) return bad;
+  // 게시하지 않아도 정리한다. 한도를 세기 전에 — 지울 수 있는 것 때문에 막히지 않게
+  await sweepCaptures(userId, workId);
   const key = `${capturePrefix(userId, workId)}${randomUUID()}.${image.ext}`;
   await put(key, bytes);
-  const [m] = await db.insert(media).values({ ownerId: userId, kind: 'snapshot', storageKey: key, mime: image.mime, width: image.width, height: image.height, bytes: bytes.length }).returning({ id: media.id });
-  return { ok: true, file: { id: m!.id, url: mediaUrl(key), width: image.width, height: image.height, video: false, poster: null } };
+  const id = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`scene-capture:${workId}`}, 0))`); // 함께 올려도 한도를 넘지 않게
+    const [r] = await tx.execute(sql`select count(*)::int as n from media where owner_id = ${userId} and storage_key like ${`${capturePrefix(userId, workId)}%`}`) as unknown as { n: number }[];
+    if (r!.n >= SPACE.capturesPerWork) return null;
+    const [m] = await tx.insert(media).values({ ownerId: userId, kind: 'snapshot', storageKey: key, mime: image.mime, width: image.width, height: image.height, bytes: bytes.length }).returning({ id: media.id });
+    return m!.id;
+  });
+  if (!id) { await remove(key).catch(() => {}); return { error: 'This work has too many scene images. Try again tomorrow.', code: 'BAD_INPUT' }; }
+  return { ok: true, file: { id, url: mediaUrl(key), width: image.width, height: image.height, video: false, poster: null } };
 }
 
 /** 어디에도 안 쓰는 이 작품의 캡처를 지운다. keepHours 안에 올린 것은 남긴다 (찍고 아직 저장하지 않은 것) */
@@ -129,7 +143,7 @@ async function dropCaptures(userId: string, workId: string, keepHours: number) {
     and m.created_at <= now() - make_interval(hours => ${keepHours}) and not ${inUse(sql`m.id`)} returning m.storage_key`) as unknown as { storage_key: string }[];
   for (const r of rows) await remove(r.storage_key).catch(() => {});
 }
-/** 게시 뒤의 정리. 실패해도 게시는 된 것이다 */
+/** 게시 뒤 · 캡처를 올릴 때의 정리. 실패해도 하던 일은 그대로 간다 */
 export const sweepCaptures = (userId: string, workId: string) =>
   dropCaptures(userId, workId, SPACE.captureKeepHours).catch((e) => console.error('[story-space] could not sweep captures', workId, e));
 /** 작품을 지운 뒤 (스토리 줄이 함께 지워져 캡처를 쓰는 곳이 없다) */

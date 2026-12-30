@@ -347,6 +347,9 @@ export function mergeSpace(story: StoryDoc, from: StoryDoc): StoryDoc {
   };
 }
 
+/** 사진 장면과 연결한 3D 장면을 합쳐 한 블록의 한도를 넘는 블록이 있는지 */
+export const tooManyScenes = (blocks: StoryBlockContent[]): boolean => blocks.some((b) => !!b.data.pointIds && (b.data.points?.length ?? 0) + b.data.pointIds.length > SPACE.blockScenes);
+
 /** 게시 때 붙는 값(model · gate)을 뺀 사본 — 초안에는 저장하지 않고, 게시본과 견줄 때도 뺀다 */
 export function withoutPublishFields(story: StoryDoc): StoryDoc {
   const { model: _, ...rest } = story;
