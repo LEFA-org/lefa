@@ -15,7 +15,8 @@ import type { load } from '@api/loaders/studio-project-public';
 import { picksOf, selectionFor, NO_PICKS, type Picks } from '@api/lib/publication-pick';
 import '@/styles/publication.css';
 
-// 공개 설정 (B05): 공개할 항목을 고르고 · 미리 보고 · 검토를 요청하고 · 철회한다. 서버가 승인본을 얼리므로 여기서 고른 것이 곧 방문자가 보는 것
+// 공개 설정 (B05): 공개할 항목을 고르고 · 미리 보고 · 검토를 요청하고 · 철회한다. 서버가 승인본을 얼리므로 여기서 고른 것이 곧 방문자가 보는 것.
+// 승인 뒤에 끄면 바로 내려가고, 켜면 다시 검토를 받는다 (FR-03)
 export const clientLoader = apiClientLoader<typeof load>('studio-project-public');
 export { HydrateFallback } from '@/components/PageLoading';
 export const meta = () => studioTitle('Visibility settings');
@@ -36,7 +37,8 @@ function Settings({ data }: { data: Data }) {
   const last = data.history[0];
   const rejected = !pending && last?.status === 'rejected' ? last : null;
   const takenDown = !pending && !approved && last?.status === 'withdrawn' && last.rejectReason ? last : null;
-  const source = pending ?? rejected ?? approved;
+  // 공개 중이면 반려된 요청이 아니라 공개 중인 것을 보여 준다 — 끈 항목이 다시 켜져 보이지 않게
+  const source = pending ?? approved ?? rejected;
   const agreed = (source?.consent ?? {}) as { snsUse?: boolean; coPost?: boolean };
   const [picks, setPicks] = useState<Picks>(source ? picksOf(source.selection) : NO_PICKS);
   const [gallery, setGallery] = useState(!!(creator.pending || creator.approved));
@@ -54,6 +56,12 @@ function Settings({ data }: { data: Data }) {
   const dirty = !!approved && (data.changed || JSON.stringify(selectionFor(picks, pickable)) !== JSON.stringify(selectionFor(picksOf(approved.selection), pickable))
     || snsUse !== !!agreed.snsUse || coPost !== !!agreed.coPost);
   const newGallery = gallery && !creator.pending && !creator.approved;
+  // 승인본이나 그 뒤의 수정 요청에 들어 있는 항목. 이것을 끄는 것은 검토 없이 바로 반영한다
+  const frozen = approved ? [approved, ...(pending ? [pending] : [])] : [];
+  const shared = (key: keyof Picks) => frozen.some((r) => picksOf(r.selection)[key]);
+  const consented = (key: 'snsUse' | 'coPost') => frozen.some((r) => !!(r.consent as Record<string, unknown> | null)?.[key]);
+  // 켜져 있는 것은 언제든 끌 수 있고(승인 전의 요청만 예외), 켜는 것은 검토 대기 중에는 못 한다
+  const locked = (checked: boolean, unavailable = false) => busy || (checked ? !!pending && !approved : !!pending || unavailable);
   const sendWork = !pending && (!approved || dirty);
   const sendable = sendWork || (!pending && newGallery);
   const empty = !(picks.media || picks.story || picks.viewer || available.photos.length);
@@ -107,7 +115,27 @@ function Settings({ data }: { data: Data }) {
     try { await navigator.clipboard.writeText(data.publicUrl); toast({ title: t('Link copied'), tone: 'success' }); } catch { toast({ title: t('Could not copy the link'), tone: 'danger' }); }
   };
 
-  const set = (key: keyof Picks) => (on: boolean) => setPicks((p) => ({ ...p, [key]: on }));
+  const takeOff = async (key: keyof Picks | 'snsUse' | 'coPost', local: () => void) => {
+    const consent = key === 'snsUse' || key === 'coPost';
+    setBusy(true);
+    try {
+      const r = await actions.narrow(approved!.id, [key]);
+      if (!('ok' in r)) { toast({ title: t(r.error), tone: 'danger' }); return; }
+      local();
+      toast({ title: t(consent ? 'Your consent is withdrawn' : 'Taken off the public page'), tone: 'success' });
+    } catch (e) {
+      toast({ title: e instanceof Error ? e.message : t('Could not save'), tone: 'danger' });
+    } finally { setBusy(false); router.refresh(); }
+  };
+  const set = (key: keyof Picks) => (on: boolean) => {
+    const local = () => setPicks((p) => ({ ...p, [key]: on }));
+    if (!on && shared(key)) void takeOff(key, local);
+    else local();
+  };
+  const setConsent = (key: 'snsUse' | 'coPost', save: (on: boolean) => void) => (on: boolean) => {
+    if (!on && consented(key)) void takeOff(key, () => save(false));
+    else save(on);
+  };
   const work = `/studio/projects/${data.id}`;
   const title = data.title || t('Untitled work');
 
@@ -145,7 +173,7 @@ function Settings({ data }: { data: Data }) {
       {takenDown && <Alert tone="danger" title={t('An operator took this down')}>{t('Reason: {reason}', { reason: takenDown.rejectReason! })}</Alert>}
       {rejected && <Alert tone="danger" title={t('Your request was declined')}>{t('Reason: {reason}', { reason: rejected.rejectReason ?? '' })}</Alert>}
       {pending && <Alert tone="info" title={t('Waiting for a review')}>{t('Requested on {date}. We’ll send a notification with the result.', { date: t.date(pending.submittedAt, { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })}</Alert>}
-      {status === 'approved' && <Alert tone="success" title={t('Public on {domain}', { domain })}>{t('Changes are reviewed again before visitors see them. To take it down right away, withdraw it.')}</Alert>}
+      {status === 'approved' && <Alert tone="success" title={t('Public on {domain}', { domain })}>{t('Turning an item off takes it down right away. Turning one on needs a new review.')}</Alert>}
       {status === 'changed' && (
         <>
           <Alert tone="warning" title={t('Your changes aren’t public yet')}>{t('Visitors keep seeing the approved v{a}. Ask for another review to show v{b}.', { a: data.version, b: data.version + 1 })}</Alert>
@@ -162,21 +190,20 @@ function Settings({ data }: { data: Data }) {
         <div className="lf-pset__main">
           <section className="lf-pset__card" aria-labelledby="pset-items">
             <h2 id="pset-items">{t('What to show')}</h2>
-            <p className="lf-caption">{t(pending ? 'These are the items you requested. Cancel the request to change them.' : 'Only what you pick is public. At first, everything except the work is off.')}</p>
+            <p className="lf-caption">{t(pending ? approved ? 'Turning an item off takes it down right away. To turn more on, cancel the request.' : 'These are the items you requested. Cancel the request to change them.' : 'Only what you pick is public. At first, everything except the work is off.')}</p>
             <ul className="lf-pset__items">
               <Item label={t('The work')} help={t('Title, description and cover photo. Needed to make it public.')} checked disabled />
-              <Item label={t.ctx('Creator name', 'approval item')} help={t('Shows the name “{name}”.', { name: available.author })} checked={picks.author} disabled={!!pending} onChange={set('author')} />
-              <Item label={t.ctx('Artist gallery', 'approval item')} checked={gallery} disabled={!!pending || !!creator.pending || !!creator.approved} onChange={setGallery}
+              <Item label={t.ctx('Creator name', 'approval item')} help={t('Shows the name “{name}”.', { name: available.author })} checked={picks.author} disabled={locked(picks.author)} onChange={set('author')} />
+              <Item label={t.ctx('Artist gallery', 'approval item')} checked={gallery} disabled={busy || !!creator.pending || (!creator.approved && !!pending)} onChange={creator.approved ? () => void withdraw(creator.approved!, false) : setGallery}
                 help={t(creator.approved ? 'Your gallery is public.' : creator.pending ? 'Your gallery is waiting for a review.' : 'Shows your name, introduction and external links. Other works need their own approval.')}>
                 {creator.rejected && <Alert tone="danger" title={t('Your gallery request was declined')}>{t('Reason: {reason}', { reason: creator.rejected })}</Alert>}
-                {creator.approved && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void withdraw(creator.approved!, false)}>{t('Withdraw the gallery…')}</Button>}
                 {creator.pending && <Button size="sm" variant="ghost" disabled={busy} onClick={() => cancel(creator.pending!)}>{t('Cancel the gallery request')}</Button>}
               </Item>
-              <Item label={t.ctx('Photos and videos', 'approval item')} checked={picks.media} disabled={!!pending || !hasMedia} onChange={set('media')}
+              <Item label={t.ctx('Photos and videos', 'approval item')} checked={picks.media} disabled={locked(picks.media, !hasMedia)} onChange={set('media')}
                 help={hasMedia ? t('Photos: {photos} · Videos: {videos}. Location info is removed.', { photos: photoCount, videos: videoCount }) : t('There are no more photos or videos to show.')} />
-              <Item label={t('Story')} checked={picks.story} disabled={!!pending || !available.story} onChange={set('story')}
+              <Item label={t('Story')} checked={picks.story} disabled={locked(picks.story, !available.story)} onChange={set('story')}
                 help={available.story ? t('Blocks: {n}. It doesn’t link to private photos or the build journal.', { n: available.storyBlocks }) : t('There is no published story to show.')} />
-              <Item label={t('3D viewer')} checked={picks.viewer} disabled={!!pending || !available.viewer} onChange={set('viewer')}
+              <Item label={t('3D viewer')} checked={picks.viewer} disabled={locked(picks.viewer, !available.viewer)} onChange={set('viewer')}
                 help={t(available.viewer ? 'Visitors can rotate and zoom the model.' : 'The 3D model isn’t ready to be shown.')}>
                 {picks.viewer && <Alert tone="warning" title={t('Visitors can copy the 3D data')}>{t('The model data is sent to the visitor’s browser. If you don’t want that, turn it off and show only photos and videos.')}</Alert>}
               </Item>
@@ -187,8 +214,8 @@ function Settings({ data }: { data: Data }) {
           <section className="lf-pset__card" aria-labelledby="pset-sns">
             <h2 id="pset-sns">{t('Social media is a separate choice')}</h2>
             <p className="lf-caption">{t('Joining the closed beta doesn’t mean you agreed to promotion.')}</p>
-            <Checkbox label={t('Lefa may feature it on its official social media')} checked={snsUse} disabled={!!pending} onChange={(e) => setSnsUse(e.target.checked)} />
-            <Checkbox label={t('I’ll join a collaborative post with Lefa')} checked={coPost} disabled={!!pending} onChange={(e) => setCoPost(e.target.checked)} />
+            <Checkbox label={t('Lefa may feature it on its official social media')} checked={snsUse} disabled={locked(snsUse)} onChange={(e) => setConsent('snsUse', setSnsUse)(e.target.checked)} />
+            <Checkbox label={t('I’ll join a collaborative post with Lefa')} checked={coPost} disabled={locked(coPost)} onChange={(e) => setConsent('coPost', setCoPost)(e.target.checked)} />
           </section>
 
           <section className="lf-pset__card" aria-labelledby="pset-address">

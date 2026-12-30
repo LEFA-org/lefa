@@ -1,5 +1,5 @@
 // 공개 승인 (계약 §2.1 · §2.2) — 쓰는 쪽: 제출(스냅샷을 여기서 얼린다) · 취소 · 검토 · 철회 · 노출 중단 · 보류 해제 · 작품 삭제 · 계정 삭제.
-// 얼린 것은 다시 고치지 않는다 — 바꾸려면 다시 제출해 다시 승인받는다. 이력은 audit_log
+// 얼린 것은 넓히지 않는다 — 바꾸거나 더하려면 다시 제출해 다시 승인받는다. 주인이 항목을 끄는 것(narrowPublication)만 바로 반영한다. 이력은 audit_log
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { media, profiles, projects, publications, type ShowcaseSettings } from '@lefa/db';
@@ -272,6 +272,57 @@ async function take(actorId: string, id: unknown, mine: boolean, reason: string 
 }
 /** 공개 철회 (주인). 다음 요청부터 화면 · 파일에서 사라진다 */
 export const withdrawPublication = (userId: string, id: unknown) => take(userId, id, true, null);
+
+// ── 승인 뒤에 끄기 (FR-03): 검토 없이 바로 좁힌다. 작품 자체(제목 · 대표 이미지)는 항목이 아니다 (철회)
+const OFF_CONSENT = ['snsUse', 'coPost'] as const;
+const OFF_ITEMS: readonly string[] = ['author', 'media', 'story', 'viewer', ...OFF_CONSENT];
+
+/** 항목을 뺀 뒤의 줄. 빼기만 하므로 무엇을 주어도 넓어지지 않는다. 전시관 줄에서는 SNS 동의만 뺀다 */
+function narrowed(row: Publication, off: ReadonlySet<string>) {
+  const consent = { ...obj(row.consent), ...(off.has('viewer') && row.targetKind === 'work' ? { viewerCopy: false } : {}), ...Object.fromEntries(OFF_CONSENT.filter((k) => off.has(k)).map((k) => [k, false])) };
+  if (row.targetKind !== 'work') return { consent };
+  const before = row.snapshot as unknown as WorkSnapshot;
+  const sel = row.selection as unknown as Selection;
+  const snapshot: WorkSnapshot = { ...before,
+    ...(off.has('author') ? { author: null } : {}), ...(off.has('media') ? { images: before.images.slice(0, 1), video: null } : {}),
+    ...(off.has('story') ? { story: null } : {}), ...(off.has('viewer') ? { viewer: null } : {}) };
+  const selection: Selection = { ...sel,
+    ...(off.has('author') ? { authorName: false } : {}), ...(off.has('media') ? { photos: sel.photos.slice(0, 1), video: null } : {}),
+    ...(off.has('story') ? { story: false } : {}), ...(off.has('viewer') ? { viewer: false } : {}) };
+  return { consent, selection, snapshot, mediaIds: snapshotMediaIds(snapshot), revisionId: snapshot.viewer?.revisionId ?? null };
+}
+
+/** 살아 있는 승인본과, 검토 대기 중인 수정본에서 같은 항목을 뺀다. id는 그 작품의 내 요청 아무거나 */
+export async function narrowPublication(userId: string, id: unknown, items: unknown): Promise<PublicationResult> {
+  if (!Array.isArray(items) || !items.length || !items.every((x) => OFF_ITEMS.includes(x))) return bad('Reload the page and try again.');
+  if (!isUuidLike(id)) return NOT_FOUND;
+  const off = new Set(items as string[]);
+  const dropped = await db.transaction(async (tx) => {
+    const [mine] = await tx.select().from(publications).where(and(eq(publications.id, id), eq(publications.ownerId, userId), eq(publications.targetKind, 'work')));
+    if (!mine) return null;
+    // SNS 동의는 함께 보낸 전시관 요청에서도 거둔다
+    const consentOff = OFF_CONSENT.some((k) => off.has(k));
+    const rows = await tx.select().from(publications).where(and(eq(publications.ownerId, userId), inArray(publications.status, ['pending', 'approved']),
+      consentOff ? sql`(${publications.targetKind} = 'creator' or ${publications.targetId} = ${mine.targetId})` : target(mine))).for('update');
+    const approved = rows.find((r) => r.targetKind === 'work' && r.targetId === mine.targetId && r.status === 'approved');
+    if (!approved) return null;
+    const gone: string[] = [];
+    for (const row of rows) {
+      const next = narrowed(row, off);
+      // 밖에 올렸을 수 있는 동의를 거두면 운영자 목록에 올린다
+      const external = row.status === 'approved' && OFF_CONSENT.some((k) => off.has(k) && obj(row.consent)[k] === true);
+      await tx.update(publications).set({ ...next, ...(external ? { externalActionAt: new Date(), externalDoneAt: null } : {}) }).where(eq(publications.id, row.id));
+      if (next.mediaIds) gone.push(...row.mediaIds.filter((m) => !next.mediaIds.includes(m)));
+    }
+    // 열린 단계에서는 보통 화면이 작품 전체를 보이므로, 보이는 것을 껐으면 승인 범위로 묶는다 (철회와 같다, §2.2)
+    if (items.some((k) => !(OFF_CONSENT as readonly unknown[]).includes(k))) await holdTarget(tx, approved);
+    await audit(userId, 'publication.narrow', 'publication', approved.id, { targetId: approved.targetId, items: [...off].join(',') }, tx);
+    return gone;
+  });
+  if (!dropped) return NOT_FOUND;
+  await dropPublicationCopies(userId, [...new Set(dropped)]);
+  return { ok: true };
+}
 
 // ── 검토 (staff — 부르는 쪽이 확인한다)
 const reasonOf = (v: unknown) => (typeof v === 'string' && v.trim() && v.length <= PUBLICATION.reason ? v.trim() : null);

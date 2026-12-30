@@ -186,6 +186,7 @@ describe.skipIf(!url)('publication approval', () => {
     const status403 = async (fn: string, args: unknown[]) => (await web(`/api/rpc/publication/${fn}`, a, { method: 'POST', body: wire.encode(args), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).status;
     expect(await status403('submit', [w.id, pick([w.photos[0]!]), AGREE])).toBe(403);
     expect((await rpc(other, 'publication', 'withdraw', [live])).data).toMatchObject({ code: 'NOT_FOUND' }); // 남의 것은 없는 것
+    expect((await rpc(a, 'publication', 'narrow', [live, ['author']])).data).toEqual({ ok: true }); // 좁히기도 거두기다
     expect((await rpc(a, 'publication', 'cancel', [waiting])).data).toEqual({ ok: true });
     expect((await rpc(a, 'publication', 'withdraw', [live])).data).toEqual({ ok: true });
     expect((await rowOf(live)).status).toBe('withdrawn');
@@ -300,6 +301,125 @@ describe.skipIf(!url)('publication approval', () => {
     env('CBT');
     expect(await status(`/api/public/files/${id}/${kept}`)).toBe(200);
     expect(JSON.stringify((await page(w.id)).data)).not.toContain('New words');
+  });
+
+  /** 사진 둘 · 동영상 · 사진이 든 스토리 · 3D · 작가명 · SNS 동의를 모두 켠 승인본 */
+  const fullWork = async (as: Who) => {
+    const w = await work(as);
+    const key = `media/${as.id}/${randomUUID()}.mp4`;
+    await storage.put(key, Buffer.from('video'));
+    const [v] = await db.insert(t.media).values({ ownerId: as.id, kind: 'video', storageKey: key, mime: 'video/mp4', width: 40, height: 30, bytes: 5 }).returning();
+    await db.execute(o.sql`insert into project_media_published (project_id, media_id, position) values (${w.id}, ${v!.id}, 2)`);
+    const shot = await photo(as, 'story-shot');
+    const story = { blocks: [{ id: 'd', type: 'detail', hidden: false, data: { title: '', points: [{ id: 'p', title: 'Trunk', description: '', alt: '', mediaId: shot, focus: null }] } }] };
+    expect((await rpc(as, 'stories', 'saveStory', [w.id, story, 0])).data).toMatchObject({ ok: true });
+    expect((await rpc(as, 'stories', 'publishStory', [w.id, 1])).data).toEqual({ ok: true });
+    return { ...w, video: v!.id, all: pick(w.photos, { video: v!.id, story: true, viewer: true }) };
+  };
+  const narrow = async (as: Who | null, pubId: string, off: unknown) => (await rpc(as, 'publication', 'narrow', [pubId, off])).data;
+  const holdOf = async (id: string) => (await db.select({ h: t.projects.publicHold }).from(t.projects).where(o.eq(t.projects.id, id)))[0]!.h;
+
+  it('takes items off the approved version at once, without another review', async () => {
+    const a = await person(); const other = await person(); const w = await fullWork(a);
+    const id = await published(a, w.id, w.all, { snsUse: true, coPost: true, viewerCopy: true });
+    env('CBT');
+    const before = (await page(w.id)).data.publication;
+    const [cover, second] = before.images.map((i: { url: string }) => i.url) as [string, string];
+    const video = before.video.url as string;
+    const storyFile = Object.values(before.story.files as Record<string, { id: string; url: string }>).find((f) => !cover.endsWith(f.id) && !second.endsWith(f.id) && !video.endsWith(f.id))!.url;
+    for (const url of [cover, second, video, storyFile, `${before.viewer.base}/model.glb`]) expect(await status(url), url).toBe(200);
+    const card = await bytes(`/og/projects/${w.id}.png`);
+
+    // 남의 것 · 모르는 항목 · 작품 자체는 못 끈다
+    expect(await narrow(other, id, ['viewer'])).toMatchObject({ code: 'NOT_FOUND' });
+    expect((await web('/api/rpc/publication/narrow', null, { method: 'POST', body: wire.encode([id, ['viewer']]), headers: { 'x-lefa-rpc': '1', 'content-type': 'application/json' } })).status).toBe(401);
+    for (const off of [['work'], ['title'], [], 'viewer']) expect(await narrow(a, id, off)).toMatchObject({ code: 'BAD_INPUT' });
+    expect(await status(`${before.viewer.base}/model.glb`)).toBe(200);
+
+    expect(await narrow(a, id, ['viewer'])).toEqual({ ok: true });
+    for (const name of ['manifest.json', 'model.glb', 'parts.json']) expect(await status(`${before.viewer.base}/${name}`)).toBe(404);
+    expect((await page(w.id)).data.publication.viewer).toBeNull();
+    expect((await rowOf(id))).toMatchObject({ status: 'approved', revisionId: null, selection: { viewer: false }, consent: { viewerCopy: false }, externalActionAt: null });
+
+    expect(await narrow(a, id, ['media'])).toEqual({ ok: true });
+    let seen = (await page(w.id)).data.publication;
+    expect(seen.video).toBeNull();
+    expect(seen.images.map((i: { url: string }) => i.url)).toEqual([cover]); // 대표 이미지는 작품에 붙어 있다
+    expect([await status(second), await status(video), await status(cover), await status(storyFile)]).toEqual([404, 404, 200, 200]);
+
+    expect(await narrow(a, id, ['story'])).toEqual({ ok: true });
+    expect((await page(w.id)).data.publication.story).toBeNull();
+    expect(await status(storyFile)).toBe(404);
+
+    expect((await pub.cardsOf(a.id)).map((c) => c.id)).toContain(w.id);
+    expect(await narrow(a, id, ['author'])).toEqual({ ok: true });
+    expect((await page(w.id)).data.publication.author).toBeNull();
+    expect((await pub.cardsOf(a.id)).map((c) => c.id)).not.toContain(w.id); // 전시관에서도 빠진다
+    expect((await bytes(`/og/projects/${w.id}.png`)).equals(card)).toBe(false);
+    expect(await sitemap()).toContain(w.id); // 작품 자체는 그대로 공개다
+
+    expect(await narrow(a, id, ['snsUse', 'coPost'])).toEqual({ ok: true });
+    const row = await rowOf(id);
+    expect(row.consent).toMatchObject({ snsUse: false, coPost: false });
+    expect(row.externalActionAt).not.toBeNull(); // 밖에 올렸을 수 있으니 운영자 목록에
+
+    const log = await db.execute(o.sql`select data->>'items' as items from audit_log where action = 'publication.narrow' and target_id = ${id} order by created_at`) as unknown as { items: string }[];
+    expect([...log].map((l) => l.items)).toEqual(['viewer', 'media', 'story', 'author', 'snsUse,coPost']);
+    expect(await holdOf(w.id)).toBe(false); // CBT 안에서는 보류를 걸지 않는다
+    env('RELEASE'); // 작업 · 운영자 화면 (CBT의 main에서는 beta로 옮겨 간다)
+    expect((await load('studio-project-public', { id: w.id }, a)).data).toMatchObject({ changed: false, next: null, version: 1 }); // 끈 것은 "수정본"이 아니다
+    expect((await load('ops-publications', {}, staff)).data.external.map((x: { id: string }) => x.id)).toContain(id);
+  });
+
+  it('narrows the revision waiting for review too, and only a new review turns an item back on', async () => {
+    const a = await person(); const w = await fullWork(a);
+    const id = await published(a, w.id, pick(w.photos, { viewer: true }));
+    const waiting = (await submit(a, w.id, w.all)).id as string;
+    expect(await narrow(a, waiting, ['viewer'])).toEqual({ ok: true }); // 어느 쪽 id로 불러도 그 작품의 승인본 · 대기본 둘 다
+    expect(await narrow(a, id, ['author'])).toEqual({ ok: true });
+    for (const pubId of [id, waiting]) expect((await rowOf(pubId)).snapshot).toMatchObject({ viewer: null, author: null });
+    await approve(waiting);
+    env('CBT');
+    expect((await page(w.id)).data.publication).toMatchObject({ viewer: null, author: null });
+
+    // 다시 켜기 = 다시 검토. 승인 전에는 안 보인다
+    env('RELEASE'); await reset();
+    const again = (await submit(a, w.id, w.all)).id as string;
+    env('CBT');
+    expect((await page(w.id)).data.publication).toMatchObject({ viewer: null, author: null });
+    expect(await status(`/api/public/files/${again}/model/model.glb`)).toBe(404);
+    env('RELEASE'); await reset();
+    await approve(again);
+    env('CBT');
+    expect((await page(w.id)).data.publication.viewer).not.toBeNull();
+
+    // 검토 대기만 있는 작품은 끌 것이 없다 (취소하고 다시 보낸다)
+    env('RELEASE'); await reset();
+    const b = await person(); const fresh = await work(b);
+    const first = (await submit(b, fresh.id, pick([fresh.photos[0]!]))).id as string;
+    expect(await narrow(b, first, ['author'])).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('holds a work narrowed after the closed beta, so the item is gone from the public page', async () => {
+    const a = await person(); const w = await work(a);
+    const id = await published(a, w.id, pick([w.photos[0]!], { viewer: true }), { snsUse: true, viewerCopy: true });
+    env('OBT');
+    expect(await narrow(a, id, ['snsUse'])).toEqual({ ok: true });
+    expect(await holdOf(w.id)).toBe(false); // 보이는 것이 안 바뀌면 보류하지 않는다
+    expect(await narrow(a, id, ['viewer'])).toEqual({ ok: true });
+    expect(await holdOf(w.id)).toBe(true);
+    expect((await page(w.id)).data.publication).toMatchObject({ viewer: null });
+
+    // 되돌리기 CBT에서 끈 것도 나올 때 보류한다
+    expect((await rpc(a, 'publication', 'releaseHold', [w.id])).data).toEqual({ ok: true });
+    await reset();
+    env('CBT'); await page(w.id); env('RELEASE'); await page(w.id); // 첫 CBT
+    await db.execute(o.sql`update projects set public_hold = false where id = ${w.id}`);
+    await db.execute(o.sql`update publications set submitted_at = submitted_at - interval '1 day', reviewed_at = reviewed_at - interval '1 day' where id = ${id}`);
+    env('CBT'); await page(w.id);
+    expect(await narrow(a, id, ['author'])).toEqual({ ok: true });
+    env('RELEASE'); await page(w.id);
+    expect(await holdOf(w.id)).toBe(true);
   });
 
   it('includes approvals in the data export and removes them with the account', async () => {

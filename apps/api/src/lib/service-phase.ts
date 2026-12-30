@@ -66,7 +66,10 @@ type Tx = Pick<typeof db, 'execute' | 'select'>;
 async function holdOnLeavingCbt(tx: Tx): Promise<void> {
   const [entry, earlier] = await tx.select({ id: servicePhaseLog.id }).from(servicePhaseLog).where(eq(servicePhaseLog.toPhase, 'CBT')).orderBy(desc(servicePhaseLog.id)).limit(2);
   if (!entry) return;
-  const since = earlier ? sql`and greatest(pu.submitted_at, pu.reviewed_at, pu.withdrawn_at) >= (select observed_at from service_phase_log where id = ${entry.id})` : sql``;
+  const entered = sql`(select observed_at from service_phase_log where id = ${entry.id})`;
+  // 항목 끄기는 줄의 시각을 바꾸지 않으므로 감사 로그에서 본다
+  const since = earlier ? sql`and (greatest(pu.submitted_at, pu.reviewed_at, pu.withdrawn_at) >= ${entered}
+    or exists (select 1 from audit_log al where al.target_kind = 'publication' and al.target_id = pu.id::text and al.action = 'publication.narrow' and al.created_at >= ${entered}))` : sql``;
   const recorded = (kind: 'work' | 'creator', target: SQL) => sql`exists (select 1 from publications pu where pu.target_kind = ${kind} and pu.target_id = ${target} ${since})`;
   await tx.execute(sql`update projects pr set public_hold = true where not pr.public_hold and (
     (${projectPublished('pr')} and not exists (select 1 from service_phase_log l where l.id = ${entry.id} and pr.id = any(l.kept_ids)))

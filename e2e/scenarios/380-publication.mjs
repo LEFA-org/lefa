@@ -1,5 +1,5 @@
 // 작품 공개 설정(B05)과 CBT 공개 화면 (FR-03 · 04): 작품 화면의 입구 → 고르기 → 요청 → 비공개 미리보기 → 반려 → 다시 요청 → 승인 →
-// 비로그인 작품 화면 · 전시관 · 볼 수 없음 → 수정본 있음 → 철회. axe 라이트 · 다크, 390px 가로 넘침 없음, 누르는 곳 44px.
+// 비로그인 작품 화면 · 전시관 · 볼 수 없음 → 항목 끄기(바로 내려감) · 다시 켜기(재검토) → 수정본 있음 → 철회. axe 라이트 · 다크, 390px 가로 넘침 없음, 누르는 곳 44px.
 // E2E_SERVICE_PHASE=CBT로 돌려야 한다 (main = localhost, 테스터 주소 = beta.localhost). 다른 단계에서는 건너뛴다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -149,6 +149,24 @@ export default {
     await audit(anon, 'public-gallery');
     await anon.goto(`${base}/projects/${privateId}`);
     await text(anon, 'This work can’t be viewed');
+
+    // 승인 뒤에 끄면 검토 없이 바로 내려간다. 다시 켜는 것은 검토를 받아야 한다
+    const model = `${base}/api/public/files/${sql(`select id from publications where target_kind = 'work' and target_id = '${workId}' and status = 'approved'`)}/model/model.glb`;
+    expect((await anon.request.get(model)).status() === 200, 'the approved 3D file isn’t served');
+    await maker.goto(`${beta}/studio/projects/${workId}/public`);
+    await text(maker, 'Turning an item off takes it down right away. Turning one on needs a new review.');
+    await box('3D viewer').click({ force: true });
+    await text(maker, 'Taken off the public page');
+    expect((await anon.request.get(model)).status() === 404, 'the 3D file is still served after turning the viewer off');
+    await anon.goto(`${base}/projects/${workId}`);
+    await anon.getByRole('heading', { name: 'Sample Car', level: 1 }).waitFor();
+    await anon.getByText('It had to roll on the shelf.').waitFor();
+    expect(!(await anon.getByRole('button', { name: 'See it in 3D' }).count()), 'the 3D button is still on the public page');
+    await audit(maker, 'pset-narrowed');
+    await box('3D viewer').check({ force: true });
+    await maker.getByRole('button', { name: 'Request a review of the changes' }).waitFor();
+    expect((await anon.request.get(model)).status() === 404, 'checking the box again made the 3D file public without a review');
+    await box('3D viewer').uncheck({ force: true });
 
     // 고친 내용은 다시 승인받기 전까지 안 보인다
     sql(`update projects set title = 'Sample Car, second take' where id = '${workId}'`);

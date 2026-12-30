@@ -14,7 +14,7 @@ const LOADER_LIST: Record<Exclude<RouteClass, 'M' | 'O'>, string[]> = {
   P: ['home', 'login', 'profile', 'project', 'reset', 'reset-token', 'root', 'short-link', 'verify-email', 'waitlist', 'waitlist-cancel', 'waitlist-confirm'],
   S: ['access', 'settings'],
 };
-const ACCOUNT_ACTIONS = ['publication.cancel', 'publication.withdraw', 'settings.changePassword', 'settings.deleteMyAccount', 'settings.logoutOthers', 'settings.requestDataExport', 'settings.resendVerification', 'settings.revokeToken'];
+const ACCOUNT_ACTIONS = ['publication.cancel', 'publication.narrow', 'publication.withdraw', 'settings.changePassword', 'settings.deleteMyAccount', 'settings.logoutOthers', 'settings.requestDataExport', 'settings.resendVerification', 'settings.revokeToken'];
 const ROUTE_LIST: Record<Exclude<RouteClass, 'M'>, string[]> = {
   P: [
     'GET /api/auth/google', 'GET /api/auth/google/callback', 'GET /api/public/files/:pubId/:mediaId', 'GET /api/public/files/:pubId/model/:name', 'GET /i/:code',
