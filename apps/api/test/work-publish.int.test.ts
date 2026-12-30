@@ -107,6 +107,30 @@ describe.skipIf(!url)('publish check: nothing changes until the owner publishes 
     expect((await row(id)).permissions).toMatchObject({ viewModel: 'nobody', sourceFile: 'everyone' });
   });
 
+  it('turns the 3D view back on for the same people it was on for (PRD R19)', async () => {
+    // 게시 확인의 '3D로 돌려 보기' 스위치가 보내는 것 그대로
+    const flip = async (id: string, on: boolean) => {
+      const d = await check(id);
+      expect((await save(id, { 'permissions.viewModel': { from: d.state.values['permissions.viewModel'], to: on ? d.page.viewModelOn ?? 'everyone' : 'nobody' } })).data).toMatchObject({ ok: true });
+    };
+    const effective = async (id: string) => (await check(id)).state.values['permissions.viewModel'];
+    for (const [who3d, status] of [['followers', 'published'], ['followers', 'draft'], ['everyone', 'published']] as const) {
+      const { id } = await work(`Spin-${who3d}-${status}-${stamp}`, { permissions: { ...t.DEFAULT_PERMISSIONS, viewModel: who3d }, ...(status === 'draft' ? { status, publishedAt: null, publishedCoverMediaId: null } : {}) });
+      for (let n = 0; n < 2; n++) {
+        await flip(id, false);
+        expect((await row(id)).permissions!.viewModel).toBe('nobody');
+        await flip(id, true);
+        expect(await effective(id)).toBe(who3d);
+      }
+      if (status === 'draft') { expect((await row(id)).permissions!.viewModel).toBe(who3d); continue; }
+      // 게시 중: 다시 켠 것은 넓히는 것이라 교체할 때 반영된다. 끄기 전 값은 방문자에게 보내지 않는다
+      expect((await row(id)).permissions!.viewModel).toBe('nobody');
+      expect((await view(id, null)).p.permissions).not.toHaveProperty('viewModelBefore');
+      expect(await publish(id, (await check(id)).state.stamp)).toMatchObject({ ok: true });
+      expect((await row(id)).permissions!.viewModel).toBe(who3d);
+    }
+  });
+
   it('shows the draft only to the owner who asks for a preview', async () => {
     const { id } = await work(`Preview${stamp}`);
     const added = await photo(who.a, 'draft-photo');

@@ -159,7 +159,7 @@ export default function StudioProjectPublish() {
       <div className="lf-pub__two">
         <section className="lf-pub__panel" aria-labelledby="pub-separate">
           <h2 id="pub-separate">{t('Choose separately')}</h2>
-          <Toggle label={t('Spin it in 3D')} help={t('Display data is sent to the visitor’s browser. Turn it off to hide the shape.')} checked={state.values['permissions.viewModel'] !== 'nobody'} disabled={busy} onChange={(on) => void permit('permissions.viewModel', on ? 'everyone' : 'nobody')} />
+          <Toggle label={t('Spin it in 3D')} help={t('Display data is sent to the visitor’s browser. Turn it off to hide the shape.')} checked={state.values['permissions.viewModel'] !== 'nobody'} disabled={busy} onChange={(on) => void permit('permissions.viewModel', on ? page.viewModelOn : 'nobody')} />
           <Toggle label={t('Download the source file')} help={t('Anyone can take the original model file as it is.')} checked={sourceShared} disabled={busy} onChange={(on) => void permit('permissions.sourceFile', on ? 'everyone' : 'not_shared')} />
           <Toggle label={t('Download the instructions PDF')} help={t('Visitors can save your instructions and the parts list (CSV).')} checked={state.values['permissions.allowDownloads'] === true} disabled={busy} onChange={(on) => void permit('permissions.allowDownloads', on)} />
         </section>

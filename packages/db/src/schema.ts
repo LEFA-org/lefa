@@ -146,6 +146,8 @@ export const projectKind = pgEnum('project_kind', ['showcase', 'buildable']);
 
 export type ProjectPermissions = {
   viewModel: 'everyone' | 'followers' | 'nobody';
+  /** viewModel을 끄기(nobody) 전이 팔로워만이었는지 — 게시 확인에서 다시 켤 때 모두에게 넓히지 않게 (PRD R19). 방문자에게는 보내지 않는다 */
+  viewModelBefore?: 'followers';
   viewParts: 'everyone' | 'followers' | 'nobody';
   // 원본 파일 재배포는 모델 보기와 별개
   sourceFile: 'not_shared' | 'everyone';

@@ -43,6 +43,8 @@ async function publishPage(userId: string, state: PublishState) {
     cover: { before: toMedia(files!.before)?.url ?? null, after: toMedia(files!.after)?.url ?? null },
     photos: files!.photos, videos: files!.videos, pdf: files!.pdf, links: count!.links, journal: count!.journal,
     modelFailed: files!.failed,
+    // '3D로 돌려 보기'를 켤 때의 값: 끄기 전이 팔로워만이었으면 팔로워만 (PRD R19)
+    viewModelOn: row?.permissions?.viewModelBefore ?? 'everyone',
     sourceExt: model?.file.includes('.') ? `.${model.file.split('.').pop()!.toLowerCase()}` : null,
     // 게시 직후의 '스토리 쓰기' 안내: 저장본에 블록이 없고 게시본도 없다
     storyless: !blocks.length && !story?.published && !(story?.draft as unknown as StoryDoc | undefined)?.blocks?.length,

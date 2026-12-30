@@ -51,7 +51,7 @@ export async function threads(viewerId: string | null, targetKind: 'post' | 'pro
   }
   // 부품 칩: 핀이 달린 버전의 parts.json에서 이름 · 색
   const pinned = [...byId.values()].filter((c) => c.annotation?.partId);
-  const labels = pinned.length ? await partLabels(pinned.map((c) => ({ revisionId: c.annotation!.revisionId, partId: c.annotation!.partId! }))) : new Map();
+  const labels = pinned.length ? await partLabels(viewerId, pinned.map((c) => ({ revisionId: c.annotation!.revisionId, partId: c.annotation!.partId! }))) : new Map();
   for (const c of byId.values()) if (c.annotation) c.annotation.part = c.annotation.partId ? labels.get(`${c.annotation.revisionId}:${c.annotation.partId}`) ?? null : null;
   return roots;
 }

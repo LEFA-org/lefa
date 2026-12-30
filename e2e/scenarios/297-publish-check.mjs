@@ -102,11 +102,17 @@ export default {
       expect((await visit(anon)) === 'DRAFT steam elephant', 'the replacement is not visible');
       await anon.getByText('For design reference').first().waitFor();
 
-      // 좁히는 권한은 바로
+      // 좁히는 권한은 바로. 팔로워만이던 작품은 다시 켜도 팔로워만이다 (PRD R19)
+      sql(`update projects set permissions = permissions || '{"viewModel":"followers"}' where id = '${id}'`);
       await owner.goto(url);
-      await owner.locator('.lf-pub__switch', { has: owner.getByRole('switch', { name: 'Spin it in 3D' }) }).click();
+      const spin = owner.locator('.lf-pub__switch', { has: owner.getByRole('switch', { name: 'Spin it in 3D' }) });
+      await spin.click();
       await owner.getByText('Applied right away').first().waitFor();
       expect(sql(`select permissions->>'viewModel' from projects where id = '${id}'`) === 'nobody', 'narrowing was not applied at once');
+      await spin.click();
+      await owner.waitForFunction(() => document.querySelector('[aria-label="Spin it in 3D"]')?.checked === true);
+      const back = sql(`select patch->>'permissions.viewModel' from project_drafts where project_id = '${id}'`);
+      expect(back === 'followers', `turning 3D back on widened the audience to ${back}`);
 
       // 390px: 가로 스크롤 없음, 44px
       const phone = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'light', hasTouch: true, isMobile: true }); await login(phone);
