@@ -5,6 +5,7 @@ import { db } from '../db';
 import { hiddenKinds, resolvePrefs, type ResolvedPrefs } from '../notify-prefs';
 import { readText } from '../storage';
 import type { CreatorRef } from '../view';
+import { partsVisible } from './revisions';
 import { liveCover } from '../published-media';
 import { reportKindLabel } from '../guide/kinds';
 import { creatorJson, toCreator } from './shared';
@@ -109,12 +110,15 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
         (select jsonb_build_object('blockId', c.story_block_id, 'pointId', c.point_id) from comments c where c.id = (n.data->>'commentId')::uuid and c.story_block_id is not null) as scene,
       case n.target_kind when 'post' then (select m.storage_key from post_media pm join media m on m.id = pm.media_id where pm.post_id = n.target_id order by pm.position limit 1)
         when 'project' then (select m.storage_key from projects pr join media m on m.id = ${liveCover()} where pr.id = n.target_id and ${projectVisible(userId)}) end as thumb,
-      (select jsonb_build_object('partId', u64_text(a.part_id), 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
+      (select jsonb_build_object('partId', u64_text(a.part_id), 'revisionId', r.id, 'packageKey', r.package_key) from annotations a join revisions r on r.id = a.revision_id
         where a.comment_id = (n.data->>'commentId')::uuid) as anchor,
       (select number from revisions where id = (n.data->>'revisionId')::uuid) as version,
       n.kind = 'follow' and n.actor_id is not null and not exists (select 1 from follows f where f.follower_id = ${userId} and f.followee_id = n.actor_id) as follow_back
     from notifications n where ${visibleTo(userId, p)} order by n.created_at desc limit ${limit}`) as unknown as Raw[];
 
+  // 부품 목록을 숨긴 작품의 부품 이름은 주인의 알림에만 (남의 작품에 단 핀의 답글 · 해결 알림도 있다)
+  type Anchor = { partId: string | null; revisionId: string; packageKey: string | null } | null;
+  const named = await partsVisible(userId, rows.flatMap((r) => ((r.anchor as Anchor)?.partId ? [(r.anchor as Anchor)!.revisionId] : [])));
   const items = await Promise.all(rows.map(async (r): Promise<NotificationItem> => {
     const data = r.data;
     const kind = r.kind as string;
@@ -174,8 +178,8 @@ export async function notificationList(userId: string, limit = 80): Promise<Noti
     else if (r.target_kind === 'project' && r.scene) { const at = r.scene as { blockId: string; pointId: string }; href = `${sceneHref(r.target_id as string, at.blockId, at.pointId)}#c-${data.commentId}`; }
     else if (r.target_kind === 'project') href = `/projects/${r.target_id}${data.pin ? `?tab=3d&pin=${data.pin}` : kind === 'project_update' ? '?tab=3d' : data.commentId ? `?tab=3d#c-${data.commentId}` : ''}`;
     const unavailable = !r.available;
-    const anchor = r.anchor as { partId: string | null; packageKey: string | null } | null;
-    const part = anchor?.partId && anchor.packageKey ? await partName(anchor.packageKey, anchor.partId) : null;
+    const anchor = r.anchor as Anchor;
+    const part = anchor?.partId && anchor.packageKey && named.has(anchor.revisionId) ? await partName(anchor.packageKey, anchor.partId) : null;
     // 좋아요는 게시물 첫 줄을, 나머지는 받은 글을 아래에 보인다
     const guide = kind === 'instructions_report' || kind === 'instructions_report_update'
       ? [data.guide?.reportKind && reportKindLabel(data.guide.reportKind), guideWhere(data.guide), data.excerpt && `“${data.excerpt}”`].filter(Boolean).join(' · ') || null : null;

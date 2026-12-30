@@ -26,3 +26,9 @@ export async function revisionAccess(viewerId: string | null, revisionId: string
     permissions: perms, canView, canParts: canView && allowed(perms.viewParts), canComment3d: canView && (owner || (perms.allowComments && perms.allow3dComments)),
   };
 }
+
+/** 이 사람에게 부품 이름 · 번호를 보여도 되는 버전들 (핀의 부품 표시 — 부품 목록을 숨긴 작품은 주인만) */
+export async function partsVisible(viewerId: string | null, revisionIds: Iterable<string>): Promise<Set<string>> {
+  const seen = await Promise.all([...new Set(revisionIds)].map(async (id) => ((await revisionAccess(viewerId, id))?.canParts ? id : null)));
+  return new Set(seen.filter((id) => id !== null));
+}

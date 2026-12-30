@@ -1,4 +1,4 @@
-// 공개 3D 파일 (/api/revisions/:id/*)이 방문자에게 필요한 것만 주는지: 부품 목록 숨김 · 원본 파일 정보 · 차단. 주인은 전부 받는다 (lefa_test DB)
+// 공개 3D 파일 (/api/revisions/:id/*)과 핀의 부품 표시가 방문자에게 필요한 것만 주는지: 부품 목록 숨김 · 원본 파일 정보 · 차단. 주인은 전부 받는다 (lefa_test DB)
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,11 +43,12 @@ const DIFF = { added: ['2'], removed: [], moved: [], recolored: [], replaced: []
 
 describe.skipIf(!url)('public 3D package files', () => {
   let app: typeof import('../src/server')['default']; let db: typeof import('../src/lib/db')['db']; let t: typeof import('@lefa/db'); let o: typeof import('drizzle-orm');
-  let storage: typeof import('../src/lib/storage'); let access: typeof import('../src/lib/queries/revisions');
+  let storage: typeof import('../src/lib/storage'); let access: typeof import('../src/lib/queries/revisions'); let wire: typeof import('../src/wire');
   type Who = { id: string; cookie: string };
   const stamp = Date.now();
   const who = {} as Record<'owner' | 'visitor' | 'blocked' | 'blocker', Who>;
   let open = ''; let hidden = '';
+  const projectOf: Record<string, string> = {}; // 버전 id → 작품 id
   const model = glb(BIN);
 
   const get = (revision: string, file: string, as: Who | null, headers: Record<string, string> = {}) =>
@@ -58,7 +59,7 @@ describe.skipIf(!url)('public 3D package files', () => {
   beforeAll(async () => {
     process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'lefa-revfiles-'));
     o = await import('drizzle-orm'); t = await import('@lefa/db'); ({ db } = await import('../src/lib/db')); app = (await import('../src/server')).default;
-    storage = await import('../src/lib/storage'); access = await import('../src/lib/queries/revisions');
+    storage = await import('../src/lib/storage'); access = await import('../src/lib/queries/revisions'); wire = await import('../src/wire');
     for (const name of ['owner', 'visitor', 'blocked', 'blocker'] as const) {
       const [u] = await db.insert(t.users).values({ email: `rf-${name}-${stamp}@t.local`, passwordHash: 'x' }).returning();
       await db.insert(t.profiles).values({ userId: u!.id, displayName: name, handle: `rf${name}${stamp}`.slice(0, 24) });
@@ -75,9 +76,49 @@ describe.skipIf(!url)('public 3D package files', () => {
       await storage.put(`${key}/revision.json`, Buffer.from(JSON.stringify(DIFF)));
       await storage.put(`${key}/model.glb`, model);
       const [rv] = await db.insert(t.revisions).values({ projectId: p!.id, number: 1, source: 'web_upload', sourceFileKey: 'x', sourceFileName: 'x.io', status: 'ready', publishedAt: new Date(), packageKey: key }).returning();
+      await db.update(t.projects).set({ currentRevisionId: rv!.id }).where(o.eq(t.projects.id, p!.id));
+      projectOf[rv!.id] = p!.id;
       return rv!.id;
     };
     open = await work('open', 'everyone'); hidden = await work('hidden', 'nobody');
+  });
+
+  const load = async (name: string, path: string, params: Record<string, string>, as: Who | null, q: Record<string, string> = {}) => {
+    const r = await app.request(`http://lefa.local/api/load/${name}?${new URLSearchParams({ ...q, __p: JSON.stringify(params), __path: path })}`, { headers: as ? { cookie: `lefa_session=${as.cookie}` } : {} });
+    const env = wire.decode<{ data?: unknown }>(await r.text());
+    expect(env.data, `${name} did not load`).toBeTruthy();
+    return JSON.stringify(env.data);
+  };
+  /** 방문자가 작품과 게시물에 부품 핀을 달고, 주인이 답한 상태. 돌려주는 것: 그 게시물 id */
+  const pinned = async (revision: string) => {
+    const projectId = projectOf[revision]!;
+    const [post] = await db.insert(t.posts).values({ authorId: who.owner.id, kind: 'progress', body: 'pinned post', visibility: 'public', projectId, revisionId: revision }).returning();
+    const [c] = await db.insert(t.comments).values({ authorId: who.visitor.id, targetKind: 'project', targetId: projectId, body: 'is this glued?' }).returning();
+    await db.insert(t.annotations).values({ commentId: c!.id, revisionId: revision, number: 1, anchorKind: 'part', partId: 1n, localPoint: [0, 0, 0], camera: { position: [1, 1, 1], target: [0, 0, 0], fov: 40 } });
+    const note = { targetKind: 'project' as const, targetId: projectId, data: { commentId: c!.id, pin: 1 } };
+    await db.insert(t.notifications).values([{ ...note, userId: who.visitor.id, actorId: who.owner.id, kind: 'resolved' }, { ...note, userId: who.owner.id, actorId: who.visitor.id, kind: 'annotation' }]);
+    return post!.id;
+  };
+  const names = (s: string) => [PARTS.parts[0]!.name, PARTS.parts[0]!.designation].filter((x) => s.includes(x));
+
+  it('does not put part names on pinned comments or notifications when the parts list is hidden', async () => {
+    const posts = { open: await pinned(open), hidden: await pinned(hidden) };
+    const screens = (revision: string, post: string, as: Who | null) => Promise.all([
+      load('project', `/projects/${projectOf[revision]}`, { id: projectOf[revision]! }, as, { tab: '3d' }),
+      load('post', `/posts/${post}`, { id: post }, as, { mode: '3d' }),
+    ]);
+    for (const as of [who.visitor, null]) {
+      for (const screen of await screens(hidden, posts.hidden, as)) { expect(screen).toContain('is this glued?'); expect(names(screen)).toEqual([]); }
+      for (const screen of await screens(open, posts.open, as)) expect(names(screen)).toContain(PARTS.parts[0]!.name);
+    }
+    for (const screen of await screens(hidden, posts.hidden, who.owner)) expect(names(screen)).toContain(PARTS.parts[0]!.name);
+    // 알림: 같은 사람이 두 작품에서 받은 것 — 숨긴 쪽에는 부품 표시가 없다
+    const parts = async (as: Who) => {
+      const data = JSON.parse(await load('notifications', '/notifications', {}, as)) as { items: { href: string; part: string | null }[] };
+      return Object.fromEntries(data.items.map((n) => [n.href.includes(projectOf[hidden]!) ? 'hidden' : 'open', n.part]));
+    };
+    expect(await parts(who.visitor)).toEqual({ hidden: null, open: 'Brick 2 x 4 with Print · Red' });
+    expect(await parts(who.owner)).toEqual({ hidden: 'Brick 2 x 4 with Print · Red', open: 'Brick 2 x 4 with Print · Red' });
   });
 
   it('gives the owner every file exactly as converted', async () => {
