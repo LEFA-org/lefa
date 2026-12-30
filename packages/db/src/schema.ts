@@ -1897,8 +1897,11 @@ export const exhibits = pgTable('exhibits', {
 export const STORY_BLOCK_TYPES = ['statement', 'scene', 'detail', 'technique', 'journal', 'compare', 'video', 'related'] as const;
 /** id는 만들 때 정하고 바꾸지 않는다 (댓글의 storyBlockId가 가리킨다). data의 자료는 media id · 관람 포인트 id로만 참조한다 (주소 · 파일 키를 담지 않는다) */
 export type StoryBlock = { id: string; type: (typeof STORY_BLOCK_TYPES)[number]; hidden: boolean; data: Record<string, unknown> };
-/** 배열 순서 = 표시 순서 */
-export type StoryContent = { blocks: StoryBlock[] };
+/** 배열 순서 = 표시 순서. points · tour · display3d · model은 선택형 3D 칸 (비었으면 키가 없다, model은 게시본에만). 안쪽 모양은 apps/api lib/story-space-config */
+export type StoryContent = {
+  blocks: StoryBlock[]; tourHidden?: boolean;
+  points?: Record<string, unknown>[]; tour?: Record<string, unknown>; display3d?: 'live'; model?: { revisionId: string };
+};
 export const workStories = pgTable('work_stories', {
   workId: uuid('work_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),
   draft: jsonb('draft').$type<StoryContent>().notNull(),

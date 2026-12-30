@@ -7,6 +7,8 @@ import { db } from '@api/lib/db';
 import { mediaJson, toMedia } from '@api/lib/queries/shared';
 import { storyState } from '@api/lib/story';
 import { visibleStory, type StoryDoc } from '@api/lib/story-config';
+import type { SpacePublishReport } from '@api/lib/story-space-config';
+import { publishReport } from '@api/lib/story-space-server';
 import { ownRow } from '@api/lib/work-draft';
 import { publishState, type PublishState } from '@api/lib/work-publish';
 import { notFound } from '@api/request';
@@ -40,15 +42,19 @@ async function publishPage(userId: string, state: PublishState) {
   const [count] = await db.select({ journal: sql<number>`(select count(*)::int from ${journalEntries} where ${journalEntries.projectId} = ${id})`, links: sql<number>`(select count(*)::int from ${externalLinks} where ${externalLinks.projectId} = ${id})` }).from(sql`(select 1) as one`);
   const story = (await storyState(userId, id)).row;
   const blocks = story ? visibleStory(story.draft as unknown as StoryDoc).blocks : [];
+  const draft = story?.draft as unknown as StoryDoc | undefined;
+  // 3D 장면이 있을 때만 키가 생긴다
+  const space = await publishReport(id, state.values['permissions.viewModel'] as SpacePublishReport['viewModel'], state.modelTarget ?? null);
   return {
+    ...(space ? { space } : {}),
     cover: { before: toMedia(files!.before)?.url ?? null, after: toMedia(files!.after)?.url ?? null },
     photos: files!.photos, videos: files!.videos, pdf: files!.pdf, links: count!.links, journal: count!.journal,
     modelFailed: files!.failed,
     // '3D로 돌려 보기'를 켤 때의 값: 끄기 전이 팔로워만이었으면 팔로워만 (PRD R19)
     viewModelOn: row?.permissions?.viewModelBefore ?? 'everyone',
     sourceExt: model?.file.includes('.') ? `.${model.file.split('.').pop()!.toLowerCase()}` : null,
-    // 게시 직후의 '스토리 쓰기' 안내: 저장본에 블록이 없고 게시본도 없다
-    storyless: !blocks.length && !story?.published && !(story?.draft as unknown as StoryDoc | undefined)?.blocks?.length,
+    // 게시 직후의 '스토리 쓰기' 안내: 저장본에 블록 · 3D 장면이 없고 게시본도 없다
+    storyless: !blocks.length && !story?.published && !draft?.blocks?.length && !draft?.points?.length,
     story: {
       before: (story?.published as unknown as StoryDoc | null)?.blocks.length ?? 0,
       after: blocks.length,

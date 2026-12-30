@@ -255,6 +255,8 @@ ORDER.push('316-story-start'); NEEDS['316-story-start'] = [];
 ORDER.push('315-gallery-intro'); NEEDS['315-gallery-intro'] = [];
 // 전시 포스터 (시안 7-20 · 7-21, CREATOR_SPACE_ENABLED): 전시 편집 → 양식 셋 · A3/A2 · 실제 크기의 PNG · PDF에서 QR 읽기 · 공개 작품만 · 공개 전에는 내려받기 없음 · axe · 390px
 ORDER.push('314-exhibition-poster'); NEEDS['314-exhibition-poster'] = [];
+// 작품 전용 랜딩 · 전시 모드 (CREATOR_SPACE_ENABLED · STORY_3D_ENABLED): 시드의 Gingerbread 버전을 빌린 임시 작품
+ORDER.push('317-story-landing'); NEEDS['317-story-landing'] = [];
 // CBT 접근 · 운영 화면 (FR-02 · 03 · 06). E2E_SERVICE_PHASE=CBT에서만 돈다
 ORDER.push('370-cbt-access'); NEEDS['370-cbt-access'] = [];
 // 작품 공개 설정(B05)과 CBT 공개 화면 (FR-03 · 04). E2E_SERVICE_PHASE=CBT에서만 돈다. 시드 계정 samples · sana · jun · ops

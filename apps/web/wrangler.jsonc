@@ -24,7 +24,7 @@
     "API_ORIGIN": "https://lefa.pics", "APP_URL": "https://lefa.pics",
     // 서비스 단계 CBT · OBT · RELEASE (apps/api · jobs-runner와 같은 값). CBT에는 BETA_URL도 필요해요
     "SERVICE_PHASE": "RELEASE",
-    "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1", "CREATOR_SPACE_ENABLED": ""
+    "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1", "CREATOR_SPACE_ENABLED": "", "STORY_3D_ENABLED": ""
   }
   // assets는 빌드(@cloudflare/vite-plugin)가 build-cf/client로 채운다. public/_headers 역할의 _headers도 빌드가 만든다
 }
