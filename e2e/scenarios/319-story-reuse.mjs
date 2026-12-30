@@ -1,5 +1,5 @@
 // 저장한 3D 장면으로 영상 · 카드 · 사진 만들기 (D06, STORY_3D_ENABLED) · 작품 화면의 "이 작품이 담긴 시리즈" (R09, CREATOR_SPACE_ENABLED).
-// 편집 화면의 단추는 아직 없어 Media Lab의 작품 필터 화면(/studio/media?work=)에서 연다. 장면은 저장 액션으로 심는다.
+// Media Lab의 작품 필터 화면(/studio/media?work=)과 스토리의 관람 순서 화면(시안 43 · 54)에서 연다. 장면은 저장 액션으로 심는다.
 // 시드의 Gingerbread House 버전을 빌려 쓰는 임시 작품(samples 계정)과 시리즈를 만들고 끝에 지운다. E2E_SHOTS=1이면 한국어 화면을 찍어 둔다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -169,10 +169,11 @@ export default {
       // 순서를 바꾼다
       await row(0).getByRole('button', { name: /down/ }).click();
       expect((await row(0).innerText()).includes('문 앞') && (await row(1).innerText()).includes('Number 2'), 'the order did not change');
-      // 카드는 4:5 · 1:1만
+      // 카드는 4:5 · 1:1만. 영상은 세 가지
+      const shapes = async () => (await owner.getByRole('dialog').locator('[aria-label="Aspect ratio"] > *').allInnerTexts()).map((x) => x.trim()).filter(Boolean).join(' ');
+      expect((await shapes()) === '9:16 1:1 16:9', `detail video aspect choices: ${await shapes()}`);
       await owner.locator('label:has([data-testid="story-reuse-format-cards"])').click();
-      const shapes = await owner.getByRole('dialog').getByRole('radio', { name: /^\d+:\d+$/ }).count() || await owner.getByRole('dialog').getByRole('button', { name: /^\d+:\d+$/ }).count();
-      expect(shapes === 2, `card news aspect choices: ${shapes}`);
+      expect((await shapes()) === '4:5 1:1', `card news aspect choices: ${await shapes()}`);
       await owner.locator('label:has([data-testid="story-reuse-format-story"])').click();
       await go.click();
       await owner.waitForURL((u) => /\/studio\/media\/projects\/[0-9a-f-]+\/edit$/.test(u.pathname), { timeout: 30_000 });
@@ -192,6 +193,27 @@ export default {
       await owner.waitForTimeout(3000);
       await shot(owner, 'editor-cards');
       expect(sql(`select count(*) from media_projects where work_id = '${id}'`) === '2', 'two copies');
+
+      // ── 관람 순서 화면에서 연다: 고친 순서를 먼저 저장하고, 저장에 실패하면 열지 않는다
+      await owner.goto(`${base}/studio/projects/${id}/story`);
+      await owner.getByRole('button', { name: 'Set the viewing order' }).click();
+      const tour = owner.getByTestId('tour-order'); await tour.waitFor();
+      await owner.route('**/api/rpc/stories/saveStory', (route) => route.abort());
+      await tour.getByRole('button', { name: 'Move 문 앞에 놓인 작은 선물들 up' }).click();
+      const refused = owner.waitForEvent('requestfailed', (r) => r.url().includes('/api/rpc/stories/saveStory'));
+      await tour.getByTestId('story-reuse-open').click();
+      await refused;
+      await owner.getByTestId('story-save-failed').waitFor();
+      expect(!(await owner.getByTestId('story-reuse').count()), 'the dialog opened although the save failed');
+      await owner.unroute('**/api/rpc/stories/saveStory');
+      await tour.getByTestId('story-reuse-open').click();
+      await dialog.waitFor();
+      expect(sql(`select draft #>> '{tour,steps,0,pointId}' from work_stories where work_id = '${id}'`) === points[1].id, 'the new order was not saved before opening');
+      expect((await row(0).innerText()).includes('문 앞'), `the dialog does not follow the saved order: ${await row(0).innerText()}`);
+      await shot(owner, 'tour-dialog');
+      await owner.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      await shot(owner, 'tour-header');
 
       // 어두운 화면 · 휴대폰
       const night = await open({ colorScheme: 'dark' }, { login: true });

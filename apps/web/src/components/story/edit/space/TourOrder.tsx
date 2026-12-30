@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button, Dialog, IconButton, NativeSelect, Switch } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
+import { MakeFromScenesButton } from '@/components/story/MakeFromScenes';
 import type { StoryFiles } from '@api/lib/story';
 import type { StoryDoc } from '@api/lib/story-config';
 import { chain, enableTour, setStartView, setStepTiming, setTourSteps, type SpaceEdit } from '@api/lib/story-space';
@@ -12,7 +13,10 @@ import { categoryName, sceneName, SceneThumb, seconds } from './common';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function TourOrder({ doc, files, saveDraft, onBack }: { doc: StoryDoc; files: StoryFiles; saveDraft: (e: (d: StoryDoc) => SpaceEdit) => Promise<boolean>; onBack: () => void }) {
+export function TourOrder({ workId, doc, files, saveDraft, flush, onBack }: {
+  workId: string; doc: StoryDoc; files: StoryFiles; saveDraft: (e: (d: StoryDoc) => SpaceEdit) => Promise<boolean>;
+  /** 아직 안 나간 저장을 마친다. 실패하면 false */ flush: () => Promise<boolean>; onBack: () => void;
+}) {
   const t = useT();
   const points = doc.points ?? [];
   const byId = new Map(points.map((p) => [p.id, p]));
@@ -49,6 +53,7 @@ export function TourOrder({ doc, files, saveDraft, onBack }: { doc: StoryDoc; fi
       (x) => enableTour(x, form.enabled),
     ));
     setSaving(false); if (ok) setDirty(false);
+    return ok;
   };
   const options = (presets: readonly number[], now: number) => [...new Set([...presets, now])].sort((a, b) => a - b).map((v) => <option key={v} value={v}>{seconds(t, v)}</option>);
 
@@ -58,6 +63,8 @@ export function TourOrder({ doc, files, saveDraft, onBack }: { doc: StoryDoc; fi
         <Button variant="ghost" leadingIcon={<ArrowLeft size={16} />} onClick={onBack}>{t('Back to blocks')}</Button>
         <h2 className="lf-h2 lf-grow">{t('Viewing order')}</h2>
         <Button variant="secondary" leadingIcon={<Play size={16} />} disabled={!steps.length} onClick={() => setPlaying(true)}>{t('Preview from the start')}</Button>
+        {/* 다이얼로그는 저장된 초안을 읽는다: 이 화면에서 고친 순서가 있으면 먼저 저장한다 */}
+        <MakeFromScenesButton workId={workId} beforeOpen={() => (dirty ? save() : flush())} />
         <Button variant="primary" leadingIcon={<Check size={16} />} loading={saving} onClick={() => void save()}>{t('Save tour draft')}</Button>
       </div>
       {dirty && <p className="lf-caption" role="status">{t('Not saved yet')}</p>}

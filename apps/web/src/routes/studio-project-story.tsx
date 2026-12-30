@@ -333,7 +333,7 @@ function Editor() {
         );
       })()}
       {scene && d.space && !d.space.target && <Alert tone="info" title={t('Add a 3D model to save scenes.')} onClose={() => setScene(null)}>{null}</Alert>}
-      {screen === 'tour' ? <TourOrder doc={doc} files={files} onBack={() => setScreen('blocks')} saveDraft={async (run) => edit(run) && await save()} />
+      {screen === 'tour' ? <TourOrder workId={d.work.id} doc={doc} files={files} onBack={() => setScreen('blocks')} saveDraft={async (run) => edit(run) && await save()} flush={save} />
         : screen === 'fix' ? <BrokenScenes doc={doc} files={files} target={d.space?.target ?? null} statuses={statuses} edit={edit} onRelink={(pointId) => setScene({ pointId, blockId: null, recapture: true })} onBack={() => setScreen('blocks')} />
         : <>
       {narrow && !editing && <SegmentedControl aria-label={t('Story view')} value={view} onValueChange={(v) => setView(v as 'edit' | 'preview')} options={[{ value: 'edit', label: t('Edit') }, { value: 'preview', label: t('Visitor preview') }]} />}
