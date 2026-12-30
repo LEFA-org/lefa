@@ -343,7 +343,8 @@ function EditProject() {
   const retry = () => form.current?.requestSubmit();
   const discard = () => { setGen((g) => g + 1); setLinkRows(linkBase); setFail(null); setShowAll(false); setTouched(new Set()); };
   // 창을 닫거나 다른 화면으로 가기 전에 묻는다 (04-04)
-  const guard = useUnsavedGuard(unsaved, work ? async () => !linksChanged && (await auto.flush()) : undefined);
+  // 열어 둔 3D 장면 편집(화면 안)의 입력도 저장 안 한 것이다
+  const guard = useUnsavedGuard(unsaved || saved.dirty, work ? async () => !saved.dirty && !linksChanged && (await auto.flush()) : undefined);
 
   // ── Media Lab 왕복 (Studio IA v2 S7 · FT-IA-C1 · C2 · C5): 가기 전에 이 탭의 고친 것을 저장하고(실패하면 가지 않는다), 돌아올 자리(탭 · 고른 자료 · 스크롤)를 이 탭에 남긴다.
   // 이 작품에 이어진 편집 작업이 있으면 이어서 할지 새로 할지 먼저 묻는다. 돌아오면(15분 안 · TBD) 그 자리를 되살린다 — 적용하지 않았으면 작품은 그대로다
@@ -581,7 +582,7 @@ function EditProject() {
       {/* ── 사진·3D (Studio IA v2 · FT-IA-A1 ~ AM3 · WE02 · WE06): 고른 자료의 큰 미리보기 | 전시 자료 목록. 3D 모델을 고르면 3D 미리보기 · 버전 | 방문자용 3D 표시 */}
       <div {...panel('showcase')}>
         <CoverGallery projectId={p.id} media={own} coverId={draftCover?.id ?? null} changes={pending} importHref={`/studio/import/new?project=${p.id}`} pick={pick} onMediaLab={mediaV2 ? editInMedia : undefined} onMake={mediaV2 ? (m) => openMedia(`${entry(!draftCover || m.id === draftCover.id ? 'cover' : 'gallery', 'showcase', [m.id])}&choose=1`, m.id) : undefined}
-          section={section} onSection={goSection}
+          section={section} onSection={goSection} modelEditor={saved.editor}
           afterPhotos={<PostPhotos workId={p.id} active={tab === 'showcase' && section === 'photos'} />}
           modelNote={photoOn && photoStats.count > 0 ? t('Shots from the model: {n} · in the gallery: {m}', { n: photoStats.count, m: (photoStats.list?.results ?? []).filter((r) => r.usedIn.gallery || r.usedIn.cover).length }) : null}
           shelf={photoOn && sel?.capabilities?.view3d ? (photoStats.count === 0

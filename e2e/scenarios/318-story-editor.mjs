@@ -1,12 +1,13 @@
 // 선택형 3D 스토리의 편집 화면 (CREATOR_SPACE_ENABLED ∧ STORY_3D_ENABLED): 3D 모델 탭에서 장면 저장(D01) · 스토리 블록 연결(D02) ·
-// 관람 순서(D03) · 게시 전 확인(D04) · 일지 원문과 다른 발췌 · 삭제 안내(R03) · 저장 실패(R14) · 끊긴 장면 복구 → 방문자의 /show.
+// 관람 순서(D03) · 게시 전 확인(D04) · 일지 원문과 다른 발췌 · 삭제 안내(R03) · 저장 실패(R14) · 캡처 실패 · 끊긴 장면 복구(다시 연결 · 기존 캡처 · 제외) → 방문자의 /show.
+// '캡처만 공개'와 '3D 감상 끄기'는 방문자가 3D 모델을 받지 않는 것까지 본다. 3D 모델 탭의 편집은 데스크톱에서 화면 안(큰 뷰어 + 패널), 휴대폰에서 대화상자
 // 시드의 Gingerbread House 버전을 빌려 쓰는 임시 작품(samples 계정)을 만들고 끝에 지운다
 import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
 import { confirmDialog } from '../lib.mjs';
 
 export default {
-  name: 'Scene editor: save scenes on the 3D model tab, link them in the story, set the viewing order, choose how 3D is shown, publish and see it on the landing; journal excerpts, save failure, broken scenes, delete impact, phone, axe',
+  name: 'Scene editor: save scenes on the 3D model tab, link them in the story, set the viewing order, choose how 3D is shown, publish and see it on the landing (live, pictures only, 3D turned off); journal excerpts, save failure, capture failure, broken scenes, delete impact, phone, axe',
   tags: ['creator', '3d', 'a11y', 'mobile'],
   async run({ b, base, expect, ready, artifacts }) {
     const sql = (q) => execFileSync('psql', [process.env.DATABASE_URL, '-qAtc', q]).toString().trim();
@@ -99,6 +100,11 @@ export default {
       await owner.waitForTimeout(1500);
       await openScene(owner);
       expect(await owner.getByTestId('scene-save').isDisabled(), 'a scene can be saved without a title');
+      // 데스크톱은 대화상자가 아니라 3D 모델 구역 안: 큰 뷰어(왼쪽) + 패널(오른쪽)
+      expect((await owner.locator('.lf-sced--inline').count()) === 1 && !(await owner.locator('.lf-sced[role="dialog"]').count()), 'the desktop editor is not inline');
+      expect(!(await owner.locator('.lf-sc__viewer').isVisible()) && !(await owner.locator('.lf-sc__side').isVisible()), 'the preview and the settings stay next to the editor');
+      const [left, card] = [await owner.locator('.lf-sced__frame').boundingBox(), await owner.locator('.lf-sced__card').boundingBox()];
+      expect(left.x + left.width < card.x && left.width > card.width * 1.5 && Math.round(card.width) === 376 && left.height >= 460, `inline layout: viewer ${JSON.stringify(left)} panel ${JSON.stringify(card)}`);
       // 모델을 눌러 부품을 고르고, 목록(키보드 경로)에서도 더한다
       const canvas = await owner.getByTestId('scene-viewer').boundingBox();
       await owner.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
@@ -121,11 +127,26 @@ export default {
       expect(first.category === 'story' && first.source.partIds.length === 2 && first.style.color === '#ff7a1a' && first.capture?.revisionId === rev, `saved scene: ${JSON.stringify(first)}`);
       // 두 번째: 시점만 (부품 없음)
       await openScene(owner);
+      await owner.getByText('Chosen parts · none').waitFor();
       const box = await owner.getByTestId('scene-viewer').boundingBox();
       await owner.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2); await owner.mouse.down();
       await owner.mouse.move(box.x + box.width * 0.3 + 180, box.y + box.height / 2, { steps: 6 }); await owner.mouse.up();
       await owner.getByRole('textbox', { name: /Title/ }).fill('Gifts at the door');
-      await saveScene(owner);
+      // 저장하지 않고 다른 화면으로 가면 묻는다
+      await owner.getByRole('link', { name: 'Dashboard' }).first().click();
+      await owner.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Keep editing' }).click();
+      // 캡처를 올리지 못하면 알리고 입력은 그대로, 다시 찍으면 저장된다
+      await owner.route('**/api/rpc/story-space/uploadSceneCapture', (route) => route.abort());
+      await owner.getByTestId('scene-save').click();
+      const failed = dialog(owner).locator('[role="alert"]', { hasText: 'We couldn’t make the picture of this scene' });
+      await failed.waitFor({ timeout: 30_000 });
+      expect(await failed.getByRole('button', { name: 'Keep it private without a picture' }).isVisible(), 'capture failure: no way to keep the scene');
+      expect(points() === 1 && (await owner.getByRole('textbox', { name: /Title/ }).inputValue()) === 'Gifts at the door', 'capture failure: the input or the scene list changed');
+      await axe(owner, 'capture failed (light)', '.lf-sced');
+      await shot(owner, 'd01-capture-failed-light');
+      await owner.unroute('**/api/rpc/story-space/uploadSceneCapture');
+      await failed.getByRole('button', { name: 'Capture again' }).click();
+      await dialog(owner).waitFor({ state: 'detached', timeout: 30_000 });
       await until(() => points() === 2, 'the second scene was not saved');
       expect(JSON.stringify(JSON.parse(draft('points,1')).view) !== JSON.stringify(first.view), 'turning the view did not change the saved camera');
       await owner.getByRole('heading', { name: 'Saved scenes: 2' }).waitFor();
@@ -216,6 +237,48 @@ export default {
       for (const name of ['A room opens at the back', 'Gifts at the door']) await anon.getByRole('heading', { level: 2, name }).waitFor({ state: 'attached' });
       await anon.context().close();
 
+      // ── D04 · 캡처만 공개: 다시 게시하면 방문자는 캡처만 보고 3D 모델을 받지 않는다
+      const publishBar = () => owner.locator('.lf-pub__bar button').last().click();
+      /** 방문자의 /show: 캡처 화면이고 모델 요청이 없다 */
+      const capturesOnly = async (label) => {
+        const page = await open({ colorScheme: 'light' });
+        const asked = []; page.on('request', (r) => { if (r.url().includes('/api/revisions/')) asked.push(r.url()); });
+        await page.goto(`${base}/projects/${id}/show`);
+        await page.locator('[data-testid="show-page"][data-ready="1"]').waitFor({ timeout: 60_000 });
+        expect((await page.getByTestId('show-page').getAttribute('data-view')) === 'captures', `${label}: not the captures view`);
+        for (const name of ['A room opens at the back', 'Gifts at the door']) await page.getByRole('heading', { level: 2, name }).waitFor({ state: 'attached' });
+        expect((await page.locator('.lf-showp__scene img').count()) === 2 && !(await page.locator('.lf-showp canvas').count()), `${label}: two pictures and no canvas expected`);
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.waitForTimeout(1500);
+        expect(!asked.length, `${label}: the visitor asked for the model ${asked.join(', ')}`);
+        const status = (await page.request.get(`${base}/api/revisions/${rev}/manifest.json`)).status();
+        await page.context().close();
+        return status;
+      };
+      await owner.goto(`${studio}/publish`);
+      await owner.getByRole('radio', { name: /Pictures only/ }).click();
+      await until(() => draft('display3d') !== 'live', 'pictures only was not saved');
+      await owner.getByTestId('pub-3d').locator('label[data-on]', { hasText: 'Pictures only' }).waitFor();
+      await owner.getByRole('button', { name: 'Turn off 3D viewing' }).waitFor();
+      await axe(owner, 'publish pictures only (light)', '.lf-pub__panel');
+      await shot(owner, 'd04-captures-only-light', true);
+      await publishBar();
+      await until(() => sql(`select coalesce(published->>'display3d', '') from work_stories where work_id = '${id}'`) === '', 'pictures only was not published');
+      // 3D 모델 탭은 아직 공개다
+      expect((await capturesOnly('pictures only')) === 200, 'pictures only closed the 3D model tab');
+      // ── 3D 감상 끄기: 모델 파일도 닫힌다
+      await owner.goto(`${studio}/publish`);
+      await owner.getByRole('button', { name: 'Turn off 3D viewing' }).click();
+      const viewModel = () => sql(`select permissions->>'viewModel' from projects where id = '${id}'`);
+      await until(() => viewModel() === 'nobody', '3D viewing was not turned off');
+      await owner.getByTestId('pub-3d').getByText('“Pictures only” is selected').waitFor();
+      expect(await owner.getByRole('radio', { name: /Live 3D viewing/ }).isDisabled(), '3D off: live 3D can still be chosen');
+      await shot(owner, 'd04-3d-off-light', true);
+      expect((await capturesOnly('3D off')) !== 200, '3D off: the model is still served');
+      // 뒤의 단계는 3D가 켜진 작품에서
+      sql(`update projects set permissions = jsonb_set(permissions, '{viewModel}', '"everyone"') where id = '${id}'`);
+      sql(`update work_stories set draft = jsonb_set(draft, '{display3d}', '"live"'), version = version + 1 where work_id = '${id}'`);
+
       // ── R03 · 일지를 지우기 전에 쓰는 곳을 보여 준다
       await owner.goto(`${studio}?tab=journal`);
       await owner.getByTestId('journal-row').first().getByRole('button').first().click();
@@ -223,6 +286,22 @@ export default {
       await owner.getByTestId('journal-impact').waitFor();
       await axe(owner, 'journal delete (light)', '.lf-confirm');
       await confirmDialog(owner, false);
+
+      // ── 끊긴 장면: 기존 캡처 쓰기 · 장면 빼기
+      const secondParts = JSON.stringify(JSON.parse(draft('points,1')).source.partIds);
+      sql(`update work_stories set draft = jsonb_set(jsonb_set(draft, '{points,0,source,partIds}', '["999999"]'), '{points,1,source,partIds}', '["999999"]'), version = version + 1 where work_id = '${id}'`);
+      await owner.goto(story);
+      await owner.getByTestId('scenes-broken').waitFor({ timeout: 20_000 });
+      await owner.getByRole('button', { name: 'Check scene links' }).click();
+      await owner.getByTestId('broken-scene').nth(1).waitFor();
+      const broken = (name) => owner.getByTestId('broken-scene').filter({ hasText: name });
+      await broken('A room opens at the back').getByRole('button', { name: 'Use the old picture' }).click();
+      await broken('Gifts at the door').getByRole('button', { name: 'Leave the scene out' }).click();
+      await owner.getByText('All scenes are linked').waitFor();
+      await until(() => draft('points,0,use') === 'capture' && draft('points,1,hidden') === 'true', 'the old picture / left out choice was not saved');
+      expect(!!JSON.parse(draft('points,0')).capture, 'the old picture is gone');
+      // 되돌리고 첫 장면만 끊는다
+      sql(`update work_stories set draft = jsonb_set(jsonb_set(jsonb_set(draft, '{points,0,use}', '"live"'), '{points,1,hidden}', 'false'), '{points,1,source,partIds}', '${secondParts}'), version = version + 1 where work_id = '${id}'`);
 
       // ── 끊긴 장면: 부품이 사라진 장면은 다시 잇는다
       sql(`update work_stories set draft = jsonb_set(draft, '{points,0,source,partIds}', '["999999"]'), version = version + 1 where work_id = '${id}'`);
@@ -245,9 +324,14 @@ export default {
       await phone.waitForTimeout(1500);
       await phoneOk(phone, 'phone saved scenes', '.lf-s3d__panel');
       await openScene(phone);
+      expect((await phone.locator('.ult-dialog.lf-sced').count()) === 1 && !(await phone.locator('.lf-sced--inline').count()), 'phone: the editor is not a dialog');
+      const sheet = await phone.locator('.lf-sced__frame').boundingBox();
+      expect(Math.round(sheet.width) === 390 && sheet.x === 0, `phone: the viewer does not span the screen ${JSON.stringify(sheet)}`);
       await phone.getByRole('textbox', { name: /Title/ }).fill('Phone scene');
       await dialog(phone).getByRole('button', { name: /Advanced/ }).click();
       await phoneOk(phone, 'phone scene editor', '.lf-sced');
+      const toggles = await dialog(phone).getByText('Pick parts', { exact: true }).boundingBox();
+      expect(toggles.x + toggles.width <= 374.5, `phone: the camera / parts switch runs off the screen ${JSON.stringify(toggles)}`);
       await shot(phone, 'd01-phone-camera');
       await dialog(phone).getByText('Pick parts', { exact: true }).click();
       await phone.getByTestId('scene-viewer').scrollIntoViewIfNeeded();
@@ -283,6 +367,26 @@ export default {
       await owner.getByRole('heading', { name: 'Saved scenes: 1' }).waitFor();
 
       // ── 구현 화면 (한국어 · 다크 / 라이트)
+      /** 새 장면의 고른 부품 0개 · 1개(같은 부품 여럿 중 하나) · 7개 · 고급 설정 — 시안 27 · 28 · 29 (휴대폰 31~33). 저장하지 않는다 */
+      const partsShots = async (page, tag) => {
+        const same = await page.evaluate(async (rev) => {
+          const p = await (await fetch(`/api/revisions/${rev}/parts.json`)).json(); const by = new Map();
+          for (const i of p.instances) { const k = `${i.part} ${i.color}`; by.set(k, [...(by.get(k) ?? []), i.id]); }
+          return [...by.values()].filter((v) => v.length >= 7).sort((a, b) => a.length - b.length)[0];
+        }, rev);
+        await openScene(page);
+        await page.getByRole('textbox', { name: /제목/ }).fill('문 앞의 선물');
+        await shot(page, `${tag}-0`);
+        const add = page.locator('.lf-sced__parts select');
+        await add.selectOption(same[0]); await shot(page, `${tag}-1`);
+        for (const part of same.slice(1, 7)) await add.selectOption(part);
+        await shot(page, `${tag}-7`);
+        await page.locator('.lf-sced__more > button').click();
+        // 휴대폰은 대화상자가 고정이라 전체 화면 캡처를 하지 않는다 (화면 높이를 늘려 둔다)
+        await shot(page, `${tag}-advanced`, page.viewportSize().width > 760);
+        await dialog(page).getByRole('button', { name: '취소' }).click();
+        await dialog(page).waitFor({ state: 'detached' });
+      };
       if (process.env.E2E_SHOTS === '1') {
         for (const scheme of ['dark', 'light']) {
           const ko = await open({ locale: 'ko-KR', colorScheme: scheme }, true);
@@ -293,6 +397,8 @@ export default {
           await ko.locator('.lf-s3d__panel [data-testid="scene-row"] button').first().click();
           await viewerReady(ko);
           await shot(ko, `ko-${scheme}-2-scene-editor`);
+          await ko.locator('.lf-sced__card').getByRole('button', { name: '취소' }).click();
+          await partsShots(ko, `ko-${scheme}-parts`);
           await ko.goto(story);
           await ko.getByTestId('story-block').last().locator('button').first().click();
           await shot(ko, `ko-${scheme}-3-story-block`);
@@ -309,6 +415,10 @@ export default {
           await small.locator('.lf-s3d__panel [data-testid="scene-row"] button').first().click();
           await viewerReady(small);
           await shot(small, `ko-${scheme}-phone-1-scene-editor`);
+          await dialog(small).getByRole('button', { name: '취소' }).click();
+          await small.setViewportSize({ width: 390, height: 1500 });
+          await partsShots(small, `ko-${scheme}-phone-parts`);
+          await small.setViewportSize({ width: 390, height: 844 });
           await small.goto(story);
           await small.locator('.lf-se-story__list button', { hasText: /관람 순서/ }).click();
           await small.getByTestId('tour-order').waitFor();

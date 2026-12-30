@@ -214,6 +214,11 @@ export default {
       await owner.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
       await dialog.waitFor({ state: 'detached' });
       await shot(owner, 'tour-header');
+      // 뒤의 화면 캡처는 처음 순서(긴 제목이 첫 줄)로
+      await tour.getByRole('button', { name: `Move ${long} up` }).click();
+      await tour.getByRole('button', { name: 'Save tour draft' }).click();
+      for (let i = 0; i < 40 && sql(`select draft #>> '{tour,steps,0,pointId}' from work_stories where work_id = '${id}'`) !== points[0].id; i++) await owner.waitForTimeout(250);
+      expect(sql(`select draft #>> '{tour,steps,0,pointId}' from work_stories where work_id = '${id}'`) === points[0].id, 'the order was not restored');
 
       // 어두운 화면 · 휴대폰
       const night = await open({ colorScheme: 'dark' }, { login: true });
